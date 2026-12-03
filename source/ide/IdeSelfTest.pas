@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -66,6 +66,15 @@ end;
 procedure RunSelfTest(AShell: TIdeShell);
 begin
   Shell := AShell;
+
+  { the command router: every id routed is a registered command, every menu command with a handler is routed }
+  var Unregistered := '';
+  for var Id in Shell.Router.Ids do
+    if FindCommand(Id) = nil then
+      Unregistered += Id + ' ';
+
+  Check('command router', (Length(Shell.Router.Ids) >= 211) and (Unregistered = ''),
+    $'{Length(Shell.Router.Ids)} routed, unregistered: {Unregistered}');
   { a test run: nothing of the user's is read or written (options, recent projects, the session), no window
     waits for them, the mouse and keys stay theirs }
   UI.Forms.Application.Unattended := True;

@@ -15,7 +15,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions;
+  IdeTypes, IdeOptions, IdeCommands;
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -1492,6 +1492,10 @@ type
     { Options > Formatter > Format on save: a Pascal file formatted before it is written }
     procedure FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
     { what the IDE does for a menu command (nil: not yet) }
+  public
+    { the menu commands' handlers by id (BindCommands puts them in) }
+    Router: TCommandRouter;
+    procedure BindCommands;
     function ActionFor(const AId: string): TCommandAction;
     { the lines a change makes: the ones it takes away (-) and puts (+), with their line numbers (a refactoring's
       preview) }
@@ -1682,6 +1686,8 @@ begin
   Tools.Parent := Self;
   Tools.Align := alTop;
   Tools.Top := Menu.Top + Menu.Height;
+  Router := TCommandRouter.Create;
+  BindCommands;
   { every menu command into the command registry (the IDE's open API) }
   RegisterIdeCommands(ActionFor, procedure(const ATitle: string) begin Log(SRes(@SLogNotYet, [ATitle])); end, Self);
   RegisterApiCommands;
@@ -3356,514 +3362,344 @@ end;
 
 { the editor's whole text replaced as one undo step (below) }
 
-function TIdeShell.ActionFor(const AId: string): TCommandAction;
+procedure TIdeShell.BindCommands;
 begin
-  Result := nil;
-  if AId = 'file.open' then Result := procedure begin ChooseFile; end
-  else if AId = 'file.openProject' then Result := procedure begin ChooseFolder; end
-  else if AId = 'file.save' then Result := procedure begin SaveActive; end
-  else if AId = 'file.saveAll' then Result := procedure begin SaveAll; end
-  else if AId = 'file.exit' then Result := procedure begin Close; end
-  else if AId = 'project.information' then Result := procedure begin ProjectInformationDialog; end
-  else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
-  else if (AId = 'project.compile') or (AId = 'project.build') then
-    Result := procedure begin BuildWithDependencies; end
-  else if AId = 'project.dependencies' then Result := procedure begin ProjectDependenciesDialog; end
+  Router.Route('file.open', procedure begin ChooseFile; end);
+  Router.Route('file.openProject', procedure begin ChooseFolder; end);
+  Router.Route('file.save', procedure begin SaveActive; end);
+  Router.Route('file.saveAll', procedure begin SaveAll; end);
+  Router.Route('file.exit', procedure begin Close; end);
+  Router.Route('project.information', procedure begin ProjectInformationDialog; end);
+  Router.Route('project.syntaxCheck', procedure begin SaveAll; BuildProject('check'); end);
+  Router.Route(['project.compile', 'project.build'], procedure(const AId: string) begin BuildWithDependencies; end);
+  Router.Route('project.dependencies', procedure begin ProjectDependenciesDialog; end);
+
   { every project of the group in turn (no group: the one), stopping at the first that fails; the active one again }
-  else if (AId = 'project.compileAll') or (AId = 'project.buildAll') then
-    Result := procedure
+  Router.Route(['project.compileAll', 'project.buildAll'], procedure(const AId: string)
+    begin
+      SaveAll;
+      var Active := FFolder;
+      var Projects := if Length(GroupProjects) > 0 then BuildOrder(GroupProjects) else [FFolder];
+      for var Project in Projects do
       begin
-        SaveAll;
-        var Active := FFolder;
-        var Projects := if Length(GroupProjects) > 0 then BuildOrder(GroupProjects) else [FFolder];
-        for var Project in Projects do
-        begin
-          FFolder := Project;
-          BuildProject;
-          if not LastBuildOk then
-            Break;
-        end;
-        FFolder := Active;
-      end
+        FFolder := Project;
+        BuildProject;
+        if not LastBuildOk then
+          Break;
+      end;
+      FFolder := Active;
+    end);
+
   { Delphi's Find References (Shift+Ctrl+Enter): the name at the caret as a whole word in the project's sources and
     forms, into Search Results; Find Local References: the same in the file in front }
-  else if (AId = 'search.findReferences') or (AId = 'search.findLocalReferences') then
-    Result := procedure
-      begin
-        var Editor := ActiveEditor;
-        if (Editor = nil) or (Tabs.ActivePage = nil) then
-          Exit;
-        var Name := Editor.WordAtTextPosition(Editor.TextPosition);
-        if not IsValidIdent(Name) then
-          Exit;
-        if AId = 'search.findLocalReferences' then
-          FindInFiles('\b' + Name + '\b', ExtractFileName(Tabs.ActivePage.Hint), ExtractFilePath(Tabs.ActivePage.Hint),
-            False, True)
-        else if FFolder <> '' then
-          FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
-      end
+  Router.Route(['search.findReferences', 'search.findLocalReferences'], procedure(const AId: string)
+    begin
+      var Editor := ActiveEditor;
+      if (Editor = nil) or (Tabs.ActivePage = nil) then
+        Exit;
+      var Name := Editor.WordAtTextPosition(Editor.TextPosition);
+      if not IsValidIdent(Name) then
+        Exit;
+      if AId = 'search.findLocalReferences' then
+        FindInFiles('\b' + Name + '\b', ExtractFileName(Tabs.ActivePage.Hint), ExtractFilePath(Tabs.ActivePage.Hint),
+          False, True)
+      else if FFolder <> '' then
+        FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
+    end);
+
   { the project's program file (lumi.json's main) }
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
   { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
-  else if AId = 'view.debug.cpu' then
-    Result := procedure
-      begin
-        ShowBottomPanel('cpu');
-        if DebugPaused then
-          DebugSend('{"cmd":"cpu"}');
-      end
-  else if AId = 'file.print' then
-    Result := procedure
-      begin
-        var Editor := ActiveEditor;
-        if (Editor = nil) or (Tabs.ActivePage = nil) then
-          Exit;
-        var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
-        TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
-        var Printing := TProcess.Create(nil);
-        try
-          Printing.Executable := 'notepad.exe';
-          Printing.Parameters.Add('/p');
-          Printing.Parameters.Add(PrintFile);
-          Printing.Options := [];
-          Printing.Execute;
-        finally
-          Printing.Free;
-        end;
-      end
-  else if AId = 'file.new.other' then
-    Result := procedure
-      begin
-        var Ids := NewItemIds;
-        var Titles: TArray<string> := nil;
-        for var Id in Ids do
-          Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
-        { the object repository's items after the IDE's own }
-        var Items := RepositoryItems;
-        Titles := Titles + Items;
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);
-        if (Chosen >= 0) and (Chosen <= High(Ids)) then
-          ExecuteCommand(Ids[Chosen])
-        else if (Chosen > High(Ids)) and (Chosen - Length(Ids) <= High(Items)) then
-          UseRepositoryItem(Items[Chosen - Length(Ids)]);
-      end
+  Router.Route('view.debug.cpu', procedure
+    begin
+      ShowBottomPanel('cpu');
+      if DebugPaused then
+        DebugSend('{"cmd":"cpu"}');
+    end);
+
+  Router.Route('file.print', procedure
+    begin
+      var Editor := ActiveEditor;
+      if (Editor = nil) or (Tabs.ActivePage = nil) then
+        Exit;
+      var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
+      TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
+      var Printing := TProcess.Create(nil);
+      try
+        Printing.Executable := 'notepad.exe';
+        Printing.Parameters.Add('/p');
+        Printing.Parameters.Add(PrintFile);
+        Printing.Options := [];
+        Printing.Execute;
+      finally
+        Printing.Free;
+      end;
+    end);
+
+  Router.Route('file.new.other', procedure
+    begin
+      var Ids := NewItemIds;
+      var Titles: TArray<string> := nil;
+      for var Id in Ids do
+        Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
+      { the object repository's items after the IDE's own }
+      var Items := RepositoryItems;
+      Titles := Titles + Items;
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);
+      if (Chosen >= 0) and (Chosen <= High(Ids)) then
+        ExecuteCommand(Ids[Chosen])
+      else if (Chosen > High(Ids)) and (Chosen - Length(Ids) <= High(Items)) then
+        UseRepositoryItem(Items[Chosen - Length(Ids)]);
+    end);
+
   { the project group (Delphi's .groupproj) }
-  else if AId = 'project.group.add' then
-    Result := procedure
-      begin
-        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FolderDialog.Options := FolderDialog.Options + [fdoPickFolders];
-          if FolderDialog.Execute(Handle) then
-            AddProjectToGroup(FolderDialog.FileName);
-        finally
-          FolderDialog.Free;
-        end;
-      end
-  else if AId = 'project.group.open' then
-    Result := procedure
-      begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FileDialog.Filter := 'Project group (*.lumigroup)|*.lumigroup';
-          if FileDialog.Execute(Handle) then
-            OpenGroup(FileDialog.FileName);
-        finally
-          FileDialog.Free;
-        end;
-      end
-  else if AId = 'project.group.activate' then
-    Result := procedure
-      begin
-        if SelectedProjectFolder <> '' then
-          OpenFolder(SelectedProjectFolder);
-      end
+  Router.Route('project.group.add', procedure
+    begin
+      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      try
+        FolderDialog.Options := FolderDialog.Options + [fdoPickFolders];
+        if FolderDialog.Execute(Handle) then
+          AddProjectToGroup(FolderDialog.FileName);
+      finally
+        FolderDialog.Free;
+      end;
+    end);
+
+  Router.Route('project.group.open', procedure
+    begin
+      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      try
+        FileDialog.Filter := 'Project group (*.lumigroup)|*.lumigroup';
+        if FileDialog.Execute(Handle) then
+          OpenGroup(FileDialog.FileName);
+      finally
+        FileDialog.Free;
+      end;
+    end);
+
+  Router.Route('project.group.activate', procedure
+    begin
+      if SelectedProjectFolder <> '' then
+        OpenFolder(SelectedProjectFolder);
+    end);
+
   { the user's decision (2026-12-02): Remove from Project is the group's - the selected project out of it }
-  else if AId = 'project.remove' then
-    Result := procedure
-      begin
-        var Folder := SelectedProjectFolder;
-        if (Folder = '') and (GroupFile <> '') then
-          Folder := FFolder;
-        if Folder <> '' then
-          RemoveProjectFromGroup(Folder);
-      end
-  else if AId = 'project.add' then
-    Result := procedure
-      begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FileDialog.Options := FileDialog.Options + [fdoAllowMultiSelect];
-          if FileDialog.Execute(Handle) then
-          begin
-            var Chosen: TArray<string> := nil;
-            for var Index := 0 to FileDialog.Files.Count - 1 do
-              Chosen := Chosen + [FileDialog.Files[Index]];
-            if Chosen = nil then
-              Chosen := [FileDialog.FileName];
-            AddFilesToProject(Chosen);
-          end;
-        finally
-          FileDialog.Free;
+  Router.Route('project.remove', procedure
+    begin
+      var Folder := SelectedProjectFolder;
+      if (Folder = '') and (GroupFile <> '') then
+        Folder := FFolder;
+      if Folder <> '' then
+        RemoveProjectFromGroup(Folder);
+    end);
+
+  Router.Route('project.add', procedure
+    begin
+      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      try
+        FileDialog.Options := FileDialog.Options + [fdoAllowMultiSelect];
+        if FileDialog.Execute(Handle) then
+        begin
+          var Chosen: TArray<string> := nil;
+          for var Index := 0 to FileDialog.Files.Count - 1 do
+            Chosen := Chosen + [FileDialog.Files[Index]];
+          if Chosen = nil then
+            Chosen := [FileDialog.FileName];
+          AddFilesToProject(Chosen);
         end;
-      end
-  else if AId = 'run.parameters' then
-    Result := procedure
-      begin
-        var Text := RunParameters;
-        if SCInputQuery(PlainCaption(SRes(@SCmdRunParameters)), SRes(@SPromptRunParameters), Text) then
-          SetRunParameters(Text);
-      end
-  else if AId = 'project.viewSource' then
-    Result := procedure
-      begin
-        var Main := ProjectMainFile;
-        if FileExists(Main) then
-          OpenFile(Main);
-      end
+      finally
+        FileDialog.Free;
+      end;
+    end);
+
+  Router.Route('run.parameters', procedure
+    begin
+      var Text := RunParameters;
+      if SCInputQuery(PlainCaption(SRes(@SCmdRunParameters)), SRes(@SPromptRunParameters), Text) then
+        SetRunParameters(Text);
+    end);
+
+  Router.Route('project.viewSource', procedure
+    begin
+      var Main := ProjectMainFile;
+      if FileExists(Main) then
+        OpenFile(Main);
+    end);
+
   { Delphi's Find Class (Ctrl+Alt+A): the project's types to pick from, then to the declaration }
-  else if AId = 'search.findClass' then
-    Result := procedure
-      begin
-        var Names: TArray<string> := nil;
-        var Places: TArray<TCodePlace> := nil;
-        for var Source in ProjectSources do
-          for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
-            if TypeNode.Kind in [okClass, okRecord, okInterface] then
-            begin
-              var Place: TCodePlace;
-              Place.FileName := Source.FileName;
-              Place.Line := TypeNode.Line;
-              Place.Column := TypeNode.Column;
-              Names := Names + [TypeNode.Name + '  - ' + ExtractFileName(Source.FileName)];
-              Places := Places + [Place];
-            end;
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdSearchFindClass)), Names);
-        if (Chosen >= 0) and (Chosen <= High(Places)) then
-          GoToPlace(Places[Chosen]);
-      end
+  Router.Route('search.findClass', procedure
+    begin
+      var Names: TArray<string> := nil;
+      var Places: TArray<TCodePlace> := nil;
+      for var Source in ProjectSources do
+        for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
+          if TypeNode.Kind in [okClass, okRecord, okInterface] then
+          begin
+            var Place: TCodePlace;
+            Place.FileName := Source.FileName;
+            Place.Line := TypeNode.Line;
+            Place.Column := TypeNode.Column;
+            Names := Names + [TypeNode.Name + '  - ' + ExtractFileName(Source.FileName)];
+            Places := Places + [Place];
+          end;
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdSearchFindClass)), Names);
+      if (Chosen >= 0) and (Chosen <= High(Places)) then
+        GoToPlace(Places[Chosen]);
+    end);
+
   { Delphi's Use Unit (Alt+F11): a project unit to pick, into the unit in front's uses }
-  else if AId = 'file.useUnit' then
-    Result := procedure
-      begin
-        var Editor := ActiveEditor;
-        if (Editor = nil) or (Tabs.ActivePage = nil) then
-          Exit;
-        var Units: TArray<string> := nil;
-        for var UnitFile in ProjectUnits do
-          if not SameText(UnitFile, Tabs.ActivePage.Hint) then
-            Units := Units + [ChangeFileExt(ExtractFileName(UnitFile), '')];
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileUseUnit)), Units);
-        if (Chosen >= 0) and (Chosen <= High(Units)) then
-          AddUsesUnit(Editor, Units[Chosen]);
-      end
+  Router.Route('file.useUnit', procedure
+    begin
+      var Editor := ActiveEditor;
+      if (Editor = nil) or (Tabs.ActivePage = nil) then
+        Exit;
+      var Units: TArray<string> := nil;
+      for var UnitFile in ProjectUnits do
+        if not SameText(UnitFile, Tabs.ActivePage.Hint) then
+          Units := Units + [ChangeFileExt(ExtractFileName(UnitFile), '')];
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileUseUnit)), Units);
+      if (Chosen >= 0) and (Chosen <= High(Units)) then
+        AddUsesUnit(Editor, Units[Chosen]);
+    end);
+
   { the next editor tab (Delphi's Next Window), and the list of them (Window List, Alt+0) }
-  else if AId = 'window.next' then
-    Result := procedure
-      begin
-        if Tabs.PageCount < 2 then
-          Exit;
-        var Current := 0;
-        for var Index := 0 to Tabs.PageCount - 1 do
-          if Tabs.Pages[Index] = Tabs.ActivePage then
-            Current := Index;
-        Tabs.ActivePage := Tabs.Pages[(Current + 1) mod Tabs.PageCount];
-      end
-  else if AId = 'window.list' then
-    Result := procedure
-      begin
-        var Captions: TArray<string> := nil;
-        for var Index := 0 to Tabs.PageCount - 1 do
-          Captions := Captions + [Tabs.Pages[Index].Caption];
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdWindowList)), Captions);
-        if (Chosen >= 0) and (Chosen < Tabs.PageCount) then
-          Tabs.ActivePage := Tabs.Pages[Chosen];
-      end
+  Router.Route('window.next', procedure
+    begin
+      if Tabs.PageCount < 2 then
+        Exit;
+      var Current := 0;
+      for var Index := 0 to Tabs.PageCount - 1 do
+        if Tabs.Pages[Index] = Tabs.ActivePage then
+          Current := Index;
+      Tabs.ActivePage := Tabs.Pages[(Current + 1) mod Tabs.PageCount];
+    end);
+
+  Router.Route('window.list', procedure
+    begin
+      var Captions: TArray<string> := nil;
+      for var Index := 0 to Tabs.PageCount - 1 do
+        Captions := Captions + [Tabs.Pages[Index].Caption];
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdWindowList)), Captions);
+      if (Chosen >= 0) and (Chosen < Tabs.PageCount) then
+        Tabs.ActivePage := Tabs.Pages[Chosen];
+    end);
+
   { About: the program, its file and when it was built (no version scheme yet) }
   { Check for Updates: the latest GitHub release's tag against IdeVersion (the user asks: the one time it goes out) }
-  else if AId = 'help.checkUpdates' then
-    Result := procedure
-      begin
+  Router.Route('help.checkUpdates', procedure
+    begin
+      try
+        var Response := TSCHttpClient.New.Get(IdeReleasesUrl);
+        if not Response.IsSuccess then
+        begin
+          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
+          Exit;
+        end;
+        var Release := ParseJsonObject(Response.Body);
+        if Release = nil then
+        begin
+          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
+          Exit;
+        end;
         try
-          var Response := TSCHttpClient.New.Get(IdeReleasesUrl);
-          if not Response.IsSuccess then
+          var Tag := Release.S['tag_name'];
+          var AssetName, AssetUrl: string;
+          if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
           begin
-            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
-            Exit;
-          end;
-          var Release := ParseJsonObject(Response.Body);
-          if Release = nil then
-          begin
-            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
-            Exit;
-          end;
-          try
-            var Tag := Release.S['tag_name'];
-            var AssetName, AssetUrl: string;
-            if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
+            { asked first: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE closes), a zip's folder opens }
+            if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
+              [mbnYes, mbnNo]) <> IDYES then
+              Exit;
+            var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
+            ForceDirectories(Folder);
+            var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
+            var Stream := TFileStream.Create(Target, fmCreate);
+            var Status := 0;
+            try
+              Status := TSCHttpClient.New.GetTo(AssetUrl, Stream);
+            finally
+              Stream.Free;
+            end;
+            if (Status < 200) or (Status >= 300) then
             begin
-              { asked first: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE closes), a zip's folder opens }
-              if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
-                [mbnYes, mbnNo]) <> IDYES then
-                Exit;
-              var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
-              ForceDirectories(Folder);
-              var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
-              var Stream := TFileStream.Create(Target, fmCreate);
-              var Status := 0;
-              try
-                Status := TSCHttpClient.New.GetTo(AssetUrl, Stream);
-              finally
-                Stream.Free;
-              end;
-              if (Status < 200) or (Status >= 300) then
+              SysUtils.DeleteFile(Target);
+              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
+              Exit;
+            end;
+            if LowerCase(ExtractFileExt(Target)) = '.exe' then
+            begin
+              if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
               begin
-                SysUtils.DeleteFile(Target);
-                UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
-                Exit;
-              end;
-              if LowerCase(ExtractFileExt(Target)) = '.exe' then
-              begin
-                if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
-                begin
-                  ShellExecuteW(0, 'open', PWideChar(UnicodeString(Target)), nil, nil, SW_SHOWNORMAL);
-                  Close;
-                end;
-              end
-              else
-              begin
-                UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
-                ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Target + '"')), nil, SW_SHOWNORMAL);
+                ShellExecuteW(0, 'open', PWideChar(UnicodeString(Target)), nil, nil, SW_SHOWNORMAL);
+                Close;
               end;
             end
-            else if VersionNewer(Tag, IdeVersion) then
-              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
             else
-              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
-          finally
-            Release.Free;
-          end;
-        except
-          on E: Exception do
-            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+            begin
+              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
+              ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Target + '"')), nil, SW_SHOWNORMAL);
+            end;
+          end
+          else if VersionNewer(Tag, IdeVersion) then
+            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
+          else
+            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
+        finally
+          Release.Free;
         end;
-      end
-  else if AId = 'search.findError' then
-    Result := procedure
-    begin
-      var Address := '';
-      if SCInputQuery(PlainCaption(SRes(@SCmdSearchFindError)), SRes(@SPromptErrorAddress), Address) and (Trim(Address) <> '') and
-        not FindErrorAt(Address) then
-        Log(Format(SRes(@SFindErrorNotFound), [Trim(Address)]));
-    end
-  else if AId = 'help.bugReport' then
-    Result := procedure begin CreateBugReport; end
-  else if AId = 'help.about' then
-    Result := procedure begin AboutDialog; end
-  else if AId = 'run.run' then
-    { Delphi's F9: under the debugger (paused: on) }
-    Result := procedure begin DebugRun; end
-  else if AId = 'run.withoutDebugging' then
-    Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
-  else if AId = 'run.stepOver' then Result := procedure begin DebugStep(False); end
-  else if AId = 'run.traceInto' then Result := procedure begin DebugStep(True); end
-  else if AId = 'run.addBreakpoint.module' then
-    Result := procedure
-    begin
-      { Delphi's module load breakpoint: the program stops when that module is loaded }
-      var Module := '';
-      if SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointModule)), SRes(@SPromptModuleName), Module) and (Trim(Module) <> '') then
-        SetModuleBreakpoint(Module, True);
-    end
-  else if AId = 'run.addBreakpoint.data' then
-    Result := procedure
-    begin
-      { Delphi's data breakpoint: a variable's writes stop the program (paused: its address is known) }
-      var Expression := ExpressionAtCaret;
-      if DebugPaused and SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointData)), SRes(@SPromptExpression), Expression) and
-        (Trim(Expression) <> '') then
-        DebugWatch(Trim(Expression));
-    end
-  else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
-  else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
-  else if AId = 'help.contents' then Result := procedure begin ShowHelp; end
+      except
+        on E: Exception do
+          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+      end;
+    end);
+
+  Router.Route('search.findError', procedure
+  begin
+    var Address := '';
+    if SCInputQuery(PlainCaption(SRes(@SCmdSearchFindError)), SRes(@SPromptErrorAddress), Address) and (Trim(Address) <> '') and
+      not FindErrorAt(Address) then
+      Log(Format(SRes(@SFindErrorNotFound), [Trim(Address)]));
+  end);
+
+  Router.Route('help.bugReport', procedure begin CreateBugReport; end);
+  Router.Route('help.about', procedure begin AboutDialog; end);
+
+  { Delphi's F9: under the debugger (paused: on) }
+  Router.Route('run.run', procedure begin DebugRun; end);
+  Router.Route('run.withoutDebugging', procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end);
+  Router.Route('run.stepOver', procedure begin DebugStep(False); end);
+  Router.Route('run.traceInto', procedure begin DebugStep(True); end);
+
+  Router.Route('run.addBreakpoint.module', procedure
+  begin
+    { Delphi's module load breakpoint: the program stops when that module is loaded }
+    var Module := '';
+    if SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointModule)), SRes(@SPromptModuleName), Module) and (Trim(Module) <> '') then
+      SetModuleBreakpoint(Module, True);
+  end);
+
+  Router.Route('run.addBreakpoint.data', procedure
+  begin
+    { Delphi's data breakpoint: a variable's writes stop the program (paused: its address is known) }
+    var Expression := ExpressionAtCaret;
+    if DebugPaused and SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointData)), SRes(@SPromptExpression), Expression) and
+      (Trim(Expression) <> '') then
+      DebugWatch(Trim(Expression));
+  end);
+
+  Router.Route('run.pause', procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end);
+  Router.Route('run.toggleBreakpoint', procedure begin ToggleBreakpoint; end);
+  Router.Route('help.contents', procedure begin ShowHelp; end);
+
   { File > New > Package: beside the open project, in its group (Delphi adds it to the project group) }
-  else if AId = 'file.new.package' then
-    Result := procedure
-      begin
-        var Parent := '';
-        if FFolder <> '' then
-          Parent := ExtractFileDir(FFolder)
-        else
-        begin
-          var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-          try
-            FolderDialog.Options := [fdoPickFolders];
-            if FolderDialog.Execute(Handle) then
-              Parent := FolderDialog.FileName;
-          finally
-            FolderDialog.Free;
-          end;
-        end;
-        if Parent = '' then
-          Exit;
-        var Folder := NewPackageIn(Parent);
-        if FFolder = '' then
-          OpenFolder(Folder)
-        else
-          AddProjectToGroup(Folder);
-        OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpk'));
-      end
-  else if AId = 'component.new' then
-    Result := procedure
-      begin
-        if FFolder = '' then
-          Exit;
-        var Classes_ := Palette.AllClasses;
-        var Names: TArray<string> := nil;
-        for var Each in Classes_ do
-          Names := Names + [Each.ClassName + '  (' + Each.UnitName + ')'];
-        var Chosen := ChooseFrom(SRes(@SPromptAncestor), Names);
-        if (Chosen < 0) or (Chosen > High(Classes_)) then
-          Exit;
-        var ClassName_ := 'TMy' + Copy(Classes_[Chosen].ClassName, 2, MaxInt);
-        var Page := 'Samples';
-        if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptClassName), ClassName_) or not IsValidIdent(ClassName_) then
-          Exit;
-        if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptPalettePage), Page) or (Trim(Page) = '') then
-          Exit;
-        var UnitFile := NewComponentUnit(Classes_[Chosen], ClassName_, Trim(Page), FFolder);
-        if ActivePackageFile <> '' then
-          AddUnitToPackage(ActivePackageFile, UnitFile);
-        FillProjectTree;
-        OpenFile(UnitFile);
-      end
-  { Component > Install Component: a unit into a package - the active one, else one of the group's }
-  else if AId = 'component.install' then
-    Result := procedure
-      begin
-        var Package := ActivePackageFile;
-        if Package = '' then
-        begin
-          var Packages: TArray<string> := nil;
-          for var Project in GroupProjects do
-            for var Found in TDirectory.GetFiles(Project, '*.dpk') do
-              Packages := Packages + [Found];
-          if Packages = nil then
-            Exit;
-          var Chosen := if Length(Packages) = 1 then 0 else ChooseFrom(PlainCaption(SRes(@SCmdComponentInstall)), Packages);
-          if (Chosen < 0) or (Chosen > High(Packages)) then
-            Exit;
-          Package := Packages[Chosen];
-        end;
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FileDialog.Filter := 'Pascal (*.pas)|*.pas';
-          if FileDialog.Execute(Handle) and AddUnitToPackage(Package, FileDialog.FileName) then
-          begin
-            FillProjectTree;
-            OpenFile(Package);
-          end;
-        finally
-          FileDialog.Free;
-        end;
-      end
-  { Delphi's Getting Started is its welcome page's }
-  else if AId = 'help.gettingStarted' then Result := procedure begin ShowWelcome; end
-  else if AId = 'help.whatsNew' then
-    Result := procedure begin Winapi.ShellAPI.ShellExecuteW(0, 'open', PWideChar(UnicodeString(IdeReleaseNotesUrl)), nil, nil, SW_SHOWNORMAL); end
-  { Shift+F7: into the call, to the next line that has source (the debugger stops only on those) }
-  else if AId = 'run.traceToNextLine' then Result := procedure begin DebugStep(True); end
-  else if AId = 'file.saveProjectAs' then
-    Result := procedure
+  Router.Route('file.new.package', procedure
+    begin
+      var Parent := '';
+      if FFolder <> '' then
+        Parent := ExtractFileDir(FFolder)
+      else
       begin
         var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FolderDialog.Options := [fdoPickFolders];
-          if FolderDialog.Execute(Handle) then
-          begin
-            var Failure := SaveProjectAs(FolderDialog.FileName);
-            if Failure <> '' then
-              UI.Dialogs.ShowMessageBox(Failure, mkError);
-          end;
-        finally
-          FolderDialog.Free;
-        end;
-      end
-  { Project > Deployment: built, then what it needs copied into a folder chosen (Delphi's Deployment Manager
-    deploys the same: the program, its run-time packages, its files) }
-  else if AId = 'project.deployment' then
-    Result := procedure
-      begin
-        SaveAll;
-        BuildProject;
-        if not LastBuildOk or (LastOutput = '') then
-          Exit;
-        var Needed := DeploymentFiles(LastOutput);
-        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        var Target := '';
-        try
-          FolderDialog.Options := [fdoPickFolders];
-          if FolderDialog.Execute(Handle) then
-            Target := IncludeTrailingPathDelimiter(FolderDialog.FileName);
-        finally
-          FolderDialog.Free;
-        end;
-        if Target = '' then
-          Exit;
-        var OwnFolder := ExtractFilePath(ExpandFileName(LastOutput));
-        for var FileName in Needed do
-        begin
-          { the program's folder keeps its layout; the IDE's modules go beside the program }
-          var Relative := if SameText(Copy(FileName, 1, Length(OwnFolder)), OwnFolder) then Copy(FileName, Length(OwnFolder) + 1, MaxInt)
-            else ExtractFileName(FileName);
-          ForceDirectories(ExtractFilePath(Target + Relative));
-          TFile.Copy(FileName, Target + Relative, True);
-          Log(Target + Relative);
-        end;
-      end
-  else if AId = 'project.languages.add' then
-    Result := procedure
-      begin
-        var Code := '';
-        if SCInputQuery(PlainCaption(SRes(@SCmdProjectLanguagesAdd)), SRes(@SPromptLanguageCode), Code) and AddProjectLanguage(Code) then
-          OpenFile(ProjectLanguageFile(Trim(Code)));
-      end
-  else if AId = 'project.languages.remove' then
-    Result := procedure
-      begin
-        var Codes := ProjectLanguageCodes;
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdProjectLanguagesRemove)), Codes);
-        if (Chosen >= 0) and (Chosen <= High(Codes)) and
-          (MessageBoxW(Handle, PWideChar(UnicodeString(PlainCaption(SRes(@SCmdProjectLanguagesRemove)) + ' ' + Codes[Chosen])),
-            PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) = IDYES) then
-          RemoveProjectLanguage(Codes[Chosen]);
-      end
-  else if AId = 'project.languages.update' then Result := procedure begin UpdateProjectLanguages; end
-  else if AId = 'view.newEditWindow' then
-    Result := procedure
-      begin
-        var Window := NewEditWindow(ActiveEditor);
-        if Assigned(Window) then
-          Window.Show;
-      end
-  else if AId = 'file.new.customize' then Result := procedure begin CustomizeNewMenu; end
-  else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
-  else if AId = 'tools.repository' then Result := procedure begin RepositoryDialog; end
-  else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
-  else if AId = 'view.testExplorer' then Result := procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end
-  else if AId = 'run.profile' then Result := procedure begin ProfileRun; end
-  else if AId = 'run.runTests' then Result := procedure begin ShowDockPanel('tests'); RunTests(''); end
-  else if AId = 'run.debugTests' then Result := procedure begin ShowDockPanel('tests'); DebugTest(''); end
-  else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
-  else if AId = 'file.openFromVersionControl' then
-    Result := procedure
-      begin
-        var Url := '';
-        if not SCInputQuery(PlainCaption(SRes(@SCmdFileOpenFromVersionControl)), SRes(@SPromptCloneUrl), Url) or (Trim(Url) = '') then
-          Exit;
-        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        var Parent := '';
         try
           FolderDialog.Options := [fdoPickFolders];
           if FolderDialog.Execute(Handle) then
@@ -3871,402 +3707,595 @@ begin
         finally
           FolderDialog.Free;
         end;
-        if Parent = '' then
-          Exit;
-        Url := Trim(Url);
-        Log(SRes(@SCloning, [Url]));
-        { the clone on a worker thread (a large one takes a while); the folder opened when it is there }
-        var Shell := Self;
-        TThread.CreateAnonymousThread(procedure
-          begin
-            var Folder := '';
-            var Failure := Shell.CloneRepository(Url, Parent, Folder);
-            UI.Forms.Queue(procedure
-              begin
-                if Failure <> '' then
-                begin
-                  Shell.Log(Failure);
-                  UI.Dialogs.ShowMessageBox(Failure, mkError);
-                end
-                else
-                  Shell.OpenFolder(Folder);
-              end);
-          end).Start;
-      end
-  else if AId = 'run.attach' then Result := procedure begin DebugAttach; end
-  else if AId = 'run.detach' then Result := procedure begin if DebugRunning then DebugSend('{"cmd":"detach"}'); end
-  else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
-  { Edit: the active editor (Delete on a design deletes its selection) }
-  else if AId = 'edit.alignToGrid' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end
-  else if AId = 'edit.bringToFront' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.BringSelectionToFront; end
-  else if AId = 'edit.sendToBack' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.SendSelectionToBack; end
-  else if AId = 'edit.align' then Result := procedure begin AlignDialog; end
-  else if AId = 'edit.size' then Result := procedure begin SizeDialog; end
-  else if AId = 'edit.scale' then Result := procedure begin ScaleDialog; end
-  else if AId = 'edit.tabOrder' then Result := procedure begin TabOrderDialog; end
-  else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
-  else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
-  else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
-  else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
-  else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
-  else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
-  else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
-  else if AId = 'refactor.cleanUses' then Result := procedure begin CleanUsesCommand; end
-  else if AId = 'refactor.completeCase' then Result := procedure begin CompleteCase(ActiveEditor); end
-  else if AId = 'refactor.removeWith' then Result := procedure begin RemoveWith(ActiveEditor); end
-  { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
-  else if AId = 'refactor.syncEdit' then
-    Result := procedure
-      begin
-        if Assigned(ActiveEditor) then
-          ActiveEditor.SyncEdit.Visible := not ActiveEditor.SyncEdit.Visible;
-      end
-  else if AId = 'refactor.renameUnit' then
-    Result := procedure
-      begin
-        if (Tabs.ActivePage = nil) or not SameText(ExtractFileExt(Tabs.ActivePage.Hint), '.pas') then
-          Exit;
-        var UnitFile := Tabs.ActivePage.Hint;
-        var NewName := ChangeFileExt(ExtractFileName(UnitFile), '');
-        if SCInputQuery(PlainCaption(SRes(@SCmdRefactorRenameUnit)), SRes(@SPromptUnitName), NewName) then
-          RenameUnit(UnitFile, Trim(NewName));
-      end
-  else if AId = 'refactor.introduceVariable' then
-    Result := procedure
-    begin
-      var Name := 'Value';
-      if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
-        SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceVariable)), SRes(@SPromptVariableName), Name) then
-        IntroduceVariable(ActiveEditor, Trim(Name));
-    end
-  else if AId = 'refactor.inlineVariable' then Result := procedure begin InlineVariable(ActiveEditor); end
-  else if AId = 'refactor.extractInterface' then
-    Result := procedure
-    begin
-      var Name := 'IExtracted';
-      if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractInterface)), SRes(@SPromptInterfaceName), Name) then
-        ExtractInterface(ActiveEditor, Trim(Name));
-    end
-  else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
-  else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
-  else if (AId = 'search.callHierarchy') or (AId = 'search.typeHierarchy') then
-    Result := procedure
-      begin
-        var Editor := ActiveEditor;
-        if Editor = nil then
-          Exit;
-        var Name := Editor.WordAtTextPosition(Editor.TextPosition);
-        if AId = 'search.callHierarchy' then
-          ShowCallHierarchy(Name)
-        else
-          ShowTypeHierarchy(Name);
-        ShowBottomPanel('hierarchy');
-      end
-  else if AId = 'view.classExplorer' then
-    Result := procedure
-    begin
-      RefreshClassExplorer;
-      if Assigned(HostOfPanel('classes')) then
-        HostOfPanel('classes').Docking.ShowPanel('classes');
-    end
-  else if AId = 'view.toolbars.standard' then Result := procedure begin ToggleHiddenTool('bar:standard'); end
-  else if AId = 'view.toolbars.view' then Result := procedure begin ToggleHiddenTool('bar:view'); end
-  else if AId = 'view.toolbars.debug' then Result := procedure begin ToggleHiddenTool('bar:debug'); end
-  { Delphi's Desktop bar: the layouts (default, debug) and saving one }
-  else if AId = 'view.toolbars.desktop' then Result := procedure begin ToggleHiddenTool('bar:desktop'); end
-  else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
-  else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
-  else if AId = 'view.zenMode' then Result := procedure begin ToggleZen; end
-  else if AId = 'view.fileExplorer' then Result := procedure begin RefreshFileExplorer; ShowDockPanel('files'); end
-  else if AId = 'view.codeMetrics' then Result := procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end
-  else if AId = 'view.unitDependencies' then Result := procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end
-  else if AId = 'view.objectInspector' then Result := procedure begin ShowDockPanel('inspector'); end
-  else if AId = 'view.structure' then Result := procedure begin ShowDockPanel('structure'); end
-  else if AId = 'view.toolPalette' then Result := procedure begin ShowDockPanel('palette'); end
-  else if AId = 'view.debug.eventLog' then Result := procedure begin ShowBottomPanel('events'); end
-  else if AId = 'view.debug.threads' then Result := procedure begin ShowBottomPanel('threads'); end
-  else if AId = 'view.debug.modules' then Result := procedure begin ShowBottomPanel('modules'); end
-  else if AId = 'view.debug.memoryLeaks' then Result := procedure begin ShowBottomPanel('leaks'); end
-  else if AId = 'view.gitHistory' then Result := procedure begin RefreshGitHistory; ShowBottomPanel('gitHistory'); end
-  else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
-  else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
-  else if AId = 'view.desktops.debug' then
-    Result := procedure
-    begin
-      { the debug desktop (Set Debug Desktop's, else the one named Debug), else the debugger's panels shown }
-      if not LoadDesktop(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug') then
-      begin
-        ShowBottomPanel('watches');
-        ShowBottomPanel('locals');
-        ShowBottomPanel('callstack');
       end;
-    end
-  else if AId = 'view.desktops.save' then
-    Result := procedure
+      if Parent = '' then
+        Exit;
+      var Folder := NewPackageIn(Parent);
+      if FFolder = '' then
+        OpenFolder(Folder)
+      else
+        AddProjectToGroup(Folder);
+      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpk'));
+    end);
+
+  Router.Route('component.new', procedure
     begin
-      var Name := 'Debug';
-      if SCInputQuery(PlainCaption(SRes(@SCmdViewDesktopsSave)), SRes(@SPromptDesktopName), Name) then
-      begin
-        SaveDesktop(Name);
-        BuildMenu;
-      end;
-    end
-  else if AId = 'view.desktops.delete' then Result := procedure begin DeleteDesktopsDialog; end
-  else if AId = 'refactor.extractSuperclass' then
-    Result := procedure
+      if FFolder = '' then
+        Exit;
+      var Classes_ := Palette.AllClasses;
+      var Names: TArray<string> := nil;
+      for var Each in Classes_ do
+        Names := Names + [Each.ClassName + '  (' + Each.UnitName + ')'];
+      var Chosen := ChooseFrom(SRes(@SPromptAncestor), Names);
+      if (Chosen < 0) or (Chosen > High(Classes_)) then
+        Exit;
+      var ClassName_ := 'TMy' + Copy(Classes_[Chosen].ClassName, 2, MaxInt);
+      var Page := 'Samples';
+      if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptClassName), ClassName_) or not IsValidIdent(ClassName_) then
+        Exit;
+      if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptPalettePage), Page) or (Trim(Page) = '') then
+        Exit;
+      var UnitFile := NewComponentUnit(Classes_[Chosen], ClassName_, Trim(Page), FFolder);
+      if ActivePackageFile <> '' then
+        AddUnitToPackage(ActivePackageFile, UnitFile);
+      FillProjectTree;
+      OpenFile(UnitFile);
+    end);
+
+  { Component > Install Component: a unit into a package - the active one, else one of the group's }
+  Router.Route('component.install', procedure
     begin
-      var Name := 'TBase';
-      if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractSuperclass)), SRes(@SPromptClassName), Name) then
-        ExtractSuperclass(ActiveEditor, Trim(Name));
-    end
-  else if AId = 'refactor.pullMembersUp' then Result := procedure begin MoveMember(ActiveEditor, True); end
-  else if AId = 'refactor.pushMembersDown' then Result := procedure begin MoveMember(ActiveEditor, False); end
-  else if AId = 'refactor.introduceField' then
-    Result := procedure
-    begin
-      var Name := 'FValue';
-      if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
-        SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceField)), SRes(@SPromptVariableName), Name) then
-        IntroduceField(ActiveEditor, Trim(Name));
-    end
-  else if AId = 'refactor.safeDelete' then Result := procedure begin SafeDelete(ActiveEditor); end
-  else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
-  else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
-  else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
-  { the Edit menu works on what is in front: the design, else the code }
-  else if AId = 'edit.undo' then Result := procedure begin if Assigned(ActiveDesign) then UndoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end
-  else if AId = 'edit.redo' then Result := procedure begin if Assigned(ActiveDesign) then RedoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end
-  else if AId = 'edit.cut' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CutSelection else if Assigned(ActiveEditor) then ActiveEditor.CutToClipboard; end
-  else if AId = 'edit.copy' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CopySelection else if Assigned(ActiveEditor) then ActiveEditor.CopyToClipboard; end
-  else if AId = 'edit.paste' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.PasteSelection else if Assigned(ActiveEditor) then ActiveEditor.PasteFromClipboard; end
-  else if AId = 'edit.selectAll' then Result := procedure begin if Assigned(ActiveDesign) then SelectAllInDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.SelectAll; end
-  else if AId = 'edit.delete' then
-    Result := procedure
+      var Package := ActivePackageFile;
+      if Package = '' then
       begin
-        if Assigned(ActiveDesign) then ActiveDesign.Designer.DeleteSelected
-        else if Assigned(ActiveEditor) then ActiveEditor.DeleteSelection;
-      end
-  { Search: the editor's find window }
-  else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
-  else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
-  else if AId = 'refactor.declareVariable' then Result := procedure begin DeclareCommand(False); end
-  else if AId = 'refactor.declareField' then Result := procedure begin DeclareCommand(True); end
-  else if (AId = 'search.findSymbol') or (AId = 'search.browseSymbol') then Result := procedure begin FindSymbolCommand; end
-  else if AId = 'refactor.rename' then Result := procedure begin RenameCommand; end
-  else if AId = 'refactor.findUnit' then Result := procedure begin FindUnitCommand; end
-  else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
-  else if AId = 'search.incremental' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
-  else if AId = 'search.findInFiles' then Result := procedure begin FindInFilesDialog; end
-  else if AId = 'search.again' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end
-  else if AId = 'search.goToLine' then Result := procedure begin GoToLineAsked; end
-  else if AId = 'file.close' then Result := procedure begin CloseActive; end
-  else if AId = 'view.welcomePage' then Result := procedure begin ShowWelcome; end
-  else if AId = 'view.units' then Result := procedure begin ViewUnits; end
-  else if AId = 'view.forms' then Result := procedure begin ViewForms; end
-  else if AId = 'file.closeAll' then Result := procedure begin CloseAll; end
-  else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
-  else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
-  else if AId = 'file.new.form' then Result := procedure begin NewForm; end
-  else if (AId = 'file.new.vclApp') or (AId = 'project.addNewProject') then Result := procedure begin NewVclApplication; end
-  else if AId = 'file.new.consoleApp' then Result := procedure begin NewConsoleApplication; end
-  else if AId = 'project.clean' then Result := procedure begin CleanProject(False); end
-  else if AId = 'project.clearUnitCache' then Result := procedure begin CleanProject(True); end
-  else if AId = 'search.goToDefinition' then Result := procedure begin GoToDeclaration; end
-  else if AId = 'search.goToImplementation' then Result := procedure begin GoToImplementation; end
-  else if AId = 'view.desktops.startup' then Result := procedure begin StartupDesktopDialog; end
-  else if AId = 'view.desktops.setDebug' then Result := procedure begin DebugDesktopDialog; end
-  else if AId = 'view.componentList' then
-    { Delphi 7's Component List (d7studio's): the palette's components by name, the chosen one put on the form }
-    Result := procedure
-      begin
-        var Classes_: TArray<TClass> := nil;
-        var Names := TStringList.Create;
-        try
-          Names.Sorted := True;
-          for var PaletteClass in Palette.AllClasses do
-            if not Palette.IsHidden(PaletteClass) then
-              Names.AddObject(PaletteClass.ClassName, TObject(PaletteClass));
-          var Shown: TArray<string> := nil;
-          for var Index := 0 to Names.Count - 1 do
-          begin
-            Shown := Shown + [Names[Index]];
-            Classes_ := Classes_ + [TClass(Names.Objects[Index])];
-          end;
-          var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdViewComponentList)), Shown);
-          if (Chosen >= 0) and (Chosen <= High(Classes_)) then
-            PalettePlace(Palette, Classes_[Chosen]);
-        finally
-          Names.Free;
-        end;
-      end
-  else if AId = 'file.openFavorite.properties' then Result := procedure begin FavoritesDialog; end
-  else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
-  else if AId = 'file.new.dataModule' then Result := procedure begin NewDataModule; end
-  else if AId = 'project.addToRepository' then
-    Result := procedure
-      begin
-        { the shown form, else the unit of the shown tab when it has one }
-        var FormFile := if Assigned(ActiveDesign) then ActiveDesign.FileName else
-          if Assigned(Tabs.ActivePage) and (Tabs.ActivePage.Hint <> '') then ChangeFileExt(Tabs.ActivePage.Hint, '.form') else '';
-        if not FileExists(FormFile) then
+        var Packages: TArray<string> := nil;
+        for var Project in GroupProjects do
+          for var Found in TDirectory.GetFiles(Project, '*.dpk') do
+            Packages := Packages + [Found];
+        if Packages = nil then
           Exit;
-        var Title := ChangeFileExt(ExtractFileName(FormFile), '');
-        if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
-          AddToRepository(FormFile, Title);
-      end
-  else if AId = 'view.assistant' then Result := procedure begin StartAssistant; end
-  { Delphi's Install Packages: the list, each one on or off, Add, Remove (the package manager too) }
-  else if (AId = 'component.installPackages') or (AId = 'tools.packageManager') then
-    Result := procedure begin InstallPackagesDialog; end
-  else if AId = 'component.createTemplate' then
-    Result := procedure
-      begin
-        if (ActiveDesign = nil) or (ActiveDesign.Designer.Selected = nil) then
+        var Chosen := if Length(Packages) = 1 then 0 else ChooseFrom(PlainCaption(SRes(@SCmdComponentInstall)), Packages);
+        if (Chosen < 0) or (Chosen > High(Packages)) then
           Exit;
-        var TemplateName := ActiveDesign.Designer.Selected.ClassName + 'Template';
-        if SCInputQuery(PlainCaption(SRes(@SCmdComponentCreateTemplate)), SRes(@SPromptTemplateName), TemplateName) then
-          CreateComponentTemplate(ActiveDesign, TemplateName);
-      end
-  else if AId = 'view.debug.callStack' then Result := procedure begin ShowBottomPanel('callstack'); end
-  else if AId = 'view.debug.localVariables' then Result := procedure begin ShowBottomPanel('locals'); end
-  else if AId = 'view.debug.watches' then Result := procedure begin ShowBottomPanel('watches'); end
-  else if AId = 'view.debug.breakpoints' then Result := procedure begin ShowBottomPanel('breakpoints'); end
-  else if AId = 'run.toCursor' then Result := procedure begin RunToCursor; end
-  else if AId = 'run.untilReturn' then
-    Result := procedure
-    begin
-      if DebugRunning and DebugPaused then
-      begin
-        DebugPaused := False;
-        ExecutionFile := '';
-        DebugSend('{"cmd":"out"}');
+        Package := Packages[Chosen];
       end;
-    end
-  else if AId = 'run.showExecutionPoint' then
-    Result := procedure
-    begin
-      if DebugPaused and FileExists(ExecutionFile) then
-      begin
-        var Place: TCodePlace;
-        Place.FileName := ExecutionFile;
-        Place.Line := ExecutionLine;
-        Place.Column := 1;
-        GoToPlace(Place);
-      end;
-    end
-  else if AId = 'run.addWatch' then
-    Result := procedure
-    begin
-      var Expression := ExpressionAtCaret;
-      if SCInputQuery(PlainCaption(SRes(@SCmdRunAddWatch)), SRes(@SPromptExpression), Expression) then
-        AddWatch(Expression);
-    end
-  else if AId = 'run.evaluate' then
-    Result := procedure
-    begin
-      { Delphi's Evaluate: the answer in the messages }
-      var Expression := ExpressionAtCaret;
-      if SCInputQuery(PlainCaption(SRes(@SCmdRunEvaluate)), SRes(@SPromptExpression), Expression) and DebugPaused then
-      begin
-        var Assignment := Pos(':=', Expression);
-        if Assignment > 0 then
-          Log(Trim(Copy(Expression, 1, Assignment - 1)) + ' = ' + DebugAssign(Copy(Expression, 1, Assignment - 1),
-            Copy(Expression, Assignment + 2, MaxInt)))
-        else
-          Log(Expression + ' = ' + DebugEvaluate(Expression));
-      end;
-    end
-  else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
-  else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
-  else if AId = 'view.messageInfo' then
-    Result := procedure begin RefreshMessageInfo; ShowBottomPanel('messageInfo'); end
-  else if AId = 'view.messages' then
-    { Delphi's Messages: the build's messages when there are some, else the output }
-    Result := procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end
-  else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
-  else if AId = 'view.zoomIn' then Result := procedure begin ZoomActive(1); end
-  else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
-  else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
-  else if AId = 'view.zoomFit' then Result := procedure begin ZoomActive(2); end
-  { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
-  else if AId = 'tools.importDelphiSettings' then Result := procedure begin ImportDelphiSettings; end
-  else if AId = 'project.formatSources' then
-    Result := procedure begin if FFolder <> '' then FormatSources(FFolder, True); end
-  else if AId = 'edit.formatSource' then
-    Result := procedure
-      begin
-        var Editor := ActiveEditor;
-        if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
-          ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
-          Exit;
-        var Formatted: string;
-        if not FormatPascalChecked(Editor.Text, FormatOptionsFor(Tabs.ActivePage.Hint), Formatted) then
+      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      try
+        FileDialog.Filter := 'Pascal (*.pas)|*.pas';
+        if FileDialog.Execute(Handle) and AddUnitToPackage(Package, FileDialog.FileName) then
         begin
-          Log(SRes(@SFormatUnsafe, [ExtractFileName(Tabs.ActivePage.Hint)]));
-          Exit;
+          FillProjectTree;
+          OpenFile(Package);
         end;
-        if Formatted.Replace(#13#10, #10).TrimRight = Editor.Text.Replace(#13#10, #10).TrimRight then
-          Exit;
-        var Caret := Editor.TextPosition;
-        ReplaceEditorText(Editor, Formatted.TrimRight([#13, #10]));
-        Editor.TextPosition := Caret;
-      end
+      finally
+        FileDialog.Free;
+      end;
+    end);
+
+  { Delphi's Getting Started is its welcome page's }
+  Router.Route('help.gettingStarted', procedure begin ShowWelcome; end);
+  Router.Route('help.whatsNew', procedure begin Winapi.ShellAPI.ShellExecuteW(0, 'open', PWideChar(UnicodeString(IdeReleaseNotesUrl)), nil, nil, SW_SHOWNORMAL); end);
+
+  { Shift+F7: into the call, to the next line that has source (the debugger stops only on those) }
+  Router.Route('run.traceToNextLine', procedure begin DebugStep(True); end);
+
+  Router.Route('file.saveProjectAs', procedure
+    begin
+      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      try
+        FolderDialog.Options := [fdoPickFolders];
+        if FolderDialog.Execute(Handle) then
+        begin
+          var Failure := SaveProjectAs(FolderDialog.FileName);
+          if Failure <> '' then
+            UI.Dialogs.ShowMessageBox(Failure, mkError);
+        end;
+      finally
+        FolderDialog.Free;
+      end;
+    end);
+
+  { Project > Deployment: built, then what it needs copied into a folder chosen (Delphi's Deployment Manager
+    deploys the same: the program, its run-time packages, its files) }
+  Router.Route('project.deployment', procedure
+    begin
+      SaveAll;
+      BuildProject;
+      if not LastBuildOk or (LastOutput = '') then
+        Exit;
+      var Needed := DeploymentFiles(LastOutput);
+      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var Target := '';
+      try
+        FolderDialog.Options := [fdoPickFolders];
+        if FolderDialog.Execute(Handle) then
+          Target := IncludeTrailingPathDelimiter(FolderDialog.FileName);
+      finally
+        FolderDialog.Free;
+      end;
+      if Target = '' then
+        Exit;
+      var OwnFolder := ExtractFilePath(ExpandFileName(LastOutput));
+      for var FileName in Needed do
+      begin
+        { the program's folder keeps its layout; the IDE's modules go beside the program }
+        var Relative := if SameText(Copy(FileName, 1, Length(OwnFolder)), OwnFolder) then Copy(FileName, Length(OwnFolder) + 1, MaxInt)
+          else ExtractFileName(FileName);
+        ForceDirectories(ExtractFilePath(Target + Relative));
+        TFile.Copy(FileName, Target + Relative, True);
+        Log(Target + Relative);
+      end;
+    end);
+
+  Router.Route('project.languages.add', procedure
+    begin
+      var Code := '';
+      if SCInputQuery(PlainCaption(SRes(@SCmdProjectLanguagesAdd)), SRes(@SPromptLanguageCode), Code) and AddProjectLanguage(Code) then
+        OpenFile(ProjectLanguageFile(Trim(Code)));
+    end);
+
+  Router.Route('project.languages.remove', procedure
+    begin
+      var Codes := ProjectLanguageCodes;
+      var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdProjectLanguagesRemove)), Codes);
+      if (Chosen >= 0) and (Chosen <= High(Codes)) and
+        (MessageBoxW(Handle, PWideChar(UnicodeString(PlainCaption(SRes(@SCmdProjectLanguagesRemove)) + ' ' + Codes[Chosen])),
+          PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) = IDYES) then
+        RemoveProjectLanguage(Codes[Chosen]);
+    end);
+
+  Router.Route('project.languages.update', procedure begin UpdateProjectLanguages; end);
+
+  Router.Route('view.newEditWindow', procedure
+    begin
+      var Window := NewEditWindow(ActiveEditor);
+      if Assigned(Window) then
+        Window.Show;
+    end);
+
+  Router.Route('file.new.customize', procedure begin CustomizeNewMenu; end);
+  Router.Route('tools.templateLibraries', procedure begin TemplateLibrariesDialog; end);
+  Router.Route('tools.repository', procedure begin RepositoryDialog; end);
+  Router.Route('view.dataExplorer', procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end);
+  Router.Route('view.testExplorer', procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end);
+  Router.Route('run.profile', procedure begin ProfileRun; end);
+  Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); RunTests(''); end);
+  Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); DebugTest(''); end);
+  Router.Route('view.modelView', procedure begin ShowBottomPanel('modelView'); RefreshModelView; end);
+
+  Router.Route('file.openFromVersionControl', procedure
+    begin
+      var Url := '';
+      if not SCInputQuery(PlainCaption(SRes(@SCmdFileOpenFromVersionControl)), SRes(@SPromptCloneUrl), Url) or (Trim(Url) = '') then
+        Exit;
+      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var Parent := '';
+      try
+        FolderDialog.Options := [fdoPickFolders];
+        if FolderDialog.Execute(Handle) then
+          Parent := FolderDialog.FileName;
+      finally
+        FolderDialog.Free;
+      end;
+      if Parent = '' then
+        Exit;
+      Url := Trim(Url);
+      Log(SRes(@SCloning, [Url]));
+      { the clone on a worker thread (a large one takes a while); the folder opened when it is there }
+      var Shell := Self;
+      TThread.CreateAnonymousThread(procedure
+        begin
+          var Folder := '';
+          var Failure := Shell.CloneRepository(Url, Parent, Folder);
+          UI.Forms.Queue(procedure
+            begin
+              if Failure <> '' then
+              begin
+                Shell.Log(Failure);
+                UI.Dialogs.ShowMessageBox(Failure, mkError);
+              end
+              else
+                Shell.OpenFolder(Folder);
+            end);
+        end).Start;
+    end);
+
+  Router.Route('run.attach', procedure begin DebugAttach; end);
+  Router.Route('run.detach', procedure begin if DebugRunning then DebugSend('{"cmd":"detach"}'); end);
+  Router.Route('run.reset', procedure begin if DebugRunning then DebugStop else ResetProgram; end);
+
+  { Edit: the active editor (Delete on a design deletes its selection) }
+  Router.Route('edit.alignToGrid', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end);
+  Router.Route('edit.bringToFront', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.BringSelectionToFront; end);
+  Router.Route('edit.sendToBack', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.SendSelectionToBack; end);
+  Router.Route('edit.align', procedure begin AlignDialog; end);
+  Router.Route('edit.size', procedure begin SizeDialog; end);
+  Router.Route('edit.scale', procedure begin ScaleDialog; end);
+  Router.Route('edit.tabOrder', procedure begin TabOrderDialog; end);
+  Router.Route('edit.creationOrder', procedure begin CreationOrderDialog; end);
+  Router.Route('refactor.extractMethod', procedure begin ExtractMethodCommand; end);
+  Router.Route('refactor.extractResourceString', procedure begin ExtractResourceStringCommand; end);
+  Router.Route('refactor.extractConstant', procedure begin ExtractConstantCommand; end);
+  Router.Route('refactor.encapsulateField', procedure begin EncapsulateField(ActiveEditor); end);
+  Router.Route('refactor.convertToFormat', procedure begin ConvertToFormat(ActiveEditor); end);
+  Router.Route('refactor.constParameters', procedure begin ConstParameters(ActiveEditor); end);
+  Router.Route('refactor.cleanUses', procedure begin CleanUsesCommand; end);
+  Router.Route('refactor.completeCase', procedure begin CompleteCase(ActiveEditor); end);
+  Router.Route('refactor.removeWith', procedure begin RemoveWith(ActiveEditor); end);
+
+  { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
+  Router.Route('refactor.syncEdit', procedure
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.SyncEdit.Visible := not ActiveEditor.SyncEdit.Visible;
+    end);
+
+  Router.Route('refactor.renameUnit', procedure
+    begin
+      if (Tabs.ActivePage = nil) or not SameText(ExtractFileExt(Tabs.ActivePage.Hint), '.pas') then
+        Exit;
+      var UnitFile := Tabs.ActivePage.Hint;
+      var NewName := ChangeFileExt(ExtractFileName(UnitFile), '');
+      if SCInputQuery(PlainCaption(SRes(@SCmdRefactorRenameUnit)), SRes(@SPromptUnitName), NewName) then
+        RenameUnit(UnitFile, Trim(NewName));
+    end);
+
+  Router.Route('refactor.introduceVariable', procedure
+  begin
+    var Name := 'Value';
+    if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
+      SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceVariable)), SRes(@SPromptVariableName), Name) then
+      IntroduceVariable(ActiveEditor, Trim(Name));
+  end);
+
+  Router.Route('refactor.inlineVariable', procedure begin InlineVariable(ActiveEditor); end);
+
+  Router.Route('refactor.extractInterface', procedure
+  begin
+    var Name := 'IExtracted';
+    if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractInterface)), SRes(@SPromptInterfaceName), Name) then
+      ExtractInterface(ActiveEditor, Trim(Name));
+  end);
+
+  Router.Route('refactor.changeParams', procedure begin ChangeParamsCommand; end);
+  Router.Route('refactor.move', procedure begin MoveRoutineCommand; end);
+
+  Router.Route(['search.callHierarchy', 'search.typeHierarchy'], procedure(const AId: string)
+    begin
+      var Editor := ActiveEditor;
+      if Editor = nil then
+        Exit;
+      var Name := Editor.WordAtTextPosition(Editor.TextPosition);
+      if AId = 'search.callHierarchy' then
+        ShowCallHierarchy(Name)
+      else
+        ShowTypeHierarchy(Name);
+      ShowBottomPanel('hierarchy');
+    end);
+
+  Router.Route('view.classExplorer', procedure
+  begin
+    RefreshClassExplorer;
+    if Assigned(HostOfPanel('classes')) then
+      HostOfPanel('classes').Docking.ShowPanel('classes');
+  end);
+
+  Router.Route('view.toolbars.standard', procedure begin ToggleHiddenTool('bar:standard'); end);
+  Router.Route('view.toolbars.view', procedure begin ToggleHiddenTool('bar:view'); end);
+  Router.Route('view.toolbars.debug', procedure begin ToggleHiddenTool('bar:debug'); end);
+
+  { Delphi's Desktop bar: the layouts (default, debug) and saving one }
+  Router.Route('view.toolbars.desktop', procedure begin ToggleHiddenTool('bar:desktop'); end);
+  Router.Route('view.toolbars.customize', procedure begin CustomizeToolBar; end);
+  Router.Route('view.projects', procedure begin ShowDockPanel('project'); end);
+  Router.Route('view.zenMode', procedure begin ToggleZen; end);
+  Router.Route('view.fileExplorer', procedure begin RefreshFileExplorer; ShowDockPanel('files'); end);
+  Router.Route('view.codeMetrics', procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end);
+  Router.Route('view.unitDependencies', procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end);
+  Router.Route('view.objectInspector', procedure begin ShowDockPanel('inspector'); end);
+  Router.Route('view.structure', procedure begin ShowDockPanel('structure'); end);
+  Router.Route('view.toolPalette', procedure begin ShowDockPanel('palette'); end);
+  Router.Route('view.debug.eventLog', procedure begin ShowBottomPanel('events'); end);
+  Router.Route('view.debug.threads', procedure begin ShowBottomPanel('threads'); end);
+  Router.Route('view.debug.modules', procedure begin ShowBottomPanel('modules'); end);
+  Router.Route('view.debug.memoryLeaks', procedure begin ShowBottomPanel('leaks'); end);
+  Router.Route('view.gitHistory', procedure begin RefreshGitHistory; ShowBottomPanel('gitHistory'); end);
+  Router.Route('view.toDoList', procedure begin RefreshToDo; ShowBottomPanel('todo'); end);
+  Router.Route('view.desktops.default', procedure begin ApplyDesktop(DefaultDesktop); end);
+
+  Router.Route('view.desktops.debug', procedure
+  begin
+    { the debug desktop (Set Debug Desktop's, else the one named Debug), else the debugger's panels shown }
+    if not LoadDesktop(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug') then
+    begin
+      ShowBottomPanel('watches');
+      ShowBottomPanel('locals');
+      ShowBottomPanel('callstack');
+    end;
+  end);
+
+  Router.Route('view.desktops.save', procedure
+  begin
+    var Name := 'Debug';
+    if SCInputQuery(PlainCaption(SRes(@SCmdViewDesktopsSave)), SRes(@SPromptDesktopName), Name) then
+    begin
+      SaveDesktop(Name);
+      BuildMenu;
+    end;
+  end);
+
+  Router.Route('view.desktops.delete', procedure begin DeleteDesktopsDialog; end);
+
+  Router.Route('refactor.extractSuperclass', procedure
+  begin
+    var Name := 'TBase';
+    if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractSuperclass)), SRes(@SPromptClassName), Name) then
+      ExtractSuperclass(ActiveEditor, Trim(Name));
+  end);
+
+  Router.Route('refactor.pullMembersUp', procedure begin MoveMember(ActiveEditor, True); end);
+  Router.Route('refactor.pushMembersDown', procedure begin MoveMember(ActiveEditor, False); end);
+
+  Router.Route('refactor.introduceField', procedure
+  begin
+    var Name := 'FValue';
+    if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
+      SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceField)), SRes(@SPromptVariableName), Name) then
+      IntroduceField(ActiveEditor, Trim(Name));
+  end);
+
+  Router.Route('refactor.safeDelete', procedure begin SafeDelete(ActiveEditor); end);
+  Router.Route('edit.flipChildren.all', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end);
+  Router.Route('edit.flipChildren.selected', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end);
+  Router.Route('edit.lockControls', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end);
+
+  { the Edit menu works on what is in front: the design, else the code }
+  Router.Route('edit.undo', procedure begin if Assigned(ActiveDesign) then UndoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end);
+  Router.Route('edit.redo', procedure begin if Assigned(ActiveDesign) then RedoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end);
+  Router.Route('edit.cut', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CutSelection else if Assigned(ActiveEditor) then ActiveEditor.CutToClipboard; end);
+  Router.Route('edit.copy', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CopySelection else if Assigned(ActiveEditor) then ActiveEditor.CopyToClipboard; end);
+  Router.Route('edit.paste', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.PasteSelection else if Assigned(ActiveEditor) then ActiveEditor.PasteFromClipboard; end);
+  Router.Route('edit.selectAll', procedure begin if Assigned(ActiveDesign) then SelectAllInDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.SelectAll; end);
+
+  Router.Route('edit.delete', procedure
+    begin
+      if Assigned(ActiveDesign) then ActiveDesign.Designer.DeleteSelected
+      else if Assigned(ActiveEditor) then ActiveEditor.DeleteSelection;
+    end);
+
+  { Search: the editor's find window }
+  Router.Route('search.find', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end);
+  Router.Route('search.replace', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end);
+  Router.Route('refactor.declareVariable', procedure begin DeclareCommand(False); end);
+  Router.Route('refactor.declareField', procedure begin DeclareCommand(True); end);
+  Router.Route(['search.findSymbol', 'search.browseSymbol'], procedure(const AId: string) begin FindSymbolCommand; end);
+  Router.Route('refactor.rename', procedure begin RenameCommand; end);
+  Router.Route('refactor.findUnit', procedure begin FindUnitCommand; end);
+  Router.Route('search.findOriginalSymbol', procedure begin GoToDeclaration; end);
+  Router.Route('search.incremental', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end);
+  Router.Route('search.findInFiles', procedure begin FindInFilesDialog; end);
+  Router.Route('search.again', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end);
+  Router.Route('search.goToLine', procedure begin GoToLineAsked; end);
+  Router.Route('file.close', procedure begin CloseActive; end);
+  Router.Route('view.welcomePage', procedure begin ShowWelcome; end);
+  Router.Route('view.units', procedure begin ViewUnits; end);
+  Router.Route('view.forms', procedure begin ViewForms; end);
+  Router.Route('file.closeAll', procedure begin CloseAll; end);
+  Router.Route('file.saveAs', procedure begin SaveActiveAs; end);
+  Router.Route('file.new.unit', procedure begin NewUnit; end);
+  Router.Route('file.new.form', procedure begin NewForm; end);
+  Router.Route(['file.new.vclApp', 'project.addNewProject'], procedure(const AId: string) begin NewVclApplication; end);
+  Router.Route('file.new.consoleApp', procedure begin NewConsoleApplication; end);
+  Router.Route('project.clean', procedure begin CleanProject(False); end);
+  Router.Route('project.clearUnitCache', procedure begin CleanProject(True); end);
+  Router.Route('search.goToDefinition', procedure begin GoToDeclaration; end);
+  Router.Route('search.goToImplementation', procedure begin GoToImplementation; end);
+  Router.Route('view.desktops.startup', procedure begin StartupDesktopDialog; end);
+  Router.Route('view.desktops.setDebug', procedure begin DebugDesktopDialog; end);
+
+  { Delphi 7's Component List (d7studio's): the palette's components by name, the chosen one put on the form }
+  Router.Route('view.componentList', procedure
+    begin
+      var Classes_: TArray<TClass> := nil;
+      var Names := TStringList.Create;
+      try
+        Names.Sorted := True;
+        for var PaletteClass in Palette.AllClasses do
+          if not Palette.IsHidden(PaletteClass) then
+            Names.AddObject(PaletteClass.ClassName, TObject(PaletteClass));
+        var Shown: TArray<string> := nil;
+        for var Index := 0 to Names.Count - 1 do
+        begin
+          Shown := Shown + [Names[Index]];
+          Classes_ := Classes_ + [TClass(Names.Objects[Index])];
+        end;
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdViewComponentList)), Shown);
+        if (Chosen >= 0) and (Chosen <= High(Classes_)) then
+          PalettePlace(Palette, Classes_[Chosen]);
+      finally
+        Names.Free;
+      end;
+    end);
+
+  Router.Route('file.openFavorite.properties', procedure begin FavoritesDialog; end);
+  Router.Route('file.new.frame', procedure begin NewFrame; end);
+  Router.Route('file.new.dataModule', procedure begin NewDataModule; end);
+
+  Router.Route('project.addToRepository', procedure
+    begin
+      { the shown form, else the unit of the shown tab when it has one }
+      var FormFile := if Assigned(ActiveDesign) then ActiveDesign.FileName else
+        if Assigned(Tabs.ActivePage) and (Tabs.ActivePage.Hint <> '') then ChangeFileExt(Tabs.ActivePage.Hint, '.form') else '';
+      if not FileExists(FormFile) then
+        Exit;
+      var Title := ChangeFileExt(ExtractFileName(FormFile), '');
+      if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
+        AddToRepository(FormFile, Title);
+    end);
+
+  Router.Route('view.assistant', procedure begin StartAssistant; end);
+
+  { Delphi's Install Packages: the list, each one on or off, Add, Remove (the package manager too) }
+  Router.Route(['component.installPackages', 'tools.packageManager'], procedure(const AId: string) begin InstallPackagesDialog; end);
+
+  Router.Route('component.createTemplate', procedure
+    begin
+      if (ActiveDesign = nil) or (ActiveDesign.Designer.Selected = nil) then
+        Exit;
+      var TemplateName := ActiveDesign.Designer.Selected.ClassName + 'Template';
+      if SCInputQuery(PlainCaption(SRes(@SCmdComponentCreateTemplate)), SRes(@SPromptTemplateName), TemplateName) then
+        CreateComponentTemplate(ActiveDesign, TemplateName);
+    end);
+
+  Router.Route('view.debug.callStack', procedure begin ShowBottomPanel('callstack'); end);
+  Router.Route('view.debug.localVariables', procedure begin ShowBottomPanel('locals'); end);
+  Router.Route('view.debug.watches', procedure begin ShowBottomPanel('watches'); end);
+  Router.Route('view.debug.breakpoints', procedure begin ShowBottomPanel('breakpoints'); end);
+  Router.Route('run.toCursor', procedure begin RunToCursor; end);
+
+  Router.Route('run.untilReturn', procedure
+  begin
+    if DebugRunning and DebugPaused then
+    begin
+      DebugPaused := False;
+      ExecutionFile := '';
+      DebugSend('{"cmd":"out"}');
+    end;
+  end);
+
+  Router.Route('run.showExecutionPoint', procedure
+  begin
+    if DebugPaused and FileExists(ExecutionFile) then
+    begin
+      var Place: TCodePlace;
+      Place.FileName := ExecutionFile;
+      Place.Line := ExecutionLine;
+      Place.Column := 1;
+      GoToPlace(Place);
+    end;
+  end);
+
+  Router.Route('run.addWatch', procedure
+  begin
+    var Expression := ExpressionAtCaret;
+    if SCInputQuery(PlainCaption(SRes(@SCmdRunAddWatch)), SRes(@SPromptExpression), Expression) then
+      AddWatch(Expression);
+  end);
+
+  Router.Route('run.evaluate', procedure
+  begin
+    { Delphi's Evaluate: the answer in the messages }
+    var Expression := ExpressionAtCaret;
+    if SCInputQuery(PlainCaption(SRes(@SCmdRunEvaluate)), SRes(@SPromptExpression), Expression) and DebugPaused then
+    begin
+      var Assignment := Pos(':=', Expression);
+      if Assignment > 0 then
+        Log(Trim(Copy(Expression, 1, Assignment - 1)) + ' = ' + DebugAssign(Copy(Expression, 1, Assignment - 1),
+          Copy(Expression, Assignment + 2, MaxInt)))
+      else
+        Log(Expression + ' = ' + DebugEvaluate(Expression));
+    end;
+  end);
+
+  Router.Route('view.bookmarks', procedure begin ShowBookmarks; end);
+  Router.Route('view.findResults', procedure begin ShowBottomPanel('search'); end);
+  Router.Route('view.messageInfo', procedure begin RefreshMessageInfo; ShowBottomPanel('messageInfo'); end);
+
+  { Delphi's Messages: the build's messages when there are some, else the output }
+  Router.Route('view.messages', procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end);
+  Router.Route('view.terminal', procedure begin ShowTerminal; end);
+  Router.Route('view.zoomIn', procedure begin ZoomActive(1); end);
+  Router.Route('view.zoomOut', procedure begin ZoomActive(-1); end);
+  Router.Route('view.zoomReset', procedure begin ZoomActive(0); end);
+  Router.Route('view.zoomFit', procedure begin ZoomActive(2); end);
+
+  { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
+  Router.Route('tools.importDelphiSettings', procedure begin ImportDelphiSettings; end);
+  Router.Route('project.formatSources', procedure begin if FFolder <> '' then FormatSources(FFolder, True); end);
+
+  Router.Route('edit.formatSource', procedure
+    begin
+      var Editor := ActiveEditor;
+      if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
+        ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
+        Exit;
+      var Formatted: string;
+      if not FormatPascalChecked(Editor.Text, FormatOptionsFor(Tabs.ActivePage.Hint), Formatted) then
+      begin
+        Log(SRes(@SFormatUnsafe, [ExtractFileName(Tabs.ActivePage.Hint)]));
+        Exit;
+      end;
+      if Formatted.Replace(#13#10, #10).TrimRight = Editor.Text.Replace(#13#10, #10).TrimRight then
+        Exit;
+      var Caret := Editor.TextPosition;
+      ReplaceEditorText(Editor, Formatted.TrimRight([#13, #10]));
+      Editor.TextPosition := Caret;
+    end);
+
   { the editors' minimap and word wrap: on or off for every open editor and the ones opened after }
-  else if AId = 'view.minimap' then
-    Result := procedure
-      begin
-        EditorsMinimap := not EditorsMinimap;
-        ApplyEditorView;
-      end
-  else if AId = 'view.stickyScroll' then
-    Result := procedure
-      begin
-        EditorsStickyScroll := not EditorsStickyScroll;
-        ApplyEditorView;
-      end
-  else if AId = 'view.parameterNames' then
-    Result := procedure
-      begin
-        EditorsParameterNames := not EditorsParameterNames;
-        ApplyEditorView;
-      end
-  else if AId = 'view.codeLens' then
-    Result := procedure
-      begin
-        EditorsCodeLens := not EditorsCodeLens;
-        ApplyEditorView;
-      end
-  else if AId = 'view.wordWrap' then
-    Result := procedure
-      begin
-        EditorsWordWrap := not EditorsWordWrap;
-        ApplyEditorView;
-      end
-  else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
-  else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
-  else if AId = 'project.defaultOptions' then Result := procedure begin DefaultProjectOptionsDialog; end
-  else if (AId = 'project.configuration.debug') or (AId = 'project.configuration.release') then
-    Result := procedure
-      begin
-        if FFolder <> '' then
-          SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
-      end
-  else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
-  else if AId = 'tools.editorOptions' then Result := procedure begin OptionsDialog(2); end
-  else if AId = 'tools.formatterOptions' then Result := procedure begin OptionsDialog(4); end
-  else if AId = 'tools.debuggerOptions' then Result := procedure begin OptionsDialog(5); end
-  else if AId = 'tools.configureTools' then Result := procedure begin ConfigureToolsDialog; end
-  else if AId = 'project.resources' then Result := procedure begin ResourcesDialog; end
-  else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
-  else if (AId = 'tools.keymap.default') or (AId = 'tools.keymap.visualStudio') then
-    Result := procedure
-      begin
-        var Wanted := if AId = 'tools.keymap.visualStudio' then 'visualStudio' else '';
-        ApplyKeymap(Wanted);
-        Options.Keymap := Wanted;
-        SaveOptions;
-      end
-  else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
+  Router.Route('view.minimap', procedure
+    begin
+      EditorsMinimap := not EditorsMinimap;
+      ApplyEditorView;
+    end);
+
+  Router.Route('view.stickyScroll', procedure
+    begin
+      EditorsStickyScroll := not EditorsStickyScroll;
+      ApplyEditorView;
+    end);
+
+  Router.Route('view.parameterNames', procedure
+    begin
+      EditorsParameterNames := not EditorsParameterNames;
+      ApplyEditorView;
+    end);
+
+  Router.Route('view.codeLens', procedure
+    begin
+      EditorsCodeLens := not EditorsCodeLens;
+      ApplyEditorView;
+    end);
+
+  Router.Route('view.wordWrap', procedure
+    begin
+      EditorsWordWrap := not EditorsWordWrap;
+      ApplyEditorView;
+    end);
+
+  Router.Route('view.toggleFormUnit', procedure begin ToggleFormUnit; end);
+  Router.Route('project.options', procedure begin ProjectOptionsDialog; end);
+  Router.Route('project.defaultOptions', procedure begin DefaultProjectOptionsDialog; end);
+
+  Router.Route(['project.configuration.debug', 'project.configuration.release'], procedure(const AId: string)
+    begin
+      if FFolder <> '' then
+        SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
+    end);
+
+  Router.Route('tools.options', procedure begin OptionsDialog; end);
+  Router.Route('tools.editorOptions', procedure begin OptionsDialog(2); end);
+  Router.Route('tools.formatterOptions', procedure begin OptionsDialog(4); end);
+  Router.Route('tools.debuggerOptions', procedure begin OptionsDialog(5); end);
+  Router.Route('tools.configureTools', procedure begin ConfigureToolsDialog; end);
+  Router.Route('project.resources', procedure begin ResourcesDialog; end);
+  Router.Route('tools.language.korean', procedure begin SetLanguage('ko'); end);
+
+  Router.Route(['tools.keymap.default', 'tools.keymap.visualStudio'], procedure(const AId: string)
+    begin
+      var Wanted := if AId = 'tools.keymap.visualStudio' then 'visualStudio' else '';
+      ApplyKeymap(Wanted);
+      Options.Keymap := Wanted;
+      SaveOptions;
+    end);
+
+  Router.Route('tools.language.english', procedure begin SetLanguage('en'); end);
+end;
+
+function TIdeShell.ActionFor(const AId: string): TCommandAction;
+begin
+  Result := Router.ActionFor(AId);
+
   { a refactoring that changes the editor's text: its preview first (not rename - it has its own -, nor the ones
     that touch files or only switch a mode) }
   if Assigned(Result) and AId.StartsWith('refactor.') and not ((AId = 'refactor.rename') or (AId = 'refactor.renameUnit') or

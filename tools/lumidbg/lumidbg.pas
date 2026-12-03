@@ -413,9 +413,18 @@ var
 
 procedure LoadModuleLines(const APath: string; ABase: UInt64);
 begin
-  if APath = '' then
+  { the IDE's Options > Symbol Tables: LUMIDBG_MODULE_SYMBOLS=0 the program's own only; LUMIDBG_SYMBOLS the folders
+    (';' between them) a module's .dbg is looked for in when it is not beside the module }
+  if (APath = '') or (GetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS') = '0') then
     Exit;
   var Source := ChangeFileExt(APath, '.dbg');
+  if not FileExists(Source) then
+    for var Folder in GetEnvironmentVariable('LUMIDBG_SYMBOLS').Split([';'], TStringSplitOptions.ExcludeEmpty) do
+      if FileExists(IncludeTrailingPathDelimiter(Trim(Folder)) + ExtractFileName(Source)) then
+      begin
+        Source := IncludeTrailingPathDelimiter(Trim(Folder)) + ExtractFileName(Source);
+        Break;
+      end;
   if not FileExists(Source) then
   begin
     { only the platform's packages carry line information (a system DLL has none) }

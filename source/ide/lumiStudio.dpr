@@ -143,6 +143,16 @@ type
     HiddenInsight: string;
     InsightRecentFirst: Boolean;
     InsightRecent: string;
+    { Tools > Options > Event Log (Delphi's Debugger > Event Log): cleared on run, its length (0 unlimited), the
+      kinds left out (',thread,module,') }
+    EventClearOnRun: Boolean;
+    EventLength: Integer;
+    HiddenEvents: string;
+    { Tools > Options > Visualizers: the TStrings visualizer offered }
+    StringsVisualizer: Boolean;
+    { Tools > Options > Symbol Tables: the packages' line information read too, the folders their .dbg files are in }
+    LoadAllSymbols: Boolean;
+    SymbolPath: string;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -970,6 +980,8 @@ type
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
     procedure DebugTick(Sender: TObject);
     procedure DebugEvent(const ALine: string);
+    { Options > Symbol Tables for lumidbg (it inherits the IDE's environment) }
+    procedure ApplyDebuggerEnvironment;
     procedure EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;
       var ABackground: System.UITypes.TColor);
     procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
@@ -6835,6 +6847,9 @@ begin
   Result.ZenHideTools := True;
   Result.ZenHideStatus := True;
   Result.InsightRecentFirst := True;
+  Result.EventClearOnRun := True;
+  Result.StringsVisualizer := True;
+  Result.LoadAllSymbols := True;
   Result.SearchHighlight := True;
   Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
@@ -6870,7 +6885,9 @@ begin
     'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
     SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
     'zenHideStatus', ZenHideStatus, 'zenMaximize', ZenMaximize, 'hiddenInsight', HiddenInsight, 'insightRecentFirst',
-    InsightRecentFirst, 'insightRecent', InsightRecent]);
+    InsightRecentFirst, 'insightRecent', InsightRecent, 'eventClearOnRun', EventClearOnRun, 'eventLength', EventLength,
+    'hiddenEvents', HiddenEvents, 'stringsVisualizer', StringsVisualizer, 'loadAllSymbols', LoadAllSymbols, 'symbolPath',
+    SymbolPath]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -7001,6 +7018,18 @@ begin
       Result.InsightRecentFirst := Doc.B['insightRecentFirst'];
     if Doc.Contains('insightRecent') then
       Result.InsightRecent := Doc.S['insightRecent'];
+    if Doc.Contains('eventClearOnRun') then
+      Result.EventClearOnRun := Doc.B['eventClearOnRun'];
+    if Doc.Contains('eventLength') then
+      Result.EventLength := EnsureRange(Doc.I['eventLength'], 0, 100000);
+    if Doc.Contains('hiddenEvents') then
+      Result.HiddenEvents := Doc.S['hiddenEvents'];
+    if Doc.Contains('stringsVisualizer') then
+      Result.StringsVisualizer := Doc.B['stringsVisualizer'];
+    if Doc.Contains('loadAllSymbols') then
+      Result.LoadAllSymbols := Doc.B['loadAllSymbols'];
+    if Doc.Contains('symbolPath') then
+      Result.SymbolPath := Doc.S['symbolPath'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -9776,6 +9805,60 @@ begin
     RecentFirstBox.Caption := SRes(@SOptionsInsightRecentFirst);
     RecentFirstBox.Checked := Options.InsightRecentFirst;
     RecentFirstBox.SetBounds(16, 16 + Length(InsightKinds) * 32 + 12, 400, 24);
+    { Event Log }
+    var ClearOnRunBox := TSCCheckBox.Create(Dialog);
+    ClearOnRunBox.Parent := Holder.Pages[20];
+    ClearOnRunBox.Caption := SRes(@SOptionsEventClearOnRun);
+    ClearOnRunBox.Checked := Options.EventClearOnRun;
+    ClearOnRunBox.SetBounds(16, 16, 400, 24);
+    var UnlimitedBox := TSCCheckBox.Create(Dialog);
+    UnlimitedBox.Parent := Holder.Pages[20];
+    UnlimitedBox.Caption := SRes(@SOptionsEventUnlimited);
+    UnlimitedBox.Checked := Options.EventLength = 0;
+    UnlimitedBox.SetBounds(16, 48, 400, 24);
+    var EventLengthLabel := TSCLabel.Create(Dialog);
+    EventLengthLabel.Parent := Holder.Pages[20];
+    EventLengthLabel.Caption := SRes(@SOptionsEventLength);
+    EventLengthLabel.SetBounds(16, 82, 200, 20);
+    var EventLengthBox := TSpinEdit.Create(Dialog);
+    EventLengthBox.Parent := Holder.Pages[20];
+    EventLengthBox.Min := 10;
+    EventLengthBox.Max := 100000;
+    EventLengthBox.Value := if Options.EventLength > 0 then Options.EventLength else 1000;
+    EventLengthBox.SetBounds(16, 104, 120, 28);
+    var EventKinds: TArray<string> := ['breakpoints', 'process', 'thread', 'module', 'output'];
+    var EventCaptions := [SRes(@SOptionsEventBreakpoints), SRes(@SOptionsEventProcess), SRes(@SOptionsEventThread),
+      SRes(@SOptionsEventModule), SRes(@SOptionsEventOutput)];
+    var EventBoxes: TArray<TSCCheckBox> := nil;
+    for var Index := 0 to High(EventKinds) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[20];
+      Box.Caption := EventCaptions[Index];
+      Box.Checked := Pos(',' + EventKinds[Index] + ',', ',' + Options.HiddenEvents + ',') = 0;
+      Box.SetBounds(16, 148 + Index * 30, 400, 24);
+      EventBoxes := EventBoxes + [Box];
+    end;
+    { Visualizers }
+    var VisualizerBox := TSCCheckBox.Create(Dialog);
+    VisualizerBox.Parent := Holder.Pages[21];
+    VisualizerBox.Caption := PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '');
+    VisualizerBox.Checked := Options.StringsVisualizer;
+    VisualizerBox.SetBounds(16, 16, 400, 24);
+    { Symbol Tables }
+    var AllSymbolsBox := TSCCheckBox.Create(Dialog);
+    AllSymbolsBox.Parent := Holder.Pages[22];
+    AllSymbolsBox.Caption := SRes(@SOptionsLoadAllSymbols);
+    AllSymbolsBox.Checked := Options.LoadAllSymbols;
+    AllSymbolsBox.SetBounds(16, 16, 400, 24);
+    var SymbolPathLabel := TSCLabel.Create(Dialog);
+    SymbolPathLabel.Parent := Holder.Pages[22];
+    SymbolPathLabel.Caption := SRes(@SOptionsSymbolPath);
+    SymbolPathLabel.SetBounds(16, 52, 300, 20);
+    var SymbolPathBox := TSCEdit.Create(Dialog);
+    SymbolPathBox.Parent := Holder.Pages[22];
+    SymbolPathBox.Text := Options.SymbolPath;
+    SymbolPathBox.SetBounds(16, 74, 460, 28);
     LanguageBox.OnChange := ToolButtonHandler(procedure
       begin
         if (LanguageBox.ItemIndex < 0) or (LanguageBox.ItemIndex = LanguageShown) then
@@ -9854,6 +9937,16 @@ begin
         HiddenKinds := HiddenKinds + (if HiddenKinds <> '' then ',' else '') + InsightKinds[Index];
     Options.HiddenInsight := HiddenKinds;
     Options.InsightRecentFirst := RecentFirstBox.Checked;
+    Options.EventClearOnRun := ClearOnRunBox.Checked;
+    Options.EventLength := if UnlimitedBox.Checked then 0 else Round(EventLengthBox.Value);
+    var HiddenEventKinds := '';
+    for var Index := 0 to High(EventKinds) do
+      if not EventBoxes[Index].Checked then
+        HiddenEventKinds := HiddenEventKinds + (if HiddenEventKinds <> '' then ',' else '') + EventKinds[Index];
+    Options.HiddenEvents := HiddenEventKinds;
+    Options.StringsVisualizer := VisualizerBox.Checked;
+    Options.LoadAllSymbols := AllSymbolsBox.Checked;
+    Options.SymbolPath := Trim(SymbolPathBox.Text);
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -11529,7 +11622,7 @@ begin
         begin
           if Assigned(LocalVariables.SelectedNode) then
             ShowStringsVisualizer(LocalVariables.SelectedNode.Hint);
-        end).Enabled := Assigned(Node) and (Node.Hint <> '') and IsStringListValue(Node.Text);
+        end).Enabled := Options.StringsVisualizer and Assigned(Node) and (Node.Hint <> '') and IsStringListValue(Node.Text);
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(LocalVariables.SelectedNode) then
@@ -11565,7 +11658,7 @@ begin
         begin
           if Assigned(Watches.SelectedNode) then
             ShowStringsVisualizer(Watches.SelectedNode.Hint);
-        end).Enabled := Assigned(Watches.SelectedNode) and (Watches.SelectedNode.Hint <> '') and
+        end).Enabled := Options.StringsVisualizer and Assigned(Watches.SelectedNode) and (Watches.SelectedNode.Hint <> '') and
           IsStringListValue(Watches.SelectedNode.Text);
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
@@ -18407,8 +18500,18 @@ begin
   StartDebugger(['run', LastOutput] + SplitArguments(RunParameters), LastOutput);
 end;
 
+procedure TIdeShell.ApplyDebuggerEnvironment;
+begin
+  var SymbolsFlag: string := if Options.LoadAllSymbols then '1' else '0';
+  SetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS', PChar(SymbolsFlag));
+  SetEnvironmentVariable('LUMIDBG_SYMBOLS', PChar(Options.SymbolPath));
+end;
+
 procedure TIdeShell.StartDebugger(const AArguments: TArray<string>; const AProgram: string);
 begin
+  if Options.EventClearOnRun and Assigned(EventLog) then
+    EventLog.Items.Clear;
+  ApplyDebuggerEnvironment;
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
@@ -19696,7 +19799,12 @@ begin
   try
     var Kind := Event.S['event'];
     { the event log: its time and what it said (stack and value answers are the panels') }
-    if Assigned(EventLog) and (Kind <> 'stack') and (Kind <> 'value') and (Kind <> 'locals') then
+    { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
+    var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') then 'breakpoints'
+      else if (Kind = 'started') or (Kind = 'ready') or (Kind = 'exited') or (Kind = 'error') or (Kind = 'exception') then 'process'
+      else if Kind = 'thread' then 'thread' else if Kind = 'module' then 'module' else if Kind = 'output' then 'output' else '';
+    var Logged := (Category = '') or (Pos(',' + Category + ',', ',' + Options.HiddenEvents + ',') = 0);
+    if Assigned(EventLog) and Logged and (Kind <> 'stack') and (Kind <> 'value') and (Kind <> 'locals') then
     begin
       var Said := Kind;
       if Event.Contains('reason') then
@@ -19708,6 +19816,10 @@ begin
       if Event.Contains('text') then
         Said := Said + ' ' + Trim(Event.S['text']);
       EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  ' + Said);
+      { its length: the oldest go }
+      if Options.EventLength > 0 then
+        while EventLog.Items.Count > Options.EventLength do
+          EventLog.Items.Delete(0);
     end;
     if Kind = 'ready' then
     begin
@@ -21214,7 +21326,8 @@ begin
     SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
     SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
     SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions),
-    SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle)];
+    SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle),
+    SRes(@SOptionsEventLog), SRes(@SOptionsVisualizers), SRes(@SOptionsSymbolTables)];
 end;
 
 procedure TIdeShell.ToggleZen;
@@ -24283,8 +24396,27 @@ begin
         if Entry.Kind = ikComponent then
           ComponentsLeft := True;
       Shell.Options := KeptInsight;
-      Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.OptionsPageTitles) = 20),
+      Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.OptionsPageTitles) = 23),
         BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
+      { Options > Event Log: a kind left out not logged, the length kept; Symbol Tables: lumidbg's environment }
+      var KeptDebugOptions := Shell.Options;
+      var KeptEvents := Shell.EventLog.Items.Count;
+      Shell.Options.HiddenEvents := 'thread';
+      Shell.DebugEvent('{"event":"thread","text":"left out"}');
+      var ThreadLeftOut := Shell.EventLog.Items.Count = KeptEvents;
+      Shell.Options.EventLength := 2;
+      for var EventIndex := 1 to 4 do
+        Shell.DebugEvent('{"event":"output","text":"line ' + IntToStr(EventIndex) + '"}');
+      var LengthKept := (Shell.EventLog.Items.Count = 2) and Shell.EventLog.Items[1].Caption.EndsWith('line 4');
+      Shell.Options.LoadAllSymbols := False;
+      Shell.Options.SymbolPath := 'C:\Symbols';
+      Shell.ApplyDebuggerEnvironment;
+      var SymbolsSet := (GetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS') = '0') and (GetEnvironmentVariable('LUMIDBG_SYMBOLS') = 'C:\Symbols');
+      Shell.Options := KeptDebugOptions;
+      Shell.ApplyDebuggerEnvironment;
+      Shell.EventLog.Items.Clear;
+      Check('debugger options: event log, symbols', ThreadLeftOut and LengthKept and SymbolsSet,
+        Format('thread %s length %s symbols %s', [BoolToStr(ThreadLeftOut, True), BoolToStr(LengthKept, True), BoolToStr(SymbolsSet, True)]));
       { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
       Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
       Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);

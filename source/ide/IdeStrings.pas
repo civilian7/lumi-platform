@@ -448,6 +448,19 @@ resourcestring
   SOptionsZenMaximize = '창 최대화';
   SOptionsInsightRecentFirst = '최근에 고른 것 먼저';
   SInsightOptionsPage = '옵션 페이지';
+  SOptionsEventLog = '이벤트 기록';
+  SOptionsEventClearOnRun = '실행할 때 지우기';
+  SOptionsEventUnlimited = '길이 제한 없음';
+  SOptionsEventLength = '길이(줄)';
+  SOptionsEventBreakpoints = '중단점 메시지';
+  SOptionsEventProcess = '프로세스 메시지';
+  SOptionsEventThread = '스레드 메시지';
+  SOptionsEventModule = '모듈 메시지';
+  SOptionsEventOutput = '출력 메시지';
+  SOptionsVisualizers = '시각화기';
+  SOptionsSymbolTables = '기호 표';
+  SOptionsLoadAllSymbols = '모든 기호 읽기';
+  SOptionsSymbolPath = '디버그 기호 찾는 경로';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -526,7 +539,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..491] of TSCResStringItem = (
+  IdeStringItems: array[0..504] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -959,6 +972,19 @@ const
     (Res: @SOptionsZenMaximize; Name: 'SOptionsZenMaximize'),
     (Res: @SOptionsInsightRecentFirst; Name: 'SOptionsInsightRecentFirst'),
     (Res: @SInsightOptionsPage; Name: 'SInsightOptionsPage'),
+    (Res: @SOptionsEventLog; Name: 'SOptionsEventLog'),
+    (Res: @SOptionsEventClearOnRun; Name: 'SOptionsEventClearOnRun'),
+    (Res: @SOptionsEventUnlimited; Name: 'SOptionsEventUnlimited'),
+    (Res: @SOptionsEventLength; Name: 'SOptionsEventLength'),
+    (Res: @SOptionsEventBreakpoints; Name: 'SOptionsEventBreakpoints'),
+    (Res: @SOptionsEventProcess; Name: 'SOptionsEventProcess'),
+    (Res: @SOptionsEventThread; Name: 'SOptionsEventThread'),
+    (Res: @SOptionsEventModule; Name: 'SOptionsEventModule'),
+    (Res: @SOptionsEventOutput; Name: 'SOptionsEventOutput'),
+    (Res: @SOptionsVisualizers; Name: 'SOptionsVisualizers'),
+    (Res: @SOptionsSymbolTables; Name: 'SOptionsSymbolTables'),
+    (Res: @SOptionsLoadAllSymbols; Name: 'SOptionsLoadAllSymbols'),
+    (Res: @SOptionsSymbolPath; Name: 'SOptionsSymbolPath'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

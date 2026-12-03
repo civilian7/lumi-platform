@@ -670,6 +670,8 @@ type
     DebugTimer: UI.Timers.TTimer;
     DebugBreakpoints: TStringList;
     DebugPaused: Boolean;
+    { the call stack's frame chosen (0 the innermost): locals, watches and evaluation are its (Delphi) }
+    DebugFrame: Integer;
     ExecutionFile: string;
     ExecutionLine: Integer;
     BuildForDebugging: Boolean;
@@ -19763,6 +19765,7 @@ begin
     end
     else if Kind = 'stopped' then
     begin
+      DebugFrame := 0;
       DebugPaused := True;
       if Event.S['reason'] = 'exception' then
         Log(SRes(@SDebugStoppedException))
@@ -20022,7 +20025,7 @@ begin
     Exit;
   Inc(DebugSerial);
   var Id := 'eval:' + IntToStr(DebugSerial);
-  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}', Id);
+  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
 end;
 
 function TIdeShell.DebugAssign(const AExpression, AValue: string): string;
@@ -20032,8 +20035,8 @@ begin
     Exit;
   Inc(DebugSerial);
   var Id := 'eval:' + IntToStr(DebugSerial);
-  Result := DebugAnswer('{"cmd":"set","expr":' + JsonQuote(Trim(AExpression)) + ',"value":' + JsonQuote(Trim(AValue)) + ',"id":"' + Id + '"}', Id);
-  DebugSend('{"cmd":"locals"}');
+  Result := DebugAnswer('{"cmd":"set","expr":' + JsonQuote(Trim(AExpression)) + ',"value":' + JsonQuote(Trim(AValue)) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
+  DebugSend('{"cmd":"locals","frame":' + IntToStr(DebugFrame) + '}');
   RefreshWatches;
 end;
 
@@ -20071,7 +20074,8 @@ begin
     Node.Text := WatchExpressions[Index];
     Node.Hint := WatchExpressions[Index];
     if DebugPaused then
-      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"id":"watch:' + IntToStr(Index) + '"}')
+      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"frame":' + IntToStr(DebugFrame) +
+        ',"id":"watch:' + IntToStr(Index) + '"}')
     else
       Node.Children.Clear;
   end;
@@ -20161,7 +20165,7 @@ begin
     Exit;
   Inc(DebugSerial);
   var Id := 'members:' + IntToStr(DebugSerial);
-  var Answer := DebugAnswer('{"cmd":"members","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}', Id);
+  var Answer := DebugAnswer('{"cmd":"members","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
   var Doc := ParseJsonObject(Answer);
   if Doc = nil then
     Exit;
@@ -20821,7 +20825,11 @@ end;
 procedure TIdeShell.CallStackSelect(ASender: TObject; AIndex: Integer);
 begin
   if DebugPaused and (AIndex >= 0) then
+  begin
+    DebugFrame := AIndex;
     DebugSend('{"cmd":"locals","frame":' + IntToStr(AIndex) + '}');
+    RefreshWatches;
+  end;
 end;
 
 procedure TIdeShell.FindUnitCommand;

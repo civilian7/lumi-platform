@@ -383,6 +383,13 @@ resourcestring
   SLogBuildUnreadable = '빌드 결과를 읽지 못했습니다: %s';
   SLogLanguage = '언어: %s';
   STitleSearch = '명령 찾기';
+  SOptionsCompiling = '컴파일과 실행';
+  SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
+  SOptionsEnvironment = '환경 변수';
+  SOptionsUserOverrides = '사용자 재정의';
+  SOptionsCodeInsight = '코드 인사이트';
+  SOptionsCompletionDelay = '자동 완성 지연(ms)';
+  SOptionsAutoParameterHints = '매개변수 힌트 자동으로';
   SProjectCleaned = '지웠습니다: %s';
   SProjectNothingToClean = '지울 것이 없습니다: %s';
   SDesktopLastSession = '마지막 상태';
@@ -454,7 +461,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..419] of TSCResStringItem = (
+  IdeStringItems: array[0..426] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -822,6 +829,13 @@ const
     (Res: @SLogBuildUnreadable; Name: 'SLogBuildUnreadable'),
     (Res: @SLogLanguage; Name: 'SLogLanguage'),
     (Res: @STitleSearch; Name: 'STitleSearch'),
+    (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
+    (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
+    (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),
+    (Res: @SOptionsUserOverrides; Name: 'SOptionsUserOverrides'),
+    (Res: @SOptionsCodeInsight; Name: 'SOptionsCodeInsight'),
+    (Res: @SOptionsCompletionDelay; Name: 'SOptionsCompletionDelay'),
+    (Res: @SOptionsAutoParameterHints; Name: 'SOptionsAutoParameterHints'),
     (Res: @SProjectCleaned; Name: 'SProjectCleaned'),
     (Res: @SProjectNothingToClean; Name: 'SProjectNothingToClean'),
     (Res: @SDesktopLastSession; Name: 'SDesktopLastSession'),

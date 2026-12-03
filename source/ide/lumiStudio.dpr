@@ -105,6 +105,14 @@ type
     HiddenTools: string;
     { View > Desktops > Set Startup Desktop: the saved desktop the IDE starts with ('' the last session's) }
     StartupDesktop: string;
+    { Tools > Options > Compiling and Running: the Compiling window (off: the build runs without it) }
+    ShowBuildProgress: Boolean;
+    { Tools > Options > Environment Variables (Delphi's user overrides): NAME=value lines, given to the programs
+      run and debugged }
+    EnvironmentOverrides: string;
+    { Tools > Options > Code Insight: the completion's delay after a dot (ms), the parameter hint after ( and , }
+    CompletionDelay: Integer;
+    AutoParameterHints: Boolean;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -361,6 +369,9 @@ type
     Glyph: string;
   end;
 
+  { the inspector's rows and in-place editing (protected in SC): the open API's inspector.valueRect, the self-test }
+  TInspectorAccess = class(TSCObjectInspector);
+
   TIdeShell = class(Vcl.Forms.TForm)
   private
     FFolder: string;
@@ -553,6 +564,8 @@ type
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
     ParameterHintWindow: TSCHintWindow;
+    { the user overrides' earlier values (NAME=value) while a started program inherits them }
+    SavedEnvironment: TArray<string>;
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     NavBars: TArray<TNavBar>;
@@ -2389,6 +2402,10 @@ begin
         end;
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
+  { Tools > Options at a page (0 Form Designer .. 8 Code Insight, the tree's order) }
+  RegisterCommand('ide.optionsPage', function: string begin Result := SRes(@SCmdToolsOptions); end,
+    procedure(ACall: TCommandCall) begin OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
+    '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
   { a stopped program's string list in the TStrings visualizer (the locals' and watches' menu item) }
   RegisterCommand('debug.visualize', function: string begin Result := SRes(@SStringsVisualizer); end,
     procedure(ACall: TCommandCall)
@@ -2620,6 +2637,26 @@ begin
         'selected', if Assigned(Design.Designer.Selected) then Design.Designer.ComponentOf(Design.Designer.Selected).Name else '',
         'modified', Design.Modified]);
     end, 'designer', '', '', '', Self);
+  { a property row's value cell on the screen (pixels), scrolled into view: where a test clicks and types }
+  RegisterCommand('inspector.valueRect', function: string begin Result := 'Inspector value cell'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Access := TInspectorAccess(Inspector);
+      var Wanted := ACall.ArgText('name');
+      for var Index := 0 to Access.VisibleItems.Count - 1 do
+        if SameText(Access.VisibleItems[Index].Caption, Wanted) then
+        begin
+          Access.EnsureVisible(Index);
+          var Cell := Access.ValueRect(Index);
+          var Scale := UI.Controls.TControl(Inspector).WindowControl.Scale;
+          var TopLeft := UI.Controls.TControl(Inspector).PixelsToScreen(Point(Round(Cell.Left * Scale),
+            Round(Cell.Top * Scale)));
+          ACall.ResultDoc := JsonObjectOf(['x', TopLeft.X, 'y', TopLeft.Y, 'width', Round(Cell.Width * Scale),
+            'height', Round(Cell.Height * Scale)]);
+          Exit;
+        end;
+      raise Exception.CreateFmt('no property %s in the inspector', [Wanted]);
+    end, 'designer', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
   RegisterCommand('designer.select', function: string begin Result := 'Select a component'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -6375,6 +6412,9 @@ begin
   Result.FilesFollow := False;
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
+  Result.ShowBuildProgress := True;
+  Result.CompletionDelay := 300;
+  Result.AutoParameterHints := True;
   Result.FadeUnused := True;
   Result.Inspections := True;
   Result.DisabledInspections := '';
@@ -6395,7 +6435,8 @@ begin
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
-    'favoriteProjects', FavoriteProjects]);
+    'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
+    EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6468,6 +6509,14 @@ begin
       Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
     if Doc.Contains('autoCompletion') then
       Result.AutoCompletion := Doc.B['autoCompletion'];
+    if Doc.Contains('showBuildProgress') then
+      Result.ShowBuildProgress := Doc.B['showBuildProgress'];
+    if Doc.Contains('environmentOverrides') then
+      Result.EnvironmentOverrides := Doc.S['environmentOverrides'];
+    if Doc.Contains('completionDelay') then
+      Result.CompletionDelay := EnsureRange(Doc.I['completionDelay'], 0, 5000);
+    if Doc.Contains('autoParameterHints') then
+      Result.AutoParameterHints := Doc.B['autoParameterHints'];
     if Doc.Contains('fadeUnused') then
       Result.FadeUnused := Doc.B['fadeUnused'];
     if Doc.Contains('inspections') then
@@ -8393,6 +8442,7 @@ begin
   AEditor.Fonts.Text.Size := Options.EditorFontSize;
   AEditor.Tabs.Width := Options.TabWidth;
   AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
+  AEditor.CompletionProposal.Trigger.Interval := Options.CompletionDelay;
 end;
 
 function TabSideOf(const AName: string): TTabPosition;
@@ -8696,7 +8746,8 @@ begin
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
-      SRes(@SOptionsFormatter), SRes(@SOptionsDebugger)];
+      SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
+      SRes(@SOptionsCodeInsight)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -8768,10 +8819,10 @@ begin
     TabBox.Value := Options.TabWidth;
     TabBox.SetBounds(16, 100, 100, 28);
     var AutoBox := TSCCheckBox.Create(Dialog);
-    AutoBox.Parent := Holder.Pages[2];
+    AutoBox.Parent := Holder.Pages[8];
     AutoBox.Caption := SRes(@SOptionsAutoCompletion);
     AutoBox.Checked := Options.AutoCompletion;
-    AutoBox.SetBounds(16, 144, 300, 24);
+    AutoBox.SetBounds(16, 12, 300, 24);
     var FadeBox := TSCCheckBox.Create(Dialog);
     FadeBox.Parent := Holder.Pages[2];
     FadeBox.Caption := SRes(@SOptionsFadeUnused);
@@ -8913,6 +8964,42 @@ begin
     IgnoredBox.Parent := DebuggerPage;
     IgnoredBox.SetBounds(16, 70, 300, 200);
     IgnoredBox.Text := string.Join(sLineBreak, Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
+    { Compiling and Running: the Compiling window, closed by itself after a success }
+    var ProgressBox := TSCCheckBox.Create(Dialog);
+    ProgressBox.Parent := Holder.Pages[6];
+    ProgressBox.Caption := SRes(@SOptionsShowBuildProgress);
+    ProgressBox.Checked := Options.ShowBuildProgress;
+    ProgressBox.SetBounds(16, 12, 400, 24);
+    var CloseBox := TSCCheckBox.Create(Dialog);
+    CloseBox.Parent := Holder.Pages[6];
+    CloseBox.Caption := SRes(@SBuildCloseOnSuccess);
+    CloseBox.Checked := Options.CloseOnSuccess;
+    CloseBox.SetBounds(36, 40, 400, 24);
+    { Environment Variables: the user overrides, NAME=value a line }
+    var OverridesLabel := TSCLabel.Create(Dialog);
+    OverridesLabel.Parent := Holder.Pages[7];
+    OverridesLabel.Caption := SRes(@SOptionsUserOverrides);
+    OverridesLabel.SetBounds(16, 12, 300, 20);
+    var OverridesBox := TMemo.Create(Dialog);
+    OverridesBox.Parent := Holder.Pages[7];
+    OverridesBox.SetBounds(16, 34, 520, 300);
+    OverridesBox.Text := Options.EnvironmentOverrides.Replace(#10, sLineBreak);
+    { Code Insight: completion (on, its delay), the parameter hint }
+    var DelayLabel := TSCLabel.Create(Dialog);
+    DelayLabel.Parent := Holder.Pages[8];
+    DelayLabel.Caption := SRes(@SOptionsCompletionDelay);
+    DelayLabel.SetBounds(36, 44, 200, 20);
+    var DelayBox := TSpinEdit.Create(Dialog);
+    DelayBox.Parent := Holder.Pages[8];
+    DelayBox.Min := 0;
+    DelayBox.Max := 5000;
+    DelayBox.Value := Options.CompletionDelay;
+    DelayBox.SetBounds(240, 40, 100, 28);
+    var HintsBox := TSCCheckBox.Create(Dialog);
+    HintsBox.Parent := Holder.Pages[8];
+    HintsBox.Caption := SRes(@SOptionsAutoParameterHints);
+    HintsBox.Checked := Options.AutoParameterHints;
+    HintsBox.SetBounds(16, 80, 300, 24);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -8922,6 +9009,11 @@ begin
     if Dialog.ShowModal <> mrOk then
       Exit;
     Options.NotifyExceptions := NotifyBox.Checked;
+    Options.ShowBuildProgress := ProgressBox.Checked;
+    Options.CloseOnSuccess := CloseBox.Checked;
+    Options.EnvironmentOverrides := string.Join(#10, OverridesBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty));
+    Options.CompletionDelay := Round(DelayBox.Value);
+    Options.AutoParameterHints := HintsBox.Checked;
     Options.IgnoredExceptions := string.Join(';', IgnoredBox.Text.Split([';', ',', ' ', #13, #10],
       TStringSplitOptions.ExcludeEmpty));
     Options.FormatIndent := Round(Formatter.Indent.Value);
@@ -12209,7 +12301,7 @@ begin
   Log(SRes(@SLogBuild, [ExtractFileName(FFolder)]));
   var Report := '';
   var Folder := FFolder;
-  if UI.Forms.Application.Unattended then
+  if UI.Forms.Application.Unattended or not Options.ShowBuildProgress then
     RunCommand(Lumi, if BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report, [poNoConsole])
   else
   begin
@@ -19835,8 +19927,8 @@ begin
   { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
   if Key = VK_ESCAPE then
     HideParameterHint
-  else if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated or ((Key = Ord('9')) and (ssShift in Shift)) or
-    (Key = VK_OEM_COMMA) then
+  else if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated or Options.AutoParameterHints and
+    (((Key = Ord('9')) and (ssShift in Shift)) or (Key = VK_OEM_COMMA)) then
     ShowParameterHint(Editor);
 end;
 
@@ -20666,6 +20758,18 @@ end;
 
 procedure TIdeShell.StartLeakReport(const AProgram: string);
 begin
+  { Delphi's user overrides (Tools > Options > Environment Variables): the started program inherits them; the
+    IDE's own values are put back after (StopLeakReport) }
+  SavedEnvironment := nil;
+  for var Line in Options.EnvironmentOverrides.Split([#13, #10], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    var At := Pos('=', Line);
+    if At < 2 then
+      Continue;
+    var Name := Trim(Copy(Line, 1, At - 1));
+    SavedEnvironment := SavedEnvironment + [Name + '=' + GetEnvironmentVariable(Name)];
+    SetEnvironmentVariableW(PWideChar(UnicodeString(Name)), PWideChar(UnicodeString(Copy(Line, At + 1, MaxInt))));
+  end;
   LeakProgram := '';
   LeakReport := '';
   if (AProgram = '') or not FileExists(AProgram) or ((FFolder <> '') and not LeakReportWanted(FFolder)) then
@@ -20681,6 +20785,17 @@ procedure TIdeShell.StopLeakReport;
 begin
   { nothing else the IDE starts (the compiler, a terminal) gets it }
   SetEnvironmentVariableW('LUMI_LEAKS', nil);
+  for var Saved in SavedEnvironment do
+  begin
+    var At := Pos('=', Saved);
+    var Name := Copy(Saved, 1, At - 1);
+    var Value := Copy(Saved, At + 1, MaxInt);
+    if Value = '' then
+      SetEnvironmentVariableW(PWideChar(UnicodeString(Name)), nil)
+    else
+      SetEnvironmentVariableW(PWideChar(UnicodeString(Name)), PWideChar(UnicodeString(Value)));
+  end;
+  SavedEnvironment := nil;
 end;
 
 { a package's source file as its debug information names it (relative to where it was built): found in the platform's
@@ -20926,6 +21041,13 @@ procedure TIdeShell.ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftSt
 begin
   { the command whose shortcut the key is }
   var Text := ShortcutText(Key, Shift * [ssShift, ssCtrl, ssAlt]);
+  { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
+    keys: Del and Ctrl+Z/X/C/V/A are its own there, not the form designer's (Del deleted the selected
+    component) or the code editor's }
+  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
+  if ((Focused is SCEdit.TCustomEdit) or (Focused is SCMemo.TMemo) or (Focused is TSCTerminal)) and
+    (Text <> '') and (Pos('|' + Text + '|', '|Del|Ctrl+Z|Shift+Ctrl+Z|Ctrl+X|Ctrl+C|Ctrl+V|Ctrl+A|') > 0) then
+    Exit;
   if (Text <> '') and RunShortcut(Text) then
     Key := 0;
 end;
@@ -21517,6 +21639,38 @@ begin
         var NameEdit := UI.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
         Design.Designer.Select(NameEdit);
         Check('design inspector', Shell.Inspector.Component = NameEdit, 'the inspector follows the selection');
+        { a value typed in the inspector: Backspace (WM_CHAR #8) takes the letter before the caret, Del the one after
+          it - the text box's, not Edit > Delete's (that deleted the selected component) }
+        var ValueInspector := TInspectorAccess(Shell.Inspector);
+        var HintItem: TSCInspectorItem := nil;
+        for var Item in ValueInspector.VisibleItems do
+          if SameText(Item.Caption, 'Hint') then
+            HintItem := Item;
+        var TypedValue := '';
+        if Assigned(HintItem) then
+        begin
+          ValueInspector.BeginEdit(HintItem);
+          Pump;
+          var ValueBox := UI.Controls.TWinControl(Shell).FocusedControl;
+          if ValueBox is SCEdit.TCustomEdit then
+          begin
+            SCEdit.TCustomEdit(ValueBox).Text := 'abc';
+            SCEdit.TCustomEdit(ValueBox).SelStart := 3;
+            SendMessage(Shell.Handle, WM_KEYDOWN, VK_BACK, 1);
+            SendMessage(Shell.Handle, WM_CHAR, 8, 1);
+            SendMessage(Shell.Handle, WM_KEYUP, VK_BACK, 1);
+            SCEdit.TCustomEdit(ValueBox).SelStart := 0;
+            SendMessage(Shell.Handle, WM_KEYDOWN, VK_DELETE, 1);
+            SendMessage(Shell.Handle, WM_KEYUP, VK_DELETE, 1);
+            TypedValue := SCEdit.TCustomEdit(ValueBox).Text;
+          end
+          else
+            TypedValue := 'focus: ' + (if Assigned(ValueBox) then ValueBox.ClassName else 'nothing');
+          ValueInspector.CancelEdit;
+          Pump;
+        end;
+        Check('inspector value: Backspace and Del', (TypedValue = 'b') and
+          (Design.Surface.FindComponent('NameEdit') = NameEdit), 'value "' + TypedValue + '"');
         { the designer through commands: add, a property, the form text }
         { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }
         var TimerName := ExecuteCommand('designer.add', '{"class":"TTimer","x":200,"y":120}');
@@ -22186,6 +22340,24 @@ begin
       Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
         FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
         if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
+      { Tools > Options (Delphi 13.2's pages): the environment overrides while a program starts, then the IDE's own
+        values again; the new options through their file }
+      var KeptOverrides := Shell.Options.EnvironmentOverrides;
+      Shell.Options.EnvironmentOverrides := 'LUMI_SELFTEST_ENV=42' + #10 + 'LUMI_SELFTEST_TWO=a=b';
+      Shell.StartLeakReport('');
+      var DuringRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV') + '|' + GetEnvironmentVariable('LUMI_SELFTEST_TWO');
+      Shell.StopLeakReport;
+      var AfterRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV');
+      Shell.Options.EnvironmentOverrides := KeptOverrides;
+      var PageOptions := TIdeOptions.Defaults;
+      PageOptions.ShowBuildProgress := False;
+      PageOptions.CompletionDelay := 750;
+      PageOptions.AutoParameterHints := False;
+      PageOptions.EnvironmentOverrides := 'A=1' + #10 + 'B=2';
+      var PageBack := TIdeOptions.FromJson(PageOptions.ToJson);
+      Check('options pages: compiling, environment, code insight', (DuringRun = '42|a=b') and (AfterRun = '') and
+        not PageBack.ShowBuildProgress and (PageBack.CompletionDelay = 750) and not PageBack.AutoParameterHints and
+        (PageBack.EnvironmentOverrides = 'A=1' + #10 + 'B=2'), Format('during %s, after "%s"', [DuringRun, AfterRun]));
       { Project > Clear Unit Cache / Clean (Delphi 13.2's): the units' folder, then the whole build output; nothing
         else of the project }
       var ProjectOut := TPath.Combine(ExtractFilePath(MainFile), 'out');

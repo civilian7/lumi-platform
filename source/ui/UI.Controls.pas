@@ -2017,7 +2017,9 @@ begin
           FFocused.KeyUp(Key, ShiftState);
       end;
     WM_CHAR:
-      if Assigned(FFocused) and (AWParam >= 32) then
+      { a control that takes raw key messages (an SC one) gets every character, the control ones too: its
+        KeyPress takes Backspace as #8 (the inspector's value, a search box, a memo) }
+      if Assigned(FFocused) and not FFocused.KeyMessage(AMsg, AWParam, ALParam) and (AWParam >= 32) then
       begin
         var Pressed := Char(WideChar(AWParam));
         if Assigned(FFocused.FOnKeyPress) then

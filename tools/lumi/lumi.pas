@@ -617,6 +617,304 @@ begin
     AddDiag(ASource, 0, 0, 'error', 'LUMI0002', 'compiler failed: ' + Trim(Output));
 end;
 
+{ ---- lumi dbg slim: a debug file (-Xg's .dbg) without what nothing reads ----
+
+  The COFF symbol table (more than half of a .dbg: lumidbg, the error window's lines (lnfodwrf) and the call
+  stack read DWARF - the routines' names are DW_TAG_subprogram's) and .debug_frame (the stack is unwound with
+  the image's .pdata). Kept: the other sections, and a string table with the long section names (.debug_line
+  is a name of more than 8 characters: '/<offset>' into it). The file is rewritten in place. }
+
+procedure RelinkDebugFile(const AFile: string); forward;
+
+function SlimDebugFile(const AFile: string; out ABefore, AAfter: Int64): Boolean;
+var
+  Image, Output, Strings: TBytes;
+  Stream: TFileStream;
+
+  function U16(APos: Int64): Word;
+  begin
+    Result := Image[APos] or (Image[APos + 1] shl 8);
+  end;
+
+  function U32(APos: Int64): Cardinal;
+  begin
+    Result := Cardinal(Image[APos]) or (Cardinal(Image[APos + 1]) shl 8) or (Cardinal(Image[APos + 2]) shl 16) or
+      (Cardinal(Image[APos + 3]) shl 24);
+  end;
+
+  procedure Put16(var ABytes: TBytes; APos: Int64; AValue: Word);
+  begin
+    ABytes[APos] := AValue and $FF;
+    ABytes[APos + 1] := AValue shr 8;
+  end;
+
+  procedure Put32(var ABytes: TBytes; APos: Int64; AValue: Cardinal);
+  begin
+    ABytes[APos] := AValue and $FF;
+    ABytes[APos + 1] := (AValue shr 8) and $FF;
+    ABytes[APos + 2] := (AValue shr 16) and $FF;
+    ABytes[APos + 3] := AValue shr 24;
+  end;
+
+  procedure Append(var ABytes: TBytes; const ASource: TBytes; AFrom, ACount: Int64);
+  begin
+    var At := Length(ABytes);
+    SetLength(ABytes, At + ACount);
+    if ACount > 0 then
+      Move(ASource[AFrom], ABytes[At], ACount);
+  end;
+
+begin
+  Result := False;
+  ABefore := 0;
+  AAfter := 0;
+  Stream := TFileStream.Create(AFile, fmOpenRead or fmShareDenyWrite);
+  try
+    SetLength(Image, Stream.Size);
+    if Length(Image) > 0 then
+      Stream.ReadBuffer(Image[0], Length(Image));
+  finally
+    Stream.Free;
+  end;
+  ABefore := Length(Image);
+  AAfter := ABefore;
+  if Length(Image) < $100 then
+    Exit;
+  var PE: Int64 := U32($3C);
+  if (PE + 24 > Length(Image)) or (U32(PE) <> $00004550) then
+    Exit;
+  var Count: Integer := U16(PE + 6);
+  var SymbolTable: Int64 := U32(PE + 12);
+  var SymbolCount: Int64 := U32(PE + 16);
+  var OptionalSize: Integer := U16(PE + 20);
+  var Align: Int64 := U32(PE + 24 + 36);
+  if Align = 0 then
+    Align := 512;
+  var Table: Int64 := PE + 24 + OptionalSize;
+  var StringTable: Int64 := if SymbolTable <> 0 then SymbolTable + SymbolCount * 18 else 0;
+  if Table + Count * 40 > Length(Image) then
+    Exit;
+  { the sections' names, the long ones from the string table }
+  var Names: array of string;
+  SetLength(Names, Count);
+  var FirstData: Int64 := Length(Image);
+  for var Index := 0 to Count - 1 do
+  begin
+    var Entry := Table + Index * 40;
+    var Raw := '';
+    for var At := 0 to 7 do
+      if Image[Entry + At] <> 0 then
+        Raw := Raw + Chr(Image[Entry + At]);
+    Names[Index] := Raw;
+    if Raw.StartsWith('/') and (StringTable > 0) then
+    begin
+      var At: Int64 := StringTable + StrToIntDef(Copy(Raw, 2, MaxInt), -1);
+      if (At >= StringTable) and (At < Length(Image)) then
+      begin
+        Names[Index] := '';
+        while (At < Length(Image)) and (Image[At] <> 0) do
+        begin
+          Names[Index] := Names[Index] + Chr(Image[At]);
+          Inc(At);
+        end;
+      end;
+    end;
+    if (U32(Entry + 16) > 0) and (U32(Entry + 20) > 0) and (U32(Entry + 20) < FirstData) then
+      FirstData := U32(Entry + 20);
+  end;
+  { already slim: nothing to do }
+  var HasFrame := False;
+  for var Name in Names do
+    if Name = '.debug_frame' then
+      HasFrame := True;
+  if (SymbolCount = 0) and not HasFrame then
+    Exit(True);
+  { the header and the section table, as they are; the sections' data after them, aligned }
+  Output := nil;
+  Append(Output, Image, 0, if FirstData < Length(Image) then FirstData else Length(Image));
+  Strings := nil;
+  SetLength(Strings, 4);
+  var Kept := 0;
+  for var Index := 0 to Count - 1 do
+  begin
+    if Names[Index] = '.debug_frame' then
+      Continue;
+    var Entry := Table + Index * 40;
+    var NewEntry := Table + Kept * 40;
+    Move(Image[Entry], Output[NewEntry], 40);
+    if Length(Names[Index]) > 8 then
+    begin
+      var Short := '/' + IntToStr(Length(Strings));
+      for var At := 0 to 7 do
+        Output[NewEntry + At] := if At < Length(Short) then Ord(Short[At + 1]) else 0;
+      for var Letter in Names[Index] do
+      begin
+        SetLength(Strings, Length(Strings) + 1);
+        Strings[High(Strings)] := Ord(Letter);
+      end;
+      SetLength(Strings, Length(Strings) + 1);
+      Strings[High(Strings)] := 0;
+    end;
+    var Size: Int64 := U32(Entry + 16);
+    var Data: Int64 := U32(Entry + 20);
+    if (Size > 0) and (Data > 0) and (Data + Size <= Length(Image)) then
+    begin
+      while Length(Output) mod Align <> 0 do
+      begin
+        SetLength(Output, Length(Output) + 1);
+        Output[High(Output)] := 0;
+      end;
+      Put32(Output, NewEntry + 20, Length(Output));
+      Append(Output, Image, Data, Size);
+    end;
+    Inc(Kept);
+  end;
+  { the entries left over: empty }
+  for var Index := Kept to Count - 1 do
+    FillChar(Output[Table + Index * 40], 40, 0);
+  Put16(Output, PE + 6, Kept);
+  { no symbols: the string table where the symbols were }
+  Put32(Strings, 0, Length(Strings));
+  Put32(Output, PE + 12, Length(Output));
+  Put32(Output, PE + 16, 0);
+  Append(Output, Strings, 0, Length(Strings));
+  var Temp := AFile + '.slim';
+  Stream := TFileStream.Create(Temp, fmCreate);
+  try
+    Stream.WriteBuffer(Output[0], Length(Output));
+  finally
+    Stream.Free;
+  end;
+  if not DeleteFile(AFile) or not RenameFile(Temp, AFile) then
+  begin
+    DeleteFile(Temp);
+    Exit;
+  end;
+  AAfter := Length(Output);
+  RelinkDebugFile(AFile);
+  Result := True;
+end;
+
+{ zlib's CRC-32 (.gnu_debuglink's check of its debug file) }
+function Crc32Of(const ABytes: TBytes): Cardinal;
+begin
+  Result := $FFFFFFFF;
+  for var Index := 0 to High(ABytes) do
+  begin
+    Result := Result xor ABytes[Index];
+    for var Bit := 0 to 7 do
+      Result := if Result and 1 <> 0 then (Result shr 1) xor $EDB88320 else Result shr 1;
+  end;
+  Result := not Result;
+end;
+
+{ the images beside a debug file (Name.exe, Name.fpl, Name.dll) whose .gnu_debuglink names it: their check
+  made the debug file's CRC again - the RTL's line information (lnfodwrf) passes over a debug file that does
+  not match }
+procedure RelinkDebugFile(const AFile: string);
+begin
+  var Stream := TFileStream.Create(AFile, fmOpenRead or fmShareDenyWrite);
+  var Debug: TBytes;
+  try
+    SetLength(Debug, Stream.Size);
+    if Length(Debug) > 0 then
+      Stream.ReadBuffer(Debug[0], Length(Debug));
+  finally
+    Stream.Free;
+  end;
+  var Crc := Crc32Of(Debug);
+  for var Extension in ['.exe', '.fpl', '.dll'] do
+  begin
+    var ImageFile := ChangeFileExt(AFile, Extension);
+    if not FileExists(ImageFile) then
+      Continue;
+    var Image: TBytes;
+    Stream := TFileStream.Create(ImageFile, fmOpenRead or fmShareDenyWrite);
+    try
+      SetLength(Image, Stream.Size);
+      if Length(Image) > 0 then
+        Stream.ReadBuffer(Image[0], Length(Image));
+    finally
+      Stream.Free;
+    end;
+    if Length(Image) < $100 then
+      Continue;
+    var PE: Int64 := PCardinal(@Image[$3C])^;
+    if (PE + 24 > Length(Image)) or (PCardinal(@Image[PE])^ <> $00004550) then
+      Continue;
+    var Count: Integer := PWord(@Image[PE + 6])^;
+    var StringTable: Int64 := PCardinal(@Image[PE + 12])^;
+    if StringTable <> 0 then
+      StringTable := StringTable + Int64(PCardinal(@Image[PE + 16])^) * 18;
+    var Table: Int64 := PE + 24 + PWord(@Image[PE + 20])^;
+    for var Index := 0 to Count - 1 do
+    begin
+      var Entry := Table + Index * 40;
+      var Name := '';
+      for var At := 0 to 7 do
+        if Image[Entry + At] <> 0 then
+          Name := Name + Chr(Image[Entry + At]);
+      if Name.StartsWith('/') and (StringTable > 0) then
+      begin
+        var At: Int64 := StringTable + StrToIntDef(Copy(Name, 2, MaxInt), -1);
+        Name := '';
+        while (At >= StringTable) and (At < Length(Image)) and (Image[At] <> 0) do
+        begin
+          Name := Name + Chr(Image[At]);
+          Inc(At);
+        end;
+      end;
+      if Name <> '.gnu_debuglink' then
+        Continue;
+      { the debug file's name, its 0, padding to 4, the CRC }
+      var Data: Int64 := PCardinal(@Image[Entry + 20])^;
+      var Linked := '';
+      var At := Data;
+      while (At < Length(Image)) and (Image[At] <> 0) do
+      begin
+        Linked := Linked + Chr(Image[At]);
+        Inc(At);
+      end;
+      if not SameText(Linked, ExtractFileName(AFile)) then
+        Continue;
+      var CrcAt := Data + ((Length(Linked) + 1 + 3) div 4) * 4;
+      if (CrcAt + 4 > Length(Image)) or (PCardinal(@Image[CrcAt])^ = Crc) then
+        Continue;
+      PCardinal(@Image[CrcAt])^ := Crc;
+      Stream := TFileStream.Create(ImageFile, fmOpenReadWrite or fmShareDenyWrite);
+      try
+        Stream.Position := CrcAt;
+        Stream.WriteBuffer(Image[CrcAt], 4);
+      finally
+        Stream.Free;
+      end;
+    end;
+  end;
+end;
+
+{ lumi dbg slim <file> ...: each debug file slimmed, its size before and after }
+procedure DbgCommand;
+begin
+  if (LowerCase(ParamStr(2)) <> 'slim') or (ParamCount < 3) then
+  begin
+    WriteLn('usage: lumi dbg slim <file.dbg> ...');
+    Halt(2);
+  end;
+  var Failed := False;
+  for var Index := 3 to ParamCount do
+  begin
+    var Before, After: Int64;
+    if SlimDebugFile(ParamStr(Index), Before, After) then
+      WriteLn(Format('%s: %d -> %d', [ParamStr(Index), Before, After]))
+    else
+    begin
+      WriteLn(ErrOutput, ParamStr(Index), ': not a debug file it can slim');
+      Failed := True;
+    end;
+  end;
+  Halt(if Failed then 1 else 0);
+end;
+
 { ---- platform rule ③: no other $MODE ---- }
 
 procedure CheckModes(const ADirs: array of string);
@@ -990,7 +1288,12 @@ begin
     { its debug information (-Xg: a file of its own, linked from the package - the error window's file and
       line); beside it for development, an installer leaves *.dbg out }
     if FileExists(LibDir + ChangeFileExt(FplName(P), '.dbg')) then
+    begin
       RenameFile(LibDir + ChangeFileExt(FplName(P), '.dbg'), RedistDir + ChangeFileExt(FplName(P), '.dbg'));
+      { without the symbol table and .debug_frame nothing reads (lumi dbg slim) }
+      var Before, After: Int64;
+      SlimDebugFile(RedistDir + ChangeFileExt(FplName(P), '.dbg'), Before, After);
+    end;
   end;
   { every package finds what it imports from the others }
   for P in All do
@@ -2224,6 +2527,8 @@ begin
     IdeCommand;
   if Command = 'mcp' then
     McpCommand;
+  if Command = 'dbg' then
+    DbgCommand;
   if Command = 'form' then
     FormCommand;
   ProjectDir := '';

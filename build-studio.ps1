@@ -93,6 +93,9 @@ if (-not (Test-Path $exe) -or $errors) {
   $errors
   throw "$([IO.Path]::GetFileName($Program)) did not build"
 }
+# its debug file without the symbol table and .debug_frame nothing reads
+$dbg = [IO.Path]::ChangeExtension($exe, '.dbg')
+if (Test-Path $dbg) { & (Join-Path $Root 'bin\lumi.exe') dbg slim $dbg | Out-Null }
 
 # the run-time data beside a program: SC's text (lang\<code>.lang + lang\ui\<code>.lang), the IDE's,
 # the editor's syntax definitions

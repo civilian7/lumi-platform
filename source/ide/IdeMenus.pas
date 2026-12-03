@@ -85,6 +85,7 @@ resourcestring
   SCmdViewStructure = '구조(&S)';
   SCmdViewToolPalette = '도구 팔레트(&T)';
   SCmdViewMessages = '메시지(&M)';
+  SCmdViewMessageInfo = '추가 메시지 정보(&A)';
   SCmdViewCodeWindows = '코드 창(&C)';
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
   SCmdViewFileExplorer = '파일 탐색기(&I)';
@@ -272,7 +273,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..295] of TMenuEntry = (
+  MenuEntries: array[0..296] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -362,6 +363,7 @@ const
     (Level: 1; Id: 'view.structure'; Title: @SCmdViewStructure; Shortcut: 'Shift+Alt+F11'; IsMenu: False),
     (Level: 1; Id: 'view.toolPalette'; Title: @SCmdViewToolPalette; Shortcut: 'Ctrl+Alt+P'; IsMenu: False),
     (Level: 1; Id: 'view.messages'; Title: @SCmdViewMessages; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.messageInfo'; Title: @SCmdViewMessageInfo; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.codeWindows'; Title: @SCmdViewCodeWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False),
@@ -769,7 +771,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..240] of TSCResStringItem = (
+  IdeMenuItems: array[0..241] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -841,6 +843,7 @@ const
     (Res: @SCmdViewStructure; Name: 'SCmdViewStructure'),
     (Res: @SCmdViewToolPalette; Name: 'SCmdViewToolPalette'),
     (Res: @SCmdViewMessages; Name: 'SCmdViewMessages'),
+    (Res: @SCmdViewMessageInfo; Name: 'SCmdViewMessageInfo'),
     (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
     (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),

@@ -595,6 +595,7 @@ IdeMenus.SCmdViewObjectInspector=&Object Inspector
 IdeMenus.SCmdViewStructure=&Structure
 IdeMenus.SCmdViewToolPalette=&Tool Palette
 IdeMenus.SCmdViewMessages=&Messages
+IdeMenus.SCmdViewMessageInfo=&Additional Message Info
 IdeMenus.SCmdViewCodeWindows=&Code Windows
 IdeMenus.SCmdViewClassExplorer=&Class Explorer
 IdeMenus.SCmdViewFileExplorer=F&ile Explorer

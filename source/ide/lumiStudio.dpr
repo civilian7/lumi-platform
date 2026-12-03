@@ -736,6 +736,10 @@ type
     TestTree: TTreeView;
     { Memory Leaks: the last run's report (the program and its file) }
     LeakTree: TTreeView;
+    { View > Additional Message Info (Delphi's Message Hints): each build message with the compiler's explanation of
+      its number (the toolchain's msg\errore.msg), read once }
+    MessageInfoTree: TTreeView;
+    MessageExplanations: TStringList;
     LeakProgram, LeakReport: string;
     { the tests found ("unit|class|method"), their results ("Class.Method=status|ms|message"), the test project
       (empty: the group's first program that uses LumiTests) }
@@ -1432,6 +1436,9 @@ type
     { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
       program, its build, the packages it loaded - to read or copy }
     procedure AboutDialog;
+    procedure RefreshMessageInfo;
+    { a compiler message number's explanation ('' none) }
+    function MessageExplanation(const ANumber: string): string;
     { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
@@ -2158,6 +2165,8 @@ begin
   LeakTree := TTreeView.Create(Self);
   LeakTree.OnNodeDblClick := LeakNodeDblClick;
   NewPanel('leaks', LeakTree, BottomDock);
+  MessageInfoTree := TTreeView.Create(Self);
+  NewPanel('messageInfo', MessageInfoTree, BottomDock);
   CpuList := TListBox.Create(Self);
   CpuList.Font.Name := 'Consolas';
   NewPanel('cpu', CpuList, BottomDock);
@@ -3219,6 +3228,7 @@ begin
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'leaks' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugMemoryLeaks))
+    else if Panel.PanelId = 'messageInfo' then Panel.Title := PlainCaption(SRes(@SCmdViewMessageInfo))
     else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
@@ -4240,6 +4250,8 @@ begin
     end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
   else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
+  else if AId = 'view.messageInfo' then
+    Result := procedure begin RefreshMessageInfo; ShowBottomPanel('messageInfo'); end
   else if AId = 'view.messages' then
     { Delphi's Messages: the build's messages when there are some, else the output }
     Result := procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end
@@ -22386,6 +22398,80 @@ begin
   RefillErrors;
 end;
 
+function TIdeShell.MessageExplanation(const ANumber: string): string;
+begin
+  if MessageExplanations = nil then
+  begin
+    { the toolchain's English messages: "name=05027_N_text" then its explanation's "% " lines; the TeX-like marks
+      (a backslash, a word, the text in braces) as their text }
+    MessageExplanations := TStringList.Create;
+    var Toolchain := GetEnvironmentVariable('LUMI_TOOLCHAIN');
+    if Toolchain = '' then
+      Toolchain := 'E:\ide\MoonCompiler\toolchain';
+    var MessageFile := TPath.Combine(Toolchain, 'msg\errore.msg');
+    if FileExists(MessageFile) then
+    begin
+      { an explanation kept when the next message (or anything else) starts }
+      var Number := '';
+      var Explained: TArray<string> := nil;
+      var Lines := TFile.ReadAllLines(MessageFile, TEncoding.UTF8);
+      var Marks := TRegExpr.Create('\\\w+\{([^}]*)\}');
+      try
+        for var Index := 0 to Length(Lines) do
+        begin
+          var Line := if Index < Length(Lines) then Lines[Index] else '';
+          if Line.StartsWith('%') and (Number <> '') then
+          begin
+            var Said := Marks.Replace(Trim(Copy(Line, 2, MaxInt)), '$1', True);
+            if (Said <> '') and not Said.StartsWith('\') then
+              Explained := Explained + [Said];
+            Continue;
+          end;
+          if (Number <> '') and (Length(Explained) > 0) then
+            MessageExplanations.Values[Number] := string.Join(#10, Explained);
+          Number := '';
+          Explained := nil;
+          if (Pos('=', Line) > 0) and not Line.StartsWith('#') then
+          begin
+            var Digits := Copy(Line, Pos('=', Line) + 1, 5);
+            if (Length(Digits) = 5) and (StrToIntDef(Digits, -1) >= 0) then
+              Number := IntToStr(StrToInt(Digits));
+          end;
+        end;
+      finally
+        Marks.Free;
+      end;
+    end;
+  end;
+  Result := MessageExplanations.Values[IntToStr(StrToIntDef(ANumber, -1))].Replace(#10, sLineBreak);
+end;
+
+procedure TIdeShell.RefreshMessageInfo;
+begin
+  if MessageInfoTree = nil then
+    Exit;
+  MessageInfoTree.RootNodes.Clear;
+  var Numbers := TRegExpr.Create('\((\d{4,5})\)');
+  try
+    for var Diagnostic in FDiagnostics do
+      if Numbers.Exec(Diagnostic.Message) then
+      begin
+        var Explained := MessageExplanation(Numbers.&Match[1]);
+        if Explained = '' then
+          Continue;
+        var Node := TTreeNode(MessageInfoTree.RootNodes.Add);
+        Node.Text := Format('%s(%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Severity,
+          Diagnostic.Message]);
+        for var Line in Explained.Split([sLineBreak]) do
+          Node.AddChild(Line);
+        Node.Expanded := True;
+      end;
+  finally
+    Numbers.Free;
+  end;
+  MessageInfoTree.Invalidate;
+end;
+
 procedure TIdeShell.RefillErrors;
 begin
   { the build's, then the open files' quick ones (Error Insight, inspections) on lines the build has not marked }
@@ -22408,6 +22494,7 @@ begin
   finally
     Errors.Items.EndUpdate;
   end;
+  RefreshMessageInfo;
 end;
 
 procedure TIdeShell.ShowDiagnostics;
@@ -25994,6 +26081,9 @@ begin
       Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
         (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
       Shell.SetModuleBreakpoint('imm32.dll', False);
+      { Additional Message Info: a compiler message number's explanation }
+      var Explained5027 := Shell.MessageExplanation('5027');
+      Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
       { About: the version, the program, the packages it loaded }
       var About := Shell.AboutText;
       Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and

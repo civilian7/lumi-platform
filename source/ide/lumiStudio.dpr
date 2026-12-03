@@ -103,6 +103,10 @@ type
     Packages: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
+    { View > Desktops > Set Startup Desktop: the saved desktop the IDE starts with ('' the last session's) }
+    StartupDesktop: string;
+    { File > Open Favorite: project folders, '|' between them }
+    FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
     EditorFont: string;
     EditorFontSize, TabWidth: Integer;
@@ -1046,6 +1050,20 @@ type
     { File > New > Data Module: a TDataModule unit and its .form file, opened in the designer (non-visual
       components only) }
     procedure NewDataModule;
+    { File > New > Windows VCL Application, Project > Add New Project (Delphi's): a new project folder beside the
+      open one (asked for when none is open) - its lumi.json, its program and a first form; in the group with the
+      open project, then the active one }
+    procedure NewVclApplication;
+    { Project > Clean (AUnitsOnly: Clear Unit Cache): the project's build output (out\, its units out\dcu\) deleted }
+    procedure CleanProject(AUnitsOnly: Boolean);
+    { Search > Go to Implementation: the declaration of the name at the caret, then its body when it has one }
+    procedure GoToImplementation;
+    { View > Desktops > Set Startup Desktop }
+    procedure StartupDesktopDialog;
+    { File > Open Favorite: the favorite projects, made as the menu opens; Properties: add the open one, remove }
+    function FavoriteMenuItem: TSCMenuItem;
+    procedure FavoriteMenuPopup(Sender: TObject);
+    procedure FavoritesDialog;
     { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
     procedure NewFrame;
     function FreeName(const APrefix, AExtension: string): string;
@@ -2880,6 +2898,8 @@ begin
   { File > Reopen: the recent projects, made as the menu opens }
   if Assigned(ReopenMenuItem) then
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
+  if Assigned(FavoriteMenuItem) then
+    FavoriteMenuItem.OnPopup := FavoriteMenuPopup;
   if Assigned(WindowMenuItem) then
     WindowMenuItem.OnPopup := WindowMenuPopup;
   AddPluginMenuItems;
@@ -3774,7 +3794,14 @@ begin
   else if AId = 'file.closeAll' then Result := procedure begin CloseAll; end
   else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
-  else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
+  else if AId = 'file.new.form' then Result := procedure begin NewForm; end
+  else if (AId = 'file.new.vclApp') or (AId = 'project.addNewProject') then Result := procedure begin NewVclApplication; end
+  else if AId = 'project.clean' then Result := procedure begin CleanProject(False); end
+  else if AId = 'project.clearUnitCache' then Result := procedure begin CleanProject(True); end
+  else if AId = 'search.goToDefinition' then Result := procedure begin GoToDeclaration; end
+  else if AId = 'search.goToImplementation' then Result := procedure begin GoToImplementation; end
+  else if AId = 'view.desktops.startup' then Result := procedure begin StartupDesktopDialog; end
+  else if AId = 'file.openFavorite.properties' then Result := procedure begin FavoritesDialog; end
   else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
   else if AId = 'file.new.dataModule' then Result := procedure begin NewDataModule; end
   else if AId = 'project.addToRepository' then
@@ -4042,6 +4069,69 @@ begin
   for var Index := 0 to FileMenu.Items.Count - 1 do
     if PlainCaption(FileMenu.Items[Index].Caption) = PlainCaption(SRes(@SCmdFileReopen)) then
       Exit(FileMenu.Items[Index]);
+end;
+
+function TIdeShell.FavoriteMenuItem: TSCMenuItem;
+begin
+  Result := nil;
+  if (Menu = nil) or (Menu.Items.Count = 0) then
+    Exit;
+  var FileMenu := Menu.Items[0];
+  for var Index := 0 to FileMenu.Items.Count - 1 do
+    if PlainCaption(FileMenu.Items[Index].Caption) = PlainCaption(SRes(@SCmdFileOpenFavorite)) then
+      Exit(FileMenu.Items[Index]);
+end;
+
+procedure TIdeShell.FavoriteMenuPopup(Sender: TObject);
+begin
+  var Item := FavoriteMenuItem;
+  if Item = nil then
+    Exit;
+  Item.Items.Clear;
+  for var Folder in Options.FavoriteProjects.Split(['|'], TStringSplitOptions.ExcludeEmpty) do
+    Item.AddItem(Folder, ClickWith(Folder, procedure(AFolder: string)
+      begin
+        if DirectoryExists(AFolder) then
+          OpenFolder(AFolder);
+      end));
+  if Item.Items.Count > 0 then
+    Item.AddSeparator;
+  Item.AddItem(SRes(@SCmdFileOpenFavoriteProperties), MenuClickOf('file.openFavorite.properties'));
+end;
+
+procedure TIdeShell.FavoritesDialog;
+begin
+  { the favorites and the open project, checked: a favorite }
+  var Folders := Options.FavoriteProjects.Split(['|'], TStringSplitOptions.ExcludeEmpty);
+  var Favorites := Length(Folders);
+  var OpenListed := False;
+  for var Folder in Folders do
+    OpenListed := OpenListed or SameText(Folder, FFolder);
+  if (FFolder <> '') and not OpenListed then
+    Folders := Folders + [FFolder];
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileOpenFavorite)), 480, 340);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Index := 0 to High(Folders) do
+    begin
+      Boxes.Items.Add(Folders[Index]);
+      Boxes.Items[Index].Checked := Index < Favorites;
+    end;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Kept: TArray<string> := nil;
+    for var Index := 0 to High(Folders) do
+      if Boxes.Items[Index].Checked then
+        Kept := Kept + [Folders[Index]];
+    Options.FavoriteProjects := string.Join('|', Kept);
+    SaveOptions;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 function TIdeShell.WindowMenuItem: TSCMenuItem;
@@ -6304,7 +6394,8 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
+    'favoriteProjects', FavoriteProjects]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6335,6 +6426,10 @@ begin
       Result.PaletteUsage := Doc.S['paletteUsage'];
     if Doc.Contains('paletteRecent') then
       Result.PaletteRecent := Doc.S['paletteRecent'];
+    if Doc.Contains('startupDesktop') then
+      Result.StartupDesktop := Doc.S['startupDesktop'];
+    if Doc.Contains('favoriteProjects') then
+      Result.FavoriteProjects := Doc.S['favoriteProjects'];
       Result.PaletteFavorites := Doc.S['paletteFavorites'];
       Result.PaletteHidden := Doc.S['paletteHidden'];
       Result.Keymap := Doc.S['keymap'];
@@ -10234,6 +10329,10 @@ begin
   LastDesign := Result;
   RefreshStructure;
   PlaceDesigns;
+  { Delphi's: the form opened is in the inspector at once (its selection - the form itself when none) }
+  var Inspected := Result.Designer.ComponentOf(Result.Designer.Selected);
+  Inspector.Component := if Assigned(Inspected) then Inspected else Result.Surface;
+  FillInstances;
   Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
 end;
 
@@ -12629,6 +12728,102 @@ begin
   OpenFolder(FFolder);
   OpenFile(Folder + Name + '.pas');
   OpenDesign(Folder + Name + '.form');
+end;
+
+procedure TIdeShell.NewVclApplication;
+begin
+  var Parent := '';
+  if FFolder <> '' then
+    Parent := ExtractFileDir(ExcludeTrailingPathDelimiter(FFolder))
+  else
+  begin
+    var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+    try
+      FolderDialog.Options := [fdoPickFolders];
+      if FolderDialog.Execute(Handle) then
+        Parent := FolderDialog.FileName;
+    finally
+      FolderDialog.Free;
+    end;
+  end;
+  if Parent = '' then
+    Exit;
+  var Number := 1;
+  while DirectoryExists(TPath.Combine(Parent, 'Project' + IntToStr(Number))) do
+    Inc(Number);
+  var Name := 'Project' + IntToStr(Number);
+  var Folder := TPath.Combine(Parent, Name);
+  ForceDirectories(Folder);
+  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), '{ "main": "' + Name + '.dpr", "paths": ["."] }' + sLineBreak,
+    TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Folder, Name + '.dpr'),
+    'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  UI.Forms;' + sLineBreak + sLineBreak +
+    'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak,
+    TEncoding.UTF8);
+  if FFolder <> '' then
+    AddProjectToGroup(Folder);
+  OpenFolder(Folder);
+  { its first form (in the program's uses), made the main one }
+  NewForm;
+  var Program_ := TPath.Combine(Folder, Name + '.dpr');
+  var Text := TFile.ReadAllText(Program_, TEncoding.UTF8);
+  Text := Text.Replace('  Application.Run;', '  Application.CreateForm(TForm1, Form1Instance);' + sLineBreak + '  Application.Run;');
+  TFile.WriteAllText(Program_, Text, TEncoding.UTF8);
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if SameText(Tabs.Pages[Index].Hint, Program_) and (Tabs.Pages[Index].ControlCount > 0) and
+      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(Program_);
+end;
+
+procedure TIdeShell.CleanProject(AUnitsOnly: Boolean);
+begin
+  if FFolder = '' then
+    Exit;
+  { only the project's own build output (lumi build: out\, its units out\dcu\) }
+  var Target := TPath.Combine(TPath.Combine(FFolder, 'out'), if AUnitsOnly then 'dcu' else '');
+  Target := ExcludeTrailingPathDelimiter(Target);
+  if not DirectoryExists(Target) then
+  begin
+    Log(SRes(@SProjectNothingToClean, [Target]));
+    Exit;
+  end;
+  TDirectory.Delete(Target, True);
+  Log(SRes(@SProjectCleaned, [Target]));
+end;
+
+procedure TIdeShell.GoToImplementation;
+begin
+  GoToDeclaration;
+  { a routine's declaration whose body is further down: there }
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Line := OtherSideLine(Editor);
+  if Line > Editor.TextPosition.Line + 1 then
+    ToggleDeclarationCommand;
+end;
+
+procedure TIdeShell.StartupDesktopDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsStartup)), 360, 160);
+  try
+    var Choice := TComboBox.Create(Dialog);
+    Choice.Parent := Dialog;
+    Choice.SetBounds(16, 20, 320, 28);
+    Choice.Items.Add(SRes(@SDesktopLastSession));
+    for var Name in Names do
+      Choice.Items.Add(Name);
+    Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Options.StartupDesktop));
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    Options.StartupDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
+    SaveOptions;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.NewDataModule;
@@ -21313,6 +21508,10 @@ begin
       Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
         Design.Designer.IsInherited(Design.Surface.FindComponent('OkButton')),
         'designs=' + IntToStr(Length(Shell.Designs)));
+      { Delphi's: a form opened is in the inspector at once, its instance combo filled }
+      Check('opened form inspected', Assigned(Design) and (Shell.Inspector.Component = Design.Surface) and
+        (Shell.Instances.Items.Count > 0), 'inspector: ' + (if Assigned(Shell.Inspector.Component) then
+        Shell.Inspector.Component.ClassName else 'nil'));
       if Assigned(Design) then
       begin
         var NameEdit := UI.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
@@ -21987,6 +22186,23 @@ begin
       Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
         FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
         if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
+      { Project > Clear Unit Cache / Clean (Delphi 13.2's): the units' folder, then the whole build output; nothing
+        else of the project }
+      var ProjectOut := TPath.Combine(ExtractFilePath(MainFile), 'out');
+      ForceDirectories(TPath.Combine(ProjectOut, 'dcu'));
+      TFile.WriteAllText(TPath.Combine(ProjectOut, 'dcu\probe.ppu'), 'x');
+      TFile.WriteAllText(TPath.Combine(ProjectOut, 'probe.exe'), 'x');
+      ExecuteCommand('project.clearUnitCache');
+      var UnitsGone := not DirectoryExists(TPath.Combine(ProjectOut, 'dcu')) and FileExists(TPath.Combine(ProjectOut, 'probe.exe'));
+      ExecuteCommand('project.clean');
+      var CleanGone := not DirectoryExists(ProjectOut) and FileExists(MainFile);
+      var Delphi132Ids := True;
+      for var Id in ['project.clean', 'project.clearUnitCache', 'project.addNewProject', 'search.goToDefinition',
+        'search.goToImplementation', 'view.desktops.startup', 'file.openFavorite.properties'] do
+        Delphi132Ids := Delphi132Ids and Assigned(FindCommand(Id));
+      Check('Delphi 13.2 menu items', UnitsGone and CleanGone and Delphi132Ids and Assigned(Shell.FavoriteMenuItem),
+        Format('units %s, clean %s, commands %s', [BoolToStr(UnitsGone, True), BoolToStr(CleanGone, True),
+        BoolToStr(Delphi132Ids, True)]));
       { File > New > Data Module: a TDataModule unit and its form file, in the designer - a timer goes on it, a
         button does not; the project still checks (the data module's file against its class) }
       ExecuteCommand('file.new.dataModule');
@@ -22785,7 +23001,9 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, InspectorParam);
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, InspectorParam);
       Pump;
-      Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuViewCategories), InspectorMenuFor);
+      Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuViewCategories),
+        Format('%s at %d,%d; inspector %s %dx%d, tree at %d,%d', [InspectorMenuFor, InspectorAt.X, InspectorAt.Y,
+        BoolToStr(Shell.Inspector.Visible, True), Shell.Inspector.Width, Shell.Inspector.Height, TreeAt.X, TreeAt.Y]));
       { View >: a category hidden and shown again (arranged by category) }
       Shell.Inspector.SortByCategory := True;
       var InspectorCategories := Shell.Inspector.CategoryNames;
@@ -24245,7 +24463,9 @@ begin
   Shell.LoadExternalTools;
   Shell.BuildMenu;
   Shell.DefaultDesktop := Shell.DesktopText;
-  Shell.LoadDesktop('Last');
+  { the startup desktop chosen (View > Desktops), else the last session's }
+  if (Shell.Options.StartupDesktop = '') or not Shell.LoadDesktop(Shell.Options.StartupDesktop) then
+    Shell.LoadDesktop('Last');
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
   SplashStep(Splash, Format(SRes(@SSplashProject), [if ParamCount >= 1 then ExtractFileName(ExcludeTrailingPathDelimiter(ParamStr(1)))
     else '']));

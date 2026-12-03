@@ -29,6 +29,8 @@ resourcestring
   SCmdFileOpenFromVersionControl = '버전 관리에서 열기(&V)...';
   SCmdFileReopen = '다시 열기(&R)';
   SCmdFileReopenEmpty = '(목록 없음)';
+  SCmdFileOpenFavorite = '즐겨찾기 열기(&F)';
+  SCmdFileOpenFavoriteProperties = '속성(&P)...';
   SCmdFileSave = '저장(&S)';
   SCmdFileSaveAs = '다른 이름으로 저장(&A)...';
   SCmdFileSaveProjectAs = '프로젝트를 다른 이름으로 저장(&E)...';
@@ -65,6 +67,8 @@ resourcestring
   SCmdSearchIncremental = '증분 검색(&N)';
   SCmdSearchReplace = '바꾸기(&R)...';
   SCmdSearchFindInFiles = '파일에서 찾기(&I)...';
+  SCmdSearchGoToDefinition = '정의로 이동(&D)';
+  SCmdSearchGoToImplementation = '구현으로 이동(&M)';
   SCmdSearchGoToLine = '줄 번호로 이동(&G)...';
   SCmdSearchFindClass = '클래스 찾기(&C)...';
   SCmdSearchFindSymbol = '기호 찾기(&Y)...';
@@ -129,6 +133,7 @@ resourcestring
   SCmdViewDesktopsDebug = '디버그 레이아웃(&B)';
   SCmdViewDesktopsSave = '데스크톱 저장(&S)...';
   SCmdViewDesktopsDelete = '데스크톱 삭제(&L)...';
+  SCmdViewDesktopsStartup = '시작 데스크톱 설정(&T)...';
   SCmdViewWelcomePage = '시작 페이지(&W)';
   SCmdRefactor = '리팩터링(&R)';
   SCmdRefactorRename = '이름 바꾸기(&R)...';
@@ -165,12 +170,15 @@ resourcestring
   SCmdProjectAdd = '프로젝트에 추가(&A)...';
   SCmdProjectRemove = '프로젝트에서 제거(&R)...';
   SCmdProjectViewSource = '소스 보기(&V)';
+  SCmdProjectAddNewProject = '새 프로젝트 추가(&N)...';
   SCmdProjectGroupAdd = '기존 프로젝트 추가(&X)...';
   SCmdProjectGroupOpen = '프로젝트 그룹 열기(&G)...';
   SCmdProjectGroupActivate = '활성화(&T)';
   SCmdProjectCompile = '컴파일(&C)';
   SCmdProjectBuild = '빌드(&B)';
   SCmdProjectSyntaxCheck = '구문 검사(&S)';
+  SCmdProjectClean = '정리(&L)';
+  SCmdProjectClearUnitCache = '유닛 캐시 지우기(&H)';
   SCmdProjectCompileAll = '모든 프로젝트 컴파일(&M)';
   SCmdProjectBuildAll = '모든 프로젝트 빌드(&U)';
   SCmdProjectFormatSources = '소스 서식 정리(&F)';
@@ -255,7 +263,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..277] of TMenuEntry = (
+  MenuEntries: array[0..286] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -272,6 +280,8 @@ const
     (Level: 1; Id: 'file.openFromVersionControl'; Title: @SCmdFileOpenFromVersionControl; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.reopen'; Title: @SCmdFileReopen; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.reopen.empty'; Title: @SCmdFileReopenEmpty; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'file.openFavorite'; Title: @SCmdFileOpenFavorite; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'file.openFavorite.properties'; Title: @SCmdFileOpenFavoriteProperties; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.save'; Title: @SCmdFileSave; Shortcut: 'Ctrl+S'; IsMenu: False),
     (Level: 1; Id: 'file.saveAs'; Title: @SCmdFileSaveAs; Shortcut: ''; IsMenu: False),
@@ -320,6 +330,9 @@ const
     (Level: 1; Id: 'search.replace'; Title: @SCmdSearchReplace; Shortcut: 'Ctrl+R'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findInFiles'; Title: @SCmdSearchFindInFiles; Shortcut: 'Shift+Ctrl+F'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.goToDefinition'; Title: @SCmdSearchGoToDefinition; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.goToImplementation'; Title: @SCmdSearchGoToImplementation; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToLine'; Title: @SCmdSearchGoToLine; Shortcut: 'Alt+G'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -396,6 +409,7 @@ const
     (Level: 2; Id: 'view.desktops.debug'; Title: @SCmdViewDesktopsDebug; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.save'; Title: @SCmdViewDesktopsSave; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.desktops.startup'; Title: @SCmdViewDesktopsStartup; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'refactor'; Title: @SCmdRefactor; Shortcut: ''; IsMenu: True),
@@ -442,6 +456,7 @@ const
     (Level: 1; Id: 'project.remove'; Title: @SCmdProjectRemove; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.viewSource'; Title: @SCmdProjectViewSource; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.addNewProject'; Title: @SCmdProjectAddNewProject; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.open'; Title: @SCmdProjectGroupOpen; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.activate'; Title: @SCmdProjectGroupActivate; Shortcut: ''; IsMenu: False),
@@ -449,6 +464,8 @@ const
     (Level: 1; Id: 'project.compile'; Title: @SCmdProjectCompile; Shortcut: 'Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: 'project.build'; Title: @SCmdProjectBuild; Shortcut: 'Shift+F9'; IsMenu: False),
     (Level: 1; Id: 'project.syntaxCheck'; Title: @SCmdProjectSyntaxCheck; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.clean'; Title: @SCmdProjectClean; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.clearUnitCache'; Title: @SCmdProjectClearUnitCache; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.compileAll'; Title: @SCmdProjectCompileAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.buildAll'; Title: @SCmdProjectBuildAll; Shortcut: ''; IsMenu: False),
@@ -734,7 +751,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..223] of TSCResStringItem = (
+  IdeMenuItems: array[0..231] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -750,6 +767,8 @@ const
     (Res: @SCmdFileOpenFromVersionControl; Name: 'SCmdFileOpenFromVersionControl'),
     (Res: @SCmdFileReopen; Name: 'SCmdFileReopen'),
     (Res: @SCmdFileReopenEmpty; Name: 'SCmdFileReopenEmpty'),
+    (Res: @SCmdFileOpenFavorite; Name: 'SCmdFileOpenFavorite'),
+    (Res: @SCmdFileOpenFavoriteProperties; Name: 'SCmdFileOpenFavoriteProperties'),
     (Res: @SCmdFileSave; Name: 'SCmdFileSave'),
     (Res: @SCmdFileSaveAs; Name: 'SCmdFileSaveAs'),
     (Res: @SCmdFileSaveProjectAs; Name: 'SCmdFileSaveProjectAs'),
@@ -786,6 +805,8 @@ const
     (Res: @SCmdSearchIncremental; Name: 'SCmdSearchIncremental'),
     (Res: @SCmdSearchReplace; Name: 'SCmdSearchReplace'),
     (Res: @SCmdSearchFindInFiles; Name: 'SCmdSearchFindInFiles'),
+    (Res: @SCmdSearchGoToDefinition; Name: 'SCmdSearchGoToDefinition'),
+    (Res: @SCmdSearchGoToImplementation; Name: 'SCmdSearchGoToImplementation'),
     (Res: @SCmdSearchGoToLine; Name: 'SCmdSearchGoToLine'),
     (Res: @SCmdSearchFindClass; Name: 'SCmdSearchFindClass'),
     (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
@@ -850,6 +871,7 @@ const
     (Res: @SCmdViewDesktopsDebug; Name: 'SCmdViewDesktopsDebug'),
     (Res: @SCmdViewDesktopsSave; Name: 'SCmdViewDesktopsSave'),
     (Res: @SCmdViewDesktopsDelete; Name: 'SCmdViewDesktopsDelete'),
+    (Res: @SCmdViewDesktopsStartup; Name: 'SCmdViewDesktopsStartup'),
     (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
     (Res: @SCmdRefactor; Name: 'SCmdRefactor'),
     (Res: @SCmdRefactorRename; Name: 'SCmdRefactorRename'),
@@ -886,12 +908,15 @@ const
     (Res: @SCmdProjectAdd; Name: 'SCmdProjectAdd'),
     (Res: @SCmdProjectRemove; Name: 'SCmdProjectRemove'),
     (Res: @SCmdProjectViewSource; Name: 'SCmdProjectViewSource'),
+    (Res: @SCmdProjectAddNewProject; Name: 'SCmdProjectAddNewProject'),
     (Res: @SCmdProjectGroupAdd; Name: 'SCmdProjectGroupAdd'),
     (Res: @SCmdProjectGroupOpen; Name: 'SCmdProjectGroupOpen'),
     (Res: @SCmdProjectGroupActivate; Name: 'SCmdProjectGroupActivate'),
     (Res: @SCmdProjectCompile; Name: 'SCmdProjectCompile'),
     (Res: @SCmdProjectBuild; Name: 'SCmdProjectBuild'),
     (Res: @SCmdProjectSyntaxCheck; Name: 'SCmdProjectSyntaxCheck'),
+    (Res: @SCmdProjectClean; Name: 'SCmdProjectClean'),
+    (Res: @SCmdProjectClearUnitCache; Name: 'SCmdProjectClearUnitCache'),
     (Res: @SCmdProjectCompileAll; Name: 'SCmdProjectCompileAll'),
     (Res: @SCmdProjectBuildAll; Name: 'SCmdProjectBuildAll'),
     (Res: @SCmdProjectFormatSources; Name: 'SCmdProjectFormatSources'),

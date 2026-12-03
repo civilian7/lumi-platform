@@ -30,6 +30,8 @@ file|파일(&F)|&File|
   file.openFromVersionControl|버전 관리에서 열기(&V)...|Open From &Version Control...|
   file.reopen|다시 열기(&R)|&Reopen|
     file.reopen.empty|(목록 없음)|(empty)|
+  file.openFavorite|즐겨찾기 열기(&F)|Open &Favorite|
+    file.openFavorite.properties|속성(&P)...|&Properties...|
   -
   file.save|저장(&S)|&Save|Ctrl+S
   file.saveAs|다른 이름으로 저장(&A)...|Save &As...|
@@ -78,6 +80,9 @@ search|검색(&S)|&Search|
   search.replace|바꾸기(&R)...|&Replace...|Ctrl+R
   -
   search.findInFiles|파일에서 찾기(&I)...|Find &in Files...|Shift+Ctrl+F
+  -
+  search.goToDefinition|정의로 이동(&D)|Go to &Definition|
+  search.goToImplementation|구현으로 이동(&M)|Go to I&mplementation|
   -
   search.goToLine|줄 번호로 이동(&G)...|&Go to Line Number...|Alt+G
   -
@@ -154,6 +159,7 @@ view|보기(&V)|&View|
     view.desktops.debug|디버그 레이아웃(&B)|De&bug Layout|
     view.desktops.save|데스크톱 저장(&S)...|&Save Desktop...|
     view.desktops.delete|데스크톱 삭제(&L)...|De&lete Desktop...|
+    view.desktops.startup|시작 데스크톱 설정(&T)...|Set S&tartup Desktop...|
   -
   view.welcomePage|시작 페이지(&W)|&Welcome Page|
 refactor|리팩터링(&R)|&Refactor|
@@ -200,6 +206,7 @@ project|프로젝트(&P)|&Project|
   project.remove|프로젝트에서 제거(&R)...|&Remove from Project...|
   project.viewSource|소스 보기(&V)|&View Source|
   -
+  project.addNewProject|새 프로젝트 추가(&N)...|Add &New Project...|
   project.group.add|기존 프로젝트 추가(&X)...|Add E&xisting Project...|
   project.group.open|프로젝트 그룹 열기(&G)...|Open Project &Group...|
   project.group.activate|활성화(&T)|Ac&tivate|
@@ -207,6 +214,8 @@ project|프로젝트(&P)|&Project|
   project.compile|컴파일(&C)|&Compile|Ctrl+F9
   project.build|빌드(&B)|&Build|Shift+F9
   project.syntaxCheck|구문 검사(&S)|&Syntax Check|
+  project.clean|정리(&L)|C&lean|
+  project.clearUnitCache|유닛 캐시 지우기(&H)|Clear Unit Cac&he|
   -
   project.compileAll|모든 프로젝트 컴파일(&M)|Co&mpile All Projects|
   project.buildAll|모든 프로젝트 빌드(&U)|B&uild All Projects|

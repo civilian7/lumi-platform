@@ -89,6 +89,8 @@ type
     function RoutineAt(AAddress: UInt64): Integer;
     function RoutineStart(ARoutine: Integer): UInt64;
     function RoutineName(ARoutine: Integer): string;
+    { its unit's, its class's and its own name: Unit1.TForm1.Button1Click (the call stack) }
+    function QualifiedName(ARoutine: Integer): string;
     { the parameters and locals of the routine at this address, Result and Self once each }
     function Locals(AAddress: UInt64; const ARegisters: TRegisters): TArray<TVariable>;
     { a name, then ".Field" and "[Index]" parts: the routine's own variables first, then the globals (this
@@ -916,6 +918,23 @@ end;
 function TDebugInfo.RoutineName(ARoutine: Integer): string;
 begin
   Result := if ARoutine < 0 then '' else Spelled(FEntries[ARoutine].Name);
+end;
+
+function TDebugInfo.QualifiedName(ARoutine: Integer): string;
+begin
+  Result := RoutineName(ARoutine);
+  if Result = '' then
+    Exit;
+  var Parent := FEntries[ARoutine].Parent;
+  while Parent >= 0 do
+  begin
+    var Entry := FEntries[Parent];
+    if ((Entry.Tag = TagClass) or (Entry.Tag = TagStructure)) and (Entry.Name <> '') then
+      Result := Spelled(Entry.Name) + '.' + Result
+    else if (Entry.Tag = TagCompileUnit) and (Entry.Name <> '') then
+      Result := ChangeFileExt(ExtractFileName(Entry.Name), '') + '.' + Result;
+    Parent := Entry.Parent;
+  end;
 end;
 
 { its parameters and variables (those of its blocks too), one per location: FPC gives Result three names }

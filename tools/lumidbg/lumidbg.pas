@@ -410,6 +410,57 @@ var
     stack and a stop show the RTL's files and lines; stepping stays in the program's own }
   ModuleLines: TList<TLineTable>;
   ModuleOffsets: TList<Int64>;
+  { their routines (the call stack's names), read when a frame first needs them; nil until then }
+  ModuleInfos: TList<TDebugInfo>;
+  { every module loaded (the program first): where, and its file's name - a frame without lines is
+    module+offset }
+  LoadedBases: TList<UInt64>;
+  LoadedNames: TStringList;
+
+{ the program's line table: from the program, else from its .dbg beside it (-Xg, .gnu_debuglink) }
+function LoadProgramLines(ALines: TLineTable; const AExe: string): Boolean;
+begin
+  Result := ALines.LoadFromFile(AExe) and (ALines.Rows.Count > 0);
+  if not Result and FileExists(ChangeFileExt(AExe, '.dbg')) then
+    Result := ALines.LoadFromFile(ChangeFileExt(AExe, '.dbg'));
+end;
+
+{ a file handle's path (a module's, from its debug event) }
+function PathOfHandle(AFile: THandle): string;
+begin
+  Result := '';
+  if AFile = 0 then
+    Exit;
+  var Buffer: array[0..1023] of WideChar;
+  var Length_ := GetFinalPathNameByHandleW(AFile, @Buffer[0], Length(Buffer), 0);
+  if (Length_ > 0) and (Length_ < Length(Buffer)) then
+  begin
+    Result := string(PWideChar(@Buffer[0]));
+    if Result.StartsWith('\\?\') then
+      Result := Copy(Result, 5, MaxInt);
+  end;
+end;
+
+procedure AddLoaded(ABase: UInt64; const APath: string);
+begin
+  LoadedBases.Add(ABase);
+  LoadedNames.Add(ExtractFileName(APath));
+end;
+
+{ the module an address is in: the nearest base at or below it }
+function ModuleAt(AAddress: UInt64; out AName: string; out AOffset: UInt64): Boolean;
+begin
+  Result := False;
+  var Best: UInt64 := 0;
+  for var Index := 0 to LoadedBases.Count - 1 do
+    if (LoadedBases[Index] <= AAddress) and (LoadedBases[Index] >= Best) then
+    begin
+      Best := LoadedBases[Index];
+      AName := LoadedNames[Index];
+      Result := True;
+    end;
+  AOffset := AAddress - Best;
+end;
 
 procedure LoadModuleLines(const APath: string; ABase: UInt64);
 begin
@@ -438,6 +489,7 @@ begin
     begin
       ModuleLines.Add(Table);
       ModuleOffsets.Add(Int64(ABase) - Int64(Table.ImageBase));
+      ModuleInfos.Add(nil);
       Table := nil;
     end;
   finally
@@ -464,6 +516,25 @@ begin
   Emit(TJSONObject.Create(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
     '$' + IntToHex(AAddress, 16), 'thread', StopThread]));
   Stopped := True;
+end;
+
+function RoutineAtAny(AAddress: UInt64): string; forward;
+
+{ one frame of the call stack: AAddress the line's (a return address one byte back), APc the frame's own }
+function StackFrame(AAddress, APc: UInt64): TJSONObject;
+begin
+  var FileName: string;
+  var Line: Integer;
+  var Known := LineAtAny(AAddress, FileName, Line);
+  Result := TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(APc, 16), 'known', Known,
+    'routine', RoutineAtAny(AAddress)]);
+  var ModuleName: string;
+  var Offset: UInt64;
+  if ModuleAt(APc, ModuleName, Offset) then
+  begin
+    Result.Add('module', ModuleName);
+    Result.Add('offset', '$' + IntToHex(Offset, 1));
+  end;
 end;
 
 procedure EmitStack;
@@ -494,10 +565,7 @@ begin
         Break;
       { a return address is the instruction after the call: its line is the call's (one byte back) }
       var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
-      var FileName: string;
-      var Line: Integer;
-      var Known := LineAtAny(Address, FileName, Line);
-      Frames.Add(TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(Frame.AddrPC.Offset, 16), 'known', Known]));
+      Frames.Add(StackFrame(Address, Frame.AddrPC.Offset));
     end;
     var Event := TJSONObject.Create(['event', 'stack']);
     Event.Add('frames', Frames);
@@ -508,10 +576,7 @@ begin
   var FramePointer := Context^.Rbp;
   for var Depth := 0 to 63 do
   begin
-    var FileName: string;
-    var Line: Integer;
-    var Known := LineAt(Address, FileName, Line);
-    Frames.Add(TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(Address, 16), 'known', Known]));
+    Frames.Add(StackFrame(Address, Address));
     { the caller: [rbp + 8] is the return address, [rbp] the caller's rbp }
     if (FramePointer = 0) or (FramePointer and 7 <> 0) then
       Break;
@@ -738,6 +803,30 @@ begin
     Variables.Write := @WriteMemory;
   end;
   Variables.LoadOffset := LoadOffset;
+end;
+
+{ the routine an address is in, its whole name: the program's, else a package's (its .dbg) }
+function RoutineAtAny(AAddress: UInt64): string;
+begin
+  Result := '';
+  try
+    EnsureVariables;
+    Result := Variables.QualifiedName(Variables.RoutineAt(AAddress));
+    if Result <> '' then
+      Exit;
+    var FileName: string;
+    var Line: Integer;
+    for var Index := 0 to ModuleLines.Count - 1 do
+      if ModuleLines[Index].LineOf(UInt64(Int64(AAddress) - ModuleOffsets[Index]), FileName, Line) then
+      begin
+        if ModuleInfos[Index] = nil then
+          ModuleInfos[Index] := TDebugInfo.Create(ModuleLines[Index], @ReadMemory);
+        ModuleInfos[Index].LoadOffset := ModuleOffsets[Index];
+        Exit(ModuleInfos[Index].QualifiedName(ModuleInfos[Index].RoutineAt(AAddress)));
+      end;
+  except
+    Result := '';
+  end;
 end;
 
 { the CPU view (Delphi's CPU window, without its disassembly yet): the stopped thread's registers, the code
@@ -1285,6 +1374,7 @@ begin
           MainThread := Event.CreateProcessInfo.hThread;
           Threads.AddOrSetValue(Event.dwThreadId, MainThread);
           LoadOffset := Int64(PtrUInt(Event.CreateProcessInfo.lpBaseOfImage)) - Int64(Lines.ImageBase);
+          AddLoaded(UInt64(PtrUInt(Event.CreateProcessInfo.lpBaseOfImage)), PathOfHandle(Event.CreateProcessInfo.hFile));
           if Event.CreateProcessInfo.hFile <> 0 then
             CloseHandle(Event.CreateProcessInfo.hFile);
           Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]));
@@ -1305,19 +1395,10 @@ begin
       LOAD_DLL_DEBUG_EVENT:
         begin
           { the module: its file's path (from the handle) and where it is loaded }
-          var Path := '';
+          var Path := PathOfHandle(Event.LoadDll.hFile);
           if Event.LoadDll.hFile <> 0 then
-          begin
-            var Buffer: array[0..1023] of WideChar;
-            var Length_ := GetFinalPathNameByHandleW(Event.LoadDll.hFile, @Buffer[0], Length(Buffer), 0);
-            if (Length_ > 0) and (Length_ < Length(Buffer)) then
-            begin
-              Path := string(PWideChar(@Buffer[0]));
-              if Path.StartsWith('\\?\') then
-                Path := Copy(Path, 5, MaxInt);
-            end;
             CloseHandle(Event.LoadDll.hFile);
-          end;
+          AddLoaded(UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)), Path);
           LoadModuleLines(Path, UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)));
           Emit(TJSONObject.Create(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
         end;
@@ -1495,7 +1576,7 @@ end;
 procedure RunProgram(AFirst: Integer = 2);
 begin
   var Exe := ExpandFileName(ParamStr(AFirst));
-  if not Lines.LoadFromFile(Exe) then
+  if not LoadProgramLines(Lines, Exe) then
     EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
   var CommandLine := '"' + Exe + '"';
   for var Index := AFirst + 1 to ParamCount do
@@ -1568,7 +1649,7 @@ begin
     ExitCode := 1;
     Exit;
   end;
-  if not Lines.LoadFromFile(Exe) then
+  if not LoadProgramLines(Lines, Exe) then
     EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
   if not DebugActiveProcess(ProcessId) then
   begin
@@ -1586,7 +1667,7 @@ end;
 procedure ShowLines;
 begin
   var Exe := ExpandFileName(ParamStr(2));
-  if not Lines.LoadFromFile(Exe) then
+  if not LoadProgramLines(Lines, Exe) then
   begin
     EmitError('no line information in ' + Exe);
     ExitCode := 1;
@@ -1622,7 +1703,7 @@ end;
 procedure ShowWhere;
 begin
   var Exe := ExpandFileName(ParamStr(2));
-  var ExeLines := Lines.LoadFromFile(Exe);
+  var ExeLines := LoadProgramLines(Lines, Exe);
   var Tables := TDictionary<string, TLineTable>.Create;
   try
     for var Index := 3 to ParamCount do
@@ -1686,6 +1767,9 @@ begin
   Commands := TThreadList.Create;
   ModuleLines := TList<TLineTable>.Create;
   ModuleOffsets := TList<Int64>.Create;
+  ModuleInfos := TList<TDebugInfo>.Create;
+  LoadedBases := TList<UInt64>.Create;
+  LoadedNames := TStringList.Create;
   EmitLock := TCriticalSection.Create;
   var Help := LoadLibrary('dbghelp.dll');
   if Help <> 0 then

@@ -19783,7 +19783,11 @@ begin
           if SameText(ExtractFileName(Candidate), ExtractFileName(Place.FileName)) then
             Place.FileName := Candidate;
         CallStackPlaces := CallStackPlaces + [Place];
-        CallStack.Items.Add(if Frame.B['known'] then Format('%s(%d)', [ExtractFileName(Place.FileName), Place.Line]) else Frame.S['address']);
+        var Shown := if Frame.S['routine'] <> '' then Frame.S['routine']
+          else if Frame.S['module'] <> '' then Frame.S['module'] + '+' + Frame.S['offset'] else Frame.S['address'];
+        if Frame.B['known'] then
+          Shown := Shown + Format('  %s(%d)', [ExtractFileName(Place.FileName), Place.Line]);
+        CallStack.Items.Add(Shown);
       end;
       { stopped where the project has no source (an exception in the RTL, a pause): its first frame in the project }
       if DebugPaused and not FileExists(ExecutionFile) then
@@ -23836,7 +23840,10 @@ begin
           Application.ProcessMessages;
           Sleep(20);
         end;
-        StackShown := Shell.CallStack.Items.Count > 0;
+        { Delphi's call stack: the routine's whole name, then its file and line }
+        var FirstFrame := if Shell.CallStack.Items.Count > 0 then Shell.CallStack.Items[0].Caption else '';
+        StackShown := not FirstFrame.StartsWith('$') and (Pos('.', FirstFrame) > 1) and (Pos('  ', FirstFrame) > 0) and
+          FirstFrame.EndsWith(')');
         { the CPU window: registers (RIP among them), the code bytes, the stack }
         var CpuUntil := GetTickCount64 + 5000;
         while (Shell.CpuList.Items.Count = 0) and (GetTickCount64 < CpuUntil) do
@@ -23901,7 +23908,7 @@ begin
         Check('debugger event log', LoggedStop and (Shell.EventLog.Items.Count >= 3), IntToStr(Shell.EventLog.Items.Count));
         Check('debugger modules', Shell.ModuleList.Items.Count >= 3, IntToStr(Shell.ModuleList.Items.Count));
         Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
-          Format('line %d, stopped %d, stack %s, running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), BoolToStr(Shell.DebugRunning, True)]));
+          Format('line %d, stopped %d, stack %s (%s), running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), FirstFrame, BoolToStr(Shell.DebugRunning, True)]));
         Shell.ToggleBreakpoint;
         Shell.Tabs.ActivePage := PageBeforeDebug;
         Shell.EditorTabChanged(Shell.Tabs, 0);

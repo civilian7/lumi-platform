@@ -69,6 +69,11 @@ send({'cmd': 'stack'})
 stack = wait('stack')
 lines = [f.get('line') for f in (stack or {}).get('frames', []) if f.get('known')]
 check(stack and len(lines) >= 2 and lines[0] in (9, 10, 11) and 18 in lines, 'debugger: the call stack', lines)
+routines = [f.get('routine', '') for f in (stack or {}).get('frames', [])]
+check(routines and routines[0].lower().endswith('twice') and any(r.lower().startswith('debuggee.') for r in routines),
+      "debugger: the call stack's routines", routines[:4])
+modules = [f.get('module', '') for f in (stack or {}).get('frames', [])]
+check(modules and modules[0].lower() == 'debuggee.exe', "debugger: the call stack's modules", modules[:4])
 steps = []
 twice_locals = None
 for _ in range(6):
@@ -103,6 +108,8 @@ raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
 rtl_frames = [f.get('file') for f in (raised_stack or {}).get('frames', []) if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
 check(any(name.endswith('.inc') or name.endswith('.pp') for name in rtl_frames), "debugger: the RTL package's frames with their lines", rtl_frames[:4])
+rtl_routines = [f.get('routine', '') for f in (raised_stack or {}).get('frames', []) if f.get('module', '').lower().endswith('.fpl')]
+check(any(rtl_routines), "debugger: the RTL package's frames with their routines", rtl_routines[:4])
 types_line = next(i + 1 for i, s in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
                   if 'Inc(Counter)' in s)
 # a condition that does not hold on Debuggee's raise line (Total is 7): it runs past it

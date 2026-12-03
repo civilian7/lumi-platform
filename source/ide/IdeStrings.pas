@@ -480,6 +480,12 @@ resourcestring
   SAboutCopy = '복사(&C)';
   SPromptErrorAddress = '오류 주소';
   SFindErrorNotFound = '%s: 소스 줄을 찾지 못했습니다';
+  SOpenFileAtCursor = '커서의 파일 열기(&F)';
+  SFileAtCursorNotFound = '%s: 파일을 찾지 못했습니다';
+  SToggleCase = '대소문자 바꾸기(&C)';
+  SMenuToggleFold = '접기 토글(&G)';
+  SMenuFoldUnit = '유닛 접기(&U)';
+  SMenuFoldNested = '중첩 루틴 접기(&N)';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -558,7 +564,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..523] of TSCResStringItem = (
+  IdeStringItems: array[0..529] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1023,6 +1029,12 @@ const
     (Res: @SAboutCopy; Name: 'SAboutCopy'),
     (Res: @SPromptErrorAddress; Name: 'SPromptErrorAddress'),
     (Res: @SFindErrorNotFound; Name: 'SFindErrorNotFound'),
+    (Res: @SOpenFileAtCursor; Name: 'SOpenFileAtCursor'),
+    (Res: @SFileAtCursorNotFound; Name: 'SFileAtCursorNotFound'),
+    (Res: @SToggleCase; Name: 'SToggleCase'),
+    (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
+    (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
+    (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

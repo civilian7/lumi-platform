@@ -906,6 +906,14 @@ type
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
     procedure FindUnitCommand;
+    { Delphi's Open File at Cursor (Ctrl+Enter): the unit named at the caret (a uses clause's, dotted names too) or
+      the file of an include directive - beside the file, in the project, in the platform's sources; the file
+      opened, '' when not found }
+    function OpenFileAtCursor: string;
+    { the file a name stands for, looked for beside AFromFile, in the project, in the platform's sources }
+    function FindSourceFile(const AName, AFromFile: string): string;
+    { Delphi's Toggle Case: the selection's letters (none: the word at the caret's) upper for lower and back }
+    procedure ToggleCaseCommand;
     { Delphi's Rename (Shift+Ctrl+E): the places of the name at APosition across the project's units - a
       global one (type, routine, variable, constant) wherever it is not a member; a member of a class in the
       class, in TClass.Name, after a chain that is the class or a descendant, bare in their methods.
@@ -2741,6 +2749,16 @@ begin
     procedure(ACall: TCommandCall) begin FoldCommand('types'); end, 'editor', '', '', '', Self);
   RegisterCommand('editor.foldRegions', function: string begin Result := SRes(@SMenuFoldRegions); end,
     procedure(ACall: TCommandCall) begin FoldCommand('regions'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.toggleFold', function: string begin Result := SRes(@SMenuToggleFold); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('toggle'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldUnit', function: string begin Result := SRes(@SMenuFoldUnit); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('unit'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldNested', function: string begin Result := SRes(@SMenuFoldNested); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('nested'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.openFileAtCursor', function: string begin Result := SRes(@SOpenFileAtCursor); end,
+    procedure(ACall: TCommandCall) begin ACall.Result := OpenFileAtCursor; end, 'editor', 'Ctrl+Enter', '', '', Self);
+  RegisterCommand('editor.toggleCase', function: string begin Result := SRes(@SToggleCase); end,
+    procedure(ACall: TCommandCall) begin ToggleCaseCommand; end, 'editor', '', '', '', Self);
   RegisterCommand('file.new.testProject', function: string begin Result := SRes(@SNewTestProject); end,
     procedure(ACall: TCommandCall)
     begin
@@ -7797,7 +7815,7 @@ begin
   Result := Result + ['edit.quickFix', '-',
     '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', '-', 'search.findReferences',
       'search.findLocalReferences', '-', 'search.callHierarchy', 'search.typeHierarchy', '-', 'editor.back', 'editor.forward', '<',
-    'search.browseSymbol', '-',
+    'editor.openFileAtCursor', 'search.browseSymbol', '-',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', 'refactor.renameUnit', 'refactor.move', '-',
       'refactor.declareVariable', 'refactor.declareField', 'refactor.introduceVariable', 'refactor.introduceField',
       'refactor.inlineVariable', '-',
@@ -7809,11 +7827,11 @@ begin
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<',
     'editor.completeClass', 'edit.formatSource', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
-    '>' + SRes(@SMenuSelection), 'edit.expandSelection', 'edit.shrinkSelection', '-', 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
+    'editor.toggleCase', '>' + SRes(@SMenuSelection), 'edit.expandSelection', 'edit.shrinkSelection', '-', 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
       'edit.addCaretBelow', '<',
     'edit.duplicateLine', '-',
-    '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
-    'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
+    '>' + SRes(@SMenuFolding), 'editor.toggleFold', 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldUnit',
+    'editor.foldMethods', 'editor.foldNested', 'editor.foldTypes', 'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'editor.addToDo', 'git.blameLine', '-',
     '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-', 'editor.encoding.utf16le',
       'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<',
@@ -12632,7 +12650,50 @@ begin
     Exit;
   var Ranges := Editor.AllCodeFoldingRanges;
   var CaretLine := Editor.TextPosition.Line + 1;
-  if (AWhat = 'current') or (AWhat = 'uncurrent') then
+  if AWhat = 'toggle' then
+  begin
+    { the innermost block around the caret: folded - open, else fold }
+    var Best: TTextEditorCodeFoldingRange := nil;
+    for var Index := 0 to Ranges.AllCount - 1 do
+    begin
+      var Range := Ranges[Index];
+      if (Range = nil) or not Range.Collapsable or (Range.FromLine > CaretLine) or (Range.ToLine < CaretLine) then
+        Continue;
+      if (Best = nil) or (Range.FromLine > Best.FromLine) then
+        Best := Range;
+    end;
+    if Best = nil then
+      Exit;
+    if Best.Collapsed then
+      Editor.ExpandAll(Best.FromLine, Best.FromLine)
+    else
+    begin
+      Editor.CollapseAll(Best.FromLine, Best.FromLine);
+      Editor.TextPosition := GetPosition(1, Best.FromLine - 1);
+    end;
+  end
+  else if AWhat = 'unit' then
+  begin
+    { the folds no other fold holds }
+    for var Index := 0 to Ranges.AllCount - 1 do
+    begin
+      var Range := Ranges[Index];
+      if (Range = nil) or not Range.Collapsable then
+        Continue;
+      var Held := False;
+      for var Other := 0 to Ranges.AllCount - 1 do
+        if (Other <> Index) and Assigned(Ranges[Other]) and Ranges[Other].Collapsable and
+          (Ranges[Other].FromLine <= Range.FromLine) and (Ranges[Other].ToLine >= Range.ToLine) and
+          ((Ranges[Other].FromLine < Range.FromLine) or (Ranges[Other].ToLine > Range.ToLine)) then
+        begin
+          Held := True;
+          Break;
+        end;
+      if not Held then
+        Fold(Range.FromLine);
+    end;
+  end
+  else if (AWhat = 'current') or (AWhat = 'uncurrent') then
   begin
     { the innermost: the latest start among the blocks around the caret (an unfold: a folded one) }
     var Best: TTextEditorCodeFoldingRange := nil;
@@ -12671,6 +12732,15 @@ begin
     begin
       for var TypeNode in Outline.Types do
         Fold(RangeLineOf(TypeNode.Line));
+    end
+    else if AWhat = 'nested' then
+    begin
+      { the routines declared in a routine (its children) }
+      for var Index := 0 to Outline.Root.Count - 1 do
+        if Outline.Root[Index].Kind in [okRoutine, okMethod] then
+          for var Child := 0 to Outline.Root[Index].Count - 1 do
+            if Outline.Root[Index][Child].Kind = okRoutine then
+              Fold(RangeLineOf(Outline.Root[Index][Child].Line));
     end
     else
       for var Index := 0 to Outline.Root.Count - 1 do
@@ -21612,6 +21682,81 @@ begin
   end;
 end;
 
+function TIdeShell.FindSourceFile(const AName, AFromFile: string): string;
+begin
+  Result := '';
+  if AName = '' then
+    Exit;
+  var Beside := ExtractFilePath(AFromFile);
+  if (Beside <> '') and FileExists(TPath.Combine(Beside, AName)) then
+    Exit(ExpandFileName(TPath.Combine(Beside, AName)));
+  var Folders: TArray<string> := [];
+  if FFolder <> '' then
+    Folders := Folders + [FFolder];
+  { the platform's sources: beside lumi's bin (a test run's IDE is elsewhere) }
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Sources := ExpandFileName(ExtractFilePath(Lumi) + '..\source');
+  if DirectoryExists(Sources) then
+    Folders := Folders + [Sources];
+  for var Folder in Folders do
+    for var FileName in TDirectory.GetFiles(Folder, ExtractFileName(AName), TSearchOption.soAllDirectories) do
+      Exit(FileName);
+end;
+
+function TIdeShell.OpenFileAtCursor: string;
+begin
+  Result := '';
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Tabs.ActivePage = nil) then
+    Exit;
+  var Caret := Editor.TextPosition;
+  var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
+  var Name := '';
+  { an include directive's file }
+  var Include := TRegExpr.Create('\{\$(I|INCLUDE)\s+([^}]+)\}');
+  try
+    Include.ModifierI := True;
+    if Include.Exec(LineText) then
+      Name := Trim(Include.&Match[2]).DeQuotedString('''');
+  finally
+    Include.Free;
+  end;
+  { else the (dotted) name at the caret: a unit }
+  if Name = '' then
+  begin
+    var WordStart := Min(Caret.Char, Length(LineText) + 1);
+    while (WordStart > 1) and CharInSet(LineText[WordStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+      Dec(WordStart);
+    var WordStop := WordStart;
+    while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+      Inc(WordStop);
+    Name := Copy(LineText, WordStart, WordStop - WordStart).Trim(['.']);
+    if Name <> '' then
+      Name := Name + '.pas';
+  end;
+  if Name = '' then
+    Exit;
+  Result := FindSourceFile(Name, Tabs.ActivePage.Hint);
+  if Result = '' then
+    Log(Format(SRes(@SFileAtCursorNotFound), [Name]))
+  else
+    OpenFile(Result);
+end;
+
+procedure TIdeShell.ToggleCaseCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  if not Editor.SelectionAvailable then
+    Editor.WordAtTextPosition(Editor.TextPosition, True);
+  { the editor's own swap (its AlternatingCase: each letter upper for lower and back), one undo step }
+  if Editor.SelectionAvailable then
+    Editor.ExecuteCommand(TKeyCommands.AlternatingCase, #0, nil);
+end;
+
 procedure TIdeShell.FindUnitCommand;
 begin
   var Editor := ActiveEditor;
@@ -24903,6 +25048,18 @@ begin
       ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
       Check('editor: Ctrl+K N / Ctrl+K O', CaseBound and (UpperLine = AnsiUpperCase(CaseLine)) and (ShapesEditor.Lines[0] = CaseLine),
         UpperLine + ' / ' + ShapesEditor.Lines[0]);
+      { Toggle Case: the selection's letters swapped (undone after) }
+      var ToggleLine := ShapesEditor.Lines[0];
+      ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+      ShapesEditor.SelectionEndPosition := GetPosition(5, 0);
+      var ToggledOk := Shell.ActiveEditor = ShapesEditor;
+      if ToggledOk then
+      begin
+        Shell.ToggleCaseCommand;
+        ToggledOk := ShapesEditor.Lines[0] = AnsiUpperCase(Copy(ToggleLine, 1, 4)) + Copy(ToggleLine, 5, MaxInt);
+        ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+      end;
+      Check('editor: toggle case', ToggledOk and (ShapesEditor.Lines[0] = ToggleLine), ShapesEditor.Lines[0]);
       Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
         Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
       { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }
@@ -26138,6 +26295,9 @@ begin
       { Additional Message Info: a compiler message number's explanation }
       var Explained5027 := Shell.MessageExplanation('5027');
       Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
+      { Find source file: a unit of the platform's sources by its name }
+      var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
+      Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);
       { Create Bug Report: the About text and Windows' version }
       var Report := Shell.BugReportText;
       Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),

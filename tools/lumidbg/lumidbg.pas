@@ -1652,6 +1652,29 @@ begin
             { the program's own exception: told; a first chance one of the program's (not the system's notices)
               stops it, as Delphi does - "continue" then passes it to the program (its handlers, or its end) }
             var Notice := (Code = $406D1388) or (Code = $40010006) or (Code = $4001000A) or (Code = $E06D7363);
+            { a thread's name (THREADNAME_INFO: $1000, the name's address, the thread (-1: this one)): told, handled }
+            var Record_ := Event.Exception.ExceptionRecord;
+            if (Code = $406D1388) and (Record_.NumberParameters >= 3) and (Record_.ExceptionInformation[0] = $1000) then
+            begin
+              var Bytes: array[0..255] of Byte;
+              FillChar(Bytes, SizeOf(Bytes), 0);
+              var Done: PtrUInt := 0;
+              ReadProcessMemory(Process, Pointer(Record_.ExceptionInformation[1]), @Bytes[0], SizeOf(Bytes) - 1, Done);
+              var Length_ := 0;
+              while (Length_ < SizeOf(Bytes) - 1) and (Bytes[Length_] <> 0) do
+                Inc(Length_);
+              var Raw: RawByteString := '';
+              SetLength(Raw, Length_);
+              if Length_ > 0 then
+                Move(Bytes[0], Raw[1], Length_);
+              SetCodePage(Raw, CP_UTF8, False);
+              var Named := Cardinal(Record_.ExceptionInformation[2]);
+              if Named = $FFFFFFFF then
+                Named := Event.dwThreadId;
+              Emit(TJSONObject.Create(['event', 'threadname', 'id', Named, 'name', string(Raw)]));
+              Resume(Event.dwThreadId, DBG_CONTINUE);
+              Continue;
+            end;
             { a language exception's class and message (the IDE's notification and its types to ignore) }
             var ClassName_, Message_: string;
             LanguageException(Event.Exception.ExceptionRecord, ClassName_, Message_);

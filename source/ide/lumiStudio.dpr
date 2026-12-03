@@ -701,6 +701,8 @@ type
     ModuleBreakpoints: TStringList;
     { the watches switched off (their expressions): not evaluated, shown <disabled> (Delphi's Disable Watch) }
     DisabledWatches: TStringList;
+    { the debugged program's threads' names (id=name; Delphi's Threads window shows them) }
+    ThreadNames: TStringList;
     { the project's breakpoints and watches being read back: not written meanwhile }
     LoadingDesktop: Boolean;
     { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
@@ -998,6 +1000,9 @@ type
     procedure ThreadSelect(ASender: TObject; AIndex: Integer);
     { the Threads window's lines: the current thread marked }
     procedure MarkCurrentThread(AThread: Cardinal);
+    { a Threads line: its id, its name, '*' on the current one; and its id back }
+    function ThreadLine(const AId: string; ACurrent: Boolean): string;
+    function ThreadLineId(const ALine: string): string;
     function DebugRunning: Boolean;
     { an expression's value in the paused program ("" running; the error's text when it has none), waiting
       for the debugger's answer up to a second }
@@ -1960,6 +1965,7 @@ begin
   BreakpointExtras := TStringList.Create;
   ModuleBreakpoints := TStringList.Create;
   DisabledWatches := TStringList.Create;
+  ThreadNames := TStringList.Create;
   DisabledWatches.CaseSensitive := True;
   ModuleBreakpoints.CaseSensitive := False;
   DisabledBreakpoints := TStringList.Create;
@@ -18571,6 +18577,7 @@ begin
   Debugger := TProcess.Create(nil);
   Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
   ThreadList.Items.Clear;
+  ThreadNames.Clear;
   ModuleList.Items.Clear;
   for var Argument in AArguments do
     Debugger.Parameters.Add(Argument);
@@ -20029,15 +20036,26 @@ begin
       var Line := Event.S['id'];
       var At := -1;
       for var Index := 0 to ThreadList.Items.Count - 1 do
-        if Trim(ThreadList.Items[Index].Caption.Replace('*', '')) = Line then
+        if ThreadLineId(ThreadList.Items[Index].Caption) = Line then
           At := Index;
       if Event.S['state'] = 'exited' then
       begin
         if At >= 0 then
           ThreadList.Items.Delete(At);
+        ThreadNames.Values[Line] := '';
       end
       else if At < 0 then
-        ThreadList.Items.Add(Line);
+        ThreadList.Items.Add(ThreadLine(Line, False));
+    end
+    else if Kind = 'threadname' then
+    begin
+      { its name in its line (the current mark kept) }
+      var Named := Event.S['id'];
+      ThreadNames.Values[Named] := Event.S['name'];
+      for var Index := 0 to ThreadList.Items.Count - 1 do
+        if ThreadLineId(ThreadList.Items[Index].Caption) = Named then
+          ThreadList.Items[Index].Caption := ThreadLine(Named, ThreadList.Items[Index].Caption.EndsWith('*'));
+      ThreadList.Invalidate;
     end
     else if Kind = 'watch' then
     begin
@@ -21249,7 +21267,7 @@ begin
   if not DebugPaused or (AIndex < 0) or (AIndex >= ThreadList.Items.Count) then
     Exit;
   { the line: its id, then '  *' on the current one }
-  var Id := StrToIntDef(Trim(ThreadList.Items[AIndex].Caption.Replace('*', '')), 0);
+  var Id := StrToIntDef(ThreadLineId(ThreadList.Items[AIndex].Caption), 0);
   if Id = 0 then
     Exit;
   DebugFrame := 0;
@@ -21259,12 +21277,27 @@ begin
   RefreshWatches;
 end;
 
+function TIdeShell.ThreadLine(const AId: string; ACurrent: Boolean): string;
+begin
+  Result := AId;
+  if ThreadNames.Values[AId] <> '' then
+    Result := Result + '  ' + ThreadNames.Values[AId];
+  if ACurrent then
+    Result := Result + '  *';
+end;
+
+function TIdeShell.ThreadLineId(const ALine: string): string;
+begin
+  var At := Pos(' ', ALine);
+  Result := if At > 0 then Copy(ALine, 1, At - 1) else Trim(ALine);
+end;
+
 procedure TIdeShell.MarkCurrentThread(AThread: Cardinal);
 begin
   for var Index := 0 to ThreadList.Items.Count - 1 do
   begin
-    var Id := Trim(ThreadList.Items[Index].Caption.Replace('*', ''));
-    var Wanted := if Id = IntToStr(AThread) then Id + '  *' else Id;
+    var Id := ThreadLineId(ThreadList.Items[Index].Caption);
+    var Wanted := ThreadLine(Id, Id = IntToStr(AThread));
     if ThreadList.Items[Index].Caption <> Wanted then
       ThreadList.Items[Index].Caption := Wanted;
   end;
@@ -24344,6 +24377,11 @@ begin
         for var ThreadIndex := 0 to Shell.ThreadList.Items.Count - 1 do
           CurrentMarked := CurrentMarked or Shell.ThreadList.Items[ThreadIndex].Caption.EndsWith('*');
         Check('debugger: the current thread marked', CurrentMarked, IntToStr(Shell.ThreadList.Items.Count));
+        { a line's id back from it, with a name and the mark }
+        Shell.ThreadNames.Values['77'] := 'worker';
+        var NamedLine := Shell.ThreadLine('77', True);
+        Shell.ThreadNames.Values['77'] := '';
+        Check('debugger: a thread''s name in its line', (NamedLine = '77  worker  *') and (Shell.ThreadLineId(NamedLine) = '77'), NamedLine);
         StackShown := not FirstFrame.StartsWith('$') and (Pos('.', FirstFrame) > 1) and (Pos('  ', FirstFrame) > 0) and
           FirstFrame.EndsWith(')');
         { the CPU window: registers (RIP among them), the code bytes, the stack }

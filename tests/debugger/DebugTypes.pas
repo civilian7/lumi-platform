@@ -43,6 +43,7 @@ var
   Owner: TComponent;
   Value, Text, Nothing_: Variant;
 begin
+  TThread.NameThreadForDebugging('types');
   Strings := TStringList.Create;
   Strings.Add('alpha');
   Strings.Add('beta');

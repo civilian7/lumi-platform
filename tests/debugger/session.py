@@ -158,6 +158,9 @@ logged = wait('log')
 check(logged and logged.get('text') == 'kind next' and logged.get('value') == 'Count = 3' and logged.get('line') == name_line + 1,
       "debugger: a breakpoint that logs, its expression's value", logged)
 at_types = wait('stopped')
+named = [e for e in log if isinstance(e, dict) and e.get('event') == 'threadname']
+check(named and named[0].get('name') == 'types' and named[0].get('id') == (stop or {}).get('thread'), "debugger: a thread's name",
+      named)
 check(at_types and at_types.get('line') == types_line, 'debugger: stops in another unit (past no-break and pass count)', at_types)
 send({'cmd': 'locals'})
 shown_full = (wait('locals') or {}).get('variables', [])

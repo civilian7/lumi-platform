@@ -2146,6 +2146,21 @@ begin
           Tables.Add(LowerCase(ModulePath), Table);
         end;
       end;
+      { "=address": the image's own address (Delphi's Find Error: the one a run-time error names) }
+      if OffsetText.StartsWith('=') and Assigned(Table) then
+      begin
+        var Address := StrToQWordDef('$' + Copy(OffsetText, 2, MaxInt).Replace('$', ''), 0);
+        var ErrorEvent := TJSONObject.Create(['event', 'where', 'offset', Argument]);
+        var ErrorFile: string;
+        var ErrorLine: Integer;
+        if (Address >= Table.ImageBase) and Table.LineOf(Address, ErrorFile, ErrorLine) then
+        begin
+          ErrorEvent.Add('file', ErrorFile);
+          ErrorEvent.Add('line', ErrorLine);
+        end;
+        Emit(ErrorEvent);
+        Continue;
+      end;
       var Offset := StrToInt64Def('$' + OffsetText, -1);
       if (Offset <= 0) or (Table = nil) then
       begin

@@ -70,6 +70,7 @@ resourcestring
   SCmdSearchGoToDefinition = '정의로 이동(&D)';
   SCmdSearchGoToImplementation = '구현으로 이동(&M)';
   SCmdSearchGoToLine = '줄 번호로 이동(&G)...';
+  SCmdSearchFindError = '오류 찾기(&T)...';
   SCmdSearchFindClass = '클래스 찾기(&C)...';
   SCmdSearchFindSymbol = '기호 찾기(&Y)...';
   SCmdSearchBrowseSymbol = '기호 탐색(&B)...';
@@ -271,7 +272,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..294] of TMenuEntry = (
+  MenuEntries: array[0..295] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -343,6 +344,7 @@ const
     (Level: 1; Id: 'search.goToImplementation'; Title: @SCmdSearchGoToImplementation; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToLine'; Title: @SCmdSearchGoToLine; Shortcut: 'Alt+G'; IsMenu: False),
+    (Level: 1; Id: 'search.findError'; Title: @SCmdSearchFindError; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findClass'; Title: @SCmdSearchFindClass; Shortcut: 'Ctrl+Alt+A'; IsMenu: False),
     (Level: 1; Id: 'search.findSymbol'; Title: @SCmdSearchFindSymbol; Shortcut: ''; IsMenu: False),
@@ -767,7 +769,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..239] of TSCResStringItem = (
+  IdeMenuItems: array[0..240] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -824,6 +826,7 @@ const
     (Res: @SCmdSearchGoToDefinition; Name: 'SCmdSearchGoToDefinition'),
     (Res: @SCmdSearchGoToImplementation; Name: 'SCmdSearchGoToImplementation'),
     (Res: @SCmdSearchGoToLine; Name: 'SCmdSearchGoToLine'),
+    (Res: @SCmdSearchFindError; Name: 'SCmdSearchFindError'),
     (Res: @SCmdSearchFindClass; Name: 'SCmdSearchFindClass'),
     (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
     (Res: @SCmdSearchBrowseSymbol; Name: 'SCmdSearchBrowseSymbol'),

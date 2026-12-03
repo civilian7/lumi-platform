@@ -1429,6 +1429,13 @@ type
     function TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
     procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+    { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
+      program, its build, the packages it loaded - to read or copy }
+    procedure AboutDialog;
+    { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
+      (lumidbg where); false: none found }
+    function FindErrorAt(const AAddress: string): Boolean;
+    function AboutText: string;
     { a breakpoint's properties (Delphi's): its extras' object (the caller frees it), one of them set }
     function BreakpointExtra(const AKey: string): TJsonObject;
     { the breakpoint properties dialog: condition, pass count, group, break, log message, eval expression }
@@ -3732,12 +3739,16 @@ begin
             UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
         end;
       end
-  else if AId = 'help.about' then
+  else if AId = 'search.findError' then
     Result := procedure
-      begin
-        var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
-        UI.Dialogs.ShowMessageBox('lumiStudio ' + IdeVersion + sLineBreak + sLineBreak + ParamStr(0) + sLineBreak + Built);
-      end
+    begin
+      var Address := '';
+      if SCInputQuery(PlainCaption(SRes(@SCmdSearchFindError)), SRes(@SPromptErrorAddress), Address) and (Trim(Address) <> '') and
+        not FindErrorAt(Address) then
+        Log(Format(SRes(@SFindErrorNotFound), [Trim(Address)]));
+    end
+  else if AId = 'help.about' then
+    Result := procedure begin AboutDialog; end
   else if AId = 'run.run' then
     { Delphi's F9: under the debugger (paused: on) }
     Result := procedure begin DebugRun; end
@@ -7351,6 +7362,114 @@ begin
     AOrder[Index].TabOrder := Index;
   if Assigned(ActiveDesign) then
     ActiveDesign.Designer.Modified;
+end;
+
+function TIdeShell.AboutText: string;
+begin
+  var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
+  var Lines: TArray<string> := [ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')', Format(SRes(@SSplashBuild), [Built]),
+    ParamStr(0), '', SRes(@SAboutLoadedPackages)];
+  { the packages beside the IDE that it has loaded (the rtl, ui and the design packages), then the installed ones }
+  var Loaded := TStringList.Create;
+  try
+    Loaded.Sorted := True;
+    { the packages are beside the IDE or on the PATH (a test run's IDE uses bin's): each name loaded, once }
+    Loaded.Duplicates := dupIgnore;
+    var Folders: TArray<string> := [ExtractFilePath(ParamStr(0))];
+    for var Folder in GetEnvironmentVariable('PATH').Split([';']) do
+      if (Trim(Folder) <> '') and DirectoryExists(Trim(Folder)) then
+        Folders := Folders + [Trim(Folder)];
+    for var Folder in Folders do
+      for var FileName in TDirectory.GetFiles(Folder, '*.fpl') do
+        if GetModuleHandle(PChar(ExtractFileName(FileName))) <> 0 then
+          Loaded.Add('  ' + ExtractFileName(FileName));
+    for var Name in Loaded do
+      Lines := Lines + [Name];
+  finally
+    Loaded.Free;
+  end;
+  for var Installed in InstalledPackages do
+    if Installed.Handle <> 0 then
+      Lines := Lines + ['  ' + Installed.FileName];
+  Result := string.Join(sLineBreak, Lines);
+end;
+
+function TIdeShell.FindErrorAt(const AAddress: string): Boolean;
+begin
+  Result := False;
+  var Address := Trim(AAddress).Replace('$', '').Replace('0x', '');
+  if (Address = '') or (LastOutput = '') or not FileExists(LastOutput) then
+    Exit;
+  var Answer := '';
+  RunCommand(ExtractFilePath(ParamStr(0)) + 'lumidbg.exe', ['where', LastOutput, '=' + Address], Answer, [poNoConsole]);
+  for var Line in Answer.Split([#10]) do
+  begin
+    var Event := ParseJsonObject(Trim(Line));
+    if Event = nil then
+      Continue;
+    try
+      if Event.Contains('file') then
+      begin
+        var FileName := ExpandFileName(ExtractFilePath(LastOutput) + Event.S['file']);
+        if not FileExists(FileName) and (FFolder <> '') then
+          FileName := TPath.Combine(FFolder, ExtractFileName(Event.S['file']));
+        var Place := Default(TCodePlace);
+        Place.FileName := FileName;
+        Place.Line := Event.I['line'];
+        Place.Column := 1;
+        Result := FileExists(FileName);
+        if Result then
+          GoToPlace(Place);
+      end;
+    finally
+      Event.Free;
+    end;
+  end;
+end;
+
+procedure TIdeShell.AboutDialog;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), 576, 600);
+  try
+    { the client: the splash's 560 x 320 picture over the information }
+    Dialog.ClientWidth := 560;
+    var Picture := TIdeSplash.Create(Dialog);
+    Picture.Parent := Dialog;
+    Picture.Align := alTop;
+    Picture.Height := 320;
+    Picture.Title := ProductName;
+    Picture.Codename := ProductCodename;
+    Picture.Detail := IdeVersion + '  ' + Format(SRes(@SSplashBuild),
+      [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
+    var Info := TMemo.Create(Dialog);
+    Info.Parent := Dialog;
+    Info.Align := alClient;
+    Info.ReadOnly := True;
+    Info.Text := AboutText;
+    { Copy at the left (the information as text, for a report), OK at the right }
+    var Bar := TSCPanel.Create(Dialog);
+    Bar.Parent := Dialog;
+    Bar.Align := alBottom;
+    Bar.Height := 44;
+    var CopyButton := TSCButton.Create(Dialog);
+    CopyButton.Parent := Bar;
+    CopyButton.Caption := SRes(@SAboutCopy);
+    CopyButton.SetBounds(12, 8, 96, 28);
+    CopyButton.OnClick := ToolButtonHandler(procedure
+      begin
+        UI.Clipboard.Clipboard.AsText := AboutText;
+      end);
+    var Ok := TSCButton.Create(Dialog);
+    Ok.Parent := Bar;
+    Ok.Caption := SRes(@SDialogOk);
+    Ok.ModalResult := mrOk;
+    Ok.Default := True;
+    Ok.Cancel := True;
+    Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
@@ -24630,6 +24749,19 @@ begin
       ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
       Check('toggle comment', Commented.TrimLeft.StartsWith('//') and (ShapesEditor.Lines[0] = LineBeforeComment),
         Commented + ' / ' + ShapesEditor.Lines[0]);
+      { Delphi's Ctrl+K N / Ctrl+K O: bound, and the selection upper then lower case (undone after) }
+      var UpperAt := ShapesEditor.KeyCommands.FindKeyCodes(Ord('K'), [ssCtrl], Ord('N'), []);
+      var LowerAt := ShapesEditor.KeyCommands.FindKeyCodes(Ord('K'), [ssCtrl], Ord('O'), []);
+      var CaseBound := (UpperAt >= 0) and (ShapesEditor.KeyCommands[UpperAt].Command = TKeyCommands.UpperCase) and
+        (LowerAt >= 0) and (ShapesEditor.KeyCommands[LowerAt].Command = TKeyCommands.LowerCase);
+      var CaseLine := ShapesEditor.Lines[0];
+      ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+      ShapesEditor.SelectionEndPosition := GetPosition(Length(CaseLine) + 1, 0);
+      ShapesEditor.ExecuteCommand(TKeyCommands.UpperCase, #0, nil);
+      var UpperLine := ShapesEditor.Lines[0];
+      ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+      Check('editor: Ctrl+K N / Ctrl+K O', CaseBound and (UpperLine = AnsiUpperCase(CaseLine)) and (ShapesEditor.Lines[0] = CaseLine),
+        UpperLine + ' / ' + ShapesEditor.Lines[0]);
       Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
         Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
       { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }
@@ -25862,6 +25994,10 @@ begin
       Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
         (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
       Shell.SetModuleBreakpoint('imm32.dll', False);
+      { About: the version, the program, the packages it loaded }
+      var About := Shell.AboutText;
+      Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
+        About.Contains('rtl100.fpl') and About.Contains('ui100.fpl'), About.Replace(sLineBreak, ' | '));
       { Debug spawned processes: the option reaches the debugger's environment }
       var ChildrenWas := Shell.Options.DebugChildren;
       Shell.Options.DebugChildren := True;

@@ -85,6 +85,7 @@ search|검색(&S)|&Search|
   search.goToImplementation|구현으로 이동(&M)|Go to I&mplementation|
   -
   search.goToLine|줄 번호로 이동(&G)...|&Go to Line Number...|Alt+G
+  search.findError|오류 찾기(&T)...|Find Error...|
   -
   search.findClass|클래스 찾기(&C)...|Find &Class...|Ctrl+Alt+A
   search.findSymbol|기호 찾기(&Y)...|Find S&ymbol...|

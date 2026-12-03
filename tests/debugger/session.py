@@ -265,6 +265,14 @@ try:
 except subprocess.TimeoutExpired:
     paused_run.kill()
 
+# Delphi's Find Error: a run-time error's address (the program's own) back to its line
+line_info = json.loads(subprocess.run([str(ROOT / 'bin' / 'lumidbg.exe'), 'lines', str(EXE), 'Debuggee.pas:18'], capture_output=True,
+                                      text=True, encoding='utf-8', errors='replace').stdout.splitlines()[0])
+error_address = line_info['addresses'][0]
+found = json.loads(subprocess.run([str(ROOT / 'bin' / 'lumidbg.exe'), 'where', str(EXE), '=' + error_address], capture_output=True,
+                                  text=True, encoding='utf-8', errors='replace').stdout.splitlines()[0])
+check(found.get('line') == 18 and found.get('file', '').endswith('Debuggee.pas'), 'debugger: an error address to its line', found)
+
 # Delphi's Debug spawned processes (LUMIDBG_CHILDREN=1): the program starts itself again (--spawn); the breakpoint
 # stops in the child too, its values its own, then both end
 child_env = dict(os.environ, LUMIDBG_CHILDREN='1')

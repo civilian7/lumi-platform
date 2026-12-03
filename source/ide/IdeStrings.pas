@@ -476,6 +476,10 @@ resourcestring
   SWatchMoveToGroup = '조사식 그룹으로 옮기기(&M)...';
   SPromptWatchGroup = '그룹 이름';
   SOptionsDebugChildren = '자식 프로세스 디버그(&S)';
+  SAboutLoadedPackages = '불러온 패키지';
+  SAboutCopy = '복사(&C)';
+  SPromptErrorAddress = '오류 주소';
+  SFindErrorNotFound = '%s: 소스 줄을 찾지 못했습니다';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -554,7 +558,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..519] of TSCResStringItem = (
+  IdeStringItems: array[0..523] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1015,6 +1019,10 @@ const
     (Res: @SWatchMoveToGroup; Name: 'SWatchMoveToGroup'),
     (Res: @SPromptWatchGroup; Name: 'SPromptWatchGroup'),
     (Res: @SOptionsDebugChildren; Name: 'SOptionsDebugChildren'),
+    (Res: @SAboutLoadedPackages; Name: 'SAboutLoadedPackages'),
+    (Res: @SAboutCopy; Name: 'SAboutCopy'),
+    (Res: @SPromptErrorAddress; Name: 'SPromptErrorAddress'),
+    (Res: @SFindErrorNotFound; Name: 'SFindErrorNotFound'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

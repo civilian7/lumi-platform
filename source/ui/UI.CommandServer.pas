@@ -15,6 +15,12 @@ unit UI.CommandServer;
   Methods:
     ide/commands                       -> the commands (UI.Commands.CommandsJson)
     ide/call {command, args}           -> what the command gives
+
+  and MCP's (the Model Context Protocol - an agent such as the claude CLI
+  through `lumi mcp`): initialize, ping, tools/list, tools/call. The tools:
+  the commands RegisterMcpTool named, one each ('.' as '_'), and two that
+  reach every command - commands (find them) and call (run one). A
+  notification (no id) gets no answer.
   Errors: -32700 not JSON, -32600 not a request, -32601 no such method,
   -32000 the command failed (its message).
 
@@ -39,6 +45,12 @@ procedure StartCommandStdio;
 function StartCommandHttp(APort: Word = 0): Word;
 procedure StopCommandServers;
 
+{ MCP: a command offered as a tool of its own (the ones an agent uses most; the rest through call). AReadOnly:
+  it changes nothing; ADestructive: what it changes is not easily undone }
+procedure RegisterMcpTool(const AId: string; AReadOnly: Boolean = False; ADestructive: Boolean = False);
+{ MCP: the server's name and version (initialize); the program's name by default }
+procedure SetMcpServerInfo(const AName, AVersion: string);
+
 { Where clients find this instance: %LOCALAPPDATA%\Lumi\<AKind>\<pid>.json. }
 procedure RegisterCommandInstance(const AKind: string);
 function CommandInstanceFile(const AKind: string): string;
@@ -47,6 +59,10 @@ implementation
 
 uses
   Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands;
+
+type
+  { a request's params not as the method wants them (-32602) }
+  EJsonRpcParams = class(Exception);
 
 const
   PIPE_ACCESS_DUPLEX = $00000003;
@@ -113,6 +129,184 @@ begin
   Result := Output;
 end;
 
+{ ---- MCP ---- }
+
+type
+  TMcpTool = record
+    Id: string;
+    ReadOnly, Destructive: Boolean;
+  end;
+
+var
+  GMcpTools: TArray<TMcpTool>;
+  GMcpName, GMcpVersion: string;
+
+procedure RegisterMcpTool(const AId: string; AReadOnly: Boolean; ADestructive: Boolean);
+begin
+  var Tool: TMcpTool;
+  Tool.Id := AId;
+  Tool.ReadOnly := AReadOnly;
+  Tool.Destructive := ADestructive;
+  GMcpTools := GMcpTools + [Tool];
+end;
+
+procedure SetMcpServerInfo(const AName, AVersion: string);
+begin
+  GMcpName := AName;
+  GMcpVersion := AVersion;
+end;
+
+{ a tool's name: letters, digits, '_' and '-' only }
+function McpToolName(const AId: string): string;
+begin
+  Result := AId.Replace('.', '_');
+end;
+
+{ a menu's words without the access key's '&' and the '...' }
+function PlainTitle(const ATitle: string): string;
+begin
+  Result := ATitle.Replace('&&', #1).Replace('&', '').Replace(#1, '&');
+  if Result.EndsWith('...') then
+    SetLength(Result, Length(Result) - 3);
+end;
+
+function OnUi(const AWork: TFunc<string>): string;
+begin
+  var Output := '';
+  var Work: TThreadProcedure := procedure begin Output := AWork(); end;
+  if GetCurrentThreadId = MainThreadID then
+    Work()
+  else
+    TThread.Synchronize(nil, Work);
+  Result := Output;
+end;
+
+function McpToolsJson: string;
+begin
+  var Tools := TJsonArray.Create;
+  try
+    for var Tool in GMcpTools do
+    begin
+      var Command := FindCommand(Tool.Id);
+      if Command = nil then
+        Continue;
+      var Schema := ParseJsonObject(Command.Schema);
+      if Schema = nil then
+        Schema := JsonObjectOf(['type', 'object']);
+      var Title := PlainTitle(Command.TitleText);
+      Tools.Add(JsonObjectOf(['name', McpToolName(Tool.Id), 'title', Title,
+        'description', Title + ' (the IDE''s ' + Command.Id + (if Command.Shortcut <> '' then ', ' + Command.Shortcut else '') + ')',
+        'inputSchema', Schema,
+        'annotations', JsonObjectOf(['readOnlyHint', Tool.ReadOnly, 'destructiveHint', Tool.Destructive])]));
+    end;
+    Tools.Add(JsonObjectOf(['name', 'commands', 'title', 'Commands',
+      'description', 'All the commands: id, title, category, shortcut, enabled now, the arguments'' JSON schema. ' +
+        'query: words found in the id or the title (all of them when empty). Run one with call.',
+      'inputSchema', JsonObjectOf(['type', 'object', 'properties', JsonObjectOf(['query', JsonObjectOf(['type', 'string'])])]),
+      'annotations', JsonObjectOf(['readOnlyHint', True])]));
+    Tools.Add(JsonObjectOf(['name', 'call', 'title', 'Call',
+      'description', 'Runs a command (an id from commands) with its arguments; what it gives back.',
+      'inputSchema', JsonObjectOf(['type', 'object', 'properties', JsonObjectOf(['command', JsonObjectOf(['type', 'string']),
+        'args', JsonObjectOf(['type', 'object'])]), 'required', JsonArrayOf(['command'])]),
+      'annotations', JsonObjectOf(['destructiveHint', True])]));
+    Result := '{"tools":' + Tools.ToJSON(True) + '}';
+  finally
+    Tools.Free;
+  end;
+end;
+
+{ the commands whose id or title has every word of AQuery }
+function McpCommandsJson(const AQuery: string): string;
+begin
+  var Words := AQuery.ToLower.Split([' '], TStringSplitOptions.ExcludeEmpty);
+  var List := TJsonArray.Create;
+  try
+    for var Id in CommandIds do
+    begin
+      var Command := FindCommand(Id);
+      var Title := PlainTitle(Command.TitleText);
+      var Found := True;
+      for var Word in Words do
+        if not Id.ToLower.Contains(Word) and not Title.ToLower.Contains(Word) then
+          Found := False;
+      if Found then
+        List.Add(JsonObjectOf(['id', Id, 'title', Title, 'category', Command.Category, 'shortcut', Command.Shortcut,
+          'enabled', Command.IsEnabled, 'schema', ParseJsonObject(Command.Schema)]));
+    end;
+    Result := List.ToJSON(True);
+  finally
+    List.Free;
+  end;
+end;
+
+{ a tool's result: the command's JSON as text }
+function McpResult(const AText: string; AIsError: Boolean): string;
+begin
+  var Content := JsonObjectOf(['content', JsonArrayOf([JsonObjectOf(['type', 'text', 'text', AText])]), 'isError', AIsError]);
+  try
+    Result := Content.ToJSON(True);
+  finally
+    Content.Free;
+  end;
+end;
+
+function McpRequest(const AMethod: string; ARequest: TJsonObject): string;
+begin
+  var Params := if ARequest.Contains('params') and (ARequest.Types['params'] = jdtObject) then ARequest.O['params'] else nil;
+  if AMethod = 'initialize' then
+  begin
+    var Version := if Assigned(Params) and (Params.S['protocolVersion'] <> '') then Params.S['protocolVersion'] else '2025-06-18';
+    var Name := if GMcpName <> '' then GMcpName else ChangeFileExt(ExtractFileName(ParamStr(0)), '');
+    var Answer := JsonObjectOf(['protocolVersion', Version, 'capabilities', JsonObjectOf(['tools', JsonObjectOf([])]),
+      'serverInfo', JsonObjectOf(['name', Name, 'version', GMcpVersion])]);
+    try
+      Result := Answer.ToJSON(True);
+    finally
+      Answer.Free;
+    end;
+  end
+  else if AMethod = 'ping' then
+    Result := '{}'
+  else if AMethod = 'tools/list' then
+    Result := OnUi(function: string begin Result := McpToolsJson; end)
+  else
+  begin
+    { tools/call }
+    var Name := if Assigned(Params) then Params.S['name'] else '';
+    var Arguments := if Assigned(Params) and Params.Contains('arguments') and (Params.Types['arguments'] = jdtObject) then
+      Params.O['arguments'] else nil;
+    var CommandId := '';
+    var ArgsJson := '';
+    if Name = 'commands' then
+    begin
+      var Query := if Assigned(Arguments) then Arguments.S['query'] else '';
+      Exit(McpResult(OnUi(function: string begin Result := McpCommandsJson(Query); end), False));
+    end
+    else if Name = 'call' then
+    begin
+      CommandId := if Assigned(Arguments) then Arguments.S['command'] else '';
+      if Assigned(Arguments) and Arguments.Contains('args') and (Arguments.Types['args'] = jdtObject) then
+        ArgsJson := Arguments.O['args'].ToJSON(True);
+    end
+    else
+    begin
+      for var Tool in GMcpTools do
+        if McpToolName(Tool.Id) = Name then
+          CommandId := Tool.Id;
+      if CommandId = '' then
+        raise EJsonRpcParams.Create('no tool "' + Name + '"');
+      if Assigned(Arguments) then
+        ArgsJson := Arguments.ToJSON(True);
+    end;
+    try
+      Result := McpResult(RunOnUi(CommandId, ArgsJson), False);
+    except
+      on E: Exception do
+        Result := McpResult(E.Message, True);
+    end;
+  end;
+end;
+
 function HandleCommandRequest(const ARequest: string): string;
 begin
   var Request := ParseJsonObject(ARequest);
@@ -126,8 +320,13 @@ begin
   var Method := Request.S['method'];
   if Method = '' then
     Exit(ErrorResponse(Id, -32600, 'no method'));
+  { a notification (MCP's notifications/initialized ...): no answer }
+  if not Request.Contains('id') and Method.StartsWith('notifications/') then
+    Exit('');
   try
-    if Method = 'ide/commands' then
+    if (Method = 'initialize') or (Method = 'ping') or (Method = 'tools/list') or (Method = 'tools/call') then
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, McpRequest(Method, Request)])
+    else if Method = 'ide/commands' then
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, CommandsOnUi])
     else if Method = 'ide/call' then
     begin
@@ -147,6 +346,8 @@ begin
     else
       Result := ErrorResponse(Id, -32601, 'no method "' + Method + '"');
   except
+    on E: EJsonRpcParams do
+      Result := ErrorResponse(Id, -32602, E.Message);
     on E: Exception do
       Result := ErrorResponse(Id, -32000, E.Message);
   end;
@@ -178,10 +379,15 @@ begin
         SetLength(Line, Length(Line) - 1);
       if Trim(string(Line)) <> '' then
       begin
-        var Answer := UTF8Encode(HandleCommandRequest(UTF8ToString(Line))) + #10;
-        var Written: DWORD := 0;
-        if not WriteFile(AOutput, PByte(PAnsiChar(Answer)), Length(Answer), @Written, nil) then
-          Exit;
+        var Reply := HandleCommandRequest(UTF8ToString(Line));
+        { a notification: nothing back }
+        if Reply <> '' then
+        begin
+          var Answer := UTF8Encode(Reply) + #10;
+          var Written: DWORD := 0;
+          if not WriteFile(AOutput, PByte(PAnsiChar(Answer)), Length(Answer), @Written, nil) then
+            Exit;
+        end;
       end;
       LineEnd := Pos(#10, Pending);
     end;
@@ -259,7 +465,8 @@ begin
     Server.SetBindAddress('127.0.0.1');
     Server.Post('/rpc', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
       begin
-        ARes.Json(200, HandleCommandRequest(AReq.Body));
+        var Reply := HandleCommandRequest(AReq.Body);
+        ARes.Json(if Reply = '' then 202 else 200, Reply);
       end);
     if Server.Start then
     begin

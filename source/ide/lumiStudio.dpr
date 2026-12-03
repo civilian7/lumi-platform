@@ -31,7 +31,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -700,12 +700,8 @@ type
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
       branch in the status bar; nothing when the project is not in a repository }
     GitPanel: TSCPanel;
-    { View > AI Assistant: the conversation (read only) over the line typed into; a request on its way: Busy }
-    AssistantPanel: TSCPanel;
-    AssistantLog: TMemo;
-    AssistantInput: TSCEdit;
-    Assistant: TIdeAssistant;
-    AssistantBusy: Boolean;
+    { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
+    AssistantStarted: Boolean;
     { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
       made in its panel the first time it is needed }
     HelpHost: TSCPanel;
@@ -1440,15 +1436,8 @@ type
     procedure PaletteTemplate(ASender: TObject; const AName: string);
     { the templates in TemplatesFolder onto the palette }
     procedure LoadComponentTemplates;
-    { the AI assistant: a line sent (Enter), the turn run on a worker thread - the tools and what it shows on
-      this one }
-    procedure AssistantKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure AssistantSend(const AText: string);
-    procedure AssistantShow(const AKind, AText: string);
-    { a tool the assistant calls: list_commands, or run_command - a command that changes something only when
-      AApprove says yes (the user, asked) }
-    function AssistantRunTool(const AName: string; AInput: TJsonObject; out AIsError: Boolean;
-      const AApprove: TFunc<string, Boolean>): string;
+    { View > AI Assistant: the claude CLI in the terminal, the IDE its MCP server (lumi mcp --pid) }
+    procedure StartAssistant;
     { Component > Install Packages (Delphi's): a package loaded - its units' initialization registers their
       components, its Register procedures run - and the palette made again; '' or the error }
     function InstallDesignPackage(const AFileName: string): string;
@@ -2009,17 +1998,6 @@ begin
       APopup.AddItem(SRes(@SRefactorDiscard), procedure(ASender: TObject) begin DiscardPendingEdits; end).Enabled :=
         Length(PendingEdits) > 0;
     end);
-  Assistant := TIdeAssistant.Create;
-  AssistantPanel := TSCPanel.Create(Self);
-  AssistantInput := TSCEdit.Create(AssistantPanel);
-  AssistantInput.Parent := AssistantPanel;
-  AssistantInput.Align := alBottom;
-  AssistantInput.OnKeyDown := AssistantKeyDown;
-  AssistantLog := TMemo.Create(AssistantPanel);
-  AssistantLog.Parent := AssistantPanel;
-  AssistantLog.Align := alClient;
-  AssistantLog.ReadOnly := True;
-  NewPanel('assistant', AssistantPanel, BottomDock);
   HelpHost := TSCPanel.Create(Self);
   NewPanel('help', HelpHost, BottomDock);
   DiagramPanel := TSCPanel.Create(Self);
@@ -2087,16 +2065,6 @@ begin
         end).Enabled := CoverageLines.Count > 0;
       APopup.AddSeparator;
       APopup.AddItem(SRes(@STestsRefresh), procedure(ASender: TObject) begin RefreshTests; end);
-    end);
-  SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
-    begin
-      APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
-        begin
-          if AssistantBusy then
-            Exit;
-          Assistant.Clear;
-          AssistantLog.Text := '';
-        end).Enabled := not AssistantBusy;
     end);
   ToDoList := TListBox.Create(Self);
   ToDoList.OnDblClickItem := ToDoDblClick;
@@ -2249,7 +2217,6 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'profiler');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
-  BottomDock.Docking.DockPanel('output', daCenter, 'assistant');
   BottomDock.Docking.DockPanel('output', daCenter, 'help');
   BottomDock.Docking.DockPanel('output', daCenter, 'modelView');
   LeftDock.Docking.Relayout;
@@ -2541,6 +2508,8 @@ begin
       Result := Result + ' of ' + Owner.ClassName + ' ' + UI.Controls.TControl(Owner).Name;
   end;
 end;
+
+procedure RegisterIdeMcpTools; forward;
 
 procedure TIdeShell.RegisterApiCommands;
 begin
@@ -3024,6 +2993,8 @@ begin
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);
+  { MCP: the ones an agent uses most as tools of their own }
+  RegisterIdeMcpTools;
 end;
 procedure TIdeShell.ApplyTabLook(AParent: TWinControl);
 begin
@@ -3159,7 +3130,6 @@ begin
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'gitHistory' then Panel.Title := PlainCaption(SRes(@SCmdViewGitHistory))
-    else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
     else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
     else if Panel.PanelId = 'dataExplorer' then Panel.Title := PlainCaption(SRes(@SCmdViewDataExplorer))
@@ -4114,13 +4084,7 @@ begin
         if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
           AddToRepository(FormFile, Title);
       end
-  else if AId = 'view.assistant' then
-    Result := procedure
-      begin
-        ShowBottomPanel('assistant');
-        if AssistantInput.CanFocus then
-          AssistantInput.SetFocus;
-      end
+  else if AId = 'view.assistant' then Result := procedure begin StartAssistant; end
   { Delphi's Install Packages: the list, each one on or off, Add, Remove (the package manager too) }
   else if (AId = 'component.installPackages') or (AId = 'tools.packageManager') then
     Result := procedure begin InstallPackagesDialog; end
@@ -13211,118 +13175,50 @@ begin
   SaveOptions;
 end;
 
-procedure TIdeShell.AssistantShow(const AKind, AText: string);
-begin
-  if AKind = 'done' then
-    Exit;
-  var Shown := if AKind = 'text' then AText else if AKind = 'tool' then '> ' + AText else
-    if AKind = 'result' then '  ' + Copy(AText, 1, 400).Replace(#10, ' ') else '! ' + AText;
-  AssistantLog.Text := AssistantLog.Text + Shown + sLineBreak;
-end;
-
-{ the commands that only read: run without asking }
+{ the commands that only read }
 function ReadOnlyCommand(const AId: string): Boolean;
 begin
   Result := (AId = 'ide.state') or (AId = 'editor.text') or (AId = 'designer.state') or (AId = 'designer.formText') or
     (AId = 'debug.state') or (AId = 'git.status') or (AId = 'messages.list') or (AId = 'ide.insight');
 end;
 
-function TIdeShell.AssistantRunTool(const AName: string; AInput: TJsonObject; out AIsError: Boolean;
-  const AApprove: TFunc<string, Boolean>): string;
+{ MCP (an agent such as the claude CLI, through lumi mcp): the commands it uses most as tools of their own - the
+  rest through the commands and call tools }
+procedure RegisterIdeMcpTools;
 begin
-  AIsError := False;
-  if AName = 'list_commands' then
-    Exit(CommandsJson);
-  if AName <> 'run_command' then
-  begin
-    AIsError := True;
-    Exit('no tool ' + AName);
-  end;
-  var Id := AInput.S['id'];
-  var Params := if AInput.Contains('params') and (AInput.Types['params'] = jdtObject) then AInput.O['params'].ToJSON(True) else '';
-  if FindCommand(Id) = nil then
-  begin
-    AIsError := True;
-    Exit('no command ' + Id);
-  end;
-  if not ReadOnlyCommand(Id) and not AApprove(Id + ' ' + Params) then
-  begin
-    AIsError := True;
-    Exit(SRes(@SAssistantDeclined));
-  end;
-  Result := ExecuteCommand(Id, Params);
+  SetMcpServerInfo('lumiStudio', '0.1.0');
+  for var Id in ['ide.state', 'editor.text', 'designer.state', 'designer.formText', 'debug.state', 'git.status',
+    'messages.list', 'ide.openFolder', 'ide.openFile', 'editor.setText', 'file.save', 'file.saveAll', 'ide.build',
+    'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',
+    'run.traceInto', 'debug.toggleBreakpoint', 'debug.evaluate', 'debug.addWatch', 'debug.setValue', 'designer.select',
+    'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
+    'ide.optionsPage', 'project.optionsPage'] do
+    RegisterMcpTool(Id, ReadOnlyCommand(Id), (Id = 'editor.setText') or (Id = 'git.commit'));
 end;
 
-procedure TIdeShell.AssistantKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TIdeShell.StartAssistant;
 begin
-  if (Key <> VK_RETURN) or (Trim(AssistantInput.Text) = '') or AssistantBusy then
+  var Running := AssistantStarted and Terminal.IsAlive;
+  ShowTerminal;
+  if Running then
     Exit;
-  Key := 0;
-  var Text := Trim(AssistantInput.Text);
-  AssistantInput.Text := '';
-  AssistantSend(Text);
-end;
-
-procedure TIdeShell.AssistantSend(const AText: string);
-begin
-  var Key := GetEnvironmentVariable('ANTHROPIC_API_KEY');
-  var Token := GetEnvironmentVariable('ANTHROPIC_AUTH_TOKEN');
-  if (Key = '') and (Token = '') then
-  begin
-    AssistantShow('error', SRes(@SAssistantNoKey));
-    Exit;
+  { lumi mcp bound to this IDE (its pid): the claude CLI's MCP server, written where the IDE keeps its own files }
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := ExtractFilePath(ParamStr(0)) + 'lumi.exe';
+  var Config := JsonObjectOf(['mcpServers', JsonObjectOf(['lumi', JsonObjectOf(['command', Lumi,
+    'args', JsonArrayOf(['mcp', '--pid', IntToStr(GetCurrentProcessId)])])])]);
+  var ConfigFile := ExtractFilePath(RecentFile) + 'mcp.json';
+  try
+    ForceDirectories(ExtractFilePath(ConfigFile));
+    TFile.WriteAllText(ConfigFile, Config.ToJSON(False), TEncoding.UTF8);
+  finally
+    Config.Free;
   end;
-  AssistantBusy := True;
-  AssistantShow('text', '>> ' + AText);
-  var Engine := Assistant;
-  var Shell := Self;
-  { the turn on a worker thread: the request waits there; the tools and the log on this one }
-  TThread.CreateAnonymousThread(procedure
-    begin
-      try
-        Engine.Ask(AText,
-          function(const ABody: string; out AStatus: Integer; out AError: string): string
-          begin
-            AStatus := 0;
-            AError := '';
-            Result := '';
-            try
-              var Client := TSCHttpClient.New;
-              Client.SetTimeouts(15000, 60000, 600000);
-              var Request := Client.NewRequest.Method(hmPost).Url(AssistantApiUrl).ContentType('application/json')
-                .Header('anthropic-version', AssistantApiVersion).Header('anthropic-beta', AssistantBeta);
-              Request := if Key <> '' then Request.Header('x-api-key', Key) else Request.Bearer(Token);
-              var Response := Request.Body(ABody).Send;
-              AStatus := Response.StatusCode;
-              Result := Response.Body;
-            except
-              on E: Exception do
-                AError := E.Message;
-            end;
-          end,
-          function(const AName: string; AInput: TJsonObject; out AIsError: Boolean): string
-          begin
-            var Output := '';
-            var Failed := False;
-            TThread.Synchronize(nil, procedure
-              begin
-                Output := Shell.AssistantRunTool(AName, AInput, Failed, function(ACall: string): Boolean
-                  begin
-                    Result := UI.Dialogs.ShowMessageBox(Format(SRes(@SAssistantApprove), [sLineBreak, ACall, sLineBreak + sLineBreak]),
-                      mkConfirmation, [mbnYes, mbnNo]) = IDYES;
-                  end);
-              end);
-            AIsError := Failed;
-            Result := Output;
-          end,
-          procedure(const AKind, AText: string)
-          begin
-            TThread.Synchronize(nil, procedure begin Shell.AssistantShow(AKind, AText); end);
-          end);
-      finally
-        TThread.Synchronize(nil, procedure begin Shell.AssistantBusy := False; end);
-      end;
-    end).Start;
+  if not Terminal.IsAlive then
+    Exit;
+  Terminal.SendText('claude --mcp-config "' + ConfigFile + '"' + #13);
+  AssistantStarted := True;
 end;
 
 procedure TIdeShell.LoadComponentTemplates;
@@ -24543,55 +24439,40 @@ begin
       end
       else
         Check('install packages', False, 'no out\designpkg\checkpkg100.fpl above ' + ParamStr(0));
-      { View > AI Assistant: the tool loop against a stand-in for the API (no request goes out) - a run_command
-        of ide.state (read only: no approval) answered with its result, then the words; a command that changes
-        something declined by the user: is_error back to the model }
-      var AssistantCheck := TIdeAssistant.Create;
+      { MCP (lumi mcp passes these through the pipe): initialize, the tools (the own ones and commands/call), a
+        tool and call run, a notification without an answer, an unknown tool a -32602 }
+      var McpInit := ParseJsonObject(HandleCommandRequest(
+        '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'));
+      var McpList := ParseJsonObject(HandleCommandRequest('{"jsonrpc":"2.0","id":2,"method":"tools/list"}'));
+      var McpState := ParseJsonObject(HandleCommandRequest(
+        '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ide_state","arguments":{}}}'));
+      var McpCall := ParseJsonObject(HandleCommandRequest(
+        '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"call","arguments":{"command":"no.such"}}}'));
+      var McpUnknown := ParseJsonObject(HandleCommandRequest(
+        '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nothing_here"}}'));
       try
-        var Bodies: TArray<string> := nil;
-        var ShownKinds: TArray<string> := nil;
-        var Approvals := 0;
-        var Replies: TArray<string> := [
-          '{"type":"message","role":"assistant","stop_reason":"tool_use","content":[{"type":"thinking","thinking":"","signature":"s1"},' +
-            '{"type":"tool_use","id":"toolu_1","name":"run_command","input":{"id":"ide.state"}},' +
-            '{"type":"tool_use","id":"toolu_2","name":"run_command","input":{"id":"ide.build"}}]}',
-          '{"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"Done."}]}'];
-        { made out here: a closure made inside another that captures what the outer one captured stops the
-          compiler (internal error 2022011001 - docs\compiler-backlog.md) }
-        var Decline: TFunc<string, Boolean> := function(ACall: string): Boolean
-          begin
-            Inc(Approvals);
-            Result := False;
-          end;
-        var StopReason := AssistantCheck.Ask('What is open?',
-          function(const ABody: string; out AStatus: Integer; out AError: string): string
-          begin
-            AError := '';
-            AStatus := 200;
-            Bodies := Bodies + [ABody];
-            Result := Replies[Length(Bodies) - 1];
-          end,
-          function(const AName: string; AInput: TJsonObject; out AIsError: Boolean): string
-          begin
-            Result := Shell.AssistantRunTool(AName, AInput, AIsError, Decline);
-          end,
-          procedure(const AKind, AText: string)
-          begin
-            ShownKinds := ShownKinds + [AKind];
-          end);
-        var Second := if Length(Bodies) = 2 then Bodies[1] else '';
-        var Messages := AssistantCheck.Messages;
-        var ToolResults := if Messages.Count >= 3 then Messages.O[2].A['content'] else nil;
-        Check('ai assistant', (StopReason = 'end_turn') and (Length(Bodies) = 2) and (Messages.Count = 4) and
-          Bodies[0].Contains('"model":"claude-opus-5-5"') and Bodies[0].Contains('"run_command"') and
-          { the thinking block given back unchanged }
-          Second.Contains('"signature":"s1"') and Assigned(ToolResults) and (ToolResults.Count = 2) and
-          ToolResults.O[0].S['content'].Contains('"files"') and not ToolResults.O[0].B['is_error'] and
-          ToolResults.O[1].B['is_error'] and (Approvals = 1) and (string.Join(',', ShownKinds) = 'tool,result,tool,result,text,done'),
-          Format('%s bodies %d messages %d approvals %d shown %s', [StopReason, Length(Bodies), Messages.Count, Approvals,
-            string.Join(',', ShownKinds)]));
+        var McpNames := '';
+        if Assigned(McpList) then
+          for var ToolIndex := 0 to McpList.O['result'].A['tools'].Count - 1 do
+            McpNames := McpNames + ',' + McpList.O['result'].A['tools'].O[ToolIndex].S['name'];
+        var InitOk := Assigned(McpInit) and (McpInit.O['result'].O['serverInfo'].S['name'] = 'lumiStudio') and
+          (McpInit.O['result'].S['protocolVersion'] = '2025-06-18');
+        var ListOk := McpNames.Contains(',ide_state,') and McpNames.Contains(',designer_setProperty,') and
+          McpNames.EndsWith(',commands,call');
+        var StateOk := Assigned(McpState) and McpState.Contains('result') and not McpState.O['result'].B['isError'] and
+          (McpState.O['result'].A['content'].Count = 1) and McpState.O['result'].A['content'].O[0].S['text'].Contains('"files"');
+        var CallOk := Assigned(McpCall) and McpCall.O['result'].B['isError'];
+        var UnknownOk := Assigned(McpUnknown) and (McpUnknown.O['error'].I['code'] = -32602);
+        var NotificationOk := HandleCommandRequest('{"jsonrpc":"2.0","method":"notifications/initialized"}') = '';
+        Check('mcp', InitOk and ListOk and StateOk and CallOk and UnknownOk and NotificationOk,
+          Format('init %s list %s state %s call %s unknown %s notification %s', [BoolToStr(InitOk, True), BoolToStr(ListOk, True),
+          BoolToStr(StateOk, True), BoolToStr(CallOk, True), BoolToStr(UnknownOk, True), BoolToStr(NotificationOk, True)]));
       finally
-        AssistantCheck.Free;
+        McpInit.Free;
+        McpList.Free;
+        McpState.Free;
+        McpCall.Free;
+        McpUnknown.Free;
       end;
       { closed again: the form's steps below count the open designs }
       if Assigned(FrameDesign) then

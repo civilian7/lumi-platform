@@ -136,10 +136,6 @@ resourcestring
   SPromptRunParameters = '명령줄 인자';
   SPromptTemplateName = '템플릿 이름';
   SPromptRepositoryTitle = '제목';
-  SAssistantNoKey = 'ANTHROPIC_API_KEY 환경 변수가 없습니다.';
-  SAssistantApprove = 'AI 도우미가 이 명령을 실행하려 합니다.%s%s%s실행할까요?';
-  SAssistantDeclined = '사용자가 거절했습니다.';
-  SAssistantNew = '새 대화(&N)';
   SPromptCloneUrl = 'URL';
   SCloning = 'git clone %s';
   SDiagramClasses = '클래스';
@@ -539,7 +535,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..504] of TSCResStringItem = (
+  IdeStringItems: array[0..500] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -660,10 +656,6 @@ const
     (Res: @SPromptRunParameters; Name: 'SPromptRunParameters'),
     (Res: @SPromptTemplateName; Name: 'SPromptTemplateName'),
     (Res: @SPromptRepositoryTitle; Name: 'SPromptRepositoryTitle'),
-    (Res: @SAssistantNoKey; Name: 'SAssistantNoKey'),
-    (Res: @SAssistantApprove; Name: 'SAssistantApprove'),
-    (Res: @SAssistantDeclined; Name: 'SAssistantDeclined'),
-    (Res: @SAssistantNew; Name: 'SAssistantNew'),
     (Res: @SPromptCloneUrl; Name: 'SPromptCloneUrl'),
     (Res: @SCloning; Name: 'SCloning'),
     (Res: @SDiagramClasses; Name: 'SDiagramClasses'),

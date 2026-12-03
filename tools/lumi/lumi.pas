@@ -1941,7 +1941,7 @@ end;
   The instance: the newest %LOCALAPPDATA%\Lumi\<kind>\<pid>.json (kind: ide)
   whose process still runs; its pipe takes one JSON-RPC message a line. }
 
-function InstancePipe(const AKind: string; out APipe: string): Boolean;
+function InstancePipe(const AKind: string; out APipe: string; APid: Cardinal = 0): Boolean;
 var
   Search: TSearchRec;
   Dir: string;
@@ -1958,6 +1958,9 @@ begin
     try
       repeat
         { a process that is gone left its file: skip it }
+        { --pid: that instance only }
+        if (APid <> 0) and (StrToIntDef(ChangeFileExt(Search.Name, ''), 0) <> Integer(APid)) then
+          Continue;
         var Process := OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, StrToIntDef(ChangeFileExt(Search.Name, ''), 0));
         if Process = 0 then
           Continue;
@@ -2063,6 +2066,81 @@ begin
   Halt(Code);
 end;
 
+{ lumi mcp [--pid N] [--kind K]: an MCP server on standard input and output (one JSON-RPC message a line) for an
+  agent such as the claude CLI (claude mcp add lumi -- lumi mcp). Each request goes to the running IDE's pipe,
+  which answers MCP itself (UI.CommandServer); a notification goes nowhere. No IDE running: initialize and ping
+  are answered here, the tools are none, a tool call an error. }
+procedure McpCommand;
+var
+  Kind, Pipe: string;
+  Pid: Cardinal;
+  Line: RawByteString;
+  Answer: RawByteString;
+  Message: TJSONData;
+  I: Integer;
+begin
+  Kind := 'ide';
+  Pid := 0;
+  I := 2;
+  while I <= ParamCount do
+  begin
+    if (ParamStr(I) = '--kind') and (I < ParamCount) then
+    begin
+      Kind := ParamStr(I + 1);
+      Inc(I);
+    end
+    else if (ParamStr(I) = '--pid') and (I < ParamCount) then
+    begin
+      Pid := StrToIntDef(ParamStr(I + 1), 0);
+      Inc(I);
+    end;
+    Inc(I);
+  end;
+  SetTextCodePage(Input, CP_UTF8);
+  while not EOF(Input) do
+  begin
+    ReadLn(Input, Line);
+    { the bytes as they came: UTF-8 both ways, no code page conversion }
+    SetCodePage(Line, CP_UTF8, False);
+    if Trim(Line) = '' then
+      Continue;
+    Message := nil;
+    try
+      Message := GetJSON(Line);
+    except
+      Message := nil;
+    end;
+    try
+      { a notification: no answer }
+      if not (Message is TJSONObject) or not Assigned(TJSONObject(Message).Find('id')) then
+        Continue;
+      var Id := TJSONObject(Message).Find('id').AsJSON;
+      var Method := JStr(TJSONObject(Message), 'method');
+      if InstancePipe(Kind, Pipe, Pid) and PipeRequest(Pipe, Line + #10, Answer) then
+      begin
+        SetCodePage(Answer, CP_UTF8, False);
+        Write(Output, TrimRight(Answer) + #10);
+      end
+      else if Method = 'initialize' then
+        Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},' +
+          '"serverInfo":{"name":"lumi","version":"0.1.0"}}}' + #10)
+      else if Method = 'ping' then
+        Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{}}' + #10)
+      else if Method = 'tools/list' then
+        Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{"tools":[]}}' + #10)
+      else if Method = 'tools/call' then
+        Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"result":{"content":[{"type":"text","text":"no running ' + Kind +
+          '"}],"isError":true}}' + #10)
+      else
+        Write(Output, '{"jsonrpc":"2.0","id":' + Id + ',"error":{"code":-32601,"message":"no running ' + Kind + '"}}' + #10);
+      Flush(Output);
+    finally
+      Message.Free;
+    end;
+  end;
+  Halt(0);
+end;
+
 procedure IdeCommand;
 var
   Kind, Action, Target, Args, Pipe: string;
@@ -2144,6 +2222,8 @@ begin
   SyntaxOnly := Command = 'check';
   if Command = 'ide' then
     IdeCommand;
+  if Command = 'mcp' then
+    McpCommand;
   if Command = 'form' then
     FormCommand;
   ProjectDir := '';

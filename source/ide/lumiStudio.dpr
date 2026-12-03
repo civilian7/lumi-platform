@@ -130,6 +130,9 @@ type
       different ways made the same (its most common one) when it is opened }
     NewLineEnding: string;
     UnifyLineEndings: Boolean;
+    { Tools > Options > Source Options (Delphi's Editor > Language > Source Options): a language's own tab width and
+      tab character, "Pascal=2,spaces;CSS=4,tabs" (a language not listed: the editor's) }
+    LanguageTabs: string;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -1258,7 +1261,8 @@ type
     { the commands' shortcuts as the keymap has them (Tools > Keymap): Delphi's are kept to go back to }
     procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
-    procedure ApplyEditorOptions(AEditor: TSCCodeEditor);
+    { the options on an editor; AFileName: its language's Source Options }
+    procedure ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string = '');
     { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
     procedure OptionsDialog(APage: Integer = 0);
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
@@ -6834,7 +6838,7 @@ begin
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
     EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
-    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings]);
+    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6939,6 +6943,8 @@ begin
       Result.NewLineEnding := if SameText(Doc.S['newLineEnding'], 'lf') then 'lf' else 'crlf';
     if Doc.Contains('unifyLineEndings') then
       Result.UnifyLineEndings := Doc.B['unifyLineEndings'];
+    if Doc.Contains('languageTabs') then
+      Result.LanguageTabs := Doc.S['languageTabs'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -8870,15 +8876,57 @@ begin
   TFile.WriteAllText(OptionsFile, Options.ToJson, TEncoding.UTF8);
 end;
 
-procedure TIdeShell.ApplyEditorOptions(AEditor: TSCCodeEditor);
+const
+  { Source Options' languages (Delphi's Editor > Language) and their files }
+  SourceLanguages: array[0..5] of string = ('Pascal', 'Form', 'CSS', 'JSON', 'Markdown', 'SQL');
+  SourceLanguageFiles: array[0..5] of string = ('.pas.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
+
+{ the language of a file (its extension), -1 none of them }
+function SourceLanguageOf(const AFileName: string): Integer;
+begin
+  Result := -1;
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  if Extension = '' then
+    Exit;
+  for var Index := 0 to High(SourceLanguageFiles) do
+    if Pos(Extension + '.', SourceLanguageFiles[Index]) > 0 then
+      Exit(Index);
+end;
+
+{ a language's tab width and tab character in Options.LanguageTabs; False when it has none of its own }
+function LanguageTabsOf(const AList, ALanguage: string; out AWidth: Integer; out AUseTabs: Boolean): Boolean;
+begin
+  Result := False;
+  AWidth := 0;
+  AUseTabs := False;
+  for var Item in AList.Split([';'], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    var Parts := Item.Split(['=', ',']);
+    if (Length(Parts) >= 3) and SameText(Trim(Parts[0]), ALanguage) then
+    begin
+      AWidth := EnsureRange(StrToIntDef(Trim(Parts[1]), 0), 1, 16);
+      AUseTabs := SameText(Trim(Parts[2]), 'tabs');
+      Exit(True);
+    end;
+  end;
+end;
+
+procedure TIdeShell.ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   AEditor.Fonts.Text.Name := Options.EditorFont;
   AEditor.Fonts.Text.Size := Options.EditorFontSize;
   AEditor.Tabs.Width := Options.TabWidth;
+  { the language's own (Source Options) over the editor's }
+  var UseTabs := False;
+  var LanguageWidth := 0;
+  var Language := SourceLanguageOf(AFileName);
+  var OwnTabs := (Language >= 0) and LanguageTabsOf(Options.LanguageTabs, SourceLanguages[Language], LanguageWidth, UseTabs);
+  if OwnTabs then
+    AEditor.Tabs.Width := LanguageWidth;
   AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
   AEditor.CompletionProposal.Trigger.Interval := Options.CompletionDelay;
   var TabOptions := AEditor.Tabs.Options - [toTabsToSpaces, toPreviousLineIndent];
-  if Options.EditorTabsToSpaces then
+  if (if OwnTabs then not UseTabs else Options.EditorTabsToSpaces) then
     Include(TabOptions, toTabsToSpaces);
   if Options.EditorSmartTabs then
     Include(TabOptions, toPreviousLineIndent);
@@ -9000,7 +9048,7 @@ begin
   UpdateTitleBar;
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      ApplyEditorOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+      ApplyEditorOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
   for var Open in Designs do
   begin
     Open.Designer.Grid := Options.GridSize;
@@ -9201,7 +9249,7 @@ begin
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
       SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings)];
+      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9548,6 +9596,59 @@ begin
     UnifyBox.Caption := SRes(@SOptionsUnifyLineEndings);
     UnifyBox.Checked := Options.UnifyLineEndings;
     UnifyBox.SetBounds(16, 80, 420, 24);
+    { Source Options: a language chosen, its tab width and tab character (each one's kept while another is shown) }
+    var LanguageWidths: TArray<Integer> := nil;
+    var LanguageTabChars: TArray<Boolean> := nil;
+    for var SourceLanguage in SourceLanguages do
+    begin
+      var Width: Integer;
+      var UseTabs: Boolean;
+      if not LanguageTabsOf(Options.LanguageTabs, SourceLanguage, Width, UseTabs) then
+      begin
+        Width := Options.TabWidth;
+        UseTabs := not Options.EditorTabsToSpaces;
+      end;
+      LanguageWidths := LanguageWidths + [Width];
+      LanguageTabChars := LanguageTabChars + [UseTabs];
+    end;
+    var InitialWidths := Copy(LanguageWidths);
+    var InitialTabChars := Copy(LanguageTabChars);
+    var LanguageLabel := TSCLabel.Create(Dialog);
+    LanguageLabel.Parent := Holder.Pages[15];
+    LanguageLabel.Caption := SRes(@SOptionsLanguage);
+    LanguageLabel.SetBounds(16, 16, 200, 20);
+    var LanguageBox := TComboBox.Create(Dialog);
+    LanguageBox.Parent := Holder.Pages[15];
+    for var SourceLanguage in SourceLanguages do
+      LanguageBox.Items.Add(SourceLanguage);
+    LanguageBox.SetBounds(16, 38, 200, 28);
+    var LanguageTabLabel := TSCLabel.Create(Dialog);
+    LanguageTabLabel.Parent := Holder.Pages[15];
+    LanguageTabLabel.Caption := SRes(@SOptionsTabWidth);
+    LanguageTabLabel.SetBounds(16, 80, 200, 20);
+    var LanguageTabBox := TSpinEdit.Create(Dialog);
+    LanguageTabBox.Parent := Holder.Pages[15];
+    LanguageTabBox.Min := 1;
+    LanguageTabBox.Max := 16;
+    LanguageTabBox.SetBounds(16, 102, 120, 28);
+    var TabCharBox := TSCCheckBox.Create(Dialog);
+    TabCharBox.Parent := Holder.Pages[15];
+    TabCharBox.Caption := SRes(@SOptionsUseTabCharacter);
+    TabCharBox.SetBounds(16, 144, 300, 24);
+    var LanguageShown := 0;
+    LanguageBox.ItemIndex := 0;
+    LanguageTabBox.Value := LanguageWidths[0];
+    TabCharBox.Checked := LanguageTabChars[0];
+    LanguageBox.OnChange := ToolButtonHandler(procedure
+      begin
+        if (LanguageBox.ItemIndex < 0) or (LanguageBox.ItemIndex = LanguageShown) then
+          Exit;
+        LanguageWidths[LanguageShown] := Round(LanguageTabBox.Value);
+        LanguageTabChars[LanguageShown] := TabCharBox.Checked;
+        LanguageShown := LanguageBox.ItemIndex;
+        LanguageTabBox.Value := LanguageWidths[LanguageShown];
+        TabCharBox.Checked := LanguageTabChars[LanguageShown];
+      end);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9575,6 +9676,20 @@ begin
     Options.RecentCount := Round(RecentBox.Value);
     Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
     Options.UnifyLineEndings := UnifyBox.Checked;
+    { a language its own when it was set before or was changed now }
+    LanguageWidths[LanguageShown] := Round(LanguageTabBox.Value);
+    LanguageTabChars[LanguageShown] := TabCharBox.Checked;
+    var LanguageList := '';
+    for var Index := 0 to High(SourceLanguages) do
+    begin
+      var Width: Integer;
+      var UseTabs: Boolean;
+      if LanguageTabsOf(Options.LanguageTabs, SourceLanguages[Index], Width, UseTabs) or
+        (LanguageWidths[Index] <> InitialWidths[Index]) or (LanguageTabChars[Index] <> InitialTabChars[Index]) then
+        LanguageList := LanguageList + (if LanguageList <> '' then ';' else '') + SourceLanguages[Index] + '=' +
+          IntToStr(LanguageWidths[Index]) + ',' + (if LanguageTabChars[Index] then 'tabs' else 'spaces');
+    end;
+    Options.LanguageTabs := LanguageList;
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -13272,7 +13387,7 @@ begin
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
-  ApplyEditorOptions(Result);
+  ApplyEditorOptions(Result, AFileName);
   RefreshCodeLens(Result, AFileName);
   RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
@@ -23839,6 +23954,21 @@ begin
       Check('line endings', UnifiedOnOpen and ConvertedSaved and EndingTitle.StartsWith(#$2713),
         Format('opened %s mixed %s saved %s', [LineEndingName(OpenedEnding), BoolToStr(EndingsMixed, True),
         SavedEndings.Replace(#13, '\r').Replace(#10, '\n')]));
+      { Source Options: a language's own tab width and tab character on its files, the others the editor's }
+      var KeptLanguageTabs := Shell.Options.LanguageTabs;
+      Shell.Options.LanguageTabs := 'CSS=2,tabs';
+      var CssFile := ExtractFilePath(MainFile) + 'tabs-check.css';
+      TFile.WriteAllText(CssFile, 'a { color: red; }' + sLineBreak, TEncoding.UTF8);
+      var CssEditor := Shell.OpenFile(CssFile);
+      var CssTabs := Assigned(CssEditor) and (CssEditor.Tabs.Width = 2) and not (toTabsToSpaces in CssEditor.Tabs.Options);
+      ExecuteCommand('file.close');
+      System.SysUtils.DeleteFile(CssFile);
+      var PascalWidth := 0;
+      var PascalTabs := False;
+      var PascalOwn := LanguageTabsOf(Shell.Options.LanguageTabs, 'Pascal', PascalWidth, PascalTabs);
+      Shell.Options.LanguageTabs := KeptLanguageTabs;
+      Check('source options', CssTabs and not PascalOwn and (SourceLanguageOf('X.dpr') = 0) and (SourceLanguageOf('a.CSS') = 2),
+        BoolToStr(CssTabs, True));
       { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
       Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
       Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);

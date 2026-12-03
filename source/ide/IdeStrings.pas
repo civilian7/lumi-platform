@@ -433,6 +433,8 @@ resourcestring
   SOptionsLineEndings = '줄 끝';
   SOptionsNewFileLineEnding = '새 파일의 줄 끝';
   SOptionsUnifyLineEndings = '섞인 줄 끝은 열 때 맞춤';
+  SOptionsSourceOptions = '원본 옵션';
+  SOptionsUseTabCharacter = '탭 문자 사용';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -511,7 +513,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..476] of TSCResStringItem = (
+  IdeStringItems: array[0..478] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -929,6 +931,8 @@ const
     (Res: @SOptionsLineEndings; Name: 'SOptionsLineEndings'),
     (Res: @SOptionsNewFileLineEnding; Name: 'SOptionsNewFileLineEnding'),
     (Res: @SOptionsUnifyLineEndings; Name: 'SOptionsUnifyLineEndings'),
+    (Res: @SOptionsSourceOptions; Name: 'SOptionsSourceOptions'),
+    (Res: @SOptionsUseTabCharacter; Name: 'SOptionsUseTabCharacter'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

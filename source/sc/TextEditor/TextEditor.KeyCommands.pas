@@ -765,6 +765,11 @@ begin
   { Comments }
   Add(TKeyCommands.LineComment, [ssCtrl], vkSlash);
   Add(TKeyCommands.BlockComment, [ssCtrl, ssShift], vkSlash);
+  { Case (Delphi's Ctrl+K N, Ctrl+K O): the selection in upper or lower case }
+  Add(TKeyCommands.UpperCase, [ssCtrl], Ord('K'));
+  Items[Count - 1].SecondaryKey := Ord('N');
+  Add(TKeyCommands.LowerCase, [ssCtrl], Ord('K'));
+  Items[Count - 1].SecondaryKey := Ord('O');
   { Folding }
   Add(TKeyCommands.FoldingCollapseLine, [ssCtrl, ssAlt], vkLeft);
   Add(TKeyCommands.FoldingExpandLine, [ssCtrl, ssAlt], vkRight);

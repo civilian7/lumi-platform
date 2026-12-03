@@ -981,6 +981,8 @@ type
     procedure EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;
       var ABackground: System.UITypes.TColor);
     procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
+    { a frame chosen: the Local Variables window shows its (Delphi) }
+    procedure CallStackSelect(ASender: TObject; AIndex: Integer);
     function DebugRunning: Boolean;
     { an expression's value in the paused program ("" running; the error's text when it has none), waiting
       for the debugger's answer up to a second }
@@ -1911,6 +1913,7 @@ begin
   NewPanel('bookmarks', Bookmarks, BottomDock);
   CallStack := TListBox.Create(Self);
   CallStack.OnDblClickItem := CallStackDblClick;
+  CallStack.OnSelect := CallStackSelect;
   NewPanel('callstack', CallStack, BottomDock);
   LocalVariables := TTreeView.Create(Self);
   LocalVariables.OnNodeExpand := DebugNodeExpand;
@@ -11571,6 +11574,29 @@ begin
     end);
   SetListPanelMenu('events', EventLog, nil, True);
   SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
+  { Delphi's: View Locals (the frame's, in Local Variables), Toggle Breakpoint (on the frame's line) }
+  var StackMenu: TPanelMenuBuild := nil;
+  for var MenuIndex := 0 to High(PanelMenuIds) do
+    if PanelMenuIds[MenuIndex] = 'callstack' then
+      StackMenu := PanelMenuBuilds[MenuIndex];
+  SetPanelMenu('callstack', procedure(APopup: TSCPopupMenu)
+    begin
+      var Chosen := CallStack.SelectedIndex;
+      var HasLine := (Chosen >= 0) and (Chosen <= High(CallStackPlaces)) and FileExists(CallStackPlaces[Chosen].FileName);
+      APopup.AddItem(SRes(@SCallStackViewLocals), procedure(ASender: TObject)
+        begin
+          CallStackSelect(CallStack, CallStack.SelectedIndex);
+          ShowBottomPanel('locals');
+        end).Enabled := DebugPaused and (Chosen >= 0);
+      APopup.AddItem(SRes(@SCmdRunToggleBreakpoint), procedure(ASender: TObject)
+        begin
+          var Place := CallStackPlaces[CallStack.SelectedIndex];
+          ExecuteCommand('debug.toggleBreakpoint', Format('{"path":%s,"line":%d}', [JsonValueText(Place.FileName), Place.Line]));
+        end).Enabled := HasLine;
+      APopup.AddSeparator;
+      if Assigned(StackMenu) then
+        StackMenu(APopup);
+    end);
   { Local Variables: Inspect, Evaluate, the selected one as a watch, Copy }
   SetPanelMenu('locals', procedure(APopup: TSCPopupMenu)
     begin
@@ -19785,6 +19811,14 @@ begin
         CallStackPlaces := CallStackPlaces + [Place];
         var Shown := if Frame.S['routine'] <> '' then Frame.S['routine']
           else if Frame.S['module'] <> '' then Frame.S['module'] + '+' + Frame.S['offset'] else Frame.S['address'];
+        { the arguments' values (Delphi's Unit1.TForm1.Button1Click($2D51E80)) }
+        if Frame.Contains('arguments') and (Frame.A['arguments'].Count > 0) then
+        begin
+          var Values: TArray<string> := nil;
+          for var ArgumentIndex := 0 to Frame.A['arguments'].Count - 1 do
+            Values := Values + [Frame.A['arguments'].O[ArgumentIndex].S['value']];
+          Shown := Shown + '(' + string.Join(', ', Values) + ')';
+        end;
         if Frame.B['known'] then
           Shown := Shown + Format('  %s(%d)', [ExtractFileName(Place.FileName), Place.Line]);
         CallStack.Items.Add(Shown);
@@ -20782,6 +20816,12 @@ procedure TIdeShell.CallStackDblClick(ASender: TObject; AIndex: Integer);
 begin
   if (AIndex >= 0) and (AIndex <= High(CallStackPlaces)) and FileExists(CallStackPlaces[AIndex].FileName) then
     GoToPlace(CallStackPlaces[AIndex]);
+end;
+
+procedure TIdeShell.CallStackSelect(ASender: TObject; AIndex: Integer);
+begin
+  if DebugPaused and (AIndex >= 0) then
+    DebugSend('{"cmd":"locals","frame":' + IntToStr(AIndex) + '}');
 end;
 
 procedure TIdeShell.FindUnitCommand;

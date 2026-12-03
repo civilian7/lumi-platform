@@ -74,8 +74,13 @@ check(routines and routines[0].lower().endswith('twice') and any(r.lower().start
       "debugger: the call stack's routines", routines[:4])
 modules = [f.get('module', '') for f in (stack or {}).get('frames', [])]
 check(modules and modules[0].lower() == 'debuggee.exe', "debugger: the call stack's modules", modules[:4])
+# another frame chosen: its locals (Delphi's call stack)
+send({'cmd': 'locals', 'frame': 1})
+caller = wait('locals')
+check(caller and caller.get('frame') == 1 and caller.get('routine', '').lower() == 'main', "debugger: the caller frame's locals", caller)
 steps = []
 twice_locals = None
+twice_stack = None
 for _ in range(6):
     send({'cmd': 'next'})
     landed = wait('stopped')
@@ -85,9 +90,14 @@ for _ in range(6):
         twice_locals = wait('locals')
         send({'cmd': 'locals', 'frame': 1})
         caller_locals = wait('locals')
+        send({'cmd': 'stack'})
+        twice_stack = wait('stack')
     if not landed or landed.get('line') in (18, 19):
         break
 check(steps and steps[-1] in (18, 19), 'debugger: steps over, back into the caller', steps)
+# Delphi's call stack: a frame's arguments (Twice(1), past its first line)
+arguments = ((twice_stack or {}).get('frames') or [{}])[0].get('arguments')
+check(arguments and arguments[0].get('value') == '1', "debugger: the call stack's arguments", arguments)
 values = {v['name']: v['value'] for v in (twice_locals or {}).get('variables', [])}
 check(values.get('AValue') == '1' and values.get('Result') == '2' and len(values) == 2, "debugger: a routine's parameter and Result",
       twice_locals)

@@ -42,6 +42,8 @@ type
     { Members: the member's whole expression (Box.Size.Width, List[2]) and whether it has members of its own }
     Expression: string;
     Expandable: Boolean;
+    { one of the routine's parameters the caller passed (not Self, not Result): the call stack's arguments }
+    IsArgument: Boolean;
   end;
 
   TDebugInfo = class
@@ -1000,6 +1002,9 @@ begin
     var Located := LocationOf(FEntries[Variable].Location, ARegisters, At);
     Item.Value := if Located then ValueText(TypeIndex(Variable), At, 0) else '?';
     Item.Expandable := Located and HasMembers(TypeIndex(Variable), At);
+    Item.IsArgument := (FEntries[Variable].Tag = TagParameter) and not FEntries[Variable].Artificial and
+      not SameText(FEntries[Variable].Name, 'self') and not SameText(FEntries[Variable].Name, 'result') and
+      not FEntries[Variable].Name.StartsWith('$');
     Result := Result + [Item];
   end;
 end;

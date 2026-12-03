@@ -457,6 +457,7 @@ resourcestring
   SOptionsSymbolTables = '기호 표';
   SOptionsLoadAllSymbols = '모든 기호 읽기';
   SOptionsSymbolPath = '디버그 기호 찾는 경로';
+  SCallStackViewLocals = '지역 변수 보기(&L)';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -535,7 +536,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..500] of TSCResStringItem = (
+  IdeStringItems: array[0..501] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -977,6 +978,7 @@ const
     (Res: @SOptionsSymbolTables; Name: 'SOptionsSymbolTables'),
     (Res: @SOptionsLoadAllSymbols; Name: 'SOptionsLoadAllSymbols'),
     (Res: @SOptionsSymbolPath; Name: 'SOptionsSymbolPath'),
+    (Res: @SCallStackViewLocals; Name: 'SCallStackViewLocals'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

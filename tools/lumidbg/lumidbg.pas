@@ -519,15 +519,20 @@ begin
 end;
 
 function RoutineAtAny(AAddress: UInt64): string; forward;
+function FrameArguments(ADepth: Integer; AAddress: UInt64): TJSONArray; forward;
 
-{ one frame of the call stack: AAddress the line's (a return address one byte back), APc the frame's own }
-function StackFrame(AAddress, APc: UInt64): TJSONObject;
+{ one frame of the call stack: AAddress the line's (a return address one byte back), APc the frame's own,
+  ADepth its place (0 the innermost) }
+function StackFrame(AAddress, APc: UInt64; ADepth: Integer): TJSONObject;
 begin
   var FileName: string;
   var Line: Integer;
   var Known := LineAtAny(AAddress, FileName, Line);
   Result := TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(APc, 16), 'known', Known,
     'routine', RoutineAtAny(AAddress)]);
+  var Arguments := FrameArguments(ADepth, AAddress);
+  if Assigned(Arguments) then
+    Result.Add('arguments', Arguments);
   var ModuleName: string;
   var Offset: UInt64;
   if ModuleAt(APc, ModuleName, Offset) then
@@ -565,7 +570,7 @@ begin
         Break;
       { a return address is the instruction after the call: its line is the call's (one byte back) }
       var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
-      Frames.Add(StackFrame(Address, Frame.AddrPC.Offset));
+      Frames.Add(StackFrame(Address, Frame.AddrPC.Offset, Depth));
     end;
     var Event := TJSONObject.Create(['event', 'stack']);
     Event.Add('frames', Frames);
@@ -576,7 +581,7 @@ begin
   var FramePointer := Context^.Rbp;
   for var Depth := 0 to 63 do
   begin
-    Frames.Add(StackFrame(Address, Address));
+    Frames.Add(StackFrame(Address, Address, Depth));
     { the caller: [rbp + 8] is the return address, [rbp] the caller's rbp }
     if (FramePointer = 0) or (FramePointer and 7 <> 0) then
       Break;
@@ -860,6 +865,29 @@ begin
   for var Index := 0 to 15 do
     Stack.Add(IntToHex(Context^.Rsp + UInt64(Index * 8), 16) + ': ' + IntToHex(ReadQWord(Context^.Rsp + UInt64(Index * 8)), 16));
   Emit(TJSONObject.Create(['event', 'cpu', 'registers', Registers, 'code', Trim(Code), 'stack', Stack]));
+end;
+
+{ a program frame's arguments, their values (shortened): nil when the frame is not the program's, or its
+  registers are not that routine's }
+function FrameArguments(ADepth: Integer; AAddress: UInt64): TJSONArray;
+begin
+  Result := nil;
+  try
+    EnsureVariables;
+    var Routine := Variables.RoutineAt(AAddress);
+    if Routine < 0 then
+      Exit;
+    var Registers: TRegisters;
+    if not FrameRegisters(ADepth, Registers) or (Variables.RoutineAt(Registers[16]) <> Routine) then
+      Exit;
+    Result := TJSONArray.Create;
+    for var Item in Variables.Locals(Registers[16], Registers) do
+      if Item.IsArgument then
+        Result.Add(TJSONObject.Create(['name', Item.Name, 'value',
+          if Length(Item.Value) > 60 then Copy(Item.Value, 1, 57) + '...' else Item.Value]));
+  except
+    FreeAndNil(Result);
+  end;
 end;
 
 procedure EmitLocals(AFrame: Integer);

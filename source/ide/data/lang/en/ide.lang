@@ -440,6 +440,7 @@ IdeStrings.SOptionsVisualizers=Visualizers
 IdeStrings.SOptionsSymbolTables=Symbol Tables
 IdeStrings.SOptionsLoadAllSymbols=Load all symbols
 IdeStrings.SOptionsSymbolPath=Debug symbols search path
+IdeStrings.SCallStackViewLocals=View &Locals
 IdeStrings.SOptionsCompiling=Compiling and Running
 IdeStrings.SOptionsShowBuildProgress=Show compiler progress
 IdeStrings.SOptionsEnvironment=Environment Variables

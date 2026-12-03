@@ -164,6 +164,7 @@ view|보기(&V)|&View|
     view.desktops.save|데스크톱 저장(&S)...|&Save Desktop...|
     view.desktops.delete|데스크톱 삭제(&L)...|De&lete Desktop...|
     view.desktops.startup|시작 데스크톱 설정(&T)...|Set S&tartup Desktop...|
+    view.desktops.setDebug|디버그 데스크톱 설정(&G)...|Set Debu&g Desktop...|
   -
   view.welcomePage|시작 페이지(&W)|&Welcome Page|
 refactor|리팩터링(&R)|&Refactor|

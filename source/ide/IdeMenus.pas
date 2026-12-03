@@ -138,6 +138,7 @@ resourcestring
   SCmdViewDesktopsSave = '데스크톱 저장(&S)...';
   SCmdViewDesktopsDelete = '데스크톱 삭제(&L)...';
   SCmdViewDesktopsStartup = '시작 데스크톱 설정(&T)...';
+  SCmdViewDesktopsSetDebug = '디버그 데스크톱 설정(&G)...';
   SCmdViewWelcomePage = '시작 페이지(&W)';
   SCmdRefactor = '리팩터링(&R)';
   SCmdRefactorRename = '이름 바꾸기(&R)...';
@@ -275,7 +276,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..298] of TMenuEntry = (
+  MenuEntries: array[0..299] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -426,6 +427,7 @@ const
     (Level: 2; Id: 'view.desktops.save'; Title: @SCmdViewDesktopsSave; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.startup'; Title: @SCmdViewDesktopsStartup; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.desktops.setDebug'; Title: @SCmdViewDesktopsSetDebug; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'refactor'; Title: @SCmdRefactor; Shortcut: ''; IsMenu: True),
@@ -775,7 +777,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..243] of TSCResStringItem = (
+  IdeMenuItems: array[0..244] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -900,6 +902,7 @@ const
     (Res: @SCmdViewDesktopsSave; Name: 'SCmdViewDesktopsSave'),
     (Res: @SCmdViewDesktopsDelete; Name: 'SCmdViewDesktopsDelete'),
     (Res: @SCmdViewDesktopsStartup; Name: 'SCmdViewDesktopsStartup'),
+    (Res: @SCmdViewDesktopsSetDebug; Name: 'SCmdViewDesktopsSetDebug'),
     (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
     (Res: @SCmdRefactor; Name: 'SCmdRefactor'),
     (Res: @SCmdRefactorRename; Name: 'SCmdRefactorRename'),

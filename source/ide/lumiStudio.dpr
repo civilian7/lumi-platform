@@ -105,6 +105,8 @@ type
     HiddenTools: string;
     { View > Desktops > Set Startup Desktop: the saved desktop the IDE starts with ('' the last session's) }
     StartupDesktop: string;
+    { View > Desktops > Set Debug Desktop: the desktop Debug Layout puts back ('': the one named Debug) }
+    DebugDesktop: string;
     { Tools > Options > Compiling and Running: the Compiling window (off: the build runs without it) }
     ShowBuildProgress: Boolean;
     { Tools > Options > Environment Variables (Delphi's user overrides): NAME=value lines, given to the programs
@@ -1214,6 +1216,8 @@ type
     procedure GoToImplementation;
     { View > Desktops > Set Startup Desktop }
     procedure StartupDesktopDialog;
+    { Delphi's Set Debug Desktop: which saved desktop Debug Layout puts back }
+    procedure DebugDesktopDialog;
     { File > Open Favorite: the favorite projects, made as the menu opens; Properties: add the open one, remove }
     function FavoriteMenuItem: TSCMenuItem;
     procedure FavoriteMenuPopup(Sender: TObject);
@@ -4165,8 +4169,8 @@ begin
   else if AId = 'view.desktops.debug' then
     Result := procedure
     begin
-      { the saved Debug desktop, else the debugger's panels shown }
-      if not LoadDesktop('Debug') then
+      { the debug desktop (Set Debug Desktop's, else the one named Debug), else the debugger's panels shown }
+      if not LoadDesktop(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug') then
       begin
         ShowBottomPanel('watches');
         ShowBottomPanel('locals');
@@ -4246,6 +4250,7 @@ begin
   else if AId = 'search.goToDefinition' then Result := procedure begin GoToDeclaration; end
   else if AId = 'search.goToImplementation' then Result := procedure begin GoToImplementation; end
   else if AId = 'view.desktops.startup' then Result := procedure begin StartupDesktopDialog; end
+  else if AId = 'view.desktops.setDebug' then Result := procedure begin DebugDesktopDialog; end
   else if AId = 'file.openFavorite.properties' then Result := procedure begin FavoritesDialog; end
   else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
   else if AId = 'file.new.dataModule' then Result := procedure begin NewDataModule; end
@@ -7017,7 +7022,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
     EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
     'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
@@ -7064,6 +7069,8 @@ begin
       Result.PaletteRecent := Doc.S['paletteRecent'];
     if Doc.Contains('startupDesktop') then
       Result.StartupDesktop := Doc.S['startupDesktop'];
+    if Doc.Contains('debugDesktop') then
+      Result.DebugDesktop := Doc.S['debugDesktop'];
     if Doc.Contains('favoriteProjects') then
       Result.FavoriteProjects := Doc.S['favoriteProjects'];
       Result.PaletteFavorites := Doc.S['paletteFavorites'];
@@ -15052,6 +15059,27 @@ begin
   var Line := OtherSideLine(Editor);
   if Line > Editor.TextPosition.Line + 1 then
     ToggleDeclarationCommand;
+end;
+
+procedure TIdeShell.DebugDesktopDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsSetDebug)), 360, 160);
+  try
+    var Choice := TComboBox.Create(Dialog);
+    Choice.Parent := Dialog;
+    Choice.SetBounds(16, 20, 320, 28);
+    for var Name in Names do
+      Choice.Items.Add(Name);
+    Choice.ItemIndex := Choice.Items.IndexOf(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug');
+    DialogButtons(Dialog);
+    if (Dialog.ShowModal <> mrOk) or (Choice.ItemIndex < 0) then
+      Exit;
+    Options.DebugDesktop := Choice.Items[Choice.ItemIndex];
+    SaveOptions;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.StartupDesktopDialog;

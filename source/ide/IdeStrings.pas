@@ -401,6 +401,7 @@ resourcestring
   SOptionsRightMargin = '오른쪽 여백 보이기';
   SOptionsRightMarginColumn = '오른쪽 여백 위치';
   SOptionsActiveLine = '현재 줄 강조';
+  SOptionsKeyMappings = '키 매핑';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -479,7 +480,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..444] of TSCResStringItem = (
+  IdeStringItems: array[0..445] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -865,6 +866,7 @@ const
     (Res: @SOptionsRightMargin; Name: 'SOptionsRightMargin'),
     (Res: @SOptionsRightMarginColumn; Name: 'SOptionsRightMarginColumn'),
     (Res: @SOptionsActiveLine; Name: 'SOptionsActiveLine'),
+    (Res: @SOptionsKeyMappings; Name: 'SOptionsKeyMappings'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

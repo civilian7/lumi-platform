@@ -384,6 +384,7 @@ IdeStrings.SOptionsPastEndOfLine=Cursor beyond EOL
 IdeStrings.SOptionsRightMargin=Show right margin
 IdeStrings.SOptionsRightMarginColumn=Right margin
 IdeStrings.SOptionsActiveLine=Highlight the current line
+IdeStrings.SOptionsKeyMappings=Key Mappings
 IdeStrings.SOptionsCompiling=Compiling and Running
 IdeStrings.SOptionsShowBuildProgress=Show compiler progress
 IdeStrings.SOptionsEnvironment=Environment Variables

@@ -9003,7 +9003,8 @@ begin
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
-      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay)];
+      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
+      SRes(@SOptionsKeyMappings)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9312,6 +9313,12 @@ begin
     MarginBox.Max := 400;
     MarginBox.Value := Options.EditorRightMarginColumn;
     MarginBox.SetBounds(16, 182, 120, 28);
+    { Key Mappings (Delphi's: one keymap chosen; the menu's Tools > Keymap the same) }
+    var KeymapChoice := RadioGroupOf(Dialog, SRes(@SOptionsKeyMappings),
+      [PlainCaption(FindCommand('tools.keymap.default').TitleText), PlainCaption(FindCommand('tools.keymap.visualStudio').TitleText)],
+      16, 220);
+    KeymapChoice.Parent := Holder.Pages[12];
+    KeymapChoice.ItemIndex := if Options.Keymap = 'visualStudio' then 1 else 0;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9335,6 +9342,12 @@ begin
     Options.EditorActiveLine := DisplayBoxes[3].Checked;
     Options.EditorRightMargin := DisplayBoxes[4].Checked;
     Options.EditorRightMarginColumn := Round(MarginBox.Value);
+    var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
+    if WantedKeymap <> Options.Keymap then
+    begin
+      Options.Keymap := WantedKeymap;
+      ApplyKeymap(WantedKeymap);
+    end;
     Options.CloseOnSuccess := CloseBox.Checked;
     Options.EnvironmentOverrides := string.Join(#10, OverridesBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty));
     Options.CompletionDelay := Round(DelayBox.Value);

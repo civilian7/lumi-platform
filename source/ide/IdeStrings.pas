@@ -435,6 +435,12 @@ resourcestring
   SOptionsUnifyLineEndings = '섞인 줄 끝은 열 때 맞춤';
   SOptionsSourceOptions = '원본 옵션';
   SOptionsUseTabCharacter = '탭 문자 사용';
+  SOptionsSearch = '찾기';
+  SOptionsHighlightMatches = '찾은 것 모두 칠하기';
+  SOptionsStatusBar = '상태 표시줄';
+  SStatusPartPosition = '위치';
+  SStatusPartErrors = '오류 수';
+  SStatusPartZoom = '배율';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -513,7 +519,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..478] of TSCResStringItem = (
+  IdeStringItems: array[0..484] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -933,6 +939,12 @@ const
     (Res: @SOptionsUnifyLineEndings; Name: 'SOptionsUnifyLineEndings'),
     (Res: @SOptionsSourceOptions; Name: 'SOptionsSourceOptions'),
     (Res: @SOptionsUseTabCharacter; Name: 'SOptionsUseTabCharacter'),
+    (Res: @SOptionsSearch; Name: 'SOptionsSearch'),
+    (Res: @SOptionsHighlightMatches; Name: 'SOptionsHighlightMatches'),
+    (Res: @SOptionsStatusBar; Name: 'SOptionsStatusBar'),
+    (Res: @SStatusPartPosition; Name: 'SStatusPartPosition'),
+    (Res: @SStatusPartErrors; Name: 'SStatusPartErrors'),
+    (Res: @SStatusPartZoom; Name: 'SStatusPartZoom'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

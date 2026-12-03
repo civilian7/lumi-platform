@@ -29,7 +29,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -133,6 +133,10 @@ type
     { Tools > Options > Source Options (Delphi's Editor > Language > Source Options): a language's own tab width and
       tab character, "Pascal=2,spaces;CSS=4,tabs" (a language not listed: the editor's) }
     LanguageTabs: string;
+    { Tools > Options > Search: what Search > Find starts with in an editor (its dialog changes them for that editor) }
+    SearchCase, SearchWholeWords, SearchWrap, SearchHighlight: Boolean;
+    { Tools > Options > Status Bar: the editor's status bar parts left out (their names, ',' around each: ',zoom,') }
+    HiddenStatusParts: string;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -1263,6 +1267,10 @@ type
     procedure ApplyOptions;
     { the options on an editor; AFileName: its language's Source Options }
     procedure ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string = '');
+    { Options > Search on an editor's Find (made, or the options changed) }
+    procedure ApplySearchOptions(AEditor: TSCCodeEditor);
+    { Options > Status Bar: the editor's status bar parts shown or left out }
+    procedure ApplyStatusParts;
     { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
     procedure OptionsDialog(APage: Integer = 0);
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
@@ -6808,6 +6816,8 @@ begin
   Result.WelcomeAtStart := True;
   Result.RecentCount := 10;
   Result.NewLineEnding := 'crlf';
+  Result.SearchWrap := True;
+  Result.SearchHighlight := True;
   Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
   Result.InspectorGutter := True;
@@ -6838,7 +6848,9 @@ begin
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
     EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
-    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs]);
+    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
+    'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
+    SearchHighlight, 'hiddenStatusParts', HiddenStatusParts]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6945,6 +6957,16 @@ begin
       Result.UnifyLineEndings := Doc.B['unifyLineEndings'];
     if Doc.Contains('languageTabs') then
       Result.LanguageTabs := Doc.S['languageTabs'];
+    if Doc.Contains('searchCase') then
+      Result.SearchCase := Doc.B['searchCase'];
+    if Doc.Contains('searchWholeWords') then
+      Result.SearchWholeWords := Doc.B['searchWholeWords'];
+    if Doc.Contains('searchWrap') then
+      Result.SearchWrap := Doc.B['searchWrap'];
+    if Doc.Contains('searchHighlight') then
+      Result.SearchHighlight := Doc.B['searchHighlight'];
+    if Doc.Contains('hiddenStatusParts') then
+      Result.HiddenStatusParts := Doc.S['hiddenStatusParts'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -8911,6 +8933,28 @@ begin
   end;
 end;
 
+procedure TIdeShell.ApplySearchOptions(AEditor: TSCCodeEditor);
+begin
+  AEditor.FindController.CaseSensitive := Options.SearchCase;
+  AEditor.FindController.WholeWords := Options.SearchWholeWords;
+  AEditor.FindController.WrapAround := Options.SearchWrap;
+  AEditor.FindController.HighlightResults := Options.SearchHighlight;
+end;
+
+const
+  { the editor's status bar parts Options > Status Bar can leave out (the panels' names) }
+  StatusPartNames: array[0..6] of string = ('position', 'insert', 'modified', 'errors', 'encoding', 'lineEnding', 'zoom');
+
+procedure TIdeShell.ApplyStatusParts;
+begin
+  for var Name in StatusPartNames do
+  begin
+    var Panel := EditorStatus.Panels.Find(Name);
+    if Assigned(Panel) then
+      Panel.Visible := Pos(',' + Name + ',', ',' + Options.HiddenStatusParts + ',') = 0;
+  end;
+end;
+
 procedure TIdeShell.ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   AEditor.Fonts.Text.Name := Options.EditorFont;
@@ -8996,6 +9040,7 @@ end;
 procedure TIdeShell.ApplyOptions;
 begin
   ApplyDockOptions;
+  ApplyStatusParts;
   { the Object Inspector's look (Tools > Options > Object Inspector) }
   Instances.Visible := Options.InspectorInstances;
   Inspector.ShowStatusBar := Options.InspectorStatusBar;
@@ -9249,7 +9294,7 @@ begin
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
       SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions)];
+      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions), SRes(@SOptionsSearch), SRes(@SOptionsStatusBar)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9639,6 +9684,34 @@ begin
     LanguageBox.ItemIndex := 0;
     LanguageTabBox.Value := LanguageWidths[0];
     TabCharBox.Checked := LanguageTabChars[0];
+    { Search: the find dialog's own words }
+    var SearchBoxes: TArray<TSCCheckBox> := nil;
+    var SearchCaptions := [SRes(@STextEditorFindDialogChkCaseCaption), SRes(@STextEditorFindDialogChkWholeWordsCaption),
+      SRes(@STextEditorFindDialogChkWrapCaption), SRes(@SOptionsHighlightMatches)];
+    var SearchValues := [Options.SearchCase, Options.SearchWholeWords, Options.SearchWrap, Options.SearchHighlight];
+    for var Index := 0 to High(SearchCaptions) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[16];
+      Box.Caption := SearchCaptions[Index];
+      Box.Checked := SearchValues[Index];
+      Box.SetBounds(16, 16 + Index * 32, 400, 24);
+      SearchBoxes := SearchBoxes + [Box];
+    end;
+    { Status Bar: the editor's parts (the menus' and the status bar's own words) }
+    var PartBoxes: TArray<TSCCheckBox> := nil;
+    var PartCaptions := [SRes(@SStatusPartPosition), SRes(@SStatusInsert) + ' / ' + SRes(@SStatusOverwrite),
+      SRes(@SStatusModified), SRes(@SStatusPartErrors), PlainCaption(SRes(@SMenuEncoding)),
+      PlainCaption(SRes(@SMenuLineEnding)), SRes(@SStatusPartZoom)];
+    for var Index := 0 to High(StatusPartNames) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[17];
+      Box.Caption := PartCaptions[Index];
+      Box.Checked := Pos(',' + StatusPartNames[Index] + ',', ',' + Options.HiddenStatusParts + ',') = 0;
+      Box.SetBounds(16, 16 + Index * 32, 400, 24);
+      PartBoxes := PartBoxes + [Box];
+    end;
     LanguageBox.OnChange := ToolButtonHandler(procedure
       begin
         if (LanguageBox.ItemIndex < 0) or (LanguageBox.ItemIndex = LanguageShown) then
@@ -9690,6 +9763,23 @@ begin
           IntToStr(LanguageWidths[Index]) + ',' + (if LanguageTabChars[Index] then 'tabs' else 'spaces');
     end;
     Options.LanguageTabs := LanguageList;
+    var SearchChanged := (Options.SearchCase <> SearchBoxes[0].Checked) or (Options.SearchWholeWords <> SearchBoxes[1].Checked) or
+      (Options.SearchWrap <> SearchBoxes[2].Checked) or (Options.SearchHighlight <> SearchBoxes[3].Checked);
+    Options.SearchCase := SearchBoxes[0].Checked;
+    Options.SearchWholeWords := SearchBoxes[1].Checked;
+    Options.SearchWrap := SearchBoxes[2].Checked;
+    Options.SearchHighlight := SearchBoxes[3].Checked;
+    { the open editors' Find: only when the defaults changed (else what their dialogs chose stays) }
+    if SearchChanged then
+      for var Index := 0 to Tabs.PageCount - 1 do
+        if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+          ApplySearchOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+    var HiddenParts := '';
+    for var Index := 0 to High(StatusPartNames) do
+      if not PartBoxes[Index].Checked then
+        HiddenParts := HiddenParts + (if HiddenParts <> '' then ',' else '') + StatusPartNames[Index];
+    Options.HiddenStatusParts := HiddenParts;
+    ApplyStatusParts;
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -13388,6 +13478,7 @@ begin
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
   ApplyEditorOptions(Result, AFileName);
+  ApplySearchOptions(Result);
   RefreshCodeLens(Result, AFileName);
   RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
@@ -23969,6 +24060,26 @@ begin
       Shell.Options.LanguageTabs := KeptLanguageTabs;
       Check('source options', CssTabs and not PascalOwn and (SourceLanguageOf('X.dpr') = 0) and (SourceLanguageOf('a.CSS') = 2),
         BoolToStr(CssTabs, True));
+      { Options > Search: an editor's Find starts with them; Options > Status Bar: a part left out, then back }
+      var KeptOptionsForSearch := Shell.Options;
+      Shell.Options.SearchCase := True;
+      Shell.Options.SearchWrap := False;
+      var SearchFile := ExtractFilePath(MainFile) + 'search-check.pas';
+      TFile.WriteAllText(SearchFile, 'unit SearchCheck;' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+      var SearchEditor := Shell.OpenFile(SearchFile);
+      var SearchTook := Assigned(SearchEditor) and SearchEditor.FindController.CaseSensitive and
+        not SearchEditor.FindController.WrapAround and SearchEditor.FindController.HighlightResults;
+      ExecuteCommand('file.close');
+      System.SysUtils.DeleteFile(SearchFile);
+      Shell.Options.HiddenStatusParts := 'zoom,encoding';
+      Shell.ApplyStatusParts;
+      var PartsHidden := not Shell.EditorStatus.Panels.Find('zoom').Visible and not Shell.EditorStatus.Panels.Find('encoding').Visible and
+        Shell.EditorStatus.Panels.Find('position').Visible;
+      Shell.Options := KeptOptionsForSearch;
+      Shell.ApplyStatusParts;
+      var PartsBack := Shell.EditorStatus.Panels.Find('zoom').Visible;
+      Check('search and status bar options', SearchTook and PartsHidden and PartsBack,
+        Format('search %s hidden %s back %s', [BoolToStr(SearchTook, True), BoolToStr(PartsHidden, True), BoolToStr(PartsBack, True)]));
       { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
       Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
       Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);

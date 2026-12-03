@@ -1256,6 +1256,11 @@ type
     { editor.bookmark.toggle.N / goto.N, and editor.encoding.* - one call each, so each closure has its own value }
     procedure RegisterBookmarkCommands(ANumber: Integer);
     procedure RegisterEncodingCommand(AIndex: Integer);
+    { the encodings' order of the Encoding menus: UTF-8, UTF-8 BOM, UTF-16 LE, UTF-16 BE, ANSI }
+    function EncodingOfIndex(AIndex: Integer): TEncoding;
+    { File's Reopen with Encoding (d7studio's): the file's bytes read again as AIndex's encoding - an editor without
+      unsaved changes; false: not reopened }
+    function ReopenWithEncoding(AEditor: TSCCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
     { Edit > Line Endings: editor.lineEnding.crlf (0), .lf (1) - every line of the file changed }
     procedure RegisterLineEndingCommand(AIndex: Integer);
     { a file the IDE makes (a new unit, form, program): its text with Options' line ending }
@@ -2592,16 +2597,45 @@ begin
     begin
       if ActiveEditor = nil then
         Exit;
-      var Chosen: TEncoding := case Which of
-        0: TEncoding.GetEncoding(65001);
-        1: TEncoding.UTF8;
-        2: TEncoding.Unicode;
-        3: TEncoding.BigEndianUnicode;
-        else TEncoding.ANSI;
-      ActiveEditor.Lines.Encoding := Chosen;
+      ActiveEditor.Lines.Encoding := EncodingOfIndex(Which);
       ActiveEditor.Modified := True;
       UpdateStatus(nil);
     end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.reopen.' + Key, function: string begin Result := Shown; end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) and Assigned(Tabs.ActivePage) then
+        ReopenWithEncoding(ActiveEditor, Tabs.ActivePage.Hint, Which);
+    end, 'editor', '', '', '', Self);
+end;
+
+function TIdeShell.EncodingOfIndex(AIndex: Integer): TEncoding;
+begin
+  Result := case AIndex of
+    0: TEncoding.GetEncoding(65001);
+    1: TEncoding.UTF8;
+    2: TEncoding.Unicode;
+    3: TEncoding.BigEndianUnicode;
+    { Windows' ANSI code page (TEncoding.ANSI is the RTL's own default: UTF-8) }
+    else TEncoding.GetEncoding(Winapi.Windows.GetACP);
+end;
+
+function TIdeShell.ReopenWithEncoding(AEditor: TSCCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not FileExists(AFileName) then
+    Exit;
+  if AEditor.Modified then
+  begin
+    Log(Format(SRes(@SReopenModified), [ExtractFileName(AFileName)]));
+    Exit;
+  end;
+  var Encoding := EncodingOfIndex(AIndex);
+  AEditor.LoadFromFile(AFileName, Encoding);
+  AEditor.Lines.Encoding := Encoding;
+  AEditor.Modified := False;
+  UpdateStatus(nil);
+  Result := True;
 end;
 
 { the window in front: the IDE's ('main'), else the control whose window it is (an SC control's message or popup
@@ -7920,6 +7954,8 @@ begin
     'editor.addToDo', 'git.blameLine', '-',
     '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-', 'editor.encoding.utf16le',
       'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<',
+    '>' + SRes(@SMenuReopenEncoding), 'editor.reopen.utf8', 'editor.reopen.utf8bom', '-', 'editor.reopen.utf16le',
+      'editor.reopen.utf16be', '-', 'editor.reopen.ansi', '<',
     '>' + SRes(@SMenuLineEnding), 'editor.lineEnding.crlf', 'editor.lineEnding.lf', '<', '-'];
   { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
   for var Kind in ['toggle', 'goto'] do
@@ -26469,6 +26505,22 @@ begin
       var WikiFile := Shell.MarkdownLinkFile('Notes', 'wiki', 'C:\work\README.md');
       Check('markdown preview: links', SameText(LinkFile, 'C:\work\docs\guide.md') and SameText(WikiFile, 'C:\work\Notes.md') and
         (Shell.MarkdownLinkFile('https://example.com', 'external', 'C:\work\README.md') = ''), LinkFile + ' / ' + WikiFile);
+      { Reopen with Encoding: UTF-8 bytes read as ANSI, then as UTF-8 again }
+      var ReopenFile := TPath.Combine(ExtractFilePath(ParamStr(1)), 'reopen.txt');
+      { (no BOM: a BOM decides the encoding by itself) }
+      TFile.WriteAllBytes(ReopenFile, TEncoding.UTF8.GetBytes(#$D55C#$AE00));
+      var ReopenEditor := TSCCodeEditor.Create(nil);
+      try
+        ReopenEditor.Visible := False;
+        ReopenEditor.Parent := Shell;
+        ReopenEditor.LoadFromFile(ReopenFile, TEncoding.GetEncoding(65001));
+        var AsAnsi := Shell.ReopenWithEncoding(ReopenEditor, ReopenFile, 4) and (Trim(ReopenEditor.Text) <> #$D55C#$AE00);
+        var AnsiText := Trim(ReopenEditor.Text) + ' cp=' + IntToStr(ReopenEditor.Lines.Encoding.CodePage);
+        var AsUtf8 := Shell.ReopenWithEncoding(ReopenEditor, ReopenFile, 0) and (Trim(ReopenEditor.Text) = #$D55C#$AE00);
+        Check('editor: reopen with encoding', AsAnsi and AsUtf8, AnsiText + ' / ' + Trim(ReopenEditor.Text));
+      finally
+        ReopenEditor.Free;
+      end;
       { Create Bug Report: the About text and Windows' version }
       var Report := Shell.BugReportText;
       Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),

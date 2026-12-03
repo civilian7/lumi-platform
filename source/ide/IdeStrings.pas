@@ -489,6 +489,8 @@ resourcestring
   SEventAddComment = '설명 넣기(&M)...';
   SPromptEventComment = '설명';
   SClearAllMessages = '모든 메시지 지우기(&L)';
+  SMenuReopenEncoding = '인코딩으로 다시 열기(&W)';
+  SReopenModified = '%s: 저장하지 않은 변경이 있어 다시 열지 않았습니다';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -567,7 +569,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..532] of TSCResStringItem = (
+  IdeStringItems: array[0..534] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1041,6 +1043,8 @@ const
     (Res: @SEventAddComment; Name: 'SEventAddComment'),
     (Res: @SPromptEventComment; Name: 'SPromptEventComment'),
     (Res: @SClearAllMessages; Name: 'SClearAllMessages'),
+    (Res: @SMenuReopenEncoding; Name: 'SMenuReopenEncoding'),
+    (Res: @SReopenModified; Name: 'SReopenModified'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

@@ -85,6 +85,7 @@ resourcestring
   SCmdViewObjectInspector = '객체 인스펙터(&O)';
   SCmdViewStructure = '구조(&S)';
   SCmdViewToolPalette = '도구 팔레트(&T)';
+  SCmdViewComponentList = '컴포넌트 목록(&C)...';
   SCmdViewMessages = '메시지(&M)';
   SCmdViewMessageInfo = '추가 메시지 정보(&A)';
   SCmdViewCodeWindows = '코드 창(&C)';
@@ -120,6 +121,7 @@ resourcestring
   SCmdViewZoomIn = '확대(&I)';
   SCmdViewZoomOut = '축소(&O)';
   SCmdViewZoomReset = '원래 크기(&Z)';
+  SCmdViewZoomFit = '화면에 맞추기(&F)';
   SCmdViewWordWrap = '자동 줄 바꿈(&W)';
   SCmdViewMinimap = '미니맵(&M)';
   SCmdViewStickyScroll = '고정 스크롤(&S)';
@@ -277,7 +279,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..300] of TMenuEntry = (
+  MenuEntries: array[0..302] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -367,6 +369,7 @@ const
     (Level: 1; Id: 'view.objectInspector'; Title: @SCmdViewObjectInspector; Shortcut: 'F11'; IsMenu: False),
     (Level: 1; Id: 'view.structure'; Title: @SCmdViewStructure; Shortcut: 'Shift+Alt+F11'; IsMenu: False),
     (Level: 1; Id: 'view.toolPalette'; Title: @SCmdViewToolPalette; Shortcut: 'Ctrl+Alt+P'; IsMenu: False),
+    (Level: 1; Id: 'view.componentList'; Title: @SCmdViewComponentList; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.messages'; Title: @SCmdViewMessages; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.messageInfo'; Title: @SCmdViewMessageInfo; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -408,6 +411,7 @@ const
     (Level: 2; Id: 'view.zoomIn'; Title: @SCmdViewZoomIn; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.zoomOut'; Title: @SCmdViewZoomOut; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.zoomFit'; Title: @SCmdViewZoomFit; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.minimap'; Title: @SCmdViewMinimap; Shortcut: ''; IsMenu: False),
@@ -779,7 +783,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..245] of TSCResStringItem = (
+  IdeMenuItems: array[0..247] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -851,6 +855,7 @@ const
     (Res: @SCmdViewObjectInspector; Name: 'SCmdViewObjectInspector'),
     (Res: @SCmdViewStructure; Name: 'SCmdViewStructure'),
     (Res: @SCmdViewToolPalette; Name: 'SCmdViewToolPalette'),
+    (Res: @SCmdViewComponentList; Name: 'SCmdViewComponentList'),
     (Res: @SCmdViewMessages; Name: 'SCmdViewMessages'),
     (Res: @SCmdViewMessageInfo; Name: 'SCmdViewMessageInfo'),
     (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
@@ -886,6 +891,7 @@ const
     (Res: @SCmdViewZoomIn; Name: 'SCmdViewZoomIn'),
     (Res: @SCmdViewZoomOut; Name: 'SCmdViewZoomOut'),
     (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
+    (Res: @SCmdViewZoomFit; Name: 'SCmdViewZoomFit'),
     (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
     (Res: @SCmdViewMinimap; Name: 'SCmdViewMinimap'),
     (Res: @SCmdViewStickyScroll; Name: 'SCmdViewStickyScroll'),

@@ -4274,6 +4274,30 @@ begin
   else if AId = 'search.goToImplementation' then Result := procedure begin GoToImplementation; end
   else if AId = 'view.desktops.startup' then Result := procedure begin StartupDesktopDialog; end
   else if AId = 'view.desktops.setDebug' then Result := procedure begin DebugDesktopDialog; end
+  else if AId = 'view.componentList' then
+    { Delphi 7's Component List (d7studio's): the palette's components by name, the chosen one put on the form }
+    Result := procedure
+      begin
+        var Classes_: TArray<TClass> := nil;
+        var Names := TStringList.Create;
+        try
+          Names.Sorted := True;
+          for var PaletteClass in Palette.AllClasses do
+            if not Palette.IsHidden(PaletteClass) then
+              Names.AddObject(PaletteClass.ClassName, TObject(PaletteClass));
+          var Shown: TArray<string> := nil;
+          for var Index := 0 to Names.Count - 1 do
+          begin
+            Shown := Shown + [Names[Index]];
+            Classes_ := Classes_ + [TClass(Names.Objects[Index])];
+          end;
+          var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdViewComponentList)), Shown);
+          if (Chosen >= 0) and (Chosen <= High(Classes_)) then
+            PalettePlace(Palette, Classes_[Chosen]);
+        finally
+          Names.Free;
+        end;
+      end
   else if AId = 'file.openFavorite.properties' then Result := procedure begin FavoritesDialog; end
   else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
   else if AId = 'file.new.dataModule' then Result := procedure begin NewDataModule; end
@@ -4362,6 +4386,7 @@ begin
   else if AId = 'view.zoomIn' then Result := procedure begin ZoomActive(1); end
   else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
   else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
+  else if AId = 'view.zoomFit' then Result := procedure begin ZoomActive(2); end
   { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
   else if AId = 'tools.importDelphiSettings' then Result := procedure begin ImportDelphiSettings; end
   else if AId = 'project.formatSources' then
@@ -8010,11 +8035,19 @@ begin
   var Design := if Assigned(Tabs.ActivePage) then DesignOnPage(Tabs.ActivePage) else nil;
   if Assigned(Design) and Design.Showing then
   begin
-    Design.Surface.Zoom := if AStep = 0 then 1 else if AStep > 0 then Design.Surface.Zoom * 1.1
-      else Design.Surface.Zoom / 1.1;
+    { 2: Zoom to Fit (d7studio's) - the whole form in the area, its frame and margins too }
+    if AStep = 2 then
+    begin
+      if (Design.Surface.Width > 0) and (Design.Surface.Height > 0) then
+        Design.Surface.Zoom := Min((Design.Backdrop.Width - 2 * DesignMargin - 4) / Design.Surface.Width,
+          (Design.Backdrop.Height - 2 * DesignMargin - DesignCaption - 4) / Design.Surface.Height);
+    end
+    else
+      Design.Surface.Zoom := if AStep = 0 then 1 else if AStep > 0 then Design.Surface.Zoom * 1.1
+        else Design.Surface.Zoom / 1.1;
     PlaceDesigns;
   end
-  else if Assigned(ActiveEditor) then
+  else if Assigned(ActiveEditor) and (AStep <> 2) then
     if AStep = 0 then ActiveEditor.ZoomReset
     else if AStep > 0 then ActiveEditor.ZoomIn
     else ActiveEditor.ZoomOut;
@@ -24618,6 +24651,19 @@ begin
           OY + (Zoomed.Top + Zoomed.Height / 2) * 2);
         Check('designer zoom', (Found = Zoomed) and (Design.Backdrop.ShownWidth = Design.Surface.Width * 2),
           'found ' + (if Assigned(Found) then Found.ClassName + ' ' + Found.Name else 'nothing') + ', wanted ' + Zoomed.Name);
+        { Zoom to Fit: the form's width or height fills the area }
+        if Shell.Tabs.ActivePage = Design.Page then
+        try
+          Shell.ZoomActive(2);
+          var FitsWide := Abs(Design.Backdrop.ShownWidth - (Design.Backdrop.Width - 2 * DesignMargin - 4)) < 1;
+          var FitsHigh := Abs(Design.Backdrop.ShownHeight - (Design.Backdrop.Height - 2 * DesignMargin - DesignCaption - 4)) < 1;
+          Check('designer zoom to fit', (FitsWide or FitsHigh) and (Design.Backdrop.ShownWidth <= Design.Backdrop.Width),
+            Format('zoom %.2f shown %.0fx%.0f area %dx%d', [Design.Surface.Zoom, Design.Backdrop.ShownWidth,
+            Design.Backdrop.ShownHeight, Round(Design.Backdrop.Width), Round(Design.Backdrop.Height)]));
+        except
+          on E: Exception do
+            Check('designer zoom to fit', False, E.ClassName + ': ' + E.Message);
+        end;
         Design.Surface.Zoom := 1;
         Shell.PlaceDesigns;
         Pump;

@@ -103,6 +103,7 @@ view|보기(&V)|&View|
   view.objectInspector|객체 인스펙터(&O)|&Object Inspector|F11
   view.structure|구조(&S)|&Structure|Shift+Alt+F11
   view.toolPalette|도구 팔레트(&T)|&Tool Palette|Ctrl+Alt+P
+  view.componentList|컴포넌트 목록(&C)...|&Component List...|
   view.messages|메시지(&M)|&Messages|
   view.messageInfo|추가 메시지 정보(&A)|&Additional Message Info|
   -
@@ -144,6 +145,7 @@ view|보기(&V)|&View|
     view.zoomIn|확대(&I)|Zoom &In|
     view.zoomOut|축소(&O)|Zoom &Out|
     view.zoomReset|원래 크기(&Z)|Reset &Zoom|
+    view.zoomFit|화면에 맞추기(&F)|Zoom to &Fit|
     -
     view.wordWrap|자동 줄 바꿈(&W)|&Word Wrap|
     view.minimap|미니맵(&M)|&Minimap|

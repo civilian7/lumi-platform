@@ -128,6 +128,7 @@ resourcestring
   SCmdViewToolbarsView = '보기(&V)';
   SCmdViewToolbarsDesktop = '데스크톱(&K)';
   SCmdViewToolbarsCustomize = '사용자 지정(&C)...';
+  SCmdViewZenMode = 'Zen 모드(&Z)';
   SCmdViewDesktops = '데스크톱(&K)';
   SCmdViewDesktopsDefault = '기본 레이아웃(&D)';
   SCmdViewDesktopsDebug = '디버그 레이아웃(&B)';
@@ -269,7 +270,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..292] of TMenuEntry = (
+  MenuEntries: array[0..293] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -410,6 +411,7 @@ const
     (Level: 2; Id: 'view.toolbars.view'; Title: @SCmdViewToolbarsView; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.desktop'; Title: @SCmdViewToolbarsDesktop; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.customize'; Title: @SCmdViewToolbarsCustomize; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.zenMode'; Title: @SCmdViewZenMode; Shortcut: 'Shift+Alt+Z'; IsMenu: False),
     (Level: 1; Id: 'view.desktops'; Title: @SCmdViewDesktops; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.desktops.default'; Title: @SCmdViewDesktopsDefault; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.debug'; Title: @SCmdViewDesktopsDebug; Shortcut: ''; IsMenu: False),
@@ -763,7 +765,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..237] of TSCResStringItem = (
+  IdeMenuItems: array[0..238] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -878,6 +880,7 @@ const
     (Res: @SCmdViewToolbarsView; Name: 'SCmdViewToolbarsView'),
     (Res: @SCmdViewToolbarsDesktop; Name: 'SCmdViewToolbarsDesktop'),
     (Res: @SCmdViewToolbarsCustomize; Name: 'SCmdViewToolbarsCustomize'),
+    (Res: @SCmdViewZenMode; Name: 'SCmdViewZenMode'),
     (Res: @SCmdViewDesktops; Name: 'SCmdViewDesktops'),
     (Res: @SCmdViewDesktopsDefault; Name: 'SCmdViewDesktopsDefault'),
     (Res: @SCmdViewDesktopsDebug; Name: 'SCmdViewDesktopsDebug'),

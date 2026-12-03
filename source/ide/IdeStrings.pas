@@ -441,6 +441,13 @@ resourcestring
   SStatusPartPosition = '위치';
   SStatusPartErrors = '오류 수';
   SStatusPartZoom = '배율';
+  SOptionsZenMode = 'Zen 모드';
+  SOptionsZenHideMenu = '메뉴 감추기';
+  SOptionsZenHideTools = '도구 막대 감추기';
+  SOptionsZenHideStatus = '상태 표시줄 감추기';
+  SOptionsZenMaximize = '창 최대화';
+  SOptionsInsightRecentFirst = '최근에 고른 것 먼저';
+  SInsightOptionsPage = '옵션 페이지';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -519,7 +526,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..484] of TSCResStringItem = (
+  IdeStringItems: array[0..491] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -945,6 +952,13 @@ const
     (Res: @SStatusPartPosition; Name: 'SStatusPartPosition'),
     (Res: @SStatusPartErrors; Name: 'SStatusPartErrors'),
     (Res: @SStatusPartZoom; Name: 'SStatusPartZoom'),
+    (Res: @SOptionsZenMode; Name: 'SOptionsZenMode'),
+    (Res: @SOptionsZenHideMenu; Name: 'SOptionsZenHideMenu'),
+    (Res: @SOptionsZenHideTools; Name: 'SOptionsZenHideTools'),
+    (Res: @SOptionsZenHideStatus; Name: 'SOptionsZenHideStatus'),
+    (Res: @SOptionsZenMaximize; Name: 'SOptionsZenMaximize'),
+    (Res: @SOptionsInsightRecentFirst; Name: 'SOptionsInsightRecentFirst'),
+    (Res: @SInsightOptionsPage; Name: 'SInsightOptionsPage'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

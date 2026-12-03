@@ -154,6 +154,7 @@ view|보기(&V)|&View|
     view.toolbars.view|보기(&V)|&View|
     view.toolbars.desktop|데스크톱(&K)|Des&ktop|
     view.toolbars.customize|사용자 지정(&C)...|&Customize...|
+  view.zenMode|Zen 모드(&Z)|&Zen Mode|Shift+Alt+Z
   view.desktops|데스크톱(&K)|Des&ktops|
     view.desktops.default|기본 레이아웃(&D)|&Default Layout|
     view.desktops.debug|디버그 레이아웃(&B)|De&bug Layout|

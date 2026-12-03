@@ -137,6 +137,12 @@ type
     SearchCase, SearchWholeWords, SearchWrap, SearchHighlight: Boolean;
     { Tools > Options > Status Bar: the editor's status bar parts left out (their names, ',' around each: ',zoom,') }
     HiddenStatusParts: string;
+    { Tools > Options > Zen Mode (Delphi's): what View > Zen Mode hides besides the panels, the window maximized }
+    ZenHideMenu, ZenHideTools, ZenHideStatus, ZenMaximize: Boolean;
+    { Tools > Options > IDE Insight: the kinds left out (',files,'), the ones chosen last first, those last ('|') }
+    HiddenInsight: string;
+    InsightRecentFirst: Boolean;
+    InsightRecent: string;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -364,7 +370,7 @@ type
   end;
 
   { IDE Insight's entries: what is shown, and what choosing it does }
-  TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting);
+  TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting, ikRecent);
   TInsightEntry = record
     Text: string;
     Kind: TInsightKind;
@@ -624,6 +630,10 @@ type
     Palette: TIdeToolPalette;
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
     StatusBar: TStatusBar;
+    { on while View > Zen Mode is: the chrome kept, to show again }
+    ZenOn: Boolean;
+    ZenKept: TArray<Boolean>;
+    ZenKeptState: TWindowState;
     StatusTimer: UI.Timers.TTimer;
     { Error Insight: the check after typing stops, one at a time; the errors it found }
     InsightTimer: UI.Timers.TTimer;
@@ -770,6 +780,10 @@ type
     { Delphi's IDE Insight (Ctrl+.): the commands (with their keys), the project's files and the palette's
       components in one list, filtered as typed; the chosen one runs, opens or is picked for the form }
     function InsightEntries: TArray<TInsightEntry>;
+    { Tools > Options' pages, in the tree's order (IDE Insight lists them too) }
+    function OptionsPageTitles: TArray<string>;
+    { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
+    procedure ToggleZen;
     procedure RunInsight(const AEntry: TInsightEntry);
     procedure ShowInsight;
     { the code templates: data\templates.json beside the IDE, then the user's file of the same name in the
@@ -3976,6 +3990,7 @@ begin
   else if AId = 'view.toolbars.desktop' then Result := procedure begin ToggleHiddenTool('bar:desktop'); end
   else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
   else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
+  else if AId = 'view.zenMode' then Result := procedure begin ToggleZen; end
   else if AId = 'view.fileExplorer' then Result := procedure begin RefreshFileExplorer; ShowDockPanel('files'); end
   else if AId = 'view.codeMetrics' then Result := procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end
   else if AId = 'view.unitDependencies' then Result := procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end
@@ -6394,7 +6409,7 @@ procedure TIdeShell.UpdateChrome;
 begin
   if Assigned(EditorBar) then
     EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> WelcomeTab);
-  if Assigned(BottomDock) and (BottomDock.Visible <> HasProject) then
+  if Assigned(BottomDock) and not ZenOn and (BottomDock.Visible <> HasProject) then
   begin
     BottomDock.Visible := HasProject;
     { back under the editor's line }
@@ -6817,6 +6832,9 @@ begin
   Result.RecentCount := 10;
   Result.NewLineEnding := 'crlf';
   Result.SearchWrap := True;
+  Result.ZenHideTools := True;
+  Result.ZenHideStatus := True;
+  Result.InsightRecentFirst := True;
   Result.SearchHighlight := True;
   Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
@@ -6850,7 +6868,9 @@ begin
     EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
     RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
     'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
-    SearchHighlight, 'hiddenStatusParts', HiddenStatusParts]);
+    SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
+    'zenHideStatus', ZenHideStatus, 'zenMaximize', ZenMaximize, 'hiddenInsight', HiddenInsight, 'insightRecentFirst',
+    InsightRecentFirst, 'insightRecent', InsightRecent]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6967,6 +6987,20 @@ begin
       Result.SearchHighlight := Doc.B['searchHighlight'];
     if Doc.Contains('hiddenStatusParts') then
       Result.HiddenStatusParts := Doc.S['hiddenStatusParts'];
+    if Doc.Contains('zenHideMenu') then
+      Result.ZenHideMenu := Doc.B['zenHideMenu'];
+    if Doc.Contains('zenHideTools') then
+      Result.ZenHideTools := Doc.B['zenHideTools'];
+    if Doc.Contains('zenHideStatus') then
+      Result.ZenHideStatus := Doc.B['zenHideStatus'];
+    if Doc.Contains('zenMaximize') then
+      Result.ZenMaximize := Doc.B['zenMaximize'];
+    if Doc.Contains('hiddenInsight') then
+      Result.HiddenInsight := Doc.S['hiddenInsight'];
+    if Doc.Contains('insightRecentFirst') then
+      Result.InsightRecentFirst := Doc.B['insightRecentFirst'];
+    if Doc.Contains('insightRecent') then
+      Result.InsightRecent := Doc.S['insightRecent'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -9291,10 +9325,7 @@ begin
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
-    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
-      SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
-      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions), SRes(@SOptionsSearch), SRes(@SOptionsStatusBar)];
+    var Titles := OptionsPageTitles;
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9712,6 +9743,39 @@ begin
       Box.SetBounds(16, 16 + Index * 32, 400, 24);
       PartBoxes := PartBoxes + [Box];
     end;
+    { Zen Mode }
+    var ZenBoxes: TArray<TSCCheckBox> := nil;
+    var ZenCaptions := [SRes(@SOptionsZenHideMenu), SRes(@SOptionsZenHideTools), SRes(@SOptionsZenHideStatus),
+      SRes(@SOptionsZenMaximize)];
+    var ZenValues := [Options.ZenHideMenu, Options.ZenHideTools, Options.ZenHideStatus, Options.ZenMaximize];
+    for var Index := 0 to High(ZenCaptions) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[18];
+      Box.Caption := ZenCaptions[Index];
+      Box.Checked := ZenValues[Index];
+      Box.SetBounds(16, 16 + Index * 32, 400, 24);
+      ZenBoxes := ZenBoxes + [Box];
+    end;
+    { IDE Insight: the kinds listed (their own words in the list), the ones chosen last first }
+    var InsightKinds: TArray<string> := ['commands', 'files', 'settings', 'components', 'recent'];
+    var InsightCaptions := [SRes(@SInsightCommand), SRes(@SInsightFile), SRes(@SInsightSetting), SRes(@SInsightComponent),
+      SRes(@SWelcomeRecent)];
+    var InsightBoxes: TArray<TSCCheckBox> := nil;
+    for var Index := 0 to High(InsightKinds) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[19];
+      Box.Caption := InsightCaptions[Index];
+      Box.Checked := Pos(',' + InsightKinds[Index] + ',', ',' + Options.HiddenInsight + ',') = 0;
+      Box.SetBounds(16, 16 + Index * 32, 400, 24);
+      InsightBoxes := InsightBoxes + [Box];
+    end;
+    var RecentFirstBox := TSCCheckBox.Create(Dialog);
+    RecentFirstBox.Parent := Holder.Pages[19];
+    RecentFirstBox.Caption := SRes(@SOptionsInsightRecentFirst);
+    RecentFirstBox.Checked := Options.InsightRecentFirst;
+    RecentFirstBox.SetBounds(16, 16 + Length(InsightKinds) * 32 + 12, 400, 24);
     LanguageBox.OnChange := ToolButtonHandler(procedure
       begin
         if (LanguageBox.ItemIndex < 0) or (LanguageBox.ItemIndex = LanguageShown) then
@@ -9780,6 +9844,16 @@ begin
         HiddenParts := HiddenParts + (if HiddenParts <> '' then ',' else '') + StatusPartNames[Index];
     Options.HiddenStatusParts := HiddenParts;
     ApplyStatusParts;
+    Options.ZenHideMenu := ZenBoxes[0].Checked;
+    Options.ZenHideTools := ZenBoxes[1].Checked;
+    Options.ZenHideStatus := ZenBoxes[2].Checked;
+    Options.ZenMaximize := ZenBoxes[3].Checked;
+    var HiddenKinds := '';
+    for var Index := 0 to High(InsightKinds) do
+      if not InsightBoxes[Index].Checked then
+        HiddenKinds := HiddenKinds + (if HiddenKinds <> '' then ',' else '') + InsightKinds[Index];
+    Options.HiddenInsight := HiddenKinds;
+    Options.InsightRecentFirst := RecentFirstBox.Checked;
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -21134,13 +21208,68 @@ begin
   end;
 end;
 
+function TIdeShell.OptionsPageTitles: TArray<string>;
+begin
+  Result := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
+    SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
+    SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
+    SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions),
+    SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle)];
+end;
+
+procedure TIdeShell.ToggleZen;
+begin
+  if not ZenOn then
+  begin
+    ZenKept := [Menu.Visible, Tools.Visible, LeftDock.Visible, RightDock.Visible, BottomDock.Visible, StatusBar.Visible];
+    ZenKeptState := WindowState;
+    ZenOn := True;
+    LeftDock.Visible := False;
+    RightDock.Visible := False;
+    BottomDock.Visible := False;
+    if Options.ZenHideMenu then
+      Menu.Visible := False;
+    if Options.ZenHideTools then
+      Tools.Visible := False;
+    if Options.ZenHideStatus then
+      StatusBar.Visible := False;
+    if Options.ZenMaximize then
+      WindowState := wsMaximized;
+  end
+  else
+  begin
+    ZenOn := False;
+    if Length(ZenKept) = 6 then
+    begin
+      Menu.Visible := ZenKept[0];
+      Tools.Visible := ZenKept[1];
+      LeftDock.Visible := ZenKept[2];
+      RightDock.Visible := ZenKept[3];
+      BottomDock.Visible := ZenKept[4];
+      StatusBar.Visible := ZenKept[5];
+    end;
+    if Options.ZenMaximize and (WindowState <> ZenKeptState) then
+      WindowState := ZenKeptState;
+    UpdateChrome;
+  end;
+  PlaceDesigns;
+  if Assigned(ActiveEditor) and ActiveEditor.CanFocus then
+    ActiveEditor.SetFocus;
+end;
+
 function TIdeShell.InsightEntries: TArray<TInsightEntry>;
 begin
   Result := nil;
   var Entry: TInsightEntry;
+  var Shown := function(const AKind: string): Boolean
+    begin
+      Result := Pos(',' + AKind + ',', ',' + Options.HiddenInsight + ',') = 0;
+    end;
   { the commands: their titles as the menus show them, with the key; not the menus themselves }
   for var Id in CommandIds do
   begin
+    if not Shown('commands') then
+      Break;
     var Command := FindCommand(Id);
     if (Command = nil) or (Command.TitleText = '') or (Id = 'ide.insight') then
       Continue;
@@ -21161,7 +21290,7 @@ begin
     Result := Result + [Entry];
   end;
   { the project's files }
-  if FFolder <> '' then
+  if (FFolder <> '') and Shown('files') then
     for var FileName in SearchFiles('*.pas;*.dpr;*.form;*.css;lumi.json', FFolder) do
     begin
       Entry.Text := ExtractFileName(FileName) + '  - ' + SRes(@SInsightFile);
@@ -21170,18 +21299,39 @@ begin
       Result := Result + [Entry];
     end;
   { the settings (Tools | Options): each by its name, choosing it opens the options }
-  for var Setting in [SRes(@SOptionsGridSize), SRes(@SOptionsShowGrid), SRes(@SOptionsSnapLines), SRes(@SOptionsLanguage),
-    SRes(@SBuildCloseOnSuccess), SRes(@SOptionsShowNonVisual)] do
+  if Shown('settings') then
   begin
-    Entry.Text := PlainCaption(Setting) + '  - ' + SRes(@SInsightSetting);
-    Entry.Kind := ikSetting;
-    Entry.Value := 'tools.options';
-    Result := Result + [Entry];
+    for var Setting in [SRes(@SOptionsGridSize), SRes(@SOptionsShowGrid), SRes(@SOptionsSnapLines), SRes(@SOptionsLanguage),
+      SRes(@SBuildCloseOnSuccess), SRes(@SOptionsShowNonVisual)] do
+    begin
+      Entry.Text := PlainCaption(Setting) + '  - ' + SRes(@SInsightSetting);
+      Entry.Kind := ikSetting;
+      Entry.Value := 'tools.options';
+      Result := Result + [Entry];
+    end;
+    { Tools > Options' pages (Delphi's IDE Insight lists them): choosing one opens it }
+    var Titles := OptionsPageTitles;
+    for var Page := 0 to High(Titles) do
+    begin
+      Entry.Text := PlainCaption(Titles[Page]) + '  - ' + SRes(@SInsightOptionsPage);
+      Entry.Kind := ikSetting;
+      Entry.Value := 'page:' + IntToStr(Page);
+      Result := Result + [Entry];
+    end;
   end;
+  { the recent projects }
+  if Shown('recent') then
+    for var Folder in RecentProjects do
+    begin
+      Entry.Text := ExtractFileName(ExcludeTrailingPathDelimiter(Folder)) + '  - ' + SRes(@SWelcomeRecent);
+      Entry.Kind := ikRecent;
+      Entry.Value := Folder;
+      Result := Result + [Entry];
+    end;
   { the palette's components }
   for var ComponentClass in RegisteredFormClasses do
     { controls and the non-visual components (TTimer: a tile on the form), not forms }
-    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    if Shown('components') and ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
     begin
       Entry.Text := ComponentClass.ClassName + '  - ' + SRes(@SInsightComponent);
       Entry.Kind := ikComponent;
@@ -21192,8 +21342,21 @@ end;
 
 procedure TIdeShell.RunInsight(const AEntry: TInsightEntry);
 begin
+  { the ones chosen last (ten): first in the list next time }
+  var Recent := [AEntry.Text];
+  for var Earlier in Options.InsightRecent.Split(['|'], TStringSplitOptions.ExcludeEmpty) do
+    if (Earlier <> AEntry.Text) and (Length(Recent) < 10) then
+      Recent := Recent + [Earlier];
+  Options.InsightRecent := string.Join('|', Recent);
+  SaveOptions;
   case AEntry.Kind of
-    ikCommand, ikSetting: ExecuteCommand(AEntry.Value);
+    ikSetting:
+      if AEntry.Value.StartsWith('page:') then
+        OptionsDialog(StrToIntDef(Copy(AEntry.Value, 6, MaxInt), 0))
+      else
+        ExecuteCommand(AEntry.Value);
+    ikRecent: OpenFolder(AEntry.Value);
+    ikCommand: ExecuteCommand(AEntry.Value);
     ikFile: OpenFile(AEntry.Value);
     ikComponent:
       for var ComponentClass in RegisteredFormClasses do
@@ -21205,6 +21368,24 @@ end;
 procedure TIdeShell.ShowInsight;
 begin
   var Entries := InsightEntries;
+  { the ones chosen last first (Options > IDE Insight) }
+  if Options.InsightRecentFirst and (Options.InsightRecent <> '') then
+  begin
+    var Ordered: TArray<TInsightEntry> := nil;
+    var Rest: TArray<TInsightEntry> := nil;
+    var Recent := Options.InsightRecent.Split(['|'], TStringSplitOptions.ExcludeEmpty);
+    for var Wanted in Recent do
+      for var Entry in Entries do
+        if Entry.Text = Wanted then
+        begin
+          Ordered := Ordered + [Entry];
+          Break;
+        end;
+    for var Entry in Entries do
+      if not IsListed(Entry.Text, Recent) then
+        Rest := Rest + [Entry];
+    Entries := Ordered + Rest;
+  end;
   var Texts: TArray<string> := nil;
   for var Entry in Entries do
     Texts := Texts + [Entry.Text];
@@ -24080,6 +24261,30 @@ begin
       var PartsBack := Shell.EditorStatus.Panels.Find('zoom').Visible;
       Check('search and status bar options', SearchTook and PartsHidden and PartsBack,
         Format('search %s hidden %s back %s', [BoolToStr(SearchTook, True), BoolToStr(PartsHidden, True), BoolToStr(PartsBack, True)]));
+      { View > Zen Mode: the panels and (the options) the tool bar and the status bar hidden; again: back as they were }
+      var ToolsBefore := Shell.Tools.Visible;
+      var LeftBefore := Shell.LeftDock.Visible;
+      ExecuteCommand('view.zenMode');
+      var ZenHid := Shell.ZenOn and not Shell.LeftDock.Visible and not Shell.RightDock.Visible and not Shell.BottomDock.Visible and
+        (Shell.Tools.Visible = not Shell.Options.ZenHideTools) and (Shell.Menu.Visible = not Shell.Options.ZenHideMenu);
+      ExecuteCommand('view.zenMode');
+      var ZenBack := not Shell.ZenOn and (Shell.Tools.Visible = ToolsBefore) and (Shell.LeftDock.Visible = LeftBefore);
+      Check('zen mode', ZenHid and ZenBack and (FindCommand('view.zenMode').Shortcut = 'Shift+Alt+Z'),
+        BoolToStr(ZenHid, True) + ' ' + BoolToStr(ZenBack, True));
+      { IDE Insight: the options' pages listed (one opens its page), a kind left out, the one chosen last first }
+      var KeptInsight := Shell.Options;
+      var PageListed := False;
+      for var Entry in Shell.InsightEntries do
+        if (Entry.Kind = ikSetting) and (Entry.Value = 'page:16') then
+          PageListed := True;
+      Shell.Options.HiddenInsight := 'components';
+      var ComponentsLeft := False;
+      for var Entry in Shell.InsightEntries do
+        if Entry.Kind = ikComponent then
+          ComponentsLeft := True;
+      Shell.Options := KeptInsight;
+      Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.OptionsPageTitles) = 20),
+        BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
       { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
       Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
       Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);

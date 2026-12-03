@@ -62,6 +62,13 @@ send({'cmd': 'continue'})
 stop = wait('stopped')
 check(stop and stop.get('reason') == 'breakpoint' and stop.get('line') == 18 and stop.get('file', '').endswith('Debuggee.pas'),
       'debugger: stops at the breakpoint', stop)
+# the Threads window's Make Current: the stopped thread again, a thread that is not there refused
+send({'cmd': 'thread', 'id': (stop or {}).get('thread', 0)})
+current = wait('current')
+send({'cmd': 'thread', 'id': 1})
+refused = wait('error')
+check(current and current.get('thread') == (stop or {}).get('thread') and refused and 'no such thread' in refused.get('message', ''),
+      'debugger: a thread made the current one', [current, refused])
 send({'cmd': 'step'})
 into = wait('stopped')
 check(into and into.get('reason') == 'step' and into.get('line') in (9, 10, 11), 'debugger: step into the function', into)

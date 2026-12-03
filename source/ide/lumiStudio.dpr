@@ -985,6 +985,11 @@ type
     procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
     { a frame chosen: the Local Variables window shows its (Delphi) }
     procedure CallStackSelect(ASender: TObject; AIndex: Integer);
+    { a thread chosen while the program is stopped: the current one (Delphi's Threads window) - its call stack,
+      locals and watches }
+    procedure ThreadSelect(ASender: TObject; AIndex: Integer);
+    { the Threads window's lines: the current thread marked }
+    procedure MarkCurrentThread(AThread: Cardinal);
     function DebugRunning: Boolean;
     { an expression's value in the paused program ("" running; the error's text when it has none), waiting
       for the debugger's answer up to a second }
@@ -2077,6 +2082,7 @@ begin
   EventLog := TListBox.Create(Self);
   NewPanel('events', EventLog, BottomDock);
   ThreadList := TListBox.Create(Self);
+  ThreadList.OnSelect := ThreadSelect;
   NewPanel('threads', ThreadList, BottomDock);
   ModuleList := TListBox.Create(Self);
   NewPanel('modules', ModuleList, BottomDock);
@@ -19763,9 +19769,13 @@ begin
       Log(SRes(@SDebugExceptionIgnored, [LastExceptionClass]));
       DebugSend('{"cmd":"continue"}');
     end
+    else if Kind = 'current' then
+      MarkCurrentThread(Event.I['thread'])
     else if Kind = 'stopped' then
     begin
       DebugFrame := 0;
+      if Event.Contains('thread') then
+        MarkCurrentThread(Event.I['thread']);
       DebugPaused := True;
       if Event.S['reason'] = 'exception' then
         Log(SRes(@SDebugStoppedException))
@@ -19892,7 +19902,7 @@ begin
       var Line := Event.S['id'];
       var At := -1;
       for var Index := 0 to ThreadList.Items.Count - 1 do
-        if ThreadList.Items[Index].Caption.StartsWith(Line + ' ') or (ThreadList.Items[Index].Caption = Line) then
+        if Trim(ThreadList.Items[Index].Caption.Replace('*', '')) = Line then
           At := Index;
       if Event.S['state'] = 'exited' then
       begin
@@ -20820,6 +20830,33 @@ procedure TIdeShell.CallStackDblClick(ASender: TObject; AIndex: Integer);
 begin
   if (AIndex >= 0) and (AIndex <= High(CallStackPlaces)) and FileExists(CallStackPlaces[AIndex].FileName) then
     GoToPlace(CallStackPlaces[AIndex]);
+end;
+
+procedure TIdeShell.ThreadSelect(ASender: TObject; AIndex: Integer);
+begin
+  if not DebugPaused or (AIndex < 0) or (AIndex >= ThreadList.Items.Count) then
+    Exit;
+  { the line: its id, then '  *' on the current one }
+  var Id := StrToIntDef(Trim(ThreadList.Items[AIndex].Caption.Replace('*', '')), 0);
+  if Id = 0 then
+    Exit;
+  DebugFrame := 0;
+  DebugSend('{"cmd":"thread","id":' + IntToStr(Id) + '}');
+  DebugSend('{"cmd":"stack"}');
+  DebugSend('{"cmd":"locals"}');
+  RefreshWatches;
+end;
+
+procedure TIdeShell.MarkCurrentThread(AThread: Cardinal);
+begin
+  for var Index := 0 to ThreadList.Items.Count - 1 do
+  begin
+    var Id := Trim(ThreadList.Items[Index].Caption.Replace('*', ''));
+    var Wanted := if Id = IntToStr(AThread) then Id + '  *' else Id;
+    if ThreadList.Items[Index].Caption <> Wanted then
+      ThreadList.Items[Index].Caption := Wanted;
+  end;
+  ThreadList.Invalidate;
 end;
 
 procedure TIdeShell.CallStackSelect(ASender: TObject; AIndex: Integer);
@@ -23890,6 +23927,11 @@ begin
         end;
         { Delphi's call stack: the routine's whole name, then its file and line }
         var FirstFrame := if Shell.CallStack.Items.Count > 0 then Shell.CallStack.Items[0].Caption else '';
+        { Threads: the stopped one marked current (Delphi) }
+        var CurrentMarked := False;
+        for var ThreadIndex := 0 to Shell.ThreadList.Items.Count - 1 do
+          CurrentMarked := CurrentMarked or Shell.ThreadList.Items[ThreadIndex].Caption.EndsWith('*');
+        Check('debugger: the current thread marked', CurrentMarked, IntToStr(Shell.ThreadList.Items.Count));
         StackShown := not FirstFrame.StartsWith('$') and (Pos('.', FirstFrame) > 1) and (Pos('  ', FirstFrame) > 0) and
           FirstFrame.EndsWith(')');
         { the CPU window: registers (RIP among them), the code bytes, the stack }

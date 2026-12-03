@@ -1110,6 +1110,18 @@ begin
     begin
       if Stopped then EmitStack;
     end
+    else if Name = 'thread' then
+    begin
+      { another thread made the current one: the stack, the locals and the values are its }
+      var Wanted := Cardinal(Command.Get('id', Int64(0)));
+      if Stopped and Threads.ContainsKey(Wanted) then
+      begin
+        StopThread := Wanted;
+        Emit(TJSONObject.Create(['event', 'current', 'thread', Wanted]));
+      end
+      else
+        EmitError('no such thread ' + IntToStr(Wanted));
+    end
     else if Name = 'cpu' then
     begin
       if Stopped then EmitCpu;
@@ -1406,6 +1418,8 @@ begin
           if Event.CreateProcessInfo.hFile <> 0 then
             CloseHandle(Event.CreateProcessInfo.hFile);
           Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]));
+          { the main thread is in the Threads window too (its own create event does not come) }
+          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
           { breakpoints asked for before the start (none yet: they come while it waits at the system break) }
         end;
       CREATE_THREAD_DEBUG_EVENT:

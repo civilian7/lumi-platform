@@ -4136,9 +4136,22 @@ end;
 
 procedure TPageControl.MoveTab(AFromIndex, AToIndex: Integer);
 begin
-  if (AFromIndex = AToIndex) or
-     (AFromIndex < 0) or (AFromIndex >= FTabs.Count) or
+  if (AFromIndex < 0) or (AFromIndex >= FTabs.Count) or
      (AToIndex < 0) or (AToIndex >= FTabs.Count) then
+    Exit;
+
+  { 고정 탭은 왼쪽 — 드래그(스왑)와 같은 규칙: 비고정 탭은 고정 탭 앞으로, 고정 탭은 비고정 탭 뒤로 못 간다 }
+  var LPinnedCount := PinnedCount;
+  if FTabs[AFromIndex].Pinned then
+  begin
+    if AToIndex > LPinnedCount - 1 then
+      AToIndex := LPinnedCount - 1;
+  end
+  else
+  if AToIndex < LPinnedCount then
+    AToIndex := LPinnedCount;
+
+  if AFromIndex = AToIndex then
     Exit;
 
   FTabs.OwnsObjects := False;

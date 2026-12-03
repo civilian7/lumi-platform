@@ -383,6 +383,12 @@ resourcestring
   SLogBuildUnreadable = '빌드 결과를 읽지 못했습니다: %s';
   SLogLanguage = '언어: %s';
   STitleSearch = '명령 찾기';
+  SOptionsInspector = '오브젝트 인스펙터';
+  SOptionsInspectorInstances = '인스턴스 목록 보이기';
+  SOptionsInspectorStatusBar = '상태 표시줄 보이기';
+  SOptionsInspectorGridLines = '배경 격자 그리기';
+  SOptionsInspectorGutter = '거터 보이기';
+  SOptionsInspectorHints = '항목 힌트 보이기';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -461,7 +467,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..426] of TSCResStringItem = (
+  IdeStringItems: array[0..432] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -829,6 +835,12 @@ const
     (Res: @SLogBuildUnreadable; Name: 'SLogBuildUnreadable'),
     (Res: @SLogLanguage; Name: 'SLogLanguage'),
     (Res: @STitleSearch; Name: 'STitleSearch'),
+    (Res: @SOptionsInspector; Name: 'SOptionsInspector'),
+    (Res: @SOptionsInspectorInstances; Name: 'SOptionsInspectorInstances'),
+    (Res: @SOptionsInspectorStatusBar; Name: 'SOptionsInspectorStatusBar'),
+    (Res: @SOptionsInspectorGridLines; Name: 'SOptionsInspectorGridLines'),
+    (Res: @SOptionsInspectorGutter; Name: 'SOptionsInspectorGutter'),
+    (Res: @SOptionsInspectorHints; Name: 'SOptionsInspectorHints'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

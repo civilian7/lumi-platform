@@ -174,6 +174,7 @@ resourcestring
   SCmdProjectGroupAdd = '기존 프로젝트 추가(&X)...';
   SCmdProjectGroupOpen = '프로젝트 그룹 열기(&G)...';
   SCmdProjectGroupActivate = '활성화(&T)';
+  SCmdProjectDependencies = '종속성(&E)...';
   SCmdProjectCompile = '컴파일(&C)';
   SCmdProjectBuild = '빌드(&B)';
   SCmdProjectSyntaxCheck = '구문 검사(&S)';
@@ -263,7 +264,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..286] of TMenuEntry = (
+  MenuEntries: array[0..287] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -460,6 +461,7 @@ const
     (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.open'; Title: @SCmdProjectGroupOpen; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.activate'; Title: @SCmdProjectGroupActivate; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.dependencies'; Title: @SCmdProjectDependencies; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.compile'; Title: @SCmdProjectCompile; Shortcut: 'Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: 'project.build'; Title: @SCmdProjectBuild; Shortcut: 'Shift+F9'; IsMenu: False),
@@ -751,7 +753,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..231] of TSCResStringItem = (
+  IdeMenuItems: array[0..232] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -912,6 +914,7 @@ const
     (Res: @SCmdProjectGroupAdd; Name: 'SCmdProjectGroupAdd'),
     (Res: @SCmdProjectGroupOpen; Name: 'SCmdProjectGroupOpen'),
     (Res: @SCmdProjectGroupActivate; Name: 'SCmdProjectGroupActivate'),
+    (Res: @SCmdProjectDependencies; Name: 'SCmdProjectDependencies'),
     (Res: @SCmdProjectCompile; Name: 'SCmdProjectCompile'),
     (Res: @SCmdProjectBuild; Name: 'SCmdProjectBuild'),
     (Res: @SCmdProjectSyntaxCheck; Name: 'SCmdProjectSyntaxCheck'),

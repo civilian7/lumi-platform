@@ -210,6 +210,7 @@ project|프로젝트(&P)|&Project|
   project.group.add|기존 프로젝트 추가(&X)...|Add E&xisting Project...|
   project.group.open|프로젝트 그룹 열기(&G)...|Open Project &Group...|
   project.group.activate|활성화(&T)|Ac&tivate|
+  project.dependencies|종속성(&E)...|D&ependencies...|
   -
   project.compile|컴파일(&C)|&Compile|Ctrl+F9
   project.build|빌드(&B)|&Build|Shift+F9

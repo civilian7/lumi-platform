@@ -113,6 +113,8 @@ type
     { Tools > Options > Code Insight: the completion's delay after a dot (ms), the parameter hint after ( and , }
     CompletionDelay: Integer;
     AutoParameterHints: Boolean;
+    { Tools > Options > Object Inspector (Delphi's): the instance list, the status bar, the grid, the gutter, hints }
+    InspectorInstances, InspectorStatusBar, InspectorGridLines, InspectorGutter, InspectorHints: Boolean;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -378,6 +380,12 @@ type
     FDiagnostics: TArray<TDiagnostic>;
     procedure TreeNodeDblClick(ANode: TTreeNode);
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
+    function DependenciesOf(const AProject: string): TArray<string>;
+    { the projects with what they need before them, each once (a cycle broken where it closes) }
+    function BuildOrder(const AProjects: TArray<string>): TArray<string>;
+    procedure ProjectDependenciesDialog;
+    { the active project after the ones it needs (Compile, Build) }
+    procedure BuildWithDependencies;
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     { a focused text box's own editing keys, before the menu bar takes them for its items }
     procedure ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
@@ -1474,6 +1482,8 @@ type
     EditorsStickyScroll: Boolean;
     { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
     GroupFile: string;
+    { Delphi's Project Dependencies: project TAB a project it needs, built before it (the group file's) }
+    GroupDependencies: TArray<string>;
     GroupProjects: TArray<string>;
     { where the component templates are kept (one <name>.form each): the IDE's settings folder }
     TemplatesFolder: string;
@@ -2432,7 +2442,7 @@ begin
         end;
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
-  { Tools > Options at a page (0 Form Designer .. 8 Code Insight, the tree's order) }
+  { Tools > Options at a page (0 Form Designer .. 9 Object Inspector, the tree's order) }
   RegisterCommand('ide.optionsPage', function: string begin Result := SRes(@SCmdToolsOptions); end,
     procedure(ACall: TCommandCall) begin OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
     '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
@@ -3180,14 +3190,15 @@ begin
   else if AId = 'project.information' then Result := procedure begin ProjectInformationDialog; end
   else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
   else if (AId = 'project.compile') or (AId = 'project.build') then
-    Result := procedure begin SaveAll; BuildProject; end
+    Result := procedure begin BuildWithDependencies; end
+  else if AId = 'project.dependencies' then Result := procedure begin ProjectDependenciesDialog; end
   { every project of the group in turn (no group: the one), stopping at the first that fails; the active one again }
   else if (AId = 'project.compileAll') or (AId = 'project.buildAll') then
     Result := procedure
       begin
         SaveAll;
         var Active := FFolder;
-        var Projects := if Length(GroupProjects) > 0 then GroupProjects else [FFolder];
+        var Projects := if Length(GroupProjects) > 0 then BuildOrder(GroupProjects) else [FFolder];
         for var Project in Projects do
         begin
           FFolder := Project;
@@ -6222,6 +6233,8 @@ begin
     Exit;
   end;
   WelcomeTab := Tabs.AddTab(SRes(@SWelcomeTab));
+  { the workspace's first tab, kept there (pinned: no other tab goes before it, no close button) }
+  Tabs.PinTab(Tabs.IndexOfTab(WelcomeTab), True);
   Welcome := TIdeWelcomePage.Create(Self);
   Welcome.Parent := WelcomeTab;
   Welcome.Align := alClient;
@@ -6309,6 +6322,14 @@ begin
     var List := Doc.A['projects'];
     for var Project in GroupProjects do
       List.Add(ExtractRelativePath(ExtractFilePath(GroupFile), IncludeTrailingPathDelimiter(Project)).TrimRight(['\']));
+    if Length(GroupDependencies) > 0 then
+    begin
+      var Needs := Doc.O['dependencies'];
+      for var Pair in GroupDependencies do
+        Needs.A[ExtractRelativePath(ExtractFilePath(GroupFile), IncludeTrailingPathDelimiter(Copy(Pair, 1,
+          Pos(#9, Pair) - 1))).TrimRight(['\'])].Add(ExtractRelativePath(ExtractFilePath(GroupFile),
+          IncludeTrailingPathDelimiter(Copy(Pair, Pos(#9, Pair) + 1, MaxInt))).TrimRight(['\']));
+    end;
     TFile.WriteAllText(GroupFile, Doc.ToJSON(False), TEncoding.UTF8);
   finally
     Doc.Free;
@@ -6327,6 +6348,20 @@ begin
     for var Index := 0 to List.Count - 1 do
       GroupProjects := GroupProjects + [ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ExtractFilePath(AGroupFile),
         List.S[Index])))];
+    GroupDependencies := nil;
+    if Doc.Contains('dependencies') then
+    begin
+      var Needs := Doc.O['dependencies'];
+      for var NameIndex := 0 to Needs.Count - 1 do
+      begin
+        var Project := ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ExtractFilePath(AGroupFile),
+          Needs.Names[NameIndex])));
+        var Items := Needs.A[Needs.Names[NameIndex]];
+        for var ItemIndex := 0 to Items.Count - 1 do
+          GroupDependencies := GroupDependencies + [Project + #9 + ExcludeTrailingPathDelimiter(ExpandFileName(
+            TPath.Combine(ExtractFilePath(AGroupFile), Items.S[ItemIndex])))];
+      end;
+    end;
   finally
     Doc.Free;
   end;
@@ -6335,6 +6370,97 @@ begin
     OpenFolder(GroupProjects[0])
   else
     FillProjectTree;
+end;
+
+function TIdeShell.DependenciesOf(const AProject: string): TArray<string>;
+begin
+  Result := nil;
+  for var Pair in GroupDependencies do
+    if SameText(Copy(Pair, 1, Pos(#9, Pair) - 1), AProject) then
+      Result := Result + [Copy(Pair, Pos(#9, Pair) + 1, MaxInt)];
+end;
+
+function TIdeShell.BuildOrder(const AProjects: TArray<string>): TArray<string>;
+begin
+  var Order: TArray<string> := nil;
+  var Visiting: TArray<string> := nil;
+  var Listed := function(const AList: TArray<string>; const AProject: string): Boolean
+    begin
+      Result := False;
+      for var Item in AList do
+        if SameText(Item, AProject) then
+          Exit(True);
+    end;
+  var Visit: TProc<string>;
+  Visit := procedure(AProject: string)
+    begin
+      if Listed(Order, AProject) or Listed(Visiting, AProject) then
+        Exit;
+      Visiting := Visiting + [AProject];
+      for var Needed in DependenciesOf(AProject) do
+        Visit(Needed);
+      Order := Order + [AProject];
+    end;
+  for var Project in AProjects do
+    Visit(Project);
+  Result := Order;
+end;
+
+procedure TIdeShell.BuildWithDependencies;
+begin
+  SaveAll;
+  var Active := FFolder;
+  try
+    for var Project in BuildOrder([FFolder]) do
+    begin
+      FFolder := Project;
+      BuildProject;
+      if not LastBuildOk then
+        Break;
+    end;
+  finally
+    FFolder := Active;
+  end;
+end;
+
+procedure TIdeShell.ProjectDependenciesDialog;
+begin
+  { the group's other projects, checked: the active one needs it }
+  if (GroupFile = '') or (FFolder = '') then
+    Exit;
+  var Others: TArray<string> := nil;
+  for var Project in GroupProjects do
+    if not SameText(Project, FFolder) then
+      Others := Others + [Project];
+  var Needed := DependenciesOf(FFolder);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectDependencies)) + ' - ' + ExtractFileName(FFolder), 480, 340);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Index := 0 to High(Others) do
+    begin
+      Boxes.Items.Add(ExtractFileName(Others[Index]));
+      for var Item in Needed do
+        if SameText(Item, Others[Index]) then
+          Boxes.Items[Index].Checked := True;
+    end;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Kept: TArray<string> := nil;
+    for var Pair in GroupDependencies do
+      if not SameText(Copy(Pair, 1, Pos(#9, Pair) - 1), FFolder) then
+        Kept := Kept + [Pair];
+    for var Index := 0 to High(Others) do
+      if Boxes.Items[Index].Checked then
+        Kept := Kept + [FFolder + #9 + Others[Index]];
+    GroupDependencies := Kept;
+    SaveGroup;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 function TIdeShell.AddProjectToGroup(const AFolder: string): Boolean;
@@ -6445,6 +6571,9 @@ begin
   Result.ShowBuildProgress := True;
   Result.CompletionDelay := 300;
   Result.AutoParameterHints := True;
+  Result.InspectorInstances := True;
+  Result.InspectorGridLines := True;
+  Result.InspectorGutter := True;
   Result.FadeUnused := True;
   Result.Inspections := True;
   Result.DisabledInspections := '';
@@ -6466,7 +6595,9 @@ begin
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
-    EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints]);
+    EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
+    'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
+    InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6547,6 +6678,16 @@ begin
       Result.CompletionDelay := EnsureRange(Doc.I['completionDelay'], 0, 5000);
     if Doc.Contains('autoParameterHints') then
       Result.AutoParameterHints := Doc.B['autoParameterHints'];
+    if Doc.Contains('inspectorInstances') then
+      Result.InspectorInstances := Doc.B['inspectorInstances'];
+    if Doc.Contains('inspectorStatusBar') then
+      Result.InspectorStatusBar := Doc.B['inspectorStatusBar'];
+    if Doc.Contains('inspectorGridLines') then
+      Result.InspectorGridLines := Doc.B['inspectorGridLines'];
+    if Doc.Contains('inspectorGutter') then
+      Result.InspectorGutter := Doc.B['inspectorGutter'];
+    if Doc.Contains('inspectorHints') then
+      Result.InspectorHints := Doc.B['inspectorHints'];
     if Doc.Contains('fadeUnused') then
       Result.FadeUnused := Doc.B['fadeUnused'];
     if Doc.Contains('inspections') then
@@ -8531,6 +8672,12 @@ end;
 procedure TIdeShell.ApplyOptions;
 begin
   ApplyDockOptions;
+  { the Object Inspector's look (Tools > Options > Object Inspector) }
+  Instances.Visible := Options.InspectorInstances;
+  Inspector.ShowStatusBar := Options.InspectorStatusBar;
+  Inspector.ShowGridLines := Options.InspectorGridLines;
+  Inspector.ShowGutter := Options.InspectorGutter;
+  Inspector.ShowItemHint := Options.InspectorHints;
   { the IDE's font: the panels' (the file tree's as it started) }
   if DefaultUIFont = '' then
   begin
@@ -8777,7 +8924,7 @@ begin
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
-      SRes(@SOptionsCodeInsight)];
+      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9030,6 +9177,21 @@ begin
     HintsBox.Caption := SRes(@SOptionsAutoParameterHints);
     HintsBox.Checked := Options.AutoParameterHints;
     HintsBox.SetBounds(16, 80, 300, 24);
+    { Object Inspector }
+    var InspectorBoxes: TArray<TSCCheckBox> := nil;
+    var InspectorTitles := [SRes(@SOptionsInspectorInstances), SRes(@SOptionsInspectorStatusBar),
+      SRes(@SOptionsInspectorGridLines), SRes(@SOptionsInspectorGutter), SRes(@SOptionsInspectorHints)];
+    var InspectorValues := [Options.InspectorInstances, Options.InspectorStatusBar, Options.InspectorGridLines,
+      Options.InspectorGutter, Options.InspectorHints];
+    for var BoxIndex := 0 to High(InspectorTitles) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[9];
+      Box.Caption := InspectorTitles[BoxIndex];
+      Box.Checked := InspectorValues[BoxIndex];
+      Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
+      InspectorBoxes := InspectorBoxes + [Box];
+    end;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9040,6 +9202,11 @@ begin
       Exit;
     Options.NotifyExceptions := NotifyBox.Checked;
     Options.ShowBuildProgress := ProgressBox.Checked;
+    Options.InspectorInstances := InspectorBoxes[0].Checked;
+    Options.InspectorStatusBar := InspectorBoxes[1].Checked;
+    Options.InspectorGridLines := InspectorBoxes[2].Checked;
+    Options.InspectorGutter := InspectorBoxes[3].Checked;
+    Options.InspectorHints := InspectorBoxes[4].Checked;
     Options.CloseOnSuccess := CloseBox.Checked;
     Options.EnvironmentOverrides := string.Join(#10, OverridesBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty));
     Options.CompletionDelay := Round(DelayBox.Value);
@@ -12552,6 +12719,8 @@ begin
     Inspector.Component := nil;
   if Page = WelcomeTab then
   begin
+    { File > Close: a pinned tab does not close }
+    Tabs.PinTab(Tabs.TabIndex, False);
     WelcomeTab := nil;
     Welcome := nil;
   end;
@@ -21326,6 +21495,13 @@ begin
         for var Link in Shell.Welcome.Items do
           if Link.CommandId <> '' then
             WelcomeLinks := WelcomeLinks + Link.CommandId + ' ';
+      { the welcome page the first tab, before a tab opened after it and one dragged to the front }
+      var Later := Shell.Tabs.AddTab('later');
+      Shell.Tabs.MoveTab(Shell.Tabs.IndexOfTab(Later), 0);
+      var WelcomeFirst := Shell.Tabs.Pages[0] = Shell.WelcomeTab;
+      Shell.Tabs.CloseTab(Shell.Tabs.IndexOfTab(Later));
+      Shell.Tabs.ActivePage := Shell.WelcomeTab;
+      Check('welcome page first', WelcomeFirst and Shell.WelcomeTab.Pinned, Shell.Tabs.Pages[0].Caption);
       Check('welcome page', Assigned(Shell.WelcomeTab) and (Shell.Tabs.ActivePage = Shell.WelcomeTab) and
         (Pos('file.new.form', WelcomeLinks) > 0) and (Pos('file.openProject', WelcomeLinks) > 0) and
         (Shell.Welcome.Title = 'lumiStudio'), WelcomeLinks);
@@ -22408,9 +22584,26 @@ begin
       PageOptions.AutoParameterHints := False;
       PageOptions.EnvironmentOverrides := 'A=1' + #10 + 'B=2';
       var PageBack := TIdeOptions.FromJson(PageOptions.ToJson);
+      var KeptInspectorOptions := Shell.Options;
+      Shell.Options.InspectorInstances := False;
+      Shell.Options.InspectorStatusBar := True;
+      Shell.Options.InspectorGridLines := False;
+      Shell.ApplyOptions;
+      var InspectorLook := not Shell.Instances.Visible and Shell.Inspector.ShowStatusBar and not Shell.Inspector.ShowGridLines;
+      Shell.Options := KeptInspectorOptions;
+      Shell.ApplyOptions;
+      InspectorLook := InspectorLook and Shell.Instances.Visible and not Shell.Inspector.ShowStatusBar;
+      Check('options page: object inspector', InspectorLook, BoolToStr(InspectorLook, True));
       Check('options pages: compiling, environment, code insight', (DuringRun = '42|a=b') and (AfterRun = '') and
         not PageBack.ShowBuildProgress and (PageBack.CompletionDelay = 750) and not PageBack.AutoParameterHints and
         (PageBack.EnvironmentOverrides = 'A=1' + #10 + 'B=2'), Format('during %s, after "%s"', [DuringRun, AfterRun]));
+      { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
+      var KeptDependencies := Shell.GroupDependencies;
+      Shell.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',
+        'C:\g\core' + #9 + 'C:\g\app'];
+      var Ordered := string.Join(',', Shell.BuildOrder(['C:\g\tool', 'C:\g\app', 'C:\g\lib']));
+      Shell.GroupDependencies := KeptDependencies;
+      Check('project dependencies: build order', Ordered = 'C:\g\tool,C:\g\core,C:\g\lib,C:\g\app', Ordered);
       { Project > Clear Unit Cache / Clean (Delphi 13.2's): the units' folder, then the whole build output; nothing
         else of the project }
       var ProjectOut := TPath.Combine(ExtractFilePath(MainFile), 'out');

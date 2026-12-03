@@ -1,0 +1,4029 @@
+﻿unit IdeSelfTest;
+
+{ lumiStudio's self-check: lumiStudio <bitmap>.bmp goes through the IDE unattended, writes each check to
+  <bitmap>.txt and paints the window into the bitmap (tests\sc\run_pilots.ps1) - moved out of lumiStudio.dpr }
+
+interface
+
+uses
+  IdeShell;
+
+{ the checks on the built IDE; the program ends with 1 when one failed }
+procedure RunSelfTest(AShell: TIdeShell);
+
+implementation
+
+uses
+  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
+  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
+
+type
+  { the self-check reaches protected parts (a class of this program's: the access a unit's own has) }
+  TSplitterAccess = class(TDockSplitter);
+  TInspectorAccess = class(TSCObjectInspector);
+
+var
+  Shell: TIdeShell;
+  Failures: Integer = 0;
+
+procedure Check(const AStep: string; AOk: Boolean; const ADetail: string);
+begin
+  var Report := TStringList.Create;
+  try
+    if FileExists(ParamStr(1) + '.txt') then
+      Report.LoadFromFile(ParamStr(1) + '.txt', TEncoding.UTF8);
+    Report.Add((if AOk then 'ok   ' else 'FAIL ') + AStep + ': ' + ADetail);
+    Report.SaveToFile(ParamStr(1) + '.txt', TEncoding.UTF8);
+  finally
+    Report.Free;
+  end;
+  if not AOk then
+    Inc(Failures);
+end;
+
+procedure Pump;
+begin
+  for var Round := 1 to 3 do
+    Application.ProcessMessages;
+end;
+
+procedure TypeKeys(const AText: string);
+begin
+  for var Ch in AText do
+  begin
+    SendMessage(Shell.Handle, WM_KEYDOWN, Ord(UpCase(Ch)), 1);
+    SendMessage(Shell.Handle, WM_CHAR, WPARAM(Ord(Ch)), 1);
+  end;
+end;
+
+procedure RunSelfTest(AShell: TIdeShell);
+begin
+  Shell := AShell;
+  { a test run: nothing of the user's is read or written (options, recent projects, the session), no window
+    waits for them, the mouse and keys stay theirs }
+  UI.Forms.Application.Unattended := True;
+  Shell.Options := TIdeOptions.Defaults;
+  { what the run makes (a project it builds, scratch folders) goes beside its result file: the test
+    runner's folder in the project's out, not the system's temporary folder }
+  var RunDir := ExtractFilePath(ExpandFileName(ParamStr(1)));
+  var Project := TPath.Combine(RunDir, 'sc-ide-' + IntToStr(GetTickCount64));
+  ForceDirectories(Project);
+  var MainFile := TPath.Combine(Project, 'Hello.pas');
+  TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), '{ "main": "Hello.pas", "paths": ["."] }');
+  TFile.WriteAllText(MainFile, 'program Hello;' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
+    '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+  try
+    Shell.Show;
+    Pump;
+    Shell.OpenFolder(Project);
+    Pump;
+    var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
+    { nothing listed: Hello.pas is the program (Project > View Source), lumi.json the project itself }
+    Check('project', Root.Children.Count = 0, 'files=' + IntToStr(Root.Children.Count));
+
+    { the program: Project > View Source (Delphi's; it is not in the tree) }
+    ExecuteCommand('project.viewSource');
+    Pump;
+    var Editor := Shell.ActiveEditor;
+    Check('open', Assigned(Editor) and (Editor.Lines.Count >= 5),
+      if Assigned(Editor) then 'lines=' + IntToStr(Editor.Lines.Count) else 'no editor');
+    ExecuteCommand('project.viewSource');
+    Pump;
+    Check('one tab', Shell.Tabs.PageCount = 1, 'tabs=' + IntToStr(Shell.Tabs.PageCount));
+
+    { typed as the keyboard sends it, then Ctrl+S }
+    Editor.SetFocus;
+    Pump;
+    TypeKeys('// 수정 ');
+    { Ctrl+S: the shell's key handler with Ctrl down (a real Ctrl press would
+      mix with the user's keyboard) }
+    var SaveKey: Word := Ord('S');
+    Shell.ShellKeyDown(Shell, SaveKey, [ssCtrl]);
+    Pump;
+    var OnDisk := TFile.ReadAllText(MainFile, TEncoding.UTF8);
+    Check('save', OnDisk.StartsWith('// 수정 program Hello;'), 'file starts "' + Copy(OnDisk, 1, 24) + '"');
+
+    { F9: Greeting is not declared - the build fails with it on line 4 }
+    var BuildKey: Word := VK_F9;
+    Shell.ShellKeyDown(Shell, BuildKey, []);
+    Pump;
+    Check('build fails', not Shell.LastBuildOk and (Shell.Errors.Items.Count > 0) and
+      (Pos('Greeting', Shell.Errors.Items[0].Caption) > 0),
+      if Shell.Errors.Items.Count > 0 then 'first="' + Shell.Errors.Items[0].Caption + '"' else 'no diagnostics');
+
+    { the double click on the error: the caret goes to its line }
+    Shell.ErrorDblClick(Shell.Errors, 0);
+    Pump;
+    Check('go to error', Editor.TextPosition.Line = 3, 'caret line ' + IntToStr(Editor.TextPosition.Line + 1));
+    Check('error list counts', (Shell.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.ErrorsTitle) = 1), Shell.ErrorsTitle);
+
+    { the fix, saved, and the build passes }
+    Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'uses' + sLineBreak + '  SysUtils, Classes;' + sLineBreak +
+      sLineBreak + 'type' + sLineBreak +
+      '  TPair = record Left, Right: Integer; end;' + sLineBreak + sLineBreak + 'const' + sLineBreak +
+      '  Greeting = ''안녕하세요'';' + sLineBreak + sLineBreak + 'var' + sLineBreak +
+      '  Pair: TPair = (Left: 1; Right: 2);' + sLineBreak + '  Lines: TStringList;' + sLineBreak + sLineBreak +
+      'begin' + sLineBreak + '  Pair.Left := Pair.Left + 1;' + sLineBreak + '  Lines := TStringList.Create;' +
+      sLineBreak + '  Lines.Add(''alpha'');' + sLineBreak + '  Lines.Add(''it''''s'');' + sLineBreak +
+      '  try raise EAbort.Create(''ignored''); except ExitCode := 0; end;' + sLineBreak +
+      '  WriteLn(Greeting);' + sLineBreak + '  Lines.Free;' + sLineBreak + 'end.' + sLineBreak;
+    Shell.SaveActive;
+    Shell.BuildProject;
+    Pump;
+    Check('build passes', Shell.LastBuildOk and (Length(Shell.FDiagnostics) = 0),
+      Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Length(Shell.FDiagnostics)]));
+    Check('inspector', Shell.Inspector.Component = nil, 'a unit''s code: nothing inspected (Delphi''s)');
+
+    { both first languages: the titles follow a change at once }
+    Shell.SetLanguage('ko');
+    Pump;
+    { the right dock's split between the projects and the palette: a press reaches it, a drag moves it }
+    var Splitter := FindDockSplitter(Shell.RightDock);
+    var SplitHit := '';
+    var PaletteBefore := Shell.Palette.Height;
+    var PaletteAfter := PaletteBefore;
+    if Assigned(Splitter) then
+    begin
+      var SplitX, SplitY: Single;
+      UI.Controls.TControl(Splitter).WindowOrigin(SplitX, SplitY);
+      var Hit := UI.Controls.TControl(Shell).ControlAt(SplitX + Splitter.Width / 2, SplitY + Splitter.Height / 2);
+      SplitHit := if Assigned(Hit) then Hit.ClassName else 'nil';
+      TSplitterAccess(Splitter).DoSplitDrag(-40);
+      Application.ProcessMessages;
+      PaletteAfter := Shell.Palette.Height;
+    end;
+    Check('dock split', Assigned(Splitter) and (SplitHit = 'TDockSplitter') and (PaletteAfter <> PaletteBefore),
+      Format('splitter=%s hit=%s palette %d -> %d', [BoolToStr(Assigned(Splitter), True), SplitHit, PaletteBefore, PaletteAfter]));
+    { the tool palette: pages, a filter (prefix matches first, a mask), a folded page }
+    var PaletteAll := string.Join(',', Shell.Palette.VisibleNames);
+    Shell.Palette.Filter := 'ed';
+    var PaletteFiltered := string.Join(',', Shell.Palette.VisibleNames);
+    Shell.Palette.Filter := '*box';
+    var PaletteMasked := string.Join(',', Shell.Palette.VisibleNames);
+    Shell.Palette.Filter := '';
+    Shell.Palette.FoldPage('Standard', True);
+    var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
+    Shell.Palette.FoldPage('Standard', False);
+    Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TButton') and (Pos('<path', FormClassIcon(UI.StdCtrls.TButton)) > 0) and
+      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TGroupBox') and
+      not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
+      PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
+    { the list dialogs' filter: part of the name, or a mask }
+    var Probe := TListChoice.Create;
+    Probe.Dialog := Vcl.Forms.TForm.CreateNew(nil);
+    try
+      Probe.Filter := TSCEdit.Create(Probe.Dialog);
+      Probe.Filter.Parent := Probe.Dialog;
+      Probe.List := TListBox.Create(Probe.Dialog);
+      Probe.List.Parent := Probe.Dialog;
+      Probe.Names := ['p\Form1.pas', 'p\Unit2.pas', 'p\Main.pas'];
+      Probe.Filter.Text := 'form';
+      Probe.Refill;
+      var ByPart := Probe.List.Items.Count;
+      Probe.Filter.Text := 'u*';
+      Probe.Refill;
+      Check('list filter', (ByPart = 1) and (Probe.List.Items.Count = 1) and (Probe.Shown[0] = 1),
+        Format('%d %d', [ByPart, Probe.List.Items.Count]));
+    finally
+      Probe.Dialog.Free;
+      Probe.Free;
+    end;
+    { the welcome page: its tab in front, links that are the File menu's commands }
+    ExecuteCommand('view.welcomePage');
+    var TabsBeforeClose := Shell.Tabs.PageCount;
+    var CloseAllowed := True;
+    Shell.TabBeforeClose(Shell.Tabs, Shell.Tabs.TabIndex, CloseAllowed);
+    Check('tab close button', (Shell.Tabs.PageCount = TabsBeforeClose - 1) and not CloseAllowed and (Shell.WelcomeTab = nil),
+      Format('%d -> %d', [TabsBeforeClose, Shell.Tabs.PageCount]));
+    ExecuteCommand('view.welcomePage');
+    var WelcomeLinks := '';
+    if Assigned(Shell.Welcome) then
+      for var Link in Shell.Welcome.Items do
+        if Link.CommandId <> '' then
+          WelcomeLinks := WelcomeLinks + Link.CommandId + ' ';
+    { the welcome page the first tab, before a tab opened after it and one dragged to the front }
+    var Later := Shell.Tabs.AddTab('later');
+    Shell.Tabs.MoveTab(Shell.Tabs.IndexOfTab(Later), 0);
+    var WelcomeFirst := Shell.Tabs.Pages[0] = Shell.WelcomeTab;
+    Shell.Tabs.CloseTab(Shell.Tabs.IndexOfTab(Later));
+    Shell.Tabs.ActivePage := Shell.WelcomeTab;
+    Check('welcome page first', WelcomeFirst and Shell.WelcomeTab.Pinned, Shell.Tabs.Pages[0].Caption);
+    Check('welcome page', Assigned(Shell.WelcomeTab) and (Shell.Tabs.ActivePage = Shell.WelcomeTab) and
+      (Pos('file.new.form', WelcomeLinks) > 0) and (Pos('file.openProject', WelcomeLinks) > 0) and
+      (Shell.Welcome.Title = 'lumiStudio'), WelcomeLinks);
+    ExecuteCommand('file.close');
+    Check('korean', (Shell.Panels[0].Title = '프로젝트') and (Pos('언어: ko', Shell.Output.Text) > 0),
+      'project panel="' + Shell.Panels[0].Title + '"');
+    Shell.SetLanguage('en');
+    Pump;
+    Check('english', (Shell.Panels[0].Title = 'Project') and (Shell.Panels[3].Title = 'Error List') and
+      (Pos('Language: en', Shell.Output.Text) > 0), 'project panel="' + Shell.Panels[0].Title + '"');
+    Shell.BuildProject;
+    Check('english sc text', SRes(@SInspectorHeaderPropText) = 'Name', 'inspector header="' + SRes(@SInspectorHeaderPropText) + '"');
+    Check('english log', Pos('Build succeeded', Shell.Output.Text) > 0, 'last="' +
+      Trim(Copy(Shell.Output.Text, Length(Shell.Output.Text) - 40, 41)) + '"');
+    { the menu and the tool bar, in English now; the language menu turns it back }
+    Check('menu', (Shell.Menu.Items.Count = 11) and (Shell.Menu.Items[0].Caption = '&File') and
+      (Shell.Menu.Items[10].Caption = '&Help') and (FindCommand('file.save').Shortcut = 'Ctrl+S'),
+      'menus=' + IntToStr(Shell.Menu.Items.Count) + ' first="' + Shell.Menu.Items[0].Caption + '"');
+    { a menu opens inside the IDE window (its overlay layer, as GPUI): no window of its own, the activation
+      does not move (the frame flickered between menus) }
+    var MenuInside := False;
+    var MenuOpened := False;
+    UI.Forms.Queue(procedure
+      begin
+        MenuOpened := HasActivePopup;
+        MenuInside := ActivePopupsShownInside;
+        { the picture of it, beside the result (menu.bmp) }
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'menu.bmp');
+        CloseAllBarPopups;
+      end);
+    Shell.Menu.DropDown(0);
+    Pump;
+    { a menu has a window of its own (Windows' menus' behaviour, SC's; GMenusInsideWindow keeps the overlay
+      way off) - the frame's flicker is the WM_NCACTIVATE guard's }
+    Check('menu opens', MenuOpened and not MenuInside and not HasActivePopup,
+      'opened=' + BoolToStr(MenuOpened, True) + ' inside=' + BoolToStr(MenuInside, True));
+    { a small dialog inside the IDE window (a dimmed window behind it, no window of its own), Esc cancels it and
+      Enter takes its default button; a large one gets a window of its own (out: dialog.bmp) }
+    var DialogInside := False;
+    UI.Forms.Queue(procedure
+      begin
+        DialogInside := Assigned(UI.Controls.TWinControl(Shell).ModalScope);
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dialog.bmp');
+        SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+      end);
+    var DialogAnswer := 'typed';
+    var Cancelled := not SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
+    var EnterFocus := '';
+    UI.Forms.Queue(procedure
+      begin
+        var FocusedNow := UI.Controls.TWinControl(Shell).FocusedControl;
+        if Assigned(FocusedNow) then
+          EnterFocus := FocusedNow.ClassName + ' ' + FocusedNow.Name;
+        SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 0);
+      end);
+    var Accepted := SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
+    var LargeDialog := Shell.ModalDialog('Large', 620, 420);
+    var SmallDialog := Shell.ModalDialog('Small', 260, 150);
+    var LargeInWindow := not Assigned(LargeDialog.ModalHost);
+    var SmallInside := Assigned(SmallDialog.ModalHost);
+    LargeDialog.Free;
+    SmallDialog.Free;
+    Check('small dialog inside the window', DialogInside and Cancelled and Accepted and LargeInWindow and SmallInside and
+      not Assigned(UI.Controls.TWinControl(Shell).ModalScope),
+      Format('inside=%s esc=%s enter=%s large in a window=%s small inside=%s', [BoolToStr(DialogInside, True),
+        BoolToStr(Cancelled, True), BoolToStr(Accepted, True), BoolToStr(LargeInWindow, True), BoolToStr(SmallInside, True)]) +
+        ' focus at enter: ' + EnterFocus);
+    { a hint inside the IDE window: on its overlay layer, no window of its own (out: hint.bmp) }
+    var HintWindow := TSCHintWindow.Create(nil);
+    try
+      var HintArea := HintWindow.CalcHintRect(300, 'Hint inside the window', nil);
+      var HintAt := UI.Controls.TControl(Shell).PixelsToScreen(Point(400, 300));
+      HintArea.Offset(HintAt.X, HintAt.Y);
+      HintWindow.ActivateHint(HintArea, 'Hint inside the window');
+      Pump;
+      var HintInside := UI.Controls.TWinControl(Shell).IsOverlay(HintWindow);
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'hint.bmp');
+      HintWindow.ReleaseHandle;
+      Pump;
+      Check('hint inside the window', HintInside and not UI.Controls.TWinControl(Shell).IsOverlay(HintWindow),
+        'inside=' + BoolToStr(HintInside, True));
+    finally
+      HintWindow.Free;
+    end;
+    Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
+    Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
+      IntToStr(Length(CommandIds)) + ' commands');
+    { Tools > Language > Korean: the Tools menu's first submenu (its items may move; the menu is made again
+      on a language change, found again after) }
+    var LanguageMenu := function: TSCMenuItem
+      begin
+        Result := Shell.Menu.Items[8].Items[0];
+        for var ToolIndex := Shell.Menu.Items[8].Items.Count - 1 downto 0 do
+          if Shell.Menu.Items[8].Items[ToolIndex].Items.Count > 0 then
+            Result := Shell.Menu.Items[8].Items[ToolIndex];
+      end;
+    var KoreanItem := LanguageMenu().Items[0];
+    KoreanItem.ClickHandler()(KoreanItem);
+    Pump;
+    Check('language menu', (Shell.Menu.Items[0].Caption = '파일(&F)') and (Shell.Panels[0].Title = '프로젝트') and
+      LanguageMenu().Items[0].Checked, 'first menu="' + Shell.Menu.Items[0].Caption + '"');
+
+    { a form file opens in the designer (its base form from the folder); the
+      inspector follows the selection; a move saved is one line of the file }
+    var FormFolder := ExtractFilePath(MainFile);
+    TFile.WriteAllText(FormFolder + 'Base.form', 'format 1' + #10#10 + 'form Base: TBaseForm {' + #10 +
+      '  Caption = "기준"' + #10 + '  OkButton: TButton {' + #10 + '    Bounds = (300, 180, 96, 32)' + #10 +
+      '    Caption = "확인"' + #10 + '  }' + #10 + '}' + #10, TEncoding.UTF8);
+    var MainFormText := 'format 1' + #10#10 + 'form Main: TMainForm extends TBaseForm {' + #10 +
+      '  NameEdit: TEdit {' + #10 + '    Bounds = (16, 48, 200, 28)' + #10 + '  }' + #10 + '}' + #10;
+    TFile.WriteAllText(FormFolder + 'Main.form', MainFormText, TEncoding.UTF8);
+    Shell.OpenFile(FormFolder + 'Main.form');
+    Pump;
+    var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
+    { the picture of the design (out: design.bmp) }
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
+    { View > Desktops: a saved one is listed (in the menu too) and deleted }
+    var DeskName := 'selftest-' + IntToStr(GetTickCount64);
+    ForceDirectories(Shell.DesktopFolder);
+    TFile.WriteAllText(Shell.DesktopFolder + DeskName + '.json', Shell.DesktopText, TEncoding.UTF8);
+    Shell.BuildMenu;
+    var DeskListed := IsListed(DeskName, Shell.SavedDesktops) and not IsListed('Last', Shell.SavedDesktops);
+    var DeskInMenu := False;
+    for var MenuIndex := 0 to Shell.Menu.Items.Count - 1 do
+      for var ItemIndex := 0 to Shell.Menu.Items[MenuIndex].Items.Count - 1 do
+        if PlainCaption(Shell.Menu.Items[MenuIndex].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdViewDesktops)) then
+          for var SubIndex := 0 to Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items.Count - 1 do
+            if Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items[SubIndex].Caption = DeskName then
+              DeskInMenu := True;
+    Shell.DeleteDesktop(DeskName);
+    Shell.BuildMenu;
+    Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.SavedDesktops) and
+      not FileExists(Shell.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
+    { the main window's place: read, then put back the same way }
+    var PlaceBefore := Shell.WindowPlaceText;
+    Shell.RestoreWindowPlace(PlaceBefore);
+    Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
+      (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+    { several carets: the word at the caret, its next place, all of them; typing replaces each; carets above and below }
+    { (the tab in front comes back after it: the designer's checks below want theirs) }
+    var PageBeforeCarets := Shell.Tabs.ActivePage;
+    var CaretEditor := Shell.OpenFile(TPath.Combine(Shell.FFolder, 'Hello.pas'));
+    if Assigned(CaretEditor) then
+    begin
+      var CaretTextBefore := CaretEditor.Text;
+      CaretEditor.Text := 'var Alpha, Beta: Integer;' + sLineBreak + 'begin' + sLineBreak + '  Alpha := Beta + Alpha;' + sLineBreak + 'end.';
+      CaretEditor.TextPosition := GetPosition(6, 0);
+      CaretEditor.SelectNextOccurrence;
+      var WordPicked := CaretEditor.SelectedText;
+      CaretEditor.SelectNextOccurrence;
+      var AfterNext := CaretEditor.MultiCaretCount;
+      CaretEditor.SelectNextOccurrence(True);
+      var AfterAll := CaretEditor.MultiCaretCount;
+      CaretEditor.CommandProcessor(TKeyCommands.Char, 'X', nil);
+      var Typed := CaretEditor.Text;
+      CaretEditor.ClearMultiCarets;
+      CaretEditor.TextPosition := GetPosition(1, 1);
+      CaretEditor.AddCaretVertically(True);
+      var Vertical := CaretEditor.MultiCaretCount;
+      CaretEditor.ClearMultiCarets;
+      CaretEditor.Text := CaretTextBefore;
+      CaretEditor.Modified := False;
+      Check('several carets: next and all occurrences', (WordPicked = 'Alpha') and (AfterNext = 2) and (AfterAll = 3) and
+        Typed.Contains('var X, Beta') and Typed.Contains('X := Beta + X;') and (Vertical = 2),
+        Format('%s %d %d %d / %s', [WordPicked, AfterNext, AfterAll, Vertical, Typed.Replace(sLineBreak, ' | ')]));
+    end
+    else
+      Check('several carets: next and all occurrences', False, 'no editor');
+    if Assigned(PageBeforeCarets) then
+      Shell.Tabs.ActivePage := PageBeforeCarets;
+    Pump;
+    { the dock's options: the bottom group full width (under the side groups), the bottom tabs at the bottom; back again }
+    var EditorWidth := Shell.BottomDock.Width;
+    Shell.Options.BottomFullWidth := True;
+    Shell.Options.BottomTabs := 'bottom';
+    Shell.ApplyDockOptions;
+    Pump;
+    var FullWidthNow := (Shell.BottomDock.Parent = Shell) and (Shell.BottomDock.Width > EditorWidth) and
+      (Shell.LeftDock.BoundsRect.Bottom <= Shell.BottomDock.Top + 1);
+    var TabsBottom := Shell.BottomDock.Docking.TabPosition = tpBottom;
+    var FullWidthInfo := Format('parent %s bounds %d,%d,%d,%d left %d,%d', [BoolToStr(Shell.BottomDock.Parent = Shell, True),
+      Shell.BottomDock.Left, Shell.BottomDock.Top, Shell.BottomDock.Width, Shell.BottomDock.Height, Shell.LeftDock.Top,
+      Shell.LeftDock.Height]);
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'fullwidth.bmp');
+    Shell.Options.BottomFullWidth := False;
+    Shell.Options.BottomTabs := '';
+    Shell.ApplyDockOptions;
+    Pump;
+    Check('dock: full width and tab side', FullWidthNow and TabsBottom and (Shell.BottomDock.Parent = Shell.EditorArea) and
+      (Shell.BottomDock.Width = EditorWidth) and (Shell.BottomDock.Docking.TabPosition = tpTop) and
+      (Shell.EditorBar.Top < Shell.BottomDock.Top), Format('%s %s %d %d', [BoolToStr(FullWidthNow, True),
+      BoolToStr(TabsBottom, True), EditorWidth, Shell.BottomDock.Width]) + ' ' + FullWidthInfo + Format(' after: in area %s tabs %d bar %d dock %d', [BoolToStr(Shell.BottomDock.Parent = Shell.EditorArea, True), Ord(Shell.BottomDock.Docking.TabPosition), Shell.EditorBar.Top, Shell.BottomDock.Top]));
+    { the focused panel's caption in the accent colour: the file tree focused, then the error list }
+    Shell.ShowDockPanel('files');
+    Pump;
+    Shell.FileTree.SetFocus;
+    Shell.HighlightFocusedPanel;
+    var FilesPanel := Shell.FileTree.Parent;
+    while Assigned(FilesPanel) and not (FilesPanel is TDockPanel) do
+      FilesPanel := FilesPanel.Parent;
+    var FilesActive := Assigned(FilesPanel) and TDockPanel(FilesPanel).ActiveCaption;
+    var OthersPlain := True;
+    for var Host in [Shell.LeftDock, Shell.RightDock, Shell.BottomDock] do
+      for var Index := 0 to Host.Docking.PanelCount - 1 do
+        if (Host.Docking.Panels[Index] <> FilesPanel) and Host.Docking.Panels[Index].ActiveCaption then
+          OthersPlain := False;
+    Check('active panel caption', FilesActive and OthersPlain, BoolToStr(Assigned(FilesPanel), True));
+    { Tools > Options > Theme > the IDE's font: the panels take it, its picture (out: uifont.bmp), then the default again }
+    var FontBefore := Shell.FileTree.Font.Name;
+    { the designed form's own controls keep theirs }
+    var DesignedFont := '';
+    if (Length(Shell.Designs) > 0) and (Shell.Designs[0].Surface.ControlCount > 0) then
+      DesignedFont := Shell.Designs[0].Surface.Controls[0].Font.Name;
+    Shell.Options.UIFont := 'Consolas';
+    Shell.Options.UIFontSize := 11;
+    Shell.ApplyOptions;
+    Pump;
+    var PanelFont := Shell.FileTree.Font.Name;
+    var PanelSize := Shell.FileTree.Font.Size;
+    var DesignedKept := (DesignedFont = '') or (Shell.Designs[0].Surface.Controls[0].Font.Name = DesignedFont);
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'uifont.bmp');
+    Shell.Options.UIFont := '';
+    Shell.Options.UIFontSize := 0;
+    Shell.ApplyOptions;
+    Pump;
+    Check('ui font', DesignedKept and (DesignedFont <> '') and (PanelFont = 'Consolas') and (PanelSize = 11) and (Shell.FileTree.Font.Name = FontBefore) and (Shell.Errors.Font.Name = FontBefore) and
+      (TIdeOptions.FromJson('{"uiFont":"Arial","uiFontSize":10}').UIFont = 'Arial'), PanelFont + ' ' + IntToStr(PanelSize) + ' designed ' + DesignedFont + ' ' + BoolToStr(DesignedKept, True));
+    { Tools > Options > Theme: dark, its picture (out: dark.bmp), then light again }
+    Shell.Options.Theme := 'dark';
+    Shell.ApplyOptions;
+    Pump;
+    var WentDark := SCTheme.IsDarkTheme;
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dark.bmp');
+    Shell.Options.Theme := 'light';
+    Shell.ApplyOptions;
+    Pump;
+    Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
+      (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
+    { the formatter: the token check (a changed word, a removed one: not the same code), the options' file (a
+      profile, a project's), a project's .formatter.json over Tools > Options', Format Project Sources in a
+      folder (one source changed, one already formatted, one whose code would change - none here) }
+    var FormatSafe: string;
+    var CheckedOk := FormatPascalChecked(FormatSample, TFormatOptions.Default, FormatSafe) and
+      (FormatSafe <> FormatSample) and SameTokens('Begin A:=B; End;', 'begin A := b; end;') and
+      not SameTokens('a := b;', 'a := c;') and not SameTokens('a := b;', 'a := b; c;');
+    var FormatRoundTrip := TFormatOptions.Default;
+    FormatRoundTrip.IndentSize := 4;
+    FormatRoundTrip.KeywordCase := kcUpper;
+    FormatRoundTrip.SpaceAfterComma := False;
+    var FormatReadBack := TFormatOptions.Default;
+    var JsonOk := FormatOptionsFromJson(FormatOptionsToJson(FormatRoundTrip), FormatReadBack) and (FormatReadBack.IndentSize = 4) and
+      (FormatReadBack.KeywordCase = kcUpper) and not FormatReadBack.SpaceAfterComma and
+      not FormatOptionsFromJson('not json', FormatReadBack);
+    var FormatFolder := TPath.Combine(ExtractFilePath(ExpandFileName(ParamStr(1))), 'formatsources');
+    if DirectoryExists(FormatFolder) then
+      TDirectory.Delete(FormatFolder, True);
+    ForceDirectories(FormatFolder);
+    TFile.WriteAllText(TPath.Combine(FormatFolder, 'Messy.pas'), 'unit Messy;' + #13#10 + 'interface' + #13#10 +
+      'implementation' + #13#10 + 'procedure P;' + #13#10 + 'var' + #13#10 + 'I:Integer;' + #13#10 + 'begin' +
+      #13#10 + 'I:=1;' + #13#10 + 'end;' + #13#10 + 'end.' + #13#10, TUTF8Encoding.Create(False));
+    TFile.WriteAllText(TPath.Combine(FormatFolder, 'Tidy.pas'), FormatPascal('unit Tidy;' + #10 + 'interface' + #10 +
+      'implementation' + #10 + 'end.', TFormatOptions.Default), TUTF8Encoding.Create(False));
+    TFile.WriteAllText(TPath.Combine(FormatFolder, '.formatter.json'), '{"indentSize":4}', TUTF8Encoding.Create(False));
+    var ProjectIndent := Shell.FormatOptionsFor(TPath.Combine(FormatFolder, 'Messy.pas')).IndentSize;
+    var Counts := Shell.FormatSources(FormatFolder, False);
+    var MessyAfter := TFile.ReadAllText(TPath.Combine(FormatFolder, 'Messy.pas'));
+    TDirectory.Delete(FormatFolder, True);
+    Check('formatter: the token check, profiles, a project''s options, format project sources', CheckedOk and JsonOk and
+      (ProjectIndent = 4) and (Length(Counts) = 3) and (Counts[0] = 1) and (Counts[1] = 1) and (Counts[2] = 0) and
+      MessyAfter.Contains('    I := 1;'), Format('%s %s indent %d counts %d %d %d', [BoolToStr(CheckedOk, True),
+      BoolToStr(JsonOk, True), ProjectIndent, Counts[0], Counts[1], Counts[2]]));
+    { the debugger's language exceptions: another's always stops, an ignored class does not (any case), none when
+      not notified; the options kept }
+    var ExceptionOptions := TIdeOptions.Defaults;
+    ExceptionOptions.IgnoredExceptions := 'EAbort;EMine';
+    var StopsRight := ExceptionStops(ExceptionOptions, '') and ExceptionStops(ExceptionOptions, 'Exception') and
+      not ExceptionStops(ExceptionOptions, 'eabort') and not ExceptionStops(ExceptionOptions, 'EMine');
+    ExceptionOptions.NotifyExceptions := False;
+    StopsRight := StopsRight and not ExceptionStops(ExceptionOptions, 'Exception') and ExceptionStops(ExceptionOptions, '');
+    var ExceptionsBack := TIdeOptions.FromJson(ExceptionOptions.ToJson);
+    Check('debugger: language exceptions to stop at', StopsRight and not ExceptionsBack.NotifyExceptions and
+      (ExceptionsBack.IgnoredExceptions = 'EAbort;EMine') and TIdeOptions.FromJson('{}').NotifyExceptions and
+      (TIdeOptions.FromJson('{}').IgnoredExceptions = 'EAbort'), ExceptionOptions.ToJson);
+    { Import Delphi Settings: the newest BDS key's values (a test's lines, Delphi 13's names) - the editor's font,
+      size, Pascal tab width, the designer's, the theme, the user's own tools (not Delphi's @(IDE, ...)), the
+      closed projects; over the options only the parts asked for }
+    var DelphiValues := TListValues.Create([
+      DelphiRoot + '\23.0\Editor\Options|Editor Font=Old',
+      DelphiRoot + '\37.0\Editor\Options|Editor Font=D2Coding',
+      DelphiRoot + '\37.0\Editor\Options|Font Size=11',
+      DelphiRoot + '\37.0\Editor\Source Options\Borland.EditOptions.Pascal|Tab Stops=3 5',
+      DelphiRoot + '\37.0\Form Design|Grid Size X=8',
+      DelphiRoot + '\37.0\Form Design|Display Grid=False',
+      DelphiRoot + '\37.0\Form Design|Use Designer Guidelines=True',
+      DelphiRoot + '\37.0\Theme|Theme=Dark',
+      DelphiRoot + '\37.0\Transfer\@(IDE, sRSConsole)|Title=@(IDE, sRSConsole)',
+      DelphiRoot + '\37.0\Transfer\@(IDE, sRSConsole)|Path=rsconsole.exe',
+      DelphiRoot + '\37.0\Transfer\Mine|Title=My Tool',
+      DelphiRoot + '\37.0\Transfer\Mine|Path=C:\Tools\mine.exe',
+      DelphiRoot + '\37.0\Closed Projects|File_0=TProjectModule,''C:\Work\App\App.dproj'',0',
+      DelphiRoot + '\37.0\Closed Projects|File_1=TProjectModule,''D:\Other\Other.dproj'',0']);
+    var FromDelphi: TDelphiSettings;
+    try
+      FromDelphi := ReadDelphiSettings(DelphiValues);
+    finally
+      DelphiValues.Free;
+    end;
+    var EmptyValues := TListValues.Create([]);
+    var NoDelphi := ReadDelphiSettings(EmptyValues);
+    EmptyValues.Free;
+    var DelphiOptions := TIdeOptions.Defaults;
+    DelphiOverOptions(FromDelphi, [True, True, False, False, False], DelphiOptions);
+    Check('import Delphi settings', (FromDelphi.Version = '37.0') and (FromDelphi.EditorFont = 'D2Coding') and
+      (FromDelphi.TabWidth = 3) and (Length(FromDelphi.Tools) = 1) and (FromDelphi.Tools[0].Path = 'C:\Tools\mine.exe') and
+      (Length(FromDelphi.Projects) = 2) and (FromDelphi.Projects[1] = 'D:\Other\Other.dproj') and
+      (FromDelphi.Theme = 'dark') and (DelphiOptions.EditorFont = 'D2Coding') and (DelphiOptions.EditorFontSize = 11) and
+      (DelphiOptions.TabWidth = 3) and (DelphiOptions.GridSize = 8) and not DelphiOptions.ShowGrid and
+      (DelphiOptions.Theme = 'light') and (NoDelphi.Version = ''),
+      Format('%s %s %d tools %d projects %d', [FromDelphi.Version, FromDelphi.EditorFont, FromDelphi.TabWidth,
+      Length(FromDelphi.Tools), Length(FromDelphi.Projects)]));
+    { the language in the options (the next start's): written, read back; the system's when none }
+    var LanguageOptions := TIdeOptions.Defaults;
+    LanguageOptions.Language := 'en';
+    Check('options: the language kept', (TIdeOptions.FromJson(LanguageOptions.ToJson).Language = 'en') and
+      (TIdeOptions.FromJson('{}').Language = ''), LanguageOptions.ToJson);
+    { the designer zoomed (Ctrl+wheel) on a form without a window: drawn magnified, and a control is found where
+      it is shown (out: design-zoom.bmp) }
+    if Assigned(Design) and (Design.Surface.ChildCount > 0) then
+    begin
+      var Zoomed := Design.Surface.Children[Design.Surface.ChildCount - 1];
+      Design.Surface.Zoom := 2;
+      Shell.PlaceDesigns;
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design-zoom.bmp');
+      var OX, OY: Single;
+      UI.Controls.TControl(Design.Surface).WindowOrigin(OX, OY);
+      var Found := UI.Controls.TControl(Shell).ControlAt(OX + (Zoomed.Left + Zoomed.Width / 2) * 2,
+        OY + (Zoomed.Top + Zoomed.Height / 2) * 2);
+      Check('designer zoom', (Found = Zoomed) and (Design.Backdrop.ShownWidth = Design.Surface.Width * 2),
+        'found ' + (if Assigned(Found) then Found.ClassName + ' ' + Found.Name else 'nothing') + ', wanted ' + Zoomed.Name);
+      { Zoom to Fit: the form's width or height fills the area }
+      if Shell.Tabs.ActivePage = Design.Page then
+        try
+          Shell.ZoomActive(2);
+          var FitsWide := Abs(Design.Backdrop.ShownWidth - (Design.Backdrop.Width - 2 * DesignMargin - 4)) < 1;
+          var FitsHigh := Abs(Design.Backdrop.ShownHeight - (Design.Backdrop.Height - 2 * DesignMargin - DesignCaption - 4)) < 1;
+          Check('designer zoom to fit', (FitsWide or FitsHigh) and (Design.Backdrop.ShownWidth <= Design.Backdrop.Width),
+            Format('zoom %.2f shown %.0fx%.0f area %dx%d', [Design.Surface.Zoom, Design.Backdrop.ShownWidth,
+            Design.Backdrop.ShownHeight, Round(Design.Backdrop.Width), Round(Design.Backdrop.Height)]));
+        except
+          on E: Exception do
+            Check('designer zoom to fit', False, E.ClassName + ': ' + E.Message);
+        end;
+      Design.Surface.Zoom := 1;
+      Shell.PlaceDesigns;
+      Pump;
+    end;
+    { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
+      that draws it) }
+    Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and Design.Backdrop.Visible and
+      not UI.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.ActiveDesign = Design),
+      if Assigned(Design) then Format('backdrop visible=%s own window=%s page active=%s',
+        [BoolToStr(Design.Backdrop.Visible, True), BoolToStr(UI.Controls.TWinControl(Design.Surface).OwnsWindow, True),
+        BoolToStr(Shell.Tabs.ActivePage = Design.Page, True)])
+      else 'no design');
+    Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
+      Design.Designer.IsInherited(Design.Surface.FindComponent('OkButton')),
+      'designs=' + IntToStr(Length(Shell.Designs)));
+    { Delphi's: a form opened is in the inspector at once, its instance combo filled }
+    Check('opened form inspected', Assigned(Design) and (Shell.Inspector.Component = Design.Surface) and
+      (Shell.Instances.Items.Count > 0), 'inspector: ' + (if Assigned(Shell.Inspector.Component) then
+      Shell.Inspector.Component.ClassName else 'nil'));
+    if Assigned(Design) then
+    begin
+      var NameEdit := UI.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
+      Design.Designer.Select(NameEdit);
+      Check('design inspector', Shell.Inspector.Component = NameEdit, 'the inspector follows the selection');
+      { a value typed in the inspector: Backspace (WM_CHAR #8) takes the letter before the caret, Del the one after
+        it - the text box's, not Edit > Delete's (that deleted the selected component) }
+      var ValueInspector := TInspectorAccess(Shell.Inspector);
+      var HintItem: TSCInspectorItem := nil;
+      for var Item in ValueInspector.VisibleItems do
+        if SameText(Item.Caption, 'Hint') then
+          HintItem := Item;
+      var TypedValue := '';
+      if Assigned(HintItem) then
+      begin
+        ValueInspector.BeginEdit(HintItem);
+        Pump;
+        var ValueBox := UI.Controls.TWinControl(Shell).FocusedControl;
+        if ValueBox is SCEdit.TCustomEdit then
+        begin
+          SCEdit.TCustomEdit(ValueBox).Text := 'abc';
+          SCEdit.TCustomEdit(ValueBox).SelStart := 3;
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_BACK, 1);
+          SendMessage(Shell.Handle, WM_CHAR, 8, 1);
+          SendMessage(Shell.Handle, WM_KEYUP, VK_BACK, 1);
+          SCEdit.TCustomEdit(ValueBox).SelStart := 0;
+          { posted: through the message loop, where the menu bar takes a shortcut before any control }
+          PostMessage(Shell.Handle, WM_KEYDOWN, VK_DELETE, 1);
+          PostMessage(Shell.Handle, WM_KEYUP, VK_DELETE, 1);
+          Pump;
+          TypedValue := SCEdit.TCustomEdit(ValueBox).Text;
+        end
+        else
+          TypedValue := 'focus: ' + (if Assigned(ValueBox) then ValueBox.ClassName else 'nothing');
+        ValueInspector.CancelEdit;
+        Pump;
+      end;
+      Check('inspector value: Backspace and Del', (TypedValue = 'b') and
+        (Design.Surface.FindComponent('NameEdit') = NameEdit), 'value "' + TypedValue + '"');
+      { the designer through commands: add, a property, the form text }
+      { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }
+      var TimerName := ExecuteCommand('designer.add', '{"class":"TTimer","x":200,"y":120}');
+      { painted with its tile and name under it (a weight-0 style once failed here) }
+      Shell.LastDesign.Surface.RequestPaint;
+      Pump;
+      var TimerText := ExecuteCommand('designer.formText');
+      var TimerInspected := Assigned(Shell.Inspector.Component) and (Shell.Inspector.Component.ClassName = 'TTimer');
+      var TileShown := Shell.LastDesign.Designer.Selected is TComponentTile;
+      { hidden (the form's menu) and shown again }
+      var TimerTile := Shell.LastDesign.Designer.Selected;
+      ExecuteCommand('designer.hideNonVisual');
+      var HiddenOk := not TimerTile.Visible and (Shell.LastDesign.Designer.Selected <> TimerTile);
+      ExecuteCommand('designer.hideNonVisual');
+      Check('hide non-visual components', HiddenOk and TimerTile.Visible and Shell.Options.ShowNonVisual, '');
+      Shell.LastDesign.Designer.Select(TimerTile);
+      { the creation order: a second one put first - the form text has it first }
+      ExecuteCommand('designer.add', '{"class":"TTimer","x":260,"y":120}');
+      var NonVisual := Shell.LastDesign.Designer.NonVisualComponents;
+      var Reordered := False;
+      if Length(NonVisual) = 2 then
+      begin
+        Shell.LastDesign.Designer.SetCreationOrder([NonVisual[1], NonVisual[0]]);
+        var OrderText := ExecuteCommand('designer.formText');
+        Reordered := (Pos('Timer2: TTimer', OrderText) > 0) and (Pos('Timer2: TTimer', OrderText) < Pos('Timer1: TTimer', OrderText));
+        Shell.LastDesign.Designer.DeleteSelected;
+      end;
+      Check('creation order', Reordered, IntToStr(Length(NonVisual)) + ' non-visual');
+      Shell.LastDesign.Designer.Select(Shell.LastDesign.Designer.TileOf(Shell.LastDesign.Surface.FindComponent('Timer1')));
+      var TimerGone := Shell.LastDesign.Designer.DeleteSelected and (Shell.LastDesign.Surface.FindComponent('Timer1') = nil);
+      Check('non-visual component', (TimerName.Trim(['"']) = 'Timer1') and (Pos('Timer1: TTimer', TimerText) > 0) and
+        (Pos('DesignPosition = (200, 120)', TimerText) > 0) and TimerInspected and TileShown and TimerGone,
+        Format('name=%s inspected=%s tile=%s gone=%s text=%s', [TimerName, BoolToStr(TimerInspected, True), BoolToStr(TileShown, True),
+        BoolToStr(TimerGone, True), Copy(TimerText, Pos('Timer1', TimerText), 120)]));
+      var AddedName := ExecuteCommand('designer.add', '{"class":"TLabel","x":16,"y":100}');
+      ExecuteCommand('designer.setProperty', '{"component":"Label1","property":"Caption","value":"주소"}');
+      var FormText := ExecuteCommand('designer.formText');
+      var DesignerState := ExecuteCommand('designer.state');
+      Check('designer commands', (AddedName = '"Label1"') and (Pos('Caption = \"주소\"', FormText) > 0) and
+        (Pos('"name":"Label1"', DesignerState) > 0), Copy(FormText, 1, 200));
+      ExecuteCommand('designer.select', '{"name":"Label1"}');
+      Design.Designer.DeleteSelected;
+      Design.Designer.Select(NameEdit);
+      Shell.OpenFile(MainFile);
+      Check('back to the code: the design hides', not Design.Backdrop.Visible and (Shell.ActiveDesign = nil), '');
+      Shell.Tabs.ActivePage := Design.Page;
+      Shell.PlaceDesigns;
+      Design.Designer.MoveSelected(4, 0);
+      Shell.SaveAll;
+      var SavedForm := TFile.ReadAllText(FormFolder + 'Main.form', TEncoding.UTF8);
+      Check('design save', SavedForm = MainFormText.Replace('(16, 48', '(20, 48'),
+        SavedForm.Replace(#10, ' / '));
+      { the structure: the form's components; the palette adds to the design }
+      var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
+      Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
+      var ButtonIndex := 0;
+      Shell.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
+      Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
+        (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
+      Design.Designer.DeleteSelected;
+    end;
+
+    { the terminal panel: a shell in the project folder (when sc_shell.dll is found: beside the IDE or on
+      the path - bin, for a test build in out) }
+    if FileSearch('sc_shell.dll', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH')) <> '' then
+    begin
+      Shell.ShowTerminal;
+      var Ready := GetTickCount64 + 3000;
+      while not Shell.Terminal.IsAlive and (GetTickCount64 < Ready) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      Check('terminal', Shell.Terminal.IsAlive, 'shell alive=' + BoolToStr(Shell.Terminal.IsAlive, True));
+      Shell.Terminal.SendText('exit 4' + #13);
+      var Gone := GetTickCount64 + 5000;
+      while Shell.Terminal.IsAlive and (GetTickCount64 < Gone) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      { the exit notice arrives as a message after the process is gone }
+      var Settle := GetTickCount64 + 500;
+      while GetTickCount64 < Settle do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      Check('terminal exit', not Shell.Terminal.IsAlive and (Shell.Terminal.ExitCode = 4),
+        'exit code=' + IntToStr(Shell.Terminal.ExitCode));
+    end;
+    { the structure of a unit: uses, types with their methods, routines; a node goes to its line }
+    var ShapesFile := ExtractFilePath(MainFile) + 'Shapes.pas';
+    TFile.WriteAllText(ShapesFile, 'unit Shapes;' + #10#10 + 'interface' + #10#10 + 'uses' + #10 + '  SysUtils, Classes;' + #10#10 +
+      'type' + #10 + '  TShape = class' + #10 + '    procedure Draw;' + #10 + '  end;' + #10#10 + 'function Area: Integer;' + #10#10 +
+      'implementation' + #10#10 + 'procedure TShape.Draw;' + #10 + 'begin' + #10 + 'end;' + #10#10 + 'function Area: Integer;' + #10 +
+      'begin' + #10 + '  Result := 1;' + #10 + 'end;' + #10#10 + 'end.' + #10, TEncoding.UTF8);
+    var ShapesEditor := Shell.OpenFile(ShapesFile);
+    Pump;
+    Shell.RefreshCodeStructure;
+    var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
+    var UsesCount := StructureRoot.Children[0].Children.Count;
+    var ShapeNode := if StructureRoot.Children[1].Children.Count > 0 then StructureRoot.Children[1].Children[0] else nil;
+    var Methods := if Assigned(ShapeNode) then ShapeNode.Children.Count else -1;
+    var Routines := StructureRoot.Children[2].Children.Count;
+    Check('code structure', (StructureRoot.Text = 'Shapes.pas') and (UsesCount = 2) and Assigned(ShapeNode) and
+      (ShapeNode.Text = 'TShape') and (Methods = 1) and (Routines = 1),
+      Format('uses=%d methods=%d routines=%d', [UsesCount, Methods, Routines]));
+    if Assigned(ShapeNode) and (Methods = 1) then
+    begin
+      Shell.GoToStructureNode(ShapeNode.Children[0]);
+      Pump;
+      Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
+        Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
+    end;
+    { the fold commands: the methods' bodies folded (the class's declaration not), then all open again; the
+      current block around the caret }
+    var ShapesFoldRanges := '';
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+      if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) then
+        ShapesFoldRanges := ShapesFoldRanges + Format('%d-%d ', [ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine,
+          ShapesEditor.AllCodeFoldingRanges[RangeIndex].ToLine]);
+    ExecuteCommand('editor.foldMethods');
+    var FoldedLines := '';
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+      if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+        FoldedLines := FoldedLines + IntToStr(ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine) + ' ';
+    ExecuteCommand('editor.unfoldAll');
+    ShapesEditor.TextPosition := GetPosition(1, 22);
+    ExecuteCommand('editor.foldCurrent');
+    var CurrentFolded := '';
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+      if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+        CurrentFolded := CurrentFolded + IntToStr(ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine) + ' ';
+    var CaretAfterFold := ShapesEditor.TextPosition.Line + 1;
+    ExecuteCommand('editor.unfoldCurrent');
+    var StillFolded := False;
+    for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+      if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+        StillFolded := True;
+    Check('fold commands', (FoldedLines <> '') and not FoldedLines.Contains('9 ') and (CurrentFolded <> '') and not StillFolded,
+      'ranges ' + ShapesFoldRanges + '/ methods ' + FoldedLines + '/ current ' + CurrentFolded + '/ caret ' + IntToStr(CaretAfterFold));
+    { join and sort lines: the uses' two lines sorted, then joined; undone back }
+    var LinesBefore := ShapesEditor.Text;
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 8);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 11);
+    ExecuteCommand('editor.sortLines');
+    var SortedLines := ShapesEditor.Lines[8] + '|' + ShapesEditor.Lines[9] + '|' + ShapesEditor.Lines[10];
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 8);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 10);
+    ExecuteCommand('editor.joinLines');
+    var JoinedLine := ShapesEditor.Lines[8];
+    ShapesEditor.Text := LinesBefore;
+    Check('join and sort lines', (SortedLines = '    procedure Draw;|  end;|  TShape = class') and
+      (JoinedLine = '    procedure Draw; end;'), SortedLines + ' / ' + JoinedLine);
+    { the structure follows the caret: in TShape.Draw's body its method under the class, in Area's body Area }
+    ShapesEditor.TextPosition := GetPosition(1, 18);
+    Shell.FollowCaretInStructure;
+    var InDraw := if Assigned(Shell.Structure.SelectedNode) then Shell.Structure.SelectedNode.Text else '';
+    ShapesEditor.TextPosition := GetPosition(1, 22);
+    Shell.FollowCaretInStructure;
+    var InArea := if Assigned(Shell.Structure.SelectedNode) then Shell.Structure.SelectedNode.Text else '';
+    Check('structure follows the caret', (InDraw = 'Draw') and (InArea = 'Area'), InDraw + ' / ' + InArea);
+    { tool bars: the debug bar hidden - its buttons gone - and shown again }
+    var ButtonsBefore := Shell.Tools.Items.Count;
+    ExecuteCommand('view.toolbars.debug');
+    var ButtonsHidden := Shell.Tools.Items.Count;
+    ExecuteCommand('view.toolbars.debug');
+    { the desktop bar (its three: default, debug, save desktop, and its separator) the same }
+    ExecuteCommand('view.toolbars.desktop');
+    var DesktopHidden := Shell.Tools.Items.Count;
+    ExecuteCommand('view.toolbars.desktop');
+    Check('tool bars', (ButtonsHidden < ButtonsBefore) and (DesktopHidden = ButtonsBefore - 4) and
+      (Shell.Tools.Items.Count = ButtonsBefore) and (Shell.Options.HiddenTools = ''),
+      Format('%d -> %d / %d -> %d', [ButtonsBefore, ButtonsHidden, DesktopHidden, Shell.Tools.Items.Count]));
+    { the palette has the non-visual ones too: TTimer on the System page }
+    Check('palette: non-visual components', Pos('TTimer', string.Join(',', Shell.Palette.VisibleNames)) > 0,
+      string.Join(',', Shell.Palette.VisibleNames));
+    { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
+    Shell.Palette.Used(UI.StdCtrls.TLabel);
+    Shell.Palette.Used(UI.StdCtrls.TButton);
+    Shell.Palette.Used(UI.StdCtrls.TButton);
+    Shell.Palette.Sort := psMostUsed;
+    var ByUse := string.Join(',', Shell.Palette.VisibleNames);
+    Shell.Palette.Sort := psPalette;
+    Check('palette by use', (Pos('TButton', ByUse) > 0) and (Pos('TButton', ByUse) < Pos('TLabel', ByUse)) and
+      (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
+    { names by kind: TShape a type there (its unit open) }
+    var KindEditor := Shell.EditorForFile(TPath.Combine(Project, 'Shapes.pas'));
+    Check('names by kind', Assigned(KindEditor) and (Shell.NameKind(KindEditor, 'TShape') = 't') and
+      (Shell.NameKind(KindEditor, 'begin') = #0), '');
+    { locals by kind: Twice's AValue on its body line (Debuggee-like text in a scratch editor) }
+    if Assigned(KindEditor) then
+    begin
+      var KindBefore := KindEditor.Text;
+      KindEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'function Twice(AValue: Integer): Integer;' + sLineBreak + 'var' + sLineBreak + '  Half: Integer;' + sLineBreak + 'begin' + sLineBreak +
+        '  var Total := AValue;' + sLineBreak + '  Result := Total * 2;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      Shell.EditorChanged(KindEditor);
+      var LocalsOk := Shell.IsLocalName(KindEditor, 8, 'AValue') and Shell.IsLocalName(KindEditor, 8, 'Half') and
+        Shell.IsLocalName(KindEditor, 8, 'Total') and not Shell.IsLocalName(KindEditor, 1, 'AValue') and
+        not Shell.IsLocalName(KindEditor, 8, 'Integer');
+      KindEditor.Text := KindBefore;
+      Shell.EditorChanged(KindEditor);
+      Check('locals by kind', LocalsOk, '');
+    end;
+    { a Markdown file: its preview beside it, following an edit }
+    var NotesFile := TPath.Combine(Project, 'Notes.md');
+    TFile.WriteAllText(NotesFile, '# Title' + sLineBreak + sLineBreak + 'text', TEncoding.UTF8);
+    var NotesEditor := Shell.OpenFile(NotesFile);
+    var PreviewOk := False;
+    if Assigned(NotesEditor) then
+    begin
+      NotesEditor.Text := '# Changed';
+      Shell.EditorChanged(NotesEditor);
+      var Preview := NotesEditor.Parent.FindComponent('MarkdownPreview');
+      PreviewOk := (Preview is TMarkdownViewer) and (TMarkdownViewer(Preview).Markdown = '# Changed');
+      ExecuteCommand('file.close');
+    end;
+    TFile.Delete(NotesFile);
+    Check('markdown preview', PreviewOk, '');
+    { code metrics and the units' dependencies: the project's routines listed, Hello and Shapes in the tree }
+    ExecuteCommand('view.codeMetrics');
+    ExecuteCommand('view.unitDependencies');
+    var DependencyText := '';
+    for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
+      DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
+    Check('code metrics and dependencies', (Shell.MetricsTree.RootNodes.Count > 0) and (Length(Shell.MetricsRows) > 1) and
+      (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
+    { the class row: its inheritance depth and children; the unit row: its uses and users }
+    var MetricsText := '';
+    for var Index := 0 to Shell.MetricsTree.RootNodes.Count - 1 do
+    begin
+      var UnitRow := Shell.MetricsTree.RootNodes[Index];
+      MetricsText := MetricsText + UnitRow.Text + ' | ';
+      for var Child := 0 to UnitRow.Children.Count - 1 do
+        MetricsText := MetricsText + UnitRow.Children[Child].Text + ' | ';
+    end;
+    { TShape = class: depth 1 (TObject's child), no children; Shapes uses SysUtils and Classes, no unit uses it }
+    var UnitParts := Format(SRes(@SMetricsUnit), ['Shapes.pas', 0, 0, 0, 0, 2, 0]).Split([', ']);
+    var UnitTail := UnitParts[High(UnitParts) - 1] + ', ' + UnitParts[High(UnitParts)];
+    Check('code metrics: inheritance and coupling', MetricsText.Contains(Format(SRes(@SMetricsClass), ['TShape', 1, 1, 1, 1, 0])) and
+      MetricsText.Contains(UnitTail + ' | '), MetricsText);
+    { its picture (out: metrics.bmp): the tree opened, then the error list in front again }
+    Shell.MetricsTree.ExpandAll;
+    Shell.ShowBottomPanel('metrics');
+    Pump;
+    Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'metrics.bmp');
+    Shell.ShowBottomPanel('errors');
+    { a routine's measures: its parameters, nesting, Halstead's counts; a long nested one is outside the limits }
+    var Measured := MeasureRoutine('function Twice(const A, B: Integer; C: string): Integer;' + #10 + 'begin' + #10 +
+      '  // twice' + #10 + '  if A > 0 then' + #10 + '  begin' + #10 + '    Result := A * 2;' + #10 + '  end' + #10 + '  else' + #10 +
+      '    Result := B;' + #10 + 'end;');
+    Check('code metrics: a routine', (Measured.Parameters = 3) and (Measured.Nesting = 1) and (Measured.Complexity = 2) and
+      (Measured.CommentLines = 1) and (Measured.Lines = 10) and (Measured.CodeLines = 9) and (Measured.DistinctOperands > 3) and
+      (Measured.Volume > 0) and (Measured.Maintainability > 0) and (Measured.Maintainability <= 100) and
+      not OutsideLimits(Measured, TMetricLimits.Default),
+      Format('params %d nesting %d cc %d comments %d lines %d code %d n2 %d V %.1f MI %d', [Measured.Parameters,
+      Measured.Nesting, Measured.Complexity, Measured.CommentLines, Measured.Lines, Measured.CodeLines,
+      Measured.DistinctOperands, Measured.Volume, Measured.Maintainability]));
+    { resources: a file added as one, written into lumi.json and read back }
+    var LogoFile := TPath.Combine(Project, 'logo.ico');
+    TFile.WriteAllText(LogoFile, 'x');
+    Shell.WriteResources(Project, [Shell.ResourceFor(Project, LogoFile)]);
+    var ResourcesBack := Shell.ReadResources(Project);
+    Shell.WriteResources(Project, nil);
+    TFile.Delete(LogoFile);
+    Check('project resources', (Length(ResourcesBack) = 1) and (ResourcesBack[0].Name = 'LOGO') and (ResourcesBack[0].Kind = 'ICON') and
+      (ResourcesBack[0].FileName = 'logo.ico') and (Length(Shell.ReadResources(Project)) = 0), '');
+    { highlighting by kind: a style sheet opened in the editor is colored, its highlighter is there }
+    var SheetFile := TPath.Combine(Project, 'app.css');
+    TFile.WriteAllText(SheetFile, ':root { --accent: rgb(0 103 192); }'#10, TEncoding.UTF8);
+    Shell.OpenFile(SheetFile);
+    var Sheet := Shell.ActiveEditor;
+    var SheetColored := Assigned(Sheet) and Assigned(Sheet.Highlighter) and Sheet.Highlighter.Loaded;
+    { and the platform's form text (.form: its own highlighter, Highlighters\Lumi Form.json) }
+    Check('form text highlighting', (HighlighterFor('Main.form') = 'Lumi Form') and
+      FileExists(ExtractFilePath(ParamStr(0)) + 'Highlighters\Lumi Form.json'), HighlighterFor('Main.form'));
+    Check('style sheet highlighting', (HighlighterFor(SheetFile) = 'CSS') and SheetColored and
+      FileExists(ExtractFilePath(ParamStr(0)) + 'Highlighters\CSS.json'),
+      if SheetColored then 'loaded' else 'not loaded');
+    ExecuteCommand('file.close');
+    { external tools: the macros filled in, the Tools menu's item there }
+    var ToolsMenuBefore := Shell.Menu.Items[8].Items.Count;
+    var Tool: TExternalTool;
+    Tool.Title := 'Echo';
+    Tool.Program_ := 'cmd.exe';
+    Tool.Parameters := '/c echo $EDNAME $PROJECT';
+    Shell.ExternalTools := [Tool];
+    Shell.BuildMenu;
+    var ToolsMenuAfter := Shell.Menu.Items[8].Items.Count;
+    var Expanded := Shell.ExpandToolMacros('$PROJECT|$LINE');
+    Shell.ExternalTools := nil;
+    Shell.BuildMenu;
+    Check('external tools', (ToolsMenuAfter = ToolsMenuBefore + 2) and Expanded.StartsWith(Project + '|'), Expanded);
+    { the file explorer: the project folder's files (Hello.pas among them) }
+    ExecuteCommand('view.fileExplorer');
+    var FilesShown := '';
+    if Shell.FileTree.RootNodes.Count > 0 then
+    begin
+      var FilesRoot := TTreeNode(Shell.FileTree.RootNodes.Items[0]);
+      for var Index := 0 to FilesRoot.Children.Count - 1 do
+        FilesShown := FilesShown + TTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
+    end;
+    Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
+    { the project's leak report: on by default, off in lumi.json, then on again (the key gone) }
+    var LeakOnBefore := Shell.LeakReportWanted(Shell.FFolder);
+    Shell.WriteLeakReportWanted(Shell.FFolder, False);
+    var LeakOff := not Shell.LeakReportWanted(Shell.FFolder);
+    Shell.StartLeakReport(ParamStr(0));
+    var LeakSkipped := Shell.LeakProgram = '';
+    Shell.StopLeakReport;
+    Shell.WriteLeakReportWanted(Shell.FFolder, True);
+    var LeakKeyGone := not TFile.ReadAllText(TPath.Combine(Shell.FFolder, 'lumi.json')).Contains('leakReport');
+    Check('leak report option', LeakOnBefore and LeakOff and LeakSkipped and LeakKeyGone and Shell.LeakReportWanted(Shell.FFolder), '');
+    { pinned folders: another root, then gone again; Source Files Only drops the others; Follow the Editor selects the
+      active file }
+    var PinFolder := TPath.Combine(TPath.GetTempPath, 'lumi-pin-test');
+    ForceDirectories(PinFolder);
+    TFile.WriteAllText(TPath.Combine(PinFolder, 'Pinned.pas'), 'unit Pinned; interface implementation end.');
+    TFile.WriteAllText(TPath.Combine(PinFolder, 'notes.txt'), 'notes');
+    var PinnedBefore := Shell.Options.FilesPinned;
+    Shell.FilesPin(PinFolder);
+    var RootsPinned := Shell.FileTree.RootNodes.Count;
+    var PinnedRootNode := if RootsPinned > 1 then Shell.FileTree.RootNodes[RootsPinned - 1] else nil;
+    var PinnedFiles := if Assigned(PinnedRootNode) then PinnedRootNode.Children.Count else -1;
+    Shell.Options.FilesSourceOnly := True;
+    Shell.RefreshFileExplorer;
+    PinnedRootNode := if Shell.FileTree.RootNodes.Count > 1 then Shell.FileTree.RootNodes[Shell.FileTree.RootNodes.Count - 1] else nil;
+    var SourceOnlyFiles := if Assigned(PinnedRootNode) then PinnedRootNode.Children.Count else -1;
+    Shell.Options.FilesSourceOnly := False;
+    Shell.FilesUnpin(PinFolder);
+    var RootsAfter := Shell.FileTree.RootNodes.Count;
+    Shell.Options.FilesPinned := PinnedBefore;
+    Shell.SaveOptions;
+    TDirectory.Delete(PinFolder, True);
+    Check('file explorer: pinned folders and Show', (RootsPinned = 2) and (PinnedFiles = 2) and (SourceOnlyFiles = 1) and
+      (RootsAfter = 1), Format('%d %d %d %d', [RootsPinned, PinnedFiles, SourceOnlyFiles, RootsAfter]));
+    { a file made on the disk: the explorer shows it once the watch sees it (no refresh asked for) }
+    Shell.RefreshFileExplorer;
+    Shell.WatchProjectFiles;
+    var MadeFile := TPath.Combine(Shell.FFolder, 'MadeOnDisk.txt');
+    TFile.WriteAllText(MadeFile, 'x');
+    var SeenMade := False;
+    var WaitUntil := GetTickCount64 + 5000;
+    while not SeenMade and (GetTickCount64 < WaitUntil) do
+    begin
+      Sleep(50);
+      Shell.WatchProjectFiles;
+      if Shell.FileTree.RootNodes.Count > 0 then
+        for var Index := 0 to Shell.FileTree.RootNodes[0].Children.Count - 1 do
+          if SameText(Shell.FileTree.RootNodes[0].Children[Index].Hint, MadeFile) then
+            SeenMade := True;
+    end;
+    SysUtils.DeleteFile(MadeFile);
+    Check('file explorer: changes on the disk', SeenMade, '');
+    { its filter: Hello's files only; cleared: all again }
+    Shell.FileFilter.Text := 'hello';
+    Shell.RefreshFileExplorer;
+    var FilteredShown := '';
+    if Shell.FileTree.RootNodes.Count > 0 then
+      for var Index := 0 to TTreeNode(Shell.FileTree.RootNodes.Items[0]).Children.Count - 1 do
+        FilteredShown := FilteredShown + TTreeNode(TTreeNode(Shell.FileTree.RootNodes.Items[0]).Children.Items[Index]).Text + ' ';
+    Shell.FileFilter.Text := '';
+    Shell.RefreshFileExplorer;
+    Check('file explorer filter', FilteredShown.Contains('Hello.pas') and not FilteredShown.Contains('lumi.json'), FilteredShown);
+    { the view menu's panels: the project manager closed, then back }
+    Shell.RightDock.Docking.SetCollapsed('project', True);
+    ExecuteCommand('view.projects');
+    Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { the class explorer: Shapes' TShape with its method }
+    ExecuteCommand('view.classExplorer');
+    var ExplorerText := '';
+    for var Index := 0 to Shell.ClassTree.RootNodes.Count - 1 do
+    begin
+      var UnitNode := TTreeNode(Shell.ClassTree.RootNodes.Items[Index]);
+      ExplorerText := ExplorerText + UnitNode.Text + '[';
+      for var ClassIndex := 0 to UnitNode.Children.Count - 1 do
+        ExplorerText := ExplorerText + TTreeNode(UnitNode.Children.Items[ClassIndex]).Text + ';';
+      ExplorerText := ExplorerText + ']';
+    end;
+    Check('class explorer', Pos('TShape', ExplorerText) > 0, ExplorerText);
+    { the to-do list: a TODO comment in the open unit (not saved) is listed with its place }
+    var ToDoEditor := Shell.EditorForFile(MainFile);
+    var ToDoFound := False;
+    if Assigned(ToDoEditor) then
+    begin
+      var ToDoBefore := ToDoEditor.Text;
+      ToDoEditor.Text := ToDoBefore + sLineBreak + '// TODO -oLumi: check the greeting';
+      ExecuteCommand('view.toDoList');
+      for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+        if Shell.ToDoList.Items[Index].Caption.StartsWith('TODO -oLumi: check the greeting') then
+          ToDoFound := True;
+      ToDoEditor.Text := ToDoBefore;
+    end;
+    Check('to-do list', ToDoFound, IntToStr(Shell.ToDoList.Items.Count));
+    { desktops: a closed panel comes back with the layout saved before }
+    var DesktopBefore := Shell.DesktopText;
+    Shell.RightDock.Docking.SetCollapsed('project', True);
+    var Closed := Shell.RightDock.Docking.IsCollapsed('project');
+    Shell.ApplyDesktop(DesktopBefore);
+    Check('desktops', (DesktopBefore <> '') and Closed and not Shell.RightDock.Docking.IsCollapsed('project'), Copy(DesktopBefore, 1, 120));
+    { git: the test project made a repository - its files new, then committed (a local identity, nothing of the user's) }
+    var GitOutput: string;
+    RunCommand('git', ['-C', Project, 'init', '-q'], GitOutput, [poNoConsole]);
+    RunCommand('git', ['-C', Project, 'config', 'user.name', 'lumi'], GitOutput, [poNoConsole]);
+    RunCommand('git', ['-C', Project, 'config', 'user.email', 'lumi@localhost'], GitOutput, [poNoConsole]);
+    Shell.GitRefresh;
+    var NewFiles := Length(Shell.GitPaths);
+    var Committed := Shell.GitCommit('first');
+    Check('git: status and commit', (NewFiles > 0) and Committed and (Length(Shell.GitPaths) = 0) and (Shell.GitBranch <> ''),
+      Format('new %d, committed %s, left %d, branch "%s"', [NewFiles, BoolToStr(Committed, True), Length(Shell.GitPaths), Shell.GitBranch]) + ' ' + Copy(Shell.GitError, 1, 300));
+    { a line added after the commit and saved: only it is marked in the margin }
+    var MarginEditor := Shell.EditorForFile(MainFile);
+    var MarkedRight := False;
+    var MarginMarks := '';
+    if Assigned(MarginEditor) then
+    begin
+      MarginEditor.Lines.Add('// changed');
+      MarginEditor.SaveToFile(MainFile);
+      Shell.GitRefresh;
+      var Last := MarginEditor.Lines.Count - 1;
+      MarkedRight := (MarginEditor.Lines.LineState[Last] = lsModified) and (MarginEditor.Lines.LineState[0] = lsNone);
+      { the changed line on the scroll bar too }
+      var OverviewHasIt := False;
+      for var Mark in MarginEditor.OverviewMarks do
+      begin
+        { at the first line of the changed run that ends with it }
+        var RunStart := Last;
+        while (RunStart > 0) and (MarginEditor.Lines.LineState[RunStart - 1] <> lsNone) do
+          Dec(RunStart);
+        OverviewHasIt := OverviewHasIt or (Mark.Line = RunStart);
+        MarginMarks := MarginMarks + IntToStr(Mark.Line) + ' ';
+      end;
+      MarginMarks := MarginMarks + '/ last ' + IntToStr(Last);
+      MarkedRight := MarkedRight and OverviewHasIt;
+      MarginEditor.Lines.Delete(Last);
+      MarginEditor.SaveToFile(MainFile);
+      Shell.GitRefresh;
+    end;
+    Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True) + ' ' + MarginMarks);
+    { blame: the first line of the committed unit has the test's commit }
+    var Blamed := Shell.GitBlameLine(MainFile, 1);
+    Check('git: blame a line', Blamed.Contains('lumi') and Blamed.EndsWith('first'), Blamed);
+    { history: the commit, of the repository and of the main file; its changes in a diff tab }
+    Shell.RefreshGitHistory;
+    var AllHistory := Shell.GitHistoryList.Items.Count;
+    var FirstRow := if AllHistory > 0 then Shell.GitHistoryList.Items[0].Caption else '';
+    Shell.RefreshGitHistory(MainFile);
+    var FileHistory := Shell.GitHistoryList.Items.Count;
+    Shell.GitShowCommit(0);
+    var CommitTab := Assigned(Shell.Tabs.ActivePage) and Shell.Tabs.ActivePage.Hint.EndsWith('.diff');
+    if CommitTab then
+      Shell.CloseActive;
+    Check('git: history', (AllHistory = 1) and (FileHistory = 1) and FirstRow.EndsWith('first') and FirstRow.Contains('lumi') and CommitTab,
+      Format('%d %d %s', [AllHistory, FileHistory, FirstRow]));
+    { branches: a new one made and switched to, then back }
+    var BranchBefore := Trim(Shell.GitBranch.Split([' ', '['])[0]);
+    var MadeBranch := Shell.GitSwitch('menu-test', True);
+    var OnNew := Shell.GitBranch.StartsWith('menu-test');
+    var Listed := string.Join(',', Shell.GitBranches);
+    var SwitchedBack := Shell.GitSwitch(BranchBefore);
+    Check('git: branches', MadeBranch and OnNew and Listed.Contains('menu-test') and SwitchedBack and
+      Shell.GitBranch.StartsWith(BranchBefore), Format('%s -> %s (%s) %s', [BranchBefore, Shell.GitBranch, Listed,
+      Shell.GitError]));
+    { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
+    var HelloEditor := Shell.EditorForFile(MainFile);
+    if Assigned(HelloEditor) then
+    begin
+      var WriteLine := -1;
+      for var Index := 0 to HelloEditor.Lines.Count - 1 do
+        if (WriteLine < 0) and HelloEditor.Lines[Index].Contains('WriteLn(') then
+          WriteLine := Index;
+      var PageBeforeDebug := Shell.Tabs.ActivePage;
+      Shell.Tabs.ActivePage := HelloEditor.Parent as TPageTabSheet;
+      HelloEditor.TextPosition := GetPosition(1, WriteLine);
+      Shell.ToggleBreakpoint;
+      ExecuteCommand('run.run');
+      var DebugUntil := GetTickCount64 + 30000;
+      while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < DebugUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      var StoppedAt := Shell.ExecutionLine;
+      var StackShown := False;
+      var StackUntil := GetTickCount64 + 5000;
+      while (Shell.CallStack.Items.Count = 0) and (GetTickCount64 < StackUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      { Delphi's call stack: the routine's whole name, then its file and line }
+      var FirstFrame := if Shell.CallStack.Items.Count > 0 then Shell.CallStack.Items[0].Caption else '';
+      { Threads: the stopped one marked current (Delphi) }
+      var CurrentMarked := False;
+      for var ThreadIndex := 0 to Shell.ThreadList.Items.Count - 1 do
+        CurrentMarked := CurrentMarked or Shell.ThreadList.Items[ThreadIndex].Caption.EndsWith('*');
+      Check('debugger: the current thread marked', CurrentMarked, IntToStr(Shell.ThreadList.Items.Count));
+      { a line's id back from it, with a name and the mark }
+      Shell.ThreadNames.Values['77'] := 'worker';
+      var NamedLine := Shell.ThreadLine('77', True);
+      Shell.ThreadNames.Values['77'] := '';
+      Check('debugger: a thread''s name in its line', (NamedLine = '77  worker  *') and (Shell.ThreadLineId(NamedLine) = '77'), NamedLine);
+      StackShown := not FirstFrame.StartsWith('$') and (Pos('.', FirstFrame) > 1) and (Pos('  ', FirstFrame) > 0) and
+        FirstFrame.EndsWith(')');
+      { the CPU window: registers (RIP among them), the code bytes, the stack }
+      var CpuUntil := GetTickCount64 + 5000;
+      while (Shell.CpuList.Items.Count = 0) and (GetTickCount64 < CpuUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      var CpuText := '';
+      for var CpuIndex := 0 to Shell.CpuList.Items.Count - 1 do
+        CpuText := CpuText + Shell.CpuList.Items[CpuIndex].Caption + '|';
+      Check('debugger: CPU window', CpuText.Contains('RIP') and CpuText.Contains('RSP') and (Shell.CpuList.Items.Count > 10),
+        Copy(CpuText, 1, 200));
+      var Answer := Shell.DebugEvaluate('Greeting');
+      Check('debugger evaluates', Answer <> '', 'no answer');
+      { Watches as a tree: a record's watch opens to its fields }
+      Shell.AddWatch('Pair');
+      var PairNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+      var WatchUntil := GetTickCount64 + 5000;
+      while not PairNode.Text.Contains('=') and (GetTickCount64 < WatchUntil) do
+      begin
+        Shell.DebugTick(nil);
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      PairNode.Expanded := True;
+      Shell.DebugNodeExpand(PairNode);
+      var PairFields := '';
+      for var FieldIndex := 0 to PairNode.Children.Count - 1 do
+        PairFields := PairFields + PairNode.Children[FieldIndex].Text + '|';
+      Check('debugger: watches as a tree', PairFields = 'Left = 2|Right = 2|', PairNode.Text + ' / ' + PairFields);
+      { the TStrings Visualizer on the paused program: the watch shows the list, the visualizer gets its strings }
+      Shell.AddWatch('Lines');
+      var LinesNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+      var LinesUntil := GetTickCount64 + 5000;
+      while not LinesNode.Text.Contains('=') and (GetTickCount64 < LinesUntil) do
+      begin
+        Shell.DebugTick(nil);
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      var LiveStrings: TArray<string>;
+      var LiveAnswered := Shell.DebugStrings('Lines', LiveStrings);
+      Check('debugger: an ignored exception (EAbort) runs on to the breakpoint', Shell.LastExceptionClass = 'EAbort',
+        Shell.LastExceptionClass + ' ' + Shell.LastExceptionMessage);
+      Check('debugger: the TStrings visualizer on a running program', IsStringListValue(LinesNode.Text) and LiveAnswered and
+        (string.Join('|', LiveStrings) = 'alpha|it''s'), LinesNode.Text + ' / ' + string.Join('|', LiveStrings));
+      Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
+      Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
+      Shell.RefreshWatches;
+      ExecuteCommand('run.run');
+      while Shell.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      Shell.DebugTick(nil);
+      Check('debugger events', Shell.LastDebugError = '', Shell.LastDebugError);
+      var LoggedStop := False;
+      for var Index := 0 to Shell.EventLog.Items.Count - 1 do
+        if Pos('stopped breakpoint', Shell.EventLog.Items[Index].Caption) > 0 then
+          LoggedStop := True;
+      Check('debugger event log', LoggedStop and (Shell.EventLog.Items.Count >= 3), IntToStr(Shell.EventLog.Items.Count));
+      Check('debugger modules', Shell.ModuleList.Items.Count >= 3, IntToStr(Shell.ModuleList.Items.Count));
+      Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
+        Format('line %d, stopped %d, stack %s (%s), running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), FirstFrame, BoolToStr(Shell.DebugRunning, True)]));
+      Shell.ToggleBreakpoint;
+      Shell.Tabs.ActivePage := PageBeforeDebug;
+      Shell.EditorTabChanged(Shell.Tabs, 0);
+    end;
+    { run without debugging: the program runs and its exit code comes back }
+    ExecuteCommand('run.withoutDebugging');
+    var RunUntil := GetTickCount64 + 20000;
+    while Assigned(Shell.Running) and (GetTickCount64 < RunUntil) do
+    begin
+      Application.ProcessMessages;
+      Sleep(50);
+      Shell.WatchProgram;
+    end;
+    Check('run', (Shell.LastRunExitCode = 0) and not Assigned(Shell.Running), 'exit code ' + IntToStr(Shell.LastRunExitCode));
+    { Edit menu on the editor: select all, copy, undo through the commands }
+    ShapesEditor.SetFocus;
+    ExecuteCommand('edit.selectAll');
+    var AllSelected := ShapesEditor.SelectionAvailable and (Length(ShapesEditor.SelectedText) >= Length(Trim(ShapesEditor.Text)));
+    ExecuteCommand('edit.delete');
+    var Emptied := Trim(ShapesEditor.Text) = '';
+    ExecuteCommand('edit.undo');
+    Check('edit commands', AllSelected and Emptied and (Pos('TShape', ShapesEditor.Text) > 0), Format('selected=%s emptied=%s', [BoolToStr(AllSelected, True), BoolToStr(Emptied, True)]));
+    { surround: Shapes' first two lines in try..finally (one undo step back), a line duplicated }
+    var SurroundBefore := ShapesEditor.Text;
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+    ShapesEditor.SelectionEndPosition := GetPosition(1, 2);
+    var Surrounded := Shell.SurroundWith(ShapesEditor, 'finally');
+    var SurroundText := ShapesEditor.Lines[0] + '|' + ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[3] + '|' + ShapesEditor.Lines[5];
+    ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    var SurroundUndone := ShapesEditor.Text = SurroundBefore;
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    var Duplicated := Shell.DuplicateLine(ShapesEditor) and (ShapesEditor.Lines[1] = ShapesEditor.Lines[0]);
+    ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    Check('surround and duplicate', Surrounded and SurroundText.StartsWith('try|  ') and (Pos('|finally|end;', SurroundText) > 0) and
+      SurroundUndone and Duplicated and (ShapesEditor.Text = SurroundBefore), SurroundText);
+    { a keystroke macro: "ab" recorded, played once more at the line's start - "abab" }
+    var MacroBefore := ShapesEditor.Text;
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    ShapesEditor.MacroRecordToggle;
+    { (keys go through the command processor - its handlers record them) }
+    ShapesEditor.CommandProcessor(TKeyCommands.Char, 'a', nil);
+    ShapesEditor.CommandProcessor(TKeyCommands.Char, 'b', nil);
+    ShapesEditor.MacroRecordToggle;
+    ShapesEditor.MacroPlay;
+    var MacroLine := ShapesEditor.Lines[0];
+    ShapesEditor.Text := MacroBefore;
+    Check('keystroke macro', MacroLine.StartsWith('abab'), MacroLine);
+    { quick fixes: TStringList in a unit without Classes - its unit offered, and the declarations }
+    var FixBefore := ShapesEditor.Text;
+    ShapesEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'procedure Go;' +
+      sLineBreak + 'begin' + sLineBreak + '  List := TStringList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+    ShapesEditor.TextPosition := GetPosition(12, 5);
+    var Fixes := string.Join(',', Shell.QuickFixes(ShapesEditor));
+    Shell.ApplyQuickFix(ShapesEditor, 'uses:Classes');
+    var FixedText := ShapesEditor.Text;
+    ShapesEditor.Text := FixBefore;
+    Check('quick fixes', (Pos('uses:Classes', Fixes) > 0) and (Pos('var', Fixes) > 0) and (Pos('Classes', FixedText) > 0) and
+      (Pos('uses', FixedText) > 0), Fixes + ' / ' + FixedText.Replace(sLineBreak, ' | '));
+    { Ctrl+/: the line commented, again: as it was (the editor's own command) }
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    var LineBeforeComment := ShapesEditor.Lines[0];
+    ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
+    var Commented := ShapesEditor.Lines[0];
+    { (the caret goes on to the next line, as editors do) }
+    ShapesEditor.TextPosition := GetPosition(1, 0);
+    ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
+    Check('toggle comment', Commented.TrimLeft.StartsWith('//') and (ShapesEditor.Lines[0] = LineBeforeComment),
+      Commented + ' / ' + ShapesEditor.Lines[0]);
+    { Delphi's Ctrl+K N / Ctrl+K O: bound, and the selection upper then lower case (undone after) }
+    var UpperAt := ShapesEditor.KeyCommands.FindKeyCodes(Ord('K'), [ssCtrl], Ord('N'), []);
+    var LowerAt := ShapesEditor.KeyCommands.FindKeyCodes(Ord('K'), [ssCtrl], Ord('O'), []);
+    var CaseBound := (UpperAt >= 0) and (ShapesEditor.KeyCommands[UpperAt].Command = TKeyCommands.UpperCase) and
+      (LowerAt >= 0) and (ShapesEditor.KeyCommands[LowerAt].Command = TKeyCommands.LowerCase);
+    var CaseLine := ShapesEditor.Lines[0];
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+    ShapesEditor.SelectionEndPosition := GetPosition(Length(CaseLine) + 1, 0);
+    ShapesEditor.ExecuteCommand(TKeyCommands.UpperCase, #0, nil);
+    var UpperLine := ShapesEditor.Lines[0];
+    ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    Check('editor: Ctrl+K N / Ctrl+K O', CaseBound and (UpperLine = AnsiUpperCase(CaseLine)) and (ShapesEditor.Lines[0] = CaseLine),
+      UpperLine + ' / ' + ShapesEditor.Lines[0]);
+    { Toggle Case: the selection's letters swapped (undone after) }
+    var ToggleLine := ShapesEditor.Lines[0];
+    ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+    ShapesEditor.SelectionEndPosition := GetPosition(5, 0);
+    var ToggledOk := Shell.ActiveEditor = ShapesEditor;
+    if ToggledOk then
+    begin
+      Shell.ToggleCaseCommand;
+      ToggledOk := ShapesEditor.Lines[0] = AnsiUpperCase(Copy(ToggleLine, 1, 4)) + Copy(ToggleLine, 5, MaxInt);
+      ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+    end;
+    Check('editor: toggle case', ToggledOk and (ShapesEditor.Lines[0] = ToggleLine), ShapesEditor.Lines[0]);
+    Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
+      Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
+    { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }
+    var Candidates: TCompletionProposalParams := Default(TCompletionProposalParams);
+    Candidates.Items := TTextEditorCompletionProposalItems.Create;
+    try
+      Shell.CompletionExecute(Shell.ActiveEditor, Candidates);
+      var Found := '';
+      for var Candidate in Candidates.Items do
+        if (Candidate.Keyword = 'TShape') or (Candidate.Keyword = 'Shapes') or (Candidate.Keyword = 'TButton') then
+          Found := Found + Candidate.Keyword + ' ';
+      Check('completion', (Pos('Shapes ', Found) > 0) and (Pos('TButton ', Found) > 0), Found);
+    finally
+      Candidates.Items.Free;
+    end;
+    { the open API: what another program asks the IDE (the same commands the pipe runs) }
+    var State := ExecuteCommand('ide.state');
+    Check('api state', (Pos('"files":[', State) > 0) and (Pos('Hello.pas', State) > 0), Copy(State, 1, 160));
+    var EditorText := ExecuteCommand('editor.text', '{"path":"' + MainFile.Replace('\', '\\') + '"}');
+    Check('api editor text', Pos('WriteLn(Greeting)', EditorText) > 0, Copy(EditorText, 1, 120));
+    Shell.BuildProject('check');
+    Check('syntax check', Shell.LastBuildOk, IntToStr(Length(Shell.FDiagnostics)));
+    var Built := ExecuteCommand('ide.build');
+    var Information := string.Join('|', Shell.ProjectInformation);
+    Check('project information', Information.Contains('=' + SRes(@SInfoSucceeded)) and Information.Contains(' bytes'), Information);
+    Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
+    { File: a new form (unit + form file, in the designer), a new unit; closing tabs }
+    var DesignsBefore := Length(Shell.Designs);
+    ExecuteCommand('file.new.form');
+    var NewDesign := Shell.ActiveDesign;
+    Check('new form', Assigned(NewDesign) and (Length(Shell.Designs) = DesignsBefore + 1) and
+      FileExists(ExtractFilePath(MainFile) + 'Form1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
+      (NewDesign.Surface.Caption = 'Form1'),
+      if Assigned(NewDesign) then NewDesign.FileName + ' caption=' + NewDesign.Surface.Caption else 'no design');
+    { File > New > Frame: a TFrame unit and its form file, in the designer; the project still checks }
+    ExecuteCommand('file.new.frame');
+    var FrameDesign := Shell.ActiveDesign;
+    var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Frame1.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Frame1.pas', TEncoding.UTF8) else '';
+    Shell.BuildProject('check');
+    Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
+      FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
+      if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
+    { Tools > Options (Delphi 13.2's pages): the environment overrides while a program starts, then the IDE's own
+      values again; the new options through their file }
+    var KeptOverrides := Shell.Options.EnvironmentOverrides;
+    Shell.Options.EnvironmentOverrides := 'LUMI_SELFTEST_ENV=42' + #10 + 'LUMI_SELFTEST_TWO=a=b';
+    Shell.StartLeakReport('');
+    var DuringRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV') + '|' + GetEnvironmentVariable('LUMI_SELFTEST_TWO');
+    Shell.StopLeakReport;
+    var AfterRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV');
+    Shell.Options.EnvironmentOverrides := KeptOverrides;
+    var PageOptions := TIdeOptions.Defaults;
+    PageOptions.ShowBuildProgress := False;
+    PageOptions.CompletionDelay := 750;
+    PageOptions.AutoParameterHints := False;
+    PageOptions.EnvironmentOverrides := 'A=1' + #10 + 'B=2';
+    var PageBack := TIdeOptions.FromJson(PageOptions.ToJson);
+    var KeptInspectorOptions := Shell.Options;
+    Shell.Options.InspectorInstances := False;
+    Shell.Options.InspectorStatusBar := True;
+    Shell.Options.InspectorGridLines := False;
+    Shell.ApplyOptions;
+    var InspectorLook := not Shell.Instances.Visible and Shell.Inspector.ShowStatusBar and not Shell.Inspector.ShowGridLines;
+    Shell.Options := KeptInspectorOptions;
+    Shell.ApplyOptions;
+    InspectorLook := InspectorLook and Shell.Instances.Visible and not Shell.Inspector.ShowStatusBar;
+    Check('options page: object inspector', InspectorLook, BoolToStr(InspectorLook, True));
+    { IDE Environment: through the options file; the Reopen list no longer than asked }
+    var EnvironmentOptions := TIdeOptions.Defaults;
+    EnvironmentOptions.WelcomeAtStart := False;
+    EnvironmentOptions.RecentCount := 3;
+    var EnvironmentBack := TIdeOptions.FromJson(EnvironmentOptions.ToJson);
+    var KeptRecentCount := Shell.Options.RecentCount;
+    Shell.Options.RecentCount := 1;
+    var RecentShown := Length(Shell.RecentProjects);
+    Shell.Options.RecentCount := KeptRecentCount;
+    Check('options page: ide environment', not EnvironmentBack.WelcomeAtStart and (EnvironmentBack.RecentCount = 3) and
+      TIdeOptions.Defaults.WelcomeAtStart and (TIdeOptions.Defaults.RecentCount = 10) and (RecentShown <= 1),
+      Format('%d %d', [EnvironmentBack.RecentCount, RecentShown]));
+    Check('options pages: compiling, environment, code insight', (DuringRun = '42|a=b') and (AfterRun = '') and
+      not PageBack.ShowBuildProgress and (PageBack.CompletionDelay = 750) and not PageBack.AutoParameterHints and
+      (PageBack.EnvironmentOverrides = 'A=1' + #10 + 'B=2'), Format('during %s, after "%s"', [DuringRun, AfterRun]));
+    { Project > Options' pages: the keys lumi build reads, read back the same; off and 0 left out }
+    var DetailsFolder := TPath.Combine(ExtractFilePath(MainFile), 'projectdetails-check');
+    ForceDirectories(DetailsFolder);
+    TFile.WriteAllText(TPath.Combine(DetailsFolder, 'lumi.json'), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
+    var OldStyle := Shell.ReadProjectDetails(DetailsFolder);
+    var WantedDetails := Default(TProjectDetails);
+    WantedDetails.Optimization := 3;
+    WantedDetails.RangeChecks := True;
+    WantedDetails.IOChecks := True;
+    WantedDetails.HideHints := True;
+    WantedDetails.DisabledMessages := '5025;5027';
+    WantedDetails.MapFile := True;
+    WantedDetails.StackSize := 2097152;
+    Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+    var DetailsText := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8).Replace(' ', '')
+      .Replace(#9, '').Replace(#13, '').Replace(#10, '');
+    var DetailsBack := Shell.ReadProjectDetails(DetailsFolder);
+    WantedDetails.Optimization := 0;
+    WantedDetails.RangeChecks := False;
+    Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+    var Cleared := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8);
+    TDirectory.Delete(DetailsFolder, True);
+    Check('project options: compiler, hints, linker', (OldStyle.Optimization = 2) and
+      DetailsText.Contains('"optimization":3') and DetailsText.Contains('"rangeChecks":true') and
+      DetailsText.Contains('"disabledMessages":["5025","5027"]') and DetailsText.Contains('"stackSize":2097152') and
+      not DetailsText.Contains('overflowChecks') and (DetailsBack.Optimization = 3) and DetailsBack.IOChecks and
+      DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
+      not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
+      DetailsText);
+    { build configurations (Delphi's Debug and Release): made from the project's, each one's keys over it, the active
+      one set; a configuration's false written (it overrides the project's true) }
+    var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');
+    ForceDirectories(ConfigFolder);
+    TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"] }',
+      TEncoding.UTF8);
+    Shell.SetActiveConfiguration(ConfigFolder, 'Release');
+    var MadeConfigs := string.Join(',', Shell.ProjectConfigurations(ConfigFolder));
+    var ReleaseDetails := Shell.ReadProjectDetails(ConfigFolder, 'Release');
+    var DebugDetails := Shell.ReadProjectDetails(ConfigFolder, 'Debug');
+    var NoRange := ReleaseDetails;
+    NoRange.RangeChecks := False;
+    Shell.WriteProjectDetails(ConfigFolder, NoRange, 'Release');
+    var ReleaseAfter := Shell.ReadProjectDetails(ConfigFolder, 'Release');
+    var BaseAfter := Shell.ReadProjectDetails(ConfigFolder);
+    var ActiveAfter := Shell.ActiveConfiguration(ConfigFolder);
+    TDirectory.Delete(ConfigFolder, True);
+    Check('build configurations', (MadeConfigs = 'Debug,Release') and (ActiveAfter = 'Release') and
+      (ReleaseDetails.Optimization = 2) and not ReleaseDetails.DebugInfo and ReleaseDetails.RangeChecks and
+      (ReleaseDetails.Defines = 'RELEASE') and DebugDetails.DebugInfo and (DebugDetails.Optimization = 0) and
+      DebugDetails.Assertions and not ReleaseAfter.RangeChecks and BaseAfter.RangeChecks and (BaseAfter.Defines = 'BASE'),
+      MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines);
+    { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
+    var KeptDefaultFolder := Shell.DefaultProjectFolder;
+    Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');
+    if DirectoryExists(Shell.DefaultProjectFolder) then
+      TDirectory.Delete(Shell.DefaultProjectFolder, True);
+    var Squeezed := function(const AText: string): string
+      begin
+        Result := AText.Replace(' ', '').Replace(#9, '').Replace(#13, '').Replace(#10, '');
+      end;
+    var PlainSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+    ForceDirectories(Shell.DefaultProjectFolder);
+    Shell.WriteProjectSettings(Shell.DefaultProjectFolder, '', '.;lib', '');
+    Shell.WriteCompilerOptions(Shell.DefaultProjectFolder, 'TRACE', True, False);
+    var DefaultSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+    TDirectory.Delete(Shell.DefaultProjectFolder, True);
+    Shell.DefaultProjectFolder := KeptDefaultFolder;
+    Check('project default options', PlainSettings.Contains('"paths":["."]') and
+      DefaultSettings.Contains('"main":"P.dpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
+      DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
+      PlainSettings + ' / ' + DefaultSettings);
+    { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
+    var KeptDependencies := Shell.GroupDependencies;
+    Shell.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',
+      'C:\g\core' + #9 + 'C:\g\app'];
+    var Ordered := string.Join(',', Shell.BuildOrder(['C:\g\tool', 'C:\g\app', 'C:\g\lib']));
+    Shell.GroupDependencies := KeptDependencies;
+    Check('project dependencies: build order', Ordered = 'C:\g\tool,C:\g\core,C:\g\lib,C:\g\app', Ordered);
+    { Project > Clear Unit Cache / Clean (Delphi 13.2's): the units' folder, then the whole build output; nothing
+      else of the project }
+    var ProjectOut := TPath.Combine(ExtractFilePath(MainFile), 'out');
+    ForceDirectories(TPath.Combine(ProjectOut, 'dcu'));
+    TFile.WriteAllText(TPath.Combine(ProjectOut, 'dcu\probe.ppu'), 'x');
+    TFile.WriteAllText(TPath.Combine(ProjectOut, 'probe.exe'), 'x');
+    ExecuteCommand('project.clearUnitCache');
+    var UnitsGone := not DirectoryExists(TPath.Combine(ProjectOut, 'dcu')) and FileExists(TPath.Combine(ProjectOut, 'probe.exe'));
+    ExecuteCommand('project.clean');
+    var CleanGone := not DirectoryExists(ProjectOut) and FileExists(MainFile);
+    var Delphi132Ids := True;
+    for var Id in ['project.clean', 'project.clearUnitCache', 'project.addNewProject', 'search.goToDefinition',
+      'search.goToImplementation', 'view.desktops.startup', 'file.openFavorite.properties'] do
+      Delphi132Ids := Delphi132Ids and Assigned(FindCommand(Id));
+    Check('Delphi 13.2 menu items', UnitsGone and CleanGone and Delphi132Ids and Assigned(Shell.FavoriteMenuItem),
+      Format('units %s, clean %s, commands %s', [BoolToStr(UnitsGone, True), BoolToStr(CleanGone, True),
+      BoolToStr(Delphi132Ids, True)]));
+    { File > New > Data Module: a TDataModule unit and its form file, in the designer - a timer goes on it, a
+      button does not; the project still checks (the data module's file against its class) }
+    ExecuteCommand('file.new.dataModule');
+    var ModuleDesign := Shell.ActiveDesign;
+    var ModuleUnitText := if FileExists(ExtractFilePath(MainFile) + 'DataModule1.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'DataModule1.pas', TEncoding.UTF8) else '';
+    var ModuleComponents := -1;
+    var ModuleIsData := Assigned(ModuleDesign) and ModuleDesign.IsDataModule and
+      (ModuleDesign.Designed.FormClassName = 'TDataModule1');
+    var ModuleTimer := False;
+    if Assigned(ModuleDesign) then
+    begin
+      var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
+      Shell.PalettePlace(nil, UI.StdCtrls.TButton);
+      var AfterButton := ModuleDesign.Surface.ComponentCount;
+      Shell.PalettePlace(nil, UI.Timers.TTimer);
+      ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
+      ModuleComponents := AfterButton - ComponentsBefore;
+      Shell.SaveDesign(ModuleDesign);
+      { closed again (the tests after count the designs open) }
+      Shell.Tabs.ActivePage := ModuleDesign.Page;
+      ExecuteCommand('file.close');
+    end;
+    Shell.BuildProject('check');
+    var PaletteHasModule := False;
+    for var PaletteClass in Shell.Palette.AllClasses do
+      PaletteHasModule := PaletteHasModule or PaletteClass.InheritsFrom(UI.ExtCtrls.TDataModule);
+    Check('new data module', ModuleIsData and ModuleUnitText.Contains('= class(TDataModule)') and
+      (ModuleComponents = 0) and ModuleTimer and Shell.LastBuildOk and not PaletteHasModule,
+      Format('design %s, button %d, timer %s, built %s', [BoolToStr(Assigned(ModuleDesign), True), ModuleComponents,
+      BoolToStr(ModuleTimer, True), BoolToStr(Shell.LastBuildOk, True)]));
+    { a frame placed on a form: its own file makes its components (owned by it), the form's file places it }
+    RegisterFormDef(TCheckFrame, 'format 1' + #10 + 'form CheckFrame: TCheckFrame {' + #10 + '  Width = 200' + #10 +
+      '  FrameEdit: TEdit {' + #10 + '    Left = 4' + #10 + '  }' + #10 + '}' + #10, 'CheckFrame.form');
+    RegisterFormDef(TCheckFrameHost, 'format 1' + #10 + 'form CheckFrameHost: TCheckFrameHost {' + #10 +
+      '  PlacedFrame: TCheckFrame {' + #10 + '    Left = 10' + #10 + '  }' + #10 + '}' + #10, 'CheckFrameHost.form');
+    var FrameHost := TCheckFrameHost.Create(nil);
+    try
+      var PlacedFrame := FrameHost.PlacedFrame;
+      Check('frame placed on a form', Assigned(PlacedFrame) and (PlacedFrame.Left = 10) and (PlacedFrame.Width = 200) and
+        Assigned(PlacedFrame.FrameEdit) and (PlacedFrame.FrameEdit.Owner = PlacedFrame) and (PlacedFrame.FrameEdit.Parent = PlacedFrame) and
+        (PlacedFrame.FrameEdit.Left = 4), if Assigned(PlacedFrame) then Format('left %d width %d', [PlacedFrame.Left, PlacedFrame.Width]) else 'none');
+    finally
+      FrameHost.Free;
+    end;
+    { Project > Add to Repository, then the item from New Items: copied in as Form2 (unit, class and form
+      renamed), added to the program, and the project still checks; the test's own repository, removed after }
+    Shell.RepositoryFolder := TPath.Combine(ExtractFilePath(MainFile), 'repository-check');
+    var AddedToRepository := Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'CheckItem');
+    var RepositoryListed := string.Join(',', Shell.RepositoryItems) = 'CheckItem';
+    var UsedDesign := Shell.UseRepositoryItem('CheckItem');
+    var UsedUnit := if FileExists(ExtractFilePath(MainFile) + 'Form2.pas') then
+      TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form2.pas', TEncoding.UTF8) else '';
+    Shell.BuildProject('check');
+    var UsedBuilt := Shell.LastBuildOk;
+    Check('object repository', AddedToRepository and RepositoryListed and Assigned(UsedDesign) and
+      (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Form2;') and
+      UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('Form2Def') and not UsedUnit.Contains('Form1') and UsedBuilt,
+      Format('added %s listed %s built %s', [BoolToStr(AddedToRepository, True), BoolToStr(RepositoryListed, True),
+        BoolToStr(UsedBuilt, True)]) + ' ' + Copy(UsedUnit.Replace(#10, ' / '), 1, 200));
+    if Assigned(UsedDesign) then
+    begin
+      Shell.Tabs.ActivePage := UsedDesign.Page;
+      ExecuteCommand('file.close');
+    end;
+    { Line Endings: a file's own kept for new lines, mixed ones made the same on opening (the option), Edit > Line
+      Endings > LF changing every line; the files the IDE makes with the option's }
+    var EndingsFile := ExtractFilePath(MainFile) + 'Endings.pas';
+    TFile.WriteAllText(EndingsFile, 'unit Endings;'#10'interface'#13#10'implementation'#10'end.'#10, TEncoding.UTF8);
+    var KeptUnify := Shell.Options.UnifyLineEndings;
+    Shell.Options.UnifyLineEndings := True;
+    var EndingsEditor := Shell.OpenFile(EndingsFile);
+    Shell.Options.UnifyLineEndings := KeptUnify;
+    var EndingsMixed, EndingsAny: Boolean;
+    var OpenedEnding := LineEndingOf(EndingsEditor, EndingsMixed, EndingsAny);
+    var UnifiedOnOpen := (OpenedEnding = lbLF) and not EndingsMixed and (EndingsEditor.Lines.LineBreak = lbLF);
+    ExecuteCommand('editor.lineEnding.crlf');
+    Shell.SaveActive;
+    var SavedEndings := TFile.ReadAllText(EndingsFile, TEncoding.UTF8);
+    var ConvertedSaved := (Length(SavedEndings) - Length(SavedEndings.Replace(#10, '')) = 4) and
+      (Length(SavedEndings) - Length(SavedEndings.Replace(#13, '')) = 4);
+    var EndingTitle := FindCommand('editor.lineEnding.crlf').TitleText;
+    ExecuteCommand('file.close');
+    System.SysUtils.DeleteFile(EndingsFile);
+    Check('line endings', UnifiedOnOpen and ConvertedSaved and EndingTitle.StartsWith(#$2713),
+      Format('opened %s mixed %s saved %s', [LineEndingName(OpenedEnding), BoolToStr(EndingsMixed, True),
+      SavedEndings.Replace(#13, '\r').Replace(#10, '\n')]));
+    { Source Options: a language's own tab width and tab character on its files, the others the editor's }
+    var KeptLanguageTabs := Shell.Options.LanguageTabs;
+    Shell.Options.LanguageTabs := 'CSS=2,tabs';
+    var CssFile := ExtractFilePath(MainFile) + 'tabs-check.css';
+    TFile.WriteAllText(CssFile, 'a { color: red; }' + sLineBreak, TEncoding.UTF8);
+    var CssEditor := Shell.OpenFile(CssFile);
+    var CssTabs := Assigned(CssEditor) and (CssEditor.Tabs.Width = 2) and not (toTabsToSpaces in CssEditor.Tabs.Options);
+    ExecuteCommand('file.close');
+    System.SysUtils.DeleteFile(CssFile);
+    var PascalWidth := 0;
+    var PascalTabs := False;
+    var PascalOwn := LanguageTabsOf(Shell.Options.LanguageTabs, 'Pascal', PascalWidth, PascalTabs);
+    Shell.Options.LanguageTabs := KeptLanguageTabs;
+    Check('source options', CssTabs and not PascalOwn and (SourceLanguageOf('X.dpr') = 0) and (SourceLanguageOf('a.CSS') = 2),
+      BoolToStr(CssTabs, True));
+    { Options > Search: an editor's Find starts with them; Options > Status Bar: a part left out, then back }
+    var KeptOptionsForSearch := Shell.Options;
+    Shell.Options.SearchCase := True;
+    Shell.Options.SearchWrap := False;
+    var SearchFile := ExtractFilePath(MainFile) + 'search-check.pas';
+    TFile.WriteAllText(SearchFile, 'unit SearchCheck;' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+    var SearchEditor := Shell.OpenFile(SearchFile);
+    var SearchTook := Assigned(SearchEditor) and SearchEditor.FindController.CaseSensitive and
+      not SearchEditor.FindController.WrapAround and SearchEditor.FindController.HighlightResults;
+    ExecuteCommand('file.close');
+    System.SysUtils.DeleteFile(SearchFile);
+    Shell.Options.HiddenStatusParts := 'zoom,encoding';
+    Shell.ApplyStatusParts;
+    var PartsHidden := not Shell.EditorStatus.Panels.Find('zoom').Visible and not Shell.EditorStatus.Panels.Find('encoding').Visible and
+      Shell.EditorStatus.Panels.Find('position').Visible;
+    Shell.Options := KeptOptionsForSearch;
+    Shell.ApplyStatusParts;
+    var PartsBack := Shell.EditorStatus.Panels.Find('zoom').Visible;
+    Check('search and status bar options', SearchTook and PartsHidden and PartsBack,
+      Format('search %s hidden %s back %s', [BoolToStr(SearchTook, True), BoolToStr(PartsHidden, True), BoolToStr(PartsBack, True)]));
+    { View > Zen Mode: the panels and (the options) the tool bar and the status bar hidden; again: back as they were }
+    var ToolsBefore := Shell.Tools.Visible;
+    var LeftBefore := Shell.LeftDock.Visible;
+    ExecuteCommand('view.zenMode');
+    var ZenHid := Shell.ZenOn and not Shell.LeftDock.Visible and not Shell.RightDock.Visible and not Shell.BottomDock.Visible and
+      (Shell.Tools.Visible = not Shell.Options.ZenHideTools) and (Shell.Menu.Visible = not Shell.Options.ZenHideMenu);
+    ExecuteCommand('view.zenMode');
+    var ZenBack := not Shell.ZenOn and (Shell.Tools.Visible = ToolsBefore) and (Shell.LeftDock.Visible = LeftBefore);
+    Check('zen mode', ZenHid and ZenBack and (FindCommand('view.zenMode').Shortcut = 'Shift+Alt+Z'),
+      BoolToStr(ZenHid, True) + ' ' + BoolToStr(ZenBack, True));
+    { IDE Insight: the options' pages listed (one opens its page), a kind left out, the one chosen last first }
+    var KeptInsight := Shell.Options;
+    var PageListed := False;
+    for var Entry in Shell.InsightEntries do
+      if (Entry.Kind = ikSetting) and (Entry.Value = 'page:16') then
+        PageListed := True;
+    Shell.Options.HiddenInsight := 'components';
+    var ComponentsLeft := False;
+    for var Entry in Shell.InsightEntries do
+      if Entry.Kind = ikComponent then
+        ComponentsLeft := True;
+    Shell.Options := KeptInsight;
+    Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.OptionsPageTitles) = 23),
+      BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
+    { Options > Event Log: a kind left out not logged, the length kept; Symbol Tables: lumidbg's environment }
+    var KeptDebugOptions := Shell.Options;
+    var KeptEvents := Shell.EventLog.Items.Count;
+    Shell.Options.HiddenEvents := 'thread';
+    Shell.DebugEvent('{"event":"thread","text":"left out"}');
+    var ThreadLeftOut := Shell.EventLog.Items.Count = KeptEvents;
+    Shell.Options.EventLength := 2;
+    for var EventIndex := 1 to 4 do
+      Shell.DebugEvent('{"event":"output","text":"line ' + IntToStr(EventIndex) + '"}');
+    var LengthKept := (Shell.EventLog.Items.Count = 2) and Shell.EventLog.Items[1].Caption.EndsWith('line 4');
+    Shell.Options.LoadAllSymbols := False;
+    Shell.Options.SymbolPath := 'C:\Symbols';
+    Shell.ApplyDebuggerEnvironment;
+    var SymbolsSet := (GetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS') = '0') and (GetEnvironmentVariable('LUMIDBG_SYMBOLS') = 'C:\Symbols');
+    Shell.Options := KeptDebugOptions;
+    Shell.ApplyDebuggerEnvironment;
+    Shell.EventLog.Items.Clear;
+    Check('debugger options: event log, symbols', ThreadLeftOut and LengthKept and SymbolsSet,
+      Format('thread %s length %s symbols %s', [BoolToStr(ThreadLeftOut, True), BoolToStr(LengthKept, True), BoolToStr(SymbolsSet, True)]));
+    { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
+    Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
+    Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);
+    var RenamedListed := string.Join(',', Shell.RepositoryItems);
+    Shell.ApplyRepositoryChanges(['Renamed'], ['']);
+    var DeletedListed := string.Join(',', Shell.RepositoryItems);
+    Check('tools repository: rename, delete', (RenamedListed = 'CheckItem,Renamed') and (DeletedListed = 'CheckItem') and
+      not DirectoryExists(TPath.Combine(Shell.RepositoryFolder, 'Renamed')), RenamedListed + ' / ' + DeletedListed);
+    { Project > Languages: a unit's resource strings into en's file and the registering unit; the project built
+      with it; a translation kept by an update that adds a new string; the language removed }
+    var LangUnit := ExtractFilePath(MainFile) + 'Greeting.pas';
+    TFile.WriteAllText(LangUnit, 'unit Greeting;' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+      'resourcestring' + sLineBreak + '  SHello = ''안녕''''하세요'';' + sLineBreak + sLineBreak + 'implementation' + sLineBreak +
+      sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+    var LanguageAdded := Shell.AddProjectLanguage('en');
+    var EnFile := Shell.ProjectLanguageFile('en');
+    var EnText := if FileExists(EnFile) then TFile.ReadAllText(EnFile, TEncoding.UTF8) else '';
+    Shell.BuildProject;
+    var LanguageBuilt := Shell.LastBuildOk;
+    var BuiltLang := FileExists(TPath.Combine(ExtractFilePath(Shell.LastOutput), 'data\lang\en\' + ExtractFileName(EnFile)));
+    TFile.WriteAllText(EnFile, EnText.Replace('Greeting.SHello=안녕''하세요', 'Greeting.SHello=Hello'), TEncoding.UTF8);
+    TFile.WriteAllText(LangUnit, TFile.ReadAllText(LangUnit, TEncoding.UTF8).Replace('resourcestring' + sLineBreak,
+      'resourcestring' + sLineBreak + '  SBye = ''잘 가요'';' + sLineBreak), TEncoding.UTF8);
+    Shell.UpdateProjectLanguages;
+    var Updated := TFile.ReadAllText(EnFile, TEncoding.UTF8);
+    var LanguageRemoved := Shell.RemoveProjectLanguage('en');
+    var MainUses := TFile.ReadAllText(Shell.ProjectMainFile, TEncoding.UTF8).Contains('ProjectLanguages');
+    Check('project languages', LanguageAdded and EnText.Contains('@lang=en') and EnText.Contains('Greeting.SHello=안녕''하세요') and
+      LanguageBuilt and BuiltLang and Updated.Contains('Greeting.SHello=Hello') and Updated.Contains('Greeting.SBye=잘 가요') and
+      LanguageRemoved and not DirectoryExists(ExtractFilePath(EnFile)) and MainUses,
+      Format('added %s built %s copied %s removed %s uses %s | ', [BoolToStr(LanguageAdded, True), BoolToStr(LanguageBuilt, True),
+        BoolToStr(BuiltLang, True), BoolToStr(LanguageRemoved, True), BoolToStr(MainUses, True)]) + Updated.Replace(sLineBreak, ' / '));
+    { Tools > Template Libraries: a library folder's item listed after the user's and found there }
+    var LibraryFolder := TPath.Combine(ExtractFilePath(MainFile), 'library-check');
+    ForceDirectories(TPath.Combine(LibraryFolder, 'TeamItem'));
+    TFile.Copy(ExtractFilePath(MainFile) + 'Form1.form', TPath.Combine(LibraryFolder, 'TeamItem\Form1.form'), True);
+    Shell.TemplateLibraries := [LibraryFolder];
+    var LibraryItems := string.Join(',', Shell.RepositoryItems);
+    var LibraryItemFolder := Shell.RepositoryItemFolder('TeamItem');
+    Shell.TemplateLibraries := nil;
+    TDirectory.Delete(LibraryFolder, True);
+    { View > New Edit Window: typing in the window changes the file's editor (one buffer); closing the tab's
+      editor takes the window with it }
+    var SharedOk := False;
+    var SharedText := '';
+    if Assigned(Shell.ActiveEditor) then
+    begin
+      var Primary := Shell.ActiveEditor;
+      var Before := Primary.Text;
+      var Window := Shell.NewEditWindow(Primary);
+      InsertText(Window.View, GetPosition(1, 0), '{shared}');
+      SharedText := Copy(Primary.Text, 1, 20);
+      var BackInWindow := Window.View.Text.StartsWith('{shared}');
+      InsertText(Primary, GetPosition(1, 0), '{both}');
+      SharedOk := SharedText.StartsWith('{shared}') and BackInWindow and Window.View.Text.StartsWith('{both}{shared}');
+      Window.Free;
+      Primary.Text := Before;
+      Primary.Modified := False;
+    end;
+    Check('new edit window', SharedOk and FindCommand('view.newEditWindow').IsEnabled, SharedText);
+    { Tools > Options > Editor: the open editors take the font, its size, the tab width and the completion after
+      a dot; kept in the options' JSON }
+    var KeptOptions := Shell.Options;
+    Shell.Options.EditorFont := 'Consolas';
+    Shell.Options.EditorFontSize := 13;
+    Shell.Options.TabWidth := 4;
+    Shell.Options.AutoCompletion := True;
+    Shell.ApplyOptions;
+    var OptionsEditor := Shell.ActiveEditor;
+    var EditorTook := Assigned(OptionsEditor) and (OptionsEditor.Fonts.Text.Name = 'Consolas') and (OptionsEditor.Fonts.Text.Size = 13) and
+      (OptionsEditor.Tabs.Width = 4) and OptionsEditor.CompletionProposal.Trigger.Active;
+    var RoundTrip := TIdeOptions.FromJson(Shell.Options.ToJson);
+    Shell.Options := KeptOptions;
+    Shell.ApplyOptions;
+    Check('editor options', EditorTook and (RoundTrip.EditorFont = 'Consolas') and (RoundTrip.EditorFontSize = 13) and
+      (RoundTrip.TabWidth = 4) and RoundTrip.AutoCompletion, BoolToStr(EditorTook, True));
+    { File > New > Customize: a chosen repository item in the New menu, its command making it }
+    Shell.NewMenuItems := ['CheckItem'];
+    Shell.BuildMenu;
+    var NewMenuCaptions := '';
+    for var ItemIndex := 0 to Shell.Menu.Items[0].Items.Count - 1 do
+      if PlainCaption(Shell.Menu.Items[0].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdFileNew)) then
+        for var Sub := 0 to Shell.Menu.Items[0].Items[ItemIndex].Items.Count - 1 do
+          NewMenuCaptions := NewMenuCaptions + Shell.Menu.Items[0].Items[ItemIndex].Items[Sub].Caption + '|';
+    var ItemCommandTitle := FindCommand('file.new.item.1').TitleText;
+    Shell.NewMenuItems := nil;
+    Shell.BuildMenu;
+    Check('file new customize', NewMenuCaptions.EndsWith('|CheckItem|') and (ItemCommandTitle = 'CheckItem') and
+      FindCommand('file.new.customize').IsEnabled, NewMenuCaptions + ' ' + ItemCommandTitle);
+    Check('template libraries', (LibraryItems = 'CheckItem,TeamItem') and SameText(LibraryItemFolder, TPath.Combine(LibraryFolder, 'TeamItem')) and
+      FindCommand('tools.templateLibraries').IsEnabled, LibraryItems + ' ' + LibraryItemFolder);
+    TDirectory.Delete(Shell.RepositoryFolder, True);
+    { Component > Install Packages: tests\designpkg's package (built beside by build-studio) - its component on
+      the palette's Samples page, its Register run; removed again: off the palette }
+    { the platform's out\designpkg, found up from the program's folder (bin, or a pilot's run folder) }
+    var CheckPackage := '';
+    var SearchFolder := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+    while (CheckPackage = '') and (SearchFolder <> '') do
+    begin
+      if FileExists(SearchFolder + '\out\designpkg\checkpkg100.fpl') then
+        CheckPackage := SearchFolder + '\out\designpkg\checkpkg100.fpl';
+      var Parent := ExcludeTrailingPathDelimiter(ExtractFilePath(SearchFolder));
+      if Parent = SearchFolder then
+        Break;
+      SearchFolder := Parent;
+    end;
+    if FileExists(CheckPackage) then
+    begin
+      var InstallFailure := Shell.InstallDesignPackage(CheckPackage);
+      var LampOnPalette := string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp');
+      var LampClass := GetClass('TCheckLamp');
+      var Installed := Length(Shell.InstalledPackages);
+      { Install Packages unchecked: unloaded, remembered off; checked again: loaded, nothing off }
+      var OffFailures := Shell.ApplyPackageList([CheckPackage], [False]);
+      var OffListed := Shell.Options.DisabledPackages.Contains(CheckPackage) and (Length(Shell.InstalledPackages) = 0);
+      var OnFailures := Shell.ApplyPackageList([CheckPackage], [True]);
+      Check('install packages: off and on', (OffFailures = '') and OffListed and (OnFailures = '') and
+        (Shell.Options.DisabledPackages = '') and (Length(Shell.InstalledPackages) = 1), OffFailures + ' / ' + OnFailures);
+      var Removed := Shell.UninstallDesignPackage(CheckPackage);
+      Check('install packages', (InstallFailure = '') and LampOnPalette and Assigned(LampClass) and (Installed = 1) and Removed and
+        (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and
+        (GetClass('TCheckLamp') = nil), InstallFailure + Format(' palette %s removed %s', [BoolToStr(LampOnPalette, True),
+        BoolToStr(Removed, True)]));
+    end
+    else
+      Check('install packages', False, 'no out\designpkg\checkpkg100.fpl above ' + ParamStr(0));
+    { MCP (lumi mcp passes these through the pipe): initialize, the tools (the own ones and commands/call), a
+      tool and call run, a notification without an answer, an unknown tool a -32602 }
+    var McpInit := ParseJsonObject(HandleCommandRequest(
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'));
+    var McpList := ParseJsonObject(HandleCommandRequest('{"jsonrpc":"2.0","id":2,"method":"tools/list"}'));
+    var McpState := ParseJsonObject(HandleCommandRequest(
+      '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ide_state","arguments":{}}}'));
+    var McpCall := ParseJsonObject(HandleCommandRequest(
+      '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"call","arguments":{"command":"no.such"}}}'));
+    var McpUnknown := ParseJsonObject(HandleCommandRequest(
+      '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nothing_here"}}'));
+    try
+      var McpNames := '';
+      if Assigned(McpList) then
+        for var ToolIndex := 0 to McpList.O['result'].A['tools'].Count - 1 do
+          McpNames := McpNames + ',' + McpList.O['result'].A['tools'].O[ToolIndex].S['name'];
+      var InitOk := Assigned(McpInit) and (McpInit.O['result'].O['serverInfo'].S['name'] = 'lumiStudio') and
+        (McpInit.O['result'].S['protocolVersion'] = '2025-06-18');
+      var ListOk := McpNames.Contains(',ide_state,') and McpNames.Contains(',designer_setProperty,') and
+        McpNames.EndsWith(',commands,call');
+      var StateOk := Assigned(McpState) and McpState.Contains('result') and not McpState.O['result'].B['isError'] and
+        (McpState.O['result'].A['content'].Count = 1) and McpState.O['result'].A['content'].O[0].S['text'].Contains('"files"');
+      var CallOk := Assigned(McpCall) and McpCall.O['result'].B['isError'];
+      var UnknownOk := Assigned(McpUnknown) and (McpUnknown.O['error'].I['code'] = -32602);
+      var NotificationOk := HandleCommandRequest('{"jsonrpc":"2.0","method":"notifications/initialized"}') = '';
+      Check('mcp', InitOk and ListOk and StateOk and CallOk and UnknownOk and NotificationOk,
+        Format('init %s list %s state %s call %s unknown %s notification %s', [BoolToStr(InitOk, True), BoolToStr(ListOk, True),
+        BoolToStr(StateOk, True), BoolToStr(CallOk, True), BoolToStr(UnknownOk, True), BoolToStr(NotificationOk, True)]));
+    finally
+      McpInit.Free;
+      McpList.Free;
+      McpState.Free;
+      McpCall.Free;
+      McpUnknown.Free;
+    end;
+    { closed again: the form's steps below count the open designs }
+    if Assigned(FrameDesign) then
+    begin
+      Shell.Tabs.ActivePage := FrameDesign.Page;
+      ExecuteCommand('file.close');
+    end;
+    Shell.Tabs.ActivePage := NewDesign.Page;
+    { double click on a button: OnClick's handler in the unit and the form file, and it builds }
+    var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
+    Shell.DesignDefaultAction(NewDesign.Designer);
+    var FormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    { undo takes the handler out of the unit too, redo puts it back }
+    { undo and redo make the design again: found again by its file }
+    var DesignFile := NewDesign.FileName;
+    Shell.UndoDesign(NewDesign);
+    for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var UndoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    Shell.RedoDesign(NewDesign);
+    for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
+      (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
+    { Component > Create Component Template: the button (its event link left behind) onto the Templates page,
+      then placed back on the form as a paste; the test's own folder, removed after }
+    Shell.TemplatesFolder := TPath.Combine(ExtractFilePath(MainFile), 'templates-check');
+    var ButtonControl := NewDesign.Surface.FindComponent('Button1');
+    if ButtonControl is UI.Controls.TControl then
+      NewDesign.Designer.Select(UI.Controls.TControl(ButtonControl));
+    var TemplateMade := Shell.CreateComponentTemplate(NewDesign, 'CheckTemplate');
+    var TemplateText := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form')) then
+      TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form'), TEncoding.UTF8) else '';
+    var TemplateShown := string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates],CheckTemplate');
+    var ComponentsBefore := NewDesign.Surface.ComponentCount;
+    var TemplatePlaced := Shell.PlaceComponentTemplate(NewDesign, 'CheckTemplate');
+    var ComponentsAfter := NewDesign.Surface.ComponentCount;
+    { the placed copy taken out again: the steps below know the form with one button }
+    NewDesign.Designer.DeleteSelected;
+    var ComponentsAgain := NewDesign.Surface.ComponentCount;
+    TDirectory.Delete(Shell.TemplatesFolder, True);
+    Shell.LoadComponentTemplates;
+    Check('component template', TemplateMade and TemplateShown and TemplatePlaced and (ComponentsAfter = ComponentsBefore + 1) and (ComponentsAgain = ComponentsBefore) and
+      TemplateText.Contains('TButton') and not TemplateText.Contains('OnClick') and
+      not string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates]'),
+      Format('made %s shown %s placed %s, %d -> %d', [BoolToStr(TemplateMade, True), BoolToStr(TemplateShown, True),
+        BoolToStr(TemplatePlaced, True), ComponentsBefore, ComponentsAfter]));
+    { a statement in the body (the caret's line), so saving keeps the handler }
+    Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] := '  Close;';
+    Shell.SaveAll;
+    var FormFileText := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.form', TEncoding.UTF8);
+    Check('double click: the handler', (ButtonName = '"Button1"') and (Pos('procedure Button1Click(Sender: TObject);', FormUnit) > 0) and
+      (Pos('procedure TForm1.Button1Click(Sender: TObject);', FormUnit) > 0) and (Pos('OnClick = Button1Click', FormFileText) > 0) and
+      SameText(ExtractFileName(Shell.Tabs.ActivePage.Hint), 'Form1.pas'), FormFileText.Replace(#10, ' / '));
+    { the palette and the form: pick TEdit, click the form - it is there, named and showing its name;
+      the inspector's event column: a typed handler name goes into the code and the form file }
+    Shell.Tabs.ActivePage := NewDesign.Page;
+    Shell.PlaceDesigns;
+    Shell.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
+    { at 120, 200 on the form: the IDE's window gets the click (the form has no window) }
+    var ClickPoint := NewDesign.Surface.PixelsToScreen(Point(120, 200));
+    Winapi.Windows.ScreenToClient(Shell.Handle, ClickPoint);
+    var ClickAt := LPARAM(Word(ClickPoint.X) or (Cardinal(Word(ClickPoint.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, ClickAt);
+    SendMessage(Shell.Handle, WM_LBUTTONUP, 0, ClickAt);
+    var Placed := NewDesign.Surface.FindComponent('Edit1');
+    { the right button on the form: the designer menu opens where it was pressed (the form has no window: the
+      IDE's window gets the press, the designer the point) }
+    var MenuOpenedAt := Default(TRect);
+    var DesignMenuOpened := False;
+    UI.Forms.Queue(procedure
+      begin
+        DesignMenuOpened := HasActivePopup;
+        MenuOpenedAt := ActivePopupScreenRect;
+        CloseAllBarPopups;
+      end);
+    var RightAt := NewDesign.Surface.PixelsToScreen(Point(300, 250));
+    var RightClient := RightAt;
+    Winapi.Windows.ScreenToClient(Shell.Handle, RightClient);
+    var RightParam := LPARAM(Word(RightClient.X) or (Cardinal(Word(RightClient.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, RightParam);
+    SendMessage(Shell.Handle, WM_RBUTTONUP, 0, RightParam);
+    Pump;
+    { asked for where it was pressed (the menu itself is then kept on the monitor: an unattended run's window is
+      off it, so the menu's own place is not the point here) }
+    Check('designer menu on the right button', DesignMenuOpened and (Abs(Shell.DesignPopupAt.X - RightAt.X) <= 2) and
+      (Abs(Shell.DesignPopupAt.Y - RightAt.Y) <= 2) and Assigned(Shell.DesignPopup) and not HasActivePopup,
+      Format('opened=%s asked at %d,%d (pressed %d,%d), shown at %d,%d', [BoolToStr(DesignMenuOpened, True),
+        Shell.DesignPopupAt.X, Shell.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
+    { every panel's menu: its own items, then Docking >, Auto Hide, Close (the palette's own: Sort >) }
+    var PanelMenuSeen: TArray<string> := nil;
+    for var MenuPanelId in ['palette', 'errors', 'terminal', 'changes'] do
+    begin
+      UI.Forms.Queue(procedure
+        begin
+          if HasActivePopup and Assigned(Shell.PanelPopup) then
+            PanelMenuSeen := PanelMenuSeen + [Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption + '|' +
+              Shell.PanelPopup.Items[Shell.PanelPopup.Items.Count - 1].Caption];
+          CloseAllBarPopups;
+        end);
+      var MenuHandled := False;
+      Shell.PanelContextPopup(Shell.PanelById(MenuPanelId), Point(-1, -1), MenuHandled);
+      Pump;
+    end;
+    { the code editor's menu on the right button: its items are the IDE's commands (Cut is one) }
+    var EditorMenuItems := 0;
+    var EditorMenuHasCut := False;
+    var EditorMenuCaptions := '';
+    var MenuEditor := Shell.OpenFile(ChangeFileExt(NewDesign.FileName, '.pas'));
+    { Tools > Options > Editor Display: an editor takes them }
+    var KeptDisplay := Shell.Options;
+    Shell.Options.EditorTabsToSpaces := False;
+    Shell.Options.EditorSmartTabs := True;
+    Shell.Options.EditorPastEndOfLine := True;
+    Shell.Options.EditorRightMargin := True;
+    Shell.Options.EditorRightMarginColumn := 100;
+    Shell.Options.EditorActiveLine := False;
+    Shell.ApplyEditorOptions(MenuEditor);
+    var DisplayTaken := not (toTabsToSpaces in MenuEditor.Tabs.Options) and (toPreviousLineIndent in MenuEditor.Tabs.Options) and
+      (soPastEndOfLine in MenuEditor.Scroll.Options) and MenuEditor.RightMargin.Visible and
+      (MenuEditor.RightMargin.Position = 100) and not MenuEditor.ActiveLine.Visible;
+    Shell.Options := KeptDisplay;
+    Shell.ApplyEditorOptions(MenuEditor);
+    var DisplayBack := (toTabsToSpaces in MenuEditor.Tabs.Options) and (MenuEditor.RightMargin.Position = 80) and
+      MenuEditor.ActiveLine.Visible;
+    Check('options: editor display', DisplayTaken and DisplayBack, BoolToStr(DisplayTaken, True) + ' ' +
+      BoolToStr(DisplayBack, True));
+    { Autorecover: the unsaved edit kept, the text back, put back from the kept text }
+    var MenuEditorText := MenuEditor.Text;
+    var MenuEditorModified := MenuEditor.Modified;
+    ReplaceEditorText(MenuEditor, MenuEditorText + '// recovered' + sLineBreak);
+    MenuEditor.Modified := True;
+    var Kept := Shell.RecoveryText;
+    ReplaceEditorText(MenuEditor, MenuEditorText);
+    MenuEditor.Modified := False;
+    { only this file's (a form remade would leave the test's design behind) }
+    var OnlyThis := JsonObjectOf(['files', JsonArrayOf([JsonObjectOf(['file', ChangeFileExt(NewDesign.FileName,
+      '.pas'), 'text', MenuEditorText + '// recovered' + sLineBreak])])]);
+    var OnlyThisText := OnlyThis.ToJSON(False);
+    OnlyThis.Free;
+    var RecoveredCount := Shell.RestoreRecovery(OnlyThisText);
+    var Recovered := MenuEditor.Text.Contains('// recovered') and MenuEditor.Modified;
+    ReplaceEditorText(MenuEditor, MenuEditorText);
+    MenuEditor.Modified := MenuEditorModified;
+    Check('autorecover', Kept.Contains('// recovered') and (RecoveredCount = 1) and Recovered,
+      Format('%d %s', [RecoveredCount, BoolToStr(Recovered, True)]));
+    { a panel menu left open by the loop above would be the active one when this one is looked at }
+    CloseAllBarPopups;
+    Pump;
+    UI.Forms.Queue(procedure
+      begin
+        if HasActivePopup and Assigned(Shell.EditorPopup) then
+        begin
+          EditorMenuItems := Shell.EditorPopup.Items.Count;
+          for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+            EditorMenuHasCut := EditorMenuHasCut or (PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText));
+          if not EditorMenuHasCut then
+            for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+              EditorMenuCaptions := EditorMenuCaptions + Shell.EditorPopup.Items[MenuIndex].Caption + '|';
+        end;
+        CloseAllBarPopups;
+      end);
+    var EditorMenuHandled := False;
+    Shell.EditorContextPopup(MenuEditor, Point(-1, -1), EditorMenuHandled);
+    Pump;
+    { Toggle Bookmarks > 3: set, then cleared again }
+    MenuEditor.SetFocus;
+    var MarksBefore := Shell.RefreshBookmarks;
+    ExecuteCommand('editor.bookmark.toggle.3');
+    var MarksSet := Length(Shell.BookmarkAt);
+    var SlotPlace: TTextEditorTextPosition;
+    var SlotThree := MenuEditor.GetBookmark(3, SlotPlace);
+    ExecuteCommand('editor.bookmark.toggle.3');
+    { To-Do: added at the caret, changed, taken away }
+    Shell.RefreshToDo;
+    var ToDosBefore := Length(Shell.ToDoPlaces);
+    MenuEditor.TextPosition := GetPosition(0, 1);
+    ExecuteCommand('editor.addToDo', '{"text":"menu test"}');
+    var ToDoAdded := (Length(Shell.ToDoPlaces) = ToDosBefore + 1) and MenuEditor.Text.Contains('{ TODO : menu test }');
+    var ToDoIndex := -1;
+    for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+      if Shell.ToDoList.Items[Index].Caption.Contains('menu test') then
+        ToDoIndex := Index;
+    Shell.ChangeToDo(ToDoIndex, 'menu changed');
+    var ToDoChanged := MenuEditor.Text.Contains('{ TODO : menu changed }') and not MenuEditor.Text.Contains('menu test');
+    for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+      if Shell.ToDoList.Items[Index].Caption.Contains('menu changed') then
+        ToDoIndex := Index;
+    Shell.ChangeToDo(ToDoIndex, '');
+    Check('to-do: add, edit, delete', ToDoAdded and ToDoChanged and not MenuEditor.Text.Contains('TODO : menu') and
+      (Length(Shell.ToDoPlaces) = ToDosBefore), Format('%d, added %s, changed %s, then %d', [ToDosBefore,
+      BoolToStr(ToDoAdded, True), BoolToStr(ToDoChanged, True), Length(Shell.ToDoPlaces)]));
+    Check('editor menu: bookmark 3 toggled', SlotThree and (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
+      Format('%d, %d, %d', [MarksBefore, MarksSet, Length(Shell.BookmarkAt)]));
+    { Sync Edit on and off from the command (the editor's own feature): a word selected (a block only marks the
+      range it works in) }
+    MenuEditor.SelectionStartPosition := GetPosition(1, 0);
+    MenuEditor.SelectionEndPosition := GetPosition(5, 0);
+    ExecuteCommand('refactor.syncEdit');
+    var SyncOn := MenuEditor.SyncEdit.Visible;
+    ExecuteCommand('refactor.syncEdit');
+    Check('sync edit command', SyncOn and not MenuEditor.SyncEdit.Visible, BoolToStr(SyncOn, True));
+    // an IFDEF .. ENDIF directive pair folds (as REGION does): one fold range more than the text with plain comments
+    var FoldText := 'unit Folds;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + '{$IFDEF DEBUG}' +
+      sLineBreak + 'procedure A;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + '{$ENDIF}' + sLineBreak + 'end.';
+    var FoldsBefore := MenuEditor.Text;
+    MenuEditor.Text := FoldText.Replace('{$IFDEF DEBUG}', '{ DEBUG }').Replace('{$ENDIF}', '{ }');
+    Pump;
+    var PlainFolds := MenuEditor.AllCodeFoldingRanges.AllCount;
+    MenuEditor.Text := FoldText;
+    Pump;
+    var IfdefFolds := MenuEditor.AllCodeFoldingRanges.AllCount;
+    MenuEditor.Text := FoldsBefore;
+    Check('folding: {$IFDEF}', IfdefFolds = PlainFolds + 1, Format('%d, %d', [PlainFolds, IfdefFolds]));
+    { Encoding >: UTF-16 LE chosen, then UTF-8 again }
+    var EncodingBefore := MenuEditor.Lines.Encoding;
+    ExecuteCommand('editor.encoding.utf16le');
+    var EncodedAs := EncodingName(MenuEditor.Lines.Encoding);
+    var EncodingTitle := FindCommand('editor.encoding.utf16le').TitleText;
+    MenuEditor.Lines.Encoding := EncodingBefore;
+    MenuEditor.Modified := False;
+    Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+    { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
+    Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('component.import').IsEnabled,
+      BoolToStr(FindCommand('component.import').IsEnabled, True));
+    { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }
+    var DocLines: TArray<string> := ['type', '  { a box', '    of things }', '  [Weak]', '  TBox = class', '  /// <summary>The count.</summary>',
+      '  /// <param name="A">the first</param>', '  function Count(A: Integer): Integer;', '  Size: Integer; // its size', '  Plain: Integer;'];
+    var BraceDoc := DeclarationComment(DocLines, 5);
+    var XmlDoc := DeclarationComment(DocLines, 8);
+    var AfterDoc := DeclarationComment(DocLines, 9);
+    var NoDoc := DeclarationComment(DocLines, 10);
+    Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
+      (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
+      Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+    { File > New > Package, Component > New Component, Install Component: a package made, a component unit made
+      and put into it, a unit from elsewhere added (Name in 'path'), the package built by lumi into its .fpl }
+    try
+      var PackageRoot := TPath.Combine(TPath.GetTempPath, 'lumi-newpkg-' + IntToStr(GetCurrentProcessId));
+      ForceDirectories(PackageRoot);
+      var PackageFolder := Shell.NewPackageIn(PackageRoot);
+      var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + '.dpk');
+      var ComponentFile := Shell.NewComponentUnit(UI.StdCtrls.TButton, 'TMyLamp', 'Samples', PackageFolder);
+      var ComponentAdded := Shell.AddUnitToPackage(PackageFile, ComponentFile);
+      var PackageAddedTwice := Shell.AddUnitToPackage(PackageFile, ComponentFile);
+      ForceDirectories(TPath.Combine(PackageRoot, 'shared'));
+      TFile.WriteAllText(TPath.Combine(PackageRoot, 'shared\Helpers.pas'), 'unit Helpers;' + sLineBreak + 'interface' + sLineBreak +
+        'implementation' + sLineBreak + 'end.', TEncoding.UTF8);
+      var OtherAdded := Shell.AddUnitToPackage(PackageFile, TPath.Combine(PackageRoot, 'shared\Helpers.pas'));
+      var PackageText := TFile.ReadAllText(PackageFile, TEncoding.UTF8);
+      var PackagePaths := TFile.ReadAllText(TPath.Combine(PackageFolder, 'lumi.json'), TEncoding.UTF8);
+      var BuildReport := '';
+      var PackageBuild := '';
+      var PackageExit := 0;
+      var PackageLumi := GetEnvironmentVariable('LUMI');
+      if PackageLumi = '' then
+        PackageLumi := 'E:\ide\platform\bin\lumi.exe';
+      RunCommandInDir(PackageFolder, PackageLumi, ['build'], PackageBuild, PackageExit, [poNoConsole, poStderrToOutPut]);
+      BuildReport := Copy(PackageBuild, Max(1, Length(PackageBuild) - 300), 300);
+      var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '100.fpl'));
+      RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', PackageRoot], PackageBuild, [poNoConsole]);
+      Check('new package, new component, install component', ComponentAdded and not PackageAddedTwice and OtherAdded and
+        PackageText.Contains('contains' + sLineBreak + '  MyLamp,' + sLineBreak + '  Helpers;') and
+        PackagePaths.Contains('shared') and PackageBuilt,
+        PackageText.Replace(sLineBreak, ' ') + ' | ' + BuildReport);
+    except
+      on E: Exception do
+        Check('new package, new component, install component', False, E.ClassName + ': ' + E.Message);
+    end;
+    { Save Project As: not into the project's own folder (nor one inside it); the new commands there }
+    var IntoItself := Shell.SaveProjectAs(Shell.FFolder + '\copy');
+    Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and
+      FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
+      FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
+    { Project > Deployment: what the IDE itself needs (it is a program on packages too) - its packages and
+      theirs, the native library its HTTP client loads }
+    var IdeNeeds := '';
+    try
+      for var Needed in Shell.DeploymentFiles(ParamStr(0)) do
+        IdeNeeds := IdeNeeds + ExtractFileName(Needed) + ' ';
+    except
+      on E: Exception do
+        IdeNeeds := E.ClassName + ': ' + E.Message;
+    end;
+    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('ui100.fpl') and IdeNeeds.Contains('sceditor100.fpl') and
+      IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
+    { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
+    var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
+    TFile.WriteAllText(DataForm, 'format 1' + sLineBreak + sLineBreak + 'form DataCheck: TForm {' + sLineBreak +
+      '  Customers: TDataWindow {' + sLineBreak + '    Url = "http://127.0.0.1:1/customers"' + sLineBreak +
+      '    Columns = "id:번호:60:ro; name:이름:150"' + sLineBreak + '  }' + sLineBreak + '}' + sLineBreak, TEncoding.UTF8);
+    ExecuteCommand('view.dataExplorer');
+    var DataNodes := '';
+    for var Index := 0 to Shell.DataTree.RootNodes.Count - 1 do
+    begin
+      var DataRoot := TTreeNode(Shell.DataTree.RootNodes.Items[Index]);
+      DataNodes := DataNodes + DataRoot.Text + '[' + DataRoot.Hint + ']';
+      for var Child := 0 to DataRoot.Children.Count - 1 do
+        DataNodes := DataNodes + ' ' + TTreeNode(DataRoot.Children.Items[Child]).Text;
+    end;
+    SysUtils.DeleteFile(DataForm);
+    Shell.ShowDockPanel('project');
+    Check('data explorer', DataNodes.Contains('DataCheck.Customers[http://127.0.0.1:1/customers]') and DataNodes.Contains('id  번호') and
+      DataNodes.Contains('name  이름'), DataNodes);
+    { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
+      drawn by the engine when it is there (third_party\win64\sc_mermaid.dll) }
+    var ClassText := Shell.ModelSource(False);
+    var UnitText_ := Shell.ModelSource(True);
+    var Drawn := 'no engine';
+    if TMermaid.Available then
+    begin
+      var Picture := TMermaid.Render(ClassText, TMermaidOptions.Default);
+      Drawn := if (Picture.Status = smsOk) and (Picture.Width > 0) then 'drawn' else 'not drawn: ' + Picture.Message;
+      { into the panel's picture as the view does it (a BMP of the pixels) }
+      if Picture.Status = smsOk then
+      begin
+        var PictureStream := PixelsAsBitmap(Picture.Width, Picture.Height, Picture.Pixels);
+        try
+          Shell.DiagramImage.LoadFromStream(PictureStream);
+        finally
+          PictureStream.Free;
+        end;
+        if (Shell.DiagramImage.ImageWidth <> Picture.Width) or (Shell.DiagramImage.ImageHeight <> Picture.Height) then
+          Drawn := Format('shown %dx%d, drawn %dx%d', [Shell.DiagramImage.ImageWidth, Shell.DiagramImage.ImageHeight,
+            Picture.Width, Picture.Height]);
+      end;
+      var UnitPicture := TMermaid.Render(UnitText_, TMermaidOptions.Default);
+      if UnitPicture.Status <> smsOk then
+        Drawn := Drawn + ', units not drawn: ' + UnitPicture.Message;
+    end;
+    Check('model view', ClassText.StartsWith('classDiagram') and ClassText.Contains('class TShape') and
+      UnitText_.StartsWith('flowchart') and UnitText_.Contains('Shapes') and (Drawn = 'drawn'),
+      Drawn + ' | ' + Copy(ClassText, 1, 300).Replace(sLineBreak, ' '));
+    { File > Open From Version Control: a repository (a local one made here) cloned beside it, its file there }
+    var CloneRoot := TPath.Combine(TPath.GetTempPath, 'lumi-clone-' + IntToStr(GetCurrentProcessId));
+    ForceDirectories(CloneRoot + '\origin');
+    TFile.WriteAllText(CloneRoot + '\origin\Hello.pas', 'unit Hello;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+    var GitOut := '';
+    RunCommandInDir(CloneRoot + '\origin', 'git', ['init', '-q'], GitOut, [poNoConsole, poStderrToOutPut]);
+    RunCommandInDir(CloneRoot + '\origin', 'git', ['add', '.'], GitOut, [poNoConsole, poStderrToOutPut]);
+    RunCommandInDir(CloneRoot + '\origin', 'git', ['-c', 'user.name=check', '-c', 'user.email=check@localhost', 'commit', '-q', '-m', 'one'],
+      GitOut, [poNoConsole, poStderrToOutPut]);
+    ForceDirectories(CloneRoot + '\into');
+    var ClonedFolder := '';
+    var CloneFailure := Shell.CloneRepository(CloneRoot + '\origin', CloneRoot + '\into', ClonedFolder);
+    var Cloned := FileExists(ClonedFolder + '\Hello.pas');
+    var BadFailure := Shell.CloneRepository(CloneRoot + '\nothing-here', CloneRoot + '\into', ClonedFolder);
+    RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut, [poNoConsole]);
+    Check('open from version control', (CloneFailure = '') and Cloned and (BadFailure <> ''), CloneFailure + ' / ' + BadFailure);
+    { Run > Attach to Process: the programs running, this user's (the IDE not among them) }
+    var Running := Shell.RunningPrograms;
+    var RunningNames := '';
+    var SelfListed := False;
+    for var Each in Running do
+    begin
+      RunningNames := RunningNames + ExtractFileName(Each.FileName) + ' ';
+      if Each.Id = GetCurrentProcessId then
+        SelfListed := True;
+    end;
+    Check('attach: running programs', (Length(Running) > 3) and not SelfListed and RunningNames.ToLower.Contains('explorer.exe'),
+      Format('%d programs', [Length(Running)]));
+    { Tools > Keymap: Visual Studio's keys (F5 runs, F9 a breakpoint), then Delphi's back }
+    ExecuteCommand('tools.keymap.visualStudio');
+    var VsRun := FindCommand('run.run').Shortcut;
+    var VsByF9 := CommandForShortcut('F9');
+    ExecuteCommand('tools.keymap.default');
+    Check('keymap', (VsRun = 'F5') and Assigned(VsByF9) and (VsByF9.Id = 'run.toggleBreakpoint') and
+      (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Id = 'run.run'),
+      VsRun + ' / ' + FindCommand('run.run').Shortcut);
+    { Check for Updates: a release tag against the IDE's version }
+    Check('version compare', VersionNewer('v0.2.0', IdeVersion) and not VersionNewer('v0.1.0', '0.1.0') and
+      VersionNewer('v0.10.0', '0.9.1') and not VersionNewer('v0.9.9', '0.10.0'), IdeVersion);
+    { New Items: the new kinds the IDE makes }
+    var NewIds := string.Join(',', Shell.NewItemIds);
+    Check('new items', NewIds.Contains('file.new.form') and NewIds.Contains('file.new.unit') and NewIds.Contains('file.new.vclApp'),
+      NewIds);
+    { a project group: a second project added (the group made beside the first), activated, built all, then
+      taken out again }
+    var SecondProject := TPath.Combine(ExtractFileDir(Shell.FFolder), 'second-project');
+    ForceDirectories(SecondProject);
+    TFile.WriteAllText(TPath.Combine(SecondProject, 'lumi.json'), '{ "main": "Second.dpr" }');
+    TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.dpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
+    var FirstProject := Shell.FFolder;
+    var GroupAdded := Shell.AddProjectToGroup(SecondProject);
+    var GroupMade := FileExists(Shell.GroupFile) and (Length(Shell.GroupProjects) = 2);
+    var GroupTree := (Shell.Tree.RootNodes.Count = 1) and (TTreeNode(Shell.Tree.RootNodes.Items[0]).Children.Count = 2);
+    Shell.OpenFolder(SecondProject);
+    var Activated := SameText(Shell.FFolder, SecondProject);
+    Shell.OpenFolder(FirstProject);
+    var GroupRemoved := Shell.RemoveProjectFromGroup(SecondProject) and (Length(Shell.GroupProjects) = 1);
+    var GroupFileMade := Shell.GroupFile;
+    Shell.GroupFile := '';
+    Shell.GroupProjects := nil;
+    Shell.OpenFolder(FirstProject);
+    System.SysUtils.DeleteFile(GroupFileMade);
+    TDirectory.Delete(SecondProject, True);
+    Check('project group', GroupAdded and GroupMade and GroupTree and Activated and GroupRemoved,
+      Format('%s %s %s %s %s', [BoolToStr(GroupAdded, True), BoolToStr(GroupMade, True), BoolToStr(GroupTree, True),
+        BoolToStr(Activated, True), BoolToStr(GroupRemoved, True)]));
+    { Window: the open tabs after its commands, the one in front checked; again: not twice }
+    Shell.WindowMenuPopup(nil);
+    Shell.WindowMenuPopup(nil);
+    var WindowTabs := '';
+    var WindowChecked := '';
+    if Assigned(Shell.WindowMenuItem) then
+      for var Index := 0 to Shell.WindowMenuItem.Items.Count - 1 do
+      begin
+        var WindowItem := Shell.WindowMenuItem.Items[Index];
+        WindowTabs := WindowTabs + PlainCaption(WindowItem.Caption) + '|';
+        if WindowItem.Checked then
+          WindowChecked := WindowItem.Caption;
+      end;
+    Check('window menu: the open tabs', Assigned(Shell.Tabs.ActivePage) and
+      WindowChecked.EndsWith(' ' + StringReplace(Shell.Tabs.ActivePage.Caption, '&', '&&', [rfReplaceAll])) and
+      (Length(WindowTabs.Split(['|'], TStringSplitOptions.ExcludeEmpty)) = Shell.WindowOwnItems + 1 + Shell.Tabs.PageCount), WindowTabs);
+    { the status bars' menus: their groups (the editor's: 4 separators, Encoding > among them; the window's: Copy first) }
+    var EditorStatusPopup := Shell.EditorStatusMenu;
+    var MainStatusPopup := Shell.MainStatusMenu;
+    var StatusSeparators := 0;
+    var StatusEncoding := False;
+    for var Index := 0 to EditorStatusPopup.Items.Count - 1 do
+    begin
+      if EditorStatusPopup.Items[Index].Caption = '-' then
+        Inc(StatusSeparators);
+      if EditorStatusPopup.Items[Index].Caption = SRes(@SMenuEncoding) then
+        StatusEncoding := EditorStatusPopup.Items[Index].Items.Count = 7;
+    end;
+    Check('status bar menus', (StatusSeparators = 4) and StatusEncoding and
+      (MainStatusPopup.Items[0].Caption = SRes(@SMenuCopyItem)),
+      Format('%d %s %s', [StatusSeparators, BoolToStr(StatusEncoding, True), MainStatusPopup.Items[0].Caption]));
+    EditorStatusPopup.Free;
+    MainStatusPopup.Free;
+    { the caption bar: the window's top, its buttons before the window buttons; a notice counted, then seen; the
+      theme button changes the theme (and back) }
+    var CaptionBar := Shell.TitleBar;
+    var BarOrder := Assigned(CaptionBar) and (CaptionBar.Top = 0) and (Shell.TitleSearch.Left < Shell.TitleNotices.Left) and
+      (Shell.TitleNotices.Left < Shell.TitleLanguage.Left) and (Shell.TitleLanguage.Left < Shell.TitleTheme.Left) and
+      (Shell.TitleTheme.Left + Shell.TitleTheme.Width <= CaptionBar.Button(cbMinimize).Left);
+    var BarHits := Assigned(CaptionBar) and (CaptionBar.HitTest(Shell.TitleSearch.Left + 10, 16) = HTCLIENT) and
+      (CaptionBar.HitTest(Shell.TitleSearch.Left - 20, 16) = HTCAPTION);
+    Shell.Notices := nil;
+    Shell.UnreadNotices := 0;
+    Shell.Notify('self-test');
+    var NoticeCounted := (Shell.UnreadNotices = 1) and (Shell.TitleNotices.Caption = '1');
+    var NoticeMenu := Shell.NoticeMenu;
+    var NoticeListed := (NoticeMenu.Items.Count = 3) and NoticeMenu.Items[0].Caption.EndsWith('self-test');
+    NoticeMenu.Free;
+    var ThemeBefore := Shell.Options.Theme;
+    Shell.ThemeToggleClick(nil);
+    var ThemeFlipped := (Shell.Options.Theme <> ThemeBefore) and (SCTheme.IsDarkTheme = (Shell.Options.Theme = 'dark')) and
+      (Shell.TitleTheme.Glyph = (if Shell.Options.Theme = 'dark' then #$E706 else #$E708));
+    Shell.ThemeToggleClick(nil);
+    Check('caption bar: its buttons, notices, theme', BarOrder and BarHits and NoticeCounted and NoticeListed and
+      ThemeFlipped and (Shell.Options.Theme = ThemeBefore), Format('%s %s %s %s %s', [BoolToStr(BarOrder, True),
+      BoolToStr(BarHits, True), BoolToStr(NoticeCounted, True), BoolToStr(NoticeListed, True), BoolToStr(ThemeFlipped, True)]));
+    { File > Reopen: the recent projects (a test run keeps none: the empty item) }
+    Shell.ReopenMenuPopup(nil);
+    var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;
+    { Project > Add to Project: a file copied into the project's folder (a second time: not again) }
+    var AddSource := TPath.Combine(ExtractFilePath(ParamStr(0)), 'AddedUnit.pas');
+    TFile.WriteAllText(AddSource, 'unit AddedUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+    var AddedFirst := Shell.AddFilesToProject([AddSource]);
+    var AddedAgain := Shell.AddFilesToProject([AddSource]);
+    var AddedThere := FileExists(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+    System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+    System.SysUtils.DeleteFile(AddSource);
+    Shell.OpenFolder(Shell.FFolder);
+    { dropped from Explorer onto the project manager: into the project }
+    TFile.WriteAllText(AddSource, 'unit AddedUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+    Shell.DropFiles([AddSource], Shell.Tree.PixelsToScreen(Point(10, 10)));
+    var DroppedThere := FileExists(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+    System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+    System.SysUtils.DeleteFile(AddSource);
+    Shell.OpenFolder(Shell.FFolder);
+    Check('drop files on the project manager', DroppedThere, '');
+    Check('file reopen, add to project', (ReopenItems >= 1) and (AddedFirst = 1) and (AddedAgain = 0) and AddedThere,
+      Format('reopen %d, added %d then %d', [ReopenItems, AddedFirst, AddedAgain]));
+    { Run > Parameters: kept in lumi.json, split as a command line }
+    var ParametersBefore := Shell.RunParameters;
+    Shell.SetRunParameters('-v "a b" c');
+    var ParametersKept := Shell.RunParameters;
+    var Split := string.Join('|', SplitArguments(ParametersKept));
+    Shell.SetRunParameters(ParametersBefore);
+    Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.RunParameters = ParametersBefore),
+      ParametersKept + ' / ' + Split);
+    { Find References: the name at the caret, whole words, into Search Results }
+    MenuEditor.TextPosition := GetPosition(1, 0);
+    var ReferenceName := MenuEditor.WordAtTextPosition(MenuEditor.TextPosition);
+    ExecuteCommand('search.findLocalReferences');
+    var LocalFound := Length(Shell.FoundAt);
+    Check('find references', IsValidIdent(ReferenceName) and (LocalFound >= 1),
+      Format('%s: %d', [ReferenceName, LocalFound]));
+    { View > Sticky Scroll: the editor gets one, then not }
+    ExecuteCommand('view.stickyScroll');
+    var StickyMade := MenuEditor.FindComponent('StickyScroll') is TSCStickyScroll;
+    ExecuteCommand('view.stickyScroll');
+    Check('view: sticky scroll', StickyMade and (MenuEditor.FindComponent('StickyScroll') = nil), BoolToStr(StickyMade, True));
+    { View > Minimap and Word Wrap: on for the open editors, then off again }
+    ExecuteCommand('view.minimap');
+    ExecuteCommand('view.wordWrap');
+    var ViewOn := MenuEditor.MinimapVisible and MenuEditor.WordWrapActive;
+    ExecuteCommand('view.minimap');
+    ExecuteCommand('view.wordWrap');
+    Check('view: minimap and word wrap', ViewOn and not MenuEditor.MinimapVisible and not MenuEditor.WordWrapActive,
+      BoolToStr(ViewOn, True));
+    { Format Source: white space only (strings and comments as they were) }
+    { the formatter's options: a step of 4, no blank lines, no space after commas, reserved words in lower case }
+    var FormatChoice := TFormatOptions.Default;
+    FormatChoice.IndentSize := 4;
+    FormatChoice.MaxBlankLines := 0;
+    FormatChoice.SpaceAfterComma := False;
+    FormatChoice.KeywordCase := kcLower;
+    var FormattedWithOptions := FormatPascal('procedure P;' + #10 + 'BEGIN' + #10 + 'if A then' + #10 + 'Begin' + #10 + 'X(A, B);' +
+      #10#10 + 'end;' + #10 + 'END;', FormatChoice).Replace(#13#10, '|');
+    Check('formatter options', FormattedWithOptions = 'procedure P;|begin|    if A then|    begin|        X(A, B);|    end;|end;|',
+      FormattedWithOptions);
+    var FormattedSample := FormatPascal('begin' + #10 + #9 + 'A:=B ,C;' + #10#10#10 + '  X(''a,b'',C);  ' + #10 + 'end.');
+    Check('format source', FormattedSample = 'begin' + #13#10 + '  A := B, C;' + #13#10 + #13#10 + '  X(''a,b'', C);' + #13#10 +
+      'end.' + #13#10, FormattedSample.Replace(#13#10, '|'));
+    { and the blocks' indentation: a body two in from its opening line (moved whole), the closing words under
+      it; a case expression has no end; a record keeps its shape; a leading comma keeps its indentation }
+    var Reindented := FormatPascal('procedure P;' + #10 + 'begin' + #10 + '      if A then' + #10 + '      begin' + #10 +
+      '  B;' + #10 + '    C(1,' + #10 + '      2);' + #10 + '          end;' + #10 + '      try' + #10 + '  X := case Y of 1: 2; else 3;' + #10 +
+      '  finally' + #10 + '  Z;' + #10 + '    end;' + #10 + 'end;' + #10 + 'uses A' + #10 + '  , B;');
+    var ReindentWanted := 'procedure P;|begin|  if A then|  begin|    B;|      C(1,|        2);|  end;|' +
+      '  try|    X := case Y of 1: 2; else 3;|  finally|    Z;|  end;|end;|uses A|  , B;|';
+    Check('format source: indentation', Reindented = ReindentWanted.Replace('|', #13#10),
+      Reindented.Replace(#13#10, '|'));
+    { the error window's call stack: file, line and routine from the debug information - the program's, a
+      package's by the routine it exports there (packages do not link with -gw yet - compiler backlog) }
+    var PlaceInProgram := ErrorPlace(@TIdeShell.ZoomActive);
+    { an address inside the ui package: its RTTI's property reader (a routine's address taken here would be the
+      program's import stub) }
+    var UiCode := CodePointer(GetPropInfo(UI.Controls.TControl, 'Left')^.GetProc);
+    var PlaceInUi := ErrorSymbol(UiCode);
+    Check('error report: lines in the call stack', PlaceInProgram.StartsWith('IdeShell.pas') and
+      PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
+    { parameter name hints: a call's parameters by name (not a header, not a string) }
+    var HintRoutines := TStringList.Create;
+    HintRoutines.Values['Bark'] := string.Join(', ', ParameterNamesOf('(const AText: string; var ACount, AMax: Integer): Boolean'));
+    var CallHint := ParameterHintOf('  if Bark(''x'', N, 3) then', HintRoutines);
+    var HeaderHint := ParameterHintOf('function Bark(const AText: string): Boolean;', HintRoutines);
+    var StringHint := ParameterHintOf('  Log(''Bark(1)'');', HintRoutines);
+    HintRoutines.Free;
+    Check('parameter name hints', (CallHint = 'Bark(AText, ACount, AMax)') and (HeaderHint = '') and (StringHint = ''),
+      CallHint + ' / ' + HeaderHint + ' / ' + StringHint);
+    { Code Lens: a routine's whole-word uses, its headers not counted }
+    var LensSource: TSourceText;
+    LensSource.FileName := 'lens.pas';
+    LensSource.Text := 'procedure Bark;' + #10 + 'begin end;' + #10 + 'procedure TDog.Run;' + #10 + 'begin' + #10 +
+      '  Bark; Bark;  // Bark' + #10 + '  Log(''Bark''); Barking;' + #10 + 'end;';
+    Check('code lens: references', Shell.ReferenceCount([LensSource], 'Bark') = 2,
+      IntToStr(Shell.ReferenceCount([LensSource], 'Bark')));
+    { View > Zoom In / Reset Zoom on the editor in front }
+    ExecuteCommand('view.zoomIn');
+    var ZoomedTo := MenuEditor.ZoomPercentage;
+    ExecuteCommand('view.zoomReset');
+    Check('view zoom: the editor', (ZoomedTo > 100) and (MenuEditor.ZoomPercentage = 100),
+      Format('%d, then %d', [ZoomedTo, MenuEditor.ZoomPercentage]));
+    { the menus' icon column: a command on a tool bar has its icon in the menus too (Cut) }
+    var CutIcon := '';
+    for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+      if PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText) then
+        CutIcon := Shell.EditorPopup.Items[MenuIndex].IconName;
+    Check('menus: icons beside commands', (IconOfCommand('file.open') = 'file-open') and
+      ((CutIcon <> '') = (IconOfCommand('edit.cut') <> '')), IconOfCommand('edit.cut') + ' / ' + CutIcon);
+    Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
+      Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
+    { the right button on the project tree (a message to the IDE's window): the project manager's menu }
+    var TreeMenuFor := '';
+    var TreeMenuFirst := '';
+    { a menu an earlier step left open (the changes panel's, now and then) is not this one: every menu closed (one
+      closing goes on a few messages), the last panel menu's record cleared }
+    var OpenBefore := 0;
+    for var Round_ := 1 to 20 do
+    begin
+      CloseAllBarPopups;
+      Pump;
+      if not HasActivePopup then
+        Break;
+      Inc(OpenBefore);
+      Sleep(20);
+    end;
+    FreeAndNil(Shell.PanelPopup);
+    Shell.PanelPopupFor := '';
+    UI.Forms.Queue(procedure
+      begin
+        if HasActivePopup and Assigned(Shell.PanelPopup) then
+        begin
+          TreeMenuFor := Shell.PanelPopupFor;
+          TreeMenuFirst := Shell.PanelPopup.Items[0].Caption;
+        end;
+        CloseAllBarPopups;
+      end);
+    var TreeAt := Shell.Tree.PixelsToScreen(Point(40, 30));
+    var TreeClient := TreeAt;
+    Winapi.Windows.ScreenToClient(Shell.Handle, TreeClient);
+    var TreeParam := LPARAM(Word(TreeClient.X) or (Cardinal(Word(TreeClient.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, TreeParam);
+    SendMessage(Shell.Handle, WM_RBUTTONUP, 0, TreeParam);
+    Pump;
+    for var Round_ := 1 to 20 do
+    begin
+      CloseAllBarPopups;
+      Pump;
+      if not HasActivePopup then
+        Break;
+      Sleep(20);
+    end;
+    FreeAndNil(Shell.PanelPopup);
+    Shell.PanelPopupFor := '';
+    var InspectorMenuFor := '';
+    UI.Forms.Queue(procedure
+      begin
+        if HasActivePopup and Assigned(Shell.PanelPopup) then
+          InspectorMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
+        CloseAllBarPopups;
+      end);
+    var InspectorAt := Shell.Inspector.PixelsToScreen(Point(40, 80));
+    var InspectorClient := InspectorAt;
+    Winapi.Windows.ScreenToClient(Shell.Handle, InspectorClient);
+    var InspectorParam := LPARAM(Word(InspectorClient.X) or (Cardinal(Word(InspectorClient.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, InspectorParam);
+    SendMessage(Shell.Handle, WM_RBUTTONUP, 0, InspectorParam);
+    Pump;
+    Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuViewCategories),
+      Format('%s at %d,%d; inspector %s %dx%d, tree at %d,%d', [InspectorMenuFor, InspectorAt.X, InspectorAt.Y,
+      BoolToStr(Shell.Inspector.Visible, True), Shell.Inspector.Width, Shell.Inspector.Height, TreeAt.X, TreeAt.Y]));
+    { View >: a category hidden and shown again (arranged by category) }
+    Shell.Inspector.SortByCategory := True;
+    var InspectorCategories := Shell.Inspector.CategoryNames;
+    var CategoryHidden := False;
+    if Length(InspectorCategories) > 0 then
+    begin
+      Shell.Inspector.SetCategoryVisible(InspectorCategories[0], False);
+      CategoryHidden := not Shell.Inspector.CategoryVisible(InspectorCategories[0]);
+      Shell.Inspector.SetCategoryVisible(InspectorCategories[0], True);
+    end;
+    Shell.Inspector.SortByCategory := False;
+    Check('inspector View: categories', (Length(InspectorCategories) > 0) and CategoryHidden,
+      string.Join(', ', InspectorCategories));
+    var PaletteMenuFor := '';
+    UI.Forms.Queue(procedure
+      begin
+        if HasActivePopup and Assigned(Shell.PanelPopup) then
+          PaletteMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
+        CloseAllBarPopups;
+      end);
+    var PaletteAt := Shell.Palette.PixelsToScreen(Point(60, 70));
+    var PaletteClient := PaletteAt;
+    Winapi.Windows.ScreenToClient(Shell.Handle, PaletteClient);
+    var PaletteParam := LPARAM(Word(PaletteClient.X) or (Cardinal(Word(PaletteClient.Y)) shl 16));
+    SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, PaletteParam);
+    SendMessage(Shell.Handle, WM_RBUTTONUP, 0, PaletteParam);
+    Pump;
+    { Favorites: a page of its own, first; Jump to Category }
+    Shell.Palette.SetFavorite(UI.StdCtrls.TButton, True);
+    var FavoritePages := Shell.Palette.PageNames;
+    var FavoriteRows := string.Join(' ', Shell.Palette.VisibleNames);
+    Shell.Palette.SetFavorite(UI.StdCtrls.TButton, False);
+    Shell.Palette.JumpToPage('Additional');
+    Check('palette: favorites and jump to category', (Length(FavoritePages) > 1) and
+      (FavoritePages[0] = TIdeToolPalette.FavoritesPage) and FavoriteRows.StartsWith('[Favorites] TButton') and
+      not Shell.Palette.IsFavorite(UI.StdCtrls.TButton), FavoriteRows);
+    { Configure Palette: a box per component; a component hidden goes off the palette }
+    var PaletteDialog := Shell.ConfigurePalette(False);
+    var ConfigureRows := 0;
+    for var Index := 0 to PaletteDialog.ComponentCount - 1 do
+      if PaletteDialog.Components[Index] is TListBox then
+        ConfigureRows := TListBox(PaletteDialog.Components[Index]).Items.Count;
+    PaletteDialog.Free;
+    Shell.Palette.SetHidden(UI.StdCtrls.TButton, True);
+    var HiddenRows := string.Join(' ', Shell.Palette.VisibleNames);
+    Shell.Palette.SetHidden(UI.StdCtrls.TButton, False);
+    Check('palette: configure (hide a component)', (ConfigureRows = Length(Shell.Palette.AllClasses)) and
+      not HiddenRows.Contains('TButton') and string.Join(' ', Shell.Palette.VisibleNames).Contains('TButton'),
+      Format('%d rows; %s', [ConfigureRows, HiddenRows]));
+    Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
+      PaletteMenuFor);
+    Check('project manager menu on the right button', (TreeMenuFor = 'project') and
+      (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst + Format(' (menus open before: %d)',
+      [OpenBefore]));
+    { the tab menu's Pages >: one item per open file }
+    Shell.TabMenuPopup(nil);
+    { each item its own page (not all the last one) }
+    var PageBeforeMenu := Shell.Tabs.ActivePage;
+    Shell.TabPagesItem.Items[0].DoClick(nil);
+    var FirstChosen := Shell.Tabs.ActivePage = Shell.Tabs.Pages[0];
+    Shell.Tabs.ActivePage := PageBeforeMenu;
+    Check('tab menu: pages', FirstChosen and (Shell.Tabs.PageCount > 0) and (Shell.TabPagesItem.Items.Count = Shell.Tabs.PageCount),
+      Format('%d pages, %d items', [Shell.Tabs.PageCount, Shell.TabPagesItem.Items.Count]));
+    { dock guides across the IDE's docks: the To-Do panel dragged from the bottom dock onto the left one moves
+      there (and back by its menu) }
+    var LeftMiddle := Shell.LeftDock.ClientToScreen(Point(Shell.LeftDock.Width div 2, Shell.LeftDock.Height div 2));
+    Shell.BottomDock.Docking.SimulateDragForTest(Shell.PanelById('todo'), LeftMiddle);
+    var MovedLeft := Shell.HostOfPanel('todo') = Shell.LeftDock;
+    Shell.MoveDockPanel('todo', Shell.BottomDock);
+    Check('dock: drag a panel to another dock', MovedLeft and (Shell.HostOfPanel('todo') = Shell.BottomDock),
+      BoolToStr(MovedLeft, True));
+    { the breakpoints menu's Delete: off the list }
+    var BreakpointsBefore := Shell.DebugBreakpoints.Count;
+    Shell.DebugBreakpoints.Add('menu-test.pas|3');
+    Shell.RefreshBreakpointList;
+    var ListedWithIt := Shell.BreakpointList.Items.Count;
+    Shell.SetBreakpointEnabled('menu-test.pas|3', False);
+    var SwitchedOff := not Shell.BreakpointEnabled('menu-test.pas|3') and not Shell.BreakpointList.Items[ListedWithIt - 1].Checked;
+    Shell.SetBreakpointEnabled('menu-test.pas|3', True);
+    Check('breakpoints menu: switched off and on', SwitchedOff and Shell.BreakpointEnabled('menu-test.pas|3') and
+      Shell.BreakpointList.Items[ListedWithIt - 1].Checked, BoolToStr(SwitchedOff, True));
+    { its properties (Delphi's): sent to the debugger, a group switched off, kept with the project and read back }
+    Shell.BreakpointConditions.Values['menu-test.pas|3'] := 'Count > 1';
+    Shell.BreakpointExtras.Values['menu-test.pas|3'] := '{"passCount":3,"group":"g1","break":false,"log":"here","eval":"Count"}';
+    var SentCommand := Shell.BreakpointCommand('menu-test.pas|3');
+    Check('breakpoint properties: sent', SentCommand.Contains('"passCount":3') and SentCommand.Contains('"break":false') and
+      SentCommand.Contains('"log":"here"') and SentCommand.Contains('"eval":"Count"') and SentCommand.Contains('"condition":"Count > 1"'), SentCommand);
+    Shell.SetBreakpointGroupEnabled('G1', False);
+    var GroupOff := not Shell.BreakpointEnabled('menu-test.pas|3');
+    Shell.SetBreakpointGroupEnabled('g1', True);
+    Check('breakpoint properties: a group off and on', GroupOff and Shell.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
+    Shell.SetModuleBreakpoint('C:\Windows\System32\imm32.dll', True);
+    var Desktop := Shell.DesktopJson;
+    Shell.ApplyDesktopJson(Desktop);
+    Check('module load breakpoint: kept and read back', (Shell.ModuleBreakpoints.Count = 1) and
+      (Shell.ModuleBreakpoints[0] = 'imm32.dll') and Desktop.Contains('"moduleBreakpoints"'), Shell.ModuleBreakpoints.CommaText);
+    Shell.SetModuleBreakpoint('IMM32.DLL', False);
+    Check('module load breakpoint: off', Shell.ModuleBreakpoints.Count = 0, Shell.ModuleBreakpoints.CommaText);
+    Shell.SetModuleBreakpoint('imm32.dll', True);
+    Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
+      (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
+    Shell.SetModuleBreakpoint('imm32.dll', False);
+    { Additional Message Info: a compiler message number's explanation }
+    var Explained5027 := Shell.MessageExplanation('5027');
+    Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
+    { Find source file: a unit of the platform's sources by its name }
+    var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
+    Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);
+    { the Event Log's comment, then Clear All Messages }
+    var EventsBefore := Shell.EventLog.Items.Count;
+    Shell.AddEventComment('marked');
+    var EventCommented := (Shell.EventLog.Items.Count = EventsBefore + 1) and
+      Shell.EventLog.Items[Shell.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
+    Shell.EventLog.Items.Delete(Shell.EventLog.Items.Count - 1);
+    Check('event log: add comment', EventCommented, IntToStr(Shell.EventLog.Items.Count));
+    { a Markdown preview's links: a page beside the document, a wiki name, a web address (none) }
+    var LinkFile := Shell.MarkdownLinkFile('docs/guide.md#start', 'file', 'C:\work\README.md');
+    var WikiFile := Shell.MarkdownLinkFile('Notes', 'wiki', 'C:\work\README.md');
+    Check('markdown preview: links', SameText(LinkFile, 'C:\work\docs\guide.md') and SameText(WikiFile, 'C:\work\Notes.md') and
+      (Shell.MarkdownLinkFile('https://example.com', 'external', 'C:\work\README.md') = ''), LinkFile + ' / ' + WikiFile);
+    { Reopen with Encoding: UTF-8 bytes read as ANSI, then as UTF-8 again }
+    var ReopenFile := TPath.Combine(ExtractFilePath(ParamStr(1)), 'reopen.txt');
+    { (no BOM: a BOM decides the encoding by itself) }
+    TFile.WriteAllBytes(ReopenFile, TEncoding.UTF8.GetBytes(#$D55C#$AE00));
+    var ReopenEditor := TSCCodeEditor.Create(nil);
+    try
+      ReopenEditor.Visible := False;
+      ReopenEditor.Parent := Shell;
+      ReopenEditor.LoadFromFile(ReopenFile, TEncoding.GetEncoding(65001));
+      var AsAnsi := Shell.ReopenWithEncoding(ReopenEditor, ReopenFile, 4) and (Trim(ReopenEditor.Text) <> #$D55C#$AE00);
+      var AnsiText := Trim(ReopenEditor.Text) + ' cp=' + IntToStr(ReopenEditor.Lines.Encoding.CodePage);
+      var AsUtf8 := Shell.ReopenWithEncoding(ReopenEditor, ReopenFile, 0) and (Trim(ReopenEditor.Text) = #$D55C#$AE00);
+      Check('editor: reopen with encoding', AsAnsi and AsUtf8, AnsiText + ' / ' + Trim(ReopenEditor.Text));
+    finally
+      ReopenEditor.Free;
+    end;
+    { the test at the caret: its method's, else its class's }
+    var KeptTests := Shell.TestsFound;
+    var CaretTestEditor := TSCCodeEditor.Create(nil);
+    try
+      CaretTestEditor.Visible := False;
+      CaretTestEditor.Parent := Shell;
+      CaretTestEditor.Text := 'procedure TShapeTests.TestArea;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TShapeTests.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;';
+      Shell.TestsFound := ['ShapeTests|TShapeTests|TestArea'];
+      CaretTestEditor.TextPosition := GetPosition(1, 1);
+      var InMethod := Shell.TestAtCaret(CaretTestEditor);
+      CaretTestEditor.TextPosition := GetPosition(1, 5);
+      var InHelper := Shell.TestAtCaret(CaretTestEditor);
+      Check('test at caret', (InMethod = 'TShapeTests.TestArea') and (InHelper = 'TShapeTests'), InMethod + ' / ' + InHelper);
+    finally
+      Shell.TestsFound := KeptTests;
+      CaretTestEditor.Free;
+    end;
+    { Create Bug Report: the About text and Windows' version }
+    var Report := Shell.BugReportText;
+    Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),
+      Copy(Report, 1, 200).Replace(sLineBreak, ' | '));
+    { About: the version, the program, the packages it loaded }
+    var About := Shell.AboutText;
+    Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
+      About.Contains('rtl100.fpl') and About.Contains('ui100.fpl'), About.Replace(sLineBreak, ' | '));
+    { Debug spawned processes: the option reaches the debugger's environment }
+    var ChildrenWas := Shell.Options.DebugChildren;
+    Shell.Options.DebugChildren := True;
+    Shell.ApplyDebuggerEnvironment;
+    var ChildrenOn := GetEnvironmentVariable('LUMIDBG_CHILDREN') = '1';
+    Shell.Options.DebugChildren := ChildrenWas;
+    Shell.ApplyDebuggerEnvironment;
+    Check('debugger: spawned processes option', ChildrenOn and (GetEnvironmentVariable('LUMIDBG_CHILDREN') = (if ChildrenWas then '1' else '0')),
+      GetEnvironmentVariable('LUMIDBG_CHILDREN'));
+    { a watch switched off: shown <disabled>, kept with the project; a line's name and value }
+    var WatchesBefore := Shell.WatchExpressions.Count;
+    Shell.WatchExpressions.Add('MenuTestWatch');
+    Shell.SetWatchEnabled('MenuTestWatch', False);
+    var OffText := Shell.Watches.RootNodes[WatchesBefore].Text;
+    var WatchDesktop := Shell.DesktopJson;
+    Shell.ApplyDesktopJson(WatchDesktop);
+    var KeptOff := Shell.DisabledWatches.IndexOf('MenuTestWatch') >= 0;
+    Shell.SetWatchEnabled('MenuTestWatch', True);
+    Check('watches: switched off, kept, on again', OffText.EndsWith(SRes(@SWatchDisabled)) and KeptOff and
+      (Shell.DisabledWatches.Count = 0), OffText);
+    { a group: its own tab, the first tab no longer shows it; kept with the project }
+    Shell.MoveWatchToGroup('MenuTestWatch', 'g2');
+    var GroupTabs := Shell.WatchTabs.Items.Count;
+    var FirstRows := Shell.Watches.RootNodes.Count;
+    var GroupDesktop := Shell.DesktopJson;
+    Shell.ApplyDesktopJson(GroupDesktop);
+    Shell.WatchTabs.TabIndex := 1;
+    Shell.RefreshWatches;
+    var GroupRows := Shell.Watches.RootNodes.Count;
+    var GroupRowIs := (GroupRows = 1) and (Shell.WatchIndexOf(Shell.Watches.RootNodes[0]) = Shell.WatchExpressions.IndexOf('MenuTestWatch'));
+    Shell.WatchTabs.TabIndex := 0;
+    Shell.MoveWatchToGroup('MenuTestWatch', '');
+    Check('watches: a group''s tab', (GroupTabs = 2) and (FirstRows = WatchesBefore) and GroupRowIs and
+      (Shell.WatchTabs.Items.Count = 1) and (Shell.Watches.RootNodes.Count = WatchesBefore + 1),
+      Format('tabs %d, first %d of %d, group %d', [GroupTabs, FirstRows, WatchesBefore, GroupRows]));
+    Shell.WatchExpressions.Delete(Shell.WatchExpressions.IndexOf('MenuTestWatch'));
+    Shell.RefreshWatches;
+    Check('watches: a line''s name and value', (WatchLineName('Box.Title = ''a = b''') = 'Box.Title') and
+      (WatchLineValue('Box.Title = ''a = b''') = '''a = b''') and (WatchLineValue('Nothing') = ''), WatchLineValue('Box.Title = ''a = b'''));
+    Shell.DeleteBreakpoints(['menu-test.pas|3']);
+    Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
+      (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),
+      Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.BreakpointList.Items.Count]));
+    Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 4) and
+      (PanelMenuSeen[2] = 'terminal|' + SRes(@SMenuCopyItem) + '|' + SRes(@SDockClose)) and
+      (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
+      (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
+      (PanelMenuSeen[1] = 'errors|' + SRes(@SQuickFix) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
+    { the inspector's double click on a listed value: the next one (Align: alNone -> alTop) }
+    Shell.Inspector.Component := Placed;
+    var PlacedBounds := RectF(UI.Controls.TControl(Placed).Left, UI.Controls.TControl(Placed).Top,
+      UI.Controls.TControl(Placed).Width, UI.Controls.TControl(Placed).Height);
+    var AlignRow := Shell.Inspector.VisibleItem('Align');
+    var Cycled := Assigned(AlignRow) and Shell.Inspector.CycleValue(AlignRow);
+    var CycledTo := UI.Controls.TControl(Placed).Align;
+    UI.Controls.TControl(Placed).Align := alNone;
+    UI.Controls.TControl(Placed).SetBounds(PlacedBounds.Left, PlacedBounds.Top, PlacedBounds.Right, PlacedBounds.Bottom);
+    Check('inspector: double click cycles a value', Cycled and (CycledTo = alTop),
+      Format('row %s, cycled %s, to %d', [BoolToStr(Assigned(AlignRow), True), BoolToStr(Cycled, True), Ord(CycledTo)]));
+    { dragged from the palette and let go on the form: placed there }
+    Shell.Tabs.ActivePage := NewDesign.Page;
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    var DropButtonsBefore := 0;
+    for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
+      if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+        Inc(DropButtonsBefore);
+    Shell.PaletteDrop(Shell.Palette, UI.StdCtrls.TButton, NewDesign.Surface.PixelsToScreen(
+      Point(Round(200 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom), Round(300 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom))));
+    var DropBack := NewDesign.Surface.ScreenToPixels(NewDesign.Surface.PixelsToScreen(Point(400, 600)));
+    var Dropped: UI.Controls.TControl := nil;
+    var DropButtonsAfter := 0;
+    for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
+      if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+      begin
+        Inc(DropButtonsAfter);
+        Dropped := UI.Controls.TControl(NewDesign.Surface.Components[Index]);
+      end;
+    Check('palette: drag onto the form', (DropButtonsAfter = DropButtonsBefore + 1) and Assigned(Dropped) and
+      (Abs(Dropped.Left - 200) <= 4) and (Abs(Dropped.Top - 300) <= 4), Format('showing %s, back %d,%d, scale %g zoom %g; ',
+      [BoolToStr(NewDesign.Showing, True), DropBack.X, DropBack.Y, NewDesign.Surface.Scale, NewDesign.Surface.Zoom]) +
+      Format('%d -> %d at %g,%g', [DropButtonsBefore, DropButtonsAfter,
+      if Assigned(Dropped) then Dropped.Left else -1.0, if Assigned(Dropped) then Dropped.Top else -1.0]));
+    if Assigned(Dropped) then
+    begin
+      NewDesign.Designer.Select(Dropped);
+      ExecuteCommand('edit.delete');
+    end;
+    Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
+      (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+    { the events every control has (Delphi's), and each one's handler written with its own parameters }
+    var EventCount := 0;
+    var EventList: PPropList := nil;
+    var PropCount := GetPropList(Placed.ClassInfo, [tkMethod], nil);
+    GetMem(EventList, PropCount * SizeOf(PPropInfo));
+    try
+      EventCount := GetPropList(Placed.ClassInfo, [tkMethod], EventList);
+    finally
+      FreeMem(EventList);
+    end;
+    Check('events: a control has Delphi''s', (EventCount >= 15) and
+      (EventParamText(Placed, 'OnKeyDown') = '(Sender: TObject; var Key: Word; Shift: TShiftState)') and
+      (EventParamText(Placed, 'OnMouseDown') = '(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single)') and
+      (EventParamText(Placed, 'OnChange') = '(Sender: TObject)') and
+      (EventParamText(NewDesign.Surface, 'OnCloseQuery') = '(Sender: TObject; var CanClose: Boolean)') and
+      (EventParamText(NewDesign.Surface, 'OnActivate') = '(Sender: TObject)'),
+      Format('%d events; OnKeyDown%s; OnMouseDown%s', [EventCount, EventParamText(Placed, 'OnKeyDown'),
+        EventParamText(Placed, 'OnMouseDown')]));
+    { the form positioner: the form in front, moved to a screen place (its designed position), saved in the form }
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    var PositionedForm := Assigned(Shell.Positioner.Form);
+    Shell.Positioner.Form := NewDesign.Surface;
+    Shell.Positioner.MoveFormTo(200, 120);
+    var PositionedText := NewDesign.Designer.Save;
+    Check('form positioner', PositionedForm and (NewDesign.Surface.StartPosition = spDesigned) and
+      PositionedText.Contains('StartPosition = spDesigned') and PositionedText.Contains('DesignedLeft = 200') and
+      PositionedText.Contains('DesignedTop = 120'), Format('had form %s; position %d at %d; root is surface %s: ',
+      [BoolToStr(PositionedForm, True), Ord(NewDesign.Surface.StartPosition), NewDesign.Surface.DesignedLeft,
+      BoolToStr(NewDesign.Designed.Root = NewDesign.Surface, True)]) + PositionedText.Replace(#10, ' | '));
+    Shell.Positioner.MoveFormTo(0, 0);
+    NewDesign.Surface.StartPosition := spDefault;
+    { the inspector's instance list: the form and its components; choosing one selects it }
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    Shell.FillInstances;
+    var EditAt := -1;
+    for var Index := 0 to Shell.Instances.Items.Count - 1 do
+      if Shell.Instances.Items[Index] = 'Edit1: TEdit' then
+        EditAt := Index;
+    NewDesign.Designer.Select(NewDesign.Surface);
+    if EditAt >= 0 then
+    begin
+      Shell.Instances.ItemIndex := EditAt;
+      Shell.InstancesChange(Shell.Instances);
+    end;
+    Check('inspector instances', (EditAt > 0) and (NewDesign.Designer.Selected = Placed) and
+      Shell.Instances.Items[0].StartsWith('Form1: TForm1'), Shell.Instances.Items.CommaText);
+    Shell.Inspector.Component := Placed;
+    var EventItem := TSCInspectorItem.Create(nil);
+    var EventEditor := TDesignEventEditor.Create(Shell.Inspector, EventItem, nil, nil);
+    try
+      EventItem.Instance := Placed;
+      EventItem.Name := 'OnChange';
+      EventItem.Kind := iikEvent;
+      var Typed := EventEditor.SetValueText('NameChanged');
+      var Shown := EventEditor.GetValueText;
+      var EditUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      Check('inspector: an event handler by name', Typed and (Shown = 'NameChanged') and
+        (Pos('procedure TForm1.NameChanged(Sender: TObject);', EditUnit) > 0), Shown);
+    finally
+      EventEditor.Free;
+      EventItem.Free;
+    end;
+    Shell.Tabs.ActivePage := NewDesign.Page;
+    Shell.PlaceDesigns;
+    Shell.SaveAll;
+    { several selected: the inspector holds them all }
+    var FirstEdit := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    NewDesign.Designer.Select(FirstEdit);
+    ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":300}');
+    var EditC := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+    NewDesign.Designer.Select(FirstEdit);
+    NewDesign.Designer.ToggleSelection(EditC);
+    Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
+    NewDesign.Designer.Select(EditC);
+    NewDesign.Designer.DeleteSelected;
+    { the event list and a rename: Button1Click is the form's (Sender: TObject) method, renamed it moves }
+    var Handlers := Shell.HandlerMethods(NewDesign);
+    Check('event list', string.Join(',', Handlers).Contains('Button1Click'), string.Join(',', Handlers));
+    var Renamed := Shell.RenameEventHandler(NewDesign, 'Button1.OnClick', 'OkClick');
+    var RenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    Check('event rename', Renamed and (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'OkClick') and
+      RenamedText.Contains('procedure OkClick(Sender: TObject);') and RenamedText.Contains('procedure TForm1.OkClick(Sender: TObject);') and
+      not RenamedText.Contains('Button1Click'), RenamedText);
+    { undo takes the rename back in the unit and the form at once }
+    var RenameFile_ := NewDesign.FileName;
+    Shell.UndoDesign(NewDesign);
+    for var Open in Shell.Designs do if SameText(Open.FileName, RenameFile_) then NewDesign := Open;
+    var UnrenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+    Check('event rename: undone with the code', (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click') and
+      UnrenamedText.Contains('procedure TForm1.Button1Click(Sender: TObject);') and not UnrenamedText.Contains('OkClick'),
+      NewDesign.Designed.Events.Values['Button1.OnClick']);
+    { an empty handler goes on save, a written one stays }
+    var Gone: TArray<string>;
+    var Stripped := WithoutEmptyHandlers('type'#10'  TForm1 = class(TForm)'#10'    procedure Button1Click(Sender: TObject);'#10 +
+      '    procedure Button2Click(Sender: TObject);'#10'  end;'#10'implementation'#10 +
+      'procedure TForm1.Button1Click(Sender: TObject);'#10'begin'#10#10'end;'#10#10 +
+      'procedure TForm1.Button2Click(Sender: TObject);'#10'begin'#10'  Close;'#10'end;'#10'end.'#10,
+      'TForm1', ['Button1Click', 'Button2Click'], Gone);
+    Check('empty handlers removed', (Length(Gone) = 1) and (Gone[0] = 'Button1Click') and
+      not Stripped.Contains('Button1Click') and Stripped.Contains('procedure TForm1.Button2Click'), Stripped);
+    { project options: lumi.json written and read back, other keys kept }
+    var ProjectFolder := ExtractFilePath(MainFile);
+    var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
+    Shell.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
+    Shell.WriteCompilerOptions(ProjectFolder, 'DEMO;TRACE', True, False);
+    Check('project options', (Shell.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
+      (Shell.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
+      (Shell.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
+      Shell.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ReadProjectFlag(ProjectFolder, 'debugInfo'),
+      TFile.ReadAllText(ProjectFolder + 'lumi.json'));
+    TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
+    { the options: written and read back, put on the designs }
+    var Saved := TIdeOptions.Defaults;
+    Saved.GridSize := 8;
+    Saved.SnapLines := False;
+    var ReadBack := TIdeOptions.FromJson(Saved.ToJson);
+    var OldOptions := Shell.Options;
+    Shell.Options := ReadBack;
+    Shell.ApplyOptions;
+    Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
+      (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
+    Shell.Options := OldOptions;
+    Shell.ApplyOptions;
+    { Find in Files: the form class's name in the project's units }
+    var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
+    Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
+      IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
+    { a bookmark set in the open unit shows in the panel }
+    { the unit is open already: no tab switch (the design stays the active page) }
+    var MarkEditor := Shell.EditorForFile(MainFile);
+    MarkEditor.SetBookmark(3, GetPosition(0, 1));
+    var MarkCount := Shell.ShowBookmarks;
+    Check('bookmarks', (MarkCount >= 1) and Shell.Bookmarks.Items[0].Caption.StartsWith('3  Hello.pas(2)'),
+      if Shell.Bookmarks.Items.Count > 0 then Shell.Bookmarks.Items[0].Caption else 'none');
+    MarkEditor.DeleteBookmark(1, 3);
+    { Find in Files with a pattern; Replace in Files in a scratch folder }
+    var PatternCount := Shell.FindInFiles('T[A-Z]\w+1\b', '*.pas', ExtractFilePath(MainFile), True, True);
+    var Scratch := TPath.Combine(RunDir, 'lumi-replace-' + IntToStr(GetCurrentProcessId));
+    ForceDirectories(Scratch);
+    TFile.WriteAllText(TPath.Combine(Scratch, 'A.pas'), 'Old1 := Old2;'#10'keep'#10'Old3;'#10, TEncoding.UTF8);
+    var ReplacedCount := Shell.ReplaceInFiles('Old(\d)', 'New$1', '*.pas', Scratch, True, True);
+    { nothing changed before Apply; the second line's box cleared: it stays }
+    var BeforeApply := TFile.ReadAllText(TPath.Combine(Scratch, 'A.pas'), TEncoding.UTF8);
+    var PendingShown := Shell.PendingTree.RootNodes.Count;
+    if (PendingShown = 1) and (TTreeNode(Shell.PendingTree.RootNodes[0]).Children.Count = 2) then
+      TTreeNode(Shell.PendingTree.RootNodes[0]).Children[1].Checked := False;
+    var AppliedCount := Shell.ApplyPendingEdits;
+    var ReplacedText := TFile.ReadAllText(TPath.Combine(Scratch, 'A.pas'), TEncoding.UTF8);
+    TDirectory.Delete(Scratch, True);
+    Check('find/replace in files', (PatternCount >= 2) and (ReplacedCount = 2) and BeforeApply.StartsWith('Old1') and
+      (AppliedCount = 1) and ReplacedText.StartsWith('New1 := New2;') and ReplacedText.Contains('Old3;') and
+      (Length(Shell.PendingEdits) = 0), IntToStr(PatternCount) + ' ' + IntToStr(ReplacedCount) + ' ' + IntToStr(AppliedCount) + ' ' +
+      ReplacedText);
+    { the Align tool bar: its ten commands are there, titled }
+    var AlignTitles := 0;
+    for var AlignId in ['lefts', 'centers', 'centerAcross', 'spaceAcross', 'rights', 'tops', 'middles', 'centerDown', 'spaceDown', 'bottoms'] do
+      if Assigned(FindCommand('designer.align.' + AlignId)) and (FindCommand('designer.align.' + AlignId).TitleText <> '') then
+        Inc(AlignTitles);
+    Check('align tool bar', AlignTitles = 10, IntToStr(AlignTitles));
+    { component editors: an image's verb on top of the menu }
+    ExecuteCommand('designer.add', '{"class":"TImage","x":300,"y":16}');
+    var ImageVerbs := Shell.DesignVerbs(NewDesign);
+    Check('component editor verbs', (Length(ImageVerbs) = 1) and (ImageVerbs[0] = SRes(@SVerbLoadPicture)),
+      string.Join(',', ImageVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
+    NewDesign.Designer.DeleteSelected;
+    { docking: the structure panel moved to the bottom dock and back }
+    Shell.MoveDockPanel('structure', Shell.BottomDock);
+    var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;
+    Shell.MoveDockPanel('structure', Shell.LeftDock);
+    Check('dock: move a panel between docks', MovedDown and (Shell.HostOfPanel('structure') = Shell.LeftDock), '');
+    { the Welcome Page: no Code/Design line; a project: the bottom dock }
+    var PageBefore := Shell.Tabs.ActivePage;
+    Shell.ShowWelcome;
+    var BarOnWelcome := Shell.EditorBar.Visible;
+    Shell.Tabs.ActivePage := PageBefore;
+    Shell.EditorTabChanged(Shell.Tabs, 0);
+    Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
+      BoolToStr(BarOnWelcome, True));
+    { the status bar: the unit's encoding and zoom }
+    Check('status: encoding, zoom', EncodingName(TEncoding.UTF8).StartsWith('UTF-8') and (EncodingName(TEncoding.Unicode) = 'UTF-16 LE') and
+      Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).ZoomPercentage = 100) and
+      (Shell.EditorStatus.Panels.Count >= 6), EncodingName(TEncoding.UTF8));
+    { member completion: a variable's type's members and its ancestor's (the open Shapes.pas) }
+    var CompletionEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+    if Assigned(CompletionEditor) then
+    begin
+      var SavedShapes := CompletionEditor.Text;
+      CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '    Color: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+        '  TCircle = class(TShape)' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
+        'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Paint(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  var Ring := TCircle.Create;' + sLineBreak +
+        '  Ring.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var OfVar := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main', 3));
+      var OfParam := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'AShape', 17));
+      var OfInline := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Ring', 18));
+      { a chain: Main.Owner (a TShape property) and Main.Parent(1) (a function's result) }
+      CompletionEditor.Text := CompletionEditor.Text.Replace('    property Radius: Integer read FRadius;',
+        '    property Radius: Integer read FRadius;' + sLineBreak + '    property Owner: TShape read FOwner;' + sLineBreak +
+        '    function Parent(AIndex: Integer): TCircle;');
+      var OfChain := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Owner', 3));
+      var OfCall := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Parent(1).Owner', 3));
+      Check('member completion: chains', OfChain.Contains('Draw|') and not OfChain.Contains('Radius|') and
+        OfCall.Contains('Color|'), OfChain + ' / ' + OfCall);
+      Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
+        OfVar.Contains('Color|var Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
+        OfInline.Contains('Radius|'), OfVar + ' / ' + OfParam + ' / ' + OfInline);
+      { find declaration: Ring.Radius -> the property's line in TCircle }
+      { (two lines more since the chain check: Ring.Radius is on line 19) }
+      CompletionEditor.TextPosition := GetPosition(9, 18);
+      var Target: string;
+      var DeclLine, DeclColumn: Integer;
+      var FoundIt := Shell.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);
+      Check('find declaration', FoundIt and SameText(ExtractFileName(Target), 'Shapes.pas') and (DeclLine = 9) and (DeclColumn = 14),
+        Format('%s %s %d,%d', [BoolToStr(FoundIt, True), Target, DeclLine, DeclColumn]));
+      { parameter hint: Paint(Ring, | - the second parameter of a two-parameter routine }
+      CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Paint(AShape: TObject; const AColor, AWidth: Integer);' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Paint(nil, Ord(''a''), ' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      CompletionEditor.TextPosition := GetPosition(Length('  Paint(nil, Ord(''a''), ') + 1, 8);
+      var HintSignature, HintMarked: string;
+      var HintArgument: Integer;
+      var HasHint := Shell.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
+      Check('parameter hint', HasHint and (HintArgument = 2) and
+        (HintMarked = 'Paint(AShape: TObject; **const AColor, AWidth: Integer**)'), HintMarked);
+      { find unit: TJsonObject is the library's SCJson; added to the implementation's uses once }
+      CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak + '  SysUtils;' + sLineBreak +
+        'implementation' + sLineBreak + 'uses' + sLineBreak + '  Classes;' + sLineBreak + 'end.';
+      var JsonUnits := string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
+      var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
+      var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
+      { completion: TJsonArray chosen (one unit, SCJson - used now) adds nothing more; a member after a dot never }
+      CompletionEditor.Text := CompletionEditor.Text.Replace('end.', 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  TJsonArray' +
+        sLineBreak + 'end;' + sLineBreak + 'end.');
+      CompletionEditor.TextPosition := GetPosition(Length('  TJsonArray') + 1, 10);
+      var AutoAdded := Shell.CompletionUsesUnit(CompletionEditor, 'TJsonArray');
+      CompletionEditor.Lines[10] := '  TButton';
+      CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
+      var ButtonUnit := Shell.CompletionUsesUnit(CompletionEditor, 'TButton');
+      Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  UI.StdCtrls;'),
+        ButtonUnit + ' / ' + string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TButton')));
+      Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
+        (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  SCJson') and
+        (CompletionEditor.Lines[3] = '  SysUtils;'), JsonUnits + ' / ' + CompletionEditor.Lines[6] + ' / ' + CompletionEditor.Lines[7]);
+      { declaration tip over Radius (the find-declaration text again) }
+      CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCircle = class' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
+        'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Use;' + sLineBreak +
+        'begin' + sLineBreak + '  Main.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var Tip := Shell.DeclarationTip(CompletionEditor, GetPosition(9, 11));
+      Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
+      CompletionEditor.Text := SavedShapes;
+    end;
+    { the navigation bar: the unit's types, the caret's method chosen }
+    var NavEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+    if Assigned(NavEditor) and Assigned(Shell.NavBarOf(NavEditor)) then
+    begin
+      var SavedNav := NavEditor.Text;
+      NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '    procedure Draw;' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+        'implementation' + sLineBreak + 'procedure TShape.Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TShape.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      NavEditor.TextPosition := GetPosition(3, 14);
+      var Bar := Shell.NavBarOf(NavEditor);
+      Shell.UpdateNavBar(Bar);
+      Check('navigation bar', (Bar.Types.Items.Count = 2) and (Bar.Types.ItemIndex = 1) and (Bar.Members.Items.Count = 2) and
+        (Bar.Members.ItemIndex = 1) and Bar.Members.Items[1].StartsWith('Fill'),
+        Format('%d %d %d %d', [Bar.Types.Items.Count, Bar.Types.ItemIndex, Bar.Members.Items.Count, Bar.Members.ItemIndex]));
+      { its list drops down inside the IDE window (an overlay, as GPUI): no window, the activation stays.
+        Its page in front first: the designer's window (a child window) would cover the list }
+      var NavPageBefore := Shell.Tabs.ActivePage;
+      Shell.OpenFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+      Pump;
+      var ListOpened := False;
+      var ListInside := False;
+      var ListPlace := '';
+      UI.Forms.Queue(procedure
+        begin
+          ListOpened := HasActivePopupControl;
+          ListPlace := PopupControlsPlaces;
+          ListInside := PopupControlsShownInside;
+          Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dropdown.bmp');
+          SCCloseUnrelatedPopups(nil);
+        end);
+      Bar.Types.ShowDropdown;
+      Pump;
+      Check('drop-down inside the window', ListOpened and ListInside and not HasActivePopupControl,
+        'opened=' + BoolToStr(ListOpened, True) + ' inside=' + BoolToStr(ListInside, True) + ' at ' + ListPlace);
+      { the page that was in front, for the checks after this one }
+      Shell.Tabs.ActivePage := NavPageBefore;
+      Pump;
+      NavEditor.Text := SavedNav;
+    end;
+    { class completion: Paint (no body) gets one, Size's FSize a field and SetSize a method; then the toggle
+      goes between Paint's declaration and its body }
+    if Assigned(NavEditor) then
+    begin
+      var SavedComplete := NavEditor.Text;
+      NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '    procedure Paint(const AColor: Integer);' + sLineBreak +
+        '    property Size: Integer read FSize write SetSize;' + sLineBreak + '  end;' + sLineBreak +
+        'implementation' + sLineBreak + 'end.';
+      NavEditor.TextPosition := GetPosition(5, 4);
+      var Added := Shell.CompleteClass(NavEditor);
+      var Completed := NavEditor.Text;
+      { Paint's declaration, three lines down now (private, FSize, SetSize above it) }
+      NavEditor.TextPosition := GetPosition(5, 7);
+      var BodyLine := Shell.OtherSideLine(NavEditor);
+      NavEditor.TextPosition := GetPosition(3, BodyLine);
+      var BackLine := Shell.OtherSideLine(NavEditor);
+      Check('class completion', (Added = 3) and Completed.Contains('procedure TShape.Paint(const AColor: Integer);') and
+        Completed.Contains('procedure TShape.SetSize(const AValue: Integer);') and Completed.Contains('      FSize: Integer;') and
+        Completed.Contains('      procedure SetSize(const AValue: Integer);') and (BodyLine > 10) and
+        NavEditor.Lines[BodyLine - 1].StartsWith('procedure TShape.Paint') and (BackLine = 8),
+        Format('%d %d / %s', [Added, BodyLine, Completed.Replace(sLineBreak, ' | ')]));
+      NavEditor.Text := SavedComplete;
+    end;
+    { symbols and back / forward: TShape.Fill is a symbol; a jump to it, back, forward }
+    if Assigned(NavEditor) then
+    begin
+      var SavedSymbols := NavEditor.Text;
+      { the jumps change tabs: the one in front now comes back after }
+      var PageBeforeSymbols := Shell.Tabs.ActivePage;
+      NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+        'implementation' + sLineBreak + 'procedure TShape.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var SymbolPlaces: TArray<TCodePlace>;
+      var SymbolNames := Shell.ProjectSymbols(SymbolPlaces);
+      var FillAt := -1;
+      for var Index := 0 to High(SymbolNames) do
+        if SymbolNames[Index].StartsWith('TShape.Fill  - Shapes.pas') then
+          FillAt := Index;
+      Shell.Tabs.ActivePage := NavEditor.Parent as TPageTabSheet;
+      NavEditor.TextPosition := GetPosition(1, 0);
+      Shell.HistoryIndex := Length(Shell.History);
+      if FillAt >= 0 then
+      begin
+        Shell.RecordPlace;
+        Shell.GoToPlace(SymbolPlaces[FillAt]);
+      end;
+      var AtFill := NavEditor.TextPosition.Line;
+      Shell.NavigateHistory(-1);
+      var Back := NavEditor.TextPosition.Line;
+      Shell.NavigateHistory(1);
+      var Forward := NavEditor.TextPosition.Line;
+      Check('symbols, back and forward', (FillAt >= 0) and (AtFill = 4) and (Back = 0) and (Forward = 4),
+        Format('%d %d %d %d', [FillAt, AtFill, Back, Forward]));
+      NavEditor.Text := SavedSymbols;
+      Shell.Tabs.ActivePage := PageBeforeSymbols;
+      Shell.EditorTabChanged(Shell.Tabs, 0);
+    end;
+    { rename: TShape.Draw -> Render in its class, its body, a descendant's bare call, Main.Draw here and in another
+      unit; another unit's own global Draw stays }
+    var RenameEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+    if Assigned(RenameEditor) then
+    begin
+      var SavedRename := RenameEditor.Text;
+      var OtherFile := ExtractFilePath(MainFile) + 'Other.pas';
+      TFile.WriteAllText(OtherFile, 'unit Other;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'uses Shapes;' + sLineBreak + 'procedure Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure Go;' + sLineBreak + 'begin' + sLineBreak + '  Main.Draw;' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.',
+        TEncoding.UTF8);
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+        '  TCircle = class(TShape)' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+        'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure TShape.Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var OldName: string;
+      var IsHandler: Boolean;
+      var Spots := Shell.RenameSpots(RenameEditor, GetPosition(16, 4), OldName, IsHandler);
+      var Changed := Shell.ApplyRename(Spots, OldName, 'Render', IsHandler);
+      var OtherText := TFile.ReadAllText(OtherFile, TEncoding.UTF8);
+      Check('rename', (OldName = 'Draw') and (Changed = 4) and RenameEditor.Text.Contains('    procedure Render;') and
+        RenameEditor.Text.Contains('procedure TShape.Render;') and RenameEditor.Text.Contains('  Render;' + sLineBreak + 'end;') and
+        OtherText.Contains('Main.Render;') and OtherText.Contains('procedure Draw;') and OtherText.Contains('  Draw;'),
+        Format('%s %d / %s', [OldName, Changed, OtherText.Replace(sLineBreak, ' | ')]));
+      TFile.Delete(OtherFile);
+      { declare: Count := 0 becomes an inline var; Total (an Integer from Total := 5 below) a var line;
+        Cache (TList.Create) a private field of TCircle }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCircle = class' + sLineBreak + '  public' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+        'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Count := 0;' + sLineBreak +
+        '  Show(Total);' + sLineBreak + '  Total := 5;' + sLineBreak + '  Cache := TList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(4, 10);
+      var DeclaredInline := Shell.DeclareVariable(RenameEditor, 'Count', '');
+      var TotalType := Shell.GuessType(RenameEditor, 'Total', 11);
+      RenameEditor.TextPosition := GetPosition(9, 11);
+      var DeclaredLine := Shell.DeclareVariable(RenameEditor, 'Total', TotalType);
+      { (one line more above it now) }
+      var CacheType := Shell.GuessType(RenameEditor, 'Cache', 14);
+      RenameEditor.TextPosition := GetPosition(4, 14);
+      var DeclaredField := Shell.DeclareField(RenameEditor, 'Cache', CacheType);
+      Check('declare variable, field', DeclaredInline and DeclaredLine and DeclaredField and (TotalType = 'Integer') and
+        (CacheType = 'TList') and RenameEditor.Text.Contains('  var Count := 0;') and RenameEditor.Text.Contains('  var Total: Integer;' +
+        sLineBreak + '  Show(Total);') and RenameEditor.Text.Contains('  TCircle = class' + sLineBreak + '  private' + sLineBreak +
+        '    Cache: TList;'), RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { extract method: two lines that use the local Area (one assigns it) - Compute(var Area: Integer), declared
+        after the class's private field }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    FRadius: Integer;' + sLineBreak + '  public' + sLineBreak +
+        '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak +
+        'var' + sLineBreak + '  Area: Integer;' + sLineBreak + 'begin' + sLineBreak + '  Area := 0;' + sLineBreak +
+        '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.SelectionStartPosition := GetPosition(1, 15);
+      RenameEditor.SelectionEndPosition := GetPosition(1, 17);
+      var Extracted := Shell.ExtractMethod(RenameEditor, 'Compute');
+      var ExtractedText := RenameEditor.Text;
+      Check('extract method', Extracted and ExtractedText.Contains('    FRadius: Integer;' + sLineBreak + '    procedure Compute(var Area: Integer);') and
+        ExtractedText.Contains('procedure TCircle.Compute(var Area: Integer);' + sLineBreak + 'begin' + sLineBreak +
+        '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;') and
+        ExtractedText.Contains('  Area := 0;' + sLineBreak + '  Compute(Area);' + sLineBreak + 'end;'), ExtractedText.Replace(sLineBreak, ' | '));
+      { extract resource string: the text at the caret into an implementation resourcestring }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + sLineBreak +
+        'uses' + sLineBreak + '  SysUtils;' + sLineBreak + sLineBreak + 'procedure Greet;' + sLineBreak + 'begin' + sLineBreak +
+        '  Show(''Hello there'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(12, 9);
+      var Resourced := Shell.ExtractResourceString(RenameEditor, 'StrHelloThere');
+      var ResourcedText := RenameEditor.Text;
+      Check('extract resource string', Resourced and ResourcedText.Contains('  SysUtils;' + sLineBreak + sLineBreak + 'resourcestring' +
+        sLineBreak + '  StrHelloThere = ''Hello there'';') and ResourcedText.Contains('  Show(StrHelloThere);'),
+        ResourcedText.Replace(sLineBreak, ' | '));
+      { extract constant: the selected number into an implementation const }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Pause;' + sLineBreak + 'begin' + sLineBreak + '  Wait(1500);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+      RenameEditor.SelectionEndPosition := GetPosition(12, 5);
+      var Constanted := Shell.ExtractResourceString(RenameEditor, 'PauseTime', 'const');
+      var ConstantedText := RenameEditor.Text;
+      Check('extract constant', Constanted and ConstantedText.Contains('implementation' + sLineBreak + sLineBreak + 'const' +
+        sLineBreak + '  PauseTime = 1500;') and ConstantedText.Contains('  Wait(PauseTime);'),
+        ConstantedText.Replace(sLineBreak, ' | '));
+      { encapsulate field: FRadius gets "property Radius" in the public section }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    FRadius: Integer;' + sLineBreak + '  public' +
+        sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(6, 5);
+      var Encapsulated := Shell.EncapsulateField(RenameEditor);
+      var EncapsulatedText := RenameEditor.Text;
+      Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
+        '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
+        EncapsulatedText.Replace(sLineBreak, ' | '));
+      { call and type hierarchy: a unit in the project folder }
+      var HierarchyFile := TPath.Combine(Shell.FFolder, 'HierarchyTest.pas');
+      TFile.WriteAllText(HierarchyFile, 'unit HierarchyTest;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TAnimal = class' + sLineBreak + '  end;' + sLineBreak + '  TDog = class(TAnimal)' + sLineBreak + '  end;' + sLineBreak +
+        '  TPuppy = class(TDog)' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Bark;' + sLineBreak +
+        'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure Walk;' + sLineBreak + 'begin' + sLineBreak + '  Bark;' + sLineBreak +
+        'end;' + sLineBreak + 'procedure Park;' + sLineBreak + 'begin' + sLineBreak + '  Walk;' + sLineBreak + 'end;' + sLineBreak + 'end.');
+      Shell.ShowTypeHierarchy('TDog');
+      Shell.HierarchyRoutine := '';
+      var TypeLines := '';
+      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      begin
+        var TypeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        while Assigned(TypeNode) do
+        begin
+          TypeLines := TypeLines + Copy(TypeNode.Text, 1, Pos(' ', TypeNode.Text + ' ') - 1) + '>';
+          TypeNode := if TypeNode.Children.Count > 0 then TTreeNode(TypeNode.Children.Items[0]) else nil;
+        end;
+      end;
+      Shell.ShowCallHierarchy('Bark');
+      var CallLines := '';
+      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      begin
+        var CallNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        while Assigned(CallNode) do
+        begin
+          CallLines := CallLines + Copy(CallNode.Text, 1, Pos(' ', CallNode.Text + ' ') - 1) + '<';
+          CallNode := if CallNode.Children.Count > 0 then TTreeNode(CallNode.Children.Items[0]) else nil;
+        end;
+      end;
+      Shell.ShowCallHierarchy('Park', True);
+      var CalleeLines := '';
+      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      begin
+        var CalleeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        while Assigned(CalleeNode) do
+        begin
+          CalleeLines := CalleeLines + Copy(CalleeNode.Text, 1, Pos(' ', CalleeNode.Text + ' ') - 1) + '>';
+          CalleeNode := if CalleeNode.Children.Count > 0 then TTreeNode(CalleeNode.Children.Items[0]) else nil;
+        end;
+      end;
+      System.SysUtils.DeleteFile(HierarchyFile);
+      Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<') and
+        (CalleeLines = 'Park>Walk>Bark>') and Shell.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
+      { the update's file: a setup .exe before a zip and others; none fitting: no download }
+      var UpdateRelease := ParseJsonObject('{"tag_name":"v0.2.0","assets":[{"name":"notes.txt","browser_download_url":"u1"},' +
+        '{"name":"lumiStudio-0.2.0.zip","browser_download_url":"u2"},{"name":"lumiStudio-0.2.0-setup.exe","browser_download_url":"u3"}]}');
+      var NoAssets := ParseJsonObject('{"tag_name":"v0.2.0","assets":[{"name":"notes.txt","browser_download_url":"u1"}]}');
+      try
+        var PickedName, PickedUrl, NoneName, NoneUrl: string;
+        var Picked := PickUpdateAsset(UpdateRelease, PickedName, PickedUrl);
+        var NonePicked := PickUpdateAsset(NoAssets, NoneName, NoneUrl);
+        Check('update download: the asset', Picked and (PickedName = 'lumiStudio-0.2.0-setup.exe') and (PickedUrl = 'u3') and
+          not NonePicked, PickedName + ' ' + PickedUrl);
+      finally
+        UpdateRelease.Free;
+        NoAssets.Free;
+      end;
+      { a package's frame in the leak report: its source in the platform's source folder }
+      var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
+        '..\..\source\rtl\fpc\rtl\objpas\classes\lists.inc');
+      Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('lists.inc'), PackageSource);
+      { the TStrings Visualizer: lumidbg's members of a string list - its strings (quotes doubled inside), not its
+        fields; which values it is offered for }
+      var VisualStrings := VisualizedStrings('{"items":[{"name":"[0]","type":"string","value":"''alpha''"},' +
+        '{"name":"[1]","type":"string","value":"''it''''s''"},{"name":"FCOUNT","type":"LongInt","value":"2"}]}');
+      Check('debugger: the TStrings visualizer', (Length(VisualStrings) = 2) and (VisualStrings[0] = 'alpha') and
+        (VisualStrings[1] = 'it''s') and IsStringListValue('Lines = TStringList(Count: 2; ''a'', ''b'')') and
+        not IsStringListValue('Count = 2'), string.Join('|', VisualStrings));
+      { the debugger's visualizers: a date, a colour by its name, a system colour, another as $ }
+      Check('debugger visualizers', VisualizedValue('TDateTime', '45351.5').Contains(DateToStr(45351.5)) and
+        VisualizedValue('TDateTime', '45351.5').EndsWith('(45351.5)') and (VisualizedValue('TColor', '255') = 'clRed') and
+        (VisualizedValue('TColor', '-16777201') = 'clBtnFace') and (VisualizedValue('TColor', '8421631') = '$008080FF') and
+        (VisualizedValue('Integer', '7') = '7'), VisualizedValue('TDateTime', '45351.5') + ' ' + VisualizedValue('TColor', '8421631'));
+      { Find Symbol's matching: the name's humps, the start before the inside, the case typed first }
+      Check('symbol matching', (NameMatchScore('TMF', 'TMainForm') >= 0) and (NameMatchScore('TMaFo', 'TMainForm') >= 0) and
+        (NameMatchScore('MF', 'MainForm') >= 0) and (NameMatchScore('b1c', 'TMainForm.Button1Click') >= 0) and
+        (NameMatchScore('XY', 'TMainForm') < 0) and (NameMatchScore('Main', 'MainForm') < NameMatchScore('Main', 'TMainForm')) and
+        (NameMatchScore('Form', 'TForm') < NameMatchScore('form', 'TForm')), IntToStr(NameMatchScore('TMF', 'TMainForm')));
+      { override marks: the ancestor's method (overridden: down) and the descendant's (overrides: up), each at its
+        declaration and its implementation }
+      var TextBeforeMarks := RenameEditor.Text;
+      RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'type' + #10 + '  TAnimal = class' + #10 +
+        '    procedure Speak; virtual;' + #10 + '  end;' + #10 + '  TDog = class(TAnimal)' + #10 + '    procedure Speak; override;' + #10 +
+        '  end;' + #10 + 'implementation' + #10 + 'procedure TAnimal.Speak;' + #10 + 'begin' + #10 + 'end;' + #10 +
+        'procedure TDog.Speak;' + #10 + 'begin' + #10 + 'end;' + #10 + 'end.';
+      var ShapesName := ExtractFilePath(MainFile) + 'Shapes.pas';
+      var MarkText := '';
+      for var Mark in Shell.OverrideMarks(RenameEditor, ShapesName) do
+        MarkText := MarkText + IntToStr(Mark.Line0) + (if Length(Mark.Overrides) > 0 then '^' else '') +
+          (if Length(Mark.Overridden) > 0 then 'v' else '') + ' ';
+      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      { a picture: the marks in the gutter }
+      var PageBeforeMarks := Shell.Tabs.ActivePage;
+      for var TabIndex := 0 to Shell.Tabs.PageCount - 1 do
+        if (Shell.Tabs.Pages[TabIndex].ControlCount > 0) and (Shell.Tabs.Pages[TabIndex].Controls[0] = RenameEditor) then
+          Shell.Tabs.ActivePage := Shell.Tabs.Pages[TabIndex];
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'override.bmp');
+      if Assigned(PageBeforeMarks) then
+        Shell.Tabs.ActivePage := PageBeforeMarks;
+      var GlyphCount := Length(RenameEditor.LineGlyphs);
+      var GlyphHint := if GlyphCount > 0 then RenameEditor.LineGlyphs[0].Hint else '';
+      RenameEditor.Text := TextBeforeMarks;
+      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      { Peek Definition: TDog.Speak's declaration under the caret's line, in a view zone; again: closed }
+      RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'type' + #10 + '  TDog = class' + #10 +
+        '    procedure Speak;' + #10 + '  end;' + #10 + 'implementation' + #10 + 'procedure TDog.Speak;' + #10 + 'begin' + #10 +
+        '  Speak;' + #10 + 'end;' + #10 + 'end.';
+      var PageBeforePeek := Shell.Tabs.ActivePage;
+      var PeekTab := -1;
+      for var TabIndex := 0 to Shell.Tabs.PageCount - 1 do
+        if (Shell.Tabs.Pages[TabIndex].ControlCount > 0) and (Shell.Tabs.Pages[TabIndex].Controls[0] = RenameEditor) then
+          PeekTab := TabIndex;
+      if PeekTab >= 0 then
+        Shell.Tabs.ActivePage := Shell.Tabs.Pages[PeekTab];
+      RenameEditor.TextPosition := GetPosition(3, 9);
+      Shell.PeekDefinition;
+      { a picture: the peeked declaration, the name's places }
+      Shell.RefreshNameSpots(RenameEditor, True);
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'peek.bmp');
+      var PeekedLines := string.Join('|', Shell.PeekLines);
+      var PeekedHost := Shell.PeekHost = RenameEditor;
+      Shell.PeekDefinition;
+      var PeekClosed := Shell.PeekHost = nil;
+      if Assigned(PageBeforePeek) then
+        Shell.Tabs.ActivePage := PageBeforePeek;
+      RenameEditor.Text := TextBeforeMarks;
+      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      { the places of the name at the caret: Speak three times (not in a string or a comment) }
+      RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'procedure Speak;' + #10 + 'implementation' + #10 +
+        'procedure Speak;' + #10 + 'begin' + #10 + '  Speak; // Speak' + #10 + '  Log(''Speak'');' + #10 + 'end;' + #10 + 'end.';
+      RenameEditor.TextPosition := GetPosition(12, 2);
+      Shell.RefreshNameSpots(RenameEditor, True);
+      var NameSpotCount := Length(RenameEditor.NameSpots);
+      var NameMarkCount := Length(RenameEditor.OverviewMarks);
+      RenameEditor.TextPosition := GetPosition(1, 0);
+      Shell.RefreshNameSpots(RenameEditor, True);
+      Check('same name places', (NameSpotCount = 3) and (NameMarkCount >= 3) and (Length(RenameEditor.NameSpots) = 0),
+        Format('%d %d', [NameSpotCount, NameMarkCount]));
+      RenameEditor.Text := TextBeforeMarks;
+      Check('peek definition', PeekedHost and PeekClosed and (PeekedLines = '    procedure Speak;'), PeekedLines);
+      Check('override marks', (MarkText = '4v 10v 7^ 13^ ') and (GlyphCount = 4) and GlyphHint.Contains('TDog.Speak') and
+        (Length(RenameEditor.LineGlyphs) = 0), MarkText + ' ' + IntToStr(GlyphCount) + ' ' + GlyphHint);
+      { remove with: the members of the subject's type get "Box." before them }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TBox = class' + sLineBreak + '    Width: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' +
+        sLineBreak + 'implementation' + sLineBreak + 'procedure Show(Box: TBox; Width: Integer);' + sLineBreak + 'begin' +
+        sLineBreak + '  with Box do' + sLineBreak + '  begin' + sLineBreak + '    Width := 3;' + sLineBreak +
+        '    Draw; Log(''Draw'');' + sLineBreak + '  end;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(3, 10);
+      var Unwithed := Shell.RemoveWith(RenameEditor);
+      Check('remove with', Unwithed and not RenameEditor.Text.Contains('with Box') and RenameEditor.Text.Contains(
+        '  begin' + sLineBreak + '    Box.Width := 3;' + sLineBreak + '    Box.Draw; Log(''Draw'');' + sLineBreak + '  end;'),
+        RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { complete case: the values of the enumeration the case does not have, before its else }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = (shCircle, shSquare, shTriangle);' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Draw(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  case AShape of' + sLineBreak +
+        '    shCircle: Circle;' + sLineBreak + '  else' + sLineBreak + '    Nothing;' + sLineBreak + '  end;' + sLineBreak +
+        'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(3, 7);
+      var Cased := Shell.CompleteCase(RenameEditor);
+      Check('complete case', Cased and RenameEditor.Text.Contains('    shCircle: Circle;' + sLineBreak + '    shSquare: ;' +
+        sLineBreak + '    shTriangle: ;' + sLineBreak + '  else'), RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { clean uses: Math has nothing the unit uses (SysUtils has IntToStr) }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak +
+        '  SysUtils, Math;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Show(const AText: string);' +
+        sLineBreak + 'begin' + sLineBreak + '  Writeln(IntToStr(Length(AText)));' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var Unused := Shell.UnusedUnits(RenameEditor);
+      var Cleaned := Shell.RemoveUsesUnits(RenameEditor, Unused);
+      Check('clean uses', Cleaned and (Length(Unused) = 1) and SameText(Unused[0], 'Math') and
+        RenameEditor.Text.Contains('uses' + sLineBreak + '  SysUtils;' + sLineBreak + 'implementation'),
+        string.Join(',', Unused) + ' / ' + RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { the refactoring preview's lines: what goes (-) and what comes (+) }
+      var Previewed := string.Join('|', Shell.ChangedLines('a' + sLineBreak + 'b' + sLineBreak + 'c', 'a' + sLineBreak + 'B' +
+        sLineBreak + 'x' + sLineBreak + 'c'));
+      Check('refactoring preview lines', Previewed = '    2 - b|    2 + B|    3 + x', Previewed);
+      { the style editors: the sheet's class names (not values, not comments), declarations a line each and back }
+      var SheetClasses := string.Join(',', StyleSheetClasses('/* .old */ .primary { color: red; width: 1.5em }' +
+        sLineBreak + 'Button.primary:hover, .danger-text { }'));
+      var StyleLines := StyleToLines('color: red; border-radius: 0;');
+      Check('style editors', (SheetClasses = 'primary,danger-text') and
+        (StyleLines = 'color: red' + sLineBreak + 'border-radius: 0') and (LinesToStyle(StyleLines) = 'color: red; border-radius: 0'),
+        SheetClasses + ' / ' + StyleLines.Replace(sLineBreak, '|'));
+      { const parameters: the managed value parameters of the routine at the caret, in both headers }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TLog = class' + sLineBreak + '    procedure Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' +
+        sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure TLog.Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' + sLineBreak +
+        'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(1, 9);
+      var Constified := Shell.ConstParameters(RenameEditor);
+      var Wanted := '(const AText: string; ACount: Integer; var AOut: string; const AItems: TArray<Integer>);';
+      Check('const parameters', Constified and RenameEditor.Text.Contains('    procedure Add' + Wanted) and
+        RenameEditor.Text.Contains('procedure TLog.Add' + Wanted), RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { convert to Format: the selected concatenation }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Greet(const Name: string; Count: Integer);' + sLineBreak + 'begin' + sLineBreak +
+        '  Show(''Hello '' + Name + '', 100% '' + IntToStr(Count));' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+      RenameEditor.SelectionEndPosition := GetPosition(53, 5);
+      var Formatted := Shell.ConvertToFormat(RenameEditor);
+      Check('convert to Format', Formatted and RenameEditor.Text.Contains(
+        '  Show(Format(''Hello %s, 100%% %s'', [Name, IntToStr(Count)]));'), RenameEditor.Text.Replace(sLineBreak, ' | '));
+      { rename unit: the file, its unit line, another unit's uses and qualifier }
+      var RenameFolder := TPath.Combine(ExtractFilePath(ParamStr(0)), 'rename-unit-test');
+      ForceDirectories(RenameFolder);
+      TFile.WriteAllText(TPath.Combine(RenameFolder, 'Alpha.pas'), 'unit Alpha;' + sLineBreak + 'interface' + sLineBreak +
+        'procedure Go;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Go; begin end;' + sLineBreak + 'end.');
+      TFile.WriteAllText(TPath.Combine(RenameFolder, 'Beta.pas'), 'unit Beta;' + sLineBreak + 'interface' + sLineBreak +
+        'uses' + sLineBreak + '  SysUtils, Alpha;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Run;' +
+        sLineBreak + 'begin' + sLineBreak + '  Alpha.Go; // Alpha stays in a comment' + sLineBreak + 'end;' + sLineBreak + 'end.');
+      var RenamedTo := Shell.RenameUnit(TPath.Combine(RenameFolder, 'Alpha.pas'), 'Gamma');
+      var GammaText := if FileExists(RenamedTo) then TFile.ReadAllText(RenamedTo) else '';
+      var BetaText := TFile.ReadAllText(TPath.Combine(RenameFolder, 'Beta.pas'));
+      Check('rename unit', SameText(ExtractFileName(RenamedTo), 'Gamma.pas') and GammaText.StartsWith('unit Gamma;') and
+        not FileExists(TPath.Combine(RenameFolder, 'Alpha.pas')) and BetaText.Contains('  SysUtils, Gamma;') and
+        BetaText.Contains('  Gamma.Go; // Alpha stays in a comment'), BetaText.Replace(sLineBreak, ' | '));
+      TDirectory.Delete(RenameFolder, True);
+      { introduce, then inline a variable: the expression out and back }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure Draw(Width: Integer);' + sLineBreak + 'begin' + sLineBreak + '  Show(Width * 2 + 1);' + sLineBreak +
+        '  Log(Width);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+      RenameEditor.SelectionEndPosition := GetPosition(17, 5);
+      var Introduced := Shell.IntroduceVariable(RenameEditor, 'Twice');
+      var IntroducedText := RenameEditor.Text;
+      RenameEditor.TextPosition := GetPosition(7, 5);
+      var Inlined := Shell.InlineVariable(RenameEditor);
+      var InlinedText := RenameEditor.Text;
+      Check('introduce and inline variable', Introduced and IntroducedText.Contains('  var Twice := Width * 2;' + sLineBreak +
+        '  Show(Twice + 1);') and Inlined and InlinedText.Contains('begin' + sLineBreak + '  Show((Width * 2) + 1);'),
+        IntroducedText.Replace(sLineBreak, ' | ') + ' // ' + InlinedText.Replace(sLineBreak, ' | '));
+      { introduce field: Radius * 2 into FDiameter (Integer), declared in TCircle's private part }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    Radius: Integer;' + sLineBreak + '  public' + sLineBreak +
+        '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak +
+        'begin' + sLineBreak + '  Show(Radius * 2);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.SelectionStartPosition := GetPosition(8, 12);
+      RenameEditor.SelectionEndPosition := GetPosition(18, 12);
+      var FieldIntroduced := Shell.IntroduceField(RenameEditor, 'FDiameter');
+      var FieldText := RenameEditor.Text;
+      Check('introduce field', FieldIntroduced and FieldText.Contains('  private' + sLineBreak + '    FDiameter: Integer;') and
+        FieldText.Contains('  FDiameter := Radius * 2;' + sLineBreak + '  Show(FDiameter);'), FieldText.Replace(sLineBreak, ' | '));
+      { extract interface, then pull a method up into the ancestor and push it down again }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+        '  TShape = class' + sLineBreak + '  public' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+        '  TCircle = class(TShape)' + sLineBreak + '  private' + sLineBreak + '    procedure Helper;' + sLineBreak + '  public' + sLineBreak +
+        '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TShape.Draw;' + sLineBreak +
+        'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure TCircle.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(5, 11);
+      var PulledUp := Shell.MoveMember(RenameEditor, True);
+      var PulledText := RenameEditor.Text;
+      { Fill now TShape's (line 7, after Draw) }
+      RenameEditor.TextPosition := GetPosition(5, 6);
+      var PushedDown := Shell.MoveMember(RenameEditor, False);
+      var PushedText := RenameEditor.Text;
+      Check('pull up and push down', PulledUp and PulledText.Contains('    procedure Draw;' + sLineBreak + '    procedure Fill;' + sLineBreak +
+        '  end;') and PulledText.Contains('procedure TShape.Fill;') and PushedDown and PushedText.Contains('  public' + sLineBreak +
+        '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation') and PushedText.Contains('procedure TCircle.Fill;'),
+        PulledText.Replace(sLineBreak, ' | ') + ' // ' + PushedText.Replace(sLineBreak, ' | '));
+      { extract superclass from TCircle: TRound between it and TShape, Fill up into it }
+      var BeforeSuper := RenameEditor.Text;
+      RenameEditor.TextPosition := GetPosition(5, 8);
+      var SuperMade := Shell.ExtractSuperclass(RenameEditor, 'TRound');
+      var SuperText := RenameEditor.Text;
+      Check('extract superclass', SuperMade and SuperText.Contains('  TRound = class(TShape)' + sLineBreak + '  public' + sLineBreak +
+        '    procedure Fill;' + sLineBreak + '  end;') and SuperText.Contains('  TCircle = class(TRound)') and
+        SuperText.Contains('procedure TRound.Fill;'), SuperText.Replace(sLineBreak, ' | '));
+      RenameEditor.Text := BeforeSuper;
+      RenameEditor.TextPosition := GetPosition(5, 4);
+      var InterfaceMade := Shell.ExtractInterface(RenameEditor, 'IShape');
+      var InterfaceText := RenameEditor.Text;
+      Check('extract interface', InterfaceMade and InterfaceText.Contains('  IShape = interface') and
+        InterfaceText.Contains('    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + sLineBreak + '  TShape = class(TInterfacedObject, IShape)'),
+        InterfaceText.Replace(sLineBreak, ' | '));
+      { change parameters: (A: Integer; B: string) to (B: string; A: Integer; C: Boolean = False) - the call follows by name }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Draw(A: Integer; B: string);' + sLineBreak +
+        'implementation' + sLineBreak + 'procedure Draw(A: Integer; B: string);' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Draw(1, ''x'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(12, 2);
+      var ParamsChanged := Shell.ChangeParams(RenameEditor, 'B: string; A: Integer; C: Boolean = False');
+      var ParamsText := RenameEditor.Text;
+      Check('change parameters', ParamsChanged and
+        ParamsText.Contains('interface' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
+        ParamsText.Contains('implementation' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
+        ParamsText.Contains('  Draw(''x'', 1);'), ParamsText.Replace(sLineBreak, ' | '));
+      { move: Helper from Shapes into a Tools unit - declared and kept there, Shapes uses Tools (it still calls it) }
+      var ToolsFile := TPath.Combine(Project, 'Tools.pas');
+      TFile.WriteAllText(ToolsFile, 'unit Tools;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.',
+        TEncoding.UTF8);
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Helper;' + sLineBreak +
+        'procedure Use;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Helper;' + sLineBreak + 'begin' + sLineBreak +
+        'end;' + sLineBreak + sLineBreak + 'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Helper;' + sLineBreak + 'end;' +
+        sLineBreak + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(12, 2);
+      var MovedRoutine := Shell.MoveRoutine(RenameEditor, ToolsFile);
+      var MovedSource := RenameEditor.Text;
+      var MovedTarget := TFile.ReadAllText(ToolsFile, TEncoding.UTF8);
+      TFile.Delete(ToolsFile);
+      Check('move a routine', MovedRoutine and not MovedSource.Contains('procedure Helper;') and MovedSource.Contains('Tools') and
+        MovedSource.Contains('  Helper;') and MovedTarget.Contains('interface' + sLineBreak + 'procedure Helper;' + sLineBreak + sLineBreak +
+        'implementation') and MovedTarget.Contains('procedure Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.'),
+        MovedSource.Replace(sLineBreak, ' | ') + ' // ' + MovedTarget.Replace(sLineBreak, ' | '));
+      { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
+      RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
+        'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +
+        'end;' + sLineBreak + sLineBreak + 'procedure Unused;' + sLineBreak + 'begin' + sLineBreak + '  Used;' + sLineBreak + 'end;' +
+        sLineBreak + sLineBreak + 'end.';
+      RenameEditor.TextPosition := GetPosition(12, 2);
+      var KeptUsed := not Shell.SafeDelete(RenameEditor);
+      RenameEditor.TextPosition := GetPosition(12, 3);
+      var DeletedUnused := Shell.SafeDelete(RenameEditor);
+      var SafeText := RenameEditor.Text;
+      Check('safe delete', KeptUsed and DeletedUnused and not SafeText.Contains('Unused') and SafeText.Contains('procedure Used;' +
+        sLineBreak + 'begin' + sLineBreak + 'end;'), SafeText.Replace(sLineBreak, ' | '));
+      RenameEditor.Text := SavedRename;
+    end;
+    { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
+    var Synthetic := Default(TDiagnostic);
+    Synthetic.FileName := MainFile;
+    Synthetic.Line := 1;
+    Synthetic.Column := 1;
+    Synthetic.Severity := 'error';
+    Synthetic.Message := 'test';
+    Shell.MarkDiagnostics([Synthetic]);
+    var Underlined := Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
+      (Shell.InsightErrors = 1);
+    { a hint (lumi's unused local variable, LUMI0011): marked too (grey), not counted as an error }
+    Synthetic.Severity := 'hint';
+    Shell.MarkDiagnostics([Synthetic]);
+    var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.InsightErrors = 0) and
+      Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
+    { faded only while the option is on: off, the grey underline again }
+    Shell.Options.FadeUnused := False;
+    Shell.MarkDiagnostics([Synthetic]);
+    HintMarked := HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
+      not Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
+    Shell.Options.FadeUnused := True;
+    Shell.MarkDiagnostics([]);
+    { inspections: each kind once in a unit that has them, none in a good one }
+    var InspectedKinds := '';
+    for var Inspection in CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+      'uses SysUtils;' + sLineBreak + 'type' + sLineBreak + '  TA = class' + sLineBreak + '    function F: Integer;' + sLineBreak +
+      '    destructor Destroy; override;' + sLineBreak + '  end;' + sLineBreak +
+      'function TA.F: Integer;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+      'destructor TA.Destroy;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+      'procedure P(B: Boolean; O: TObject; X: Integer);' + sLineBreak + 'begin' + sLineBreak +
+      '  if B = True then ;' + sLineBreak + '  X := X;' + sLineBreak + '  with O do Free;' + sLineBreak + '  O.Destroy;' + sLineBreak +
+      '  try except end;' + sLineBreak + '  try finally Exit; end;' + sLineBreak +
+      '  WriteLn(Format(''%d %s'', [X]));' + sLineBreak + '  raise EAbort(O);' + sLineBreak + 'end;' + sLineBreak + 'end.') do
+      InspectedKinds := InspectedKinds + Inspection.Kind + ' ';
+    { inspections in the Error List, one kind turned off }
+    var InspectQuickFile := TPath.Combine(Shell.FFolder, 'InspectRows.pas');
+    TFile.WriteAllText(InspectQuickFile, 'unit InspectRows;' + #10 + 'interface' + #10 + 'implementation' + #10 + 'procedure P(A: Boolean);' +
+      #10 + 'begin' + #10 + '  if A = True then' + #10 + '    A := A;' + #10 + 'end;' + #10 + 'end.' + #10, TEncoding.UTF8);
+    var InspectQuickEditor := TSCCodeEditor.Create(nil);
+    try
+      InspectQuickEditor.Text := TFile.ReadAllText(InspectQuickFile);
+      var DisabledBefore := Shell.Options.DisabledInspections;
+      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      var RowsBoth := 0;
+      for var Row in Shell.ErrorRows do
+        if SameText(Row.FileName, InspectQuickFile) then
+          Inc(RowsBoth);
+      Shell.Options.DisabledInspections := ',self,';
+      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      var RowsOne := 0;
+      for var Row in Shell.ErrorRows do
+        if SameText(Row.FileName, InspectQuickFile) then
+          Inc(RowsOne);
+      Shell.Options.DisabledInspections := DisabledBefore;
+      InspectQuickEditor.Text := '';
+      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      Check('inspections in the error list', (RowsBoth = 2) and (RowsOne = 1) and (Shell.Errors.Items.Count = Length(Shell.ErrorRows)),
+        Format('%d %d', [RowsBoth, RowsOne]));
+    finally
+      InspectQuickEditor.Free;
+      System.SysUtils.DeleteFile(InspectQuickFile);
+    end;
+    var InspectedGood := Length(CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+      'function F(B: Boolean; const S: string): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
+      '  if B then Result := Length(Format(''%d%% %s'', [1, S]));' + sLineBreak + '  try Result := 1; finally Result := 2; end;' + sLineBreak +
+      'end;' + sLineBreak + 'end.'));
+    { quick fixes of the inspections (the editor's marker fixes, from the last line up): the Boolean itself, Free,
+      .Create, the self-assignment gone }
+    var FixFile := ExtractFilePath(MainFile) + 'QuickFixes.pas';
+    TFile.WriteAllText(FixFile, string.Join(sLineBreak, ['unit QuickFixes;', 'interface', 'implementation', 'uses SysUtils;',
+      'procedure P(B: Boolean; O: TObject; X: Integer);', 'begin', '  if B = True then', '    X := 1;', '  if B <> True then',
+      '    X := 2;', '  X := X;', '  O.Destroy;', '  raise EAbort(O);', 'end;', 'end.']), TEncoding.UTF8);
+    var FixKeptPage := Shell.Tabs.ActivePage;
+    var FixEditor := Shell.OpenFile(FixFile);
+    Shell.QuickCheck(FixEditor, FixFile);
+    var FixTitles := '';
+    for var FixLine := FixEditor.Lines.Count - 1 downto 0 do
+    begin
+      var LineFixes := FixEditor.LineMarkerFixes(FixLine);
+      if Length(LineFixes) > 0 then
+      begin
+        FixTitles := FixTitles + LineFixes[0].Title + '; ';
+        Shell.ApplyEditorFix(FixEditor, LineFixes[0]);
+      end;
+    end;
+    var InspectionFixed := FixEditor.Text.Replace(sLineBreak, ' | ');
+    FixEditor.Modified := False;
+    ExecuteCommand('file.close');
+    if Assigned(FixKeptPage) then
+      Shell.Tabs.ActivePage := FixKeptPage;
+    SysUtils.DeleteFile(FixFile);
+    { the compiler's errors' quick fixes: ; then do put after the code before, a mistyped name to the near one, a
+      method without its body completed }
+    var CompilerFixFile := ExtractFilePath(MainFile) + 'CompilerFixes.pas';
+    TFile.WriteAllText(CompilerFixFile, string.Join(sLineBreak, ['unit CompilerFixes;', 'interface', 'type',
+      '  TThing = class', '    procedure Run;', '    procedure Missing;', '  end;', 'implementation',
+      'procedure TThing.Run;', 'var', '  Counter: Integer;', 'begin', '  Counter := 3', '  Countr := 4;',
+      '  if Counter > 0', '    Counter := 2;', '  while Counter > 0 Counter := 1;', 'end;', 'end.']), TEncoding.UTF8);
+    var CompilerFixPage := Shell.Tabs.ActivePage;
+    var CompilerFixEditor := Shell.OpenFile(CompilerFixFile);
+    var CompilerFixTitles := '';
+    { from the last line up: each fix's lines stay where they were }
+    for var FixProbe in [TArray<string>.Create('17', '21', '(2003) Syntax error, "DO" expected but "identifier COUNTER" found'),
+      TArray<string>.Create('16', '5', '(2003) Syntax error, "THEN" expected but "identifier COUNTER" found'),
+      TArray<string>.Create('14', '3', '(5000) Identifier not found "Countr"'),
+      TArray<string>.Create('14', '3', '(2003) Syntax error, ";" expected but "identifier COUNTR" found'),
+      TArray<string>.Create('6', '15', '(5005) Forward declaration not solved "Missing;"')] do
+    begin
+      var Diagnostic := Default(TDiagnostic);
+      Diagnostic.Line := StrToInt(FixProbe[0]);
+      Diagnostic.Column := StrToInt(FixProbe[1]);
+      Diagnostic.Severity := 'error';
+      Diagnostic.Code := 'FPC';
+      Diagnostic.Message := FixProbe[2];
+      var ProbeFixes := Shell.DiagnosticFixes(CompilerFixEditor, Diagnostic, Diagnostic.Line - 1, Diagnostic.Column - 1, False);
+      if Length(ProbeFixes) > 0 then
+      begin
+        CompilerFixTitles := CompilerFixTitles + ProbeFixes[0].Title + '; ';
+        Shell.ApplyEditorFix(CompilerFixEditor, ProbeFixes[0]);
+      end;
+    end;
+    var CompilerFixed := CompilerFixEditor.Text.Replace(sLineBreak, ' | ');
+    CompilerFixEditor.Modified := False;
+    ExecuteCommand('file.close');
+    if Assigned(CompilerFixPage) then
+      Shell.Tabs.ActivePage := CompilerFixPage;
+    SysUtils.DeleteFile(CompilerFixFile);
+    { Expand Selection: from a caret in an argument - it, the arguments, the brackets, the line, the block, the
+      routine, the whole text; from a name in a dotted one - the dotted name first; Shrink Selection back }
+    var ExpandText := 'unit E;' + #10 + 'implementation' + #10 + 'procedure P;' + #10 + 'begin' + #10 +
+      '  Foo.Bar(Alpha, B);' + #10 + 'end;' + #10 + 'end.';
+    var ExpandSteps := '';
+    var StepStart := ExpandText.IndexOf('Alpha') + 2;
+    var StepStop := StepStart;
+    var NextStart, NextStop: Integer;
+    while ExpandedRange(ExpandText, StepStart, StepStop, NextStart, NextStop) do
+    begin
+      ExpandSteps := ExpandSteps + '[' + Copy(ExpandText, NextStart + 1, NextStop - NextStart).Replace(#10, '/') + ']';
+      StepStart := NextStart;
+      StepStop := NextStop;
+    end;
+    var DottedStart: Integer := ExpandText.IndexOf('Bar') + 1;
+    var DottedStop: Integer;
+    var DottedOk := ExpandedRange(ExpandText, DottedStart, DottedStart, DottedStart, DottedStop) and
+      ExpandedRange(ExpandText, DottedStart, DottedStop, DottedStart, DottedStop) and
+      (Copy(ExpandText, DottedStart + 1, DottedStop - DottedStart) = 'Foo.Bar');
+    var ExpandFile := ExtractFilePath(MainFile) + 'ExpandSelection.pas';
+    TFile.WriteAllText(ExpandFile, ExpandText.Replace(#10, sLineBreak), TEncoding.UTF8);
+    var ExpandPage := Shell.Tabs.ActivePage;
+    var ExpandEditor := Shell.OpenFile(ExpandFile);
+    ExpandEditor.TextPosition := GetPosition(12, 4);
+    ExecuteCommand('edit.expandSelection');
+    ExecuteCommand('edit.expandSelection');
+    var SelectionExpanded := ExpandEditor.SelectedText;
+    ExecuteCommand('edit.shrinkSelection');
+    var Shrunk := ExpandEditor.SelectedText;
+    ExpandEditor.Modified := False;
+    ExecuteCommand('file.close');
+    if Assigned(ExpandPage) then
+      Shell.Tabs.ActivePage := ExpandPage;
+    SysUtils.DeleteFile(ExpandFile);
+    Check('expand and shrink selection', (ExpandSteps = '[Alpha][Alpha, B][(Alpha, B)][Foo.Bar(Alpha, B);]' +
+      '[begin/  Foo.Bar(Alpha, B);/end;][procedure P;/begin/  Foo.Bar(Alpha, B);/end;]' +
+      '[unit E;/implementation/procedure P;/begin/  Foo.Bar(Alpha, B);/end;/end.]') and DottedOk and
+      (SelectionExpanded = 'Alpha, B') and (Shrunk = 'Alpha') and (KeyShortcutText($BB, True, False, True) = 'Shift+Alt+='),
+      ExpandSteps + ' / ' + SelectionExpanded + ' / ' + Shrunk);
+    Check('compiler error quick fixes', CompilerFixed.Contains('  Counter := 3; |   Counter := 4; |   if Counter > 0 then |') and
+      CompilerFixed.Contains('while Counter > 0 do Counter := 1;') and CompilerFixed.Contains('procedure TThing.Missing;') and
+      (Length(SimilarNames('Alpha Beta Alphx', 'Alpah')) = 2) and (EditDistance('Countr', 'Counter') = 1),
+      CompilerFixTitles + '/ ' + CompilerFixed);
+    Check('inspection quick fixes', InspectionFixed.Contains('  if B then |') and InspectionFixed.Contains('  if not B then |') and
+      InspectionFixed.Contains('O.Free;') and InspectionFixed.Contains('raise EAbort.Create(O);') and not InspectionFixed.Contains('X := X'),
+      FixTitles + '/ ' + InspectionFixed);
+    Check('code inspections', (InspectedKinds = 'result inherited boolean empty self with destroy except finallyExit format raiseCast ') and
+      (InspectedGood = 0), InspectedKinds + '/ ' + IntToStr(InspectedGood));
+    Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
+      BoolToStr(Underlined, True) + ' ' + BoolToStr(HintMarked, True) + ' ' + IntToStr(Shell.EditorForFile(MainFile).DiagnosticCount));
+    { Error Insight without the compiler: the quick syntax check of the text - a begin without its end, a
+      string cut by its line's end, an end without a block; none in a good unit (nor in this IDE's own
+      sources: a false mark there is a bug) }
+    var QuickFound := function(const AText: string): string
+      begin
+        Result := '';
+        for var Found in QuickSyntaxErrors(AText) do
+          Result := Result + Format('%d:%d %s;', [Found.Line, Found.Column, Found.Message]);
+      end;
+    var GoodUnit := 'unit A;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak + '  TA = class(TObject)' + sLineBreak +
+      '    procedure P;' + sLineBreak + '  end;' + sLineBreak + '  TB = class;' + sLineBreak + '  TR = record case Integer of 0: (X: Integer); end;' +
+      sLineBreak + 'implementation' + sLineBreak + 'procedure TA.P;' + sLineBreak + 'begin' + sLineBreak +
+      '  var S := case 1 of 1: ''a'' else ''b'';' + sLineBreak + '  try repeat until True; finally end;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+    var QuickGood := QuickFound(GoodUnit);
+    var QuickNoEnd := QuickFound(GoodUnit.Replace('  try repeat', '  begin try repeat'));
+    var QuickString := QuickFound(GoodUnit.Replace('''a''', '''a'));
+    var QuickStray := QuickFound('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end;' + sLineBreak + 'end.');
+    var QuickBracket := QuickFound(GoodUnit.Replace('(X: Integer)', '(X: Integer'));
+    { Delphi's forms: a keyword as a name (&End, function Match), a type helper, the branches one build takes,
+      a try expression, a unit's begin as its initialization }
+    var QuickDelphi := QuickFound('unit B;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak + '  I = interface' + sLineBreak +
+      '    function &End: Integer;' + sLineBreak + '    function Match: Integer;' + sLineBreak + '  end;' + sLineBreak +
+      '  H = type helper for Integer' + sLineBreak + '    procedure P;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+      'procedure H.P;' + sLineBreak + 'begin' + sLineBreak + '{$IFDEF NEVER}' + sLineBreak + '  if True then begin' + sLineBreak + '{$ELSE}' +
+      sLineBreak + '  begin' + sLineBreak + '{$ENDIF}' + sLineBreak + '  end;' + sLineBreak + '  if not (try True except False) then;' + sLineBreak +
+      'end;' + sLineBreak + 'begin' + sLineBreak + 'end.');
+    var OwnSources := '';
+    { the sources from the exe's folder up (bin, or a pilot's copy under out) }
+    var SourceRoot := ExtractFilePath(ParamStr(0));
+    while (Length(SourceRoot) > 3) and not DirectoryExists(SourceRoot + 'source\insight') do
+      SourceRoot := ExtractFilePath(ExcludeTrailingPathDelimiter(SourceRoot));
+    var OwnFiles: TArray<string> := if DirectoryExists(SourceRoot + 'source\insight') then
+      TDirectory.GetFiles(SourceRoot + 'source\insight', '*.pas') else ['missing source\insight'];
+    for var OwnFile in OwnFiles do
+      if not FileExists(OwnFile) then
+        OwnSources := OwnSources + OwnFile
+      else if QuickFound(TFile.ReadAllText(OwnFile)) <> '' then
+        OwnSources := OwnSources + ExtractFileName(OwnFile) + ' ' + QuickFound(TFile.ReadAllText(OwnFile));
+    Check('quick syntax check', (QuickGood = '') and QuickNoEnd.Contains('"begin" without its end') and
+      QuickString.Contains('string not closed') and QuickStray.StartsWith('4:1 "end" without a block') and
+      QuickBracket.Contains('"(" not closed') and (QuickDelphi = '') and (OwnSources = ''),
+      Format('good [%s] noend [%s] string [%s] stray [%s] bracket [%s] delphi [%s] own [%s]', [QuickGood, QuickNoEnd, QuickString, QuickStray,
+        QuickBracket, QuickDelphi, OwnSources]));
+    { code templates: forb typed, Ctrl+J - the loop with the caret after "to " }
+    var TemplateEditor := Shell.EditorForFile(MainFile);
+    if Assigned(TemplateEditor) then
+    begin
+      var TextBefore := TemplateEditor.Text;
+      TemplateEditor.Text := 'forb' + sLineBreak + TextBefore;
+      TemplateEditor.TextPosition := GetPosition(5, 0);
+      Shell.CodeTemplateIn(TemplateEditor);
+      var Inserted := TemplateEditor.Lines[0];
+      var Caret := TemplateEditor.TextPosition;
+      Check('code template', (Length(Shell.CodeTemplates) >= 16) and (Inserted = 'for var I := 0 to  do') and
+        (Caret.Line = 0) and (Caret.Char = Length('for var I := 0 to ') + 1) and (TemplateEditor.Lines[1] = 'begin'),
+        Format('%s / %d,%d', [Inserted, Caret.Line, Caret.Char]));
+      { block completion: Enter after begin - its end under it; again - nothing more }
+      TemplateEditor.Text := 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  ' + sLineBreak + sLineBreak + TextBefore;
+      TemplateEditor.TextPosition := GetPosition(3, 2);
+      var Completed := Shell.CompleteBlockEnd(TemplateEditor);
+      var Again := Shell.CompleteBlockEnd(TemplateEditor);
+      var CaretLineAfter := TemplateEditor.TextPosition.Line;
+      var LinesWithEnd := TemplateEditor.Lines.Count;
+      TemplateEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+      var AfterUndo := TemplateEditor.Lines.Count;
+      var UndoneEnd := AfterUndo = LinesWithEnd - 1;
+      TemplateEditor.ExecuteCommand(TKeyCommands.Redo, #0, nil);
+      Check('block completion', Completed and not Again and UndoneEnd and (TemplateEditor.Lines[3] = 'end;') and
+        (CaretLineAfter = 2) and TemplateEditor.MatchingPairs.AutoComplete,
+        Format('[%s] [%s] [%s] %d->%d', [TemplateEditor.Lines[1], TemplateEditor.Lines[2], TemplateEditor.Lines[3], LinesWithEnd, AfterUndo]));
+      { a caret on a later line: begin ... end, the caret indented in the middle }
+      TemplateEditor.Text := 'begin' + sLineBreak + TextBefore;
+      TemplateEditor.TextPosition := GetPosition(6, 0);
+      Shell.CodeTemplateIn(TemplateEditor);
+      var BlockCaret := TemplateEditor.TextPosition;
+      Check('code template: caret inside', (TemplateEditor.Lines[0] = 'begin') and (TemplateEditor.Lines[2] = 'end;') and
+        (BlockCaret.Line = 1) and (BlockCaret.Char = 3), Format('%d,%d', [BlockCaret.Line, BlockCaret.Char]));
+      TemplateEditor.Text := TextBefore;
+    end;
+    { IDE Insight: commands with their keys, the project's files, the components }
+    var Insight := Shell.InsightEntries;
+    var HasSave := False;
+    var HasUnit := False;
+    var HasEdit := False;
+    var HasSetting := False;
+    for var Entry in Insight do
+    begin
+      HasSave := HasSave or ((Entry.Kind = ikCommand) and (Entry.Value = 'file.save') and Entry.Text.Contains('(Ctrl+S)'));
+      HasUnit := HasUnit or ((Entry.Kind = ikFile) and SameText(ExtractFileName(Entry.Value), 'Hello.pas'));
+      HasEdit := HasEdit or ((Entry.Kind = ikComponent) and (Entry.Value = 'TEdit'));
+      HasSetting := HasSetting or ((Entry.Kind = ikSetting) and Entry.Text.StartsWith(PlainCaption(SRes(@SOptionsSnapLines))));
+    end;
+    Check('ide insight', HasSave and HasUnit and HasEdit and HasSetting and (FindCommand('ide.insight').Shortcut = 'Ctrl+.') and
+      (KeyShortcutText($BE, False, True, False) = 'Ctrl+.') and (KeyShortcutText($26, True, True, False) = 'Shift+Ctrl+Up') and
+      (KeyShortcutText($20, True, True, False) = 'Shift+Ctrl+Space') and (KeyShortcutText($09, False, True, False) = 'Ctrl+Tab'),
+      Format('%d entries', [Length(Insight)]));
+    { revert to inherited: the block's values go, a component put in it stays }
+    var FormText := 'form Form2: TForm2 {' + sLineBreak + '  inherited Panel1 {' + sLineBreak + '    Caption = "x"' + sLineBreak +
+      '    Bounds = (1, 2, 3, 4)' + sLineBreak + '    Extra: TButton {' + sLineBreak + '      Caption = "e"' + sLineBreak + '    }' + sLineBreak +
+      '  }' + sLineBreak + '  inherited Label1 {' + sLineBreak + '    Caption = "y"' + sLineBreak + '  }' + sLineBreak + '}';
+    var Reverted := WithoutOverrides(FormText, 'Panel1');
+    var RevertedAll := WithoutOverrides(FormText, 'Label1');
+    Check('revert to inherited', not Reverted.Contains('Caption = "x"') and not Reverted.Contains('Bounds') and
+      Reverted.Contains('Extra: TButton {') and Reverted.Contains('Caption = "e"') and Reverted.Contains('Caption = "y"') and
+      not RevertedAll.Contains('inherited Label1') and RevertedAll.Contains('Caption = "x"'), Reverted.Replace(sLineBreak, ' | '));
+    { the designer menu: every item is a command the IDE has }
+    var MissingCommands := '';
+    for var Entry in Shell.DesignMenuLayout do
+      if not ((Entry = '-') or (Entry = '<') or Entry.StartsWith('>')) and (FindCommand(Entry) = nil) then
+        MissingCommands := MissingCommands + Entry + ' ';
+    Check('designer menu', MissingCommands = '', MissingCommands);
+    { the Align and Tab Order dialogs' choices applied: two edits' lefts, the tab order reversed }
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    var EditA := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+    ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":260}');
+    var EditB := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+    NewDesign.Designer.Select(EditA);
+    NewDesign.Designer.ToggleSelection(EditB);
+    Shell.ApplyAlign(1, 0);
+    var Aligned := Assigned(EditA) and Assigned(EditB) and (EditA.Left = EditB.Left);
+    var Stops := Shell.TabStops(NewDesign.Surface);
+    var Reversed: TArray<UI.Controls.TControl> := nil;
+    for var Index := High(Stops) downto 0 do
+      Reversed := Reversed + [Stops[Index]];
+    Shell.ApplyTabOrder(Reversed);
+    var Again := Shell.TabStops(NewDesign.Surface);
+    Check('align and tab order dialogs', Aligned and (Length(Again) >= 2) and (Again[0] = Reversed[0]),
+      Format('aligned=%s stops=%d', [BoolToStr(Aligned, True), Length(Again)]));
+    NewDesign.Designer.Select(EditB);
+    NewDesign.Designer.DeleteSelected;
+    { undo and redo in the designer: a label added, undone (gone), redone (back) }
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    ExecuteCommand('designer.add', '{"class":"TLabel","x":40,"y":300}');
+    var Added := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+    ExecuteCommand('edit.undo');
+    var Undone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') = nil);
+    ExecuteCommand('edit.redo');
+    var Redone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+    Check('designer undo/redo', Added and Undone and Redone, Format('%s %s %s', [BoolToStr(Added, True), BoolToStr(Undone, True), BoolToStr(Redone, True)]));
+    ExecuteCommand('edit.undo');
+    NewDesign := Shell.ActiveDesign;
+    { Alt+F12: the form as its text, a caption changed there, and back: the form has it }
+    NewDesign.Showing := True;
+    Shell.PlaceDesigns;
+    ExecuteCommand('designer.viewAsText');
+    var AsText := NewDesign.TextEditor;
+    var TextShown := Assigned(AsText) and (Pos('form Form1', AsText.Text) > 0) and (Shell.ActiveDesign = nil);
+    { coloured: the form text's own highlighter (user: the .form highlighter was not applied there) }
+    var TextColoured := Assigned(AsText) and Assigned(AsText.Highlighter) and AsText.Highlighter.Loaded;
+    if Assigned(AsText) then
+      AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
+    { F12 from the form's text: the code, then the text again (user: the code could not be reached) }
+    ExecuteCommand('view.toggleFormUnit');
+    var CodeReached := not Shell.FormTextShowing and (Shell.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = 0);
+    ExecuteCommand('view.toggleFormUnit');
+    var TextAgain := Shell.FormTextShowing and (Shell.ViewTabs.TabIndex = 1) and Assigned(AsText) and
+      (Pos('Caption = "Edited"', AsText.Text) > 0);
+    Check('view as text: F12 to the code and back', CodeReached and TextAgain,
+      BoolToStr(CodeReached, True) + ' ' + BoolToStr(TextAgain, True));
+    var BackResult := '';
+    try
+      BackResult := ExecuteCommand('designer.viewAsText');
+    except
+      on E: Exception do BackResult := E.Message;
+    end;
+    NewDesign := Shell.ActiveDesign;
+    Check('view as text', TextShown and TextColoured and Assigned(NewDesign) and (NewDesign.Surface.Caption = 'Edited') and NewDesign.Modified,
+      (if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True)) +
+      ' coloured=' + BoolToStr(TextColoured, True));
+    Shell.SaveAll;
+    { the project tree as Delphi's: the form under its unit, not beside it }
+    Shell.FillProjectTree;
+    var FormUnder := '';
+    var FormBeside := False;
+    var LookNodes: TProc<TTreeNode>;
+    LookNodes := procedure(AParent: TTreeNode)
+      begin
+        for var Index := 0 to AParent.Children.Count - 1 do
+        begin
+          var Node := TTreeNode(AParent.Children.Items[Index]);
+          if Node.Text = 'Form1.form' then
+            FormBeside := True;
+          for var Inner := 0 to Node.Children.Count - 1 do
+            if TTreeNode(Node.Children.Items[Inner]).Text = 'Form1.form' then
+              FormUnder := Node.Text;
+          if not SameText(ExtractFileExt(Node.Text), '.pas') then
+            LookNodes(Node);
+        end;
+      end;
+    for var Index := 0 to Shell.Tree.RootNodes.Count - 1 do
+      LookNodes(TTreeNode(Shell.Tree.RootNodes.Items[Index]));
+    Check('project tree: the form under its unit', (FormUnder = 'Form1.pas') and not FormBeside,
+      FormUnder + ' beside=' + BoolToStr(FormBeside, True));
+    ExecuteCommand('file.close');
+    var BuiltWithForm := ExecuteCommand('ide.build');
+    Check('new form in the program: it builds', (Pos('"ok":true', BuiltWithForm) > 0) and
+      (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0), Copy(BuiltWithForm, 1, 200));
+    var TabsBefore := Shell.Tabs.PageCount;
+    ExecuteCommand('file.new.unit');
+    Check('new unit and close', (Length(Shell.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and
+      FileExists(ExtractFilePath(MainFile) + 'Unit1.pas'), Format('designs=%d tabs=%d', [Length(Shell.Designs), Shell.Tabs.PageCount]));
+    ExecuteCommand('file.close');
+    for var Made in ['Form1.pas', 'Form1.form', 'Unit1.pas'] do
+      SysUtils.DeleteFile(ExtractFilePath(MainFile) + Made);
+    { the Test Explorer: a test project (LumiTests and a TTestCase with a pass, a failure and an error) listed,
+      run, its failed ones run again; a double click goes to the method }
+    var TestProject := TPath.Combine(RunDir, 'lumi-tests-' + IntToStr(GetTickCount64));
+    ForceDirectories(TestProject);
+    TFile.WriteAllText(TPath.Combine(TestProject, 'lumi.json'), '{ "main": "CalcTestProject.dpr", "paths": ["."] }');
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+      '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests;' + sLineBreak + 'begin' + sLineBreak +
+      '  RunTests;' + sLineBreak + 'end.' + sLineBreak);
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTests.pas'), 'unit CalcTests;' + sLineBreak + 'interface' + sLineBreak +
+      'uses' + sLineBreak + '  SysUtils, fpcunit, testregistry;' + sLineBreak + 'type' + sLineBreak + '  TCalcTests = class(TTestCase)' +
+      sLineBreak + '  published' + sLineBreak + '    procedure TestAdd;' + sLineBreak + '    procedure TestWrong;' + sLineBreak +
+      '    procedure TestRaises;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+      'procedure TCalcTests.TestAdd;' + sLineBreak + 'begin' + sLineBreak + '  CheckEquals(4, 2 + 2);' + sLineBreak + 'end;' + sLineBreak +
+      'procedure TCalcTests.TestWrong;' + sLineBreak + 'begin' + sLineBreak + '  CheckEquals(3, 2 + 2);' + sLineBreak + 'end;' + sLineBreak +
+      'procedure TCalcTests.TestRaises;' + sLineBreak + 'begin' + sLineBreak + '  raise Exception.Create(''boom'');' + sLineBreak +
+      'end;' + sLineBreak + 'initialization' + sLineBreak + '  RegisterTest(TCalcTests);' + sLineBreak + 'end.' + sLineBreak);
+    Shell.TestFolder := TestProject;
+    Shell.RefreshTests;
+    var TestsListed := Length(Shell.TestsFound);
+    ExecuteCommand('run.runTests');
+    var TestsShown := '';
+    if Shell.TestTree.RootNodes.Count > 0 then
+    begin
+      var TestClassNode := Shell.TestTree.RootNodes[0].Children[0];
+      for var TestIndex := 0 to TestClassNode.Children.Count - 1 do
+        TestsShown := TestsShown + TestClassNode.Children[TestIndex].Text + ':' + TestClassNode.Children[TestIndex].SubText.Split([' '])[0] + ' ';
+    end;
+    var FailedNames := Shell.FailedTestNames;
+    Shell.TestResults.Clear;
+    Shell.RunTests(FailedNames);
+    var RerunCount := Shell.TestResults.Count;
+    var PageBeforeTests := Shell.Tabs.ActivePage;
+    Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+    var OpenedLine := if Assigned(Shell.ActiveEditor) then Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] else '';
+    ExecuteCommand('file.close');
+    if Assigned(PageBeforeTests) then
+      Shell.Tabs.ActivePage := PageBeforeTests;
+    Pump;
+    { coverage: a unit the program uses with a routine run and one not; its lines green and red, the results in the tree }
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcCore.pas'), 'unit CalcCore;' + sLineBreak + 'interface' + sLineBreak +
+      'function Twice(A: Integer): Integer;' + sLineBreak + 'function Never(A: Integer): Integer;' + sLineBreak + 'implementation' +
+      sLineBreak + 'function Twice(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := A * 2;' + sLineBreak +
+      'end;' + sLineBreak + 'function Never(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := -A;' + sLineBreak +
+      'end;' + sLineBreak + 'end.' + sLineBreak);
+    TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+      '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests, CalcCore;' + sLineBreak + 'begin' + sLineBreak +
+      '  if Twice(1) = 2 then' + sLineBreak + '    RunTests;' + sLineBreak + 'end.' + sLineBreak);
+    Shell.TestResults.Clear;
+    Shell.RunTestsCovered;
+    var CoreFile := LowerCase(TPath.Combine(TestProject, 'CalcCore.pas'));
+    Check('tests: coverage', (Shell.CoverageLines.IndexOf(CoreFile + '|8:h') >= 0) and
+      (Shell.CoverageLines.IndexOf(CoreFile + '|12:m') >= 0) and (Shell.TestResults.Count = 3),
+      IntToStr(Shell.TestResults.Count) + ' ' + Shell.CoverageLines.CommaText);
+    Shell.CoverageLines.Clear;
+    { a test under the debugger: a breakpoint in TestWrong stops it, then it runs to its end }
+    Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+    var TestEditor := Shell.ActiveEditor;
+    var TestBreakLine := if Assigned(TestEditor) then TestEditor.TextPosition.Line + 1 else 0;
+    Shell.ToggleBreakpoint;
+    Shell.DebugTest('TCalcTests.TestWrong');
+    var TestDebugUntil := GetTickCount64 + 30000;
+    while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < TestDebugUntil) do
+    begin
+      Application.ProcessMessages;
+      Sleep(20);
+    end;
+    var TestStoppedFile := Shell.ExecutionFile;
+    var TestStoppedLine := Shell.ExecutionLine;
+    { on to its end: the failed check's exception stops it too (as Delphi does) - on again }
+    while Shell.DebugRunning and (GetTickCount64 < TestDebugUntil + 10000) do
+    begin
+      if Shell.DebugPaused then
+        ExecuteCommand('run.run');
+      Application.ProcessMessages;
+      Sleep(20);
+    end;
+    Shell.DebugTick(nil);
+    Shell.ToggleBreakpoint;
+    ExecuteCommand('file.close');
+    if Assigned(PageBeforeTests) then
+      Shell.Tabs.ActivePage := PageBeforeTests;
+    Pump;
+    Check('tests: debug a test', SameText(ExtractFileName(TestStoppedFile), 'CalcTests.pas') and
+      (TestStoppedLine >= TestBreakLine) and (TestStoppedLine <= TestBreakLine + 3) and not Shell.DebugRunning,
+      Format('%s %d (breakpoint %d)', [TestStoppedFile, TestStoppedLine, TestBreakLine]));
+    { Memory Leaks: a program that leaks a TList and a block, run: the report in the view, the TList made on its
+      line 10 }
+    var LeakFolder := TPath.Combine(TestProject, 'Leaky');
+    ForceDirectories(LeakFolder);
+    TFile.WriteAllText(TPath.Combine(LeakFolder, 'lumi.json'), '{ "main": "Leaky.dpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(TPath.Combine(LeakFolder, 'Leaky.dpr'), 'program Leaky;' + sLineBreak + sLineBreak + 'uses Classes;' + sLineBreak +
+      sLineBreak + 'var' + sLineBreak + '  Kept: TList;' + sLineBreak + '  Block: PInteger;' + sLineBreak + sLineBreak + 'begin' +
+      sLineBreak + '  Kept := TList.Create;' + sLineBreak + '  New(Block);' + sLineBreak + 'end.' + sLineBreak);
+    var LeakExe := '';
+    var LeakBuilt := Shell.BuildTestProgram(LeakFolder, LeakExe);
+    var LeakKeptOutput := Shell.LastOutput;
+    Shell.LastOutput := LeakExe;
+    Shell.RunProgram;
+    var LeakUntil := GetTickCount64 + 30000;
+    while Assigned(Shell.Running) and (GetTickCount64 < LeakUntil) do
+    begin
+      Application.ProcessMessages;
+      Shell.WatchProgram;
+      Sleep(20);
+    end;
+    Shell.LastOutput := LeakKeptOutput;
+    var LeakShown := '';
+    for var LeakIndex := 0 to Shell.LeakTree.RootNodes.Count - 1 do
+    begin
+      var LeakGroup := TTreeNode(Shell.LeakTree.RootNodes[LeakIndex]);
+      LeakShown := LeakShown + LeakGroup.Text + ' [';
+      for var FrameIndex := 0 to LeakGroup.Children.Count - 1 do
+        LeakShown := LeakShown + LeakGroup.Children[FrameIndex].Text + ' ' + LeakGroup.Children[FrameIndex].SubText + '; ';
+      LeakShown := LeakShown + '] ';
+    end;
+    Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.dpr(10) Kept := TList.Create;') and
+      LeakShown.Contains('Leaky.dpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
+    { Run with Profiler: a program that spends its time in Slow - first in the profile, its loop line under it }
+    var BusyFolder := TPath.Combine(TestProject, 'Busy');
+    ForceDirectories(BusyFolder);
+    TFile.WriteAllText(TPath.Combine(BusyFolder, 'lumi.json'), '{ "main": "Busy.dpr", "paths": ["."], "debugInfo": true }');
+    TFile.WriteAllText(TPath.Combine(BusyFolder, 'Busy.dpr'), 'program Busy;' + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak +
+      sLineBreak + 'function Slow(N: Integer): Int64;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
+      '  for var I := 1 to N do' + sLineBreak + '    Result := Result + I mod 7;' + sLineBreak + 'end;' + sLineBreak + sLineBreak +
+      'begin' + sLineBreak + '  var Total: Int64 := 0;' + sLineBreak + '  for var Round := 1 to 10 do' + sLineBreak +
+      '    Total := Total + Slow(10000000);' + sLineBreak + '  WriteLn(Total);' + sLineBreak + 'end.' + sLineBreak);
+    var BusyExe: string;
+    var BusyBuilt := Shell.BuildTestProgram(BusyFolder, BusyExe, True);
+    var ProfileText := '';
+    if BusyBuilt then
+    begin
+      Shell.ProfileProgram(BusyExe, []);
+      var ProfileUntil := GetTickCount64 + 60000;
+      while Shell.DebugRunning and (GetTickCount64 < ProfileUntil) do
+      begin
+        Shell.DebugTick(nil);
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      Shell.DebugTick(nil);
+      if Shell.ProfileTree.RootNodes.Count > 0 then
+      begin
+        var Hottest := Shell.ProfileTree.RootNodes[0];
+        ProfileText := Hottest.Text + ' | ' + Hottest.SubText;
+        if Hottest.Children.Count > 0 then
+          ProfileText := ProfileText + ' | ' + Hottest.Children[0].Text + ' ' + Hottest.Children[0].SubText;
+      end;
+    end;
+    Check('profiler: the hottest routine and line', BusyBuilt and ProfileText.StartsWith('Slow ') and
+      ProfileText.Contains('Busy.dpr(8)') and ProfileText.Contains('Result := Result + I mod 7;'), ProfileText);
+    { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
+      lists the new test with the others }
+    var ShapesFolder := ExtractFilePath(MainFile);
+    var CaseFolder := Shell.NewTestProjectIn(TestProject, ShapesFolder);
+    var CaseFile := Shell.NewTestCase(TPath.Combine(ShapesFolder, 'Shapes.pas'), CaseFolder);
+    var CaseText := if FileExists(CaseFile) then TFile.ReadAllText(CaseFile) else '';
+    var CaseMain := TFile.ReadAllText(TPath.Combine(CaseFolder, ExtractFileName(CaseFolder) + '.dpr'));
+    Shell.TestFolder := CaseFolder;
+    Shell.RefreshTests;
+    var CaseListed := string.Join(',', Shell.TestsFound);
+    for var CaseIndex := Shell.Tabs.PageCount - 1 downto 0 do
+      if SameText(ExtractFilePath(Shell.Tabs.Pages[CaseIndex].Hint), IncludeTrailingPathDelimiter(CaseFolder)) then
+      begin
+        Shell.Tabs.ActivePage := Shell.Tabs.Pages[CaseIndex];
+        ExecuteCommand('file.close');
+      end;
+    Check('new test case', CaseText.Contains('TShapeTests = class(TTestCase)') and CaseText.Contains('procedure TestDraw;') and
+      CaseText.Contains('FTested := TShape.Create;') and CaseMain.Contains('ShapesTests') and
+      (CaseListed = 'ShapesTests|TShapeTests|TestDraw'), CaseListed + ' / ' + CaseMain.Replace(sLineBreak, ' ') + ' / ' +
+      TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.Errors.Items.Count > 0 then Shell.Errors.Items[0].Caption else '') + ' / ' +
+      Copy(Shell.Output.Text, Max(1, Length(Shell.Output.Text) - 400), 400).Replace(sLineBreak, ' | '));
+    Shell.TestFolder := '';
+    Shell.ShowDockPanel('project');
+    { Error Insight's check of the files these opened ends before its copy goes }
+    var InsightUntil := GetTickCount64 + 20000;
+    while Shell.InsightRunning and (GetTickCount64 < InsightUntil) do
+    begin
+      Application.ProcessMessages;
+      Sleep(20);
+    end;
+    RemoveTree(TestProject);
+    Check('test explorer', (TestsListed = 3) and (TestsShown = Format('TestAdd:%s TestWrong:%s TestRaises:%s ',
+      [SRes(@STestPassed), SRes(@STestFailed), SRes(@STestError)])) and (FailedNames = 'TCalcTests.TestWrong,TCalcTests.TestRaises') and
+      (RerunCount = 2) and (OpenedLine = 'procedure TCalcTests.TestWrong;'),
+      Format('listed %d, %s, failed %s, rerun %d, opened "%s"', [TestsListed, TestsShown, FailedNames, RerunCount, OpenedLine]));
+    { the inspector shows the design's edit while the screenshot paints (its events once faulted it) }
+    if Length(Shell.Designs) > 0 then
+      Shell.Inspector.Component := Shell.Designs[0].Surface.FindComponent('NameEdit');
+    Shell.SaveScreenshot(ParamStr(1));
+  finally
+    { git's folder is hidden and its objects read-only (TDirectory.Delete leaves them): everything, by hand }
+    RemoveTree(Project);
+    Check('test project removed', not DirectoryExists(Project), Project);
+    { Error Insight's copy of the project too: the run ends here, before the IDE's own cleanup }
+    if DirectoryExists(Shell.InsightShadow) then
+      RemoveTree(Shell.InsightShadow);
+    Check('insight copy removed', not DirectoryExists(Shell.InsightShadow), Shell.InsightShadow);
+  end;
+  if Failures > 0 then
+    Halt(1);
+  Exit;
+end;
+
+end.

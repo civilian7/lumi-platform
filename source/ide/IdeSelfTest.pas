@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -1042,11 +1042,11 @@ begin
     RunCommand('git', ['-C', Project, 'init', '-q'], GitOutput, [poNoConsole]);
     RunCommand('git', ['-C', Project, 'config', 'user.name', 'lumi'], GitOutput, [poNoConsole]);
     RunCommand('git', ['-C', Project, 'config', 'user.email', 'lumi@localhost'], GitOutput, [poNoConsole]);
-    Shell.GitRefresh;
-    var NewFiles := Length(Shell.GitPaths);
-    var Committed := Shell.GitCommit('first');
-    Check('git: status and commit', (NewFiles > 0) and Committed and (Length(Shell.GitPaths) = 0) and (Shell.GitBranch <> ''),
-      Format('new %d, committed %s, left %d, branch "%s"', [NewFiles, BoolToStr(Committed, True), Length(Shell.GitPaths), Shell.GitBranch]) + ' ' + Copy(Shell.GitError, 1, 300));
+    Shell.Git.GitRefresh;
+    var NewFiles := Length(Shell.Git.GitPaths);
+    var Committed := Shell.Git.GitCommit('first');
+    Check('git: status and commit', (NewFiles > 0) and Committed and (Length(Shell.Git.GitPaths) = 0) and (Shell.Git.GitBranch <> ''),
+      Format('new %d, committed %s, left %d, branch "%s"', [NewFiles, BoolToStr(Committed, True), Length(Shell.Git.GitPaths), Shell.Git.GitBranch]) + ' ' + Copy(Shell.Git.GitError, 1, 300));
     { a line added after the commit and saved: only it is marked in the margin }
     var MarginEditor := Shell.EditorForFile(MainFile);
     var MarkedRight := False;
@@ -1055,7 +1055,7 @@ begin
     begin
       MarginEditor.Lines.Add('// changed');
       MarginEditor.SaveToFile(MainFile);
-      Shell.GitRefresh;
+      Shell.Git.GitRefresh;
       var Last := MarginEditor.Lines.Count - 1;
       MarkedRight := (MarginEditor.Lines.LineState[Last] = lsModified) and (MarginEditor.Lines.LineState[0] = lsNone);
       { the changed line on the scroll bar too }
@@ -1073,33 +1073,33 @@ begin
       MarkedRight := MarkedRight and OverviewHasIt;
       MarginEditor.Lines.Delete(Last);
       MarginEditor.SaveToFile(MainFile);
-      Shell.GitRefresh;
+      Shell.Git.GitRefresh;
     end;
     Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True) + ' ' + MarginMarks);
     { blame: the first line of the committed unit has the test's commit }
-    var Blamed := Shell.GitBlameLine(MainFile, 1);
+    var Blamed := Shell.Git.GitBlameLine(MainFile, 1);
     Check('git: blame a line', Blamed.Contains('lumi') and Blamed.EndsWith('first'), Blamed);
     { history: the commit, of the repository and of the main file; its changes in a diff tab }
-    Shell.RefreshGitHistory;
-    var AllHistory := Shell.GitHistoryList.Items.Count;
-    var FirstRow := if AllHistory > 0 then Shell.GitHistoryList.Items[0].Caption else '';
-    Shell.RefreshGitHistory(MainFile);
-    var FileHistory := Shell.GitHistoryList.Items.Count;
-    Shell.GitShowCommit(0);
+    Shell.Git.RefreshGitHistory;
+    var AllHistory := Shell.Git.GitHistoryList.Items.Count;
+    var FirstRow := if AllHistory > 0 then Shell.Git.GitHistoryList.Items[0].Caption else '';
+    Shell.Git.RefreshGitHistory(MainFile);
+    var FileHistory := Shell.Git.GitHistoryList.Items.Count;
+    Shell.Git.GitShowCommit(0);
     var CommitTab := Assigned(Shell.Tabs.ActivePage) and Shell.Tabs.ActivePage.Hint.EndsWith('.diff');
     if CommitTab then
       Shell.CloseActive;
     Check('git: history', (AllHistory = 1) and (FileHistory = 1) and FirstRow.EndsWith('first') and FirstRow.Contains('lumi') and CommitTab,
       Format('%d %d %s', [AllHistory, FileHistory, FirstRow]));
     { branches: a new one made and switched to, then back }
-    var BranchBefore := Trim(Shell.GitBranch.Split([' ', '['])[0]);
-    var MadeBranch := Shell.GitSwitch('menu-test', True);
-    var OnNew := Shell.GitBranch.StartsWith('menu-test');
-    var Listed := string.Join(',', Shell.GitBranches);
-    var SwitchedBack := Shell.GitSwitch(BranchBefore);
+    var BranchBefore := Trim(Shell.Git.GitBranch.Split([' ', '['])[0]);
+    var MadeBranch := Shell.Git.GitSwitch('menu-test', True);
+    var OnNew := Shell.Git.GitBranch.StartsWith('menu-test');
+    var Listed := string.Join(',', Shell.Git.GitBranches);
+    var SwitchedBack := Shell.Git.GitSwitch(BranchBefore);
     Check('git: branches', MadeBranch and OnNew and Listed.Contains('menu-test') and SwitchedBack and
-      Shell.GitBranch.StartsWith(BranchBefore), Format('%s -> %s (%s) %s', [BranchBefore, Shell.GitBranch, Listed,
-      Shell.GitError]));
+      Shell.Git.GitBranch.StartsWith(BranchBefore), Format('%s -> %s (%s) %s', [BranchBefore, Shell.Git.GitBranch, Listed,
+      Shell.Git.GitError]));
     { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
     var HelloEditor := Shell.EditorForFile(MainFile);
     if Assigned(HelloEditor) then
@@ -2145,9 +2145,9 @@ begin
       GitOut, [poNoConsole, poStderrToOutPut]);
     ForceDirectories(CloneRoot + '\into');
     var ClonedFolder := '';
-    var CloneFailure := Shell.CloneRepository(CloneRoot + '\origin', CloneRoot + '\into', ClonedFolder);
+    var CloneFailure := Shell.Git.CloneRepository(CloneRoot + '\origin', CloneRoot + '\into', ClonedFolder);
     var Cloned := FileExists(ClonedFolder + '\Hello.pas');
-    var BadFailure := Shell.CloneRepository(CloneRoot + '\nothing-here', CloneRoot + '\into', ClonedFolder);
+    var BadFailure := Shell.Git.CloneRepository(CloneRoot + '\nothing-here', CloneRoot + '\into', ClonedFolder);
     RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut, [poNoConsole]);
     Check('open from version control', (CloneFailure = '') and Cloned and (BadFailure <> ''), CloneFailure + ' / ' + BadFailure);
     { Run > Attach to Process: the programs running, this user's (the IDE not among them) }

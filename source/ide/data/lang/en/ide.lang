@@ -764,6 +764,7 @@ IdeMenus.SCmdHelp=&Help
 IdeMenus.SCmdHelpContents=RAD Studio &Help
 IdeMenus.SCmdHelpGettingStarted=&Getting Started
 IdeMenus.SCmdHelpWhatsNew=&What's New
+IdeMenus.SCmdHelpBugReport=Create &Bug Report
 IdeMenus.SCmdHelpCheckUpdates=Check for &Updates...
 IdeMenus.SCmdHelpAbout=&About...
 # --- end IdeMenus ---

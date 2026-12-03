@@ -1436,6 +1436,11 @@ type
     { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
       program, its build, the packages it loaded - to read or copy }
     procedure AboutDialog;
+    { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
+      (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, UI.Forms) as bugreport.txt beside it, opened in the editor;
+      the file's name }
+    function CreateBugReport: string;
+    function BugReportText: string;
     procedure RefreshMessageInfo;
     { a compiler message number's explanation ('' none) }
     function MessageExplanation(const ANumber: string): string;
@@ -3757,6 +3762,8 @@ begin
         not FindErrorAt(Address) then
         Log(Format(SRes(@SFindErrorNotFound), [Trim(Address)]));
     end
+  else if AId = 'help.bugReport' then
+    Result := procedure begin CreateBugReport; end
   else if AId = 'help.about' then
     Result := procedure begin AboutDialog; end
   else if AId = 'run.run' then
@@ -7437,6 +7444,53 @@ begin
       Event.Free;
     end;
   end;
+end;
+
+function TIdeShell.BugReportText: string;
+type
+  TVersionInfo = record
+    Size, Major, Minor, Build, Platform_: Cardinal;
+    ServicePack: array[0..127] of WideChar;
+    Rest: array[0..7] of Byte;
+  end;
+  TRtlGetVersion = function(var AInfo: TVersionInfo): Integer; stdcall;
+begin
+  { Windows' own version (RtlGetVersion: GetVersionEx answers what the manifest claims) }
+  var Windows_ := '';
+  var GetVersion := TRtlGetVersion(GetProcAddress(GetModuleHandle('ntdll.dll'), 'RtlGetVersion'));
+  if Assigned(GetVersion) then
+  begin
+    var Info := Default(TVersionInfo);
+    Info.Size := SizeOf(Info);
+    if GetVersion(Info) = 0 then
+      Windows_ := Format('Windows %d.%d.%d', [Info.Major, Info.Minor, Info.Build]);
+  end;
+  Result := AboutText + sLineBreak + sLineBreak + Windows_ + sLineBreak;
+  { the error log's newest part: it keeps the last 200 KB, a report the last 20 }
+  var ErrorLog := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\errors.log';
+  if FileExists(ErrorLog) then
+  begin
+    var Logged := TFile.ReadAllText(ErrorLog, TEncoding.UTF8);
+    if Length(Logged) > 20000 then
+    begin
+      Logged := Copy(Logged, Length(Logged) - 20000 + 1, MaxInt);
+      var Entry := Pos('---- ', Logged);
+      if Entry > 0 then
+        Logged := Copy(Logged, Entry, MaxInt);
+    end;
+    Result := Result + sLineBreak + '---- errors.log' + sLineBreak + Logged;
+  end;
+end;
+
+function TIdeShell.CreateBugReport: string;
+begin
+  Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\bugreport.txt';
+  ForceDirectories(ExtractFilePath(Result));
+  TFile.WriteAllText(Result, BugReportText, TEncoding.UTF8);
+  { a tab that shows it already: read again }
+  var Editor := OpenFile(Result);
+  if Assigned(Editor) then
+    Editor.LoadFromFile(Result);
 end;
 
 procedure TIdeShell.AboutDialog;
@@ -26084,6 +26138,10 @@ begin
       { Additional Message Info: a compiler message number's explanation }
       var Explained5027 := Shell.MessageExplanation('5027');
       Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
+      { Create Bug Report: the About text and Windows' version }
+      var Report := Shell.BugReportText;
+      Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),
+        Copy(Report, 1, 200).Replace(sLineBreak, ' | '));
       { About: the version, the program, the packages it loaded }
       var About := Shell.AboutText;
       Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and

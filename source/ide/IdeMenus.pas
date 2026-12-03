@@ -254,6 +254,7 @@ resourcestring
   SCmdHelpContents = '도움말(&H)';
   SCmdHelpGettingStarted = '시작하기(&G)';
   SCmdHelpWhatsNew = '새 기능(&W)';
+  SCmdHelpBugReport = '버그 보고서 만들기(&B)';
   SCmdHelpCheckUpdates = '업데이트 확인(&U)...';
   SCmdHelpAbout = '정보(&A)...';
 
@@ -273,7 +274,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..296] of TMenuEntry = (
+  MenuEntries: array[0..297] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -569,6 +570,7 @@ const
     (Level: 1; Id: 'help.gettingStarted'; Title: @SCmdHelpGettingStarted; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.whatsNew'; Title: @SCmdHelpWhatsNew; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'help.bugReport'; Title: @SCmdHelpBugReport; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.checkUpdates'; Title: @SCmdHelpCheckUpdates; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.about'; Title: @SCmdHelpAbout; Shortcut: ''; IsMenu: False));
 
@@ -771,7 +773,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..241] of TSCResStringItem = (
+  IdeMenuItems: array[0..242] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -1012,6 +1014,7 @@ const
     (Res: @SCmdHelpContents; Name: 'SCmdHelpContents'),
     (Res: @SCmdHelpGettingStarted; Name: 'SCmdHelpGettingStarted'),
     (Res: @SCmdHelpWhatsNew; Name: 'SCmdHelpWhatsNew'),
+    (Res: @SCmdHelpBugReport; Name: 'SCmdHelpBugReport'),
     (Res: @SCmdHelpCheckUpdates; Name: 'SCmdHelpCheckUpdates'),
     (Res: @SCmdHelpAbout; Name: 'SCmdHelpAbout'));
 

@@ -309,6 +309,7 @@ help|도움말(&H)|&Help|
   help.gettingStarted|시작하기(&G)|&Getting Started|
   help.whatsNew|새 기능(&W)|&What's New|
   -
+  help.bugReport|버그 보고서 만들기(&B)|Create &Bug Report|
   help.checkUpdates|업데이트 확인(&U)...|Check for &Updates...|
   help.about|정보(&A)...|&About...|
 """

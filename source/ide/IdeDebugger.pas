@@ -798,7 +798,7 @@ begin
     if WatchExpressions.IndexOf(DisabledWatches[Index]) < 0 then
       DisabledWatches.Delete(Index);
   Watches.Invalidate;
-  Shell.SaveProjectDesktop;
+  Shell.Desktops.SaveProjectDesktop;
 end;
 
 function TIdeDebugger.WatchIndexOf(ANode: TTreeNode): Integer;
@@ -1063,7 +1063,7 @@ begin
   finally
     BreakpointList.Items.EndUpdate;
   end;
-  Shell.SaveProjectDesktop;
+  Shell.Desktops.SaveProjectDesktop;
 end;
 
 { a breakpoint's condition (empty: none), sent again when the program runs }
@@ -1184,7 +1184,7 @@ begin
     ModuleBreakpoints.Delete(At);
   if DebugRunning then
     DebugSend('{"cmd":"modulebreak","name":' + JsonQuote(Module) + ',"on":' + LowerCase(BoolToStr(AOn, True)) + '}');
-  Shell.SaveProjectDesktop;
+  Shell.Desktops.SaveProjectDesktop;
 end;
 
 procedure TIdeDebugger.SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);

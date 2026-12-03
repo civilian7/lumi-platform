@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -342,10 +342,10 @@ begin
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
     { View > Desktops: a saved one is listed (in the menu too) and deleted }
     var DeskName := 'selftest-' + IntToStr(GetTickCount64);
-    ForceDirectories(Shell.DesktopFolder);
-    TFile.WriteAllText(Shell.DesktopFolder + DeskName + '.json', Shell.DesktopText, TEncoding.UTF8);
+    ForceDirectories(Shell.Desktops.DesktopFolder);
+    TFile.WriteAllText(Shell.Desktops.DesktopFolder + DeskName + '.json', Shell.Desktops.DesktopText, TEncoding.UTF8);
     Shell.BuildMenu;
-    var DeskListed := IsListed(DeskName, Shell.SavedDesktops) and not IsListed('Last', Shell.SavedDesktops);
+    var DeskListed := IsListed(DeskName, Shell.Desktops.SavedDesktops) and not IsListed('Last', Shell.Desktops.SavedDesktops);
     var DeskInMenu := False;
     for var MenuIndex := 0 to Shell.Menu.Items.Count - 1 do
       for var ItemIndex := 0 to Shell.Menu.Items[MenuIndex].Items.Count - 1 do
@@ -353,10 +353,10 @@ begin
           for var SubIndex := 0 to Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items.Count - 1 do
             if Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items[SubIndex].Caption = DeskName then
               DeskInMenu := True;
-    Shell.DeleteDesktop(DeskName);
+    Shell.Desktops.DeleteDesktop(DeskName);
     Shell.BuildMenu;
-    Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.SavedDesktops) and
-      not FileExists(Shell.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
+    Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.Desktops.SavedDesktops) and
+      not FileExists(Shell.Desktops.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
     { the main window's place: read, then put back the same way }
     var PlaceBefore := Shell.WindowPlaceText;
     Shell.RestoreWindowPlace(PlaceBefore);
@@ -1032,10 +1032,10 @@ begin
     end;
     Check('to-do list', ToDoFound, IntToStr(Shell.ToDoList.Items.Count));
     { desktops: a closed panel comes back with the layout saved before }
-    var DesktopBefore := Shell.DesktopText;
+    var DesktopBefore := Shell.Desktops.DesktopText;
     Shell.RightDock.Docking.SetCollapsed('project', True);
     var Closed := Shell.RightDock.Docking.IsCollapsed('project');
-    Shell.ApplyDesktop(DesktopBefore);
+    Shell.Desktops.ApplyDesktop(DesktopBefore);
     Check('desktops', (DesktopBefore <> '') and Closed and not Shell.RightDock.Docking.IsCollapsed('project'), Copy(DesktopBefore, 1, 120));
     { git: the test project made a repository - its files new, then committed (a local identity, nothing of the user's) }
     var GitOutput: string;
@@ -1603,10 +1603,10 @@ begin
     var ToolsBefore := Shell.Tools.Visible;
     var LeftBefore := Shell.LeftDock.Visible;
     ExecuteCommand('view.zenMode');
-    var ZenHid := Shell.ZenOn and not Shell.LeftDock.Visible and not Shell.RightDock.Visible and not Shell.BottomDock.Visible and
+    var ZenHid := Shell.Desktops.ZenOn and not Shell.LeftDock.Visible and not Shell.RightDock.Visible and not Shell.BottomDock.Visible and
       (Shell.Tools.Visible = not Shell.Options.ZenHideTools) and (Shell.Menu.Visible = not Shell.Options.ZenHideMenu);
     ExecuteCommand('view.zenMode');
-    var ZenBack := not Shell.ZenOn and (Shell.Tools.Visible = ToolsBefore) and (Shell.LeftDock.Visible = LeftBefore);
+    var ZenBack := not Shell.Desktops.ZenOn and (Shell.Tools.Visible = ToolsBefore) and (Shell.LeftDock.Visible = LeftBefore);
     Check('zen mode', ZenHid and ZenBack and (FindCommand('view.zenMode').Shortcut = 'Shift+Alt+Z'),
       BoolToStr(ZenHid, True) + ' ' + BoolToStr(ZenBack, True));
     { IDE Insight: the options' pages listed (one opens its page), a kind left out, the one chosen last first }
@@ -2521,14 +2521,14 @@ begin
     Shell.Debugging.SetBreakpointGroupEnabled('g1', True);
     Check('breakpoint properties: a group off and on', GroupOff and Shell.Debugging.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
     Shell.Debugging.SetModuleBreakpoint('C:\Windows\System32\imm32.dll', True);
-    var Desktop := Shell.DesktopJson;
-    Shell.ApplyDesktopJson(Desktop);
+    var Desktop := Shell.Desktops.DesktopJson;
+    Shell.Desktops.ApplyDesktopJson(Desktop);
     Check('module load breakpoint: kept and read back', (Shell.Debugging.ModuleBreakpoints.Count = 1) and
       (Shell.Debugging.ModuleBreakpoints[0] = 'imm32.dll') and Desktop.Contains('"moduleBreakpoints"'), Shell.Debugging.ModuleBreakpoints.CommaText);
     Shell.Debugging.SetModuleBreakpoint('IMM32.DLL', False);
     Check('module load breakpoint: off', Shell.Debugging.ModuleBreakpoints.Count = 0, Shell.Debugging.ModuleBreakpoints.CommaText);
     Shell.Debugging.SetModuleBreakpoint('imm32.dll', True);
-    Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
+    Check('breakpoint properties: kept and read back', (Shell.Desktops.DesktopJson = Desktop) and
       (Shell.Debugging.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.Debugging.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
     Shell.Debugging.SetModuleBreakpoint('imm32.dll', False);
     { Additional Message Info: a compiler message number's explanation }
@@ -2605,8 +2605,8 @@ begin
     Shell.Debugging.WatchExpressions.Add('MenuTestWatch');
     Shell.Debugging.SetWatchEnabled('MenuTestWatch', False);
     var OffText := Shell.Debugging.Watches.RootNodes[WatchesBefore].Text;
-    var WatchDesktop := Shell.DesktopJson;
-    Shell.ApplyDesktopJson(WatchDesktop);
+    var WatchDesktop := Shell.Desktops.DesktopJson;
+    Shell.Desktops.ApplyDesktopJson(WatchDesktop);
     var KeptOff := Shell.Debugging.DisabledWatches.IndexOf('MenuTestWatch') >= 0;
     Shell.Debugging.SetWatchEnabled('MenuTestWatch', True);
     Check('watches: switched off, kept, on again', OffText.EndsWith(SRes(@SWatchDisabled)) and KeptOff and
@@ -2615,8 +2615,8 @@ begin
     Shell.Debugging.MoveWatchToGroup('MenuTestWatch', 'g2');
     var GroupTabs := Shell.Debugging.WatchTabs.Items.Count;
     var FirstRows := Shell.Debugging.Watches.RootNodes.Count;
-    var GroupDesktop := Shell.DesktopJson;
-    Shell.ApplyDesktopJson(GroupDesktop);
+    var GroupDesktop := Shell.Desktops.DesktopJson;
+    Shell.Desktops.ApplyDesktopJson(GroupDesktop);
     Shell.Debugging.WatchTabs.TabIndex := 1;
     Shell.Debugging.RefreshWatches;
     var GroupRows := Shell.Debugging.Watches.RootNodes.Count;

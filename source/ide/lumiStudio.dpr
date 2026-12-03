@@ -93,10 +93,10 @@ begin
   Shell.LoadOptions;
   Shell.LoadExternalTools;
   Shell.BuildMenu;
-  Shell.DefaultDesktop := Shell.DesktopText;
+  Shell.Desktops.DefaultDesktop := Shell.Desktops.DesktopText;
   { the startup desktop chosen (View > Desktops), else the last session's }
-  if (Shell.Options.StartupDesktop = '') or not Shell.LoadDesktop(Shell.Options.StartupDesktop) then
-    Shell.LoadDesktop('Last');
+  if (Shell.Options.StartupDesktop = '') or not Shell.Desktops.LoadDesktop(Shell.Options.StartupDesktop) then
+    Shell.Desktops.LoadDesktop('Last');
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
   SplashStep(Splash, Format(SRes(@SSplashProject), [if ParamCount >= 1 then ExtractFileName(ExcludeTrailingPathDelimiter(ParamStr(1)))
     else '']));
@@ -134,7 +134,7 @@ begin
     Shell.RemoveRecovery;
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
-  Shell.SaveDesktop('Last');
+  Shell.Desktops.SaveDesktop('Last');
   Shell.KeepPaletteUsage;
   StopCommandServers;
 end.

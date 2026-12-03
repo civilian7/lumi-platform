@@ -1,0 +1,387 @@
+﻿unit IdeDesktops;
+
+{ the desktops (View > Desktops): the docks' layouts saved by name, the startup and debug ones, a project's breakpoints and watches with it, Zen Mode - moved out of TIdeShell }
+
+interface
+
+uses
+  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
+  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
+  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit;
+
+type
+  TIdeDesktops = class
+  public
+    { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
+    ShellForm: Vcl.Forms.TForm;
+    { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
+      name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
+    DefaultDesktop: string;
+    { on while View > Zen Mode is: the chrome kept, to show again }
+    ZenOn: Boolean;
+    ZenKept: TArray<Boolean>;
+    ZenKeptState: TWindowState;
+    { the project's breakpoints and watches being read back: not written meanwhile }
+    LoadingDesktop: Boolean;
+    constructor Create(AShell: Vcl.Forms.TForm);
+    { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
+    procedure ToggleZen;
+    function DesktopText: string;
+    procedure ApplyDesktop(const AText: string);
+    function DesktopFolder: string;
+    { the saved desktops (View > Desktops lists them, commands view.desktops.item.1 .. 20; not Last, the one the IDE
+      keeps for itself), and Delete Desktop }
+    function SavedDesktops: TArray<string>;
+    procedure DeleteDesktop(const AName: string);
+    procedure DeleteDesktopsDialog;
+    procedure SaveDesktop(const AName: string);
+    function LoadDesktop(const AName: string): Boolean;
+    { View > Desktops > Set Startup Desktop }
+    procedure StartupDesktopDialog;
+    { Delphi's Set Debug Desktop: which saved desktop Debug Layout puts back }
+    procedure DebugDesktopDialog;
+    { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
+      them in the project's desktop file) }
+    function DesktopJson: string;
+    procedure ApplyDesktopJson(const AText: string);
+    { where they are kept: the IDE's folder, one file a project }
+    function ProjectDesktopFile: string;
+    procedure SaveProjectDesktop;
+    procedure LoadProjectDesktop;
+  end;
+
+implementation
+
+uses
+  IdeShell;
+
+type
+  { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
+  TIdeDesktopsShell = class helper for TIdeDesktops
+    function Shell: TIdeShell; inline;
+  end;
+
+function TIdeDesktopsShell.Shell: TIdeShell;
+begin
+  Result := TIdeShell(ShellForm);
+end;
+
+constructor TIdeDesktops.Create(AShell: Vcl.Forms.TForm);
+begin
+  inherited Create;
+  ShellForm := AShell;
+end;
+
+procedure TIdeDesktops.DebugDesktopDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsSetDebug)), 360, 160);
+  try
+    var Choice := TComboBox.Create(Dialog);
+    Choice.Parent := Dialog;
+    Choice.SetBounds(16, 20, 320, 28);
+    for var Name in Names do
+      Choice.Items.Add(Name);
+    Choice.ItemIndex := Choice.Items.IndexOf(if Shell.Options.DebugDesktop <> '' then Shell.Options.DebugDesktop else 'Debug');
+    Shell.DialogButtons(Dialog);
+    if (Dialog.ShowModal <> mrOk) or (Choice.ItemIndex < 0) then
+      Exit;
+    Shell.Options.DebugDesktop := Choice.Items[Choice.ItemIndex];
+    Shell.SaveOptions;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeDesktops.StartupDesktopDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsStartup)), 360, 160);
+  try
+    var Choice := TComboBox.Create(Dialog);
+    Choice.Parent := Dialog;
+    Choice.SetBounds(16, 20, 320, 28);
+    Choice.Items.Add(SRes(@SDesktopLastSession));
+    for var Name in Names do
+      Choice.Items.Add(Name);
+    Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Shell.Options.StartupDesktop));
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    Shell.Options.StartupDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
+    Shell.SaveOptions;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeDesktops.DesktopText: string;
+begin
+  Result := SCDock.Manager.TDockManager.SaveLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking]);
+end;
+
+procedure TIdeDesktops.ApplyDesktop(const AText: string);
+begin
+  if AText = '' then
+    Exit;
+  try
+    SCDock.Manager.TDockManager.LoadLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking], AText);
+  except
+    { a desktop from another version: the one there is stays }
+  end;
+end;
+
+function TIdeDesktops.DesktopFolder: string;
+begin
+  Result := ExtractFilePath(Shell.RecentFile) + 'desktops\';
+end;
+
+procedure TIdeDesktops.SaveDesktop(const AName: string);
+begin
+  if UI.Forms.Application.Unattended or (Trim(AName) = '') then
+    Exit;
+  ForceDirectories(DesktopFolder);
+  TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
+end;
+
+function TIdeDesktops.SavedDesktops: TArray<string>;
+begin
+  Result := nil;
+  if not DirectoryExists(DesktopFolder) then
+    Exit;
+  var Names := TStringList.Create;
+  try
+    Names.Sorted := True;
+    for var FileName in TDirectory.GetFiles(DesktopFolder, '*.json') do
+    begin
+      var Name := ChangeFileExt(ExtractFileName(FileName), '');
+      if not SameText(Name, 'Last') then
+        Names.Add(Name);
+    end;
+    Result := Names.ToStringArray;
+  finally
+    Names.Free;
+  end;
+end;
+
+procedure TIdeDesktops.DeleteDesktop(const AName: string);
+begin
+  if (Trim(AName) <> '') and not SameText(Trim(AName), 'Last') then
+    SysUtils.DeleteFile(DesktopFolder + Trim(AName) + '.json');
+end;
+
+procedure TIdeDesktops.DeleteDesktopsDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsDelete)), 320, 360);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Name in Names do
+      Boxes.Items.Add(Name);
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    for var Index := 0 to High(Names) do
+      if Boxes.Items[Index].Checked then
+        DeleteDesktop(Names[Index]);
+    Shell.BuildMenu;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeDesktops.LoadDesktop(const AName: string): Boolean;
+begin
+  var FileName := DesktopFolder + Trim(AName) + '.json';
+  Result := FileExists(FileName);
+  if Result then
+    ApplyDesktop(TFile.ReadAllText(FileName, TEncoding.UTF8));
+end;
+
+function TIdeDesktops.DesktopJson: string;
+begin
+  var Points := TJsonArray.Create;
+  for var Key in Shell.Debugging.DebugBreakpoints do
+  begin
+    var Bar := Pos('|', Key);
+    var Item := Shell.Debugging.BreakpointExtra(Key);
+    Item.S['file'] := Copy(Key, 1, Bar - 1);
+    Item.I['line'] := StrToIntDef(Copy(Key, Bar + 1, MaxInt), 0);
+    if Shell.Debugging.BreakpointConditions.Values[Key] <> '' then
+      Item.S['condition'] := Shell.Debugging.BreakpointConditions.Values[Key];
+    if not Shell.Debugging.BreakpointEnabled(Key) then
+      Item.B['enabled'] := False;
+    Points.Add(Item);
+  end;
+  var WatchList := TJsonArray.Create;
+  for var Expression in Shell.Debugging.WatchExpressions do
+    WatchList.Add(Expression);
+  var Modules := TJsonArray.Create;
+  for var Module in Shell.Debugging.ModuleBreakpoints do
+    Modules.Add(Module);
+  var Disabled := TJsonArray.Create;
+  for var Expression in Shell.Debugging.DisabledWatches do
+    Disabled.Add(Expression);
+  var Groups := TJsonObject.Create;
+  for var Index := 0 to Shell.Debugging.WatchGroups.Count - 1 do
+    if Shell.Debugging.WatchGroups.ValueFromIndex[Index] <> '' then
+      Groups.S[Shell.Debugging.WatchGroups.Names[Index]] := Shell.Debugging.WatchGroups.ValueFromIndex[Index];
+  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled,
+    'watchGroups', Groups]);
+  try
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeDesktops.ApplyDesktopJson(const AText: string);
+begin
+  var Doc := ParseJsonObject(AText);
+  if Doc = nil then
+    Exit;
+  LoadingDesktop := True;
+  try
+    Shell.Debugging.DebugBreakpoints.Clear;
+    Shell.Debugging.DisabledBreakpoints.Clear;
+    Shell.Debugging.BreakpointConditions.Clear;
+    Shell.Debugging.BreakpointExtras.Clear;
+    Shell.Debugging.WatchExpressions.Clear;
+    Shell.Debugging.ModuleBreakpoints.Clear;
+    Shell.Debugging.DisabledWatches.Clear;
+    Shell.Debugging.WatchGroups.Clear;
+    if Doc.Contains('watchGroups') then
+      for var Index := 0 to Doc.O['watchGroups'].Count - 1 do
+        Shell.Debugging.WatchGroups.Values[Doc.O['watchGroups'].Names[Index]] := Doc.O['watchGroups'].S[Doc.O['watchGroups'].Names[Index]];
+    if Doc.Contains('disabledWatches') then
+      for var Index := 0 to Doc.A['disabledWatches'].Count - 1 do
+        Shell.Debugging.DisabledWatches.Add(Doc.A['disabledWatches'].S[Index]);
+    if Doc.Contains('moduleBreakpoints') then
+      for var Index := 0 to Doc.A['moduleBreakpoints'].Count - 1 do
+        if Doc.A['moduleBreakpoints'].S[Index] <> '' then
+          Shell.Debugging.ModuleBreakpoints.Add(Doc.A['moduleBreakpoints'].S[Index]);
+    if Doc.Contains('breakpoints') then
+      for var Index := 0 to Doc.A['breakpoints'].Count - 1 do
+      begin
+        var Item := Doc.A['breakpoints'].O[Index];
+        if (Item.S['file'] = '') or (Item.I['line'] <= 0) then
+          Continue;
+        var Key := LowerCase(Item.S['file']) + '|' + IntToStr(Item.I['line']);
+        Shell.Debugging.DebugBreakpoints.Add(Key);
+        if Item.S['condition'] <> '' then
+          Shell.Debugging.BreakpointConditions.Values[Key] := Item.S['condition'];
+        if Item.Contains('enabled') and not Item.B['enabled'] then
+          Shell.Debugging.DisabledBreakpoints.Add(Key);
+        var Extra := TJsonObject.Create;
+        try
+          for var Name in ['passCount', 'group', 'break', 'log', 'eval'] do
+            if Item.Contains(Name) then
+              case Item.Types[Name] of
+                jdtInt, jdtLong: Extra.I[Name] := Item.I[Name];
+                jdtBool: Extra.B[Name] := Item.B[Name];
+              else
+                Extra.S[Name] := Item.S[Name];
+              end;
+          if Extra.Count > 0 then
+            Shell.Debugging.BreakpointExtras.Values[Key] := Extra.ToJSON(True);
+        finally
+          Extra.Free;
+        end;
+      end;
+    if Doc.Contains('watches') then
+      for var Index := 0 to Doc.A['watches'].Count - 1 do
+        if Doc.A['watches'].S[Index] <> '' then
+          Shell.Debugging.WatchExpressions.Add(Doc.A['watches'].S[Index]);
+    Shell.Debugging.RefreshBreakpointList;
+    Shell.Debugging.RefreshWatches;
+    for var Index := 0 to Shell.Tabs.PageCount - 1 do
+      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+        Shell.Tabs.Pages[Index].Controls[0].Invalidate;
+  finally
+    LoadingDesktop := False;
+    Doc.Free;
+  end;
+end;
+
+function TIdeDesktops.ProjectDesktopFile: string;
+begin
+  { the folder's name and a hash of its whole path (FNV-1a): one file a project, none in the project's folder }
+  var Hash: Cardinal := 2166136261;
+  for var Letter in LowerCase(Shell.FFolder) do
+    Hash := (Hash xor Ord(Letter)) * 16777619;
+  Result := ExtractFilePath(Shell.RecentFile) + 'desktops' + ExtractFileName(Shell.FFolder) + '-' + IntToHex(Hash, 8) + '.json';
+end;
+
+procedure TIdeDesktops.SaveProjectDesktop;
+begin
+  if LoadingDesktop or UI.Forms.Application.Unattended or (Shell.FFolder = '') then
+    Exit;
+  try
+    ForceDirectories(ExtractFilePath(ProjectDesktopFile));
+    TFile.WriteAllText(ProjectDesktopFile, DesktopJson, TEncoding.UTF8);
+  except
+    { a desktop not written is not worth a message }
+  end;
+end;
+
+procedure TIdeDesktops.LoadProjectDesktop;
+begin
+  if UI.Forms.Application.Unattended or (Shell.FFolder = '') then
+    Exit;
+  if FileExists(ProjectDesktopFile) then
+    ApplyDesktopJson(TFile.ReadAllText(ProjectDesktopFile, TEncoding.UTF8))
+  else
+    ApplyDesktopJson('{}');
+end;
+
+procedure TIdeDesktops.ToggleZen;
+begin
+  if not ZenOn then
+  begin
+    ZenKept := [Shell.Menu.Visible, Shell.Tools.Visible, Shell.LeftDock.Visible, Shell.RightDock.Visible, Shell.BottomDock.Visible, Shell.StatusBar.Visible];
+    ZenKeptState := Shell.WindowState;
+    ZenOn := True;
+    Shell.LeftDock.Visible := False;
+    Shell.RightDock.Visible := False;
+    Shell.BottomDock.Visible := False;
+    if Shell.Options.ZenHideMenu then
+      Shell.Menu.Visible := False;
+    if Shell.Options.ZenHideTools then
+      Shell.Tools.Visible := False;
+    if Shell.Options.ZenHideStatus then
+      Shell.StatusBar.Visible := False;
+    if Shell.Options.ZenMaximize then
+      Shell.WindowState := wsMaximized;
+  end
+  else
+  begin
+    ZenOn := False;
+    if Length(ZenKept) = 6 then
+    begin
+      Shell.Menu.Visible := ZenKept[0];
+      Shell.Tools.Visible := ZenKept[1];
+      Shell.LeftDock.Visible := ZenKept[2];
+      Shell.RightDock.Visible := ZenKept[3];
+      Shell.BottomDock.Visible := ZenKept[4];
+      Shell.StatusBar.Visible := ZenKept[5];
+    end;
+    if Shell.Options.ZenMaximize and (Shell.WindowState <> ZenKeptState) then
+      Shell.WindowState := ZenKeptState;
+    Shell.UpdateChrome;
+  end;
+  Shell.PlaceDesigns;
+  if Assigned(Shell.ActiveEditor) and Shell.ActiveEditor.CanFocus then
+    Shell.ActiveEditor.SetFocus;
+end;
+
+end.

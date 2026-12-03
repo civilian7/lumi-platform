@@ -15,7 +15,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit;
+  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops;
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -188,6 +188,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { the desktops (View > Desktops): the docks' layouts saved by name, the startup and debug ones, a project's breakpoints and watches with it, Zen Mode }
+    Desktops: TIdeDesktops;
     { git: the changes panel (status, diff, commit), history, branches, pull and push, blame, the changed lines' marks }
     Git: TIdeGit;
     { the project's tests (DUnitX-like test projects): the Test Insight panel, running and debugging them, code coverage }
@@ -291,9 +293,6 @@ type
       the editor window itself is not a dock panel - the client area, its file tabs on top and
       its own line below (position, insert, modified | Code, Design, History) }
     LeftDock, RightDock, BottomDock: TDockHost;
-    { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
-      name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
-    DefaultDesktop: string;
     { Delphi's To-Do List: the project's "TODO" / "DONE" comments, double click: there }
     ToDoList: TListBox;
     ToDoPlaces: TArray<TCodePlace>;
@@ -391,10 +390,6 @@ type
     Palette: TIdeToolPalette;
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
     StatusBar: TStatusBar;
-    { on while View > Zen Mode is: the chrome kept, to show again }
-    ZenOn: Boolean;
-    ZenKept: TArray<Boolean>;
-    ZenKeptState: TWindowState;
     StatusTimer: UI.Timers.TTimer;
     { Error Insight: the check after typing stops, one at a time; the errors it found }
     InsightTimer: UI.Timers.TTimer;
@@ -420,8 +415,6 @@ type
     ExpandHistory: TArray<TPoint>;
     ExpandEditor: TSCCodeEditor;
     ExpandLast: TPoint;
-    { the project's breakpoints and watches being read back: not written meanwhile }
-    LoadingDesktop: Boolean;
     { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
     AssistantStarted: Boolean;
     { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
@@ -496,8 +489,6 @@ type
     function InsightEntries: TArray<TInsightEntry>;
     { Tools > Options' pages, in the tree's order (IDE Insight lists them too) }
     function OptionsPageTitles: TArray<string>;
-    { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
-    procedure ToggleZen;
     procedure RunInsight(const AEntry: TInsightEntry);
     procedure ShowInsight;
     { the code templates: data\templates.json beside the IDE, then the user's file of the same name in the
@@ -754,16 +745,6 @@ type
     function ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
     function RoutineParamsAt(AEditor: TSCCodeEditor): string;
     procedure ChangeParamsCommand;
-    function DesktopText: string;
-    procedure ApplyDesktop(const AText: string);
-    function DesktopFolder: string;
-    { the saved desktops (View > Desktops lists them, commands view.desktops.item.1 .. 20; not Last, the one the IDE
-      keeps for itself), and Delete Desktop }
-    function SavedDesktops: TArray<string>;
-    procedure DeleteDesktop(const AName: string);
-    procedure DeleteDesktopsDialog;
-    procedure SaveDesktop(const AName: string);
-    function LoadDesktop(const AName: string): Boolean;
     { Move: the global routine at the caret into ATargetFile (declared in its interface, its body before the
       unit's end); this unit uses the target when it still calls it; other units that call it are told }
     function MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
@@ -793,10 +774,6 @@ type
     procedure CleanProject(AUnitsOnly: Boolean);
     { Search > Go to Implementation: the declaration of the name at the caret, then its body when it has one }
     procedure GoToImplementation;
-    { View > Desktops > Set Startup Desktop }
-    procedure StartupDesktopDialog;
-    { Delphi's Set Debug Desktop: which saved desktop Debug Layout puts back }
-    procedure DebugDesktopDialog;
     { File > Open Favorite: the favorite projects, made as the menu opens; Properties: add the open one, remove }
     function FavoriteMenuItem: TSCMenuItem;
     procedure FavoriteMenuPopup(Sender: TObject);
@@ -1054,14 +1031,6 @@ type
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
     function AboutText: string;
-    { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
-      them in the project's desktop file) }
-    function DesktopJson: string;
-    procedure ApplyDesktopJson(const AText: string);
-    { where they are kept: the IDE's folder, one file a project }
-    function ProjectDesktopFile: string;
-    procedure SaveProjectDesktop;
-    procedure LoadProjectDesktop;
     procedure DialogButtons(ADialog: Vcl.Forms.TForm);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
@@ -1476,6 +1445,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  Desktops := TIdeDesktops.Create(Self);
   Git := TIdeGit.Create(Self);
   Testing := TIdeTests.Create(Self);
   Debugging := TIdeDebugger.Create(Self);
@@ -2074,7 +2044,7 @@ function DesktopItemTitle(AShell: TIdeShell; AIndex: Integer): TCommandText;
 begin
   Result := function: string
     begin
-      var Names := AShell.SavedDesktops;
+      var Names := AShell.Desktops.SavedDesktops;
       Result := if AIndex <= High(Names) then Names[AIndex] else '';
     end;
 end;
@@ -2083,9 +2053,9 @@ function DesktopItemRun(AShell: TIdeShell; AIndex: Integer): TCommandHandler;
 begin
   Result := procedure(ACall: TCommandCall)
     begin
-      var Names := AShell.SavedDesktops;
+      var Names := AShell.Desktops.SavedDesktops;
       if AIndex <= High(Names) then
-        AShell.LoadDesktop(Names[AIndex]);
+        AShell.Desktops.LoadDesktop(Names[AIndex]);
     end;
 end;
 
@@ -2494,8 +2464,8 @@ begin
     procedure(ACall: TCommandCall)
     begin
       if ACall.ArgText('layout', '') <> '' then
-        ApplyDesktop(ACall.ArgText('layout', ''));
-      ACall.Result := DesktopText;
+        Desktops.ApplyDesktop(ACall.ArgText('layout', ''));
+      ACall.Result := Desktops.DesktopText;
     end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
   { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
   { the configured external tools: one command each (IDE Insight and the Tools menu run them) }
@@ -2979,8 +2949,8 @@ begin
       Menu.Items[8].AddItem(ExternalTools[Index].Title, MenuClickOf('tools.external.' + IntToStr(Index + 1)), '');
   end;
   { the saved desktops at the Desktops menu's top (Delphi's: chosen there) }
-  var Desktops := SavedDesktops;
-  if Length(Desktops) > 0 then
+  var Saved := Desktops.SavedDesktops;
+  if Length(Saved) > 0 then
     for var Index := 0 to Menu.Items.Count - 1 do
       for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
       begin
@@ -2988,8 +2958,8 @@ begin
         if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdViewDesktops)) then
         begin
           Item.AddSeparator;
-          for var Number := 0 to Min(High(Desktops), 19) do
-            Item.AddItem(Desktops[Number], MenuClickOf('view.desktops.item.' + IntToStr(Number + 1)), '');
+          for var Number := 0 to Min(High(Saved), 19) do
+            Item.AddItem(Saved[Number], MenuClickOf('view.desktops.item.' + IntToStr(Number + 1)), '');
         end;
       end;
   { the repository items chosen in File > New > Customize, at the New menu's end (Delphi's) }
@@ -3796,7 +3766,7 @@ begin
   Router.Route('view.toolbars.desktop', procedure begin ToggleHiddenTool('bar:desktop'); end);
   Router.Route('view.toolbars.customize', procedure begin CustomizeToolBar; end);
   Router.Route('view.projects', procedure begin ShowDockPanel('project'); end);
-  Router.Route('view.zenMode', procedure begin ToggleZen; end);
+  Router.Route('view.zenMode', procedure begin Desktops.ToggleZen; end);
   Router.Route('view.fileExplorer', procedure begin RefreshFileExplorer; ShowDockPanel('files'); end);
   Router.Route('view.codeMetrics', procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end);
   Router.Route('view.unitDependencies', procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end);
@@ -3809,12 +3779,12 @@ begin
   Router.Route('view.debug.memoryLeaks', procedure begin ShowBottomPanel('leaks'); end);
   Router.Route('view.gitHistory', procedure begin Git.RefreshGitHistory; ShowBottomPanel('gitHistory'); end);
   Router.Route('view.toDoList', procedure begin RefreshToDo; ShowBottomPanel('todo'); end);
-  Router.Route('view.desktops.default', procedure begin ApplyDesktop(DefaultDesktop); end);
+  Router.Route('view.desktops.default', procedure begin Desktops.ApplyDesktop(Desktops.DefaultDesktop); end);
 
   Router.Route('view.desktops.debug', procedure
   begin
     { the debug desktop (Set Debug Desktop's, else the one named Debug), else the debugger's panels shown }
-    if not LoadDesktop(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug') then
+    if not Desktops.LoadDesktop(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug') then
     begin
       ShowBottomPanel('watches');
       ShowBottomPanel('locals');
@@ -3827,12 +3797,12 @@ begin
     var Name := 'Debug';
     if SCInputQuery(PlainCaption(SRes(@SCmdViewDesktopsSave)), SRes(@SPromptDesktopName), Name) then
     begin
-      SaveDesktop(Name);
+      Desktops.SaveDesktop(Name);
       BuildMenu;
     end;
   end);
 
-  Router.Route('view.desktops.delete', procedure begin DeleteDesktopsDialog; end);
+  Router.Route('view.desktops.delete', procedure begin Desktops.DeleteDesktopsDialog; end);
 
   Router.Route('refactor.extractSuperclass', procedure
   begin
@@ -3898,8 +3868,8 @@ begin
   Router.Route('project.clearUnitCache', procedure begin CleanProject(True); end);
   Router.Route('search.goToDefinition', procedure begin GoToDeclaration; end);
   Router.Route('search.goToImplementation', procedure begin GoToImplementation; end);
-  Router.Route('view.desktops.startup', procedure begin StartupDesktopDialog; end);
-  Router.Route('view.desktops.setDebug', procedure begin DebugDesktopDialog; end);
+  Router.Route('view.desktops.startup', procedure begin Desktops.StartupDesktopDialog; end);
+  Router.Route('view.desktops.setDebug', procedure begin Desktops.DebugDesktopDialog; end);
 
   { Delphi 7's Component List (d7studio's): the palette's components by name, the chosen one put on the form }
   Router.Route('view.componentList', procedure
@@ -6255,7 +6225,7 @@ procedure TIdeShell.UpdateChrome;
 begin
   if Assigned(EditorBar) then
     EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> WelcomeTab);
-  if Assigned(BottomDock) and not ZenOn and (BottomDock.Visible <> HasProject) then
+  if Assigned(BottomDock) and not Desktops.ZenOn and (BottomDock.Visible <> HasProject) then
   begin
     BottomDock.Visible := HasProject;
     { back under the editor's line }
@@ -6322,7 +6292,7 @@ procedure TIdeShell.OpenFolder(const AFolder: string);
 begin
   FFolder := ExcludeTrailingPathDelimiter(AFolder);
   AddRecent(FFolder);
-  LoadProjectDesktop;
+  Desktops.LoadProjectDesktop;
   FillProjectTree;
   Git.GitRefresh;
   Log(SRes(@SLogFolder, [FFolder]));
@@ -6668,6 +6638,7 @@ begin
   Debugging.Free;
   Testing.Free;
   Git.Free;
+  Desktops.Free;
   inherited Destroy;
 end;
 
@@ -14379,49 +14350,6 @@ begin
     ToggleDeclarationCommand;
 end;
 
-procedure TIdeShell.DebugDesktopDialog;
-begin
-  var Names := SavedDesktops;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsSetDebug)), 360, 160);
-  try
-    var Choice := TComboBox.Create(Dialog);
-    Choice.Parent := Dialog;
-    Choice.SetBounds(16, 20, 320, 28);
-    for var Name in Names do
-      Choice.Items.Add(Name);
-    Choice.ItemIndex := Choice.Items.IndexOf(if Options.DebugDesktop <> '' then Options.DebugDesktop else 'Debug');
-    DialogButtons(Dialog);
-    if (Dialog.ShowModal <> mrOk) or (Choice.ItemIndex < 0) then
-      Exit;
-    Options.DebugDesktop := Choice.Items[Choice.ItemIndex];
-    SaveOptions;
-  finally
-    Dialog.Free;
-  end;
-end;
-
-procedure TIdeShell.StartupDesktopDialog;
-begin
-  var Names := SavedDesktops;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsStartup)), 360, 160);
-  try
-    var Choice := TComboBox.Create(Dialog);
-    Choice.Parent := Dialog;
-    Choice.SetBounds(16, 20, 320, 28);
-    Choice.Items.Add(SRes(@SDesktopLastSession));
-    for var Name in Names do
-      Choice.Items.Add(Name);
-    Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Options.StartupDesktop));
-    DialogButtons(Dialog);
-    if Dialog.ShowModal <> mrOk then
-      Exit;
-    Options.StartupDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
-    SaveOptions;
-  finally
-    Dialog.Free;
-  end;
-end;
-
 procedure TIdeShell.NewDataModule;
 begin
   var Name := FreeName('DataModule', '.pas');
@@ -17498,92 +17426,6 @@ begin
   end;
 end;
 
-function TIdeShell.DesktopText: string;
-begin
-  Result := SCDock.Manager.TDockManager.SaveLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking]);
-end;
-
-procedure TIdeShell.ApplyDesktop(const AText: string);
-begin
-  if AText = '' then
-    Exit;
-  try
-    SCDock.Manager.TDockManager.LoadLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking], AText);
-  except
-    { a desktop from another version: the one there is stays }
-  end;
-end;
-
-function TIdeShell.DesktopFolder: string;
-begin
-  Result := ExtractFilePath(RecentFile) + 'desktops\';
-end;
-
-procedure TIdeShell.SaveDesktop(const AName: string);
-begin
-  if UI.Forms.Application.Unattended or (Trim(AName) = '') then
-    Exit;
-  ForceDirectories(DesktopFolder);
-  TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
-end;
-
-function TIdeShell.SavedDesktops: TArray<string>;
-begin
-  Result := nil;
-  if not DirectoryExists(DesktopFolder) then
-    Exit;
-  var Names := TStringList.Create;
-  try
-    Names.Sorted := True;
-    for var FileName in TDirectory.GetFiles(DesktopFolder, '*.json') do
-    begin
-      var Name := ChangeFileExt(ExtractFileName(FileName), '');
-      if not SameText(Name, 'Last') then
-        Names.Add(Name);
-    end;
-    Result := Names.ToStringArray;
-  finally
-    Names.Free;
-  end;
-end;
-
-procedure TIdeShell.DeleteDesktop(const AName: string);
-begin
-  if (Trim(AName) <> '') and not SameText(Trim(AName), 'Last') then
-    SysUtils.DeleteFile(DesktopFolder + Trim(AName) + '.json');
-end;
-
-procedure TIdeShell.DeleteDesktopsDialog;
-begin
-  var Names := SavedDesktops;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsDelete)), 320, 360);
-  try
-    var Boxes := TListBox.Create(Dialog);
-    Boxes.Parent := Dialog;
-    Boxes.Align := alClient;
-    Boxes.ShowCheckBoxes := True;
-    for var Name in Names do
-      Boxes.Items.Add(Name);
-    DialogButtons(Dialog);
-    if Dialog.ShowModal <> mrOk then
-      Exit;
-    for var Index := 0 to High(Names) do
-      if Boxes.Items[Index].Checked then
-        DeleteDesktop(Names[Index]);
-    BuildMenu;
-  finally
-    Dialog.Free;
-  end;
-end;
-
-function TIdeShell.LoadDesktop(const AName: string): Boolean;
-begin
-  var FileName := DesktopFolder + Trim(AName) + '.json';
-  Result := FileExists(FileName);
-  if Result then
-    ApplyDesktop(TFile.ReadAllText(FileName, TEncoding.UTF8));
-end;
-
 procedure TIdeShell.ChangeParamsCommand;
 begin
   var Editor := ActiveEditor;
@@ -19192,142 +19034,6 @@ begin
   end;
 end;
 
-function TIdeShell.DesktopJson: string;
-begin
-  var Points := TJsonArray.Create;
-  for var Key in Debugging.DebugBreakpoints do
-  begin
-    var Bar := Pos('|', Key);
-    var Item := Debugging.BreakpointExtra(Key);
-    Item.S['file'] := Copy(Key, 1, Bar - 1);
-    Item.I['line'] := StrToIntDef(Copy(Key, Bar + 1, MaxInt), 0);
-    if Debugging.BreakpointConditions.Values[Key] <> '' then
-      Item.S['condition'] := Debugging.BreakpointConditions.Values[Key];
-    if not Debugging.BreakpointEnabled(Key) then
-      Item.B['enabled'] := False;
-    Points.Add(Item);
-  end;
-  var WatchList := TJsonArray.Create;
-  for var Expression in Debugging.WatchExpressions do
-    WatchList.Add(Expression);
-  var Modules := TJsonArray.Create;
-  for var Module in Debugging.ModuleBreakpoints do
-    Modules.Add(Module);
-  var Disabled := TJsonArray.Create;
-  for var Expression in Debugging.DisabledWatches do
-    Disabled.Add(Expression);
-  var Groups := TJsonObject.Create;
-  for var Index := 0 to Debugging.WatchGroups.Count - 1 do
-    if Debugging.WatchGroups.ValueFromIndex[Index] <> '' then
-      Groups.S[Debugging.WatchGroups.Names[Index]] := Debugging.WatchGroups.ValueFromIndex[Index];
-  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled,
-    'watchGroups', Groups]);
-  try
-    Result := Doc.ToJSON(False);
-  finally
-    Doc.Free;
-  end;
-end;
-
-procedure TIdeShell.ApplyDesktopJson(const AText: string);
-begin
-  var Doc := ParseJsonObject(AText);
-  if Doc = nil then
-    Exit;
-  LoadingDesktop := True;
-  try
-    Debugging.DebugBreakpoints.Clear;
-    Debugging.DisabledBreakpoints.Clear;
-    Debugging.BreakpointConditions.Clear;
-    Debugging.BreakpointExtras.Clear;
-    Debugging.WatchExpressions.Clear;
-    Debugging.ModuleBreakpoints.Clear;
-    Debugging.DisabledWatches.Clear;
-    Debugging.WatchGroups.Clear;
-    if Doc.Contains('watchGroups') then
-      for var Index := 0 to Doc.O['watchGroups'].Count - 1 do
-        Debugging.WatchGroups.Values[Doc.O['watchGroups'].Names[Index]] := Doc.O['watchGroups'].S[Doc.O['watchGroups'].Names[Index]];
-    if Doc.Contains('disabledWatches') then
-      for var Index := 0 to Doc.A['disabledWatches'].Count - 1 do
-        Debugging.DisabledWatches.Add(Doc.A['disabledWatches'].S[Index]);
-    if Doc.Contains('moduleBreakpoints') then
-      for var Index := 0 to Doc.A['moduleBreakpoints'].Count - 1 do
-        if Doc.A['moduleBreakpoints'].S[Index] <> '' then
-          Debugging.ModuleBreakpoints.Add(Doc.A['moduleBreakpoints'].S[Index]);
-    if Doc.Contains('breakpoints') then
-      for var Index := 0 to Doc.A['breakpoints'].Count - 1 do
-      begin
-        var Item := Doc.A['breakpoints'].O[Index];
-        if (Item.S['file'] = '') or (Item.I['line'] <= 0) then
-          Continue;
-        var Key := LowerCase(Item.S['file']) + '|' + IntToStr(Item.I['line']);
-        Debugging.DebugBreakpoints.Add(Key);
-        if Item.S['condition'] <> '' then
-          Debugging.BreakpointConditions.Values[Key] := Item.S['condition'];
-        if Item.Contains('enabled') and not Item.B['enabled'] then
-          Debugging.DisabledBreakpoints.Add(Key);
-        var Extra := TJsonObject.Create;
-        try
-          for var Name in ['passCount', 'group', 'break', 'log', 'eval'] do
-            if Item.Contains(Name) then
-              case Item.Types[Name] of
-                jdtInt, jdtLong: Extra.I[Name] := Item.I[Name];
-                jdtBool: Extra.B[Name] := Item.B[Name];
-              else
-                Extra.S[Name] := Item.S[Name];
-              end;
-          if Extra.Count > 0 then
-            Debugging.BreakpointExtras.Values[Key] := Extra.ToJSON(True);
-        finally
-          Extra.Free;
-        end;
-      end;
-    if Doc.Contains('watches') then
-      for var Index := 0 to Doc.A['watches'].Count - 1 do
-        if Doc.A['watches'].S[Index] <> '' then
-          Debugging.WatchExpressions.Add(Doc.A['watches'].S[Index]);
-    Debugging.RefreshBreakpointList;
-    Debugging.RefreshWatches;
-    for var Index := 0 to Tabs.PageCount - 1 do
-      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-        Tabs.Pages[Index].Controls[0].Invalidate;
-  finally
-    LoadingDesktop := False;
-    Doc.Free;
-  end;
-end;
-
-function TIdeShell.ProjectDesktopFile: string;
-begin
-  { the folder's name and a hash of its whole path (FNV-1a): one file a project, none in the project's folder }
-  var Hash: Cardinal := 2166136261;
-  for var Letter in LowerCase(FFolder) do
-    Hash := (Hash xor Ord(Letter)) * 16777619;
-  Result := ExtractFilePath(RecentFile) + 'desktops' + ExtractFileName(FFolder) + '-' + IntToHex(Hash, 8) + '.json';
-end;
-
-procedure TIdeShell.SaveProjectDesktop;
-begin
-  if LoadingDesktop or UI.Forms.Application.Unattended or (FFolder = '') then
-    Exit;
-  try
-    ForceDirectories(ExtractFilePath(ProjectDesktopFile));
-    TFile.WriteAllText(ProjectDesktopFile, DesktopJson, TEncoding.UTF8);
-  except
-    { a desktop not written is not worth a message }
-  end;
-end;
-
-procedure TIdeShell.LoadProjectDesktop;
-begin
-  if UI.Forms.Application.Unattended or (FFolder = '') then
-    Exit;
-  if FileExists(ProjectDesktopFile) then
-    ApplyDesktopJson(TFile.ReadAllText(ProjectDesktopFile, TEncoding.UTF8))
-  else
-    ApplyDesktopJson('{}');
-end;
-
 { F4: on to the caret's line (not running: started, then there) }
 procedure TIdeShell.RunToCursor;
 begin
@@ -19882,46 +19588,6 @@ begin
     SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions),
     SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle),
     SRes(@SOptionsEventLog), SRes(@SOptionsVisualizers), SRes(@SOptionsSymbolTables)];
-end;
-
-procedure TIdeShell.ToggleZen;
-begin
-  if not ZenOn then
-  begin
-    ZenKept := [Menu.Visible, Tools.Visible, LeftDock.Visible, RightDock.Visible, BottomDock.Visible, StatusBar.Visible];
-    ZenKeptState := WindowState;
-    ZenOn := True;
-    LeftDock.Visible := False;
-    RightDock.Visible := False;
-    BottomDock.Visible := False;
-    if Options.ZenHideMenu then
-      Menu.Visible := False;
-    if Options.ZenHideTools then
-      Tools.Visible := False;
-    if Options.ZenHideStatus then
-      StatusBar.Visible := False;
-    if Options.ZenMaximize then
-      WindowState := wsMaximized;
-  end
-  else
-  begin
-    ZenOn := False;
-    if Length(ZenKept) = 6 then
-    begin
-      Menu.Visible := ZenKept[0];
-      Tools.Visible := ZenKept[1];
-      LeftDock.Visible := ZenKept[2];
-      RightDock.Visible := ZenKept[3];
-      BottomDock.Visible := ZenKept[4];
-      StatusBar.Visible := ZenKept[5];
-    end;
-    if Options.ZenMaximize and (WindowState <> ZenKeptState) then
-      WindowState := ZenKeptState;
-    UpdateChrome;
-  end;
-  PlaceDesigns;
-  if Assigned(ActiveEditor) and ActiveEditor.CanFocus then
-    ActiveEditor.SetFocus;
 end;
 
 function TIdeShell.InsightEntries: TArray<TInsightEntry>;

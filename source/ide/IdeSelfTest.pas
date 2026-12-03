@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -3056,7 +3056,7 @@ begin
         'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.';
       var OldName: string;
       var IsHandler: Boolean;
-      var Spots := Shell.RenameSpots(RenameEditor, GetPosition(16, 4), OldName, IsHandler);
+      var Spots := Shell.Refactoring.RenameSpots(RenameEditor, GetPosition(16, 4), OldName, IsHandler);
       var Changed := Shell.ApplyRename(Spots, OldName, 'Render', IsHandler);
       var OtherText := TFile.ReadAllText(OtherFile, TEncoding.UTF8);
       Check('rename', (OldName = 'Draw') and (Changed = 4) and RenameEditor.Text.Contains('    procedure Render;') and
@@ -3071,14 +3071,14 @@ begin
         'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Count := 0;' + sLineBreak +
         '  Show(Total);' + sLineBreak + '  Total := 5;' + sLineBreak + '  Cache := TList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(4, 10);
-      var DeclaredInline := Shell.DeclareVariable(RenameEditor, 'Count', '');
+      var DeclaredInline := Shell.Refactoring.DeclareVariable(RenameEditor, 'Count', '');
       var TotalType := Shell.GuessType(RenameEditor, 'Total', 11);
       RenameEditor.TextPosition := GetPosition(9, 11);
-      var DeclaredLine := Shell.DeclareVariable(RenameEditor, 'Total', TotalType);
+      var DeclaredLine := Shell.Refactoring.DeclareVariable(RenameEditor, 'Total', TotalType);
       { (one line more above it now) }
       var CacheType := Shell.GuessType(RenameEditor, 'Cache', 14);
       RenameEditor.TextPosition := GetPosition(4, 14);
-      var DeclaredField := Shell.DeclareField(RenameEditor, 'Cache', CacheType);
+      var DeclaredField := Shell.Refactoring.DeclareField(RenameEditor, 'Cache', CacheType);
       Check('declare variable, field', DeclaredInline and DeclaredLine and DeclaredField and (TotalType = 'Integer') and
         (CacheType = 'TList') and RenameEditor.Text.Contains('  var Count := 0;') and RenameEditor.Text.Contains('  var Total: Integer;' +
         sLineBreak + '  Show(Total);') and RenameEditor.Text.Contains('  TCircle = class' + sLineBreak + '  private' + sLineBreak +
@@ -3092,7 +3092,7 @@ begin
         '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.SelectionStartPosition := GetPosition(1, 15);
       RenameEditor.SelectionEndPosition := GetPosition(1, 17);
-      var Extracted := Shell.ExtractMethod(RenameEditor, 'Compute');
+      var Extracted := Shell.Refactoring.ExtractMethod(RenameEditor, 'Compute');
       var ExtractedText := RenameEditor.Text;
       Check('extract method', Extracted and ExtractedText.Contains('    FRadius: Integer;' + sLineBreak + '    procedure Compute(var Area: Integer);') and
         ExtractedText.Contains('procedure TCircle.Compute(var Area: Integer);' + sLineBreak + 'begin' + sLineBreak +
@@ -3103,7 +3103,7 @@ begin
         'uses' + sLineBreak + '  SysUtils;' + sLineBreak + sLineBreak + 'procedure Greet;' + sLineBreak + 'begin' + sLineBreak +
         '  Show(''Hello there'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(12, 9);
-      var Resourced := Shell.ExtractResourceString(RenameEditor, 'StrHelloThere');
+      var Resourced := Shell.Refactoring.ExtractResourceString(RenameEditor, 'StrHelloThere');
       var ResourcedText := RenameEditor.Text;
       Check('extract resource string', Resourced and ResourcedText.Contains('  SysUtils;' + sLineBreak + sLineBreak + 'resourcestring' +
         sLineBreak + '  StrHelloThere = ''Hello there'';') and ResourcedText.Contains('  Show(StrHelloThere);'),
@@ -3113,7 +3113,7 @@ begin
         'procedure Pause;' + sLineBreak + 'begin' + sLineBreak + '  Wait(1500);' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.SelectionStartPosition := GetPosition(8, 5);
       RenameEditor.SelectionEndPosition := GetPosition(12, 5);
-      var Constanted := Shell.ExtractResourceString(RenameEditor, 'PauseTime', 'const');
+      var Constanted := Shell.Refactoring.ExtractResourceString(RenameEditor, 'PauseTime', 'const');
       var ConstantedText := RenameEditor.Text;
       Check('extract constant', Constanted and ConstantedText.Contains('implementation' + sLineBreak + sLineBreak + 'const' +
         sLineBreak + '  PauseTime = 1500;') and ConstantedText.Contains('  Wait(PauseTime);'),
@@ -3123,7 +3123,7 @@ begin
         '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    FRadius: Integer;' + sLineBreak + '  public' +
         sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(6, 5);
-      var Encapsulated := Shell.EncapsulateField(RenameEditor);
+      var Encapsulated := Shell.Refactoring.EncapsulateField(RenameEditor);
       var EncapsulatedText := RenameEditor.Text;
       Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
         '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
@@ -3280,7 +3280,7 @@ begin
         sLineBreak + '  with Box do' + sLineBreak + '  begin' + sLineBreak + '    Width := 3;' + sLineBreak +
         '    Draw; Log(''Draw'');' + sLineBreak + '  end;' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(3, 10);
-      var Unwithed := Shell.RemoveWith(RenameEditor);
+      var Unwithed := Shell.Refactoring.RemoveWith(RenameEditor);
       Check('remove with', Unwithed and not RenameEditor.Text.Contains('with Box') and RenameEditor.Text.Contains(
         '  begin' + sLineBreak + '    Box.Width := 3;' + sLineBreak + '    Box.Draw; Log(''Draw'');' + sLineBreak + '  end;'),
         RenameEditor.Text.Replace(sLineBreak, ' | '));
@@ -3291,7 +3291,7 @@ begin
         '    shCircle: Circle;' + sLineBreak + '  else' + sLineBreak + '    Nothing;' + sLineBreak + '  end;' + sLineBreak +
         'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(3, 7);
-      var Cased := Shell.CompleteCase(RenameEditor);
+      var Cased := Shell.Refactoring.CompleteCase(RenameEditor);
       Check('complete case', Cased and RenameEditor.Text.Contains('    shCircle: Circle;' + sLineBreak + '    shSquare: ;' +
         sLineBreak + '    shTriangle: ;' + sLineBreak + '  else'), RenameEditor.Text.Replace(sLineBreak, ' | '));
       { clean uses: Math has nothing the unit uses (SysUtils has IntToStr) }
@@ -3321,7 +3321,7 @@ begin
         'procedure TLog.Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' + sLineBreak +
         'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(1, 9);
-      var Constified := Shell.ConstParameters(RenameEditor);
+      var Constified := Shell.Refactoring.ConstParameters(RenameEditor);
       var Wanted := '(const AText: string; ACount: Integer; var AOut: string; const AItems: TArray<Integer>);';
       Check('const parameters', Constified and RenameEditor.Text.Contains('    procedure Add' + Wanted) and
         RenameEditor.Text.Contains('procedure TLog.Add' + Wanted), RenameEditor.Text.Replace(sLineBreak, ' | '));
@@ -3331,7 +3331,7 @@ begin
         '  Show(''Hello '' + Name + '', 100% '' + IntToStr(Count));' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.SelectionStartPosition := GetPosition(8, 5);
       RenameEditor.SelectionEndPosition := GetPosition(53, 5);
-      var Formatted := Shell.ConvertToFormat(RenameEditor);
+      var Formatted := Shell.Refactoring.ConvertToFormat(RenameEditor);
       Check('convert to Format', Formatted and RenameEditor.Text.Contains(
         '  Show(Format(''Hello %s, 100%% %s'', [Name, IntToStr(Count)]));'), RenameEditor.Text.Replace(sLineBreak, ' | '));
       { rename unit: the file, its unit line, another unit's uses and qualifier }
@@ -3342,7 +3342,7 @@ begin
       TFile.WriteAllText(TPath.Combine(RenameFolder, 'Beta.pas'), 'unit Beta;' + sLineBreak + 'interface' + sLineBreak +
         'uses' + sLineBreak + '  SysUtils, Alpha;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Run;' +
         sLineBreak + 'begin' + sLineBreak + '  Alpha.Go; // Alpha stays in a comment' + sLineBreak + 'end;' + sLineBreak + 'end.');
-      var RenamedTo := Shell.RenameUnit(TPath.Combine(RenameFolder, 'Alpha.pas'), 'Gamma');
+      var RenamedTo := Shell.Refactoring.RenameUnit(TPath.Combine(RenameFolder, 'Alpha.pas'), 'Gamma');
       var GammaText := if FileExists(RenamedTo) then TFile.ReadAllText(RenamedTo) else '';
       var BetaText := TFile.ReadAllText(TPath.Combine(RenameFolder, 'Beta.pas'));
       Check('rename unit', SameText(ExtractFileName(RenamedTo), 'Gamma.pas') and GammaText.StartsWith('unit Gamma;') and
@@ -3355,10 +3355,10 @@ begin
         '  Log(Width);' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.SelectionStartPosition := GetPosition(8, 5);
       RenameEditor.SelectionEndPosition := GetPosition(17, 5);
-      var Introduced := Shell.IntroduceVariable(RenameEditor, 'Twice');
+      var Introduced := Shell.Refactoring.IntroduceVariable(RenameEditor, 'Twice');
       var IntroducedText := RenameEditor.Text;
       RenameEditor.TextPosition := GetPosition(7, 5);
-      var Inlined := Shell.InlineVariable(RenameEditor);
+      var Inlined := Shell.Refactoring.InlineVariable(RenameEditor);
       var InlinedText := RenameEditor.Text;
       Check('introduce and inline variable', Introduced and IntroducedText.Contains('  var Twice := Width * 2;' + sLineBreak +
         '  Show(Twice + 1);') and Inlined and InlinedText.Contains('begin' + sLineBreak + '  Show((Width * 2) + 1);'),
@@ -3370,7 +3370,7 @@ begin
         'begin' + sLineBreak + '  Show(Radius * 2);' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.SelectionStartPosition := GetPosition(8, 12);
       RenameEditor.SelectionEndPosition := GetPosition(18, 12);
-      var FieldIntroduced := Shell.IntroduceField(RenameEditor, 'FDiameter');
+      var FieldIntroduced := Shell.Refactoring.IntroduceField(RenameEditor, 'FDiameter');
       var FieldText := RenameEditor.Text;
       Check('introduce field', FieldIntroduced and FieldText.Contains('  private' + sLineBreak + '    FDiameter: Integer;') and
         FieldText.Contains('  FDiameter := Radius * 2;' + sLineBreak + '  Show(FDiameter);'), FieldText.Replace(sLineBreak, ' | '));
@@ -3382,11 +3382,11 @@ begin
         'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure TCircle.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
         'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(5, 11);
-      var PulledUp := Shell.MoveMember(RenameEditor, True);
+      var PulledUp := Shell.Refactoring.MoveMember(RenameEditor, True);
       var PulledText := RenameEditor.Text;
       { Fill now TShape's (line 7, after Draw) }
       RenameEditor.TextPosition := GetPosition(5, 6);
-      var PushedDown := Shell.MoveMember(RenameEditor, False);
+      var PushedDown := Shell.Refactoring.MoveMember(RenameEditor, False);
       var PushedText := RenameEditor.Text;
       Check('pull up and push down', PulledUp and PulledText.Contains('    procedure Draw;' + sLineBreak + '    procedure Fill;' + sLineBreak +
         '  end;') and PulledText.Contains('procedure TShape.Fill;') and PushedDown and PushedText.Contains('  public' + sLineBreak +
@@ -3395,14 +3395,14 @@ begin
       { extract superclass from TCircle: TRound between it and TShape, Fill up into it }
       var BeforeSuper := RenameEditor.Text;
       RenameEditor.TextPosition := GetPosition(5, 8);
-      var SuperMade := Shell.ExtractSuperclass(RenameEditor, 'TRound');
+      var SuperMade := Shell.Refactoring.ExtractSuperclass(RenameEditor, 'TRound');
       var SuperText := RenameEditor.Text;
       Check('extract superclass', SuperMade and SuperText.Contains('  TRound = class(TShape)' + sLineBreak + '  public' + sLineBreak +
         '    procedure Fill;' + sLineBreak + '  end;') and SuperText.Contains('  TCircle = class(TRound)') and
         SuperText.Contains('procedure TRound.Fill;'), SuperText.Replace(sLineBreak, ' | '));
       RenameEditor.Text := BeforeSuper;
       RenameEditor.TextPosition := GetPosition(5, 4);
-      var InterfaceMade := Shell.ExtractInterface(RenameEditor, 'IShape');
+      var InterfaceMade := Shell.Refactoring.ExtractInterface(RenameEditor, 'IShape');
       var InterfaceText := RenameEditor.Text;
       Check('extract interface', InterfaceMade and InterfaceText.Contains('  IShape = interface') and
         InterfaceText.Contains('    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + sLineBreak + '  TShape = class(TInterfacedObject, IShape)'),
@@ -3412,7 +3412,7 @@ begin
         'implementation' + sLineBreak + 'procedure Draw(A: Integer; B: string);' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
         'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Draw(1, ''x'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(12, 2);
-      var ParamsChanged := Shell.ChangeParams(RenameEditor, 'B: string; A: Integer; C: Boolean = False');
+      var ParamsChanged := Shell.Refactoring.ChangeParams(RenameEditor, 'B: string; A: Integer; C: Boolean = False');
       var ParamsText := RenameEditor.Text;
       Check('change parameters', ParamsChanged and
         ParamsText.Contains('interface' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
@@ -3427,7 +3427,7 @@ begin
         'end;' + sLineBreak + sLineBreak + 'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Helper;' + sLineBreak + 'end;' +
         sLineBreak + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(12, 2);
-      var MovedRoutine := Shell.MoveRoutine(RenameEditor, ToolsFile);
+      var MovedRoutine := Shell.Refactoring.MoveRoutine(RenameEditor, ToolsFile);
       var MovedSource := RenameEditor.Text;
       var MovedTarget := TFile.ReadAllText(ToolsFile, TEncoding.UTF8);
       TFile.Delete(ToolsFile);
@@ -3441,9 +3441,9 @@ begin
         'end;' + sLineBreak + sLineBreak + 'procedure Unused;' + sLineBreak + 'begin' + sLineBreak + '  Used;' + sLineBreak + 'end;' +
         sLineBreak + sLineBreak + 'end.';
       RenameEditor.TextPosition := GetPosition(12, 2);
-      var KeptUsed := not Shell.SafeDelete(RenameEditor);
+      var KeptUsed := not Shell.Refactoring.SafeDelete(RenameEditor);
       RenameEditor.TextPosition := GetPosition(12, 3);
-      var DeletedUnused := Shell.SafeDelete(RenameEditor);
+      var DeletedUnused := Shell.Refactoring.SafeDelete(RenameEditor);
       var SafeText := RenameEditor.Text;
       Check('safe delete', KeptUsed and DeletedUnused and not SafeText.Contains('Unused') and SafeText.Contains('procedure Used;' +
         sLineBreak + 'begin' + sLineBreak + 'end;'), SafeText.Replace(sLineBreak, ' | '));

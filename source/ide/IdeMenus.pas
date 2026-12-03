@@ -205,6 +205,7 @@ resourcestring
   SCmdRunRun = '실행(&R)';
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
   SCmdRunRunTests = '테스트 실행(&E)';
+  SCmdRunDebugTests = '테스트 디버그(&G)';
   SCmdRunProfile = '프로파일러로 실행(&F)';
   SCmdRunParameters = '매개변수(&P)...';
   SCmdRunAttach = '프로세스에 연결(&A)...';
@@ -276,7 +277,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..299] of TMenuEntry = (
+  MenuEntries: array[0..300] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -510,6 +511,7 @@ const
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.runTests'; Title: @SCmdRunRunTests; Shortcut: 'Ctrl+Alt+F9'; IsMenu: False),
+    (Level: 1; Id: 'run.debugTests'; Title: @SCmdRunDebugTests; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.profile'; Title: @SCmdRunProfile; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.parameters'; Title: @SCmdRunParameters; Shortcut: ''; IsMenu: False),
@@ -777,7 +779,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..244] of TSCResStringItem = (
+  IdeMenuItems: array[0..245] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -969,6 +971,7 @@ const
     (Res: @SCmdRunRun; Name: 'SCmdRunRun'),
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),
     (Res: @SCmdRunRunTests; Name: 'SCmdRunRunTests'),
+    (Res: @SCmdRunDebugTests; Name: 'SCmdRunDebugTests'),
     (Res: @SCmdRunProfile; Name: 'SCmdRunProfile'),
     (Res: @SCmdRunParameters; Name: 'SCmdRunParameters'),
     (Res: @SCmdRunAttach; Name: 'SCmdRunAttach'),

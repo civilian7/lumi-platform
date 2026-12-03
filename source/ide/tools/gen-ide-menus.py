@@ -247,6 +247,7 @@ run|실행(&R)|&Run|
   run.withoutDebugging|디버깅 없이 실행(&W)|Run &Without Debugging|Shift+Ctrl+F9
   -
   run.runTests|테스트 실행(&E)|Run T&ests|Ctrl+Alt+F9
+  run.debugTests|테스트 디버그(&G)|Debu&g Tests|
   run.profile|프로파일러로 실행(&F)|Run with Pro&filer|
   -
   run.parameters|매개변수(&P)...|&Parameters...|

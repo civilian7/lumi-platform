@@ -986,6 +986,9 @@ type
     procedure RunTestsCovered;
     { the tests named (all: '') under the debugger: its breakpoints stop them }
     procedure DebugTest(const AOnly: string);
+    { d7studio's Run / Debug Test at the caret: the test method (Class.Method) whose implementation the caret is in,
+      else its class - one the test project has; '' none }
+    function TestAtCaret(AEditor: TSCCodeEditor): string;
     procedure FillTestTree;
     procedure OpenTest(ANode: TTreeNode);
     function FailedTestNames: string;
@@ -2810,6 +2813,25 @@ begin
     procedure(ACall: TCommandCall) begin FoldCommand('nested'); end, 'editor', '', '', '', Self);
   RegisterCommand('editor.openFileAtCursor', function: string begin Result := SRes(@SOpenFileAtCursor); end,
     procedure(ACall: TCommandCall) begin ACall.Result := OpenFileAtCursor; end, 'editor', 'Ctrl+Enter', '', '', Self);
+  RegisterCommand('run.testAtCursor', function: string begin Result := SRes(@SRunTestAtCursor); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Test := TestAtCaret(ActiveEditor);
+      ACall.Result := Test;
+      if Test <> '' then
+      begin
+        ShowDockPanel('tests');
+        RunTests(Test);
+      end;
+    end, 'run', '', '', '', Self);
+  RegisterCommand('run.debugTestAtCursor', function: string begin Result := SRes(@SDebugTestAtCursor); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Test := TestAtCaret(ActiveEditor);
+      ACall.Result := Test;
+      if Test <> '' then
+        DebugTest(Test);
+    end, 'run', '', '', '', Self);
   RegisterCommand('editor.toggleCase', function: string begin Result := SRes(@SToggleCase); end,
     procedure(ACall: TCommandCall) begin ToggleCaseCommand; end, 'editor', '', '', '', Self);
   RegisterCommand('file.new.testProject', function: string begin Result := SRes(@SNewTestProject); end,
@@ -4031,6 +4053,7 @@ begin
   else if AId = 'view.testExplorer' then Result := procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end
   else if AId = 'run.profile' then Result := procedure begin ProfileRun; end
   else if AId = 'run.runTests' then Result := procedure begin ShowDockPanel('tests'); RunTests(''); end
+  else if AId = 'run.debugTests' then Result := procedure begin ShowDockPanel('tests'); DebugTest(''); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
     Result := procedure
@@ -7938,6 +7961,9 @@ begin
   Result := nil;
   if DebugRunning then
     Result := ['run.toggleBreakpoint', 'run.toCursor', 'run.inspect', 'run.evaluate', 'run.addWatch', '-'];
+  { in a test's method: run or debug it }
+  if TestAtCaret(ActiveEditor) <> '' then
+    Result := Result + ['run.testAtCursor', 'run.debugTestAtCursor', '-'];
   Result := Result + ['edit.quickFix', '-',
     '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', '-', 'search.findReferences',
       'search.findLocalReferences', '-', 'search.callHierarchy', 'search.typeHierarchy', '-', 'editor.back', 'editor.forward', '<',
@@ -20125,6 +20151,37 @@ begin
       Result := Result + (if Result = '' then '' else ',') + TestResults.Names[Index];
 end;
 
+function TIdeShell.TestAtCaret(AEditor: TSCCodeEditor): string;
+begin
+  Result := '';
+  if AEditor = nil then
+    Exit;
+  { the routine the caret is in: the nearest "procedure TClass.Method" above it }
+  var Heading := TRegExpr.Create('^\s*(class\s+)?procedure\s+(\w+)\.(\w+)');
+  try
+    Heading.ModifierI := True;
+    for var Line := Min(AEditor.TextPosition.Line, AEditor.Lines.Count - 1) downto 0 do
+      if Heading.Exec(AEditor.Lines[Line]) then
+      begin
+        var ClassName_ := Heading.&Match[2];
+        var Method := Heading.&Match[3];
+        for var Test in TestsFound do
+        begin
+          var Parts := Test.Split(['|']);
+          if (Length(Parts) = 3) and SameText(Parts[1], ClassName_) then
+          begin
+            if SameText(Parts[2], Method) then
+              Exit(Parts[1] + '.' + Parts[2]);
+            Result := Parts[1];
+          end;
+        end;
+        Exit;
+      end;
+  finally
+    Heading.Free;
+  end;
+end;
+
 function TIdeShell.SelectedTestNames: string;
 begin
   Result := '';
@@ -26548,6 +26605,24 @@ begin
         Check('editor: reopen with encoding', AsAnsi and AsUtf8, AnsiText + ' / ' + Trim(ReopenEditor.Text));
       finally
         ReopenEditor.Free;
+      end;
+      { the test at the caret: its method's, else its class's }
+      var KeptTests := Shell.TestsFound;
+      var CaretTestEditor := TSCCodeEditor.Create(nil);
+      try
+        CaretTestEditor.Visible := False;
+        CaretTestEditor.Parent := Shell;
+        CaretTestEditor.Text := 'procedure TShapeTests.TestArea;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure TShapeTests.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;';
+        Shell.TestsFound := ['ShapeTests|TShapeTests|TestArea'];
+        CaretTestEditor.TextPosition := GetPosition(1, 1);
+        var InMethod := Shell.TestAtCaret(CaretTestEditor);
+        CaretTestEditor.TextPosition := GetPosition(1, 5);
+        var InHelper := Shell.TestAtCaret(CaretTestEditor);
+        Check('test at caret', (InMethod = 'TShapeTests.TestArea') and (InHelper = 'TShapeTests'), InMethod + ' / ' + InHelper);
+      finally
+        Shell.TestsFound := KeptTests;
+        CaretTestEditor.Free;
       end;
       { Create Bug Report: the About text and Windows' version }
       var Report := Shell.BugReportText;

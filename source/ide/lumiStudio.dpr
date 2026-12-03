@@ -126,6 +126,10 @@ type
     { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
     WelcomeAtStart: Boolean;
     RecentCount: Integer;
+    { Tools > Options > Line Endings (Delphi's): the files the IDE makes ('crlf', 'lf'); a file whose lines end in
+      different ways made the same (its most common one) when it is opened }
+    NewLineEnding: string;
+    UnifyLineEndings: Boolean;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -1178,6 +1182,10 @@ type
     { editor.bookmark.toggle.N / goto.N, and editor.encoding.* - one call each, so each closure has its own value }
     procedure RegisterBookmarkCommands(ANumber: Integer);
     procedure RegisterEncodingCommand(AIndex: Integer);
+    { Edit > Line Endings: editor.lineEnding.crlf (0), .lf (1) - every line of the file changed }
+    procedure RegisterLineEndingCommand(AIndex: Integer);
+    { a file the IDE makes (a new unit, form, program): its text with Options' line ending }
+    procedure WriteSourceFile(const AFileName, AText: string);
     { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
     procedure LoadPlugins;
     procedure AddPluginMenuItems;
@@ -1806,6 +1814,8 @@ begin
   ErrorsPanel.MinWidth := 70;
   var EncodingPanel := EditorStatus.Panels.Add('encoding');
   EncodingPanel.MinWidth := 80;
+  var LineEndingPanel := EditorStatus.Panels.Add('lineEnding');
+  LineEndingPanel.MinWidth := 70;
   var ZoomPanel := EditorStatus.Panels.Add('zoom');
   ZoomPanel.MinWidth := 50;
   ViewTabs.Position := tbpBottom;
@@ -2385,6 +2395,65 @@ begin
     end, 'editor', '', '', '', Self);
 end;
 
+{ the line ending most of the editor's lines have; AMixed: not all the same, AAny: a line ends at all }
+function LineEndingOf(AEditor: TSCCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
+begin
+  var CRLFs := 0;
+  var LFs := 0;
+  var CRs := 0;
+  for var Index := 0 to AEditor.Lines.Count - 1 do
+  begin
+    var Flags := AEditor.Lines.Flags[Index];
+    if (sfLineBreakCR in Flags) and (sfLineBreakLF in Flags) then
+      Inc(CRLFs)
+    else if sfLineBreakLF in Flags then
+      Inc(LFs)
+    else if sfLineBreakCR in Flags then
+      Inc(CRs);
+  end;
+  AAny := CRLFs + LFs + CRs > 0;
+  AMixed := Ord(CRLFs > 0) + Ord(LFs > 0) + Ord(CRs > 0) > 1;
+  Result := if not AAny then AEditor.Lines.LineBreak else if (LFs > CRLFs) and (LFs >= CRs) then lbLF
+    else if (CRs > CRLFs) and (CRs > LFs) then lbCR else lbCRLF;
+end;
+
+function LineEndingName(ABreak: TTextEditorLineBreak): string;
+begin
+  Result := case ABreak of lbLF: 'LF'; lbCR: 'CR'; else 'CRLF';
+end;
+
+{ every line of the editor ending in ABreak, the new ones too }
+procedure SetLineEnding(AEditor: TSCCodeEditor; ABreak: TTextEditorLineBreak);
+begin
+  AEditor.Lines.SetLineBreakFlags(ABreak);
+  AEditor.Lines.LineBreak := ABreak;
+end;
+
+procedure TIdeShell.WriteSourceFile(const AFileName, AText: string);
+begin
+  TFile.WriteAllText(AFileName, if Options.NewLineEnding = 'lf' then AText.Replace(#13#10, #10) else AText, TEncoding.UTF8);
+end;
+
+procedure TIdeShell.RegisterLineEndingCommand(AIndex: Integer);
+begin
+  var Which: TTextEditorLineBreak := if AIndex = 1 then lbLF else lbCRLF;
+  RegisterCommand('editor.lineEnding.' + LowerCase(LineEndingName(Which)),
+    function: string
+    begin
+      var Mixed, Any: Boolean;
+      var Current := if Assigned(ActiveEditor) then LineEndingOf(ActiveEditor, Mixed, Any) else lbCR;
+      Result := (if Assigned(ActiveEditor) and not Mixed and (Current = Which) then #$2713 + ' ' else '') + LineEndingName(Which);
+    end,
+    procedure(ACall: TCommandCall)
+    begin
+      if ActiveEditor = nil then
+        Exit;
+      SetLineEnding(ActiveEditor, Which);
+      ActiveEditor.Modified := True;
+      UpdateStatus(nil);
+    end, 'editor', '', '', '', Self);
+end;
+
 procedure TIdeShell.RegisterEncodingCommand(AIndex: Integer);
 begin
   var Which := AIndex;
@@ -2553,6 +2622,8 @@ begin
   { the file's encoding (the editor writes it so when saved): UTF-8, UTF-8 with BOM, UTF-16 LE/BE, ANSI }
   for var EncodingIndex := 0 to 4 do
     RegisterEncodingCommand(EncodingIndex);
+  for var LineEndingIndex := 0 to 1 do
+    RegisterLineEndingCommand(LineEndingIndex);
   RegisterCommand('editor.foldAll', function: string begin Result := SRes(@SMenuFoldAll); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2991,13 +3062,17 @@ begin
     EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
     EditorStatus.Panels[3].Text := if InsightErrors > 0 then Format(SRes(@SStatusErrors), [InsightErrors]) else '';
     EditorStatus.Panels[4].Text := EncodingName(Editor.Lines.Encoding);
-    EditorStatus.Panels[5].Text := IntToStr(Editor.ZoomPercentage) + '%';
+    var Mixed, Any: Boolean;
+    var Ending := LineEndingOf(Editor, Mixed, Any);
+    EditorStatus.Panels[5].Text := if Mixed then LineEndingName(Ending) + '*' else LineEndingName(Ending);
+    EditorStatus.Panels[6].Text := IntToStr(Editor.ZoomPercentage) + '%';
   end
   else
   begin
     EditorStatus.Panels[0].Text := '';
     EditorStatus.Panels[1].Text := '';
     EditorStatus.Panels[2].Text := if Assigned(ActiveDesign) and ActiveDesign.Modified then SRes(@SStatusModified) else '';
+    EditorStatus.Panels[5].Text := '';
   end;
   { each tab's modified mark: its unit or its form }
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -6728,6 +6803,7 @@ begin
   Result.EditorActiveLine := True;
   Result.WelcomeAtStart := True;
   Result.RecentCount := 10;
+  Result.NewLineEnding := 'crlf';
   Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
   Result.InspectorGutter := True;
@@ -6758,7 +6834,7 @@ begin
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
     EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
-    RecentCount]);
+    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6859,6 +6935,10 @@ begin
       Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
     if Doc.Contains('recentCount') then
       Result.RecentCount := EnsureRange(Doc.I['recentCount'], 1, 30);
+    if Doc.Contains('newLineEnding') then
+      Result.NewLineEnding := if SameText(Doc.S['newLineEnding'], 'lf') then 'lf' else 'crlf';
+    if Doc.Contains('unifyLineEndings') then
+      Result.UnifyLineEndings := Doc.B['unifyLineEndings'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -7412,7 +7492,8 @@ begin
     'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'editor.addToDo', 'git.blameLine', '-',
     '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-', 'editor.encoding.utf16le',
-      'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<', '-'];
+      'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<',
+    '>' + SRes(@SMenuLineEnding), 'editor.lineEnding.crlf', 'editor.lineEnding.lf', '<', '-'];
   { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
   for var Kind in ['toggle', 'goto'] do
   begin
@@ -8059,7 +8140,8 @@ begin
   Overwriting.Enabled := Assigned(Editor);
   Result.AddSeparator;
   AddCommandItems(Result, ['>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-',
-    'editor.encoding.utf16le', 'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<', '-',
+    'editor.encoding.utf16le', 'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<',
+    '>' + SRes(@SMenuLineEnding), 'editor.lineEnding.crlf', 'editor.lineEnding.lf', '<', '-',
     'view.zoomIn', 'view.zoomOut', 'view.zoomReset', '-', 'view.wordWrap', 'view.minimap']);
 end;
 
@@ -9119,7 +9201,7 @@ begin
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
       SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment)];
+      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9450,6 +9532,22 @@ begin
     RecentBox.Max := 30;
     RecentBox.Value := Options.RecentCount;
     RecentBox.SetBounds(16, 74, 120, 28);
+    { Line Endings }
+    var EndingLabel := TSCLabel.Create(Dialog);
+    EndingLabel.Parent := Holder.Pages[14];
+    EndingLabel.Caption := SRes(@SOptionsNewFileLineEnding);
+    EndingLabel.SetBounds(16, 16, 300, 20);
+    var EndingBox := TComboBox.Create(Dialog);
+    EndingBox.Parent := Holder.Pages[14];
+    EndingBox.Items.Add('CRLF');
+    EndingBox.Items.Add('LF');
+    EndingBox.ItemIndex := if Options.NewLineEnding = 'lf' then 1 else 0;
+    EndingBox.SetBounds(16, 38, 160, 28);
+    var UnifyBox := TSCCheckBox.Create(Dialog);
+    UnifyBox.Parent := Holder.Pages[14];
+    UnifyBox.Caption := SRes(@SOptionsUnifyLineEndings);
+    UnifyBox.Checked := Options.UnifyLineEndings;
+    UnifyBox.SetBounds(16, 80, 420, 24);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9475,6 +9573,8 @@ begin
     Options.EditorRightMarginColumn := Round(MarginBox.Value);
     Options.WelcomeAtStart := WelcomeBox.Checked;
     Options.RecentCount := Round(RecentBox.Value);
+    Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
+    Options.UnifyLineEndings := UnifyBox.Checked;
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -13147,6 +13247,16 @@ begin
   if Language <> '' then
     Result.SetLanguage(Language);
   Result.LoadFromFile(AFileName);
+  { Line Endings: the new lines as most of the file's; mixed ones made the same when the option says so }
+  var MixedEndings, AnyEnding: Boolean;
+  var FileEnding := LineEndingOf(Result, MixedEndings, AnyEnding);
+  if AnyEnding then
+    Result.Lines.LineBreak := FileEnding;
+  if MixedEndings and Options.UnifyLineEndings then
+  begin
+    SetLineEnding(Result, FileEnding);
+    Result.Modified := True;
+  end;
   GitMarkLines(Result, AFileName);
   Result.OnCompletionProposalExecute := CompletionExecute;
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
@@ -13700,8 +13810,8 @@ procedure TIdeShell.NewUnit;
 begin
   var Name := FreeName('Unit', '.pas');
   var Path := IncludeTrailingPathDelimiter(FFolder) + Name + '.pas';
-  TFile.WriteAllText(Path, 'unit ' + Name + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
-    'implementation' + sLineBreak + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+  WriteSourceFile(Path, 'unit ' + Name + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak + 'end.' + sLineBreak);
   OpenFolder(FFolder);
   OpenFile(Path);
 end;
@@ -13934,7 +14044,7 @@ procedure TIdeShell.NewForm;
 begin
   var Name := FreeName('Form', '.pas');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  TFile.WriteAllText(Folder + Name + '.pas',
+  WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'UI.Forms', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
@@ -13943,7 +14053,7 @@ begin
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
     'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
-    'end.' + sLineBreak, TEncoding.UTF8);
+    'end.' + sLineBreak);
   TFile.WriteAllText(Folder + Name + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
     '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
@@ -13978,11 +14088,10 @@ begin
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
   TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
-  TFile.WriteAllText(TPath.Combine(Folder, Name + '.dpr'),
+  WriteSourceFile(TPath.Combine(Folder, Name + '.dpr'),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  UI.Forms;' + sLineBreak + sLineBreak +
-    'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak,
-    TEncoding.UTF8);
+    'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak);
   if FFolder <> '' then
     AddProjectToGroup(Folder);
   OpenFolder(Folder);
@@ -14052,7 +14161,7 @@ procedure TIdeShell.NewDataModule;
 begin
   var Name := FreeName('DataModule', '.pas');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  TFile.WriteAllText(Folder + Name + '.pas',
+  WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'UI.ExtCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
@@ -14061,7 +14170,7 @@ begin
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
     'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
-    'end.' + sLineBreak, TEncoding.UTF8);
+    'end.' + sLineBreak);
   TFile.WriteAllText(Folder + Name + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
     '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
@@ -14075,7 +14184,7 @@ procedure TIdeShell.NewFrame;
 begin
   var Name := FreeName('Frame', '.pas');
   var Folder := IncludeTrailingPathDelimiter(FFolder);
-  TFile.WriteAllText(Folder + Name + '.pas',
+  WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
     UsesClause(['Classes', 'UI.ExtCtrls', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
@@ -14083,7 +14192,7 @@ begin
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
     'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
-    'end.' + sLineBreak, TEncoding.UTF8);
+    'end.' + sLineBreak);
   TFile.WriteAllText(Folder + Name + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
     '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
@@ -18325,12 +18434,12 @@ begin
   var UsesList: TArray<string> := ['Classes'];
   if not SameText(AncestorUnit, 'Classes') then
     UsesList := UsesList + [AncestorUnit];
-  TFile.WriteAllText(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+  WriteSourceFile(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
     UsesClause(UsesList) + sLineBreak + sLineBreak + 'type' + sLineBreak + '  ' + AClassName + ' = class(' + AAncestor.ClassName + ')' +
     sLineBreak + '  private' + sLineBreak + sLineBreak + '  protected' + sLineBreak + sLineBreak + '  public' + sLineBreak + sLineBreak +
     '  published' + sLineBreak + sLineBreak + '  end;' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + 'begin' + sLineBreak + '  RegisterComponents(''' +
-    APage + ''', [' + AClassName + ']);' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+    APage + ''', [' + AClassName + ']);' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.' + sLineBreak);
 end;
 
 function TIdeShell.SaveProjectAs(const AFolder: string): string;
@@ -23708,6 +23817,28 @@ begin
         Shell.Tabs.ActivePage := UsedDesign.Page;
         ExecuteCommand('file.close');
       end;
+      { Line Endings: a file's own kept for new lines, mixed ones made the same on opening (the option), Edit > Line
+        Endings > LF changing every line; the files the IDE makes with the option's }
+      var EndingsFile := ExtractFilePath(MainFile) + 'Endings.pas';
+      TFile.WriteAllText(EndingsFile, 'unit Endings;'#10'interface'#13#10'implementation'#10'end.'#10, TEncoding.UTF8);
+      var KeptUnify := Shell.Options.UnifyLineEndings;
+      Shell.Options.UnifyLineEndings := True;
+      var EndingsEditor := Shell.OpenFile(EndingsFile);
+      Shell.Options.UnifyLineEndings := KeptUnify;
+      var EndingsMixed, EndingsAny: Boolean;
+      var OpenedEnding := LineEndingOf(EndingsEditor, EndingsMixed, EndingsAny);
+      var UnifiedOnOpen := (OpenedEnding = lbLF) and not EndingsMixed and (EndingsEditor.Lines.LineBreak = lbLF);
+      ExecuteCommand('editor.lineEnding.crlf');
+      Shell.SaveActive;
+      var SavedEndings := TFile.ReadAllText(EndingsFile, TEncoding.UTF8);
+      var ConvertedSaved := (Length(SavedEndings) - Length(SavedEndings.Replace(#10, '')) = 4) and
+        (Length(SavedEndings) - Length(SavedEndings.Replace(#13, '')) = 4);
+      var EndingTitle := FindCommand('editor.lineEnding.crlf').TitleText;
+      ExecuteCommand('file.close');
+      System.SysUtils.DeleteFile(EndingsFile);
+      Check('line endings', UnifiedOnOpen and ConvertedSaved and EndingTitle.StartsWith(#$2713),
+        Format('opened %s mixed %s saved %s', [LineEndingName(OpenedEnding), BoolToStr(EndingsMixed, True),
+        SavedEndings.Replace(#13, '\r').Replace(#10, '\n')]));
       { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
       Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
       Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);

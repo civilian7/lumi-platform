@@ -429,6 +429,10 @@ resourcestring
   SProjectConfigurationBase = '기본(모든 구성)';
   SLogConfiguration = '빌드 구성: %s';
   SRepositoryAskDelete = '저장소 항목 %s 을(를) 지울까요?';
+  SMenuLineEnding = '줄 끝(&L)';
+  SOptionsLineEndings = '줄 끝';
+  SOptionsNewFileLineEnding = '새 파일의 줄 끝';
+  SOptionsUnifyLineEndings = '섞인 줄 끝은 열 때 맞춤';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -507,7 +511,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..472] of TSCResStringItem = (
+  IdeStringItems: array[0..476] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -921,6 +925,10 @@ const
     (Res: @SProjectConfigurationBase; Name: 'SProjectConfigurationBase'),
     (Res: @SLogConfiguration; Name: 'SLogConfiguration'),
     (Res: @SRepositoryAskDelete; Name: 'SRepositoryAskDelete'),
+    (Res: @SMenuLineEnding; Name: 'SMenuLineEnding'),
+    (Res: @SOptionsLineEndings; Name: 'SOptionsLineEndings'),
+    (Res: @SOptionsNewFileLineEnding; Name: 'SOptionsNewFileLineEnding'),
+    (Res: @SOptionsUnifyLineEndings; Name: 'SOptionsUnifyLineEndings'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

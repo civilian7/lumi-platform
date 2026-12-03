@@ -233,6 +233,7 @@ project|프로젝트(&P)|&Project|
   project.addToRepository|저장소에 추가(&E)...|Add to R&epository...|
   -
   project.options|옵션(&O)...|&Options...|Shift+Ctrl+F11
+  project.defaultOptions|기본 옵션(&P)...|Default O&ptions...|
 run|실행(&R)|&Run|
   run.run|실행(&R)|&Run|F9
   run.withoutDebugging|디버깅 없이 실행(&W)|Run &Without Debugging|Shift+Ctrl+F9

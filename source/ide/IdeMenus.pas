@@ -192,6 +192,7 @@ resourcestring
   SCmdProjectDeployment = '배포(&D)';
   SCmdProjectAddToRepository = '저장소에 추가(&E)...';
   SCmdProjectOptions = '옵션(&O)...';
+  SCmdProjectDefaultOptions = '기본 옵션(&P)...';
   SCmdRun = '실행(&R)';
   SCmdRunRun = '실행(&R)';
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
@@ -264,7 +265,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..287] of TMenuEntry = (
+  MenuEntries: array[0..288] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -484,6 +485,7 @@ const
     (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.options'; Title: @SCmdProjectOptions; Shortcut: 'Shift+Ctrl+F11'; IsMenu: False),
+    (Level: 1; Id: 'project.defaultOptions'; Title: @SCmdProjectDefaultOptions; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'run'; Title: @SCmdRun; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'run.run'; Title: @SCmdRunRun; Shortcut: 'F9'; IsMenu: False),
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
@@ -753,7 +755,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..232] of TSCResStringItem = (
+  IdeMenuItems: array[0..233] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -932,6 +934,7 @@ const
     (Res: @SCmdProjectDeployment; Name: 'SCmdProjectDeployment'),
     (Res: @SCmdProjectAddToRepository; Name: 'SCmdProjectAddToRepository'),
     (Res: @SCmdProjectOptions; Name: 'SCmdProjectOptions'),
+    (Res: @SCmdProjectDefaultOptions; Name: 'SCmdProjectDefaultOptions'),
     (Res: @SCmdRun; Name: 'SCmdRun'),
     (Res: @SCmdRunRun; Name: 'SCmdRunRun'),
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),

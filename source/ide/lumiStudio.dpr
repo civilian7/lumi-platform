@@ -384,6 +384,11 @@ type
     { the projects with what they need before them, each once (a cycle broken where it closes) }
     function BuildOrder(const AProjects: TArray<string>): TArray<string>;
     procedure ProjectDependenciesDialog;
+    { Project > Options for a project folder (or the defaults' folder) }
+    procedure ProjectOptionsDialogFor(const AFolder, ACaption: string);
+    procedure DefaultProjectOptionsDialog;
+    { a new project's lumi.json: the default options with its main file }
+    function NewProjectSettings(const AMain: string): string;
     { the active project after the ones it needs (Compile, Build) }
     procedure BuildWithDependencies;
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -1491,6 +1496,8 @@ type
     InstalledPackages: TArray<TInstalledPackage>;
     { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
     RepositoryFolder: string;
+    { Project > Default Options: a lumi.json there, a new project's settings (all but its main file) }
+    DefaultProjectFolder: string;
     { Tools > Template Libraries: more folders of repository items (a team's shared folder), after the user's own }
     TemplateLibraries: TArray<string>;
     { File > New > Customize: the repository items the File > New menu offers (commands file.new.item.1 .. 20);
@@ -2089,6 +2096,7 @@ begin
   FillPalette;
   TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
   RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
+  DefaultProjectFolder := ExtractFilePath(RecentFile) + 'defaultproject';
   { a test run starts without the user's templates (as without their options) }
   if not UI.Forms.Application.Unattended then
   begin
@@ -4027,6 +4035,7 @@ begin
       end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
+  else if AId = 'project.defaultOptions' then Result := procedure begin DefaultProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
   else if AId = 'tools.editorOptions' then Result := procedure begin OptionsDialog(2); end
   else if AId = 'tools.formatterOptions' then Result := procedure begin OptionsDialog(4); end
@@ -9519,11 +9528,42 @@ procedure TIdeShell.ProjectOptionsDialog;
 begin
   if FFolder = '' then
     Exit;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectOptions)), 480, 380);
+  ProjectOptionsDialogFor(FFolder, PlainCaption(SRes(@SCmdProjectOptions)));
+end;
+
+procedure TIdeShell.DefaultProjectOptionsDialog;
+begin
+  ForceDirectories(DefaultProjectFolder);
+  ProjectOptionsDialogFor(DefaultProjectFolder, PlainCaption(SRes(@SCmdProjectDefaultOptions)));
+end;
+
+function TIdeShell.NewProjectSettings(const AMain: string): string;
+begin
+  var Defaults := TPath.Combine(DefaultProjectFolder, 'lumi.json');
+  var Doc: TJsonObject := nil;
+  if FileExists(Defaults) then
+    Doc := ParseJsonObject(TFile.ReadAllText(Defaults, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    Doc.S['main'] := AMain;
+    if not Doc.Contains('paths') then
+      Doc.A['paths'].Add('.');
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.ProjectOptionsDialogFor(const AFolder, ACaption: string);
+begin
+  { the defaults have no main file: a new project's is its own }
+  var Defaults := SameText(ExcludeTrailingPathDelimiter(AFolder), ExcludeTrailingPathDelimiter(DefaultProjectFolder));
+  var Dialog := ModalDialog(ACaption, 480, 380);
   try
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
-    var Values := [ReadProjectSetting(FFolder, 'main'), ReadProjectSetting(FFolder, 'paths'),
-      ReadProjectSetting(FFolder, 'unitScopes')];
+    var Values := [ReadProjectSetting(AFolder, 'main'), ReadProjectSetting(AFolder, 'paths'),
+      ReadProjectSetting(AFolder, 'unitScopes')];
     var Edits: TArray<TSCEdit> := nil;
     for var Index := 0 to High(Captions) do
     begin
@@ -9537,6 +9577,7 @@ begin
       Edit.SetBounds(12, 34 + Index * 58, 440, 28);
       Edits := Edits + [Edit];
     end;
+    Edits[0].Enabled := not Defaults;
     { the compiler: conditional defines, optimization, debug information }
     var DefinesLabel := TSCLabel.Create(Dialog);
     DefinesLabel.Parent := Dialog;
@@ -9544,30 +9585,30 @@ begin
     DefinesLabel.SetBounds(12, 186, 440, 20);
     var Defines := TSCEdit.Create(Dialog);
     Defines.Parent := Dialog;
-    Defines.Text := ReadProjectSetting(FFolder, 'defines');
+    Defines.Text := ReadProjectSetting(AFolder, 'defines');
     Defines.SetBounds(12, 208, 440, 28);
     var Optimize := TSCCheckBox.Create(Dialog);
     Optimize.Parent := Dialog;
     Optimize.Caption := SRes(@SProjectOptimize);
-    Optimize.Checked := ReadProjectFlag(FFolder, 'optimize');
+    Optimize.Checked := ReadProjectFlag(AFolder, 'optimize');
     Optimize.SetBounds(12, 246, 220, 24);
     var DebugInfo := TSCCheckBox.Create(Dialog);
     DebugInfo.Parent := Dialog;
     DebugInfo.Caption := SRes(@SProjectDebugInfo);
-    DebugInfo.Checked := ReadProjectFlag(FFolder, 'debugInfo');
+    DebugInfo.Checked := ReadProjectFlag(AFolder, 'debugInfo');
     DebugInfo.SetBounds(240, 246, 220, 24);
     var LeakBox := TSCCheckBox.Create(Dialog);
     LeakBox.Parent := Dialog;
     LeakBox.Caption := SRes(@SProjectLeakReport);
-    LeakBox.Checked := LeakReportWanted(FFolder);
+    LeakBox.Checked := LeakReportWanted(AFolder);
     LeakBox.SetBounds(12, 276, 440, 24);
-    Dialog.ActiveControl := Edits[0];
+    Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
     DialogButtons(Dialog);
     if Dialog.ShowModal = mrOk then
     begin
-      WriteProjectSettings(FFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
-      WriteCompilerOptions(FFolder, Defines.Text, Optimize.Checked, DebugInfo.Checked);
-      WriteLeakReportWanted(FFolder, LeakBox.Checked);
+      WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
+      WriteCompilerOptions(AFolder, Defines.Text, Optimize.Checked, DebugInfo.Checked);
+      WriteLeakReportWanted(AFolder, LeakBox.Checked);
     end;
   finally
     Dialog.Free;
@@ -13041,8 +13082,7 @@ begin
   var Name := 'Project' + IntToStr(Number);
   var Folder := TPath.Combine(Parent, Name);
   ForceDirectories(Folder);
-  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), '{ "main": "' + Name + '.dpr", "paths": ["."] }' + sLineBreak,
-    TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Folder, Name + '.dpr'),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
     'uses' + sLineBreak + '  UI.Forms;' + sLineBreak + sLineBreak +
@@ -22597,6 +22637,26 @@ begin
       Check('options pages: compiling, environment, code insight', (DuringRun = '42|a=b') and (AfterRun = '') and
         not PageBack.ShowBuildProgress and (PageBack.CompletionDelay = 750) and not PageBack.AutoParameterHints and
         (PageBack.EnvironmentOverrides = 'A=1' + #10 + 'B=2'), Format('during %s, after "%s"', [DuringRun, AfterRun]));
+      { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
+      var KeptDefaultFolder := Shell.DefaultProjectFolder;
+      Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');
+      if DirectoryExists(Shell.DefaultProjectFolder) then
+        TDirectory.Delete(Shell.DefaultProjectFolder, True);
+      var Squeezed := function(const AText: string): string
+        begin
+          Result := AText.Replace(' ', '').Replace(#9, '').Replace(#13, '').Replace(#10, '');
+        end;
+      var PlainSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+      ForceDirectories(Shell.DefaultProjectFolder);
+      Shell.WriteProjectSettings(Shell.DefaultProjectFolder, '', '.;lib', '');
+      Shell.WriteCompilerOptions(Shell.DefaultProjectFolder, 'TRACE', True, False);
+      var DefaultSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+      TDirectory.Delete(Shell.DefaultProjectFolder, True);
+      Shell.DefaultProjectFolder := KeptDefaultFolder;
+      Check('project default options', PlainSettings.Contains('"paths":["."]') and
+        DefaultSettings.Contains('"main":"P.dpr"') and DefaultSettings.Contains('"paths":[".","lib"]') and
+        DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
+        PlainSettings + ' / ' + DefaultSettings);
       { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
       var KeptDependencies := Shell.GroupDependencies;
       Shell.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',

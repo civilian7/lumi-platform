@@ -19,7 +19,7 @@ uses
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
-  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi;
+  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -182,6 +182,7 @@ type
     UiApi: TIdeUiApi;
     InsightApi: TIdeInsightApi;
     ExtensionApi: TIdeExtensionApi;
+    DesignApi: TIdeDesignApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1085,6 +1086,7 @@ begin
   UiApi := TIdeUiApi.Create(Self);
   InsightApi := TIdeInsightApi.Create(Self);
   ExtensionApi := TIdeExtensionApi.Create(Self);
+  DesignApi := TIdeDesignApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2146,6 +2148,7 @@ begin
   UiApi.RegisterCommands;
   InsightApi.RegisterCommands;
   ExtensionApi.RegisterCommands;
+  DesignApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -5191,6 +5194,7 @@ begin
   UiApi.Free;
   InsightApi.Free;
   ExtensionApi.Free;
+  DesignApi.Free;
   inherited Destroy;
 end;
 

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..498] of TApiMethod = (
+  Methods: array[0..516] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -79,10 +79,15 @@ const
     (Id: 'designer.formText'; Schema: ''),
     (Id: 'designer.hideNonVisual'; Schema: ''),
     (Id: 'designer.revertToInherited'; Schema: ''),
+    (Id: 'designer.runVerb'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"},"v' +
+      'erb":{"type":"string"}},"required":["verb"]}'),
     (Id: 'designer.select'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
     (Id: 'designer.setProperty'; Schema: '{"type":"object","properties":{"component":{"type":"string"},"property":{"type":"string"},"value":{"' +
       'type":"string"}},"required":["property","value"]}'),
     (Id: 'designer.state'; Schema: ''),
+    (Id: 'designer.verbs'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"}}}'),
     (Id: 'designer.viewAsText'; Schema: ''),
     (Id: 'desktop.delete'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
     (Id: 'desktop.list'; Schema: ''),
@@ -252,6 +257,50 @@ const
     (Id: 'file.saveAs'; Schema: ''),
     (Id: 'file.saveProjectAs'; Schema: ''),
     (Id: 'file.useUnit'; Schema: ''),
+    (Id: 'form.add'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"class":{"type":"string","description":"a registered class (' +
+      'TButton)"},"parent":{"type":"string","description":"a control to hold it ('''' the form)"},"x":{"type"' +
+      ':"integer"},"y":{"type":"integer"},"name":{"type":"string","description":"its name ('''' the designer''' +
+      's: Button1)"}},"required":["class"]}'),
+    (Id: 'form.components'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"}}}'),
+    (Id: 'form.connectHandler'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string"},"event":{"type":"string"},"met' +
+      'hod":{"type":"string"}},"required":["component","event","method"]}'),
+    (Id: 'form.copy'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"}}}'),
+    (Id: 'form.createHandler'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string"},"event":{"type":"string","desc' +
+      'ription":"OnClick"},"method":{"type":"string","description":"its name ('''' the event''s own, Button1Cl' +
+      'ick)"}},"required":["component","event"]}'),
+    (Id: 'form.creationOrder'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
+      'd":["names"]}'),
+    (Id: 'form.delete'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'form.events'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"only this one''s ' +
+      '('''' all)"}}}'),
+    (Id: 'form.getProperty'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"},"p' +
+      'roperty":{"type":"string"}},"required":["property"]}'),
+    (Id: 'form.open'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"}},"required":["path"]}'),
+    (Id: 'form.paste'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"text":{"type":"string"}},"required":["text"]}'),
+    (Id: 'form.properties'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"component":{"type":"string","description":"'''' the form"}}}'),
+    (Id: 'form.select'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
+      'd":["names"]}'),
+    (Id: 'form.selection'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"}}}'),
+    (Id: 'form.setBounds'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"name":{"type":"string"},"left":{"type":"integer"},"top":{"t' +
+      'ype":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}},"required":["name"]}'),
+    (Id: 'form.tabOrder'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form: its .form file or it' +
+      's unit ('''' or none: the one in front)"},"names":{"type":"array","items":{"type":"string"}}},"require' +
+      'd":["names"]}'),
     (Id: 'git.blame'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
       '","line"]}'),
     (Id: 'git.blameLine'; Schema: ''),

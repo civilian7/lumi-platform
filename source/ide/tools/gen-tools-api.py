@@ -301,6 +301,22 @@ type
     function RegisterProvider(const AExtensions: WideString; const AProvider: ICodeInsightProvider): Integer; safecall;
     procedure UnregisterProvider(AId: Integer); safecall;
   end;
+
+  { a component editor's verbs of one's own (Delphi's TComponentEditor): in the form designer's context menu after
+    the component's own, and in designer.verbs / designer.runVerb }
+  IComponentVerbProvider = interface
+    ['{5C1E9A37-8B24-4F06-A3D9-6E2B7C4F1D88}']
+    { the verbs for a component (its class or an ancestor named at registering): a JSON array of strings }
+    function Verbs(const AClassName, AComponentName: WideString): WideString; safecall;
+    procedure ExecuteVerb(const AClassName, AComponentName: WideString; AIndex: Integer); safecall;
+  end;
+
+  IDesignProviderServices = interface
+    ['{E2A7B5C9-41D8-4E63-8F1A-9B3C6D0E7A52}']
+    { AClassNames: comma separated ('TButton,TEdit'), any case, a class or its descendants: the provider's id }
+    function RegisterVerbProvider(const AClassNames: WideString; const AProvider: IComponentVerbProvider): Integer; safecall;
+    procedure UnregisterVerbProvider(AId: Integer); safecall;
+  end;
 """
 
 
@@ -322,7 +338,8 @@ def write_tools_api(services):
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
             '    function Visualizers: IVisualizerServices; safecall;',
-            '    function InsightProviders: IInsightProviderServices; safecall;']
+            '    function InsightProviders: IInsightProviderServices; safecall;',
+            '    function DesignProviders: IDesignProviderServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '  TIdePluginApiVersion = function: Integer; stdcall;',
@@ -358,7 +375,8 @@ def write_services_impl(services):
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
             '    function Visualizers: IVisualizerServices; safecall;',
-            '    function InsightProviders: IInsightProviderServices; safecall;']
+            '    function InsightProviders: IInsightProviderServices; safecall;',
+            '    function DesignProviders: IDesignProviderServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '{ a command\'s JSON answer read as a value (a string unquoted) or one of its properties }',
@@ -408,6 +426,8 @@ def write_services_impl(services):
             '  Result := CoreVisualizerServices;', 'end;', '',
             'function TIdeServicesRoot.InsightProviders: IInsightProviderServices;', 'begin',
             '  Result := CoreInsightProviderServices;', 'end;', '',
+            'function TIdeServicesRoot.DesignProviders: IDesignProviderServices;', 'begin',
+            '  Result := CoreDesignProviderServices;', 'end;', '',
             'function NewIdeServices: IIdeServices;', 'begin', '  var Root := TIdeServicesRoot.Create;']
     out += ['  Root.F%s := T%s.Create;' % (block['property'], block['name'][1:]) for block, _ in blocks]
     out += ['  Result := Root;', 'end;', '', 'end.', '']

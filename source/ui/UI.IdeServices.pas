@@ -43,6 +43,7 @@ function LoadedIdePlugins: TArray<TLoadedIdePlugin>;
 function CoreCommandServices: ICommandServices;
 function CoreVisualizerServices: IVisualizerServices;
 function CoreInsightProviderServices: IInsightProviderServices;
+function CoreDesignProviderServices: IDesignProviderServices;
 function CurrentLanguage: string;
 function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
 procedure RemoveIdeNotifier(AId: Integer);
@@ -58,11 +59,22 @@ function PluginDiagnostics(const APath, AText: string): TArray<string>;
 { a provider for the file's extension is there }
 function HasInsightProvider(const APath: string): Boolean;
 
+type
+  { a plugin's verb for a component: its text, and what runs it }
+  TPluginVerb = record
+    Text: string;
+    Provider, Index: Integer;
+  end;
+
+{ the host's: the plugins' verbs for a component (AClassChain: its class name, its ancestors' after) }
+function PluginVerbs(const AClassChain: TArray<string>; const AComponentName: string): TArray<TPluginVerb>;
+procedure RunPluginVerb(const AVerb: TPluginVerb; const AClassName, AComponentName: string);
+
 implementation
 
 {$REGION 'uses'}
 uses
-  Win32.Foundation, Win32.System.LibraryLoader, Variants, Net.Json, UI.Commands, UI.Events, UI.IdeServices.Api;
+  Win32.Foundation, Win32.System.LibraryLoader, Variants, SCJson, Net.Json, UI.Commands, UI.Events, UI.IdeServices.Api;
 {$ENDREGION}
 
 var
@@ -103,12 +115,26 @@ type
 
   TInsightAsk = reference to function(const AProvider: ICodeInsightProvider): WideString;
 
+  TDesignProviderServices = class(TInterfacedObject, IDesignProviderServices)
+    function RegisterVerbProvider(const AClassNames: WideString; const AProvider: IComponentVerbProvider): Integer; safecall;
+    procedure UnregisterVerbProvider(AId: Integer); safecall;
+  end;
+
+  TVerbProviderEntry = record
+    Id: Integer;
+    ClassNames: string;
+    Provider: IComponentVerbProvider;
+    Owner: Pointer;
+  end;
+
 var
   GVisualizers: TArray<TVisualizerEntry>;
   GNextVisualizer: Integer;
   GInsightProviders: TArray<TInsightProviderEntry>;
   GNextInsightProvider: Integer;
   GLoadedPlugins: TArray<TLoadedIdePlugin>;
+  GVerbProviders: TArray<TVerbProviderEntry>;
+  GNextVerbProvider: Integer;
 
 function CurrentLanguage: string;
 begin
@@ -309,11 +335,84 @@ begin
     end);
 end;
 
+function TDesignProviderServices.RegisterVerbProvider(const AClassNames: WideString;
+  const AProvider: IComponentVerbProvider): Integer;
+begin
+  if AProvider = nil then
+    raise ECommandError.Create('a provider is needed');
+  Inc(GNextVerbProvider);
+  var Entry: TVerbProviderEntry;
+  Entry.Id := GNextVerbProvider;
+  Entry.ClassNames := ',' + LowerCase(string(AClassNames).Replace(' ', '')) + ',';
+  Entry.Provider := AProvider;
+  Entry.Owner := GLoadingOwner;
+  GVerbProviders := GVerbProviders + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TDesignProviderServices.UnregisterVerbProvider(AId: Integer);
+begin
+  for var Index := High(GVerbProviders) downto 0 do
+    if GVerbProviders[Index].Id = AId then
+      Delete(GVerbProviders, Index, 1);
+end;
+
+function PluginVerbs(const AClassChain: TArray<string>; const AComponentName: string): TArray<TPluginVerb>;
+begin
+  Result := nil;
+  if Length(AClassChain) = 0 then
+    Exit;
+  for var Entry in Copy(GVerbProviders) do
+  begin
+    var Matches := False;
+    for var ClassName in AClassChain do
+      Matches := Matches or (Pos(',' + LowerCase(ClassName) + ',', Entry.ClassNames) > 0);
+    if not Matches then
+      Continue;
+    try
+      var Holder := ParseJsonObject('{"a":' + string(Entry.Provider.Verbs(WideString(AClassChain[0]),
+        WideString(AComponentName))) + '}');
+      if Holder = nil then
+        Continue;
+      try
+        if Holder.Types['a'] = jdtArray then
+          for var Index := 0 to Holder.A['a'].Count - 1 do
+          begin
+            var Verb: TPluginVerb;
+            Verb.Text := Holder.A['a'].S[Index];
+            Verb.Provider := Entry.Id;
+            Verb.Index := Index;
+            Result := Result + [Verb];
+          end;
+      finally
+        Holder.Free;
+      end;
+    except
+      { a provider's failure: its verbs left out }
+    end;
+  end;
+end;
+
+procedure RunPluginVerb(const AVerb: TPluginVerb; const AClassName, AComponentName: string);
+begin
+  for var Entry in Copy(GVerbProviders) do
+    if Entry.Id = AVerb.Provider then
+      Entry.Provider.ExecuteVerb(WideString(AClassName), WideString(AComponentName), AVerb.Index);
+end;
+
 var
   GServices: IIdeServices;
   GCommands: ICommandServices;
   GVisualizerServices: IVisualizerServices;
   GInsightProviderServices: IInsightProviderServices;
+  GDesignProviderServices: IDesignProviderServices;
+
+function CoreDesignProviderServices: IDesignProviderServices;
+begin
+  if GDesignProviderServices = nil then
+    GDesignProviderServices := TDesignProviderServices.Create;
+  Result := GDesignProviderServices;
+end;
 
 function CoreInsightProviderServices: IInsightProviderServices;
 begin
@@ -417,6 +516,9 @@ begin
   for var Index := High(GInsightProviders) downto 0 do
     if GInsightProviders[Index].Owner = Pointer(AModule) then
       Delete(GInsightProviders, Index, 1);
+  for var Index := High(GVerbProviders) downto 0 do
+    if GVerbProviders[Index].Owner = Pointer(AModule) then
+      Delete(GVerbProviders, Index, 1);
   for var Index := High(GLoadedPlugins) downto 0 do
     if GLoadedPlugins[Index].Module = AModule then
       Delete(GLoadedPlugins, Index, 1);
@@ -431,5 +533,7 @@ finalization
   GInsightProviderServices := nil;
   GInsightProviders := nil;
   GLoadedPlugins := nil;
+  GDesignProviderServices := nil;
+  GVerbProviders := nil;
 
 end.

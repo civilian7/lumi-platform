@@ -53,6 +53,23 @@ type
     function Add(const AClass: WideString; AX, AY: Integer): WideString; safecall;
     procedure SetProperty(const AComponent, AProperty, AValue: WideString); safecall;
     function FormText: WideString; safecall;
+    function Open(const APath: WideString): WideString; safecall;
+    function Components(const APath: WideString): WideString; safecall;
+    procedure AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer; const AName: WideString);
+      safecall;
+    procedure DeleteComponent(const APath, AName: WideString); safecall;
+    procedure SetBounds(const APath, AName: WideString; ALeft, ATop, AWidth, AHeight: Integer); safecall;
+    procedure GetProperty(const APath, AComponent, AProperty: WideString); safecall;
+    function Properties(const APath, AComponent: WideString): WideString; safecall;
+    procedure SelectComponents(const APath, ANames: WideString); safecall;
+    function Selection(const APath: WideString): WideString; safecall;
+    function Events(const APath, AComponent: WideString): WideString; safecall;
+    procedure CreateHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    procedure ConnectHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    procedure CopySelection(const APath: WideString); safecall;
+    function Paste(const APath, AText: WideString): WideString; safecall;
+    procedure SetTabOrder(const APath, ANames: WideString); safecall;
+    procedure SetCreationOrder(const APath, ANames: WideString); safecall;
   end;
 
   TDesktopServices = class(TInterfacedObject, IDesktopServices)
@@ -75,6 +92,14 @@ type
       const AText: WideString): WideString; safecall;
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+  end;
+
+  TDesignServices = class(TInterfacedObject, IDesignServices)
+    function Verbs(const APath, AComponent: WideString): WideString; safecall;
+    procedure RunVerb(const APath, AComponent, AVerb: WideString); safecall;
+    procedure ViewAsText; safecall;
+    procedure HideNonVisual; safecall;
+    procedure RevertToInherited; safecall;
   end;
 
   TVersionControlServices = class(TInterfacedObject, IVersionControlServices)
@@ -205,6 +230,7 @@ type
     FFormEditor: IFormEditorServices;
     FDesktops: IDesktopServices;
     FEditor: IEditorServices;
+    FDesign: IDesignServices;
     FVersionControl: IVersionControlServices;
     FCodeInsight: ICodeInsightServices;
     FKeyboard: IKeyboardServices;
@@ -228,11 +254,13 @@ type
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
     function InsightProviders: IInsightProviderServices; safecall;
+    function DesignProviders: IDesignProviderServices; safecall;
     function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
+    function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
     function CodeInsight: ICodeInsightServices; safecall;
     function Keyboard: IKeyboardServices; safecall;
@@ -611,6 +639,257 @@ begin
   end;
 end;
 
+function TFormEditorServices.Open(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('form.open', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TFormEditorServices.Components(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('form.components', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TFormEditorServices.AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer;
+  const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['class'] := string(AClass);
+    if AParent <> '' then
+      Args.S['parent'] := string(AParent);
+    if AX <> 0 then
+      Args.I['x'] := AX;
+    if AY <> 0 then
+      Args.I['y'] := AY;
+    if AName <> '' then
+      Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('form.add', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.DeleteComponent(const APath, AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('form.delete', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.SetBounds(const APath, AName: WideString; ALeft, ATop, AWidth, AHeight: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['name'] := string(AName);
+    if ALeft <> 0 then
+      Args.I['left'] := ALeft;
+    if ATop <> 0 then
+      Args.I['top'] := ATop;
+    if AWidth <> 0 then
+      Args.I['width'] := AWidth;
+    if AHeight <> 0 then
+      Args.I['height'] := AHeight;
+    Answer := ExecuteCommand('form.setBounds', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.GetProperty(const APath, AComponent, AProperty: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AComponent <> '' then
+      Args.S['component'] := string(AComponent);
+    Args.S['property'] := string(AProperty);
+    Answer := ExecuteCommand('form.getProperty', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TFormEditorServices.Properties(const APath, AComponent: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AComponent <> '' then
+      Args.S['component'] := string(AComponent);
+    Answer := ExecuteCommand('form.properties', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TFormEditorServices.SelectComponents(const APath, ANames: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['names'] := string(ANames);
+    Answer := ExecuteCommand('form.select', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TFormEditorServices.Selection(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('form.selection', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TFormEditorServices.Events(const APath, AComponent: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AComponent <> '' then
+      Args.S['component'] := string(AComponent);
+    Answer := ExecuteCommand('form.events', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TFormEditorServices.CreateHandler(const APath, AComponent, AEvent, AMethod: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['component'] := string(AComponent);
+    Args.S['event'] := string(AEvent);
+    if AMethod <> '' then
+      Args.S['method'] := string(AMethod);
+    Answer := ExecuteCommand('form.createHandler', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.ConnectHandler(const APath, AComponent, AEvent, AMethod: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['component'] := string(AComponent);
+    Args.S['event'] := string(AEvent);
+    Args.S['method'] := string(AMethod);
+    Answer := ExecuteCommand('form.connectHandler', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.CopySelection(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('form.copy', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TFormEditorServices.Paste(const APath, AText: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('form.paste', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TFormEditorServices.SetTabOrder(const APath, ANames: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['names'] := string(ANames);
+    Answer := ExecuteCommand('form.tabOrder', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TFormEditorServices.SetCreationOrder(const APath, ANames: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Args.S['names'] := string(ANames);
+    Answer := ExecuteCommand('form.creationOrder', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TDesktopServices.List: WideString;
 begin
   var Args := TJsonObject.Create;
@@ -817,6 +1096,71 @@ begin
     Args.Free;
   end;
   Result := WideString(Answer);
+end;
+
+function TDesignServices.Verbs(const APath, AComponent: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AComponent <> '' then
+      Args.S['component'] := string(AComponent);
+    Answer := ExecuteCommand('designer.verbs', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TDesignServices.RunVerb(const APath, AComponent, AVerb: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if AComponent <> '' then
+      Args.S['component'] := string(AComponent);
+    Args.S['verb'] := string(AVerb);
+    Answer := ExecuteCommand('designer.runVerb', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesignServices.ViewAsText;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('designer.viewAsText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesignServices.HideNonVisual;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('designer.hideNonVisual', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesignServices.RevertToInherited;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('designer.revertToInherited', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
 end;
 
 function TVersionControlServices.Status: WideString;
@@ -1890,6 +2234,11 @@ begin
   Result := FEditor;
 end;
 
+function TIdeServicesRoot.Design: IDesignServices;
+begin
+  Result := FDesign;
+end;
+
 function TIdeServicesRoot.VersionControl: IVersionControlServices;
 begin
   Result := FVersionControl;
@@ -2005,6 +2354,11 @@ begin
   Result := CoreInsightProviderServices;
 end;
 
+function TIdeServicesRoot.DesignProviders: IDesignProviderServices;
+begin
+  Result := CoreDesignProviderServices;
+end;
+
 function NewIdeServices: IIdeServices;
 begin
   var Root := TIdeServicesRoot.Create;
@@ -2013,6 +2367,7 @@ begin
   Root.FFormEditor := TFormEditorServices.Create;
   Root.FDesktops := TDesktopServices.Create;
   Root.FEditor := TEditorServices.Create;
+  Root.FDesign := TDesignServices.Create;
   Root.FVersionControl := TVersionControlServices.Create;
   Root.FCodeInsight := TCodeInsightServices.Create;
   Root.FKeyboard := TKeyboardServices.Create;

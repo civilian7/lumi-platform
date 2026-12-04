@@ -1,0 +1,494 @@
+{
+  "service": "form",
+  "methods": {
+    "form.open": {
+      "description": "Open a form in the designer",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "dataModule": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "form.components": {
+      "description": "A form's components",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "inherited": {
+                  "type": "boolean"
+                },
+                "visual": {
+                  "type": "boolean"
+                },
+                "parent": {
+                  "type": "string",
+                  "description": "the control holding it ('' the form)"
+                },
+                "left": {
+                  "type": "integer"
+                },
+                "top": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "tabOrder": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "form.add": {
+      "description": "Add a component to a form; the result: its name",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "class": {
+            "type": "string",
+            "description": "a registered class (TButton)"
+          },
+          "parent": {
+            "type": "string",
+            "description": "a control to hold it ('' the form)"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "its name ('' the designer's: Button1)"
+          }
+        },
+        "required": [
+          "class"
+        ]
+      }
+    },
+    "form.delete": {
+      "description": "Delete a form's component (not an inherited one)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "form.setBounds": {
+      "description": "Move and size a control (what is not given stays)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "name": {
+            "type": "string"
+          },
+          "left": {
+            "type": "integer"
+          },
+          "top": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "form.getProperty": {
+      "description": "A component's property as text (a component: its name)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string",
+            "description": "'' the form"
+          },
+          "property": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "property"
+        ]
+      }
+    },
+    "form.properties": {
+      "description": "A component's properties (its events: form.events)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string",
+            "description": "'' the form"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "form.select": {
+      "description": "Select components (the first, then the others added)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
+        ]
+      }
+    },
+    "form.selection": {
+      "description": "The selected components",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "form.events": {
+      "description": "A form's event handlers and its class's handler methods",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string",
+            "description": "only this one's ('' all)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "handler": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "form.createHandler": {
+      "description": "Make an event's handler (declared, a body in the unit, connected); the result: its name",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "description": "OnClick"
+          },
+          "method": {
+            "type": "string",
+            "description": "its name ('' the event's own, Button1Click)"
+          }
+        },
+        "required": [
+          "component",
+          "event"
+        ]
+      }
+    },
+    "form.connectHandler": {
+      "description": "Connect an event to a method the form class has ('' disconnects)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "component",
+          "event",
+          "method"
+        ]
+      }
+    },
+    "form.copy": {
+      "description": "The selection as form text",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          }
+        }
+      }
+    },
+    "form.paste": {
+      "description": "Paste form text; the result: the components made",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "form.tabOrder": {
+      "description": "Set the tab order of controls (in this order)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
+        ]
+      }
+    },
+    "form.creationOrder": {
+      "description": "Set the creation order of components (in this order)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IDesignServices",
+    "property": "Design",
+    "guid": "{702F21E0-5133-47CB-9A6C-0EC3F23AA703}",
+    "methods": [
+      [
+        "Verbs",
+        "designer.verbs"
+      ],
+      [
+        "RunVerb",
+        "designer.runVerb"
+      ],
+      [
+        "ViewAsText",
+        "designer.viewAsText"
+      ],
+      [
+        "HideNonVisual",
+        "designer.hideNonVisual"
+      ],
+      [
+        "RevertToInherited",
+        "designer.revertToInherited"
+      ]
+    ]
+  }
+}

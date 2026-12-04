@@ -79,6 +79,22 @@ type
     procedure UnregisterProvider(AId: Integer); safecall;
   end;
 
+  { a component editor's verbs of one's own (Delphi's TComponentEditor): in the form designer's context menu after
+    the component's own, and in designer.verbs / designer.runVerb }
+  IComponentVerbProvider = interface
+    ['{5C1E9A37-8B24-4F06-A3D9-6E2B7C4F1D88}']
+    { the verbs for a component (its class or an ancestor named at registering): a JSON array of strings }
+    function Verbs(const AClassName, AComponentName: WideString): WideString; safecall;
+    procedure ExecuteVerb(const AClassName, AComponentName: WideString; AIndex: Integer); safecall;
+  end;
+
+  IDesignProviderServices = interface
+    ['{E2A7B5C9-41D8-4E63-8F1A-9B3C6D0E7A52}']
+    { AClassNames: comma separated ('TButton,TEdit'), any case, a class or its descendants: the provider's id }
+    function RegisterVerbProvider(const AClassNames: WideString; const AProvider: IComponentVerbProvider): Integer; safecall;
+    procedure UnregisterVerbProvider(AId: Integer); safecall;
+  end;
+
   IActionServices = interface
     ['{024EA484-3A3A-4801-BCEA-9901E197054A}']
     { action.state: A command's title, key, icon and whether it can run }
@@ -138,6 +154,39 @@ type
     procedure SetProperty(const AComponent, AProperty, AValue: WideString); safecall;
     { designer.formText: Form file text }
     function FormText: WideString; safecall;
+    { form.open: Open a form in the designer }
+    function Open(const APath: WideString): WideString; safecall;
+    { form.components: A form's components }
+    function Components(const APath: WideString): WideString; safecall;
+    { form.add: Add a component to a form; the result: its name }
+    procedure AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer; const AName: WideString);
+      safecall;
+    { form.delete: Delete a form's component (not an inherited one) }
+    procedure DeleteComponent(const APath, AName: WideString); safecall;
+    { form.setBounds: Move and size a control (what is not given stays) }
+    procedure SetBounds(const APath, AName: WideString; ALeft, ATop, AWidth, AHeight: Integer); safecall;
+    { form.getProperty: A component's property as text (a component: its name) }
+    procedure GetProperty(const APath, AComponent, AProperty: WideString); safecall;
+    { form.properties: A component's properties (its events: form.events) }
+    function Properties(const APath, AComponent: WideString): WideString; safecall;
+    { form.select: Select components (the first, then the others added) }
+    procedure SelectComponents(const APath, ANames: WideString); safecall;
+    { form.selection: The selected components }
+    function Selection(const APath: WideString): WideString; safecall;
+    { form.events: A form's event handlers and its class's handler methods }
+    function Events(const APath, AComponent: WideString): WideString; safecall;
+    { form.createHandler: Make an event's handler (declared, a body in the unit, connected); the result: its name }
+    procedure CreateHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    { form.connectHandler: Connect an event to a method the form class has ('' disconnects) }
+    procedure ConnectHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    { form.copy: The selection as form text }
+    procedure CopySelection(const APath: WideString); safecall;
+    { form.paste: Paste form text; the result: the components made }
+    function Paste(const APath, AText: WideString): WideString; safecall;
+    { form.tabOrder: Set the tab order of controls (in this order) }
+    procedure SetTabOrder(const APath, ANames: WideString); safecall;
+    { form.creationOrder: Set the creation order of components (in this order) }
+    procedure SetCreationOrder(const APath, ANames: WideString); safecall;
   end;
 
   IDesktopServices = interface
@@ -175,6 +224,20 @@ type
     { editor.insertText: Insert text (one undo step) }
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+  end;
+
+  IDesignServices = interface
+    ['{702F21E0-5133-47CB-9A6C-0EC3F23AA703}']
+    { designer.verbs: A component's verbs: its own (a component editor's), then the plugins' }
+    function Verbs(const APath, AComponent: WideString): WideString; safecall;
+    { designer.runVerb: Run a component's verb, by its text }
+    procedure RunVerb(const APath, AComponent, AVerb: WideString); safecall;
+    { designer.viewAsText: View as Text }
+    procedure ViewAsText; safecall;
+    { designer.hideNonVisual: Hide Non-Visual Components }
+    procedure HideNonVisual; safecall;
+    { designer.revertToInherited: Revert to Inherited }
+    procedure RevertToInherited; safecall;
   end;
 
   IVersionControlServices = interface
@@ -397,11 +460,13 @@ type
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
     function InsightProviders: IInsightProviderServices; safecall;
+    function DesignProviders: IDesignProviderServices; safecall;
     function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
+    function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
     function CodeInsight: ICodeInsightServices; safecall;
     function Keyboard: IKeyboardServices; safecall;

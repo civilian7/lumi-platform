@@ -124,6 +124,66 @@
           "name"
         ]
       }
+    },
+    "designer.verbs": {
+      "description": "A component's verbs: its own (a component editor's), then the plugins'",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string",
+            "description": "'' the form"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "verbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "designer.runVerb": {
+      "description": "Run a component's verb, by its text",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form: its .form file or its unit ('' or none: the one in front)"
+          },
+          "component": {
+            "type": "string",
+            "description": "'' the form"
+          },
+          "verb": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "verb"
+        ]
+      }
     }
   },
   "interface": {
@@ -150,6 +210,70 @@
       [
         "FormText",
         "designer.formText"
+      ],
+      [
+        "Open",
+        "form.open"
+      ],
+      [
+        "Components",
+        "form.components"
+      ],
+      [
+        "AddComponent",
+        "form.add"
+      ],
+      [
+        "DeleteComponent",
+        "form.delete"
+      ],
+      [
+        "SetBounds",
+        "form.setBounds"
+      ],
+      [
+        "GetProperty",
+        "form.getProperty"
+      ],
+      [
+        "Properties",
+        "form.properties"
+      ],
+      [
+        "SelectComponents",
+        "form.select"
+      ],
+      [
+        "Selection",
+        "form.selection"
+      ],
+      [
+        "Events",
+        "form.events"
+      ],
+      [
+        "CreateHandler",
+        "form.createHandler"
+      ],
+      [
+        "ConnectHandler",
+        "form.connectHandler"
+      ],
+      [
+        "CopySelection",
+        "form.copy"
+      ],
+      [
+        "Paste",
+        "form.paste"
+      ],
+      [
+        "SetTabOrder",
+        "form.tabOrder"
+      ],
+      [
+        "SetCreationOrder",
+        "form.creationOrder"
       ]
     ]
   }

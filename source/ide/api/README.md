@@ -77,9 +77,11 @@ Arguments: `name: type`, `?` when optional.
 | `designer.formText` | Form file text |  |  |
 | `designer.hideNonVisual` | Hide Non-Visual Components |  |  |
 | `designer.revertToInherited` | Revert to Inherited |  |  |
+| `designer.runVerb` | Run a component's verb, by its text | path: string?, component: string?, verb: string |  |
 | `designer.select` | Select a component | name: string |  |
 | `designer.setProperty` | Set a property | component: string?, property: string, value: string |  |
 | `designer.state` | Designer state |  |  |
+| `designer.verbs` | A component's verbs: its own (a component editor's), then the plugins' | path: string?, component: string? | component: string?, verbs: array? |
 | `designer.viewAsText` | View as Text |  |  |
 | `inspector.valueRect` | Inspector value cell | name: string |  |
 
@@ -265,6 +267,27 @@ Arguments: `name: type`, `?` when optional.
 | `file.saveAs` | Save As |  |  |
 | `file.saveProjectAs` | Save Project As |  |  |
 | `file.useUnit` | Use Unit |  |  |
+
+## form
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `form.add` | Add a component to a form; the result: its name | path: string?, class: string, parent: string?, x: integer?, y: integer?, name: string? |  |
+| `form.components` | A form's components | path: string? | form: string?, components: array? |
+| `form.connectHandler` | Connect an event to a method the form class has ('' disconnects) | path: string?, component: string, event: string, method: string |  |
+| `form.copy` | The selection as form text | path: string? |  |
+| `form.createHandler` | Make an event's handler (declared, a body in the unit, connected); the result: its name | path: string?, component: string, event: string, method: string? |  |
+| `form.creationOrder` | Set the creation order of components (in this order) | path: string?, names: array |  |
+| `form.delete` | Delete a form's component (not an inherited one) | path: string?, name: string |  |
+| `form.events` | A form's event handlers and its class's handler methods | path: string?, component: string? | events: array?, methods: array? |
+| `form.getProperty` | A component's property as text (a component: its name) | path: string?, component: string?, property: string |  |
+| `form.open` | Open a form in the designer | path: string | file: string?, class: string?, name: string?, dataModule: boolean? |
+| `form.paste` | Paste form text; the result: the components made | path: string?, text: string | names: array? |
+| `form.properties` | A component's properties (its events: form.events) | path: string?, component: string? | component: string?, class: string?, properties: array? |
+| `form.select` | Select components (the first, then the others added) | path: string?, names: array |  |
+| `form.selection` | The selected components | path: string? | names: array? |
+| `form.setBounds` | Move and size a control (what is not given stays) | path: string?, name: string, left: integer?, top: integer?, width: integer?, height: integer? |  |
+| `form.tabOrder` | Set the tab order of controls (in this order) | path: string?, names: array |  |
 
 ## git
 

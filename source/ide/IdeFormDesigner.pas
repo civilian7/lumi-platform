@@ -129,12 +129,15 @@ type
     procedure PalettePlace(ASender: TObject; AClass: TClass);
   end;
 
+{ a component's class and its ancestors' names, its own first: what a plugin's verbs are registered for }
+function ClassChainOf(AComponent: TComponent): TArray<string>;
+
 implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.RegExpr, System.TypInfo, UI.ExtCtrls, SCButtons, SCLang, SCListBox, IdeShell,
-  IdeStrings, IdeMenus;
+  System.IOUtils, System.UITypes, System.RegExpr, System.TypInfo, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
+  SCListBox, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -145,6 +148,31 @@ type
     Index: Integer;
     procedure Click(Sender: TObject);
   end;
+
+type
+  { a plugin's verb's menu item (IComponentVerbProvider) }
+  TPluginVerbHolder = class(TComponent)
+  public
+    Verb: TPluginVerb;
+    ClassName, ComponentName: string;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TPluginVerbHolder.Click(Sender: TObject);
+begin
+  RunPluginVerb(Verb, ClassName, ComponentName);
+end;
+
+function ClassChainOf(AComponent: TComponent): TArray<string>;
+begin
+  Result := nil;
+  var Current: TClass := AComponent.ClassType;
+  while Assigned(Current) do
+  begin
+    Result := Result + [string(Current.ClassName)];
+    Current := Current.ClassParent;
+  end;
+end;
 
 procedure TVerbHolder.Click(Sender: TObject);
 begin
@@ -513,7 +541,22 @@ begin
       Holder.Index := Index;
       Popup.AddItem(Verbs[Index], Holder.Click);
     end;
-    if Length(Verbs) > 0 then
+    { a plugin's verbs for it after its own }
+    var Plugins: TArray<TPluginVerb> := nil;
+    if Assigned(ActiveDesign.Designer.Selected) then
+    begin
+      var Component := ActiveDesign.Designer.ComponentOf(ActiveDesign.Designer.Selected);
+      Plugins := PluginVerbs(ClassChainOf(Component), Component.Name);
+      for var Verb in Plugins do
+      begin
+        var Holder := TPluginVerbHolder.Create(Popup);
+        Holder.Verb := Verb;
+        Holder.ClassName := string(Component.ClassName);
+        Holder.ComponentName := Component.Name;
+        Popup.AddItem(Verb.Text, Holder.Click);
+      end;
+    end;
+    if Length(Verbs) + Length(Plugins) > 0 then
       Popup.AddSeparator;
   end;
   Shell.AddCommandItems(Popup, DesignMenuLayout);

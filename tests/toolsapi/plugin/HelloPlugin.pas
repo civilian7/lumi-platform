@@ -57,6 +57,12 @@ type
     function Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString; safecall;
   end;
 
+  { a button's verb in the form designer: its caption made "Hello" }
+  THelloVerbs = class(TInterfacedObject, IComponentVerbProvider)
+    function Verbs(const AClassName, AComponentName: WideString): WideString; safecall;
+    procedure ExecuteVerb(const AClassName, AComponentName: WideString; AIndex: Integer); safecall;
+  end;
+
   TPointVisualizer = class(TInterfacedObject, IDebugVisualizer)
     function Display(const ATypeName, AValue: WideString): WideString; safecall;
   end;
@@ -109,6 +115,16 @@ begin
   Result := '[{"text":"hello","description":"greeting"},{"text":"help","description":"line ' + IntToStr(ALine) + '"}]';
 end;
 
+function THelloVerbs.Verbs(const AClassName, AComponentName: WideString): WideString;
+begin
+  Result := '["Say hello"]';
+end;
+
+procedure THelloVerbs.ExecuteVerb(const AClassName, AComponentName: WideString; AIndex: Integer);
+begin
+  Services.FormEditor.SetProperty(AComponentName, 'Caption', 'Hello');
+end;
+
 function THelloInsight.Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString;
 begin
   Result := 'hello: ' + AWord;
@@ -155,6 +171,7 @@ begin
   Services.Visualizers.RegisterVisualizer('TPoint, TSmallPoint', TPointVisualizer.Create);
   Services.InsightProviders.RegisterProvider('.hello', THelloInsight.Create);
   Services.InsightProviders.RegisterProvider('.boom', TBoomInsight.Create);
+  Services.DesignProviders.RegisterVerbProvider('TButton', THelloVerbs.Create);
   Services.Messages.Add('hello plugin: loaded (API ' + IntToStr(Services.Version) + ')', '', 0, 0, '', '');
 end;
 

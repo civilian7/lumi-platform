@@ -288,6 +288,7 @@ component|컴포넌트(&C)|&Component|
   component.createTemplate|컴포넌트 템플릿 만들기(&T)...|Create Component &Template...|
   -
   component.installPackages|패키지 설치(&P)...|Install &Packages...|
+  component.packageEditor|패키지 편집기(&E)...|Package &Editor...|
 tools|도구(&T)|&Tools|
   tools.options|옵션(&O)...|&Options...|
   tools.editorOptions|편집기 옵션(&E)...|&Editor Options...|

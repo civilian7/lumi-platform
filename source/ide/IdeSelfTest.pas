@@ -26,7 +26,8 @@ uses
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions;
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  IdePackageEditor;
 {$ENDREGION}
 
 type
@@ -931,6 +932,35 @@ begin
     end;
     TFile.Delete(NotesFile);
     Check('markdown preview', PreviewOk, '');
+
+    { the package editor's sections: read past comments, a required package added before contains, a unit added and
+      removed, the last required taken out with its section; package.info over the command server's way }
+    var EditedPackage := TPath.Combine(Project, 'SelfTestPkg.dpk');
+    TFile.WriteAllText(EditedPackage, '''
+      package SelfTestPkg;
+
+      { requires: not this one }
+      contains
+        First, // the first
+        Second in 'Second.pas';
+
+      end.
+      ''', TEncoding.UTF8);
+    var Entries := IdePackageEditor.PackageEntries(TFile.ReadAllText(EditedPackage), PackageContains);
+    var ReadOk := (Length(Entries) = 2) and (Entries[0] = 'First') and (Entries[1] = 'Second in ''Second.pas''');
+    var RequiresOk := Shell.PackageEditor.AddRequires(EditedPackage, 'rtl') and
+      (Pos('requires' + sLineBreak + '  rtl', TFile.ReadAllText(EditedPackage)) < Pos('contains', TFile.ReadAllText(EditedPackage)));
+    var UnitOk := Shell.AddUnitToPackage(EditedPackage, TPath.Combine(Project, 'Third.pas')) and
+      Shell.PackageEditor.Remove(EditedPackage, PackageContains, 'First');
+    var Info := ExecuteCommand('package.info', '{"path":' + JsonValueText(EditedPackage) + '}');
+    var InfoOk := (Pos('"Second in ''Second.pas''"', Info) > 0) and (Pos('"Third"', Info) > 0) and (Pos('"First"', Info) = 0) and
+      (Pos('"rtl"', Info) > 0);
+    var RemovedOk := Shell.PackageEditor.Remove(EditedPackage, PackageRequires, 'rtl') and
+      (Length(IdePackageEditor.PackageEntries(TFile.ReadAllText(EditedPackage), PackageRequires)) = 0) and
+      (Pos('rtl', TFile.ReadAllText(EditedPackage)) = 0);
+    TFile.Delete(EditedPackage);
+    Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,
+      $'{ReadOk} {RequiresOk} {UnitOk} {InfoOk} {RemovedOk} ' + Info);
     { the model view: Expand All draws every class's members, Collapse All the classes alone }
     ExecuteCommand('view.modelView.expandAll');
     var ExpandedSource := Shell.DiagramSource;

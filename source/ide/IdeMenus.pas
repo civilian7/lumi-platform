@@ -238,6 +238,7 @@ resourcestring
   SCmdComponentImport = '컴포넌트 가져오기(&M)...';
   SCmdComponentCreateTemplate = '컴포넌트 템플릿 만들기(&T)...';
   SCmdComponentInstallPackages = '패키지 설치(&P)...';
+  SCmdComponentPackageEditor = '패키지 편집기(&E)...';
   SCmdTools = '도구(&T)';
   SCmdToolsOptions = '옵션(&O)...';
   SCmdToolsEditorOptions = '편집기 옵션(&E)...';
@@ -282,7 +283,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..306] of TMenuEntry = (
+  MenuEntries: array[0..307] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -557,6 +558,7 @@ const
     (Level: 1; Id: 'component.createTemplate'; Title: @SCmdComponentCreateTemplate; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'component.installPackages'; Title: @SCmdComponentInstallPackages; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'component.packageEditor'; Title: @SCmdComponentPackageEditor; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'tools'; Title: @SCmdTools; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'tools.options'; Title: @SCmdToolsOptions; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.editorOptions'; Title: @SCmdToolsEditorOptions; Shortcut: ''; IsMenu: False),
@@ -790,7 +792,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..250] of TSCResStringItem = (
+  IdeMenuItems: array[0..251] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -1015,6 +1017,7 @@ const
     (Res: @SCmdComponentImport; Name: 'SCmdComponentImport'),
     (Res: @SCmdComponentCreateTemplate; Name: 'SCmdComponentCreateTemplate'),
     (Res: @SCmdComponentInstallPackages; Name: 'SCmdComponentInstallPackages'),
+    (Res: @SCmdComponentPackageEditor; Name: 'SCmdComponentPackageEditor'),
     (Res: @SCmdTools; Name: 'SCmdTools'),
     (Res: @SCmdToolsOptions; Name: 'SCmdToolsOptions'),
     (Res: @SCmdToolsEditorOptions; Name: 'SCmdToolsEditorOptions'),

@@ -18,7 +18,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -170,6 +170,8 @@ type
     StartPage: TIdeStartPage;
     { View > Tool Windows > Macro Library }
     MacroLibrary: TIdeMacros;
+    { Component > Package Editor }
+    PackageEditor: TIdePackageEditor;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1046,6 +1048,7 @@ procedure TIdeShell.Build;
 begin
   StartPage := TIdeStartPage.Create(Self);
   MacroLibrary := TIdeMacros.Create(Self);
+  PackageEditor := TIdePackageEditor.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2106,6 +2109,7 @@ begin
         ActiveEditor.MacroRecordToggle;
     end, 'edit', '', '', '', Self);
   MacroLibrary.RegisterCommands;
+  PackageEditor.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -3150,6 +3154,8 @@ begin
         ProjectArea.AddProjectToGroup(Folder);
       OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpk'));
     end);
+
+  Router.Route('component.packageEditor', procedure begin PackageEditor.ShowEditor; end);
 
   Router.Route('component.new', procedure
     begin
@@ -5120,6 +5126,7 @@ begin
   FormDesigner.Free;
   StartPage.Free;
   MacroLibrary.Free;
+  PackageEditor.Free;
   inherited Destroy;
 end;
 

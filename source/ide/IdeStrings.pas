@@ -230,6 +230,10 @@ resourcestring
   SMacroLibraryExport = '내보내기(&E)...';
   SPromptMacroName = '매크로 이름';
   SPromptMacroCount = '재생 횟수';
+  SPackageEditorAddUnit = '유닛 추가(&A)...';
+  SPackageEditorAddRequires = '필요 패키지 추가(&R)...';
+  SPackageEditorNone = '열린 패키지(.dpk)가 없습니다.';
+  SPromptPackageName = '패키지 이름';
   SQuickFix = '빠른 수정(&Q)';
   SQuickFixUses = 'uses 에 %s 넣기';
   SPanelErrorCounts = ' (오류 %d, 경고 %d)';
@@ -589,7 +593,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..554] of TSCResStringItem = (
+  IdeStringItems: array[0..558] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -806,6 +810,10 @@ const
     (Res: @SMacroLibraryExport; Name: 'SMacroLibraryExport'),
     (Res: @SPromptMacroName; Name: 'SPromptMacroName'),
     (Res: @SPromptMacroCount; Name: 'SPromptMacroCount'),
+    (Res: @SPackageEditorAddUnit; Name: 'SPackageEditorAddUnit'),
+    (Res: @SPackageEditorAddRequires; Name: 'SPackageEditorAddRequires'),
+    (Res: @SPackageEditorNone; Name: 'SPackageEditorNone'),
+    (Res: @SPromptPackageName; Name: 'SPromptPackageName'),
     (Res: @SQuickFix; Name: 'SQuickFix'),
     (Res: @SQuickFixUses; Name: 'SQuickFixUses'),
     (Res: @SPanelErrorCounts; Name: 'SPanelErrorCounts'),

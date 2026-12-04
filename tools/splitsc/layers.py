@@ -1,0 +1,186 @@
+r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
+
+  sc        the base: what the simplest controls (label, panel) need;
+  controls  the standard controls and the grid, with what they need beyond the base - what an application links;
+  sceditor, scextra  the rest (the code editor, the inspector, viewers ...): the IDE's, never an application's.
+
+Each package requires only the ones before it, and stays under the PE export limit (65535; the compiler rejects
+more, error 09226). The units and their uses come from the ppus of a packages build (lib\win64\studio, made by
+build-studio.ps1 -Packages); the exports each unit adds, from the packages built there (bin\*100.fpl) and the
+units' object files.
+
+  python tools\splitsc\layers.py            the plan
+  python tools\splitsc\layers.py --write    write source\sc\{sc,controls,sceditor,scextra}.dpk
+"""
+import argparse, json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+SOURCE = os.path.join(ROOT, 'source')
+LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
+BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
+PACKAGES = ['sc', 'controls', 'sceditor', 'scextra']
+LIMIT = 58000
+# what the simplest controls are, and what an application's palette holds
+BASE_ROOTS = ['SCLabels', 'SCPanel']
+CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
+                 'SCPageControl', 'SCTreeView', 'SCSpinEdit', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
+                 'SCDateTimePicker', 'SCImageBox', 'SCGrid']
+HEAD = {
+    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vclcompat): what the simplest controls
+  (label, panel) need. With controls, what an application links; sceditor and scextra are the IDE's. The units
+  are laid out by what needs them (tools\\splitsc\\layers.py): each package requires only the ones before it and
+  stays under a Windows image's 65535 exports (LUMI/FPC 09226). Every unit is named here: one left out would be
+  linked into each module that uses it. Built like ui/data: the units in one compiler run, then the packages. }""",
+    'controls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
+  sc: the controls an application's forms are made of (see sc.dpk). }""",
+    'sceditor': """{ The SC components the IDE adds (see sc.dpk), first part: never linked by an application. }""",
+    'scextra': """{ The SC components the IDE adds (see sc.dpk), second part: never linked by an application. }""",
+}
+
+
+def contained(name):
+    text = open(os.path.join(SOURCE, 'sc', name + '.dpk'), encoding='utf-8-sig').read()
+    body = re.search(r'\bcontains\b([\s\S]*?);', text).group(1)
+    return re.findall(r'([A-Za-z][\w.]*)', re.sub(r'\{[^}]*\}', '', body))
+
+
+def uses_of(path):
+    out = subprocess.run([os.path.join(BIN, 'ppudump.exe'), '-Vhim', path], capture_output=True, text=True,
+                         errors='replace').stdout
+    return [u.lower() for u in re.findall(r'^Uses unit: (\S+)', out, re.M)]
+
+
+def exported_names():
+    names = set()
+    for package in ('sc', 'controls', 'sceditor', 'scextra'):
+        image = os.path.join(ROOT, 'bin', package + '100.fpl')
+        if not os.path.exists(image):
+            continue
+        dump = subprocess.run([os.path.join(BIN, 'objdump.exe'), '-p', image], capture_output=True, text=True,
+                              errors='replace').stdout
+        table = dump[dump.index('[Ordinal/Name Pointer] Table'):]
+        names |= set(re.findall(r'^\s*\[\s*\d+\]\s+(\S+)', table, re.M))
+    return names
+
+
+def components(nodes, graph):
+    """Strongly connected components of the uses among nodes, dependencies first (Tarjan)."""
+    index, low, on, stack, result, counter = {}, {}, set(), [], [], [0]
+    for root in sorted(nodes):
+        if root in index:
+            continue
+        index[root] = low[root] = counter[0]; counter[0] += 1
+        stack.append(root); on.add(root)
+        work = [(root, iter(sorted(d for d in graph[root] if d in nodes)))]
+        while work:
+            node, it = work[-1]
+            advanced = False
+            for nxt in it:
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter[0]; counter[0] += 1
+                    stack.append(nxt); on.add(nxt)
+                    work.append((nxt, iter(sorted(d for d in graph[nxt] if d in nodes))))
+                    advanced = True
+                    break
+                elif nxt in on:
+                    low[node] = min(low[node], index[nxt])
+            if advanced:
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[node])
+            if low[node] == index[node]:
+                component = []
+                while True:
+                    unit = stack.pop(); on.discard(unit); component.append(unit)
+                    if unit == node:
+                        break
+                result.append(component)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--write', action='store_true')
+    options = parser.parse_args()
+
+    spelling = {}
+    for package in PACKAGES:
+        if os.path.exists(os.path.join(SOURCE, 'sc', package + '.dpk')):
+            for unit in contained(package):
+                spelling[unit.lower()] = unit
+    # the packages build's own, then the platform's (an RTL unit SC's package contains: comobj)
+    ppus = {}
+    for folder in [LIB] + [os.path.join(os.path.dirname(LIB), d) for d in os.listdir(os.path.dirname(LIB))]:
+        if os.path.isdir(folder):
+            for f in os.listdir(folder):
+                if f.lower().endswith('.ppu'):
+                    ppus.setdefault(f[:-4].lower(), os.path.join(folder, f))
+    missing = sorted(u for u in spelling if u not in ppus)
+    if missing:
+        sys.exit('no ppu in %s for %s (build-studio.ps1 -Packages first)' % (LIB, ', '.join(missing)))
+    units = sorted(spelling)
+    with ThreadPoolExecutor(16) as pool:
+        graph = {u: [d for d in deps if d in spelling and d != u] for u, deps in zip(units, pool.map(
+            uses_of, [ppus[u] for u in units]))}
+
+    exported = exported_names()
+
+    def exports_of(unit):
+        obj = ppus[unit][:-4] + '.o'
+        if not os.path.exists(obj):
+            return 0
+        out = subprocess.run([os.path.join(BIN, 'nm.exe'), '-g', '--defined-only', obj], capture_output=True,
+                             text=True, errors='replace').stdout
+        return sum(1 for line in out.splitlines() if line.split() and line.split()[-1] in exported)
+
+    with ThreadPoolExecutor(16) as pool:
+        size = dict(zip(units, pool.map(exports_of, units)))
+
+    def closure(roots):
+        seen, todo = set(), [r.lower() for r in roots]
+        while todo:
+            unit = todo.pop()
+            if unit not in seen:
+                seen.add(unit)
+                todo += graph[unit]
+        return seen
+
+    base = closure(BASE_ROOTS)
+    controls = closure(BASE_ROOTS + CONTROL_ROOTS) - base
+    rest = set(units) - base - controls
+    # the rest in two, dependencies first, about half each
+    half = sum(size[u] for u in rest) / 2
+    editor, extra, running = [], [], 0
+    for component in components(rest, graph):
+        target = editor if running < half else extra
+        target += component
+        running += sum(size[u] for u in component)
+    layout = {'sc': base, 'controls': controls, 'sceditor': set(editor), 'scextra': set(extra)}
+
+    owner = {u: p for p, members in layout.items() for u in members}
+    plan = {}
+    for i, package in enumerate(PACKAGES):
+        needs = sorted({owner[d] for u in layout[package] for d in graph[u]} - {package}, key=PACKAGES.index)
+        late = [n for n in needs if PACKAGES.index(n) > i]
+        exports = sum(size[u] for u in layout[package])
+        print('%-9s units %3d  exports %6d  requires %s%s' % (package, len(layout[package]), exports, needs,
+              '  (LATER: %s)' % late if late else ''))
+        if late or exports > LIMIT:
+            sys.exit('the layout does not hold')
+        plan[package] = needs
+
+    if options.write:
+        for package in PACKAGES:
+            requires = ['rtlwin', 'rtl', 'ui'] + (['dbrtl'] if package == 'sc' else []) + plan[package]
+            members = sorted((spelling[u] for u in layout[package]), key=str.lower)
+            text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
+                package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))
+            with open(os.path.join(SOURCE, 'sc', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:
+                f.write(text)
+        print('written')
+
+
+main()

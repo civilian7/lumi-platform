@@ -67,6 +67,7 @@ if ($Packages) {
     ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fu$lib", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
     @{ Name = 'sc'; File = 'source\sc\sc.dpk'; Base = '140000000' },
+    @{ Name = 'controls'; File = 'source\sc\controls.dpk'; Base = '148000000' },
     @{ Name = 'sceditor'; File = 'source\sc\sceditor.dpk'; Base = '150000000' },
     @{ Name = 'scextra'; File = 'source\sc\scextra.dpk'; Base = '158000000' },
     @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })

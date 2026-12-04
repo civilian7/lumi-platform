@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..516] of TApiMethod = (
+  Methods: array[0..539] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -313,10 +313,17 @@ const
     (Id: 'git.switch'; Schema: '{"type":"object","properties":{"branch":{"type":"string"},"create":{"type":"boolean","description":"' +
       'true: a new branch"}},"required":["branch"]}'),
     (Id: 'help.about'; Schema: ''),
+    (Id: 'help.aboutText'; Schema: ''),
+    (Id: 'help.addAboutLine'; Schema: '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'),
+    (Id: 'help.addTopic'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"},"text":{"type":"string"},"url":{"type":"s' +
+      'tring"}},"required":["keyword"]}'),
     (Id: 'help.bugReport'; Schema: ''),
     (Id: 'help.checkUpdates'; Schema: ''),
     (Id: 'help.contents'; Schema: ''),
     (Id: 'help.gettingStarted'; Schema: ''),
+    (Id: 'help.lookup'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}'),
+    (Id: 'help.removeTopic'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}'),
+    (Id: 'help.show'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}}}'),
     (Id: 'help.whatsNew'; Schema: ''),
     (Id: 'ide.build'; Schema: '{"type":"object","properties":{"command":{"type":"string","description":"build (the default) or chec' +
       'k (Syntax Check: compiled, not linked)"},"wait":{"type":"boolean","description":"false: return {\"jo' +
@@ -389,12 +396,31 @@ const
     (Id: 'module.list'; Schema: ''),
     (Id: 'module.save'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"}}}'),
+    (Id: 'options.addPage'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"fields":{"type":"ar' +
+      'ray","items":{"type":"object","properties":{"key":{"type":"string"},"title":{"type":"string"},"type"' +
+      ':{"type":"string","description":"text (the default), boolean, integer"}},"required":["key","title"]}' +
+      '}},"required":["id","fields"]}'),
+    (Id: 'options.get'; Schema: '{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}'),
+    (Id: 'options.list'; Schema: ''),
+    (Id: 'options.pages'; Schema: ''),
+    (Id: 'options.removePage'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
+    (Id: 'options.set'; Schema: '{"type":"object","properties":{"key":{"type":"string"},"value":{"type":"string","description":"its t' +
+      'ext: true/false, a number, text"}},"required":["key","value"]}'),
+    (Id: 'options.setSetting'; Schema: '{"type":"object","properties":{"section":{"type":"string"},"key":{"type":"string"},"value":{"type":"' +
+      'string"}},"required":["section","key","value"]}'),
+    (Id: 'options.setting'; Schema: '{"type":"object","properties":{"section":{"type":"string"},"key":{"type":"string"}},"required":["sec' +
+      'tion","key"]}'),
     (Id: 'package.add'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"section":{"enum":["contains","requires"]},"' +
       'name":{"type":"string","description":"contains: the unit''s file; requires: the package''s name"}},"re' +
       'quired":["name"]}'),
     (Id: 'package.info'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
     (Id: 'package.remove'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"section":{"enum":["contains","requires"]},"' +
       'name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'packages.install'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
+    (Id: 'packages.list'; Schema: ''),
+    (Id: 'packages.setEnabled'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"enabled":{"type":"boolean"}},"required":["p' +
+      'ath","enabled"]}'),
+    (Id: 'packages.uninstall'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'panel.add'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"side":{"type":"stri' +
       'ng","description":"left, right or bottom (the default)"}},"required":["id"]}'),
     (Id: 'panel.close'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
@@ -479,6 +505,8 @@ const
       'he changes shown, the file left as it was"}},"required":["kind"]}'),
     (Id: 'refactor.safeDelete'; Schema: ''),
     (Id: 'refactor.syncEdit'; Schema: ''),
+    (Id: 'repository.add'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the form (its .form or its uni' +
+      't)"},"title":{"type":"string"}},"required":["path","title"]}'),
     (Id: 'run.addBreakpoint.address'; Schema: ''),
     (Id: 'run.addBreakpoint.data'; Schema: ''),
     (Id: 'run.addBreakpoint.module'; Schema: ''),
@@ -660,10 +688,16 @@ const
     (Id: 'window.list'; Schema: ''),
     (Id: 'window.next'; Schema: ''),
     (Id: 'window.nextTab'; Schema: ''),
-    (Id: 'window.previousTab'; Schema: '')
+    (Id: 'window.previousTab'; Schema: ''),
+    (Id: 'wizard.list'; Schema: ''),
+    (Id: 'wizard.register'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"title":{"type":"string","description":"''' +
+      ''' the command''s"},"category":{"type":"string"}},"required":["command"]}'),
+    (Id: 'wizard.run'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"args":{"type":"string","description":"a JSON ' +
+      'object for its command"}},"required":["id"]}'),
+    (Id: 'wizard.unregister'; Schema: '{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}')
   );
 
-  Events: array[0..35] of string = (
+  Events: array[0..36] of string = (
     'build.finished',
     'build.progress',
     'build.starting',
@@ -686,6 +720,7 @@ const
     'module.closed',
     'module.opened',
     'module.saved',
+    'options.changed',
     'panel.itemActivated',
     'plugin.loaded',
     'plugin.providerFailed',

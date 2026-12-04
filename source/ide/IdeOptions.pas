@@ -86,6 +86,8 @@ type
     { Tools > Options > Symbol Tables: the packages' line information read too, the folders their .dbg files are in }
     LoadAllSymbols: Boolean;
     SymbolPath: string;
+    { the plugins' own settings (options.setting): a JSON object, a section each, its keys' values as text }
+    PluginSettings: string;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -234,7 +236,7 @@ begin
     'zenHideStatus', ZenHideStatus, 'zenMaximize', ZenMaximize, 'hiddenInsight', HiddenInsight, 'insightRecentFirst',
     InsightRecentFirst, 'insightRecent', InsightRecent, 'eventClearOnRun', EventClearOnRun, 'eventLength', EventLength,
     'hiddenEvents', HiddenEvents, 'stringsVisualizer', StringsVisualizer, 'loadAllSymbols', LoadAllSymbols, 'symbolPath',
-    SymbolPath]);
+    SymbolPath, 'pluginSettings', PluginSettings]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -381,6 +383,8 @@ begin
       Result.LoadAllSymbols := Doc.B['loadAllSymbols'];
     if Doc.Contains('symbolPath') then
       Result.SymbolPath := Doc.S['symbolPath'];
+    if Doc.Contains('pluginSettings') then
+      Result.PluginSettings := Doc.S['pluginSettings'];
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then

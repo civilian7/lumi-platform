@@ -1,0 +1,217 @@
+{
+  "service": "options",
+  "methods": {
+    "options.list": {
+      "description": "The IDE's options (Tools > Options), by key",
+      "result": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "options.get": {
+      "description": "An option (its own type)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      }
+    },
+    "options.set": {
+      "description": "Set an option (kept, put on the IDE)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "its text: true/false, a number, text"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      }
+    },
+    "options.setting": {
+      "description": "A plugin's setting ('' none)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "key"
+        ]
+      }
+    },
+    "options.setSetting": {
+      "description": "Set a plugin's setting (kept with the options)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "key",
+          "value"
+        ]
+      }
+    },
+    "options.addPage": {
+      "description": "Add a page to Tools > Options: a box per field, each a setting of the section named id",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "text (the default), boolean, integer"
+                }
+              },
+              "required": [
+                "key",
+                "title"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "fields"
+        ]
+      }
+    },
+    "options.removePage": {
+      "description": "Remove a page from Tools > Options",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "options.pages": {
+      "description": "Tools > Options pages, the IDE's then the plugins'",
+      "result": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "description": "tools.options {page}"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "a plugin's ('' the IDE's)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "options.changed": {
+      "data": [
+        "key",
+        "section"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IOptionsServices",
+    "property": "Options",
+    "guid": "{27B6FF51-D731-45FC-8B8E-0A4364752363}",
+    "methods": [
+      [
+        "GetOption",
+        "options.get"
+      ],
+      [
+        "SetOption",
+        "options.set"
+      ],
+      [
+        "Setting",
+        "options.setting"
+      ],
+      [
+        "SetSetting",
+        "options.setSetting"
+      ],
+      [
+        "AddPage",
+        "options.addPage"
+      ],
+      [
+        "RemovePage",
+        "options.removePage"
+      ],
+      [
+        "Pages",
+        "options.pages"
+      ],
+      [
+        "List",
+        "options.list"
+      ]
+    ]
+  }
+}

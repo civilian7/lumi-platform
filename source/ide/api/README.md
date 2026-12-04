@@ -312,10 +312,16 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `help.about` | About |  |  |
+| `help.aboutText` | Help > About's text |  |  |
+| `help.addAboutLine` | Add a line to Help > About | text: string |  |
+| `help.addTopic` | Add a help topic: F1 on its keyword shows its text (Markdown) or opens its address | keyword: string, text: string?, url: string? |  |
 | `help.bugReport` | Create Bug Report |  |  |
 | `help.checkUpdates` | Check for Updates |  |  |
 | `help.contents` | RAD Studio Help |  |  |
 | `help.gettingStarted` | Getting Started |  |  |
+| `help.lookup` | A word's help topic | keyword: string | found: boolean?, keyword: string?, text: string?, url: string? |
+| `help.removeTopic` | Remove a help topic | keyword: string |  |
+| `help.show` | Show help: a keyword's topic, or F1's (none given) | keyword: string? |  |
 | `help.whatsNew` | What's New |  |  |
 
 ## ide
@@ -404,6 +410,32 @@ Arguments: `name: type`, `?` when optional.
 | `module.closed` | path |
 | `module.opened` | path |
 | `module.saved` | path |
+
+## options
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `options.addPage` | Add a page to Tools > Options: a box per field, each a setting of the section named id | id: string, title: string?, fields: array |  |
+| `options.get` | An option (its own type) | key: string |  |
+| `options.list` | The IDE's options (Tools > Options), by key |  | options: object? |
+| `options.pages` | Tools > Options pages, the IDE's then the plugins' |  | pages: array? |
+| `options.removePage` | Remove a page from Tools > Options | id: string |  |
+| `options.set` | Set an option (kept, put on the IDE) | key: string, value: string |  |
+| `options.setSetting` | Set a plugin's setting (kept with the options) | section: string, key: string, value: string |  |
+| `options.setting` | A plugin's setting ('' none) | section: string, key: string |  |
+
+| Event | Data |
+|---|---|
+| `options.changed` | key, section |
+
+## packages
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `packages.install` | Install a design package (.fpl): its components on the palette | path: string |  |
+| `packages.list` | Design packages (installed, turned off) and plugins |  | packages: array? |
+| `packages.setEnabled` | Turn an installed design package on or off | path: string, enabled: boolean |  |
+| `packages.uninstall` | Uninstall a design package | path: string |  |
 
 ## panel
 
@@ -744,3 +776,13 @@ Arguments: `name: type`, `?` when optional.
 | `window.next` | Next Window |  |  |
 | `window.nextTab` | Next Tab |  |  |
 | `window.previousTab` | Previous Tab |  |  |
+
+## wizard
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `repository.add` | Add a form to the object repository | path: string, title: string |  |
+| `wizard.list` | New items: the IDE's, the plugins', the repository's |  | wizards: array? |
+| `wizard.register` | Add a new item wizard: a command File > New > Other runs | command: string, title: string?, category: string? |  |
+| `wizard.run` | Run a new item wizard (its id from wizard.list) | id: string, args: string? |  |
+| `wizard.unregister` | Remove a new item wizard | command: string |  |

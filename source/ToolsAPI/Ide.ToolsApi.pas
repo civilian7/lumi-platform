@@ -258,6 +258,22 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  IHelpServices = interface
+    ['{4BF93AA2-43B9-4D3C-BF08-BF61BD5D3BF6}']
+    { help.addTopic: Add a help topic: F1 on its keyword shows its text (Markdown) or opens its address }
+    procedure AddTopic(const AKeyword, AText, AUrl: WideString); safecall;
+    { help.removeTopic: Remove a help topic }
+    procedure RemoveTopic(const AKeyword: WideString); safecall;
+    { help.lookup: A word's help topic }
+    function Lookup(const AKeyword: WideString): WideString; safecall;
+    { help.show: Show help: a keyword's topic, or F1's (none given) }
+    procedure Show(const AKeyword: WideString); safecall;
+    { help.addAboutLine: Add a line to Help > About }
+    procedure AddAboutLine(const AText: WideString); safecall;
+    { help.aboutText: Help > About's text }
+    procedure AboutText; safecall;
+  end;
+
   ICodeInsightServices = interface
     ['{AA095868-E923-44F2-9C09-2838C0091FFB}']
     { insight.complete: Completions at a place (the caret moves there) }
@@ -343,6 +359,38 @@ type
     function Save(const APath: WideString): WideString; safecall;
     { module.close: Close a file }
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+  end;
+
+  IOptionsServices = interface
+    ['{27B6FF51-D731-45FC-8B8E-0A4364752363}']
+    { options.get: An option (its own type) }
+    procedure GetOption(const AKey: WideString); safecall;
+    { options.set: Set an option (kept, put on the IDE) }
+    procedure SetOption(const AKey, AValue: WideString); safecall;
+    { options.setting: A plugin's setting ('' none) }
+    procedure Setting(const ASection, AKey: WideString); safecall;
+    { options.setSetting: Set a plugin's setting (kept with the options) }
+    procedure SetSetting(const ASection, AKey, AValue: WideString); safecall;
+    { options.addPage: Add a page to Tools > Options: a box per field, each a setting of the section named id }
+    procedure AddPage(const AId, ATitle, AFields: WideString); safecall;
+    { options.removePage: Remove a page from Tools > Options }
+    procedure RemovePage(const AId: WideString); safecall;
+    { options.pages: Tools > Options pages, the IDE's then the plugins' }
+    function Pages: WideString; safecall;
+    { options.list: The IDE's options (Tools > Options), by key }
+    function List: WideString; safecall;
+  end;
+
+  IPackageServices = interface
+    ['{8E2F6791-A87A-462F-BAD6-083962A42BAB}']
+    { packages.list: Design packages (installed, turned off) and plugins }
+    function List: WideString; safecall;
+    { packages.install: Install a design package (.fpl): its components on the palette }
+    procedure Install(const APath: WideString); safecall;
+    { packages.setEnabled: Turn an installed design package on or off }
+    procedure SetEnabled(const APath: WideString; AEnabled: WordBool); safecall;
+    { packages.uninstall: Uninstall a design package }
+    procedure Uninstall(const APath: WideString); safecall;
   end;
 
   IDockServices = interface
@@ -448,6 +496,20 @@ type
     function Buttons: WideString; safecall;
   end;
 
+  IWizardServices = interface
+    ['{D600D82B-329F-44C6-9296-381DABEB95F8}']
+    { wizard.register: Add a new item wizard: a command File > New > Other runs }
+    procedure Register(const ACommand, ATitle, ACategory: WideString); safecall;
+    { wizard.unregister: Remove a new item wizard }
+    procedure Unregister(const ACommand: WideString); safecall;
+    { wizard.list: New items: the IDE's, the plugins', the repository's }
+    function List: WideString; safecall;
+    { wizard.run: Run a new item wizard (its id from wizard.list) }
+    procedure Run(const AId, AArgs: WideString); safecall;
+    { repository.add: Add a form to the object repository }
+    procedure AddToRepository(const APath, ATitle: WideString); safecall;
+  end;
+
   IIdeServices = interface
     ['{E4B0C7D2-91A8-4F63-B5E2-3D7A6C1F8B94}']
     { IdeApiVersion }
@@ -468,12 +530,15 @@ type
     function Editor: IEditorServices; safecall;
     function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function Help: IHelpServices; safecall;
     function CodeInsight: ICodeInsightServices; safecall;
     function Keyboard: IKeyboardServices; safecall;
     function Languages: ILanguageServices; safecall;
     function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
+    function Options: IOptionsServices; safecall;
+    function Packages: IPackageServices; safecall;
     function Panels: IDockServices; safecall;
     function Plugins: IPluginServices; safecall;
     function Project: IProjectServices; safecall;
@@ -483,6 +548,7 @@ type
     function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
     function ToolBars: IToolBarServices; safecall;
+    function Wizards: IWizardServices; safecall;
   end;
 
   TIdePluginApiVersion = function: Integer; stdcall;

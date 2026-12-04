@@ -1,0 +1,131 @@
+{
+  "service": "wizard",
+  "methods": {
+    "wizard.register": {
+      "description": "Add a new item wizard: a command File > New > Other runs",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "'' the command's"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    "wizard.unregister": {
+      "description": "Remove a new item wizard",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    "wizard.list": {
+      "description": "New items: the IDE's, the plugins', the repository's",
+      "result": {
+        "type": "object",
+        "properties": {
+          "wizards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "a command, or repository:<item>"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "description": "ide, plugin (or its own), repository"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "wizard.run": {
+      "description": "Run a new item wizard (its id from wizard.list)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string",
+            "description": "a JSON object for its command"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "repository.add": {
+      "description": "Add a form to the object repository",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the form (its .form or its unit)"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IWizardServices",
+    "property": "Wizards",
+    "guid": "{D600D82B-329F-44C6-9296-381DABEB95F8}",
+    "methods": [
+      [
+        "Register",
+        "wizard.register"
+      ],
+      [
+        "Unregister",
+        "wizard.unregister"
+      ],
+      [
+        "List",
+        "wizard.list"
+      ],
+      [
+        "Run",
+        "wizard.run"
+      ],
+      [
+        "AddToRepository",
+        "repository.add"
+      ]
+    ]
+  }
+}

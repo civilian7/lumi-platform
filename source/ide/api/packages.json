@@ -1,0 +1,103 @@
+{
+  "service": "packages",
+  "methods": {
+    "packages.list": {
+      "description": "Design packages (installed, turned off) and plugins",
+      "result": {
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "package, plugin"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "packages.install": {
+      "description": "Install a design package (.fpl): its components on the palette",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "packages.setEnabled": {
+      "description": "Turn an installed design package on or off",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "enabled"
+        ]
+      }
+    },
+    "packages.uninstall": {
+      "description": "Uninstall a design package",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IPackageServices",
+    "property": "Packages",
+    "guid": "{8E2F6791-A87A-462F-BAD6-083962A42BAB}",
+    "methods": [
+      [
+        "List",
+        "packages.list"
+      ],
+      [
+        "Install",
+        "packages.install"
+      ],
+      [
+        "SetEnabled",
+        "packages.setEnabled"
+      ],
+      [
+        "Uninstall",
+        "packages.uninstall"
+      ]
+    ]
+  }
+}

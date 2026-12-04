@@ -18,6 +18,130 @@
     },
     "help.whatsNew": {
       "description": "What's New"
+    },
+    "help.addTopic": {
+      "description": "Add a help topic: F1 on its keyword shows its text (Markdown) or opens its address",
+      "args": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword"
+        ]
+      }
+    },
+    "help.removeTopic": {
+      "description": "Remove a help topic",
+      "args": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword"
+        ]
+      }
+    },
+    "help.lookup": {
+      "description": "A word's help topic",
+      "args": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "help.show": {
+      "description": "Show help: a keyword's topic, or F1's (none given)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "help.addAboutLine": {
+      "description": "Add a line to Help > About",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    "help.aboutText": {
+      "description": "Help > About's text"
     }
+  },
+  "interface": {
+    "name": "IHelpServices",
+    "property": "Help",
+    "guid": "{4BF93AA2-43B9-4D3C-BF08-BF61BD5D3BF6}",
+    "methods": [
+      [
+        "AddTopic",
+        "help.addTopic"
+      ],
+      [
+        "RemoveTopic",
+        "help.removeTopic"
+      ],
+      [
+        "Lookup",
+        "help.lookup"
+      ],
+      [
+        "Show",
+        "help.show"
+      ],
+      [
+        "AddAboutLine",
+        "help.addAboutLine"
+      ],
+      [
+        "AboutText",
+        "help.aboutText"
+      ]
+    ]
   }
 }

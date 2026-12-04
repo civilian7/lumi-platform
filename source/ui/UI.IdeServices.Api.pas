@@ -112,6 +112,15 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  THelpServices = class(TInterfacedObject, IHelpServices)
+    procedure AddTopic(const AKeyword, AText, AUrl: WideString); safecall;
+    procedure RemoveTopic(const AKeyword: WideString); safecall;
+    function Lookup(const AKeyword: WideString): WideString; safecall;
+    procedure Show(const AKeyword: WideString); safecall;
+    procedure AddAboutLine(const AText: WideString); safecall;
+    procedure AboutText; safecall;
+  end;
+
   TCodeInsightServices = class(TInterfacedObject, ICodeInsightServices)
     function Complete(const APath: WideString; ALine, AColumn, ALimit: Integer): WideString; safecall;
     function Hover(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
@@ -160,6 +169,24 @@ type
     function List: WideString; safecall;
     function Save(const APath: WideString): WideString; safecall;
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+  end;
+
+  TOptionsServices = class(TInterfacedObject, IOptionsServices)
+    procedure GetOption(const AKey: WideString); safecall;
+    procedure SetOption(const AKey, AValue: WideString); safecall;
+    procedure Setting(const ASection, AKey: WideString); safecall;
+    procedure SetSetting(const ASection, AKey, AValue: WideString); safecall;
+    procedure AddPage(const AId, ATitle, AFields: WideString); safecall;
+    procedure RemovePage(const AId: WideString); safecall;
+    function Pages: WideString; safecall;
+    function List: WideString; safecall;
+  end;
+
+  TPackageServices = class(TInterfacedObject, IPackageServices)
+    function List: WideString; safecall;
+    procedure Install(const APath: WideString); safecall;
+    procedure SetEnabled(const APath: WideString; AEnabled: WordBool); safecall;
+    procedure Uninstall(const APath: WideString); safecall;
   end;
 
   TDockServices = class(TInterfacedObject, IDockServices)
@@ -224,6 +251,14 @@ type
     function Buttons: WideString; safecall;
   end;
 
+  TWizardServices = class(TInterfacedObject, IWizardServices)
+    procedure Register(const ACommand, ATitle, ACategory: WideString); safecall;
+    procedure Unregister(const ACommand: WideString); safecall;
+    function List: WideString; safecall;
+    procedure Run(const AId, AArgs: WideString); safecall;
+    procedure AddToRepository(const APath, ATitle: WideString); safecall;
+  end;
+
   TIdeServicesRoot = class(TInterfacedObject, IIdeServices)
     FActions: IActionServices;
     FDebugger: IDebuggerServices;
@@ -232,12 +267,15 @@ type
     FEditor: IEditorServices;
     FDesign: IDesignServices;
     FVersionControl: IVersionControlServices;
+    FHelp: IHelpServices;
     FCodeInsight: ICodeInsightServices;
     FKeyboard: IKeyboardServices;
     FLanguages: ILanguageServices;
     FMenus: IMenuServices;
     FMessages: IMessageServices;
     FModules: IModuleServices;
+    FOptions: IOptionsServices;
+    FPackages: IPackageServices;
     FPanels: IDockServices;
     FPlugins: IPluginServices;
     FProject: IProjectServices;
@@ -247,6 +285,7 @@ type
     FStatus: IStatusServices;
     FTests: ITestServices;
     FToolBars: IToolBarServices;
+    FWizards: IWizardServices;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
@@ -262,12 +301,15 @@ type
     function Editor: IEditorServices; safecall;
     function Design: IDesignServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function Help: IHelpServices; safecall;
     function CodeInsight: ICodeInsightServices; safecall;
     function Keyboard: IKeyboardServices; safecall;
     function Languages: ILanguageServices; safecall;
     function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
+    function Options: IOptionsServices; safecall;
+    function Packages: IPackageServices; safecall;
     function Panels: IDockServices; safecall;
     function Plugins: IPluginServices; safecall;
     function Project: IProjectServices; safecall;
@@ -277,6 +319,7 @@ type
     function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
     function ToolBars: IToolBarServices; safecall;
+    function Wizards: IWizardServices; safecall;
   end;
 
 { a command's JSON answer read as a value (a string unquoted) or one of its properties }
@@ -1271,6 +1314,83 @@ begin
   end;
 end;
 
+procedure THelpServices.AddTopic(const AKeyword, AText, AUrl: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['keyword'] := string(AKeyword);
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    if AUrl <> '' then
+      Args.S['url'] := string(AUrl);
+    Answer := ExecuteCommand('help.addTopic', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure THelpServices.RemoveTopic(const AKeyword: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['keyword'] := string(AKeyword);
+    Answer := ExecuteCommand('help.removeTopic', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function THelpServices.Lookup(const AKeyword: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['keyword'] := string(AKeyword);
+    Answer := ExecuteCommand('help.lookup', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure THelpServices.Show(const AKeyword: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AKeyword <> '' then
+      Args.S['keyword'] := string(AKeyword);
+    Answer := ExecuteCommand('help.show', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure THelpServices.AddAboutLine(const AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('help.addAboutLine', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure THelpServices.AboutText;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('help.aboutText', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TCodeInsightServices.Complete(const APath: WideString; ALine, AColumn, ALimit: Integer): WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1744,6 +1864,158 @@ begin
   end;
 end;
 
+procedure TOptionsServices.GetOption(const AKey: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['key'] := string(AKey);
+    Answer := ExecuteCommand('options.get', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.SetOption(const AKey, AValue: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['key'] := string(AKey);
+    Args.S['value'] := string(AValue);
+    Answer := ExecuteCommand('options.set', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.Setting(const ASection, AKey: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['section'] := string(ASection);
+    Args.S['key'] := string(AKey);
+    Answer := ExecuteCommand('options.setting', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.SetSetting(const ASection, AKey, AValue: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['section'] := string(ASection);
+    Args.S['key'] := string(AKey);
+    Args.S['value'] := string(AValue);
+    Answer := ExecuteCommand('options.setSetting', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.AddPage(const AId, ATitle, AFields: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    if ATitle <> '' then
+      Args.S['title'] := string(ATitle);
+    Args.S['fields'] := string(AFields);
+    Answer := ExecuteCommand('options.addPage', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TOptionsServices.RemovePage(const AId: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    Answer := ExecuteCommand('options.removePage', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TOptionsServices.Pages: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('options.pages', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TOptionsServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('options.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TPackageServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('packages.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TPackageServices.Install(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('packages.install', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPackageServices.SetEnabled(const APath: WideString; AEnabled: WordBool);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.B['enabled'] := AEnabled;
+    Answer := ExecuteCommand('packages.setEnabled', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPackageServices.Uninstall(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('packages.uninstall', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 procedure TDockServices.Add(const AId, ATitle, ASide: WideString);
 begin
   var Args := TJsonObject.Create;
@@ -2209,6 +2481,73 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TWizardServices.Register(const ACommand, ATitle, ACategory: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    if ATitle <> '' then
+      Args.S['title'] := string(ATitle);
+    if ACategory <> '' then
+      Args.S['category'] := string(ACategory);
+    Answer := ExecuteCommand('wizard.register', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TWizardServices.Unregister(const ACommand: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Answer := ExecuteCommand('wizard.unregister', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TWizardServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('wizard.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TWizardServices.Run(const AId, AArgs: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    if AArgs <> '' then
+      Args.S['args'] := string(AArgs);
+    Answer := ExecuteCommand('wizard.run', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TWizardServices.AddToRepository(const APath, ATitle: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.S['title'] := string(ATitle);
+    Answer := ExecuteCommand('repository.add', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TIdeServicesRoot.Actions: IActionServices;
 begin
   Result := FActions;
@@ -2244,6 +2583,11 @@ begin
   Result := FVersionControl;
 end;
 
+function TIdeServicesRoot.Help: IHelpServices;
+begin
+  Result := FHelp;
+end;
+
 function TIdeServicesRoot.CodeInsight: ICodeInsightServices;
 begin
   Result := FCodeInsight;
@@ -2272,6 +2616,16 @@ end;
 function TIdeServicesRoot.Modules: IModuleServices;
 begin
   Result := FModules;
+end;
+
+function TIdeServicesRoot.Options: IOptionsServices;
+begin
+  Result := FOptions;
+end;
+
+function TIdeServicesRoot.Packages: IPackageServices;
+begin
+  Result := FPackages;
 end;
 
 function TIdeServicesRoot.Panels: IDockServices;
@@ -2317,6 +2671,11 @@ end;
 function TIdeServicesRoot.ToolBars: IToolBarServices;
 begin
   Result := FToolBars;
+end;
+
+function TIdeServicesRoot.Wizards: IWizardServices;
+begin
+  Result := FWizards;
 end;
 
 function TIdeServicesRoot.Version: Integer;
@@ -2369,12 +2728,15 @@ begin
   Root.FEditor := TEditorServices.Create;
   Root.FDesign := TDesignServices.Create;
   Root.FVersionControl := TVersionControlServices.Create;
+  Root.FHelp := THelpServices.Create;
   Root.FCodeInsight := TCodeInsightServices.Create;
   Root.FKeyboard := TKeyboardServices.Create;
   Root.FLanguages := TLanguageServices.Create;
   Root.FMenus := TMenuServices.Create;
   Root.FMessages := TMessageServices.Create;
   Root.FModules := TModuleServices.Create;
+  Root.FOptions := TOptionsServices.Create;
+  Root.FPackages := TPackageServices.Create;
   Root.FPanels := TDockServices.Create;
   Root.FPlugins := TPluginServices.Create;
   Root.FProject := TProjectServices.Create;
@@ -2384,6 +2746,7 @@ begin
   Root.FStatus := TStatusServices.Create;
   Root.FTests := TTestServices.Create;
   Root.FToolBars := TToolBarServices.Create;
+  Root.FWizards := TWizardServices.Create;
   Result := Root;
 end;
 

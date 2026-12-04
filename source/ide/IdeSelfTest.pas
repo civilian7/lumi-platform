@@ -1840,6 +1840,43 @@ begin
     Shell.Options := KeptInsight;
     Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.Settings.OptionsPageTitles) = 23),
       BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
+    { a plugin's page in Tools > Options (options.addPage): its node after the IDE's, a box per field, the value typed
+      kept as its setting on OK }
+    ExecuteCommand('options.addPage', '{"id":"selfTest","title":"Self Test","fields":[{"key":"name","title":"Name"},' +
+      '{"key":"on","title":"On","type":"boolean"}]}');
+    var PluginPageSeen := '';
+    UI.Forms.Queue(procedure
+      begin
+        for var ComponentIndex := Shell.ComponentCount - 1 downto 0 do
+          if (Shell.Components[ComponentIndex] is Vcl.Forms.TForm) and
+            Vcl.Forms.TForm(Shell.Components[ComponentIndex]).Modal then
+          begin
+            var Window := Vcl.Forms.TForm(Shell.Components[ComponentIndex]);
+            for var ControlIndex := 0 to Window.ControlCount - 1 do
+            begin
+              var Control := Window.Controls[ControlIndex];
+              if Control is TTreeView then
+              begin
+                var Nodes := TTreeView(Control).RootNodes;
+                PluginPageSeen := PluginPageSeen + IntToStr(Nodes.Count) + ':' + TTreeNode(Nodes[Nodes.Count - 1]).Text + ' ';
+              end;
+              { the page shown: the plugin's, its text box given a value }
+              if (Control is Vcl.Controls.TWinControl) and Control.Visible and not (Control is TTreeView) then
+                for var Inner := 0 to Vcl.Controls.TWinControl(Control).ControlCount - 1 do
+                  if Vcl.Controls.TWinControl(Control).Controls[Inner] is TSCEdit then
+                  begin
+                    TSCEdit(Vcl.Controls.TWinControl(Control).Controls[Inner]).Text := 'typed';
+                    PluginPageSeen := PluginPageSeen + 'edit ';
+                  end;
+            end;
+            Window.ModalResult := mrOk;
+          end;
+      end);
+    ExecuteCommand('ide.optionsPage', '{"page":23}');
+    var PluginSettingKept := Shell.Settings.PluginSetting('selfTest', 'name');
+    ExecuteCommand('options.removePage', '{"id":"selfTest"}');
+    Check('options: a plugin''s page', (PluginPageSeen = '24:Self Test edit ') and (PluginSettingKept = 'typed'),
+      PluginPageSeen + '| ' + PluginSettingKept);
     { Options > Event Log: a kind left out not logged, the length kept; Symbol Tables: lumidbg's environment }
     var KeptDebugOptions := Shell.Options;
     var KeptEvents := Shell.Debugging.EventLog.Items.Count;

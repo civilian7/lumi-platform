@@ -52,14 +52,27 @@ type
     { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
     procedure OptionsDialog(APage: Integer = 0);
     procedure ProjectOptionsDialog;
+    { a plugin's setting (its section, a key): '' when it has none }
+    function PluginSetting(const ASection, AKey: string): string;
+    procedure SetPluginSetting(const ASection, AKey, AValue: string);
   end;
+
+  { a page a plugin adds to Tools > Options (options.addPage): its fields, each a setting of the section named by
+    the page's id; Fields: a JSON array of key, title, type (text, boolean, integer) }
+  TPluginOptionPage = record
+    Id, Title, Fields: string;
+  end;
+
+var
+  { the plugins' pages, after the IDE's own in the dialog's tree }
+  PluginOptionPages: TArray<TPluginOptionPage>;
 
 implementation
 
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.RegExpr, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices,
-  UI.Clipboard, SCTabStyleRenderer, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCLang, SCTheme, SCTreeView, SCMemo,
+  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCLang, SCTheme, SCTreeView, SCMemo,
   SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, TextEditor.SCFindDialog, SCBase, SCDock.Types,
   SCInspector.Rtti, TextEditor.KeyCommands, SCDirect2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
   SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
@@ -627,6 +640,70 @@ begin
       Page.Align := alClient;
       Page.Visible := Index = 0;
       Holder.Pages := Holder.Pages + [Page];
+    end;
+    { the plugins' pages: a label and a box per field, written back on OK }
+    var PluginBoxes: TArray<TControl> := nil;
+    var PluginKeys: TArray<string> := nil;
+    for var PluginPage in PluginOptionPages do
+    begin
+      var Node := TTreeNode(Holder.Tree.RootNodes.Add);
+      Node.Text := PluginPage.Title;
+      Node.Hint := IntToStr(Length(Holder.Pages));
+      var Page := TSCPanel.Create(Dialog);
+      Page.Parent := Dialog;
+      Page.Align := alClient;
+      Page.Visible := False;
+      Holder.Pages := Holder.Pages + [Page];
+      var Fields := ParseJsonObject('{"a":' + PluginPage.Fields + '}');
+      if Fields = nil then
+        Continue;
+      try
+        var Top := 16;
+        for var Index := 0 to Fields.A['a'].Count - 1 do
+        begin
+          var Field := Fields.A['a'].O[Index];
+          var Value := PluginSetting(PluginPage.Id, Field.S['key']);
+          var Box: TControl;
+          if Field.S['type'] = 'boolean' then
+          begin
+            var Check := TSCCheckBox.Create(Dialog);
+            Check.Caption := Field.S['title'];
+            Check.Checked := SameText(Value, 'true');
+            Box := Check;
+            Box.SetBounds(16, Top, 400, 24);
+          end
+          else
+          begin
+            var Caption := TSCLabel.Create(Dialog);
+            Caption.Parent := Page;
+            Caption.Caption := Field.S['title'];
+            Caption.SetBounds(16, Top, 400, 20);
+            Inc(Top, 22);
+            if Field.S['type'] = 'integer' then
+            begin
+              var Spin := TSpinEdit.Create(Dialog);
+              Spin.Min := -MaxInt;
+              Spin.Max := MaxInt;
+              Spin.Value := StrToIntDef(Value, 0);
+              Box := Spin;
+              Box.SetBounds(16, Top, 120, 28);
+            end
+            else
+            begin
+              var Edit := TSCEdit.Create(Dialog);
+              Edit.Text := Value;
+              Box := Edit;
+              Box.SetBounds(16, Top, 400, 28);
+            end;
+          end;
+          Box.Parent := Page;
+          Inc(Top, 36);
+          PluginBoxes := PluginBoxes + [Box];
+          PluginKeys := PluginKeys + [PluginPage.Id + #9 + Field.S['key']];
+        end;
+      finally
+        Fields.Free;
+      end;
     end;
     { Form Designer: the grid and the snap lines }
     var GridLabel := TSCLabel.Create(Dialog);
@@ -1252,6 +1329,18 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
+    for var Index := 0 to High(PluginBoxes) do
+    begin
+      var Value := '';
+      if PluginBoxes[Index] is TSCCheckBox then
+        Value := if TSCCheckBox(PluginBoxes[Index]).Checked then 'true' else 'false'
+      else if PluginBoxes[Index] is TSpinEdit then
+        Value := IntToStr(Round(TSpinEdit(PluginBoxes[Index]).Value))
+      else
+        Value := TSCEdit(PluginBoxes[Index]).Text;
+      var Key := PluginKeys[Index].Split([#9]);
+      SetPluginSetting(Key[0], Key[1], Value);
+    end;
     SaveOptions;
     ApplyOptions;
     if (Language.ItemIndex = 1) <> (CurrentLangCode = 'en') then
@@ -1483,6 +1572,34 @@ begin
     end;
   { the menus show the keys }
   Shell.BuildMenu;
+end;
+
+function TIdeSettings.PluginSetting(const ASection, AKey: string): string;
+begin
+  Result := '';
+  var Doc := ParseJsonObject(if Shell.Options.PluginSettings <> '' then Shell.Options.PluginSettings else '{}');
+  if Doc = nil then
+    Exit;
+  try
+    if (Doc.Types[ASection] = jdtObject) and Doc.O[ASection].Contains(AKey) then
+      Result := Doc.O[ASection].S[AKey];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeSettings.SetPluginSetting(const ASection, AKey, AValue: string);
+begin
+  var Doc := ParseJsonObject(if Shell.Options.PluginSettings <> '' then Shell.Options.PluginSettings else '{}');
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    Doc.O[ASection].S[AKey] := AValue;
+    Shell.Options.PluginSettings := Doc.ToJSON(True);
+  finally
+    Doc.Free;
+  end;
+  SaveOptions;
 end;
 
 function TIdeSettings.OptionsPageTitles: TArray<string>;

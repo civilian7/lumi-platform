@@ -35,13 +35,30 @@ type
     function CreateBugReport: string;
     function BugReportText: string;
     function AboutText: string;
+    { F1 on a word a plugin gave a topic for (help.addTopic): its text in the help panel, or its address opened;
+      False when there is none }
+    function ShowTopic(const AWord: string): Boolean;
   end;
+
+  { a plugin's help (help.addTopic): a keyword, its text (Markdown) or an address }
+  THelpTopic = record
+    Keyword, Text, Url: string;
+  end;
+
+var
+  HelpTopics: TArray<THelpTopic>;
+  { lines the plugins add to Help > About (help.addAboutLine) }
+  AboutLines: TArray<string>;
+
+{ the topic for a word ('' Keyword: none) }
+function HelpTopicFor(const AWord: string): THelpTopic;
 
 implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, UI.Clipboard, SCMemo, SCButtons, SCLang, IdeShell, IdeSplash, IdeStrings, IdeMenus;
+  System.IOUtils, System.UITypes, Win32.UI.Shell, UI.Clipboard, UI.IdeServices, SCMemo, SCButtons, SCLang, IdeShell,
+  IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -88,6 +105,11 @@ begin
   for var Installed in Shell.InstalledPackages do
     if Installed.Handle <> 0 then
       Lines := Lines + ['  ' + Installed.FileName];
+  { the plugins, and what they add }
+  for var Plugin in LoadedIdePlugins do
+    Lines := Lines + ['  ' + Plugin.FileName];
+  if Length(AboutLines) > 0 then
+    Lines := Lines + [''] + AboutLines;
   Result := string.Join(sLineBreak, Lines);
 end;
 
@@ -183,10 +205,42 @@ begin
   end;
 end;
 
+function HelpTopicFor(const AWord: string): THelpTopic;
+begin
+  Result := Default(THelpTopic);
+  for var Topic in HelpTopics do
+    if (AWord <> '') and SameText(Topic.Keyword, AWord) then
+      Result := Topic;
+end;
+
+function TIdeHelp.ShowTopic(const AWord: string): Boolean;
+begin
+  var Topic := HelpTopicFor(AWord);
+  if Topic.Keyword = '' then
+    Exit(False);
+  if Topic.Text <> '' then
+  begin
+    Shell.ShowBottomPanel('help');
+    if HelpView = nil then
+    begin
+      HelpView := TMarkdownViewer.Create(HelpHost);
+      HelpView.Parent := HelpHost;
+      HelpView.Align := alClient;
+    end;
+    HelpView.Markdown := Topic.Text;
+  end
+  else
+    ShellExecuteW(0, 'open', PWideChar(UnicodeString(Topic.Url)), nil, nil, SW_SHOWNORMAL);
+  Result := True;
+end;
+
 function TIdeHelp.ShowHelp: Boolean;
 begin
   Result := False;
   var Editor := Shell.ActiveEditor;
+  { a plugin's topic for the word first (Delphi's help keywords) }
+  if Assigned(Editor) and ShowTopic(Editor.WordAtCursor) then
+    Exit(True);
   if Assigned(Editor) then
   begin
     var Tip := Shell.CodeInsight.DeclarationTip(Editor, Editor.TextPosition);

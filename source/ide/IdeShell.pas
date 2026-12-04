@@ -2934,7 +2934,13 @@ begin
       var Titles: TArray<string> := nil;
       for var Id in Ids do
         Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
-      { the object repository's items after the IDE's own }
+      { the plugins' wizards (wizard.register), then the object repository's items }
+      for var Wizard in PluginWizards do
+        if Assigned(FindCommand(Wizard.Command)) then
+        begin
+          Ids := Ids + [Wizard.Command];
+          Titles := Titles + [Wizard.Title];
+        end;
       var Items := RepositoryItems;
       Titles := Titles + Items;
       var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);

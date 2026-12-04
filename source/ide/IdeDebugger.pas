@@ -159,7 +159,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, System.RegExpr, Win32.System.Threading, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
+  System.UITypes, System.RegExpr, Win32.System.Threading, UI.Events, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
   SCInputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -495,6 +495,7 @@ begin
       MarkCurrentThread(Event.I['thread'])
     else if Kind = 'stopped' then
     begin
+      PublishEvent('debug.paused', Event.ToJSON(True));
       DebugFrame := 0;
       if Event.Contains('thread') then
         MarkCurrentThread(Event.I['thread']);
@@ -682,6 +683,7 @@ begin
     end
     else if Kind = 'exited' then
     begin
+      PublishEvent('debug.ended', Event.ToJSON(True));
       DebugPaused := False;
       ExecutionFile := '';
       CallStack.Items.Clear;

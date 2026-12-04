@@ -15,6 +15,13 @@ unit UI.CommandServer;
   Methods:
     ide/commands                       -> the commands (UI.Commands.CommandsJson)
     ide/call {command, args}           -> what the command gives
+    ide/events {since, events, timeout} -> the events (UI.Events) after the number since that match the
+                                          patterns events ('module.*,build.finished'; all when none), waiting
+                                          up to timeout ms (at most 30000) for one: any transport, HTTP's way
+    ide/subscribe {events}             -> pipe and standard I/O: the matching events come on the same
+                                          connection as notifications {"method":"ide/event","params":{seq,
+                                          name, data}}; again: the patterns replaced
+    ide/unsubscribe                    -> no more of them
 
   and MCP's (the Model Context Protocol - an agent such as the claude CLI
   through `lumi mcp`): initialize, ping, tools/list, tools/call. The tools:
@@ -58,7 +65,8 @@ function CommandInstanceFile(const AKind: string): string;
 implementation
 
 uses
-  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands;
+  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands,
+  UI.Events, System.Math;
 
 type
   { a request's params not as the method wants them (-32602) }
@@ -77,6 +85,39 @@ function CreateNamedPipeW(lpName: PWideChar; dwOpenMode, dwPipeMode, nMaxInstanc
   nInBufferSize, nDefaultTimeOut: DWORD; lpSecurityAttributes: Pointer): THandle; stdcall; external 'kernel32.dll';
 function ConnectNamedPipe(hNamedPipe: THandle; lpOverlapped: Pointer): BOOL; stdcall; external 'kernel32.dll';
 function DisconnectNamedPipe(hNamedPipe: THandle): BOOL; stdcall; external 'kernel32.dll';
+function PeekNamedPipe(hNamedPipe: THandle; lpBuffer: Pointer; nBufferSize: DWORD; lpBytesRead, lpTotalBytesAvail,
+  lpBytesLeftThisMessage: PDWORD): BOOL; stdcall; external 'kernel32.dll';
+
+type
+  { a line connection (pipe, standard I/O): its answers and, once subscribed, its events - all written by the
+    connection's own thread (a handle opened without overlapping lets one call at a time: a write from another
+    thread would wait for the read). A listener (on the publishing thread, the UI's) only queues and wakes it.
+    Counted references: the listener's closure holds one, so a late event never reaches a freed connection. }
+  ILineConnection = interface
+    procedure Subscribe(const APatterns: string);
+    procedure Unsubscribe;
+  end;
+
+  TLineConnection = class(TInterfacedObject, ILineConnection)
+  public
+    Output: THandle;
+    Guard: TObject;
+    ListenerId: Integer;
+    Pending: TArray<string>;
+    Wake: HANDLE;
+    constructor Create(AOutput: THandle);
+    destructor Destroy; override;
+    function WriteLine(const AText: string): Boolean;
+    { the queued events written: False when the other end is gone }
+    function FlushPending: Boolean;
+    procedure Queue(const AText: string);
+    procedure Subscribe(const APatterns: string);
+    procedure Unsubscribe;
+  end;
+
+threadvar
+  { the connection the request came on (nil: HTTP) }
+  GConnection: TLineConnection;
 
 var
   GPipeName, GInstanceFile: string;
@@ -307,6 +348,22 @@ begin
   end;
 end;
 
+{ params.events: an array of patterns or one comma separated string; '' all }
+function PatternsOf(AParams: TJsonObject): string;
+begin
+  Result := '';
+  if not AParams.Contains('events') then
+    Exit;
+  if AParams.Types['events'] = jdtArray then
+  begin
+    var Items := AParams.A['events'];
+    for var Index := 0 to Items.Count - 1 do
+      Result := Result + (if Result = '' then '' else ',') + Items.S[Index];
+  end
+  else
+    Result := AParams.S['events'];
+end;
+
 function HandleCommandRequest(const ARequest: string): string;
 begin
   var Request := ParseJsonObject(ARequest);
@@ -326,6 +383,37 @@ begin
   try
     if (Method = 'initialize') or (Method = 'ping') or (Method = 'tools/list') or (Method = 'tools/call') then
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, McpRequest(Method, Request)])
+    else if Method = 'ide/events' then
+    begin
+      var Since: Int64 := 0;
+      var Patterns := '';
+      var Timeout := 0;
+      if Request.Contains('params') and (Request.Types['params'] = jdtObject) then
+      begin
+        var Params := Request.O['params'];
+        if Params.Contains('since') then
+          Since := Params.L['since'];
+        Patterns := PatternsOf(Params);
+        if Params.Contains('timeout') then
+          Timeout := EnsureRange(Params.I['timeout'], 0, 30000);
+      end;
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, EventsSince(Since, Patterns, Timeout)]);
+    end
+    else if (Method = 'ide/subscribe') or (Method = 'ide/unsubscribe') then
+    begin
+      if GConnection = nil then
+        Exit(ErrorResponse(Id, -32601, Method + ' needs a pipe or standard I/O connection (HTTP: ide/events)'));
+      if Method = 'ide/subscribe' then
+      begin
+        var Patterns := '*';
+        if Request.Contains('params') and (Request.Types['params'] = jdtObject) then
+          Patterns := PatternsOf(Request.O['params']);
+        GConnection.Subscribe(if Patterns = '' then '*' else Patterns);
+      end
+      else
+        GConnection.Unsubscribe;
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":{"last":%d}}', [Id, LastEventSeq]);
+    end
     else if Method = 'ide/commands' then
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, CommandsOnUi])
     else if Method = 'ide/call' then
@@ -358,12 +446,97 @@ end;
 
 { ---- a line protocol over a handle: read a line, answer a line ---- }
 
+constructor TLineConnection.Create(AOutput: THandle);
+begin
+  inherited Create;
+  Output := AOutput;
+  Guard := TObject.Create;
+  Wake := CreateEventW(nil, False, False, nil);
+end;
+
+destructor TLineConnection.Destroy;
+begin
+  CloseHandle(Wake);
+  Guard.Free;
+  inherited;
+end;
+
+function TLineConnection.WriteLine(const AText: string): Boolean;
+begin
+  var Answer := UTF8Encode(AText) + #10;
+  var Written: DWORD := 0;
+  Result := WriteFile(Output, PByte(PAnsiChar(Answer)), Length(Answer), @Written, nil);
+end;
+
+procedure TLineConnection.Queue(const AText: string);
+begin
+  System.TMonitor.Enter(Guard);
+  try
+    Pending := Pending + [AText];
+  finally
+    System.TMonitor.Exit(Guard);
+  end;
+  SetEvent(Wake);
+end;
+
+function TLineConnection.FlushPending: Boolean;
+begin
+  var Lines: TArray<string>;
+  System.TMonitor.Enter(Guard);
+  try
+    Lines := Pending;
+    Pending := nil;
+  finally
+    System.TMonitor.Exit(Guard);
+  end;
+
+  Result := True;
+  for var Line in Lines do
+    if not WriteLine(Line) then
+      Exit(False);
+end;
+
+procedure TLineConnection.Subscribe(const APatterns: string);
+begin
+  Unsubscribe;
+  { the closure holds a reference (Keep) and calls the object (Target): an interface is not the object's pointer }
+  var Keep: ILineConnection := Self;
+  var Target := Self;
+  ListenerId := AddEventListener(APatterns, procedure(const AName, ADataJson: string)
+    begin
+      if Keep <> nil then
+        Target.Queue(Format('{"jsonrpc":"2.0","method":"ide/event","params":{"seq":%d,"name":%s,"data":%s}}',
+        [LastEventSeq, JsonValueText(AName), ADataJson]));
+    end, Self);
+end;
+
+procedure TLineConnection.Unsubscribe;
+begin
+  if ListenerId <> 0 then
+    RemoveEventListener(ListenerId);
+  ListenerId := 0;
+end;
+
 procedure ServeLines(AInput, AOutput: THandle);
 begin
+  var Connection := TLineConnection.Create(AOutput);
+  var Held: ILineConnection := Connection;
+  GConnection := Connection;
+  try
   var Pending: RawByteString := '';
   var Buffer: array[0..4095] of AnsiChar;
   while not GStopping do
   begin
+    { nothing to read yet: the queued events written meanwhile (a pipe; other handles just read) }
+    var Available: DWORD := 0;
+    if PeekNamedPipe(AInput, nil, 0, nil, @Available, nil) and (Available = 0) then
+    begin
+      if not Connection.FlushPending then
+        Break;
+      WaitForSingleObject(Connection.Wake, 50);
+      Continue;
+    end;
+
     var Count: DWORD := 0;
     if not ReadFile(AInput, PByte(@Buffer[0]), SizeOf(Buffer), @Count, nil) or (Count = 0) then
       Break;
@@ -381,16 +554,16 @@ begin
       begin
         var Reply := HandleCommandRequest(UTF8ToString(Line));
         { a notification: nothing back }
-        if Reply <> '' then
-        begin
-          var Answer := UTF8Encode(Reply) + #10;
-          var Written: DWORD := 0;
-          if not WriteFile(AOutput, PByte(PAnsiChar(Answer)), Length(Answer), @Written, nil) then
-            Exit;
-        end;
+        if (Reply <> '') and not Connection.WriteLine(Reply) then
+          Exit;
       end;
       LineEnd := Pos(#10, Pending);
     end;
+  end;
+  finally
+    GConnection := nil;
+    Connection.Unsubscribe;
+    Held := nil;
   end;
 end;
 

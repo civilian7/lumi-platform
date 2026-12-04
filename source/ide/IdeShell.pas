@@ -898,6 +898,8 @@ function ConstParameterList(const AHeader: string): string;
 function IsTypeOrDescendant(const AContext: TCodeContext; const ATypeName, AOwner: string): Boolean;
 function ChainBefore(const ALine: string; AStop: Integer): string;
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
+{ an IDE event (UI.Events) with its data as name, value pairs: EmitEvent('module.saved', ['path', FileName]) }
+procedure EmitEvent(const AName: string; const APairs: array of const);
 function ClickWith(const AValue: string; const AAction: TProc<string>): TMenuClickEvent;
 function JsonQuote(const AText: string): string;
 function EditDistance(const A, B: string): Integer;
@@ -944,7 +946,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
-  Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer,
+  Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer, UI.Events,
   SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
   SCTheme, SCDirect2D, SCInputDialog, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, Insight.Format, SCMarkdownViewer,
@@ -968,9 +970,14 @@ end;
 
 procedure TIdeShell.TabBeforeClose(ASender: TObject; AIndex: Integer; var AAllow: Boolean);
 begin
-  { CloseActive closes the tab itself (and comes back here): only the first call acts }
+  { CloseActive closes the tab itself (and comes back here): only the first call acts - the second is the tab
+    really closing }
   if ClosingTab then
+  begin
+    if (AIndex >= 0) and (AIndex < Tabs.PageCount) then
+      EmitEvent('module.closed', ['path', Tabs.Pages[AIndex].Hint]);
     Exit;
+  end;
   AAllow := False;
   ClosingTab := True;
   try
@@ -1696,6 +1703,16 @@ begin
       if AIndex <= High(AShell.NewMenuItems) then
         AShell.UseRepositoryItem(AShell.NewMenuItems[AIndex]);
     end;
+end;
+
+procedure EmitEvent(const AName: string; const APairs: array of const);
+begin
+  var Data := JsonObjectOf(APairs);
+  try
+    PublishEvent(AName, Data.ToJSON(True));
+  finally
+    Data.Free;
+  end;
 end;
 
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
@@ -4087,7 +4104,10 @@ begin
     begin
       RemoveEmptyHandlers(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       FormatOnSave(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
+    begin
       TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
+      EmitEvent('module.saved', ['path', Tabs.Pages[Index].Hint]);
+    end;
       Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
     end;
   for var Open in FormDesigner.Designs do
@@ -4987,6 +5007,7 @@ begin
   Git.GitRefresh;
   Log(SRes(@SLogFolder, [FFolder]));
   UpdateChrome;
+  EmitEvent('project.opened', ['folder', FFolder]);
 end;
 
 procedure TIdeShell.FillProjectTree;
@@ -7657,6 +7678,8 @@ end;
 
 procedure TIdeShell.EditorTabChanged(ASender: TObject; ATabIndex: Integer);
 begin
+  if Assigned(Tabs.ActivePage) then
+    EmitEvent('module.activated', ['path', Tabs.ActivePage.Hint]);
   UpdateChrome;
   FormDesigner.PlaceDesigns;
   FillInstances;
@@ -8920,6 +8943,7 @@ begin
   if Language <> '' then
     Result.SetLanguage(Language);
   Result.LoadFromFile(AFileName);
+  EmitEvent('module.opened', ['path', AFileName]);
   { Line Endings: the new lines as most of the file's; mixed ones made the same when the option says so }
   var MixedEndings, AnyEnding: Boolean;
   var FileEnding := LineEndingOf(Result, MixedEndings, AnyEnding);
@@ -9017,6 +9041,7 @@ begin
     Exit;
   FormatOnSave(Editor, Tabs.ActivePage.Hint);
   Editor.SaveToFile(Tabs.ActivePage.Hint);
+  EmitEvent('module.saved', ['path', Tabs.ActivePage.Hint]);
   { the counts again (the saved code is what they count) }
   CodeInsight.RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
   CodeInsight.RefreshParameterHints(Editor, Tabs.ActivePage.Hint);

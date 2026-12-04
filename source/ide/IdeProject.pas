@@ -1092,6 +1092,7 @@ begin
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   Shell.Log(SRes(@SLogBuild, [ExtractFileName(Shell.FFolder)]));
+  EmitEvent('build.starting', ['project', Shell.FFolder, 'command', ACommand]);
   var Report := '';
   var Folder := Shell.FFolder;
   if UI.Forms.Application.Unattended or not Shell.Options.ShowBuildProgress then
@@ -1284,6 +1285,8 @@ begin
   { a failed build brings the error list forward (Delphi's Messages slide out) }
   if not Shell.LastBuildOk then
     Shell.ShowBottomPanel('errors');
+  EmitEvent('build.finished', ['project', Shell.FFolder, 'ok', Shell.LastBuildOk, 'diagnostics', Length(Shell.FDiagnostics),
+    'output', Shell.LastOutput]);
 end;
 
 { the project's program (lumi.json "main"): AUnitName in its uses, UI.FormFile too,

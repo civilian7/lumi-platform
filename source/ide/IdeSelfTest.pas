@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdePackageEditor;
+  UI.Events, IdePackageEditor;
 {$ENDREGION}
 
 type
@@ -983,6 +983,15 @@ begin
       (Length(IdePackageEditor.PackageEntries(TFile.ReadAllText(EditedPackage), PackageRequires)) = 0) and
       (Pos('rtl', TFile.ReadAllText(EditedPackage)) = 0);
     { the editor's window on the package open in a tab: its two lists filled, closed again }
+    { the IDE's events: a listener on module.* sees the package opened and closed; ide/events (the command server)
+      gives them after a number, filtered }
+    var Heard := '';
+    var SeqBefore := LastEventSeq;
+    var Listening := AddEventListener('module.opened,module.closed', procedure(const AName, ADataJson: string)
+      begin
+        if Pos('SelfTestPkg', ADataJson) > 0 then
+          Heard := Heard + AName + ' ';
+      end);
     var PackageTab := Shell.OpenFile(EditedPackage);
     Pump;
     var WindowLists := '';
@@ -1009,6 +1018,12 @@ begin
       PackageTab.Modified := False;
       ExecuteCommand('file.close');
     end;
+    RemoveEventListener(Listening);
+    var Polled := HandleCommandRequest('{"jsonrpc":"2.0","id":7,"method":"ide/events","params":{"since":' +
+      IntToStr(SeqBefore) + ',"events":["module.closed"]}}');
+    var EventsOk := (Heard = 'module.opened module.closed ') and (Pos('"name":"module.closed"', Polled) > 0) and
+      (Pos('"name":"module.opened"', Polled) = 0) and (Pos('SelfTestPkg.dpk', Polled) > 0);
+    Check('events: listener and ide/events', EventsOk, Heard + '| ' + Polled.Substring(0, 300));
     TFile.Delete(EditedPackage);
     Check('package editor window', WindowOk, WindowLists);
     Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,

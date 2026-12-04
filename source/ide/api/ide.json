@@ -15,34 +15,6 @@
     "ide.insight": {
       "description": "IDE Insight"
     },
-    "ide.openFile": {
-      "description": "Open file",
-      "args": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ]
-      }
-    },
-    "ide.openFolder": {
-      "description": "Open folder",
-      "args": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ]
-      }
-    },
     "ide.optionsPage": {
       "description": "Options",
       "args": {
@@ -56,9 +28,6 @@
           "page"
         ]
       }
-    },
-    "ide.state": {
-      "description": "IDE state"
     }
   },
   "events": {

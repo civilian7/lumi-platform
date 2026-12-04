@@ -9,10 +9,6 @@ uses
   System.SysUtils;
 {$ENDREGION}
 
-const
-  { a plugin built for another number is not loaded }
-  IdeApiVersion = 1;
-
 { the method's argument schema ('' none or no such method) }
 function ApiArgsSchema(const AId: string): string;
 function ApiMethodIds: TArray<string>;
@@ -32,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..414] of TApiMethod = (
+  Methods: array[0..426] of TApiMethod = (
     (Id: 'component.createTemplate'; Schema: ''),
     (Id: 'component.import'; Schema: ''),
     (Id: 'component.install'; Schema: ''),
@@ -124,6 +120,8 @@ const
     (Id: 'editor.bookmark.toggle.7'; Schema: ''),
     (Id: 'editor.bookmark.toggle.8'; Schema: ''),
     (Id: 'editor.bookmark.toggle.9'; Schema: ''),
+    (Id: 'editor.caret'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"}}}'),
     (Id: 'editor.codeTemplate'; Schema: ''),
     (Id: 'editor.completeClass'; Schema: ''),
     (Id: 'editor.encoding.ansi'; Schema: ''),
@@ -141,21 +139,43 @@ const
     (Id: 'editor.foldTypes'; Schema: ''),
     (Id: 'editor.foldUnit'; Schema: ''),
     (Id: 'editor.forward'; Schema: ''),
+    (Id: 'editor.insertText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based; none: at the ca' +
+      'ret"},"column":{"type":"integer","description":"1-based"},"text":{"type":"string"}},"required":["tex' +
+      't"]}'),
     (Id: 'editor.joinLines'; Schema: ''),
     (Id: 'editor.lineEnding.crlf'; Schema: ''),
     (Id: 'editor.lineEnding.lf'; Schema: ''),
     (Id: 'editor.openFileAtCursor'; Schema: ''),
     (Id: 'editor.parameterHint'; Schema: ''),
     (Id: 'editor.peekDefinition'; Schema: ''),
+    (Id: 'editor.rangeText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"startLine":{"type":"integer"},"startColumn":{"type":"integer"},' +
+      '"endLine":{"type":"integer"},"endColumn":{"type":"integer"}},"required":["startLine","startColumn","' +
+      'endLine","endColumn"]}'),
     (Id: 'editor.reopen.ansi'; Schema: ''),
     (Id: 'editor.reopen.utf16be'; Schema: ''),
     (Id: 'editor.reopen.utf16le'; Schema: ''),
     (Id: 'editor.reopen.utf8'; Schema: ''),
     (Id: 'editor.reopen.utf8bom'; Schema: ''),
-    (Id: 'editor.setText'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"' +
-      ']}'),
+    (Id: 'editor.replaceRange'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"startLine":{"type":"integer"},"startColumn":{"type":"integer"},' +
+      '"endLine":{"type":"integer"},"endColumn":{"type":"integer"},"text":{"type":"string"}},"required":["s' +
+      'tartLine","startColumn","endLine","endColumn","text"]}'),
+    (Id: 'editor.select'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"startLine":{"type":"integer"},"startColumn":{"type":"integer"},' +
+      '"endLine":{"type":"integer"},"endColumn":{"type":"integer"}},"required":["startLine","startColumn","' +
+      'endLine","endColumn"]}'),
+    (Id: 'editor.selection'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"}}}'),
+    (Id: 'editor.setCaret'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"1-based"},"column":{"typ' +
+      'e":"integer","description":"1-based"}}}'),
+    (Id: 'editor.setText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"text":{"type":"string"}},"required":["text"]}'),
     (Id: 'editor.sortLines'; Schema: ''),
-    (Id: 'editor.text'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
+    (Id: 'editor.text'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"}}}'),
     (Id: 'editor.toggleCase'; Schema: ''),
     (Id: 'editor.toggleDeclaration'; Schema: ''),
     (Id: 'editor.toggleDeclarationDown'; Schema: ''),
@@ -237,8 +257,19 @@ const
     (Id: 'macros.rename'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"newName":{"type":"string"}},"required":["na' +
       'me","newName"]}'),
     (Id: 'macros.save'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'messages.add'; Schema: '{"type":"object","properties":{"text":{"type":"string"},"file":{"type":"string","description":"none:' +
+      ' a line in the output"},"line":{"type":"integer"},"column":{"type":"integer"},"severity":{"type":"st' +
+      'ring","description":"Error, Warning, Hint (the default)"},"code":{"type":"string"}},"required":["tex' +
+      't"]}'),
+    (Id: 'messages.clear'; Schema: ''),
     (Id: 'messages.list'; Schema: ''),
     (Id: 'minimap.preview.state'; Schema: ''),
+    (Id: 'module.close'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"discard":{"type":"boolean","description":"true: close a file wi' +
+      'th changes, the changes lost (otherwise it is an error)"}}}'),
+    (Id: 'module.list'; Schema: ''),
+    (Id: 'module.save'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"}}}'),
     (Id: 'package.add'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"section":{"enum":["contains","requires"]},"' +
       'name":{"type":"string","description":"contains: the unit''s file; requires: the package''s name"}},"re' +
       'quired":["name"]}'),
@@ -463,14 +494,18 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..11] of string = (
+  Events: array[0..15] of string = (
     'build.finished',
     'build.starting',
     'debug.ended',
     'debug.paused',
+    'editor.caretMoved',
+    'editor.changed',
     'job.finished',
     'job.progress',
     'job.started',
+    'messages.added',
+    'messages.cleared',
     'module.activated',
     'module.closed',
     'module.opened',

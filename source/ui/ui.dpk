@@ -32,6 +32,7 @@ contains
   UI.Jobs,
   UI.CommandServer,
   Ide.ToolsApi,
-  UI.IdeServices;
+  UI.IdeServices,
+  UI.IdeServices.Api;
 
 end.

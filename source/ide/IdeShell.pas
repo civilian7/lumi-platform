@@ -18,7 +18,8 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
+  IdeModuleApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -174,6 +175,7 @@ type
     PackageEditor: TIdePackageEditor;
     { the code under the mouse on an editor's minimap }
     MinimapPreview: TIdeMinimapPreview;
+    ModuleApi: TIdeModuleApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1059,6 +1061,7 @@ begin
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
   MinimapPreview := TIdeMinimapPreview.Create(Self);
+  ModuleApi := TIdeModuleApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -1618,7 +1621,6 @@ end;
 
 procedure TIdeShell.LoadPlugins;
 begin
-  IdeAddMessage := procedure(const AText: string) begin Log(AText); end;
   IdeLanguage := function: string begin Result := CurrentLangCode; end;
   IdeAddMenuItem := procedure(const AMenuId, ACommandId: string) begin BuildMenu; end;
   var Folder := ExtractFilePath(ParamStr(0)) + 'plugins';
@@ -2131,6 +2133,7 @@ begin
   MacroLibrary.RegisterCommands;
   PackageEditor.RegisterCommands;
   MinimapPreview.RegisterCommands;
+  ModuleApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2485,6 +2488,7 @@ begin
   { a form file changed outside the designer: the open form made again from it }
   FormDesigner.CheckFormFiles;
   MinimapPreview.Check;
+  ModuleApi.Tick;
   { Follow the Editor: another tab in front - its file selected in the file explorer }
   if Options.FilesFollow and (Tabs.ActivePage <> FollowedPage) then
   begin
@@ -5160,6 +5164,7 @@ begin
   MacroLibrary.Free;
   PackageEditor.Free;
   MinimapPreview.Free;
+  ModuleApi.Free;
   inherited Destroy;
 end;
 
@@ -5611,7 +5616,10 @@ end;
 procedure TIdeShell.EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
 begin
   if ASender is TSCCodeEditor then
+  begin
     RefreshNameSpots(TSCCodeEditor(ASender));
+    ModuleApi.EditorCaretMoved(TSCCodeEditor(ASender));
+  end;
 end;
 
 procedure TIdeShell.RefreshNameSpots(AEditor: TSCCodeEditor; AForce: Boolean);
@@ -11993,6 +12001,8 @@ end;
 
 procedure TIdeShell.EditorChanged(Sender: TObject);
 begin
+  if Sender is TSCCodeEditor then
+    ModuleApi.EditorChanged(TSCCodeEditor(Sender));
   { a Markdown file's preview follows its text }
   if (Sender is TSCCodeEditor) and Assigned(TSCCodeEditor(Sender).Parent) then
   begin

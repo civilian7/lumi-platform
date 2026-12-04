@@ -1,9 +1,6 @@
 {
   "service": "view",
   "methods": {
-    "messages.list": {
-      "description": "Messages"
-    },
     "minimap.preview.state": {
       "description": "The minimap preview's state"
     },

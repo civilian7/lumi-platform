@@ -201,5 +201,16 @@
         "output"
       ]
     }
+  },
+  "interface": {
+    "name": "IProjectServices",
+    "property": "Project",
+    "guid": "{F364C993-FD64-40A8-A98D-50FE8F5F256A}",
+    "methods": [
+      [
+        "Build",
+        "ide.build"
+      ]
+    ]
   }
 }

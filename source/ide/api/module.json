@@ -1,0 +1,180 @@
+{
+  "service": "module",
+  "methods": {
+    "module.list": {
+      "description": "Open files",
+      "result": {
+        "type": "object",
+        "properties": {
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "text, other"
+                },
+                "modified": {
+                  "type": "boolean"
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "module.save": {
+      "description": "Save a file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "module.close": {
+      "description": "Close a file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "discard": {
+            "type": "boolean",
+            "description": "true: close a file with changes, the changes lost (otherwise it is an error)"
+          }
+        }
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "ide.openFolder": {
+      "description": "Open folder",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "ide.openFile": {
+      "description": "Open file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "ide.state": {
+      "description": "IDE state",
+      "result": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array"
+          },
+          "active": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "lastBuildOk": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "module.opened": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.activated": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.saved": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.closed": {
+      "data": [
+        "path"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IModuleServices",
+    "property": "Modules",
+    "guid": "{D7F5EBBD-4861-4B24-ABE7-E49F266BCCE4}",
+    "methods": [
+      [
+        "OpenFolder",
+        "ide.openFolder"
+      ],
+      [
+        "OpenFile",
+        "ide.openFile"
+      ],
+      [
+        "State",
+        "ide.state"
+      ],
+      [
+        "List",
+        "module.list"
+      ],
+      [
+        "Save",
+        "module.save"
+      ],
+      [
+        "Close",
+        "module.close"
+      ]
+    ]
+  }
+}

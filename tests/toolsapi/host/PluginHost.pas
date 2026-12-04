@@ -1,14 +1,14 @@
 program PluginHost;
 
-{ PluginHost <plugin.dll>: an IDE's side of Ide.ToolsApi, checked - load the
-  plugin, its command (title in the language, the IDE's command it calls back,
-  its error), its menu item and message, unload it and its commands go. One
-  line per check, "ok" or "FAIL". }
+{ PluginHost <plugin.dll>: an IDE's side of Ide.ToolsApi, checked - load the plugin, its command (title in the
+  language, the IDE's command it calls back, its error), its menu item and message, the services (each method its
+  command, optional arguments left out), its notifier, a library that is no plugin refused; unload it and its
+  commands and notifier go. One line per check, "ok" or "FAIL". }
 
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Net.Json, UI.Commands, UI.IdeServices;
+  SysUtils, Classes, Net.Json, UI.Commands, UI.Events, UI.IdeServices;
 
 var
   Failed: Integer;
@@ -25,13 +25,22 @@ end;
 begin
   Messages := TStringList.Create;
   Menus := TStringList.Create;
-  IdeAddMessage := procedure(const AText: string) begin Messages.Add(AText); end;
   IdeAddMenuItem := procedure(const AMenuId, ACommandId: string) begin Menus.Add(AMenuId + '=' + ACommandId); end;
   IdeLanguage := function: string begin Result := 'ko'; end;
   RegisterCommand('ide.state', function: string begin Result := 'State'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := 'pong'; end);
 
-  { the IDE commands IIdeServices2 stands on }
+  RegisterCommand('messages.add', function: string begin Result := 'Add'; end,
+    procedure(ACall: TCommandCall) begin Messages.Add(ACall.ArgText('text')); end);
+
+  { the IDE commands the services stand on (as the IDE registers them) }
+  var Inserted := '';
+  RegisterCommand('editor.insertText', function: string begin Result := 'Insert'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      Inserted := Inserted + ACall.Args.ToJSON(True) + ' ';
+      ACall.ResultDoc := JsonObjectOf(['line', 1]);
+    end);
   var EditorText := 'unit a;';
   RegisterCommand('editor.text', function: string begin Result := 'Text'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := JsonObjectOf(['text', EditorText]); end);
@@ -48,11 +57,20 @@ begin
   RegisterCommand('designer.formText', function: string begin Result := 'Text'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := Caption; end);
 
+  var Refused := '';
+  try
+    LoadIdePlugin('kernel32.dll');
+  except
+    on E: Exception do
+      Refused := E.Message;
+  end;
+  Check(Pos('not an IDE plugin', Refused) > 0, 'load: a library that is no plugin is refused', Refused);
+
   var Module := LoadIdePlugin(ParamStr(1));
   var Greet := FindCommand('hello.greet');
   Check(Assigned(Greet) and (Greet.TitleText = '인사') and (Greet.Shortcut = 'Ctrl+Alt+H'), 'register: the command, its title in the language',
     if Assigned(Greet) then Greet.TitleText else 'none');
-  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 3', Messages[0]) > 0),
+  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 4', Messages[0]) > 0),
     'register: a menu item and a message', Menus.Text.Trim + ' / ' + Messages.Text.Trim);
   var Answer := ExecuteCommand('hello.greet', '{"name":"한글"}');
   Check((Pos('"name":"한글"', Answer) > 0) and (Pos('"host":"pong"', Answer) > 0) and (Pos('"language":"ko"', Answer) > 0),
@@ -66,11 +84,20 @@ begin
   end;
   Check(Error <> '', 'run: a plugin''s failure is the command''s error', Error);
   var Upper := ExecuteCommand('hello.upper');
-  Check((EditorText = 'UNIT A;') and (Upper = '{"built":true,"diagnostics":[]}'), 'IIdeServices2: editor text and a build', EditorText + ' ' + Upper);
+  Check((EditorText = 'UNIT A;') and (Upper = '{"ok":true,"diagnostics":[]}'), 'services: editor text and a build', EditorText + ' ' + Upper);
   var Designed := ExecuteCommand('hello.design');
-  Check(Designed = '{"name":"Label1","formText":"Label1.Caption=플러그인"}', 'IIdeServices3: the form editor', Designed);
+  Check(Designed = '{"name":"Label1","formText":"Label1.Caption=플러그인"}', 'services: the form editor', Designed);
+  var InsertAnswer := ExecuteCommand('hello.insert');
+  Check((Inserted = '{"path":"a.pas","line":2,"column":3,"text":"x"} {"text":"y"} ') and (InsertAnswer = '{"line":1}'),
+    'services: arguments in order, the optional ones left out, the result', Inserted + InsertAnswer);
+  PublishEvent('module.saved', '{"path":"a.pas"}');
+  PublishEvent('build.finished', '{}');
+  var Heard := ExecuteCommand('hello.heard');
+  Check(Heard = '"module.saved "', 'notifier: the events it asked for', Heard);
   Check(Pos('"id":"hello.greet"', CommandsJson) > 0, 'list: the plugin''s commands are the IDE''s', '');
   UnloadIdePlugin(Module);
+  { its notifier gone with it: an event now reaches no freed code }
+  PublishEvent('module.saved', '{}');
   Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.upper') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),
     'unload: its commands go, the IDE''s stay', '');
   ExitCode := if Failed > 0 then 1 else 0;

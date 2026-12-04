@@ -1,0 +1,95 @@
+{
+  "service": "messages",
+  "methods": {
+    "messages.list": {
+      "description": "Messages",
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "severity": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "messages.add": {
+      "description": "Add a message: a line in the output, or with a file a diagnostic in the error list",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "description": "none: a line in the output"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Error, Warning, Hint (the default)"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    "messages.clear": {
+      "description": "Clear the messages"
+    }
+  },
+  "events": {
+    "messages.added": {
+      "data": [
+        "text",
+        "file"
+      ]
+    },
+    "messages.cleared": {
+      "data": []
+    }
+  },
+  "interface": {
+    "name": "IMessageServices",
+    "property": "Messages",
+    "guid": "{9C211F69-9F51-4ECD-9337-2BD8FB6CF5A7}",
+    "methods": [
+      [
+        "Add",
+        "messages.add"
+      ],
+      [
+        "Clear",
+        "messages.clear"
+      ],
+      [
+        "List",
+        "messages.list"
+      ]
+    ]
+  }
+}

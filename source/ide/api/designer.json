@@ -19,6 +19,10 @@
         "required": [
           "class"
         ]
+      },
+      "result": {
+        "type": "string",
+        "description": "the new components name"
       }
     },
     "designer.align.bottoms": {
@@ -52,7 +56,10 @@
       "description": "Align top edges"
     },
     "designer.formText": {
-      "description": "Form file text"
+      "description": "Form file text",
+      "result": {
+        "type": "string"
+      }
     },
     "designer.hideNonVisual": {
       "description": "Hide Non-Visual Components"
@@ -96,7 +103,10 @@
       }
     },
     "designer.state": {
-      "description": "Designer state"
+      "description": "Designer state",
+      "result": {
+        "type": "object"
+      }
     },
     "designer.viewAsText": {
       "description": "View as Text"
@@ -115,5 +125,32 @@
         ]
       }
     }
+  },
+  "interface": {
+    "name": "IFormEditorServices",
+    "property": "FormEditor",
+    "guid": "{283716EC-784F-4AFE-B298-129640940721}",
+    "methods": [
+      [
+        "State",
+        "designer.state"
+      ],
+      [
+        "Select",
+        "designer.select"
+      ],
+      [
+        "Add",
+        "designer.add"
+      ],
+      [
+        "SetProperty",
+        "designer.setProperty"
+      ],
+      [
+        "FormText",
+        "designer.formText"
+      ]
+    ]
   }
 }

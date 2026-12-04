@@ -165,7 +165,8 @@
         "type": "object",
         "properties": {
           "path": {
-            "type": "string"
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
           },
           "text": {
             "type": "string"
@@ -185,7 +186,28 @@
         "type": "object",
         "properties": {
           "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
             "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "boolean"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
           }
         }
       }
@@ -207,6 +229,312 @@
     },
     "editor.unfoldCurrent": {
       "description": "Unfold Current Block"
+    },
+    "editor.caret": {
+      "description": "Caret position",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.setCaret": {
+      "description": "Move the caret",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.selection": {
+      "description": "Selection",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "startLine": {
+            "type": "integer"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "editor.select": {
+      "description": "Select a range",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "startLine": {
+            "type": "integer"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startLine",
+          "startColumn",
+          "endLine",
+          "endColumn"
+        ]
+      }
+    },
+    "editor.rangeText": {
+      "description": "Text of a range",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "startLine": {
+            "type": "integer"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startLine",
+          "startColumn",
+          "endLine",
+          "endColumn"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
+    },
+    "editor.replaceRange": {
+      "description": "Replace a range (one undo step)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "startLine": {
+            "type": "integer"
+          },
+          "startColumn": {
+            "type": "integer"
+          },
+          "endLine": {
+            "type": "integer"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startLine",
+          "startColumn",
+          "endLine",
+          "endColumn",
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "editor.insertText": {
+      "description": "Insert text (one undo step)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based; none: at the caret"
+          },
+          "column": {
+            "type": "integer",
+            "description": "1-based"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          }
+        }
+      }
     }
+  },
+  "events": {
+    "editor.changed": {
+      "data": [
+        "path",
+        "modified",
+        "lines"
+      ]
+    },
+    "editor.caretMoved": {
+      "data": [
+        "path",
+        "line",
+        "column"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IEditorServices",
+    "property": "Editor",
+    "guid": "{089EAF35-740C-4A11-87E4-E47148ED8F88}",
+    "methods": [
+      [
+        "GetText",
+        "editor.text",
+        "text"
+      ],
+      [
+        "SetText",
+        "editor.setText"
+      ],
+      [
+        "Caret",
+        "editor.caret"
+      ],
+      [
+        "SetCaret",
+        "editor.setCaret"
+      ],
+      [
+        "Selection",
+        "editor.selection"
+      ],
+      [
+        "Select",
+        "editor.select"
+      ],
+      [
+        "RangeText",
+        "editor.rangeText"
+      ],
+      [
+        "ReplaceRange",
+        "editor.replaceRange"
+      ],
+      [
+        "InsertText",
+        "editor.insertText"
+      ]
+    ]
   }
 }

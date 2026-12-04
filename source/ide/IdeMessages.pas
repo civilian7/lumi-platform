@@ -83,6 +83,9 @@ end;
 
 procedure TIdeMessages.ClearAllMessages;
 begin
+  { the build's diagnostics behind the list too (a refill would bring them back) }
+  Shell.FDiagnostics := [];
+  ErrorRows := nil;
   Errors.Items.Clear;
   Shell.SearchResults.Items.Clear;
   Shell.Output.Clear;

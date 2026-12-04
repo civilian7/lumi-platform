@@ -136,27 +136,5 @@
     "file.useUnit": {
       "description": "Use Unit"
     }
-  },
-  "events": {
-    "module.opened": {
-      "data": [
-        "path"
-      ]
-    },
-    "module.activated": {
-      "data": [
-        "path"
-      ]
-    },
-    "module.saved": {
-      "data": [
-        "path"
-      ]
-    },
-    "module.closed": {
-      "data": [
-        "path"
-      ]
-    }
   }
 }

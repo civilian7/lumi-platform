@@ -18,7 +18,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -172,6 +172,8 @@ type
     MacroLibrary: TIdeMacros;
     { Component > Package Editor }
     PackageEditor: TIdePackageEditor;
+    { the code under the mouse on an editor's minimap }
+    MinimapPreview: TIdeMinimapPreview;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1049,6 +1051,7 @@ begin
   StartPage := TIdeStartPage.Create(Self);
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
+  MinimapPreview := TIdeMinimapPreview.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2457,6 +2460,7 @@ begin
   WatchProjectFiles;
   { a form file changed outside the designer: the open form made again from it }
   FormDesigner.CheckFormFiles;
+  MinimapPreview.Check;
   { Follow the Editor: another tab in front - its file selected in the file explorer }
   if Options.FilesFollow and (Tabs.ActivePage <> FollowedPage) then
   begin
@@ -5127,6 +5131,7 @@ begin
   StartPage.Free;
   MacroLibrary.Free;
   PackageEditor.Free;
+  MinimapPreview.Free;
   inherited Destroy;
 end;
 
@@ -8937,6 +8942,7 @@ begin
   Result.OnCompletionProposalInserted := CodeInsight.CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
   Result.OnContextPopup := EditorContextPopup;
+  Result.OnMouseMove := MinimapPreview.EditorMouseMove;
   Result.MinimapVisible := EditorsMinimap;
   ApplyMinimapSize(Result);
   Result.WordWrapActive := EditorsWordWrap;

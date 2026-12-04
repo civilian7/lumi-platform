@@ -1539,6 +1539,9 @@ type
     function TranslateKeyCode(const ACode: Word; const AShift: TShiftState): TTextEditorCommand;
     function ViewPositionToPixels(const AViewPosition: TTextEditorViewPosition; const ALineText: string = ''): TPoint;
     function ViewToTextPosition(const AViewPosition: TTextEditorViewPosition): TTextEditorTextPosition;
+    /// <summary>[SC] 미니맵 위 한 점(클라이언트 좌표)이 가리키는 텍스트 줄(0 기반). 미니맵 밖이면 -1.</summary>
+    /// <remarks>미니맵 미리보기(마우스 아래 코드를 띄우는 창)를 위해 연다.</remarks>
+    function MinimapTextLineAt(const X, Y: Integer): Integer;
     function WordAtCursor: string;
     /// <summary>[SC] 캐럿 자리의 호버 정보를 띄운다 — 마우스 호버와 같은 창·같은 내용(키보드 사용자용).</summary>
     /// <remarks>정보가 없으면 아무것도 띄우지 않는다. 다음 키 입력·마우스 이동에 닫힌다.</remarks>
@@ -13305,8 +13308,10 @@ begin
     //   미니맵 설정 등에서도 참으로 오므로 그것만으로 다시 나누지 않고 실제 글꼴을 견준다.
     var LWrapFontChanged := FWordWrap.Active and not FWrapRowsUnmeasured and (FWrapFontKey <> WrapFontKey);
 
+    // SC: 미니맵을 켰는데 글자 높이를 아직 안 쟀으면 「변화 없음」이어도 아래로 간다 — 쪽 폭이 그대로인
+    //   좁은 편집기에서 미니맵을 켜면 글자 높이가 0 으로 남아 줄 계산이 안 됐다.
     if not FHighlighter.Changed and not LWidthChanged and not LWrapFontChanged and
-      (LVisibleLineCount = FLineNumbers.VisibleCount) then
+      (LVisibleLineCount = FLineNumbers.VisibleCount) and not (FMinimap.Visible and (FMinimap.CharHeight <= 0)) then
       Exit;
 
     GetMinimapLeftRight(FMinimapHelper.Left, FMinimapHelper.Right);
@@ -16222,6 +16227,20 @@ begin
 
     FEvents.OnLeftMarginClick(Self, AButton, X, Y, LLine - 1, LMark);
   end;
+end;
+
+function TCustomTextEditor.MinimapTextLineAt(const X, Y: Integer): Integer;
+begin
+  Result := -1;
+  // 주의: FMinimapHelper 의 좌우는 크기·글꼴이 바뀔 때만 갱신되는 캐시라 막 켠 미니맵에서는 낡았다 — 새로 잰다.
+  var LLeft, LRight: Integer;
+  GetMinimapLeftRight(LLeft, LRight);
+  if not FMinimap.Visible or (FMinimap.CharHeight <= 0) or (X <= LLeft) or (X >= LRight) or
+    (Y < 0) or (Y >= ClientHeight) or (FLines.Count = 0) then
+    Exit;
+
+  var LRow := Max(1, FMinimap.TopLine + Y div FMinimap.CharHeight);
+  Result := EnsureRange(ViewToTextPosition(GetViewPosition(1, LRow)).Line, 0, FLines.Count - 1);
 end;
 
 procedure TCustomTextEditor.DoOnMinimapClick(const Y: Integer);

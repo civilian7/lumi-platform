@@ -787,6 +787,29 @@ begin
       Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
         Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
     end;
+    { the minimap preview: the mouse on the minimap's top shows the first lines beside it, off the minimap hides them }
+    var MinimapWas := Shell.EditorsMinimap;
+    Shell.EditorsMinimap := True;
+    Shell.ApplyEditorView;
+    Pump;
+    { a point on the minimap: from the right, past the scroll bar and the search map }
+    var MinimapX := ShapesEditor.ClientWidth - 1;
+    while (MinimapX > ShapesEditor.ClientWidth - 400) and (ShapesEditor.MinimapTextLineAt(MinimapX, 1) < 0) do
+      Dec(MinimapX);
+    var LineAtMinimap := ShapesEditor.MinimapTextLineAt(MinimapX, 1);
+    Shell.MinimapPreview.EditorMouseMove(ShapesEditor, [], MinimapX, 1);
+    var PreviewShown := Shell.MinimapPreview.Showing and (Shell.MinimapPreview.ShownLine = 0) and
+      Shell.MinimapPreview.View.Text.StartsWith(ShapesEditor.Lines[0]);
+    { the editor keeps the focus: the window is not activated }
+    var PreviewNotActive := Assigned(Shell.MinimapPreview.Window) and (GetActiveWindow <> Shell.MinimapPreview.Window.Handle) and
+      not Shell.MinimapPreview.View.Focused;
+    var PreviewText := if Assigned(Shell.MinimapPreview.View) then Shell.MinimapPreview.View.Text.Substring(0, 30) else '';
+    Shell.MinimapPreview.EditorMouseMove(ShapesEditor, [], 10, 10);
+    var PreviewHidden := not Shell.MinimapPreview.Showing;
+    Shell.EditorsMinimap := MinimapWas;
+    Shell.ApplyEditorView;
+    Check('minimap preview', PreviewShown and PreviewNotActive and PreviewHidden,
+      $'{PreviewShown} {PreviewNotActive} {PreviewHidden} line {LineAtMinimap} at {MinimapX}: ' + PreviewText);
     { the fold commands: the methods' bodies folded (the class's declaration not), then all open again; the
       current block around the caret }
     var ShapesFoldRanges := '';
@@ -903,9 +926,10 @@ begin
       var LargeOn := NotesEditor.MinimapVisible and (NotesEditor.Minimap.Width = 240) and (NotesEditor.Fonts.Minimap.Size = 2);
       ExecuteCommand('view.minimapLarge');
       var LargeOff := (NotesEditor.Minimap.Width = 140) and (NotesEditor.Fonts.Minimap.Size = 1);
+      Check('large minimap', LargeOn and LargeOff, BoolToStr(LargeOn, True) + ' ' + BoolToStr(LargeOff, True));
+
       Shell.EditorsMinimap := MinimapBefore;
       Shell.ApplyEditorView;
-      Check('large minimap', LargeOn and LargeOff, BoolToStr(LargeOn, True) + ' ' + BoolToStr(LargeOff, True));
 
       { the macro library: a macro recorded (one Z), saved, played twice, exported and imported under another name,
         moved, renamed, both deleted }

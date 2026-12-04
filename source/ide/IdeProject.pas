@@ -106,7 +106,7 @@ type
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
     { the build as a job (UI.Jobs, ide.build wait=false): started on the UI thread's next turn, its number now }
-    function StartBuildJob: Integer;
+    function StartBuildJob(const ACommand: string = 'build'): Integer;
     { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
     function CancelRunningBuild: Boolean;
     { a project is open: the folder has lumi.json or a program (.dpr) }
@@ -201,6 +201,7 @@ begin
     StateLabel.Caption := Format(SRes(@SBuildCurrent), [UnitName]);
     if Shell.ProjectArea.BuildJob <> 0 then
       JobProgress(Shell.ProjectArea.BuildJob, UnitCount, ExpectedUnits, UnitName);
+    EmitEvent('build.progress', ['unit', UnitName, 'done', UnitCount, 'total', ExpectedUnits]);
   end
   else if Pos(' lines compiled', ALine) > 0 then
     TotalLines := Trim(Copy(ALine, 1, Pos(' lines compiled', ALine) - 1))
@@ -1256,7 +1257,7 @@ begin
   ApplyBuildReport(Report);
 end;
 
-function TIdeProject.StartBuildJob: Integer;
+function TIdeProject.StartBuildJob(const ACommand: string): Integer;
 begin
   var Project := Self;
   var Job := StartJob('build', Shell.FFolder, procedure
@@ -1269,7 +1270,7 @@ begin
       Project.BuildCancelled := False;
       try
         Shell.SaveAll;
-        Project.BuildProject;
+        Project.BuildProject(ACommand);
       finally
         Project.BuildJob := 0;
         var Outcome := JsonObjectOf(['ok', Shell.LastBuildOk, 'diagnostics', Shell.Diagnostics.DiagnosticsDoc]);

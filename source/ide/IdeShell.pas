@@ -19,7 +19,7 @@ uses
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
-  IdeModuleApi;
+  IdeModuleApi, IdeProjectApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -176,6 +176,7 @@ type
     { the code under the mouse on an editor's minimap }
     MinimapPreview: TIdeMinimapPreview;
     ModuleApi: TIdeModuleApi;
+    ProjectApi: TIdeProjectApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1062,6 +1063,7 @@ begin
   PackageEditor := TIdePackageEditor.Create(Self);
   MinimapPreview := TIdeMinimapPreview.Create(Self);
   ModuleApi := TIdeModuleApi.Create(Self);
+  ProjectApi := TIdeProjectApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2134,6 +2136,7 @@ begin
   PackageEditor.RegisterCommands;
   MinimapPreview.RegisterCommands;
   ModuleApi.RegisterCommands;
+  ProjectApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2225,13 +2228,17 @@ begin
     procedure(ACall: TCommandCall)
     begin
       { wait=false: a job, its number at once (ide/job/wait, ide/job/cancel, the job.* events) }
+      { command: build, or check (Project > Syntax Check: compiled, not linked) }
+      var Command := ACall.ArgText('command', 'build');
+      if (Command <> 'build') and (Command <> 'check') then
+        raise Exception.Create('command: build or check');
       if SameText(ACall.ArgText('wait', 'true'), 'false') then
       begin
-        ACall.ResultDoc := JsonObjectOf(['job', ProjectArea.StartBuildJob]);
+        ACall.ResultDoc := JsonObjectOf(['job', ProjectArea.StartBuildJob(Command)]);
         Exit;
       end;
       SaveAll;
-      ProjectArea.BuildProject;
+      ProjectArea.BuildProject(Command);
       ACall.ResultDoc := JsonObjectOf(['ok', LastBuildOk, 'diagnostics', Diagnostics.DiagnosticsDoc]);
     end, 'project', '', '', '', Self);
   { the design in front (or the last one): its components, the selection, adding, a property, its text }
@@ -5165,6 +5172,7 @@ begin
   PackageEditor.Free;
   MinimapPreview.Free;
   ModuleApi.Free;
+  ProjectApi.Free;
   inherited Destroy;
 end;
 

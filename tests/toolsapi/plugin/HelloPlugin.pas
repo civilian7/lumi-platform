@@ -54,7 +54,7 @@ end;
 function TUpper.Execute(const AArgsJson: WideString): WideString;
 begin
   Services.Editor.SetText('', UpperCase(Services.Editor.GetText('')));
-  Result := Services.Project.Build(True);
+  Result := Services.Project.Build('', True);
 end;
 
 function TDesign.Execute(const AArgsJson: WideString): WideString;

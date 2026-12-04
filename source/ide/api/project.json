@@ -6,6 +6,10 @@
       "args": {
         "type": "object",
         "properties": {
+          "command": {
+            "type": "string",
+            "description": "build (the default) or check (Syntax Check: compiled, not linked)"
+          },
           "wait": {
             "type": "boolean",
             "description": "false: return {\"job\": n} at once and build as a job (ide/job/wait, ide/job/cancel)"
@@ -179,6 +183,122 @@
     },
     "project.viewSource": {
       "description": "View Source"
+    },
+    "project.info": {
+      "description": "The project",
+      "result": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "configuration": {
+            "type": "string"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "output": {
+            "type": "string",
+            "description": "the program last built"
+          },
+          "lastBuildOk": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array"
+          },
+          "group": {
+            "type": "string"
+          },
+          "groupProjects": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "project.addFile": {
+      "description": "Add a file to the project (copied into its folder, a unit with its form)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "result": {
+        "type": "boolean",
+        "description": "false: it was there already"
+      }
+    },
+    "project.option": {
+      "description": "A project option (a lumi.json key)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "description": "any JSON value; null when not set"
+          }
+        }
+      }
+    },
+    "project.setOption": {
+      "description": "Set a project option (a lumi.json key)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "the value as JSON text; null takes the key away"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      }
+    },
+    "project.setConfiguration": {
+      "description": "Set the build configuration",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Debug, Release or one of the project's"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
     }
   },
   "events": {
@@ -200,6 +320,25 @@
         "diagnostics",
         "output"
       ]
+    },
+    "build.progress": {
+      "data": [
+        "unit",
+        "done",
+        "total"
+      ]
+    },
+    "project.optionsChanged": {
+      "data": [
+        "project",
+        "key"
+      ]
+    },
+    "project.fileAdded": {
+      "data": [
+        "project",
+        "path"
+      ]
     }
   },
   "interface": {
@@ -210,6 +349,30 @@
       [
         "Build",
         "ide.build"
+      ],
+      [
+        "Info",
+        "project.info"
+      ],
+      [
+        "Clean",
+        "project.clean"
+      ],
+      [
+        "AddFile",
+        "project.addFile"
+      ],
+      [
+        "Option",
+        "project.option"
+      ],
+      [
+        "SetOption",
+        "project.setOption"
+      ],
+      [
+        "SetConfiguration",
+        "project.setConfiguration"
       ]
     ]
   }

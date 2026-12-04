@@ -299,11 +299,12 @@ Arguments: `name: type`, `?` when optional.
 
 | Method | Description | Arguments | Result |
 |---|---|---|---|
-| `ide.build` | Build and report | wait: boolean? | ok: boolean?, diagnostics: array?, job: integer? |
+| `ide.build` | Build and report | command: string?, wait: boolean? | ok: boolean?, diagnostics: array?, job: integer? |
 | `package.add` | Add a unit or a required package | path: string?, section: any?, name: string |  |
 | `package.info` | A package's contains and requires | path: string? |  |
 | `package.remove` | Remove a unit or a required package | path: string?, section: any?, name: string |  |
 | `project.add` | Add to Project |  |  |
+| `project.addFile` | Add a file to the project (copied into its folder, a unit with its form) | path: string |  |
 | `project.addNewProject` | Add New Project |  |  |
 | `project.addToRepository` | Add to Repository |  |  |
 | `project.build` | Build |  |  |
@@ -321,22 +322,29 @@ Arguments: `name: type`, `?` when optional.
 | `project.group.activate` | Activate |  |  |
 | `project.group.add` | Add Existing Project |  |  |
 | `project.group.open` | Open Project Group |  |  |
+| `project.info` | The project |  | folder: string?, name: string?, configuration: string?, configurations: array?, output: string?, lastBuildOk: boolean?, files: array?, group: string?, groupProjects: array? |
 | `project.information` | Information |  |  |
 | `project.languages.add` | Add |  |  |
 | `project.languages.remove` | Remove |  |  |
 | `project.languages.update` | Update Language Files |  |  |
+| `project.option` | A project option (a lumi.json key) | key: string | key: string?, value: any? |
 | `project.options` | Options |  |  |
 | `project.optionsPage` | Options | page: integer |  |
 | `project.remove` | Remove from Project |  |  |
 | `project.resources` | Resources and Images |  |  |
+| `project.setConfiguration` | Set the build configuration | name: string |  |
+| `project.setOption` | Set a project option (a lumi.json key) | key: string, value: string |  |
 | `project.syntaxCheck` | Syntax Check |  |  |
 | `project.viewSource` | View Source |  |  |
 
 | Event | Data |
 |---|---|
 | `build.finished` | project, ok, diagnostics, output |
+| `build.progress` | unit, done, total |
 | `build.starting` | project, command |
+| `project.fileAdded` | project, path |
 | `project.opened` | path |
+| `project.optionsChanged` | project, key |
 
 ## refactor
 
@@ -382,15 +390,21 @@ Arguments: `name: type`, `?` when optional.
 | `run.debugTests` | Debug Tests |  |  |
 | `run.detach` | Detach From Program |  |  |
 | `run.evaluate` | Evaluate/Modify |  |  |
+| `run.getParameters` | The run parameters |  |  |
 | `run.inspect` | Inspect |  |  |
 | `run.parameters` | Parameters |  |  |
 | `run.pause` | Program Pause |  |  |
 | `run.profile` | Run with Profiler |  |  |
+| `run.programs` | Programs running (the ones this user may look into) |  | programs: array? |
 | `run.reset` | Program Reset |  |  |
 | `run.run` | Run |  |  |
 | `run.runTests` | Run Tests |  |  |
+| `run.setParameters` | Set the run parameters | parameters: string |  |
 | `run.showExecutionPoint` | Show Execution Point |  |  |
+| `run.start` | Run the program last built, without the debugger |  | program: string?, running: boolean?, pid: integer?, exitCode: integer?, parameters: string? |
+| `run.state` | The running program |  | program: string?, running: boolean?, pid: integer?, exitCode: integer?, parameters: string? |
 | `run.stepOver` | Step Over |  |  |
+| `run.terminate` | End the running program |  |  |
 | `run.testAtCursor` | Run Test at Cursor |  |  |
 | `run.toCursor` | Run to Cursor |  |  |
 | `run.toggleBreakpoint` | Toggle Breakpoint |  |  |
@@ -398,6 +412,11 @@ Arguments: `name: type`, `?` when optional.
 | `run.traceToNextLine` | Trace to Next Source Line |  |  |
 | `run.untilReturn` | Run Until Return |  |  |
 | `run.withoutDebugging` | Run Without Debugging |  |  |
+
+| Event | Data |
+|---|---|
+| `run.ended` | program, exitCode |
+| `run.started` | program, pid |
 
 ## search
 

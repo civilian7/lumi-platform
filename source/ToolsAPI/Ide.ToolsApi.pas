@@ -120,7 +120,35 @@ type
   IProjectServices = interface
     ['{F364C993-FD64-40A8-A98D-50FE8F5F256A}']
     { ide.build: Build and report }
-    function Build(AWait: WordBool): WideString; safecall;
+    function Build(const ACommand: WideString; AWait: WordBool): WideString; safecall;
+    { project.info: The project }
+    function Info: WideString; safecall;
+    { project.clean: Clean }
+    procedure Clean; safecall;
+    { project.addFile: Add a file to the project (copied into its folder, a unit with its form) }
+    function AddFile(const APath: WideString): WordBool; safecall;
+    { project.option: A project option (a lumi.json key) }
+    function Option(const AKey: WideString): WideString; safecall;
+    { project.setOption: Set a project option (a lumi.json key) }
+    procedure SetOption(const AKey, AValue: WideString); safecall;
+    { project.setConfiguration: Set the build configuration }
+    function SetConfiguration(const AName: WideString): WideString; safecall;
+  end;
+
+  IRunServices = interface
+    ['{3AE5F137-EC41-4AFC-A13E-3F29B0964730}']
+    { run.start: Run the program last built, without the debugger }
+    function Start: WideString; safecall;
+    { run.state: The running program }
+    function State: WideString; safecall;
+    { run.terminate: End the running program }
+    function Terminate: WordBool; safecall;
+    { run.getParameters: The run parameters }
+    function GetParameters: WideString; safecall;
+    { run.setParameters: Set the run parameters }
+    procedure SetParameters(const AParameters: WideString); safecall;
+    { run.programs: Programs running (the ones this user may look into) }
+    function Programs: WideString; safecall;
   end;
 
   IIdeServices = interface
@@ -139,6 +167,7 @@ type
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Project: IProjectServices; safecall;
+    function Run: IRunServices; safecall;
   end;
 
   TIdePluginApiVersion = function: Integer; stdcall;

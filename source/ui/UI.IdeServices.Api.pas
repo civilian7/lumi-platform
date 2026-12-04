@@ -61,7 +61,22 @@ type
   end;
 
   TProjectServices = class(TInterfacedObject, IProjectServices)
-    function Build(AWait: WordBool): WideString; safecall;
+    function Build(const ACommand: WideString; AWait: WordBool): WideString; safecall;
+    function Info: WideString; safecall;
+    procedure Clean; safecall;
+    function AddFile(const APath: WideString): WordBool; safecall;
+    function Option(const AKey: WideString): WideString; safecall;
+    procedure SetOption(const AKey, AValue: WideString); safecall;
+    function SetConfiguration(const AName: WideString): WideString; safecall;
+  end;
+
+  TRunServices = class(TInterfacedObject, IRunServices)
+    function Start: WideString; safecall;
+    function State: WideString; safecall;
+    function Terminate: WordBool; safecall;
+    function GetParameters: WideString; safecall;
+    procedure SetParameters(const AParameters: WideString); safecall;
+    function Programs: WideString; safecall;
   end;
 
   TIdeServicesRoot = class(TInterfacedObject, IIdeServices)
@@ -70,6 +85,7 @@ type
     FMessages: IMessageServices;
     FModules: IModuleServices;
     FProject: IProjectServices;
+    FRun: IRunServices;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
@@ -81,6 +97,7 @@ type
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Project: IProjectServices; safecall;
+    function Run: IRunServices; safecall;
   end;
 
 { a command's JSON answer read as a value (a string unquoted) or one of its properties }
@@ -464,13 +481,182 @@ begin
   end;
 end;
 
-function TProjectServices.Build(AWait: WordBool): WideString;
+function TProjectServices.Build(const ACommand: WideString; AWait: WordBool): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
   try
+    if ACommand <> '' then
+      Args.S['command'] := string(ACommand);
     Args.B['wait'] := AWait;
     Answer := ExecuteCommand('ide.build', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TProjectServices.Info: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('project.info', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TProjectServices.Clean;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('project.clean', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TProjectServices.AddFile(const APath: WideString): WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('project.addFile', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TProjectServices.Option(const AKey: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['key'] := string(AKey);
+    Answer := ExecuteCommand('project.option', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TProjectServices.SetOption(const AKey, AValue: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['key'] := string(AKey);
+    Args.S['value'] := string(AValue);
+    Answer := ExecuteCommand('project.setOption', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TProjectServices.SetConfiguration(const AName: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('project.setConfiguration', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TRunServices.Start: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('run.start', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRunServices.State: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('run.state', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRunServices.Terminate: WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('run.terminate', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TRunServices.GetParameters: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('run.getParameters', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TRunServices.SetParameters(const AParameters: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['parameters'] := string(AParameters);
+    Answer := ExecuteCommand('run.setParameters', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TRunServices.Programs: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('run.programs', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -500,6 +686,11 @@ end;
 function TIdeServicesRoot.Project: IProjectServices;
 begin
   Result := FProject;
+end;
+
+function TIdeServicesRoot.Run: IRunServices;
+begin
+  Result := FRun;
 end;
 
 function TIdeServicesRoot.Version: Integer;
@@ -540,6 +731,7 @@ begin
   Root.FMessages := TMessageServices.Create;
   Root.FModules := TModuleServices.Create;
   Root.FProject := TProjectServices.Create;
+  Root.FRun := TRunServices.Create;
   Result := Root;
 end;
 

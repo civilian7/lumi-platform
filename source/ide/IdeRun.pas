@@ -293,6 +293,7 @@ begin
   end;
   LastRunExitCode := -1;
   Shell.Log(SRes(@SLogRun, [ExtractFileName(Shell.LastOutput)]));
+  EmitEvent('run.started', ['program', Shell.LastOutput, 'pid', Integer(Running.ProcessID)]);
 end;
 
 procedure TIdeRun.ResetProgram;
@@ -311,6 +312,7 @@ begin
   begin
     LastRunExitCode := Running.ExitCode;
     Shell.Log(SRes(@SLogRunEnded, [ExtractFileName(Shell.LastOutput), LastRunExitCode]));
+    EmitEvent('run.ended', ['program', Shell.LastOutput, 'exitCode', LastRunExitCode]);
     FreeAndNil(Running);
     Shell.ShowLeaks;
   end;

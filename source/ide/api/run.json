@@ -78,6 +78,148 @@
     },
     "run.withoutDebugging": {
       "description": "Run Without Debugging"
+    },
+    "run.start": {
+      "description": "Run the program last built, without the debugger",
+      "result": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "exitCode": {
+            "type": "integer",
+            "description": "-1 while it runs"
+          },
+          "parameters": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "run.state": {
+      "description": "The running program",
+      "result": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "exitCode": {
+            "type": "integer",
+            "description": "-1 while it runs"
+          },
+          "parameters": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "run.terminate": {
+      "description": "End the running program",
+      "result": {
+        "type": "boolean",
+        "description": "false: none was running"
+      }
+    },
+    "run.getParameters": {
+      "description": "The run parameters",
+      "result": {
+        "type": "string"
+      }
+    },
+    "run.setParameters": {
+      "description": "Set the run parameters",
+      "args": {
+        "type": "object",
+        "properties": {
+          "parameters": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "parameters"
+        ]
+      }
+    },
+    "run.programs": {
+      "description": "Programs running (the ones this user may look into)",
+      "result": {
+        "type": "object",
+        "properties": {
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pid": {
+                  "type": "integer"
+                },
+                "file": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
+  },
+  "events": {
+    "run.started": {
+      "data": [
+        "program",
+        "pid"
+      ]
+    },
+    "run.ended": {
+      "data": [
+        "program",
+        "exitCode"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IRunServices",
+    "property": "Run",
+    "guid": "{3AE5F137-EC41-4AFC-A13E-3F29B0964730}",
+    "methods": [
+      [
+        "Start",
+        "run.start"
+      ],
+      [
+        "State",
+        "run.state"
+      ],
+      [
+        "Terminate",
+        "run.terminate"
+      ],
+      [
+        "GetParameters",
+        "run.getParameters"
+      ],
+      [
+        "SetParameters",
+        "run.setParameters"
+      ],
+      [
+        "Programs",
+        "run.programs"
+      ]
+    ]
   }
 }

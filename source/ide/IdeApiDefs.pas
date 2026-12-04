@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..426] of TApiMethod = (
+  Methods: array[0..437] of TApiMethod = (
     (Id: 'component.createTemplate'; Schema: ''),
     (Id: 'component.import'; Schema: ''),
     (Id: 'component.install'; Schema: ''),
@@ -236,8 +236,9 @@ const
     (Id: 'help.contents'; Schema: ''),
     (Id: 'help.gettingStarted'; Schema: ''),
     (Id: 'help.whatsNew'; Schema: ''),
-    (Id: 'ide.build'; Schema: '{"type":"object","properties":{"wait":{"type":"boolean","description":"false: return {\"job\": n} at' +
-      ' once and build as a job (ide/job/wait, ide/job/cancel)"}}}'),
+    (Id: 'ide.build'; Schema: '{"type":"object","properties":{"command":{"type":"string","description":"build (the default) or chec' +
+      'k (Syntax Check: compiled, not linked)"},"wait":{"type":"boolean","description":"false: return {\"jo' +
+      'b\": n} at once and build as a job (ide/job/wait, ide/job/cancel)"}}}'),
     (Id: 'ide.desktop'; Schema: '{"type":"object","properties":{"layout":{"type":"string"}}}'),
     (Id: 'ide.insight'; Schema: ''),
     (Id: 'ide.openFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
@@ -277,6 +278,7 @@ const
     (Id: 'package.remove'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"section":{"enum":["contains","requires"]},"' +
       'name":{"type":"string"}},"required":["name"]}'),
     (Id: 'project.add'; Schema: ''),
+    (Id: 'project.addFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'project.addNewProject'; Schema: ''),
     (Id: 'project.addToRepository'; Schema: ''),
     (Id: 'project.build'; Schema: ''),
@@ -294,15 +296,21 @@ const
     (Id: 'project.group.activate'; Schema: ''),
     (Id: 'project.group.add'; Schema: ''),
     (Id: 'project.group.open'; Schema: ''),
+    (Id: 'project.info'; Schema: ''),
     (Id: 'project.information'; Schema: ''),
     (Id: 'project.languages.add'; Schema: ''),
     (Id: 'project.languages.remove'; Schema: ''),
     (Id: 'project.languages.update'; Schema: ''),
     (Id: 'project.nodeRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'project.option'; Schema: '{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}'),
     (Id: 'project.options'; Schema: ''),
     (Id: 'project.optionsPage'; Schema: '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}'),
     (Id: 'project.remove'; Schema: ''),
     (Id: 'project.resources'; Schema: ''),
+    (Id: 'project.setConfiguration'; Schema: '{"type":"object","properties":{"name":{"type":"string","description":"Debug, Release or one of the p' +
+      'roject''s"}},"required":["name"]}'),
+    (Id: 'project.setOption'; Schema: '{"type":"object","properties":{"key":{"type":"string"},"value":{"type":"string","description":"the v' +
+      'alue as JSON text; null takes the key away"}},"required":["key","value"]}'),
     (Id: 'project.syntaxCheck'; Schema: ''),
     (Id: 'project.viewSource'; Schema: ''),
     (Id: 'refactor.changeParams'; Schema: ''),
@@ -340,15 +348,21 @@ const
     (Id: 'run.debugTests'; Schema: ''),
     (Id: 'run.detach'; Schema: ''),
     (Id: 'run.evaluate'; Schema: ''),
+    (Id: 'run.getParameters'; Schema: ''),
     (Id: 'run.inspect'; Schema: ''),
     (Id: 'run.parameters'; Schema: ''),
     (Id: 'run.pause'; Schema: ''),
     (Id: 'run.profile'; Schema: ''),
+    (Id: 'run.programs'; Schema: ''),
     (Id: 'run.reset'; Schema: ''),
     (Id: 'run.run'; Schema: ''),
     (Id: 'run.runTests'; Schema: ''),
+    (Id: 'run.setParameters'; Schema: '{"type":"object","properties":{"parameters":{"type":"string"}},"required":["parameters"]}'),
     (Id: 'run.showExecutionPoint'; Schema: ''),
+    (Id: 'run.start'; Schema: ''),
+    (Id: 'run.state'; Schema: ''),
     (Id: 'run.stepOver'; Schema: ''),
+    (Id: 'run.terminate'; Schema: ''),
     (Id: 'run.testAtCursor'; Schema: ''),
     (Id: 'run.toCursor'; Schema: ''),
     (Id: 'run.toggleBreakpoint'; Schema: ''),
@@ -494,8 +508,9 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..15] of string = (
+  Events: array[0..20] of string = (
     'build.finished',
+    'build.progress',
     'build.starting',
     'debug.ended',
     'debug.paused',
@@ -510,7 +525,11 @@ const
     'module.closed',
     'module.opened',
     'module.saved',
-    'project.opened'
+    'project.fileAdded',
+    'project.opened',
+    'project.optionsChanged',
+    'run.ended',
+    'run.started'
   );
 
 function ApiArgsSchema(const AId: string): string;

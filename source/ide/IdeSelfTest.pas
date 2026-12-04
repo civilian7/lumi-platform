@@ -20,7 +20,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, System.RegExpr, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
-  Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
+  Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
   Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
@@ -186,15 +186,15 @@ begin
     Shell.Palette.FoldPage('Standard', True);
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
-    Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TButton') and (Pos('<path', FormClassIcon(UI.StdCtrls.TButton)) > 0) and
-      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TGroupBox') and
+    Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
+      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
     { the list dialogs' filter: part of the name, or a mask }
     var Probe := TListChoice.Create;
     Probe.Dialog := Vcl.Forms.TForm.CreateNew(nil);
     try
-      Probe.Filter := TSCEdit.Create(Probe.Dialog);
+      Probe.Filter := TEdit.Create(Probe.Dialog);
       Probe.Filter.Parent := Probe.Dialog;
       Probe.List := TListBox.Create(Probe.Dialog);
       Probe.List.Parent := Probe.Dialog;
@@ -728,7 +728,7 @@ begin
       var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
       Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
       var ButtonIndex := 0;
-      Shell.FormDesigner.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
+      Shell.FormDesigner.PalettePlace(Shell.Palette, SCButtons.TButton);
       Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
         (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
       Design.Designer.DeleteSelected;
@@ -874,9 +874,9 @@ begin
     Check('palette: non-visual components', Pos('TTimer', string.Join(',', Shell.Palette.VisibleNames)) > 0,
       string.Join(',', Shell.Palette.VisibleNames));
     { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
-    Shell.Palette.Used(UI.StdCtrls.TLabel);
-    Shell.Palette.Used(UI.StdCtrls.TButton);
-    Shell.Palette.Used(UI.StdCtrls.TButton);
+    Shell.Palette.Used(SCLabels.TLabel);
+    Shell.Palette.Used(SCButtons.TButton);
+    Shell.Palette.Used(SCButtons.TButton);
     Shell.Palette.Sort := psMostUsed;
     var ByUse := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.Sort := psPalette;
@@ -1707,7 +1707,7 @@ begin
     if Assigned(ModuleDesign) then
     begin
       var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
-      Shell.FormDesigner.PalettePlace(nil, UI.StdCtrls.TButton);
+      Shell.FormDesigner.PalettePlace(nil, SCButtons.TButton);
       var AfterButton := ModuleDesign.Surface.ComponentCount;
       Shell.FormDesigner.PalettePlace(nil, UI.Timers.TTimer);
       ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
@@ -1863,9 +1863,9 @@ begin
               { the page shown: the plugin's, its text box given a value }
               if (Control is Vcl.Controls.TWinControl) and Control.Visible and not (Control is TTreeView) then
                 for var Inner := 0 to Vcl.Controls.TWinControl(Control).ControlCount - 1 do
-                  if Vcl.Controls.TWinControl(Control).Controls[Inner] is TSCEdit then
+                  if Vcl.Controls.TWinControl(Control).Controls[Inner] is TEdit then
                   begin
-                    TSCEdit(Vcl.Controls.TWinControl(Control).Controls[Inner]).Text := 'typed';
+                    TEdit(Vcl.Controls.TWinControl(Control).Controls[Inner]).Text := 'typed';
                     PluginPageSeen := PluginPageSeen + 'edit ';
                   end;
             end;
@@ -2113,7 +2113,7 @@ begin
       the inspector's event column: a typed handler name goes into the code and the form file }
     Shell.Tabs.ActivePage := NewDesign.Page;
     Shell.FormDesigner.PlaceDesigns;
-    Shell.FormDesigner.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
+    Shell.FormDesigner.PalettePick(Shell.Palette, SCEdit.TEdit);
     { at 120, 200 on the form: the IDE's window gets the click (the form has no window) }
     var ClickPoint := NewDesign.Surface.PixelsToScreen(Point(120, 200));
     Winapi.Windows.ScreenToClient(Shell.Handle, ClickPoint);
@@ -2305,7 +2305,7 @@ begin
       ForceDirectories(PackageRoot);
       var PackageFolder := Shell.NewPackageIn(PackageRoot);
       var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + '.dpk');
-      var ComponentFile := Shell.NewComponentUnit(UI.StdCtrls.TButton, 'TMyLamp', 'Samples', PackageFolder);
+      var ComponentFile := Shell.NewComponentUnit(SCButtons.TButton, 'TMyLamp', 'Samples', PackageFolder);
       var ComponentAdded := Shell.AddUnitToPackage(PackageFile, ComponentFile);
       var PackageAddedTwice := Shell.AddUnitToPackage(PackageFile, ComponentFile);
       ForceDirectories(TPath.Combine(PackageRoot, 'shared'));
@@ -2719,14 +2719,14 @@ begin
     SendMessage(Shell.Handle, WM_RBUTTONUP, 0, PaletteParam);
     Pump;
     { Favorites: a page of its own, first; Jump to Category }
-    Shell.Palette.SetFavorite(UI.StdCtrls.TButton, True);
+    Shell.Palette.SetFavorite(SCButtons.TButton, True);
     var FavoritePages := Shell.Palette.PageNames;
     var FavoriteRows := string.Join(' ', Shell.Palette.VisibleNames);
-    Shell.Palette.SetFavorite(UI.StdCtrls.TButton, False);
+    Shell.Palette.SetFavorite(SCButtons.TButton, False);
     Shell.Palette.JumpToPage('Additional');
     Check('palette: favorites and jump to category', (Length(FavoritePages) > 1) and
       (FavoritePages[0] = TIdeToolPalette.FavoritesPage) and FavoriteRows.StartsWith('[Favorites] TButton') and
-      not Shell.Palette.IsFavorite(UI.StdCtrls.TButton), FavoriteRows);
+      not Shell.Palette.IsFavorite(SCButtons.TButton), FavoriteRows);
     { Configure Palette: a box per component; a component hidden goes off the palette }
     var PaletteDialog := Shell.ConfigurePalette(False);
     var ConfigureRows := 0;
@@ -2734,9 +2734,9 @@ begin
       if PaletteDialog.Components[Index] is TListBox then
         ConfigureRows := TListBox(PaletteDialog.Components[Index]).Items.Count;
     PaletteDialog.Free;
-    Shell.Palette.SetHidden(UI.StdCtrls.TButton, True);
+    Shell.Palette.SetHidden(SCButtons.TButton, True);
     var HiddenRows := string.Join(' ', Shell.Palette.VisibleNames);
-    Shell.Palette.SetHidden(UI.StdCtrls.TButton, False);
+    Shell.Palette.SetHidden(SCButtons.TButton, False);
     Check('palette: configure (hide a component)', (ConfigureRows = Length(Shell.Palette.AllClasses)) and
       not HiddenRows.Contains('TButton') and string.Join(' ', Shell.Palette.VisibleNames).Contains('TButton'),
       Format('%d rows; %s', [ConfigureRows, HiddenRows]));
@@ -2918,15 +2918,15 @@ begin
     Shell.FormDesigner.PlaceDesigns;
     var DropButtonsBefore := 0;
     for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
-      if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+      if NewDesign.Surface.Components[Index] is SCButtons.TButton then
         Inc(DropButtonsBefore);
-    Shell.FormDesigner.PaletteDrop(Shell.Palette, UI.StdCtrls.TButton, NewDesign.Surface.PixelsToScreen(
+    Shell.FormDesigner.PaletteDrop(Shell.Palette, SCButtons.TButton, NewDesign.Surface.PixelsToScreen(
       Point(Round(200 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom), Round(300 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom))));
     var DropBack := NewDesign.Surface.ScreenToPixels(NewDesign.Surface.PixelsToScreen(Point(400, 600)));
     var Dropped: UI.Controls.TControl := nil;
     var DropButtonsAfter := 0;
     for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
-      if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+      if NewDesign.Surface.Components[Index] is SCButtons.TButton then
       begin
         Inc(DropButtonsAfter);
         Dropped := UI.Controls.TControl(NewDesign.Surface.Components[Index]);
@@ -2942,7 +2942,7 @@ begin
       ExecuteCommand('edit.delete');
     end;
     Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
-      (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+      (SCEdit.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
     { the events every control has (Delphi's), and each one's handler written with its own parameters }
     var EventCount := 0;
     var EventList: PPropList := nil;
@@ -2955,7 +2955,7 @@ begin
     end;
     Check('events: a control has Delphi''s', (EventCount >= 15) and
       (EventParamText(Placed, 'OnKeyDown') = '(Sender: TObject; var Key: Word; Shift: TShiftState)') and
-      (EventParamText(Placed, 'OnMouseDown') = '(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single)') and
+      (EventParamText(Placed, 'OnMouseDown') = '(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer)') and
       (EventParamText(Placed, 'OnChange') = '(Sender: TObject)') and
       (EventParamText(NewDesign.Surface, 'OnCloseQuery') = '(Sender: TObject; var CanClose: Boolean)') and
       (EventParamText(NewDesign.Surface, 'OnActivate') = '(Sender: TObject)'),
@@ -3187,7 +3187,7 @@ begin
       CompletionEditor.Lines[10] := '  TButton';
       CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
       var ButtonUnit := Shell.CodeInsight.CompletionUsesUnit(CompletionEditor, 'TButton');
-      Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  UI.StdCtrls;'),
+      Check('completion adds the unit', (ButtonUnit = 'SCButtons') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  SCButtons;'),
         ButtonUnit + ' / ' + string.Join(',', Shell.CodeInsight.UnitsDeclaring(CompletionEditor, 'TButton')));
       Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
         (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  SCJson') and

@@ -24,7 +24,7 @@ uses
 type
   /// <summary>
   ///   테마 지원 라디오 버튼 그룹. VCL TRadioGroup 대응.
-  ///   TSCRadioButton 자식 없이 D2D로 직접 렌더링합니다.
+  ///   TRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
   TRadioGroup = class(TCustomItemGroup)
@@ -61,7 +61,7 @@ end;
 
 procedure TRadioGroup.DrawItemGlyph(const AGlyphRect: TRect; AIndex: Integer);
 begin
-  { 주의: 공용 글리프에 맡긴다 — 여기서 원과 점을 직접 그리면 TSCRadioButton 과
+  { 주의: 공용 글리프에 맡긴다 — 여기서 원과 점을 직접 그리면 TRadioButton 과
     모양이 달라지고 선 굵기가 DPI 로 스케일되지 않는다. }
   TGlyphs.DrawRadio(D2D, AGlyphRect,
     IsItemOn(AIndex), AIndex = HoverIndex, Enabled, CurrentPPI);
@@ -99,5 +99,9 @@ begin
   Result := [upSelectionItem, upInvoke];
 end;
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TRadioGroup]);
 
 end.

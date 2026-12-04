@@ -71,7 +71,7 @@ type
     methods' bodies first) or the unit's routines on the right; the caret's place shown, a choice jumps }
   TNavBar = class(TComponent)
   public
-    Panel: TSCPanel;
+    Panel: TPanel;
     Types, Members: TComboBox;
     Editor: TSCCodeEditor;
     FileName: string;
@@ -116,7 +116,7 @@ type
   { the self-test's frame and a form it is placed on: the frame's own file read where it is placed }
   TCheckFrame = class(UI.ExtCtrls.TFrame)
   published
-    FrameEdit: UI.StdCtrls.TEdit;
+    FrameEdit: SCEdit.TEdit;
   end;
   TCheckFrameHost = class(UI.Forms.TForm)
   published
@@ -126,7 +126,7 @@ type
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
   TListChoice = class
     Dialog: Vcl.Forms.TForm;
-    Filter: TSCEdit;
+    Filter: TEdit;
     List: TListBox;
     Chosen: Integer;
     { every item, and the indexes of the ones the filter lets through (the list's rows) }
@@ -154,7 +154,7 @@ type
 
   { a button of the caption bar (the platform's, styled by CSS: Button.title-tool in data\ide.css): an icon of
     Segoe Fluent Icons, a text, or the text with the icon after it }
-  TIdeTitleTool = class(UI.StdCtrls.TButton)
+  TIdeTitleTool = class(UI.Forms.TTitleBarButton)
   protected
     procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
   public
@@ -295,7 +295,7 @@ type
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TTreeView;
     { the file explorer's filter: a part of the names shown }
-    FileFilter: TSCEdit;
+    FileFilter: TEdit;
     { Find in Files' folder when not the project's (the file explorer's Find in Folder) }
     FindInFilesFolder: string;
     { the tab Follow the Editor followed last }
@@ -306,12 +306,12 @@ type
     FilesWatchDue: UInt64;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
-    EditorArea, EditorBar: TSCPanel;
+    EditorArea, EditorBar: TPanel;
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
     { the object inspector's instance list on top (Delphi): the design's form and components }
-    InspectorHost: TSCPanel;
+    InspectorHost: TPanel;
     Instances: TComboBox;
     InstanceNames: TArray<string>;
     FillingInstances: Boolean;
@@ -354,14 +354,14 @@ type
     { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
     AssistantStarted: Boolean;
     { View > Model View: the project's classes or units drawn (Mermaid); the text drawn last }
-    DiagramPanel: TSCPanel;
+    DiagramPanel: TPanel;
     DiagramImage: TSCImage;
     DiagramUnits: Boolean;
     { the classes' members shown at most (Expand All: -1 all, Collapse All: 0 none, else Insight.Diagram's) }
     DiagramMemberLimit: Integer;
     DiagramSource: string;
     { View > Data Explorer: the project's data windows (their REST resources); a resource's rows below }
-    DataPanel: TSCPanel;
+    DataPanel: TPanel;
     DataTree: TTreeView;
     { Memory Leaks: the last run's report (the program and its file) }
     LeakTree: TTreeView;
@@ -1151,7 +1151,7 @@ begin
   RightDock.DockEdge := deRight;
   RightDock.Align := alRight;
   RightDock.Width := 240;
-  EditorArea := TSCPanel.Create(Self);
+  EditorArea := TPanel.Create(Self);
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
   BottomDock := TDockHost.Create(Self);
@@ -1161,7 +1161,7 @@ begin
   BottomDock.Align := alBottom;
   BottomDock.Height := 160;
   { the editor window's own line, over the messages }
-  EditorBar := TSCPanel.Create(Self);
+  EditorBar := TPanel.Create(Self);
   EditorBar.Parent := EditorArea;
   EditorBar.Align := alBottom;
   EditorBar.Height := 24;
@@ -1212,7 +1212,7 @@ begin
   Tabs.TabMenu.AddSeparator;
   TabPagesItem := Tabs.TabMenu.AddSubmenu(SRes(@SMenuPages));
   Tabs.TabMenu.OnPopup := TabMenuPopup;
-  InspectorHost := TSCPanel.Create(Self);
+  InspectorHost := TPanel.Create(Self);
   Instances := TComboBox.Create(Self);
   Instances.Parent := InspectorHost;
   Instances.Align := alTop;
@@ -1263,7 +1263,7 @@ begin
   Debugging.LocalVariables := TTreeView.Create(Self);
   Debugging.LocalVariables.OnNodeExpand := Debugging.DebugNodeExpand;
   NewPanel('locals', Debugging.LocalVariables, BottomDock);
-  Debugging.WatchPanel := TSCPanel.Create(Self);
+  Debugging.WatchPanel := TPanel.Create(Self);
   Debugging.WatchTabs := TTabSet.Create(Debugging.WatchPanel);
   Debugging.WatchTabs.Parent := Debugging.WatchPanel;
   Debugging.WatchTabs.Align := alBottom;
@@ -1294,17 +1294,17 @@ begin
   Debugging.BreakpointList.ShowCheckBoxes := True;
   Debugging.BreakpointList.OnCheckClick := Debugging.BreakpointCheckClick;
   NewPanel('breakpoints', Debugging.BreakpointList, BottomDock);
-  Git.GitPanel := TSCPanel.Create(Self);
-  var GitBar := TSCPanel.Create(Git.GitPanel);
+  Git.GitPanel := TPanel.Create(Self);
+  var GitBar := TPanel.Create(Git.GitPanel);
   GitBar.Parent := Git.GitPanel;
   GitBar.Align := alTop;
   GitBar.Height := 32;
-  var CommitButton := TSCButton.Create(GitBar);
+  var CommitButton := TButton.Create(GitBar);
   CommitButton.Parent := GitBar;
   CommitButton.Caption := SRes(@SGitCommit);
   CommitButton.SetBounds(4, 3, 96, 26);
   CommitButton.OnClick := Git.GitCommitClick;
-  var RefreshButton := TSCButton.Create(GitBar);
+  var RefreshButton := TButton.Create(GitBar);
   RefreshButton.Parent := GitBar;
   RefreshButton.Caption := SRes(@SGitRefresh);
   RefreshButton.SetBounds(104, 3, 96, 26);
@@ -1341,12 +1341,12 @@ begin
       ForAll.RadioItem := True;
       ForAll.Checked := Git.GitHistoryFile = '';
     end);
-  var PendingPanel := TSCPanel.Create(Self);
-  var PendingBar := TSCPanel.Create(PendingPanel);
+  var PendingPanel := TPanel.Create(Self);
+  var PendingBar := TPanel.Create(PendingPanel);
   PendingBar.Parent := PendingPanel;
   PendingBar.Align := alTop;
   PendingBar.Height := 32;
-  var ApplyButton := TSCButton.Create(PendingBar);
+  var ApplyButton := TButton.Create(PendingBar);
   ApplyButton.Parent := PendingBar;
   ApplyButton.Caption := SRes(@SRefactorApply);
   ApplyButton.SetBounds(4, 3, 96, 26);
@@ -1364,31 +1364,31 @@ begin
       APopup.AddItem(SRes(@SRefactorDiscard), procedure(ASender: TObject) begin DiscardPendingEdits; end).Enabled :=
         Length(PendingEdits) > 0;
     end);
-  HelpArea.HelpHost := TSCPanel.Create(Self);
+  HelpArea.HelpHost := TPanel.Create(Self);
   NewPanel('help', HelpArea.HelpHost, BottomDock);
-  DiagramPanel := TSCPanel.Create(Self);
+  DiagramPanel := TPanel.Create(Self);
   DiagramMemberLimit := DiagramMembers;
-  var DiagramBar := TSCPanel.Create(DiagramPanel);
+  var DiagramBar := TPanel.Create(DiagramPanel);
   DiagramBar.Parent := DiagramPanel;
   DiagramBar.Align := alTop;
   DiagramBar.Height := 32;
-  var ClassesButton := TSCButton.Create(DiagramBar);
+  var ClassesButton := TButton.Create(DiagramBar);
   ClassesButton.Parent := DiagramBar;
   ClassesButton.Caption := SRes(@SDiagramClasses);
   ClassesButton.SetBounds(4, 3, 96, 26);
   ClassesButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := False; RefreshModelView; end;
-  var UnitsButton := TSCButton.Create(DiagramBar);
+  var UnitsButton := TButton.Create(DiagramBar);
   UnitsButton.Parent := DiagramBar;
   UnitsButton.Caption := SRes(@SDiagramUnits);
   UnitsButton.SetBounds(104, 3, 96, 26);
   UnitsButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := True; RefreshModelView; end;
   { Delphi's Expand All / Collapse All: every class's members, or the classes alone }
-  var ExpandButton := TSCButton.Create(DiagramBar);
+  var ExpandButton := TButton.Create(DiagramBar);
   ExpandButton.Parent := DiagramBar;
   ExpandButton.Caption := SRes(@SDiagramExpandAll);
   ExpandButton.SetBounds(212, 3, 110, 26);
   ExpandButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.expandAll'); end;
-  var CollapseButton := TSCButton.Create(DiagramBar);
+  var CollapseButton := TButton.Create(DiagramBar);
   CollapseButton.Parent := DiagramBar;
   CollapseButton.Caption := SRes(@SDiagramCollapseAll);
   CollapseButton.SetBounds(326, 3, 110, 26);
@@ -1397,7 +1397,7 @@ begin
   DiagramImage.Parent := DiagramPanel;
   DiagramImage.Align := alClient;
   NewPanel('modelView', DiagramPanel, BottomDock);
-  DataPanel := TSCPanel.Create(Self);
+  DataPanel := TPanel.Create(Self);
   DataRows := TMemo.Create(DataPanel);
   DataRows.Parent := DataPanel;
   DataRows.Align := alBottom;
@@ -1502,8 +1502,8 @@ begin
       end;
     end;
   NewPanel('positioner', Positioner, RightDock);
-  var FilesPanel := TSCPanel.Create(Self);
-  FileFilter := TSCEdit.Create(FilesPanel);
+  var FilesPanel := TPanel.Create(Self);
+  FileFilter := TEdit.Create(FilesPanel);
   FileFilter.Parent := FilesPanel;
   FileFilter.Align := alTop;
   FileFilter.OnChange := FileFilterChange;
@@ -4332,19 +4332,19 @@ begin
     List.Parent := Dialog;
     List.SetBounds(12, 12, 200, 300);
     var Labels := [SRes(@SToolTitle), SRes(@SToolProgram), SRes(@SToolParameters)];
-    var Edits: TArray<TSCEdit> := nil;
+    var Edits: TArray<TEdit> := nil;
     for var Index := 0 to 2 do
     begin
-      var Caption := TSCLabel.Create(Dialog);
+      var Caption := TLabel.Create(Dialog);
       Caption.Parent := Dialog;
       Caption.Caption := Labels[Index];
       Caption.SetBounds(224, 12 + Index * 60, 320, 20);
-      var Edit := TSCEdit.Create(Dialog);
+      var Edit := TEdit.Create(Dialog);
       Edit.Parent := Dialog;
       Edit.SetBounds(224, 34 + Index * 60, 320, 28);
       Edits := Edits + [Edit];
     end;
-    var Hint := TSCLabel.Create(Dialog);
+    var Hint := TLabel.Create(Dialog);
     Hint.Parent := Dialog;
     Hint.Caption := '$EDNAME  $PATH  $PROJECT  $LINE  $COL';
     Hint.SetBounds(224, 196, 320, 20);
@@ -4373,7 +4373,7 @@ begin
     for var Tool in Tools_ do
       List.Items.Add(Tool.Title);
     List.OnSelect := ToolListChangeHandler(List, Show);
-    var Add := TSCButton.Create(Dialog);
+    var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
     Add.SetBounds(12, 320, 96, 28);
@@ -4387,7 +4387,7 @@ begin
         List.SelectedIndex := High(Tools_);
         Show(High(Tools_));
       end);
-    var Remove := TSCButton.Create(Dialog);
+    var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
     Remove.SetBounds(116, 320, 96, 28);
@@ -5368,17 +5368,17 @@ end;
 { OK and Cancel at the bottom right (Delphi's dialogs) }
 procedure TIdeShell.DialogButtons(ADialog: Vcl.Forms.TForm);
 begin
-  var Bar := TSCPanel.Create(ADialog);
+  var Bar := TPanel.Create(ADialog);
   Bar.Parent := ADialog;
   Bar.Align := alBottom;
   Bar.Height := 44;
-  var Cancel := TSCButton.Create(ADialog);
+  var Cancel := TButton.Create(ADialog);
   Cancel.Parent := Bar;
   Cancel.Caption := SRes(@SDialogCancel);
   Cancel.ModalResult := mrCancel;
   Cancel.Cancel := True;
   Cancel.SetBounds(ADialog.ClientWidth - 96, 8, 84, 28);
-  var Ok := TSCButton.Create(ADialog);
+  var Ok := TButton.Create(ADialog);
   Ok.Parent := Bar;
   Ok.Caption := SRes(@SDialogOk);
   Ok.ModalResult := mrOk;
@@ -6443,37 +6443,37 @@ procedure TIdeShell.FindInFilesDialog;
 begin
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 300);
   try
-    var TextLabel := TSCLabel.Create(Dialog);
+    var TextLabel := TLabel.Create(Dialog);
     TextLabel.Parent := Dialog;
     TextLabel.Caption := SRes(@SFindText);
     TextLabel.SetBounds(12, 12, 400, 20);
-    var Text := TSCEdit.Create(Dialog);
+    var Text := TEdit.Create(Dialog);
     Text.Parent := Dialog;
     Text.SetBounds(12, 34, 400, 28);
     { the word at the caret to start with, as Delphi }
     if Assigned(ActiveEditor) then
       Text.Text := ActiveEditor.WordAtCursor;
-    var MaskLabel := TSCLabel.Create(Dialog);
+    var MaskLabel := TLabel.Create(Dialog);
     MaskLabel.Parent := Dialog;
     MaskLabel.Caption := SRes(@SFindMask);
     MaskLabel.SetBounds(12, 70, 400, 20);
-    var Masks := TSCEdit.Create(Dialog);
+    var Masks := TEdit.Create(Dialog);
     Masks.Parent := Dialog;
     Masks.Text := '*.pas;*.dpr;*.form';
     Masks.SetBounds(12, 92, 400, 28);
-    var CaseSensitive := TSCCheckBox.Create(Dialog);
+    var CaseSensitive := TCheckBox.Create(Dialog);
     CaseSensitive.Parent := Dialog;
     CaseSensitive.Caption := SRes(@SFindCase);
     CaseSensitive.SetBounds(12, 128, 200, 24);
-    var Regex := TSCCheckBox.Create(Dialog);
+    var Regex := TCheckBox.Create(Dialog);
     Regex.Parent := Dialog;
     Regex.Caption := SRes(@SFindRegex);
     Regex.SetBounds(220, 128, 200, 24);
-    var Replacing := TSCCheckBox.Create(Dialog);
+    var Replacing := TCheckBox.Create(Dialog);
     Replacing.Parent := Dialog;
     Replacing.Caption := SRes(@SFindReplaceWith);
     Replacing.SetBounds(12, 160, 400, 24);
-    var Replacement := TSCEdit.Create(Dialog);
+    var Replacement := TEdit.Create(Dialog);
     Replacement.Parent := Dialog;
     Replacement.SetBounds(12, 188, 400, 28);
     Dialog.ActiveControl := Text;
@@ -8385,7 +8385,7 @@ begin
             Dec(ARow);
           end;
       end;
-    var Rename := TSCButton.Create(Dialog);
+    var Rename := TButton.Create(Dialog);
     Rename.Parent := Dialog;
     Rename.Caption := SRes(@SFilesRename);
     Rename.SetBounds(12, 320, 140, 28);
@@ -8405,7 +8405,7 @@ begin
         Items[Index] := Name;
         List.Items[List.SelectedIndex].Caption := Name;
       end);
-    var Remove := TSCButton.Create(Dialog);
+    var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
     Remove.SetBounds(160, 320, 96, 28);
@@ -8542,7 +8542,7 @@ begin
     List.SetBounds(12, 12, 532, 300);
     for var Folder in Folders do
       List.Items.Add(Folder);
-    var Add := TSCButton.Create(Dialog);
+    var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
     Add.SetBounds(12, 320, 96, 28);
@@ -8560,7 +8560,7 @@ begin
           FolderDialog.Free;
         end;
       end);
-    var Remove := TSCButton.Create(Dialog);
+    var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
     Remove.SetBounds(116, 320, 96, 28);
@@ -8741,7 +8741,7 @@ begin
     for var Off in Options.DisabledPackages.Split([';']) do
       if Off <> '' then
         AddRow(Off, False);
-    var Add := TSCButton.Create(Dialog);
+    var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
     Add.SetBounds(444, 12, 100, 28);
@@ -8761,7 +8761,7 @@ begin
           FileDialog.Free;
         end;
       end);
-    var Remove := TSCButton.Create(Dialog);
+    var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
     Remove.SetBounds(444, 46, 100, 28);
@@ -8773,7 +8773,7 @@ begin
         Delete(Paths, At, 1);
         List.Items.Delete(At);
       end);
-    var ShowIt := TSCButton.Create(Dialog);
+    var ShowIt := TButton.Create(Dialog);
     ShowIt.Parent := Dialog;
     ShowIt.Caption := PlainCaption(SRes(@SPackagesShowInFolder));
     ShowIt.SetBounds(444, 80, 100, 28);
@@ -8886,6 +8886,11 @@ begin
       Continue;
     var Modifier := if pfVar in Flags then 'var ' else if pfOut in Flags then 'out ' else
       if (pfConst in Flags) or (pfConstRef in Flags) then 'const ' else '';
+    { the RTTI's names of Integer and Cardinal are their FPC aliases: written as Delphi writes them }
+    if SameText(TypeName, 'LongInt') then
+      TypeName := 'Integer'
+    else if SameText(TypeName, 'LongWord') then
+      TypeName := 'Cardinal';
     if pfArray in Flags then
       TypeName := 'array of ' + TypeName;
     var Head := Modifier + '|' + TypeName;
@@ -9061,7 +9066,7 @@ begin
     Bar.Shell := Self;
     Bar.Editor := Result;
     Bar.FileName := AFileName;
-    Bar.Panel := TSCPanel.Create(Bar);
+    Bar.Panel := TPanel.Create(Bar);
     Bar.Panel.Parent := Page;
     Bar.Panel.Align := alTop;
     Bar.Panel.Height := 28;
@@ -9453,7 +9458,7 @@ begin
   WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
@@ -11478,7 +11483,7 @@ begin
     Choice.Dialog.SetBounds(0, 0, 360, 420);
     Choice.Dialog.KeyPreview := True;
     Choice.Dialog.OnKeyDown := Choice.DialogKeyDown;
-    Choice.Filter := TSCEdit.Create(Choice.Dialog);
+    Choice.Filter := TEdit.Create(Choice.Dialog);
     Choice.Filter.Parent := Choice.Dialog;
     Choice.Filter.Align := alTop;
     Choice.Filter.OnChange := Choice.FilterChange;

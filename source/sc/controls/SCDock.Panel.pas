@@ -379,7 +379,7 @@ begin
   FAllowedAreas := SC_DOCK_ALL_AREAS;
   FAllowFloat := True;
   FMovable := True;
-  // TSCPanel 과 동일한 창 설정 — csOpaque(배경 지우기 생략, 우리가 전면 페인트)
+  // TPanel 과 동일한 창 설정 — csOpaque(배경 지우기 생략, 우리가 전면 페인트)
   // + csCaptureMouse(캡션 드래그·버튼 누름 추적). csDoubleClicks 로 캡션 더블클릭을 받는다.
   ControlStyle := ControlStyle + [csCaptureMouse, csOpaque, csDoubleClicks];
   FCaptionHeight := SC_DOCK_CAPTION_HEIGHT;
@@ -416,7 +416,7 @@ begin
   inherited;
 
   // 자식(콘텐츠) 영역을 패널 페인트에서 제외 — D2D 재페인트가 자식 위를 덮어 자식이 스스로
-  // 다시 그릴 때까지 빈 화면으로 보이는 문제를 막는다(TSCPanel 선례).
+  // 다시 그릴 때까지 빈 화면으로 보이는 문제를 막는다(TPanel 선례).
   Params.Style := Params.Style or WS_CLIPCHILDREN;
 end;
 

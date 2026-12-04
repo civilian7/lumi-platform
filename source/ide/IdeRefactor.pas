@@ -517,11 +517,11 @@ begin
   { the new name over the places it changes (Delphi's refactoring preview) }
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorRename)), 560, 420);
   try
-    var NameLabel := TSCLabel.Create(Dialog);
+    var NameLabel := TLabel.Create(Dialog);
     NameLabel.Parent := Dialog;
     NameLabel.Caption := SRes(@SRenameNewName);
     NameLabel.SetBounds(12, 12, 520, 20);
-    var NewName := TSCEdit.Create(Dialog);
+    var NewName := TEdit.Create(Dialog);
     NewName.Parent := Dialog;
     NewName.Text := OldName;
     NewName.SetBounds(12, 34, 520, 28);
@@ -1823,11 +1823,11 @@ begin
   begin
     var Dialog := Shell.ModalDialog(PlainCaption(SRes(if AField then @SCmdRefactorDeclareField else @SCmdRefactorDeclareVariable)), 420, 170);
     try
-      var TypeLabel := TSCLabel.Create(Dialog);
+      var TypeLabel := TLabel.Create(Dialog);
       TypeLabel.Parent := Dialog;
       TypeLabel.Caption := Name + ': ';
       TypeLabel.SetBounds(12, 16, 390, 20);
-      var TypeEdit := TSCEdit.Create(Dialog);
+      var TypeEdit := TEdit.Create(Dialog);
       TypeEdit.Parent := Dialog;
       TypeEdit.Text := TypeName;
       TypeEdit.SetBounds(12, 40, 390, 28);

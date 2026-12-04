@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   그룹 제목(캡션) 표시의 <b>단일 출처</b>. 그룹 상자 계열(<c>TSCGroupBox</c>·
+///   그룹 제목(캡션) 표시의 <b>단일 출처</b>. 그룹 상자 계열(<c>TGroupBox</c>·
 ///   <c>TRadioGroup</c> 등)이 제목 띠를 같은 규칙으로 그리도록 렌더 로직을 모은다 —
 ///   테두리/카드형 헤더, 캡션 사용 여부, 캡션의 위치(왼쪽·가운데·오른쪽).
 ///
@@ -94,7 +94,7 @@ type
     ///   사각 테두리가 놓일 자리. <c>gtsEmbedded</c> 는 띠 중앙부터, 나머지는 0 부터 시작한다.
     ///   <c>gtsDivider</c> 는 테두리가 없으므로 <b>빈 사각</b>을 돌려준다.
     /// </summary>
-    /// <remarks>테두리를 <b>서술자(<c>TBorder</c>)대로</b> 그리는 컨트롤(<c>TSCGroupBox</c>)은
+    /// <remarks>테두리를 <b>서술자(<c>TBorder</c>)대로</b> 그리는 컨트롤(<c>TGroupBox</c>)은
     ///   이 자리만 받아 <c>StyleDrawBorder</c> 로 그린다 — 파선·둥근 모서리가 다른 컨트롤과 같은 규칙이 된다.
     ///   <see cref="PaintFrame"/> 은 이 자리에 1px 실선을 긋는 기본 판이다.</remarks>
     class function FrameRect(AD2D: TD2DCanvas; const ABounds: TRect; const AParams: TGroupTitleParams): TRect; static;

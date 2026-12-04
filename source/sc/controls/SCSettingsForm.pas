@@ -403,7 +403,7 @@ begin
     컨트롤(FContent 내부)로 재귀하도록 한다. 없으면 키보드 포커스가 막힌다. }
   ControlStyle := ControlStyle + [csOpaque, csAcceptsControls];
 
-  var LPanel := TSCPanel.Create(Self);
+  var LPanel := TPanel.Create(Self);
   LPanel.Parent := Self;
   LPanel.BorderEdges := [];
   LPanel.DoubleBuffered := True;
@@ -1000,7 +1000,7 @@ end;
 procedure TSettingsForm.BuildFooter(AParent: TWinControl);
 begin
   {
-    주의: <b>푸터를 손으로 짓지 않는다.</b> <c>TSCPanel</c> 에 단추 둘을 92×30 으로
+    주의: <b>푸터를 손으로 짓지 않는다.</b> <c>TPanel</c> 에 단추 둘을 92×30 으로
       박으면 폭·높이·간격·세로 가운데·윗변 선이 <b>전부 상수</b>가 된다 —
       <c>Density := cdCompact</c> 를 줘도 <b>아무 일도 일어나지 않고</b>,
       번역이 길어져도 같은 자리에서 잘린다.
@@ -1129,7 +1129,7 @@ function TSettingsForm.ContentColumns(AParent: TWinControl): TSettingsColumns;
 begin
   var LM := Metrics;
 
-  if AParent is TSCGroupBox then
+  if AParent is TGroupBox then
   begin
     Result.Left := 0;
     Result.Width := AParent.ClientWidth;
@@ -1163,7 +1163,7 @@ begin
   var LCols := ContentColumns(AParent);
 
   { 지금 담고 있는 묶음 상자. 없으면(머리를 아직 못 만났으면) 패널에 바로 놓는다. }
-  var LBox: TSCGroupBox := nil;
+  var LBox: TGroupBox := nil;
 
   { 패널 기준 Y 와 상자 안 Y — 상자에 들어가면 좌표계가 바뀌므로 따로 센다. }
   var LPanelY := LM.RowGap;
@@ -1191,7 +1191,7 @@ begin
         주의: 그 방식은 <c>ContentPadding</c> 을 0 으로 두는 것이 보통이다(컴포넌트 설명).
         주의: 안쪽 항목은 들여 쓰지 않는다(<c>ContentColumns</c>) — 상자 안에서 여백을 한 번 더
         주면 묶음이 있는 탭만 오른쪽 끝이 안으로 들어와 탭마다 끝이 갈린다. }
-      LBox := TSCGroupBox.Create(Self);
+      LBox := TGroupBox.Create(Self);
       LBox.Parent := AParent;
       LBox.Caption := LField.Caption;
       LBox.TitleStyle := gtsDivider;
@@ -1256,7 +1256,7 @@ begin
     LSwitch.SetBounds(LLeft + LContentW - Sc(38), AY, Sc(38), LM.SwitchH);
     LSwitch.Anchors := [akTop, akRight];
 
-    var LSwLabel := TSCLabel.Create(Self);
+    var LSwLabel := TLabel.Create(Self);
     LSwLabel.Parent := AParent;
     { 캡션도 마크업을 허용한다 — 힌트와 같은 규칙(있을 때만 켠다). }
     LSwLabel.UseHtml := HtmlTextHasMarkup(AField.Caption);
@@ -1299,7 +1299,7 @@ begin
       var LCtrlX := LCols.ValueLeft;
       var LCtrlW := LCols.ValueWidth;
 
-      var LLbl := TSCLabel.Create(Self);
+      var LLbl := TLabel.Create(Self);
       LLbl.Parent := AParent;
       LLbl.UseHtml := HtmlTextHasMarkup(AField.Caption);
       LLbl.Caption := AField.Caption;
@@ -1328,7 +1328,7 @@ begin
           begin
             { 주의: 폴더는 <b>고르게</b> 한다 — 경로를 손으로 치게 두면 길고 틀리기 쉽다.
               <c>TDirectoryEdit</c> 는 <c>TButtonEdit</c> 파생이라 값 읽고 쓰기는
-              <c>TSCEdit</c> 와 같은 길을 쓴다. }
+              <c>TEdit</c> 와 같은 길을 쓴다. }
             var LDir := TDirectoryEdit.Create(Self);
             LDir.Parent := AParent;
             LDir.SetBounds(LCtrlX, AY, LCtrlW, LM.CtrlH);
@@ -1337,7 +1337,7 @@ begin
           end;
         skText, skSlider:
           begin
-            var LEdit := TSCEdit.Create(Self);
+            var LEdit := TEdit.Create(Self);
             LEdit.Parent := AParent;
             LEdit.SetBounds(LCtrlX, AY, LCtrlW, LM.CtrlH);
             LEdit.Anchors := [akLeft, akTop, akRight];
@@ -1366,7 +1366,7 @@ begin
           end;
         skPassword:
           begin
-            var LEdit := TSCEdit.Create(Self);
+            var LEdit := TEdit.Create(Self);
             LEdit.Parent := AParent;
             LEdit.PasswordChar := '*';
             LEdit.SetBounds(LCtrlX, AY, LCtrlW, LM.CtrlH);
@@ -1426,23 +1426,23 @@ begin
   if (AField.Hint <> '') and AField.HintInline then
   begin
     var LHintW := LContentW;
-    var LHint := TSCLabel.Create(Self);
+    var LHint := TLabel.Create(Self);
     LHint.Parent := AParent;
 
-    { 주의: <b><c>Font.Color</c> 가 아니라 <c>TextColor</c> 다.</b> <c>TSCLabel</c> 은 Font.Color 를
-      <b>보지 않는다</b> — 오류도 경고도 없이 무시된다(<c>TSCLabel.TextColor</c> 주석).
+    { 주의: <b><c>Font.Color</c> 가 아니라 <c>TextColor</c> 다.</b> <c>TLabel</c> 은 Font.Color 를
+      <b>보지 않는다</b> — 오류도 경고도 없이 무시된다(<c>TLabel.TextColor</c> 주석).
       주의: 배경 쪽으로 섞어 흐리게 하지 않는다 — 이 자리에 남는 글은 <b>놓치면 안
       되는 경고</b>뿐이라, 흐리면 그 뜻이 사라진다. 이름보다는 한 단계 낮은 <c>text.secondary</c>. }
     LHint.TextColor := Theme('text.secondary');
     LHint.Font.Size := 8;
     LHint.WordWrap := True;
     { 주의: <b><c>AutoSize</c> 를 끄지 않으면 <c>WordWrap</c> 이 아무 일도 하지 않는다.</b>
-      <c>TSCLabel.AutoSize</c> 는 표준 <c>TLabel</c> 과 같이 기본이 <c>True</c> 라, 아래에서
+      <c>TLabel.AutoSize</c> 는 표준 <c>TLabel</c> 과 같이 기본이 <c>True</c> 라, 아래에서
       폭을 정해 줘도 라벨이 <b>글자에 맞춰 한 줄로 도로 늘어난다</b> — 그러면 안내문이
       패널 밖으로 나가 오른쪽이 잘린 채 끝난다. }
     LHint.Anchors := [akLeft, akTop, akRight];
 
-    { 주의: <b><c>TSCLabel.UseHtml</c> 기본값이 <c>False</c> 다</b> — 켜지 않으면 안내문의
+    { 주의: <b><c>TLabel.UseHtml</c> 기본값이 <c>False</c> 다</b> — 켜지 않으면 안내문의
       <c>&lt;b&gt;</c> 가 글자 그대로 나온다.
       주의: <b>마크업이 있을 때만 켠다</b> — 무조건 켜면 안내문에 적힌 진짜 부등호(예: 「값 &lt; 10」)가
       태그로 먹혀 <b>조용히 사라진다</b>. }
@@ -1451,7 +1451,7 @@ begin
     { 주의: <b>높이를 여기서 재지 않는다</b>. <c>TD2DCanvas</c> 로 직접 재서
       <c>SetBounds</c> 에 박으면, 라벨이 <b>실제로 그리는 폭</b>(좌우 패딩을 뺀 값)과
       여기서 잰 폭이 어긋나 <b>마지막 줄이 잘린다</b>. 같은 값을 두 곳에서 재면 언젠가 갈린다.
-      주의: <c>AutoSize</c> + <c>WordWrap</c> 이면 <c>TSCLabel</c> 이 <b>폭을 지키고 높이만</b>
+      주의: <c>AutoSize</c> + <c>WordWrap</c> 이면 <c>TLabel</c> 이 <b>폭을 지키고 높이만</b>
       맞춘다 — 그 뒤 <c>Height</c> 를 읽어 다음 항목의 자리를 잡는다. }
     LHint.AutoSize := True;
     LHint.Caption := AField.Hint;
@@ -1476,7 +1476,7 @@ procedure TSettingsForm.SetCtrlValue(const AField: TSettingField; ACtrl: TCompon
 begin
   case AField.Kind of
     skText, skSlider, skPassword, skFolder:
-      TSCEdit(ACtrl).Text := AValue;
+      TEdit(ACtrl).Text := AValue;
     skNumber:
       // 저장 형식은 로캘과 무관하게 '.' 소수점이다(SettingFloatStr). 옛 값이 로캘 형식이면 그것도 받는다.
       TSpinEdit(ACtrl).Value := StrToFloatDef(AValue, StrToFloatDef(AValue, AField.Min), TFormatSettings.Invariant);
@@ -1523,7 +1523,7 @@ begin
 
   case AField.Kind of
     skText, skSlider, skPassword, skFolder:
-      Result := TSCEdit(ACtrl).Text;
+      Result := TEdit(ACtrl).Text;
     skNumber:
       Result := SettingFloatStr(TSpinEdit(ACtrl).Value);
     skCheckbox:

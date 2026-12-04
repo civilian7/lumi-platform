@@ -63,7 +63,7 @@ type
       which watch each shown row is (the list shows the chosen group's) }
     WatchGroups: TStringList;
     WatchTabs: TTabSet;
-    WatchPanel: TSCPanel;
+    WatchPanel: TPanel;
     WatchRows: TArray<Integer>;
     { the debugged program's threads' names (id=name; Delphi's Threads window shows them) }
     ThreadNames: TStringList;
@@ -1155,25 +1155,25 @@ begin
   var Dialog := Shell.ModalDialog(SRes(@SBreakpointProperties), 460, 410);
   try
     var Bar := Pos('|', AKey);
-    var Place := TSCLabel.Create(Dialog);
+    var Place := TLabel.Create(Dialog);
     Place.Parent := Dialog;
     Place.Caption := Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
     Place.SetBounds(16, 12, 420, 20);
     var Top := 40;
-    var AddEdit := function(const ACaption, AText: string): TSCEdit
+    var AddEdit := function(const ACaption, AText: string): TEdit
       begin
-        var Caption := TSCLabel.Create(Dialog);
+        var Caption := TLabel.Create(Dialog);
         Caption.Parent := Dialog;
         Caption.Caption := ACaption;
         Caption.SetBounds(16, Top + 4, 120, 20);
-        Result := TSCEdit.Create(Dialog);
+        Result := TEdit.Create(Dialog);
         Result.Parent := Dialog;
         Result.Text := AText;
         Result.SetBounds(140, Top, 296, 28);
         Top := Top + 38;
       end;
     var ConditionBox := AddEdit(SRes(@SPromptCondition), BreakpointConditions.Values[AKey]);
-    var PassLabel := TSCLabel.Create(Dialog);
+    var PassLabel := TLabel.Create(Dialog);
     PassLabel.Parent := Dialog;
     PassLabel.Caption := SRes(@SBreakpointPassCount);
     PassLabel.SetBounds(16, Top + 4, 120, 20);
@@ -1185,7 +1185,7 @@ begin
     PassBox.SetBounds(140, Top, 120, 28);
     Top := Top + 38;
     var GroupBox := AddEdit(SRes(@SBreakpointGroup), Extra.S['group']);
-    var BreakBox := TSCCheckBox.Create(Dialog);
+    var BreakBox := TCheckBox.Create(Dialog);
     BreakBox.Parent := Dialog;
     BreakBox.Caption := SRes(@SBreakpointBreak);
     BreakBox.Checked := not Extra.Contains('break') or Extra.B['break'];

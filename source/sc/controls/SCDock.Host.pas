@@ -9,9 +9,9 @@
   하나만 배치하면 된다(스플리터 수동 배치 불필요).
 
   [구조]
-    TDockHost(TSCPanel)
+    TDockHost(TPanel)
       ├─ FGrip(TDockSplitter)  — DockEdge 반대(열린) 변에 놓이는 리사이즈 손잡이
-      └─ FDockArea(TSCPanel, alClient) — 실제 도크 영역(매니저의 Host)
+      └─ FDockArea(TPanel, alClient) — 실제 도크 영역(매니저의 Host)
 
   내부 존 사이 분할은 매니저가 자동으로 TDockSplitter 를 관리하고(그 계층은 트리 절대배치),
   이 그립은 호스트 자신의 Width/Height 를 부모 안에서 조정한다(그 계층은 VCL 정렬). 두 계층이
@@ -54,11 +54,11 @@ type
   ///   배치하면 되며(별도 스플리터 불필요), Dock 프로퍼티로 패널을 등록한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDockHost = class(TSCPanel)
+  TDockHost = class(TPanel)
   private
     FCollapsed: Boolean;      // 비어서 접혀 있는지(0 또는 끌기 중 띠 폭)
     FCollapseWhenEmpty: Boolean;
-    FDockArea: TSCPanel;
+    FDockArea: TPanel;
     FExpandedExtent: Integer; // 96DPI 논리값 — 접히기 직전 폭/높이
     FGrip: TDockSplitter;
     FManager: TDockManager;
@@ -197,7 +197,7 @@ begin
   FDockEdge := deNone;
 
   // 실제 도크 영역 — 매니저의 Host. 그립을 제외한 나머지를 채운다(alClient).
-  FDockArea := TSCPanel.Create(Self);
+  FDockArea := TPanel.Create(Self);
   FDockArea.Parent := Self;
   FDockArea.Caption := '';
   FDockArea.Align := alClient;

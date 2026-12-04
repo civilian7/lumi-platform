@@ -18,7 +18,7 @@
 ///   <code>
 ///   procedure TframeMyPicker.ItemClick(Sender: TObject);
 ///   begin
-///     Confirm(TSCButton(Sender).Caption);
+///     Confirm(TButton(Sender).Caption);
 ///   end;
 ///
 ///   // 호스트 쪽

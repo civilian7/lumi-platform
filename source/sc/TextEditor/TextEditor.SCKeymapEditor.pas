@@ -34,12 +34,12 @@ uses
 type
   /// <summary>편집기 단축키를 명령별로 고치는 표 — 묶음 머리 줄 아래 「명령 | 단축키」 두 열과,
   ///   그 아래 한 줄의 단축키 입력 칸·「단축키 없음」·「이 배치의 기본값으로」 단추.</summary>
-  TSCEditorKeymapEditor = class(TSCPanel)
+  TSCEditorKeymapEditor = class(TPanel)
   private
-    FBtnClear: TSCButton;
-    FBtnReset: TSCButton;
+    FBtnClear: TButton;
+    FBtnReset: TButton;
     FCapture: TKeyCaptureEdit;
-    FConflict: TSCLabel;
+    FConflict: TLabel;
     { 목록을 다시 채우는 중 — 그때 온 선택 통지로 입력 칸을 건드리지 않는다. }
     FFilling: Boolean;
     FKeymapName: string;
@@ -167,13 +167,13 @@ begin
   FCapture.PromptText := SRes(@SKmPrompt);
   FCapture.OnChange := DoCaptureChange;
 
-  FBtnClear := AddControl<TSCButton>('btnKeymapNoShortcut', SRes(@SKmClear), 0, 0, 0, ROW_H);
+  FBtnClear := AddControl<TButton>('btnKeymapNoShortcut', SRes(@SKmClear), 0, 0, 0, ROW_H);
   FBtnClear.OnClick := DoClearClick;
 
-  FBtnReset := AddControl<TSCButton>('btnKeymapReset', SRes(@SKmReset), 0, 0, 0, ROW_H);
+  FBtnReset := AddControl<TButton>('btnKeymapReset', SRes(@SKmReset), 0, 0, 0, ROW_H);
   FBtnReset.OnClick := DoResetClick;
 
-  FConflict := AddControl<TSCLabel>('lblKeymapConflict', '', 0, 0, 0, CONFLICT_H);
+  FConflict := AddControl<TLabel>('lblKeymapConflict', '', 0, 0, 0, CONFLICT_H);
   FConflict.AutoSize := False;
   FConflict.Font.Color := Theme('status.danger');
 end;

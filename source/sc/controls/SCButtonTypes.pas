@@ -101,9 +101,9 @@ function SCButtonMetrics(ASize: TButtonSize): TButtonMetrics;
 /// <summary>variant×상태×활성 으로 해석된 버튼 색을 반환합니다.
 ///   미설정/투명은 SC_STYLE_TRANSPARENT 로 반환합니다(소비측이 미렌더 처리).
 ///   이 함수 자체는 컨트롤 인스턴스가 없어 캐스케이드에 직접 접근하지 않는다 — variant 별
-///   오버라이드는 호출측(`TSCButton`/`TCustomDropDownButton`)이
+///   오버라이드는 호출측(`TButton`/`TCustomDropDownButton`)이
 ///   `ResolvedPartStyle(LowerCase(AVariant.ToString), AState)` 로 별도 파트 축을 해석해
-///   이 결과 위에 얹는다(`TSCButton::primary`처럼 variant 이름 자체가 파트 셀렉터).</summary>
+///   이 결과 위에 얹는다(`TButton::primary`처럼 variant 이름 자체가 파트 셀렉터).</summary>
 function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
 
 /// <summary>

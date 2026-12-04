@@ -1,42 +1,42 @@
 # old -> new (tools\screname\rename.py)
+tscbutton	TButton
+tsccheckbox	TCheckBox
+tscedit	TEdit
+tscgrid	TGrid
+tscgroupbox	TGroupBox
+tsclabel	TLabel
+tscpanel	TPanel
+tscradiobutton	TRadioButton
 # kept (the new name is taken)
 # TSCAction	TAction
 # TSCActionList	TActionList
 # TSCBevelStyle	TBevelStyle
 # TSCBorderStyle	TBorderStyle
-# TSCButton	TButton
 # TSCCaptionButton	TCaptionButton
 # TSCCaptionButtonKind	TCaptionButtonKind
-# TSCCheckBox	TCheckBox
 # TSCColor	TColor
 # TSCCommand	TCommand
 # TSCCustomControl	TCustomControl
 # TSCDataModule	TDataModule
 # TSCDataModuleClass	TDataModuleClass
-# TSCEdit	TEdit
 # TSCFieldDataLink	TFieldDataLink
 # TSCFontStyle	TFontStyle
 # TSCFontStyles	TFontStyles
 # TSCGraphicControl	TGraphicControl
-# TSCGrid	TGrid
-# TSCGroupBox	TGroupBox
 # TSCHintWindow	THintWindow
 # TSCImage	TImage
 # TSCImageList	TImageList
 # TSCImeMode	TImeMode
 # TSCItem	TItem
 # TSCKeymapBinding	TKeymapBinding
-# TSCLabel	TLabel
 # TSCMenuItem	TMenuItem
 # TSCNotifyIconIdentifier	TNotifyIconIdentifier
 # TSCOpenDialog	TOpenDialog
 # TSCOsVersionInfoW	TOsVersionInfoW
 # TSCOwnedCollection	TOwnedCollection
-# TSCPanel	TPanel
 # TSCPopupMenu	TPopupMenu
 # TSCPrinterDefaults	TPrinterDefaults
 # TSCPrintRange	TPrintRange
-# TSCRadioButton	TRadioButton
 # TSCRowState	TRowState
 # TSCSaveDialog	TSaveDialog
 # TSCScrollBarKind	TScrollBarKind

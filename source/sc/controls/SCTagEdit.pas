@@ -44,7 +44,7 @@ type
   ///   개별 삭제할 수도 있습니다.
   /// </summary>
   /// <remarks>
-  ///   주의: 입력부는 <b>실제 편집 컨트롤</b>(<see cref="TSCEdit"/>)을 얹어 씁니다. 키 입력을 직접
+  ///   주의: 입력부는 <b>실제 편집 컨트롤</b>(<see cref="TEdit"/>)을 얹어 씁니다. 키 입력을 직접
   ///   받아 처리하면 <b>한글 조합(IME)</b> 이 깨집니다 — 조합 중인 글자는 아직 문자가 아니기
   ///   때문입니다. 이 컨트롤이 창 하나를 더 만드는 이유가 이것입니다.
   /// </remarks>
@@ -53,7 +53,7 @@ type
   private
     FAllowDuplicates: Boolean;
     FDelimiters: string;
-    FEdit: TSCEdit;
+    FEdit: TEdit;
     FHoverClose: Integer;
     FLayoutDirty: Boolean;
     FMaxTags: Integer;
@@ -268,7 +268,7 @@ begin
   Height := 32;
 
   { 주의: Create 직후 Parent 를 먼저 지정한다 — 핸들이 필요한 호출이 그 뒤에 온다. }
-  FEdit := TSCEdit.Create(Self);
+  FEdit := TEdit.Create(Self);
   FEdit.Parent := Self;
   FEdit.BorderStyle := sbsNone;
   FEdit.OnKeyDown := EditKeyDown;

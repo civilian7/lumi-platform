@@ -9,7 +9,7 @@
   히트테스트만 맡는다.
 
   [SC* 베이스]
-  TSCPanel 파생 — D2D 렌더·테마 토큰. 탭 모양은 문서 탭(TPageControl 기본 tsLine)과
+  TPanel 파생 — D2D 렌더·테마 토큰. 탭 모양은 문서 탭(TPageControl 기본 tsLine)과
   같은 TTabStyleRenderer 로 그린다. 띠 전체를 「가로 탭 줄」 좌표계로 보고 그 줄을
   에지에 맞게 돌려 얹는다 — 왼쪽 띠는 −90도, 오른쪽 띠는 +90도, 위·아래 띠는 그대로
   (아래 띠는 tbpBottom). 어느 에지든 탭의 열린 쪽(내용 쪽)이 판이 펼쳐지는 쪽을 향한다.
@@ -47,7 +47,7 @@ type
   /// <summary>
   ///   한 에지에 접힌 툴창들의 제목 탭을 그리는 스트립.
   /// </summary>
-  TAutoHideStrip = class(TSCPanel)
+  TAutoHideStrip = class(TPanel)
   private
     type
       TTab = record

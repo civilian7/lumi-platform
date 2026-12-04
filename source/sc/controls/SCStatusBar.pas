@@ -23,8 +23,8 @@ uses
   SCBarBase,
   SCBlink,
   SCLang,  { SLangDef — 대기 문구는 번역 대상 }
-  SCButtons,        { TSCButton — spkZoom 의 「100%」 단추 }
-  SCPanel,          { TSCPanel — spkZoom 이 컨트롤 둘을 담는 판 }
+  SCButtons,        { TButton — spkZoom 의 「100%」 단추 }
+  SCPanel,          { TPanel — spkZoom 이 컨트롤 둘을 담는 판 }
   SCRangeControls,  { TSlider · TProgressBar — spkZoom · spkProgress 가 담는 컨트롤 }
   SCSliderDecor,    { TSliderValuePos — svpDrag(끄는 동안에만 값 말풍선) }
   SCLog,   { TLogEntry/TLogLevels — LogFollow 프로퍼티 타입 }
@@ -158,8 +158,8 @@ type
     FProgress: TProgressBar;
     FZoom: TSlider;
     /// <summary><c>spkZoom</c> 이 담는 판 — 슬라이더와 「100%」 단추를 함께 앉힌다.</summary>
-    FZoomHost: TSCPanel;
-    FZoomReset: TSCButton;
+    FZoomHost: TPanel;
+    FZoomReset: TButton;
     /// <summary>「100%」 단추가 되돌릴 값. 기본 100.</summary>
     FZoomDefault: Integer;
     FPanelAlign: TStatusPanelAlign;
@@ -929,7 +929,7 @@ begin
     Exit;
   end;
 
-  { 주의: <b>판의 배경은 상태바를 따라간다</b> — TSCPanel 의 기본은 UseThemeColor=True 라
+  { 주의: <b>판의 배경은 상태바를 따라간다</b> — TPanel 의 기본은 UseThemeColor=True 라
     Theme('bg')(창 <b>본문</b> 배경)를 칠하는데, 상태바는 Theme('statusbar.bg') 로 칠한다.
     두 토큰은 대개 다른 색이라, 그대로 두면 이 판만 밝게 떠 보인다.
     주의: <c>ParentColor</c> 로는 안 된다 — 상태바는 자기 <c>Color</c> 프로퍼티를 갱신하지 않고
@@ -1006,7 +1006,7 @@ begin
       { 주의: <b>담는 판을 하나 둔다</b> — 이 종류는 컨트롤을 <b>둘</b> 담는다(슬라이더 + 「100%」).
         상태바의 배치는 패널당 컨트롤 <b>하나</b>만 앉히므로, 둘을 나란히 두려면 그 하나가
         판이어야 한다. }
-      FZoomHost := TSCPanel.Create(LBar);
+      FZoomHost := TPanel.Create(LBar);
       FZoomHost.Parent := LBar;
       FZoomHost.Border.Visible := False;
       SyncZoomHostColor;
@@ -1014,7 +1014,7 @@ begin
       { 주의: <b>기본값으로 되돌리는 단추</b>. 슬라이더를 끌어 100% 를
         정확히 맞추는 것은 어렵고, 「원래대로」는 확대/축소에서 가장 자주 하는 일이다.
         주의: <c>alRight</c> 라 슬라이더가 남은 자리를 다 쓴다 — 판이 넓어지면 트랙이 넓어진다. }
-      FZoomReset := TSCButton.Create(FZoomHost);
+      FZoomReset := TButton.Create(FZoomHost);
       FZoomReset.Parent := FZoomHost;
       FZoomReset.Align := alRight;
       FZoomReset.Width := MulDiv(ZOOM_RESET_W, ItemPPI, 96);
@@ -3094,6 +3094,8 @@ end;
 {$ENDREGION}
 
 initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TStatusBar]);
 
 finalization
   FreeAndNil(GHintBars);

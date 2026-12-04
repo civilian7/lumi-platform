@@ -39,10 +39,10 @@ type
   ///   스스로 닫는다</b>. 얹지 않고 쓰면 그 계약은 잠자코 있는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TCalculator = class(TSCPanel, ISCDropdownContent)
+  TCalculator = class(TPanel, ISCDropdownContent)
   private
-    FButtons: TArray<TSCButton>;
-    FDisplay: TSCLabel;
+    FButtons: TArray<TButton>;
+    FDisplay: TLabel;
     FEngine: TCalcEngine;
     FHost: ISCDropdownHost;
 
@@ -55,7 +55,7 @@ type
     procedure SetValueKind(const AValue: TCalcValueKind);
 
     /// <summary>버튼 하나를 만든다. <c>Tag</c> 가 곧 <see cref="TCalcKey"/> 다.</summary>
-    function  AddKey(const ACaption: string; AKey: TCalcKey): TSCButton;
+    function  AddKey(const ACaption: string; AKey: TCalcKey): TButton;
     procedure BuildKeys;
     procedure KeyClick(ASender: TObject);
     /// <summary>화면 글자와 유효 상태를 지금 엔진에 맞춘다.</summary>
@@ -289,9 +289,9 @@ begin
   inherited;
 end;
 
-function TCalculator.AddKey(const ACaption: string; AKey: TCalcKey): TSCButton;
+function TCalculator.AddKey(const ACaption: string; AKey: TCalcKey): TButton;
 begin
-  Result := TSCButton.Create(Self);
+  Result := TButton.Create(Self);
   Result.Parent := Self;              { 주의: Parent 먼저 — 핸들이 있어야 배치가 선다 }
   Result.Caption := ACaption;
   Result.Tag := Ord(AKey);
@@ -310,7 +310,7 @@ begin
     Exit;
   end;
 
-  FDisplay := TSCLabel.Create(Self);
+  FDisplay := TLabel.Create(Self);
   FDisplay.Parent := Self;
   FDisplay.AutoSize := False;
   FDisplay.Alignment := taRightJustify;
@@ -376,7 +376,7 @@ procedure TCalculator.KeyClick(ASender: TObject);
 begin
   { 주의: 캡션이 아니라 <b>Tag</b> 로 판별한다 — 캡션은 소수점 기호처럼 지역 설정에 따라
     달라지고, 번역되면 비교가 조용히 깨진다. }
-  PressKey(TCalcKey((ASender as TSCButton).Tag));
+  PressKey(TCalcKey((ASender as TButton).Tag));
 end;
 
 procedure TCalculator.KeyPress(var Key: Char);

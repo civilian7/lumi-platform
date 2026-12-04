@@ -29,11 +29,11 @@ type
   /// </summary>
   TInputDialog = class(TDialog)
   private
-    FEdit: TSCEdit;
+    FEdit: TEdit;
     FMemo: TMemo;
     FMultiline: Boolean;
-    FLblPrompt: TSCLabel;
-    FPanelBody: TSCPanel;
+    FLblPrompt: TLabel;
+    FPanelBody: TPanel;
     FFooter: TDialogFooter;
 
     FDefault: string;
@@ -231,7 +231,7 @@ begin
   FFooter.OnClick := DoFooterClick;
 
   { 바디 }
-  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody := TPanel.Create(Self);
   FPanelBody.Parent := ContentPanel;
   FPanelBody.Align := alClient;
   var LBodyBg: TColor;
@@ -240,7 +240,7 @@ begin
 
   { 주의: 자리는 Align + Margins 로 잡는다 — 좌표를 박아 두면 창 크기가 달라지거나 라벨이
     번역돼 두 줄이 될 때 그대로 겹친다. AutoSize 인 라벨은 alTop 이 높이를 재 준다. }
-  FLblPrompt := TSCLabel.Create(Self);
+  FLblPrompt := TLabel.Create(Self);
   FLblPrompt.Parent := FPanelBody;
   FLblPrompt.AlignWithMargins := True;
   FLblPrompt.Margins.SetBounds(Sc(16), Sc(16), Sc(16), Sc(4));
@@ -265,7 +265,7 @@ begin
   end
   else
   begin
-    FEdit := TSCEdit.Create(Self);
+    FEdit := TEdit.Create(Self);
     FEdit.Parent := FPanelBody;
     // 주의: alTop 형제의 순서는 z-order 가 아니라 <b>Top 좌표</b>가 정한다. 라벨과 둘 다
     // Top=0 인 채로 두면 편집기가 라벨 위로 올라갈 수 있다 — 아래로 밀어 두고 맡긴다.

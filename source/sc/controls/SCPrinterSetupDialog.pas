@@ -49,11 +49,11 @@ type
     FCmbOrient: TComboBox;
     FCmbDuplex: TComboBox;
     FCmbColor: TComboBox;
-    FEdtCopies: TSCEdit;
-    FRdoAll: TSCRadioButton;
-    FRdoRange: TSCRadioButton;
-    FEdtFrom: TSCEdit;
-    FEdtTo: TSCEdit;
+    FEdtCopies: TEdit;
+    FRdoAll: TRadioButton;
+    FRdoRange: TRadioButton;
+    FEdtFrom: TEdit;
+    FEdtTo: TEdit;
     FFooter: TDialogFooter;
 
     FResult: TPrinterSetupResult;
@@ -173,11 +173,11 @@ end;
 
 procedure TPrinterSetupDialog.BuildContent;
 var
-  LBody: TSCPanel;
+  LBody: TPanel;
 
-  function MakeLabel(const ACaption: string; AY, AX: Integer): TSCLabel;
+  function MakeLabel(const ACaption: string; AY, AX: Integer): TLabel;
   begin
-    Result := TSCLabel.Create(LBody);
+    Result := TLabel.Create(LBody);
     Result.Parent := LBody;
     Result.Caption := ACaption;
     Result.SetBounds(Sc(AX), Sc(AY + 4), Sc(80), Sc(20));
@@ -192,7 +192,7 @@ const
 var
   Y: Integer;
 begin
-  LBody := TSCPanel.Create(Self);
+  LBody := TPanel.Create(Self);
   LBody.Parent := Self;
   LBody.Align := alClient;
   { Footer 가 alBottom 으로 영역 자동 제외 — 추가 Margins 불필요 }
@@ -243,33 +243,33 @@ begin
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.copies', '매수'), Y, CLeft);
-  FEdtCopies := TSCEdit.Create(LBody);
+  FEdtCopies := TEdit.Create(LBody);
   FEdtCopies.Parent := LBody;
   FEdtCopies.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
   FEdtCopies.Text := '1';
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.range', '범위'), Y, CLeft);
-  FRdoAll := TSCRadioButton.Create(LBody);
+  FRdoAll := TRadioButton.Create(LBody);
   FRdoAll.Parent := LBody;
   FRdoAll.Caption := SLangDef('printer.range.all', '모두');
   FRdoAll.SetBounds(Sc(CCtrlX), Sc(Y + 2), Sc(80), Sc(22));
   FRdoAll.Checked := True;
 
-  FRdoRange := TSCRadioButton.Create(LBody);
+  FRdoRange := TRadioButton.Create(LBody);
   FRdoRange.Parent := LBody;
   FRdoRange.Caption := SLangDef('printer.range.pages', '페이지');
   FRdoRange.SetBounds(Sc(CCtrlX + 86), Sc(Y + 2), Sc(70), Sc(22));
 
   { From ~ To 입력 — 라디오 다음, 합계 폭이 CCtrlW 안에 들어가도록 }
-  FEdtFrom := TSCEdit.Create(LBody);
+  FEdtFrom := TEdit.Create(LBody);
   FEdtFrom.Parent := LBody;
   FEdtFrom.SetBounds(Sc(CCtrlX + 158), Sc(Y), Sc(52), Sc(24));
   FEdtFrom.Text := '1';
 
   MakeLabel('~', Y, CCtrlX + 214).SetBounds(Sc(CCtrlX + 214), Sc(Y + 4), Sc(14), Sc(20));
 
-  FEdtTo := TSCEdit.Create(LBody);
+  FEdtTo := TEdit.Create(LBody);
   FEdtTo.Parent := LBody;
   FEdtTo.SetBounds(Sc(CCtrlX + 228), Sc(Y), Sc(52), Sc(24));  { CCtrlX+CCtrlW=110+280=390, 228+52=280 }
   FEdtTo.Text := '1';

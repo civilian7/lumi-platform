@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   <code>
-///   FBtnOk := TUI.Add&lt;TSCButton&gt;(LFooter, 'btnOk')
+///   FBtnOk := TUI.Add&lt;TButton&gt;(LFooter, 'btnOk')
 ///     .Text(SRes(@SOk))
 ///     .Bounds(0, 0, 96, 28)
 ///     .OnClick(procedure(Sender: TObject) begin ModalResult := mrOk; end);
@@ -30,8 +30,8 @@ type
   ///   컨트롤 하나를 이어 쓰며 설정한다. 레코드라 해제할 것이 없다.
   /// </summary>
   /// <remarks>
-  ///   주의: <c>var X := TUI.Add&lt;TSCButton&gt;(…)…</c> 는 컨트롤이 아니라 <b>이 레코드</b>를 받는다 —
-  ///   타입을 적거나(<c>var X: TSCButton := …</c>) 필드에 대입하거나 <c>.Control</c> 로 끝낸다.
+  ///   주의: <c>var X := TUI.Add&lt;TButton&gt;(…)…</c> 는 컨트롤이 아니라 <b>이 레코드</b>를 받는다 —
+  ///   타입을 적거나(<c>var X: TButton := …</c>) 필드에 대입하거나 <c>.Control</c> 로 끝낸다.
   ///   타입이 정해진 자리에는 <c>Implicit</c> 가 컨트롤로 바꿔 준다.
   /// </remarks>
   TFluent<T: TControl> = record
@@ -222,7 +222,7 @@ begin
 end;
 
 { 가장 아래 클래스가 선언한 그 이름의 TNotifyEvent 프로퍼티에 건다. 찾았으면 True.
-  주의: SC 컨트롤 여럿(TSCButton·TSCLabel·체크 컨트롤 …)이 OnClick·OnDblClick 을 <자기 필드>로 다시 선언한다 —
+  주의: SC 컨트롤 여럿(TButton·TLabel·체크 컨트롤 …)이 OnClick·OnDblClick 을 <자기 필드>로 다시 선언한다 —
     TControl 의 필드에 걸면 컴파일도 되고 예외도 없는데 눌러도 아무 일이 없다. }
 function SetDeclaredEvent(AControl: TControl; const AName: string; const AEvent: TNotifyEvent): Boolean;
 begin

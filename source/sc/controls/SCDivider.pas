@@ -411,7 +411,7 @@ begin
 
   { 선 색 — LineColor(프로퍼티) > 스타일시트 BorderColor > 테마 border 순(B 축).
     스타일시트가 transparent(테두리 없음)를 지정하면 LineColor 미지정 시 선을 그리지 않는다
-    — SCResolveColor 의 불리언 반환을 반드시 봐야 한다(TSCGroupBox/TColorPalette 와 동일). }
+    — SCResolveColor 의 불리언 반환을 반드시 봐야 한다(TGroupBox/TColorPalette 와 동일). }
   var LCascaded: TColor;
   var LCascadedDraw := SCResolveColor(LStyle.BorderColor, Theme('border'), LCascaded);
   var LLineDraw: Boolean;

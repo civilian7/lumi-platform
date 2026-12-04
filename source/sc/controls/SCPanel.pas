@@ -58,7 +58,7 @@ type
   ///   BorderEdges 프로퍼티는 TPanelBorderEdges 타입으로 재노출(하위 호환).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPanel = class(TCustomContainer)
+  TPanel = class(TCustomContainer)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -194,9 +194,9 @@ uses
   SCUIAProvider;
 {$ENDREGION}
 
-{$REGION 'TSCPanel'}
+{$REGION 'TPanel'}
 
-constructor TSCPanel.Create(AOwner: TComponent);
+constructor TPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -211,7 +211,7 @@ begin
   Height := 41;
 end;
 
-procedure TSCPanel.CreateParams(var Params: TCreateParams);
+procedure TPanel.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -221,7 +221,7 @@ begin
   Params.Style := Params.Style or WS_CLIPCHILDREN;
 end;
 
-procedure TSCPanel.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 배경 + 테두리 — base DrawContainerFrame 이 스타일시트 인식하여 처리 }
   DrawContainerFrame(D2D);
@@ -279,7 +279,7 @@ begin
   end;
 end;
 
-procedure TSCPanel.CMTextChanged(var AMsg: TMessage);
+procedure TPanel.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -287,7 +287,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPanel.SetCaptionLayout(AValue: TPanelCaptionLayout);
+procedure TPanel.SetCaptionLayout(AValue: TPanelCaptionLayout);
 begin
   if FCaptionLayout <> AValue then
   begin
@@ -299,7 +299,7 @@ begin
   end;
 end;
 
-procedure TSCPanel.SetCaptionAlignment(AValue: TAlignment);
+procedure TPanel.SetCaptionAlignment(AValue: TAlignment);
 begin
   if FCaptionAlignment <> AValue then
   begin
@@ -311,17 +311,17 @@ begin
   end;
 end;
 
-function TSCPanel.IsColorStored: Boolean;
+function TPanel.IsColorStored: Boolean;
 begin
   Result := not FUseThemeColor;
 end;
 
-function TSCPanel.IsDoubleBufferedStored: Boolean;
+function TPanel.IsDoubleBufferedStored: Boolean;
 begin
   Result := DoubleBuffered;
 end;
 
-procedure TSCPanel.SetUseThemeColor(AValue: Boolean);
+procedure TPanel.SetUseThemeColor(AValue: Boolean);
 begin
   if FUseThemeColor <> AValue then
   begin
@@ -333,7 +333,7 @@ begin
   end;
 end;
 
-procedure TSCPanel.ThemeChanged;
+procedure TPanel.ThemeChanged;
 begin
   if FUseThemeColor then
   begin
@@ -345,7 +345,7 @@ begin
   inherited;
 end;
 
-function TSCPanel.UIAName: string;
+function TPanel.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then
@@ -359,5 +359,9 @@ begin
 end;
 
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TPanel]);
 
 end.

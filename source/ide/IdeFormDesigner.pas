@@ -141,6 +141,10 @@ uses
 {$ENDREGION}
 
 type
+  { SetDesigning is protected }
+  TDesigningComponent = class(TComponent);
+
+type
   { a verb's menu item: runs the selected component's verb (an editor made for the click) }
   TVerbHolder = class(TComponent)
   public
@@ -425,12 +429,12 @@ begin
           List.Items.Add(Component.Name + ': ' + Component.ClassName);
         List.SelectedIndex := At + ADelta;
       end;
-    var Up := TSCButton.Create(Dialog);
+    var Up := TButton.Create(Dialog);
     Up.Parent := Dialog;
     Up.Caption := #$2191;
     Up.SetBounds(252, 12, 72, 28);
     Up.OnClick := TabOrderMoveHandler(Move, -1);
-    var Down := TSCButton.Create(Dialog);
+    var Down := TButton.Create(Dialog);
     Down.Parent := Dialog;
     Down.Caption := #$2193;
     Down.SetBounds(252, 46, 72, 28);
@@ -475,12 +479,12 @@ begin
           List.Items.Add(Control.Name + ': ' + Control.ClassName);
         List.SelectedIndex := At + ADelta;
       end;
-    var Up := TSCButton.Create(Dialog);
+    var Up := TButton.Create(Dialog);
     Up.Parent := Dialog;
     Up.Caption := #$2191;
     Up.SetBounds(252, 12, 72, 28);
     Up.OnClick := TabOrderMoveHandler(Move, -1);
-    var Down := TSCButton.Create(Dialog);
+    var Down := TButton.Create(Dialog);
     Down.Parent := Dialog;
     Down.Caption := #$2193;
     Down.SetBounds(252, 46, 72, 28);
@@ -603,6 +607,10 @@ begin
   Result.FileName := AFileName;
   { owned by the shell: it goes with it (after the shell's destructor lets go of it) }
   Result.Surface := UI.Forms.TForm.Create(Shell);
+  { designing, as in Delphi's designer: every component the surface owns is (the owner passes it on when it
+    takes one, before the component's constructor body) - SC's controls keep their design-time values then
+    (TEdit's font is not resized by the density) and a timer does not fire }
+  TDesigningComponent(Result.Surface).SetDesigning(True);
   { Delphi's embedded designer: the form in its editor tab - a window over the
     tab's area (it clips the form) holds the form as a child window }
   { the unit's tab (opened when it is not); a form without a unit gets a tab of its own }
@@ -1170,7 +1178,7 @@ begin
   Shell.WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.Forms', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.Forms', 'UI.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +

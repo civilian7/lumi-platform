@@ -98,7 +98,7 @@ type
     FGroupName: string;
     /// <summary>지정된 링크 이름. 비어 있으면 클래스 이름에서 딴 기본값을 쓴다.</summary>
     FLinkName: string;
-    FPanelMain: TSCPanel;
+    FPanelMain: TPanel;
     FPositionKey: string;
     FRequest: SCValue.ISCValue;
     FResponse: SCValue.ISCValue;
@@ -161,7 +161,7 @@ type
   protected
     /// <summary>
     ///   포커스를 탭 순서의 다음(이전) 칸으로 옮긴다. <c>GetTabOrderList</c> 의 평탄 목록을 쓴다 —
-    ///   표준 <c>SelectNext</c> 는 컨테이너 필터 때문에 <c>TSCGroupBox</c> 같은 커스텀 컨테이너의
+    ///   표준 <c>SelectNext</c> 는 컨테이너 필터 때문에 <c>TGroupBox</c> 같은 커스텀 컨테이너의
     ///   자식(라디오·체크박스)을 건너뛴다.
     /// </summary>
     /// <param name="AForward">True 면 다음, False 면 이전.</param>
@@ -270,7 +270,7 @@ type
     ///   <b>먼저</b> 거는 순서, 그리고 <see cref="Sc"/> 스케일. 아래 <c>Sc</c> 의 설명이
     ///   그 순서가 왜 중요한지를 적고 있다.
     ///   <code>
-    ///   FEdit := AddControl&lt;TSCEdit&gt;('edtSearch', '', 8, 40, 300, 24);
+    ///   FEdit := AddControl&lt;TEdit&gt;('edtSearch', '', 8, 40, 300, 24);
     ///   </code>
     /// </remarks>
     function AddControl<T: TControl>(const AName, AText: string;
@@ -397,7 +397,7 @@ type
     /// <remarks>
     ///   저장 단추의 검증이 한 줄이 됩니다. 실패한 칸 전부에 오류 테두리를 세우고, 첫 칸을
     ///   드러내(숨은 탭 펼치기·스크롤) 포커스와 말풍선을 줍니다. 문구의 항목 이름은 그 칸을
-    ///   <c>FocusControl</c> 로 가리키는 <c>TSCLabel</c> 의 캡션에서 가져옵니다.
+    ///   <c>FocusControl</c> 로 가리키는 <c>TLabel</c> 의 캡션에서 가져옵니다.
     ///   <para><see cref="Validator"/> 에 미리 <c>Add</c> 한 앱 규칙(칸 둘을 견주는 것 등)은 선언 규칙
     ///   뒤에 함께 평가됩니다. 페이지 하나만 보려면 <c>SCValidateInputs(패널, Validator)</c>.</para>
     ///   <code>
@@ -482,7 +482,7 @@ type
     /// <remarks>주의: 캡션바가 만들어진 뒤 이 값을 바꾸면 표시 높이가 그대로여서 드래그 영역과 어긋날 수 있다.</remarks>
     property CaptionBarHeight: Integer read FCaptionBarHeight write FCaptionBarHeight;
     /// <summary>폼의 본문 영역을 채우는 패널. 본문 패널을 따로 만들지 않는 폼에서는 <c>nil</c>.</summary>
-    property ContentPanel: TSCPanel read FPanelMain;
+    property ContentPanel: TPanel read FPanelMain;
     /// <summary>처리 오류 코드(0=정상).</summary>
     property ErrorCode: Integer read FErrorCode write FErrorCode;
     /// <summary>처리 오류 메시지.</summary>
@@ -526,7 +526,7 @@ type
     ///   <para>주의: <c>CreateControls</c> 에서 그대로 지정하면 된다. 읽으면 아직 걸지 못한 대상,
     ///   걸었으면 지금 활성인 SC 컨트롤(아니면 <c>nil</c>)을 돌려준다.</para>
     ///   <code>
-    ///   FEdtName := AddControl&lt;TSCEdit&gt;('edtName', '', 8, 8, 200, 24);
+    ///   FEdtName := AddControl&lt;TEdit&gt;('edtName', '', 8, 8, 200, 24);
     ///   ActiveSCControl := FEdtName;
     ///   </code>
     /// </remarks>
@@ -2379,7 +2379,7 @@ begin
 
   { 주의: <b>콘텐츠 판이 없으면 여기서 나간다.</b> 프레임리스가 아닌 폼(OS 캡션 대화상자)의
     배경을 여기서 칠하지 않는다 — <c>Color</c> 만 바꾸면
-    <b>그래픽 자식(TSCLabel 류)이 통째로 안 보이게</b> 된다. 창을 가진 자식(단추·입력칸·
+    <b>그래픽 자식(TLabel 류)이 통째로 안 보이게</b> 된다. 창을 가진 자식(단추·입력칸·
     뷰어)은 멀쩡한데 그래픽 라벨만 사라지므로 「글자가 없어졌다」로 보인다.
     주의: 고치려면 자식들의 색까지 함께 옮겨야 하고, 그 영향 범위가 모든 SC 대화상자다 —
     이 자리에서 한 줄로 끝낼 일이 아니다. }
@@ -2398,7 +2398,7 @@ begin
   { 콘텐츠 배경 = background 우선, 아니면 bg. }
   FPanelMain.Color := SCPickColor(LStyle.Bg, Theme('bg'));
 
-  { 자식 컨트롤 IThemeable 모두 ApplyTheme 호출 — TEdit 상속 컨트롤 (TSCEdit 등)은
+  { 자식 컨트롤 IThemeable 모두 ApplyTheme 호출 — TEdit 상속 컨트롤 (TEdit 등)은
     자동 옵저버 등록이 안 되어 있어 폼 측에서 일괄 처리 필요. }
   ApplyToChildren(Self);
 end;
@@ -2763,7 +2763,7 @@ begin
   FCaptionBar.Title := Caption;
 
   { 콘텐츠 패널 }
-  FPanelMain := TSCPanel.Create(Self);
+  FPanelMain := TPanel.Create(Self);
   FPanelMain.Parent := Self;
   FPanelMain.Align := alClient;
   FPanelMain.AlignWithMargins := True;
@@ -3207,7 +3207,7 @@ begin
 
   { 표준 OS 캡션바 사용 — 가짜 캡션바(FCaptionBar)는 생성하지 않는다(nil 유지).
     BuildFramelessUI 대신 콘텐츠 패널(FPanelMain)만 생성. }
-  FPanelMain := TSCPanel.Create(Self);
+  FPanelMain := TPanel.Create(Self);
   FPanelMain.Parent := Self;
   FPanelMain.Align := alClient;
 
@@ -3340,7 +3340,7 @@ procedure TSCCustomForm.NavigateFocus(AForward: Boolean);
 begin
   { Tab/Shift+Tab 이동을 GetTabOrderList(재귀 평탄 리스트) 기반으로 직접 처리.
     표준 SelectNext 는 내부적으로 GetTabControlList 의 컨테이너 필터를 거치는데,
-    TSCGroupBox 같은 커스텀 컨테이너의 자식(라디오/체크박스)이 이 필터에서
+    TGroupBox 같은 커스텀 컨테이너의 자식(라디오/체크박스)이 이 필터에서
     누락되어 TAB 순회에 잡히지 않는다. GetTabOrderList 는 모든 TWinControl
     후손을 평탄하게 모으므로 컨테이너 종류와 무관하게 전부 순회된다.
     주의: LAll 은 TList 로 남는다 — VCL 의 TWinControl.GetTabOrderList(List: TList) 가 받는다. }

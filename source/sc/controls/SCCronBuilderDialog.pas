@@ -29,9 +29,9 @@ type
     FCboDay: TComboBox;
     FCboMonth: TComboBox;
     FCboWeekday: TComboBox;
-    FLblPreview: TSCLabel;
-    FBtnOk, FBtnCancel: TSCButton;
-    FFooter: TSCPanel;
+    FLblPreview: TLabel;
+    FBtnOk, FBtnCancel: TButton;
+    FFooter: TPanel;
     FResult: string;
 
     procedure FillCombos;
@@ -97,9 +97,9 @@ procedure TCronBuilderDialog.CreateControls;
 
   function AddRow(ATop: Integer; const ALabel: string; out ACombo: TComboBox): Integer;
   var
-    LLab: TSCLabel;
+    LLab: TLabel;
   begin
-    LLab := TSCLabel.Create(Self);
+    LLab := TLabel.Create(Self);
     LLab.Parent := ContentPanel;
     LLab.SetBounds(Sc(MARGIN), ATop + Sc(6), Sc(LABEL_W), Sc(20));
     LLab.Caption := ALabel;
@@ -110,9 +110,9 @@ procedure TCronBuilderDialog.CreateControls;
     Result := ATop + Sc(ROW_H);
   end;
 
-  function AddPresetBtn(ALeft, ATop: Integer; const ACaption: string; AHandler: TNotifyEvent): TSCButton;
+  function AddPresetBtn(ALeft, ATop: Integer; const ACaption: string; AHandler: TNotifyEvent): TButton;
   begin
-    Result := TSCButton.Create(Self);
+    Result := TButton.Create(Self);
     Result.Parent := ContentPanel;
     Result.SetBounds(ALeft, ATop, Sc(80), Sc(24));
     Result.Caption := ACaption;
@@ -130,19 +130,19 @@ begin
   Font.Size := 9;
 
   { 풋터 }
-  FFooter := TSCPanel.Create(Self);
+  FFooter := TPanel.Create(Self);
   FFooter.Parent := ContentPanel;
   FFooter.Align := alBottom;
   FFooter.Height := Sc(FOOTER_H);
   FFooter.BorderEdges := [beTop];
 
-  FBtnOk := TSCButton.Create(Self);
+  FBtnOk := TButton.Create(Self);
   FBtnOk.Parent := FFooter;
   FBtnOk.SetBounds(Sc(DLG_W) - Sc(BTN_W) * 2 - Sc(MARGIN) * 2, Sc(10), Sc(BTN_W), Sc(BTN_H));
   FBtnOk.Caption := SLangDef('common.ok', '확인');
   FBtnOk.OnClick := DoOk;
 
-  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := FFooter;
   FBtnCancel.SetBounds(Sc(DLG_W) - Sc(BTN_W) - Sc(MARGIN), Sc(10), Sc(BTN_W), Sc(BTN_H));
   FBtnCancel.Caption := SLangDef('common.cancel', '취소');
@@ -168,7 +168,7 @@ begin
   Inc(LY, Sc(32));
 
   { 미리보기 }
-  FLblPreview := TSCLabel.Create(Self);
+  FLblPreview := TLabel.Create(Self);
   FLblPreview.Parent := ContentPanel;
   FLblPreview.SetBounds(Sc(MARGIN), LY, Sc(DLG_W) - Sc(MARGIN) * 2, Sc(22));
   FLblPreview.Font.Style := [fsBold];

@@ -384,7 +384,7 @@ type
     ///   지금 고른 셀 값 하나를 클립보드에 담습니다. <c>Ctrl+C</c> 와 같습니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 형제(<c>TSCGrid</c>·<c>TListView</c>·<c>TTreeList</c>)에는 모두 있는데
+    ///   주의: 형제(<c>TGrid</c>·<c>TListView</c>·<c>TTreeList</c>)에는 모두 있는데
     ///   이 컨트롤에만 없어서 <b>값 하나도 복사할 수 없었다</b>.
     ///   <para>표 전체를 담으려면 <see cref="CopyAllToClipboard"/>.</para>
     /// </remarks>

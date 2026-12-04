@@ -144,6 +144,8 @@ var
   T, Prev: TTok;
   Section: string;
   Depth, Paren: Integer;
+  { inside [ ]: an attribute ([ComponentPlatforms(...)] before a class) or an index - no declaration }
+  Bracket: Integer;
   AtStart, InEnum: Boolean;
   { "TFoo = class(TBase);" - a class (interface) whose head's brackets end it at once: nothing stays open }
   HeadBrackets: Boolean;
@@ -164,6 +166,7 @@ begin
     Section := '';
     Depth := 0;      // record/class/object ... end nesting
     Paren := 0;
+    Bracket := 0;
     AtStart := True; // at the start of a declaration
     InEnum := False;
     HeadBrackets := False;
@@ -175,7 +178,11 @@ begin
         Break;
       if T.Kind = tkSymbol then
       begin
-        if T.Text = '(' then
+        if T.Text = '[' then
+          Inc(Bracket)
+        else if (T.Text = ']') and (Bracket > 0) then
+          Dec(Bracket)
+        else if T.Text = '(' then
         begin
           if (Paren = 0) and (Depth > 0) and ((Prev.Up = 'CLASS') or (Prev.Up = 'INTERFACE') or (Prev.Up = 'OBJECT')) then
             HeadBrackets := True;
@@ -201,7 +208,7 @@ begin
         Prev := T;
         Continue;
       end;
-      if T.Kind <> tkIdent then
+      if (T.Kind <> tkIdent) or (Bracket > 0) then
       begin
         Prev := T;
         Continue;

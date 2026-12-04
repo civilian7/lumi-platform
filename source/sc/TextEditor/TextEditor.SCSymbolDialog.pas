@@ -115,7 +115,7 @@ type
     { 담은 것 — 푸터 왼쪽의 편집 칸. 「무엇을 골랐는지」가 눈에 보여야 여러 개를 담을 마음이 든다.
       주의: <b>손으로 고칠 수 있다</b>(사용자 지시 2026-09-23 — 「하나 빼기」 단추 대신 칸에서 직접 지운다).
       그래서 넣을 글은 이 칸의 <b>글자 그대로</b>다. }
-    FBasket: TSCEdit;
+    FBasket: TEdit;
     FFooter: TDialogFooter;
 
     { 주의: <b>담아 두었다 한꺼번에 넣는다.</b> 이모지는 <c>✅ ⚠️ 📌</c> 처럼 여러 개를 잇달아
@@ -628,12 +628,12 @@ begin
   { 주의: <b>담은 것은 푸터 왼쪽에 둔다</b>(같은 날 지시). 본문 아래 따로 한 줄을 두면 격자가
     그만큼 낮아지고, 「고른 것 → 확인」이 한 줄에 서지 않는다.
     주의: 푸터는 단추만 앉히므로 자리는 <see cref="LayoutFooter"/> 가 잡는다. }
-  FBasket := FFooter.AddControl<TSCEdit>('edtBasket', '', 0, 0, 200, CRowH);
+  FBasket := FFooter.AddControl<TEdit>('edtBasket', '', 0, 0, 200, CRowH);
   FBasket.Placeholder := SRes(@STextEditorSymbolDialogBasketPlaceholder);
   FBasket.ShowClearButton := True;
   FBasket.OnChange := DoBasketChange;
 
-  var LBody := AddControl<TSCPanel>('pnlBody', '', alClient);
+  var LBody := AddControl<TPanel>('pnlBody', '', alClient);
   LBody.Padding.SetBounds(Sc(CPad), Sc(CPad), Sc(CPad), Sc(CPad));
 
   { 주의: <b>찾는 칸도, 설명 줄도 두지 않는다</b>(LumiMD 사용자 지시 2026-09-23). 갈래를 누르고
@@ -672,7 +672,7 @@ begin
   { 주의: <b>격자와 스크롤바를 테두리 있는 판 하나에 담는다</b>(사용자 지적 2026-09-23 — 왼쪽 목록은
     테두리가 있는데 격자만 없어 경계가 흐렸다). 격자에 직접 그리면 스크롤바가 테두리 <b>밖</b>에
     남는다. 판의 테두리 두께만큼 자식이 안으로 들어간다(<c>TBorderedControl.AdjustClientRect</c>). }
-  var LGridBox := LBody.AddControl<TSCPanel>('pnlGrid', '', alClient);
+  var LGridBox := LBody.AddControl<TPanel>('pnlGrid', '', alClient);
   LGridBox.Border.Visible := True;
 
   FBar := LGridBox.AddControl<TScrollBar>('sbSymbols', '', alRight);
@@ -702,7 +702,7 @@ begin
   begin
     var LCtl := FFooter.Controls[I];
 
-    if (LCtl is TSCButton) and LCtl.Visible then
+    if (LCtl is TButton) and LCtl.Visible then
     begin
       LRight := Min(LRight, LCtl.Left);
     end;
@@ -812,7 +812,7 @@ begin
   { 주의: 칸 끝에 붙인다 — 사용자가 칸에서 지우거나 고친 것은 그대로 둔다. }
   FBasket.Text := FBasket.Text + LItem.Text;
 
-  { 주의: <b>손으로 부른다</b> — <c>TSCEdit.Text</c> 세터는 <c>OnChange</c> 를 쏘지 않는다(사람이 친
+  { 주의: <b>손으로 부른다</b> — <c>TEdit.Text</c> 세터는 <c>OnChange</c> 를 쏘지 않는다(사람이 친
     것만 쏜다). 기대고 있으면 담았는데도 확인이 꺼진 채로 남는다(사용자 신고 2026-09-23). }
   DoBasketChange(FBasket);
 end;

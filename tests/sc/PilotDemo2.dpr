@@ -1,8 +1,8 @@
 ﻿program PilotDemo2;
 
 { Port pilot P2: SC controls bound to an action on a VCL-shaped form (the
-  adapter's TForm). A TSwitch and a TSCButton share one AutoCheck action; a
-  TSCLabel shows its state. The button is clicked in code: the action toggles
+  adapter's TForm). A TSwitch and a TButton share one AutoCheck action; a
+  TLabel shows its state. The button is clicked in code: the action toggles
   and the switch follows it.
 
   PilotDemo2            shows the form
@@ -22,8 +22,8 @@ type
     Actions: TActionList;
     Toggle: TAction;
     Switch: TSwitch;
-    Button: TSCButton;
-    State: TSCLabel;
+    Button: TButton;
+    State: TLabel;
     procedure ToggleExecute(Sender: TObject);
     procedure Build;
   end;
@@ -50,12 +50,12 @@ begin
   Switch.SetBounds(24, 24, 200, 32);
   Switch.Action := Toggle;
 
-  Button := TSCButton.Create(Self);
+  Button := TButton.Create(Self);
   Button.Parent := Self;
   Button.SetBounds(24, 72, 160, 34);
   Button.Action := Toggle;
 
-  State := TSCLabel.Create(Self);
+  State := TLabel.Create(Self);
   State.Parent := Self;
   State.SetBounds(24, 124, 300, 24);
   State.Caption := 'Dark mode: off';

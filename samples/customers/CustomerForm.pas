@@ -6,7 +6,7 @@ unit CustomerForm;
 interface
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.Grids, UI.FormFile,
+  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCGrid, UI.Grids, UI.FormFile,
   Data.Window;
 
 type

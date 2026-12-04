@@ -30,7 +30,7 @@ uses
   SCAnimTypes,     { TSCEaseKind — 집기·안착·되돌아가기의 이징 }
   SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
-  SCEdit,          { TSCEdit — 카드 제목 인라인 편집기 }
+  SCEdit,          { TEdit — 카드 제목 인라인 편집기 }
   SCProperty,      { TSCProperty — 카드 모양 묶음(하위 객체) }
   SCRichText,      { ISCRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
   SCPrint,         { ISCPrintable — 인쇄 계약 }
@@ -556,8 +556,8 @@ type
     FShowAddButton: Boolean;
     FShowCardCount: Boolean;
 
-    { 인라인 제목 편집 — 트리뷰의 노드 편집과 같은 장치(TSCEdit 하나를 재사용). }
-    FCardEditor: TSCEdit;
+    { 인라인 제목 편집 — 트리뷰의 노드 편집과 같은 장치(TEdit 하나를 재사용). }
+    FCardEditor: TEdit;
     FEditCard: TKanbanCard;
 
     { 드래그 상태 — 누른 카드와 놓일 자리. }
@@ -1999,7 +1999,7 @@ begin
 
   if FCardEditor = nil then
   begin
-    FCardEditor := TSCEdit.Create(Self);
+    FCardEditor := TEdit.Create(Self);
     FCardEditor.Parent := Self;         // Parent 를 가장 먼저 — 핸들이 필요한 호출이 뒤따른다
     FCardEditor.Standalone := False;
     FCardEditor.ShowClearButton := False;

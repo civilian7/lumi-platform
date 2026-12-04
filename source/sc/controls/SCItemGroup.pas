@@ -32,7 +32,7 @@ uses
 type
   /// <summary>
   ///   테마 지원 라디오 버튼 그룹. VCL TRadioGroup 대응.
-  ///   TSCRadioButton 자식 없이 D2D로 직접 렌더링합니다.
+  ///   TRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   ///   테두리(ShowBorder/BorderColor/CornerRadius)는 base 에서 관리합니다.
   /// </summary>
   TCustomItemGroup = class(TCustomContainer, ISCAccessible, ISCErrorState, ISCValidatable)
@@ -158,7 +158,7 @@ type
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다
-    ///   (<c>TSCGroupBox</c> 가 같은 까닭으로 같은 재정의를 가지고 있다).
+    ///   (<c>TGroupBox</c> 가 같은 까닭으로 같은 재정의를 가지고 있다).
     ///   파생 <c>TRadioGroup</c>·<c>TCheckGroup</c> 이 이것을 상속한다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
@@ -202,7 +202,7 @@ type
     /// <summary>
     ///   제목 표시 방식. 기본 <c>gtsEmbedded</c>(캡션이 상단 테두리를 끊는 전통 그룹 상자)라
     ///   <b>기존 외형과 동일</b>하다. 렌더는 <see cref="TGroupTitleRenderer"/> 가 담당하므로
-    ///   <c>TSCGroupBox</c> 와 모양이 어긋나지 않는다(A3 공통 규격).
+    ///   <c>TGroupBox</c> 와 모양이 어긋나지 않는다(A3 공통 규격).
     /// </summary>
     property TitleStyle: TGroupTitleStyle read FTitleStyle write SetTitleStyle default gtsEmbedded;
     /// <summary>
@@ -240,7 +240,7 @@ type
     /// <summary>검증 실패 사유(<c>ISCErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
     property ErrorText: string read FErrorText write SetErrorText;
     /// <summary>True 면 하나를 골라야 합니다 — <c>ItemIndex = -1</c> 이면 저장 시점 검증에 걸립니다.</summary>
-    /// <remarks>문구의 항목 이름은 <c>Caption</c>, 없으면 이 컨트롤을 가리키는 <c>TSCLabel</c> 캡션입니다.</remarks>
+    /// <remarks>문구의 항목 이름은 <c>Caption</c>, 없으면 이 컨트롤을 가리키는 <c>TLabel</c> 캡션입니다.</remarks>
     property Required: Boolean read FRequired write FRequired default False;
     /// <summary>앱 규칙(<c>ISCValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
     property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
@@ -258,7 +258,7 @@ uses
   SCStyle,
   SCTheme,
   SCLang,           { SLangDef — 검증 기본 문구 }
-  SCLabels;         { TSCLabel.CaptionFor — 검증 문구의 항목 이름 }
+  SCLabels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}
 
 /// <summary>글꼴이 새로 만든 <c>TFont</c> 와 같은지 — 제목 글꼴의 <c>.dfm</c> 저장 판정.</summary>
@@ -677,7 +677,7 @@ begin
 
   LCapH := CaptionBandHeight;
 
-  { 테두리 + 제목 — 공통 렌더러(TGroupTitleRenderer)에 위임한다. TSCGroupBox 와 같은 코드를
+  { 테두리 + 제목 — 공통 렌더러(TGroupTitleRenderer)에 위임한다. TGroupBox 와 같은 코드를
     쓰므로 두 컨트롤의 제목 모양이 어긋나지 않는다(A3 공통 규격). }
   var LParams := TitleParams;
   LParams.BgColor := LBg;
@@ -733,7 +733,7 @@ begin
     end;
 
     { 라디오 글리프 — 공용 렌더러(TGlyphs)에 위임한다.
-      주의: 여기서 직접 그리면 <b>TSCRadioButton 과 모양이 달라지고</b>(공용은 accent 로 채운 도넛),
+      주의: 여기서 직접 그리면 <b>TRadioButton 과 모양이 달라지고</b>(공용은 accent 로 채운 도넛),
         선 굵기 DPI 스케일과 호버·비활성 상태 표현을 따로 챙겨야 한다. }
     var LCX := LItemX + LLeftPad + LRadioR;
     var LCY := LItemY + LItemH div 2;
@@ -797,7 +797,7 @@ begin
     var LName := StringReplace(FCaption, '&', '', [rfReplaceAll]);
     if LName = '' then
     begin
-      LName := TSCLabel.CaptionFor(Self);
+      LName := TLabel.CaptionFor(Self);
     end;
 
     if LName = '' then

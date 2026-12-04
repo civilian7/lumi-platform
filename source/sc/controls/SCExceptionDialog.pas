@@ -67,12 +67,12 @@ type
   strict private
     class var FUseVEHStackFallback: Boolean;
   private
-    FBtnSend: TSCButton;
+    FBtnSend: TButton;
     FExceptionClass: string;
     FExceptionMessage: string;
     FFooter: TDialogFooter;
     FFullStackTrace: string;
-    FLblMessage: TSCLabel;
+    FLblMessage: TLabel;
     FMemoStack: TMemo;
     FStackTrace: string;
 
@@ -765,7 +765,7 @@ begin
   end;
 
   { 아이콘 + 예외 클래스 }
-  var LLblClass := TSCLabel.Create(Self);
+  var LLblClass := TLabel.Create(Self);
   LLblClass.Parent := LContent;
   LLblClass.SetBounds(Sc(MARGIN), LY, LInnerWidth, Sc(20));
   LLblClass.Caption := FExceptionClass;
@@ -776,14 +776,14 @@ begin
   Inc(LY, Sc(24));
 
   { 예외 메시지 }
-  FLblMessage := TSCLabel.Create(Self);
+  FLblMessage := TLabel.Create(Self);
   FLblMessage.Parent := LContent;
   FLblMessage.Caption := FExceptionMessage;
   FLblMessage.AutoSize := False;
   FLblMessage.WordWrap := True;
 
   { 메시지 높이 동적 계산 }
-  { 렌더(TSCLabel, D2D DirectWrite)와 동일 엔진으로 높이 측정. TSCLabel 좌측 4px 패딩 반영. }
+  { 렌더(TLabel, D2D DirectWrite)와 동일 엔진으로 높이 측정. TLabel 좌측 4px 패딩 반영. }
   var LMsgHeight: Integer;
   var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }

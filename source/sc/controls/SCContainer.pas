@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   컨테이너 공통 base. TCustomContainer(테두리/radius/DPI),
 ///   TContainerSection(섹션 배경), DrawSectionHeader(아이콘+제목+화살표)를 정의합니다.
-///   TSCPanel/TContentPanel/TAccordion 등이 이 base를 상속합니다.
+///   TPanel/TContentPanel/TAccordion 등이 이 base를 상속합니다.
 /// </summary>
 unit SCContainer;
 
@@ -79,7 +79,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 컨테이너 공통 기본 구현(urGroup). 캡션 프로퍼티를 가진 서브클래스는
-    // UIAName 을(를) override 하여 실제 캡션 소스를 노출한다(예: TSCPanel.Caption).
+    // UIAName 을(를) override 하여 실제 캡션 소스를 노출한다(예: TPanel.Caption).
     function  UIARole: TSCUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;

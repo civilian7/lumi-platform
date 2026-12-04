@@ -21,13 +21,13 @@ type
     Editor: TSCCodeEditor;
     Inspector: TSCObjectInspector;
     function NewPanel(const AId, ATitle: string; AContent: TControl): TDockPanel;
-    function NewNote(const AText: string): TSCLabel;
+    function NewNote(const AText: string): TLabel;
     procedure Build;
   end;
 
-function TPilot.NewNote(const AText: string): TSCLabel;
+function TPilot.NewNote(const AText: string): TLabel;
 begin
-  Result := TSCLabel.Create(Self);
+  Result := TLabel.Create(Self);
   Result.Caption := AText;
 end;
 

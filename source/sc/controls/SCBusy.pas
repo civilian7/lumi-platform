@@ -217,9 +217,9 @@ type
   TBusyOverlay = class(TForm)
   private
     FCancelable: Boolean;
-    FCancelBtn: TSCButton;
+    FCancelBtn: TButton;
     FDelayTimer: TTimer;
-    FLabel: TSCLabel;
+    FLabel: TLabel;
     FPPI: Integer;
     FProgress: TProgressBar;
     FShowLeft: Integer;
@@ -465,7 +465,7 @@ begin
 
   Inc(LY, CSPINNER_SIZE + CGAP);
 
-  FLabel := TSCLabel.Create(Self);
+  FLabel := TLabel.Create(Self);
   FLabel.Parent := Self;
   FLabel.Alignment := taCenter;
   FLabel.WordWrap := True;
@@ -486,7 +486,7 @@ begin
 
   if AOptions.Cancelable then
   begin
-    FCancelBtn := TSCButton.Create(Self);
+    FCancelBtn := TButton.Create(Self);
     FCancelBtn.Parent := Self;
     FCancelBtn.SetBounds(Sc((COVERLAY_W - CCANCEL_W) div 2), Sc(LY),
       Sc(CCANCEL_W), Sc(CCANCEL_H));

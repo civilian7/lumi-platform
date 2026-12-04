@@ -368,7 +368,7 @@ end;
 {$REGION '칸의 값'}
 function InputDisplayName(AControl: TWinControl): string;
 begin
-  Result := TSCLabel.CaptionFor(AControl);
+  Result := TLabel.CaptionFor(AControl);
   if Result = '' then
   begin
     Result := AControl.Name;

@@ -2,7 +2,7 @@
 ///   컬럼을 <b>밴드</b>로 묶는 그리드. 밴드는 계층을 이룰 수 있다.
 /// </summary>
 /// <remarks>
-///   주의: <c>TSCGrid</c> 를 상속하되 <b>배치 훅만 재정의</b>한다 — <c>BuildCellSlots</c> ·
+///   주의: <c>TGrid</c> 를 상속하되 <b>배치 훅만 재정의</b>한다 — <c>BuildCellSlots</c> ·
 ///   <c>HeaderTotalHeight</c> · <c>HeaderBandsHeight</c> · <c>PaintHeaderBandArea</c>.
 ///   렌더·히트테스트·좌표 계산은 기반 그리드가 슬롯 목록만 보고 처리하므로, 여기서 긴 렌더
 ///   함수를 복제하지 않는다.
@@ -143,7 +143,7 @@ type
 
   /// <summary>컬럼을 밴드로 묶는 그리드.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TBandGrid = class(TSCGrid)
+  TBandGrid = class(TGrid)
   strict private
     FBands: TGridBands;
     FBandRowHeight: Integer;

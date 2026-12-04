@@ -17,7 +17,7 @@ implementation
 uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
   Win32.UI.HiDpi, Win32.System.SystemServices, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Macros, UI.Controls, UI.Forms,
-  UI.Styles, UI.StdCtrls, UI.Grids, Data.Window, CustomerForm,
+  UI.Styles, UI.StdCtrls, SCEdit, UI.Grids, Data.Window, CustomerForm,
   UI.Automation, Net.Json;
 
 function Arg(const AName: string): string;

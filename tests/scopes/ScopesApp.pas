@@ -7,7 +7,7 @@ uses
   Forms, StdCtrls, Styles, Window;
 
 var
-  B: TButton;
+  B: TImage;
   D: TDataWindow;
 begin
   B := nil;

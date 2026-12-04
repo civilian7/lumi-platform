@@ -1,7 +1,7 @@
 ﻿unit SCDbCtrls;
 
-// TDbEdit — TSCEdit 에 TDataSource/TDataField 바인딩 추가(VCL TDBEdit 이식).
-// TDbCheckBox — TSCCheckBox 에 TDataSource/TDataField 바인딩 추가(VCL TDBCheckBox 이식).
+// TDbEdit — TEdit 에 TDataSource/TDataField 바인딩 추가(VCL TDBEdit 이식).
+// TDbCheckBox — TCheckBox 에 TDataSource/TDataField 바인딩 추가(VCL TDBCheckBox 이식).
 
 interface
 
@@ -41,7 +41,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbEdit = class(TSCEdit)
+  TDbEdit = class(TEdit)
   strict private
     FLink: TDbFieldLink;
     FReverting: Boolean;   // 편집 불가라 화면을 필드 값으로 되돌리는 중(되돌리기가 다시 변경 통지를 낸다)
@@ -95,7 +95,7 @@ type
   ///   읽고 쓰며, 편집하면 데이터셋이 <c>Edit</c> 상태로 들어갑니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbCheckBox = class(TSCCheckBox)
+  TDbCheckBox = class(TCheckBox)
   strict private
     FLink: TDbFieldLink;
     FValueChecked: string;
@@ -262,13 +262,13 @@ type
   ///   <b>VCL DB 컨트롤과의 1:1 대응</b>으로 이름을 정한다(<c>TDBEdit</c>→<c>TDbEdit</c>,
   ///   <c>TDBMemo</c>→<c>TDbMemo</c> …). VCL 이 <c>TLabel</c> 의 DB 판을 <c>TDBLabel</c> 이
   ///   아니라 <c>TDBText</c> 로 지었기 때문에 여기서도 <c>Text</c> 다.
-  ///   <para>조상 이름을 따르는 규칙으로 보면 라벨 계열(<c>TSCLabel</c>·<c>TLinkLabel</c>)에서
+  ///   <para>조상 이름을 따르는 규칙으로 보면 라벨 계열(<c>TLabel</c>·<c>TLinkLabel</c>)에서
   ///   혼자 <c>*Label</c> 이 아니라 튀어 보이는데, 그 축으로 바꾸면 <see cref="TDbRadioGroup"/>
   ///   까지 함께 어긋난다 — 20종 중 19종이 이미 VCL 대응을 따르고 있어 <b>바꾸는 쪽이 오히려
   ///   일관성을 깬다</b>.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDbText = class(TSCLabel)
+  TDbText = class(TLabel)
   strict private
     FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
@@ -1085,7 +1085,7 @@ end;
 
 procedure TDbEdit.UpdateEffectiveReadOnly;
 begin
-  { DataSource 미연결(순수 TSCEdit 용도)이면 CanModify(항상 False)를 섞지 않고
+  { DataSource 미연결(순수 TEdit 용도)이면 CanModify(항상 False)를 섞지 않고
     사용자가 설정한 ReadOnly 만 반영한다. }
   if FLink.DataSource = nil then
   begin
@@ -1197,7 +1197,7 @@ end;
 
 procedure TDbCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
-  // 좌클릭 토글은 ancestor(TSCCheckBox.MouseDown)가 수행한다. DataSource 연결 상태에서
+  // 좌클릭 토글은 ancestor(TCheckBox.MouseDown)가 수행한다. DataSource 연결 상태에서
   // 편집이 불가하면(FLink.Binding.BeginEdit=False) ancestor 호출 자체를 건너뛰어 토글을 막는다.
   if (AButton = mbLeft) and (FLink.Binding.IsBound) and (not FLink.Binding.BeginEdit) then
   begin

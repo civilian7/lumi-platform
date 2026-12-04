@@ -75,7 +75,7 @@ type
 
   /// <summary>단순 셀렉터 — 타입명·클래스·부분·상태의 조합.</summary>
   TSelector = record
-    /// <summary>컨트롤 타입명(예: 'TSCButton'). '' = 임의 타입.</summary>
+    /// <summary>컨트롤 타입명(예: 'TButton'). '' = 임의 타입.</summary>
     TypeName: string;
     /// <summary>스타일 클래스명(예: 'primary'). '' = 임의 클래스.</summary>
     StyleClass: string;
@@ -277,7 +277,7 @@ type
     ///   타입명·클래스 목록(공백 구분)·상태로 캐스케이드 병합된 스타일을 반환.
     ///   매칭 규칙이 없으면 SCEmptyStyle 반환.
     /// </summary>
-    /// <param name="ATypeName">컨트롤 타입명(예: 'TSCButton').</param>
+    /// <param name="ATypeName">컨트롤 타입명(예: 'TButton').</param>
     /// <param name="AClasses">공백으로 구분된 스타일 클래스 목록(예: 'primary large').</param>
     /// <param name="AState">대상 컨트롤 상태.</param>
     /// <param name="AScopeSheet">폼-로컬 스타일시트(폼 우선 캐스케이드). nil 이면 전역만.</param>
@@ -287,7 +287,7 @@ type
     function Resolve(const ATypeName, AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
     /// <summary>
     ///   클래스 기반(is-a) 캐스케이드 병합 스타일을 반환. AClass 의 조상 체인 전체를
-    ///   타입 셀렉터 매칭에 사용해 부모 타입 셀렉터(예: TSCButton)가 서브클래스에도 적용된다.
+    ///   타입 셀렉터 매칭에 사용해 부모 타입 셀렉터(예: TButton)가 서브클래스에도 적용된다.
     ///   더 파생된 타입 셀렉터가 더 얕은 조상 셀렉터보다 우선한다.
     /// </summary>
     /// <param name="AClass">대상 컨트롤의 클래스(ClassType).</param>
@@ -1369,7 +1369,7 @@ begin
     Exit;
   end;
 
-  // 부분(part) 분리: '::' 뒤를 부분 이름으로 읽는다(예: 'TSCGrid::line:hover').
+  // 부분(part) 분리: '::' 뒤를 부분 이름으로 읽는다(예: 'TGrid::line:hover').
   // 상태(':state')는 그대로 남겨 아래 상태 분리 단계가 처리하도록 LTrimmed 를 재구성한다.
   var LPartName := '';
   var LPartIdx := LTrimmed.IndexOf('::');
@@ -1396,7 +1396,7 @@ begin
       Exit;
     end;
 
-    // 이중 부분 구분자 감지: 첫 '::' 를 걷어낸 뒤에도 '::' 가 남아 있으면(예: 'TSCGrid::a::b')
+    // 이중 부분 구분자 감지: 첫 '::' 를 걷어낸 뒤에도 '::' 가 남아 있으면(예: 'TGrid::a::b')
     // 부분은 하나만 지정할 수 있는데 '::' 를 두 번 썼다는 뜻이다. 이 상태로 두면 아래 상태
     // 분리 단계가 남은 "::b" 를 상태값으로 오인해 "알 수 없는 상태" 로 잘못 진단하므로,
     // 진짜 원인(이중 '::')을 여기서 먼저 짚어 준다.
@@ -2130,7 +2130,7 @@ begin
   end;
 
   // 캐시 키 생성 — 타입명 배열을 '>' 로 조인해 타입 부분 구성.
-  // 문자열 경로(단일명 'TSCButton')와 TClass 경로(전체 체인 'TSCButton>...')가
+  // 문자열 경로(단일명 'TButton')와 TClass 경로(전체 체인 'TButton>...')가
   // 서로 다른 키가 되어 충돌하지 않는다. 클래스는 정규화(소문자 + 토큰 정렬)해 동치 키 통합.
   // 폼 스코프 세대(AScopeGen)를 키에 포함해 스코프별 결과를 분리한다.
   // ThemeGeneration 도 포함 — 안 넣으면 테마를 바꿔도 token() 이 풀어낸 옛 색을

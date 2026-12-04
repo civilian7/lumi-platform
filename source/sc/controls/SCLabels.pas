@@ -1,4 +1,4 @@
-﻿{ SC 텍스트 라벨 — TSCLabel(그래픽 컨트롤)·TLinkLabel(윈도우드 컨트롤)과 필수 표시 위치 열거형. }
+﻿{ SC 텍스트 라벨 — TLabel(그래픽 컨트롤)·TLinkLabel(윈도우드 컨트롤)과 필수 표시 위치 열거형. }
 unit SCLabels;
 
 interface
@@ -247,7 +247,7 @@ type
   ///   (<c>TSCUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLabel = class(TCustomGraphicLabel, ISCAccessible, ISCBlinkable, ISCUIALabelFor)
+  TLabel = class(TCustomGraphicLabel, ISCAccessible, ISCBlinkable, ISCUIALabelFor)
   private
     FBlink: Boolean;
     FBlinkHidden: Boolean;
@@ -368,12 +368,12 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
 
   // 주의: 아래는 published 여야 한다 — public 이면 클래식 RTTI 가 없어 DFM 스트리밍이 안 되고,
-  // 폼 디자이너에서 Caption 을 지정한 TSCLabel(파생 TDbText 포함)이 EReadError 로 폼 생성에 실패한다.
+  // 폼 디자이너에서 Caption 을 지정한 TLabel(파생 TDbText 포함)이 EReadError 로 폼 생성에 실패한다.
   published
     /// <summary>True 면 <see cref="TBlinkManager"/> 의 전역 공용 주기에 맞춰 캡션을 깜빡입니다.</summary>
     /// <remarks>
     ///   <para>개별 주기는 없다 — <c>TBlinkManager.Instance</c> 라는 <b>단일 전역 타이머</b>를
-    ///   공유하므로, 이 속성을 켠 여러 컨트롤(다른 <c>TSCLabel</c>, <c>TStatusPanel</c> 등)은
+    ///   공유하므로, 이 속성을 켠 여러 컨트롤(다른 <c>TLabel</c>, <c>TStatusPanel</c> 등)은
     ///   전부 같은 박자로 위상이 어긋나지 않게 깜빡인다.</para>
     ///   <para>디자인타임(<c>csDesigning</c>)에는 값만 저장될 뿐 매니저에 등록하지 않는다 —
     ///   IDE 폼 디자이너 위에서 계속 깜빡이면 작업에 방해가 된다.</para>
@@ -1025,8 +1025,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLabel'}
-constructor TSCLabel.Create(AOwner: TComponent);
+{$REGION 'TLabel'}
+constructor TLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1043,7 +1043,7 @@ begin
   Height := 17;
 end;
 
-destructor TSCLabel.Destroy;
+destructor TLabel.Destroy;
 begin
   { 매니저가 인터페이스를 계속 들고 있으면 이미 파괴된 객체의 BlinkTick 을 호출해 AV 가 난다 —
     TComponent 계열은 참조계수가 없으므로 반드시 여기서 직접 해제한다. }
@@ -1055,14 +1055,14 @@ begin
   inherited;
 end;
 
-procedure TSCLabel.Loaded;
+procedure TLabel.Loaded;
 begin
   inherited;
 
   AdjustBounds;
 end;
 
-procedure TSCLabel.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TLabel.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1072,7 +1072,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.CMDialogChar(var AMsg: TCMDialogChar);
+procedure TLabel.CMDialogChar(var AMsg: TCMDialogChar);
 begin
   { VCL TLabel 과 같은 계약 — 라벨 자신은 포커스를 받지 않고,
     캡션의 액셀러레이터가 눌리면 FocusControl 로 포커스를 넘긴다. }
@@ -1100,7 +1100,7 @@ begin
   AMsg.Result := 1;
 end;
 
-function TSCLabel.DisplayCaption: string;
+function TLabel.DisplayCaption: string;
 begin
   if FShowAccelChar then
   begin
@@ -1112,13 +1112,13 @@ begin
   Result := StringReplace(FCaption, '&', '&&', [rfReplaceAll]);
 end;
 
-function TSCLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
+function TLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
 begin
   { 로직은 SCBase 의 전역 함수에 있다 — 메뉴 부제(TSCMenuItem.SubCaption)도 같은 규칙으로
     경로를 줄여야 해서 올렸다. 두 벌을 두면 어느 날 한쪽만 고쳐진다. }
   Result := SCPathEllipsisText(D2D, AText, AMaxWidth);
 end;
-function TSCLabel.RenderedCaption: string;
+function TLabel.RenderedCaption: string;
 begin
   if not FShowAccelChar then
   begin
@@ -1150,7 +1150,7 @@ begin
   end;
 end;
 
-class function TSCLabel.CaptionFor(AControl: TControl): string;
+class function TLabel.CaptionFor(AControl: TControl): string;
 begin
   Result := '';
 
@@ -1163,9 +1163,9 @@ begin
   for var I := 0 to LOwner.ComponentCount - 1 do
   begin
     var LComp := LOwner.Components[I];
-    if (LComp is TSCLabel) and (TSCLabel(LComp).FocusControl = AControl) then
+    if (LComp is TLabel) and (TLabel(LComp).FocusControl = AControl) then
     begin
-      Result := TSCLabel(LComp).Caption;
+      Result := TLabel(LComp).Caption;
 
       Break;
     end;
@@ -1181,7 +1181,7 @@ begin
   Result := Trim(Result).TrimRight([':', '：', '*', ' ']);
 end;
 
-procedure TSCLabel.SetFocusControl(AValue: TWinControl);
+procedure TLabel.SetFocusControl(AValue: TWinControl);
 begin
   if FFocusControl = AValue then
     Exit;
@@ -1196,7 +1196,7 @@ begin
     FFocusControl.FreeNotification(Self);
 end;
 
-procedure TSCLabel.SetColor(AValue: TColor);
+procedure TLabel.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1205,7 +1205,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetTextColor(AValue: TColor);
+procedure TLabel.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -1214,7 +1214,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetShowAccelChar(AValue: Boolean);
+procedure TLabel.SetShowAccelChar(AValue: Boolean);
 begin
   if FShowAccelChar <> AValue then
   begin
@@ -1226,13 +1226,13 @@ begin
   end;
 end;
 
-function TSCLabel.MeasureCaption: string;
+function TLabel.MeasureCaption: string;
 begin
   { 화면에 실제로 남는 글자로 잰다 — '&' 표식만큼 넓어지지 않게. }
   Result := RenderedCaption;
 end;
 
-procedure TSCLabel.Resize;
+procedure TLabel.Resize;
 begin
   inherited;
 
@@ -1242,7 +1242,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.AdjustBounds;
+procedure TLabel.AdjustBounds;
 begin
   if not FAutoSize or (FCaption = '') then
   begin
@@ -1324,7 +1324,7 @@ begin
   SetBounds(Left, Top, LSize.cx + 2, LSize.cy);
 end;
 
-function TSCLabel.AutoSizePadWidth: Integer;
+function TLabel.AutoSizePadWidth: Integer;
 begin
   { DoPaint 가 쓰는 좌우 패딩과 <b>같은 값</b>이어야 한다. 필수(*) 가 좌상단이면
     왼쪽 여백이 넓어지고, 우상단이면 글자 오른쪽에 별표 자리가 더 필요하다. }
@@ -1343,7 +1343,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetBlink(AValue: Boolean);
+procedure TLabel.SetBlink(AValue: Boolean);
 begin
   if FBlink <> AValue then
   begin
@@ -1375,7 +1375,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetEllipsis(AValue: TLabelEllipsis);
+procedure TLabel.SetEllipsis(AValue: TLabelEllipsis);
 begin
   if FEllipsis <> AValue then
   begin
@@ -1384,7 +1384,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetLayout(AValue: TVertAlign);
+procedure TLabel.SetLayout(AValue: TVertAlign);
 begin
   if FLayout <> AValue then
   begin
@@ -1393,7 +1393,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetRequired(AValue: Boolean);
+procedure TLabel.SetRequired(AValue: Boolean);
 begin
   if FRequired <> AValue then
   begin
@@ -1404,7 +1404,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetRequiredPosition(AValue: TRequiredPosition);
+procedure TLabel.SetRequiredPosition(AValue: TRequiredPosition);
 begin
   if FRequiredPosition <> AValue then
   begin
@@ -1415,7 +1415,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetTransparent(AValue: Boolean);
+procedure TLabel.SetTransparent(AValue: Boolean);
 begin
   if FTransparent <> AValue then
   begin
@@ -1428,7 +1428,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetUseHtml(AValue: Boolean);
+procedure TLabel.SetUseHtml(AValue: Boolean);
 begin
   if FUseHtml <> AValue then
   begin
@@ -1439,7 +1439,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetWordWrap(AValue: Boolean);
+procedure TLabel.SetWordWrap(AValue: Boolean);
 begin
   if FWordWrap <> AValue then
   begin
@@ -1450,7 +1450,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.BlinkTick(AVisible: Boolean);
+procedure TLabel.BlinkTick(AVisible: Boolean);
 begin
   { 광과민성 발작 예방 — "동작 줄이기"나 애니메이션 전역 스위치가 꺼져 있으면 매니저가
     틱을 보내도 실제로 숨기지 않고 항상 보이는 상태로 둔다. }
@@ -1466,12 +1466,12 @@ begin
   Invalidate;
 end;
 
-function TSCLabel.UIARole: TSCUIARole;
+function TLabel.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCLabel.UIALabelTarget: TWinControl;
+function TLabel.UIALabelTarget: TWinControl;
 begin
   Result := FFocusControl;
 end;
@@ -1479,7 +1479,7 @@ end;
 { 주의: 액셀러레이터 <c>&</c> 는 뺀다 — 「출력 장치(&D)」를 그대로 주면 스크린리더가
   「출력 장치 앰퍼샌드 디」라고 읽는다. <c>ShowAccelChar</c> 가 꺼져 있으면 <c>&</c> 는
   문자 그대로 보이는 글자이므로 건드리지 않는다. }
-function TSCLabel.UIALabelText: string;
+function TLabel.UIALabelText: string;
 begin
   Result := FCaption;
   if FShowAccelChar then
@@ -1488,7 +1488,7 @@ begin
   end;
 end;
 
-function TSCLabel.UIAName: string;
+function TLabel.UIAName: string;
 begin
   // ShowAccelChar 가 꺼져 있으면 & 는 화면에 보이는 글자다(UIALabelText 와 같은 판단).
   Result := FCaption;
@@ -1508,103 +1508,103 @@ begin
   end;
 end;
 
-function TSCLabel.UIAValue: string;
+function TLabel.UIAValue: string;
 begin
   Result := FCaption;
 end;
 
-function TSCLabel.UIAPatterns: TSCUIAPatterns;
+function TLabel.UIAPatterns: TSCUIAPatterns;
 begin
   // 패턴 없음 — 라벨은 조작 대상이 아니다. 텍스트는 Name/Value 로 읽는다.
   Result := [];
 end;
 
-function TSCLabel.UIAEnabled: Boolean;
+function TLabel.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLabel.UIAInvoke;
+procedure TLabel.UIAInvoke;
 begin
   // 라벨은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCLabel.UIAToggleState: TSCUIAToggle;
+function TLabel.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCLabel.UIAToggle;
+procedure TLabel.UIAToggle;
 begin
   // 라벨은 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCLabel.UIAReadOnly: Boolean;
+function TLabel.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCLabel.UIASetValue(const AValue: string);
+procedure TLabel.UIASetValue(const AValue: string);
 begin
   // 라벨은 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TSCLabel.UIAElements: TSCUIAElements;
+function TLabel.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLabel.UIAElementInvoke(const AId: Integer);
+procedure TLabel.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TSCLabel.UIAElementSelect(const AId: Integer);
+procedure TLabel.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TSCLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TSCLabel.UIASelected: Boolean;
+function TLabel.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLabel.UIASelectSelf;
+procedure TLabel.UIASelectSelf;
 begin
   // 라벨은 선택 항목이 아니다 — 무동작.
 end;
 
-procedure TSCLabel.UIAElementToggle(const AId: Integer);
+procedure TLabel.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TSCLabel.UIARange: TSCUIARange;
+function TLabel.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCLabel.UIARangeSetValue(const AValue: Double);
+procedure TLabel.UIARangeSetValue(const AValue: Double);
 begin
   // 라벨은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCLabel.UIAExpanded: Boolean;
+function TLabel.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLabel.UIAExpandSelf(const AExpand: Boolean);
+procedure TLabel.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 라벨은 ExpandCollapse 패턴 미지원 — 무동작.
 end;
 
-procedure TSCLabel.DoPaint;
+procedure TLabel.DoPaint;
 const
   LBL_LEFT_PAD = CLabelMarkPad;   { 좌상단 별표(*) 공간 확보용 기본 왼쪽 여백 }
   MARK_GAP = CLabelMarkGap;       { 텍스트와 별표 사이 여백 }
@@ -2133,17 +2133,17 @@ end;
 initialization
   { 주의: <b>필드 없는 라벨을 <c>.dfm</c> 에서 되살리려면 등록이 필요하다.</b>
     <c>TReader</c> 는 컴포넌트 클래스를 두 갈래로 찾는다:
-      ① 폼의 <b>published 필드 타입</b>(<c>lblTitle: TSCLabel</c>) — 이름표가 필요 없다
-      ② <c>GetClass('TSCLabel')</c> — <c>RegisterClass</c> 로 등록된 것만
-    장식용 라벨은 대개 필드를 두지 않으므로 ①이 없다. 그래도 <b>같은 폼에 TSCLabel
+      ① 폼의 <b>published 필드 타입</b>(<c>lblTitle: TLabel</c>) — 이름표가 필요 없다
+      ② <c>GetClass('TLabel')</c> — <c>RegisterClass</c> 로 등록된 것만
+    장식용 라벨은 대개 필드를 두지 않으므로 ①이 없다. 그래도 <b>같은 폼에 TLabel
     필드가 하나라도 있으면</b> ①로 해결돼 문제가 드러나지 않는다 — 그래서 이 결함은
     <b>필드가 하나도 없는 폼에서만</b> 터진다.
 
-    등록이 없으면 그런 폼은 만드는 순간 <c>EClassNotFound: Class TSCLabel not found</c> 로
+    등록이 없으면 그런 폼은 만드는 순간 <c>EClassNotFound: Class TLabel not found</c> 로
     죽는다(예: <c>SCStockChart.UI.ChartConfigDlg.dfm</c>).
 
     주의: <c>RegisterComponents</c>(디자인타임 팔레트 등록)는 <c>RegisterClass</c> 를 부르지
     않는다 — 팔레트에 있다고 <c>GetClass</c> 로 찾히지 않는다. }
-  RegisterClasses([TSCLabel, TLinkLabel, THelpLabel]);
+  RegisterClasses([TLabel, TLinkLabel, THelpLabel]);
 
 end.

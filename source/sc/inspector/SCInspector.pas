@@ -140,7 +140,7 @@ type
     FObjectVisibility: TMemberVisibility;
     FReadOnly: Boolean;
     FRoots: TSCInspectorItemList;
-    FSearch: TSCEdit;
+    FSearch: TEdit;
     FSelected: TSCInspectorItem;
     FSettingUpEditor: Boolean;
     FShowGridLines: Boolean;
@@ -197,7 +197,7 @@ type
     procedure EditorExit(ASender: TObject);
     procedure EditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     function  EnsureComboEditor: TSCInspectorComboEdit;
-    function  EnsureSearchEdit: TSCEdit;
+    function  EnsureSearchEdit: TEdit;
     function  EnsureTextEditor: TButtonEdit;
     function  InternalCollapse(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
     function  InternalExpand(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
@@ -1767,11 +1767,11 @@ begin
   Result := FCombo;
 end;
 
-function TSCCustomObjectInspector.EnsureSearchEdit: TSCEdit;
+function TSCCustomObjectInspector.EnsureSearchEdit: TEdit;
 begin
   if not Assigned(FSearch) then
   begin
-    FSearch := TSCEdit.Create(Self);
+    FSearch := TEdit.Create(Self);
     FSearch.Parent := Self;              // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
     { [platform] no placeholder text in the search box (the user's rule: no made-up hint lines) }
     FSearch.TextHint := '';

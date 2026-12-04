@@ -1,7 +1,7 @@
-program PilotDemo5;
+﻿program PilotDemo5;
 
 { Port pilot P5: the IDE's object inspector. A TSCObjectInspector lists the
-  published properties of a TSCButton through RTTI, shows their values, and a
+  published properties of a TButton through RTTI, shows their values, and a
   value set through the inspector's source reaches the button.
 
   PilotDemo5            shows the form
@@ -19,7 +19,7 @@ type
   TPilot = class(TForm)
   public
     Inspector: TSCObjectInspector;
-    Button: TSCButton;
+    Button: TButton;
     procedure Build;
   end;
 
@@ -33,7 +33,7 @@ begin
   Inspector.Align := alLeft;
   Inspector.Width := 300;
 
-  Button := TSCButton.Create(Self);
+  Button := TButton.Create(Self);
   Button.Name := 'SaveButton';
   Button.Parent := Self;
   Button.SetBounds(330, 24, 160, 34);

@@ -2723,7 +2723,7 @@ end;
 
 {$ENDREGION}
 
-{ TSCEdit 이 부를 어댑터 — 원시 옵션을 키보드 프로퍼티로 옮긴다.
+{ TEdit 이 부를 어댑터 — 원시 옵션을 키보드 프로퍼티로 옮긴다.
   주의: 에디트는 하위 패키지라 이 유닛의 열거형을 볼 수 없다. 그래서 "숫자만 받는 칸"이라는
   <b>의도</b>만 넘겨받고, 그것을 klNumpad 로 옮기는 판단은 여기서 한다. }
 function ShowVirtualKeyboardForEdit(var AText: string;
@@ -2752,7 +2752,7 @@ initialization
   GCompact := BuildCompact;
   GNumpad := BuildNumpad;
 
-  { 이 유닛이 링크된 앱에서만 TSCEdit.KeyboardMode 가 실제로 동작한다. }
+  { 이 유닛이 링크된 앱에서만 TEdit.KeyboardMode 가 실제로 동작한다. }
   SCRegisterVirtualKeyboard(ShowVirtualKeyboardForEdit);
 
 finalization

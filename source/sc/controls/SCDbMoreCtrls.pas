@@ -439,7 +439,7 @@ type
   ///   주의: 비교는 <b>대소문자를 가린다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDbRadioButton = class(TSCRadioButton)
+  TDbRadioButton = class(TRadioButton)
   strict private
     FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;

@@ -10,7 +10,7 @@
       대신하므로 각 패널의 캡션바는 끈다).
 
   [SC* 베이스 사용]
-  표준 VCL TPanel/TPageControl 이 아니라 TSCPanel + TPageControl 을 쓴다(문서 25 원칙).
+  표준 VCL TPanel/TPageControl 이 아니라 TPanel + TPageControl 을 쓴다(문서 25 원칙).
   탭 전환·드래그 재정렬·닫기 버튼이 이미 갖춰져 있어 탭 도킹을 새로 저작할 필요가 없다.
 
   [수명]
@@ -60,7 +60,7 @@ type
   /// <summary>
   ///   도크 존 컨테이너. 패널 개수에 따라 단일 표시 ↔ 탭 표시로 자동 전환한다.
   /// </summary>
-  TDockSite = class(TSCPanel)
+  TDockSite = class(TPanel)
   private
     FPanels: TObjectList<TDockPanel>;   // 소유하지 않음(OwnsObjects=False)
     FPendingCloseId: string;              // 탭 ✕ 로 닫을 판 — 메시지가 풀린 뒤 닫는다

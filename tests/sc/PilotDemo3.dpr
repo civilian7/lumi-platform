@@ -1,6 +1,6 @@
-program PilotDemo3;
+﻿program PilotDemo3;
 
-{ Port pilot P3: text input in a windowless SC control. A TSCEdit on a
+{ Port pilot P3: text input in a windowless SC control. A TEdit on a
   VCL-shaped form takes characters the form's window receives (WM_CHAR, as the
   keyboard sends them, and WM_IME_CHAR, as an IME sends a finished character),
   then copies and pastes through the clipboard. The user's clipboard text is
@@ -17,8 +17,8 @@ uses
 type
   TPilot = class(TForm)
   public
-    Edit: TSCEdit;
-    Note: TSCLabel;
+    Edit: TEdit;
+    Note: TLabel;
     procedure Build;
   end;
 
@@ -27,12 +27,12 @@ begin
   Caption := 'SC port pilot 3';
   SetBounds(100, 100, 420, 180);
 
-  Note := TSCLabel.Create(Self);
+  Note := TLabel.Create(Self);
   Note.Parent := Self;
   Note.SetBounds(24, 20, 360, 24);
   Note.Caption := '이름';
 
-  Edit := TSCEdit.Create(Self);
+  Edit := TEdit.Create(Self);
   Edit.Parent := Self;
   Edit.SetBounds(24, 52, 360, 30);
 end;

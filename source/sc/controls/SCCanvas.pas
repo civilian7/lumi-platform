@@ -352,7 +352,7 @@ type
   /// <summary>텍스트 세로 정렬 기준점.</summary>
   /// <remarks>
   ///   주의: <b>이것이 있어야 <c>Vcl.StdCtrls</c> 가 끌려 들어오지 않는다</b>.
-  ///   <c>TSCLabel.Layout</c> 이 RTL 의 <c>TTextLayout</c> 을 공개하면 그 타입이
+  ///   <c>TLabel.Layout</c> 이 RTL 의 <c>TTextLayout</c> 을 공개하면 그 타입이
   ///   <c>Vcl.StdCtrls</c> 에만 있어, <b>값을 주려는 모든 앱</b>이 표준 VCL 컨트롤 유닛을
   ///   함께 uses 해야 한다 — SC 컨트롤로 지은 화면에 <c>TButton</c>·<c>TLabel</c> 이 이름으로
   ///   닿게 된다.

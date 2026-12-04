@@ -1,6 +1,6 @@
 ﻿unit SCGridEditors;
 
-// TSCGrid 의 셀 인플레이스 편집기 모음.
+// TGrid 의 셀 인플레이스 편집기 모음.
 // SCGrid.pas 비대화 완화를 위해 분리 — 편집기는 ISCGridInplaceEditor 로만 그리드와 결합하므로
 // 순수 추출이 가능하다(그리드는 구상 타입을 implementation 에서만 생성).
 // 순환 참조: 본 유닛 interface 가 SCGrid(TGridColumn/ISCGridInplaceEditor)를 use 하고,

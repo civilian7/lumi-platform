@@ -159,7 +159,7 @@ type
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
       (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
     FAlive: ISCAliveToken;
-    FApplyButton: TSCButton;
+    FApplyButton: TButton;
     FAreaBoxes: array [TSCPivotArea] of TPivotAreaBox;
     FAvailable: TPivotAvailableList;
     FDeferLayout: Boolean;
@@ -476,8 +476,8 @@ begin
   FAvailable.OnItemHint := AvailableItemHint;
 
   { 4영역 — 같은 구현(TPivotAreaBox)을 재사용하고 드롭 처리만 다르게 배선한다.
-    영역마다 [캡션 라벨 + 드롭 박스] 묶음(TSCPanel 컨테이너)을 둔다 — 캡션을 박스 안에
-    두면 테두리 위에 겹쳐 흐릿하게 보이므로 박스 밖 별도 라벨(TSCLabel)로 뺀다.
+    영역마다 [캡션 라벨 + 드롭 박스] 묶음(TPanel 컨테이너)을 둔다 — 캡션을 박스 안에
+    두면 테두리 위에 겹쳐 흐릿하게 보이므로 박스 밖 별도 라벨(TLabel)로 뺀다.
     주의: 같은 Align 형제는 z-order 가 아니라 Top 순으로 정렬된다(이 저장소의 기존 함정 —
     "VCL Align 형제 순서"). alBottom 만으로는 필터·행·열·값·버튼의 쌓임 순서가
     보장되지 않으므로 생성 시점에 Top 을 오름차순으로 명시해 필터가 체크 목록 바로
@@ -488,7 +488,7 @@ begin
 
   for var LArea := pvaFilter to pvaValue do
   begin
-    var LAreaPanel := TSCPanel.Create(Self);
+    var LAreaPanel := TPanel.Create(Self);
     LAreaPanel.Parent := Self;   { Parent 먼저 — 핸들이 필요한 호출은 그 다음 }
     LAreaPanel.Top := (Ord(LArea) - Ord(pvaFilter)) * 1000;
     LAreaPanel.Align := alBottom;
@@ -499,7 +499,7 @@ begin
 
     { 영역 캡션 — 박스 밖 라벨. SCSettingsForm 의 필드 캡션 관례(작은 폰트 +
       Theme('text.secondary'))를 그대로 따른다. }
-    var LAreaLabel := TSCLabel.Create(Self);
+    var LAreaLabel := TLabel.Create(Self);
     LAreaLabel.Parent := LAreaPanel;
     LAreaLabel.Align := alTop;
     LAreaLabel.Height := LCaptionPx;
@@ -527,7 +527,7 @@ begin
       ValueItemDblClick(AIndex);
     end);
 
-  FApplyButton := TSCButton.Create(Self);
+  FApplyButton := TButton.Create(Self);
   FApplyButton.Parent := Self;
   FApplyButton.Top := (Ord(pvaValue) - Ord(pvaFilter) + 1) * 1000;   { 4영역보다 아래 — 맨 아래 고정 }
   FApplyButton.Align := alBottom;
@@ -1235,7 +1235,7 @@ end;
 
 procedure TPivotFieldList.RefreshAreaBox(ABox: TPivotAreaBox);
 begin
-  { 영역 캡션은 더 이상 박스 안 그룹 머리글이 아니라 박스 위 별도 라벨(TSCLabel, Create
+  { 영역 캡션은 더 이상 박스 안 그룹 머리글이 아니라 박스 위 별도 라벨(TLabel, Create
     참조)이다 — 박스에는 실제 필드 항목만 채운다. }
   ABox.Items.Clear;
 

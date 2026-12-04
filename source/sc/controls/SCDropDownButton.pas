@@ -1061,7 +1061,7 @@ begin
       SCDrawDropChevron(D2D, LRect, Theme('text.secondary'), FCurrentPPI);
     end;
 
-    { 포커스 — TSCButton·TToggleButton 과 <b>같은</b> 표시(글자색 점선).
+    { 포커스 — TButton·TToggleButton 과 <b>같은</b> 표시(글자색 점선).
       주의: 이 블록이 없으면 드롭다운 버튼 4종이 탭을 받아도 화면이 그대로다. }
     if Focused and Enabled then
     begin

@@ -17,7 +17,7 @@
 ///
 ///   주의: <b>검증 후 거부</b>가 필요하면 핸들러에서 되돌린다:
 ///     if not Valid then ModalResult := mrNone;
-///   (<c>TSCButton.DoClick</c> 이 <c>OnClick</c> <b>앞에</b> 세우므로 그것이 이긴다 —
+///   (<c>TButton.DoClick</c> 이 <c>OnClick</c> <b>앞에</b> 세우므로 그것이 이긴다 —
 ///    VCL <c>TCustomButton</c> 과 같은 순서다.)
 /// </remarks>
 unit SCDialogFooter;
@@ -69,16 +69,16 @@ type
   ///   다이얼로그 하단 버튼 패널
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDialogFooter = class(TSCPanel)
+  TDialogFooter = class(TPanel)
   private
-    FBtnApply: TSCButton;
-    FBtnCancel: TSCButton;
-    FBtnClose: TSCButton;
-    FBtnNo: TSCButton;
-    FBtnOK: TSCButton;
-    FBtnSave: TSCButton;
-    FBtnTest: TSCButton;
-    FBtnYes: TSCButton;
+    FBtnApply: TButton;
+    FBtnCancel: TButton;
+    FBtnClose: TButton;
+    FBtnNo: TButton;
+    FBtnOK: TButton;
+    FBtnSave: TButton;
+    FBtnTest: TButton;
+    FBtnYes: TButton;
     FButtons: TDialogButtons;
     FOnClick: TDialogButtonClick;
     FSideMargin: Integer;
@@ -95,7 +95,7 @@ type
     procedure SetSizeGrip(AValue: Boolean);
     procedure WMSetCursor(var AMsg: TWMSetCursor); message WM_SETCURSOR;
     /// <summary>푸터가 스스로 만든 기본 버튼인지(그렇지 않으면 호스트가 더한 것).</summary>
-    function  IsStandardButton(AButton: TSCButton): Boolean;
+    function  IsStandardButton(AButton: TButton): Boolean;
     procedure CMControlListChange(var AMsg: TMessage); message CM_CONTROLLISTCHANGE;
     procedure BuildButtons;
     procedure HandleClick(Sender: TObject);
@@ -175,7 +175,7 @@ type
     ///   자기 자식 중 기본 8종이 아닌 버튼을 모두 왼쪽에 잇습니다. 이 메서드는 코드로
     ///   같은 일을 하는 길일 뿐입니다.</para>
     /// </remarks>
-    function AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TSCButton; overload;
+    function AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TButton; overload;
 
     /// <summary>왼쪽 보조 버튼을 이름을 붙여 추가합니다.</summary>
     /// <param name="AName">컴포넌트 이름 — UIA AutomationId 가 됩니다(예: <c>'btnDelete'</c>).
@@ -184,7 +184,7 @@ type
     /// <param name="AOnClick">눌렸을 때 부를 처리기.</param>
     /// <returns>만든 버튼.</returns>
     /// <exception cref="EComponentError">같은 푸터에 같은 이름의 컴포넌트가 이미 있을 때.</exception>
-    function AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TSCButton; overload;
+    function AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TButton; overload;
 
     /// <summary>버튼 자리를 다시 잡습니다. <b>버튼을 숨기거나 다시 보인 뒤</b> 부르십시오.</summary>
     /// <remarks>
@@ -209,28 +209,28 @@ type
     /// <summary>
     ///   버튼 참조 (필요 시 직접 접근)
     /// </summary>
-    property BtnApply: TSCButton read FBtnApply;
+    property BtnApply: TButton read FBtnApply;
     /// <summary>취소 단추. <c>Buttons</c> 에 <c>dbCancel</c> 이 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnCancel: TSCButton read FBtnCancel;
+    property BtnCancel: TButton read FBtnCancel;
     /// <summary>닫기 단추. <c>Buttons</c> 에 <c>dbClose</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnClose: TSCButton read FBtnClose;
+    property BtnClose: TButton read FBtnClose;
     /// <summary>아니오 단추. <c>Buttons</c> 에 <c>dbNo</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnNo: TSCButton read FBtnNo;
+    property BtnNo: TButton read FBtnNo;
     /// <summary>확인 단추. <c>Buttons</c> 에 <c>dbOK</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnOK: TSCButton read FBtnOK;
+    property BtnOK: TButton read FBtnOK;
     /// <summary>저장 단추. <c>Buttons</c> 에 <c>dbSave</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnSave: TSCButton read FBtnSave;
+    property BtnSave: TButton read FBtnSave;
     /// <summary>테스트 단추. <c>Buttons</c> 에 <c>dbTest</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnTest: TSCButton read FBtnTest;
+    property BtnTest: TButton read FBtnTest;
     /// <summary>예 단추. <c>Buttons</c> 에 <c>dbYes</c> 가 없으면 nil 입니다.</summary>
     /// <remarks>주의: 단추는 <c>Buttons</c> 구성에 따라 만들어집니다 — 쓰기 전에 <c>Assigned</c> 로 확인하십시오.</remarks>
-    property BtnYes: TSCButton read FBtnYes;
+    property BtnYes: TButton read FBtnYes;
 
     /// <summary>
     ///   버튼 클릭 이벤트. AButton으로 어떤 버튼인지 구분.
@@ -563,12 +563,12 @@ begin
   var LCount := 0;
   for var I := 0 to ControlCount - 1 do
   begin
-    if (Controls[I] is TSCButton) and Controls[I].Visible then
+    if (Controls[I] is TButton) and Controls[I].Visible then
     begin
       Inc(LCount);
-      if not IsStandardButton(TSCButton(Controls[I])) then
+      if not IsStandardButton(TButton(Controls[I])) then
       begin
-        LRightW := Max(LRightW, TSCButton(Controls[I]).PreferredWidth);
+        LRightW := Max(LRightW, TButton(Controls[I]).PreferredWidth);
       end;
     end;
   end;
@@ -625,16 +625,16 @@ begin
     <b>레거시 대화상자를 푸터에 담을 길이 없다</b> — 담는 순간 확인/취소가 왼쪽으로
     가 버리기 때문이다.
     보조 동작(지우기·되돌리기 같은 <c>ModalResult</c> 없는 버튼)은 그대로 왼쪽이다. }
-  var LAdoptedRight := TList<TSCButton>.Create;
+  var LAdoptedRight := TList<TButton>.Create;
   try
     for var I := 0 to ControlCount - 1 do
     begin
-      if not (Controls[I] is TSCButton) then
+      if not (Controls[I] is TButton) then
       begin
         Continue;
       end;
 
-      var LChild := TSCButton(Controls[I]);
+      var LChild := TButton(Controls[I]);
       if IsStandardButton(LChild) or not LChild.Visible then
       begin
         Continue;
@@ -642,7 +642,7 @@ begin
 
       if LChild.ModalResult <> mrNone then
       begin
-        LAdoptedRight.Add(TSCButton(LChild));
+        LAdoptedRight.Add(TButton(LChild));
         Continue;
       end;
 
@@ -762,16 +762,16 @@ begin
   RelayoutForDensity;
 end;
 
-function TDialogFooter.IsStandardButton(AButton: TSCButton): Boolean;
+function TDialogFooter.IsStandardButton(AButton: TButton): Boolean;
 begin
   Result := (AButton = FBtnOK) or (AButton = FBtnCancel) or (AButton = FBtnApply) or
     (AButton = FBtnClose) or (AButton = FBtnTest) or (AButton = FBtnSave) or
     (AButton = FBtnYes) or (AButton = FBtnNo);
 end;
 
-function TDialogFooter.AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TSCButton;
+function TDialogFooter.AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TButton;
 begin
-  Result := TSCButton.Create(Self);
+  Result := TButton.Create(Self);
   Result.Parent := Self;
   Result.Caption := ACaption;
   Result.OnClick := AOnClick;
@@ -780,7 +780,7 @@ begin
   RelayoutForDensity;
 end;
 
-function TDialogFooter.AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TSCButton;
+function TDialogFooter.AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TButton;
 begin
   Result := AddLeftButton(ACaption, AOnClick);
 
@@ -799,7 +799,7 @@ var
     주의: <b>적용·테스트·저장은 주지 않는다</b>(<c>mrNone</c>) — 그것들은 <b>창을 열어 둔 채</b>
     일하는 단추다. 여기에 값을 주면 「적용」이 창을 닫아 버린다.
     주의: 거부가 필요하면 핸들러에서 <c>ModalResult := mrNone</c> 으로 되돌린다 —
-    <c>TSCButton.DoClick</c> 이 <c>OnClick</c> <b>앞에</b> 세우므로 그것이 이긴다. }
+    <c>TButton.DoClick</c> 이 <c>OnClick</c> <b>앞에</b> 세우므로 그것이 이긴다. }
   function ModalResultOf(AButton: TDialogButton): TModalResult;
   begin
     case AButton of
@@ -841,9 +841,9 @@ var
     사용자가 '버튼의 언어키만 보임' 으로 지적한 그것이다.
     저수준 컨트롤은 SLangDef(키, 기본값) 로 기본값을 갖는다(docs/guides/i18n-guide.md 규칙 2). }
   function CreateBtn(AKind: TDialogButton; const ALangKey, ADefaultText: string;
-    ADefault, ACancel: Boolean): TSCButton;
+    ADefault, ACancel: Boolean): TButton;
   begin
-    Result := TSCButton.Create(Self);
+    Result := TButton.Create(Self);
     Result.Parent := Self;
     Result.Width := BTN_WIDTH;
     Result.Height := BTN_HEIGHT;
@@ -869,7 +869,7 @@ var
     Result.ModalResult := ModalResultOf(AKind);
   end;
 
-  procedure PlaceRight(ABtn: TSCButton);
+  procedure PlaceRight(ABtn: TButton);
   begin
     // 상수가 아니라 **그 버튼의 실제 폭**으로 물러난다 — 넓어진 버튼을 상수로 배치하면
     // 옆 버튼과 겹친다.
@@ -879,7 +879,7 @@ var
     Dec(LRightX, GAP);
   end;
 
-  procedure PlaceLeft(ABtn: TSCButton);
+  procedure PlaceLeft(ABtn: TButton);
   begin
     ABtn.Left := LLeftX;
     Inc(LLeftX, ABtn.Width + GAP);
@@ -1004,7 +1004,7 @@ procedure TDialogFooter.AssignTabOrder;
 var
   LTab: Integer;
 
-  procedure SetTab(AButton: TSCButton);
+  procedure SetTab(AButton: TButton);
   begin
     if Assigned(AButton) then
     begin
@@ -1032,18 +1032,18 @@ begin
     버튼은 순서를 받지 못해 <b>맨 끝</b>으로 밀린다(보이는 순서와 탭 순서가 갈린다).
     배치가 끝난 뒤 <c>Left</c> 로 줄 세우면 <b>누가 언제 더해졌든</b> 눈에 보이는 순서와
     같아진다. }
-  var LList := TList<TSCButton>.Create;
+  var LList := TList<TButton>.Create;
   try
     for var I := 0 to ControlCount - 1 do
     begin
-      if (Controls[I] is TSCButton) and Controls[I].Visible then
+      if (Controls[I] is TButton) and Controls[I].Visible then
       begin
-        LList.Add(TSCButton(Controls[I]));
+        LList.Add(TButton(Controls[I]));
       end;
     end;
 
-    LList.Sort(TComparer<TSCButton>.Construct(
-      function(const A, B: TSCButton): Integer
+    LList.Sort(TComparer<TButton>.Construct(
+      function(const A, B: TButton): Integer
       begin
         Result := A.Left - B.Left;
       end));
@@ -1061,7 +1061,7 @@ procedure TDialogFooter.HandleClick(Sender: TObject);
 begin
   if Assigned(FOnClick) then
   begin
-    FOnClick(TDialogButton(TSCButton(Sender).Tag));
+    FOnClick(TDialogButton(TButton(Sender).Tag));
   end;
 end;
 

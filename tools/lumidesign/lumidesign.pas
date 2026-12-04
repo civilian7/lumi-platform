@@ -41,7 +41,8 @@ uses
   Net.Json,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
-  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile;
+  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile,
+  SCButtons;
 
 type
   { the REGPROCS export of a package (doc\DYNAMIC_PACKAGES.md) }

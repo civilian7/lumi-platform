@@ -38,7 +38,7 @@ type
     FCustomGrid: TSwatchGrid;
     FField: THueSatField;
     FBar: TLuminanceBar;
-    { 주의: <b>패널이 아니라 견본 격자(1×1)다.</b> <c>TSCPanel</c> 로 두면 색이 나오지 않는다 —
+    { 주의: <b>패널이 아니라 견본 격자(1×1)다.</b> <c>TPanel</c> 로 두면 색이 나오지 않는다 —
       <c>DrawContainerFrame</c> 이 <c>SCResolveColor(스타일.Bg, Color, …)</c> 로 배경을 푸는데
       <b>스타일시트의 배경이 <c>Color</c> 를 이겨서</b>, 색을 아무리 대입해도 늘 테마 배경
       (흰색)으로 칠해진다.
@@ -46,15 +46,15 @@ type
       <c>FBControls</c> 에서 참조하면 <c>E2199</c>(유닛이 두 패키지에 겹침)가 난다. 같은
       패키지의 견본 격자가 이미 단색 칸 하나를 정확히 그리므로 그것을 쓴다. }
     FPreview: TSwatchGrid;
-    FBtnAdd: TSCButton;
+    FBtnAdd: TButton;
     FFooter: TDialogFooter;
 
-    FEditHue: TSCEdit;
-    FEditSat: TSCEdit;
-    FEditLum: TSCEdit;
-    FEditRed: TSCEdit;
-    FEditGreen: TSCEdit;
-    FEditBlue: TSCEdit;
+    FEditHue: TEdit;
+    FEditSat: TEdit;
+    FEditLum: TEdit;
+    FEditRed: TEdit;
+    FEditGreen: TEdit;
+    FEditBlue: TEdit;
 
     FColor: TColor;
     FConfirmed: Boolean;
@@ -69,7 +69,7 @@ type
     /// <summary>평면·바의 HLS 로 현재 색을 다시 만든다.</summary>
     procedure SyncFromHLS;
     /// <summary>숫자 칸에서 값을 읽는다. 비었거나 범위 밖이면 기본값으로 막는다.</summary>
-    function  ReadEdit(AEdit: TSCEdit; AMax: Integer; ADefault: Integer): Integer;
+    function  ReadEdit(AEdit: TEdit; AMax: Integer; ADefault: Integer): Integer;
 
     procedure DoFieldChange(ASender: TObject);
     procedure DoBarChange(ASender: TObject);
@@ -164,9 +164,9 @@ procedure TColorDialog.BuildContent;
     Result := MulDiv(AValue, CurrentPPI, 96);
   end;
 
-  function MakeLabel(AParent: TWinControl; const ACaption: string; AX, AY, AW: Integer): TSCLabel;
+  function MakeLabel(AParent: TWinControl; const ACaption: string; AX, AY, AW: Integer): TLabel;
   begin
-    Result := TSCLabel.Create(Self);
+    Result := TLabel.Create(Self);
     Result.Parent := AParent;
     Result.SetBounds(AX, AY, AW, Sc(CLabelH));
     Result.Caption := ACaption;
@@ -175,9 +175,9 @@ procedure TColorDialog.BuildContent;
   { 주의: 숫자 칸에 지움 단추(×)를 두지 않는다 — 이 칸들은 <b>비울 수 없는</b> 값이고(0~240),
     비우면 곧바로 기본값으로 되돌아간다. 지울 수 없는 것에 지움 단추를 붙이면 누를 때마다
     아무 일도 안 일어나는 단추가 된다. }
-  function MakeEdit(AParent: TWinControl; AX, AY: Integer; AOnChange: TNotifyEvent): TSCEdit;
+  function MakeEdit(AParent: TWinControl; AX, AY: Integer; AOnChange: TNotifyEvent): TEdit;
   begin
-    Result := TSCEdit.Create(Self);
+    Result := TEdit.Create(Self);
     Result.Parent := AParent;
     Result.SetBounds(AX, AY, Sc(CEditW), Sc(24));
     Result.NumbersOnly := True;
@@ -186,7 +186,7 @@ procedure TColorDialog.BuildContent;
   end;
 
 begin
-  var LBody := TSCPanel.Create(Self);
+  var LBody := TPanel.Create(Self);
   LBody.Parent := Self;
   LBody.Align := alClient;
 
@@ -233,7 +233,7 @@ begin
 
   LY := LY + FCustomGrid.Height + Sc(CGap);
 
-  FBtnAdd := TSCButton.Create(Self);
+  FBtnAdd := TButton.Create(Self);
   FBtnAdd.Parent := LBody;
   FBtnAdd.Caption := SLangDef('color.add', '사용자 지정 색에 추가(&A)');
   FBtnAdd.SetBounds(LX, LY, FBasicGrid.Width, Sc(28));
@@ -315,7 +315,7 @@ begin
   ClientHeight := LContentBottom + Sc(CPad) + FFooter.Height;
 end;
 
-function TColorDialog.ReadEdit(AEdit: TSCEdit; AMax: Integer; ADefault: Integer): Integer;
+function TColorDialog.ReadEdit(AEdit: TEdit; AMax: Integer; ADefault: Integer): Integer;
 begin
   Result := StrToIntDef(Trim(AEdit.Text), ADefault);
   Result := EnsureRange(Result, 0, AMax);

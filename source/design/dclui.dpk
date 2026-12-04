@@ -9,7 +9,9 @@ requires
   rtl,
   rtlwin,
   ui,
-  data;
+  data,
+  sc,
+  controls;
 
 contains
   UI.Icons,

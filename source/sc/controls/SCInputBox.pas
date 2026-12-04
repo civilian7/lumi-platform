@@ -79,9 +79,9 @@ class function TInputBox.Show(const ATitle, APrompt: string; var AValue: string;
   APasswordChar: Char): Boolean;
 var
   LDlg: TDialog;
-  LContent: TSCPanel;
-  LLabel: TSCLabel;
-  LEdit: TSCEdit;
+  LContent: TPanel;
+  LLabel: TLabel;
+  LEdit: TEdit;
   LFooter: TDialogFooter;
   LY: Integer;
 begin
@@ -98,7 +98,7 @@ begin
     LY := LDlg.Sc(MARGIN);
 
     { 라벨 }
-    LLabel := TSCLabel.Create(LDlg);
+    LLabel := TLabel.Create(LDlg);
     LLabel.Parent := LContent;
     LLabel.SetBounds(LDlg.Sc(MARGIN), LY, LInnerWidth, LDlg.Sc(LABEL_HEIGHT));
     LLabel.Caption := APrompt;
@@ -106,7 +106,7 @@ begin
     Inc(LY, LDlg.Sc(LABEL_HEIGHT) + LDlg.Sc(LABEL_GAP));
 
     { 에디트 }
-    LEdit := TSCEdit.Create(LDlg);
+    LEdit := TEdit.Create(LDlg);
     LEdit.Parent := LContent;
     LEdit.SetBounds(LDlg.Sc(MARGIN), LY, LInnerWidth, LDlg.Sc(EDIT_HEIGHT));
     LEdit.Text := AValue;

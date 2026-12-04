@@ -63,7 +63,7 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TDbGrid = class(TSCGrid)
+  TDbGrid = class(TGrid)
   strict private
     FBinder: TGridDataBinder;
     function  GetDataSource: TDataSource;
@@ -112,7 +112,7 @@ type
   published
     /// <summary>바인딩할 TDataSource. 설정 시 데이터셋 레코드가 격자에 표시됩니다.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
-    /// <summary>data-aware 동작 옵션. (상속된 TSCGrid.Options 렌더링 옵션과 이름 충돌을
+    /// <summary>data-aware 동작 옵션. (상속된 TGrid.Options 렌더링 옵션과 이름 충돌을
     ///   피하기 위해 DbOptions 로 명명.)</summary>
     property DbOptions: TDbGridOptions read GetDbOptions write SetDbOptions
       default [dgEditing, dgConfirmDelete];

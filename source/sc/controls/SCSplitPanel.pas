@@ -4,7 +4,7 @@
 /// </summary>
 /// <remarks>
 /// 헤더/푸터는 windowed 자식 없이 부모 Paint 로 직접 렌더한다(WS_CLIPCHILDREN 자식 클리핑 회피,
-/// SCContentPanel 패턴). 분할 영역은 pane0(TSCPanel) | 바(TSplitter) | pane1(TSCPanel) 로 구성되며,
+/// SCContentPanel 패턴). 분할 영역은 pane0(TPanel) | 바(TSplitter) | pane1(TPanel) 로 구성되며,
 /// 바 드래그로 pane0 크기가 바뀌면 RootPercent 를 재계산하고 OnSplitChanged 를 발생시킨다.
 /// Task B 범위 — 루트 2분할 + 각 side 를 반대 방향으로 재분할(최대 2×2 = 4 pane). subdivide 시
 /// FPane0/FPane1 은 leaf 가 아니라 sub-splitter + 2 sub-pane 의 region 컨테이너가 된다.
@@ -127,12 +127,12 @@ type
     FHeaderHeight: Integer;
     FMinPaneSize: Integer;
     FOrientation: TSplitOrientation;
-    FPane0: TSCPanel;
-    FPane0a: TSCPanel;
-    FPane0b: TSCPanel;
-    FPane1: TSCPanel;
-    FPane1a: TSCPanel;
-    FPane1b: TSCPanel;
+    FPane0: TPanel;
+    FPane0a: TPanel;
+    FPane0b: TPanel;
+    FPane1: TPanel;
+    FPane1a: TPanel;
+    FPane1b: TPanel;
     FRootPercent: Integer;
     FSecondPercent: Integer;
     FShowFooter: Boolean;
@@ -155,10 +155,10 @@ type
     /// <param name="APaneA">생성된 첫 sub-pane 을 받을 필드(sub-bar 의 LinkedControl).</param>
     /// <param name="APaneB">생성된 둘째 sub-pane 을 받을 필드(alClient).</param>
     /// <param name="AResize">첫 sub-pane 의 OnResize 핸들러(드래그→Percent 재계산).</param>
-    procedure EnsureSub(ARegion: TSCPanel; var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel; AResize: TNotifyEvent);
+    procedure EnsureSub(ARegion: TPanel; var ABar: TSplitter; var APaneA: TPanel; var APaneB: TPanel; AResize: TNotifyEvent);
     /// <summary>side region 의 sub-splitter + 2 sub-pane 을 FreeAndNil 로 해제합니다(bar 먼저).</summary>
-    procedure FreeSub(var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
-    function  GetPane(AIndex: Integer): TSCPanel;
+    procedure FreeSub(var ABar: TSplitter; var APaneA: TPanel; var APaneB: TPanel);
+    function  GetPane(AIndex: Integer): TPanel;
     function  GetPaneCount: Integer;
     /// <summary>분할 축(수평=ClientWidth, 수직=헤더/푸터 제외 높이) 길이(px).</summary>
     function  GetSplitAreaSize: Integer;
@@ -184,7 +184,7 @@ type
     procedure PaintFooter(AD2D: TD2DCanvas);
     procedure PaintHeader(AD2D: TD2DCanvas);
     /// <summary>sub-pane 크기 → 지정 side 의 sub 분할 비율(APercent, 5~95)로 재계산합니다(FSyncingLayout/파괴 가드).</summary>
-    procedure RecalcSubPercent(AContainer: TSCPanel; APaneA: TSCPanel; var APercent: Integer);
+    procedure RecalcSubPercent(AContainer: TPanel; APaneA: TPanel; var APercent: Integer);
     procedure SetBarHotZone(AValue: Integer);
     procedure SetFirstPercent(AValue: Integer);
     procedure SetFooterCaption(const AValue: string);
@@ -232,8 +232,8 @@ type
     ///   인덱스가 범위를 벗어나면 nil 을 반환합니다.
     /// </summary>
     /// <param name="AIndex">leaf pane 인덱스(0 기반, PaneCount 미만).</param>
-    /// <returns>해당 leaf pane 컨테이너(TSCPanel). 사용자 컨트롤을 이 pane 에 배치합니다.</returns>
-    property Panes[AIndex: Integer]: TSCPanel read GetPane;
+    /// <returns>해당 leaf pane 컨테이너(TPanel). 사용자 컨트롤을 이 pane 에 배치합니다.</returns>
+    property Panes[AIndex: Integer]: TPanel read GetPane;
     /// <summary>leaf pane 개수. 미분할 side 는 1, 분할 side 는 2 로 계산해 합산합니다(2~4).</summary>
     property PaneCount: Integer read GetPaneCount;
   published
@@ -440,7 +440,7 @@ begin
   Height := 240;
 
   { pane0 — Parent 를 가장 먼저 지정(윈도우 핸들 확보 순서 규약) }
-  FPane0 := TSCPanel.Create(Self);
+  FPane0 := TPanel.Create(Self);
   FPane0.Parent := Self;
   FPane0.UseThemeColor := False;   // 배경은 splitpanel.pane.bg 토큰으로 직접 스탬핑
   FPane0.Color := Theme('splitpanel.pane.bg');
@@ -454,7 +454,7 @@ begin
   FBar.LinkedControl := FPane0;
 
   { pane1 — 나머지 영역(alClient) }
-  FPane1 := TSCPanel.Create(Self);
+  FPane1 := TPanel.Create(Self);
   FPane1.Parent := Self;
   FPane1.UseThemeColor := False;
   FPane1.Color := Theme('splitpanel.pane.bg');
@@ -529,8 +529,8 @@ begin
   end;
 end;
 
-procedure TSplitPanel.EnsureSub(ARegion: TSCPanel; var ABar: TSplitter; var APaneA: TSCPanel;
-  var APaneB: TSCPanel; AResize: TNotifyEvent);
+procedure TSplitPanel.EnsureSub(ARegion: TPanel; var ABar: TSplitter; var APaneA: TPanel;
+  var APaneB: TPanel; AResize: TNotifyEvent);
 begin
   { 이미 생성돼 있으면(중복 토글) 재생성하지 않는다 }
   if Assigned(ABar) then
@@ -539,7 +539,7 @@ begin
   end;
 
   { 첫 sub-pane — Parent 를 가장 먼저 지정(윈도우 핸들 확보 순서 규약) }
-  APaneA := TSCPanel.Create(Self);
+  APaneA := TPanel.Create(Self);
   APaneA.Parent := ARegion;
   APaneA.UseThemeColor := False;
   APaneA.Color := Theme('splitpanel.pane.bg');
@@ -553,17 +553,17 @@ begin
   ABar.LinkedControl := APaneA;
 
   { 둘째 sub-pane — 나머지 영역(alClient) }
-  APaneB := TSCPanel.Create(Self);
+  APaneB := TPanel.Create(Self);
   APaneB.Parent := ARegion;
   APaneB.UseThemeColor := False;
   APaneB.Color := Theme('splitpanel.pane.bg');
 end;
 
-procedure TSplitPanel.FreeSub(var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
+procedure TSplitPanel.FreeSub(var ABar: TSplitter; var APaneA: TPanel; var APaneB: TPanel);
 
   { 주의: 하위 판에 넣은 컨트롤을 합쳐지는 판으로 옮긴 뒤 하위 판을 푼다 — 그대로 풀면 TWinControl.Destroy 가 자식까지
     해제해, 폼 필드로 쥐고 있던 컨트롤이 사라지고 그 필드를 읽으면 AV 가 난다. }
-  procedure MoveChildren(APane: TSCPanel);
+  procedure MoveChildren(APane: TPanel);
   begin
     if (APane = nil) or (APane.Parent = nil) then
     begin
@@ -590,7 +590,7 @@ begin
   FreeAndNil(APaneB);
 end;
 
-function TSplitPanel.GetPane(AIndex: Integer): TSCPanel;
+function TSplitPanel.GetPane(AIndex: Integer): TPanel;
 begin
   Result := nil;
   if AIndex < 0 then
@@ -1039,7 +1039,7 @@ begin
   LayoutPanes;
 end;
 
-procedure TSplitPanel.RecalcSubPercent(AContainer: TSCPanel; APaneA: TSCPanel; var APercent: Integer);
+procedure TSplitPanel.RecalcSubPercent(AContainer: TPanel; APaneA: TPanel; var APercent: Integer);
 begin
   { 프로그램적 배치(LayoutPanes) 중이거나 로딩/파괴 중이면 사용자 드래그가 아니므로 무시 }
   if FSyncingLayout then
@@ -1405,7 +1405,7 @@ begin
   { 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 헤더(있으면)·pane0·pane1 을
     값복사 스냅샷으로 노출한다 — 헤더는 HWND 없는 페인트 스트립이라 OS 가 스스로 발견하지
     못하므로 여기서 요소로 내보내는 것이 핵심이다. pane 내부의 사용자 컨트롤 접근성은
-    TSCPanel 자체(HWND 프로바이더)에 위임된다. }
+    TPanel 자체(HWND 프로바이더)에 위임된다. }
   Result := nil;
 
   // 노출 대상은 부모가 그리는(비-windowed) 헤더/푸터 스트립뿐이다. pane0/pane1/바는 자체 HWND UIA

@@ -8,7 +8,7 @@
   PilotDemo <file.bmp> shows it, paints it into the file and quits }
 
 uses
-  SysUtils, Classes, UI.Forms, UI.StdCtrls, UI.Controls, Vcl.Graphics,
+  SysUtils, Classes, UI.Forms, UI.StdCtrls, SCButtons, UI.Controls, Vcl.Graphics,
   SCBase, SCBevel, SCShape;
 
 var

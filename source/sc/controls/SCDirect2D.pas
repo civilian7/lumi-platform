@@ -259,7 +259,7 @@ type
       팩토리와 DWrite 공용 팩토리를 새로 지어 <b>한 번에 70~100ms</b> 가 든다. 살아 있는
       캔버스가 하나라도 있으면 같은 생성이 0.05ms 다.
       그 70ms 가 화면을 짓는 동안(컨트롤 캔버스가 아직 없을 때) 폭·높이를 재는 곳마다
-      쌓인다 — <c>TSCButton.PreferredWidth</c>·<c>TSCLabel.AdjustBounds</c> 류가 그렇다.
+      쌓인다 — <c>TButton.PreferredWidth</c>·<c>TLabel.AdjustBounds</c> 류가 그렇다.
       주의: 팩토리 둘은 합쳐 몇 KB 이고 DWrite 쪽은 원래 프로세스 공용이다. 들고 있어서 잃는
       것은 없다. }
     class var GD2DFactory: ID2D1Factory;
@@ -1770,6 +1770,7 @@ function D2DMeasureTextWidth(AFont: TFont; const AText: string; AForceBold: Bool
 function D2DMeasureTextWidth(AFont: TFont; const AText: string; APPI: Integer;
   AForceBold: Boolean = False): Integer; overload;
 
+
 /// <summary>글자를 <b>재기만</b> 하는 공용 캔버스를 잠그고 돌려줍니다.</summary>
 /// <param name="APPI">잴 배율. 그리는 쪽과 <b>같은 값</b>을 주십시오 — 갈리면 상자가
 ///   글자보다 작게 잡혀 글자가 잘립니다.</param>
@@ -2264,6 +2265,21 @@ begin
     if (LFactory <> nil) and (LFactory <> GD2DFactory) then
     begin
       GD2DFactory := LFactory;
+    end;
+
+    { 주의: <b>다른 타깃으로 바뀌면 타깃 소속 캐시를 버린다.</b> 브러시·그라디언트·비트맵 브러시·레이어·그림자
+      비트맵은 그것을 만든 렌더타깃에서만 쓸 수 있다. 플랫폼 창은 줌·DPI 변경·디바이스 손실에서 타깃을 새로
+      만드는데, 옛 캐시를 그대로 쓰면 EndDraw 가 D2DERR_WRONG_RESOURCE_DOMAIN(0x88990015)으로 실패해
+      <b>그 뒤 모든 프레임</b>이 버려진다(줌한 폼이 하얗게 남았다). RecreateRenderTarget 의 정리와 같은 목록이다. }
+    if FTarget <> nil then
+    begin
+      FBrushCache.Clear;
+      FLinearGradCache.Clear;
+      FRadialGradCache.Clear;
+      FBitmapBrushCache.Clear;
+      FShadowCache.Clear;
+      FLayerPool.Clear;
+      FLayerDepth := 0;
     end;
 
     AttachTarget(ATarget);

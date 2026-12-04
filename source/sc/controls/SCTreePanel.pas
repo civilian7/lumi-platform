@@ -39,7 +39,7 @@ type
 
   /// <summary>도구 막대 + 트리를 한 벌로 묶은 패널.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TTreePanel = class(TSCPanel)
+  TTreePanel = class(TPanel)
   private
     FBar: TToolBar;
     FBarPosition: TTreePanelBarPosition;

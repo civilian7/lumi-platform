@@ -55,7 +55,7 @@ type
   /// <summary>
   ///   행 목록 컨트롤의 <b>홀수/짝수 행 배경색</b> 설정. <see cref="TScrollControl"/> 수준에서
   ///   한 번만 정의한다(리스트·체크리스트·리스트뷰가 모두 이 베이스 파생).
-  ///   주의: <c>TSCGrid</c> 의 <c>goAlternateRows</c> + <c>AlternateRowInterval</c> +
+  ///   주의: <c>TGrid</c> 의 <c>goAlternateRows</c> + <c>AlternateRowInterval</c> +
   ///     <c>Colors.AltRow</c> 세 갈래를 하나의 서브프로퍼티로 모은 형태다.
   /// </summary>
   TAlternateRows = class(TSCProperty)

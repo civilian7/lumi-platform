@@ -20,7 +20,7 @@ function SCDefaultStyleSheetCss: string;
 ///   아래 라디우스 값은 <c>SCControlRadius</c> 의 오늘 기본값(radius.md=4)과 정확히 같다 —
 ///   적용해도 화면이 바뀌지 않는다(무회귀 — §5). 대상 타입은 <c>ResolvedStyle(...).Radius</c> 를
 ///   <c>SCControlRadius</c> 경유로 오직 한 번만 읽는다고 코드에서 직접 확인한 것들이다
-///   (TSCButton 은 제외 — FRadius/크기 프리셋을 쓰고 스타일 캐스케이드의 Radius 를 읽지 않는다).
+///   (TButton 은 제외 — FRadius/크기 프리셋을 쓰고 스타일 캐스케이드의 Radius 를 읽지 않는다).
 /// </summary>
 /// <returns>파싱 가능한 CSS-like 텍스트.</returns>
 function SCWin11PresetCss: string;
@@ -40,8 +40,8 @@ begin
   // 주의: 왜 TSCCustomControl 같은 포괄 셀렉터가 아니라 타입별로 좁게 나열하는가.
   // 브리핑 예시(모든 컨트롤에 bg/fg/border-color 를 한 번에 거는 셀렉터)를 문자 그대로
   // 넣으면 화면이 바뀐다 — 실제 컨트롤을 하나씩 읽어 확인했다:
-  // - Bg 는 위험하다: 버튼(TSCButton/TIconButton)은 상태별 variant 색(LColors.Bg/BtnBgColor)을
-  //   쓰고, 컨테이너(TSCPanel/TContentPanel/TPageControl)는 Color 프로퍼티(사용자가 커스텀할 수 있다)로
+  // - Bg 는 위험하다: 버튼(TButton/TIconButton)은 상태별 variant 색(LColors.Bg/BtnBgColor)을
+  //   쓰고, 컨테이너(TPanel/TContentPanel/TPageControl)는 Color 프로퍼티(사용자가 커스텀할 수 있다)로
   //   폴백하며, 다수 컨트롤(SCGrid·SCListBox·SCLogViewer·SCTreeView 등)은 기본값이
   //   SC_STYLE_TRANSPARENT(의도적으로 안 그림)다. 게다가 같은 LStyle.Bg 필드를 한 Paint 안에서
   //   "본체 배경"과 "상태색 오버레이"처럼 서로 다른 의미로 두 번 읽는 컨트롤이 흔하다
@@ -60,19 +60,19 @@ begin
   Result := '''
     /* bg: token(bg) 만 안전한 타입 — 리터럴 Theme('bg') 를 단 한 번만 읽는다 */
     TRating, TSplitter, TScrollBar,
-    TSCCheckBox, TSCRadioButton, TSCLabel {
+    TCheckBox, TRadioButton, TLabel {
       bg: token(bg);
     }
 
     /* bg + border-color 모두 안전한 타입 */
-    TDivider, TSCGroupBox, TColorPalette {
+    TDivider, TGroupBox, TColorPalette {
       bg: token(bg);
       border-color: token(border);
     }
 
     /* TRadioGroup — bg/fg/border-color 셋 다 Paint 앞머리에서 한 번만 해석해
        재사용한다(SCRadioGroup.pas). 이름이 같은 TRadioButtonGroup(SCCheckControls,
-       TSCGroupBox 상속)과는 다른 클래스이며 그쪽은 위 TSCGroupBox 규칙이 덮는다. */
+       TGroupBox 상속)과는 다른 클래스이며 그쪽은 위 TGroupBox 규칙이 덮는다. */
     TRadioGroup {
       bg: token(bg);
       fg: token(text);
@@ -94,8 +94,8 @@ begin
     }
 
     /* fg: token(text) 만 안전한 타입(TCustomEdit 은 input.fg 경유 — Fallback 이 'text' 라
-       값은 같다. TSCPanel/TCaptionBar 는 캡션 글자색이 리터럴 Theme('text')) */
-    TCaptionBar, TSCPanel, TCustomEdit {
+       값은 같다. TPanel/TCaptionBar 는 캡션 글자색이 리터럴 Theme('text')) */
+    TCaptionBar, TPanel, TCustomEdit {
       fg: token(text);
     }
     /* 주의: 위 규칙은 상태를 가리지 않아 꺼진 편집 칸도 글자가 또렷했다 — 배경·테두리만 흐려져 쓸 수 있어 보였다. */
@@ -255,7 +255,7 @@ begin
        SCCheckControls·SCColorButton·SCDropDownButton. 값 대응표 전체는
        .superpowers/sdd/2026-07-28-lookandfeel/task-6-report.md 참조.
        ★SCButtonTypes.SCButtonColors(variant×상태 2차원 색 로직)는 옮기지 않았다 —
-       TSCButton/TDropDownButton(TCustomDropDownButton)이 이미 Task4 에서
+       TButton/TDropDownButton(TCustomDropDownButton)이 이미 Task4 에서
        ResolvedStyle 로 읽은 LStyle.Bg/Fg/BorderColor 를 SCResolveColor/
        StyleTextColor 로 우선하고 SCButtonColors 결과는 그 안전망 기본값으로만
        쓴다 — variant(Primary/Danger/Success)마다 다른 색이라 본체에 단일
@@ -265,15 +265,15 @@ begin
        유일한 소비처 SCBar.pas(이번 파 범위 밖)가 아직 인스턴스 캐스케이드를
        넘기지 않는다. */
 
-    /* TSCCheckBox/TSCRadioButton/TSCGroupBox — fg 만 신규(bg/border-color 는
-       위쪽 "안전 타입" 블록에 이미 있다: TSCCheckBox·TSCRadioButton 는 bg,
-       TSCGroupBox 는 bg+border-color). 셋 다 Fg 를 정확히 한 번만 읽는다.
-       TRadioButtonGroup(SCCheckControls)은 TSCGroupBox 를 상속해 캡션 렌더를 그대로
+    /* TCheckBox/TRadioButton/TGroupBox — fg 만 신규(bg/border-color 는
+       위쪽 "안전 타입" 블록에 이미 있다: TCheckBox·TRadioButton 는 bg,
+       TGroupBox 는 bg+border-color). 셋 다 Fg 를 정확히 한 번만 읽는다.
+       TRadioButtonGroup(SCCheckControls)은 TGroupBox 를 상속해 캡션 렌더를 그대로
        물려받으므로 같이 적용된다(자체 Paint 없음).
        ★이름이 비슷한 TRadioGroup(SCRadioGroup.pas)은 <b>다른 클래스</b>다 —
        TCustomContainer 를 상속하고 자체 Paint 를 가지므로 이 규칙이 닿지 않는다.
        그쪽은 위에 전용 규칙을 따로 뒀다. */
-    TSCCheckBox, TSCRadioButton, TSCGroupBox {
+    TCheckBox, TRadioButton, TGroupBox {
       fg: token(text);
     }
 
@@ -328,10 +328,10 @@ begin
       bg: token(accent);
     }
 
-    /* TSCButton/TIconButton — 설명(description, bdIconTextDesc) 보조텍스트.
+    /* TButton/TIconButton — 설명(description, bdIconTextDesc) 보조텍스트.
        둘 다 같은 토큰이라 셀렉터를 묶었다(값 재사용이지 시각적 통일이 아니다 —
        오늘도 이미 같은 text.secondary 리터럴). */
-    TSCButton::description, TIconButton::description {
+    TButton::description, TIconButton::description {
       fg: token(text.secondary);
     }
 
@@ -524,9 +524,9 @@ begin
       fg: token(control.text);
     }
 
-    /* TSCGrid — FColors 밖의 유일한 안전 지점(THintWindow, escape hatch 없음).
+    /* TGrid — FColors 밖의 유일한 안전 지점(THintWindow, escape hatch 없음).
        나머지는 위 주석대로 이번 파에서 옮기지 않는다. */
-    TSCGrid::hint {
+    TGrid::hint {
       bg: token(bg);
     }
 
@@ -536,9 +536,9 @@ begin
        대응표 전체는 .superpowers/sdd/2026-07-28-lookandfeel/task-8-report.md
        참조. */
 
-    /* TSCPanel — 본체 bg/border-color(DrawContainerFrame 경유, Color 폴백과 같은 값).
+    /* TPanel — 본체 bg/border-color(DrawContainerFrame 경유, Color 폴백과 같은 값).
        fg 는 이미 위쪽 안전 블록에 있다(중복 방지). */
-    TSCPanel {
+    TPanel {
       bg: token(bg);
       border-color: token(border);
     }
@@ -566,7 +566,7 @@ begin
 
     /* TSplitPanel — 헤더/푸터 스트립 + 구분선. 본체 bg 는 자식 pane 이 WS_CLIPCHILDREN 으로
        항상 덮어(코드 주석 "부모 렌더는 헤더/푸터 스트립에만 표시된다") 보이지 않으므로 규칙을
-       걸지 않는다. 자식 pane(TSCPanel 재사용, splitpanel.pane.bg)은 함께 걸면 일반 TSCPanel
+       걸지 않는다. 자식 pane(TPanel 재사용, splitpanel.pane.bg)은 함께 걸면 일반 TPanel
        인스턴스까지 오염되므로(타입 셀렉터가 인스턴스를 구분 못함) 유지(리포트 참조). */
     TSplitPanel::header {
       bg: token(splitpanel.header.bg);
@@ -715,7 +715,7 @@ function SCFlatPresetCss: string;
 begin
   // 라디우스 0 — win11 프리셋과 같은 이유로 안전이 확인된 동일 9종(TSegmentedButton·TDateTimePicker 포함).
   // 테두리 제거 — 위 9종에, 내장 기본 시트에서 이미 border-color 를 안전하게 읽는다고
-  // 확인해 둔 컨테이너 3종(TDivider/TSCGroupBox/TColorPalette)을 더했다.
+  // 확인해 둔 컨테이너 3종(TDivider/TGroupBox/TColorPalette)을 더했다.
   // 'transparent' 는 SCParseColorValue 가 SC_STYLE_TRANSPARENT 센티넬로 해석해
   // SCResolveColor 가 "그리지 않음"으로 처리한다 — 실제로 테두리가 사라진다.
   Result := '''
@@ -726,7 +726,7 @@ begin
 
     TCustomEdit, TComboBox, TSearchBox, TKeyCaptureEdit,
     TSpeedButton, TIconButton, TColorButton, TDateTimePicker, TSegmentedButton,
-    TDivider, TSCGroupBox, TColorPalette {
+    TDivider, TGroupBox, TColorPalette {
       border-color: transparent;
     }
     ''';

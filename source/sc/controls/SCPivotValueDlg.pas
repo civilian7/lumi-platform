@@ -30,10 +30,10 @@ type
   TPivotValueDlgForm = class(TDialog)
     FCboAggregate: TComboBox;
     FCboShowAs: TComboBox;
-    FEdtCaption: TSCEdit;
-    FEdtFormat: TSCEdit;
-    FLblField: TSCLabel;
-    FPnlContent: TSCPanel;
+    FEdtCaption: TEdit;
+    FEdtFormat: TEdit;
+    FLblField: TLabel;
+    FPnlContent: TPanel;
   private
     // 집계 콤보 인덱스 ↔ TSCPivotAggregate 변환. 항목이 늘어도 이 두 함수만 고치면 된다.
     function  AggregateFromIndex(AIndex: Integer): TSCPivotAggregate;

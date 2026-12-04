@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TGridToolBar — TToolBar 를 상속한, TSCGrid 조작 전용 툴바.
+///   TGridToolBar — TToolBar 를 상속한, TGrid 조작 전용 툴바.
 ///   <c>Grid</c> 에 그리드를 지정하면 찾기·필터·복사·내보내기·인쇄·그룹 조작이 그 그리드를
 ///   대상으로 동작합니다. 버튼의 활성/체크 상태는 그리드 상태를 따라 자동으로 갱신됩니다.
 /// </summary>
@@ -30,7 +30,7 @@ type
     gbsLarge
   );
 
-  /// <summary>TSCGrid 조작 툴바. Grid 를 지정하고 VisibleButtons 로 표시할 버튼을 고릅니다.</summary>
+  /// <summary>TGrid 조작 툴바. Grid 를 지정하고 VisibleButtons 로 표시할 버튼을 고릅니다.</summary>
   [ComponentPlatforms(pfidWindows)]
   TGridToolBar = class(TToolBar, ISCCommandScope)
   private

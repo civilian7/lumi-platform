@@ -211,6 +211,34 @@ type
     function Button(AKind: TCaptionButtonKind): TCaptionButton;
   end;
 
+  { A button placed on a title bar (a search, a tool, a menu of the application's own): a caption, pressed with the
+    mouse or Enter and Space. How it looks is CSS, type selector TitleBarButton (with :hover, :active, classes). }
+  TTitleBarButton = class(TControl)
+  private
+    FCaption: string;
+    FHot, FPressed: Boolean;
+    function GetCaption: string;
+    procedure SetCaption(const AValue: string);
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseLeave; override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure FocusChanged(AFocused: Boolean); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function StyleStates: TStyleStates; override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    function AutomationCanInvoke: Boolean; override;
+    procedure AutomationInvoke; override;
+  published
+    property Caption: string read GetCaption write SetCaption;
+  end;
+
   TExceptionEvent = procedure(Sender: TObject; E: Exception) of object;
   { another start of the application handed over its command line }
   TInstanceEvent = procedure(Sender: TObject; const AArgs: TStringArray; const ADirectory: string) of object;
@@ -3065,11 +3093,112 @@ end;
 function TForm.AutomationKind: TAutomationKind; begin Result := akWindow; end;
 function TForm.AutomationName: string; begin Result := Caption; end;
 
+{ TTitleBarButton }
+
+constructor TTitleBarButton.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TabStop := True;
+  SetBounds(0, 0, 88, 30);
+end;
+
+function TTitleBarButton.GetCaption: string;
+begin
+  UILock;
+  try
+    Result := FCaption;
+  finally
+    UIUnlock;
+  end;
+end;
+
+procedure TTitleBarButton.SetCaption(const AValue: string);
+begin
+  UILock;
+  try
+    FCaption := AValue;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TTitleBarButton.StyleStates: TStyleStates;
+begin
+  Result := inherited StyleStates;
+  if FHot then
+    Include(Result, ssHover);
+  if FPressed then
+    Include(Result, ssActive);
+end;
+
+function TTitleBarButton.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
+
+procedure TTitleBarButton.Paint(ACanvas: TCanvas);
+begin
+  var Style := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, Style);
+  ACanvas.DrawText(FCaption, Style.Padding, 0, Width - 2 * Style.Padding, Height, Style);
+end;
+
+procedure TTitleBarButton.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  FPressed := True;
+  Changed;
+end;
+
+procedure TTitleBarButton.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  var Inside := (X >= 0) and (Y >= 0) and (X < Width) and (Y < Height);
+  FPressed := False;
+  Changed;
+  if Inside then
+    Click;
+end;
+
+procedure TTitleBarButton.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not FHot then
+  begin
+    FHot := True;
+    Changed;
+  end;
+end;
+
+procedure TTitleBarButton.MouseLeave;
+begin
+  FHot := False;
+  Changed;
+end;
+
+procedure TTitleBarButton.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  if AKey in [VK_RETURN, VK_SPACE] then
+    Click;
+end;
+
+procedure TTitleBarButton.FocusChanged(AFocused: Boolean);
+begin
+  Changed;
+end;
+
+function TTitleBarButton.AutomationKind: TAutomationKind; begin Result := akButton; end;
+function TTitleBarButton.AutomationName: string; begin Result := Caption; end;
+function TTitleBarButton.AutomationCanInvoke: Boolean; begin Result := True; end;
+
+procedure TTitleBarButton.AutomationInvoke;
+begin
+  Click;
+end;
+
 var
   GComApartment: Boolean;
 
 initialization
-  RegisterFormClasses([TTitleBar], 'Win32');
+  RegisterFormClasses([TTitleBar, TTitleBarButton], 'Win32');
   { the UI thread is a COM single-threaded apartment: UI Automation, the shell
     dialogs, drag and drop and the clipboard's data objects need one }
   SystemColorHook := WindowsSystemColor;

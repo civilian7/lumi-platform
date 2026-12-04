@@ -88,7 +88,7 @@ check(got <= expected | expected_css, 'bad form: no unexpected diagnostics', str
 #     is reported (fix removeUses), and lumi build --fix applies both
 code, result = lumi('build', ROOT / 'tests' / 'negative' / 'uses')
 fixes = {(d['line'], d.get('fix', {}).get('addUses')) for d in result.get('diagnostics', [])}
-check(code == 1 and (18, 'UI.StdCtrls') in fixes and (20, 'UI.StdCtrls') in fixes,
+check(code == 1 and (18, 'SCEdit') in fixes and (20, 'SCEdit') in fixes,
       'uses: a missing unit is named, with a fix', str(sorted(fixes, key=str)))
 import shutil, tempfile
 work = Path(tempfile.mkdtemp(prefix='lumi-uses-', dir=TEST_OUT))
@@ -99,7 +99,7 @@ run = subprocess.run([str(LUMI), 'build', str(work), '--fix', '--json'], capture
 fixed = json.loads(run.stdout.decode('utf-8', errors='replace').strip().splitlines()[-1])
 text = (work / 'UsesUnit.pas').read_text(encoding='utf-8')
 uses_clause = text[text.index('\nuses'):].split(';')[0]
-check(run.returncode == 0 and fixed.get('ok') and 'UI.StdCtrls' in uses_clause and 'Win32.Foundation' not in uses_clause,
+check(run.returncode == 0 and fixed.get('ok') and 'SCEdit' in uses_clause and 'Win32.Foundation' not in uses_clause,
       'uses: lumi build --fix adds the missing unit and removes the unused one', str(fixed.get('applied')))
 shutil.rmtree(work, ignore_errors=True)
 
@@ -219,11 +219,11 @@ assert design_text.endswith('}')
 design_form.write_text(design_text[:-1] + '  Grid1: TGrid {\n    Bounds = (16, 90, 300, 80)\n  }\n}\n', encoding='utf-8', newline='\n')
 code, result = lumi('build', field_work)
 fixes = [d.get('fix') for d in result.get('diagnostics', []) if d.get('code') in ('LUMI1001', 'LUMI1012')]
-check(code != 0 and fixes == [{'addUses': 'UI.Grids'}],
+check(code != 0 and fixes == [{'addUses': 'SCGrid'}],
       'field fix: an unknown class names the unit to add (the program does not link it yet)', str(fixes))
 run = subprocess.run([str(LUMI), 'build', str(field_work), '--fix', '--json'], capture_output=True, timeout=900, creationflags=FLAGS)
 unit_text = (field_work / 'DesignForms.pas').read_text(encoding='utf-8')
-check(run.returncode == 0 and 'Grid1: TGrid;' in unit_text and 'UI.Grids' in unit_text,
+check(run.returncode == 0 and 'Grid1: TGrid;' in unit_text and 'SCGrid' in unit_text,
       'field fix: --fix adds the unit, then the field (LUMI1012 carries it), the build passes', run.stdout.decode('utf-8', 'replace')[-300:])
 # commands: register, run with JSON, results, titles, shortcuts, owners, the list
 code, result = lumi('build', ROOT / 'tests' / 'commands')
@@ -422,7 +422,7 @@ if missing:
         reply = read_message(server.stdout)
     actions = (reply or {}).get('result') or []
     edits = [e for a in actions for e in a['edit']['changes'].get(doc.as_uri(), [])]
-    check(any(e['newText'] == ', UI.StdCtrls' for e in edits), 'lsp: quick fix adds UI.StdCtrls to uses',
+    check(any(e['newText'] == ', SCEdit' for e in edits), 'lsp: quick fix adds SCEdit to uses',
           str([a['title'] for a in actions]))
 server.stdin.write(frame({'jsonrpc': '2.0', 'id': 3, 'method': 'shutdown'}))
 server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'exit'}))
@@ -452,13 +452,14 @@ if code == 0:
     check(run.returncode == 0 and not bad, 'debugger: a session', '; '.join(bad) or run.stdout[-300:] + run.stderr[-300:])
 
 # line information through the packages' separate debug files (-Xg): an RTL frame (StrToInt) with its file and
-# line from rtl100.dbg beside rtl100.fpl; without the .dbg, the package's frame has none (the shipped size)
+# line from rtl100.dbg beside rtl100.fpl (bin, where programs run while developed); without the .dbg, the package's
+# frame has none (the shipped size)
 code, result = lumi('build', ROOT / 'tests' / 'lineinfo')
 check(code == 0, 'line info: builds', str(result)[:200])
 if code == 0:
     exe = ROOT / 'tests' / 'lineinfo' / 'out' / 'LineInfo.exe'
     with_dbg = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, creationflags=FLAGS).stdout
-    dbg = ROOT / 'tests' / 'lineinfo' / 'out' / 'rtl100.dbg'
+    dbg = ROOT / 'bin' / 'rtl100.dbg'
     aside = dbg.with_suffix('.dbg.off')
     dbg.replace(aside)
     try:

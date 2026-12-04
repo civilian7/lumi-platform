@@ -108,9 +108,9 @@ type
     Names: TArray<string>;
     Values, Initial: TArray<TProjectDetails>;
     Shown: Integer;
-    Defines, Messages: TSCEdit;
+    Defines, Messages: TEdit;
     Level: TComboBox;
-    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox: TSCCheckBox;
+    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox: TCheckBox;
     StackSize: TSpinEdit;
     procedure Fill(const ADetails: TProjectDetails);
     function Harvest: TProjectDetails;
@@ -167,7 +167,7 @@ type
   TOptionsPages = class(TComponent)
   public
     Tree: TTreeView;
-    Pages: TArray<TSCPanel>;
+    Pages: TArray<TPanel>;
     procedure TreeSelected(Sender: TObject);
   end;
 
@@ -184,7 +184,7 @@ type
   TFormatPage = class(TComponent)
   public
     Indent, BlankLines: TSpinEdit;
-    CommaSpace, AssignSpace: TSCCheckBox;
+    CommaSpace, AssignSpace: TCheckBox;
     Keywords: TRadioGroup;
     Preview: TMemo;
     Profile: TComboBox;
@@ -358,7 +358,7 @@ begin
     end;
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdToolsImportDelphiSettings)), 560, 300);
   try
-    var Heading := TSCLabel.Create(Dialog);
+    var Heading := TLabel.Create(Dialog);
     Heading.Parent := Dialog;
     Heading.Caption := SRes(@SImportDelphiFrom, [Settings.Version]);
     Heading.SetBounds(16, 12, 520, 20);
@@ -370,10 +370,10 @@ begin
         Settings.UIFont, Settings.UIFontSize]),
       SRes(@SImportDelphiTools, [Length(Settings.Tools)]),
       SRes(@SImportDelphiProjects, [Length(Settings.Projects)])];
-    var Boxes: TArray<TSCCheckBox> := nil;
+    var Boxes: TArray<TCheckBox> := nil;
     for var Index := 0 to High(Texts) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Dialog;
       Box.Caption := Texts[Index];
       Box.SetBounds(16, 44 + Index * 30, 520, 24);
@@ -635,7 +635,7 @@ begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Index];
       Node.Hint := IntToStr(Index);
-      var Page := TSCPanel.Create(Dialog);
+      var Page := TPanel.Create(Dialog);
       Page.Parent := Dialog;
       Page.Align := alClient;
       Page.Visible := Index = 0;
@@ -649,7 +649,7 @@ begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := PluginPage.Title;
       Node.Hint := IntToStr(Length(Holder.Pages));
-      var Page := TSCPanel.Create(Dialog);
+      var Page := TPanel.Create(Dialog);
       Page.Parent := Dialog;
       Page.Align := alClient;
       Page.Visible := False;
@@ -666,7 +666,7 @@ begin
           var Box: TControl;
           if Field.S['type'] = 'boolean' then
           begin
-            var Check := TSCCheckBox.Create(Dialog);
+            var Check := TCheckBox.Create(Dialog);
             Check.Caption := Field.S['title'];
             Check.Checked := SameText(Value, 'true');
             Box := Check;
@@ -674,7 +674,7 @@ begin
           end
           else
           begin
-            var Caption := TSCLabel.Create(Dialog);
+            var Caption := TLabel.Create(Dialog);
             Caption.Parent := Page;
             Caption.Caption := Field.S['title'];
             Caption.SetBounds(16, Top, 400, 20);
@@ -690,7 +690,7 @@ begin
             end
             else
             begin
-              var Edit := TSCEdit.Create(Dialog);
+              var Edit := TEdit.Create(Dialog);
               Edit.Text := Value;
               Box := Edit;
               Box.SetBounds(16, Top, 400, 28);
@@ -706,7 +706,7 @@ begin
       end;
     end;
     { Form Designer: the grid and the snap lines }
-    var GridLabel := TSCLabel.Create(Dialog);
+    var GridLabel := TLabel.Create(Dialog);
     GridLabel.Parent := Holder.Pages[0];
     GridLabel.Caption := SRes(@SOptionsGridSize);
     GridLabel.SetBounds(16, 16, 200, 20);
@@ -716,17 +716,17 @@ begin
     Grid.Max := 32;
     Grid.Value := Shell.Options.GridSize;
     Grid.SetBounds(16, 38, 120, 28);
-    var ShowGrid := TSCCheckBox.Create(Dialog);
+    var ShowGrid := TCheckBox.Create(Dialog);
     ShowGrid.Parent := Holder.Pages[0];
     ShowGrid.Caption := SRes(@SOptionsShowGrid);
     ShowGrid.Checked := Shell.Options.ShowGrid;
     ShowGrid.SetBounds(16, 78, 300, 24);
-    var Snap := TSCCheckBox.Create(Dialog);
+    var Snap := TCheckBox.Create(Dialog);
     Snap.Parent := Holder.Pages[0];
     Snap.Caption := SRes(@SOptionsSnapLines);
     Snap.Checked := Shell.Options.SnapLines;
     Snap.SetBounds(16, 106, 300, 24);
-    var NonVisualBox := TSCCheckBox.Create(Dialog);
+    var NonVisualBox := TCheckBox.Create(Dialog);
     NonVisualBox.Parent := Holder.Pages[0];
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
@@ -736,15 +736,15 @@ begin
     Language.Parent := Holder.Pages[1];
     Language.ItemIndex := if CurrentLangCode = 'en' then 1 else 0;
     { Editor: its font and size, the tab width, completion after a dot }
-    var FontLabel := TSCLabel.Create(Dialog);
+    var FontLabel := TLabel.Create(Dialog);
     FontLabel.Parent := Holder.Pages[2];
     FontLabel.Caption := SRes(@SOptionsEditorFont);
     FontLabel.SetBounds(16, 16, 200, 20);
-    var FontBox := TSCEdit.Create(Dialog);
+    var FontBox := TEdit.Create(Dialog);
     FontBox.Parent := Holder.Pages[2];
     FontBox.Text := Shell.Options.EditorFont;
     FontBox.SetBounds(16, 38, 220, 28);
-    var SizeLabel := TSCLabel.Create(Dialog);
+    var SizeLabel := TLabel.Create(Dialog);
     SizeLabel.Parent := Holder.Pages[2];
     SizeLabel.Caption := SRes(@SOptionsEditorFontSize);
     SizeLabel.SetBounds(250, 16, 100, 20);
@@ -754,7 +754,7 @@ begin
     SizeBox.Max := 48;
     SizeBox.Value := Shell.Options.EditorFontSize;
     SizeBox.SetBounds(250, 38, 100, 28);
-    var TabLabel := TSCLabel.Create(Dialog);
+    var TabLabel := TLabel.Create(Dialog);
     TabLabel.Parent := Holder.Pages[2];
     TabLabel.Caption := SRes(@SOptionsTabWidth);
     TabLabel.SetBounds(16, 78, 200, 20);
@@ -764,17 +764,17 @@ begin
     TabBox.Max := 16;
     TabBox.Value := Shell.Options.TabWidth;
     TabBox.SetBounds(16, 100, 100, 28);
-    var AutoBox := TSCCheckBox.Create(Dialog);
+    var AutoBox := TCheckBox.Create(Dialog);
     AutoBox.Parent := Holder.Pages[8];
     AutoBox.Caption := SRes(@SOptionsAutoCompletion);
     AutoBox.Checked := Shell.Options.AutoCompletion;
     AutoBox.SetBounds(16, 12, 300, 24);
-    var FadeBox := TSCCheckBox.Create(Dialog);
+    var FadeBox := TCheckBox.Create(Dialog);
     FadeBox.Parent := Holder.Pages[2];
     FadeBox.Caption := SRes(@SOptionsFadeUnused);
     FadeBox.Checked := Shell.Options.FadeUnused;
     FadeBox.SetBounds(16, 172, 300, 24);
-    var InspectBox := TSCCheckBox.Create(Dialog);
+    var InspectBox := TCheckBox.Create(Dialog);
     InspectBox.Parent := Holder.Pages[2];
     InspectBox.Caption := SRes(@SOptionsInspections);
     InspectBox.Checked := Shell.Options.Inspections;
@@ -796,15 +796,15 @@ begin
     ThemeChoice.Parent := Holder.Pages[3];
     ThemeChoice.ItemIndex := if Shell.Options.Theme = 'dark' then 1 else 0;
     { the IDE's font (empty: the default) }
-    var UIFontLabel := TSCLabel.Create(Dialog);
+    var UIFontLabel := TLabel.Create(Dialog);
     UIFontLabel.Parent := Holder.Pages[3];
     UIFontLabel.Caption := SRes(@SOptionsUIFont);
     UIFontLabel.SetBounds(252, 16, 200, 20);
-    var UIFontBox := TSCEdit.Create(Dialog);
+    var UIFontBox := TEdit.Create(Dialog);
     UIFontBox.Parent := Holder.Pages[3];
     UIFontBox.Text := Shell.Options.UIFont;
     UIFontBox.SetBounds(252, 38, 200, 28);
-    var UISizeLabel := TSCLabel.Create(Dialog);
+    var UISizeLabel := TLabel.Create(Dialog);
     UISizeLabel.Parent := Holder.Pages[3];
     UISizeLabel.Caption := SRes(@SOptionsUIFontSize);
     UISizeLabel.SetBounds(252, 74, 100, 20);
@@ -817,7 +817,7 @@ begin
     { Formatter: Insight.Format's options, the sample formatted with them as they change }
     var Formatter := TFormatPage.Create(Dialog);
     var FormatPage := Holder.Pages[4];
-    var IndentLabel := TSCLabel.Create(Dialog);
+    var IndentLabel := TLabel.Create(Dialog);
     IndentLabel.Parent := FormatPage;
     IndentLabel.Caption := SRes(@SFormatIndent);
     IndentLabel.SetBounds(16, 12, 170, 20);
@@ -827,7 +827,7 @@ begin
     Formatter.Indent.Max := 8;
     Formatter.Indent.Value := Shell.Options.FormatIndent;
     Formatter.Indent.SetBounds(190, 8, 80, 28);
-    var BlankLabel := TSCLabel.Create(Dialog);
+    var BlankLabel := TLabel.Create(Dialog);
     BlankLabel.Parent := FormatPage;
     BlankLabel.Caption := SRes(@SFormatBlankLines);
     BlankLabel.SetBounds(16, 46, 170, 20);
@@ -837,12 +837,12 @@ begin
     Formatter.BlankLines.Max := 9;
     Formatter.BlankLines.Value := Shell.Options.FormatBlankLines;
     Formatter.BlankLines.SetBounds(190, 42, 80, 28);
-    Formatter.CommaSpace := TSCCheckBox.Create(Dialog);
+    Formatter.CommaSpace := TCheckBox.Create(Dialog);
     Formatter.CommaSpace.Parent := FormatPage;
     Formatter.CommaSpace.Caption := SRes(@SFormatCommaSpace);
     Formatter.CommaSpace.Checked := Shell.Options.FormatCommaSpace;
     Formatter.CommaSpace.SetBounds(16, 78, 250, 24);
-    Formatter.AssignSpace := TSCCheckBox.Create(Dialog);
+    Formatter.AssignSpace := TCheckBox.Create(Dialog);
     Formatter.AssignSpace.Parent := FormatPage;
     Formatter.AssignSpace.Caption := SRes(@SFormatAssignSpace);
     Formatter.AssignSpace.Checked := Shell.Options.FormatAssignSpace;
@@ -852,12 +852,12 @@ begin
     Formatter.Keywords.Parent := FormatPage;
     Formatter.Keywords.SetBounds(16, 132, 250, 100);
     Formatter.Keywords.ItemIndex := if Shell.Options.FormatKeywords = 'lower' then 1 else if Shell.Options.FormatKeywords = 'upper' then 2 else 0;
-    var SaveFormatBox := TSCCheckBox.Create(Dialog);
+    var SaveFormatBox := TCheckBox.Create(Dialog);
     SaveFormatBox.Parent := FormatPage;
     SaveFormatBox.Caption := SRes(@SFormatOnSave);
     SaveFormatBox.Checked := Shell.Options.FormatOnSave;
     SaveFormatBox.SetBounds(16, 240, 250, 24);
-    var PreviewLabel := TSCLabel.Create(Dialog);
+    var PreviewLabel := TLabel.Create(Dialog);
     PreviewLabel.Parent := FormatPage;
     PreviewLabel.Caption := SRes(@SFormatPreview);
     PreviewLabel.SetBounds(280, 12, 140, 20);
@@ -874,7 +874,7 @@ begin
     Formatter.Keywords.OnClick := Formatter.Changed;
     { the profiles: Default and the saved ones; import, export (a profile, a project's .formatter.json) }
     Formatter.Window := Dialog.Handle;
-    var ProfileLabel := TSCLabel.Create(Dialog);
+    var ProfileLabel := TLabel.Create(Dialog);
     ProfileLabel.Parent := FormatPage;
     ProfileLabel.Caption := SRes(@SFormatProfile);
     ProfileLabel.SetBounds(16, 278, 60, 20);
@@ -884,12 +884,12 @@ begin
     Formatter.FillProfiles('');
     Formatter.Profile.ItemIndex := -1;
     Formatter.Profile.OnChange := Formatter.ProfileChange;
-    var ImportButton := TSCButton.Create(Dialog);
+    var ImportButton := TButton.Create(Dialog);
     ImportButton.Parent := FormatPage;
     ImportButton.Caption := SRes(@SFormatImport);
     ImportButton.SetBounds(16, 308, 122, 28);
     ImportButton.OnClick := Formatter.ImportClick;
-    var ExportButton := TSCButton.Create(Dialog);
+    var ExportButton := TButton.Create(Dialog);
     ExportButton.Parent := FormatPage;
     ExportButton.Caption := SRes(@SFormatExport);
     ExportButton.SetBounds(144, 308, 122, 28);
@@ -897,12 +897,12 @@ begin
     Formatter.Changed(nil);
     { Debugger: Delphi's Language Exceptions - notify on them, the types to ignore (one a line) }
     var DebuggerPage := Holder.Pages[5];
-    var NotifyBox := TSCCheckBox.Create(Dialog);
+    var NotifyBox := TCheckBox.Create(Dialog);
     NotifyBox.Parent := DebuggerPage;
     NotifyBox.Caption := SRes(@SOptionsNotifyExceptions);
     NotifyBox.Checked := Shell.Options.NotifyExceptions;
     NotifyBox.SetBounds(16, 12, 400, 24);
-    var IgnoredLabel := TSCLabel.Create(Dialog);
+    var IgnoredLabel := TLabel.Create(Dialog);
     IgnoredLabel.Parent := DebuggerPage;
     IgnoredLabel.Caption := SRes(@SOptionsIgnoredExceptions);
     IgnoredLabel.SetBounds(16, 48, 300, 20);
@@ -910,24 +910,24 @@ begin
     IgnoredBox.Parent := DebuggerPage;
     IgnoredBox.SetBounds(16, 70, 300, 200);
     IgnoredBox.Text := string.Join(sLineBreak, Shell.Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
-    var ChildrenBox := TSCCheckBox.Create(Dialog);
+    var ChildrenBox := TCheckBox.Create(Dialog);
     ChildrenBox.Parent := DebuggerPage;
     ChildrenBox.Caption := SRes(@SOptionsDebugChildren);
     ChildrenBox.Checked := Shell.Options.DebugChildren;
     ChildrenBox.SetBounds(16, 282, 400, 24);
     { Compiling and Running: the Compiling window, closed by itself after a success }
-    var ProgressBox := TSCCheckBox.Create(Dialog);
+    var ProgressBox := TCheckBox.Create(Dialog);
     ProgressBox.Parent := Holder.Pages[6];
     ProgressBox.Caption := SRes(@SOptionsShowBuildProgress);
     ProgressBox.Checked := Shell.Options.ShowBuildProgress;
     ProgressBox.SetBounds(16, 12, 400, 24);
-    var CloseBox := TSCCheckBox.Create(Dialog);
+    var CloseBox := TCheckBox.Create(Dialog);
     CloseBox.Parent := Holder.Pages[6];
     CloseBox.Caption := SRes(@SBuildCloseOnSuccess);
     CloseBox.Checked := Shell.Options.CloseOnSuccess;
     CloseBox.SetBounds(36, 40, 400, 24);
     { Environment Variables: the user overrides, NAME=value a line }
-    var OverridesLabel := TSCLabel.Create(Dialog);
+    var OverridesLabel := TLabel.Create(Dialog);
     OverridesLabel.Parent := Holder.Pages[7];
     OverridesLabel.Caption := SRes(@SOptionsUserOverrides);
     OverridesLabel.SetBounds(16, 12, 300, 20);
@@ -936,7 +936,7 @@ begin
     OverridesBox.SetBounds(16, 34, 520, 300);
     OverridesBox.Text := Shell.Options.EnvironmentOverrides.Replace(#10, sLineBreak);
     { Code Insight: completion (on, its delay), the parameter hint }
-    var DelayLabel := TSCLabel.Create(Dialog);
+    var DelayLabel := TLabel.Create(Dialog);
     DelayLabel.Parent := Holder.Pages[8];
     DelayLabel.Caption := SRes(@SOptionsCompletionDelay);
     DelayLabel.SetBounds(36, 44, 200, 20);
@@ -946,20 +946,20 @@ begin
     DelayBox.Max := 5000;
     DelayBox.Value := Shell.Options.CompletionDelay;
     DelayBox.SetBounds(240, 40, 100, 28);
-    var HintsBox := TSCCheckBox.Create(Dialog);
+    var HintsBox := TCheckBox.Create(Dialog);
     HintsBox.Parent := Holder.Pages[8];
     HintsBox.Caption := SRes(@SOptionsAutoParameterHints);
     HintsBox.Checked := Shell.Options.AutoParameterHints;
     HintsBox.SetBounds(16, 80, 300, 24);
     { Object Inspector }
-    var InspectorBoxes: TArray<TSCCheckBox> := nil;
+    var InspectorBoxes: TArray<TCheckBox> := nil;
     var InspectorTitles := [SRes(@SOptionsInspectorInstances), SRes(@SOptionsInspectorStatusBar),
       SRes(@SOptionsInspectorGridLines), SRes(@SOptionsInspectorGutter), SRes(@SOptionsInspectorHints)];
     var InspectorValues := [Shell.Options.InspectorInstances, Shell.Options.InspectorStatusBar, Shell.Options.InspectorGridLines,
       Shell.Options.InspectorGutter, Shell.Options.InspectorHints];
     for var BoxIndex := 0 to High(InspectorTitles) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[9];
       Box.Caption := InspectorTitles[BoxIndex];
       Box.Checked := InspectorValues[BoxIndex];
@@ -967,12 +967,12 @@ begin
       InspectorBoxes := InspectorBoxes + [Box];
     end;
     { Autorecover }
-    var RecoverBox := TSCCheckBox.Create(Dialog);
+    var RecoverBox := TCheckBox.Create(Dialog);
     RecoverBox.Parent := Holder.Pages[10];
     RecoverBox.Caption := SRes(@SOptionsAutoRecoverEnabled);
     RecoverBox.Checked := Shell.Options.AutoRecover;
     RecoverBox.SetBounds(16, 16, 400, 24);
-    var MinutesLabel := TSCLabel.Create(Dialog);
+    var MinutesLabel := TLabel.Create(Dialog);
     MinutesLabel.Parent := Holder.Pages[10];
     MinutesLabel.Caption := SRes(@SOptionsAutoRecoverMinutes);
     MinutesLabel.SetBounds(16, 52, 200, 20);
@@ -983,21 +983,21 @@ begin
     MinutesBox.Value := Shell.Options.AutoRecoverMinutes;
     MinutesBox.SetBounds(16, 74, 120, 28);
     { Editor Display }
-    var DisplayBoxes: TArray<TSCCheckBox> := nil;
+    var DisplayBoxes: TArray<TCheckBox> := nil;
     var DisplayTitles := [SRes(@SOptionsTabsToSpaces), SRes(@SOptionsSmartTabs), SRes(@SOptionsPastEndOfLine),
       SRes(@SOptionsActiveLine), SRes(@SOptionsRightMargin)];
     var DisplayValues := [Shell.Options.EditorTabsToSpaces, Shell.Options.EditorSmartTabs, Shell.Options.EditorPastEndOfLine,
       Shell.Options.EditorActiveLine, Shell.Options.EditorRightMargin];
     for var BoxIndex := 0 to High(DisplayTitles) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[11];
       Box.Caption := DisplayTitles[BoxIndex];
       Box.Checked := DisplayValues[BoxIndex];
       Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
       DisplayBoxes := DisplayBoxes + [Box];
     end;
-    var MarginLabel := TSCLabel.Create(Dialog);
+    var MarginLabel := TLabel.Create(Dialog);
     MarginLabel.Parent := Holder.Pages[11];
     MarginLabel.Caption := SRes(@SOptionsRightMarginColumn);
     MarginLabel.SetBounds(16, 160, 200, 20);
@@ -1014,12 +1014,12 @@ begin
     KeymapChoice.Parent := Holder.Pages[12];
     KeymapChoice.ItemIndex := if Shell.Options.Keymap = 'visualStudio' then 1 else 0;
     { IDE Environment }
-    var WelcomeBox := TSCCheckBox.Create(Dialog);
+    var WelcomeBox := TCheckBox.Create(Dialog);
     WelcomeBox.Parent := Holder.Pages[13];
     WelcomeBox.Caption := SRes(@SOptionsWelcomeAtStart);
     WelcomeBox.Checked := Shell.Options.WelcomeAtStart;
     WelcomeBox.SetBounds(16, 16, 400, 24);
-    var RecentLabel := TSCLabel.Create(Dialog);
+    var RecentLabel := TLabel.Create(Dialog);
     RecentLabel.Parent := Holder.Pages[13];
     RecentLabel.Caption := SRes(@SOptionsRecentCount);
     RecentLabel.SetBounds(16, 52, 300, 20);
@@ -1030,7 +1030,7 @@ begin
     RecentBox.Value := Shell.Options.RecentCount;
     RecentBox.SetBounds(16, 74, 120, 28);
     { Line Endings }
-    var EndingLabel := TSCLabel.Create(Dialog);
+    var EndingLabel := TLabel.Create(Dialog);
     EndingLabel.Parent := Holder.Pages[14];
     EndingLabel.Caption := SRes(@SOptionsNewFileLineEnding);
     EndingLabel.SetBounds(16, 16, 300, 20);
@@ -1040,7 +1040,7 @@ begin
     EndingBox.Items.Add('LF');
     EndingBox.ItemIndex := if Shell.Options.NewLineEnding = 'lf' then 1 else 0;
     EndingBox.SetBounds(16, 38, 160, 28);
-    var UnifyBox := TSCCheckBox.Create(Dialog);
+    var UnifyBox := TCheckBox.Create(Dialog);
     UnifyBox.Parent := Holder.Pages[14];
     UnifyBox.Caption := SRes(@SOptionsUnifyLineEndings);
     UnifyBox.Checked := Shell.Options.UnifyLineEndings;
@@ -1062,7 +1062,7 @@ begin
     end;
     var InitialWidths := Copy(LanguageWidths);
     var InitialTabChars := Copy(LanguageTabChars);
-    var LanguageLabel := TSCLabel.Create(Dialog);
+    var LanguageLabel := TLabel.Create(Dialog);
     LanguageLabel.Parent := Holder.Pages[15];
     LanguageLabel.Caption := SRes(@SOptionsLanguage);
     LanguageLabel.SetBounds(16, 16, 200, 20);
@@ -1071,7 +1071,7 @@ begin
     for var SourceLanguage in SourceLanguages do
       LanguageBox.Items.Add(SourceLanguage);
     LanguageBox.SetBounds(16, 38, 200, 28);
-    var LanguageTabLabel := TSCLabel.Create(Dialog);
+    var LanguageTabLabel := TLabel.Create(Dialog);
     LanguageTabLabel.Parent := Holder.Pages[15];
     LanguageTabLabel.Caption := SRes(@SOptionsTabWidth);
     LanguageTabLabel.SetBounds(16, 80, 200, 20);
@@ -1080,7 +1080,7 @@ begin
     LanguageTabBox.Min := 1;
     LanguageTabBox.Max := 16;
     LanguageTabBox.SetBounds(16, 102, 120, 28);
-    var TabCharBox := TSCCheckBox.Create(Dialog);
+    var TabCharBox := TCheckBox.Create(Dialog);
     TabCharBox.Parent := Holder.Pages[15];
     TabCharBox.Caption := SRes(@SOptionsUseTabCharacter);
     TabCharBox.SetBounds(16, 144, 300, 24);
@@ -1089,13 +1089,13 @@ begin
     LanguageTabBox.Value := LanguageWidths[0];
     TabCharBox.Checked := LanguageTabChars[0];
     { Search: the find dialog's own words }
-    var SearchBoxes: TArray<TSCCheckBox> := nil;
+    var SearchBoxes: TArray<TCheckBox> := nil;
     var SearchCaptions := [SRes(@STextEditorFindDialogChkCaseCaption), SRes(@STextEditorFindDialogChkWholeWordsCaption),
       SRes(@STextEditorFindDialogChkWrapCaption), SRes(@SOptionsHighlightMatches)];
     var SearchValues := [Shell.Options.SearchCase, Shell.Options.SearchWholeWords, Shell.Options.SearchWrap, Shell.Options.SearchHighlight];
     for var Index := 0 to High(SearchCaptions) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[16];
       Box.Caption := SearchCaptions[Index];
       Box.Checked := SearchValues[Index];
@@ -1103,13 +1103,13 @@ begin
       SearchBoxes := SearchBoxes + [Box];
     end;
     { Status Bar: the editor's parts (the menus' and the status bar's own words) }
-    var PartBoxes: TArray<TSCCheckBox> := nil;
+    var PartBoxes: TArray<TCheckBox> := nil;
     var PartCaptions := [SRes(@SStatusPartPosition), SRes(@SStatusInsert) + ' / ' + SRes(@SStatusOverwrite),
       SRes(@SStatusModified), SRes(@SStatusPartErrors), PlainCaption(SRes(@SMenuEncoding)),
       PlainCaption(SRes(@SMenuLineEnding)), SRes(@SStatusPartZoom)];
     for var Index := 0 to High(StatusPartNames) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[17];
       Box.Caption := PartCaptions[Index];
       Box.Checked := Pos(',' + StatusPartNames[Index] + ',', ',' + Shell.Options.HiddenStatusParts + ',') = 0;
@@ -1117,13 +1117,13 @@ begin
       PartBoxes := PartBoxes + [Box];
     end;
     { Zen Mode }
-    var ZenBoxes: TArray<TSCCheckBox> := nil;
+    var ZenBoxes: TArray<TCheckBox> := nil;
     var ZenCaptions := [SRes(@SOptionsZenHideMenu), SRes(@SOptionsZenHideTools), SRes(@SOptionsZenHideStatus),
       SRes(@SOptionsZenMaximize)];
     var ZenValues := [Shell.Options.ZenHideMenu, Shell.Options.ZenHideTools, Shell.Options.ZenHideStatus, Shell.Options.ZenMaximize];
     for var Index := 0 to High(ZenCaptions) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[18];
       Box.Caption := ZenCaptions[Index];
       Box.Checked := ZenValues[Index];
@@ -1134,33 +1134,33 @@ begin
     var InsightKinds: TArray<string> := ['commands', 'files', 'settings', 'components', 'recent'];
     var InsightCaptions := [SRes(@SInsightCommand), SRes(@SInsightFile), SRes(@SInsightSetting), SRes(@SInsightComponent),
       SRes(@SWelcomeRecent)];
-    var InsightBoxes: TArray<TSCCheckBox> := nil;
+    var InsightBoxes: TArray<TCheckBox> := nil;
     for var Index := 0 to High(InsightKinds) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[19];
       Box.Caption := InsightCaptions[Index];
       Box.Checked := Pos(',' + InsightKinds[Index] + ',', ',' + Shell.Options.HiddenInsight + ',') = 0;
       Box.SetBounds(16, 16 + Index * 32, 400, 24);
       InsightBoxes := InsightBoxes + [Box];
     end;
-    var RecentFirstBox := TSCCheckBox.Create(Dialog);
+    var RecentFirstBox := TCheckBox.Create(Dialog);
     RecentFirstBox.Parent := Holder.Pages[19];
     RecentFirstBox.Caption := SRes(@SOptionsInsightRecentFirst);
     RecentFirstBox.Checked := Shell.Options.InsightRecentFirst;
     RecentFirstBox.SetBounds(16, 16 + Length(InsightKinds) * 32 + 12, 400, 24);
     { Event Log }
-    var ClearOnRunBox := TSCCheckBox.Create(Dialog);
+    var ClearOnRunBox := TCheckBox.Create(Dialog);
     ClearOnRunBox.Parent := Holder.Pages[20];
     ClearOnRunBox.Caption := SRes(@SOptionsEventClearOnRun);
     ClearOnRunBox.Checked := Shell.Options.EventClearOnRun;
     ClearOnRunBox.SetBounds(16, 16, 400, 24);
-    var UnlimitedBox := TSCCheckBox.Create(Dialog);
+    var UnlimitedBox := TCheckBox.Create(Dialog);
     UnlimitedBox.Parent := Holder.Pages[20];
     UnlimitedBox.Caption := SRes(@SOptionsEventUnlimited);
     UnlimitedBox.Checked := Shell.Options.EventLength = 0;
     UnlimitedBox.SetBounds(16, 48, 400, 24);
-    var EventLengthLabel := TSCLabel.Create(Dialog);
+    var EventLengthLabel := TLabel.Create(Dialog);
     EventLengthLabel.Parent := Holder.Pages[20];
     EventLengthLabel.Caption := SRes(@SOptionsEventLength);
     EventLengthLabel.SetBounds(16, 82, 200, 20);
@@ -1173,10 +1173,10 @@ begin
     var EventKinds: TArray<string> := ['breakpoints', 'process', 'thread', 'module', 'output'];
     var EventCaptions := [SRes(@SOptionsEventBreakpoints), SRes(@SOptionsEventProcess), SRes(@SOptionsEventThread),
       SRes(@SOptionsEventModule), SRes(@SOptionsEventOutput)];
-    var EventBoxes: TArray<TSCCheckBox> := nil;
+    var EventBoxes: TArray<TCheckBox> := nil;
     for var Index := 0 to High(EventKinds) do
     begin
-      var Box := TSCCheckBox.Create(Dialog);
+      var Box := TCheckBox.Create(Dialog);
       Box.Parent := Holder.Pages[20];
       Box.Caption := EventCaptions[Index];
       Box.Checked := Pos(',' + EventKinds[Index] + ',', ',' + Shell.Options.HiddenEvents + ',') = 0;
@@ -1184,22 +1184,22 @@ begin
       EventBoxes := EventBoxes + [Box];
     end;
     { Visualizers }
-    var VisualizerBox := TSCCheckBox.Create(Dialog);
+    var VisualizerBox := TCheckBox.Create(Dialog);
     VisualizerBox.Parent := Holder.Pages[21];
     VisualizerBox.Caption := PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '');
     VisualizerBox.Checked := Shell.Options.StringsVisualizer;
     VisualizerBox.SetBounds(16, 16, 400, 24);
     { Symbol Tables }
-    var AllSymbolsBox := TSCCheckBox.Create(Dialog);
+    var AllSymbolsBox := TCheckBox.Create(Dialog);
     AllSymbolsBox.Parent := Holder.Pages[22];
     AllSymbolsBox.Caption := SRes(@SOptionsLoadAllSymbols);
     AllSymbolsBox.Checked := Shell.Options.LoadAllSymbols;
     AllSymbolsBox.SetBounds(16, 16, 400, 24);
-    var SymbolPathLabel := TSCLabel.Create(Dialog);
+    var SymbolPathLabel := TLabel.Create(Dialog);
     SymbolPathLabel.Parent := Holder.Pages[22];
     SymbolPathLabel.Caption := SRes(@SOptionsSymbolPath);
     SymbolPathLabel.SetBounds(16, 52, 300, 20);
-    var SymbolPathBox := TSCEdit.Create(Dialog);
+    var SymbolPathBox := TEdit.Create(Dialog);
     SymbolPathBox.Parent := Holder.Pages[22];
     SymbolPathBox.Text := Shell.Options.SymbolPath;
     SymbolPathBox.SetBounds(16, 74, 460, 28);
@@ -1332,12 +1332,12 @@ begin
     for var Index := 0 to High(PluginBoxes) do
     begin
       var Value := '';
-      if PluginBoxes[Index] is TSCCheckBox then
-        Value := if TSCCheckBox(PluginBoxes[Index]).Checked then 'true' else 'false'
+      if PluginBoxes[Index] is TCheckBox then
+        Value := if TCheckBox(PluginBoxes[Index]).Checked then 'true' else 'false'
       else if PluginBoxes[Index] is TSpinEdit then
         Value := IntToStr(Round(TSpinEdit(PluginBoxes[Index]).Value))
       else
-        Value := TSCEdit(PluginBoxes[Index]).Text;
+        Value := TEdit(PluginBoxes[Index]).Text;
       var Key := PluginKeys[Index].Split([#9]);
       SetPluginSetting(Key[0], Key[1], Value);
     end;
@@ -1383,7 +1383,7 @@ begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Index];
       Node.Hint := IntToStr(Index);
-      var Page := TSCPanel.Create(Dialog);
+      var Page := TPanel.Create(Dialog);
       Page.Parent := Dialog;
       Page.Align := alClient;
       Page.Visible := Index = 0;
@@ -1391,11 +1391,11 @@ begin
     end;
     { the build configuration whose values the compiler, hints and linker pages show (Delphi's Target) }
     var State := TProjectOptionsState.Create(Dialog);
-    var ConfigBar := TSCPanel.Create(Dialog);
+    var ConfigBar := TPanel.Create(Dialog);
     ConfigBar.Parent := Dialog;
     ConfigBar.Align := alTop;
     ConfigBar.Height := 44;
-    var ConfigLabel := TSCLabel.Create(Dialog);
+    var ConfigLabel := TLabel.Create(Dialog);
     ConfigLabel.Parent := ConfigBar;
     ConfigLabel.Caption := SRes(@SProjectConfiguration);
     ConfigLabel.SetBounds(16, 14, 100, 20);
@@ -1412,16 +1412,16 @@ begin
     end;
     State.Initial := Copy(State.Values);
     var Details := State.Values[0];
-    var LabelOn := procedure(APage: TSCPanel; const ACaption: string; ATop: Integer)
+    var LabelOn := procedure(APage: TPanel; const ACaption: string; ATop: Integer)
       begin
-        var Caption := TSCLabel.Create(Dialog);
+        var Caption := TLabel.Create(Dialog);
         Caption.Parent := APage;
         Caption.Caption := ACaption;
         Caption.SetBounds(16, ATop, 460, 20);
       end;
-    var BoxOn := function(APage: TSCPanel; const ACaption: string; AChecked: Boolean; ALeft, ATop: Integer): TSCCheckBox
+    var BoxOn := function(APage: TPanel; const ACaption: string; AChecked: Boolean; ALeft, ATop: Integer): TCheckBox
       begin
-        Result := TSCCheckBox.Create(Dialog);
+        Result := TCheckBox.Create(Dialog);
         Result.Parent := APage;
         Result.Caption := ACaption;
         Result.Checked := AChecked;
@@ -1431,11 +1431,11 @@ begin
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
     var Values := [Shell.ProjectArea.ReadProjectSetting(AFolder, 'main'), Shell.ProjectArea.ReadProjectSetting(AFolder, 'paths'),
       Shell.ProjectArea.ReadProjectSetting(AFolder, 'unitScopes')];
-    var Edits: TArray<TSCEdit> := nil;
+    var Edits: TArray<TEdit> := nil;
     for var Index := 0 to High(Captions) do
     begin
       LabelOn(Holder.Pages[0], Captions[Index], 12 + Index * 58);
-      var Edit := TSCEdit.Create(Dialog);
+      var Edit := TEdit.Create(Dialog);
       Edit.Parent := Holder.Pages[0];
       Edit.Text := Values[Index];
       Edit.SetBounds(16, 34 + Index * 58, 460, 28);
@@ -1444,7 +1444,7 @@ begin
     Edits[0].Enabled := not Defaults;
     { Compiler: the defines, the optimization level, debug information, the run-time checks, assertions }
     LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
-    var Defines := TSCEdit.Create(Dialog);
+    var Defines := TEdit.Create(Dialog);
     Defines.Parent := Holder.Pages[1];
     Defines.Text := Details.Defines;
     Defines.SetBounds(16, 34, 460, 28);
@@ -1467,7 +1467,7 @@ begin
     var HintsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowHints), not Details.HideHints, 16, 12);
     var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 16, 40);
     LabelOn(Holder.Pages[2], SRes(@SProjectDisabledMessages), 80);
-    var MessagesBox := TSCEdit.Create(Dialog);
+    var MessagesBox := TEdit.Create(Dialog);
     MessagesBox.Parent := Holder.Pages[2];
     MessagesBox.Text := Details.DisabledMessages;
     MessagesBox.SetBounds(16, 102, 460, 28);

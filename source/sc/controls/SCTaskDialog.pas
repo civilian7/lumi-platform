@@ -157,26 +157,26 @@ type
     FVerificationChecked: Boolean;
     FVerificationText: string;
 
-    FBandButtons: TArray<TSCButton>;
+    FBandButtons: TArray<TButton>;
 
     /// <summary>기본 단추 — 창이 뜰 때 여기에 포커스를 준다.</summary>
-    FBtnDefault: TSCButton;
-    FBtnExpander: TSCButton;
-    FChkVerify: TSCCheckBox;
+    FBtnDefault: TButton;
+    FBtnExpander: TButton;
+    FChkVerify: TCheckBox;
     FIconColor: TColor;
     FIconName: string;
-    FLblContent: TSCLabel;
-    FLblExpanded: TSCLabel;
-    FLblFooter: TSCLabel;
-    FLblInstruction: TSCLabel;
+    FLblContent: TLabel;
+    FLblExpanded: TLabel;
+    FLblFooter: TLabel;
+    FLblInstruction: TLabel;
     FLinks: TArray<TCommandLink>;
-    FPanelBand: TSCPanel;
-    FPanelBody: TSCPanel;
-    FPanelNote: TSCPanel;
-    FRadios: TArray<TSCRadioButton>;
+    FPanelBand: TPanel;
+    FPanelBody: TPanel;
+    FPanelNote: TPanel;
+    FRadios: TArray<TRadioButton>;
 
     { 자동 닫힘 — 남은 시간을 세는 타이머와 그것을 보여 주는 라벨. Timeout=0 이면 둘 다 nil. }
-    FLblCountdown: TSCLabel;
+    FLblCountdown: TLabel;
     FRemainMs: Integer;
     FTimer: TTimer;
 
@@ -540,14 +540,14 @@ const
   { 주 지시문에 accent 를 쓸지 정하는 최소 대비(WCGA AA 큰 글씨 기준 3:1). }
   CMIN_CONTRAST = 3.0;
 
-  { TSCLabel 이 글자에 내주지 <b>않는</b> 폭. DrawTextRect 의 기본 패딩 4 가 좌우 양쪽에
-    먹고 반올림 여유 2 가 더 붙는다 — TSCLabel.AutoSizePadWidth 가 쓰는 값과 같아야 한다.
+  { TLabel 이 글자에 내주지 <b>않는</b> 폭. DrawTextRect 의 기본 패딩 4 가 좌우 양쪽에
+    먹고 반올림 여유 2 가 더 붙는다 — TLabel.AutoSizePadWidth 가 쓰는 값과 같아야 한다.
     주의: 이 값이 실제보다 작으면 워드랩이 어긋나 글자가 잘린다(MeasureText 주석 참조). }
   CTEXT_PAD_TOTAL = 2 * 4 + 2;
 
 {$REGION 'Standalone'}
 
-/// <summary>TSCLabel 과 같은 엔진(DirectWrite)으로 텍스트 높이를 잰다.</summary>
+/// <summary>TLabel 과 같은 엔진(DirectWrite)으로 텍스트 높이를 잰다.</summary>
 function MeasureText(const AText: string; AWidth, AFontSize: Integer; ABold: Boolean; APPI: Integer): Integer;
 begin
   if AText = '' then
@@ -557,7 +557,7 @@ begin
 
   var LD2D := TD2DCanvas.Create;
   try
-    { 주의: <b>그리는 라벨과 같은 배율로 잰다</b>(TSCLabel.AdjustBounds 도 CurrentPPI 를 준다).
+    { 주의: <b>그리는 라벨과 같은 배율로 잰다</b>(TLabel.AdjustBounds 도 CurrentPPI 를 준다).
       캔버스 기본값(주 모니터 배율)으로 재면 창이 더 높은 배율의 모니터에 뜰 때 적게
       재어, 두 줄 본문이 한 줄 높이에 눌려 위아래가 잘린다. }
     if APPI > 0 then
@@ -568,7 +568,7 @@ begin
     LD2D.SetFont(SLang('system.font'), AFontSize, ABold);
 
     { 주의: <b>DrawTextRect 의 패딩은 좌우 <u>양쪽</u>에 먹는다</b>(SCLabels.pas 의
-      CLabelTextPad 주석·TSCLabel.AutoSizePadWidth 참조 — 거기서도 `2 * LPad + 2` 로 센다).
+      CLabelTextPad 주석·TLabel.AutoSizePadWidth 참조 — 거기서도 `2 * LPad + 2` 로 센다).
       한쪽분만 빼면 <b>잴 때는 한 줄에 들어가는데 그릴 때는 두 줄로
       감기는</b> 폭 구간이 생기고, 라벨은 한 줄분 높이만 받아 세로 가운데 정렬로 그리므로
       글자가 위아래로 <b>동시에</b> 잘린다. }
@@ -1083,7 +1083,7 @@ begin
     (푸터 노트가 맨 아래, 그 위가 버튼 밴드.) }
   if FFooterText <> '' then
   begin
-    FPanelNote := TSCPanel.Create(Self);
+    FPanelNote := TPanel.Create(Self);
     FPanelNote.Parent := LContent;
     FPanelNote.Top := 10000;
     FPanelNote.Align := alBottom;
@@ -1107,7 +1107,7 @@ begin
         end;
       end);
 
-    FLblFooter := TSCLabel.Create(Self);
+    FLblFooter := TLabel.Create(Self);
     FLblFooter.Parent := FPanelNote;
     FLblFooter.WordWrap := True;
     FLblFooter.AutoSize := False;
@@ -1116,7 +1116,7 @@ begin
     FLblFooter.Caption := FFooterText;
   end;
 
-  FPanelBand := TSCPanel.Create(Self);
+  FPanelBand := TPanel.Create(Self);
   FPanelBand.Parent := LContent;
   FPanelBand.Top := 9000;
   FPanelBand.Align := alBottom;
@@ -1129,7 +1129,7 @@ begin
   begin
     FRemainMs := FTimeout;
 
-    FLblCountdown := TSCLabel.Create(Self);
+    FLblCountdown := TLabel.Create(Self);
     FLblCountdown.Parent := FPanelBand;
     FLblCountdown.AutoSize := False;
     FLblCountdown.Font.Name := SLang('system.font');
@@ -1137,7 +1137,7 @@ begin
     FLblCountdown.Caption := CountdownText;
   end;
 
-  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody := TPanel.Create(Self);
   FPanelBody.Parent := LContent;
   FPanelBody.Align := alClient;
   FPanelBody.OnPaint := SCEvent(FPanelBody,
@@ -1163,7 +1163,7 @@ begin
     var LStyle := ResolvedPartStyle('taskdialog.instruction');
     SCResolveColor(LStyle.Fg, LColor, LColor);
 
-    FLblInstruction := TSCLabel.Create(Self);
+    FLblInstruction := TLabel.Create(Self);
     FLblInstruction.Parent := FPanelBody;
     FLblInstruction.WordWrap := True;
     FLblInstruction.AutoSize := False;
@@ -1175,7 +1175,7 @@ begin
 
   if FContent <> '' then
   begin
-    FLblContent := TSCLabel.Create(Self);
+    FLblContent := TLabel.Create(Self);
     FLblContent.Parent := FPanelBody;
     FLblContent.WordWrap := True;
     FLblContent.AutoSize := False;
@@ -1199,7 +1199,7 @@ begin
   SetLength(FRadios, FRadioButtons.Count);
   for var I := 0 to FRadioButtons.Count - 1 do
   begin
-    var LRadio := TSCRadioButton.Create(Self);
+    var LRadio := TRadioButton.Create(Self);
     LRadio.Parent := FPanelBody;
     LRadio.Caption := FRadioButtons[I];
     LRadio.Tag := I;
@@ -1210,12 +1210,12 @@ begin
 
   if FExpandedText <> '' then
   begin
-    FBtnExpander := TSCButton.Create(Self);
+    FBtnExpander := TButton.Create(Self);
     FBtnExpander.Parent := FPanelBody;
     FBtnExpander.Variant := bvSubtle;
     FBtnExpander.OnClick := DoExpanderClick;
 
-    FLblExpanded := TSCLabel.Create(Self);
+    FLblExpanded := TLabel.Create(Self);
     FLblExpanded.Parent := FPanelBody;
     FLblExpanded.WordWrap := True;
     FLblExpanded.AutoSize := False;
@@ -1227,7 +1227,7 @@ begin
 
   if FVerificationText <> '' then
   begin
-    FChkVerify := TSCCheckBox.Create(Self);
+    FChkVerify := TCheckBox.Create(Self);
     FChkVerify.Parent := FPanelBand;
     FChkVerify.Caption := FVerificationText;
     FChkVerify.Checked := FVerificationChecked;
@@ -1239,9 +1239,9 @@ end;
 
 procedure TTaskDialog.BuildButtons;
 
-  function MakeButton(const ACaption: string; AResult: Integer; ADefault: Boolean): TSCButton;
+  function MakeButton(const ACaption: string; AResult: Integer; ADefault: Boolean): TButton;
   begin
-    Result := TSCButton.Create(Self);
+    Result := TButton.Create(Self);
     Result.Parent := FPanelBand;   // Parent 를 가장 먼저(핸들 확보)
     Result.Caption := ACaption;
     Result.ModalResult := AResult;
@@ -1385,7 +1385,7 @@ begin
 
   { 주의: 밴드의 실제 폭에서 잰다 — 폼의 ClientWidth 가 아니다(콘텐츠 패딩만큼 다르다).
     그리고 Anchors 는 쓰지 않는다: 핸들이 없는 동안 Anchors 를 걸면 앵커 기준 폭이
-    TSCPanel 기본값(185)으로 잡혀, 창을 띄우는 순간 버튼이 그 차이만큼 오른쪽으로
+    TPanel 기본값(185)으로 잡혀, 창을 띄우는 순간 버튼이 그 차이만큼 오른쪽으로
     밀려 밴드 밖으로 사라졌다. 크기가 바뀌면 Resize 가 이 함수를 다시 부른다. }
   var LRight := FPanelBand.ClientWidth - Sc(CBAND_PAD);
 
@@ -1426,7 +1426,7 @@ end;
 
 procedure TTaskDialog.DoButtonClick(ASender: TObject);
 begin
-  ModalResult := TSCButton(ASender).Tag;
+  ModalResult := TButton(ASender).Tag;
 end;
 
 procedure TTaskDialog.DoExpanderClick(ASender: TObject);
@@ -1444,7 +1444,7 @@ end;
 
 procedure TTaskDialog.DoRadioClick(ASender: TObject);
 begin
-  FRadioIndex := TSCRadioButton(ASender).Tag;
+  FRadioIndex := TRadioButton(ASender).Tag;
 end;
 
 procedure TTaskDialog.DoVerifyClick(ASender: TObject);

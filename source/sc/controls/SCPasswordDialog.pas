@@ -35,16 +35,16 @@ type
   /// </summary>
   TPasswordDialog = class(TDialog)
   private
-    FBtnCancel: TSCButton;
-    FBtnOK: TSCButton;
+    FBtnCancel: TButton;
+    FBtnOK: TButton;
     FEdtConfirm: TPasswordEdit;
     FEdtNewConfirm: TPasswordEdit;
     FEdtNewPassword: TPasswordEdit;
     FEdtPassword: TPasswordEdit;
-    FLblDesc: TSCLabel;
+    FLblDesc: TLabel;
     FMode: TPasswordMode;
     FPassword: string;
-    FPanelBottom: TSCPanel;
+    FPanelBottom: TPanel;
     FNewPassword: string;
 
     procedure DoOK(Sender: TObject);
@@ -121,7 +121,7 @@ end;
 procedure TPasswordDialog.CreateControls;
 var
   LY: Integer;
-  LLabel: TSCLabel;
+  LLabel: TLabel;
   LTabIdx: Integer;
 begin
   LTabIdx := 0;
@@ -132,7 +132,7 @@ begin
   LY := Sc(MARGIN);
 
   // Description label
-  FLblDesc := TSCLabel.Create(Self);
+  FLblDesc := TLabel.Create(Self);
   FLblDesc.Parent := Self;
   FLblDesc.Left := Sc(MARGIN);
   FLblDesc.Top := LY;
@@ -149,7 +149,7 @@ begin
   Inc(LY, Sc(36));
 
   // Password field (always shown)
-  LLabel := TSCLabel.Create(Self);
+  LLabel := TLabel.Create(Self);
   LLabel.Parent := Self;
   LLabel.Left := Sc(MARGIN);
   LLabel.Top := LY;
@@ -175,7 +175,7 @@ begin
   // Confirm field (pmCreate only)
   if FMode = pmCreate then
   begin
-    LLabel := TSCLabel.Create(Self);
+    LLabel := TLabel.Create(Self);
     LLabel.Parent := Self;
     LLabel.Left := Sc(MARGIN);
     LLabel.Top := LY;
@@ -199,7 +199,7 @@ begin
   // New password + confirm (pmChange only)
   if FMode = pmChange then
   begin
-    LLabel := TSCLabel.Create(Self);
+    LLabel := TLabel.Create(Self);
     LLabel.Parent := Self;
     LLabel.Left := Sc(MARGIN);
     LLabel.Top := LY;
@@ -219,7 +219,7 @@ begin
 
     Inc(LY, Sc(CONTROL_HEIGHT + ROW_GAP));
 
-    LLabel := TSCLabel.Create(Self);
+    LLabel := TLabel.Create(Self);
     LLabel.Parent := Self;
     LLabel.Left := Sc(MARGIN);
     LLabel.Top := LY;
@@ -243,7 +243,7 @@ begin
   Inc(LY, Sc(ROW_GAP));
 
   // Bottom panel with buttons
-  FPanelBottom := TSCPanel.Create(Self);
+  FPanelBottom := TPanel.Create(Self);
   FPanelBottom.Parent := Self;
   FPanelBottom.Align := alNone;
   FPanelBottom.Left := 0;
@@ -252,7 +252,7 @@ begin
   FPanelBottom.Height := Sc(44);
   FPanelBottom.BorderEdges := [beTop];
 
-  FBtnOK := TSCButton.Create(Self);
+  FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := FPanelBottom;
   FBtnOK.Caption := SLangDef('common.ok', '확인');
   FBtnOK.Width := Sc(80);
@@ -264,7 +264,7 @@ begin
   Inc(LTabIdx);
   FBtnOK.OnClick := DoOK;
 
-  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := FPanelBottom;
   FBtnCancel.Caption := SLangDef('common.cancel', '취소');
   FBtnCancel.Width := Sc(80);

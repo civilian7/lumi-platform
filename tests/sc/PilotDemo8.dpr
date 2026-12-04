@@ -20,11 +20,11 @@ type
     Tree: TTreeView;
     List: TListBox;
     Combo: TComboBox;
-    Group: TSCGroupBox;
-    Check: TSCCheckBox;
-    Radio: TSCRadioButton;
+    Group: TGroupBox;
+    Check: TCheckBox;
+    Radio: TRadioButton;
     Pages: TPageControl;
-    Grid: TSCGrid;
+    Grid: TGrid;
     Progress: TProgressBar;
     Memo: TMemo;
     Spin: TSpinEdit;
@@ -61,7 +61,7 @@ begin
   Pages.AddTab('설정');
   Pages.ActivePage := DataPage;
 
-  Grid := TSCGrid.Create(Self);
+  Grid := TGrid.Create(Self);
   Grid.Parent := DataPage;
   Grid.Align := alClient;
   Grid.Columns.AddColumn('번호', 60);
@@ -82,18 +82,18 @@ begin
   List.Items.Add('Warning: 쓰이지 않는 변수');
   List.Items.Add('Hint: 인라인 가능');
 
-  Group := TSCGroupBox.Create(Self);
+  Group := TGroupBox.Create(Self);
   Group.Parent := Self;
   Group.SetBounds(480, 320, 220, 150);
   Group.Caption := '빌드';
 
-  Check := TSCCheckBox.Create(Self);
+  Check := TCheckBox.Create(Self);
   Check.Parent := Group;
   Check.SetBounds(12, 30, 180, 24);
   Check.Caption := '디버그 정보';
   Check.Checked := True;
 
-  Radio := TSCRadioButton.Create(Self);
+  Radio := TRadioButton.Create(Self);
   Radio.Parent := Group;
   Radio.SetBounds(12, 60, 180, 24);
   Radio.Caption := 'Win64';

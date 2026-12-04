@@ -27,6 +27,9 @@ BASE_ROOTS = ['SCLabels', 'SCPanel']
 CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
                  'SCPageControl', 'SCTreeView', 'SCSpinEdit', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
                  'SCDateTimePicker', 'SCImageBox', 'SCGrid']
+# not SC's but above it: the platform in one name (source\data\Lumi.pas, `uses Lumi`), which passes the standard
+# controls on - in controls, which then requires data (Lumi passes Data.Window on too)
+EXTRA = {'controls': (['Lumi'], ['data'])}
 HEAD = {
     'sc': """{ The SC components' base and their VCL compatibility layer (source\\vclcompat): what the simplest controls
   (label, panel) need. With controls, what an application links; sceditor and scextra are the IDE's. The units
@@ -121,6 +124,9 @@ def main():
     missing = sorted(u for u in spelling if u not in ppus)
     if missing:
         sys.exit('no ppu in %s for %s (build-studio.ps1 -Packages first)' % (LIB, ', '.join(missing)))
+    extras = {u.lower() for names, _ in EXTRA.values() for u in names}
+    for unit in extras:
+        spelling.pop(unit, None)
     units = sorted(spelling)
     with ThreadPoolExecutor(16) as pool:
         graph = {u: [d for d in deps if d in spelling and d != u] for u, deps in zip(units, pool.map(
@@ -174,8 +180,9 @@ def main():
 
     if options.write:
         for package in PACKAGES:
-            requires = ['rtlwin', 'rtl', 'ui'] + (['dbrtl'] if package == 'sc' else []) + plan[package]
-            members = sorted((spelling[u] for u in layout[package]), key=str.lower)
+            extra_units, extra_requires = EXTRA.get(package, ([], []))
+            requires = ['rtlwin', 'rtl', 'ui'] + (['dbrtl'] if package == 'sc' else []) + extra_requires + plan[package]
+            members = sorted([spelling[u] for u in layout[package]] + extra_units, key=str.lower)
             text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
                 package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))
             with open(os.path.join(SOURCE, 'sc', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:

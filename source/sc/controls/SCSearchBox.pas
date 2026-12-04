@@ -59,7 +59,7 @@ type
     FBackColor: TColor;            // clNone=테마색
     FIconAtRight: Boolean;
     FDebounceTimer: TTimer;
-    FEdit: TSCEdit;
+    FEdit: TEdit;
     FEditing: Boolean;
     FEscClears: Boolean;
     FExpandWidth: Integer;
@@ -435,7 +435,7 @@ end;
 
 procedure TSearchBox.DoTextChanged(const AText: string);
 begin
-  { 주의: 내부 TSCEdit 가 아니라 <b>이 컨트롤</b>이 UIA 값을 보고하므로 여기서 알린다.
+  { 주의: 내부 TEdit 가 아니라 <b>이 컨트롤</b>이 UIA 값을 보고하므로 여기서 알린다.
     SetText 는 프로그램 설정 경로라 타이핑을 놓친다.
     주의: 디바운스 뒤에 불리는 것이 오히려 알맞다 — 글자마다 보내면 시끄럽다. }
   NotifyUIAProperty(UIA_ValueValuePropertyId, FUIAValueLast, AText);
@@ -481,9 +481,9 @@ begin
   { 팔레트에서 끌지 않고 눌러 놓으면 생성자의 크기가 그대로 쓰인다 — 폭이 0 이면 폼에서 보이지 않는다. }
   Width := 200;
 
-  FEdit := TSCEdit.Create(Self);
+  FEdit := TEdit.Create(Self);
   FEdit.Parent := Self;
-  // TSCEdit 의 Standalone 모드 OFF — Standalone=True 시 자체 외곽선을 그리며
+  // TEdit 의 Standalone 모드 OFF — Standalone=True 시 자체 외곽선을 그리며
   // 포커스 시 강조색 테두리(파란색)가 표시됨. SCSearchBox 가 자체 둥근 외곽선
   // 책임지므로 내부 FEdit 는 테두리 없이. (D2D 컨트롤은 BorderStyle/Ctl3D 무의미)
   FEdit.Standalone := False;
@@ -1034,7 +1034,7 @@ begin
   var LEditTop := (Height - LEditH) div 2;
   FEdit.SetBounds(LEditLeft, LEditTop, LEditRight - LEditLeft, LEditH);
 
-  { D2D TSCEdit 는 자체 레이아웃 — 편집 영역 재계산만 요청 }
+  { D2D TEdit 는 자체 레이아웃 — 편집 영역 재계산만 요청 }
   FEdit.UpdateEditRect;
 end;
 

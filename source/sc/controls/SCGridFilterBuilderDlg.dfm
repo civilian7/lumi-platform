@@ -16,13 +16,13 @@
     Height = 220
     TabOrder = 0
   end
-  object pnlButtons: TSCPanel
+  object pnlButtons: TPanel
     Left = 12
     Top = 240
     Width = 496
     Height = 36
     TabOrder = 1
-    object btnAddCond: TSCButton
+    object btnAddCond: TButton
       Left = 0
       Top = 4
       Width = 100
@@ -30,7 +30,7 @@
       Caption = #51312#44148' '#52628#44032
       TabOrder = 0
     end
-    object btnAddGroup: TSCButton
+    object btnAddGroup: TButton
       Left = 108
       Top = 4
       Width = 100
@@ -38,7 +38,7 @@
       Caption = #44536#47353' '#52628#44032
       TabOrder = 1
     end
-    object btnDelete: TSCButton
+    object btnDelete: TButton
       Left = 216
       Top = 4
       Width = 80
@@ -46,7 +46,7 @@
       Caption = #49325#51228
       TabOrder = 2
     end
-    object btnToggleGroup: TSCButton
+    object btnToggleGroup: TButton
       Left = 304
       Top = 4
       Width = 150
@@ -55,27 +55,27 @@
       TabOrder = 3
     end
   end
-  object pnlEdit: TSCPanel
+  object pnlEdit: TPanel
     Left = 12
     Top = 284
     Width = 496
     Height = 110
     TabOrder = 2
-    object lblColumnCaption: TSCLabel
+    object lblColumnCaption: TLabel
       Left = 0
       Top = 4
       Width = 100
       Height = 16
       Caption = #50676
     end
-    object lblOpCaption: TSCLabel
+    object lblOpCaption: TLabel
       Left = 246
       Top = 4
       Width = 100
       Height = 16
       Caption = #50672#49328#51088
     end
-    object lblTilde: TSCLabel
+    object lblTilde: TLabel
       Left = 238
       Top = 66
       Width = 16
@@ -96,7 +96,7 @@
       Height = 26
       TabOrder = 1
     end
-    object edtValue1: TSCEdit
+    object edtValue1: TEdit
       Left = 0
       Top = 62
       Width = 230
@@ -104,7 +104,7 @@
       Placeholder = #44050
       TabOrder = 2
     end
-    object edtValue2: TSCEdit
+    object edtValue2: TEdit
       Left = 262
       Top = 62
       Width = 184

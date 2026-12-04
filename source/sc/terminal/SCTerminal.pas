@@ -2534,11 +2534,11 @@ const
   C_CLOSE_W = 24;
   C_MARGIN = 4;
 var
-  LPanel: TSCPanel;
-  LEdit: TSCEdit;
-  LNextBtn: TSCButton;
-  LPrevBtn: TSCButton;
-  LCloseBtn: TSCButton;
+  LPanel: TPanel;
+  LEdit: TEdit;
+  LNextBtn: TButton;
+  LPrevBtn: TButton;
+  LCloseBtn: TButton;
   LX: Integer;
 begin
   if FSearchBar <> nil then
@@ -2554,7 +2554,7 @@ begin
   var LMargin := MulDiv(C_MARGIN, CurrentPPI, 96);
   var LCtlH := MulDiv(22, CurrentPPI, 96);
 
-  LPanel := TSCPanel.Create(Self);
+  LPanel := TPanel.Create(Self);
   LPanel.Parent := Self;
   LPanel.Align := alTop;
   LPanel.Height := LBarH;
@@ -2563,14 +2563,14 @@ begin
   FSearchBar := LPanel;
 
   LX := LMargin;
-  LCloseBtn := TSCButton.Create(LPanel);
+  LCloseBtn := TButton.Create(LPanel);
   LCloseBtn.Parent := LPanel;
   LCloseBtn.SetBounds(LX, (LBarH - LCtlH) div 2, LCloseW, LCtlH);
   LCloseBtn.Caption := 'X';
   LCloseBtn.OnClick := DoSearchCloseClick;
   Inc(LX, LCloseW + LMargin);
 
-  LEdit := TSCEdit.Create(LPanel);
+  LEdit := TEdit.Create(LPanel);
   LEdit.Parent := LPanel;
   LEdit.SetBounds(LX, (LBarH - LCtlH) div 2,
     LPanel.Width - LX - (LBtnW + LMargin) * 2 - LMargin, LCtlH);
@@ -2580,7 +2580,7 @@ begin
   LEdit.OnKeyDown := DoSearchEditKeyDown;
   FSearchEdit := LEdit;
 
-  LPrevBtn := TSCButton.Create(LPanel);
+  LPrevBtn := TButton.Create(LPanel);
   LPrevBtn.Parent := LPanel;
   LPrevBtn.SetBounds(LPanel.Width - (LBtnW + LMargin) * 2,
     (LBarH - LCtlH) div 2, LBtnW, LCtlH);
@@ -2588,7 +2588,7 @@ begin
   LPrevBtn.Caption := '< Prev';
   LPrevBtn.OnClick := DoSearchPrevClick;
 
-  LNextBtn := TSCButton.Create(LPanel);
+  LNextBtn := TButton.Create(LPanel);
   LNextBtn.Parent := LPanel;
   LNextBtn.SetBounds(LPanel.Width - LBtnW - LMargin,
     (LBarH - LCtlH) div 2, LBtnW, LCtlH);
@@ -2650,7 +2650,7 @@ begin
     Exit;
   end;
 
-  FLastSearchPattern := TSCEdit(FSearchEdit).Text;
+  FLastSearchPattern := TEdit(FSearchEdit).Text;
   if FLastSearchPattern = '' then
   begin
     FSearchMatchLen := 0;

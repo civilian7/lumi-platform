@@ -310,8 +310,8 @@ var
   { 단추 하나 — 누르면 팝업을 닫고, 닫힌 <b>뒤</b>에 할 일을 한다(팝업의 모달 고리가 풀린 다음).
     주의: 닫는 손·표식을 인자로 받는다 — 중첩 루틴 안의 익명 메서드는 바깥 루틴의 지역변수를 캡처하지
       못한다(E2555). 인자를 이 루틴의 지역변수로 옮겨 캡처한다. }
-  function AddAction(AParent: TSCPanel; var AY: Integer; const AName, ACaption: string;
-    AVariant: TButtonVariant; const AProc, ACloseProc: TProc; const AAlive: ISCAliveToken): TSCButton;
+  function AddAction(AParent: TPanel; var AY: Integer; const AName, ACaption: string;
+    AVariant: TButtonVariant; const AProc, ACloseProc: TProc; const AAlive: ISCAliveToken): TButton;
   var
     LCloseProc: TProc;
     LAlive: ISCAliveToken;
@@ -320,7 +320,7 @@ var
     LProc := AProc;
     LCloseProc := ACloseProc;
     LAlive := AAlive;
-    Result := AParent.AddControl<TSCButton>(AName, ACaption, CARD_PAD, AY, CARD_W - CARD_PAD * 2, ACTION_H);
+    Result := AParent.AddControl<TButton>(AName, ACaption, CARD_PAD, AY, CARD_W - CARD_PAD * 2, ACTION_H);
     Result.Variant := AVariant;
     Result.OnClick := SCEvent(Result,
       procedure(ASender: TObject)
@@ -341,7 +341,7 @@ begin
   LLive := FLive;
   LManageUrl := FManageUrl;
 
-  var LCard := TSCPanel.Create(nil);
+  var LCard := TPanel.Create(nil);
   LCard.Border.Visible := True;
   LCard.Width := CARD_W;
 
@@ -354,7 +354,7 @@ begin
   LAvatar.Setup(AvatarInitial(LName), SRes(@SLoginCaptionAccountKeyFormat, [LName]));
   Inc(LY, AVATAR_SIZE + 8);
 
-  var LLblName := LCard.AddControl<TSCLabel>('lblName', LName, CARD_PAD, LY, CARD_W - CARD_PAD * 2, NAME_H);
+  var LLblName := LCard.AddControl<TLabel>('lblName', LName, CARD_PAD, LY, CARD_W - CARD_PAD * 2, NAME_H);
   LLblName.AutoSize := False;
   LLblName.Alignment := taCenter;
   LLblName.Font.Style := [fsBold];
@@ -363,7 +363,7 @@ begin
 
   if FUser.Email <> '' then
   begin
-    var LLblMail := LCard.AddControl<TSCLabel>('lblEmail', FUser.Email, CARD_PAD, LY,
+    var LLblMail := LCard.AddControl<TLabel>('lblEmail', FUser.Email, CARD_PAD, LY,
       CARD_W - CARD_PAD * 2, LINE_H);
     LLblMail.AutoSize := False;
     LLblMail.Alignment := taCenter;

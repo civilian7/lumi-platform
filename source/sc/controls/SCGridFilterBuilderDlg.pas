@@ -33,17 +33,17 @@ type
   /// <summary>필터 트리 편집 다이얼로그. <see cref="SCEditFilterTree"/> 로만 쓴다.</summary>
   TFilterBuilderForm = class(TDialog)
     tree: TTreeList;
-    pnlEdit: TSCPanel;
+    pnlEdit: TPanel;
     cmbColumn: TComboBox;
     cmbOp: TComboBox;
-    edtValue1: TSCEdit;
-    edtValue2: TSCEdit;
-    lblTilde: TSCLabel;
-    pnlButtons: TSCPanel;
-    btnAddCond: TSCButton;
-    btnAddGroup: TSCButton;
-    btnDelete: TSCButton;
-    btnToggleGroup: TSCButton;
+    edtValue1: TEdit;
+    edtValue2: TEdit;
+    lblTilde: TLabel;
+    pnlButtons: TPanel;
+    btnAddCond: TButton;
+    btnAddGroup: TButton;
+    btnDelete: TButton;
+    btnToggleGroup: TButton;
   private
     { 주의: 편집 패널이 <b>지금 싣고 있는</b> 모델 노드. tree.Row 를 그때그때 다시 조회하면
       접기/펴기로 가시 행이 바뀐 순간 같은 Row 가 다른 노드를 가리켜 편집이 엉뚱한 조건에

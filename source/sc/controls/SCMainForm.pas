@@ -117,9 +117,9 @@ type
     procedure PlaceMenuBarBelowCaption;
   protected
     FMenuBar: TMenuBar;
-    FRightSidebarContainer: TSCPanel;
+    FRightSidebarContainer: TPanel;
     FSettingsButton: TCaptionButtonItem;
-    FSidebarContainer: TSCPanel;
+    FSidebarContainer: TPanel;
     FStatusBar: TStatusBar;
     FToolBar: TToolBar;
 
@@ -151,9 +151,9 @@ type
     ///   스스로 정한다 — 여기서 부호를 다루지 않는다.
     /// </remarks>
     function CreateSidebarContainer(AAlign: TAlign; const AWidthKey, AVisibleKey: string;
-      ADefaultWidth: Integer; ADefaultVisible: Boolean): TSCPanel;
+      ADefaultWidth: Integer; ADefaultVisible: Boolean): TPanel;
     /// <summary>사이드바 하나의 폭·표시를 설정에 적는다(<see cref="DoClose"/> 가 부른다).</summary>
-    procedure SaveSidebarState(APanel: TSCPanel; const AWidthKey, AVisibleKey: string);
+    procedure SaveSidebarState(APanel: TPanel; const AWidthKey, AVisibleKey: string);
 
     /// <summary>메뉴바를 캡션바 높이의 <b>세로 가운데</b>에 놓는다.</summary>
     /// <remarks>
@@ -318,9 +318,9 @@ type
     /// <summary>캡션바의 설정 버튼 항목. <see cref="BuildSettingsButton"/> 이 만든다.</summary>
     property SettingsButton: TCaptionButtonItem read FSettingsButton;
     /// <summary>우측 사이드바 컨테이너. <b>기본은 <c>Visible = False</c></b>(<see cref="BuildRightSidebar"/>).</summary>
-    property RightSidebarContainer: TSCPanel read FRightSidebarContainer;
+    property RightSidebarContainer: TPanel read FRightSidebarContainer;
     /// <summary>본문 왼쪽에 앱 컨트롤을 붙이는 패널이다. 워크벤치를 쓰면 <c>nil</c> 이다.</summary>
-    property SidebarContainer: TSCPanel read FSidebarContainer;
+    property SidebarContainer: TPanel read FSidebarContainer;
     /// <summary>폼 아래쪽에 상태 패널을 표시한다. <see cref="BuildStatusBar"/> 에서 패널을 채운다.</summary>
     property StatusBar: TStatusBar read FStatusBar;
     /// <summary>캡션바 아래에 도구 버튼을 표시한다. <see cref="BuildToolButtons"/> 에서 버튼을 채운다.</summary>
@@ -838,9 +838,9 @@ end;
 
 function TMainForm.CreateSidebarContainer(AAlign: TAlign;
   const AWidthKey, AVisibleKey: string; ADefaultWidth: Integer;
-  ADefaultVisible: Boolean): TSCPanel;
+  ADefaultVisible: Boolean): TPanel;
 begin
-  Result := TSCPanel.Create(Self);
+  Result := TPanel.Create(Self);
   Result.Parent := ContentPanel;
   Result.Align := AAlign;
 
@@ -886,7 +886,7 @@ begin
   LGrip.MaxSize := 500;
 end;
 
-procedure TMainForm.SaveSidebarState(APanel: TSCPanel;
+procedure TMainForm.SaveSidebarState(APanel: TPanel;
   const AWidthKey, AVisibleKey: string);
 begin
   if not Assigned(APanel) or FSkipSidebarLayout then

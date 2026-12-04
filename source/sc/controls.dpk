@@ -9,9 +9,11 @@ requires
   rtlwin,
   rtl,
   ui,
+  data,
   sc;
 
 contains
+  Lumi,
   SCActionTargets,
   SCAnimate,
   SCAsync,

@@ -73,9 +73,9 @@ type
   private
     FAuthenticate: TLoginAuthenticateFunc;
     FEdtPassword: TPasswordEdit;
-    FEdtUserId: TSCEdit;
+    FEdtUserId: TEdit;
     FFooter: TDialogFooter;
-    FLblError: TSCLabel;
+    FLblError: TLabel;
     FUser: TLoginUser;
     procedure FooterClick(AButton: TDialogButton);
     procedure ShowError(const AText: string);
@@ -159,19 +159,19 @@ begin
 
   var LY := TOP_Y;
 
-  ContentPanel.AddControl<TSCLabel>('lblUserId', SRes(@SLoginDialogUserId), COL_X, LY, COL_W, LABEL_H);
+  ContentPanel.AddControl<TLabel>('lblUserId', SRes(@SLoginDialogUserId), COL_X, LY, COL_W, LABEL_H);
   Inc(LY, LABEL_H);
-  FEdtUserId := ContentPanel.AddControl<TSCEdit>('edtUserId', '', COL_X, LY, COL_W, EDIT_H);
+  FEdtUserId := ContentPanel.AddControl<TEdit>('edtUserId', '', COL_X, LY, COL_W, EDIT_H);
   FEdtUserId.TabOrder := 0;
   Inc(LY, EDIT_H + FIELD_GAP);
 
-  ContentPanel.AddControl<TSCLabel>('lblPassword', SRes(@SLoginDialogPassword), COL_X, LY, COL_W, LABEL_H);
+  ContentPanel.AddControl<TLabel>('lblPassword', SRes(@SLoginDialogPassword), COL_X, LY, COL_W, LABEL_H);
   Inc(LY, LABEL_H);
   FEdtPassword := ContentPanel.AddControl<TPasswordEdit>('edtPassword', '', COL_X, LY, COL_W, EDIT_H);
   FEdtPassword.TabOrder := 1;
   Inc(LY, EDIT_H + 4);
 
-  FLblError := ContentPanel.AddControl<TSCLabel>('lblError', '', COL_X, LY, COL_W, ERROR_H);
+  FLblError := ContentPanel.AddControl<TLabel>('lblError', '', COL_X, LY, COL_W, ERROR_H);
   FLblError.AutoSize := False;
   FLblError.TextColor := Theme('status.danger');
   FLblError.SetBounds(FLblError.Left, FLblError.Top, Sc(COL_W), Sc(ERROR_H));

@@ -43,12 +43,12 @@ type
   TKeymapEditorDialog = class(TDialog)
   private
     FList: TListView;
-    FSearch: TSCEdit;
+    FSearch: TEdit;
     FCapture: TKeyCaptureEdit;
-    FLblConflict: TSCLabel;
-    FBtnClear: TSCButton;
-    FBtnResetAll: TSCButton;
-    FBtnClose: TSCButton;
+    FLblConflict: TLabel;
+    FBtnClear: TButton;
+    FBtnResetAll: TButton;
+    FBtnClose: TButton;
     FManager: TCommandManager;
 
     { 목록 줄 → 명령 이름. 표시 순서와 1:1 이라 인덱스로 되짚는다. }
@@ -149,7 +149,7 @@ end;
 
 procedure TKeymapEditorDialog.CreateControls;
 begin
-  FSearch := TSCEdit.Create(Self);
+  FSearch := TEdit.Create(Self);
   FSearch.Parent := Self;          // Parent 먼저 — 핸들이 필요한 설정이 뒤따른다
   FSearch.SetBounds(Sc(MARGIN), Sc(MARGIN), Sc(DLG_W) - Sc(MARGIN) * 2, Sc(26));
   FSearch.Anchors := [akLeft, akTop, akRight];
@@ -181,21 +181,21 @@ begin
   FCapture.PromptText := SRes(@SKeymapCapturePrompt);
   FCapture.OnChange := DoCaptureChange;
 
-  FLblConflict := TSCLabel.Create(Self);
+  FLblConflict := TLabel.Create(Self);
   FLblConflict.Parent := Self;
   FLblConflict.SetBounds(Sc(MARGIN) + Sc(210), LBottom + Sc(4), Sc(DLG_W) - Sc(MARGIN) * 2 - Sc(210), Sc(20));
   FLblConflict.Anchors := [akLeft, akBottom, akRight];
   FLblConflict.Font.Color := Theme('status.danger');
   FLblConflict.Caption := '';
 
-  FBtnClear := TSCButton.Create(Self);
+  FBtnClear := TButton.Create(Self);
   FBtnClear.Parent := Self;
   FBtnClear.Caption := SRes(@SKeymapClear);
   FBtnClear.SetBounds(Sc(MARGIN), LBottom + Sc(34), FBtnClear.PreferredWidth, Sc(28));
   FBtnClear.Anchors := [akLeft, akBottom];
   FBtnClear.OnClick := DoClear;
 
-  FBtnResetAll := TSCButton.Create(Self);
+  FBtnResetAll := TButton.Create(Self);
   FBtnResetAll.Parent := Self;
   FBtnResetAll.Caption := SRes(@SKeymapResetAll);
   FBtnResetAll.SetBounds(FBtnClear.Left + FBtnClear.Width + Sc(8), LBottom + Sc(34),
@@ -203,7 +203,7 @@ begin
   FBtnResetAll.Anchors := [akLeft, akBottom];
   FBtnResetAll.OnClick := DoResetAll;
 
-  FBtnClose := TSCButton.Create(Self);
+  FBtnClose := TButton.Create(Self);
   FBtnClose.Parent := Self;
   FBtnClose.Caption := SRes(@SKeymapClose);
   FBtnClose.SetBounds(Sc(DLG_W) - Sc(MARGIN) - Sc(90), LBottom + Sc(34), Sc(90), Sc(28));

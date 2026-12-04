@@ -481,7 +481,7 @@ begin
   if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) or (Ord(Ch) > 127) then
   begin
     Token.Kind := tkName;
-    { a path or a qualified type: Margins.Left, UI.Grids.TGrid }
+    { a path or a qualified type: Margins.Left, SCGrid.TGrid }
     while (Position <= Length(Source)) and (CharInSet(Source[Position], ['A'..'Z', 'a'..'z', '0'..'9', '_']) or
       (Ord(Source[Position]) > 127) or ((Source[Position] = '.') and (Position < Length(Source)) and
       CharInSet(Source[Position + 1], ['A'..'Z', 'a'..'z', '_']))) do
@@ -1734,6 +1734,10 @@ begin
         end;
         if SameText(Name, 'TabOrder') and (AExpectedTabOrder >= 0) and (Info^.PropType^.Kind in [tkInteger, tkInt64]) and
           (GetOrdProp(AInstance, Info) = AExpectedTabOrder) then
+          Continue;
+        { the property's stored specifier, as Delphi's writer asks it (SC's Font: not written while it is the
+          default one) }
+        if not IsStoredProp(AInstance, Info) then
           Continue;
         case Info^.PropType^.Kind of
           tkClass:

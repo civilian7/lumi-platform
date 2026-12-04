@@ -20,7 +20,7 @@ type
     ShellForm: Vcl.Forms.TForm;
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
       branch in the status bar; nothing when the project is not in a repository }
-    GitPanel: TSCPanel;
+    GitPanel: TPanel;
     GitList: TListBox;
     { Git History: the commits (of the repository, or of a file), each "hash date author subject" }
     GitHistoryList: TListBox;

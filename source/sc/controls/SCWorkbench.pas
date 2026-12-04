@@ -195,13 +195,13 @@ type
     TWorkbenchAreaIds = array[TWorkbenchArea] of TArray<string>;
     TWorkbenchAreaRects = array[TWorkbenchArea] of TRect;
   private
-    FCenter: TSCPanel;
+    FCenter: TPanel;
     FCommandNames: TList<string>;
     FCommands: TCommandManager;
     /// <summary>디자이너 미리보기에서 영역마다 앞에 보이는 판. nil 이면 그 영역의 첫 판.</summary>
     FDesignActive: array[TWorkbenchArea] of TWorkbenchPanel;
     FDesignLayouting: Boolean;
-    FDocumentArea: TSCPanel;
+    FDocumentArea: TPanel;
     /// <summary>「모든 패널 숨기기」 중인가 — 숨기기 전 영역 보임은 <see cref="FHiddenAreas"/> 에 있다.</summary>
     FHiddenAll: Boolean;
     FHiddenAreas: array[TWorkbenchArea] of Boolean;
@@ -452,7 +452,7 @@ type
     /// <remarks>숨긴 동안 판 하나를 보이면(<see cref="ShowPanel"/>) 먼저 배치를 되돌린다. 저장본에는 감추기 전 보임이 남는다.</remarks>
     property HiddenAll: Boolean read FHiddenAll write SetHiddenAll;
     /// <summary>가운데 문서 영역. 앱은 편집기·문서 탭을 여기에 얹는다.</summary>
-    property DocumentArea: TSCPanel read FDocumentArea;
+    property DocumentArea: TPanel read FDocumentArea;
     /// <summary>등록된 판 수.</summary>
     property PanelCount: Integer read GetPanelCount;
     /// <summary>등록된 판(등록 순서).</summary>
@@ -794,10 +794,10 @@ begin
   FHosts[waRight] := AddControl<TDockHost>('hostRight', '', alRight);
   SetupHost(FHosts[waRight], deRight, waRight);
 
-  FCenter := AddControl<TSCPanel>('pnlCenter', '', alClient);
+  FCenter := AddControl<TPanel>('pnlCenter', '', alClient);
   FHosts[waBottom] := FCenter.AddControl<TDockHost>('hostBottom', '', alBottom);
   SetupHost(FHosts[waBottom], deBottom, waBottom);
-  FDocumentArea := FCenter.AddControl<TSCPanel>('pnlDocument', '', alClient);
+  FDocumentArea := FCenter.AddControl<TPanel>('pnlDocument', '', alClient);
 
   // 디자이너에서는 미리보기가 판 사이의 남은 자리에 가운데 기둥을 놓는다(LayoutDesignPreview).
   if csDesigning in ComponentState then

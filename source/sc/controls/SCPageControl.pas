@@ -286,7 +286,7 @@ type
     /// <remarks>주의: 기본 구현(<c>Color</c>)은 스타일이 <c>Bg</c> 를 지정하지 <b>않을 때만</b>
     ///   맞다. 지정하면 시트는 그 색을 칠하는데 자식은 <c>Color</c> 를 듣고 모서리를 메워
     ///   <b>라운드가 각져 보인다</b> — 값은 같으므로 실측으로 잡히지 않는다
-    ///   (<see cref="TSCGroupBox"/> 와 같은 함정).</remarks>
+    ///   (<see cref="TGroupBox"/> 와 같은 함정).</remarks>
     function  PaintedBgColor: TColor; override;
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
@@ -7969,5 +7969,9 @@ begin
   inherited;
 end;
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TPageControl, TPageTabSheet]);
 
 end.

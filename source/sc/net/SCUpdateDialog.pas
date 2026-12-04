@@ -59,9 +59,9 @@ type
   /// <summary>업데이트 확인 창.</summary>
   TSCUpdateDialog = class(TDialog)
   private
-    FBtnDownload: TSCButton;
+    FBtnDownload: TButton;
     FInfo: TSCUpdateInfo;
-    FLabelStatus: TSCLabel;
+    FLabelStatus: TLabel;
     FLive: ISCAliveToken;
     FMemoNotes: TMemo;
     FSource: TSCUpdateSource;
@@ -137,7 +137,7 @@ begin
 
   var LY := Sc(MARGIN);
 
-  FLabelStatus := TSCLabel.Create(Self);
+  FLabelStatus := TLabel.Create(Self);
   FLabelStatus.Parent := ContentPanel;
   FLabelStatus.AutoSize := False;
   FLabelStatus.WordWrap := True;

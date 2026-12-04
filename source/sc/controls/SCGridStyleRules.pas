@@ -1,6 +1,6 @@
 ﻿unit SCGridStyleRules;
 
-// TSCGrid 의 조건부 서식(Conditional Formatting) 규칙 타입.
+// TGrid 의 조건부 서식(Conditional Formatting) 규칙 타입.
 // SCGrid.pas 비대화 완화를 위해 분리 — 규칙은 순수 데이터 클래스이고 그리드 타입을 참조하지
 // 않도록 결합을 완화(생성자 AOwner=TPersistent, Update 무효화 콜백=TWinControl)하여 단방향
 // 분리(SCGrid interface → 본 유닛)로 순환 참조가 없다. 규칙 평가·통계(TRuleStats/BuildRuleStats)는

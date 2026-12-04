@@ -1,6 +1,6 @@
 unit UsesUnit;
 
-{ A unit that forgets a uses entry (TEdit: UI.StdCtrls) and keeps one it does
+{ A unit that forgets a uses entry (TEdit: SCEdit) and keeps one it does
   not need (Win32.Foundation; UI.Grids is not reported: it has an
   initialization section). }
 

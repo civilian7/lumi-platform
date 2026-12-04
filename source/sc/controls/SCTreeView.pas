@@ -24,7 +24,7 @@ uses
   SCBase,
   SCButtons,
   SCDirect2D,
-  SCEdit,        { TSCEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
+  SCEdit,        { TEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
   SCGlyphs,      { TExpandGlyphKind — ExpandGlyphKind 프로퍼티 타입 }
   SCImageList,
   SCCanvas,      { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
@@ -278,7 +278,7 @@ type
     FAllowDragReorder: Boolean;     // 드래그로 노드 순서를 바꿀 수 있는지(기본 False)
     FAllowNodeEdit: Boolean;        // F2 로 노드 이름을 고칠 수 있는지(기본 False)
     FEditNode: TTreeNode;         // 이름 편집 중인 노드(비소유 참조). nil=편집 아님
-    FNodeEditor: TSCEdit;           // 이름 편집기. 처음 편집할 때 만든다(안 쓰면 만들지 않는다)
+    FNodeEditor: TEdit;           // 이름 편집기. 처음 편집할 때 만든다(안 쓰면 만들지 않는다)
     FDragNode: TTreeNode;
     FDragStartY: Integer;
     FDropTargetIndex: Integer;
@@ -2297,7 +2297,7 @@ begin
   FScrollBarOverlay := AValue;
 
   { 주의: 자리를 비워 둔 띠에서 바를 숨기면 빈 홈만 남아 어디까지 내려왔는지 보이지 않는다 —
-    자리를 차지하면 늘 보이고, 겹치면 가리킬 때만 보인다(TMemo·TSCGrid sbsAuto·편집기와 같은 짝). }
+    자리를 차지하면 늘 보이고, 겹치면 가리킬 때만 보인다(TMemo·TGrid sbsAuto·편집기와 같은 짝). }
   ScrollBarAutoHide := AValue;
 
   { 노드 영역 폭이 달라지므로 스크롤 범위까지 다시 잡는다. }
@@ -2858,13 +2858,13 @@ begin
 
   if FNodeEditor = nil then
   begin
-    FNodeEditor := TSCEdit.Create(Self);
+    FNodeEditor := TEdit.Create(Self);
     FNodeEditor.Parent := Self;          // Parent 를 가장 먼저 — 핸들이 필요한 호출이 뒤따른다
     FNodeEditor.Standalone := False;     // 테두리 없음 + 좁은 패딩(셀 안에 들어가는 모양)
     FNodeEditor.ShowClearButton := False;
     { 주의: Enter·Esc 를 편집기가 직접 받는다 — 기본([])이면 VCL 이 두 키를 폼의 CM_DIALOGKEY 로 먼저
       보내, 폼 어딘가의 컨트롤이 그것을 가져가면 NodeEditorKeyDown 에 닿지 않는다(숨은 판의
-      TSCGrid 가 Enter 를 삼키면 이름 바꾸기가 확정되지 않는다). }
+      TGrid 가 Enter 를 삼키면 이름 바꾸기가 확정되지 않는다). }
     FNodeEditor.SpecialKeys := [eskReturn, eskEscape];
     FNodeEditor.OnExit := NodeEditorExit;
     FNodeEditor.OnKeyDown := NodeEditorKeyDown;
@@ -5301,5 +5301,9 @@ begin
   end;
 end;
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TTreeView]);
 
 end.

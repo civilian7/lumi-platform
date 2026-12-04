@@ -30,7 +30,7 @@ type
     const BAR_H = 6;
     const PAD = 20;
   private
-    FBarPanel: TObject;       { TSCPanel — 확정형 fill }
+    FBarPanel: TObject;       { TPanel — 확정형 fill }
     FCancel: Integer;         { 워커가 폴링 }
     FDone: Integer;           { 워커 완료 플래그 }
     FErr: string;
@@ -38,7 +38,7 @@ type
     FRecv: Int64;
     FResult: Integer;         { Ord(TDownloadResult) }
     FStartTick: Cardinal;
-    FStatLabel: TObject;      { TSCLabel — 속도/ETA }
+    FStatLabel: TObject;      { TLabel — 속도/ETA }
     FTotal: Int64;
 
     procedure CancelClick(ASender: TObject);
@@ -85,11 +85,11 @@ uses
 class function TDownloadDialog.Execute(const ATitle, AUrl, ADestPath, AExpectedSha256: string; out AError: string): Boolean;
 var
   LDlg: TDownloadDialog;
-  LBody: TSCPanel;
-  LFileLbl: TSCLabel;
-  LStatLbl: TSCLabel;
-  LBar: TSCPanel;
-  LCancelBtn: TSCButton;
+  LBody: TPanel;
+  LFileLbl: TLabel;
+  LStatLbl: TLabel;
+  LBar: TPanel;
+  LCancelBtn: TButton;
 begin
   AError := '';
   LDlg := TDownloadDialog.CreateNew(Application);
@@ -110,12 +110,12 @@ begin
 
     LBody := LDlg.ContentPanel;
 
-    LFileLbl := TSCLabel.Create(LDlg);
+    LFileLbl := TLabel.Create(LDlg);
     LFileLbl.Parent := LBody;
     LFileLbl.SetBounds(LDlg.Sc(PAD), LDlg.Sc(PAD), LDlg.Sc(DLG_W - PAD * 2), LDlg.Sc(18));
     LFileLbl.Caption := ExtractFileName(ADestPath);
 
-    LBar := TSCPanel.Create(LDlg);
+    LBar := TPanel.Create(LDlg);
     LBar.Parent := LBody;
     LBar.SetBounds(LDlg.Sc(PAD), LDlg.Sc(PAD + 26), LDlg.Sc(DLG_W - PAD * 2), LDlg.Sc(BAR_H));
     LDlg.FBarPanel := LBar;
@@ -141,13 +141,13 @@ begin
         end;
       end);
 
-    LStatLbl := TSCLabel.Create(LDlg);
+    LStatLbl := TLabel.Create(LDlg);
     LStatLbl.Parent := LBody;
     LStatLbl.SetBounds(LDlg.Sc(PAD), LDlg.Sc(PAD + 26 + BAR_H + 8), LDlg.Sc(DLG_W - PAD * 2), LDlg.Sc(18));
     LStatLbl.Caption := '';
     LDlg.FStatLabel := LStatLbl;
 
-    LCancelBtn := TSCButton.Create(LDlg);
+    LCancelBtn := TButton.Create(LDlg);
     LCancelBtn.Parent := LBody;
     LCancelBtn.Caption := SLangDef('common.cancel', '취소');
     LCancelBtn.SetBounds(LDlg.Sc(DLG_W - PAD - 96), LDlg.Sc(DLG_H - 56), LDlg.Sc(96), LDlg.Sc(28));
@@ -240,7 +240,7 @@ begin
       [SLangDef('download.remaining', '남은'), LEtaSec div 60, LEtaSec mod 60]);
   end;
 
-  TSCLabel(FStatLabel).Caption := LMsg;
+  TLabel(FStatLabel).Caption := LMsg;
 end;
 
 procedure TDownloadDialog.WMTimer(var AMsg: TWMTimer);
@@ -253,7 +253,7 @@ begin
   end;
 
   if FBarPanel <> nil then
-    TSCPanel(FBarPanel).Invalidate;
+    TPanel(FBarPanel).Invalidate;
 
   UpdateStatLabel;
 
@@ -265,7 +265,7 @@ procedure TDownloadDialog.CancelClick(ASender: TObject);
 begin
   InterlockedExchange(FCancel, 1);
   if FStatLabel <> nil then
-    TSCLabel(FStatLabel).Caption := SLangDef('common.cancelling', '취소 중...');
+    TLabel(FStatLabel).Caption := SLangDef('common.cancelling', '취소 중...');
 end;
 
 function TDownloadDialog.CloseQuery: Boolean;
@@ -278,7 +278,7 @@ begin
     InterlockedExchange(FCancel, 1);
     if FStatLabel <> nil then
     begin
-      TSCLabel(FStatLabel).Caption := SLangDef('common.cancelling', '취소 중...');
+      TLabel(FStatLabel).Caption := SLangDef('common.cancelling', '취소 중...');
     end;
 
     Result := False;

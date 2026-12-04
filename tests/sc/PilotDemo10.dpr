@@ -9,7 +9,7 @@
                            form in the dark scheme into the file and quits }
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Forms, UI.StdCtrls, UI.Controls, Vcl.Graphics,
+  SysUtils, Classes, UI.Styles, UI.Forms, UI.StdCtrls, SCButtons, UI.Controls, Vcl.Graphics,
   SCBase, SCBevel, SCTheme, SCStyle, SCPlatformTheme;
 
 type

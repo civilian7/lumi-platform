@@ -91,7 +91,7 @@ type
     /// <summary>연결할 명령 이름. 지정하면 누를 때 그 명령이 실행된다.</summary>
     property CommandName: string read FCommandName write FCommandName;
     /// <summary>
-    ///   <c>bikPage</c> 일 때 오른쪽에 보여 줄 컨트롤. 보통 <c>TSCPanel</c> 하나에
+    ///   <c>bikPage</c> 일 때 오른쪽에 보여 줄 컨트롤. 보통 <c>TPanel</c> 하나에
     ///   내용을 담아 지정한다.
     /// </summary>
     /// <remarks>

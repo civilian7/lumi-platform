@@ -53,21 +53,21 @@ type
   /// <summary>찾기·바꾸기 대화상자.</summary>
   TSCEditorFindDialog = class(TDialog)
   private
-    FBtnCount: TSCButton;
-    FBtnNext: TSCButton;
-    FBtnPrevious: TSCButton;
-    FBtnReplace: TSCButton;
-    FBtnReplaceAll: TSCButton;
-    FChkCase: TSCCheckBox;
-    FChkSelection: TSCCheckBox;
-    FChkWholeWords: TSCCheckBox;
-    FChkWrap: TSCCheckBox;
+    FBtnCount: TButton;
+    FBtnNext: TButton;
+    FBtnPrevious: TButton;
+    FBtnReplace: TButton;
+    FBtnReplaceAll: TButton;
+    FChkCase: TCheckBox;
+    FChkSelection: TCheckBox;
+    FChkWholeWords: TCheckBox;
+    FChkWrap: TCheckBox;
     FCmbEngine: TComboBox;
     FController: TSCEditorFindController;
-    FEditFind: TSCEdit;
-    FEditReplace: TSCEdit;
-    FLblReplace: TSCLabel;
-    FLblStatus: TSCLabel;
+    FEditFind: TEdit;
+    FEditReplace: TEdit;
+    FLblReplace: TLabel;
+    FLblStatus: TLabel;
     FMode: TSCFindDialogMode;
     FOwnsController: Boolean;
     procedure CountClick(ASender: TObject);
@@ -205,12 +205,12 @@ begin
   var LY := 0;
 
   { ── 찾을 말 ── }
-  var LLabel := TSCLabel.Create(Self);
+  var LLabel := TLabel.Create(Self);
   LLabel.Parent := ContentPanel;
   LLabel.SetBounds(0, LY + ScaleValue(4), LLabelW, LRow);
   LLabel.Caption := SRes(@STextEditorFindDialogLabelCaption);
 
-  FEditFind := TSCEdit.Create(Self);
+  FEditFind := TEdit.Create(Self);
   FEditFind.Parent := ContentPanel;
   FEditFind.SetBounds(LLabelW, LY, LRight - LLabelW, LRow);
   FEditFind.TextHint := SRes(@STextEditorFindDialogEditFindTextHint);
@@ -218,12 +218,12 @@ begin
   Inc(LY, LRow + LGap);
 
   { ── 바꿀 말 ── }
-  FLblReplace := TSCLabel.Create(Self);
+  FLblReplace := TLabel.Create(Self);
   FLblReplace.Parent := ContentPanel;
   FLblReplace.SetBounds(0, LY + ScaleValue(4), LLabelW, LRow);
   FLblReplace.Caption := SRes(@STextEditorFindDialogLblReplaceCaption);
 
-  FEditReplace := TSCEdit.Create(Self);
+  FEditReplace := TEdit.Create(Self);
   FEditReplace.Parent := ContentPanel;
   FEditReplace.SetBounds(LLabelW, LY, LRight - LLabelW, LRow);
 
@@ -239,24 +239,24 @@ begin
   { ── 옵션 두 줄 ── }
   var LHalf := (LRight - LGap) div 2;
 
-  FChkCase := TSCCheckBox.Create(Self);
+  FChkCase := TCheckBox.Create(Self);
   FChkCase.Parent := ContentPanel;
   FChkCase.SetBounds(0, LY, LHalf, LRow);
   FChkCase.Caption := SRes(@STextEditorFindDialogChkCaseCaption);
 
-  FChkWholeWords := TSCCheckBox.Create(Self);
+  FChkWholeWords := TCheckBox.Create(Self);
   FChkWholeWords.Parent := ContentPanel;
   FChkWholeWords.SetBounds(LHalf + LGap, LY, LHalf, LRow);
   FChkWholeWords.Caption := SRes(@STextEditorFindDialogChkWholeWordsCaption);
 
   Inc(LY, LRow);
 
-  FChkWrap := TSCCheckBox.Create(Self);
+  FChkWrap := TCheckBox.Create(Self);
   FChkWrap.Parent := ContentPanel;
   FChkWrap.SetBounds(0, LY, LHalf, LRow);
   FChkWrap.Caption := SRes(@STextEditorFindDialogChkWrapCaption);
 
-  FChkSelection := TSCCheckBox.Create(Self);
+  FChkSelection := TCheckBox.Create(Self);
   FChkSelection.Parent := ContentPanel;
   FChkSelection.SetBounds(LHalf + LGap, LY, LHalf, LRow);
   FChkSelection.Caption := SRes(@STextEditorFindDialogChkSelectionCaption);
@@ -264,7 +264,7 @@ begin
   Inc(LY, LRow + LGap);
 
   { ── 찾는 방식 ── }
-  var LLabel2 := TSCLabel.Create(Self);
+  var LLabel2 := TLabel.Create(Self);
   LLabel2.Parent := ContentPanel;
   LLabel2.SetBounds(0, LY + ScaleValue(4), LLabelW, LRow);
   LLabel2.Caption := SRes(@STextEditorFindDialogLabel2Caption);
@@ -282,7 +282,7 @@ begin
   Inc(LY, LRow + LGap);
 
   { ── 상태 한 줄 ── }
-  FLblStatus := TSCLabel.Create(Self);
+  FLblStatus := TLabel.Create(Self);
   FLblStatus.Parent := ContentPanel;
   FLblStatus.SetBounds(0, LY, LRight, LRow);
   FLblStatus.AutoSize := False;

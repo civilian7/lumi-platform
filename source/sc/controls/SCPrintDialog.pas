@@ -70,24 +70,24 @@ type
   /// <summary>테마를 따르는 인쇄 대화상자.</summary>
   TPrintDialog = class(TDialog)
   private
-    FBtnProps: TSCButton;
-    FChkCollate: TSCCheckBox;
-    FChkToFile: TSCCheckBox;
+    FBtnProps: TButton;
+    FChkCollate: TCheckBox;
+    FChkToFile: TCheckBox;
     FCmbPrinter: TComboBox;
-    FEdtCopies: TSCEdit;
-    FEdtFrom: TSCEdit;
-    FEdtTo: TSCEdit;
+    FEdtCopies: TEdit;
+    FEdtFrom: TEdit;
+    FEdtTo: TEdit;
     FFooter: TDialogFooter;
-    FGrpCopies: TSCGroupBox;
-    FGrpPrinter: TSCGroupBox;
-    FGrpRange: TSCGroupBox;
-    FLblComment: TSCLabel;
-    FLblLocation: TSCLabel;
-    FLblStatus: TSCLabel;
-    FLblType: TSCLabel;
-    FRdoAll: TSCRadioButton;
-    FRdoPages: TSCRadioButton;
-    FRdoSelection: TSCRadioButton;
+    FGrpCopies: TGroupBox;
+    FGrpPrinter: TGroupBox;
+    FGrpRange: TGroupBox;
+    FLblComment: TLabel;
+    FLblLocation: TLabel;
+    FLblStatus: TLabel;
+    FLblType: TLabel;
+    FRdoAll: TRadioButton;
+    FRdoPages: TRadioButton;
+    FRdoSelection: TRadioButton;
 
     FHasSelection: Boolean;
     FMaxPage: Integer;
@@ -191,33 +191,33 @@ end;
 
 procedure TPrintDialog.BuildContent;
 var
-  LBody: TSCPanel;
+  LBody: TPanel;
 
   { 그룹 상자 안의 머리말 — '상태:' 처럼 값 왼쪽에 붙는 고정 문구. }
-  function MakeCaption(AParent: TSCGroupBox; const ACaption: string; AX, AY: Integer): TSCLabel;
+  function MakeCaption(AParent: TGroupBox; const ACaption: string; AX, AY: Integer): TLabel;
   begin
-    Result := TSCLabel.Create(AParent);
+    Result := TLabel.Create(AParent);
     Result.Parent := AParent;
     Result.Caption := ACaption;
     Result.SetBounds(Sc(AX), Sc(AY), Sc(CLBL_W), Sc(20));
   end;
 
   { 그 오른쪽에 붙는 값 — 스풀러에서 읽어 채운다. }
-  function MakeValue(AParent: TSCGroupBox; AX, AY, AW: Integer): TSCLabel;
+  function MakeValue(AParent: TGroupBox; AX, AY, AW: Integer): TLabel;
   begin
-    Result := TSCLabel.Create(AParent);
+    Result := TLabel.Create(AParent);
     Result.Parent := AParent;
     Result.Caption := '';
     Result.SetBounds(Sc(AX), Sc(AY), Sc(AW), Sc(20));
   end;
 
 begin
-  LBody := TSCPanel.Create(Self);
+  LBody := TPanel.Create(Self);
   LBody.Parent := Self;
   LBody.Align := alClient;   { 푸터가 alBottom 으로 제 영역을 빼 간다 }
 
   { ---- 프린터 묶음 ---- }
-  FGrpPrinter := TSCGroupBox.Create(LBody);
+  FGrpPrinter := TGroupBox.Create(LBody);
   FGrpPrinter.Parent := LBody;
   FGrpPrinter.Caption := SLangDef('print.group.printer', '프린터');
   FGrpPrinter.SetBounds(Sc(CPAD), Sc(CPAD), Sc(CDLG_W - CPAD * 2), Sc(CGRP_PRN_H));
@@ -231,7 +231,7 @@ begin
 
   { 속성 버튼은 오른쪽 끝에 붙이고, 콤보는 그 앞까지 늘린다. }
   var LPropsW := 76;
-  FBtnProps := TSCButton.Create(FGrpPrinter);
+  FBtnProps := TButton.Create(FGrpPrinter);
   FBtnProps.Parent := FGrpPrinter;
   FBtnProps.Caption := SLangDef('print.button.props', '속성');
   FBtnProps.SetBounds(Sc(CGRP_PAD + LInnerW - LPropsW), Sc(LY), Sc(LPropsW), Sc(CCTRL_H));
@@ -260,7 +260,7 @@ begin
   LY := LY + CROW_H;
   MakeCaption(FGrpPrinter, SLangDef('print.field.comment', '설명'), CGRP_PAD, LY);
   { 설명 줄 오른쪽은 '파일로 인쇄' 가 차지한다 — 윈도우와 같은 자리. }
-  FChkToFile := TSCCheckBox.Create(FGrpPrinter);
+  FChkToFile := TCheckBox.Create(FGrpPrinter);
   FChkToFile.Parent := FGrpPrinter;
   FChkToFile.Caption := SLangDef('print.field.tofile', '파일로 인쇄');
   FChkToFile.SetBounds(Sc(CGRP_PAD + LInnerW - 110), Sc(LY - 2), Sc(110), Sc(22));
@@ -275,7 +275,7 @@ begin
   { 위와 같은 이유로 논리값이다 — 프린터 묶음 아래 12px. }
   var LGrpY := CPAD + CGRP_PRN_H + 12;
 
-  FGrpRange := TSCGroupBox.Create(LBody);
+  FGrpRange := TGroupBox.Create(LBody);
   FGrpRange.Parent := LBody;
   FGrpRange.Caption := SLangDef('print.group.range', '인쇄 범위');
   FGrpRange.SetBounds(Sc(CPAD), Sc(LGrpY), Sc(CGRP_RANGE_W), Sc(CGRP_BOT_H));
@@ -283,37 +283,37 @@ begin
   var LRangeW := CGRP_RANGE_W - CGRP_PAD * 2;
   var LRy := CGRP_TOP;
 
-  FRdoAll := TSCRadioButton.Create(FGrpRange);
+  FRdoAll := TRadioButton.Create(FGrpRange);
   FRdoAll.Parent := FGrpRange;
   FRdoAll.Caption := SLangDef('print.range.all', '모두');
   FRdoAll.SetBounds(Sc(CGRP_PAD), Sc(LRy), Sc(LRangeW), Sc(22));
   FRdoAll.Checked := True;
 
   LRy := LRy + CGRP_ROW;
-  FRdoPages := TSCRadioButton.Create(FGrpRange);
+  FRdoPages := TRadioButton.Create(FGrpRange);
   FRdoPages.Parent := FGrpRange;
   FRdoPages.Caption := SLangDef('print.range.pages', '페이지 지정');
   { 주의: 글자가 들어갈 만큼 넉넉히 준다 — 라디오·라벨은 좁으면 조용히 말줄임표가 붙는다.
     '페이지 지정' 은 라디오 동그라미 몫까지 있어야 해서 112 다. 합계는 아래 주석 참조. }
   FRdoPages.SetBounds(Sc(CGRP_PAD), Sc(LRy), Sc(112), Sc(22));
 
-  var LFromLbl := TSCLabel.Create(FGrpRange);
+  var LFromLbl := TLabel.Create(FGrpRange);
   LFromLbl.Parent := FGrpRange;
   LFromLbl.Caption := SLangDef('print.range.from', '처음');
   LFromLbl.SetBounds(Sc(CGRP_PAD + 118), Sc(LRy + 3), Sc(32), Sc(20));
 
-  FEdtFrom := TSCEdit.Create(FGrpRange);
+  FEdtFrom := TEdit.Create(FGrpRange);
   FEdtFrom.Parent := FGrpRange;
   FEdtFrom.SetBounds(Sc(CGRP_PAD + 152), Sc(LRy), Sc(46), Sc(CCTRL_H));
   FEdtFrom.Text := '1';
   FEdtFrom.OnChange := DoPageEditChange;
 
-  var LToLbl := TSCLabel.Create(FGrpRange);
+  var LToLbl := TLabel.Create(FGrpRange);
   LToLbl.Parent := FGrpRange;
   LToLbl.Caption := SLangDef('print.range.to', '끝');
   LToLbl.SetBounds(Sc(CGRP_PAD + 204), Sc(LRy + 3), Sc(24), Sc(20));
 
-  FEdtTo := TSCEdit.Create(FGrpRange);
+  FEdtTo := TEdit.Create(FGrpRange);
   FEdtTo.Parent := FGrpRange;
   FEdtTo.SetBounds(Sc(CGRP_PAD + 230), Sc(LRy), Sc(46), Sc(CCTRL_H));   { 230+46=276 < 안쪽 폭 296 }
   FEdtTo.Text := '1';
@@ -321,28 +321,28 @@ begin
 
   { 선택 영역 — 호출자가 선택을 넘겨 줬을 때만 고를 수 있다. }
   LRy := LRy + CGRP_ROW;
-  FRdoSelection := TSCRadioButton.Create(FGrpRange);
+  FRdoSelection := TRadioButton.Create(FGrpRange);
   FRdoSelection.Parent := FGrpRange;
   FRdoSelection.Caption := SLangDef('print.range.selection', '선택 영역');
   FRdoSelection.SetBounds(Sc(CGRP_PAD), Sc(LRy), Sc(LRangeW), Sc(22));
 
   { ---- 인쇄 매수 ---- }
-  FGrpCopies := TSCGroupBox.Create(LBody);
+  FGrpCopies := TGroupBox.Create(LBody);
   FGrpCopies.Parent := LBody;
   FGrpCopies.Caption := SLangDef('print.group.copies', '인쇄 매수');
   FGrpCopies.SetBounds(Sc(CPAD + CGRP_RANGE_W + 12), Sc(LGrpY), Sc(CGRP_COPIES_W), Sc(CGRP_BOT_H));
 
-  var LCopiesLbl := TSCLabel.Create(FGrpCopies);
+  var LCopiesLbl := TLabel.Create(FGrpCopies);
   LCopiesLbl.Parent := FGrpCopies;
   LCopiesLbl.Caption := SLangDef('print.field.copies', '매수');
   LCopiesLbl.SetBounds(Sc(CGRP_PAD), Sc(CGRP_TOP + 3), Sc(36), Sc(20));
 
-  FEdtCopies := TSCEdit.Create(FGrpCopies);
+  FEdtCopies := TEdit.Create(FGrpCopies);
   FEdtCopies.Parent := FGrpCopies;
   FEdtCopies.SetBounds(Sc(CGRP_PAD + 40), Sc(CGRP_TOP), Sc(56), Sc(CCTRL_H));
   FEdtCopies.Text := '1';
 
-  FChkCollate := TSCCheckBox.Create(FGrpCopies);
+  FChkCollate := TCheckBox.Create(FGrpCopies);
   FChkCollate.Parent := FGrpCopies;
   FChkCollate.Caption := SLangDef('print.field.collate', '한 부씩 인쇄');
   FChkCollate.SetBounds(Sc(CGRP_PAD), Sc(CGRP_TOP + CGRP_ROW * 2), Sc(CGRP_COPIES_W - CGRP_PAD * 2), Sc(22));

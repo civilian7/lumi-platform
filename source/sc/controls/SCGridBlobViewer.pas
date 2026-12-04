@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCGrid 의 BLOB 셀 내용을 콘텐츠 종류(이미지/텍스트/바이너리)에 맞는 뷰어로
+///   TGrid 의 BLOB 셀 내용을 콘텐츠 종류(이미지/텍스트/바이너리)에 맞는 뷰어로
 ///   모달 팝업 표시합니다. 부모 폼 중앙에 뜨며, 읽기전용 여부에 따라 텍스트 편집을
 ///   허용/차단합니다.
 /// </summary>
@@ -212,7 +212,7 @@ begin
     end;
 
     { 하단 버튼 바 }
-    var LBar := TSCPanel.Create(LForm);
+    var LBar := TPanel.Create(LForm);
     LBar.Parent := LForm;
     LBar.Align := alBottom;
     LBar.Height := LForm.Sc(48);
@@ -221,14 +221,14 @@ begin
 
     if LEditable then
     begin
-      var LBtnOk := TSCButton.Create(LForm);
+      var LBtnOk := TButton.Create(LForm);
       LBtnOk.Parent := LBar;
       LBtnOk.SetBounds(LForm.ClientWidth - LForm.Sc(220), LForm.Sc(10), LForm.Sc(100), LForm.Sc(28));
       LBtnOk.Anchors := [akTop, akRight];
       LBtnOk.Caption := SLang('common.ok');
       LBtnOk.ModalResult := mrOk;
 
-      var LBtnCancel := TSCButton.Create(LForm);
+      var LBtnCancel := TButton.Create(LForm);
       LBtnCancel.Parent := LBar;
       LBtnCancel.SetBounds(LForm.ClientWidth - LForm.Sc(112), LForm.Sc(10), LForm.Sc(100), LForm.Sc(28));
       LBtnCancel.Anchors := [akTop, akRight];
@@ -237,7 +237,7 @@ begin
     end
     else
     begin
-      var LBtnClose := TSCButton.Create(LForm);
+      var LBtnClose := TButton.Create(LForm);
       LBtnClose.Parent := LBar;
       LBtnClose.SetBounds(LForm.ClientWidth - LForm.Sc(112), LForm.Sc(10), LForm.Sc(100), LForm.Sc(28));
       LBtnClose.Anchors := [akTop, akRight];

@@ -37,16 +37,16 @@ type
   /// <summary>글꼴 선택 대화상자.</summary>
   TFontDialog = class(TDialog)
   private
-    FEditName: TSCEdit;
-    FEditStyle: TSCEdit;
-    FEditSize: TSCEdit;
+    FEditName: TEdit;
+    FEditStyle: TEdit;
+    FEditSize: TEdit;
     FListName: TListBox;
     FListStyle: TListBox;
     FListSize: TListBox;
-    FChkStrikeOut: TSCCheckBox;
-    FChkUnderline: TSCCheckBox;
+    FChkStrikeOut: TCheckBox;
+    FChkUnderline: TCheckBox;
     FColorButton: TColorButton;
-    FPreview: TSCPanel;
+    FPreview: TPanel;
     FFooter: TDialogFooter;
 
     FFont: TFont;
@@ -149,9 +149,9 @@ procedure TFontDialog.BuildContent;
     Result := MulDiv(AValue, CurrentPPI, 96);
   end;
 
-  function MakeLabel(AParent: TWinControl; const ACaption: string; AX, AY, AW: Integer): TSCLabel;
+  function MakeLabel(AParent: TWinControl; const ACaption: string; AX, AY, AW: Integer): TLabel;
   begin
-    Result := TSCLabel.Create(Self);
+    Result := TLabel.Create(Self);
     Result.Parent := AParent;
     Result.SetBounds(AX, AY, AW, Sc(CLabelH));
     Result.Caption := ACaption;
@@ -165,7 +165,7 @@ procedure TFontDialog.BuildContent;
   end;
 
 begin
-  var LBody := TSCPanel.Create(Self);
+  var LBody := TPanel.Create(Self);
   LBody.Parent := Self;
   LBody.Align := alClient;
 
@@ -183,17 +183,17 @@ begin
 
   LY := LY + Sc(CLabelH + 2);
 
-  FEditName := TSCEdit.Create(Self);
+  FEditName := TEdit.Create(Self);
   FEditName.Parent := LBody;
   FEditName.SetBounds(LX, LY, Sc(CNameW), Sc(CEditH));
   FEditName.OnChange := DoNameEdit;
 
-  FEditStyle := TSCEdit.Create(Self);
+  FEditStyle := TEdit.Create(Self);
   FEditStyle.Parent := LBody;
   FEditStyle.SetBounds(LStyleX, LY, Sc(CStyleW), Sc(CEditH));
   FEditStyle.OnChange := DoStyleEdit;
 
-  FEditSize := TSCEdit.Create(Self);
+  FEditSize := TEdit.Create(Self);
   FEditSize.Parent := LBody;
   FEditSize.SetBounds(LSizeX, LY, Sc(CSizeW), Sc(CEditH));
   FEditSize.NumbersOnly := True;
@@ -266,13 +266,13 @@ begin
   MakeLabel(LBody, SLangDef('font.effects', '효과'), LX, LY, Sc(CNameW));
   var LEffectY := LY + Sc(CLabelH + 2);
 
-  FChkStrikeOut := TSCCheckBox.Create(Self);
+  FChkStrikeOut := TCheckBox.Create(Self);
   FChkStrikeOut.Parent := LBody;
   FChkStrikeOut.SetBounds(LX, LEffectY, Sc(CNameW), Sc(22));
   FChkStrikeOut.Caption := SLangDef('font.strikeout', '취소선(&K)');
   FChkStrikeOut.OnClick := DoEffectClick;
 
-  FChkUnderline := TSCCheckBox.Create(Self);
+  FChkUnderline := TCheckBox.Create(Self);
   FChkUnderline.Parent := LBody;
   FChkUnderline.SetBounds(LX, LEffectY + Sc(26), Sc(CNameW), Sc(22));
   FChkUnderline.Caption := SLangDef('font.underline', '밑줄(&U)');
@@ -288,7 +288,7 @@ begin
   { ── 미리보기 ── }
   MakeLabel(LBody, SLangDef('font.preview', '보기'), LStyleX, LY, Sc(CStyleW));
 
-  FPreview := TSCPanel.Create(Self);
+  FPreview := TPanel.Create(Self);
   FPreview.Parent := LBody;
   FPreview.SetBounds(LStyleX, LEffectY, Sc(CStyleW + CGap + CSizeW), Sc(78));
   FPreview.Border.Visible := True;
@@ -402,7 +402,7 @@ procedure TFontDialog.ApplyToFont;
 
   { 칸의 글이 목록 항목과 정확히 같지 않으면 목록이 강조한 항목을 쓴다 — 칸에 「Mal」 만 치면 목록은 「Malgun Gothic」 을
     강조하는데, 친 글자를 그대로 쓰면 없는 글꼴 이름이 되어 GDI 대체 글꼴이 나왔다(스타일 「굵」 도 보통이 됐다). }
-  function Effective(AEdit: TSCEdit; AList: TListBox): string;
+  function Effective(AEdit: TEdit; AList: TListBox): string;
   begin
     Result := AEdit.Text;
     for var I := 0 to AList.Items.Count - 1 do

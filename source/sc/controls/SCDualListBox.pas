@@ -47,10 +47,10 @@ type
   private
     FAvailable: TListBox;
     FAvailableCaption: string;
-    FBtnAdd: TSCButton;
-    FBtnAddAll: TSCButton;
-    FBtnRemove: TSCButton;
-    FBtnRemoveAll: TSCButton;
+    FBtnAdd: TButton;
+    FBtnAddAll: TButton;
+    FBtnRemove: TButton;
+    FBtnRemoveAll: TButton;
     FSelected: TListBox;
     FSelectedCaption: string;
     FShowCaptions: Boolean;
@@ -274,28 +274,28 @@ begin
   FAvailable.OnCheckClick := ListCheckClick;
   FSelected.OnCheckClick := ListCheckClick;
 
-  FBtnAdd := TSCButton.Create(Self);
+  FBtnAdd := TButton.Create(Self);
   FBtnAdd.Parent := Self;
   FBtnAdd.Caption := '>';
   FBtnAdd.Hint := SLang('duallistbox.move.right');
   FBtnAdd.ShowHint := True;
   FBtnAdd.OnClick := AddClick;
 
-  FBtnAddAll := TSCButton.Create(Self);
+  FBtnAddAll := TButton.Create(Self);
   FBtnAddAll.Parent := Self;
   FBtnAddAll.Caption := '>>';
   FBtnAddAll.Hint := SLang('duallistbox.moveall.right');
   FBtnAddAll.ShowHint := True;
   FBtnAddAll.OnClick := AddAllClick;
 
-  FBtnRemove := TSCButton.Create(Self);
+  FBtnRemove := TButton.Create(Self);
   FBtnRemove.Parent := Self;
   FBtnRemove.Caption := '<';
   FBtnRemove.Hint := SLang('duallistbox.move.left');
   FBtnRemove.ShowHint := True;
   FBtnRemove.OnClick := RemoveClick;
 
-  FBtnRemoveAll := TSCButton.Create(Self);
+  FBtnRemoveAll := TButton.Create(Self);
   FBtnRemoveAll.Parent := Self;
   FBtnRemoveAll.Caption := '<<';
   FBtnRemoveAll.Hint := SLang('duallistbox.moveall.left');

@@ -214,7 +214,7 @@ type
     FContextLines: Integer;
     FCurrent: Integer;
     FDetectMoves: Boolean;
-    FHeader: TSCPanel;
+    FHeader: TPanel;
     FHideUnchanged: Boolean;
     FHotHunk: Integer;
     FHunkMenu: TSCPopupMenu;
@@ -280,8 +280,8 @@ type
     FTexts: array[TSCDiffSide] of TSideText;
     // SetTexts 마다 하나씩 는다 — 호스트 적용 핸들러가 글을 새로 실었는지 알아보는 표식.
     FTextsGen: Integer;
-    FTitleLeft: TSCLabel;
-    FTitleRight: TSCLabel;
+    FTitleLeft: TLabel;
+    FTitleRight: TLabel;
     FToolBar: TToolBar;
     FUnchangedMenu: TSCPopupMenu;
     FWordWrap: Boolean;
@@ -1936,13 +1936,13 @@ end;
 
 procedure TSCDiffViewer.BuildHeader;
 begin
-  FHeader := AddControl<TSCPanel>('pnlDiffHeader', '', alTop);
+  FHeader := AddControl<TPanel>('pnlDiffHeader', '', alTop);
   // 머리 줄과 본문 사이는 아래쪽 선 하나 — 편집기가 테두리를 두르지 않으므로(CreateEditor) 제목이 글에 붙어 보이지 않게.
   FHeader.Border.Visible := False;
   FHeader.BorderEdges := [beBottom];
 
-  FTitleLeft := FHeader.AddControl<TSCLabel>('lblDiffLeftTitle', '', 0, 0, 100, TITLE_HEIGHT);
-  FTitleRight := FHeader.AddControl<TSCLabel>('lblDiffRightTitle', '', 0, 0, 100, TITLE_HEIGHT);
+  FTitleLeft := FHeader.AddControl<TLabel>('lblDiffLeftTitle', '', 0, 0, 100, TITLE_HEIGHT);
+  FTitleRight := FHeader.AddControl<TLabel>('lblDiffRightTitle', '', 0, 0, 100, TITLE_HEIGHT);
   // 파일 경로는 끝(파일 이름)이 중요하다 — 폭은 편집기에 묶이므로 글자에 맞춰 늘지 않게 한다.
   FTitleLeft.AutoSize := False;
   FTitleRight.AutoSize := False;

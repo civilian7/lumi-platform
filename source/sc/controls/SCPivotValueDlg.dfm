@@ -9,33 +9,33 @@
   Font.Name = 'Segoe UI'
   Font.Style = []
   TextHeight = 15
-  object FPnlContent: TSCPanel
+  object FPnlContent: TPanel
     Left = 0
     Top = 0
     Width = 380
     Height = 258
-    object FLblField: TSCLabel
+    object FLblField: TLabel
       Left = 16
       Top = 16
       Width = 348
       Height = 18
       Caption = 'FLblField'
     end
-    object lblCaption: TSCLabel
+    object lblCaption: TLabel
       Left = 16
       Top = 42
       Width = 348
       Height = 16
       Caption = #54364#49884' '#51060#47492
     end
-    object FEdtCaption: TSCEdit
+    object FEdtCaption: TEdit
       Left = 16
       Top = 60
       Width = 348
       Height = 26
       TabOrder = 0
     end
-    object lblAggregate: TSCLabel
+    object lblAggregate: TLabel
       Left = 16
       Top = 94
       Width = 348
@@ -49,7 +49,7 @@
       Height = 26
       TabOrder = 1
     end
-    object lblShowAs: TSCLabel
+    object lblShowAs: TLabel
       Left = 16
       Top = 146
       Width = 348
@@ -63,14 +63,14 @@
       Height = 26
       TabOrder = 2
     end
-    object lblFormat: TSCLabel
+    object lblFormat: TLabel
       Left = 16
       Top = 198
       Width = 348
       Height = 16
       Caption = #49707#51088' '#49436#49885
     end
-    object FEdtFormat: TSCEdit
+    object FEdtFormat: TEdit
       Left = 16
       Top = 216
       Width = 348

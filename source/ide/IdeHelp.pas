@@ -20,7 +20,7 @@ type
     ShellForm: Vcl.Forms.TForm;
     { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
       made in its panel the first time it is needed }
-    HelpHost: TSCPanel;
+    HelpHost: TPanel;
     HelpView: TMarkdownViewer;
     constructor Create(AShell: Vcl.Forms.TForm);
     { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
@@ -180,11 +180,11 @@ begin
     Info.ReadOnly := True;
     Info.Text := AboutText;
     { Copy at the left (the information as text, for a report), OK at the right }
-    var Bar := TSCPanel.Create(Dialog);
+    var Bar := TPanel.Create(Dialog);
     Bar.Parent := Dialog;
     Bar.Align := alBottom;
     Bar.Height := 44;
-    var CopyButton := TSCButton.Create(Dialog);
+    var CopyButton := TButton.Create(Dialog);
     CopyButton.Parent := Bar;
     CopyButton.Caption := SRes(@SAboutCopy);
     CopyButton.SetBounds(12, 8, 96, 28);
@@ -192,7 +192,7 @@ begin
       begin
         UI.Clipboard.Clipboard.AsText := AboutText;
       end);
-    var Ok := TSCButton.Create(Dialog);
+    var Ok := TButton.Create(Dialog);
     Ok.Parent := Bar;
     Ok.Caption := SRes(@SDialogOk);
     Ok.ModalResult := mrOk;

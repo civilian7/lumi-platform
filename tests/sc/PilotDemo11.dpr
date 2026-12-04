@@ -12,7 +12,7 @@ program PilotDemo11;
 uses
   SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.Controls,
   UI.Forms, UI.Controls, UI.StdCtrls, UI.FormFile, UI.Designer,
-  SCBase, SCInspector, SCInspector.Types;
+  SCBase, SCEdit, SCInspector, SCInspector.Types;
 
 const
   BaseText =
@@ -33,7 +33,8 @@ const
     'form DesignForm: TDesignForm extends TBaseDesignForm {' + LineEnding +
     '  Caption = "고객 입력"' + LineEnding +
     '  NameLabel: TLabel {' + LineEnding +
-    '    Bounds = (16, 16, 120, 24)' + LineEnding +
+    { the label's own size (AutoSize): an edit changes only what it edits }
+    '    Bounds = (16, 16, 34, 15)' + LineEnding +
     '    Caption = "이름"' + LineEnding +
     '  }' + LineEnding +
     '}' + LineEnding;
@@ -133,14 +134,14 @@ begin
     'inherited: selected in the inspector, not deleted', '');
 
   { a new component, then deleted: the inspector lets go }
-  var Added := Ide.Designer.AddControl(UI.StdCtrls.TEdit, nil, 16, 60);
+  var Added := Ide.Designer.AddControl(SCEdit.TEdit, nil, 16, 60);
   Check(Ide.Inspector.Component = Added, 'add: the inspector shows the new component', Added.Name);
   Ide.Designer.DeleteSelected;
   Application.ProcessMessages;
   Check(Ide.Inspector.Component = nil, 'delete: the inspector lets go', '');
 
   { the screenshot while the inspector shows a design window's control }
-  Ide.Designer.AddControl(UI.StdCtrls.TEdit, nil, 16, 100);
+  Ide.Designer.AddControl(SCEdit.TEdit, nil, 16, 100);
   Application.ProcessMessages;
   if ParamCount >= 1 then
     Ide.SaveScreenshot(ParamStr(1));

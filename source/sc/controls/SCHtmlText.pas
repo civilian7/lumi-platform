@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 /// 지원 태그: &lt;b&gt;, &lt;i&gt;, &lt;code&gt;, &lt;br&gt;, &lt;span style="color:#RRGGBB"&gt;
-/// 사용처: TSCLabel(UseHtml), TSCHintWindow
+/// 사용처: TLabel(UseHtml), TSCHintWindow
 /// </remarks>
 unit SCHtmlText;
 

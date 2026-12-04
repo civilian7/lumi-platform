@@ -773,7 +773,7 @@ type
     ///   컨트롤 자신이 아니라 내부 "부분"(part) — 예: 그리드 라인, 캡션 스트립 —
     ///   에 대해 StyleClass + 상태로 해석된 스타일을 반환합니다. `TSCStyle` 레코드를
     ///   그대로 재사용하며, 부분마다 새 필드를 늘리지 않습니다.
-    ///   시트에서 `TypeName::APart` 셀렉터(예: 'TSCGrid::line')로 지정합니다.
+    ///   시트에서 `TypeName::APart` 셀렉터(예: 'TGrid::line')로 지정합니다.
     /// </summary>
     /// <param name="APart">부분 이름(예: 'line'·'header'·'bar'). CSS `::part` 표기의 part 이름에 해당.</param>
     /// <param name="AState">조회할 컨트롤 상태(Normal/Hover/Focus/Pressed/Disabled).</param>
@@ -1098,7 +1098,7 @@ type
     ///   <b>먼저</b> 거는 순서, 그리고 <see cref="Sc"/> 스케일. 손으로 적을 때 이 셋이
     ///   빠지는 자리가 정해져 있고, 셋 다 컴파일을 통과한 뒤 화면에서만 드러난다.
     ///   <code>
-    ///   FEdit := AddControl&lt;TSCEdit&gt;('edtSearch', '', 8, 40, 300, 24);
+    ///   FEdit := AddControl&lt;TEdit&gt;('edtSearch', '', 8, 40, 300, 24);
     ///   </code>
     /// </remarks>
     function AddControl<T: TControl>(const AName, AText: string;
@@ -1939,7 +1939,7 @@ const
   ///   <b>컬럼 머리글</b> 표준 높이(96DPI 논리 px). 데이터 행 위에 얹히는 열 머리글 띠 전용입니다.
   /// </summary>
   /// <remarks>
-  ///   적용: <c>TSCGrid</c>(및 <c>TTreeList</c>) · <c>TListView</c> · <c>TListBox</c>.
+  ///   적용: <c>TGrid</c>(및 <c>TTreeList</c>) · <c>TListView</c> · <c>TListBox</c>.
   ///
   ///   주의: 값을 여기 한 곳에 둔다. 컨트롤마다 상수를 따로 가지면 나란히 놓았을 때
   ///   2px 씩 어긋난다.
@@ -4018,7 +4018,7 @@ begin
   { LParam <> 0 = 넣는 중(아직 목록에 없다). 빼는 경우엔 되돌리지 않는다 — 켜 둬도 해가 없다.
     이 컨테이너는 창 렌더타깃 모드에서도 DC 캔버스로 남으므로(WantsHwndCanvas) 더블 버퍼가 맞다.
     이미 창 캔버스로 그리던 중이면 다음 BeginD2DPaint 가 DC 캔버스로 되돌린다.
-    주의: 디자이너에서는 더블 버퍼를 켜지 않는다 — DoubleBuffered 를 공개한 컨테이너(TSCPanel)는
+    주의: 디자이너에서는 더블 버퍼를 켜지 않는다 — DoubleBuffered 를 공개한 컨테이너(TPanel)는
     저장할 때 .dfm 에 그 값이 박힌다. }
   if (AMsg.LParam = 0) or not (TObject(AMsg.WParam) is TGraphicControl) then
   begin
@@ -4977,9 +4977,9 @@ begin
     주의: 스코프 시트/세대도 넣었다 — 폼-로컬 CSS 가 다시 로드되거나(ScopeStyleGen 증가) 컨트롤이
     다른 폼으로 재부모(reparent)되면(ScopeStyleSheet 포인터가 바뀜) 위 세 트리거만으로는
     잡히지 않는다. 여기서 값 비교가 아니라 "스탬프 전체 비교"로 처리하므로 ThemeChanged 를
-    override 하고 inherited 를 안 부르는 서브클래스(실제로 존재 — TSCButton/TTabControl 등)가
+    override 하고 inherited 를 안 부르는 서브클래스(실제로 존재 — TButton/TTabControl 등)가
     있어도 안전하다: 캐시 클리어를 가상 메서드 체인에 맡기지 않고, 조회 시점마다 직접 비교한다.
-    주의: StyleCacheStampChanged(FColors 캐시를 스스로 들고 있는 TSCGrid/TStatusBar 등이 재사용)도
+    주의: StyleCacheStampChanged(FColors 캐시를 스스로 들고 있는 TGrid/TStatusBar 등이 재사용)도
     바로 이 판정을 그대로 타므로, 무효화 조건이 두 곳에서 따로 정의되지 않는다. }
   Result := (FStyleCacheThemeGen <> LThemeGen) or (FStyleCacheSheetGen <> LSheetGen) or
      (FStyleCacheScopeSheet <> AScopeSheet) or (FStyleCacheScopeGen <> AScopeGen) or

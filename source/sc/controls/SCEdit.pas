@@ -1,9 +1,9 @@
 ﻿unit SCEdit;
 
 // TCustomEdit — D2D 직접 렌더링 단일라인 에디트 추상 베이스. ISCAccessible 을 구현해
-//   에디트 패밀리 전체(TSCEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)에 UIA Value/Edit
+//   에디트 패밀리 전체(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)에 UIA Value/Edit
 //   시맨틱을 공통 제공한다(virtual 메서드 — 파생은 필요시 override 로 특수화).
-// TSCEdit — TCustomEdit 의 구체 파생(추가 동작 없음).
+// TEdit — TCustomEdit 의 구체 파생(추가 동작 없음).
 // 캐럿/선택/클립보드/한글 IME 인라인 조합/가로 스크롤/MaxLength/ReadOnly/
 // PasswordChar/Placeholder 지원. SC 공통 TSCCustomControl + TD2DCanvas + Theme 기반.
 
@@ -123,7 +123,7 @@ type
   );
 
   /// <summary>
-  ///   D2D 로 그리는 한 줄 편집기의 공통 베이스. 팔레트에 올라가는 것은 <see cref="TSCEdit"/> 이고,
+  ///   D2D 로 그리는 한 줄 편집기의 공통 베이스. 팔레트에 올라가는 것은 <see cref="TEdit"/> 이고,
   ///   파생(스핀·마스크·버튼 에디트·검색 상자)이 이 클래스를 나눠 씁니다.
   /// </summary>
   /// <remarks>
@@ -569,7 +569,7 @@ type
     ///   제출(확인) 시점에 폼/다이얼로그가 명시적으로 호출하는 검증 API입니다.</summary>
     procedure ShowRequiredWarning;
 
-    // ISCAccessible — 에디트 패밀리(TSCEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)가 공통
+    // ISCAccessible — 에디트 패밀리(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)가 공통
     // 상속한다. virtual 이므로 파생이 역할·값·패턴을 필요시 override 로 특수화할 수 있다.
     function  UIARole: TSCUIARole; virtual;
     function  UIAName: string; virtual;
@@ -660,7 +660,7 @@ type
     /// <summary>True 면 필수 입력 항목 — 테두리를 테마 토큰 'required.border' 색으로 표시합니다(포커스 시에는 포커스색 우선).</summary>
     /// <remarks>
     ///   <c>TSCCustomForm.ValidateInputs</c> 가 저장 시점에 이 값을 읽어 빈 칸을 잡아냅니다.
-    ///   문구의 항목 이름은 이 칸을 <c>FocusControl</c> 로 가리키는 <c>TSCLabel</c> 의 캡션에서
+    ///   문구의 항목 이름은 이 칸을 <c>FocusControl</c> 로 가리키는 <c>TLabel</c> 의 캡션에서
     ///   가져오고, 없으면 <c>Placeholder</c>, 그것도 없으면 컴포넌트 이름을 씁니다.
     /// </remarks>
     property Required: Boolean read FRequired write SetRequired default False;
@@ -790,7 +790,7 @@ type
   ///   팔레트에 올라가는 한 줄 편집기. <see cref="TCustomEdit"/> 의 기능을 그대로 씁니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCEdit = class(TCustomEdit)
+  TEdit = class(TCustomEdit)
   end;
 
 implementation
@@ -805,7 +805,7 @@ uses
   SCStyle,
   SCLang,
   SCSvg,
-  SCLabels,         { TSCLabel.CaptionFor — 검증 문구의 항목 이름 }
+  SCLabels,         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
   SCValidationRules,
   SCUIAutomation;   { UIA_ValueValuePropertyId — 값 변경 통지 }
 {$ENDREGION}
@@ -3025,7 +3025,7 @@ end;
 function TCustomEdit.ValidationDisplayName: string;
 begin
   { 이 칸을 가리키는 라벨이 이름의 원본이다 — 화면에 보이는 그 글자가 사용자가 아는 이름이다. }
-  Result := TSCLabel.CaptionFor(Self);
+  Result := TLabel.CaptionFor(Self);
 
   if Result = '' then
   begin
@@ -3510,5 +3510,9 @@ begin
   SelectAll;
 end;
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TEdit]);
 
 end.

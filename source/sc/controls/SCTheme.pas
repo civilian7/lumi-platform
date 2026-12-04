@@ -844,7 +844,7 @@ const
     { 캡션바 — 비활성 창. 주의: 폴백은 'bg' — 밝음에선 흰색, 어둠에선 활성(#1A1A1A)보다 밝은 #1E1E1E 라 활성 창이 한눈에 갈린다. }
     (Key: 'caption.bg.inactive'; Fallback: 'bg'; Desc: @SThemeTokenCaptionBgInactive),
 
-    { 그리드 (TSCGrid FColors 전체 매핑) }
+    { 그리드 (TGrid FColors 전체 매핑) }
     (Key: 'grid.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenGridBg),
     (Key: 'grid.row.alt.bg'; Fallback: 'grid.bg'; Desc: @SThemeTokenGridRowAltBg),
     (Key: 'grid.row.hover.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenGridRowHoverBg),

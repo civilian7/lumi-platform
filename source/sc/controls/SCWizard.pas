@@ -144,11 +144,11 @@ type
     const CICON = 32;
   private
     FActiveIndex: Integer;
-    FBtnBack: TSCButton;
-    FBtnCancel: TSCButton;
-    FBtnFinish: TSCButton;
-    FBtnHelp: TSCButton;
-    FBtnNext: TSCButton;
+    FBtnBack: TButton;
+    FBtnCancel: TButton;
+    FBtnFinish: TButton;
+    FBtnHelp: TButton;
+    FBtnNext: TButton;
     FButtons: TWizardButtons;
     FPages: TList<TWizardPage>;
     FShowHeader: Boolean;
@@ -252,9 +252,9 @@ type
     property PageCount: Integer read GetPageCount;
 
     /// <summary>완료 버튼(마지막 단계의 다음)입니다.</summary>
-    property BtnFinish: TSCButton read FBtnFinish;
+    property BtnFinish: TButton read FBtnFinish;
     /// <summary>취소 버튼입니다.</summary>
-    property BtnCancel: TSCButton read FBtnCancel;
+    property BtnCancel: TButton read FBtnCancel;
   published
     /// <summary>지금 단계 인덱스. 설정하면 <see cref="GoToPage"/> 와 같습니다.</summary>
     property ActiveIndex: Integer read FActiveIndex write SetActiveIndex default -1;
@@ -470,9 +470,9 @@ end;
 
 procedure TWizard.CreateButtons;
 
-  function MakeButton(const ACaption: string): TSCButton;
+  function MakeButton(const ACaption: string): TButton;
   begin
-    Result := TSCButton.Create(Self);
+    Result := TButton.Create(Self);
     Result.Parent := Self;            // Parent 를 가장 먼저(핸들 확보)
     Result.Caption := ACaption;
     Result.OnClick := DoButtonClick;

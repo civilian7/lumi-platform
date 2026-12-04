@@ -12,7 +12,7 @@
 ///   있는가" 를 알아야 하는데, 그것을 실행 함수의 반환값으로 알면 <b>이미 실행된 뒤</b>다.
 ///   <c>CanXxx</c> 를 따로 두는 이유다.</para>
 ///
-///   <para>구현은 이미 있는 메서드를 그대로 이어 주면 된다 — <c>TSCEdit</c>·<c>TMemo</c> 는
+///   <para>구현은 이미 있는 메서드를 그대로 이어 주면 된다 — <c>TEdit</c>·<c>TMemo</c> 는
 ///   <c>CopyToClipboard</c>·<c>CutToClipboard</c>·<c>PasteFromClipboard</c>·<c>SelectAll</c>·
 ///   <c>DeleteSelection</c> 을 이미 갖고 있다.</para>
 /// </remarks>

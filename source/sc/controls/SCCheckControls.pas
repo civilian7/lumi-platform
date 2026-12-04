@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   체크박스/라디오버튼/그룹박스/라디오그룹 — TRadioButtonGroup 이 TSCGroupBox 를 상속하며
-///   TSCRadioButton 을 직접 관리하므로 네 클래스가 한 유닛을 공유한다.
+///   체크박스/라디오버튼/그룹박스/라디오그룹 — TRadioButtonGroup 이 TGroupBox 를 상속하며
+///   TRadioButton 을 직접 관리하므로 네 클래스가 한 유닛을 공유한다.
 /// </summary>
 unit SCCheckControls;
 
@@ -32,7 +32,7 @@ type
   ///   테마 적용 체크박스. TSCCustomControl 기반 D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCCheckBox = class(TButtonControl, ISCAccessible, ISCErrorState, ISCValidatable)
+  TCheckBox = class(TButtonControl, ISCAccessible, ISCErrorState, ISCValidatable)
   private
     FAllowGrayed: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -128,7 +128,7 @@ type
     property AllowGrayed: Boolean read FAllowGrayed write FAllowGrayed default False;
     /// <summary>
     ///   <c>FocusBorder.Visible</c> 의 별칭 — 켜면 키보드 포커스가 왔을 때 캡션 둘레에 <b>가는 점선</b>이
-    ///   그려진다(<c>TSCRadioButton.ShowFocusRect</c> 와 같다). 색·모양·굵기까지 바꾸려면
+    ///   그려진다(<c>TRadioButton.ShowFocusRect</c> 와 같다). 색·모양·굵기까지 바꾸려면
     ///   <see cref="FocusBorder"/> 를 쓴다.
     /// </summary>
     /// <remarks>주의: 기본 False 라 Tab 으로 체크박스에 왔을 때 아무 표시가 없다 — 키보드로 쓰는 폼은 켠다.</remarks>
@@ -161,7 +161,7 @@ type
     ///   <b>보이기 여부·색·선 모양(11종)·굵기·모서리</b>를 모두 지정할 수 있다.
     ///   Color=clNone 이면 Theme('accent') 로 폴백한다.
     ///   주의: 새 렌더러를 만들지 않고 기존 TBorder + SCRenderBorderStyle 을 재사용한다 —
-    ///   TSCCheckBox 와 TSCRadioButton 이 같은 규격을 갖게 하기 위해서다.
+    ///   TCheckBox 와 TRadioButton 이 같은 규격을 갖게 하기 위해서다.
     /// </summary>
     /// <remarks>
     ///   기본값은 <c>Visible = True</c> — Tab 으로 왔을 때 화면이 바뀌어야 한다.
@@ -191,7 +191,7 @@ type
   ///   D2D 라디오버튼. 그룹 내 단일 선택.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCRadioButton = class(TButtonControl, ISCAccessible)
+  TRadioButton = class(TButtonControl, ISCAccessible)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -278,7 +278,7 @@ type
     ///   <b>보이기 여부·색·선 모양(11종)·굵기·모서리</b>를 모두 지정할 수 있다.
     ///   Color=clNone 이면 Theme('accent') 로 폴백한다.
     ///   주의: 새 렌더러를 만들지 않고 기존 TBorder + SCRenderBorderStyle 을 재사용한다 —
-    ///   TSCCheckBox 와 TSCRadioButton 이 같은 규격을 갖게 하기 위해서다.
+    ///   TCheckBox 와 TRadioButton 이 같은 규격을 갖게 하기 위해서다.
     /// </summary>
     /// <remarks>
     ///   기본값은 <c>Visible = True</c> — Tab 으로 왔을 때 화면이 바뀌어야 한다.
@@ -300,7 +300,7 @@ type
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
 
     // inherited
-    /// <summary>주의: 기본이 True — 이유는 <see cref="TSCCheckBox.Transparent"/> 와 같다.</summary>
+    /// <summary>주의: 기본이 True — 이유는 <see cref="TCheckBox.Transparent"/> 와 같다.</summary>
     property Transparent default True;
     property TabOrder;
     property TabStop;
@@ -310,7 +310,7 @@ type
   ///   D2D 그룹박스. 테두리 + 캡션.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCGroupBox = class(TSCCustomControl, ISCAccessible)
+  TGroupBox = class(TSCCustomControl, ISCAccessible)
   private
     FBorder: TBorder;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
@@ -448,7 +448,7 @@ type
   end;
 
   /// <summary>
-  ///   라디오 그룹. <see cref="TSCGroupBox"/> 안에 실제 <see cref="TSCRadioButton"/> 자식
+  ///   라디오 그룹. <see cref="TGroupBox"/> 안에 실제 <see cref="TRadioButton"/> 자식
   ///   컨트롤을 만들어 배치·관리합니다. 항목은 아이콘을 가질 수 있는 컬렉션(<c>TItems</c>)이고,
   ///   선택 변경은 <c>OnChange</c> 로 알립니다.
   /// </summary>
@@ -459,9 +459,9 @@ type
   ///   자식을 실제 컨트롤로 두어야 하거나 항목 아이콘이 필요하면 이 클래스를 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRadioButtonGroup = class(TSCGroupBox, ISCAccessible)
+  TRadioButtonGroup = class(TGroupBox, ISCAccessible)
   private
-    FButtons: TObjectList<TSCRadioButton>;
+    FButtons: TObjectList<TRadioButton>;
     FColumns: Integer;
     FItemIndex: Integer;
     FItems: TItems;
@@ -556,13 +556,13 @@ begin
   end;
 end;
 
-{$REGION 'TSCCheckBox'}
+{$REGION 'TCheckBox'}
 
 const
   CHK_BOX_SIZE = 14;
   CHK_TEXT_GAP = 6;
 
-constructor TSCCheckBox.Create(AOwner: TComponent);
+constructor TCheckBox.Create(AOwner: TComponent);
 begin
   inherited;
   TabStop := True;
@@ -583,7 +583,7 @@ begin
   Height := 20;
 end;
 
-destructor TSCCheckBox.Destroy;
+destructor TCheckBox.Destroy;
 begin
   inherited;
 
@@ -592,27 +592,27 @@ begin
   FreeAndNil(FFocusBorder);
 end;
 
-procedure TSCCheckBox.FocusBorderChanged(ASender: TObject);
+procedure TCheckBox.FocusBorderChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCCheckBox.SetFocusBorder(const AValue: TBorder);
+procedure TCheckBox.SetFocusBorder(const AValue: TBorder);
 begin
   FFocusBorder.Assign(AValue);
 end;
 
-function TSCCheckBox.GetShowFocusRect: Boolean;
+function TCheckBox.GetShowFocusRect: Boolean;
 begin
   Result := FFocusBorder.Visible;
 end;
 
-procedure TSCCheckBox.SetShowFocusRect(AValue: Boolean);
+procedure TCheckBox.SetShowFocusRect(AValue: Boolean);
 begin
   FFocusBorder.Visible := AValue;
 end;
 
-procedure TSCCheckBox.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TCheckBox.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -630,7 +630,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.CMTextChanged(var AMsg: TMessage);
+procedure TCheckBox.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -638,12 +638,12 @@ begin
   Invalidate;
 end;
 
-function TSCCheckBox.GetChecked: Boolean;
+function TCheckBox.GetChecked: Boolean;
 begin
   Result := FState = cbChecked;
 end;
 
-procedure TSCCheckBox.SetChecked(AValue: Boolean);
+procedure TCheckBox.SetChecked(AValue: Boolean);
 begin
   if AValue then
   begin
@@ -655,7 +655,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.SetState(AValue: TCheckBoxState);
+procedure TCheckBox.SetState(AValue: TCheckBoxState);
 begin
   if FState <> AValue then
   begin
@@ -672,7 +672,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.ToggleState;
+procedure TCheckBox.ToggleState;
 begin
   { AllowGrayed 면 해제 -> 체크 -> 부분 -> 해제 로 순환한다(표준 TCheckBox 와 같은 차례).
     꺼져 있으면 부분 선택을 건너뛴다 — 코드로 세운 cbGrayed 는 클릭 한 번에 해제로 간다. }
@@ -693,24 +693,24 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.SetLangKey(const AValue: string);
+procedure TCheckBox.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TSCCheckBox.ApplyLanguage;
+procedure TCheckBox.ApplyLanguage;
 begin
   if FLangKey <> '' then
     Caption := SLang(FLangKey);
 end;
 
-procedure TSCCheckBox.ThemeChanged;
+procedure TCheckBox.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TSCCheckBox.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCheckBox.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBoxX, LBoxY: Integer;
   LBoxRect, LTextRect: TRect;
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.SetErrorText(const AValue: string);
+procedure TCheckBox.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -859,12 +859,12 @@ begin
   Invalidate;
 end;
 
-function TSCCheckBox.GetErrorText: string;
+function TCheckBox.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-function TSCCheckBox.ValidateInput(out AError: string): Boolean;
+function TCheckBox.ValidateInput(out AError: string): Boolean;
 begin
   AError := '';
 
@@ -887,7 +887,7 @@ begin
   Result := AError = '';
 end;
 
-procedure TSCCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCheckBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -899,7 +899,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCheckBox.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -910,37 +910,37 @@ begin
   end;
 end;
 
-function TSCCheckBox.UIARole: TSCUIARole;
+function TCheckBox.UIARole: TSCUIARole;
 begin
   Result := urCheckBox;
 end;
 
-function TSCCheckBox.UIAName: string;
+function TCheckBox.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 end;
 
-function TSCCheckBox.UIAValue: string;
+function TCheckBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCCheckBox.UIAPatterns: TSCUIAPatterns;
+function TCheckBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upToggle];
 end;
 
-function TSCCheckBox.UIAEnabled: Boolean;
+function TCheckBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCheckBox.UIAInvoke;
+procedure TCheckBox.UIAInvoke;
 begin
   // 체크박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCCheckBox.UIAToggleState: TSCUIAToggle;
+function TCheckBox.UIAToggleState: TSCUIAToggle;
 begin
   { 부분 선택은 UIA 에도 그대로 전한다 — 스크린리더가 "일부 선택"으로 읽는다. }
   if FState = cbGrayed then
@@ -958,7 +958,7 @@ begin
   end;
 end;
 
-procedure TSCCheckBox.UIAToggle;
+procedure TCheckBox.UIAToggle;
 begin
   // 실제 클릭 경로(MouseDown/KeyDown)와 동일하게 Enabled 가드 + OnClick 발화.
   if Enabled then
@@ -968,70 +968,70 @@ begin
   end;
 end;
 
-function TSCCheckBox.UIAReadOnly: Boolean;
+function TCheckBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCheckBox.UIASetValue(const AValue: string);
+procedure TCheckBox.UIASetValue(const AValue: string);
 begin
   // 체크박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCCheckBox.UIAElements: TSCUIAElements;
+function TCheckBox.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCCheckBox.UIAElementInvoke(const AId: Integer);
+procedure TCheckBox.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCCheckBox.UIAElementSelect(const AId: Integer);
+procedure TCheckBox.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCCheckBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCheckBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCCheckBox.UIASelected: Boolean;
+function TCheckBox.UIASelected: Boolean;
 begin
   // 체크박스는 선택 항목형 컨트롤 아님(Toggle 패턴으로 노출).
   Result := False;
 end;
 
-procedure TSCCheckBox.UIASelectSelf;
+procedure TCheckBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCheckBox.UIAElementToggle(const AId: Integer);
+procedure TCheckBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCCheckBox.UIARange: TSCUIARange;
+function TCheckBox.UIARange: TSCUIARange;
 begin
   // 체크박스는 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCheckBox.UIARangeSetValue(const AValue: Double);
+procedure TCheckBox.UIARangeSetValue(const AValue: Double);
 begin
   // 체크박스는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCheckBox.UIAExpanded: Boolean;
+function TCheckBox.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCCheckBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TCheckBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1042,8 +1042,8 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCRadioButton'}
-constructor TSCRadioButton.Create(AOwner: TComponent);
+{$REGION 'TRadioButton'}
+constructor TRadioButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1065,39 +1065,39 @@ begin
   Height := 20;
 end;
 
-destructor TSCRadioButton.Destroy;
+destructor TRadioButton.Destroy;
 begin
   inherited;
   FreeAndNil(FFocusBorder);
 end;
 
-function TSCRadioButton.GetShowFocusRect: Boolean;
+function TRadioButton.GetShowFocusRect: Boolean;
 begin
   Result := FFocusBorder.Visible;
 end;
 
-procedure TSCRadioButton.SetShowFocusRect(AValue: Boolean);
+procedure TRadioButton.SetShowFocusRect(AValue: Boolean);
 begin
   FFocusBorder.Visible := AValue;
 end;
 
-procedure TSCRadioButton.FocusBorderChanged(ASender: TObject);
+procedure TRadioButton.FocusBorderChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCRadioButton.SetFocusBorder(const AValue: TBorder);
+procedure TRadioButton.SetFocusBorder(const AValue: TBorder);
 begin
   FFocusBorder.Assign(AValue);
 end;
 
-procedure TSCRadioButton.ApplyLanguage;
+procedure TRadioButton.ApplyLanguage;
 begin
   if FLangKey <> '' then
     Caption := SLang(FLangKey);
 end;
 
-procedure TSCRadioButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TRadioButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -1115,7 +1115,7 @@ begin
   end;
 end;
 
-procedure TSCRadioButton.CMTextChanged(var AMsg: TMessage);
+procedure TRadioButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1123,7 +1123,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRadioButton.SetChecked(AValue: Boolean);
+procedure TRadioButton.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
@@ -1138,9 +1138,9 @@ begin
       for var I := 0 to Parent.ControlCount - 1 do
       begin
         var LCtrl := Parent.Controls[I];
-        if (LCtrl <> Self) and (LCtrl is TSCRadioButton) then
+        if (LCtrl <> Self) and (LCtrl is TRadioButton) then
         begin
-          var LRB := TSCRadioButton(LCtrl);
+          var LRB := TRadioButton(LCtrl);
           if LRB.GroupIndex = FGroupIndex then
             LRB.Checked := False;
         end;
@@ -1151,18 +1151,18 @@ begin
   end;
 end;
 
-procedure TSCRadioButton.SetLangKey(const AValue: string);
+procedure TRadioButton.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TSCRadioButton.ThemeChanged;
+procedure TRadioButton.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TSCRadioButton.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TRadioButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LCX, LCY, LR: Integer;
   LTextRect: TRect;
@@ -1282,7 +1282,7 @@ begin
   end;
 end;
 
-procedure TSCRadioButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRadioButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton = mbLeft then
@@ -1296,7 +1296,7 @@ begin
   end;
 end;
 
-procedure TSCRadioButton.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TRadioButton.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -1310,83 +1310,83 @@ begin
   end;
 end;
 
-function TSCRadioButton.UIARole: TSCUIARole;
+function TRadioButton.UIARole: TSCUIARole;
 begin
   Result := urRadioButton;
 end;
 
-function TSCRadioButton.UIAName: string;
+function TRadioButton.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 end;
 
-function TSCRadioButton.UIAValue: string;
+function TRadioButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCRadioButton.UIAPatterns: TSCUIAPatterns;
+function TRadioButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelectionItem];
 end;
 
-function TSCRadioButton.UIAEnabled: Boolean;
+function TRadioButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRadioButton.UIAInvoke;
+procedure TRadioButton.UIAInvoke;
 begin
   // 라디오버튼은 SelectionItem 으로 선택한다(Invoke 패턴 미광고).
 end;
 
-function TSCRadioButton.UIAToggleState: TSCUIAToggle;
+function TRadioButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRadioButton.UIAToggle;
+procedure TRadioButton.UIAToggle;
 begin
   // Toggle 패턴 미광고 — no-op.
 end;
 
-function TSCRadioButton.UIAReadOnly: Boolean;
+function TRadioButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCRadioButton.UIASetValue(const AValue: string);
+procedure TRadioButton.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미광고 — no-op.
 end;
 
-function TSCRadioButton.UIAElements: TSCUIAElements;
+function TRadioButton.UIAElements: TSCUIAElements;
 begin
   // 단일요소 — 내부 요소 없음.
   Result := nil;
 end;
 
-procedure TSCRadioButton.UIAElementInvoke(const AId: Integer);
+procedure TRadioButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음(no-op).
 end;
 
-procedure TSCRadioButton.UIAElementSelect(const AId: Integer);
+procedure TRadioButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음(no-op).
 end;
 
-procedure TSCRadioButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRadioButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCRadioButton.UIASelected: Boolean;
+function TRadioButton.UIASelected: Boolean;
 begin
   Result := FChecked;
 end;
 
-procedure TSCRadioButton.UIASelectSelf;
+procedure TRadioButton.UIASelectSelf;
 begin
   // 실제 클릭 경로(MouseDown/KeyDown)와 동일하게 Enabled 가드 + OnClick 발화.
   if Enabled and not FChecked then
@@ -1396,29 +1396,29 @@ begin
   end;
 end;
 
-procedure TSCRadioButton.UIAElementToggle(const AId: Integer);
+procedure TRadioButton.UIAElementToggle(const AId: Integer);
 begin
   // 단일요소 — 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCRadioButton.UIARange: TSCUIARange;
+function TRadioButton.UIARange: TSCUIARange;
 begin
   // 라디오버튼은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCRadioButton.UIARangeSetValue(const AValue: Double);
+procedure TRadioButton.UIARangeSetValue(const AValue: Double);
 begin
   // 라디오버튼은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCRadioButton.UIAExpanded: Boolean;
+function TRadioButton.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCRadioButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TRadioButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1430,8 +1430,8 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCGroupBox'}
-constructor TSCGroupBox.Create(AOwner: TComponent);
+{$REGION 'TGroupBox'}
+constructor TGroupBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1457,13 +1457,13 @@ begin
   Height := 100;
 end;
 
-procedure TSCGroupBox.ApplyLanguage;
+procedure TGroupBox.ApplyLanguage;
 begin
   if FLangKey <> '' then
     Caption := SLang(FLangKey);
 end;
 
-destructor TSCGroupBox.Destroy;
+destructor TGroupBox.Destroy;
 begin
   FreeAndNil(FContentPadding);
   FreeAndNil(FHeaderFont);
@@ -1474,7 +1474,7 @@ begin
   FreeAndNil(FBorder);
 end;
 
-procedure TSCGroupBox.AdjustClientRect(var Rect: TRect);
+procedure TGroupBox.AdjustClientRect(var Rect: TRect);
 var
   LInset: Integer;
 begin
@@ -1515,7 +1515,7 @@ begin
   Dec(Rect.Bottom, PaddingOf(3));
 end;
 
-function TSCGroupBox.PaintedBgColor: TColor;
+function TGroupBox.PaintedBgColor: TColor;
 begin
   { Paint 와 <b>같은 규칙</b>이어야 한다 — 여기가 어긋나면 자식의 둥근 모서리가 깨진다. }
   var LState := ssNormal;
@@ -1531,7 +1531,7 @@ begin
   end;
 end;
 
-procedure TSCGroupBox.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TGroupBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 일반 }
   var LState := ssNormal;
@@ -1610,7 +1610,7 @@ begin
   end;
 end;
 
-function TSCGroupBox.TitleParams: TGroupTitleParams;
+function TGroupBox.TitleParams: TGroupTitleParams;
 begin
   Result := Default(TGroupTitleParams);
   Result.Text := FCaption;
@@ -1638,24 +1638,24 @@ begin
   end;
 end;
 
-function TSCGroupBox.PaddingOf(AIndex: Integer): Integer;
+function TGroupBox.PaddingOf(AIndex: Integer): Integer;
 begin
   { Effective 가 −1(변별 미지정)을 균일값으로 풀어 준다. 값은 96DPI 논리라 여기서 스케일. }
   Result := MulDiv(FContentPadding.Effective[AIndex], FCurrentPPI, 96);
 end;
 
-procedure TSCGroupBox.HeaderFontChanged(ASender: TObject);
+procedure TGroupBox.HeaderFontChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCGroupBox.ContentPaddingChanged(ASender: TObject);
+procedure TGroupBox.ContentPaddingChanged(ASender: TObject);
 begin
   Realign;      // 자식 배치 영역이 바뀌므로 재배치
   Invalidate;
 end;
 
-procedure TSCGroupBox.SetHeaderColor(AValue: TColor);
+procedure TGroupBox.SetHeaderColor(AValue: TColor);
 begin
   if FHeaderColor <> AValue then
   begin
@@ -1664,17 +1664,17 @@ begin
   end;
 end;
 
-function TSCGroupBox.IsHeaderFontStored: Boolean;
+function TGroupBox.IsHeaderFontStored: Boolean;
 begin
   Result := not FontIsFresh(FHeaderFont);
 end;
 
-procedure TSCGroupBox.SetHeaderFont(AValue: TFont);
+procedure TGroupBox.SetHeaderFont(AValue: TFont);
 begin
   FHeaderFont.Assign(AValue);
 end;
 
-procedure TSCGroupBox.SetHeaderHeight(AValue: Integer);
+procedure TGroupBox.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1690,7 +1690,7 @@ begin
   end;
 end;
 
-procedure TSCGroupBox.SetCaptionAlignment(AValue: TAlignment);
+procedure TGroupBox.SetCaptionAlignment(AValue: TAlignment);
 begin
   if FCaptionAlignment <> AValue then
   begin
@@ -1699,18 +1699,18 @@ begin
   end;
 end;
 
-procedure TSCGroupBox.BorderChanged(ASender: TObject);
+procedure TGroupBox.BorderChanged(ASender: TObject);
 begin
   { 굵기·표시가 바뀌어도 자식 배치 영역은 ContentPadding 이 정한다 — 다시 그리기만 한다. }
   Invalidate;
 end;
 
-procedure TSCGroupBox.SetBorder(const AValue: TBorder);
+procedure TGroupBox.SetBorder(const AValue: TBorder);
 begin
   FBorder.Assign(AValue);
 end;
 
-procedure TSCGroupBox.SetTitleStyle(AValue: TGroupTitleStyle);
+procedure TGroupBox.SetTitleStyle(AValue: TGroupTitleStyle);
 begin
   if FTitleStyle <> AValue then
   begin
@@ -1722,13 +1722,13 @@ begin
   end;
 end;
 
-function TSCGroupBox.SetDisplayText(const AValue: string): Boolean;
+function TGroupBox.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCGroupBox.CMTextChanged(var AMsg: TMessage);
+procedure TGroupBox.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1736,23 +1736,23 @@ begin
   Invalidate;
 end;
 
-procedure TSCGroupBox.SetContentPadding(const AValue: TSCPadding);
+procedure TGroupBox.SetContentPadding(const AValue: TSCPadding);
 begin
   FContentPadding.Assign(AValue);
 end;
 
-procedure TSCGroupBox.SetLangKey(const AValue: string);
+procedure TGroupBox.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TSCGroupBox.ThemeChanged;
+procedure TGroupBox.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TSCGroupBox.RecalcCaptionHeight;
+procedure TGroupBox.RecalcCaptionHeight;
 begin
   { 주의: HeaderHeight 를 정했으면 그것이 캡션 높이다 — 그리는 띠(TitleParams.BandHeightPx)와
     자리를 비우는 높이(AdjustClientRect)가 <b>같은 값을 봐야</b> 한다. HeaderHeight 가
@@ -1788,30 +1788,30 @@ begin
   end;
 end;
 
-procedure TSCGroupBox.CMFontChanged(var AMsg: TMessage);
+procedure TGroupBox.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-procedure TSCGroupBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TGroupBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-procedure TSCGroupBox.Resize;
+procedure TGroupBox.Resize;
 begin
   inherited;
   RecalcCaptionHeight;
 end;
 
-function TSCGroupBox.UIARole: TSCUIARole;
+function TGroupBox.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCGroupBox.UIAName: string;
+function TGroupBox.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then
@@ -1824,97 +1824,97 @@ begin
   end;
 end;
 
-function TSCGroupBox.UIAValue: string;
+function TGroupBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCGroupBox.UIAPatterns: TSCUIAPatterns;
+function TGroupBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCGroupBox.UIAEnabled: Boolean;
+function TGroupBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCGroupBox.UIAInvoke;
+procedure TGroupBox.UIAInvoke;
 begin
   // 그룹박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCGroupBox.UIAToggleState: TSCUIAToggle;
+function TGroupBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCGroupBox.UIAToggle;
+procedure TGroupBox.UIAToggle;
 begin
   // 그룹박스는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCGroupBox.UIAReadOnly: Boolean;
+function TGroupBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCGroupBox.UIASetValue(const AValue: string);
+procedure TGroupBox.UIASetValue(const AValue: string);
 begin
   // 그룹박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCGroupBox.UIAElements: TSCUIAElements;
+function TGroupBox.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCGroupBox.UIAElementInvoke(const AId: Integer);
+procedure TGroupBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCGroupBox.UIAElementSelect(const AId: Integer);
+procedure TGroupBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCGroupBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TGroupBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCGroupBox.UIASelected: Boolean;
+function TGroupBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGroupBox.UIASelectSelf;
+procedure TGroupBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCGroupBox.UIAElementToggle(const AId: Integer);
+procedure TGroupBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCGroupBox.UIARange: TSCUIARange;
+function TGroupBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCGroupBox.UIARangeSetValue(const AValue: Double);
+procedure TGroupBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCGroupBox.UIAExpanded: Boolean;
+function TGroupBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGroupBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TGroupBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1934,7 +1934,7 @@ constructor TRadioButtonGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FButtons := TObjectList<TSCRadioButton>.Create(False);
+  FButtons := TObjectList<TRadioButton>.Create(False);
   FColumns := 1;
   FItemIndex := -1;
   FItems := TItems.Create(Self, TSCItem);
@@ -1998,7 +1998,7 @@ end;
 
 procedure TRadioButtonGroup.UpdateButtons;
 var
-  LBtn: TSCRadioButton;
+  LBtn: TRadioButton;
 begin
   { 기존 버튼 제거 — OwnsObjects=False 이므로 명시 해제 }
   for var I := FButtons.Count - 1 downto 0 do
@@ -2008,7 +2008,7 @@ begin
   { 새 버튼 생성 }
   for var I := 0 to FItems.Count - 1 do
   begin
-    LBtn := TSCRadioButton.Create(Self);
+    LBtn := TRadioButton.Create(Self);
     LBtn.Parent := Self;
     LBtn.Caption := FItems[I].Caption;
     LBtn.Enabled := FItems[I].Enabled;
@@ -2068,7 +2068,7 @@ procedure TRadioButtonGroup.ButtonClick(Sender: TObject);
 var
   LNewIndex: Integer;
 begin
-  LNewIndex := (Sender as TSCRadioButton).Tag;
+  LNewIndex := (Sender as TRadioButton).Tag;
   if FItemIndex <> LNewIndex then
   begin
     FItemIndex := LNewIndex;
@@ -2141,7 +2141,7 @@ end;
 
 function TRadioButtonGroup.UIAElements: TSCUIAElements;
 begin
-  // 자식 라디오버튼(TSCRadioButton)이 각자 프로바이더로 노출되므로 내부 요소 스냅샷 불요.
+  // 자식 라디오버튼(TRadioButton)이 각자 프로바이더로 노출되므로 내부 요소 스냅샷 불요.
   Result := nil;
 end;
 
@@ -2199,5 +2199,9 @@ begin
 end;
 
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TCheckBox, TRadioButton, TGroupBox]);
 
 end.

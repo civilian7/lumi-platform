@@ -42,11 +42,11 @@ type
   /// </summary>
   TSCInspectorStringsDialog = class(TDialog)
   private
-    FBtnCancel: TSCButton;
-    FBtnOK: TSCButton;
+    FBtnCancel: TButton;
+    FBtnOK: TButton;
     FMemo: TMemo;
-    FPanelBody: TSCPanel;
-    FPanelFooter: TSCPanel;
+    FPanelBody: TPanel;
+    FPanelFooter: TPanel;
 
     FStrings: TStrings;
     procedure DoBtnClick(ASender: TObject);
@@ -77,14 +77,14 @@ type
   /// </summary>
   TSCInspectorGraphicDialog = class(TDialog)
   private
-    FBtnCancel: TSCButton;
-    FBtnClear: TSCButton;
-    FBtnLoad: TSCButton;
-    FBtnOK: TSCButton;
-    FBtnSave: TSCButton;
+    FBtnCancel: TButton;
+    FBtnClear: TButton;
+    FBtnLoad: TButton;
+    FBtnOK: TButton;
+    FBtnSave: TButton;
     FImage: TWicImageView;
-    FPanelBody: TSCPanel;
-    FPanelFooter: TSCPanel;
+    FPanelBody: TPanel;
+    FPanelFooter: TPanel;
     FPicture: TPicture;
 
     FGraphic: TGraphic;
@@ -126,19 +126,19 @@ type
   /// </summary>
   TSCInspectorCollectionDialog = class(TDialog)
   private
-    FBtnAdd: TSCButton;
-    FBtnClose: TSCButton;
-    FBtnDelete: TSCButton;
-    FBtnDown: TSCButton;
-    FBtnUp: TSCButton;
+    FBtnAdd: TButton;
+    FBtnClose: TButton;
+    FBtnDelete: TButton;
+    FBtnDown: TButton;
+    FBtnUp: TButton;
     FCollection: TCollection;
     FInspector: TComponent;   // 실제 타입은 TSCObjectInspector — 순환 참조를 피해 TComponent 로 보관
     FList: TListBox;
     FModified: Boolean;
-    FPanelBody: TSCPanel;
-    FPanelButtons: TSCPanel;
-    FPanelFooter: TSCPanel;
-    FPanelLeft: TSCPanel;
+    FPanelBody: TPanel;
+    FPanelButtons: TPanel;
+    FPanelFooter: TPanel;
+    FPanelLeft: TPanel;
 
     procedure CMRefreshItems(var AMessage: TMessage); message CM_INSPECTOR_COLLECTION_REFRESH;
     procedure DoAdd;
@@ -250,13 +250,13 @@ end;
 procedure TSCInspectorStringsDialog.CreateControls;
 begin
   { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
-  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter := TPanel.Create(Self);
   FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
   FPanelFooter.Align := alBottom;
   FPanelFooter.Height := Sc(FOOTER_HEIGHT);
   FPanelFooter.Color := Theme('bg.secondary');
 
-  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := FPanelFooter;
   FBtnCancel.Caption := SLang('btn.cancel');
   FBtnCancel.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -266,7 +266,7 @@ begin
   FBtnCancel.TabOrder := 2;
   FBtnCancel.OnClick := DoBtnClick;
 
-  FBtnOK := TSCButton.Create(Self);
+  FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := FPanelFooter;
   FBtnOK.Caption := SLang('btn.ok');
   FBtnOK.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH * 2 + PAD * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -277,7 +277,7 @@ begin
   FBtnOK.OnClick := DoBtnClick;
 
   { 바디 }
-  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody := TPanel.Create(Self);
   FPanelBody.Parent := ContentPanel;
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
@@ -297,7 +297,7 @@ end;
 
 procedure TSCInspectorStringsDialog.DoBtnClick(ASender: TObject);
 begin
-  if TSCButton(ASender).Tag = 1 then
+  if TButton(ASender).Tag = 1 then
   begin
     ModalResult := mrOk;
   end
@@ -378,13 +378,13 @@ end;
 procedure TSCInspectorGraphicDialog.CreateControls;
 begin
   { 푸터 — 좌측은 불러오기/저장/지우기, 우측은 확인/취소 }
-  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter := TPanel.Create(Self);
   FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
   FPanelFooter.Align := alBottom;
   FPanelFooter.Height := Sc(FOOTER_HEIGHT);
   FPanelFooter.Color := Theme('bg.secondary');
 
-  FBtnLoad := TSCButton.Create(Self);
+  FBtnLoad := TButton.Create(Self);
   FBtnLoad.Parent := FPanelFooter;
   FBtnLoad.Caption := '불러오기';
   FBtnLoad.SetBounds(Sc(PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -393,7 +393,7 @@ begin
   FBtnLoad.TabOrder := 1;
   FBtnLoad.OnClick := DoBtnClick;
 
-  FBtnSave := TSCButton.Create(Self);
+  FBtnSave := TButton.Create(Self);
   FBtnSave.Parent := FPanelFooter;
   FBtnSave.Caption := '저장';
   FBtnSave.SetBounds(Sc(PAD * 2 + BTN_WIDTH), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -402,7 +402,7 @@ begin
   FBtnSave.TabOrder := 2;
   FBtnSave.OnClick := DoBtnClick;
 
-  FBtnClear := TSCButton.Create(Self);
+  FBtnClear := TButton.Create(Self);
   FBtnClear.Parent := FPanelFooter;
   FBtnClear.Caption := '지우기';
   FBtnClear.SetBounds(Sc(PAD * 3 + BTN_WIDTH * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -411,7 +411,7 @@ begin
   FBtnClear.TabOrder := 3;
   FBtnClear.OnClick := DoBtnClick;
 
-  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := FPanelFooter;
   FBtnCancel.Caption := SLang('btn.cancel');
   FBtnCancel.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -421,7 +421,7 @@ begin
   FBtnCancel.TabOrder := 5;
   FBtnCancel.OnClick := DoBtnClick;
 
-  FBtnOK := TSCButton.Create(Self);
+  FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := FPanelFooter;
   FBtnOK.Caption := SLang('btn.ok');
   FBtnOK.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH * 2 + PAD * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -432,7 +432,7 @@ begin
   FBtnOK.OnClick := DoBtnClick;
 
   { 바디 — 미리보기 }
-  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody := TPanel.Create(Self);
   FPanelBody.Parent := ContentPanel;
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
@@ -462,7 +462,7 @@ end;
 
 procedure TSCInspectorGraphicDialog.DoBtnClick(ASender: TObject);
 begin
-  case TSCButton(ASender).Tag of
+  case TButton(ASender).Tag of
     1:
       begin
         ModalResult := mrOk;
@@ -649,13 +649,13 @@ end;
 procedure TSCInspectorCollectionDialog.CreateControls;
 begin
   { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
-  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter := TPanel.Create(Self);
   FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
   FPanelFooter.Align := alBottom;
   FPanelFooter.Height := Sc(FOOTER_HEIGHT);
   FPanelFooter.Color := Theme('bg.secondary');
 
-  FBtnClose := TSCButton.Create(Self);
+  FBtnClose := TButton.Create(Self);
   FBtnClose.Parent := FPanelFooter;
   FBtnClose.Caption := SLang('btn.close');
   FBtnClose.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
@@ -666,25 +666,25 @@ begin
   FBtnClose.OnClick := DoBtnClick;
 
   { 바디 }
-  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody := TPanel.Create(Self);
   FPanelBody.Parent := ContentPanel;
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
 
   { 좌측 — 항목 목록 + 도구 버튼 }
-  FPanelLeft := TSCPanel.Create(Self);
+  FPanelLeft := TPanel.Create(Self);
   FPanelLeft.Parent := FPanelBody;
   FPanelLeft.Align := alLeft;
   FPanelLeft.Width := Sc(LIST_WIDTH);
   FPanelLeft.Color := Theme('bg');
 
-  FPanelButtons := TSCPanel.Create(Self);
+  FPanelButtons := TPanel.Create(Self);
   FPanelButtons.Parent := FPanelLeft;   // 도구 버튼 밴드를 먼저(alBottom) → 목록이 남은 영역을 먹는다
   FPanelButtons.Align := alBottom;
   FPanelButtons.Height := Sc(TOOLBAR_HEIGHT);
   FPanelButtons.Color := Theme('bg');
 
-  FBtnAdd := TSCButton.Create(Self);
+  FBtnAdd := TButton.Create(Self);
   FBtnAdd.Parent := FPanelButtons;
   FBtnAdd.Caption := '추가';
   FBtnAdd.SetBounds(Sc(PAD), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
@@ -693,7 +693,7 @@ begin
   FBtnAdd.TabOrder := 1;
   FBtnAdd.OnClick := DoBtnClick;
 
-  FBtnDelete := TSCButton.Create(Self);
+  FBtnDelete := TButton.Create(Self);
   FBtnDelete.Parent := FPanelButtons;
   FBtnDelete.Caption := '삭제';
   FBtnDelete.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4)), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
@@ -702,7 +702,7 @@ begin
   FBtnDelete.TabOrder := 2;
   FBtnDelete.OnClick := DoBtnClick;
 
-  FBtnUp := TSCButton.Create(Self);
+  FBtnUp := TButton.Create(Self);
   FBtnUp.Parent := FPanelButtons;
   FBtnUp.Caption := '위로';
   FBtnUp.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 2), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
@@ -711,7 +711,7 @@ begin
   FBtnUp.TabOrder := 3;
   FBtnUp.OnClick := DoBtnClick;
 
-  FBtnDown := TSCButton.Create(Self);
+  FBtnDown := TButton.Create(Self);
   FBtnDown.Parent := FPanelButtons;
   FBtnDown.Caption := '아래로';
   FBtnDown.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 3), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
@@ -788,7 +788,7 @@ procedure TSCInspectorCollectionDialog.DoBtnClick(ASender: TObject);
 begin
   // 주의: 알 수 없는 Tag(툴바에 새 버튼을 추가하며 Tag 지정을 빠뜨린 경우)는 아무 case 에도 걸리지
   //   않아 아무 동작도 하지 않는다 — else 를 "닫기" 로 두면 조용히 다이얼로그가 닫힌다.
-  case TSCButton(ASender).Tag of
+  case TButton(ASender).Tag of
     TAG_BTN_ADD:
       begin
         DoAdd;

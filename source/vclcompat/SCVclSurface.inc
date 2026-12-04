@@ -173,6 +173,8 @@
     procedure FocusChanged(AFocused: Boolean); override;
     procedure ContextPopup(X, Y: Single; var AHandled: Boolean); override;
     function WantKeys: TWantKeys; override;
+    { a designer's container: VCL's csAcceptsControls (a panel, a group box, a scroll box) }
+    function AcceptsControls: Boolean; override;
     procedure EnabledChanged; override;
     procedure VisibleChanged; override;
     procedure Resize; override;
@@ -736,6 +738,11 @@ procedure SC_SURFACE_CLASS.VisibleChanged;
 begin
   Perform(CM_VISIBLECHANGED, Ord(Visible), 0);
   Perform(CM_SHOWINGCHANGED, 0, 0);
+end;
+
+function SC_SURFACE_CLASS.AcceptsControls: Boolean;
+begin
+  Result := csAcceptsControls in FControlStyle;
 end;
 
 procedure SC_SURFACE_CLASS.Resize;

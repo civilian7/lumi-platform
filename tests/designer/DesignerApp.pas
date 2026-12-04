@@ -9,7 +9,7 @@ program DesignerApp;
 
 uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, DesignForms;
+  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCCheckControls, SCPanel, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, DesignForms;
 
 var
   Report: TStringList;
@@ -107,7 +107,7 @@ begin
   { drag the edit by (23, 9): on the grid of 4 it lands at (40, 56) }
   Drag(116, 62, 139, 71);
   Check((Designer.Selected = Form.NameEdit) and (Form.NameEdit.Left = 40) and (Form.NameEdit.Top = 56) and (Changes = 1),
-    'drag: selected, moved on the grid, one change', Format('left=%g top=%g changes=%d', [Form.NameEdit.Left,
+    'drag: selected, moved on the grid, one change', Format('left=%d top=%d changes=%d', [Form.NameEdit.Left,
       Form.NameEdit.Top, Changes]));
   var Moved := Designer.Save;
   Check(ChangedLines(Saved, Moved) = '[Bounds = (16, 48, 200, 28) -> Bounds = (40, 56, 200, 28)]',
@@ -116,7 +116,7 @@ begin
   { the bottom-right square resizes }
   Drag(40 + 200, 56 + 28, 40 + 219, 56 + 28);
   Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
-    'resize: the corner square, on the grid', Format('%g x %g', [Form.NameEdit.Width, Form.NameEdit.Height]));
+    'resize: the corner square, on the grid', Format('%d x %d', [Form.NameEdit.Width, Form.NameEdit.Height]));
 
   { the Edit menu's others: center in window, size to a value, lock }
   Designer.Select(Form.NameEdit);
@@ -141,14 +141,14 @@ begin
   var Snapped := Form.NameEdit.Left;
   Designer.Select(Form.NameEdit);
   Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
-  Check(Snapped = LabelLeftNow, 'snap lines: an edge meets a sibling''s', Format('%g (label %g)', [Snapped, LabelLeftNow]));
+  Check(Snapped = LabelLeftNow, 'snap lines: an edge meets a sibling''s', Format('%d (label %d)', [Snapped, LabelLeftNow]));
   { spacing: dropped 3 past the label's bottom + 8, the edit's top snaps to 8 under the label }
   var Wanted := Form.NameLabel.Top + Form.NameLabel.Height + 8;
   Drag(EditLeftNow + 40, EditTopNow + 12, EditLeftNow + 40, Wanted + 3 + 12);
   var SpacedTop := Form.NameEdit.Top;
   Designer.Select(Form.NameEdit);
   Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
-  Check(SpacedTop = Wanted, 'snap lines: spacing under a sibling', Format('%g (wanted %g)', [SpacedTop, Wanted]));
+  Check(SpacedTop = Wanted, 'snap lines: spacing under a sibling', Format('%d (wanted %d)', [SpacedTop, Wanted]));
   { baselines: beside the label, the edit's text line 2 above the label's (its top edge further off) - it moves onto it (Delphi's text snap line) }
   var LabelBaseline := Form.NameLabel.Top + Form.NameLabel.TextBaseline;
   var EditOwn := Form.NameEdit.TextBaseline;
@@ -160,7 +160,7 @@ begin
   Designer.Select(Form.NameEdit);
   Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
   Check((EditOwn > 0) and (Abs(BaselineGap) < 0.5), 'snap lines: text baselines meet',
-    Format('gap %g (label baseline %g, edit %g; label %g+%g, edit top %g h %g, dropped at %g)', [BaselineGap, LabelBaseline, EditOwn,
+    Format('gap %g (label baseline %g, edit %g; label %d+%d, edit top %d h %d, dropped at %g)', [BaselineGap, LabelBaseline, EditOwn,
     Form.NameLabel.Top, Form.NameLabel.Height, DroppedTop, Form.NameEdit.Height, BesideTop]));
   { Delphi's keys: Ctrl+arrow moves one pixel, an arrow selects the neighbour, Esc the parent }
   Designer.KeyDown(VK_RIGHT, False, True, False);
@@ -180,7 +180,7 @@ begin
   Designer.KeyDown(VK_ESCAPE, False, False, False);
   Mouse(WM_LBUTTONUP, Form.NameEdit.Left + 44, Form.NameEdit.Top + 4);
   Check((DraggedTo <> BeforeLeft) and (Form.NameEdit.Left = BeforeLeft) and (Designer.Selected = Form.NameEdit),
-    'Esc while dragging: back', Format('%g -> %g -> %g', [BeforeLeft, DraggedTo, Form.NameEdit.Left]));
+    'Esc while dragging: back', Format('%d -> %d -> %d', [BeforeLeft, DraggedTo, Form.NameEdit.Left]));
 
   { the base form's button: selected, not deleted, its handler not run }
   Mouse(WM_LBUTTONDOWN, 340, 190);
@@ -206,7 +206,7 @@ begin
   Check(Assigned(Dragged) and (Dragged.Left = 200) and (Dragged.Top = 120) and (Dragged.Width = 100) and
     (Dragged.Height = 40) and (Dragged.Caption = 'Label1') and (Designer.PlaceClass = nil) and (Designer.Selected = Dragged),
     'place: a drag gives the rectangle, the caption is the name',
-    if Assigned(Dragged) then Format('%g,%g %gx%g', [Dragged.Left, Dragged.Top, Dragged.Width, Dragged.Height]) else 'none');
+    if Assigned(Dragged) then Format('%d,%d %dx%d', [Dragged.Left, Dragged.Top, Dragged.Width, Dragged.Height]) else 'none');
   Designer.DeleteSelected;
 
   { a container: a check box placed on a panel goes inside it, at the panel's own coordinates;
@@ -221,7 +221,7 @@ begin
   Check(Assigned(Panel) and Assigned(Box) and (Box.Parent = Panel) and (Box.Left = 12) and (Box.Top = 16) and
     (Box.Caption = 'CheckBox1') and (Pos('CheckBox1: TCheckBox', Designer.Save) > 0),
     'container: placed inside the panel',
-    if Assigned(Box) then Format('%s %g,%g', [Box.Parent.Name, Box.Left, Box.Top]) else 'none');
+    if Assigned(Box) then Format('%s %d,%d', [Box.Parent.Name, Box.Left, Box.Top]) else 'none');
   { dragged out of the panel onto the form: the form's again, where it was dropped; back in: the panel's }
   Designer.SnapLines := False;
   Designer.Select(Box);
@@ -230,7 +230,7 @@ begin
   var OutTop := Box.Top;
   Drag(212 + 40, 300 + 12, 212 + 40, 216 + 12);
   Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
-    'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
+    'drag: out of a container and into it', Format('%s %d / %s %d', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
   Designer.SnapLines := True;
   { zoom: Ctrl+wheel up - the form drawn larger, its units the same; a click at the zoomed spot still hits the edit }
   var WidthBefore := Form.Width;
@@ -265,7 +265,7 @@ begin
   var Box2 := Form.FindComponent('CheckBox2') as TCheckBox;
   Check(PastedOk and (Pos('CheckBox1: TCheckBox', Copied) > 0) and Assigned(Panel2) and Assigned(Box2) and
     (Box2.Parent = Panel2) and (Panel2.Parent = Form) and (Panel2.Left = Panel.Left + 8) and (Designer.Selected = Panel2),
-    'clipboard: copy and paste as form text', Format('ok=%s panel2=%s box2=%s parent=%s left=%g sel=%s', [BoolToStr(PastedOk, True), BoolToStr(Assigned(Panel2), True), BoolToStr(Assigned(Box2), True), if Assigned(Box2) and Assigned(Box2.Parent) then Box2.Parent.Name else '-', if Assigned(Panel2) then Panel2.Left else -1, if Assigned(Designer.Selected) then Designer.Selected.Name else '-']));
+    'clipboard: copy and paste as form text', Format('ok=%s panel2=%s box2=%s parent=%s left=%d sel=%s', [BoolToStr(PastedOk, True), BoolToStr(Assigned(Panel2), True), BoolToStr(Assigned(Box2), True), if Assigned(Box2) and Assigned(Box2.Parent) then Box2.Parent.Name else '-', if Assigned(Panel2) then Panel2.Left else -1, if Assigned(Designer.Selected) then Designer.Selected.Name else '-']));
   Designer.Select(Panel2);
   Designer.DeleteSelected;
   Designer.Select(Panel);
@@ -297,7 +297,7 @@ begin
   var RightsAligned := Form.NameEdit.Left + Form.NameEdit.Width = Form.NameLabel.Left + Form.NameLabel.Width;
   Designer.SizeSelection(dsWidthSmallest);
   Check(RightsAligned and (Form.NameEdit.Width = Form.NameLabel.Width) and (Form.NameEdit.Top = EditTop),
-    'align and size: to the first one', Format('%g %g', [Form.NameEdit.Left, Form.NameEdit.Width]));
+    'align and size: to the first one', Format('%d %d', [Form.NameEdit.Left, Form.NameEdit.Width]));
   Form.NameEdit.SetBounds(EditLeft, EditTop, EditWidth, Form.NameEdit.Height);
   Designer.Select(Form);
 
@@ -329,7 +329,8 @@ begin
   PlainDesigner.MoveSelected(4, 0);
   var PlainChange := ChangedLines(Saved, PlainDesigner.Save);
   var LabelDeleted := PlainDesigner.DeleteSelected;
-  Check((PlainChange = '[Bounds = (16, 16, 120, 24) -> Bounds = (20, 16, 120, 24)]') and
+  { the label sizes itself to its caption (AutoSize, as Delphi's): 34 wide, not the file's 120 }
+  Check((PlainChange = '[Bounds = (16, 16, 34, 24) -> Bounds = (20, 16, 34, 24)]') and
     PlainDesigner.IsInherited(Plain.FindComponent('OkButton')) and LabelDeleted,
     'design load: the designer edits it, one line', PlainChange);
   PlainDesigner.Free;

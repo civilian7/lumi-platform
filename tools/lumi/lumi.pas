@@ -1209,9 +1209,10 @@ begin
     Lines.Free;
   end;
 
-  { the platform's units from their ppus here first: their sources are not on the path }
+  { the platform's units from their ppus here first (lib\win64 is searched before the sources); source\data for
+    Lumi, which controls contains: the platform in one name, the standard controls with it }
   var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat', PlatformDir + 'source\rtl\winapi',
-    PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\sc');
+    PlatformDir + 'tools\common', PlatformDir + 'source\data'] + SourceTree(PlatformDir + 'source\sc');
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
     PackageUnits(PlatformDir + 'source\sc\controls.dpk');
   var Driver := LibDir + 'controls_all.pas';
@@ -1312,8 +1313,6 @@ begin
   if Result then
     Result := Compile(DataDir + '\Data.Window.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   if Result then
-    Result := Compile(DataDir + '\Lumi.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
-  if Result then
     Result := Compile(DataDir + '\data.dpk', ['-WB130000000', '-Xg'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   if Result then
     Result := BuildControls;
@@ -1355,6 +1354,16 @@ begin
     IndexDir(PlatformDir + 'source\data', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
     IndexDir(PlatformDir + 'source\net', '', Index);
+    { the standard controls: the units of sc and controls (what applications link; Lumi is in source\data) }
+    var ScDirs := SourceTree(PlatformDir + 'source\sc') + [PlatformDir + 'source\vclcompat'];
+    for var ScUnit in PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
+      PackageUnits(PlatformDir + 'source\sc\controls.dpk') do
+      for var ScDir in ScDirs do
+        if FileExists(ScDir + '\' + ScUnit + '.pas') then
+        begin
+          IndexFile(ScDir + '\' + ScUnit + '.pas', ScUnit, Index);
+          Break;
+        end;
     IndexRtl(Index);
     Index.Sorted := True;
     Index.Duplicates := dupIgnore;

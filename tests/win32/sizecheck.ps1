@@ -54,7 +54,7 @@ $units = ($items.Unit | Sort-Object -Unique) -join ', '
 $pas = @('program pasizes;', '{$APPTYPE CONSOLE}', "uses $units;", 'begin') +
   ($items | ForEach-Object { "  WriteLn('$($_.C) ', SizeOf($($_.Unit).$($_.Name)));" }) + @('end.')
 Set-Content "$Work\pasizes.pas" $pas
-$log = & "$Bin\ppcx64.exe" -n "@$Bin\moon-base.cfg" "@$Root\platform.cfg" "-FU$Work" "-FE$Work" "-Fu$Src" -vq "$Work\pasizes.pas" 2>&1 | ForEach-Object { "$_" }
+$log = & "$Bin\ppcx64.exe" -n "@$Bin\moon-base.cfg" "@$Root\platform.cfg" "-FU$Work" "-FE$Work" "-Fu$Root\lib\win64\base" "-Fu$Root\lib\win64\fpc" "-Fu$Src" -vq "$Work\pasizes.pas" 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { $log | Select-String 'Error|Fatal' | Select-Object -First 10; Write-Host 'SIZE_CHECK FAIL: Pascal side does not compile'; exit 1 }
 $pasSize = @{}
 & "$Work\pasizes.exe" | ForEach-Object { $a = $_ -split ' '; $pasSize[$a[0]] = [int]$a[1] }

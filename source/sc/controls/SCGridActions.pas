@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   <see cref="TSCGrid"/> 를 대상으로 하는 표준 액션 모음.
+///   <see cref="TGrid"/> 를 대상으로 하는 표준 액션 모음.
 /// </summary>
 /// <remarks>
 ///   주의: <c>SCActions</c> 에서 떼어낸 것이다 — 거기 있으면 기본 액션을 쓰려는 것만으로
@@ -25,7 +25,7 @@ type
   protected
     function TargetClass: TControlClass; override;
     /// <summary>대상 그리드. 없으면 nil.</summary>
-    function GridTarget(ATarget: TObject): TSCGrid;
+    function GridTarget(ATarget: TObject): TGrid;
   end;
 
   /// <summary>그리드의 모든 행을 선택한다.</summary>
@@ -146,12 +146,12 @@ uses
 
 function TCustomGridAction.TargetClass: TControlClass;
 begin
-  Result := TSCGrid;
+  Result := TGrid;
 end;
 
-function TCustomGridAction.GridTarget(ATarget: TObject): TSCGrid;
+function TCustomGridAction.GridTarget(ATarget: TObject): TGrid;
 begin
-  Result := TSCGrid(ResolveTarget(ATarget));
+  Result := TGrid(ResolveTarget(ATarget));
 end;
 
 {$ENDREGION}

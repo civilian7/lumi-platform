@@ -12,7 +12,7 @@ procedure Register;
 implementation
 
 uses
-  Classes, UI.Forms, UI.StdCtrls, UI.Grids, Data.Window;
+  Classes, UI.Forms, SCLabels, SCEdit, SCButtons, SCGrid, Data.Window;
 
 procedure Register;
 begin

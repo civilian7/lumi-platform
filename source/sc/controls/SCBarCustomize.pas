@@ -39,8 +39,8 @@ type
     FContainer: TBarContainer;
     FBandList: TListBox;
     FItemList: TListBox;
-    FDownButton: TSCButton;
-    FUpButton: TSCButton;
+    FDownButton: TButton;
+    FUpButton: TButton;
     /// <summary>목록을 채우는 중인가 — 그때 오는 신호는 사용자의 뜻이 아니다.</summary>
     FFilling: Boolean;
     function  CurrentBar: TToolBar;
@@ -186,12 +186,12 @@ begin
   var LGap := ScaleValue(COLUMN_GAP);
 
   { ── 왼쪽: 도구 모음 ── }
-  var LLeft := TSCPanel.Create(Self);
+  var LLeft := TPanel.Create(Self);
   LLeft.Parent := ContentPanel;
   LLeft.Align := alLeft;
   LLeft.Width := ScaleValue(180);
 
-  var LLeftCap := TSCLabel.Create(Self);
+  var LLeftCap := TLabel.Create(Self);
   LLeftCap.Parent := LLeft;
   LLeftCap.Align := alTop;
   LLeftCap.Caption := SRes(@SBarCustomizeLeftCapCaption);
@@ -211,7 +211,7 @@ begin
   { 주의: <b>양쪽에 틈을 둔다</b> — 폭을 <c>단추 + 한 틈</c> 으로 잡으면 단추의 <b>오른쪽 변이
     창 가장자리에 붙어</b> 잘린 것처럼 보인다. 왼쪽 틈은 목록과
     떼는 몫, 오른쪽 틈은 창 가장자리와 떼는 몫이라 둘 다 필요하다. }
-  var LMid := TSCPanel.Create(Self);
+  var LMid := TPanel.Create(Self);
   LMid.Parent := ContentPanel;
   LMid.Align := alRight;
   LMid.Width := ScaleValue(MOVE_BUTTON_WIDTH) + LGap * 2;
@@ -219,7 +219,7 @@ begin
   { 주의: <b>글자 글리프(▲▼)가 아니라 아이콘이다.</b> 그 글자는 글꼴마다 크기·굵기가 달라
     <b>단추 가운데에 작게 찍히거나 잘려</b> 무엇을 누르는 것인지 흐려진다 — 나머지 화면이
     전부 SVG 아이콘인데 여기만 글자였다. }
-  FUpButton := TSCButton.Create(Self);
+  FUpButton := TButton.Create(Self);
   FUpButton.Parent := LMid;
   FUpButton.SetBounds(LGap, ScaleValue(28), ScaleValue(MOVE_BUTTON_WIDTH), ScaleValue(26));
   FUpButton.IconName := 'arrow-up';
@@ -227,7 +227,7 @@ begin
   FUpButton.Tag := -1;
   FUpButton.OnClick := MoveClick;
 
-  FDownButton := TSCButton.Create(Self);
+  FDownButton := TButton.Create(Self);
   FDownButton.Parent := LMid;
   FDownButton.SetBounds(LGap, ScaleValue(60), ScaleValue(MOVE_BUTTON_WIDTH), ScaleValue(26));
   FDownButton.IconName := 'arrow-down';
@@ -236,7 +236,7 @@ begin
   FDownButton.OnClick := MoveClick;
 
   { ── 오른쪽: 고른 도구 모음의 단추 ── }
-  var LRight := TSCPanel.Create(Self);
+  var LRight := TPanel.Create(Self);
   LRight.Parent := ContentPanel;
   LRight.Align := alClient;
   LRight.AlignWithMargins := True;
@@ -245,7 +245,7 @@ begin
   LRight.Margins.Right := 0;
   LRight.Margins.Bottom := 0;
 
-  var LRightCap := TSCLabel.Create(Self);
+  var LRightCap := TLabel.Create(Self);
   LRightCap.Parent := LRight;
   LRightCap.Align := alTop;
   LRightCap.Caption := SRes(@SBarCustomizeRightCapCaption);
@@ -463,7 +463,7 @@ begin
     Exit;
   end;
 
-  var LStep := TSCButton(ASender).Tag;
+  var LStep := TButton(ASender).Tag;
   var LNext := LAt + LStep;
 
   if (LNext < 0) or (LNext >= FItemList.Items.Count) then

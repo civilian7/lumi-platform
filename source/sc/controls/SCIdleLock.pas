@@ -105,7 +105,7 @@ type
     FCurrent: TUnlockMethod;
     FD2D: TD2DCanvas;
     FEdit: TButtonEdit;
-    FMsg: TSCLabel;
+    FMsg: TLabel;
     FOptionBtns: array[TUnlockMethod] of TImageButton;
     FOptionsLink: TLinkLabel;
     FPin: TOtpInput;
@@ -421,7 +421,7 @@ begin
       그것까지 눈이 된다.
       주의: 그리고 <b>「보기」 단추는 잠금 화면에 있으면 안 된다</b> — 어깨너머로 보는
       것을 막자는 화면인데 단추 하나로 평문을 보여 준다. OS 잠금 화면에도 없다.
-      → <c>TButtonEdit</c> 에 <c>PasswordChar</c> 를 직접 준다(그 속성은 <c>TSCEdit</c> 에 있다). }
+      → <c>TButtonEdit</c> 에 <c>PasswordChar</c> 를 직접 준다(그 속성은 <c>TEdit</c> 에 있다). }
     FEdit := TButtonEdit.Create(Self);
     FEdit.Parent := Self;
     FEdit.PasswordChar := '●';
@@ -433,7 +433,7 @@ begin
     LGo.OnClick := UnlockClick;
   end;
 
-  FMsg := TSCLabel.Create(Self);
+  FMsg := TLabel.Create(Self);
   FMsg.Parent := Self;
   FMsg.Font.Color := $008080FF;   { 오류는 붉은빛 — 어두운 바탕에서 읽힐 만큼만 }
   FMsg.AutoSize := True;
@@ -452,7 +452,7 @@ begin
       Continue;
     end;
 
-    { 주의: <c>TImageButton</c> 이다 — <c>TSCButton</c> 에는 <c>IconSize</c> 가 없어
+    { 주의: <c>TImageButton</c> 이다 — <c>TButton</c> 에는 <c>IconSize</c> 가 없어
       44px 칸에 16px 아이콘이 넘치게 작게 들어앉는다. }
     var LBtn := TImageButton.Create(Self);
     LBtn.Parent := Self;

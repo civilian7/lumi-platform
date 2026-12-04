@@ -1,4 +1,4 @@
-unit IdePackageEditor;
+﻿unit IdePackageEditor;
 
 { Delphi's Package Editor: a package's (.dpk) contains and requires listed; units added (a file, its folder on the
   project's paths) and required packages added, either removed; the package compiled, installed, its options -
@@ -278,7 +278,7 @@ begin
 
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdComponentPackageEditor)).TrimRight(['.']) + ' - ' + ExtractFileName(FileName), 600, 460);
   try
-    var ContainsLabel := TSCPanel.Create(Dialog);
+    var ContainsLabel := TPanel.Create(Dialog);
     ContainsLabel.Parent := Dialog;
     ContainsLabel.Caption := PackageContains;
     ContainsLabel.SetBounds(12, 8, 230, 22);
@@ -286,7 +286,7 @@ begin
     ContainsList.Parent := Dialog;
     ContainsList.SetBounds(12, 32, 230, 330);
 
-    var RequiresLabel := TSCPanel.Create(Dialog);
+    var RequiresLabel := TPanel.Create(Dialog);
     RequiresLabel.Parent := Dialog;
     RequiresLabel.Caption := PackageRequires;
     RequiresLabel.SetBounds(252, 8, 220, 22);
@@ -308,9 +308,9 @@ begin
 
     { the buttons down the right side }
     var Top := 32;
-    var AddButton: TFunc<PResStringRec, TProc, TSCButton> := function(ATitle: PResStringRec; AAction: TProc): TSCButton
+    var AddButton: TFunc<PResStringRec, TProc, TButton> := function(ATitle: PResStringRec; AAction: TProc): TButton
       begin
-        Result := TSCButton.Create(Dialog);
+        Result := TButton.Create(Dialog);
         Result.Parent := Dialog;
         Result.Caption := PlainCaption(SRes(ATitle));
         Result.SetBounds(484, Top, 104, 28);

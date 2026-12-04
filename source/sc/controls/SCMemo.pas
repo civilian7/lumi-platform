@@ -377,7 +377,7 @@ type
     /// <summary>
     ///   <c>Required</c> 와 <c>OnValidate</c> 를 평가합니다(<c>ISCValidatable</c>). 판정만 하고
     ///   오류 표시는 하지 않습니다. 항목 이름은 이 메모를 <c>FocusControl</c> 로 가리키는
-    ///   <c>TSCLabel</c> 의 캡션에서 가져옵니다.
+    ///   <c>TLabel</c> 의 캡션에서 가져옵니다.
     /// </summary>
     /// <param name="AError">실패 사유.</param>
     /// <returns>통과면 True.</returns>
@@ -638,7 +638,7 @@ uses
   System.Math,
   Vcl.Clipbrd,
   SCLang,           { SLangDef — 검증 기본 문구 }
-  SCLabels;         { TSCLabel.CaptionFor — 검증 문구의 항목 이름 }
+  SCLabels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}
 
 const
@@ -2157,7 +2157,7 @@ begin
     // <c>CaretToPixel</c> 이 <c>FRows[..]</c> 를 읽으므로 가드는 남겨 둔다.
     { 주의: 비었을 때만 보이는 안내 문구. <b>캐럿보다 먼저</b> 그린다 — 캐럿이 안내 위에
       보여야 "여기에 치면 된다" 가 읽힌다.
-      주의: 색은 <c>TSCEdit</c> 와 <b>같은 토큰</b>(<c>input.placeholder</c>)을 쓴다. 없는 키
+      주의: 색은 <c>TEdit</c> 와 <b>같은 토큰</b>(<c>input.placeholder</c>)을 쓴다. 없는 키
         (예: <c>text.dim</c>)는 조용히 <c>bg</c> 로 떨어지므로(<c>ResolveColor</c> 끝)
         <b>흰 바탕에 흰 글씨</b>가 되어 안내가 그려지는데도 안 보인다.
         주의: 토큰 이름은 짐작하지 말고 이미 쓰이는 것을 따라갈 것. }
@@ -2733,7 +2733,7 @@ begin
 
   if FRequired and (Trim(Text) = '') then
   begin
-    var LName := TSCLabel.CaptionFor(Self);
+    var LName := TLabel.CaptionFor(Self);
     if LName = '' then
     begin
       LName := FPlaceholder;
@@ -3344,5 +3344,9 @@ begin
   SelectAll;
 end;
 {$ENDREGION}
+
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TMemo]);
 
 end.

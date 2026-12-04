@@ -176,7 +176,7 @@ type
     FScroll: TScrollBox;
     /// <summary>왼쪽 축소판 띠를 담는 스크롤 상자. 기본으로 감춰져 있다.</summary>
     FThumbBox: TScrollBox;
-    FHostPanel: TSCPanel;
+    FHostPanel: TPanel;
     /// <summary>축소판 띠 전체를 담은 <b>한 장의</b> 그림.</summary>
     /// <remarks>
     ///   주의: <b>페이지마다 컨트롤을 두지 않는다.</b> 200장짜리 문서에서 컨트롤 200개는
@@ -336,7 +336,7 @@ type
     ///   주의: 개요·축소판 같은 곁 패널을 여기에 얹는다. 폭을 주고 자식을 넣으면 보인다 —
     ///   비워 두면 자리를 차지하지 않는다.
     /// </remarks>
-    property HostPanel: TSCPanel read FHostPanel;
+    property HostPanel: TPanel read FHostPanel;
 
     /// <summary>미리볼 문서. 호스트가 자기 것을 되찾을 때 쓴다.</summary>
     property Doc: ISCPrintable read FDoc;
@@ -1014,7 +1014,7 @@ begin
     차지하지 않는다 — 얹는 쪽이 폭을 주고 자식을 넣으면 그때 보인다.
     주의: <c>FScroll</c> <b>뒤에</b> 만들어야 왼쪽에 붙는다(alLeft 는 선언 순서가 아니라
     좌표를 따르지만, 나중에 만든 것이 남은 자리를 가른다). }
-  FHostPanel := TSCPanel.Create(Self);
+  FHostPanel := TPanel.Create(Self);
   FHostPanel.Parent := Self;
   FHostPanel.Align := alLeft;
   FHostPanel.Width := 0;

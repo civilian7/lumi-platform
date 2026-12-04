@@ -142,7 +142,7 @@ type
     FCheckedText: string;
     FComboControl: TComboBox;
     FDefaultEditorKind: TValueEditorKind;
-    FEditControl: TSCEdit;
+    FEditControl: TEdit;
     FSpinControl: TSpinEdit;
     FEditCol: Integer;
     FEditRow: Integer;
@@ -292,7 +292,7 @@ type
     ///   바로 타이핑해 덮어쓸 수 있게 하는 것이 기본 동작이다.
     /// </summary>
     /// <remarks>
-    ///   내부 편집기(<see cref="TSCEdit"/>/<see cref="TComboBox"/>/<see cref="TSpinEdit"/>)
+    ///   내부 편집기(<see cref="TEdit"/>/<see cref="TComboBox"/>/<see cref="TSpinEdit"/>)
     ///   가 공통으로 갖는 <c>AutoSelect</c>(포커스 진입 시 SelectAll, <c>SCEdit.pas</c> 선례)에
     ///   그대로 위임한다 — 별도 렌더링·히트테스트를 새로 만들지 않는다.
     /// </remarks>
@@ -323,7 +323,7 @@ type
     ///   인라인 편집기에 (X) 지우기 버튼을 표시한다(기본 False). 값을 자주 비우는 화면
     ///   (파라미터 입력 등)에서 켠다. 기본값이 False 인 이유는 좁은 셀에서 X 오버레이가
     ///   글자를 가리기 때문이며, 값 열이 넉넉한 화면에서만 켜는 것을 권한다.
-    ///   실제 표시는 <see cref="TSCEdit"/> 의 같은 이름 프로퍼티에 위임한다 — 버튼은
+    ///   실제 표시는 <see cref="TEdit"/> 의 같은 이름 프로퍼티에 위임한다 — 버튼은
     ///   편집기에 글자가 있고 포커스/호버 상태일 때만 나타난다.
     /// </summary>
     property ShowClearButton: Boolean read FShowClearButton write SetShowClearButton default False;
@@ -584,7 +584,7 @@ begin
   FShowRowNumbers := False;
   FAutoSelect := True;   // 기본 켬 — EnsureEditors/세터가 내부 편집기에 전파
 
-  FEditControl := TSCEdit.Create(Self);
+  FEditControl := TEdit.Create(Self);
   FEditControl.Visible := False;
   { 기본은 끔 — 인플레이스 셀 에디터라 좁은 셀에서 X 오버레이가 글자를 가린다.
     값 열이 넉넉한 화면은 ShowClearButton := True 로 켠다(세터가 여기에 위임한다). }
@@ -829,7 +829,7 @@ begin
   end;
 
   FShowClearButton := AValue;
-  { 주의: 버튼을 직접 그리지 않는다 — TSCEdit 이 이미 지우기 버튼(히트테스트·호버·DPI 포함)을
+  { 주의: 버튼을 직접 그리지 않는다 — TEdit 이 이미 지우기 버튼(히트테스트·호버·DPI 포함)을
     갖고 있으므로 그쪽에 위임한다 — 부모가 따로 그리고 히트테스트하면 같은 기능이 두 벌이 된다. }
   FEditControl.ShowClearButton := AValue;
 end;

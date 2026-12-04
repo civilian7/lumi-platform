@@ -131,8 +131,8 @@ type
   public
     Shell: TIdeShell;
     Dialog: Vcl.Forms.TForm;
-    StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TSCLabel;
-    Button: TSCButton;
+    StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TLabel;
+    Button: TButton;
     { how far: the units compiled against the project's own (its .pas files and the program) }
     Progress: TProgressBar;
     ExpectedUnits: Integer;
@@ -295,7 +295,7 @@ end;
 
 procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
 begin
-  Shell.Options.CloseOnSuccess := TSCCheckBox(Sender).Checked;
+  Shell.Options.CloseOnSuccess := TCheckBox(Sender).Checked;
   Shell.Settings.SaveOptions;
 end;
 
@@ -794,7 +794,7 @@ begin
           List.Items.Add(Format('%s   %s   %s', [Item.Name, Item.Kind, Item.FileName]));
       end;
     Fill();
-    var Add := TSCButton.Create(Dialog);
+    var Add := TButton.Create(Dialog);
     Add.Parent := Dialog;
     Add.Caption := SRes(@SToolAdd);
     Add.SetBounds(12, 292, 96, 28);
@@ -812,7 +812,7 @@ begin
           FileDialog.Free;
         end;
       end);
-    var Remove := TSCButton.Create(Dialog);
+    var Remove := TButton.Create(Dialog);
     Remove.Parent := Dialog;
     Remove.Caption := SRes(@SToolRemove);
     Remove.SetBounds(116, 292, 96, 28);
@@ -1086,11 +1086,11 @@ begin
     for var Index := 0 to High(Lines) do
     begin
       var At := Pos('=', Lines[Index]);
-      var Name := TSCLabel.Create(Dialog);
+      var Name := TLabel.Create(Dialog);
       Name.Parent := Dialog;
       Name.Caption := Copy(Lines[Index], 1, At - 1);
       Name.SetBounds(16, 16 + Index * 26, 140, 20);
-      var Value := TSCLabel.Create(Dialog);
+      var Value := TLabel.Create(Dialog);
       Value.Parent := Dialog;
       Value.Caption := Copy(Lines[Index], At + 1, MaxInt);
       Value.SetBounds(160, 16 + Index * 26, 340, 20);
@@ -1122,9 +1122,9 @@ begin
     try
       Watch.Shell := Shell;
       Watch.Dialog := Dialog;
-      var NewLabel := function(ALeft, ATop, AWidth: Integer; ARight: Boolean): TSCLabel
+      var NewLabel := function(ALeft, ATop, AWidth: Integer; ARight: Boolean): TLabel
         begin
-          Result := TSCLabel.Create(Dialog);
+          Result := TLabel.Create(Dialog);
           Result.Parent := Dialog;
           Result.AutoSize := False;
           if ARight then
@@ -1147,7 +1147,7 @@ begin
       { two columns of name and number: units, lines, time | hints, warnings, errors }
       var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
         SRes(@SBuildWarnings), SRes(@SBuildErrors)];
-      var Values: TArray<TSCLabel> := nil;
+      var Values: TArray<TLabel> := nil;
       for var Index := 0 to 5 do
       begin
         var Column := Index div 3;
@@ -1163,17 +1163,17 @@ begin
       Watch.ErrorsLabel := Values[5];
       Watch.ShowCounts;
       { the button row: the option at the left, the button at the right }
-      var Bar := TSCPanel.Create(Dialog);
+      var Bar := TPanel.Create(Dialog);
       Bar.Parent := Dialog;
       Bar.Align := alBottom;
       Bar.Height := 48;
-      var CloseOnSuccess := TSCCheckBox.Create(Dialog);
+      var CloseOnSuccess := TCheckBox.Create(Dialog);
       CloseOnSuccess.Parent := Bar;
       CloseOnSuccess.Caption := SRes(@SBuildCloseOnSuccess);
       CloseOnSuccess.Checked := Shell.Options.CloseOnSuccess;
       CloseOnSuccess.SetBounds(16, 12, 260, 24);
       CloseOnSuccess.OnClick := Watch.CloseOnSuccessClick;
-      Watch.Button := TSCButton.Create(Dialog);
+      Watch.Button := TButton.Create(Dialog);
       Watch.Button.Parent := Bar;
       Watch.Button.Caption := SRes(@SDialogCancel);
       Watch.Button.SetBounds(Dialog.ClientWidth - 100, 10, 84, 28);

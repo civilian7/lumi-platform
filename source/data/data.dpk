@@ -1,6 +1,7 @@
 package data;
 
-{ Data windows over REST, and Lumi: the platform's units in one name. }
+{ Data windows over REST. (Lumi, the platform's units in one name, is in controls: it passes the standard
+  controls on.) }
 {$RUNONLY}
 {$I package.inc}
 
@@ -9,7 +10,6 @@ requires
   ui;
 
 contains
-  Data.Window,
-  Lumi;
+  Data.Window;
 
 end.

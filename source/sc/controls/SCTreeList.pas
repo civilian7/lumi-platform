@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   트리(첫 컬럼) + 다중 컬럼(ListView식)이 결합된 트리 리스트 컨트롤.
-///   TSCGrid 를 가상 모드로 구동하고 내부 노드 트리를 flatten 해 행으로 공급한다.
+///   TGrid 를 가상 모드로 구동하고 내부 노드 트리를 flatten 해 행으로 공급한다.
 /// </summary>
 unit SCTreeList;
 
@@ -267,9 +267,9 @@ type
     property Items[AIndex: Integer]: TTreeListNodeDef read GetItem; default;
   end;
 
-  /// <summary>트리 리스트 컨트롤(TSCGrid 확장, 트리 첫 컬럼 + 다중 컬럼).</summary>
+  /// <summary>트리 리스트 컨트롤(TGrid 확장, 트리 첫 컬럼 + 다중 컬럼).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TTreeList = class(TSCGrid, ISCViewTarget)
+  TTreeList = class(TGrid, ISCViewTarget)
   strict private
     FAnimateCollapse: Boolean;   // 노드 펼침/접힘 시 reveal 애니메이션 사용 여부(기본 True)
     FAnimBlockRow: Integer;      // 애니 대상 자식 블록의 시작 행(FVisible 인덱스 = 그리드 ARow)
@@ -322,7 +322,7 @@ type
     procedure HandleDrawCell(Sender: TObject; AD2D: TD2DCanvas; ACol, ARow: Integer; ARect: TRect; var AHandled: Boolean);
     procedure HandleGetCellText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     /// <summary>reveal 애니 진행 중인 행 범위(<see cref="FAnimBlockRow"/>/<see cref="FAnimBlockRowCount"/>)의
-    ///   행 높이를 현재 <see cref="FAnimProgress"/> 로 트윈해 반환한다 — TSCGrid 가 이미 지원하는
+    ///   행 높이를 현재 <see cref="FAnimProgress"/> 로 트윈해 반환한다 — TGrid 가 이미 지원하는
     ///   가변 행높이(OnGetRowHeight) 를 이용해 Paint/스크롤/히트테스트를 그대로 재사용한다.</summary>
     procedure HandleGetRowHeight(Sender: TObject; ARow: Integer; var AHeight: Integer);
     procedure HandleSetCellText(Sender: TObject; ACol, ARow: Integer; const AText: string);
@@ -433,7 +433,7 @@ type
     /// <summary>드래그로 노드가 실제로 옮겨진 뒤 발생 — <see cref="OnNodeMoved"/> 를 낸다.</summary>
     procedure DoNodeMoved(ANode: TTreeListNode); virtual;
 
-    // ISCAccessible(TSCGrid) 확장 — UIA 트리 계층 노출. 그리드 셀 스냅샷을 재사용하되 트리 컬럼 셀에
+    // ISCAccessible(TGrid) 확장 — UIA 트리 계층 노출. 그리드 셀 스냅샷을 재사용하되 트리 컬럼 셀에
     // 계층 메타(Level/Expandable/Expanded)와 ExpandCollapse 패턴을 보강하고, 확장 동작을 노드 단위로 위임한다.
     /// <summary>트리 리스트의 UIA 역할(트리로 노출).</summary>
     function  UIARole: TSCUIARole; override;
@@ -451,8 +451,8 @@ type
     ///   <b>형제끼리</b> 정렬한다 — 그리드의 행 재배치(FSortMap)는 트리에서 쓸 수 없다.
     /// </summary>
     /// <remarks>
-    ///   주의: 기반(<c>TSCGrid</c>)이 public 이라 여기서도 public 이다. protected 로 낮춰도
-    ///   <b>실제로 숨겨지지 않는다</b> — <c>TSCGrid</c> 로 캐스팅하면 그대로 호출되므로
+    ///   주의: 기반(<c>TGrid</c>)이 public 이라 여기서도 public 이다. protected 로 낮춰도
+    ///   <b>실제로 숨겨지지 않는다</b> — <c>TGrid</c> 로 캐스팅하면 그대로 호출되므로
     ///   잘못된 안전감만 준다(H2269).
     /// </remarks>
     procedure SortByColumn(AColIndex: Integer; AOrder: TSortOrder); override;
@@ -531,7 +531,7 @@ type
     /// </summary>
     /// <returns>루트 노드 배열을 담은 JSON 문자열.</returns>
     /// <remarks>
-    ///   주의: <c>TTreeList</c> 는 <c>TSCGrid</c> 파생이라 <c>TTreeView</c> 의 직렬화를
+    ///   주의: <c>TTreeList</c> 는 <c>TGrid</c> 파생이라 <c>TTreeView</c> 의 직렬화를
     ///   <b>물려받지 않는다</b>. 형식도 다르다 — 트리뷰는 text/subText 한 쌍이지만
     ///   여기는 컬럼이 여러 개라 <c>cells</c> 배열이다.
     ///   주의: <c>Data</c>(TObject)는 직렬화하지 않는다. 식별자는 <c>Tag</c> 를 쓴다.
@@ -577,7 +577,7 @@ type
     ///   Ctrl+클릭·Shift+클릭·Shift+방향키로 <b>여러 노드</b>를 고를 수 있게 한다. 기본 False.
     /// </summary>
     /// <remarks>
-    ///   켜면 조상(<c>TSCGrid</c>)의 행 다중 선택을 그대로 쓴다 — <c>SelectionMode</c> 를
+    ///   켜면 조상(<c>TGrid</c>)의 행 다중 선택을 그대로 쓴다 — <c>SelectionMode</c> 를
     ///   <c>smRow</c> 로, <c>Options</c> 에 <c>goMultiSelect</c> 를 함께 세운다. 끄면 그 둘을
     ///   되돌린다.
     ///   <para>주의: 선택은 <b>노드를 따라간다</b> — 펼침·접힘·필터로 행 번호가 다시 매겨져도
@@ -653,7 +653,7 @@ type
     property OnExpanding: TTreeListNodeAllowEvent read FOnExpanding write FOnExpanding;
     /// <summary>가상(대량) 셀 텍스트 제공 이벤트. 지정 시 노드 Cells 대신 사용.</summary>
     property OnGetCellText: TTreeListGetTextEvent read FOnGetCellText write FOnGetCellText;
-    /// <summary>행 높이 조회 이벤트 — 베이스(TSCGrid)의 published OnGetRowHeight 를 재선언해 은닉한다.
+    /// <summary>행 높이 조회 이벤트 — 베이스(TGrid)의 published OnGetRowHeight 를 재선언해 은닉한다.
     ///   내부적으로 reveal 애니메이션 행높이 트윈(<see cref="HandleGetRowHeight"/>)과 체이닝된다: 이
     ///   핸들러가 먼저 호출되어 AHeight 를 소비자가 원하는 기본 행높이로 채운 뒤, 애니 진행 중인 행이면
     ///   그 값을 <see cref="FAnimProgress"/> 비율로 트윈한다. 즉 소비자의 커스텀 행높이 로직이 애니와
@@ -2929,7 +2929,7 @@ end;
 
 function TTreeList.UIAElements: TSCUIAElements;
 begin
-  // 그리드(TSCGrid) 셀 스냅샷을 그대로 재사용하고, 트리 컬럼 셀에만 계층 메타를 보강한다.
+  // 그리드(TGrid) 셀 스냅샷을 그대로 재사용하고, 트리 컬럼 셀에만 계층 메타를 보강한다.
   // ParentId 는 그리드 규약대로 -1(플랫)로 두어 그리드 IGridProvider/셀 네비게이션 무회귀를 보장하고,
   // 트리 시맨틱은 Level 프로퍼티 + ExpandCollapse 패턴으로 노출한다(UIA 스크린리더가 행 펼침/접힘 인지).
   Result := inherited UIAElements;

@@ -2273,8 +2273,22 @@ end;
 
 {$ifdef FPC_OS_UNICODE}
 procedure TResourceStream.Initialize(Instance: TFPResourceHMODULE; Name, ResType: PWideChar; NameIsID: Boolean);
+
+  { System's resource functions take PAnsiChar only: a PWideChar given to them is converted as a string, and an
+    integer id (MAKEINTRESOURCE, RT_RCDATA = 10) read as one is an access violation. An id passes as it is, a
+    name as its text. }
+  function ResourceKey(AKey: PWideChar; out AText: AnsiString): PAnsiChar;
   begin
-    Res:=FindResource(Instance, Name, ResType);
+    if Is_IntResource(PAnsiChar(AKey)) then
+      Exit(PAnsiChar(AKey));
+    AText := AnsiString(UnicodeString(AKey));
+    Result := PAnsiChar(AText);
+  end;
+
+  var
+    NameText, TypeText: AnsiString;
+  begin
+    Res:=FindResource(Instance, ResourceKey(Name, NameText), ResourceKey(ResType, TypeText));
     if Res=0 then
       if NameIsID then
         raise EResNotFound.CreateFmt(SResNotFound,[IntToStr(PtrInt(Name))])

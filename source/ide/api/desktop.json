@@ -1,0 +1,81 @@
+{
+  "service": "desktop",
+  "methods": {
+    "desktop.list": {
+      "description": "Saved desktops",
+      "result": {
+        "type": "object",
+        "properties": {
+          "desktops": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "desktop.save": {
+      "description": "Save the desktop (the windows' layout) by a name",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "desktop.load": {
+      "description": "Load a saved desktop",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "desktop.delete": {
+      "description": "Delete a saved desktop",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IDesktopServices",
+    "property": "Desktops",
+    "guid": "{34C1EF3B-7E9A-4C18-93ED-7960DA735B77}",
+    "methods": [
+      [
+        "List",
+        "desktop.list"
+      ],
+      [
+        "Save",
+        "desktop.save"
+      ],
+      [
+        "Load",
+        "desktop.load"
+      ],
+      [
+        "Delete",
+        "desktop.delete"
+      ]
+    ]
+  }
+}

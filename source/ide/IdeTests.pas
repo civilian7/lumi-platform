@@ -283,6 +283,7 @@ begin
   var Args: TArray<string> := nil;
   if AOnly <> '' then
     Args := ['--only=' + AOnly];
+  EmitEvent('test.started', ['project', Folder, 'only', AOnly]);
   ApplyTestOutput(TestProgramLines(TestProgram, Args));
 end;
 
@@ -300,10 +301,13 @@ begin
         var Name := Event.S['class'] + '.' + Event.S['method'];
         TestResults.Values[Name] := Event.S['status'] + '|' + IntToStr(Event.I['ms']) + '|' + Event.S['message'].Replace(#10, ' ');
         Found := Found + [Event.S['unit'] + '|' + Event.S['class'] + '|' + Event.S['method']];
+        EmitEvent('test.result', ['class', Event.S['class'], 'method', Event.S['method'], 'status', Event.S['status'],
+          'ms', Event.I['ms'], 'message', Event.S['message']]);
       end
       else if Event.S['event'] = 'done' then
       begin
         Shell.Log(SRes(@STestsSummary, [Event.I['run'], Event.I['failed'], Event.I['errors']]));
+        EmitEvent('test.finished', ['run', Event.I['run'], 'failed', Event.I['failed'], 'errors', Event.I['errors']]);
         Shell.Notify(SRes(@STestsSummary, [Event.I['run'], Event.I['failed'], Event.I['errors']]));
       end;
     finally

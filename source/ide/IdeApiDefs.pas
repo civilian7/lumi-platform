@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..449] of TApiMethod = (
+  Methods: array[0..461] of TApiMethod = (
     (Id: 'component.createTemplate'; Schema: ''),
     (Id: 'component.import'; Schema: ''),
     (Id: 'component.install'; Schema: ''),
@@ -79,6 +79,10 @@ const
       'type":"string"}},"required":["property","value"]}'),
     (Id: 'designer.state'; Schema: ''),
     (Id: 'designer.viewAsText'; Schema: ''),
+    (Id: 'desktop.delete'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'desktop.list'; Schema: ''),
+    (Id: 'desktop.load'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'desktop.save'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
     (Id: 'edit.addCaretAbove'; Schema: ''),
     (Id: 'edit.addCaretBelow'; Schema: ''),
     (Id: 'edit.align'; Schema: ''),
@@ -243,9 +247,17 @@ const
     (Id: 'file.saveAs'; Schema: ''),
     (Id: 'file.saveProjectAs'; Schema: ''),
     (Id: 'file.useUnit'; Schema: ''),
+    (Id: 'git.blame'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
+      '","line"]}'),
     (Id: 'git.blameLine'; Schema: ''),
+    (Id: 'git.branches'; Schema: ''),
     (Id: 'git.commit'; Schema: '{"type":"object","properties":{"message":{"type":"string"}},"required":["message"]}'),
+    (Id: 'git.diff'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
+    (Id: 'git.history'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the repository''s"},"coun' +
+      't":{"type":"integer","description":"20 by default"}}}'),
     (Id: 'git.status'; Schema: ''),
+    (Id: 'git.switch'; Schema: '{"type":"object","properties":{"branch":{"type":"string"},"create":{"type":"boolean","description":"' +
+      'true: a new branch"}},"required":["branch"]}'),
     (Id: 'help.about'; Schema: ''),
     (Id: 'help.bugReport'; Schema: ''),
     (Id: 'help.checkUpdates'; Schema: ''),
@@ -400,9 +412,16 @@ const
     (Id: 'search.goToDefinition'; Schema: ''),
     (Id: 'search.goToImplementation'; Schema: ''),
     (Id: 'search.goToLine'; Schema: ''),
+    (Id: 'search.inFiles'; Schema: '{"type":"object","properties":{"text":{"type":"string"},"masks":{"type":"string","description":"*.pa' +
+      's;*.dpr;*.form;*.inc by default"},"folder":{"type":"string","description":"the project''s by default"' +
+      '},"caseSensitive":{"type":"boolean"},"regex":{"type":"boolean"}},"required":["text"]}'),
     (Id: 'search.incremental'; Schema: ''),
     (Id: 'search.replace'; Schema: ''),
     (Id: 'search.typeHierarchy'; Schema: ''),
+    (Id: 'test.list'; Schema: '{"type":"object","properties":{"refresh":{"type":"boolean","description":"true: the test program bui' +
+      'lt and asked again"}}}'),
+    (Id: 'test.run'; Schema: '{"type":"object","properties":{"only":{"type":"string","description":"Class.Method names, comma sepa' +
+      'rated; none: all"}}}'),
     (Id: 'tools.configureTools'; Schema: ''),
     (Id: 'tools.debuggerOptions'; Schema: ''),
     (Id: 'tools.editorOptions'; Schema: ''),
@@ -524,7 +543,7 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..26] of string = (
+  Events: array[0..31] of string = (
     'build.finished',
     'build.progress',
     'build.starting',
@@ -551,7 +570,12 @@ const
     'project.opened',
     'project.optionsChanged',
     'run.ended',
-    'run.started'
+    'run.started',
+    'test.finished',
+    'test.result',
+    'test.started',
+    'vcs.branchChanged',
+    'vcs.committed'
   );
 
 function ApiArgsSchema(const AId: string): string;

@@ -49,6 +49,13 @@ type
     function FormText: WideString; safecall;
   end;
 
+  TDesktopServices = class(TInterfacedObject, IDesktopServices)
+    function List: WideString; safecall;
+    procedure Save(const AName: WideString); safecall;
+    procedure Load(const AName: WideString); safecall;
+    procedure Delete(const AName: WideString); safecall;
+  end;
+
   TEditorServices = class(TInterfacedObject, IEditorServices)
     function GetText(const APath: WideString): WideString; safecall;
     procedure SetText(const APath, AText: WideString); safecall;
@@ -62,6 +69,16 @@ type
       const AText: WideString): WideString; safecall;
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+  end;
+
+  TVersionControlServices = class(TInterfacedObject, IVersionControlServices)
+    function Status: WideString; safecall;
+    function Diff(const APath: WideString): WideString; safecall;
+    function Branches: WideString; safecall;
+    function Switch(const ABranch: WideString; ACreate: WordBool): WideString; safecall;
+    function History(const APath: WideString; ACount: Integer): WideString; safecall;
+    function Blame(const APath: WideString; ALine: Integer): WideString; safecall;
+    procedure Commit(const AMessage: WideString); safecall;
   end;
 
   TMessageServices = class(TInterfacedObject, IMessageServices)
@@ -99,14 +116,28 @@ type
     function Programs: WideString; safecall;
   end;
 
+  TSearchServices = class(TInterfacedObject, ISearchServices)
+    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex: WordBool): WideString;
+      safecall;
+  end;
+
+  TTestServices = class(TInterfacedObject, ITestServices)
+    function List(ARefresh: WordBool): WideString; safecall;
+    function Run(const AOnly: WideString): WideString; safecall;
+  end;
+
   TIdeServicesRoot = class(TInterfacedObject, IIdeServices)
     FDebugger: IDebuggerServices;
     FFormEditor: IFormEditorServices;
+    FDesktops: IDesktopServices;
     FEditor: IEditorServices;
+    FVersionControl: IVersionControlServices;
     FMessages: IMessageServices;
     FModules: IModuleServices;
     FProject: IProjectServices;
     FRun: IRunServices;
+    FSearch: ISearchServices;
+    FTests: ITestServices;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
@@ -116,11 +147,15 @@ type
     function Visualizers: IVisualizerServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
+    function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
+    function VersionControl: IVersionControlServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Project: IProjectServices; safecall;
     function Run: IRunServices; safecall;
+    function Search: ISearchServices; safecall;
+    function Tests: ITestServices; safecall;
   end;
 
 { a command's JSON answer read as a value (a string unquoted) or one of its properties }
@@ -444,6 +479,54 @@ begin
   end;
 end;
 
+function TDesktopServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('desktop.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TDesktopServices.Save(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('desktop.save', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesktopServices.Load(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('desktop.load', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDesktopServices.Delete(const AName: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('desktop.delete', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TEditorServices.GetText(const APath: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
@@ -602,6 +685,114 @@ begin
     Args.Free;
   end;
   Result := WideString(Answer);
+end;
+
+function TVersionControlServices.Status: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('git.status', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TVersionControlServices.Diff(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('git.diff', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TVersionControlServices.Branches: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('git.branches', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TVersionControlServices.Switch(const ABranch: WideString; ACreate: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['branch'] := string(ABranch);
+    Args.B['create'] := ACreate;
+    Answer := ExecuteCommand('git.switch', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TVersionControlServices.History(const APath: WideString; ACount: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ACount <> 0 then
+      Args.I['count'] := ACount;
+    Answer := ExecuteCommand('git.history', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TVersionControlServices.Blame(const APath: WideString; ALine: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.I['line'] := ALine;
+    Answer := ExecuteCommand('git.blame', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TVersionControlServices.Commit(const AMessage: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['message'] := string(AMessage);
+    Answer := ExecuteCommand('git.commit', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
 end;
 
 procedure TMessageServices.Add(const AText, AFile: WideString; ALine, AColumn: Integer; const ASeverity,
@@ -914,6 +1105,53 @@ begin
   Result := WideString(Answer);
 end;
 
+function TSearchServices.InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive,
+  ARegex: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['text'] := string(AText);
+    if AMasks <> '' then
+      Args.S['masks'] := string(AMasks);
+    if AFolder <> '' then
+      Args.S['folder'] := string(AFolder);
+    Args.B['caseSensitive'] := ACaseSensitive;
+    Args.B['regex'] := ARegex;
+    Answer := ExecuteCommand('search.inFiles', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TTestServices.List(ARefresh: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.B['refresh'] := ARefresh;
+    Answer := ExecuteCommand('test.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TTestServices.Run(const AOnly: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AOnly <> '' then
+      Args.S['only'] := string(AOnly);
+    Answer := ExecuteCommand('test.run', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 function TIdeServicesRoot.Debugger: IDebuggerServices;
 begin
   Result := FDebugger;
@@ -924,9 +1162,19 @@ begin
   Result := FFormEditor;
 end;
 
+function TIdeServicesRoot.Desktops: IDesktopServices;
+begin
+  Result := FDesktops;
+end;
+
 function TIdeServicesRoot.Editor: IEditorServices;
 begin
   Result := FEditor;
+end;
+
+function TIdeServicesRoot.VersionControl: IVersionControlServices;
+begin
+  Result := FVersionControl;
 end;
 
 function TIdeServicesRoot.Messages: IMessageServices;
@@ -947,6 +1195,16 @@ end;
 function TIdeServicesRoot.Run: IRunServices;
 begin
   Result := FRun;
+end;
+
+function TIdeServicesRoot.Search: ISearchServices;
+begin
+  Result := FSearch;
+end;
+
+function TIdeServicesRoot.Tests: ITestServices;
+begin
+  Result := FTests;
 end;
 
 function TIdeServicesRoot.Version: Integer;
@@ -989,11 +1247,15 @@ begin
   var Root := TIdeServicesRoot.Create;
   Root.FDebugger := TDebuggerServices.Create;
   Root.FFormEditor := TFormEditorServices.Create;
+  Root.FDesktops := TDesktopServices.Create;
   Root.FEditor := TEditorServices.Create;
+  Root.FVersionControl := TVersionControlServices.Create;
   Root.FMessages := TMessageServices.Create;
   Root.FModules := TModuleServices.Create;
   Root.FProject := TProjectServices.Create;
   Root.FRun := TRunServices.Create;
+  Root.FSearch := TSearchServices.Create;
+  Root.FTests := TTestServices.Create;
   Result := Root;
 end;
 

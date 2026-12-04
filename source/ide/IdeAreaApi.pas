@@ -1,0 +1,185 @@
+unit IdeAreaApi;
+
+{ The open API's fourth stage (ToolsAPI v2): the areas split out of the shell - tests (the Test Explorer's: list,
+  run, results), version control (git: status, a file's diff, branches, switch, history, blame, commit), desktops
+  (saved layouts: list, save, load, delete) and searching (Find in Files) - commands (api\test.json, git.json,
+  desktop.json, search.json), the plugins' ITestServices, IVersionControlServices, IDesktopServices and
+  ISearchServices on them. Events: test.started, test.result, test.finished, vcs.committed, vcs.branchChanged. }
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils, System.Classes, Vcl.Forms;
+{$ENDREGION}
+
+type
+  TIdeAreaApi = class
+  public
+    { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
+    ShellForm: Vcl.Forms.TForm;
+    constructor Create(AShell: Vcl.Forms.TForm);
+    procedure RegisterCommands;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  Net.Json, UI.Commands, IdeTypes, IdeShell;
+{$ENDREGION}
+
+type
+  { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
+  TIdeAreaApiShell = class helper for TIdeAreaApi
+    function Shell: TIdeShell; inline;
+  end;
+
+function TIdeAreaApiShell.Shell: TIdeShell;
+begin
+  Result := TIdeShell(ShellForm);
+end;
+
+constructor TIdeAreaApi.Create(AShell: Vcl.Forms.TForm);
+begin
+  inherited Create;
+  ShellForm := AShell;
+end;
+
+procedure TIdeAreaApi.RegisterCommands;
+begin
+  var Shell := Self.Shell;
+
+  { tests: what the Test Explorer knows }
+  var TestsDoc := function: TJsonObject
+    begin
+      var Tests := TJsonArray.Create;
+      for var Found in Shell.Testing.TestsFound do
+      begin
+        var Parts := Found.Split(['|']);
+        if Length(Parts) < 3 then
+          Continue;
+        var Outcome := Shell.Testing.TestResults.Values[Parts[1] + '.' + Parts[2]].Split(['|']);
+        Tests.Add(JsonObjectOf(['unit', Parts[0], 'class', Parts[1], 'method', Parts[2], 'status',
+          if Length(Outcome) > 0 then Outcome[0] else '', 'ms', if Length(Outcome) > 1 then StrToIntDef(Outcome[1], 0)
+          else 0, 'message', if Length(Outcome) > 2 then Outcome[2] else '']));
+      end;
+      Result := JsonObjectOf(['project', Shell.Testing.TestProjectFolder, 'tests', Tests]);
+    end;
+  RegisterCommand('test.list', function: string begin Result := 'Tests and their last results'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      if ACall.ArgText('refresh', 'false') = 'true' then
+        Shell.Testing.RefreshTests;
+      ACall.ResultDoc := TestsDoc();
+    end, 'run', '', '', '', Shell);
+  RegisterCommand('test.run', function: string begin Result := 'Run tests'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Shell.Testing.TestProjectFolder = '' then
+        raise Exception.Create('no test project (a program of the group that uses LumiTests)');
+      Shell.Testing.RunTests(ACall.ArgText('only'));
+      ACall.ResultDoc := TestsDoc();
+    end, 'run', '', '', '', Shell);
+
+  { version control (git) }
+  var GitText := function(const AArguments: array of string): string
+    begin
+      if Shell.Git.GitRoot = '' then
+        Shell.Git.GitRefresh;
+      if not Shell.Git.GitRun(AArguments, Result) then
+        raise Exception.Create('git: ' + Trim(Result));
+    end;
+  RegisterCommand('git.diff', function: string begin Result := 'A file''s changes'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Path := ACall.ArgText('path');
+      ACall.Result := GitText(['diff', 'HEAD', '--', Shell.Git.GitRelative(Path)]);
+    end, 'git', '', '', '', Shell);
+  RegisterCommand('git.branches', function: string begin Result := 'Branches'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      Shell.Git.GitRefresh;
+      var Branches := TJsonArray.Create;
+      for var Branch in Shell.Git.GitBranches do
+        Branches.Add(Branch);
+      ACall.ResultDoc := JsonObjectOf(['current', Shell.Git.GitBranch, 'branches', Branches]);
+    end, 'git', '', '', '', Shell);
+  RegisterCommand('git.switch', function: string begin Result := 'Switch branch'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      Shell.Git.GitRefresh;
+      var Branch := ACall.ArgText('branch');
+      if not Shell.Git.GitSwitch(Branch, ACall.ArgText('create', 'false') = 'true') then
+        raise Exception.Create('not switched to ' + Branch);
+      EmitEvent('vcs.branchChanged', ['branch', Shell.Git.GitBranch]);
+      ACall.Result := Shell.Git.GitBranch;
+    end, 'git', '', '', '', Shell);
+  RegisterCommand('git.history', function: string begin Result := 'Commits'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Arguments: TArray<string> := ['log', '--format=%H%x09%an%x09%ad%x09%s', '--date=iso', '-n',
+        IntToStr(ACall.ArgInt('count', 20))];
+      if ACall.ArgText('path') <> '' then
+        Arguments := Arguments + ['--', Shell.Git.GitRelative(ACall.ArgText('path'))];
+      var Commits := TJsonArray.Create;
+      for var Line in GitText(Arguments).Split([#10]) do
+      begin
+        var Parts := Line.TrimRight([#13]).Split([#9]);
+        if Length(Parts) >= 4 then
+          Commits.Add(JsonObjectOf(['hash', Parts[0], 'author', Parts[1], 'date', Parts[2], 'subject', Parts[3]]));
+      end;
+      ACall.ResultDoc := JsonObjectOf(['commits', Commits]);
+    end, 'git', '', '', '', Shell);
+  RegisterCommand('git.blame', function: string begin Result := 'Who changed a line'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      Shell.Git.GitRefresh;
+      ACall.Result := Shell.Git.GitBlameLine(ACall.ArgText('path'), ACall.ArgInt('line', 1));
+    end, 'git', '', '', '', Shell);
+
+  { desktops: the saved layouts }
+  RegisterCommand('desktop.list', function: string begin Result := 'Saved desktops'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Names := TJsonArray.Create;
+      for var Name in Shell.Desktops.SavedDesktops do
+        Names.Add(Name);
+      ACall.ResultDoc := JsonObjectOf(['desktops', Names]);
+    end, 'view', '', '', '', Shell);
+  RegisterCommand('desktop.save', function: string begin Result := 'Save the desktop'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Name := Trim(ACall.ArgText('name'));
+      if Name = '' then
+        raise Exception.Create('needs a name');
+      Shell.Desktops.SaveDesktop(Name);
+    end, 'view', '', '', '', Shell);
+  RegisterCommand('desktop.load', function: string begin Result := 'Load a desktop'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      if not Shell.Desktops.LoadDesktop(ACall.ArgText('name')) then
+        raise Exception.Create('no desktop ' + ACall.ArgText('name'));
+    end, 'view', '', '', '', Shell);
+  RegisterCommand('desktop.delete', function: string begin Result := 'Delete a desktop'; end,
+    procedure(ACall: TCommandCall) begin Shell.Desktops.DeleteDesktop(ACall.ArgText('name')); end, 'view', '', '',
+    '', Shell);
+
+  { searching }
+  RegisterCommand('search.inFiles', function: string begin Result := 'Find in files'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Folder := ACall.ArgText('folder', Shell.FFolder);
+      if Folder = '' then
+        raise Exception.Create('no folder: open a project or pass folder');
+      Shell.FindInFiles(ACall.ArgText('text'), ACall.ArgText('masks', '*.pas;*.dpr;*.form;*.inc'), Folder,
+        ACall.ArgText('caseSensitive', 'false') = 'true', ACall.ArgText('regex', 'false') = 'true');
+      var Found := TJsonArray.Create;
+      for var Place in Shell.FoundAt do
+        Found.Add(JsonObjectOf(['file', Place.FileName, 'line', Place.Line, 'column', Place.Column, 'text',
+          Place.Message]));
+      ACall.ResultDoc := JsonObjectOf(['matches', Found]);
+    end, 'search', '', '', '', Shell);
+end;
+
+end.

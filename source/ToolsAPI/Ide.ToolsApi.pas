@@ -116,6 +116,18 @@ type
     function FormText: WideString; safecall;
   end;
 
+  IDesktopServices = interface
+    ['{34C1EF3B-7E9A-4C18-93ED-7960DA735B77}']
+    { desktop.list: Saved desktops }
+    function List: WideString; safecall;
+    { desktop.save: Save the desktop (the windows' layout) by a name }
+    procedure Save(const AName: WideString); safecall;
+    { desktop.load: Load a saved desktop }
+    procedure Load(const AName: WideString); safecall;
+    { desktop.delete: Delete a saved desktop }
+    procedure Delete(const AName: WideString); safecall;
+  end;
+
   IEditorServices = interface
     ['{089EAF35-740C-4A11-87E4-E47148ED8F88}']
     { editor.text: Editor text }
@@ -139,6 +151,24 @@ type
     { editor.insertText: Insert text (one undo step) }
     function InsertText(const APath: WideString; ALine, AColumn: Integer; const AText: WideString): WideString;
       safecall;
+  end;
+
+  IVersionControlServices = interface
+    ['{3A37F3A7-E0A4-4AE7-A508-1FD3159D924A}']
+    { git.status: The project's git branch and changed files }
+    function Status: WideString; safecall;
+    { git.diff: A file's changes against HEAD (a unified diff) }
+    function Diff(const APath: WideString): WideString; safecall;
+    { git.branches: Branches }
+    function Branches: WideString; safecall;
+    { git.switch: Switch branch }
+    function Switch(const ABranch: WideString; ACreate: WordBool): WideString; safecall;
+    { git.history: Commits, newest first }
+    function History(const APath: WideString; ACount: Integer): WideString; safecall;
+    { git.blame: Who changed a line, and when }
+    function Blame(const APath: WideString; ALine: Integer): WideString; safecall;
+    { git.commit: Commit the checked changed files }
+    procedure Commit(const AMessage: WideString); safecall;
   end;
 
   IMessageServices = interface
@@ -202,6 +232,21 @@ type
     function Programs: WideString; safecall;
   end;
 
+  ISearchServices = interface
+    ['{FF302461-5E79-4D7E-9502-256CB78FBB30}']
+    { search.inFiles: Find in files }
+    function InFiles(const AText, AMasks, AFolder: WideString; ACaseSensitive, ARegex: WordBool): WideString;
+      safecall;
+  end;
+
+  ITestServices = interface
+    ['{8762CB89-AB65-4740-B876-5461BFEF18E6}']
+    { test.list: Tests and their last results }
+    function List(ARefresh: WordBool): WideString; safecall;
+    { test.run: Run tests (the test program built first) }
+    function Run(const AOnly: WideString): WideString; safecall;
+  end;
+
   IIdeServices = interface
     ['{E4B0C7D2-91A8-4F63-B5E2-3D7A6C1F8B94}']
     { IdeApiVersion }
@@ -216,11 +261,15 @@ type
     function Visualizers: IVisualizerServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
+    function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
+    function VersionControl: IVersionControlServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Project: IProjectServices; safecall;
     function Run: IRunServices; safecall;
+    function Search: ISearchServices; safecall;
+    function Tests: ITestServices; safecall;
   end;
 
   TIdePluginApiVersion = function: Integer; stdcall;

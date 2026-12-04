@@ -19,7 +19,194 @@
       }
     },
     "git.status": {
-      "description": "The project's git branch and changed files"
+      "description": "The project's git branch and changed files",
+      "result": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "git.diff": {
+      "description": "A file's changes against HEAD (a unified diff)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
+    },
+    "git.branches": {
+      "description": "Branches",
+      "result": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "branches": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "git.switch": {
+      "description": "Switch branch",
+      "args": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "create": {
+            "type": "boolean",
+            "description": "true: a new branch"
+          }
+        },
+        "required": [
+          "branch"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
+    },
+    "git.history": {
+      "description": "Commits, newest first",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the repository's"
+          },
+          "count": {
+            "type": "integer",
+            "description": "20 by default"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hash": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "git.blame": {
+      "description": "Who changed a line, and when",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "line"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
     }
+  },
+  "events": {
+    "vcs.committed": {
+      "data": [
+        "message",
+        "files"
+      ]
+    },
+    "vcs.branchChanged": {
+      "data": [
+        "branch"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IVersionControlServices",
+    "property": "VersionControl",
+    "guid": "{3A37F3A7-E0A4-4AE7-A508-1FD3159D924A}",
+    "methods": [
+      [
+        "Status",
+        "git.status"
+      ],
+      [
+        "Diff",
+        "git.diff"
+      ],
+      [
+        "Branches",
+        "git.branches"
+      ],
+      [
+        "Switch",
+        "git.switch"
+      ],
+      [
+        "History",
+        "git.history"
+      ],
+      [
+        "Blame",
+        "git.blame"
+      ],
+      [
+        "Commit",
+        "git.commit"
+      ]
+    ]
   }
 }

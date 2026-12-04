@@ -394,7 +394,10 @@ begin
   Result := GitRun(Arguments + Paths, Output);
   GitError := if Result then '' else 'commit: ' + Trim(Output);
   if Result then
-    Shell.Log(SRes(@SGitCommitted, [Trim(AMessage.Split([#10])[0])]))
+  begin
+    Shell.Log(SRes(@SGitCommitted, [Trim(AMessage.Split([#10])[0])]));
+    EmitEvent('vcs.committed', ['message', AMessage, 'files', Length(Paths)]);
+  end
   else
     Shell.Log(Trim(Output));
   GitRefresh;

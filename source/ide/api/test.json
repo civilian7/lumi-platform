@@ -1,0 +1,138 @@
+{
+  "service": "test",
+  "methods": {
+    "test.list": {
+      "description": "Tests and their last results",
+      "args": {
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "boolean",
+            "description": "true: the test program built and asked again"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "pass, fail, error; empty: not run"
+                },
+                "ms": {
+                  "type": "integer"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "test.run": {
+      "description": "Run tests (the test program built first)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "only": {
+            "type": "string",
+            "description": "Class.Method names, comma separated; none: all"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "pass, fail, error; empty: not run"
+                },
+                "ms": {
+                  "type": "integer"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "test.started": {
+      "data": [
+        "project",
+        "only"
+      ]
+    },
+    "test.result": {
+      "data": [
+        "class",
+        "method",
+        "status",
+        "ms",
+        "message"
+      ]
+    },
+    "test.finished": {
+      "data": [
+        "run",
+        "failed",
+        "errors"
+      ]
+    }
+  },
+  "interface": {
+    "name": "ITestServices",
+    "property": "Tests",
+    "guid": "{8762CB89-AB65-4740-B876-5461BFEF18E6}",
+    "methods": [
+      [
+        "List",
+        "test.list"
+      ],
+      [
+        "Run",
+        "test.run"
+      ]
+    ]
+  }
+}

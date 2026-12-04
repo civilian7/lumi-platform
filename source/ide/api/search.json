@@ -51,6 +51,70 @@
     },
     "search.typeHierarchy": {
       "description": "Type Hierarchy"
+    },
+    "search.inFiles": {
+      "description": "Find in files",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "masks": {
+            "type": "string",
+            "description": "*.pas;*.dpr;*.form;*.inc by default"
+          },
+          "folder": {
+            "type": "string",
+            "description": "the project's by default"
+          },
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "regex": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
+  },
+  "interface": {
+    "name": "ISearchServices",
+    "property": "Search",
+    "guid": "{FF302461-5E79-4D7E-9502-256CB78FBB30}",
+    "methods": [
+      [
+        "InFiles",
+        "search.inFiles"
+      ]
+    ]
   }
 }

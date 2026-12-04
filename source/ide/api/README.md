@@ -75,6 +75,15 @@ Arguments: `name: type`, `?` when optional.
 | `designer.viewAsText` | View as Text |  |  |
 | `inspector.valueRect` | Inspector value cell | name: string |  |
 
+## desktop
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `desktop.delete` | Delete a saved desktop | name: string |  |
+| `desktop.list` | Saved desktops |  | desktops: array? |
+| `desktop.load` | Load a saved desktop | name: string |  |
+| `desktop.save` | Save the desktop (the windows' layout) by a name | name: string |  |
+
 ## edit
 
 | Method | Description | Arguments | Result |
@@ -253,9 +262,19 @@ Arguments: `name: type`, `?` when optional.
 
 | Method | Description | Arguments | Result |
 |---|---|---|---|
+| `git.blame` | Who changed a line, and when | path: string, line: integer |  |
 | `git.blameLine` | Line History (blame) |  |  |
+| `git.branches` | Branches |  | current: string?, branches: array? |
 | `git.commit` | Commit the checked changed files | message: string |  |
-| `git.status` | The project's git branch and changed files |  |  |
+| `git.diff` | A file's changes against HEAD (a unified diff) | path: string |  |
+| `git.history` | Commits, newest first | path: string?, count: integer? | commits: array? |
+| `git.status` | The project's git branch and changed files |  | branch: string?, root: string?, files: array? |
+| `git.switch` | Switch branch | branch: string, create: boolean? |  |
+
+| Event | Data |
+|---|---|
+| `vcs.branchChanged` | branch |
+| `vcs.committed` | message, files |
 
 ## help
 
@@ -454,9 +473,23 @@ Arguments: `name: type`, `?` when optional.
 | `search.goToDefinition` | Go to Definition |  |  |
 | `search.goToImplementation` | Go to Implementation |  |  |
 | `search.goToLine` | Go to Line Number |  |  |
+| `search.inFiles` | Find in files | text: string, masks: string?, folder: string?, caseSensitive: boolean?, regex: boolean? | matches: array? |
 | `search.incremental` | Incremental Search |  |  |
 | `search.replace` | Replace |  |  |
 | `search.typeHierarchy` | Type Hierarchy |  |  |
+
+## test
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `test.list` | Tests and their last results | refresh: boolean? | project: string?, tests: array? |
+| `test.run` | Run tests (the test program built first) | only: string? | project: string?, tests: array? |
+
+| Event | Data |
+|---|---|
+| `test.finished` | run, failed, errors |
+| `test.result` | class, method, status, ms, message |
+| `test.started` | project, only |
 
 ## tools
 

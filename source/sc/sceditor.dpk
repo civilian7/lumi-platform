@@ -67,7 +67,6 @@ contains
   SCModuleManager,
   SCModuleResidents,
   SCRandom,
-  SCResizeGrip,
   SCShellLogin,
   SCShellLogin.Caption,
   SCSmartPtr,

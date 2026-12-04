@@ -15,7 +15,6 @@ requires
 contains
   SCNavView,
   SCObjectPool,
-  SCPaintBox,
   SCPaintBox.Script,
   SCProcess,
   SCQuickJS.API,

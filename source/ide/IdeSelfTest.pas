@@ -187,7 +187,7 @@ begin
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
     Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
-      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox') and
+      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
     { the list dialogs' filter: part of the name, or a mask }

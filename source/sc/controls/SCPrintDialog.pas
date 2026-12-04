@@ -681,4 +681,8 @@ begin
   end;
 end;
 
+initialization
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  RegisterClasses([TPrintDialog]);
+
 end.

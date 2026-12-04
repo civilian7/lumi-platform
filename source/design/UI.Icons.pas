@@ -15,7 +15,9 @@ uses
   System.SysUtils,
   UI.FormFile, UI.Forms, UI.StdCtrls, UI.Timers,
   SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, SCMaskEdit,
-  SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid;
+  SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
+  SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
+  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -29,6 +31,38 @@ uses
 {$embedstr GridIcon 'icons\Grid.svg'}
 {$embedstr TitleBarIcon 'icons\TitleBar.svg'}
 {$embedstr TimerIcon 'icons\Timer.svg'}
+{$embedstr MemoIcon 'icons\Memo.svg'}
+{$embedstr ListBoxIcon 'icons\ListBox.svg'}
+{$embedstr ComboBoxIcon 'icons\ComboBox.svg'}
+{$embedstr ScrollBarIcon 'icons\ScrollBar.svg'}
+{$embedstr RadioGroupIcon 'icons\RadioGroup.svg'}
+{$embedstr SpeedButtonIcon 'icons\SpeedButton.svg'}
+{$embedstr MaskEditIcon 'icons\MaskEdit.svg'}
+{$embedstr ShapeIcon 'icons\Shape.svg'}
+{$embedstr BevelIcon 'icons\Bevel.svg'}
+{$embedstr ScrollBoxIcon 'icons\ScrollBox.svg'}
+{$embedstr SplitterIcon 'icons\Splitter.svg'}
+{$embedstr FlowPanelIcon 'icons\FlowPanel.svg'}
+{$embedstr GridPanelIcon 'icons\GridPanel.svg'}
+{$embedstr ValueListEditorIcon 'icons\ValueListEditor.svg'}
+{$embedstr LinkLabelIcon 'icons\LinkLabel.svg'}
+{$embedstr SpinEditIcon 'icons\SpinEdit.svg'}
+{$embedstr PaintBoxIcon 'icons\PaintBox.svg'}
+{$embedstr TabControlIcon 'icons\TabControl.svg'}
+{$embedstr PageControlIcon 'icons\PageControl.svg'}
+{$embedstr SliderIcon 'icons\Slider.svg'}
+{$embedstr ProgressBarIcon 'icons\ProgressBar.svg'}
+{$embedstr UpDownIcon 'icons\UpDown.svg'}
+{$embedstr DateTimePickerIcon 'icons\DateTimePicker.svg'}
+{$embedstr MonthCalendarIcon 'icons\MonthCalendar.svg'}
+{$embedstr TreeViewIcon 'icons\TreeView.svg'}
+{$embedstr ListViewIcon 'icons\ListView.svg'}
+{$embedstr StatusBarIcon 'icons\StatusBar.svg'}
+{$embedstr ToolBarIcon 'icons\ToolBar.svg'}
+{$embedstr SwitchIcon 'icons\Switch.svg'}
+{$embedstr SearchBoxIcon 'icons\SearchBox.svg'}
+{$embedstr PrintDialogIcon 'icons\PrintDialog.svg'}
+{$embedstr TaskDialogIcon 'icons\TaskDialog.svg'}
 
 { $embedstr gives the file's bytes, one character each: the text is their UTF-8 }
 function Utf8Text(const AEmbedded: string): string;
@@ -43,10 +77,14 @@ end;
 initialization
   { the palette's pages, as Delphi's: the standard controls are SC's (the controls package), the picture box,
     the title bar and the timer the platform's (UI.*) }
-  RegisterFormClasses([TLabel, TEdit, TMemo, TButton, TCheckBox, TRadioButton, TListBox, TComboBox, TGroupBox,
-    TRadioGroup, TPanel], 'Standard');
-  RegisterFormClasses([TMaskEdit, TImage, TScrollBox, TSpinEdit], 'Additional');
-  RegisterFormClasses([TPageControl, TTreeView, TDateTimePicker, TStatusBar], 'Win32');
+  RegisterFormClasses([TLabel, TEdit, TMemo, TButton, TCheckBox, TRadioButton, TListBox, TComboBox, TScrollBar,
+    TGroupBox, TRadioGroup, TPanel], 'Standard');
+  RegisterFormClasses([TSpeedButton, TMaskEdit, TImage, TShape, TBevel, TScrollBox, TSplitter, TFlowPanel, TGridPanel,
+    TValueListEditor, TLinkLabel, TSpinEdit, TPaintBox], 'Additional');
+  RegisterFormClasses([TTabControl, TPageControl, TSlider, TProgressBar, TUpDown, TDateTimePicker, TMonthCalendar,
+    TTreeView, TListView, TStatusBar, TToolBar], 'Win32');
+  RegisterFormClasses([TSwitch, TSearchBox], 'Windows 10');
+  RegisterFormClasses([TPrintDialog, TTaskDialog], 'Dialogs');
   RegisterFormClasses([TGrid], 'Data Controls');
 
   RegisterFormClassIcon(TLabel, Utf8Text(LabelIcon));
@@ -60,5 +98,37 @@ initialization
   RegisterFormClassIcon(TGrid, Utf8Text(GridIcon));
   RegisterFormClassIcon(TTitleBar, Utf8Text(TitleBarIcon));
   RegisterFormClassIcon(TTimer, Utf8Text(TimerIcon));
+  RegisterFormClassIcon(TMemo, Utf8Text(MemoIcon));
+  RegisterFormClassIcon(TListBox, Utf8Text(ListBoxIcon));
+  RegisterFormClassIcon(TComboBox, Utf8Text(ComboBoxIcon));
+  RegisterFormClassIcon(TScrollBar, Utf8Text(ScrollBarIcon));
+  RegisterFormClassIcon(TRadioGroup, Utf8Text(RadioGroupIcon));
+  RegisterFormClassIcon(TSpeedButton, Utf8Text(SpeedButtonIcon));
+  RegisterFormClassIcon(TMaskEdit, Utf8Text(MaskEditIcon));
+  RegisterFormClassIcon(TShape, Utf8Text(ShapeIcon));
+  RegisterFormClassIcon(TBevel, Utf8Text(BevelIcon));
+  RegisterFormClassIcon(TScrollBox, Utf8Text(ScrollBoxIcon));
+  RegisterFormClassIcon(TSplitter, Utf8Text(SplitterIcon));
+  RegisterFormClassIcon(TFlowPanel, Utf8Text(FlowPanelIcon));
+  RegisterFormClassIcon(TGridPanel, Utf8Text(GridPanelIcon));
+  RegisterFormClassIcon(TValueListEditor, Utf8Text(ValueListEditorIcon));
+  RegisterFormClassIcon(TLinkLabel, Utf8Text(LinkLabelIcon));
+  RegisterFormClassIcon(TSpinEdit, Utf8Text(SpinEditIcon));
+  RegisterFormClassIcon(TPaintBox, Utf8Text(PaintBoxIcon));
+  RegisterFormClassIcon(TTabControl, Utf8Text(TabControlIcon));
+  RegisterFormClassIcon(TPageControl, Utf8Text(PageControlIcon));
+  RegisterFormClassIcon(TSlider, Utf8Text(SliderIcon));
+  RegisterFormClassIcon(TProgressBar, Utf8Text(ProgressBarIcon));
+  RegisterFormClassIcon(TUpDown, Utf8Text(UpDownIcon));
+  RegisterFormClassIcon(TDateTimePicker, Utf8Text(DateTimePickerIcon));
+  RegisterFormClassIcon(TMonthCalendar, Utf8Text(MonthCalendarIcon));
+  RegisterFormClassIcon(TTreeView, Utf8Text(TreeViewIcon));
+  RegisterFormClassIcon(TListView, Utf8Text(ListViewIcon));
+  RegisterFormClassIcon(TStatusBar, Utf8Text(StatusBarIcon));
+  RegisterFormClassIcon(TToolBar, Utf8Text(ToolBarIcon));
+  RegisterFormClassIcon(TSwitch, Utf8Text(SwitchIcon));
+  RegisterFormClassIcon(TSearchBox, Utf8Text(SearchBoxIcon));
+  RegisterFormClassIcon(TPrintDialog, Utf8Text(PrintDialogIcon));
+  RegisterFormClassIcon(TTaskDialog, Utf8Text(TaskDialogIcon));
 
 end.

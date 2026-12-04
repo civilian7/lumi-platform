@@ -26,7 +26,11 @@ LIMIT = 58000
 BASE_ROOTS = ['SCLabels', 'SCPanel']
 CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
                  'SCPageControl', 'SCTreeView', 'SCSpinEdit', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
-                 'SCDateTimePicker', 'SCImageBox', 'SCGrid']
+                 'SCDateTimePicker', 'SCImageBox', 'SCGrid',
+                 # the rest of Delphi's palette pages (Additional, Win32, Windows 10, Dialogs)
+                 'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
+                 'SCGridPanel', 'SCValueListEditor', 'SCSwitch', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
+                 'SCMonthCalendar', 'SCBar', 'SCSearchBox', 'SCPrintDialog', 'SCTaskDialog']
 # not SC's but above it: the platform in one name (source\data\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}

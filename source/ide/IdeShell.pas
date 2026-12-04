@@ -208,6 +208,8 @@ type
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     { a focused text box's own editing keys, before the menu bar takes them for its items }
     procedure ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
+    { the form designer in front of the active tab (it takes its own keys) }
+    function DesignerFocused: Boolean;
     function TextBoxFocused: Boolean;
     function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
     { the panel with the keyboard focus: its caption in the accent colour (Delphi's active window title); the others plain }
@@ -2181,7 +2183,8 @@ begin
       ACall.ResultDoc := JsonObjectOf(['file', Design.FileName, 'class', Design.Designed.FormClassName, 'caption', Design.Surface.Caption,
         'width', Design.Surface.Width, 'height', Design.Surface.Height, 'components', Components,
         'selected', if Assigned(Design.Designer.Selected) then Design.Designer.ComponentOf(Design.Designer.Selected).Name else '',
-        'modified', Design.Modified]);
+        'modified', Design.Modified, 'asText', Assigned(Design.TextEditor),
+        'text', if Assigned(Design.TextEditor) then Design.TextEditor.Text else '']);
     end, 'designer', '', '', '', Self);
   { a property row's value cell on the screen (pixels), scrolled into view: where a test clicks and types }
   { a project tree row's place on the screen (real input: the click on it), by its text }
@@ -2402,6 +2405,8 @@ begin
   ApplyTabLook(Self);
   HighlightFocusedPanel;
   WatchProjectFiles;
+  { a form file changed outside the designer: the open form made again from it }
+  FormDesigner.CheckFormFiles;
   { Follow the Editor: another tab in front - its file selected in the file explorer }
   if Options.FilesFollow and (Tabs.ActivePage <> FollowedPage) then
   begin
@@ -12127,11 +12132,6 @@ end;
 
 procedure TIdeShell.ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
 begin
-  { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
-    keys: Del and Ctrl+Z/X/C/V/A are its own there, not Edit > Delete's and the rest (the menu bar takes a
-    shortcut before any control - Del deleted the component selected on the form, Ctrl+A selected them all) }
-  if not TextBoxFocused then
-    Exit;
   var Shift: TShiftState := [];
   if GetKeyState(VK_SHIFT) < 0 then
     Include(Shift, ssShift);
@@ -12139,9 +12139,28 @@ begin
     Include(Shift, ssCtrl);
   if (Msg.Msg = WM_SYSKEYDOWN) or (GetKeyState(VK_MENU) < 0) then
     Include(Shift, ssAlt);
-  if not IsTextEditingKey(ShortcutText(Msg.CharCode, Shift)) then
+  var Text := ShortcutText(Msg.CharCode, Shift);
+
+  { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
+    keys: Del and Ctrl+Z/X/C/V/A are its own there, not Edit > Delete's and the rest (the menu bar takes a
+    shortcut before any control - Del deleted the component selected on the form, Ctrl+A selected them all) }
+  if TextBoxFocused and IsTextEditingKey(Text) then
+  begin
+    UI.Controls.TWinControl(Self).FocusedControl.Perform(WM_KEYDOWN, Msg.CharCode, Msg.KeyData);
+    Handled := True;
     Exit;
-  UI.Controls.TWinControl(Self).FocusedControl.Perform(WM_KEYDOWN, Msg.CharCode, Msg.KeyData);
-  Handled := True;
+  end;
+
+  { an Alt+ key is no key down the window previews (ShellKeyDown): its command here, whatever is focused (user:
+    Alt+F12 in a form's text did not go back to the form - the code editor had it). The form designer runs its
+    own Alt+ keys }
+  if (Msg.Msg = WM_SYSKEYDOWN) and (Text <> '') and not DesignerFocused then
+    Handled := RunShortcut(Text);
+end;
+
+function TIdeShell.DesignerFocused: Boolean;
+begin
+  var Design := FormDesigner.ActiveDesign;
+  Result := Assigned(Design) and Design.Showing;
 end;
 end.

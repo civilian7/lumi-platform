@@ -371,6 +371,8 @@ resourcestring
   SLogFolder = '폴더: %s';
   SLogOpen = '열기: %s';
   SLogSave = '저장: %s';
+  SLogFormReloaded = '다시 읽음: %s (밖에서 바뀜)';
+  SLogFormChangedOutside = '밖에서 바뀌었으나 고친 내용이 있어 다시 읽지 않음: %s';
   SLogBuild = '빌드: %s';
   SLogBuildOk = '빌드 성공';
   SLogBuildFailed = '빌드 실패: 진단 %d개';
@@ -571,7 +573,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..536] of TSCResStringItem = (
+  IdeStringItems: array[0..538] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -929,6 +931,8 @@ const
     (Res: @SLogFolder; Name: 'SLogFolder'),
     (Res: @SLogOpen; Name: 'SLogOpen'),
     (Res: @SLogSave; Name: 'SLogSave'),
+    (Res: @SLogFormReloaded; Name: 'SLogFormReloaded'),
+    (Res: @SLogFormChangedOutside; Name: 'SLogFormChangedOutside'),
     (Res: @SLogBuild; Name: 'SLogBuild'),
     (Res: @SLogBuildOk; Name: 'SLogBuildOk'),
     (Res: @SLogBuildFailed; Name: 'SLogBuildFailed'),

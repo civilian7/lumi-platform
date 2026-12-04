@@ -37,6 +37,8 @@ type
     Backdrop: TDesignBackdrop;
     { a data module's design: no controls on it (its unit's class is a TDataModule) }
     IsDataModule: Boolean;
+    { the form file's time when it was read or written: a later one is a change made outside the designer }
+    FileTime: LongInt;
     destructor Destroy; override;
   end;
 
@@ -92,6 +94,11 @@ type
     { the tab's form shown as text (Alt+F12) and in front of its code: the design side, as Delphi's }
     function FormTextShowing: Boolean;
     procedure SaveDesign(ADesign: TDesign);
+    { a typing in a form's text (View as Text): its design is modified (saved as that text) }
+    procedure FormTextChanged(Sender: TObject);
+    { the open forms whose files changed outside the designer (another editor, git): made again from the file when
+      they have no changes of their own (their text too, when shown as text); one with changes is kept }
+    procedure CheckFormFiles;
     procedure DesignSelected(Sender: TObject);
     procedure DesignChanged(Sender: TObject);
     { double click on a component: its default event's handler (Delphi) - declared in the
@@ -229,6 +236,7 @@ begin
     if FormLanguage <> '' then
       Design.TextEditor.SetLanguage(FormLanguage);
     Design.TextEditor.Text := Design.Designer.Save;
+    Design.TextEditor.OnChange := FormTextChanged;
     Design.TextEditor.BringToFront;
     Design.Showing := False;
     PlaceDesigns;
@@ -238,10 +246,13 @@ begin
   { back to the form: made again from the text (it is not saved - the design is modified); the step can
     be undone }
   var Text := Design.TextEditor.Text;
+  { modified only when it was or the text was typed in (FormTextChanged): back unchanged it is as it was (a
+    change of the file outside is taken then) }
+  var WasModified := Design.Modified;
   FreeAndNil(Design.TextEditor);
   Design.UndoTexts.Add(Design.SavedText);
   Design.RedoTexts.Clear;
-  RemakeDesign(Design, Text);
+  RemakeDesign(Design, Text).Modified := WasModified;
 end;
 
 function TIdeFormDesigner.RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
@@ -586,6 +597,7 @@ begin
   Result.UndoTexts := TStringList.Create;
   Result.RedoTexts := TStringList.Create;
   Result.SavedText := Result.Designer.Save;
+  Result.FileTime := FileAge(AFileName);
   Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
   Result.Designer.OnContextMenu := DesignContextMenu;
   Result.Designer.Grid := Shell.Options.GridSize;
@@ -711,10 +723,68 @@ end;
 
 procedure TIdeFormDesigner.SaveDesign(ADesign: TDesign);
 begin
+  { View as Text: the text is the form (user: an edit there was lost on saving - the design under it was
+    written); the design is made from it when Alt+F12 goes back }
+  if Assigned(ADesign.TextEditor) then
+  begin
+    TFile.WriteAllText(ADesign.FileName, ADesign.TextEditor.Text, TEncoding.UTF8);
+    ADesign.Modified := False;
+    ADesign.FileTime := FileAge(ADesign.FileName);
+    Shell.Log(SRes(@SLogSave, [ExtractFileName(ADesign.FileName)]));
+    Exit;
+  end;
+
   SyncFormFields(ADesign);
   TFile.WriteAllText(ADesign.FileName, ADesign.Designer.Save, TEncoding.UTF8);
   ADesign.Modified := False;
+  ADesign.FileTime := FileAge(ADesign.FileName);
   Shell.Log(SRes(@SLogSave, [ExtractFileName(ADesign.FileName)]));
+end;
+
+procedure TIdeFormDesigner.FormTextChanged(Sender: TObject);
+begin
+  for var Design in Designs do
+    if Design.TextEditor = Sender then
+      Design.Modified := True;
+end;
+
+procedure TIdeFormDesigner.CheckFormFiles;
+begin
+  for var Design in Copy(Designs) do
+  begin
+    var Age := FileAge(Design.FileName);
+    if (Age = -1) or (Age = Design.FileTime) then
+      Continue;
+    Design.FileTime := Age;
+
+    if Design.Modified then
+    begin
+      Shell.Log(SRes(@SLogFormChangedOutside, [ExtractFileName(Design.FileName)]));
+      Continue;
+    end;
+
+    var Name := ExtractFileName(Design.FileName);
+    var Text := TFile.ReadAllText(Design.FileName, TEncoding.UTF8);
+    if Assigned(Design.TextEditor) then
+    begin
+      { shown as text: the text is the file's (the design is made from it on the way back) }
+      Design.TextEditor.OnChange := nil;
+      Design.TextEditor.Text := Text;
+      Design.TextEditor.OnChange := FormTextChanged;
+    end
+    else
+    begin
+      { RemakeDesign frees the design: what is kept of it read first }
+      var ActivePage := Shell.Tabs.ActivePage;
+      var Showing := Design.Showing;
+      var Remade := RemakeDesign(Design, Text);
+      Remade.Modified := False;
+      Remade.Showing := Showing;
+      Shell.Tabs.ActivePage := ActivePage;
+      PlaceDesigns;
+    end;
+    Shell.Log(SRes(@SLogFormReloaded, [Name]));
+  end;
 end;
 
 procedure TIdeFormDesigner.FillPalette;

@@ -53,7 +53,8 @@ type
 const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
-  PlatformPackages: array[0..5] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'testing');
+  { sc, controls: the SC components an application's forms are made of (the IDE adds sceditor and scextra) }
+  PlatformPackages: array[0..7] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'sc', 'controls', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclui');
@@ -1172,6 +1173,75 @@ begin
   end;
 end;
 
+{ ADir and the folders under it with sources (not language files, resources, syntax definitions, data or tools) }
+function SourceTree(const ADir: string): TStringArray;
+begin
+  Result := [ADir];
+  var Found: TSearchRec;
+  if FindFirst(ADir + '\*', faDirectory, Found) = 0 then
+  try
+    repeat
+      var Skipped := (Found.Name = '.') or (Found.Name = '..');
+      for var Name in ['Highlighters', 'res', 'lang', 'data', 'tools'] do
+        Skipped := Skipped or SameText(Found.Name, Name);
+      if (Found.Attr and faDirectory <> 0) and not Skipped then
+        Result := Result + SourceTree(ADir + '\' + Found.Name);
+    until FindNext(Found) <> 0;
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ The SC components an application links (source\sc\sc.dpk, controls.dpk; tools\splitsc\layers.py lays them
+  out), built with SC's profile (source\vclcompat\vclcompat.cfg: the Vcl.* aliases, its modes) as build-studio
+  builds the IDE's: the contained units in one compiler run, then each package (separate runs rebuild a shared
+  unit after another was compiled against it - docs\compiler-backlog.md). }
+function BuildControls: Boolean;
+begin
+  var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg'];
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(PlatformDir + 'source\vclcompat\vclcompat.cfg');
+    for var Line in Lines do
+      if (Trim(Line) <> '') and not Trim(Line).StartsWith('#') then
+        Profile := Profile + [Trim(Line)];
+  finally
+    Lines.Free;
+  end;
+
+  { the platform's units from their ppus here first: their sources are not on the path }
+  var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat', PlatformDir + 'source\rtl\winapi',
+    PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\sc');
+  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
+    PackageUnits(PlatformDir + 'source\sc\controls.dpk');
+  var Driver := LibDir + 'controls_all.pas';
+  with TStringList.Create do
+  try
+    Add('unit controls_all;');
+    Add('');
+    Add('interface');
+    Add('');
+    Add('uses');
+    Add('  ' + string.Join(','#13#10'  ', Contained) + ';');
+    Add('');
+    Add('implementation');
+    Add('');
+    Add('end.');
+    WriteBOM := False;
+    SaveToFile(Driver, TEncoding.UTF8);
+  finally
+    Free;
+  end;
+
+  Result := Compile(Driver, Profile, LibDir, LibDir, Paths, False);
+  if Result then
+    Result := Compile(PlatformDir + 'source\sc\sc.dpk', ['-WB140000000'] + Profile, LibDir, LibDir, Paths, False);
+  if Result then
+    Result := Compile(PlatformDir + 'source\sc\controls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
+      False);
+  DeleteFile(Driver);
+end;
+
 function BuildLib: Boolean;
 var
   UIDir, DataDir, DbRtlDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
@@ -1196,7 +1266,7 @@ begin
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, ui, data, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, ui, data, sc, controls, testing -> ' + LibDir);
   { first the FPC units the platform builds itself (source\rtl\fpc) with the Windows API bindings
     (source\rtl\win32) they call through winrtl }
   Result := BuildFpcRtl;
@@ -1245,6 +1315,8 @@ begin
     Result := Compile(DataDir + '\Lumi.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   if Result then
     Result := Compile(DataDir + '\data.dpk', ['-WB130000000', '-Xg'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  if Result then
+    Result := BuildControls;
   { unit tests: fpcunit's units (source\testing, in FPC's own modes) and the runner, then their package }
   for U in PackageUnits(TestingDir + '\testing.dpk') do
     if Result then
@@ -1438,6 +1510,9 @@ var
   I: Integer;
 begin
   Result := [ProjectDir];
+  { lumi lib: no project (the SC units' compiler messages come here too) }
+  if not Assigned(Project) then
+    Exit;
   A := Project.Get('paths', TJSONArray(nil));
   if Assigned(A) then
     for I := 0 to A.Count - 1 do

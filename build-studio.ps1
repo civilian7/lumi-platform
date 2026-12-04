@@ -3,8 +3,9 @@ param(
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
   [string]$Out,
-  # lumiStudio on run-time packages: the SC packages (source\sc\sc, sceditor, scextra) and idectrls built
-  # first, the program on them and the platform's (lumi lib: rtl, winapi, ui, data); bin gets the .fpl files
+  # lumiStudio on run-time packages: the IDE's SC packages (source\sc\sceditor, scextra) and idectrls built
+  # first, the program on them and the platform's (lumi lib: rtl, winapi, ui, data, and SC's sc and controls,
+  # which applications link too); bin gets the .fpl files
   [switch]$Packages,
   # the program's hints shown too (with -Packages): a unit of its uses not used (5023) ...
   [switch]$Hints
@@ -64,10 +65,10 @@ if ($Packages) {
   $lib = Join-Path $Root 'lib\win64'
   $common = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
     "@$(Join-Path $lib 'packages.cfg')", "@$(Join-Path $Root 'source\net\net.cfg')") + $profile +
-    ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fu$lib", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
+    # lib\win64 first (command-line paths are searched in their order): SC's sc and controls units are there
+    # (lumi lib) and their sources beside the IDE's below - found first, they would be compiled again here
+    @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
-    @{ Name = 'sc'; File = 'source\sc\sc.dpk'; Base = '140000000' },
-    @{ Name = 'controls'; File = 'source\sc\controls.dpk'; Base = '148000000' },
     @{ Name = 'sceditor'; File = 'source\sc\sceditor.dpk'; Base = '150000000' },
     @{ Name = 'scextra'; File = 'source\sc\scextra.dpk'; Base = '158000000' },
     @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })
@@ -84,7 +85,7 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPui', '-FPdata', '-FPsc', '-FPcontrols') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }

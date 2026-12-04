@@ -15,7 +15,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor;
+  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight;
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -188,6 +188,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { code insight: completion, declarations (go to, tips), parameter hints, symbols and units, class and block completion, code lens, override marks, references, metrics, name kinds, call and type hierarchy }
+    CodeInsight: TIdeCodeInsight;
     { the refactorings (Delphi's Refactor menu): rename, declare, extract method / constant / resource string / interface / superclass, introduce and inline variables, change parameters, move, pull up and push down, safe delete, clean uses, complete case, remove with, their preview }
     Refactoring: TIdeRefactor;
     { help: the help panel (F1 on a word, the platform's documents), About, Create Bug Report }
@@ -303,8 +305,6 @@ type
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
     ClassTree: TTreeView;
-    { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
-    HierarchyTree: TTreeView;
     { the IDE's font as it started (Options' empty font and size go back to it) }
     DefaultUIFont, AppliedUIFont: string;
     DefaultUIFontSize, AppliedUIFontSize: Integer;
@@ -318,9 +318,6 @@ type
     PeekLine0, PeekTargetLine: Integer;
     PeekFile: string;
     PeekLines: TArray<string>;
-    { what the call hierarchy shows: the routine, callers or callees (its panel's menu switches) }
-    HierarchyRoutine: string;
-    HierarchyCallees: Boolean;
     { Delphi's Form Positioner: where the form in front will appear on the screen }
     Positioner: TFormPositioner;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
@@ -337,23 +334,11 @@ type
     FilesWatchDue: UInt64;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
-    { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
-    MetricsTree: TTreeView;
     { Run with Profiler: the sampled routines (their lines under them); the run's profile events until its total }
     ProfileTree: TTreeView;
     ProfileEvents: TStringList;
     ProfiledProgram: string;
-    { the CSV rows of the last measure (Export), only what breaks a limit when MetricsOutsideOnly }
-    MetricsRows: TArray<string>;
-    MetricsOutsideOnly: Boolean;
     DependencyTree: TTreeView;
-    { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
-      editor and the text they were made for }
-    NameKinds: TStringList;
-    NameKindsEditor: TObject;
-    { the routines of that editor's unit: their lines (1-based) and their parameters and locals (upper case) }
-    LocalStarts, LocalStops: TArray<Integer>;
-    LocalNames: TArray<TStringList>;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
@@ -402,14 +387,8 @@ type
     CheckedDiagnostics: TArray<TDiagnostic>;
     CheckedFrom, CheckedTo: string;
     QuickDiagnostics: TArray<TDiagnostic>;
-    { the code insight's outlines of the open and the project's units (parsed again only when changed) }
-    Outlines: TOutlineCache;
-    { the parameter hint over the caret }
-    ParameterHintWindow: TSCHintWindow;
     { the user overrides' earlier values (NAME=value) while a started program inherits them }
     SavedEnvironment: TArray<string>;
-    { the platform library's symbols (upper-case name -> units), read once }
-    LibrarySymbols: TStringList;
     NavBars: TArray<TNavBar>;
     BuildForDebugging: Boolean;
     { Expand Selection's steps (the ranges before each, offsets in the text with LF line ends) for Shrink Selection,
@@ -494,9 +473,6 @@ type
     { Ctrl+J: the keyword before the caret expands; without one, the list to choose from }
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TSCCodeEditor);
-    { Delphi's block completion: Enter after a begin (case ... of, record, class) that nothing closes below
-      puts its end; under it at the same indent; True when it did }
-    function CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
       amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
@@ -511,18 +487,10 @@ type
     function InsightShadow: string;
     procedure ViewUnits;
     procedure ViewForms;
-    { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
-      classes, the types and routines of the other open units }
-    procedure CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
-    { the code insight's outlines the editor's text can see: its own, the other open units', the project's
-      units' (from disk) - each parsed again only when changed }
-    function KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
     { the type AName names for the code at ALine (1-based) of AEditor: a type itself, a unit variable or
       constant, a field or property of a type there, a parameter of the routine around the line, an inline
       var (typed, or := T.Create); '' when unknown }
     function TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
-    { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
-    function MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
     { the type a chain names: A.B.C (calls' and indexes' arguments ignored: A.Items[1].Name, A.Get(2).X) -
       A as TypeNameOf, then each member's type (a field's or property's, a function's result) }
     function ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
@@ -534,32 +502,7 @@ type
     function ChainTypeIn(const AContext: TCodeContext; const AChain: string; ALine: Integer): string;
     { a type's member named AName (its ancestors too), or nil }
     function MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
-    { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
-      variable, constant, or X.Member through X's type and its ancestors; the unit's file and the place
-      (line, column from 1), False when not found }
-    function FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
-      out ALine, AColumn: Integer): Boolean;
-    { the same for the name at APosition (the mouse's, a test's), the declaration's outline node too }
-    function DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
-      out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
-    { Delphi's declaration tip: over a name, what it is (type, routine with its parameters, property, variable
-      with its type) and where (unit, line) }
-    function DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
     procedure EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
-    procedure GoToDeclaration;
-    { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
-      call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
-      the caret is in no known call }
-    function ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
-    procedure ShowParameterHint(AEditor: TSCCodeEditor);
-    procedure HideParameterHint;
-    { Delphi's Find Unit (Shift+Ctrl+A): the units that declare AName - the project's (their outlines) and
-      the platform library's (lumi's symbol index, lib\win64\symbols.txt) }
-    function UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
-    { Delphi's Clean Uses: the units in the editor's uses clauses that nothing in it uses - a unit the index knows
-      (a project unit, a library unit in symbols.txt) none of whose names the text has; a unit it does not know
-      stays (it cannot tell) }
-    function UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
     { those units taken out of the uses clauses (a clause left empty goes) }
     function RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
@@ -625,10 +568,6 @@ type
     procedure OpenAgain(ANodes: TTreeNodes; AOpened: TStringList);
     function ExpressionAtCaret: string;
     procedure RunToCursor;
-    { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
-      "Routine", with the unit), filtered as typed; the chosen one's place }
-    function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
-    procedure FindSymbolCommand;
     { back / forward (Alt+Left / Alt+Right): where a jump left from, recorded by the jumps (declaration,
       declaration/implementation, symbol, structure, error and search lists) }
     procedure RecordPlace;
@@ -637,11 +576,6 @@ type
     { Delphi's Shift+Ctrl+Up/Down: from a method's (unit routine's) declaration to its body and back; the
       line (1-based) to go to, 0 when there is no other side }
     function OtherSideLine(AEditor: TSCCodeEditor): Integer;
-    procedure ToggleDeclarationCommand;
-    { Delphi's class completion (Shift+Ctrl+C) for the class at the caret (or whose method it is in): empty
-      bodies for its methods without one; for properties, the F fields and Get/Set methods their read and
-      write name and the class lacks. How many things were added }
-    function CompleteClass(AEditor: TSCCodeEditor): Integer;
     { the navigation bars of the open units }
     function NavBarOf(AEditor: TSCCodeEditor): TNavBar;
     { the bar's lists from the unit's outline, and the caret's type and member chosen (only when the text or
@@ -668,10 +602,6 @@ type
     { the class the caret is in (its declaration, or one of its methods' bodies) }
     function ClassAtCaret(AEditor: TSCCodeEditor; AOutline: TOutline): TOutlineNode;
     function RoutineParamsAt(AEditor: TSCCodeEditor): string;
-    { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
-      not a member after a dot, nor a name this unit declares; the unit added, or '' }
-    function CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
-    procedure CompletionInserted(const ASender: TObject; const AKeyword: string);
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -871,12 +801,6 @@ type
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
-    { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
-      sources, its headers not counted), a click finds them; cleared when the view is off }
-    procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
-    { the override marks: the methods of the file's classes that override an ancestor's or a descendant overrides, at
-      their declarations and implementations; a click: a menu to each of them and the type hierarchy }
-    function OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
     procedure PeekDefinition;
     { the places of the name at the caret (outside strings and comments), and the scroll bar's marks: those places,
@@ -886,15 +810,8 @@ type
     procedure RefreshOverviewMarks(AEditor: TSCCodeEditor; const AFileName: string);
     procedure ClosePeek;
     procedure AddPeekZone(AEditor: TSCCodeEditor);
-    procedure RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
-    procedure OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
-    { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
-      names; cleared when the view is off }
-    procedure RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
     { the editor's sticky scroll made or taken away (View > Sticky Scroll) }
     procedure ApplyStickyScroll(AEditor: TSCCodeEditor);
-    { how often AName is used as a whole word in ASources (routine header lines not counted) }
-    function ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
       0 back to 100% }
     procedure ZoomActive(AStep: Integer);
@@ -1036,14 +953,12 @@ type
     { a file as a resource: its name from the file's (upper case, letters and digits), its type from the extension }
     function ResourceFor(const AFolder, AFileName: string): TProjectResource;
     procedure ResourcesDialog;
-    procedure RefreshMetrics;
     { the program under lumidbg profile (its arguments after it): the routines it spent its time in, at its end }
     procedure ProfileProgram(const AProgram: string; const AArguments: TArray<string>);
     { the profile events gathered: the tree, the routines by samples, each one's hottest lines under it }
     procedure ShowProfile;
     { Run > Run with Profiler: the project built with debug information, then profiled with its parameters }
     procedure ProfileRun;
-    procedure ExportMetrics;
     procedure RefreshDependencies;
     procedure FileTreeDblClick(ANode: TTreeNode);
     procedure FileFilterChange(Sender: TObject);
@@ -1064,10 +979,6 @@ type
     procedure WatchProjectFiles;
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
-    { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
-    function NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
-    { a parameter or local of the routine around this line (0-based) }
-    function IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
     procedure EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
       var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
       var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
@@ -1075,10 +986,6 @@ type
     { the project's sources: (file, text), an open one's text as typed }
     function ProjectSources: TArray<TSourceText>;
     { the routines that call AName (the last part of a qualified one), and theirs, three deep: the hierarchy tree }
-    { the routines that call AName and those that call them, or (ACallees) the ones it calls and they call }
-    procedure ShowCallHierarchy(const AName: string; ACallees: Boolean = False);
-    { AName's ancestors down to it, then the types derived from it (the project's classes and interfaces) }
-    procedure ShowTypeHierarchy(const AName: string);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
@@ -1097,10 +1004,6 @@ type
     TabPagesItem: TSCMenuItem;
     { View > Minimap / Word Wrap: every editor's }
     EditorsMinimap, EditorsWordWrap: Boolean;
-    { View > Code Lens: the reference counts over the routines }
-    EditorsCodeLens: Boolean;
-    { View > Parameter Name Hints: a call's parameter names at its line's end }
-    EditorsParameterNames: Boolean;
     { View > Sticky Scroll: the headers of the scopes the top line is in, kept over the editor }
     EditorsStickyScroll: Boolean;
     { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
@@ -1201,6 +1104,10 @@ const
     'end;' + #10#10#10 + 'if Visible then Exit;' + #10 + 'End;';
 
 { used by lumiStudio.dpr's start and self-check too }
+function GoToPlaceHandler(AShell: TIdeShell; const APlace: TCodePlace): TMenuClickEvent;
+function CodeLensClick(AShell: TIdeShell; AEditor: TSCCodeEditor; ALine, AColumn: Integer): TProc;
+function LastNamePart(const AName: string): string;
+function BodyCalls(const ALines: TArray<string>; ALine, AEndLine: Integer; const ACallee: string): Boolean;
 function SplitTop(const AText: string; ASeparator: Char): TArray<string>;
 procedure ParamNames(const AParams: string; out ANames, ADefaults: TArray<string>);
 function BracketedFrom(const AText: string; AStart: Integer; out AAfter: Integer): string;
@@ -1351,6 +1258,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  CodeInsight := TIdeCodeInsight.Create(Self);
   Refactoring := TIdeRefactor.Create(Self);
   HelpArea := TIdeHelp.Create(Self);
   MessageArea := TIdeMessages.Create(Self);
@@ -1388,7 +1296,7 @@ begin
   var GitBranchPanel := StatusBar.Panels.Add('git');
   GitBranchPanel.MinWidth := 120;
   StatusBar.OnContextPopup := StatusContextPopup;
-  Outlines := TOutlineCache.Create;
+  CodeInsight.Outlines := TOutlineCache.Create;
   InsightTimer := UI.Timers.TTimer.Create(Self);
   InsightTimer.Interval := 1500;
   InsightTimer.Enabled := False;
@@ -1720,21 +1628,21 @@ begin
   ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
-  HierarchyTree := TTreeView.Create(Self);
-  HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
-  NewPanel('hierarchy', HierarchyTree, BottomDock);
+  CodeInsight.HierarchyTree := TTreeView.Create(Self);
+  CodeInsight.HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
+  NewPanel('hierarchy', CodeInsight.HierarchyTree, BottomDock);
   { the call hierarchy's two ways: callers, callees }
   SetPanelMenu('hierarchy', procedure(APopup: TSCPopupMenu)
     begin
-      if HierarchyRoutine = '' then
+      if CodeInsight.HierarchyRoutine = '' then
         Exit;
-      var Callers := APopup.AddItem(SRes(@SHierarchyCallers), procedure(ASender: TObject) begin ShowCallHierarchy(HierarchyRoutine); end);
+      var Callers := APopup.AddItem(SRes(@SHierarchyCallers), procedure(ASender: TObject) begin CodeInsight.ShowCallHierarchy(CodeInsight.HierarchyRoutine); end);
       Callers.RadioItem := True;
-      Callers.Checked := not HierarchyCallees;
+      Callers.Checked := not CodeInsight.HierarchyCallees;
       var Callees := APopup.AddItem(SRes(@SHierarchyCallees),
-        procedure(ASender: TObject) begin ShowCallHierarchy(HierarchyRoutine, True); end);
+        procedure(ASender: TObject) begin CodeInsight.ShowCallHierarchy(CodeInsight.HierarchyRoutine, True); end);
       Callees.RadioItem := True;
-      Callees.Checked := HierarchyCallees;
+      Callees.Checked := CodeInsight.HierarchyCallees;
     end);
   Positioner := TFormPositioner.Create(Self);
   Positioner.OnChanged := procedure(ASender: TObject)
@@ -1756,9 +1664,9 @@ begin
   FileTree.Align := alClient;
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FilesPanel, RightDock);
-  MetricsTree := TTreeView.Create(Self);
-  MetricsTree.OnNodeDblClick := ClassTreeDblClick;
-  NewPanel('metrics', MetricsTree, BottomDock);
+  CodeInsight.MetricsTree := TTreeView.Create(Self);
+  CodeInsight.MetricsTree.OnNodeDblClick := ClassTreeDblClick;
+  NewPanel('metrics', CodeInsight.MetricsTree, BottomDock);
   ProfileTree := TTreeView.Create(Self);
   ProfileTree.OnNodeDblClick := ClassTreeDblClick;
   ProfileEvents := TStringList.Create;
@@ -1767,12 +1675,12 @@ begin
     begin
       var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
         begin
-          MetricsOutsideOnly := not MetricsOutsideOnly;
-          RefreshMetrics;
+          CodeInsight.MetricsOutsideOnly := not CodeInsight.MetricsOutsideOnly;
+          CodeInsight.RefreshMetrics;
         end);
-      Outside.Checked := MetricsOutsideOnly;
-      APopup.AddItem(SRes(@SMetricsExport), procedure(ASender: TObject) begin ExportMetrics; end).Enabled :=
-        Length(MetricsRows) > 1;
+      Outside.Checked := CodeInsight.MetricsOutsideOnly;
+      APopup.AddItem(SRes(@SMetricsExport), procedure(ASender: TObject) begin CodeInsight.ExportMetrics; end).Enabled :=
+        Length(CodeInsight.MetricsRows) > 1;
     end);
   DependencyTree := TTreeView.Create(Self);
   DependencyTree.OnNodeDblClick := FileTreeDblClick;
@@ -2651,22 +2559,22 @@ begin
     procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
     'designer', '', '', '', Self);
   RegisterCommand('editor.parameterHint', function: string begin Result := SRes(@SParameterHint); end,
-    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ShowParameterHint(ActiveEditor); end, 'editor',
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then CodeInsight.ShowParameterHint(ActiveEditor); end, 'editor',
     'Shift+Ctrl+Space', '', '', Self);
   RegisterCommand('editor.toggleDeclaration', function: string begin Result := SRes(@SToggleDeclaration); end,
-    procedure(ACall: TCommandCall) begin ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Up', '', '', Self);
+    procedure(ACall: TCommandCall) begin CodeInsight.ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Up', '', '', Self);
   RegisterCommand('editor.toggleDeclarationDown', function: string begin Result := SRes(@SToggleDeclaration); end,
-    procedure(ACall: TCommandCall) begin ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Down', '', '', Self);
+    procedure(ACall: TCommandCall) begin CodeInsight.ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Down', '', '', Self);
   RegisterCommand('editor.completeClass', function: string begin Result := SRes(@SCompleteClass); end,
-    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then CompleteClass(ActiveEditor); end, 'editor', 'Shift+Ctrl+C', '', '', Self);
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then CodeInsight.CompleteClass(ActiveEditor); end, 'editor', 'Shift+Ctrl+C', '', '', Self);
   RegisterCommand('editor.findSymbol', function: string begin Result := PlainCaption(SRes(@SCmdSearchFindSymbol)); end,
-    procedure(ACall: TCommandCall) begin FindSymbolCommand; end, 'editor', 'Ctrl+T', '', '', Self);
+    procedure(ACall: TCommandCall) begin CodeInsight.FindSymbolCommand; end, 'editor', 'Ctrl+T', '', '', Self);
   RegisterCommand('editor.back', function: string begin Result := SRes(@SNavigateBack); end,
     procedure(ACall: TCommandCall) begin NavigateHistory(-1); end, 'editor', 'Alt+Left', '', '', Self);
   RegisterCommand('editor.forward', function: string begin Result := SRes(@SNavigateForward); end,
     procedure(ACall: TCommandCall) begin NavigateHistory(1); end, 'editor', 'Alt+Right', '', '', Self);
   RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
-    procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
+    procedure(ACall: TCommandCall) begin CodeInsight.GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
   RegisterCommand('editor.peekDefinition', function: string begin Result := SRes(@SPeekDefinition); end,
     procedure(ACall: TCommandCall) begin PeekDefinition; end, 'editor', 'Alt+F12', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
@@ -3219,7 +3127,7 @@ begin
       var Names: TArray<string> := nil;
       var Places: TArray<TCodePlace> := nil;
       for var Source in ProjectSources do
-        for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
+        for var TypeNode in CodeInsight.Outlines.Outline(Source.FileName, Source.Text).Types do
           if TypeNode.Kind in [okClass, okRecord, okInterface] then
           begin
             var Place: TCodePlace;
@@ -3654,9 +3562,9 @@ begin
         Exit;
       var Name := Editor.WordAtTextPosition(Editor.TextPosition);
       if AId = 'search.callHierarchy' then
-        ShowCallHierarchy(Name)
+        CodeInsight.ShowCallHierarchy(Name)
       else
-        ShowTypeHierarchy(Name);
+        CodeInsight.ShowTypeHierarchy(Name);
       ShowBottomPanel('hierarchy');
     end);
 
@@ -3677,7 +3585,7 @@ begin
   Router.Route('view.projects', procedure begin ShowDockPanel('project'); end);
   Router.Route('view.zenMode', procedure begin Desktops.ToggleZen; end);
   Router.Route('view.fileExplorer', procedure begin RefreshFileExplorer; ShowDockPanel('files'); end);
-  Router.Route('view.codeMetrics', procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end);
+  Router.Route('view.codeMetrics', procedure begin CodeInsight.RefreshMetrics; ShowBottomPanel('metrics'); end);
   Router.Route('view.unitDependencies', procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end);
   Router.Route('view.objectInspector', procedure begin ShowDockPanel('inspector'); end);
   Router.Route('view.structure', procedure begin ShowDockPanel('structure'); end);
@@ -3755,10 +3663,10 @@ begin
   Router.Route('search.replace', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end);
   Router.Route('refactor.declareVariable', procedure begin Refactoring.DeclareCommand(False); end);
   Router.Route('refactor.declareField', procedure begin Refactoring.DeclareCommand(True); end);
-  Router.Route(['search.findSymbol', 'search.browseSymbol'], procedure(const AId: string) begin FindSymbolCommand; end);
+  Router.Route(['search.findSymbol', 'search.browseSymbol'], procedure(const AId: string) begin CodeInsight.FindSymbolCommand; end);
   Router.Route('refactor.rename', procedure begin Refactoring.RenameCommand; end);
   Router.Route('refactor.findUnit', procedure begin Refactoring.FindUnitCommand; end);
-  Router.Route('search.findOriginalSymbol', procedure begin GoToDeclaration; end);
+  Router.Route('search.findOriginalSymbol', procedure begin CodeInsight.GoToDeclaration; end);
   Router.Route('search.incremental', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end);
   Router.Route('search.findInFiles', procedure begin FindInFilesDialog; end);
   Router.Route('search.again', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end);
@@ -3775,7 +3683,7 @@ begin
   Router.Route('file.new.consoleApp', procedure begin NewConsoleApplication; end);
   Router.Route('project.clean', procedure begin CleanProject(False); end);
   Router.Route('project.clearUnitCache', procedure begin CleanProject(True); end);
-  Router.Route('search.goToDefinition', procedure begin GoToDeclaration; end);
+  Router.Route('search.goToDefinition', procedure begin CodeInsight.GoToDeclaration; end);
   Router.Route('search.goToImplementation', procedure begin GoToImplementation; end);
   Router.Route('view.desktops.startup', procedure begin Desktops.StartupDesktopDialog; end);
   Router.Route('view.desktops.setDebug', procedure begin Desktops.DebugDesktopDialog; end);
@@ -3934,13 +3842,13 @@ begin
 
   Router.Route('view.parameterNames', procedure
     begin
-      EditorsParameterNames := not EditorsParameterNames;
+      CodeInsight.EditorsParameterNames := not CodeInsight.EditorsParameterNames;
       ApplyEditorView;
     end);
 
   Router.Route('view.codeLens', procedure
     begin
-      EditorsCodeLens := not EditorsCodeLens;
+      CodeInsight.EditorsCodeLens := not CodeInsight.EditorsCodeLens;
       ApplyEditorView;
     end);
 
@@ -4504,121 +4412,6 @@ begin
   end;
 end;
 
-function TIdeShell.NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
-begin
-  Result := #0;
-  if AEditor = nil then
-    Exit;
-  { made again for another editor, or after a change (EditorChanged lets it go) }
-  if (NameKindsEditor <> AEditor) or (NameKinds = nil) then
-  begin
-    if NameKinds = nil then
-    begin
-      NameKinds := TStringList.Create;
-      NameKinds.Sorted := True;
-      NameKinds.Duplicates := dupIgnore;
-    end;
-    NameKinds.Clear;
-    for var Outline in KnownOutlines(AEditor) do
-    begin
-      for var TypeNode in Outline.Types do
-      begin
-        NameKinds.Add(UpperCase(TypeNode.Name) + '=t');
-        for var Index := 0 to TypeNode.Count - 1 do
-        begin
-          var Member := TypeNode[Index];
-          if Member.Kind = okMethod then
-            NameKinds.Add(UpperCase(Member.Name) + '=r')
-          else if Member.Kind in [okField, okProperty] then
-            NameKinds.Add(UpperCase(Member.Name) + '=f');
-        end;
-      end;
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Node := Outline.Root[Index];
-        if Node.Kind = okRoutine then
-          NameKinds.Add(UpperCase(Copy(Node.Name, LastDelimiter('.', Node.Name) + 1, MaxInt)) + '=r');
-      end;
-    end;
-    { the routines' own names: the parameters (in the heading's brackets), the var part, the inline vars }
-    for var Names in LocalNames do
-      Names.Free;
-    LocalNames := nil;
-    LocalStarts := nil;
-    LocalStops := nil;
-    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-    var Own := ParseOutline(string.Join(#10, Lines));
-    try
-      for var Index := 0 to Own.Root.Count - 1 do
-      begin
-        var Body := Own.Root[Index];
-        if (Body.Kind <> okRoutine) or (Body.EndLine <= Body.Line) then
-          Continue;
-        var Text := '';
-        for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
-          Text := Text + Lines[LineIndex] + #10;
-        var Names := TStringList.Create;
-        Names.Sorted := True;
-        Names.Duplicates := dupIgnore;
-        var Tokens := Tokenize(Text);
-        var Depth := 0;
-        var InHeading := True;
-        var InVar := False;
-        for var At := 0 to High(Tokens) do
-        begin
-          var Token := Tokens[At];
-          if InHeading and (Token.Text = '(') then
-            Inc(Depth)
-          else if InHeading and (Token.Text = ')') then
-            Dec(Depth)
-          else if InHeading and (Depth = 0) and (Token.Text = ';') then
-            InHeading := False
-          else if InHeading and (Depth = 1) and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
-            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) and not Token.IsWord('const') and not Token.IsWord('var') and
-            not Token.IsWord('out') then
-            Names.Add(UpperCase(Token.Text))
-          else if not InHeading and Token.IsWord('var') then
-          begin
-            InVar := True;
-            { an inline var: its one name }
-            if (At + 1 <= High(Tokens)) and (Tokens[At + 1].Kind = tkIdentifier) and (At + 2 <= High(Tokens)) and
-              ((Tokens[At + 2].Text = ':') or (Tokens[At + 2].Text = ':=')) then
-              Names.Add(UpperCase(Tokens[At + 1].Text));
-          end
-          else if InVar and (Token.IsWord('begin') or Token.IsWord('const') or Token.IsWord('type') or Token.IsWord('procedure') or
-            Token.IsWord('function')) then
-            InVar := False
-          else if InVar and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
-            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) then
-            Names.Add(UpperCase(Token.Text));
-        end;
-        LocalStarts := LocalStarts + [Body.Line];
-        LocalStops := LocalStops + [Body.EndLine];
-        LocalNames := LocalNames + [Names];
-      end;
-    finally
-      Own.Free;
-    end;
-    NameKindsEditor := AEditor;
-  end;
-  var At := NameKinds.IndexOfName(UpperCase(AName));
-  if At >= 0 then
-    Result := NameKinds.ValueFromIndex[At][1];
-end;
-
-function TIdeShell.IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
-begin
-  Result := False;
-  NameKind(AEditor, AName);
-  { the innermost routine around the line }
-  var Best := -1;
-  for var Index := 0 to High(LocalStarts) do
-    if (LocalStarts[Index] <= ALine + 1) and (LocalStops[Index] >= ALine + 1) and
-      ((Best < 0) or (LocalStops[Index] - LocalStarts[Index] < LocalStops[Best] - LocalStarts[Best])) then
-      Best := Index;
-  Result := (Best >= 0) and (LocalNames[Best].IndexOf(UpperCase(AName)) >= 0);
-end;
-
 procedure TIdeShell.EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
   var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
   var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
@@ -4630,12 +4423,12 @@ begin
     if not CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
       Exit;
   { a routine's own parameter or local: purple (over a field of the same name) }
-  if IsLocalName(TSCCodeEditor(ASender), ALine, AText) then
+  if CodeInsight.IsLocalName(TSCCodeEditor(ASender), ALine, AText) then
   begin
     AForegroundColor := System.UITypes.TColor($8C3C6E);
     Exit;
   end;
-  case NameKind(TSCCodeEditor(ASender), AText) of
+  case CodeInsight.NameKind(TSCCodeEditor(ASender), AText) of
     't': AForegroundColor := System.UITypes.TColor($807F00);
     'r': AForegroundColor := System.UITypes.TColor($265E79);
     'f': AForegroundColor := System.UITypes.TColor($801000);
@@ -4772,194 +4565,6 @@ begin
   ProfileTree.Invalidate;
 end;
 
-procedure TIdeShell.RefreshMetrics;
-type
-  TMeasured = record
-    Name, ClassName: string;
-    Line: Integer;
-    Values: TRoutineMetrics;
-  end;
-begin
-  var Limits := TMetricLimits.Default;
-  var Invariant := TFormatSettings.Invariant;
-  MetricsRows := ['unit,class,routine,line,lines,code lines,comment lines,parameters,complexity,nesting,' +
-    'halstead length,halstead vocabulary,halstead volume,halstead difficulty,halstead effort,maintainability'];
-  MetricsTree.RootNodes.BeginUpdate;
-  var ClassBases := TStringList.Create;
-  var UnitUses := TStringList.Create;
-  try
-    MetricsTree.RootNodes.Clear;
-    if FFolder = '' then
-      Exit;
-    { the project's classes and their first base (lower case), its units' used units (',a,b,') }
-    var AllFiles := SearchFiles('*.pas;*.dpr', FFolder);
-    for var FileName in AllFiles do
-    begin
-      var Outline := Outlines.Outline(FileName, UnitText(FileName));
-      for var TypeNode in Outline.Types do
-        if TypeNode.Kind = okClass then
-        begin
-          var Detail := TypeNode.Detail;
-          var Base := 'tobject';
-          if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
-            Base := LowerCase(Trim(Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([','])[0]));
-          ClassBases.Values[LowerCase(TypeNode.Name)] := Base;
-        end;
-      var Used := ',';
-      for var UsedUnit in Outline.UsedUnits do
-        Used := Used + LowerCase(UsedUnit) + ',';
-      UnitUses.Values[LowerCase(ChangeFileExt(ExtractFileName(FileName), ''))] := Used;
-    end;
-    for var FileName in AllFiles do
-    begin
-      var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
-      var Outline := Outlines.Outline(FileName, string.Join(#10, Lines));
-      var Measured: TArray<TMeasured> := nil;
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Body := Outline.Root[Index];
-        if (Body.Kind <> okRoutine) or (Body.EndLine <= Body.Line) then
-          Continue;
-        var Text := '';
-        for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
-          Text := Text + Lines[LineIndex] + #10;
-        var Item: TMeasured;
-        Item.Name := Body.Name;
-        Item.ClassName := if Body.Name.Contains('.') then Copy(Body.Name, 1, Body.Name.LastIndexOf('.')) else '';
-        Item.Line := Body.Line;
-        Item.Values := MeasureRoutine(Text);
-        Measured := Measured + [Item];
-      end;
-      if Measured = nil then
-        Continue;
-      { the most complex first }
-      for var Outer := 1 to High(Measured) do
-        for var Inner := Outer downto 1 do
-        begin
-          if Measured[Inner].Values.Complexity <= Measured[Inner - 1].Values.Complexity then
-            Break;
-          var Swap := Measured[Inner];
-          Measured[Inner] := Measured[Inner - 1];
-          Measured[Inner - 1] := Swap;
-        end;
-      var UnitName := ChangeFileExt(ExtractFileName(FileName), '');
-      var TotalComplexity := 0;
-      var TotalMaintainability := 0;
-      var Shown := 0;
-      for var Item in Measured do
-      begin
-        Inc(TotalComplexity, Item.Values.Complexity);
-        Inc(TotalMaintainability, Item.Values.Maintainability);
-        MetricsRows := MetricsRows + [Format('%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s,%s,%d', [UnitName, Item.ClassName,
-          Item.Name, Item.Line, Item.Values.Lines, Item.Values.CodeLines, Item.Values.CommentLines, Item.Values.Parameters,
-          Item.Values.Complexity, Item.Values.Nesting, Item.Values.Length, Item.Values.Vocabulary,
-          FormatFloat('0.0', Item.Values.Volume, Invariant), FormatFloat('0.0', Item.Values.Difficulty, Invariant),
-          FormatFloat('0', Item.Values.Effort, Invariant), Item.Values.Maintainability])];
-        if not MetricsOutsideOnly or OutsideLimits(Item.Values, Limits) then
-          Inc(Shown);
-      end;
-      if Shown = 0 then
-        Continue;
-      var UnitNode := TTreeNode(MetricsTree.RootNodes.Add);
-      { coupling: the units it uses, the project's units that use it }
-      var OwnName := LowerCase(UnitName);
-      var UsesCount := Length(UnitUses.Values[OwnName].Split([','], TStringSplitOptions.ExcludeEmpty));
-      var UsedBy := 0;
-      for var Index := 0 to UnitUses.Count - 1 do
-        if (UnitUses.Names[Index] <> OwnName) and UnitUses.ValueFromIndex[Index].Contains(',' + OwnName + ',') then
-          Inc(UsedBy);
-      UnitNode.Text := Format(SRes(@SMetricsUnit), [ExtractFileName(FileName), Length(Lines), Length(Measured), TotalComplexity,
-        TotalMaintainability div Length(Measured), UsesCount, UsedBy]);
-      UnitNode.Hint := FileName;
-      UnitNode.Tag := 1;
-      { the classes in the order their most complex method comes }
-      var ClassNodes := TStringList.Create;
-      try
-        for var Item in Measured do
-        begin
-          if MetricsOutsideOnly and not OutsideLimits(Item.Values, Limits) then
-            Continue;
-          var Parent := UnitNode;
-          if Item.ClassName <> '' then
-          begin
-            var Known := ClassNodes.IndexOf(LowerCase(Item.ClassName));
-            if Known >= 0 then
-              Parent := TTreeNode(ClassNodes.Objects[Known])
-            else
-            begin
-              var Methods := 0;
-              var Weighted := 0;
-              var Highest := 0;
-              for var Other in Measured do
-                if SameText(Other.ClassName, Item.ClassName) then
-                begin
-                  Inc(Methods);
-                  Inc(Weighted, Other.Values.Complexity);
-                  Highest := Max(Highest, Other.Values.Complexity);
-                end;
-              { inheritance: the steps to a base outside the project (it counts one: TObject's place), the project's classes
-                whose first base it is }
-              var Depth := 0;
-              var Current := LowerCase(Item.ClassName);
-              while (ClassBases.IndexOfName(Current) >= 0) and (Depth < 32) do
-              begin
-                Inc(Depth);
-                Current := ClassBases.Values[Current];
-              end;
-              if Current <> 'tobject' then
-                Inc(Depth);
-              var Children := 0;
-              for var Index := 0 to ClassBases.Count - 1 do
-                if ClassBases.ValueFromIndex[Index] = LowerCase(Item.ClassName) then
-                  Inc(Children);
-              Parent := UnitNode.AddChild(Format(SRes(@SMetricsClass), [Item.ClassName, Methods, Weighted, Highest, Depth,
-                Children]));
-              Parent.Hint := FileName;
-              Parent.Tag := Item.Line;
-              ClassNodes.AddObject(LowerCase(Item.ClassName), Parent);
-            end;
-          end;
-          var Shown_ := Item.Name.Substring(if Item.ClassName <> '' then Item.ClassName.Length + 1 else 0);
-          var Node := Parent.AddChild(Format(SRes(@SMetricsRoutine), [Shown_, Item.Values.Complexity, Item.Values.Nesting,
-            Item.Values.Lines, Item.Values.CodeLines, Item.Values.CommentLines, Item.Values.Parameters,
-            Round(Item.Values.Volume), Item.Values.Difficulty, Item.Values.Maintainability]));
-          Node.Hint := FileName;
-          Node.Tag := Item.Line;
-          { past a limit: bold, its class and unit too }
-          if OutsideLimits(Item.Values, Limits) then
-          begin
-            Node.Bold := True;
-            Parent.Bold := True;
-            UnitNode.Bold := True;
-          end;
-        end;
-      finally
-        ClassNodes.Free;
-      end;
-    end;
-  finally
-    ClassBases.Free;
-    UnitUses.Free;
-    MetricsTree.RootNodes.EndUpdate;
-  end;
-end;
-
-procedure TIdeShell.ExportMetrics;
-begin
-  if Length(MetricsRows) <= 1 then
-    Exit;
-  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
-  try
-    SaveDialog.DefaultExt := 'csv';
-    SaveDialog.Filter := 'CSV (*.csv)|*.csv';
-    if not SaveDialog.Execute(Handle) then
-      Exit;
-    TFile.WriteAllText(SaveDialog.FileName, string.Join(sLineBreak, MetricsRows) + sLineBreak, TEncoding.UTF8);
-  finally
-    SaveDialog.Free;
-  end;
-end;
-
 procedure TIdeShell.RefreshDependencies;
 begin
   DependencyTree.RootNodes.Clear;
@@ -4975,7 +4580,7 @@ begin
       Units.Add(ChangeFileExt(ExtractFileName(FileName), ''));
     for var FileName in Files do
     begin
-      var Outline := Outlines.Outline(FileName, UnitText(FileName));
+      var Outline := CodeInsight.Outlines.Outline(FileName, UnitText(FileName));
       var Own := '';
       for var Used in Outline.UsedUnits do
         if Units.IndexOf(Used) >= 0 then
@@ -5487,7 +5092,7 @@ begin
     Exit;
   for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
   begin
-    var Outline := Outlines.Outline(FileName, UnitText(FileName));
+    var Outline := CodeInsight.Outlines.Outline(FileName, UnitText(FileName));
     var UnitNode: TTreeNode := nil;
     for var TypeNode in Outline.Types do
     begin
@@ -5568,182 +5173,6 @@ begin
       At := Pos(LowerCase(ACallee), LowerCase(Code), At + 1);
     end;
   end;
-end;
-
-procedure TIdeShell.ShowCallHierarchy(const AName: string; ACallees: Boolean);
-var
-  Sources: TArray<TSourceText>;
-  Visited: TStringList;
-
-  procedure AddCallers(AParent: TTreeNode; const ACallee: string; ADepth: Integer);
-  begin
-    if ADepth > 3 then
-      Exit;
-    var Callee := LastNamePart(ACallee);
-    for var Source in Sources do
-    begin
-      var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
-      var Outline := Outlines.Outline(Source.FileName, Source.Text);
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Routine := Outline.Root[Index];
-        if (Routine.Kind <> okRoutine) or (Routine.EndLine <= Routine.Line) or
-          SameText(LastNamePart(Routine.Name), Callee) or not BodyCalls(Lines, Routine.Line, Routine.EndLine, Callee) then
-          Continue;
-        var Node := AParent.AddChild(Routine.Name + '   ' + ExtractFileName(Source.FileName) + '(' +
-          IntToStr(Routine.Line) + ')');
-        Node.Hint := Source.FileName;
-        Node.Tag := Routine.Line;
-        Node.Expanded := True;
-        if Visited.IndexOf(Routine.Name) < 0 then
-        begin
-          Visited.Add(Routine.Name);
-          AddCallers(Node, Routine.Name, ADepth + 1);
-        end;
-      end;
-    end;
-  end;
-
-  { the routines AName's body calls: of the project's routines, each named in it }
-  procedure AddCallees(AParent: TTreeNode; const ACaller: string; ADepth: Integer);
-  begin
-    if ADepth > 3 then
-      Exit;
-    var Caller := LastNamePart(ACaller);
-    for var Source in Sources do
-    begin
-      var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
-      var Outline := Outlines.Outline(Source.FileName, Source.Text);
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Routine := Outline.Root[Index];
-        if (Routine.Kind <> okRoutine) or (Routine.EndLine <= Routine.Line) or not SameText(LastNamePart(Routine.Name), Caller) then
-          Continue;
-        for var Other in Sources do
-        begin
-          var OtherOutline := Outlines.Outline(Other.FileName, Other.Text);
-          for var OtherIndex := 0 to OtherOutline.Root.Count - 1 do
-          begin
-            var Called := OtherOutline.Root[OtherIndex];
-            { each routine once (an implementation, not a unit's interface heading) }
-            if (Called.Kind <> okRoutine) or (Called.EndLine <= Called.Line) or SameText(LastNamePart(Called.Name), Caller) or
-              not BodyCalls(Lines, Routine.Line, Routine.EndLine, LastNamePart(Called.Name)) then
-              Continue;
-            var Node := AParent.AddChild(Called.Name + '   ' + ExtractFileName(Other.FileName) + '(' + IntToStr(Called.Line) + ')');
-            Node.Hint := Other.FileName;
-            Node.Tag := Called.Line;
-            Node.Expanded := True;
-            if Visited.IndexOf(Called.Name) < 0 then
-            begin
-              Visited.Add(Called.Name);
-              AddCallees(Node, Called.Name, ADepth + 1);
-            end;
-          end;
-        end;
-      end;
-    end;
-  end;
-
-begin
-  HierarchyTree.RootNodes.Clear;
-  HierarchyRoutine := AName;
-  HierarchyCallees := ACallees;
-  if AName = '' then
-    Exit;
-  Sources := ProjectSources;
-  Visited := TStringList.Create;
-  try
-    Visited.CaseSensitive := False;
-    var Root := TTreeNode(HierarchyTree.RootNodes.Add);
-    Root.Text := AName;
-    Visited.Add(AName);
-    if ACallees then
-      AddCallees(Root, AName, 1)
-    else
-      AddCallers(Root, AName, 1);
-    Root.Expanded := True;
-  finally
-    Visited.Free;
-  end;
-end;
-
-procedure TIdeShell.ShowTypeHierarchy(const AName: string);
-var
-  Names, Files: TArray<string>;
-  TypeLines: TArray<Integer>;
-  Bases: TArray<TArray<string>>;
-
-  function IndexOfType(const AType: string): Integer;
-  begin
-    for var Index := 0 to High(Names) do
-      if SameText(Names[Index], AType) then
-        Exit(Index);
-    Result := -1;
-  end;
-
-  function NodeFor(AParent: TTreeNode; const AType: string): TTreeNode;
-  begin
-    if AParent = nil then
-    begin
-      Result := TTreeNode(HierarchyTree.RootNodes.Add);
-      Result.Text := AType;
-    end
-    else
-      Result := AParent.AddChild(AType);
-    var At := IndexOfType(AType);
-    if At >= 0 then
-    begin
-      Result.Text := AType + '   ' + ExtractFileName(Files[At]) + '(' + IntToStr(TypeLines[At]) + ')';
-      Result.Hint := Files[At];
-      Result.Tag := TypeLines[At];
-    end;
-    Result.Expanded := True;
-  end;
-
-  procedure AddDerived(AParent: TTreeNode; const AType: string; ADepth: Integer);
-  begin
-    if ADepth > 12 then
-      Exit;
-    for var Index := 0 to High(Names) do
-      for var Base in Bases[Index] do
-        if SameText(Base, AType) then
-          AddDerived(NodeFor(AParent, Names[Index]), Names[Index], ADepth + 1);
-  end;
-
-begin
-  HierarchyTree.RootNodes.Clear;
-  if AName = '' then
-    Exit;
-  { every project type: its file, line, its bases (class(TBase, IX)) }
-  for var Source in ProjectSources do
-    for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
-      if TypeNode.Kind in [okClass, okInterface] then
-      begin
-        var Detail := TypeNode.Detail;
-        var Inside: TArray<string> := nil;
-        if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
-          for var Base in Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([',']) do
-            Inside := Inside + [Trim(Base)];
-        Names := Names + [TypeNode.Name];
-        Files := Files + [Source.FileName];
-        TypeLines := TypeLines + [TypeNode.Line];
-        Bases := Bases + [Inside];
-      end;
-  { the ancestors, the farthest first (the first base of each) }
-  var Chain: TArray<string> := [AName];
-  var Current := AName;
-  for var Depth := 1 to 12 do
-  begin
-    var At := IndexOfType(Current);
-    if (At < 0) or (Length(Bases[At]) = 0) then
-      Break;
-    Current := Bases[At][0];
-    Chain := [Current] + Chain;
-  end;
-  var Parent: TTreeNode := nil;
-  for var TypeName in Chain do
-    Parent := NodeFor(Parent, TypeName);
-  AddDerived(Parent, AName, 1);
 end;
 
 procedure TIdeShell.ClassTreeDblClick(ANode: TTreeNode);
@@ -6514,6 +5943,7 @@ begin
   MessageArea.Free;
   HelpArea.Free;
   Refactoring.Free;
+  CodeInsight.Free;
   inherited Destroy;
 end;
 
@@ -7093,36 +6523,6 @@ begin
     else ActiveEditor.ZoomOut;
 end;
 
-function TIdeShell.ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
-begin
-  Result := 0;
-  if AName = '' then
-    Exit;
-  var Lower := LowerCase(AName);
-  for var Source in ASources do
-    for var Line in Source.Text.Replace(#13, '').Split([#10]) do
-    begin
-      var Code := LowerCase(Line);
-      var Head := TrimLeft(Code);
-      if Head.StartsWith('procedure ') or Head.StartsWith('function ') or Head.StartsWith('constructor ') or
-        Head.StartsWith('destructor ') or Head.StartsWith('class procedure ') or Head.StartsWith('class function ') then
-        Continue;
-      { not in a // comment or a string (enough for a count) }
-      if Pos('//', Code) > 0 then
-        Code := Copy(Code, 1, Pos('//', Code) - 1);
-      var At := Pos(Lower, Code);
-      while At > 0 do
-      begin
-        var Before := if At > 1 then Code[At - 1] else ' ';
-        var After := if At + Length(Lower) <= Length(Code) then Code[At + Length(Lower)] else ' ';
-        if not CharInSet(Before, ['a'..'z', '0'..'9', '_']) and not CharInSet(After, ['a'..'z', '0'..'9', '_']) and
-          (Copy(Code, 1, At).CountChar('''') mod 2 = 0) then
-          Inc(Result);
-        At := Pos(Lower, Code, At + 1);
-      end;
-    end;
-end;
-
 { a routine's parameter names from its outline detail: "(const A, B: string; var C: Integer): Boolean" -> A, B, C }
 function ParameterNamesOf(const ADetail: string): TArray<string>;
 begin
@@ -7184,36 +6584,6 @@ begin
   end;
 end;
 
-procedure TIdeShell.RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
-begin
-  if AEditor = nil then
-    Exit;
-  AEditor.ClearD2DInlineHints;
-  if not EditorsParameterNames or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
-    Exit;
-  { the project's routines with parameters: name=A, B, C }
-  var Routines := TStringList.Create;
-  try
-    Routines.CaseSensitive := False;
-    for var Source in ProjectSources do
-    begin
-      var Outline := Outlines.Outline(Source.FileName, Source.Text);
-      for var Index := 0 to Outline.Root.Count - 1 do
-        if (Outline.Root[Index].Kind = okRoutine) and (Pos('(', Outline.Root[Index].Detail) > 0) then
-          Routines.Values[LastNamePart(Outline.Root[Index].Name)] :=
-            string.Join(', ', ParameterNamesOf(Outline.Root[Index].Detail));
-    end;
-    for var LineIndex := 0 to AEditor.Lines.Count - 1 do
-    begin
-      var Hint := ParameterHintOf(AEditor.Lines[LineIndex], Routines);
-      if Hint <> '' then
-        AEditor.AddD2DInlineHint(LineIndex, Hint);
-    end;
-  finally
-    Routines.Free;
-  end;
-end;
-
 procedure TIdeShell.ApplyStickyScroll(AEditor: TSCCodeEditor);
 begin
   if AEditor = nil then
@@ -7229,160 +6599,6 @@ begin
     Sticky.Free;
 end;
 
-function TIdeShell.OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
-type
-  TMethodAt = record
-    TypeName, Name: string;
-    IsOverride: Boolean;
-    Place: TCodePlace;
-  end;
-begin
-  Result := nil;
-  if not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
-    Exit;
-  { the classes of the project (this file as it is in its editor): each one's first base, its methods }
-  var TypeNames, TypeBases: TArray<string>;
-  var Methods: TArray<TMethodAt> := nil;
-  var Sources := ProjectSources;
-  var Seen := False;
-  for var Index := 0 to High(Sources) do
-    if SameText(Sources[Index].FileName, AFileName) then
-    begin
-      Sources[Index].Text := AEditor.Text;
-      Seen := True;
-    end;
-  if not Seen then
-  begin
-    var Own: TSourceText;
-    Own.FileName := AFileName;
-    Own.Text := AEditor.Text;
-    Sources := Sources + [Own];
-  end;
-  for var Source in Sources do
-  begin
-    var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
-    var Outline := Outlines.Outline(Source.FileName, Source.Text);
-    for var TypeNode in Outline.Types do
-    begin
-      var Detail := TypeNode.Detail;
-      var Base := '';
-      if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
-        Base := Trim(Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([','])[0]);
-      TypeNames := TypeNames + [TypeNode.Name];
-      TypeBases := TypeBases + [Base];
-      for var Member := 0 to TypeNode.Count - 1 do
-        if TypeNode[Member].Kind = okMethod then
-        begin
-          var Method: TMethodAt;
-          Method.TypeName := TypeNode.Name;
-          Method.Name := TypeNode[Member].Name;
-          var Heading := if (TypeNode[Member].Line >= 1) and (TypeNode[Member].Line <= Length(Lines)) then
-            LowerCase(Lines[TypeNode[Member].Line - 1]) else '';
-          Method.IsOverride := Heading.Contains('override;') or Heading.Contains('override ');
-          Method.Place.FileName := Source.FileName;
-          Method.Place.Line := TypeNode[Member].Line;
-          Method.Place.Column := TypeNode[Member].Column;
-          Methods := Methods + [Method];
-        end;
-    end;
-  end;
-  var BaseOf := function(const AType: string): string
-    begin
-      Result := '';
-      for var Index := 0 to High(TypeNames) do
-        if SameText(TypeNames[Index], AType) then
-          Exit(TypeBases[Index]);
-    end;
-  var MethodOf := function(const AType, AName: string): Integer
-    begin
-      Result := -1;
-      for var Index := 0 to High(Methods) do
-        if SameText(Methods[Index].TypeName, AType) and SameText(Methods[Index].Name, AName) then
-          Exit(Index);
-    end;
-  { does AType descend from AAncestor (through the first bases) }
-  var Descends := function(const AType, AAncestor: string): Boolean
-    begin
-      Result := False;
-      var Current := BaseOf(AType);
-      for var Depth := 1 to 16 do
-      begin
-        if Current = '' then
-          Exit;
-        if SameText(Current, AAncestor) then
-          Exit(True);
-        Current := BaseOf(Current);
-      end;
-    end;
-  var Outline := Outlines.Outline(AFileName, AEditor.Text);
-  for var Method in Methods do
-  begin
-    if not SameText(Method.Place.FileName, AFileName) then
-      Continue;
-    var Mark := Default(TOverrideMark);
-    Mark.TypeName := Method.TypeName;
-    { the ancestor's that it overrides: the nearest one that declares it }
-    if Method.IsOverride then
-    begin
-      var Current := BaseOf(Method.TypeName);
-      for var Depth := 1 to 16 do
-      begin
-        if Current = '' then
-          Break;
-        var At := MethodOf(Current, Method.Name);
-        if At >= 0 then
-        begin
-          Mark.Overrides := [Methods[At].TypeName + '.' + Methods[At].Name];
-          Mark.OverridePlaces := [Methods[At].Place];
-          Break;
-        end;
-        Current := BaseOf(Current);
-      end;
-    end;
-    { the descendants' that override it }
-    for var Other in Methods do
-      if Other.IsOverride and SameText(Other.Name, Method.Name) and Descends(Other.TypeName, Method.TypeName) then
-      begin
-        Mark.Overridden := Mark.Overridden + [Other.TypeName + '.' + Other.Name];
-        Mark.OverriddenPlaces := Mark.OverriddenPlaces + [Other.Place];
-      end;
-    if (Length(Mark.Overrides) = 0) and (Length(Mark.Overridden) = 0) then
-      Continue;
-    { at the declaration and at the implementation }
-    Mark.Line0 := Method.Place.Line - 1;
-    Result := Result + [Mark];
-    for var Index := 0 to Outline.Root.Count - 1 do
-      if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, Method.TypeName + '.' + Method.Name) then
-      begin
-        Mark.Line0 := Outline.Root[Index].Line - 1;
-        Result := Result + [Mark];
-      end;
-  end;
-end;
-
-procedure TIdeShell.RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
-begin
-  if AEditor = nil then
-    Exit;
-  var Glyphs: TArray<TEditorLineGlyph> := nil;
-  for var Mark in OverrideMarks(AEditor, AFileName) do
-  begin
-    var Glyph: TEditorLineGlyph;
-    Glyph.Line := Mark.Line0;
-    Glyph.Overrides := Length(Mark.Overrides) > 0;
-    Glyph.Overridden := Length(Mark.Overridden) > 0;
-    var Hints: TArray<string> := nil;
-    if Glyph.Overrides then
-      Hints := Hints + [Format(SRes(@SOverridesMethod), [string.Join(', ', Mark.Overrides)])];
-    if Glyph.Overridden then
-      Hints := Hints + [Format(SRes(@SOverriddenIn), [string.Join(', ', Mark.Overridden)])];
-    Glyph.Hint := string.Join(sLineBreak, Hints);
-    Glyphs := Glyphs + [Glyph];
-  end;
-  AEditor.LineGlyphs := Glyphs;
-  AEditor.OnLineGlyphClick := OverrideMarkClick;
-end;
-
 { a menu item's going to APlace (made from an argument: a closure in a loop would share the loop's variable) }
 function GoToPlaceHandler(AShell: TIdeShell; const APlace: TCodePlace): TMenuClickEvent;
 begin
@@ -7391,33 +6607,6 @@ begin
       AShell.RecordPlace;
       AShell.GoToPlace(APlace);
     end;
-end;
-
-procedure TIdeShell.OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
-begin
-  if not (ASender is TSCCodeEditor) or (Tabs.ActivePage = nil) then
-    Exit;
-  var Editor := TSCCodeEditor(ASender);
-  var FileName := Tabs.ActivePage.Hint;
-  for var Mark in OverrideMarks(Editor, FileName) do
-  begin
-    if Mark.Line0 <> ALine then
-      Continue;
-    var Popup := TSCPopupMenu.Create(Self);
-    var Titles := Mark.Overrides + Mark.Overridden;
-    var Places := Mark.OverridePlaces + Mark.OverriddenPlaces;
-    for var Index := 0 to High(Titles) do
-      Popup.AddItem(Titles[Index], GoToPlaceHandler(Self, Places[Index]));
-    Popup.AddSeparator;
-    var TypeName := Mark.TypeName;
-    Popup.AddItem(SRes(@SCmdSearchTypeHierarchy), procedure(AItem: TObject)
-      begin
-        ShowTypeHierarchy(TypeName);
-        ShowBottomPanel('hierarchy');
-      end);
-    Popup.Popup(AScreenPoint.X, AScreenPoint.Y);
-    Exit;
-  end;
 end;
 
 procedure TIdeShell.EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
@@ -7516,7 +6705,7 @@ begin
   var Target: string;
   var Line, Column: Integer;
   var Node: TOutlineNode;
-  if not DeclarationAt(Editor, Editor.TextPosition, Target, Line, Column, Node) then
+  if not CodeInsight.DeclarationAt(Editor, Editor.TextPosition, Target, Line, Column, Node) then
     Exit;
   var Lines := UnitText(Target).Replace(#13#10, #10).Split([#10]);
   { a routine or a type to its end; a declaration without a body to the next blank line or a lesser indentation; 15
@@ -7543,7 +6732,7 @@ begin
   PeekFile := Target;
   PeekTargetLine := Line;
   PeekLines := Shown;
-  RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
+  CodeInsight.RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
 end;
 
 procedure TIdeShell.ClosePeek;
@@ -7555,7 +6744,7 @@ begin
     Exit;
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = Host) then
-      RefreshCodeLens(Host, Tabs.Pages[Index].Hint);
+      CodeInsight.RefreshCodeLens(Host, Tabs.Pages[Index].Hint);
 end;
 
 procedure TIdeShell.AddPeekZone(AEditor: TSCCodeEditor);
@@ -7585,31 +6774,6 @@ begin
     end);
 end;
 
-procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
-begin
-  RefreshOverrideMarks(AEditor, AFileName);
-  if AEditor = nil then
-    Exit;
-  AEditor.ClearD2DViewZones;
-  if (AEditor = PeekHost) and (Length(PeekLines) > 0) then
-    AddPeekZone(AEditor);
-  if not EditorsCodeLens or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
-    Exit;
-  var Sources := ProjectSources;
-  var Outline := Outlines.Outline(AFileName, AEditor.Text);
-  for var Index := 0 to Outline.Root.Count - 1 do
-  begin
-    var Routine := Outline.Root[Index];
-    if Routine.Kind <> okRoutine then
-      Continue;
-    var Name := LastNamePart(Routine.Name);
-    var Line := Routine.Line - 1;
-    var Column := Routine.Column;
-    AEditor.AddD2DCodeLensAction(Line, Format(SRes(@SCodeLensReferences), [ReferenceCount(Sources, Name)]),
-      CodeLensClick(Self, AEditor, Line, Column));
-  end;
-end;
-
 procedure TIdeShell.ApplyEditorView;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -7618,8 +6782,8 @@ begin
       var Editor := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
       Editor.MinimapVisible := EditorsMinimap;
       Editor.WordWrapActive := EditorsWordWrap;
-      RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
-      RefreshParameterHints(Editor, Tabs.Pages[Index].Hint);
+      CodeInsight.RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
+      CodeInsight.RefreshParameterHints(Editor, Tabs.Pages[Index].Hint);
       ApplyStickyScroll(Editor);
     end;
 end;
@@ -11629,7 +10793,7 @@ begin
   StructureFollowed := -1;
   Structure.RootNodes.Clear;
   { the code insight's outline of the editor's text (the cache parses it only when it changed) }
-  var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
+  var Outline := CodeInsight.Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
   var Root := TTreeNode(Structure.RootNodes.Add);
   Root.Text := ExtractFileName(Tabs.ActivePage.Hint);
   var UsesNode := Root.AddChild(SRes(@SStructureUses));
@@ -11891,7 +11055,7 @@ begin
   end
   else
   begin
-    var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
+    var Outline := CodeInsight.Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
     if AWhat = 'types' then
     begin
       for var TypeNode in Outline.Types do
@@ -13145,7 +12309,7 @@ begin
     Result.Modified := True;
   end;
   Git.GitMarkLines(Result, AFileName);
-  Result.OnCompletionProposalExecute := CompletionExecute;
+  Result.OnCompletionProposalExecute := CodeInsight.CompletionExecute;
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
@@ -13154,15 +12318,15 @@ begin
   Result.OnLightBulbClick := EditorLightBulbClick;
   Result.OnCaretChanged := EditorCaretChanged;
   Result.QuickFixHint := PlainCaption(SRes(@SQuickFix)) + ': Alt+Enter';
-  Result.OnCompletionProposalInserted := CompletionInserted;
+  Result.OnCompletionProposalInserted := CodeInsight.CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
   ApplyEditorOptions(Result, AFileName);
   ApplySearchOptions(Result);
-  RefreshCodeLens(Result, AFileName);
-  RefreshParameterHints(Result, AFileName);
+  CodeInsight.RefreshCodeLens(Result, AFileName);
+  CodeInsight.RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
@@ -13228,8 +12392,8 @@ begin
   FormatOnSave(Editor, Tabs.ActivePage.Hint);
   Editor.SaveToFile(Tabs.ActivePage.Hint);
   { the counts again (the saved code is what they count) }
-  RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
-  RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
+  CodeInsight.RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
+  CodeInsight.RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
   Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
   Git.GitRefresh;
   if SameText(Tabs.ActivePage.Hint, WelcomeUserFile) then
@@ -14056,14 +13220,14 @@ end;
 
 procedure TIdeShell.GoToImplementation;
 begin
-  GoToDeclaration;
+  CodeInsight.GoToDeclaration;
   { a routine's declaration whose body is further down: there }
   var Editor := ActiveEditor;
   if Editor = nil then
     Exit;
   var Line := OtherSideLine(Editor);
   if Line > Editor.TextPosition.Line + 1 then
-    ToggleDeclarationCommand;
+    CodeInsight.ToggleDeclarationCommand;
 end;
 
 procedure TIdeShell.NewDataModule;
@@ -14109,37 +13273,6 @@ begin
   OpenFolder(FFolder);
   OpenFile(Folder + Name + '.pas');
   OpenDesign(Folder + Name + '.form');
-end;
-
-function TIdeShell.KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
-begin
-  Result := nil;
-  var Seen := TStringList.Create;
-  try
-    Seen.CaseSensitive := False;
-    { the open texts first (what is typed, not what is saved) }
-    for var Index := 0 to Tabs.PageCount - 1 do
-    begin
-      var Page := Tabs.Pages[Index];
-      if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) or (Page.Hint = '') then
-        Continue;
-      if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
-        Continue;
-      var Outline := Outlines.Outline(Page.Hint, TSCCodeEditor(Page.Controls[0]).Text);
-      if Page.Controls[0] = AEditor then
-        Result := [Outline] + Result
-      else
-        Result := Result + [Outline];
-      Seen.Add(Page.Hint);
-    end;
-    { the project's other units, from disk }
-    if FFolder <> '' then
-      for var FileName in TDirectory.GetFiles(FFolder, '*.pas') do
-        if Seen.IndexOf(FileName) < 0 then
-          Result := Result + [Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8))];
-  finally
-    Seen.Free;
-  end;
 end;
 
 function TIdeShell.TypeNameIn(const AContext: TCodeContext; const AName: string; ALine: Integer): string;
@@ -14318,16 +13451,16 @@ end;
 function TIdeShell.ContextOf(AEditor: TSCCodeEditor): TCodeContext;
 begin
   Result.Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-  Result.Known := KnownOutlines(AEditor);
+  Result.Known := CodeInsight.KnownOutlines(AEditor);
 end;
 
 function TIdeShell.ContextOfFile(const AFileName: string): TCodeContext;
 begin
   var Text := UnitText(AFileName);
   Result.Lines := Text.Replace(#13#10, #10).Split([#10]);
-  var Own := Outlines.Outline(AFileName, Text);
+  var Own := CodeInsight.Outlines.Outline(AFileName, Text);
   Result.Known := [Own];
-  for var Outline in KnownOutlines(nil) do
+  for var Outline in CodeInsight.KnownOutlines(nil) do
     if Outline <> Own then
       Result.Known := Result.Known + [Outline];
 end;
@@ -14345,94 +13478,6 @@ end;
 function TIdeShell.ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
 begin
   Result := ChainTypeIn(ContextOf(AEditor), AChain, ALine);
-end;
-
-function TIdeShell.MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
-begin
-  Result := nil;
-  var TypeName := ChainTypeOf(AEditor, AQualifier, ALine);
-  if TypeName = '' then
-    Exit;
-  var Known := KnownOutlines(AEditor);
-  var Seen := TStringList.Create;
-  try
-    Seen.CaseSensitive := False;
-    { the type, then its ancestors (class(TBase, IFoo): the first), while they are known }
-    var Steps := 0;
-    while (TypeName <> '') and (Steps < 20) do
-    begin
-      Inc(Steps);
-      var Found: TOutlineNode := nil;
-      for var Outline in Known do
-        if Found = nil then
-          Found := Outline.FindType(TypeName);
-      if Found = nil then
-        Break;
-      for var Index := 0 to Found.Count - 1 do
-      begin
-        var Member := Found[Index];
-        if not (Member.Kind in [okField, okMethod, okProperty, okEnumValue, okConst]) or (Seen.IndexOf(Member.Name) >= 0) then
-          Continue;
-        Seen.Add(Member.Name);
-        var Kind := if Member.Kind = okField then 'var' else if Member.Kind = okMethod then 'method' else
-          if Member.Kind = okProperty then 'property' else if Member.Kind = okEnumValue then 'value' else 'const';
-        Result := Result + [Member.Name + '|' + Kind + ' ' + Member.Detail];
-      end;
-      { class(TBase, ...) }
-      TypeName := '';
-      var Open := Pos('(', Found.Detail);
-      if Open > 0 then
-        TypeName := Trim(Copy(Found.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
-    end;
-  finally
-    Seen.Free;
-  end;
-end;
-
-function TIdeShell.FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
-  out ALine, AColumn: Integer): Boolean;
-begin
-  var Node: TOutlineNode;
-  Result := DeclarationAt(AEditor, AEditor.TextPosition, ATargetFile, ALine, AColumn, Node);
-end;
-
-function TIdeShell.DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
-begin
-  Result := '';
-  var Target: string;
-  var Line, Column: Integer;
-  var Node: TOutlineNode;
-  if not DeclarationAt(AEditor, APosition, Target, Line, Column, Node) or (Node = nil) then
-    Exit;
-  var Detail := Node.Detail;
-  var Head := '';
-  case Node.Kind of
-    okClass, okRecord, okInterface, okEnum, okTypeAlias, okRoutineType:
-      Head := 'type ' + Node.Name + ' = ' + (if Node.Kind = okEnum then '(...)' else Detail);
-    okMethod, okRoutine:
-      Head := (if Detail.Contains('):') or Detail.StartsWith(':') then 'function ' else 'procedure ') + Node.Name + Detail;
-    okProperty:
-      Head := 'property ' + Node.Name + ': ' + Detail;
-    okField, okVar:
-      Head := 'var ' + Node.Name + ': ' + Detail;
-    okConst:
-      Head := 'const ' + Node.Name + (if Detail <> '' then ': ' + Detail else '');
-    okResourceString:
-      Head := 'resourcestring ' + Node.Name;
-    okEnumValue:
-      Head := Node.Name + ' (' + (if Assigned(Node.Parent) then Node.Parent.Name else '') + ')';
-  else
-    Head := Node.Name;
-  end;
-  { a member: its type's name in front }
-  if (Node.Kind in [okMethod, okProperty, okField]) and Assigned(Node.Parent) and (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
-    Head := Head.Replace(' ' + Node.Name, ' ' + Node.Parent.Name + '.' + Node.Name);
-  { its comment (Help Insight), a long one cut }
-  var Comment := CommentAt(Target, Line);
-  if Length(Comment) > 800 then
-    Comment := Copy(Comment, 1, 800) + '...';
-  Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(Target) + ' (' +
-    IntToStr(Line) + ')';
 end;
 
 procedure TIdeShell.EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
@@ -14453,320 +13498,7 @@ begin
       end;
     end;
   end;
-  AInfo := DeclarationTip(TSCCodeEditor(ASender), APosition);
-end;
-
-function TIdeShell.DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
-  out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
-
-  function FileOf(AOutline: TOutline): string;
-  begin
-    Result := '';
-    for var Index := 0 to Tabs.PageCount - 1 do
-      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) and
-        (Outlines.Outline(Tabs.Pages[Index].Hint, TSCCodeEditor(Tabs.Pages[Index].Controls[0]).Text) = AOutline) then
-        Exit(Tabs.Pages[Index].Hint);
-    if FFolder <> '' then
-      for var FileName in TDirectory.GetFiles(FFolder, '*.pas') do
-        if Outlines.Contains(FileName) and (Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8)) = AOutline) then
-          Exit(FileName);
-  end;
-
-  function Found(AOutline: TOutline; AFound: TOutlineNode; out ATarget: string; out ALineOut, AColumnOut: Integer): Boolean;
-  begin
-    ATarget := FileOf(AOutline);
-    ALineOut := AFound.Line;
-    AColumnOut := AFound.Column;
-    ANode := AFound;
-    Result := ATarget <> '';
-  end;
-
-begin
-  Result := False;
-  ATargetFile := '';
-  ALine := 0;
-  AColumn := 0;
-  ANode := nil;
-  var Caret := APosition;
-  if Caret.Line >= AEditor.Lines.Count then
-    Exit;
-  var LineText := AEditor.Lines[Caret.Line];
-  { the name the caret is in (columns from 1), and a qualifier before a dot }
-  var WordStart := Min(Caret.Char, Length(LineText) + 1);
-  while (WordStart > 1) and CharInSet(LineText[WordStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-    Dec(WordStart);
-  var WordStop := WordStart;
-  while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-    Inc(WordStop);
-  var Name := Copy(LineText, WordStart, WordStop - WordStart);
-  if Name = '' then
-    Exit;
-  var Qualifier := '';
-  if (WordStart > 2) and (LineText[WordStart - 1] = '.') then
-    Qualifier := ChainBefore(LineText, WordStart - 1);
-  var Known := KnownOutlines(AEditor);
-  { X.Member: in X's type, then its ancestors }
-  if Qualifier <> '' then
-  begin
-    var TypeName := ChainTypeOf(AEditor, Qualifier, Caret.Line + 1);
-    var Steps := 0;
-    while (TypeName <> '') and (Steps < 20) do
-    begin
-      Inc(Steps);
-      var Owner: TOutlineNode := nil;
-      var OwnerOutline: TOutline := nil;
-      for var Outline in Known do
-        if Owner = nil then
-        begin
-          Owner := Outline.FindType(TypeName);
-          OwnerOutline := Outline;
-        end;
-      if Owner = nil then
-        Break;
-      for var Index := 0 to Owner.Count - 1 do
-        if SameText(Owner[Index].Name, Name) then
-          Exit(Found(OwnerOutline, Owner[Index], ATargetFile, ALine, AColumn));
-      TypeName := '';
-      var Open := Pos('(', Owner.Detail);
-      if Open > 0 then
-        TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
-    end;
-  end;
-  { unqualified: as scope finds it - the members of the type being declared (the caret in a class), of the
-    method's class and its ancestors (the caret in TX.Method's body), then this unit's names, then the others' }
-  if Length(Known) = 0 then
-    Exit;
-  var Own := Known[0];
-  var CaretLine := Caret.Line + 1;
-  var ScopeType := '';
-  for var TypeNode in Own.Types do
-    if (TypeNode.Kind in [okClass, okRecord, okInterface]) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then
-      ScopeType := TypeNode.Name;
-  if ScopeType = '' then
-    for var Index := 0 to Own.Root.Count - 1 do
-    begin
-      var Body := Own.Root[Index];
-      if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (Body.EndLine >= CaretLine) and (Pos('.', Body.Name) > 0) then
-        ScopeType := Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1);
-    end;
-  if ScopeType <> '' then
-  begin
-    var Context: TCodeContext;
-    Context.Lines := nil;
-    Context.Known := Known;
-    var Member := MemberOfIn(Context, ScopeType, Name);
-    if Assigned(Member) then
-      for var Outline in Known do
-        if Outline.FindType(Member.Parent.Name) = Member.Parent then
-          Exit(Found(Outline, Member, ATargetFile, ALine, AColumn));
-  end;
-  { a type, a unit routine (its declaration: the interface's, else the body), a variable or constant, an enum
-    value - this unit's first }
-  for var Outline in Known do
-  begin
-    var TypeNode := Outline.FindType(Name);
-    if Assigned(TypeNode) then
-      Exit(Found(Outline, TypeNode, ATargetFile, ALine, AColumn));
-  end;
-  for var Outline in Known do
-    for var Index := 0 to Outline.Root.Count - 1 do
-    begin
-      var Node := Outline.Root[Index];
-      if (Node.Kind in [okRoutine, okVar, okConst, okResourceString]) and SameText(Node.Name, Name) then
-        Exit(Found(Outline, Node, ATargetFile, ALine, AColumn));
-    end;
-  for var Outline in Known do
-    for var TypeNode in Outline.Types do
-      for var Index := 0 to TypeNode.Count - 1 do
-        if (TypeNode[Index].Kind = okEnumValue) and SameText(TypeNode[Index].Name, Name) then
-          Exit(Found(Outline, TypeNode[Index], ATargetFile, ALine, AColumn));
-end;
-
-procedure TIdeShell.GoToDeclaration;
-begin
-  var Editor := ActiveEditor;
-  if Editor = nil then
-    Exit;
-  var Target: string;
-  var Line, Column: Integer;
-  if not FindDeclaration(Editor, Tabs.ActivePage.Hint, Target, Line, Column) then
-  begin
-    Log(SRes(@SDeclarationNotFound));
-    Exit;
-  end;
-  RecordPlace;
-  var TargetEditor := OpenFile(Target);
-  if Assigned(TargetEditor) then
-  begin
-    TargetEditor.TextPosition := GetPosition(Column, Line - 1);
-    TargetEditor.SetFocus;
-  end;
-end;
-
-function TIdeShell.ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
-begin
-  Result := False;
-  ASignature := '';
-  AMarked := '';
-  AArgument := 0;
-  var Caret := AEditor.TextPosition;
-  if Caret.Line >= AEditor.Lines.Count then
-    Exit;
-  { back from the caret over this line and up to 20 before: the ( no ) closes, the commas at its depth }
-  var Depth := 0;
-  var Commas := 0;
-  var OpenLine := -1;
-  var OpenAt := 0;
-  for var LineIndex := Caret.Line downto Max(0, Caret.Line - 20) do
-  begin
-    var Text := AEditor.Lines[LineIndex];
-    var Stop := if LineIndex = Caret.Line then Min(Caret.Char - 1, Length(Text)) else Length(Text);
-    { the line's strings blanked: their parentheses and commas are not code }
-    var Code := Text;
-    var InString := False;
-    for var Index := 1 to Length(Code) do
-    begin
-      if Code[Index] = '''' then
-        InString := not InString
-      else if InString then
-        Code[Index] := ' ';
-    end;
-    var Comment := Pos('//', Code);
-    if (Comment > 0) and (Comment <= Stop) then
-      Stop := Comment - 1;
-    for var Index := Stop downto 1 do
-    begin
-      case Code[Index] of
-        ')', ']': Inc(Depth);
-        '[': Dec(Depth);
-        '(':
-          if Depth = 0 then
-          begin
-            OpenLine := LineIndex;
-            OpenAt := Index;
-            Break;
-          end
-          else
-            Dec(Depth);
-        ',': if Depth = 0 then Inc(Commas);
-        ';': if Depth = 0 then Exit;
-      end;
-    end;
-    if OpenLine >= 0 then
-      Break;
-  end;
-  if OpenLine < 0 then
-    Exit;
-  { the name before the (, and its qualifier: X.Name( / Name( }
-  var Text := AEditor.Lines[OpenLine];
-  var NameEnd := OpenAt - 1;
-  while (NameEnd > 0) and (Text[NameEnd] = ' ') do
-    Dec(NameEnd);
-  var NameStart := NameEnd;
-  while (NameStart > 0) and CharInSet(Text[NameStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-    Dec(NameStart);
-  var Name := Copy(Text, NameStart + 1, NameEnd - NameStart);
-  if Name = '' then
-    Exit;
-  var Qualifier := '';
-  if (NameStart > 1) and (Text[NameStart] = '.') then
-    Qualifier := ChainBefore(Text, NameStart);
-  var Known := KnownOutlines(AEditor);
-  var Detail := '';
-  if Qualifier <> '' then
-  begin
-    var TypeName := ChainTypeOf(AEditor, Qualifier, Caret.Line + 1);
-    var Steps := 0;
-    while (Detail = '') and (TypeName <> '') and (Steps < 20) do
-    begin
-      Inc(Steps);
-      var Owner: TOutlineNode := nil;
-      for var Outline in Known do
-        if Owner = nil then
-          Owner := Outline.FindType(TypeName);
-      if Owner = nil then
-        Break;
-      for var Index := 0 to Owner.Count - 1 do
-        if (Owner[Index].Kind = okMethod) and SameText(Owner[Index].Name, Name) then
-        begin
-          Detail := Owner[Index].Detail;
-          Break;
-        end;
-      TypeName := '';
-      var Open := Pos('(', Owner.Detail);
-      if Open > 0 then
-        TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
-    end;
-  end
-  else
-  begin
-    for var Outline in Known do
-      for var Index := 0 to Outline.Root.Count - 1 do
-        if (Detail = '') and (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, Name) then
-          Detail := Outline.Root[Index].Detail;
-    { a method of this unit's class, called from its own methods }
-    if (Detail = '') and (Length(Known) > 0) then
-      for var TypeNode in Known[0].Types do
-        for var Index := 0 to TypeNode.Count - 1 do
-          if (Detail = '') and (TypeNode[Index].Kind = okMethod) and SameText(TypeNode[Index].Name, Name) then
-            Detail := TypeNode[Index].Detail;
-  end;
-  if (Detail = '') or not Detail.StartsWith('(') then
-    Exit;
-  { (A: T; const B, C: U): R - the parameters are the names; the caret's argument is the Commas-th of them }
-  var Close := Detail.LastIndexOf(')');
-  var Inside := Copy(Detail, 2, Close - 1);
-  var Groups := Inside.Split([';']);
-  var Marked := '';
-  var Argument := 0;
-  for var GroupIndex := 0 to High(Groups) do
-  begin
-    var Group := Trim(Groups[GroupIndex]);
-    var Colon := Pos(':', Group);
-    var Names := if Colon > 0 then Copy(Group, 1, Colon - 1) else Group;
-    var NameCount := Length(Names.Split([','], TStringSplitOptions.ExcludeEmpty));
-    var Part := Group;
-    if (Commas >= Argument) and (Commas < Argument + Max(1, NameCount)) then
-      Part := '**' + Group + '**';
-    Inc(Argument, Max(1, NameCount));
-    Marked := Marked + (if GroupIndex > 0 then '; ' else '') + Part;
-  end;
-  ASignature := Name + Detail;
-  AMarked := Name + '(' + Marked + Copy(Detail, Close + 1, MaxInt);
-  AArgument := Commas;
-  Result := True;
-end;
-
-procedure TIdeShell.ShowParameterHint(AEditor: TSCCodeEditor);
-begin
-  var Signature, Marked: string;
-  var Argument: Integer;
-  if not ParameterHint(AEditor, Signature, Marked, Argument) then
-  begin
-    HideParameterHint;
-    Exit;
-  end;
-  if ParameterHintWindow = nil then
-    ParameterHintWindow := TSCHintWindow.Create(Self);
-  { over the caret's line (the completion list opens under it) }
-  var Html := '<html><code>' + Marked.Replace('<', '&lt;').Replace('>', '&gt;').Replace('**', #1) + '</code>';
-  var Bold := True;
-  while Pos(#1, Html) > 0 do
-  begin
-    var At := Pos(#1, Html);
-    Html := Copy(Html, 1, At - 1) + (if Bold then '<b>' else '</b>') + Copy(Html, At + 1, MaxInt);
-    Bold := not Bold;
-  end;
-  var Point := AEditor.ClientToScreen(AEditor.ViewPositionToPixels(AEditor.ViewPosition));
-  var Rect := ParameterHintWindow.CalcHintRect(640, Html, nil);
-  OffsetRect(Rect, Point.X, Point.Y - Rect.Height - 4);
-  ParameterHintWindow.ActivateHint(Rect, Html);
-end;
-
-procedure TIdeShell.HideParameterHint;
-begin
-  if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated then
-    ParameterHintWindow.ReleaseHandle;
+  AInfo := CodeInsight.DeclarationTip(TSCCodeEditor(ASender), APosition);
 end;
 
 { text into the editor at APosition as one undoable step (the editor's own selection set for it - a selection
@@ -14790,178 +13522,6 @@ begin
   begin
     var Last := AEditor.Lines.Count - 1;
     InsertText(AEditor, GetPosition(Length(AEditor.Lines[Last]) + 1, Last), sLineBreak + Text.TrimRight([#13, #10]));
-  end;
-end;
-
-function TIdeShell.UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
-
-  procedure Add(const AUnit: string);
-  begin
-    for var Known in Result do
-      if SameText(Known, AUnit) then
-        Exit;
-    Result := Result + [AUnit];
-  end;
-
-begin
-  Result := nil;
-  if AName = '' then
-    Exit;
-  { the project's units (not the editor's own) }
-  var Known := KnownOutlines(AEditor);
-  for var Index := 1 to High(Known) do
-  begin
-    var Outline := Known[Index];
-    if (Outline.UnitKind <> 'unit') or (Outline.UnitName = '') then
-      Continue;
-    var Declares := Assigned(Outline.FindType(AName));
-    for var Node := 0 to Outline.Root.Count - 1 do
-      if not Declares and (Outline.Root[Node].Kind in [okRoutine, okVar, okConst, okResourceString]) and
-        not Outline.Root[Node].InImplementation and SameText(Outline.Root[Node].Name, AName) then
-        Declares := True;
-    if Declares then
-      Add(Outline.UnitName);
-  end;
-  { the platform library's }
-  if LibrarySymbols = nil then
-  begin
-    LibrarySymbols := TStringList.Create;
-    var Lumi := GetEnvironmentVariable('LUMI');
-    if Lumi = '' then
-      Lumi := 'E:\ide\platform\bin\lumi.exe';
-    var SymbolsFile := ExpandFileName(ExtractFilePath(Lumi) + '..\lib\win64\symbols.txt');
-    if FileExists(SymbolsFile) then
-      LibrarySymbols.LoadFromFile(SymbolsFile, TEncoding.UTF8);
-    LibrarySymbols.Sorted := True;
-  end;
-  var Key := UpperCase(AName) + #9;
-  var At: Integer;
-  LibrarySymbols.Find(Key, At);
-  while (At < LibrarySymbols.Count) and LibrarySymbols[At].StartsWith(Key) do
-  begin
-    Add(Copy(LibrarySymbols[At], Length(Key) + 1, MaxInt));
-    Inc(At);
-  end;
-end;
-
-function TIdeShell.UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
-begin
-  Result := nil;
-  if AEditor = nil then
-    Exit;
-  UnitsDeclaring(AEditor, 'Load');   { the library's symbols loaded }
-  var Outline := ParseOutline(AEditor.Text);
-  try
-    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-    { the uses clauses' lines: not part of what the text uses }
-    var InClause: TArray<Boolean>;
-    SetLength(InClause, Length(Lines));
-    var Listed: TArray<string> := nil;
-    for var Index := 0 to Outline.Root.Count - 1 do
-      if Outline.Root[Index].Kind = okUses then
-      begin
-        var Clause := Outline.Root[Index];
-        var Last := Clause.Line - 1;
-        if Clause.Count > 0 then
-          Last := Clause[Clause.Count - 1].Line - 1;
-        while (Last < High(Lines)) and not Lines[Last].Contains(';') do
-          Inc(Last);
-        for var LineIndex := Clause.Line - 1 to Min(Last, High(Lines)) do
-          InClause[LineIndex] := True;
-        for var Child := 0 to Clause.Count - 1 do
-          Listed := Listed + [Clause[Child].Name];
-      end;
-    { the words the rest has (outside strings and comments) }
-    var Words := TStringList.Create;
-    try
-      Words.Sorted := True;
-      Words.Duplicates := dupIgnore;
-      Words.CaseSensitive := False;
-      var InBrace := False;
-      var InParen := False;
-      for var LineIndex := 0 to High(Lines) do
-      begin
-        if InClause[LineIndex] then
-          Continue;
-        var Code := Lines[LineIndex];
-        var At := 1;
-        while At <= Length(Code) do
-        begin
-          if InBrace then
-          begin
-            if Code[At] = '}' then InBrace := False;
-            Inc(At);
-          end
-          else if InParen then
-          begin
-            if Copy(Code, At, 2) = '*)' then begin InParen := False; Inc(At); end;
-            Inc(At);
-          end
-          else if Code[At] = '{' then
-          begin
-            InBrace := True;
-            Inc(At);
-          end
-          else if Copy(Code, At, 2) = '(*' then
-          begin
-            InParen := True;
-            Inc(At, 2);
-          end
-          else if Copy(Code, At, 2) = '//' then
-            Break
-          else if Code[At] = '''' then
-          begin
-            var Close := Pos('''', Code, At + 1);
-            At := if Close = 0 then Length(Code) + 1 else Close + 1;
-          end
-          else if CharInSet(Code[At], ['A'..'Z', 'a'..'z', '_']) then
-          begin
-            var Start := At;
-            while (At <= Length(Code)) and CharInSet(Code[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-              Inc(At);
-            Words.Add(Copy(Code, Start, At - Start));
-          end
-          else
-            Inc(At);
-        end;
-      end;
-      { what each known unit declares that the text has }
-      var Known := KnownOutlines(AEditor);
-      for var UnitName in Listed do
-      begin
-        var KnowsIt := False;
-        var Used := Words.IndexOf(UnitName) >= 0;
-        { a project unit }
-        for var Index := 1 to High(Known) do
-          if SameText(Known[Index].UnitName, UnitName) then
-          begin
-            KnowsIt := True;
-            for var Node := 0 to Known[Index].Root.Count - 1 do
-              if not Used and not Known[Index].Root[Node].InImplementation and
-                (Known[Index].Root[Node].Kind in [okRoutine, okVar, okConst, okResourceString, okClass, okRecord, okInterface, okEnum, okTypeAlias, okRoutineType]) and
-                (Words.IndexOf(Known[Index].Root[Node].Name) >= 0) then
-                Used := True;
-          end;
-        { a library unit: NAME<tab>Unit lines }
-        if not KnowsIt and Assigned(LibrarySymbols) then
-          for var Line in LibrarySymbols do
-            if Line.EndsWith(#9 + UnitName, True) then
-            begin
-              KnowsIt := True;
-              if not Used and (Words.IndexOf(Copy(Line, 1, Pos(#9, Line) - 1)) >= 0) then
-              begin
-                Used := True;
-                Break;
-              end;
-            end;
-        if KnowsIt and not Used then
-          Result := Result + [UnitName];
-      end;
-    finally
-      Words.Free;
-    end;
-  finally
-    Outline.Free;
   end;
 end;
 
@@ -15078,43 +13638,6 @@ begin
     Result := True;
   finally
     Outline.Free;
-  end;
-end;
-
-function TIdeShell.CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
-begin
-  Result := '';
-  { a member (X.Name) needs no unit }
-  var Caret := AEditor.TextPosition;
-  var LineText := if Caret.Line < AEditor.Lines.Count then AEditor.Lines[Caret.Line] else '';
-  var Start := Min(Caret.Char, Length(LineText) + 1) - Length(AKeyword);
-  if (Start > 1) and (LineText[Start - 1] = '.') then
-    Exit;
-  { this unit's own names }
-  var Own := Outlines.Outline('', AEditor.Text);
-  if Assigned(Own.FindType(AKeyword)) then
-    Exit;
-  for var Index := 0 to Own.Root.Count - 1 do
-    if SameText(Own.Root[Index].Name, AKeyword) then
-      Exit;
-  var Units := UnitsDeclaring(AEditor, AKeyword);
-  { one unit only, and not used already (a name in several is the user's choice: Find Unit) }
-  if Length(Units) <> 1 then
-    Exit;
-  for var Used in Own.UsedUnits do
-    if SameText(Used, Units[0]) then
-      Exit;
-  if AddUsesUnit(AEditor, Units[0]) then
-    Result := Units[0];
-end;
-
-procedure TIdeShell.CompletionInserted(const ASender: TObject; const AKeyword: string);
-begin
-  if ASender is TSCCodeEditor then
-  begin
-    var Added := CompletionUsesUnit(TSCCodeEditor(ASender), AKeyword);
-    if Added <> '' then
-      Log(SRes(@SUnitAdded, [Added]));
   end;
 end;
 
@@ -15620,7 +14143,7 @@ begin
   { declared elsewhere: its unit into uses (not one this unit uses already) }
   var Own := ParseOutline(AEditor.Text);
   try
-    for var UnitName in UnitsDeclaring(AEditor, Name) do
+    for var UnitName in CodeInsight.UnitsDeclaring(AEditor, Name) do
     begin
       var Used := SameText(UnitName, Own.UnitName);
       for var Already in Own.UsedUnits do
@@ -15727,7 +14250,7 @@ procedure TIdeShell.FillNavMembers(ABar: TNavBar; ATypeIndex: Integer);
 begin
   ABar.Members.Items.Clear;
   ABar.MemberLines := nil;
-  var Outline := Outlines.Outline(ABar.FileName, ABar.Editor.Text);
+  var Outline := CodeInsight.Outlines.Outline(ABar.FileName, ABar.Editor.Text);
   if (ATypeIndex >= 0) and (ATypeIndex <= High(ABar.TypeNames)) then
   begin
     var TypeName := ABar.TypeNames[ATypeIndex];
@@ -15777,7 +14300,7 @@ begin
   if Signature = ABar.Signature then
     Exit;
   ABar.Signature := Signature;
-  var Outline := Outlines.Outline(ABar.FileName, ABar.Editor.Text);
+  var Outline := CodeInsight.Outlines.Outline(ABar.FileName, ABar.Editor.Text);
   ABar.Filling := True;
   try
     { the types: the unit's classes, records, interfaces; first "(the unit)" for its routines }
@@ -15905,192 +14428,6 @@ begin
   end;
 end;
 
-procedure TIdeShell.ToggleDeclarationCommand;
-begin
-  var Editor := ActiveEditor;
-  if Editor = nil then
-    Exit;
-  var Line := OtherSideLine(Editor);
-  if Line > 0 then
-  begin
-    RecordPlace;
-    Editor.TextPosition := GetPosition(1, Line - 1);
-    Editor.SetFocus;
-  end;
-end;
-
-function TIdeShell.CompleteClass(AEditor: TSCCodeEditor): Integer;
-begin
-  Result := 0;
-  var Outline := ParseOutline(AEditor.Text);
-  try
-    var CaretLine := AEditor.TextPosition.Line + 1;
-    { the class: the one the caret is in, or whose method body it is in }
-    var ClassNode: TOutlineNode := nil;
-    for var TypeNode in Outline.Types do
-      if (TypeNode.Kind = okClass) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then
-        ClassNode := TypeNode;
-    if ClassNode = nil then
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Body := Outline.Root[Index];
-        if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (Body.EndLine >= CaretLine) and (Pos('.', Body.Name) > 0) then
-          ClassNode := Outline.FindType(Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1));
-      end;
-    if (ClassNode = nil) or (ClassNode.Kind <> okClass) then
-      Exit;
-    var ClassName := ClassNode.Name;
-    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-    var ClassIndent := Copy(Lines[ClassNode.Line - 1], 1, Length(Lines[ClassNode.Line - 1]) - Length(TrimLeft(Lines[ClassNode.Line - 1])));
-    { the declarations to add to the class (private part) and the bodies to add (implementation) }
-    var NewFields: TArray<string> := nil;
-    var NewMethods: TArray<string> := nil;
-    var NewBodies: TArray<string> := nil;
-    var Has := function(const AName: string): Boolean
-      begin
-        Result := False;
-        for var Member := 0 to ClassNode.Count - 1 do
-          if SameText(ClassNode[Member].Name, AName) then
-            Exit(True);
-        for var Field in NewFields do
-          if SameText(Field.Split([':'])[0].Trim, AName) then
-            Exit(True);
-      end;
-    { properties' read / write names that are not there: F fields, Get/Set methods }
-    for var Member := 0 to ClassNode.Count - 1 do
-    begin
-      var Prop := ClassNode[Member];
-      if Prop.Kind <> okProperty then
-        Continue;
-      var Code := Trim(Lines[Prop.Line - 1]);
-      var Words := Code.Replace(';', ' ').Split([' '], TStringSplitOptions.ExcludeEmpty);
-      for var Word := 0 to High(Words) - 1 do
-      begin
-        var Accessor := Words[Word + 1];
-        if not (SameText(Words[Word], 'read') or SameText(Words[Word], 'write')) or Has(Accessor) then
-          Continue;
-        if Accessor.StartsWith('F') or Accessor.StartsWith('f') then
-          NewFields := NewFields + [Accessor + ': ' + Prop.Detail + ';']
-        else if SameText(Words[Word], 'read') then
-        begin
-          NewMethods := NewMethods + ['function ' + Accessor + ': ' + Prop.Detail + ';'];
-          NewBodies := NewBodies + ['function ' + ClassName + '.' + Accessor + ': ' + Prop.Detail + ';', 'begin', '', 'end;', ''];
-          NewFields := NewFields + [Accessor + ':-'];
-        end
-        else
-        begin
-          NewMethods := NewMethods + ['procedure ' + Accessor + '(const AValue: ' + Prop.Detail + ');'];
-          NewBodies := NewBodies + ['procedure ' + ClassName + '.' + Accessor + '(const AValue: ' + Prop.Detail + ');', 'begin', '', 'end;', ''];
-          NewFields := NewFields + [Accessor + ':-'];
-        end;
-        Inc(Result);
-      end;
-    end;
-    { declared methods without a body: an empty one }
-    for var Member := 0 to ClassNode.Count - 1 do
-    begin
-      var Method := ClassNode[Member];
-      if Method.Kind <> okMethod then
-        Continue;
-      var HasBody := False;
-      for var Index := 0 to Outline.Root.Count - 1 do
-        if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, ClassName + '.' + Method.Name) then
-          HasBody := True;
-      if HasBody then
-        Continue;
-      var Code := LowerCase(Trim(Lines[Method.Line - 1]));
-      if Code.Contains('abstract;') then
-        Continue;
-      var Kind := 'procedure';
-      for var Word in ['class function', 'class procedure', 'constructor', 'destructor', 'function', 'procedure'] do
-        if Code.StartsWith(Word + ' ') then
-        begin
-          Kind := Word;
-          Break;
-        end;
-      { the parameters' default values are not repeated in a body }
-      var Detail := Method.Detail;
-      NewBodies := NewBodies + [Kind + ' ' + ClassName + '.' + Method.Name + Detail + ';', 'begin', '', 'end;', ''];
-      Inc(Result);
-    end;
-    if Result = 0 then
-      Exit;
-    { the bodies first (lower in the text): before initialization / finalization / the final end. }
-    var InsertAt := Length(Lines) - 1;
-    for var Index := High(Lines) downto 0 do
-    begin
-      var Code := LowerCase(Trim(Lines[Index]));
-      if (Code = 'end.') or (Code = 'initialization') or (Code = 'finalization') then
-        InsertAt := Index;
-      if Code = 'initialization' then
-        Break;
-    end;
-    if Length(NewBodies) > 0 then
-      InsertLines(AEditor, InsertAt, NewBodies);
-    { then the class's new members: private, after its line }
-    var Declarations: TArray<string> := nil;
-    for var Field in NewFields do
-      if not Field.EndsWith(':-') then
-        Declarations := Declarations + [ClassIndent + '    ' + Field];
-    for var Method in NewMethods do
-      Declarations := Declarations + [ClassIndent + '    ' + Method];
-    if Length(Declarations) > 0 then
-    begin
-      var PrivateLine := -1;
-      for var Index := ClassNode.Line to Min(ClassNode.EndLine - 1, High(Lines)) do
-        if SameText(Trim(Lines[Index]), 'private') then
-        begin
-          PrivateLine := Index;
-          Break;
-        end;
-      if PrivateLine >= 0 then
-        InsertLines(AEditor, PrivateLine + 1, Declarations)
-      else
-        InsertLines(AEditor, ClassNode.Line, [ClassIndent + '  private'] + Declarations);
-    end;
-  finally
-    Outline.Free;
-  end;
-end;
-
-function TIdeShell.ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
-begin
-  { collected in locals (a closure cannot hold the results) }
-  var Names: TArray<string> := nil;
-  var Places: TArray<TCodePlace> := nil;
-  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
-  begin
-    var Outline := Outlines.Outline(FileName, UnitText(FileName));
-    var UnitLabel := '  - ' + ExtractFileName(FileName);
-    var AddPlace := procedure(const AText: string; ANode: TOutlineNode)
-      begin
-        var Place: TCodePlace;
-        Place.FileName := FileName;
-        Place.Line := ANode.Line;
-        Place.Column := ANode.Column;
-        Names := Names + [AText + UnitLabel];
-        Places := Places + [Place];
-      end;
-    for var TypeNode in Outline.Types do
-    begin
-      AddPlace(TypeNode.Name, TypeNode);
-      for var Index := 0 to TypeNode.Count - 1 do
-        if TypeNode[Index].Kind in [okMethod, okProperty, okField] then
-          AddPlace(TypeNode.Name + '.' + TypeNode[Index].Name, TypeNode[Index]);
-    end;
-    for var Index := 0 to Outline.Root.Count - 1 do
-    begin
-      var Node := Outline.Root[Index];
-      { a routine once (a unit's interface declaration, a program's body), the variables and constants }
-      if ((Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0) and ((Outline.UnitKind <> 'unit') or not Node.InImplementation)) or
-        (Node.Kind in [okVar, okConst]) then
-        AddPlace(Node.Name, Node);
-    end;
-  end;
-  Result := Names;
-  APlaces := Places;
-end;
-
 procedure TIdeShell.RecordPlace;
 begin
   var Editor := ActiveEditor;
@@ -16133,20 +14470,6 @@ begin
   begin
     Inc(HistoryIndex);
     GoToPlace(History[HistoryIndex]);
-  end;
-end;
-
-procedure TIdeShell.FindSymbolCommand;
-begin
-  var Places: TArray<TCodePlace>;
-  var Names := ProjectSymbols(Places);
-  if Length(Names) = 0 then
-    Exit;
-  var Index := ChooseFrom(PlainCaption(SRes(@SCmdSearchFindSymbol)), Names);
-  if (Index >= 0) and (Index <= High(Places)) then
-  begin
-    RecordPlace;
-    GoToPlace(Places[Index]);
   end;
 end;
 
@@ -16241,7 +14564,7 @@ begin
   begin
     var Parsed: TArray<TOutline> := nil;
     for var FileName in Files do
-      Parsed := Parsed + [Outlines.Outline(FileName, UnitText(FileName))];
+      Parsed := Parsed + [CodeInsight.Outlines.Outline(FileName, UnitText(FileName))];
     Exit(ClassDiagramSource(Parsed));
   end;
   var Names: TArray<string> := nil;
@@ -16251,7 +14574,7 @@ begin
   for var FileName in Files do
   begin
     var Own: TArray<string> := nil;
-    for var Used in Outlines.Outline(FileName, UnitText(FileName)).UsedUnits do
+    for var Used in CodeInsight.Outlines.Outline(FileName, UnitText(FileName)).UsedUnits do
       for var Name in Names do
         if SameText(Name, Used) then
           Own := Own + [Name];
@@ -17112,71 +15435,6 @@ begin
     Editor.ExecuteCommand(TKeyCommands.AlternatingCase, #0, nil);
 end;
 
-procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
-
-  procedure AddItem(const AKeyword, ADescription: string);
-  begin
-    for var Index := 0 to AParams.Items.Count - 1 do
-      if SameText(AParams.Items[Index].Keyword, AKeyword) then
-        Exit;
-    var Item: TTextEditorCompletionProposalItem := Default(TTextEditorCompletionProposalItem);
-    Item.Keyword := AKeyword;
-    Item.Description := ADescription;
-    AParams.Items.Add(Item);
-  end;
-
-begin
-  var Editor := if ASender is TSCCodeEditor then TSCCodeEditor(ASender) else nil;
-  { after "X." (and the start of a name): X's members only }
-  if Assigned(Editor) then
-  begin
-    var Caret := Editor.TextPosition;
-    var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
-    var Before := Copy(LineText, 1, Max(0, Caret.Char - 1));
-    var At := Length(Before);
-    while (At > 0) and CharInSet(Before[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-      Dec(At);
-    if (At > 0) and (Before[At] = '.') then
-    begin
-      { the whole chain before the dot: A.B[1].C. }
-      var Qualifier := ChainBefore(Before, At);
-      if Qualifier <> '' then
-      begin
-        var Members := MemberCompletions(Editor, Qualifier, Caret.Line + 1);
-        if Length(Members) > 0 then
-        begin
-          AParams.Items.Clear;
-          for var Member in Members do
-            AddItem(Member.Split(['|'])[0], Member.Split(['|'])[1]);
-          Exit;
-        end;
-      end;
-    end;
-  end;
-  { the project's units }
-  if FFolder <> '' then
-    for var UnitFile in TDirectory.GetFiles(FFolder, '*.pas') do
-      AddItem(ChangeFileExt(ExtractFileName(UnitFile), ''), 'unit');
-  { the components a form can use }
-  for var ComponentClass in RegisteredFormClasses do
-    AddItem(ComponentClass.ClassName, 'class');
-  { the known units' types, routines, variables and constants (the code insight's outlines) }
-  if Assigned(Editor) then
-    for var Outline in KnownOutlines(Editor) do
-    begin
-      for var TypeNode in Outline.Types do
-        AddItem(TypeNode.Name, Outline.UnitName);
-      for var Index := 0 to Outline.Root.Count - 1 do
-      begin
-        var Node := Outline.Root[Index];
-        if (Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0) then
-          AddItem(Node.Name, Outline.UnitName)
-        else if Node.Kind in [okVar, okConst] then
-          AddItem(Node.Name, Outline.UnitName);
-      end;
-    end;
-end;
-
 function TDesignEventEditor.GetValueText: string;
 begin
   Result := '';
@@ -17780,46 +16038,6 @@ begin
     InsertTemplate(Editor, Templates[Index], False);
 end;
 
-function TIdeShell.CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
-
-  function IndentOf(const ALine: string): string;
-  begin
-    Result := Copy(ALine, 1, Length(ALine) - Length(TrimLeft(ALine)));
-  end;
-
-begin
-  Result := False;
-  var Caret := AEditor.TextPosition;
-  if (Caret.Line < 1) or (Caret.Line >= AEditor.Lines.Count) then
-    Exit;
-  var Opening := AEditor.Lines[Caret.Line - 1];
-  var Code := LowerCase(Trim(Opening));
-  { the line opens a block: ends with begin, "case ... of", "= record", "= class" (with or without ancestors) }
-  var Opens := (Code = 'begin') or Code.EndsWith(' begin') or (Code.StartsWith('case ') and Code.EndsWith(' of')) or
-    Code.EndsWith('= record') or Code.EndsWith('= packed record') or Code.EndsWith('= class') or
-    (Code.Contains('= class(') and Code.EndsWith(')'));
-  if not Opens then
-    Exit;
-  var Indent := IndentOf(Opening);
-  { already closed: the next line with code at this indent (or less) is an end }
-  for var Index := Caret.Line + 1 to AEditor.Lines.Count - 1 do
-  begin
-    var Line := AEditor.Lines[Index];
-    if Trim(Line) = '' then
-      Continue;
-    if Length(IndentOf(Line)) <= Length(Indent) then
-    begin
-      if LowerCase(Trim(Line)).StartsWith('end') then
-        Exit;
-      Break;
-    end;
-  end;
-  { the end, under the caret's line; the caret stays where it is }
-  InsertLines(AEditor, Caret.Line + 1, [Indent + 'end;']);
-  AEditor.TextPosition := Caret;
-  Result := True;
-end;
-
 procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if not (Sender is TSCCodeEditor) then
@@ -17829,13 +16047,13 @@ begin
   if (Key = VK_ESCAPE) and (Editor = PeekHost) then
     ClosePeek;
   if (Key = VK_RETURN) and (Shift = []) then
-    CompleteBlockEnd(Editor);
+    CodeInsight.CompleteBlockEnd(Editor);
   { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
   if Key = VK_ESCAPE then
-    HideParameterHint
-  else if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated or Options.AutoParameterHints and
+    CodeInsight.HideParameterHint
+  else if Assigned(CodeInsight.ParameterHintWindow) and CodeInsight.ParameterHintWindow.HandleAllocated or Options.AutoParameterHints and
     (((Key = Ord('9')) and (ssShift in Shift)) or (Key = VK_OEM_COMMA)) then
-    ShowParameterHint(Editor);
+    CodeInsight.ShowParameterHint(Editor);
 end;
 
 procedure TIdeShell.MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom, ATo: string);
@@ -18448,7 +16666,7 @@ begin
   else if Id.StartsWith('complete:') then
   begin
     AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 10, MaxInt), 0));
-    CompleteClass(AEditor);
+    CodeInsight.CompleteClass(AEditor);
   end;
 end;
 
@@ -18467,7 +16685,7 @@ begin
       TMarkdownViewer(Preview).Markdown := TSCCodeEditor(Sender).Text;
   end;
   { the names' kinds are made again at the next paint }
-  NameKindsEditor := nil;
+  CodeInsight.NameKindsEditor := nil;
   { typing: the check waits until it stops }
   if Assigned(InsightTimer) and (Sender is TSCCodeEditor) then
   begin

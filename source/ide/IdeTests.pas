@@ -128,7 +128,7 @@ begin
   Result := '';
   if not FileExists(AUnitFile) or (ATestFolder = '') then
     Exit;
-  var Outline := Shell.Outlines.Outline(AUnitFile, TFile.ReadAllText(AUnitFile));
+  var Outline := Shell.CodeInsight.Outlines.Outline(AUnitFile, TFile.ReadAllText(AUnitFile));
   if Outline.UnitKind <> 'unit' then
     Exit;
   var TestedUnit := ChangeFileExt(ExtractFileName(AUnitFile), '');
@@ -529,7 +529,7 @@ begin
   var Editor := Shell.OpenFile(Files[0]);
   if Editor = nil then
     Exit;
-  var Outline := Shell.Outlines.Outline(Files[0], Editor.Text);
+  var Outline := Shell.CodeInsight.Outlines.Outline(Files[0], Editor.Text);
   var Line := 0;
   for var Index := 0 to Outline.Root.Count - 1 do
     if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, ANode.Hint) then

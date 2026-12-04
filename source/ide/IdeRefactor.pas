@@ -184,7 +184,7 @@ begin
   var Members := TStringList.Create;
   try
     Members.CaseSensitive := False;
-    for var Known in Shell.KnownOutlines(AEditor) do
+    for var Known in Shell.CodeInsight.KnownOutlines(AEditor) do
     begin
       var Found := Known.FindType(TypeName);
       if Assigned(Found) and (Found.Kind in [okClass, okRecord]) then
@@ -327,7 +327,7 @@ begin
     Exit;
   { the enumeration: this unit's or a project unit's }
   var Values: TArray<string> := nil;
-  for var Known in Shell.KnownOutlines(AEditor) do
+  for var Known in Shell.CodeInsight.KnownOutlines(AEditor) do
   begin
     var Found := Known.FindType(TypeName);
     if Assigned(Found) and (Found.Kind = okEnum) then
@@ -393,7 +393,7 @@ begin
   var Editor := Shell.ActiveEditor;
   if Editor = nil then
     Exit;
-  var Unused := Shell.UnusedUnits(Editor);
+  var Unused := Shell.CodeInsight.UnusedUnits(Editor);
   if Length(Unused) = 0 then
   begin
     Shell.Log(PlainCaption(SRes(@SCmdRefactorCleanUses)).Replace('...', '') + ': 0');
@@ -430,7 +430,7 @@ begin
   var DeclFile: string;
   var DeclLine, DeclColumn: Integer;
   var Node: TOutlineNode;
-  if not Shell.DeclarationAt(AEditor, APosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) then
+  if not Shell.CodeInsight.DeclarationAt(AEditor, APosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) then
     Exit;
   AOldName := Node.Name;
   if Pos('.', AOldName) > 0 then
@@ -440,7 +440,7 @@ begin
   if (Node.Kind in [okField, okMethod, okProperty, okConst]) and Assigned(Node.Parent) and
     (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
     Owner := Node.Parent;
-  var DeclUnit := Shell.Outlines.Outline(DeclFile, Shell.UnitText(DeclFile)).UnitName;
+  var DeclUnit := Shell.CodeInsight.Outlines.Outline(DeclFile, Shell.UnitText(DeclFile)).UnitName;
   if Assigned(Owner) then
     for var Open in Shell.Designs do
       if SameText(Open.Designed.FormClassName, Owner.Name) then
@@ -1569,7 +1569,7 @@ begin
   var DeclFile: string;
   var DeclLine, DeclColumn: Integer;
   var Node: TOutlineNode;
-  if (OldName = '') or not Shell.DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
+  if (OldName = '') or not Shell.CodeInsight.DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
     (Node.Kind <> okRoutine) or (Pos('.', Node.Name) > 0) then
     Exit;
   { the editor's own file (its tab) }
@@ -1729,7 +1729,7 @@ begin
   var DeclFile, Unused: string;
   var DeclLine, DeclColumn: Integer;
   var Node: TOutlineNode;
-  if not Shell.DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
+  if not Shell.CodeInsight.DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
     not (Node.Kind in [okRoutine, okMethod]) then
     Exit;
   var Text := Shell.UnitText(DeclFile);
@@ -1861,7 +1861,7 @@ begin
   while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
     Inc(WordStop);
   var Name := Copy(LineText, WordStart, WordStop - WordStart);
-  var Units := Shell.UnitsDeclaring(Editor, Name);
+  var Units := Shell.CodeInsight.UnitsDeclaring(Editor, Name);
   if Length(Units) = 0 then
   begin
     Shell.Log(SRes(@SDeclarationNotFound));

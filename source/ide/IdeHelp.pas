@@ -190,7 +190,7 @@ begin
   var Editor := Shell.ActiveEditor;
   if Assigned(Editor) then
   begin
-    var Tip := Shell.DeclarationTip(Editor, Editor.TextPosition);
+    var Tip := Shell.CodeInsight.DeclarationTip(Editor, Editor.TextPosition);
     if Tip <> '' then
     begin
       { the tip's first line is the declaration, its last where it is; the comment between }

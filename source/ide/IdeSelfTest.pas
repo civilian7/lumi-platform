@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -824,8 +824,8 @@ begin
       (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
     { names by kind: TShape a type there (its unit open) }
     var KindEditor := Shell.EditorForFile(TPath.Combine(Project, 'Shapes.pas'));
-    Check('names by kind', Assigned(KindEditor) and (Shell.NameKind(KindEditor, 'TShape') = 't') and
-      (Shell.NameKind(KindEditor, 'begin') = #0), '');
+    Check('names by kind', Assigned(KindEditor) and (Shell.CodeInsight.NameKind(KindEditor, 'TShape') = 't') and
+      (Shell.CodeInsight.NameKind(KindEditor, 'begin') = #0), '');
     { locals by kind: Twice's AValue on its body line (Debuggee-like text in a scratch editor) }
     if Assigned(KindEditor) then
     begin
@@ -834,9 +834,9 @@ begin
         'function Twice(AValue: Integer): Integer;' + sLineBreak + 'var' + sLineBreak + '  Half: Integer;' + sLineBreak + 'begin' + sLineBreak +
         '  var Total := AValue;' + sLineBreak + '  Result := Total * 2;' + sLineBreak + 'end;' + sLineBreak + 'end.';
       Shell.EditorChanged(KindEditor);
-      var LocalsOk := Shell.IsLocalName(KindEditor, 8, 'AValue') and Shell.IsLocalName(KindEditor, 8, 'Half') and
-        Shell.IsLocalName(KindEditor, 8, 'Total') and not Shell.IsLocalName(KindEditor, 1, 'AValue') and
-        not Shell.IsLocalName(KindEditor, 8, 'Integer');
+      var LocalsOk := Shell.CodeInsight.IsLocalName(KindEditor, 8, 'AValue') and Shell.CodeInsight.IsLocalName(KindEditor, 8, 'Half') and
+        Shell.CodeInsight.IsLocalName(KindEditor, 8, 'Total') and not Shell.CodeInsight.IsLocalName(KindEditor, 1, 'AValue') and
+        not Shell.CodeInsight.IsLocalName(KindEditor, 8, 'Integer');
       KindEditor.Text := KindBefore;
       Shell.EditorChanged(KindEditor);
       Check('locals by kind', LocalsOk, '');
@@ -862,13 +862,13 @@ begin
     var DependencyText := '';
     for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
       DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
-    Check('code metrics and dependencies', (Shell.MetricsTree.RootNodes.Count > 0) and (Length(Shell.MetricsRows) > 1) and
-      (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
+    Check('code metrics and dependencies', (Shell.CodeInsight.MetricsTree.RootNodes.Count > 0) and (Length(Shell.CodeInsight.MetricsRows) > 1) and
+      (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.CodeInsight.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
     { the class row: its inheritance depth and children; the unit row: its uses and users }
     var MetricsText := '';
-    for var Index := 0 to Shell.MetricsTree.RootNodes.Count - 1 do
+    for var Index := 0 to Shell.CodeInsight.MetricsTree.RootNodes.Count - 1 do
     begin
-      var UnitRow := Shell.MetricsTree.RootNodes[Index];
+      var UnitRow := Shell.CodeInsight.MetricsTree.RootNodes[Index];
       MetricsText := MetricsText + UnitRow.Text + ' | ';
       for var Child := 0 to UnitRow.Children.Count - 1 do
         MetricsText := MetricsText + UnitRow.Children[Child].Text + ' | ';
@@ -879,7 +879,7 @@ begin
     Check('code metrics: inheritance and coupling', MetricsText.Contains(Format(SRes(@SMetricsClass), ['TShape', 1, 1, 1, 1, 0])) and
       MetricsText.Contains(UnitTail + ' | '), MetricsText);
     { its picture (out: metrics.bmp): the tree opened, then the error list in front again }
-    Shell.MetricsTree.ExpandAll;
+    Shell.CodeInsight.MetricsTree.ExpandAll;
     Shell.ShowBottomPanel('metrics');
     Pump;
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'metrics.bmp');
@@ -1305,7 +1305,7 @@ begin
     var Candidates: TCompletionProposalParams := Default(TCompletionProposalParams);
     Candidates.Items := TTextEditorCompletionProposalItems.Create;
     try
-      Shell.CompletionExecute(Shell.ActiveEditor, Candidates);
+      Shell.CodeInsight.CompletionExecute(Shell.ActiveEditor, Candidates);
       var Found := '';
       for var Candidate in Candidates.Items do
         if (Candidate.Keyword = 'TShape') or (Candidate.Keyword = 'Shapes') or (Candidate.Keyword = 'TButton') then
@@ -2352,8 +2352,8 @@ begin
     LensSource.FileName := 'lens.pas';
     LensSource.Text := 'procedure Bark;' + #10 + 'begin end;' + #10 + 'procedure TDog.Run;' + #10 + 'begin' + #10 +
       '  Bark; Bark;  // Bark' + #10 + '  Log(''Bark''); Barking;' + #10 + 'end;';
-    Check('code lens: references', Shell.ReferenceCount([LensSource], 'Bark') = 2,
-      IntToStr(Shell.ReferenceCount([LensSource], 'Bark')));
+    Check('code lens: references', Shell.CodeInsight.ReferenceCount([LensSource], 'Bark') = 2,
+      IntToStr(Shell.CodeInsight.ReferenceCount([LensSource], 'Bark')));
     { View > Zoom In / Reset Zoom on the editor in front }
     ExecuteCommand('view.zoomIn');
     var ZoomedTo := MenuEditor.ZoomPercentage;
@@ -2879,15 +2879,15 @@ begin
         'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
         'procedure Paint(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  var Ring := TCircle.Create;' + sLineBreak +
         '  Ring.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
-      var OfVar := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main', 3));
-      var OfParam := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'AShape', 17));
-      var OfInline := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Ring', 18));
+      var OfVar := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'Main', 3));
+      var OfParam := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'AShape', 17));
+      var OfInline := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'Ring', 18));
       { a chain: Main.Owner (a TShape property) and Main.Parent(1) (a function's result) }
       CompletionEditor.Text := CompletionEditor.Text.Replace('    property Radius: Integer read FRadius;',
         '    property Radius: Integer read FRadius;' + sLineBreak + '    property Owner: TShape read FOwner;' + sLineBreak +
         '    function Parent(AIndex: Integer): TCircle;');
-      var OfChain := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Owner', 3));
-      var OfCall := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Parent(1).Owner', 3));
+      var OfChain := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'Main.Owner', 3));
+      var OfCall := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'Main.Parent(1).Owner', 3));
       Check('member completion: chains', OfChain.Contains('Draw|') and not OfChain.Contains('Radius|') and
         OfCall.Contains('Color|'), OfChain + ' / ' + OfCall);
       Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
@@ -2898,7 +2898,7 @@ begin
       CompletionEditor.TextPosition := GetPosition(9, 18);
       var Target: string;
       var DeclLine, DeclColumn: Integer;
-      var FoundIt := Shell.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);
+      var FoundIt := Shell.CodeInsight.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);
       Check('find declaration', FoundIt and SameText(ExtractFileName(Target), 'Shapes.pas') and (DeclLine = 9) and (DeclColumn = 14),
         Format('%s %s %d,%d', [BoolToStr(FoundIt, True), Target, DeclLine, DeclColumn]));
       { parameter hint: Paint(Ring, | - the second parameter of a two-parameter routine }
@@ -2908,25 +2908,25 @@ begin
       CompletionEditor.TextPosition := GetPosition(Length('  Paint(nil, Ord(''a''), ') + 1, 8);
       var HintSignature, HintMarked: string;
       var HintArgument: Integer;
-      var HasHint := Shell.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
+      var HasHint := Shell.CodeInsight.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
       Check('parameter hint', HasHint and (HintArgument = 2) and
         (HintMarked = 'Paint(AShape: TObject; **const AColor, AWidth: Integer**)'), HintMarked);
       { find unit: TJsonObject is the library's SCJson; added to the implementation's uses once }
       CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak + '  SysUtils;' + sLineBreak +
         'implementation' + sLineBreak + 'uses' + sLineBreak + '  Classes;' + sLineBreak + 'end.';
-      var JsonUnits := string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
+      var JsonUnits := string.Join(',', Shell.CodeInsight.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
       var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
       var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
       { completion: TJsonArray chosen (one unit, SCJson - used now) adds nothing more; a member after a dot never }
       CompletionEditor.Text := CompletionEditor.Text.Replace('end.', 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  TJsonArray' +
         sLineBreak + 'end;' + sLineBreak + 'end.');
       CompletionEditor.TextPosition := GetPosition(Length('  TJsonArray') + 1, 10);
-      var AutoAdded := Shell.CompletionUsesUnit(CompletionEditor, 'TJsonArray');
+      var AutoAdded := Shell.CodeInsight.CompletionUsesUnit(CompletionEditor, 'TJsonArray');
       CompletionEditor.Lines[10] := '  TButton';
       CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
-      var ButtonUnit := Shell.CompletionUsesUnit(CompletionEditor, 'TButton');
+      var ButtonUnit := Shell.CodeInsight.CompletionUsesUnit(CompletionEditor, 'TButton');
       Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  UI.StdCtrls;'),
-        ButtonUnit + ' / ' + string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TButton')));
+        ButtonUnit + ' / ' + string.Join(',', Shell.CodeInsight.UnitsDeclaring(CompletionEditor, 'TButton')));
       Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
         (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  SCJson') and
         (CompletionEditor.Lines[3] = '  SysUtils;'), JsonUnits + ' / ' + CompletionEditor.Lines[6] + ' / ' + CompletionEditor.Lines[7]);
@@ -2935,7 +2935,7 @@ begin
         '  TCircle = class' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
         'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Use;' + sLineBreak +
         'begin' + sLineBreak + '  Main.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
-      var Tip := Shell.DeclarationTip(CompletionEditor, GetPosition(9, 11));
+      var Tip := Shell.CodeInsight.DeclarationTip(CompletionEditor, GetPosition(9, 11));
       Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
       CompletionEditor.Text := SavedShapes;
     end;
@@ -2989,7 +2989,7 @@ begin
         '    property Size: Integer read FSize write SetSize;' + sLineBreak + '  end;' + sLineBreak +
         'implementation' + sLineBreak + 'end.';
       NavEditor.TextPosition := GetPosition(5, 4);
-      var Added := Shell.CompleteClass(NavEditor);
+      var Added := Shell.CodeInsight.CompleteClass(NavEditor);
       var Completed := NavEditor.Text;
       { Paint's declaration, three lines down now (private, FSize, SetSize above it) }
       NavEditor.TextPosition := GetPosition(5, 7);
@@ -3013,7 +3013,7 @@ begin
         '  TShape = class' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
         'implementation' + sLineBreak + 'procedure TShape.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
       var SymbolPlaces: TArray<TCodePlace>;
-      var SymbolNames := Shell.ProjectSymbols(SymbolPlaces);
+      var SymbolNames := Shell.CodeInsight.ProjectSymbols(SymbolPlaces);
       var FillAt := -1;
       for var Index := 0 to High(SymbolNames) do
         if SymbolNames[Index].StartsWith('TShape.Fill  - Shapes.pas') then
@@ -3135,34 +3135,34 @@ begin
         '  TPuppy = class(TDog)' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Bark;' + sLineBreak +
         'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure Walk;' + sLineBreak + 'begin' + sLineBreak + '  Bark;' + sLineBreak +
         'end;' + sLineBreak + 'procedure Park;' + sLineBreak + 'begin' + sLineBreak + '  Walk;' + sLineBreak + 'end;' + sLineBreak + 'end.');
-      Shell.ShowTypeHierarchy('TDog');
-      Shell.HierarchyRoutine := '';
+      Shell.CodeInsight.ShowTypeHierarchy('TDog');
+      Shell.CodeInsight.HierarchyRoutine := '';
       var TypeLines := '';
-      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      if Shell.CodeInsight.HierarchyTree.RootNodes.Count > 0 then
       begin
-        var TypeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        var TypeNode := TTreeNode(Shell.CodeInsight.HierarchyTree.RootNodes.Items[0]);
         while Assigned(TypeNode) do
         begin
           TypeLines := TypeLines + Copy(TypeNode.Text, 1, Pos(' ', TypeNode.Text + ' ') - 1) + '>';
           TypeNode := if TypeNode.Children.Count > 0 then TTreeNode(TypeNode.Children.Items[0]) else nil;
         end;
       end;
-      Shell.ShowCallHierarchy('Bark');
+      Shell.CodeInsight.ShowCallHierarchy('Bark');
       var CallLines := '';
-      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      if Shell.CodeInsight.HierarchyTree.RootNodes.Count > 0 then
       begin
-        var CallNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        var CallNode := TTreeNode(Shell.CodeInsight.HierarchyTree.RootNodes.Items[0]);
         while Assigned(CallNode) do
         begin
           CallLines := CallLines + Copy(CallNode.Text, 1, Pos(' ', CallNode.Text + ' ') - 1) + '<';
           CallNode := if CallNode.Children.Count > 0 then TTreeNode(CallNode.Children.Items[0]) else nil;
         end;
       end;
-      Shell.ShowCallHierarchy('Park', True);
+      Shell.CodeInsight.ShowCallHierarchy('Park', True);
       var CalleeLines := '';
-      if Shell.HierarchyTree.RootNodes.Count > 0 then
+      if Shell.CodeInsight.HierarchyTree.RootNodes.Count > 0 then
       begin
-        var CalleeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+        var CalleeNode := TTreeNode(Shell.CodeInsight.HierarchyTree.RootNodes.Items[0]);
         while Assigned(CalleeNode) do
         begin
           CalleeLines := CalleeLines + Copy(CalleeNode.Text, 1, Pos(' ', CalleeNode.Text + ' ') - 1) + '>';
@@ -3171,7 +3171,7 @@ begin
       end;
       System.SysUtils.DeleteFile(HierarchyFile);
       Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<') and
-        (CalleeLines = 'Park>Walk>Bark>') and Shell.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
+        (CalleeLines = 'Park>Walk>Bark>') and Shell.CodeInsight.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
       { the update's file: a setup .exe before a zip and others; none fitting: no download }
       var UpdateRelease := ParseJsonObject('{"tag_name":"v0.2.0","assets":[{"name":"notes.txt","browser_download_url":"u1"},' +
         '{"name":"lumiStudio-0.2.0.zip","browser_download_url":"u2"},{"name":"lumiStudio-0.2.0-setup.exe","browser_download_url":"u3"}]}');
@@ -3216,10 +3216,10 @@ begin
         'procedure TDog.Speak;' + #10 + 'begin' + #10 + 'end;' + #10 + 'end.';
       var ShapesName := ExtractFilePath(MainFile) + 'Shapes.pas';
       var MarkText := '';
-      for var Mark in Shell.OverrideMarks(RenameEditor, ShapesName) do
+      for var Mark in Shell.CodeInsight.OverrideMarks(RenameEditor, ShapesName) do
         MarkText := MarkText + IntToStr(Mark.Line0) + (if Length(Mark.Overrides) > 0 then '^' else '') +
           (if Length(Mark.Overridden) > 0 then 'v' else '') + ' ';
-      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      Shell.CodeInsight.RefreshOverrideMarks(RenameEditor, ShapesName);
       { a picture: the marks in the gutter }
       var PageBeforeMarks := Shell.Tabs.ActivePage;
       for var TabIndex := 0 to Shell.Tabs.PageCount - 1 do
@@ -3232,7 +3232,7 @@ begin
       var GlyphCount := Length(RenameEditor.LineGlyphs);
       var GlyphHint := if GlyphCount > 0 then RenameEditor.LineGlyphs[0].Hint else '';
       RenameEditor.Text := TextBeforeMarks;
-      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      Shell.CodeInsight.RefreshOverrideMarks(RenameEditor, ShapesName);
       { Peek Definition: TDog.Speak's declaration under the caret's line, in a view zone; again: closed }
       RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'type' + #10 + '  TDog = class' + #10 +
         '    procedure Speak;' + #10 + '  end;' + #10 + 'implementation' + #10 + 'procedure TDog.Speak;' + #10 + 'begin' + #10 +
@@ -3257,7 +3257,7 @@ begin
       if Assigned(PageBeforePeek) then
         Shell.Tabs.ActivePage := PageBeforePeek;
       RenameEditor.Text := TextBeforeMarks;
-      Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+      Shell.CodeInsight.RefreshOverrideMarks(RenameEditor, ShapesName);
       { the places of the name at the caret: Speak three times (not in a string or a comment) }
       RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'procedure Speak;' + #10 + 'implementation' + #10 +
         'procedure Speak;' + #10 + 'begin' + #10 + '  Speak; // Speak' + #10 + '  Log(''Speak'');' + #10 + 'end;' + #10 + 'end.';
@@ -3298,7 +3298,7 @@ begin
       RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak +
         '  SysUtils, Math;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Show(const AText: string);' +
         sLineBreak + 'begin' + sLineBreak + '  Writeln(IntToStr(Length(AText)));' + sLineBreak + 'end;' + sLineBreak + 'end.';
-      var Unused := Shell.UnusedUnits(RenameEditor);
+      var Unused := Shell.CodeInsight.UnusedUnits(RenameEditor);
       var Cleaned := Shell.RemoveUsesUnits(RenameEditor, Unused);
       Check('clean uses', Cleaned and (Length(Unused) = 1) and SameText(Unused[0], 'Math') and
         RenameEditor.Text.Contains('uses' + sLineBreak + '  SysUtils;' + sLineBreak + 'implementation'),
@@ -3685,8 +3685,8 @@ begin
       { block completion: Enter after begin - its end under it; again - nothing more }
       TemplateEditor.Text := 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  ' + sLineBreak + sLineBreak + TextBefore;
       TemplateEditor.TextPosition := GetPosition(3, 2);
-      var Completed := Shell.CompleteBlockEnd(TemplateEditor);
-      var Again := Shell.CompleteBlockEnd(TemplateEditor);
+      var Completed := Shell.CodeInsight.CompleteBlockEnd(TemplateEditor);
+      var Again := Shell.CodeInsight.CompleteBlockEnd(TemplateEditor);
       var CaretLineAfter := TemplateEditor.TextPosition.Line;
       var LinesWithEnd := TemplateEditor.Lines.Count;
       TemplateEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);

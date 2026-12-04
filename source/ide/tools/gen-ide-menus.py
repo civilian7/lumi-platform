@@ -149,6 +149,7 @@ view|보기(&V)|&View|
     -
     view.wordWrap|자동 줄 바꿈(&W)|&Word Wrap|
     view.minimap|미니맵(&M)|&Minimap|
+    view.minimapLarge|큰 미니맵(&G)|Lar&ge Minimap|
     view.stickyScroll|고정 스크롤(&S)|&Sticky Scroll|
     -
     view.codeLens|코드 렌즈(&L)|Code &Lens|

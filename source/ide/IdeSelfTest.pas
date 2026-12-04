@@ -896,6 +896,15 @@ begin
       var LinkFar := Shell.MarkdownMenuLink = '';
       Shell.MarkdownLinkHover(Preview, '', '', Cursor);
       Check('markdown preview: the menu''s link', LinkNear and LinkFar, BoolToStr(LinkNear, True) + ' ' + BoolToStr(LinkFar, True));
+      { View > Large Minimap: shown, wider, its characters larger; off: as before }
+      var MinimapBefore := Shell.EditorsMinimap;
+      ExecuteCommand('view.minimapLarge');
+      var LargeOn := NotesEditor.MinimapVisible and (NotesEditor.Minimap.Width = 240) and (NotesEditor.Fonts.Minimap.Size = 2);
+      ExecuteCommand('view.minimapLarge');
+      var LargeOff := (NotesEditor.Minimap.Width = 140) and (NotesEditor.Fonts.Minimap.Size = 1);
+      Shell.EditorsMinimap := MinimapBefore;
+      Shell.ApplyEditorView;
+      Check('large minimap', LargeOn and LargeOff, BoolToStr(LargeOn, True) + ' ' + BoolToStr(LargeOff, True));
       ExecuteCommand('file.close');
     end;
     TFile.Delete(NotesFile);

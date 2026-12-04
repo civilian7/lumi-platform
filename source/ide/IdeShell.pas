@@ -627,6 +627,8 @@ type
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
+    { the minimap's width and characters: View > Large Minimap's or the usual }
+    procedure ApplyMinimapSize(AEditor: TSCCodeEditor);
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
     procedure PeekDefinition;
     { the places of the name at the caret (outside strings and comments), and the scroll bar's marks: those places,
@@ -770,6 +772,8 @@ type
     TabPagesItem: TSCMenuItem;
     { View > Minimap / Word Wrap: every editor's }
     EditorsMinimap, EditorsWordWrap: Boolean;
+    { View > Large Minimap: the minimap wider, its characters twice the size }
+    EditorsMinimapLarge: Boolean;
     { View > Sticky Scroll: the headers of the scopes the top line is in, kept over the editor }
     EditorsStickyScroll: Boolean;
     { where the component templates are kept (one <name>.form each): the IDE's settings folder }
@@ -3661,6 +3665,15 @@ begin
     end);
 
   { the editors' minimap and word wrap: on or off for every open editor and the ones opened after }
+  Router.Route('view.minimapLarge', procedure
+    begin
+      EditorsMinimapLarge := not EditorsMinimapLarge;
+      { a large minimap is a minimap shown }
+      if EditorsMinimapLarge then
+        EditorsMinimap := True;
+      ApplyEditorView;
+    end);
+
   Router.Route('view.minimap', procedure
     begin
       EditorsMinimap := not EditorsMinimap;
@@ -5707,6 +5720,12 @@ begin
     end);
 end;
 
+procedure TIdeShell.ApplyMinimapSize(AEditor: TSCCodeEditor);
+begin
+  AEditor.Minimap.Width := if EditorsMinimapLarge then 240 else 140;
+  AEditor.Fonts.Minimap.Size := if EditorsMinimapLarge then 2 else 1;
+end;
+
 procedure TIdeShell.ApplyEditorView;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -5714,6 +5733,7 @@ begin
     begin
       var Editor := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
       Editor.MinimapVisible := EditorsMinimap;
+      ApplyMinimapSize(Editor);
       Editor.WordWrapActive := EditorsWordWrap;
       CodeInsight.RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
       CodeInsight.RefreshParameterHints(Editor, Tabs.Pages[Index].Hint);
@@ -5759,7 +5779,7 @@ begin
   AddCommandItems(Result, ['>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-',
     'editor.encoding.utf16le', 'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<',
     '>' + SRes(@SMenuLineEnding), 'editor.lineEnding.crlf', 'editor.lineEnding.lf', '<', '-',
-    'view.zoomIn', 'view.zoomOut', 'view.zoomReset', '-', 'view.wordWrap', 'view.minimap']);
+    'view.zoomIn', 'view.zoomOut', 'view.zoomReset', '-', 'view.wordWrap', 'view.minimap', 'view.minimapLarge']);
 end;
 
 procedure TIdeTitleBar.LayoutChildren;
@@ -8897,6 +8917,7 @@ begin
   Result.OnCustomLineColors := EditorLineColors;
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
+  ApplyMinimapSize(Result);
   Result.WordWrapActive := EditorsWordWrap;
   Settings.ApplyEditorOptions(Result, AFileName);
   Settings.ApplySearchOptions(Result);

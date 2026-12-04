@@ -655,6 +655,7 @@ IdeMenus.SCmdViewZoomReset=Reset &Zoom
 IdeMenus.SCmdViewZoomFit=Zoom to &Fit
 IdeMenus.SCmdViewWordWrap=&Word Wrap
 IdeMenus.SCmdViewMinimap=&Minimap
+IdeMenus.SCmdViewMinimapLarge=Lar&ge Minimap
 IdeMenus.SCmdViewStickyScroll=&Sticky Scroll
 IdeMenus.SCmdViewCodeLens=Code &Lens
 IdeMenus.SCmdViewParameterNames=&Parameter Name Hints

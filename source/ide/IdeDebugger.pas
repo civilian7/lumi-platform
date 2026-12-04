@@ -28,6 +28,8 @@ type
     { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
       ("file|line", the file in lower case), where it stopped }
     Debugger: TProcess;
+    { the layout before the debug desktop was put on ('' when it was not) }
+    DesktopBeforeDebug: string;
     DebugEvents: TThreadList;
     DebugTimer: UI.Timers.TTimer;
     DebugBreakpoints: TStringList;
@@ -85,6 +87,10 @@ type
     procedure DebugStep(AInto: Boolean);
     { the debugger (lumidbg) with these arguments - run <exe> or attach <id> - its events read }
     procedure StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+    { Delphi's: a debug session in the Debug Desktop (View > Desktops > Set Debug Desktop) when one is set, the
+      layout before it put back when the session ends }
+    procedure EnterDebugDesktop;
+    procedure LeaveDebugDesktop;
     procedure DebugAttach;
     procedure DebugStop;
     procedure ToggleBreakpoint;
@@ -348,6 +354,26 @@ begin
       end;
     end).Start;
   Shell.Log(SRes(@SDebugStarted, [ExtractFileName(AProgram)]));
+  EnterDebugDesktop;
+end;
+
+procedure TIdeDebugger.EnterDebugDesktop;
+begin
+  if (Shell.Options.DebugDesktop = '') or (DesktopBeforeDebug <> '') then
+    Exit;
+
+  var Before := Shell.Desktops.DesktopText;
+  if Shell.Desktops.LoadDesktop(Shell.Options.DebugDesktop) then
+    DesktopBeforeDebug := Before;
+end;
+
+procedure TIdeDebugger.LeaveDebugDesktop;
+begin
+  if DesktopBeforeDebug = '' then
+    Exit;
+
+  Shell.Desktops.ApplyDesktop(DesktopBeforeDebug);
+  DesktopBeforeDebug := '';
 end;
 
 procedure TIdeDebugger.DebugAttach;
@@ -665,6 +691,7 @@ begin
       Shell.Log(SRes(@SLogRunEnded, [ExtractFileName(Shell.LastOutput), Event.I['code']]));
       for var Index := 0 to Shell.Tabs.PageCount - 1 do
         Shell.Tabs.Pages[Index].Invalidate;
+      LeaveDebugDesktop;
       Shell.ShowLeaks;
     end;
   finally

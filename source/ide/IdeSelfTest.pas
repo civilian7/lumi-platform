@@ -358,6 +358,20 @@ begin
           for var SubIndex := 0 to Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items.Count - 1 do
             if Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items[SubIndex].Caption = DeskName then
               DeskInMenu := True;
+    { a debug session in the debug desktop and back (Delphi's); <None>: the layout stays }
+    var KeptDebugDesktop := Shell.Options.DebugDesktop;
+    var LayoutBefore := Shell.Desktops.DesktopText;
+    Shell.Options.DebugDesktop := DeskName;
+    Shell.Debugging.EnterDebugDesktop;
+    var DebugEntered := Shell.Debugging.DesktopBeforeDebug = LayoutBefore;
+    Shell.Debugging.LeaveDebugDesktop;
+    var DebugLeft := (Shell.Debugging.DesktopBeforeDebug = '') and (Shell.Desktops.DesktopText = LayoutBefore);
+    Shell.Options.DebugDesktop := '';
+    Shell.Debugging.EnterDebugDesktop;
+    var NoneStays := Shell.Debugging.DesktopBeforeDebug = '';
+    Shell.Options.DebugDesktop := KeptDebugDesktop;
+    Check('desktops: a debug session in the debug desktop', DebugEntered and DebugLeft and NoneStays,
+      BoolToStr(DebugEntered, True) + ' ' + BoolToStr(DebugLeft, True) + ' ' + BoolToStr(NoneStays, True));
     Shell.Desktops.DeleteDesktop(DeskName);
     Shell.BuildMenu;
     Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.Desktops.SavedDesktops) and

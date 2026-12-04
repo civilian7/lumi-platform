@@ -42,7 +42,8 @@ type
     function LoadDesktop(const AName: string): Boolean;
     { View > Desktops > Set Startup Desktop }
     procedure StartupDesktopDialog;
-    { Delphi's Set Debug Desktop: which saved desktop Debug Layout puts back }
+    { Delphi's Set Debug Desktop: which saved desktop a debug session is in (and Debug Layout puts back); <None>:
+      the layout stays }
     procedure DebugDesktopDialog;
     { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
       them in the project's desktop file) }
@@ -87,13 +88,15 @@ begin
     var Choice := TComboBox.Create(Dialog);
     Choice.Parent := Dialog;
     Choice.SetBounds(16, 20, 320, 28);
+    { <None> (Delphi's): no desktop of its own for debugging }
+    Choice.Items.Add(SRes(@SDesktopNone));
     for var Name in Names do
       Choice.Items.Add(Name);
-    Choice.ItemIndex := Choice.Items.IndexOf(if Shell.Options.DebugDesktop <> '' then Shell.Options.DebugDesktop else 'Debug');
+    Choice.ItemIndex := Max(0, Choice.Items.IndexOf(Shell.Options.DebugDesktop));
     Shell.DialogButtons(Dialog);
-    if (Dialog.ShowModal <> mrOk) or (Choice.ItemIndex < 0) then
+    if Dialog.ShowModal <> mrOk then
       Exit;
-    Shell.Options.DebugDesktop := Choice.Items[Choice.ItemIndex];
+    Shell.Options.DebugDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
     Shell.Settings.SaveOptions;
   finally
     Dialog.Free;

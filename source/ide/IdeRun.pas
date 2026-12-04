@@ -6,19 +6,11 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, System.Process, System.RegExpr, Winapi.Windows, Winapi.Messages,
-  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
-  UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, Net.Json, SCJson,
-  SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit,
-  Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCBar, SCTerminal,
-  TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
-  SCStatusBar, SCImageBox, LumiPe, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, SCMarkdownViewer,
-  SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid,
+  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
-  IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
-  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject;
+  SCResStrings.Core, IdeTypes;
 {$ENDREGION}
 
 type
@@ -54,7 +46,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  IdeShell, System.IOUtils, System.Math, System.Masks, System.TypInfo, Win32.System.Threading, Win32.System.Memory, Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme, TextEditor.KeyCommands, SCDirect2D, SCInputDialog, Insight.Syntax, Insight.Inspections, SCHttp.Client, TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeStrings;
+  System.IOUtils, System.RegExpr, Win32.System.Threading, Net.Json, SCLang, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type

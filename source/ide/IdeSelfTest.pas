@@ -23,11 +23,10 @@ uses
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
   Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
-  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, TextEditor.SCSharedEditors,
+  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage;
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions;
 {$ENDREGION}
 
 type

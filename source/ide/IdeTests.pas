@@ -60,8 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegExpr, System.Math, Winapi.Messages, Net.Json, Insight.Outline, SCLang,
-  TextEditor.SCSharedEditors, IdeShell, IdeStrings;
+  System.IOUtils, System.RegExpr, System.Math, Net.Json, Insight.Outline, SCLang, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type

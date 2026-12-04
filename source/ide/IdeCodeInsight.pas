@@ -124,8 +124,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.IOUtils, System.Process, Winapi.Messages, UI.Dialogs, UI.FormFile, Insight.Lexer, Insight.Metrics,
-  SCLang, SCBar, TextEditor.SCSharedEditors, IdeShell, IdeStrings, IdeMenus;
+  System.Math, System.IOUtils, UI.Dialogs, UI.FormFile, Insight.Lexer, Insight.Metrics, SCLang, SCBar, IdeShell,
+  IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type

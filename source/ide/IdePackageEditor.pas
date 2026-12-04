@@ -376,7 +376,7 @@ begin
   var Shell := Self.Shell;
   RegisterCommand('package.info', function: string begin Result := 'A package''s contains and requires'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := PackageDoc(ACall.ArgText('path', PackageFile)); end,
-    'project', '', '', '{"type":"object","properties":{"path":{"type":"string"}}}', Shell);
+    'project', '', '', '', Shell);
   RegisterCommand('package.add', function: string begin Result := 'Add a unit or a required package'; end,
     procedure(ACall: TCommandCall)
     begin

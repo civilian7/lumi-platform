@@ -1,0 +1,226 @@
+{
+  "service": "edit",
+  "methods": {
+    "edit.addCaretAbove": {
+      "description": "Add Caret Above"
+    },
+    "edit.addCaretBelow": {
+      "description": "Add Caret Below"
+    },
+    "edit.align": {
+      "description": "Align"
+    },
+    "edit.alignToGrid": {
+      "description": "Align to Grid"
+    },
+    "edit.bringToFront": {
+      "description": "Bring to Front"
+    },
+    "edit.copy": {
+      "description": "Copy"
+    },
+    "edit.creationOrder": {
+      "description": "Creation Order"
+    },
+    "edit.cut": {
+      "description": "Cut"
+    },
+    "edit.delete": {
+      "description": "Delete"
+    },
+    "edit.duplicateLine": {
+      "description": "Duplicate Line"
+    },
+    "edit.expandSelection": {
+      "description": "Expand Selection"
+    },
+    "edit.flipChildren.all": {
+      "description": "All"
+    },
+    "edit.flipChildren.selected": {
+      "description": "Selected"
+    },
+    "edit.formatSource": {
+      "description": "Format Source"
+    },
+    "edit.lockControls": {
+      "description": "Lock Controls"
+    },
+    "edit.macro.play": {
+      "description": "Play Macro (Shift+Ctrl+P)"
+    },
+    "edit.macro.record": {
+      "description": "Record Macro / Stop (Shift+Ctrl+R)"
+    },
+    "edit.paste": {
+      "description": "Paste"
+    },
+    "edit.quickFix": {
+      "description": "Quick Fix"
+    },
+    "edit.redo": {
+      "description": "Redo"
+    },
+    "edit.scale": {
+      "description": "Scale"
+    },
+    "edit.selectAll": {
+      "description": "Select All"
+    },
+    "edit.selectAllOccurrences": {
+      "description": "Select All Occurrences"
+    },
+    "edit.selectNextOccurrence": {
+      "description": "Select Next Occurrence"
+    },
+    "edit.sendToBack": {
+      "description": "Send to Back"
+    },
+    "edit.shrinkSelection": {
+      "description": "Shrink Selection"
+    },
+    "edit.size": {
+      "description": "Size"
+    },
+    "edit.surround.begin": {
+      "description": "Surround with begin..end"
+    },
+    "edit.surround.for": {
+      "description": "Surround with for"
+    },
+    "edit.surround.if": {
+      "description": "Surround with if..then"
+    },
+    "edit.surround.tryExcept": {
+      "description": "Surround with try..except"
+    },
+    "edit.surround.tryFinally": {
+      "description": "Surround with try..finally"
+    },
+    "edit.surround.while": {
+      "description": "Surround with while"
+    },
+    "edit.tabOrder": {
+      "description": "Tab Order"
+    },
+    "edit.undo": {
+      "description": "Undo"
+    },
+    "macros.delete": {
+      "description": "Delete a macro",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "macros.export": {
+      "description": "Export a macro file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path"
+        ]
+      }
+    },
+    "macros.import": {
+      "description": "Import a macro file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "macros.list": {
+      "description": "Macros"
+    },
+    "macros.move": {
+      "description": "Move a macro up or down",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "by": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "by"
+        ]
+      }
+    },
+    "macros.play": {
+      "description": "Play a macro",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "macros.rename": {
+      "description": "Rename a macro",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "newName"
+        ]
+      }
+    },
+    "macros.save": {
+      "description": "Save the recorded macro",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  }
+}

@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  UI.Events, IdePackageEditor;
+  UI.Events, IdePackageEditor, IdeApiDefs;
 {$ENDREGION}
 
 type
@@ -1024,6 +1024,38 @@ begin
     var EventsOk := (Heard = 'module.opened module.closed ') and (Pos('"name":"module.closed"', Polled) > 0) and
       (Pos('"name":"module.opened"', Polled) = 0) and (Pos('SelfTestPkg.dpk', Polled) > 0);
     Check('events: listener and ide/events', EventsOk, Heard + '| ' + Polled.Substring(0, 300));
+
+    { the open API's one source (api\*.json -> IdeApiDefs): every command registered is a method there and every
+      method is registered; a command's schema comes from it }
+    var Defined := TStringList.Create;
+    try
+      Defined.Sorted := True;
+      Defined.AddStrings(ApiMethodIds);
+      var Undefined := '';
+      var Registered := TStringList.Create;
+      try
+        Registered.Sorted := True;
+        for var CommandId in CommandIds do
+        begin
+          Registered.Add(CommandId);
+          if Defined.IndexOf(CommandId) < 0 then
+            Undefined := Undefined + CommandId + ' ';
+        end;
+
+        var NotRegistered := '';
+        for var MethodId in Defined do
+          if Registered.IndexOf(MethodId) < 0 then
+            NotRegistered := NotRegistered + MethodId + ' ';
+        var BuildSchema := FindCommand('ide.build').Schema;
+        Check('api definitions: commands and methods the same', (Undefined = '') and (NotRegistered = '') and
+          (Pos('"wait"', BuildSchema) > 0), Format('%d methods; not defined: %s; not registered: %s; ide.build %s',
+          [Defined.Count, Undefined, NotRegistered, BuildSchema]));
+      finally
+        Registered.Free;
+      end;
+    finally
+      Defined.Free;
+    end;
     TFile.Delete(EditedPackage);
     Check('package editor window', WindowOk, WindowLists);
     Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,

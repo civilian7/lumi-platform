@@ -67,6 +67,11 @@ type
   end;
 
 { Register (or replace: the same id again) a command. }
+var
+  { where a command registered without a schema gets one (an application's API definitions: the IDE's IdeApiDefs,
+    generated); nil: none }
+  CommandSchemaFor: function(const AId: string): string = nil;
+
 function RegisterCommand(const AId: string; const ATitle: TCommandText; const AHandler: TCommandHandler;
   const ACategory: string = ''; const AShortcut: string = ''; const AIcon: string = '';
   const ASchema: string = ''; AOwner: Pointer = nil): TCommand;
@@ -192,7 +197,7 @@ begin
   Result.Category := ACategory;
   Result.Shortcut := AShortcut;
   Result.Icon := AIcon;
-  Result.Schema := ASchema;
+  Result.Schema := if (ASchema = '') and Assigned(CommandSchemaFor) then CommandSchemaFor(AId) else ASchema;
   Result.Owner := AOwner;
   GCommands.AddObject(AId, Result);
   NotifyListeners;

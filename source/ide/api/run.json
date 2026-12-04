@@ -1,0 +1,83 @@
+{
+  "service": "run",
+  "methods": {
+    "run.addBreakpoint.address": {
+      "description": "Address Breakpoint"
+    },
+    "run.addBreakpoint.data": {
+      "description": "Data Breakpoint"
+    },
+    "run.addBreakpoint.module": {
+      "description": "Module Load Breakpoint"
+    },
+    "run.addBreakpoint.source": {
+      "description": "Source Breakpoint"
+    },
+    "run.addWatch": {
+      "description": "Add Watch"
+    },
+    "run.attach": {
+      "description": "Attach to Process"
+    },
+    "run.debugTestAtCursor": {
+      "description": "Debug Test at Cursor"
+    },
+    "run.debugTests": {
+      "description": "Debug Tests"
+    },
+    "run.detach": {
+      "description": "Detach From Program"
+    },
+    "run.evaluate": {
+      "description": "Evaluate/Modify"
+    },
+    "run.inspect": {
+      "description": "Inspect"
+    },
+    "run.parameters": {
+      "description": "Parameters"
+    },
+    "run.pause": {
+      "description": "Program Pause"
+    },
+    "run.profile": {
+      "description": "Run with Profiler"
+    },
+    "run.reset": {
+      "description": "Program Reset"
+    },
+    "run.run": {
+      "description": "Run"
+    },
+    "run.runTests": {
+      "description": "Run Tests"
+    },
+    "run.showExecutionPoint": {
+      "description": "Show Execution Point"
+    },
+    "run.stepOver": {
+      "description": "Step Over"
+    },
+    "run.testAtCursor": {
+      "description": "Run Test at Cursor"
+    },
+    "run.toCursor": {
+      "description": "Run to Cursor"
+    },
+    "run.toggleBreakpoint": {
+      "description": "Toggle Breakpoint"
+    },
+    "run.traceInto": {
+      "description": "Trace Into"
+    },
+    "run.traceToNextLine": {
+      "description": "Trace to Next Source Line"
+    },
+    "run.untilReturn": {
+      "description": "Run Until Return"
+    },
+    "run.withoutDebugging": {
+      "description": "Run Without Debugging"
+    }
+  }
+}

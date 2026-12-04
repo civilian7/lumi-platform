@@ -1914,7 +1914,7 @@ begin
     end, 'ide', '', '', '', Self);
   RegisterCommand('ide.openFolder', function: string begin Result := 'Open folder'; end,
     procedure(ACall: TCommandCall) begin OpenFolder(ACall.ArgText('path')); end, 'ide', '', '',
-    '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}', Self);
+    '', Self);
   RegisterCommand('ide.openFile', function: string begin Result := 'Open file'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1922,7 +1922,7 @@ begin
       if not FileExists(Path) then
         raise Exception.CreateFmt('no file %s', [Path]);
       OpenFile(Path);
-    end, 'ide', '', '', '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}', Self);
+    end, 'ide', '', '', '', Self);
   RegisterCommand('editor.text', function: string begin Result := 'Editor text'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1933,7 +1933,7 @@ begin
         raise Exception.Create('no editor open');
       ACall.ResultDoc := JsonObjectOf(['path', Tabs.ActivePage.Hint, 'text', Editor.Text, 'modified', Editor.Modified,
         'line', Editor.TextPosition.Line + 1, 'column', Editor.TextPosition.Char]);
-    end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"}}}', Self);
+    end, 'editor', '', '', '', Self);
   RegisterCommand('editor.setText', function: string begin Result := 'Set editor text'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1946,7 +1946,7 @@ begin
       { as typing: not saved (Autorecover keeps it), Error Insight checks it after the pause }
       Editor.Modified := True;
       EditorChanged(Editor);
-    end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"]}', Self);
+    end, 'editor', '', '', '', Self);
   { the debugger through the open API (as F5 / F9 do it) }
   RegisterCommand('debug.toggleBreakpoint', function: string begin Result := 'Toggle a breakpoint'; end,
     procedure(ACall: TCommandCall)
@@ -1967,7 +1967,7 @@ begin
           Debugging.RefreshBreakpointList;
         end;
       end;
-    end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
+    end, 'debug', '', '', '', Self);
   { Tools > Options at a page (0 Form Designer .. 9 Object Inspector, the tree's order) }
   RegisterCommand('project.optionsPage', function: string begin Result := SRes(@SCmdProjectOptions); end,
     procedure(ACall: TCommandCall)
@@ -1975,10 +1975,10 @@ begin
       if FFolder <> '' then
         Settings.ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]),
           ACall.ArgInt('page', 0));
-    end, 'project', '', '', '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
+    end, 'project', '', '', '', Self);
   RegisterCommand('ide.optionsPage', function: string begin Result := SRes(@SCmdToolsOptions); end,
     procedure(ACall: TCommandCall) begin Settings.OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
-    '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
+    '', Self);
   { a stopped program's string list in the TStrings visualizer (the locals' and watches' menu item) }
   RegisterCommand('debug.visualize', function: string begin Result := SRes(@SStringsVisualizer); end,
     procedure(ACall: TCommandCall)
@@ -1987,7 +1987,7 @@ begin
       if not Debugging.DebugStrings(ACall.ArgText('expression'), Strings) then
         raise Exception.Create('not a string list, or no program stopped');
       Debugging.ShowStringsVisualizer(ACall.ArgText('expression'));
-    end, 'debug', '', '', '{"type":"object","properties":{"expression":{"type":"string"}},"required":["expression"]}', Self);
+    end, 'debug', '', '', '', Self);
   { one registration per slot (a closure in the loop would share one variable: every command the last slot) }
   for var Slot := 0 to 9 do
     RegisterBookmarkCommands(Slot);
@@ -1998,7 +1998,7 @@ begin
       if (Text = '') and not SCInputQuery(PlainCaption(SRes(@SMenuAddToDo)), SRes(@SPromptToDo), Text) then
         Exit;
       AddToDo(Text);
-    end, 'editor', '', '', '{"type":"object","properties":{"text":{"type":"string"}}}', Self);
+    end, 'editor', '', '', '', Self);
   RegisterCommand('git.blameLine', function: string begin Result := SRes(@SGitBlame); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2098,14 +2098,14 @@ begin
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['value', Debugging.DebugEvaluate(ACall.ArgText('expr', ''))]);
-    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+    end, 'debug', '', '', '', Self);
   RegisterCommand('ide.desktop', function: string begin Result := 'The docks'' layout (SC layout JSON), or set it'; end,
     procedure(ACall: TCommandCall)
     begin
       if ACall.ArgText('layout', '') <> '' then
         Desktops.ApplyDesktop(ACall.ArgText('layout', ''));
       ACall.Result := Desktops.DesktopText;
-    end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
+    end, 'ide', '', '', '', Self);
   { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
   { the configured external tools: one command each (IDE Insight and the Tools menu run them) }
   for var Number := 1 to 20 do
@@ -2192,17 +2192,17 @@ begin
       Git.GitRefresh;
       if not Git.GitCommit(ACall.ArgText('message', '')) then
         raise Exception.Create('nothing committed');
-    end, 'git', '', '', '{"type":"object","properties":{"message":{"type":"string"}},"required":["message"]}', Self);
+    end, 'git', '', '', '', Self);
   RegisterCommand('debug.setValue', function: string begin Result := 'Change a variable in the paused program'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['value', Debugging.DebugAssign(ACall.ArgText('expr', ''), ACall.ArgText('value', ''))]);
-    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"},"value":{"type":"string"}},"required":["expr","value"]}', Self);
+    end, 'debug', '', '', '', Self);
   RegisterCommand('debug.addWatch', function: string begin Result := 'Add a watch'; end,
     procedure(ACall: TCommandCall)
     begin
       Debugging.AddWatch(ACall.ArgText('expr', ''));
-    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+    end, 'debug', '', '', '', Self);
   RegisterCommand('debug.state', function: string begin Result := 'Debugger state'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2270,7 +2270,7 @@ begin
           Exit;
         end;
       raise Exception.CreateFmt('no row %s in the project tree', [Wanted]);
-    end, 'view', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
+    end, 'view', '', '', '', Self);
   RegisterCommand('inspector.valueRect', function: string begin Result := 'Inspector value cell'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2289,7 +2289,7 @@ begin
           Exit;
         end;
       raise Exception.CreateFmt('no property %s in the inspector', [Wanted]);
-    end, 'designer', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.select', function: string begin Result := 'Select a component'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2300,7 +2300,7 @@ begin
       if not (Component is UI.Controls.TControl) then
         raise Exception.CreateFmt('no control %s', [ACall.ArgText('name')]);
       Design.Designer.Select(UI.Controls.TControl(Component));
-    end, 'designer', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2316,7 +2316,7 @@ begin
       else
         { a non-visual one: its tile there }
         ACall.Result := Design.Designer.AddComponent(TComponentClass(ComponentClass), ACall.ArgInt('x', 16), ACall.ArgInt('y', 16)).Name;
-    end, 'designer', '', '', '{"type":"object","properties":{"class":{"type":"string"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["class"]}', Self);
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.setProperty', function: string begin Result := 'Set a property'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2331,7 +2331,7 @@ begin
       { text in, the property's own type out (TypInfo: numbers, enumerations, sets, text) }
       SetPropValue(Target, ACall.ArgText('property'), ACall.ArgText('value'));
       Design.Designer.Modified;
-    end, 'designer', '', '', '{"type":"object","properties":{"component":{"type":"string"},"property":{"type":"string"},"value":{"type":"string"}},"required":["property","value"]}', Self);
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.formText', function: string begin Result := 'Form file text'; end,
     procedure(ACall: TCommandCall)
     begin

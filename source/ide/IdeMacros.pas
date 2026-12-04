@@ -244,8 +244,6 @@ begin
 end;
 
 procedure TIdeMacros.RegisterCommands;
-const
-  NameSchema = '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}';
 begin
   var Shell := Self.Shell;
   RegisterCommand('macros.list', function: string begin Result := 'Macros'; end,
@@ -254,41 +252,41 @@ begin
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Save(ACall.ArgText('name'))]);
-    end, 'edit', '', '', NameSchema, Shell);
+    end, 'edit', '', '', '', Shell);
   RegisterCommand('macros.play', function: string begin Result := 'Play a macro'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Play(ACall.ArgText('name'), ACall.ArgInt('count', 1))]);
     end, 'edit', '', '',
-    '{"type":"object","properties":{"name":{"type":"string"},"count":{"type":"integer"}},"required":["name"]}', Shell);
+    '', Shell);
   RegisterCommand('macros.delete', function: string begin Result := 'Delete a macro'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Delete(ACall.ArgText('name'))]);
-    end, 'edit', '', '', NameSchema, Shell);
+    end, 'edit', '', '', '', Shell);
   RegisterCommand('macros.rename', function: string begin Result := 'Rename a macro'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Rename(ACall.ArgText('name'), ACall.ArgText('newName'))]);
     end, 'edit', '', '',
-    '{"type":"object","properties":{"name":{"type":"string"},"newName":{"type":"string"}},"required":["name","newName"]}', Shell);
+    '', Shell);
   RegisterCommand('macros.move', function: string begin Result := 'Move a macro up or down'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Move(ACall.ArgText('name'), ACall.ArgInt('by', 1))]);
     end, 'edit', '', '',
-    '{"type":"object","properties":{"name":{"type":"string"},"by":{"type":"integer"}},"required":["name","by"]}', Shell);
+    '', Shell);
   RegisterCommand('macros.import', function: string begin Result := 'Import a macro file'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['name', Import(ACall.ArgText('path'))]);
-    end, 'edit', '', '', '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}', Shell);
+    end, 'edit', '', '', '', Shell);
   RegisterCommand('macros.export', function: string begin Result := 'Export a macro file'; end,
     procedure(ACall: TCommandCall)
     begin
       ACall.ResultDoc := JsonObjectOf(['ok', Export(ACall.ArgText('name'), ACall.ArgText('path'))]);
     end, 'edit', '', '',
-    '{"type":"object","properties":{"name":{"type":"string"},"path":{"type":"string"}},"required":["name","path"]}', Shell);
+    '', Shell);
 end;
 
 procedure TIdeMacros.ListDblClick(ASender: TObject; AIndex: Integer);

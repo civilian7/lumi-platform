@@ -1,0 +1,90 @@
+{
+  "service": "ide",
+  "methods": {
+    "ide.desktop": {
+      "description": "The docks' layout (SC layout JSON), or set it",
+      "args": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ide.insight": {
+      "description": "IDE Insight"
+    },
+    "ide.openFile": {
+      "description": "Open file",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "ide.openFolder": {
+      "description": "Open folder",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "ide.optionsPage": {
+      "description": "Options",
+      "args": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page"
+        ]
+      }
+    },
+    "ide.state": {
+      "description": "IDE state"
+    }
+  },
+  "events": {
+    "job.started": {
+      "data": [
+        "job",
+        "kind",
+        "title"
+      ]
+    },
+    "job.progress": {
+      "data": [
+        "job",
+        "done",
+        "total",
+        "text"
+      ]
+    },
+    "job.finished": {
+      "data": [
+        "job",
+        "kind",
+        "ok",
+        "cancelled",
+        "result"
+      ]
+    }
+  }
+}

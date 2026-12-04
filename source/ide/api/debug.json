@@ -1,0 +1,97 @@
+{
+  "service": "debug",
+  "methods": {
+    "debug.addWatch": {
+      "description": "Add a watch",
+      "args": {
+        "type": "object",
+        "properties": {
+          "expr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expr"
+        ]
+      }
+    },
+    "debug.evaluate": {
+      "description": "Evaluate an expression in the paused program",
+      "args": {
+        "type": "object",
+        "properties": {
+          "expr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expr"
+        ]
+      }
+    },
+    "debug.setValue": {
+      "description": "Change a variable in the paused program",
+      "args": {
+        "type": "object",
+        "properties": {
+          "expr": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expr",
+          "value"
+        ]
+      }
+    },
+    "debug.state": {
+      "description": "Debugger state"
+    },
+    "debug.toggleBreakpoint": {
+      "description": "Toggle a breakpoint",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "condition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "line"
+        ]
+      }
+    },
+    "debug.visualize": {
+      "description": "TStrings Visualizer",
+      "args": {
+        "type": "object",
+        "properties": {
+          "expression": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expression"
+        ]
+      }
+    }
+  },
+  "events": {
+    "debug.paused": {
+      "data": []
+    },
+    "debug.ended": {
+      "data": []
+    }
+  }
+}

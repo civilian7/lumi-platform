@@ -32,6 +32,12 @@ $dirs = foreach ($r in $roots) {
   # with the SC profile's
   Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(fpc|win32)(\\|$)' } | ForEach-Object FullName
 }
+# the IDE's open API from its one source (source\ide\api\*.json): IdeApiDefs.pas and api\README.md written again,
+# the menu commands without a method warned (LUMI3001)
+if ($Studio) {
+  & python -I (Join-Path $Root 'source\ide\tools\gen-tools-api.py')
+  if ($LASTEXITCODE -ne 0) { throw 'gen-tools-api failed' }
+}
 # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null

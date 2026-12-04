@@ -1,0 +1,271 @@
+{
+  "service": "view",
+  "methods": {
+    "messages.list": {
+      "description": "Messages"
+    },
+    "minimap.preview.state": {
+      "description": "The minimap preview's state"
+    },
+    "project.nodeRect": {
+      "description": "Project tree row",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "view.assistant": {
+      "description": "AI Assistant"
+    },
+    "view.bookmarks": {
+      "description": "Bookmarks"
+    },
+    "view.classExplorer": {
+      "description": "Class Explorer"
+    },
+    "view.codeLens": {
+      "description": "Code Lens"
+    },
+    "view.codeMetrics": {
+      "description": "Code Metrics"
+    },
+    "view.componentList": {
+      "description": "Component List"
+    },
+    "view.dataExplorer": {
+      "description": "Data Explorer"
+    },
+    "view.debug.breakpoints": {
+      "description": "Breakpoints"
+    },
+    "view.debug.callStack": {
+      "description": "Call Stack"
+    },
+    "view.debug.cpu": {
+      "description": "CPU Windows"
+    },
+    "view.debug.eventLog": {
+      "description": "Event Log"
+    },
+    "view.debug.localVariables": {
+      "description": "Local Variables"
+    },
+    "view.debug.memoryLeaks": {
+      "description": "Memory Leaks"
+    },
+    "view.debug.modules": {
+      "description": "Modules"
+    },
+    "view.debug.threads": {
+      "description": "Threads"
+    },
+    "view.debug.watches": {
+      "description": "Watches"
+    },
+    "view.desktops.debug": {
+      "description": "Debug Layout"
+    },
+    "view.desktops.default": {
+      "description": "Default Layout"
+    },
+    "view.desktops.delete": {
+      "description": "Delete Desktop"
+    },
+    "view.desktops.item.1": {
+      "description": ""
+    },
+    "view.desktops.item.10": {
+      "description": ""
+    },
+    "view.desktops.item.11": {
+      "description": ""
+    },
+    "view.desktops.item.12": {
+      "description": ""
+    },
+    "view.desktops.item.13": {
+      "description": ""
+    },
+    "view.desktops.item.14": {
+      "description": ""
+    },
+    "view.desktops.item.15": {
+      "description": ""
+    },
+    "view.desktops.item.16": {
+      "description": ""
+    },
+    "view.desktops.item.17": {
+      "description": ""
+    },
+    "view.desktops.item.18": {
+      "description": ""
+    },
+    "view.desktops.item.19": {
+      "description": ""
+    },
+    "view.desktops.item.2": {
+      "description": ""
+    },
+    "view.desktops.item.20": {
+      "description": ""
+    },
+    "view.desktops.item.3": {
+      "description": ""
+    },
+    "view.desktops.item.4": {
+      "description": ""
+    },
+    "view.desktops.item.5": {
+      "description": ""
+    },
+    "view.desktops.item.6": {
+      "description": ""
+    },
+    "view.desktops.item.7": {
+      "description": ""
+    },
+    "view.desktops.item.8": {
+      "description": ""
+    },
+    "view.desktops.item.9": {
+      "description": ""
+    },
+    "view.desktops.save": {
+      "description": "Save Desktop"
+    },
+    "view.desktops.setDebug": {
+      "description": "Set Debug Desktop"
+    },
+    "view.desktops.startup": {
+      "description": "Set Startup Desktop"
+    },
+    "view.fileExplorer": {
+      "description": "File Explorer"
+    },
+    "view.findResults": {
+      "description": "Find Results"
+    },
+    "view.forms": {
+      "description": "Forms"
+    },
+    "view.gitHistory": {
+      "description": "Git History"
+    },
+    "view.macroLibrary": {
+      "description": "Macro Library"
+    },
+    "view.messageInfo": {
+      "description": "Additional Message Info"
+    },
+    "view.messages": {
+      "description": "Messages"
+    },
+    "view.minimap": {
+      "description": "Minimap"
+    },
+    "view.minimapLarge": {
+      "description": "Large Minimap"
+    },
+    "view.modelView": {
+      "description": "Model View"
+    },
+    "view.modelView.collapseAll": {
+      "description": "Collapse All"
+    },
+    "view.modelView.expandAll": {
+      "description": "Expand All"
+    },
+    "view.newEditWindow": {
+      "description": "New Edit Window"
+    },
+    "view.objectInspector": {
+      "description": "Object Inspector"
+    },
+    "view.parameterNames": {
+      "description": "Parameter Name Hints"
+    },
+    "view.projects": {
+      "description": "Projects"
+    },
+    "view.stickyScroll": {
+      "description": "Sticky Scroll"
+    },
+    "view.structure": {
+      "description": "Structure"
+    },
+    "view.terminal": {
+      "description": "Terminal"
+    },
+    "view.testExplorer": {
+      "description": "Test Explorer"
+    },
+    "view.toDoList": {
+      "description": "To-Do List"
+    },
+    "view.toggleFormUnit": {
+      "description": "Toggle Form/Unit"
+    },
+    "view.toolbars.captions": {
+      "description": "Show Captions"
+    },
+    "view.toolbars.customize": {
+      "description": "Customize"
+    },
+    "view.toolbars.debug": {
+      "description": "Debug"
+    },
+    "view.toolbars.desktop": {
+      "description": "Desktop"
+    },
+    "view.toolbars.standard": {
+      "description": "Standard"
+    },
+    "view.toolbars.view": {
+      "description": "View"
+    },
+    "view.toolPalette": {
+      "description": "Tool Palette"
+    },
+    "view.unitDependencies": {
+      "description": "Unit Dependencies"
+    },
+    "view.units": {
+      "description": "Units"
+    },
+    "view.welcomePage": {
+      "description": "Welcome Page"
+    },
+    "view.wordWrap": {
+      "description": "Word Wrap"
+    },
+    "view.zenMode": {
+      "description": "Zen Mode"
+    },
+    "view.zoomFit": {
+      "description": "Zoom to Fit"
+    },
+    "view.zoomIn": {
+      "description": "Zoom In"
+    },
+    "view.zoomOut": {
+      "description": "Zoom Out"
+    },
+    "view.zoomReset": {
+      "description": "Reset Zoom"
+    },
+    "welcome.customize": {
+      "description": "Customize Welcome Page"
+    },
+    "welcome.reload": {
+      "description": "Reload Welcome Page"
+    }
+  }
+}

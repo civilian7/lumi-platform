@@ -1,0 +1,119 @@
+{
+  "service": "designer",
+  "methods": {
+    "designer.add": {
+      "description": "Add a component",
+      "args": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class"
+        ]
+      }
+    },
+    "designer.align.bottoms": {
+      "description": "Align bottom edges"
+    },
+    "designer.align.centerAcross": {
+      "description": "Center horizontally in window"
+    },
+    "designer.align.centerDown": {
+      "description": "Center vertically in window"
+    },
+    "designer.align.centers": {
+      "description": "Align horizontal centers"
+    },
+    "designer.align.lefts": {
+      "description": "Align left edges"
+    },
+    "designer.align.middles": {
+      "description": "Align vertical centers"
+    },
+    "designer.align.rights": {
+      "description": "Align right edges"
+    },
+    "designer.align.spaceAcross": {
+      "description": "Space equally horizontally"
+    },
+    "designer.align.spaceDown": {
+      "description": "Space equally vertically"
+    },
+    "designer.align.tops": {
+      "description": "Align top edges"
+    },
+    "designer.formText": {
+      "description": "Form file text"
+    },
+    "designer.hideNonVisual": {
+      "description": "Hide Non-Visual Components"
+    },
+    "designer.revertToInherited": {
+      "description": "Revert to Inherited"
+    },
+    "designer.select": {
+      "description": "Select a component",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "designer.setProperty": {
+      "description": "Set a property",
+      "args": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "property",
+          "value"
+        ]
+      }
+    },
+    "designer.state": {
+      "description": "Designer state"
+    },
+    "designer.viewAsText": {
+      "description": "View as Text"
+    },
+    "inspector.valueRect": {
+      "description": "Inspector value cell",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "service": "window",
+  "methods": {
+    "window.list": {
+      "description": "Window List"
+    },
+    "window.next": {
+      "description": "Next Window"
+    },
+    "window.nextTab": {
+      "description": "Next Tab"
+    },
+    "window.previousTab": {
+      "description": "Previous Tab"
+    }
+  }
+}

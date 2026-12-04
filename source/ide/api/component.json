@@ -1,0 +1,23 @@
+{
+  "service": "component",
+  "methods": {
+    "component.createTemplate": {
+      "description": "Create Component Template"
+    },
+    "component.import": {
+      "description": "Import Component"
+    },
+    "component.install": {
+      "description": "Install Component"
+    },
+    "component.installPackages": {
+      "description": "Install Packages"
+    },
+    "component.new": {
+      "description": "New Component"
+    },
+    "component.packageEditor": {
+      "description": "Package Editor"
+    }
+  }
+}

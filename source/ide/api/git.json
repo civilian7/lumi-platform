@@ -1,0 +1,25 @@
+{
+  "service": "git",
+  "methods": {
+    "git.blameLine": {
+      "description": "Line History (blame)"
+    },
+    "git.commit": {
+      "description": "Commit the checked changed files",
+      "args": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    },
+    "git.status": {
+      "description": "The project's git branch and changed files"
+    }
+  }
+}

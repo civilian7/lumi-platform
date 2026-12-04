@@ -1,0 +1,212 @@
+{
+  "service": "editor",
+  "methods": {
+    "editor.addToDo": {
+      "description": "Add To-Do Item",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "editor.back": {
+      "description": "Back"
+    },
+    "editor.bookmark.goto.0": {
+      "description": "Bookmark 0"
+    },
+    "editor.bookmark.goto.1": {
+      "description": "Bookmark 1"
+    },
+    "editor.bookmark.goto.2": {
+      "description": "Bookmark 2"
+    },
+    "editor.bookmark.goto.3": {
+      "description": "Bookmark 3"
+    },
+    "editor.bookmark.goto.4": {
+      "description": "Bookmark 4"
+    },
+    "editor.bookmark.goto.5": {
+      "description": "Bookmark 5"
+    },
+    "editor.bookmark.goto.6": {
+      "description": "Bookmark 6"
+    },
+    "editor.bookmark.goto.7": {
+      "description": "Bookmark 7"
+    },
+    "editor.bookmark.goto.8": {
+      "description": "Bookmark 8"
+    },
+    "editor.bookmark.goto.9": {
+      "description": "Bookmark 9"
+    },
+    "editor.bookmark.toggle.0": {
+      "description": "Bookmark 0"
+    },
+    "editor.bookmark.toggle.1": {
+      "description": "Bookmark 1"
+    },
+    "editor.bookmark.toggle.2": {
+      "description": "Bookmark 2"
+    },
+    "editor.bookmark.toggle.3": {
+      "description": "Bookmark 3"
+    },
+    "editor.bookmark.toggle.4": {
+      "description": "Bookmark 4"
+    },
+    "editor.bookmark.toggle.5": {
+      "description": "Bookmark 5"
+    },
+    "editor.bookmark.toggle.6": {
+      "description": "Bookmark 6"
+    },
+    "editor.bookmark.toggle.7": {
+      "description": "Bookmark 7"
+    },
+    "editor.bookmark.toggle.8": {
+      "description": "Bookmark 8"
+    },
+    "editor.bookmark.toggle.9": {
+      "description": "Bookmark 9"
+    },
+    "editor.codeTemplate": {
+      "description": "Code Templates"
+    },
+    "editor.completeClass": {
+      "description": "Complete Class"
+    },
+    "editor.encoding.ansi": {
+      "description": "ANSI"
+    },
+    "editor.encoding.utf16be": {
+      "description": "UTF-16 BE"
+    },
+    "editor.encoding.utf16le": {
+      "description": "UTF-16 LE"
+    },
+    "editor.encoding.utf8": {
+      "description": "UTF-8"
+    },
+    "editor.encoding.utf8bom": {
+      "description": "UTF-8 BOM"
+    },
+    "editor.findDeclaration": {
+      "description": "Find Declaration"
+    },
+    "editor.findSymbol": {
+      "description": "Find Symbol"
+    },
+    "editor.foldAll": {
+      "description": "Fold All"
+    },
+    "editor.foldCurrent": {
+      "description": "Fold Current Block"
+    },
+    "editor.foldMethods": {
+      "description": "Fold Methods"
+    },
+    "editor.foldNested": {
+      "description": "Fold Nested Routines"
+    },
+    "editor.foldRegions": {
+      "description": "Fold Regions"
+    },
+    "editor.foldTypes": {
+      "description": "Fold Types"
+    },
+    "editor.foldUnit": {
+      "description": "Fold Unit"
+    },
+    "editor.forward": {
+      "description": "Forward"
+    },
+    "editor.joinLines": {
+      "description": "Join Lines"
+    },
+    "editor.lineEnding.crlf": {
+      "description": "CRLF"
+    },
+    "editor.lineEnding.lf": {
+      "description": "LF"
+    },
+    "editor.openFileAtCursor": {
+      "description": "Open File at Cursor"
+    },
+    "editor.parameterHint": {
+      "description": "Parameter Hint"
+    },
+    "editor.peekDefinition": {
+      "description": "Peek Definition"
+    },
+    "editor.reopen.ansi": {
+      "description": "ANSI"
+    },
+    "editor.reopen.utf16be": {
+      "description": "UTF-16 BE"
+    },
+    "editor.reopen.utf16le": {
+      "description": "UTF-16 LE"
+    },
+    "editor.reopen.utf8": {
+      "description": "UTF-8"
+    },
+    "editor.reopen.utf8bom": {
+      "description": "UTF-8 BOM"
+    },
+    "editor.setText": {
+      "description": "Set editor text",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    "editor.sortLines": {
+      "description": "Sort Lines"
+    },
+    "editor.text": {
+      "description": "Editor text",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "editor.toggleCase": {
+      "description": "Toggle Case"
+    },
+    "editor.toggleDeclaration": {
+      "description": "Toggle Declaration and Implementation"
+    },
+    "editor.toggleDeclarationDown": {
+      "description": "Toggle Declaration and Implementation"
+    },
+    "editor.toggleFold": {
+      "description": "Toggle Fold"
+    },
+    "editor.unfoldAll": {
+      "description": "Unfold All"
+    },
+    "editor.unfoldCurrent": {
+      "description": "Unfold Current Block"
+    }
+  }
+}

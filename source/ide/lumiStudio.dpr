@@ -22,7 +22,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeSplash, IdeStrings, IdeMenus, IdeShell, IdeSelfTest;
+  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeSplash, IdeStrings, IdeApiDefs, IdeMenus, IdeShell, IdeSelfTest;
 {$ENDREGION}
 
 var

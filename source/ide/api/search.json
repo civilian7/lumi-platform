@@ -1,0 +1,56 @@
+{
+  "service": "search",
+  "methods": {
+    "search.again": {
+      "description": "Search Again"
+    },
+    "search.browseSymbol": {
+      "description": "Browse Symbol"
+    },
+    "search.callHierarchy": {
+      "description": "Call Hierarchy"
+    },
+    "search.find": {
+      "description": "Find"
+    },
+    "search.findClass": {
+      "description": "Find Class"
+    },
+    "search.findError": {
+      "description": "Find Error"
+    },
+    "search.findInFiles": {
+      "description": "Find in Files"
+    },
+    "search.findLocalReferences": {
+      "description": "Find Local References"
+    },
+    "search.findOriginalSymbol": {
+      "description": "Find Original Symbol"
+    },
+    "search.findReferences": {
+      "description": "Find References"
+    },
+    "search.findSymbol": {
+      "description": "Find Symbol"
+    },
+    "search.goToDefinition": {
+      "description": "Go to Definition"
+    },
+    "search.goToImplementation": {
+      "description": "Go to Implementation"
+    },
+    "search.goToLine": {
+      "description": "Go to Line Number"
+    },
+    "search.incremental": {
+      "description": "Incremental Search"
+    },
+    "search.replace": {
+      "description": "Replace"
+    },
+    "search.typeHierarchy": {
+      "description": "Type Hierarchy"
+    }
+  }
+}

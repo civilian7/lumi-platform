@@ -1,0 +1,80 @@
+{
+  "service": "refactor",
+  "methods": {
+    "refactor.changeParams": {
+      "description": "Change Params"
+    },
+    "refactor.cleanUses": {
+      "description": "Clean Uses"
+    },
+    "refactor.completeCase": {
+      "description": "Complete Case"
+    },
+    "refactor.constParameters": {
+      "description": "Const Parameters"
+    },
+    "refactor.convertToFormat": {
+      "description": "Convert to Format"
+    },
+    "refactor.declareField": {
+      "description": "Declare Field"
+    },
+    "refactor.declareVariable": {
+      "description": "Declare Variable"
+    },
+    "refactor.encapsulateField": {
+      "description": "Encapsulate Field"
+    },
+    "refactor.extractConstant": {
+      "description": "Extract Constant"
+    },
+    "refactor.extractInterface": {
+      "description": "Extract Interface"
+    },
+    "refactor.extractMethod": {
+      "description": "Extract Method"
+    },
+    "refactor.extractResourceString": {
+      "description": "Extract Resource String"
+    },
+    "refactor.extractSuperclass": {
+      "description": "Extract Superclass"
+    },
+    "refactor.findUnit": {
+      "description": "Find Unit"
+    },
+    "refactor.inlineVariable": {
+      "description": "Inline Variable"
+    },
+    "refactor.introduceField": {
+      "description": "Introduce Field"
+    },
+    "refactor.introduceVariable": {
+      "description": "Introduce Variable"
+    },
+    "refactor.move": {
+      "description": "Move"
+    },
+    "refactor.pullMembersUp": {
+      "description": "Pull Members Up"
+    },
+    "refactor.pushMembersDown": {
+      "description": "Push Members Down"
+    },
+    "refactor.removeWith": {
+      "description": "Remove With"
+    },
+    "refactor.rename": {
+      "description": "Rename"
+    },
+    "refactor.renameUnit": {
+      "description": "Rename Unit"
+    },
+    "refactor.safeDelete": {
+      "description": "Safe Delete"
+    },
+    "refactor.syncEdit": {
+      "description": "Sync Edit"
+    }
+  }
+}

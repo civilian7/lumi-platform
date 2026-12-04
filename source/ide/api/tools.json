@@ -1,0 +1,104 @@
+{
+  "service": "tools",
+  "methods": {
+    "tools.configureTools": {
+      "description": "Configure Tools"
+    },
+    "tools.debuggerOptions": {
+      "description": "Debugger Options"
+    },
+    "tools.editorOptions": {
+      "description": "Editor Options"
+    },
+    "tools.external.1": {
+      "description": ""
+    },
+    "tools.external.10": {
+      "description": ""
+    },
+    "tools.external.11": {
+      "description": ""
+    },
+    "tools.external.12": {
+      "description": ""
+    },
+    "tools.external.13": {
+      "description": ""
+    },
+    "tools.external.14": {
+      "description": ""
+    },
+    "tools.external.15": {
+      "description": ""
+    },
+    "tools.external.16": {
+      "description": ""
+    },
+    "tools.external.17": {
+      "description": ""
+    },
+    "tools.external.18": {
+      "description": ""
+    },
+    "tools.external.19": {
+      "description": ""
+    },
+    "tools.external.2": {
+      "description": ""
+    },
+    "tools.external.20": {
+      "description": ""
+    },
+    "tools.external.3": {
+      "description": ""
+    },
+    "tools.external.4": {
+      "description": ""
+    },
+    "tools.external.5": {
+      "description": ""
+    },
+    "tools.external.6": {
+      "description": ""
+    },
+    "tools.external.7": {
+      "description": ""
+    },
+    "tools.external.8": {
+      "description": ""
+    },
+    "tools.external.9": {
+      "description": ""
+    },
+    "tools.formatterOptions": {
+      "description": "Formatter Options"
+    },
+    "tools.importDelphiSettings": {
+      "description": "Import Delphi Settings"
+    },
+    "tools.keymap.default": {
+      "description": "Default (Delphi)"
+    },
+    "tools.keymap.visualStudio": {
+      "description": "Visual Studio"
+    },
+    "tools.language.english": {
+      "description": "English"
+    },
+    "tools.language.korean": {
+      "description": "Korean"
+    },
+    "tools.options": {
+      "description": "Options"
+    },
+    "tools.packageManager": {
+      "description": "Package Manager"
+    },
+    "tools.repository": {
+      "description": "Repository"
+    },
+    "tools.templateLibraries": {
+      "description": "Template Libraries"
+    }
+  }
+}

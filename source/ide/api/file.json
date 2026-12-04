@@ -1,0 +1,162 @@
+{
+  "service": "file",
+  "methods": {
+    "file.close": {
+      "description": "Close"
+    },
+    "file.closeAll": {
+      "description": "Close All"
+    },
+    "file.exit": {
+      "description": "Exit"
+    },
+    "file.new.consoleApp": {
+      "description": "Console Application - Delphi"
+    },
+    "file.new.customize": {
+      "description": "Customize"
+    },
+    "file.new.dataModule": {
+      "description": "Data Module - Delphi"
+    },
+    "file.new.form": {
+      "description": "Form - Delphi"
+    },
+    "file.new.frame": {
+      "description": "Frame - Delphi"
+    },
+    "file.new.item.1": {
+      "description": ""
+    },
+    "file.new.item.10": {
+      "description": ""
+    },
+    "file.new.item.11": {
+      "description": ""
+    },
+    "file.new.item.12": {
+      "description": ""
+    },
+    "file.new.item.13": {
+      "description": ""
+    },
+    "file.new.item.14": {
+      "description": ""
+    },
+    "file.new.item.15": {
+      "description": ""
+    },
+    "file.new.item.16": {
+      "description": ""
+    },
+    "file.new.item.17": {
+      "description": ""
+    },
+    "file.new.item.18": {
+      "description": ""
+    },
+    "file.new.item.19": {
+      "description": ""
+    },
+    "file.new.item.2": {
+      "description": ""
+    },
+    "file.new.item.20": {
+      "description": ""
+    },
+    "file.new.item.3": {
+      "description": ""
+    },
+    "file.new.item.4": {
+      "description": ""
+    },
+    "file.new.item.5": {
+      "description": ""
+    },
+    "file.new.item.6": {
+      "description": ""
+    },
+    "file.new.item.7": {
+      "description": ""
+    },
+    "file.new.item.8": {
+      "description": ""
+    },
+    "file.new.item.9": {
+      "description": ""
+    },
+    "file.new.other": {
+      "description": "Other"
+    },
+    "file.new.package": {
+      "description": "Package - Delphi"
+    },
+    "file.new.testCase": {
+      "description": "Test Case"
+    },
+    "file.new.testProject": {
+      "description": "Test Project"
+    },
+    "file.new.unit": {
+      "description": "Unit - Delphi"
+    },
+    "file.new.vclApp": {
+      "description": "Windows VCL Application - Delphi"
+    },
+    "file.open": {
+      "description": "Open"
+    },
+    "file.openFavorite.properties": {
+      "description": "Properties"
+    },
+    "file.openFromVersionControl": {
+      "description": "Open From Version Control"
+    },
+    "file.openProject": {
+      "description": "Open Project"
+    },
+    "file.print": {
+      "description": "Print"
+    },
+    "file.reopen.empty": {
+      "description": "(empty)"
+    },
+    "file.save": {
+      "description": "Save"
+    },
+    "file.saveAll": {
+      "description": "Save All"
+    },
+    "file.saveAs": {
+      "description": "Save As"
+    },
+    "file.saveProjectAs": {
+      "description": "Save Project As"
+    },
+    "file.useUnit": {
+      "description": "Use Unit"
+    }
+  },
+  "events": {
+    "module.opened": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.activated": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.saved": {
+      "data": [
+        "path"
+      ]
+    },
+    "module.closed": {
+      "data": [
+        "path"
+      ]
+    }
+  }
+}

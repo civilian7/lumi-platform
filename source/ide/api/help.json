@@ -1,0 +1,23 @@
+{
+  "service": "help",
+  "methods": {
+    "help.about": {
+      "description": "About"
+    },
+    "help.bugReport": {
+      "description": "Create Bug Report"
+    },
+    "help.checkUpdates": {
+      "description": "Check for Updates"
+    },
+    "help.contents": {
+      "description": "RAD Studio Help"
+    },
+    "help.gettingStarted": {
+      "description": "Getting Started"
+    },
+    "help.whatsNew": {
+      "description": "What's New"
+    }
+  }
+}

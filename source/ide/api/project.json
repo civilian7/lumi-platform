@@ -1,0 +1,205 @@
+{
+  "service": "project",
+  "methods": {
+    "ide.build": {
+      "description": "Build and report",
+      "args": {
+        "type": "object",
+        "properties": {
+          "wait": {
+            "type": "boolean",
+            "description": "false: return {\"job\": n} at once and build as a job (ide/job/wait, ide/job/cancel)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "array"
+          },
+          "job": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "package.add": {
+      "description": "Add a unit or a required package",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "contains",
+              "requires"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "contains: the unit's file; requires: the package's name"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "package.info": {
+      "description": "A package's contains and requires",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "package.remove": {
+      "description": "Remove a unit or a required package",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "contains",
+              "requires"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "project.add": {
+      "description": "Add to Project"
+    },
+    "project.addNewProject": {
+      "description": "Add New Project"
+    },
+    "project.addToRepository": {
+      "description": "Add to Repository"
+    },
+    "project.build": {
+      "description": "Build"
+    },
+    "project.buildAll": {
+      "description": "Build All Projects"
+    },
+    "project.clean": {
+      "description": "Clean"
+    },
+    "project.clearUnitCache": {
+      "description": "Clear Unit Cache"
+    },
+    "project.compile": {
+      "description": "Compile"
+    },
+    "project.compileAll": {
+      "description": "Compile All Projects"
+    },
+    "project.configuration.debug": {
+      "description": "Debug"
+    },
+    "project.configuration.release": {
+      "description": "Release"
+    },
+    "project.defaultOptions": {
+      "description": "Default Options"
+    },
+    "project.dependencies": {
+      "description": "Dependencies"
+    },
+    "project.deployment": {
+      "description": "Deployment"
+    },
+    "project.formatSources": {
+      "description": "Format Project Sources"
+    },
+    "project.group.activate": {
+      "description": "Activate"
+    },
+    "project.group.add": {
+      "description": "Add Existing Project"
+    },
+    "project.group.open": {
+      "description": "Open Project Group"
+    },
+    "project.information": {
+      "description": "Information"
+    },
+    "project.languages.add": {
+      "description": "Add"
+    },
+    "project.languages.remove": {
+      "description": "Remove"
+    },
+    "project.languages.update": {
+      "description": "Update Language Files"
+    },
+    "project.options": {
+      "description": "Options"
+    },
+    "project.optionsPage": {
+      "description": "Options",
+      "args": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page"
+        ]
+      }
+    },
+    "project.remove": {
+      "description": "Remove from Project"
+    },
+    "project.resources": {
+      "description": "Resources and Images"
+    },
+    "project.syntaxCheck": {
+      "description": "Syntax Check"
+    },
+    "project.viewSource": {
+      "description": "View Source"
+    }
+  },
+  "events": {
+    "project.opened": {
+      "data": [
+        "path"
+      ]
+    },
+    "build.starting": {
+      "data": [
+        "project",
+        "command"
+      ]
+    },
+    "build.finished": {
+      "data": [
+        "project",
+        "ok",
+        "diagnostics",
+        "output"
+      ]
+    }
+  }
+}

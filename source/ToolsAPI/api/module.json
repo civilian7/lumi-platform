@@ -1,0 +1,164 @@
+{
+  "doc": {
+    "en": "Files and the projects they belong to, as the File menu has them.",
+    "ko": "파일과 그 파일이 속한 프로젝트(파일 메뉴의 일)."
+  },
+  "services": [
+    {
+      "name": "Module",
+      "stage": 1,
+      "doc": {
+        "en": "The files open in the IDE: new, open, save, close. A file argument left empty is the one in front.",
+        "ko": "IDE 에 열린 파일: 새로 만들기, 열기, 저장, 닫기. file 인자를 비우면 앞에 있는 파일이다."
+      },
+      "methods": [
+        {
+          "name": "NewItem",
+          "command": "file.new.item",
+          "doc": {
+            "en": "A new item from the gallery by its id (unit, form, frame, dataModule, vclApp, consoleApp, package ...): the files made.",
+            "ko": "갤러리 항목을 id(unit, form, frame, dataModule, vclApp, consoleApp, package …)로 새로 만든다. 만든 파일들을 돌려준다."
+          },
+          "args": [{"name": "item", "type": "string"}, {"name": "folder", "type": "string", "optional": true}],
+          "result": {"type": "json"}
+        },
+        {
+          "name": "NewVclApp", "command": "file.new.vclApp",
+          "doc": {"en": "A new VCL forms application.", "ko": "새 VCL 폼 애플리케이션."}
+        },
+        {
+          "name": "NewConsoleApp", "command": "file.new.consoleApp",
+          "doc": {"en": "A new console application.", "ko": "새 콘솔 애플리케이션."}
+        },
+        {
+          "name": "NewPackage", "command": "file.new.package",
+          "doc": {"en": "A new package.", "ko": "새 패키지."}
+        },
+        {
+          "name": "NewUnit", "command": "file.new.unit",
+          "doc": {"en": "A new unit in the project.", "ko": "프로젝트에 새 유닛."}
+        },
+        {
+          "name": "NewForm", "command": "file.new.form",
+          "doc": {"en": "A new form in the project.", "ko": "프로젝트에 새 폼."}
+        },
+        {
+          "name": "NewFrame", "command": "file.new.frame",
+          "doc": {"en": "A new frame in the project.", "ko": "프로젝트에 새 프레임."}
+        },
+        {
+          "name": "NewDataModule", "command": "file.new.dataModule",
+          "doc": {"en": "A new data module in the project.", "ko": "프로젝트에 새 데이터 모듈."}
+        },
+        {
+          "name": "NewOther", "command": "file.new.other",
+          "doc": {"en": "The New Items gallery.", "ko": "새 항목 갤러리를 연다."}
+        },
+        {
+          "name": "CustomizeNew", "command": "file.new.customize",
+          "doc": {"en": "Which items the File > New menu shows.", "ko": "파일 > 새로 만들기 메뉴에 보일 항목을 고른다."}
+        },
+        {
+          "name": "Open",
+          "command": "file.open",
+          "doc": {"en": "A file opened (none given: the Open dialog).", "ko": "파일을 연다(주지 않으면 열기 대화 상자)."},
+          "args": [{"name": "file", "type": "string", "optional": true}, {"name": "line", "type": "integer", "optional": true}]
+        },
+        {
+          "name": "OpenProject",
+          "command": "file.openProject",
+          "doc": {"en": "A project or project group opened (none given: the dialog).", "ko": "프로젝트나 프로젝트 그룹을 연다(주지 않으면 대화 상자)."},
+          "args": [{"name": "file", "type": "string", "optional": true}]
+        },
+        {
+          "name": "OpenFolder",
+          "command": "ide.openFolder",
+          "doc": {"en": "A folder opened as the project.", "ko": "폴더를 프로젝트로 연다."},
+          "args": [{"name": "folder", "type": "string"}]
+        },
+        {
+          "name": "OpenFromVersionControl",
+          "command": "file.openFromVersionControl",
+          "doc": {"en": "A repository cloned into a folder and opened.", "ko": "저장소를 폴더로 복제하고 연다."},
+          "args": [{"name": "url", "type": "string", "optional": true}, {"name": "folder", "type": "string", "optional": true}],
+          "job": true
+        },
+        {
+          "name": "Recent",
+          "command": "file.reopen.list",
+          "doc": {"en": "The files and projects opened lately.", "ko": "최근에 연 파일과 프로젝트."},
+          "result": {"type": "json"}
+        },
+        {
+          "name": "FavoriteProperties", "command": "file.openFavorite.properties",
+          "doc": {"en": "The favorites dialog.", "ko": "즐겨찾기 속성 대화 상자."}
+        },
+        {
+          "name": "Save",
+          "command": "file.save",
+          "doc": {"en": "A file saved.", "ko": "파일을 저장한다."},
+          "args": [{"name": "file", "type": "file", "optional": true}]
+        },
+        {
+          "name": "SaveAs",
+          "command": "file.saveAs",
+          "doc": {"en": "A file saved under another name (none given: the dialog).", "ko": "파일을 다른 이름으로 저장한다(이름을 주지 않으면 대화 상자)."},
+          "args": [{"name": "file", "type": "file", "optional": true}, {"name": "newName", "type": "string", "optional": true}]
+        },
+        {
+          "name": "SaveProjectAs",
+          "command": "file.saveProjectAs",
+          "doc": {"en": "The project saved under another name.", "ko": "프로젝트를 다른 이름으로 저장한다."},
+          "args": [{"name": "newName", "type": "string", "optional": true}]
+        },
+        {
+          "name": "SaveAll", "command": "file.saveAll",
+          "doc": {"en": "Every modified file saved.", "ko": "고친 파일을 모두 저장한다."}
+        },
+        {
+          "name": "Close",
+          "command": "file.close",
+          "doc": {"en": "A file closed (modified: it asks, unless discard is given).", "ko": "파일을 닫는다(고쳤으면 묻는다. discard 를 주면 묻지 않고 버린다)."},
+          "args": [{"name": "file", "type": "file", "optional": true}, {"name": "discard", "type": "boolean", "optional": true}]
+        },
+        {
+          "name": "CloseAll", "command": "file.closeAll",
+          "doc": {"en": "Every file and the project closed.", "ko": "모든 파일과 프로젝트를 닫는다."}
+        },
+        {
+          "name": "UseUnit",
+          "command": "file.useUnit",
+          "doc": {"en": "A unit added to the file's uses (none given: the dialog).", "ko": "유닛을 파일의 uses 에 넣는다(주지 않으면 대화 상자)."},
+          "args": [{"name": "file", "type": "file", "optional": true}, {"name": "unit", "type": "string", "optional": true}]
+        },
+        {
+          "name": "Print", "command": "file.print",
+          "doc": {"en": "The Print dialog for the file in front.", "ko": "앞에 있는 파일의 인쇄 대화 상자."}
+        },
+        {
+          "name": "Quit", "command": "file.exit",
+          "doc": {"en": "The IDE closed.", "ko": "IDE 를 닫는다."}
+        },
+        {
+          "name": "List",
+          "command": "ide.state",
+          "doc": {
+            "en": "The IDE's state: folder, project, open files (path, modified, kind), the one in front, language, last build.",
+            "ko": "IDE 상태: 폴더, 프로젝트, 열린 파일(경로, 고침 여부, 종류), 앞에 있는 파일, 언어, 마지막 빌드."
+          },
+          "result": {"type": "json"}
+        }
+      ],
+      "events": [
+        {"name": "module.opened", "args": [{"name": "file", "type": "string"}], "doc": {"en": "A file was opened.", "ko": "파일이 열렸다."}},
+        {"name": "module.saved", "args": [{"name": "file", "type": "string"}], "doc": {"en": "A file was saved.", "ko": "파일이 저장되었다."}},
+        {"name": "module.closed", "args": [{"name": "file", "type": "string"}], "doc": {"en": "A file was closed.", "ko": "파일이 닫혔다."}},
+        {"name": "module.renamed", "args": [{"name": "file", "type": "string"}, {"name": "newName", "type": "string"}],
+         "doc": {"en": "A file was saved under another name.", "ko": "파일이 다른 이름으로 저장되었다."}},
+        {"name": "module.activated", "args": [{"name": "file", "type": "string"}], "doc": {"en": "Another file came to the front.", "ko": "다른 파일이 앞으로 왔다."}},
+        {"name": "project.opened", "args": [{"name": "project", "type": "string"}], "doc": {"en": "A project was opened.", "ko": "프로젝트가 열렸다."}},
+        {"name": "project.closed", "args": [{"name": "project", "type": "string"}], "doc": {"en": "A project was closed.", "ko": "프로젝트가 닫혔다."}}
+      ]
+    }
+  ]
+}

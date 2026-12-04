@@ -67,7 +67,8 @@ def load():
 RESERVED = set('''and array as asm begin case class const constructor destructor div do downto else end except exports
 file finalization finally for function goto if implementation in inherited initialization inline interface is label
 library mod nil not object of on operator or out packed procedure program property raise record repeat resourcestring
-set shl shr string then threadvar to try type unit until uses var while with xor'''.split())
+set shl shr string then threadvar to try type unit until uses var while with xor
+exit halt break continue'''.split())   # and System's routines a method must not hide
 
 
 def check(callbacks, services):

@@ -504,6 +504,9 @@ resourcestring
   SProjectNothingToClean = '지울 것이 없습니다: %s';
   SDesktopLastSession = '마지막 상태';
   SDesktopNone = '<없음>';
+  SMarkdownOpenLink = '링크 열기(&O)';
+  SMarkdownCopyLink = '링크 주소 복사(&C)';
+  SMarkdownShowCode = '코드 보기(&S)';
   SImportDelphiNone = '설치된 델파이 설정을 찾지 못했습니다(HKEY_CURRENT_USER\Software\Embarcadero\BDS).';
   SImportDelphiFrom = '델파이(BDS %s)의 설정에서 가져올 것';
   SImportDelphiEditor = '편집기: 글꼴 %s %d, 탭 간격 %d';
@@ -574,7 +577,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..539] of TSCResStringItem = (
+  IdeStringItems: array[0..542] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1065,6 +1068,9 @@ const
     (Res: @SProjectNothingToClean; Name: 'SProjectNothingToClean'),
     (Res: @SDesktopLastSession; Name: 'SDesktopLastSession'),
     (Res: @SDesktopNone; Name: 'SDesktopNone'),
+    (Res: @SMarkdownOpenLink; Name: 'SMarkdownOpenLink'),
+    (Res: @SMarkdownCopyLink; Name: 'SMarkdownCopyLink'),
+    (Res: @SMarkdownShowCode; Name: 'SMarkdownShowCode'),
     (Res: @SImportDelphiNone; Name: 'SImportDelphiNone'),
     (Res: @SImportDelphiFrom; Name: 'SImportDelphiFrom'),
     (Res: @SImportDelphiEditor; Name: 'SImportDelphiEditor'),

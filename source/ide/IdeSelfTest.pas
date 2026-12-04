@@ -871,6 +871,14 @@ begin
       Shell.EditorChanged(NotesEditor);
       var Preview := NotesEditor.Parent.FindComponent('MarkdownPreview');
       PreviewOk := (Preview is TMarkdownViewer) and (TMarkdownViewer(Preview).Markdown = '# Changed');
+      { its menu's link: the one the mouse was over, when the menu opens near it, none far from it }
+      var Cursor := Mouse.CursorPos;
+      Shell.MarkdownLinkHover(Preview, 'https://example.com/a', 'web', Cursor);
+      var LinkNear := Shell.MarkdownMenuLink = 'https://example.com/a';
+      Shell.MarkdownLinkHover(Preview, 'https://example.com/a', 'web', Point(Cursor.X + 400, Cursor.Y + 400));
+      var LinkFar := Shell.MarkdownMenuLink = '';
+      Shell.MarkdownLinkHover(Preview, '', '', Cursor);
+      Check('markdown preview: the menu''s link', LinkNear and LinkFar, BoolToStr(LinkNear, True) + ' ' + BoolToStr(LinkFar, True));
       ExecuteCommand('file.close');
     end;
     TFile.Delete(NotesFile);

@@ -351,6 +351,10 @@ type
     LeakProgram, LeakReport: string;
     { the status bar's last menu }
     StatusPopup: TSCPopupMenu;
+    { the Markdown preview's menu, and the link the mouse was last over (its address, kind, where) }
+    MarkdownPopup: TSCPopupMenu;
+    MarkdownHoverLink, MarkdownHoverKind: string;
+    MarkdownHoverAt: TPoint;
     { the caption bar and its buttons }
     TitleBar: TIdeTitleBar;
     TitleSearch, TitleNotices, TitleLanguage, TitleTheme: TIdeTitleTool;
@@ -648,6 +652,12 @@ type
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
+    { the Markdown preview's menu (its page asks for one): the link under the mouse opened or its address copied,
+      the code (the file's editor) shown. The link: the last one the mouse was over, when the menu opens near it
+      (the page tells of a hover, not of the link a right click is on) }
+    procedure MarkdownLinkHover(ASender: TObject; const AHref, AKind: string; const AScreenPos: TPoint);
+    procedure MarkdownContextMenu(Sender: TObject);
+    function MarkdownMenuLink: string;
     { the file a preview's link names, from the document AFromFile ('' a web address or none) }
     function MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
     { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
@@ -5140,6 +5150,50 @@ begin
     Log(Format(SRes(@SFileAtCursorNotFound), [Target]));
 end;
 
+procedure TIdeShell.MarkdownLinkHover(ASender: TObject; const AHref, AKind: string; const AScreenPos: TPoint);
+begin
+  MarkdownHoverLink := AHref;
+  MarkdownHoverKind := AKind;
+  MarkdownHoverAt := AScreenPos;
+end;
+
+function TIdeShell.MarkdownMenuLink: string;
+begin
+  var Cursor := Mouse.CursorPos;
+  var Near := (Abs(Cursor.X - MarkdownHoverAt.X) <= 48) and (Abs(Cursor.Y - MarkdownHoverAt.Y) <= 24);
+  Result := if Near then MarkdownHoverLink else '';
+end;
+
+procedure TIdeShell.MarkdownContextMenu(Sender: TObject);
+begin
+  var Link := MarkdownMenuLink;
+  var Kind := MarkdownHoverKind;
+  var Page := if (Sender is UI.Controls.TControl) then UI.Controls.TControl(Sender).Parent else nil;
+
+  FreeAndNil(MarkdownPopup);
+  MarkdownPopup := TSCPopupMenu.Create(Self);
+  MarkdownPopup.AddItem(SRes(@SMarkdownOpenLink), procedure(ASender: TObject)
+    begin
+      MarkdownLinkClick(Sender, Link, Kind, False);
+    end).Enabled := Link <> '';
+  MarkdownPopup.AddItem(SRes(@SMarkdownCopyLink), procedure(ASender: TObject)
+    begin
+      UI.Clipboard.Clipboard.AsText := Link;
+    end).Enabled := Link <> '';
+  MarkdownPopup.AddSeparator;
+  MarkdownPopup.AddItem(SRes(@SMarkdownShowCode), procedure(ASender: TObject)
+    begin
+      { the file's editor on the preview's tab, focused }
+      if Assigned(Page) then
+        for var Index := 0 to Page.ControlCount - 1 do
+          if (Page.Controls[Index] is TSCCodeEditor) and TSCCodeEditor(Page.Controls[Index]).CanFocus then
+            TSCCodeEditor(Page.Controls[Index]).SetFocus;
+    end);
+
+  var At := Mouse.CursorPos;
+  MarkdownPopup.Popup(At.X, At.Y);
+end;
+
 function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
 begin
   Result := Vcl.Forms.TForm.CreateNew(Self);
@@ -8805,6 +8859,8 @@ begin
     Preview.Markdown := Result.Text;
     Preview.Name := 'MarkdownPreview';
     Preview.OnLinkClick := MarkdownLinkClick;
+    Preview.OnLinkHover := MarkdownLinkHover;
+    Preview.OnContextMenu := MarkdownContextMenu;
   end;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
     Result.OnCustomTokenAttribute := EditorTokenColor;

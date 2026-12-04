@@ -270,7 +270,9 @@ begin
     Button.Caption := SRes(@SDialogOk);
     if Ok and not Cancelled then
       Progress.Position := 100;
-    if Cancelled or (Ok and Shell.Options.CloseOnSuccess) then
+    { errors close it too, as in Delphi: the error list and the first error's line say the rest, and nothing
+      waits on a window (a build an agent started over MCP, the next command) }
+    if Cancelled or not Ok or Shell.Options.CloseOnSuccess then
       Dialog.ModalResult := mrOk;
   end;
 end;
@@ -1247,7 +1249,18 @@ begin
         ApplyBuildReport(Report);
       BuildCancelled := Watch.Cancelled;
       if Watch.Cancelled then
-        Shell.Log(SRes(@SBuildCancelled));
+        Shell.Log(SRes(@SBuildCancelled))
+      else if not Shell.LastBuildOk then
+        { the caret to the first error, as Delphi does }
+        for var Index := 0 to High(Shell.MessageArea.ErrorRows) do
+        begin
+          var Severity := Shell.MessageArea.ErrorRows[Index].Severity;
+          if SameText(Severity, 'error') or SameText(Severity, 'fatal') then
+          begin
+            Shell.GoToDiagnostic(Index);
+            Break;
+          end;
+        end;
     finally
       RunningWatch := nil;
       Dialog.Free;

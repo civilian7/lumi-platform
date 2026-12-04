@@ -22,6 +22,10 @@ unit UI.CommandServer;
                                           connection as notifications {"method":"ide/event","params":{seq,
                                           name, data}}; again: the patterns replaced
     ide/unsubscribe                    -> no more of them
+    ide/jobs                           -> the long jobs (UI.Jobs): running and the last finished
+    ide/job/wait {job, timeout}        -> the job once it has finished (or as it is when timeout ms, at most
+                                          30000, run out: state "running")
+    ide/job/cancel {job}               -> {"cancelled": true} when the job was asked to stop
 
   and MCP's (the Model Context Protocol - an agent such as the claude CLI
   through `lumi mcp`): initialize, ping, tools/list, tools/call. The tools:
@@ -66,7 +70,7 @@ implementation
 
 uses
   Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands,
-  UI.Events, System.Math;
+  UI.Events, UI.Jobs, System.Math;
 
 type
   { a request's params not as the method wants them (-32602) }
@@ -413,6 +417,38 @@ begin
       else
         GConnection.Unsubscribe;
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":{"last":%d}}', [Id, LastEventSeq]);
+    end
+    else if Method = 'ide/jobs' then
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, JobsJson])
+    else if (Method = 'ide/job/wait') or (Method = 'ide/job/cancel') then
+    begin
+      if not (Request.Contains('params') and (Request.Types['params'] = jdtObject) and Request.O['params'].Contains('job')) then
+        Exit(ErrorResponse(Id, -32602, Method + ' needs params.job'));
+      var Params := Request.O['params'];
+      var Job := Params.I['job'];
+      if JobJson(Job) = 'null' then
+        Exit(ErrorResponse(Id, -32602, 'no job ' + IntToStr(Job)));
+      if Method = 'ide/job/cancel' then
+      begin
+        var Cancelled := False;
+        var Work: TThreadProcedure := procedure begin Cancelled := CancelJob(Job); end;
+        if GetCurrentThreadId = MainThreadID then
+          Work()
+        else
+          TThread.Synchronize(nil, Work);
+        Exit(Format('{"jsonrpc":"2.0","id":%s,"result":{"cancelled":%s}}', [Id, BoolToStr(Cancelled, 'true', 'false')]));
+      end;
+
+      { the end waited for: each job.finished event until it is this one's, or the time is up }
+      var Timeout := if Params.Contains('timeout') then EnsureRange(Params.I['timeout'], 0, 30000) else 30000;
+      var Deadline := GetTickCount64 + UInt64(Timeout);
+      var Seen := LastEventSeq;
+      while not JobFinished(Job) and (GetTickCount64 < Deadline) do
+      begin
+        EventsSince(Seen, 'job.finished', Cardinal(Max(1, Int64(Deadline) - Int64(GetTickCount64))));
+        Seen := LastEventSeq;
+      end;
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, JobJson(Job)]);
     end
     else if Method = 'ide/commands' then
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, CommandsOnUi])

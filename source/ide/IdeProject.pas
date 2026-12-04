@@ -19,6 +19,11 @@ type
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.Forms.TForm;
     DependencyTree: TTreeView;
+    { the build running as a job (0: none), its Compiling window (a TBuildWatch) while it is open, and whether the
+      last build was cancelled }
+    BuildJob: Integer;
+    RunningWatch: TComponent;
+    BuildCancelled: Boolean;
     { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
     GroupFile: string;
     { Delphi's Project Dependencies: project TAB a project it needs, built before it (the group file's) }
@@ -100,6 +105,10 @@ type
     function ProjectSources: TArray<TSourceText>;
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
+    { the build as a job (UI.Jobs, ide.build wait=false): started on the UI thread's next turn, its number now }
+    function StartBuildJob: Integer;
+    { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
+    function CancelRunningBuild: Boolean;
     { a project is open: the folder has lumi.json or a program (.dpr) }
     function HasProject: Boolean;
     { lumi's JSON report: the result, the diagnostics into the error list }
@@ -111,7 +120,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.UITypes, System.RegExpr, UI.Dialogs, UI.Timers, Net.Json, SCButtons, SCLabels,
-  SCLang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, IdeShell, IdeStrings, IdeMenus;
+  SCLang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, UI.Jobs, IdeShell, IdeStrings,
+  IdeMenus;
 {$ENDREGION}
 
 type
@@ -187,7 +197,10 @@ begin
   if ALine.StartsWith('Compiling ') then
   begin
     Inc(UnitCount);
-    StateLabel.Caption := Format(SRes(@SBuildCurrent), [ExtractFileName(Trim(Copy(ALine, 11, MaxInt)))]);
+    var UnitName := ExtractFileName(Trim(Copy(ALine, 11, MaxInt)));
+    StateLabel.Caption := Format(SRes(@SBuildCurrent), [UnitName]);
+    if Shell.ProjectArea.BuildJob <> 0 then
+      JobProgress(Shell.ProjectArea.BuildJob, UnitCount, ExpectedUnits, UnitName);
   end
   else if Pos(' lines compiled', ALine) > 0 then
     TotalLines := Trim(Copy(ALine, 1, Pos(' lines compiled', ALine) - 1))
@@ -1102,6 +1115,7 @@ begin
     { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
     var Dialog := Shell.ModalDialog(SRes(@SBuildCompiling), 420, 270);
     var Watch := TBuildWatch.Create(Dialog);
+    RunningWatch := Watch;
     try
       Watch.Shell := Shell;
       Watch.Dialog := Dialog;
@@ -1230,14 +1244,51 @@ begin
       { the queued result may not have run while the window closed: once more }
       if not Watch.Finished then
         ApplyBuildReport(Report);
+      BuildCancelled := Watch.Cancelled;
       if Watch.Cancelled then
         Shell.Log(SRes(@SBuildCancelled));
     finally
+      RunningWatch := nil;
       Dialog.Free;
     end;
     Exit;
   end;
   ApplyBuildReport(Report);
+end;
+
+function TIdeProject.StartBuildJob: Integer;
+begin
+  var Project := Self;
+  var Job := StartJob('build', Shell.FFolder, procedure
+    begin
+      Project.CancelRunningBuild;
+    end);
+  UI.Forms.Queue(procedure
+    begin
+      Project.BuildJob := Job;
+      Project.BuildCancelled := False;
+      try
+        Shell.SaveAll;
+        Project.BuildProject;
+      finally
+        Project.BuildJob := 0;
+        var Outcome := JsonObjectOf(['ok', Shell.LastBuildOk, 'diagnostics', Shell.Diagnostics.DiagnosticsDoc]);
+        try
+          FinishJob(Job, Shell.LastBuildOk, Outcome.ToJSON(True), Project.BuildCancelled);
+        finally
+          Outcome.Free;
+        end;
+      end;
+    end);
+  Result := Job;
+end;
+
+function TIdeProject.CancelRunningBuild: Boolean;
+begin
+  var Watch := TBuildWatch(RunningWatch);
+  Result := Assigned(Watch) and not Watch.Finished;
+  if Result then
+    Watch.ButtonClick(nil);
 end;
 
 procedure TIdeProject.ApplyBuildReport(const AReport: string);

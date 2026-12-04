@@ -29,6 +29,7 @@ contains
   UI.Designer,
   UI.Commands,
   UI.Events,
+  UI.Jobs,
   UI.CommandServer,
   Ide.ToolsApi,
   UI.IdeServices;

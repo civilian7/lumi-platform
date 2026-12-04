@@ -2221,6 +2221,12 @@ begin
   RegisterCommand('ide.build', function: string begin Result := 'Build and report'; end,
     procedure(ACall: TCommandCall)
     begin
+      { wait=false: a job, its number at once (ide/job/wait, ide/job/cancel, the job.* events) }
+      if SameText(ACall.ArgText('wait', 'true'), 'false') then
+      begin
+        ACall.ResultDoc := JsonObjectOf(['job', ProjectArea.StartBuildJob]);
+        Exit;
+      end;
       SaveAll;
       ProjectArea.BuildProject;
       ACall.ResultDoc := JsonObjectOf(['ok', LastBuildOk, 'diagnostics', Diagnostics.DiagnosticsDoc]);

@@ -444,6 +444,8 @@ type
     procedure KeyPress(var Key: Char); override;
   public
     constructor Create(AOwner: TComponent); override;
+    /// <summary>글자 기준선(위에서 px) — 플랫폼 디자이너가 글자 줄을 맞출 때 쓴다. Paint 처럼 세로 가운데 줄의 것.</summary>
+    function TextBaseline: Single; override;
     /// <summary>생성자 사슬이 끝난 뒤의 안내문을 기본값으로 적어 둔다 — <see cref="IsPlaceholderStored"/> 참조.</summary>
     procedure AfterConstruction; override;
     destructor Destroy; override;
@@ -2552,6 +2554,29 @@ end;
 function TCustomEdit.GetImeStr(AType: DWORD): string;
 begin
   Result := SCImeGetString(Handle, AType);
+end;
+
+function TCustomEdit.TextBaseline: Single;
+begin
+  { 주의: 재기 전용 캔버스로 잰다 — 설계 중에는 핸들·D2D 가 아직 없을 수 있다. 글꼴은 Font(스타일이 글꼴을
+    따로 정하지 않은 보통 경우). }
+  var LD2D := TD2DCanvas.Create;
+  try
+    LD2D.PPI := CurrentPPI;
+    LD2D.SetFont(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style);
+
+    var LLineHeight, LBaseline: Single;
+    LD2D.MeasureTextLine(LLineHeight, LBaseline);
+    if LLineHeight <= 0 then
+    begin
+      Exit(inherited TextBaseline);
+    end;
+
+    { Paint 와 같은 식: 줄 높이(올림)를 정수로 가운데에 놓는다. }
+    Result := (Height - Ceil(LLineHeight)) div 2 + LBaseline;
+  finally
+    LD2D.Free;
+  end;
 end;
 
 function TCustomEdit.TextLineHeight: Integer;

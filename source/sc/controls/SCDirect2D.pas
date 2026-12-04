@@ -1086,6 +1086,12 @@ type
     /// <returns>현재 폰트(FontFamily/FontSize/FontBold/FontItalic)의 수직 메트릭. 실패 시 전 필드 0.</returns>
     function GetFontMetrics: TFontMetrics; override;
     /// <summary>
+    ///   현재 폰트로 한 줄을 DirectWrite 가 놓는 대로 잰다: 줄 높이와 줄 위에서 기준선까지(px).
+    ///   DrawText·DrawTextRect 가 쓰는 레이아웃과 같아 그려지는 자리와 맞는다(디자이너가 글자
+    ///   기준선을 맞출 때 쓴다). 재지 못하면 둘 다 0.
+    /// </summary>
+    procedure MeasureTextLine(out AHeight, ABaseline: Single);
+    /// <summary>
     ///   레이아웃된 텍스트에서 (AX, AY) 위치에 대응하는 캐럿/삽입 위치를 반환합니다.
     ///   주의: 반환값은 "찍힌 글자의 인덱스"가 아니라 "캐럿을 놓을 삽입 위치"입니다주의: —
     ///   찍은 지점이 글자의 뒤쪽 절반이면(ATrailing=True) 내부에서 이미 다음 글자 앞으로
@@ -6439,6 +6445,34 @@ begin
 
   FCachedTextHeight := Result;
   FCachedTextHeightKey := FFormatKeys[FFormatSlot];
+end;
+
+procedure TD2DCanvas.MeasureTextLine(out AHeight, ABaseline: Single);
+begin
+  AHeight := 0;
+  ABaseline := 0;
+
+  var LFormat := GetTextFormat;
+  if LFormat = nil then
+  begin
+    Exit;
+  end;
+
+  var LText: string := 'Wg';
+  var LLayout: IDWriteTextLayout;
+  GDWriteFactory.CreateTextLayout(PWideChar(LText), Length(LText), LFormat, 10000, 200, LLayout);
+  if LLayout = nil then
+  begin
+    Exit;
+  end;
+
+  var LLine: TDwriteLineMetrics;
+  var LCount: Cardinal := 0;
+  if Succeeded(LLayout.GetLineMetrics(@LLine, 1, LCount)) and (LCount >= 1) then
+  begin
+    AHeight := LLine.height;
+    ABaseline := LLine.baseline;
+  end;
 end;
 
 function TD2DCanvas.TextHeightForWidth(const AText: string; AMaxWidth: Integer): Integer;

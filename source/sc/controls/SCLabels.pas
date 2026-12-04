@@ -321,6 +321,8 @@ type
     function  MeasureCaption: string; override;
   public
     constructor Create(AOwner: TComponent); override;
+    /// <summary>글자 기준선(위에서 px) — 플랫폼 디자이너가 글자 줄을 맞출 때 쓴다. DoPaint 처럼 가운데에 놓인 첫 줄의 것.</summary>
+    function TextBaseline: Single; override;
     /// <summary>
     ///   <paramref name="AControl"/> 을 <c>FocusControl</c> 로 가리키는 라벨의 캡션. 없으면 빈 문자열.
     ///   검증 문구의 「항목 이름」이 여기서 나온다 — 화면에 보이는 그 글자가 사용자가 아는 이름이다.
@@ -1239,6 +1241,44 @@ begin
   if FAutoSize and FWordWrap then
   begin
     AdjustBounds;
+  end;
+end;
+
+function TLabel.TextBaseline: Single;
+begin
+  { HTML 은 렌더러가 줄을 놓는다 — 거기서는 기준선을 모른다. }
+  if (FCaption = '') or FUseHtml then
+  begin
+    Exit(inherited TextBaseline);
+  end;
+
+  { 주의: 재기 전용 캔버스로 잰다 — AdjustBounds 와 같다. 핸들이 없어도(설계 중 읽어 들인 직후) 값이 나온다. }
+  var LD2D := TD2DCanvas.Create;
+  try
+    LD2D.PPI := CurrentPPI;
+    LD2D.SetFont(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style);
+
+    var LLineHeight, LBaseline: Single;
+    LD2D.MeasureTextLine(LLineHeight, LBaseline);
+    if LLineHeight <= 0 then
+    begin
+      Exit(inherited TextBaseline);
+    end;
+
+    { DoPaint 의 DrawTextRect 는 글 전체를 세로 가운데에 놓는다 — 줄바꿈이면 접힌 높이가 기준이다. }
+    var LTextHeight := LLineHeight;
+    if FWordWrap then
+    begin
+      var LWrapped := LD2D.TextHeightForWidth(MeasureCaption, Width - 2 * Sc(CLabelTextPad));
+      if LWrapped > 0 then
+      begin
+        LTextHeight := LWrapped;
+      end;
+    end;
+
+    Result := (Height - LTextHeight) / 2 + LBaseline;
+  finally
+    LD2D.Free;
   end;
 end;
 

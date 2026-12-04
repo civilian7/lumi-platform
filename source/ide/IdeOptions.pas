@@ -4,8 +4,10 @@
 
 interface
 
+{$REGION 'uses'}
 uses
   Insight.Format;
+{$ENDREGION}
 
 { the formatter's options and a file's text (defined with Options > Formatter's page) }
 function FormatOptionsToJson(const AOptions: TFormatOptions): string;
@@ -134,8 +136,10 @@ type
 
 implementation
 
+{$REGION 'uses'}
 uses
-  SysUtils, Math, Net.Json, IdeToolPalette;
+  System.SysUtils, System.Math, Net.Json, IdeToolPalette;
+{$ENDREGION}
 
 function TIdeOptions.FormatOptions: TFormatOptions;
 begin

@@ -7,8 +7,10 @@
 
 interface
 
+{$REGION 'uses'}
 uses
-  SysUtils, Classes;
+  System.SysUtils, System.Classes;
+{$ENDREGION}
 
 type
   { a Tools menu item of Delphi's (Transfer) }
@@ -69,8 +71,10 @@ function ReadDelphiSettings(AValues: TDelphiValues): TDelphiSettings;
 
 implementation
 
+{$REGION 'uses'}
 uses
   Win32.System.Registry;
+{$ENDREGION}
 
 { ---- the registry ---- }
 

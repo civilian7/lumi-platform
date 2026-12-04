@@ -1,12 +1,14 @@
-unit IdeCommands;
+﻿unit IdeCommands;
 
 { The IDE's command router: a menu command's id and what it does, put in place by the shell's Bind* routines -
   one entry each, found by its id (no chain of ifs) }
 
 interface
 
+{$REGION 'uses'}
 uses
-  SysUtils, System.Generics.Collections, IdeMenus;
+  System.SysUtils, System.Generics.Collections, IdeMenus;
+{$ENDREGION}
 
 type
   { a handler serving several commands: it is told which one runs }
@@ -32,8 +34,10 @@ type
 
 implementation
 
+{$REGION 'uses'}
 uses
-  Classes;
+  System.Classes;
+{$ENDREGION}
 
 constructor TCommandRouter.Create;
 begin

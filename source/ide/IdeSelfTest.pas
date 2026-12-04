@@ -5,24 +5,30 @@
 
 interface
 
+{$REGION 'uses'}
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight;
+  IdeShell;
+{$ENDREGION}
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
 
 implementation
 
+{$REGION 'uses'}
 uses
-  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
-  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
-  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  SCMarkdownViewer, System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, Winapi.Windows,
+  Vcl.Forms, Vcl.Controls, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
+  System.RegExpr, IdeToolPalette, IdeDesignArea, Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types,
+  SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
+  TextEditor.KeyCommands, IdeStrings, IdeMenus, UI.Commands, SCInputDialog, UI.Graphics, UI.Forms, UI.StdCtrls,
+  UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, SCBar.Popup, SCPopupControl, Win32.System.Threading,
+  IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, UI.CommandServer, Net.Json,
+  System.TypInfo, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
+  SCResStrings.Core, IdeTypes, IdeOptions, SCMermaid, Winapi.Messages, TextEditor.SCSharedEditors;
+{$ENDREGION}
 
 type
   { the self-check reaches protected parts (a class of this program's: the access a unit's own has) }

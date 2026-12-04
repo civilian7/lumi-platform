@@ -5,8 +5,10 @@
 
 interface
 
+{$REGION 'uses'}
 uses
   Insight.Outline;
+{$ENDREGION}
 
 type
   { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }

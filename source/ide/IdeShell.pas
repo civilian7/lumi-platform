@@ -5,17 +5,22 @@
 
 interface
 
+{$REGION 'uses'}
 uses
-  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
-  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
-  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  System.SysUtils, System.Classes, System.UITypes, System.Process, Winapi.Windows, Winapi.Messages, Vcl.Forms,
+  Vcl.Controls, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter,
+  SCPanel, SCComboBox, SCEdit, System.RegExpr, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash,
+  IdeFormPositioner, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types,
+  SCBar, SCTerminal, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types,
+  TextEditor.Utils, IdeMenus, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers,
+  SCStatusBar, IdeDelphiSettings, SCImageBox, LumiPe, Net.Json, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging,
+  Win32.Graphics.Gdi,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight;
+  SCResStrings.Core, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
+  IdeHelp, IdeRefactor, IdeCodeInsight, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, UI.CommandServer,
+  SCMarkdownViewer, SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid;
+{$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -1161,6 +1166,17 @@ procedure DelphiOverOptions(const ASettings: TDelphiSettings; const AParts: TArr
 function ExceptionStops(const AOptions: TIdeOptions; const AClass: string): Boolean;
 
 implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils, Winapi.ShellAPI, System.Math, SCTabStyleRenderer, SCBase, SCDock.Types, SCRadioGroup, SCButtons,
+  SCSpinEdit, SCLabels, System.Masks, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme, UI.Dialogs,
+  TextEditor.KeyCommands, SCDirect2D, IdeStrings, UI.Commands, SCInputDialog, UI.Styles, Win32.System.Threading,
+  Insight.Syntax, Insight.Inspections, UI.IdeServices, UI.Clipboard, SCHttp.Client, System.TypInfo,
+  TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, Win32.System.Memory,
+  Win32.UI.Shell;
+{$ENDREGION}
 
 type
   TSplitterAccess = class(TDockSplitter);

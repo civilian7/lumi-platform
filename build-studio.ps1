@@ -5,7 +5,9 @@ param(
   [string]$Out,
   # lumiStudio on run-time packages: the SC packages (source\sc\sc, sceditor, scextra) and idectrls built
   # first, the program on them and the platform's (lumi lib: rtl, winapi, ui, data); bin gets the .fpl files
-  [switch]$Packages
+  [switch]$Packages,
+  # the program's hints shown too (with -Packages): a unit of its uses not used (5023) ...
+  [switch]$Hints
 )
 # Build lumiStudio (codename seoul) - or another program on the SC components - statically:
 # the compiler profile source\vclcompat\vclcompat.cfg (the Vcl.* aliases), the platform's sources
@@ -75,12 +77,13 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
     if ($log | Select-String -Pattern '(Error|Fatal):') { $log = @("[$($step.What)] did not build") + $log; break }
   }
+  if ($Hints) { $log | Select-String -Pattern 'Hint:' | ForEach-Object { $_.Line } }
 } else {
   # statically, on the platform's RTL (lumi lib's static.cfg: the toolchain's product configuration without
   # its own RTL above System)

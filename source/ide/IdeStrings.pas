@@ -1,4 +1,4 @@
-unit IdeStrings;
+﻿unit IdeStrings;
 
 { The IDE shell's screen text: Korean originals here, other languages in
   data\lang\<code>\ide.lang (key IdeStrings.<name>; an empty or missing value
@@ -7,8 +7,6 @@ unit IdeStrings;
 
 interface
 
-uses
-  SCLang;
 
 const
   { the product and its codename (not translated) }
@@ -562,8 +560,10 @@ function IdeText(const AName: string): string;
 
 implementation
 
+{$REGION 'uses'}
 uses
-  Winapi.Windows, SysUtils;
+  Winapi.Windows, System.SysUtils, SCLang;
+{$ENDREGION}
 
 function SystemLanguageCode: string;
 begin

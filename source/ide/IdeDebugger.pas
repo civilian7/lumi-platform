@@ -279,7 +279,7 @@ begin
   if not Shell.LastBuildOk or (Shell.LastOutput = '') then
     Exit;
   { the program's own arguments after it (lumidbg run <program> <arguments>) }
-  StartDebugger(['run', Shell.LastOutput] + SplitArguments(Shell.RunParameters), Shell.LastOutput);
+  StartDebugger(['run', Shell.LastOutput] + SplitArguments(Shell.Runner.RunParameters), Shell.LastOutput);
 end;
 
 procedure TIdeDebugger.ApplyDebuggerEnvironment;
@@ -312,7 +312,7 @@ begin
   try
     Debugger.Execute;
   finally
-    Shell.StopLeakReport;
+    Shell.Runner.StopLeakReport;
   end;
   { its events, line by line, to the timer }
   var Source := Debugger;
@@ -354,7 +354,7 @@ procedure TIdeDebugger.DebugAttach;
 begin
   if DebugRunning then
     Exit;
-  var Programs := Shell.RunningPrograms;
+  var Programs := Shell.Runner.RunningPrograms;
   var Names: TArray<string> := nil;
   for var Running in Programs do
     Names := Names + [Format('%s (%d)  %s', [ExtractFileName(Running.FileName), Running.Id, ExtractFilePath(Running.FileName)])];
@@ -650,9 +650,9 @@ begin
       Shell.Log(Event.S['message'])
     else if Kind = 'profile' then
     begin
-      Shell.ProfileEvents.Add(ALine);
+      Shell.Runner.ProfileEvents.Add(ALine);
       if Event.S['kind'] = 'total' then
-        Shell.ShowProfile;
+        Shell.Runner.ShowProfile;
     end
     else if Kind = 'exited' then
     begin

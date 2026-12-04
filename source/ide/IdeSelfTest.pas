@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics, IdeSettings, IdeProject;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun;
 {$ENDREGION}
 
 type
@@ -952,7 +952,7 @@ begin
     var LeakOff := not Shell.LeakReportWanted(Shell.FFolder);
     Shell.StartLeakReport(ParamStr(0));
     var LeakSkipped := Shell.LeakProgram = '';
-    Shell.StopLeakReport;
+    Shell.Runner.StopLeakReport;
     Shell.WriteLeakReportWanted(Shell.FFolder, True);
     var LeakKeyGone := not TFile.ReadAllText(TPath.Combine(Shell.FFolder, 'lumi.json')).Contains('leakReport');
     Check('leak report option', LeakOnBefore and LeakOff and LeakSkipped and LeakKeyGone and Shell.LeakReportWanted(Shell.FFolder), '');
@@ -1219,13 +1219,13 @@ begin
     { run without debugging: the program runs and its exit code comes back }
     ExecuteCommand('run.withoutDebugging');
     var RunUntil := GetTickCount64 + 20000;
-    while Assigned(Shell.Running) and (GetTickCount64 < RunUntil) do
+    while Assigned(Shell.Runner.Running) and (GetTickCount64 < RunUntil) do
     begin
       Application.ProcessMessages;
       Sleep(50);
-      Shell.WatchProgram;
+      Shell.Runner.WatchProgram;
     end;
-    Check('run', (Shell.LastRunExitCode = 0) and not Assigned(Shell.Running), 'exit code ' + IntToStr(Shell.LastRunExitCode));
+    Check('run', (Shell.Runner.LastRunExitCode = 0) and not Assigned(Shell.Runner.Running), 'exit code ' + IntToStr(Shell.Runner.LastRunExitCode));
     { Edit menu on the editor: select all, copy, undo through the commands }
     ShapesEditor.SetFocus;
     ExecuteCommand('edit.selectAll');
@@ -1354,7 +1354,7 @@ begin
     Shell.Options.EnvironmentOverrides := 'LUMI_SELFTEST_ENV=42' + #10 + 'LUMI_SELFTEST_TWO=a=b';
     Shell.StartLeakReport('');
     var DuringRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV') + '|' + GetEnvironmentVariable('LUMI_SELFTEST_TWO');
-    Shell.StopLeakReport;
+    Shell.Runner.StopLeakReport;
     var AfterRun := GetEnvironmentVariable('LUMI_SELFTEST_ENV');
     Shell.Options.EnvironmentOverrides := KeptOverrides;
     var PageOptions := TIdeOptions.Defaults;
@@ -2157,7 +2157,7 @@ begin
     RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut, [poNoConsole]);
     Check('open from version control', (CloneFailure = '') and Cloned and (BadFailure <> ''), CloneFailure + ' / ' + BadFailure);
     { Run > Attach to Process: the programs running, this user's (the IDE not among them) }
-    var Running := Shell.RunningPrograms;
+    var Running := Shell.Runner.RunningPrograms;
     var RunningNames := '';
     var SelfListed := False;
     for var Each in Running do
@@ -2285,12 +2285,12 @@ begin
     Check('file reopen, add to project', (ReopenItems >= 1) and (AddedFirst = 1) and (AddedAgain = 0) and AddedThere,
       Format('reopen %d, added %d then %d', [ReopenItems, AddedFirst, AddedAgain]));
     { Run > Parameters: kept in lumi.json, split as a command line }
-    var ParametersBefore := Shell.RunParameters;
-    Shell.SetRunParameters('-v "a b" c');
-    var ParametersKept := Shell.RunParameters;
+    var ParametersBefore := Shell.Runner.RunParameters;
+    Shell.Runner.SetRunParameters('-v "a b" c');
+    var ParametersKept := Shell.Runner.RunParameters;
     var Split := string.Join('|', SplitArguments(ParametersKept));
-    Shell.SetRunParameters(ParametersBefore);
-    Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.RunParameters = ParametersBefore),
+    Shell.Runner.SetRunParameters(ParametersBefore);
+    Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.Runner.RunParameters = ParametersBefore),
       ParametersKept + ' / ' + Split);
     { Find References: the name at the caret, whole words, into Search Results }
     MenuEditor.TextPosition := GetPosition(1, 0);
@@ -3935,12 +3935,12 @@ begin
     var LeakBuilt := Shell.Testing.BuildTestProgram(LeakFolder, LeakExe);
     var LeakKeptOutput := Shell.LastOutput;
     Shell.LastOutput := LeakExe;
-    Shell.RunProgram;
+    Shell.Runner.RunProgram;
     var LeakUntil := GetTickCount64 + 30000;
-    while Assigned(Shell.Running) and (GetTickCount64 < LeakUntil) do
+    while Assigned(Shell.Runner.Running) and (GetTickCount64 < LeakUntil) do
     begin
       Application.ProcessMessages;
-      Shell.WatchProgram;
+      Shell.Runner.WatchProgram;
       Sleep(20);
     end;
     Shell.LastOutput := LeakKeptOutput;
@@ -3969,7 +3969,7 @@ begin
     var ProfileText := '';
     if BusyBuilt then
     begin
-      Shell.ProfileProgram(BusyExe, []);
+      Shell.Runner.ProfileProgram(BusyExe, []);
       var ProfileUntil := GetTickCount64 + 60000;
       while Shell.Debugging.DebugRunning and (GetTickCount64 < ProfileUntil) do
       begin
@@ -3978,9 +3978,9 @@ begin
         Sleep(20);
       end;
       Shell.Debugging.DebugTick(nil);
-      if Shell.ProfileTree.RootNodes.Count > 0 then
+      if Shell.Runner.ProfileTree.RootNodes.Count > 0 then
       begin
-        var Hottest := Shell.ProfileTree.RootNodes[0];
+        var Hottest := Shell.Runner.ProfileTree.RootNodes[0];
         ProfileText := Hottest.Text + ' | ' + Hottest.SubText;
         if Hottest.Children.Count > 0 then
           ProfileText := ProfileText + ' | ' + Hottest.Children[0].Text + ' ' + Hottest.Children[0].SubText;

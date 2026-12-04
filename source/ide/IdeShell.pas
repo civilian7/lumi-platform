@@ -19,7 +19,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
   IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
-  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject;
+  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject, IdeRun;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -193,6 +193,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
+    Runner: TIdeRun;
     { projects and project groups: their files, settings and details, configurations, dependencies and the build order, languages, resources, deployment, information, and building them }
     ProjectArea: TIdeProject;
     { the IDE's options and the options dialogs: loaded, saved, applied (editors, search, status bar, docking, keymap), Tools > Options and its pages, the project's options dialog, Delphi's settings imported, the formatter's options for a file }
@@ -318,10 +320,6 @@ type
     FilesWatchDue: UInt64;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
-    { Run with Profiler: the sampled routines (their lines under them); the run's profile events until its total }
-    ProfileTree: TTreeView;
-    ProfileEvents: TStringList;
-    ProfiledProgram: string;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
@@ -415,9 +413,6 @@ type
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
-    Running: TProcess;
-    LastRunExitCode: Integer;
-    procedure RunProgram;
     { Alt+G: the line number asked, the caret there }
     procedure GoToLineAsked;
     function ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
@@ -470,8 +465,6 @@ type
     procedure ToggleCaseCommand;
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
-    { Run > Attach to Process: the programs this user runs (but the IDE), the one chosen under the debugger }
-    function RunningPrograms: TArray<TRunningProgram>;
     { the comment written over a declaration (Insight.Docs), from its editor when it is open }
     function CommentAt(const AFileName: string; ALine: Integer): string;
     { File > New > Package: a package project (lumi.json, PackageN.dpk requiring rtl, rtlwin, ui) in a new
@@ -558,15 +551,9 @@ type
     function SelectedProjectFolder: string;
     { the File > New commands the IDE does (New Items lists them) }
     function NewItemIds: TArray<string>;
-    { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
-    function RunParameters: string;
-    procedure SetRunParameters(const AText: string);
-    procedure ResetProgram;
-    procedure WatchProgram;
     { the memory leak report of a program the IDE runs: the RTL's (leaktrack) when LUMI_LEAKS names a file - set
       while it starts, read when it ended, into Memory Leaks (each kind of block, the lines that made it) }
     procedure StartLeakReport(const AProgram: string);
-    procedure StopLeakReport;
     procedure ShowLeaks;
     procedure LeakNodeDblClick(ANode: TTreeNode);
     procedure UpdateStatus(Sender: TObject);
@@ -831,12 +818,6 @@ type
     function ExpandToolMacros(const AText: string): string;
     procedure RunExternalTool(AIndex: Integer);
     procedure ConfigureToolsDialog;
-    { the program under lumidbg profile (its arguments after it): the routines it spent its time in, at its end }
-    procedure ProfileProgram(const AProgram: string; const AArguments: TArray<string>);
-    { the profile events gathered: the tree, the routines by samples, each one's hottest lines under it }
-    procedure ShowProfile;
-    { Run > Run with Profiler: the project built with debug information, then profiled with its parameters }
-    procedure ProfileRun;
     procedure FileTreeDblClick(ANode: TTreeNode);
     procedure FileFilterChange(Sender: TObject);
     { the file explorer's commands on its selected node: a file or folder made in it, renamed (a unit through Rename
@@ -973,6 +954,7 @@ const
   SourceLanguageFiles: array[0..5] of string = ('.pas.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
 
 { used by lumiStudio.dpr's start and self-check too }
+function K32EnumProcesses(lpidProcess: PCardinal; cb: Cardinal; out lpcbNeeded: Cardinal): BOOL;
 function PascalLiteralText(const AText: string): string;
 function FormValueText(const ALine: string): string;
 function SameDetails(const A, B: TProjectDetails): Boolean;
@@ -1145,6 +1127,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
   Settings := TIdeSettings.Create(Self);
   Diagnostics := TIdeDiagnostics.Create(Self);
@@ -1557,10 +1540,10 @@ begin
   CodeInsight.MetricsTree := TTreeView.Create(Self);
   CodeInsight.MetricsTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('metrics', CodeInsight.MetricsTree, BottomDock);
-  ProfileTree := TTreeView.Create(Self);
-  ProfileTree.OnNodeDblClick := ClassTreeDblClick;
-  ProfileEvents := TStringList.Create;
-  NewPanel('profiler', ProfileTree, BottomDock);
+  Runner.ProfileTree := TTreeView.Create(Self);
+  Runner.ProfileTree.OnNodeDblClick := ClassTreeDblClick;
+  Runner.ProfileEvents := TStringList.Create;
+  NewPanel('profiler', Runner.ProfileTree, BottomDock);
   SetPanelMenu('metrics', procedure(APopup: TSCPopupMenu)
     begin
       var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
@@ -2504,7 +2487,7 @@ end;
 
 procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
-  WatchProgram;
+  Runner.WatchProgram;
   { Autorecover: the unsaved edits kept every few minutes (not in a test run: the user's folder) }
   if Options.AutoRecover and not UI.Forms.Application.Unattended then
   begin
@@ -2991,9 +2974,9 @@ begin
 
   Router.Route('run.parameters', procedure
     begin
-      var Text := RunParameters;
+      var Text := Runner.RunParameters;
       if SCInputQuery(PlainCaption(SRes(@SCmdRunParameters)), SRes(@SPromptRunParameters), Text) then
-        SetRunParameters(Text);
+        Runner.SetRunParameters(Text);
     end);
 
   Router.Route('project.viewSource', procedure
@@ -3143,7 +3126,7 @@ begin
 
   { Delphi's F9: under the debugger (paused: on) }
   Router.Route('run.run', procedure begin Debugging.DebugRun; end);
-  Router.Route('run.withoutDebugging', procedure begin SaveAll; ProjectArea.BuildProject; if LastBuildOk then RunProgram; end);
+  Router.Route('run.withoutDebugging', procedure begin SaveAll; ProjectArea.BuildProject; if LastBuildOk then Runner.RunProgram; end);
   Router.Route('run.stepOver', procedure begin Debugging.DebugStep(False); end);
   Router.Route('run.traceInto', procedure begin Debugging.DebugStep(True); end);
 
@@ -3335,7 +3318,7 @@ begin
   Router.Route('tools.repository', procedure begin RepositoryDialog; end);
   Router.Route('view.dataExplorer', procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end);
   Router.Route('view.testExplorer', procedure begin ShowDockPanel('tests'); if Length(Testing.TestsFound) = 0 then Testing.RefreshTests; end);
-  Router.Route('run.profile', procedure begin ProfileRun; end);
+  Router.Route('run.profile', procedure begin Runner.ProfileRun; end);
   Router.Route('run.runTests', procedure begin ShowDockPanel('tests'); Testing.RunTests(''); end);
   Router.Route('run.debugTests', procedure begin ShowDockPanel('tests'); Testing.DebugTest(''); end);
   Router.Route('view.modelView', procedure begin ShowBottomPanel('modelView'); RefreshModelView; end);
@@ -3379,7 +3362,7 @@ begin
 
   Router.Route('run.attach', procedure begin Debugging.DebugAttach; end);
   Router.Route('run.detach', procedure begin if Debugging.DebugRunning then Debugging.DebugSend('{"cmd":"detach"}'); end);
-  Router.Route('run.reset', procedure begin if Debugging.DebugRunning then Debugging.DebugStop else ResetProgram; end);
+  Router.Route('run.reset', procedure begin if Debugging.DebugRunning then Debugging.DebugStop else Runner.ResetProgram; end);
 
   { Edit: the active editor (Delete on a design deletes its selection) }
   Router.Route('edit.alignToGrid', procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end);
@@ -4202,115 +4185,6 @@ begin
     if Token.IsWord('if') or Token.IsWord('case') or Token.IsWord('while') or Token.IsWord('for') or Token.IsWord('repeat') or
       Token.IsWord('and') or Token.IsWord('or') or Token.IsWord('on') then
       Inc(Result);
-end;
-
-{ Project > Metrics, as RAD Studio's QA Metrics: a unit (its lines, routines, complexity, average maintainability), its
-  classes (methods, weighted methods - WMC -, the most complex) and their routines (Insight.Metrics' values), the
-  routines without a class under the unit; the worst first. A double click opens the code. }
-procedure TIdeShell.ProfileProgram(const AProgram: string; const AArguments: TArray<string>);
-begin
-  if Debugging.DebugRunning then
-    Exit;
-  ProfileEvents.Clear;
-  ProfiledProgram := AProgram;
-  ProfileTree.RootNodes.Clear;
-  ProfileTree.Invalidate;
-  ShowBottomPanel('profiler');
-  Debugging.StartDebugger(['profile', AProgram] + AArguments, AProgram);
-end;
-
-procedure TIdeShell.ShowProfile;
-begin
-  { a file as the debug information names it: beside the program, else in the project by its name }
-  var Located := function(const AName: string): string
-    begin
-      Result := '';
-      if AName = '' then
-        Exit;
-      Result := ExpandFileName(ExtractFilePath(ProfiledProgram) + AName);
-      if not FileExists(Result) and (FFolder <> '') and FileExists(TPath.Combine(FFolder, ExtractFileName(AName))) then
-        Result := TPath.Combine(FFolder, ExtractFileName(AName));
-    end;
-  var Total := 0;
-  for var Line in ProfileEvents do
-  begin
-    var Event := ParseJsonObject(Line);
-    if Event = nil then
-      Continue;
-    try
-      if Event.S['kind'] = 'total' then
-        Total := Event.I['samples'];
-    finally
-      Event.Free;
-    end;
-  end;
-  ProfileTree.RootNodes.BeginUpdate;
-  try
-    ProfileTree.RootNodes.Clear;
-    if Total = 0 then
-      Exit;
-    { the routines, the most first (as sent) }
-    for var Line in ProfileEvents do
-    begin
-      var Event := ParseJsonObject(Line);
-      if Event = nil then
-        Continue;
-      try
-        if Event.S['kind'] = 'routine' then
-        begin
-          var Node := TTreeNode(ProfileTree.RootNodes.Add);
-          Node.Text := Format(SRes(@SProfileRoutine), [Event.S['name'], Event.I['samples'] * 100.0 / Total, Event.I['samples']]);
-          Node.Hint := Located(Event.S['file']);
-          Node.Tag := Event.I['line'];
-          if Node.Hint <> '' then
-            Node.SubText := ExtractFileName(Node.Hint) + '(' + IntToStr(Node.Tag) + ')';
-        end;
-      finally
-        Event.Free;
-      end;
-    end;
-    { each line under the routine it is in: the same file, the nearest start above it }
-    for var Line in ProfileEvents do
-    begin
-      var Event := ParseJsonObject(Line);
-      if Event = nil then
-        Continue;
-      try
-        if Event.S['kind'] = 'line' then
-        begin
-          var FileName := Located(Event.S['file']);
-          var Owner: TTreeNode := nil;
-          for var Index := 0 to ProfileTree.RootNodes.Count - 1 do
-          begin
-            var Candidate := ProfileTree.RootNodes[Index];
-            if SameText(Candidate.Hint, FileName) and (Candidate.Tag <= Event.I['line']) and
-              ((Owner = nil) or (Candidate.Tag > Owner.Tag)) then
-              Owner := Candidate;
-          end;
-          if Owner = nil then
-            Continue;
-          var Child := Owner.AddChild(ExtractFileName(FileName) + '(' + IntToStr(Event.I['line']) + ') — ' +
-            FormatFloat('0.0', Event.I['samples'] * 100.0 / Total) + '%');
-          Child.Hint := FileName;
-          Child.Tag := Event.I['line'];
-          if FileExists(FileName) then
-          begin
-            var Source := TFile.ReadAllLines(FileName);
-            if (Child.Tag >= 1) and (Child.Tag <= Length(Source)) then
-              Child.SubText := Trim(Source[Child.Tag - 1]);
-          end;
-        end;
-      finally
-        Event.Free;
-      end;
-    end;
-    if ProfileTree.RootNodes.Count > 0 then
-      ProfileTree.RootNodes[0].Expanded := True;
-  finally
-    ProfileTree.RootNodes.EndUpdate;
-  end;
-  ProfileTree.BuildFlatList;
-  ProfileTree.Invalidate;
 end;
 
 function TIdeShell.ToolsFile: string;
@@ -5410,8 +5284,8 @@ end;
 destructor TIdeShell.Destroy;
 begin
   StatusTimer.Enabled := False;
-  ResetProgram;
-  FreeAndNil(Running);
+  Runner.ResetProgram;
+  FreeAndNil(Runner.Running);
   Inspector.Component := nil;
   LastDesign := nil;
   for var Open in Designs do
@@ -5428,6 +5302,7 @@ begin
   Diagnostics.Free;
   Settings.Free;
   ProjectArea.Free;
+  Runner.Free;
   inherited Destroy;
 end;
 
@@ -10243,45 +10118,6 @@ begin
       Result := Result + [Id];
 end;
 
-function TIdeShell.RunParameters: string;
-begin
-  Result := '';
-  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
-  if (FFolder = '') or not FileExists(ProjectFile) then
-    Exit;
-  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
-  if Doc = nil then
-    Exit;
-  try
-    if Doc.Contains('runParameters') then
-      Result := Doc.S['runParameters'];
-  finally
-    Doc.Free;
-  end;
-end;
-
-procedure TIdeShell.SetRunParameters(const AText: string);
-begin
-  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
-  if (FFolder = '') or not FileExists(ProjectFile) then
-    Exit;
-  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
-  if Doc = nil then
-    Exit;
-  try
-    if Trim(AText) = '' then
-    begin
-      if Doc.Contains('runParameters') then
-        Doc.Remove('runParameters');
-    end
-    else
-      Doc.S['runParameters'] := Trim(AText);
-    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
-  finally
-    Doc.Free;
-  end;
-end;
-
 { a command line's arguments: split at spaces, "a b" one argument }
 function SplitArguments(const AText: string): TArray<string>;
 begin
@@ -11648,64 +11484,9 @@ begin
   Result := '"' + AText.Replace('\', '\\').Replace('"', '\"') + '"';
 end;
 
-procedure TIdeShell.ProfileRun;
-begin
-  if Debugging.DebugRunning then
-    Exit;
-  SaveAll;
-  BuildForDebugging := True;
-  try
-    ProjectArea.BuildProject;
-  finally
-    BuildForDebugging := False;
-  end;
-  if LastBuildOk and (LastOutput <> '') then
-    ProfileProgram(LastOutput, SplitArguments(RunParameters));
-end;
-
 { kernel32's process list (psapi's, in kernel32 since Windows 7) }
 function K32EnumProcesses(lpidProcess: PCardinal; cb: Cardinal; out lpcbNeeded: Cardinal): BOOL; stdcall;
   external 'kernel32.dll' name 'K32EnumProcesses';
-
-function TIdeShell.RunningPrograms: TArray<TRunningProgram>;
-begin
-  Result := nil;
-  var Ids: array[0..4095] of Cardinal;
-  var Needed: Cardinal := 0;
-  if not K32EnumProcesses(@Ids[0], SizeOf(Ids), Needed) then
-    Exit;
-  for var Index := 0 to Integer(Needed div SizeOf(Cardinal)) - 1 do
-  begin
-    if (Ids[Index] = 0) or (Ids[Index] = GetCurrentProcessId) then
-      Continue;
-    { the ones this user may look into: their program file }
-    var Handle := Win32.System.Threading.OpenProcess(Win32.System.Threading.PROCESS_QUERY_LIMITED_INFORMATION, False, Ids[Index]);
-    if Handle = 0 then
-      Continue;
-    var Buffer: array[0..1023] of WideChar;
-    var Size: Cardinal := Length(Buffer);
-    if Win32.System.Threading.QueryFullProcessImageNameW(Handle, Win32.System.Threading.PROCESS_NAME_WIN32, @Buffer[0], @Size) then
-    begin
-      var Running: TRunningProgram;
-      Running.Id := Ids[Index];
-      Running.FileName := string(PWideChar(@Buffer[0]));
-      Result := Result + [Running];
-    end;
-    CloseHandle(Handle);
-  end;
-  { by name (a short list: inserted in order) }
-  for var Index := 1 to High(Result) do
-  begin
-    var Moving := Result[Index];
-    var At := Index;
-    while (At > 0) and (CompareText(ExtractFileName(Result[At - 1].FileName), ExtractFileName(Moving.FileName)) > 0) do
-    begin
-      Result[At] := Result[At - 1];
-      Dec(At);
-    end;
-    Result[At] := Moving;
-  end;
-end;
 
 function TIdeShell.CommentAt(const AFileName: string; ALine: Integer): string;
 begin
@@ -13234,53 +13015,6 @@ begin
   end;
 end;
 
-procedure TIdeShell.RunProgram;
-begin
-  if Assigned(Running) and Running.Running then
-  begin
-    Log(SRes(@SLogRunBusy, [ExtractFileName(LastOutput)]));
-    Exit;
-  end;
-  FreeAndNil(Running);
-  if (LastOutput = '') or not FileExists(LastOutput) then
-    Exit;
-  Running := TProcess.Create(nil);
-  Running.Executable := LastOutput;
-  for var Argument in SplitArguments(RunParameters) do
-    Running.Parameters.Add(Argument);
-  Running.CurrentDirectory := ExtractFilePath(LastOutput);
-  Running.Options := [];
-  StartLeakReport(LastOutput);
-  try
-    Running.Execute;
-  finally
-    StopLeakReport;
-  end;
-  LastRunExitCode := -1;
-  Log(SRes(@SLogRun, [ExtractFileName(LastOutput)]));
-end;
-
-procedure TIdeShell.ResetProgram;
-begin
-  if Assigned(Running) and Running.Running then
-  begin
-    Running.Terminate(1);
-    Log(SRes(@SLogReset, [ExtractFileName(LastOutput)]));
-  end;
-end;
-
-{ the program ended: its exit code, once }
-procedure TIdeShell.WatchProgram;
-begin
-  if Assigned(Running) and not Running.Running then
-  begin
-    LastRunExitCode := Running.ExitCode;
-    Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), LastRunExitCode]));
-    FreeAndNil(Running);
-    ShowLeaks;
-  end;
-end;
-
 procedure TIdeShell.StartLeakReport(const AProgram: string);
 begin
   { Delphi's user overrides (Tools > Options > Environment Variables): the started program inherits them; the
@@ -13304,23 +13038,6 @@ begin
   SysUtils.DeleteFile(LeakReport);
   { the started program inherits it (the IDE's own report started with the IDE) }
   SetEnvironmentVariableW('LUMI_LEAKS', PWideChar(UnicodeString(LeakReport)));
-end;
-
-procedure TIdeShell.StopLeakReport;
-begin
-  { nothing else the IDE starts (the compiler, a terminal) gets it }
-  SetEnvironmentVariableW('LUMI_LEAKS', nil);
-  for var Saved in SavedEnvironment do
-  begin
-    var At := Pos('=', Saved);
-    var Name := Copy(Saved, 1, At - 1);
-    var Value := Copy(Saved, At + 1, MaxInt);
-    if Value = '' then
-      SetEnvironmentVariableW(PWideChar(UnicodeString(Name)), nil)
-    else
-      SetEnvironmentVariableW(PWideChar(UnicodeString(Name)), PWideChar(UnicodeString(Value)));
-  end;
-  SavedEnvironment := nil;
 end;
 
 { a package's source file as its debug information names it (relative to where it was built): found in the platform's

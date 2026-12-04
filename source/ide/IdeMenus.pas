@@ -101,6 +101,7 @@ resourcestring
   SCmdViewToolWindows = '도구 창(&D)';
   SCmdViewDataExplorer = '데이터 탐색기(&A)';
   SCmdViewTestExplorer = '테스트 탐색기(&X)';
+  SCmdViewMacroLibrary = '매크로 라이브러리(&M)';
   SCmdViewGitHistory = 'Git 기록(&G)';
   SCmdViewTerminal = '터미널(&L)';
   SCmdViewAssistant = 'AI 도우미(&I)';
@@ -281,7 +282,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..305] of TMenuEntry = (
+  MenuEntries: array[0..306] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -389,6 +390,7 @@ const
     (Level: 1; Id: 'view.toolWindows'; Title: @SCmdViewToolWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.dataExplorer'; Title: @SCmdViewDataExplorer; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.testExplorer'; Title: @SCmdViewTestExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.macroLibrary'; Title: @SCmdViewMacroLibrary; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.gitHistory'; Title: @SCmdViewGitHistory; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.terminal'; Title: @SCmdViewTerminal; Shortcut: ''; IsMenu: False),
@@ -788,7 +790,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..249] of TSCResStringItem = (
+  IdeMenuItems: array[0..250] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -876,6 +878,7 @@ const
     (Res: @SCmdViewToolWindows; Name: 'SCmdViewToolWindows'),
     (Res: @SCmdViewDataExplorer; Name: 'SCmdViewDataExplorer'),
     (Res: @SCmdViewTestExplorer; Name: 'SCmdViewTestExplorer'),
+    (Res: @SCmdViewMacroLibrary; Name: 'SCmdViewMacroLibrary'),
     (Res: @SCmdViewGitHistory; Name: 'SCmdViewGitHistory'),
     (Res: @SCmdViewTerminal; Name: 'SCmdViewTerminal'),
     (Res: @SCmdViewAssistant; Name: 'SCmdViewAssistant'),

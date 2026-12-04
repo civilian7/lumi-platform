@@ -121,6 +121,7 @@ view|보기(&V)|&View|
   view.toolWindows|도구 창(&D)|Tool Win&dows|
     view.dataExplorer|데이터 탐색기(&A)|D&ata Explorer|
     view.testExplorer|테스트 탐색기(&X)|Test E&xplorer|
+    view.macroLibrary|매크로 라이브러리(&M)|&Macro Library|
     -
     view.gitHistory|Git 기록(&G)|&Git History|
     view.terminal|터미널(&L)|Termina&l|

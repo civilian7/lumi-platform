@@ -18,7 +18,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -168,6 +168,8 @@ type
   public
     { the welcome page: its tab shown, its items filled from the specification and the user's own file, customized }
     StartPage: TIdeStartPage;
+    { View > Tool Windows > Macro Library }
+    MacroLibrary: TIdeMacros;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1043,6 +1045,7 @@ end;
 procedure TIdeShell.Build;
 begin
   StartPage := TIdeStartPage.Create(Self);
+  MacroLibrary := TIdeMacros.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -1210,6 +1213,8 @@ begin
   Bookmarks := TListBox.Create(Self);
   Bookmarks.OnDblClickItem := BookmarkDblClick;
   NewPanel('bookmarks', Bookmarks, BottomDock);
+  MacroLibrary.List := TListBox.Create(Self);
+  NewPanel('macros', MacroLibrary.List, BottomDock);
   Debugging.CallStack := TListBox.Create(Self);
   Debugging.CallStack.OnDblClickItem := Debugging.CallStackDblClick;
   Debugging.CallStack.OnSelect := Debugging.CallStackSelect;
@@ -2100,6 +2105,7 @@ begin
       if Assigned(ActiveEditor) then
         ActiveEditor.MacroRecordToggle;
     end, 'edit', '', '', '', Self);
+  MacroLibrary.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2523,6 +2529,7 @@ begin
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'refactorings' then Panel.Title := SRes(@SRefactorings)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
+    else if Panel.PanelId = 'macros' then Panel.Title := PlainCaption(SRes(@SCmdViewMacroLibrary))
     else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
     else if Panel.PanelId = 'locals' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugLocalVariables))
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
@@ -3630,6 +3637,11 @@ begin
   end);
 
   Router.Route('view.bookmarks', procedure begin ShowBookmarks; end);
+  Router.Route('view.macroLibrary', procedure
+    begin
+      MacroLibrary.Refresh;
+      ShowBottomPanel('macros');
+    end);
   Router.Route('view.findResults', procedure begin ShowBottomPanel('search'); end);
   Router.Route('view.messageInfo', procedure begin MessageArea.RefreshMessageInfo; ShowBottomPanel('messageInfo'); end);
 
@@ -5107,6 +5119,7 @@ begin
   Runner.Free;
   FormDesigner.Free;
   StartPage.Free;
+  MacroLibrary.Free;
   inherited Destroy;
 end;
 
@@ -7205,6 +7218,7 @@ begin
     end);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }
+  MacroLibrary.BuildMenu;
   SetPanelMenu('bookmarks', procedure(APopup: TSCPopupMenu)
     begin
       var At := Bookmarks.SelectedIndex;

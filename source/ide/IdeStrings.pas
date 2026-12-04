@@ -220,6 +220,16 @@ resourcestring
   SSurroundWith = '둘러싸기:';
   SMacroRecord = '매크로 기록 시작/끝 (Shift+Ctrl+R)';
   SMacroPlay = '매크로 재생 (Shift+Ctrl+P)';
+  SMacroLibraryPlay = '재생(&P)';
+  SMacroLibraryRepeat = '여러 번 재생(&T)...';
+  SMacroLibrarySave = '기록한 매크로 저장(&S)...';
+  SMacroLibraryRename = '이름 바꾸기(&N)...';
+  SMacroLibraryMoveUp = '위로(&U)';
+  SMacroLibraryMoveDown = '아래로(&W)';
+  SMacroLibraryImport = '가져오기(&I)...';
+  SMacroLibraryExport = '내보내기(&E)...';
+  SPromptMacroName = '매크로 이름';
+  SPromptMacroCount = '재생 횟수';
   SQuickFix = '빠른 수정(&Q)';
   SQuickFixUses = 'uses 에 %s 넣기';
   SPanelErrorCounts = ' (오류 %d, 경고 %d)';
@@ -579,7 +589,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..544] of TSCResStringItem = (
+  IdeStringItems: array[0..554] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -786,6 +796,16 @@ const
     (Res: @SSurroundWith; Name: 'SSurroundWith'),
     (Res: @SMacroRecord; Name: 'SMacroRecord'),
     (Res: @SMacroPlay; Name: 'SMacroPlay'),
+    (Res: @SMacroLibraryPlay; Name: 'SMacroLibraryPlay'),
+    (Res: @SMacroLibraryRepeat; Name: 'SMacroLibraryRepeat'),
+    (Res: @SMacroLibrarySave; Name: 'SMacroLibrarySave'),
+    (Res: @SMacroLibraryRename; Name: 'SMacroLibraryRename'),
+    (Res: @SMacroLibraryMoveUp; Name: 'SMacroLibraryMoveUp'),
+    (Res: @SMacroLibraryMoveDown; Name: 'SMacroLibraryMoveDown'),
+    (Res: @SMacroLibraryImport; Name: 'SMacroLibraryImport'),
+    (Res: @SMacroLibraryExport; Name: 'SMacroLibraryExport'),
+    (Res: @SPromptMacroName; Name: 'SPromptMacroName'),
+    (Res: @SPromptMacroCount; Name: 'SPromptMacroCount'),
     (Res: @SQuickFix; Name: 'SQuickFix'),
     (Res: @SQuickFixUses; Name: 'SQuickFixUses'),
     (Res: @SPanelErrorCounts; Name: 'SPanelErrorCounts'),

@@ -17,7 +17,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, System.RegExpr, System.TypInfo,
+  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, System.RegExpr, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
@@ -905,6 +905,28 @@ begin
       Shell.EditorsMinimap := MinimapBefore;
       Shell.ApplyEditorView;
       Check('large minimap', LargeOn and LargeOff, BoolToStr(LargeOn, True) + ' ' + BoolToStr(LargeOff, True));
+
+      { the macro library: a macro recorded (one Z), saved, played twice, exported and imported under another name,
+        moved, renamed, both deleted }
+      var Macros := Shell.MacroLibrary;
+      NotesEditor.MacroRecordToggle;
+      NotesEditor.CommandProcessor(TKeyCommands.Char, 'Z', nil);
+      NotesEditor.MacroRecordToggle;
+      var ZCount := function: Integer begin Result := Length(NotesEditor.Text) - Length(NotesEditor.Text.Replace('Z', '')); end;
+      var Saved := Macros.Save('SelfTestMacroA');
+      var ZBefore := ZCount();
+      var Played := Macros.Play('SelfTestMacroA', 2) and (ZCount() = ZBefore + 2);
+      var ExportFile := ExtractFilePath(NotesFile) + 'SelfTestMacroB.tmac';
+      var Copied := Macros.Export('SelfTestMacroA', ExportFile) and (Macros.Import(ExportFile) = 'SelfTestMacroB');
+      TFile.Delete(ExportFile);
+      var Moved := Macros.Move('SelfTestMacroB', -1) and
+        (IndexText('SelfTestMacroB', Macros.Names) < IndexText('SelfTestMacroA', Macros.Names));
+      var Renamed := Macros.Rename('SelfTestMacroA', 'SelfTestMacroC') and (IndexText('SelfTestMacroC', Macros.Names) >= 0);
+      var Deleted := Macros.Delete('SelfTestMacroB') and Macros.Delete('SelfTestMacroC') and
+        (IndexText('SelfTestMacroB', Macros.Names) < 0) and (IndexText('SelfTestMacroC', Macros.Names) < 0);
+      NotesEditor.Modified := False;
+      Check('macro library', Saved and Played and Copied and Moved and Renamed and Deleted,
+        $'{Saved} {Played} {Copied} {Moved} {Renamed} {Deleted}');
       ExecuteCommand('file.close');
     end;
     TFile.Delete(NotesFile);

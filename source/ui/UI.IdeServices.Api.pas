@@ -21,6 +21,26 @@ uses
 {$ENDREGION}
 
 type
+  TDebuggerServices = class(TInterfacedObject, IDebuggerServices)
+    function Start: WordBool; safecall;
+    procedure Continue; safecall;
+    procedure Pause; safecall;
+    procedure Step(const AKind: WideString); safecall;
+    procedure RunTo(const APath: WideString; ALine: Integer); safecall;
+    function Stop: WordBool; safecall;
+    function State: WideString; safecall;
+    function Breakpoints: WideString; safecall;
+    function SetBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString;
+      AEnabled: WordBool): WideString; safecall;
+    function RemoveBreakpoint(const APath: WideString; ALine: Integer): WordBool; safecall;
+    function CallStack: WideString; safecall;
+    function Threads: WideString; safecall;
+    function Locals: WideString; safecall;
+    function Evaluate(const AExpr: WideString): WideString; safecall;
+    function SetValue(const AExpr, AValue: WideString): WideString; safecall;
+    procedure AddWatch(const AExpr: WideString); safecall;
+  end;
+
   TFormEditorServices = class(TInterfacedObject, IFormEditorServices)
     function State: WideString; safecall;
     procedure Select(const AName: WideString); safecall;
@@ -80,6 +100,7 @@ type
   end;
 
   TIdeServicesRoot = class(TInterfacedObject, IIdeServices)
+    FDebugger: IDebuggerServices;
     FFormEditor: IFormEditorServices;
     FEditor: IEditorServices;
     FMessages: IMessageServices;
@@ -92,6 +113,8 @@ type
     function Menus: IMenuServices; safecall;
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
+    function Visualizers: IVisualizerServices; safecall;
+    function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Editor: IEditorServices; safecall;
     function Messages: IMessageServices; safecall;
@@ -113,6 +136,234 @@ begin
   Result := ParseJsonObject(AAnswer);
   if Result = nil then
     Result := TJsonObject.Create;
+end;
+
+function TDebuggerServices.Start: WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.start', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TDebuggerServices.Continue;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.continue', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDebuggerServices.Pause;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.pause', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDebuggerServices.Step(const AKind: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AKind <> '' then
+      Args.S['kind'] := string(AKind);
+    Answer := ExecuteCommand('debug.step', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDebuggerServices.RunTo(const APath: WideString; ALine: Integer);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.I['line'] := ALine;
+    Answer := ExecuteCommand('debug.runTo', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TDebuggerServices.Stop: WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.stop', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TDebuggerServices.State: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.state', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.Breakpoints: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.breakpoints', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.SetBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString;
+  AEnabled: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.I['line'] := ALine;
+    if ACondition <> '' then
+      Args.S['condition'] := string(ACondition);
+    Args.B['enabled'] := AEnabled;
+    Answer := ExecuteCommand('debug.setBreakpoint', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.RemoveBreakpoint(const APath: WideString; ALine: Integer): WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Args.I['line'] := ALine;
+    Answer := ExecuteCommand('debug.removeBreakpoint', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TDebuggerServices.CallStack: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.callStack', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.Threads: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.threads', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.Locals: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('debug.locals', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TDebuggerServices.Evaluate(const AExpr: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['expr'] := string(AExpr);
+    Answer := ExecuteCommand('debug.evaluate', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerObject(Answer);
+  try
+    Result := WideString(Read.S['value']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TDebuggerServices.SetValue(const AExpr, AValue: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['expr'] := string(AExpr);
+    Args.S['value'] := string(AValue);
+    Answer := ExecuteCommand('debug.setValue', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerObject(Answer);
+  try
+    Result := WideString(Read.S['value']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TDebuggerServices.AddWatch(const AExpr: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['expr'] := string(AExpr);
+    Answer := ExecuteCommand('debug.addWatch', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
 end;
 
 function TFormEditorServices.State: WideString;
@@ -663,6 +914,11 @@ begin
   Result := WideString(Answer);
 end;
 
+function TIdeServicesRoot.Debugger: IDebuggerServices;
+begin
+  Result := FDebugger;
+end;
+
 function TIdeServicesRoot.FormEditor: IFormEditorServices;
 begin
   Result := FFormEditor;
@@ -723,9 +979,15 @@ begin
   RemoveIdeNotifier(AId);
 end;
 
+function TIdeServicesRoot.Visualizers: IVisualizerServices;
+begin
+  Result := CoreVisualizerServices;
+end;
+
 function NewIdeServices: IIdeServices;
 begin
   var Root := TIdeServicesRoot.Create;
+  Root.FDebugger := TDebuggerServices.Create;
   Root.FFormEditor := TFormEditorServices.Create;
   Root.FEditor := TEditorServices.Create;
   Root.FMessages := TMessageServices.Create;

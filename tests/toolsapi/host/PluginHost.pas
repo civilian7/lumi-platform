@@ -94,10 +94,16 @@ begin
   PublishEvent('build.finished', '{}');
   var Heard := ExecuteCommand('hello.heard');
   Check(Heard = '"module.saved "', 'notifier: the events it asked for', Heard);
+  var Shown, Other: string;
+  var Visualized := PluginVisualizedValue('tpoint', '(X:1; Y:2)', Shown);
+  Check(Visualized and (Shown = 'point (X:1; Y:2)') and not PluginVisualizedValue('TRect', '()', Other),
+    'visualizer: its types shown its way, the others not', Shown);
   Check(Pos('"id":"hello.greet"', CommandsJson) > 0, 'list: the plugin''s commands are the IDE''s', '');
   UnloadIdePlugin(Module);
   { its notifier gone with it: an event now reaches no freed code }
   PublishEvent('module.saved', '{}');
+  var AfterUnload: string;
+  Check(not PluginVisualizedValue('TPoint', '()', AfterUnload), 'unload: its visualizer goes', AfterUnload);
   Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.upper') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),
     'unload: its commands go, the IDE''s stay', '');
   ExitCode := if Failed > 0 then 1 else 0;

@@ -19,7 +19,7 @@ uses
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
-  IdeModuleApi, IdeProjectApi;
+  IdeModuleApi, IdeProjectApi, IdeDebugApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -177,6 +177,7 @@ type
     MinimapPreview: TIdeMinimapPreview;
     ModuleApi: TIdeModuleApi;
     ProjectApi: TIdeProjectApi;
+    DebugApi: TIdeDebugApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -1064,6 +1065,7 @@ begin
   MinimapPreview := TIdeMinimapPreview.Create(Self);
   ModuleApi := TIdeModuleApi.Create(Self);
   ProjectApi := TIdeProjectApi.Create(Self);
+  DebugApi := TIdeDebugApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2137,6 +2139,7 @@ begin
   MinimapPreview.RegisterCommands;
   ModuleApi.RegisterCommands;
   ProjectApi.RegisterCommands;
+  DebugApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -5173,6 +5176,7 @@ begin
   MinimapPreview.Free;
   ModuleApi.Free;
   ProjectApi.Free;
+  DebugApi.Free;
   inherited Destroy;
 end;
 
@@ -10931,6 +10935,11 @@ const
     (Value: $FF00000F; Name: 'clBtnFace'), (Value: $FF000005; Name: 'clWindow'), (Value: $FF000008; Name: 'clWindowText'),
     (Value: $FF00000D; Name: 'clHighlight'));
 begin
+  { a plugin's visualizer for the type first (Ide.ToolsApi's IVisualizerServices) }
+  var PluginShown := '';
+  if PluginVisualizedValue(Trim(AType), AValue, PluginShown) then
+    Exit(PluginShown);
+
   Result := AValue;
   var Kind := LowerCase(Trim(AType));
   if (Kind = 'tdatetime') or (Kind = 'tdate') or (Kind = 'ttime') then

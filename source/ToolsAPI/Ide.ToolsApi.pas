@@ -51,6 +51,57 @@ type
     procedure Event(const AName, ADataJson: WideString); safecall;
   end;
 
+  { a debugger visualizer: how a value of its types is shown in the locals, the watches and the hints ('' the
+    debugger's own text) }
+  IDebugVisualizer = interface
+    ['{7A3C9E15-2D84-4B61-9F07-C5E8B1A36D42}']
+    function Display(const ATypeName, AValue: WideString): WideString; safecall;
+  end;
+
+  IVisualizerServices = interface
+    ['{B91D4F28-6E37-4A05-8C1B-3F2A7D9E5C14}']
+    { ATypeNames: comma separated ('TPoint,TRect'), any case: the visualizer's id }
+    function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
+    procedure UnregisterVisualizer(AId: Integer); safecall;
+  end;
+
+  IDebuggerServices = interface
+    ['{CC60E832-7D19-4F9B-8E90-4B3805E55052}']
+    { debug.start: Start debugging: the project built for debugging, run under the debugger }
+    function Start: WordBool; safecall;
+    { debug.continue: Continue the paused program }
+    procedure Continue; safecall;
+    { debug.pause: Pause the running program }
+    procedure Pause; safecall;
+    { debug.step: Step }
+    procedure Step(const AKind: WideString); safecall;
+    { debug.runTo: Run to a line }
+    procedure RunTo(const APath: WideString; ALine: Integer); safecall;
+    { debug.stop: Stop debugging (the program ended) }
+    function Stop: WordBool; safecall;
+    { debug.state: Debugger state }
+    function State: WideString; safecall;
+    { debug.breakpoints: Source breakpoints }
+    function Breakpoints: WideString; safecall;
+    { debug.setBreakpoint: Set a source breakpoint (or change its condition, on or off) }
+    function SetBreakpoint(const APath: WideString; ALine: Integer; const ACondition: WideString;
+      AEnabled: WordBool): WideString; safecall;
+    { debug.removeBreakpoint: Remove a source breakpoint }
+    function RemoveBreakpoint(const APath: WideString; ALine: Integer): WordBool; safecall;
+    { debug.callStack: The paused program's call stack }
+    function CallStack: WideString; safecall;
+    { debug.threads: Threads }
+    function Threads: WideString; safecall;
+    { debug.locals: The paused frame's local variables }
+    function Locals: WideString; safecall;
+    { debug.evaluate: Evaluate an expression in the paused program }
+    function Evaluate(const AExpr: WideString): WideString; safecall;
+    { debug.setValue: Change a variable in the paused program }
+    function SetValue(const AExpr, AValue: WideString): WideString; safecall;
+    { debug.addWatch: Add a watch }
+    procedure AddWatch(const AExpr: WideString); safecall;
+  end;
+
   IFormEditorServices = interface
     ['{283716EC-784F-4AFE-B298-129640940721}']
     { designer.state: Designer state }
@@ -162,6 +213,8 @@ type
     { the notifier gets the events AEvents names ('module.*,build.finished'; '' all): its id }
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
+    function Visualizers: IVisualizerServices; safecall;
+    function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Editor: IEditorServices; safecall;
     function Messages: IMessageServices; safecall;

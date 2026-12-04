@@ -27,6 +27,14 @@
         "required": [
           "expr"
         ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
       }
     },
     "debug.setValue": {
@@ -45,10 +53,44 @@
           "expr",
           "value"
         ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
       }
     },
     "debug.state": {
-      "description": "Debugger state"
+      "description": "Debugger state",
+      "result": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "breakpoints": {
+            "type": "array"
+          },
+          "locals": {
+            "type": "array"
+          },
+          "watches": {
+            "type": "array"
+          }
+        }
+      }
     },
     "debug.toggleBreakpoint": {
       "description": "Toggle a breakpoint",
@@ -84,14 +126,329 @@
           "expression"
         ]
       }
+    },
+    "debug.start": {
+      "description": "Start debugging: the project built for debugging, run under the debugger",
+      "result": {
+        "type": "boolean",
+        "description": "the debugger runs"
+      }
+    },
+    "debug.continue": {
+      "description": "Continue the paused program"
+    },
+    "debug.pause": {
+      "description": "Pause the running program"
+    },
+    "debug.step": {
+      "description": "Step",
+      "args": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "into, over (the default) or out"
+          }
+        }
+      }
+    },
+    "debug.runTo": {
+      "description": "Run to a line",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "line"
+        ]
+      }
+    },
+    "debug.stop": {
+      "description": "Stop debugging (the program ended)",
+      "result": {
+        "type": "boolean",
+        "description": "false: nothing was being debugged"
+      }
+    },
+    "debug.breakpoints": {
+      "description": "Source breakpoints",
+      "result": {
+        "type": "object",
+        "properties": {
+          "breakpoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "condition": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "debug.setBreakpoint": {
+      "description": "Set a source breakpoint (or change its condition, on or off)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "line"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "condition": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "debug.removeBreakpoint": {
+      "description": "Remove a source breakpoint",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "line"
+        ]
+      },
+      "result": {
+        "type": "boolean",
+        "description": "false: there was none"
+      }
+    },
+    "debug.callStack": {
+      "description": "The paused program's call stack",
+      "result": {
+        "type": "object",
+        "properties": {
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "current": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "debug.threads": {
+      "description": "Threads",
+      "result": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "debug.locals": {
+      "description": "The paused frame's local variables",
+      "result": {
+        "type": "object",
+        "properties": {
+          "locals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "events": {
+    "debug.started": {
+      "data": [
+        "event"
+      ]
+    },
     "debug.paused": {
-      "data": []
+      "data": [
+        "file",
+        "line",
+        "reason"
+      ]
+    },
+    "debug.resumed": {
+      "data": [
+        "how"
+      ]
+    },
+    "debug.exception": {
+      "data": [
+        "class",
+        "message"
+      ]
+    },
+    "debug.output": {
+      "data": [
+        "text"
+      ]
+    },
+    "debug.moduleLoaded": {
+      "data": [
+        "path"
+      ]
+    },
+    "debug.thread": {
+      "data": [
+        "id"
+      ]
     },
     "debug.ended": {
-      "data": []
+      "data": [
+        "code"
+      ]
     }
+  },
+  "interface": {
+    "name": "IDebuggerServices",
+    "property": "Debugger",
+    "guid": "{CC60E832-7D19-4F9B-8E90-4B3805E55052}",
+    "methods": [
+      [
+        "Start",
+        "debug.start"
+      ],
+      [
+        "Continue",
+        "debug.continue"
+      ],
+      [
+        "Pause",
+        "debug.pause"
+      ],
+      [
+        "Step",
+        "debug.step"
+      ],
+      [
+        "RunTo",
+        "debug.runTo"
+      ],
+      [
+        "Stop",
+        "debug.stop"
+      ],
+      [
+        "State",
+        "debug.state"
+      ],
+      [
+        "Breakpoints",
+        "debug.breakpoints"
+      ],
+      [
+        "SetBreakpoint",
+        "debug.setBreakpoint"
+      ],
+      [
+        "RemoveBreakpoint",
+        "debug.removeBreakpoint"
+      ],
+      [
+        "CallStack",
+        "debug.callStack"
+      ],
+      [
+        "Threads",
+        "debug.threads"
+      ],
+      [
+        "Locals",
+        "debug.locals"
+      ],
+      [
+        "Evaluate",
+        "debug.evaluate",
+        "value"
+      ],
+      [
+        "SetValue",
+        "debug.setValue",
+        "value"
+      ],
+      [
+        "AddWatch",
+        "debug.addWatch"
+      ]
+    ]
   }
 }

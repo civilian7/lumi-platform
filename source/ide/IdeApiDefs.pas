@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..437] of TApiMethod = (
+  Methods: array[0..449] of TApiMethod = (
     (Id: 'component.createTemplate'; Schema: ''),
     (Id: 'component.import'; Schema: ''),
     (Id: 'component.install'; Schema: ''),
@@ -36,10 +36,26 @@ const
     (Id: 'component.new'; Schema: ''),
     (Id: 'component.packageEditor'; Schema: ''),
     (Id: 'debug.addWatch'; Schema: '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}'),
+    (Id: 'debug.breakpoints'; Schema: ''),
+    (Id: 'debug.callStack'; Schema: ''),
+    (Id: 'debug.continue'; Schema: ''),
     (Id: 'debug.evaluate'; Schema: '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}'),
+    (Id: 'debug.locals'; Schema: ''),
+    (Id: 'debug.pause'; Schema: ''),
+    (Id: 'debug.removeBreakpoint'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
+      '","line"]}'),
+    (Id: 'debug.runTo'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path' +
+      '","line"]}'),
+    (Id: 'debug.setBreakpoint'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type' +
+      '":"string"},"enabled":{"type":"boolean"}},"required":["path","line"]}'),
     (Id: 'debug.setValue'; Schema: '{"type":"object","properties":{"expr":{"type":"string"},"value":{"type":"string"}},"required":["expr' +
       '","value"]}'),
+    (Id: 'debug.start'; Schema: ''),
     (Id: 'debug.state'; Schema: ''),
+    (Id: 'debug.step'; Schema: '{"type":"object","properties":{"kind":{"type":"string","description":"into, over (the default) or ou' +
+      't"}}}'),
+    (Id: 'debug.stop'; Schema: ''),
+    (Id: 'debug.threads'; Schema: ''),
     (Id: 'debug.toggleBreakpoint'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type' +
       '":"string"}},"required":["path","line"]}'),
     (Id: 'debug.visualize'; Schema: '{"type":"object","properties":{"expression":{"type":"string"}},"required":["expression"]}'),
@@ -508,12 +524,18 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..20] of string = (
+  Events: array[0..26] of string = (
     'build.finished',
     'build.progress',
     'build.starting',
     'debug.ended',
+    'debug.exception',
+    'debug.moduleLoaded',
+    'debug.output',
     'debug.paused',
+    'debug.resumed',
+    'debug.started',
+    'debug.thread',
     'editor.caretMoved',
     'editor.changed',
     'job.finished',

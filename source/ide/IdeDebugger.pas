@@ -94,6 +94,8 @@ type
     procedure DebugAttach;
     procedure DebugStop;
     procedure ToggleBreakpoint;
+    { a source breakpoint at the file's line (1-based) set or taken away, a condition with it ('' none) }
+    procedure SetBreakpoint(const AFile: string; ALine: Integer; AOn: Boolean; const ACondition: string = '');
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
     procedure DebugTick(Sender: TObject);
     procedure DebugEvent(const ALine: string);
@@ -218,11 +220,19 @@ begin
 end;
 
 procedure TIdeDebugger.DebugSend(const AJson: string);
+const
+  { the commands that let the program go on (debug.resumed) }
+  Going: array[0..4] of string = ('"continue"', '"step"', '"next"', '"out"', '"runto"');
 begin
   if not DebugRunning then
     Exit;
   var Line := UTF8Encode(AJson + #10);
   Debugger.Input.Write(Line[1], Length(Line));
+
+  { the program goes on: continue, a step, out, run to }
+  for var How in Going do
+    if Pos('"cmd":' + How, AJson) > 0 then
+      PublishEvent('debug.resumed', '{"how":' + How + '}');
 end;
 
 function TIdeDebugger.HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
@@ -242,22 +252,34 @@ begin
     Exit;
   var FileName := Shell.Tabs.ActivePage.Hint;
   var Line := Editor.TextPosition.Line + 1;
-  var Key := LowerCase(FileName) + '|' + IntToStr(Line);
+  SetBreakpoint(FileName, Line, not HasBreakpoint(FileName, Line));
+end;
+
+procedure TIdeDebugger.SetBreakpoint(const AFile: string; ALine: Integer; AOn: Boolean; const ACondition: string);
+begin
+  var Key := LowerCase(AFile) + '|' + IntToStr(ALine);
   var Index := DebugBreakpoints.IndexOf(Key);
-  if Index >= 0 then
+  if not AOn then
   begin
+    if Index < 0 then
+      Exit;
     DebugBreakpoints.Delete(Index);
     BreakpointConditions.Values[Key] := '';
     BreakpointExtras.Values[Key] := '';
-    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
+    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(AFile)) + ',"line":' + IntToStr(ALine) + '}');
   end
   else
   begin
-    DebugBreakpoints.Add(Key);
+    if Index < 0 then
+      DebugBreakpoints.Add(Key);
+    BreakpointConditions.Values[Key] := ACondition;
     DebugSend(BreakpointCommand(Key));
   end;
   RefreshBreakpointList;
-  Editor.Invalidate;
+
+  var Editor := Shell.EditorForFile(AFile);
+  if Assigned(Editor) then
+    Editor.Invalidate;
 end;
 
 procedure TIdeDebugger.DebugRun;
@@ -443,6 +465,12 @@ begin
     Exit;
   try
     var Kind := Event.S['event'];
+    { the debugger's events as the IDE's (debug.paused and debug.ended where they are handled) }
+    var Published := if Kind = 'started' then 'debug.started' else if Kind = 'output' then 'debug.output'
+      else if Kind = 'module' then 'debug.moduleLoaded' else if Kind = 'thread' then 'debug.thread'
+      else if Kind = 'exception' then 'debug.exception' else '';
+    if Published <> '' then
+      PublishEvent(Published, Event.ToJSON(True));
     { the event log: its time and what it said (stack and value answers are the panels') }
     { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
     var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') or (Kind = 'log') then 'breakpoints'

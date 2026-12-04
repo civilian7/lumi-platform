@@ -37,9 +37,13 @@ function IdePluginMenuItems: TStringList;
 { for UI.IdeServices.Api: the core services, the language, notifiers as event listeners }
 function CoreCommandServices: ICommandServices;
 function CoreMenuServices: IMenuServices;
+function CoreVisualizerServices: IVisualizerServices;
 function CurrentLanguage: string;
 function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
 procedure RemoveIdeNotifier(AId: Integer);
+
+{ the host's: a plugin's visualizer for the type shows the value (False: none has one, or it said '') }
+function PluginVisualizedValue(const ATypeName, AValue: string; out AShown: string): Boolean;
 
 implementation
 
@@ -64,6 +68,22 @@ type
   TMenuServices = class(TInterfacedObject, IMenuServices)
     procedure AddMenuItem(const AMenuId, ACommandId: WideString); safecall;
   end;
+
+  TVisualizerServices = class(TInterfacedObject, IVisualizerServices)
+    function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
+    procedure UnregisterVisualizer(AId: Integer); safecall;
+  end;
+
+  TVisualizerEntry = record
+    Id: Integer;
+    TypeNames: string;
+    Visualizer: IDebugVisualizer;
+    Owner: Pointer;
+  end;
+
+var
+  GVisualizers: TArray<TVisualizerEntry>;
+  GNextVisualizer: Integer;
 
 function CurrentLanguage: string;
 begin
@@ -140,10 +160,55 @@ begin
     IdeAddMenuItem(string(AMenuId), string(ACommandId));
 end;
 
+function TVisualizerServices.RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer;
+begin
+  if AVisualizer = nil then
+    raise ECommandError.Create('a visualizer is needed');
+  Inc(GNextVisualizer);
+  var Entry: TVisualizerEntry;
+  Entry.Id := GNextVisualizer;
+  Entry.TypeNames := ',' + LowerCase(string(ATypeNames).Replace(' ', '')) + ',';
+  Entry.Visualizer := AVisualizer;
+  Entry.Owner := GLoadingOwner;
+  GVisualizers := GVisualizers + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TVisualizerServices.UnregisterVisualizer(AId: Integer);
+begin
+  for var Index := High(GVisualizers) downto 0 do
+    if GVisualizers[Index].Id = AId then
+      Delete(GVisualizers, Index, 1);
+end;
+
+function PluginVisualizedValue(const ATypeName, AValue: string; out AShown: string): Boolean;
+begin
+  AShown := '';
+  var Wanted := ',' + LowerCase(ATypeName) + ',';
+  for var Entry in GVisualizers do
+    if (ATypeName <> '') and (Pos(Wanted, Entry.TypeNames) > 0) then
+      try
+        AShown := string(Entry.Visualizer.Display(WideString(ATypeName), WideString(AValue)));
+        if AShown <> '' then
+          Exit(True);
+      except
+        { a visualizer's failure: the debugger's own text }
+      end;
+  Result := False;
+end;
+
 var
   GServices: IIdeServices;
   GCommands: ICommandServices;
   GMenus: IMenuServices;
+  GVisualizerServices: IVisualizerServices;
+
+function CoreVisualizerServices: IVisualizerServices;
+begin
+  if GVisualizerServices = nil then
+    GVisualizerServices := TVisualizerServices.Create;
+  Result := GVisualizerServices;
+end;
 
 function CoreCommandServices: ICommandServices;
 begin
@@ -229,6 +294,9 @@ begin
   { its commands and notifiers (their code lives in the library) go first }
   UnregisterCommands(Pointer(AModule));
   RemoveEventListeners(Pointer(AModule));
+  for var Index := High(GVisualizers) downto 0 do
+    if GVisualizers[Index].Owner = Pointer(AModule) then
+      Delete(GVisualizers, Index, 1);
   FreeLibrary(AModule);
 end;
 
@@ -239,6 +307,8 @@ finalization
   GServices := nil;
   GCommands := nil;
   GMenus := nil;
+  GVisualizerServices := nil;
+  GVisualizers := nil;
   GMenuItems.Free;
 
 end.

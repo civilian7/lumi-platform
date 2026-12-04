@@ -44,6 +44,11 @@ type
     procedure Event(const AName, ADataJson: WideString); safecall;
   end;
 
+  { the debugger shows a TPoint as (x, y) }
+  TPointVisualizer = class(TInterfacedObject, IDebugVisualizer)
+    function Display(const ATypeName, AValue: WideString): WideString; safecall;
+  end;
+
 function TGreet.Execute(const AArgsJson: WideString): WideString;
 begin
   var Args := if AArgsJson = '' then '{}' else AArgsJson;
@@ -86,6 +91,11 @@ begin
   Heard := Heard + AName + ' ';
 end;
 
+function TPointVisualizer.Display(const ATypeName, AValue: WideString): WideString;
+begin
+  Result := 'point ' + AValue;
+end;
+
 function IdePluginApiVersion: Integer; stdcall;
 begin
   Result := IdeApiVersion;
@@ -102,6 +112,7 @@ begin
   Services.Commands.RegisterCommand('hello.fail', 'Fail', '실패', 'plugin', '', '', TFail.Create);
   Services.Menus.AddMenuItem('tools', 'hello.greet');
   Services.AddNotifier(TModuleNotifier.Create, 'module.*');
+  Services.Visualizers.RegisterVisualizer('TPoint, TSmallPoint', TPointVisualizer.Create);
   Services.Messages.Add('hello plugin: loaded (API ' + IntToStr(Services.Version) + ')', '', 0, 0, '', '');
 end;
 

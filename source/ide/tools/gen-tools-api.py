@@ -273,6 +273,20 @@ type
     ['{0D5E7A21-6B3C-4F98-A1E4-7C2B9D3F5A60}']
     procedure Event(const AName, ADataJson: WideString); safecall;
   end;
+
+  { a debugger visualizer: how a value of its types is shown in the locals, the watches and the hints ('' the
+    debugger's own text) }
+  IDebugVisualizer = interface
+    ['{7A3C9E15-2D84-4B61-9F07-C5E8B1A36D42}']
+    function Display(const ATypeName, AValue: WideString): WideString; safecall;
+  end;
+
+  IVisualizerServices = interface
+    ['{B91D4F28-6E37-4A05-8C1B-3F2A7D9E5C14}']
+    { ATypeNames: comma separated ('TPoint,TRect'), any case: the visualizer's id }
+    function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
+    procedure UnregisterVisualizer(AId: Integer); safecall;
+  end;
 """
 
 
@@ -292,7 +306,8 @@ def write_tools_api(services):
             '    function Commands: ICommandServices; safecall;', '    function Menus: IMenuServices; safecall;',
             "    { the notifier gets the events AEvents names ('module.*,build.finished'; '' all): its id }",
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
-            '    procedure RemoveNotifier(AId: Integer); safecall;']
+            '    procedure RemoveNotifier(AId: Integer); safecall;',
+            '    function Visualizers: IVisualizerServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '  TIdePluginApiVersion = function: Integer; stdcall;',
@@ -326,7 +341,8 @@ def write_services_impl(services):
     out += ['    function Version: Integer; safecall;', '    function Language: WideString; safecall;',
             '    function Commands: ICommandServices; safecall;', '    function Menus: IMenuServices; safecall;',
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
-            '    procedure RemoveNotifier(AId: Integer); safecall;']
+            '    procedure RemoveNotifier(AId: Integer); safecall;',
+            '    function Visualizers: IVisualizerServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '{ a command\'s JSON answer read as a value (a string unquoted) or one of its properties }',
@@ -373,6 +389,8 @@ def write_services_impl(services):
             'function TIdeServicesRoot.AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer;',
             'begin', '  Result := AddIdeNotifier(ANotifier, string(AEvents));', 'end;', '',
             'procedure TIdeServicesRoot.RemoveNotifier(AId: Integer);', 'begin', '  RemoveIdeNotifier(AId);', 'end;', '',
+            'function TIdeServicesRoot.Visualizers: IVisualizerServices;', 'begin',
+            '  Result := CoreVisualizerServices;', 'end;', '',
             'function NewIdeServices: IIdeServices;', 'begin', '  var Root := TIdeServicesRoot.Create;']
     out += ['  Root.F%s := T%s.Create;' % (block['property'], block['name'][1:]) for block, _ in blocks]
     out += ['  Result := Root;', 'end;', '', 'end.', '']

@@ -22,16 +22,34 @@ Arguments: `name: type`, `?` when optional.
 | Method | Description | Arguments | Result |
 |---|---|---|---|
 | `debug.addWatch` | Add a watch | expr: string |  |
-| `debug.evaluate` | Evaluate an expression in the paused program | expr: string |  |
-| `debug.setValue` | Change a variable in the paused program | expr: string, value: string |  |
-| `debug.state` | Debugger state |  |  |
+| `debug.breakpoints` | Source breakpoints |  | breakpoints: array? |
+| `debug.callStack` | The paused program's call stack |  | frames: array?, current: integer? |
+| `debug.continue` | Continue the paused program |  |  |
+| `debug.evaluate` | Evaluate an expression in the paused program | expr: string | value: string? |
+| `debug.locals` | The paused frame's local variables |  | locals: array? |
+| `debug.pause` | Pause the running program |  |  |
+| `debug.removeBreakpoint` | Remove a source breakpoint | path: string, line: integer |  |
+| `debug.runTo` | Run to a line | path: string, line: integer |  |
+| `debug.setBreakpoint` | Set a source breakpoint (or change its condition, on or off) | path: string, line: integer, condition: string?, enabled: boolean? | file: string?, line: integer?, enabled: boolean?, condition: string? |
+| `debug.setValue` | Change a variable in the paused program | expr: string, value: string | value: string? |
+| `debug.start` | Start debugging: the project built for debugging, run under the debugger |  |  |
+| `debug.state` | Debugger state |  | running: boolean?, paused: boolean?, file: string?, line: integer?, breakpoints: array?, locals: array?, watches: array? |
+| `debug.step` | Step | kind: string? |  |
+| `debug.stop` | Stop debugging (the program ended) |  |  |
+| `debug.threads` | Threads |  | threads: array? |
 | `debug.toggleBreakpoint` | Toggle a breakpoint | path: string, line: integer, condition: string? |  |
 | `debug.visualize` | TStrings Visualizer | expression: string |  |
 
 | Event | Data |
 |---|---|
-| `debug.ended` |  |
-| `debug.paused` |  |
+| `debug.ended` | code |
+| `debug.exception` | class, message |
+| `debug.moduleLoaded` | path |
+| `debug.output` | text |
+| `debug.paused` | file, line, reason |
+| `debug.resumed` | how |
+| `debug.started` | event |
+| `debug.thread` | id |
 
 ## designer
 

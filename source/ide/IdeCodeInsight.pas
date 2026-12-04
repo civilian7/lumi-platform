@@ -528,7 +528,7 @@ begin
   HierarchyCallees := ACallees;
   if AName = '' then
     Exit;
-  Sources := Shell.ProjectSources;
+  Sources := Shell.ProjectArea.ProjectSources;
   Visited := TStringList.Create;
   try
     Visited.CaseSensitive := False;
@@ -593,7 +593,7 @@ begin
   if AName = '' then
     Exit;
   { every project type: its file, line, its bases (class(TBase, IX)) }
-  for var Source in Shell.ProjectSources do
+  for var Source in Shell.ProjectArea.ProjectSources do
     for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
       if TypeNode.Kind in [okClass, okInterface] then
       begin
@@ -665,7 +665,7 @@ begin
   var Routines := TStringList.Create;
   try
     Routines.CaseSensitive := False;
-    for var Source in Shell.ProjectSources do
+    for var Source in Shell.ProjectArea.ProjectSources do
     begin
       var Outline := Outlines.Outline(Source.FileName, Source.Text);
       for var Index := 0 to Outline.Root.Count - 1 do
@@ -698,7 +698,7 @@ begin
   { the classes of the project (this file as it is in its editor): each one's first base, its methods }
   var TypeNames, TypeBases: TArray<string>;
   var Methods: TArray<TMethodAt> := nil;
-  var Sources := Shell.ProjectSources;
+  var Sources := Shell.ProjectArea.ProjectSources;
   var Seen := False;
   for var Index := 0 to High(Sources) do
     if SameText(Sources[Index].FileName, AFileName) then
@@ -875,7 +875,7 @@ begin
     Shell.AddPeekZone(AEditor);
   if not EditorsCodeLens or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
-  var Sources := Shell.ProjectSources;
+  var Sources := Shell.ProjectArea.ProjectSources;
   var Outline := Outlines.Outline(AFileName, AEditor.Text);
   for var Index := 0 to Outline.Root.Count - 1 do
   begin

@@ -544,7 +544,7 @@ begin
   var Active := Shell.ActiveEditor;
   if Assigned(Active) and Assigned(Shell.Tabs.ActivePage) then
     QuickCheck(Active, Shell.Tabs.ActivePage.Hint);
-  if InsightRunning or not Shell.HasProject then
+  if InsightRunning or not Shell.ProjectArea.HasProject then
     Exit;
   InsightRunning := True;
   var Folder := IncludeTrailingPathDelimiter(Shell.FFolder);

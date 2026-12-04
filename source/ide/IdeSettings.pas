@@ -1315,13 +1315,13 @@ begin
     State.Configs := TComboBox.Create(Dialog);
     State.Configs.Parent := ConfigBar;
     State.Configs.SetBounds(120, 9, 240, 28);
-    State.Names := [''] + Shell.ProjectConfigurations(AFolder);
+    State.Names := [''] + Shell.ProjectArea.ProjectConfigurations(AFolder);
     if Length(State.Names) = 1 then
       State.Names := State.Names + ['Debug', 'Release'];
     for var Name in State.Names do
     begin
       State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
-      State.Values := State.Values + [Shell.ReadProjectDetails(AFolder, Name)];
+      State.Values := State.Values + [Shell.ProjectArea.ReadProjectDetails(AFolder, Name)];
     end;
     State.Initial := Copy(State.Values);
     var Details := State.Values[0];
@@ -1342,8 +1342,8 @@ begin
       end;
     { General: the main file, the unit folders, the unit scopes }
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
-    var Values := [Shell.ReadProjectSetting(AFolder, 'main'), Shell.ReadProjectSetting(AFolder, 'paths'),
-      Shell.ReadProjectSetting(AFolder, 'unitScopes')];
+    var Values := [Shell.ProjectArea.ReadProjectSetting(AFolder, 'main'), Shell.ProjectArea.ReadProjectSetting(AFolder, 'paths'),
+      Shell.ProjectArea.ReadProjectSetting(AFolder, 'unitScopes')];
     var Edits: TArray<TSCEdit> := nil;
     for var Index := 0 to High(Captions) do
     begin
@@ -1411,7 +1411,7 @@ begin
     State.StripBox := StripBox;
     State.StackSize := StackSizeBox;
     { the active configuration's values first (Delphi's) }
-    var ActiveName := Shell.ActiveConfiguration(AFolder);
+    var ActiveName := Shell.ProjectArea.ActiveConfiguration(AFolder);
     State.Shown := 0;
     for var Index := 1 to High(State.Names) do
       if SameText(State.Names[Index], ActiveName) then
@@ -1428,12 +1428,12 @@ begin
     Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
     if Dialog.ShowModal = mrOk then
     begin
-      Shell.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
+      Shell.ProjectArea.WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
       Shell.WriteLeakReportWanted(AFolder, LeakBox.Checked);
       State.Values[State.Shown] := State.Harvest;
-      Shell.WriteProjectDetails(AFolder, State.Values[0]);
+      Shell.ProjectArea.WriteProjectDetails(AFolder, State.Values[0]);
       { a configuration: written when the project has it or its values were changed }
-      var Existing := Shell.ProjectConfigurations(AFolder);
+      var Existing := Shell.ProjectArea.ProjectConfigurations(AFolder);
       for var Index := 1 to High(State.Names) do
       begin
         var Listed := False;
@@ -1441,7 +1441,7 @@ begin
           if SameText(Name, State.Names[Index]) then
             Listed := True;
         if Listed or not SameDetails(State.Values[Index], State.Initial[Index]) then
-          Shell.WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
+          Shell.ProjectArea.WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
       end;
     end;
   finally

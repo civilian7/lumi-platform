@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics, IdeSettings;
+  IdeDiagnostics, IdeSettings, IdeProject;
 {$ENDREGION}
 
 type
@@ -150,7 +150,7 @@ begin
       '  try raise EAbort.Create(''ignored''); except ExitCode := 0; end;' + sLineBreak +
       '  WriteLn(Greeting);' + sLineBreak + '  Lines.Free;' + sLineBreak + 'end.' + sLineBreak;
     Shell.SaveActive;
-    Shell.BuildProject;
+    Shell.ProjectArea.BuildProject;
     Pump;
     Check('build passes', Shell.LastBuildOk and (Length(Shell.FDiagnostics) = 0),
       Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Length(Shell.FDiagnostics)]));
@@ -240,7 +240,7 @@ begin
     Pump;
     Check('english', (Shell.Panels[0].Title = 'Project') and (Shell.Panels[3].Title = 'Error List') and
       (Pos('Language: en', Shell.Output.Text) > 0), 'project panel="' + Shell.Panels[0].Title + '"');
-    Shell.BuildProject;
+    Shell.ProjectArea.BuildProject;
     Check('english sc text', SRes(@SInspectorHeaderPropText) = 'Name', 'inspector header="' + SRes(@SInspectorHeaderPropText) + '"');
     Check('english log', Pos('Build succeeded', Shell.Output.Text) > 0, 'last="' +
       Trim(Copy(Shell.Output.Text, Length(Shell.Output.Text) - 40, 41)) + '"');
@@ -866,8 +866,8 @@ begin
     ExecuteCommand('view.codeMetrics');
     ExecuteCommand('view.unitDependencies');
     var DependencyText := '';
-    for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
-      DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
+    for var Index := 0 to Shell.ProjectArea.DependencyTree.RootNodes.Count - 1 do
+      DependencyText := DependencyText + TTreeNode(Shell.ProjectArea.DependencyTree.RootNodes.Items[Index]).Text + ' ';
     Check('code metrics and dependencies', (Shell.CodeInsight.MetricsTree.RootNodes.Count > 0) and (Length(Shell.CodeInsight.MetricsRows) > 1) and
       (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.CodeInsight.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
     { the class row: its inheritance depth and children; the unit row: its uses and users }
@@ -904,12 +904,12 @@ begin
     { resources: a file added as one, written into lumi.json and read back }
     var LogoFile := TPath.Combine(Project, 'logo.ico');
     TFile.WriteAllText(LogoFile, 'x');
-    Shell.WriteResources(Project, [Shell.ResourceFor(Project, LogoFile)]);
-    var ResourcesBack := Shell.ReadResources(Project);
-    Shell.WriteResources(Project, nil);
+    Shell.ProjectArea.WriteResources(Project, [Shell.ProjectArea.ResourceFor(Project, LogoFile)]);
+    var ResourcesBack := Shell.ProjectArea.ReadResources(Project);
+    Shell.ProjectArea.WriteResources(Project, nil);
     TFile.Delete(LogoFile);
     Check('project resources', (Length(ResourcesBack) = 1) and (ResourcesBack[0].Name = 'LOGO') and (ResourcesBack[0].Kind = 'ICON') and
-      (ResourcesBack[0].FileName = 'logo.ico') and (Length(Shell.ReadResources(Project)) = 0), '');
+      (ResourcesBack[0].FileName = 'logo.ico') and (Length(Shell.ProjectArea.ReadResources(Project)) = 0), '');
     { highlighting by kind: a style sheet opened in the editor is colored, its highlighter is there }
     var SheetFile := TPath.Combine(Project, 'app.css');
     TFile.WriteAllText(SheetFile, ':root { --accent: rgb(0 103 192); }'#10, TEncoding.UTF8);
@@ -1305,8 +1305,8 @@ begin
       ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
     end;
     Check('editor: toggle case', ToggledOk and (ShapesEditor.Lines[0] = ToggleLine), ShapesEditor.Lines[0]);
-    Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
-      Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
+    Check('units and forms', (Length(Shell.ProjectArea.ProjectUnits) >= 2) and (Length(Shell.ProjectArea.ProjectForms) >= 2),
+      Format('units=%d forms=%d', [Length(Shell.ProjectArea.ProjectUnits), Length(Shell.ProjectArea.ProjectForms)]));
     { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }
     var Candidates: TCompletionProposalParams := Default(TCompletionProposalParams);
     Candidates.Items := TTextEditorCompletionProposalItems.Create;
@@ -1325,10 +1325,10 @@ begin
     Check('api state', (Pos('"files":[', State) > 0) and (Pos('Hello.pas', State) > 0), Copy(State, 1, 160));
     var EditorText := ExecuteCommand('editor.text', '{"path":"' + MainFile.Replace('\', '\\') + '"}');
     Check('api editor text', Pos('WriteLn(Greeting)', EditorText) > 0, Copy(EditorText, 1, 120));
-    Shell.BuildProject('check');
+    Shell.ProjectArea.BuildProject('check');
     Check('syntax check', Shell.LastBuildOk, IntToStr(Length(Shell.FDiagnostics)));
     var Built := ExecuteCommand('ide.build');
-    var Information := string.Join('|', Shell.ProjectInformation);
+    var Information := string.Join('|', Shell.ProjectArea.ProjectInformation);
     Check('project information', Information.Contains('=' + SRes(@SInfoSucceeded)) and Information.Contains(' bytes'), Information);
     Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
     { File: a new form (unit + form file, in the designer), a new unit; closing tabs }
@@ -1344,7 +1344,7 @@ begin
     var FrameDesign := Shell.ActiveDesign;
     var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Frame1.pas') then
       TFile.ReadAllText(ExtractFilePath(MainFile) + 'Frame1.pas', TEncoding.UTF8) else '';
-    Shell.BuildProject('check');
+    Shell.ProjectArea.BuildProject('check');
     Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
       FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
       if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
@@ -1380,7 +1380,7 @@ begin
     var EnvironmentBack := TIdeOptions.FromJson(EnvironmentOptions.ToJson);
     var KeptRecentCount := Shell.Options.RecentCount;
     Shell.Options.RecentCount := 1;
-    var RecentShown := Length(Shell.RecentProjects);
+    var RecentShown := Length(Shell.ProjectArea.RecentProjects);
     Shell.Options.RecentCount := KeptRecentCount;
     Check('options page: ide environment', not EnvironmentBack.WelcomeAtStart and (EnvironmentBack.RecentCount = 3) and
       TIdeOptions.Defaults.WelcomeAtStart and (TIdeOptions.Defaults.RecentCount = 10) and (RecentShown <= 1),
@@ -1392,7 +1392,7 @@ begin
     var DetailsFolder := TPath.Combine(ExtractFilePath(MainFile), 'projectdetails-check');
     ForceDirectories(DetailsFolder);
     TFile.WriteAllText(TPath.Combine(DetailsFolder, 'lumi.json'), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
-    var OldStyle := Shell.ReadProjectDetails(DetailsFolder);
+    var OldStyle := Shell.ProjectArea.ReadProjectDetails(DetailsFolder);
     var WantedDetails := Default(TProjectDetails);
     WantedDetails.Optimization := 3;
     WantedDetails.RangeChecks := True;
@@ -1401,13 +1401,13 @@ begin
     WantedDetails.DisabledMessages := '5025;5027';
     WantedDetails.MapFile := True;
     WantedDetails.StackSize := 2097152;
-    Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+    Shell.ProjectArea.WriteProjectDetails(DetailsFolder, WantedDetails);
     var DetailsText := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8).Replace(' ', '')
       .Replace(#9, '').Replace(#13, '').Replace(#10, '');
-    var DetailsBack := Shell.ReadProjectDetails(DetailsFolder);
+    var DetailsBack := Shell.ProjectArea.ReadProjectDetails(DetailsFolder);
     WantedDetails.Optimization := 0;
     WantedDetails.RangeChecks := False;
-    Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+    Shell.ProjectArea.WriteProjectDetails(DetailsFolder, WantedDetails);
     var Cleared := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8);
     TDirectory.Delete(DetailsFolder, True);
     Check('project options: compiler, hints, linker', (OldStyle.Optimization = 2) and
@@ -1423,16 +1423,16 @@ begin
     ForceDirectories(ConfigFolder);
     TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"] }',
       TEncoding.UTF8);
-    Shell.SetActiveConfiguration(ConfigFolder, 'Release');
-    var MadeConfigs := string.Join(',', Shell.ProjectConfigurations(ConfigFolder));
-    var ReleaseDetails := Shell.ReadProjectDetails(ConfigFolder, 'Release');
-    var DebugDetails := Shell.ReadProjectDetails(ConfigFolder, 'Debug');
+    Shell.ProjectArea.SetActiveConfiguration(ConfigFolder, 'Release');
+    var MadeConfigs := string.Join(',', Shell.ProjectArea.ProjectConfigurations(ConfigFolder));
+    var ReleaseDetails := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Release');
+    var DebugDetails := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Debug');
     var NoRange := ReleaseDetails;
     NoRange.RangeChecks := False;
-    Shell.WriteProjectDetails(ConfigFolder, NoRange, 'Release');
-    var ReleaseAfter := Shell.ReadProjectDetails(ConfigFolder, 'Release');
-    var BaseAfter := Shell.ReadProjectDetails(ConfigFolder);
-    var ActiveAfter := Shell.ActiveConfiguration(ConfigFolder);
+    Shell.ProjectArea.WriteProjectDetails(ConfigFolder, NoRange, 'Release');
+    var ReleaseAfter := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Release');
+    var BaseAfter := Shell.ProjectArea.ReadProjectDetails(ConfigFolder);
+    var ActiveAfter := Shell.ProjectArea.ActiveConfiguration(ConfigFolder);
     TDirectory.Delete(ConfigFolder, True);
     Check('build configurations', (MadeConfigs = 'Debug,Release') and (ActiveAfter = 'Release') and
       (ReleaseDetails.Optimization = 2) and not ReleaseDetails.DebugInfo and ReleaseDetails.RangeChecks and
@@ -1448,11 +1448,11 @@ begin
       begin
         Result := AText.Replace(' ', '').Replace(#9, '').Replace(#13, '').Replace(#10, '');
       end;
-    var PlainSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+    var PlainSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.dpr'));
     ForceDirectories(Shell.DefaultProjectFolder);
-    Shell.WriteProjectSettings(Shell.DefaultProjectFolder, '', '.;lib', '');
-    Shell.WriteCompilerOptions(Shell.DefaultProjectFolder, 'TRACE', True, False);
-    var DefaultSettings := Squeezed(Shell.NewProjectSettings('P.dpr'));
+    Shell.ProjectArea.WriteProjectSettings(Shell.DefaultProjectFolder, '', '.;lib', '');
+    Shell.ProjectArea.WriteCompilerOptions(Shell.DefaultProjectFolder, 'TRACE', True, False);
+    var DefaultSettings := Squeezed(Shell.ProjectArea.NewProjectSettings('P.dpr'));
     TDirectory.Delete(Shell.DefaultProjectFolder, True);
     Shell.DefaultProjectFolder := KeptDefaultFolder;
     Check('project default options', PlainSettings.Contains('"paths":["."]') and
@@ -1460,11 +1460,11 @@ begin
       DefaultSettings.Contains('"defines":["TRACE"]') and DefaultSettings.Contains('"optimize":true'),
       PlainSettings + ' / ' + DefaultSettings);
     { Project > Dependencies (Delphi's): what a project needs is built before it, each once, a cycle broken }
-    var KeptDependencies := Shell.GroupDependencies;
-    Shell.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',
+    var KeptDependencies := Shell.ProjectArea.GroupDependencies;
+    Shell.ProjectArea.GroupDependencies := ['C:\g\app' + #9 + 'C:\g\lib', 'C:\g\lib' + #9 + 'C:\g\core',
       'C:\g\core' + #9 + 'C:\g\app'];
-    var Ordered := string.Join(',', Shell.BuildOrder(['C:\g\tool', 'C:\g\app', 'C:\g\lib']));
-    Shell.GroupDependencies := KeptDependencies;
+    var Ordered := string.Join(',', Shell.ProjectArea.BuildOrder(['C:\g\tool', 'C:\g\app', 'C:\g\lib']));
+    Shell.ProjectArea.GroupDependencies := KeptDependencies;
     Check('project dependencies: build order', Ordered = 'C:\g\tool,C:\g\core,C:\g\lib,C:\g\app', Ordered);
     { Project > Clear Unit Cache / Clean (Delphi 13.2's): the units' folder, then the whole build output; nothing
       else of the project }
@@ -1506,7 +1506,7 @@ begin
       Shell.Tabs.ActivePage := ModuleDesign.Page;
       ExecuteCommand('file.close');
     end;
-    Shell.BuildProject('check');
+    Shell.ProjectArea.BuildProject('check');
     var PaletteHasModule := False;
     for var PaletteClass in Shell.Palette.AllClasses do
       PaletteHasModule := PaletteHasModule or PaletteClass.InheritsFrom(UI.ExtCtrls.TDataModule);
@@ -1536,7 +1536,7 @@ begin
     var UsedDesign := Shell.UseRepositoryItem('CheckItem');
     var UsedUnit := if FileExists(ExtractFilePath(MainFile) + 'Form2.pas') then
       TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form2.pas', TEncoding.UTF8) else '';
-    Shell.BuildProject('check');
+    Shell.ProjectArea.BuildProject('check');
     var UsedBuilt := Shell.LastBuildOk;
     Check('object repository', AddedToRepository and RepositoryListed and Assigned(UsedDesign) and
       (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Form2;') and
@@ -1662,19 +1662,19 @@ begin
     TFile.WriteAllText(LangUnit, 'unit Greeting;' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
       'resourcestring' + sLineBreak + '  SHello = ''안녕''''하세요'';' + sLineBreak + sLineBreak + 'implementation' + sLineBreak +
       sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
-    var LanguageAdded := Shell.AddProjectLanguage('en');
-    var EnFile := Shell.ProjectLanguageFile('en');
+    var LanguageAdded := Shell.ProjectArea.AddProjectLanguage('en');
+    var EnFile := Shell.ProjectArea.ProjectLanguageFile('en');
     var EnText := if FileExists(EnFile) then TFile.ReadAllText(EnFile, TEncoding.UTF8) else '';
-    Shell.BuildProject;
+    Shell.ProjectArea.BuildProject;
     var LanguageBuilt := Shell.LastBuildOk;
     var BuiltLang := FileExists(TPath.Combine(ExtractFilePath(Shell.LastOutput), 'data\lang\en\' + ExtractFileName(EnFile)));
     TFile.WriteAllText(EnFile, EnText.Replace('Greeting.SHello=안녕''하세요', 'Greeting.SHello=Hello'), TEncoding.UTF8);
     TFile.WriteAllText(LangUnit, TFile.ReadAllText(LangUnit, TEncoding.UTF8).Replace('resourcestring' + sLineBreak,
       'resourcestring' + sLineBreak + '  SBye = ''잘 가요'';' + sLineBreak), TEncoding.UTF8);
-    Shell.UpdateProjectLanguages;
+    Shell.ProjectArea.UpdateProjectLanguages;
     var Updated := TFile.ReadAllText(EnFile, TEncoding.UTF8);
-    var LanguageRemoved := Shell.RemoveProjectLanguage('en');
-    var MainUses := TFile.ReadAllText(Shell.ProjectMainFile, TEncoding.UTF8).Contains('ProjectLanguages');
+    var LanguageRemoved := Shell.ProjectArea.RemoveProjectLanguage('en');
+    var MainUses := TFile.ReadAllText(Shell.ProjectArea.ProjectMainFile, TEncoding.UTF8).Contains('ProjectLanguages');
     Check('project languages', LanguageAdded and EnText.Contains('@lang=en') and EnText.Contains('Greeting.SHello=안녕''하세요') and
       LanguageBuilt and BuiltLang and Updated.Contains('Greeting.SHello=Hello') and Updated.Contains('Greeting.SBye=잘 가요') and
       LanguageRemoved and not DirectoryExists(ExtractFilePath(EnFile)) and MainUses,
@@ -2077,7 +2077,7 @@ begin
         Check('new package, new component, install component', False, E.ClassName + ': ' + E.Message);
     end;
     { Save Project As: not into the project's own folder (nor one inside it); the new commands there }
-    var IntoItself := Shell.SaveProjectAs(Shell.FFolder + '\copy');
+    var IntoItself := Shell.ProjectArea.SaveProjectAs(Shell.FFolder + '\copy');
     Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and
       FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
       FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
@@ -2085,7 +2085,7 @@ begin
       theirs, the native library its HTTP client loads }
     var IdeNeeds := '';
     try
-      for var Needed in Shell.DeploymentFiles(ParamStr(0)) do
+      for var Needed in Shell.ProjectArea.DeploymentFiles(ParamStr(0)) do
         IdeNeeds := IdeNeeds + ExtractFileName(Needed) + ' ';
     except
       on E: Exception do
@@ -2190,16 +2190,16 @@ begin
     TFile.WriteAllText(TPath.Combine(SecondProject, 'lumi.json'), '{ "main": "Second.dpr" }');
     TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.dpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
     var FirstProject := Shell.FFolder;
-    var GroupAdded := Shell.AddProjectToGroup(SecondProject);
-    var GroupMade := FileExists(Shell.GroupFile) and (Length(Shell.GroupProjects) = 2);
+    var GroupAdded := Shell.ProjectArea.AddProjectToGroup(SecondProject);
+    var GroupMade := FileExists(Shell.ProjectArea.GroupFile) and (Length(Shell.ProjectArea.GroupProjects) = 2);
     var GroupTree := (Shell.Tree.RootNodes.Count = 1) and (TTreeNode(Shell.Tree.RootNodes.Items[0]).Children.Count = 2);
     Shell.OpenFolder(SecondProject);
     var Activated := SameText(Shell.FFolder, SecondProject);
     Shell.OpenFolder(FirstProject);
-    var GroupRemoved := Shell.RemoveProjectFromGroup(SecondProject) and (Length(Shell.GroupProjects) = 1);
-    var GroupFileMade := Shell.GroupFile;
-    Shell.GroupFile := '';
-    Shell.GroupProjects := nil;
+    var GroupRemoved := Shell.ProjectArea.RemoveProjectFromGroup(SecondProject) and (Length(Shell.ProjectArea.GroupProjects) = 1);
+    var GroupFileMade := Shell.ProjectArea.GroupFile;
+    Shell.ProjectArea.GroupFile := '';
+    Shell.ProjectArea.GroupProjects := nil;
     Shell.OpenFolder(FirstProject);
     System.SysUtils.DeleteFile(GroupFileMade);
     TDirectory.Delete(SecondProject, True);
@@ -2268,8 +2268,8 @@ begin
     { Project > Add to Project: a file copied into the project's folder (a second time: not again) }
     var AddSource := TPath.Combine(ExtractFilePath(ParamStr(0)), 'AddedUnit.pas');
     TFile.WriteAllText(AddSource, 'unit AddedUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
-    var AddedFirst := Shell.AddFilesToProject([AddSource]);
-    var AddedAgain := Shell.AddFilesToProject([AddSource]);
+    var AddedFirst := Shell.ProjectArea.AddFilesToProject([AddSource]);
+    var AddedAgain := Shell.ProjectArea.AddFilesToProject([AddSource]);
     var AddedThere := FileExists(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
     System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
     System.SysUtils.DeleteFile(AddSource);
@@ -2795,12 +2795,12 @@ begin
     var ProjectFolder := ExtractFilePath(MainFile);
     var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
     TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
-    Shell.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
-    Shell.WriteCompilerOptions(ProjectFolder, 'DEMO;TRACE', True, False);
-    Check('project options', (Shell.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
-      (Shell.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
-      (Shell.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
-      Shell.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ReadProjectFlag(ProjectFolder, 'debugInfo'),
+    Shell.ProjectArea.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
+    Shell.ProjectArea.WriteCompilerOptions(ProjectFolder, 'DEMO;TRACE', True, False);
+    Check('project options', (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
+      (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
+      (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ProjectArea.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
+      Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ProjectArea.ReadProjectFlag(ProjectFolder, 'debugInfo'),
       TFile.ReadAllText(ProjectFolder + 'lumi.json'));
     TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
     { the options: written and read back, put on the designs }

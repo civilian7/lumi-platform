@@ -272,7 +272,7 @@ begin
   Shell.SaveAll;
   Shell.BuildForDebugging := True;
   try
-    Shell.BuildProject;
+    Shell.ProjectArea.BuildProject;
   finally
     Shell.BuildForDebugging := False;
   end;

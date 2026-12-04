@@ -86,7 +86,7 @@ begin
   if (TestFolder <> '') and DirectoryExists(TestFolder) then
     Exit(TestFolder);
   Result := '';
-  var Projects := [Shell.FFolder] + Shell.GroupProjects;
+  var Projects := [Shell.FFolder] + Shell.ProjectArea.GroupProjects;
   for var Project in Projects do
   begin
     if (Project = '') or not FileExists(TPath.Combine(Project, 'lumi.json')) then
@@ -226,7 +226,7 @@ begin
   if not Result then
   begin
     var KeptOutput := Shell.LastOutput;
-    Shell.ApplyBuildReport(Report);
+    Shell.ProjectArea.ApplyBuildReport(Report);
     Shell.LastOutput := KeptOutput;
   end;
 end;
@@ -331,7 +331,7 @@ begin
     Exit;
   { measured: the project's folders and the test project's }
   var Folders: TArray<string> := nil;
-  for var Candidate in [Shell.FFolder] + Shell.GroupProjects + [Folder] do
+  for var Candidate in [Shell.FFolder] + Shell.ProjectArea.GroupProjects + [Folder] do
     if (Candidate <> '') and not IsListed(Candidate, Folders) then
       Folders := Folders + [Candidate];
   var Lumi := GetEnvironmentVariable('LUMI');

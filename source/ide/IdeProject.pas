@@ -1,0 +1,1662 @@
+﻿unit IdeProject;
+
+{ projects and project groups: their files, settings and details, configurations, dependencies and the build order, languages, resources, deployment, information, and building them - moved out of TIdeShell }
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils, System.Classes, System.UITypes, System.Process, System.RegExpr, Winapi.Windows, Winapi.Messages,
+  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
+  UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, Net.Json, SCJson,
+  SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit,
+  Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCBar, SCTerminal,
+  TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
+  SCStatusBar, SCImageBox, LumiPe, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, SCMarkdownViewer,
+  SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
+  IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
+  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup;
+{$ENDREGION}
+
+type
+  TIdeProject = class
+  public
+    { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
+    ShellForm: Vcl.Forms.TForm;
+    DependencyTree: TTreeView;
+    { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
+    GroupFile: string;
+    { Delphi's Project Dependencies: project TAB a project it needs, built before it (the group file's) }
+    GroupDependencies: TArray<string>;
+    GroupProjects: TArray<string>;
+    constructor Create(AShell: Vcl.Forms.TForm);
+    function DependenciesOf(const AProject: string): TArray<string>;
+    { the projects with what they need before them, each once (a cycle broken where it closes) }
+    function BuildOrder(const AProjects: TArray<string>): TArray<string>;
+    procedure ProjectDependenciesDialog;
+    { the project's (AConfig '') or a build configuration's (its keys over the project's) }
+    function ReadProjectDetails(const AFolder: string; const AConfig: string = ''): TProjectDetails;
+    { the project's, or a build configuration's: every key written (a configuration's false overrides the project's
+      true) }
+    procedure WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string = '');
+    { Delphi's build configurations: lumi.json "configurations", the active one "configuration" ('' none) }
+    function ProjectConfigurations(const AFolder: string): TArray<string>;
+    function ActiveConfiguration(const AFolder: string): string;
+    { the active one set (Debug and Release made first when the project has none) }
+    procedure SetActiveConfiguration(const AFolder, AName: string);
+    procedure UpdateConfigurationMenu;
+    { a new project's lumi.json: the default options with its main file }
+    function NewProjectSettings(const AMain: string): string;
+    { the active project after the ones it needs (Compile, Build) }
+    procedure BuildWithDependencies;
+    function RecentProjects: TArray<string>;
+    { the project's units, and the units that have a form file (Ctrl+F12, Shift+F12) }
+    function ProjectUnits: TArray<string>;
+    function ProjectForms: TArray<string>;
+    { File > Save Project As: the project's files (not its build output, lib, .git) copied into AFolder, which
+      is opened then; '' or why not }
+    function SaveProjectAs(const AFolder: string): string;
+    { the data windows declared in the project's forms (Name: TDataWindow with its Url and Columns) }
+    function ProjectDataSources: TArray<TDataSource>;
+    { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
+      units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
+    function DeploymentFiles(const AProgram: string): TArray<string>;
+    { Project > Languages (Delphi's resource DLLs, here SCLang's language files): the resource strings of the
+      project's units' interfaces; the languages in data\lang\<code>; adding one writes its file (each string
+      with the text compiled in, for the translator) and ProjectLanguages.pas, which registers the strings
+      (the main file uses it); updating adds the strings new since, keeping what is translated }
+    function ProjectResourceStrings: TArray<TProjectResString>;
+    function ProjectLanguageCodes: TArray<string>;
+    function ProjectLanguageFile(const ACode: string): string;
+    procedure UpdateProjectLanguages;
+    function AddProjectLanguage(const ACode: string): Boolean;
+    function RemoveProjectLanguage(const ACode: string): Boolean;
+    { a new project's parent folder: the open project's, else the one the user picks ('' none) }
+    function NewProjectParent: string;
+    { Project > Clean (AUnitsOnly: Clear Unit Cache): the project's build output (out\, its units out\dcu\) deleted }
+    procedure CleanProject(AUnitsOnly: Boolean);
+    { lumi.json's main: the program file ('' without a project) }
+    function ProjectMainFile: string;
+    procedure SaveGroup;
+    procedure OpenGroup(const AGroupFile: string);
+    { a project folder (one with lumi.json) into the group - a group beside it made first when there is none }
+    function AddProjectToGroup(const AFolder: string): Boolean;
+    { a project out of the group (its files stay) }
+    function RemoveProjectFromGroup(const AFolder: string): Boolean;
+    { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
+    function AddFilesToProject(const AFiles: TArray<string>): Integer;
+    { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
+    function ReadProjectSetting(const AFolder, AName: string): string;
+    procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
+    { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
+    function ReadProjectFlag(const AFolder, AName: string): Boolean;
+    procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
+    { Delphi's Project | Information: the project's source lines and units, the last build's state and
+      program size; as name/value lines (for the dialog and for tests) }
+    function ProjectInformation: TArray<string>;
+    procedure ProjectInformationDialog;
+    function ReadResources(const AFolder: string): TArray<TProjectResource>;
+    procedure WriteResources(const AFolder: string; const AResources: TArray<TProjectResource>);
+    { a file as a resource: its name from the file's (upper case, letters and digits), its type from the extension }
+    function ResourceFor(const AFolder, AFileName: string): TProjectResource;
+    procedure ResourcesDialog;
+    procedure RefreshDependencies;
+    { the project's sources: (file, text), an open one's text as typed }
+    function ProjectSources: TArray<TSourceText>;
+    { lumi build, or lumi check (Syntax Check: compiled, not linked) }
+    procedure BuildProject(const ACommand: string = 'build');
+    { a project is open: the folder has lumi.json or a program (.dpr) }
+    function HasProject: Boolean;
+    { lumi's JSON report: the result, the diagnostics into the error list }
+    procedure ApplyBuildReport(const AReport: string);
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  IdeShell, System.IOUtils, System.Math, System.Masks, System.TypInfo, Win32.System.Threading, Win32.System.Memory, Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme, TextEditor.KeyCommands, SCDirect2D, SCInputDialog, Insight.Syntax, Insight.Inspections, SCHttp.Client, TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeStrings;
+{$ENDREGION}
+
+type
+  { Delphi's Compiling window: what the compiler does, as lumi --progress tells it (lines handed over from
+    the build's thread, read on a timer) }
+  TBuildWatch = class(TComponent)
+  public
+    Shell: TIdeShell;
+    Dialog: Vcl.Forms.TForm;
+    StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TSCLabel;
+    Button: TSCButton;
+    { how far: the units compiled against the project's own (its .pas files and the program) }
+    Progress: TProgressBar;
+    ExpectedUnits: Integer;
+    Timer: UI.Timers.TTimer;
+    Incoming: TThreadList;
+    ProcessId: Cardinal;
+    Started: TDateTime;
+    UnitCount, HintCount, WarningCount, ErrorCount: Integer;
+    TotalLines: string;
+    Finished, Cancelled, Closing: Boolean;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { a line from the build's thread }
+    procedure Add(const ALine: string);
+    procedure Take(const ALine: string);
+    procedure Take2(const ALine: string);
+    procedure Tick(Sender: TObject);
+    procedure ButtonClick(Sender: TObject);
+    procedure CloseOnSuccessClick(Sender: TObject);
+    procedure ShowCounts;
+  end;
+
+constructor TBuildWatch.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Incoming := TThreadList.Create;
+  Started := Now;
+end;
+
+destructor TBuildWatch.Destroy;
+begin
+  Incoming.Free;
+  inherited Destroy;
+end;
+
+procedure TBuildWatch.Add(const ALine: string);
+begin
+  { a heap string of its own (NewStr gives nil for an empty line) }
+  var Item: PString;
+  New(Item);
+  Item^ := ALine;
+  var List := Incoming.LockList;
+  try
+    List.Add(Item);
+  finally
+    Incoming.UnlockList;
+  end;
+end;
+
+{ "Compiling X", "N lines compiled, ...", "file(l,c) Error: ..." }
+procedure TBuildWatch.Take(const ALine: string);
+begin
+  { -vq: a message number first, "(3104) Compiling X" }
+  var Text := ALine;
+  if Text.StartsWith('(') and (Pos(') ', Text) > 0) then
+    Text := Copy(Text, Pos(') ', Text) + 2, MaxInt);
+  Take2(Text);
+end;
+
+procedure TBuildWatch.Take2(const ALine: string);
+begin
+  if ALine.StartsWith('Compiling ') then
+  begin
+    Inc(UnitCount);
+    StateLabel.Caption := Format(SRes(@SBuildCurrent), [ExtractFileName(Trim(Copy(ALine, 11, MaxInt)))]);
+  end
+  else if Pos(' lines compiled', ALine) > 0 then
+    TotalLines := Trim(Copy(ALine, 1, Pos(' lines compiled', ALine) - 1))
+  else if (Pos(' Error: ', ALine) > 0) or (Pos(' Fatal: ', ALine) > 0) then
+    Inc(ErrorCount)
+  else if Pos(' Warning: ', ALine) > 0 then
+    Inc(WarningCount)
+  else if (Pos(' Hint: ', ALine) > 0) or (Pos(' Note: ', ALine) > 0) then
+    Inc(HintCount);
+end;
+
+procedure TBuildWatch.ShowCounts;
+begin
+  { the values only: their names stand beside them }
+  UnitsLabel.Caption := IntToStr(UnitCount);
+  LinesLabel.Caption := if TotalLines = '' then '-' else FormatFloat('#,##0', StrToIntDef(TotalLines, 0));
+  TimeLabel.Caption := FormatFloat('0.0', (Now - Started) * SecsPerDay) + 's';
+  HintsLabel.Caption := IntToStr(HintCount);
+  WarningsLabel.Caption := IntToStr(WarningCount);
+  ErrorsLabel.Caption := IntToStr(ErrorCount);
+  { below the end until the build is over (linking, the forms' check follow the last unit) }
+  if Assigned(Progress) and not Finished then
+    Progress.Position := Min(95, (UnitCount * 100) div System.Math.Max(1, ExpectedUnits));
+end;
+
+procedure TBuildWatch.Tick(Sender: TObject);
+begin
+  var Lines: TArray<string> := nil;
+  var List := Incoming.LockList;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      Lines := Lines + [PString(List[Index])^];
+      Dispose(PString(List[Index]));
+    end;
+    List.Clear;
+  finally
+    Incoming.UnlockList;
+  end;
+  for var Line in Lines do
+    Take(Line);
+  if not Closing then
+    ShowCounts;
+  if Finished and not Closing then
+  begin
+    Closing := True;
+    Timer.Enabled := False;
+    var Ok := Shell.LastBuildOk;
+    { the final counts: the report's, as the error list shows them }
+    if not Cancelled then
+    begin
+      HintCount := 0;
+      WarningCount := 0;
+      ErrorCount := 0;
+      for var Diagnostic in Shell.FDiagnostics do
+        { the compiler's closing "There were N errors" is not one more }
+        if Diagnostic.Message.StartsWith('(10026)') then
+          Continue
+        else if SameText(Diagnostic.Severity, 'error') or SameText(Diagnostic.Severity, 'fatal') then Inc(ErrorCount)
+        else if SameText(Diagnostic.Severity, 'warning') then Inc(WarningCount)
+        else Inc(HintCount);
+      ShowCounts;
+    end;
+    StateLabel.Caption := if Cancelled then SRes(@SBuildCancelled) else if Ok then SRes(@SBuildDone) else
+      Format(SRes(@SBuildFailedCount), [ErrorCount]);
+    Button.Caption := SRes(@SDialogOk);
+    if Ok and not Cancelled then
+      Progress.Position := 100;
+    if Cancelled or (Ok and Shell.Options.CloseOnSuccess) then
+      Dialog.ModalResult := mrOk;
+  end;
+end;
+
+procedure TBuildWatch.ButtonClick(Sender: TObject);
+begin
+  if Finished then
+  begin
+    Dialog.ModalResult := mrOk;
+    Exit;
+  end;
+  { cancel: lumi and the compiler under it }
+  Cancelled := True;
+  if ProcessId <> 0 then
+  begin
+    var Ignored := '';
+    RunCommand('taskkill', ['/F', '/T', '/PID', IntToStr(ProcessId)], Ignored, [poNoConsole]);
+  end;
+end;
+
+procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
+begin
+  Shell.Options.CloseOnSuccess := TSCCheckBox(Sender).Checked;
+  Shell.Settings.SaveOptions;
+end;
+
+type
+  { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
+  TIdeProjectShell = class helper for TIdeProject
+    function Shell: TIdeShell; inline;
+  end;
+
+function TIdeProjectShell.Shell: TIdeShell;
+begin
+  Result := TIdeShell(ShellForm);
+end;
+
+constructor TIdeProject.Create(AShell: Vcl.Forms.TForm);
+begin
+  inherited Create;
+  ShellForm := AShell;
+end;
+
+function TIdeProject.AddFilesToProject(const AFiles: TArray<string>): Integer;
+begin
+  Result := 0;
+  if Shell.FFolder = '' then
+    Exit;
+  for var Source in AFiles do
+  begin
+    var Target := TPath.Combine(Shell.FFolder, ExtractFileName(Source));
+    if not FileExists(Source) or SameText(ExpandFileName(Source), ExpandFileName(Target)) or FileExists(Target) then
+      Continue;
+    TFile.Copy(Source, Target);
+    { a unit's form comes with it }
+    var SourceForm := ChangeFileExt(Source, '.form');
+    if SameText(ExtractFileExt(Source), '.pas') and FileExists(SourceForm) and
+      not FileExists(ChangeFileExt(Target, '.form')) then
+      TFile.Copy(SourceForm, ChangeFileExt(Target, '.form'));
+    Inc(Result);
+  end;
+  if Result > 0 then
+    Shell.OpenFolder(Shell.FFolder);
+end;
+
+procedure TIdeProject.RefreshDependencies;
+begin
+  DependencyTree.RootNodes.Clear;
+  if Shell.FFolder = '' then
+    Exit;
+  { the project's units and what each uses of them }
+  var Units := TStringList.Create;
+  var Uses_ := TStringList.Create;
+  try
+    Units.CaseSensitive := False;
+    var Files := Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder);
+    for var FileName in Files do
+      Units.Add(ChangeFileExt(ExtractFileName(FileName), ''));
+    for var FileName in Files do
+    begin
+      var Outline := Shell.CodeInsight.Outlines.Outline(FileName, Shell.UnitText(FileName));
+      var Own := '';
+      for var Used in Outline.UsedUnits do
+        if Units.IndexOf(Used) >= 0 then
+          Own := Own + ',' + LowerCase(Used);
+      Uses_.Values[LowerCase(ChangeFileExt(ExtractFileName(FileName), ''))] := Own + ',';
+    end;
+    for var FileName in Files do
+    begin
+      var Name := ChangeFileExt(ExtractFileName(FileName), '');
+      var Node := TTreeNode(DependencyTree.RootNodes.Add);
+      Node.Text := Name;
+      Node.Hint := FileName;
+      for var Used in Uses_.Values[LowerCase(Name)].Split([','], TStringSplitOptions.ExcludeEmpty) do
+      begin
+        { a cycle: the used one uses this one back }
+        var Back := Pos(',' + LowerCase(Name) + ',', Uses_.Values[Used]) > 0;
+        var Child := Node.AddChild(Units[Units.IndexOf(Used)] + (if Back then '   ' + #$2194 else ''));
+        for var Other in Files do
+          if SameText(ChangeFileExt(ExtractFileName(Other), ''), Used) then
+            Child.Hint := Other;
+      end;
+    end;
+  finally
+    Uses_.Free;
+    Units.Free;
+  end;
+end;
+
+function TIdeProject.ProjectSources: TArray<TSourceText>;
+begin
+  Result := nil;
+  if Shell.FFolder = '' then
+    Exit;
+  for var FileName in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+  begin
+    var Source: TSourceText;
+    Source.FileName := FileName;
+    Source.Text := Shell.UnitText(FileName);
+    Result := Result + [Source];
+  end;
+end;
+
+function TIdeProject.RecentProjects: TArray<string>;
+begin
+  Result := nil;
+  if FileExists(Shell.RecentFile) then
+    for var Line in TFile.ReadAllLines(Shell.RecentFile, TEncoding.UTF8) do
+      if (Trim(Line) <> '') and DirectoryExists(Trim(Line)) and (Length(Result) < Max(1, Shell.Options.RecentCount)) then
+        Result := Result + [Trim(Line)];
+end;
+
+function TIdeProject.HasProject: Boolean;
+begin
+  Result := (Shell.FFolder <> '') and DirectoryExists(Shell.FFolder) and (FileExists(IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json') or
+    (Length(TDirectory.GetFiles(Shell.FFolder, '*.dpr')) > 0));
+end;
+
+procedure TIdeProject.SaveGroup;
+begin
+  if GroupFile = '' then
+    Exit;
+  var Doc := TJsonObject.Create;
+  try
+    var List := Doc.A['projects'];
+    for var Project in GroupProjects do
+      List.Add(ExtractRelativePath(ExtractFilePath(GroupFile), IncludeTrailingPathDelimiter(Project)).TrimRight(['\']));
+    if Length(GroupDependencies) > 0 then
+    begin
+      var Needs := Doc.O['dependencies'];
+      for var Pair in GroupDependencies do
+        Needs.A[ExtractRelativePath(ExtractFilePath(GroupFile), IncludeTrailingPathDelimiter(Copy(Pair, 1,
+          Pos(#9, Pair) - 1))).TrimRight(['\'])].Add(ExtractRelativePath(ExtractFilePath(GroupFile),
+          IncludeTrailingPathDelimiter(Copy(Pair, Pos(#9, Pair) + 1, MaxInt))).TrimRight(['\']));
+    end;
+    TFile.WriteAllText(GroupFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.OpenGroup(const AGroupFile: string);
+begin
+  var Doc := ParseJsonObject(TFile.ReadAllText(AGroupFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    GroupFile := AGroupFile;
+    GroupProjects := nil;
+    var List := Doc.A['projects'];
+    for var Index := 0 to List.Count - 1 do
+      GroupProjects := GroupProjects + [ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ExtractFilePath(AGroupFile),
+        List.S[Index])))];
+    GroupDependencies := nil;
+    if Doc.Contains('dependencies') then
+    begin
+      var Needs := Doc.O['dependencies'];
+      for var NameIndex := 0 to Needs.Count - 1 do
+      begin
+        var Project := ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ExtractFilePath(AGroupFile),
+          Needs.Names[NameIndex])));
+        var Items := Needs.A[Needs.Names[NameIndex]];
+        for var ItemIndex := 0 to Items.Count - 1 do
+          GroupDependencies := GroupDependencies + [Project + #9 + ExcludeTrailingPathDelimiter(ExpandFileName(
+            TPath.Combine(ExtractFilePath(AGroupFile), Items.S[ItemIndex])))];
+      end;
+    end;
+  finally
+    Doc.Free;
+  end;
+  { the first project active }
+  if Length(GroupProjects) > 0 then
+    Shell.OpenFolder(GroupProjects[0])
+  else
+    Shell.FillProjectTree;
+end;
+
+function TIdeProject.DependenciesOf(const AProject: string): TArray<string>;
+begin
+  Result := nil;
+  for var Pair in GroupDependencies do
+    if SameText(Copy(Pair, 1, Pos(#9, Pair) - 1), AProject) then
+      Result := Result + [Copy(Pair, Pos(#9, Pair) + 1, MaxInt)];
+end;
+
+function TIdeProject.BuildOrder(const AProjects: TArray<string>): TArray<string>;
+begin
+  var Order: TArray<string> := nil;
+  var Visiting: TArray<string> := nil;
+  var Listed := function(const AList: TArray<string>; const AProject: string): Boolean
+    begin
+      Result := False;
+      for var Item in AList do
+        if SameText(Item, AProject) then
+          Exit(True);
+    end;
+  var Visit: TProc<string>;
+  Visit := procedure(AProject: string)
+    begin
+      if Listed(Order, AProject) or Listed(Visiting, AProject) then
+        Exit;
+      Visiting := Visiting + [AProject];
+      for var Needed in DependenciesOf(AProject) do
+        Visit(Needed);
+      Order := Order + [AProject];
+    end;
+  for var Project in AProjects do
+    Visit(Project);
+  Result := Order;
+end;
+
+procedure TIdeProject.BuildWithDependencies;
+begin
+  Shell.SaveAll;
+  var Active := Shell.FFolder;
+  try
+    for var Project in BuildOrder([Shell.FFolder]) do
+    begin
+      Shell.FFolder := Project;
+      BuildProject;
+      if not Shell.LastBuildOk then
+        Break;
+    end;
+  finally
+    Shell.FFolder := Active;
+  end;
+end;
+
+procedure TIdeProject.ProjectDependenciesDialog;
+begin
+  { the group's other projects, checked: the active one needs it }
+  if (GroupFile = '') or (Shell.FFolder = '') then
+    Exit;
+  var Others: TArray<string> := nil;
+  for var Project in GroupProjects do
+    if not SameText(Project, Shell.FFolder) then
+      Others := Others + [Project];
+  var Needed := DependenciesOf(Shell.FFolder);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectDependencies)) + ' - ' + ExtractFileName(Shell.FFolder), 480, 340);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Index := 0 to High(Others) do
+    begin
+      Boxes.Items.Add(ExtractFileName(Others[Index]));
+      for var Item in Needed do
+        if SameText(Item, Others[Index]) then
+          Boxes.Items[Index].Checked := True;
+    end;
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Kept: TArray<string> := nil;
+    for var Pair in GroupDependencies do
+      if not SameText(Copy(Pair, 1, Pos(#9, Pair) - 1), Shell.FFolder) then
+        Kept := Kept + [Pair];
+    for var Index := 0 to High(Others) do
+      if Boxes.Items[Index].Checked then
+        Kept := Kept + [Shell.FFolder + #9 + Others[Index]];
+    GroupDependencies := Kept;
+    SaveGroup;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeProject.AddProjectToGroup(const AFolder: string): Boolean;
+begin
+  Result := False;
+  var Folder := ExcludeTrailingPathDelimiter(AFolder);
+  if not FileExists(TPath.Combine(Folder, 'lumi.json')) then
+    Exit;
+  { no group yet: one beside the open project (its parent folder, named after it) holding the open project first }
+  if GroupFile = '' then
+  begin
+    if Shell.FFolder = '' then
+      Exit;
+    var Parent := ExtractFileDir(Shell.FFolder);
+    GroupFile := TPath.Combine(Parent, ExtractFileName(Parent) + '.lumigroup');
+    GroupProjects := [Shell.FFolder];
+  end;
+  for var Project in GroupProjects do
+    if SameText(Project, Folder) then
+      Exit;
+  GroupProjects := GroupProjects + [Folder];
+  SaveGroup;
+  Shell.FillProjectTree;
+  Result := True;
+end;
+
+function TIdeProject.RemoveProjectFromGroup(const AFolder: string): Boolean;
+begin
+  Result := False;
+  var Kept: TArray<string> := nil;
+  for var Project in GroupProjects do
+    if SameText(Project, ExcludeTrailingPathDelimiter(AFolder)) then
+      Result := True
+    else
+      Kept := Kept + [Project];
+  if not Result then
+    Exit;
+  GroupProjects := Kept;
+  SaveGroup;
+  { the active one gone: the first left becomes it }
+  if SameText(ExcludeTrailingPathDelimiter(AFolder), Shell.FFolder) and (Length(GroupProjects) > 0) then
+    Shell.OpenFolder(GroupProjects[0])
+  else
+    Shell.FillProjectTree;
+end;
+
+{ a string value as it is, an array as its items joined with ';' }
+function TIdeProject.ReadProjectSetting(const AFolder, AName: string): string;
+begin
+  Result := '';
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if not Doc.Contains(AName) then
+      Exit;
+    if Doc.Types[AName] = jdtArray then
+    begin
+      var Items := Doc.A[AName];
+      for var Index := 0 to Items.Count - 1 do
+        Result := Result + (if Index > 0 then ';' else '') + Items.S[Index];
+    end
+    else
+      Result := Doc.S[AName];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    Doc.S['main'] := Trim(AMain);
+    var Names: TArray<string> := ['paths', 'unitScopes'];
+    var Texts: TArray<string> := [APaths, AScopes];
+    for var Index := 0 to High(Names) do
+    begin
+      var Items := Texts[Index].Split([';'], TStringSplitOptions.ExcludeEmpty);
+      if Length(Items) = 0 then
+      begin
+        if Doc.Contains(Names[Index]) then
+          Doc.Remove(Names[Index]);
+        Continue;
+      end;
+      var List := Doc.A[Names[Index]];
+      List.Clear;
+      for var Item in Items do
+        List.Add(Trim(Item));
+    end;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.ReadProjectFlag(const AFolder, AName: string): Boolean;
+begin
+  Result := False;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Result := Doc.Contains(AName) and Doc.B[AName];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    var Items := ADefines.Split([';'], TStringSplitOptions.ExcludeEmpty);
+    if Length(Items) = 0 then
+    begin
+      if Doc.Contains('defines') then
+        Doc.Remove('defines');
+    end
+    else
+    begin
+      var List := Doc.A['defines'];
+      List.Clear;
+      for var Item in Items do
+        List.Add(Trim(Item));
+    end;
+    { false is the default: left out }
+    if AOptimize then Doc.B['optimize'] := True else if Doc.Contains('optimize') then Doc.Remove('optimize');
+    if ADebugInfo then Doc.B['debugInfo'] := True else if Doc.Contains('debugInfo') then Doc.Remove('debugInfo');
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.ReadResources(const AFolder: string): TArray<TProjectResource>;
+begin
+  Result := nil;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if not Doc.Contains('resources') then
+      Exit;
+    var List := Doc.A['resources'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item: TProjectResource;
+      Item.FileName := List.O[Index].S['file'];
+      Item.Name := List.O[Index].S['name'];
+      Item.Kind := List.O[Index].S['type'];
+      Result := Result + [Item];
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeProject.WriteResources(const AFolder: string; const AResources: TArray<TProjectResource>);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    if Length(AResources) = 0 then
+    begin
+      if Doc.Contains('resources') then
+        Doc.Remove('resources');
+    end
+    else
+    begin
+      var List := Doc.A['resources'];
+      List.Clear;
+      for var Item in AResources do
+        List.Add(JsonObjectOf(['file', Item.FileName, 'name', Item.Name, 'type', Item.Kind]));
+    end;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.ResourceFor(const AFolder, AFileName: string): TProjectResource;
+begin
+  Result.FileName := ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), AFileName).Replace('\', '/');
+  var Name := '';
+  for var Ch in UpperCase(ChangeFileExt(ExtractFileName(AFileName), '')) do
+    if CharInSet(Ch, ['A'..'Z', '0'..'9', '_']) then
+      Name := Name + Ch;
+  Result.Name := if Name = '' then 'RESOURCE' else Name;
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  Result.Kind := if Extension = '.ico' then 'ICON' else if Extension = '.cur' then 'CURSOR' else if Extension = '.bmp' then 'BITMAP'
+    else 'RCDATA';
+end;
+
+{ Delphi's Project > Resources and Images: the project's resources, added from files, taken out }
+procedure TIdeProject.ResourcesDialog;
+begin
+  if Shell.FFolder = '' then
+    Exit;
+  var Items := ReadResources(Shell.FFolder);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectResources)), 560, 380);
+  try
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 536, 270);
+    var Fill := procedure
+      begin
+        List.Items.Clear;
+        for var Item in Items do
+          List.Items.Add(Format('%s   %s   %s', [Item.Name, Item.Kind, Item.FileName]));
+      end;
+    Fill();
+    var Add := TSCButton.Create(Dialog);
+    Add.Parent := Dialog;
+    Add.Caption := SRes(@SToolAdd);
+    Add.SetBounds(12, 292, 96, 28);
+    Add.OnClick := ToolButtonHandler(procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.InitialDir := Shell.FFolder;
+          if FileDialog.Execute(Dialog.Handle) then
+          begin
+            Items := Items + [ResourceFor(Shell.FFolder, FileDialog.FileName)];
+            Fill();
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(116, 292, 96, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        var At := List.SelectedIndex;
+        if (At >= 0) and (At <= High(Items)) then
+        begin
+          Delete(Items, At, 1);
+          Fill();
+        end;
+      end);
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      WriteResources(Shell.FFolder, Items);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeProject.NewProjectSettings(const AMain: string): string;
+begin
+  var Defaults := TPath.Combine(Shell.DefaultProjectFolder, 'lumi.json');
+  var Doc: TJsonObject := nil;
+  if FileExists(Defaults) then
+    Doc := ParseJsonObject(TFile.ReadAllText(Defaults, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    Doc.S['main'] := AMain;
+    if not Doc.Contains('paths') then
+      Doc.A['paths'].Add('.');
+    { Delphi's new project: Debug and Release, Debug active }
+    if not Doc.Contains('configurations') then
+    begin
+      var Debug := Doc.O['configurations'].O['Debug'];
+      Debug.A['defines'].Add('DEBUG');
+      Debug.I['optimization'] := 0;
+      Debug.B['optimize'] := False;
+      Debug.B['debugInfo'] := True;
+      Debug.B['assertions'] := True;
+      var Release := Doc.O['configurations'].O['Release'];
+      Release.A['defines'].Add('RELEASE');
+      Release.I['optimization'] := 2;
+      Release.B['optimize'] := True;
+      Release.B['debugInfo'] := False;
+      Release.B['assertions'] := False;
+      Doc.S['configuration'] := 'Debug';
+    end;
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeProject.ReadProjectDetails(const AFolder: string; const AConfig: string): TProjectDetails;
+begin
+  Result := Default(TProjectDetails);
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
+    Exit;
+  try
+    { a configuration's keys over the project's: the lookups go to it first }
+    var Config: TJsonObject := nil;
+    if (AConfig <> '') and Root.Contains('configurations') and Root.O['configurations'].Contains(AConfig) then
+      Config := Root.O['configurations'].O[AConfig];
+    var Has := function(const AName: string): Boolean
+      begin
+        Result := (Assigned(Config) and Config.Contains(AName)) or Root.Contains(AName);
+      end;
+    var Doc := function(const AName: string): TJsonObject
+      begin
+        Result := if Assigned(Config) and Config.Contains(AName) then Config else Root;
+      end;
+    var Flag := function(const AName: string): Boolean
+      begin
+        Result := Has(AName) and Doc(AName).B[AName];
+      end;
+    { the defines: the project's, or only the configuration's own (they are added to the project's) }
+    var DefinesFrom: TJsonObject := if AConfig = '' then Root else Config;
+    if Assigned(DefinesFrom) and DefinesFrom.Contains('defines') then
+    begin
+      var Items := DefinesFrom.A['defines'];
+      for var Index := 0 to Items.Count - 1 do
+        Result.Defines := Result.Defines + (if Index > 0 then ';' else '') + Items.S[Index];
+    end;
+    Result.DebugInfo := Flag('debugInfo');
+    Result.Optimization := if Has('optimization') then EnsureRange(Doc('optimization').I['optimization'], 0, 4)
+      else if Flag('optimize') then 2 else 0;
+    Result.RangeChecks := Flag('rangeChecks');
+    Result.OverflowChecks := Flag('overflowChecks');
+    Result.IOChecks := Flag('ioChecks');
+    Result.StackChecks := Flag('stackChecks');
+    Result.Assertions := Flag('assertions');
+    Result.HideHints := Flag('hideHints');
+    Result.HideWarnings := Flag('hideWarnings');
+    if Has('disabledMessages') then
+    begin
+      var Items := Doc('disabledMessages').A['disabledMessages'];
+      for var Index := 0 to Items.Count - 1 do
+        Result.DisabledMessages := Result.DisabledMessages + (if Index > 0 then ';' else '') + Items.S[Index];
+    end;
+    Result.MapFile := Flag('mapFile');
+    Result.StripSymbols := Flag('stripSymbols');
+    Result.StackSize := if Has('stackSize') then Max(0, Doc('stackSize').I['stackSize']) else 0;
+  finally
+    Root.Free;
+  end;
+end;
+
+function TIdeProject.ProjectConfigurations(const AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
+    Exit;
+  try
+    if Root.Contains('configurations') then
+      for var Index := 0 to Root.O['configurations'].Count - 1 do
+        Result := Result + [Root.O['configurations'].Names[Index]];
+  finally
+    Root.Free;
+  end;
+end;
+
+function TIdeProject.ActiveConfiguration(const AFolder: string): string;
+begin
+  Result := ReadProjectSetting(AFolder, 'configuration');
+end;
+
+procedure TIdeProject.SetActiveConfiguration(const AFolder, AName: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  { Delphi's two, made from the project's own: Debug (no optimization, debug information, assertions, DEBUG) and
+    Release (optimized, RELEASE) }
+  if Length(ProjectConfigurations(AFolder)) = 0 then
+  begin
+    var Base := ReadProjectDetails(AFolder);
+    var Debug := Base;
+    Debug.Defines := 'DEBUG';
+    Debug.Optimization := 0;
+    Debug.DebugInfo := True;
+    Debug.Assertions := True;
+    WriteProjectDetails(AFolder, Debug, 'Debug');
+    var Release := Base;
+    Release.Defines := 'RELEASE';
+    Release.Optimization := 2;
+    Release.DebugInfo := False;
+    Release.Assertions := False;
+    WriteProjectDetails(AFolder, Release, 'Release');
+  end;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Doc.S['configuration'] := AName;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+  Shell.Log(SRes(@SLogConfiguration, [AName]));
+  UpdateConfigurationMenu;
+end;
+
+procedure TIdeProject.UpdateConfigurationMenu;
+begin
+  var Active := if Shell.FFolder <> '' then ActiveConfiguration(Shell.FFolder) else '';
+  for var Index := 0 to Shell.Menu.Items.Count - 1 do
+    for var ItemIndex := 0 to Shell.Menu.Items[Index].Items.Count - 1 do
+    begin
+      var Item := Shell.Menu.Items[Index].Items[ItemIndex];
+      if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdProjectConfiguration)) then
+        for var SubIndex := 0 to Item.Items.Count - 1 do
+          Item.Items[SubIndex].Checked := SameText(PlainCaption(Item.Items[SubIndex].Caption), Active);
+    end;
+end;
+
+procedure TIdeProject.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Root: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
+    Root := TJsonObject.Create;
+  try
+    var Doc := if AConfig = '' then Root else Root.O['configurations'].O[AConfig];
+    var Explicit := AConfig <> '';
+    { the project's: false and 0 are the defaults, left out; a configuration's: every key (its false is meant) }
+    var SetFlag := procedure(const AName: string; AValue: Boolean)
+      begin
+        if AValue or Explicit then
+          Doc.B[AName] := AValue
+        else if Doc.Contains(AName) then
+          Doc.Remove(AName);
+      end;
+    var SetNumber := procedure(const AName: string; AValue: Integer)
+      begin
+        if (AValue > 0) or Explicit then
+          Doc.I[AName] := AValue
+        else if Doc.Contains(AName) then
+          Doc.Remove(AName);
+      end;
+    var SetList := procedure(const AName, AText: string)
+      begin
+        var Items := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+        if (Length(Items) = 0) and not Explicit then
+        begin
+          if Doc.Contains(AName) then
+            Doc.Remove(AName);
+          Exit;
+        end;
+        var List := Doc.A[AName];
+        List.Clear;
+        for var Item in Items do
+          List.Add(Trim(Item));
+      end;
+    SetList('defines', ADetails.Defines);
+    SetFlag('debugInfo', ADetails.DebugInfo);
+    SetNumber('optimization', ADetails.Optimization);
+    { the old switch (-O2) follows: lumi build reads "optimization" first }
+    SetFlag('optimize', ADetails.Optimization > 0);
+    SetFlag('rangeChecks', ADetails.RangeChecks);
+    SetFlag('overflowChecks', ADetails.OverflowChecks);
+    SetFlag('ioChecks', ADetails.IOChecks);
+    SetFlag('stackChecks', ADetails.StackChecks);
+    SetFlag('assertions', ADetails.Assertions);
+    SetFlag('hideHints', ADetails.HideHints);
+    SetFlag('hideWarnings', ADetails.HideWarnings);
+    SetList('disabledMessages', ADetails.DisabledMessages);
+    SetFlag('mapFile', ADetails.MapFile);
+    SetFlag('stripSymbols', ADetails.StripSymbols);
+    SetNumber('stackSize', ADetails.StackSize);
+    TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
+  finally
+    Root.Free;
+  end;
+end;
+
+function TIdeProject.ProjectInformation: TArray<string>;
+begin
+  var Units := Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder);
+  var LineCount := 0;
+  for var FileName in Units do
+    Inc(LineCount, Length(Shell.UnitText(FileName).Split([#10])));
+  var State := if Shell.LastOutput = '' then '-' else if Shell.LastBuildOk then SRes(@SInfoSucceeded) else SRes(@SInfoFailed);
+  var Size := '-';
+  if (Shell.LastOutput <> '') and FileExists(Shell.LastOutput) then
+    Size := FormatFloat('#,##0', TFile.GetSize(Shell.LastOutput)) + ' bytes';
+  Result := [SRes(@SInfoUnits) + '=' + IntToStr(Length(Units)), SRes(@SInfoLines) + '=' + FormatFloat('#,##0', LineCount),
+    SRes(@SInfoState) + '=' + State, SRes(@SInfoFileSize) + '=' + Size,
+    SRes(@SInfoOutput) + '=' + (if Shell.LastOutput = '' then '-' else Shell.LastOutput)];
+end;
+
+procedure TIdeProject.ProjectInformationDialog;
+begin
+  if Shell.FFolder = '' then
+    Exit;
+  var Lines := ProjectInformation;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectInformation)) + ' - ' +
+    ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder)), 520, 80 + Length(Lines) * 26);
+  try
+    for var Index := 0 to High(Lines) do
+    begin
+      var At := Pos('=', Lines[Index]);
+      var Name := TSCLabel.Create(Dialog);
+      Name.Parent := Dialog;
+      Name.Caption := Copy(Lines[Index], 1, At - 1);
+      Name.SetBounds(16, 16 + Index * 26, 140, 20);
+      var Value := TSCLabel.Create(Dialog);
+      Value.Parent := Dialog;
+      Value.Caption := Copy(Lines[Index], At + 1, MaxInt);
+      Value.SetBounds(160, 16 + Index * 26, 340, 20);
+    end;
+    Shell.DialogButtons(Dialog);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeProject.BuildProject(const ACommand: string);
+begin
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  Shell.Log(SRes(@SLogBuild, [ExtractFileName(Shell.FFolder)]));
+  var Report := '';
+  var Folder := Shell.FFolder;
+  if UI.Forms.Application.Unattended or not Shell.Options.ShowBuildProgress then
+    RunCommand(Lumi, if Shell.BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report, [poNoConsole])
+  else
+  begin
+    { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
+    var Dialog := Shell.ModalDialog(SRes(@SBuildCompiling), 420, 270);
+    var Watch := TBuildWatch.Create(Dialog);
+    try
+      Watch.Shell := Shell;
+      Watch.Dialog := Dialog;
+      var NewLabel := function(ALeft, ATop, AWidth: Integer; ARight: Boolean): TSCLabel
+        begin
+          Result := TSCLabel.Create(Dialog);
+          Result.Parent := Dialog;
+          Result.AutoSize := False;
+          if ARight then
+            Result.Alignment := taRightJustify;
+          Result.SetBounds(ALeft, ATop, AWidth, 20);
+        end;
+      { the project, then what the compiler is doing in larger type }
+      NewLabel(20, 16, 380, False).Caption := SRes(@SBuildProject) + ': ' +
+        ExtractFileName(ExcludeTrailingPathDelimiter(Folder));
+      Watch.StateLabel := NewLabel(20, 42, 380, False);
+      Watch.StateLabel.Height := 26;
+      Watch.StateLabel.Font.Size := 12;
+      Watch.StateLabel.Font.Style := [TFontStyle.fsBold];
+      Watch.StateLabel.Caption := SRes(@SBuildCompiling) + '...';
+      Watch.Progress := TProgressBar.Create(Dialog);
+      Watch.Progress.Parent := Dialog;
+      Watch.Progress.ShowText := True;
+      Watch.Progress.SetBounds(20, 76, 380, 20);
+      Watch.ExpectedUnits := Length(Shell.SearchFiles('*.pas;*.dpr', Folder)) + 1;
+      { two columns of name and number: units, lines, time | hints, warnings, errors }
+      var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
+        SRes(@SBuildWarnings), SRes(@SBuildErrors)];
+      var Values: TArray<TSCLabel> := nil;
+      for var Index := 0 to 5 do
+      begin
+        var Column := Index div 3;
+        var Top := 112 + (Index mod 3) * 24;
+        NewLabel(20 + Column * 200, Top, 90, False).Caption := Names[Index];
+        Values := Values + [NewLabel(110 + Column * 200, Top, 80, True)];
+      end;
+      Watch.UnitsLabel := Values[0];
+      Watch.LinesLabel := Values[1];
+      Watch.TimeLabel := Values[2];
+      Watch.HintsLabel := Values[3];
+      Watch.WarningsLabel := Values[4];
+      Watch.ErrorsLabel := Values[5];
+      Watch.ShowCounts;
+      { the button row: the option at the left, the button at the right }
+      var Bar := TSCPanel.Create(Dialog);
+      Bar.Parent := Dialog;
+      Bar.Align := alBottom;
+      Bar.Height := 48;
+      var CloseOnSuccess := TSCCheckBox.Create(Dialog);
+      CloseOnSuccess.Parent := Bar;
+      CloseOnSuccess.Caption := SRes(@SBuildCloseOnSuccess);
+      CloseOnSuccess.Checked := Shell.Options.CloseOnSuccess;
+      CloseOnSuccess.SetBounds(16, 12, 260, 24);
+      CloseOnSuccess.OnClick := Watch.CloseOnSuccessClick;
+      Watch.Button := TSCButton.Create(Dialog);
+      Watch.Button.Parent := Bar;
+      Watch.Button.Caption := SRes(@SDialogCancel);
+      Watch.Button.SetBounds(Dialog.ClientWidth - 100, 10, 84, 28);
+      Watch.Button.OnClick := Watch.ButtonClick;
+      Dialog.ActiveControl := Watch.Button;
+      Watch.Timer := UI.Timers.TTimer.Create(Dialog);
+      Watch.Timer.Interval := 100;
+      Watch.Timer.OnTimer := Watch.Tick;
+      Watch.Timer.Enabled := True;
+      var Worker := TThread.CreateAnonymousThread(
+        procedure
+        begin
+          var Collected := TStringBuilder.Create;
+          var Process := TProcess.Create(nil);
+          try
+            try
+              Process.Executable := Lumi;
+              Process.Parameters.Add(ACommand);
+              Process.Parameters.Add(Folder);
+              Process.Parameters.Add('--json');
+              Process.Parameters.Add('--progress');
+              if Shell.BuildForDebugging then
+                Process.Parameters.Add('--debug');
+              Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+              Process.Execute;
+              Watch.ProcessId := Process.ProcessID;
+              var Pending: RawByteString := '';
+              var Chunk: array[0..4095] of Byte;
+              repeat
+                var Count := Process.Output.Read(Chunk, SizeOf(Chunk));
+                if Count > 0 then
+                begin
+                  var Part: RawByteString;
+                  SetString(Part, PAnsiChar(@Chunk[0]), Count);
+                  Pending := Pending + Part;
+                  while Pos(#10, Pending) > 0 do
+                  begin
+                    var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+                    Delete(Pending, 1, Pos(#10, Pending));
+                    if Line.StartsWith('progress: ') then
+                      Watch.Add(Copy(Line, 11, MaxInt))
+                    else
+                      Collected.Append(Line).Append(#10);
+                  end;
+                end
+                else if not Process.Running then
+                  Break;
+              until False;
+              Collected.Append(UTF8Decode(Pending));
+              Process.WaitOnExit;
+            except
+            end;
+          finally
+            Process.Free;
+            Report := Collected.ToString;
+            Collected.Free;
+          end;
+          UI.Forms.Queue(
+            procedure
+            begin
+              { the result first, then the window says it }
+              ApplyBuildReport(Report);
+              Watch.Finished := True;
+            end);
+        end);
+      Worker.FreeOnTerminate := False;
+      Worker.Start;
+      Dialog.ShowModal;
+      Worker.WaitFor;
+      Worker.Free;
+      { the queued result may not have run while the window closed: once more }
+      if not Watch.Finished then
+        ApplyBuildReport(Report);
+      if Watch.Cancelled then
+        Shell.Log(SRes(@SBuildCancelled));
+    finally
+      Dialog.Free;
+    end;
+    Exit;
+  end;
+  ApplyBuildReport(Report);
+end;
+
+procedure TIdeProject.ApplyBuildReport(const AReport: string);
+begin
+  var Report := AReport;
+  Shell.FDiagnostics := [];
+  Shell.MessageArea.Errors.Items.Clear;
+  Shell.LastBuildOk := False;
+  var Start := Pos('{', Report);
+  if Start = 0 then
+  begin
+    Shell.Log(SRes(@SLogBuildUnreadable, [Trim(Report)]));
+    Exit;
+  end;
+  var Root := TJsonObject.Parse(Copy(Report, Start, MaxInt)) as TJsonObject;
+  try
+    Shell.LastBuildOk := Root.B['ok'];
+    Shell.LastOutput := Root.S['output'];
+    var List := Root.A['diagnostics'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item := List.O[Index];
+      var Diagnostic: TDiagnostic;
+      Diagnostic.FileName := Item.S['file'];
+      Diagnostic.Line := Item.I['line'];
+      Diagnostic.Column := Item.I['column'];
+      Diagnostic.Severity := Item.S['severity'];
+      Diagnostic.Message := Item.S['message'];
+      Diagnostic.Code := Item.S['code'];
+      Shell.FDiagnostics := Shell.FDiagnostics + [Diagnostic];
+    end;
+  finally
+    Root.Free;
+  end;
+  Shell.Log(if Shell.LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(Shell.FDiagnostics)]));
+  Shell.Notify(if Shell.LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(Shell.FDiagnostics)]));
+  Shell.Diagnostics.MarkDiagnostics(Shell.FDiagnostics);
+  Shell.MessageArea.RefillErrors;
+  { the error list's tab: its counts }
+  var ErrorsHost := Shell.HostOfPanel('errors');
+  if Assigned(ErrorsHost) then
+    for var Index := 0 to ErrorsHost.Docking.PanelCount - 1 do
+      if ErrorsHost.Docking.Panels[Index].PanelId = 'errors' then
+        ErrorsHost.Docking.Panels[Index].Title := Shell.MessageArea.ErrorsTitle;
+  { a failed build brings the error list forward (Delphi's Messages slide out) }
+  if not Shell.LastBuildOk then
+    Shell.ShowBottomPanel('errors');
+end;
+
+{ the project's program (lumi.json "main"): AUnitName in its uses, UI.FormFile too,
+  and the form check at the start of its block (the build runs the program with
+  --formcheck: it checks its forms and does nothing else) }
+function TIdeProject.ProjectMainFile: string;
+begin
+  Result := '';
+  var ProjectFile := IncludeTrailingPathDelimiter(Shell.FFolder) + 'lumi.json';
+  if (Shell.FFolder = '') or not FileExists(ProjectFile) then
+    Exit;
+  var Project := TJsonObject.Parse(TFile.ReadAllText(ProjectFile, TEncoding.UTF8)) as TJsonObject;
+  try
+    Result := IncludeTrailingPathDelimiter(Shell.FFolder) + Project.S['main'];
+  finally
+    Project.Free;
+  end;
+end;
+
+function TIdeProject.NewProjectParent: string;
+begin
+  Result := '';
+  if Shell.FFolder <> '' then
+    Exit(ExtractFileDir(ExcludeTrailingPathDelimiter(Shell.FFolder)));
+  var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FolderDialog.Options := [fdoPickFolders];
+    if FolderDialog.Execute(Shell.Handle) then
+      Result := FolderDialog.FileName;
+  finally
+    FolderDialog.Free;
+  end;
+end;
+
+procedure TIdeProject.CleanProject(AUnitsOnly: Boolean);
+begin
+  if Shell.FFolder = '' then
+    Exit;
+  { only the project's own build output (lumi build: out\, its units out\dcu\) }
+  var Target := TPath.Combine(TPath.Combine(Shell.FFolder, 'out'), if AUnitsOnly then 'dcu' else '');
+  Target := ExcludeTrailingPathDelimiter(Target);
+  if not DirectoryExists(Target) then
+  begin
+    Shell.Log(SRes(@SProjectNothingToClean, [Target]));
+    Exit;
+  end;
+  TDirectory.Delete(Target, True);
+  Shell.Log(SRes(@SProjectCleaned, [Target]));
+end;
+
+function TIdeProject.SaveProjectAs(const AFolder: string): string;
+begin
+  Result := '';
+  if Shell.FFolder = '' then
+    Exit('no project');
+  var Source := IncludeTrailingPathDelimiter(ExpandFileName(Shell.FFolder));
+  var Target := IncludeTrailingPathDelimiter(ExpandFileName(AFolder));
+  if SameText(Source, Target) or SameText(Copy(Target, 1, Length(Source)), Source) then
+    Exit('the project''s own folder');
+  Shell.SaveAll;
+  try
+    for var FileName in TDirectory.GetFiles(Source, '*', TSearchOption.soAllDirectories) do
+    begin
+      var Relative := Copy(FileName, Length(Source) + 1, MaxInt);
+      if Relative.StartsWith('out\') or Relative.StartsWith('lib\') or Relative.StartsWith('.git\') then
+        Continue;
+      ForceDirectories(ExtractFilePath(Target + Relative));
+      TFile.Copy(FileName, Target + Relative, True);
+    end;
+  except
+    on E: Exception do
+      Exit(E.Message);
+  end;
+  Shell.OpenFolder(ExcludeTrailingPathDelimiter(Target));
+end;
+
+function TIdeProject.ProjectDataSources: TArray<TDataSource>;
+begin
+  Result := nil;
+  if Shell.FFolder = '' then
+    Exit;
+  for var FileName in Shell.SearchFiles('*.form', Shell.FFolder) do
+  begin
+    var Lines: TArray<string>;
+    try
+      Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+    except
+      Continue;
+    end;
+    var Index := 0;
+    while Index <= High(Lines) do
+    begin
+      var Text := Trim(Lines[Index]);
+      { Customers: TDataWindow {  - its values to the closing brace }
+      if Text.EndsWith('{') and Text.Contains(': TDataWindow') then
+      begin
+        var Source := Default(TDataSource);
+        Source.FileName := FileName;
+        Source.Name := Trim(Copy(Text, 1, Pos(':', Text) - 1));
+        Inc(Index);
+        while (Index <= High(Lines)) and (Trim(Lines[Index]) <> '}') do
+        begin
+          var Value := Trim(Lines[Index]);
+          if Value.StartsWith('Url ') or Value.StartsWith('Url=') then
+            Source.Url := FormValueText(Value)
+          else if Value.StartsWith('Columns ') or Value.StartsWith('Columns=') then
+            Source.Columns := FormValueText(Value);
+          Inc(Index);
+        end;
+        Result := Result + [Source];
+      end;
+      Inc(Index);
+    end;
+  end;
+end;
+
+function TIdeProject.DeploymentFiles(const AProgram: string): TArray<string>;
+begin
+  Result := nil;
+  if not FileExists(AProgram) then
+    Exit;
+  { the platform's bin (lumi's: the packages and native libraries programs run on) }
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Bin := ExtractFilePath(Lumi);
+  var Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    { the program's own folder: itself, its forms and data (out\dcu is the compiler's) }
+    var OwnFolder := ExtractFilePath(ExpandFileName(AProgram));
+    for var FileName in TDirectory.GetFiles(OwnFolder, '*', TSearchOption.soAllDirectories) do
+      if not Copy(FileName, Length(OwnFolder) + 1, MaxInt).StartsWith('dcu\', True) and
+        not SameText(ExtractFileExt(FileName), '.dbg') then
+      begin
+        Seen.Add(ExtractFileName(FileName));
+        Result := Result + [FileName];
+      end;
+    { the modules it imports from bin, theirs after them; a native library a module names in its code
+      (loaded when needed, sc_http.dll) }
+    var Natives := TDirectory.GetFiles(Bin, '*.dll');
+    var Queue: TArray<string> := [AProgram];
+    while Length(Queue) > 0 do
+    begin
+      var Module := Queue[0];
+      Delete(Queue, 0, 1);
+      var Wanted: TArray<string> := nil;
+      for var Import in ReadImports(Module) do
+        Wanted := Wanted + [Import.Module];
+      var Bytes := TFile.ReadAllBytes(Module);
+      var Content := LowerCase(TEncoding.ANSI.GetString(Bytes)) + LowerCase(TEncoding.Unicode.GetString(Bytes));
+      for var Native in Natives do
+        if Pos(LowerCase(ExtractFileName(Native)), Content) > 0 then
+          Wanted := Wanted + [ExtractFileName(Native)];
+      for var Name in Wanted do
+        if (Seen.IndexOf(Name) < 0) and FileExists(Bin + Name) then
+        begin
+          Seen.Add(Name);
+          Result := Result + [Bin + Name];
+          Queue := Queue + [Bin + Name];
+        end;
+    end;
+  finally
+    Seen.Free;
+  end;
+end;
+
+function TIdeProject.ProjectResourceStrings: TArray<TProjectResString>;
+const
+  Ends: array[0..9] of string = ('const', 'type', 'var', 'threadvar', 'function', 'procedure', 'implementation', 'uses', 'class',
+    'constructor');
+begin
+  Result := nil;
+  if Shell.FFolder = '' then
+    Exit;
+  for var FileName in Shell.SearchFiles('*.pas', Shell.FFolder) do
+  begin
+    var UnitName := ChangeFileExt(ExtractFileName(FileName), '');
+    if SameText(UnitName, 'ProjectLanguages') then
+      Continue;
+    var Lines: TArray<string>;
+    try
+      Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+    except
+      Continue;
+    end;
+    { the interface's resourcestring sections (an implementation's strings cannot be named from another unit) }
+    var InSection := False;
+    for var Line in Lines do
+    begin
+      var Text := Trim(Line);
+      var Word := LowerCase(Text);
+      if Word = 'implementation' then
+        Break;
+      if Word = 'resourcestring' then
+      begin
+        InSection := True;
+        Continue;
+      end;
+      if not InSection or (Text = '') or Text.StartsWith('//') or Text.StartsWith('{') then
+        Continue;
+      var Ended := False;
+      for var Keyword in Ends do
+        if (Word = Keyword) or Word.StartsWith(Keyword + ' ') then
+          Ended := True;
+      if Ended then
+      begin
+        InSection := False;
+        Continue;
+      end;
+      var Equal := Pos('=', Text);
+      if (Equal > 1) and IsValidIdent(Trim(Copy(Text, 1, Equal - 1))) and (Pos('''', Text) > Equal) then
+      begin
+        var Item := Default(TProjectResString);
+        Item.UnitName := UnitName;
+        Item.Name := Trim(Copy(Text, 1, Equal - 1));
+        Item.Text := PascalLiteralText(Copy(Text, Equal + 1, MaxInt));
+        Result := Result + [Item];
+      end;
+    end;
+  end;
+end;
+
+function TIdeProject.ProjectLanguageCodes: TArray<string>;
+begin
+  Result := nil;
+  var Root := TPath.Combine(Shell.FFolder, 'data\lang');
+  if (Shell.FFolder <> '') and DirectoryExists(Root) then
+    for var Folder in TDirectory.GetDirectories(Root) do
+      Result := Result + [ExtractFileName(Folder)];
+end;
+
+function TIdeProject.ProjectLanguageFile(const ACode: string): string;
+begin
+  var Main := ProjectMainFile;
+  var Name := if Main <> '' then ChangeFileExt(ExtractFileName(Main), '') else ExtractFileName(ExcludeTrailingPathDelimiter(Shell.FFolder));
+  Result := TPath.Combine(TPath.Combine(TPath.Combine(Shell.FFolder, 'data\lang'), ACode), Name + '.lang');
+end;
+
+procedure TIdeProject.UpdateProjectLanguages;
+begin
+  var Strings := ProjectResourceStrings;
+  { each language's file: what is translated kept, the strings new since with the text compiled in }
+  for var Code in ProjectLanguageCodes do
+  begin
+    var LangFile := ProjectLanguageFile(Code);
+    var Known := TStringList.Create;
+    try
+      Known.NameValueSeparator := '=';
+      if FileExists(LangFile) then
+        for var Line in TFile.ReadAllLines(LangFile, TEncoding.UTF8) do
+          if (Pos('=', Line) > 1) and not Line.StartsWith('@') and not Line.StartsWith('#') then
+            Known.Values[Copy(Line, 1, Pos('=', Line) - 1)] := Copy(Line, Pos('=', Line) + 1, MaxInt);
+      var Written: TArray<string> := ['@lang=' + Code];
+      for var Item in Strings do
+      begin
+        var Key := Item.UnitName + '.' + Item.Name;
+        var Index := Known.IndexOfName(Key);
+        Written := Written + [Key + '=' + (if Index >= 0 then Known.ValueFromIndex[Index] else Item.Text)];
+      end;
+      var Open := Shell.EditorForFile(LangFile);
+      if Assigned(Open) then
+        Open.Text := string.Join(sLineBreak, Written) + sLineBreak;
+      TFile.WriteAllLines(LangFile, Written, TEncoding.UTF8);
+    finally
+      Known.Free;
+    end;
+  end;
+  { ProjectLanguages.pas: the strings registered by unit (SCLang finds them by Unit.Name in the files) }
+  var Units: TArray<string> := nil;
+  for var Item in Strings do
+    if not IsListed(Item.UnitName, Units) then
+      Units := Units + [Item.UnitName];
+  var Code := TStringList.Create;
+  try
+    Code.Add('unit ProjectLanguages;');
+    Code.Add('');
+    Code.Add('{ Made by lumiStudio (Project > Languages, Update Language Files makes it again): the project''s resource');
+    Code.Add('  strings registered with SCLang, which reads them from data\lang\<code>\*.lang beside the program.');
+    Code.Add('  SRes(@SName) is a string in the language chosen: TSCLang.Instance.Change(SCResolveLanguage(''auto'')). }');
+    Code.Add('');
+    Code.Add('interface');
+    Code.Add('');
+    Code.Add('implementation');
+    Code.Add('');
+    Code.Add('uses');
+    Code.Add('  ' + string.Join(', ', ['SCLang'] + Units) + ';');
+    for var UnitName in Units do
+    begin
+      var Entries: TArray<string> := nil;
+      for var Item in Strings do
+        if Item.UnitName = UnitName then
+          Entries := Entries + [Format('    (Res: @%s.%s; Name: ''%s'')', [Item.UnitName, Item.Name, Item.Name])];
+      Code.Add('');
+      Code.Add('const');
+      Code.Add(Format('  %sItems: array[0..%d] of TSCResStringItem = (', [UnitName.Replace('.', '_'), High(Entries)]));
+      Code.Add(string.Join(',' + sLineBreak, Entries) + ');');
+    end;
+    Code.Add('');
+    Code.Add('initialization');
+    for var UnitName in Units do
+      Code.Add(Format('  SCRegisterResStrings(''%s'', %sItems);', [UnitName, UnitName.Replace('.', '_')]));
+    Code.Add('end.');
+    var UnitFile := TPath.Combine(Shell.FFolder, 'ProjectLanguages.pas');
+    var Open := Shell.EditorForFile(UnitFile);
+    if Assigned(Open) then
+      Open.Text := Code.Text;
+    TFile.WriteAllText(UnitFile, Code.Text, TEncoding.UTF8);
+  finally
+    Code.Free;
+  end;
+  { the main file uses it (linked in, its initialization run) }
+  var Main := ProjectMainFile;
+  if FileExists(Main) then
+  begin
+    var Editor := Shell.EditorForFile(Main);
+    if Editor = nil then
+      Editor := Shell.OpenFile(Main);
+    if Assigned(Editor) and Shell.AddUsesUnit(Editor, 'ProjectLanguages') then
+      Shell.SaveAll;
+  end;
+end;
+
+function TIdeProject.AddProjectLanguage(const ACode: string): Boolean;
+begin
+  Result := False;
+  var Code := Trim(ACode);
+  if (Shell.FFolder = '') or (Code = '') or (Pos('\', Code) > 0) or (Pos('/', Code) > 0) or (Pos('.', Code) > 0) or
+    IsListed(Code, ProjectLanguageCodes) then
+    Exit;
+  ForceDirectories(ExtractFilePath(ProjectLanguageFile(Code)));
+  UpdateProjectLanguages;
+  Result := FileExists(ProjectLanguageFile(Code));
+end;
+
+function TIdeProject.RemoveProjectLanguage(const ACode: string): Boolean;
+begin
+  Result := False;
+  if (Shell.FFolder = '') or not IsListed(ACode, ProjectLanguageCodes) then
+    Exit;
+  var Folder := ExtractFilePath(ProjectLanguageFile(ACode));
+  var Open := Shell.EditorForFile(ProjectLanguageFile(ACode));
+  if Assigned(Open) then
+  begin
+    Open.Modified := False;
+    Shell.Tabs.ActivePage := Open.Parent as TPageTabSheet;
+    Shell.CloseActive;
+  end;
+  TDirectory.Delete(Folder, True);
+  Result := not DirectoryExists(Folder);
+end;
+
+function TIdeProject.ProjectUnits: TArray<string>;
+begin
+  Result := nil;
+  if Shell.FFolder <> '' then
+    for var UnitFile in TDirectory.GetFiles(Shell.FFolder, '*.pas') do
+      Result := Result + [UnitFile];
+end;
+
+function TIdeProject.ProjectForms: TArray<string>;
+begin
+  Result := nil;
+  if Shell.FFolder <> '' then
+    for var FormFile in TDirectory.GetFiles(Shell.FFolder, '*.form') do
+      Result := Result + [FormFile];
+end;
+
+end.

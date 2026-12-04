@@ -109,8 +109,8 @@ begin
   SplashWindow.Free;
   { Error Insight's copy of the project goes with the IDE (by hand: TDirectory.Delete leaves hidden and
     read-only files, and the folders piled up in the temporary folder) }
-  if DirectoryExists(Shell.InsightShadow) then
-    RemoveTree(Shell.InsightShadow);
+  if DirectoryExists(Shell.Diagnostics.InsightShadow) then
+    RemoveTree(Shell.Diagnostics.InsightShadow);
   { a normal close: nothing to recover (an unattended run's leaves the user's kept edits) }
   if not Application.Unattended then
     Shell.RemoveRecovery;

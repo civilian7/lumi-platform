@@ -197,7 +197,7 @@ procedure TIdeMessages.RefillErrors;
 begin
   { the build's, then the open files' quick ones (Error Insight, inspections) on lines the build has not marked }
   ErrorRows := Shell.FDiagnostics;
-  for var Quick in Shell.QuickDiagnostics do
+  for var Quick in Shell.Diagnostics.QuickDiagnostics do
   begin
     var Marked := False;
     for var Diagnostic in Shell.FDiagnostics do

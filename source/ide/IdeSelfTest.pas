@@ -27,7 +27,7 @@ uses
   System.TypInfo, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes, IdeOptions, SCMermaid, Winapi.Messages, TextEditor.SCSharedEditors;
+  SCResStrings.Core, IdeTypes, IdeOptions, SCMermaid, Winapi.Messages, TextEditor.SCSharedEditors, IdeDiagnostics;
 {$ENDREGION}
 
 type
@@ -1264,8 +1264,8 @@ begin
     ShapesEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'procedure Go;' +
       sLineBreak + 'begin' + sLineBreak + '  List := TStringList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
     ShapesEditor.TextPosition := GetPosition(12, 5);
-    var Fixes := string.Join(',', Shell.QuickFixes(ShapesEditor));
-    Shell.ApplyQuickFix(ShapesEditor, 'uses:Classes');
+    var Fixes := string.Join(',', Shell.Diagnostics.QuickFixes(ShapesEditor));
+    Shell.Diagnostics.ApplyQuickFix(ShapesEditor, 'uses:Classes');
     var FixedText := ShapesEditor.Text;
     ShapesEditor.Text := FixBefore;
     Check('quick fixes', (Pos('uses:Classes', Fixes) > 0) and (Pos('var', Fixes) > 0) and (Pos('Classes', FixedText) > 0) and
@@ -3462,21 +3462,21 @@ begin
     Synthetic.Column := 1;
     Synthetic.Severity := 'error';
     Synthetic.Message := 'test';
-    Shell.MarkDiagnostics([Synthetic]);
+    Shell.Diagnostics.MarkDiagnostics([Synthetic]);
     var Underlined := Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
-      (Shell.InsightErrors = 1);
+      (Shell.Diagnostics.InsightErrors = 1);
     { a hint (lumi's unused local variable, LUMI0011): marked too (grey), not counted as an error }
     Synthetic.Severity := 'hint';
-    Shell.MarkDiagnostics([Synthetic]);
-    var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.InsightErrors = 0) and
+    Shell.Diagnostics.MarkDiagnostics([Synthetic]);
+    var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.Diagnostics.InsightErrors = 0) and
       Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
     { faded only while the option is on: off, the grey underline again }
     Shell.Options.FadeUnused := False;
-    Shell.MarkDiagnostics([Synthetic]);
+    Shell.Diagnostics.MarkDiagnostics([Synthetic]);
     HintMarked := HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
       not Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
     Shell.Options.FadeUnused := True;
-    Shell.MarkDiagnostics([]);
+    Shell.Diagnostics.MarkDiagnostics([]);
     { inspections: each kind once in a unit that has them, none in a good one }
     var InspectedKinds := '';
     for var Inspection in CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
@@ -3497,20 +3497,20 @@ begin
     try
       InspectQuickEditor.Text := TFile.ReadAllText(InspectQuickFile);
       var DisabledBefore := Shell.Options.DisabledInspections;
-      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      Shell.Diagnostics.QuickCheck(InspectQuickEditor, InspectQuickFile);
       var RowsBoth := 0;
       for var Row in Shell.MessageArea.ErrorRows do
         if SameText(Row.FileName, InspectQuickFile) then
           Inc(RowsBoth);
       Shell.Options.DisabledInspections := ',self,';
-      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      Shell.Diagnostics.QuickCheck(InspectQuickEditor, InspectQuickFile);
       var RowsOne := 0;
       for var Row in Shell.MessageArea.ErrorRows do
         if SameText(Row.FileName, InspectQuickFile) then
           Inc(RowsOne);
       Shell.Options.DisabledInspections := DisabledBefore;
       InspectQuickEditor.Text := '';
-      Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+      Shell.Diagnostics.QuickCheck(InspectQuickEditor, InspectQuickFile);
       Check('inspections in the error list', (RowsBoth = 2) and (RowsOne = 1) and (Shell.MessageArea.Errors.Items.Count = Length(Shell.MessageArea.ErrorRows)),
         Format('%d %d', [RowsBoth, RowsOne]));
     finally
@@ -3529,7 +3529,7 @@ begin
       '    X := 2;', '  X := X;', '  O.Destroy;', '  raise EAbort(O);', 'end;', 'end.']), TEncoding.UTF8);
     var FixKeptPage := Shell.Tabs.ActivePage;
     var FixEditor := Shell.OpenFile(FixFile);
-    Shell.QuickCheck(FixEditor, FixFile);
+    Shell.Diagnostics.QuickCheck(FixEditor, FixFile);
     var FixTitles := '';
     for var FixLine := FixEditor.Lines.Count - 1 downto 0 do
     begin
@@ -3537,7 +3537,7 @@ begin
       if Length(LineFixes) > 0 then
       begin
         FixTitles := FixTitles + LineFixes[0].Title + '; ';
-        Shell.ApplyEditorFix(FixEditor, LineFixes[0]);
+        Shell.Diagnostics.ApplyEditorFix(FixEditor, LineFixes[0]);
       end;
     end;
     var InspectionFixed := FixEditor.Text.Replace(sLineBreak, ' | ');
@@ -3569,11 +3569,11 @@ begin
       Diagnostic.Severity := 'error';
       Diagnostic.Code := 'FPC';
       Diagnostic.Message := FixProbe[2];
-      var ProbeFixes := Shell.DiagnosticFixes(CompilerFixEditor, Diagnostic, Diagnostic.Line - 1, Diagnostic.Column - 1, False);
+      var ProbeFixes := Shell.Diagnostics.DiagnosticFixes(CompilerFixEditor, Diagnostic, Diagnostic.Line - 1, Diagnostic.Column - 1, False);
       if Length(ProbeFixes) > 0 then
       begin
         CompilerFixTitles := CompilerFixTitles + ProbeFixes[0].Title + '; ';
-        Shell.ApplyEditorFix(CompilerFixEditor, ProbeFixes[0]);
+        Shell.Diagnostics.ApplyEditorFix(CompilerFixEditor, ProbeFixes[0]);
       end;
     end;
     var CompilerFixed := CompilerFixEditor.Text.Replace(sLineBreak, ' | ');
@@ -4013,7 +4013,7 @@ begin
     Shell.ShowDockPanel('project');
     { Error Insight's check of the files these opened ends before its copy goes }
     var InsightUntil := GetTickCount64 + 20000;
-    while Shell.InsightRunning and (GetTickCount64 < InsightUntil) do
+    while Shell.Diagnostics.InsightRunning and (GetTickCount64 < InsightUntil) do
     begin
       Application.ProcessMessages;
       Sleep(20);
@@ -4032,9 +4032,9 @@ begin
     RemoveTree(Project);
     Check('test project removed', not DirectoryExists(Project), Project);
     { Error Insight's copy of the project too: the run ends here, before the IDE's own cleanup }
-    if DirectoryExists(Shell.InsightShadow) then
-      RemoveTree(Shell.InsightShadow);
-    Check('insight copy removed', not DirectoryExists(Shell.InsightShadow), Shell.InsightShadow);
+    if DirectoryExists(Shell.Diagnostics.InsightShadow) then
+      RemoveTree(Shell.Diagnostics.InsightShadow);
+    Check('insight copy removed', not DirectoryExists(Shell.Diagnostics.InsightShadow), Shell.Diagnostics.InsightShadow);
   end;
   if Failures > 0 then
     Halt(1);

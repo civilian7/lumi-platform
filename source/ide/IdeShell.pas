@@ -19,7 +19,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
   IdeHelp, IdeRefactor, IdeCodeInsight, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, UI.CommandServer,
-  SCMarkdownViewer, SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid;
+  SCMarkdownViewer, SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid, IdeDiagnostics;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -193,6 +193,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { Error Insight and quick fixes: the diagnostics of the last check and of the quick syntax check as marks in the editors, the check after typing stops, and what Alt+Enter and a mark's fixes offer }
+    Diagnostics: TIdeDiagnostics;
     { code insight: completion, declarations (go to, tips), parameter hints, symbols and units, class and block completion, code lens, override marks, references, metrics, name kinds, call and type hierarchy }
     CodeInsight: TIdeCodeInsight;
     { the refactorings (Delphi's Refactor menu): rename, declare, extract method / constant / resource string / interface / superclass, introduce and inline variables, change parameters, move, pull up and push down, safe delete, clean uses, complete case, remove with, their preview }
@@ -383,15 +385,6 @@ type
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
     StatusBar: TStatusBar;
     StatusTimer: UI.Timers.TTimer;
-    { Error Insight: the check after typing stops, one at a time; the errors it found }
-    InsightTimer: UI.Timers.TTimer;
-    InsightRunning: Boolean;
-    InsightErrors: Integer;
-    { the last check's diagnostics (lumi check, a build) with the folder they name files in and where that
-      is, and the quick syntax check's of the edited units (Insight.Syntax: at once, without the compiler) }
-    CheckedDiagnostics: TArray<TDiagnostic>;
-    CheckedFrom, CheckedTo: string;
-    QuickDiagnostics: TArray<TDiagnostic>;
     { the user overrides' earlier values (NAME=value) while a started program inherits them }
     SavedEnvironment: TArray<string>;
     NavBars: TArray<TNavBar>;
@@ -479,17 +472,7 @@ type
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TSCCodeEditor);
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
-    { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
-      amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
-      copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
-    procedure MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom: string = ''; const ATo: string = '');
-    { the marks again: the last check's and the quick ones (a line the check marked is not marked twice) }
-    procedure ShowDiagnostics;
-    { an editor's text through the quick syntax check (a Pascal source); its marks shown }
-    procedure QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
     procedure EditorChanged(Sender: TObject);
-    procedure InsightTick(Sender: TObject);
-    function InsightShadow: string;
     procedure ViewUnits;
     procedure ViewForms;
     { the type AName names for the code at ALine (1-based) of AEditor: a type itself, a unit variable or
@@ -591,15 +574,6 @@ type
     { the type an undeclared name gets: from "Name := expression" in the routine around ALine (a string, a
       whole or real number, True/False, T.Create, a chain's type); '' when it cannot tell }
     function GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
-    { Alt+Enter: what can be done for the name at the caret - "uses:<Unit>" for each unit that declares it,
-      "var" and "field" (declare it); the menu runs the chosen one }
-    function QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
-    procedure ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
-    procedure QuickFixCommand;
-    { a diagnostic's quick fixes (the editor's marker fixes): text the editor puts, or a refactoring the IDE makes (#1 id) }
-    function DiagnosticFixes(AEditor: TSCCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
-      ASole: Boolean): TArray<TEditorMarkerFix>;
-    procedure ApplyEditorFix(AEditor: TSCCodeEditor; const AFix: TEditorMarkerFix);
     procedure EditorLightBulbClick(ASender: TObject);
     { Delphi's Extract Resource String: the quoted text at the caret becomes a resourcestring of the unit's
       implementation (its section when it has one), the text replaced by the name }
@@ -681,7 +655,6 @@ type
     { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
     procedure LoadPlugins;
     procedure AddPluginMenuItems;
-    function DiagnosticsDoc: TJsonArray;
     procedure BuildMenu;
     procedure BuildToolBar;
     procedure ChooseFolder;
@@ -1109,6 +1082,9 @@ const
     'end;' + #10#10#10 + 'if Visible then Exit;' + #10 + 'End;';
 
 { used by lumiStudio.dpr's start and self-check too }
+function TextFix(const ATitle: string; ALine0, AFrom, ATo: Integer; const AText: string): TEditorMarkerFix;
+function IsSelfAssignment(const AStatement: string): Boolean;
+function IdeFix(const ATitle, AId: string): TEditorMarkerFix;
 function GoToPlaceHandler(AShell: TIdeShell; const APlace: TCodePlace): TMenuClickEvent;
 function CodeLensClick(AShell: TIdeShell; AEditor: TSCCodeEditor; ALine, AColumn: Integer): TProc;
 function LastNamePart(const AName: string): string;
@@ -1274,6 +1250,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  Diagnostics := TIdeDiagnostics.Create(Self);
   CodeInsight := TIdeCodeInsight.Create(Self);
   Refactoring := TIdeRefactor.Create(Self);
   HelpArea := TIdeHelp.Create(Self);
@@ -1313,10 +1290,10 @@ begin
   GitBranchPanel.MinWidth := 120;
   StatusBar.OnContextPopup := StatusContextPopup;
   CodeInsight.Outlines := TOutlineCache.Create;
-  InsightTimer := UI.Timers.TTimer.Create(Self);
-  InsightTimer.Interval := 1500;
-  InsightTimer.Enabled := False;
-  InsightTimer.OnTimer := InsightTick;
+  Diagnostics.InsightTimer := UI.Timers.TTimer.Create(Self);
+  Diagnostics.InsightTimer.Interval := 1500;
+  Diagnostics.InsightTimer.Enabled := False;
+  Diagnostics.InsightTimer.OnTimer := Diagnostics.InsightTick;
   StatusTimer := UI.Timers.TTimer.Create(Self);
   StatusTimer.Interval := 200;
   StatusTimer.OnTimer := UpdateStatus;
@@ -1777,14 +1754,6 @@ begin
   { files dragged in from Explorer (WM_DROPFILES): onto the project manager added to the project, elsewhere opened }
   Win32.UI.Shell.DragAcceptFiles(Handle, True);
   UI.Forms.Application.OnMessage := ApplicationMessage;
-end;
-
-function TIdeShell.DiagnosticsDoc: TJsonArray;
-begin
-  Result := TJsonArray.Create;
-  for var Diagnostic in FDiagnostics do
-    Result.Add(JsonObjectOf(['file', Diagnostic.FileName, 'line', Diagnostic.Line, 'column', Diagnostic.Column,
-      'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
 end;
 
 { a menu item's click that hands AValue to AAction: made in a call of its own, so items made in a loop each keep
@@ -2314,7 +2283,7 @@ begin
     RegisterCommand('file.new.item.' + IntToStr(Number), NewMenuItemTitle(Self, Number - 1), NewMenuItemRun(Self, Number - 1),
       'file', '', '', '', Self);
   RegisterCommand('edit.quickFix', function: string begin Result := SRes(@SQuickFix); end,
-    procedure(ACall: TCommandCall) begin QuickFixCommand; end, 'edit', 'Alt+Enter', '', '', Self);
+    procedure(ACall: TCommandCall) begin Diagnostics.QuickFixCommand; end, 'edit', 'Alt+Enter', '', '', Self);
   RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2414,7 +2383,7 @@ begin
     begin
       SaveAll;
       BuildProject;
-      ACall.ResultDoc := JsonObjectOf(['ok', LastBuildOk, 'diagnostics', DiagnosticsDoc]);
+      ACall.ResultDoc := JsonObjectOf(['ok', LastBuildOk, 'diagnostics', Diagnostics.DiagnosticsDoc]);
     end, 'project', '', '', '', Self);
   { the design in front (or the last one): its components, the selection, adding, a property, its text }
   RegisterCommand('designer.state', function: string begin Result := 'Designer state'; end,
@@ -2598,7 +2567,7 @@ begin
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
-    procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);
+    procedure(ACall: TCommandCall) begin ACall.ResultDoc := Diagnostics.DiagnosticsDoc; end, 'view', '', '', '', Self);
   { MCP: the ones an agent uses most as tools of their own }
   RegisterIdeMcpTools;
 end;
@@ -2675,7 +2644,7 @@ begin
     EditorStatus.Panels[0].Text := Format('%d: %d', [Editor.TextPosition.Line + 1, Editor.TextPosition.Char]);
     EditorStatus.Panels[1].Text := if Editor.OvertypeMode = omOverwrite then SRes(@SStatusOverwrite) else SRes(@SStatusInsert);
     EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
-    EditorStatus.Panels[3].Text := if InsightErrors > 0 then Format(SRes(@SStatusErrors), [InsightErrors]) else '';
+    EditorStatus.Panels[3].Text := if Diagnostics.InsightErrors > 0 then Format(SRes(@SStatusErrors), [Diagnostics.InsightErrors]) else '';
     EditorStatus.Panels[4].Text := EncodingName(Editor.Lines.Encoding);
     var Mixed, Any: Boolean;
     var Ending := LineEndingOf(Editor, Mixed, Any);
@@ -5960,6 +5929,7 @@ begin
   HelpArea.Free;
   Refactoring.Free;
   CodeInsight.Free;
+  Diagnostics.Free;
   inherited Destroy;
 end;
 
@@ -12773,7 +12743,7 @@ begin
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   Notify(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
-  MarkDiagnostics(FDiagnostics);
+  Diagnostics.MarkDiagnostics(FDiagnostics);
   MessageArea.RefillErrors;
   { the error list's tab: its counts }
   var ErrorsHost := HostOfPanel('errors');
@@ -14146,112 +14116,6 @@ begin
     var After: Integer;
     Exit(BracketedFrom(Line, Open, After));
   end;
-end;
-
-function TIdeShell.QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
-begin
-  Result := nil;
-  if AEditor = nil then
-    Exit;
-  var Name := AEditor.WordAtTextPosition(AEditor.TextPosition);
-  if not IsValidIdent(Name) then
-    Exit;
-  { declared elsewhere: its unit into uses (not one this unit uses already) }
-  var Own := ParseOutline(AEditor.Text);
-  try
-    for var UnitName in CodeInsight.UnitsDeclaring(AEditor, Name) do
-    begin
-      var Used := SameText(UnitName, Own.UnitName);
-      for var Already in Own.UsedUnits do
-        if SameText(Already, UnitName) then
-          Used := True;
-      if not Used then
-        Result := Result + ['uses:' + UnitName];
-    end;
-  finally
-    Own.Free;
-  end;
-  Result := Result + ['var', 'field'];
-end;
-
-procedure TIdeShell.ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
-begin
-  if AEditor = nil then
-    Exit;
-  if AFix.StartsWith('uses:') then
-    AddUsesUnit(AEditor, Copy(AFix, 6, MaxInt))
-  else if AFix = 'var' then
-    Refactoring.DeclareCommand(False)
-  else if AFix = 'field' then
-    Refactoring.DeclareCommand(True);
-end;
-
-type
-  { a quick fix's menu item }
-  TQuickFixHolder = class(TComponent)
-  public
-    Shell: TIdeShell;
-    Fix: string;
-    { a diagnostic's fix (Fix empty) }
-    MarkerFix: TEditorMarkerFix;
-    procedure Click(Sender: TObject);
-  end;
-
-procedure TQuickFixHolder.Click(Sender: TObject);
-begin
-  if Fix = '' then
-    Shell.ApplyEditorFix(Shell.ActiveEditor, MarkerFix)
-  else
-    Shell.ApplyQuickFix(Shell.ActiveEditor, Fix);
-end;
-
-procedure TIdeShell.QuickFixCommand;
-begin
-  var Editor := ActiveEditor;
-  if Editor = nil then
-    Exit;
-  { the caret line's diagnostics' fixes (each title once), then the name's }
-  var MarkerFixes: TArray<TEditorMarkerFix> := nil;
-  for var Fix in Editor.LineMarkerFixes(Editor.TextPosition.Line) do
-  begin
-    var Seen := False;
-    for var Have in MarkerFixes do
-      Seen := Seen or (Have.Title = Fix.Title);
-    if not Seen then
-      MarkerFixes := MarkerFixes + [Fix];
-  end;
-  var Fixes := if MarkerFixes = nil then QuickFixes(Editor) else nil;
-  { an unknown name (its fixes declare it): the units that declare it as well }
-  var Unknown := False;
-  for var Fix in MarkerFixes do
-    Unknown := Unknown or Fix.NewText.StartsWith(#1'var:');
-  if Unknown then
-    for var Fix in QuickFixes(Editor) do
-      if Fix.StartsWith('uses:') then
-        Fixes := Fixes + [Fix];
-  if (Fixes = nil) and (MarkerFixes = nil) then
-    Exit;
-  var Popup := TSCPopupMenu.Create(Self);
-  for var MarkerFix in MarkerFixes do
-  begin
-    var Holder := TQuickFixHolder.Create(Popup);
-    Holder.Shell := Self;
-    Holder.MarkerFix := MarkerFix;
-    Popup.AddItem(MarkerFix.Title, Holder.Click);
-  end;
-  for var Fix in Fixes do
-  begin
-    var Holder := TQuickFixHolder.Create(Popup);
-    Holder.Shell := Self;
-    Holder.Fix := Fix;
-    var Title := if Fix.StartsWith('uses:') then Format(SRes(@SQuickFixUses), [Copy(Fix, 6, MaxInt)])
-      else if Fix = 'var' then PlainCaption(SRes(@SCmdRefactorDeclareVariable)) else PlainCaption(SRes(@SCmdRefactorDeclareField));
-    Popup.AddItem(Title, Holder.Click);
-  end;
-  { at the mouse (the caret's place on the screen is the editor's) }
-  var At: TPoint;
-  GetCursorPos(At);
-  Popup.Popup(At.X, At.Y);
 end;
 
 function TIdeShell.NavBarOf(AEditor: TSCCodeEditor): TNavBar;
@@ -16072,152 +15936,6 @@ begin
     CodeInsight.ShowParameterHint(Editor);
 end;
 
-procedure TIdeShell.MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom, ATo: string);
-begin
-  CheckedDiagnostics := ADiagnostics;
-  CheckedFrom := AFrom;
-  CheckedTo := ATo;
-  ShowDiagnostics;
-end;
-
-procedure TIdeShell.QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
-begin
-  var Kept: TArray<TDiagnostic> := nil;
-  for var Diagnostic in QuickDiagnostics do
-    if not SameText(Diagnostic.FileName, AFileName) then
-      Kept := Kept + [Diagnostic];
-  var Extension := LowerCase(ExtractFileExt(AFileName));
-  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or (Extension = '.lpr') then
-    for var Found in QuickSyntaxErrors(AEditor.Text) do
-    begin
-      var Diagnostic: TDiagnostic;
-      Diagnostic.FileName := AFileName;
-      Diagnostic.Line := Found.Line;
-      Diagnostic.Column := Found.Column;
-      Diagnostic.Severity := 'error';
-      Diagnostic.Message := Found.Message;
-      Kept := Kept + [Diagnostic];
-    end;
-  if Options.Inspections and ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or
-    (Extension = '.lpr')) then
-    for var Inspection in CodeInspections(AEditor.Text) do
-    begin
-      if Options.DisabledInspections.Contains(',' + Inspection.Kind + ',') then
-        Continue;
-      var Diagnostic: TDiagnostic;
-      Diagnostic.FileName := AFileName;
-      Diagnostic.Line := Inspection.Line;
-      Diagnostic.Column := Inspection.Column;
-      Diagnostic.Severity := 'warning';
-      Diagnostic.Message := Inspection.Message;
-      Diagnostic.Code := Inspection.Kind;
-      Kept := Kept + [Diagnostic];
-    end;
-  QuickDiagnostics := Kept;
-  ShowDiagnostics;
-  MessageArea.RefillErrors;
-end;
-
-procedure TIdeShell.ShowDiagnostics;
-begin
-  { the check's files where they are, then the quick marks on lines it has not marked }
-  var ADiagnostics: TArray<TDiagnostic> := nil;
-  for var Diagnostic in CheckedDiagnostics do
-  begin
-    var Mapped := Diagnostic;
-    if (CheckedFrom <> '') and SameText(Copy(Mapped.FileName, 1, Length(CheckedFrom)), CheckedFrom) then
-      Mapped.FileName := CheckedTo + Copy(Mapped.FileName, Length(CheckedFrom) + 1, MaxInt);
-    ADiagnostics := ADiagnostics + [Mapped];
-  end;
-  for var Quick in QuickDiagnostics do
-  begin
-    var Marked := False;
-    for var Diagnostic in ADiagnostics do
-      if (Diagnostic.Line = Quick.Line) and SameText(ExpandFileName(Diagnostic.FileName), ExpandFileName(Quick.FileName)) then
-        Marked := True;
-    if not Marked then
-      ADiagnostics := ADiagnostics + [Quick];
-  end;
-  var AFrom := '';
-  var ATo := '';
-  InsightErrors := 0;
-  for var Index := 0 to Tabs.PageCount - 1 do
-  begin
-    var Page := Tabs.Pages[Index];
-    if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
-      Continue;
-    var Editor := TSCCodeEditor(Page.Controls[0]);
-    var Markers: TArray<TEditorMarker> := nil;
-    for var Diagnostic in ADiagnostics do
-    begin
-      var FileName := Diagnostic.FileName;
-      if (AFrom <> '') and SameText(Copy(FileName, 1, Length(AFrom)), AFrom) then
-        FileName := ATo + Copy(FileName, Length(AFrom) + 1, MaxInt);
-      if not SameText(ExpandFileName(FileName), ExpandFileName(Page.Hint)) or (Diagnostic.Line < 1) then
-        Continue;
-      { the compiler's closing "There were N errors" is no place in the code }
-      if Diagnostic.Message.StartsWith('(10026)') then
-        Continue;
-      var IsError := SameText(Diagnostic.Severity, 'error') or SameText(Diagnostic.Severity, 'fatal');
-      { a hint (an unused local variable): grey, the code it marks not needed }
-      var IsHint := SameText(Diagnostic.Severity, 'hint');
-      if not IsError and not IsHint and not SameText(Diagnostic.Severity, 'warning') then
-        Continue;
-      if IsError then
-        Inc(InsightErrors);
-      { the identifier at the column (columns from 0 here), at least one character }
-      var Line0 := Diagnostic.Line - 1;
-      if Line0 >= Editor.Lines.Count then
-        Continue;
-      var LineText := Editor.Lines[Line0];
-      var StartCol := Max(0, Diagnostic.Column - 1);
-      var EndCol := StartCol;
-      while (EndCol < Length(LineText)) and CharInSet(LineText[EndCol + 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-        Inc(EndCol);
-      if EndCol = StartCol then
-        EndCol := Min(StartCol + 1, Max(Length(LineText), StartCol + 1));
-      { what nothing uses (a hint, a unit of uses): faded - a declaration of that name alone, its whole line }
-      var Faded := Options.FadeUnused and (IsHint or Diagnostic.Message.Contains(' is not used here'));
-      var Sole := False;
-      if IsHint then
-      begin
-        var Name := Copy(LineText, StartCol + 1, EndCol - StartCol);
-        var Declared := Trim(LineText);
-        var Lowered := LowerCase(Declared);
-        for var Keyword in ['procedure ', 'function ', 'constructor ', 'destructor ', 'property ', 'class procedure ',
-          'class function ', 'const ', 'type ', 'var '] do
-          if Lowered.StartsWith(Keyword) then
-          begin
-            Declared := TrimLeft(Copy(Declared, Length(Keyword) + 1, MaxInt));
-            Break;
-          end;
-        { the line declares this name and no other: "Name: T;", "procedure Name(...);" }
-        var AfterName := TrimLeft(Copy(Declared, Length(Name) + 1, MaxInt));
-        if (Name <> '') and SameText(Copy(Declared, 1, Length(Name)), Name) and (AfterName <> '') and
-          CharInSet(AfterName[1], [':', '(', ';', '=']) then
-          Sole := True;
-        if Sole and Faded then
-        begin
-          StartCol := Length(LineText) - Length(TrimLeft(LineText));
-          EndCol := Length(TrimRight(LineText));
-        end;
-      end;
-      var Marker: TEditorMarker;
-      Marker.Range.StartLine := Line0 + 1;
-      Marker.Range.StartColumn := StartCol + 1;
-      Marker.Range.EndLine := Line0 + 1;
-      Marker.Range.EndColumn := EndCol + 1;
-      Marker.Message := Diagnostic.Message;
-      Marker.Title := '';
-      Marker.Severity := if IsError then esError else if IsHint then esHint else esWarning;
-      Marker.Faded := Faded;
-      Marker.Fixes := DiagnosticFixes(Editor, Diagnostic, Line0, Max(0, Diagnostic.Column - 1), Sole);
-      Markers := Markers + [Marker];
-    end;
-    Editor.SetMarkers(Markers);
-  end;
-end;
-
 { "Name := Name;" alone on its line (a dotted name) }
 function IsSelfAssignment(const AStatement: string): Boolean;
 begin
@@ -16502,193 +16220,9 @@ begin
   end;
 end;
 
-function TIdeShell.DiagnosticFixes(AEditor: TSCCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
-  ASole: Boolean): TArray<TEditorMarkerFix>;
-begin
-  Result := nil;
-  var LineText := AEditor.Lines[ALine0];
-  { the compiler's: a missing ; then do of - put after the code before the token it found (the line above when that
-    token starts its line; not after a // comment) }
-  var Message_ := ADiagnostic.Message;
-  var ExpectedAt := Pos('" expected but ', Message_);
-  var SyntaxAt := Pos('Syntax error, "', Message_);
-  if (SyntaxAt > 0) and (ExpectedAt > SyntaxAt) then
-  begin
-    var WantedAt := SyntaxAt + Length('Syntax error, "');
-    var Wanted := UpperCase(Copy(Message_, WantedAt, ExpectedAt - WantedAt));
-    var Inserted := if Wanted = ';' then ';' else if (Wanted = 'THEN') or (Wanted = 'DO') or (Wanted = 'OF') then
-      ' ' + LowerCase(Wanted) else '';
-    if Inserted = '' then
-      Exit;
-    var AtLine := ALine0;
-    var AtColumn := Min(AColumn0, Length(LineText));
-    if Trim(Copy(LineText, 1, AtColumn)) = '' then
-    begin
-      AtLine := ALine0 - 1;
-      while (AtLine >= 0) and (Trim(AEditor.Lines[AtLine]) = '') do
-        Dec(AtLine);
-      if (AtLine < 0) or AEditor.Lines[AtLine].Contains('//') then
-        Exit;
-      AtColumn := Length(TrimRight(AEditor.Lines[AtLine]));
-    end
-    else
-      while (AtColumn > 0) and (LineText[AtColumn] = ' ') do
-        Dec(AtColumn);
-    Exit([TextFix(Format(SRes(@SFixInsert), [Trim(Inserted)]), AtLine, AtColumn + 1, AtColumn + 1, Inserted)]);
-  end;
-  { an unknown name: the names like it in the unit (a typing slip), then declare it }
-  var UnknownAt := Pos('Identifier not found "', Message_);
-  if UnknownAt > 0 then
-  begin
-    var Name := Copy(Message_, UnknownAt + Length('Identifier not found "'), MaxInt);
-    Name := Copy(Name, 1, Pos('"', Name) - 1);
-    if not IsValidIdent(Name) or not SameText(Copy(LineText, AColumn0 + 1, Length(Name)), Name) then
-      Exit;
-    for var Similar in SimilarNames(AEditor.Text, Name) do
-      Result := Result + [TextFix(Format(SRes(@SFixSimilarName), [Similar]), ALine0, AColumn0 + 1,
-        AColumn0 + 1 + Length(Name), Similar)];
-    var Place := IntToStr(ALine0) + ':' + IntToStr(AColumn0);
-    Result := Result + [IdeFix(PlainCaption(SRes(@SCmdRefactorDeclareVariable)), 'var:' + Place),
-      IdeFix(PlainCaption(SRes(@SCmdRefactorDeclareField)), 'field:' + Place)];
-    Exit;
-  end;
-  { a method declared without its body: Complete Class }
-  if Message_.Contains('Forward declaration not solved') then
-    Exit([IdeFix(PlainCaption(SRes(@SCompleteClass)), 'complete:' + IntToStr(ALine0))]);
-  { an unused unit: it, or every unused one }
-  if ADiagnostic.Message.StartsWith('unit ') and ADiagnostic.Message.Contains(' is not used here') then
-  begin
-    var UnitName := Copy(ADiagnostic.Message, 6, Pos(' is not used here', ADiagnostic.Message) - 6);
-    Result := [IdeFix(Format(SRes(@SFixRemoveUnit), [UnitName]), 'unuses:' + UnitName),
-      IdeFix(SRes(@SFixRemoveAllUnits), 'unusesAll')];
-    Exit;
-  end;
-  { an unused declaration alone on its line: the line (and its var, when it was the only one) }
-  if SameText(ADiagnostic.Severity, 'hint') and ASole then
-  begin
-    var First := ALine0;
-    if (ALine0 > 0) and SameText(Trim(AEditor.Lines[ALine0 - 1]), 'var') and (ALine0 + 1 < AEditor.Lines.Count) and
-      SameText(Trim(AEditor.Lines[ALine0 + 1]), 'begin') then
-      First := ALine0 - 1;
-    if ALine0 + 1 < AEditor.Lines.Count then
-    begin
-      var Fix: TEditorMarkerFix;
-      Fix.Title := SRes(@SFixRemoveDeclaration);
-      Fix.Range.StartLine := First + 1;
-      Fix.Range.StartColumn := 1;
-      Fix.Range.EndLine := ALine0 + 2;
-      Fix.Range.EndColumn := 1;
-      Fix.NewText := '';
-      Result := [Fix];
-    end;
-    Exit;
-  end;
-  var Kind := ADiagnostic.Code;
-  if Kind = 'boolean' then
-  begin
-    { "X = True", "X <> False": X; "X = False", "X <> True": not X (X a dotted name before the operator) }
-    var Rest := Copy(LineText, AColumn0 + 1, MaxInt);
-    var Operator_ := if Rest.StartsWith('<>') then '<>' else if Rest.StartsWith('=') then '=' else '';
-    if Operator_ = '' then
-      Exit;
-    var WordAt := Length(Operator_) + 1;
-    while (WordAt <= Length(Rest)) and (Rest[WordAt] = ' ') do
-      Inc(WordAt);
-    var WordEnd := WordAt;
-    while (WordEnd <= Length(Rest)) and CharInSet(Rest[WordEnd], ['A'..'Z', 'a'..'z']) do
-      Inc(WordEnd);
-    var Literal := Copy(Rest, WordAt, WordEnd - WordAt);
-    if not SameText(Literal, 'True') and not SameText(Literal, 'False') then
-      Exit;
-    var NameEnd := AColumn0;
-    while (NameEnd > 0) and (LineText[NameEnd] = ' ') do
-      Dec(NameEnd);
-    var NameStart := NameEnd;
-    while (NameStart > 0) and CharInSet(LineText[NameStart], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
-      Dec(NameStart);
-    var Name := Copy(LineText, NameStart + 1, NameEnd - NameStart);
-    if not IsValidIdent(Name.Replace('.', '')) then
-      Exit;
-    var Positive := (Operator_ = '=') = SameText(Literal, 'True');
-    Result := [TextFix(SRes(@SFixBoolean), ALine0, NameStart + 1, AColumn0 + WordEnd,
-      if Positive then Name else 'not ' + Name)];
-  end
-  else if Kind = 'destroy' then
-    Result := [TextFix(SRes(@SFixFree), ALine0, AColumn0 + 1, AColumn0 + 1 + Length('Destroy'), 'Free')]
-  else if Kind = 'raiseCast' then
-  begin
-    var NameEnd := AColumn0;
-    while (NameEnd < Length(LineText)) and CharInSet(LineText[NameEnd + 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-      Inc(NameEnd);
-    var Name := Copy(LineText, AColumn0 + 1, NameEnd - AColumn0);
-    Result := [TextFix(Format(SRes(@SFixCreate), [Name]), ALine0, NameEnd + 1, NameEnd + 1, '.Create')];
-  end
-  else if (Kind = 'self') and (ALine0 + 1 < AEditor.Lines.Count) and IsSelfAssignment(Trim(LineText)) then
-  begin
-    var Fix: TEditorMarkerFix;
-    Fix.Title := SRes(@SFixRemoveStatement);
-    Fix.Range.StartLine := ALine0 + 1;
-    Fix.Range.StartColumn := 1;
-    Fix.Range.EndLine := ALine0 + 2;
-    Fix.Range.EndColumn := 1;
-    Fix.NewText := '';
-    Result := [Fix];
-  end
-  else if Kind = 'with' then
-    Result := [IdeFix(PlainCaption(SRes(@SCmdRefactorRemoveWith)), 'with:' + IntToStr(ALine0))];
-end;
-
-procedure TIdeShell.ApplyEditorFix(AEditor: TSCCodeEditor; const AFix: TEditorMarkerFix);
-begin
-  if AEditor = nil then
-    Exit;
-  if not AFix.NewText.StartsWith(#1) then
-  begin
-    AEditor.ApplyMarkerFix(AFix);
-    Exit;
-  end;
-  var Id := Copy(AFix.NewText, 2, MaxInt);
-  if Id.StartsWith('unuses:') then
-    RemoveUsesUnits(AEditor, [Copy(Id, 8, MaxInt)])
-  else if Id = 'unusesAll' then
-  begin
-    { every unit the check found unused in this file }
-    var Names: TArray<string> := nil;
-    var FileName := '';
-    for var Index := 0 to Tabs.PageCount - 1 do
-      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = AEditor) then
-        FileName := Tabs.Pages[Index].Hint;
-    for var Diagnostic in CheckedDiagnostics do
-      if Diagnostic.Message.StartsWith('unit ') and Diagnostic.Message.Contains(' is not used here') and
-        SameText(ExtractFileName(Diagnostic.FileName), ExtractFileName(FileName)) then
-        Names := Names + [Copy(Diagnostic.Message, 6, Pos(' is not used here', Diagnostic.Message) - 6)];
-    RemoveUsesUnits(AEditor, Names);
-  end
-  else if Id.StartsWith('with:') then
-  begin
-    AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 6, MaxInt), 0));
-    Refactoring.RemoveWith(AEditor);
-  end
-  else if Id.StartsWith('var:') or Id.StartsWith('field:') then
-  begin
-    { the name's place (line:column, from 0), then Declare Variable or Field }
-    var Place := Copy(Id, Pos(':', Id) + 1, MaxInt).Split([':']);
-    if Length(Place) = 2 then
-    begin
-      AEditor.TextPosition := GetPosition(StrToIntDef(Place[1], 0) + 1, StrToIntDef(Place[0], 0));
-      Refactoring.DeclareCommand(Id.StartsWith('field:'));
-    end;
-  end
-  else if Id.StartsWith('complete:') then
-  begin
-    AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 10, MaxInt), 0));
-    CodeInsight.CompleteClass(AEditor);
-  end;
-end;
-
 procedure TIdeShell.EditorLightBulbClick(ASender: TObject);
 begin
-  QuickFixCommand;
+  Diagnostics.QuickFixCommand;
 end;
 
 procedure TIdeShell.EditorChanged(Sender: TObject);
@@ -16703,97 +16237,11 @@ begin
   { the names' kinds are made again at the next paint }
   CodeInsight.NameKindsEditor := nil;
   { typing: the check waits until it stops }
-  if Assigned(InsightTimer) and (Sender is TSCCodeEditor) then
+  if Assigned(Diagnostics.InsightTimer) and (Sender is TSCCodeEditor) then
   begin
-    InsightTimer.Enabled := False;
-    InsightTimer.Enabled := True;
+    Diagnostics.InsightTimer.Enabled := False;
+    Diagnostics.InsightTimer.Enabled := True;
   end;
-end;
-
-function TIdeShell.InsightShadow: string;
-begin
-  Result := TPath.Combine(TPath.GetTempPath, 'lumi-insight-' + IntToStr(GetCurrentProcessId));
-end;
-
-procedure TIdeShell.InsightTick(Sender: TObject);
-begin
-  InsightTimer.Enabled := False;
-  { the active unit's sure mistakes at once; the compiler's check (a project's) after }
-  var Active := ActiveEditor;
-  if Assigned(Active) and Assigned(Tabs.ActivePage) then
-    QuickCheck(Active, Tabs.ActivePage.Hint);
-  if InsightRunning or not HasProject then
-    Exit;
-  InsightRunning := True;
-  var Folder := IncludeTrailingPathDelimiter(FFolder);
-  var Shadow := IncludeTrailingPathDelimiter(InsightShadow);
-  { the project's sources into the copy (not its compiler output), the unsaved texts over them }
-  ForceDirectories(Shadow);
-  for var FileName in TDirectory.GetFiles(Folder, '*', TSearchOption.soAllDirectories) do
-  begin
-    var Relative := Copy(FileName, Length(Folder) + 1, MaxInt);
-    if Relative.StartsWith('out\') or Relative.StartsWith('lib\') or Relative.StartsWith('.git\') then
-      Continue;
-    ForceDirectories(ExtractFilePath(Shadow + Relative));
-    TFile.Copy(FileName, Shadow + Relative, True);
-  end;
-  for var Index := 0 to Tabs.PageCount - 1 do
-  begin
-    var Page := Tabs.Pages[Index];
-    { every open text: what is in the editor is what is checked }
-    if (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and
-      SameText(Copy(Page.Hint, 1, Length(Folder)), Folder) then
-      TFile.WriteAllText(Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt), TSCCodeEditor(Page.Controls[0]).Text,
-        TEncoding.UTF8);
-  end;
-  var Lumi := GetEnvironmentVariable('LUMI');
-  if Lumi = '' then
-    Lumi := 'E:\ide\platform\bin\lumi.exe';
-  var Checked := TThread.CreateAnonymousThread(
-    procedure
-    begin
-      var Report := '';
-      try
-        RunCommand(Lumi, ['check', ExcludeTrailingPathDelimiter(Shadow), '--json'], Report, [poNoConsole]);
-      except
-        Report := '';
-      end;
-      UI.Forms.Queue(
-        procedure
-        begin
-          InsightRunning := False;
-          var Found: TArray<TDiagnostic> := nil;
-          var Start := Pos('{', Report);
-          if Start > 0 then
-          begin
-            var Root := ParseJsonObject(Copy(Report, Start, MaxInt));
-            if Assigned(Root) then
-              try
-                if Root.Contains('diagnostics') then
-                begin
-                  var List := Root.A['diagnostics'];
-                  for var Index := 0 to List.Count - 1 do
-                  begin
-                    var Item := List.O[Index];
-                    var Diagnostic: TDiagnostic;
-                    Diagnostic.FileName := Item.S['file'];
-                    Diagnostic.Line := Item.I['line'];
-                    Diagnostic.Column := Item.I['column'];
-                    Diagnostic.Severity := Item.S['severity'];
-                    Diagnostic.Message := Item.S['message'];
-        Diagnostic.Code := Item.S['code'];
-                    Found := Found + [Diagnostic];
-                  end;
-                end;
-              finally
-                Root.Free;
-              end;
-          end;
-          MarkDiagnostics(Found, Shadow, Folder);
-        end);
-    end);
-  Checked.FreeOnTerminate := True;
-  Checked.Start;
 end;
 
 procedure TIdeShell.ViewUnits;

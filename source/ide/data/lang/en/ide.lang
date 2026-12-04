@@ -661,6 +661,7 @@ IdeMenus.SCmdViewToolbarsStandard=&Standard
 IdeMenus.SCmdViewToolbarsDebug=&Debug
 IdeMenus.SCmdViewToolbarsView=&View
 IdeMenus.SCmdViewToolbarsDesktop=Des&ktop
+IdeMenus.SCmdViewToolbarsCaptions=Show C&aptions
 IdeMenus.SCmdViewToolbarsCustomize=&Customize...
 IdeMenus.SCmdViewZenMode=&Zen Mode
 IdeMenus.SCmdViewDesktops=Des&ktops

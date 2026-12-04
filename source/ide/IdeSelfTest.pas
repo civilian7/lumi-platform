@@ -376,6 +376,23 @@ begin
     Shell.BuildMenu;
     Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.Desktops.SavedDesktops) and
       not FileExists(Shell.Desktops.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
+    { View > Toolbars > Show Captions: the buttons' titles beside their icons, and off again }
+    var CaptionsBefore := Shell.Options.ToolCaptions;
+    if CaptionsBefore then
+      ExecuteCommand('view.toolbars.captions');
+    ExecuteCommand('view.toolbars.captions');
+    var CaptionShown := '';
+    for var Index := 0 to Shell.Tools.Items.Count - 1 do
+      if (CaptionShown = '') and (Shell.Tools.Items[Index].DisplayStyle = dsIconAndText) then
+        CaptionShown := Shell.Tools.Items[Index].Caption;
+    ExecuteCommand('view.toolbars.captions');
+    var CaptionsOff := True;
+    for var Index := 0 to Shell.Tools.Items.Count - 1 do
+      if Shell.Tools.Items[Index].DisplayStyle = dsIconAndText then
+        CaptionsOff := False;
+    if CaptionsBefore then
+      ExecuteCommand('view.toolbars.captions');
+    Check('toolbars: show captions', (CaptionShown <> '') and (Pos('(', CaptionShown) = 0) and CaptionsOff, CaptionShown);
     { the main window's place: read, then put back the same way }
     var PlaceBefore := Shell.WindowPlaceText;
     Shell.RestoreWindowPlace(PlaceBefore);

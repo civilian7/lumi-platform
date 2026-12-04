@@ -2587,6 +2587,22 @@ end;
 procedure TIdeShell.BuildToolBar;
 begin
   BuildIdeToolBar(Tools, Options.HiddenTools);
+
+  { Show Captions: the button's command title (its hint without the shortcut) beside the icon }
+  if not Options.ToolCaptions then
+    Exit;
+  for var Index := 0 to Tools.Items.Count - 1 do
+  begin
+    var Item := Tools.Items[Index];
+    if Item.Hint = '' then
+      Continue;
+    var Title := Item.Hint;
+    var ShortcutAt := Title.LastIndexOf(' (');
+    if (ShortcutAt > 0) and Title.EndsWith(')') then
+      Title := Title.Substring(0, ShortcutAt);
+    Item.Caption := PlainCaption(Title).TrimRight(['.']);
+    Item.DisplayStyle := dsIconAndText;
+  end;
 end;
 
 { an id in or out of the hidden list, the bar built again, the choice kept }
@@ -2684,6 +2700,12 @@ begin
       (if Assigned(Command) then Command.TitleText else Bar), Holder.Click);
   end;
   Popup.AddSeparator;
+  var CaptionsHolder := TToolBarMenuHolder.Create(Popup);
+  CaptionsHolder.Shell := Self;
+  CaptionsHolder.Id := 'view.toolbars.captions';
+  var Captions := FindCommand(CaptionsHolder.Id);
+  Popup.AddItem((if Options.ToolCaptions then #$2713 + ' ' else '    ') +
+    (if Assigned(Captions) then Captions.TitleText else CaptionsHolder.Id), CaptionsHolder.Click);
   var Holder := TToolBarMenuHolder.Create(Popup);
   Holder.Shell := Self;
   Holder.Id := 'view.toolbars.customize';
@@ -3355,6 +3377,12 @@ begin
   end);
 
   Router.Route('view.toolbars.standard', procedure begin ToggleHiddenTool('bar:standard'); end);
+  Router.Route('view.toolbars.captions', procedure
+    begin
+      Options.ToolCaptions := not Options.ToolCaptions;
+      Settings.SaveOptions;
+      BuildToolBar;
+    end);
   Router.Route('view.toolbars.view', procedure begin ToggleHiddenTool('bar:view'); end);
   Router.Route('view.toolbars.debug', procedure begin ToggleHiddenTool('bar:debug'); end);
 

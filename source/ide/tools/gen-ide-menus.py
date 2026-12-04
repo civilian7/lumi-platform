@@ -158,6 +158,8 @@ view|보기(&V)|&View|
     view.toolbars.debug|디버그(&D)|&Debug|
     view.toolbars.view|보기(&V)|&View|
     view.toolbars.desktop|데스크톱(&K)|Des&ktop|
+    -
+    view.toolbars.captions|캡션 보이기(&A)|Show C&aptions|
     view.toolbars.customize|사용자 지정(&C)...|&Customize...|
   view.zenMode|Zen 모드(&Z)|&Zen Mode|Shift+Alt+Z
   view.desktops|데스크톱(&K)|Des&ktops|

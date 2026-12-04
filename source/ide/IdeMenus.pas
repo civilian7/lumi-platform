@@ -132,6 +132,7 @@ resourcestring
   SCmdViewToolbarsDebug = '디버그(&D)';
   SCmdViewToolbarsView = '보기(&V)';
   SCmdViewToolbarsDesktop = '데스크톱(&K)';
+  SCmdViewToolbarsCaptions = '캡션 보이기(&A)';
   SCmdViewToolbarsCustomize = '사용자 지정(&C)...';
   SCmdViewZenMode = 'Zen 모드(&Z)';
   SCmdViewDesktops = '데스크톱(&K)';
@@ -279,7 +280,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..302] of TMenuEntry = (
+  MenuEntries: array[0..304] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -424,6 +425,8 @@ const
     (Level: 2; Id: 'view.toolbars.debug'; Title: @SCmdViewToolbarsDebug; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.view'; Title: @SCmdViewToolbarsView; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.desktop'; Title: @SCmdViewToolbarsDesktop; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.toolbars.captions'; Title: @SCmdViewToolbarsCaptions; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.customize'; Title: @SCmdViewToolbarsCustomize; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.zenMode'; Title: @SCmdViewZenMode; Shortcut: 'Shift+Alt+Z'; IsMenu: False),
     (Level: 1; Id: 'view.desktops'; Title: @SCmdViewDesktops; Shortcut: ''; IsMenu: True),
@@ -783,7 +786,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..247] of TSCResStringItem = (
+  IdeMenuItems: array[0..248] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -902,6 +905,7 @@ const
     (Res: @SCmdViewToolbarsDebug; Name: 'SCmdViewToolbarsDebug'),
     (Res: @SCmdViewToolbarsView; Name: 'SCmdViewToolbarsView'),
     (Res: @SCmdViewToolbarsDesktop; Name: 'SCmdViewToolbarsDesktop'),
+    (Res: @SCmdViewToolbarsCaptions; Name: 'SCmdViewToolbarsCaptions'),
     (Res: @SCmdViewToolbarsCustomize; Name: 'SCmdViewToolbarsCustomize'),
     (Res: @SCmdViewZenMode; Name: 'SCmdViewZenMode'),
     (Res: @SCmdViewDesktops; Name: 'SCmdViewDesktops'),

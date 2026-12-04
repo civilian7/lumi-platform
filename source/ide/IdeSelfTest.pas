@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage;
 {$ENDREGION}
 
 type
@@ -215,24 +215,24 @@ begin
     var TabsBeforeClose := Shell.Tabs.PageCount;
     var CloseAllowed := True;
     Shell.TabBeforeClose(Shell.Tabs, Shell.Tabs.TabIndex, CloseAllowed);
-    Check('tab close button', (Shell.Tabs.PageCount = TabsBeforeClose - 1) and not CloseAllowed and (Shell.WelcomeTab = nil),
+    Check('tab close button', (Shell.Tabs.PageCount = TabsBeforeClose - 1) and not CloseAllowed and (Shell.StartPage.WelcomeTab = nil),
       Format('%d -> %d', [TabsBeforeClose, Shell.Tabs.PageCount]));
     ExecuteCommand('view.welcomePage');
     var WelcomeLinks := '';
-    if Assigned(Shell.Welcome) then
-      for var Link in Shell.Welcome.Items do
+    if Assigned(Shell.StartPage.Welcome) then
+      for var Link in Shell.StartPage.Welcome.Items do
         if Link.CommandId <> '' then
           WelcomeLinks := WelcomeLinks + Link.CommandId + ' ';
     { the welcome page the first tab, before a tab opened after it and one dragged to the front }
     var Later := Shell.Tabs.AddTab('later');
     Shell.Tabs.MoveTab(Shell.Tabs.IndexOfTab(Later), 0);
-    var WelcomeFirst := Shell.Tabs.Pages[0] = Shell.WelcomeTab;
+    var WelcomeFirst := Shell.Tabs.Pages[0] = Shell.StartPage.WelcomeTab;
     Shell.Tabs.CloseTab(Shell.Tabs.IndexOfTab(Later));
-    Shell.Tabs.ActivePage := Shell.WelcomeTab;
-    Check('welcome page first', WelcomeFirst and Shell.WelcomeTab.Pinned, Shell.Tabs.Pages[0].Caption);
-    Check('welcome page', Assigned(Shell.WelcomeTab) and (Shell.Tabs.ActivePage = Shell.WelcomeTab) and
+    Shell.Tabs.ActivePage := Shell.StartPage.WelcomeTab;
+    Check('welcome page first', WelcomeFirst and Shell.StartPage.WelcomeTab.Pinned, Shell.Tabs.Pages[0].Caption);
+    Check('welcome page', Assigned(Shell.StartPage.WelcomeTab) and (Shell.Tabs.ActivePage = Shell.StartPage.WelcomeTab) and
       (Pos('file.new.form', WelcomeLinks) > 0) and (Pos('file.openProject', WelcomeLinks) > 0) and
-      (Shell.Welcome.Title = 'lumiStudio'), WelcomeLinks);
+      (Shell.StartPage.Welcome.Title = 'lumiStudio'), WelcomeLinks);
     ExecuteCommand('file.close');
     Check('korean', (Shell.Panels[0].Title = '프로젝트') and (Pos('언어: ko', Shell.Output.Text) > 0),
       'project panel="' + Shell.Panels[0].Title + '"');
@@ -2864,7 +2864,7 @@ begin
     Check('dock: move a panel between docks', MovedDown and (Shell.HostOfPanel('structure') = Shell.LeftDock), '');
     { the Welcome Page: no Code/Design line; a project: the bottom dock }
     var PageBefore := Shell.Tabs.ActivePage;
-    Shell.ShowWelcome;
+    Shell.StartPage.ShowWelcome;
     var BarOnWelcome := Shell.EditorBar.Visible;
     Shell.Tabs.ActivePage := PageBefore;
     Shell.EditorTabChanged(Shell.Tabs, 0);

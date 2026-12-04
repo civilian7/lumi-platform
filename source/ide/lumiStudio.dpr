@@ -90,7 +90,7 @@ begin
   Shell.OfferRecovery;
   { Delphi opens with its Welcome Page in front (unless Tools > Options > IDE Environment says not) }
   if Shell.Options.WelcomeAtStart then
-    Shell.ShowWelcome;
+    Shell.StartPage.ShowWelcome;
   { other programs reach the IDE: a named pipe and local HTTP, found through
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
   SplashStep(Splash, SRes(@SSplashPlugins));

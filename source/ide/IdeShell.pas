@@ -19,7 +19,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
   IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
-  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject, IdeRun, IdeFormDesigner;
+  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -167,6 +167,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { the welcome page: its tab shown, its items filled from the specification and the user's own file, customized }
+    StartPage: TIdeStartPage;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -234,10 +236,6 @@ type
       const ACommands: TArray<string> = nil);
     function PanelById(const AId: string): TDockPanel;
     procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
-    { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
-    procedure ShowWelcome;
-    procedure FillWelcome;
-    procedure WelcomeItem(ASender: TObject; const AItem: TIdeWelcomeItem);
     { the recent projects (folders), the last opened first: %LOCALAPPDATA%\Lumi\lumiStudio\recent.txt }
     function RecentFile: string;
     procedure AddRecent(const AFolder: string);
@@ -245,10 +243,6 @@ type
       the one in front marked with '>' }
     procedure SaveSession;
     function RestoreSession: Boolean;
-    { the welcome page is a file the user changes (not closed like Delphi's): welcome.json }
-    function WelcomeUserFile: string;
-    function WelcomeSpecFile: string;
-    procedure CustomizeWelcome;
     { the editor area resized (the window, a dock's split): the design windows follow at once }
     procedure EditorAreaResized(Sender: TObject);
     procedure FillInstances;
@@ -300,7 +294,6 @@ type
     EditorStatus: TStatusBar;
     ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
-    Welcome: TIdeWelcomePage;
     { the object inspector's instance list on top (Delphi): the design's form and components }
     InspectorHost: TSCPanel;
     Instances: TComboBox;
@@ -321,7 +314,6 @@ type
     { each listed bookmark's number (0-9) }
     BookmarkNumbers: TArray<Integer>;
     Options: TIdeOptions;
-    WelcomeTab: TPageTabSheet;
     Tree: TTreeView;
     Tabs: TPageControl;
     Inspector: TSCObjectInspector;
@@ -1032,6 +1024,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  StartPage := TIdeStartPage.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2284,9 +2277,9 @@ begin
   RegisterCommand('window.previousTab', function: string begin Result := 'Previous Tab'; end,
     procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(False); end, 'window', 'Shift+Ctrl+Tab', '', '', Self);
   RegisterCommand('welcome.customize', function: string begin Result := 'Customize Welcome Page'; end,
-    procedure(ACall: TCommandCall) begin CustomizeWelcome; end, 'view', '', '', '', Self);
+    procedure(ACall: TCommandCall) begin StartPage.CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
-    procedure(ACall: TCommandCall) begin FillWelcome; end, 'view', '', '', '', Self);
+    procedure(ACall: TCommandCall) begin StartPage.FillWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
     procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.hideNonVisual', function: string begin Result := SRes(@SHideNonVisual); end,
@@ -2472,10 +2465,10 @@ procedure TIdeShell.ApplyLanguage;
 begin
   Caption := SRes(@SShellCaption);
   UpdateTitleBar;
-  if Assigned(WelcomeTab) then
+  if Assigned(StartPage.WelcomeTab) then
   begin
-    WelcomeTab.Caption := SRes(@SWelcomeTab);
-    FillWelcome;
+    StartPage.WelcomeTab.Caption := SRes(@SWelcomeTab);
+    StartPage.FillWelcome;
   end;
   for var Panel in Panels do
     if Panel.PanelId = 'project' then Panel.Title := SRes(@SPanelProject)
@@ -3139,7 +3132,7 @@ begin
     end);
 
   { Delphi's Getting Started is its welcome page's }
-  Router.Route('help.gettingStarted', procedure begin ShowWelcome; end);
+  Router.Route('help.gettingStarted', procedure begin StartPage.ShowWelcome; end);
   Router.Route('help.whatsNew', procedure begin Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(IdeReleaseNotesUrl)), nil, nil, SW_SHOWNORMAL); end);
 
   { Shift+F7: into the call, to the next line that has source (the debugger stops only on those) }
@@ -3443,7 +3436,7 @@ begin
   Router.Route('search.again', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end);
   Router.Route('search.goToLine', procedure begin GoToLineAsked; end);
   Router.Route('file.close', procedure begin CloseActive; end);
-  Router.Route('view.welcomePage', procedure begin ShowWelcome; end);
+  Router.Route('view.welcomePage', procedure begin StartPage.ShowWelcome; end);
   Router.Route('view.units', procedure begin ViewUnits; end);
   Router.Route('view.forms', procedure begin ViewForms; end);
   Router.Route('file.closeAll', procedure begin CloseAll; end);
@@ -4848,127 +4841,10 @@ begin
   TFile.WriteAllLines(RecentFile, List, TEncoding.UTF8);
 end;
 
-{ the welcome page's file: the user's (%LOCALAPPDATA%\Lumi\lumiStudio\welcome.json) when there is one,
-  else the one beside the IDE (data\welcome.json) }
-function TIdeShell.WelcomeUserFile: string;
-begin
-  Result := ExtractFilePath(RecentFile) + 'welcome.json';
-end;
-
-function TIdeShell.WelcomeSpecFile: string;
-begin
-  Result := WelcomeUserFile;
-  if not FileExists(Result) then
-    Result := ExtractFilePath(ParamStr(0)) + 'data\welcome.json';
-end;
-
-procedure TIdeShell.FillWelcome;
-
-  { "@SName": the IDE's screen text of that name, in its language; anything else: as written }
-  function Text(const AValue: string): string;
-  begin
-    Result := AValue;
-    if AValue.StartsWith('@') and (IdeText(Copy(AValue, 2, MaxInt)) <> '') then
-      Result := IdeText(Copy(AValue, 2, MaxInt));
-  end;
-
-  function Heading(const ACaption: string): TIdeWelcomeItem;
-  begin
-    Result := Default(TIdeWelcomeItem);
-    Result.IsHeading := True;
-    Result.Caption := Text(ACaption);
-  end;
-
-begin
-  if Welcome = nil then
-    Exit;
-  Welcome.Title := ProductName;
-  var Items: TArray<TIdeWelcomeItem> := nil;
-  var SpecText := '';
-  if FileExists(WelcomeSpecFile) then
-    SpecText := TFile.ReadAllText(WelcomeSpecFile, TEncoding.UTF8);
-  var Root := ParseJsonObject(SpecText);
-  if Root = nil then
-    Root := TJsonObject.Create;
-  try
-  if Root.Contains('title') then
-    Welcome.Title := Text(Root.S['title']);
-  if Root.Contains('sections') and (Root.Types['sections'] = jdtArray) then
-    for var SectionIndex := 0 to Root.A['sections'].Count - 1 do
-    begin
-      if Root.A['sections'].Types[SectionIndex] <> jdtObject then
-        Continue;
-      var Section := Root.A['sections'].O[SectionIndex];
-      var Caption := Section.S['heading'];
-      { the recent projects, as many as asked for (a heading only when there are some) }
-      if Section.Contains('recent') then
-      begin
-        var Recent := ProjectArea.RecentProjects;
-        var Limit := Section.I['recent'];
-        if Length(Recent) = 0 then
-          Continue;
-        if Caption <> '' then
-          Items := Items + [Heading(Caption)];
-        for var Index := 0 to Min(High(Recent), Limit - 1) do
-        begin
-          var Item := Default(TIdeWelcomeItem);
-          Item.Caption := ExtractFileName(ExcludeTrailingPathDelimiter(Recent[Index]));
-          Item.Path := Recent[Index];
-          Items := Items + [Item];
-        end;
-        Continue;
-      end;
-      if Caption <> '' then
-        Items := Items + [Heading(Caption)];
-      if Section.Contains('items') and (Section.Types['items'] = jdtArray) then
-        for var LinkIndex := 0 to Section.A['items'].Count - 1 do
-        begin
-          if Section.A['items'].Types[LinkIndex] <> jdtObject then
-            Continue;
-          var Link := Section.A['items'].O[LinkIndex];
-          var Item := Default(TIdeWelcomeItem);
-          Item.CommandId := Link.S['command'];
-          Item.Path := Link.S['folder'];
-          Item.FileName := Link.S['file'];
-          Item.Url := Link.S['url'];
-          Item.Caption := Text(Link.S['caption']);
-          { a command's own title when none is given }
-          if (Item.Caption = '') and (Item.CommandId <> '') then
-          begin
-            var Command := FindCommand(Item.CommandId);
-            Item.Caption := if Assigned(Command) then PlainCaption(Command.TitleText) else Item.CommandId;
-          end;
-          if Item.Caption = '' then
-            Item.Caption := ExtractFileName(ExcludeTrailingPathDelimiter(Item.Path + Item.FileName + Item.Url));
-          Items := Items + [Item];
-        end;
-    end;
-  finally
-    Root.Free;
-  end;
-  Welcome.SetItems(Items);
-end;
-
-{ the welcome page's file in the editor: the user's copy (made from the IDE's on first use); saved,
-  the page shows it }
-procedure TIdeShell.CustomizeWelcome;
-begin
-  if not FileExists(WelcomeUserFile) then
-  begin
-    ForceDirectories(ExtractFilePath(WelcomeUserFile));
-    var Default := ExtractFilePath(ParamStr(0)) + 'data\welcome.json';
-    if FileExists(Default) then
-      TFile.Copy(Default, WelcomeUserFile)
-    else
-      TFile.WriteAllText(WelcomeUserFile, '{ "sections": [] }', TEncoding.UTF8);
-  end;
-  OpenFile(WelcomeUserFile);
-end;
-
 procedure TIdeShell.UpdateChrome;
 begin
   if Assigned(EditorBar) then
-    EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> WelcomeTab);
+    EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> StartPage.WelcomeTab);
   if Assigned(BottomDock) and not Desktops.ZenOn and (BottomDock.Visible <> ProjectArea.HasProject) then
   begin
     BottomDock.Visible := ProjectArea.HasProject;
@@ -4995,41 +4871,6 @@ begin
     Exit;
   ASplash.Status := AText;
   UI.Forms.Application.ProcessMessages;
-end;
-
-procedure TIdeShell.ShowWelcome;
-begin
-  if Assigned(WelcomeTab) then
-  begin
-    Tabs.ActivePage := WelcomeTab;
-    FillWelcome;
-    FormDesigner.PlaceDesigns;
-    UpdateChrome;
-    Exit;
-  end;
-  WelcomeTab := Tabs.AddTab(SRes(@SWelcomeTab));
-  { the workspace's first tab, kept there (pinned: no other tab goes before it, no close button) }
-  Tabs.PinTab(Tabs.IndexOfTab(WelcomeTab), True);
-  Welcome := TIdeWelcomePage.Create(Self);
-  Welcome.Parent := WelcomeTab;
-  Welcome.Align := alClient;
-  Welcome.OnItem := WelcomeItem;
-  FillWelcome;
-  Tabs.ActivePage := WelcomeTab;
-  FormDesigner.PlaceDesigns;
-  UpdateChrome;
-end;
-
-procedure TIdeShell.WelcomeItem(ASender: TObject; const AItem: TIdeWelcomeItem);
-begin
-  if AItem.CommandId <> '' then
-    ExecuteCommand(AItem.CommandId)
-  else if AItem.Path <> '' then
-    OpenFolder(AItem.Path)
-  else if AItem.FileName <> '' then
-    OpenFile(AItem.FileName)
-  else if AItem.Url <> '' then
-    ShellExecuteW(Handle, 'open', PWideChar(UnicodeString(AItem.Url)), nil, nil, SW_SHOWNORMAL);
 end;
 
 procedure TIdeShell.OpenFolder(const AFolder: string);
@@ -5183,6 +5024,7 @@ begin
   ProjectArea.Free;
   Runner.Free;
   FormDesigner.Free;
+  StartPage.Free;
   inherited Destroy;
 end;
 
@@ -6033,7 +5875,6 @@ begin
   AddCommandItems(EditorPopup, EditorMenuLayout);
   EditorPopup.Popup(At.X, At.Y);
 end;
-
 
 { a form text without AName's own values: in "inherited AName {", the property lines at its first level go
   (a value spanning lines with it), the components in it stay; an emptied block goes too }
@@ -9017,8 +8858,8 @@ begin
   CodeInsight.RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
   Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
   Git.GitRefresh;
-  if SameText(Tabs.ActivePage.Hint, WelcomeUserFile) then
-    FillWelcome;
+  if SameText(Tabs.ActivePage.Hint, StartPage.WelcomeUserFile) then
+    StartPage.FillWelcome;
 end;
 
 { the active tab closed - a changed file asked about first; False when cancelled }
@@ -9052,12 +8893,12 @@ begin
   ;
   if Assigned(Editor) and (Inspector.Component = Editor) then
     Inspector.Component := nil;
-  if Page = WelcomeTab then
+  if Page = StartPage.WelcomeTab then
   begin
     { File > Close: a pinned tab does not close }
     Tabs.PinTab(Tabs.TabIndex, False);
-    WelcomeTab := nil;
-    Welcome := nil;
+    StartPage.WelcomeTab := nil;
+    StartPage.Welcome := nil;
   end;
   Tabs.CloseTab(Tabs.TabIndex);
   StructureSignature := '';

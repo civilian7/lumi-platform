@@ -21,6 +21,12 @@ uses
 {$ENDREGION}
 
 type
+  TActionServices = class(TInterfacedObject, IActionServices)
+    function State(const ACommand: WideString): WideString; safecall;
+    procedure SetShortcut(const ACommand, AShortcut: WideString); safecall;
+    procedure SetEnabled(const ACommand: WideString; AEnabled: WordBool); safecall;
+  end;
+
   TDebuggerServices = class(TInterfacedObject, IDebuggerServices)
     function Start: WordBool; safecall;
     procedure Continue; safecall;
@@ -81,6 +87,15 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  TMenuServices = class(TInterfacedObject, IMenuServices)
+    procedure AddItem(const AMenu, ACommand, AAfter: WideString); safecall;
+    procedure AddContextItem(const AContext, ACommand: WideString); safecall;
+    function Contexts: WideString; safecall;
+    function Context: WideString; safecall;
+    function RemoveItem(const ACommand: WideString): Integer; safecall;
+    function Items(const AMenu: WideString): WideString; safecall;
+  end;
+
   TMessageServices = class(TInterfacedObject, IMessageServices)
     procedure Add(const AText, AFile: WideString; ALine, AColumn: Integer; const ASeverity, ACode: WideString);
       safecall;
@@ -95,6 +110,14 @@ type
     function List: WideString; safecall;
     function Save(const APath: WideString): WideString; safecall;
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+  end;
+
+  TDockServices = class(TInterfacedObject, IDockServices)
+    procedure Add(const AId, ATitle, ASide: WideString); safecall;
+    procedure SetItems(const AId, AItems: WideString); safecall;
+    procedure Show(const AId: WideString); safecall;
+    procedure Close(const AId: WideString); safecall;
+    function List: WideString; safecall;
   end;
 
   TProjectServices = class(TInterfacedObject, IProjectServices)
@@ -121,41 +144,61 @@ type
       safecall;
   end;
 
+  TStatusServices = class(TInterfacedObject, IStatusServices)
+    procedure SetCell(const AId, AText: WideString); safecall;
+    function Cell(const AId: WideString): WideString; safecall;
+    procedure Notify(const AText: WideString); safecall;
+  end;
+
   TTestServices = class(TInterfacedObject, ITestServices)
     function List(ARefresh: WordBool): WideString; safecall;
     function Run(const AOnly: WideString): WideString; safecall;
   end;
 
+  TToolBarServices = class(TInterfacedObject, IToolBarServices)
+    procedure AddButton(const ACommand, AIcon: WideString); safecall;
+    function Buttons: WideString; safecall;
+  end;
+
   TIdeServicesRoot = class(TInterfacedObject, IIdeServices)
+    FActions: IActionServices;
     FDebugger: IDebuggerServices;
     FFormEditor: IFormEditorServices;
     FDesktops: IDesktopServices;
     FEditor: IEditorServices;
     FVersionControl: IVersionControlServices;
+    FMenus: IMenuServices;
     FMessages: IMessageServices;
     FModules: IModuleServices;
+    FPanels: IDockServices;
     FProject: IProjectServices;
     FRun: IRunServices;
     FSearch: ISearchServices;
+    FStatus: IStatusServices;
     FTests: ITestServices;
+    FToolBars: IToolBarServices;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
-    function Menus: IMenuServices; safecall;
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
+    function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
+    function Panels: IDockServices; safecall;
     function Project: IProjectServices; safecall;
     function Run: IRunServices; safecall;
     function Search: ISearchServices; safecall;
+    function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
+    function ToolBars: IToolBarServices; safecall;
   end;
 
 { a command's JSON answer read as a value (a string unquoted) or one of its properties }
@@ -171,6 +214,45 @@ begin
   Result := ParseJsonObject(AAnswer);
   if Result = nil then
     Result := TJsonObject.Create;
+end;
+
+function TActionServices.State(const ACommand: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Answer := ExecuteCommand('action.state', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+procedure TActionServices.SetShortcut(const ACommand, AShortcut: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Args.S['shortcut'] := string(AShortcut);
+    Answer := ExecuteCommand('action.setShortcut', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TActionServices.SetEnabled(const ACommand: WideString; AEnabled: WordBool);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Args.B['enabled'] := AEnabled;
+    Answer := ExecuteCommand('action.setEnabled', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
 end;
 
 function TDebuggerServices.Start: WordBool;
@@ -795,6 +877,89 @@ begin
   end;
 end;
 
+procedure TMenuServices.AddItem(const AMenu, ACommand, AAfter: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['menu'] := string(AMenu);
+    Args.S['command'] := string(ACommand);
+    if AAfter <> '' then
+      Args.S['after'] := string(AAfter);
+    Answer := ExecuteCommand('menu.addItem', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TMenuServices.AddContextItem(const AContext, ACommand: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['context'] := string(AContext);
+    Args.S['command'] := string(ACommand);
+    Answer := ExecuteCommand('menu.addContextItem', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TMenuServices.Contexts: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('menu.contexts', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TMenuServices.Context: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('menu.context', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TMenuServices.RemoveItem(const ACommand: WideString): Integer;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Answer := ExecuteCommand('menu.removeItem', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.I['v'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TMenuServices.Items(const AMenu: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['menu'] := string(AMenu);
+    Answer := ExecuteCommand('menu.items', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 procedure TMessageServices.Add(const AText, AFile: WideString; ALine, AColumn: Integer; const ASeverity,
   ACode: WideString);
 begin
@@ -921,6 +1086,71 @@ begin
   finally
     Read.Free;
   end;
+end;
+
+procedure TDockServices.Add(const AId, ATitle, ASide: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    if ATitle <> '' then
+      Args.S['title'] := string(ATitle);
+    if ASide <> '' then
+      Args.S['side'] := string(ASide);
+    Answer := ExecuteCommand('panel.add', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDockServices.SetItems(const AId, AItems: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    Args.S['items'] := string(AItems);
+    Answer := ExecuteCommand('panel.setItems', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDockServices.Show(const AId: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    Answer := ExecuteCommand('panel.show', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDockServices.Close(const AId: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    Answer := ExecuteCommand('panel.close', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TDockServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('panel.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
 end;
 
 function TProjectServices.Build(const ACommand: WideString; AWait: WordBool): WideString;
@@ -1125,6 +1355,51 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TStatusServices.SetCell(const AId, AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    if AText <> '' then
+      Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('status.set', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TStatusServices.Cell(const AId: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if AId <> '' then
+      Args.S['id'] := string(AId);
+    Answer := ExecuteCommand('status.get', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TStatusServices.Notify(const AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('status.notify', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
 function TTestServices.List(ARefresh: WordBool): WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1152,6 +1427,37 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TToolBarServices.AddButton(const ACommand, AIcon: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    if AIcon <> '' then
+      Args.S['icon'] := string(AIcon);
+    Answer := ExecuteCommand('toolbar.addButton', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TToolBarServices.Buttons: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('toolbar.buttons', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TIdeServicesRoot.Actions: IActionServices;
+begin
+  Result := FActions;
+end;
+
 function TIdeServicesRoot.Debugger: IDebuggerServices;
 begin
   Result := FDebugger;
@@ -1177,6 +1483,11 @@ begin
   Result := FVersionControl;
 end;
 
+function TIdeServicesRoot.Menus: IMenuServices;
+begin
+  Result := FMenus;
+end;
+
 function TIdeServicesRoot.Messages: IMessageServices;
 begin
   Result := FMessages;
@@ -1185,6 +1496,11 @@ end;
 function TIdeServicesRoot.Modules: IModuleServices;
 begin
   Result := FModules;
+end;
+
+function TIdeServicesRoot.Panels: IDockServices;
+begin
+  Result := FPanels;
 end;
 
 function TIdeServicesRoot.Project: IProjectServices;
@@ -1202,9 +1518,19 @@ begin
   Result := FSearch;
 end;
 
+function TIdeServicesRoot.Status: IStatusServices;
+begin
+  Result := FStatus;
+end;
+
 function TIdeServicesRoot.Tests: ITestServices;
 begin
   Result := FTests;
+end;
+
+function TIdeServicesRoot.ToolBars: IToolBarServices;
+begin
+  Result := FToolBars;
 end;
 
 function TIdeServicesRoot.Version: Integer;
@@ -1220,11 +1546,6 @@ end;
 function TIdeServicesRoot.Commands: ICommandServices;
 begin
   Result := CoreCommandServices;
-end;
-
-function TIdeServicesRoot.Menus: IMenuServices;
-begin
-  Result := CoreMenuServices;
 end;
 
 function TIdeServicesRoot.AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer;
@@ -1245,17 +1566,22 @@ end;
 function NewIdeServices: IIdeServices;
 begin
   var Root := TIdeServicesRoot.Create;
+  Root.FActions := TActionServices.Create;
   Root.FDebugger := TDebuggerServices.Create;
   Root.FFormEditor := TFormEditorServices.Create;
   Root.FDesktops := TDesktopServices.Create;
   Root.FEditor := TEditorServices.Create;
   Root.FVersionControl := TVersionControlServices.Create;
+  Root.FMenus := TMenuServices.Create;
   Root.FMessages := TMessageServices.Create;
   Root.FModules := TModuleServices.Create;
+  Root.FPanels := TDockServices.Create;
   Root.FProject := TProjectServices.Create;
   Root.FRun := TRunServices.Create;
   Root.FSearch := TSearchServices.Create;
+  Root.FStatus := TStatusServices.Create;
   Root.FTests := TTestServices.Create;
+  Root.FToolBars := TToolBarServices.Create;
   Result := Root;
 end;
 

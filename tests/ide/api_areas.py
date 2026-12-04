@@ -12,6 +12,7 @@ git repository, LumiTests with a pass, a failure and an error), then:
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -21,7 +22,16 @@ from pathlib import Path
 bindir = Path(sys.argv[1])
 root = bindir.parent
 work = root / 'out' / 'areasapi'
-shutil.rmtree(work, ignore_errors=True)
+
+
+def writable_again(function, path, _):
+    """git keeps its objects read-only: made writable, then removed."""
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
+if work.exists():
+    shutil.rmtree(work, onerror=writable_again)
 work.mkdir(parents=True)
 (work / 'lumi.json').write_text('{ "main": "CalcTestProject.dpr", "paths": ["."] }\n', encoding='utf-8')
 (work / 'CalcTestProject.dpr').write_text('program CalcTestProject;\n{$APPTYPE CONSOLE}\nuses\n  LumiTests, CalcTests;\n'

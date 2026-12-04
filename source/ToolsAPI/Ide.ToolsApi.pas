@@ -39,12 +39,6 @@ type
     function CommandsJson: WideString; safecall;
   end;
 
-  IMenuServices = interface
-    ['{C47E1B90-2A3D-4F68-8E15-9D0B7A6C5E23}']
-    { the command as an item at the end of a main menu: 'file', 'edit', ..., 'tools', 'help' }
-    procedure AddMenuItem(const AMenuId, ACommandId: WideString); safecall;
-  end;
-
   { an event (api\README.md: module.saved, build.finished, ...) with its data as a JSON object }
   IIdeNotifier = interface
     ['{0D5E7A21-6B3C-4F98-A1E4-7C2B9D3F5A60}']
@@ -63,6 +57,16 @@ type
     { ATypeNames: comma separated ('TPoint,TRect'), any case: the visualizer's id }
     function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
     procedure UnregisterVisualizer(AId: Integer); safecall;
+  end;
+
+  IActionServices = interface
+    ['{024EA484-3A3A-4801-BCEA-9901E197054A}']
+    { action.state: A command's title, key, icon and whether it can run }
+    function State(const ACommand: WideString): WideString; safecall;
+    { action.setShortcut: Set a command's key (a command that had it loses it; for this session) }
+    procedure SetShortcut(const ACommand, AShortcut: WideString); safecall;
+    { action.setEnabled: Let a command run or not }
+    procedure SetEnabled(const ACommand: WideString; AEnabled: WordBool); safecall;
   end;
 
   IDebuggerServices = interface
@@ -171,6 +175,22 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  IMenuServices = interface
+    ['{C395CE96-0011-4549-A181-EFC42D753B99}']
+    { menu.addItem: Add a command to a main menu }
+    procedure AddItem(const AMenu, ACommand, AAfter: WideString); safecall;
+    { menu.addContextItem: Add a command to a context menu }
+    procedure AddContextItem(const AContext, ACommand: WideString); safecall;
+    { menu.contexts: The context menus a command can be added to }
+    function Contexts: WideString; safecall;
+    { menu.context: The context menu opened last: what it was opened on }
+    function Context: WideString; safecall;
+    { menu.removeItem: Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton) }
+    function RemoveItem(const ACommand: WideString): Integer; safecall;
+    { menu.items: A main menu's items: their command, title, whether they can run; a submenu's items }
+    function Items(const AMenu: WideString): WideString; safecall;
+  end;
+
   IMessageServices = interface
     ['{9C211F69-9F51-4ECD-9337-2BD8FB6CF5A7}']
     { messages.add: Add a message: a line in the output, or with a file a diagnostic in the error list }
@@ -196,6 +216,20 @@ type
     function Save(const APath: WideString): WideString; safecall;
     { module.close: Close a file }
     function Close(const APath: WideString; ADiscard: WordBool): WordBool; safecall;
+  end;
+
+  IDockServices = interface
+    ['{C2A35C34-10C7-4622-AF25-B15E64C38305}']
+    { panel.add: Add a panel of one's own (a list), docked }
+    procedure Add(const AId, ATitle, ASide: WideString); safecall;
+    { panel.setItems: Set a panel's lines }
+    procedure SetItems(const AId, AItems: WideString); safecall;
+    { panel.show: Show a panel }
+    procedure Show(const AId: WideString); safecall;
+    { panel.close: Close a panel }
+    procedure Close(const AId: WideString); safecall;
+    { panel.list: Panels }
+    function List: WideString; safecall;
   end;
 
   IProjectServices = interface
@@ -239,12 +273,30 @@ type
       safecall;
   end;
 
+  IStatusServices = interface
+    ['{1792A4B6-BFDB-4229-8BB1-1E6CDB067FAB}']
+    { status.set: Set a status bar cell of one's own (no text: it goes) }
+    procedure SetCell(const AId, AText: WideString); safecall;
+    { status.get: A status bar cell's text }
+    function Cell(const AId: WideString): WideString; safecall;
+    { status.notify: Show a notice }
+    procedure Notify(const AText: WideString); safecall;
+  end;
+
   ITestServices = interface
     ['{8762CB89-AB65-4740-B876-5461BFEF18E6}']
     { test.list: Tests and their last results }
     function List(ARefresh: WordBool): WideString; safecall;
     { test.run: Run tests (the test program built first) }
     function Run(const AOnly: WideString): WideString; safecall;
+  end;
+
+  IToolBarServices = interface
+    ['{A0E5421F-808A-40D3-A3A6-8C1A33E191A1}']
+    { toolbar.addButton: Add a command to the tool bar }
+    procedure AddButton(const ACommand, AIcon: WideString); safecall;
+    { toolbar.buttons: The tool bar's buttons (their hints: title and key) }
+    function Buttons: WideString; safecall;
   end;
 
   IIdeServices = interface
@@ -254,22 +306,26 @@ type
     { 'ko', 'en' }
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
-    function Menus: IMenuServices; safecall;
     { the notifier gets the events AEvents names ('module.*,build.finished'; '' all): its id }
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
+    function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
+    function Panels: IDockServices; safecall;
     function Project: IProjectServices; safecall;
     function Run: IRunServices; safecall;
     function Search: ISearchServices; safecall;
+    function Status: IStatusServices; safecall;
     function Tests: ITestServices; safecall;
+    function ToolBars: IToolBarServices; safecall;
   end;
 
   TIdePluginApiVersion = function: Integer; stdcall;
@@ -277,7 +333,7 @@ type
   TIdePluginUnregister = procedure; stdcall;
 
 const
-  IdeApiVersion = 4;
+  IdeApiVersion = 5;
   IdePluginApiVersionName = 'IdePluginApiVersion';
   IdePluginRegisterName = 'IdePluginRegister';
   IdePluginUnregisterName = 'IdePluginUnregister';

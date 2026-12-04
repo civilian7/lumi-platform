@@ -2125,6 +2125,8 @@ begin
     { the code editor's menu on the right button: its items are the IDE's commands (Cut is one) }
     var EditorMenuItems := 0;
     var EditorMenuHasCut := False;
+    { a plugin's item in the editor's menu (menu.addContextItem): at its end, what it was opened on kept }
+    var EditorMenuLast := '';
     var EditorMenuCaptions := '';
     var MenuEditor := Shell.OpenFile(ChangeFileExt(NewDesign.FileName, '.pas'));
     { Tools > Options > Editor Display: an editor takes them }
@@ -2177,12 +2179,18 @@ begin
           if not EditorMenuHasCut then
             for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
               EditorMenuCaptions := EditorMenuCaptions + Shell.EditorPopup.Items[MenuIndex].Caption + '|';
+          EditorMenuLast := PlainCaption(Shell.EditorPopup.Items[Shell.EditorPopup.Items.Count - 1].Caption);
         end;
         CloseAllBarPopups;
       end);
+    ExecuteCommand('menu.addContextItem', '{"context":"editor","command":"search.goToLine"}');
     var EditorMenuHandled := False;
     Shell.EditorContextPopup(MenuEditor, Point(-1, -1), EditorMenuHandled);
     Pump;
+    var ContextRemoved := ExecuteCommand('menu.removeItem', '{"command":"search.goToLine"}');
+    Check('context menu: a plugin''s item', (EditorMenuLast = PlainCaption(FindCommand('search.goToLine').TitleText)) and
+      (Shell.UiApi.MenuContext = 'editor') and (Shell.UiApi.MenuContextLine = MenuEditor.TextPosition.Line + 1) and
+      (ContextRemoved = '1'), EditorMenuLast + ' ' + Shell.UiApi.MenuContext + ' ' + ContextRemoved);
     { Toggle Bookmarks > 3: set, then cleared again }
     MenuEditor.SetFocus;
     var MarksBefore := Shell.RefreshBookmarks;

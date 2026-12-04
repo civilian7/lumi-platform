@@ -16,12 +16,10 @@ uses
 {$ENDREGION}
 
 type
-  TAddMenuItem = reference to procedure(const AMenuId, ACommandId: string);
   TCurrentLanguage = reference to function: string;
 
 var
   { set by the host }
-  IdeAddMenuItem: TAddMenuItem;
   IdeLanguage: TCurrentLanguage;
 
 { The services the IDE hands its plugins (one for the process). }
@@ -31,12 +29,9 @@ function IdeServices: IIdeServices;
 function LoadIdePlugin(const AFileName: string): THandle;
 { Its IdePluginUnregister, its commands and notifiers taken away, the library freed. }
 procedure UnloadIdePlugin(AModule: THandle);
-{ The menu items plugins added: menu id=command id, in order (the host's menus). }
-function IdePluginMenuItems: TStringList;
 
 { for UI.IdeServices.Api: the core services, the language, notifiers as event listeners }
 function CoreCommandServices: ICommandServices;
-function CoreMenuServices: IMenuServices;
 function CoreVisualizerServices: IVisualizerServices;
 function CurrentLanguage: string;
 function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
@@ -54,7 +49,6 @@ uses
 
 var
   GLoadingOwner: Pointer;
-  GMenuItems: TStringList;
 
 type
   TCommandServices = class(TInterfacedObject, ICommandServices)
@@ -63,10 +57,6 @@ type
     procedure UnregisterCommand(const AId: WideString); safecall;
     function Execute(const AId, AArgsJson: WideString): WideString; safecall;
     function CommandsJson: WideString; safecall;
-  end;
-
-  TMenuServices = class(TInterfacedObject, IMenuServices)
-    procedure AddMenuItem(const AMenuId, ACommandId: WideString); safecall;
   end;
 
   TVisualizerServices = class(TInterfacedObject, IVisualizerServices)
@@ -153,13 +143,6 @@ begin
   Result := WideString(UI.Commands.CommandsJson);
 end;
 
-procedure TMenuServices.AddMenuItem(const AMenuId, ACommandId: WideString);
-begin
-  GMenuItems.Add(string(AMenuId) + '=' + string(ACommandId));
-  if Assigned(IdeAddMenuItem) then
-    IdeAddMenuItem(string(AMenuId), string(ACommandId));
-end;
-
 function TVisualizerServices.RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer;
 begin
   if AVisualizer = nil then
@@ -200,7 +183,6 @@ end;
 var
   GServices: IIdeServices;
   GCommands: ICommandServices;
-  GMenus: IMenuServices;
   GVisualizerServices: IVisualizerServices;
 
 function CoreVisualizerServices: IVisualizerServices;
@@ -217,12 +199,6 @@ begin
   Result := GCommands;
 end;
 
-function CoreMenuServices: IMenuServices;
-begin
-  if GMenus = nil then
-    GMenus := TMenuServices.Create;
-  Result := GMenus;
-end;
 
 { the listener made in a function of its own (it holds the notifier) }
 function NotifierListener(const ANotifier: IIdeNotifier): TEventListener;
@@ -250,11 +226,6 @@ begin
   if GServices = nil then
     GServices := NewIdeServices;
   Result := GServices;
-end;
-
-function IdePluginMenuItems: TStringList;
-begin
-  Result := GMenuItems;
 end;
 
 function LoadIdePlugin(const AFileName: string): THandle;
@@ -300,15 +271,10 @@ begin
   FreeLibrary(AModule);
 end;
 
-initialization
-  GMenuItems := TStringList.Create;
-
 finalization
   GServices := nil;
   GCommands := nil;
-  GMenus := nil;
   GVisualizerServices := nil;
   GVisualizers := nil;
-  GMenuItems.Free;
 
 end.

@@ -28,7 +28,12 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..461] of TApiMethod = (
+  Methods: array[0..480] of TApiMethod = (
+    (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
+      '["command","enabled"]}'),
+    (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
+      ':"Ctrl+Alt+K; empty: none"}},"required":["command","shortcut"]}'),
+    (Id: 'action.state'; Schema: '{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}'),
     (Id: 'component.createTemplate'; Schema: ''),
     (Id: 'component.import'; Schema: ''),
     (Id: 'component.install'; Schema: ''),
@@ -286,6 +291,17 @@ const
     (Id: 'macros.rename'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"newName":{"type":"string"}},"required":["na' +
       'me","newName"]}'),
     (Id: 'macros.save'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'menu.addContextItem'; Schema: '{"type":"object","properties":{"context":{"type":"string","description":"editor, designer, or a pane' +
+      'l''s id (menu.contexts)"},"command":{"type":"string"}},"required":["context","command"]}'),
+    (Id: 'menu.addItem'; Schema: '{"type":"object","properties":{"menu":{"type":"string","description":"file, edit, search, view, refa' +
+      'ctor, project, run, component, tools, window, help"},"command":{"type":"string"},"after":{"type":"st' +
+      'ring","description":"the command it comes after (in that menu or its submenus); none: the menu''s end' +
+      '"}},"required":["menu","command"]}'),
+    (Id: 'menu.context'; Schema: ''),
+    (Id: 'menu.contexts'; Schema: ''),
+    (Id: 'menu.items'; Schema: '{"type":"object","properties":{"menu":{"type":"string","description":"file, edit, search, view, refa' +
+      'ctor, project, run, component, tools, window, help"}},"required":["menu"]}'),
+    (Id: 'menu.removeItem'; Schema: '{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}'),
     (Id: 'messages.add'; Schema: '{"type":"object","properties":{"text":{"type":"string"},"file":{"type":"string","description":"none:' +
       ' a line in the output"},"line":{"type":"integer"},"column":{"type":"integer"},"severity":{"type":"st' +
       'ring","description":"Error, Warning, Hint (the default)"},"code":{"type":"string"}},"required":["tex' +
@@ -305,6 +321,13 @@ const
     (Id: 'package.info'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
     (Id: 'package.remove'; Schema: '{"type":"object","properties":{"path":{"type":"string"},"section":{"enum":["contains","requires"]},"' +
       'name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'panel.add'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"side":{"type":"stri' +
+      'ng","description":"left, right or bottom (the default)"}},"required":["id"]}'),
+    (Id: 'panel.close'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
+    (Id: 'panel.list'; Schema: ''),
+    (Id: 'panel.setItems'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"items":{"type":"array","items":{"type":"strin' +
+      'g"}}},"required":["id","items"]}'),
+    (Id: 'panel.show'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
     (Id: 'project.add'; Schema: ''),
     (Id: 'project.addFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'project.addNewProject'; Schema: ''),
@@ -418,10 +441,17 @@ const
     (Id: 'search.incremental'; Schema: ''),
     (Id: 'search.replace'; Schema: ''),
     (Id: 'search.typeHierarchy'; Schema: ''),
+    (Id: 'status.get'; Schema: '{"type":"object","properties":{"id":{"type":"string","description":"message (the default), git, or o' +
+      'ne''s own"}}}'),
+    (Id: 'status.notify'; Schema: '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'),
+    (Id: 'status.set'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}},"required":["id"]}'),
     (Id: 'test.list'; Schema: '{"type":"object","properties":{"refresh":{"type":"boolean","description":"true: the test program bui' +
       'lt and asked again"}}}'),
     (Id: 'test.run'; Schema: '{"type":"object","properties":{"only":{"type":"string","description":"Class.Method names, comma sepa' +
       'rated; none: all"}}}'),
+    (Id: 'toolbar.addButton'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"icon":{"type":"string","description":"an' +
+      ' icon name; none: the command''s"}},"required":["command"]}'),
+    (Id: 'toolbar.buttons'; Schema: ''),
     (Id: 'tools.configureTools'; Schema: ''),
     (Id: 'tools.debuggerOptions'; Schema: ''),
     (Id: 'tools.editorOptions'; Schema: ''),
@@ -543,7 +573,7 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..31] of string = (
+  Events: array[0..32] of string = (
     'build.finished',
     'build.progress',
     'build.starting',
@@ -566,6 +596,7 @@ const
     'module.closed',
     'module.opened',
     'module.saved',
+    'panel.itemActivated',
     'project.fileAdded',
     'project.opened',
     'project.optionsChanged',

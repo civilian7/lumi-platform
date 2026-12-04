@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 API = HERE / 'api'
-API_VERSION = 4
+API_VERSION = 5
 TOOLS_API = HERE.parent / 'ToolsAPI' / 'Ide.ToolsApi.pas'
 SERVICES_IMPL = HERE.parent / 'ui' / 'UI.IdeServices.Api.pas'
 
@@ -262,12 +262,6 @@ type
     function CommandsJson: WideString; safecall;
   end;
 
-  IMenuServices = interface
-    ['{C47E1B90-2A3D-4F68-8E15-9D0B7A6C5E23}']
-    { the command as an item at the end of a main menu: 'file', 'edit', ..., 'tools', 'help' }
-    procedure AddMenuItem(const AMenuId, ACommandId: WideString); safecall;
-  end;
-
   { an event (api\\README.md: module.saved, build.finished, ...) with its data as a JSON object }
   IIdeNotifier = interface
     ['{0D5E7A21-6B3C-4F98-A1E4-7C2B9D3F5A60}']
@@ -303,7 +297,7 @@ def write_tools_api(services):
     out += ['  IIdeServices = interface', "    ['{E4B0C7D2-91A8-4F63-B5E2-3D7A6C1F8B94}']",
             '    { IdeApiVersion }', '    function Version: Integer; safecall;',
             "    { 'ko', 'en' }", '    function Language: WideString; safecall;',
-            '    function Commands: ICommandServices; safecall;', '    function Menus: IMenuServices; safecall;',
+            '    function Commands: ICommandServices; safecall;',
             "    { the notifier gets the events AEvents names ('module.*,build.finished'; '' all): its id }",
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
@@ -339,7 +333,7 @@ def write_services_impl(services):
     out += ['  TIdeServicesRoot = class(TInterfacedObject, IIdeServices)']
     out += ['    F%s: %s;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['    function Version: Integer; safecall;', '    function Language: WideString; safecall;',
-            '    function Commands: ICommandServices; safecall;', '    function Menus: IMenuServices; safecall;',
+            '    function Commands: ICommandServices; safecall;',
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
             '    function Visualizers: IVisualizerServices; safecall;']
@@ -384,7 +378,6 @@ def write_services_impl(services):
             'function TIdeServicesRoot.Language: WideString;', 'begin',
             '  Result := WideString(CurrentLanguage);', 'end;', '',
             'function TIdeServicesRoot.Commands: ICommandServices;', 'begin', '  Result := CoreCommandServices;',
-            'end;', '', 'function TIdeServicesRoot.Menus: IMenuServices;', 'begin', '  Result := CoreMenuServices;',
             'end;', '',
             'function TIdeServicesRoot.AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer;',
             'begin', '  Result := AddIdeNotifier(ANotifier, string(AEvents));', 'end;', '',

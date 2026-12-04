@@ -25,8 +25,11 @@ end;
 begin
   Messages := TStringList.Create;
   Menus := TStringList.Create;
-  IdeAddMenuItem := procedure(const AMenuId, ACommandId: string) begin Menus.Add(AMenuId + '=' + ACommandId); end;
   IdeLanguage := function: string begin Result := 'ko'; end;
+  RegisterCommand('menu.addItem', function: string begin Result := 'Add'; end,
+    procedure(ACall: TCommandCall) begin Menus.Add(ACall.ArgText('menu') + '=' + ACall.ArgText('command')); end);
+  RegisterCommand('menu.addContextItem', function: string begin Result := 'Add'; end,
+    procedure(ACall: TCommandCall) begin Menus.Add(ACall.ArgText('context') + ':' + ACall.ArgText('command')); end);
   RegisterCommand('ide.state', function: string begin Result := 'State'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := 'pong'; end);
 
@@ -70,8 +73,8 @@ begin
   var Greet := FindCommand('hello.greet');
   Check(Assigned(Greet) and (Greet.TitleText = '인사') and (Greet.Shortcut = 'Ctrl+Alt+H'), 'register: the command, its title in the language',
     if Assigned(Greet) then Greet.TitleText else 'none');
-  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 4', Messages[0]) > 0),
-    'register: a menu item and a message', Menus.Text.Trim + ' / ' + Messages.Text.Trim);
+  Check((Menus.CommaText = 'tools=hello.greet,editor:hello.upper') and (Messages.Count = 1) and (Pos('API 5', Messages[0]) > 0),
+    'register: menu items and a message', Menus.CommaText + ' / ' + Messages.Text.Trim);
   var Answer := ExecuteCommand('hello.greet', '{"name":"한글"}');
   Check((Pos('"name":"한글"', Answer) > 0) and (Pos('"host":"pong"', Answer) > 0) and (Pos('"language":"ko"', Answer) > 0),
     'run: arguments in, the IDE called back, a result out', Answer);

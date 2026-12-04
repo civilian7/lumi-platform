@@ -1,0 +1,98 @@
+{
+  "service": "action",
+  "methods": {
+    "action.state": {
+      "description": "A command's title, key, icon and whether it can run",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "shortcut": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "action.setShortcut": {
+      "description": "Set a command's key (a command that had it loses it; for this session)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "shortcut": {
+            "type": "string",
+            "description": "Ctrl+Alt+K; empty: none"
+          }
+        },
+        "required": [
+          "command",
+          "shortcut"
+        ]
+      }
+    },
+    "action.setEnabled": {
+      "description": "Let a command run or not",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "command",
+          "enabled"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IActionServices",
+    "property": "Actions",
+    "guid": "{024EA484-3A3A-4801-BCEA-9901E197054A}",
+    "methods": [
+      [
+        "State",
+        "action.state"
+      ],
+      [
+        "SetShortcut",
+        "action.setShortcut"
+      ],
+      [
+        "SetEnabled",
+        "action.setEnabled"
+      ]
+    ]
+  }
+}

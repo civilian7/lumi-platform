@@ -19,7 +19,7 @@ uses
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
-  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi;
+  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -179,6 +179,7 @@ type
     ProjectApi: TIdeProjectApi;
     DebugApi: TIdeDebugApi;
     AreaApi: TIdeAreaApi;
+    UiApi: TIdeUiApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -559,7 +560,6 @@ type
     procedure WriteSourceFile(const AFileName, AText: string);
     { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
     procedure LoadPlugins;
-    procedure AddPluginMenuItems;
     procedure BuildMenu;
     procedure BuildToolBar;
     procedure ChooseFolder;
@@ -1068,6 +1068,7 @@ begin
   ProjectApi := TIdeProjectApi.Create(Self);
   DebugApi := TIdeDebugApi.Create(Self);
   AreaApi := TIdeAreaApi.Create(Self);
+  UiApi := TIdeUiApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -1609,26 +1610,9 @@ begin
   Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
 end;
 
-procedure TIdeShell.AddPluginMenuItems;
-const
-  MenuIds: array[0..10] of string = ('file', 'edit', 'search', 'view', 'refactor', 'project', 'run', 'component',
-    'tools', 'window', 'help');
-begin
-  for var Index := 0 to IdePluginMenuItems.Count - 1 do
-  begin
-    var Command := FindCommand(IdePluginMenuItems.ValueFromIndex[Index]);
-    if Command = nil then
-      Continue;
-    for var MenuIndex := 0 to High(MenuIds) do
-      if SameText(MenuIds[MenuIndex], IdePluginMenuItems.Names[Index]) and (MenuIndex < Menu.Items.Count) then
-        Menu.Items[MenuIndex].AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
-  end;
-end;
-
 procedure TIdeShell.LoadPlugins;
 begin
   IdeLanguage := function: string begin Result := CurrentLangCode; end;
-  IdeAddMenuItem := procedure(const AMenuId, ACommandId: string) begin BuildMenu; end;
   var Folder := ExtractFilePath(ParamStr(0)) + 'plugins';
   if not DirectoryExists(Folder) then
     Exit;
@@ -2143,6 +2127,7 @@ begin
   ProjectApi.RegisterCommands;
   DebugApi.RegisterCommands;
   AreaApi.RegisterCommands;
+  UiApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -2622,7 +2607,9 @@ begin
     FavoriteMenuItem.OnPopup := FavoriteMenuPopup;
   if Assigned(WindowMenuItem) then
     WindowMenuItem.OnPopup := WindowMenuPopup;
-  AddPluginMenuItems;
+  { the plugins' items (menu.addItem) }
+  if Assigned(UiApi) then
+    UiApi.AddMenuItems;
   { the configured tools at the Tools menu's end (Delphi's), commands tools.external.1 .. 20 }
   if (Length(ExternalTools) > 0) and (Menu.Items.Count > 8) then
   begin
@@ -2673,6 +2660,8 @@ end;
 procedure TIdeShell.BuildToolBar;
 begin
   BuildIdeToolBar(Tools, Options.HiddenTools);
+  if Assigned(UiApi) then
+    UiApi.AddToolButtons;
 
   { Show Captions: the button's command title (its hint without the shortcut) beside the icon }
   if not Options.ToolCaptions then
@@ -5181,6 +5170,7 @@ begin
   ProjectApi.Free;
   DebugApi.Free;
   AreaApi.Free;
+  UiApi.Free;
   inherited Destroy;
 end;
 
@@ -6083,6 +6073,12 @@ begin
   FreeAndNil(EditorPopup);
   EditorPopup := TSCPopupMenu.Create(Self);
   AddCommandItems(EditorPopup, EditorMenuLayout);
+  if Assigned(ActiveEditor) then
+    UiApi.AddContextItems(EditorPopup, 'editor', ActiveEditor.Lines[ActiveEditor.TextPosition.Line],
+      ModuleApi.PathOf(ActiveEditor),
+      ActiveEditor.TextPosition.Line + 1)
+  else
+    UiApi.AddContextItems(EditorPopup, 'editor', '');
   EditorPopup.Popup(At.X, At.Y);
 end;
 
@@ -7650,6 +7646,13 @@ begin
   for var Index := 0 to High(PanelMenuIds) do
     if PanelMenuIds[Index] = APanel.PanelId then
       PanelMenuBuilds[Index](Popup);
+  { the plugins' (menu.addContextItem with the panel's id), on its chosen line }
+  var Chosen := '';
+  if (APanel.Content is TListBox) and (TListBox(APanel.Content).SelectedIndex >= 0) then
+    Chosen := TListBox(APanel.Content).Items[TListBox(APanel.Content).SelectedIndex].Caption
+  else if (APanel.Content is TTreeView) and Assigned(TTreeView(APanel.Content).SelectedNode) then
+    Chosen := TTreeView(APanel.Content).SelectedNode.Text;
+  UiApi.AddContextItems(Popup, APanel.PanelId, Chosen);
   if Popup.Items.Count > 0 then
     Popup.AddSeparator;
   { then the docking items, the same on every panel: Docking > (the other sides, Float), Auto Hide, Close }

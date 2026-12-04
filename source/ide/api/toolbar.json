@@ -1,0 +1,49 @@
+{
+  "service": "toolbar",
+  "methods": {
+    "toolbar.addButton": {
+      "description": "Add a command to the tool bar",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "description": "an icon name; none: the command's"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    "toolbar.buttons": {
+      "description": "The tool bar's buttons (their hints: title and key)",
+      "result": {
+        "type": "object",
+        "properties": {
+          "buttons": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  },
+  "interface": {
+    "name": "IToolBarServices",
+    "property": "ToolBars",
+    "guid": "{A0E5421F-808A-40D3-A3A6-8C1A33E191A1}",
+    "methods": [
+      [
+        "AddButton",
+        "toolbar.addButton"
+      ],
+      [
+        "Buttons",
+        "toolbar.buttons"
+      ]
+    ]
+  }
+}

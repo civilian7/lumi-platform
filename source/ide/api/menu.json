@@ -1,0 +1,151 @@
+{
+  "service": "menu",
+  "methods": {
+    "menu.addItem": {
+      "description": "Add a command to a main menu",
+      "args": {
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "description": "file, edit, search, view, refactor, project, run, component, tools, window, help"
+          },
+          "command": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string",
+            "description": "the command it comes after (in that menu or its submenus); none: the menu's end"
+          }
+        },
+        "required": [
+          "menu",
+          "command"
+        ]
+      }
+    },
+    "menu.addContextItem": {
+      "description": "Add a command to a context menu",
+      "args": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string",
+            "description": "editor, designer, or a panel's id (menu.contexts)"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "context",
+          "command"
+        ]
+      }
+    },
+    "menu.contexts": {
+      "description": "The context menus a command can be added to",
+      "result": {
+        "type": "object",
+        "properties": {
+          "contexts": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "menu.context": {
+      "description": "The context menu opened last: what it was opened on",
+      "result": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string",
+            "description": "the line, tree item or component it was opened on"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "menu.removeItem": {
+      "description": "Take a command off the main menus, the context menus and the tool bar (those added by menu.addItem, menu.addContextItem, toolbar.addButton)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "result": {
+        "type": "integer",
+        "description": "how many places it was taken from"
+      }
+    },
+    "menu.items": {
+      "description": "A main menu's items: their command, title, whether they can run; a submenu's items",
+      "args": {
+        "type": "object",
+        "properties": {
+          "menu": {
+            "type": "string",
+            "description": "file, edit, search, view, refactor, project, run, component, tools, window, help"
+          }
+        },
+        "required": [
+          "menu"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  },
+  "interface": {
+    "name": "IMenuServices",
+    "property": "Menus",
+    "guid": "{C395CE96-0011-4549-A181-EFC42D753B99}",
+    "methods": [
+      [
+        "AddItem",
+        "menu.addItem"
+      ],
+      [
+        "AddContextItem",
+        "menu.addContextItem"
+      ],
+      [
+        "Contexts",
+        "menu.contexts"
+      ],
+      [
+        "Context",
+        "menu.context"
+      ],
+      [
+        "RemoveItem",
+        "menu.removeItem"
+      ],
+      [
+        "Items",
+        "menu.items"
+      ]
+    ]
+  }
+}

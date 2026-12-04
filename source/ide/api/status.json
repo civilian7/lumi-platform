@@ -1,0 +1,70 @@
+{
+  "service": "status",
+  "methods": {
+    "status.set": {
+      "description": "Set a status bar cell of one's own (no text: it goes)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "status.get": {
+      "description": "A status bar cell's text",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "message (the default), git, or one's own"
+          }
+        }
+      },
+      "result": {
+        "type": "string"
+      }
+    },
+    "status.notify": {
+      "description": "Show a notice",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
+  "interface": {
+    "name": "IStatusServices",
+    "property": "Status",
+    "guid": "{1792A4B6-BFDB-4229-8BB1-1E6CDB067FAB}",
+    "methods": [
+      [
+        "SetCell",
+        "status.set"
+      ],
+      [
+        "Cell",
+        "status.get"
+      ],
+      [
+        "Notify",
+        "status.notify"
+      ]
+    ]
+  }
+}

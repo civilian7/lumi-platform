@@ -1,0 +1,140 @@
+{
+  "service": "panel",
+  "methods": {
+    "panel.add": {
+      "description": "Add a panel of one's own (a list), docked",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string",
+            "description": "left, right or bottom (the default)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "panel.setItems": {
+      "description": "Set a panel's lines",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "items"
+        ]
+      }
+    },
+    "panel.show": {
+      "description": "Show a panel",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "panel.close": {
+      "description": "Close a panel",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "panel.list": {
+      "description": "Panels",
+      "result": {
+        "type": "object",
+        "properties": {
+          "panels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "added by panel.add"
+                },
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "panel.itemActivated": {
+      "data": [
+        "panel",
+        "index",
+        "text"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IDockServices",
+    "property": "Panels",
+    "guid": "{C2A35C34-10C7-4622-AF25-B15E64C38305}",
+    "methods": [
+      [
+        "Add",
+        "panel.add"
+      ],
+      [
+        "SetItems",
+        "panel.setItems"
+      ],
+      [
+        "Show",
+        "panel.show"
+      ],
+      [
+        "Close",
+        "panel.close"
+      ],
+      [
+        "List",
+        "panel.list"
+      ]
+    ]
+  }
+}

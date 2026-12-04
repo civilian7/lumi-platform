@@ -110,7 +110,8 @@ begin
   Services.Commands.RegisterCommand('hello.insert', 'Insert text', '글 넣기', 'plugin', '', '', TInsert.Create);
   Services.Commands.RegisterCommand('hello.heard', 'Events heard', '들은 이벤트', 'plugin', '', '', THeard.Create);
   Services.Commands.RegisterCommand('hello.fail', 'Fail', '실패', 'plugin', '', '', TFail.Create);
-  Services.Menus.AddMenuItem('tools', 'hello.greet');
+  Services.Menus.AddItem('tools', 'hello.greet', '');
+  Services.Menus.AddContextItem('editor', 'hello.upper');
   Services.AddNotifier(TModuleNotifier.Create, 'module.*');
   Services.Visualizers.RegisterVisualizer('TPoint, TSmallPoint', TPointVisualizer.Create);
   Services.Messages.Add('hello plugin: loaded (API ' + IntToStr(Services.Version) + ')', '', 0, 0, '', '');

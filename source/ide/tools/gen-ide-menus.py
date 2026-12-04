@@ -484,6 +484,8 @@ begin
       var Item := Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), if Assigned(FindCommand(Entry.Id)) then
         FindCommand(Entry.Id).Shortcut else Entry.Shortcut, IconOfCommand(Entry.Id));
       Item.Enabled := not Assigned(FindCommand(Entry.Id)) or FindCommand(Entry.Id).IsEnabled;
+      { found by its command (menu.addItem's after) }
+      Item.Name := Entry.Id;
     end;
   end;
 end;

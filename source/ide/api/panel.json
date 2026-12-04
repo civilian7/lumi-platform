@@ -99,6 +99,20 @@
           }
         }
       }
+    },
+    "panel.remove": {
+      "description": "Remove a panel of one's own (panel.close only closes it)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
     }
   },
   "events": {
@@ -130,6 +144,10 @@
       [
         "Close",
         "panel.close"
+      ],
+      [
+        "Remove",
+        "panel.remove"
       ],
       [
         "List",

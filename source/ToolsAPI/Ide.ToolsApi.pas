@@ -159,14 +159,14 @@ type
     { form.components: A form's components }
     function Components(const APath: WideString): WideString; safecall;
     { form.add: Add a component to a form; the result: its name }
-    procedure AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer; const AName: WideString);
-      safecall;
+    function AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer;
+      const AName: WideString): WideString; safecall;
     { form.delete: Delete a form's component (not an inherited one) }
     procedure DeleteComponent(const APath, AName: WideString); safecall;
     { form.setBounds: Move and size a control (what is not given stays) }
     procedure SetBounds(const APath, AName: WideString; ALeft, ATop, AWidth, AHeight: Integer); safecall;
     { form.getProperty: A component's property as text (a component: its name) }
-    procedure GetProperty(const APath, AComponent, AProperty: WideString); safecall;
+    function GetProperty(const APath, AComponent, AProperty: WideString): WideString; safecall;
     { form.properties: A component's properties (its events: form.events) }
     function Properties(const APath, AComponent: WideString): WideString; safecall;
     { form.select: Select components (the first, then the others added) }
@@ -176,11 +176,11 @@ type
     { form.events: A form's event handlers and its class's handler methods }
     function Events(const APath, AComponent: WideString): WideString; safecall;
     { form.createHandler: Make an event's handler (declared, a body in the unit, connected); the result: its name }
-    procedure CreateHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    function CreateHandler(const APath, AComponent, AEvent, AMethod: WideString): WideString; safecall;
     { form.connectHandler: Connect an event to a method the form class has ('' disconnects) }
     procedure ConnectHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
     { form.copy: The selection as form text }
-    procedure CopySelection(const APath: WideString); safecall;
+    function CopySelection(const APath: WideString): WideString; safecall;
     { form.paste: Paste form text; the result: the components made }
     function Paste(const APath, AText: WideString): WideString; safecall;
     { form.tabOrder: Set the tab order of controls (in this order) }
@@ -267,11 +267,13 @@ type
     { help.lookup: A word's help topic }
     function Lookup(const AKeyword: WideString): WideString; safecall;
     { help.show: Show help: a keyword's topic, or F1's (none given) }
-    procedure Show(const AKeyword: WideString); safecall;
+    function Show(const AKeyword: WideString): WordBool; safecall;
     { help.addAboutLine: Add a line to Help > About }
     procedure AddAboutLine(const AText: WideString); safecall;
+    { help.removeAboutLine: Remove a line from Help > About }
+    procedure RemoveAboutLine(const AText: WideString); safecall;
     { help.aboutText: Help > About's text }
-    procedure AboutText; safecall;
+    function AboutText: WideString; safecall;
   end;
 
   ICodeInsightServices = interface
@@ -364,11 +366,11 @@ type
   IOptionsServices = interface
     ['{27B6FF51-D731-45FC-8B8E-0A4364752363}']
     { options.get: An option (its own type) }
-    procedure GetOption(const AKey: WideString); safecall;
+    function GetOption(const AKey: WideString): WideString; safecall;
     { options.set: Set an option (kept, put on the IDE) }
     procedure SetOption(const AKey, AValue: WideString); safecall;
     { options.setting: A plugin's setting ('' none) }
-    procedure Setting(const ASection, AKey: WideString); safecall;
+    function Setting(const ASection, AKey: WideString): WideString; safecall;
     { options.setSetting: Set a plugin's setting (kept with the options) }
     procedure SetSetting(const ASection, AKey, AValue: WideString); safecall;
     { options.addPage: Add a page to Tools > Options: a box per field, each a setting of the section named id }
@@ -403,6 +405,8 @@ type
     procedure Show(const AId: WideString); safecall;
     { panel.close: Close a panel }
     procedure Close(const AId: WideString); safecall;
+    { panel.remove: Remove a panel of one's own (panel.close only closes it) }
+    procedure Remove(const AId: WideString); safecall;
     { panel.list: Panels }
     function List: WideString; safecall;
   end;
@@ -505,7 +509,7 @@ type
     { wizard.list: New items: the IDE's, the plugins', the repository's }
     function List: WideString; safecall;
     { wizard.run: Run a new item wizard (its id from wizard.list) }
-    procedure Run(const AId, AArgs: WideString); safecall;
+    function Run(const AId, AArgs: WideString): WideString; safecall;
     { repository.add: Add a form to the object repository }
     procedure AddToRepository(const APath, ATitle: WideString); safecall;
   end;
@@ -561,6 +565,87 @@ const
   IdePluginRegisterName = 'IdePluginRegister';
   IdePluginUnregisterName = 'IdePluginUnregister';
 
+(* JSON for a plugin, without a library: a text as a JSON string (quoted, escaped); a field's value in a
+  command's result (the first field of that name; a string decoded, a number or true/false as written,
+  '' when there is none) *)
+function JsonQuote(const AText: UnicodeString): UnicodeString;
+function JsonField(const AJson, AName: UnicodeString): UnicodeString;
+
 implementation
 
+function JsonQuote(const AText: UnicodeString): UnicodeString;
+const
+  Hex: UnicodeString = '0123456789abcdef';
+begin
+  Result := '"';
+  for var Index := 1 to Length(AText) do
+    case AText[Index] of
+      '"', '\':
+        Result := Result + '\' + AText[Index];
+      #10:
+        Result := Result + '\n';
+      #13:
+        Result := Result + '\r';
+      #9:
+        Result := Result + '\t';
+      #0..#8, #11, #12, #14..#31:
+        Result := Result + '\u00' + Hex[Ord(AText[Index]) shr 4 + 1] + Hex[Ord(AText[Index]) and 15 + 1];
+    else
+      Result := Result + AText[Index];
+    end;
+  Result := Result + '"';
+end;
+
+function JsonField(const AJson, AName: UnicodeString): UnicodeString;
+begin
+  Result := '';
+  var At := Pos('"' + AName + '"', AJson);
+  if At = 0 then
+    Exit;
+  At := At + Length(AName) + 2;
+  while (At <= Length(AJson)) and (AJson[At] in [' ', ':', #9, #10, #13]) do
+    Inc(At);
+  if At > Length(AJson) then
+    Exit;
+  if AJson[At] <> '"' then
+  begin
+    { a number, true, false, null: up to its end }
+    while (At <= Length(AJson)) and not (AJson[At] in [',', '}', ']', ' ', #10, #13]) do
+    begin
+      Result := Result + AJson[At];
+      Inc(At);
+    end;
+    Exit;
+  end;
+  Inc(At);
+  while (At <= Length(AJson)) and (AJson[At] <> '"') do
+  begin
+    if (AJson[At] = '\') and (At < Length(AJson)) then
+    begin
+      Inc(At);
+      case AJson[At] of
+        'n':
+          Result := Result + #10;
+        'r':
+          Result := Result + #13;
+        't':
+          Result := Result + #9;
+        'u':
+          begin
+            var Code := 0;
+            for var Digit := 1 to 4 do
+              if At + Digit <= Length(AJson) then
+                Code := Code * 16 + Pos(UpCase(AJson[At + Digit]), '0123456789ABCDEF') - 1;
+            Result := Result + WideChar(Code);
+            Inc(At, 4);
+          end;
+      else
+        Result := Result + AJson[At];
+      end;
+    end
+    else
+      Result := Result + AJson[At];
+    Inc(At);
+  end;
+end;
 end.

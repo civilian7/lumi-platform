@@ -79,6 +79,10 @@
         "required": [
           "id"
         ]
+      },
+      "result": {
+        "type": "string",
+        "description": "its command's result"
       }
     },
     "repository.add": {

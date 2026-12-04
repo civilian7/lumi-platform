@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..539] of TApiMethod = (
+  Methods: array[0..541] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -322,6 +322,7 @@ const
     (Id: 'help.contents'; Schema: ''),
     (Id: 'help.gettingStarted'; Schema: ''),
     (Id: 'help.lookup'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}'),
+    (Id: 'help.removeAboutLine'; Schema: '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'),
     (Id: 'help.removeTopic'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}'),
     (Id: 'help.show'; Schema: '{"type":"object","properties":{"keyword":{"type":"string"}}}'),
     (Id: 'help.whatsNew'; Schema: ''),
@@ -425,6 +426,7 @@ const
       'ng","description":"left, right or bottom (the default)"}},"required":["id"]}'),
     (Id: 'panel.close'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
     (Id: 'panel.list'; Schema: ''),
+    (Id: 'panel.remove'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
     (Id: 'panel.setItems'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"items":{"type":"array","items":{"type":"strin' +
       'g"}}},"required":["id","items"]}'),
     (Id: 'panel.show'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),

@@ -24,6 +24,9 @@
         "required": [
           "key"
         ]
+      },
+      "result": {
+        "description": "the value: true/false, a number, text"
       }
     },
     "options.set": {
@@ -61,6 +64,9 @@
           "section",
           "key"
         ]
+      },
+      "result": {
+        "type": "string"
       }
     },
     "options.setSetting": {

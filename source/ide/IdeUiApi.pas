@@ -373,6 +373,26 @@ begin
       if Assigned(Host) then
         Host.Docking.UndockPanel(ACall.ArgText('id'));
     end, 'view', '', '', '', Shell);
+  RegisterCommand('panel.remove', function: string begin Result := 'Remove a panel'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Id := ACall.ArgText('id');
+      var Panel := Shell.PanelById(Id);
+      if Panel = nil then
+        Exit;
+      if not (Panel.Content is TPluginPanelList) then
+        raise Exception.Create('the IDE''s own panel ' + Id);
+      var Host := Shell.HostOfPanel(Id);
+      if Assigned(Host) then
+        Host.Docking.UndockPanel(Id);
+      for var Index := High(Shell.Panels) downto 0 do
+        if Shell.Panels[Index] = Panel then
+          Delete(Shell.Panels, Index, 1);
+      { its list with it (the dock manager lets go of a panel freed) }
+      var Content := Panel.Content;
+      Panel.Free;
+      Content.Free;
+    end, 'view', '', '', '', Shell);
   RegisterCommand('panel.list', function: string begin Result := 'Panels'; end,
     procedure(ACall: TCommandCall)
     begin

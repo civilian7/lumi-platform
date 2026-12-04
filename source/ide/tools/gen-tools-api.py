@@ -152,6 +152,84 @@ def write_readme(services):
 PASCAL_TYPES = {'string': 'WideString', 'integer': 'Integer', 'boolean': 'WordBool'}
 
 
+JSON_HELPERS = r'''function JsonQuote(const AText: UnicodeString): UnicodeString;
+const
+  Hex: UnicodeString = '0123456789abcdef';
+begin
+  Result := '"';
+  for var Index := 1 to Length(AText) do
+    case AText[Index] of
+      '"', '\':
+        Result := Result + '\' + AText[Index];
+      #10:
+        Result := Result + '\n';
+      #13:
+        Result := Result + '\r';
+      #9:
+        Result := Result + '\t';
+      #0..#8, #11, #12, #14..#31:
+        Result := Result + '\u00' + Hex[Ord(AText[Index]) shr 4 + 1] + Hex[Ord(AText[Index]) and 15 + 1];
+    else
+      Result := Result + AText[Index];
+    end;
+  Result := Result + '"';
+end;
+
+function JsonField(const AJson, AName: UnicodeString): UnicodeString;
+begin
+  Result := '';
+  var At := Pos('"' + AName + '"', AJson);
+  if At = 0 then
+    Exit;
+  At := At + Length(AName) + 2;
+  while (At <= Length(AJson)) and (AJson[At] in [' ', ':', #9, #10, #13]) do
+    Inc(At);
+  if At > Length(AJson) then
+    Exit;
+  if AJson[At] <> '"' then
+  begin
+    { a number, true, false, null: up to its end }
+    while (At <= Length(AJson)) and not (AJson[At] in [',', '}', ']', ' ', #10, #13]) do
+    begin
+      Result := Result + AJson[At];
+      Inc(At);
+    end;
+    Exit;
+  end;
+  Inc(At);
+  while (At <= Length(AJson)) and (AJson[At] <> '"') do
+  begin
+    if (AJson[At] = '\') and (At < Length(AJson)) then
+    begin
+      Inc(At);
+      case AJson[At] of
+        'n':
+          Result := Result + #10;
+        'r':
+          Result := Result + #13;
+        't':
+          Result := Result + #9;
+        'u':
+          begin
+            var Code := 0;
+            for var Digit := 1 to 4 do
+              if At + Digit <= Length(AJson) then
+                Code := Code * 16 + Pos(UpCase(AJson[At + Digit]), '0123456789ABCDEF') - 1;
+            Result := Result + WideChar(Code);
+            Inc(At, 4);
+          end;
+      else
+        Result := Result + AJson[At];
+      end;
+    end
+    else
+      Result := Result + AJson[At];
+    Inc(At);
+  end;
+end;
+'''.splitlines()
+
+
 def interfaces(services):
     """Each service's interface block with its methods resolved: (block, [(name, id, method, property)])."""
     methods = {method_id: method for service in services for method_id, method in service['methods'].items()}
@@ -348,7 +426,13 @@ def write_tools_api(services):
             'const', '  IdeApiVersion = %d;' % API_VERSION,
             "  IdePluginApiVersionName = 'IdePluginApiVersion';",
             "  IdePluginRegisterName = 'IdePluginRegister';",
-            "  IdePluginUnregisterName = 'IdePluginUnregister';", '', 'implementation', '', 'end.', '']
+            "  IdePluginUnregisterName = 'IdePluginUnregister';", '',
+            "(* JSON for a plugin, without a library: a text as a JSON string (quoted, escaped); a field's value in a",
+            "  command's result (the first field of that name; a string decoded, a number or true/false as written,",
+            "  '' when there is none) *)",
+            'function JsonQuote(const AText: UnicodeString): UnicodeString;',
+            'function JsonField(const AJson, AName: UnicodeString): UnicodeString;', '',
+            'implementation', ''] + JSON_HELPERS + ['end.', '']
     TOOLS_API.write_bytes(b'\xef\xbb\xbf' + '\r\n'.join(out).encode('utf-8'))
 
 

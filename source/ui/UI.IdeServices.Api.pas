@@ -55,18 +55,18 @@ type
     function FormText: WideString; safecall;
     function Open(const APath: WideString): WideString; safecall;
     function Components(const APath: WideString): WideString; safecall;
-    procedure AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer; const AName: WideString);
-      safecall;
+    function AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer;
+      const AName: WideString): WideString; safecall;
     procedure DeleteComponent(const APath, AName: WideString); safecall;
     procedure SetBounds(const APath, AName: WideString; ALeft, ATop, AWidth, AHeight: Integer); safecall;
-    procedure GetProperty(const APath, AComponent, AProperty: WideString); safecall;
+    function GetProperty(const APath, AComponent, AProperty: WideString): WideString; safecall;
     function Properties(const APath, AComponent: WideString): WideString; safecall;
     procedure SelectComponents(const APath, ANames: WideString); safecall;
     function Selection(const APath: WideString): WideString; safecall;
     function Events(const APath, AComponent: WideString): WideString; safecall;
-    procedure CreateHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
+    function CreateHandler(const APath, AComponent, AEvent, AMethod: WideString): WideString; safecall;
     procedure ConnectHandler(const APath, AComponent, AEvent, AMethod: WideString); safecall;
-    procedure CopySelection(const APath: WideString); safecall;
+    function CopySelection(const APath: WideString): WideString; safecall;
     function Paste(const APath, AText: WideString): WideString; safecall;
     procedure SetTabOrder(const APath, ANames: WideString); safecall;
     procedure SetCreationOrder(const APath, ANames: WideString); safecall;
@@ -116,9 +116,10 @@ type
     procedure AddTopic(const AKeyword, AText, AUrl: WideString); safecall;
     procedure RemoveTopic(const AKeyword: WideString); safecall;
     function Lookup(const AKeyword: WideString): WideString; safecall;
-    procedure Show(const AKeyword: WideString); safecall;
+    function Show(const AKeyword: WideString): WordBool; safecall;
     procedure AddAboutLine(const AText: WideString); safecall;
-    procedure AboutText; safecall;
+    procedure RemoveAboutLine(const AText: WideString); safecall;
+    function AboutText: WideString; safecall;
   end;
 
   TCodeInsightServices = class(TInterfacedObject, ICodeInsightServices)
@@ -172,9 +173,9 @@ type
   end;
 
   TOptionsServices = class(TInterfacedObject, IOptionsServices)
-    procedure GetOption(const AKey: WideString); safecall;
+    function GetOption(const AKey: WideString): WideString; safecall;
     procedure SetOption(const AKey, AValue: WideString); safecall;
-    procedure Setting(const ASection, AKey: WideString); safecall;
+    function Setting(const ASection, AKey: WideString): WideString; safecall;
     procedure SetSetting(const ASection, AKey, AValue: WideString); safecall;
     procedure AddPage(const AId, ATitle, AFields: WideString); safecall;
     procedure RemovePage(const AId: WideString); safecall;
@@ -194,6 +195,7 @@ type
     procedure SetItems(const AId, AItems: WideString); safecall;
     procedure Show(const AId: WideString); safecall;
     procedure Close(const AId: WideString); safecall;
+    procedure Remove(const AId: WideString); safecall;
     function List: WideString; safecall;
   end;
 
@@ -255,7 +257,7 @@ type
     procedure Register(const ACommand, ATitle, ACategory: WideString); safecall;
     procedure Unregister(const ACommand: WideString); safecall;
     function List: WideString; safecall;
-    procedure Run(const AId, AArgs: WideString); safecall;
+    function Run(const AId, AArgs: WideString): WideString; safecall;
     procedure AddToRepository(const APath, ATitle: WideString); safecall;
   end;
 
@@ -709,8 +711,8 @@ begin
   Result := WideString(Answer);
 end;
 
-procedure TFormEditorServices.AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer;
-  const AName: WideString);
+function TFormEditorServices.AddComponent(const APath, AClass, AParent: WideString; AX, AY: Integer;
+  const AName: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -729,6 +731,12 @@ begin
     Answer := ExecuteCommand('form.add', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -768,7 +776,7 @@ begin
   end;
 end;
 
-procedure TFormEditorServices.GetProperty(const APath, AComponent, AProperty: WideString);
+function TFormEditorServices.GetProperty(const APath, AComponent, AProperty: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -781,6 +789,12 @@ begin
     Answer := ExecuteCommand('form.getProperty', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -844,7 +858,7 @@ begin
   Result := WideString(Answer);
 end;
 
-procedure TFormEditorServices.CreateHandler(const APath, AComponent, AEvent, AMethod: WideString);
+function TFormEditorServices.CreateHandler(const APath, AComponent, AEvent, AMethod: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -858,6 +872,12 @@ begin
     Answer := ExecuteCommand('form.createHandler', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -877,7 +897,7 @@ begin
   end;
 end;
 
-procedure TFormEditorServices.CopySelection(const APath: WideString);
+function TFormEditorServices.CopySelection(const APath: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -887,6 +907,12 @@ begin
     Answer := ExecuteCommand('form.copy', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -1355,7 +1381,7 @@ begin
   Result := WideString(Answer);
 end;
 
-procedure THelpServices.Show(const AKeyword: WideString);
+function THelpServices.Show(const AKeyword: WideString): WordBool;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -1365,6 +1391,12 @@ begin
     Answer := ExecuteCommand('help.show', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := Read.B['v'];
+  finally
+    Read.Free;
   end;
 end;
 
@@ -1380,7 +1412,19 @@ begin
   end;
 end;
 
-procedure THelpServices.AboutText;
+procedure THelpServices.RemoveAboutLine(const AText: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['text'] := string(AText);
+    Answer := ExecuteCommand('help.removeAboutLine', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function THelpServices.AboutText: WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -1388,6 +1432,12 @@ begin
     Answer := ExecuteCommand('help.aboutText', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -1864,7 +1914,7 @@ begin
   end;
 end;
 
-procedure TOptionsServices.GetOption(const AKey: WideString);
+function TOptionsServices.GetOption(const AKey: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -1874,6 +1924,7 @@ begin
   finally
     Args.Free;
   end;
+  Result := WideString(Answer);
 end;
 
 procedure TOptionsServices.SetOption(const AKey, AValue: WideString);
@@ -1889,7 +1940,7 @@ begin
   end;
 end;
 
-procedure TOptionsServices.Setting(const ASection, AKey: WideString);
+function TOptionsServices.Setting(const ASection, AKey: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -1899,6 +1950,12 @@ begin
     Answer := ExecuteCommand('options.setting', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 
@@ -2064,6 +2121,18 @@ begin
   try
     Args.S['id'] := string(AId);
     Answer := ExecuteCommand('panel.close', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TDockServices.Remove(const AId: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['id'] := string(AId);
+    Answer := ExecuteCommand('panel.remove', Args.ToJSON(True));
   finally
     Args.Free;
   end;
@@ -2521,7 +2590,7 @@ begin
   Result := WideString(Answer);
 end;
 
-procedure TWizardServices.Run(const AId, AArgs: WideString);
+function TWizardServices.Run(const AId, AArgs: WideString): WideString;
 begin
   var Args := TJsonObject.Create;
   var Answer := '';
@@ -2532,6 +2601,12 @@ begin
     Answer := ExecuteCommand('wizard.run', Args.ToJSON(True));
   finally
     Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
   end;
 end;
 

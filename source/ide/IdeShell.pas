@@ -8810,7 +8810,9 @@ end;
 function ReadOnlyCommand(const AId: string): Boolean;
 begin
   Result := (AId = 'ide.state') or (AId = 'editor.text') or (AId = 'designer.state') or (AId = 'designer.formText') or
-    (AId = 'debug.state') or (AId = 'git.status') or (AId = 'messages.list') or (AId = 'ide.insight');
+    (AId = 'debug.state') or (AId = 'git.status') or (AId = 'messages.list') or (AId = 'ide.insight') or
+    AId.StartsWith('insight.') or (AId = 'debug.locals') or (AId = 'debug.callStack') or (AId = 'form.components') or
+    (AId = 'project.info');
 end;
 
 { MCP (an agent such as the claude CLI, through lumi mcp): the commands it uses most as tools of their own - the
@@ -8823,7 +8825,12 @@ begin
     'project.compile', 'project.build', 'run.run', 'run.runTests', 'run.reset', 'run.pause', 'run.stepOver',
     'run.traceInto', 'debug.toggleBreakpoint', 'debug.evaluate', 'debug.addWatch', 'debug.setValue', 'designer.select',
     'designer.add', 'designer.setProperty', 'git.commit', 'edit.quickFix', 'editor.findDeclaration', 'editor.findSymbol',
-    'ide.optionsPage', 'project.optionsPage'] do
+    'ide.optionsPage', 'project.optionsPage',
+    { the open API's (ToolsAPI v2): a place by path, line and column, the debugger without the keyboard }
+    'project.info', 'module.save', 'editor.replaceRange', 'insight.check', 'insight.complete', 'insight.definition',
+    'insight.references', 'refactor.renameAt', 'debug.setBreakpoint', 'debug.start', 'debug.continue', 'debug.step',
+    'debug.stop', 'debug.locals', 'debug.callStack', 'test.run', 'form.components', 'form.add', 'form.setBounds',
+    'form.createHandler'] do
     RegisterMcpTool(Id, ReadOnlyCommand(Id), (Id = 'editor.setText') or (Id = 'git.commit'));
 end;
 

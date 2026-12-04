@@ -320,6 +320,7 @@ Arguments: `name: type`, `?` when optional.
 | `help.contents` | RAD Studio Help |  |  |
 | `help.gettingStarted` | Getting Started |  |  |
 | `help.lookup` | A word's help topic | keyword: string | found: boolean?, keyword: string?, text: string?, url: string? |
+| `help.removeAboutLine` | Remove a line from Help > About | text: string |  |
 | `help.removeTopic` | Remove a help topic | keyword: string |  |
 | `help.show` | Show help: a keyword's topic, or F1's (none given) | keyword: string? |  |
 | `help.whatsNew` | What's New |  |  |
@@ -444,6 +445,7 @@ Arguments: `name: type`, `?` when optional.
 | `panel.add` | Add a panel of one's own (a list), docked | id: string, title: string?, side: string? |  |
 | `panel.close` | Close a panel | id: string |  |
 | `panel.list` | Panels |  | panels: array? |
+| `panel.remove` | Remove a panel of one's own (panel.close only closes it) | id: string |  |
 | `panel.setItems` | Set a panel's lines | id: string, items: array |  |
 | `panel.show` | Show a panel | id: string |  |
 

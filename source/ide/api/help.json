@@ -93,6 +93,9 @@
             "type": "string"
           }
         }
+      },
+      "result": {
+        "type": "boolean"
       }
     },
     "help.addAboutLine": {
@@ -110,7 +113,24 @@
       }
     },
     "help.aboutText": {
-      "description": "Help > About's text"
+      "description": "Help > About's text",
+      "result": {
+        "type": "string"
+      }
+    },
+    "help.removeAboutLine": {
+      "description": "Remove a line from Help > About",
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
     }
   },
   "interface": {
@@ -137,6 +157,10 @@
       [
         "AddAboutLine",
         "help.addAboutLine"
+      ],
+      [
+        "RemoveAboutLine",
+        "help.removeAboutLine"
       ],
       [
         "AboutText",

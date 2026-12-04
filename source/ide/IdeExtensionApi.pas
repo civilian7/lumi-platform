@@ -337,6 +337,13 @@ begin
     begin
       AboutLines := AboutLines + [ACall.ArgText('text')];
     end, 'help', '', '', '', Shell);
+  RegisterCommand('help.removeAboutLine', function: string begin Result := 'Remove a line from About'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      for var Index := High(AboutLines) downto 0 do
+        if AboutLines[Index] = ACall.ArgText('text') then
+          Delete(AboutLines, Index, 1);
+    end, 'help', '', '', '', Shell);
   RegisterCommand('help.aboutText', function: string begin Result := 'About''s text'; end,
     procedure(ACall: TCommandCall)
     begin

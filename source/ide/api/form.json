@@ -123,6 +123,9 @@
         "required": [
           "class"
         ]
+      },
+      "result": {
+        "type": "string"
       }
     },
     "form.delete": {
@@ -193,6 +196,9 @@
         "required": [
           "property"
         ]
+      },
+      "result": {
+        "type": "string"
       }
     },
     "form.properties": {
@@ -352,6 +358,9 @@
           "component",
           "event"
         ]
+      },
+      "result": {
+        "type": "string"
       }
     },
     "form.connectHandler": {
@@ -390,6 +399,9 @@
             "description": "the form: its .form file or its unit ('' or none: the one in front)"
           }
         }
+      },
+      "result": {
+        "type": "string"
       }
     },
     "form.paste": {

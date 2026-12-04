@@ -562,7 +562,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Winapi.Windows, System.SysUtils, SCLang;
+  System.SysUtils, Winapi.Windows, SCLang;
 {$ENDREGION}
 
 function SystemLanguageCode: string;

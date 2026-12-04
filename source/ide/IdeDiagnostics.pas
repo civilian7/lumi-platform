@@ -6,19 +6,19 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, System.Process, Winapi.Windows, Winapi.Messages, Vcl.Forms,
-  Vcl.Controls, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter,
-  SCPanel, SCComboBox, SCEdit, System.RegExpr, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash,
-  IdeFormPositioner, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types,
-  SCBar, SCTerminal, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types,
-  TextEditor.Utils, IdeMenus, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers,
-  SCStatusBar, IdeDelphiSettings, SCImageBox, LumiPe, Net.Json, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging,
-  Win32.Graphics.Gdi,
+  System.SysUtils, System.Classes, System.UITypes, System.Process, System.RegExpr, Winapi.Windows, Winapi.Messages,
+  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
+  UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, Net.Json, SCJson,
+  SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit,
+  Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCBar, SCTerminal,
+  TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
+  SCStatusBar, SCImageBox, LumiPe, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, SCMarkdownViewer,
+  SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
-  IdeHelp, IdeRefactor, IdeCodeInsight, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, UI.CommandServer,
-  SCMarkdownViewer, SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid;
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
+  IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
+  IdeHelp, IdeRefactor, IdeCodeInsight;
 {$ENDREGION}
 
 type
@@ -62,45 +62,13 @@ implementation
 
 {$REGION 'uses'}
 uses
-  IdeShell,
-  System.IOUtils,
-  Winapi.ShellAPI,
-  System.Math,
-  SCTabStyleRenderer,
-  SCBase,
-  SCDock.Types,
-  SCRadioGroup,
-  SCButtons,
-  SCSpinEdit,
-  SCLabels,
-  System.Masks,
-  Insight.Lexer,
-  SCInspector.Rtti,
-  SCLang,
-  SCTheme,
-  UI.Dialogs,
-  TextEditor.KeyCommands,
-  SCDirect2D,
-  IdeStrings,
-  UI.Commands,
-  SCInputDialog,
-  UI.Styles,
-  Win32.System.Threading,
-  Insight.Syntax,
-  Insight.Inspections,
-  UI.IdeServices,
-  UI.Clipboard,
-  SCHttp.Client,
-  System.TypInfo,
-  TextEditor.CodeFolding.Ranges,
-  SCResStrings.System,
-  SCResStrings.Graphics,
-  SCResStrings.Controls,
-  SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid,
-  SCResStrings.Inspector,
-  Win32.System.Memory,
-  Win32.UI.Shell;
+  System.IOUtils, System.Math, System.Masks, System.TypInfo, Winapi.ShellAPI, Win32.System.Threading,
+  Win32.System.Memory, Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard,
+  SCTabStyleRenderer, SCBase, SCDock.Types, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer,
+  SCInspector.Rtti, SCLang, SCTheme, TextEditor.KeyCommands, SCDirect2D, SCInputDialog, Insight.Syntax,
+  Insight.Inspections, SCHttp.Client, TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics,
+  SCResStrings.Controls, SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell,
+  IdeStrings;
 {$ENDREGION}
 
 type

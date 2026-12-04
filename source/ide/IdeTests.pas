@@ -6,8 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, SCTreeView,
-  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, UI.Forms, LumiPe,
+  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core;
@@ -60,8 +60,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  IdeShell, System.IOUtils, Insight.Outline, SCLang, IdeStrings, Net.Json, System.RegExpr, System.Math, Winapi.Messages,
-  TextEditor.SCSharedEditors;
+  System.IOUtils, System.RegExpr, System.Math, Winapi.Messages, Net.Json, Insight.Outline, SCLang,
+  TextEditor.SCSharedEditors, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type

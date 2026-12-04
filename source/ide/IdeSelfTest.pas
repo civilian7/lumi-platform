@@ -17,17 +17,17 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCMarkdownViewer, System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, Winapi.Windows,
-  Vcl.Forms, Vcl.Controls, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
-  System.RegExpr, IdeToolPalette, IdeDesignArea, Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types,
-  SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
-  TextEditor.KeyCommands, IdeStrings, IdeMenus, UI.Commands, SCInputDialog, UI.Graphics, UI.Forms, UI.StdCtrls,
-  UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, SCBar.Popup, SCPopupControl, Win32.System.Threading,
-  IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, UI.CommandServer, Net.Json,
-  System.TypInfo, Win32.UI.WindowsAndMessaging,
+  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, System.RegExpr, System.TypInfo,
+  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
+  UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
+  Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
+  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
+  TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
+  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, TextEditor.SCSharedEditors,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes, IdeOptions, SCMermaid, Winapi.Messages, TextEditor.SCSharedEditors, IdeDiagnostics;
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  IdeDiagnostics;
 {$ENDREGION}
 
 type

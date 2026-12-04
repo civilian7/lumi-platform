@@ -6,9 +6,9 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, SCJson, SCTreeView,
-  SCListBox, SCPanel, SCTabSet, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
-  UI.Forms, UI.Timers, LumiPe, Net.Json,
+  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
+  Net.Json, SCJson, SCTreeView, SCListBox, SCPanel, SCTabSet, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll,
+  TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeTypes;
@@ -153,8 +153,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  IdeShell, System.UITypes, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, System.RegExpr, SCLang, IdeStrings,
-  IdeMenus, SCInputDialog, Win32.System.Threading;
+  System.UITypes, System.RegExpr, Win32.System.Threading, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
+  SCInputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 { the placeholder child: a node that has members shows its expander before they are read }

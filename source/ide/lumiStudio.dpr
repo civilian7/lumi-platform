@@ -13,16 +13,16 @@
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, SCBase,
-  SCJson, SCButtons, SCLabels, SCHintWindow, System.RegExpr, IdeSplash, SCInspector.Editors, SCInspector.Rtti, SCLang,
-  SCBar, SCTerminal, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.KeyCommands,
-  SCDirect2D, IdeStrings, IdeMenus, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons,
-  UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCMermaid, LumiPe, UI.CommandServer,
-  UI.IdeServices, UI.Clipboard, SCHttp.Client, Win32.UI.WindowsAndMessaging,
+  System.SysUtils, System.Classes, System.IOUtils, System.UITypes, System.RegExpr, Winapi.Windows,
+  Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
+  UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, UI.IdeServices, UI.Clipboard,
+  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, SCInspector.Editors, SCInspector.Rtti, SCLang, SCBar, SCTerminal,
+  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.KeyCommands, SCDirect2D, SCStatusBar,
+  SCBar.Popup, SCMermaid, LumiPe, SCHttp.Client,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell, IdeSelfTest;
+  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeSplash, IdeStrings, IdeMenus, IdeShell, IdeSelfTest;
 {$ENDREGION}
 
 var

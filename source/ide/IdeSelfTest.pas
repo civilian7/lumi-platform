@@ -982,7 +982,35 @@ begin
     var RemovedOk := Shell.PackageEditor.Remove(EditedPackage, PackageRequires, 'rtl') and
       (Length(IdePackageEditor.PackageEntries(TFile.ReadAllText(EditedPackage), PackageRequires)) = 0) and
       (Pos('rtl', TFile.ReadAllText(EditedPackage)) = 0);
+    { the editor's window on the package open in a tab: its two lists filled, closed again }
+    var PackageTab := Shell.OpenFile(EditedPackage);
+    Pump;
+    var WindowLists := '';
+    UI.Forms.Queue(procedure
+      begin
+        { the dialog: a form the shell owns (ModalDialog), titled after the package; any other modal one closed too
+          (a message box would stop the self-check) }
+        for var ComponentIndex := Shell.ComponentCount - 1 downto 0 do
+          if (Shell.Components[ComponentIndex] is Vcl.Forms.TForm) and
+            Vcl.Forms.TForm(Shell.Components[ComponentIndex]).Modal then
+          begin
+            var Window := Vcl.Forms.TForm(Shell.Components[ComponentIndex]);
+            WindowLists := WindowLists + '[' + Window.Caption + '] ';
+            for var ControlIndex := 0 to Window.ControlCount - 1 do
+              if Window.Controls[ControlIndex] is TListBox then
+                WindowLists := WindowLists + IntToStr(TListBox(Window.Controls[ControlIndex]).Items.Count) + ' ';
+            Window.ModalResult := mrCancel;
+          end;
+      end);
+    ExecuteCommand('component.packageEditor');
+    var WindowOk := WindowLists.EndsWith('SelfTestPkg.dpk] 2 0 ') and (Pos('..', WindowLists) = 0);
+    if Assigned(PackageTab) then
+    begin
+      PackageTab.Modified := False;
+      ExecuteCommand('file.close');
+    end;
     TFile.Delete(EditedPackage);
+    Check('package editor window', WindowOk, WindowLists);
     Check('package editor', ReadOk and RequiresOk and UnitOk and InfoOk and RemovedOk,
       $'{ReadOk} {RequiresOk} {UnitOk} {InfoOk} {RemovedOk} ' + Info);
     { the model view: Expand All draws every class's members, Collapse All the classes alone }

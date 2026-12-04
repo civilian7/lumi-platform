@@ -276,7 +276,7 @@ begin
     Exit;
   end;
 
-  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdComponentPackageEditor)) + ' - ' + ExtractFileName(FileName), 600, 460);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdComponentPackageEditor)).TrimRight(['.']) + ' - ' + ExtractFileName(FileName), 600, 460);
   try
     var ContainsLabel := TSCPanel.Create(Dialog);
     ContainsLabel.Parent := Dialog;

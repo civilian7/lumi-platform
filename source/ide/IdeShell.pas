@@ -2113,6 +2113,7 @@ begin
     end, 'edit', '', '', '', Self);
   MacroLibrary.RegisterCommands;
   PackageEditor.RegisterCommands;
+  MinimapPreview.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin

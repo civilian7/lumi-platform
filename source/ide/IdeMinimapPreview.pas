@@ -32,6 +32,11 @@ type
       { the editor whose minimap it shows, and the text line in the middle (0-based; -1 none shown) }
       Host: TSCCodeEditor;
       ShownLine: Integer;
+      { the last move an editor reported (its point, the minimap's line there): for minimap.preview.state }
+      LastMove: TPoint;
+      LastMoveLine: Integer;
+      { what hid it last (move, check, host): for minimap.preview.state }
+      HiddenBy: string;
     constructor Create(AShell: Vcl.Forms.TForm);
     destructor Destroy; override;
     { an editor's OnMouseMove: shown on its minimap, hidden off it }
@@ -42,13 +47,15 @@ type
     { the shell's tick: hidden when the mouse has left the minimap (it may have left the editor too) }
     procedure Check;
     function Showing: Boolean;
+    { minimap.preview.state: the active editor's minimap on the screen, the preview shown and its line }
+    procedure RegisterCommands;
   end;
 
 implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, UI.Forms, TextEditor.Types;
+  System.Math, UI.Forms, UI.Commands, Net.Json, TextEditor.Types, IdeShell;
 {$ENDREGION}
 
 procedure TMinimapPreviewWindow.CreateParams(var AParams: TCreateParams);
@@ -83,10 +90,15 @@ begin
 
   var Editor := TSCCodeEditor(ASender);
   var Line := Editor.MinimapTextLineAt(X, Y);
+  LastMove := Point(X, Y);
+  LastMoveLine := Line;
   if (Line < 0) or (AShift * [ssLeft, ssRight, ssMiddle] <> []) then
   begin
     if Host = Editor then
+    begin
+      HiddenBy := 'move';
       Hide;
+    end;
     Exit;
   end;
 
@@ -162,13 +174,37 @@ begin
 
   if not Host.Showing then
   begin
+    HiddenBy := 'host';
     Hide;
     Exit;
   end;
 
-  var At := Host.ScreenToClient(Mouse.CursorPos);
+  var Cursor: TPoint;
+  GetCursorPos(Cursor);
+  var At := Host.ScreenToClient(Cursor);
   if Host.MinimapTextLineAt(At.X, At.Y) < 0 then
+  begin
+    HiddenBy := Format('check %d,%d', [At.X, At.Y]);
     Hide;
+  end;
+end;
+
+procedure TIdeMinimapPreview.RegisterCommands;
+begin
+  RegisterCommand('minimap.preview.state', function: string begin Result := 'The minimap preview''s state'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := TIdeShell(ShellForm).ActiveEditor;
+      var Area := Rect(0, 0, 0, 0);
+      if Assigned(Editor) and Editor.MinimapVisible then
+      begin
+        var TopLeft := Editor.ClientToScreen(Point(Editor.ClientWidth - Editor.Minimap.Width, 0));
+        Area := Rect(TopLeft.X, TopLeft.Y, TopLeft.X + Editor.Minimap.Width, TopLeft.Y + Editor.ClientHeight);
+      end;
+      ACall.ResultDoc := JsonObjectOf(['showing', Showing, 'line', ShownLine, 'left', Area.Left, 'top', Area.Top,
+        'right', Area.Right, 'bottom', Area.Bottom, 'lastMoveX', LastMove.X, 'lastMoveY', LastMove.Y,
+        'lastMoveLine', LastMoveLine, 'hiddenBy', HiddenBy, 'window', if Showing then NativeInt(Window.Handle) else 0]);
+    end, 'view', '', '', '', ShellForm);
 end;
 
 end.

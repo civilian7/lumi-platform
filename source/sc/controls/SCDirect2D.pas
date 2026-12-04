@@ -1936,6 +1936,14 @@ var
   ///   원·알약 모양(라디오, 스위치, 배지)은 그대로. 앱의 스타일(--sc-radius-md: 0)이 켠다.</summary>
   GD2DSquareCorners: Boolean = False;
 
+/// <summary>
+///   한 줄 글자를 높이 <paramref name="AHeight"/> 의 세로 가운데에 놓았을 때(DrawTextRect 처럼) 그 기준선의
+///   위치(위에서 px). 플랫폼 디자이너가 글자 줄을 맞출 때 쓴다(TControl.TextBaseline). 재기 전용 캔버스로 재므로
+///   핸들이 없어도 된다. 재지 못하면 -1.
+/// </summary>
+function SCCenteredTextBaseline(const AFontName: string; AFontSize: Integer; ABold, AItalic: Boolean;
+  APPI, AHeight: Integer): Single;
+
 implementation
 
 {$REGION 'uses'}
@@ -6445,6 +6453,26 @@ begin
 
   FCachedTextHeight := Result;
   FCachedTextHeightKey := FFormatKeys[FFormatSlot];
+end;
+
+function SCCenteredTextBaseline(const AFontName: string; AFontSize: Integer; ABold, AItalic: Boolean;
+  APPI, AHeight: Integer): Single;
+begin
+  Result := -1;
+  var LD2D := TD2DCanvas.Create;
+  try
+    LD2D.PPI := APPI;
+    LD2D.SetFont(AFontName, AFontSize, ABold, AItalic);
+
+    var LLineHeight, LBaseline: Single;
+    LD2D.MeasureTextLine(LLineHeight, LBaseline);
+    if LLineHeight > 0 then
+    begin
+      Result := (AHeight - LLineHeight) / 2 + LBaseline;
+    end;
+  finally
+    LD2D.Free;
+  end;
 end;
 
 procedure TD2DCanvas.MeasureTextLine(out AHeight, ABaseline: Single);

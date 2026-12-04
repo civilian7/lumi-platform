@@ -266,6 +266,8 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
+    /// <summary>글자 기준선(위에서 px) — 플랫폼 디자이너가 글자 줄을 맞출 때 쓴다. 캡션은 세로 가운데 한 줄이다.</summary>
+    function TextBaseline: Single; override;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
@@ -4222,6 +4224,16 @@ end;
 {$ENDREGION}
 
 {$REGION 'TButton'}
+function TButton.TextBaseline: Single;
+begin
+  if FCaption = '' then
+  begin
+    Exit(inherited TextBaseline);
+  end;
+
+  Result := SCCenteredTextBaseline(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style, CurrentPPI, Height);
+end;
+
 constructor TButton.Create(AOwner: TComponent);
 begin
   inherited;

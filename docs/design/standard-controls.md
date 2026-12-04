@@ -159,7 +159,7 @@ SC 클래스는 847개이고, 그중 84개가 델파이 VCL 에 같은 이름이
 | 폼 쓰기가 stored 지정자를 따름(IsStoredProp) | 됨 |
 | vclcompat: csAcceptsControls → AcceptsControls(디자이너가 SC 패널·그룹 상자에 넣음) | 됨 |
 | SC D2D 캔버스: 타깃이 바뀌면 타깃 소속 캐시를 버림(줌·DPI 로 창 타깃을 새로 만들면 프레임이 통째로 버려지던 것) | 됨 |
-| SC 컨트롤의 TextBaseline(디자이너 기준선 맞춤) | TLabel·TEdit 됨(TD2DCanvas.MeasureTextLine), 단추·확인란 등은 남음 |
+| SC 컨트롤의 TextBaseline(디자이너 기준선 맞춤) | TLabel·TEdit·TButton·TCheckBox·TRadioButton 됨(SCCenteredTextBaseline, 캡처로 글자 맨 아래 행 일치 확인). 메모·콤보 목록 등은 남음 |
 | 자동 크기 라벨의 높이: 창(메시지 전용)이 생길 때까지 파일 값으로 남음(폭은 곧바로 맞춤) | 남음 — PilotDemo11 고정값은 라벨 제 크기(34×15) |
 | TSCImage(보기 컨트롤) 이름: UI 의 TImage 와 겹치지 않게 | 남음 |
 | 팔레트 더 채우기 | Additional·Win32·Windows 10·Dialogs 페이지와 아이콘 됨(controls 에 13유닛 옮김). 남음: MainMenu·PopupMenu·ActionList(Vcl.* 호환층, 비시각), 데이터 컨트롤(SCDbCtrls·SCDbGrid 는 바인딩 유닛이 어느 패키지에도 없음) |

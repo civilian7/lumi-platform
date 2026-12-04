@@ -87,6 +87,31 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  TCodeInsightServices = class(TInterfacedObject, ICodeInsightServices)
+    function Complete(const APath: WideString; ALine, AColumn, ALimit: Integer): WideString; safecall;
+    function Hover(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    function Definition(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    function References(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    function ParameterHint(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    function Outline(const APath: WideString): WideString; safecall;
+    function Check(const APath: WideString): WideString; safecall;
+  end;
+
+  TKeyboardServices = class(TInterfacedObject, IKeyboardServices)
+    function Bindings: WideString; safecall;
+    function CommandFor(const AKey: WideString): WideString; safecall;
+    procedure Bind(const ACommand, AShortcut: WideString); safecall;
+    function Macros: WideString; safecall;
+    function PlayMacro(const AName: WideString; ACount: Integer): WordBool; safecall;
+    function SaveMacro(const AName: WideString): WordBool; safecall;
+  end;
+
+  TLanguageServices = class(TInterfacedObject, ILanguageServices)
+    procedure RegisterLanguage(const AName, AExtensions, AHighlighter: WideString); safecall;
+    function List: WideString; safecall;
+    function ForFile(const APath: WideString): WideString; safecall;
+  end;
+
   TMenuServices = class(TInterfacedObject, IMenuServices)
     procedure AddItem(const AMenu, ACommand, AAfter: WideString); safecall;
     procedure AddContextItem(const AContext, ACommand: WideString); safecall;
@@ -120,6 +145,12 @@ type
     function List: WideString; safecall;
   end;
 
+  TPluginServices = class(TInterfacedObject, IPluginServices)
+    procedure Load(const APath: WideString); safecall;
+    procedure Unload(const APath: WideString); safecall;
+    function List: WideString; safecall;
+  end;
+
   TProjectServices = class(TInterfacedObject, IProjectServices)
     function Build(const ACommand: WideString; AWait: WordBool): WideString; safecall;
     function Info: WideString; safecall;
@@ -128,6 +159,14 @@ type
     function Option(const AKey: WideString): WideString; safecall;
     procedure SetOption(const AKey, AValue: WideString); safecall;
     function SetConfiguration(const AName: WideString): WideString; safecall;
+  end;
+
+  TRefactorServices = class(TInterfacedObject, IRefactorServices)
+    function Kinds: WideString; safecall;
+    function RenameAt(const APath: WideString; ALine, AColumn: Integer; const ANewName: WideString;
+      APreview: WordBool): WideString; safecall;
+    function Run(const AKind, APath: WideString; ALine, AColumn, AEndLine, AEndColumn: Integer; const AName, AType,
+      AParameters: WideString; APreview: WordBool): WideString; safecall;
   end;
 
   TRunServices = class(TInterfacedObject, IRunServices)
@@ -167,11 +206,16 @@ type
     FDesktops: IDesktopServices;
     FEditor: IEditorServices;
     FVersionControl: IVersionControlServices;
+    FCodeInsight: ICodeInsightServices;
+    FKeyboard: IKeyboardServices;
+    FLanguages: ILanguageServices;
     FMenus: IMenuServices;
     FMessages: IMessageServices;
     FModules: IModuleServices;
     FPanels: IDockServices;
+    FPlugins: IPluginServices;
     FProject: IProjectServices;
+    FRefactorings: IRefactorServices;
     FRun: IRunServices;
     FSearch: ISearchServices;
     FStatus: IStatusServices;
@@ -183,17 +227,23 @@ type
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
+    function InsightProviders: IInsightProviderServices; safecall;
     function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function CodeInsight: ICodeInsightServices; safecall;
+    function Keyboard: IKeyboardServices; safecall;
+    function Languages: ILanguageServices; safecall;
     function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Panels: IDockServices; safecall;
+    function Plugins: IPluginServices; safecall;
     function Project: IProjectServices; safecall;
+    function Refactorings: IRefactorServices; safecall;
     function Run: IRunServices; safecall;
     function Search: ISearchServices; safecall;
     function Status: IStatusServices; safecall;
@@ -877,6 +927,268 @@ begin
   end;
 end;
 
+function TCodeInsightServices.Complete(const APath: WideString; ALine, AColumn, ALimit: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if ALimit <> 0 then
+      Args.I['limit'] := ALimit;
+    Answer := ExecuteCommand('insight.complete', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.Hover(const APath: WideString; ALine, AColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('insight.hover', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+function TCodeInsightServices.Definition(const APath: WideString; ALine, AColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('insight.definition', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.References(const APath: WideString; ALine, AColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('insight.references', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.ParameterHint(const APath: WideString; ALine, AColumn: Integer): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Answer := ExecuteCommand('insight.parameterHint', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.Outline(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('insight.outline', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TCodeInsightServices.Check(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('insight.check', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TKeyboardServices.Bindings: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('keyboard.bindings', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TKeyboardServices.CommandFor(const AKey: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['key'] := string(AKey);
+    Answer := ExecuteCommand('keyboard.commandFor', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TKeyboardServices.Bind(const ACommand, AShortcut: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['command'] := string(ACommand);
+    Args.S['shortcut'] := string(AShortcut);
+    Answer := ExecuteCommand('action.setShortcut', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TKeyboardServices.Macros: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('macros.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TKeyboardServices.PlayMacro(const AName: WideString; ACount: Integer): WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    if ACount <> 0 then
+      Args.I['count'] := ACount;
+    Answer := ExecuteCommand('macros.play', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerObject(Answer);
+  try
+    Result := Read.B['ok'];
+  finally
+    Read.Free;
+  end;
+end;
+
+function TKeyboardServices.SaveMacro(const AName: WideString): WordBool;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Answer := ExecuteCommand('macros.save', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerObject(Answer);
+  try
+    Result := Read.B['ok'];
+  finally
+    Read.Free;
+  end;
+end;
+
+procedure TLanguageServices.RegisterLanguage(const AName, AExtensions, AHighlighter: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['name'] := string(AName);
+    Args.S['extensions'] := string(AExtensions);
+    Args.S['highlighter'] := string(AHighlighter);
+    Answer := ExecuteCommand('language.register', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TLanguageServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('language.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TLanguageServices.ForFile(const APath: WideString): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('language.forFile', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  var Read := AnswerValue(Answer);
+  try
+    Result := WideString(Read.S['v']);
+  finally
+    Read.Free;
+  end;
+end;
+
 procedure TMenuServices.AddItem(const AMenu, ACommand, AAfter: WideString);
 begin
   var Args := TJsonObject.Create;
@@ -1153,6 +1465,42 @@ begin
   Result := WideString(Answer);
 end;
 
+procedure TPluginServices.Load(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('plugin.load', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+procedure TPluginServices.Unload(const APath: WideString);
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['path'] := string(APath);
+    Answer := ExecuteCommand('plugin.unload', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+end;
+
+function TPluginServices.List: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('plugin.list', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
 function TProjectServices.Build(const ACommand: WideString; AWait: WordBool): WideString;
 begin
   var Args := TJsonObject.Create;
@@ -1251,6 +1599,70 @@ begin
   finally
     Read.Free;
   end;
+end;
+
+function TRefactorServices.Kinds: WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Answer := ExecuteCommand('refactor.kinds', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRefactorServices.RenameAt(const APath: WideString; ALine, AColumn: Integer; const ANewName: WideString;
+  APreview: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    Args.S['newName'] := string(ANewName);
+    Args.B['preview'] := APreview;
+    Answer := ExecuteCommand('refactor.renameAt', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
+end;
+
+function TRefactorServices.Run(const AKind, APath: WideString; ALine, AColumn, AEndLine, AEndColumn: Integer;
+  const AName, AType, AParameters: WideString; APreview: WordBool): WideString;
+begin
+  var Args := TJsonObject.Create;
+  var Answer := '';
+  try
+    Args.S['kind'] := string(AKind);
+    if APath <> '' then
+      Args.S['path'] := string(APath);
+    if ALine <> 0 then
+      Args.I['line'] := ALine;
+    if AColumn <> 0 then
+      Args.I['column'] := AColumn;
+    if AEndLine <> 0 then
+      Args.I['endLine'] := AEndLine;
+    if AEndColumn <> 0 then
+      Args.I['endColumn'] := AEndColumn;
+    if AName <> '' then
+      Args.S['name'] := string(AName);
+    if AType <> '' then
+      Args.S['type'] := string(AType);
+    if AParameters <> '' then
+      Args.S['parameters'] := string(AParameters);
+    Args.B['preview'] := APreview;
+    Answer := ExecuteCommand('refactor.run', Args.ToJSON(True));
+  finally
+    Args.Free;
+  end;
+  Result := WideString(Answer);
 end;
 
 function TRunServices.Start: WideString;
@@ -1483,6 +1895,21 @@ begin
   Result := FVersionControl;
 end;
 
+function TIdeServicesRoot.CodeInsight: ICodeInsightServices;
+begin
+  Result := FCodeInsight;
+end;
+
+function TIdeServicesRoot.Keyboard: IKeyboardServices;
+begin
+  Result := FKeyboard;
+end;
+
+function TIdeServicesRoot.Languages: ILanguageServices;
+begin
+  Result := FLanguages;
+end;
+
 function TIdeServicesRoot.Menus: IMenuServices;
 begin
   Result := FMenus;
@@ -1503,9 +1930,19 @@ begin
   Result := FPanels;
 end;
 
+function TIdeServicesRoot.Plugins: IPluginServices;
+begin
+  Result := FPlugins;
+end;
+
 function TIdeServicesRoot.Project: IProjectServices;
 begin
   Result := FProject;
+end;
+
+function TIdeServicesRoot.Refactorings: IRefactorServices;
+begin
+  Result := FRefactorings;
 end;
 
 function TIdeServicesRoot.Run: IRunServices;
@@ -1563,6 +2000,11 @@ begin
   Result := CoreVisualizerServices;
 end;
 
+function TIdeServicesRoot.InsightProviders: IInsightProviderServices;
+begin
+  Result := CoreInsightProviderServices;
+end;
+
 function NewIdeServices: IIdeServices;
 begin
   var Root := TIdeServicesRoot.Create;
@@ -1572,11 +2014,16 @@ begin
   Root.FDesktops := TDesktopServices.Create;
   Root.FEditor := TEditorServices.Create;
   Root.FVersionControl := TVersionControlServices.Create;
+  Root.FCodeInsight := TCodeInsightServices.Create;
+  Root.FKeyboard := TKeyboardServices.Create;
+  Root.FLanguages := TLanguageServices.Create;
   Root.FMenus := TMenuServices.Create;
   Root.FMessages := TMessageServices.Create;
   Root.FModules := TModuleServices.Create;
   Root.FPanels := TDockServices.Create;
+  Root.FPlugins := TPluginServices.Create;
   Root.FProject := TProjectServices.Create;
+  Root.FRefactorings := TRefactorServices.Create;
   Root.FRun := TRunServices.Create;
   Root.FSearch := TSearchServices.Create;
   Root.FStatus := TStatusServices.Create;

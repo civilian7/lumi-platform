@@ -281,6 +281,26 @@ type
     function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
     procedure UnregisterVisualizer(AId: Integer); safecall;
   end;
+
+  { a code insight provider for files of its extensions (a language of one's own, or more for Pascal). Lines and
+    columns count from 1. An answer that takes longer than 200 ms is dropped; one that raises turns the provider
+    off (the event plugin.providerFailed). }
+  ICodeInsightProvider = interface
+    ['{4E8B2C71-93A5-4D16-B0F2-8C7D1E5A3B90}']
+    { completions where the caret is: a JSON array of objects with "text" and "description" ('' none) }
+    function Completions(const APath: WideString; ALine, AColumn: Integer; const ALineText: WideString): WideString; safecall;
+    { the hint over AWord ('' none): shown with the IDE's own }
+    function Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString; safecall;
+    { the file's problems: a JSON array of objects with "line", "column", "severity" (error, warning, hint), "message", "code" }
+    function Diagnostics(const APath, AText: WideString): WideString; safecall;
+  end;
+
+  IInsightProviderServices = interface
+    ['{A6D3F914-2B7E-4C58-9E01-D47B3C8A6F25}']
+    { AExtensions: comma separated ('.xyz,.abc'), any case: the provider's id }
+    function RegisterProvider(const AExtensions: WideString; const AProvider: ICodeInsightProvider): Integer; safecall;
+    procedure UnregisterProvider(AId: Integer); safecall;
+  end;
 """
 
 
@@ -301,7 +321,8 @@ def write_tools_api(services):
             "    { the notifier gets the events AEvents names ('module.*,build.finished'; '' all): its id }",
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
-            '    function Visualizers: IVisualizerServices; safecall;']
+            '    function Visualizers: IVisualizerServices; safecall;',
+            '    function InsightProviders: IInsightProviderServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '  TIdePluginApiVersion = function: Integer; stdcall;',
@@ -336,7 +357,8 @@ def write_services_impl(services):
             '    function Commands: ICommandServices; safecall;',
             '    function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;',
             '    procedure RemoveNotifier(AId: Integer); safecall;',
-            '    function Visualizers: IVisualizerServices; safecall;']
+            '    function Visualizers: IVisualizerServices; safecall;',
+            '    function InsightProviders: IInsightProviderServices; safecall;']
     out += ['    function %s: %s; safecall;' % (block['property'], block['name']) for block, _ in blocks]
     out += ['  end;', '',
             '{ a command\'s JSON answer read as a value (a string unquoted) or one of its properties }',
@@ -384,6 +406,8 @@ def write_services_impl(services):
             'procedure TIdeServicesRoot.RemoveNotifier(AId: Integer);', 'begin', '  RemoveIdeNotifier(AId);', 'end;', '',
             'function TIdeServicesRoot.Visualizers: IVisualizerServices;', 'begin',
             '  Result := CoreVisualizerServices;', 'end;', '',
+            'function TIdeServicesRoot.InsightProviders: IInsightProviderServices;', 'begin',
+            '  Result := CoreInsightProviderServices;', 'end;', '',
             'function NewIdeServices: IIdeServices;', 'begin', '  var Root := TIdeServicesRoot.Create;']
     out += ['  Root.F%s := T%s.Create;' % (block['property'], block['name'][1:]) for block, _ in blocks]
     out += ['  Result := Root;', 'end;', '', 'end.', '']

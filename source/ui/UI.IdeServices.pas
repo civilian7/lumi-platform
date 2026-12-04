@@ -30,15 +30,33 @@ function LoadIdePlugin(const AFileName: string): THandle;
 { Its IdePluginUnregister, its commands and notifiers taken away, the library freed. }
 procedure UnloadIdePlugin(AModule: THandle);
 
+type
+  TLoadedIdePlugin = record
+    FileName: string;
+    Module: THandle;
+  end;
+
+{ The plugins loaded, in the order they came. }
+function LoadedIdePlugins: TArray<TLoadedIdePlugin>;
+
 { for UI.IdeServices.Api: the core services, the language, notifiers as event listeners }
 function CoreCommandServices: ICommandServices;
 function CoreVisualizerServices: IVisualizerServices;
+function CoreInsightProviderServices: IInsightProviderServices;
 function CurrentLanguage: string;
 function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
 procedure RemoveIdeNotifier(AId: Integer);
 
 { the host's: a plugin's visualizer for the type shows the value (False: none has one, or it said '') }
 function PluginVisualizedValue(const ATypeName, AValue: string; out AShown: string): Boolean;
+
+{ the host's: the code insight providers for the file's extension asked - each answer as it came (JSON text);
+  late (over 200 ms) and empty ones left out }
+function PluginCompletions(const APath: string; ALine, AColumn: Integer; const ALineText: string): TArray<string>;
+function PluginHover(const APath: string; ALine, AColumn: Integer; const AWord: string): TArray<string>;
+function PluginDiagnostics(const APath, AText: string): TArray<string>;
+{ a provider for the file's extension is there }
+function HasInsightProvider(const APath: string): Boolean;
 
 implementation
 
@@ -71,9 +89,26 @@ type
     Owner: Pointer;
   end;
 
+  TInsightProviderServices = class(TInterfacedObject, IInsightProviderServices)
+    function RegisterProvider(const AExtensions: WideString; const AProvider: ICodeInsightProvider): Integer; safecall;
+    procedure UnregisterProvider(AId: Integer); safecall;
+  end;
+
+  TInsightProviderEntry = record
+    Id: Integer;
+    Extensions: string;
+    Provider: ICodeInsightProvider;
+    Owner: Pointer;
+  end;
+
+  TInsightAsk = reference to function(const AProvider: ICodeInsightProvider): WideString;
+
 var
   GVisualizers: TArray<TVisualizerEntry>;
   GNextVisualizer: Integer;
+  GInsightProviders: TArray<TInsightProviderEntry>;
+  GNextInsightProvider: Integer;
+  GLoadedPlugins: TArray<TLoadedIdePlugin>;
 
 function CurrentLanguage: string;
 begin
@@ -180,10 +215,112 @@ begin
   Result := False;
 end;
 
+function TInsightProviderServices.RegisterProvider(const AExtensions: WideString;
+  const AProvider: ICodeInsightProvider): Integer;
+begin
+  if AProvider = nil then
+    raise ECommandError.Create('a provider is needed');
+  Inc(GNextInsightProvider);
+  var Entry: TInsightProviderEntry;
+  Entry.Id := GNextInsightProvider;
+  Entry.Extensions := ',' + LowerCase(string(AExtensions).Replace(' ', '')) + ',';
+  Entry.Provider := AProvider;
+  Entry.Owner := GLoadingOwner;
+  GInsightProviders := GInsightProviders + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TInsightProviderServices.UnregisterProvider(AId: Integer);
+begin
+  for var Index := High(GInsightProviders) downto 0 do
+    if GInsightProviders[Index].Id = AId then
+      Delete(GInsightProviders, Index, 1);
+end;
+
+function HasInsightProvider(const APath: string): Boolean;
+begin
+  var Wanted := ',' + LowerCase(ExtractFileExt(APath)) + ',';
+  Result := False;
+  for var Entry in GInsightProviders do
+    if Pos(Wanted, Entry.Extensions) > 0 then
+      Exit(True);
+end;
+
+{ each provider for the file asked in turn: a failing one is taken away (and said so), a late answer dropped }
+function AskInsightProviders(const APath: string; const AAsk: TInsightAsk): TArray<string>;
+const
+  InsightTimeLimit = 200;
+begin
+  Result := nil;
+  var Wanted := ',' + LowerCase(ExtractFileExt(APath)) + ',';
+  if Wanted = ',,' then
+    Exit;
+  for var Entry in Copy(GInsightProviders) do
+  begin
+    if Pos(Wanted, Entry.Extensions) = 0 then
+      Continue;
+    var Started := GetTickCount64;
+    try
+      var Answer := Trim(string(AAsk(Entry.Provider)));
+      if (GetTickCount64 - Started <= InsightTimeLimit) and (Answer <> '') and (Answer <> '[]') then
+        Result := Result + [Answer];
+    except
+      on E: Exception do
+      begin
+        CoreInsightProviderServices.UnregisterProvider(Entry.Id);
+        var Data := JsonObjectOf(['extensions', Entry.Extensions.Trim([',']), 'message', E.Message]);
+        try
+          PublishEvent('plugin.providerFailed', Data.ToJSON(True));
+        finally
+          Data.Free;
+        end;
+      end;
+    end;
+  end;
+end;
+
+function PluginCompletions(const APath: string; ALine, AColumn: Integer; const ALineText: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var LineText := WideString(ALineText);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Completions(Path, ALine, AColumn, LineText);
+    end);
+end;
+
+function PluginHover(const APath: string; ALine, AColumn: Integer; const AWord: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var Word := WideString(AWord);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Hover(Path, ALine, AColumn, Word);
+    end);
+end;
+
+function PluginDiagnostics(const APath, AText: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var Text := WideString(AText);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Diagnostics(Path, Text);
+    end);
+end;
+
 var
   GServices: IIdeServices;
   GCommands: ICommandServices;
   GVisualizerServices: IVisualizerServices;
+  GInsightProviderServices: IInsightProviderServices;
+
+function CoreInsightProviderServices: IInsightProviderServices;
+begin
+  if GInsightProviderServices = nil then
+    GInsightProviderServices := TInsightProviderServices.Create;
+  Result := GInsightProviderServices;
+end;
 
 function CoreVisualizerServices: IVisualizerServices;
 begin
@@ -255,6 +392,15 @@ begin
   finally
     GLoadingOwner := nil;
   end;
+  var Loaded: TLoadedIdePlugin;
+  Loaded.FileName := ExpandFileName(AFileName);
+  Loaded.Module := Result;
+  GLoadedPlugins := GLoadedPlugins + [Loaded];
+end;
+
+function LoadedIdePlugins: TArray<TLoadedIdePlugin>;
+begin
+  Result := Copy(GLoadedPlugins);
 end;
 
 procedure UnloadIdePlugin(AModule: THandle);
@@ -268,6 +414,12 @@ begin
   for var Index := High(GVisualizers) downto 0 do
     if GVisualizers[Index].Owner = Pointer(AModule) then
       Delete(GVisualizers, Index, 1);
+  for var Index := High(GInsightProviders) downto 0 do
+    if GInsightProviders[Index].Owner = Pointer(AModule) then
+      Delete(GInsightProviders, Index, 1);
+  for var Index := High(GLoadedPlugins) downto 0 do
+    if GLoadedPlugins[Index].Module = AModule then
+      Delete(GLoadedPlugins, Index, 1);
   FreeLibrary(AModule);
 end;
 
@@ -276,5 +428,8 @@ finalization
   GCommands := nil;
   GVisualizerServices := nil;
   GVisualizers := nil;
+  GInsightProviderServices := nil;
+  GInsightProviders := nil;
+  GLoadedPlugins := nil;
 
 end.

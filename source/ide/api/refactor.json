@@ -75,6 +75,165 @@
     },
     "refactor.syncEdit": {
       "description": "Sync Edit"
+    },
+    "refactor.kinds": {
+      "description": "The refactorings refactor.run knows",
+      "result": {
+        "type": "object",
+        "properties": {
+          "kinds": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "refactor.renameAt": {
+      "description": "Rename the name at a place, across the project (or only see where)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          },
+          "newName": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "true: only the places, nothing changed"
+          }
+        },
+        "required": [
+          "newName"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "oldName": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "changed": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "refactor.run": {
+      "description": "Run a refactoring at a place or on a range (or only see what it changes)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "one of refactor.kinds"
+          },
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          },
+          "endLine": {
+            "type": "integer",
+            "description": "with endColumn: the range's end (a selection)"
+          },
+          "endColumn": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "the new name (extract, introduce, declare)"
+          },
+          "type": {
+            "type": "string",
+            "description": "the type (declare): Integer by default"
+          },
+          "parameters": {
+            "type": "string",
+            "description": "changeParams: the new parameter list"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "true: the changes shown, the file left as it was"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "array"
+          },
+          "text": {
+            "type": "string",
+            "description": "preview: the file as it would be"
+          }
+        }
+      }
     }
+  },
+  "interface": {
+    "name": "IRefactorServices",
+    "property": "Refactorings",
+    "guid": "{3DBB460B-830F-4AEE-9F51-134453B5BF86}",
+    "methods": [
+      [
+        "Kinds",
+        "refactor.kinds"
+      ],
+      [
+        "RenameAt",
+        "refactor.renameAt"
+      ],
+      [
+        "Run",
+        "refactor.run"
+      ]
+    ]
   }
 }

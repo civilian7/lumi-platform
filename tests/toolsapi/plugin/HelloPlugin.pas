@@ -45,6 +45,18 @@ type
   end;
 
   { the debugger shows a TPoint as (x, y) }
+  { code insight for .hello files: one completion, a hint, a problem on each line with "bad" }
+  THelloInsight = class(TInterfacedObject, ICodeInsightProvider)
+    function Completions(const APath: WideString; ALine, AColumn: Integer; const ALineText: WideString): WideString; safecall;
+    function Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString; safecall;
+    function Diagnostics(const APath, AText: WideString): WideString; safecall;
+  end;
+
+  { for .boom files: it fails (the IDE turns it off) }
+  TBoomInsight = class(THelloInsight, ICodeInsightProvider)
+    function Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString; safecall;
+  end;
+
   TPointVisualizer = class(TInterfacedObject, IDebugVisualizer)
     function Display(const ATypeName, AValue: WideString): WideString; safecall;
   end;
@@ -91,6 +103,33 @@ begin
   Heard := Heard + AName + ' ';
 end;
 
+function THelloInsight.Completions(const APath: WideString; ALine, AColumn: Integer;
+  const ALineText: WideString): WideString;
+begin
+  Result := '[{"text":"hello","description":"greeting"},{"text":"help","description":"line ' + IntToStr(ALine) + '"}]';
+end;
+
+function THelloInsight.Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString;
+begin
+  Result := 'hello: ' + AWord;
+end;
+
+function THelloInsight.Diagnostics(const APath, AText: WideString): WideString;
+begin
+  Result := '';
+  var Lines := string(AText).Replace(#13, '').Split([#10]);
+  for var Index := 0 to High(Lines) do
+    if Pos('bad', Lines[Index]) > 0 then
+      Result := Result + (if Result <> '' then ',' else '') + '{"line":' + IntToStr(Index + 1) + ',"column":' +
+        IntToStr(Pos('bad', Lines[Index])) + ',"severity":"warning","message":"bad word","code":"HELLO1"}';
+  Result := '[' + Result + ']';
+end;
+
+function TBoomInsight.Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString;
+begin
+  raise Exception.Create('boom');
+end;
+
 function TPointVisualizer.Display(const ATypeName, AValue: WideString): WideString;
 begin
   Result := 'point ' + AValue;
@@ -114,6 +153,8 @@ begin
   Services.Menus.AddContextItem('editor', 'hello.upper');
   Services.AddNotifier(TModuleNotifier.Create, 'module.*');
   Services.Visualizers.RegisterVisualizer('TPoint, TSmallPoint', TPointVisualizer.Create);
+  Services.InsightProviders.RegisterProvider('.hello', THelloInsight.Create);
+  Services.InsightProviders.RegisterProvider('.boom', TBoomInsight.Create);
   Services.Messages.Add('hello plugin: loaded (API ' + IntToStr(Services.Version) + ')', '', 0, 0, '', '');
 end;
 

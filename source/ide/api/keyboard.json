@@ -1,0 +1,81 @@
+{
+  "service": "keyboard",
+  "methods": {
+    "keyboard.bindings": {
+      "description": "The keys and the commands they run",
+      "result": {
+        "type": "object",
+        "properties": {
+          "bindings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "command": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "keyboard.commandFor": {
+      "description": "The command a key runs (empty: none)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Ctrl+Shift+S"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "interface": {
+    "name": "IKeyboardServices",
+    "property": "Keyboard",
+    "guid": "{B26F7DCC-9968-41A4-B363-D4040F0C47EB}",
+    "methods": [
+      [
+        "Bindings",
+        "keyboard.bindings"
+      ],
+      [
+        "CommandFor",
+        "keyboard.commandFor"
+      ],
+      [
+        "Bind",
+        "action.setShortcut"
+      ],
+      [
+        "Macros",
+        "macros.list"
+      ],
+      [
+        "PlayMacro",
+        "macros.play",
+        "ok"
+      ],
+      [
+        "SaveMacro",
+        "macros.save",
+        "ok"
+      ]
+    ]
+  }
+}

@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..480] of TApiMethod = (
+  Methods: array[0..498] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -278,7 +278,32 @@ const
     (Id: 'ide.openFolder'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'ide.optionsPage'; Schema: '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}'),
     (Id: 'ide.state'; Schema: ''),
+    (Id: 'insight.check'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
+    (Id: 'insight.complete'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"},"limit":{"type":"integer","description":"200 by default"}}}'),
+    (Id: 'insight.definition'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"}}}'),
+    (Id: 'insight.hover'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"}}}'),
+    (Id: 'insight.outline'; Schema: '{"type":"object","properties":{"path":{"type":"string"}}}'),
+    (Id: 'insight.parameterHint'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"}}}'),
+    (Id: 'insight.references'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"}}}'),
     (Id: 'inspector.valueRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'keyboard.bindings'; Schema: ''),
+    (Id: 'keyboard.commandFor'; Schema: '{"type":"object","properties":{"key":{"type":"string","description":"Ctrl+Shift+S"}},"required":["ke' +
+      'y"]}'),
+    (Id: 'language.forFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
+    (Id: 'language.list'; Schema: ''),
+    (Id: 'language.register'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"extensions":{"type":"string","description":' +
+      '".xyz,.abc"},"highlighter":{"type":"string","description":"the highlighter file"}},"required":["name' +
+      '","extensions","highlighter"]}'),
     (Id: 'macros.delete'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
     (Id: 'macros.export'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"path":{"type":"string"}},"required":["name"' +
       ',"path"]}'),
@@ -328,6 +353,9 @@ const
     (Id: 'panel.setItems'; Schema: '{"type":"object","properties":{"id":{"type":"string"},"items":{"type":"array","items":{"type":"strin' +
       'g"}}},"required":["id","items"]}'),
     (Id: 'panel.show'; Schema: '{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}'),
+    (Id: 'plugin.list'; Schema: ''),
+    (Id: 'plugin.load'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
+    (Id: 'plugin.unload'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'project.add'; Schema: ''),
     (Id: 'project.addFile'; Schema: '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}'),
     (Id: 'project.addNewProject'; Schema: ''),
@@ -381,12 +409,25 @@ const
     (Id: 'refactor.inlineVariable'; Schema: ''),
     (Id: 'refactor.introduceField'; Schema: ''),
     (Id: 'refactor.introduceVariable'; Schema: ''),
+    (Id: 'refactor.kinds'; Schema: ''),
     (Id: 'refactor.move'; Schema: ''),
     (Id: 'refactor.pullMembersUp'; Schema: ''),
     (Id: 'refactor.pushMembersDown'; Schema: ''),
     (Id: 'refactor.removeWith'; Schema: ''),
     (Id: 'refactor.rename'; Schema: ''),
+    (Id: 'refactor.renameAt'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
+      'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
+      'ption":"from 1"},"newName":{"type":"string"},"preview":{"type":"boolean","description":"true: only t' +
+      'he places, nothing changed"}},"required":["newName"]}'),
     (Id: 'refactor.renameUnit'; Schema: ''),
+    (Id: 'refactor.run'; Schema: '{"type":"object","properties":{"kind":{"type":"string","description":"one of refactor.kinds"},"path"' +
+      ':{"type":"string","description":"none: the editor in front"},"line":{"type":"integer","description":' +
+      '"from 1; none: the caret''s"},"column":{"type":"integer","description":"from 1"},"endLine":{"type":"i' +
+      'nteger","description":"with endColumn: the range''s end (a selection)"},"endColumn":{"type":"integer"' +
+      '},"name":{"type":"string","description":"the new name (extract, introduce, declare)"},"type":{"type"' +
+      ':"string","description":"the type (declare): Integer by default"},"parameters":{"type":"string","des' +
+      'cription":"changeParams: the new parameter list"},"preview":{"type":"boolean","description":"true: t' +
+      'he changes shown, the file left as it was"}},"required":["kind"]}'),
     (Id: 'refactor.safeDelete'; Schema: ''),
     (Id: 'refactor.syncEdit'; Schema: ''),
     (Id: 'run.addBreakpoint.address'; Schema: ''),
@@ -573,7 +614,7 @@ const
     (Id: 'window.previousTab'; Schema: '')
   );
 
-  Events: array[0..32] of string = (
+  Events: array[0..35] of string = (
     'build.finished',
     'build.progress',
     'build.starting',
@@ -597,6 +638,9 @@ const
     'module.opened',
     'module.saved',
     'panel.itemActivated',
+    'plugin.loaded',
+    'plugin.providerFailed',
+    'plugin.unloaded',
     'project.fileAdded',
     'project.opened',
     'project.optionsChanged',

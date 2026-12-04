@@ -1,0 +1,336 @@
+{
+  "service": "insight",
+  "methods": {
+    "insight.complete": {
+      "description": "Completions at a place (the caret moves there)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "200 by default"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "typed": {
+            "type": "string",
+            "description": "the name typed before the place: they start with it"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "insight.hover": {
+      "description": "The hint at a place: the declaration, the providers' hints",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          }
+        }
+      },
+      "result": {
+        "type": "string"
+      }
+    },
+    "insight.definition": {
+      "description": "The declaration of the name at a place",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "column": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "insight.references": {
+      "description": "The places of the name at a place, across the project",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "insight.parameterHint": {
+      "description": "The parameter hint at a place (the caret moves there)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "none: the editor in front"
+          },
+          "line": {
+            "type": "integer",
+            "description": "from 1; none: the caret's"
+          },
+          "column": {
+            "type": "integer",
+            "description": "from 1"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "insight.outline": {
+      "description": "A file's outline: types, routines, their members",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "endLine": {
+                  "type": "integer"
+                },
+                "children": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "insight.check": {
+      "description": "A file's problems, checked now (syntax, inspections, the providers')",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "plugin.providerFailed": {
+      "data": [
+        "extensions",
+        "message"
+      ]
+    }
+  },
+  "interface": {
+    "name": "ICodeInsightServices",
+    "property": "CodeInsight",
+    "guid": "{AA095868-E923-44F2-9C09-2838C0091FFB}",
+    "methods": [
+      [
+        "Complete",
+        "insight.complete"
+      ],
+      [
+        "Hover",
+        "insight.hover"
+      ],
+      [
+        "Definition",
+        "insight.definition"
+      ],
+      [
+        "References",
+        "insight.references"
+      ],
+      [
+        "ParameterHint",
+        "insight.parameterHint"
+      ],
+      [
+        "Outline",
+        "insight.outline"
+      ],
+      [
+        "Check",
+        "insight.check"
+      ]
+    ]
+  }
+}

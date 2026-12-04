@@ -1,0 +1,93 @@
+{
+  "service": "language",
+  "methods": {
+    "language.register": {
+      "description": "Register a language: its highlighter (a JSON definition as Highlighters\\\\*.json) for extensions",
+      "args": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "extensions": {
+            "type": "string",
+            "description": ".xyz,.abc"
+          },
+          "highlighter": {
+            "type": "string",
+            "description": "the highlighter file"
+          }
+        },
+        "required": [
+          "name",
+          "extensions",
+          "highlighter"
+        ]
+      }
+    },
+    "language.list": {
+      "description": "Languages: registered ones, then the IDE's",
+      "result": {
+        "type": "object",
+        "properties": {
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "extensions": {
+                  "type": "string"
+                },
+                "highlighter": {
+                  "type": "string"
+                },
+                "registered": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "language.forFile": {
+      "description": "A file's language (its highlighter's name; empty: plain text)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "interface": {
+    "name": "ILanguageServices",
+    "property": "Languages",
+    "guid": "{9D66ADF2-DFDC-4B26-8C36-44DD1A35E783}",
+    "methods": [
+      [
+        "RegisterLanguage",
+        "language.register"
+      ],
+      [
+        "List",
+        "language.list"
+      ],
+      [
+        "ForFile",
+        "language.forFile"
+      ]
+    ]
+  }
+}

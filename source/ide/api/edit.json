@@ -153,7 +153,15 @@
       }
     },
     "macros.list": {
-      "description": "Macros"
+      "description": "Macros",
+      "result": {
+        "type": "object",
+        "properties": {
+          "macros": {
+            "type": "array"
+          }
+        }
+      }
     },
     "macros.move": {
       "description": "Move a macro up or down",
@@ -188,6 +196,14 @@
         "required": [
           "name"
         ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "macros.rename": {
@@ -220,6 +236,14 @@
         "required": [
           "name"
         ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }

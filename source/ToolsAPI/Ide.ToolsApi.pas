@@ -59,6 +59,26 @@ type
     procedure UnregisterVisualizer(AId: Integer); safecall;
   end;
 
+  { a code insight provider for files of its extensions (a language of one's own, or more for Pascal). Lines and
+    columns count from 1. An answer that takes longer than 200 ms is dropped; one that raises turns the provider
+    off (the event plugin.providerFailed). }
+  ICodeInsightProvider = interface
+    ['{4E8B2C71-93A5-4D16-B0F2-8C7D1E5A3B90}']
+    { completions where the caret is: a JSON array of objects with "text" and "description" ('' none) }
+    function Completions(const APath: WideString; ALine, AColumn: Integer; const ALineText: WideString): WideString; safecall;
+    { the hint over AWord ('' none): shown with the IDE's own }
+    function Hover(const APath: WideString; ALine, AColumn: Integer; const AWord: WideString): WideString; safecall;
+    { the file's problems: a JSON array of objects with "line", "column", "severity" (error, warning, hint), "message", "code" }
+    function Diagnostics(const APath, AText: WideString): WideString; safecall;
+  end;
+
+  IInsightProviderServices = interface
+    ['{A6D3F914-2B7E-4C58-9E01-D47B3C8A6F25}']
+    { AExtensions: comma separated ('.xyz,.abc'), any case: the provider's id }
+    function RegisterProvider(const AExtensions: WideString; const AProvider: ICodeInsightProvider): Integer; safecall;
+    procedure UnregisterProvider(AId: Integer); safecall;
+  end;
+
   IActionServices = interface
     ['{024EA484-3A3A-4801-BCEA-9901E197054A}']
     { action.state: A command's title, key, icon and whether it can run }
@@ -175,6 +195,50 @@ type
     procedure Commit(const AMessage: WideString); safecall;
   end;
 
+  ICodeInsightServices = interface
+    ['{AA095868-E923-44F2-9C09-2838C0091FFB}']
+    { insight.complete: Completions at a place (the caret moves there) }
+    function Complete(const APath: WideString; ALine, AColumn, ALimit: Integer): WideString; safecall;
+    { insight.hover: The hint at a place: the declaration, the providers' hints }
+    function Hover(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    { insight.definition: The declaration of the name at a place }
+    function Definition(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    { insight.references: The places of the name at a place, across the project }
+    function References(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    { insight.parameterHint: The parameter hint at a place (the caret moves there) }
+    function ParameterHint(const APath: WideString; ALine, AColumn: Integer): WideString; safecall;
+    { insight.outline: A file's outline: types, routines, their members }
+    function Outline(const APath: WideString): WideString; safecall;
+    { insight.check: A file's problems, checked now (syntax, inspections, the providers') }
+    function Check(const APath: WideString): WideString; safecall;
+  end;
+
+  IKeyboardServices = interface
+    ['{B26F7DCC-9968-41A4-B363-D4040F0C47EB}']
+    { keyboard.bindings: The keys and the commands they run }
+    function Bindings: WideString; safecall;
+    { keyboard.commandFor: The command a key runs (empty: none) }
+    function CommandFor(const AKey: WideString): WideString; safecall;
+    { action.setShortcut: Set a command's key (a command that had it loses it; for this session) }
+    procedure Bind(const ACommand, AShortcut: WideString); safecall;
+    { macros.list: Macros }
+    function Macros: WideString; safecall;
+    { macros.play: Play a macro }
+    function PlayMacro(const AName: WideString; ACount: Integer): WordBool; safecall;
+    { macros.save: Save the recorded macro }
+    function SaveMacro(const AName: WideString): WordBool; safecall;
+  end;
+
+  ILanguageServices = interface
+    ['{9D66ADF2-DFDC-4B26-8C36-44DD1A35E783}']
+    { language.register: Register a language: its highlighter (a JSON definition as Highlighters\\*.json) for extensions }
+    procedure RegisterLanguage(const AName, AExtensions, AHighlighter: WideString); safecall;
+    { language.list: Languages: registered ones, then the IDE's }
+    function List: WideString; safecall;
+    { language.forFile: A file's language (its highlighter's name; empty: plain text) }
+    function ForFile(const APath: WideString): WideString; safecall;
+  end;
+
   IMenuServices = interface
     ['{C395CE96-0011-4549-A181-EFC42D753B99}']
     { menu.addItem: Add a command to a main menu }
@@ -232,6 +296,16 @@ type
     function List: WideString; safecall;
   end;
 
+  IPluginServices = interface
+    ['{6F8BA2B0-5180-49AD-9097-EB90EF304579}']
+    { plugin.load: Load a plugin (a library exporting IdePluginRegister and IdePluginApiVersion) }
+    procedure Load(const APath: WideString); safecall;
+    { plugin.unload: Unload a plugin: its commands, menu items, notifiers and providers go }
+    procedure Unload(const APath: WideString); safecall;
+    { plugin.list: The plugins loaded }
+    function List: WideString; safecall;
+  end;
+
   IProjectServices = interface
     ['{F364C993-FD64-40A8-A98D-50FE8F5F256A}']
     { ide.build: Build and report }
@@ -248,6 +322,18 @@ type
     procedure SetOption(const AKey, AValue: WideString); safecall;
     { project.setConfiguration: Set the build configuration }
     function SetConfiguration(const AName: WideString): WideString; safecall;
+  end;
+
+  IRefactorServices = interface
+    ['{3DBB460B-830F-4AEE-9F51-134453B5BF86}']
+    { refactor.kinds: The refactorings refactor.run knows }
+    function Kinds: WideString; safecall;
+    { refactor.renameAt: Rename the name at a place, across the project (or only see where) }
+    function RenameAt(const APath: WideString; ALine, AColumn: Integer; const ANewName: WideString;
+      APreview: WordBool): WideString; safecall;
+    { refactor.run: Run a refactoring at a place or on a range (or only see what it changes) }
+    function Run(const AKind, APath: WideString; ALine, AColumn, AEndLine, AEndColumn: Integer; const AName, AType,
+      AParameters: WideString; APreview: WordBool): WideString; safecall;
   end;
 
   IRunServices = interface
@@ -310,17 +396,23 @@ type
     function AddNotifier(const ANotifier: IIdeNotifier; const AEvents: WideString): Integer; safecall;
     procedure RemoveNotifier(AId: Integer); safecall;
     function Visualizers: IVisualizerServices; safecall;
+    function InsightProviders: IInsightProviderServices; safecall;
     function Actions: IActionServices; safecall;
     function Debugger: IDebuggerServices; safecall;
     function FormEditor: IFormEditorServices; safecall;
     function Desktops: IDesktopServices; safecall;
     function Editor: IEditorServices; safecall;
     function VersionControl: IVersionControlServices; safecall;
+    function CodeInsight: ICodeInsightServices; safecall;
+    function Keyboard: IKeyboardServices; safecall;
+    function Languages: ILanguageServices; safecall;
     function Menus: IMenuServices; safecall;
     function Messages: IMessageServices; safecall;
     function Modules: IModuleServices; safecall;
     function Panels: IDockServices; safecall;
+    function Plugins: IPluginServices; safecall;
     function Project: IProjectServices; safecall;
+    function Refactorings: IRefactorServices; safecall;
     function Run: IRunServices; safecall;
     function Search: ISearchServices; safecall;
     function Status: IStatusServices; safecall;

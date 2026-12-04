@@ -1,0 +1,86 @@
+{
+  "service": "plugin",
+  "methods": {
+    "plugin.load": {
+      "description": "Load a plugin (a library exporting IdePluginRegister and IdePluginApiVersion)",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "plugin.unload": {
+      "description": "Unload a plugin: its commands, menu items, notifiers and providers go",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "plugin.list": {
+      "description": "The plugins loaded",
+      "result": {
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "plugin.loaded": {
+      "data": [
+        "path"
+      ]
+    },
+    "plugin.unloaded": {
+      "data": [
+        "path"
+      ]
+    }
+  },
+  "interface": {
+    "name": "IPluginServices",
+    "property": "Plugins",
+    "guid": "{6F8BA2B0-5180-49AD-9097-EB90EF304579}",
+    "methods": [
+      [
+        "Load",
+        "plugin.load"
+      ],
+      [
+        "Unload",
+        "plugin.unload"
+      ],
+      [
+        "List",
+        "plugin.list"
+      ]
+    ]
+  }
+}

@@ -74,6 +74,16 @@ var
   /// </remarks>
   SCHighlighterDir: string = '';
 
+type
+  /// <summary>언어 id 의 강조 정의 파일을 앱이 따로 알려 주는 함수(빈 문자열: 모름).</summary>
+  TSCHighlighterLookup = reference to function(const ALangId: string): string;
+
+var
+  /// <summary>
+  ///   폴더를 보기 전에 묻는 곳 — 앱이 등록한 언어(플러그인의 강조 정의)가 여기서 나온다.
+  /// </summary>
+  SCHighlighterLookup: TSCHighlighterLookup;
+
 /// <summary>언어 id 에 해당하는 강조 정의 파일을 찾는다.</summary>
 /// <param name="ALangId">언어 id — <c>Highlighters</c> 폴더의 파일 이름(확장자 제외).</param>
 /// <returns>찾은 파일의 전체 경로. 없으면 빈 문자열.</returns>
@@ -2054,6 +2064,15 @@ begin
   if ALangId = '' then
   begin
     Exit('');
+  end;
+
+  if Assigned(SCHighlighterLookup) then
+  begin
+    Result := SCHighlighterLookup(ALangId);
+    if (Result <> '') and TFile.Exists(Result) then
+    begin
+      Exit;
+    end;
   end;
 
   var LExeDir := ExtractFilePath(ParamStr(0));

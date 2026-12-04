@@ -134,11 +134,11 @@ Arguments: `name: type`, `?` when optional.
 | `macros.delete` | Delete a macro | name: string |  |
 | `macros.export` | Export a macro file | name: string, path: string |  |
 | `macros.import` | Import a macro file | path: string |  |
-| `macros.list` | Macros |  |  |
+| `macros.list` | Macros |  | macros: array? |
 | `macros.move` | Move a macro up or down | name: string, by: integer |  |
-| `macros.play` | Play a macro | name: string, count: integer? |  |
+| `macros.play` | Play a macro | name: string, count: integer? | ok: boolean? |
 | `macros.rename` | Rename a macro | name: string, newName: string |  |
-| `macros.save` | Save the recorded macro | name: string |  |
+| `macros.save` | Save the recorded macro | name: string | ok: boolean? |
 
 ## editor
 
@@ -309,6 +309,37 @@ Arguments: `name: type`, `?` when optional.
 | `job.progress` | job, done, total, text |
 | `job.started` | job, kind, title |
 
+## insight
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `insight.check` | A file's problems, checked now (syntax, inspections, the providers') | path: string? | path: string?, problems: array? |
+| `insight.complete` | Completions at a place (the caret moves there) | path: string?, line: integer?, column: integer?, limit: integer? | typed: string?, items: array? |
+| `insight.definition` | The declaration of the name at a place | path: string?, line: integer?, column: integer? | found: boolean?, file: string?, line: integer?, column: integer?, name: string?, detail: string? |
+| `insight.hover` | The hint at a place: the declaration, the providers' hints | path: string?, line: integer?, column: integer? |  |
+| `insight.outline` | A file's outline: types, routines, their members | path: string? | unit: string?, nodes: array? |
+| `insight.parameterHint` | The parameter hint at a place (the caret moves there) | path: string?, line: integer?, column: integer? | found: boolean?, signature: string?, parameter: string?, index: integer? |
+| `insight.references` | The places of the name at a place, across the project | path: string?, line: integer?, column: integer? | name: string?, places: array? |
+
+| Event | Data |
+|---|---|
+| `plugin.providerFailed` | extensions, message |
+
+## keyboard
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `keyboard.bindings` | The keys and the commands they run |  | bindings: array? |
+| `keyboard.commandFor` | The command a key runs (empty: none) | key: string |  |
+
+## language
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `language.forFile` | A file's language (its highlighter's name; empty: plain text) | path: string |  |
+| `language.list` | Languages: registered ones, then the IDE's |  | languages: array? |
+| `language.register` | Register a language: its highlighter (a JSON definition as Highlighters\\*.json) for extensions | name: string, extensions: string, highlighter: string |  |
+
 ## menu
 
 | Method | Description | Arguments | Result |
@@ -364,6 +395,19 @@ Arguments: `name: type`, `?` when optional.
 | Event | Data |
 |---|---|
 | `panel.itemActivated` | panel, index, text |
+
+## plugin
+
+| Method | Description | Arguments | Result |
+|---|---|---|---|
+| `plugin.list` | The plugins loaded |  | plugins: array? |
+| `plugin.load` | Load a plugin (a library exporting IdePluginRegister and IdePluginApiVersion) | path: string |  |
+| `plugin.unload` | Unload a plugin: its commands, menu items, notifiers and providers go | path: string |  |
+
+| Event | Data |
+|---|---|
+| `plugin.loaded` | path |
+| `plugin.unloaded` | path |
 
 ## project
 
@@ -437,12 +481,15 @@ Arguments: `name: type`, `?` when optional.
 | `refactor.inlineVariable` | Inline Variable |  |  |
 | `refactor.introduceField` | Introduce Field |  |  |
 | `refactor.introduceVariable` | Introduce Variable |  |  |
+| `refactor.kinds` | The refactorings refactor.run knows |  | kinds: array? |
 | `refactor.move` | Move |  |  |
 | `refactor.pullMembersUp` | Pull Members Up |  |  |
 | `refactor.pushMembersDown` | Push Members Down |  |  |
 | `refactor.removeWith` | Remove With |  |  |
 | `refactor.rename` | Rename |  |  |
+| `refactor.renameAt` | Rename the name at a place, across the project (or only see where) | path: string?, line: integer?, column: integer?, newName: string, preview: boolean? | oldName: string?, places: array?, changed: integer? |
 | `refactor.renameUnit` | Rename Unit |  |  |
+| `refactor.run` | Run a refactoring at a place or on a range (or only see what it changes) | kind: string, path: string?, line: integer?, column: integer?, endLine: integer?, endColumn: integer?, name: string?, type: string?, parameters: string?, preview: boolean? | done: boolean?, applied: boolean?, changes: array?, text: string? |
 | `refactor.safeDelete` | Safe Delete |  |  |
 | `refactor.syncEdit` | Sync Edit |  |  |
 

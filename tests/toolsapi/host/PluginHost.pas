@@ -101,12 +101,27 @@ begin
   var Visualized := PluginVisualizedValue('tpoint', '(X:1; Y:2)', Shown);
   Check(Visualized and (Shown = 'point (X:1; Y:2)') and not PluginVisualizedValue('TRect', '()', Other),
     'visualizer: its types shown its way, the others not', Shown);
+  var Completed := string.Join(' ', PluginCompletions('a.HELLO', 3, 1, 'he'));
+  var Hovered := string.Join(' ', PluginHover('a.hello', 1, 1, 'word'));
+  var Problems := string.Join(' ', PluginDiagnostics('a.hello', 'good' + #10 + 'so bad'));
+  Check((Completed = '[{"text":"hello","description":"greeting"},{"text":"help","description":"line 3"}]') and
+    (Hovered = 'hello: word') and (Pos('"line":2,"column":4', Problems) > 0) and
+    (Length(PluginHover('a.pas', 1, 1, 'x')) = 0), 'insight provider: its files'' completions, hint, problems', Completed);
+  var Failures := '';
+  var FailureListener := AddEventListener('plugin.providerFailed',
+    procedure(const AName, ADataJson: string) begin Failures := Failures + ADataJson; end, nil);
+  var BoomFirst := Length(PluginHover('b.boom', 1, 1, 'x'));
+  var BoomGone := not HasInsightProvider('b.boom');
+  RemoveEventListener(FailureListener);
+  Check((BoomFirst = 0) and BoomGone and (Pos('boom', Failures) > 0), 'insight provider: one that fails is turned off',
+    Failures);
   Check(Pos('"id":"hello.greet"', CommandsJson) > 0, 'list: the plugin''s commands are the IDE''s', '');
   UnloadIdePlugin(Module);
   { its notifier gone with it: an event now reaches no freed code }
   PublishEvent('module.saved', '{}');
   var AfterUnload: string;
-  Check(not PluginVisualizedValue('TPoint', '()', AfterUnload), 'unload: its visualizer goes', AfterUnload);
+  Check(not PluginVisualizedValue('TPoint', '()', AfterUnload) and not HasInsightProvider('a.hello'),
+    'unload: its visualizer and providers go', AfterUnload);
   Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.upper') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),
     'unload: its commands go, the IDE''s stay', '');
   ExitCode := if Failed > 0 then 1 else 0;

@@ -19,7 +19,7 @@ uses
   SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
-  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi;
+  IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -180,6 +180,8 @@ type
     DebugApi: TIdeDebugApi;
     AreaApi: TIdeAreaApi;
     UiApi: TIdeUiApi;
+    InsightApi: TIdeInsightApi;
+    ExtensionApi: TIdeExtensionApi;
     { the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates }
     FormDesigner: TIdeFormDesigner;
     { running the program: started, watched, reset, its parameters, the leak report, and profiling it }
@@ -928,6 +930,18 @@ function WatchLineValue(const ALine: string): string;
 function WithoutEmptyHandlers(const AText, AFormClass: string; const AHandlers: TArray<string>;
   out ARemoved: TArray<string>): string;
 function EncodingName(AEncoding: TEncoding): string;
+
+const
+  { the editor's highlighters by extension (a name in Highlighters, without .json) }
+  HighlighterKinds: array[0..24] of array[0..1] of string = (
+    ('.pas', 'Object Pascal'), ('.dpr', 'Object Pascal'), ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
+    ('.lpr', 'Object Pascal'), ('.pp', 'Object Pascal'), ('.dfm', 'Delphi Form Module'), ('.css', 'CSS'),
+    ('.json', 'JSON'), ('.md', 'Markdown'), ('.diff', 'Diff'), ('.patch', 'Diff'), ('.xml', 'XML'),
+    ('.dproj', 'XML'), ('.html', 'HTML with Scripts'), ('.htm', 'HTML with Scripts'), ('.ini', 'INI'),
+    ('.bat', 'Batch'), ('.cmd', 'Batch'), ('.ps1', 'PowerShell'), ('.py', 'Python'), ('.js', 'JavaScript'),
+    ('.sql', 'SQL - Standard'), ('.yaml', 'YAML'),
+    ('.form', 'Lumi Form'));
+
 function HighlighterFor(const AFileName: string): string;
 procedure InsertText(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
 function LanguageTabsOf(const AList, ALanguage: string; out AWidth: Integer; out AUseTabs: Boolean): Boolean;
@@ -1069,6 +1083,8 @@ begin
   DebugApi := TIdeDebugApi.Create(Self);
   AreaApi := TIdeAreaApi.Create(Self);
   UiApi := TIdeUiApi.Create(Self);
+  InsightApi := TIdeInsightApi.Create(Self);
+  ExtensionApi := TIdeExtensionApi.Create(Self);
   FormDesigner := TIdeFormDesigner.Create(Self);
   Runner := TIdeRun.Create(Self);
   ProjectArea := TIdeProject.Create(Self);
@@ -2128,6 +2144,8 @@ begin
   DebugApi.RegisterCommands;
   AreaApi.RegisterCommands;
   UiApi.RegisterCommands;
+  InsightApi.RegisterCommands;
+  ExtensionApi.RegisterCommands;
   RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
     procedure(ACall: TCommandCall)
     begin
@@ -5171,6 +5189,8 @@ begin
   DebugApi.Free;
   AreaApi.Free;
   UiApi.Free;
+  InsightApi.Free;
+  ExtensionApi.Free;
   inherited Destroy;
 end;
 
@@ -6160,19 +6180,13 @@ end;
 
 { the editor's syntax highlighter for a file (a name in Highlighters, without .json), '' for plain text }
 function HighlighterFor(const AFileName: string): string;
-const
-  Kinds: array[0..24] of array[0..1] of string = (
-    ('.pas', 'Object Pascal'), ('.dpr', 'Object Pascal'), ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
-    ('.lpr', 'Object Pascal'), ('.pp', 'Object Pascal'), ('.dfm', 'Delphi Form Module'), ('.css', 'CSS'),
-    ('.json', 'JSON'), ('.md', 'Markdown'), ('.diff', 'Diff'), ('.patch', 'Diff'), ('.xml', 'XML'),
-    ('.dproj', 'XML'), ('.html', 'HTML with Scripts'), ('.htm', 'HTML with Scripts'), ('.ini', 'INI'),
-    ('.bat', 'Batch'), ('.cmd', 'Batch'), ('.ps1', 'PowerShell'), ('.py', 'Python'), ('.js', 'JavaScript'),
-    ('.sql', 'SQL - Standard'), ('.yaml', 'YAML'),
-    ('.form', 'Lumi Form'));
 begin
-  Result := '';
+  { a language registered for it first (language.register) }
+  Result := RegisteredLanguageFor(AFileName);
+  if Result <> '' then
+    Exit;
   var Extension := LowerCase(ExtractFileExt(AFileName));
-  for var Kind in Kinds do
+  for var Kind in HighlighterKinds do
     if Kind[0] = Extension then
       Exit(Kind[1]);
 end;
@@ -9660,7 +9674,7 @@ begin
       end;
     end;
   end;
-  AInfo := CodeInsight.DeclarationTip(TSCCodeEditor(ASender), APosition);
+  AInfo := InsightApi.HoverAt(TSCCodeEditor(ASender), APosition);
 end;
 
 { text into the editor at APosition as one undoable step (the editor's own selection set for it - a selection

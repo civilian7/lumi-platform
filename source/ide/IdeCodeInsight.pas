@@ -125,7 +125,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, UI.Dialogs, UI.FormFile, Insight.Lexer, Insight.Metrics, SCLang, SCBar, IdeShell,
-  IdeStrings, IdeMenus;
+  IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
 type
@@ -1794,6 +1794,14 @@ begin
           AddItem(Node.Name, Outline.UnitName);
       end;
     end;
+  { the plugins' providers for the file (ICodeInsightProvider) }
+  if Assigned(Editor) then
+  begin
+    var Caret := Editor.TextPosition;
+    for var Provided in PluginCompletionItems(Shell.ModuleApi.PathOf(Editor), Caret.Line + 1, Caret.Char,
+      if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '') do
+      AddItem(Provided.Split(['|'])[0], Copy(Provided, Pos('|', Provided) + 1, MaxInt));
+  end;
 end;
 
 function TIdeCodeInsight.CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;

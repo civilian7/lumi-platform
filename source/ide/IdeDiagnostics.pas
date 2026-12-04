@@ -58,7 +58,7 @@ uses
   UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCLang, Insight.Syntax, Insight.Inspections, Insight.Outline,
   SCBar, SCBase, SCDock.Types, SCButtons, SCLabels, SCInspector.Rtti, SCTheme, TextEditor.KeyCommands, SCDirect2D,
   SCHttp.Client, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell, IdeStrings, IdeMenus;
+  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
 type
@@ -233,6 +233,8 @@ begin
       Diagnostic.Code := Inspection.Kind;
       Kept := Kept + [Diagnostic];
     end;
+  { the plugins' providers for the file (ICodeInsightProvider) }
+  Kept := Kept + PluginDiagnosticItems(AFileName, AEditor.Text);
   QuickDiagnostics := Kept;
   ShowDiagnostics;
   Shell.MessageArea.RefillErrors;

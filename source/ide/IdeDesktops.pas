@@ -379,7 +379,7 @@ begin
       Shell.WindowState := ZenKeptState;
     Shell.UpdateChrome;
   end;
-  Shell.PlaceDesigns;
+  Shell.FormDesigner.PlaceDesigns;
   if Assigned(Shell.ActiveEditor) and Shell.ActiveEditor.CanFocus then
     Shell.ActiveEditor.SetFocus;
 end;

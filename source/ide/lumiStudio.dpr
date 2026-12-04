@@ -117,6 +117,6 @@ begin
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
   Shell.Desktops.SaveDesktop('Last');
-  Shell.KeepPaletteUsage;
+  Shell.FormDesigner.KeepPaletteUsage;
   StopCommandServers;
 end.

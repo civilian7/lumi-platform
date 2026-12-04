@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics, IdeSettings, IdeProject, IdeRun;
+  IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner;
 {$ENDREGION}
 
 type
@@ -343,7 +343,7 @@ begin
     TFile.WriteAllText(FormFolder + 'Main.form', MainFormText, TEncoding.UTF8);
     Shell.OpenFile(FormFolder + 'Main.form');
     Pump;
-    var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
+    var Design := if Length(Shell.FormDesigner.Designs) = 1 then Shell.FormDesigner.Designs[0] else nil;
     { the picture of the design (out: design.bmp) }
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
     { View > Desktops: a saved one is listed (in the menu too) and deleted }
@@ -441,15 +441,15 @@ begin
     var FontBefore := Shell.FileTree.Font.Name;
     { the designed form's own controls keep theirs }
     var DesignedFont := '';
-    if (Length(Shell.Designs) > 0) and (Shell.Designs[0].Surface.ControlCount > 0) then
-      DesignedFont := Shell.Designs[0].Surface.Controls[0].Font.Name;
+    if (Length(Shell.FormDesigner.Designs) > 0) and (Shell.FormDesigner.Designs[0].Surface.ControlCount > 0) then
+      DesignedFont := Shell.FormDesigner.Designs[0].Surface.Controls[0].Font.Name;
     Shell.Options.UIFont := 'Consolas';
     Shell.Options.UIFontSize := 11;
     Shell.Settings.ApplyOptions;
     Pump;
     var PanelFont := Shell.FileTree.Font.Name;
     var PanelSize := Shell.FileTree.Font.Size;
-    var DesignedKept := (DesignedFont = '') or (Shell.Designs[0].Surface.Controls[0].Font.Name = DesignedFont);
+    var DesignedKept := (DesignedFont = '') or (Shell.FormDesigner.Designs[0].Surface.Controls[0].Font.Name = DesignedFont);
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'uifont.bmp');
     Shell.Options.UIFont := '';
     Shell.Options.UIFontSize := 0;
@@ -561,7 +561,7 @@ begin
     begin
       var Zoomed := Design.Surface.Children[Design.Surface.ChildCount - 1];
       Design.Surface.Zoom := 2;
-      Shell.PlaceDesigns;
+      Shell.FormDesigner.PlaceDesigns;
       Pump;
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design-zoom.bmp');
       var OX, OY: Single;
@@ -584,20 +584,20 @@ begin
             Check('designer zoom to fit', False, E.ClassName + ': ' + E.Message);
         end;
       Design.Surface.Zoom := 1;
-      Shell.PlaceDesigns;
+      Shell.FormDesigner.PlaceDesigns;
       Pump;
     end;
     { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
       that draws it) }
     Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and Design.Backdrop.Visible and
-      not UI.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.ActiveDesign = Design),
+      not UI.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.FormDesigner.ActiveDesign = Design),
       if Assigned(Design) then Format('backdrop visible=%s own window=%s page active=%s',
         [BoolToStr(Design.Backdrop.Visible, True), BoolToStr(UI.Controls.TWinControl(Design.Surface).OwnsWindow, True),
         BoolToStr(Shell.Tabs.ActivePage = Design.Page, True)])
       else 'no design');
     Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
       Design.Designer.IsInherited(Design.Surface.FindComponent('OkButton')),
-      'designs=' + IntToStr(Length(Shell.Designs)));
+      'designs=' + IntToStr(Length(Shell.FormDesigner.Designs)));
     { Delphi's: a form opened is in the inspector at once, its instance combo filled }
     Check('opened form inspected', Assigned(Design) and (Shell.Inspector.Component = Design.Surface) and
       (Shell.Instances.Items.Count > 0), 'inspector: ' + (if Assigned(Shell.Inspector.Component) then
@@ -645,32 +645,32 @@ begin
       { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }
       var TimerName := ExecuteCommand('designer.add', '{"class":"TTimer","x":200,"y":120}');
       { painted with its tile and name under it (a weight-0 style once failed here) }
-      Shell.LastDesign.Surface.RequestPaint;
+      Shell.FormDesigner.LastDesign.Surface.RequestPaint;
       Pump;
       var TimerText := ExecuteCommand('designer.formText');
       var TimerInspected := Assigned(Shell.Inspector.Component) and (Shell.Inspector.Component.ClassName = 'TTimer');
-      var TileShown := Shell.LastDesign.Designer.Selected is TComponentTile;
+      var TileShown := Shell.FormDesigner.LastDesign.Designer.Selected is TComponentTile;
       { hidden (the form's menu) and shown again }
-      var TimerTile := Shell.LastDesign.Designer.Selected;
+      var TimerTile := Shell.FormDesigner.LastDesign.Designer.Selected;
       ExecuteCommand('designer.hideNonVisual');
-      var HiddenOk := not TimerTile.Visible and (Shell.LastDesign.Designer.Selected <> TimerTile);
+      var HiddenOk := not TimerTile.Visible and (Shell.FormDesigner.LastDesign.Designer.Selected <> TimerTile);
       ExecuteCommand('designer.hideNonVisual');
       Check('hide non-visual components', HiddenOk and TimerTile.Visible and Shell.Options.ShowNonVisual, '');
-      Shell.LastDesign.Designer.Select(TimerTile);
+      Shell.FormDesigner.LastDesign.Designer.Select(TimerTile);
       { the creation order: a second one put first - the form text has it first }
       ExecuteCommand('designer.add', '{"class":"TTimer","x":260,"y":120}');
-      var NonVisual := Shell.LastDesign.Designer.NonVisualComponents;
+      var NonVisual := Shell.FormDesigner.LastDesign.Designer.NonVisualComponents;
       var Reordered := False;
       if Length(NonVisual) = 2 then
       begin
-        Shell.LastDesign.Designer.SetCreationOrder([NonVisual[1], NonVisual[0]]);
+        Shell.FormDesigner.LastDesign.Designer.SetCreationOrder([NonVisual[1], NonVisual[0]]);
         var OrderText := ExecuteCommand('designer.formText');
         Reordered := (Pos('Timer2: TTimer', OrderText) > 0) and (Pos('Timer2: TTimer', OrderText) < Pos('Timer1: TTimer', OrderText));
-        Shell.LastDesign.Designer.DeleteSelected;
+        Shell.FormDesigner.LastDesign.Designer.DeleteSelected;
       end;
       Check('creation order', Reordered, IntToStr(Length(NonVisual)) + ' non-visual');
-      Shell.LastDesign.Designer.Select(Shell.LastDesign.Designer.TileOf(Shell.LastDesign.Surface.FindComponent('Timer1')));
-      var TimerGone := Shell.LastDesign.Designer.DeleteSelected and (Shell.LastDesign.Surface.FindComponent('Timer1') = nil);
+      Shell.FormDesigner.LastDesign.Designer.Select(Shell.FormDesigner.LastDesign.Designer.TileOf(Shell.FormDesigner.LastDesign.Surface.FindComponent('Timer1')));
+      var TimerGone := Shell.FormDesigner.LastDesign.Designer.DeleteSelected and (Shell.FormDesigner.LastDesign.Surface.FindComponent('Timer1') = nil);
       Check('non-visual component', (TimerName.Trim(['"']) = 'Timer1') and (Pos('Timer1: TTimer', TimerText) > 0) and
         (Pos('DesignPosition = (200, 120)', TimerText) > 0) and TimerInspected and TileShown and TimerGone,
         Format('name=%s inspected=%s tile=%s gone=%s text=%s', [TimerName, BoolToStr(TimerInspected, True), BoolToStr(TileShown, True),
@@ -685,9 +685,9 @@ begin
       Design.Designer.DeleteSelected;
       Design.Designer.Select(NameEdit);
       Shell.OpenFile(MainFile);
-      Check('back to the code: the design hides', not Design.Backdrop.Visible and (Shell.ActiveDesign = nil), '');
+      Check('back to the code: the design hides', not Design.Backdrop.Visible and (Shell.FormDesigner.ActiveDesign = nil), '');
       Shell.Tabs.ActivePage := Design.Page;
-      Shell.PlaceDesigns;
+      Shell.FormDesigner.PlaceDesigns;
       Design.Designer.MoveSelected(4, 0);
       Shell.SaveAll;
       var SavedForm := TFile.ReadAllText(FormFolder + 'Main.form', TEncoding.UTF8);
@@ -697,7 +697,7 @@ begin
       var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
       Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
       var ButtonIndex := 0;
-      Shell.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
+      Shell.FormDesigner.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
       Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
         (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
       Design.Designer.DeleteSelected;
@@ -1332,16 +1332,16 @@ begin
     Check('project information', Information.Contains('=' + SRes(@SInfoSucceeded)) and Information.Contains(' bytes'), Information);
     Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
     { File: a new form (unit + form file, in the designer), a new unit; closing tabs }
-    var DesignsBefore := Length(Shell.Designs);
+    var DesignsBefore := Length(Shell.FormDesigner.Designs);
     ExecuteCommand('file.new.form');
-    var NewDesign := Shell.ActiveDesign;
-    Check('new form', Assigned(NewDesign) and (Length(Shell.Designs) = DesignsBefore + 1) and
+    var NewDesign := Shell.FormDesigner.ActiveDesign;
+    Check('new form', Assigned(NewDesign) and (Length(Shell.FormDesigner.Designs) = DesignsBefore + 1) and
       FileExists(ExtractFilePath(MainFile) + 'Form1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
       (NewDesign.Surface.Caption = 'Form1'),
       if Assigned(NewDesign) then NewDesign.FileName + ' caption=' + NewDesign.Surface.Caption else 'no design');
     { File > New > Frame: a TFrame unit and its form file, in the designer; the project still checks }
     ExecuteCommand('file.new.frame');
-    var FrameDesign := Shell.ActiveDesign;
+    var FrameDesign := Shell.FormDesigner.ActiveDesign;
     var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Frame1.pas') then
       TFile.ReadAllText(ExtractFilePath(MainFile) + 'Frame1.pas', TEncoding.UTF8) else '';
     Shell.ProjectArea.BuildProject('check');
@@ -1486,7 +1486,7 @@ begin
     { File > New > Data Module: a TDataModule unit and its form file, in the designer - a timer goes on it, a
       button does not; the project still checks (the data module's file against its class) }
     ExecuteCommand('file.new.dataModule');
-    var ModuleDesign := Shell.ActiveDesign;
+    var ModuleDesign := Shell.FormDesigner.ActiveDesign;
     var ModuleUnitText := if FileExists(ExtractFilePath(MainFile) + 'DataModule1.pas') then
       TFile.ReadAllText(ExtractFilePath(MainFile) + 'DataModule1.pas', TEncoding.UTF8) else '';
     var ModuleComponents := -1;
@@ -1496,12 +1496,12 @@ begin
     if Assigned(ModuleDesign) then
     begin
       var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
-      Shell.PalettePlace(nil, UI.StdCtrls.TButton);
+      Shell.FormDesigner.PalettePlace(nil, UI.StdCtrls.TButton);
       var AfterButton := ModuleDesign.Surface.ComponentCount;
-      Shell.PalettePlace(nil, UI.Timers.TTimer);
+      Shell.FormDesigner.PalettePlace(nil, UI.Timers.TTimer);
       ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
       ModuleComponents := AfterButton - ComponentsBefore;
-      Shell.SaveDesign(ModuleDesign);
+      Shell.FormDesigner.SaveDesign(ModuleDesign);
       { closed again (the tests after count the designs open) }
       Shell.Tabs.ActivePage := ModuleDesign.Page;
       ExecuteCommand('file.close');
@@ -1818,16 +1818,16 @@ begin
     Shell.Tabs.ActivePage := NewDesign.Page;
     { double click on a button: OnClick's handler in the unit and the form file, and it builds }
     var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
-    Shell.DesignDefaultAction(NewDesign.Designer);
+    Shell.FormDesigner.DesignDefaultAction(NewDesign.Designer);
     var FormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
     { undo takes the handler out of the unit too, redo puts it back }
     { undo and redo make the design again: found again by its file }
     var DesignFile := NewDesign.FileName;
-    Shell.UndoDesign(NewDesign);
-    for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    Shell.FormDesigner.UndoDesign(NewDesign);
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
     var UndoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
-    Shell.RedoDesign(NewDesign);
-    for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+    Shell.FormDesigner.RedoDesign(NewDesign);
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
     var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
     Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
       (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
@@ -1837,18 +1837,18 @@ begin
     var ButtonControl := NewDesign.Surface.FindComponent('Button1');
     if ButtonControl is UI.Controls.TControl then
       NewDesign.Designer.Select(UI.Controls.TControl(ButtonControl));
-    var TemplateMade := Shell.CreateComponentTemplate(NewDesign, 'CheckTemplate');
+    var TemplateMade := Shell.FormDesigner.CreateComponentTemplate(NewDesign, 'CheckTemplate');
     var TemplateText := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form')) then
       TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form'), TEncoding.UTF8) else '';
     var TemplateShown := string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates],CheckTemplate');
     var ComponentsBefore := NewDesign.Surface.ComponentCount;
-    var TemplatePlaced := Shell.PlaceComponentTemplate(NewDesign, 'CheckTemplate');
+    var TemplatePlaced := Shell.FormDesigner.PlaceComponentTemplate(NewDesign, 'CheckTemplate');
     var ComponentsAfter := NewDesign.Surface.ComponentCount;
     { the placed copy taken out again: the steps below know the form with one button }
     NewDesign.Designer.DeleteSelected;
     var ComponentsAgain := NewDesign.Surface.ComponentCount;
     TDirectory.Delete(Shell.TemplatesFolder, True);
-    Shell.LoadComponentTemplates;
+    Shell.FormDesigner.LoadComponentTemplates;
     Check('component template', TemplateMade and TemplateShown and TemplatePlaced and (ComponentsAfter = ComponentsBefore + 1) and (ComponentsAgain = ComponentsBefore) and
       TemplateText.Contains('TButton') and not TemplateText.Contains('OnClick') and
       not string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates]'),
@@ -1864,8 +1864,8 @@ begin
     { the palette and the form: pick TEdit, click the form - it is there, named and showing its name;
       the inspector's event column: a typed handler name goes into the code and the form file }
     Shell.Tabs.ActivePage := NewDesign.Page;
-    Shell.PlaceDesigns;
-    Shell.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
+    Shell.FormDesigner.PlaceDesigns;
+    Shell.FormDesigner.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
     { at 120, 200 on the form: the IDE's window gets the click (the form has no window) }
     var ClickPoint := NewDesign.Surface.PixelsToScreen(Point(120, 200));
     Winapi.Windows.ScreenToClient(Shell.Handle, ClickPoint);
@@ -1892,10 +1892,10 @@ begin
     Pump;
     { asked for where it was pressed (the menu itself is then kept on the monitor: an unattended run's window is
       off it, so the menu's own place is not the point here) }
-    Check('designer menu on the right button', DesignMenuOpened and (Abs(Shell.DesignPopupAt.X - RightAt.X) <= 2) and
-      (Abs(Shell.DesignPopupAt.Y - RightAt.Y) <= 2) and Assigned(Shell.DesignPopup) and not HasActivePopup,
+    Check('designer menu on the right button', DesignMenuOpened and (Abs(Shell.FormDesigner.DesignPopupAt.X - RightAt.X) <= 2) and
+      (Abs(Shell.FormDesigner.DesignPopupAt.Y - RightAt.Y) <= 2) and Assigned(Shell.FormDesigner.DesignPopup) and not HasActivePopup,
       Format('opened=%s asked at %d,%d (pressed %d,%d), shown at %d,%d', [BoolToStr(DesignMenuOpened, True),
-        Shell.DesignPopupAt.X, Shell.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
+        Shell.FormDesigner.DesignPopupAt.X, Shell.FormDesigner.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
     { every panel's menu: its own items, then Docking >, Auto Hide, Close (the palette's own: Sort >) }
     var PanelMenuSeen: TArray<string> := nil;
     for var MenuPanelId in ['palette', 'errors', 'terminal', 'changes'] do
@@ -2659,12 +2659,12 @@ begin
     { dragged from the palette and let go on the form: placed there }
     Shell.Tabs.ActivePage := NewDesign.Page;
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     var DropButtonsBefore := 0;
     for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
       if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
         Inc(DropButtonsBefore);
-    Shell.PaletteDrop(Shell.Palette, UI.StdCtrls.TButton, NewDesign.Surface.PixelsToScreen(
+    Shell.FormDesigner.PaletteDrop(Shell.Palette, UI.StdCtrls.TButton, NewDesign.Surface.PixelsToScreen(
       Point(Round(200 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom), Round(300 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom))));
     var DropBack := NewDesign.Surface.ScreenToPixels(NewDesign.Surface.PixelsToScreen(Point(400, 600)));
     var Dropped: UI.Controls.TControl := nil;
@@ -2707,7 +2707,7 @@ begin
         EventParamText(Placed, 'OnMouseDown')]));
     { the form positioner: the form in front, moved to a screen place (its designed position), saved in the form }
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     var PositionedForm := Assigned(Shell.Positioner.Form);
     Shell.Positioner.Form := NewDesign.Surface;
     Shell.Positioner.MoveFormTo(200, 120);
@@ -2721,7 +2721,7 @@ begin
     NewDesign.Surface.StartPosition := spDefault;
     { the inspector's instance list: the form and its components; choosing one selects it }
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     Shell.FillInstances;
     var EditAt := -1;
     for var Index := 0 to Shell.Instances.Items.Count - 1 do
@@ -2752,12 +2752,12 @@ begin
       EventItem.Free;
     end;
     Shell.Tabs.ActivePage := NewDesign.Page;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     Shell.SaveAll;
     { several selected: the inspector holds them all }
     var FirstEdit := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     NewDesign.Designer.Select(FirstEdit);
     ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":300}');
     var EditC := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
@@ -2776,8 +2776,8 @@ begin
       not RenamedText.Contains('Button1Click'), RenamedText);
     { undo takes the rename back in the unit and the form at once }
     var RenameFile_ := NewDesign.FileName;
-    Shell.UndoDesign(NewDesign);
-    for var Open in Shell.Designs do if SameText(Open.FileName, RenameFile_) then NewDesign := Open;
+    Shell.FormDesigner.UndoDesign(NewDesign);
+    for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, RenameFile_) then NewDesign := Open;
     var UnrenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
     Check('event rename: undone with the code', (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click') and
       UnrenamedText.Contains('procedure TForm1.Button1Click(Sender: TObject);') and not UnrenamedText.Contains('OkClick'),
@@ -2853,7 +2853,7 @@ begin
     Check('align tool bar', AlignTitles = 10, IntToStr(AlignTitles));
     { component editors: an image's verb on top of the menu }
     ExecuteCommand('designer.add', '{"class":"TImage","x":300,"y":16}');
-    var ImageVerbs := Shell.DesignVerbs(NewDesign);
+    var ImageVerbs := Shell.FormDesigner.DesignVerbs(NewDesign);
     Check('component editor verbs', (Length(ImageVerbs) = 1) and (ImageVerbs[0] = SRes(@SVerbLoadPicture)),
       string.Join(',', ImageVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
     NewDesign.Designer.DeleteSelected;
@@ -2868,7 +2868,7 @@ begin
     var BarOnWelcome := Shell.EditorBar.Visible;
     Shell.Tabs.ActivePage := PageBefore;
     Shell.EditorTabChanged(Shell.Tabs, 0);
-    Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
+    Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.FormDesigner.ActiveDesign),
       BoolToStr(BarOnWelcome, True));
     { the status bar: the unit's encoding and zoom }
     Check('status: encoding, zoom', EncodingName(TEncoding.UTF8).StartsWith('UTF-8') and (EncodingName(TEncoding.Unicode) = 'UTF-16 LE') and
@@ -3739,25 +3739,25 @@ begin
       not RevertedAll.Contains('inherited Label1') and RevertedAll.Contains('Caption = "x"'), Reverted.Replace(sLineBreak, ' | '));
     { the designer menu: every item is a command the IDE has }
     var MissingCommands := '';
-    for var Entry in Shell.DesignMenuLayout do
+    for var Entry in Shell.FormDesigner.DesignMenuLayout do
       if not ((Entry = '-') or (Entry = '<') or Entry.StartsWith('>')) and (FindCommand(Entry) = nil) then
         MissingCommands := MissingCommands + Entry + ' ';
     Check('designer menu', MissingCommands = '', MissingCommands);
     { the Align and Tab Order dialogs' choices applied: two edits' lefts, the tab order reversed }
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     var EditA := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
     ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":260}');
     var EditB := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
     NewDesign.Designer.Select(EditA);
     NewDesign.Designer.ToggleSelection(EditB);
-    Shell.ApplyAlign(1, 0);
+    Shell.FormDesigner.ApplyAlign(1, 0);
     var Aligned := Assigned(EditA) and Assigned(EditB) and (EditA.Left = EditB.Left);
     var Stops := Shell.TabStops(NewDesign.Surface);
     var Reversed: TArray<UI.Controls.TControl> := nil;
     for var Index := High(Stops) downto 0 do
       Reversed := Reversed + [Stops[Index]];
-    Shell.ApplyTabOrder(Reversed);
+    Shell.FormDesigner.ApplyTabOrder(Reversed);
     var Again := Shell.TabStops(NewDesign.Surface);
     Check('align and tab order dialogs', Aligned and (Length(Again) >= 2) and (Again[0] = Reversed[0]),
       Format('aligned=%s stops=%d', [BoolToStr(Aligned, True), Length(Again)]));
@@ -3765,31 +3765,31 @@ begin
     NewDesign.Designer.DeleteSelected;
     { undo and redo in the designer: a label added, undone (gone), redone (back) }
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     ExecuteCommand('designer.add', '{"class":"TLabel","x":40,"y":300}');
-    var Added := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+    var Added := Assigned(Shell.FormDesigner.ActiveDesign) and (Shell.FormDesigner.ActiveDesign.Surface.FindComponent('Label1') <> nil);
     ExecuteCommand('edit.undo');
-    var Undone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') = nil);
+    var Undone := Assigned(Shell.FormDesigner.ActiveDesign) and (Shell.FormDesigner.ActiveDesign.Surface.FindComponent('Label1') = nil);
     ExecuteCommand('edit.redo');
-    var Redone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+    var Redone := Assigned(Shell.FormDesigner.ActiveDesign) and (Shell.FormDesigner.ActiveDesign.Surface.FindComponent('Label1') <> nil);
     Check('designer undo/redo', Added and Undone and Redone, Format('%s %s %s', [BoolToStr(Added, True), BoolToStr(Undone, True), BoolToStr(Redone, True)]));
     ExecuteCommand('edit.undo');
-    NewDesign := Shell.ActiveDesign;
+    NewDesign := Shell.FormDesigner.ActiveDesign;
     { Alt+F12: the form as its text, a caption changed there, and back: the form has it }
     NewDesign.Showing := True;
-    Shell.PlaceDesigns;
+    Shell.FormDesigner.PlaceDesigns;
     ExecuteCommand('designer.viewAsText');
     var AsText := NewDesign.TextEditor;
-    var TextShown := Assigned(AsText) and (Pos('form Form1', AsText.Text) > 0) and (Shell.ActiveDesign = nil);
+    var TextShown := Assigned(AsText) and (Pos('form Form1', AsText.Text) > 0) and (Shell.FormDesigner.ActiveDesign = nil);
     { coloured: the form text's own highlighter (user: the .form highlighter was not applied there) }
     var TextColoured := Assigned(AsText) and Assigned(AsText.Highlighter) and AsText.Highlighter.Loaded;
     if Assigned(AsText) then
       AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
     { F12 from the form's text: the code, then the text again (user: the code could not be reached) }
     ExecuteCommand('view.toggleFormUnit');
-    var CodeReached := not Shell.FormTextShowing and (Shell.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = 0);
+    var CodeReached := not Shell.FormDesigner.FormTextShowing and (Shell.FormDesigner.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = 0);
     ExecuteCommand('view.toggleFormUnit');
-    var TextAgain := Shell.FormTextShowing and (Shell.ViewTabs.TabIndex = 1) and Assigned(AsText) and
+    var TextAgain := Shell.FormDesigner.FormTextShowing and (Shell.ViewTabs.TabIndex = 1) and Assigned(AsText) and
       (Pos('Caption = "Edited"', AsText.Text) > 0);
     Check('view as text: F12 to the code and back', CodeReached and TextAgain,
       BoolToStr(CodeReached, True) + ' ' + BoolToStr(TextAgain, True));
@@ -3799,7 +3799,7 @@ begin
     except
       on E: Exception do BackResult := E.Message;
     end;
-    NewDesign := Shell.ActiveDesign;
+    NewDesign := Shell.FormDesigner.ActiveDesign;
     Check('view as text', TextShown and TextColoured and Assigned(NewDesign) and (NewDesign.Surface.Caption = 'Edited') and NewDesign.Modified,
       (if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True)) +
       ' coloured=' + BoolToStr(TextColoured, True));
@@ -3833,8 +3833,8 @@ begin
       (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0), Copy(BuiltWithForm, 1, 200));
     var TabsBefore := Shell.Tabs.PageCount;
     ExecuteCommand('file.new.unit');
-    Check('new unit and close', (Length(Shell.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and
-      FileExists(ExtractFilePath(MainFile) + 'Unit1.pas'), Format('designs=%d tabs=%d', [Length(Shell.Designs), Shell.Tabs.PageCount]));
+    Check('new unit and close', (Length(Shell.FormDesigner.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and
+      FileExists(ExtractFilePath(MainFile) + 'Unit1.pas'), Format('designs=%d tabs=%d', [Length(Shell.FormDesigner.Designs), Shell.Tabs.PageCount]));
     ExecuteCommand('file.close');
     for var Made in ['Form1.pas', 'Form1.form', 'Unit1.pas'] do
       SysUtils.DeleteFile(ExtractFilePath(MainFile) + Made);
@@ -4024,8 +4024,8 @@ begin
       (RerunCount = 2) and (OpenedLine = 'procedure TCalcTests.TestWrong;'),
       Format('listed %d, %s, failed %s, rerun %d, opened "%s"', [TestsListed, TestsShown, FailedNames, RerunCount, OpenedLine]));
     { the inspector shows the design's edit while the screenshot paints (its events once faulted it) }
-    if Length(Shell.Designs) > 0 then
-      Shell.Inspector.Component := Shell.Designs[0].Surface.FindComponent('NameEdit');
+    if Length(Shell.FormDesigner.Designs) > 0 then
+      Shell.Inspector.Component := Shell.FormDesigner.Designs[0].Surface.FindComponent('NameEdit');
     Shell.SaveScreenshot(ParamStr(1));
   finally
     { git's folder is hidden and its objects read-only (TDirectory.Delete leaves them): everything, by hand }

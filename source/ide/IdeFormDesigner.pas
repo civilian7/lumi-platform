@@ -1,0 +1,1081 @@
+﻿unit IdeFormDesigner;
+
+{ the form designer: forms opened, shown, saved and remade, their text view, undo, selection, the context menu and verbs, align, creation and tab order, and the tool palette with its component templates - moved out of TIdeShell }
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils, System.Classes, System.UITypes, System.Process, System.RegExpr, Winapi.Windows, Winapi.Messages,
+  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
+  UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, Net.Json, SCJson,
+  SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit,
+  Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCBar, SCTerminal,
+  TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils,
+  SCStatusBar, SCImageBox, LumiPe, SCActionTargets, SCCheckControls, TextEditor.SCFindDialog, SCMarkdownViewer,
+  SCRangeControls, Insight.Docs, Insight.Diagram, SCMermaid,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
+  IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
+  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup, IdeProject, IdeRun;
+{$ENDREGION}
+
+type
+  { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
+  TDesign = class
+    FileName: string;
+    Surface: UI.Forms.TForm;
+    Designed: TDesignedForm;
+    Designer: TFormDesigner;
+    Modified: Boolean;
+    { its unit's editor tab (Delphi: one tab per unit, Code and Design at its foot), and the window
+      over the tab's area the surface lives in; Showing: the design is in front, not the code }
+    Page: TPageTabSheet;
+    Showing: Boolean;
+    { View as Text (Alt+F12): the form file in an editor on the tab, instead of the design }
+    TextEditor: TSCCodeEditor;
+    { undo and redo (Ctrl+Z, Shift+Ctrl+Z; d7studio's way): the form text before each change, the form
+      remade from it; SavedText is the text now }
+    UndoTexts, RedoTexts: TStringList;
+    SavedText: string;
+    { Delphi's design area on the unit's tab, over its code: its background, the form's frame and title bar
+      around the surface (the form at its own size). A control, not a window: the form is drawn by the IDE's
+      window, so menus, lists and hints drop over it (GPUI's way) }
+    Backdrop: TDesignBackdrop;
+    { a data module's design: no controls on it (its unit's class is a TDataModule) }
+    IsDataModule: Boolean;
+    destructor Destroy; override;
+  end;
+
+  TIdeFormDesigner = class
+  public
+    { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
+    ShellForm: Vcl.Forms.TForm;
+    RemakingDesign: Boolean;
+    { the designs open now }
+    Designs: TArray<TDesign>;
+    { the design the palette adds to and the structure shows: the last one used }
+    LastDesign: TDesign;
+    { the designer menu shown last: freed when the next one is made (it was made at every right click and only
+      went with the IDE) }
+    DesignPopup: TSCPopupMenu;
+    { where it was asked for (screen pixels): a test checks the designer's point against the press }
+    DesignPopupAt: TPoint;
+    constructor Create(AShell: Vcl.Forms.TForm);
+    procedure NewForm;
+    { a .form file in the designer (its base forms' files from the same folder) }
+    function OpenDesign(const AFileName: string): TDesign;
+    function ActiveDesign: TDesign;
+    { a form file's design from its text (OpenDesign: the file's) }
+    function OpenDesignText(const AFileName, AText: string): TDesign;
+    { Alt+F12: the design as its form file text and back (Delphi's View as Text / View as Form) }
+    procedure ToggleFormText;
+    { the design made again from AText on its tab, its undo and redo kept; the new design }
+    function RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+    procedure UndoDesign(ADesign: TDesign);
+    procedure RedoDesign(ADesign: TDesign);
+    procedure SelectAllInDesign(ADesign: TDesign);
+    { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
+      Controls, View as Text - the same commands as the Edit menu }
+    procedure DesignContextMenu(AScreenX, AScreenY: Integer);
+    { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
+      submenu begins, '<' it ends }
+    function DesignMenuLayout: TArray<string>;
+    { the verbs of the design's selected component (its editor's), for the menu and tests }
+    function DesignVerbs(ADesign: TDesign): TArray<string>;
+    { Delphi's Edit menu dialogs on the design in front: Align (across and down), Size (width and height),
+      Scale (percent), Tab Order (the tab stops in order); the choices applied by the Apply* methods }
+    procedure AlignDialog;
+    procedure CreationOrderDialog;
+    procedure TabOrderDialog;
+    { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
+      window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
+    procedure ApplyAlign(AAcross, ADown: Integer);
+    procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+    { the design on a tab, in front or not }
+    function DesignOnPage(APage: TPageTabSheet): TDesign;
+    procedure PlaceDesigns;
+    procedure ToggleFormUnit;
+    { the tab's form shown as text (Alt+F12) and in front of its code: the design side, as Delphi's }
+    function FormTextShowing: Boolean;
+    procedure SaveDesign(ADesign: TDesign);
+    procedure DesignSelected(Sender: TObject);
+    procedure DesignChanged(Sender: TObject);
+    { double click on a component: its default event's handler (Delphi) - declared in the
+      form class, an empty body in the unit, the event in the form file, the caret in the body }
+    procedure DesignDefaultAction(Sender: TObject);
+    function DesignOf(AComponent: TComponent): TDesign;
+    { the palette: a class picked, the next click on the form places it (Delphi) }
+    procedure PalettePick(ASender: TObject; AClass: TClass);
+    procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
+    { a component dragged from the palette onto the form in front: placed where it was let go (in the control
+      there that takes others, else the form) }
+    procedure PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
+    { Component > Create Component Template (Delphi's): the design's selection, as form text, kept under a name
+      in TemplatesFolder and shown on the palette's Templates page; False when nothing is selected }
+    function CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+    { a template placed on the design (as a paste); False when there is no such template or no design }
+    function PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+    procedure PaletteTemplate(ASender: TObject; const AName: string);
+    { the templates in TemplatesFolder onto the palette }
+    procedure LoadComponentTemplates;
+    procedure KeepPaletteUsage;
+    { the form class's fields follow the form (Delphi adds one per component it places), the
+      components' units in uses }
+    procedure SyncFormFields(ADesign: TDesign);
+    { the component classes a form file can use (UI.FormFile's registry) }
+    procedure FillPalette;
+    { the palette: Enter or a double click adds the class to the form (Delphi) }
+    procedure PalettePlace(ASender: TObject; AClass: TClass);
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  IdeShell, System.IOUtils, System.Math, System.Masks, System.TypInfo, Win32.System.Threading, Win32.System.Memory, Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme, TextEditor.KeyCommands, SCDirect2D, SCInputDialog, Insight.Syntax, Insight.Inspections, SCHttp.Client, TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeStrings;
+{$ENDREGION}
+
+type
+  { a verb's menu item: runs the selected component's verb (an editor made for the click) }
+  TVerbHolder = class(TComponent)
+  public
+    Design: TFormDesigner;
+    Index: Integer;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TVerbHolder.Click(Sender: TObject);
+begin
+  var Editor := GetComponentEditor(Design.Selected, Design);
+  if Assigned(Editor) then
+    try
+      Editor.ExecuteVerb(Index);
+    finally
+      Editor.Free;
+    end;
+end;
+
+type
+  { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
+  TIdeFormDesignerShell = class helper for TIdeFormDesigner
+    function Shell: TIdeShell; inline;
+  end;
+
+function TIdeFormDesignerShell.Shell: TIdeShell;
+begin
+  Result := TIdeShell(ShellForm);
+end;
+
+destructor TDesign.Destroy;
+begin
+  Designer.OnSelect := nil;
+  Designer.OnChange := nil;
+  Surface.Designer := nil;
+  Designer.Free;
+  Designed.Free;
+  Surface.Free;
+  Backdrop.Free;
+  TextEditor.Free;
+  UndoTexts.Free;
+  RedoTexts.Free;
+  inherited Destroy;
+end;
+
+constructor TIdeFormDesigner.Create(AShell: Vcl.Forms.TForm);
+begin
+  inherited Create;
+  ShellForm := AShell;
+end;
+
+procedure TIdeFormDesigner.KeepPaletteUsage;
+begin
+  { the window's place too: its last state for the next start }
+  var Place := Shell.WindowPlaceText;
+  if Place <> '' then
+    Shell.Options.WindowPlace := Place;
+  Shell.Options.PaletteUsage := Shell.Palette.UsageText;
+  Shell.Options.PaletteRecent := Shell.Palette.RecentText;
+  Shell.Options.PaletteFavorites := Shell.Palette.FavoritesText;
+  Shell.Options.PaletteHidden := Shell.Palette.HiddenText;
+  Shell.Settings.SaveOptions;
+end;
+
+function TIdeFormDesigner.OpenDesign(const AFileName: string): TDesign;
+begin
+  for var Open in Designs do
+    if SameText(Open.FileName, AFileName) then
+    begin
+      Open.Showing := True;
+      Shell.Tabs.ActivePage := Open.Page;
+      Open.Surface.Visible := True;
+      LastDesign := Open;
+      PlaceDesigns;
+      Shell.RefreshStructure;
+      Exit(Open);
+    end;
+  Result := OpenDesignText(AFileName, TFile.ReadAllText(AFileName, TEncoding.UTF8));
+end;
+
+procedure TIdeFormDesigner.ToggleFormText;
+begin
+  var Design := DesignOnPage(Shell.Tabs.ActivePage);
+  if Design = nil then
+    Exit;
+  if Design.TextEditor = nil then
+  begin
+    { the form as text: an editor over the tab, the design hidden }
+    if not Design.Showing then
+      Exit;
+    Design.TextEditor := TSCCodeEditor.Create(Shell);
+    Design.TextEditor.Parent := Design.Page;
+    Design.TextEditor.Align := alClient;
+    { coloured as a .form file opened as text is (Highlighters\Lumi Form.json) }
+    var FormLanguage := HighlighterFor(Design.FileName);
+    if FormLanguage <> '' then
+      Design.TextEditor.SetLanguage(FormLanguage);
+    Design.TextEditor.Text := Design.Designer.Save;
+    Design.TextEditor.BringToFront;
+    Design.Showing := False;
+    PlaceDesigns;
+    Design.TextEditor.SetFocus;
+    Exit;
+  end;
+  { back to the form: made again from the text (it is not saved - the design is modified); the step can
+    be undone }
+  var Text := Design.TextEditor.Text;
+  FreeAndNil(Design.TextEditor);
+  Design.UndoTexts.Add(Design.SavedText);
+  Design.RedoTexts.Clear;
+  RemakeDesign(Design, Text);
+end;
+
+function TIdeFormDesigner.RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+begin
+  var FileName := ADesign.FileName;
+  var Page := ADesign.Page;
+  var Undo := ADesign.UndoTexts;
+  var Redo := ADesign.RedoTexts;
+  ADesign.UndoTexts := nil;
+  ADesign.RedoTexts := nil;
+  var Kept: TArray<TDesign> := nil;
+  for var Open in Designs do
+    if Open <> ADesign then
+      Kept := Kept + [Open];
+  Designs := Kept;
+  if LastDesign = ADesign then
+    LastDesign := nil;
+  Shell.Inspector.Component := nil;
+  ADesign.Free;
+  Shell.Tabs.ActivePage := Page;
+  RemakingDesign := True;
+  try
+    Result := OpenDesignText(FileName, AText);
+  finally
+    RemakingDesign := False;
+  end;
+  Result.UndoTexts.Free;
+  Result.RedoTexts.Free;
+  Result.UndoTexts := Undo;
+  Result.RedoTexts := Redo;
+  Result.Modified := True;
+end;
+
+procedure TIdeFormDesigner.UndoDesign(ADesign: TDesign);
+begin
+  if (ADesign = nil) or (ADesign.UndoTexts.Count = 0) then
+    Exit;
+  var Parts := ADesign.UndoTexts[ADesign.UndoTexts.Count - 1].Split([#0]);
+  ADesign.UndoTexts.Delete(ADesign.UndoTexts.Count - 1);
+  var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
+  if Length(Parts) = 3 then
+  begin
+    ADesign.RedoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
+    { the unit back too - unless it was changed since (then the code stays, the form goes back) }
+    if SameCode(Shell.UnitText(Unit_), Parts[2]) then
+      Shell.SetUnitText(Unit_, Parts[1], False);
+  end
+  else
+    ADesign.RedoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Parts[0]);
+end;
+
+procedure TIdeFormDesigner.RedoDesign(ADesign: TDesign);
+begin
+  if (ADesign = nil) or (ADesign.RedoTexts.Count = 0) then
+    Exit;
+  var Parts := ADesign.RedoTexts[ADesign.RedoTexts.Count - 1].Split([#0]);
+  ADesign.RedoTexts.Delete(ADesign.RedoTexts.Count - 1);
+  var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
+  if Length(Parts) = 3 then
+  begin
+    ADesign.UndoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
+    if SameCode(Shell.UnitText(Unit_), Parts[1]) then
+      Shell.SetUnitText(Unit_, Parts[2], False);
+  end
+  else
+    ADesign.UndoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Parts[0]);
+end;
+
+procedure TIdeFormDesigner.ApplyAlign(AAcross, ADown: Integer);
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  case AAcross of
+    1: Design.Designer.AlignSelection(daLefts);
+    2: Design.Designer.AlignSelection(daCenters);
+    3: Design.Designer.AlignSelection(daRights);
+    4: Design.Designer.AlignSelection(daSpaceAcross);
+    5: Design.Designer.AlignSelection(daCenterInWindowAcross);
+  end;
+  case ADown of
+    1: Design.Designer.AlignSelection(daTops);
+    2: Design.Designer.AlignSelection(daMiddles);
+    3: Design.Designer.AlignSelection(daBottoms);
+    4: Design.Designer.AlignSelection(daSpaceDown);
+    5: Design.Designer.AlignSelection(daCenterInWindowDown);
+  end;
+end;
+
+procedure TIdeFormDesigner.ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+begin
+  for var Index := 0 to High(AOrder) do
+    AOrder[Index].TabOrder := Index;
+  if Assigned(ActiveDesign) then
+    ActiveDesign.Designer.Modified;
+end;
+
+procedure TIdeFormDesigner.AlignDialog;
+begin
+  if (ActiveDesign = nil) or (ActiveDesign.Designer.SelectionCount = 0) then
+    Exit;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditAlign)), 460, 290);
+  try
+    var Across := RadioGroupOf(Dialog, SRes(@SAlignAcross), [SRes(@SNoChange), SRes(@SAlignLefts), SRes(@SAlignCenters),
+      SRes(@SAlignRights), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 12, 210);
+    var Down := RadioGroupOf(Dialog, SRes(@SAlignDown), [SRes(@SNoChange), SRes(@SAlignTops), SRes(@SAlignCenters),
+      SRes(@SAlignBottoms), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 232, 210);
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ApplyAlign(Across.ItemIndex, Down.ItemIndex);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+{ Delphi's Creation Order: the non-visual components, moved up and down }
+procedure TIdeFormDesigner.CreationOrderDialog;
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  var Order := Design.Designer.NonVisualComponents;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditCreationOrder)), 340, 380);
+  try
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 230, 300);
+    for var Component in Order do
+      List.Items.Add(Component.Name + ': ' + Component.ClassName);
+    var Move := procedure(ADelta: Integer)
+      begin
+        var At := List.SelectedIndex;
+        if (At < 0) or (At + ADelta < 0) or (At + ADelta > High(Order)) then
+          Exit;
+        var Swap := Order[At];
+        Order[At] := Order[At + ADelta];
+        Order[At + ADelta] := Swap;
+        List.Items.Clear;
+        for var Component in Order do
+          List.Items.Add(Component.Name + ': ' + Component.ClassName);
+        List.SelectedIndex := At + ADelta;
+      end;
+    var Up := TSCButton.Create(Dialog);
+    Up.Parent := Dialog;
+    Up.Caption := #$2191;
+    Up.SetBounds(252, 12, 72, 28);
+    Up.OnClick := TabOrderMoveHandler(Move, -1);
+    var Down := TSCButton.Create(Dialog);
+    Down.Parent := Dialog;
+    Down.Caption := #$2193;
+    Down.SetBounds(252, 46, 72, 28);
+    Down.OnClick := TabOrderMoveHandler(Move, 1);
+    if List.Items.Count > 0 then
+      List.SelectedIndex := 0;
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      Design.Designer.SetCreationOrder(Order);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeFormDesigner.TabOrderDialog;
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  { the tab stops of the selected container, else of the form }
+  var Container: UI.Controls.TControl := Design.Surface;
+  if Assigned(Design.Designer.Selected) and Design.Designer.Selected.AcceptsControls then
+    Container := Design.Designer.Selected;
+  var Order := Shell.TabStops(Container);
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), 340, 380);
+  try
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 230, 300);
+    for var Control in Order do
+      List.Items.Add(Control.Name + ': ' + Control.ClassName);
+    var Move := procedure(ADelta: Integer)
+      begin
+        var At := List.SelectedIndex;
+        if (At < 0) or (At + ADelta < 0) or (At + ADelta > High(Order)) then
+          Exit;
+        var Swap := Order[At];
+        Order[At] := Order[At + ADelta];
+        Order[At + ADelta] := Swap;
+        List.Items.Clear;
+        for var Control in Order do
+          List.Items.Add(Control.Name + ': ' + Control.ClassName);
+        List.SelectedIndex := At + ADelta;
+      end;
+    var Up := TSCButton.Create(Dialog);
+    Up.Parent := Dialog;
+    Up.Caption := #$2191;
+    Up.SetBounds(252, 12, 72, 28);
+    Up.OnClick := TabOrderMoveHandler(Move, -1);
+    var Down := TSCButton.Create(Dialog);
+    Down.Parent := Dialog;
+    Down.Caption := #$2193;
+    Down.SetBounds(252, 46, 72, 28);
+    Down.OnClick := TabOrderMoveHandler(Move, 1);
+    if List.Items.Count > 0 then
+      List.SelectedIndex := 0;
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ApplyTabOrder(Order);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeFormDesigner.DesignMenuLayout: TArray<string>;
+begin
+  Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
+    'edit.selectAll', '<'];
+  { Control > only with a control selected (the form itself is not one), as d7studio's }
+  var Design := ActiveDesign;
+  if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
+    Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<'];
+  Result := Result + ['-',
+    '>' + SRes(@SMenuPosition), 'edit.alignToGrid', '-', 'edit.align', 'edit.size', 'edit.scale', '<',
+    '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<', '-',
+    'edit.tabOrder', 'edit.creationOrder', '-', 'edit.lockControls', 'designer.hideNonVisual', '-',
+    'designer.revertToInherited', '-', 'designer.viewAsText'];
+end;
+
+function TIdeFormDesigner.DesignVerbs(ADesign: TDesign): TArray<string>;
+begin
+  Result := nil;
+  var Editor := GetComponentEditor(ADesign.Designer.ComponentOf(ADesign.Designer.Selected), ADesign.Designer);
+  if Editor = nil then
+    Exit;
+  try
+    for var Index := 0 to Editor.GetVerbCount - 1 do
+      Result := Result + [Editor.GetVerb(Index)];
+  finally
+    Editor.Free;
+  end;
+end;
+
+procedure TIdeFormDesigner.DesignContextMenu(AScreenX, AScreenY: Integer);
+begin
+  FreeAndNil(DesignPopup);
+  DesignPopupAt := Point(AScreenX, AScreenY);
+  var Popup := TSCPopupMenu.Create(Shell);
+  DesignPopup := Popup;
+  { the selected component's verbs first, as Delphi's }
+  if Assigned(ActiveDesign) then
+  begin
+    var Verbs := DesignVerbs(ActiveDesign);
+    for var Index := 0 to High(Verbs) do
+    begin
+      var Holder := TVerbHolder.Create(Popup);
+      Holder.Design := ActiveDesign.Designer;
+      Holder.Index := Index;
+      Popup.AddItem(Verbs[Index], Holder.Click);
+    end;
+    if Length(Verbs) > 0 then
+      Popup.AddSeparator;
+  end;
+  Shell.AddCommandItems(Popup, DesignMenuLayout);
+  Popup.Popup(AScreenX, AScreenY);
+end;
+
+procedure TIdeFormDesigner.SelectAllInDesign(ADesign: TDesign);
+begin
+  if ADesign = nil then
+    Exit;
+  var First := True;
+  for var Index := 0 to ADesign.Surface.ChildCount - 1 do
+    if ADesign.Surface.Children[Index].Owner = ADesign.Surface then
+      if First then
+      begin
+        ADesign.Designer.Select(ADesign.Surface.Children[Index]);
+        First := False;
+      end
+      else
+        ADesign.Designer.ToggleSelection(ADesign.Surface.Children[Index]);
+end;
+
+function TIdeFormDesigner.OpenDesignText(const AFileName, AText: string): TDesign;
+begin
+  var Text := AText;
+  { the base forms, the farthest first: each one's extends, in the same folder }
+  var BaseTexts: TArray<string> := nil;
+  var Current := Text;
+  for var Depth := 1 to 8 do
+  begin
+    var At := Pos(' extends ', Copy(Current, 1, Pos('{', Current)));
+    if At = 0 then
+      Break;
+    var BaseClass := Trim(Copy(Current, At + 9, Pos('{', Current) - At - 9));
+    var BaseFile := FormFileOfClass(ExtractFilePath(AFileName), BaseClass);
+    if BaseFile = '' then
+      Break;
+    Current := TFile.ReadAllText(BaseFile, TEncoding.UTF8);
+    BaseTexts := [Current] + BaseTexts;
+  end;
+  Result := TDesign.Create;
+  Result.FileName := AFileName;
+  { owned by the shell: it goes with it (after the shell's destructor lets go of it) }
+  Result.Surface := UI.Forms.TForm.Create(Shell);
+  { Delphi's embedded designer: the form in its editor tab - a window over the
+    tab's area (it clips the form) holds the form as a child window }
+  { the unit's tab (opened when it is not); a form without a unit gets a tab of its own }
+  var Page: TPageTabSheet;
+  var UnitFile := ChangeFileExt(AFileName, '.pas');
+  if FileExists(UnitFile) then
+  begin
+    Shell.OpenFile(UnitFile);
+    Page := Shell.Tabs.ActivePage;
+  end
+  else
+  begin
+    Page := Shell.Tabs.AddTab(ExtractFileName(AFileName));
+    Page.Hint := AFileName;
+  end;
+  Result.Page := Page;
+  Result.Showing := True;
+  { the design area on the tab (placed over its whole area by PlaceDesigns), the form inside it: no windows }
+  var Backdrop := TDesignBackdrop.Create(nil);
+  Backdrop.Surface := Result.Surface;
+  Result.Backdrop := Backdrop;
+  Backdrop.Visible := False;
+  Backdrop.Parent := Page;
+  Result.Surface.Parent := Backdrop;
+  Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
+  Result.IsDataModule := FileExists(UnitFile) and
+    LowerCase(TFile.ReadAllText(UnitFile, TEncoding.UTF8)).Replace(' ', '').Contains('=class(tdatamodule)');
+  { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
+  Result.Backdrop.PlaceSurface;
+  for var Diag in Result.Designed.Diagnostics do
+    Shell.Log(Diag.ToText);
+  Result.Designer := TFormDesigner.CreateDesigned(Result.Designed);
+  Result.Designer.OnSelect := DesignSelected;
+  Result.Designer.OnChange := DesignChanged;
+  Result.Designer.OnDefaultAction := DesignDefaultAction;
+  Result.Backdrop.Designer := Result.Designer;
+  Result.UndoTexts := TStringList.Create;
+  Result.RedoTexts := TStringList.Create;
+  Result.SavedText := Result.Designer.Save;
+  Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
+  Result.Designer.OnContextMenu := DesignContextMenu;
+  Result.Designer.Grid := Shell.Options.GridSize;
+  Result.Designer.GridVisible := Shell.Options.ShowGrid;
+  Result.Designer.SnapLines := Shell.Options.SnapLines;
+  Result.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
+  Result.Surface.Designer := Result.Designer;
+  Result.Surface.Visible := True;
+  Shell.Tabs.ActivePage := Page;
+  Designs := Designs + [Result];
+  LastDesign := Result;
+  Shell.RefreshStructure;
+  PlaceDesigns;
+  { Delphi's: the form opened is in the inspector at once (its selection - the form itself when none) }
+  var Inspected := Result.Designer.ComponentOf(Result.Designer.Selected);
+  Shell.Inspector.Component := if Assigned(Inspected) then Inspected else Result.Surface;
+  Shell.FillInstances;
+  Shell.Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
+end;
+
+function TIdeFormDesigner.DesignOnPage(APage: TPageTabSheet): TDesign;
+begin
+  Result := nil;
+  if APage = nil then
+    Exit;
+  for var Open in Designs do
+    if Open.Page = APage then
+      Exit(Open);
+end;
+
+function TIdeFormDesigner.ActiveDesign: TDesign;
+begin
+  Result := DesignOnPage(Shell.Tabs.ActivePage);
+  if Assigned(Result) and not Result.Showing then
+    Result := nil;
+end;
+
+{ each design's window over its tab's area when that tab shows, hidden otherwise }
+procedure TIdeFormDesigner.PlaceDesigns;
+begin
+  { the positioner shows the form in front }
+  if Assigned(Shell.Positioner) then
+    Shell.Positioner.Form := if Assigned(ActiveDesign) then ActiveDesign.Surface else nil;
+  for var Open in Designs do
+  begin
+    if (Open.Page <> Shell.Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
+    begin
+      Open.Backdrop.Visible := False;
+      Continue;
+    end;
+    { over the whole tab, in front of its code }
+    Open.Backdrop.SetBounds(0, 0, Open.Page.Width, Open.Page.Height);
+    Open.Backdrop.BringToFront;
+    Open.Backdrop.Visible := True;
+    Open.Backdrop.PlaceSurface;
+  end;
+end;
+
+{ F12: from a unit to its form file (X.pas -> X.form) and back }
+function TIdeFormDesigner.FormTextShowing: Boolean;
+begin
+  var Design := DesignOnPage(Shell.Tabs.ActivePage);
+  Result := Assigned(Design) and Assigned(Design.TextEditor) and Design.TextEditor.Visible;
+end;
+
+procedure TIdeFormDesigner.ToggleFormUnit;
+begin
+  { the tab's design: in front or behind its code, on the same tab }
+  var Design := DesignOnPage(Shell.Tabs.ActivePage);
+  { the form as text: it and the code in turn (Delphi's F12), the design made again only by Alt+F12 }
+  if Assigned(Design) and Assigned(Design.TextEditor) then
+  begin
+    if Design.TextEditor.Visible then
+    begin
+      Design.TextEditor.Visible := False;
+      Shell.StructureSignature := '';
+      Shell.RefreshCodeStructure;
+      if Assigned(Shell.ActiveEditor) and Shell.ActiveEditor.CanFocus then
+        Shell.ActiveEditor.SetFocus;
+    end
+    else
+    begin
+      Design.TextEditor.Visible := True;
+      Design.TextEditor.BringToFront;
+      if Design.TextEditor.CanFocus then
+        Design.TextEditor.SetFocus;
+    end;
+    Shell.UpdateChrome;
+    { the Code / Design tabs below as the side in front }
+    Shell.UpdateStatus(nil);
+    Exit;
+  end;
+  if Assigned(Design) then
+  begin
+    if Design.Showing and (Shell.ActiveEditor = nil) then
+      Exit;
+    Design.Showing := not Design.Showing;
+    PlaceDesigns;
+    if Design.Showing then
+    begin
+      LastDesign := Design;
+      Shell.Inspector.Component := Design.Designer.ComponentOf(Design.Designer.Selected);
+      Shell.RefreshStructure;
+    end
+    else
+    begin
+      { Delphi's: the code of a form - the inspector keeps the form's selection }
+      Shell.Inspector.Component := Design.Designer.ComponentOf(Design.Designer.Selected);
+      Shell.StructureSignature := '';
+      Shell.RefreshCodeStructure;
+      if Assigned(Shell.ActiveEditor) and Shell.ActiveEditor.CanFocus then
+        Shell.ActiveEditor.SetFocus;
+    end;
+    Exit;
+  end;
+  if Assigned(Shell.Tabs.ActivePage) then
+  begin
+    var FormFile := ChangeFileExt(Shell.Tabs.ActivePage.Hint, '.form');
+    if FileExists(FormFile) then
+      OpenDesign(FormFile);
+  end;
+end;
+
+procedure TIdeFormDesigner.SaveDesign(ADesign: TDesign);
+begin
+  SyncFormFields(ADesign);
+  TFile.WriteAllText(ADesign.FileName, ADesign.Designer.Save, TEncoding.UTF8);
+  ADesign.Modified := False;
+  Shell.Log(SRes(@SLogSave, [ExtractFileName(ADesign.FileName)]));
+end;
+
+procedure TIdeFormDesigner.FillPalette;
+begin
+  var Classes: TArray<TClass>;
+  for var ComponentClass in RegisteredFormClasses do
+    { controls and the non-visual components (TTimer: a tile on the form), not forms }
+    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) and
+      { a bare frame is an empty panel: a frame is placed by its own class }
+      (ComponentClass <> UI.ExtCtrls.TFrame) and not ComponentClass.InheritsFrom(UI.ExtCtrls.TDataModule) then
+      Classes := Classes + [TClass(ComponentClass)];
+  Shell.Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
+    function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
+end;
+
+procedure TIdeFormDesigner.PalettePlace(ASender: TObject; AClass: TClass);
+begin
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  { a data module holds non-visual components only (Delphi's) }
+  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
+    Exit;
+  LastDesign.Designer.PlaceClass := nil;
+  if AClass.InheritsFrom(UI.Controls.TControl) then
+    LastDesign.Designer.AddControl(UI.Controls.TControlClass(AClass), nil, 16, 16)
+  else
+    LastDesign.Designer.AddComponent(TComponentClass(AClass), 16, 16);
+end;
+
+procedure TIdeFormDesigner.DesignSelected(Sender: TObject);
+begin
+  for var Open in Designs do
+    if (Open.Designer = Sender) and (Open <> LastDesign) then
+    begin
+      LastDesign := Open;
+      Shell.RefreshStructure;
+    end;
+  { several selected: the inspector shows (and sets) what they have in common, as Delphi's }
+  var Designer := TFormDesigner(Sender);
+  if Designer.SelectionCount > 1 then
+  begin
+    var Objects: TArray<TObject> := nil;
+    for var Index := 0 to Designer.SelectionCount - 1 do
+      Objects := Objects + [TObject(Designer.ComponentOf(Designer.Selection[Index]))];
+    Shell.Inspector.SetObjects(Objects);
+    Shell.InspectedCount := Length(Objects);
+  end
+  else
+  begin
+    Shell.Inspector.Component := Designer.ComponentOf(Designer.Selected);
+    Shell.InspectedCount := 1;
+  end;
+  Shell.FillInstances;
+  { the form's size handles show while the form itself is selected }
+  for var Open in Designs do
+    if (Open.Designer = Sender) and Assigned(Open.Backdrop) then
+      Open.Backdrop.Redraw;
+end;
+
+procedure TIdeFormDesigner.SyncFormFields(ADesign: TDesign);
+begin
+  var UnitFile := ChangeFileExt(ADesign.FileName, '.pas');
+  if not FileExists(UnitFile) then
+    Exit;
+  var Lines := TStringList.Create;
+  try
+    { the editor's text when the unit is open: what the user typed is kept }
+    Lines.Text := Shell.UnitText(UnitFile);
+    var Changed := False;
+    var InsertAt, MethodAt: Integer;
+    if not FormClassSlots(Lines, ADesign.Designed.FormClassName, InsertAt, MethodAt) then
+      Exit;
+    var ClassLine := 0;
+    for var Index := InsertAt - 1 downto 0 do
+      if Pos('=class(', LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]))) > 0 then
+      begin
+        ClassLine := Index;
+        Break;
+      end;
+    var ClassEnd := if MethodAt < Lines.Count then MethodAt else Lines.Count - 1;
+    { the fields the class declares - every name of a list too (A, B, C: TButton; one written by hand: it was
+      not seen, and the same fields were added again) }
+    var DeclaredFields := TStringList.Create;
+    DeclaredFields.CaseSensitive := False;
+    for var Index := ClassLine to ClassEnd do
+    begin
+      var Declaration := LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]));
+      if Pos('//', Declaration) > 0 then
+        Declaration := Copy(Declaration, 1, Pos('//', Declaration) - 1);
+      var Colon := Pos(':', Declaration);
+      if (Colon = 0) or Declaration.StartsWith('procedure') or Declaration.StartsWith('function') or
+        Declaration.StartsWith('property') or Declaration.StartsWith('constructor') or Declaration.StartsWith('destructor') then
+        Continue;
+      for var FieldName in Copy(Declaration, 1, Colon - 1).Split([',']) do
+        if FieldName <> '' then
+          DeclaredFields.Add(FieldName);
+    end;
+    var UsesNeeded := TStringList.Create;
+    try
+      for var Index := 0 to ADesign.Surface.ComponentCount - 1 do
+      begin
+        var Component := ADesign.Surface.Components[Index];
+        if (Component.Name = '') or ADesign.Designer.IsInherited(Component) then
+          Continue;
+        if DeclaredFields.IndexOf(Component.Name) < 0 then
+        begin
+          { one field a line (the designer's way) }
+          Lines.Insert(InsertAt, '    ' + Component.Name + ': ' + Component.ClassName + ';');
+          Inc(InsertAt);
+          Changed := True;
+        end;
+        if (UsesNeeded.IndexOf(Component.UnitName) < 0) and not LowerCase(Lines.Text).Contains(LowerCase(Component.UnitName)) then
+          UsesNeeded.Add(Component.UnitName);
+      end;
+      { the units of those classes: into the first uses clause }
+      if UsesNeeded.Count > 0 then
+        for var Index := 0 to Lines.Count - 1 do
+          if LowerCase(Trim(Lines[Index])).StartsWith('uses') then
+          begin
+            for var Inner := Index to Lines.Count - 1 do
+              if Pos(';', Lines[Inner]) > 0 then
+              begin
+                var At := Pos(';', Lines[Inner]);
+                Lines[Inner] := Copy(Lines[Inner], 1, At - 1) + ', ' + string.Join(', ', UsesNeeded.ToStringArray) +
+                  Copy(Lines[Inner], At, MaxInt);
+                Changed := True;
+                Break;
+              end;
+            Break;
+          end;
+    finally
+      UsesNeeded.Free;
+      DeclaredFields.Free;
+    end;
+    if Changed then
+      Shell.SetUnitText(UnitFile, Lines.Text, True);
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TIdeFormDesigner.DesignDefaultAction(Sender: TObject);
+begin
+  var Design: TDesign := nil;
+  for var Open in Designs do
+    if Open.Designer = Sender then
+      Design := Open;
+  if (Design = nil) or (Design.Designer.Selected = nil) then
+    Exit;
+  var Component: TComponent := Design.Designer.ComponentOf(Design.Designer.Selected);
+  { a component editor with verbs: its Edit (Delphi) }
+  var Editor := GetComponentEditor(Component, Design.Designer);
+  if Assigned(Editor) then
+    try
+      if Editor.GetVerbCount > 0 then
+      begin
+        Editor.Edit;
+        Exit;
+      end;
+    finally
+      Editor.Free;
+    end;
+  { the default event: the first of these the component has, a TNotifyEvent }
+  var EventName := '';
+  for var Candidate in ['OnClick', 'OnChange', 'OnCreate', 'OnShow'] do
+  begin
+    var Info := GetPropInfo(Component, Candidate);
+    if Assigned(Info) and (Info^.PropType^.Kind = tkMethod) and SameText(string(Info^.PropType^.Name), 'TNotifyEvent') then
+    begin
+      EventName := Candidate;
+      Break;
+    end;
+  end;
+  if EventName <> '' then
+    Shell.CreateEventHandler(Design, Component, EventName);
+end;
+
+function TIdeFormDesigner.DesignOf(AComponent: TComponent): TDesign;
+begin
+  Result := nil;
+  for var Open in Designs do
+    if Assigned(AComponent) and ((AComponent = Open.Surface) or (AComponent.Owner = Open.Surface)) then
+      Exit(Open);
+end;
+
+procedure TIdeFormDesigner.LoadComponentTemplates;
+begin
+  var Names: TArray<string> := nil;
+  if DirectoryExists(Shell.TemplatesFolder) then
+    for var FileName in TDirectory.GetFiles(Shell.TemplatesFolder, '*.form') do
+      Names := Names + [ChangeFileExt(ExtractFileName(FileName), '')];
+  Shell.Palette.TemplateNames := Names;
+end;
+
+function TIdeFormDesigner.CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+begin
+  Result := False;
+  var Design := ADesign;
+  if (Design = nil) or (Trim(AName) = '') then
+    Exit;
+  var Text := Design.Designer.SelectionText;
+  if Text = '' then
+    Exit;
+  { the event links stay behind: their handlers are in this form's unit, not in the one it is placed on }
+  var Kept: TArray<string> := nil;
+  for var Line in Text.Replace(#13#10, #10).Split([#10]) do
+  begin
+    var Trimmed := Trim(Line);
+    var At := Pos('=', Trimmed);
+    var IsEvent := Trimmed.StartsWith('On') and (At > 0) and IsValidIdent(Trim(Copy(Trimmed, 1, At - 1))) and
+      IsValidIdent(Trim(Copy(Trimmed, At + 1, MaxInt)));
+    if not IsEvent then
+      Kept := Kept + [Line];
+  end;
+  ForceDirectories(Shell.TemplatesFolder);
+  TFile.WriteAllText(TPath.Combine(Shell.TemplatesFolder, Trim(AName) + '.form'), string.Join(#10, Kept), TEncoding.UTF8);
+  LoadComponentTemplates;
+  Result := True;
+end;
+
+function TIdeFormDesigner.PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+begin
+  Result := False;
+  var FileName := TPath.Combine(Shell.TemplatesFolder, AName + '.form');
+  if (ADesign = nil) or not FileExists(FileName) then
+    Exit;
+  Result := ADesign.Designer.PasteText(TFile.ReadAllText(FileName, TEncoding.UTF8));
+end;
+
+procedure TIdeFormDesigner.PaletteTemplate(ASender: TObject; const AName: string);
+begin
+  PlaceComponentTemplate(LastDesign, AName);
+end;
+
+procedure TIdeFormDesigner.PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
+begin
+  if not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  { the shown design the point is on }
+  var Design: TDesign := nil;
+  var X, Y: Single;
+  for var Open in Designs do
+  begin
+    { the design in front: its page the shown one, its form (not its code) showing }
+    if not Open.Showing or (Open.Page <> Shell.Tabs.ActivePage) then
+      Continue;
+    var At := Open.Surface.ScreenToPixels(AScreenPoint);
+    X := At.X / Open.Surface.Scale / Open.Surface.Zoom;
+    Y := At.Y / Open.Surface.Scale / Open.Surface.Zoom;
+    if (X >= 0) and (Y >= 0) and (X < Open.Surface.Width) and (Y < Open.Surface.Height) then
+    begin
+      Design := Open;
+      Break;
+    end;
+  end;
+  if (Design = nil) or (Design.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl)) then
+    Exit;
+  Design.Designer.PlaceClass := nil;
+  if AClass.InheritsFrom(UI.Controls.TControl) then
+  begin
+    { the innermost control there that takes children (a panel, a group box), else the form }
+    var Into: UI.Controls.TControl := nil;
+    var Under := Design.Surface.ControlAt(X, Y);
+    while Assigned(Under) and (Under <> Design.Surface) do
+    begin
+      if Under.AcceptsControls then
+      begin
+        Into := Under;
+        Break;
+      end;
+      Under := Under.Parent;
+    end;
+    var LeftAt := X;
+    var TopAt := Y;
+    var Walk := Into;
+    while Assigned(Walk) and (Walk <> Design.Surface) do
+    begin
+      LeftAt := LeftAt - Walk.Left;
+      TopAt := TopAt - Walk.Top;
+      Walk := Walk.Parent;
+    end;
+    Design.Designer.AddControl(UI.Controls.TControlClass(AClass), Into, LeftAt, TopAt);
+  end
+  else
+    Design.Designer.AddComponent(TComponentClass(AClass), X, Y);
+end;
+
+procedure TIdeFormDesigner.PaletteMenu(ASender: TObject; AX, AY: Integer);
+begin
+  var Panel := Shell.PanelById('palette');
+  if Assigned(Panel) then
+    Shell.ShowPanelMenu(Panel, Point(AX, AY));
+end;
+
+procedure TIdeFormDesigner.PalettePick(ASender: TObject; AClass: TClass);
+begin
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
+    Exit;
+  { a control, or a non-visual component (a tile on the form) }
+  LastDesign.Designer.PlaceClass := TComponentClass(AClass);
+  Shell.Palette.Used(AClass);
+end;
+
+procedure TIdeFormDesigner.DesignChanged(Sender: TObject);
+begin
+  for var Open in Designs do
+    if Open.Designer = Sender then
+    begin
+      Open.Modified := True;
+      LastDesign := Open;
+      { the text before this change, to undo (a hundred steps) }
+      if not RemakingDesign and Assigned(Open.UndoTexts) then
+      begin
+        var Now := Open.Designer.Save;
+        if Now <> Open.SavedText then
+        begin
+          Open.UndoTexts.Add(Open.SavedText);
+          if Open.UndoTexts.Count > 100 then
+            Open.UndoTexts.Delete(0);
+          Open.RedoTexts.Clear;
+          Open.SavedText := Now;
+        end;
+      end;
+      { the title bar shows the form's caption and size }
+      if Assigned(Open.Backdrop) then
+        Open.Backdrop.Redraw;
+    end;
+  Shell.RefreshStructure;
+end;
+
+{ a platform form: its unit (the class, the form file embedded and registered) and its form file }
+procedure TIdeFormDesigner.NewForm;
+begin
+  var Name := Shell.FreeName('Form', '.pas');
+  var Folder := IncludeTrailingPathDelimiter(Shell.FFolder);
+  Shell.WriteSourceFile(Folder + Name + '.pas',
+    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+    'interface' + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.Forms', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
+    'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
+    'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    'end.' + sLineBreak);
+  TFile.WriteAllText(Folder + Name + '.form',
+    'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
+    '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
+  Shell.AddToProgram(Name);
+  Shell.OpenFolder(Shell.FFolder);
+  Shell.OpenFile(Folder + Name + '.pas');
+  OpenDesign(Folder + Name + '.form');
+end;
+
+end.

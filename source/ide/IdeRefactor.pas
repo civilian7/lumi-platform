@@ -442,7 +442,7 @@ begin
     Owner := Node.Parent;
   var DeclUnit := Shell.CodeInsight.Outlines.Outline(DeclFile, Shell.UnitText(DeclFile)).UnitName;
   if Assigned(Owner) then
-    for var Open in Shell.Designs do
+    for var Open in Shell.FormDesigner.Designs do
       if SameText(Open.Designed.FormClassName, Owner.Name) then
         for var Index := 0 to Open.Designed.Events.Count - 1 do
           if SameText(Open.Designed.Events.ValueFromIndex[Index], AOldName) then
@@ -1017,7 +1017,7 @@ begin
   var NewForm := ChangeFileExt(NewFile, '.form');
   if FileExists(OldForm) then
     RenameFile(OldForm, NewForm);
-  for var Open in Shell.Designs do
+  for var Open in Shell.FormDesigner.Designs do
     if SameText(Open.FileName, OldForm) then
       Open.FileName := NewForm;
   { its page follows it }

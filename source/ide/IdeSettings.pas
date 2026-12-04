@@ -574,7 +574,7 @@ begin
           var Child := AParent.Controls[Index];
           { a form being designed: the user's, as it is }
           var Designed := False;
-          for var Open in Shell.Designs do
+          for var Open in Shell.FormDesigner.Designs do
             Designed := Designed or (TObject(Child) = TObject(Open.Surface));
           if Designed then
             Continue;
@@ -597,7 +597,7 @@ begin
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
     if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
       ApplyEditorOptions(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
-  for var Open in Shell.Designs do
+  for var Open in Shell.FormDesigner.Designs do
   begin
     Open.Designer.Grid := Shell.Options.GridSize;
     Open.Designer.GridVisible := Shell.Options.ShowGrid;

@@ -1,0 +1,563 @@
+{
+  "doc": {
+    "en": "What the View menu shows: tool windows, editor options, tool bars.",
+    "ko": "보기 메뉴가 보이는 것: 도구 창, 편집기 보기 옵션, 도구 모음."
+  },
+  "services": [
+    {
+      "name": "View",
+      "stage": 5,
+      "doc": {
+        "en": "The tool windows and the editor's view options.",
+        "ko": "도구 창과 편집기 보기 옵션."
+      },
+      "methods": [
+        {
+          "name": "Windows",
+          "command": "view.windows",
+          "doc": {
+            "en": "The tool windows: id, title, shown, docked where.",
+            "ko": "도구 창 목록: id, 제목, 보임 여부, 도킹 자리."
+          },
+          "result": {
+            "type": "json"
+          }
+        },
+        {
+          "name": "HideWindow",
+          "command": "view.hideWindow",
+          "doc": {
+            "en": "A tool window hidden by its id.",
+            "ko": "id 로 도구 창을 숨긴다."
+          },
+          "args": [
+            {
+              "name": "window",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "ShowProjects",
+          "command": "view.projects",
+          "doc": {
+            "en": "The Projects window shown and focused.",
+            "ko": "프로젝트 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowObjectInspector",
+          "command": "view.objectInspector",
+          "doc": {
+            "en": "The Object Inspector window shown and focused.",
+            "ko": "객체 인스펙터 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowStructure",
+          "command": "view.structure",
+          "doc": {
+            "en": "The Structure window shown and focused.",
+            "ko": "구조 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowToolPalette",
+          "command": "view.toolPalette",
+          "doc": {
+            "en": "The Tool Palette window shown and focused.",
+            "ko": "도구 팔레트 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowMessages",
+          "command": "view.messages",
+          "doc": {
+            "en": "The Messages window shown and focused.",
+            "ko": "메시지 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowMessageInfo",
+          "command": "view.messageInfo",
+          "doc": {
+            "en": "The Additional Message Info window shown and focused.",
+            "ko": "추가 메시지 정보 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowClassExplorer",
+          "command": "view.classExplorer",
+          "doc": {
+            "en": "The Class Explorer window shown and focused.",
+            "ko": "클래스 탐색기 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowFileExplorer",
+          "command": "view.fileExplorer",
+          "doc": {
+            "en": "The File Explorer window shown and focused.",
+            "ko": "파일 탐색기 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowModelView",
+          "command": "view.modelView",
+          "doc": {
+            "en": "The Model View window shown and focused.",
+            "ko": "모델 뷰 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowUnitDependencies",
+          "command": "view.unitDependencies",
+          "doc": {
+            "en": "The Unit Dependencies window shown and focused.",
+            "ko": "유닛 의존 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowCodeMetrics",
+          "command": "view.codeMetrics",
+          "doc": {
+            "en": "The Code Metrics window shown and focused.",
+            "ko": "코드 지표 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowToDoList",
+          "command": "view.toDoList",
+          "doc": {
+            "en": "The To-Do List window shown and focused.",
+            "ko": "할 일 목록 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowBookmarks",
+          "command": "view.bookmarks",
+          "doc": {
+            "en": "The Bookmarks window shown and focused.",
+            "ko": "책갈피 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowFindResults",
+          "command": "view.findResults",
+          "doc": {
+            "en": "The Find Results window shown and focused.",
+            "ko": "찾기 결과 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDataExplorer",
+          "command": "view.dataExplorer",
+          "doc": {
+            "en": "The Data Explorer window shown and focused.",
+            "ko": "데이터 탐색기 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowTestExplorer",
+          "command": "view.testExplorer",
+          "doc": {
+            "en": "The Test Explorer window shown and focused.",
+            "ko": "테스트 탐색기 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowGitHistory",
+          "command": "view.gitHistory",
+          "doc": {
+            "en": "The Git History window shown and focused.",
+            "ko": "Git 기록 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowTerminal",
+          "command": "view.terminal",
+          "doc": {
+            "en": "The Terminal window shown and focused.",
+            "ko": "터미널 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowAssistant",
+          "command": "view.assistant",
+          "doc": {
+            "en": "The AI Assistant window shown and focused.",
+            "ko": "AI 도우미 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugBreakpoints",
+          "command": "view.debug.breakpoints",
+          "doc": {
+            "en": "The Breakpoints window shown and focused.",
+            "ko": "중단점 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugCallStack",
+          "command": "view.debug.callStack",
+          "doc": {
+            "en": "The Call Stack window shown and focused.",
+            "ko": "호출 스택 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugWatches",
+          "command": "view.debug.watches",
+          "doc": {
+            "en": "The Watches window shown and focused.",
+            "ko": "조사식 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugLocalVariables",
+          "command": "view.debug.localVariables",
+          "doc": {
+            "en": "The Local Variables window shown and focused.",
+            "ko": "지역 변수 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugThreads",
+          "command": "view.debug.threads",
+          "doc": {
+            "en": "The Threads window shown and focused.",
+            "ko": "스레드 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugModules",
+          "command": "view.debug.modules",
+          "doc": {
+            "en": "The Modules window shown and focused.",
+            "ko": "모듈 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugEventLog",
+          "command": "view.debug.eventLog",
+          "doc": {
+            "en": "The Event Log window shown and focused.",
+            "ko": "이벤트 로그 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugMemoryLeaks",
+          "command": "view.debug.memoryLeaks",
+          "doc": {
+            "en": "The Memory Leaks window shown and focused.",
+            "ko": "메모리 누수 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowDebugCpu",
+          "command": "view.debug.cpu",
+          "doc": {
+            "en": "The CPU window shown and focused.",
+            "ko": "CPU 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "ShowWelcomePage",
+          "command": "view.welcomePage",
+          "doc": {
+            "en": "The Welcome Page window shown and focused.",
+            "ko": "시작 페이지 창을 보이고 초점을 준다."
+          }
+        },
+        {
+          "name": "NewEditWindow",
+          "command": "view.newEditWindow",
+          "doc": {
+            "en": "A new edit window on the file in front.",
+            "ko": "새 편집 창을 연다."
+          }
+        },
+        {
+          "name": "ComponentList",
+          "command": "view.componentList",
+          "doc": {
+            "en": "The Component List dialog.",
+            "ko": "컴포넌트 목록 대화 상자."
+          }
+        },
+        {
+          "name": "ToggleFormUnit",
+          "command": "view.toggleFormUnit",
+          "doc": {
+            "en": "The form of the unit in front, or the unit of the form.",
+            "ko": "앞에 있는 유닛의 폼, 또는 폼의 유닛으로 바꾼다."
+          }
+        },
+        {
+          "name": "Units",
+          "command": "view.units",
+          "doc": {
+            "en": "The Units dialog.",
+            "ko": "유닛 대화 상자."
+          }
+        },
+        {
+          "name": "Forms",
+          "command": "view.forms",
+          "doc": {
+            "en": "The Forms dialog.",
+            "ko": "폼 대화 상자."
+          }
+        },
+        {
+          "name": "ZoomIn",
+          "command": "view.zoomIn",
+          "doc": {
+            "en": "Zoom In in the editor in front.",
+            "ko": "앞에 있는 편집기 확대."
+          }
+        },
+        {
+          "name": "ZoomOut",
+          "command": "view.zoomOut",
+          "doc": {
+            "en": "Zoom Out in the editor in front.",
+            "ko": "앞에 있는 편집기 축소."
+          }
+        },
+        {
+          "name": "ZoomReset",
+          "command": "view.zoomReset",
+          "doc": {
+            "en": "Reset Zoom in the editor in front.",
+            "ko": "앞에 있는 편집기 원래 크기."
+          }
+        },
+        {
+          "name": "ZoomFit",
+          "command": "view.zoomFit",
+          "doc": {
+            "en": "Zoom to Fit in the editor in front.",
+            "ko": "앞에 있는 편집기 화면에 맞추기."
+          }
+        },
+        {
+          "name": "ToolbarsCustomize",
+          "command": "view.toolbars.customize",
+          "doc": {
+            "en": "The Customize dialog.",
+            "ko": "사용자 지정 대화 상자."
+          }
+        },
+        {
+          "name": "ToggleWordWrap",
+          "command": "view.wordWrap",
+          "doc": {
+            "en": "Word Wrap on or off (none given: the other way).",
+            "ko": "자동 줄 바꿈 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleMinimap",
+          "command": "view.minimap",
+          "doc": {
+            "en": "Minimap on or off (none given: the other way).",
+            "ko": "미니맵 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleStickyScroll",
+          "command": "view.stickyScroll",
+          "doc": {
+            "en": "Sticky Scroll on or off (none given: the other way).",
+            "ko": "고정 스크롤 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleCodeLens",
+          "command": "view.codeLens",
+          "doc": {
+            "en": "Code Lens on or off (none given: the other way).",
+            "ko": "코드 렌즈 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleParameterNames",
+          "command": "view.parameterNames",
+          "doc": {
+            "en": "Parameter Name Hints on or off (none given: the other way).",
+            "ko": "매개변수 이름 힌트 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleToolbarsStandard",
+          "command": "view.toolbars.standard",
+          "doc": {
+            "en": "The Standard tool bar on or off (none given: the other way).",
+            "ko": "표준 도구 모음 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleToolbarsDebug",
+          "command": "view.toolbars.debug",
+          "doc": {
+            "en": "The Debug tool bar on or off (none given: the other way).",
+            "ko": "디버그 도구 모음 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleToolbarsView",
+          "command": "view.toolbars.view",
+          "doc": {
+            "en": "The View tool bar on or off (none given: the other way).",
+            "ko": "보기 도구 모음 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleToolbarsDesktop",
+          "command": "view.toolbars.desktop",
+          "doc": {
+            "en": "The Desktop tool bar on or off (none given: the other way).",
+            "ko": "데스크톱 도구 모음 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "ToggleZenMode",
+          "command": "view.zenMode",
+          "doc": {
+            "en": "Zen Mode on or off (none given: the other way).",
+            "ko": "Zen 모드 켜기·끄기(주지 않으면 반대로)."
+          },
+          "args": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": true
+            }
+          ],
+          "result": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "events": [
+        {
+          "name": "view.windowShown",
+          "args": [
+            {
+              "name": "window",
+              "type": "string"
+            }
+          ],
+          "doc": {
+            "en": "A tool window was shown.",
+            "ko": "도구 창이 보였다."
+          }
+        },
+        {
+          "name": "view.windowHidden",
+          "args": [
+            {
+              "name": "window",
+              "type": "string"
+            }
+          ],
+          "doc": {
+            "en": "A tool window was hidden.",
+            "ko": "도구 창이 숨었다."
+          }
+        }
+      ]
+    }
+  ]
+}

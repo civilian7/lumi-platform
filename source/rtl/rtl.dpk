@@ -42,6 +42,9 @@ contains
   syncobjs,
   system.threading,
   contnrs,
+  widestrutils,
+  { FPC's widestrutils under Delphi's name, with the PWideChar routines it lacks }
+  System.WideStrUtils,
   variants,
   { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) }
   SCEncoding,

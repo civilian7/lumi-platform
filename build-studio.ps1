@@ -21,7 +21,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+$roots = @('vclcompat', 'net', 'ui', 'data', 'dbrtl', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
 $roots += Join-Path $Root 'tools\common'
@@ -77,7 +77,7 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
@@ -88,7 +88,7 @@ if ($Packages) {
   # statically, on the platform's RTL (lumi lib's static.cfg: the toolchain's product configuration without
   # its own RTL above System)
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
-  $log = & $Ppc -n "@$(Join-Path $Root 'lib\win64\static.cfg')" @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
+  $log = & $Ppc -n "@$(Join-Path $Root 'lib\win64\static.cfg')" "@$(Join-Path $Root 'platform.cfg')" @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
 }
 $errors = $log | Select-String -Pattern '(Error|Fatal):|did not build' | Select-Object -First 30 | ForEach-Object { $_.Line }
 $exe = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Program) + '.exe')

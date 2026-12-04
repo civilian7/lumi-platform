@@ -53,7 +53,7 @@ type
 const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
-  PlatformPackages: array[0..4] of string = ('rtlwin', 'rtl', 'ui', 'data', 'testing');
+  PlatformPackages: array[0..5] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclui');
@@ -1174,7 +1174,7 @@ end;
 
 function BuildLib: Boolean;
 var
-  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
+  UIDir, DataDir, DbRtlDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
   U: string;
   All: TStringArray;
   Index: TStringList;
@@ -1185,6 +1185,7 @@ begin
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
+  DbRtlDir := PlatformDir + 'source\dbrtl';
   DesignDir := PlatformDir + 'source\design';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
@@ -1195,7 +1196,7 @@ begin
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, ui, data, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, ui, data, testing -> ' + LibDir);
   { first the FPC units the platform builds itself (source\rtl\fpc) with the Windows API bindings
     (source\rtl\win32) they call through winrtl }
   Result := BuildFpcRtl;
@@ -1211,13 +1212,25 @@ begin
   { order: contained units without -FP, then the package, then the next one }
   { the platform's JSON and HTTP (source\net, rtl.dpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
+  { (and the platform's own RTL units beside rtl.dpk: System.WideStrUtils) }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do
-    if Result and (FileExists(NetDir + '\' + U + '.pas') or FileExists(WinDir + '\' + U + '.pas')) then
-      Result := Compile(if FileExists(NetDir + '\' + U + '.pas') then NetDir + '\' + U + '.pas' else WinDir + '\' + U + '.pas',
-        ['@' + NetDir + '\net.cfg'], LibDir, LibDir, [NetDir, WinDir, LibDir], False);
+    if Result then
+      for var Dir in [NetDir, WinDir, RtlDir] do
+        if FileExists(Dir + '\' + U + '.pas') then
+        begin
+          Result := Compile(Dir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
+            [NetDir, WinDir, RtlDir, LibDir], False);
+          Break;
+        end;
   if Result then
     Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
-      LibDir, LibDir, [LibDir, NetDir, WinDir], False);
+      LibDir, LibDir, [LibDir, NetDir, WinDir, RtlDir], False);
+  { the database runtime (Delphi's dbrtl): FPC's dataset units (built with the FPC RTL above) and the
+    platform's Data.SqlTimSt }
+  if Result then
+    Result := Compile(DbRtlDir + '\Data.SqlTimSt.pas', [], LibDir, LibDir, [DbRtlDir, LibDir], False);
+  if Result then
+    Result := Compile(DbRtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [DbRtlDir, LibDir], False);
   { the units ui.dpk contains, in its order (the package is the one list) }
   for U in PackageUnits(UIDir + '\ui.dpk') do
     if Result then

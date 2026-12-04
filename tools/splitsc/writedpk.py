@@ -23,7 +23,7 @@ HEAD = {
 }
 for i, p in enumerate(plan):
     name = PKG[i]
-    requires = ['rtlwin', 'rtl', 'ui'] + [PKG[r] for r in p['requires']]
+    requires = ['rtlwin', 'rtl', 'ui'] + (['dbrtl'] if name == 'sc' else []) + [PKG[r] for r in p['requires']]
     units = sorted((names.get(u, u) for u in p['units']), key=str.lower)
     text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
         name, HEAD[name], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in units))

@@ -12,10 +12,10 @@ package sc;
 requires
   rtl,
   rtlwin,
-  ui;
+  ui,
+  dbrtl;
 
 contains
-  Data.DB,
   SCActionTargets,
   SCAnimate,
   SCAnimEngine,
@@ -108,7 +108,7 @@ contains
   SCVoice,
   SCWic,
   SCYaml,
-  System.Win.ComObj,
+  comobj,
   Vcl.ActnList,
   Vcl.Clipbrd,
   Vcl.Dialogs,

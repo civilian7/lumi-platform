@@ -1,0 +1,20 @@
+package dbrtl;
+
+{ The database runtime, as Delphi's dbrtl: the dataset (TDataSet, TField ...), its messages, TBcd and
+  TSQLTimeStamp. FPC's units under Delphi's names (platform.cfg: Data.DB is DB, Data.DBConsts DBConst,
+  Data.FmtBcd FmtBCD) and the one Delphi unit FPC has no counterpart of (Data.SqlTimSt). Run-only:
+  what a program or a package with data-aware code requires. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtl;
+
+contains
+  db,
+  dbconst,
+  fmtbcd,
+  maskutils,
+  Data.SqlTimSt;
+
+end.

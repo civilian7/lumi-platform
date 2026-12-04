@@ -115,8 +115,6 @@ contains
   SCValidator,
   SCWicImageView,
   SCXlsx.Api,
-  System.Contnrs,
-  System.WideStrUtils,
   TextEditor.ActiveLine,
   TextEditor.Border,
   TextEditor.Caret.NonBlinking,

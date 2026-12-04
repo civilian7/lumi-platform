@@ -15,8 +15,9 @@ const
   DiagramMembers = 12;
 
 { the classes, records and interfaces of these outlines; an ancestor that is not among them is shown too,
-  without members (TForm <|-- TMainForm) }
-function ClassDiagramSource(const AOutlines: TArray<TOutline>): string;
+  without members (TForm <|-- TMainForm). AMemberLimit: a type's members shown at most (-1 all of them, 0 none: the
+  types and their lines only - the model view's Expand All and Collapse All) }
+function ClassDiagramSource(const AOutlines: TArray<TOutline>; AMemberLimit: Integer = DiagramMembers): string;
 { the units (their names) and what each uses among them: AUses[i] the names unit i uses }
 function UnitGraphSource(const AUnits: TArray<string>; const AUses: TArray<TArray<string>>): string;
 
@@ -65,7 +66,7 @@ begin
       Result := Result + [Trim(Part)];
 end;
 
-function ClassDiagramSource(const AOutlines: TArray<TOutline>): string;
+function ClassDiagramSource(const AOutlines: TArray<TOutline>; AMemberLimit: Integer): string;
 begin
   var Lines := TStringList.Create;
   var Known := TStringList.Create;
@@ -94,9 +95,10 @@ begin
         var Member := Node[Index];
         if not (Member.Kind in [okField, okMethod, okProperty]) then
           Continue;
-        if Shown = DiagramMembers then
+        if Shown = AMemberLimit then
         begin
-          Lines.Add('    ...');
+          if AMemberLimit > 0 then
+            Lines.Add('    ...');
           Break;
         end;
         var Text := VisibilityMark(Member.Visibility) + DiagramText(Member.Name);
@@ -115,7 +117,11 @@ begin
         Lines.Add('    ' + TrimRight(Text));
         Inc(Shown);
       end;
-      Lines.Add('  }');
+      { nothing in it (no members shown, no stereotype): the class alone, no empty braces }
+      if Lines[Lines.Count - 1] = '  class ' + Name + ' {' then
+        Lines[Lines.Count - 1] := '  class ' + Name
+      else
+        Lines.Add('  }');
     end;
     { who inherits from whom (an interface it implements: a dotted line) }
     for var Node in Types do

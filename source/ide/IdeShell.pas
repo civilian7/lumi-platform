@@ -342,6 +342,8 @@ type
     DiagramPanel: TSCPanel;
     DiagramImage: TSCImage;
     DiagramUnits: Boolean;
+    { the classes' members shown at most (Expand All: -1 all, Collapse All: 0 none, else Insight.Diagram's) }
+    DiagramMemberLimit: Integer;
     DiagramSource: string;
     { View > Data Explorer: the project's data windows (their REST resources); a resource's rows below }
     DataPanel: TSCPanel;
@@ -1315,6 +1317,7 @@ begin
   HelpArea.HelpHost := TSCPanel.Create(Self);
   NewPanel('help', HelpArea.HelpHost, BottomDock);
   DiagramPanel := TSCPanel.Create(Self);
+  DiagramMemberLimit := DiagramMembers;
   var DiagramBar := TSCPanel.Create(DiagramPanel);
   DiagramBar.Parent := DiagramPanel;
   DiagramBar.Align := alTop;
@@ -1329,6 +1332,17 @@ begin
   UnitsButton.Caption := SRes(@SDiagramUnits);
   UnitsButton.SetBounds(104, 3, 96, 26);
   UnitsButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := True; RefreshModelView; end;
+  { Delphi's Expand All / Collapse All: every class's members, or the classes alone }
+  var ExpandButton := TSCButton.Create(DiagramBar);
+  ExpandButton.Parent := DiagramBar;
+  ExpandButton.Caption := SRes(@SDiagramExpandAll);
+  ExpandButton.SetBounds(212, 3, 110, 26);
+  ExpandButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.expandAll'); end;
+  var CollapseButton := TSCButton.Create(DiagramBar);
+  CollapseButton.Parent := DiagramBar;
+  CollapseButton.Caption := SRes(@SDiagramCollapseAll);
+  CollapseButton.SetBounds(326, 3, 110, 26);
+  CollapseButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.collapseAll'); end;
   DiagramImage := TSCImage.Create(DiagramPanel);
   DiagramImage.Parent := DiagramPanel;
   DiagramImage.Align := alClient;
@@ -2356,6 +2370,18 @@ begin
     procedure(ACall: TCommandCall) begin PeekDefinition; end, 'editor', 'Alt+F12', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
     procedure(ACall: TCommandCall) begin CodeTemplateCommand; end, 'editor', 'Ctrl+J', '', '', Self);
+  RegisterCommand('view.modelView.expandAll', function: string begin Result := SRes(@SDiagramExpandAll); end,
+    procedure(ACall: TCommandCall)
+    begin
+      DiagramMemberLimit := -1;
+      RefreshModelView;
+    end, 'view', '', '', '', Self);
+  RegisterCommand('view.modelView.collapseAll', function: string begin Result := SRes(@SDiagramCollapseAll); end,
+    procedure(ACall: TCommandCall)
+    begin
+      DiagramMemberLimit := 0;
+      RefreshModelView;
+    end, 'view', '', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
@@ -10433,7 +10459,7 @@ begin
     var Parsed: TArray<TOutline> := nil;
     for var FileName in Files do
       Parsed := Parsed + [CodeInsight.Outlines.Outline(FileName, UnitText(FileName))];
-    Exit(ClassDiagramSource(Parsed));
+    Exit(ClassDiagramSource(Parsed, DiagramMemberLimit));
   end;
   var Names: TArray<string> := nil;
   for var FileName in Files do

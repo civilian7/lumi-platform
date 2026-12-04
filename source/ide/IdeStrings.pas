@@ -138,6 +138,8 @@ resourcestring
   SCloning = 'git clone %s';
   SDiagramClasses = '클래스';
   SDiagramUnits = '유닛';
+  SDiagramExpandAll = '모두 펼치기';
+  SDiagramCollapseAll = '모두 접기';
   SPromptClassName = '클래스 이름';
   SPromptPalettePage = '팔레트 페이지';
   SPromptLanguageCode = '언어 코드(en, ja, zh-CN ...):';
@@ -577,7 +579,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..542] of TSCResStringItem = (
+  IdeStringItems: array[0..544] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -702,6 +704,8 @@ const
     (Res: @SCloning; Name: 'SCloning'),
     (Res: @SDiagramClasses; Name: 'SDiagramClasses'),
     (Res: @SDiagramUnits; Name: 'SDiagramUnits'),
+    (Res: @SDiagramExpandAll; Name: 'SDiagramExpandAll'),
+    (Res: @SDiagramCollapseAll; Name: 'SDiagramCollapseAll'),
     (Res: @SPromptClassName; Name: 'SPromptClassName'),
     (Res: @SPromptPalettePage; Name: 'SPromptPalettePage'),
     (Res: @SPromptLanguageCode; Name: 'SPromptLanguageCode'),

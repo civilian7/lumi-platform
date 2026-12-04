@@ -23,7 +23,7 @@ uses
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCHintWindow,
   Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
-  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid,
+  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions;
@@ -900,6 +900,19 @@ begin
     end;
     TFile.Delete(NotesFile);
     Check('markdown preview', PreviewOk, '');
+    { the model view: Expand All draws every class's members, Collapse All the classes alone }
+    ExecuteCommand('view.modelView.expandAll');
+    var ExpandedSource := Shell.DiagramSource;
+    ExecuteCommand('view.modelView.collapseAll');
+    var CollapsedSource := Shell.DiagramSource;
+    Shell.DiagramMemberLimit := Insight.Diagram.DiagramMembers;
+    { a member line: a method's "(" or a field's " : " }
+    var ExpandedMembers := Length(ExpandedSource) - Length(ExpandedSource.Replace('(', ''));
+    var CollapsedMembers := Length(CollapsedSource) - Length(CollapsedSource.Replace('(', '')) +
+      Length(CollapsedSource) - Length(CollapsedSource.Replace(' : ', ''));
+    Check('model view: expand all, collapse all', (Pos('classDiagram', ExpandedSource) > 0) and (ExpandedMembers > 0) and
+      (Pos('classDiagram', CollapsedSource) > 0) and (CollapsedMembers = 0),
+      IntToStr(ExpandedMembers) + ' / ' + CollapsedSource.Substring(0, 120));
     { code metrics and the units' dependencies: the project's routines listed, Hello and Shapes in the tree }
     ExecuteCommand('view.codeMetrics');
     ExecuteCommand('view.unitDependencies');

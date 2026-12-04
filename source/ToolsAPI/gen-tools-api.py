@@ -278,7 +278,7 @@ def coverage(commands):
         lines.append(f'{menu:10} {len(hits):4}/{len(ids):<4} {100 * len(hits) // max(1, len(ids)):3}%')
     # defined, not done: which of these the IDE carries out is the self-test's to say (the commands it registers
     # with a handler of the service's)
-    lines.insert(0, f'main menu  {done:4}/{total:<4} {100 * done // max(1, total):3}%  defined in api\*.json (target 90%)')
+    lines.insert(0, f'main menu  {done:4}/{total:<4} {100 * done // max(1, total):3}%  defined in api/*.json (target 90%)')
     missing = [i for ids in menu_commands().values() for i in ids if i not in covered and i not in exempt]
     return '\n'.join(lines) + '\n\nnot covered:\n' + '\n'.join('  ' + m for m in missing) + '\n'
 

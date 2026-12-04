@@ -72,7 +72,7 @@ begin
   end;
   SplashStep(Splash, SRes(@SSplashOptions));
   Shell.Show;
-  Shell.LoadOptions;
+  Shell.Settings.LoadOptions;
   Shell.LoadExternalTools;
   Shell.BuildMenu;
   Shell.Desktops.DefaultDesktop := Shell.Desktops.DesktopText;

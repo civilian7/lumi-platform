@@ -27,7 +27,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeDiagnostics;
+  IdeDiagnostics, IdeSettings;
 {$ENDREGION}
 
 type
@@ -405,7 +405,7 @@ begin
     var EditorWidth := Shell.BottomDock.Width;
     Shell.Options.BottomFullWidth := True;
     Shell.Options.BottomTabs := 'bottom';
-    Shell.ApplyDockOptions;
+    Shell.Settings.ApplyDockOptions;
     Pump;
     var FullWidthNow := (Shell.BottomDock.Parent = Shell) and (Shell.BottomDock.Width > EditorWidth) and
       (Shell.LeftDock.BoundsRect.Bottom <= Shell.BottomDock.Top + 1);
@@ -416,7 +416,7 @@ begin
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'fullwidth.bmp');
     Shell.Options.BottomFullWidth := False;
     Shell.Options.BottomTabs := '';
-    Shell.ApplyDockOptions;
+    Shell.Settings.ApplyDockOptions;
     Pump;
     Check('dock: full width and tab side', FullWidthNow and TabsBottom and (Shell.BottomDock.Parent = Shell.EditorArea) and
       (Shell.BottomDock.Width = EditorWidth) and (Shell.BottomDock.Docking.TabPosition = tpTop) and
@@ -445,7 +445,7 @@ begin
       DesignedFont := Shell.Designs[0].Surface.Controls[0].Font.Name;
     Shell.Options.UIFont := 'Consolas';
     Shell.Options.UIFontSize := 11;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Pump;
     var PanelFont := Shell.FileTree.Font.Name;
     var PanelSize := Shell.FileTree.Font.Size;
@@ -453,18 +453,18 @@ begin
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'uifont.bmp');
     Shell.Options.UIFont := '';
     Shell.Options.UIFontSize := 0;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Pump;
     Check('ui font', DesignedKept and (DesignedFont <> '') and (PanelFont = 'Consolas') and (PanelSize = 11) and (Shell.FileTree.Font.Name = FontBefore) and (Shell.MessageArea.Errors.Font.Name = FontBefore) and
       (TIdeOptions.FromJson('{"uiFont":"Arial","uiFontSize":10}').UIFont = 'Arial'), PanelFont + ' ' + IntToStr(PanelSize) + ' designed ' + DesignedFont + ' ' + BoolToStr(DesignedKept, True));
     { Tools > Options > Theme: dark, its picture (out: dark.bmp), then light again }
     Shell.Options.Theme := 'dark';
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Pump;
     var WentDark := SCTheme.IsDarkTheme;
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dark.bmp');
     Shell.Options.Theme := 'light';
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Pump;
     Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
       (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
@@ -493,7 +493,7 @@ begin
     TFile.WriteAllText(TPath.Combine(FormatFolder, 'Tidy.pas'), FormatPascal('unit Tidy;' + #10 + 'interface' + #10 +
       'implementation' + #10 + 'end.', TFormatOptions.Default), TUTF8Encoding.Create(False));
     TFile.WriteAllText(TPath.Combine(FormatFolder, '.formatter.json'), '{"indentSize":4}', TUTF8Encoding.Create(False));
-    var ProjectIndent := Shell.FormatOptionsFor(TPath.Combine(FormatFolder, 'Messy.pas')).IndentSize;
+    var ProjectIndent := Shell.Settings.FormatOptionsFor(TPath.Combine(FormatFolder, 'Messy.pas')).IndentSize;
     var Counts := Shell.FormatSources(FormatFolder, False);
     var MessyAfter := TFile.ReadAllText(TPath.Combine(FormatFolder, 'Messy.pas'));
     TDirectory.Delete(FormatFolder, True);
@@ -975,7 +975,7 @@ begin
     Shell.FilesUnpin(PinFolder);
     var RootsAfter := Shell.FileTree.RootNodes.Count;
     Shell.Options.FilesPinned := PinnedBefore;
-    Shell.SaveOptions;
+    Shell.Settings.SaveOptions;
     TDirectory.Delete(PinFolder, True);
     Check('file explorer: pinned folders and Show', (RootsPinned = 2) and (PinnedFiles = 2) and (SourceOnlyFiles = 1) and
       (RootsAfter = 1), Format('%d %d %d %d', [RootsPinned, PinnedFiles, SourceOnlyFiles, RootsAfter]));
@@ -1367,10 +1367,10 @@ begin
     Shell.Options.InspectorInstances := False;
     Shell.Options.InspectorStatusBar := True;
     Shell.Options.InspectorGridLines := False;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     var InspectorLook := not Shell.Instances.Visible and Shell.Inspector.ShowStatusBar and not Shell.Inspector.ShowGridLines;
     Shell.Options := KeptInspectorOptions;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     InspectorLook := InspectorLook and Shell.Instances.Visible and not Shell.Inspector.ShowStatusBar;
     Check('options page: object inspector', InspectorLook, BoolToStr(InspectorLook, True));
     { IDE Environment: through the options file; the Reopen list no longer than asked }
@@ -1597,11 +1597,11 @@ begin
     ExecuteCommand('file.close');
     System.SysUtils.DeleteFile(SearchFile);
     Shell.Options.HiddenStatusParts := 'zoom,encoding';
-    Shell.ApplyStatusParts;
+    Shell.Settings.ApplyStatusParts;
     var PartsHidden := not Shell.EditorStatus.Panels.Find('zoom').Visible and not Shell.EditorStatus.Panels.Find('encoding').Visible and
       Shell.EditorStatus.Panels.Find('position').Visible;
     Shell.Options := KeptOptionsForSearch;
-    Shell.ApplyStatusParts;
+    Shell.Settings.ApplyStatusParts;
     var PartsBack := Shell.EditorStatus.Panels.Find('zoom').Visible;
     Check('search and status bar options', SearchTook and PartsHidden and PartsBack,
       Format('search %s hidden %s back %s', [BoolToStr(SearchTook, True), BoolToStr(PartsHidden, True), BoolToStr(PartsBack, True)]));
@@ -1627,7 +1627,7 @@ begin
       if Entry.Kind = ikComponent then
         ComponentsLeft := True;
     Shell.Options := KeptInsight;
-    Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.OptionsPageTitles) = 23),
+    Check('ide insight options', PageListed and not ComponentsLeft and (Length(Shell.Settings.OptionsPageTitles) = 23),
       BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
     { Options > Event Log: a kind left out not logged, the length kept; Symbol Tables: lumidbg's environment }
     var KeptDebugOptions := Shell.Options;
@@ -1715,13 +1715,13 @@ begin
     Shell.Options.EditorFontSize := 13;
     Shell.Options.TabWidth := 4;
     Shell.Options.AutoCompletion := True;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     var OptionsEditor := Shell.ActiveEditor;
     var EditorTook := Assigned(OptionsEditor) and (OptionsEditor.Fonts.Text.Name = 'Consolas') and (OptionsEditor.Fonts.Text.Size = 13) and
       (OptionsEditor.Tabs.Width = 4) and OptionsEditor.CompletionProposal.Trigger.Active;
     var RoundTrip := TIdeOptions.FromJson(Shell.Options.ToJson);
     Shell.Options := KeptOptions;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Check('editor options', EditorTook and (RoundTrip.EditorFont = 'Consolas') and (RoundTrip.EditorFontSize = 13) and
       (RoundTrip.TabWidth = 4) and RoundTrip.AutoCompletion, BoolToStr(EditorTook, True));
     { File > New > Customize: a chosen repository item in the New menu, its command making it }
@@ -1924,12 +1924,12 @@ begin
     Shell.Options.EditorRightMargin := True;
     Shell.Options.EditorRightMarginColumn := 100;
     Shell.Options.EditorActiveLine := False;
-    Shell.ApplyEditorOptions(MenuEditor);
+    Shell.Settings.ApplyEditorOptions(MenuEditor);
     var DisplayTaken := not (toTabsToSpaces in MenuEditor.Tabs.Options) and (toPreviousLineIndent in MenuEditor.Tabs.Options) and
       (soPastEndOfLine in MenuEditor.Scroll.Options) and MenuEditor.RightMargin.Visible and
       (MenuEditor.RightMargin.Position = 100) and not MenuEditor.ActiveLine.Visible;
     Shell.Options := KeptDisplay;
-    Shell.ApplyEditorOptions(MenuEditor);
+    Shell.Settings.ApplyEditorOptions(MenuEditor);
     var DisplayBack := (toTabsToSpaces in MenuEditor.Tabs.Options) and (MenuEditor.RightMargin.Position = 80) and
       MenuEditor.ActiveLine.Visible;
     Check('options: editor display', DisplayTaken and DisplayBack, BoolToStr(DisplayTaken, True) + ' ' +
@@ -2810,11 +2810,11 @@ begin
     var ReadBack := TIdeOptions.FromJson(Saved.ToJson);
     var OldOptions := Shell.Options;
     Shell.Options := ReadBack;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
       (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
     Shell.Options := OldOptions;
-    Shell.ApplyOptions;
+    Shell.Settings.ApplyOptions;
     { Find in Files: the form class's name in the project's units }
     var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
     Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),

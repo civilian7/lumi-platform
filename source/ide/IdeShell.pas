@@ -19,7 +19,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, IdeMenus,
   IdeDelphiSettings, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages,
-  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics;
+  IdeHelp, IdeRefactor, IdeCodeInsight, IdeDiagnostics, IdeSettings, SCRadioGroup;
 {$ENDREGION}
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
@@ -193,6 +193,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { the IDE's options and the options dialogs: loaded, saved, applied (editors, search, status bar, docking, keymap), Tools > Options and its pages, the project's options dialog, Delphi's settings imported, the formatter's options for a file }
+    Settings: TIdeSettings;
     { Error Insight and quick fixes: the diagnostics of the last check and of the quick syntax check as marks in the editors, the check after typing stops, and what Alt+Enter and a mark's fixes offer }
     Diagnostics: TIdeDiagnostics;
     { code insight: completion, declarations (go to, tips), parameter hints, symbols and units, class and block completion, code lens, override marks, references, metrics, name kinds, call and type hierarchy }
@@ -218,8 +220,6 @@ type
     { the projects with what they need before them, each once (a cycle broken where it closes) }
     function BuildOrder(const AProjects: TArray<string>): TArray<string>;
     procedure ProjectDependenciesDialog;
-    { Project > Options for a project folder (or the defaults' folder) }
-    procedure ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer = 0);
     { the project's (AConfig '') or a build configuration's (its keys over the project's) }
     function ReadProjectDetails(const AFolder: string; const AConfig: string = ''): TProjectDetails;
     { the project's, or a build configuration's: every key written (a configuration's false overrides the project's
@@ -231,7 +231,6 @@ type
     { the active one set (Debug and Release made first when the project has none) }
     procedure SetActiveConfiguration(const AFolder, AName: string);
     procedure UpdateConfigurationMenu;
-    procedure DefaultProjectOptionsDialog;
     { the unsaved edits (code editors, forms) as recover.json's text: "files", each a file and its text; '' when none }
     function RecoveryText: string;
     procedure SaveRecovery;
@@ -251,10 +250,6 @@ type
     function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
     { the panel with the keyboard focus: its caption in the accent colour (Delphi's active window title); the others plain }
     procedure HighlightFocusedPanel;
-    { Options' dock settings: the bottom group's width, each group's tab side }
-    procedure ApplyDockOptions;
-    { the tab side menu item's action (made here: a loop's closures would share its variable) }
-    function TabSideHandler(AHost: TDockHost; const ASide: string): TMenuClickEvent;
     { the dock a panel is in (left, right, bottom), or nil }
     function HostOfPanel(const AId: string): TDockHost;
     { a panel moved to another dock, beside what is there (tabbed) or alone }
@@ -419,13 +414,6 @@ type
     procedure BuildTitleBar;
     { the caption bar's colours (the IDE's theme), its buttons' icons, texts and hints }
     procedure UpdateTitleBar;
-    { Tools > Import Delphi Settings: an installed Delphi's settings lumiStudio has too, the parts checked }
-    procedure ImportDelphiSettings;
-    { AParts: editor, designer, theme, tools, recent projects }
-    procedure ApplyDelphiSettings(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>);
-    { the formatter's options for a file: a project's .formatter.json (in its folder or above, up to the
-      project's), else Tools > Options' }
-    function FormatOptionsFor(const AFileName: string): TFormatOptions;
     { Project > Format Project Sources: every source in AFolder formatted (an open one in its editor, the others on
       disk - AAsk: asked first); [changed, unchanged, skipped - the code would have changed] }
     function FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
@@ -458,8 +446,6 @@ type
     { Delphi's IDE Insight (Ctrl+.): the commands (with their keys), the project's files and the palette's
       components in one list, filtered as typed; the chosen one runs, opens or is picked for the form }
     function InsightEntries: TArray<TInsightEntry>;
-    { Tools > Options' pages, in the tree's order (IDE Insight lists them too) }
-    function OptionsPageTitles: TArray<string>;
     procedure RunInsight(const AEntry: TInsightEntry);
     procedure ShowInsight;
     { the code templates: data\templates.json beside the IDE, then the user's file of the same name in the
@@ -715,26 +701,9 @@ type
     procedure ChangeToDo(AIndex: Integer; const AText: string);
     procedure BookmarkDblClick(ASender: TObject; AIndex: Integer);
     procedure FindInFilesDialog;
-    { the options: read at start, written when the dialog changes them (not in a test run), put on every
-      design }
-    function OptionsFile: string;
-    procedure LoadOptions;
-    procedure SaveOptions;
-    { the commands' shortcuts as the keymap has them (Tools > Keymap): Delphi's are kept to go back to }
-    procedure ApplyKeymap(const AKeymap: string);
-    procedure ApplyOptions;
-    { the options on an editor; AFileName: its language's Source Options }
-    procedure ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string = '');
-    { Options > Search on an editor's Find (made, or the options changed) }
-    procedure ApplySearchOptions(AEditor: TSCCodeEditor);
-    { Options > Status Bar: the editor's status bar parts shown or left out }
-    procedure ApplyStatusParts;
-    { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
-    procedure OptionsDialog(APage: Integer = 0);
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
-    procedure ProjectOptionsDialog;
     { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
     function ReadProjectFlag(const AFolder, AName: string): Boolean;
     procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
@@ -1081,7 +1050,15 @@ const
     'for I:=0 to Count-1 do' + #10 + 'begin' + #10 + 'ACanvas.Pen.Color:=AColor;' + #10 + 'Paint(ACanvas,I,True);' + #10 +
     'end;' + #10#10#10 + 'if Visible then Exit;' + #10 + 'End;';
 
+const
+  { Source Options' languages (Delphi's Editor > Language) and their files }
+  SourceLanguages: array[0..5] of string = ('Pascal', 'Form', 'CSS', 'JSON', 'Markdown', 'SQL');
+  SourceLanguageFiles: array[0..5] of string = ('.pas.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
+
 { used by lumiStudio.dpr's start and self-check too }
+function SameDetails(const A, B: TProjectDetails): Boolean;
+function RadioGroupOf(ADialog: Vcl.Forms.TForm; const ACaption: string; const AItems: array of string;
+  ALeft, AWidth: Integer): TRadioGroup;
 function TextFix(const ATitle: string; ALine0, AFrom, ATo: Integer; const AText: string): TEditorMarkerFix;
 function IsSelfAssignment(const AStatement: string): Boolean;
 function IdeFix(const ATitle, AId: string): TEditorMarkerFix;
@@ -1147,7 +1124,7 @@ implementation
 uses
   System.IOUtils, System.Math, System.Masks, System.TypInfo, Win32.System.Threading, Win32.System.Memory,
   Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCTabStyleRenderer, SCBase,
-  SCDock.Types, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme,
+  SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang, SCTheme,
   TextEditor.KeyCommands, SCDirect2D, SCInputDialog, Insight.Syntax, Insight.Inspections, SCHttp.Client,
   TextEditor.CodeFolding.Ranges, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeStrings;
@@ -1249,6 +1226,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  Settings := TIdeSettings.Create(Self);
   Diagnostics := TIdeDiagnostics.Create(Self);
   CodeInsight := TIdeCodeInsight.Create(Self);
   Refactoring := TIdeRefactor.Create(Self);
@@ -2135,11 +2113,11 @@ begin
     procedure(ACall: TCommandCall)
     begin
       if FFolder <> '' then
-        ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]),
+        Settings.ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]),
           ACall.ArgInt('page', 0));
     end, 'project', '', '', '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
   RegisterCommand('ide.optionsPage', function: string begin Result := SRes(@SCmdToolsOptions); end,
-    procedure(ACall: TCommandCall) begin OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
+    procedure(ACall: TCommandCall) begin Settings.OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
     '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
   { a stopped program's string list in the TStrings visualizer (the locals' and watches' menu item) }
   RegisterCommand('debug.visualize', function: string begin Result := SRes(@SStringsVisualizer); end,
@@ -2506,8 +2484,8 @@ begin
     procedure(ACall: TCommandCall)
     begin
       Options.ShowNonVisual := not Options.ShowNonVisual;
-      SaveOptions;
-      ApplyOptions;
+      Settings.SaveOptions;
+      Settings.ApplyOptions;
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.viewAsText', function: string begin Result := SRes(@SViewAsText); end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
@@ -2809,7 +2787,7 @@ begin
   finally
     Items.Free;
   end;
-  SaveOptions;
+  Settings.SaveOptions;
   BuildToolBar;
 end;
 
@@ -2852,7 +2830,7 @@ begin
     finally
       Items.Free;
     end;
-    SaveOptions;
+    Settings.SaveOptions;
     BuildToolBar;
   finally
     Dialog.Free;
@@ -3789,7 +3767,7 @@ begin
   Router.Route('view.zoomFit', procedure begin ZoomActive(2); end);
 
   { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
-  Router.Route('tools.importDelphiSettings', procedure begin ImportDelphiSettings; end);
+  Router.Route('tools.importDelphiSettings', procedure begin Settings.ImportDelphiSettings; end);
   Router.Route('project.formatSources', procedure begin if FFolder <> '' then FormatSources(FFolder, True); end);
 
   Router.Route('edit.formatSource', procedure
@@ -3799,7 +3777,7 @@ begin
         ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
         Exit;
       var Formatted: string;
-      if not FormatPascalChecked(Editor.Text, FormatOptionsFor(Tabs.ActivePage.Hint), Formatted) then
+      if not FormatPascalChecked(Editor.Text, Settings.FormatOptionsFor(Tabs.ActivePage.Hint), Formatted) then
       begin
         Log(SRes(@SFormatUnsafe, [ExtractFileName(Tabs.ActivePage.Hint)]));
         Exit;
@@ -3843,8 +3821,8 @@ begin
     end);
 
   Router.Route('view.toggleFormUnit', procedure begin ToggleFormUnit; end);
-  Router.Route('project.options', procedure begin ProjectOptionsDialog; end);
-  Router.Route('project.defaultOptions', procedure begin DefaultProjectOptionsDialog; end);
+  Router.Route('project.options', procedure begin Settings.ProjectOptionsDialog; end);
+  Router.Route('project.defaultOptions', procedure begin Settings.DefaultProjectOptionsDialog; end);
 
   Router.Route(['project.configuration.debug', 'project.configuration.release'], procedure(const AId: string)
     begin
@@ -3852,10 +3830,10 @@ begin
         SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
     end);
 
-  Router.Route('tools.options', procedure begin OptionsDialog; end);
-  Router.Route('tools.editorOptions', procedure begin OptionsDialog(2); end);
-  Router.Route('tools.formatterOptions', procedure begin OptionsDialog(4); end);
-  Router.Route('tools.debuggerOptions', procedure begin OptionsDialog(5); end);
+  Router.Route('tools.options', procedure begin Settings.OptionsDialog; end);
+  Router.Route('tools.editorOptions', procedure begin Settings.OptionsDialog(2); end);
+  Router.Route('tools.formatterOptions', procedure begin Settings.OptionsDialog(4); end);
+  Router.Route('tools.debuggerOptions', procedure begin Settings.OptionsDialog(5); end);
   Router.Route('tools.configureTools', procedure begin ConfigureToolsDialog; end);
   Router.Route('project.resources', procedure begin ResourcesDialog; end);
   Router.Route('tools.language.korean', procedure begin SetLanguage('ko'); end);
@@ -3863,9 +3841,9 @@ begin
   Router.Route(['tools.keymap.default', 'tools.keymap.visualStudio'], procedure(const AId: string)
     begin
       var Wanted := if AId = 'tools.keymap.visualStudio' then 'visualStudio' else '';
-      ApplyKeymap(Wanted);
+      Settings.ApplyKeymap(Wanted);
       Options.Keymap := Wanted;
-      SaveOptions;
+      Settings.SaveOptions;
     end);
 
   Router.Route('tools.language.english', procedure begin SetLanguage('en'); end);
@@ -4015,7 +3993,7 @@ begin
       if Boxes.Items[Index].Checked then
         Kept := Kept + [Folders[Index]];
     Options.FavoriteProjects := string.Join('|', Kept);
-    SaveOptions;
+    Settings.SaveOptions;
   finally
     Dialog.Free;
   end;
@@ -4156,118 +4134,6 @@ begin
   end;
 end;
 
-procedure TIdeShell.ApplyDelphiSettings(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>);
-begin
-  DelphiOverOptions(ASettings, AParts, Options);
-  { the Tools menu: Delphi's items not there yet (by title) }
-  if AParts[3] then
-  begin
-    for var Tool in ASettings.Tools do
-    begin
-      var Known := False;
-      for var Have in ExternalTools do
-        Known := Known or SameText(Have.Title, Tool.Title);
-      if not Known then
-      begin
-        var Added := Default(TExternalTool);
-        Added.Title := Tool.Title;
-        Added.Program_ := Tool.Path;
-        Added.Parameters := Tool.Params;
-        ExternalTools := ExternalTools + [Added];
-      end;
-    end;
-    SaveExternalTools;
-  end;
-  { the recent projects: their folders (the latest first stays first) }
-  if AParts[4] then
-    for var Index := High(ASettings.Projects) downto 0 do
-      if DirectoryExists(ExtractFilePath(ASettings.Projects[Index])) then
-        AddRecent(ExcludeTrailingPathDelimiter(ExtractFilePath(ASettings.Projects[Index])));
-  SaveOptions;
-  ApplyOptions;
-  if Options.Theme <> (if SCTheme.IsDarkTheme then 'dark' else 'light') then
-    ApplyColorScheme;
-  Log(SRes(@SImportDelphiDone, [ASettings.Version]));
-end;
-
-procedure TIdeShell.ImportDelphiSettings;
-begin
-  var Source := TRegistryValues.Create;
-  var Settings: TDelphiSettings;
-  try
-    Settings := ReadDelphiSettings(Source);
-  finally
-    Source.Free;
-  end;
-  if Settings.Version = '' then
-  begin
-    Log(SRes(@SImportDelphiNone));
-    Exit;
-  end;
-  var YesNo := function(const AFlag: string): string
-    begin
-      Result := if AFlag = 'True' then SRes(@SImportDelphiOn) else if AFlag = 'False' then SRes(@SImportDelphiOff) else '-';
-    end;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsImportDelphiSettings)), 560, 300);
-  try
-    var Heading := TSCLabel.Create(Dialog);
-    Heading.Parent := Dialog;
-    Heading.Caption := SRes(@SImportDelphiFrom, [Settings.Version]);
-    Heading.SetBounds(16, 12, 520, 20);
-    var Texts := [SRes(@SImportDelphiEditor, [Settings.EditorFont, Settings.EditorFontSize, Settings.TabWidth]),
-      SRes(@SImportDelphiDesigner, [Settings.GridSize, YesNo(Settings.ShowGrid), YesNo(Settings.Guidelines),
-        YesNo(Settings.ShowNonVisual)]),
-      { the theme as the Options page names it }
-      SRes(@SImportDelphiTheme, [if Settings.Theme = 'dark' then 'Dark' else if Settings.Theme = 'light' then 'Light' else '-',
-        Settings.UIFont, Settings.UIFontSize]),
-      SRes(@SImportDelphiTools, [Length(Settings.Tools)]),
-      SRes(@SImportDelphiProjects, [Length(Settings.Projects)])];
-    var Boxes: TArray<TSCCheckBox> := nil;
-    for var Index := 0 to High(Texts) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Dialog;
-      Box.Caption := Texts[Index];
-      Box.SetBounds(16, 44 + Index * 30, 520, 24);
-      { what Delphi has: checked; an empty list: not }
-      Box.Checked := not (((Index = 3) and (Settings.Tools = nil)) or ((Index = 4) and (Settings.Projects = nil)));
-      Boxes := Boxes + [Box];
-    end;
-    DialogButtons(Dialog);
-    if Dialog.ShowModal <> mrOk then
-      Exit;
-    var Parts: TArray<Boolean> := nil;
-    for var Box in Boxes do
-      Parts := Parts + [Box.Checked];
-    ApplyDelphiSettings(Settings, Parts);
-  finally
-    Dialog.Free;
-  end;
-end;
-
-function TIdeShell.FormatOptionsFor(const AFileName: string): TFormatOptions;
-begin
-  Result := Options.FormatOptions;
-  { a project's own: .formatter.json in the file's folder or one above it, up to the project's }
-  var Folder := ExtractFilePath(ExpandFileName(AFileName));
-  { inside the project: up to its folder; else the file's folder only }
-  var Project := if FFolder <> '' then IncludeTrailingPathDelimiter(ExpandFileName(FFolder)) else '';
-  var Top := if (Project <> '') and SameText(Copy(Folder, 1, Length(Project)), Project) then Project else Folder;
-  while (Folder <> '') and SameText(Copy(Folder, 1, Length(Top)), Top) do
-  begin
-    var Settings := Folder + '.formatter.json';
-    if FileExists(Settings) then
-    begin
-      FormatOptionsFromJson(TFile.ReadAllText(Settings, TEncoding.UTF8), Result);
-      Exit;
-    end;
-    var Parent := ExtractFilePath(ExcludeTrailingPathDelimiter(Folder));
-    if SameText(Parent, Folder) then
-      Break;
-    Folder := Parent;
-  end;
-end;
-
 function TIdeShell.FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
 begin
   Result := [0, 0, 0];
@@ -4282,7 +4148,7 @@ begin
     var Editor := EditorForFile(FileName);
     var Before := if Assigned(Editor) then Editor.Text else UnitText(FileName);
     var Formatted: string;
-    if not FormatPascalChecked(Before, FormatOptionsFor(FileName), Formatted) then
+    if not FormatPascalChecked(Before, Settings.FormatOptionsFor(FileName), Formatted) then
     begin
       Inc(Result[2]);
       Log(SRes(@SFormatUnsafe, [ExtractFileName(FileName)]));
@@ -4317,7 +4183,7 @@ begin
   if not Options.FormatOnSave or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   var Formatted: string;
-  if not FormatPascalChecked(AEditor.Text, FormatOptionsFor(AFileName), Formatted) then
+  if not FormatPascalChecked(AEditor.Text, Settings.FormatOptionsFor(AFileName), Formatted) then
   begin
     Log(SRes(@SFormatUnsafe, [ExtractFileName(AFileName)]));
     Exit;
@@ -5001,7 +4867,7 @@ begin
     if SameText(Pinned, AFolder) then
       Exit;
   Options.FilesPinned := if Options.FilesPinned = '' then AFolder else Options.FilesPinned + ';' + AFolder;
-  SaveOptions;
+  Settings.SaveOptions;
   RefreshFileExplorer;
 end;
 
@@ -5012,7 +4878,7 @@ begin
     if (Pinned <> '') and not SameText(Pinned, AFolder) then
       Kept := Kept + [Pinned];
   Options.FilesPinned := string.Join(';', Kept);
-  SaveOptions;
+  Settings.SaveOptions;
   RefreshFileExplorer;
 end;
 
@@ -5271,7 +5137,7 @@ begin
   Options.PaletteRecent := Palette.RecentText;
   Options.PaletteFavorites := Palette.FavoritesText;
   Options.PaletteHidden := Palette.HiddenText;
-  SaveOptions;
+  Settings.SaveOptions;
 end;
 procedure TIdeShell.ChooseFolder;
 begin
@@ -5306,7 +5172,7 @@ begin
   ChangeLanguage(ACode);
   { kept for the next start }
   Options.Language := ACode;
-  SaveOptions;
+  Settings.SaveOptions;
   Log(SRes(@SLogLanguage, [ACode]));
 end;
 
@@ -5929,6 +5795,7 @@ begin
   Refactoring.Free;
   CodeInsight.Free;
   Diagnostics.Free;
+  Settings.Free;
   inherited Destroy;
 end;
 
@@ -6998,8 +6865,8 @@ end;
 procedure TIdeShell.ThemeToggleClick(Sender: TObject);
 begin
   Options.Theme := if Options.Theme = 'dark' then 'light' else 'dark';
-  SaveOptions;
-  ApplyOptions;
+  Settings.SaveOptions;
+  Settings.ApplyOptions;
 end;
 
 function TIdeShell.MainStatusMenu: TSCPopupMenu;
@@ -7499,51 +7366,6 @@ begin
   end;
 end;
 
-function TIdeShell.OptionsFile: string;
-begin
-  Result := ExtractFilePath(RecentFile) + 'options.json';
-end;
-
-procedure TIdeShell.LoadOptions;
-begin
-  Options := TIdeOptions.Defaults;
-  if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
-    Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
-  { the language chosen last time }
-  if (Options.Language <> '') and (Options.Language <> CurrentLangCode) then
-    ChangeLanguage(Options.Language);
-  { what the palette learned before }
-  Palette.UsageText := Options.PaletteUsage;
-  Palette.RecentText := Options.PaletteRecent;
-  Palette.FavoritesText := Options.PaletteFavorites;
-  Palette.HiddenText := Options.PaletteHidden;
-  if Options.Keymap <> '' then
-    ApplyKeymap(Options.Keymap);
-  { the packages installed before (a test run has no options: none) }
-  for var PackageFile in Options.Packages.Split([';']) do
-    if (PackageFile <> '') and FileExists(PackageFile) then
-      InstallDesignPackage(PackageFile);
-  Palette.Sort := TIdePaletteSort(Options.PaletteSort);
-  { the theme chosen before }
-  ApplyColorScheme;
-  { where the window was }
-  if Options.WindowPlace <> '' then
-    RestoreWindowPlace(Options.WindowPlace);
-end;
-
-procedure TIdeShell.SaveOptions;
-begin
-  if UI.Forms.Application.Unattended then
-    Exit;
-  ForceDirectories(ExtractFilePath(OptionsFile));
-  TFile.WriteAllText(OptionsFile, Options.ToJson, TEncoding.UTF8);
-end;
-
-const
-  { Source Options' languages (Delphi's Editor > Language) and their files }
-  SourceLanguages: array[0..5] of string = ('Pascal', 'Form', 'CSS', 'JSON', 'Markdown', 'SQL');
-  SourceLanguageFiles: array[0..5] of string = ('.pas.dpr.dpk.inc.lpr.pp.', '.form.', '.css.', '.json.', '.md.', '.sql.');
-
 { the language of a file (its extension), -1 none of them }
 function SourceLanguageOf(const AFileName: string): Integer;
 begin
@@ -7571,964 +7393,6 @@ begin
       AUseTabs := SameText(Trim(Parts[2]), 'tabs');
       Exit(True);
     end;
-  end;
-end;
-
-procedure TIdeShell.ApplySearchOptions(AEditor: TSCCodeEditor);
-begin
-  AEditor.FindController.CaseSensitive := Options.SearchCase;
-  AEditor.FindController.WholeWords := Options.SearchWholeWords;
-  AEditor.FindController.WrapAround := Options.SearchWrap;
-  AEditor.FindController.HighlightResults := Options.SearchHighlight;
-end;
-
-const
-  { the editor's status bar parts Options > Status Bar can leave out (the panels' names) }
-  StatusPartNames: array[0..6] of string = ('position', 'insert', 'modified', 'errors', 'encoding', 'lineEnding', 'zoom');
-
-procedure TIdeShell.ApplyStatusParts;
-begin
-  for var Name in StatusPartNames do
-  begin
-    var Panel := EditorStatus.Panels.Find(Name);
-    if Assigned(Panel) then
-      Panel.Visible := Pos(',' + Name + ',', ',' + Options.HiddenStatusParts + ',') = 0;
-  end;
-end;
-
-procedure TIdeShell.ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string);
-begin
-  AEditor.Fonts.Text.Name := Options.EditorFont;
-  AEditor.Fonts.Text.Size := Options.EditorFontSize;
-  AEditor.Tabs.Width := Options.TabWidth;
-  { the language's own (Source Options) over the editor's }
-  var UseTabs := False;
-  var LanguageWidth := 0;
-  var Language := SourceLanguageOf(AFileName);
-  var OwnTabs := (Language >= 0) and LanguageTabsOf(Options.LanguageTabs, SourceLanguages[Language], LanguageWidth, UseTabs);
-  if OwnTabs then
-    AEditor.Tabs.Width := LanguageWidth;
-  AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
-  AEditor.CompletionProposal.Trigger.Interval := Options.CompletionDelay;
-  var TabOptions := AEditor.Tabs.Options - [toTabsToSpaces, toPreviousLineIndent];
-  if (if OwnTabs then not UseTabs else Options.EditorTabsToSpaces) then
-    Include(TabOptions, toTabsToSpaces);
-  if Options.EditorSmartTabs then
-    Include(TabOptions, toPreviousLineIndent);
-  AEditor.Tabs.Options := TabOptions;
-  var ScrollOptions := AEditor.Scroll.Options - [soPastEndOfLine];
-  if Options.EditorPastEndOfLine then
-    Include(ScrollOptions, soPastEndOfLine);
-  AEditor.Scroll.Options := ScrollOptions;
-  AEditor.RightMargin.Position := Options.EditorRightMarginColumn;
-  AEditor.RightMargin.Visible := Options.EditorRightMargin;
-  AEditor.ActiveLine.Visible := Options.EditorActiveLine;
-end;
-
-function TabSideOf(const AName: string): TTabPosition;
-begin
-  Result := if AName = 'bottom' then tpBottom else if AName = 'left' then tpLeft else if AName = 'right' then tpRight else tpTop;
-end;
-
-procedure TIdeShell.ApplyDockOptions;
-begin
-  { full width: in the window, under the side groups, over the status bar - the children align in their order, so it
-    goes before the side groups, right after the status bar }
-  var WantedParent: TWinControl := if Options.BottomFullWidth then TWinControl(Self) else TWinControl(EditorArea);
-  if BottomDock.Parent <> WantedParent then
-  begin
-    BottomDock.Parent := WantedParent;
-    if Options.BottomFullWidth then
-    begin
-      BottomDock.SendToBack;
-      StatusBar.SendToBack;
-    end
-    else
-    begin
-      { the editor area's first and lowest: at its bottom, the editor bar over it }
-      BottomDock.SendToBack;
-      BottomDock.Top := EditorArea.ClientHeight;
-      EditorBar.Top := BottomDock.Top - 1;
-    end;
-    { at once (the next paint would too, later) }
-    Realign;
-    EditorArea.Realign;
-  end;
-  if LeftDock.Docking.TabPosition <> TabSideOf(Options.LeftTabs) then
-    LeftDock.Docking.TabPosition := TabSideOf(Options.LeftTabs);
-  if RightDock.Docking.TabPosition <> TabSideOf(Options.RightTabs) then
-    RightDock.Docking.TabPosition := TabSideOf(Options.RightTabs);
-  if BottomDock.Docking.TabPosition <> TabSideOf(Options.BottomTabs) then
-    BottomDock.Docking.TabPosition := TabSideOf(Options.BottomTabs);
-end;
-
-function TIdeShell.TabSideHandler(AHost: TDockHost; const ASide: string): TMenuClickEvent;
-begin
-  Result := procedure(ASender: TObject)
-    begin
-      var Side := if ASide = 'top' then '' else ASide;
-      if AHost = LeftDock then
-        Options.LeftTabs := Side
-      else if AHost = RightDock then
-        Options.RightTabs := Side
-      else
-        Options.BottomTabs := Side;
-      ApplyDockOptions;
-      SaveOptions;
-    end;
-end;
-
-procedure TIdeShell.ApplyOptions;
-begin
-  ApplyDockOptions;
-  ApplyStatusParts;
-  { the Object Inspector's look (Tools > Options > Object Inspector) }
-  Instances.Visible := Options.InspectorInstances;
-  Inspector.ShowStatusBar := Options.InspectorStatusBar;
-  Inspector.ShowGridLines := Options.InspectorGridLines;
-  Inspector.ShowGutter := Options.InspectorGutter;
-  Inspector.ShowItemHint := Options.InspectorHints;
-  { the IDE's font: the panels' (the file tree's as it started) }
-  if DefaultUIFont = '' then
-  begin
-    DefaultUIFont := FileTree.Font.Name;
-    DefaultUIFontSize := FileTree.Font.Size;
-    AppliedUIFont := DefaultUIFont;
-    AppliedUIFontSize := DefaultUIFontSize;
-  end;
-  var WantedFont := if Options.UIFont <> '' then Options.UIFont else DefaultUIFont;
-  var WantedSize := if Options.UIFontSize > 0 then Options.UIFontSize else DefaultUIFontSize;
-  if not SameText(AppliedUIFont, WantedFont) or (AppliedUIFontSize <> WantedSize) then
-  begin
-    { the controls with the window's font follow it (the SC ones do not take their parent's); a font of their own stays -
-      the code editors', the bold headers' }
-    var OldName := AppliedUIFont;
-    var OldSize := AppliedUIFontSize;
-    var Follow: TProc<TWinControl>;
-    Follow := procedure(AParent: TWinControl)
-      begin
-        for var Index := 0 to AParent.ControlCount - 1 do
-        begin
-          var Child := AParent.Controls[Index];
-          { a form being designed: the user's, as it is }
-          var Designed := False;
-          for var Open in Designs do
-            Designed := Designed or (TObject(Child) = TObject(Open.Surface));
-          if Designed then
-            Continue;
-          if not (Child is TSCCodeEditor) and SameText(Child.Font.Name, OldName) and (Child.Font.Size = OldSize) then
-          begin
-            Child.Font.Name := WantedFont;
-            Child.Font.Size := WantedSize;
-          end;
-          if Child is TWinControl then
-            Follow(TWinControl(Child));
-        end;
-      end;
-    Follow(Self);
-    Follow := nil;
-    AppliedUIFont := WantedFont;
-    AppliedUIFontSize := WantedSize;
-  end;
-  ApplyColorScheme;
-  UpdateTitleBar;
-  for var Index := 0 to Tabs.PageCount - 1 do
-    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      ApplyEditorOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
-  for var Open in Designs do
-  begin
-    Open.Designer.Grid := Options.GridSize;
-    Open.Designer.GridVisible := Options.ShowGrid;
-    Open.Designer.SnapLines := Options.SnapLines;
-    Open.Designer.ShowNonVisual := Options.ShowNonVisual;
-    Open.Surface.Invalidate;
-  end;
-  Palette.Sort := TIdePaletteSort(Options.PaletteSort);
-end;
-
-type
-  { the options dialog: a page per tree node }
-  TOptionsPages = class(TComponent)
-  public
-    Tree: TTreeView;
-    Pages: TArray<TSCPanel>;
-    procedure TreeSelected(Sender: TObject);
-  end;
-
-procedure TOptionsPages.TreeSelected(Sender: TObject);
-begin
-  var Node := Tree.SelectedNode;
-  for var Index := 0 to High(Pages) do
-    Pages[Index].Visible := Assigned(Node) and (Node.Hint = IntToStr(Index));
-end;
-
-{ the folder of the formatter's profiles (one .json each, its name the profile's) }
-function FormatProfilesFolder: string;
-begin
-  Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\formatter\';
-end;
-
-type
-  { Options > Formatter: its controls, the preview formatted again as they change; the profiles (Default, the
-    saved ones), import and export }
-  TFormatPage = class(TComponent)
-  public
-    Indent, BlankLines: TSpinEdit;
-    CommaSpace, AssignSpace: TSCCheckBox;
-    Keywords: TRadioGroup;
-    Preview: TMemo;
-    Profile: TComboBox;
-    Window: HWND;
-    function Chosen: TFormatOptions;
-    procedure Show(const AOptions: TFormatOptions);
-    procedure Changed(Sender: TObject);
-    procedure FillProfiles(const ASelect: string);
-    procedure ProfileChange(Sender: TObject);
-    procedure ImportClick(Sender: TObject);
-    procedure ExportClick(Sender: TObject);
-  end;
-
-function TFormatPage.Chosen: TFormatOptions;
-begin
-  Result := TFormatOptions.Default;
-  Result.IndentSize := Round(Indent.Value);
-  Result.MaxBlankLines := Round(BlankLines.Value);
-  Result.SpaceAfterComma := CommaSpace.Checked;
-  Result.SpaceAroundAssign := AssignSpace.Checked;
-  Result.KeywordCase := TKeywordCase(Max(0, Keywords.ItemIndex));
-end;
-
-procedure TFormatPage.Changed(Sender: TObject);
-begin
-  Preview.Text := FormatPascal(FormatSample, Chosen).TrimRight([#13, #10]);
-end;
-
-procedure TFormatPage.Show(const AOptions: TFormatOptions);
-begin
-  Indent.Value := AOptions.IndentSize;
-  BlankLines.Value := AOptions.MaxBlankLines;
-  CommaSpace.Checked := AOptions.SpaceAfterComma;
-  AssignSpace.Checked := AOptions.SpaceAroundAssign;
-  Keywords.ItemIndex := Ord(AOptions.KeywordCase);
-  Changed(nil);
-end;
-
-procedure TFormatPage.FillProfiles(const ASelect: string);
-begin
-  Profile.Items.Clear;
-  Profile.Items.Add(SRes(@SFormatProfileDefault));
-  if DirectoryExists(FormatProfilesFolder) then
-    for var FileName in TDirectory.GetFiles(FormatProfilesFolder, '*.json') do
-      Profile.Items.Add(ChangeFileExt(ExtractFileName(FileName), ''));
-  Profile.ItemIndex := Max(0, Profile.Items.IndexOf(ASelect));
-end;
-
-procedure TFormatPage.ProfileChange(Sender: TObject);
-begin
-  var Options := TFormatOptions.Default;
-  if Profile.ItemIndex > 0 then
-  begin
-    var FileName := FormatProfilesFolder + Profile.Items[Profile.ItemIndex] + '.json';
-    if FileExists(FileName) then
-      FormatOptionsFromJson(TFile.ReadAllText(FileName, TEncoding.UTF8), Options);
-  end;
-  Show(Options);
-end;
-
-procedure TFormatPage.ImportClick(Sender: TObject);
-begin
-  var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-  try
-    FileDialog.Filter := 'Formatter (*.json)|*.json';
-    if not FileDialog.Execute(Window) then
-      Exit;
-    var Options := TFormatOptions.Default;
-    if not FormatOptionsFromJson(TFile.ReadAllText(FileDialog.FileName, TEncoding.UTF8), Options) then
-      Exit;
-    { kept as a profile of its own name (a project's .formatter.json: the folder's) }
-    var Name := ChangeFileExt(ExtractFileName(FileDialog.FileName), '');
-    if (Name = '') or (Name = '.formatter') then
-      Name := ExtractFileName(ExcludeTrailingPathDelimiter(ExtractFilePath(FileDialog.FileName)));
-    ForceDirectories(FormatProfilesFolder);
-    TFile.WriteAllText(FormatProfilesFolder + Name + '.json', FormatOptionsToJson(Options), TEncoding.UTF8);
-    FillProfiles(Name);
-    Show(Options);
-  finally
-    FileDialog.Free;
-  end;
-end;
-
-procedure TFormatPage.ExportClick(Sender: TObject);
-begin
-  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
-  try
-    SaveDialog.DefaultExt := 'json';
-    SaveDialog.Filter := 'Formatter (*.json)|*.json';
-    ForceDirectories(FormatProfilesFolder);
-    SaveDialog.InitialDir := FormatProfilesFolder;
-    if not SaveDialog.Execute(Window) then
-      Exit;
-    TFile.WriteAllText(SaveDialog.FileName, FormatOptionsToJson(Chosen), TEncoding.UTF8);
-    { saved among the profiles: one of them now }
-    if SameText(ExtractFilePath(ExpandFileName(SaveDialog.FileName)), FormatProfilesFolder) then
-      FillProfiles(ChangeFileExt(ExtractFileName(SaveDialog.FileName), ''));
-  finally
-    SaveDialog.Free;
-  end;
-end;
-
-procedure TIdeShell.OptionsDialog(APage: Integer);
-begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 760, 440);
-  try
-    var Holder := TOptionsPages.Create(Dialog);
-    DialogButtons(Dialog);
-    Holder.Tree := TTreeView.Create(Dialog);
-    Holder.Tree.Parent := Dialog;
-    Holder.Tree.Align := alLeft;
-    Holder.Tree.Width := 180;
-    var Titles := OptionsPageTitles;
-    for var Index := 0 to High(Titles) do
-    begin
-      var Node := TTreeNode(Holder.Tree.RootNodes.Add);
-      Node.Text := Titles[Index];
-      Node.Hint := IntToStr(Index);
-      var Page := TSCPanel.Create(Dialog);
-      Page.Parent := Dialog;
-      Page.Align := alClient;
-      Page.Visible := Index = 0;
-      Holder.Pages := Holder.Pages + [Page];
-    end;
-    { Form Designer: the grid and the snap lines }
-    var GridLabel := TSCLabel.Create(Dialog);
-    GridLabel.Parent := Holder.Pages[0];
-    GridLabel.Caption := SRes(@SOptionsGridSize);
-    GridLabel.SetBounds(16, 16, 200, 20);
-    var Grid := TSpinEdit.Create(Dialog);
-    Grid.Parent := Holder.Pages[0];
-    Grid.Min := 2;
-    Grid.Max := 32;
-    Grid.Value := Options.GridSize;
-    Grid.SetBounds(16, 38, 120, 28);
-    var ShowGrid := TSCCheckBox.Create(Dialog);
-    ShowGrid.Parent := Holder.Pages[0];
-    ShowGrid.Caption := SRes(@SOptionsShowGrid);
-    ShowGrid.Checked := Options.ShowGrid;
-    ShowGrid.SetBounds(16, 78, 300, 24);
-    var Snap := TSCCheckBox.Create(Dialog);
-    Snap.Parent := Holder.Pages[0];
-    Snap.Caption := SRes(@SOptionsSnapLines);
-    Snap.Checked := Options.SnapLines;
-    Snap.SetBounds(16, 106, 300, 24);
-    var NonVisualBox := TSCCheckBox.Create(Dialog);
-    NonVisualBox.Parent := Holder.Pages[0];
-    NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
-    NonVisualBox.Checked := Options.ShowNonVisual;
-    NonVisualBox.SetBounds(16, 134, 300, 24);
-    { Language }
-    var Language := RadioGroupOf(Dialog, SRes(@SOptionsLanguage), ['한국어', 'English'], 16, 220);
-    Language.Parent := Holder.Pages[1];
-    Language.ItemIndex := if CurrentLangCode = 'en' then 1 else 0;
-    { Editor: its font and size, the tab width, completion after a dot }
-    var FontLabel := TSCLabel.Create(Dialog);
-    FontLabel.Parent := Holder.Pages[2];
-    FontLabel.Caption := SRes(@SOptionsEditorFont);
-    FontLabel.SetBounds(16, 16, 200, 20);
-    var FontBox := TSCEdit.Create(Dialog);
-    FontBox.Parent := Holder.Pages[2];
-    FontBox.Text := Options.EditorFont;
-    FontBox.SetBounds(16, 38, 220, 28);
-    var SizeLabel := TSCLabel.Create(Dialog);
-    SizeLabel.Parent := Holder.Pages[2];
-    SizeLabel.Caption := SRes(@SOptionsEditorFontSize);
-    SizeLabel.SetBounds(250, 16, 100, 20);
-    var SizeBox := TSpinEdit.Create(Dialog);
-    SizeBox.Parent := Holder.Pages[2];
-    SizeBox.Min := 6;
-    SizeBox.Max := 48;
-    SizeBox.Value := Options.EditorFontSize;
-    SizeBox.SetBounds(250, 38, 100, 28);
-    var TabLabel := TSCLabel.Create(Dialog);
-    TabLabel.Parent := Holder.Pages[2];
-    TabLabel.Caption := SRes(@SOptionsTabWidth);
-    TabLabel.SetBounds(16, 78, 200, 20);
-    var TabBox := TSpinEdit.Create(Dialog);
-    TabBox.Parent := Holder.Pages[2];
-    TabBox.Min := 1;
-    TabBox.Max := 16;
-    TabBox.Value := Options.TabWidth;
-    TabBox.SetBounds(16, 100, 100, 28);
-    var AutoBox := TSCCheckBox.Create(Dialog);
-    AutoBox.Parent := Holder.Pages[8];
-    AutoBox.Caption := SRes(@SOptionsAutoCompletion);
-    AutoBox.Checked := Options.AutoCompletion;
-    AutoBox.SetBounds(16, 12, 300, 24);
-    var FadeBox := TSCCheckBox.Create(Dialog);
-    FadeBox.Parent := Holder.Pages[2];
-    FadeBox.Caption := SRes(@SOptionsFadeUnused);
-    FadeBox.Checked := Options.FadeUnused;
-    FadeBox.SetBounds(16, 172, 300, 24);
-    var InspectBox := TSCCheckBox.Create(Dialog);
-    InspectBox.Parent := Holder.Pages[2];
-    InspectBox.Caption := SRes(@SOptionsInspections);
-    InspectBox.Checked := Options.Inspections;
-    InspectBox.SetBounds(16, 200, 300, 24);
-    { the inspections each on or off }
-    var InspectionKinds: TArray<string> := ['with', 'except', 'finallyExit', 'destroy', 'boolean', 'empty', 'raiseCast', 'self', 'format', 'result', 'inherited'];
-    var InspectionTitles: TArray<string> := [SRes(@SInspectWith), SRes(@SInspectExcept), SRes(@SInspectFinallyExit), SRes(@SInspectDestroy), SRes(@SInspectBoolean), SRes(@SInspectEmpty), SRes(@SInspectRaiseCast), SRes(@SInspectSelf), SRes(@SInspectFormat), SRes(@SInspectResult), SRes(@SInspectInherited)];
-    var KindList := TListBox.Create(Dialog);
-    KindList.Parent := Holder.Pages[2];
-    KindList.ShowCheckBoxes := True;
-    KindList.SetBounds(36, 228, 300, 150);
-    for var KindIndex := 0 to High(InspectionKinds) do
-    begin
-      KindList.Items.Add(InspectionTitles[KindIndex]);
-      KindList.Items[KindIndex].Checked := not Options.DisabledInspections.Contains(',' + InspectionKinds[KindIndex] + ',');
-    end;
-    { Theme: SC's light and dark }
-    var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
-    ThemeChoice.Parent := Holder.Pages[3];
-    ThemeChoice.ItemIndex := if Options.Theme = 'dark' then 1 else 0;
-    { the IDE's font (empty: the default) }
-    var UIFontLabel := TSCLabel.Create(Dialog);
-    UIFontLabel.Parent := Holder.Pages[3];
-    UIFontLabel.Caption := SRes(@SOptionsUIFont);
-    UIFontLabel.SetBounds(252, 16, 200, 20);
-    var UIFontBox := TSCEdit.Create(Dialog);
-    UIFontBox.Parent := Holder.Pages[3];
-    UIFontBox.Text := Options.UIFont;
-    UIFontBox.SetBounds(252, 38, 200, 28);
-    var UISizeLabel := TSCLabel.Create(Dialog);
-    UISizeLabel.Parent := Holder.Pages[3];
-    UISizeLabel.Caption := SRes(@SOptionsUIFontSize);
-    UISizeLabel.SetBounds(252, 74, 100, 20);
-    var UISizeBox := TSpinEdit.Create(Dialog);
-    UISizeBox.Parent := Holder.Pages[3];
-    UISizeBox.Min := 0;
-    UISizeBox.Max := 24;
-    UISizeBox.Value := Options.UIFontSize;
-    UISizeBox.SetBounds(252, 96, 100, 28);
-    { Formatter: Insight.Format's options, the sample formatted with them as they change }
-    var Formatter := TFormatPage.Create(Dialog);
-    var FormatPage := Holder.Pages[4];
-    var IndentLabel := TSCLabel.Create(Dialog);
-    IndentLabel.Parent := FormatPage;
-    IndentLabel.Caption := SRes(@SFormatIndent);
-    IndentLabel.SetBounds(16, 12, 170, 20);
-    Formatter.Indent := TSpinEdit.Create(Dialog);
-    Formatter.Indent.Parent := FormatPage;
-    Formatter.Indent.Min := 1;
-    Formatter.Indent.Max := 8;
-    Formatter.Indent.Value := Options.FormatIndent;
-    Formatter.Indent.SetBounds(190, 8, 80, 28);
-    var BlankLabel := TSCLabel.Create(Dialog);
-    BlankLabel.Parent := FormatPage;
-    BlankLabel.Caption := SRes(@SFormatBlankLines);
-    BlankLabel.SetBounds(16, 46, 170, 20);
-    Formatter.BlankLines := TSpinEdit.Create(Dialog);
-    Formatter.BlankLines.Parent := FormatPage;
-    Formatter.BlankLines.Min := 0;
-    Formatter.BlankLines.Max := 9;
-    Formatter.BlankLines.Value := Options.FormatBlankLines;
-    Formatter.BlankLines.SetBounds(190, 42, 80, 28);
-    Formatter.CommaSpace := TSCCheckBox.Create(Dialog);
-    Formatter.CommaSpace.Parent := FormatPage;
-    Formatter.CommaSpace.Caption := SRes(@SFormatCommaSpace);
-    Formatter.CommaSpace.Checked := Options.FormatCommaSpace;
-    Formatter.CommaSpace.SetBounds(16, 78, 250, 24);
-    Formatter.AssignSpace := TSCCheckBox.Create(Dialog);
-    Formatter.AssignSpace.Parent := FormatPage;
-    Formatter.AssignSpace.Caption := SRes(@SFormatAssignSpace);
-    Formatter.AssignSpace.Checked := Options.FormatAssignSpace;
-    Formatter.AssignSpace.SetBounds(16, 104, 250, 24);
-    Formatter.Keywords := RadioGroupOf(Dialog, SRes(@SFormatKeywords), [SRes(@SFormatKeywordsAsIs), SRes(@SFormatKeywordsLower),
-      SRes(@SFormatKeywordsUpper)], 16, 250);
-    Formatter.Keywords.Parent := FormatPage;
-    Formatter.Keywords.SetBounds(16, 132, 250, 100);
-    Formatter.Keywords.ItemIndex := if Options.FormatKeywords = 'lower' then 1 else if Options.FormatKeywords = 'upper' then 2 else 0;
-    var SaveFormatBox := TSCCheckBox.Create(Dialog);
-    SaveFormatBox.Parent := FormatPage;
-    SaveFormatBox.Caption := SRes(@SFormatOnSave);
-    SaveFormatBox.Checked := Options.FormatOnSave;
-    SaveFormatBox.SetBounds(16, 240, 250, 24);
-    var PreviewLabel := TSCLabel.Create(Dialog);
-    PreviewLabel.Parent := FormatPage;
-    PreviewLabel.Caption := SRes(@SFormatPreview);
-    PreviewLabel.SetBounds(280, 12, 140, 20);
-    Formatter.Preview := TMemo.Create(Dialog);
-    Formatter.Preview.Parent := FormatPage;
-    Formatter.Preview.ReadOnly := True;
-    Formatter.Preview.Font.Name := 'Consolas';
-    Formatter.Preview.SetBounds(280, 34, 280, 300);
-    Formatter.Preview.Anchors := [akLeft, akTop, akRight, akBottom];
-    Formatter.Indent.OnChange := Formatter.Changed;
-    Formatter.BlankLines.OnChange := Formatter.Changed;
-    Formatter.CommaSpace.OnClick := Formatter.Changed;
-    Formatter.AssignSpace.OnClick := Formatter.Changed;
-    Formatter.Keywords.OnClick := Formatter.Changed;
-    { the profiles: Default and the saved ones; import, export (a profile, a project's .formatter.json) }
-    Formatter.Window := Dialog.Handle;
-    var ProfileLabel := TSCLabel.Create(Dialog);
-    ProfileLabel.Parent := FormatPage;
-    ProfileLabel.Caption := SRes(@SFormatProfile);
-    ProfileLabel.SetBounds(16, 278, 60, 20);
-    Formatter.Profile := TComboBox.Create(Dialog);
-    Formatter.Profile.Parent := FormatPage;
-    Formatter.Profile.SetBounds(80, 274, 186, 28);
-    Formatter.FillProfiles('');
-    Formatter.Profile.ItemIndex := -1;
-    Formatter.Profile.OnChange := Formatter.ProfileChange;
-    var ImportButton := TSCButton.Create(Dialog);
-    ImportButton.Parent := FormatPage;
-    ImportButton.Caption := SRes(@SFormatImport);
-    ImportButton.SetBounds(16, 308, 122, 28);
-    ImportButton.OnClick := Formatter.ImportClick;
-    var ExportButton := TSCButton.Create(Dialog);
-    ExportButton.Parent := FormatPage;
-    ExportButton.Caption := SRes(@SFormatExport);
-    ExportButton.SetBounds(144, 308, 122, 28);
-    ExportButton.OnClick := Formatter.ExportClick;
-    Formatter.Changed(nil);
-    { Debugger: Delphi's Language Exceptions - notify on them, the types to ignore (one a line) }
-    var DebuggerPage := Holder.Pages[5];
-    var NotifyBox := TSCCheckBox.Create(Dialog);
-    NotifyBox.Parent := DebuggerPage;
-    NotifyBox.Caption := SRes(@SOptionsNotifyExceptions);
-    NotifyBox.Checked := Options.NotifyExceptions;
-    NotifyBox.SetBounds(16, 12, 400, 24);
-    var IgnoredLabel := TSCLabel.Create(Dialog);
-    IgnoredLabel.Parent := DebuggerPage;
-    IgnoredLabel.Caption := SRes(@SOptionsIgnoredExceptions);
-    IgnoredLabel.SetBounds(16, 48, 300, 20);
-    var IgnoredBox := TMemo.Create(Dialog);
-    IgnoredBox.Parent := DebuggerPage;
-    IgnoredBox.SetBounds(16, 70, 300, 200);
-    IgnoredBox.Text := string.Join(sLineBreak, Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
-    var ChildrenBox := TSCCheckBox.Create(Dialog);
-    ChildrenBox.Parent := DebuggerPage;
-    ChildrenBox.Caption := SRes(@SOptionsDebugChildren);
-    ChildrenBox.Checked := Options.DebugChildren;
-    ChildrenBox.SetBounds(16, 282, 400, 24);
-    { Compiling and Running: the Compiling window, closed by itself after a success }
-    var ProgressBox := TSCCheckBox.Create(Dialog);
-    ProgressBox.Parent := Holder.Pages[6];
-    ProgressBox.Caption := SRes(@SOptionsShowBuildProgress);
-    ProgressBox.Checked := Options.ShowBuildProgress;
-    ProgressBox.SetBounds(16, 12, 400, 24);
-    var CloseBox := TSCCheckBox.Create(Dialog);
-    CloseBox.Parent := Holder.Pages[6];
-    CloseBox.Caption := SRes(@SBuildCloseOnSuccess);
-    CloseBox.Checked := Options.CloseOnSuccess;
-    CloseBox.SetBounds(36, 40, 400, 24);
-    { Environment Variables: the user overrides, NAME=value a line }
-    var OverridesLabel := TSCLabel.Create(Dialog);
-    OverridesLabel.Parent := Holder.Pages[7];
-    OverridesLabel.Caption := SRes(@SOptionsUserOverrides);
-    OverridesLabel.SetBounds(16, 12, 300, 20);
-    var OverridesBox := TMemo.Create(Dialog);
-    OverridesBox.Parent := Holder.Pages[7];
-    OverridesBox.SetBounds(16, 34, 520, 300);
-    OverridesBox.Text := Options.EnvironmentOverrides.Replace(#10, sLineBreak);
-    { Code Insight: completion (on, its delay), the parameter hint }
-    var DelayLabel := TSCLabel.Create(Dialog);
-    DelayLabel.Parent := Holder.Pages[8];
-    DelayLabel.Caption := SRes(@SOptionsCompletionDelay);
-    DelayLabel.SetBounds(36, 44, 200, 20);
-    var DelayBox := TSpinEdit.Create(Dialog);
-    DelayBox.Parent := Holder.Pages[8];
-    DelayBox.Min := 0;
-    DelayBox.Max := 5000;
-    DelayBox.Value := Options.CompletionDelay;
-    DelayBox.SetBounds(240, 40, 100, 28);
-    var HintsBox := TSCCheckBox.Create(Dialog);
-    HintsBox.Parent := Holder.Pages[8];
-    HintsBox.Caption := SRes(@SOptionsAutoParameterHints);
-    HintsBox.Checked := Options.AutoParameterHints;
-    HintsBox.SetBounds(16, 80, 300, 24);
-    { Object Inspector }
-    var InspectorBoxes: TArray<TSCCheckBox> := nil;
-    var InspectorTitles := [SRes(@SOptionsInspectorInstances), SRes(@SOptionsInspectorStatusBar),
-      SRes(@SOptionsInspectorGridLines), SRes(@SOptionsInspectorGutter), SRes(@SOptionsInspectorHints)];
-    var InspectorValues := [Options.InspectorInstances, Options.InspectorStatusBar, Options.InspectorGridLines,
-      Options.InspectorGutter, Options.InspectorHints];
-    for var BoxIndex := 0 to High(InspectorTitles) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[9];
-      Box.Caption := InspectorTitles[BoxIndex];
-      Box.Checked := InspectorValues[BoxIndex];
-      Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
-      InspectorBoxes := InspectorBoxes + [Box];
-    end;
-    { Autorecover }
-    var RecoverBox := TSCCheckBox.Create(Dialog);
-    RecoverBox.Parent := Holder.Pages[10];
-    RecoverBox.Caption := SRes(@SOptionsAutoRecoverEnabled);
-    RecoverBox.Checked := Options.AutoRecover;
-    RecoverBox.SetBounds(16, 16, 400, 24);
-    var MinutesLabel := TSCLabel.Create(Dialog);
-    MinutesLabel.Parent := Holder.Pages[10];
-    MinutesLabel.Caption := SRes(@SOptionsAutoRecoverMinutes);
-    MinutesLabel.SetBounds(16, 52, 200, 20);
-    var MinutesBox := TSpinEdit.Create(Dialog);
-    MinutesBox.Parent := Holder.Pages[10];
-    MinutesBox.Min := 1;
-    MinutesBox.Max := 120;
-    MinutesBox.Value := Options.AutoRecoverMinutes;
-    MinutesBox.SetBounds(16, 74, 120, 28);
-    { Editor Display }
-    var DisplayBoxes: TArray<TSCCheckBox> := nil;
-    var DisplayTitles := [SRes(@SOptionsTabsToSpaces), SRes(@SOptionsSmartTabs), SRes(@SOptionsPastEndOfLine),
-      SRes(@SOptionsActiveLine), SRes(@SOptionsRightMargin)];
-    var DisplayValues := [Options.EditorTabsToSpaces, Options.EditorSmartTabs, Options.EditorPastEndOfLine,
-      Options.EditorActiveLine, Options.EditorRightMargin];
-    for var BoxIndex := 0 to High(DisplayTitles) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[11];
-      Box.Caption := DisplayTitles[BoxIndex];
-      Box.Checked := DisplayValues[BoxIndex];
-      Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
-      DisplayBoxes := DisplayBoxes + [Box];
-    end;
-    var MarginLabel := TSCLabel.Create(Dialog);
-    MarginLabel.Parent := Holder.Pages[11];
-    MarginLabel.Caption := SRes(@SOptionsRightMarginColumn);
-    MarginLabel.SetBounds(16, 160, 200, 20);
-    var MarginBox := TSpinEdit.Create(Dialog);
-    MarginBox.Parent := Holder.Pages[11];
-    MarginBox.Min := 20;
-    MarginBox.Max := 400;
-    MarginBox.Value := Options.EditorRightMarginColumn;
-    MarginBox.SetBounds(16, 182, 120, 28);
-    { Key Mappings (Delphi's: one keymap chosen; the menu's Tools > Keymap the same) }
-    var KeymapChoice := RadioGroupOf(Dialog, SRes(@SOptionsKeyMappings),
-      [PlainCaption(FindCommand('tools.keymap.default').TitleText), PlainCaption(FindCommand('tools.keymap.visualStudio').TitleText)],
-      16, 220);
-    KeymapChoice.Parent := Holder.Pages[12];
-    KeymapChoice.ItemIndex := if Options.Keymap = 'visualStudio' then 1 else 0;
-    { IDE Environment }
-    var WelcomeBox := TSCCheckBox.Create(Dialog);
-    WelcomeBox.Parent := Holder.Pages[13];
-    WelcomeBox.Caption := SRes(@SOptionsWelcomeAtStart);
-    WelcomeBox.Checked := Options.WelcomeAtStart;
-    WelcomeBox.SetBounds(16, 16, 400, 24);
-    var RecentLabel := TSCLabel.Create(Dialog);
-    RecentLabel.Parent := Holder.Pages[13];
-    RecentLabel.Caption := SRes(@SOptionsRecentCount);
-    RecentLabel.SetBounds(16, 52, 300, 20);
-    var RecentBox := TSpinEdit.Create(Dialog);
-    RecentBox.Parent := Holder.Pages[13];
-    RecentBox.Min := 1;
-    RecentBox.Max := 30;
-    RecentBox.Value := Options.RecentCount;
-    RecentBox.SetBounds(16, 74, 120, 28);
-    { Line Endings }
-    var EndingLabel := TSCLabel.Create(Dialog);
-    EndingLabel.Parent := Holder.Pages[14];
-    EndingLabel.Caption := SRes(@SOptionsNewFileLineEnding);
-    EndingLabel.SetBounds(16, 16, 300, 20);
-    var EndingBox := TComboBox.Create(Dialog);
-    EndingBox.Parent := Holder.Pages[14];
-    EndingBox.Items.Add('CRLF');
-    EndingBox.Items.Add('LF');
-    EndingBox.ItemIndex := if Options.NewLineEnding = 'lf' then 1 else 0;
-    EndingBox.SetBounds(16, 38, 160, 28);
-    var UnifyBox := TSCCheckBox.Create(Dialog);
-    UnifyBox.Parent := Holder.Pages[14];
-    UnifyBox.Caption := SRes(@SOptionsUnifyLineEndings);
-    UnifyBox.Checked := Options.UnifyLineEndings;
-    UnifyBox.SetBounds(16, 80, 420, 24);
-    { Source Options: a language chosen, its tab width and tab character (each one's kept while another is shown) }
-    var LanguageWidths: TArray<Integer> := nil;
-    var LanguageTabChars: TArray<Boolean> := nil;
-    for var SourceLanguage in SourceLanguages do
-    begin
-      var Width: Integer;
-      var UseTabs: Boolean;
-      if not LanguageTabsOf(Options.LanguageTabs, SourceLanguage, Width, UseTabs) then
-      begin
-        Width := Options.TabWidth;
-        UseTabs := not Options.EditorTabsToSpaces;
-      end;
-      LanguageWidths := LanguageWidths + [Width];
-      LanguageTabChars := LanguageTabChars + [UseTabs];
-    end;
-    var InitialWidths := Copy(LanguageWidths);
-    var InitialTabChars := Copy(LanguageTabChars);
-    var LanguageLabel := TSCLabel.Create(Dialog);
-    LanguageLabel.Parent := Holder.Pages[15];
-    LanguageLabel.Caption := SRes(@SOptionsLanguage);
-    LanguageLabel.SetBounds(16, 16, 200, 20);
-    var LanguageBox := TComboBox.Create(Dialog);
-    LanguageBox.Parent := Holder.Pages[15];
-    for var SourceLanguage in SourceLanguages do
-      LanguageBox.Items.Add(SourceLanguage);
-    LanguageBox.SetBounds(16, 38, 200, 28);
-    var LanguageTabLabel := TSCLabel.Create(Dialog);
-    LanguageTabLabel.Parent := Holder.Pages[15];
-    LanguageTabLabel.Caption := SRes(@SOptionsTabWidth);
-    LanguageTabLabel.SetBounds(16, 80, 200, 20);
-    var LanguageTabBox := TSpinEdit.Create(Dialog);
-    LanguageTabBox.Parent := Holder.Pages[15];
-    LanguageTabBox.Min := 1;
-    LanguageTabBox.Max := 16;
-    LanguageTabBox.SetBounds(16, 102, 120, 28);
-    var TabCharBox := TSCCheckBox.Create(Dialog);
-    TabCharBox.Parent := Holder.Pages[15];
-    TabCharBox.Caption := SRes(@SOptionsUseTabCharacter);
-    TabCharBox.SetBounds(16, 144, 300, 24);
-    var LanguageShown := 0;
-    LanguageBox.ItemIndex := 0;
-    LanguageTabBox.Value := LanguageWidths[0];
-    TabCharBox.Checked := LanguageTabChars[0];
-    { Search: the find dialog's own words }
-    var SearchBoxes: TArray<TSCCheckBox> := nil;
-    var SearchCaptions := [SRes(@STextEditorFindDialogChkCaseCaption), SRes(@STextEditorFindDialogChkWholeWordsCaption),
-      SRes(@STextEditorFindDialogChkWrapCaption), SRes(@SOptionsHighlightMatches)];
-    var SearchValues := [Options.SearchCase, Options.SearchWholeWords, Options.SearchWrap, Options.SearchHighlight];
-    for var Index := 0 to High(SearchCaptions) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[16];
-      Box.Caption := SearchCaptions[Index];
-      Box.Checked := SearchValues[Index];
-      Box.SetBounds(16, 16 + Index * 32, 400, 24);
-      SearchBoxes := SearchBoxes + [Box];
-    end;
-    { Status Bar: the editor's parts (the menus' and the status bar's own words) }
-    var PartBoxes: TArray<TSCCheckBox> := nil;
-    var PartCaptions := [SRes(@SStatusPartPosition), SRes(@SStatusInsert) + ' / ' + SRes(@SStatusOverwrite),
-      SRes(@SStatusModified), SRes(@SStatusPartErrors), PlainCaption(SRes(@SMenuEncoding)),
-      PlainCaption(SRes(@SMenuLineEnding)), SRes(@SStatusPartZoom)];
-    for var Index := 0 to High(StatusPartNames) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[17];
-      Box.Caption := PartCaptions[Index];
-      Box.Checked := Pos(',' + StatusPartNames[Index] + ',', ',' + Options.HiddenStatusParts + ',') = 0;
-      Box.SetBounds(16, 16 + Index * 32, 400, 24);
-      PartBoxes := PartBoxes + [Box];
-    end;
-    { Zen Mode }
-    var ZenBoxes: TArray<TSCCheckBox> := nil;
-    var ZenCaptions := [SRes(@SOptionsZenHideMenu), SRes(@SOptionsZenHideTools), SRes(@SOptionsZenHideStatus),
-      SRes(@SOptionsZenMaximize)];
-    var ZenValues := [Options.ZenHideMenu, Options.ZenHideTools, Options.ZenHideStatus, Options.ZenMaximize];
-    for var Index := 0 to High(ZenCaptions) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[18];
-      Box.Caption := ZenCaptions[Index];
-      Box.Checked := ZenValues[Index];
-      Box.SetBounds(16, 16 + Index * 32, 400, 24);
-      ZenBoxes := ZenBoxes + [Box];
-    end;
-    { IDE Insight: the kinds listed (their own words in the list), the ones chosen last first }
-    var InsightKinds: TArray<string> := ['commands', 'files', 'settings', 'components', 'recent'];
-    var InsightCaptions := [SRes(@SInsightCommand), SRes(@SInsightFile), SRes(@SInsightSetting), SRes(@SInsightComponent),
-      SRes(@SWelcomeRecent)];
-    var InsightBoxes: TArray<TSCCheckBox> := nil;
-    for var Index := 0 to High(InsightKinds) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[19];
-      Box.Caption := InsightCaptions[Index];
-      Box.Checked := Pos(',' + InsightKinds[Index] + ',', ',' + Options.HiddenInsight + ',') = 0;
-      Box.SetBounds(16, 16 + Index * 32, 400, 24);
-      InsightBoxes := InsightBoxes + [Box];
-    end;
-    var RecentFirstBox := TSCCheckBox.Create(Dialog);
-    RecentFirstBox.Parent := Holder.Pages[19];
-    RecentFirstBox.Caption := SRes(@SOptionsInsightRecentFirst);
-    RecentFirstBox.Checked := Options.InsightRecentFirst;
-    RecentFirstBox.SetBounds(16, 16 + Length(InsightKinds) * 32 + 12, 400, 24);
-    { Event Log }
-    var ClearOnRunBox := TSCCheckBox.Create(Dialog);
-    ClearOnRunBox.Parent := Holder.Pages[20];
-    ClearOnRunBox.Caption := SRes(@SOptionsEventClearOnRun);
-    ClearOnRunBox.Checked := Options.EventClearOnRun;
-    ClearOnRunBox.SetBounds(16, 16, 400, 24);
-    var UnlimitedBox := TSCCheckBox.Create(Dialog);
-    UnlimitedBox.Parent := Holder.Pages[20];
-    UnlimitedBox.Caption := SRes(@SOptionsEventUnlimited);
-    UnlimitedBox.Checked := Options.EventLength = 0;
-    UnlimitedBox.SetBounds(16, 48, 400, 24);
-    var EventLengthLabel := TSCLabel.Create(Dialog);
-    EventLengthLabel.Parent := Holder.Pages[20];
-    EventLengthLabel.Caption := SRes(@SOptionsEventLength);
-    EventLengthLabel.SetBounds(16, 82, 200, 20);
-    var EventLengthBox := TSpinEdit.Create(Dialog);
-    EventLengthBox.Parent := Holder.Pages[20];
-    EventLengthBox.Min := 10;
-    EventLengthBox.Max := 100000;
-    EventLengthBox.Value := if Options.EventLength > 0 then Options.EventLength else 1000;
-    EventLengthBox.SetBounds(16, 104, 120, 28);
-    var EventKinds: TArray<string> := ['breakpoints', 'process', 'thread', 'module', 'output'];
-    var EventCaptions := [SRes(@SOptionsEventBreakpoints), SRes(@SOptionsEventProcess), SRes(@SOptionsEventThread),
-      SRes(@SOptionsEventModule), SRes(@SOptionsEventOutput)];
-    var EventBoxes: TArray<TSCCheckBox> := nil;
-    for var Index := 0 to High(EventKinds) do
-    begin
-      var Box := TSCCheckBox.Create(Dialog);
-      Box.Parent := Holder.Pages[20];
-      Box.Caption := EventCaptions[Index];
-      Box.Checked := Pos(',' + EventKinds[Index] + ',', ',' + Options.HiddenEvents + ',') = 0;
-      Box.SetBounds(16, 148 + Index * 30, 400, 24);
-      EventBoxes := EventBoxes + [Box];
-    end;
-    { Visualizers }
-    var VisualizerBox := TSCCheckBox.Create(Dialog);
-    VisualizerBox.Parent := Holder.Pages[21];
-    VisualizerBox.Caption := PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '');
-    VisualizerBox.Checked := Options.StringsVisualizer;
-    VisualizerBox.SetBounds(16, 16, 400, 24);
-    { Symbol Tables }
-    var AllSymbolsBox := TSCCheckBox.Create(Dialog);
-    AllSymbolsBox.Parent := Holder.Pages[22];
-    AllSymbolsBox.Caption := SRes(@SOptionsLoadAllSymbols);
-    AllSymbolsBox.Checked := Options.LoadAllSymbols;
-    AllSymbolsBox.SetBounds(16, 16, 400, 24);
-    var SymbolPathLabel := TSCLabel.Create(Dialog);
-    SymbolPathLabel.Parent := Holder.Pages[22];
-    SymbolPathLabel.Caption := SRes(@SOptionsSymbolPath);
-    SymbolPathLabel.SetBounds(16, 52, 300, 20);
-    var SymbolPathBox := TSCEdit.Create(Dialog);
-    SymbolPathBox.Parent := Holder.Pages[22];
-    SymbolPathBox.Text := Options.SymbolPath;
-    SymbolPathBox.SetBounds(16, 74, 460, 28);
-    LanguageBox.OnChange := ToolButtonHandler(procedure
-      begin
-        if (LanguageBox.ItemIndex < 0) or (LanguageBox.ItemIndex = LanguageShown) then
-          Exit;
-        LanguageWidths[LanguageShown] := Round(LanguageTabBox.Value);
-        LanguageTabChars[LanguageShown] := TabCharBox.Checked;
-        LanguageShown := LanguageBox.ItemIndex;
-        LanguageTabBox.Value := LanguageWidths[LanguageShown];
-        TabCharBox.Checked := LanguageTabChars[LanguageShown];
-      end);
-    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
-    if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
-    begin
-      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
-      Holder.TreeSelected(nil);
-    end;
-    if Dialog.ShowModal <> mrOk then
-      Exit;
-    Options.NotifyExceptions := NotifyBox.Checked;
-    Options.DebugChildren := ChildrenBox.Checked;
-    Options.ShowBuildProgress := ProgressBox.Checked;
-    Options.InspectorInstances := InspectorBoxes[0].Checked;
-    Options.InspectorStatusBar := InspectorBoxes[1].Checked;
-    Options.InspectorGridLines := InspectorBoxes[2].Checked;
-    Options.InspectorGutter := InspectorBoxes[3].Checked;
-    Options.InspectorHints := InspectorBoxes[4].Checked;
-    Options.AutoRecover := RecoverBox.Checked;
-    Options.AutoRecoverMinutes := Round(MinutesBox.Value);
-    Options.EditorTabsToSpaces := DisplayBoxes[0].Checked;
-    Options.EditorSmartTabs := DisplayBoxes[1].Checked;
-    Options.EditorPastEndOfLine := DisplayBoxes[2].Checked;
-    Options.EditorActiveLine := DisplayBoxes[3].Checked;
-    Options.EditorRightMargin := DisplayBoxes[4].Checked;
-    Options.EditorRightMarginColumn := Round(MarginBox.Value);
-    Options.WelcomeAtStart := WelcomeBox.Checked;
-    Options.RecentCount := Round(RecentBox.Value);
-    Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
-    Options.UnifyLineEndings := UnifyBox.Checked;
-    { a language its own when it was set before or was changed now }
-    LanguageWidths[LanguageShown] := Round(LanguageTabBox.Value);
-    LanguageTabChars[LanguageShown] := TabCharBox.Checked;
-    var LanguageList := '';
-    for var Index := 0 to High(SourceLanguages) do
-    begin
-      var Width: Integer;
-      var UseTabs: Boolean;
-      if LanguageTabsOf(Options.LanguageTabs, SourceLanguages[Index], Width, UseTabs) or
-        (LanguageWidths[Index] <> InitialWidths[Index]) or (LanguageTabChars[Index] <> InitialTabChars[Index]) then
-        LanguageList := LanguageList + (if LanguageList <> '' then ';' else '') + SourceLanguages[Index] + '=' +
-          IntToStr(LanguageWidths[Index]) + ',' + (if LanguageTabChars[Index] then 'tabs' else 'spaces');
-    end;
-    Options.LanguageTabs := LanguageList;
-    var SearchChanged := (Options.SearchCase <> SearchBoxes[0].Checked) or (Options.SearchWholeWords <> SearchBoxes[1].Checked) or
-      (Options.SearchWrap <> SearchBoxes[2].Checked) or (Options.SearchHighlight <> SearchBoxes[3].Checked);
-    Options.SearchCase := SearchBoxes[0].Checked;
-    Options.SearchWholeWords := SearchBoxes[1].Checked;
-    Options.SearchWrap := SearchBoxes[2].Checked;
-    Options.SearchHighlight := SearchBoxes[3].Checked;
-    { the open editors' Find: only when the defaults changed (else what their dialogs chose stays) }
-    if SearchChanged then
-      for var Index := 0 to Tabs.PageCount - 1 do
-        if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-          ApplySearchOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
-    var HiddenParts := '';
-    for var Index := 0 to High(StatusPartNames) do
-      if not PartBoxes[Index].Checked then
-        HiddenParts := HiddenParts + (if HiddenParts <> '' then ',' else '') + StatusPartNames[Index];
-    Options.HiddenStatusParts := HiddenParts;
-    ApplyStatusParts;
-    Options.ZenHideMenu := ZenBoxes[0].Checked;
-    Options.ZenHideTools := ZenBoxes[1].Checked;
-    Options.ZenHideStatus := ZenBoxes[2].Checked;
-    Options.ZenMaximize := ZenBoxes[3].Checked;
-    var HiddenKinds := '';
-    for var Index := 0 to High(InsightKinds) do
-      if not InsightBoxes[Index].Checked then
-        HiddenKinds := HiddenKinds + (if HiddenKinds <> '' then ',' else '') + InsightKinds[Index];
-    Options.HiddenInsight := HiddenKinds;
-    Options.InsightRecentFirst := RecentFirstBox.Checked;
-    Options.EventClearOnRun := ClearOnRunBox.Checked;
-    Options.EventLength := if UnlimitedBox.Checked then 0 else Round(EventLengthBox.Value);
-    var HiddenEventKinds := '';
-    for var Index := 0 to High(EventKinds) do
-      if not EventBoxes[Index].Checked then
-        HiddenEventKinds := HiddenEventKinds + (if HiddenEventKinds <> '' then ',' else '') + EventKinds[Index];
-    Options.HiddenEvents := HiddenEventKinds;
-    Options.StringsVisualizer := VisualizerBox.Checked;
-    Options.LoadAllSymbols := AllSymbolsBox.Checked;
-    Options.SymbolPath := Trim(SymbolPathBox.Text);
-    var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
-    if WantedKeymap <> Options.Keymap then
-    begin
-      Options.Keymap := WantedKeymap;
-      ApplyKeymap(WantedKeymap);
-    end;
-    Options.CloseOnSuccess := CloseBox.Checked;
-    Options.EnvironmentOverrides := string.Join(#10, OverridesBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty));
-    Options.CompletionDelay := Round(DelayBox.Value);
-    Options.AutoParameterHints := HintsBox.Checked;
-    Options.IgnoredExceptions := string.Join(';', IgnoredBox.Text.Split([';', ',', ' ', #13, #10],
-      TStringSplitOptions.ExcludeEmpty));
-    Options.FormatIndent := Round(Formatter.Indent.Value);
-    Options.FormatBlankLines := Round(Formatter.BlankLines.Value);
-    Options.FormatCommaSpace := Formatter.CommaSpace.Checked;
-    Options.FormatAssignSpace := Formatter.AssignSpace.Checked;
-    Options.FormatKeywords := case Formatter.Keywords.ItemIndex of 1: 'lower'; 2: 'upper'; else '';
-    Options.FormatOnSave := SaveFormatBox.Checked;
-    Options.Theme := if ThemeChoice.ItemIndex = 1 then 'dark' else 'light';
-    Options.UIFont := Trim(UIFontBox.Text);
-    Options.UIFontSize := Round(UISizeBox.Value);
-    if Trim(FontBox.Text) <> '' then
-      Options.EditorFont := Trim(FontBox.Text);
-    Options.EditorFontSize := Round(SizeBox.Value);
-    Options.TabWidth := Round(TabBox.Value);
-    Options.AutoCompletion := AutoBox.Checked;
-    Options.FadeUnused := FadeBox.Checked;
-    Options.Inspections := InspectBox.Checked;
-    var Disabled := '';
-    for var KindIndex := 0 to High(InspectionKinds) do
-      if not KindList.Items[KindIndex].Checked then
-        Disabled := Disabled + ',' + InspectionKinds[KindIndex];
-    Options.DisabledInspections := if Disabled <> '' then Disabled + ',' else '';
-    Options.GridSize := Round(Grid.Value);
-    Options.ShowGrid := ShowGrid.Checked;
-    Options.SnapLines := Snap.Checked;
-    Options.ShowNonVisual := NonVisualBox.Checked;
-    SaveOptions;
-    ApplyOptions;
-    if (Language.ItemIndex = 1) <> (CurrentLangCode = 'en') then
-      SetLanguage(if Language.ItemIndex = 1 then 'en' else 'ko');
-  finally
-    Dialog.Free;
   end;
 end;
 
@@ -8800,19 +7664,6 @@ begin
   end;
 end;
 
-procedure TIdeShell.ProjectOptionsDialog;
-begin
-  if FFolder = '' then
-    Exit;
-  ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]));
-end;
-
-procedure TIdeShell.DefaultProjectOptionsDialog;
-begin
-  ForceDirectories(DefaultProjectFolder);
-  ProjectOptionsDialogFor(DefaultProjectFolder, PlainCaption(SRes(@SCmdProjectDefaultOptions)));
-end;
-
 function TIdeShell.RecoveryText: string;
 begin
   var List := TJsonArray.Create;
@@ -8951,69 +7802,6 @@ begin
   finally
     Doc.Free;
   end;
-end;
-
-type
-  { Project > Options' compiler, hints and linker controls, and the values of each build configuration (0 the
-    project's own): the configuration chosen above the pages shows its values, the one left keeps what was typed }
-  TProjectOptionsState = class(TComponent)
-  public
-    Configs: TComboBox;
-    Names: TArray<string>;
-    Values, Initial: TArray<TProjectDetails>;
-    Shown: Integer;
-    Defines, Messages: TSCEdit;
-    Level: TComboBox;
-    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox: TSCCheckBox;
-    StackSize: TSpinEdit;
-    procedure Fill(const ADetails: TProjectDetails);
-    function Harvest: TProjectDetails;
-    procedure ConfigChange(Sender: TObject);
-  end;
-
-procedure TProjectOptionsState.Fill(const ADetails: TProjectDetails);
-begin
-  Defines.Text := ADetails.Defines;
-  Level.ItemIndex := ADetails.Optimization;
-  DebugInfo.Checked := ADetails.DebugInfo;
-  Assertions.Checked := ADetails.Assertions;
-  RangeBox.Checked := ADetails.RangeChecks;
-  OverflowBox.Checked := ADetails.OverflowChecks;
-  IOBox.Checked := ADetails.IOChecks;
-  StackBox.Checked := ADetails.StackChecks;
-  HintsBox.Checked := not ADetails.HideHints;
-  WarningsBox.Checked := not ADetails.HideWarnings;
-  Messages.Text := ADetails.DisabledMessages;
-  MapBox.Checked := ADetails.MapFile;
-  StripBox.Checked := ADetails.StripSymbols;
-  StackSize.Value := ADetails.StackSize div 1024;
-end;
-
-function TProjectOptionsState.Harvest: TProjectDetails;
-begin
-  Result.Defines := Trim(Defines.Text);
-  Result.Optimization := Max(0, Level.ItemIndex);
-  Result.DebugInfo := DebugInfo.Checked;
-  Result.Assertions := Assertions.Checked;
-  Result.RangeChecks := RangeBox.Checked;
-  Result.OverflowChecks := OverflowBox.Checked;
-  Result.IOChecks := IOBox.Checked;
-  Result.StackChecks := StackBox.Checked;
-  Result.HideHints := not HintsBox.Checked;
-  Result.HideWarnings := not WarningsBox.Checked;
-  Result.DisabledMessages := Trim(Messages.Text);
-  Result.MapFile := MapBox.Checked;
-  Result.StripSymbols := StripBox.Checked;
-  Result.StackSize := Round(StackSize.Value) * 1024;
-end;
-
-procedure TProjectOptionsState.ConfigChange(Sender: TObject);
-begin
-  if (Configs.ItemIndex < 0) or (Configs.ItemIndex = Shown) then
-    Exit;
-  Values[Shown] := Harvest;
-  Shown := Configs.ItemIndex;
-  Fill(Values[Shown]);
 end;
 
 { the same values (a configuration written only when it is there already or was changed) }
@@ -9215,179 +8003,6 @@ begin
     TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
   finally
     Root.Free;
-  end;
-end;
-
-procedure TIdeShell.ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer);
-begin
-  { the defaults have no main file: a new project's is its own }
-  var Defaults := SameText(ExcludeTrailingPathDelimiter(AFolder), ExcludeTrailingPathDelimiter(DefaultProjectFolder));
-  var Dialog := ModalDialog(ACaption, 700, 460);
-  try
-    { Delphi's Project Options: the pages in a tree on the left }
-    var Holder := TOptionsPages.Create(Dialog);
-    DialogButtons(Dialog);
-    Holder.Tree := TTreeView.Create(Dialog);
-    Holder.Tree.Parent := Dialog;
-    Holder.Tree.Align := alLeft;
-    Holder.Tree.Width := 170;
-    var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
-      SRes(@SProjectPageLinker), SRes(@SProjectPageRun)];
-    for var Index := 0 to High(Titles) do
-    begin
-      var Node := TTreeNode(Holder.Tree.RootNodes.Add);
-      Node.Text := Titles[Index];
-      Node.Hint := IntToStr(Index);
-      var Page := TSCPanel.Create(Dialog);
-      Page.Parent := Dialog;
-      Page.Align := alClient;
-      Page.Visible := Index = 0;
-      Holder.Pages := Holder.Pages + [Page];
-    end;
-    { the build configuration whose values the compiler, hints and linker pages show (Delphi's Target) }
-    var State := TProjectOptionsState.Create(Dialog);
-    var ConfigBar := TSCPanel.Create(Dialog);
-    ConfigBar.Parent := Dialog;
-    ConfigBar.Align := alTop;
-    ConfigBar.Height := 44;
-    var ConfigLabel := TSCLabel.Create(Dialog);
-    ConfigLabel.Parent := ConfigBar;
-    ConfigLabel.Caption := SRes(@SProjectConfiguration);
-    ConfigLabel.SetBounds(16, 14, 100, 20);
-    State.Configs := TComboBox.Create(Dialog);
-    State.Configs.Parent := ConfigBar;
-    State.Configs.SetBounds(120, 9, 240, 28);
-    State.Names := [''] + ProjectConfigurations(AFolder);
-    if Length(State.Names) = 1 then
-      State.Names := State.Names + ['Debug', 'Release'];
-    for var Name in State.Names do
-    begin
-      State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
-      State.Values := State.Values + [ReadProjectDetails(AFolder, Name)];
-    end;
-    State.Initial := Copy(State.Values);
-    var Details := State.Values[0];
-    var LabelOn := procedure(APage: TSCPanel; const ACaption: string; ATop: Integer)
-      begin
-        var Caption := TSCLabel.Create(Dialog);
-        Caption.Parent := APage;
-        Caption.Caption := ACaption;
-        Caption.SetBounds(16, ATop, 460, 20);
-      end;
-    var BoxOn := function(APage: TSCPanel; const ACaption: string; AChecked: Boolean; ALeft, ATop: Integer): TSCCheckBox
-      begin
-        Result := TSCCheckBox.Create(Dialog);
-        Result.Parent := APage;
-        Result.Caption := ACaption;
-        Result.Checked := AChecked;
-        Result.SetBounds(ALeft, ATop, 440, 24);
-      end;
-    { General: the main file, the unit folders, the unit scopes }
-    var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
-    var Values := [ReadProjectSetting(AFolder, 'main'), ReadProjectSetting(AFolder, 'paths'),
-      ReadProjectSetting(AFolder, 'unitScopes')];
-    var Edits: TArray<TSCEdit> := nil;
-    for var Index := 0 to High(Captions) do
-    begin
-      LabelOn(Holder.Pages[0], Captions[Index], 12 + Index * 58);
-      var Edit := TSCEdit.Create(Dialog);
-      Edit.Parent := Holder.Pages[0];
-      Edit.Text := Values[Index];
-      Edit.SetBounds(16, 34 + Index * 58, 460, 28);
-      Edits := Edits + [Edit];
-    end;
-    Edits[0].Enabled := not Defaults;
-    { Compiler: the defines, the optimization level, debug information, the run-time checks, assertions }
-    LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
-    var Defines := TSCEdit.Create(Dialog);
-    Defines.Parent := Holder.Pages[1];
-    Defines.Text := Details.Defines;
-    Defines.SetBounds(16, 34, 460, 28);
-    LabelOn(Holder.Pages[1], SRes(@SProjectOptimizationLevel), 74);
-    var Level := TComboBox.Create(Dialog);
-    Level.Parent := Holder.Pages[1];
-    Level.SetBounds(16, 96, 160, 28);
-    Level.Items.Add(SRes(@SProjectOptimizationOff));
-    for var Number := 1 to 4 do
-      Level.Items.Add(IntToStr(Number));
-    Level.ItemIndex := Details.Optimization;
-    var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), Details.DebugInfo, 16, 136);
-    var Assertions := BoxOn(Holder.Pages[1], SRes(@SProjectAssertions), Details.Assertions, 16, 164);
-    LabelOn(Holder.Pages[1], SRes(@SProjectRuntimeChecks), 200);
-    var RangeBox := BoxOn(Holder.Pages[1], SRes(@SProjectRangeChecks), Details.RangeChecks, 28, 224);
-    var OverflowBox := BoxOn(Holder.Pages[1], SRes(@SProjectOverflowChecks), Details.OverflowChecks, 28, 252);
-    var IOBox := BoxOn(Holder.Pages[1], SRes(@SProjectIOChecks), Details.IOChecks, 28, 280);
-    var StackBox := BoxOn(Holder.Pages[1], SRes(@SProjectStackChecks), Details.StackChecks, 28, 308);
-    { Hints and Warnings }
-    var HintsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowHints), not Details.HideHints, 16, 12);
-    var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 16, 40);
-    LabelOn(Holder.Pages[2], SRes(@SProjectDisabledMessages), 80);
-    var MessagesBox := TSCEdit.Create(Dialog);
-    MessagesBox.Parent := Holder.Pages[2];
-    MessagesBox.Text := Details.DisabledMessages;
-    MessagesBox.SetBounds(16, 102, 460, 28);
-    { Linking }
-    var MapBox := BoxOn(Holder.Pages[3], SRes(@SProjectMapFile), Details.MapFile, 16, 12);
-    var StripBox := BoxOn(Holder.Pages[3], SRes(@SProjectStripSymbols), Details.StripSymbols, 16, 40);
-    LabelOn(Holder.Pages[3], SRes(@SProjectStackSize), 80);
-    var StackSizeBox := TSpinEdit.Create(Dialog);
-    StackSizeBox.Parent := Holder.Pages[3];
-    StackSizeBox.Min := 0;
-    StackSizeBox.Max := 1048576;
-    StackSizeBox.Value := Details.StackSize div 1024;
-    StackSizeBox.SetBounds(16, 102, 160, 28);
-    { Run }
-    var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), LeakReportWanted(AFolder), 16, 12);
-    State.Defines := Defines;
-    State.Messages := MessagesBox;
-    State.Level := Level;
-    State.DebugInfo := DebugInfo;
-    State.Assertions := Assertions;
-    State.RangeBox := RangeBox;
-    State.OverflowBox := OverflowBox;
-    State.IOBox := IOBox;
-    State.StackBox := StackBox;
-    State.HintsBox := HintsBox;
-    State.WarningsBox := WarningsBox;
-    State.MapBox := MapBox;
-    State.StripBox := StripBox;
-    State.StackSize := StackSizeBox;
-    { the active configuration's values first (Delphi's) }
-    var ActiveName := ActiveConfiguration(AFolder);
-    State.Shown := 0;
-    for var Index := 1 to High(State.Names) do
-      if SameText(State.Names[Index], ActiveName) then
-        State.Shown := Index;
-    State.Configs.ItemIndex := State.Shown;
-    State.Fill(State.Values[State.Shown]);
-    State.Configs.OnChange := State.ConfigChange;
-    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
-    if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
-    begin
-      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
-      Holder.TreeSelected(nil);
-    end;
-    Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
-    if Dialog.ShowModal = mrOk then
-    begin
-      WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
-      WriteLeakReportWanted(AFolder, LeakBox.Checked);
-      State.Values[State.Shown] := State.Harvest;
-      WriteProjectDetails(AFolder, State.Values[0]);
-      { a configuration: written when the project has it or its values were changed }
-      var Existing := ProjectConfigurations(AFolder);
-      for var Index := 1 to High(State.Names) do
-      begin
-        var Listed := False;
-        for var Name in Existing do
-          if SameText(Name, State.Names[Index]) then
-            Listed := True;
-        if Listed or not SameDetails(State.Values[Index], State.Initial[Index]) then
-          WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
-      end;
-    end;
-  finally
-    Dialog.Free;
   end;
 end;
 
@@ -9923,7 +8538,7 @@ begin
       var Follow := APopup.AddItem(SRes(@SFilesFollow), procedure(ASender: TObject)
         begin
           Options.FilesFollow := not Options.FilesFollow;
-          SaveOptions;
+          Settings.SaveOptions;
           if Options.FilesFollow then
             FilesLocate(True);
         end);
@@ -9954,19 +8569,19 @@ begin
       ShowMenu.AddItem(SRes(@SFilesSourceOnly), procedure(ASender: TObject)
         begin
           Options.FilesSourceOnly := not Options.FilesSourceOnly;
-          SaveOptions;
+          Settings.SaveOptions;
           RefreshFileExplorer;
         end).Checked := Options.FilesSourceOnly;
       ShowMenu.AddItem(SRes(@SFilesBuildOutput), procedure(ASender: TObject)
         begin
           Options.FilesBuildOutput := not Options.FilesBuildOutput;
-          SaveOptions;
+          Settings.SaveOptions;
           RefreshFileExplorer;
         end).Checked := Options.FilesBuildOutput;
       ShowMenu.AddItem(SRes(@SFilesHidden), procedure(ASender: TObject)
         begin
           Options.FilesHidden := not Options.FilesHidden;
-          SaveOptions;
+          Settings.SaveOptions;
           RefreshFileExplorer;
         end).Checked := Options.FilesHidden;
     end);
@@ -10458,8 +9073,8 @@ begin
           Options.BottomFullWidth := not Options.BottomFullWidth;
           if Options.BottomFullWidth and (HostOfPanel(PanelPopupFor) <> BottomDock) then
             MoveDockPanel(PanelPopupFor, BottomDock);
-          ApplyDockOptions;
-          SaveOptions;
+          Settings.ApplyDockOptions;
+          Settings.SaveOptions;
         end);
       FullWidth.Checked := Options.BottomFullWidth and (Host = BottomDock);
       var TabsMenu := Popup.AddSubmenu(SRes(@SDockTabs));
@@ -10467,7 +9082,7 @@ begin
       for var Side in ['top', 'bottom', 'left', 'right'] do
       begin
         var Item := TabsMenu.AddItem(SRes(if Side = 'top' then @SDockTabsTop else if Side = 'bottom' then @SDockTabsBottom
-          else if Side = 'left' then @SDockTabsLeft else @SDockTabsRight), TabSideHandler(Host, Side));
+          else if Side = 'left' then @SDockTabsLeft else @SDockTabsRight), Settings.TabSideHandler(Host, Side));
         Item.RadioItem := True;
         Item.Checked := (Current = Side) or ((Current = '') and (Side = 'top'));
       end;
@@ -11373,7 +9988,7 @@ procedure TPaletteSortHolder.Click(Sender: TObject);
 begin
   Shell.Palette.Sort := Sort;
   Shell.Options.PaletteSort := Ord(Sort);
-  Shell.SaveOptions;
+  Shell.Settings.SaveOptions;
 end;
 
 function TIdeShell.ConfigurePalette(AShow: Boolean): Vcl.Forms.TForm;
@@ -11940,7 +10555,7 @@ begin
   for var Installed in InstalledPackages do
     Files := Files + [Installed.FileName];
   Options.Packages := string.Join(';', Files);
-  SaveOptions;
+  Settings.SaveOptions;
 end;
 
 { the commands that only read }
@@ -12308,8 +10923,8 @@ begin
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
-  ApplyEditorOptions(Result, AFileName);
-  ApplySearchOptions(Result);
+  Settings.ApplyEditorOptions(Result, AFileName);
+  Settings.ApplySearchOptions(Result);
   CodeInsight.RefreshCodeLens(Result, AFileName);
   CodeInsight.RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
@@ -12552,7 +11167,7 @@ end;
 procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
 begin
   Shell.Options.CloseOnSuccess := TSCCheckBox(Sender).Checked;
-  Shell.SaveOptions;
+  Shell.Settings.SaveOptions;
 end;
 
 procedure TIdeShell.BuildProject(const ACommand: string);
@@ -12878,48 +11493,6 @@ begin
     'file.new.testCase'] do
     if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
       Result := Result + [Id];
-end;
-
-var
-  { Delphi's shortcuts of the commands a keymap changes, kept the first time one does }
-  GDelphiShortcuts: TStringList;
-
-procedure TIdeShell.ApplyKeymap(const AKeymap: string);
-const
-  { Visual Studio's keys for the commands (id=shortcut; empty: no key - a Delphi key Visual Studio gives to another) }
-  VisualStudio: array[0..17] of string = ('run.run=F5', 'run.withoutDebugging=Ctrl+F5', 'run.reset=Shift+F5',
-    'run.stepOver=F10', 'run.traceInto=F11', 'run.untilReturn=Shift+F11', 'run.toggleBreakpoint=F9',
-    'run.toCursor=Ctrl+F10', 'project.build=Shift+Ctrl+B', 'editor.findDeclaration=F12',
-    'search.findReferences=Shift+F12', 'view.toggleFormUnit=Shift+F7', 'project.add=Shift+Alt+A', 'run.addWatch=',
-    'view.objectInspector=F4', 'view.forms=', 'run.traceToNextLine=', 'run.addBreakpoint.source=');
-begin
-  if GDelphiShortcuts = nil then
-  begin
-    GDelphiShortcuts := TStringList.Create;
-    for var Entry in VisualStudio do
-    begin
-      var Id := Copy(Entry, 1, Pos('=', Entry) - 1);
-      var Command := FindCommand(Id);
-      if Assigned(Command) then
-        GDelphiShortcuts.Values[Id] := Command.Shortcut;
-    end;
-  end;
-  { Delphi's first, then the keymap's over them }
-  for var Index := 0 to GDelphiShortcuts.Count - 1 do
-  begin
-    var Command := FindCommand(GDelphiShortcuts.Names[Index]);
-    if Assigned(Command) then
-      Command.Shortcut := GDelphiShortcuts.ValueFromIndex[Index];
-  end;
-  if AKeymap = 'visualStudio' then
-    for var Entry in VisualStudio do
-    begin
-      var Command := FindCommand(Copy(Entry, 1, Pos('=', Entry) - 1));
-      if Assigned(Command) then
-        Command.Shortcut := Copy(Entry, Pos('=', Entry) + 1, MaxInt);
-    end;
-  { the menus show the keys }
-  BuildMenu;
 end;
 
 function TIdeShell.RunParameters: string;
@@ -15657,16 +14230,6 @@ begin
   end;
 end;
 
-function TIdeShell.OptionsPageTitles: TArray<string>;
-begin
-  Result := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
-    SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
-    SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-    SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment), SRes(@SOptionsLineEndings), SRes(@SOptionsSourceOptions),
-    SRes(@SOptionsSearch), SRes(@SOptionsStatusBar), SRes(@SOptionsZenMode), SRes(@SInsightTitle),
-    SRes(@SOptionsEventLog), SRes(@SOptionsVisualizers), SRes(@SOptionsSymbolTables)];
-end;
-
 function TIdeShell.InsightEntries: TArray<TInsightEntry>;
 begin
   Result := nil;
@@ -15720,7 +14283,7 @@ begin
       Result := Result + [Entry];
     end;
     { Tools > Options' pages (Delphi's IDE Insight lists them): choosing one opens it }
-    var Titles := OptionsPageTitles;
+    var Titles := Settings.OptionsPageTitles;
     for var Page := 0 to High(Titles) do
     begin
       Entry.Text := PlainCaption(Titles[Page]) + '  - ' + SRes(@SInsightOptionsPage);
@@ -15758,11 +14321,11 @@ begin
     if (Earlier <> AEntry.Text) and (Length(Recent) < 10) then
       Recent := Recent + [Earlier];
   Options.InsightRecent := string.Join('|', Recent);
-  SaveOptions;
+  Settings.SaveOptions;
   case AEntry.Kind of
     ikSetting:
       if AEntry.Value.StartsWith('page:') then
-        OptionsDialog(StrToIntDef(Copy(AEntry.Value, 6, MaxInt), 0))
+        Settings.OptionsDialog(StrToIntDef(Copy(AEntry.Value, 6, MaxInt), 0))
       else
         ExecuteCommand(AEntry.Value);
     ikRecent: OpenFolder(AEntry.Value);

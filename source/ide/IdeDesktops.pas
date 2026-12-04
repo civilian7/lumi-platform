@@ -94,7 +94,7 @@ begin
     if (Dialog.ShowModal <> mrOk) or (Choice.ItemIndex < 0) then
       Exit;
     Shell.Options.DebugDesktop := Choice.Items[Choice.ItemIndex];
-    Shell.SaveOptions;
+    Shell.Settings.SaveOptions;
   finally
     Dialog.Free;
   end;
@@ -116,7 +116,7 @@ begin
     if Dialog.ShowModal <> mrOk then
       Exit;
     Shell.Options.StartupDesktop := if Choice.ItemIndex > 0 then Choice.Items[Choice.ItemIndex] else '';
-    Shell.SaveOptions;
+    Shell.Settings.SaveOptions;
   finally
     Dialog.Free;
   end;

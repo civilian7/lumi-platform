@@ -155,8 +155,19 @@ const
   { the form file format this parser reads (the file's first line: format 1) }
   FormFormatVersion = '1';
 
+{ an event's owner in the design's table: a component's name (Button1.OnClick), a collection item's path
+  (Popup1.Items[0].OnClick - SC's menu items); '' none }
+function DesignEventPath(AInstance: TObject): string;
+begin
+  Result := '';
+  if AInstance is TComponent then
+    Result := TComponent(AInstance).Name
+  else if AInstance is TCollectionItem then
+    Result := TCollectionItem(AInstance).GetNamePath;
+end;
+
 type
-  TValueKind = (vkString, vkNumber, vkIdent, vkSet, vkTuple, vkObject, vkCollection, vkFile);
+  TValueKind =(vkString, vkNumber, vkIdent, vkSet, vkTuple, vkObject, vkCollection, vkFile);
 
   TPropNode = class
     Name: string;
@@ -1103,8 +1114,8 @@ begin
         { design: the handler's name is kept, nothing runs }
         if AProp.Kind <> vkIdent then
           Error(AProp.Line, AProp.Col, 'LUMI1005', Format('%s.%s: a handler is a method name', [Owner, AName]))
-        else if Assigned(GDesignEvents) and (AInstance is TComponent) then
-          GDesignEvents.Values[TComponent(AInstance).Name + '.' + AName] := AProp.Value;
+        else if Assigned(GDesignEvents) and (DesignEventPath(AInstance) <> '') then
+          GDesignEvents.Values[DesignEventPath(AInstance) + '.' + AName] := AProp.Value;
       end
       else
       begin
@@ -1797,9 +1808,9 @@ begin
             if Assigned(GDesign) then
             begin
               { design: the handlers are names in a table }
-              if AInstance is TComponent then
+              if DesignEventPath(AInstance) <> '' then
               begin
-                var Key := TComponent(AInstance).Name + '.' + Name;
+                var Key := DesignEventPath(AInstance) + '.' + Name;
                 var Mine := GDesign.FEvents.Values[Key];
                 if (Mine <> '') and (Mine <> GDesign.FBaseEvents.Values[Key]) then
                   Events.Add(Pad(AIndent) + Name + ' = ' + Mine);

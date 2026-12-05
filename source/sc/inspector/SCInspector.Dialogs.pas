@@ -12,6 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
+  System.SysUtils,
   System.Classes,
   System.Rtti,
   Winapi.Messages,
@@ -168,6 +169,12 @@ type
     procedure CreateControls; override;
     procedure InitializeNewForm; override;
   public
+    /// <summary>
+    ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TSCObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
+    ///   이벤트 칸의 두 번 누르기·편집기를 건다. 항목의 하위 컬렉션을 열 때 생기는 다이얼로그에도 걸린다.
+    ///   주의: 전역이다 — 건 쪽이 다이얼로그를 닫은 뒤 nil 로 되돌린다.
+    /// </summary>
+    class var OnConfigure: TProc<TComponent>;
     /// <summary>컬렉션 편집 다이얼로그를 만든다. ACollection 은 참조만 보관한다.</summary>
     constructor CreateFor(ACollection: TCollection); reintroduce;
 
@@ -188,7 +195,6 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils,
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Forms,
@@ -774,6 +780,10 @@ begin
   //   갱신하기 위한 통지 용도로만 쓴다.
   LInspector.OnItemSetValue := InspectorSetValue;
   FInspector := LInspector;
+  if Assigned(OnConfigure) then
+  begin
+    OnConfigure(LInspector);
+  end;
 
   RebuildList(0);
 end;

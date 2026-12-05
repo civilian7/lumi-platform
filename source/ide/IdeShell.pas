@@ -695,8 +695,9 @@ type
     { another editor tab: its design shows or hides at once }
     procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
     { an event's handler (AMethodName: the given one, '' the table's or Button1Click): declared in
-      the form class, a body in the unit, the event in the form file, the caret in the body }
-    procedure CreateEventHandler(ADesign: TDesign; AComponent: TComponent; const AEventName: string;
+      the form class, a body in the unit, the event in the form file, the caret in the body; AInstance a component
+      or a collection item (a menu's item: Popup1OpenClick) }
+    procedure CreateEventHandler(ADesign: TDesign; AInstance: TPersistent; const AEventName: string;
       const AMethodName: string = '');
     procedure InspectorEventDblClick(ASender: TObject; const AEventName: string);
     procedure InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
@@ -986,6 +987,52 @@ uses
 {$ENDREGION}
 
 type
+  TPersistentAccess = class(TPersistent);
+
+var
+  { the IDE's window: the event editors of the menu designer's inspector (its dialog owns that one) find it here }
+  DesignShell: TIdeShell;
+
+{ an event's place in the design's table (Popup1.OnPopup, Popup1.Items[2].OnClick): the component it is in, and
+  the key's owner part - a component's name, a collection item's path (SC's menu items are collection items,
+  Delphi's components) }
+function EventOwner(AInstance: TObject; out APath: string): TComponent;
+begin
+  Result := nil;
+  APath := '';
+  if AInstance is TComponent then
+  begin
+    Result := TComponent(AInstance);
+    APath := Result.Name;
+  end
+  else if AInstance is TCollectionItem then
+  begin
+    APath := TCollectionItem(AInstance).GetNamePath;
+    var Owner: TPersistent := TPersistent(AInstance);
+    while Assigned(Owner) and not (Owner is TComponent) do
+      Owner := TPersistentAccess(Owner).GetOwner;
+    Result := TComponent(Owner);
+  end;
+end;
+
+{ a collection item's part of a handler's name: its caption's letters and digits (Popup1 + Open + Click), else
+  Item and its index; a component has none (Button1Click) }
+function ItemWord(AInstance: TObject): string;
+begin
+  Result := '';
+  if not (AInstance is TCollectionItem) then
+    Exit;
+  var Caption := '';
+  if IsPublishedProp(AInstance, 'Caption') then
+    Caption := GetStrProp(AInstance, 'Caption');
+  for var Letter in Caption do
+    if CharInSet(Letter, ['A'..'Z', 'a'..'z', '0'..'9']) then
+      Result := Result + Letter;
+  if (Result = '') or CharInSet(Result[1], ['0'..'9']) then
+    Result := 'Item' + IntToStr(TCollectionItem(AInstance).Index) + Result;
+end;
+
+type
   TSplitterAccess = class(TDockSplitter);
 
 function TIdeShell.NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
@@ -1086,6 +1133,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  DesignShell := Self;
   StartPage := TIdeStartPage.Create(Self);
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
@@ -8213,17 +8261,24 @@ end;
 
 procedure TIdeShell.InspectorEventDblClick(ASender: TObject; const AEventName: string);
 begin
-  if not (Inspector.Component is TComponent) then
+  { the inspector that asked: the IDE's, or the menu designer's (a menu item) }
+  var Target := if ASender is TSCObjectInspector then TSCObjectInspector(ASender).Component else Inspector.Component;
+  if not (Target is TPersistent) then
     Exit;
-  var Component := TComponent(Inspector.Component);
+  var OwnerPath: string;
+  var Component := EventOwner(Target, OwnerPath);
+  if Component = nil then
+    Exit;
   var Design := FormDesigner.DesignOf(Component);
   if Assigned(Design) then
-    CreateEventHandler(Design, Component, AEventName);
+    CreateEventHandler(Design, TPersistent(Target), AEventName);
 end;
 
 procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
 begin
-  if not (AItem.Instance is TComponent) or (FormDesigner.DesignOf(TComponent(AItem.Instance)) = nil) then
+  var OwnerPath: string;
+  var Component := EventOwner(AItem.Instance, OwnerPath);
+  if (Component = nil) or (FormDesigner.DesignOf(Component) = nil) then
     Exit;
   if AItem.Kind = iikEvent then
     AClass := TDesignEventEditor
@@ -8922,24 +8977,28 @@ begin
   Result := '(' + string.Join('; ', Groups) + ')';
 end;
 
-procedure TIdeShell.CreateEventHandler(ADesign: TDesign; AComponent: TComponent; const AEventName: string;
+procedure TIdeShell.CreateEventHandler(ADesign: TDesign; AInstance: TPersistent; const AEventName: string;
   const AMethodName: string);
 begin
   var Design := ADesign;
-  var Component := AComponent;
+  var OwnerPath: string;
+  var Component := EventOwner(AInstance, OwnerPath);
+  if Component = nil then
+    Exit;
   var EventName := AEventName;
-  var Key := (Component.Name + '.') + EventName;
+  var Key := (OwnerPath + '.') + EventName;
   var MethodName := AMethodName;
   if MethodName = '' then
     MethodName := Design.Designed.Events.Values[Key];
   if MethodName = '' then
-    MethodName := (if Component = Design.Surface then 'Form' else Component.Name) + Copy(EventName, 3, MaxInt);
+    MethodName := (if Component = Design.Surface then 'Form' else Component.Name) + ItemWord(AInstance) +
+      Copy(EventName, 3, MaxInt);
   var FormClass := Design.Designed.FormClassName;
   var UnitFile := ChangeFileExt(Design.FileName, '.pas');
   if not FileExists(UnitFile) then
     Exit;
   { the event's own parameters (OnKeyDown: var Key: Word; Shift: TShiftState), as Delphi writes them }
-  var Params := EventParamText(Component, EventName);
+  var Params := EventParamText(AInstance, EventName);
   if Params = '' then
     Params := '(Sender: TObject)';
   var Lines := TStringList.Create;
@@ -11189,26 +11248,27 @@ end;
 function TDesignEventEditor.GetValueText: string;
 begin
   Result := '';
-  var Shell := TIdeShell(Inspector.Owner);
-  if not (Item.Instance is TComponent) then
+  var OwnerPath: string;
+  var Component := EventOwner(Item.Instance, OwnerPath);
+  if Component = nil then
     Exit;
-  var Component := TComponent(Item.Instance);
-  var Design := Shell.FormDesigner.DesignOf(Component);
+  var Design := DesignShell.FormDesigner.DesignOf(Component);
   if Assigned(Design) then
-    Result := Design.Designed.Events.Values[(Component.Name + '.') + Item.Name];
+    Result := Design.Designed.Events.Values[(OwnerPath + '.') + Item.Name];
 end;
 
 function TDesignEventEditor.SetValueText(const AText: string): Boolean;
 begin
   Result := False;
-  var Shell := TIdeShell(Inspector.Owner);
-  if not (Item.Instance is TComponent) then
+  var Shell := DesignShell;
+  var OwnerPath: string;
+  var Component := EventOwner(Item.Instance, OwnerPath);
+  if Component = nil then
     Exit;
-  var Component := TComponent(Item.Instance);
   var Design := Shell.FormDesigner.DesignOf(Component);
   if Design = nil then
     Exit;
-  var Key := (Component.Name + '.') + Item.Name;
+  var Key := (OwnerPath + '.') + Item.Name;
   if Trim(AText) = '' then
   begin
     { cleared: the form file forgets it, the code stays (Delphi removes only empty bodies) }
@@ -11221,7 +11281,7 @@ begin
   if not IsValidIdent(Trim(AText)) then
     Exit;
   if not Shell.RenameEventHandler(Design, Key, Trim(AText)) then
-    Shell.CreateEventHandler(Design, Component, Item.Name, Trim(AText));
+    Shell.CreateEventHandler(Design, TPersistent(Item.Instance), Item.Name, Trim(AText));
   Result := True;
 end;
 
@@ -11265,8 +11325,23 @@ begin
     Items := SCBar.TPopupMenu(Component).Items
   else if Component is TMenuBar then
     Items := TMenuBar(Component).Items;
-  if Assigned(Items) and TSCInspectorCollectionDialog.Execute(Items) then
-    Designer.Modified;
+  if Items = nil then
+    Exit;
+
+  { the items' events as the IDE's inspector has them: a double click writes the handler (Popup1OpenClick), the
+    drop-down lists the form's methods - in the submenus' dialogs too }
+  TSCInspectorCollectionDialog.OnConfigure :=
+    procedure(AInspector: TComponent)
+    begin
+      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
+      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
+    end;
+  try
+    if TSCInspectorCollectionDialog.Execute(Items) then
+      Designer.Modified;
+  finally
+    TSCInspectorCollectionDialog.OnConfigure := nil;
+  end;
 end;
 
 { the class selectors (.name) a style sheet has, each once, in order }
@@ -11371,10 +11446,12 @@ end;
 
 procedure TDesignEventEditor.GetValues(AList: TStrings);
 begin
-  if not (Item.Instance is TComponent) then
+  var OwnerPath: string;
+  var Component := EventOwner(Item.Instance, OwnerPath);
+  if Component = nil then
     Exit;
-  var Shell := TIdeShell(Inspector.Owner);
-  var Design := Shell.FormDesigner.DesignOf(TComponent(Item.Instance));
+  var Shell := DesignShell;
+  var Design := Shell.FormDesigner.DesignOf(Component);
   if Assigned(Design) then
   begin
     var Params := EventParamText(Item.Instance, Item.Name);

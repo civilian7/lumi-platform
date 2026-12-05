@@ -3118,7 +3118,43 @@ begin
     var MenuVerbs := Shell.FormDesigner.DesignVerbs(NewDesign);
     Check('component editor verbs: menu designer', (Length(MenuVerbs) = 1) and (MenuVerbs[0] = SRes(@SVerbMenuDesigner)),
       string.Join(',', MenuVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
-    NewDesign.Designer.DeleteSelected;
+    { a menu item's OnClick (the menu designer's event double click): the menu's name and the caption name the
+      handler, the form file keeps it under the item's path }
+    var MenuComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+    if MenuComponent is SCBar.TPopupMenu then
+    begin
+      var DesignedMenu := SCBar.TPopupMenu(MenuComponent);
+      var MenuName := DesignedMenu.Name;
+      DesignedMenu.AddItem('Open');
+      Shell.CreateEventHandler(NewDesign, DesignedMenu.Items[0], 'OnClick');
+      var MenuUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      var MenuFormText := NewDesign.Designer.Save;
+      var HandlerName := MenuName + 'OpenClick';
+      Check('menu designer: an item''s handler', MenuUnit.Contains('procedure ' + HandlerName + '(Sender: TObject);') and
+        MenuUnit.Contains('procedure TForm1.' + HandlerName + '(Sender: TObject);') and
+        (NewDesign.Designed.Events.Values[MenuName + '.Items[0].OnClick'] = HandlerName) and
+        MenuFormText.Contains('OnClick = ' + HandlerName), MenuFormText.Replace(#10, ' / '));
+      { undone and redone: the form file read again keeps the item's handler (the design's table by its path) }
+      var MenuDesignFile := NewDesign.FileName;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.RedoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
+      Check('menu designer: the handler read again', NewDesign.Designed.Events.Values[MenuName + '.Items[0].OnClick'] = HandlerName,
+        NewDesign.Designed.Events.Text.Replace(#13#10, ' / '));
+      { undone: the handler, then the menu }
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, MenuDesignFile) then NewDesign := Open;
+      Check('menu designer: the handler undone', not Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas').Contains(HandlerName) and
+        (NewDesign.Surface.FindComponent(MenuName) = nil), '');
+    end
+    else
+    begin
+      Check('menu designer: an item''s handler', False, 'no menu selected');
+      NewDesign.Designer.DeleteSelected;
+    end;
     { the menu designer's window: the top level's items on the left, the chosen one's properties on the right (an
       item's Items: the level under it) - shown modeless here (out: menueditor.bmp) }
     var EditedMenu := SCBar.TPopupMenu.Create(nil);

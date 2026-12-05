@@ -66,24 +66,6 @@ type
     procedure Execute; override;
   end;
 
-  { dbghelp's stack walk (x64: the unwind tables, any instruction) }
-  TAddress64 = record
-    Offset: UInt64;
-    Segment: Word;
-    Mode: Cardinal;
-  end;
-  TStackFrame64 = record
-    AddrPC, AddrReturn, AddrFrame, AddrStack: TAddress64;
-    AddrBStore: TAddress64;
-    FuncTableEntry: Pointer;
-    Params: array[0..3] of UInt64;
-    Far, Virtual_: LongBool;
-    Reserved: array[0..2] of UInt64;
-    KdHelp: array[0..15] of UInt64;
-  end;
-  TStackWalk64 = function(AMachine: Cardinal; AProcess, AThread: THandle; var AFrame: TStackFrame64; AContext: Pointer;
-    AReadMemory, AFunctionTable, AModuleBase, ATranslate: Pointer): LongBool; stdcall;
-  TSymInitialize = function(AProcess: THandle; ASearchPath: PAnsiChar; AInvade: LongBool): LongBool; stdcall;
 
 function DebugBreakProcess(AProcess: THandle): LongBool; stdcall; external 'kernel32.dll';
 function GetFinalPathNameByHandleW(AFile: THandle; APath: PWideChar; ALength, AFlags: Cardinal): Cardinal; stdcall;
@@ -92,9 +74,6 @@ function GetFinalPathNameByHandleW(AFile: THandle; APath: PWideChar; ALength, AF
 var
   Commands: TThreadList;
   EmitLock: TCriticalSection;
-  StackWalk64: TStackWalk64;
-  SymFunctionTableAccess64, SymGetModuleBase64: Pointer;
-  SymbolsReady: Boolean;
   Lines: TLineTable;
   Process, MainThread: THandle;
   ProcessId: Cardinal;
@@ -552,55 +531,158 @@ begin
   end;
 end;
 
+type
+  TRuntimeFunction = record
+    BeginAddress, EndAddress, UnwindData: Cardinal;
+  end;
+  { the general registers in the CPU's numbering (rax 0, rcx 1, rdx 2, rbx 3, rsp 4, rbp 5, rsi 6, rdi 7, r8..r15) }
+  TUnwindRegisters = array[0..15] of UInt64;
+
+{ an address's unwind entry and its module's base: the module's .pdata, read from the process (the PE headers'
+  exception directory, searched by halves). False in no module or in none of its functions (a leaf) }
+function FunctionEntryAt(AAddress: UInt64; out AEntry: TRuntimeFunction; out ABase: UInt64): Boolean;
+begin
+  Result := False;
+  var ModuleName: string;
+  var Offset: UInt64;
+  if not ModuleAt(AAddress, ModuleName, Offset) then
+    Exit;
+  ABase := AAddress - Offset;
+  var Header: Cardinal := 0;
+  if not ReadMemory(ABase + $3C, @Header, 4) then
+    Exit;
+  { the signature (4), the file header (20), the 64-bit optional header's data directories at 112: the exception
+    table is the fourth }
+  var Directory: array[0..1] of Cardinal;
+  if not ReadMemory(ABase + Header + 24 + 112 + 3 * 8, @Directory, 8) or (Directory[1] = 0) then
+    Exit;
+  var Low := 0;
+  var High := Integer(Directory[1] div SizeOf(TRuntimeFunction)) - 1;
+  while Low <= High do
+  begin
+    var Middle := (Low + High) div 2;
+    if not ReadMemory(ABase + Directory[0] + UInt64(Middle) * SizeOf(TRuntimeFunction), @AEntry, SizeOf(AEntry)) then
+      Exit;
+    if Offset < AEntry.BeginAddress then
+      High := Middle - 1
+    else if Offset >= AEntry.EndAddress then
+      Low := Middle + 1
+    else
+      Exit(True);
+  end;
+end;
+
+{ the caller's rip and rsp (and the registers the prologue saved) from a frame's: its function's unwind codes
+  undone, as RtlVirtualUnwind does - only the ones its prologue has run so far; a chained entry's after them. A
+  function without an entry is a leaf: the return address on top of the stack. dbghelp's StackWalk64 did not
+  unwind a statically linked program's own functions (it repeated the first one with unwind codes) }
+function UnwindFrame(var ARip: UInt64; var ARegisters: TUnwindRegisters): Boolean;
+begin
+  Result := False;
+  var Entry: TRuntimeFunction;
+  var Base: UInt64;
+  var MachineFrame := False;
+  if FunctionEntryAt(ARip, Entry, Base) then
+  begin
+    var InFunction := ARip - Base - Entry.BeginAddress;
+    var Chained := False;
+    for var Link := 0 to 31 do
+    begin
+      var Info: array[0..3] of Byte;
+      if not ReadMemory(Base + Entry.UnwindData, @Info, 4) then
+        Exit;
+      var Count := Info[2];
+      var Codes: array of Word;
+      SetLength(Codes, Count + 1);
+      if (Count > 0) and not ReadMemory(Base + Entry.UnwindData + 4, @Codes[0], Count * 2) then
+        Exit;
+      var FrameRegister := Info[3] and $F;
+      var FrameOffset := Info[3] shr 4;
+      var Index := 0;
+      while Index < Count do
+      begin
+        var CodeOffset := Codes[Index] and $FF;
+        var Operation := (Codes[Index] shr 8) and $F;
+        var OperationInfo := Codes[Index] shr 12;
+        { how many slots the code takes }
+        var Slots := 1;
+        case Operation of
+          1: Slots := if OperationInfo = 0 then 2 else 3;
+          4, 8: Slots := 2;
+          5, 9: Slots := 3;
+          6: Slots := 2;
+        end;
+        { a chained entry's codes all ran (its prologue is the function's earlier part) }
+        if Chained or (CodeOffset <= InFunction) then
+          case Operation of
+            0:
+              begin
+                ARegisters[OperationInfo] := ReadQWord(ARegisters[4]);
+                Inc(ARegisters[4], 8);
+              end;
+            1:
+              if OperationInfo = 0 then
+                Inc(ARegisters[4], UInt64(Codes[Index + 1]) * 8)
+              else
+                Inc(ARegisters[4], UInt64(Codes[Index + 1]) or (UInt64(Codes[Index + 2]) shl 16));
+            2:
+              Inc(ARegisters[4], UInt64(OperationInfo) * 8 + 8);
+            3:
+              ARegisters[4] := ARegisters[FrameRegister] - UInt64(FrameOffset) * 16;
+            4:
+              ARegisters[OperationInfo] := ReadQWord(ARegisters[4] + UInt64(Codes[Index + 1]) * 8);
+            5:
+              ARegisters[OperationInfo] := ReadQWord(ARegisters[4] + (UInt64(Codes[Index + 1]) or
+                (UInt64(Codes[Index + 2]) shl 16)));
+            10:
+              begin
+                { an interrupt's or exception's frame: rip and rsp from it }
+                if OperationInfo = 1 then
+                  Inc(ARegisters[4], 8);
+                ARip := ReadQWord(ARegisters[4]);
+                ARegisters[4] := ReadQWord(ARegisters[4] + 24);
+                MachineFrame := True;
+              end;
+          end;
+        Inc(Index, Slots);
+      end;
+      { UNW_FLAG_CHAININFO: the entry after the codes (an even count of them) goes on }
+      if Info[0] shr 3 and 4 = 0 then
+        Break;
+      var Next: TRuntimeFunction;
+      if not ReadMemory(Base + Entry.UnwindData + 4 + UInt64((Count + 1) and not 1) * 2, @Next, SizeOf(Next)) then
+        Exit;
+      Entry := Next;
+      Chained := True;
+    end;
+  end;
+  if not MachineFrame then
+  begin
+    ARip := ReadQWord(ARegisters[4]);
+    Inc(ARegisters[4], 8);
+  end;
+  Result := ARip <> 0;
+end;
+
 procedure EmitStack;
 begin
   var Context := ThreadContext(ThreadOf(StopThread));
   var Frames := TJSONArray.Create;
-  { dbghelp: the unwind tables (right at a function's first instruction too) }
-  if not SymbolsReady and Assigned(StackWalk64) then
-  begin
-    var Library_ := GetModuleHandle('dbghelp.dll');
-    var Initialize := TSymInitialize(GetProcAddress(Library_, 'SymInitialize'));
-    SymbolsReady := Assigned(Initialize) and Initialize(Process, nil, True);
-  end;
-  if SymbolsReady then
-  begin
-    var Frame: TStackFrame64;
-    FillChar(Frame, SizeOf(Frame), 0);
-    Frame.AddrPC.Offset := Context^.Rip;
-    Frame.AddrPC.Mode := 3;
-    Frame.AddrFrame.Offset := Context^.Rbp;
-    Frame.AddrFrame.Mode := 3;
-    Frame.AddrStack.Offset := Context^.Rsp;
-    Frame.AddrStack.Mode := 3;
-    for var Depth := 0 to 63 do
-    begin
-      if not StackWalk64($8664, Process, ThreadOf(StopThread), Frame, Context, nil, SymFunctionTableAccess64, SymGetModuleBase64, nil) or
-        (Frame.AddrPC.Offset = 0) then
-        Break;
-      { a return address is the instruction after the call: its line is the call's (one byte back) }
-      var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
-      Frames.Add(StackFrame(Address, Frame.AddrPC.Offset, Depth));
-    end;
-    var Event := JsonObjectOf(['event', 'stack']);
-    Event.A['frames'] := Frames;
-    Emit(Event);
-    Exit;
-  end;
-  var Address := Context^.Rip;
-  var FramePointer := Context^.Rbp;
+  var Registers: TUnwindRegisters := [Context^.Rax, Context^.Rcx, Context^.Rdx, Context^.Rbx, Context^.Rsp,
+    Context^.Rbp, Context^.Rsi, Context^.Rdi, Context^.R8, Context^.R9, Context^.R10, Context^.R11, Context^.R12,
+    Context^.R13, Context^.R14, Context^.R15];
+  var Rip := Context^.Rip;
   for var Depth := 0 to 63 do
   begin
-    Frames.Add(StackFrame(Address, Address, Depth));
-    { the caller: [rbp + 8] is the return address, [rbp] the caller's rbp }
-    if (FramePointer = 0) or (FramePointer and 7 <> 0) then
+    { a return address is the instruction after the call: its line is the call's (one byte back) }
+    var Address := if Depth = 0 then Rip else Rip - 1;
+    Frames.Add(StackFrame(Address, Rip, Depth));
+    var Before := Registers[4];
+    { unwound from inside the call (a return address may be a function's last byte + 1) }
+    var Unwound := Address;
+    if not UnwindFrame(Unwound, Registers) or (Registers[4] <= Before) then
       Break;
-    var Return := ReadQWord(FramePointer + 8);
-    var Next := ReadQWord(FramePointer);
-    if (Return = 0) or (Next <= FramePointer) then
-      Break;
-    Address := Return - 1;
-    FramePointer := Next;
+    Rip := Unwound;
   end;
   var Event := JsonObjectOf(['event', 'stack']);
   Event.A['frames'] := Frames;
@@ -828,7 +910,6 @@ type
     LoadedBases: TList<UInt64>;
     LoadedNames: TStringList;
     Variables: TDebugInfo;
-    SymbolsReady: Boolean;
     WatchAddresses: array[0..3] of UInt64;
     WatchSizes: array[0..3] of Integer;
     WatchNames: array[0..3] of string;
@@ -868,7 +949,6 @@ begin
   Current.LoadedBases := LoadedBases;
   Current.LoadedNames := LoadedNames;
   Current.Variables := Variables;
-  Current.SymbolsReady := SymbolsReady;
   for var Slot := 0 to 3 do
   begin
     Current.WatchAddresses[Slot] := WatchAddresses[Slot];
@@ -900,7 +980,6 @@ begin
   LoadedBases := AState.LoadedBases;
   LoadedNames := AState.LoadedNames;
   Variables := AState.Variables;
-  SymbolsReady := AState.SymbolsReady;
   for var Slot := 0 to 3 do
   begin
     WatchAddresses[Slot] := AState.WatchAddresses[Slot];
@@ -2108,7 +2187,7 @@ end;
 
 { lumidbg where <exe> <offset>...: the source line of each return address in the program (an offset from its image,
   hexadecimal - the memory leak report's stacks) - the call's line, the address before it. An argument
-  <module>+<offset> is a package's (rtl100.fpl+2766B): its line table from its .dbg, the module found beside the
+  <module>+<offset> is a package's (rtl.fpl+2766B): its line table from its .dbg, the module found beside the
   program or this tool (bin); its event has the module's path too }
 procedure ShowWhere;
 begin
@@ -2196,13 +2275,6 @@ begin
   LoadedBases := TList<UInt64>.Create;
   LoadedNames := TStringList.Create;
   EmitLock := TCriticalSection.Create;
-  var Help := LoadLibrary('dbghelp.dll');
-  if Help <> 0 then
-  begin
-    StackWalk64 := TStackWalk64(GetProcAddress(Help, 'StackWalk64'));
-    SymFunctionTableAccess64 := GetProcAddress(Help, 'SymFunctionTableAccess64');
-    SymGetModuleBase64 := GetProcAddress(Help, 'SymGetModuleBase64');
-  end;
   Lines := TLineTable.Create;
   Breakpoints := TList<TBreakpoint>.Create;
   Threads := TDictionary<Cardinal, THandle>.Create;

@@ -1998,8 +1998,8 @@ begin
     var SearchFolder := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
     while (CheckPackage = '') and (SearchFolder <> '') do
     begin
-      if FileExists(SearchFolder + '\out\designpkg\checkpkg100.fpl') then
-        CheckPackage := SearchFolder + '\out\designpkg\checkpkg100.fpl';
+      if FileExists(SearchFolder + '\out\designpkg\checkpkg.fpl') then
+        CheckPackage := SearchFolder + '\out\designpkg\checkpkg.fpl';
       var Parent := ExcludeTrailingPathDelimiter(ExtractFilePath(SearchFolder));
       if Parent = SearchFolder then
         Break;
@@ -2024,7 +2024,7 @@ begin
         BoolToStr(Removed, True)]));
     end
     else
-      Check('install packages', False, 'no out\designpkg\checkpkg100.fpl above ' + ParamStr(0));
+      Check('install packages', False, 'no out\designpkg\checkpkg.fpl above ' + ParamStr(0));
     { MCP (lumi mcp passes these through the pipe): initialize, the tools (the own ones and commands/call), a
       tool and call run, a notification without an answer, an unknown tool a -32602 }
     var McpInit := ParseJsonObject(HandleCommandRequest(
@@ -2324,7 +2324,7 @@ begin
         PackageLumi := 'E:\ide\platform\bin\lumi.exe';
       var PackageExit := RunToEnd(PackageLumi, ['build'], PackageBuild, PackageFolder, True);
       BuildReport := Copy(PackageBuild, Max(1, Length(PackageBuild) - 300), 300);
-      var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '100.fpl'));
+      var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '.fpl'));
       RunToEnd('cmd', ['/c', 'rmdir', '/s', '/q', PackageRoot], PackageBuild);
       Check('new package, new component, install component', ComponentAdded and not PackageAddedTwice and OtherAdded and
         PackageText.Contains('contains' + sLineBreak + '  MyLamp,' + sLineBreak + '  Helpers;') and
@@ -2349,7 +2349,7 @@ begin
       on E: Exception do
         IdeNeeds := E.ClassName + ': ' + E.Message;
     end;
-    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('vcl100.fpl') and IdeNeeds.Contains('vclx100.fpl') and
+    Check('deployment', IdeNeeds.Contains('rtl.fpl') and IdeNeeds.Contains('vcl.fpl') and IdeNeeds.Contains('vclx.fpl') and
       IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
     { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
     var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
@@ -2601,7 +2601,7 @@ begin
     var UiCode := CodePointer(GetPropInfo(Vcl.Base.Controls.TControl, 'Left')^.GetProc);
     var PlaceInUi := ErrorSymbol(UiCode);
     Check('error report: lines in the call stack', PlaceInProgram.StartsWith('IdeShell.pas') and
-      PlaceInUi.StartsWith('vcl100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
+      PlaceInUi.StartsWith('vcl.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
     { parameter name hints: a call's parameters by name (not a header, not a string) }
     var HintRoutines := TStringList.Create;
     HintRoutines.Values['Bark'] := string.Join(', ', ParameterNamesOf('(const AText: string; var ACount, AMax: Integer): Boolean'));
@@ -2854,7 +2854,7 @@ begin
     { About: the version, the program, the packages it loaded }
     var About := Shell.HelpArea.AboutText;
     Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
-      About.Contains('rtl100.fpl') and About.Contains('vcl100.fpl'), About.Replace(sLineBreak, ' | '));
+      About.Contains('rtl.fpl') and About.Contains('vcl.fpl'), About.Replace(sLineBreak, ' | '));
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;
@@ -3690,7 +3690,7 @@ begin
         NoAssets.Free;
       end;
       { a package's frame in the leak report: its source in the platform's source folder }
-      var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
+      var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl.fpl',
         '..\..\source\rtl\common\System.Classes.pas');
       Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('System.Classes.pas'), PackageSource);
       { the TStrings Visualizer: lumidbg's members of a string list - its strings (quotes doubled inside), not its

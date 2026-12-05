@@ -125,9 +125,11 @@ raised_stack = wait('stack')
 raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if f.get('known') and f.get('file', '').endswith('Debuggee.pas')]
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
 rtl_frames = [f.get('file') for f in (raised_stack or {}).get('frames', []) if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
-check(any(name.endswith('.inc') or name.endswith('.pp') for name in rtl_frames), "debugger: the RTL package's frames with their lines", rtl_frames[:4])
-rtl_routines = [f.get('routine', '') for f in (raised_stack or {}).get('frames', []) if f.get('module', '').lower().endswith('.fpl')]
-check(any(rtl_routines), "debugger: the RTL package's frames with their routines", rtl_routines[:4])
+check(any(name.endswith('.inc') or name.endswith('.pp') for name in rtl_frames), "debugger: the RTL's frames with their lines", rtl_frames[:4])
+# (the debuggee is one .exe - lumi.json without runtimePackages: the RTL linked in, its frames in Debuggee.exe)
+rtl_routines = [f.get('routine', '') for f in (raised_stack or {}).get('frames', [])
+                if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
+check(any(rtl_routines), "debugger: the RTL's frames with their routines", rtl_routines[:4])
 types_line = next(i + 1 for i, s in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
                   if 'Inc(Counter)' in s)
 # a condition that does not hold on Debuggee's raise line (Total is 7): it runs past it
@@ -228,7 +230,7 @@ end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)
 output = ''.join(e.get('text', '') for e in log if isinstance(e, dict) and e.get('event') == 'output')
 modules = [e.get('path', '') for e in log if isinstance(e, dict) and e.get('event') == 'module']
-check(any(m.lower().endswith('kernel32.dll') for m in modules) and any(m.lower().endswith('rtl100.fpl') for m in modules),
+check(any(m.lower().endswith('kernel32.dll') for m in modules) and not any(m.lower().endswith('.fpl') for m in modules),
       'debugger: the modules it loads', modules[:6])
 check('7' in output, "debugger: the program's output as events", output)
 try:

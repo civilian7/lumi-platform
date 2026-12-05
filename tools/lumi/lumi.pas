@@ -98,6 +98,9 @@ var
   ProjectDisabledMessages: TStringArray;
   ProjectMapFile, ProjectStripSymbols: Boolean;
   ProjectStackSize: Integer;
+  { lumi.json "runtimePackages" (Delphi's Link with runtime packages): on, the program on the platform's packages
+    (bin's .fpl); off - the default - every unit linked in, one .exe }
+  ProjectRuntimePackages: Boolean;
   { Delphi's build configurations: lumi.json "configurations" (an object per name: "Debug", "Release"), each one's keys
     over the project's; the one built: --config=<name>, else lumi.json "configuration" ('' none: the project's keys) }
   ConfigName: string;
@@ -614,8 +617,9 @@ begin
         Args.Add('-gl');
       end;
       Args.Add('-Fu' + LibDir);
-      for P in PlatformPackages do
-        Args.Add('-FP' + P);
+      if ProjectRuntimePackages then
+        for P in PlatformPackages do
+          Args.Add('-FP' + P);
     end;
     for P in AExtra do
       Args.Add(P);
@@ -987,8 +991,8 @@ begin
   end;
 end;
 
-{ The packages' file names carry the platform version (source\package.inc,
-  LIBSUFFIX '100' -> rtl100.fpl); the symbol files (.fcp) do not. }
+{ A package's file name: its name, with source\package.inc's LIBSUFFIX if that has one (none since 2026-12-06:
+  rtl.fpl); the symbol files (.fcp) never carry it. }
 { the native libraries the platform's packages load (Net.Http.*: sc_http.dll, sc_httpserver.dll)
   (third_party\win64) into bin, where programs run from while they are developed }
 procedure CopyNativeLibraries(const ADir: string);
@@ -1651,6 +1655,7 @@ begin
   ProjectMapFile := JFlag(Project, 'mapFile', False);
   ProjectStripSymbols := JFlag(Project, 'stripSymbols', False);
   ProjectStackSize := JNumber(Project, 'stackSize', 0);
+  ProjectRuntimePackages := JFlag(Project, 'runtimePackages', False);
 end;
 
 { The library's symbol index plus the project's own units (marked *). }
@@ -2110,7 +2115,7 @@ begin
     Exit(False);
   if not LibReady then
     Exit(False);
-  { its file carries the platform's version (package.inc's LIBSUFFIX): name100.fpl }
+  { its file: name.fpl (with package.inc's LIBSUFFIX if it has one) }
   if IsPackage then
     OutputExe := OutDir + FplName(ChangeFileExt(ExtractFileName(Main), ''));
   PrepareDcu(ProjectPaths);

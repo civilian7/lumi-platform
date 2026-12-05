@@ -80,7 +80,6 @@ if ($LASTEXITCODE -ne 0) { throw 'platform library did not build' }
 
 # The design host runs on the platform's packages, like an application, so it
 # is built after the library and gets the run-time packages next to it.
-$suffix = (Get-Content (Join-Path $Root 'lib\win64\package.suffix') -Raw).Trim()
 $Lib = Join-Path $Root 'lib\win64'
 $DesignOut = Join-Path $Out 'lumidesign'
 New-Item -ItemType Directory -Force -Path $DesignOut | Out-Null

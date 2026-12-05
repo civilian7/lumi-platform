@@ -6,7 +6,7 @@ unit System.Internal.LeakTrack;
    after every other unit and package has finalized, the blocks still allocated are written to that file, one JSON
    object a line, grouped by what they are:
 
-     {"kind":"class","name":"TList","count":2,"bytes":80,"stack":["Hello.exe+1A2B","rtl100.fpl+3C4D"]}
+     {"kind":"class","name":"TList","count":2,"bytes":80,"stack":["Hello.exe+1A2B","rtl.fpl+3C4D"]}
      {"kind":"string","name":"UnicodeString","count":1,"bytes":40,"sample":"abc"}
      {"kind":"block","name":"","count":3,"bytes":96,"stack":[...]}
      {"kind":"done","count":6,"bytes":216}

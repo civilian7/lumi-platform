@@ -424,6 +424,7 @@ IdeStrings.SProjectShowWarnings=Output warnings
 IdeStrings.SProjectDisabledMessages=Disabled message numbers
 IdeStrings.SProjectMapFile=Map file
 IdeStrings.SProjectStripSymbols=Strip symbols
+IdeStrings.SProjectRuntimePackages=Link with runtime packages
 IdeStrings.SProjectStackSize=Stack size (KB)
 IdeStrings.SProjectConfiguration=Build configuration
 IdeStrings.SProjectConfigurationBase=Base (all configurations)

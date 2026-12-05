@@ -110,7 +110,7 @@ type
     Shown: Integer;
     Defines, Messages: TEdit;
     Level: TComboBox;
-    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox: TCheckBox;
+    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox: TCheckBox;
     StackSize: TSpinEdit;
     procedure Fill(const ADetails: TProjectDetails);
     function Harvest: TProjectDetails;
@@ -132,6 +132,7 @@ begin
   Messages.Text := ADetails.DisabledMessages;
   MapBox.Checked := ADetails.MapFile;
   StripBox.Checked := ADetails.StripSymbols;
+  RuntimeBox.Checked := ADetails.RuntimePackages;
   StackSize.Value := ADetails.StackSize div 1024;
 end;
 
@@ -150,6 +151,7 @@ begin
   Result.DisabledMessages := Trim(Messages.Text);
   Result.MapFile := MapBox.Checked;
   Result.StripSymbols := StripBox.Checked;
+  Result.RuntimePackages := RuntimeBox.Checked;
   Result.StackSize := Round(StackSize.Value) * 1024;
 end;
 
@@ -1491,6 +1493,7 @@ begin
     StackSizeBox.Max := 1048576;
     StackSizeBox.Value := Details.StackSize div 1024;
     StackSizeBox.SetBounds(16, 102, 160, 28);
+    var RuntimeBox := BoxOn(Holder.Pages[3], SRes(@SProjectRuntimePackages), Details.RuntimePackages, 16, 146);
     { Run }
     var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), Shell.LeakReportWanted(AFolder), 16, 12);
     State.Defines := Defines;
@@ -1506,6 +1509,7 @@ begin
     State.WarningsBox := WarningsBox;
     State.MapBox := MapBox;
     State.StripBox := StripBox;
+    State.RuntimeBox := RuntimeBox;
     State.StackSize := StackSizeBox;
     { the active configuration's values first (Delphi's) }
     var ActiveName := Shell.ProjectArea.ActiveConfiguration(AFolder);

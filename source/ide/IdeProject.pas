@@ -917,6 +917,7 @@ begin
     end;
     Result.MapFile := Flag('mapFile');
     Result.StripSymbols := Flag('stripSymbols');
+    Result.RuntimePackages := Flag('runtimePackages');
     Result.StackSize := if Has('stackSize') then Max(0, Doc('stackSize').I['stackSize']) else 0;
   finally
     Root.Free;
@@ -1050,6 +1051,7 @@ begin
     SetList('disabledMessages', ADetails.DisabledMessages);
     SetFlag('mapFile', ADetails.MapFile);
     SetFlag('stripSymbols', ADetails.StripSymbols);
+    SetFlag('runtimePackages', ADetails.RuntimePackages);
     SetNumber('stackSize', ADetails.StackSize);
     TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
   finally

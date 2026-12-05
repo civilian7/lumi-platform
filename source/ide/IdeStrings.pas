@@ -439,6 +439,7 @@ resourcestring
   SProjectDisabledMessages = '끌 메시지 번호';
   SProjectMapFile = '맵 파일';
   SProjectStripSymbols = '기호 제거';
+  SProjectRuntimePackages = '런타임 패키지로 링크';
   SProjectStackSize = '스택 크기(KB)';
   SProjectConfiguration = '빌드 구성';
   SProjectConfigurationBase = '기본(모든 구성)';
@@ -596,7 +597,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..561] of TResStringItem = (
+  IdeStringItems: array[0..562] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1022,6 +1023,7 @@ const
     (Res: @SProjectDisabledMessages; Name: 'SProjectDisabledMessages'),
     (Res: @SProjectMapFile; Name: 'SProjectMapFile'),
     (Res: @SProjectStripSymbols; Name: 'SProjectStripSymbols'),
+    (Res: @SProjectRuntimePackages; Name: 'SProjectRuntimePackages'),
     (Res: @SProjectStackSize; Name: 'SProjectStackSize'),
     (Res: @SProjectConfiguration; Name: 'SProjectConfiguration'),
     (Res: @SProjectConfigurationBase; Name: 'SProjectConfigurationBase'),

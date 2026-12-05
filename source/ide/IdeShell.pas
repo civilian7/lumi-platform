@@ -6760,7 +6760,8 @@ begin
     (A.RangeChecks = B.RangeChecks) and (A.OverflowChecks = B.OverflowChecks) and (A.IOChecks = B.IOChecks) and
     (A.StackChecks = B.StackChecks) and (A.Assertions = B.Assertions) and (A.HideHints = B.HideHints) and
     (A.HideWarnings = B.HideWarnings) and (A.DisabledMessages = B.DisabledMessages) and (A.MapFile = B.MapFile) and
-    (A.StripSymbols = B.StripSymbols) and (A.StackSize = B.StackSize);
+    (A.StripSymbols = B.StripSymbols) and (A.StackSize = B.StackSize) and
+    (A.RuntimePackages = B.RuntimePackages);
 end;
 
 { AText without the methods of AFormClass named in AHandlers whose body has nothing between begin and

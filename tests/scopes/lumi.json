@@ -1,1 +1,1 @@
-{ "main": "ScopesApp.pas", "unitScopes": ["UI", "Data"] }
+{ "main": "ScopesApp.pas", "unitScopes": ["Vcl", "Data"] }

@@ -47,7 +47,7 @@ type
 
   { Project > Options' compiler, hints and linker pages (Delphi's): lumi.json's keys lumi build reads - "optimization"
     0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
-    "stripSymbols", "stackSize" (bytes) }
+    "stripSymbols", "stackSize" (bytes), "runtimePackages" (Delphi's Link with runtime packages: off, one .exe) }
   TProjectDetails = record
     { the defines (';' between them; a build configuration's are added to the project's) and debug information }
     Defines: string;
@@ -57,7 +57,7 @@ type
     HideHints, HideWarnings: Boolean;
     { the message numbers, ';' between them }
     DisabledMessages: string;
-    MapFile, StripSymbols: Boolean;
+    MapFile, StripSymbols, RuntimePackages: Boolean;
     StackSize: Integer;
   end;
 

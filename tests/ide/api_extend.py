@@ -7,7 +7,7 @@ nothing of the user's is read or changed. Then:
 - options.get / set (kept in the options file, the wrong type refused), options.setting / setSetting,
   options.addPage / pages / removePage;
 - help.addTopic / lookup / show, help.addAboutLine (help.aboutText);
-- packages.install (out\designpkg\checkpkg100.fpl), list, setEnabled off and on, uninstall.
+- packages.install (out\designpkg\checkpkg.fpl), list, setEnabled off and on, uninstall.
 
   python api_extend.py <bin folder>"""
 import json
@@ -30,7 +30,7 @@ project.mkdir()
 sample = root.parent / 'samples' / 'Project1'
 for name in ('lumi.json', 'Project1.dpr', 'Form1.pas', 'Form1.form'):
     shutil.copy(sample / name, project / name)
-package = root / 'out' / 'designpkg' / 'checkpkg100.fpl'
+package = root / 'out' / 'designpkg' / 'checkpkg.fpl'
 
 env = dict(os.environ)
 env['PATH'] = str(bindir) + ';' + env['PATH']
@@ -127,13 +127,13 @@ try:
 
     if package.exists():
         result('packages.install', {'path': str(package)})
-        installed = [p for p in result('packages.list')['packages'] if p['name'] == 'checkpkg100']
+        installed = [p for p in result('packages.list')['packages'] if p['name'] == 'checkpkg']
         result('packages.setEnabled', {'path': str(package), 'enabled': False})
-        off = [p['enabled'] for p in result('packages.list')['packages'] if p['name'] == 'checkpkg100']
+        off = [p['enabled'] for p in result('packages.list')['packages'] if p['name'] == 'checkpkg']
         result('packages.setEnabled', {'path': str(package), 'enabled': True})
-        on = [p['enabled'] for p in result('packages.list')['packages'] if p['name'] == 'checkpkg100']
+        on = [p['enabled'] for p in result('packages.list')['packages'] if p['name'] == 'checkpkg']
         result('packages.uninstall', {'path': str(package)})
-        after = [p for p in result('packages.list')['packages'] if p['name'] == 'checkpkg100']
+        after = [p for p in result('packages.list')['packages'] if p['name'] == 'checkpkg']
         print('package:', installed, off, on, after)
         checks['packages.install / list / setEnabled / uninstall'] = len(installed) == 1 and \
             installed[0]['enabled'] and installed[0]['kind'] == 'package' and off == [False] and on == [True] and \

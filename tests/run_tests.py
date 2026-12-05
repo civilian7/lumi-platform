@@ -103,7 +103,7 @@ check(run.returncode == 0 and fixed.get('ok') and 'Vcl.Edit' in uses_clause and 
       'uses: lumi build --fix adds the missing unit and removes the unused one', str(fixed.get('applied')))
 shutil.rmtree(work, ignore_errors=True)
 
-# 2e. unit scopes: "unitScopes": ["UI", "Data"] lets uses say Forms, Window
+# 2e. unit scopes: "unitScopes": ["Vcl", "Data"] lets uses say Forms, Window
 code, result = lumi('build', ROOT / 'tests' / 'scopes')
 check(code == 0 and result.get('ok'), 'unit scopes: uses Forms, StdCtrls, Styles, Window',
       str([d['message'] for d in result.get('diagnostics', [])]))
@@ -452,14 +452,14 @@ if code == 0:
     check(run.returncode == 0 and not bad, 'debugger: a session', '; '.join(bad) or run.stdout[-300:] + run.stderr[-300:])
 
 # line information through the packages' separate debug files (-Xg): an RTL frame (StrToInt) with its file and
-# line from rtl100.dbg beside rtl100.fpl (bin, where programs run while developed); without the .dbg, the package's
+# line from rtl.dbg beside rtl.fpl (bin, where programs run while developed); without the .dbg, the package's
 # frame has none (the shipped size)
 code, result = lumi('build', ROOT / 'tests' / 'lineinfo')
 check(code == 0, 'line info: builds', str(result)[:200])
 if code == 0:
     exe = ROOT / 'tests' / 'lineinfo' / 'out' / 'LineInfo.exe'
     with_dbg = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, creationflags=FLAGS).stdout
-    dbg = ROOT / 'bin' / 'rtl100.dbg'
+    dbg = ROOT / 'bin' / 'rtl.dbg'
     aside = dbg.with_suffix('.dbg.off')
     dbg.replace(aside)
     try:

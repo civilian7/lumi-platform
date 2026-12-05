@@ -468,7 +468,7 @@ function ErrorCause(E: TObject; AAddress: Pointer = nil): string;
 { A code address as "File.pas line N (Routine)", from the program's line information; '' without it }
 function ErrorPlace(AAddress: CodePointer): string;
 { A code address without line information: its module and the nearest routine the module exports below it -
-  "vcl100.fpl: UI.CONTROLS$_$TCONTROL_$__$$_GETLEFT$$SINGLE + $12" (a package exports all of them); '' when
+  "vcl.fpl: UI.CONTROLS$_$TCONTROL_$__$$_GETLEFT$$SINGLE + $12" (a package exports all of them); '' when
   that is not found }
 function ErrorSymbol(AAddress: CodePointer): string;
 { The error window (not Delphi's bare address box): the cause, where it happened, the call stack under

@@ -7,7 +7,7 @@ r"""Lay the visual library's units out in run-time packages by what needs them (
 
 Each package requires only the ones before it, and stays under the PE export limit (65535; the compiler rejects
 more, error 09226). The units and their uses come from the ppus of a packages build (lib\win64\studio, made by
-build-studio.ps1 -Packages); the exports each unit adds, from the packages built there (bin\*100.fpl) and the
+build-studio.ps1 -Packages); the exports each unit adds, from the packages built there (bin\*.fpl) and the
 units' object files.
 
   python tools\splitsc\layers.py            the plan
@@ -84,7 +84,7 @@ def uses_of(path):
 def exported_names():
     names = set()
     for package in PACKAGES + ['sc']:
-        image = os.path.join(ROOT, 'bin', package + '100.fpl')
+        image = os.path.join(ROOT, 'bin', package + '.fpl')
         if not os.path.exists(image):
             continue
         dump = subprocess.run([os.path.join(BIN, 'objdump.exe'), '-p', image], capture_output=True, text=True,

@@ -797,13 +797,13 @@ printer.range.all=모두
 printer.range.pages=페이지
 
 # 코드 편집기 컨텍스트 메뉴(TextEditor.SCCodeEditor)
-sceditor.ctx.undo=실행 취소(&U)
-sceditor.ctx.redo=다시 실행(&R)
-sceditor.ctx.cut=잘라내기(&T)
-sceditor.ctx.copy=복사(&C)
-sceditor.ctx.paste=붙여넣기(&P)
-sceditor.ctx.delete=삭제(&D)
-sceditor.ctx.selectall=모두 선택(&A)
+texteditor.ctx.undo=실행 취소(&U)
+texteditor.ctx.redo=다시 실행(&R)
+texteditor.ctx.cut=잘라내기(&T)
+texteditor.ctx.copy=복사(&C)
+texteditor.ctx.paste=붙여넣기(&P)
+texteditor.ctx.delete=삭제(&D)
+texteditor.ctx.selectall=모두 선택(&A)
 
 # 환경설정(Vcl.SettingsForm·Vcl.Form)
 settings.title=환경설정

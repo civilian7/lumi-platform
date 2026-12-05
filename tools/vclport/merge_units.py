@@ -315,7 +315,7 @@ def main():
     for target, (text, ordered, home) in merged.items():
         restore_markers(home, target, ordered)
     # a merged unit is in one package: the lowest that names it
-    layers = ['ui', 'sc', 'controls', 'data', 'sceditor', 'scextra']
+    layers = ['ui', 'sc', 'controls', 'data', 'vclx', 'vcleditor']
     dpks = sorted(plan.SOURCE.rglob('*.dpk'), key=lambda d: layers.index(d.stem) if d.stem in layers else 99)
     targets_low = {t.lower() for t in merged}
     placed = set()

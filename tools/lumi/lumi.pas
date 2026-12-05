@@ -53,7 +53,7 @@ type
 const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
-  { sc, controls: the SC components an application's forms are made of (the IDE adds sceditor and scextra) }
+  { ui, controls: the components an application's forms are made of (the IDE adds vclx and vcleditor) }
   PlatformPackages: array[0..6] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'controls', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }

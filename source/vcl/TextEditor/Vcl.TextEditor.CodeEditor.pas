@@ -1495,7 +1495,7 @@ end;
 procedure TCodeEditor.BuildDefaultContextItems(AMenu: TPopupMenu);
 begin
   // 각 항목의 활성/비활성은 표시 직전 OnUpdate 훅으로 편집기 상태에서 갱신한다.
-  AMenu.AddItem(SLangDef('sceditor.ctx.undo', '실행 취소(&U)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.undo', '실행 취소(&U)'),
     procedure(Sender: TObject)
     begin
       DoUndo;
@@ -1505,7 +1505,7 @@ begin
       AItem.Enabled := CanUndo;
     end);
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.redo', '다시 실행(&R)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.redo', '다시 실행(&R)'),
     procedure(Sender: TObject)
     begin
       DoRedo;
@@ -1517,7 +1517,7 @@ begin
 
   AMenu.AddSeparator;
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.cut', '잘라내기(&T)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.cut', '잘라내기(&T)'),
     procedure(Sender: TObject)
     begin
       CutToClipboard;
@@ -1527,7 +1527,7 @@ begin
       AItem.Enabled := SelectionAvailable;
     end);
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.copy', '복사(&C)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.copy', '복사(&C)'),
     procedure(Sender: TObject)
     begin
       CopyToClipboard;
@@ -1537,7 +1537,7 @@ begin
       AItem.Enabled := SelectionAvailable;
     end);
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.paste', '붙여넣기(&P)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.paste', '붙여넣기(&P)'),
     procedure(Sender: TObject)
     begin
       PasteFromClipboard;
@@ -1547,7 +1547,7 @@ begin
       AItem.Enabled := CanPaste;
     end);
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.delete', '삭제(&D)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.delete', '삭제(&D)'),
     procedure(Sender: TObject)
     begin
       DeleteSelection;
@@ -1559,7 +1559,7 @@ begin
 
   AMenu.AddSeparator;
 
-  AMenu.AddItem(SLangDef('sceditor.ctx.selectall', '모두 선택(&A)'),
+  AMenu.AddItem(SLangDef('texteditor.ctx.selectall', '모두 선택(&A)'),
     procedure(Sender: TObject)
     begin
       SelectAll;

@@ -1,6 +1,6 @@
-package scextra;
+package vcleditor;
 
-{ The SC components the IDE adds (see ui.dpk), second part: never linked by an application. }
+{ The components the IDE adds (see ui.dpk), second part (mostly the code editor): never linked by an application. }
 
 {$I package.inc}
 
@@ -9,7 +9,7 @@ requires
   rtl,
   ui,
   controls,
-  sceditor;
+  vclx;
 
 contains
   Vcl.Consts.Controls.Widgets,

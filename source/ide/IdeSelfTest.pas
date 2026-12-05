@@ -2349,7 +2349,7 @@ begin
       on E: Exception do
         IdeNeeds := E.ClassName + ': ' + E.Message;
     end;
-    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('ui100.fpl') and IdeNeeds.Contains('sceditor100.fpl') and
+    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('ui100.fpl') and IdeNeeds.Contains('vclx100.fpl') and
       IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
     { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
     var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');

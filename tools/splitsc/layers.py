@@ -2,7 +2,7 @@ r"""Lay the SC units out in run-time packages by what needs them (docs\design\st
 
   sc        the base: what the simplest controls (label, panel) need;
   controls  the standard controls and the grid, with what they need beyond the base - what an application links;
-  sceditor, scextra  the rest (the code editor, the inspector, viewers ...): the IDE's, never an application's.
+  vclx, vcleditor  the rest (the code editor, the inspector, viewers ...): the IDE's, never an application's.
 
 Each package requires only the ones before it, and stays under the PE export limit (65535; the compiler rejects
 more, error 09226). The units and their uses come from the ppus of a packages build (lib\win64\studio, made by
@@ -10,7 +10,7 @@ build-studio.ps1 -Packages); the exports each unit adds, from the packages built
 units' object files.
 
   python tools\splitsc\layers.py            the plan
-  python tools\splitsc\layers.py --write    write source\vcl\{sc,controls,sceditor,scextra}.dpk
+  python tools\splitsc\layers.py --write    write source\vcl\{ui,controls,vclx,vcleditor}.dpk
   --source   the uses from the sources (interface and implementation), not the ppus: when the packages do not
              build yet (units merged); the exports of a unit without an object file count 0 then
 """
@@ -23,7 +23,7 @@ SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
 BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
 # ui: the base (2026-12-05: the platform's ui and SC's sc in one, built with one profile - source/vcl/vcl.cfg)
-PACKAGES = ['ui', 'controls', 'sceditor', 'scextra']
+PACKAGES = ['ui', 'controls', 'vclx', 'vcleditor']
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
@@ -45,14 +45,14 @@ EXTRA = {'controls': (['Lumi'], ['data'])}
 HEAD = {
     'ui': """{ The base of the visual library (source\\vcl): forms, the windowless controls, styles, graphics and what
   the simplest controls (label, panel) need, with the IDE's open API. With data and controls, what an application
-  links; sceditor and scextra are the IDE's. The units are laid out by what needs them (tools\\splitsc\\layers.py):
+  links; vclx and vcleditor are the IDE's. The units are laid out by what needs them (tools\\splitsc\\layers.py):
   each package requires only the ones before it and stays under a Windows image's 65535 exports (LUMI/FPC 09226).
   Every unit is named here: one left out would be linked into each module that uses it. Built by lumi lib: the
   units of ui, data and controls in one compiler run, then the packages. }""",
     'controls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
   ui: the controls an application's forms are made of (see ui.dpk). }""",
-    'sceditor': """{ The SC components the IDE adds (see ui.dpk), first part: never linked by an application. }""",
-    'scextra': """{ The SC components the IDE adds (see ui.dpk), second part: never linked by an application. }""",
+    'vclx': """{ The components the IDE adds (see ui.dpk), first part: never linked by an application. }""",
+    'vcleditor': """{ The components the IDE adds (see ui.dpk), second part (mostly the code editor): never linked by an application. }""",
 }
 
 
@@ -219,7 +219,7 @@ def main():
         target = editor if running < half else extra
         target += component
         running += sum(size[u] for u in component)
-    layout = {'ui': base, 'controls': controls, 'sceditor': set(editor), 'scextra': set(extra)}
+    layout = {'ui': base, 'controls': controls, 'vclx': set(editor), 'vcleditor': set(extra)}
 
     owner = {u: p for p, members in layout.items() for u in members}
     plan = {}

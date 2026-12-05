@@ -1,6 +1,6 @@
-package sceditor;
+package vclx;
 
-{ The SC components the IDE adds (see ui.dpk), first part: never linked by an application. }
+{ The components the IDE adds (see ui.dpk), first part: never linked by an application. }
 
 {$I package.inc}
 

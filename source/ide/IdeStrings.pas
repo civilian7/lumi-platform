@@ -253,6 +253,7 @@ resourcestring
   SDocking = '도킹(&K)';
   SPaletteSort = '정렬(&S)';
   SVerbLoadPicture = '그림 불러오기...';
+  SVerbMenuDesigner = '메뉴 디자이너...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
   SAlignBarCenters = '가로 가운데 맞춤';
   SAlignBarCenterAcross = '창에서 가로 가운데';
@@ -593,7 +594,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..558] of TSCResStringItem = (
+  IdeStringItems: array[0..559] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -833,6 +834,7 @@ const
     (Res: @SDocking; Name: 'SDocking'),
     (Res: @SPaletteSort; Name: 'SPaletteSort'),
     (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
+    (Res: @SVerbMenuDesigner; Name: 'SVerbMenuDesigner'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
     (Res: @SAlignBarCenters; Name: 'SAlignBarCenters'),
     (Res: @SAlignBarCenterAcross; Name: 'SAlignBarCenterAcross'),

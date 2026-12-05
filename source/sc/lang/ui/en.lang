@@ -633,6 +633,7 @@ report.obQueries=Queries
 # Common dialog buttons(SCSettingsForm)
 btn.ok=&OK
 btn.cancel=&Cancel
+btn.close=&Close
 
 # Busy indicator(SCBusy)
 busy.cancel=Cancel

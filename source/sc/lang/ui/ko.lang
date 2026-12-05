@@ -642,6 +642,7 @@ report.obQueries=쿼리
 # 대화상자 공통 단추(SCSettingsForm)
 btn.ok=확인(&O)
 btn.cancel=취소(&C)
+btn.close=닫기(&C)
 
 # 바쁨 표시기(SCBusy)
 busy.cancel=취소

@@ -16,7 +16,8 @@ implementation
 uses
   SCLang,
   SCInspector,
-  SCInspector.Rtti;
+  SCInspector.Rtti,
+  SCInspector.Dialogs;
 {$ENDREGION}
 
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
@@ -24,6 +25,7 @@ uses
 var
   CSCInspectorItems: array[0..3] of TSCResStringItem;
   CSCInspectorRttiItems: array[0..1] of TSCResStringItem;
+  CSCInspectorDialogsItems: array[0..9] of TSCResStringItem;
 
 procedure FillTables;
 begin
@@ -33,6 +35,16 @@ begin
   CSCInspectorItems[3].Res := @SInspectorHeaderValueText; CSCInspectorItems[3].Name := 'SInspectorHeaderValueText';
   CSCInspectorRttiItems[0].Res := @SInspectorValueUnreadable; CSCInspectorRttiItems[0].Name := 'SInspectorValueUnreadable';
   CSCInspectorRttiItems[1].Res := @SInspectorValueNone; CSCInspectorRttiItems[1].Name := 'SInspectorValueNone';
+  CSCInspectorDialogsItems[0].Res := @SInspectorStringsTitle; CSCInspectorDialogsItems[0].Name := 'SInspectorStringsTitle';
+  CSCInspectorDialogsItems[1].Res := @SInspectorGraphicTitle; CSCInspectorDialogsItems[1].Name := 'SInspectorGraphicTitle';
+  CSCInspectorDialogsItems[2].Res := @SInspectorGraphicLoad; CSCInspectorDialogsItems[2].Name := 'SInspectorGraphicLoad';
+  CSCInspectorDialogsItems[3].Res := @SInspectorGraphicSave; CSCInspectorDialogsItems[3].Name := 'SInspectorGraphicSave';
+  CSCInspectorDialogsItems[4].Res := @SInspectorGraphicClear; CSCInspectorDialogsItems[4].Name := 'SInspectorGraphicClear';
+  CSCInspectorDialogsItems[5].Res := @SInspectorCollectionTitle; CSCInspectorDialogsItems[5].Name := 'SInspectorCollectionTitle';
+  CSCInspectorDialogsItems[6].Res := @SInspectorCollectionAdd; CSCInspectorDialogsItems[6].Name := 'SInspectorCollectionAdd';
+  CSCInspectorDialogsItems[7].Res := @SInspectorCollectionDelete; CSCInspectorDialogsItems[7].Name := 'SInspectorCollectionDelete';
+  CSCInspectorDialogsItems[8].Res := @SInspectorCollectionUp; CSCInspectorDialogsItems[8].Name := 'SInspectorCollectionUp';
+  CSCInspectorDialogsItems[9].Res := @SInspectorCollectionDown; CSCInspectorDialogsItems[9].Name := 'SInspectorCollectionDown';
 end;
 
 procedure Register;
@@ -40,12 +52,14 @@ begin
   FillTables;
   SCRegisterResStrings('SCInspector', CSCInspectorItems);
   SCRegisterResStrings('SCInspector.Rtti', CSCInspectorRttiItems);
+  SCRegisterResStrings('SCInspector.Dialogs', CSCInspectorDialogsItems);
 end;
 
 procedure Unregister;
 begin
   SCUnregisterResStrings(CSCInspectorItems);
   SCUnregisterResStrings(CSCInspectorRttiItems);
+  SCUnregisterResStrings(CSCInspectorDialogsItems);
 end;
 
 initialization

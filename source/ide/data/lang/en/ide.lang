@@ -238,6 +238,7 @@ IdeStrings.SDockClose=&Close
 IdeStrings.SDocking=Doc&king
 IdeStrings.SPaletteSort=&Sort
 IdeStrings.SVerbLoadPicture=Load Picture...
+IdeStrings.SVerbMenuDesigner=Menu Designer...
 IdeStrings.SAlignBarLefts=Align left edges
 IdeStrings.SAlignBarCenters=Align horizontal centers
 IdeStrings.SAlignBarCenterAcross=Center horizontally in window

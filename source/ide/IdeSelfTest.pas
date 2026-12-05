@@ -21,7 +21,7 @@ uses
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
+  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -3113,6 +3113,35 @@ begin
     Check('component editor verbs', (Length(ImageVerbs) = 1) and (ImageVerbs[0] = SRes(@SVerbLoadPicture)),
       string.Join(',', ImageVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
     NewDesign.Designer.DeleteSelected;
+    { a menu's: the menu designer (the items' editor) }
+    ExecuteCommand('designer.add', '{"class":"TPopupMenu","x":300,"y":16}');
+    var MenuVerbs := Shell.FormDesigner.DesignVerbs(NewDesign);
+    Check('component editor verbs: menu designer', (Length(MenuVerbs) = 1) and (MenuVerbs[0] = SRes(@SVerbMenuDesigner)),
+      string.Join(',', MenuVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
+    NewDesign.Designer.DeleteSelected;
+    { the menu designer's window: the top level's items on the left, the chosen one's properties on the right (an
+      item's Items: the level under it) - shown modeless here (out: menueditor.bmp) }
+    var EditedMenu := SCBar.TPopupMenu.Create(nil);
+    var MenuEditorShown := False;
+    try
+      EditedMenu.AddItem('Open', nil, 'Ctrl+O');
+      EditedMenu.AddSeparator;
+      EditedMenu.AddSubmenu('Recent').Items.Add.Caption := 'a.txt';
+      var MenuEditorWindow := TSCInspectorCollectionDialog.CreateFor(EditedMenu.Items);
+      try
+        MenuEditorWindow.Show;
+        Pump;
+        var MenuEditorShot := ExtractFilePath(ExpandFileName(ParamStr(1))) + 'menueditor.bmp';
+        System.SysUtils.DeleteFile(MenuEditorShot);
+        MenuEditorWindow.SaveScreenshot(MenuEditorShot);
+        MenuEditorShown := FileExists(MenuEditorShot);
+      finally
+        MenuEditorWindow.Free;
+      end;
+    finally
+      EditedMenu.Free;
+    end;
+    Check('menu designer: its window', MenuEditorShown, '');
     { docking: the structure panel moved to the bottom dock and back }
     Shell.MoveDockPanel('structure', Shell.BottomDock);
     var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;

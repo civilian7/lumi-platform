@@ -67,6 +67,16 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
+  { TPopupMenu's and TMenuBar's editor (SCBar): the items, in the collection editor - the left list the items
+    of one level, the right their properties, an item's Items the level under it (Delphi's Menu Designer, its
+    first verb: a double click too) }
+  TMenuEditor = class(TComponentEditor)
+  public
+    function GetVerbCount: Integer; override;
+    function GetVerb(AIndex: Integer): string; override;
+    procedure ExecuteVerb(AIndex: Integer); override;
+  end;
+
   { Delphi's navigation bar over a unit's editor: its types on the left, the chosen type's members (its
     methods' bodies first) or the unit's routines on the right; the caret's place shown, a choice jumps }
   TNavBar = class(TComponent)
@@ -969,7 +979,8 @@ uses
   Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer, UI.Events,
   SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
   SCTheme, SCDirect2D, SCInputDialog, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, Insight.Format, SCMarkdownViewer,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, SCInspector.Dialogs, Insight.Format,
+  SCMarkdownViewer,
   SCHttp.Client, TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
@@ -11235,6 +11246,27 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+function TMenuEditor.GetVerbCount: Integer;
+begin
+  Result := 1;
+end;
+
+function TMenuEditor.GetVerb(AIndex: Integer): string;
+begin
+  Result := SRes(@SVerbMenuDesigner);
+end;
+
+procedure TMenuEditor.ExecuteVerb(AIndex: Integer);
+begin
+  var Items: TMenuItems := nil;
+  if Component is SCBar.TPopupMenu then
+    Items := SCBar.TPopupMenu(Component).Items
+  else if Component is TMenuBar then
+    Items := TMenuBar(Component).Items;
+  if Assigned(Items) and TSCInspectorCollectionDialog.Execute(Items) then
+    Designer.Modified;
 end;
 
 { the class selectors (.name) a style sheet has, each once, in order }

@@ -65,6 +65,8 @@ begin
   Shell.Build;
   { the IDE's component editors (Delphi's design packages register theirs) }
   RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
+  RegisterComponentEditor(SCBar.TPopupMenu, TMenuEditor);
+  RegisterComponentEditor(SCBar.TMenuBar, TMenuEditor);
   if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
   begin
     RunSelfTest(Shell);

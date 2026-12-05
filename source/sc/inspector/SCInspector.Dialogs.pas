@@ -25,6 +25,19 @@ uses
   SCInspector.Types;
 {$ENDREGION}
 
+resourcestring
+  { 화면 글자는 언어 자원이다 — 박아 두면 영어로 도는 IDE 에서도 한국어로 나온다(lang 의 SCInspector.Dialogs.*). }
+  SInspectorStringsTitle = '문자열 편집';
+  SInspectorGraphicTitle = '그래픽 편집';
+  SInspectorGraphicLoad = '불러오기';
+  SInspectorGraphicSave = '저장';
+  SInspectorGraphicClear = '지우기';
+  SInspectorCollectionTitle = '컬렉션 편집';
+  SInspectorCollectionAdd = '추가';
+  SInspectorCollectionDelete = '삭제';
+  SInspectorCollectionUp = '위로';
+  SInspectorCollectionDown = '아래로';
+
 const
   // 중첩 인스펙터에서 값이 바뀐 뒤(DisplayName 변동 가능) 목록을 다시 그리라는 자가 메시지.
   // 훅(OnItemSetValue)은 값이 기록되기 "직전" 에 발화하므로 그 자리에서 갱신하면 옛 이름을 읽는다.
@@ -242,8 +255,8 @@ begin
 
   FStrings := AStrings;
 
-  Caption := '문자열 편집';
-  SetTitle('문자열 편집');
+  Caption := SRes(@SInspectorStringsTitle);
+  SetTitle(SRes(@SInspectorStringsTitle));
   ApplyFormTheme;
 end;
 
@@ -370,8 +383,8 @@ begin
 
   FGraphic := AGraphic;
 
-  Caption := '그래픽 편집';
-  SetTitle('그래픽 편집');
+  Caption := SRes(@SInspectorGraphicTitle);
+  SetTitle(SRes(@SInspectorGraphicTitle));
   ApplyFormTheme;
 end;
 
@@ -386,7 +399,7 @@ begin
 
   FBtnLoad := TButton.Create(Self);
   FBtnLoad.Parent := FPanelFooter;
-  FBtnLoad.Caption := '불러오기';
+  FBtnLoad.Caption := SRes(@SInspectorGraphicLoad);
   FBtnLoad.SetBounds(Sc(PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
   FBtnLoad.Tag := 2;
   FBtnLoad.TabStop := True;
@@ -395,7 +408,7 @@ begin
 
   FBtnSave := TButton.Create(Self);
   FBtnSave.Parent := FPanelFooter;
-  FBtnSave.Caption := '저장';
+  FBtnSave.Caption := SRes(@SInspectorGraphicSave);
   FBtnSave.SetBounds(Sc(PAD * 2 + BTN_WIDTH), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
   FBtnSave.Tag := 3;
   FBtnSave.TabStop := True;
@@ -404,7 +417,7 @@ begin
 
   FBtnClear := TButton.Create(Self);
   FBtnClear.Parent := FPanelFooter;
-  FBtnClear.Caption := '지우기';
+  FBtnClear.Caption := SRes(@SInspectorGraphicClear);
   FBtnClear.SetBounds(Sc(PAD * 3 + BTN_WIDTH * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
   FBtnClear.Tag := 4;
   FBtnClear.TabStop := True;
@@ -641,8 +654,8 @@ begin
 
   FCollection := ACollection;
 
-  Caption := '컬렉션 편집';
-  SetTitle('컬렉션 편집');
+  Caption := SRes(@SInspectorCollectionTitle);
+  SetTitle(SRes(@SInspectorCollectionTitle));
   ApplyFormTheme;
 end;
 
@@ -686,7 +699,10 @@ begin
 
   FBtnAdd := TButton.Create(Self);
   FBtnAdd.Parent := FPanelButtons;
-  FBtnAdd.Caption := '추가';
+  { 아이콘 단추 + 힌트 — 목록 폭에 글자 단추 넷은 들어가지 않는다(델파이 컬렉션 편집기도 아이콘) }
+  FBtnAdd.IconName := 'add';
+  FBtnAdd.Hint := SRes(@SInspectorCollectionAdd);
+  FBtnAdd.ShowHint := True;
   FBtnAdd.SetBounds(Sc(PAD), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
   FBtnAdd.Tag := TAG_BTN_ADD;
   FBtnAdd.TabStop := True;
@@ -695,7 +711,9 @@ begin
 
   FBtnDelete := TButton.Create(Self);
   FBtnDelete.Parent := FPanelButtons;
-  FBtnDelete.Caption := '삭제';
+  FBtnDelete.IconName := 'trash';
+  FBtnDelete.Hint := SRes(@SInspectorCollectionDelete);
+  FBtnDelete.ShowHint := True;
   FBtnDelete.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4)), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
   FBtnDelete.Tag := TAG_BTN_DELETE;
   FBtnDelete.TabStop := True;
@@ -704,7 +722,9 @@ begin
 
   FBtnUp := TButton.Create(Self);
   FBtnUp.Parent := FPanelButtons;
-  FBtnUp.Caption := '위로';
+  FBtnUp.IconName := 'arrow-up';
+  FBtnUp.Hint := SRes(@SInspectorCollectionUp);
+  FBtnUp.ShowHint := True;
   FBtnUp.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 2), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
   FBtnUp.Tag := TAG_BTN_UP;
   FBtnUp.TabStop := True;
@@ -713,7 +733,9 @@ begin
 
   FBtnDown := TButton.Create(Self);
   FBtnDown.Parent := FPanelButtons;
-  FBtnDown.Caption := '아래로';
+  FBtnDown.IconName := 'arrow-down';
+  FBtnDown.Hint := SRes(@SInspectorCollectionDown);
+  FBtnDown.ShowHint := True;
   FBtnDown.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 3), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
   FBtnDown.Tag := TAG_BTN_DOWN;
   FBtnDown.TabStop := True;

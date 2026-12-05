@@ -9,7 +9,7 @@ unit Win32.System.EventLog;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Security, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Security, Win32.Types;
 
 {$PACKRECORDS C}
 

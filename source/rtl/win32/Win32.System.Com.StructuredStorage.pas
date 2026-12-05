@@ -9,7 +9,7 @@ unit Win32.System.Com.StructuredStorage;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Security, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Security, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -204,9 +204,9 @@ function StgOpenAsyncDocfileOnIFillLockBytes(pflb: IFillLockBytes; grfMode: Card
 function StgGetIFillLockBytesOnILockBytes(pilb: ILockBytes; out ppflb: IFillLockBytes): HRESULT; overload; stdcall; external 'ole32.dll' name 'StgGetIFillLockBytesOnILockBytes';
 function StgGetIFillLockBytesOnFile(pwcsName: PWSTR; out ppflb: IFillLockBytes): HRESULT; overload; stdcall; external 'ole32.dll' name 'StgGetIFillLockBytesOnFile';
 function StgOpenLayoutDocfile(pwcsDfName: PWSTR; grfMode: Cardinal; reserved: Cardinal; out ppstgOpen: IStorage): HRESULT; overload; stdcall; external 'dflayout.dll' name 'StgOpenLayoutDocfile';
-function CreateStreamOnHGlobal(aHGlobal: HGLOBAL; fDeleteOnRelease: BOOL; out ppstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'ole32.dll' name 'CreateStreamOnHGlobal';
-function GetHGlobalFromStream(pstm: sharedtypes.IStream; out phglobal: HGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
-function CoGetInterfaceAndReleaseStream(pStm: sharedtypes.IStream; constref iid: TGUID; out ppv): HRESULT; overload; stdcall; external 'ole32.dll' name 'CoGetInterfaceAndReleaseStream';
+function CreateStreamOnHGlobal(aHGlobal: HGLOBAL; fDeleteOnRelease: BOOL; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'ole32.dll' name 'CreateStreamOnHGlobal';
+function GetHGlobalFromStream(pstm: System.Internal.SharedTypes.IStream; out phglobal: HGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
+function CoGetInterfaceAndReleaseStream(pStm: System.Internal.SharedTypes.IStream; constref iid: TGUID; out ppv): HRESULT; overload; stdcall; external 'ole32.dll' name 'CoGetInterfaceAndReleaseStream';
 function PropVariantCopy(out pvarDest: PROPVARIANT; constref pvarSrc: PROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropVariantCopy';
 function PropVariantClear(var pvar: PROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropVariantClear';
 function FreePropVariantArray(cVariants: Cardinal; rgvars: PPROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'FreePropVariantArray';
@@ -226,8 +226,8 @@ function FmtIdToPropStgName(constref pfmtid: TGUID; oszName: PWSTR): HRESULT; ov
 function PropStgNameToFmtId(oszName: PWSTR; out pfmtid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropStgNameToFmtId';
 function ReadClassStg(pStg: IStorage; out pclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'ReadClassStg';
 function WriteClassStg(pStg: IStorage; constref rclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'WriteClassStg';
-function ReadClassStm(pStm: sharedtypes.IStream; out pclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'ReadClassStm';
-function WriteClassStm(pStm: sharedtypes.IStream; constref rclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'WriteClassStm';
+function ReadClassStm(pStm: System.Internal.SharedTypes.IStream; out pclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'ReadClassStm';
+function WriteClassStm(pStm: System.Internal.SharedTypes.IStream; constref rclsid: TGUID): HRESULT; overload; stdcall; external 'ole32.dll' name 'WriteClassStm';
 function GetHGlobalFromILockBytes(plkbyt: ILockBytes; out phglobal: HGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromILockBytes';
 function CreateILockBytesOnHGlobal(aHGlobal: HGLOBAL; fDeleteOnRelease: BOOL; out pplkbyt: ILockBytes): HRESULT; overload; stdcall; external 'ole32.dll' name 'CreateILockBytesOnHGlobal';
 function GetConvertStg(pStg: IStorage): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetConvertStg';

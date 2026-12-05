@@ -9,7 +9,7 @@ unit Win32.UI.Controls;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Registry, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Registry, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -4868,10 +4868,10 @@ function ImageList_DragMove(x: Integer; y: Integer): BOOL; overload; stdcall; ex
 function ImageList_SetDragCursorImage(himlDrag: HIMAGELIST; iDrag: Integer; dxHotspot: Integer; dyHotspot: Integer): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_SetDragCursorImage';
 function ImageList_DragShowNolock(fShow: BOOL): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_DragShowNolock';
 function ImageList_GetDragImage(ppt: PPoint = nil; pptHotspot: PPoint = nil): HIMAGELIST; overload; stdcall; external 'comctl32.dll' name 'ImageList_GetDragImage';
-function ImageList_Read(pstm: sharedtypes.IStream): HIMAGELIST; overload; stdcall; external 'comctl32.dll' name 'ImageList_Read';
-function ImageList_Write(himl: HIMAGELIST; pstm: sharedtypes.IStream): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_Write';
-function ImageList_ReadEx(dwFlags: Cardinal; pstm: sharedtypes.IStream; constref riid: TGUID; out ppv): HRESULT; overload; stdcall; external 'comctl32.dll' name 'ImageList_ReadEx';
-function ImageList_WriteEx(himl: HIMAGELIST; dwFlags: IMAGE_LIST_WRITE_STREAM_FLAGS; pstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'comctl32.dll' name 'ImageList_WriteEx';
+function ImageList_Read(pstm: System.Internal.SharedTypes.IStream): HIMAGELIST; overload; stdcall; external 'comctl32.dll' name 'ImageList_Read';
+function ImageList_Write(himl: HIMAGELIST; pstm: System.Internal.SharedTypes.IStream): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_Write';
+function ImageList_ReadEx(dwFlags: Cardinal; pstm: System.Internal.SharedTypes.IStream; constref riid: TGUID; out ppv): HRESULT; overload; stdcall; external 'comctl32.dll' name 'ImageList_ReadEx';
+function ImageList_WriteEx(himl: HIMAGELIST; dwFlags: IMAGE_LIST_WRITE_STREAM_FLAGS; pstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'comctl32.dll' name 'ImageList_WriteEx';
 function ImageList_GetIconSize(himl: HIMAGELIST; cx: PInteger = nil; aCy: PInteger = nil): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_GetIconSize';
 function ImageList_SetIconSize(himl: HIMAGELIST; cx: Integer; aCy: Integer): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_SetIconSize';
 function ImageList_GetImageInfo(himl: HIMAGELIST; i: Integer; out pImageInfo: IMAGEINFO): BOOL; overload; stdcall; external 'comctl32.dll' name 'ImageList_GetImageInfo';
@@ -4921,8 +4921,8 @@ function DPA_GetPtr(aHdpa: HDPA; i: NativeInt): Pointer; overload; stdcall; exte
 function DPA_GetPtrIndex(aHdpa: HDPA; p: Pointer = nil): Integer; overload; stdcall; external 'comctl32.dll' name 'DPA_GetPtrIndex';
 function DPA_GetSize(aHdpa: HDPA): UInt64; overload; stdcall; external 'comctl32.dll' name 'DPA_GetSize';
 function DPA_Sort(aHdpa: HDPA; pfnCompare: PFNDACOMPARE; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Sort';
-function DPA_LoadStream(out phdpa: HDPA; aPfn: PFNDPASTREAM; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
-function DPA_SaveStream(aHdpa: HDPA; aPfn: PFNDPASTREAM; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
+function DPA_LoadStream(out phdpa: HDPA; aPfn: PFNDPASTREAM; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
+function DPA_SaveStream(aHdpa: HDPA; aPfn: PFNDPASTREAM; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
 function DPA_Merge(hdpaDest: HDPA; hdpaSrc: HDPA; dwFlags: Cardinal; pfnCompare: PFNDACOMPARE; pfnMerge: PFNDPAMERGE; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Merge';
 function DPA_Search(aHdpa: HDPA; pFind: Pointer; iStart: Integer; pfnCompare: PFNDACOMPARE; aLParam: LPARAM; options: Cardinal): Integer; overload; stdcall; external 'comctl32.dll' name 'DPA_Search';
 function Str_SetPtrW(var ppsz: PWSTR; psz: PWSTR): BOOL; overload; stdcall; external 'comctl32.dll' name 'Str_SetPtrW';

@@ -13,7 +13,7 @@
 //   match Microsoft's documentation; pointers are P<name>;
 // - handle and scalar typedefs are aliases of the same Pascal types FPC's
 //   Windows unit uses (HWND = NativeUInt, BOOL = LongBool, ...) and RECT/POINT/
-//   SIZE are sharedtypes' TRect/TPoint/TSize (the windows package's unit that Types aliases), so values
+//   SIZE are System.Internal.SharedTypes' TRect/TPoint/TSize (the windows package's unit that Types aliases), so values
 //   pass between them freely;
 // - pointer parameters become var/out/constref when the metadata says the
 //   pointer is a single, non-optional value; arrays and optional pointers
@@ -314,7 +314,7 @@ sealed class Gen
     {
         ["IUnknown"] = "IUnknown", ["IDispatch"] = "IDispatch",
         // one COM stream type: the RTL's (TStreamAdapter implements it), as in Delphi
-        ["IStream"] = "sharedtypes.IStream", ["ISequentialStream"] = "sharedtypes.ISequentialStream",
+        ["IStream"] = "System.Internal.SharedTypes.IStream", ["ISequentialStream"] = "System.Internal.SharedTypes.ISequentialStream",
     };
     // names the RTL already declares that must not be shadowed
     static readonly HashSet<string> SkipNames = new(StringComparer.OrdinalIgnoreCase) { "TRUE", "FALSE", "NULL", "HRESULT" };
@@ -1025,7 +1025,7 @@ sealed class Gen
                         // the RTL's own type, under the SDK's name too (CRITICAL_SECTION = TRTLCriticalSection) - but not
                         // RECT, POINT, SIZE: those would hide Types' Rect(), Point(), Size() functions (Delphi's
                         // Winapi.Windows has no such types either)
-                        u.TypeUses.Add("sharedtypes");
+                        u.TypeUses.Add("System.Internal.SharedTypes");
                         if (name is not ("RECT" or "POINT" or "SIZE") && Claim(u, name, "struct"))
                             u.Aliases.Add((name, $"  {Ident(name)} = {mapped};", new()));
                         return;
@@ -1677,8 +1677,8 @@ sealed class Gen
         // keeps its constants and functions and re-exports its types as aliases of the
         // shared ones, so `uses Win32.UI.WindowsAndMessaging` still gives MSG and HWND.
         foreach (var u in units.Values)
-            foreach (var s in new[] { u.Uses, u.TypeUses }) { s.Remove(u.Name); s.Add(TypesUnit); s.Add("sharedtypes"); s.Remove(""); }
-        foreach (var u in units.Values) { u.TypeUses.Remove(TypesUnit); u.TypeUses.Remove("sharedtypes"); }
+            foreach (var s in new[] { u.Uses, u.TypeUses }) { s.Remove(u.Name); s.Add(TypesUnit); s.Add("System.Internal.SharedTypes"); s.Remove(""); }
+        foreach (var u in units.Values) { u.TypeUses.Remove(TypesUnit); u.TypeUses.Remove("System.Internal.SharedTypes"); }
         var sccs = Tarjan(units.Keys.ToList(), n => units[n].Uses.Concat(units[n].TypeUses).Where(units.ContainsKey));
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // member -> shared unit
         var final = new Dictionary<string, UnitText>(StringComparer.OrdinalIgnoreCase);
@@ -1688,7 +1688,7 @@ sealed class Gen
         {
             var head = scc.OrderBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal).First();
             var core = new UnitText { Name = C.UnitPrefix + ".Core." + head.Substring(head.LastIndexOf('.') + 1) };
-            core.Uses.Add(TypesUnit); core.Uses.Add("sharedtypes");
+            core.Uses.Add(TypesUnit); core.Uses.Add("System.Internal.SharedTypes");
             final[core.Name] = core;
             report.AppendLine($"shared types ({core.Name}): " + string.Join(", ", scc.OrderBy(n => n, StringComparer.Ordinal)));
             foreach (var n in scc)
@@ -1723,7 +1723,7 @@ sealed class Gen
         foreach (var u in final.Values)
         {
             var uses = u.Uses.Where(x => !x.Equals(u.Name, StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x == "sharedtypes" ? "" : x, StringComparer.Ordinal).ToList();
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x == "System.Internal.SharedTypes" ? "" : x, StringComparer.Ordinal).ToList();
             var sb = new StringBuilder();
             sb.AppendLine($"unit {u.Name};");
             sb.AppendLine();

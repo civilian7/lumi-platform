@@ -11,7 +11,7 @@ unit Winapi.Messages;
 interface
 
 uses
-  sharedtypes,
+  System.Internal.SharedTypes,
   export Win32.UI.WindowsAndMessaging,
   export Win32.UI.Controls,
   Winapi.Windows;
@@ -22,12 +22,12 @@ type
      HALFPARAMBOOL = WORDBOOL;
 
      // define a type for a field that only takes space if 64-bit.
-     TDWordFiller = sharedtypes.TDWordFiller;
+     TDWordFiller = System.Internal.SharedTypes.TDWordFiller;
 
 
      { the platform: sharedtypes declares it (classes takes it, Winapi.Messages passes it): one type }
-     PMessage = sharedtypes.PMessage;
-     TMessage = sharedtypes.TMessage;
+     PMessage = System.Internal.SharedTypes.PMessage;
+     TMessage = System.Internal.SharedTypes.TMessage;
 
     TWMSize = record
       Msg: UINT;

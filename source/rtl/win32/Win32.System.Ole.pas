@@ -9,7 +9,7 @@ unit Win32.System.Ole;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Memory, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Memory, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -1720,8 +1720,8 @@ function OleCreateFromFile(constref rclsid: TGUID; lpszFileName: PWSTR; constref
 function OleCreateFromFileEx(constref rclsid: TGUID; lpszFileName: PWSTR; constref riid: TGUID; dwFlags: OLECREATE_; renderopt: Cardinal; cFormats: Cardinal; rgAdvf: PCardinal; constref rgFormatEtc: FORMATETC; lpAdviseSink: IAdviseSink; out rgdwConnection: Cardinal; pClientSite: IOleClientSite; pStg: IStorage; out ppvObj): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleCreateFromFileEx';
 function OleLoad(pStg: IStorage; constref riid: TGUID; pClientSite: IOleClientSite; out ppvObj): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleLoad';
 function OleSave(pPS: IPersistStorage; pStg: IStorage; fSameAsLoad: BOOL): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleSave';
-function OleLoadFromStream(pStm: sharedtypes.IStream; constref iidInterface: TGUID; out ppvObj): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleLoadFromStream';
-function OleSaveToStream(pPStm: IPersistStream; pStm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleSaveToStream';
+function OleLoadFromStream(pStm: System.Internal.SharedTypes.IStream; constref iidInterface: TGUID; out ppvObj): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleLoadFromStream';
+function OleSaveToStream(pPStm: IPersistStream; pStm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleSaveToStream';
 function OleSetContainedObject(pUnknown: IUnknown; fContained: BOOL): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleSetContainedObject';
 function OleNoteObjectVisible(pUnknown: IUnknown; fVisible: BOOL): HRESULT; overload; stdcall; external 'ole32.dll' name 'OleNoteObjectVisible';
 function RegisterDragDrop(aHwnd: HWND; pDropTarget: IDropTarget): HRESULT; overload; stdcall; external 'ole32.dll' name 'RegisterDragDrop';
@@ -1771,8 +1771,8 @@ function OleCreatePropertyFrameIndirect(constref lpParams: OCPFIPARAMS): HRESULT
 function OleTranslateColor(clr: Cardinal; hpal: HPALETTE; out lpcolorref: COLORREF): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleTranslateColor';
 function OleCreateFontIndirect(constref lpFontDesc: FONTDESC; constref riid: TGUID; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleCreateFontIndirect';
 function OleCreatePictureIndirect(constref lpPictDesc: PICTDESC; constref riid: TGUID; fOwn: BOOL; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleCreatePictureIndirect';
-function OleLoadPicture(lpstream: sharedtypes.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPicture';
-function OleLoadPictureEx(lpstream: sharedtypes.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPictureEx';
+function OleLoadPicture(lpstream: System.Internal.SharedTypes.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPicture';
+function OleLoadPictureEx(lpstream: System.Internal.SharedTypes.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpvObj): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPictureEx';
 function OleLoadPicturePath(szURLorPath: PWSTR; punkCaller: IUnknown; dwReserved: Cardinal; clrReserved: Cardinal; constref riid: TGUID; out ppvRet): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPicturePath';
 function OleLoadPictureFile(varFileName: VARIANT_; out lplpdispPicture: IDispatch): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPictureFile';
 function OleLoadPictureFileEx(varFileName: VARIANT_; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpdispPicture: IDispatch): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'OleLoadPictureFileEx';

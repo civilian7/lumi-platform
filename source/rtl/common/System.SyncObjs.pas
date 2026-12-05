@@ -349,7 +349,7 @@ Type
 
 implementation
 
-uses winrtl; { the platform: winrtl, not FPC's windows unit }
+uses System.Internal.WinRtl; { the platform: winrtl, not FPC's windows unit }
 
 
 Resourcestring
@@ -439,8 +439,378 @@ end;
 
 { THandleObject }
 
-{$i countdown.inc}
-{$i lightweight.inc}
+{ A reusable completion counter. The event and count change under one lock. }
+
+constructor TCountdownEvent.Create;
+begin
+  Create(1, 0);
+end;
+
+constructor TCountdownEvent.Create(Count: Integer);
+begin
+  Create(Count, 0);
+end;
+
+constructor TCountdownEvent.Create(Count, SpinCount: Integer);
+begin
+  inherited Create;
+  If (Count < 0) or (SpinCount > 4095) then
+    raise EArgumentOutOfRangeException.Create('Invalid count or spin count');
+  FGuard := TCriticalSection.Create;
+  FDone := TEvent.Create(nil, True, Count = 0, '');
+  FInitial := Count;
+  FRemaining := Count;
+  If SpinCount > 0 then
+    FSpinCount := SpinCount;
+end;
+
+destructor TCountdownEvent.Destroy;
+begin
+  FDone.Free;
+  FGuard.Free;
+  inherited Destroy;
+end;
+
+function TCountdownEvent.Signal(Count: Integer): Boolean;
+begin
+  If Count <= 0 then
+    raise EArgumentOutOfRangeException.Create('Signal count must be positive');
+  FGuard.Enter;
+  try
+    If Count > FRemaining then
+      raise EInvalidOperation.Create('Signal exceeds the remaining count');
+    Dec(FRemaining, Count);
+    Result := FRemaining = 0;
+    If Result then
+      FDone.SetEvent;
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+function TCountdownEvent.TryAddCount(Count: Integer): Boolean;
+begin
+  If Count <= 0 then
+    raise EArgumentOutOfRangeException.Create('Added count must be positive');
+  FGuard.Enter;
+  try
+    Result := FRemaining <> 0;
+    If not Result then
+      Exit;
+    If Count > High(Integer) - FRemaining then
+      raise EInvalidOperation.Create('Countdown overflow');
+    Inc(FRemaining, Count);
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+procedure TCountdownEvent.AddCount(Count: Integer);
+begin
+  If not TryAddCount(Count) then
+    raise EInvalidOperation.Create('A completed countdown must be reset before adding work');
+end;
+
+procedure TCountdownEvent.Reset;
+begin
+  FGuard.Enter;
+  try
+    Reset(FInitial);
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+procedure TCountdownEvent.Reset(Count: Integer);
+begin
+  If Count < 0 then
+    raise EArgumentOutOfRangeException.Create('Count must not be negative');
+  FGuard.Enter;
+  try
+    FInitial := Count;
+    FRemaining := Count;
+    If Count = 0 then
+      FDone.SetEvent
+    else
+      FDone.ResetEvent;
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+function TCountdownEvent.GetCurrentCount: Integer;
+begin
+  FGuard.Enter;
+  try
+    Result := FRemaining;
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+function TCountdownEvent.GetInitialCount: Integer;
+begin
+  FGuard.Enter;
+  try
+    Result := FInitial;
+  finally
+    FGuard.Leave;
+  end;
+end;
+
+function TCountdownEvent.GetIsSet: Boolean;
+begin
+  Result := GetCurrentCount = 0;
+end;
+
+function TCountdownEvent.WaitFor(Timeout: Cardinal): TWaitResult;
+var
+  Spin: TSpinWait;
+  Started, Elapsed: QWord;
+  I: Integer;
+begin
+  If GetIsSet then
+    Exit(wrSignaled);
+  If Timeout = 0 then
+    Exit(wrTimeout);
+  Started := GetTickCount64;
+  Spin.Reset;
+  for I := 1 to FSpinCount do begin
+    If GetIsSet then
+      Exit(wrSignaled);
+    If (Timeout <> INFINITE) and (GetTickCount64 - Started >= Timeout) then
+      Exit(wrTimeout);
+    Spin.SpinCycle;
+  end;
+  If Timeout <> INFINITE then begin
+    Elapsed := GetTickCount64 - Started;
+    If Elapsed >= Timeout then
+      Exit(wrTimeout);
+    Dec(Timeout, Elapsed);
+  end;
+  Result := FDone.WaitFor(Timeout);
+end;
+{ Independent implementations over the existing monitor. Observing a signaled
+  event or consuming an available permit needs no monitor or OS wait. The
+  monitor serializes waiter registration and wakeup, including Set/Reset races. }
+
+function RemainingWait(Start: QWord; Timeout: Cardinal): Cardinal;
+var
+  Elapsed: QWord;
+begin
+  Result:=Timeout;
+  if Timeout=INFINITE then
+    Exit;
+  Elapsed:=GetTickCount64-Start;
+  if Elapsed>=Timeout then
+    Result:=0
+  else
+    Result:=Timeout-Elapsed;
+end;
+
+constructor TLightweightEvent.Create;
+begin
+  Create(False,10);
+end;
+
+constructor TLightweightEvent.Create(InitialState: Boolean);
+begin
+  Create(InitialState,10);
+end;
+
+constructor TLightweightEvent.Create(InitialState: Boolean; SpinCount: Integer);
+begin
+  inherited Create;
+  if (SpinCount<0) or (SpinCount>4095) then
+    raise EArgumentOutOfRangeException.Create('Spin count must be between 0 and 4095');
+  FSpinCount:=SpinCount;
+  FGuard:=TObject.Create;
+  FSignaled:=Ord(InitialState);
+end;
+
+destructor TLightweightEvent.Destroy;
+begin
+  FGuard.Free;
+  inherited Destroy;
+end;
+
+function TLightweightEvent.GetIsSet: Boolean;
+begin
+  Result:=InterlockedCompareExchange(FSignaled,0,0)<>0;
+end;
+
+procedure TLightweightEvent.SetEvent;
+begin
+  TMonitor.Enter(FGuard);
+  try
+    if IsSet then
+      Exit;
+    InterlockedExchange(FSignaled,1);
+    {$PUSH}{$Q-}
+    Inc(FGeneration);
+    {$POP}
+    TMonitor.PulseAll(FGuard);
+  finally
+    TMonitor.Exit(FGuard);
+  end;
+end;
+
+procedure TLightweightEvent.ResetEvent;
+begin
+  TMonitor.Enter(FGuard);
+  try
+    InterlockedExchange(FSignaled,0);
+  finally
+    TMonitor.Exit(FGuard);
+  end;
+end;
+
+procedure TLightweightEvent.Acquire;
+begin
+  WaitFor;
+end;
+
+function TLightweightEvent.WaitFor(Timeout: Cardinal): TWaitResult;
+var
+  I: Integer;
+  Start, Generation: QWord;
+  Remaining: Cardinal;
+begin
+  if IsSet then
+    Exit(wrSignaled);
+  if Timeout=0 then
+    Exit(wrTimeout);
+  Start:=0;
+  if Timeout<>INFINITE then Start:=GetTickCount64;
+  for I:=1 to FSpinCount do
+  begin
+    TThread.SpinWait(1);
+    if IsSet then
+      Exit(wrSignaled);
+  end;
+  TMonitor.Enter(FGuard);
+  try
+    if IsSet then
+      Exit(wrSignaled);
+    Remaining:=RemainingWait(Start,Timeout);
+    if Remaining=0 then
+      Exit(wrTimeout);
+    InterlockedIncrement(FBlockedCount);
+    Generation:=FGeneration;
+    repeat
+      TMonitor.Wait(FGuard,Remaining);
+      { A waiter released by Set stays released even if Reset runs before
+        this thread reacquires the monitor. A new waiter sees the new epoch. }
+      if IsSet or (Generation<>FGeneration) then
+        Exit(wrSignaled);
+      Remaining:=RemainingWait(Start,Timeout);
+    until Remaining=0;
+    Result:=wrTimeout;
+  finally
+    TMonitor.Exit(FGuard);
+  end;
+end;
+
+constructor TLightweightSemaphore.Create(InitialCount: Integer; MaximumCount: Integer);
+begin
+  inherited Create;
+  if (MaximumCount<=0) or (InitialCount<0) or (InitialCount>MaximumCount) then
+    raise EArgumentOutOfRangeException.Create('Invalid semaphore counts');
+  FCount:=InitialCount;
+  FMaximum:=MaximumCount;
+  FGuard:=TObject.Create;
+end;
+
+destructor TLightweightSemaphore.Destroy;
+begin
+  FGuard.Free;
+  inherited Destroy;
+end;
+
+function TLightweightSemaphore.GetCurrentCount: Integer;
+begin
+  Result:=InterlockedCompareExchange(FCount,0,0);
+end;
+
+function TLightweightSemaphore.TryAcquire: Boolean;
+var
+  Available: Integer;
+begin
+  repeat
+    Available:=CurrentCount;
+    if Available=0 then
+      Exit(False);
+  until InterlockedCompareExchange(FCount,Available-1,Available)=Available;
+  Result:=True;
+end;
+
+procedure TLightweightSemaphore.Acquire;
+begin
+  WaitFor;
+end;
+
+function TLightweightSemaphore.Release(Count: Integer): Integer;
+var I: Integer;
+begin
+  if Count<=0 then
+    raise EArgumentOutOfRangeException.Create('Release count must be positive');
+  repeat
+    Result:=CurrentCount;
+    if Count>FMaximum-Result then
+      raise ESyncObjectException.Create('Semaphore maximum would be exceeded');
+  until InterlockedCompareExchange(FCount,Result+Count,Result)=Result;
+  if InterlockedCompareExchange(FWaiters,0,0)=0 then
+    Exit;
+  TMonitor.Enter(FGuard);
+  try
+    if Count>=InterlockedCompareExchange(FWaiters,0,0) then
+      TMonitor.PulseAll(FGuard)
+    else
+      for I:=1 to Count do TMonitor.Pulse(FGuard);
+  finally
+    TMonitor.Exit(FGuard);
+  end;
+end;
+
+function TLightweightSemaphore.WaitFor(Timeout: Cardinal): TWaitResult;
+var
+  I: Integer;
+  Start: QWord;
+  Remaining: Cardinal;
+begin
+  if TryAcquire then
+    Exit(wrSignaled);
+  if Timeout=0 then
+    Exit(wrTimeout);
+  Start:=0;
+  if Timeout<>INFINITE then Start:=GetTickCount64;
+  for I:=1 to 10 do
+  begin
+    TThread.SpinWait(1);
+    if TryAcquire then
+      Exit(wrSignaled);
+  end;
+  TMonitor.Enter(FGuard);
+  InterlockedIncrement(FWaiters);
+  try
+    if TryAcquire then
+      Exit(wrSignaled);
+    Remaining:=RemainingWait(Start,Timeout);
+    if Remaining=0 then
+      Exit(wrTimeout);
+    InterlockedIncrement(FBlockedCount);
+    repeat
+      TMonitor.Wait(FGuard,Remaining);
+      if TryAcquire then
+        Exit(wrSignaled);
+      Remaining:=RemainingWait(Start,Timeout);
+    until Remaining=0;
+    Result:=wrTimeout;
+  finally
+    InterlockedDecrement(FWaiters);
+    TMonitor.Exit(FGuard);
+  end;
+end;
 
 function THandleObject.GetHandle: THandle;
 begin
@@ -490,7 +860,7 @@ begin
     raise ESyncObjectException.CreateFmt(SErrEventMaxObjects, [MAXIMUM_WAIT_OBJECTS]);
 
   for HandleIndex := 0 to Len - 1 do
-    WOHandles[HandleIndex] := winrtl.HANDLE(HandleObjs[HandleIndex].Handle);
+    WOHandles[HandleIndex] := System.Internal.WinRtl.HANDLE(HandleObjs[HandleIndex].Handle);
 
   // what about UseCOMWait?
   if UseCOMWait Then

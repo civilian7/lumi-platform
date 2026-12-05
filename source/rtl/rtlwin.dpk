@@ -14,10 +14,10 @@ package rtlwin;
 {$I package.inc}
 
 contains
-  leaktrack,
-  sharedtypes,
+  System.Internal.LeakTrack,
+  System.Internal.SharedTypes,
   {$I win32\win32.inc},
-  winrtl,
+  System.Internal.WinRtl,
   Winapi.Windows;
 
 end.

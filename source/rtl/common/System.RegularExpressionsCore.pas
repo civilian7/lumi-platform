@@ -49,11 +49,11 @@ interface
 {$ENDIF}
 
 uses
-  SysUtils, Classes, Contnrs,ctypes,
+  SysUtils, Classes, Contnrs,System.Internal.CTypes,
     {$IFDEF USE_PCRE2_8}
       libpcre2_8
     {$ELSE}
-      Moon.Internal.Pcre2
+      System.Internal.Pcre2
     {$ENDIF},
  System.RegularExpressionsConsts;
 

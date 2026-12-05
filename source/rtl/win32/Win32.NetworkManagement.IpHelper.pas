@@ -9,7 +9,7 @@ unit Win32.NetworkManagement.IpHelper;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.NetworkManagement.Ndis, Win32.System.IO, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.NetworkManagement.Ndis, Win32.System.IO, Win32.Types;
 
 {$PACKRECORDS C}
 

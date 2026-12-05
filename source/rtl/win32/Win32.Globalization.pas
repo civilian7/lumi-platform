@@ -9,7 +9,7 @@ unit Win32.Globalization;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -1048,10 +1048,10 @@ type
     function EnumRfc1766(LangId: Word; out ppEnumRfc1766: IEnumRfc1766): HRESULT; stdcall; overload;
     function GetRfc1766Info(Locale: Cardinal; LangId: Word; out pRfc1766Info: RFC1766INFO): HRESULT; stdcall; overload;
     function CreateConvertCharset(uiSrcCodePage: Cardinal; uiDstCodePage: Cardinal; dwProperty: Cardinal; out ppMLangConvertCharset: IMLangConvertCharset): HRESULT; stdcall; overload;
-    function ConvertStringInIStream(pdwMode: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pstmIn: sharedtypes.IStream; pstmOut: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function ConvertStringInIStream(pdwMode: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pstmIn: System.Internal.SharedTypes.IStream; pstmOut: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function ConvertStringToUnicodeEx(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR): HRESULT; stdcall; overload;
     function ConvertStringFromUnicodeEx(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR): HRESULT; stdcall; overload;
-    function DetectCodepageInIStream(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pstmIn: sharedtypes.IStream; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
+    function DetectCodepageInIStream(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pstmIn: System.Internal.SharedTypes.IStream; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
     function DetectInputCodepage(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pSrcStr: PSTR; pcSrcSize: PInteger; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
     function ValidateCodePage(uiCodePage: Cardinal; aHwnd: HWND): HRESULT; stdcall; overload;
     function GetCodePageDescription(uiCodePage: Cardinal; lcid: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Integer): HRESULT; stdcall; overload;
@@ -1064,7 +1064,7 @@ type
   IMultiLanguage3 = interface(IMultiLanguage2)
     ['{4E5868AB-B157-4623-9ACC-6A1D9CAEBE04}']
     function DetectOutboundCodePage(dwFlags: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Cardinal; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
-    function DetectOutboundCodePageInIStream(dwFlags: Cardinal; pStrIn: sharedtypes.IStream; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
+    function DetectOutboundCodePageInIStream(dwFlags: Cardinal; pStrIn: System.Internal.SharedTypes.IStream; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
   end;
   IOptionDescription = interface(IUnknown)
     ['{432E5F85-35CF-4606-A801-6F70277E1D7A}']

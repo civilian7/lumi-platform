@@ -9,7 +9,7 @@ unit Win32.Graphics.Direct2D.Common;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Dxgi.Common, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Dxgi.Common, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 

@@ -9,7 +9,7 @@ unit Win32.System.Pipes;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Security, Win32.Storage.FileSystem, Win32.System.IO, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Security, Win32.Storage.FileSystem, Win32.System.IO, Win32.Types;
 
 {$PACKRECORDS C}
 

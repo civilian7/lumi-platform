@@ -35,15 +35,15 @@ unit System.ZLib;
 interface
 
 uses
-  SysUtils, Classes, RtlConsts, zlibraw;
+  SysUtils, Classes, RtlConsts, System.Internal.ZLibRaw;
 
 type
   { uLong of the C library: 32 bits on Win64 (LLP64), 64 bits on Linux (LP64);
     z_stream goes to the library as it is, so these fields must match }
-  TZLong = zlibraw.TZLong;
-  TZAlloc = zlibraw.TZAlloc;
-  TZFree = zlibraw.TZFree;
-  z_stream = zlibraw.z_stream;
+  TZLong = System.Internal.ZLibRaw.TZLong;
+  TZAlloc = System.Internal.ZLibRaw.TZAlloc;
+  TZFree = System.Internal.ZLibRaw.TZFree;
+  z_stream = System.Internal.ZLibRaw.z_stream;
   TZStreamRec = z_stream;
   PZStreamRec = ^z_stream;
 

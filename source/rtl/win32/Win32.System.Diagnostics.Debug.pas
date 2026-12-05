@@ -9,7 +9,7 @@ unit Win32.System.Diagnostics.Debug;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Security.WinTrust, Win32.System.Memory, Win32.System.Time, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Security.WinTrust, Win32.System.Memory, Win32.System.Time, Win32.Types;
 
 {$PACKRECORDS C}
 

@@ -7,7 +7,7 @@ unit fpwinmonitor;
 interface
 
 uses
-  FPMonitor
+  System.Internal.Monitor
 ;
 
 procedure RegisterWindowsMonitorSupport;

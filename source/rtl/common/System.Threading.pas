@@ -36,7 +36,7 @@ interface
 {$DEFINE THREAD64BIT}
 
 uses
-  Contnrs, SysUtils, Classes, System.Timespan, System.Generics.Collections, SyncObjs, fpthreadpool;
+  Contnrs, SysUtils, Classes, System.Timespan, System.Generics.Collections, SyncObjs, System.Internal.ThreadPool;
 
 type
   

@@ -9,7 +9,7 @@ unit Win32.Delphi;
 interface
 
 uses
-  sharedtypes, Win32.Devices.Communication, Win32.Devices.Display, Win32.Foundation, Win32.Globalization, Win32.Graphics.Direct2D, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct3D, Win32.Graphics.Direct3D11, Win32.Graphics.DirectWrite, Win32.Graphics.Dwm, Win32.Graphics.Dxgi, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.Graphics.Imaging, Win32.Graphics.Printing, Win32.Media, Win32.Media.Audio, Win32.NetworkManagement.IpHelper, Win32.NetworkManagement.Ndis, Win32.NetworkManagement.WNet, Win32.Networking.WinSock, Win32.Security, Win32.Security.Authorization, Win32.Security.Credentials, Win32.Security.Cryptography, Win32.Security.WinTrust, Win32.Storage.FileSystem, Win32.Storage.Xps, Win32.Storage.Xps.Printing, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.System.Com.Urlmon, Win32.System.Console, Win32.System.DataExchange, Win32.System.Diagnostics.Debug, Win32.System.Diagnostics.ToolHelp, Win32.System.Environment, Win32.System.EventLog, Win32.System.IO, Win32.System.Kernel, Win32.System.LibraryLoader, Win32.System.Memory, Win32.System.Ole, Win32.System.Performance, Win32.System.Pipes, Win32.System.Power, Win32.System.ProcessStatus, Win32.System.Registry, Win32.System.RemoteDesktop, Win32.System.Services, Win32.System.SystemInformation, Win32.System.SystemServices, Win32.System.Threading, Win32.System.Time, Win32.System.Variant, Win32.System.WindowsProgramming, Win32.Types, Win32.UI.Accessibility, Win32.UI.Controls, Win32.UI.Controls.Dialogs, Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.Ime, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Input.Pointer, Win32.UI.Input.Touch, Win32.UI.Shell, Win32.UI.Shell.Common, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Devices.Communication, Win32.Devices.Display, Win32.Foundation, Win32.Globalization, Win32.Graphics.Direct2D, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct3D, Win32.Graphics.Direct3D11, Win32.Graphics.DirectWrite, Win32.Graphics.Dwm, Win32.Graphics.Dxgi, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.Graphics.Imaging, Win32.Graphics.Printing, Win32.Media, Win32.Media.Audio, Win32.NetworkManagement.IpHelper, Win32.NetworkManagement.Ndis, Win32.NetworkManagement.WNet, Win32.Networking.WinSock, Win32.Security, Win32.Security.Authorization, Win32.Security.Credentials, Win32.Security.Cryptography, Win32.Security.WinTrust, Win32.Storage.FileSystem, Win32.Storage.Xps, Win32.Storage.Xps.Printing, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.System.Com.Urlmon, Win32.System.Console, Win32.System.DataExchange, Win32.System.Diagnostics.Debug, Win32.System.Diagnostics.ToolHelp, Win32.System.Environment, Win32.System.EventLog, Win32.System.IO, Win32.System.Kernel, Win32.System.LibraryLoader, Win32.System.Memory, Win32.System.Ole, Win32.System.Performance, Win32.System.Pipes, Win32.System.Power, Win32.System.ProcessStatus, Win32.System.Registry, Win32.System.RemoteDesktop, Win32.System.Services, Win32.System.SystemInformation, Win32.System.SystemServices, Win32.System.Threading, Win32.System.Time, Win32.System.Variant, Win32.System.WindowsProgramming, Win32.Types, Win32.UI.Accessibility, Win32.UI.Controls, Win32.UI.Controls.Dialogs, Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.Ime, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Input.Pointer, Win32.UI.Input.Touch, Win32.UI.Shell, Win32.UI.Shell.Common, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 
@@ -13450,10 +13450,10 @@ procedure DPA_EnumCallback(aHdpa: HDPA; pfnCB: PFNDAENUMCALLBACK; pData: Pointer
 procedure DPA_EnumCallback(aHdpa: HDPA; pfnCB: Pointer; pData: Pointer = nil); overload; stdcall; external 'comctl32.dll' name 'DPA_EnumCallback';
 function DPA_Sort(aHdpa: HDPA; pfnCompare: PFNDACOMPARE; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Sort';
 function DPA_Sort(aHdpa: HDPA; pfnCompare: Pointer; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Sort';
-function DPA_LoadStream(out phdpa: HDPA; aPfn: PFNDPASTREAM; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
-function DPA_LoadStream(phdpa: PHDPA; aPfn: Pointer; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
-function DPA_SaveStream(aHdpa: HDPA; aPfn: PFNDPASTREAM; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
-function DPA_SaveStream(aHdpa: HDPA; aPfn: Pointer; pstream: sharedtypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
+function DPA_LoadStream(out phdpa: HDPA; aPfn: PFNDPASTREAM; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
+function DPA_LoadStream(phdpa: PHDPA; aPfn: Pointer; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_LoadStream';
+function DPA_SaveStream(aHdpa: HDPA; aPfn: PFNDPASTREAM; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
+function DPA_SaveStream(aHdpa: HDPA; aPfn: Pointer; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer = nil): HRESULT; overload; stdcall; external 'comctl32.dll' name 'DPA_SaveStream';
 function DPA_Merge(hdpaDest: HDPA; hdpaSrc: HDPA; dwFlags: Cardinal; pfnCompare: PFNDACOMPARE; pfnMerge: PFNDPAMERGE; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Merge';
 function DPA_Merge(hdpaDest: HDPA; hdpaSrc: HDPA; dwFlags: Cardinal; pfnCompare: Pointer; pfnMerge: Pointer; aLParam: LPARAM): BOOL; overload; stdcall; external 'comctl32.dll' name 'DPA_Merge';
 function DPA_Search(aHdpa: HDPA; pFind: Pointer; iStart: Integer; pfnCompare: PFNDACOMPARE; aLParam: LPARAM; options: Cardinal): Integer; overload; stdcall; external 'comctl32.dll' name 'DPA_Search';
@@ -17581,10 +17581,10 @@ function ILIsEqual(constref pidl1: ITEMIDLIST; constref pidl2: ITEMIDLIST): BOOL
 function ILIsEqual(pidl1: PITEMIDLIST; pidl2: PITEMIDLIST): BOOL; overload; stdcall; external 'shell32.dll' name 'ILIsEqual';
 function ILIsParent(constref pidl1: ITEMIDLIST; constref pidl2: ITEMIDLIST; fImmediate: BOOL): BOOL; overload; stdcall; external 'shell32.dll' name 'ILIsParent';
 function ILIsParent(pidl1: PITEMIDLIST; pidl2: PITEMIDLIST; fImmediate: BOOL): BOOL; overload; stdcall; external 'shell32.dll' name 'ILIsParent';
-function ILSaveToStream(pstm: sharedtypes.IStream; constref pidl: ITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
-function ILSaveToStream(pstm: sharedtypes.IStream; pidl: PITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
-function ILLoadFromStreamEx(pstm: sharedtypes.IStream; pidl: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
-function ILLoadFromStreamEx(pstm: sharedtypes.IStream; out pidl: PITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
+function ILSaveToStream(pstm: System.Internal.SharedTypes.IStream; constref pidl: ITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
+function ILSaveToStream(pstm: System.Internal.SharedTypes.IStream; pidl: PITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
+function ILLoadFromStreamEx(pstm: System.Internal.SharedTypes.IStream; pidl: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
+function ILLoadFromStreamEx(pstm: System.Internal.SharedTypes.IStream; out pidl: PITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
 function SHILCreateFromPath(pszPath: PWSTR; ppidl: PPITEMIDLIST; rgfInOut: PCardinal = nil): HRESULT; overload; stdcall; external 'shell32.dll' name 'SHILCreateFromPath';
 function SHILCreateFromPath(pszPath: PWSTR; out ppidl: PITEMIDLIST; var rgfInOut: Cardinal): HRESULT; overload; stdcall; external 'shell32.dll' name 'SHILCreateFromPath';
 function SHILCreateFromPath(pszPath: PWSTR; out ppidl: PITEMIDLIST; rgfInOut: PCardinal = nil): HRESULT; overload; stdcall; external 'shell32.dll' name 'SHILCreateFromPath';
@@ -17718,24 +17718,24 @@ function SHRegGetValueFromHKCUHKLM(pwszKey: PWSTR; pwszValue: PWSTR; srrfFlags: 
 function AssocGetPerceivedType(pszExt: PWSTR; out ptype: PERCEIVED; out pflag: Cardinal; ppszType: PPWSTR = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocGetPerceivedType';
 function AssocGetPerceivedType(pszExt: PWSTR; out ptype: PERCEIVED; out pflag: Cardinal; var ppszType: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocGetPerceivedType';
 function AssocGetPerceivedType(pszExt: PWSTR; ptype: PPERCEIVED; pflag: PCardinal; ppszType: PPWSTR = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocGetPerceivedType';
-function SHCreateMemStream(pInit: PByte; cbInit: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
-function SHCreateMemStream(const pInit; cbInit: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
+function SHCreateMemStream(pInit: PByte; cbInit: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
+function SHCreateMemStream(const pInit; cbInit: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
 function IUnknown_GetWindow(punk: IUnknown; out phwnd: HWND): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IUnknown_GetWindow';
 function IUnknown_GetWindow(punk: IUnknown; phwnd: PHWND): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IUnknown_GetWindow';
-function IStream_Read(pstm: sharedtypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
-function IStream_Read(pstm: sharedtypes.IStream; var pv; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
-function IStream_Write(pstm: sharedtypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
-function IStream_Write(pstm: sharedtypes.IStream; const pv; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
-function IStream_Size(pstm: sharedtypes.IStream; out pui: UInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
-function IStream_Size(pstm: sharedtypes.IStream; pui: PUInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
+function IStream_Read(pstm: System.Internal.SharedTypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
+function IStream_Read(pstm: System.Internal.SharedTypes.IStream; var pv; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
+function IStream_Write(pstm: System.Internal.SharedTypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
+function IStream_Write(pstm: System.Internal.SharedTypes.IStream; const pv; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
+function IStream_Size(pstm: System.Internal.SharedTypes.IStream; out pui: UInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
+function IStream_Size(pstm: System.Internal.SharedTypes.IStream; pui: PUInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
 function ConnectToConnectionPoint(punk: IUnknown; constref riidEvent: TGUID; fConnect: BOOL; punkTarget: IUnknown; out pdwCookie: Cardinal; ppcpOut: PIConnectionPoint = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'ConnectToConnectionPoint';
 function ConnectToConnectionPoint(punk: IUnknown; constref riidEvent: TGUID; fConnect: BOOL; punkTarget: IUnknown; pdwCookie: PCardinal; ppcpOut: PIConnectionPoint = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'ConnectToConnectionPoint';
-function IStream_ReadPidl(pstm: sharedtypes.IStream; ppidlOut: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
-function IStream_ReadPidl(pstm: sharedtypes.IStream; out ppidlOut: PITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
-function IStream_WritePidl(pstm: sharedtypes.IStream; constref pidlWrite: ITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
-function IStream_WritePidl(pstm: sharedtypes.IStream; pidlWrite: PITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
-function IStream_ReadStr(pstm: sharedtypes.IStream; out ppsz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
-function IStream_ReadStr(pstm: sharedtypes.IStream; ppsz: PPWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
+function IStream_ReadPidl(pstm: System.Internal.SharedTypes.IStream; ppidlOut: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
+function IStream_ReadPidl(pstm: System.Internal.SharedTypes.IStream; out ppidlOut: PITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
+function IStream_WritePidl(pstm: System.Internal.SharedTypes.IStream; constref pidlWrite: ITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
+function IStream_WritePidl(pstm: System.Internal.SharedTypes.IStream; pidlWrite: PITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
+function IStream_ReadStr(pstm: System.Internal.SharedTypes.IStream; out ppsz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
+function IStream_ReadStr(pstm: System.Internal.SharedTypes.IStream; ppsz: PPWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
 function SHAllocShared(pvData: Pointer; dwSize: Cardinal; dwProcessId: Cardinal): HANDLE; overload; stdcall; external 'shlwapi.dll' name 'SHAllocShared';
 function SHAllocShared(const pvData; dwSize: Cardinal; dwProcessId: Cardinal): HANDLE; overload; stdcall; external 'shlwapi.dll' name 'SHAllocShared';
 function QISearch(that: Pointer; constref pqit: QITAB; constref riid: TGUID; out ppv): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'QISearch';
@@ -18921,8 +18921,8 @@ function CoGetInstanceFromFile(pServerInfo: PCOSERVERINFO; pClsid: PGUID; punkOu
 function CoGetInstanceFromFile(pServerInfo: PCOSERVERINFO; pClsid: PGUID; punkOuter: IUnknown; dwClsCtx: CLSCTX; grfMode: Cardinal; pwszName: PWSTR; dwCount: Cardinal; var pResults: MULTI_QI): HRESULT; overload; stdcall; external 'ole32.dll' name 'CoGetInstanceFromFile';
 function CoGetInstanceFromIStorage(pServerInfo: PCOSERVERINFO; pClsid: PGUID; punkOuter: IUnknown; dwClsCtx: CLSCTX; pstg: IStorage; dwCount: Cardinal; pResults: PMULTI_QI): HRESULT; overload; stdcall; external 'ole32.dll' name 'CoGetInstanceFromIStorage';
 function CoGetInstanceFromIStorage(pServerInfo: PCOSERVERINFO; pClsid: PGUID; punkOuter: IUnknown; dwClsCtx: CLSCTX; pstg: IStorage; dwCount: Cardinal; var pResults: MULTI_QI): HRESULT; overload; stdcall; external 'ole32.dll' name 'CoGetInstanceFromIStorage';
-function GetHGlobalFromStream(pstm: sharedtypes.IStream; out phglobal: HGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
-function GetHGlobalFromStream(pstm: sharedtypes.IStream; phglobal: PHGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
+function GetHGlobalFromStream(pstm: System.Internal.SharedTypes.IStream; out phglobal: HGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
+function GetHGlobalFromStream(pstm: System.Internal.SharedTypes.IStream; phglobal: PHGLOBAL): HRESULT; overload; stdcall; external 'ole32.dll' name 'GetHGlobalFromStream';
 function PropVariantCopy(out pvarDest: PROPVARIANT; constref pvarSrc: PROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropVariantCopy';
 function PropVariantCopy(pvarDest: PPROPVARIANT; pvarSrc: PPROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropVariantCopy';
 function PropVariantClear(var pvar: PROPVARIANT): HRESULT; overload; stdcall; external 'ole32.dll' name 'PropVariantClear';
@@ -21429,9 +21429,9 @@ function AssocQueryKeyW(flags: ASSOCF; key: ASSOCKEY; pszAssoc: PWSTR; pszExtra:
 function AssocQueryKeyW(flags: ASSOCF; key: ASSOCKEY; pszAssoc: PWSTR; pszExtra: PWSTR; phkeyOut: PHKEY): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocQueryKeyW';
 function AssocQueryKey(flags: ASSOCF; key: ASSOCKEY; pszAssoc: PWSTR; pszExtra: PWSTR; out phkeyOut: HKEY): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocQueryKeyW';
 function AssocQueryKey(flags: ASSOCF; key: ASSOCKEY; pszAssoc: PWSTR; pszExtra: PWSTR; phkeyOut: PHKEY): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocQueryKeyW';
-function SHOpenRegStream(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStreamW';
-function SHOpenRegStream2(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStream2W';
-function SHCreateStreamOnFile(pszFile: PWSTR; grfMode: Cardinal; out ppstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
+function SHOpenRegStream(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStreamW';
+function SHOpenRegStream2(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStream2W';
+function SHCreateStreamOnFile(pszFile: PWSTR; grfMode: Cardinal; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
 function GetAcceptLanguagesW(pszLanguages: PWSTR; pcchLanguages: PCardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'GetAcceptLanguagesW';
 function GetAcceptLanguagesW(pszLanguages: PWSTR; var pcchLanguages: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'GetAcceptLanguagesW';
 function GetAcceptLanguages(pszLanguages: PWSTR; pcchLanguages: PCardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'GetAcceptLanguagesW';

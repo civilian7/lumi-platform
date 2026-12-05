@@ -9,7 +9,7 @@ unit Win32.Networking.WinSock;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.System.IO, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.System.IO, Win32.Types;
 
 {$PACKRECORDS C}
 

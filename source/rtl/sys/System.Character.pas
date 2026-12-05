@@ -28,7 +28,7 @@ interface
 {$modeswitch typehelpers}
 
 uses
-  unicodedata;
+  System.Internal.UnicodeData;
 
 type
   // Unicode General Category

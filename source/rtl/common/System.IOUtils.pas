@@ -29,7 +29,7 @@ unit System.IOUtils;
 interface
 
 uses
-  Classes, SysUtils, Types, streamex;
+  Classes, SysUtils, Types, System.Internal.StreamEx;
 
 type
 
@@ -305,7 +305,7 @@ type
 implementation
 
 uses
-    Winapi.Windows, WinDirs, { the platform's (Win32.*), not FPC's windows }
+    Winapi.Windows, System.Internal.WinDirs, { the platform's (Win32.*), not FPC's windows }
    DateUtils
   ;
 

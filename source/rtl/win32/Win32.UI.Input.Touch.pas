@@ -9,7 +9,7 @@ unit Win32.UI.Input.Touch;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 

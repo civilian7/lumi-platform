@@ -3,7 +3,7 @@ unit LumiUses;
 { Uses clauses, for lumi (build --fix, suggestions) and lumilsp (quick
   fixes): which unit declares a name, and the text edit that adds a unit to a
   uses clause or removes it. No compiler involved: a small Pascal tokenizer
-  that knows comments, strings and directives.
+  that knows comments, System.Internal.Strings and directives.
 
   The index is "name<TAB>unit" lines: everything a unit's interface declares
   at its top level - types, constants, variables, routines, enum values. }

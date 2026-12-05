@@ -9,7 +9,7 @@ unit Win32.Core.Shell;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Graphics.GdiPlus, Win32.NetworkManagement.Ndis, Win32.NetworkManagement.WNet, Win32.Security, Win32.Security.Cryptography, Win32.System.IO, Win32.System.Memory, Win32.System.Power, Win32.System.Registry, Win32.System.Search.Common, Win32.System.Time, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Graphics.GdiPlus, Win32.NetworkManagement.Ndis, Win32.NetworkManagement.WNet, Win32.Security, Win32.Security.Cryptography, Win32.System.IO, Win32.System.Memory, Win32.System.Power, Win32.System.Registry, Win32.System.Search.Common, Win32.System.Time, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -13931,7 +13931,7 @@ type
   PFNDAENUMCALLBACKCONST = function(p: Pointer; pData: Pointer): Integer; stdcall;
   PFNDPAMERGE = function(uMsg: DPAMM_MESSAGE; pvDest: Pointer; pvSrc: Pointer; aLParam: LPARAM): Pointer; stdcall;
   PFNDPAMERGECONST = function(uMsg: DPAMM_MESSAGE; pvDest: Pointer; pvSrc: Pointer; aLParam: LPARAM): Pointer; stdcall;
-  PFNDPASTREAM = function(pinfo: PDPASTREAMINFO; pstream: sharedtypes.IStream; pvInstData: Pointer): HRESULT; stdcall;
+  PFNDPASTREAM = function(pinfo: PDPASTREAMINFO; pstream: System.Internal.SharedTypes.IStream; pvInstData: Pointer): HRESULT; stdcall;
   PFNLVCOMPARE = function(param0: LPARAM; param1: LPARAM; param2: LPARAM): Integer; stdcall;
   PFNPROPSHEETCALLBACK = function(param0: HWND; param1: Cardinal; param2: LPARAM): Integer; stdcall;
   PFNTVCOMPARE = function(lParam1: LPARAM; lParam2: LPARAM; lParamSort: LPARAM): Integer; stdcall;
@@ -17205,7 +17205,7 @@ type
       24: (pwszVal: PWSTR;);
       25: (punkVal: Pointer;  { IUnknown });
       26: (pdispVal: Pointer;  { IDispatch });
-      27: (pStream: Pointer;  { sharedtypes.IStream });
+      27: (pStream: Pointer;  { System.Internal.SharedTypes.IStream });
       28: (pStorage: Pointer;  { IStorage });
       29: (pVersionedStream: PVERSIONEDSTREAM;);
       30: (parray: PSAFEARRAY;);
@@ -17449,7 +17449,7 @@ type
   end;
   VERSIONEDSTREAM = record
     guidVersion: TGUID;
-    pStream: sharedtypes.IStream;
+    pStream: System.Internal.SharedTypes.IStream;
   end;
   TYPEDESC_Anonymous_e__Union = record
     case Integer of
@@ -18243,7 +18243,7 @@ type
       2: (hEnhMetaFile: HENHMETAFILE;);
       3: (hGlobal: HGLOBAL;);
       4: (lpszFileName: PWSTR;);
-      5: (pstm: Pointer;  { sharedtypes.IStream });
+      5: (pstm: Pointer;  { System.Internal.SharedTypes.IStream });
       6: (pstg: Pointer;  { IStorage });
   end;
   STGMEDIUM = record
@@ -20938,8 +20938,8 @@ type
   IPersistStream = interface(IPersist)
     ['{00000109-0000-0000-C000-000000000046}']
     function IsDirty: HRESULT; stdcall; overload;
-    function Load(pStm: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function Save(pStm: sharedtypes.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
+    function Load(pStm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function Save(pStm: System.Internal.SharedTypes.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
     function GetSizeMax(out pcbSize: UInt64): HRESULT; stdcall; overload;
   end;
   ICondition = interface(IPersistStream)
@@ -20981,7 +20981,7 @@ type
   end;
   IInitializeWithStream = interface(IUnknown)
     ['{B824B49D-22AC-4161-AC8A-9916E8FA3F7F}']
-    function Initialize(pstream: sharedtypes.IStream; grfMode: Cardinal): HRESULT; stdcall; overload;
+    function Initialize(pstream: System.Internal.SharedTypes.IStream; grfMode: Cardinal): HRESULT; stdcall; overload;
   end;
   INamedPropertyStore = interface(IUnknown)
     ['{71604B0F-97B0-4764-8577-2F13E98A1422}']
@@ -21671,7 +21671,7 @@ type
     function SetReferrer(pidl: PITEMIDLIST): HRESULT; stdcall; overload;
     function GetBrowserIndex: Cardinal; stdcall; overload;
     function GetBrowserByIndex(dwID: Cardinal; out ppunk: IUnknown): HRESULT; stdcall; overload;
-    function GetHistoryObject(out ppole: IOleObject; out pstm: sharedtypes.IStream; out ppbc: IBindCtx): HRESULT; stdcall; overload;
+    function GetHistoryObject(out ppole: IOleObject; out pstm: System.Internal.SharedTypes.IStream; out ppbc: IBindCtx): HRESULT; stdcall; overload;
     function SetHistoryObject(pole: IOleObject; fIsLocalAnchor: BOOL): HRESULT; stdcall; overload;
     function CacheOLEServer(pole: IOleObject): HRESULT; stdcall; overload;
     function GetSetCodePage(constref pvarIn: VARIANT_; out pvarOut: VARIANT_): HRESULT; stdcall; overload;
@@ -21728,13 +21728,13 @@ type
     function _ResizeNextBorder(itb: Cardinal): HRESULT; stdcall; overload;
     function _ResizeView: HRESULT; stdcall; overload;
     function _GetEffectiveClientArea(out lprectBorder: TRect; hmon: HMONITOR): HRESULT; stdcall; overload;
-    function v_GetViewStream(pidl: PITEMIDLIST; grfMode: Cardinal; pwszName: PWSTR): sharedtypes.IStream; stdcall; overload;
+    function v_GetViewStream(pidl: PITEMIDLIST; grfMode: Cardinal; pwszName: PWSTR): System.Internal.SharedTypes.IStream; stdcall; overload;
     function ForwardViewMsg(uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): LRESULT; stdcall; overload;
     function SetAcceleratorMenu(hacc: HACCEL): HRESULT; stdcall; overload;
     function _GetToolbarCount: Integer; stdcall; overload;
     function _GetToolbarItem(itb: Integer): PTOOLBARITEM; stdcall; overload;
-    function _SaveToolbars(pstm: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function _LoadToolbars(pstm: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function _SaveToolbars(pstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function _LoadToolbars(pstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function _CloseAndReleaseToolbars(fClose: BOOL): HRESULT; stdcall; overload;
     function v_MayGetNextToolbarFocus(constref lpMsg: MSG; itbNext: Cardinal; citb: Integer; pptbi: PPTOOLBARITEM; out phwnd: HWND): HRESULT; stdcall; overload;
     function _ResizeNextBorderHelper(itb: Cardinal; bUseHmonitor: BOOL): HRESULT; stdcall; overload;
@@ -22084,7 +22084,7 @@ type
   end;
   IDestinationStreamFactory = interface(IUnknown)
     ['{8A87781B-39A7-4A1F-AAB3-A39B9C34A7D9}']
-    function GetDestinationStream(out ppstm: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function GetDestinationStream(out ppstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IDisplayItem = interface(IRelatedItem)
     ['{C6FD5997-9F6B-4888-8703-94E80E8CDE3F}']
@@ -22715,7 +22715,7 @@ type
   end;
   IImageRecompress = interface(IUnknown)
     ['{505F1513-6B3E-4892-A272-59F8889A4D3E}']
-    function RecompressImage(psi: IShellItem; cx: Integer; aCy: Integer; iQuality: Integer; pstg: IStorage; out ppstrmOut: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function RecompressImage(psi: IShellItem; cx: Integer; aCy: Integer; iQuality: Integer; pstg: IStorage; out ppstrmOut: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IInitializeCommand = interface(IUnknown)
     ['{85075ACF-231F-40EA-9610-D26B7B58F638}']
@@ -23325,7 +23325,7 @@ type
     function EnableModelessSB(fEnable: BOOL): HRESULT; stdcall; overload;
     function TranslateAcceleratorSB(constref pmsg: MSG; wID: Word): HRESULT; stdcall; overload;
     function BrowseObject(pidl: PITEMIDLIST; wFlags: Cardinal): HRESULT; stdcall; overload;
-    function GetViewStateStream(grfMode: Cardinal; out ppStrm: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function GetViewStateStream(grfMode: Cardinal; out ppStrm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function GetControlWindow(id: Cardinal; out phwnd: HWND): HRESULT; stdcall; overload;
     function SendControlMsg(id: Cardinal; uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; pret: PLRESULT = nil): HRESULT; stdcall; overload;
     function QueryActiveShellView(out ppshv: IShellView): HRESULT; stdcall; overload;
@@ -23576,7 +23576,7 @@ type
     ['{9BE8ED5C-EDAB-4D75-90F3-BD5BDBB21C82}']
     function CreateIShellImageData(out ppshimg: IShellImageData): HRESULT; stdcall; overload;
     function CreateImageFromFile(pszPath: PWSTR; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
-    function CreateImageFromStream(pStream: sharedtypes.IStream; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
+    function CreateImageFromStream(pStream: System.Internal.SharedTypes.IStream; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
     function GetDataFormatFromPath(pszPath: PWSTR; out pDataFormat: TGUID): HRESULT; stdcall; overload;
   end;
   IShellItem = interface(IUnknown)
@@ -23988,7 +23988,7 @@ type
     function RetrieveProperties(propertiesToRetrieve: PPROPERTYKEY; propertiesToRetrieveCount: Cardinal; out retrievedProperties: IPropertyStore): HRESULT; stdcall; overload;
     function SaveProperties(propertiesToSave: IPropertyStore): HRESULT; stdcall; overload;
   end;
-  IStreamAsync = interface(sharedtypes.IStream)
+  IStreamAsync = interface(System.Internal.SharedTypes.IStream)
     ['{FE0B6665-E0CA-49B9-A178-2B5CB48D92A5}']
     function ReadAsync(pv: Pointer; cb: Cardinal; pcbRead: PCardinal; constref lpOverlapped: OVERLAPPED): HRESULT; stdcall; overload;
     function WriteAsync(lpBuffer: Pointer; cb: Cardinal; pcbWritten: PCardinal; constref lpOverlapped: OVERLAPPED): HRESULT; stdcall; overload;
@@ -24281,8 +24281,8 @@ type
   end;
   IThumbnailStreamCache = interface(IUnknown)
     ['{90E11430-9569-41D8-AE75-6D4D2AE7CCA0}']
-    function GetThumbnailStream(aPath: PWSTR; cacheId: UInt64; options: ThumbnailStreamCacheOptions; requestedThumbnailSize: Cardinal; out thumbnailSize: TSize; out thumbnailStream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetThumbnailStream(aPath: PWSTR; cacheId: UInt64; thumbnailSize: TSize; thumbnailStream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function GetThumbnailStream(aPath: PWSTR; cacheId: UInt64; options: ThumbnailStreamCacheOptions; requestedThumbnailSize: Cardinal; out thumbnailSize: TSize; out thumbnailStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetThumbnailStream(aPath: PWSTR; cacheId: UInt64; thumbnailSize: TSize; thumbnailStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   ITrackShellMenu = interface(IShellMenu)
     ['{8278F932-2A3E-11D2-838F-00C04FD918D0}']
@@ -24291,7 +24291,7 @@ type
   end;
   ITranscodeImage = interface(IUnknown)
     ['{BAE86DDD-DC11-421C-B7AB-CC55D1D65C44}']
-    function TranscodeImage(pShellItem: IShellItem; uiMaxWidth: Cardinal; uiMaxHeight: Cardinal; flags: Cardinal; pvImage: sharedtypes.IStream; out puiWidth: Cardinal; out puiHeight: Cardinal): HRESULT; stdcall; overload;
+    function TranscodeImage(pShellItem: IShellItem; uiMaxWidth: Cardinal; uiMaxHeight: Cardinal; flags: Cardinal; pvImage: System.Internal.SharedTypes.IStream; out puiWidth: Cardinal; out puiHeight: Cardinal): HRESULT; stdcall; overload;
   end;
   ITransferAdviseSink = interface(IUnknown)
     ['{D594D0D8-8DA7-457B-B3B4-CE5DBAAC0B88}']
@@ -24351,7 +24351,7 @@ type
   ITravelLogClient = interface(IUnknown)
     ['{241C033E-E659-43DA-AA4D-4086DBC4758D}']
     function FindWindowByIndex(dwID: Cardinal; out ppunk: IUnknown): HRESULT; stdcall; overload;
-    function GetWindowData(pStream: sharedtypes.IStream; out pWinData: WINDOWDATA): HRESULT; stdcall; overload;
+    function GetWindowData(pStream: System.Internal.SharedTypes.IStream; out pWinData: WINDOWDATA): HRESULT; stdcall; overload;
     function LoadHistoryPosition(pszUrlLocation: PWSTR; dwPosition: Cardinal): HRESULT; stdcall; overload;
   end;
   ITravelLogEntry = interface(IUnknown)
@@ -24643,8 +24643,8 @@ type
   end;
   IStorage = interface(IUnknown)
     ['{0000000B-0000-0000-C000-000000000046}']
-    function CreateStream(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstm: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function OpenStream(pwcsName: PWSTR; reserved1: Pointer; grfMode: STGM; reserved2: Cardinal; out ppstm: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function CreateStream(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function OpenStream(pwcsName: PWSTR; reserved1: Pointer; grfMode: STGM; reserved2: Cardinal; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function CreateStorage(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstg: IStorage): HRESULT; stdcall; overload;
     function OpenStorage(pwcsName: PWSTR; pstgPriority: IStorage; grfMode: STGM; snbExclude: PPWord; reserved: Cardinal; out ppstg: IStorage): HRESULT; stdcall; overload;
     function CopyTo(ciidExclude: Cardinal; rgiidExclude: PGUID; snbExclude: PPWord; pstgDest: IStorage): HRESULT; stdcall; overload;
@@ -24956,7 +24956,7 @@ type
   end;
   IOleDocument = interface(IUnknown)
     ['{B722BCC5-4E68-101B-A2BC-00AA00404770}']
-    function CreateView(pIPSite: IOleInPlaceSite; pstm: sharedtypes.IStream; dwReserved: Cardinal; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
+    function CreateView(pIPSite: IOleInPlaceSite; pstm: System.Internal.SharedTypes.IStream; dwReserved: Cardinal; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
     function GetDocMiscStatus(out pdwStatus: Cardinal): HRESULT; stdcall; overload;
     function EnumViews(out ppEnum: IEnumOleDocumentViews; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
   end;
@@ -24976,8 +24976,8 @@ type
     function UIActivate(fUIActivate: BOOL): HRESULT; stdcall; overload;
     function Open: HRESULT; stdcall; overload;
     function CloseView(dwReserved: Cardinal): HRESULT; stdcall; overload;
-    function SaveViewState(pstm: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function ApplyViewState(pstm: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function SaveViewState(pstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function ApplyViewState(pstm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function Clone(pIPSiteNew: IOleInPlaceSite; out ppViewNew: IOleDocumentView): HRESULT; stdcall; overload;
   end;
   IOleInPlaceActiveObject = interface(IOleWindow)
@@ -25198,7 +25198,7 @@ type
     function get_KeepOriginalFormat(out pKeep: BOOL): HRESULT; stdcall; overload;
     function put_KeepOriginalFormat(keep: BOOL): HRESULT; stdcall; overload;
     function PictureChanged: HRESULT; stdcall; overload;
-    function SaveAsFile(pStream: sharedtypes.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
+    function SaveAsFile(pStream: System.Internal.SharedTypes.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
     function get_Attributes(out pDwAttr: Cardinal): HRESULT; stdcall; overload;
   end;
   IPicture2 = interface(IUnknown)
@@ -25215,7 +25215,7 @@ type
     function get_KeepOriginalFormat(out pKeep: BOOL): HRESULT; stdcall; overload;
     function put_KeepOriginalFormat(keep: BOOL): HRESULT; stdcall; overload;
     function PictureChanged: HRESULT; stdcall; overload;
-    function SaveAsFile(pStream: sharedtypes.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
+    function SaveAsFile(pStream: System.Internal.SharedTypes.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
     function get_Attributes(out pDwAttr: Cardinal): HRESULT; stdcall; overload;
   end;
   IPictureDisp = interface(IDispatch)
@@ -25812,8 +25812,8 @@ type
   IPersistStreamInit = interface(IPersist)
     ['{7FD52380-4E07-101B-AE2D-08002B2EC713}']
     function IsDirty: HRESULT; stdcall; overload;
-    function Load(pStm: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function Save(pStm: sharedtypes.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
+    function Load(pStm: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function Save(pStm: System.Internal.SharedTypes.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
     function GetSizeMax(out pCbSize: UInt64): HRESULT; stdcall; overload;
     function InitNew: HRESULT; stdcall; overload;
   end;

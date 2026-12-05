@@ -9,7 +9,7 @@ unit Win32.Graphics.Imaging;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.Types, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.Types, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 
@@ -305,8 +305,8 @@ type
   end;
   IWICBitmapDecoder = interface(IUnknown)
     ['{9EDDE9E7-8DEE-47EA-99DF-E6FAF2ED44BF}']
-    function QueryCapability(pIStream: sharedtypes.IStream; out pdwCapability: Cardinal): HRESULT; stdcall; overload;
-    function Initialize(pIStream: sharedtypes.IStream; cacheOptions: WICDecodeOptions): HRESULT; stdcall; overload;
+    function QueryCapability(pIStream: System.Internal.SharedTypes.IStream; out pdwCapability: Cardinal): HRESULT; stdcall; overload;
+    function Initialize(pIStream: System.Internal.SharedTypes.IStream; cacheOptions: WICDecodeOptions): HRESULT; stdcall; overload;
     function GetContainerFormat(out pguidContainerFormat: TGUID): HRESULT; stdcall; overload;
     function GetDecoderInfo(out ppIDecoderInfo: IWICBitmapDecoderInfo): HRESULT; stdcall; overload;
     function CopyPalette(pIPalette: IWICPalette): HRESULT; stdcall; overload;
@@ -320,12 +320,12 @@ type
   IWICBitmapDecoderInfo = interface(IWICBitmapCodecInfo)
     ['{D8CD007F-D08F-4191-9BFC-236EA7F0E4B5}']
     function GetPatterns(cbSizePatterns: Cardinal; pPatterns: PWICBitmapPattern; pcPatterns: PCardinal; out pcbPatternsActual: Cardinal): HRESULT; stdcall; overload;
-    function MatchesPattern(pIStream: sharedtypes.IStream; out pfMatches: BOOL): HRESULT; stdcall; overload;
+    function MatchesPattern(pIStream: System.Internal.SharedTypes.IStream; out pfMatches: BOOL): HRESULT; stdcall; overload;
     function CreateInstance(out ppIBitmapDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
   end;
   IWICBitmapEncoder = interface(IUnknown)
     ['{00000103-A8F2-4877-BA0A-FD2B6645FB94}']
-    function Initialize(pIStream: sharedtypes.IStream; cacheOption: WICBitmapEncoderCacheOption): HRESULT; stdcall; overload;
+    function Initialize(pIStream: System.Internal.SharedTypes.IStream; cacheOption: WICBitmapEncoderCacheOption): HRESULT; stdcall; overload;
     function GetContainerFormat(out pguidContainerFormat: TGUID): HRESULT; stdcall; overload;
     function GetEncoderInfo(out ppIEncoderInfo: IWICBitmapEncoderInfo): HRESULT; stdcall; overload;
     function SetColorContexts(cCount: Cardinal; ppIColorContext: PIWICColorContext): HRESULT; stdcall; overload;
@@ -417,7 +417,7 @@ type
   IWICImagingFactory = interface(IUnknown)
     ['{EC5EC8A9-C395-4314-9C77-54D7A935FF70}']
     function CreateDecoderFromFilename(wzFilename: PWSTR; pguidVendor: PGUID; dwDesiredAccess: GENERIC_ACCESS_RIGHTS; metadataOptions: WICDecodeOptions; out ppIDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
-    function CreateDecoderFromStream(pIStream: sharedtypes.IStream; constref pguidVendor: TGUID; metadataOptions: WICDecodeOptions; out ppIDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
+    function CreateDecoderFromStream(pIStream: System.Internal.SharedTypes.IStream; constref pguidVendor: TGUID; metadataOptions: WICDecodeOptions; out ppIDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
     function CreateDecoderFromFileHandle(hFile: NativeUInt; constref pguidVendor: TGUID; metadataOptions: WICDecodeOptions; out ppIDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
     function CreateComponentInfo(constref clsidComponent: TGUID; out ppIInfo: IWICComponentInfo): HRESULT; stdcall; overload;
     function CreateDecoder(constref guidContainerFormat: TGUID; constref pguidVendor: TGUID; out ppIDecoder: IWICBitmapDecoder): HRESULT; stdcall; overload;
@@ -444,8 +444,8 @@ type
   end;
   IWICComponentFactory = interface(IWICImagingFactory)
     ['{412D0C3A-9650-44FA-AF5B-DD2A06C8E8FB}']
-    function CreateMetadataReader(constref guidMetadataFormat: TGUID; constref pguidVendor: TGUID; dwOptions: Cardinal; pIStream: sharedtypes.IStream; out ppIReader: IWICMetadataReader): HRESULT; stdcall; overload;
-    function CreateMetadataReaderFromContainer(constref guidContainerFormat: TGUID; constref pguidVendor: TGUID; dwOptions: Cardinal; pIStream: sharedtypes.IStream; out ppIReader: IWICMetadataReader): HRESULT; stdcall; overload;
+    function CreateMetadataReader(constref guidMetadataFormat: TGUID; constref pguidVendor: TGUID; dwOptions: Cardinal; pIStream: System.Internal.SharedTypes.IStream; out ppIReader: IWICMetadataReader): HRESULT; stdcall; overload;
+    function CreateMetadataReaderFromContainer(constref guidContainerFormat: TGUID; constref pguidVendor: TGUID; dwOptions: Cardinal; pIStream: System.Internal.SharedTypes.IStream; out ppIReader: IWICMetadataReader): HRESULT; stdcall; overload;
     function CreateMetadataWriter(constref guidMetadataFormat: TGUID; constref pguidVendor: TGUID; dwMetadataOptions: Cardinal; out ppIWriter: IWICMetadataWriter): HRESULT; stdcall; overload;
     function CreateMetadataWriterFromReader(pIReader: IWICMetadataReader; constref pguidVendor: TGUID; out ppIWriter: IWICMetadataWriter): HRESULT; stdcall; overload;
     function CreateQueryReaderFromBlockReader(pIBlockReader: IWICMetadataBlockReader; out ppIQueryReader: IWICMetadataQueryReader): HRESULT; stdcall; overload;
@@ -620,7 +620,7 @@ type
   IWICMetadataReaderInfo = interface(IWICMetadataHandlerInfo)
     ['{EEBF1F5B-07C1-4447-A3AB-22ACAF78A804}']
     function GetPatterns(constref guidContainerFormat: TGUID; cbSize: Cardinal; pPattern: PWICMetadataPattern = nil; pcCount: PCardinal = nil; pcbActual: PCardinal = nil): HRESULT; stdcall; overload;
-    function MatchesPattern(constref guidContainerFormat: TGUID; pIStream: sharedtypes.IStream; out pfMatches: BOOL): HRESULT; stdcall; overload;
+    function MatchesPattern(constref guidContainerFormat: TGUID; pIStream: System.Internal.SharedTypes.IStream; out pfMatches: BOOL): HRESULT; stdcall; overload;
     function CreateInstance(out ppIReader: IWICMetadataReader): HRESULT; stdcall; overload;
   end;
   IWICMetadataWriter = interface(IWICMetadataReader)
@@ -650,8 +650,8 @@ type
   end;
   IWICPersistStream = interface(IPersistStream)
     ['{00675040-6908-45F8-86A3-49C7DFD6D9AD}']
-    function LoadEx(pIStream: sharedtypes.IStream; constref pguidPreferredVendor: TGUID; dwPersistOptions: Cardinal): HRESULT; stdcall; overload;
-    function SaveEx(pIStream: sharedtypes.IStream; dwPersistOptions: Cardinal; fClearDirty: BOOL): HRESULT; stdcall; overload;
+    function LoadEx(pIStream: System.Internal.SharedTypes.IStream; constref pguidPreferredVendor: TGUID; dwPersistOptions: Cardinal): HRESULT; stdcall; overload;
+    function SaveEx(pIStream: System.Internal.SharedTypes.IStream; dwPersistOptions: Cardinal; fClearDirty: BOOL): HRESULT; stdcall; overload;
   end;
   IWICPixelFormatInfo = interface(IWICComponentInfo)
     ['{E8EDA601-3D48-431A-AB44-69059BE88BBE}']
@@ -691,16 +691,16 @@ type
     function GetCurrentLevel(out pnLevel: Cardinal): HRESULT; stdcall; overload;
     function SetCurrentLevel(nLevel: Cardinal): HRESULT; stdcall; overload;
   end;
-  IWICStream = interface(sharedtypes.IStream)
+  IWICStream = interface(System.Internal.SharedTypes.IStream)
     ['{135FF860-22B7-4DDF-B0F6-218F4F299A43}']
-    function InitializeFromIStream(pIStream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function InitializeFromIStream(pIStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function InitializeFromFilename(wzFileName: PWSTR; dwDesiredAccess: Cardinal): HRESULT; stdcall; overload;
     function InitializeFromMemory(pbBuffer: PByte; cbBufferSize: Cardinal): HRESULT; stdcall; overload;
-    function InitializeFromIStreamRegion(pIStream: sharedtypes.IStream; ulOffset: UInt64; ulMaxSize: UInt64): HRESULT; stdcall; overload;
+    function InitializeFromIStreamRegion(pIStream: System.Internal.SharedTypes.IStream; ulOffset: UInt64; ulMaxSize: UInt64): HRESULT; stdcall; overload;
   end;
   IWICStreamProvider = interface(IUnknown)
     ['{449494BC-B468-4927-96D7-BA90D31AB505}']
-    function GetStream(out ppIStream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function GetStream(out ppIStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function GetPersistOptions(out pdwPersistOptions: Cardinal): HRESULT; stdcall; overload;
     function GetPreferredVendorGUID(out pguidPreferredVendor: TGUID): HRESULT; stdcall; overload;
     function RefreshStream: HRESULT; stdcall; overload;
@@ -1290,8 +1290,8 @@ function WICCreateBitmapFromSectionEx(width: Cardinal; height: Cardinal; constre
 function WICMapGuidToShortName(constref guid: TGUID; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapGuidToShortName';
 function WICMapShortNameToGuid(wzName: PWSTR; out pguid: TGUID): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapShortNameToGuid';
 function WICMapSchemaToName(constref guidMetadataFormat: TGUID; pwzSchema: PWSTR; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapSchemaToName';
-function WICMatchMetadataContent(constref guidContainerFormat: TGUID; pguidVendor: PGUID; pIStream: sharedtypes.IStream; out pguidMetadataFormat: TGUID): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMatchMetadataContent';
-function WICSerializeMetadataContent(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; dwPersistOptions: Cardinal; pIStream: sharedtypes.IStream): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICSerializeMetadataContent';
+function WICMatchMetadataContent(constref guidContainerFormat: TGUID; pguidVendor: PGUID; pIStream: System.Internal.SharedTypes.IStream; out pguidMetadataFormat: TGUID): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMatchMetadataContent';
+function WICSerializeMetadataContent(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; dwPersistOptions: Cardinal; pIStream: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICSerializeMetadataContent';
 function WICGetMetadataContentSize(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; out pcbSize: UInt64): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICGetMetadataContentSize';
 
 implementation

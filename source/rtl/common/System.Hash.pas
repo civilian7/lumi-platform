@@ -21,7 +21,7 @@ unit System.Hash;
 interface
 
 uses
-  Classes, SysUtils, md5, sha1, fnvhash, fpsha256, fpsha512;
+  Classes, SysUtils, System.Internal.MD5, System.Internal.SHA1, System.Internal.FNVHash, System.Internal.SHA256, System.Internal.SHA512;
 
 const
   HashReadBufferSize = 4096; // Use 4k buffer.
@@ -207,7 +207,7 @@ const
 implementation
 
 Uses
-  Types, SysConst, Generics.Hashes;
+  Types, SysConst, System.Internal.Generics.Hashes;
 
 Resourcestring
   SErrDigestSizeMustBe4 = 'Digest size must be 4, got %d instead.';

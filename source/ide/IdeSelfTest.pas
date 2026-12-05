@@ -3691,8 +3691,8 @@ begin
       end;
       { a package's frame in the leak report: its source in the platform's source folder }
       var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
-        '..\..\source\rtl\common\lists.inc');
-      Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('lists.inc'), PackageSource);
+        '..\..\source\rtl\common\System.Classes.pas');
+      Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('System.Classes.pas'), PackageSource);
       { the TStrings Visualizer: lumidbg's members of a string list - its strings (quotes doubled inside), not its
         fields; which values it is offered for }
       var VisualStrings := VisualizedStrings('{"items":[{"name":"[0]","type":"string","value":"''alpha''"},' +

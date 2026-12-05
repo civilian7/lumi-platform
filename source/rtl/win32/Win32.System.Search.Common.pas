@@ -9,7 +9,7 @@ unit Win32.System.Search.Common;
 interface
 
 uses
-  sharedtypes, Win32.Types;
+  System.Internal.SharedTypes, Win32.Types;
 
 {$PACKRECORDS C}
 

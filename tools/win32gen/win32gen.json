@@ -91,7 +91,7 @@
   "delphiSkip": [ "TRect", "PRect", "TPoint", "PPoint", "TSize", "PSize", "TFileTime", "PFileTime", "TSystemTime",
     "PSystemTime", "TGUID", "PGUID", "TRTLCriticalSection", "PRTLCriticalSection", "TMethod", "TObject" ],
   // and none that the RTL or the platform declares (scanned each run): Types.TPointF, Vcl.Graphics.TBitmap, ...
-  "delphiSkipScan": [ "source/rtl/sys", "source/rtl/common", "source/rtl/win/sharedtypes.pas", "source/rtl/data",
+  "delphiSkipScan": [ "source/rtl/sys", "source/rtl/common", "source/rtl/win/System.Internal.SharedTypes.pas", "source/rtl/data",
     "source/vclcompat", "source/ui", "source/sc", "source/net", "source/dbrtl",
     "source/design", "source/idectrls" ],
   "delphiKeep": [ "PSecurityAttributes", "TSecurityAttributes" ],

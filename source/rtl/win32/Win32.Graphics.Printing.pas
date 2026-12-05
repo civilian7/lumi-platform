@@ -9,7 +9,7 @@ unit Win32.Graphics.Printing;
 interface
 
 uses
-  sharedtypes, Win32.Data.Xml.MsXml, Win32.Devices.Communication, Win32.Devices.Display, Win32.Foundation, Win32.Graphics.Dxgi, Win32.Graphics.Gdi, Win32.Graphics.Imaging, Win32.Security, Win32.Storage.Xps, Win32.System.Com, Win32.System.Ole, Win32.System.Power, Win32.System.Registry, Win32.System.Variant, Win32.Types, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Data.Xml.MsXml, Win32.Devices.Communication, Win32.Devices.Display, Win32.Foundation, Win32.Graphics.Dxgi, Win32.Graphics.Gdi, Win32.Graphics.Imaging, Win32.Security, Win32.Storage.Xps, Win32.System.Com, Win32.System.Ole, Win32.System.Power, Win32.System.Registry, Win32.System.Variant, Win32.Types, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 
@@ -2141,7 +2141,7 @@ type
     function BindDevice(pszDeviceName: PWSTR; dwAccess: Cardinal): HRESULT; stdcall; overload;
     function UnbindDevice: HRESULT; stdcall; overload;
     function SendRecvXMLString(bstrRequest: BSTR; out pbstrResponse: BSTR): HRESULT; stdcall; overload;
-    function SendRecvXMLStream(pSRequest: sharedtypes.IStream; out ppSResponse: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function SendRecvXMLStream(pSRequest: System.Internal.SharedTypes.IStream; out ppSResponse: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IFixedDocument = interface(IUnknown)
     ['{F222CA9F-9968-4DB9-81BD-ABAEBF15F93F}']
@@ -2279,8 +2279,8 @@ type
   end;
   IPrintCoreHelperUni = interface(IPrintCoreHelper)
     ['{7E8E51D6-E5EE-4426-817B-958B9444EB79}']
-    function CreateGDLSnapshot(var pDevmode: DEVMODEA; cbSize: Cardinal; dwFlags: Cardinal; out ppSnapshotStream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function CreateDefaultGDLSnapshot(dwFlags: Cardinal; out ppSnapshotStream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function CreateGDLSnapshot(var pDevmode: DEVMODEA; cbSize: Cardinal; dwFlags: Cardinal; out ppSnapshotStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function CreateDefaultGDLSnapshot(dwFlags: Cardinal; out ppSnapshotStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IPrintCoreHelperUni2 = interface(IPrintCoreHelperUni)
     ['{6C8AFDFC-EAD0-4D2D-8071-9BF0175A6C3A}']
@@ -2571,8 +2571,8 @@ type
     function SetString(bstrName: BSTR; bstrValue: BSTR): HRESULT; stdcall; overload;
     function GetBytes(bstrName: BSTR; out pcbValue: Cardinal; ppValue: PPByte): HRESULT; stdcall; overload;
     function SetBytes(bstrName: BSTR; cbValue: Cardinal; pValue: PByte): HRESULT; stdcall; overload;
-    function GetReadStream(bstrName: BSTR; out ppValue: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function GetWriteStream(bstrName: BSTR; out ppValue: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function GetReadStream(bstrName: BSTR; out ppValue: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function GetWriteStream(bstrName: BSTR; out ppValue: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IPrinterQueue = interface(IDispatch)
     ['{3580A828-07FE-4B94-AC1A-757D9D2D3056}']

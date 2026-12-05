@@ -9,7 +9,7 @@ unit Win32.Storage.Packaging.Opc;
 interface
 
 uses
-  sharedtypes, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 

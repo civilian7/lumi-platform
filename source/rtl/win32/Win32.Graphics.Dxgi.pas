@@ -9,7 +9,7 @@ unit Win32.Graphics.Dxgi;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.Security, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Dxgi.Common, Win32.Graphics.Gdi, Win32.Security, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 

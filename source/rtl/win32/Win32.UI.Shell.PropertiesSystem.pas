@@ -9,7 +9,7 @@ unit Win32.UI.Shell.PropertiesSystem;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.System.Search.Common, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.System.Search.Common, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -311,8 +311,8 @@ function PSPropertyBag_ReadPOINTS(propBag: IPropertyBag; propName: PWSTR; out va
 function PSPropertyBag_WritePOINTS(propBag: IPropertyBag; propName: PWSTR; constref value: POINTS): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_WritePOINTS';
 function PSPropertyBag_ReadRECTL(propBag: IPropertyBag; propName: PWSTR; out value: RECTL): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadRECTL';
 function PSPropertyBag_WriteRECTL(propBag: IPropertyBag; propName: PWSTR; constref value: RECTL): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteRECTL';
-function PSPropertyBag_ReadStream(propBag: IPropertyBag; propName: PWSTR; out value: sharedtypes.IStream): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadStream';
-function PSPropertyBag_WriteStream(propBag: IPropertyBag; propName: PWSTR; value: sharedtypes.IStream): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteStream';
+function PSPropertyBag_ReadStream(propBag: IPropertyBag; propName: PWSTR; out value: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadStream';
+function PSPropertyBag_WriteStream(propBag: IPropertyBag; propName: PWSTR; value: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteStream';
 function PSPropertyBag_Delete(propBag: IPropertyBag; propName: PWSTR): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_Delete';
 function PSPropertyBag_ReadULONGLONG(propBag: IPropertyBag; propName: PWSTR; out value: UInt64): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadULONGLONG';
 function PSPropertyBag_WriteULONGLONG(propBag: IPropertyBag; propName: PWSTR; value: UInt64): HRESULT; overload; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteULONGLONG';

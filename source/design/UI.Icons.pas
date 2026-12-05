@@ -18,7 +18,7 @@ uses
   SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
   SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
-  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, SCMemTable;
+  Data.DB, Data.MemDS, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, SCMemTable;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}

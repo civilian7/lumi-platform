@@ -9,7 +9,7 @@ unit Win32.Media.Audio;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Media, Win32.Media.Multimedia, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.Types, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Media, Win32.Media.Multimedia, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.Types, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 

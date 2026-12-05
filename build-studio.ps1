@@ -22,7 +22,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vclcompat', 'net', 'ui', 'data', 'dbrtl', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+$roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
 $roots += Join-Path $Root 'tools\common'

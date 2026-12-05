@@ -21,7 +21,7 @@ unit System.NetEncoding;
 
 interface
 
-uses Sysutils, Classes, Types, Base64;
+uses Sysutils, Classes, Types, System.Internal.Base64;
 
 type
   // Not used here
@@ -181,14 +181,14 @@ type
 
 implementation
 
-uses RTLConsts, httpprotocol, HTMLDefs;
+uses RTLConsts, System.Internal.HttpProtocol, System.Internal.HtmlDefs;
 
 {$macro on}
 {$define HTMLSPAN_ENCODE:=HTMLSpanEncodeRaw}
 {$define HTMLSPAN_PCHAR:=PAnsiChar}
 {$define HTMLSPAN_CHAR:=AnsiChar}
 {$define HTMLSPAN_STRING:=RawByteString}
-{$i system.netencoding.htmlspan.inc}
+{$I System.NetEncoding.HtmlSpan.inc}
 {$undef HTMLSPAN_ENCODE}
 {$undef HTMLSPAN_PCHAR}
 {$undef HTMLSPAN_CHAR}
@@ -198,7 +198,7 @@ uses RTLConsts, httpprotocol, HTMLDefs;
 {$define HTMLSPAN_PCHAR:=PWideChar}
 {$define HTMLSPAN_CHAR:=UnicodeChar}
 {$define HTMLSPAN_STRING:=UnicodeString}
-{$i system.netencoding.htmlspan.inc}
+{$I System.NetEncoding.HtmlSpan.inc}
 {$undef HTMLSPAN_ENCODE}
 {$undef HTMLSPAN_PCHAR}
 {$undef HTMLSPAN_CHAR}

@@ -9,7 +9,7 @@ unit Win32.Media.Multimedia;
 interface
 
 uses
-  sharedtypes, Win32.Types;
+  System.Internal.SharedTypes, Win32.Types;
 
 {$PACKRECORDS C}
 

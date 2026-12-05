@@ -9,7 +9,7 @@ unit Win32.UI.Input.Ime;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types, Win32.UI.Input.KeyboardAndMouse, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types, Win32.UI.Input.KeyboardAndMouse, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 

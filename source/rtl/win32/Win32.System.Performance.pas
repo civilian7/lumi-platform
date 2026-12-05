@@ -9,7 +9,7 @@ unit Win32.System.Performance;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.System.Com, Win32.System.Ole, Win32.System.Variant, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.System.Com, Win32.System.Ole, Win32.System.Variant, Win32.Types;
 
 {$PACKRECORDS C}
 

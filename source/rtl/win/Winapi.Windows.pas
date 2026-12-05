@@ -12,11 +12,11 @@ unit Winapi.Windows;
 
 interface
 
-{ sharedtypes, not Types: this unit is in the windows package, below the rtl (TRect and TPoint are
-  sharedtypes' there, the same types as Types') }
+{ System.Internal.SharedTypes, not Types: this unit is in the windows package, below the rtl (TRect and TPoint are
+  System.Internal.SharedTypes' there, the same types as Types') }
 uses
   { the RTL's TRect, TPoint, TSize, TFileTime (Delphi's unit has them: the same types) }
-  export sharedtypes,
+  export System.Internal.SharedTypes,
   { first: a name qualified with this unit (Winapi.Windows.MonitorFromRect) finds Delphi's forms of it }
   export Win32.Delphi,
   export Win32.Types,

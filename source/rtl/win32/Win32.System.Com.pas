@@ -9,7 +9,7 @@ unit Win32.System.Com;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.Security, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.Security, Win32.Types;
 
 {$PACKRECORDS C}
 

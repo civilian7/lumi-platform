@@ -16,7 +16,7 @@ uses
   System.Classes,
   System.SysUtils,
   Data.DB,
-  memds;
+  Data.MemDS;
 {$ENDREGION}
 
 type

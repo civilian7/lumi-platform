@@ -41,7 +41,7 @@ $names += Get-ChildItem (Join-Path $Root 'source\rtl\win\Winapi.*.pas') | ForEac
 $driver = Join-Path $Rtl 'toolsrtl_all.pas'
 Set-Content $driver -Encoding UTF8 -Value ("unit toolsrtl_all;`n`ninterface`n`nuses`n  " + ($names -join ",`n  ") +
   ";`n`nimplementation`n`nend.")
-# LUMI_TOOLS: no memory leak report in the tools (source\rtl\win\sharedtypes.pas)
+# LUMI_TOOLS: no memory leak report in the tools (source\rtl\win\System.Internal.SharedTypes.pas)
 $rtlArgs = @('-n', "@$(Join-Path $src 'rtl.cfg')", "-Fu$Base", "-Fo$Base", "-Fl$Base", '-FNWinapi', '-FNSystem.Win',
   '-FNSystem', '-FNData', '-dLUMI_TOOLS', "-FU$Rtl", "-FE$Rtl", '-vq')
 foreach ($path in Get-Content (Join-Path $src 'paths.txt') | Where-Object { $_.Trim() }) {

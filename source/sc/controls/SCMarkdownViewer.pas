@@ -587,7 +587,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils,
-  System.NetEncoding,   { Base64 — 페이지가 보낸 그림 }
+  System.NetEncoding,   { System.Internal.Base64 — 페이지가 보낸 그림 }
   System.Math,      { Max — 오류 화면의 자리 계산 }
   Winapi.Windows,   { RT_RCDATA · GetRValue }
   SCColor,

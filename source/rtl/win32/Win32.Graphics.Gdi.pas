@@ -9,7 +9,7 @@ unit Win32.Graphics.Gdi;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Types;
 
 {$PACKRECORDS C}
 

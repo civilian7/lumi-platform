@@ -9,7 +9,7 @@ unit Win32.Types;
 interface
 
 uses
-  sharedtypes;
+  System.Internal.SharedTypes;
 
 {$PACKRECORDS C}
 

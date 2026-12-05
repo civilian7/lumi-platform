@@ -9,7 +9,7 @@ unit Win32.Graphics.DirectWrite;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Globalization, Win32.Graphics.Direct2D.Common, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Globalization, Win32.Graphics.Direct2D.Common, Win32.Graphics.Gdi, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 

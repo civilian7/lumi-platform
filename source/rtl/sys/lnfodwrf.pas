@@ -180,7 +180,7 @@ type
 implementation
 
 uses
-  exeinfo;
+  System.Internal.ExeInfo;
 
 { Current issues:
 

@@ -31,7 +31,7 @@ CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SC
                  'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
                  'SCGridPanel', 'SCValueListEditor', 'SCSwitch', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
                  'SCMonthCalendar', 'SCBar', 'SCSearchBox', 'SCPrintDialog', 'SCTaskDialog']
-# not SC's but above it: the platform in one name (source\data\Lumi.pas, `uses Lumi`), which passes the standard
+# not SC's but above it: the platform in one name (source\sc\controls\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}
 HEAD = {

@@ -9,7 +9,7 @@ unit Win32.Storage.FileSystem;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Security, Win32.Security.Cryptography, Win32.System.IO, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Security, Win32.Security.Cryptography, Win32.System.IO, Win32.Types;
 
 {$PACKRECORDS C}
 

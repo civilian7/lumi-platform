@@ -21,7 +21,7 @@ unit System.Types;
   interfaces) are sharedtypes' - the windows package's, below this rtl - not the windows unit's, so the RTL needs
   no Windows binding of FPC's and the types are one type everywhere (Types, windows, Win32.*). }
     uses
-       sharedtypes;
+       System.Internal.SharedTypes;
 
 const
   { MAKEINTRESOURCE(10), as Delphi's System.Types declares it }
@@ -153,21 +153,21 @@ type
   TExtendedDynArray = array of Extended;
   TCompDynArray = array of Comp;
 
-  TArray4IntegerType = sharedtypes.TArray4IntegerType;
-  TSmallPoint = sharedtypes.TSmallPoint;
-  PSmallPoint = sharedtypes.PSmallPoint;
+  TArray4IntegerType = System.Internal.SharedTypes.TArray4IntegerType;
+  TSmallPoint = System.Internal.SharedTypes.TSmallPoint;
+  PSmallPoint = System.Internal.SharedTypes.PSmallPoint;
 
-  TSize  = sharedtypes.TSize;
-  TagSize  = sharedtypes.TSize deprecated;
-  PSize  = sharedtypes.PSize;
+  TSize  = System.Internal.SharedTypes.TSize;
+  TagSize  = System.Internal.SharedTypes.TSize deprecated;
+  PSize  = System.Internal.SharedTypes.PSize;
 
-  TPoint = sharedtypes.TPoint;
-  TagPoint = sharedtypes.TPoint deprecated;
-  PPoint = sharedtypes.PPoint;
+  TPoint = System.Internal.SharedTypes.TPoint;
+  TagPoint = System.Internal.SharedTypes.TPoint deprecated;
+  PPoint = System.Internal.SharedTypes.PPoint;
 
-  TRect  = sharedtypes.TRect;
-  PRect  = sharedtypes.PRect;
-  TSplitRectType = sharedtypes.TSplitRectType;
+  TRect  = System.Internal.SharedTypes.TRect;
+  PRect  = System.Internal.SharedTypes.PRect;
+  TSplitRectType = System.Internal.SharedTypes.TSplitRectType;
 const
   srLeft = TSplitRectType.srLeft;
   srRight = TSplitRectType.srRight;
@@ -453,17 +453,17 @@ const
   STG_S_MONITORING            = $00030203;
 
 type
-  PCLSID    = sharedtypes.PCLSID;
-  TCLSID    = sharedtypes.TCLSID;
-  TFiletime = sharedtypes.TFileTime;
-  Filetime  = sharedtypes.FILETIME;
-  PFiletime = sharedtypes.PFileTime;
+  PCLSID    = System.Internal.SharedTypes.PCLSID;
+  TCLSID    = System.Internal.SharedTypes.TCLSID;
+  TFiletime = System.Internal.SharedTypes.TFileTime;
+  Filetime  = System.Internal.SharedTypes.FILETIME;
+  PFiletime = System.Internal.SharedTypes.PFileTime;
 
 type
-  tagSTATSTG = sharedtypes.tagSTATSTG;
-  TStatStg = sharedtypes.TStatStg;
-  STATSTG = sharedtypes.STATSTG;
-  PStatStg = sharedtypes.PStatStg;
+  tagSTATSTG = System.Internal.SharedTypes.tagSTATSTG;
+  TStatStg = System.Internal.SharedTypes.TStatStg;
+  STATSTG = System.Internal.SharedTypes.STATSTG;
+  PStatStg = System.Internal.SharedTypes.PStatStg;
 
 type
   { classes depends on these interfaces, we can't use the activex unit in classes though }
@@ -472,8 +472,8 @@ type
      Function LockServer(fLock : LongBool) : HResult;StdCall;
   End;
 
-  ISequentialStream = sharedtypes.ISequentialStream;
-  IStream = sharedtypes.IStream;
+  ISequentialStream = System.Internal.SharedTypes.ISequentialStream;
+  IStream = System.Internal.SharedTypes.IStream;
 
   { TScoped }
   generic TScoped<T:class> = record

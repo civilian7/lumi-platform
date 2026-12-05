@@ -1231,10 +1231,10 @@ begin
     Lines.Free;
   end;
 
-  { the platform's units from their ppus here first (lib\win64 is searched before the sources); source\data for
-    Lumi, which controls contains: the platform in one name, the standard controls with it }
+  { the platform's units from their ppus here first (lib\win64 is searched before the sources); Lumi, the platform
+    in one name, is in source\sc\controls with the standard controls }
   var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat',
-    PlatformDir + 'tools\common', PlatformDir + 'source\data'] + SourceTree(PlatformDir + 'source\sc');
+    PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\sc');
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
     PackageUnits(PlatformDir + 'source\sc\controls.dpk');
   var Driver := LibDir + 'controls_all.pas';
@@ -1267,7 +1267,7 @@ end;
 
 function BuildLib: Boolean;
 var
-  UIDir, DataDir, DbRtlDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
+  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
   U: string;
   All: TStringArray;
   Index: TStringList;
@@ -1278,7 +1278,6 @@ begin
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
-  DbRtlDir := PlatformDir + 'source\dbrtl';
   DesignDir := PlatformDir + 'source\design';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
@@ -1296,7 +1295,7 @@ begin
   Result := BuildRtl;
   if not Result then
     Exit;
-  { the system's package below the rtl: System, sharedtypes, Win32.*, winrtl and FPC's Windows units with their
+  { the system's package below the rtl: System, System.Internal.SharedTypes, Win32.*, System.Internal.WinRtl and the Windows units with their
     Delphi-named wrapper (Winapi.Windows, source\rtl\win) }
   { Winapi.Windows (and the other Winapi.* units FPC's units use in place of its windows unit) were built with
     the RTL above, in lib\win64\rtl: built again here they would be a second unit of the same name }
@@ -1319,12 +1318,9 @@ begin
   if Result then
     Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
       LibDir, LibDir, [LibDir, NetDir, RtlDir], False);
-  { the database runtime (Delphi's dbrtl): FPC's dataset units (built with the FPC RTL above) and the
-    platform's Data.SqlTimSt }
+  { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
-    Result := Compile(DbRtlDir + '\Data.SqlTimSt.pas', [], LibDir, LibDir, [DbRtlDir, LibDir], False);
-  if Result then
-    Result := Compile(DbRtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [DbRtlDir, LibDir], False);
+    Result := Compile(RtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   { the units ui.dpk contains, in its order (the package is the one list) }
   for U in PackageUnits(UIDir + '\ui.dpk') do
     if Result then
@@ -1377,7 +1373,7 @@ begin
     IndexDir(PlatformDir + 'source\data', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
     IndexDir(PlatformDir + 'source\net', '', Index);
-    { the standard controls: the units of sc and controls (what applications link; Lumi is in source\data) }
+    { the standard controls: the units of sc and controls (what applications link, Lumi with them) }
     var ScDirs := SourceTree(PlatformDir + 'source\sc') + [PlatformDir + 'source\vclcompat'];
     for var ScUnit in PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
       PackageUnits(PlatformDir + 'source\sc\controls.dpk') do

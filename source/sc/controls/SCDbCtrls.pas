@@ -937,7 +937,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  memds;   // TMemDataset - registered with the controls (the form file's Data Access)
+  Data.MemDS;   // TMemDataset - registered with the controls (the form file's Data Access)
 {$ENDREGION}
 
 {$REGION 'TDbEdit'}

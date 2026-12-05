@@ -9,7 +9,7 @@ unit Win32.Storage.Xps;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Security, Win32.Security.Cryptography, Win32.Storage.Packaging.Opc, Win32.System.Com, Win32.Types;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Security, Win32.Security.Cryptography, Win32.Storage.Packaging.Opc, Win32.System.Com, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -224,7 +224,7 @@ type
   end;
   IXpsDocumentPackageTarget3D = interface(IUnknown)
     ['{60BA71B8-3101-4984-9199-F4EA775FF01D}']
-    function GetXpsOMPackageWriter3D(documentSequencePartName: IOpcPartUri; discardControlPartName: IOpcPartUri; modelPartName: IOpcPartUri; modelData: sharedtypes.IStream; out packageWriter: IXpsOMPackageWriter3D): HRESULT; stdcall; overload;
+    function GetXpsOMPackageWriter3D(documentSequencePartName: IOpcPartUri; discardControlPartName: IOpcPartUri; modelPartName: IOpcPartUri; modelData: System.Internal.SharedTypes.IStream; out packageWriter: IXpsOMPackageWriter3D): HRESULT; stdcall; overload;
     function GetXpsOMFactory(out xpsFactory: IXpsOMObjectFactory): HRESULT; stdcall; overload;
   end;
   IXpsOMShareable = interface(IUnknown)
@@ -291,8 +291,8 @@ type
   end;
   IXpsOMColorProfileResource = interface(IXpsOMResource)
     ['{67BD7D69-1EEF-4BB1-B5E7-6F4F87BE8ABE}']
-    function GetStream(out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
   end;
   IXpsOMColorProfileResourceCollection = interface(IUnknown)
     ['{12759630-5FBA-4283-8F7D-CCA849809EDB}']
@@ -393,13 +393,13 @@ type
   IXpsOMDocumentStructureResource = interface(IXpsOMResource)
     ['{85FEBC8A-6B63-48A9-AF07-7064E4ECFF30}']
     function GetOwner(out owner: IXpsOMDocument): HRESULT; stdcall; overload;
-    function GetStream(out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
   end;
   IXpsOMFontResource = interface(IXpsOMResource)
     ['{A8C45708-47D9-4AF4-8D20-33B48C9B8485}']
-    function GetStream(out readerStream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; embeddingOption: XPS_FONT_EMBEDDING; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out readerStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; embeddingOption: XPS_FONT_EMBEDDING; partName: IOpcPartUri): HRESULT; stdcall; overload;
     function GetEmbeddingOption(out embeddingOption: XPS_FONT_EMBEDDING): HRESULT; stdcall; overload;
   end;
   IXpsOMFontResourceCollection = interface(IUnknown)
@@ -557,8 +557,8 @@ type
   end;
   IXpsOMImageResource = interface(IXpsOMResource)
     ['{3DB8417D-AE50-485E-9A44-D7758F78A23F}']
-    function GetStream(out readerStream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; aImageType: XPS_IMAGE_TYPE; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out readerStream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; aImageType: XPS_IMAGE_TYPE; partName: IOpcPartUri): HRESULT; stdcall; overload;
     function GetImageType(out aImageType: XPS_IMAGE_TYPE): HRESULT; stdcall; overload;
   end;
   IXpsOMImageResourceCollection = interface(IUnknown)
@@ -594,18 +594,18 @@ type
     ['{F9B2A685-A50D-4FC2-B764-B56E093EA0CA}']
     function CreatePackage(out package: IXpsOMPackage): HRESULT; stdcall; overload;
     function CreatePackageFromFile(filename: PWSTR; reuseObjects: BOOL; out package: IXpsOMPackage): HRESULT; stdcall; overload;
-    function CreatePackageFromStream(stream: sharedtypes.IStream; reuseObjects: BOOL; out package: IXpsOMPackage): HRESULT; stdcall; overload;
-    function CreateStoryFragmentsResource(acquiredStream: sharedtypes.IStream; partUri: IOpcPartUri; out storyFragmentsResource: IXpsOMStoryFragmentsResource): HRESULT; stdcall; overload;
-    function CreateDocumentStructureResource(acquiredStream: sharedtypes.IStream; partUri: IOpcPartUri; out documentStructureResource: IXpsOMDocumentStructureResource): HRESULT; stdcall; overload;
-    function CreateSignatureBlockResource(acquiredStream: sharedtypes.IStream; partUri: IOpcPartUri; out signatureBlockResource: IXpsOMSignatureBlockResource): HRESULT; stdcall; overload;
+    function CreatePackageFromStream(stream: System.Internal.SharedTypes.IStream; reuseObjects: BOOL; out package: IXpsOMPackage): HRESULT; stdcall; overload;
+    function CreateStoryFragmentsResource(acquiredStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; out storyFragmentsResource: IXpsOMStoryFragmentsResource): HRESULT; stdcall; overload;
+    function CreateDocumentStructureResource(acquiredStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; out documentStructureResource: IXpsOMDocumentStructureResource): HRESULT; stdcall; overload;
+    function CreateSignatureBlockResource(acquiredStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; out signatureBlockResource: IXpsOMSignatureBlockResource): HRESULT; stdcall; overload;
     function CreateRemoteDictionaryResource(dictionary: IXpsOMDictionary; partUri: IOpcPartUri; out remoteDictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
-    function CreateRemoteDictionaryResourceFromStream(dictionaryMarkupStream: sharedtypes.IStream; dictionaryPartUri: IOpcPartUri; resources: IXpsOMPartResources; out dictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
+    function CreateRemoteDictionaryResourceFromStream(dictionaryMarkupStream: System.Internal.SharedTypes.IStream; dictionaryPartUri: IOpcPartUri; resources: IXpsOMPartResources; out dictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
     function CreatePartResources(out partResources: IXpsOMPartResources): HRESULT; stdcall; overload;
     function CreateDocumentSequence(partUri: IOpcPartUri; out documentSequence: IXpsOMDocumentSequence): HRESULT; stdcall; overload;
     function CreateDocument(partUri: IOpcPartUri; out aDocument: IXpsOMDocument): HRESULT; stdcall; overload;
     function CreatePageReference(constref advisoryPageDimensions: XPS_SIZE; out pageReference: IXpsOMPageReference): HRESULT; stdcall; overload;
     function CreatePage(constref pageDimensions: XPS_SIZE; language: PWSTR; partUri: IOpcPartUri; out page: IXpsOMPage): HRESULT; stdcall; overload;
-    function CreatePageFromStream(pageMarkupStream: sharedtypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; reuseObjects: BOOL; out page: IXpsOMPage): HRESULT; stdcall; overload;
+    function CreatePageFromStream(pageMarkupStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; reuseObjects: BOOL; out page: IXpsOMPage): HRESULT; stdcall; overload;
     function CreateCanvas(out canvas: IXpsOMCanvas): HRESULT; stdcall; overload;
     function CreateGlyphs(fontResource: IXpsOMFontResource; out glyphs: IXpsOMGlyphs): HRESULT; stdcall; overload;
     function CreatePath(out aPath: IXpsOMPath): HRESULT; stdcall; overload;
@@ -613,12 +613,12 @@ type
     function CreateGeometryFigure(constref startPoint: XPS_POINT; out figure: IXpsOMGeometryFigure): HRESULT; stdcall; overload;
     function CreateMatrixTransform(constref aMatrix: XPS_MATRIX; out transform: IXpsOMMatrixTransform): HRESULT; stdcall; overload;
     function CreateSolidColorBrush(constref aColor: XPS_COLOR; colorProfile: IXpsOMColorProfileResource; out solidColorBrush: IXpsOMSolidColorBrush): HRESULT; stdcall; overload;
-    function CreateColorProfileResource(acquiredStream: sharedtypes.IStream; partUri: IOpcPartUri; out colorProfileResource: IXpsOMColorProfileResource): HRESULT; stdcall; overload;
+    function CreateColorProfileResource(acquiredStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; out colorProfileResource: IXpsOMColorProfileResource): HRESULT; stdcall; overload;
     function CreateImageBrush(aImage: IXpsOMImageResource; constref viewBox: XPS_RECT; constref viewPort: XPS_RECT; out imageBrush: IXpsOMImageBrush): HRESULT; stdcall; overload;
     function CreateVisualBrush(constref viewBox: XPS_RECT; constref viewPort: XPS_RECT; out visualBrush: IXpsOMVisualBrush): HRESULT; stdcall; overload;
-    function CreateImageResource(acquiredStream: sharedtypes.IStream; contentType: XPS_IMAGE_TYPE; partUri: IOpcPartUri; out imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
-    function CreatePrintTicketResource(acquiredStream: sharedtypes.IStream; partUri: IOpcPartUri; out printTicketResource: IXpsOMPrintTicketResource): HRESULT; stdcall; overload;
-    function CreateFontResource(acquiredStream: sharedtypes.IStream; fontEmbedding: XPS_FONT_EMBEDDING; partUri: IOpcPartUri; isObfSourceStream: BOOL; out fontResource: IXpsOMFontResource): HRESULT; stdcall; overload;
+    function CreateImageResource(acquiredStream: System.Internal.SharedTypes.IStream; contentType: XPS_IMAGE_TYPE; partUri: IOpcPartUri; out imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
+    function CreatePrintTicketResource(acquiredStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; out printTicketResource: IXpsOMPrintTicketResource): HRESULT; stdcall; overload;
+    function CreateFontResource(acquiredStream: System.Internal.SharedTypes.IStream; fontEmbedding: XPS_FONT_EMBEDDING; partUri: IOpcPartUri; isObfSourceStream: BOOL; out fontResource: IXpsOMFontResource): HRESULT; stdcall; overload;
     function CreateGradientStop(constref aColor: XPS_COLOR; colorProfile: IXpsOMColorProfileResource; offset: Single; out gradientStop: IXpsOMGradientStop): HRESULT; stdcall; overload;
     function CreateLinearGradientBrush(gradStop1: IXpsOMGradientStop; gradStop2: IXpsOMGradientStop; constref startPoint: XPS_POINT; constref endPoint: XPS_POINT; out linearGradientBrush: IXpsOMLinearGradientBrush): HRESULT; stdcall; overload;
     function CreateRadialGradientBrush(gradStop1: IXpsOMGradientStop; gradStop2: IXpsOMGradientStop; constref centerPoint: XPS_POINT; constref gradientOrigin: XPS_POINT; constref radiiSizes: XPS_SIZE; out radialGradientBrush: IXpsOMRadialGradientBrush): HRESULT; stdcall; overload;
@@ -626,24 +626,24 @@ type
     function CreateDictionary(out dictionary: IXpsOMDictionary): HRESULT; stdcall; overload;
     function CreatePartUriCollection(out partUriCollection: IXpsOMPartUriCollection): HRESULT; stdcall; overload;
     function CreatePackageWriterOnFile(fileName: PWSTR; constref securityAttributes: SECURITY_ATTRIBUTES; flagsAndAttributes: Cardinal; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
-    function CreatePackageWriterOnStream(outputStream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
+    function CreatePackageWriterOnStream(outputStream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
     function CreatePartUri(uri: PWSTR; out partUri: IOpcPartUri): HRESULT; stdcall; overload;
-    function CreateReadOnlyStreamOnFile(filename: PWSTR; out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function CreateReadOnlyStreamOnFile(filename: PWSTR; out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IXpsOMObjectFactory1 = interface(IXpsOMObjectFactory)
     ['{0A91B617-D612-4181-BF7C-BE5824E9CC8F}']
     function GetDocumentTypeFromFile(filename: PWSTR; out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
-    function GetDocumentTypeFromStream(xpsDocumentStream: sharedtypes.IStream; out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
+    function GetDocumentTypeFromStream(xpsDocumentStream: System.Internal.SharedTypes.IStream; out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
     function ConvertHDPhotoToJpegXR(imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
     function ConvertJpegXRToHDPhoto(imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
     function CreatePackageWriterOnFile1(fileName: PWSTR; constref securityAttributes: SECURITY_ATTRIBUTES; flagsAndAttributes: Cardinal; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; documentType: XPS_DOCUMENT_TYPE; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
-    function CreatePackageWriterOnStream1(outputStream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; documentType: XPS_DOCUMENT_TYPE; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
+    function CreatePackageWriterOnStream1(outputStream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL; interleaving: XPS_INTERLEAVING; documentSequencePartName: IOpcPartUri; coreProperties: IXpsOMCoreProperties; packageThumbnail: IXpsOMImageResource; documentSequencePrintTicket: IXpsOMPrintTicketResource; discardControlPartName: IOpcPartUri; documentType: XPS_DOCUMENT_TYPE; out packageWriter: IXpsOMPackageWriter): HRESULT; stdcall; overload;
     function CreatePackage1(out package: IXpsOMPackage1): HRESULT; stdcall; overload;
-    function CreatePackageFromStream1(stream: sharedtypes.IStream; reuseObjects: BOOL; out package: IXpsOMPackage1): HRESULT; stdcall; overload;
+    function CreatePackageFromStream1(stream: System.Internal.SharedTypes.IStream; reuseObjects: BOOL; out package: IXpsOMPackage1): HRESULT; stdcall; overload;
     function CreatePackageFromFile1(filename: PWSTR; reuseObjects: BOOL; out package: IXpsOMPackage1): HRESULT; stdcall; overload;
     function CreatePage1(constref pageDimensions: XPS_SIZE; language: PWSTR; partUri: IOpcPartUri; out page: IXpsOMPage1): HRESULT; stdcall; overload;
-    function CreatePageFromStream1(pageMarkupStream: sharedtypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; reuseObjects: BOOL; out page: IXpsOMPage1): HRESULT; stdcall; overload;
-    function CreateRemoteDictionaryResourceFromStream1(dictionaryMarkupStream: sharedtypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; out dictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
+    function CreatePageFromStream1(pageMarkupStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; reuseObjects: BOOL; out page: IXpsOMPage1): HRESULT; stdcall; overload;
+    function CreateRemoteDictionaryResourceFromStream1(dictionaryMarkupStream: System.Internal.SharedTypes.IStream; partUri: IOpcPartUri; resources: IXpsOMPartResources; out dictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
   end;
   IXpsOMPackage = interface(IUnknown)
     ['{18C3DF65-81E1-4674-91DC-FC452F5A416F}']
@@ -656,13 +656,13 @@ type
     function GetThumbnailResource(out imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
     function SetThumbnailResource(imageResource: IXpsOMImageResource): HRESULT; stdcall; overload;
     function WriteToFile(fileName: PWSTR; constref securityAttributes: SECURITY_ATTRIBUTES; flagsAndAttributes: Cardinal; optimizeMarkupSize: BOOL): HRESULT; stdcall; overload;
-    function WriteToStream(stream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL): HRESULT; stdcall; overload;
+    function WriteToStream(stream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL): HRESULT; stdcall; overload;
   end;
   IXpsOMPackage1 = interface(IXpsOMPackage)
     ['{95A9435E-12BB-461B-8E7F-C6ADB04CD96A}']
     function GetDocumentType(out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
     function WriteToFile1(fileName: PWSTR; constref securityAttributes: SECURITY_ATTRIBUTES; flagsAndAttributes: Cardinal; optimizeMarkupSize: BOOL; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
-    function WriteToStream1(outputStream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
+    function WriteToStream1(outputStream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
   end;
   IXpsOMPackageTarget = interface(IUnknown)
     ['{219A9DB0-4959-47D0-8034-B1CE84F41A4D}']
@@ -678,8 +678,8 @@ type
   end;
   IXpsOMPackageWriter3D = interface(IXpsOMPackageWriter)
     ['{E8A45033-640E-43FA-9BDF-FDDEAA31C6A0}']
-    function AddModelTexture(texturePartName: IOpcPartUri; textureData: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetModelPrintTicket(printTicketPartName: IOpcPartUri; printTicketData: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function AddModelTexture(texturePartName: IOpcPartUri; textureData: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetModelPrintTicket(printTicketPartName: IOpcPartUri; printTicketData: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IXpsOMPage = interface(IXpsOMPart)
     ['{D3E18888-F120-4FEE-8C68-35296EAE91D4}']
@@ -702,14 +702,14 @@ type
     function SetDictionaryLocal(resourceDictionary: IXpsOMDictionary): HRESULT; stdcall; overload;
     function GetDictionaryResource(out remoteDictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
     function SetDictionaryResource(remoteDictionaryResource: IXpsOMRemoteDictionaryResource): HRESULT; stdcall; overload;
-    function Write(stream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL): HRESULT; stdcall; overload;
+    function Write(stream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL): HRESULT; stdcall; overload;
     function GenerateUnusedLookupKey(aType: XPS_OBJECT_TYPE; out key: PWSTR): HRESULT; stdcall; overload;
     function Clone(out page: IXpsOMPage): HRESULT; stdcall; overload;
   end;
   IXpsOMPage1 = interface(IXpsOMPage)
     ['{305B60EF-6892-4DDA-9CBB-3AA65974508A}']
     function GetDocumentType(out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
-    function Write1(stream: sharedtypes.ISequentialStream; optimizeMarkupSize: BOOL; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
+    function Write1(stream: System.Internal.SharedTypes.ISequentialStream; optimizeMarkupSize: BOOL; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
   end;
   IXpsOMPageReference = interface(IUnknown)
     ['{ED360180-6F92-4998-890D-2F208531A0A0}']
@@ -798,8 +798,8 @@ type
   end;
   IXpsOMPrintTicketResource = interface(IXpsOMResource)
     ['{E7FF32D2-34AA-499B-BBE9-9CD4EE6C59F7}']
-    function GetStream(out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
   end;
   IXpsOMRadialGradientBrush = interface(IXpsOMGradientBrush)
     ['{75F207E5-08BF-413C-96B1-B82B4064176B}']
@@ -819,7 +819,7 @@ type
   IXpsOMRemoteDictionaryResource1 = interface(IXpsOMRemoteDictionaryResource)
     ['{BF8FC1D4-9D46-4141-BA5F-94BB9250D041}']
     function GetDocumentType(out documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
-    function Write1(stream: sharedtypes.ISequentialStream; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
+    function Write1(stream: System.Internal.SharedTypes.ISequentialStream; documentType: XPS_DOCUMENT_TYPE): HRESULT; stdcall; overload;
   end;
   IXpsOMRemoteDictionaryResourceCollection = interface(IUnknown)
     ['{5C38DB61-7FEC-464A-87BD-41E3BEF018BE}']
@@ -834,8 +834,8 @@ type
   IXpsOMSignatureBlockResource = interface(IXpsOMResource)
     ['{4776AD35-2E04-4357-8743-EBF6C171A905}']
     function GetOwner(out owner: IXpsOMDocument): HRESULT; stdcall; overload;
-    function GetStream(out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
   end;
   IXpsOMSignatureBlockResourceCollection = interface(IUnknown)
     ['{AB8F5D8E-351B-4D33-AAED-FA56F0022931}']
@@ -856,8 +856,8 @@ type
   IXpsOMStoryFragmentsResource = interface(IXpsOMResource)
     ['{C2B3CA09-0473-4282-87AE-1780863223F0}']
     function GetOwner(out owner: IXpsOMPageReference): HRESULT; stdcall; overload;
-    function GetStream(out stream: sharedtypes.IStream): HRESULT; stdcall; overload;
-    function SetContent(sourceStream: sharedtypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
+    function GetStream(out stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
+    function SetContent(sourceStream: System.Internal.SharedTypes.IStream; partName: IOpcPartUri): HRESULT; stdcall; overload;
   end;
   IXpsOMThumbnailGenerator = interface(IUnknown)
     ['{15B873D5-1971-41E8-83A3-6578403064C7}']
@@ -919,7 +919,7 @@ type
   IXpsSignatureManager = interface(IUnknown)
     ['{D3E8D338-FDC4-4AFC-80B5-D532A1782EE1}']
     function LoadPackageFile(fileName: PWSTR): HRESULT; stdcall; overload;
-    function LoadPackageStream(stream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function LoadPackageStream(stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
     function Sign(signOptions: IXpsSigningOptions; constref aX509Certificate: CERT_CONTEXT; out signature: IXpsSignature): HRESULT; stdcall; overload;
     function GetSignatureOriginPartName(out signatureOriginPartName: IOpcPartUri): HRESULT; stdcall; overload;
     function SetSignatureOriginPartName(signatureOriginPartName: IOpcPartUri): HRESULT; stdcall; overload;
@@ -928,7 +928,7 @@ type
     function GetSignatureBlocks(out signatureBlocks: IXpsSignatureBlockCollection): HRESULT; stdcall; overload;
     function CreateSigningOptions(out signingOptions: IXpsSigningOptions): HRESULT; stdcall; overload;
     function SavePackageToFile(fileName: PWSTR; constref securityAttributes: SECURITY_ATTRIBUTES; flagsAndAttributes: Cardinal): HRESULT; stdcall; overload;
-    function SavePackageToStream(stream: sharedtypes.IStream): HRESULT; stdcall; overload;
+    function SavePackageToStream(stream: System.Internal.SharedTypes.IStream): HRESULT; stdcall; overload;
   end;
   IXpsSignatureRequest = interface(IUnknown)
     ['{AC58950B-7208-4B2D-B2C4-951083D3B8EB}']

@@ -39,7 +39,7 @@ unit System.Generics.Defaults;
 interface
 
 uses
-  Classes, SysUtils, Generics.Hashes, TypInfo, Variants, Math, Generics.Strings, Generics.Helpers;
+  Classes, SysUtils, System.Internal.Generics.Hashes, TypInfo, Variants, Math, System.Internal.Generics.Strings, System.Internal.Generics.Helpers;
 
 type
   IComparer<T> = interface

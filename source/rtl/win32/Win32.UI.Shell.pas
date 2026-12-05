@@ -9,7 +9,7 @@ unit Win32.UI.Shell;
 interface
 
 uses
-  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.Graphics.GdiPlus, Win32.NetworkManagement.WNet, Win32.Security, Win32.System.Com.Urlmon, Win32.System.IO, Win32.System.Registry, Win32.Types;
+  System.Internal.SharedTypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.Graphics.GdiPlus, Win32.NetworkManagement.WNet, Win32.Security, Win32.System.Com.Urlmon, Win32.System.IO, Win32.System.Registry, Win32.Types;
 
 {$PACKRECORDS C}
 
@@ -4843,8 +4843,8 @@ function ILFindLastID(constref pidl: ITEMIDLIST): PITEMIDLIST; overload; stdcall
 function ILRemoveLastID(pidl: PITEMIDLIST = nil): BOOL; overload; stdcall; external 'shell32.dll' name 'ILRemoveLastID';
 function ILIsEqual(constref pidl1: ITEMIDLIST; constref pidl2: ITEMIDLIST): BOOL; overload; stdcall; external 'shell32.dll' name 'ILIsEqual';
 function ILIsParent(constref pidl1: ITEMIDLIST; constref pidl2: ITEMIDLIST; fImmediate: BOOL): BOOL; overload; stdcall; external 'shell32.dll' name 'ILIsParent';
-function ILSaveToStream(pstm: sharedtypes.IStream; constref pidl: ITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
-function ILLoadFromStreamEx(pstm: sharedtypes.IStream; pidl: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
+function ILSaveToStream(pstm: System.Internal.SharedTypes.IStream; constref pidl: ITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILSaveToStream';
+function ILLoadFromStreamEx(pstm: System.Internal.SharedTypes.IStream; pidl: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shell32.dll' name 'ILLoadFromStreamEx';
 function ILCreateFromPathW(pszPath: PWSTR): PITEMIDLIST; overload; stdcall; external 'shell32.dll' name 'ILCreateFromPathW';
 function SHILCreateFromPath(pszPath: PWSTR; ppidl: PPITEMIDLIST; rgfInOut: PCardinal = nil): HRESULT; overload; stdcall; external 'shell32.dll' name 'SHILCreateFromPath';
 function ILAppendID(pidl: PITEMIDLIST; constref pmkid: SHITEMID; fAppend: BOOL): PITEMIDLIST; overload; stdcall; external 'shell32.dll' name 'ILAppendID';
@@ -4911,7 +4911,7 @@ function SHFormatDrive(aHwnd: HWND; drive: Cardinal; fmtID: SHFMT_ID; options: C
 procedure SHDestroyPropSheetExtArray(aHpsxa: HPSXA); overload; stdcall; external 'shell32.dll' name 'SHDestroyPropSheetExtArray';
 function SHAddFromPropSheetExtArray(aHpsxa: HPSXA; lpfnAddPage: LPFNSVADDPROPSHEETPAGE; aLParam: LPARAM): Cardinal; overload; stdcall; external 'shell32.dll' name 'SHAddFromPropSheetExtArray';
 function SHReplaceFromPropSheetExtArray(aHpsxa: HPSXA; uPageID: Cardinal; lpfnReplaceWith: LPFNSVADDPROPSHEETPAGE; aLParam: LPARAM): Cardinal; overload; stdcall; external 'shell32.dll' name 'SHReplaceFromPropSheetExtArray';
-function OpenRegStream(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shell32.dll' name 'OpenRegStream';
+function OpenRegStream(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shell32.dll' name 'OpenRegStream';
 function SHFindFiles(pidlFolder: PITEMIDLIST = nil; pidlSaveFile: PITEMIDLIST = nil): BOOL; overload; stdcall; external 'shell32.dll' name 'SHFindFiles';
 procedure PathGetShortPath(pszLongPath: PWSTR); overload; stdcall; external 'shell32.dll' name 'PathGetShortPath';
 function PathYetAnotherMakeUniqueName(pszUniqueName: PWSTR; pszPath: PWSTR; pszShort: PWSTR; pszFileSpec: PWSTR): BOOL; overload; stdcall; external 'shell32.dll' name 'PathYetAnotherMakeUniqueName';
@@ -5166,11 +5166,11 @@ function AssocQueryStringByKeyW(flags: ASSOCF; str: ASSOCSTR; hkAssoc: HKEY; psz
 function AssocQueryKeyW(flags: ASSOCF; key: ASSOCKEY; pszAssoc: PWSTR; pszExtra: PWSTR; out phkeyOut: HKEY): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocQueryKeyW';
 function AssocIsDangerous(pszAssoc: PWSTR): BOOL; overload; stdcall; external 'shlwapi.dll' name 'AssocIsDangerous';
 function AssocGetPerceivedType(pszExt: PWSTR; out ptype: PERCEIVED; out pflag: Cardinal; ppszType: PPWSTR = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'AssocGetPerceivedType';
-function SHOpenRegStreamW(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStreamW';
-function SHOpenRegStream2W(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStream2W';
-function SHCreateStreamOnFileW(pszFile: PWSTR; grfMode: Cardinal; out ppstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
-function SHCreateStreamOnFileEx(pszFile: PWSTR; grfMode: Cardinal; dwAttributes: Cardinal; fCreate: BOOL; pstmTemplate: sharedtypes.IStream; out ppstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileEx';
-function SHCreateMemStream(pInit: PByte; cbInit: Cardinal): sharedtypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
+function SHOpenRegStreamW(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStreamW';
+function SHOpenRegStream2W(aHkey: HKEY; pszSubkey: PWSTR; pszValue: PWSTR; grfMode: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHOpenRegStream2W';
+function SHCreateStreamOnFileW(pszFile: PWSTR; grfMode: Cardinal; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
+function SHCreateStreamOnFileEx(pszFile: PWSTR; grfMode: Cardinal; dwAttributes: Cardinal; fCreate: BOOL; pstmTemplate: System.Internal.SharedTypes.IStream; out ppstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileEx';
+function SHCreateMemStream(pInit: PByte; cbInit: Cardinal): System.Internal.SharedTypes.IStream; overload; stdcall; external 'shlwapi.dll' name 'SHCreateMemStream';
 function GetAcceptLanguagesW(pszLanguages: PWSTR; pcchLanguages: PCardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'GetAcceptLanguagesW';
 procedure IUnknown_Set(var ppunk: IUnknown; punk: IUnknown = nil); overload; stdcall; external 'shlwapi.dll' name 'IUnknown_Set';
 procedure IUnknown_AtomicRelease(ppunk: PPointer = nil); overload; stdcall; external 'shlwapi.dll' name 'IUnknown_AtomicRelease';
@@ -5178,16 +5178,16 @@ function IUnknown_GetWindow(punk: IUnknown; out phwnd: HWND): HRESULT; overload;
 function IUnknown_SetSite(punk: IUnknown; punkSite: IUnknown = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IUnknown_SetSite';
 function IUnknown_GetSite(punk: IUnknown; constref riid: TGUID; out ppv): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IUnknown_GetSite';
 function IUnknown_QueryService(punk: IUnknown; constref guidService: TGUID; constref riid: TGUID; out ppvOut): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IUnknown_QueryService';
-function IStream_Read(pstm: sharedtypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
-function IStream_Write(pstm: sharedtypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
-function IStream_Reset(pstm: sharedtypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Reset';
-function IStream_Size(pstm: sharedtypes.IStream; out pui: UInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
+function IStream_Read(pstm: System.Internal.SharedTypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Read';
+function IStream_Write(pstm: System.Internal.SharedTypes.IStream; pv: Pointer; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Write';
+function IStream_Reset(pstm: System.Internal.SharedTypes.IStream): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Reset';
+function IStream_Size(pstm: System.Internal.SharedTypes.IStream; out pui: UInt64): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Size';
 function ConnectToConnectionPoint(punk: IUnknown; constref riidEvent: TGUID; fConnect: BOOL; punkTarget: IUnknown; out pdwCookie: Cardinal; ppcpOut: PIConnectionPoint = nil): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'ConnectToConnectionPoint';
-function IStream_ReadPidl(pstm: sharedtypes.IStream; ppidlOut: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
-function IStream_WritePidl(pstm: sharedtypes.IStream; constref pidlWrite: ITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
-function IStream_ReadStr(pstm: sharedtypes.IStream; out ppsz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
-function IStream_WriteStr(pstm: sharedtypes.IStream; psz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WriteStr';
-function IStream_Copy(pstmFrom: sharedtypes.IStream; pstmTo: sharedtypes.IStream; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Copy';
+function IStream_ReadPidl(pstm: System.Internal.SharedTypes.IStream; ppidlOut: PPITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadPidl';
+function IStream_WritePidl(pstm: System.Internal.SharedTypes.IStream; constref pidlWrite: ITEMIDLIST): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WritePidl';
+function IStream_ReadStr(pstm: System.Internal.SharedTypes.IStream; out ppsz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_ReadStr';
+function IStream_WriteStr(pstm: System.Internal.SharedTypes.IStream; psz: PWSTR): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_WriteStr';
+function IStream_Copy(pstmFrom: System.Internal.SharedTypes.IStream; pstmTo: System.Internal.SharedTypes.IStream; cb: Cardinal): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'IStream_Copy';
 function SHGetViewStatePropertyBag(pidl: PITEMIDLIST; pszBagName: PWSTR; dwFlags: Cardinal; constref riid: TGUID; out ppv): HRESULT; overload; stdcall; external 'shlwapi.dll' name 'SHGetViewStatePropertyBag';
 function SHFormatDateTimeW(constref pft: TFileTime; pdwFlags: PCardinal; pszBuf: PWSTR; cchBuf: Cardinal): Integer; overload; stdcall; external 'shlwapi.dll' name 'SHFormatDateTimeW';
 function SHAnsiToUnicode(pszSrc: PSTR; pwszDst: PWSTR; cwchBuf: Integer): Integer; overload; stdcall; external 'shlwapi.dll' name 'SHAnsiToUnicode';
@@ -5239,7 +5239,7 @@ function HlinkResolveStringForData(pwzReference: PWSTR; reserved: Cardinal; pibc
 function HlinkParseDisplayName(pibc: IBindCtx; pwzDisplayName: PWSTR; fNoForceAbs: BOOL; pcchEaten: PCardinal; out ppimk: IMoniker): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkParseDisplayName';
 function HlinkCreateExtensionServices(pwzAdditionalHeaders: PWSTR; phwnd: HWND; pszUsername: PWSTR; pszPassword: PWSTR; piunkOuter: IUnknown; constref riid: TGUID; out ppvObj): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkCreateExtensionServices';
 function HlinkPreprocessMoniker(pibc: IBindCtx; pimkIn: IMoniker; out ppimkOut: IMoniker): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkPreprocessMoniker';
-function OleSaveToStreamEx(piunk: IUnknown; pistm: sharedtypes.IStream; fClearDirty: BOOL): HRESULT; overload; stdcall; external 'hlink.dll' name 'OleSaveToStreamEx';
+function OleSaveToStreamEx(piunk: IUnknown; pistm: System.Internal.SharedTypes.IStream; fClearDirty: BOOL): HRESULT; overload; stdcall; external 'hlink.dll' name 'OleSaveToStreamEx';
 function HlinkSetSpecialReference(uReference: Cardinal; pwzReference: PWSTR): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkSetSpecialReference';
 function HlinkGetSpecialReference(uReference: Cardinal; out ppwzReference: PWSTR): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkGetSpecialReference';
 function HlinkCreateShortcut(grfHLSHORTCUTF: Cardinal; pihl: IHlink; pwzDir: PWSTR; pwzFileName: PWSTR; out ppwzShortcutFile: PWSTR; dwReserved: Cardinal): HRESULT; overload; stdcall; external 'hlink.dll' name 'HlinkCreateShortcut';

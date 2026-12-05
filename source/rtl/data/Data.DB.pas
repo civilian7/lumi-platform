@@ -2993,10 +2993,10179 @@ begin
   Result:=CompareByte(Buf1,Buf2,Size)=0
 end;
 
-{$i dataset.inc}
-{$i fields.inc}
-{$i datasource.inc}
-{$i database.inc}
-{$i dsparams.inc}
+{
+    This file is part of the Free Pascal run time library.
+    Copyright (c) 1999-2014 by Michael Van Canneyt, member of the
+    Free Pascal development team
+
+    Dataset implementation
+
+    See the file COPYING.FPC, included in this distribution,
+    for details about the copyright.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ **********************************************************************}
+{ ---------------------------------------------------------------------
+    TDataSet
+  ---------------------------------------------------------------------}
+
+Const
+  DefaultBufferCount = 10;
+
+constructor TDataSet.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  FFieldDefs:=FieldDefsClass.Create(Self);
+  FFieldList:=FieldsClass.Create(Self);
+  FDataSources:=TFPList.Create;
+  FConstraints:=TCheckConstraints.Create(Self);
+
+// FBuffer must be allocated on create, to make Activebuffer return nil
+  ReAllocMem(FBuffers,SizeOf(TRecordBuffer));
+//  pointer(FBuffers^) := nil;
+  FBuffers[0] := nil;
+  FActiveRecord := 0;
+  FBufferCount := -1;
+  FEOF := True;
+  FBOF := True;
+  FIsUniDirectional := False;
+  FAutoCalcFields := True;
+end;
+
+
+
+destructor TDataSet.Destroy;
+
+var
+  i: Integer;
+
+begin
+  Active:=False;
+  FFieldDefs.Free;
+  FFieldList.Free;
+  While MyDatasourceCount>0 do
+    MyDataSources[MyDatasourceCount - 1].DataSet:=Nil;
+  FDatasources.Free;
+  for i := 0 to FBufferCount do
+    FreeRecordBuffer(FBuffers[i]);
+  FConstraints.Free;
+  FreeMem(FBuffers);
+  Inherited Destroy;
+end;
+
+// This procedure must be called when the first record is made/read
+procedure TDataSet.ActivateBuffers;
+
+begin
+  FBOF:=False;
+  FEOF:=False;
+  FActiveRecord:=0;
+end;
+
+procedure TDataSet.UpdateFieldDefs;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.BindFields(Binding: Boolean);
+
+var i, FieldIndex: Integer;
+    FieldDef: TFieldDef;
+    Field: TField;
+
+begin
+  { FieldNo is set to -1 for calculated/lookup fields, to 0 for unbound field
+    and for bound fields it is set to FieldDef.FieldNo }
+  FCalcFieldsSize := 0;
+  FBlobFieldCount := 0;
+  for i := 0 to Fields.Count - 1 do
+    begin
+    Field := Fields[i];
+    Field.FFieldDef := Nil;
+    if not Binding then
+      Field.FFieldNo := 0
+    else if Field.FieldKind in [fkCalculated, fkLookup] then
+      begin
+      Field.FFieldNo := -1;
+      Field.FOffset := FCalcFieldsSize;
+      Inc(FCalcFieldsSize, Field.DataSize + 1);
+      end
+    else
+      begin
+      FieldIndex := FieldDefs.IndexOf(Field.FieldName);
+      if FieldIndex = -1 then
+        DatabaseErrorFmt(SFieldNotFound,[Field.FieldName],Self)
+      else
+        begin
+        FieldDef := FieldDefs[FieldIndex];
+        Field.FFieldDef := FieldDef;
+        Field.FFieldNo := FieldDef.FieldNo;
+        if FieldDef.InternalCalcField then
+          FInternalCalcFields := True;
+        if Field.IsBlob then
+          begin
+          Field.FSize := FieldDef.Size;
+          Field.FOffset := FBlobFieldCount;
+          Inc(FBlobFieldCount);
+          end;
+        // synchronize CodePage between TFieldDef and TField
+        // character data in record buffer and field buffer should have same CodePage
+        if Field is TStringField then
+          TStringField(Field).FCodePage := FieldDef.FCodePage
+        else if Field is TMemoField then
+          TMemoField(Field).FCodePage := FieldDef.FCodePage;
+        end;
+      end;
+    Field.Bind(Binding);
+    end;
+end;
+
+function TDataSet.BookmarkAvailable: Boolean;
+
+Const BookmarkStates = [dsBrowse,dsEdit,dsInsert];
+
+begin
+  Result:=(Not IsEmpty) and  not FIsUniDirectional and (State in BookmarkStates)
+          and (getBookMarkFlag(ActiveBuffer)=bfCurrent);
+end;
+
+procedure TDataSet.CalculateFields(Buffer: TRecordBuffer);
+var
+  i: Integer;
+  OldState: TDatasetState;
+begin
+  FCalcBuffer := Buffer;
+  if FState <> dsInternalCalc then
+  begin
+    OldState := FState;
+    FState := dsCalcFields;
+    try
+      ClearCalcFields(FCalcBuffer);
+      if not IsUniDirectional then
+        for i := 0 to FFieldList.Count - 1 do
+          if FFieldList[i].FieldKind = fkLookup then
+            FFieldList[i].CalcLookupValue;
+    finally
+      DoOnCalcFields;
+      FState := OldState;
+    end;
+  end;
+end;
+
+procedure TDataSet.CheckActive;
+
+begin
+  If Not Active then
+    DataBaseError(SInactiveDataset);
+end;
+
+procedure TDataSet.CheckInactive;
+
+begin
+  If Active then
+    DataBaseError(SActiveDataset);
+end;
+
+procedure TDataSet.ClearBuffers;
+
+begin
+  FRecordCount:=0;
+  FActiveRecord:=0;
+  FCurrentRecord:=-1;
+  FBOF:=True;
+  FEOF:=True;
+end;
+
+procedure TDataSet.ClearCalcFields(Buffer: TRecordBuffer);
+begin
+  ClearCalcFields(TRecBuf(Buffer));
+end;
+
+procedure TDataSet.ClearCalcFields(Buffer: TRecBuf);
+begin
+  // Empty
+end;
+
+procedure TDataSet.CloseBlob(Field: TField);
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.CloseCursor;
+
+begin
+  FreeFieldBuffers;
+  ClearBuffers;
+  SetBufListSize(0);
+  Fields.ClearFieldDefs;
+  InternalClose;
+  FInternalOpenComplete := False;
+end;
+
+procedure TDataSet.CreateFields;
+
+Var I : longint;
+
+begin
+{$ifdef DSDebug}
+  Writeln ('Creating fields');
+  Writeln ('Count : ',fielddefs.Count);
+  For I:=0 to FieldDefs.Count-1 do
+    Writeln('Def ',I,' : ',Fielddefs.items[i].Name,'(',Fielddefs.items[i].FieldNo,')');
+{$endif}
+  For I:=0 to FieldDefs.Count-1 do
+    With FieldDefs.Items[I] do
+      If DataType<>ftUnknown then
+        begin
+        {$ifdef DSDebug}
+        Writeln('About to create field ',FieldDefs.Items[i].Name);
+        {$endif}
+        CreateField(self);
+        end;
+end;
+
+procedure TDataSet.DataEvent(Event: TDataEvent; Info: Ptrint);
+
+  procedure HandleFieldChange(aField: TField);
+  begin
+    if aField.FieldKind in [fkData, fkInternalCalc] then
+      SetModified(True);
+
+    if State <> dsSetKey then begin
+      if aField.FieldKind = fkData then begin
+        if FInternalCalcFields then
+          RefreshInternalCalcFields(ActiveBuffer)
+        else if FAutoCalcFields and (FCalcFieldsSize <> 0) then
+          CalculateFields(ActiveBuffer);
+      end;
+
+      aField.Change;
+    end;
+  end;
+
+  procedure HandleScrollOrChange;
+  begin
+    if State <> dsInsert then
+      UpdateCursorPos;
+  end;
+
+var
+  i: Integer;
+begin
+  case Event of
+    deFieldChange   : HandleFieldChange(TField(Info));
+    deDataSetChange,
+    deDataSetScroll : HandleScrollOrChange;
+    deLayoutChange  : FEnableControlsEvent:=deLayoutChange;
+  end;
+
+  if not ControlsDisabled and (FState <> dsBlockRead) then begin
+    for i := 0 to MyDataSourceCount - 1 do
+      MyDataSources[i].ProcessEvent(Event, Info);
+  end;
+end;
+
+procedure TDataSet.DestroyFields;
+
+begin
+  FFieldList.Clear;
+end;
+
+procedure TDataSet.DoAfterCancel;
+
+begin
+ If assigned(FAfterCancel) then
+   FAfterCancel(Self);
+end;
+
+procedure TDataSet.DoAfterClose;
+
+begin
+ If assigned(FAfterClose) and not (csDestroying in ComponentState) then
+   FAfterClose(Self);
+end;
+
+procedure TDataSet.DoAfterDelete;
+
+begin
+ If assigned(FAfterDelete) then
+   FAfterDelete(Self);
+end;
+
+procedure TDataSet.DoAfterEdit;
+
+begin
+ If assigned(FAfterEdit) then
+   FAfterEdit(Self);
+end;
+
+procedure TDataSet.DoAfterInsert;
+
+begin
+ If assigned(FAfterInsert) then
+   FAfterInsert(Self);
+end;
+
+procedure TDataSet.DoAfterOpen;
+
+begin
+ If assigned(FAfterOpen) then
+   FAfterOpen(Self);
+end;
+
+procedure TDataSet.DoAfterPost;
+
+begin
+ If assigned(FAfterPost) then
+   FAfterPost(Self);
+end;
+
+procedure TDataSet.DoAfterScroll;
+
+begin
+ If assigned(FAfterScroll) then
+   FAfterScroll(Self);
+end;
+
+procedure TDataSet.DoAfterRefresh;
+
+begin
+ If assigned(FAfterRefresh) then
+   FAfterRefresh(Self);
+end;
+
+procedure TDataSet.DoBeforeCancel;
+
+begin
+ If assigned(FBeforeCancel) then
+   FBeforeCancel(Self);
+end;
+
+procedure TDataSet.DoBeforeClose;
+
+begin
+ If assigned(FBeforeClose) and not (csDestroying in ComponentState) then
+   FBeforeClose(Self);
+end;
+
+procedure TDataSet.DoBeforeDelete;
+
+begin
+ If assigned(FBeforeDelete) then
+   FBeforeDelete(Self);
+end;
+
+procedure TDataSet.DoBeforeEdit;
+
+begin
+ If assigned(FBeforeEdit) then
+   FBeforeEdit(Self);
+end;
+
+procedure TDataSet.DoBeforeInsert;
+
+begin
+ If assigned(FBeforeInsert) then
+   FBeforeInsert(Self);
+end;
+
+procedure TDataSet.DoBeforeOpen;
+
+begin
+ If assigned(FBeforeOpen) then
+   FBeforeOpen(Self);
+end;
+
+procedure TDataSet.DoBeforePost;
+
+begin
+ If assigned(FBeforePost) then
+   FBeforePost(Self);
+end;
+
+procedure TDataSet.DoBeforeScroll;
+
+begin
+ If assigned(FBeforeScroll) then
+   FBeforeScroll(Self);
+end;
+
+procedure TDataSet.DoBeforeRefresh;
+
+begin
+ If assigned(FBeforeRefresh) then
+   FBeforeRefresh(Self);
+end;
+
+procedure TDataSet.DoInternalOpen;
+
+begin
+  InternalOpen;
+  FInternalOpenComplete := True;
+{$ifdef dsdebug}
+  Writeln ('Calling internal open');
+{$endif}
+{$ifdef dsdebug}
+  Writeln ('Calling RecalcBufListSize');
+{$endif}
+  FRecordCount := 0;
+  RecalcBufListSize;
+  FBOF := True;
+  FEOF := (FRecordCount = 0);
+end;
+
+procedure TDataSet.DoOnCalcFields;
+
+begin
+ If Assigned(FOnCalcfields) then
+   FOnCalcFields(Self);
+end;
+
+procedure TDataSet.DoOnNewRecord;
+
+begin
+ If assigned(FOnNewRecord) then
+   FOnNewRecord(Self);
+end;
+
+function TDataSet.FieldByNumber(FieldNo: Longint): TField;
+
+begin
+  Result:=FFieldList.FieldByNumber(FieldNo);
+end;
+
+function TDataSet.FindRecord(Restart, GoForward: Boolean): Boolean;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.FreeFieldBuffers;
+
+Var I : longint;
+
+begin
+  For I:=0 to FFieldList.Count-1 do
+    FFieldList[i].FreeBuffers;
+end;
+
+function TDataSet.GetBookmarkStr: TBookmarkStr;
+
+begin
+  Result:='';
+  If BookMarkAvailable then
+    begin
+    SetLength(Result,FBookMarkSize);
+    GetBookMarkData(ActiveBuffer,Pointer(Result));
+    end
+end;
+
+function TDataSet.GetBuffer(Index: longint): TRecordBuffer;
+
+begin
+  Result:=FBuffers[Index];
+end;
+
+function TDataSet.GetDatasourceCount: Integer;
+begin
+  Result:=FDataSources.Count;
+end;
+
+function TDataSet.GetDatasources(aIndex : integer): TDatasource;
+begin
+  Result:=TDatasource(FDataSources[aIndex]);
+end;
+
+procedure TDataSet.GetCalcFields(Buffer: TRecordBuffer);
+
+begin
+  if (FCalcFieldsSize > 0) or FInternalCalcFields then
+    CalculateFields(Buffer);
+end;
+
+function TDataSet.GetCanModify: Boolean;
+
+begin
+  Result:= not FIsUnidirectional;
+end;
+
+procedure TDataSet.GetChildren(Proc: TGetChildProc; Root: TComponent);
+
+var
+ I: Integer;
+ Field: TField;
+
+begin
+ for I := 0 to Fields.Count - 1 do begin
+   Field := Fields[I];
+   if (Field.Owner = Root) then
+     Proc(Field);
+ end;
+end;
+
+function TDataSet.GetDataSource: TDataSource;
+begin
+  Result:=nil;
+end;
+
+function TDataSet.GetRecordSize: Word;
+begin
+  Result := 0;
+end;
+
+procedure TDataSet.InternalAddRecord(Buffer: Pointer; AAppend: Boolean);
+begin
+  InternalAddRecord(TRecBuf(Buffer), AAppend);
+end;
+
+procedure TDataSet.InternalAddRecord(Buffer: TRecBuf; Append: Boolean);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.InternalDelete;
+begin
+  // empty stub
+end;
+
+procedure TDataSet.InternalFirst;
+begin
+  // empty stub
+end;
+
+procedure TDataSet.InternalGotoBookmark(ABookmark: Pointer);
+var
+  LBookmark: TBookmark;
+begin
+  LBookmark := nil;
+  SetLength(LBookmark, BookmarkSize);
+  if Assigned(ABookmark) and (BookmarkSize > 0) then
+    Move(ABookmark^, LBookmark[0], BookmarkSize);
+  InternalGotoBookmark(LBookmark);
+end;
+
+procedure TDataSet.InternalGotoBookmark(Bookmark: TBookmark);
+begin
+  // empty stub
+end;
+
+function TDataSet.GetFieldData(Field: TField; Buffer: Pointer): Boolean;
+var
+  LValue: TValueBuffer;
+begin
+  { Delphi's form: a value buffer of the field's DataSize, nil to ask
+    whether the field has a value }
+  LValue := nil;
+  if Assigned(Buffer) then
+    SetLength(LValue, Field.DataSize);
+  Result := GetFieldData(Field, LValue);
+  if Result and Assigned(Buffer) and (Length(LValue) > 0) then
+    Move(LValue[0], Buffer^, Length(LValue));
+end;
+
+function TDataSet.GetFieldData(Field: TField; var Buffer: TValueBuffer): Boolean;
+begin
+  Result := False;
+end;
+
+procedure TDataSet.DataConvert(aField: TField; aSource, aDest: Pointer;
+  aToNative: Boolean);
+
+var
+  DT : TFieldType;
+
+begin
+  DT := aField.DataType;
+  if aToNative then
+    begin
+    case DT of
+      ftDate, ftTime, ftDateTime: TDateTimeRec(aDest^) := DateTimeToDateTimeRec(DT, TDateTime(aSource^));
+      ftTimeStamp               : TTimeStamp(aDest^) := TTimeStamp(aSource^);
+      ftBCD                     : TBCD(aDest^) := CurrToBCD(Currency(aSource^));
+      ftFMTBCD                  : TBcd(aDest^) := TBcd(aSource^);
+  // See notes from mantis bug-report 8204 for more information
+  //    ftBytes                   : ;
+  //    ftVarBytes                : ;
+      ftWideString              : StrCopy(PWideChar(aDest), PWideChar(aSource));
+      end
+    end
+  else
+    begin
+    case DT of
+      ftDate, ftTime, ftDateTime: TDateTime(aDest^) := DateTimeRecToDateTime(DT, TDateTimeRec(aSource^));
+      ftTimeStamp               : TTimeStamp(aDest^) := TTimeStamp(aSource^);
+      ftBCD                     : BCDToCurr(TBCD(aSource^),Currency(aDest^));
+      ftFMTBCD                  : TBcd(aDest^) := TBcd(aSource^);
+  //    ftBytes                   : ;
+  //    ftVarBytes                : ;
+      ftWideString              : StrCopy(PWideChar(aDest), PWideChar(aSource));
+      end
+    end
+end;
+
+function TDataSet.GetFieldData(Field: TField; Buffer: Pointer;
+  NativeFormat: Boolean): Boolean;
+
+Var
+  AStatBuffer : Array[0..dsMaxStringSize] of AnsiChar;
+  ADynBuffer : PAnsiChar;
+
+begin
+  If NativeFormat then
+    Result:=GetFieldData(Field, Buffer)
+  else
+    begin
+    if Field.DataSize <= dsMaxStringSize then
+      begin
+      Result := GetfieldData(Field, @AStatBuffer);
+      if Result then DataConvert(Field,@AStatBuffer,Buffer,False);
+      end
+    else
+      begin
+      GetMem(ADynBuffer,Field.DataSize);
+      try
+        Result := GetfieldData(Field, ADynBuffer);
+        if Result then DataConvert(Field,ADynBuffer,Buffer,False);
+      finally
+        FreeMem(ADynBuffer);
+        end;
+      end;
+    end;
+end;
+
+Function DateTimeRecToDateTime(DT: TFieldType; Data: TDateTimeRec): TDateTime;
+
+var
+  TS: TTimeStamp;
+
+begin
+  TS.Date:=0;
+  TS.Time:=0;
+  case DT of
+    ftDate: TS.Date := Data.Date;
+    ftTime: With TS do
+              begin
+              Time := Data.Time;
+              Date := DateDelta;
+              end;
+  else
+    try
+      TS:=MSecsToTimeStamp(trunc(Data.DateTime));
+    except
+    end;
+  end;
+  Result:=TimeStampToDateTime(TS);
+end;
+
+Function DateTimeToDateTimeRec(DT: TFieldType; Data: TDateTime): TDateTimeRec;
+
+var
+  TS : TTimeStamp;
+
+begin
+  TS:=DateTimeToTimeStamp(Data);
+  With Result do
+    case DT of
+      ftDate:
+        Date:=TS.Date;
+      ftTime:
+        Time:=TS.Time;
+    else
+      DateTime:=TimeStampToMSecs(TS);
+    end;
+end;
+
+procedure TDataSet.SetFieldData(Field: TField; Buffer: Pointer);
+var
+  LValue: TValueBuffer;
+begin
+  { nil sets the field to null }
+  LValue := nil;
+  if Assigned(Buffer) then
+  begin
+    SetLength(LValue, Field.DataSize);
+    if Length(LValue) > 0 then
+      Move(Buffer^, LValue[0], Length(LValue));
+  end;
+  SetFieldData(Field, LValue);
+end;
+
+procedure TDataSet.SetFieldData(Field: TField; Buffer: TValueBuffer);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.SetFieldData(Field: TField; Buffer: Pointer;
+  NativeFormat: Boolean);
+
+Var
+  AStatBuffer : Array[0..dsMaxStringSize] of AnsiChar;
+  ADynBuffer : PAnsiChar;
+
+begin
+  if NativeFormat then
+    SetFieldData(Field, Buffer)
+  else
+    begin
+    if Field.DataSize <= dsMaxStringSize then
+      begin
+      DataConvert(Field,Buffer,@AStatBuffer,True);
+      SetfieldData(Field, @AStatBuffer);
+      end
+    else
+      begin
+      GetMem(ADynBuffer,Field.DataSize);
+      try
+        DataConvert(Field,Buffer,@AStatBuffer,True);
+        SetfieldData(Field, @AStatBuffer);
+      finally
+        FreeMem(ADynBuffer);
+        end;
+      end;
+    end;
+end;
+
+function TDataSet.GetField(Index: Longint): TField;
+
+begin
+  Result:=FFIeldList[index];
+end;
+
+function TDataSet.GetFieldClass(FieldType: TFieldType): TFieldClass;
+
+begin
+  Result := DefaultFieldClasses[FieldType];
+end;
+
+function TDataSet.GetIsIndexField(Field: TField): Boolean;
+
+begin
+  Result:=False;
+end;
+
+function TDataSet.GetIndexDefs(IndexDefs: TIndexDefs; IndexTypes: TIndexOptions
+  ): TIndexDefs;
+
+var i,f : integer;
+    IndexFields : TStrings;
+
+begin
+  IndexDefs.Update;
+  Result := TIndexDefs.Create(Self);
+  Result.Assign(IndexDefs);
+  i := 0;
+  IndexFields := TStringList.Create;
+  while i < result.Count do
+    begin
+    if (not ((IndexTypes = []) and (result[i].Options = []))) and
+       ((IndexTypes * result[i].Options) = []) then
+      begin
+      result.Delete(i);
+      dec(i);
+      end
+    else
+      begin
+      ExtractStrings([';'],[' '],PAnsiChar(result[i].Fields),Indexfields);
+      for f := 0 to IndexFields.Count-1 do if FindField(Indexfields[f]) = nil then
+        begin
+        result.Delete(i);
+        dec(i);
+        break;
+        end;
+      end;
+    inc(i);
+    end;
+  IndexFields.Free;
+end;
+
+function TDataSet.GetNextRecord: Boolean;
+
+  procedure ExchangeBuffers(var buf1,buf2 : pointer);
+
+  var tempbuf : pointer;
+
+  begin
+    tempbuf := buf1;
+    buf1 := buf2;
+    buf2 := tempbuf;
+  end;
+
+begin
+{$ifdef dsdebug}
+  Writeln ('Getting next record. Internal RecordCount : ',FRecordCount);
+{$endif}
+  If FRecordCount>0 Then SetCurrentRecord(FRecordCount-1);
+  Result:=GetRecord(FBuffers[FBufferCount],gmNext,True)=grOK;
+
+  if Result then
+    begin
+      If FRecordCount=0 then ActivateBuffers;
+      if FRecordCount=FBufferCount then
+        ShiftBuffersBackward
+      else
+        begin
+          Inc(FRecordCount);
+          FCurrentRecord:=FRecordCount - 1;
+          ExchangeBuffers(FBuffers[FCurrentRecord],FBuffers[FBufferCount]);
+        end;
+    end
+  else
+    CursorPosChanged;
+{$ifdef dsdebug}
+  Writeln ('Result getting next record : ',Result);
+{$endif}
+end;
+
+function TDataSet.GetNextRecords: Longint;
+
+begin
+  Result:=0;
+{$ifdef dsdebug}
+  Writeln ('Getting next record(s), need :',FBufferCount);
+{$endif}
+  While (FRecordCount<FBufferCount) and GetNextRecord do
+    Inc(Result);
+{$ifdef dsdebug}
+  Writeln ('Result Getting next record(S), GOT :',RESULT);
+{$endif}
+end;
+
+function TDataSet.GetPriorRecord: Boolean;
+
+begin
+{$ifdef dsdebug}
+  Writeln ('GetPriorRecord: Getting previous record');
+{$endif}
+  CheckBiDirectional;
+  If FRecordCount>0 Then SetCurrentRecord(0);
+  Result:=GetRecord(FBuffers[FBufferCount],gmPrior,True)=grOK;
+  if Result then
+    begin
+      If FRecordCount=0 then ActivateBuffers;
+      ShiftBuffersForward;
+
+      if FRecordCount<FBufferCount then
+        Inc(FRecordCount);
+    end
+  else
+    CursorPosChanged;
+{$ifdef dsdebug}
+  Writeln ('Result getting prior record : ',Result);
+{$endif}
+end;
+
+function TDataSet.GetPriorRecords: Longint;
+
+begin
+  Result:=0;
+{$ifdef dsdebug}
+  Writeln ('Getting previous record(s), need :',FBufferCount);
+{$endif}
+  While (FRecordCount<FBufferCount) and GetPriorRecord do
+    Inc(Result);
+end;
+
+function TDataSet.GetRecNo: Longint;
+
+begin
+  Result := -1;
+end;
+
+function TDataSet.GetRecordCount: Longint;
+
+begin
+  Result := -1;
+end;
+
+procedure TDataSet.InitFieldDefs;
+
+begin
+  if IsCursorOpen then
+    InternalInitFieldDefs
+  else
+    begin
+    try
+      OpenCursor(True);
+    finally
+      CloseCursor;
+      end;
+    end;
+end;
+
+procedure TDataSet.SetBlockReadSize(AValue: Integer);
+begin
+  // the state is changed even when setting the same BlockReadSize (follows Delphi behavior)
+  // e.g., state is dsBrowse and BlockReadSize is 1. Setting BlockReadSize to 1 will change state to dsBlockRead
+  FBlockReadSize := AValue;
+  if AValue > 0 then
+  begin
+    CheckActive;
+    SetState(dsBlockRead);
+  end
+  else
+  begin
+    //update state only when in dsBlockRead
+    if FState = dsBlockRead then
+      SetState(dsBrowse);
+  end;
+end;
+
+procedure TDataSet.SetFieldDefs(AFieldDefs: TFieldDefs);
+
+begin
+  Fields.ClearFieldDefs;
+  FFieldDefs.Assign(AFieldDefs);
+end;
+
+procedure TDataSet.SetSparseArrays(AValue: Boolean);
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TDataSet.SparseArrays
+  FSparseArrays := AValue;
+end;
+
+procedure TDataSet.DoInsertAppendRecord(const Values: array of const; DoAppend : boolean);
+var i : integer;
+    ValuesSize : integer;
+begin
+  ValuesSize:=Length(Values);
+  if ValuesSize>FieldCount then DatabaseError(STooManyFields,self);
+  if DoAppend then
+    Append
+  else
+    Insert;
+
+  for i := 0 to ValuesSize-1 do
+    Fields[i].AssignValue(Values[i]);
+  Post;
+
+end;
+
+procedure TDataSet.InitFieldDefsFromFields;
+var i : integer;
+
+begin
+  if FieldDefs.Count = 0 then
+    begin
+    FieldDefs.BeginUpdate;
+    try
+      for i := 0 to Fields.Count-1 do with Fields[i] do
+        if not (FieldKind in [fkCalculated,fkLookup]) then // Do not add fielddefs for calculated/lookup fields.
+          begin
+          FFieldDef:=FieldDefs.FieldDefClass.Create(FieldDefs,FieldName,DataType,Size,Required,FieldDefs.Count+1);
+          with FFieldDef do
+            begin
+            if Required then Attributes := Attributes + [faRequired];
+            if ReadOnly then Attributes := Attributes + [faReadOnly];
+            if DataType = ftBCD then Precision := (Fields[i] as TBCDField).Precision
+            else if DataType = ftFMTBcd then Precision := (Fields[i] as TFMTBCDField).Precision;
+            end;
+          end;
+    finally
+      FieldDefs.EndUpdate;
+      end;
+    end;
+end;
+
+procedure TDataSet.InitRecord(Buffer: TRecordBuffer);
+
+begin
+  InternalInitRecord(Buffer);
+  ClearCalcFields(Buffer);
+end;
+
+procedure TDataSet.InternalCancel;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.InternalEdit;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.InternalRefresh;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.OpenCursor(InfoQuery: Boolean);
+
+begin
+  if InfoQuery then
+    InternalInitFieldDefs
+  else if State <> dsOpening then
+    DoInternalOpen;
+end;
+
+procedure TDataSet.OpenCursorcomplete;
+begin
+  try
+    if FState = dsOpening then DoInternalOpen
+  finally
+    if FInternalOpenComplete then
+      begin
+      SetState(dsBrowse);
+      DoAfterOpen;
+      if not IsEmpty then
+        DoAfterScroll;
+      end
+    else
+      begin
+      SetState(dsInactive);
+      CloseCursor;
+      end;
+  end;
+end;
+
+procedure TDataSet.RefreshInternalCalcFields(Buffer: TRecordBuffer);
+
+begin
+  //!! To be implemented
+end;
+
+function TDataSet.SetTempState(const Value: TDataSetState): TDataSetState;
+
+begin
+  result := FState;
+  FState := value;
+  inc(FDisableControlsCount);
+end;
+
+procedure TDataSet.RestoreState(const Value: TDataSetState);
+
+begin
+  FState := value;
+  dec(FDisableControlsCount);
+end;
+
+function TDataSet.GetActive: boolean;
+
+begin
+  result := (FState <> dsInactive) and (FState <> dsOpening);
+end;
+
+procedure TDataSet.InternalHandleException;
+
+begin
+  if assigned(Classes.ApplicationHandleException) then
+classes.ApplicationHandleException(self)
+  else
+    ShowException(ExceptObject,ExceptAddr);
+end;
+
+procedure TDataSet.InternalInitRecord(Buffer: TRecordBuffer);
+begin
+  InternalInitRecord(TRecBuf(Buffer));
+end;
+
+procedure TDataSet.InternalInitRecord(Buffer: TRecBuf);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.InternalLast;
+begin
+  // empty stub
+end;
+
+procedure TDataSet.InternalPost;
+
+  Procedure CheckRequiredFields;
+
+  Var I : longint;
+
+  begin
+    For I:=0 to FFieldList.Count-1 do
+      With FFieldList[i] do
+        // Required fields that are NOT autoinc !! Autoinc cannot be set !!
+        if Required and not ReadOnly and
+           (FieldKind=fkData) and Not (DataType=ftAutoInc) and IsNull then
+          DatabaseErrorFmt(SNeedField,[DisplayName],Self);
+  end;
+
+begin
+  CheckRequiredFields;
+end;
+
+procedure TDataSet.InternalSetToRecord(Buffer: TRecordBuffer);
+begin
+  InternalSetToRecord(TRecBuf(Buffer));
+end;
+
+procedure TDataSet.InternalSetToRecord(Buffer: TRecBuf);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.SetBookmarkFlag(Buffer: TRecordBuffer; Value: TBookmarkFlag);
+begin
+  SetBookmarkFlag(TRecBuf(Buffer), Value);
+end;
+
+procedure TDataSet.SetBookmarkFlag(Buffer: TRecBuf; Value: TBookmarkFlag);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.SetBookmarkData(Buffer: TRecordBuffer; Data: Pointer);
+var
+  LBookmark: TBookmark;
+begin
+  LBookmark := nil;
+  SetLength(LBookmark, BookmarkSize);
+  if Assigned(Data) and (BookmarkSize > 0) then
+    Move(Data^, LBookmark[0], BookmarkSize);
+  SetBookmarkData(TRecBuf(Buffer), LBookmark);
+end;
+
+procedure TDataSet.SetBookmarkData(Buffer: TRecBuf; Data: TBookmark);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.SetUniDirectional(const Value: Boolean);
+begin
+  FIsUniDirectional := Value;
+end;
+
+class function TDataSet.FieldDefsClass: TFieldDefsClass;
+begin
+  Result:=TFieldDefs;
+end;
+
+class function TDataSet.FieldsClass: TFieldsClass;
+begin
+  Result:=TFields;
+end;
+
+procedure TDataSet.SetActive(Value: Boolean);
+
+begin
+  if value and (Fstate = dsInactive) then
+    begin
+    if csLoading in ComponentState then
+      begin
+      FOpenAfterRead := true;
+      exit;
+      end
+    else
+      begin
+      DoBeforeOpen;
+      FEnableControlsEvent:=deLayoutChange;
+      FInternalCalcFields:=False;
+      try
+        FDefaultFields:=FieldCount=0;
+        OpenCursor(False);
+      finally
+        if FState <> dsOpening then OpenCursorComplete;
+        end;
+      end;
+    FModified:=False;
+    end
+  else if not value and (Fstate <> dsinactive) then
+    begin
+    DoBeforeClose;
+    SetState(dsInactive);
+    CloseCursor;
+    DoAfterClose;
+    FModified:=False;
+    end
+end;
+
+procedure TDataSet.Loaded;
+
+begin
+  inherited;
+  try
+    if FOpenAfterRead then SetActive(true);
+  except
+    if csDesigning in Componentstate then
+      InternalHandleException
+    else
+      raise;
+  end;
+end;
+
+function TDataset.GetDefaultBufferCount : Cardinal;
+
+begin
+  Result:=DefaultBufferCount;
+end;
+
+procedure TDataSet.RecalcBufListSize;
+
+var
+  i, j, ABufferCount: Integer;
+  DataLink: TDataLink;
+
+begin
+{$ifdef dsdebug}
+  Writeln('Recalculating buffer list size - check cursor');
+{$endif}
+  If Not IsCursorOpen Then
+    Exit;
+{$ifdef dsdebug}
+  Writeln('Recalculating buffer list size');
+{$endif}
+  if IsUniDirectional then
+    ABufferCount := 1
+  else
+    begin
+    ABufferCount := GetDefaultBufferCount;
+    if aBufferCount<2 then
+      aBufferCount:=2;
+    end;
+
+  for i := 0 to MyDataSourceCount - 1 do
+    for j := 0 to MyDataSources[i].DataLinkCount - 1 do
+      begin
+      DataLink:=MyDataSources[i].DataLink[j];
+      if ABufferCount<DataLink.BufferCount then
+        ABufferCount:=DataLink.BufferCount;
+      end;
+
+  If (FBufferCount=ABufferCount) Then
+    exit;
+
+{$ifdef dsdebug}
+  Writeln('Setting buffer list size');
+{$endif}
+
+  SetBufListSize(ABufferCount);
+{$ifdef dsdebug}
+  Writeln('Getting next buffers');
+{$endif}
+  GetNextRecords;
+  if (FRecordCount < FBufferCount) and not IsUniDirectional then
+    begin
+    FActiveRecord := FActiveRecord + GetPriorRecords;
+    CursorPosChanged;
+    end;
+{$Ifdef dsDebug}
+  WriteLn(
+    'SetBufferCount: FActiveRecord=',FActiveRecord,
+    ' FCurrentRecord=',FCurrentRecord,
+    ' FBufferCount= ',FBufferCount,
+    ' FRecordCount=',FRecordCount);
+{$Endif}
+  for i := 0 to MyDataSourceCount - 1 do
+    for j := 0 to MyDataSources[i].DataLinkCount - 1 do
+       MyDataSources[i].DataLink[j].CalcRange;
+end;
+
+procedure TDataSet.SetBookmarkStr(const Value: TBookmarkStr);
+
+begin
+  GotoBookMark(Pointer(Value))
+end;
+
+procedure TDataSet.SetBufListSize(Value: Longint);
+
+Var I : longint;
+
+begin
+  if Value = 0 then Value := -1;
+{$ifdef dsdebug}
+  Writeln ('SetBufListSize: ',Value);
+{$endif}
+  If Value=FBufferCount Then
+    exit;
+  If Value>FBufferCount then
+    begin
+{$ifdef dsdebug}
+    Writeln ('   Reallocating memory :',(Value+1)*SizeOf(TRecordBuffer));
+{$endif}
+    ReAllocMem(FBuffers,(Value+1)*SizeOf(TRecordBuffer));
+{$ifdef dsdebug}
+    Writeln ('   Filling memory :',(Value+1-FBufferCount)*SizeOf(TRecordBuffer));
+{$endif}
+    Inc(FBufferCount); // Cause FBuffers[FBufferCount] is already allocated
+    FillChar(FBuffers[FBufferCount],(Value+1-FBufferCount)*SizeOf(TRecordBuffer),#0);
+{$ifdef dsdebug}
+    Writeln ('   Filled memory');
+{$endif}
+    Try
+{$ifdef dsdebug}
+      Writeln ('   Assigning buffers : ',(Value)*SizeOf(TRecordBuffer));
+{$endif}
+      For I:=FBufferCount to Value do
+        FBuffers[i]:=AllocRecordBuffer;
+{$ifdef dsdebug}
+      Writeln ('   Assigned buffers (FBufferCount:',FBufferCount,') : ',(Value)*SizeOf(TRecordBuffer));
+{$endif}
+    except
+      I:=FBufferCount;
+      While (I<(Value+1)) do
+        begin
+        FreeRecordBuffer(FBuffers[i]);
+        Inc(i);
+        end;
+      raise;
+    end;
+    end
+  else
+    begin
+{$ifdef dsdebug}
+    Writeln ('   Freeing buffers :',FBufferCount-Value);
+{$endif}
+    if (value > -1) and (FActiveRecord>Value-1) then
+      begin
+      for i := 0 to (FActiveRecord-Value) do
+        ShiftBuffersBackward;
+      FActiveRecord := Value -1;
+      end;
+
+    If Assigned(FBuffers) then
+      begin
+      For I:=Value+1 to FBufferCount do
+        FreeRecordBuffer(FBuffers[i]);
+      // FBuffer must stay allocated, to make sure that Activebuffer returns nil
+      if Value = -1 then
+        begin
+        ReAllocMem(FBuffers,SizeOf(TRecordBuffer));
+        FBuffers[0] := nil;
+        end
+      else
+        ReAllocMem(FBuffers,(Value+1)*SizeOf(TRecordBuffer));
+      end;
+    end;
+  FBufferCount:=Value;
+  If Value=-1 then
+    Value:=0;
+  if FRecordCount > Value then FRecordCount := Value;
+{$ifdef dsdebug}
+  Writeln ('   SetBufListSize: Final FBufferCount=',FBufferCount);
+{$endif}
+end;
+
+procedure TDataSet.SetChildOrder(Component: TComponent; Order: Longint);
+
+var
+  Field: TField;
+begin
+  Field := Component as TField;
+  if Fields.IndexOf(Field) >= 0 then
+    Field.Index := Order;
+end;
+
+procedure TDataSet.SetCurrentRecord(Index: Longint);
+
+begin
+  If FCurrentRecord<>Index then
+    begin
+{$ifdef DSdebug}
+    Writeln ('Setting current record to: ',index);
+{$endif}
+    if not FIsUniDirectional then Case GetBookMarkFlag(FBuffers[Index]) of
+      bfCurrent : InternalSetToRecord(FBuffers[Index]);
+      bfBOF : InternalFirst;
+      bfEOF : InternalLast;
+      end;
+    FCurrentRecord:=Index;
+    end;
+end;
+
+procedure TDataSet.SetDefaultFields(const Value: Boolean);
+begin
+  FDefaultFields := Value;
+end;
+
+procedure TDataSet.SetField(Index: Longint; Value: TField);
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.CheckBiDirectional;
+
+begin
+  if FIsUniDirectional then DataBaseError(SUniDirectional);
+end;
+
+procedure TDataSet.SetFilterOptions(Value: TFilterOptions);
+
+begin
+  CheckBiDirectional;
+  FFilterOptions := Value;
+end;
+
+procedure TDataSet.SetFilterText(const Value: string);
+
+begin
+  FFilterText := value;
+end;
+
+procedure TDataSet.SetFiltered(Value: Boolean);
+
+begin
+  if Value then CheckBiDirectional;
+  FFiltered := value;
+end;
+
+procedure TDataSet.SetFound(const Value: Boolean);
+begin
+  FFound := Value;
+end;
+
+procedure TDataSet.SetModified(Value: Boolean);
+
+begin
+  FModified := value;
+end;
+
+procedure TDataSet.SetName(const Value: TComponentName);
+
+  function CheckName(const FieldName: string): string;
+
+  var i,j: integer;
+
+  begin
+    Result := FieldName;
+    i := 0;
+    j := 0;
+    // Check if fieldname exists.
+    while (i < Fields.Count) do
+      if Not SameText(Result,Fields[i].Name) then
+        inc(i)
+      else
+        begin
+        inc(j);
+        Result := FieldName + IntToStr(j);
+        i := 0;
+        end;
+    // Check if component with the same name exists.
+    if Assigned(Owner) then
+      While Owner.FindComponent(Result)<>Nil do
+        begin
+        Inc(J);
+        Result := FieldName + IntToStr(j);
+        end;
+  end;
+
+var
+  i: integer;
+  OldName, OldFieldName: string;
+
+begin
+  if Self.Name = Value then Exit;
+  OldName := Self.Name;
+  inherited SetName(Value);
+  if (csDesigning in ComponentState) then
+    for i := 0 to Fields.Count - 1 do begin
+      OldFieldName := OldName + Fields[i].FieldName;
+      if Copy(Fields[i].Name, 1, Length(OldFieldName)) = OldFieldName then
+        Fields[i].Name := CheckName(Value + Fields[i].FieldName);
+    end;
+end;
+
+procedure TDataSet.SetOnFilterRecord(const Value: TFilterRecordEvent);
+
+begin
+  CheckBiDirectional;
+  FOnFilterRecord := Value;
+end;
+
+procedure TDataSet.SetRecNo(Value: Longint);
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.SetState(Value: TDataSetState);
+
+begin
+  If Value<>FState then
+    begin
+    FState:=Value;
+    if Value=dsBrowse then
+      FModified:=false;
+    DataEvent(deUpdateState,0);
+    end;
+end;
+
+function TDataSet.TempBuffer: TRecordBuffer;
+
+begin
+  Result := FBuffers[FRecordCount];
+end;
+
+procedure TDataSet.UpdateIndexDefs;
+
+begin
+  // Empty Abstract
+end;
+
+function TDataSet.AllocRecordBuffer: TRecordBuffer;
+begin
+  Result := nil;
+end;
+
+procedure TDataSet.FreeRecordBuffer(var Buffer: TRecordBuffer);
+begin
+  // empty stub
+end;
+
+procedure TDataSet.GetBookmarkData(Buffer: TRecordBuffer; Data: Pointer);
+var
+  LBookmark: TBookmark;
+begin
+  LBookmark := nil;
+  SetLength(LBookmark, BookmarkSize);
+  GetBookmarkData(TRecBuf(Buffer), LBookmark);
+  if Assigned(Data) and (BookmarkSize > 0) then
+    Move(LBookmark[0], Data^, BookmarkSize);
+end;
+
+procedure TDataSet.GetBookmarkData(Buffer: TRecBuf; Data: TBookmark);
+begin
+  // empty stub
+end;
+
+function TDataSet.GetBookmarkFlag(Buffer: TRecordBuffer): TBookmarkFlag;
+begin
+  Result := GetBookmarkFlag(TRecBuf(Buffer));
+end;
+
+function TDataSet.GetBookmarkFlag(Buffer: TRecBuf): TBookmarkFlag;
+begin
+  Result := bfCurrent;
+end;
+
+function TDataSet.ControlsDisabled: Boolean;
+
+begin
+  Result := (FDisableControlsCount > 0);
+end;
+
+function TDataSet.ActiveBuffer: TRecordBuffer;
+
+begin
+{$ifdef dsdebug}
+  Writeln ('Active buffer requested. Returning record number:',ActiveRecord);
+{$endif}
+  Result:=FBuffers[FActiveRecord];
+end;
+
+procedure TDataSet.Append;
+
+begin
+  DoInsertAppend(True);
+end;
+
+procedure TDataSet.InternalInsert;
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.AppendRecord(const Values: array of const);
+
+begin
+  DoInsertAppendRecord(Values,True);
+end;
+
+function TDataSet.BookmarkValid(ABookmark: TBookmark): Boolean;
+{
+  Should be overridden by descendant objects.
+}
+begin
+  Result:=False
+end;
+
+procedure TDataSet.Cancel;
+
+begin
+  If State in [dsEdit,dsInsert] then
+    begin
+    DataEvent(deCheckBrowseMode,0);
+    DoBeforeCancel;
+    UpdateCursorPos;
+    InternalCancel;
+    FreeFieldBuffers;
+    if (State = dsInsert) and (FRecordCount = 1) then
+      begin
+      FEOF := true;
+      FBOF := true;
+      FRecordCount := 0;
+      InitRecord(ActiveBuffer);
+      SetState(dsBrowse);
+      DataEvent(deDatasetChange,0);
+      end
+    else
+      begin
+      SetState(dsBrowse);
+      SetCurrentRecord(FActiveRecord);
+      resync([]);
+      end;
+    DoAfterCancel;
+    end;
+end;
+
+procedure TDataSet.CheckBrowseMode;
+
+begin
+  CheckActive;
+  DataEvent(deCheckBrowseMode,0);
+  Case State of
+    dsEdit,dsInsert: begin
+      UpdateRecord;
+      If Modified then Post else Cancel;
+    end;
+    dsSetKey: Post;
+  end;
+end;
+
+procedure TDataSet.ClearFields;
+
+
+begin
+  if not (State in dsEditModes) then
+    DatabaseError(SNotEditing, Self);
+  DataEvent(deCheckBrowseMode, 0);
+  FreeFieldBuffers;
+  InternalInitRecord(ActiveBuffer);
+  if State <> dsSetKey then GetCalcFields(ActiveBuffer);
+  DataEvent(deRecordChange, 0);
+end;
+
+procedure TDataSet.Close;
+
+begin
+  Active:=False;
+end;
+
+function TDataSet.CompareBookmarks(Bookmark1, Bookmark2: TBookmark): Longint;
+
+begin
+  Result:=0;
+end;
+
+function TDataSet.CreateBlobStream(Field: TField; Mode: TBlobStreamMode
+  ): TStream;
+
+
+begin
+  Result:=Nil;
+end;
+
+procedure TDataSet.CursorPosChanged;
+
+
+begin
+  FCurrentRecord:=-1;
+end;
+
+procedure TDataSet.Delete;
+
+begin
+  If Not CanModify then
+    DatabaseError(SDatasetReadOnly,Self);
+  If IsEmpty then
+    DatabaseError(SDatasetEmpty,Self);
+  if State in [dsInsert] then
+  begin
+    Cancel;
+  end else begin
+    DataEvent(deCheckBrowseMode,0);
+{$ifdef dsdebug}
+    writeln ('Delete: checking required fields');
+{$endif}
+    DoBeforeDelete;
+    DoBeforeScroll;
+    If Not TryDoing(@InternalDelete,OnDeleteError) then exit;
+{$ifdef dsdebug}
+    writeln ('Delete: Internaldelete succeeded');
+{$endif}
+    FreeFieldBuffers;
+    SetState(dsBrowse);
+{$ifdef dsdebug}
+    writeln ('Delete: Browse mode set');
+{$endif}
+    SetCurrentRecord(FActiveRecord);
+    Resync([]);
+    DoAfterDelete;
+    DoAfterScroll;
+  end;
+end;
+
+procedure TDataSet.DisableControls;
+
+
+begin
+  If FDisableControlsCount=0 then
+    begin
+    { Save current state,
+      needed to detect change of state when enabling controls.
+    }
+    FDisableControlsState:=FState;
+    FEnableControlsEvent:=deDatasetChange;
+    end;
+  Inc(FDisableControlsCount);
+end;
+
+procedure TDataSet.DoInsertAppend(DoAppend: Boolean);
+
+
+  procedure DoInsert(DoAppend : Boolean);
+
+  Var BookBeforeInsert : TBookmark;
+      TempBuf : pointer;
+
+  begin
+  // need to scroll up al buffers after current one,
+  // but copy current bookmark to insert buffer.
+  If FRecordCount > 0 then
+    BookBeforeInsert:=Bookmark;
+
+  if not DoAppend then
+    begin
+    if FRecordCount > 0 then
+      begin
+      TempBuf := FBuffers[FBufferCount];
+      move(FBuffers[FActiveRecord],FBuffers[FActiveRecord+1],(FBufferCount-FActiveRecord)*sizeof(FBuffers[0]));
+      FBuffers[FActiveRecord]:=TempBuf;
+      end;
+    end
+  else if FRecordCount=FBufferCount then
+    ShiftBuffersBackward
+  else
+    begin
+    if FRecordCount>0 then
+      inc(FActiveRecord);
+    end;
+
+  // Active buffer is now edit buffer. Initialize.
+  InitRecord(FBuffers[FActiveRecord]);
+  cursorposchanged;
+
+  // Put bookmark in edit buffer.
+  if FRecordCount=0 then
+    SetBookmarkFlag(ActiveBuffer,bfEOF)
+  else
+    begin
+    fBOF := false;
+    // 29:01:05, JvdS: Why is this here?!? It can result in records with the same bookmark-data?
+    // I would say that the 'internalinsert' should do this. But I don't know how Tdbf handles it
+
+    // 1-apr-06, JvdS: It just sets the bookmark of the newly inserted record to the place
+    // where the record should be inserted. So it is ok.
+    if FRecordCount > 0 then
+      begin
+      SetBookMarkData(ActiveBuffer,pointer(BookBeforeInsert));
+      FreeBookmark(BookBeforeInsert);
+      end;
+    end;
+
+  InternalInsert;
+
+  // update buffer count.
+  If FRecordCount<FBufferCount then
+    Inc(FRecordCount);
+  end;
+
+begin
+  CheckBrowseMode;
+  If Not CanModify then
+    DatabaseError(SDatasetReadOnly,Self);
+  DoBeforeInsert;
+  DoBeforeScroll;
+  If Not DoAppend then
+    begin
+{$ifdef dsdebug}
+    Writeln ('going to insert mode');
+{$endif}
+    DoInsert(false);
+    end
+  else
+    begin
+{$ifdef dsdebug}
+    Writeln ('going to append mode');
+{$endif}
+    ClearBuffers;
+    InternalLast;
+    GetPriorRecords;
+    if FRecordCount>0 then
+      FActiveRecord:=FRecordCount-1;
+    DoInsert(True);
+    SetBookmarkFlag(ActiveBuffer,bfEOF);
+    FBOF :=False;
+    FEOF := true;
+    end;
+  SetState(dsInsert);
+  try
+    DoOnNewRecord;
+  except
+    SetCurrentRecord(FActiveRecord);
+    resync([]);
+    raise;
+  end;
+  // mark as not modified.
+  FModified:=False;
+  // Final events.
+  DataEvent(deDatasetChange,0);
+  DoAfterInsert;
+  DoAfterScroll;
+{$ifdef dsdebug}
+  Writeln ('Done with append');
+{$endif}
+end;
+
+procedure TDataSet.Edit;
+
+begin
+  If State in [dsEdit,dsInsert] then exit;
+  CheckBrowseMode;
+  If Not CanModify then
+    DatabaseError(SDatasetReadOnly,Self);
+  If FRecordCount = 0 then
+    begin
+    Append;
+    Exit;
+    end;
+  DoBeforeEdit;
+  If Not TryDoing(@InternalEdit,OnEditError) then exit;
+  GetCalcFields(ActiveBuffer);
+  SetState(dsEdit);
+  DataEvent(deRecordChange,0);
+  DoAfterEdit;
+end;
+
+procedure TDataSet.EnableControls;
+
+
+begin
+  if FDisableControlsCount > 0 then
+    Dec(FDisableControlsCount);
+
+  if FDisableControlsCount = 0 then begin
+    if FState <> FDisableControlsState then
+      DataEvent(deUpdateState, 0);
+
+    if (FState <> dsInactive) and (FDisableControlsState <> dsInactive) then
+      DataEvent(FEnableControlsEvent, 0);
+  end;
+end;
+
+function TDataSet.FieldByName(const FieldName: string): TField;
+
+
+begin
+  Result:=FindField(FieldName);
+  If Result=Nil then
+    DatabaseErrorFmt(SFieldNotFound,[FieldName],Self);
+end;
+
+function TDataSet.FindField(const FieldName: string): TField;
+
+
+begin
+  Result:=FFieldList.FindField(FieldName);
+end;
+
+function TDataSet.FindFirst: Boolean;
+
+
+begin
+  Result:=False;
+end;
+
+function TDataSet.FindLast: Boolean;
+
+
+begin
+  Result:=False;
+end;
+
+function TDataSet.FindNext: Boolean;
+
+
+begin
+  Result:=False;
+end;
+
+function TDataSet.FindPrior: Boolean;
+
+
+begin
+  Result:=False;
+end;
+
+procedure TDataSet.First;
+
+
+begin
+  CheckBrowseMode;
+  DoBeforeScroll;
+  if not FIsUniDirectional then
+    ClearBuffers
+  else if not FBof then
+    begin
+    Active := False;
+    Active := True;
+    end;
+  try
+    InternalFirst;
+    if not FIsUniDirectional then GetNextRecords;
+  finally
+    FBOF:=True;
+    DataEvent(deDatasetChange,0);
+    DoAfterScroll;
+    end;
+end;
+
+procedure TDataSet.FreeBookmark(ABookmark: TBookmark);
+
+
+begin
+  {$ifdef noautomatedbookmark}
+   FreeMem(ABookMark,FBookMarkSize);
+  {$endif}
+end;
+
+function TDataSet.GetBookmark: TBookmark;
+
+
+begin
+  if BookmarkAvailable then
+    begin
+    {$ifdef noautomatedbookmark}
+      GetMem (Result,FBookMarkSize);
+    {$else}
+      setlength(Result,FBookMarkSize);
+    {$endif}
+    GetBookMarkdata(ActiveBuffer,pointer(Result));
+    end
+  else
+    Result:=Nil;
+end;
+
+function TDataSet.GetCurrentRecord(Buffer: TRecordBuffer): Boolean;
+
+
+begin
+  Result:=False;
+end;
+
+procedure TDataSet.GetFieldList(List: TList; const FieldNames: string);
+
+var
+  F: TField;
+  N: String;
+  StrPos: Integer;
+
+begin
+  if (FieldNames = '') or (List = nil) then
+    Exit;
+  StrPos := 1;
+  repeat
+    N := ExtractFieldName(FieldNames, StrPos);
+    F := FieldByName(N);
+    List.Add(F);
+  until StrPos > Length(FieldNames);
+end;
+
+procedure TDataSet.GetFieldNames(List: TStrings);
+
+
+begin
+  FFieldList.GetFieldNames(List);
+end;
+
+procedure TDataSet.GotoBookmark(const ABookmark: TBookmark);
+
+
+begin
+  If Assigned(ABookMark) then
+    begin
+    CheckBrowseMode;
+    DoBeforeScroll;
+    InternalGotoBookMark(pointer(ABookMark));
+    Resync([rmExact,rmCenter]);
+    DoAfterScroll;
+    end;
+end;
+
+procedure TDataSet.Insert;
+
+begin
+  DoInsertAppend(False);
+end;
+
+procedure TDataSet.InsertRecord(const Values: array of const);
+
+begin
+  DoInsertAppendRecord(Values,False);
+end;
+
+function TDataSet.IsEmpty: Boolean;
+
+begin
+  Result:=(fBof and fEof) and
+          (not (State = dsInsert)); // After an insert on an empty dataset, both fBof and fEof are true
+end;
+
+function TDataSet.IsLinkedTo(ADataSource: TDataSource): Boolean;
+
+begin
+//!! Not tested, I never used nested DS
+  if (ADataSource = nil) or (ADataSource.Dataset = nil) then begin
+    Result := False
+  end else if ADataSource.Dataset = Self then begin
+    Result := True;
+  end else begin
+    Result := ADataSource.Dataset.IsLinkedTo(ADataSource.Dataset.DataSource);
+  end;
+//!! DataSetField not implemented
+end;
+
+function TDataSet.IsSequenced: Boolean;
+
+begin
+  Result := True;
+end;
+
+procedure TDataSet.Last;
+
+begin
+  CheckBiDirectional;
+  CheckBrowseMode;
+  DoBeforeScroll;
+  ClearBuffers;
+  try
+    InternalLast;
+    GetPriorRecords;
+    if FRecordCount>0 then
+      FActiveRecord:=FRecordCount-1
+  finally
+    FEOF:=true;
+    DataEvent(deDataSetChange, 0);
+    DoAfterScroll;
+    end;
+end;
+
+function TDataSet.MoveBy(Distance: Longint): Longint;
+Var
+  TheResult: Integer;
+
+  Function ScrollForward : Integer;
+  begin
+    Result:=0;
+{$ifdef dsdebug}
+    Writeln('Scrolling forward : ',Distance);
+    Writeln('Active buffer : ',FActiveRecord);
+    Writeln('RecordCount   : ',FRecordCount);
+    WriteLn('BufferCount   : ',FBufferCount);
+{$endif}
+    FBOF:=False;
+    While (Distance>0) and not FEOF do
+      begin
+      If FActiveRecord<FRecordCount-1 then
+        begin
+        Inc(FActiveRecord);
+        Dec(Distance);
+        Inc(TheResult); //Inc(Result);
+        end
+      else
+        begin
+{$ifdef dsdebug}
+       Writeln('Moveby : need next record');
+{$endif}
+        If GetNextRecord then
+          begin
+          Dec(Distance);
+          Dec(Result);
+          Inc(TheResult); //Inc(Result);
+          end
+        else
+          FEOF:=true;
+        end;
+      end
+  end;
+
+  Function ScrollBackward : Integer;
+  begin
+    CheckBiDirectional;
+    Result:=0;
+{$ifdef dsdebug}
+    Writeln('Scrolling backward : ',Abs(Distance));
+    Writeln('Active buffer : ',FActiveRecord);
+    Writeln('RecordCunt    : ',FRecordCount);
+    WriteLn('BufferCount   : ',FBufferCount);
+{$endif}
+    FEOF:=False;
+    While (Distance<0) and not FBOF do
+      begin
+      If FActiveRecord>0 then
+        begin
+        Dec(FActiveRecord);
+        Inc(Distance);
+        Dec(TheResult); //Dec(Result);
+        end
+      else
+        begin
+       {$ifdef dsdebug}
+       Writeln('Moveby : need next record');
+       {$endif}
+        If GetPriorRecord then
+          begin
+          Inc(Distance);
+          Inc(Result);
+          Dec(TheResult); //Dec(Result);
+          end
+        else
+          FBOF:=true;
+        end;
+      end
+  end;
+
+Var
+  Scrolled : Integer;
+
+begin
+  CheckBrowseMode;
+  Result:=0; TheResult:=0;
+  DoBeforeScroll;
+  If (Distance = 0) or
+     ((Distance>0) and FEOF) or
+     ((Distance<0) and FBOF) then
+    exit;
+  Try
+    Scrolled := 0;
+    If Distance>0 then
+      Scrolled:=ScrollForward
+    else
+      Scrolled:=ScrollBackward;
+  finally
+{$ifdef dsdebug}
+    WriteLn('ActiveRecord=', FActiveRecord,' FEOF=',FEOF,' FBOF=',FBOF);
+{$Endif}
+    DataEvent(deDatasetScroll,Scrolled);
+    DoAfterScroll;
+    Result:=TheResult;
+  end;
+end;
+
+procedure TDataSet.Next;
+
+begin
+  if BlockReadSize>0 then
+    BlockReadNext
+  else
+    MoveBy(1);
+end;
+
+procedure TDataSet.BlockReadNext;
+begin
+  MoveBy(1);
+end;
+
+procedure TDataSet.Open;
+
+begin
+  Active:=True;
+end;
+
+procedure TDataSet.Post;
+
+begin
+  UpdateRecord;
+  if State in [dsEdit,dsInsert] then
+    begin
+    DataEvent(deCheckBrowseMode,0);
+{$ifdef dsdebug}
+    writeln ('Post: checking required fields');
+{$endif}
+    DoBeforePost;
+    If Not TryDoing(@InternalPost,OnPostError) then exit;
+    cursorposchanged;
+{$ifdef dsdebug}
+    writeln ('Post: Internalpost succeeded');
+{$endif}
+    FreeFieldBuffers;
+// First set the state to dsBrowse, then the Resync, to prevent the calling of
+// the deDatasetChange event, while the state is still 'editable', while the db isn't
+    SetState(dsBrowse);
+    Resync([]);
+{$ifdef dsdebug}
+    writeln ('Post: Browse mode set');
+{$endif}
+    DoAfterPost;
+    end
+  else if State<>dsSetKey then
+    DatabaseErrorFmt(SNotEditing, [Name], Self);
+end;
+
+procedure TDataSet.Prior;
+
+begin
+  MoveBy(-1);
+end;
+
+procedure TDataSet.Refresh;
+
+begin
+  CheckbrowseMode;
+  DoBeforeRefresh;
+  UpdateCursorPos;
+  InternalRefresh;
+{ SetCurrentRecord is called by UpdateCursorPos already, so as long as
+  InternalRefresh doesn't do strange things this should be ok. }
+//  SetCurrentRecord(FActiveRecord);
+  Resync([]);
+  DoAfterRefresh;
+end;
+
+procedure TDataSet.RegisterDataSource(ADataSource: TDataSource);
+
+begin
+  FDataSources.Add(ADataSource);
+  RecalcBufListSize;
+end;
+
+
+procedure TDataSet.Resync(Mode: TResyncMode);
+
+var i,count : integer;
+
+begin
+  // See if we can find the requested record.
+{$ifdef dsdebug}
+    Writeln ('Resync called');
+{$endif}
+  if FIsUnidirectional then Exit;
+// place the cursor of the underlying dataset to the active record
+//  SetCurrentRecord(FActiveRecord);
+
+// Now look if the data on the current cursor of the underlying dataset is still available
+  If GetRecord(FBuffers[0],gmCurrent,False)<>grOk Then
+// If that fails and rmExact is set, then raise an exception
+    If rmExact in Mode then
+      DatabaseError(SNoSuchRecord,Self)
+// else, if rmexact is not set, try to fetch the next  or prior record in the underlying dataset
+    else if (GetRecord(FBuffers[0],gmNext,True)<>grOk) and
+            (GetRecord(FBuffers[0],gmPrior,True)<>grOk) then
+      begin
+{$ifdef dsdebug}
+      Writeln ('Resync: fuzzy resync');
+{$endif}
+      // nothing found, invalidate buffer and bail out.
+      ClearBuffers;
+      DataEvent(deDatasetChange,0);
+      exit;
+      end;
+  FCurrentRecord := 0;
+  FEOF := false;
+  FBOF := false;
+
+// If we've arrived here, FBuffer[0] is the current record
+  If (rmCenter in Mode) then
+    count := (FRecordCount div 2)
+  else
+    count := FActiveRecord;
+  i := 0;
+  FRecordCount := 1;
+  FActiveRecord := 0;
+
+// Fill the buffers before the active record
+  while (i < count) and GetPriorRecord do
+    inc(i);
+  FActiveRecord := i;
+// Fill the rest of the buffer
+  GetNextRecords;
+// If the buffer is not full yet, try to fetch some more prior records
+  if FRecordCount < FBufferCount then inc(FActiveRecord,getpriorrecords);
+// That's all folks!
+  DataEvent(deDatasetChange,0);
+end;
+
+procedure TDataSet.SetFields(const Values: array of const);
+
+Var I  : longint;
+begin
+  For I:=0 to high(Values) do
+    Fields[I].AssignValue(Values[I]);
+end;
+
+function TDataSet.Translate(Src, Dest: PAnsiChar; ToOem: Boolean): Integer;
+
+begin
+  strcopy(dest,src);
+  Result:=StrLen(dest);
+end;
+
+function TDataSet.TryDoing(P: TDataOperation; Ev: TDatasetErrorEvent): Boolean;
+
+Var Retry : TDataAction;
+
+begin
+{$ifdef dsdebug}
+  Writeln ('Trying to do');
+  If P=Nil then writeln ('Procedure to call is nil !!!');
+{$endif dsdebug}
+  Result:=True;
+  Retry:=daRetry;
+  while Retry=daRetry do
+    Try
+{$ifdef dsdebug}
+      Writeln ('Trying : updatecursorpos');
+{$endif dsdebug}
+      UpdateCursorPos;
+{$ifdef dsdebug}
+      Writeln ('Trying to do it');
+{$endif dsdebug}
+      P;
+      exit;
+    except
+      On E : EDatabaseError do
+        begin
+        retry:=daFail;
+        If Assigned(Ev) then
+          Ev(Self,E,Retry);
+        Case Retry of
+          daFail : Raise;
+          daAbort : Abort;
+        end;
+        end;
+    else
+      Raise;
+    end;
+{$ifdef dsdebug}
+  Writeln ('Exit Trying to do');
+{$endif dsdebug}
+end;
+
+procedure TDataSet.UpdateCursorPos;
+
+begin
+  If FRecordCount>0 then
+    SetCurrentRecord(FActiveRecord);
+end;
+
+procedure TDataSet.UpdateRecord;
+
+begin
+  if not (State in dsEditModes) then
+    DatabaseErrorFmt(SNotEditing, [Name], Self);
+  DataEvent(deUpdateRecord, 0);
+end;
+
+function TDataSet.UpdateStatus: TUpdateStatus;
+
+begin
+  Result:=usUnmodified;
+end;
+
+procedure TDataSet.RemoveField(Field: TField);
+
+begin
+  //!! To be implemented
+end;
+
+procedure TDataSet.SetConstraints(Value: TCheckConstraints);
+begin
+  FConstraints.Assign(Value);
+end;
+
+function TDataSet.GetfieldCount: Integer;
+
+begin
+  Result:=FFieldList.Count;
+end;
+
+procedure TDataSet.ShiftBuffersBackward;
+
+var TempBuf : pointer;
+
+begin
+  TempBuf := FBuffers[0];
+  move(FBuffers[1],FBuffers[0],(FBufferCount)*sizeof(FBuffers[0]));
+  FBuffers[BufferCount]:=TempBuf;
+end;
+
+procedure TDataSet.ShiftBuffersForward;
+
+var TempBuf : pointer;
+
+begin
+  TempBuf := FBuffers[FBufferCount];
+  move(FBuffers[0],FBuffers[1],(FBufferCount)*sizeof(FBuffers[0]));
+  FBuffers[0]:=TempBuf;
+end;
+
+function TDataSet.GetFieldValues(const FieldName: string): Variant;
+
+var i: Integer;
+    FieldList: TList;
+begin
+  FieldList := TList.Create;
+  try
+    GetFieldList(FieldList, FieldName);
+    if FieldList.Count>1 then begin
+      Result := VarArrayCreate([0, FieldList.Count - 1], varVariant);
+      for i := 0 to FieldList.Count - 1 do
+        Result[i] := TField(FieldList[i]).Value;
+    end else
+      Result := FieldByName(FieldName).Value;
+  finally
+    FieldList.Free;
+  end;
+end;
+
+procedure TDataSet.SetFieldValues(const FieldName: string; Value: Variant);
+
+var
+  i, l, h : Integer;
+  FieldList: TList;
+begin
+  if VarIsArray(Value) then begin
+    FieldList := TList.Create;
+    try
+      GetFieldList(FieldList, FieldName);
+      l := VarArrayLowBound(Value, 1);
+      h := VarArrayHighBound(Value, 1);
+      if (FieldList.Count = 1) and (l < h) then
+        // Allow for a field type that can deal with an array
+        FieldByName(FieldName).Value := Value
+      else
+        for i := 0 to FieldList.Count - 1 do
+          TField(FieldList[i]).Value := Value[l+i];
+    finally
+      FieldList.Free;
+    end;
+  end else
+    FieldByName(FieldName).Value := Value;
+end;
+
+function TDataSet.Locate(const KeyFields: string; const KeyValues: Variant;
+  Options: TLocateOptions): boolean;
+
+begin
+  CheckBiDirectional;
+  Result := False;
+end;
+
+function TDataSet.Lookup(const KeyFields: string; const KeyValues: Variant;
+  const ResultFields: string): Variant;
+
+begin
+  CheckBiDirectional;
+  Result := Null;
+end;
+
+
+procedure TDataSet.UnRegisterDataSource(ADataSource: TDataSource);
+
+begin
+  FDataSources.Remove(ADataSource);
+end;
+
+{------------------------------------------------------------------------------}
+{ IProviderSupport methods}
+
+procedure TDataSet.PSEndTransaction(Commit: Boolean);
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSExecute;
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSExecuteStatement(const ASQL: string; AParams: TParams;
+  ResultSet: Pointer): Integer;
+begin
+  Result := 0;
+  DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSGetAttributes(List: TList);
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetCommandText: string;
+begin
+  Result := '';
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetCommandType: TPSCommandType;
+begin
+  Result := ctUnknown;
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetDefaultOrder: TIndexDef;
+begin
+  Result := nil;
+  //DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetIndexDefs(IndexTypes: TIndexOptions): TIndexDefs;
+begin
+  Result := nil;
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetKeyFields: string;
+begin
+  Result := '';
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetParams: TParams;
+begin
+  Result := nil;
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetQuoteChar: string;
+begin
+  Result := '';
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetTableName: string;
+begin
+  Result := '';
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSGetUpdateException(E: Exception; Prev: EUpdateError
+  ): EUpdateError;
+begin
+  if Prev <> nil then
+    Result := EUpdateError.Create(E.Message, '', 0, Prev.ErrorCode, E)
+  else
+    Result := EUpdateError.Create(E.Message, '', 0, 0, E)
+end;
+
+function TDataSet.PSInTransaction: Boolean;
+begin
+  Result := False;
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSIsSQLBased: Boolean;
+begin
+  Result := False;
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSIsSQLSupported: Boolean;
+begin
+  Result := False;
+  DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSReset;
+begin
+  //DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSSetCommandText(const CommandText: string);
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSSetParams(AParams: TParams);
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+procedure TDataSet.PSStartTransaction;
+begin
+  DatabaseError('Provider support not available', Self);
+end;
+
+function TDataSet.PSUpdateRecord(UpdateKind: TUpdateKind; Delta: TDataSet
+  ): Boolean;
+begin
+  Result := False;
+  DatabaseError('Provider support not available', Self);
+end;
+
+{------------------------------------------------------------------------------}
+
+operator Enumerator(ADataSet: TDataSet): TDataSetEnumerator;
+begin
+ Result:=TDataSetEnumerator.Create(ADataSet);
+end;
+
+constructor TDataSetEnumerator.Create(ADataSet: TDataSet);
+begin
+  inherited Create;
+  FDataSet:=ADataSet;
+  FBOF:=True;
+  FDataSet.First;
+end;
+
+function TDataSetEnumerator.GetCurrent: TFields;
+begin
+  Result := FDataSet.Fields;
+end;
+
+function TDataSetEnumerator.MoveNext: Boolean;
+
+begin
+  if FBOF then
+    FBOF:=False
+  else
+    FDataSet.Next;
+  Result:=not FDataSet.EOF;
+end;
+
+function TDataSet.GetRecord(Buffer: TRecordBuffer; GetMode: TGetMode; DoCheck: Boolean): TGetResult;
+begin
+  Result := GetRecord(TRecBuf(Buffer), GetMode, DoCheck);
+end;
+
+function TDataSet.GetRecord(Buffer: TRecBuf; GetMode: TGetMode; DoCheck: Boolean): TGetResult;
+begin
+  { neither form overridden: what the abstract method used to report }
+  Result := grError;
+end;
+
+procedure TDataSet.CalculateFields(Buffer: TRecBuf);
+begin
+  CalculateFields(TRecordBuffer(Buffer));
+end;
+
+procedure TDataSet.GetCalcFields(Buffer: TRecBuf);
+begin
+  GetCalcFields(TRecordBuffer(Buffer));
+end;
+{
+    This file is part of the Free Pascal run time library.
+    Copyright (c) 1999-2014 by Michael Van Canneyt, member of the
+    Free Pascal development team
+
+    TFields and related components implementations.
+
+    See the file COPYING.FPC, included in this distribution,
+    for details about the copyright.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ **********************************************************************}
+{Procedure DumpMem (P : Pointer;Size : Longint);
+
+var i : longint;
+
+begin
+  Write ('Memory dump : ');
+  For I:=0 to Size-1 do
+    Write (Pbyte(P)[i],' ');
+  Writeln;
+end;}
+
+{ ---------------------------------------------------------------------
+    TFieldDef
+  ---------------------------------------------------------------------}
+
+constructor TFieldDef.Create(ACollection: TCollection);
+
+begin
+  Inherited Create(ACollection);
+  FFieldNo:=Index+1;
+end;
+
+constructor TFieldDef.Create(AOwner: TFieldDefs; const AName: string;
+  ADataType: TFieldType; ASize: Integer; ARequired: Boolean; AFieldNo: Longint;
+  ACodePage: TSystemCodePage);
+
+begin
+{$ifdef dsdebug }
+  Writeln('TFieldDef.Create : ',Aname,'(',AFieldNo,')');
+{$endif}
+  Inherited Create(AOwner);
+  Name:=Aname;
+  FDatatype:=ADatatype;
+  FSize:=ASize;
+  FRequired:=ARequired;
+  FPrecision:=-1;
+  FFieldNo:=AFieldNo;
+  case FDataType of
+    ftString, ftFixedChar, ftMemo:
+      FCodePage := ACodePage;
+    ftWideString, ftFixedWideChar, ftWideMemo:
+      FCodePage := CP_UTF16;
+    else
+      FCodePage := 0;
+  end;
+end;
+
+destructor TFieldDef.Destroy;
+
+begin
+  Inherited Destroy;
+end;
+
+function TFieldDef.AddChild: TFieldDef;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TFieldDef.AddChild
+  // Adds a new TFieldDef object to the ChildDefs array.
+end;
+
+function TFieldDef.GetChildDefs: TFieldDefs;
+begin
+  Result:=nil;
+end;
+
+procedure TFieldDef.SetChildDefs(AValue: TFieldDefs);
+begin
+
+end;
+
+function TFieldDef.HasChildDefs: Boolean;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TFieldDef.HasChildDefs
+  Result:=False;
+end;
+
+function TFieldDef.GetParentDef: TFieldDef;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TFieldDef.ParentDef
+  Result:=nil;
+end;
+
+procedure TFieldDef.Assign(APersistent: TPersistent);
+var fd: TFieldDef;
+begin
+  fd := nil;
+  if APersistent is TFieldDef then
+    fd := APersistent as TFieldDef;
+  if Assigned(fd) then begin
+    Collection.BeginUpdate;
+    try
+      Name := fd.Name;
+      DataType := fd.DataType;
+      Size := fd.Size;
+      Precision := fd.Precision;
+      FRequired := fd.Required;
+      FCodePage := fd.FCodePage;
+    finally
+      Collection.EndUpdate;
+    end;
+  end
+  else
+    inherited Assign(APersistent);
+end;
+
+function TFieldDef.CreateField(AOwner: TComponent; ParentField: TObjectField = nil; const FieldName: string = ''; CreateChildren: Boolean = True): TField;
+
+var TheField : TFieldClass;
+
+begin
+{$ifdef dsdebug}
+  Writeln ('Creating field '+FNAME);
+{$endif dsdebug}
+  TheField:=GetFieldClass;
+  if TheField=Nil then
+    DatabaseErrorFmt(SUnknownFieldType,[FName]);
+  Result:=TheField.Create(AOwner);
+  Try
+    Result.FFieldDef:=Self;
+    Result.Size:=FSize;
+    Result.Required:=FRequired;
+    Result.FFieldName:=FName;
+    Result.FDisplayLabel:=DisplayName;
+    Result.FFieldNo:=Self.FieldNo;
+    Result.SetFieldType(DataType);
+    Result.FReadOnly:=(faReadOnly in Attributes);
+{$ifdef dsdebug}
+    Writeln ('TFieldDef.CreateField : Result Fieldno : ',Result.FieldNo,'; Self : ',FieldNo);
+    Writeln ('TFieldDef.CreateField : Trying to set dataset');
+{$endif dsdebug}
+    Result.Dataset:=TFieldDefs(Collection).Dataset;
+    if (Result is TStringField) then
+      TStringField(Result).FCodePage := FCodePage
+    else if (Result is TMemoField) then
+      TMemoField(Result).FCodePage := FCodePage
+    else if (Result is TFloatField) then
+      TFloatField(Result).Precision := FPrecision
+    else if (Result is TBCDField) then
+      TBCDField(Result).Precision := FPrecision
+    else if (Result is TFmtBCDField) then
+      TFmtBCDField(Result).Precision := FPrecision;
+  except
+    Result.Free;
+    Raise;
+  end;
+end;
+
+procedure TFieldDef.SetAttributes(AValue: TFieldAttributes);
+begin
+  FAttributes := AValue;
+  Changed(False);
+end;
+
+procedure TFieldDef.SetDataType(AValue: TFieldType);
+begin
+  FDataType := AValue;
+  Changed(False);
+end;
+
+procedure TFieldDef.SetPrecision(const AValue: Longint);
+begin
+  FPrecision := AValue;
+  Changed(False);
+end;
+
+function TFieldDef.GetSize: Integer;
+begin
+  Result := FSize;
+end;
+
+procedure TFieldDef.SetSize(const AValue: Integer);
+begin
+  FSize := AValue;
+  Changed(False);
+end;
+
+procedure TFieldDef.SetRequired(const AValue: Boolean);
+begin
+  FRequired := AValue;
+  Changed(False);
+end;
+
+function TFieldDef.GetFieldClass: TFieldClass;
+
+begin
+  //!! Should be owner as tdataset but that doesn't work ??
+
+  If Assigned(Collection) And
+     (Collection is TFieldDefs) And
+     Assigned(TFieldDefs(Collection).Dataset) then
+    Result:=TFieldDefs(Collection).Dataset.GetFieldClass(FDataType)
+  else
+    Result:=Nil;
+end;
+
+function TFieldDef.GetCharSize: Word;
+begin
+  case FDataType of
+   ftGuid:
+     Result := 1;
+   ftString, ftFixedChar:
+     case FCodePage of
+       CP_UTF8: Result := 4;
+       else     Result := 1;
+     end;
+   ftWideString, ftFixedWideChar:
+     Result := 2;
+   else
+     Result := 0;
+  end;
+end;
+
+{ ---------------------------------------------------------------------
+    TFieldDefs
+  ---------------------------------------------------------------------}
+
+{
+destructor TFieldDefs.Destroy;
+
+begin
+  FItems.Free;
+  // This will destroy all fielddefs since we own them...
+  Inherited Destroy;
+end;
+}
+
+procedure TFieldDefs.Add(const AName: string; ADataType: TFieldType);
+
+begin
+  Add(AName,ADatatype,0,False);
+end;
+
+procedure TFieldDefs.Add(const AName: string; ADataType: TFieldType; ASize : Word);
+
+begin
+  Add(AName,ADatatype,ASize,False);
+end;
+
+procedure TFieldDefs.Add(const AName: string; ADataType: TFieldType; ASize: Word;
+  ARequired: Boolean);
+
+begin
+  If Length(AName)=0 Then
+    DatabaseError(SNeedFieldName);
+  // the fielddef will register itself here as an owned component.
+  // fieldno is 1 based !
+  BeginUpdate;
+  try
+    Add(AName,ADataType,ASize,ARequired,Count+1);
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TFieldDefs.GetItem(Index: Longint): TFieldDef;
+
+begin
+  Result := TFieldDef(inherited Items[Index]);
+end;
+
+procedure TFieldDefs.SetItem(Index: Longint; const AValue: TFieldDef);
+begin
+  inherited Items[Index] := AValue;
+end;
+
+class function TFieldDefs.FieldDefClass: TFieldDefClass;
+begin
+  Result:=TFieldDef;
+end;
+
+constructor TFieldDefs.Create(AOwner: TPersistent);
+var ADataSet: TDataSet;
+begin
+  ADataSet := AOwner as TDataSet;
+  Inherited Create(ADataset, AOwner, FieldDefClass);
+end;
+
+function TFieldDefs.Add(const AName: string; ADataType: TFieldType; ASize, APrecision: Integer;
+  ARequired, AReadOnly: Boolean; AFieldNo: Integer; ACodePage: TSystemCodePage): TFieldDef;
+begin
+  Result:=FieldDefClass.Create(Self, MakeNameUnique(AName), ADataType, ASize, ARequired, AFieldNo, ACodePage);
+  case ADataType of
+    ftBCD, ftFmtBCD:
+      Result.Precision := APrecision;
+  end;
+  if AReadOnly then
+    Result.Attributes := Result.Attributes + [faReadOnly];
+end;
+
+function TFieldDefs.Add(const AName: string; ADataType: TFieldType; ASize: Word; ARequired: Boolean; AFieldNo: Integer): TFieldDef;
+begin
+  Result:=FieldDefClass.Create(Self,AName,ADataType,ASize,ARequired,AFieldNo);
+end;
+
+procedure TFieldDefs.Assign(FieldDefs: TFieldDefs);
+
+var I : longint;
+
+begin
+  Clear;
+  For i:=0 to FieldDefs.Count-1 do
+    With FieldDefs[i] do
+      Add(Name,DataType,Size,Required);
+end;
+
+function TFieldDefs.Find(const AName: string): TFieldDef;
+begin
+  Result := (Inherited Find(AName)) as TFieldDef;
+  if Result=nil then DatabaseErrorFmt(SFieldNotFound,[AName],FDataset);
+end;
+
+{
+procedure TFieldDefs.Clear;
+
+var I : longint;
+
+begin
+  For I:=FItems.Count-1 downto 0 do
+    TFieldDef(Fitems[i]).Free;
+  FItems.Clear;
+end;
+}
+
+procedure TFieldDefs.Update;
+
+begin
+  if not Updated then
+    begin
+    If Assigned(Dataset) then
+      DataSet.InitFieldDefs;
+    Updated := True;
+    end;
+end;
+
+function TFieldDefs.MakeNameUnique(const AName: String): string;
+var DblFieldCount : integer;
+begin
+  DblFieldCount := 0;
+  Result := AName;
+  while assigned(inherited Find(Result)) do
+    begin
+    inc(DblFieldCount);
+    Result := AName + '_' + IntToStr(DblFieldCount);
+    end;
+end;
+
+function TFieldDefs.AddFieldDef: TFieldDef;
+
+begin
+  Result:=FieldDefClass.Create(Self,'',ftUnknown,0,False,Count+1);
+end;
+
+{ ---------------------------------------------------------------------
+    TField
+  ---------------------------------------------------------------------}
+
+Const
+  SBCD = 'BCD';
+  SBoolean = 'Boolean';
+  SDateTime = 'TDateTime';
+  SFloat = 'Float';
+  SInteger = 'Integer';
+  SLargeInt = 'LargeInt';
+  SLongWord = 'LongWord';
+  SVariant = 'Variant';
+  SString = 'String';
+  SBytes = 'Bytes';
+
+constructor TField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  FVisible:=True;
+  FValidChars:=[#0..#255];
+
+  FProviderFlags := [pfInUpdate,pfInWhere];
+end;
+
+destructor TField.Destroy;
+
+begin
+  IF Assigned(FDataSet) then
+    begin
+    FDataSet.Active:=False;
+    if Assigned(FFields) then
+      FFields.Remove(Self);
+    end;
+  FLookupList.Free;
+  Inherited Destroy;
+end;
+
+function TField.AccessError(const TypeName: string): EDatabaseError;
+
+begin
+  Result:=EDatabaseError.CreateFmt(SInvalidTypeConversion,[TypeName,FFieldName]);
+end;
+
+procedure TField.Assign(Source: TPersistent);
+
+begin
+  if Source = nil then Clear
+  else if Source is TField then begin
+    Value := TField(Source).Value;
+  end else
+    inherited Assign(Source);
+end;
+
+procedure TField.AssignValue(const AValue: TVarRec);
+  procedure Error;
+  begin
+    DatabaseErrorFmt(SFieldValueError, [DisplayName]);
+  end;
+
+begin
+  with AValue do
+    case VType of
+      vtInteger:
+        AsInteger := VInteger;
+      vtBoolean:
+        AsBoolean := VBoolean;
+      vtChar:
+        AsString := VChar;
+      vtExtended:
+        AsFloat := VExtended^;
+      vtString:
+        AsString := VString^;
+      vtPointer:
+        if VPointer <> nil then Error;
+      vtPChar:
+        AsString := VPChar;
+      vtObject:
+        if (VObject = nil) or (VObject is TPersistent) then
+          Assign(TPersistent(VObject))
+        else
+          Error;
+      vtCurrency:
+        AsCurrency := VCurrency^;
+      vtVariant:
+        if not VarIsClear(VVariant^) then Self.Value := VVariant^;
+      vtAnsiString:
+        AsAnsiString := AnsiString(VAnsiString);
+      vtUnicodeString:
+        AsUnicodeString := UnicodeString(VUnicodeString);
+      vtWideString:
+        AsWideString := WideString(VWideString);
+      vtInt64:
+        AsLargeInt := VInt64^;
+    else
+      Error;
+    end;
+end;
+
+procedure TField.Bind(Binding: Boolean);
+
+begin
+  if Binding and (FieldKind=fkLookup) then
+    begin
+    if ((FLookupDataSet = nil) or (FLookupKeyFields = '') or
+       (FLookupResultField = '') or (FKeyFields = '')) then
+      DatabaseErrorFmt(SLookupInfoError, [DisplayName]);
+    FFields.CheckFieldNames(FKeyFields);
+    FLookupDataSet.Open;
+    FLookupDataSet.Fields.CheckFieldNames(FLookupKeyFields);
+    FLookupDataSet.FieldByName(FLookupResultField);
+    if FLookupCache then
+      RefreshLookupList;
+    end;
+end;
+
+procedure TField.Change;
+
+begin
+  If Assigned(FOnChange) Then
+    FOnChange(Self);
+end;
+
+procedure TField.CheckInactive;
+
+begin
+  If Assigned(FDataSet) then
+    FDataset.CheckInactive;
+end;
+
+procedure TField.Clear;
+
+begin
+  SetData(Nil);
+end;
+
+procedure TField.DataChanged;
+
+begin
+  FDataset.DataEvent(deFieldChange,ptrint(Self));
+end;
+
+procedure TField.FocusControl;
+var
+  Field1: TField;
+begin
+  Field1 := Self;
+  FDataSet.DataEvent(deFocusControl,ptrint(@Field1));
+end;
+
+procedure TField.FreeBuffers;
+
+begin
+  // Empty. Provided for backward compatibility;
+  // TDataset manages the buffers.
+end;
+
+function TField.GetAsBCD: TBCD;
+begin
+  raise AccessError(SBCD);
+end;
+
+function TField.GetAsBoolean: Boolean;
+begin
+  raise AccessError(SBoolean);
+end;
+
+function TField.GetAsBytes: TBytes;
+begin
+  Result:=Default(TBytes);
+//  Writeln('Allocating ',Datasize,' bytes');
+  SetLength(Result, DataSize);
+  if assigned(result) and not GetData(@Result[0], False) then
+    Result := nil;
+end;
+
+function TField.GetAsCurrency: Currency;
+begin
+  Result := GetAsFloat;
+end;
+
+function TField.GetAsDateTime: TDateTime;
+
+begin
+  raise AccessError(SDateTime);
+end;
+
+function TField.GetAsExtended: Extended;
+begin
+  Result := GetAsFloat;
+end;
+
+function TField.GetAsFloat: Double;
+
+begin
+  raise AccessError(SDateTime);
+end;
+
+function TField.GetAsSingle: Single;
+begin
+  Result := GetAsFloat;
+end;
+
+function TField.GetAsLargeInt: Largeint;
+begin
+  Raise AccessError(SLargeInt);
+end;
+
+function TField.GetAsLongint: Longint;
+
+begin
+  Result:=GetAsInteger;
+end;
+
+function TField.GetAsLongWord: LongWord;
+begin
+  raise AccessError(SLongWord);
+end;
+
+function TField.GetAsInteger: Longint;
+
+begin
+  raise AccessError(SInteger);
+end;
+
+function TField.GetAsVariant: variant;
+
+begin
+  raise AccessError(SVariant);
+end;
+
+function TField.GetAsString: string;
+begin
+  Result := GetClassDesc
+end;
+
+function TField.GetAsAnsiString: AnsiString;
+begin
+  Result := GetAsString;
+end;
+
+function TField.GetAsUnicodeString: UnicodeString;
+begin
+  Result := GetAsString;
+end;
+
+function TField.GetAsUTF8String: UTF8String;
+begin
+{$IF SIZEOF(CHAR)=2}
+  Result := UTF8Encode(GetAsUnicodeString);
+{$ELSE}
+  Result := GetAsAnsiString;
+{$ENDIF}
+end;
+
+function TField.GetAsWideString: WideString;
+begin
+  Result := GetAsUnicodeString;
+end;
+
+function TField.GetOldValue: variant;
+
+var SaveState : TDatasetState;
+
+begin
+  SaveState := FDataset.State;
+  try
+    FDataset.SetTempState(dsOldValue);
+    Result := GetAsVariant;
+  finally
+    FDataset.RestoreState(SaveState);
+  end;
+end;
+
+function TField.GetNewValue: Variant;
+
+var SaveState : TDatasetState;
+
+begin
+  SaveState := FDataset.State;
+  try
+    FDataset.SetTempState(dsNewValue);
+    Result := GetAsVariant;
+  finally
+    FDataset.RestoreState(SaveState);
+  end;
+end;
+
+procedure TField.SetNewValue(const AValue: Variant);
+
+var SaveState : TDatasetState;
+
+begin
+  SaveState := FDataset.State;
+  try
+    FDataset.SetTempState(dsNewValue);
+    SetAsVariant(AValue);
+  finally
+    FDataset.RestoreState(SaveState);
+  end;
+end;
+
+function TField.GetCurValue: Variant;
+
+var SaveState : TDatasetState;
+
+begin
+  SaveState := FDataset.State;
+  try
+    FDataset.SetTempState(dsCurValue);
+    Result := GetAsVariant;
+  finally
+    FDataset.RestoreState(SaveState);
+  end;
+end;
+
+function TField.GetCanModify: Boolean;
+
+begin
+  Result:=Not ReadOnly;
+  If Result then
+    begin
+    Result := FieldKind in [fkData, fkInternalCalc];
+    if Result then
+      begin
+      Result:=Assigned(DataSet) and Dataset.Active;
+      If Result then
+        Result:= DataSet.CanModify;
+      end;
+    end;
+end;
+
+function TField.GetClassDesc: String;
+var ClassN : string;
+begin
+  ClassN := copy(ClassName,2,pos('Field',ClassName)-2);
+  if isNull then
+    result := '(' + LowerCase(ClassN) + ')'
+   else
+    result := '(' + UpperCase(ClassN) + ')';
+end;
+
+function TField.GetData(Buffer: Pointer): Boolean;
+
+begin
+  Result:=GetData(Buffer,True);
+end;
+
+function TField.GetData(Buffer: Pointer; NativeFormat : Boolean): Boolean;
+
+begin
+  IF FDataset=Nil then
+    DatabaseErrorFmt(SNoDataset,[FieldName]);
+  If FValidating then
+    begin
+    result:=assigned(FValueBuffer);
+    If Result and assigned(Buffer) then
+      Move (FValueBuffer^,Buffer^ ,DataSize);
+    end
+  else
+    Result:=FDataset.GetFieldData(Self,Buffer,NativeFormat);
+end;
+
+function TField.GetDataSize: Integer;
+
+begin
+  Result:=0;
+end;
+
+function TField.GetDefaultWidth: Longint;
+
+begin
+  Result:=10;
+end;
+
+function TField.GetDisplayName  : String;
+
+begin
+  If FDisplayLabel<>'' then
+    result:=FDisplayLabel
+  else
+    Result:=FFieldName;
+end;
+
+function TField.IsDisplayLabelStored: Boolean;
+
+begin
+  Result:=(DisplayLabel<>FieldName);
+end;
+
+function TField.IsDisplayWidthStored: Boolean;
+
+begin
+  Result:=(FDisplayWidth<>0);
+end;
+
+function TField.GetLookupList: TLookupList;
+begin
+  if not Assigned(FLookupList) then
+    FLookupList := TLookupList.Create;
+  Result := FLookupList;
+end;
+
+procedure TField.CalcLookupValue;
+begin
+  if FLookupCache then
+    Value := LookupList.ValueOfKey(FDataSet.FieldValues[FKeyFields])
+  else if Assigned(FLookupDataSet) and FLookupDataSet.Active then
+    Value := FLookupDataSet.Lookup(FLookupKeyfields, FDataSet.FieldValues[FKeyFields], FLookupresultField);
+end;
+
+function TField.GetIndex: longint;
+
+begin
+  If Assigned(FDataset) then
+    Result:=FDataset.FFieldList.IndexOf(Self)
+  else
+    Result:=-1;
+end;
+
+function TField.GetLookup: Boolean;
+begin
+  Result := FieldKind = fkLookup;
+end;
+
+procedure TField.SetAlignment(const AValue: TAlignMent);
+begin
+  if FAlignment <> AValue then
+    begin
+    FAlignment := AValue;
+    PropertyChanged(false);
+    end;
+end;
+
+procedure TField.SetIndex(const AValue: Longint);
+begin
+  if FFields <> nil then FFields.SetFieldIndex(Self, AValue)
+end;
+
+procedure TField.SetAsCurrency(AValue: Currency);
+begin
+  SetAsFloat(AValue);
+end;
+
+function TField.GetIsNull: Boolean;
+
+begin
+  Result:=Not(GetData (Nil));
+end;
+
+function TField.GetParentComponent: TComponent;
+
+begin
+  Result := DataSet;
+end;
+
+procedure TField.GetText(var AText: string; ADisplayText: Boolean);
+
+begin
+  AText:=GetAsString;
+end;
+
+function TField.HasParent: Boolean;
+
+begin
+  HasParent:=True;
+end;
+
+function TField.IsValidChar(InputChar: AnsiChar): Boolean;
+
+begin
+  // FValidChars must be set in Create.
+  Result:=InputChar in FValidChars;
+end;
+
+procedure TField.RefreshLookupList;
+var
+  tmpActive: Boolean;
+begin
+  if not Assigned(FLookupDataSet) or (Length(FLookupKeyfields) = 0)
+  or (Length(FLookupresultField) = 0) or (Length(FKeyFields) = 0) then
+    Exit;
+
+  tmpActive := FLookupDataSet.Active;
+  try
+    FLookupDataSet.Active := True;
+    FFields.CheckFieldNames(FKeyFields);
+    FLookupDataSet.Fields.CheckFieldNames(FLookupKeyFields);
+    FLookupDataset.FieldByName(FLookupResultField); // I presume that if it doesn't exist it throws exception, and that a field with null value is still valid
+    LookupList.Clear; // have to be F-less because we might be creating it here with getter!
+
+    FLookupDataSet.DisableControls;
+    try
+      FLookupDataSet.First;
+      while not FLookupDataSet.Eof do
+      begin
+        FLookupList.Add(FLookupDataSet.FieldValues[FLookupKeyfields], FLookupDataSet.FieldValues[FLookupResultField]);
+        FLookupDataSet.Next;
+      end;
+    finally
+      FLookupDataSet.EnableControls;
+    end;
+  finally
+    FLookupDataSet.Active := tmpActive;
+  end;
+end;
+
+procedure TField.Notification(AComponent: TComponent; Operation: TOperation);
+
+begin
+  Inherited Notification(AComponent,Operation);
+  if (Operation = opRemove) and (AComponent = FLookupDataSet) then
+    FLookupDataSet := nil;
+end;
+
+procedure TField.PropertyChanged(LayoutAffected: Boolean);
+
+begin
+  If (FDataset<>Nil) and (FDataset.Active) then
+    If LayoutAffected then
+      FDataset.DataEvent(deLayoutChange,0)
+    else
+      FDataset.DataEvent(deDatasetchange,0);
+end;
+
+procedure TField.ReadState(Reader: TReader);
+
+begin
+  inherited ReadState(Reader);
+  if Reader.Parent is TDataSet then
+    DataSet := TDataSet(Reader.Parent);
+end;
+
+procedure TField.SetAsBCD(const AValue: TBCD);
+begin
+  Raise AccessError(SBCD);
+end;
+
+procedure TField.SetAsBytes(const AValue: TBytes);
+begin
+  raise AccessError(SBytes);
+end;
+
+procedure TField.SetAsBoolean(AValue: Boolean);
+
+begin
+  Raise AccessError(SBoolean);
+end;
+
+procedure TField.SetAsDateTime(AValue: TDateTime);
+
+begin
+  Raise AccessError(SDateTime);
+end;
+
+procedure TField.SetAsSingle(AValue: Single);
+begin
+  SetAsFloat(AValue);
+end;
+
+procedure TField.SetAsExtended(AValue: Extended);
+begin
+  SetAsFloat(AValue);
+end;
+
+procedure TField.SetAsFloat(AValue: Double);
+
+begin
+  Raise AccessError(SFloat);
+end;
+
+procedure TField.SetAsVariant(const AValue: variant);
+
+begin
+  if VarIsNull(AValue) then
+    Clear
+  else
+    try
+      SetVarValue(AValue);
+    except
+      on EVariantError do
+        DatabaseErrorFmt(SFieldError+SInvalidVariant, [DisplayName]);
+    end;
+end;
+
+
+procedure TField.SetAsLongint(AValue: Longint);
+begin
+  SetAsInteger(AValue);
+end;
+
+procedure TField.SetAsLongWord(AValue: LongWord);
+begin
+  raise AccessError(SLongWord);
+end;
+
+procedure TField.SetAsInteger(AValue: Longint);
+begin
+  raise AccessError(SInteger);
+end;
+
+procedure TField.SetAsLargeInt(AValue: Largeint);
+begin
+  Raise AccessError(SLargeInt);
+end;
+
+procedure TField.SetAsString(const AValue: string);
+begin
+  Raise AccessError(SString);
+end;
+
+procedure TField.SetAsAnsiString(const AValue: AnsiString);
+begin
+  SetAsString(AValue);
+end;
+
+procedure TField.SetAsUnicodeString(const AValue: UnicodeString);
+begin
+  SetAsString(AValue);
+end;
+
+procedure TField.SetAsUTF8String(const AValue: UTF8String);
+begin
+  SetAsString(AValue);
+end;
+
+procedure TField.SetAsWideString(const AValue: WideString);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+
+procedure TField.SetData(Buffer: Pointer);
+
+begin
+ SetData(Buffer,True);
+end;
+
+procedure TField.SetData(Buffer: Pointer; NativeFormat : Boolean);
+
+begin
+  If Not Assigned(FDataset) then
+    DatabaseErrorFmt(SNoDataset,[DisplayName]);
+  FDataSet.SetFieldData(Self,Buffer, NativeFormat);
+end;
+
+procedure TField.SetDataset(AValue: TDataset);
+
+begin
+{$ifdef dsdebug}
+  Writeln ('Setting dataset');
+{$endif}
+  If AValue=FDataset then exit;
+  If Assigned(FDataset) Then
+    begin
+    FDataset.CheckInactive;
+    FDataset.FFieldList.Remove(Self);
+    end;
+  If Assigned(AValue) then
+    begin
+    AValue.CheckInactive;
+    AValue.FFieldList.Add(Self);
+    end;
+  FDataset:=AValue;
+end;
+
+procedure TField.SetDataType(AValue: TFieldType);
+
+begin
+  FDataType := AValue;
+end;
+
+procedure TField.SetFieldType(AValue: TFieldType);
+
+begin
+  { empty }
+end;
+
+procedure TField.SetParentComponent(AParent: TComponent);
+
+begin
+  if not (csLoading in ComponentState) then
+    DataSet := AParent as TDataSet;
+end;
+
+procedure TField.SetSize(AValue: Integer);
+
+begin
+  CheckInactive;
+  CheckTypeSize(AValue);
+  FSize:=AValue;
+end;
+
+procedure TField.SetText(const AValue: string);
+
+begin
+  SetAsString(AValue);
+end;
+
+procedure TField.SetVarValue(const AValue: Variant);
+begin
+  Raise AccessError(SVariant);
+end;
+
+procedure TField.Validate(Buffer: Pointer);
+
+begin
+  If assigned(OnValidate) Then
+    begin
+    FValueBuffer:=Buffer;
+    FValidating:=True;
+    Try
+      OnValidate(Self);
+    finally
+      FValidating:=False;
+    end;
+    end;
+end;
+
+class function TField.IsBlob: Boolean;
+
+begin
+  Result:=False;
+end;
+
+class procedure TField.CheckTypeSize(AValue: Longint);
+
+begin
+  If (AValue<>0) and Not IsBlob Then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+// TField private methods
+
+procedure TField.SetEditText(const AValue: string);
+begin
+  if Assigned(OnSetText) then
+    OnSetText(Self, AValue)
+  else
+    SetText(AValue);
+end;
+
+function TField.GetEditText: String;
+begin
+  SetLength(Result, 0);
+  if Assigned(OnGetText) then
+    OnGetText(Self, Result, False)
+  else
+    GetText(Result, False);
+end;
+
+function TField.GetDisplayText: String;
+begin
+  SetLength(Result, 0);
+  if Assigned(OnGetText) then
+    OnGetText(Self, Result, True)
+  else
+    GetText(Result, True);
+end;
+
+procedure TField.SetDisplayLabel(const AValue: string);
+begin
+  if FDisplayLabel<>AValue then
+    begin
+    FDisplayLabel:=AValue;
+    PropertyChanged(true);
+    end;
+end;
+
+procedure TField.SetDisplayWidth(const AValue: Longint);
+begin
+  if FDisplayWidth<>AValue then
+    begin
+    FDisplayWidth:=AValue;
+    PropertyChanged(True);
+    end;
+end;
+
+function TField.GetDisplayWidth: integer;
+begin
+  if FDisplayWidth=0 then
+    result:=GetDefaultWidth
+  else
+    result:=FDisplayWidth;
+end;
+
+procedure TField.SetLookup(const AValue: Boolean);
+const
+  ValueToLookupMap: array[Boolean] of TFieldKind = (fkData, fkLookup);
+begin
+  FieldKind := ValueToLookupMap[AValue];
+end;
+
+procedure TField.SetParentField(AField: TObjectField);
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TField.ParentField
+end;
+
+procedure TField.SetReadOnly(const AValue: Boolean);
+begin
+  if (FReadOnly<>AValue) then
+    begin
+    FReadOnly:=AValue;
+    PropertyChanged(True);
+    end;
+end;
+
+procedure TField.SetVisible(const AValue: Boolean);
+begin
+  if FVisible<>AValue then
+    begin
+    FVisible:=AValue;
+    PropertyChanged(True);
+    end;
+end;
+
+
+{ ---------------------------------------------------------------------
+    TStringField
+  ---------------------------------------------------------------------}
+
+
+constructor TStringField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftString);
+  FCodePage := CP_ACP;
+  FFixedChar := False;
+  FTransliterate := False;
+  FSize := 20;
+end;
+
+procedure TStringField.SetFieldType(AValue: TFieldType);
+begin
+  if AValue in [ftString, ftFixedChar] then
+    SetDataType(AValue);
+end;
+
+class procedure TStringField.CheckTypeSize(AValue: Longint);
+
+begin
+// A size of 0 is allowed, since for example Firebird allows
+// a query like: 'select '' as fieldname from table' which
+// results in a string with size 0.
+  If (AValue<0) Then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue])
+end;
+
+function TStringField.GetAsBoolean: Boolean;
+
+var S : String;
+
+begin
+  S:=GetAsString;
+  result := (Length(S)>0) and (Upcase(S[1]) in ['T',YesNoChars[True]]);
+end;
+
+function TStringField.GetAsDateTime: TDateTime;
+
+begin
+  Result:=StrToDateTime(GetAsString);
+end;
+
+function TStringField.GetAsFloat: Double;
+
+begin
+  Result:=StrToFloat(GetAsString);
+end;
+
+function TStringField.GetAsInteger: Longint;
+
+begin
+  Result:=StrToInt(GetAsString);
+end;
+
+function TStringField.GetAsLargeInt: Largeint;
+
+begin
+  Result:=StrToInt64(GetAsString);
+end;
+
+function TStringField.GetAsLongWord: LongWord;
+begin
+  Result:=StrToDWord(GetAsString);
+end;
+
+function TStringField.GetAsString: String;
+{$IF SIZEOF(Char)=2}
+var S: RawByteString;
+{$ENDIF}
+begin
+{$IF SIZEOF(Char)=2}
+  If GetValue(S) then
+    Result:=S
+  else
+    Result:='';
+{$ELSE}
+  if GetValue(RawByteString(Result)) then
+    SetCodePage(RawByteString(Result), CP_ACP, True)
+  else
+    Result:='';
+{$ENDIF}
+end;
+
+function TStringField.GetAsAnsiString: AnsiString;
+begin
+  if GetValue(RawByteString(Result)) then
+    SetCodePage(RawByteString(Result), CP_ACP, True)
+  else
+    Result:='';
+end;
+
+function TStringField.GetAsUTF8String: UTF8String;
+begin
+  if GetValue(RawByteString(Result)) then
+    SetCodePage(RawByteString(Result), CP_UTF8, True)
+  else
+    Result:='';
+end;
+
+function TStringField.GetAsVariant: variant;
+
+var s : rawbytestring;
+
+begin
+  If GetValue(s) then
+    begin
+{$IF SIZEOF(Char)=2}
+    Result:=UnicodeString(s);
+{$ELSE}
+    SetCodePage(s, CP_ACP, True);
+    Result:=s;
+{$ENDIF}
+    end
+  else
+    Result:=Null;
+end;
+
+
+function TStringField.GetDataSize: Integer;
+
+begin
+  case FCodePage of
+    CP_UTF8: Result := 4*Size+1;
+    else     Result :=   Size+1;
+  end;
+end;
+
+function TStringField.GetDefaultWidth: Longint;
+
+begin
+  result:=Size;
+end;
+
+procedure TStringField.GetText(var AText: string; ADisplayText: Boolean);
+
+begin
+    AText:=GetAsString;
+end;
+
+function TStringField.GetValue(out AValue: RawByteString): Boolean;
+
+var Buf, TBuf : TStringFieldBuffer;
+    DynBuf, TDynBuf : Array of AnsiChar;
+    DS : Integer;
+begin
+  DS:=DataSize;
+  if DS <= dsMaxStringSize then
+    begin
+    Result:=GetData(@Buf);
+    Buf[DS-1]:=#0;  //limit string to Size
+    If Result then
+      begin
+      if Transliterate then
+        begin
+        DataSet.Translate(Buf,TBuf,False);
+        AValue:=TBuf;
+        end
+      else
+        AValue:=Buf
+      end
+    end
+  else
+    begin
+    SetLength(DynBuf,DS);
+    Result:=GetData(@DynBuf[0]);
+    DynBuf[DS-1]:=#0;  //limit string to Size
+    If Result then
+      begin
+      if Transliterate then
+        begin
+        SetLength(TDynBuf,DS);
+        DataSet.Translate(@DynBuf[0],@TDynBuf[0],False);
+        AValue:=PAnsiChar(TDynBuf);
+        end
+      else
+        AValue:=PAnsiChar(DynBuf);
+      end
+    end;
+  SetCodePage(AValue, FCodePage, False);
+end;
+
+procedure TStringField.SetAsBoolean(AValue: Boolean);
+
+begin
+  If AValue Then
+    SetAsString('T')
+  else
+    SetAsString('F');
+end;
+
+procedure TStringField.SetAsDateTime(AValue: TDateTime);
+
+begin
+  SetAsString(DateTimeToStr(AValue));
+end;
+
+procedure TStringField.SetAsFloat(AValue: Double);
+
+begin
+  SetAsString(FloatToStr(AValue));
+end;
+
+procedure TStringField.SetAsInteger(AValue: Longint);
+
+begin
+  SetAsString(IntToStr(AValue));
+end;
+
+procedure TStringField.SetAsLargeInt(AValue: Largeint);
+
+begin
+  SetAsString(IntToStr(AValue));
+end;
+
+procedure TStringField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsString(IntToStr(AValue));
+end;
+
+procedure TStringField.SetValue(AValue: RawByteString);
+var Buf      : TStringFieldBuffer;
+    DynBuf   : array of AnsiChar;
+    DS : Integer;
+
+begin
+  DS:=DataSize;
+  if AValue='' then
+    begin
+    Buf := #0;
+    SetData(@Buf);
+    end
+  else
+    begin
+    if StringCodePage(AValue) <> FCodePage then
+      SetCodePage(AValue, FCodePage, FCodePage<>CP_NONE);
+    if DS <= dsMaxStringSize then
+      begin
+      if FTransliterate then
+        DataSet.Translate(@AValue[1],Buf,True)
+      else
+        // The data is copied into the buffer, since some TDataset descendents copy
+        // the whole buffer-length in SetData. (See bug 8477)
+        StrPLCopy(PAnsiChar(@Buf), AValue, DS-1);
+      // If length(AValue) > Size the buffer isn't terminated properly ?
+      Buf[DS-1] := #0;
+      SetData(@Buf);
+      end
+    else
+      begin
+      SetLength(DynBuf, DataSize);
+      if FTransliterate then
+        DataSet.Translate(@AValue[1],@DynBuf[0],True)
+      else
+        StrPLCopy(PAnsiChar(DynBuf), AValue, DS-1);
+      SetData(@DynBuf[0]);
+      end;
+    end;
+end;
+
+function UnicodeToFieldBytes(const Value: UnicodeString; CodePage: TSystemCodePage): RawByteString;
+begin
+  If CodePage=CP_UTF8 then
+    Exit(UTF8Encode(Value));
+  case CodePage of
+    CP_NONE, CP_ACP: CodePage:=DefaultSystemCodePage;
+  end;
+  WideStringManager.Unicode2AnsiMoveProc(PUnicodeChar(Value),Result,CodePage,Length(Value));
+end;
+
+procedure TStringField.SetAsString(const AValue: String);
+begin
+{$IF SIZEOF(CHAR)=2}
+  SetAsAnsiString(UnicodeToFieldBytes(AValue,FCodePage));
+{$ELSE}
+  SetValue(AValue);
+{$ENDIF}
+end;
+
+procedure TStringField.SetAsAnsiString(const AValue: AnsiString);
+begin
+  SetValue(AValue);
+end;
+
+procedure TStringField.SetAsUTF8String(const AValue: UTF8String);
+begin
+  SetValue(AValue);
+end;
+
+procedure TStringField.SetVarValue(const AValue: Variant);
+begin
+  SetAsString(AValue);
+end;
+
+
+{ ---------------------------------------------------------------------
+    TWideStringField
+  ---------------------------------------------------------------------}
+
+class procedure TWideStringField.CheckTypeSize(AValue: Integer);
+begin
+// A size of 0 is allowed, since for example Firebird allows
+// a query like: 'select '' as fieldname from table' which
+// results in a string with size 0.
+  If (AValue<0) Then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+constructor TWideStringField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftWideString);
+  FCodePage := CP_UTF16;
+end;
+
+procedure TWideStringField.SetFieldType(AValue: TFieldType);
+begin
+  if AValue in [ftWideString, ftFixedWideChar] then
+    SetDataType(AValue);
+end;
+
+function TWideStringField.GetValue(out AValue: UnicodeString): Boolean;
+var
+  FixBuffer : array[0..dsMaxStringSize div 2] of UnicodeChar;
+  DynBuffer : array of UnicodeChar;
+  Buffer    : PUnicodeChar;
+begin
+  if DataSize <= dsMaxStringSize then begin
+    Result := GetData(@FixBuffer, False);
+    FixBuffer[Size]:=#0;     //limit string to Size
+    AValue := FixBuffer;
+  end else begin
+    SetLength(DynBuffer, Succ(Size));
+    Buffer := PUnicodeChar(DynBuffer);
+    Result := GetData(Buffer, False);
+    Buffer[Size]:=#0;     //limit string to Size
+    if Result then
+      AValue := Buffer;
+  end;
+end;
+
+function TWideStringField.GetAsString: string;
+begin
+{$IF SIZEOF(CHAR)=2}
+  if not GetValue(Result) then
+    Result := '';
+{$ELSE}
+  Result := GetAsUnicodeString;
+{$ENDIF}
+end;
+
+procedure TWideStringField.SetAsString(const AValue: string);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideStringField.GetAsUnicodeString: UnicodeString;
+begin
+  if not GetValue(Result) then
+    Result := '';
+end;
+
+procedure TWideStringField.SetAsUnicodeString(const AValue: UnicodeString);
+const
+  NullUnicodeChar : UnicodeChar = #0;
+var
+  Buffer : PUnicodeChar;
+begin
+  if Length(AValue)>0 then
+    Buffer := PUnicodeChar(@AValue[1])
+  else
+    Buffer := @NullUnicodeChar;
+  SetData(Buffer, False);
+end;
+
+function TWideStringField.GetAsVariant: Variant;
+var us: UnicodeString;
+begin
+  if GetValue(us) then
+    Result := us
+  else
+    Result := Null;
+end;
+
+procedure TWideStringField.SetVarValue(const AValue: Variant);
+begin
+  SetAsWideString(AValue);
+end;
+
+function TWideStringField.GetAsWideString: WideString;
+var us: UnicodeString;
+begin
+  if GetValue(us) then
+    Result := us
+  else
+    Result := '';
+end;
+
+procedure TWideStringField.SetAsWideString(const AValue: WideString);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideStringField.GetAsUTF8String: UTF8String;
+begin
+  Result := GetAsUnicodeString;
+end;
+
+procedure TWideStringField.SetAsUTF8String(const AValue: UTF8String);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideStringField.GetDataSize: Integer;
+begin
+  Result := (Size + 1) * 2;
+end;
+
+
+{ ---------------------------------------------------------------------
+    TNumericField
+  ---------------------------------------------------------------------}
+
+
+constructor TNumericField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  AlignMent:=taRightJustify;
+end;
+
+class procedure TNumericField.CheckTypeSize(AValue: Longint);
+begin
+  // This procedure is only added because some TDataset descendents have the
+  // but that they set the Size property as if it is the DataSize property.
+  // To avoid problems with those descendents, allow values <= 16.
+  If (AValue>16) Then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+procedure TNumericField.RangeError(const AValue, Min, Max: Extended);
+
+begin
+  DatabaseErrorFmt(SFieldError+SRangeError2, [DisplayName,AValue,Min,Max]);
+end;
+
+procedure TNumericField.SetDisplayFormat(const AValue: string);
+
+begin
+ If FDisplayFormat<>AValue then
+   begin
+   FDisplayFormat:=AValue;
+   PropertyChanged(True);
+   end;
+end;
+
+procedure TNumericField.SetEditFormat(const AValue: string);
+
+begin
+  If FEditFormat<>AValue then
+    begin
+    FEditFormat:=AValue;
+    PropertyChanged(True);
+    end;
+end;
+
+function TNumericField.GetAsBoolean: Boolean;
+begin
+  Result:=GetAsInteger<>0;
+end;
+
+procedure TNumericField.SetAsBoolean(AValue: Boolean);
+begin
+  SetAsInteger(ord(AValue));
+end;
+
+{ ---------------------------------------------------------------------
+    TLongintField
+  ---------------------------------------------------------------------}
+
+
+constructor TLongintField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftInteger);
+  FMinRange:=Low(LongInt);
+  FMaxRange:=High(LongInt);
+  FValidChars:=['+','-','0'..'9'];
+end;
+
+function TLongintField.GetAsFloat: Double;
+
+begin
+  Result:=GetAsInteger;
+end;
+
+function TLongintField.GetAsLargeInt: Largeint;
+begin
+  Result:=GetAsInteger;
+end;
+
+function TLongintField.GetAsInteger: Longint;
+
+begin
+  If Not GetValue(Result) then
+    Result:=0;
+end;
+
+function TLongintField.GetAsLongWord: LongWord;
+begin
+  Result:=GetAsInteger;
+end;
+
+function TLongintField.GetAsVariant: Variant;
+
+var L : Longint;
+
+begin
+  If GetValue(L) then
+    Result:=L
+  else
+    Result:=Null;
+end;
+
+function TLongintField.GetAsString: string;
+
+var L : Longint;
+
+begin
+  If GetValue(L) then
+    Result:=IntTostr(L)
+  else
+    Result:='';
+end;
+
+function TLongintField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(Longint);
+end;
+
+procedure TLongintField.GetText(var AText: string; ADisplayText: Boolean);
+
+var l : longint;
+    fmt : string;
+
+begin
+  AText:='';
+  If Not GetValue(l) then exit;
+  If ADisplayText or (FEditFormat='') then
+    fmt:=FDisplayFormat
+  else
+    fmt:=FEditFormat;
+  If length(fmt)<>0 then
+    AText:=FormatFloat(fmt,L)
+  else
+    Str(L,AText);
+end;
+
+function TLongintField.GetValue(var AValue: Longint): Boolean;
+
+var L : Longint;
+
+begin
+  L:=0;
+  Result:=GetData(@L);
+  If Result then
+    Case DataType of
+      ftInteger,ftAutoInc  : AValue:=PLongint(@L)^;
+      ftSmallint           : AValue:=PSmallint(@L)^;
+      ftWord               : AValue:=PWord(@L)^;
+      ftShortint           : AValue:=PShortint(@L)^;
+      ftByte               : AValue:=PByte(@L)^;
+    end;
+end;
+
+procedure TLongintField.SetAsLargeInt(AValue: Largeint);
+begin
+  if (AValue>=FMinRange) and (AValue<=FMaxRange) then
+    SetAsInteger(AValue)
+  else
+    RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+procedure TLongintField.SetAsFloat(AValue: Double);
+
+begin
+  SetAsInteger(Round(AValue));
+end;
+
+procedure TLongintField.SetAsInteger(AValue: Longint);
+begin
+  If CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    if (FMinValue<>0) or (FMaxValue<>0) then
+      RangeError(AValue,FMinValue,FMaxValue)
+    else
+      RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+procedure TLongintField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsInteger(AValue);
+end;
+
+procedure TLongintField.SetVarValue(const AValue: Variant);
+begin
+  SetAsInteger(AValue);
+end;
+
+procedure TLongintField.SetAsString(const AValue: string);
+
+var L,Code : longint;
+
+begin
+  If length(AValue)=0 then
+    Clear
+  else
+    begin
+    Val(AValue,L,Code);
+    If Code=0 then
+      SetAsInteger(L)
+    else
+      DatabaseErrorFmt(SFieldError+SNotAnInteger,[DisplayName,AValue]);
+    end;
+end;
+
+Function TLongintField.CheckRange(AValue : longint) : Boolean;
+
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result := (AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result := (AValue>=FMinRange) and (AValue<=FMaxRange);
+end;
+
+Procedure TLongintField.SetMaxValue (AValue : longint);
+
+begin
+  If (AValue>=FMinRange) and (AValue<=FMaxRange) then
+    FMaxValue:=AValue
+  else
+    RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+Procedure TLongintField.SetMinValue (AValue : longint);
+
+begin
+  If (AValue>=FMinRange) and (AValue<=FMaxRange) then
+    FMinValue:=AValue
+  else
+    RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+{ TShortintField }
+
+function TShortintField.GetDataSize: Integer;
+begin
+  Result:=SizeOf(Shortint);
+end;
+
+constructor TShortintField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftShortInt);
+  FMinRange:=Low(ShortInt);
+  FMaxRange:=High(ShortInt);
+end;
+
+{ TByteField }
+
+function TByteField.GetDataSize: Integer;
+begin
+  Result:=SizeOf(Byte);
+end;
+
+constructor TByteField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftByte);
+  FMinRange:=Low(Byte);
+  FMaxRange:=High(Byte);
+  FValidChars:=['+','0'..'9'];
+end;
+
+{ TSmallintField }
+
+function TSmallintField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(SmallInt);
+end;
+
+constructor TSmallintField.Create(AOwner: TComponent);
+
+begin
+  inherited Create(AOwner);
+  SetDataType(ftSmallInt);
+  FMinRange:=-32768;
+  FMaxRange:=32767;
+end;
+
+
+{ TWordField }
+
+function TWordField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(Word);
+end;
+
+constructor TWordField.Create(AOwner: TComponent);
+
+begin
+  inherited Create(AOwner);
+  SetDataType(ftWord);
+  FMinRange:=0;
+  FMaxRange:=65535;
+  FValidChars:=['+','0'..'9'];
+end;
+
+{ TAutoIncField }
+
+constructor TAutoIncField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOWner);
+  SetDataType(ftAutoInc);
+end;
+
+Procedure TAutoIncField.SetAsInteger(AValue: Longint);
+
+begin
+  // Some databases allows insertion of explicit values into identity columns
+  // (some of them also allows (some not) updating identity columns)
+  // So allow it at client side and leave check for server side
+  //if not(FDataSet.State in [dsFilter,dsSetKey,dsInsert]) then
+  //  DataBaseError(SCantSetAutoIncFields);
+  inherited;
+end;
+
+{ ---------------------------------------------------------------------
+    TLongWordField
+  ---------------------------------------------------------------------}
+
+constructor TLongWordField.Create(AOwner: TComponent);
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftLongWord);
+  FValidChars:=['+','0'..'9'];
+end;
+
+function TLongWordField.CheckRange(AValue: LargeInt): Boolean;
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result := (AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result := (AValue>=0) and (AValue<=High(LongWord));
+end;
+
+procedure TLongWordField.SetMinValue(AValue: LongWord);
+begin
+  FMinValue:=AValue
+end;
+
+procedure TLongWordField.SetMaxValue(AValue: LongWord);
+begin
+  FMaxValue:=AValue
+end;
+
+function TLongWordField.GetAsFloat: Double;
+begin
+  Result:=GetAsLongWord;
+end;
+
+function TLongWordField.GetAsInteger: Longint;
+begin
+  Result:=GetAsLongWord;
+end;
+
+function TLongWordField.GetAsLargeInt: Largeint;
+begin
+  Result:=GetAsLongWord;
+end;
+
+function TLongWordField.GetAsLongWord: LongWord;
+begin
+  if not GetValue(Result) then
+    Result:=0;
+end;
+
+function TLongWordField.GetAsString: string;
+begin
+  Result:=IntToStr(GetAsLongWord);
+end;
+
+function TLongWordField.GetAsVariant: variant;
+var L: LongWord;
+begin
+  If GetValue(L) then
+    Result:=L
+  else
+    Result:=Null;
+end;
+
+function TLongWordField.GetDataSize: Integer;
+begin
+  Result:=SizeOf(LongWord);
+end;
+
+procedure TLongWordField.GetText(var AText: string; ADisplayText: Boolean);
+var
+  L : LongWord;
+  fmt : string;
+begin
+  if GetValue(L) then
+    begin
+    if ADisplayText or (FEditFormat='') then
+      fmt:=FDisplayFormat
+    else
+      fmt:=FEditFormat;
+    if fmt<>'' then
+      AText:=FormatFloat(fmt,L)
+    else
+      Str(L,AText);
+    end
+  else
+    AText:='';
+end;
+
+function TLongWordField.GetValue(var AValue: LongWord): Boolean;
+begin
+  Result:=GetData(@AValue);
+end;
+
+procedure TLongWordField.SetAsFloat(AValue: Double);
+begin
+  SetAsLargeInt(Round(AValue));
+end;
+
+procedure TLongWordField.SetAsInteger(AValue: Longint);
+begin
+  SetAsLargeInt(AValue);
+end;
+
+procedure TLongWordField.SetAsLargeInt(AValue: Largeint);
+begin
+  if (AValue>=0) and (AValue<=High(LongWord)) then
+    SetAsLongWord(AValue)
+  else
+    RangeError(AValue,0,High(LongWord));
+end;
+
+procedure TLongWordField.SetAsLongWord(AValue: LongWord);
+begin
+  if CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TLongWordField.SetAsString(const AValue: string);
+begin
+  if AValue='' then
+    Clear
+  else
+    SetAsLongWord(StrToDWord(AValue));
+end;
+
+procedure TLongWordField.SetVarValue(const AValue: Variant);
+begin
+  SetAsLongWord(AValue);
+end;
+
+{ ---------------------------------------------------------------------
+    TLargeintField
+  ---------------------------------------------------------------------}
+
+constructor TLargeintField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftLargeint);
+  FMinRange:=Low(Largeint);
+  FMaxRange:=High(Largeint);
+  FValidChars:=['+','-','0'..'9'];
+end;
+
+function TLargeintField.GetAsFloat: Double;
+
+begin
+  Result:=GetAsLargeInt;
+end;
+
+function TLargeintField.GetAsLargeInt: Largeint;
+
+begin
+  If Not GetValue(Result) then
+    Result:=0;
+end;
+
+function TLargeintField.GetAsLongWord: LongWord;
+begin
+  Result:=GetAsLargeInt;
+end;
+
+function TLargeIntField.GetAsVariant: Variant;
+
+var L : Largeint;
+
+begin
+  If GetValue(L) then
+    Result:=L
+  else
+    Result:=Null;
+end;
+
+function TLargeintField.GetAsInteger: Longint;
+
+begin
+  Result:=GetAsLargeInt;
+end;
+
+function TLargeintField.GetAsString: string;
+
+var L : Largeint;
+
+begin
+  If GetValue(L) then
+    Result:=IntTostr(L)
+  else
+    Result:='';
+end;
+
+function TLargeintField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(Largeint);
+end;
+
+procedure TLargeintField.GetText(var AText: string; ADisplayText: Boolean);
+
+var l : Largeint;
+    fmt : string;
+
+begin
+  Atext:='';
+  If Not GetValue(l) then exit;
+  If ADisplayText or (FEditFormat='') then
+    fmt:=FDisplayFormat
+  else
+    fmt:=FEditFormat;
+  If length(fmt)<>0 then
+    AText:=FormatFloat(fmt,L)
+  else
+    Str(L,AText);
+end;
+
+function TLargeintField.GetValue(var AValue: Largeint): Boolean;
+
+var P : PLargeint;
+
+begin
+  P:=@AValue;
+  Result:=GetData(P);
+end;
+
+procedure TLargeintField.SetAsFloat(AValue: Double);
+
+begin
+  SetAsLargeInt(Round(AValue));
+end;
+
+procedure TLargeintField.SetAsLargeInt(AValue: Largeint);
+
+begin
+  If CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TLargeintField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsLargeInt(AValue);
+end;
+
+procedure TLargeintField.SetAsInteger(AValue: Longint);
+
+begin
+  SetAsLargeInt(AValue);
+end;
+
+procedure TLargeintField.SetAsString(const AValue: string);
+
+var L     : Largeint;
+    code  : Longint;
+
+begin
+  If length(AValue)=0 then
+    Clear
+  else
+    begin
+    Val(AValue,L,Code);
+    If Code=0 then
+      SetAsLargeInt(L)
+    else
+      DatabaseErrorFmt(SFieldError+SNotAnInteger,[DisplayName,AValue]);
+    end;
+end;
+
+procedure TLargeintField.SetVarValue(const AValue: Variant);
+begin
+  SetAsLargeInt(AValue);
+end;
+
+Function TLargeintField.CheckRange(AValue : Largeint) : Boolean;
+
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result := (AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result := (AValue>=FMinRange) and (AValue<=FMaxRange);
+end;
+
+Procedure TLargeintField.SetMaxValue (AValue : Largeint);
+
+begin
+  If (AValue>=FMinRange) and (AValue<=FMaxRange) then
+    FMaxValue:=AValue
+  else
+    RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+Procedure TLargeintField.SetMinValue (AValue : Largeint);
+
+begin
+  If (AValue>=FMinRange) and (AValue<=FMaxRange) then
+    FMinValue:=AValue
+  else
+    RangeError(AValue,FMinRange,FMaxRange);
+end;
+
+{ TFloatField }
+
+procedure TFloatField.SetCurrency(const AValue: Boolean);
+begin
+  if FCurrency=AValue then exit;
+  FCurrency:=AValue;
+end;
+
+procedure TFloatField.SetPrecision(const AValue: Longint);
+begin
+  if (AValue = -1) or (AValue > 1) then
+    FPrecision := AValue
+  else
+    FPrecision := 2;
+end;
+
+function TFloatField.GetAsBCD: TBCD;
+var f : Double;
+begin
+  if GetData(@f) then
+    Result := DoubleToBCD(f)
+  else
+    Result := NullBCD;
+end;
+
+function TFloatField.GetAsFloat: Double;
+
+begin
+  If Not GetData(@Result) Then
+    Result:=0.0;
+end;
+
+function TFloatField.GetAsLargeInt: LargeInt;
+begin
+  Result:=Round(GetAsFloat);
+end;
+
+function TFloatField.GetAsLongWord: LongWord;
+begin
+  Result:=Round(GetAsFloat);
+end;
+
+function TFloatField.GetAsInteger: Longint;
+
+begin
+  Result:=Round(GetAsFloat);
+end;
+
+function TFloatField.GetAsString: string;
+
+var f : Double;
+
+begin
+  If GetData(@f) then
+    Result:=FloatToStr(f)
+  else
+    Result:='';
+end;
+
+function TFloatField.GetAsVariant: Variant;
+
+var f : Double;
+
+begin
+  If GetData(@f) then
+    Result := f
+  else
+    Result:=Null;
+end;
+
+function TFloatField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(Double);
+end;
+
+procedure TFloatField.GetText(var AText: string; ADisplayText: Boolean);
+
+Var
+  Fmt : string;
+  f : Double;
+  Digits : integer;
+  ff: TFloatFormat;
+
+begin
+  AText:='';
+  if not GetData(@f) then exit;
+  if ADisplayText or (Length(FEditFormat) = 0) Then
+    Fmt:=FDisplayFormat
+  else
+    Fmt:=FEditFormat;
+
+  Digits := 0;
+  if not FCurrency then
+    ff := ffGeneral
+  else
+    begin
+    Digits := DefaultFormatSettings.CurrencyDecimals;
+    if ADisplayText then
+      ff := ffCurrency
+    else
+      ff := ffFixed;
+    end;
+
+  if Fmt<>'' then
+    AText:=FormatFloat(Fmt, f)
+  else
+    AText:=FloatToStrF(f, ff, FPrecision, Digits);
+end;
+
+procedure TFloatField.SetAsBCD(const AValue: TBCD);
+begin
+  SetAsFloat(BCDToDouble(AValue));
+end;
+
+procedure TFloatField.SetAsFloat(AValue: Double);
+
+begin
+  If CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TFloatField.SetAsLargeInt(AValue: LargeInt);
+begin
+  SetAsFloat(AValue);
+end;
+
+procedure TFloatField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsFloat(AValue);
+end;
+
+procedure TFloatField.SetAsInteger(AValue: Longint);
+
+begin
+  SetAsFloat(AValue);
+end;
+
+procedure TFloatField.SetAsString(const AValue: string);
+
+var f : Double;
+
+begin
+  If (AValue='') then
+    Clear
+  else
+    begin
+    If not TryStrToFloat(AValue,F) then
+      DatabaseErrorFmt(SNotAFloat, [AValue]);
+    SetAsFloat(f);
+    end;
+end;
+
+procedure TFloatField.SetVarValue(const AValue: Variant);
+begin
+  SetAsFloat(AValue);
+end;
+
+constructor TFloatField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftFloat);
+  FPrecision:=15;
+  FValidChars := [DefaultFormatSettings.DecimalSeparator, '+', '-', '0'..'9', 'E', 'e'];
+end;
+
+function TFloatField.CheckRange(AValue : Double) : Boolean;
+
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result:=(AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result:=True;
+end;
+
+{ TCurrencyField }
+
+Constructor TCurrencyField.Create(AOwner: TComponent);
+
+begin
+  inherited Create(AOwner);
+  SetDataType(ftCurrency);
+  Currency := True;
+end;
+
+{ TExtendedField }
+
+constructor TExtendedField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftExtended);
+  FPrecision:=15;
+  FValidChars := [DefaultFormatSettings.DecimalSeparator, '+', '-', '0'..'9', 'E', 'e'];
+end;
+
+procedure TExtendedField.SetPrecision(const AValue: Longint);
+begin
+  if (AValue = -1) or (AValue > 1) then
+    FPrecision := AValue
+  else
+    FPrecision := 2;
+end;
+
+function TExtendedField.GetAsBCD: TBCD;
+var e: Extended;
+begin
+  if GetData(@e) then
+    Result := DoubleToBCD(e)
+  else
+    Result := NullBCD;
+end;
+
+function TExtendedField.GetAsExtended: Extended;
+begin
+  if not GetData(@Result) then
+    Result := 0.0;
+end;
+
+function TExtendedField.GetAsFloat: Double;
+begin
+  Result := GetAsExtended;
+end;
+
+function TExtendedField.GetAsLargeInt: LargeInt;
+begin
+  Result := Round(GetAsExtended);
+end;
+
+function TExtendedField.GetAsLongWord: LongWord;
+begin
+  Result := Round(GetAsExtended);
+end;
+
+function TExtendedField.GetAsInteger: Longint;
+begin
+  Result := Round(GetAsExtended);
+end;
+
+function TExtendedField.GetAsString: string;
+var e: Extended;
+begin
+  if GetData(@e) then
+    Result := FloatToStr(e)
+  else
+    Result := '';
+end;
+
+function TExtendedField.GetAsVariant: Variant;
+var e: Extended;
+begin
+  if GetData(@e) then
+    Result := e
+  else
+    Result := Null;
+end;
+
+function TExtendedField.GetDataSize: Integer;
+begin
+  Result:=SizeOf(Extended);
+end;
+
+procedure TExtendedField.GetText(var AText: string; ADisplayText: Boolean);
+var
+  Fmt: string;
+  e: Extended;
+  Digits: integer;
+  ff: TFloatFormat;
+begin
+  AText:='';
+  if not GetData(@e) then Exit;
+  if ADisplayText or (FEditFormat = '') then
+    Fmt := FDisplayFormat
+  else
+    Fmt := FEditFormat;
+
+  Digits := 0;
+  if not FCurrency then
+    ff := ffGeneral
+  else
+    begin
+    Digits := DefaultFormatSettings.CurrencyDecimals;
+    if ADisplayText then
+      ff := ffCurrency
+    else
+      ff := ffFixed;
+    end;
+
+  if Fmt<>'' then
+    AText := FormatFloat(Fmt, e)
+  else
+    AText := FloatToStrF(e, ff, FPrecision, Digits);
+end;
+
+procedure TExtendedField.SetAsBCD(const AValue: TBCD);
+begin
+  SetAsExtended(BCDToDouble(AValue));
+end;
+
+procedure TExtendedField.SetAsExtended(AValue: Extended);
+begin
+  if CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TExtendedField.SetAsFloat(AValue: Double);
+begin
+  SetAsExtended(AValue);
+end;
+
+procedure TExtendedField.SetAsLargeInt(AValue: LargeInt);
+begin
+  SetAsExtended(AValue);
+end;
+
+procedure TExtendedField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsExtended(AValue);
+end;
+
+procedure TExtendedField.SetAsInteger(AValue: Longint);
+begin
+  SetAsExtended(AValue);
+end;
+
+procedure TExtendedField.SetAsString(const AValue: string);
+var e: Extended;
+begin
+  if AValue='' then
+    Clear
+  else
+    begin
+    if not TryStrToFloat(AValue, e) then
+      DatabaseErrorFmt(SNotAFloat, [AValue]);
+    SetAsExtended(e);
+    end;
+end;
+
+procedure TExtendedField.SetVarValue(const AValue: Variant);
+begin
+  SetAsExtended(AValue);
+end;
+
+function TExtendedField.CheckRange(AValue: Extended) : Boolean;
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result := (AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result := True;
+end;
+
+{ TSingleField }
+
+constructor TSingleField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftSingle);
+  FPrecision:=7;
+  FValidChars := [DefaultFormatSettings.DecimalSeparator, '+', '-', '0'..'9', 'E', 'e'];
+end;
+
+procedure TSingleField.SetPrecision(const AValue: Longint);
+begin
+  if (AValue = -1) or (AValue > 1) then
+    FPrecision := AValue
+  else
+    FPrecision := 2;
+end;
+
+function TSingleField.GetAsBCD: TBCD;
+var f: Single;
+begin
+  if GetData(@f) then
+    Result := DoubleToBCD(f)
+  else
+    Result := NullBCD;
+end;
+
+function TSingleField.GetAsSingle: Single;
+begin
+  if not GetData(@Result) then
+    Result := 0.0;
+end;
+
+function TSingleField.GetAsFloat: Double;
+begin
+  Result := GetAsSingle;
+end;
+
+function TSingleField.GetAsLargeInt: LargeInt;
+begin
+  Result := Round(GetAsSingle);
+end;
+
+function TSingleField.GetAsLongWord: LongWord;
+begin
+  Result := Round(GetAsSingle);
+end;
+
+function TSingleField.GetAsInteger: Longint;
+begin
+  Result := Round(GetAsSingle);
+end;
+
+function TSingleField.GetAsString: string;
+var f: Single;
+begin
+  if GetData(@f) then
+    Result := FloatToStr(f)
+  else
+    Result := '';
+end;
+
+function TSingleField.GetAsVariant: Variant;
+var f: Single;
+begin
+  if GetData(@f) then
+    Result := f
+  else
+    Result := Null;
+end;
+
+function TSingleField.GetDataSize: Integer;
+begin
+  Result:=SizeOf(Single);
+end;
+
+procedure TSingleField.GetText(var AText: string; ADisplayText: Boolean);
+var
+  Fmt: string;
+  f: Single;
+  Digits: integer;
+  ff: TFloatFormat;
+begin
+  AText:='';
+  if not GetData(@f) then Exit;
+  if ADisplayText or (FEditFormat = '') then
+    Fmt := FDisplayFormat
+  else
+    Fmt := FEditFormat;
+
+  Digits := 0;
+  if not FCurrency then
+    ff := ffGeneral
+  else
+    begin
+    Digits := DefaultFormatSettings.CurrencyDecimals;
+    if ADisplayText then
+      ff := ffCurrency
+    else
+      ff := ffFixed;
+    end;
+
+  if Fmt<>'' then
+    AText := FormatFloat(Fmt, f)
+  else
+    AText := FloatToStrF(f, ff, FPrecision, Digits);
+end;
+
+procedure TSingleField.SetAsBCD(const AValue: TBCD);
+begin
+  SetAsSingle(BCDToDouble(AValue));
+end;
+
+procedure TSingleField.SetAsSingle(AValue: Single);
+begin
+  if CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TSingleField.SetAsFloat(AValue: Double);
+begin
+  SetAsSingle(AValue);
+end;
+
+procedure TSingleField.SetAsLargeInt(AValue: LargeInt);
+begin
+  SetAsSingle(AValue);
+end;
+
+procedure TSingleField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsSingle(AValue);
+end;
+
+procedure TSingleField.SetAsInteger(AValue: Longint);
+begin
+  SetAsSingle(AValue);
+end;
+
+procedure TSingleField.SetAsString(const AValue: string);
+var f: Single;
+begin
+  if AValue='' then
+    Clear
+  else
+    begin
+    if not TryStrToFloat(AValue, f) then
+      DatabaseErrorFmt(SNotAFloat, [AValue]);
+    SetAsSingle(f);
+    end;
+end;
+
+procedure TSingleField.SetVarValue(const AValue: Variant);
+begin
+  SetAsSingle(AValue);
+end;
+
+function TSingleField.CheckRange(AValue: Single) : Boolean;
+begin
+  if (FMinValue<>0) or (FMaxValue<>0) then
+    Result := (AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result := True;
+end;
+
+{ TBooleanField }
+
+function TBooleanField.GetAsBoolean: Boolean;
+
+var b : wordbool;
+
+begin
+  If GetData(@b) then
+    Result := b
+  else
+    Result:=False;
+end;
+
+function TBooleanField.GetAsVariant: Variant;
+
+var b : wordbool;
+
+begin
+  If GetData(@b) then
+    Result := b
+  else
+    Result:=Null;
+end;
+
+function TBooleanField.GetAsString: string;
+
+var B : wordbool;
+
+begin
+  If GetData(@B) then
+    Result:=FDisplays[False,B]
+  else
+    result:='';
+end;
+
+function TBooleanField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(wordBool);
+end;
+
+function TBooleanField.GetDefaultWidth: Longint;
+
+begin
+  Result:=Length(FDisplays[false,false]);
+  If Result<Length(FDisplays[false,True]) then
+    Result:=Length(FDisplays[false,True]);
+end;
+
+function TBooleanField.GetAsInteger: Longint;
+begin
+  Result := ord(GetAsBoolean);
+end;
+
+procedure TBooleanField.SetAsInteger(AValue: Longint);
+begin
+  SetAsBoolean(AValue<>0);
+end;
+
+procedure TBooleanField.SetAsBoolean(AValue: Boolean);
+
+var b : wordbool;
+
+begin
+  b := AValue;
+  SetData(@b);
+end;
+
+procedure TBooleanField.SetAsString(const AValue: string);
+
+var Temp : string;
+
+begin
+  Temp:=UpperCase(AValue);
+  if Temp='' then
+    begin
+    if FDisplays[True,True]='' then
+      SetAsBoolean(True)
+    else if FDisplays[True,False]='' then
+      SetAsBoolean(False)
+    else
+      Clear
+    end
+  else if pos(Temp, FDisplays[True,True])=1 then
+    SetAsBoolean(True)
+  else if pos(Temp, FDisplays[True,False])=1 then
+    SetAsBoolean(False)
+  else
+    DatabaseErrorFmt(SNotABoolean,[AValue]);
+end;
+
+procedure TBooleanField.SetVarValue(const AValue: Variant);
+begin
+  SetAsBoolean(AValue);
+end;
+
+constructor TBooleanField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftBoolean);
+  DisplayValues:='True;False';
+end;
+
+Procedure TBooleanField.SetDisplayValues(const AValue : String);
+
+var I : longint;
+
+begin
+  if aValue='' then
+    DatabaseErrorFmt(SFieldError+SInvalidDisplayValues,[DisplayName,AValue]);
+  If FDisplayValues<>AValue then
+    begin
+    I:=Pos(';',AValue);
+    If I=0 then
+      I:=Length(aValue)+1;
+    FdisplayValues:=AValue;
+    // Store display values and their uppercase equivalents;
+    FDisplays[False,True]:=Copy(AValue,1,I-1);
+    FDisplays[True,True]:=UpperCase(FDisplays[False,True]);
+    FDisplays[False,False]:=Copy(AValue,I+1,Length(AValue)-i);
+    FDisplays[True,False]:=UpperCase(FDisplays[False,False]);
+    PropertyChanged(True);
+    end;
+end;
+
+{ TDateTimeField }
+
+procedure TDateTimeField.SetDisplayFormat(const AValue: string);
+begin
+  if FDisplayFormat<>AValue then begin
+    FDisplayFormat:=AValue;
+    PropertyChanged(True);
+  end;
+end;
+
+function TDateTimeField.GetAsDateTime: TDateTime;
+
+begin
+  If Not GetData(@Result,False) then
+    Result:=0;
+end;
+
+procedure TDateTimeField.SetVarValue(const AValue: Variant);
+begin
+  SetAsDateTime(AValue);
+end;
+
+function TDateTimeField.GetAsVariant: Variant;
+
+var d : tDateTime;
+
+begin
+  If GetData(@d,False) then
+    Result := d
+  else
+    Result:=Null;
+end;
+
+function TDateTimeField.GetAsFloat: Double;
+
+begin
+  Result:=GetAsdateTime;
+end;
+
+
+function TDateTimeField.GetAsString: string;
+
+begin
+  GetText(Result,False);
+end;
+
+
+function TDateTimeField.GetDataSize: Integer;
+
+begin
+  Result:=SizeOf(TDateTime);
+end;
+
+
+procedure TDateTimeField.GetText(var AText: string; ADisplayText: Boolean);
+
+var R : TDateTime;
+    F : String;
+
+begin
+  If Not GetData(@R,False) then
+    AText:=''
+  else
+    begin
+    If (ADisplayText) and (Length(FDisplayFormat)<>0) then
+      F:=FDisplayFormat
+    else
+      Case DataType of
+       ftTime : F:=LongTimeFormat;
+       ftDate : F:=ShortDateFormat;
+      else
+       F:='c'
+      end;
+    AText:=FormatDateTime(F,R);
+    end;
+end;
+
+
+procedure TDateTimeField.SetAsDateTime(AValue: TDateTime);
+
+begin
+  SetData(@AValue,False);
+end;
+
+
+procedure TDateTimeField.SetAsFloat(AValue: Double);
+
+begin
+  SetAsDateTime(AValue);
+end;
+
+
+procedure TDateTimeField.SetAsString(const AValue: string);
+
+var R : TDateTime;
+
+begin
+  if AValue<>'' then
+    begin
+    R:=StrToDateTime(AValue);
+    SetData(@R,False);
+    end
+  else
+    SetData(Nil);
+end;
+
+
+constructor TDateTimeField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftDateTime);
+end;
+
+
+{ TDateField }
+
+constructor TDateField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftDate);
+end;
+
+
+{ TTimeField }
+
+constructor TTimeField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftTime);
+end;
+
+procedure TTimeField.SetAsString(const AValue: string);
+var R : TDateTime;
+begin
+  if AValue='' then
+    Clear    // set to NULL
+  else
+    begin
+    R:=StrToTime(AValue);
+    SetData(@R,False);
+    end;
+end;
+
+
+
+{ TBinaryField }
+
+class procedure TBinaryField.CheckTypeSize(AValue: Longint);
+
+begin
+  // Just check for really invalid stuff; actual size is
+  // dependent on the record...
+  If AValue<0 then // MSSQL can have a null/0 field length in a view
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+function TBinaryField.GetAsBytes: TBytes;
+begin
+  if not GetValue(Result) then
+    SetLength(Result, 0);
+end;
+
+function TBinaryField.GetAsUnicodeString: Unicodestring;
+var
+  B: TBytes;
+  L : Integer;
+begin
+  if not GetValue(B) then
+    Result := ''
+  else
+    begin
+    L:=Length(B);
+    SetLength(Result,((L+1) div 2));
+    if L>0 then
+      Move(B[0],PWideChar(Result)^,L);
+    end;
+end;
+
+
+function TBinaryField.GetAsAnsiString: Ansistring;
+var B: TBytes;
+begin
+  if not GetValue(B) then
+    Result := ''
+  else
+    SetString(Result, @B[0], length(B) div SizeOf(AnsiChar));
+end;
+
+
+function TBinaryField.GetAsVariant: Variant;
+var B: TBytes;
+    P: Pointer;
+begin
+  if not GetValue(B) then
+    Result := Null
+  else
+  begin
+    Result := VarArrayCreate([0, length(B)-1], varByte);
+    P := VarArrayLock(Result);
+    try
+      Move(B[0], P^, length(B));
+    finally
+      VarArrayUnlock(Result);
+    end;
+  end;
+end;
+
+
+function TBinaryField.GetValue(var AValue: TBytes): Boolean;
+var
+   B: TBytes;
+   Len : word;
+begin
+  SetLength(B, DataSize);
+  Result := assigned(B) and GetData(Pointer(B), True);
+  if Result then
+    if DataType = ftVarBytes then
+      begin
+      Len:=PWord(B)^;
+      SetLength(AValue, Len);
+      if Len>0 then
+        Move(B[sizeof(Word)], AValue[0], Length(AValue));
+      end
+    else // ftBytes
+      AValue := B;
+end;
+
+function TBinaryField.GetAsString: String;
+begin
+{$IF SIZEOF(CHAR)=2}
+  Result:=GetAsUnicodeString;
+{$ELSE}
+  Result:=GetAsAnsiString;
+{$ENDIF}
+end;
+
+procedure TBinaryField.SetAsString(Const S: String);
+begin
+{$IF SIZEOF(CHAR)=2}
+  SetAsUnicodeString(S);
+{$ELSE}
+  SetAsAnsiString(S);
+{$ENDIF}
+end;
+
+
+procedure TBinaryField.SetAsBytes(const AValue: TBytes);
+var Buf: array[0..dsMaxStringSize] of byte;
+    DynBuf: TBytes;
+    Len: SizeInt;
+    P: PByte;
+begin
+  Len := Length(AValue);
+  if (DataType <> ftVarBytes) and (Len >= DataSize) then
+    P := Pointer(AValue)
+  else begin
+    if DataSize <= dsMaxStringSize then
+      P := @Buf[0]
+    else begin
+      SetLength(DynBuf, DataSize);
+      P := @DynBuf[0];
+    end;
+    if DataType = ftVarBytes then begin
+      if Len > Size then Len := Size;
+      if Len > High(Word) then Len := High(Word);
+      PWord(P)^ := Len;
+      if Len>0 then
+        Move(AValue[0], P[sizeof(Word)], Len);
+    end
+    else begin // ftBytes
+      if Len > 0 then Move(AValue[0], P^, Len);
+      FillChar(P[Len], DataSize-Len, 0); // right pad with #0
+    end;
+  end;
+  SetData(P, True)
+end;
+
+
+procedure TBinaryField.SetAsAnsiString(const AValue: ansistring);
+var B : TBytes;
+begin
+  If Length(AValue) = DataSize then
+    SetData(PAnsiChar(AValue))
+  else
+  begin
+    SetLength(B, Length(AValue) * SizeOf(AnsiChar));
+    Move(AValue[1], B[0], Length(B));
+    SetAsBytes(B);
+  end;
+end;
+
+procedure TBinaryField.SetAsUnicodeString(const AValue: unicodestring);
+
+Var
+  B : TBytes;
+  Len: Integer;
+
+begin
+  B:=TEncoding.Unicode.GetBytes(aValue);
+  Len:=Length(B);
+  if Len>Size then
+    B:=Copy(B,0,Size);
+  SetAsBytes(B);
+end;
+
+
+procedure TBinaryField.SetVarValue(const AValue: Variant);
+var P: Pointer;
+    B: TBytes;
+    Len: integer;
+begin
+  if VarIsArray(AValue) then
+  begin
+    P := VarArrayLock(AValue);
+    try
+      Len := VarArrayHighBound(AValue, 1) + 1;
+      SetLength(B, Len);
+      Move(P^, B[0], Len);
+    finally
+      VarArrayUnlock(AValue);
+    end;
+    SetAsBytes(B);
+  end
+  else
+    SetAsString(AValue);
+end;
+
+
+constructor TBinaryField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+end;
+
+
+
+{ TBytesField }
+
+function TBytesField.GetDataSize: Integer;
+
+begin
+  Result:=Size;
+end;
+
+
+constructor TBytesField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftBytes);
+  Size:=16;
+end;
+
+
+
+{ TVarBytesField }
+
+function TVarBytesField.GetDataSize: Integer;
+
+begin
+  Result:=Size+2;
+end;
+
+
+constructor TVarBytesField.Create(AOwner: TComponent);
+
+begin
+  INherited Create(AOwner);
+  SetDataType(ftVarBytes);
+  Size:=16;
+end;
+
+{ TBCDField }
+
+class procedure TBCDField.CheckTypeSize(AValue: Longint);
+
+begin
+  If not (AValue in [0..4]) then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+function TBCDField.GetAsBCD: TBCD;
+Var
+  c:system.Currency;
+
+begin
+  If GetData(@c) then
+    Result:=CurrToBCD(c)
+  else
+    Result:=NullBCD;
+end;
+
+function TBCDField.GetAsCurrency: Currency;
+
+begin
+  if not GetData(@Result) then
+    result := 0;
+end;
+
+function TBCDField.GetAsVariant: Variant;
+
+var c : system.Currency;
+
+begin
+  If GetData(@c) then
+    Result := c
+  else
+    Result:=Null;
+end;
+
+function TBCDField.GetAsFloat: Double;
+
+begin
+  result := GetAsCurrency;
+end;
+
+
+function TBCDField.GetAsInteger: Longint;
+
+begin
+  result := round(GetAsCurrency);
+end;
+
+
+function TBCDField.GetAsString: string;
+
+var c : system.currency;
+
+begin
+  If GetData(@C) then
+    Result:=CurrToStr(C)
+  else
+    Result:='';
+end;
+
+function TBCDField.GetValue(var AValue: Currency): Boolean;
+
+begin
+  Result := GetData(@AValue);
+end;
+
+function TBCDField.GetDataSize: Integer;
+
+begin
+  result := sizeof(system.currency);
+end;
+
+function TBCDField.GetDefaultWidth: Longint;
+
+begin
+  if Precision > 0 then Result := Precision+1
+  else Result := 10;
+end;
+
+procedure TBCDField.GetText(var AText: string; ADisplayText: Boolean);
+var
+  c : system.currency;
+  fmt: String;
+begin
+  if GetData(@C) then begin
+    if ADisplayText or (FEditFormat='') then
+      fmt := FDisplayFormat
+    else
+      fmt := FEditFormat;
+    if fmt<>'' then
+      AText := FormatFloat(fmt,C)
+    else if fCurrency then begin
+      if ADisplayText then
+        AText := FloatToStrF(C, ffCurrency, FPrecision, 2{digits?})
+      else
+        AText := FloatToStrF(C, ffFixed, FPrecision, 2{digits?});
+    end else
+      AText := FloatToStrF(C, ffGeneral, FPrecision, 0{digits?});
+  end else
+    AText := '';
+end;
+
+procedure TBCDField.SetAsBCD(const AValue: TBCD);
+var
+  c:system.currency;
+begin
+  if BCDToCurr(AValue,c) then
+    SetAsCurrency(c);
+end;
+
+procedure TBCDField.SetAsCurrency(AValue: Currency);
+
+begin
+  If CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue,FMinValue,FMaxValue);
+end;
+
+procedure TBCDField.SetVarValue(const AValue: Variant);
+begin
+  SetAsCurrency(AValue);
+end;
+
+Function TBCDField.CheckRange(AValue : Currency) : Boolean;
+
+begin
+  If (FMinValue<>0) or (FMaxValue<>0) then
+    Result:=(AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result:=True;
+end;
+
+procedure TBCDField.SetAsFloat(AValue: Double);
+
+begin
+  SetAsCurrency(AValue);
+end;
+
+
+procedure TBCDField.SetAsInteger(AValue: Longint);
+
+begin
+  SetAsCurrency(AValue);
+end;
+
+
+procedure TBCDField.SetAsString(const AValue: string);
+
+begin
+  if AValue='' then
+    Clear    // set to NULL
+  else
+    SetAsCurrency(strtocurr(AValue));
+end;
+
+constructor TBCDField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  FMaxValue := 0;
+  FMinValue := 0;
+  FValidChars := [DefaultFormatSettings.DecimalSeparator, '+', '-', '0'..'9'];
+  SetDataType(ftBCD);
+  Precision := 18;
+  Size := 4;
+end;
+
+
+{ TFMTBCDField }
+
+class procedure TFMTBCDField.CheckTypeSize(AValue: Longint);
+begin
+  If AValue > MAXFMTBcdFractionSize then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+constructor TFMTBCDField.Create(AOwner: TComponent);
+begin
+  Inherited Create(AOwner);
+  FMaxValue := 0;
+  FMinValue := 0;
+  FValidChars := [DefaultFormatSettings.DecimalSeparator, '+', '-', '0'..'9'];
+  SetDataType(ftFMTBCD);
+// Max.precision for NUMERIC,DECIMAL datatypes supported by some databases:
+//  Firebird-18; Oracle,SqlServer-38; MySQL-65; PostgreSQL-1000
+  Precision := 18; //default number of digits
+  Size := 4; //default number of digits after decimal place
+end;
+
+function TFMTBCDField.GetDataSize: Integer;
+begin
+  Result := sizeof(TBCD);
+end;
+
+function TFMTBCDField.GetDefaultWidth: Longint;
+begin
+  if Precision > 0 then Result := Precision+1
+  else Result := inherited GetDefaultWidth;
+end;
+
+function TFMTBCDField.GetAsBCD: TBCD;
+begin
+  if not GetData(@Result) then
+    Result := NullBCD;
+end;
+
+function TFMTBCDField.GetAsCurrency: Currency;
+var bcd: TBCD;
+begin
+  if GetData(@bcd) then
+    BCDToCurr(bcd, Result)
+  else
+    Result := 0;
+end;
+
+function TFMTBCDField.GetAsVariant: Variant;
+var bcd: TBCD;
+begin
+  If GetData(@bcd) then
+    Result := VarFMTBcdCreate(bcd)
+  else
+    Result := Null;
+end;
+
+function TFMTBCDField.GetAsFloat: Double;
+var bcd: TBCD;
+begin
+  If GetData(@bcd) then
+    Result := BCDToDouble(bcd)
+  else
+    Result := 0;
+end;
+
+function TFMTBCDField.GetAsLargeInt: LargeInt;
+var bcd: TBCD;
+begin
+  if GetData(@bcd) then
+    Result := BCDToInteger(bcd)
+  else
+    Result := 0;
+end;
+
+function TFMTBCDField.GetAsLongWord: LongWord;
+begin
+  Result:=GetAsLargeInt;
+end;
+
+function TFMTBCDField.GetAsInteger: Longint;
+begin
+  Result := round(GetAsFloat);
+end;
+
+function TFMTBCDField.GetAsString: string;
+var bcd: TBCD;
+begin
+  If GetData(@bcd) then
+    Result:=BCDToStr(bcd)
+  else
+    Result:='';
+end;
+
+procedure TFMTBCDField.GetText(var AText: string; ADisplayText: Boolean);
+var
+  bcd: TBCD;
+  fmt: String;
+begin
+  if GetData(@bcd) then begin
+    if ADisplayText or (FEditFormat='') then
+      fmt := FDisplayFormat
+    else
+      fmt := FEditFormat;
+    if fmt<>'' then
+      AText := FormatBCD(fmt,bcd)
+    else if fCurrency then begin
+      if ADisplayText then
+        AText := BcdToStrF(bcd, ffCurrency, FPrecision, 2)
+      else
+        AText := BcdToStrF(bcd, ffFixed, FPrecision, 2);
+    end else
+      AText := BcdToStrF(bcd, ffGeneral, FPrecision, FSize);
+  end else
+    AText := '';
+end;
+
+function TFMTBCDField.GetMaxValue: string;
+begin
+  Result:=BCDToStr(FMaxValue);
+end;
+
+function TFMTBCDField.GetMinValue: string;
+begin
+  Result:=BCDToStr(FMinValue);
+end;
+
+procedure TFMTBCDField.SetMaxValue(const AValue: string);
+begin
+  FMaxValue:=StrToBCD(AValue);
+end;
+
+procedure TFMTBCDField.SetMinValue(const AValue: string);
+begin
+  FMinValue:=StrToBCD(AValue);
+end;
+
+Function TFMTBCDField.CheckRange(AValue: TBCD) : Boolean;
+begin
+  If (FMinValue<>0) or (FMaxValue<>0) then
+    Result:=(AValue>=FMinValue) and (AValue<=FMaxValue)
+  else
+    Result:=True;
+end;
+
+procedure TFMTBCDField.SetAsBCD(const AValue: TBCD);
+begin
+  if CheckRange(AValue) then
+    SetData(@AValue)
+  else
+    RangeError(AValue, BCDToDouble(FMinValue), BCDToDouble(FMaxValue));
+end;
+
+procedure TFMTBCDField.SetAsCurrency(AValue: Currency);
+var bcd: TBCD;
+begin
+  if CurrToBCD(AValue, bcd, 32, Size) then
+    SetAsBCD(bcd);
+end;
+
+procedure TFMTBCDField.SetVarValue(const AValue: Variant);
+begin
+  SetAsBCD(VarToBCD(AValue));
+end;
+
+procedure TFMTBCDField.SetAsFloat(AValue: Double);
+begin
+  SetAsBCD(DoubleToBCD(AValue));
+end;
+
+procedure TFMTBCDField.SetAsLargeInt(AValue: LargeInt);
+begin
+  SetAsBCD(IntegerToBCD(AValue));
+end;
+
+procedure TFMTBCDField.SetAsLongWord(AValue: LongWord);
+begin
+  SetAsLargeInt(AValue);
+end;
+
+procedure TFMTBCDField.SetAsInteger(AValue: Longint);
+begin
+  SetAsLargeInt(AValue);
+end;
+
+procedure TFMTBCDField.SetAsString(const AValue: string);
+begin
+  if AValue='' then
+    Clear    // set to NULL
+  else
+    SetAsBCD(StrToBCD(AValue));
+end;
+
+
+{ TBlobField }
+
+constructor TBlobField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftBlob);
+end;
+
+
+function TBlobField.GetBlobStream(Mode: TBlobStreamMode): TStream;
+
+begin
+  Result:=FDataset.CreateBlobStream(Self,Mode);
+end;
+
+function TBlobField.GetBlobType: TBlobType;
+begin
+  Result:= TBlobType(DataType);
+end;
+
+procedure TBlobField.SetBlobType(AValue: TBlobType);
+begin
+  SetFieldType(TFieldType(AValue));
+end;
+
+procedure TBlobField.FreeBuffers;
+begin
+end;
+
+function TBlobField.GetAsBytes: TBytes;
+var
+  Stream : TStream;
+  Len    : Integer;
+begin
+  Stream := GetBlobStream(bmRead);
+  if Stream <> nil then
+    try
+      Len := Stream.Size;
+      SetLength(Result, Len);
+      if Len > 0 then
+        Stream.ReadBuffer(Result[0], Len);
+    finally
+      Stream.Free;
+    end
+  else
+    SetLength(Result, 0);
+end;
+
+function TBlobField.GetAsString: string;
+begin
+{$IF SIZEOF(CHAR)=2}
+  Result := GetAsUnicodeString;
+{$ELSE}
+  Result := GetAsAnsiString;
+{$ENDIF}
+end;
+
+function TBlobField.GetAsAnsiString: AnsiString;
+var
+  Stream : TStream;
+  Len    : Integer;
+  S      : AnsiString;
+begin
+  Stream := GetBlobStream(bmRead);
+  if Stream <> nil then
+    with Stream do
+      try
+        Len := Size;
+        SetLength(S, Len);
+        if Len > 0 then
+          begin
+          ReadBuffer(S[1], Len);
+          if not Transliterate then
+            Result := S
+          else
+            begin
+            SetLength(Result, Len);
+            DataSet.Translate(@S[1],@Result[1],False);
+            end;
+          end
+        else
+          Result := '';
+      finally
+        Free;
+      end
+  else
+    Result := '';
+end;
+
+function TBlobField.GetAsUnicodeString: UnicodeString;
+var
+  Stream : TStream;
+  Len    : Integer;
+begin
+  Stream := GetBlobStream(bmRead);
+  if Stream <> nil then
+    with Stream do
+      try
+        Len := Size;
+        SetLength(Result, (Len+1) div 2);
+        if Len > 0 then
+          ReadBuffer(Result[1] ,Len);
+      finally
+        Free
+      end
+  else
+    Result := '';
+end;
+
+function TBlobField.GetAsVariant: Variant;
+begin
+  if not GetIsNull then
+    Result := GetAsAnsiString
+  else
+    Result := Null;
+end;
+
+
+function TBlobField.GetBlobSize: Longint;
+var
+  Stream: TStream;
+begin
+  Stream := GetBlobStream(bmRead);
+  if Stream <> nil then
+    with Stream do
+      try
+        Result:=Size;
+      finally
+        Free;
+      end
+  else
+    Result := 0;
+end;
+
+
+function TBlobField.GetIsNull: Boolean;
+
+begin
+  if Not Modified then
+    Result:= inherited GetIsNull
+  else
+    with GetBlobStream(bmRead) do
+      try
+        Result:=(Size=0);
+      finally
+        Free;
+      end;
+end;
+
+procedure TBlobField.GetText(var AText: string; ADisplayText: Boolean);
+begin
+  AText := inherited GetAsString;
+end;
+
+
+procedure TBlobField.SetAsBytes(const AValue: TBytes);
+var
+  Len : Integer;
+begin
+  with GetBlobStream(bmWrite) do
+    try
+      Len := Length(AValue);
+      if Len > 0 then
+        WriteBuffer(AValue[0], Len);
+    finally
+      Free;
+    end;
+end;
+
+
+procedure TBlobField.SetAsString(const AValue: string);
+begin
+{$IF SIZEOF(CHAR)=2}
+  SetAsUnicodeString(AValue);
+{$ELSE}
+  SetAsAnsiString(AValue);
+{$ENDIF}
+end;
+
+procedure TBlobField.SetAsAnsiString(const AValue: AnsiString);
+var
+  Len : Integer;
+  S   : AnsiString;
+begin
+  with GetBlobStream(bmWrite) do
+    try
+      Len := Length(AValue);
+      if (Len>0) then
+        begin
+        if Not Transliterate then
+          S:=AValue
+        else
+          begin
+          SetLength(S,Len);
+          Len:=DataSet.Translate(@AValue[1],@S[1],True);
+          end;
+        WriteBuffer(S[1], Len);
+        end;
+    finally
+      Free;
+    end;
+end;
+
+procedure TBlobField.SetAsUnicodeString(const AValue: UnicodeString);
+var
+  Len : Integer;
+begin
+  with GetBlobStream(bmWrite) do
+    try
+      Len := Length(AValue) * SizeOf(UnicodeChar);
+      if Len > 0 then
+        WriteBuffer(AValue[1], Len);
+    finally
+      Free;
+    end;
+end;
+
+
+procedure TBlobField.SetVarValue(const AValue: Variant);
+begin
+  SetAsString(AValue);
+end;
+
+
+procedure TBlobField.Clear;
+
+begin
+  GetBlobStream(bmWrite).Free;
+end;
+
+
+class function TBlobField.IsBlob: Boolean;
+
+begin
+  Result:=True;
+end;
+
+
+procedure TBlobField.LoadFromFile(const FileName: string);
+var S : TFileStream;
+begin
+  S:=TFileStream.Create(FileName,fmOpenRead or fmShareDenyWrite);
+  try
+    LoadFromStream(S);
+  finally
+    S.Free;
+  end;
+end;
+
+
+procedure TBlobField.LoadFromStream(Stream: TStream);
+
+begin
+  with GetBlobStream(bmWrite) do
+    try
+      CopyFrom(Stream,0);
+    finally
+      Free;
+    end;
+end;
+
+
+procedure TBlobField.SaveToFile(const FileName: string);
+var S : TFileStream;
+begin
+  S:=TFileStream.Create(FileName,fmCreate);
+  try
+    SaveToStream(S);
+  finally
+    S.Free;
+  end;
+end;
+
+
+procedure TBlobField.SaveToStream(Stream: TStream);
+var S : TStream;
+begin
+  S:=GetBlobStream(bmRead);
+  Try
+    If Assigned(S) then
+      Stream.CopyFrom(S,0);
+  finally
+    S.Free;
+  end;
+end;
+
+procedure TBlobField.SetFieldType(AValue: TFieldType);
+begin
+  if AValue in ftBlobTypes then
+    SetDataType(AValue);
+end;
+
+{ TMemoField }
+
+constructor TMemoField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftMemo);
+end;
+
+function TMemoField.GetAsAnsiString: AnsiString;
+begin
+  Result := inherited GetAsAnsiString;
+  SetCodePage(RawByteString(Result), FCodePage, False);
+  SetCodePage(RawByteString(Result), CP_ACP, True);
+end;
+
+procedure TMemoField.SetAsAnsiString(const AValue: AnsiString);
+var s: RawByteString;
+begin
+  s := AValue;
+  SetCodePage(s, FCodePage, FCodePage<>CP_NONE);
+  inherited SetAsAnsiString(s);
+end;
+
+function TMemoField.GetAsUnicodeString: UnicodeString;
+var S: RawByteString;
+begin
+  S:=inherited GetAsAnsiString;
+  SetCodePage(S,FCodePage,False);
+  Result:=S;
+end;
+
+{$IF SIZEOF(Char)=2}
+function TMemoField.GetAsVariant: Variant;
+begin
+  If GetIsNull then
+    Result:=Null
+  else
+    Result:=GetAsUnicodeString;
+end;
+{$ENDIF}
+
+procedure TMemoField.SetAsUnicodeString(const AValue: UnicodeString);
+begin
+  SetAsAnsiString(UnicodeToFieldBytes(AValue,FCodePage));
+end;
+
+function TMemoField.GetAsUTF8String: UTF8String;
+var s: RawByteString;
+begin
+  s := inherited GetAsAnsiString;
+  SetCodePage(s, FCodePage, False);
+  SetCodePage(s, CP_UTF8, True);
+  Result := s;
+end;
+
+procedure TMemoField.SetAsUTF8String(const AValue: UTF8String);
+begin
+  SetAsAnsiString(RawByteString(AValue));
+end;
+
+{ TWideMemoField }
+
+constructor TWideMemoField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftWideMemo);
+end;
+
+function TWideMemoField.GetAsString: string;
+begin
+  Result := GetAsUnicodeString;
+end;
+
+procedure TWideMemoField.SetAsString(const AValue: string);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideMemoField.GetAsAnsiString: AnsiString;
+begin
+  Result := GetAsUnicodeString;
+end;
+
+procedure TWideMemoField.SetAsAnsiString(const AValue: AnsiString);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideMemoField.GetAsUTF8String: UTF8String;
+begin
+  Result := GetAsUnicodeString;
+end;
+
+procedure TWideMemoField.SetAsUTF8String(const AValue: UTF8String);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+function TWideMemoField.GetAsVariant: Variant;
+begin
+  if not GetIsNull then
+    Result := GetAsUnicodeString
+  else
+    Result := Null;
+end;
+
+procedure TWideMemoField.SetVarValue(const AValue: Variant);
+begin
+  SetAsUnicodeString(AValue);
+end;
+
+{ TGraphicField }
+
+constructor TGraphicField.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  SetDataType(ftGraphic);
+end;
+
+{ TGuidField }
+
+constructor TGuidField.Create(AOwner: TComponent);
+begin
+  Size := 38;
+  inherited Create(AOwner);
+  SetDataType(ftGuid);
+end;
+
+class procedure TGuidField.CheckTypeSize(AValue: LongInt);
+begin
+  if AValue <> 38 then
+    DatabaseErrorFmt(SInvalidFieldSize,[AValue]);
+end;
+
+function TGuidField.GetAsGuid: TGUID;
+const
+  nullguid: TGUID = '{00000000-0000-0000-0000-000000000000}';
+var
+  S: string;
+begin
+  S := GetAsString;
+  if S = '' then
+    Result := nullguid
+  else
+    Result := StringToGuid(S);
+end;
+
+function TGuidField.GetDefaultWidth: LongInt;
+begin
+  Result := 38;
+end;
+
+procedure TGuidField.SetAsGuid(const AValue: TGUID);
+begin
+  SetAsString(GuidToString(AValue));
+end;
+
+{ TVariantField }
+
+constructor TVariantField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftVariant);
+end;
+
+class procedure TVariantField.CheckTypeSize(aValue: Integer);
+begin
+  { empty }
+end;
+
+function TVariantField.GetDefaultWidth: Integer;
+begin
+  Result := 15;
+end;
+
+function TVariantField.GetAsBoolean: Boolean;
+begin
+  Result := GetAsVariant;
+end;
+
+function TVariantField.GetAsDateTime: TDateTime;
+begin
+  Result := GetAsVariant;
+end;
+
+function TVariantField.GetAsFloat: Double;
+begin
+  Result := GetAsVariant;
+end;
+
+function TVariantField.GetAsInteger: Longint;
+begin
+  Result := GetAsVariant;
+end;
+
+function TVariantField.GetAsString: string;
+begin
+  Result := VarToStr(GetAsVariant);
+end;
+
+function TVariantField.GetAsWideString: WideString;
+begin
+  Result := VarToWideStr(GetAsVariant);
+end;
+
+function TVariantField.GetAsVariant: Variant;
+begin
+  if not GetData(@Result) then
+    Result := Null;
+end;
+
+procedure TVariantField.SetAsBoolean(aValue: Boolean);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetAsDateTime(aValue: TDateTime);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetAsFloat(aValue: Double);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetAsInteger(AValue: Longint);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetAsString(const aValue: string);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetAsWideString(const aValue: WideString);
+begin
+  SetVarValue(aValue);
+end;
+
+procedure TVariantField.SetVarValue(const aValue: Variant);
+begin
+  SetData(@aValue);
+end;
+
+{ TObjectField }
+
+function TObjectField.GetFieldCount: Integer;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.GetFieldCount
+  Result:=0;
+end;
+
+function TObjectField.GetFields: TFields;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.GetFields
+  Result := FFieldFields;
+end;
+
+function TObjectField.GetFieldValue(AIndex: Integer): Variant;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.GetFieldValue
+  Result:=NULL;
+end;
+
+procedure TObjectField.SetFieldValue(AIndex: Integer; const AValue: Variant);
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.SetFieldValue
+end;
+
+procedure TObjectField.SetParentField(AField: TObjectField);
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.SetParentField
+  inherited SetParentField(AField);
+end;
+
+function TObjectField.GetAsVariant: Variant;
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.GetAsVariant
+  Result:=NULL;
+end;
+
+procedure TObjectField.SetVarValue(const AValue: Variant);
+begin
+  // http://docwiki.embarcadero.com/Libraries/Sydney/en/Data.DB.TObjectField.SetVarValue
+end;
+
+{ TArrayField }
+
+constructor TArrayField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetDataType(ftArray);
+  Size := 10;
+end;
+
+{ TFieldsEnumerator }
+
+function TFieldsEnumerator.GetCurrent: TField;
+begin
+  Result := FFields[FPosition];
+end;
+
+constructor TFieldsEnumerator.Create(AFields: TFields);
+begin
+  inherited Create;
+  FFields := AFields;
+  FPosition := -1;
+end;
+
+function TFieldsEnumerator.MoveNext: Boolean;
+begin
+  inc(FPosition);
+  Result := FPosition < FFields.Count;
+end;
+
+{ TFields }
+
+constructor TFields.Create(ADataset: TDataset);
+
+begin
+  FDataSet:=ADataset;
+  FFieldList:=TFpList.Create;
+  FValidFieldKinds:=[fkData..fkInternalcalc];
+end;
+
+destructor TFields.Destroy;
+
+begin
+  if Assigned(FFieldList) then
+    Clear;
+  FreeAndNil(FFieldList);
+  inherited Destroy;
+end;
+
+procedure TFields.ClearFieldDefs;
+
+Var
+  i : Integer;
+
+begin
+  For I:=0 to Count-1 do
+    Fields[i].FFieldDef:=Nil;
+end;
+
+procedure TFields.Changed;
+
+begin
+  // Removed FDataSet.Active check, needed for Persistent fields (see bug ID 30954)
+  if (FDataSet <> nil) and not (csDestroying in FDataSet.ComponentState) then
+    FDataSet.DataEvent(deFieldListChange, 0);
+  If Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+procedure TFields.CheckfieldKind(Fieldkind: TFieldKind; Field: TField);
+
+begin
+  If Not (FieldKind in ValidFieldKinds) Then
+    DatabaseErrorFmt(SInvalidFieldKind,[Field.DisplayName]);
+end;
+
+function TFields.GetCount: Longint;
+
+begin
+  Result:=FFieldList.Count;
+end;
+
+
+function TFields.GetField(Index: Integer): TField;
+
+begin
+  Result:=Tfield(FFieldList[Index]);
+end;
+
+procedure TFields.SetField(Index: Integer; Value: TField);
+begin
+  Fields[Index].Assign(Value);
+end;
+
+procedure TFields.SetFieldIndex(Field: TField; Value: Integer);
+var Old : Longint;
+begin
+  Old := FFieldList.indexOf(Field);
+  If Old=-1 then
+    Exit;
+  // Check value
+  If Value<0 Then Value:=0;
+  If Value>=Count then Value:=Count-1;
+  If Value<>Old then
+    begin
+    FFieldList.Delete(Old);
+    FFieldList.Insert(Value,Field);
+    Field.PropertyChanged(True);
+    Changed;
+    end;
+end;
+
+procedure TFields.Add(Field: TField);
+
+begin
+  CheckFieldName(Field.FieldName);
+  FFieldList.Add(Field);
+  Field.FFields:=Self;
+  Changed;
+end;
+
+procedure TFields.CheckFieldName(const Value: String);
+
+begin
+  If FindField(Value)<>Nil then
+    DataBaseErrorFmt(SDuplicateFieldName,[Value],FDataset);
+end;
+
+procedure TFields.CheckFieldNames(const Value: String);
+
+var
+  N: String;
+  StrPos: Integer;
+
+begin
+  if Value = '' then
+    Exit;
+  StrPos := 1;
+  repeat
+    N := ExtractFieldName(Value, StrPos);
+    // Will raise an error if no such field...
+    FieldByName(N);
+  until StrPos > Length(Value);
+end;
+
+procedure TFields.Clear;
+var
+  AField: TField;
+begin
+  while FFieldList.Count > 0 do
+    begin
+    AField := TField(FFieldList.Last);
+    AField.FDataSet := Nil;
+    AField.Free;
+    FFieldList.Delete(FFieldList.Count - 1);
+    end;
+  Changed;
+end;
+
+function TFields.FindField(const Value: String): TField;
+var S : String;
+    I : longint;
+begin
+  S:=UpperCase(Value);
+  For I:=0 To FFieldList.Count-1 do
+  begin
+    Result:=TField(FFieldList[I]);
+    if S=UpperCase(Result.FieldName) then
+    begin
+      {$ifdef dsdebug}
+      Writeln ('Found field ',Value);
+      {$endif}
+      Exit;
+    end;
+  end;
+  Result:=Nil;
+end;
+
+function TFields.FieldByName(const Value: String): TField;
+
+begin
+  Result:=FindField(Value);
+  If result=Nil then
+    DatabaseErrorFmt(SFieldNotFound,[Value],FDataset);
+end;
+
+function TFields.FieldByNumber(FieldNo: Integer): TField;
+var i : Longint;
+begin
+  For I:=0 to FFieldList.Count-1 do
+  begin
+    Result:=TField(FFieldList[I]);
+    if FieldNo=Result.FieldNo then
+      Exit;
+  end;
+  Result:=Nil;
+end;
+
+function TFields.GetEnumerator: TFieldsEnumerator;
+
+begin
+  Result:=TFieldsEnumerator.Create(Self);
+end;
+
+procedure TFields.GetFieldNames(Values: TStrings);
+var i : longint;
+begin
+  Values.Clear;
+  For I:=0 to FFieldList.Count-1 do
+    Values.Add(Tfield(FFieldList[I]).FieldName);
+end;
+
+function TFields.IndexOf(Field: TField): Longint;
+
+begin
+  Result:=FFieldList.IndexOf(Field);
+end;
+
+function TFields.GetLifeCycles: TFieldLifeCycles;
+begin
+  Result := [];
+  if Count = 0 then
+    Exit;
+  if Assigned(FDataset) and FDataset.DefaultFields then
+    Result := [lcAutomatic]
+  else
+    Result := [lcPersistent];
+end;
+
+procedure TFields.Remove(Value : TField);
+
+begin
+  FFieldList.Remove(Value);
+  Value.FFields := nil;
+  Changed;
+end;
+{
+    This file is part of the Free Pascal run time library.
+    Copyright (c) 1999-2022 by Michael van Canneyt and other members of the
+    Free Pascal development team
+
+    datasource implementation
+
+    See the file COPYING.FPC, included in this distribution,
+    for details about the copyright.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ **********************************************************************}
+
+{ ---------------------------------------------------------------------
+    TDatalink
+  ---------------------------------------------------------------------}
+
+Constructor TDataLink.Create;
+
+begin
+  Inherited Create;
+  FBufferCount:=1;
+  FFirstRecord := 0;
+  FDataSource := nil;
+  FDatasourceFixed:=False;
+end;
+
+
+Destructor TDataLink.Destroy;
+
+begin
+  Factive:=False;
+  FEditing:=False;
+  FDataSourceFixed:=False;
+  DataSource:=Nil;
+  Inherited Destroy;
+end;
+
+
+Procedure TDataLink.ActiveChanged;
+
+begin
+  FFirstRecord := 0;
+end;
+
+Procedure TDataLink.CheckActiveAndEditing;
+
+Var
+  B : Boolean;
+
+begin
+  B:=Assigned(DataSource) and Not (DataSource.State in [dsInactive,dsOpening]);
+  If B<>FActive then
+    begin
+    FActive:=B;
+    ActiveChanged;
+    end;
+  B:=Assigned(DataSource) and (DataSource.State in dsEditModes) and Not FReadOnly;
+  If B<>FEditing Then
+    begin
+    FEditing:=B;
+    EditingChanged;
+    end;
+end;
+
+
+Procedure TDataLink.CheckBrowseMode;
+
+begin
+end;
+
+
+Function TDataLink.CalcFirstRecord(Index : Integer) : Integer;
+begin
+  if DataSource.DataSet.FActiveRecord > FFirstRecord + Index + FBufferCount - 1 then
+    Result := DataSource.DataSet.FActiveRecord - (FFirstRecord + Index + FBufferCount - 1)
+  else if DataSource.DataSet.FActiveRecord < FFirstRecord + Index then
+    Result := DataSource.DataSet.FActiveRecord - (FFirstRecord + Index)
+  else
+    Result := 0;
+  Inc(FFirstRecord, Index + Result);
+end;
+
+
+Procedure TDataLink.CalcRange;
+var
+    aMax, aMin: integer;
+begin
+  // During loading, dataset may not be set yet.
+  If (Dataset=Nil) then
+    begin
+    FFirstRecord:=0;
+    exit;
+    end;
+  aMin:= DataSet.FActiveRecord - FBufferCount + 1;
+  If aMin < 0 Then aMin:= 0;
+  aMax:= Dataset.FBufferCount - FBufferCount;
+  If aMax < 0 then aMax:= 0;
+
+  If aMax>DataSet.FActiveRecord Then aMax:=DataSet.FActiveRecord;
+
+  If FFirstRecord < aMin Then FFirstRecord:= aMin;
+  If FFirstrecord > aMax Then FFirstRecord:= aMax;
+
+  If (FfirstRecord<>0) And
+     (DataSet.FActiveRecord - FFirstRecord < FBufferCount -1) Then
+    Dec(FFirstRecord, 1);
+
+end;
+
+
+Procedure TDataLink.DataEvent(Event: TDataEvent; Info: Ptrint);
+
+
+begin
+  Case Event of
+    deFieldChange, deRecordChange:
+      If Not FUpdatingRecord then
+        RecordChanged(TField(Info));
+    deDataSetChange: begin
+      SetActive(DataSource.DataSet.Active);
+      CalcRange;
+      CalcFirstRecord(Info);
+      DatasetChanged;
+    end;
+    deDataSetScroll: DatasetScrolled(CalcFirstRecord(Info));
+    deLayoutChange: begin
+      CalcFirstRecord(Info);
+      LayoutChanged;
+    end;
+    deUpdateRecord: UpdateRecord;
+    deUpdateState: CheckActiveAndEditing;
+    deCheckBrowseMode: CheckBrowseMode;
+    deFocusControl: FocusControl(TFieldRef(Info));
+  end;
+end;
+
+
+Procedure TDataLink.DataSetChanged;
+
+begin
+  RecordChanged(Nil);
+end;
+
+
+Procedure TDataLink.DataSetScrolled(Distance: Integer);
+
+begin
+  DataSetChanged;
+end;
+
+
+Procedure TDataLink.EditingChanged;
+
+begin
+end;
+
+
+Procedure TDataLink.FocusControl(Field: TFieldRef);
+
+begin
+end;
+
+
+Function TDataLink.GetActiveRecord: Integer;
+
+begin
+  Result:=Dataset.FActiveRecord - FFirstRecord;
+end;
+
+Function TDatalink.GetDataSet : TDataset;
+
+begin
+  If Assigned(Datasource) then
+    Result:=DataSource.DataSet
+  else
+    Result:=Nil;
+end;
+
+
+Function TDataLink.GetBOF: Boolean;
+
+begin
+  Result:=DataSet.BOF
+end;
+
+
+Function TDataLink.GetBufferCount: Integer;
+
+begin
+  Result:=FBufferCount;
+end;
+
+
+Function TDataLink.GetEOF: Boolean;
+
+begin
+  Result:=DataSet.EOF
+end;
+
+
+Function TDataLink.GetRecordCount: Integer;
+
+begin
+  Result:=Dataset.FRecordCount;
+  If Result>BufferCount then
+    Result:=BufferCount;
+end;
+
+
+Procedure TDataLink.LayoutChanged;
+
+begin
+  DataSetChanged;
+end;
+
+
+Function TDataLink.MoveBy(Distance: Integer): Integer;
+
+begin
+  Result:=DataSet.MoveBy(Distance);
+end;
+
+
+Procedure TDataLink.RecordChanged(Field: TField);
+
+begin
+end;
+
+
+Procedure TDataLink.SetActiveRecord(Value: Integer);
+
+begin
+{$ifdef dsdebug}
+  Writeln('Datalink. Setting active record to ',Value,' with firstrecord ',ffirstrecord);
+{$endif}
+  Dataset.FActiveRecord:=Value + FFirstRecord;
+end;
+
+
+Procedure TDataLink.SetBufferCount(Value: Integer);
+
+begin
+  If FBufferCount<>Value then
+    begin
+      FBufferCount:=Value;
+      if Active then begin
+        DataSet.RecalcBufListSize;
+        CalcRange;
+      end;
+    end;
+end;
+
+procedure TDataLink.SetActive(AActive: Boolean);
+begin
+  if Active <> AActive then
+  begin
+    FActive := AActive;
+    // !!!: Set internal state
+    ActiveChanged;
+  end;
+end;
+
+Procedure TDataLink.SetDataSource(Value : TDatasource);
+
+begin
+  if FDataSource = Value then
+    Exit;
+  if not FDataSourceFixed then
+    begin
+    if Assigned(DataSource) then
+      Begin
+      DataSource.UnregisterDatalink(Self);
+      FDataSource := nil;
+      CheckActiveAndEditing;
+      End;
+    FDataSource := Value;
+    if Assigned(DataSource) then
+      begin
+      DataSource.RegisterDatalink(Self);
+      CheckActiveAndEditing;
+      End;
+    end;
+end;
+
+Procedure TDatalink.SetReadOnly(Value : Boolean);
+
+begin
+  If FReadOnly<>Value then
+    begin
+    FReadOnly:=Value;
+    CheckActiveAndEditing;
+    end;
+end;
+
+Procedure TDataLink.UpdateData;
+
+begin
+end;
+
+
+
+Function TDataLink.Edit: Boolean;
+
+begin
+  If Not FReadOnly then
+    DataSource.Edit;
+  // Triggered event will set FEditing
+  Result:=FEditing;
+end;
+
+
+Procedure TDataLink.UpdateRecord;
+
+begin
+  FUpdatingRecord:=True;
+  Try
+    UpdateData;
+  finally
+    FUpdatingRecord:=False;
+  end;
+end;
+
+function TDataLink.ExecuteAction(Action: TBasicAction): Boolean;
+begin
+ if Action.HandlesTarget(DataSource) then
+ begin
+   Action.ExecuteTarget(DataSource);
+   Result := True;
+ end
+ else Result := False;
+end;
+
+function TDataLink.UpdateAction(Action: TBasicAction): Boolean;
+begin
+ if Action.HandlesTarget(DataSource) then
+ begin
+   Action.UpdateTarget(DataSource);
+   Result := True;
+ end
+ else Result := False;
+end;
+
+
+{ ---------------------------------------------------------------------
+    TDetailDataLink
+  ---------------------------------------------------------------------}
+
+Function TDetailDataLink.GetDetailDataSet: TDataSet;
+
+begin
+  Result := nil;
+end;
+
+
+{ ---------------------------------------------------------------------
+    TMasterDataLink
+  ---------------------------------------------------------------------}
+
+constructor TMasterDataLink.Create(ADataSet: TDataSet);
+
+begin
+  inherited Create;
+  FDetailDataSet:=ADataSet;
+  FFields:=TList.Create;
+end;
+
+
+destructor TMasterDataLink.Destroy;
+
+begin
+  FFields.Free;
+  inherited Destroy;
+end;
+
+
+Procedure TMasterDataLink.ActiveChanged;
+
+begin
+  FFields.Clear;
+  if Active then
+    try
+      DataSet.GetFieldList(FFields, FFieldNames);
+    except
+      FFields.Clear;
+      raise;
+    end;
+  if FDetailDataSet.Active and not (csDestroying in FDetailDataSet.ComponentState) then
+    if Active and (FFields.Count > 0) then
+      DoMasterChange
+    else
+      DoMasterDisable;
+end;
+
+
+Procedure TMasterDataLink.CheckBrowseMode;
+
+begin
+  if FDetailDataSet.Active then FDetailDataSet.CheckBrowseMode;
+end;
+
+
+Function TMasterDataLink.GetDetailDataSet: TDataSet;
+
+begin
+  Result := FDetailDataSet;
+end;
+
+
+Procedure TMasterDataLink.LayoutChanged;
+
+begin
+  ActiveChanged;
+end;
+
+
+Procedure TMasterDataLink.RecordChanged(Field: TField);
+
+begin
+  if (DataSource.State <> dsSetKey) and FDetailDataSet.Active and
+     (FFields.Count > 0) and ((Field = nil) or
+     (FFields.IndexOf(Field) >= 0)) then
+    DoMasterChange;
+end;
+
+procedure TMasterDatalink.SetFieldNames(const Value: string);
+
+begin
+  if FFieldNames <> Value then
+    begin
+    FFieldNames := Value;
+    ActiveChanged;
+    end;
+end;
+
+Procedure TMasterDataLink.DoMasterDisable;
+
+begin
+  if Assigned(FOnMasterDisable) then
+    FOnMasterDisable(Self);
+end;
+
+Procedure TMasterDataLink.DoMasterChange;
+
+begin
+  If Assigned(FOnMasterChange) then
+    FOnMasterChange(Self);
+end;
+
+{ ---------------------------------------------------------------------
+    TMasterParamsDataLink
+  ---------------------------------------------------------------------}
+
+constructor TMasterParamsDataLink.Create(ADataSet: TDataSet);
+
+Var
+  P : TParams;
+
+begin
+  inherited Create(ADataset);
+  If (ADataset<>Nil) then
+    begin
+    P:=TParams(GetObjectProp(ADataset,'Params',TParams));
+    if (P<>Nil) then
+      Params:=P;
+    end;
+end;
+
+
+Procedure TMasterParamsDataLink.SetParams(AValue : TParams);
+
+begin
+  FParams:=AValue;
+  If (AValue<>Nil) then
+    RefreshParamNames;
+end;
+
+Procedure TMasterParamsDataLink.RefreshParamNames;
+
+Var
+  FN : String;
+  DS : TDataset;
+  F  : TField;
+  I : Integer;
+  P : TParam;
+
+
+begin
+  FN:='';
+  DS:=Dataset;
+  If Assigned(FParams) then
+    begin
+    F:=Nil;
+    For I:=0 to FParams.Count-1 do
+      begin
+      P:=FParams[i];
+      if not P.Bound then
+        begin
+        If Assigned(DS) then
+          F:=DS.FindField(P.Name);
+        If (Not Assigned(DS)) or (not DS.Active) or (F<>Nil) then
+          begin
+          If (FN<>'') then
+            FN:=FN+';';
+          FN:=FN+P.Name;
+          end;
+        end;
+      end;
+    end;
+  FieldNames:=FN;
+end;
+
+Procedure TMasterParamsDataLink.CopyParamsFromMaster(CopyBound : Boolean);
+
+begin
+  if Assigned(FParams) then
+    FParams.CopyParamValuesFromDataset(Dataset,CopyBound);
+end;
+
+Procedure TMasterParamsDataLink.DoMasterDisable;
+
+begin
+  Inherited;
+  // If master dataset is closing, leave detail dataset intact (Delphi compatible behavior)
+  // If master dataset is reopened, relationship will be reestablished
+end;
+
+Procedure TMasterParamsDataLink.DoMasterChange;
+
+begin
+  Inherited;
+  if Assigned(Params) and Assigned(DetailDataset) and DetailDataset.Active then
+    begin
+    DetailDataSet.CheckBrowseMode;
+    DetailDataset.Close;
+    DetailDataset.Open;
+    end;
+end;
+
+{ ---------------------------------------------------------------------
+    TDatasource
+  ---------------------------------------------------------------------}
+
+Constructor TDataSource.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  FDatalinks := TList.Create;
+  FEnabled := True;
+  FAutoEdit := True;
+end;
+
+
+Destructor TDataSource.Destroy;
+
+begin
+  FOnStateCHange:=Nil;
+  Dataset:=Nil;
+  With FDataLinks do
+    While Count>0 do
+      TDatalink(Items[Count - 1]).DataSource:=Nil;
+  FDatalinks.Free;
+  inherited Destroy;
+end;
+
+
+Procedure TDatasource.Edit;
+
+begin
+  If (State=dsBrowse) and AutoEdit Then
+    Dataset.Edit;
+end;
+
+
+Function TDataSource.IsLinkedTo(ADataset: TDataSet): Boolean;
+
+var
+  DS: TDataSource;
+
+begin
+  Result:=False;
+  Repeat
+    DS:=aDataset.GetDataSource;
+    Result:=(DS=Self);
+    if Assigned(DS) then
+      aDataSet := DS.DataSet
+    else
+      aDataSet := Nil;
+  Until Result or (aDataset=Nil)
+end;
+
+
+procedure TDatasource.DistributeEvent(Event: TDataEvent; Info: Ptrint);
+
+
+Var
+  i : Longint;
+
+begin
+  With FDatalinks do
+    begin
+    For I:=0 to Count-1 do
+      With TDatalink(Items[i]) do
+        If Not VisualControl Then
+          DataEvent(Event,Info);
+    For I:=0 to Count-1 do
+      With TDatalink(Items[i]) do
+        If VisualControl Then
+          DataEvent(Event,Info);
+    end;
+end;
+
+function TDataSource.GetLink(AIndex : Integer): TDataLink;
+begin
+  Result:=TDataLink(FDataLinks[aindex]);
+end;
+
+function TDataSource.GetLinkCount: Integer;
+begin
+  Result:=FDataLinks.Count;
+end;
+
+procedure TDatasource.RegisterDataLink(DataLink: TDataLink);
+
+begin
+  FDatalinks.Add(DataLink);
+  if Assigned(DataSet) then
+    DataSet.RecalcBufListSize;
+end;
+
+
+procedure TDatasource.SetDataSet(ADataSet: TDataSet);
+begin
+  If FDataset<>Nil Then
+    Begin
+    FDataset.UnRegisterDataSource(Self);
+    FDataSet:=nil;
+    ProcessEvent(deUpdateState,0);
+    End;
+  If ADataset<>Nil Then
+    begin
+    if IsLinkedTo(aDataset) then
+      DatabaseError(SErrCircularDataSourceReferenceNotAllowed,Self);
+    FDataSet:=ADataset;
+    ADataset.RegisterDatasource(Self);
+    ProcessEvent(deUpdateState,0);
+    End;
+end;
+
+
+procedure TDatasource.SetEnabled(Value: Boolean);
+
+begin
+  FEnabled:=Value;
+  ProcessEvent(deUpdateState,0);
+end;
+
+
+Procedure TDatasource.DoDataChange (Info : Pointer);
+
+begin
+  If Assigned(OnDataChange) Then
+    OnDataChange(Self,TField(Info));
+end;
+
+Procedure TDatasource.DoStateChange;
+
+begin
+  If Assigned(OnStateChange) Then
+    OnStateChange(Self);
+end;
+
+
+Procedure TDatasource.DoUpdateData;
+
+begin
+  If Assigned(OnUpdateData) Then
+    OnUpdateData(Self);
+end;
+
+
+procedure TDatasource.UnregisterDataLink(DataLink: TDataLink);
+
+begin
+  FDatalinks.Remove(Datalink);
+  If Dataset<>Nil then
+    DataSet.RecalcBufListSize;
+  //Dataset.SetBufListSize(DataLink.BufferCount);
+end;
+
+
+procedure TDataSource.ProcessEvent(Event : TDataEvent; Info : Ptrint);
+
+Const
+    OnDataChangeEvents = [deRecordChange, deDataSetChange, deDataSetScroll,
+                          deLayoutChange, deUpdateState];
+
+Var
+  NeedDataChange : Boolean;
+  FLastState : TDataSetState;
+
+begin
+  // Special UpdateState handling.
+  If Event=deUpdateState then
+    begin
+    NeedDataChange:=(FState=dsInactive);
+    FLastState:=FState;
+    If Assigned(Dataset) and FEnabled then
+      FState:=Dataset.State
+    else
+      FState:=dsInactive;
+    // Don't do events if nothing changed.
+    If FState=FLastState then
+      exit;
+    end
+  else
+    NeedDataChange:=True;
+  if (Event<>deUpdateState) and (FState=dsInactive) then
+    Exit;
+  DistributeEvent(Event,Info);
+  // Extra handlers
+  If Not (csDestroying in ComponentState) then
+    begin
+    If (Event=deUpdateState) then
+      DoStateChange;
+    If (Event in OnDataChangeEvents) and NeedDataChange Then
+      DoDataChange(Nil);
+    If (Event = deFieldChange) Then
+      DoDataChange(Pointer(Info));
+    If (Event=deUpdateRecord) then
+      DoUpdateData;
+    end;
+ end;
+{
+    This file is part of the Free Pascal run time library.
+    Copyright (c) 1999-2000 by Michael Van Canneyt, member of the
+    Free Pascal development team
+
+    TDatabase and related objects implementation
+
+    See the file COPYING.FPC, included in this distribution,
+    for details about the copyright.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ **********************************************************************}
+
+{ ---------------------------------------------------------------------
+    TDatabase
+  ---------------------------------------------------------------------}
+
+Procedure TDatabase.CheckConnected;
+
+begin
+  If Not Connected Then
+    DatabaseError(SNotConnected,Self);
+end;
+
+
+Procedure TDatabase.CheckDisConnected;
+begin
+  If Connected Then
+    DatabaseError(SConnected,Self);
+end;
+
+procedure TDatabase.DoConnect;
+begin
+  DoInternalConnect;
+  FConnected := True;
+end;
+
+procedure TDatabase.DoDisconnect;
+begin
+  CloseDatasets;
+  CloseTransactions;
+  DoInternalDisConnect;
+  if csLoading in ComponentState then
+    FOpenAfterRead := false;
+  FConnected := False;
+end;
+
+function TDatabase.GetConnected: boolean;
+begin
+  Result:= FConnected;
+end;
+
+constructor TDatabase.Create(AOwner: TComponent);
+
+begin
+  Inherited Create(AOwner);
+  FParams:=TStringlist.Create;
+  FDatasets:=TThreadList.Create;
+  FTransactions:=TThreadList.Create;
+  FConnected:=False;
+end;
+
+destructor TDatabase.Destroy;
+
+begin
+  CloseForDestroy;
+  RemoveDatasets;
+  RemoveTransactions;
+  FDatasets.Free;
+  FTransactions.Free;
+  FParams.Free;
+  Inherited Destroy;
+end;
+
+procedure TDatabase.CloseDataSets;
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  If Assigned(FDatasets) then
+    begin
+    L:=FDatasets.LockList;
+    try
+      For I:=L.Count-1 downto 0 do
+        TDataset(L[i]).Close;
+    finally
+      FDatasets.UnlockList;
+    end;
+    end;
+end;
+
+procedure TDatabase.CloseTransactions;
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  If Assigned(FTransactions) then
+    begin
+    L:=FTransactions.LockList;
+    try
+      For I:=L.Count-1 downto 0 do
+        try
+          TDBTransaction(L[i]).EndTransaction;
+        except
+          if not ForcedClose then
+            Raise;
+        end;
+    finally
+      FTransactions.UnlockList
+    end;
+    end;
+end;
+
+procedure TDatabase.RemoveDataSets;
+
+Var
+  I : longint;
+  L : TList;
+begin
+  If Assigned(FDatasets) then
+    begin
+    L:=FDatasets.LockList;
+    try
+      For I:=L.Count-1 downto 0 do
+        TDBDataset(L[i]).Database:=Nil;
+    finally
+      FDatasets.UnlockList;
+    end;
+    end;
+end;
+
+procedure TDatabase.RemoveTransactions;
+
+Var
+  I : longint;
+  L : TList;
+begin
+  If Assigned(FTransactions) then
+    begin
+    L:=FTransactions.LockList;
+    try
+      For I:=L.Count-1 downto 0 do
+        TDBTransaction(L[i]).Database:=Nil;
+    finally
+      FTransactions.UnlockList
+    end;
+    end;
+end;
+
+procedure TDatabase.SetParams(AValue: TStrings);
+begin
+  if AValue<>nil then
+    FParams.Assign(AValue);
+end;
+
+Function TDatabase.GetDataSetCount : Longint;
+
+Var
+  L : TList;
+
+begin
+  Result:=0;
+  If Assigned(FDatasets) Then
+    begin
+    L:=FDatasets.LockList;
+    try
+      Result:=L.Count;
+    finally
+      FDatasets.Unlocklist;
+    end;
+    end;
+end;
+
+Function TDatabase.GetTransactionCount : Longint;
+
+Var
+  L : TList;
+
+begin
+  Result:=0;
+  If Assigned(FTransactions) Then
+    begin
+    L:=FTransactions.LockList;
+    try
+      Result:=L.Count;
+    finally
+      FTransactions.UnlockList;
+    end;
+    end;
+end;
+
+Function TDatabase.GetDataset(Index : longint) : TDataset;
+
+Var
+  L : TList;
+
+begin
+  If Not Assigned(FDatasets) then
+    begin
+    result := nil;
+    DatabaseError(SNoDatasets);
+    end
+  else
+    begin
+    L:=FDatasets.LockList;
+    try
+      Result:=TDataset(L[Index])
+    finally
+      FDatasets.UnlockList;
+    end;
+    end;
+end;
+
+Function TDatabase.GetTransaction(Index : longint) : TDBtransaction;
+
+Var
+  L : TList;
+
+begin
+  If Not Assigned(FTransactions) then
+    begin
+    result := nil;
+    DatabaseError(SNoTransactions);
+    end
+  else
+    begin
+    L:=FTransactions.LockList;
+    try
+      Result:=TDBTransaction(L[Index])
+    finally
+      FTransactions.UnlockList;
+    end;
+    end;
+end;
+
+procedure TDatabase.RegisterDataset (DS : TDBDataset);
+
+Var
+  I : longint;
+  L : TList;
+begin
+  L:=FDatasets.LockList;
+  try
+    I:=L.IndexOf(DS);
+    If I=-1 then
+      L.Add(DS)
+    else
+      DatabaseErrorFmt(SDatasetRegistered,[DS.Name]);
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+procedure TDatabase.RegisterTransaction (TA : TDBTransaction);
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  L:=FTransactions.LockList;
+  try
+    I:=L.IndexOf(TA);
+    If I=-1 then
+      L.Add(TA)
+    else
+      DatabaseErrorFmt(STransactionRegistered,[TA.Name]);
+  finally
+    FTransactions.UnlockList;
+  end;
+end;
+
+procedure TDatabase.UnRegisterDataset (DS : TDBDataset);
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  L:=FDatasets.LockList;
+  try
+    I:=L.IndexOf(DS);
+    If I<>-1 then
+      L.Delete(I)
+    else
+      DatabaseErrorFmt(SNoDatasetRegistered,[DS.Name]);
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+procedure TDatabase.UnRegisterTransaction (TA : TDBTransaction);
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  L:=FTransactions.LockList;
+  try
+    I:=L.IndexOf(TA);
+    If I<>-1 then
+      L.Delete(I)
+    else
+      DatabaseErrorFmt(SNoTransactionRegistered,[TA.Name]);
+  finally
+    FTransactions.UnlockList;
+  end;
+end;
+
+
+{ ---------------------------------------------------------------------
+    TDBDataset
+  ---------------------------------------------------------------------}
+
+Procedure TDBDataset.SetDatabase (Value : TDatabase);
+
+begin
+  If Value<>FDatabase then
+    begin
+    CheckInactive;
+    If Assigned(FDatabase) then
+      FDatabase.UnregisterDataset(Self);
+    If Value<>Nil Then
+      Value.RegisterDataset(Self);
+    FDatabase:=Value;
+    end;
+end;
+
+Procedure TDBDataset.SetTransaction (Value : TDBTransaction);
+
+begin
+  CheckInactive;
+  If Value<>FTransaction then
+    begin
+    If Assigned(FTransaction) then
+      FTransaction.UnregisterDataset(Self);
+    If Value<>Nil Then
+      Value.RegisterDataset(Self);
+    FTransaction:=Value;
+    end;
+end;
+
+Procedure TDBDataset.CheckDatabase;
+
+begin
+  If (FDatabase=Nil) then
+    DatabaseError(SErrNoDatabaseAvailable,Self)
+end;
+
+Destructor TDBDataset.Destroy;
+
+begin
+  Database:=Nil;
+  Transaction:=Nil;
+  Inherited;
+end;
+
+{ ---------------------------------------------------------------------
+    TDBTransaction
+  ---------------------------------------------------------------------}
+procedure TDBTransaction.SetActive(Value : boolean);
+begin
+  if FActive and (not Value) then
+    EndTransaction
+  else if (not FActive) and Value then
+    if csLoading in ComponentState then
+      begin
+      FOpenAfterRead := true;
+      exit;
+      end
+    else
+      StartTransaction;
+end;
+
+procedure TDBTransaction.Loaded;
+
+begin
+  inherited;
+  try
+    if FOpenAfterRead then SetActive(true);
+  except
+    if csDesigning in Componentstate then
+      InternalHandleException
+    else
+      raise;
+  end;
+end;
+
+procedure TDBTransaction.InternalHandleException;
+
+begin
+  if assigned(classes.ApplicationHandleException) then
+classes.ApplicationHandleException(self)
+  else
+    ShowException(ExceptObject,ExceptAddr);
+end;
+
+procedure TDBTransaction.CheckActive;
+
+begin
+  If not FActive Then
+    DatabaseError(STransNotActive,Self);
+end;
+
+procedure TDBTransaction.CheckInactive;
+
+begin
+  If FActive Then
+    DatabaseError(STransActive,Self);
+end;
+
+procedure TDBTransaction.Commit;
+begin
+  EndTransaction;
+end;
+
+procedure TDBTransaction.CommitRetaining;
+begin
+  Commit;
+  StartTransaction;
+end;
+
+procedure TDBTransaction.Rollback;
+begin
+  EndTransaction;
+end;
+
+procedure TDBTransaction.RollbackRetaining;
+begin
+  RollBack;
+  StartTransaction;
+end;
+
+procedure TDBTransaction.CloseTrans;
+
+begin
+  FActive := false;
+end;
+
+procedure TDBTransaction.OpenTrans;
+
+begin
+  FActive := true;
+end;
+
+procedure TDBTransaction.SetDatabase(Value: TDatabase);
+
+begin
+  If Value=FDatabase then
+    exit;
+  CheckInactive;
+  If Assigned(FDatabase) then
+    FDatabase.UnregisterTransaction(Self);
+  If Value<>Nil Then
+    Value.RegisterTransaction(Self);
+  FDatabase:=Value;
+end;
+
+constructor TDBTransaction.Create(AOwner: TComponent);
+
+begin
+  inherited Create(AOwner);
+  FDatasets:=TThreadList.Create;
+end;
+
+procedure TDBTransaction.CheckDatabase;
+
+begin
+  If (FDatabase=Nil) then
+    DatabaseError(SErrNoDatabaseAvailable,Self)
+end;
+
+Function TDBTransaction.AllowClose(DS : TDBDataset) : Boolean;
+
+begin
+  Result:=Assigned(DS);
+end;
+
+procedure TDBTransaction.CloseDataset(DS: TDBDataset; InCommit : Boolean);
+begin
+  DS.Close;
+end;
+
+procedure TDBTransaction.CloseDataSets(InCommit: Boolean);
+
+Var
+  I : longint;
+  L : TList;
+  DS : TDBDataset;
+
+begin
+  If Assigned(FDatasets) then
+    begin
+    L:=FDatasets.LockList;
+    try
+      For I:=L.Count-1 downto 0 do
+        begin
+        DS:=TDBDataset(L[i]);
+        If AllowClose(DS) then
+          CloseDataset(DS,InCommit);
+        end;
+    finally
+      FDatasets.UnlockList;
+    end;
+    end;
+end;
+
+procedure TDBTransaction.CloseDataSets;
+
+begin
+  CloseDatasets(Active);
+end;
+
+destructor TDBTransaction.Destroy;
+
+begin
+  CloseDataSets;
+  RemoveDatasets;
+  Database:=Nil;
+  FDatasets.Free;
+  Inherited;
+end;
+
+procedure TDBTransaction.RemoveDataSets;
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  If Not Assigned(FDatasets) then
+    exit;
+  L:=FDatasets.LockList;
+  try
+    For I:=L.Count-1 downto 0 do
+      TDBDataset(L[i]).Transaction:=Nil;
+  finally
+    FDatasets.unlockList;
+  end;
+end;
+
+function TDBTransaction.GetDataset(Index: longint): TDBDataset;
+
+Var
+  L : TList;
+
+
+begin
+  If Not Assigned(FDatasets) then
+    DatabaseError(SNoDatasets);
+  L:=FDatasets.LockList;
+  try
+    Result:=TDBDataset(L[Index])
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+function TDBTransaction.GetDataSetCount: Longint;
+
+Var
+  L : TList;
+
+begin
+  Result:=0;
+  If Not Assigned(FDatasets) Then
+    exit;
+  L:=FDatasets.lockList;
+  try
+    Result:=L.Count
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+procedure TDBTransaction.RegisterDataset (DS : TDBDataset);
+
+Var
+  I : longint;
+  L : TList;
+begin
+  L:=FDatasets.LockList;
+  try
+    I:=L.IndexOf(DS);
+    If I=-1 then
+      L.Add(DS)
+    else
+      DatabaseErrorFmt(SDatasetRegistered,[DS.Name]);
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+procedure TDBTransaction.UnRegisterDataset (DS : TDBDataset);
+
+Var
+  I : longint;
+  L : TList;
+
+begin
+  L:=FDatasets.LockList;
+  try
+    I:=L.IndexOf(DS);
+    If I<>-1 then
+      L.Delete(I)
+    else
+      DatabaseErrorFmt(SNoDatasetRegistered,[DS.Name]);
+  finally
+    FDatasets.UnlockList;
+  end;
+end;
+
+{ ---------------------------------------------------------------------
+    TCustomConnection
+  ---------------------------------------------------------------------}
+
+function TCustomConnection.GetDataSet(Index: Longint): TDataSet;
+begin
+  Result := nil;
+end;
+
+function TCustomConnection.GetDataSetCount: Longint;
+begin
+  Result := 0;
+end;
+
+procedure TCustomConnection.InternalHandleException;
+begin
+  if assigned(classes.ApplicationHandleException) then
+classes.ApplicationHandleException(self)
+  else
+    ShowException(ExceptObject,ExceptAddr);
+end;
+
+procedure TCustomConnection.SetAfterConnect(const AValue: TNotifyEvent);
+begin
+  FAfterConnect:=AValue;
+end;
+
+procedure TCustomConnection.SetAfterDisconnect(const AValue: TNotifyEvent);
+begin
+  FAfterDisconnect:=AValue;
+end;
+
+procedure TCustomConnection.SetBeforeConnect(const AValue: TNotifyEvent);
+begin
+  FBeforeConnect:=AValue;
+end;
+
+procedure TCustomConnection.SetBeforeDisconnect(const AValue: TNotifyEvent);
+begin
+  FBeforeDisconnect:=AValue;
+end;
+
+procedure TCustomConnection.SetForcedClose(AValue: Boolean);
+begin
+  if FForcedClose=AValue then Exit;
+  FForcedClose:=AValue;
+end;
+
+procedure TCustomConnection.DoCloseError(aError: Exception);
+begin
+  if Assigned(FOnCloseError) then
+    FOnCloseError(Self,aError);
+end;
+
+procedure TCustomConnection.DoLoginPrompt;
+
+var
+  ADatabaseName, AUserName, APassword: string;
+
+begin
+  if FLoginPrompt then
+    begin
+    GetLoginParams(ADatabaseName, AUserName, APassword);
+    if Assigned(FOnLogin) then
+      FOnLogin(Self, AUserName, APassword) // by value
+    else if Assigned(LoginDialogExProc) then
+      begin
+      LoginDialogExProc(ADatabaseName, AUserName, APassword, False); // by reference
+      SetLoginParams(ADatabaseName, AUserName, APassword);
+      end;
+    end;
+end;
+
+procedure TCustomConnection.SetConnected(Value: boolean);
+
+begin
+  If Value<>Connected then
+    begin
+    If Value then
+      begin
+      if csReading in ComponentState then
+        begin
+        FStreamedConnected := true;
+        exit;
+        end
+      else
+        begin
+        if Assigned(BeforeConnect) then
+          BeforeConnect(self);
+        DoLoginPrompt;
+        DoConnect;
+        if Assigned(AfterConnect) then
+          AfterConnect(self);
+        end;
+      end
+    else
+      begin
+      if Assigned(BeforeDisconnect) then
+        BeforeDisconnect(self);
+      DoDisconnect;
+      if Assigned(AfterDisconnect) then
+        AfterDisconnect(self);
+      end;
+    end;
+end;
+
+procedure TCustomConnection.GetLoginParams(out ADatabaseName, AUserName, APassword: string);
+begin
+  if IsPublishedProp(Self,'DatabaseName') then
+    ADatabaseName := GetStrProp(Self,'DatabaseName');
+  if IsPublishedProp(Self,'UserName') then
+    AUserName := GetStrProp(Self,'UserName');
+  if IsPublishedProp(Self,'Password') then
+    APassword := GetStrProp(Self,'Password');
+end;
+
+procedure TCustomConnection.SetLoginParams(const ADatabaseName, AUserName, APassword: string);
+begin
+  if IsPublishedProp(Self,'DatabaseName') then
+    SetStrProp(Self,'DatabaseName',ADatabaseName);
+  if IsPublishedProp(Self,'UserName') then
+    SetStrProp(Self,'UserName',AUserName);
+  if IsPublishedProp(Self,'Password') then
+    SetStrProp(Self,'Password',APassword);
+end;
+
+procedure TCustomConnection.DoConnect;
+
+begin
+  // Do nothing yet
+end;
+
+procedure TCustomConnection.DoDisconnect;
+
+begin
+  // Do nothing yet
+end;
+
+function TCustomConnection.GetConnected: boolean;
+
+begin
+  Result := False;
+end;
+
+procedure TCustomConnection.Loaded;
+begin
+  inherited Loaded;
+  try
+    if FStreamedConnected then
+      SetConnected(true);
+  except
+    if csDesigning in Componentstate then
+      InternalHandleException
+    else
+      raise;
+  end;
+end;
+
+procedure TCustomConnection.Close(ForceClose : Boolean = False);
+begin
+  try
+    ForcedClose:=ForceClose;
+    Connected := False;
+  finally
+    ForcedClose:=false;
+  end;
+end;
+
+procedure TCustomConnection.CloseForDestroy;
+
+Const
+  MaxCount = 2;
+
+var
+  Force : Boolean;
+  aCount : Integer;
+begin
+  Force:=False;
+  aCount:=0;
+  While Connected and (aCount<MaxCount) do
+    try
+      Inc(aCount);
+      // Will set connected to false
+      Close(Force);
+    except
+      On E : Exception do
+        begin
+        Force:=True;
+        DoCloseError(E);
+        end;
+    end;
+end;
+
+destructor TCustomConnection.Destroy;
+begin
+  CloseForDestroy;
+  Inherited Destroy;
+end;
+
+procedure TCustomConnection.Open;
+begin
+  Connected := True;
+end;
+{
+    This file is part of the Free Pascal run time library.
+    Copyright (c) 1999-2022 by Michael van Canneyt and other members of the
+    Free Pascal development team
+
+    Dataset parameters implementation
+
+    See the file COPYING.FPC, included in this distribution,
+    for details about the copyright.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ **********************************************************************}
+
+procedure SkipQuotesString(var p : PChar; QuoteChar : Char; EscapeSlash, EscapeRepeat : Boolean);
+var notRepeatEscaped : boolean;
+begin
+  Inc(p);
+  repeat
+    notRepeatEscaped := True;
+    while not (p^ in [#0, QuoteChar]) do
+    begin
+      if EscapeSlash and (p^='\') and (p[1] <> #0) then Inc(p,2) // make sure we handle \' and \\ correct
+      else Inc(p);
+    end;
+    if p^=QuoteChar then
+    begin
+      Inc(p); // skip final '
+      if (p^=QuoteChar) and EscapeRepeat then // Handle escaping by ''
+      begin
+      notRepeatEscaped := False;
+      inc(p);
+      end
+    end;
+  until notRepeatEscaped;
+end;
+
+{ TParamsEnumerator }
+
+function TParamsEnumerator.GetCurrent: TParam;
+begin
+  Result := FParams[FPosition];
+end;
+
+constructor TParamsEnumerator.Create(AParams: TParams);
+begin
+  inherited Create;
+  FParams := AParams;
+  FPosition := -1;
+end;
+
+function TParamsEnumerator.MoveNext: Boolean;
+begin
+  inc(FPosition);
+  Result := FPosition < FParams.Count;
+end;
+
+{ TParams }
+
+function TParams.GetItem(Index: Integer): TParam;
+begin
+  Result:=(Inherited GetItem(Index)) as TParam;
+end;
+
+function TParams.GetParamValue(const ParamName: string): Variant;
+begin
+  Result:=ParamByName(ParamName).Value;
+end;
+
+procedure TParams.SetItem(Index: Integer; Value: TParam);
+begin
+  Inherited SetItem(Index,Value);
+end;
+
+procedure TParams.SetParamValue(const ParamName: string; const Value: Variant);
+begin
+  ParamByName(ParamName).Value:=Value;
+end;
+
+function TParams.CreateParseOpts(DoCreate, EscapeSlash, EscapeRepeat: Boolean): TSQLParseOptions;
+
+  Procedure SetO(B : Boolean; O : TSQLParseOption);
+
+  begin
+    if B then Include(Result,O);
+  end;
+
+begin
+  Result:=[];
+  SetO(DoCreate,spoCreate);
+  SetO(EscapeSlash,spoEscapeSlash);
+  SetO(EscapeRepeat,spoEscapeRepeat);
+end;
+
+procedure TParams.AssignTo(Dest: TPersistent);
+begin
+ if (Dest is TParams) then
+   TParams(Dest).Assign(Self)
+ else
+   inherited AssignTo(Dest);
+end;
+
+function TParams.GetDataSet: TDataSet;
+begin
+  If (FOwner is TDataset) Then
+    Result:=TDataset(FOwner)
+  else
+    Result:=Nil;
+end;
+
+function TParams.GetOwner: TPersistent;
+begin
+  Result:=FOwner;
+end;
+
+class function TParams.ParamClass: TParamClass;
+begin
+  Result:=TParam;
+end;
+
+constructor TParams.Create(AOwner: TPersistent; AItemClass: TCollectionItemClass
+  );
+begin
+  Inherited Create(AItemClass);
+  FOwner:=AOwner;
+end;
+
+
+constructor TParams.Create(AOwner: TPersistent);
+begin
+  Create(AOwner,ParamClass);
+end;
+
+constructor TParams.Create;
+begin
+  Create(TPersistent(Nil));
+end;
+
+procedure TParams.AddParam(Value: TParam);
+begin
+  Value.Collection:=Self;
+end;
+
+procedure TParams.AssignValues(Value: TParams);
+
+Var
+  I : Integer;
+  P,PS : TParam;
+
+begin
+  For I:=0 to Value.Count-1 do
+    begin
+    PS:=Value[i];
+    P:=FindParam(PS.Name);
+    If Assigned(P) then
+      P.Assign(PS);
+    end;
+end;
+
+function TParams.CreateParam(FldType: TFieldType; const ParamName: string;
+  ParamType: TParamType): TParam;
+
+begin
+  Result:=Add as TParam;
+  Result.Name:=ParamName;
+  Result.DataType:=FldType;
+  Result.ParamType:=ParamType;
+end;
+
+function TParams.FindParam(const Value: string): TParam;
+
+Var
+  I : Integer;
+
+begin
+  Result:=Nil;
+  I:=Count-1;
+  While (Result=Nil) and (I>=0) do
+    If (CompareText(Value,Items[i].Name)=0) then
+      Result:=Items[i]
+    else
+      Dec(i);
+end;
+
+procedure TParams.GetParamList(List: TList; const ParamNames: string);
+
+Var
+  P: TParam;
+  N: String;
+  StrPos: Integer;
+
+begin
+  if (ParamNames = '') or (List = nil) then
+    Exit;
+  StrPos := 1;
+  repeat
+    N := ExtractFieldName(ParamNames, StrPos);
+    P := ParamByName(N);
+    List.Add(P);
+  until StrPos > Length(ParamNames);
+end;
+
+function TParams.IsEqual(Value: TParams): Boolean;
+
+Var
+  I : Integer;
+
+begin
+  Result:=(Value.Count=Count);
+  I:=Count-1;
+  While Result and (I>=0) do
+    begin
+    Result:=Items[I].IsEqual(Value[i]);
+    Dec(I);
+    end;
+end;
+
+function TParams.GetEnumerator: TParamsEnumerator;
+begin
+  Result:=TParamsEnumerator.Create(Self);
+end;
+
+function TParams.ParamByName(const Value: string): TParam;
+begin
+  Result:=FindParam(Value);
+  If (Result=Nil) then
+    DatabaseErrorFmt(SParameterNotFound,[Value],Dataset);
+end;
+
+function TParams.ParseSQL(const SQL: String; DoCreate: Boolean): String;
+
+var
+  pb : TParamBinding;
+  rs : string;
+  PO : TSQLParseOptions;
+
+begin
+  PO:=CreateParseOpts(DoCreate,True,True);
+  if not DoCreate then Include(PO,spoUsePositions);
+  Result := DoParseSQL(SQL,PO,psInterbase, pb, ' ',rs);
+end;
+
+function TParams.ParseSQL(const SQL: String; DoCreate, EscapeSlash,
+  EscapeRepeat: Boolean; ParameterStyle: TParamStyle): String;
+
+var pb : TParamBinding;
+    rs : string;
+    PO : TSQLParseOptions;
+
+begin
+  PO:=CreateParseOpts(DoCreate,EscapeSlash,EscapeRepeat);
+  Result := DoParseSQL(SQL,PO,ParameterStyle,pb,' ',rs);
+end;
+
+function TParams.ParseSQL(const SQL: String; DoCreate, EscapeSlash,
+  EscapeRepeat: Boolean; ParameterStyle: TParamStyle; out
+  ParamBinding: TParambinding): String;
+
+var
+  rs : string;
+  PO : TSQLParseOptions;
+
+begin
+  PO:=CreateParseOpts(DoCreate,EscapeSlash, EscapeRepeat);
+  Result := DoParseSQL(SQL,PO, ParameterStyle,ParamBinding,' ',rs);
+end;
+
+function SkipComments(var p: PChar; EscapeSlash, EscapeRepeat : Boolean) : Boolean;
+
+begin
+  Result := False;
+  case p^ of
+    '''', '"', '`':
+      begin
+        Result := True;
+        // single quote, double quote or backtick delimited string
+        SkipQuotesString(p, p^, EscapeSlash, EscapeRepeat);
+      end;
+    '-': // possible start of -- comment
+      begin
+        Inc(p);
+        if p^='-' then // -- comment
+        begin
+          Result := True;
+          repeat // skip until at end of line
+            Inc(p);
+          until p^ in [#10, #13, #0];
+          while p^ in [#10, #13] do Inc(p); // newline is part of comment
+        end;
+      end;
+    '/': // possible start of /* */ comment
+      begin
+        Inc(p);
+        if p^='*' then // /* */ comment
+        begin
+          Result := True;
+          Inc(p);
+          while p^ <> #0 do
+          begin
+            if p^='*' then // possible end of comment
+            begin
+              Inc(p);
+              if p^='/' then Break; // end of comment
+            end
+            else
+              Inc(p);
+          end;
+          if p^='/' then Inc(p); // skip final /
+        end;
+      end;
+  end; {case}
+end;
+
+
+function TParams.ParseSQL(const SQL: String; DoCreate, EscapeSlash,
+  EscapeRepeat: Boolean; ParameterStyle: TParamStyle; out
+  ParamBinding: TParambinding; out ReplaceString: string): String;
+
+var
+  PO : TSQLParseOptions;
+
+begin
+  PO:=CreateParseOpts(DoCreate,EscapeSlash, EscapeRepeat);
+  Result:=DoParseSQL(SQL,PO,ParameterStyle,ParamBinding,' ',ReplaceString);
+end;
+
+function TParams.ParseSQL(const SQL: String; Options: TSQLParseOptions; ParameterStyle: TParamStyle; out ParamBinding: TParambinding;
+  MacroChar: Char; out ReplaceString: string): String;
+begin
+  Result:=DoParseSQL(SQL,Options,ParameterStyle,ParamBinding,MacroChar,ReplaceString);
+end;
+
+function TParams.DoParseSQL(const SQL: String; Options : TSQLParseOptions; ParameterStyle: TParamStyle; out
+  ParamBinding: TParambinding; MacroChar : Char; out ReplaceString: string): String;
+
+type
+  // used for ParamPart
+  TStringPart = record
+    Start,Stop:integer;
+  end;
+
+const
+  ParamAllocStepSize = 8;
+
+var
+  IgnorePart:boolean;
+  p,ParamNameStart,BufStart:PChar;
+  ParamName:string;
+  QuestionMarkParamCount,ParameterIndex,NewLength:integer;
+  ParamCount:integer; // actual number of parameters encountered so far;
+                      // always <= Length(ParamPart) = Length(Parambinding)
+                      // Parambinding will have length ParamCount in the end
+  ParamPart:array of TStringPart; // describe which parts of buf are parameters
+  NewQueryLength:integer;
+  NewQuery:string;
+  NewQueryIndex,BufIndex,CopyLen,i:integer;    // Parambinding will have length ParamCount in the end
+  ParamDelim : Set of Char;
+  b:integer;
+  tmpParam:TParam;
+
+begin
+  if spoCreate in Options then Clear;
+  // Parse the SQL and build ParamBinding
+  ParamCount:=0;
+  NewQueryLength:=Length(SQL);
+  SetLength(ParamPart,ParamAllocStepSize);
+  SetLength(ParamBinding,ParamAllocStepSize);
+  QuestionMarkParamCount:=0; // number of ? params found in query so far
+
+  ReplaceString := '$';
+  if ParameterStyle = psSimulated then
+    while pos(ReplaceString,SQL) > 0 do ReplaceString := ReplaceString+'$';
+
+  p:=PChar(SQL);
+  BufStart:=p; // used to calculate ParamPart.Start values
+  if spoUseMacro in options then
+    ParamDelim:=[MacroChar]
+  else
+    ParamDelim:=[':','?'];
+  repeat
+    while SkipComments(p,spoEscapeSlash in Options ,spoEscapeRepeat in options) do ;
+    if p^ in ParamDelim then // parameter
+        begin
+          IgnorePart := False;
+          if (P^<>'?') then
+          begin // find parameter name
+            Inc(p);
+            if p^ in [':','=',' '] then  // ignore ::, since some databases (postgres) uses this as a cast (wb 4813)
+            begin
+              IgnorePart := True;
+              Inc(p);
+            end
+            else
+            begin
+              if p^='"' then // Check if the parameter-name is between quotes
+                begin
+                ParamNameStart:=p;
+                SkipQuotesString(p,'"',spoEscapeSlash in Options,spoEscapeRepeat in Options);
+                // Do not include the quotes in ParamName, but they must be included
+                // when the parameter is replaced by some place-holder.
+                ParamName:=Copy(ParamNameStart+1,1,p-ParamNameStart-2);
+                end
+              else
+                begin
+                ParamNameStart:=p;
+                while not (p^ in (SQLDelimiterCharacters+[#0,'=','+','-','*','\','/','[',']','|','<','>'])) do
+                  Inc(p);
+                ParamName:=Copy(ParamNameStart,1,p-ParamNameStart);
+                end;
+            end;
+          end
+          else
+          begin
+            Inc(p);
+            ParamNameStart:=p;
+            ParamName:='';
+          end;
+
+          if not IgnorePart then
+          begin
+            Inc(ParamCount);
+            if ParamCount>Length(ParamPart) then
+            begin
+              NewLength:=Length(ParamPart)+ParamAllocStepSize;
+              SetLength(ParamPart,NewLength);
+              SetLength(ParamBinding,NewLength);
+            end;
+
+            if spoCreate in Options then
+              begin
+              // Check if this is the first occurance of the parameter
+              tmpParam := FindParam(ParamName);
+              // If so, create the parameter and assign the Parameterindex
+              if not assigned(tmpParam) then
+                ParameterIndex := CreateParam(ftUnknown, ParamName, ptInput).Index
+              else  // else only assign the ParameterIndex
+                ParameterIndex := tmpParam.Index;
+              end
+            // else find ParameterIndex
+            else
+              begin
+                if spoUsePositions in Options then
+                  ParameterIndex:=ParamCount-1
+                else if ParamName<>'' then
+                  ParameterIndex:=ParamByName(ParamName).Index
+                else
+                begin
+                  ParameterIndex:=QuestionMarkParamCount;
+                  Inc(QuestionMarkParamCount);
+                end;
+              end;
+            if ParameterStyle in [psPostgreSQL,psSimulated] then
+              begin
+              i:=ParameterIndex+1;
+              repeat
+                inc(NewQueryLength);
+                i:=i div 10;
+              until i=0;
+              end;
+
+            // store ParameterIndex in FParamIndex, ParamPart data
+            ParamBinding[ParamCount-1]:=ParameterIndex;
+            ParamPart[ParamCount-1].Start:=ParamNameStart-BufStart;
+            ParamPart[ParamCount-1].Stop:=p-BufStart+1;
+
+            // update NewQueryLength
+            Dec(NewQueryLength,p-ParamNameStart);
+          end;
+        end
+      else
+        if P^ = #0 then
+          Break// end of SQL
+        else
+          Inc(p);
+  until false;
+
+  SetLength(ParamPart,ParamCount);
+  SetLength(ParamBinding,ParamCount);
+
+  if ParamCount>0 then
+  begin
+    // replace :ParamName by ? for interbase and by $x for postgresql/psSimulated
+    // (using ParamPart array and NewQueryLength)
+    if (ParameterStyle = psSimulated) and (length(ReplaceString) > 1) then
+      inc(NewQueryLength,(paramcount)*(length(ReplaceString)-1));
+
+    SetLength(NewQuery,NewQueryLength);
+    NewQueryIndex:=1;
+    BufIndex:=1;
+    for i:=0 to High(ParamPart) do
+    begin
+      CopyLen:=ParamPart[i].Start-BufIndex;
+      System.Move(SQL[BufIndex],NewQuery[NewQueryIndex],CopyLen*SizeOf(Char));
+      Inc(NewQueryIndex,CopyLen);
+      case ParameterStyle of
+        psInterbase : begin
+                        NewQuery[NewQueryIndex]:='?';
+                        Inc(NewQueryIndex);
+                      end;
+        psPostgreSQL,
+        psSimulated : begin
+                        ParamName := IntToStr(ParamBinding[i]+1);
+                        for b := 1 to length(ReplaceString) do
+                          begin
+                          NewQuery[NewQueryIndex]:='$';
+                          Inc(NewQueryIndex);
+                          end;
+                        for b := 1 to length(ParamName) do
+                          begin
+                          NewQuery[NewQueryIndex]:=ParamName[b];
+                          Inc(NewQueryIndex);
+                          end;
+                      end;
+      end;
+      BufIndex:=ParamPart[i].Stop;
+    end;
+    CopyLen:=Length(SQL)+1-BufIndex;
+    if CopyLen > 0 then
+      System.Move(SQL[BufIndex],NewQuery[NewQueryIndex],CopyLen*SizeOf(Char));
+  end
+  else
+    NewQuery:=SQL;
+  Result := NewQuery;
+end;
+
+
+procedure TParams.RemoveParam(Value: TParam);
+begin
+   Value.Collection:=Nil;
+end;
+
+{ TParam }
+
+Function TParam.GetDataSet: TDataSet;
+begin
+  If Assigned(Collection) and (Collection is TParams) then
+    Result:=TParams(Collection).GetDataset
+  else
+    Result:=Nil;
+end;
+
+Function TParam.IsParamStored: Boolean;
+begin
+  Result:=Bound;
+end;
+
+Procedure TParam.AssignParam(Param: TParam);
+begin
+  if Not Assigned(Param) then
+    begin
+    Clear;
+    FDataType:=ftunknown;
+    FParamType:=ptUnknown;
+    Name:='';
+    Size:=0;
+    Precision:=0;
+    NumericScale:=0;
+    end
+  else
+    begin
+    FDataType:=Param.DataType;
+    if Param.IsNull then
+      Clear
+    else
+      FValue:=Param.FValue;
+    FBound:=Param.Bound;
+    Name:=Param.Name;
+    if (ParamType=ptUnknown) then
+      ParamType:=Param.ParamType;
+    Size:=Param.Size;
+    Precision:=Param.Precision;
+    NumericScale:=Param.NumericScale;
+    end;
+end;
+
+Procedure TParam.AssignTo(Dest: TPersistent);
+begin
+  if (Dest is TField) then
+    AssignToField(TField(Dest))
+  else
+    inherited AssignTo(Dest);
+end;
+
+Function TParam.GetAsBoolean: Boolean;
+begin
+  If IsNull then
+    Result:=False
+  else
+    Result:=FValue;
+end;
+
+{ A one-dimensional byte array may have a nonzero lower bound. }
+function ParamByteCount(const V: Variant): SizeInt; inline;
+begin
+  if (VarType(V) = (varArray or varByte)) and (VarArrayDimCount(V) = 1) then
+    Result := SizeInt(VarArrayHighBound(V, 1)) - VarArrayLowBound(V, 1) + 1
+  else
+    Result := -1;
+end;
+
+procedure CopyParamBytes(const V: Variant; Dest: Pointer; Count: SizeInt);
+var
+  Source: Pointer;
+begin
+  if Count = 0 then Exit;
+  Source := VarArrayLock(V);
+  try
+    Move(Source^, Dest^, Count);
+  finally
+    VarArrayUnlock(V);
+  end;
+end;
+
+Function TParam.GetAsBytes: TBytes;
+var
+  Count: SizeInt;
+begin
+  Count := ParamByteCount(FValue);
+  if Count >= 0 then
+    begin
+    SetLength(Result, Count);
+    CopyParamBytes(FValue, Pointer(Result), Count);
+    Exit;
+    end;
+  if IsNull then
+    Result:=nil
+  else if VarIsArray(FValue) then
+    Result:=FValue
+  else if VarIsStr(FValue) then
+    Result:=BytesOf(VarToStr(FValue))
+  else
+    // todo: conversion from other variant types to TBytes
+    Result:=FValue;
+end;
+
+Function TParam.GetAsCurrency: Currency;
+begin
+  If IsNull then
+    Result:=0.0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsDateTime: TDateTime;
+begin
+  If IsNull then
+    Result:=0.0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsFloat: Double;
+begin
+  If IsNull then
+    Result:=0.0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsInteger: Longint;
+begin
+  If IsNull then
+    Result:=0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsLargeInt: LargeInt;
+begin
+  If IsNull then
+    Result:=0
+  else
+    Result:=FValue;
+end;
+
+function TParam.GetAsLongWord: LongWord;
+begin
+  If IsNull then
+    Result:=0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsMemo: string;
+begin
+  If IsNull then
+    Result:=''
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsSingle: Single;
+begin
+  If IsNull then
+    Result:=0.0
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsString: string;
+var
+  Count: SizeInt;
+begin
+  If IsNull then
+    Result:=''
+  else if (FDataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes]) and VarIsArray(FValue) then
+  begin
+    Count := ParamByteCount(FValue);
+    if Count < 0 then Count := VarArrayHighBound(FValue, 1) + 1;
+    SetLength(Result, Count div SizeOf(Char));
+    CopyParamBytes(FValue, Pointer(Result), Length(Result) * SizeOf(Char));
+  end
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsAnsiString: AnsiString;
+begin
+  Result := GetAsString;
+end;
+
+Function TParam.GetAsUnicodeString: UnicodeString;
+begin
+  if IsNull then
+    Result := ''
+  else
+    Result := FValue;
+end;
+
+Function TParam.GetAsUTF8String: UTF8String;
+begin
+  if IsNull then
+    Result := ''
+  else
+    Result := FValue;
+end;
+
+Function TParam.GetAsWideString: WideString;
+begin
+  if IsNull then
+    Result := ''
+  else
+    Result := FValue;
+end;
+
+Function TParam.GetAsVariant: Variant;
+begin
+  if IsNull then
+    Result:=Null
+  else
+    Result:=FValue;
+end;
+
+Function TParam.GetAsFMTBCD: TBCD;
+begin
+  If IsNull then
+    Result:=0
+  else
+    Result:=VarToBCD(FValue);
+end;
+
+Function TParam.GetDisplayName: string;
+begin
+  if (FName<>'') then
+    Result:=FName
+  else
+    Result:=inherited GetDisplayName
+end;
+
+Function TParam.GetIsNull: Boolean;
+begin
+  Result:= VarIsNull(FValue) or VarIsClear(FValue);
+end;
+
+Function TParam.IsEqual(AValue: TParam): Boolean;
+var
+  Count: SizeInt;
+  Left, Right: Pointer;
+begin
+  Result:=(Name=AValue.Name)
+          and (IsNull=AValue.IsNull)
+          and (Bound=AValue.Bound)
+          and (DataType=AValue.DataType)
+          and (ParamType=AValue.ParamType)
+          and (VarType(FValue)=VarType(AValue.FValue));
+  if not Result then Exit;
+  Count := ParamByteCount(FValue);
+  if Count < 0 then
+    begin
+    if VarIsArray(FValue) then Exit(VarSameValue(FValue, AValue.FValue));
+    Exit(FValue = AValue.FValue);
+    end;
+  if (Count <> ParamByteCount(AValue.FValue)) or
+     (VarArrayLowBound(FValue, 1) <> VarArrayLowBound(AValue.FValue, 1)) then Exit(False);
+  if Count = 0 then Exit(True);
+  Left := VarArrayLock(FValue);
+  try
+    Right := VarArrayLock(AValue.FValue);
+    try
+      Result := CompareMem(Left, Right, Count);
+    finally
+      VarArrayUnlock(AValue.FValue);
+    end;
+  finally
+    VarArrayUnlock(FValue);
+  end;
+end;
+
+Procedure TParam.SetAsBCD(const AValue: Currency);
+begin
+  FDataType:=ftBCD;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsBlob(const AValue: TBlobData);
+begin
+  FDataType:=ftBlob;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsBoolean(AValue: Boolean);
+begin
+  FDataType:=ftBoolean;
+  Value:=AValue;
+end;
+
+procedure TParam.SetAsByte(const AValue: LongInt);
+begin
+  FDataType:=ftByte;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsBytes(const AValue: TBytes);
+begin
+  FDataType:=ftVarBytes;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsCurrency(const AValue: Currency);
+begin
+  FDataType:=ftCurrency;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsDate(const AValue: TDateTime);
+begin
+  FDataType:=ftDate;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsDateTime(const AValue: TDateTime);
+begin
+  FDataType:=ftDateTime;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsFloat(const AValue: Double);
+begin
+  FDataType:=ftFloat;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsInteger(AValue: Longint);
+begin
+  FDataType:=ftInteger;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsLargeInt(AValue: LargeInt);
+begin
+  FDataType:=ftLargeint;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsLongWord(AValue: LongWord);
+begin
+  FDataType:=ftLongWord;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsMemo(const AValue: string);
+begin
+  FDataType:=ftMemo;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsShortInt(const AValue: LongInt);
+begin
+  FDataType:=ftShortInt;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsSingle(AValue: Single);
+begin
+  FDataType:=ftSingle;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsSmallInt(AValue: LongInt);
+begin
+  FDataType:=ftSmallInt;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsString(const AValue: string);
+begin
+  if FDataType <> ftFixedChar then
+    FDataType := ftString;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsAnsiString(const AValue: AnsiString);
+begin
+  if FDataType <> ftFixedChar then
+    FDataType := ftString;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsUTF8String(const AValue: UTF8String);
+begin
+  if FDataType <> ftFixedChar then
+    FDataType := ftString;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsUnicodeString(const AValue: UnicodeString);
+begin
+  if FDataType <> ftFixedWideChar then
+    FDataType := ftWideString;
+  Value := AValue;
+end;
+
+Procedure TParam.SetAsWideString(const AValue: WideString);
+begin
+  if FDataType <> ftFixedWideChar then
+    FDataType := ftWideString;
+  Value := AValue;
+end;
+
+
+Procedure TParam.SetAsTime(const AValue: TDateTime);
+begin
+  FDataType:=ftTime;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsVariant(const AValue: Variant);
+begin
+  FValue:=AValue;
+  FBound:=not VarIsClear(AValue);
+  if FDataType = ftUnknown then
+    case VarType(Value) of
+      varBoolean  : FDataType:=ftBoolean;
+      varShortInt : FDataType:=ftShortInt;
+      varByte     : FDataType:=ftByte;
+      varSmallint : FDataType:=ftSmallInt;
+      varWord,
+      varInteger  : FDataType:=ftInteger;
+      varCurrency : FDataType:=ftCurrency;
+      varLongWord : FDataType:=ftLongWord;
+      varSingle   : FDataType:=ftSingle;
+      varDouble   : FDataType:=ftFloat;
+      varDate     : FDataType:=ftDateTime;
+      varString,
+      varOleStr   : if (FDataType<>ftFixedChar) then
+                      FDataType:=ftString;
+      varInt64    : FDataType:=ftLargeInt;
+    else
+      if VarIsFmtBCD(Value) then
+        FDataType:=ftFmtBCD
+      else if VarIsArray(AValue) and (VarType(AValue) and varTypeMask = varByte) then
+        FDataType:=ftVarBytes
+      else
+        FDataType:=ftUnknown;
+    end;
+end;
+
+Procedure TParam.SetAsWord(AValue: LongInt);
+begin
+  FDataType:=ftWord;
+  Value:=AValue;
+end;
+
+Procedure TParam.SetAsFMTBCD(const AValue: TBCD);
+begin
+  FDataType:=ftFMTBcd;
+  Value:=VarFmtBCDCreate(AValue);
+end;
+
+Procedure TParam.SetDataType(AValue: TFieldType);
+
+Var
+  VT : Integer;
+
+begin
+  if FDataType=AValue then Exit;
+  if (AValue in ftBinaryBlobTypes + [ftBytes, ftVarBytes]) and
+     (FDataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes]) and (ParamByteCount(FValue) >= 0) then
+    begin
+    FDataType := AValue;
+    Exit;
+    end;
+  FDataType:=AValue;
+  VT:=FieldTypetoVariantMap[AValue];
+  If (VT=varError) then
+    clear
+  else
+    if not VarIsEmpty(FValue) then
+      begin
+      Try
+        FValue:=VarAsType(FValue,VT)
+      except
+        Clear;
+      end { try }
+      end;
+end;
+
+Procedure TParam.SetText(const AValue: string);
+begin
+  Value:=AValue;
+end;
+
+constructor TParam.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+  ParamType:=ptUnknown;
+  DataType:=ftUnknown;
+  FValue:=Unassigned;
+end;
+
+constructor TParam.Create(AParams: TParams; AParamType: TParamType);
+begin
+  Create(AParams);
+  ParamType:=AParamType;
+end;
+
+Procedure TParam.Assign(Source: TPersistent);
+begin
+  if (Source is TParam) then
+    AssignParam(TParam(Source))
+  else if (Source is TField) then
+    AssignField(TField(Source))
+  else if (Source is TStrings) then
+    AsMemo:=TStrings(Source).Text
+  else
+    inherited Assign(Source);
+end;
+
+Procedure TParam.AssignField(Field: TField);
+begin
+  if Assigned(Field) then
+    begin
+    {$IF SIZEOF(Char)=2}
+    if (Field.DataType in ftBinaryBlobTypes) and (Field is TBlobField) then
+      begin
+      AssignFromField(Field);
+      Size := Field.DataSize;
+      end
+    else
+    {$ENDIF}
+      AssignFieldValue(Field,Field.Value);
+    Name:=Field.FieldName;
+    end
+  else
+    begin
+    Clear;
+    Name:='';
+    end
+end;
+
+Procedure TParam.AssignToField(Field : TField);
+
+begin
+  if Assigned(Field) and (FDataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes]) and
+     (Field.DataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes]) and
+     (IsNull or (ParamByteCount(FValue) >= 0)) then
+    begin
+    if IsNull then Field.Clear
+    else Field.AsBytes := AsBytes;
+    Exit;
+    end;
+  if Assigned(Field) then
+    case FDataType of
+      ftUnknown  : DatabaseErrorFmt(SUnknownParamFieldType,[Name],DataSet);
+      ftShortInt : Field.AsInteger:=AsShortInt;
+      ftByte     : Field.AsInteger:=AsByte;
+      // Need TField.AsSmallInt
+      ftSmallint : Field.AsInteger:=AsSmallInt;
+      // Need TField.AsWord
+      ftWord     : Field.AsInteger:=AsWord;
+      ftInteger,
+      ftAutoInc  : Field.AsInteger:=AsInteger;
+      ftLongWord : Field.AsLongWord:=AsLongword;
+      ftLargeInt : Field.AsLargeInt:=AsLargeInt;
+      ftCurrency : Field.AsCurrency:=AsCurrency;
+      ftFloat    : Field.AsFloat:=AsFloat;
+      ftBoolean  : Field.AsBoolean:=AsBoolean;
+      ftBlob,
+      ftGraphic..ftTypedBinary,
+      ftOraBlob,
+      ftOraClob,
+      ftString,
+      ftMemo,
+      ftAdt,
+      ftFixedChar: Field.AsString:=AsString;
+      ftTime,
+      ftDate,
+      ftDateTime : Field.AsDateTime:=AsDateTime;
+      ftBytes,
+      ftVarBytes : Field.AsVariant:=Value;
+      ftFmtBCD   : Field.AsBCD:=AsFMTBCD;
+      ftFixedWideChar,
+      ftWideString: Field.AsWideString:=AsWideString;
+      ftExtended : Field.AsExtended:=Value;
+      ftSingle   : Field.AsSingle:=AsSingle;
+    else
+      If not (DataType in [ftCursor, ftArray, ftDataset,ftReference]) then
+        DatabaseErrorFmt(SBadParamFieldType, [Name], DataSet);
+    end;
+end;
+
+Procedure TParam.AssignFromField(Field : TField);
+{$IF SIZEOF(Char)=2}
+var
+  Stream: TStream;
+{$ENDIF}
+begin
+  if Assigned(Field) then
+    begin
+    {$IF SIZEOF(Char)=2}
+    if (Field.DataType in ftBinaryBlobTypes) and (Field is TBlobField) then
+      begin
+      if Field.IsNull then
+        begin
+        FDataType := Field.DataType;
+        Clear;
+        FBound := True;
+        end
+      else
+        begin
+        Stream := Field.DataSet.CreateBlobStream(Field, bmRead);
+        try
+          if Stream = nil then DatabaseError('Cannot open parameter BLOB stream', DataSet);
+          LoadFromStream(Stream, Field.DataType);
+        finally
+          Stream.Free;
+        end;
+        end;
+      Exit;
+      end;
+    {$ENDIF}
+    FDataType:=Field.DataType;
+    case Field.DataType of
+      ftUnknown  : DatabaseErrorFmt(SUnknownParamFieldType,[Name],DataSet);
+      ftShortInt : AsShortInt:=Field.AsInteger;
+      ftByte     : AsByte:=Field.AsInteger;
+      // Need TField.AsSmallInt
+      ftSmallint : AsSmallint:=Field.AsInteger;
+      // Need TField.AsWord
+      ftWord     : AsWord:=Field.AsInteger;
+      ftInteger,
+      ftAutoInc  : AsInteger:=Field.AsInteger;
+      ftLargeInt : AsLargeInt:=Field.AsLargeInt;
+      ftLongWord : AsLongWord:=Field.AsLongWord;
+      ftBCD,
+      ftCurrency : AsCurrency:=Field.AsCurrency;
+      ftFloat    : AsFloat:=Field.AsFloat;
+      ftBoolean  : AsBoolean:=Field.AsBoolean;
+      ftBlob,
+      ftGraphic..ftTypedBinary,
+      ftOraBlob,
+      ftOraClob,
+      ftString,
+      ftMemo,
+      ftAdt,
+      ftFixedChar: AsString:=Field.AsString;
+      ftTime,
+      ftDate,
+      ftDateTime : AsDateTime:=Field.AsDateTime;
+      ftBytes,
+      ftVarBytes : Value:=Field.AsVariant;
+      ftFmtBCD   : AsFMTBCD:=Field.AsBCD;
+      ftFixedWideChar,
+      ftWideString: AsWideString:=Field.AsWideString;
+      ftExtended : Value:=Field.AsExtended;
+      ftSingle   : AsSingle:=Field.AsSingle;
+    else
+      If not (DataType in [ftCursor, ftArray, ftDataset,ftReference]) then
+        DatabaseErrorFmt(SBadParamFieldType, [Name], DataSet);
+    end;
+    end;
+end;
+
+Procedure TParam.AssignFieldValue(Field: TField; const AValue: Variant);
+
+begin
+  If Assigned(Field) then
+    begin
+
+    if (Field.DataType = ftString) and TStringField(Field).FixedChar then
+      FDataType := ftFixedChar
+    else if (Field.DataType = ftMemo) and (Field.Size > 255) then
+      FDataType := ftString
+    else if (Field.DataType = ftWideString) and TWideStringField(Field).FixedChar then
+      FDataType := ftFixedWideChar
+    else if (Field.DataType = ftWideMemo) and (Field.Size > 255) then
+      FDataType := ftWideString
+    else
+      FDataType := Field.DataType;
+
+    if VarIsNull(AValue) then
+      Clear
+    else
+      Value:=AValue;
+
+    Size:=Field.DataSize;
+    FBound:=True;
+
+    end;
+end;
+
+Procedure TParam.Clear;
+begin
+  FValue:=UnAssigned;
+end;
+
+Procedure TParam.GetData(Buffer: Pointer);
+
+Var
+  P  : Pointer;
+  S  : String;
+  ws : WideString;
+  l  : Integer;
+begin
+  if FDataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes] then
+    begin
+    l := ParamByteCount(FValue);
+    if l >= 0 then
+      begin
+      CopyParamBytes(FValue, Buffer, l);
+      Exit;
+      end;
+    end;
+  case FDataType of
+    ftUnknown  : DatabaseErrorFmt(SUnknownParamFieldType,[Name],DataSet);
+    ftSmallint : PSmallint(Buffer)^:=AsSmallInt;
+    ftWord     : PWord(Buffer)^:=AsWord;
+    ftInteger,
+    ftAutoInc  : PInteger(Buffer)^:=AsInteger;
+    ftLargeInt : PInt64(Buffer)^:=AsLargeInt;
+    ftLongWord : PLongWord(Buffer)^:=AsLongWord;
+    ftCurrency : PDouble(Buffer)^:=AsCurrency;
+    ftFloat    : PDouble(Buffer)^:=AsFloat;
+    ftBoolean  : PWordBool(Buffer)^:=AsBoolean;
+    ftString,
+    ftMemo,
+    ftAdt,
+    ftFixedChar:
+      begin
+      S:=AsAnsiString;
+      StrMove(PAnsiChar(Buffer),PAnsiChar(S),Length(S)+1);
+      end;
+    ftWideString,
+    ftWideMemo: begin
+      ws := GetAsWideString;
+      l := Length(ws);
+      if l > 0 then
+        Move(ws[1], Buffer^, Succ(l)*2)
+      else
+        PWideChar(Buffer)^ := #0
+    end;
+    ftTime     : PInteger(Buffer)^:=DateTimeToTimeStamp(AsTime).Time;
+    ftDate     : PInteger(Buffer)^:=DateTimeToTimeStamp(AsTime).Date;
+    ftDateTime : PDouble(Buffer)^:=TimeStampToMSecs(DateTimeToTimeStamp(AsDateTime));
+    ftBlob,
+    ftGraphic..ftTypedBinary,
+    ftOraBlob,
+    ftOraClob  :
+      begin
+      S:=GetAsAnsiString;
+      Move(PAnsiChar(S)^, Buffer^, Length(S));
+      end;
+    ftBytes, ftVarBytes:
+      begin
+      if VarIsArray(FValue) then
+        begin
+        P:=VarArrayLock(FValue);
+        try
+          Move(P^, Buffer^, VarArrayHighBound(FValue, 1) + 1);
+        finally
+          VarArrayUnlock(FValue);
+        end;
+        end;
+      end;
+    ftFmtBCD   : PBCD(Buffer)^:=AsFMTBCD;
+    ftShortInt : PShortInt(Buffer)^:=AsShortInt;
+    ftByte     : PByte(Buffer)^:=AsByte;
+    ftSingle   : PSingle(Buffer)^:=AsSingle;
+  else
+    If not (DataType in [ftCursor, ftArray, ftDataset,ftReference]) then
+      DatabaseErrorFmt(SBadParamFieldType, [Name], DataSet);
+  end;
+end;
+
+Function TParam.GetDataSize: Integer;
+begin
+  if DataType in ftBinaryBlobTypes + [ftBytes, ftVarBytes] then
+    begin
+    Result := ParamByteCount(FValue);
+    if Result >= 0 then Exit;
+    end;
+  Result:=0;
+  case DataType of
+    ftUnknown  : DatabaseErrorFmt(SUnknownParamFieldType,[Name],DataSet);
+    ftBoolean  : Result:=SizeOf(WordBool);
+    ftInteger,
+    ftAutoInc  : Result:=SizeOf(Integer);
+    ftSmallint : Result:=SizeOf(SmallInt);
+    ftWord     : Result:=SizeOf(Word);
+    ftLongWord : Result:=SizeOf(LongWord);
+    ftLargeInt : Result:=SizeOf(Int64);
+    ftTime,
+    ftDate     : Result:=SizeOf(Integer);
+    ftDateTime,
+    ftCurrency,
+    ftFloat    : Result:=SizeOf(Double);
+    ftString,
+    ftFixedChar,
+    ftMemo,
+    ftADT      : Result:=Length(AsString)+1;
+    ftBytes,
+    ftVarBytes : if VarIsArray(FValue) then
+                   Result:=VarArrayHighBound(FValue,1)+1
+                 else
+                   Result:=0;
+    ftBlob,
+    ftGraphic..ftTypedBinary,
+    ftOraClob,
+    ftOraBlob  : Result:=Length(AsString);
+    ftArray,
+    ftDataSet,
+    ftReference,
+    ftCursor   : Result:=0;
+    ftFmtBCD   : Result:=SizeOf(TBCD);
+    ftShortInt : Result:=SizeOf(ShortInt);
+    ftByte     : Result:=SizeOf(Byte);
+    ftSingle   : Result:=SizeOf(Single);
+  else
+    DatabaseErrorFmt(SBadParamFieldType,[Name],DataSet);
+  end;
+
+end;
+
+Procedure TParam.LoadFromFile(const FileName: string; BlobType: TBlobType);
+
+Var
+  S : TFileStream;
+
+begin
+  S:=TFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
+  Try
+    LoadFromStream(S,BlobType);
+  Finally
+    FreeAndNil(S);
+  end;
+end;
+
+{$IF SIZEOF(Char)=2}
+procedure ReadParamBlob(Stream: TStream; var Value: Variant);
+var
+  Small: array[0..63] of Byte;
+  Count: Int64;
+  NewValue: Variant;
+  OldValue: TVarData;
+  Dest: Pointer;
+begin
+  Count := Stream.Size;
+  if (Count < 0) or (Count > High(Integer)) then
+    raise EStreamError.Create('BLOB size exceeds the parameter size range');
+  if Count <= SizeOf(Small) then
+    begin
+    { Read before modifying Value. A stream can fail or re-enter this parameter. }
+    if Count > 0 then Stream.ReadBuffer(Small, Count);
+    if (ParamByteCount(Value) = Count) and (VarArrayLowBound(Value, 1) = 0) then
+      begin
+      if Count > 0 then
+        begin
+        Dest := VarArrayLock(Value);
+        try
+          Move(Small, Dest^, Count);
+        finally
+          VarArrayUnlock(Value);
+        end;
+        end;
+      Exit;
+      end;
+    end;
+  NewValue := VarArrayCreate([0, Count - 1], varByte);
+  if Count > 0 then
+    begin
+    Dest := VarArrayLock(NewValue);
+    try
+      if Count <= SizeOf(Small) then
+        Move(Small, Dest^, Count)
+      else
+        Stream.ReadBuffer(Dest^, Count);
+    finally
+      VarArrayUnlock(NewValue);
+    end;
+    end;
+  { Transfer the completed array without a deep copy. The local releases the old value. }
+  OldValue := TVarData(Value);
+  TVarData(Value) := TVarData(NewValue);
+  TVarData(NewValue) := OldValue;
+end;
+{$ENDIF}
+
+Procedure TParam.LoadFromStream(Stream: TStream; BlobType: TBlobType);
+
+Var
+  Temp : String;
+
+begin
+  {$IF SIZEOF(Char)=2}
+  if BlobType in ftBinaryBlobTypes then
+    begin
+    Stream.Position := 0;
+    ReadParamBlob(Stream, FValue);
+    FDataType := BlobType;
+    FBound := True;
+    Exit;
+    end;
+  {$ENDIF}
+  FDataType:=BlobType;
+  With Stream do
+    begin
+    Position:=0;
+    SetLength(Temp,Size);
+    ReadBuffer(Pointer(Temp)^,Size);
+    end;
+  Value:=Temp;
+end;
+
+Procedure TParam.SetBlobData(Buffer: Pointer; ASize: Integer);
+
+Var
+  Temp : TBlobData;
+
+begin
+  SetLength(Temp,ASize);
+  Move(Buffer^,Temp[0],ASize);
+  AsBlob:=Temp;
+end;
+
+Procedure TParam.SetData(Buffer: Pointer);
+
+  Function FromTimeStamp(T,D : Integer) : TDateTime;
+
+  Var TS : TTimeStamp;
+
+  begin
+    TS.Time:=T;
+    TS.Date:=D;
+    Result:=TimeStampToDateTime(TS);
+  end;
+
+begin
+  case FDataType of
+    ftUnknown  : DatabaseErrorFmt(SUnknownParamFieldType,[Name],DataSet);
+    ftSmallint : AsSmallInt:=PSmallint(Buffer)^;
+    ftWord     : AsWord:=PWord(Buffer)^;
+    ftInteger,
+    ftAutoInc  : AsInteger:=PInteger(Buffer)^;
+    ftLargeInt : AsLargeInt:=PInt64(Buffer)^;
+    ftLongWord : AsLongWord:=PLongWord(Buffer)^;
+    ftCurrency : AsCurrency:= PDouble(Buffer)^;
+    ftFloat    : AsFloat:=PDouble(Buffer)^;
+    ftBoolean  : AsBoolean:=PWordBool(Buffer)^;
+    ftString,
+    ftFixedChar: AsString:=StrPas(Buffer);
+    ftMemo     : AsMemo:=StrPas(Buffer);
+    ftTime     : AsTime:=FromTimeStamp(PInteger(Buffer)^,DateDelta);
+    ftDate     : Asdate:=FromTimeStamp(0,PInteger(Buffer)^);
+    ftDateTime : AsDateTime:=TimeStampToDateTime(MSecsToTimeStamp(trunc(PDouble(Buffer)^)));
+    ftCursor   : FValue:=0;
+    ftBlob,
+    ftGraphic..ftTypedBinary,
+    ftOraBlob,
+    ftOraClob  : SetBlobData(Buffer, StrLen(PAnsiChar(Buffer)));
+    ftFmtBCD   : AsFMTBCD:=PBCD(Buffer)^;
+    ftShortInt : AsShortInt:=PShortInt(Buffer)^;
+    ftByte     : AsByte:=PByte(Buffer)^;
+    ftSingle   : AsSingle:=PSingle(Buffer)^;
+  else
+    DatabaseErrorFmt(SBadParamFieldType,[Name],DataSet);
+  end;
+end;
+
+
+procedure TParams.CopyParamValuesFromDataset(ADataset: TDataset;
+  CopyBound: Boolean);
+
+Var
+  I : Integer;
+  P : TParam;
+  F : TField;
+
+begin
+  If assigned(ADataSet) then
+    For I:=0 to Count-1 do
+     begin
+     P:=Items[i];
+     if CopyBound or (not P.Bound) then
+       begin
+       // Master dataset must be active and unbound parameters must have fields
+       // with same names in master dataset (Delphi compatible behavior)
+       F:=ADataSet.FieldByName(P.Name);
+       P.AssignField(F);
+       If Not CopyBound then
+         P.Bound:=False;
+       end;
+    end;
+end;
 
 end.

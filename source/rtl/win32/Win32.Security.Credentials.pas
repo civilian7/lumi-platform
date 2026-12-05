@@ -9,7 +9,7 @@ unit Win32.Security.Credentials;
 interface
 
 uses
-  sharedtypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Types, Win32.UI.WindowsAndMessaging;
+  System.Internal.SharedTypes, Win32.Foundation, Win32.Graphics.Gdi, Win32.Types, Win32.UI.WindowsAndMessaging;
 
 {$PACKRECORDS C}
 

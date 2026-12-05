@@ -153,13 +153,15 @@ SC 클래스는 847개이고, 그중 84개가 델파이 VCL 에 같은 이름이
 | 이름: TSCButton·TSCCheckBox·TSCEdit·TSCGrid·TSCGroupBox·TSCLabel·TSCPanel·TSCRadioButton → T* | 됨 |
 | UI.StdCtrls 는 TImage 만, UI.ExtCtrls 는 TFrame·TDataModule, 캡션 단추는 UI.Forms.TTitleBarButton | 됨 |
 | 그리드 바인딩: UI.Grids 는 TGridSource·IGridSourceListener 만, SC TGrid 의 DataSource 가 받음 | 됨 |
-| 팔레트(UI.Icons): Standard·Additional·Win32·Data Controls 에 SC 컨트롤 | 됨 |
+| 팔레트(UI.Icons): Standard·Additional·Win32·Windows 10·Dialogs·Data Access·Data Controls 에 SC 컨트롤 | 됨 |
 | SC 표준 컨트롤 유닛이 RegisterClasses(폼 파일이 GetClass 로 찾음), lumi 기호 색인에 sc·controls 유닛 | 됨 |
 | IDE 설계 표면은 csDesigning(델파이처럼 소유자가 넘김): SC TEdit 글꼴이 밀도로 바뀌지 않음 | 됨 |
 | 폼 쓰기가 stored 지정자를 따름(IsStoredProp) | 됨 |
 | vclcompat: csAcceptsControls → AcceptsControls(디자이너가 SC 패널·그룹 상자에 넣음) | 됨 |
 | SC D2D 캔버스: 타깃이 바뀌면 타깃 소속 캐시를 버림(줌·DPI 로 창 타깃을 새로 만들면 프레임이 통째로 버려지던 것) | 됨 |
-| SC 컨트롤의 TextBaseline(디자이너 기준선 맞춤) | TLabel·TEdit·TButton·TCheckBox·TRadioButton 됨(SCCenteredTextBaseline, 캡처로 글자 맨 아래 행 일치 확인). 메모·콤보 목록 등은 남음 |
+| SC 컨트롤의 TextBaseline(디자이너 기준선 맞춤) | TLabel·TEdit·TButton·TCheckBox·TRadioButton·TMemo(첫 줄)·TComboBox(TCustomEdit 것) 됨 — 캡처로 글자 맨 아래 행 일치 확인(outaseline) |
 | 자동 크기 라벨의 높이: 창(메시지 전용)이 생길 때까지 파일 값으로 남음(폭은 곧바로 맞춤) | 남음 — PilotDemo11 고정값은 라벨 제 크기(34×15) |
 | TSCImage(보기 컨트롤) 이름: UI 의 TImage 와 겹치지 않게 | 남음 |
-| 팔레트 더 채우기 | Additional·Win32·Windows 10·Dialogs 페이지와 아이콘 됨(controls 에 13유닛 옮김). 남음: MainMenu·PopupMenu·ActionList(Vcl.* 호환층, 비시각), 데이터 컨트롤(SCDbCtrls·SCDbGrid 는 바인딩 유닛이 어느 패키지에도 없음) |
+| 팔레트 더 채우기 | 됨(2026-12-05): Additional·Win32·Windows 10·Dialogs(controls 에 13유닛), 메뉴(TMenuBar·TPopupMenu, SC 메뉴가 표준 — TSCMenuItem/TSCPopupMenu → TMenuItem/TPopupMenu, 메뉴 디자이너·항목 OnClick), TActionList(본체 SCActionList, Vcl.ActnList 는 별칭, 액션 목록 편집기), Data Access(TDataSource·TMemDataset)·Data Controls(SC DB 컨트롤 20종·TDbNavigator, Data.DB 그대로 — 2026-12-05 결정) |
+| 메뉴 디자이너·액션 목록 편집기가 모달 창 | 남음 — 처리기를 만들면 코드 편집기가 창 뒤에 있음(델파이는 모달 아님) |
+| TMemDataset 의 행을 폼 파일에 저장(설계 때 넣은 데이터) | 남음 |

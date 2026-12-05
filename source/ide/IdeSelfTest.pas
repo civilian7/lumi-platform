@@ -17,7 +17,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.Process, System.RegExpr, System.TypInfo, System.StrUtils,
+  System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
@@ -1257,9 +1257,9 @@ begin
     Check('desktops', (DesktopBefore <> '') and Closed and not Shell.RightDock.Docking.IsCollapsed('project'), Copy(DesktopBefore, 1, 120));
     { git: the test project made a repository - its files new, then committed (a local identity, nothing of the user's) }
     var GitOutput: string;
-    RunCommand('git', ['-C', Project, 'init', '-q'], GitOutput, [poNoConsole]);
-    RunCommand('git', ['-C', Project, 'config', 'user.name', 'lumi'], GitOutput, [poNoConsole]);
-    RunCommand('git', ['-C', Project, 'config', 'user.email', 'lumi@localhost'], GitOutput, [poNoConsole]);
+    RunToEnd('git', ['-C', Project, 'init', '-q'], GitOutput);
+    RunToEnd('git', ['-C', Project, 'config', 'user.name', 'lumi'], GitOutput);
+    RunToEnd('git', ['-C', Project, 'config', 'user.email', 'lumi@localhost'], GitOutput);
     Shell.Git.GitRefresh;
     var NewFiles := Length(Shell.Git.GitPaths);
     var Committed := Shell.Git.GitCommit('first');
@@ -2317,14 +2317,13 @@ begin
       var PackagePaths := TFile.ReadAllText(TPath.Combine(PackageFolder, 'lumi.json'), TEncoding.UTF8);
       var BuildReport := '';
       var PackageBuild := '';
-      var PackageExit := 0;
       var PackageLumi := GetEnvironmentVariable('LUMI');
       if PackageLumi = '' then
         PackageLumi := 'E:\ide\platform\bin\lumi.exe';
-      RunCommandInDir(PackageFolder, PackageLumi, ['build'], PackageBuild, PackageExit, [poNoConsole, poStderrToOutPut]);
+      var PackageExit := RunToEnd(PackageLumi, ['build'], PackageBuild, PackageFolder, True);
       BuildReport := Copy(PackageBuild, Max(1, Length(PackageBuild) - 300), 300);
       var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '100.fpl'));
-      RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', PackageRoot], PackageBuild, [poNoConsole]);
+      RunToEnd('cmd', ['/c', 'rmdir', '/s', '/q', PackageRoot], PackageBuild);
       Check('new package, new component, install component', ComponentAdded and not PackageAddedTwice and OtherAdded and
         PackageText.Contains('contains' + sLineBreak + '  MyLamp,' + sLineBreak + '  Helpers;') and
         PackagePaths.Contains('shared') and PackageBuilt,
@@ -2402,16 +2401,16 @@ begin
     ForceDirectories(CloneRoot + '\origin');
     TFile.WriteAllText(CloneRoot + '\origin\Hello.pas', 'unit Hello;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
     var GitOut := '';
-    RunCommandInDir(CloneRoot + '\origin', 'git', ['init', '-q'], GitOut, [poNoConsole, poStderrToOutPut]);
-    RunCommandInDir(CloneRoot + '\origin', 'git', ['add', '.'], GitOut, [poNoConsole, poStderrToOutPut]);
-    RunCommandInDir(CloneRoot + '\origin', 'git', ['-c', 'user.name=check', '-c', 'user.email=check@localhost', 'commit', '-q', '-m', 'one'],
-      GitOut, [poNoConsole, poStderrToOutPut]);
+    RunToEnd('git', ['init', '-q'], GitOut, CloneRoot + '\origin', True);
+    RunToEnd('git', ['add', '.'], GitOut, CloneRoot + '\origin', True);
+    RunToEnd('git', ['-c', 'user.name=check', '-c', 'user.email=check@localhost', 'commit', '-q', '-m', 'one'],
+      GitOut, CloneRoot + '\origin', True);
     ForceDirectories(CloneRoot + '\into');
     var ClonedFolder := '';
     var CloneFailure := Shell.Git.CloneRepository(CloneRoot + '\origin', CloneRoot + '\into', ClonedFolder);
     var Cloned := FileExists(ClonedFolder + '\Hello.pas');
     var BadFailure := Shell.Git.CloneRepository(CloneRoot + '\nothing-here', CloneRoot + '\into', ClonedFolder);
-    RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut, [poNoConsole]);
+    RunToEnd('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut);
     Check('open from version control', (CloneFailure = '') and Cloned and (BadFailure <> ''), CloneFailure + ' / ' + BadFailure);
     { Run > Attach to Process: the programs running, this user's (the IDE not among them) }
     var Running := Shell.Runner.RunningPrograms;

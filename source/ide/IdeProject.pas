@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
   TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -119,8 +119,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, System.RegExpr, UI.Dialogs, UI.Timers, Net.Json, SCButtons, SCLabels,
-  SCLang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, UI.Jobs, IdeShell, IdeStrings,
+  System.IOUtils, System.Math, System.UITypes, UI.Dialogs, UI.Timers, Net.Json, SCButtons, SCLabels,
+  SCLang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, UI.Jobs, SCProcess, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}
 
@@ -287,10 +287,7 @@ begin
   { cancel: lumi and the compiler under it }
   Cancelled := True;
   if ProcessId <> 0 then
-  begin
-    var Ignored := '';
-    RunCommand('taskkill', ['/F', '/T', '/PID', IntToStr(ProcessId)], Ignored, [poNoConsole]);
-  end;
+    TSCProcess.KillTree(ProcessId);
 end;
 
 procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
@@ -1112,7 +1109,7 @@ begin
   var Report := '';
   var Folder := Shell.FFolder;
   if UI.Forms.Application.Unattended or not Shell.Options.ShowBuildProgress then
-    RunCommand(Lumi, if Shell.BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report, [poNoConsole])
+    RunToEnd(Lumi, if Shell.BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report)
   else
   begin
     { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
@@ -1187,47 +1184,34 @@ begin
         procedure
         begin
           var Collected := TStringBuilder.Create;
-          var Process := TProcess.Create(nil);
           try
             try
-              Process.Executable := Lumi;
-              Process.Parameters.Add(ACommand);
-              Process.Parameters.Add(Folder);
-              Process.Parameters.Add('--json');
-              Process.Parameters.Add('--progress');
+              var Arguments: TArray<string> := [ACommand, Folder, '--json', '--progress'];
               if Shell.BuildForDebugging then
-                Process.Parameters.Add('--debug');
-              Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
-              Process.Execute;
-              Watch.ProcessId := Process.ProcessID;
-              var Pending: RawByteString := '';
-              var Chunk: array[0..4095] of Byte;
-              repeat
-                var Count := Process.Output.Read(Chunk, SizeOf(Chunk));
-                if Count > 0 then
-                begin
-                  var Part: RawByteString;
-                  SetString(Part, PAnsiChar(@Chunk[0]), Count);
-                  Pending := Pending + Part;
-                  while Pos(#10, Pending) > 0 do
-                  begin
-                    var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
-                    Delete(Pending, 1, Pos(#10, Pending));
-                    if Line.StartsWith('progress: ') then
-                      Watch.Add(Copy(Line, 11, MaxInt))
-                    else
-                      Collected.Append(Line).Append(#10);
-                  end;
-                end
-                else if not Process.Running then
-                  Break;
-              until False;
-              Collected.Append(UTF8Decode(Pending));
-              Process.WaitOnExit;
+                Arguments := Arguments + ['--debug'];
+              var Options := TSCProcOptions.Create;
+              Options.TimeoutMs := 0;
+              Options.Encoding := peUtf8;
+              var Process := TSCProcess.Create(Lumi, Arguments, Options);
+              try
+                Process.Start;
+                Watch.ProcessId := Process.Pid;
+
+                { "progress: " lines to the window as they come, the rest is the report }
+                var Line := '';
+                while Process.ReadLine(Line, INFINITE) do
+                  if Line.StartsWith('progress: ') then
+                    Watch.Add(Copy(Line, 11, MaxInt))
+                  else
+                    Collected.Append(Line).Append(#10);
+                Process.WaitFor;
+                Collected.Append(Process.StdErrText);
+              finally
+                Process.Free;
+              end;
             except
             end;
           finally
-            Process.Free;
             Report := Collected.ToString;
             Collected.Free;
           end;

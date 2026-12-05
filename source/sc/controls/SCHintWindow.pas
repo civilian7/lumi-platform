@@ -279,7 +279,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,   { Ceil — 그림자 여백은 올려서 잡는다(내리면 끝자락이 잘린다) }
-  {$IFDEF FPC}Winapi.D2D1,{$ENDIF}   { TD2D1Matrix3x2F — 오버레이로 뜰 때 폼 프레임의 원점 변환 }
+  Winapi.D2D1,   { TD2D1Matrix3x2F — 오버레이로 뜰 때 폼 프레임의 원점 변환 }
   SCStyle;
 {$ENDREGION}
 

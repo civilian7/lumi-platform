@@ -419,12 +419,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Character
-  {$IFNDEF FPC}
-  { FPC's TPerlRegEx keeps other private fields: the fast paths below use the
-    public API there }
-  , System.Rtti,
-  System.RegularExpressionsAPI
-  {$ENDIF};
+  ;
 {$ENDREGION}
 
 var
@@ -438,32 +433,7 @@ var
 //   그래서 원본 오프셋 배열을 RTTI 로 찾은 자리에서 직접 읽는다(부호만 본다 — 인코딩과 무관).
 function PerlGroupParticipated(const ARegEx: TPerlRegEx; const AIndex: Integer): Boolean;
 begin
-  {$IFDEF FPC}
   Exit((ARegEx.GroupOffsets[AIndex] > 1) or (ARegEx.GroupLengths[AIndex] > 0));
-  {$ELSE}
-  var LFieldOffset := GPerlOffsetsField;
-  if (LFieldOffset = -2) then
-  begin
-    LFieldOffset := -1;
-    var LContext := TRttiContext.Create;
-    var LField := LContext.GetType(TPerlRegEx).GetField('Offsets');
-    if Assigned(LField) then
-    begin
-      LFieldOffset := LField.Offset;
-    end;
-
-    // 여러 스레드가 동시에 와도 같은 값을 쓰므로 경합이 무해하다
-    GPerlOffsetsField := LFieldOffset;
-  end;
-
-  if (LFieldOffset < 0) then
-  begin
-    // RTTI 가 없으면 구별되는 경우만 가린다 — 맨 앞의 길이 0 참여는 참여 안 함으로 보인다
-    Exit((ARegEx.GroupOffsets[AIndex] > 1) or (ARegEx.GroupLengths[AIndex] > 0));
-  end;
-
-  Result := PInteger(PByte(ARegEx) + LFieldOffset + AIndex * 2 * SizeOf(Integer))^ >= 0;
-  {$ENDIF}
 end;
 
 // 주의: TPerlRegEx.GroupCount 는 패턴의 그룹 수가 아니라 pcre_exec 의 반환값-1(참여한 가장 높은 그룹)이다 —
@@ -473,38 +443,6 @@ end;
 function PerlCaptureCount(const ARegEx: TPerlRegEx): Integer;
 begin
   Result := ARegEx.GroupCount;
-  {$IFNDEF FPC}
-  var LFieldOffset := GPerlPatternField;
-  if (LFieldOffset = -2) then
-  begin
-    LFieldOffset := -1;
-    var LContext := TRttiContext.Create;
-    var LField := LContext.GetType(TPerlRegEx).GetField('FPattern');
-    if Assigned(LField) then
-    begin
-      LFieldOffset := LField.Offset;
-    end;
-
-    GPerlPatternField := LFieldOffset;
-  end;
-
-  if (LFieldOffset < 0) then
-  begin
-    Exit;
-  end;
-
-  var LPattern := PPointer(PByte(ARegEx) + LFieldOffset)^;
-  if not Assigned(LPattern) then
-  begin
-    Exit;
-  end;
-
-  var LCount := 0;
-  if (pcre_fullinfo(LPattern, nil, PCRE_INFO_CAPTURECOUNT, @LCount) = 0) and (LCount > Result) then
-  begin
-    Result := LCount;
-  end;
-  {$ENDIF}
 end;
 
 { TGroup }

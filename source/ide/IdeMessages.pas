@@ -47,7 +47,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegExpr, SCLang, IdeShell, IdeStrings;
+  System.IOUtils, System.RegularExpressions, SCLang, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type
@@ -138,31 +138,27 @@ begin
       var Number := '';
       var Explained: TArray<string> := nil;
       var Lines := TFile.ReadAllLines(MessageFile, TEncoding.UTF8);
-      var Marks := TRegExpr.Create('\\\w+\{([^}]*)\}');
-      try
-        for var Index := 0 to Length(Lines) do
+      var Marks := TRegEx.Create('\\\w+\{([^}]*)\}');
+      for var Index := 0 to Length(Lines) do
+      begin
+        var Line := if Index < Length(Lines) then Lines[Index] else '';
+        if Line.StartsWith('%') and (Number <> '') then
         begin
-          var Line := if Index < Length(Lines) then Lines[Index] else '';
-          if Line.StartsWith('%') and (Number <> '') then
-          begin
-            var Said := Marks.Replace(Trim(Copy(Line, 2, MaxInt)), '$1', True);
-            if (Said <> '') and not Said.StartsWith('\') then
-              Explained := Explained + [Said];
-            Continue;
-          end;
-          if (Number <> '') and (Length(Explained) > 0) then
-            MessageExplanations.Values[Number] := string.Join(#10, Explained);
-          Number := '';
-          Explained := nil;
-          if (Pos('=', Line) > 0) and not Line.StartsWith('#') then
-          begin
-            var Digits := Copy(Line, Pos('=', Line) + 1, 5);
-            if (Length(Digits) = 5) and (StrToIntDef(Digits, -1) >= 0) then
-              Number := IntToStr(StrToInt(Digits));
-          end;
+          var Said := Marks.Replace(Trim(Copy(Line, 2, MaxInt)), '$1');
+          if (Said <> '') and not Said.StartsWith('\') then
+            Explained := Explained + [Said];
+          Continue;
         end;
-      finally
-        Marks.Free;
+        if (Number <> '') and (Length(Explained) > 0) then
+          MessageExplanations.Values[Number] := string.Join(#10, Explained);
+        Number := '';
+        Explained := nil;
+        if (Pos('=', Line) > 0) and not Line.StartsWith('#') then
+        begin
+          var Digits := Copy(Line, Pos('=', Line) + 1, 5);
+          if (Length(Digits) = 5) and (StrToIntDef(Digits, -1) >= 0) then
+            Number := IntToStr(StrToInt(Digits));
+        end;
       end;
     end;
   end;
@@ -174,23 +170,21 @@ begin
   if MessageInfoTree = nil then
     Exit;
   MessageInfoTree.RootNodes.Clear;
-  var Numbers := TRegExpr.Create('\((\d{4,5})\)');
-  try
-    for var Diagnostic in Shell.FDiagnostics do
-      if Numbers.Exec(Diagnostic.Message) then
-      begin
-        var Explained := MessageExplanation(Numbers.&Match[1]);
-        if Explained = '' then
-          Continue;
-        var Node := TTreeNode(MessageInfoTree.RootNodes.Add);
-        Node.Text := Format('%s(%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Severity,
-          Diagnostic.Message]);
-        for var Line in Explained.Split([sLineBreak]) do
-          Node.AddChild(Line);
-        Node.Expanded := True;
-      end;
-  finally
-    Numbers.Free;
+  var Numbers := TRegEx.Create('\((\d{4,5})\)');
+  for var Diagnostic in Shell.FDiagnostics do
+  begin
+    var Found := Numbers.&Match(Diagnostic.Message);
+    if not Found.Success then
+      Continue;
+    var Explained := MessageExplanation(Found.Groups[1].Value);
+    if Explained = '' then
+      Continue;
+    var Node := TTreeNode(MessageInfoTree.RootNodes.Add);
+    Node.Text := Format('%s(%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Severity,
+      Diagnostic.Message]);
+    for var Line in Explained.Split([sLineBreak]) do
+      Node.AddChild(Line);
+    Node.Expanded := True;
   end;
   MessageInfoTree.Invalidate;
 end;

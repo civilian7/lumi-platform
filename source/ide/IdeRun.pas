@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
   TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -14,6 +14,20 @@ uses
 {$ENDREGION}
 
 type
+  { the program Run started (its own window or console), until it ends }
+  TStartedProgram = class
+  private
+    FProcess: THandle;
+    FProcessId: Cardinal;
+  public
+    constructor Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
+    destructor Destroy; override;
+    function Running: Boolean;
+    function ExitCode: Integer;
+    procedure Terminate(AExitCode: Cardinal);
+    property ProcessID: Cardinal read FProcessId;
+  end;
+
   TIdeRun = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
@@ -22,7 +36,7 @@ type
     ProfileTree: TTreeView;
     ProfileEvents: TStringList;
     ProfiledProgram: string;
-    Running: TProcess;
+    Running: TStartedProgram;
     LastRunExitCode: Integer;
     constructor Create(AShell: Vcl.Forms.TForm);
     procedure RunProgram;
@@ -46,7 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegExpr, Win32.System.Threading, Net.Json, SCLang, IdeShell, IdeStrings;
+  System.IOUtils, Win32.System.Threading, Net.Json, SCLang, SCProcess, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type
@@ -58,6 +72,45 @@ type
 function TIdeRunShell.Shell: TIdeShell;
 begin
   Result := TIdeShell(ShellForm);
+end;
+
+constructor TStartedProgram.Create(const AProgram: string; const AArguments: TArray<string>; const AFolder: string);
+begin
+  inherited Create;
+  var CommandLine := SCBuildCmdLine(AProgram, AArguments);
+  UniqueString(CommandLine);
+  var Startup := Default(STARTUPINFOW);
+  Startup.cb := SizeOf(Startup);
+  var Started: PROCESS_INFORMATION;
+  if not CreateProcessW(nil, PWideChar(CommandLine), nil, nil, False, 0, nil, PWideChar(AFolder), Startup, Started) then
+    RaiseLastOSError;
+  CloseHandle(Started.hThread);
+  FProcess := Started.hProcess;
+  FProcessId := Started.dwProcessId;
+end;
+
+destructor TStartedProgram.Destroy;
+begin
+  if FProcess <> 0 then
+    CloseHandle(FProcess);
+  inherited;
+end;
+
+function TStartedProgram.Running: Boolean;
+begin
+  Result := WaitForSingleObject(FProcess, 0) = WAIT_TIMEOUT;
+end;
+
+function TStartedProgram.ExitCode: Integer;
+begin
+  var Code: Cardinal := 0;
+  GetExitCodeProcess(FProcess, Code);
+  Result := Integer(Code);
+end;
+
+procedure TStartedProgram.Terminate(AExitCode: Cardinal);
+begin
+  TerminateProcess(FProcess, AExitCode);
 end;
 
 constructor TIdeRun.Create(AShell: Vcl.Forms.TForm);
@@ -279,15 +332,9 @@ begin
   FreeAndNil(Running);
   if (Shell.LastOutput = '') or not FileExists(Shell.LastOutput) then
     Exit;
-  Running := TProcess.Create(nil);
-  Running.Executable := Shell.LastOutput;
-  for var Argument in SplitArguments(RunParameters) do
-    Running.Parameters.Add(Argument);
-  Running.CurrentDirectory := ExtractFilePath(Shell.LastOutput);
-  Running.Options := [];
   Shell.StartLeakReport(Shell.LastOutput);
   try
-    Running.Execute;
+    Running := TStartedProgram.Create(Shell.LastOutput, SplitArguments(RunParameters), ExtractFilePath(Shell.LastOutput));
   finally
     StopLeakReport;
   end;

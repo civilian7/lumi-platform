@@ -151,7 +151,7 @@ uses
   System.StrUtils,
   Winapi.Windows,
   SCHttp.Client,
-  {$IFDEF FPC}UI.Forms{$ELSE}Vcl.Forms{$ENDIF},
+  UI.Forms,
   SCHttp.Api,
   SCJson,
   SCGlobal,

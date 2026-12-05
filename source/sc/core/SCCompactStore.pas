@@ -56,7 +56,7 @@ end;
 
 function ReadSimple(AObj: TObject; AInfo: PPropInfo): string;
 begin
-  case AInfo^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind of
+  case AInfo^.PropType.Kind of
     tkFloat:
       begin
         Result := FloatToStr(GetFloatProp(AObj, AInfo), Invariant);
@@ -72,7 +72,7 @@ end;
 
 procedure WriteSimple(AObj: TObject; AInfo: PPropInfo; const AValue: string);
 begin
-  case AInfo^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind of
+  case AInfo^.PropType.Kind of
     tkFloat:
       begin
         SetFloatProp(AObj, AInfo, StrToFloat(AValue, Invariant));
@@ -137,7 +137,7 @@ begin
     begin
       var P := LList^[I];
       var LName := string(P^.Name);
-      var LKind := P^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind;
+      var LKind := P^.PropType.Kind;
       if IsSimpleKind(LKind) then
       begin
         if not Assigned(P^.SetProc) then
@@ -235,7 +235,7 @@ begin
       end;
     end
     else
-    if IsSimpleKind(P^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind) and Assigned(P^.SetProc) then
+    if IsSimpleKind(P^.PropType.Kind) and Assigned(P^.SetProc) then
     begin
       WriteSimple(AObj, P, LPair.JsonValue.Value);
     end;

@@ -75,7 +75,7 @@ type
   ///   나타나지만 자동화로 터미널 <b>출력을 검증할 수는 없다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTerminal = class({$IFDEF FPC}TCustomControl{$ELSE}TWinControl{$ENDIF}, ISCAccessible, ISCFindTarget, ISCEditTarget)
+  TSCTerminal = class(TCustomControl, ISCAccessible, ISCFindTarget, ISCEditTarget)
   strict private
     // UIA 루트 프로바이더 — TSCTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
     // TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl 과 동일한
@@ -303,13 +303,9 @@ type
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     /// <summary>포커스를 잃을 때 진행 중인 입력기 조합을 확정한다.</summary>
     procedure DoExit; override;
-    {$IFDEF FPC}
     { 창 없는 플랫폼: 자기 창의 WM_PAINT 대신 기반이 비트맵 캔버스로 부른다(PaintsWithGdi) }
     procedure Paint; override;
     function PaintsWithGdi: Boolean; override;
-    {$ELSE}
-    procedure Paint; virtual;
-    {$ENDIF}
     procedure CMFontChanged(var AMessage: TMessage); message CM_FONTCHANGED;
   public
     constructor Create(AOwner: TComponent); override;
@@ -1300,11 +1296,7 @@ begin
   if not HandleAllocated then
     Exit;
 
-  {$IFDEF FPC}
   LDC := Canvas.Handle;
-  {$ELSE}
-  LDC := BeginPaint(Handle, LPS);
-  {$ENDIF}
   try
     LRect := ClientRect;
     if (FPainter.BackBuffer.Width = 0) or (FPainter.BackBuffer.Height = 0) then
@@ -1463,18 +1455,13 @@ begin
       end;
     end;
   finally
-    {$IFNDEF FPC}
-    EndPaint(Handle, LPS);
-    {$ENDIF}
   end;
 end;
 
-{$IFDEF FPC}
 function TSCTerminal.PaintsWithGdi: Boolean;
 begin
   Result := True;
 end;
-{$ENDIF}
 
 procedure TSCTerminal.StoreRenderEvent(const AEvent: PRataRenderEvent);
 var

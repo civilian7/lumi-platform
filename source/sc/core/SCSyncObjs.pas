@@ -88,7 +88,6 @@ type
     function  TryBeginWrite: Boolean;
   end;
 
-{$IFDEF FPC}
   /// <summary>
   ///   Delphi System.SyncObjs 의 TConditionVariableCS 대역(FPC 에는 없다). Windows 조건 변수
   ///   (SleepConditionVariableCS) 를 TRTLCriticalSection(= CRITICAL_SECTION) 과 함께 쓴다.
@@ -105,7 +104,6 @@ type
     /// <summary>기다리는 스레드를 모두 깨운다.</summary>
     procedure ReleaseAll;
   end;
-{$ENDIF}
   /// <summary>
   ///   Windows SRWLOCK 기반 경량 락(value type). 초기화/해제 불필요, 8바이트, 비재진입.
   ///   새 코드의 기본 락으로 사용한다.
@@ -265,7 +263,6 @@ begin
 end;
 {$ENDREGION}
 
-{$IFDEF FPC}
 {$REGION 'TConditionVariableCS'}
 procedure InitializeConditionVariable(AVariable: PPointer); stdcall; external 'kernel32.dll';
 function SleepConditionVariableCS(AVariable: PPointer; ACriticalSection: PRTLCriticalSection;
@@ -299,7 +296,6 @@ begin
   WakeAllConditionVariable(@FVariable);
 end;
 {$ENDREGION}
-{$ENDIF}
 
 {$REGION 'TSCLock'}
 class operator TSCLock.Initialize(out ADest: TSCLock);

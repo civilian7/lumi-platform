@@ -408,7 +408,6 @@ uses
   SCSymbolResolver;
 {$ENDREGION}
 
-{$IFDEF FPC}
 { Delphi's Winapi/System names the FPC Windows unit spells differently or
   lacks }
 type
@@ -418,7 +417,6 @@ type
     ContextRecord: PContext;
   end;
   PExceptionPointers = ^TExceptionPointers;
-{$ENDIF}
 
 { ---- Windows API 선언 ---- }
 
@@ -904,7 +902,7 @@ begin
       LTrace := '';
       if AExceptObj is Exception then
       begin
-        LTrace := {$IFDEF FPC}''{$ELSE}Exception(AExceptObj).StackTrace{$ENDIF};
+        LTrace := '';
         if LTrace = '' then
           LTrace := StackTraceOf(Exception(AExceptObj));
       end;
@@ -2944,7 +2942,7 @@ var
     필드가 System.PExceptionRecord). 바로 아래 LDumpInfo 를 그 짝인 System.TExceptionPointers 로
     명시해야 ExceptionRecord 필드 대입이 타입 일치한다 — 무한정 'TExceptionPointers' 만 쓰면
     Winapi.Windows 쪽으로 해석돼 E2010 이 난다. }
-  LDumpInfo: {$IFDEF FPC}TExceptionPointers{$ELSE}System.TExceptionPointers{$ENDIF};
+  LDumpInfo: TExceptionPointers;
   LDumpInfoPtr: PExceptionPointers;
   LLastError: DWORD;
   S: string;
@@ -3571,10 +3569,6 @@ begin
         Exit;
 
       { H2: reraise 시 기존 StackInfo 보존 }
-      {$IFNDEF FPC}
-      if (LObj is Exception) and (Exception(LObj).StackInfo <> nil) then
-        Exit(Exception(LObj).StackInfo);
-      {$ENDIF}
     end;
   end;
 
@@ -3747,11 +3741,6 @@ class procedure TSCCrashReport.InstallExceptionStackTrace;
 begin
   { FPC's Exception has no stack info slots: StackTraceOf takes the stack
     the VEH captured instead }
-  {$IFNDEF FPC}
-  Exception.GetExceptionStackInfoProc := @ExcGetStackInfoProc;
-  Exception.GetStackInfoStringProc := @ExcGetStackInfoStringProc;
-  Exception.CleanUpStackInfoProc := @ExcCleanUpStackInfoProc;
-  {$ENDIF}
 end;
 
 { ---- 에러 다이얼로그 ---- }
@@ -3866,99 +3855,6 @@ var
   GFinalizationLogPath: array[0..MAX_PATH + 31] of WideChar;
   GOriginalRaiseExceptObjProc: Pointer = nil;
 
-{$IFNDEF FPC}
-{ Delphi RTL hook (System.RaiseExceptObjProc) — VEH 와 달리 ExceptObject 가
-  완전히 valid 한 시점. RTL 의 ClassName/Message 호출이 안전. shutdown 단계
-  raise 의 진짜 ClassName + Message 를 OutputDebugStringW 로 라이브 출력. }
-procedure ShutdownRaiseHook(P: System.PExceptionRecord);
-var
-  LObj: TObject;
-  LMsg: array[0..511] of WideChar;
-  LClsName, LExcMsg: string;
-  LLen: Integer;
-begin
-  if TSCCrashReport.FShuttingDown and (P <> nil) and (P^.NumberParameters >= 7) then
-  begin
-    LObj := TObject(P^.ExceptionInformation[1]);
-    if LObj <> nil then
-    try
-      LClsName := LObj.ClassName;
-      if LObj is Exception then
-        LExcMsg := Exception(LObj).Message
-      else
-        LExcMsg := '';
-
-      { WideChar buffer 직접 채우기 — UnicodeString 의존 최소 }
-      lstrcpyW(@LMsg, '[RaiseHook] ');
-      LLen := lstrlenW(@LMsg);
-      if LClsName <> '' then
-      begin
-        lstrcpynW(PWideChar(@LMsg[LLen]), PWideChar(LClsName), 200 - LLen);
-        LLen := lstrlenW(@LMsg);
-      end;
-
-      if (LExcMsg <> '') and (LLen < 480) then
-      begin
-        lstrcpyW(PWideChar(@LMsg[LLen]), ': ');
-        Inc(LLen, 2);
-        lstrcpynW(PWideChar(@LMsg[LLen]), PWideChar(LExcMsg), 510 - LLen);
-      end;
-
-      OutputDebugStringW(@LMsg);
-
-      { Stack capture — raise 한 caller chain 직접 추적. RtlCaptureStackBackTrace
-        는 동기 + 안전. raw RIP/RVA 만 출력. }
-      var LFrames: array[0..15] of Pointer;
-      var LCaptured: ULONG := 0;
-      if Assigned(_RtlCaptureStackBackTrace) then
-        LCaptured := _RtlCaptureStackBackTrace(0, 16, @LFrames, nil);
-
-      if LCaptured > 0 then
-      begin
-        var LBase: UInt64 := UInt64(GetModuleHandle(nil));
-        var LStack: array[0..511] of WideChar;
-        lstrcpyW(@LStack, '[RaiseHook stack]');
-        var LSPos := lstrlenW(@LStack);
-        for var I := 0 to LCaptured - 1 do
-        begin
-          if LSPos > 480 then
-            Break;
-
-          var LRip: UInt64 := UInt64(LFrames[I]);
-          if (LRip >= LBase) and (LRip < LBase + $10000000) then
-          begin
-            { module 안 — RVA 만. 8 hex }
-            lstrcpyW(PWideChar(@LStack[LSPos]), ' ');
-            Inc(LSPos);
-            var LHex: array[0..8] of WideChar;
-            var LV := LRip - LBase;
-
-            for var J := 7 downto 0 do
-            begin
-              var LD := Byte(LV and $F);
-              if LD < 10 then
-                LHex[J] := WideChar(Ord('0') + LD)
-              else
-                LHex[J] := WideChar(Ord('A') + LD - 10);
-              LV := LV shr 4;
-            end;
-            LHex[8] := #0;
-            lstrcpyW(PWideChar(@LStack[LSPos]), @LHex);
-            Inc(LSPos, 8);
-          end;
-        end;
-
-        LStack[LSPos] := #0;
-        OutputDebugStringW(@LStack);
-      end;
-    except
-      OutputDebugStringW('[RaiseHook] (exception during inspection)');
-    end;
-  end;
-  if GOriginalRaiseExceptObjProc <> nil then
-    TRaiseExceptObjProc(GOriginalRaiseExceptObjProc)(P);
-end;
-{$ENDIF}
 
 { first-chance VEH — shutdown 단계만 활성화. finalization 중 raise 의 첫 발생
   지점을 RTL 의 try/except 가 잡기 전에 캡처. 각 발생을 1줄로 raw 파일에 append.
@@ -4245,13 +4141,6 @@ begin
 
   { RTL RaiseExceptObjProc 후킹 — ExceptObject 가 valid 한 시점의 ClassName/Message
     캡처. RTL 의 정확한 vmtClassName 사용 (VEH RPM 의 -112 추측 무관). }
-  {$IFNDEF FPC}
-  if GOriginalRaiseExceptObjProc = nil then
-  begin
-    GOriginalRaiseExceptObjProc := RaiseExceptObjProc;
-    RaiseExceptObjProc := @ShutdownRaiseHook;
-  end;
-  {$ENDIF}
 end;
 
 class function TSCCrashReport.GetBreadcrumbsText: string;
@@ -4356,7 +4245,7 @@ begin
     Exit('');
   end;
 
-  Result := {$IFDEF FPC}''{$ELSE}E.StackTrace{$ENDIF};
+  Result := '';
   if (Result <> '') or not (E is EHeapException) then
   begin
     Exit;
@@ -4396,7 +4285,6 @@ type
 var
   GPrevExceptProc: Pointer = nil;
 
-{$IFDEF FPC}
 { FPC's ExceptProc also gets the frames; the report collects its own }
 procedure EngineExceptProc(AExceptObj: TObject; AExceptAddr: CodePointer; AFrameCount: LongInt;
   AFrames: PCodePointer);
@@ -4406,15 +4294,6 @@ begin
   if GPrevExceptProc <> nil then
     TExceptProc(GPrevExceptProc)(AExceptObj, AExceptAddr, AFrameCount, AFrames);
 end;
-{$ELSE}
-procedure EngineExceptProc(AExceptObj: TObject; AExceptAddr: Pointer);
-begin
-  TSCCrashReport.ReportUnhandledException(AExceptObj, AExceptAddr);
-
-  if GPrevExceptProc <> nil then
-    TExceptProcType(GPrevExceptProc)(AExceptObj, AExceptAddr);
-end;
-{$ENDIF}
 
 class procedure TSCCrashReport.InstallStage0;
 var
@@ -4460,15 +4339,10 @@ begin
 
   { 주의: 필터만으로는 모자란다 — Win64 RTL 은 Pascal 예외로 바뀐 하드웨어 예외에 필터를 부르지 않는다
     (ReportUnhandledException 참조). RTL 의 마지막 정류장도 함께 건다. 앞서 걸린 훅은 뒤이어 부른다. }
-  {$IFDEF FPC}
   { classic procvars: a procvar named alone is called, so copy its bits }
   var LPrevProc: TExceptProc := System.ExceptProc;
   Move(LPrevProc, GPrevExceptProc, SizeOf(Pointer));
   System.ExceptProc := EngineExceptProc;
-  {$ELSE}
-  GPrevExceptProc := System.ExceptProc;
-  System.ExceptProc := @EngineExceptProc;
-  {$ENDIF}
 
   FInitialized := True;
 end;

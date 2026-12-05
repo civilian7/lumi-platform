@@ -7,7 +7,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, System.Process, System.RegExpr, Winapi.Windows, Winapi.Messages,
+  System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
   UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Designer, UI.Timers, Net.Json, SCJson, SCTreeView, SCMemo, SCListBox,
   SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, Insight.Outline, SCTabSet,
@@ -899,6 +899,10 @@ const
 
 { used by lumiStudio.dpr's start and self-check too }
 function UsesClause(const AUnits: array of string): string;
+{ a program run to its end, without a window or a time limit: its exit code (-1 when it did not start) and its
+  output, stderr after stdout when AWithErrors }
+function RunToEnd(const AProgram: string; const AArguments: array of string; out AOutput: string;
+  const AFolder: string = ''; AWithErrors: Boolean = False): Integer;
 function FormClassSlots(ALines: TStrings; const AFormClass: string; out AFieldAt, AMethodAt: Integer): Boolean;
 function FormFileOfClass(const AFolder, AClass: string): string;
 function TabOrderMoveHandler(const AMove: TProc<Integer>; ADelta: Integer): TNotifyEvent;
@@ -992,10 +996,22 @@ uses
   SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
   SCTheme, SCDirect2D, SCInputDialog, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, SCInspector.Dialogs, SCActionList, Insight.Format,
-  SCMarkdownViewer,
+  SCMarkdownViewer, SCProcess,
   SCHttp.Client, TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
+
+function RunToEnd(const AProgram: string; const AArguments: array of string; out AOutput: string;
+  const AFolder: string; AWithErrors: Boolean): Integer;
+begin
+  var Options := TSCProcOptions.Create;
+  Options.TimeoutMs := 0;
+  Options.WorkDir := AFolder;
+  Options.Encoding := peUtf8;
+  var Ran := TSCProcess.Exec(AProgram, AArguments, Options);
+  AOutput := if AWithErrors then Ran.StdOut + Ran.StdErr else Ran.StdOut;
+  Result := if Ran.SpawnFailed then -1 else Ran.ExitCode;
+end;
 
 type
   TPersistentAccess = class(TPersistent);
@@ -2995,16 +3011,10 @@ begin
         Exit;
       var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
       TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
-      var Printing := TProcess.Create(nil);
-      try
-        Printing.Executable := 'notepad.exe';
-        Printing.Parameters.Add('/p');
-        Printing.Parameters.Add(PrintFile);
-        Printing.Options := [];
-        Printing.Execute;
-      finally
-        Printing.Free;
-      end;
+      var Printing := TSCProcOptions.Create;
+      Printing.ShowWindow := True;
+      Printing.KillOnParentExit := False;
+      TSCProcess.Run('notepad.exe', ['/p', PrintFile], Printing);
     end);
 
   Router.Route('file.new.other', procedure
@@ -5332,7 +5342,7 @@ begin
   if (Address = '') or (LastOutput = '') or not FileExists(LastOutput) then
     Exit;
   var Answer := '';
-  RunCommand(ExtractFilePath(ParamStr(0)) + 'lumidbg.exe', ['where', LastOutput, '=' + Address], Answer, [poNoConsole]);
+  RunToEnd(ExtractFilePath(ParamStr(0)) + 'lumidbg.exe', ['where', LastOutput, '=' + Address], Answer);
   for var Line in Answer.Split([#10]) do
   begin
     var Event := ParseJsonObject(Trim(Line));
@@ -6285,13 +6295,11 @@ function FoundIn(const ALine, AText: string; ACaseSensitive, ARegex: Boolean): I
 begin
   if ARegex then
   begin
-    var Expression := TRegExpr.Create(AText);
-    try
-      Expression.ModifierI := not ACaseSensitive;
-      Result := if Expression.Exec(ALine) then Expression.MatchPos[0] else 0;
-    finally
-      Expression.Free;
-    end;
+    var Options: TRegExOptions := [];
+    if not ACaseSensitive then
+      Options := [roIgnoreCase];
+    var Found := TRegEx.&Match(ALine, AText, Options);
+    Result := if Found.Success then Found.Index else 0;
   end
   else if ACaseSensitive then
     Result := Pos(AText, ALine)
@@ -6303,13 +6311,10 @@ function ReplacedIn(const ALine, AText, AReplacement: string; ACaseSensitive, AR
 begin
   if ARegex then
   begin
-    var Expression := TRegExpr.Create(AText);
-    try
-      Expression.ModifierI := not ACaseSensitive;
-      Result := Expression.Replace(ALine, AReplacement, True);
-    finally
-      Expression.Free;
-    end;
+    var Options: TRegExOptions := [];
+    if not ACaseSensitive then
+      Options := [roIgnoreCase];
+    Result := TRegEx.Replace(ALine, AText, AReplacement, Options);
   end
   else if ACaseSensitive then
     Result := StringReplace(ALine, AText, AReplacement, [rfReplaceAll])
@@ -8690,20 +8695,16 @@ begin
   var NewName := FreeName(Prefix, '.pas');
   { the unit, the class, the form and what is named after them (Form1Def, 'Form1.form'): renamed as a word
     and as the start of one }
-  var Renamer := TRegExpr.Create('\b(T?)' + OldName + '([^0-9]|$)');
-  try
-    var UnitText := Renamer.Replace(TFile.ReadAllText(OldUnit, TEncoding.UTF8), '$1' + NewName + '$2', True);
-    var FormText := Renamer.Replace(TFile.ReadAllText(Forms[0], TEncoding.UTF8), '$1' + NewName + '$2', True);
-    var Folder := IncludeTrailingPathDelimiter(FFolder);
-    TFile.WriteAllText(Folder + NewName + '.pas', UnitText, TEncoding.UTF8);
-    TFile.WriteAllText(Folder + NewName + '.form', FormText, TEncoding.UTF8);
-    AddToProgram(NewName);
-    OpenFolder(FFolder);
-    OpenFile(Folder + NewName + '.pas');
-    Result := FormDesigner.OpenDesign(Folder + NewName + '.form');
-  finally
-    Renamer.Free;
-  end;
+  var Renamer := TRegEx.Create('\b(T?)' + OldName + '([^0-9]|$)');
+  var UnitText := Renamer.Replace(TFile.ReadAllText(OldUnit, TEncoding.UTF8), '$1' + NewName + '$2');
+  var FormText := Renamer.Replace(TFile.ReadAllText(Forms[0], TEncoding.UTF8), '$1' + NewName + '$2');
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  TFile.WriteAllText(Folder + NewName + '.pas', UnitText, TEncoding.UTF8);
+  TFile.WriteAllText(Folder + NewName + '.form', FormText, TEncoding.UTF8);
+  AddToProgram(NewName);
+  OpenFolder(FFolder);
+  OpenFile(Folder + NewName + '.pas');
+  Result := FormDesigner.OpenDesign(Folder + NewName + '.form');
 end;
 
 { a Register procedure's RegisterComponents: onto the palette's list, on that page }
@@ -11223,14 +11224,9 @@ begin
   var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
   var Name := '';
   { an include directive's file }
-  var Include := TRegExpr.Create('\{\$(I|INCLUDE)\s+([^}]+)\}');
-  try
-    Include.ModifierI := True;
-    if Include.Exec(LineText) then
-      Name := Trim(Include.&Match[2]).DeQuotedString('''');
-  finally
-    Include.Free;
-  end;
+  var Include := TRegEx.&Match(LineText, '\{\$(I|INCLUDE)\s+([^}]+)\}', [roIgnoreCase]);
+  if Include.Success then
+    Name := Trim(Include.Groups[2].Value).DeQuotedString('''');
   { else the (dotted) name at the caret: a unit }
   if Name = '' then
   begin
@@ -12500,7 +12496,7 @@ begin
       if Lumi = '' then
         Lumi := 'E:\ide\platform\bin\lumi.exe';
       var Answer := '';
-      RunCommand(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', LeakProgram] + Offsets, Answer, [poNoConsole]);
+      RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', LeakProgram] + Offsets, Answer);
       for var Line in Answer.Split([#10]) do
       begin
         var Event := ParseJsonObject(Trim(Line));

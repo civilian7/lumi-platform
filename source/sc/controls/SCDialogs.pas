@@ -95,7 +95,6 @@ uses
   Winapi.CommDlg,
   Winapi.CommCtrl,
   Winapi.UxTheme,
-  {$IFNDEF FPC}Vcl.Themes,{$ENDIF}
   SCColor;
 {$ENDREGION}
 
@@ -450,8 +449,7 @@ end;
 function SCFileDialogTakeover: Boolean;
 begin
   Result := (Win32MajorVersion >= 6)
-    {$IFNDEF FPC}  { the platform has no VCL styles }
-    and not (TStyleManager.IsCustomStyleActive and (shDialogs in TStyleManager.SystemHooks)){$ENDIF};
+    ;
 end;
 
 { 주의: <b>이 함수는 물러설 줄 모른다 — 부르기 전에 <c>SCFileDialogTakeover</c> 를 볼 것.</b>

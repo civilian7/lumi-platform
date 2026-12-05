@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
   Net.Json, SCJson, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -54,7 +54,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.RegExpr, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
+  System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
   UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCLang, Insight.Syntax, Insight.Inspections, Insight.Outline,
   SCBar, SCBase, SCDock.Types, SCButtons, SCLabels, SCInspector.Rtti, SCTheme, TextEditor.KeyCommands, SCDirect2D,
   SCHttp.Client, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
@@ -568,7 +568,7 @@ begin
     begin
       var Report := '';
       try
-        RunCommand(Lumi, ['check', ExcludeTrailingPathDelimiter(Shadow), '--json'], Report, [poNoConsole]);
+        RunToEnd(Lumi, ['check', ExcludeTrailingPathDelimiter(Shadow), '--json'], Report);
       except
         Report := '';
       end;

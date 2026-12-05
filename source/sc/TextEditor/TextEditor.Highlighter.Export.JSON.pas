@@ -76,7 +76,7 @@ var
 begin
   Result := '';
 
-  LBaseType := GetTypeData(ATypeInfo)^.CompType{$IFNDEF FPC}^{$ENDIF};
+  LBaseType := GetTypeData(ATypeInfo)^.CompType;
 
   for var LIndex := 0 to SizeOf(TIntegerSet) * 8 - 1 do
   if LIndex in TIntegerSet(AValue) then
@@ -120,7 +120,7 @@ begin
     for var LIndex := 0 to LPropertyCount - 1 do
     begin
       LPPropInfo := LPropertyArray[LIndex];
-      LJSONObject[string(LPPropInfo.Name)] := IntegerAsString(LPPropInfo^.PropType{$IFNDEF FPC}^{$ENDIF}, GetOrdProp(FEditor.Colors, LPPropInfo));
+      LJSONObject[string(LPPropInfo.Name)] := IntegerAsString(LPPropInfo^.PropType, GetOrdProp(FEditor.Colors, LPPropInfo));
     end;
   finally
     ClearPropertyArray;
@@ -152,7 +152,7 @@ begin
     begin
       LPPropInfo := LPropertyArray[LIndex];
 
-      LStyle := SetAsString(LPPropInfo^.PropType{$IFNDEF FPC}^{$ENDIF}, GetOrdProp(FEditor.FontStyles, LPPropInfo));
+      LStyle := SetAsString(LPPropInfo^.PropType, GetOrdProp(FEditor.FontStyles, LPPropInfo));
 
       if not LStyle.IsEmpty then
       begin

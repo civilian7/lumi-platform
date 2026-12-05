@@ -1324,7 +1324,7 @@ implementation
 
 { 채팅 화면 자산과 같은 이유(SCAIChat.pas) — 경로 의존을 없애려 BPL 에 내장한다. }
 // 주의: 경로 없이 이름만 적는다 — SCMarkdownViewer 의 같은 지시어 주석 참조.
-{$IFDEF FPC}{$R res\SCMarkdownEditor.res}{$ELSE}{$R SCMarkdownEditor.res}{$ENDIF}
+{$R res\SCMarkdownEditor.res}
 
 {$REGION 'uses'}
 uses

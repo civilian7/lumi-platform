@@ -59,7 +59,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.RegExpr, Net.Json, SCDock.Manager, SCJson, SCListBox, SCComboBox, SCLang,
+  System.IOUtils, System.Math, Net.Json, SCDock.Manager, SCJson, SCListBox, SCComboBox, SCLang,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

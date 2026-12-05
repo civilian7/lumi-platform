@@ -2352,7 +2352,7 @@ uses
   System.TypInfo,     { GetTypeData(TypeInfo(T)) — AddControl<T> 가 T 의 클래스를 얻는다 }
   System.Variants,    { VarSameValue — UIA 계측이 옛 값과 새 값을 견준다 }
   SCAnimTypes,
-  {$IFDEF FPC}Winapi.D2D1,{$ENDIF}   { TD2D1Matrix3x2F — 공유 프레임의 원점 변환 }
+  Winapi.D2D1,   { TD2D1Matrix3x2F — 공유 프레임의 원점 변환 }
   SCColor,      { TColorHelper.AdjustBrightness — SCDrawKbdShortcut 이 캡 배경을 뽑는다 }
   SCCrashReport,
   SCD2DHwnd,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
@@ -2383,7 +2383,6 @@ type
     없으면 그대로 흘러가 VCL 기본 경로가 받는다.
   주의: <b>기존 핸들러를 반드시 체인</b>한다 — 앱이 이미 <c>Application.OnMessage</c> 를
     쓰고 있을 수 있다. }
-{$IFDEF FPC}
 { 플랫폼: 폼이 휠을 커서 아래 컨트롤로 보낸다(UI.Controls) — 배달 훅이 필요 없다. 부르는 자리는 그대로 둔다. }
 type
   TWheelDelivery = class
@@ -2407,130 +2406,6 @@ end;
 procedure TWheelDelivery.Ensure;
 begin
 end;
-{$ELSE}
-type
-  TWheelDelivery = class
-  private
-    FPrev: TMessageEvent;
-    FRefs: Integer;
-    procedure AppMessage(var AMsg: TMsg; var AHandled: Boolean);
-  public
-    procedure Attach;
-    procedure Detach;
-    { 누가 Application.OnMessage 를 덮어썼으면 그 뒤에 다시 건다(그 처리기는 앞 처리기로 잇는다). }
-    procedure Ensure;
-  end;
-
-var
-  GWheelDelivery: TWheelDelivery = nil;
-
-procedure TWheelDelivery.Attach;
-begin
-  Inc(FRefs);
-  if FRefs = 1 then
-  begin
-    FPrev := Application.OnMessage;
-    Application.OnMessage := AppMessage;
-  end;
-end;
-
-procedure TWheelDelivery.Ensure;
-begin
-  { 주의: Application.OnMessage 는 자리가 하나다. 폼에 TApplicationEvents 를 올리거나 앱이 처리기를 대입하면
-    우리 것이 조용히 밀려나 커서 아래 컨트롤로의 휠 배달이 죽는다. 밀려났으면 그 처리기를 앞에 두고 다시 건다. }
-  if (FRefs > 0) and (TMethod(Application.OnMessage).Data <> Pointer(Self)) then
-  begin
-    FPrev := Application.OnMessage;
-    Application.OnMessage := AppMessage;
-  end;
-end;
-
-procedure TWheelDelivery.Detach;
-begin
-  if FRefs <= 0 then
-  begin
-    Exit;
-  end;
-
-  Dec(FRefs);
-  if FRefs = 0 then
-  begin
-    { 주의: 우리 것이 아직 걸려 있을 때만 되돌린다 — 그 사이 누가 또 걸었으면 그 사람 것을
-      지우게 된다. <c>Data</c> 가 곧 수신 객체다. }
-    if TMethod(Application.OnMessage).Data = Pointer(Self) then
-    begin
-      Application.OnMessage := FPrev;
-    end;
-
-    FPrev := nil;
-  end;
-end;
-
-procedure TWheelDelivery.AppMessage(var AMsg: TMsg; var AHandled: Boolean);
-begin
-  if Assigned(FPrev) then
-  begin
-    FPrev(AMsg, AHandled);
-    if AHandled then
-    begin
-      Exit;
-    end;
-  end;
-
-  if AMsg.message <> WM_MOUSEWHEEL then
-  begin
-    Exit;
-  end;
-
-
-  { <c>lParam</c> 은 <b>화면 좌표</b>다. }
-  var LPt := TPoint.Create(SmallInt(LOWORD(AMsg.lParam)), SmallInt(HIWORD(AMsg.lParam)));
-
-  var LWnd := WindowFromPoint(LPt);
-  if LWnd = 0 then
-  begin
-    Exit;
-  end;
-
-  var LCtl: TControl := FindControl(LWnd);
-  if not Assigned(LCtl) then
-  begin
-    Exit;
-  end;
-
-  { 주의: <b><c>WindowFromPoint</c> 는 <u>컨테이너</u>를 주기도 한다</b> — 실측에서 탭 컨트롤이
-    자식 대신 잡혔다. 그대로 두면 정작 굴려야 할 컨트롤을 <b>건너뛴다</b>.
-    마지막 세 인자가 「비활성 포함 · 윈도우 컨트롤 포함 · <b>모든 깊이</b>」다. }
-  if LCtl is TWinControl then
-  begin
-    var LDeep := TWinControl(LCtl).ControlAtPos(
-      TWinControl(LCtl).ScreenToClient(LPt), True, True, True);
-    if LDeep is TWinControl then
-    begin
-      LCtl := LDeep;
-    end;
-  end;
-
-  if not (LCtl is TWinControl) then
-  begin
-    Exit;
-  end;
-
-  var LWin := TWinControl(LCtl);
-
-  { 주의: <b>이미 그 창으로 온 메시지는 다시 보내지 않는다</b> — 윈도가 커서 아래 창으로
-    곧장 보낸 경우다. 그때는 컨트롤이 제 <c>WM_MOUSEWHEEL</c> 로 이미 받는다. }
-  if not LWin.HandleAllocated or (LWin.Handle = AMsg.hwnd) then
-  begin
-    Exit;
-  end;
-
-  if SendMessage(LWin.Handle, WM_MOUSEWHEEL, AMsg.wParam, AMsg.lParam) <> 0 then
-  begin
-    AHandled := True;
-  end;
-end;
-{$ENDIF}
 
 {$ENDREGION}
 
@@ -3744,7 +3619,6 @@ begin
 end;
 
 function TSCCustomControl.BeginD2DPaint: Boolean;
-{$IFDEF FPC}
 begin
   Result := False;
   if csDestroying in ComponentState then
@@ -3783,175 +3657,6 @@ begin
   end;
   Result := True;
 end;
-{$ELSE}begin
-  Result := False;
-  if csDestroying in ComponentState then
-    Exit;
-
-  { 주의: <b>창이 없으면 여기서 물러난다.</b> 바로 아래 <c>ClientWidth</c> 는 <c>GetClientRect</c>
-    를 부르고, 그것이 <c>Handle</c> 을 읽어 <b>창을 만든다</b>. Parent 가 아직 없는 상태
-    (생성자에서 글꼴을 바꿔 CM_FONTCHANGED 가 돌 때가 대표적이다)에서는 만들 수 없어
-    <c>EInvalidOperation: Control has no parent window</c> 로 죽는다.
-    주의: 파생이 <c>CalcMetrics</c> 같은 데서 이 함수를 부르면 Parent 없이 만든 화면이
-    통째로 올라오지 않는다. 게다가 창이 <b>여기서</b> 만들어지면
-    WM_SIZE→Resize→CalcMetrics 로 <b>생성자 안에서 재진입</b>해 아직 없는 필드를 만진다.
-    그릴 창이 없으면 그릴 것도 없다 — False 를 주면 호출자는 그리기를 건너뛰고,
-    창이 생긴 뒤 어차피 다시 불린다. }
-  if not HandleAllocated then
-    Exit;
-
-  { 최소화 상태 등 크기 0에서 D2D BeginDraw는 실패하거나 오작동 가능 }
-  if (ClientWidth <= 0) or (ClientHeight <= 0) then
-    Exit;
-
-  { 창 렌더타깃으로 옮긴다 — 재기만 하던 DC 캔버스(창이 생기기 전에 만든 것)이거나,
-    스위치를 켜기 전에 만든 것. 주의: 정확히 TD2DCanvas 일 때만 바꾼다: SubstituteCanvas 로
-    끼워 둔 남의 캔버스(인쇄·내보내기)를 여기서 풀어 버리면 안 된다. }
-  // 앞 프레임이 닫히지 않고 끝났으면(예외 등) 빌려 쓴 캔버스가 그대로다 — 제자리로 돌려 놓고 시작한다.
-  RestoreParkedCanvas;
-
-  var LWantHwnd := WantsHwndCanvas;
-  if LWantHwnd and (FD2DCanvas <> nil) and (FD2DCanvas.ClassType = TD2DCanvas) then
-  begin
-    FreeAndNil(FD2DCanvas);
-  end
-  else
-  if not LWantHwnd and (FD2DCanvas is TD2DHwndCanvas) then
-  begin
-    // 창 캔버스로 그리다가 라벨 같은 창 없는 자식이 들어왔다 — DC 캔버스로 되돌린다.
-    FreeAndNil(FD2DCanvas);
-  end;
-
-  InitD2D;
-  var LHwndCanvas := FD2DCanvas is TD2DHwndCanvas;
-
-  { 주의: 창 렌더타깃은 <b>자기 창에만</b> 그린다. 그런데 그리라고 받은 DC 가 이 창의 것이 아닐 때가 있다 —
-    자식의 바탕을 부모에게 그려 달라는 요청(WM_PRINTCLIENT: 테마 체크박스·그룹박스·프레임의 ParentBackground),
-    PaintTo, DoubleBuffered 의 메모리 DC. 그때 창에 그리면 받은 DC 에는 아무것도 없어 자식 바탕이 비고
-    PaintTo 가 빈 그림을 낸다. 그 프레임만 DC 캔버스를 빌려 받은 DC 에 그리고, 프레임이 닫히면 되돌린다. }
-  if LHwndCanvas and (WindowFromDC(Canvas.Handle) <> Handle) then
-  begin
-    if FForeignCanvas = nil then
-    begin
-      FForeignCanvas := TD2DCanvas.Create;
-    end;
-
-    FParkedCanvas := FD2DCanvas;
-    FD2DCanvas := FForeignCanvas;
-    FD2DCanvas.AfterEndDraw := RestoreParkedCanvas;
-    LHwndCanvas := False;
-  end;
-
-  var LBegun := False;
-  if FD2DCanvas <> nil then
-  begin
-    if LHwndCanvas then
-    begin
-      LBegun := FD2DCanvas.BeginDraw;
-    end
-    else
-    begin
-      LBegun := FD2DCanvas.BeginDraw(Canvas.Handle, ClientRect);
-    end;
-  end;
-
-  if not LBegun then
-  begin
-    // 프레임을 열지 못했다 — 닫는 호출이 오지 않으므로 빌려 쓴 캔버스를 여기서 되돌린다.
-    RestoreParkedCanvas;
-  end;
-
-  if LBegun then
-  begin
-    // 장치를 잃어 프레임이 버려지면 다시 그리게 한다(TD2DCanvas.OnFrameLost 참조).
-    FD2DCanvas.OnFrameLost := HandleFrameLost;
-
-    { 배율 + 글꼴 — 재는 경로와 같은 준비를 쓴다(PrepareCanvasFont 주석 참조). }
-    PrepareCanvasFont;
-    { 컨트롤 불투명도를 캔버스 전역 알파로 넘긴다 — 이후 모든 브러시에 곱해진다. }
-    FD2DCanvas.GlobalAlpha := FOpacity / 255;
-
-    { 주의: <b>D2D DC 렌더타깃은 DC 의 클립 영역을 따르지 않는다.</b> GDI 라면 갱신 영역
-      밖은 저절로 잘리지만 여기서는 그렇지 않아, <c>InvalidateRect</c> 로 한 조각만
-      무효화해도 클라이언트 <b>전체</b>가 다시 칠해진다 — 부분 무효화가 아무 효과가 없고,
-      무거운 컨트롤에서는 그것이 깜빡임으로 보인다(제노그램 캔버스에 얹힌 배율
-      오버레이 위로 마우스를 옮길 때마다 도표 전체가 다시 그려졌다).
-      갱신 영역으로 클립을 직접 걸어 준다. 그리기 코드는 그대로 전부 실행되고 <b>찍히는
-      픽셀만</b> 줄어들므로, 부분 무효화를 하지 않는 컨트롤에는 아무 영향이 없다.
-      주의: <c>EndDraw</c> 가 남은 클립을 되감으므로 여기서 짝을 맞추지 않아도 된다. }
-    { 주의: 창 렌더타깃에서는 걸지 않는다 — EndDraw 가 백 버퍼 <b>전체</b>를 내보내는데 클립 밖의
-      백 버퍼 내용은 보장되지 않아 찌꺼기가 드러날 수 있다. 부분 무효화가 그리기 비용을
-      줄이지 못한다는 것도 실측했다(한 줄 무효화 2.9ms = 전체 2.9ms). }
-    var LClip := Canvas.ClipRect;
-    if not LHwndCanvas and not LClip.IsEmpty and not LClip.Contains(ClientRect) then
-    begin
-      FD2DCanvas.PushClip(TRectF.Create(LClip));
-    end;
-
-    { 주의: 배경(Clear)은 브러시를 거치지 않아 전역 알파가 먹지 않는다 — 반투명하게 만들어도
-      배경만 또렷이 남는다. 윈도우 컨트롤이라 부모가 실제로 비치지도 않으므로, 부모
-      배경색을 넘겨 Clear 가 그 색과 섞게 한다(단색 부모에서는 진짜 투명과 같아 보인다). }
-    if FOpacity < 255 then
-    begin
-      FD2DCanvas.FadeBaseColor := ParentBgColor;
-    end
-    else
-    begin
-      FD2DCanvas.FadeBaseColor := clNone;
-    end;
-    Result := True;
-  end;
-
-  if not Result then
-  begin
-    Exit;
-  end;
-
-  { 덧그리기를 이 프레임의 끝에 건다(PaintWindow 주석). 주의: PaintWindow 안에서만 — 이 함수는
-    측정 경로에서도 불리는데, 거기서 덧그리기가 돌면 그리지도 않는 프레임에 사용자 코드가 돈다. }
-  if FInPaintWindow and Assigned(FOnAfterPaint) and (FD2DCanvas is TD2DCanvas) then
-  begin
-    TD2DCanvas(FD2DCanvas).BeforeEndDraw :=
-      procedure
-      begin
-        if not Assigned(FOnAfterPaint) or (csDestroying in ComponentState) then
-        begin
-          Exit;
-        end;
-
-        FAfterPaintDone := True;
-
-        var LDefault := True;
-        FOnAfterPaint(Self, FD2DCanvas, LDefault);
-      end;
-  end;
-
-  { owner-draw 사전 훅(리뷰 28). 모든 SC 컨트롤이 Paint 첫 줄에서 이 함수를 부르므로
-    여기 한 곳에 걸면 컨트롤을 고치지 않고도 전 컨트롤에 owner-draw 가 생긴다.
-    ADefaultDraw := False 면 <b>False 를 돌려줘</b> 호출한 Paint 가 즉시 Exit 하게 하고,
-    사용자가 그린 내용을 여기서 커밋한다. }
-  { 주의: 실제로 그리는 프레임(PaintWindow 안)에서만 부른다. 글자 폭을 재려고 프레임을 여는 경로(브레드크럼의
-    마우스 이동, 툴바 배치 등)에서도 부르면 앱의 그리기 처리기가 그리지도 않을 때 돌고, 처리기가 「내가 그렸다」고
-    하면 재기가 통째로 실패한다.
-    주의: 처리기가 예외를 내도 프레임은 닫는다 — 닫지 않으면 다음 프레임이 열리지 않아 컨트롤이 그려지지 않는다. }
-  if FInPaintWindow and Assigned(FOnBeforePaint) then
-  begin
-    var LDefault := True;
-    try
-      FOnBeforePaint(Self, FD2DCanvas, LDefault);
-    except
-      FD2DCanvas.EndDraw;
-      raise;
-    end;
-
-    if not LDefault then
-    begin
-      FD2DCanvas.EndDraw;
-      Result := False;
-    end;
-  end;
-end;
-{$ENDIF}
 
 procedure TSCCustomControl.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
@@ -4073,10 +3778,8 @@ end;
 
 function TSCCustomControl.WantsHwndCanvas: Boolean;
 begin
-  {$IFDEF FPC}
   Result := False;   { 창 없는 플랫폼: 컨트롤마다 창 렌더타깃이 없다 }
   Exit;
-  {$ENDIF}
   Result := SCUseHwndRenderTarget and not FHasGraphicChild and not (csDesigning in ComponentState);
 
   { 주의: 창 렌더타깃은 창 전체 크기의 텍스처를 잡는다. 한 변이 장치의 최대 텍스처(16384)를 넘는 컨트롤 —
@@ -6078,7 +5781,6 @@ begin
   if (ClientWidth <= 0) or (ClientHeight <= 0) then
     Exit;
 
-  {$IFDEF FPC}
   { 창 없는 플랫폼: 폼이 연 프레임(PaintTarget)에 얹혀 그린다 — TSCCustomControl.BeginD2DPaint 참조. }
   var LTarget := PaintTarget;
   if LTarget = nil then
@@ -6091,7 +5793,6 @@ begin
   PrepareCanvasFont;
   Result := FD2DCanvas.BeginDraw;
   Exit;
-  {$ENDIF}
 
   { Parent handle이 유효할 때만 Canvas.Handle이 안전 }
   if (Parent = nil) or not Parent.HandleAllocated then
@@ -6103,9 +5804,6 @@ begin
   { 배율 + 글꼴 — 재는 경로와 같은 준비를 쓴다(PrepareCanvasFont 주석 참조). }
   PrepareCanvasFont;
 
-  {$IFNDEF FPC}
-  Result := FD2DCanvas.BeginDraw(Canvas.Handle, ClientRect);
-  {$ENDIF}
 end;
 
 procedure TSCGraphicControl.DoPaint;

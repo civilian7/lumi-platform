@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCListBox,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCListBox,
   SCPanel, SCBar, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -120,9 +120,8 @@ begin
     Name := 'repository';
   AFolder := IncludeTrailingPathDelimiter(AParent) + Name;
   var Output := '';
-  var ExitStatus := 0;
-  if (RunCommandInDir(AParent, 'git', ['clone', '--', AUrl, AFolder], Output, ExitStatus, [poNoConsole, poStderrToOutPut]) = 0) and
-    (ExitStatus = 0) then
+  var ExitStatus := RunToEnd('git', ['clone', '--', AUrl, AFolder], Output, AParent, True);
+  if ExitStatus = 0 then
     Result := ''
   else
     Result := if Trim(Output) = '' then 'git clone ' + AUrl else Trim(Output);
@@ -138,11 +137,10 @@ begin
   var Arguments: TArray<string> := ['-c', 'core.quotepath=off'];
   for var Argument in AArguments do
     Arguments := Arguments + [Argument];
-  { the exit code decides (git writes warnings on stderr, which RunCommand takes for a failure); stderr in the output }
+  { the exit code decides (git writes warnings on stderr); stderr in the output }
   var Raw: string := '';
-  var ExitStatus := -1;
   try
-    Result := (RunCommandInDir(Shell.FFolder, 'git', Arguments, Raw, ExitStatus, [poNoConsole, poStderrToOutPut]) = 0) and (ExitStatus = 0);
+    Result := RunToEnd('git', Arguments, Raw, Shell.FFolder, True) = 0;
   except
     Result := False;
   end;

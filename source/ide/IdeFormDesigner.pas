@@ -136,7 +136,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.RegExpr, System.TypInfo, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
+  System.IOUtils, System.UITypes, System.TypInfo, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
   SCListBox, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

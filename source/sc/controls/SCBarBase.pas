@@ -783,13 +783,13 @@ begin
       end;
 
       // 받는 쪽에 같은 이름·형이 없으면 건너뛴다 — 클래스가 달라도 겹치는 것만 옮긴다.
-      var LDstProp := GetPropInfo(ADest.ClassInfo, string(LSrcProp^.Name), [LSrcProp^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind]);
+      var LDstProp := GetPropInfo(ADest.ClassInfo, string(LSrcProp^.Name), [LSrcProp^.PropType.Kind]);
       if not (Assigned(LDstProp) and Assigned(LDstProp^.SetProc)) then
       begin
         Continue;
       end;
 
-      case LSrcProp^.PropType{$IFNDEF FPC}^{$ENDIF}.Kind of
+      case LSrcProp^.PropType.Kind of
         tkClass:
           begin
             var LObj := GetObjectProp(ASource, LSrcProp);

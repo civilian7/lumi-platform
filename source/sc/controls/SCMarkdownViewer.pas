@@ -600,7 +600,7 @@ uses
 
 // 주의: 경로 없이 이름만 적는다 — build-packages 가 src 의 .res 를 DCU 폴더로 복사하므로 DCU 만 링크하는
 //   앱도 찾는다. `..\res\` 처럼 소스 기준 상대경로를 적으면 앱마다 라이브러리 소스 트리를 -R 로 넣어야 했다.
-{$IFDEF FPC}{$R res\SCMarkdownViewer.res}{$ELSE}{$R SCMarkdownViewer.res}{$ENDIF}
+{$R res\SCMarkdownViewer.res}
 
 const
   { 주의: <b>스킴이 https 가 아닌 것이 핵심이다.</b> https 로 서빙하면 가로채기 전에 호스트 이름

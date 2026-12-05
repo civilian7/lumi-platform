@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
   TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -60,7 +60,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.RegExpr, System.Math, Net.Json, Insight.Outline, SCLang, IdeShell, IdeStrings;
+  System.IOUtils, System.RegularExpressions, System.Math, Net.Json, Insight.Outline, SCLang, IdeShell, IdeStrings;
 {$ENDREGION}
 
 type
@@ -207,7 +207,7 @@ begin
   var Args: TArray<string> := ['build', AFolder, '--json'];
   if ADebug then
     Args := Args + ['--debug'];
-  RunCommand(Lumi, Args, Report, [poNoConsole]);
+  RunToEnd(Lumi, Args, Report);
   Result := False;
   var Start := Pos('{', Report);
   if Start > 0 then
@@ -233,7 +233,7 @@ end;
 function TIdeTests.TestProgramLines(const AProgram: string; const AArgs: TArray<string>): TArray<string>;
 begin
   var Output := '';
-  RunCommand(AProgram, AArgs, Output, [poNoConsole]);
+  RunToEnd(AProgram, AArgs, Output);
   Result := nil;
   for var Line in Output.Split([#10]) do
     if Trim(Line).StartsWith('{') then
@@ -341,7 +341,7 @@ begin
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   var Answer := '';
-  RunCommand(ExtractFilePath(Lumi) + 'lumidbg.exe', ['cover', string.Join(';', Folders), TestProgram], Answer, [poNoConsole]);
+  RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['cover', string.Join(';', Folders), TestProgram], Answer);
   var Output := '';
   CoverageLines.Clear;
   for var Line in Answer.Split([#10]) do
@@ -477,28 +477,26 @@ begin
   if AEditor = nil then
     Exit;
   { the routine the caret is in: the nearest "procedure TClass.Method" above it }
-  var Heading := TRegExpr.Create('^\s*(class\s+)?procedure\s+(\w+)\.(\w+)');
-  try
-    Heading.ModifierI := True;
-    for var Line := Min(AEditor.TextPosition.Line, AEditor.Lines.Count - 1) downto 0 do
-      if Heading.Exec(AEditor.Lines[Line]) then
+  var Heading := TRegEx.Create('^\s*(class\s+)?procedure\s+(\w+)\.(\w+)', [roIgnoreCase]);
+  for var Line := Min(AEditor.TextPosition.Line, AEditor.Lines.Count - 1) downto 0 do
+  begin
+    var Found := Heading.&Match(AEditor.Lines[Line]);
+    if Found.Success then
+    begin
+      var ClassName_ := Found.Groups[2].Value;
+      var Method := Found.Groups[3].Value;
+      for var Test in TestsFound do
       begin
-        var ClassName_ := Heading.&Match[2];
-        var Method := Heading.&Match[3];
-        for var Test in TestsFound do
+        var Parts := Test.Split(['|']);
+        if (Length(Parts) = 3) and SameText(Parts[1], ClassName_) then
         begin
-          var Parts := Test.Split(['|']);
-          if (Length(Parts) = 3) and SameText(Parts[1], ClassName_) then
-          begin
-            if SameText(Parts[2], Method) then
-              Exit(Parts[1] + '.' + Parts[2]);
-            Result := Parts[1];
-          end;
+          if SameText(Parts[2], Method) then
+            Exit(Parts[1] + '.' + Parts[2]);
+          Result := Parts[1];
         end;
-        Exit;
       end;
-  finally
-    Heading.Free;
+      Exit;
+    end;
   end;
 end;
 

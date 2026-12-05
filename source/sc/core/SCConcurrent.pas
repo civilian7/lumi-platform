@@ -12,7 +12,7 @@ uses
   System.SysUtils,
   System.SyncObjs,
   System.Generics.Collections,
-  {$IFDEF FPC}SCSyncObjs, { TConditionVariableCS }{$ENDIF}
+  SCSyncObjs, { TConditionVariableCS }
   Winapi.Windows;
 {$ENDREGION}
 

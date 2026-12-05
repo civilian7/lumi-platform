@@ -71,7 +71,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.RegExpr, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices,
+  System.IOUtils, System.Math, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices,
   UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCLang, SCTheme, SCTreeView, SCMemo,
   SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, TextEditor.SCFindDialog, SCBase, SCDock.Types,
   SCInspector.Rtti, TextEditor.KeyCommands, SCDirect2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,

@@ -275,9 +275,6 @@ type
     /// <summary>
     ///   TPair&lt;T,U&gt; 배열을 두 배열로 분리.
     /// </summary>
-    {$IFNDEF FPC}
-    class procedure Unzip<U>(const A: array of TPair<T, U>; out ALefts: TArray<T>; out ARights: TArray<U>); static;
-    {$ENDIF}
 
     /// <summary>
     ///   키 함수로 그룹화. 결과 Dictionary 는 호출측 소유(Free 필요).
@@ -1091,20 +1088,6 @@ begin
     Result[I] := AFunc(A[I], B[I]);
 end;
 
-{$IFNDEF FPC} { MoonCompiler: header of a generic method mixing the class's T and its own U in one specialization (TPair<T, U>) does not match its declaration — docs\compiler-backlog.md; nothing in SC calls Unzip }
-class procedure TSCArray<T>.Unzip<U>(const A: array of TPair<T, U>; out ALefts: TArray<T>; out ARights: TArray<U>);
-begin
-  var LN := Length(A);
-  SetLength(ALefts, LN);
-  SetLength(ARights, LN);
-
-  for var I := 0 to LN - 1 do
-  begin
-    ALefts[I] := A[I].Key;
-    ARights[I] := A[I].Value;
-  end;
-end;
-{$ENDIF}
 
 class function TSCArray<T>.GroupBy<K>(const AArray: array of T; const AKey: TFunc<T, K>): TDictionary<K, TArray<T>>;
 var

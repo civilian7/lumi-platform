@@ -13,7 +13,7 @@
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.IOUtils, System.UITypes, System.RegExpr, Winapi.Windows,
+  System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows,
   Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
   UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, UI.IdeServices, UI.Clipboard,
   SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, SCInspector.Editors, SCInspector.Rtti, SCLang, SCBar, SCActionList, SCTerminal,

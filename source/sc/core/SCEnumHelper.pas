@@ -185,12 +185,8 @@ begin
 
   // RTTI 없는 열거형의 집합은 집합 자체의 정보는 있지만 원소의 정보가 없다.
   { Delphi's CompType is a PPTypeInfo, FPC's a PTypeInfo }
-  {$IFDEF FPC}
   var LCompTypeValue: PTypeInfo := GetTypeData(TypeInfo(TSet))^.CompType;
   var LCompType: PPTypeInfo := @LCompTypeValue;
-  {$ELSE}
-  var LCompType := GetTypeData(TypeInfo(TSet))^.CompType;
-  {$ENDIF}
 
   if not Assigned(LCompType) or not Assigned(LCompType^) then
   begin
@@ -500,7 +496,7 @@ end;
 //   원소를 하나씩 먼저 확인한다.
 class function TSCEnumHelper.TrySetElementsValid<TSet>(const ASetString: string): Boolean;
 begin
-  var LCompType := GetTypeData(TypeInfo(TSet))^.CompType{$IFNDEF FPC}^{$ENDIF};
+  var LCompType := GetTypeData(TypeInfo(TSet))^.CompType;
   var LCompTypeData := GetTypeData(LCompType);
 
   for var LElement in ASetString.Trim.Trim(['[', ']']).Split([',']) do

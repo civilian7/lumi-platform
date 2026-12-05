@@ -6,8 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Process, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
-  Net.Json, SCJson, SCTreeView, SCListBox, SCPanel, SCTabSet, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
+  Net.Json, SCJson, SCProcess, SCTreeView, SCListBox, SCPanel, SCTabSet, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll,
   TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -27,7 +27,7 @@ type
     CpuList: TListBox;
     { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
       ("file|line", the file in lower case), where it stopped }
-    Debugger: TProcess;
+    Debugger: TSCProcess;
     { the layout before the debug desktop was put on ('' when it was not) }
     DesktopBeforeDebug: string;
     DebugEvents: TThreadList;
@@ -161,7 +161,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, System.RegExpr, Win32.System.Threading, UI.Events, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
+  System.UITypes, Win32.System.Threading, UI.Events, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
   SCInputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -226,8 +226,7 @@ const
 begin
   if not DebugRunning then
     Exit;
-  var Line := UTF8Encode(AJson + #10);
-  Debugger.Input.Write(Line[1], Length(Line));
+  Debugger.Write(AJson + #10);
 
   { the program goes on: continue, a step, out, run to }
   for var How in Going do
@@ -328,17 +327,16 @@ begin
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   FreeAndNil(Debugger);
-  Debugger := TProcess.Create(nil);
-  Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
+  var Options := TSCProcOptions.Create;
+  Options.TimeoutMs := 0;
+  Options.Encoding := peUtf8;
+  Debugger := TSCProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
   ThreadList.Items.Clear;
   ThreadNames.Clear;
   ModuleList.Items.Clear;
-  for var Argument in AArguments do
-    Debugger.Parameters.Add(Argument);
-  Debugger.Options := [poUsePipes, poNoConsole];
   Shell.StartLeakReport(AProgram);
   try
-    Debugger.Execute;
+    Debugger.Start;
   finally
     Shell.Runner.StopLeakReport;
   end;
@@ -348,30 +346,18 @@ begin
   TThread.CreateAnonymousThread(
     procedure
     begin
-      var Pending: RawByteString := '';
-      var Chunk: array[0..4095] of Byte;
-      while True do
+      var Line := '';
+      while Source.ReadLine(Line, INFINITE) do
       begin
-        var Count := Source.Output.Read(Chunk, SizeOf(Chunk));
-        if Count <= 0 then
-          Break;
-        var Part: RawByteString;
-        SetString(Part, PAnsiChar(@Chunk[0]), Count);
-        Pending := Pending + Part;
-        while Pos(#10, Pending) > 0 do
-        begin
-          var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
-          Delete(Pending, 1, Pos(#10, Pending));
-          { a heap string of its own (NewStr gives nil for an empty one) }
-          var Item: PString;
-          New(Item);
-          Item^ := Line;
-          var List := Events.LockList;
-          try
-            List.Add(Item);
-          finally
-            Events.UnlockList;
-          end;
+        { a heap string of its own (NewStr gives nil for an empty one) }
+        var Item: PString;
+        New(Item);
+        Item^ := Line;
+        var List := Events.LockList;
+        try
+          List.Add(Item);
+        finally
+          Events.UnlockList;
         end;
       end;
     end).Start;

@@ -407,9 +407,9 @@ function SetBitPos(ASetItem: TSCInspectorItem; AOrdinal, ASize: Integer; out ABy
 begin
   var LBase := 0;
   var LTypeData := GetTypeData(ASetItem.PropTypeInfo);
-  if Assigned(LTypeData) and Assigned(LTypeData.CompType) and Assigned(LTypeData.CompType{$IFNDEF FPC}^{$ENDIF}) then
+  if Assigned(LTypeData) and Assigned(LTypeData.CompType) and Assigned(LTypeData.CompType) then
   begin
-    LBase := GetTypeData(LTypeData.CompType{$IFNDEF FPC}^{$ENDIF}).MinValue div 8;
+    LBase := GetTypeData(LTypeData.CompType).MinValue div 8;
   end;
 
   AByte := AOrdinal div 8 - LBase;
@@ -425,7 +425,7 @@ begin
     Exit;
   end;
 
-  var LEnumType := LTypeData.CompType{$IFNDEF FPC}^{$ENDIF};
+  var LEnumType := LTypeData.CompType;
   if not Assigned(LEnumType) then
   begin
     Exit;

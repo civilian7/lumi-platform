@@ -195,7 +195,7 @@ implementation
 uses
   System.TypInfo,
   Vcl.Forms,
-  {$IFNDEF FPC}Vcl.ComCtrls,{$ENDIF}  { nothing of it is used }
+    { nothing of it is used }
   SCHangul,
   SCLang,
   SCLabels,
@@ -232,17 +232,7 @@ begin
       begin
         LHost.RevealChild(LChild);
       end
-      {$IFNDEF FPC}  { VCL page controls and scroll boxes: none on the platform }
-      else
-      if (LChild is TTabSheet) and Assigned(TTabSheet(LChild).PageControl) then
-      begin
-        TTabSheet(LChild).PageControl.ActivePage := TTabSheet(LChild);
-      end
-      else
-      if (LParent is TScrollingWinControl) and (LChild is TWinControl) then
-      begin
-        TScrollingWinControl(LParent).ScrollInView(LChild);
-      end{$ENDIF};
+      ;
     end;
   finally
     LChain.Free;
@@ -264,7 +254,7 @@ begin
     end;
 
     { 페이지(탭) 판정도 클래스가 아니라 「부모가 드러낼 수 있는 컨테이너인가」로 한다. }
-    var LIsSheet := {$IFNDEF FPC}(LCur is TTabSheet) or{$ENDIF}
+    var LIsSheet := 
       (Assigned(LCur.Parent) and Supports(LCur.Parent, ISCRevealHost));
     if not LCur.Visible and not LIsSheet then
     begin

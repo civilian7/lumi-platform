@@ -96,7 +96,6 @@ type
     class procedure UninstallFallbackAt(ASlot: Pointer); static;
   end;
 
-{$IFDEF FPC}
 var
   { MoonCompiler: SysInit is linked into every module but not visible to its
     units as Delphi makes it, so these stand in for SysInit's delay-load
@@ -107,7 +106,6 @@ var
     InstallFallback puts the FB_DLL folder on the DLL search path instead. }
   GModuleHookSlot: Pointer = nil;
   pfnDliFailureHook: Pointer = @GModuleHookSlot;
-{$ENDIF}
 
 implementation
 
@@ -121,7 +119,6 @@ uses
   Winapi.Windows;
 {$ENDREGION}
 
-{$IFDEF FPC}
 { SysInit's delay-load types, which Delphi makes visible implicitly }
 type
   dliNotification = (dliStartProcessing, dliNotePreLoadLibrary, dliNotePreGetProcAddress, dliFailLoadLibrary,
@@ -141,7 +138,6 @@ type
   end;
   PDelayLoadInfo = ^TDelayLoadInfo;
   TDelayedLoadHook = function(dliNotify: dliNotification; pdli: PDelayLoadInfo): Pointer; stdcall;
-{$ENDIF}
 
 const
   // 32비트 산출물이 담기는 하위 폴더 이름 (전역 규약: 동일 파일명 + 폴더로 구분)
@@ -325,13 +321,11 @@ begin
   GPrevHook := PPointer(pfnDliFailureHook)^;
   PPointer(pfnDliFailureHook)^ := @DelayLoadFallbackHook;
   GInstalled := True;
-  {$IFDEF FPC}
   { the hook is not called here (see pfnDliFailureHook): the DLL folder the
     hook would look in goes on the search path instead }
   var LEnvDir := GetEnvironmentVariable(DLL_DIR_ENV);
   if (LEnvDir <> '') and System.SysUtils.DirectoryExists(LEnvDir) then
     SetDllDirectory(PChar(LEnvDir));
-  {$ENDIF}
 end;
 
 class function TSCDllLoader.Load(const ADllName: string): HMODULE;

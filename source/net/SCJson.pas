@@ -22,70 +22,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 *****************************************************************************)
 
-{$IFDEF FPC}
   {$mode DelphiUnicode}
-{$ELSE}
-  {$A8,B-,C+,E-,F-,G+,H+,I+,J-,K-,M-,N-,O+,P+,Q-,R-,S-,T-,U-,V+,W-,X+,Z1}
-  {$WARN WIDECHAR_REDUCED OFF} // All sets only use ASCII chars (<=#127) and the compiler generates the >=#128 check itself
-  {$STRINGCHECKS OFF} // It only slows down Delphi strings, doesn't help C++Builder migration and is finally gone in XE+
-  {$WARN SYMBOL_DEPRECATED OFF} // for StrLen/StrLComp
-  {$POINTERMATH ON}
-{$ENDIF FPC}
 
 unit SCJson;
 
 {--------------------------------------------------------------------------------------------------}
 { Detect Compiler/RTL features                                                                     }
 {--------------------------------------------------------------------------------------------------}
-{$IFDEF FPC}
   {$DEFINE SUPPORTS_UTF8STRING}
-{$ELSE}
-  {$IFDEF VER200}
-    // Delphi 2009's ErrorInsight parser uses the CompilerVersion's memory address instead of 20.0, failing all the
-    // IF CompilerVersion compiler directives
-    {$DEFINE CPUX86}
-  {$ELSE}
-    {$IF CompilerVersion >= 24.0} // XE3 or newer
-      {$LEGACYIFEND ON}
-      {$IF CompilerVersion >= 35.0} // 11.0 or newer
-        {$DEFINE STREAM_USES_NATIVEINT}
-      {$IFEND}
-    {$IFEND}
-    {$IF CompilerVersion >= 23.0}
-      {$DEFINE HAS_UNIT_SCOPE}
-      {$DEFINE HAS_RETURN_ADDRESS}
-    {$IFEND}
-    {$IF CompilerVersion <= 22.0} // XE or older
-      {$DEFINE CPUX86}
-    {$IFEND}
-  {$ENDIF VER200}
-
-  {$IFDEF NEXTGEN}
-    {$IF CompilerVersion >= 31.0} // 10.1 Berlin or newer
-      {$DEFINE SUPPORTS_UTF8STRING} // Delphi 10.1 Berlin supports UTF8String for mobile compilers
-    {$IFEND}
-  {$ELSE}
-    {$DEFINE SUPPORTS_UTF8STRING}
-  {$ENDIF}
-
-  {$IFDEF AUTOREFCOUNT}
-    // Delphi's ARC is slow (RSP-9712). This switch enables a faster ARC handling and even skips memory
-    // barrier were possible.
-    {$DEFINE USE_FAST_AUTOREFCOUNT}
-  {$ENDIF AUTOREFCOUNT}
-
-  {$IFDEF CPUX64}
-    {$IFNDEF LINUX64} // Linux 64 compiler doesn't support ASM for x64 code => LLVM
-      {$DEFINE ASMSUPPORT}
-    {$ENDIF ~LINUX64}
-  {$ENDIF CPUX64}
-  {$IFDEF CPUX86}
-    {$DEFINE ASMSUPPORT}
-  {$ENDIF CPUX86}
-  {$IFDEF EXTERNALLINKER} // implies LLVM
-    {$UNDEF ASMSUPPORT}
-  {$ENDIF EXTERNALLINKER}
-{$ENDIF FPC}
 
 {--------------------------------------------------------------------------------------------------}
 { Optional features                                                                                }
@@ -158,10 +102,8 @@ unit SCJson;
 
 {$ENDIF MSWINDOWS}
 
-{$IFDEF FPC}
   // Not supported features in FPC
   {$UNDEF USE_NAME_STRING_LITERAL}
-{$ENDIF FPC}
 
 interface
 
@@ -529,10 +471,6 @@ type
     //class operator Implicit(const Value: TJsonDataValueHelper): UInt64; overload;  conflicts with Int64 operator
     class operator Implicit(const Value: Double): TJsonDataValueHelper; overload;
     class operator Implicit(const Value: TJsonDataValueHelper): Double; overload;
-    {$IFNDEF FPC}
-    class operator Implicit(const Value: Extended): TJsonDataValueHelper; overload;
-    class operator Implicit(const Value: TJsonDataValueHelper): Extended; overload;
-    {$ENDIF ~FPC}
     class operator Implicit(const Value: TDateTime): TJsonDataValueHelper; overload;
     class operator Implicit(const Value: TJsonDataValueHelper): TDateTime; overload;
     class operator Implicit(const Value: Boolean): TJsonDataValueHelper; overload;
@@ -688,7 +626,7 @@ type
     procedure ToUtf8JSON(var Bytes: TBytes; Compact: Boolean = True); overload; inline;
     procedure ToUtf8JSON(var Bytes: TBytes; const Config: TJsonSerializationConfig; Compact: Boolean = True); overload;
     // ToString() returns a compact JSON string
-    function ToString: {$IFDEF FPC}RTLString{$ELSE}string{$ENDIF}; override;
+    function ToString: RTLString; override;
 
     function Clone: TJsonBaseObject;
     function GetDataType: TJsonRootDataType; virtual; abstract;
@@ -1423,7 +1361,7 @@ uses
     {$ELSE}
   DateUtils,
     {$ENDIF MSWINDOWS}
-  Variants, {$IFNDEF FPC}RTLConsts,{$ENDIF} TypInfo, Math, SysConst;
+  Variants, TypInfo, Math, SysConst;
   {$ENDIF HAS_UNIT_SCOPE}
 
 {$IF SizeOf(LongWord) <> 4}
@@ -1517,7 +1455,6 @@ type
   end;
   {$ENDIF CPUX86}
 
-  {$IFDEF FPC}
   PStrRec = ^TStrRec;
   { the RTL's string header (TUnicodeRec, rtl/inc/ustrings.inc): FPC 3.2 pads
     to a SizeInt reference count; later FPC packs a Longint count into the
@@ -1540,18 +1477,6 @@ type
     {$endif}
     Length: SizeInt;
   end;
-  {$ELSE}
-  PStrRec = ^TStrRec;
-  TStrRec = packed record
-    {$IF defined(CPUX64) or defined(CPU64BITS)} // XE2-XE7 (CPUX64), XE8+ (CPU64BITS)
-    _Padding: Integer;
-    {$IFEND}
-    CodePage: Word;
-    ElemSize: Word;
-    RefCnt: Integer;
-    Length: Integer;
-  end;
-  {$ENDIF FPC}
 
   // TEncodingStrictAccess gives us access to the strict protected functions which are much easier
   // to use with TJsonStringBuilder than converting FData to a dynamic TCharArray.
@@ -1791,7 +1716,7 @@ type
   private
     FDataString: UTF8String;
   protected
-    function Realloc(var NewCapacity: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF}): Pointer; override;
+    function Realloc(var NewCapacity: TMemoryStreamCapacity): Pointer; override;
   public
     constructor Create;
     property DataString: UTF8String read FDataString;
@@ -1802,7 +1727,7 @@ type
   private
     FBytes: TBytes;
   protected
-    function Realloc(var NewCapacity: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF}): Pointer; override;
+    function Realloc(var NewCapacity: TMemoryStreamCapacity): Pointer; override;
   public
     constructor Create;
     property Bytes: TBytes read FBytes;
@@ -1879,22 +1804,11 @@ end;
 
 type
   PDynArrayRec = ^TDynArrayRec;
-  {$IFDEF FPC}
   TDynArrayRec = record
     RefCnt: PtrInt;
     High: TDynarrayIndex;
     Data: record end;
   end;
-  {$ELSE}
-  TDynArrayRec = packed record
-    {$IF defined(CPUX64) or defined(CPU64BITS)} // XE2-XE7 (CPUX64), XE8+ (CPU64BITS)
-    _Padding: Integer;
-    {$IFEND}
-    RefCnt: Integer;
-    Length: NativeInt;
-    Data: record end;
-  end;
-  {$ENDIF FPC}
 
 procedure ByteArraySetLengthUninit(var A: TBytes; Count: Integer);
 var
@@ -1906,11 +1820,7 @@ begin
     begin
       GetMem(Pointer(P), SizeOf(TDynArrayRec) + Count * SizeOf(Byte));
       P.RefCnt := 1;
-      {$IFDEF FPC}
       P.High := Count - 1;
-      {$ELSE}
-      P.Length := Count;
-      {$ENDIF FPC}
       Pointer(A) := @P.Data;
     end;
   end
@@ -1930,25 +1840,15 @@ begin
     if P.RefCnt = 1 then
     begin
       ReallocMem(Pointer(P), SizeOf(TDynArrayRec) + Count * SizeOf(Byte));
-      {$IFDEF FPC}
       P.High := Count - 1;
-      {$ELSE}
-      P.Length := Count;
-      {$ENDIF FPC}
       Pointer(A) := @P.Data;
     end
     else
     begin
       GetMem(Pointer(P), SizeOf(TDynArrayRec) + Count * SizeOf(Integer));
-      {$IFDEF FPC}
       Move(A[0], P.Data, (PDynArrayRec(PByte(A) - SizeOf(TDynArrayRec)).High + 1) * SizeOf(Byte));
       P.RefCnt := 1;
       P.High := Count - 1;
-      {$ELSE}
-      Move(A[0], P.Data, PDynArrayRec(PByte(A) - SizeOf(TDynArrayRec)).Length * SizeOf(Byte));
-      P.RefCnt := 1;
-      P.Length := Count;
-      {$ENDIF FPC}
       Pointer(A) := @P.Data;
     end;
   end;
@@ -4433,9 +4333,7 @@ var
   LInt: Int64;
   LNegative: Boolean;
   LDigitBuf: array[0..31] of Char;
-  {$IFDEF FPC}
   AnsiBuf: array[0..63 + 2] of AnsiChar;
-  {$ENDIF FPC}
 
   function ReadsBack(ALen: Integer): Boolean;
   var
@@ -4520,13 +4418,9 @@ begin
   end;
 
   // 15자리 — 흔한 값(0.1, 19.9, 금액)은 여기서 끝난다.
-  {$IFDEF FPC}
   Result := FloatToText(AnsiBuf, Value, ffGeneral, 15, 0, JSONStorageFormatSettings);
   for I := 0 to Result - 1 do
     Buffer[I] := WideChar(Ord(AnsiBuf[I])); // we only have digits and -, +, ., E as characters
-  {$ELSE}
-  Result := FloatToText(Buffer, Value, fvExtended, ffGeneral, 15, 0, JSONStorageFormatSettings);
-  {$ENDIF FPC}
 
   // 주의: 15자리로는 다시 읽었을 때 값이 달라지는 Double 이 열에 하나꼴이다. 그럴 때는 16·17자리를
   //   <b>정확히 반올림한</b> 글자로 다시 쓴다. RTL 의 FloatToText 는 16자리부터 마지막 자리가 틀릴 수 있어
@@ -4539,11 +4433,7 @@ begin
       if I = 0 then
       begin
         // UCRT 가 없다 — RTL 의 17자리로 물러난다(대부분은 돌아온다).
-        {$IFDEF FPC}
         Result := FloatToText(Buffer, Value, ffGeneral, 17, 0, JSONStorageFormatSettings);
-        {$ELSE}
-        Result := FloatToText(Buffer, Value, fvExtended, ffGeneral, 17, 0, JSONStorageFormatSettings);
-        {$ENDIF FPC}
         Break;
       end;
 
@@ -5357,7 +5247,7 @@ begin
     ByteArraySetLengthUninit(Bytes, Size);
 end;
 
-function TJsonBaseObject.ToString: {$IFDEF FPC}RTLString{$ELSE}string{$ENDIF};
+function TJsonBaseObject.ToString: RTLString;
 begin
   Result := ToJSON;
 end;
@@ -6579,7 +6469,7 @@ end;
 
 function TJsonObject.CompareSortedName(SortIndex1, SortIndex2: Integer): Integer;
 var
-  P1, P2: {$IFDEF FPC}PUnicodeString{$ELSE}PString{$ENDIF};
+  P1, P2: PUnicodeString;
 begin
   P1 := @FNames[FSortedNames[SortIndex1]];
   P2 := @FNames[FSortedNames[SortIndex2]];
@@ -6710,7 +6600,7 @@ end;
 
 function TJsonObject.AddItem(const Name: string): PJsonDataValue;
 var
-  P: {$IFDEF FPC}PUnicodeString{$ELSE}PString{$ENDIF};
+  P: PUnicodeString;
 begin
   if FCount = FCapacity then
     Grow;
@@ -6732,7 +6622,7 @@ end;
 
 function TJsonObject.InternAddItem(var Name: string): PJsonDataValue;
 var
-  P: {$IFDEF FPC}PUnicodeString{$ELSE}PString{$ENDIF};
+  P: PUnicodeString;
 begin
   if FCount = FCapacity then
     Grow;
@@ -7296,7 +7186,7 @@ begin
 
           if Item <> nil then
           begin
-            case PropList[Index].PropType{$IFNDEF FPC}^{$ENDIF}.Kind of
+            case PropList[Index].PropType.Kind of
               tkInteger, tkChar, tkWChar:
                 SetOrdProp(AObject, PropList[Index], Item.IntValue);
 
@@ -7305,7 +7195,7 @@ begin
 
               tkFloat:
                 begin
-                  PropType := PropList[Index].PropType{$IFNDEF FPC}^{$ENDIF};
+                  PropType := PropList[Index].PropType;
                   if (PropType = TypeInfo(TDateTime)) or (PropType = TypeInfo(TDate)) or (PropType = TypeInfo(TTime)) then
                     SetFloatProp(AObject, PropList[Index], Item.DateTimeValue)
                   else
@@ -7316,11 +7206,7 @@ begin
                 SetInt64Prop(AObject, PropList[Index], Item.LongValue);
 
               tkString, tkLString, tkWString, tkUString:
-                {$IFDEF FPC}
                 SetUnicodeStrProp(AObject, PropList[Index], Item.Value);
-                {$ELSE}
-                SetStrProp(AObject, PropList[Index], Item.Value);
-                {$ENDIF FPC}
 
               tkSet:
                 SetSetProp(AObject, PropList[Index], Item.Value);
@@ -7402,13 +7288,13 @@ begin
               AnsiLowerCamelCaseString(PropName);
           end;
 
-          case PropList[Index].PropType{$IFNDEF FPC}^{$ENDIF}.Kind of
+          case PropList[Index].PropType.Kind of
             tkInteger, tkChar, tkWChar:
               InternAdd(PropName, GetOrdProp(AObject, PropList[Index]));
 
             tkEnumeration:
               begin
-                PropType := PropList[Index].PropType{$IFNDEF FPC}^{$ENDIF};
+                PropType := PropList[Index].PropType;
                 if (PropType = TypeInfo(Boolean)) or (PropType = TypeInfo(ByteBool)) or
                    (PropType = TypeInfo(WordBool)) or (PropType = TypeInfo(LongBool)) then
                   InternAdd(PropName, GetOrdProp(AObject, PropList[Index]) <> 0)
@@ -7418,7 +7304,7 @@ begin
 
             tkFloat:
               begin
-                PropType := PropList[Index].PropType{$IFNDEF FPC}^{$ENDIF};
+                PropType := PropList[Index].PropType;
                 D := GetFloatProp(AObject, PropList[Index]);
                 if (PropType = TypeInfo(TDateTime)) or (PropType = TypeInfo(TDate)) or (PropType = TypeInfo(TTime)) then
                   InternAdd(PropName, TDateTime(D))
@@ -7432,11 +7318,7 @@ begin
             {$IFDEF USE_UTF8STRING_VALUES}
             tkLString:
               begin
-                {$IFDEF FPC}
                 A := GetStrProp(AObject, PropList[Index]);
-                {$ELSE}
-                A := GetAnsiStrProp(AObject, PropList[Index]);
-                {$ENDIF FPC}
                 if StringCodePage(A) = CP_UTF8 then
                   InternAdd(PropName, UTF8String(A))
                 else
@@ -7446,14 +7328,10 @@ begin
             tkLString,
             {$ENDIF USE_UTF8STRING_VALUES}
             tkString, tkWString, tkUString:
-              {$IFDEF FPC}
               InternAdd(PropName, GetUnicodeStrProp(AObject, PropList[Index]));
-              {$ELSE}
-              InternAdd(PropName, GetStrProp(AObject, PropList[Index]));
-              {$ENDIF FPC}
 
             tkSet:
-              InternAdd(PropName, GetSetProp(AObject, PropList[Index]{$IFDEF FPC}, False{$ENDIF}));
+              InternAdd(PropName, GetSetProp(AObject, PropList[Index], False));
 
             tkVariant:
               begin
@@ -7469,15 +7347,8 @@ begin
                       InternAdd(PropName, Integer(V));
                     varLongWord:
                       InternAdd(PropName, Int64(LongWord(V)));
-                    {$IFDEF FPC}
                     varInt64:
                       InternAdd(PropName, Int64(V));
-                    {$ELSE}
-                      {$IF CompilerVersion >= 23.0} // XE2+
-                    varInt64:
-                      InternAdd(PropName, Int64(V));
-                      {$IFEND}
-                    {$ENDIF FPC}
                     varBoolean:
                       InternAdd(PropName, Boolean(V));
                   else
@@ -8282,13 +8153,6 @@ var
 begin
   P := FText;
   EndP := FTextEnd;
-  {$IFNDEF FPC}
-    {$IF CompilerVersion <= 30.0} // Delphi 10 Seattle or older
-      {$IFNDEF CPUX64}
-  Ch := 0; // silence compiler warning
-      {$ENDIF ~CPUX64}
-    {$IFEND}
-  {$ENDIF ~FPC}
   while True do
   begin
     while True do
@@ -10175,57 +10039,6 @@ begin
     end;
 end;
 
-{$IFNDEF FPC}
-class operator TJsonDataValueHelper.Implicit(const Value: Extended): TJsonDataValueHelper;  // same as double
-begin
-  Result.InternClear(iscNone);
-  Result.FData.FTyp := jdtFloat;
-  Result.FData.FFloatValue := Value;
-end;
-
-class operator TJsonDataValueHelper.Implicit(const Value: TJsonDataValueHelper): Extended;  // same as double
-begin
-  if Value.FData.FIntern <> nil then
-    Result := Value.FData.FIntern.FloatValue
-  else
-    case Value.FData.FTyp of
-      jdtString:
-        Result := ConvertStrToFloat(Value.FData.FValue);
-      {$IFDEF USE_UTF8STRING_VALUES}
-      jdtUTF8String:
-        begin
-          Value.ConvertUTF8ToStringType;
-          Result := ConvertStrToFloat(Value.FData.FValue);
-        end;
-      {$ENDIF USE_UTF8STRING_VALUES}
-      {$IFDEF KEEP_BIGDECIMAL_PRECISION}
-      jdtBigDecimal:
-        Result := BigDecimalToFloat(Value.FData.FValue);
-      {$ENDIF KEEP_BIGDECIMAL_PRECISION}
-      jdtInt:
-        Result := Value.FData.FIntValue;
-      jdtLong:
-        Result := Value.FData.FLongValue;
-      jdtULong:
-        {$IFDEF CPUX86} // faster and works around an x86 on ARM Prism Emulation bug
-        if TInt64HiLo(Value.FData.FULongValue).Hi and $80000000 = 0 then
-          Result := Value.FData.FLongValue
-        else
-          Result := Value.FData.FLongValue + Single2ToThePowerOf64;
-        {$ELSE}
-        Result := Value.FData.FULongValue;
-        {$ENDIF CPUX86}
-      jdtFloat:
-        Result := Value.FData.FFloatValue;
-      jdtDateTime, jdtUtcDateTime:
-        Result := Value.FData.FDateTimeValue;
-      jdtBool:
-        Result := Ord(Value.FData.FBoolValue);
-    else
-      Result := 0;
-    end;
-end;
-{$ENDIF ~FPC}
 
 class operator TJsonDataValueHelper.Implicit(const Value: TDateTime): TJsonDataValueHelper;
 begin
@@ -11103,10 +10916,6 @@ begin
     // Build the buffer with the StrRec header so it can be easily mapped to a "native string" in
     // DoneToString.
     GetMem(Pointer(StrP), SizeOf(TStrRec) + (C + 1) * SizeOf(Char)); // allocate +1 char for the #0 that DoneToString() adds
-    {$IFNDEF FPC}
-    StrP.CodePage := Word(DefaultUnicodeCodePage);
-    StrP.ElemSize := SizeOf(Char);
-    {$ENDIF ~FPC}
     StrP.RefCnt := 1;
     StrP.Length := 0; // DoneToString set the correct value
   end;
@@ -11279,10 +11088,10 @@ begin
 end;
 
 function TJsonUTF8StringStream.Realloc(
-  var NewCapacity: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF}
+  var NewCapacity: TMemoryStreamCapacity
   ): Pointer;
 var
-  L: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF};
+  L: TMemoryStreamCapacity;
 begin
   if NewCapacity <> Capacity then
   begin
@@ -11319,10 +11128,10 @@ begin
 end;
 
 function TJsonBytesStream.Realloc(
-  var NewCapacity: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF}
+  var NewCapacity: TMemoryStreamCapacity
   ): Pointer;
 var
-  L: {$IFDEF FPC}TMemoryStreamCapacity{$ELSE}{$IFDEF STREAM_USES_NATIVEINT}NativeInt{$ELSE}Longint{$ENDIF}{$ENDIF};
+  L: TMemoryStreamCapacity;
 begin
   if NewCapacity <> Capacity then
   begin

@@ -1949,7 +1949,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.UITypes,
-  {$IFNDEF FPC}Vcl.Forms,{$ENDIF}   // Screen.PixelsPerInch — 측정용 캔버스의 기본 배율 (FPC: SC 는 DIP 라 96)
+     // Screen.PixelsPerInch — 측정용 캔버스의 기본 배율 (FPC: SC 는 DIP 라 96)
   System.Generics.Defaults,   // TEqualityComparer — 레이아웃 캐시 키 비교자
   System.Hash,                // THashBobJenkins — 레이아웃 캐시 키 해시
   System.SyncObjs,            // TInterlocked — 팩터리 늦은 생성
@@ -2054,7 +2054,7 @@ begin
     BeginD2DPaint 가 자기 CurrentPPI 로 덮어쓰지만, 글자 폭을 <b>재기만</b> 하는 임시
     캔버스(레이아웃 계산용)는 그 경로를 타지 않는다 — 96 으로 두면 재는 쪽과 그리는
     쪽의 배율이 갈려, 고배율에서 상자가 글자보다 작게 잡히고 글자가 잘린다. }
-  FPPI := {$IFDEF FPC}USER_DEFAULT_SCREEN_DPI{$ELSE}Screen.PixelsPerInch{$ENDIF};
+  FPPI := USER_DEFAULT_SCREEN_DPI;
   FZoom := 1;
 
   FTargetStack := TStack<TD2DTargetState>.Create;
@@ -2634,8 +2634,8 @@ begin
   { 주의: D2D1_BITMAP_PROPERTIES1(확장판)의 픽셀 포맷 필드명은 D2D1_BITMAP_PROPERTIES(구형)와
     달리 _pixelFormat 이다 — SCD2DMissing.pas 선언 그대로. }
   FillChar(LProps, SizeOf(LProps), 0);
-  LProps.{$IFDEF FPC}pixelFormat{$ELSE}_pixelFormat{$ENDIF}.format := DXGI_FORMAT_B8G8R8A8_UNORM;
-  LProps.{$IFDEF FPC}pixelFormat{$ELSE}_pixelFormat{$ENDIF}.alphaMode := D2D1_ALPHA_MODE_PREMULTIPLIED;
+  LProps.pixelFormat.format := DXGI_FORMAT_B8G8R8A8_UNORM;
+  LProps.pixelFormat.alphaMode := D2D1_ALPHA_MODE_PREMULTIPLIED;
   LProps.dpiX := 96;
   LProps.dpiY := 96;
   LProps.bitmapOptions := D2D1_BITMAP_OPTIONS_CPU_READ or D2D1_BITMAP_OPTIONS_CANNOT_DRAW;
@@ -3038,7 +3038,6 @@ end;
 
 function TD2DCanvas.BeginDraw(ADC: HDC; const ARect: TRect): Boolean;
 begin
-  {$IFDEF FPC}
   { 창 없는 플랫폼: 컨트롤의 Canvas.Handle 은 그리는 동안 폼 프레임을 뜻한다 — DC 대신 그 프레임에 얹힌다
     (TSCCustomControl.BeginD2DPaint 와 같은 길). Paint 에서 BeginDraw(Canvas.Handle, ...) 로 그리는 컨트롤용. }
   var LFrame: IUnknown;
@@ -3050,7 +3049,6 @@ begin
     AttachSharedFrame(LTarget, LBase);
     Exit(BeginDraw);
   end;
-  {$ENDIF}
   Result := BindDC(ADC, ARect) and BeginDraw;
 end;
 
@@ -7946,8 +7944,8 @@ begin
 
   var LProps: D2D1_BITMAP_PROPERTIES1;
   FillChar(LProps, SizeOf(LProps), 0);
-  LProps.{$IFDEF FPC}pixelFormat{$ELSE}_pixelFormat{$ENDIF}.format := DXGI_FORMAT_B8G8R8A8_UNORM;
-  LProps.{$IFDEF FPC}pixelFormat{$ELSE}_pixelFormat{$ENDIF}.alphaMode := D2D1_ALPHA_MODE_PREMULTIPLIED;
+  LProps.pixelFormat.format := DXGI_FORMAT_B8G8R8A8_UNORM;
+  LProps.pixelFormat.alphaMode := D2D1_ALPHA_MODE_PREMULTIPLIED;
   LProps.dpiX := 96;
   LProps.dpiY := 96;
   LProps.bitmapOptions := D2D1_BITMAP_OPTIONS_TARGET;
@@ -9038,7 +9036,7 @@ begin
   //   안 주면 직전 호출자에 따라 폭이 달라졌다.
   // 주의: <b>글꼴 자신의 배율</b>을 쓴다. 컨트롤의 Font 는 VCL 이 배율 변경마다 PixelsPerInch 를 컨트롤과
   //   같이 옮기므로 이것이 곧 그 컨트롤의 배율이고, 새로 만든 TFont 는 주 모니터 배율로 시작한다.
-  var LPPI := {$IFDEF FPC}USER_DEFAULT_SCREEN_DPI{$ELSE}Screen.PixelsPerInch{$ENDIF};
+  var LPPI := USER_DEFAULT_SCREEN_DPI;
   if Assigned(AFont) and (AFont.PixelsPerInch > 0) then
   begin
     LPPI := AFont.PixelsPerInch;

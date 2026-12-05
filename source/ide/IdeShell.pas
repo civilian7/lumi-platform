@@ -942,6 +942,8 @@ function StyleToLines(const AStyle: string): string;
 function VisualizedStrings(const AMembersJson: string): TArray<string>;
 function VisualizedValue(const AType, AValue: string): string;
 function EventParamText(AInstance: TObject; const AEventName: string): string;
+{ a component's open design window (the menu designer, the action list editor), nil none }
+function DesignWindowOf(AComponent: TComponent): TComponent;
 function PackageSourceFile(const AModule, AFile: string): string;
 function ParameterHintOf(const ALine: string; ARoutines: TStrings): string;
 function ParameterNamesOf(const ADetail: string): TArray<string>;
@@ -1143,6 +1145,15 @@ end;
 procedure TIdeShell.Build;
 begin
   DesignShell := Self;
+  { every collection editor's inspector (the menu designer's, the action list editor's, a collection property's):
+    an item's events as the IDE's inspector has them - a double click writes the handler, the drop-down lists the
+    form's methods }
+  TSCInspectorCollectionDialog.OnConfigure :=
+    procedure(AInspector: TComponent)
+    begin
+      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
+      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
+    end;
   StartPage := TIdeStartPage.Create(Self);
   MacroLibrary := TIdeMacros.Create(Self);
   PackageEditor := TIdePackageEditor.Create(Self);
@@ -11317,6 +11328,92 @@ begin
   end;
 end;
 
+type
+  { a component's design window (the menu designer, the action list editor) as Delphi's: not modal - the code
+    editor and the form stay usable beside it; one for each component (opened again: brought to the front), every
+    change a change of the design (an undo step), closed with the component }
+  TDesignWindowLink = class(TComponent)
+  private
+    FTarget: TComponent;
+    FWindow: TSCInspectorCollectionDialog;
+    FDesigner: TFormDesigner;
+    procedure WindowChange(ASender: TObject);
+    procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
+  protected
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+  end;
+
+var
+  DesignWindowLinks: TList;
+
+procedure TDesignWindowLink.WindowChange(ASender: TObject);
+begin
+  if Assigned(FDesigner) and Assigned(FTarget) then
+    FDesigner.Modified;
+end;
+
+procedure TDesignWindowLink.WindowClose(ASender: TObject; var AAction: TCloseAction);
+begin
+  AAction := caFree;
+end;
+
+procedure TDesignWindowLink.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited;
+  if AOperation <> opRemove then
+    Exit;
+  if AComponent = FTarget then
+  begin
+    { the component deleted (or its design closed): its window goes too }
+    FTarget := nil;
+    FDesigner := nil;
+    if Assigned(FWindow) then
+      FWindow.Release;
+  end
+  else if AComponent = FWindow then
+  begin
+    FWindow := nil;
+    DesignWindowLinks.Remove(Self);
+  end;
+end;
+
+function DesignWindowOf(AComponent: TComponent): TComponent;
+begin
+  Result := nil;
+  if DesignWindowLinks <> nil then
+    for var Index := 0 to DesignWindowLinks.Count - 1 do
+      if TDesignWindowLink(DesignWindowLinks[Index]).FTarget = AComponent then
+        Result := TDesignWindowLink(DesignWindowLinks[Index]).FWindow;
+end;
+
+procedure ShowDesignWindow(ATarget: TComponent; ADesigner: TFormDesigner;
+  const ACreate: TFunc<TSCInspectorCollectionDialog>);
+begin
+  if DesignWindowLinks = nil then
+    DesignWindowLinks := TList.Create;
+  for var Index := 0 to DesignWindowLinks.Count - 1 do
+  begin
+    var Open := TDesignWindowLink(DesignWindowLinks[Index]);
+    if (Open.FTarget = ATarget) and Assigned(Open.FWindow) then
+    begin
+      Open.FWindow.Show;
+      Open.FWindow.BringToFront;
+      Exit;
+    end;
+  end;
+  { the link lives with the IDE's window (a few bytes for each window opened) }
+  var Link := TDesignWindowLink.Create(DesignShell);
+  Link.FTarget := ATarget;
+  Link.FDesigner := ADesigner;
+  Link.FWindow := ACreate();
+  ATarget.FreeNotification(Link);
+  Link.FWindow.FreeNotification(Link);
+  Link.FWindow.OnChange := Link.WindowChange;
+  Link.FWindow.OnClose := Link.WindowClose;
+  DesignWindowLinks.Add(Link);
+  Link.FWindow.Show;
+end;
+
 function TMenuEditor.GetVerbCount: Integer;
 begin
   Result := 1;
@@ -11336,21 +11433,12 @@ begin
     Items := TMenuBar(Component).Items;
   if Items = nil then
     Exit;
-
-  { the items' events as the IDE's inspector has them: a double click writes the handler (Popup1OpenClick), the
-    drop-down lists the form's methods - in the submenus' dialogs too }
-  TSCInspectorCollectionDialog.OnConfigure :=
-    procedure(AInspector: TComponent)
+  var MenuItems := Items;
+  ShowDesignWindow(Component, Designer,
+    function: TSCInspectorCollectionDialog
     begin
-      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
-      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
-    end;
-  try
-    if TSCInspectorCollectionDialog.Execute(Items) then
-      Designer.Modified;
-  finally
-    TSCInspectorCollectionDialog.OnConfigure := nil;
-  end;
+      Result := TSCInspectorCollectionDialog.CreateFor(MenuItems);
+    end);
 end;
 
 type
@@ -11435,22 +11523,12 @@ procedure TActionListEditor.ExecuteVerb(AIndex: Integer);
 begin
   if not (Component is TCustomActionList) or (Component.Owner = nil) then
     Exit;
-  { the actions' events as the IDE's inspector has them (Action1Execute) }
-  TSCInspectorCollectionDialog.OnConfigure :=
-    procedure(AInspector: TComponent)
+  var List := TCustomActionList(Component);
+  ShowDesignWindow(Component, Designer,
+    function: TSCInspectorCollectionDialog
     begin
-      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
-      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
-    end;
-  var Dialog := TActionListDialog.CreateForList(TCustomActionList(Component));
-  try
-    Dialog.ShowModal;
-    if Dialog.Modified then
-      Designer.Modified;
-  finally
-    Dialog.Free;
-    TSCInspectorCollectionDialog.OnConfigure := nil;
-  end;
+      Result := TActionListDialog.CreateForList(List);
+    end);
 end;
 
 { the class selectors (.name) a style sheet has, each once, in order }

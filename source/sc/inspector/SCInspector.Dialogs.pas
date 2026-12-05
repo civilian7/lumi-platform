@@ -149,12 +149,14 @@ type
     FInspector: TComponent;   // 실제 타입은 TSCObjectInspector — 순환 참조를 피해 TComponent 로 보관
     FList: TListBox;
     FModified: Boolean;
+    FOnChange: TNotifyEvent;
     FPanelBody: TPanel;
     FPanelButtons: TPanel;
     FPanelFooter: TPanel;
     FPanelLeft: TPanel;
 
     procedure CMRefreshItems(var AMessage: TMessage); message CM_INSPECTOR_COLLECTION_REFRESH;
+    procedure Changed;
     procedure DoAdd;
     procedure DoBtnClick(ASender: TObject);
     procedure DoDelete;
@@ -185,6 +187,11 @@ type
     /// <summary>항목 추가·삭제·이동이나 값 변경이 있었는가.</summary>
     property Modified: Boolean read FModified;
   public
+    /// <summary>
+    ///   항목 추가·삭제·이동이나 값 변경이 있을 때마다 — 모달이 아니게(Show) 띄운 호스트(IDE 의 메뉴 디자이너)가
+    ///   바뀔 때마다 설계를 고쳐졌다고 알린다(닫을 때 한 번이 아니라).
+    /// </summary>
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
     /// <summary>
     ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TSCObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
     ///   이벤트 칸의 두 번 누르기·편집기를 건다. 항목의 하위 컬렉션을 열 때 생기는 다이얼로그에도 걸린다.
@@ -804,9 +811,19 @@ begin
   RebuildList(0);
 end;
 
+procedure TSCInspectorCollectionDialog.Changed;
+begin
+  FModified := True;
+  if Assigned(FOnChange) then
+  begin
+    FOnChange(Self);
+  end;
+end;
+
 procedure TSCInspectorCollectionDialog.CMRefreshItems(var AMessage: TMessage);
 begin
   // 중첩 인스펙터가 값을 기록한 뒤 도착한다 — 이제 DisplayName 이 새 값을 반영한다.
+  Changed;
   RebuildList(FList.SelectedIndex);
 end;
 
@@ -829,7 +846,7 @@ begin
     Exit;
   end;
 
-  FModified := True;
+  Changed;
   RebuildList(LNewIndex);
 end;
 
@@ -856,7 +873,15 @@ begin
       end;
     TAG_BTN_CLOSE:
       begin
-        ModalResult := mrOk;   // 닫기 — 편집은 이미 live 반영됐다(취소 없음)
+        // 닫기 — 편집은 이미 live 반영됐다(취소 없음). 모달이 아니게 띄웠으면 창을 닫는다.
+        if fsModal in FormState then
+        begin
+          ModalResult := mrOk;
+        end
+        else
+        begin
+          Close;
+        end;
       end;
   end;
 end;
@@ -882,7 +907,7 @@ begin
     end;
   end;
 
-  FModified := True;
+  Changed;
   RebuildList(LIndex);
 end;
 
@@ -924,7 +949,7 @@ begin
     end;
   end;
 
-  FModified := True;
+  Changed;
   RebuildList(LNewIndex);
 end;
 
@@ -932,6 +957,7 @@ function TSCInspectorCollectionDialog.InspectorSetValue(ASender: TObject; AItem:
   var AValue: TValue): Boolean;
 begin
   Result := True;   // 주의: veto 훅이다 — 값 설정을 막지 않도록 반드시 True 를 반환한다.
+  // 주의: 아직 기록 전이다 — OnChange(호스트가 설계 상태를 찍는다)는 기록 뒤 CMRefreshItems 에서 부른다.
   FModified := True;
 
   // DisplayName 은 값이 기록된 "뒤" 에야 바뀐다. 여기서 목록을 갱신하면 옛 이름을 읽으므로

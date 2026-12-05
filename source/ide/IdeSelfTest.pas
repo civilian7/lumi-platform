@@ -3178,6 +3178,41 @@ begin
       EditedMenu.Free;
     end;
     Check('menu designer: its window', MenuEditorShown, '');
+    { the menu designer as Delphi's: a double click opens it beside the IDE (not modal), deleting the menu closes it }
+    var ModelessStage := 'add';
+    try
+      ExecuteCommand('designer.add', '{"class":"TPopupMenu","x":300,"y":16}');
+      ModelessStage := 'open';
+      var OpenedMenu := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+      { its class now: deleted below, the object is gone (only compared by address after that) }
+      var OpenedMenuClass := if Assigned(OpenedMenu) then OpenedMenu.ClassName else 'nil';
+      var OpenError := '';
+      try
+        Shell.FormDesigner.DesignDefaultAction(NewDesign.Designer);
+      except
+        on E: Exception do
+          OpenError := E.ClassName + ': ' + E.Message;
+      end;
+      ModelessStage := 'pump';
+      Pump;
+      ModelessStage := 'look';
+      var DesignerWindow := TSCInspectorCollectionDialog(DesignWindowOf(OpenedMenu));
+      { Visible reads False here (the SC dialog's own flag): the window's, and not modal }
+      var OpenedModeless := Assigned(DesignerWindow) and not (fsModal in DesignerWindow.FormState);
+      var OnScreen := Assigned(DesignerWindow) and DesignerWindow.HandleAllocated and IsWindowVisible(DesignerWindow.Handle);
+      ModelessStage := 'delete';
+      NewDesign.Designer.DeleteSelected;
+      ModelessStage := 'pump after delete';
+      Pump;
+      ModelessStage := 'check';
+      var StillOpen := DesignWindowOf(OpenedMenu) <> nil;
+      Check('menu designer: beside the IDE, closed with the menu', OpenedModeless and OnScreen and not StillOpen,
+        Format('opened %s (on screen %s), still open %s, menu %s, window %s %s', [BoolToStr(OpenedModeless, True), BoolToStr(OnScreen, True), BoolToStr(StillOpen, True),
+        OpenedMenuClass, if StillOpen then 'yes' else 'gone', OpenError]));
+    except
+      on E: Exception do
+        Check('menu designer: beside the IDE, closed with the menu', False, ModelessStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { an action list: its editor's verb, its actions inside it in the form file (no tile of their own), an
       action's OnExecute written as Delphi names it }
     ExecuteCommand('designer.add', '{"class":"TActionList","x":340,"y":16}');

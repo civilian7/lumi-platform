@@ -199,7 +199,7 @@ begin
     Exit;
   end;
 
-  if (LInfo.State <> MEM_COMMIT) or (LInfo.{$IFDEF FPC}_Type{$ELSE}Type_9{$ENDIF} <> MEM_IMAGE) then
+  if (LInfo.State <> MEM_COMMIT) or (LInfo.{$IFDEF FPC}&Type{$ELSE}Type_9{$ENDIF} <> MEM_IMAGE) then
   begin
     Exit;
   end;

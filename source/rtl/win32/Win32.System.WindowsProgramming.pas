@@ -13,10 +13,22 @@ uses
 
 {$PACKRECORDS C}
 
-function FileTimeToDosDateTime(constref lpFileTime: TFileTime; out lpFatDate: Word; out lpFatTime: Word): BOOL; stdcall; external 'kernel32.dll' name 'FileTimeToDosDateTime';
-function DosDateTimeToFileTime(wFatDate: Word; wFatTime: Word; out lpFileTime: TFileTime): BOOL; stdcall; external 'kernel32.dll' name 'DosDateTimeToFileTime';
-function OpenMutexA(dwDesiredAccess: Cardinal; bInheritHandle: BOOL; lpName: PSTR): HANDLE; stdcall; external 'kernel32.dll' name 'OpenMutexA';
-function OpenSemaphoreA(dwDesiredAccess: Cardinal; bInheritHandle: BOOL; lpName: PSTR): HANDLE; stdcall; external 'kernel32.dll' name 'OpenSemaphoreA';
+const
+  DRIVE_UNKNOWN = 0;
+  DRIVE_NO_ROOT_DIR = 1;
+  DRIVE_REMOVABLE = 2;
+  DRIVE_FIXED = 3;
+  DRIVE_REMOTE = 4;
+  DRIVE_CDROM = 5;
+  DRIVE_RAMDISK = 6;
+  MAX_COMPUTERNAME_LENGTH = 15;
+
+function MulDiv(nNumber: Integer; nNumerator: Integer; nDenominator: Integer): Integer; overload; stdcall; external 'kernel32.dll' name 'MulDiv';
+function FileTimeToDosDateTime(constref lpFileTime: TFileTime; out lpFatDate: Word; out lpFatTime: Word): BOOL; overload; stdcall; external 'kernel32.dll' name 'FileTimeToDosDateTime';
+function DosDateTimeToFileTime(wFatDate: Word; wFatTime: Word; out lpFileTime: TFileTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'DosDateTimeToFileTime';
+function OpenMutexA(dwDesiredAccess: Cardinal; bInheritHandle: BOOL; lpName: PSTR): HANDLE; overload; stdcall; external 'kernel32.dll' name 'OpenMutexA';
+function OpenSemaphoreA(dwDesiredAccess: Cardinal; bInheritHandle: BOOL; lpName: PSTR): HANDLE; overload; stdcall; external 'kernel32.dll' name 'OpenSemaphoreA';
+function GetComputerNameW(lpBuffer: PWSTR; nSize: PCardinal): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetComputerNameW';
 
 implementation
 

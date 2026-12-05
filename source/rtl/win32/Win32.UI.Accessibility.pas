@@ -85,20 +85,27 @@ type
   WindowInteractionState = Integer;
   WindowVisualState = Integer;
   ZoomUnit = Integer;
+  PHUIANODE = ^HUIANODE;
+  PHUIAEVENT = ^HUIAEVENT;
   PIAccessible = ^IAccessible;
   PUiaCondition = ^UiaCondition;
   PUiaEventArgs = ^UiaEventArgs;
+  PHUIATEXTRANGE = ^HUIATEXTRANGE;
   PPUiaCondition = ^PUiaCondition;
   PUiaChangeInfo = ^UiaChangeInfo;
+  PUiaFindParams = ^UiaFindParams;
   PUIA_PROPERTY_ID = ^UIA_PROPERTY_ID;
+  PUiaCacheRequest = ^UiaCacheRequest;
   PExtendedProperty = ^ExtendedProperty;
   PUIAutomationType = ^UIAutomationType;
   PUiaEventCallback = ^UiaEventCallback;
+  PHUIAPATTERNOBJECT = ^HUIAPATTERNOBJECT;
   PPExtendedProperty = ^PExtendedProperty;
   PUiaProviderCallback = ^UiaProviderCallback;
   PUIA_TEXTATTRIBUTE_ID = ^UIA_TEXTATTRIBUTE_ID;
   PUIAutomationEventInfo = ^UIAutomationEventInfo;
   PIUIAutomationCondition = ^IUIAutomationCondition;
+  PSupportedTextSelection = ^SupportedTextSelection;
   PUIAutomationMethodInfo = ^UIAutomationMethodInfo;
   PPIUIAutomationCondition = ^PIUIAutomationCondition;
   PUIAutomationPropertyInfo = ^UIAutomationPropertyInfo;
@@ -286,8 +293,8 @@ type
     dwFlags: HIGHCONTRASTW_FLAGS;
     lpszDefaultScheme: PWSTR;
   end;
-  LPFNACCESSIBLECHILDREN = function(paccContainer: IAccessible; iChildStart: Integer; cChildren: Integer; rgvarChildren: PVARIANT; pcObtained: PInteger): HRESULT; stdcall;
-  LPFNACCESSIBLEOBJECTFROMPOINT = function(ptScreen: TPoint; ppacc: PIAccessible; pvarChild: PVARIANT): HRESULT; stdcall;
+  LPFNACCESSIBLECHILDREN = function(paccContainer: IAccessible; iChildStart: Integer; cChildren: Integer; rgvarChildren: PVARIANT_; pcObtained: PInteger): HRESULT; stdcall;
+  LPFNACCESSIBLEOBJECTFROMPOINT = function(ptScreen: TPoint; ppacc: PIAccessible; pvarChild: PVARIANT_): HRESULT; stdcall;
   LPFNACCESSIBLEOBJECTFROMWINDOW = function(aHwnd: HWND; dwId: Cardinal; riid: PGUID; ppvObject: PPointer): HRESULT; stdcall;
   LPFNCREATESTDACCESSIBLEOBJECT = function(aHwnd: HWND; idObject: Integer; riid: PGUID; ppvObject: PPointer): HRESULT; stdcall;
   LPFNLRESULTFROMOBJECT = function(riid: PGUID; aWParam: WPARAM; punk: IUnknown): LRESULT; stdcall;
@@ -416,8 +423,8 @@ type
   end;
   UiaChangeInfo = record
     uiaId: Integer;
-    payload: VARIANT;
-    extraInfo: VARIANT;
+    payload: VARIANT_;
+    extraInfo: VARIANT_;
   end;
   UiaChangesEventArgs = record
     &Type: EventArgsType;
@@ -451,13 +458,13 @@ type
     &Type: EventArgsType;
     EventId: UIA_EVENT_ID;
     PropertyId: Integer;
-    OldValue: VARIANT;
-    NewValue: VARIANT;
+    OldValue: VARIANT_;
+    NewValue: VARIANT_;
   end;
   UiaPropertyCondition = record
     ConditionType: ConditionType;
     PropertyId: UIA_PROPERTY_ID;
-    Value: VARIANT;
+    Value: VARIANT_;
     Flags: PropertyConditionFlags;
   end;
   UiaProviderCallback = function(aHwnd: HWND; aProviderType: ProviderType): PSAFEARRAY; stdcall;
@@ -493,20 +500,20 @@ type
   end;
   IAccPropServer = interface(IUnknown)
     ['{76C0DBBB-15E0-4E7B-B61B-20EEEA2001E0}']
-    function GetPropValue(pIDString: PByte; dwIDStringLen: Cardinal; idProp: TGUID; out pvarValue: VARIANT; out pfHasProp: BOOL): HRESULT; stdcall; overload;
+    function GetPropValue(pIDString: PByte; dwIDStringLen: Cardinal; idProp: TGUID; out pvarValue: VARIANT_; out pfHasProp: BOOL): HRESULT; stdcall; overload;
   end;
   IAccPropServices = interface(IUnknown)
     ['{6E26E776-04F0-495D-80E4-3330352E3169}']
-    function SetPropValue(pIDString: PByte; dwIDStringLen: Cardinal; idProp: TGUID; aVar: VARIANT): HRESULT; stdcall; overload;
+    function SetPropValue(pIDString: PByte; dwIDStringLen: Cardinal; idProp: TGUID; aVar: VARIANT_): HRESULT; stdcall; overload;
     function SetPropServer(pIDString: PByte; dwIDStringLen: Cardinal; paProps: PGUID; cProps: Integer; pServer: IAccPropServer; aAnnoScope: AnnoScope): HRESULT; stdcall; overload;
     function ClearProps(pIDString: PByte; dwIDStringLen: Cardinal; paProps: PGUID; cProps: Integer): HRESULT; stdcall; overload;
-    function SetHwndProp(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; idProp: TGUID; aVar: VARIANT): HRESULT; stdcall; overload;
+    function SetHwndProp(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; idProp: TGUID; aVar: VARIANT_): HRESULT; stdcall; overload;
     function SetHwndPropStr(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; idProp: TGUID; str: PWSTR): HRESULT; stdcall; overload;
     function SetHwndPropServer(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; paProps: PGUID; cProps: Integer; pServer: IAccPropServer; aAnnoScope: AnnoScope): HRESULT; stdcall; overload;
     function ClearHwndProps(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; paProps: PGUID; cProps: Integer): HRESULT; stdcall; overload;
     function ComposeHwndIdentityString(aHwnd: HWND; idObject: Cardinal; idChild: Cardinal; ppIDString: PPByte; out pdwIDStringLen: Cardinal): HRESULT; stdcall; overload;
     function DecomposeHwndIdentityString(pIDString: PByte; dwIDStringLen: Cardinal; out phwnd: HWND; out pidObject: Cardinal; out pidChild: Cardinal): HRESULT; stdcall; overload;
-    function SetHmenuProp(aHmenu: HMENU; idChild: Cardinal; idProp: TGUID; aVar: VARIANT): HRESULT; stdcall; overload;
+    function SetHmenuProp(aHmenu: HMENU; idChild: Cardinal; idProp: TGUID; aVar: VARIANT_): HRESULT; stdcall; overload;
     function SetHmenuPropStr(aHmenu: HMENU; idChild: Cardinal; idProp: TGUID; str: PWSTR): HRESULT; stdcall; overload;
     function SetHmenuPropServer(aHmenu: HMENU; idChild: Cardinal; paProps: PGUID; cProps: Integer; pServer: IAccPropServer; aAnnoScope: AnnoScope): HRESULT; stdcall; overload;
     function ClearHmenuProps(aHmenu: HMENU; idChild: Cardinal; paProps: PGUID; cProps: Integer): HRESULT; stdcall; overload;
@@ -517,25 +524,25 @@ type
     ['{618736E0-3C3D-11CF-810C-00AA00389B71}']
     function get_accParent(out ppdispParent: IDispatch): HRESULT; stdcall; overload;
     function get_accChildCount(out pcountChildren: Integer): HRESULT; stdcall; overload;
-    function get_accChild(varChild: VARIANT; out ppdispChild: IDispatch): HRESULT; stdcall; overload;
-    function get_accName(varChild: VARIANT; out pszName: BSTR): HRESULT; stdcall; overload;
-    function get_accValue(varChild: VARIANT; out pszValue: BSTR): HRESULT; stdcall; overload;
-    function get_accDescription(varChild: VARIANT; out pszDescription: BSTR): HRESULT; stdcall; overload;
-    function get_accRole(varChild: VARIANT; out pvarRole: VARIANT): HRESULT; stdcall; overload;
-    function get_accState(varChild: VARIANT; out pvarState: VARIANT): HRESULT; stdcall; overload;
-    function get_accHelp(varChild: VARIANT; out pszHelp: BSTR): HRESULT; stdcall; overload;
-    function get_accHelpTopic(out pszHelpFile: BSTR; varChild: VARIANT; out pidTopic: Integer): HRESULT; stdcall; overload;
-    function get_accKeyboardShortcut(varChild: VARIANT; out pszKeyboardShortcut: BSTR): HRESULT; stdcall; overload;
-    function get_accFocus(out pvarChild: VARIANT): HRESULT; stdcall; overload;
-    function get_accSelection(out pvarChildren: VARIANT): HRESULT; stdcall; overload;
-    function get_accDefaultAction(varChild: VARIANT; out pszDefaultAction: BSTR): HRESULT; stdcall; overload;
-    function accSelect(flagsSelect: Integer; varChild: VARIANT): HRESULT; stdcall; overload;
-    function accLocation(out pxLeft: Integer; out pyTop: Integer; out pcxWidth: Integer; out pcyHeight: Integer; varChild: VARIANT): HRESULT; stdcall; overload;
-    function accNavigate(navDir: Integer; varStart: VARIANT; out pvarEndUpAt: VARIANT): HRESULT; stdcall; overload;
-    function accHitTest(xLeft: Integer; yTop: Integer; out pvarChild: VARIANT): HRESULT; stdcall; overload;
-    function accDoDefaultAction(varChild: VARIANT): HRESULT; stdcall; overload;
-    function put_accName(varChild: VARIANT; szName: BSTR): HRESULT; stdcall; overload;
-    function put_accValue(varChild: VARIANT; szValue: BSTR): HRESULT; stdcall; overload;
+    function get_accChild(varChild: VARIANT_; out ppdispChild: IDispatch): HRESULT; stdcall; overload;
+    function get_accName(varChild: VARIANT_; out pszName: BSTR): HRESULT; stdcall; overload;
+    function get_accValue(varChild: VARIANT_; out pszValue: BSTR): HRESULT; stdcall; overload;
+    function get_accDescription(varChild: VARIANT_; out pszDescription: BSTR): HRESULT; stdcall; overload;
+    function get_accRole(varChild: VARIANT_; out pvarRole: VARIANT_): HRESULT; stdcall; overload;
+    function get_accState(varChild: VARIANT_; out pvarState: VARIANT_): HRESULT; stdcall; overload;
+    function get_accHelp(varChild: VARIANT_; out pszHelp: BSTR): HRESULT; stdcall; overload;
+    function get_accHelpTopic(out pszHelpFile: BSTR; varChild: VARIANT_; out pidTopic: Integer): HRESULT; stdcall; overload;
+    function get_accKeyboardShortcut(varChild: VARIANT_; out pszKeyboardShortcut: BSTR): HRESULT; stdcall; overload;
+    function get_accFocus(out pvarChild: VARIANT_): HRESULT; stdcall; overload;
+    function get_accSelection(out pvarChildren: VARIANT_): HRESULT; stdcall; overload;
+    function get_accDefaultAction(varChild: VARIANT_; out pszDefaultAction: BSTR): HRESULT; stdcall; overload;
+    function accSelect(flagsSelect: Integer; varChild: VARIANT_): HRESULT; stdcall; overload;
+    function accLocation(out pxLeft: Integer; out pyTop: Integer; out pcxWidth: Integer; out pcyHeight: Integer; varChild: VARIANT_): HRESULT; stdcall; overload;
+    function accNavigate(navDir: Integer; varStart: VARIANT_; out pvarEndUpAt: VARIANT_): HRESULT; stdcall; overload;
+    function accHitTest(xLeft: Integer; yTop: Integer; out pvarChild: VARIANT_): HRESULT; stdcall; overload;
+    function accDoDefaultAction(varChild: VARIANT_): HRESULT; stdcall; overload;
+    function put_accName(varChild: VARIANT_; szName: BSTR): HRESULT; stdcall; overload;
+    function put_accValue(varChild: VARIANT_; szValue: BSTR): HRESULT; stdcall; overload;
   end;
   IAccessibleEx = interface(IUnknown)
     ['{F8B80ADA-2C44-48D0-89BE-5FF23C9CD875}']
@@ -615,7 +622,7 @@ type
   end;
   IItemContainerProvider = interface(IUnknown)
     ['{E747770B-39CE-4382-AB30-D8FB3F336F24}']
-    function FindItemByProperty(pStartAfter: IRawElementProviderSimple; propertyId: UIA_PROPERTY_ID; value: VARIANT; out pFound: IRawElementProviderSimple): HRESULT; stdcall; overload;
+    function FindItemByProperty(pStartAfter: IRawElementProviderSimple; propertyId: UIA_PROPERTY_ID; value: VARIANT_; out pFound: IRawElementProviderSimple): HRESULT; stdcall; overload;
   end;
   ILegacyIAccessibleProvider = interface(IUnknown)
     ['{E44C3566-915D-4070-99C6-047BFF5A08F5}']
@@ -651,9 +658,9 @@ type
   end;
   IProxyProviderWinEventSink = interface(IUnknown)
     ['{4FD82B78-A43E-46AC-9803-0A6969C7C183}']
-    function AddAutomationPropertyChangedEvent(pProvider: IRawElementProviderSimple; id: UIA_PROPERTY_ID; newValue: VARIANT): HRESULT; stdcall; overload;
+    function AddAutomationPropertyChangedEvent(pProvider: IRawElementProviderSimple; id: UIA_PROPERTY_ID; newValue: VARIANT_): HRESULT; stdcall; overload;
     function AddAutomationEvent(pProvider: IRawElementProviderSimple; id: UIA_EVENT_ID): HRESULT; stdcall; overload;
-    function AddStructureChangedEvent(pProvider: IRawElementProviderSimple; aStructureChangeType: StructureChangeType; constref runtimeId: SAFEARRAY): HRESULT; stdcall; overload;
+    function AddStructureChangedEvent(pProvider: IRawElementProviderSimple; aStructureChangeType: StructureChangeType; runtimeId: PSAFEARRAY): HRESULT; stdcall; overload;
   end;
   IRangeValueProvider = interface(IUnknown)
     ['{36DC7AEF-33E6-4691-AFE1-2BE7274B3D33}']
@@ -667,8 +674,8 @@ type
   end;
   IRawElementProviderAdviseEvents = interface(IUnknown)
     ['{A407B27B-0F6D-4427-9292-473C7BF93258}']
-    function AdviseEventAdded(eventId: UIA_EVENT_ID; constref propertyIDs: SAFEARRAY): HRESULT; stdcall; overload;
-    function AdviseEventRemoved(eventId: UIA_EVENT_ID; constref propertyIDs: SAFEARRAY): HRESULT; stdcall; overload;
+    function AdviseEventAdded(eventId: UIA_EVENT_ID; propertyIDs: PSAFEARRAY): HRESULT; stdcall; overload;
+    function AdviseEventRemoved(eventId: UIA_EVENT_ID; propertyIDs: PSAFEARRAY): HRESULT; stdcall; overload;
   end;
   IRawElementProviderFragment = interface(IUnknown)
     ['{F7063DA8-8359-439C-9297-BBC5299A7D87}']
@@ -696,7 +703,7 @@ type
     ['{D6DD68D1-86FD-4332-8666-9ABEDEA2D24C}']
     function get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall; overload;
     function GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall; overload;
-    function GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT): HRESULT; stdcall; overload;
+    function GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT_): HRESULT; stdcall; overload;
     function get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall; overload;
   end;
   IRawElementProviderSimple2 = interface(IRawElementProviderSimple)
@@ -705,7 +712,7 @@ type
   end;
   IRawElementProviderSimple3 = interface(IRawElementProviderSimple2)
     ['{FCF5D820-D7EC-4613-BDF6-42A84CE7DAAF}']
-    function GetMetadataValue(targetId: Integer; metadataId: UIA_METADATA_ID; out returnVal: VARIANT): HRESULT; stdcall; overload;
+    function GetMetadataValue(targetId: Integer; metadataId: UIA_METADATA_ID; out returnVal: VARIANT_): HRESULT; stdcall; overload;
   end;
   IRawElementProviderWindowlessSite = interface(IUnknown)
     ['{0A2A93CC-BFAD-42AC-9B2E-0991FB0D3EA0}']
@@ -823,9 +830,9 @@ type
     function Compare(range: ITextRangeProvider; out pRetVal: BOOL): HRESULT; stdcall; overload;
     function CompareEndpoints(endpoint: TextPatternRangeEndpoint; targetRange: ITextRangeProvider; targetEndpoint: TextPatternRangeEndpoint; out pRetVal: Integer): HRESULT; stdcall; overload;
     function ExpandToEnclosingUnit(aUnit: TextUnit): HRESULT; stdcall; overload;
-    function FindAttribute(aAttributeId: UIA_TEXTATTRIBUTE_ID; aVal: VARIANT; backward: BOOL; out pRetVal: ITextRangeProvider): HRESULT; stdcall; overload;
+    function FindAttribute(aAttributeId: UIA_TEXTATTRIBUTE_ID; aVal: VARIANT_; backward: BOOL; out pRetVal: ITextRangeProvider): HRESULT; stdcall; overload;
     function FindText(text: BSTR; backward: BOOL; ignoreCase: BOOL; out pRetVal: ITextRangeProvider): HRESULT; stdcall; overload;
-    function GetAttributeValue(aAttributeId: UIA_TEXTATTRIBUTE_ID; out pRetVal: VARIANT): HRESULT; stdcall; overload;
+    function GetAttributeValue(aAttributeId: UIA_TEXTATTRIBUTE_ID; out pRetVal: VARIANT_): HRESULT; stdcall; overload;
     function GetBoundingRectangles(pRetVal: PPSAFEARRAY): HRESULT; stdcall; overload;
     function GetEnclosingElement(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall; overload;
     function GetText(maxLength: Integer; out pRetVal: BSTR): HRESULT; stdcall; overload;
@@ -868,7 +875,7 @@ type
   IUIAutomation = interface(IUnknown)
     ['{30CBE57D-D9D0-452A-AB13-7AC5AC4825EE}']
     function CompareElements(el1: IUIAutomationElement; el2: IUIAutomationElement; out areSame: BOOL): HRESULT; stdcall; overload;
-    function CompareRuntimeIds(constref runtimeId1: SAFEARRAY; constref runtimeId2: SAFEARRAY; out areSame: BOOL): HRESULT; stdcall; overload;
+    function CompareRuntimeIds(runtimeId1: PSAFEARRAY; runtimeId2: PSAFEARRAY; out areSame: BOOL): HRESULT; stdcall; overload;
     function GetRootElement(out root: IUIAutomationElement): HRESULT; stdcall; overload;
     function ElementFromHandle(aHwnd: HWND; out element: IUIAutomationElement): HRESULT; stdcall; overload;
     function ElementFromPoint(pt: TPoint; out element: IUIAutomationElement): HRESULT; stdcall; overload;
@@ -887,19 +894,19 @@ type
     function CreateCacheRequest(out cacheRequest: IUIAutomationCacheRequest): HRESULT; stdcall; overload;
     function CreateTrueCondition(out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateFalseCondition(out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
-    function CreatePropertyCondition(propertyId: UIA_PROPERTY_ID; value: VARIANT; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
-    function CreatePropertyConditionEx(propertyId: UIA_PROPERTY_ID; value: VARIANT; flags: PropertyConditionFlags; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
+    function CreatePropertyCondition(propertyId: UIA_PROPERTY_ID; value: VARIANT_; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
+    function CreatePropertyConditionEx(propertyId: UIA_PROPERTY_ID; value: VARIANT_; flags: PropertyConditionFlags; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateAndCondition(condition1: IUIAutomationCondition; condition2: IUIAutomationCondition; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
-    function CreateAndConditionFromArray(constref conditions: SAFEARRAY; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
+    function CreateAndConditionFromArray(conditions: PSAFEARRAY; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateAndConditionFromNativeArray(conditions: PIUIAutomationCondition; conditionCount: Integer; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateOrCondition(condition1: IUIAutomationCondition; condition2: IUIAutomationCondition; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
-    function CreateOrConditionFromArray(constref conditions: SAFEARRAY; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
+    function CreateOrConditionFromArray(conditions: PSAFEARRAY; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateOrConditionFromNativeArray(conditions: PIUIAutomationCondition; conditionCount: Integer; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function CreateNotCondition(condition: IUIAutomationCondition; out newCondition: IUIAutomationCondition): HRESULT; stdcall; overload;
     function AddAutomationEventHandler(eventId: UIA_EVENT_ID; element: IUIAutomationElement; scope: TreeScope; cacheRequest: IUIAutomationCacheRequest; handler: IUIAutomationEventHandler): HRESULT; stdcall; overload;
     function RemoveAutomationEventHandler(eventId: UIA_EVENT_ID; element: IUIAutomationElement; handler: IUIAutomationEventHandler): HRESULT; stdcall; overload;
     function AddPropertyChangedEventHandlerNativeArray(element: IUIAutomationElement; scope: TreeScope; cacheRequest: IUIAutomationCacheRequest; handler: IUIAutomationPropertyChangedEventHandler; propertyArray: PUIA_PROPERTY_ID; propertyCount: Integer): HRESULT; stdcall; overload;
-    function AddPropertyChangedEventHandler(element: IUIAutomationElement; scope: TreeScope; cacheRequest: IUIAutomationCacheRequest; handler: IUIAutomationPropertyChangedEventHandler; constref propertyArray: SAFEARRAY): HRESULT; stdcall; overload;
+    function AddPropertyChangedEventHandler(element: IUIAutomationElement; scope: TreeScope; cacheRequest: IUIAutomationCacheRequest; handler: IUIAutomationPropertyChangedEventHandler; propertyArray: PSAFEARRAY): HRESULT; stdcall; overload;
     function RemovePropertyChangedEventHandler(element: IUIAutomationElement; handler: IUIAutomationPropertyChangedEventHandler): HRESULT; stdcall; overload;
     function AddStructureChangedEventHandler(element: IUIAutomationElement; scope: TreeScope; cacheRequest: IUIAutomationCacheRequest; handler: IUIAutomationStructureChangedEventHandler): HRESULT; stdcall; overload;
     function RemoveStructureChangedEventHandler(element: IUIAutomationElement; handler: IUIAutomationStructureChangedEventHandler): HRESULT; stdcall; overload;
@@ -907,17 +914,17 @@ type
     function RemoveFocusChangedEventHandler(handler: IUIAutomationFocusChangedEventHandler): HRESULT; stdcall; overload;
     function RemoveAllEventHandlers: HRESULT; stdcall; overload;
     function IntNativeArrayToSafeArray(aArray: PInteger; arrayCount: Integer; aSafeArray: PPSAFEARRAY): HRESULT; stdcall; overload;
-    function IntSafeArrayToNativeArray(constref intArray: SAFEARRAY; aArray: PPInteger; out arrayCount: Integer): HRESULT; stdcall; overload;
-    function RectToVariant(rc: TRect; out aVar: VARIANT): HRESULT; stdcall; overload;
-    function VariantToRect(aVar: VARIANT; out rc: TRect): HRESULT; stdcall; overload;
-    function SafeArrayToRectNativeArray(constref rects: SAFEARRAY; rectArray: PPRect; out rectArrayCount: Integer): HRESULT; stdcall; overload;
+    function IntSafeArrayToNativeArray(intArray: PSAFEARRAY; aArray: PPInteger; out arrayCount: Integer): HRESULT; stdcall; overload;
+    function RectToVariant(rc: TRect; out aVar: VARIANT_): HRESULT; stdcall; overload;
+    function VariantToRect(aVar: VARIANT_; out rc: TRect): HRESULT; stdcall; overload;
+    function SafeArrayToRectNativeArray(rects: PSAFEARRAY; rectArray: PPRect; out rectArrayCount: Integer): HRESULT; stdcall; overload;
     function CreateProxyFactoryEntry(factory: IUIAutomationProxyFactory; out factoryEntry: IUIAutomationProxyFactoryEntry): HRESULT; stdcall; overload;
     function get_ProxyFactoryMapping(out factoryMapping: IUIAutomationProxyFactoryMapping): HRESULT; stdcall; overload;
     function GetPropertyProgrammaticName(aProperty: UIA_PROPERTY_ID; out name: BSTR): HRESULT; stdcall; overload;
     function GetPatternProgrammaticName(pattern: UIA_PATTERN_ID; out name: BSTR): HRESULT; stdcall; overload;
     function PollForPotentialSupportedPatterns(pElement: IUIAutomationElement; patternIds: PPSAFEARRAY; patternNames: PPSAFEARRAY): HRESULT; stdcall; overload;
     function PollForPotentialSupportedProperties(pElement: IUIAutomationElement; propertyIds: PPSAFEARRAY; propertyNames: PPSAFEARRAY): HRESULT; stdcall; overload;
-    function CheckNotSupported(value: VARIANT; out isNotSupported: BOOL): HRESULT; stdcall; overload;
+    function CheckNotSupported(value: VARIANT_; out isNotSupported: BOOL): HRESULT; stdcall; overload;
     function get_ReservedNotSupportedValue(out notSupportedValue: IUnknown): HRESULT; stdcall; overload;
     function get_ReservedMixedAttributeValue(out mixedAttributeValue: IUnknown): HRESULT; stdcall; overload;
     function ElementFromIAccessible(accessible: IAccessible; childId: Integer; out element: IUIAutomationElement): HRESULT; stdcall; overload;
@@ -1058,10 +1065,10 @@ type
     function FindFirstBuildCache(scope: TreeScope; condition: IUIAutomationCondition; cacheRequest: IUIAutomationCacheRequest; out found: IUIAutomationElement): HRESULT; stdcall; overload;
     function FindAllBuildCache(scope: TreeScope; condition: IUIAutomationCondition; cacheRequest: IUIAutomationCacheRequest; out found: IUIAutomationElementArray): HRESULT; stdcall; overload;
     function BuildUpdatedCache(cacheRequest: IUIAutomationCacheRequest; out updatedElement: IUIAutomationElement): HRESULT; stdcall; overload;
-    function GetCurrentPropertyValue(propertyId: UIA_PROPERTY_ID; out retVal: VARIANT): HRESULT; stdcall; overload;
-    function GetCurrentPropertyValueEx(propertyId: UIA_PROPERTY_ID; ignoreDefaultValue: BOOL; out retVal: VARIANT): HRESULT; stdcall; overload;
-    function GetCachedPropertyValue(propertyId: UIA_PROPERTY_ID; out retVal: VARIANT): HRESULT; stdcall; overload;
-    function GetCachedPropertyValueEx(propertyId: UIA_PROPERTY_ID; ignoreDefaultValue: BOOL; out retVal: VARIANT): HRESULT; stdcall; overload;
+    function GetCurrentPropertyValue(propertyId: UIA_PROPERTY_ID; out retVal: VARIANT_): HRESULT; stdcall; overload;
+    function GetCurrentPropertyValueEx(propertyId: UIA_PROPERTY_ID; ignoreDefaultValue: BOOL; out retVal: VARIANT_): HRESULT; stdcall; overload;
+    function GetCachedPropertyValue(propertyId: UIA_PROPERTY_ID; out retVal: VARIANT_): HRESULT; stdcall; overload;
+    function GetCachedPropertyValueEx(propertyId: UIA_PROPERTY_ID; ignoreDefaultValue: BOOL; out retVal: VARIANT_): HRESULT; stdcall; overload;
     function GetCurrentPatternAs(patternId: UIA_PATTERN_ID; constref riid: TGUID; out patternObject): HRESULT; stdcall; overload;
     function GetCachedPatternAs(patternId: UIA_PATTERN_ID; constref riid: TGUID; out patternObject): HRESULT; stdcall; overload;
     function GetCurrentPattern(patternId: UIA_PATTERN_ID; out patternObject: IUnknown): HRESULT; stdcall; overload;
@@ -1180,7 +1187,7 @@ type
     function FindAllWithOptions(scope: TreeScope; condition: IUIAutomationCondition; traversalOptions: TreeTraversalOptions; root: IUIAutomationElement; out found: IUIAutomationElementArray): HRESULT; stdcall; overload;
     function FindFirstWithOptionsBuildCache(scope: TreeScope; condition: IUIAutomationCondition; cacheRequest: IUIAutomationCacheRequest; traversalOptions: TreeTraversalOptions; root: IUIAutomationElement; out found: IUIAutomationElement): HRESULT; stdcall; overload;
     function FindAllWithOptionsBuildCache(scope: TreeScope; condition: IUIAutomationCondition; cacheRequest: IUIAutomationCacheRequest; traversalOptions: TreeTraversalOptions; root: IUIAutomationElement; out found: IUIAutomationElementArray): HRESULT; stdcall; overload;
-    function GetCurrentMetadataValue(targetId: Integer; metadataId: UIA_METADATA_ID; out returnVal: VARIANT): HRESULT; stdcall; overload;
+    function GetCurrentMetadataValue(targetId: Integer; metadataId: UIA_METADATA_ID; out returnVal: VARIANT_): HRESULT; stdcall; overload;
   end;
   IUIAutomationElement8 = interface(IUIAutomationElement7)
     ['{8C60217D-5411-4CDE-BCC0-1CEDA223830C}']
@@ -1249,7 +1256,7 @@ type
   end;
   IUIAutomationItemContainerPattern = interface(IUnknown)
     ['{C690FDB2-27A8-423C-812D-429773C9084E}']
-    function FindItemByProperty(pStartAfter: IUIAutomationElement; propertyId: UIA_PROPERTY_ID; value: VARIANT; out pFound: IUIAutomationElement): HRESULT; stdcall; overload;
+    function FindItemByProperty(pStartAfter: IUIAutomationElement; propertyId: UIA_PROPERTY_ID; value: VARIANT_; out pFound: IUIAutomationElement): HRESULT; stdcall; overload;
   end;
   IUIAutomationLegacyIAccessiblePattern = interface(IUnknown)
     ['{828055AD-355B-4435-86D5-3B51C14A9B1B}']
@@ -1317,12 +1324,12 @@ type
   end;
   IUIAutomationPropertyChangedEventHandler = interface(IUnknown)
     ['{40CD37D4-C756-4B0C-8C6F-BDDFEEB13B50}']
-    function HandlePropertyChangedEvent(sender: IUIAutomationElement; propertyId: UIA_PROPERTY_ID; newValue: VARIANT): HRESULT; stdcall; overload;
+    function HandlePropertyChangedEvent(sender: IUIAutomationElement; propertyId: UIA_PROPERTY_ID; newValue: VARIANT_): HRESULT; stdcall; overload;
   end;
   IUIAutomationPropertyCondition = interface(IUIAutomationCondition)
     ['{99EBF2CB-5578-4267-9AD4-AFD6EA77E94B}']
     function get_PropertyId(out propertyId: UIA_PROPERTY_ID): HRESULT; stdcall; overload;
-    function get_PropertyValue(out aPropertyValue: VARIANT): HRESULT; stdcall; overload;
+    function get_PropertyValue(out aPropertyValue: VARIANT_): HRESULT; stdcall; overload;
     function get_PropertyConditionFlags(out flags: PropertyConditionFlags): HRESULT; stdcall; overload;
   end;
   IUIAutomationProxyFactory = interface(IUnknown)
@@ -1343,7 +1350,7 @@ type
     function put_AllowSubstringMatch(allowSubstringMatch: BOOL): HRESULT; stdcall; overload;
     function put_CanCheckBaseClass(canCheckBaseClass: BOOL): HRESULT; stdcall; overload;
     function put_NeedsAdviseEvents(adviseEvents: BOOL): HRESULT; stdcall; overload;
-    function SetWinEventsForAutomationEvent(eventId: UIA_EVENT_ID; propertyId: UIA_PROPERTY_ID; constref winEvents: SAFEARRAY): HRESULT; stdcall; overload;
+    function SetWinEventsForAutomationEvent(eventId: UIA_EVENT_ID; propertyId: UIA_PROPERTY_ID; winEvents: PSAFEARRAY): HRESULT; stdcall; overload;
     function GetWinEventsForAutomationEvent(eventId: UIA_EVENT_ID; propertyId: UIA_PROPERTY_ID; winEvents: PPSAFEARRAY): HRESULT; stdcall; overload;
   end;
   IUIAutomationProxyFactoryMapping = interface(IUnknown)
@@ -1351,8 +1358,8 @@ type
     function get_Count(out count: Cardinal): HRESULT; stdcall; overload;
     function GetTable(table: PPSAFEARRAY): HRESULT; stdcall; overload;
     function GetEntry(index: Cardinal; out entry: IUIAutomationProxyFactoryEntry): HRESULT; stdcall; overload;
-    function SetTable(constref factoryList: SAFEARRAY): HRESULT; stdcall; overload;
-    function InsertEntries(before: Cardinal; constref factoryList: SAFEARRAY): HRESULT; stdcall; overload;
+    function SetTable(factoryList: PSAFEARRAY): HRESULT; stdcall; overload;
+    function InsertEntries(before: Cardinal; factoryList: PSAFEARRAY): HRESULT; stdcall; overload;
     function InsertEntry(before: Cardinal; factory: IUIAutomationProxyFactoryEntry): HRESULT; stdcall; overload;
     function RemoveEntry(index: Cardinal): HRESULT; stdcall; overload;
     function ClearTable: HRESULT; stdcall; overload;
@@ -1446,7 +1453,7 @@ type
   end;
   IUIAutomationStructureChangedEventHandler = interface(IUnknown)
     ['{E81D1B4E-11C5-42F8-9754-E7036C79F054}']
-    function HandleStructureChangedEvent(sender: IUIAutomationElement; aChangeType: StructureChangeType; constref runtimeId: SAFEARRAY): HRESULT; stdcall; overload;
+    function HandleStructureChangedEvent(sender: IUIAutomationElement; aChangeType: StructureChangeType; runtimeId: PSAFEARRAY): HRESULT; stdcall; overload;
   end;
   IUIAutomationStylesPattern = interface(IUnknown)
     ['{85B5F0A2-BD79-484A-AD2B-388C9838D5FB}']
@@ -1509,7 +1516,7 @@ type
   end;
   IUIAutomationTextEditTextChangedEventHandler = interface(IUnknown)
     ['{92FAA680-E704-4156-931A-E32D5BB38F3F}']
-    function HandleTextEditTextChangedEvent(sender: IUIAutomationElement; aTextEditChangeType: TextEditChangeType; constref eventStrings: SAFEARRAY): HRESULT; stdcall; overload;
+    function HandleTextEditTextChangedEvent(sender: IUIAutomationElement; aTextEditChangeType: TextEditChangeType; eventStrings: PSAFEARRAY): HRESULT; stdcall; overload;
   end;
   IUIAutomationTextPattern2 = interface(IUIAutomationTextPattern)
     ['{506A921A-FCC9-409F-B23B-37EB74106872}']
@@ -1522,9 +1529,9 @@ type
     function Compare(range: IUIAutomationTextRange; out areSame: BOOL): HRESULT; stdcall; overload;
     function CompareEndpoints(srcEndPoint: TextPatternRangeEndpoint; range: IUIAutomationTextRange; targetEndPoint: TextPatternRangeEndpoint; out compValue: Integer): HRESULT; stdcall; overload;
     function ExpandToEnclosingUnit(aTextUnit: TextUnit): HRESULT; stdcall; overload;
-    function FindAttribute(attr: UIA_TEXTATTRIBUTE_ID; aVal: VARIANT; backward: BOOL; out found: IUIAutomationTextRange): HRESULT; stdcall; overload;
+    function FindAttribute(attr: UIA_TEXTATTRIBUTE_ID; aVal: VARIANT_; backward: BOOL; out found: IUIAutomationTextRange): HRESULT; stdcall; overload;
     function FindText(text: BSTR; backward: BOOL; ignoreCase: BOOL; out found: IUIAutomationTextRange): HRESULT; stdcall; overload;
-    function GetAttributeValue(attr: UIA_TEXTATTRIBUTE_ID; out value: VARIANT): HRESULT; stdcall; overload;
+    function GetAttributeValue(attr: UIA_TEXTATTRIBUTE_ID; out value: VARIANT_): HRESULT; stdcall; overload;
     function GetBoundingRectangles(boundingRects: PPSAFEARRAY): HRESULT; stdcall; overload;
     function GetEnclosingElement(out enclosingElement: IUIAutomationElement): HRESULT; stdcall; overload;
     function GetText(maxLength: Integer; out text: BSTR): HRESULT; stdcall; overload;
@@ -2910,126 +2917,126 @@ const
   UIA_PFIA_UNWRAP_BRIDGE = 1;
   UIA_ScrollPatternNoScroll = -1.0;
 
-function LresultFromObject(constref riid: TGUID; aWParam: WPARAM; punk: IUnknown): LRESULT; stdcall; external 'oleacc.dll' name 'LresultFromObject';
-function ObjectFromLresult(aLResult: LRESULT; constref riid: TGUID; aWParam: WPARAM; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'ObjectFromLresult';
-function WindowFromAccessibleObject(param0: IAccessible; phwnd: PHWND = nil): HRESULT; stdcall; external 'oleacc.dll' name 'WindowFromAccessibleObject';
-function AccessibleObjectFromWindow(aHwnd: HWND; dwId: Cardinal; constref riid: TGUID; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromWindow';
-function AccessibleObjectFromEvent(aHwnd: HWND; dwId: Cardinal; dwChildId: Cardinal; out ppacc: IAccessible; out pvarChild: VARIANT): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromEvent';
-function AccessibleObjectFromPoint(ptScreen: TPoint; out ppacc: IAccessible; out pvarChild: VARIANT): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromPoint';
-function AccessibleChildren(paccContainer: IAccessible; iChildStart: Integer; cChildren: Integer; rgvarChildren: PVARIANT; out pcObtained: Integer): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleChildren';
-function GetRoleTextW(lRole: Cardinal; lpszRole: PWSTR; cchRoleMax: Cardinal): Cardinal; stdcall; external 'oleacc.dll' name 'GetRoleTextW';
-function GetStateTextW(lStateBit: Cardinal; lpszState: PWSTR; cchState: Cardinal): Cardinal; stdcall; external 'oleacc.dll' name 'GetStateTextW';
-procedure GetOleaccVersionInfo(out pVer: Cardinal; out pBuild: Cardinal); stdcall; external 'oleacc.dll' name 'GetOleaccVersionInfo';
-function CreateStdAccessibleObject(aHwnd: HWND; idObject: Integer; constref riid: TGUID; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'CreateStdAccessibleObject';
-function CreateStdAccessibleProxyW(aHwnd: HWND; pClassName: PWSTR; idObject: Integer; constref riid: TGUID; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'CreateStdAccessibleProxyW';
-function AccSetRunningUtilityState(hwndApp: HWND; dwUtilityStateMask: Cardinal; dwUtilityState: ACC_UTILITY_STATE_FLAGS): HRESULT; stdcall; external 'oleacc.dll' name 'AccSetRunningUtilityState';
-function AccNotifyTouchInteraction(hwndApp: HWND; hwndTarget: HWND; ptTarget: TPoint): HRESULT; stdcall; external 'oleacc.dll' name 'AccNotifyTouchInteraction';
-function UiaGetErrorDescription(var pDescription: BSTR): BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaGetErrorDescription';
-function UiaHUiaNodeFromVariant(var pvar: VARIANT; var phnode: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaHUiaNodeFromVariant';
-function UiaHPatternObjectFromVariant(var pvar: VARIANT; var phobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaHPatternObjectFromVariant';
-function UiaHTextRangeFromVariant(var pvar: VARIANT; var phtextrange: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaHTextRangeFromVariant';
-function UiaNodeRelease(aHnode: HUIANODE): BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaNodeRelease';
-function UiaGetPropertyValue(aHnode: HUIANODE; propertyId: Integer; var pValue: VARIANT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetPropertyValue';
-function UiaGetPatternProvider(aHnode: HUIANODE; patternId: Integer; var phobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetPatternProvider';
-function UiaGetRuntimeId(aHnode: HUIANODE; pruntimeId: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetRuntimeId';
-function UiaSetFocus(aHnode: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaSetFocus';
-function UiaNavigate(aHnode: HUIANODE; aDirection: NavigateDirection; var pCondition: UiaCondition; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaNavigate';
-function UiaGetUpdatedCache(aHnode: HUIANODE; var pRequest: UiaCacheRequest; aNormalizeState: NormalizeState; var pNormalizeCondition: UiaCondition; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetUpdatedCache';
-function UiaFind(aHnode: HUIANODE; var pParams: UiaFindParams; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; ppOffsets: PPSAFEARRAY; ppTreeStructures: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaFind';
-function UiaNodeFromPoint(x: Double; y: Double; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromPoint';
-function UiaNodeFromFocus(var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromFocus';
-function UiaNodeFromHandle(aHwnd: HWND; var phnode: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromHandle';
-function UiaNodeFromProvider(pProvider: IRawElementProviderSimple; var phnode: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromProvider';
-function UiaGetRootNode(var phnode: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetRootNode';
-procedure UiaRegisterProviderCallback(pCallback: PUiaProviderCallback); stdcall; external 'uiautomationcore.dll' name 'UiaRegisterProviderCallback';
-function UiaLookupId(aType: AutomationIdentifierType; constref pGuid: TGUID): Integer; stdcall; external 'uiautomationcore.dll' name 'UiaLookupId';
-function UiaGetReservedNotSupportedValue(out punkNotSupportedValue: IUnknown): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetReservedNotSupportedValue';
-function UiaGetReservedMixedAttributeValue(out punkMixedAttributeValue: IUnknown): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaGetReservedMixedAttributeValue';
-function UiaClientsAreListening: BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaClientsAreListening';
-function UiaRaiseAutomationPropertyChangedEvent(pProvider: IRawElementProviderSimple; id: UIA_PROPERTY_ID; oldValue: VARIANT; newValue: VARIANT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAutomationPropertyChangedEvent';
-function UiaRaiseAutomationEvent(pProvider: IRawElementProviderSimple; id: UIA_EVENT_ID): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAutomationEvent';
-function UiaRaiseStructureChangedEvent(pProvider: IRawElementProviderSimple; aStructureChangeType: StructureChangeType; pRuntimeId: PInteger; cRuntimeIdLen: Integer): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseStructureChangedEvent';
-function UiaRaiseAsyncContentLoadedEvent(pProvider: IRawElementProviderSimple; aAsyncContentLoadedState: AsyncContentLoadedState; percentComplete: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAsyncContentLoadedEvent';
-function UiaRaiseTextEditTextChangedEvent(pProvider: IRawElementProviderSimple; aTextEditChangeType: TextEditChangeType; var pChangedData: SAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseTextEditTextChangedEvent';
-function UiaRaiseChangesEvent(pProvider: IRawElementProviderSimple; eventIdCount: Integer; var pUiaChanges: UiaChangeInfo): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseChangesEvent';
-function UiaRaiseNotificationEvent(provider: IRawElementProviderSimple; aNotificationKind: NotificationKind; aNotificationProcessing: NotificationProcessing; displayString: BSTR; activityId: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseNotificationEvent';
-function UiaRaiseActiveTextPositionChangedEvent(provider: IRawElementProviderSimple; textRange: ITextRangeProvider = nil): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseActiveTextPositionChangedEvent';
-function UiaAddEvent(aHnode: HUIANODE; eventId: Integer; pCallback: PUiaEventCallback; scope: TreeScope; pProperties: PInteger; cProperties: Integer; var pRequest: UiaCacheRequest; var phEvent: HUIAEVENT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaAddEvent';
-function UiaRemoveEvent(hEvent: HUIAEVENT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRemoveEvent';
-function UiaEventAddWindow(hEvent: HUIAEVENT; aHwnd: HWND): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaEventAddWindow';
-function UiaEventRemoveWindow(hEvent: HUIAEVENT; aHwnd: HWND): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaEventRemoveWindow';
-function DockPattern_SetDockPosition(hobj: HUIAPATTERNOBJECT; aDockPosition: DockPosition): HRESULT; stdcall; external 'uiautomationcore.dll' name 'DockPattern_SetDockPosition';
-function ExpandCollapsePattern_Collapse(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ExpandCollapsePattern_Collapse';
-function ExpandCollapsePattern_Expand(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ExpandCollapsePattern_Expand';
-function GridPattern_GetItem(hobj: HUIAPATTERNOBJECT; row: Integer; aColumn: Integer; var pResult: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'GridPattern_GetItem';
-function InvokePattern_Invoke(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'InvokePattern_Invoke';
-function MultipleViewPattern_GetViewName(hobj: HUIAPATTERNOBJECT; viewId: Integer; var ppStr: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'MultipleViewPattern_GetViewName';
-function MultipleViewPattern_SetCurrentView(hobj: HUIAPATTERNOBJECT; viewId: Integer): HRESULT; stdcall; external 'uiautomationcore.dll' name 'MultipleViewPattern_SetCurrentView';
-function RangeValuePattern_SetValue(hobj: HUIAPATTERNOBJECT; aVal: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'RangeValuePattern_SetValue';
-function ScrollItemPattern_ScrollIntoView(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ScrollItemPattern_ScrollIntoView';
-function ScrollPattern_Scroll(hobj: HUIAPATTERNOBJECT; horizontalAmount: ScrollAmount; verticalAmount: ScrollAmount): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ScrollPattern_Scroll';
-function ScrollPattern_SetScrollPercent(hobj: HUIAPATTERNOBJECT; horizontalPercent: Double; verticalPercent: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ScrollPattern_SetScrollPercent';
-function SelectionItemPattern_AddToSelection(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_AddToSelection';
-function SelectionItemPattern_RemoveFromSelection(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_RemoveFromSelection';
-function SelectionItemPattern_Select(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_Select';
-function TogglePattern_Toggle(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TogglePattern_Toggle';
-function TransformPattern_Move(hobj: HUIAPATTERNOBJECT; x: Double; y: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Move';
-function TransformPattern_Resize(hobj: HUIAPATTERNOBJECT; width: Double; height: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Resize';
-function TransformPattern_Rotate(hobj: HUIAPATTERNOBJECT; degrees: Double): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Rotate';
-function ValuePattern_SetValue(hobj: HUIAPATTERNOBJECT; pVal: PWSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ValuePattern_SetValue';
-function WindowPattern_Close(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_Close';
-function WindowPattern_SetWindowVisualState(hobj: HUIAPATTERNOBJECT; state: WindowVisualState): HRESULT; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_SetWindowVisualState';
-function WindowPattern_WaitForInputIdle(hobj: HUIAPATTERNOBJECT; milliseconds: Integer; var pResult: BOOL): HRESULT; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_WaitForInputIdle';
-function TextPattern_GetSelection(hobj: HUIAPATTERNOBJECT; pRetVal: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_GetSelection';
-function TextPattern_GetVisibleRanges(hobj: HUIAPATTERNOBJECT; pRetVal: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_GetVisibleRanges';
-function TextPattern_RangeFromChild(hobj: HUIAPATTERNOBJECT; hnodeChild: HUIANODE; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_RangeFromChild';
-function TextPattern_RangeFromPoint(hobj: HUIAPATTERNOBJECT; aPoint: UiaPoint; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_RangeFromPoint';
-function TextPattern_get_DocumentRange(hobj: HUIAPATTERNOBJECT; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_get_DocumentRange';
-function TextPattern_get_SupportedTextSelection(hobj: HUIAPATTERNOBJECT; var pRetVal: SupportedTextSelection): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextPattern_get_SupportedTextSelection';
-function TextRange_Clone(hobj: HUIATEXTRANGE; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_Clone';
-function TextRange_Compare(hobj: HUIATEXTRANGE; range: HUIATEXTRANGE; var pRetVal: BOOL): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_Compare';
-function TextRange_CompareEndpoints(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; targetRange: HUIATEXTRANGE; targetEndpoint: TextPatternRangeEndpoint; pRetVal: PInteger): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_CompareEndpoints';
-function TextRange_ExpandToEnclosingUnit(hobj: HUIATEXTRANGE; aUnit: TextUnit): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_ExpandToEnclosingUnit';
-function TextRange_GetAttributeValue(hobj: HUIATEXTRANGE; aAttributeId: Integer; var pRetVal: VARIANT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetAttributeValue';
-function TextRange_FindAttribute(hobj: HUIATEXTRANGE; aAttributeId: Integer; aVal: VARIANT; backward: BOOL; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_FindAttribute';
-function TextRange_FindText(hobj: HUIATEXTRANGE; text: BSTR; backward: BOOL; ignoreCase: BOOL; var pRetVal: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_FindText';
-function TextRange_GetBoundingRectangles(hobj: HUIATEXTRANGE; pRetVal: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetBoundingRectangles';
-function TextRange_GetEnclosingElement(hobj: HUIATEXTRANGE; var pRetVal: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetEnclosingElement';
-function TextRange_GetText(hobj: HUIATEXTRANGE; maxLength: Integer; var pRetVal: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetText';
-function TextRange_Move(hobj: HUIATEXTRANGE; aUnit: TextUnit; count: Integer; pRetVal: PInteger): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_Move';
-function TextRange_MoveEndpointByUnit(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; aUnit: TextUnit; count: Integer; pRetVal: PInteger): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_MoveEndpointByUnit';
-function TextRange_MoveEndpointByRange(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; targetRange: HUIATEXTRANGE; targetEndpoint: TextPatternRangeEndpoint): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_MoveEndpointByRange';
-function TextRange_Select(hobj: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_Select';
-function TextRange_AddToSelection(hobj: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_AddToSelection';
-function TextRange_RemoveFromSelection(hobj: HUIATEXTRANGE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_RemoveFromSelection';
-function TextRange_ScrollIntoView(hobj: HUIATEXTRANGE; alignToTop: BOOL): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_ScrollIntoView';
-function TextRange_GetChildren(hobj: HUIATEXTRANGE; pRetVal: PPSAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetChildren';
-function ItemContainerPattern_FindItemByProperty(hobj: HUIAPATTERNOBJECT; hnodeStartAfter: HUIANODE; propertyId: Integer; value: VARIANT; var pFound: HUIANODE): HRESULT; stdcall; external 'uiautomationcore.dll' name 'ItemContainerPattern_FindItemByProperty';
-function LegacyIAccessiblePattern_Select(hobj: HUIAPATTERNOBJECT; flagsSelect: Integer): HRESULT; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_Select';
-function LegacyIAccessiblePattern_DoDefaultAction(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_DoDefaultAction';
-function LegacyIAccessiblePattern_SetValue(hobj: HUIAPATTERNOBJECT; szValue: PWSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_SetValue';
-function LegacyIAccessiblePattern_GetIAccessible(hobj: HUIAPATTERNOBJECT; out pAccessible: IAccessible): HRESULT; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_GetIAccessible';
-function SynchronizedInputPattern_StartListening(hobj: HUIAPATTERNOBJECT; inputType: SynchronizedInputType): HRESULT; stdcall; external 'uiautomationcore.dll' name 'SynchronizedInputPattern_StartListening';
-function SynchronizedInputPattern_Cancel(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'SynchronizedInputPattern_Cancel';
-function VirtualizedItemPattern_Realize(hobj: HUIAPATTERNOBJECT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'VirtualizedItemPattern_Realize';
-function UiaPatternRelease(hobj: HUIAPATTERNOBJECT): BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaPatternRelease';
-function UiaTextRangeRelease(hobj: HUIATEXTRANGE): BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaTextRangeRelease';
-function UiaReturnRawElementProvider(aHwnd: HWND; aWParam: WPARAM; aLParam: LPARAM; el: IRawElementProviderSimple): LRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaReturnRawElementProvider';
-function UiaHostProviderFromHwnd(aHwnd: HWND; out ppProvider: IRawElementProviderSimple): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaHostProviderFromHwnd';
-function UiaProviderForNonClient(aHwnd: HWND; idObject: Integer; idChild: Integer; out ppProvider: IRawElementProviderSimple): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaProviderForNonClient';
-function UiaIAccessibleFromProvider(pProvider: IRawElementProviderSimple; dwFlags: Cardinal; out ppAccessible: IAccessible; out pvarChild: VARIANT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaIAccessibleFromProvider';
-function UiaProviderFromIAccessible(pAccessible: IAccessible; idChild: Integer; dwFlags: Cardinal; out ppProvider: IRawElementProviderSimple): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaProviderFromIAccessible';
-function UiaDisconnectAllProviders: HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaDisconnectAllProviders';
-function UiaDisconnectProvider(pProvider: IRawElementProviderSimple): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaDisconnectProvider';
-function UiaHasServerSideProvider(aHwnd: HWND): BOOL; stdcall; external 'uiautomationcore.dll' name 'UiaHasServerSideProvider';
-function RegisterPointerInputTarget(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; stdcall; external 'user32.dll' name 'RegisterPointerInputTarget';
-function UnregisterPointerInputTarget(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; stdcall; external 'user32.dll' name 'UnregisterPointerInputTarget';
-function RegisterPointerInputTargetEx(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE; fObserve: BOOL): BOOL; stdcall; external 'user32.dll' name 'RegisterPointerInputTargetEx';
-function UnregisterPointerInputTargetEx(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; stdcall; external 'user32.dll' name 'UnregisterPointerInputTargetEx';
-procedure NotifyWinEvent(event: Cardinal; aHwnd: HWND; idObject: Integer; idChild: Integer); stdcall; external 'user32.dll' name 'NotifyWinEvent';
-function SetWinEventHook(eventMin: Cardinal; eventMax: Cardinal; hmodWinEventProc: HMODULE; pfnWinEventProc: WINEVENTPROC; idProcess: Cardinal; idThread: Cardinal; dwFlags: Cardinal): HWINEVENTHOOK; stdcall; external 'user32.dll' name 'SetWinEventHook';
-function IsWinEventHookInstalled(event: Cardinal): BOOL; stdcall; external 'user32.dll' name 'IsWinEventHookInstalled';
-function UnhookWinEvent(aHWinEventHook: HWINEVENTHOOK): BOOL; stdcall; external 'user32.dll' name 'UnhookWinEvent';
+function LresultFromObject(constref riid: TGUID; aWParam: WPARAM; punk: IUnknown): LRESULT; overload; stdcall; external 'oleacc.dll' name 'LresultFromObject';
+function ObjectFromLresult(aLResult: LRESULT; constref riid: TGUID; aWParam: WPARAM; out ppvObject): HRESULT; overload; stdcall; external 'oleacc.dll' name 'ObjectFromLresult';
+function WindowFromAccessibleObject(param0: IAccessible; phwnd: PHWND = nil): HRESULT; overload; stdcall; external 'oleacc.dll' name 'WindowFromAccessibleObject';
+function AccessibleObjectFromWindow(aHwnd: HWND; dwId: Cardinal; constref riid: TGUID; out ppvObject): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromWindow';
+function AccessibleObjectFromEvent(aHwnd: HWND; dwId: Cardinal; dwChildId: Cardinal; out ppacc: IAccessible; out pvarChild: VARIANT_): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromEvent';
+function AccessibleObjectFromPoint(ptScreen: TPoint; out ppacc: IAccessible; out pvarChild: VARIANT_): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromPoint';
+function AccessibleChildren(paccContainer: IAccessible; iChildStart: Integer; cChildren: Integer; rgvarChildren: PVARIANT_; out pcObtained: Integer): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccessibleChildren';
+function GetRoleTextW(lRole: Cardinal; lpszRole: PWSTR; cchRoleMax: Cardinal): Cardinal; overload; stdcall; external 'oleacc.dll' name 'GetRoleTextW';
+function GetStateTextW(lStateBit: Cardinal; lpszState: PWSTR; cchState: Cardinal): Cardinal; overload; stdcall; external 'oleacc.dll' name 'GetStateTextW';
+procedure GetOleaccVersionInfo(out pVer: Cardinal; out pBuild: Cardinal); overload; stdcall; external 'oleacc.dll' name 'GetOleaccVersionInfo';
+function CreateStdAccessibleObject(aHwnd: HWND; idObject: Integer; constref riid: TGUID; out ppvObject): HRESULT; overload; stdcall; external 'oleacc.dll' name 'CreateStdAccessibleObject';
+function CreateStdAccessibleProxyW(aHwnd: HWND; pClassName: PWSTR; idObject: Integer; constref riid: TGUID; out ppvObject): HRESULT; overload; stdcall; external 'oleacc.dll' name 'CreateStdAccessibleProxyW';
+function AccSetRunningUtilityState(hwndApp: HWND; dwUtilityStateMask: Cardinal; dwUtilityState: ACC_UTILITY_STATE_FLAGS): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccSetRunningUtilityState';
+function AccNotifyTouchInteraction(hwndApp: HWND; hwndTarget: HWND; ptTarget: TPoint): HRESULT; overload; stdcall; external 'oleacc.dll' name 'AccNotifyTouchInteraction';
+function UiaGetErrorDescription(var pDescription: BSTR): BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetErrorDescription';
+function UiaHUiaNodeFromVariant(var pvar: VARIANT_; var phnode: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaHUiaNodeFromVariant';
+function UiaHPatternObjectFromVariant(var pvar: VARIANT_; var phobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaHPatternObjectFromVariant';
+function UiaHTextRangeFromVariant(var pvar: VARIANT_; var phtextrange: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaHTextRangeFromVariant';
+function UiaNodeRelease(aHnode: HUIANODE): BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNodeRelease';
+function UiaGetPropertyValue(aHnode: HUIANODE; propertyId: Integer; var pValue: VARIANT_): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetPropertyValue';
+function UiaGetPatternProvider(aHnode: HUIANODE; patternId: Integer; var phobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetPatternProvider';
+function UiaGetRuntimeId(aHnode: HUIANODE; pruntimeId: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetRuntimeId';
+function UiaSetFocus(aHnode: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaSetFocus';
+function UiaNavigate(aHnode: HUIANODE; aDirection: NavigateDirection; var pCondition: UiaCondition; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNavigate';
+function UiaGetUpdatedCache(aHnode: HUIANODE; var pRequest: UiaCacheRequest; aNormalizeState: NormalizeState; var pNormalizeCondition: UiaCondition; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetUpdatedCache';
+function UiaFind(aHnode: HUIANODE; var pParams: UiaFindParams; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; ppOffsets: PPSAFEARRAY; ppTreeStructures: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaFind';
+function UiaNodeFromPoint(x: Double; y: Double; var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromPoint';
+function UiaNodeFromFocus(var pRequest: UiaCacheRequest; ppRequestedData: PPSAFEARRAY; var ppTreeStructure: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromFocus';
+function UiaNodeFromHandle(aHwnd: HWND; var phnode: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromHandle';
+function UiaNodeFromProvider(pProvider: IRawElementProviderSimple; var phnode: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaNodeFromProvider';
+function UiaGetRootNode(var phnode: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetRootNode';
+procedure UiaRegisterProviderCallback(pCallback: PUiaProviderCallback); overload; stdcall; external 'uiautomationcore.dll' name 'UiaRegisterProviderCallback';
+function UiaLookupId(aType: AutomationIdentifierType; constref pGuid: TGUID): Integer; overload; stdcall; external 'uiautomationcore.dll' name 'UiaLookupId';
+function UiaGetReservedNotSupportedValue(out punkNotSupportedValue: IUnknown): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetReservedNotSupportedValue';
+function UiaGetReservedMixedAttributeValue(out punkMixedAttributeValue: IUnknown): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaGetReservedMixedAttributeValue';
+function UiaClientsAreListening: BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaClientsAreListening';
+function UiaRaiseAutomationPropertyChangedEvent(pProvider: IRawElementProviderSimple; id: UIA_PROPERTY_ID; oldValue: VARIANT_; newValue: VARIANT_): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAutomationPropertyChangedEvent';
+function UiaRaiseAutomationEvent(pProvider: IRawElementProviderSimple; id: UIA_EVENT_ID): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAutomationEvent';
+function UiaRaiseStructureChangedEvent(pProvider: IRawElementProviderSimple; aStructureChangeType: StructureChangeType; pRuntimeId: PInteger; cRuntimeIdLen: Integer): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseStructureChangedEvent';
+function UiaRaiseAsyncContentLoadedEvent(pProvider: IRawElementProviderSimple; aAsyncContentLoadedState: AsyncContentLoadedState; percentComplete: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseAsyncContentLoadedEvent';
+function UiaRaiseTextEditTextChangedEvent(pProvider: IRawElementProviderSimple; aTextEditChangeType: TextEditChangeType; var pChangedData: SAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseTextEditTextChangedEvent';
+function UiaRaiseChangesEvent(pProvider: IRawElementProviderSimple; eventIdCount: Integer; var pUiaChanges: UiaChangeInfo): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseChangesEvent';
+function UiaRaiseNotificationEvent(provider: IRawElementProviderSimple; aNotificationKind: NotificationKind; aNotificationProcessing: NotificationProcessing; displayString: BSTR; activityId: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseNotificationEvent';
+function UiaRaiseActiveTextPositionChangedEvent(provider: IRawElementProviderSimple; textRange: ITextRangeProvider = nil): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseActiveTextPositionChangedEvent';
+function UiaAddEvent(aHnode: HUIANODE; eventId: Integer; pCallback: PUiaEventCallback; scope: TreeScope; pProperties: PInteger; cProperties: Integer; var pRequest: UiaCacheRequest; var phEvent: HUIAEVENT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaAddEvent';
+function UiaRemoveEvent(hEvent: HUIAEVENT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaRemoveEvent';
+function UiaEventAddWindow(hEvent: HUIAEVENT; aHwnd: HWND): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaEventAddWindow';
+function UiaEventRemoveWindow(hEvent: HUIAEVENT; aHwnd: HWND): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaEventRemoveWindow';
+function DockPattern_SetDockPosition(hobj: HUIAPATTERNOBJECT; aDockPosition: DockPosition): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'DockPattern_SetDockPosition';
+function ExpandCollapsePattern_Collapse(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ExpandCollapsePattern_Collapse';
+function ExpandCollapsePattern_Expand(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ExpandCollapsePattern_Expand';
+function GridPattern_GetItem(hobj: HUIAPATTERNOBJECT; row: Integer; aColumn: Integer; var pResult: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'GridPattern_GetItem';
+function InvokePattern_Invoke(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'InvokePattern_Invoke';
+function MultipleViewPattern_GetViewName(hobj: HUIAPATTERNOBJECT; viewId: Integer; var ppStr: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'MultipleViewPattern_GetViewName';
+function MultipleViewPattern_SetCurrentView(hobj: HUIAPATTERNOBJECT; viewId: Integer): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'MultipleViewPattern_SetCurrentView';
+function RangeValuePattern_SetValue(hobj: HUIAPATTERNOBJECT; aVal: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'RangeValuePattern_SetValue';
+function ScrollItemPattern_ScrollIntoView(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ScrollItemPattern_ScrollIntoView';
+function ScrollPattern_Scroll(hobj: HUIAPATTERNOBJECT; horizontalAmount: ScrollAmount; verticalAmount: ScrollAmount): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ScrollPattern_Scroll';
+function ScrollPattern_SetScrollPercent(hobj: HUIAPATTERNOBJECT; horizontalPercent: Double; verticalPercent: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ScrollPattern_SetScrollPercent';
+function SelectionItemPattern_AddToSelection(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_AddToSelection';
+function SelectionItemPattern_RemoveFromSelection(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_RemoveFromSelection';
+function SelectionItemPattern_Select(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'SelectionItemPattern_Select';
+function TogglePattern_Toggle(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TogglePattern_Toggle';
+function TransformPattern_Move(hobj: HUIAPATTERNOBJECT; x: Double; y: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Move';
+function TransformPattern_Resize(hobj: HUIAPATTERNOBJECT; width: Double; height: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Resize';
+function TransformPattern_Rotate(hobj: HUIAPATTERNOBJECT; degrees: Double): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TransformPattern_Rotate';
+function ValuePattern_SetValue(hobj: HUIAPATTERNOBJECT; pVal: PWSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ValuePattern_SetValue';
+function WindowPattern_Close(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_Close';
+function WindowPattern_SetWindowVisualState(hobj: HUIAPATTERNOBJECT; state: WindowVisualState): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_SetWindowVisualState';
+function WindowPattern_WaitForInputIdle(hobj: HUIAPATTERNOBJECT; milliseconds: Integer; var pResult: BOOL): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'WindowPattern_WaitForInputIdle';
+function TextPattern_GetSelection(hobj: HUIAPATTERNOBJECT; pRetVal: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_GetSelection';
+function TextPattern_GetVisibleRanges(hobj: HUIAPATTERNOBJECT; pRetVal: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_GetVisibleRanges';
+function TextPattern_RangeFromChild(hobj: HUIAPATTERNOBJECT; hnodeChild: HUIANODE; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_RangeFromChild';
+function TextPattern_RangeFromPoint(hobj: HUIAPATTERNOBJECT; aPoint: UiaPoint; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_RangeFromPoint';
+function TextPattern_get_DocumentRange(hobj: HUIAPATTERNOBJECT; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_get_DocumentRange';
+function TextPattern_get_SupportedTextSelection(hobj: HUIAPATTERNOBJECT; var pRetVal: SupportedTextSelection): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextPattern_get_SupportedTextSelection';
+function TextRange_Clone(hobj: HUIATEXTRANGE; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_Clone';
+function TextRange_Compare(hobj: HUIATEXTRANGE; range: HUIATEXTRANGE; var pRetVal: BOOL): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_Compare';
+function TextRange_CompareEndpoints(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; targetRange: HUIATEXTRANGE; targetEndpoint: TextPatternRangeEndpoint; pRetVal: PInteger): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_CompareEndpoints';
+function TextRange_ExpandToEnclosingUnit(hobj: HUIATEXTRANGE; aUnit: TextUnit): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_ExpandToEnclosingUnit';
+function TextRange_GetAttributeValue(hobj: HUIATEXTRANGE; aAttributeId: Integer; var pRetVal: VARIANT_): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetAttributeValue';
+function TextRange_FindAttribute(hobj: HUIATEXTRANGE; aAttributeId: Integer; aVal: VARIANT_; backward: BOOL; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_FindAttribute';
+function TextRange_FindText(hobj: HUIATEXTRANGE; text: BSTR; backward: BOOL; ignoreCase: BOOL; var pRetVal: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_FindText';
+function TextRange_GetBoundingRectangles(hobj: HUIATEXTRANGE; pRetVal: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetBoundingRectangles';
+function TextRange_GetEnclosingElement(hobj: HUIATEXTRANGE; var pRetVal: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetEnclosingElement';
+function TextRange_GetText(hobj: HUIATEXTRANGE; maxLength: Integer; var pRetVal: BSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetText';
+function TextRange_Move(hobj: HUIATEXTRANGE; aUnit: TextUnit; count: Integer; pRetVal: PInteger): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_Move';
+function TextRange_MoveEndpointByUnit(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; aUnit: TextUnit; count: Integer; pRetVal: PInteger): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_MoveEndpointByUnit';
+function TextRange_MoveEndpointByRange(hobj: HUIATEXTRANGE; endpoint: TextPatternRangeEndpoint; targetRange: HUIATEXTRANGE; targetEndpoint: TextPatternRangeEndpoint): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_MoveEndpointByRange';
+function TextRange_Select(hobj: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_Select';
+function TextRange_AddToSelection(hobj: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_AddToSelection';
+function TextRange_RemoveFromSelection(hobj: HUIATEXTRANGE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_RemoveFromSelection';
+function TextRange_ScrollIntoView(hobj: HUIATEXTRANGE; alignToTop: BOOL): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_ScrollIntoView';
+function TextRange_GetChildren(hobj: HUIATEXTRANGE; pRetVal: PPSAFEARRAY): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'TextRange_GetChildren';
+function ItemContainerPattern_FindItemByProperty(hobj: HUIAPATTERNOBJECT; hnodeStartAfter: HUIANODE; propertyId: Integer; value: VARIANT_; var pFound: HUIANODE): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'ItemContainerPattern_FindItemByProperty';
+function LegacyIAccessiblePattern_Select(hobj: HUIAPATTERNOBJECT; flagsSelect: Integer): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_Select';
+function LegacyIAccessiblePattern_DoDefaultAction(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_DoDefaultAction';
+function LegacyIAccessiblePattern_SetValue(hobj: HUIAPATTERNOBJECT; szValue: PWSTR): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_SetValue';
+function LegacyIAccessiblePattern_GetIAccessible(hobj: HUIAPATTERNOBJECT; out pAccessible: IAccessible): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'LegacyIAccessiblePattern_GetIAccessible';
+function SynchronizedInputPattern_StartListening(hobj: HUIAPATTERNOBJECT; inputType: SynchronizedInputType): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'SynchronizedInputPattern_StartListening';
+function SynchronizedInputPattern_Cancel(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'SynchronizedInputPattern_Cancel';
+function VirtualizedItemPattern_Realize(hobj: HUIAPATTERNOBJECT): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'VirtualizedItemPattern_Realize';
+function UiaPatternRelease(hobj: HUIAPATTERNOBJECT): BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaPatternRelease';
+function UiaTextRangeRelease(hobj: HUIATEXTRANGE): BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaTextRangeRelease';
+function UiaReturnRawElementProvider(aHwnd: HWND; aWParam: WPARAM; aLParam: LPARAM; el: IRawElementProviderSimple): LRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaReturnRawElementProvider';
+function UiaHostProviderFromHwnd(aHwnd: HWND; out ppProvider: IRawElementProviderSimple): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaHostProviderFromHwnd';
+function UiaProviderForNonClient(aHwnd: HWND; idObject: Integer; idChild: Integer; out ppProvider: IRawElementProviderSimple): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaProviderForNonClient';
+function UiaIAccessibleFromProvider(pProvider: IRawElementProviderSimple; dwFlags: Cardinal; out ppAccessible: IAccessible; out pvarChild: VARIANT_): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaIAccessibleFromProvider';
+function UiaProviderFromIAccessible(pAccessible: IAccessible; idChild: Integer; dwFlags: Cardinal; out ppProvider: IRawElementProviderSimple): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaProviderFromIAccessible';
+function UiaDisconnectAllProviders: HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaDisconnectAllProviders';
+function UiaDisconnectProvider(pProvider: IRawElementProviderSimple): HRESULT; overload; stdcall; external 'uiautomationcore.dll' name 'UiaDisconnectProvider';
+function UiaHasServerSideProvider(aHwnd: HWND): BOOL; overload; stdcall; external 'uiautomationcore.dll' name 'UiaHasServerSideProvider';
+function RegisterPointerInputTarget(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; overload; stdcall; external 'user32.dll' name 'RegisterPointerInputTarget';
+function UnregisterPointerInputTarget(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; overload; stdcall; external 'user32.dll' name 'UnregisterPointerInputTarget';
+function RegisterPointerInputTargetEx(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE; fObserve: BOOL): BOOL; overload; stdcall; external 'user32.dll' name 'RegisterPointerInputTargetEx';
+function UnregisterPointerInputTargetEx(aHwnd: HWND; pointerType: POINTER_INPUT_TYPE): BOOL; overload; stdcall; external 'user32.dll' name 'UnregisterPointerInputTargetEx';
+procedure NotifyWinEvent(event: Cardinal; aHwnd: HWND; idObject: Integer; idChild: Integer); overload; stdcall; external 'user32.dll' name 'NotifyWinEvent';
+function SetWinEventHook(eventMin: Cardinal; eventMax: Cardinal; hmodWinEventProc: HMODULE; pfnWinEventProc: WINEVENTPROC; idProcess: Cardinal; idThread: Cardinal; dwFlags: Cardinal): HWINEVENTHOOK; overload; stdcall; external 'user32.dll' name 'SetWinEventHook';
+function IsWinEventHookInstalled(event: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'IsWinEventHookInstalled';
+function UnhookWinEvent(aHWinEventHook: HWINEVENTHOOK): BOOL; overload; stdcall; external 'user32.dll' name 'UnhookWinEvent';
 
 implementation
 

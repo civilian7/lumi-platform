@@ -67,6 +67,7 @@ type
   PuserHENHMETAFILE = Win32.Core.Shell.PuserHENHMETAFILE;
   PuserHMETAFILEPICT = Win32.Core.Shell.PuserHMETAFILEPICT;
   PremoteMETAFILEPICT = Win32.Core.Shell.PremoteMETAFILEPICT;
+  PIMAGE_FILE_MACHINES = Win32.Core.Shell.PIMAGE_FILE_MACHINES;
   ANON_OBJECT_HEADER = Win32.Core.Shell.ANON_OBJECT_HEADER;
   ANON_OBJECT_HEADER_BIGOBJ = Win32.Core.Shell.ANON_OBJECT_HEADER_BIGOBJ;
   ANON_OBJECT_HEADER_V2 = Win32.Core.Shell.ANON_OBJECT_HEADER_V2;
@@ -3053,7 +3054,7 @@ const
   NUMA_NO_PREFERRED_NODE = $FFFFFFFF;
   REDBOOK_DIGITAL_AUDIO_EXTRACTION_INFO_VERSION = 1;
 
-function RtlGetImageFileMachines(DosFileName: PWSTR; out MachineTypeFlags: IMAGE_FILE_MACHINES): Cardinal; stdcall; external 'ntdll.dll' name 'RtlGetImageFileMachines';
+function RtlGetImageFileMachines(DosFileName: PWSTR; out MachineTypeFlags: IMAGE_FILE_MACHINES): Cardinal; overload; stdcall; external 'ntdll.dll' name 'RtlGetImageFileMachines';
 
 implementation
 

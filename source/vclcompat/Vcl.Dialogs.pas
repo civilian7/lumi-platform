@@ -10,7 +10,7 @@ unit Vcl.Dialogs;
 interface
 
 uses
-  Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, SCPlatformForms, export UI.Dialogs;
+  Winapi.Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, SCPlatformForms, export UI.Dialogs;
 
 type
   TMsgDlgType = System.UITypes.TMsgDlgType;
@@ -70,9 +70,8 @@ type
     function DoExecute(Func: Pointer): Bool; overload;
   public
     constructor Create(AOwner: TComponent); override;
-    function Execute(AOwnerWindow: Win32.Foundation.HWND): Boolean; overload; override;
-    { Delphi's, with its HWND type (SC overrides this one) }
-    function Execute(ParentWnd: Windows.HWND): Boolean; reintroduce; overload; virtual;
+    { Delphi's (SC overrides it): Winapi.Windows' HWND is the platform's }
+    function Execute(ParentWnd: HWND): Boolean; overload; override;
   published
     property Options: TOpenOptions read FOpenOptions write SetOpenOptions default [ofHideReadOnly, ofEnableSizing];
   end;
@@ -80,7 +79,7 @@ type
   TSaveDialog = class(TOpenDialog)
   public
     constructor Create(AOwner: TComponent); override;
-    function Execute(ParentWnd: Windows.HWND): Boolean; override;
+    function Execute(ParentWnd: Winapi.Windows.HWND): Boolean; override;
   end;
 
   TFileTypeItem = class(TCollectionItem)
@@ -157,7 +156,7 @@ procedure ShowMessage(const Msg: string);
 implementation
 
 uses
-  CommDlg, Win32.System.Com, Win32.Macros;
+  Winapi.CommDlg, Win32.System.Com, Win32.Macros;
 
 function MessageDlg(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons; HelpCtx: Longint): Integer;
 begin
@@ -285,7 +284,7 @@ function TOpenDialog.DoExecute(Func: Pointer; ParentWnd: Win32.Foundation.HWND):
 var
   NoData: Integer;
 begin
-  FSaving := (Func = @CommDlg.GetSaveFileNameW) or (Func = @CommDlg.GetSaveFileName);
+  FSaving := (Func = @Winapi.CommDlg.GetSaveFileNameW) or (Func = @Winapi.CommDlg.GetSaveFileName);
   FParentWnd := ParentWnd;
   NoData := 0;
   Result := TaskModalDialog(Func, NoData);
@@ -296,14 +295,9 @@ begin
   Result := DoExecute(Func, Win32.Foundation.HWND(GetActiveWindow));
 end;
 
-function TOpenDialog.Execute(AOwnerWindow: Win32.Foundation.HWND): Boolean;
+function TOpenDialog.Execute(ParentWnd: HWND): Boolean;
 begin
-  Result := Execute(Windows.HWND(AOwnerWindow));
-end;
-
-function TOpenDialog.Execute(ParentWnd: Windows.HWND): Boolean;
-begin
-  Result := DoExecute(@CommDlg.GetOpenFileNameW, Win32.Foundation.HWND(ParentWnd));
+  Result := DoExecute(@Winapi.CommDlg.GetOpenFileNameW, ParentWnd);
 end;
 
 constructor TSaveDialog.Create(AOwner: TComponent);
@@ -312,9 +306,9 @@ begin
   SetOpenOptions([ofHideReadOnly, ofEnableSizing, ofOverwritePrompt]);
 end;
 
-function TSaveDialog.Execute(ParentWnd: Windows.HWND): Boolean;
+function TSaveDialog.Execute(ParentWnd: Winapi.Windows.HWND): Boolean;
 begin
-  Result := DoExecute(@CommDlg.GetSaveFileNameW, Win32.Foundation.HWND(ParentWnd));
+  Result := DoExecute(@Winapi.CommDlg.GetSaveFileNameW, ParentWnd);
 end;
 
 { ---- TFileTypeItems ---- }

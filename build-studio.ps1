@@ -28,10 +28,10 @@ $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object 
 $roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
   $r
-  # source\rtl\fpc and source\rtl\win32: the FPC units and the Windows API bindings are built by lumi lib
-  # with their own options (lib\win64\fpc, static.cfg); their sources on this path would be recompiled here
-  # with the SC profile's
-  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(fpc|win32)(\\|$)' } | ForEach-Object FullName
+  # source\rtl\fpc, win32 and winapi: the FPC units, the Windows API bindings and Delphi's Winapi.* names over
+  # them are built by lumi lib with their own options (lib\win64\fpc, static.cfg); their sources on this path
+  # would be recompiled here with the SC profile's
+  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(fpc|win32|winapi)(\\|$)' } | ForEach-Object FullName
 }
 # the IDE's open API from its one source (source\ide\api\*.json): IdeApiDefs.pas and api\README.md written again,
 # the menu commands without a method warned (LUMI3001)
@@ -55,7 +55,7 @@ if ($Packages) {
   # The platform's packages come from their ppus in lib\win64 (lumi lib): their sources stay off the path,
   # or the SC profile's options would recompile them here and the packages would not match.
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
-  $pkgRoots = @('vclcompat', 'rtl\winapi', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+  $pkgRoots = @('vclcompat', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
   $pkgRoots += Join-Path $Root 'tools\common'
   $pkgPaths = foreach ($r in $pkgRoots) {

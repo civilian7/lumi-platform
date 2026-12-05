@@ -31,7 +31,8 @@ unit ComObj;
       WinApi.Windows,System.Types,System.Variants,System.SysUtils,WinApi.Activex,System.Classes;
 {$ELSE FPC_DOTTEDUNITS}
     uses
-      Windows,Types,Variants,Sysutils,ActiveX,classes;
+      { the platform's Winapi.Windows and Winapi.ActiveX (Win32.*), not FPC's windows and activex }
+      Winapi.Windows,Types,Variants,Sysutils,Winapi.ActiveX,classes;
 {$ENDIF FPC_DOTTEDUNITS}
 
     type
@@ -130,7 +131,7 @@ unit ComObj;
         function _Release: Integer; stdcall;
 
         { ISupportErrorInfo }
-        function InterfaceSupportsErrorInfo(const iid: TIID): HResult; stdcall;
+        function InterfaceSupportsErrorInfo(constref iid: TIID): HResult; stdcall;
       public
         constructor Create;
         constructor CreateAggregated(const Controller: IUnknown);
@@ -178,14 +179,14 @@ unit ComObj;
         function _AddRef: Integer; stdcall;
         function _Release: Integer; stdcall;
         { IClassFactory }
-        function CreateInstance(const UnkOuter: IUnknown; const IID: TGUID;
+        function CreateInstance(UnkOuter: IUnknown; constref IID: TGUID;
           out Obj): HResult; stdcall;
         function LockServer(fLock: BOOL): HResult; stdcall;
         { IClassFactory2 }
         function GetLicInfo(var licInfo: TLicInfo): HResult; stdcall;
-        function RequestLicKey(dwResrved: DWORD; out bstrKey: WideString): HResult; stdcall;
-        function CreateInstanceLic(const unkOuter: IUnknown; const unkReserved: IUnknown;
-          const iid: TIID; const bstrKey: WideString; out vObject): HResult; stdcall;
+        function RequestLicKey(dwResrved: DWORD; out bstrKey: PWideChar): HResult; stdcall;
+        function CreateInstanceLic(unkOuter: IUnknown; unkReserved: IUnknown;
+          constref iid: TIID; bstrKey: PWideChar; out vObject): HResult; stdcall;
       public
         constructor Create(ComServer: TComServerObject; ComClass: TComClass;
           const ClassID: TGUID; const Name, Description: string;
@@ -277,7 +278,7 @@ unit ComObj;
         function Invoke(DispID: LongInt;const iid : TGUID; LocaleID : longint; Flags: Word;var params; VarResult,ExcepInfo,ArgErr : pointer) : HResult;stdcall;
 
         { ISupportErrorInfo }
-        function  InterfaceSupportsErrorInfo(CONST riid: TIID):HResult;StdCall;
+        function  InterfaceSupportsErrorInfo(constref riid: TIID):HResult;StdCall;
       public
         function SafeCallException(ExceptObject: TObject; ExceptAddr: Pointer): HResult; override;
         constructor Create(TypeLib: ITypeLib; const Guid: TGuid);
@@ -344,7 +345,8 @@ implementation
       WinApi.Comconst, WinApi.Ole2, {$ifndef dummy_reg} System.Registry, {$endif} System.RtlConsts;
 {$ELSE FPC_DOTTEDUNITS}
     uses
-      ComConst, Ole2, {$ifndef dummy_reg} Registry, {$endif} RtlConsts;
+      { not FPC's Ole2 (on its windows unit): the platform's Winapi.ActiveX has it all }
+      ComConst, {$ifndef dummy_reg} Registry, {$endif} RtlConsts;
 {$ENDIF FPC_DOTTEDUNITS}
 
     var
@@ -586,7 +588,7 @@ implementation
      var
        progid : LPOLESTR;
      begin
-       OleCheck(ProgIDFromCLSID(@classID,progid));
+       OleCheck(ProgIDFromCLSID(classID,progid));
        result:=progid;
        CoTaskMemFree(progid);
      end;
@@ -636,18 +638,23 @@ implementation
 {$ifndef wince}
      var
        info : IErrorInfo;
-       descr,src,helpfile : widestring;
+       { the platform's IErrorInfo hands back BSTRs (PWideChar): freed here }
+       descr,src,helpfile : PWideChar;
        helpctx : DWORD;
+       sdescr,ssrc,shelpfile : widestring;
 {$endif wince}
      begin
 {$ifndef wince}
        if GetErrorInfo(0,info)=S_OK then
          begin
+           descr:=nil; src:=nil; helpfile:=nil;
            info.GetDescription(descr);
            info.GetSource(src);
            info.GetHelpFile(helpfile);
            info.GetHelpContext(helpctx);
-           raise EOleException.Create(descr,err,src,helpfile,helpctx) at addr;
+           sdescr:=descr; ssrc:=src; shelpfile:=helpfile;
+           SysFreeString(descr); SysFreeString(src); SysFreeString(helpfile);
+           raise EOleException.Create(sdescr,err,ssrc,shelpfile,helpctx) at addr;
          end
        else
 {$endif wince}
@@ -809,7 +816,7 @@ implementation
       end;
 
 
-    function TComObject.InterfaceSupportsErrorInfo(const iid: TIID): HResult; stdcall;
+    function TComObject.InterfaceSupportsErrorInfo(constref iid: TIID): HResult; stdcall;
       begin
         if assigned(GetInterfaceEntry(iid)) then
           Result:=S_OK
@@ -936,8 +943,8 @@ implementation
       end;
 
 
-    function TComObjectFactory.CreateInstance(const UnkOuter: IUnknown;
-      const IID: TGUID; out Obj): HResult; stdcall;
+    function TComObjectFactory.CreateInstance(UnkOuter: IUnknown;
+      constref IID: TGUID; out Obj): HResult; stdcall;
       var
         comObject: TComObject;
       begin
@@ -980,7 +987,7 @@ implementation
       end;
 
 
-    function TComObjectFactory.RequestLicKey(dwResrved: DWORD; out bstrKey: WideString): HResult; stdcall;
+    function TComObjectFactory.RequestLicKey(dwResrved: DWORD; out bstrKey: PWideChar): HResult; stdcall;
       begin
 {$ifdef DEBUG_COM}
          if printcom then
@@ -991,8 +998,8 @@ implementation
       end;
 
 
-    function TComObjectFactory.CreateInstanceLic(const unkOuter: IUnknown;
-      const unkReserved: IUnknown; const iid: TIID; const bstrKey: WideString; out
+    function TComObjectFactory.CreateInstanceLic(unkOuter: IUnknown;
+      unkReserved: IUnknown; constref iid: TIID; bstrKey: PWideChar; out
       vObject): HResult; stdcall;
       begin
 {$ifdef DEBUG_COM}
@@ -1659,14 +1666,14 @@ HKCR
       AInstancing: TClassInstancing; AThreadingModel: TThreadingModel = tmSingle);
       var
         TypedName, TypedDescription, TypedVersion: WideString;
-        ppTypeAttr: lpTYPEATTR;
+        ppTypeAttr: PTypeAttr;
       begin
         //TDB get name and description from typelib (check if this is a valid guid)
         OleCheck(AComServer.GetTypeLib.GetTypeInfoOfGuid(AClassID, FClassInfo));
 
         //bug FPC 0010569 - http://msdn2.microsoft.com/en-us/library/ms221396(VS.85).aspx
-        OleCheck(FClassInfo.GetDocumentation(-1, @TypedName, @TypedDescription, nil, nil));
-        FClassInfo.GetTypeAttr(ppTypeAttr);
+        OleCheck(FClassInfo.GetDocumentation(-1, PBSTR(@TypedName), PBSTR(@TypedDescription), nil, nil));
+        FClassInfo.GetTypeAttr(@ppTypeAttr);
         try
           FTypeInfoCount := ppTypeAttr^.cImplTypes;
           TypedVersion := '';
@@ -1677,7 +1684,7 @@ HKCR
               TypedVersion := TypedVersion + '.' + IntToStr(ppTypeAttr^.wMinorVerNum)
           end;
         finally
-          FClassInfo.ReleaseTypeAttr(ppTypeAttr);
+          FClassInfo.ReleaseTypeAttr(ppTypeAttr^);
         end;
 
         inherited Create(AComServer, TypedComClass, AClassID, TypedName, TypedVersion, TypedDescription, AInstancing, AThreadingModel);
@@ -1720,11 +1727,11 @@ HKCR
           if FComServer.TypeLib = nil then
             raise Exception.Create('TypeLib is not set!');
 
-          OleCheck(FComServer.TypeLib.GetLibAttr(ptla));
+          OleCheck(FComServer.TypeLib.GetLibAttr(@ptla));
           try
             CreateRegKey('CLSID\' + GUIDToString(ClassID) + '\TypeLib', '', GUIDToString(ptla^.GUID));
           finally
-            FComServer.TypeLib.ReleaseTLibAttr(ptla);
+            FComServer.TypeLib.ReleaseTLibAttr(ptla^);
           end;
         end else
         begin
@@ -1769,7 +1776,7 @@ HKCR
         WriteLn('TAutoIntfObject.GetIDsOfNames: ', GUIDToString(iid));
 {$endif}
         //return typeinfo->GetIDsOfNames(names, n, dispids);
-        Result := fTypeInfo.GetIDsOfNames(names, NameCount, lpDISPID(DispIDs)^);
+        Result := fTypeInfo.GetIDsOfNames(names, NameCount, DispIDs);
       end;
 
     function TAutoIntfObject.Invoke(DispID: LongInt; const iid: TGUID;
@@ -1789,7 +1796,7 @@ HKCR
           Result := fTypeInfo.Invoke(fInterfacePointer, DispID, Flags, TDispParams(params), VarResult, ExcepInfo, ArgErr);
       end;
 
-    function TAutoIntfObject.InterfaceSupportsErrorInfo(const riid: TIID): HResult;
+    function TAutoIntfObject.InterfaceSupportsErrorInfo(constref riid: TIID): HResult;
       StdCall;
       begin
 {$ifdef DEBUG_COM}
@@ -1875,7 +1882,7 @@ HKCR
         WriteLn('TAutoIntfObject.GetIDsOfNames: ', GUIDToString(iid));
 {$endif}
         //return typeinfo->GetIDsOfNames(names, n, dispids);
-        Result := TAutoObjectFactory(Factory).ClassInfo.GetIDsOfNames(names, NameCount, lpDISPID(DispIDs)^);
+        Result := TAutoObjectFactory(Factory).ClassInfo.GetIDsOfNames(names, NameCount, DispIDs);
       end;
 
     function TAutoObject.Invoke(DispID: LongInt; const iid: TGUID;
@@ -1903,15 +1910,15 @@ HKCR
       AutoClass: TAutoClass; const AClassID: TGUID; AInstancing: TClassInstancing;
       AThreadingModel: TThreadingModel);
          var
-           ppTypeAttr: lpTYPEATTR;
+           ppTypeAttr: PTypeAttr;
       begin
         inherited Create(AComServer, AutoClass, AClassID, AInstancing, AThreadingModel);
         FDispTypeInfo := GetInterfaceTypeInfo(IMPLTYPEFLAG_FDEFAULT);
-        OleCheck(FDispTypeInfo.GetTypeAttr(ppTypeAttr));
+        OleCheck(FDispTypeInfo.GetTypeAttr(@ppTypeAttr));
         try
           FDispIntfEntry := GetIntfEntry(ppTypeAttr^.guid);
         finally
-          FDispTypeInfo.ReleaseTypeAttr(ppTypeAttr);
+          FDispTypeInfo.ReleaseTypeAttr(ppTypeAttr^);
         end;
       end;
 

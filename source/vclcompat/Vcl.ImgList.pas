@@ -8,7 +8,7 @@ unit Vcl.ImgList;
 interface
 
 uses
-  Windows, CommCtrl, SysUtils, Classes, System.UITypes, Vcl.Graphics;
+  Winapi.Windows, Winapi.CommCtrl, SysUtils, Classes, System.UITypes, Vcl.Graphics;
 
 type
   TImageIndex = System.UITypes.TImageIndex;

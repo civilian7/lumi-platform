@@ -1,5 +1,8 @@
 unit Winapi.CommonTypes;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { The part of Delphi's Winapi.CommonTypes that SC uses, for MoonCompiler (FPC). }
 
 interface

@@ -59,7 +59,7 @@ type
     { IRawElementProviderSimple }
     function get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
     function GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
-    function GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT): HRESULT; stdcall;
+    function GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT_): HRESULT; stdcall;
     function get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall; virtual;
     { IRawElementProviderFragment }
     function Navigate(aDirection: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
@@ -102,26 +102,26 @@ var
 
 { ---- VARIANT, by its x64 layout: vt at 0, the value at 8 ---- }
 
-procedure VarClear(out V: VARIANT);
+procedure VarClear(out V: VARIANT_);
 begin
   FillChar(V, SizeOf(V), 0);
 end;
 
-procedure VarStr(out V: VARIANT; const S: string);
+procedure VarStr(out V: VARIANT_; const S: string);
 begin
   VarClear(V);
   PWord(@V)^ := Word(VT_BSTR);
   PPointer(PByte(@V) + 8)^ := SysAllocString(PWideChar(UnicodeString(S)));
 end;
 
-procedure VarInt(out V: VARIANT; I: Integer);
+procedure VarInt(out V: VARIANT_; I: Integer);
 begin
   VarClear(V);
   PWord(@V)^ := Word(VT_I4);
   PInteger(PByte(@V) + 8)^ := I;
 end;
 
-procedure VarBool(out V: VARIANT; B: Boolean);
+procedure VarBool(out V: VARIANT_; B: Boolean);
 begin
   VarClear(V);
   PWord(@V)^ := Word(VT_BOOL);
@@ -218,7 +218,7 @@ begin
   Result := S_OK;
 end;
 
-function TElement.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT): HRESULT; stdcall;
+function TElement.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT_): HRESULT; stdcall;
 var
   C: TControl;
 begin
@@ -621,7 +621,7 @@ procedure Notify(AControl: TControl; AWhat: Integer);
 var
   P: IRawElementProviderSimple;
   E: TElement;
-  Old, New: VARIANT;
+  Old, New: VARIANT_;
   V: string;
 begin
   case AWhat of

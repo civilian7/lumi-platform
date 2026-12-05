@@ -129,6 +129,7 @@ type
   PID3D11Counter = ^ID3D11Counter;
   PD3D11_VIEWPORT = ^D3D11_VIEWPORT;
   PID3D11Resource = ^ID3D11Resource;
+  PD3DX11_FFT_DESC = ^D3DX11_FFT_DESC;
   PID3D11Predicate = ^ID3D11Predicate;
   PID3D11Texture1D = ^ID3D11Texture1D;
   PID3D11Texture2D = ^ID3D11Texture2D;
@@ -160,6 +161,7 @@ type
   PD3D11_MESSAGE_SEVERITY = ^D3D11_MESSAGE_SEVERITY;
   PD3D11_SUBRESOURCE_DATA = ^D3D11_SUBRESOURCE_DATA;
   PD3D11_TILE_REGION_SIZE = ^D3D11_TILE_REGION_SIZE;
+  PD3DX11_FFT_BUFFER_INFO = ^D3DX11_FFT_BUFFER_INFO;
   PID3D11DepthStencilView = ^ID3D11DepthStencilView;
   PID3D11RasterizerState1 = ^ID3D11RasterizerState1;
   PID3D11RasterizerState2 = ^ID3D11RasterizerState2;
@@ -1412,6 +1414,7 @@ type
     Anonymous: D3D11_TRACE_REGISTER_Anonymous_e__Union;
     OperandIndex: Byte;
     Flags: Byte;
+    property Index1D: Word read Anonymous.Index1D write Anonymous.Index1D;
   end;
   D3D11_TRACE_STATS = record
     TraceDesc: D3D11_SHADER_TRACE_DESC;
@@ -5021,18 +5024,18 @@ const
   D3DX11_FFT_MAX_TEMP_BUFFERS = 4;
   D3DX11_FFT_MAX_DIMENSIONS = 32;
 
-function D3D11CreateDevice(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDevice';
-function D3D11CreateDeviceAndSwapChain(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; pSwapChainDesc: PDXGI_SWAP_CHAIN_DESC = nil; ppSwapChain: PIDXGISwapChain = nil; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDeviceAndSwapChain';
-function D3DDisassemble11Trace(pSrcData: Pointer; SrcDataSize: NativeUInt; pTrace: ID3D11ShaderTrace; StartStep: Cardinal; NumSteps: Cardinal; Flags: Cardinal; out ppDisassembly: ID3DBlob): HRESULT; stdcall; external 'd3dcompiler_47.dll' name 'D3DDisassemble11Trace';
-function D3DX11CreateScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; MaxScanCount: Cardinal; out ppScan: ID3DX11Scan): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateScan';
-function D3DX11CreateSegmentedScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; out ppScan: ID3DX11SegmentedScan): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateSegmentedScan';
-function D3DX11CreateFFT(pDeviceContext: ID3D11DeviceContext; constref pDesc: D3DX11_FFT_DESC; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT';
-function D3DX11CreateFFT1DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT1DReal';
-function D3DX11CreateFFT1DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT1DComplex';
-function D3DX11CreateFFT2DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT2DReal';
-function D3DX11CreateFFT2DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT2DComplex';
-function D3DX11CreateFFT3DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Z: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT3DReal';
-function D3DX11CreateFFT3DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Z: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT3DComplex';
+function D3D11CreateDevice(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; overload; stdcall; external 'd3d11.dll' name 'D3D11CreateDevice';
+function D3D11CreateDeviceAndSwapChain(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; pSwapChainDesc: PDXGI_SWAP_CHAIN_DESC = nil; ppSwapChain: PIDXGISwapChain = nil; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; overload; stdcall; external 'd3d11.dll' name 'D3D11CreateDeviceAndSwapChain';
+function D3DDisassemble11Trace(pSrcData: Pointer; SrcDataSize: NativeUInt; pTrace: ID3D11ShaderTrace; StartStep: Cardinal; NumSteps: Cardinal; Flags: Cardinal; out ppDisassembly: ID3DBlob): HRESULT; overload; stdcall; external 'd3dcompiler_47.dll' name 'D3DDisassemble11Trace';
+function D3DX11CreateScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; MaxScanCount: Cardinal; out ppScan: ID3DX11Scan): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateScan';
+function D3DX11CreateSegmentedScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; out ppScan: ID3DX11SegmentedScan): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateSegmentedScan';
+function D3DX11CreateFFT(pDeviceContext: ID3D11DeviceContext; constref pDesc: D3DX11_FFT_DESC; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT';
+function D3DX11CreateFFT1DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT1DReal';
+function D3DX11CreateFFT1DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT1DComplex';
+function D3DX11CreateFFT2DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT2DReal';
+function D3DX11CreateFFT2DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT2DComplex';
+function D3DX11CreateFFT3DReal(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Z: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT3DReal';
+function D3DX11CreateFFT3DComplex(pDeviceContext: ID3D11DeviceContext; X: Cardinal; Y: Cardinal; Z: Cardinal; Flags: Cardinal; out pBufferInfo: D3DX11_FFT_BUFFER_INFO; out ppFFT: ID3DX11FFT): HRESULT; overload; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateFFT3DComplex';
 
 implementation
 

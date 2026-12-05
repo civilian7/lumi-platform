@@ -21,6 +21,7 @@ type
   DPI_HOSTING_BEHAVIOR = Integer;
   MONITOR_DPI_TYPE = Integer;
   PROCESS_DPI_AWARENESS = Integer;
+  PPROCESS_DPI_AWARENESS = ^PROCESS_DPI_AWARENESS;
 
 const
   DCDC_DEFAULT = DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS(0);
@@ -50,35 +51,35 @@ const
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = DPI_AWARENESS_CONTEXT(-4);
   DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED = DPI_AWARENESS_CONTEXT(-5);
 
-function OpenThemeDataForDpi(aHwnd: HWND; pszClassList: PWSTR; dpi: Cardinal): HTHEME; stdcall; external 'uxtheme.dll' name 'OpenThemeDataForDpi';
-function SetDialogControlDpiChangeBehavior(aHWnd: HWND; mask: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS; values: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS): BOOL; stdcall; external 'user32.dll' name 'SetDialogControlDpiChangeBehavior';
-function GetDialogControlDpiChangeBehavior(aHWnd: HWND): DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS; stdcall; external 'user32.dll' name 'GetDialogControlDpiChangeBehavior';
-function SetDialogDpiChangeBehavior(hDlg: HWND; mask: DIALOG_DPI_CHANGE_BEHAVIORS; values: DIALOG_DPI_CHANGE_BEHAVIORS): BOOL; stdcall; external 'user32.dll' name 'SetDialogDpiChangeBehavior';
-function GetDialogDpiChangeBehavior(hDlg: HWND): DIALOG_DPI_CHANGE_BEHAVIORS; stdcall; external 'user32.dll' name 'GetDialogDpiChangeBehavior';
-function GetSystemMetricsForDpi(nIndex: SYSTEM_METRICS_INDEX; dpi: Cardinal): Integer; stdcall; external 'user32.dll' name 'GetSystemMetricsForDpi';
-function AdjustWindowRectExForDpi(var lpRect: TRect; dwStyle: WINDOW_STYLE; bMenu: BOOL; dwExStyle: WINDOW_EX_STYLE; dpi: Cardinal): BOOL; stdcall; external 'user32.dll' name 'AdjustWindowRectExForDpi';
-function LogicalToPhysicalPointForPerMonitorDPI(aHWnd: HWND; var lpPoint: TPoint): BOOL; stdcall; external 'user32.dll' name 'LogicalToPhysicalPointForPerMonitorDPI';
-function PhysicalToLogicalPointForPerMonitorDPI(aHWnd: HWND; var lpPoint: TPoint): BOOL; stdcall; external 'user32.dll' name 'PhysicalToLogicalPointForPerMonitorDPI';
-function SystemParametersInfoForDpi(uiAction: Cardinal; uiParam: Cardinal; pvParam: Pointer; fWinIni: Cardinal; dpi: Cardinal): BOOL; stdcall; external 'user32.dll' name 'SystemParametersInfoForDpi';
-function SetThreadDpiAwarenessContext(dpiContext: DPI_AWARENESS_CONTEXT): DPI_AWARENESS_CONTEXT; stdcall; external 'user32.dll' name 'SetThreadDpiAwarenessContext';
-function GetThreadDpiAwarenessContext: DPI_AWARENESS_CONTEXT; stdcall; external 'user32.dll' name 'GetThreadDpiAwarenessContext';
-function GetWindowDpiAwarenessContext(aHwnd: HWND): DPI_AWARENESS_CONTEXT; stdcall; external 'user32.dll' name 'GetWindowDpiAwarenessContext';
-function GetAwarenessFromDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): DPI_AWARENESS; stdcall; external 'user32.dll' name 'GetAwarenessFromDpiAwarenessContext';
-function GetDpiFromDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): Cardinal; stdcall; external 'user32.dll' name 'GetDpiFromDpiAwarenessContext';
-function AreDpiAwarenessContextsEqual(dpiContextA: DPI_AWARENESS_CONTEXT; dpiContextB: DPI_AWARENESS_CONTEXT): BOOL; stdcall; external 'user32.dll' name 'AreDpiAwarenessContextsEqual';
-function IsValidDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): BOOL; stdcall; external 'user32.dll' name 'IsValidDpiAwarenessContext';
-function GetDpiForWindow(aHwnd: HWND): Cardinal; stdcall; external 'user32.dll' name 'GetDpiForWindow';
-function GetDpiForSystem: Cardinal; stdcall; external 'user32.dll' name 'GetDpiForSystem';
-function GetSystemDpiForProcess(hProcess: HANDLE): Cardinal; stdcall; external 'user32.dll' name 'GetSystemDpiForProcess';
-function EnableNonClientDpiScaling(aHwnd: HWND): BOOL; stdcall; external 'user32.dll' name 'EnableNonClientDpiScaling';
-function SetProcessDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): BOOL; stdcall; external 'user32.dll' name 'SetProcessDpiAwarenessContext';
-function GetDpiAwarenessContextForProcess(hProcess: HANDLE): DPI_AWARENESS_CONTEXT; stdcall; external 'user32.dll' name 'GetDpiAwarenessContextForProcess';
-function SetThreadDpiHostingBehavior(value: DPI_HOSTING_BEHAVIOR): DPI_HOSTING_BEHAVIOR; stdcall; external 'user32.dll' name 'SetThreadDpiHostingBehavior';
-function GetThreadDpiHostingBehavior: DPI_HOSTING_BEHAVIOR; stdcall; external 'user32.dll' name 'GetThreadDpiHostingBehavior';
-function GetWindowDpiHostingBehavior(aHwnd: HWND): DPI_HOSTING_BEHAVIOR; stdcall; external 'user32.dll' name 'GetWindowDpiHostingBehavior';
-function SetProcessDpiAwareness(value: PROCESS_DPI_AWARENESS): HRESULT; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'SetProcessDpiAwareness';
-function GetProcessDpiAwareness(hprocess: HANDLE; out value: PROCESS_DPI_AWARENESS): HRESULT; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'GetProcessDpiAwareness';
-function GetDpiForMonitor(aHmonitor: HMONITOR; dpiType: MONITOR_DPI_TYPE; out dpiX: Cardinal; out dpiY: Cardinal): HRESULT; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'GetDpiForMonitor';
+function OpenThemeDataForDpi(aHwnd: HWND; pszClassList: PWSTR; dpi: Cardinal): HTHEME; overload; stdcall; external 'uxtheme.dll' name 'OpenThemeDataForDpi';
+function SetDialogControlDpiChangeBehavior(aHWnd: HWND; mask: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS; values: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS): BOOL; overload; stdcall; external 'user32.dll' name 'SetDialogControlDpiChangeBehavior';
+function GetDialogControlDpiChangeBehavior(aHWnd: HWND): DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS; overload; stdcall; external 'user32.dll' name 'GetDialogControlDpiChangeBehavior';
+function SetDialogDpiChangeBehavior(hDlg: HWND; mask: DIALOG_DPI_CHANGE_BEHAVIORS; values: DIALOG_DPI_CHANGE_BEHAVIORS): BOOL; overload; stdcall; external 'user32.dll' name 'SetDialogDpiChangeBehavior';
+function GetDialogDpiChangeBehavior(hDlg: HWND): DIALOG_DPI_CHANGE_BEHAVIORS; overload; stdcall; external 'user32.dll' name 'GetDialogDpiChangeBehavior';
+function GetSystemMetricsForDpi(nIndex: SYSTEM_METRICS_INDEX; dpi: Cardinal): Integer; overload; stdcall; external 'user32.dll' name 'GetSystemMetricsForDpi';
+function AdjustWindowRectExForDpi(var lpRect: TRect; dwStyle: WINDOW_STYLE; bMenu: BOOL; dwExStyle: WINDOW_EX_STYLE; dpi: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'AdjustWindowRectExForDpi';
+function LogicalToPhysicalPointForPerMonitorDPI(aHWnd: HWND; var lpPoint: TPoint): BOOL; overload; stdcall; external 'user32.dll' name 'LogicalToPhysicalPointForPerMonitorDPI';
+function PhysicalToLogicalPointForPerMonitorDPI(aHWnd: HWND; var lpPoint: TPoint): BOOL; overload; stdcall; external 'user32.dll' name 'PhysicalToLogicalPointForPerMonitorDPI';
+function SystemParametersInfoForDpi(uiAction: Cardinal; uiParam: Cardinal; pvParam: Pointer; fWinIni: Cardinal; dpi: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'SystemParametersInfoForDpi';
+function SetThreadDpiAwarenessContext(dpiContext: DPI_AWARENESS_CONTEXT): DPI_AWARENESS_CONTEXT; overload; stdcall; external 'user32.dll' name 'SetThreadDpiAwarenessContext';
+function GetThreadDpiAwarenessContext: DPI_AWARENESS_CONTEXT; overload; stdcall; external 'user32.dll' name 'GetThreadDpiAwarenessContext';
+function GetWindowDpiAwarenessContext(aHwnd: HWND): DPI_AWARENESS_CONTEXT; overload; stdcall; external 'user32.dll' name 'GetWindowDpiAwarenessContext';
+function GetAwarenessFromDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): DPI_AWARENESS; overload; stdcall; external 'user32.dll' name 'GetAwarenessFromDpiAwarenessContext';
+function GetDpiFromDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): Cardinal; overload; stdcall; external 'user32.dll' name 'GetDpiFromDpiAwarenessContext';
+function AreDpiAwarenessContextsEqual(dpiContextA: DPI_AWARENESS_CONTEXT; dpiContextB: DPI_AWARENESS_CONTEXT): BOOL; overload; stdcall; external 'user32.dll' name 'AreDpiAwarenessContextsEqual';
+function IsValidDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): BOOL; overload; stdcall; external 'user32.dll' name 'IsValidDpiAwarenessContext';
+function GetDpiForWindow(aHwnd: HWND): Cardinal; overload; stdcall; external 'user32.dll' name 'GetDpiForWindow';
+function GetDpiForSystem: Cardinal; overload; stdcall; external 'user32.dll' name 'GetDpiForSystem';
+function GetSystemDpiForProcess(hProcess: HANDLE): Cardinal; overload; stdcall; external 'user32.dll' name 'GetSystemDpiForProcess';
+function EnableNonClientDpiScaling(aHwnd: HWND): BOOL; overload; stdcall; external 'user32.dll' name 'EnableNonClientDpiScaling';
+function SetProcessDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT): BOOL; overload; stdcall; external 'user32.dll' name 'SetProcessDpiAwarenessContext';
+function GetDpiAwarenessContextForProcess(hProcess: HANDLE): DPI_AWARENESS_CONTEXT; overload; stdcall; external 'user32.dll' name 'GetDpiAwarenessContextForProcess';
+function SetThreadDpiHostingBehavior(value: DPI_HOSTING_BEHAVIOR): DPI_HOSTING_BEHAVIOR; overload; stdcall; external 'user32.dll' name 'SetThreadDpiHostingBehavior';
+function GetThreadDpiHostingBehavior: DPI_HOSTING_BEHAVIOR; overload; stdcall; external 'user32.dll' name 'GetThreadDpiHostingBehavior';
+function GetWindowDpiHostingBehavior(aHwnd: HWND): DPI_HOSTING_BEHAVIOR; overload; stdcall; external 'user32.dll' name 'GetWindowDpiHostingBehavior';
+function SetProcessDpiAwareness(value: PROCESS_DPI_AWARENESS): HRESULT; overload; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'SetProcessDpiAwareness';
+function GetProcessDpiAwareness(hprocess: HANDLE; out value: PROCESS_DPI_AWARENESS): HRESULT; overload; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'GetProcessDpiAwareness';
+function GetDpiForMonitor(aHmonitor: HMONITOR; dpiType: MONITOR_DPI_TYPE; out dpiX: Cardinal; out dpiY: Cardinal): HRESULT; overload; stdcall; external 'api-ms-win-shcore-scaling-l1-1-1.dll' name 'GetDpiForMonitor';
 
 implementation
 

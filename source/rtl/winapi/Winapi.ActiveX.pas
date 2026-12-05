@@ -1,29 +1,60 @@
 unit Winapi.ActiveX;
 
-{ Delphi's Winapi.ActiveX for MoonCompiler (FPC): FPC's ActiveX passed on.
-  FPC's declares OLE's POINTF as TPointF / PPointF, a plain record that would
-  hide System.Types.TPointF (with its methods) from a unit listing ActiveX
-  after Types; Delphi's does not. This unit's own names win over the ones it
-  passes on. }
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
+{ Delphi's Winapi.ActiveX: the generated Win32.* units passed on (tools\win32gen); Delphi's names and
+  parameter forms come from Win32.Delphi. COM, OLE, structured storage, VARIANT and SAFEARRAY. }
 
 interface
 
 uses
-  Windows, Types, export ActiveX;
+  Winapi.Windows,
+  Types,
+  export Win32.System.Com,
+  export Win32.System.Com.StructuredStorage,
+  export Win32.System.Ole,
+  export Win32.System.Variant,
+  export Win32.Delphi;
 
 type
   TPointF = Types.TPointF;
+  { Delphi's: a registered clipboard format (FORMATETC.cfFormat) }
+  TClipFormat = Word;
   PPointF = Types.PPointF;
+  { Delphi's name of the SDK's VARIANT record (VARIANT_ in Win32.*: VARIANT would hide System.Variant) }
+  TVariantArg = VARIANT_;
+  PVariantArg = PVARIANT_;
+  { Delphi's names of a COM (UTF-16) string }
+  POleStr = PWideChar;
+  LPOLESTR = PWideChar;
+  PPOleStr = ^POleStr;
+  { Delphi's names of a GUID used as an interface or class id, and the arrays COM passes by pointer }
+  TIID = TGUID;
+  TCLSID = TGUID;
+  { a type description's handle (ITypeInfo.GetRefTypeOfImplType) }
+  HRefType = Cardinal;
+  TDispID = Longint;
+  PDispID = ^TDispID;
+  TDispIDList = array[0..65535] of TDispID;
+  PDispIDList = ^TDispIDList;
+  TMultiQIArray = array[0..65535] of TMultiQI;
+  PMultiQIArray = ^TMultiQIArray;
 
-{ Delphi's untyped forms }
+const
+  { the base interfaces' ids as constants (Delphi's Winapi.Ole2 has them; FPC's ComObj uses them) }
+  IID_IUnknown: TGUID = '{00000000-0000-0000-C000-000000000046}';
+  IID_IDispatch: TGUID = '{00020400-0000-0000-C000-000000000046}';
+
+{ Delphi's untyped forms (the index and the value by reference) }
 function SafeArrayPutElement(psa: PSafeArray; const rgIndices; const pv): HResult; overload; stdcall;
   external 'oleaut32.dll' name 'SafeArrayPutElement';
 function SafeArrayGetElement(psa: PSafeArray; const rgIndices; out pv): HResult; overload; stdcall;
   external 'oleaut32.dll' name 'SafeArrayGetElement';
 
 type
-  { Delphi's declaration (Longint key state and effect; FPC's has DWORD) -
-    the same interface and layout }
+  { Delphi's declaration (Longint key state and effect; the metadata's has MODIFIERKEYS_FLAGS, POINTL and
+    DROPEFFECT) - the same interface and layout }
   IDropTarget = interface(IUnknown)
     ['{00000122-0000-0000-C000-000000000046}']
     function DragEnter(const dataObj: IDataObject; grfKeyState: Longint; pt: TPoint; var dwEffect: Longint): HResult; stdcall;

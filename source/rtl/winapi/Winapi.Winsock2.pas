@@ -1,43 +1,35 @@
 unit Winapi.Winsock2;
 
-{ Delphi's Winapi.Winsock2 for MoonCompiler (FPC): FPC's WinSock2 passed on,
-  plus Delphi's names and parameter forms (sendto / recvfrom with a
-  PSockAddr, the multicast request records, _FD_SET). }
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
+{ Delphi's Winapi.Winsock2: the generated Win32.* units passed on (tools\win32gen); Delphi's names and
+  parameter forms come from Win32.Delphi. Windows Sockets 2. }
 
 interface
 
 uses
-  Windows, export WinSock2;
+  Winapi.Windows,
+  export Win32.Networking.WinSock,
+  export Win32.Delphi;
 
 type
-  in6_addr = TIn6Addr;
+  { Delphi's name (the metadata's SOCKET is SOCKET_: the function socket has the name); in6_addr is the
+    metadata's IN6_ADDR already (Pascal ignores case) }
+  TSocket = SOCKET_;
 
-  ip_mreq = record
-    imr_multiaddr: TInAddr;
-    imr_interface: TInAddr;
-  end;
-  TIPMReq = ip_mreq;
-
-  ipv6_mreq = record
-    ipv6mr_multiaddr: TIn6Addr;
-    ipv6mr_interface: Cardinal;
-  end;
-  TIPv6MReq = ipv6_mreq;
-
-function sendto(s: TSocket; const Buf; len, flags: Integer; toaddr: PSockAddr; tolen: Integer): Integer; overload; stdcall;
-  external 'ws2_32.dll' name 'sendto';
-function recvfrom(s: TSocket; var Buf; len, flags: Integer; from: PSockAddr; fromlen: PInteger): Integer; overload; stdcall;
-  external 'ws2_32.dll' name 'recvfrom';
-function recvfrom(s: TSocket; var Buf; len, flags: Integer; var from: TSockAddr; var fromlen: Integer): Integer; overload; stdcall;
-  external 'ws2_32.dll' name 'recvfrom';
-
+{ FD_SET's macro (Delphi's _FD_SET) }
 procedure _FD_SET(Socket: TSocket; var FDSet: TFDSet); inline;
 
 implementation
 
 procedure _FD_SET(Socket: TSocket; var FDSet: TFDSet);
 begin
-  FD_SET(Socket, FDSet);
+  if FDSet.fd_count < Length(FDSet.fd_array) then
+  begin
+    FDSet.fd_array[FDSet.fd_count] := Socket;
+    Inc(FDSet.fd_count);
+  end;
 end;
 
 end.

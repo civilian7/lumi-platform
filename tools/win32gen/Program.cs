@@ -163,7 +163,9 @@ sealed class Meta
         if (b == "MulticastDelegate") return Kind.Delegate;
         if (b == "ValueType")
         {
-            if (HasAttr(t.GetCustomAttributes(), "NativeTypedefAttribute")) return Kind.Typedef;
+            // MetadataTypedef: a handle the SDK declares as void* but the metadata types (PRINTER_HANDLE)
+            if (HasAttr(t.GetCustomAttributes(), "NativeTypedefAttribute") || HasAttr(t.GetCustomAttributes(), "MetadataTypedefAttribute"))
+                return Kind.Typedef;
             return (t.Attributes & TypeAttributes.ExplicitLayout) != 0 ? Kind.Union : Kind.Struct;
         }
         return Kind.Other;
@@ -193,12 +195,36 @@ sealed class Config
     /// DECLSPEC_ALIGN the metadata does not record: name -> alignment and the
     /// padding that makes SizeOf a multiple of it (FPC does not round it up).
     public Dictionary<string, AlignFix> Align { get; set; } = new();
+    /// The unit of Delphi's names for the bindings ('' none): what the SDK headers' UNICODE macros give
+    /// (SendMessage for SendMessageW, WNDCLASSEX for WNDCLASSEXW) and Delphi's T/P names of the
+    /// structures (TWndClassEx, PWndClassEx). The compatibility units (Winapi.Windows) pass it on.
+    public string DelphiUnit { get; set; } = "";
+    /// Names the Delphi unit must not declare (the RTL's own: TSize, TPoint, ...).
+    public List<string> DelphiSkip { get; set; } = new();
+    /// Folders (or files) of the RTL and the platform whose T/P type names the Delphi unit must not hide
+    /// (Types.TPointF, Vcl.Graphics.TBitmap, Vcl.Forms.TMonitor): scanned at each run.
+    public List<string> DelphiSkipScan { get; set; } = new();
+    /// Delphi's names made even when a scanned unit declares them too (SyncObjs' PSecurityAttributes = Pointer:
+    /// Delphi's Winapi.Windows has it, and a pointer passes to either).
+    public List<string> DelphiKeep { get; set; } = new();
+    /// Delphi's stems that no rule gives (its names come from the C structure tags: _devicemodeW is
+    /// TDeviceModeW): stem -> metadata structure; T and P names are made of each.
+    public Dictionary<string, string> DelphiNames { get; set; } = new();
+    /// Delphi's field names where its header renamed the SDK's (NOTIFYICONDATAW.hWnd is Wnd, Pascal's case
+    /// insensitivity): structure -> { Delphi's name: the field }, a property each.
+    public Dictionary<string, Dictionary<string, string>> FieldAliases { get; set; } = new();
+    /// A field's Pascal type where the metadata's is not the C layout: structure -> { field: type }
+    /// (a POINTER_32 member of the 32-bit interop structures is 4 bytes; the metadata keeps a pointer)
+    public Dictionary<string, Dictionary<string, string>> FieldTypes { get; set; } = new();
 }
 
 sealed class AlignFix
 {
     public int Alignment { get; set; }
     public string Padding { get; set; } = "";
+    /// field -> a padding declaration before it: a DECLSPEC_ALIGN member (CONTEXT, 16) inside #pragma pack(4),
+    /// which MSVC still aligns and FPC's PACKRECORDS does not
+    public Dictionary<string, string> PadBefore { get; set; } = new();
 }
 
 // ---------- generator ----------
@@ -221,6 +247,20 @@ sealed class Gen
     readonly Queue<TypeDefinitionHandle> work = new();
     readonly Dictionary<TypeDefinitionHandle, string> pasName = new();
     readonly HashSet<string> allMetaNames;
+    // the A functions of the metadata (any namespace): a W function with one has an unsuffixed name
+    readonly HashSet<string> ansiFunctions = new(StringComparer.Ordinal);
+    // emitted structures (name, unit) and W functions with an A twin, for the Delphi unit
+    readonly List<(string name, string unit)> structsEmitted = new();
+    readonly List<MethodDefinitionHandle> unicodeFunctions = new();
+    // Param writes Delphi's form (optional pointers as var), or every structure and scalar reference a pointer
+    bool delphiForm, pointerForm;
+    // Param is writing a COM method's parameter
+    bool comSignature;
+    // with delphiForm: buffers stay pointers (Delphi's ReadProcessMemory(P, Addr, @Buf, N, Read))
+    bool bufferPointers;
+    // with delphiForm: optional pointers stay pointers, only the required ones are var (Delphi's usual
+    // RegEnumKeyEx(K, I, Name, Len, nil, nil, nil, nil))
+    bool optionalPointers;
 
     // pointer types needed: base pascal name -> max depth, by unit
     readonly Dictionary<string, Dictionary<string, int>> pointers = new();
@@ -251,6 +291,9 @@ sealed class Gen
     static readonly HashSet<string> RtlNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Input", "Output", "Text", "Error", "Exception", "Result", "Self", "HInstance", "ExitCode", "MainThreadID",
+        // System's types (Pascal is case-insensitive: the SDK's VARIANT hid System.Variant in every unit using
+        // Winapi.Windows); Delphi calls the record TVariantArg (Winapi.ActiveX)
+        "Variant", "PVariant", "OleVariant", "POleVariant", "PUnicodeString",
     };
     // mapped typedefs that are also declared under their SDK name (readability);
     // BOOLEAN and CHAR are not: they would shadow System.Boolean and System.Char
@@ -420,6 +463,7 @@ sealed class Gen
                 {
                     var md = R.GetMethodDefinition(mh);
                     var mn = R.GetString(md.Name);
+                    if (IsAnsi(md)) ansiFunctions.Add(mn);
                     if (md.GetImport().Module.IsNil || !M.ForX64(md.GetCustomAttributes()) || excluded.Contains(mn)) continue;
                     if ((wholeNs && !IsAnsi(md)) || symbols.Contains(mn))
                     {
@@ -620,6 +664,20 @@ sealed class Gen
     bool IsRecord(Ty t) => (t is NamedTy g && g.Def.IsNil && g.ExternalName == "System.Guid") || t is NamedTy n && !n.Def.IsNil &&
         (M.KindOf(n.Def) is Kind.Struct or Kind.Union) ;
 
+    bool IsGuid(Ty t) => t is NamedTy g && g.Def.IsNil && g.ExternalName == "System.Guid";
+
+    // a structure ending in a variable-length array (FlexibleArray), or holding one that does
+    bool IsVariableLength(Ty t, int depth = 0)
+    {
+        if (depth > 3 || t is not NamedTy n || n.Def.IsNil || M.KindOf(n.Def) != Kind.Struct) return false;
+        var fields = InstanceFields(n.Def);
+        if (fields.Count == 0) return false;
+        var last = fields[^1];
+        return M.HasAttr(last.GetCustomAttributes(), "FlexibleArrayAttribute") || IsVariableLength(last.DecodeSignature(M.P, null), depth + 1);
+    }
+
+    bool IsDelegate(Ty t) => t is NamedTy n && !n.Def.IsNil && M.KindOf(n.Def) == Kind.Delegate;
+
     bool IsInterface(Ty t) => t is NamedTy n && !n.Def.IsNil && M.KindOf(n.Def) == Kind.Interface;
 
     /// One parameter: "const name: T" etc.
@@ -634,6 +692,37 @@ sealed class Gen
             bool optional = (flags & ParameterAttributes.Optional) != 0 || M.HasAttr(attrs, "ReservedAttribute");
             bool array = M.HasAttr(attrs, "NativeArrayInfoAttribute") || M.HasAttr(attrs, "MemorySizeAttribute");
             var elem = pt.Elem;
+            if (comSignature && ComPointerParams.Contains(methodKey + R.GetString(p.Value.Name)))
+                return name + ": " + Pas(t, unit);
+            // a COM method takes a variable-length structure (ITEMIDLIST: SHITEMID's abID[]; SAFEARRAY) as its
+            // pointer, as Delphi's do (PItemIDList): one form only there (no overloads in a vtable). Functions
+            // have the pointer form beside the plain one
+            if (comSignature && IsVariableLength(elem))
+                return name + ": " + Pas(t, unit);
+            // the pointer form keeps a GUID by reference (Delphi's const riid: TGUID; an interface name passes as one)
+            if (pointerForm && !IsInterface(elem) && !(elem is PtrTy) && !IsGuid(elem))
+                return name + ": " + Pas(t, unit);
+            // Delphi's form (the Delphi unit's overloads): an optional pointer to a scalar is a var parameter
+            // (WriteFile(H, Buf, N, Written, nil)); a structure's stays a pointer, as Delphi has it (nil is usual:
+            // POverlapped, PSecurityAttributes). nil and @x go to the pointer form beside it
+            // a byte buffer is Delphi's untyped parameter (WriteFile(H, Buf^, N, ...), ReadFile(H, Buf[0], ...)):
+            // const when the function reads it, var when it writes
+            if (delphiForm && !bufferPointers && array && elem is PrimTy bp && bp.Code is PrimitiveTypeCode.Void or PrimitiveTypeCode.Byte)
+                return (isOut ? "var " : "const ") + name;
+            // a structure the function fills or reads in full, its size passed beside it (VirtualQuery(P, Info,
+            // SizeOf(Info)), SHGetFileInfo's optional psfi): var, nil going to the form that keeps it a pointer.
+            // Other optional ones stay pointers, as Delphi has them (WriteFile's POverlapped)
+            if (delphiForm && IsRecord(elem) && array && (!optional || !optionalPointers))
+                return "var " + name + ": " + Pas(elem, unit);
+            // a required [out] pointer to a pointer (SHGetSpecialFolderLocation's PItemIDList*): out
+            if (delphiForm && !optional && !array && isOut && elem is PtrTy outPtr && !(outPtr.Elem is PrimTy ov && ov.Code == PrimitiveTypeCode.Void))
+                return (isIn ? "var " : "out ") + name + ": " + Pas(elem, unit);
+            // a required in/out count (RegEnumKeyEx's lpcchName): var
+            if (delphiForm && !optional && !array && isIn && isOut && elem is PrimTy rp && rp.Code != PrimitiveTypeCode.Void)
+                return "var " + name + ": " + Pas(elem, unit);
+            if (delphiForm && !optionalPointers && optional && !array && ((elem is PrimTy vp && vp.Code != PrimitiveTypeCode.Void)
+                || (elem is NamedTy st && !st.Def.IsNil && M.KindOf(st.Def) is Kind.Typedef or Kind.Enum)))
+                return "var " + name + ": " + Pas(elem, unit);
             if (!optional && !array)
             {
                 // [out] void** (and IFoo** written as void**): untyped out
@@ -678,6 +767,17 @@ sealed class Gen
         ["ID2D1DeviceContext.DrawGlyphRun.measuringMode"] = "DWRITE_MEASURING_MODE(0) {NATURAL}",
     };
 
+    // COM method parameters a caller may pass nil for that the metadata does not mark [Optional] (the SDK's
+    // documentation does): pointers, as Delphi declares them (one form only in a vtable: an out one could not
+    // take nil). "Interface.Method.parameter"
+    static readonly HashSet<string> ComPointerParams = new(StringComparer.Ordinal)
+    {
+        "ITypeInfo.GetDocumentation.pdwHelpContext", "ITypeLib.GetDocumentation.pdwHelpContext",
+        "ITypeInfo.Invoke.pVarResult", "ITypeInfo.Invoke.pExcepInfo", "ITypeInfo.Invoke.puArgErr",
+        "IDispatchEx.InvokeEx.pvarRes", "IDispatchEx.InvokeEx.pei",
+    };
+    string methodKey = "";
+
     // trailing parameters that C/C++ lets a caller leave out get a Pascal default:
     // [Optional] pointers and interfaces nil, the C++ value defaults above
     void AddDefaults(MethodDefinition md, MethodSignature<Ty> sig, Dictionary<int, Parameter> byIndex, List<string> list, int offset)
@@ -707,19 +807,26 @@ sealed class Gen
         var byIndex = ps.Where(p => p.SequenceNumber > 0).ToDictionary(p => (int)p.SequenceNumber);
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var list = new List<string>();
+        comSignature = comMethod;
+        var owner = md.GetDeclaringType();
+        methodKey = owner.IsNil ? "" : NameOf(owner) + "." + R.GetString(md.Name) + ".";
         bool structReturn = comMethod && IsRecord(sig.ReturnType);
         if (structReturn)
             list.Add("out " + ParamName("retval", used) + ": " + Pas(sig.ReturnType, unit));
         for (int i = 0; i < sig.ParameterTypes.Length; i++)
         {
             Parameter? p = byIndex.TryGetValue(i + 1, out var pp) ? pp : null;
-            list.Add(Param(p, sig.ParameterTypes[i], unit, used, "p" + i, refs));
+            // the pointer form takes any callback as Pointer (Delphi's @Fn is untyped: SetUnhandledExceptionFilter(@MyFilter))
+            if (pointerForm && IsDelegate(sig.ParameterTypes[i]))
+                list.Add(ParamName(p.HasValue ? R.GetString(p.Value.Name) : "p" + i, used) + ": Pointer");
+            else
+                list.Add(Param(p, sig.ParameterTypes[i], unit, used, "p" + i, refs));
             Deps(sig.ParameterTypes[i], deps);
         }
         if (refs)
             AddDefaults(md, sig, byIndex, list, structReturn ? 1 : 0);
         Deps(sig.ReturnType, deps);
-        var ret = structReturn ? "" : Pas(sig.ReturnType, unit);
+        var ret = structReturn ? "" : pointerForm && IsDelegate(sig.ReturnType) ? "Pointer" : Pas(sig.ReturnType, unit);
         isFunction = ret != "";
         return (list.Count > 0 ? "(" + string.Join("; ", list) + ")" : "") + (isFunction ? ": " + ret : "");
     }
@@ -882,7 +989,7 @@ sealed class Gen
                     var ft = f.DecodeSignature(M.P, null);
                     string target;
                     // handles: the same type as FPC's THandle, whatever the metadata says underneath
-                    if (name.StartsWith("H") && ((ft is PrimTy pt && pt.Code is PrimitiveTypeCode.IntPtr or PrimitiveTypeCode.UIntPtr) || ft is PtrTy)) target = name is "HANDLE" or "HMODULE" or "HINSTANCE" ? "THandle" : "NativeUInt"; // THandle: System's (QWord), as FPC's windows unit has it - one type with the RTL's HMODULE
+                    if ((name.StartsWith("H") || name.EndsWith("_HANDLE")) && ((ft is PrimTy pt && pt.Code is PrimitiveTypeCode.IntPtr or PrimitiveTypeCode.UIntPtr) || ft is PtrTy)) target = name is "HANDLE" or "HMODULE" or "HINSTANCE" ? "THandle" : "NativeUInt"; // THandle: System's (QWord), as FPC's windows unit has it - one type with the RTL's HMODULE
                     else target = Pas(ft, unit);
                     var deps = new HashSet<string>(); Deps(ft, u.TypeUses);
                     u.Aliases.Add((name, $"  {Ident(name)} = {target};", deps));
@@ -921,6 +1028,7 @@ sealed class Gen
                         return;
                     }
                     if (!Claim(u, name, "struct")) return;
+                    structsEmitted.Add((name, unit));
                     var sb = new StringBuilder();
                     var valueDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var pack = t.GetLayout().PackingSize;
@@ -936,6 +1044,14 @@ sealed class Gen
                         ValueDeps(ft, valueDeps);
                         var fn = R.GetString(f.Name);
                         while (!used.Add(fn)) fn += "_";
+                        if (C.Align.TryGetValue(name, out var padFix) && padFix.PadBefore.TryGetValue(fn, out var pad))
+                            return pad + "  { padding: MSVC aligns the next member past #pragma pack }\r\n    " + FieldTextOf(f, ft, fn);
+                        return FieldTextOf(f, ft, fn);
+                    }
+                    string FieldTextOf(FieldDefinition f, Ty ft, string fn)
+                    {
+                        if (C.FieldTypes.TryGetValue(name, out var types) && types.TryGetValue(fn, out var typeOverride))
+                            return $"{Ident(fn)}: {typeOverride};  {{ {Pas(ft, unit)} in the metadata }}";
                         // an interface overlaid by a union is a raw pointer (as Delphi's TVarData)
                         if (inUnion.Contains(h) && IsInterface(ft))
                             return $"{Ident(fn)}: Pointer;  {{ {Pas(ft, unit)} }}";
@@ -969,8 +1085,60 @@ sealed class Gen
                             sb.AppendLine($"      {i}: ({FieldText(fields[i])});");
                     }
                     else
+                    {
                         foreach (var f in fields) sb.AppendLine("    " + FieldText(f));
+                        // an anonymous member in the middle (DEVMODEW's dmOrientation): no variant part, so a
+                        // property per field reaches it by its C name (Mode.dmOrientation)
+                        var props = new List<string>();
+                        void Reach(TypeDefinitionHandle nested, string path, int depth)
+                        {
+                            if (depth > 4) return;
+                            foreach (var nf in R.GetTypeDefinition(nested).GetFields().Select(fh => R.GetFieldDefinition(fh))
+                                .Where(f => (f.Attributes & FieldAttributes.Static) == 0))
+                            {
+                                var nn = R.GetString(nf.Name);
+                                var nt = nf.DecodeSignature(M.P, null);
+                                if (nn.StartsWith("Anonymous") && nt is NamedTy an && !an.Def.IsNil && NameOf(an.Def).Contains("_e__"))
+                                {
+                                    // a member the flattened type inlined (its variant part) has no name of its own;
+                                    // one it kept (a packed nested struct) is reached by name
+                                    var nestedFlat = Flattened(nested);
+                                    var inlined = nestedFlat != null && !nestedFlat.Names.Contains(nn, StringComparer.OrdinalIgnoreCase);
+                                    Reach(an.Def, inlined ? path : path + "." + Ident(nn), depth + 1);
+                                    continue;
+                                }
+                                // an interface overlaid by a union is stored as a raw pointer (see FieldText)
+                                var pt = (M.KindOf(nested) == Kind.Union || inUnion.Contains(nested)) && IsInterface(nt) ? "Pointer" : Pas(nt, unit);
+                                if (pt.StartsWith("array") || !used.Add(nn)) continue;
+                                props.Add($"    property {Ident(nn)}: {pt} read {path}.{Ident(nn)} write {path}.{Ident(nn)};");
+                            }
+                        }
+                        // and a named nested union (STGMEDIUM's u: Delphi's header has Medium.hGlobal)
+                        foreach (var f in fields)
+                        {
+                            var fn = R.GetString(f.Name);
+                            if (f.DecodeSignature(M.P, null) is NamedTy an && !an.Def.IsNil && NameOf(an.Def).Contains("_e__")
+                                && (fn.StartsWith("Anonymous") || M.KindOf(an.Def) == Kind.Union))
+                                Reach(an.Def, Ident(fn), 1);
+                        }
+                        foreach (var line in props) sb.AppendLine(line);
+                        Flat? Flattened(TypeDefinitionHandle nested)
+                        {
+                            var nestedFlat = M.KindOf(nested) == Kind.Union
+                                ? FlatUnion(nested, unit, u, new HashSet<string>(StringComparer.OrdinalIgnoreCase), 1)
+                                : FlatStruct(nested, unit, u, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            return nestedFlat != null && nestedFlat.Names.All(n => seen.Add(n)) ? nestedFlat : null;
+                        }
+                    }
                     fieldsDone:
+                    if (C.FieldAliases.TryGetValue(name, out var aliases))
+                        foreach (var (alias, field) in aliases)
+                        {
+                            var target = fields.FirstOrDefault(f => R.GetString(f.Name) == field);
+                            if (target.Name.IsNil) { report.AppendLine($"field alias {name}.{alias}: no field {field}"); continue; }
+                            sb.AppendLine($"    property {Ident(alias)}: {Pas(target.DecodeSignature(M.P, null), unit)} read {Ident(field)} write {Ident(field)};");
+                        }
                     if (fields.Count == 0) sb.AppendLine("    Reserved: Byte;");
                     if (C.Align.TryGetValue(name, out var fix))
                     {
@@ -1245,8 +1413,191 @@ sealed class Gen
             var sig = md.DecodeSignature(M.P, null);
             if (sig.Header.CallingConvention == SignatureCallingConvention.VarArgs) { report.AppendLine("varargs skipped: " + name); u.Skipped++; continue; }
             var sigText = Signature(md, sig, u.Name, false, out var isFn, u.Uses);
-            u.Functions.Add($"{(isFn ? "function" : "procedure")} {Ident(name)}{sigText}; stdcall; external '{dll}' name '{entry}';");
+            // overload: the Delphi unit's forms of the name (Win32.Delphi) are found beside it
+            u.Functions.Add($"{(isFn ? "function" : "procedure")} {Ident(name)}{sigText}; overload; stdcall; external '{dll}' name '{entry}';");
+            if (name.EndsWith('W') && ansiFunctions.Contains(name[..^1] + "A")) unicodeFunctions.Add(mh);
         }
+    }
+
+    static string NoDefaults(string signature) => Regex.Replace(signature, @"\s*=\s*[^;)]+", "");
+
+    // Delphi's names: the unsuffixed (UNICODE) functions and structures, T/P names of the structures. A name
+    // another unit declares already (or the RTL's, DelphiSkip) is not made: the report lists it.
+    void EmitDelphi()
+    {
+        if (C.DelphiUnit.Length == 0) return;
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in units.Values) taken.UnionWith(other.Idents);
+        foreach (var names in pointers.Values) taken.UnionWith(names.Keys);
+        taken.UnionWith(C.DelphiSkip);
+        var outFull = Path.GetFullPath(Path.Combine(C.Root, C.Output));
+        foreach (var scan in C.DelphiSkipScan)
+        {
+            var full = Path.Combine(C.Root, scan);
+            var files = File.Exists(full) ? new[] { full } : Directory.Exists(full)
+                ? Directory.EnumerateFiles(full, "*.*", SearchOption.AllDirectories).ToArray() : Array.Empty<string>();
+            foreach (var file in files)
+            {
+                var ext = Path.GetExtension(file).ToLowerInvariant();
+                if (ext is not (".pas" or ".pp" or ".inc") || Path.GetFullPath(file).StartsWith(outFull, StringComparison.OrdinalIgnoreCase)
+                    || file.Contains("wininc")) continue;
+                foreach (Match m in Regex.Matches(File.ReadAllText(file), @"(?m)^\s*([TP][A-Za-z0-9_]*)\s*=(?!=)"))
+                    taken.Add(m.Groups[1].Value);
+            }
+        }
+        foreach (var keep in C.DelphiKeep) taken.Remove(keep);
+        var d = U(C.DelphiUnit);
+        int skipped = 0;
+        // quiet: a name commonly there already (a pointer type of the same structure) is not reported
+        bool Take(string n, bool quiet = false)
+        {
+            if (taken.Contains(n) || Reserved.Contains(n) || RtlNames.Contains(n))
+            {
+                skipped++;
+                if (!quiet) report.AppendLine($"delphi: {n} not made (declared already)");
+                return false;
+            }
+            taken.Add(n); d.Idents.Add(n);
+            return true;
+        }
+        foreach (var (name, unit) in structsEmitted)
+        {
+            var target = Ident(name);
+            var plain = name;
+            if (name.EndsWith('W') && allMetaNames.Contains(name[..^1] + "A"))
+            {
+                plain = name[..^1];
+                if (Take(plain)) d.Aliases.Add((plain, $"  {plain} = {target};", new()));
+            }
+            if (plain.StartsWith('_')) continue;
+            d.Uses.Add(unit);
+            // TWndClassEx (Pascal ignores case), and without the underscores as Delphi writes them
+            // (SECURITY_ATTRIBUTES: TSecurityAttributes)
+            // and the W name's (TLogFontW) beside the unsuffixed one's (TLogFont)
+            foreach (var stem in new[] { plain, plain.Replace("_", ""), name, name.Replace("_", "") }.Distinct())
+            {
+                var tName = "T" + stem;
+                if (Take(tName, stem != plain && stem != name)) d.Aliases.Add((tName, $"  {tName} = {target};", new()));
+                var pName = "P" + stem;
+                if (Take(pName, true)) d.Aliases.Add((pName, $"  {pName} = ^{target};", new()));
+            }
+        }
+        foreach (var (stem, meta) in C.DelphiNames)
+        {
+            var found = structsEmitted.FirstOrDefault(s => s.Item1 == meta);
+            if (found.Item1 == null) { report.AppendLine($"delphi: {stem} -> {meta}: no such structure"); continue; }
+            d.Uses.Add(found.Item2);
+            if (Take("T" + stem)) d.Aliases.Add(("T" + stem, $"  T{stem} = {Ident(meta)};", new()));
+            if (Take("P" + stem, true)) d.Aliases.Add(("P" + stem, $"  P{stem} = ^{Ident(meta)};", new()));
+        }
+        var fnTaken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var fh in functions) fnTaken.Add(R.GetString(R.GetMethodDefinition(fh).Name));
+        // the function and, when it differs, Delphi's form beside it (both overload: this unit's name hides the
+        // namespace unit's)
+        void Both(string declName, MethodDefinition md, MethodSignature<Ty> sig, string tail)
+        {
+            var plainSig = Signature(md, sig, d.Name, false, out var isFn, d.Uses);
+            delphiForm = true;
+            var delphiSig = Signature(md, sig, d.Name, false, out _, d.Uses);
+            delphiForm = false;
+            // every reference a pointer (GetMonitorInfo(M, @Info), as Delphi declares some): @x and nil go here
+            pointerForm = true;
+            var pointerSig = Signature(md, sig, d.Name, false, out _, d.Uses);
+            pointerForm = false;
+            delphiForm = bufferPointers = true;
+            var mixedSig = Signature(md, sig, d.Name, false, out _, d.Uses);
+            optionalPointers = true;
+            var mixedNilSig = Signature(md, sig, d.Name, false, out _, d.Uses);
+            bufferPointers = false;
+            var delphiNilSig = Signature(md, sig, d.Name, false, out _, d.Uses);
+            delphiForm = optionalPointers = false;
+            var kind = isFn ? "function" : "procedure";
+            // overload always: the RTL's routines of the name stay callable beside it (SysUtils'
+            // GetEnvironmentVariable(Name): string), as Delphi's Winapi.Windows and SysUtils are.
+            // Forms that differ only in their defaults are one
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var form in new[] { plainSig, delphiSig, delphiNilSig, pointerSig, mixedSig, mixedNilSig })
+                // the parameters decide (forms differing only in the result cannot overload)
+                if (seen.Add(Regex.Replace(NoDefaults(form), @"\)\s*:[^)]*$|^:.*$", ")")))
+                    d.Functions.Add($"{kind} {Ident(declName)}{form}; overload; {tail}");
+        }
+        // Delphi's form of the functions without an A/W pair (WriteFile, ReadFile): under their own name
+        // constant names: a function of the same name (GDI's escape ENDDOC and EndDoc) is hidden by the constant in
+        // a unit that uses both; the Delphi unit declares the function again, after them
+        var constNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in units.Values)
+            foreach (var c in other.Consts)
+            {
+                var m = Regex.Match(c, @"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=");
+                if (m.Success) constNames.Add(m.Groups[1].Value);
+            }
+        var unicodeSet = new HashSet<MethodDefinitionHandle>(unicodeFunctions);
+        foreach (var mh in functions)
+        {
+            if (unicodeSet.Contains(mh)) continue;
+            var md = R.GetMethodDefinition(mh);
+            var name = R.GetString(md.Name);
+            if (name.EndsWith('W') && ansiFunctions.Contains(name[..^1] + "A")) continue;
+            var sig = md.DecodeSignature(M.P, null);
+            if (sig.Header.CallingConvention == SignatureCallingConvention.VarArgs) continue;
+            var plainSig = Signature(md, sig, d.Name, false, out _, new HashSet<string>());
+            delphiForm = true;
+            var delphiSig = Signature(md, sig, d.Name, false, out _, new HashSet<string>());
+            delphiForm = false;
+            pointerForm = true;
+            var pointerSig = Signature(md, sig, d.Name, false, out _, new HashSet<string>());
+            pointerForm = false;
+            if ((NoDefaults(plainSig) == NoDefaults(delphiSig) && NoDefaults(plainSig) == NoDefaults(pointerSig) && !constNames.Contains(name))
+                || d.Idents.Contains(name)) continue;
+            if (constNames.Contains(name)) report.AppendLine($"delphi: {name} declared again (a constant of that name hides it)");
+            d.Idents.Add(name);
+            var imp = md.GetImport();
+            var dll = R.GetString(R.GetModuleReference(imp.Module).Name).ToLowerInvariant();
+            if (!dll.Contains('.')) dll += ".dll";
+            d.Uses.Add(UnitOf(R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Namespace)));
+            Both(name, md, sig, $"stdcall; external '{dll}' name '{R.GetString(imp.Name)}';");
+        }
+        foreach (var mh in unicodeFunctions)
+        {
+            var md = R.GetMethodDefinition(mh);
+            var name = R.GetString(md.Name);
+            var plain = name[..^1];
+            // the W name's Delphi forms too (EnumFontFamiliesExW(DC, @LogFont, ...)), when they differ
+            {
+                var wSig = Signature(md, md.DecodeSignature(M.P, null), d.Name, false, out _, new HashSet<string>());
+                delphiForm = true;
+                var wDelphi = Signature(md, md.DecodeSignature(M.P, null), d.Name, false, out _, new HashSet<string>());
+                delphiForm = false;
+                pointerForm = true;
+                var wPointer = Signature(md, md.DecodeSignature(M.P, null), d.Name, false, out _, new HashSet<string>());
+                pointerForm = false;
+                if (!(NoDefaults(wSig) == NoDefaults(wDelphi) && NoDefaults(wSig) == NoDefaults(wPointer)) && !d.Idents.Contains(name))
+                {
+                    var wImp = md.GetImport();
+                    var wDll = R.GetString(R.GetModuleReference(wImp.Module).Name).ToLowerInvariant();
+                    if (!wDll.Contains('.')) wDll += ".dll";
+                    d.Idents.Add(name);
+                    Both(name, md, md.DecodeSignature(M.P, null), $"stdcall; external '{wDll}' name '{R.GetString(wImp.Name)}';");
+                }
+            }
+            // a function may hide another unit's constant or type of its name (GDI's escape EXTTEXTOUT, Shell's
+            // URLIS): the Delphi unit comes after them, and code calls the function (Delphi's Winapi.Windows has it)
+            if (d.Idents.Contains(plain) || C.DelphiSkip.Contains(plain, StringComparer.OrdinalIgnoreCase) || fnTaken.Contains(plain))
+            {
+                skipped++; report.AppendLine($"delphi: {plain} not made (a function of that name exists)"); continue;
+            }
+            if (taken.Contains(plain)) report.AppendLine($"delphi: {plain} hides another unit's constant or type");
+            d.Idents.Add(plain);
+            var imp = md.GetImport();
+            var dll = R.GetString(R.GetModuleReference(imp.Module).Name).ToLowerInvariant();
+            if (!dll.Contains('.')) dll += ".dll";
+            var sig = md.DecodeSignature(M.P, null);
+            if (sig.Header.CallingConvention == SignatureCallingConvention.VarArgs) continue;
+            var ns = R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Namespace);
+            d.Uses.Add(UnitOf(ns));
+            Both(plain, md, sig, $"stdcall; external '{dll}' name '{R.GetString(imp.Name)}';");
+        }
+        report.AppendLine($"delphi: {d.Aliases.Count} type names, {d.Functions.Count} functions, {skipped} not made");
     }
 
     // ----- writing -----
@@ -1296,6 +1647,8 @@ sealed class Gen
         EmitTypes();
         EmitConstants();
         EmitFunctions();
+        // before the pointer types: its pointer form asks for more of them
+        EmitDelphi();
         // pointer types land in the unit of their base type
         foreach (var (home, names) in pointers)
         {

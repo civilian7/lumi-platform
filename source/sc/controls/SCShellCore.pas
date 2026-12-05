@@ -604,7 +604,7 @@ begin
 
   LAttr := 0;
 
-  if LDesktop.ParseDisplayName(0, nil, PWideChar(APath), LEaten, LPidl, LAttr) <> S_OK then
+  if LDesktop.ParseDisplayName(0, nil, PWideChar(APath), @LEaten, @LPidl, @LAttr) <> S_OK then
   begin
     Exit;
   end;
@@ -683,7 +683,7 @@ begin
     // DisplayName/PathName/Icon 이 올바르게 해석된다.
     // AbsoluteID(FFullPIDL) 는 TShellFolder 가 소유하므로
     // ILClone 으로 별도 복제본을 노드에 보유한다.
-    while LEnum.Next(1, LChildPidl, LFetched) = S_OK do
+    while LEnum.Next(1, @LChildPidl, @LFetched) = S_OK do
     begin
       try
         var LChild := TShellFolder.Create(LHolder, LChildPidl, LFolderSF);
@@ -852,7 +852,7 @@ begin
   LEaten := 0;
   LAttr := 0;
 
-  if LDesktop.ParseDisplayName(0, nil, PChar(APath), LEaten, LPidl, LAttr) <> S_OK then
+  if LDesktop.ParseDisplayName(0, nil, PChar(APath), @LEaten, @LPidl, @LAttr) <> S_OK then
   begin
     Exit;
   end;
@@ -906,7 +906,7 @@ begin
 
   LEaten := 0;
   LAttrs := 0;
-  if Failed(LDesktop.ParseDisplayName(AOwner, nil, PWideChar(APath), LEaten, LPidl, LAttrs)) then
+  if Failed(LDesktop.ParseDisplayName(AOwner, nil, PWideChar(APath), @LEaten, @LPidl, @LAttrs)) then
   begin
     Exit;
   end;
@@ -914,12 +914,12 @@ begin
   try
     { IContextMenu 는 <b>부모 폴더</b>에서 자식 PIDL 로 얻는다 — 절대 PIDL 을 그대로
       GetUIObjectOf 에 넘기면 실패한다. }
-    if Failed(SHBindToParent(LPidl, IShellFolder, Pointer(LParent), LChild)) then
+    if Failed(SHBindToParent(LPidl, IShellFolder, Pointer(LParent), @LChild)) then
     begin
       Exit;
     end;
 
-    if Failed(LParent.GetUIObjectOf(AOwner, 1, LChild, IContextMenu, nil, Pointer(LMenu))) then
+    if Failed(LParent.GetUIObjectOf(AOwner, 1, @LChild, IContextMenu, nil, Pointer(LMenu))) then
     begin
       Exit;
     end;

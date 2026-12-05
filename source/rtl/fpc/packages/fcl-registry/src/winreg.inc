@@ -189,14 +189,14 @@ end;
 
 function TRegistry.GetKeyInfo(out Value: TRegKeyInfo): Boolean;
 var
-  winFileTime: {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FILETIME;
+  winFileTime: WinApi.Windows.FILETIME;
   sysTime: TSystemTime;
-  LocalFileTime: {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FILETIME;
+  LocalFileTime: WinApi.Windows.FILETIME;
 begin
   FillChar(Value, SizeOf(Value), 0);
   With Value do
     begin
-    FLastError:=RegQueryInfoKeyA(CurrentKey,nil,nil,nil,lpdword(@NumSubKeys),
+    FLastError:=RegQueryInfoKeyW(CurrentKey,nil,nil,nil,lpdword(@NumSubKeys),
               lpdword(@MaxSubKeyLen),nil,lpdword(@NumValues),lpdword(@MaxValueLen),
               lpdword(@MaxDataLen),nil,@winFileTime);
     Result:=FLastError=ERROR_SUCCESS;

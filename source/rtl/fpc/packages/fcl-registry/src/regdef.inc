@@ -15,7 +15,12 @@
  **********************************************************************}
 
 Type
+{$if defined(windows) and not defined(XMLREG)}
+  { the platform's (Winapi.Windows): one type with the API's, so a unit using both sees one HKEY }
+  HKEY = WinApi.Windows.HKEY;
+{$else}
   HKEY = THandle;
+{$endif}
   PHKEY = ^HKEY;
 
 {$if defined(windows) and not defined(XMLREG)}
@@ -23,27 +28,27 @@ Type
 { Direct mapping to constants in Windows unit }
 
 Const
-  HKEY_CLASSES_ROOT     = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_CLASSES_ROOT;
-  HKEY_CURRENT_USER     = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_CURRENT_USER;
-  HKEY_LOCAL_MACHINE    = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_LOCAL_MACHINE;
-  HKEY_USERS            = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_USERS;
-  HKEY_PERFORMANCE_DATA = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_PERFORMANCE_DATA;
-  HKEY_CURRENT_CONFIG   = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_CURRENT_CONFIG;
-  HKEY_DYN_DATA         = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HKEY_DYN_DATA;
+  HKEY_CLASSES_ROOT     = WinApi.Windows.HKEY_CLASSES_ROOT;
+  HKEY_CURRENT_USER     = WinApi.Windows.HKEY_CURRENT_USER;
+  HKEY_LOCAL_MACHINE    = WinApi.Windows.HKEY_LOCAL_MACHINE;
+  HKEY_USERS            = WinApi.Windows.HKEY_USERS;
+  HKEY_PERFORMANCE_DATA = WinApi.Windows.HKEY_PERFORMANCE_DATA;
+  HKEY_CURRENT_CONFIG   = WinApi.Windows.HKEY_CURRENT_CONFIG;
+  HKEY_DYN_DATA         = WinApi.Windows.HKEY_DYN_DATA;
 
-  KEY_ALL_ACCESS         = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_ALL_ACCESS;
-  KEY_CREATE_LINK        = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_CREATE_LINK;
-  KEY_CREATE_SUB_KEY     = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_CREATE_SUB_KEY;
-  KEY_ENUMERATE_SUB_KEYS = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_ENUMERATE_SUB_KEYS;
-  KEY_EXECUTE            = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_EXECUTE;
-  KEY_NOTIFY             = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_NOTIFY;
-  KEY_QUERY_VALUE        = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_QUERY_VALUE;
-  KEY_READ               = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_READ;
-  KEY_SET_VALUE          = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_SET_VALUE;
-  KEY_WRITE              = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_WRITE;
+  KEY_ALL_ACCESS         = WinApi.Windows.KEY_ALL_ACCESS;
+  KEY_CREATE_LINK        = WinApi.Windows.KEY_CREATE_LINK;
+  KEY_CREATE_SUB_KEY     = WinApi.Windows.KEY_CREATE_SUB_KEY;
+  KEY_ENUMERATE_SUB_KEYS = WinApi.Windows.KEY_ENUMERATE_SUB_KEYS;
+  KEY_EXECUTE            = WinApi.Windows.KEY_EXECUTE;
+  KEY_NOTIFY             = WinApi.Windows.KEY_NOTIFY;
+  KEY_QUERY_VALUE        = WinApi.Windows.KEY_QUERY_VALUE;
+  KEY_READ               = WinApi.Windows.KEY_READ;
+  KEY_SET_VALUE          = WinApi.Windows.KEY_SET_VALUE;
+  KEY_WRITE              = WinApi.Windows.KEY_WRITE;
 {$ifndef WinCE}
-  KEY_WOW64_64KEY        = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_WOW64_64KEY;
-  KEY_WOW64_32KEY        = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.KEY_WOW64_32KEY;
+  KEY_WOW64_64KEY        = WinApi.Windows.KEY_WOW64_64KEY;
+  KEY_WOW64_32KEY        = WinApi.Windows.KEY_WOW64_32KEY;
 {$endif WinCE}
 {$else}
 

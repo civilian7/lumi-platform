@@ -1,5 +1,8 @@
 unit Winapi.UI.Notifications;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { The part of Delphi's Winapi.UI.Notifications that SC uses, for MoonCompiler
   (FPC): toast notifications, each interface declared up to the last method SC
   calls (the vtable order is that of Windows). }

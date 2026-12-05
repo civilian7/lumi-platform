@@ -12,7 +12,7 @@ unit Vcl.Menus;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Vcl.ActnList;
+  Winapi.Windows, Winapi.Messages, SysUtils, Classes, Vcl.ActnList;
 
 type
   TShortCut = Classes.TShortCut;

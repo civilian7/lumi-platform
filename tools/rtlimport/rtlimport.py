@@ -22,6 +22,10 @@ TARGET = os.path.join(PLATFORM, 'source', 'rtl', 'fpc')
 LIST = os.path.join(HERE, 'units.txt')
 # what the toolchain keeps: the compiler's own contract (and what it adds to every module by itself)
 SYSTEM_LEVEL = {'system', 'objpas', 'sysinit', 'sysdelay', 'fpintres', 'mormot.core.fpcx64mm'}
+# FPC's Windows units the platform replaced with its own Winapi.* (source\rtl\winapi, on the generated Win32.*
+# bindings): its copies of FPC's units use those, though the toolchain's ppus (read here) still name these
+REPLACED = {'windows', 'messages', 'activex', 'commctrl', 'commdlg', 'dwmapi', 'multimon', 'ole2', 'shellapi',
+            'shlobj', 'tlhelp32', 'uxtheme', 'winspool'}
 
 
 def ppudump(path, flags='-Vhim'):
@@ -86,7 +90,8 @@ def scan():
         if os.path.normcase(d).startswith(os.path.normcase(TARGET)):
             continue
         own |= {os.path.splitext(f)[0].lower() for f in fs if f.lower().endswith(('.pas', '.pp'))}
-    units = sorted(u for u, p in seen.items() if u in tc and u not in own and u not in SYSTEM_LEVEL)
+    units = sorted(u for u, p in seen.items() if u in tc and u not in own and u not in SYSTEM_LEVEL
+                   and u not in REPLACED)
     with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# the toolchain units the platform uses (rtlimport scan): unit<TAB>toolchain package\n')
         for u in units:

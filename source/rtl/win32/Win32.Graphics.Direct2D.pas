@@ -2239,19 +2239,19 @@ const
   D2D1_APPEND_ALIGNED_ELEMENT = $FFFFFFFF;
   FACILITY_D2D = 2201;
 
-function D2D1CreateFactory(factoryType: D2D1_FACTORY_TYPE; constref riid: TGUID; pFactoryOptions: PD2D1_FACTORY_OPTIONS; out ppIFactory): HRESULT; stdcall; external 'd2d1.dll' name 'D2D1CreateFactory';
-procedure D2D1MakeRotateMatrix(angle: Single; center: D2D_POINT_2F; out aMatrix: D2D_MATRIX_3X2_F); stdcall; external 'd2d1.dll' name 'D2D1MakeRotateMatrix';
-procedure D2D1MakeSkewMatrix(angleX: Single; angleY: Single; center: D2D_POINT_2F; out aMatrix: D2D_MATRIX_3X2_F); stdcall; external 'd2d1.dll' name 'D2D1MakeSkewMatrix';
-function D2D1IsMatrixInvertible(constref aMatrix: D2D_MATRIX_3X2_F): BOOL; stdcall; external 'd2d1.dll' name 'D2D1IsMatrixInvertible';
-function D2D1InvertMatrix(var aMatrix: D2D_MATRIX_3X2_F): BOOL; stdcall; external 'd2d1.dll' name 'D2D1InvertMatrix';
-function D2D1CreateDevice(dxgiDevice: IDXGIDevice; creationProperties: PD2D1_CREATION_PROPERTIES; out d2dDevice: ID2D1Device): HRESULT; stdcall; external 'd2d1.dll' name 'D2D1CreateDevice';
-function D2D1CreateDeviceContext(dxgiSurface: IDXGISurface; creationProperties: PD2D1_CREATION_PROPERTIES; out d2dDeviceContext: ID2D1DeviceContext): HRESULT; stdcall; external 'd2d1.dll' name 'D2D1CreateDeviceContext';
-function D2D1ConvertColorSpace(sourceColorSpace: D2D1_COLOR_SPACE; destinationColorSpace: D2D1_COLOR_SPACE; constref aColor: D2D1_COLOR_F): D2D1_COLOR_F; stdcall; external 'd2d1.dll' name 'D2D1ConvertColorSpace';
-procedure D2D1SinCos(angle: Single; out s: Single; out c: Single); stdcall; external 'd2d1.dll' name 'D2D1SinCos';
-function D2D1Tan(angle: Single): Single; stdcall; external 'd2d1.dll' name 'D2D1Tan';
-function D2D1Vec3Length(x: Single; y: Single; z: Single): Single; stdcall; external 'd2d1.dll' name 'D2D1Vec3Length';
-function D2D1ComputeMaximumScaleFactor(constref aMatrix: D2D_MATRIX_3X2_F): Single; stdcall; external 'd2d1.dll' name 'D2D1ComputeMaximumScaleFactor';
-procedure D2D1GetGradientMeshInteriorPointsFromCoonsPatch(constref pPoint0: D2D_POINT_2F; constref pPoint1: D2D_POINT_2F; constref pPoint2: D2D_POINT_2F; constref pPoint3: D2D_POINT_2F; constref pPoint4: D2D_POINT_2F; constref pPoint5: D2D_POINT_2F; constref pPoint6: D2D_POINT_2F; constref pPoint7: D2D_POINT_2F; constref pPoint8: D2D_POINT_2F; constref pPoint9: D2D_POINT_2F; constref pPoint10: D2D_POINT_2F; constref pPoint11: D2D_POINT_2F; out pTensorPoint11: D2D_POINT_2F; out pTensorPoint12: D2D_POINT_2F; out pTensorPoint21: D2D_POINT_2F; out pTensorPoint22: D2D_POINT_2F); stdcall; external 'd2d1.dll' name 'D2D1GetGradientMeshInteriorPointsFromCoonsPatch';
+function D2D1CreateFactory(factoryType: D2D1_FACTORY_TYPE; constref riid: TGUID; pFactoryOptions: PD2D1_FACTORY_OPTIONS; out ppIFactory): HRESULT; overload; stdcall; external 'd2d1.dll' name 'D2D1CreateFactory';
+procedure D2D1MakeRotateMatrix(angle: Single; center: D2D_POINT_2F; out aMatrix: D2D_MATRIX_3X2_F); overload; stdcall; external 'd2d1.dll' name 'D2D1MakeRotateMatrix';
+procedure D2D1MakeSkewMatrix(angleX: Single; angleY: Single; center: D2D_POINT_2F; out aMatrix: D2D_MATRIX_3X2_F); overload; stdcall; external 'd2d1.dll' name 'D2D1MakeSkewMatrix';
+function D2D1IsMatrixInvertible(constref aMatrix: D2D_MATRIX_3X2_F): BOOL; overload; stdcall; external 'd2d1.dll' name 'D2D1IsMatrixInvertible';
+function D2D1InvertMatrix(var aMatrix: D2D_MATRIX_3X2_F): BOOL; overload; stdcall; external 'd2d1.dll' name 'D2D1InvertMatrix';
+function D2D1CreateDevice(dxgiDevice: IDXGIDevice; creationProperties: PD2D1_CREATION_PROPERTIES; out d2dDevice: ID2D1Device): HRESULT; overload; stdcall; external 'd2d1.dll' name 'D2D1CreateDevice';
+function D2D1CreateDeviceContext(dxgiSurface: IDXGISurface; creationProperties: PD2D1_CREATION_PROPERTIES; out d2dDeviceContext: ID2D1DeviceContext): HRESULT; overload; stdcall; external 'd2d1.dll' name 'D2D1CreateDeviceContext';
+function D2D1ConvertColorSpace(sourceColorSpace: D2D1_COLOR_SPACE; destinationColorSpace: D2D1_COLOR_SPACE; constref aColor: D2D1_COLOR_F): D2D1_COLOR_F; overload; stdcall; external 'd2d1.dll' name 'D2D1ConvertColorSpace';
+procedure D2D1SinCos(angle: Single; out s: Single; out c: Single); overload; stdcall; external 'd2d1.dll' name 'D2D1SinCos';
+function D2D1Tan(angle: Single): Single; overload; stdcall; external 'd2d1.dll' name 'D2D1Tan';
+function D2D1Vec3Length(x: Single; y: Single; z: Single): Single; overload; stdcall; external 'd2d1.dll' name 'D2D1Vec3Length';
+function D2D1ComputeMaximumScaleFactor(constref aMatrix: D2D_MATRIX_3X2_F): Single; overload; stdcall; external 'd2d1.dll' name 'D2D1ComputeMaximumScaleFactor';
+procedure D2D1GetGradientMeshInteriorPointsFromCoonsPatch(constref pPoint0: D2D_POINT_2F; constref pPoint1: D2D_POINT_2F; constref pPoint2: D2D_POINT_2F; constref pPoint3: D2D_POINT_2F; constref pPoint4: D2D_POINT_2F; constref pPoint5: D2D_POINT_2F; constref pPoint6: D2D_POINT_2F; constref pPoint7: D2D_POINT_2F; constref pPoint8: D2D_POINT_2F; constref pPoint9: D2D_POINT_2F; constref pPoint10: D2D_POINT_2F; constref pPoint11: D2D_POINT_2F; out pTensorPoint11: D2D_POINT_2F; out pTensorPoint12: D2D_POINT_2F; out pTensorPoint21: D2D_POINT_2F; out pTensorPoint22: D2D_POINT_2F); overload; stdcall; external 'd2d1.dll' name 'D2D1GetGradientMeshInteriorPointsFromCoonsPatch';
 
 implementation
 

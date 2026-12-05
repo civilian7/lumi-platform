@@ -12,7 +12,7 @@ unit Vcl.Printers;
 interface
 
 uses
-  Windows, WinSpool, SysUtils, Classes, System.UITypes, Vcl.Graphics;
+  Winapi.Windows, Winapi.WinSpool, SysUtils, Classes, System.UITypes, Vcl.Graphics;
 
 type
   TPrinterOrientation = System.UITypes.TPrinterOrientation;
@@ -332,7 +332,7 @@ begin
     raise EPrinter.Create('Not printing');
   EndPage(FHandle);
   if not FAborted then
-    Windows.EndDoc(FHandle);
+    Winapi.Windows.EndDoc(FHandle);
   FPrinting := False;
   FAborted := False;
   FPageNumber := 0;

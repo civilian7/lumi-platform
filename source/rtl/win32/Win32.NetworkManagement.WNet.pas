@@ -47,7 +47,7 @@ const
   UNIVERSAL_NAME_INFO_LEVEL = UNC_INFO_LEVEL(1);
   REMOTE_NAME_INFO_LEVEL = UNC_INFO_LEVEL(2);
 
-function WNetGetUniversalNameW(lpLocalPath: PWSTR; dwInfoLevel: UNC_INFO_LEVEL; lpBuffer: Pointer; lpBufferSize: PCardinal): WIN32_ERROR; stdcall; external 'mpr.dll' name 'WNetGetUniversalNameW';
+function WNetGetUniversalNameW(lpLocalPath: PWSTR; dwInfoLevel: UNC_INFO_LEVEL; lpBuffer: Pointer; lpBufferSize: PCardinal): WIN32_ERROR; overload; stdcall; external 'mpr.dll' name 'WNetGetUniversalNameW';
 
 implementation
 

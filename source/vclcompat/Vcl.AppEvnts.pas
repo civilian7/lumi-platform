@@ -7,7 +7,7 @@ unit Vcl.AppEvnts;
 interface
 
 uses
-  Windows, Messages, Classes, Win32.UI.WindowsAndMessaging, UI.Forms, SCPlatformForms;
+  Winapi.Windows, Winapi.Messages, Classes, Win32.UI.WindowsAndMessaging, UI.Forms, SCPlatformForms;
 
 type
   TShortCutEvent = SCPlatformForms.TShortCutEvent;

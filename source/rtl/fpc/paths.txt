@@ -2,7 +2,6 @@ packages\winunits-base\src
 packages\fcl-base\src
 rtl\win64
 rtl\win
-rtl\win\wininc
 rtl\x86_64
 rtl\objpas\sysutils
 rtl\objpas\classes

@@ -41,18 +41,29 @@ $items = foreach ($f in Get-ChildItem "$Src\Win32.*.pas") {
 }
 
 # Structures whose C size is not the binding's, by C's own rules:
-#   IMAGE_POLICY_METADATA, PACKEDEVENTINFO  end in a C99 flexible array (x[]), which
-#                                            sizeof leaves out; Pascal declares one element
+#   IMAGE_POLICY_METADATA, PACKEDEVENTINFO,  end in a C99 flexible array (x[]), which
+#   EVENTSFORLOGFILE, MINIDUMP_STRING and    sizeof leaves out; Pascal declares one element
+#   the MINIDUMP_*_LIST ones
 #   userSTGMEDIUM, userFLAG_STGMEDIUM        RPC wire types with an unnamed struct member,
 #                                            which C++ (this check compiles as C++) drops
-$knownDifferent = @('IMAGE_POLICY_METADATA', 'PACKEDEVENTINFO', 'userSTGMEDIUM', 'userFLAG_STGMEDIUM')
+#   XSTATE_CONFIGURATION                     the metadata is newer than SDK 10.0.26100's winnt.h
+#                                            (its later fields: the SVE and SME union, Spare)
+$knownDifferent = @('IMAGE_POLICY_METADATA', 'PACKEDEVENTINFO', 'EVENTSFORLOGFILE', 'MINIDUMP_STRING',
+  'MINIDUMP_MEMORY_LIST', 'MINIDUMP_MEMORY64_LIST', 'MINIDUMP_MODULE_LIST', 'MINIDUMP_THREAD_LIST',
+  'MINIDUMP_THREAD_EX_LIST', 'MINIDUMP_THREAD_NAME_LIST', 'userSTGMEDIUM', 'userFLAG_STGMEDIUM', 'XSTATE_CONFIGURATION')
 $items = @($items | Where-Object { $knownDifferent -notcontains $_.C })
 
 # --- Pascal sizes ---
 $Bin = Join-Path $Toolchain 'bin\x86_64-win64'
 $units = ($items.Unit | Sort-Object -Unique) -join ', '
-$pas = @('program pasizes;', '{$APPTYPE CONSOLE}', "uses $units;", 'begin') +
-  ($items | ForEach-Object { "  WriteLn('$($_.C) ', SizeOf($($_.Unit).$($_.Name)));" }) + @('end.')
+# in procedures of 400 lines: one main block of thousands is too complex for the compiler
+$lines = @($items | ForEach-Object { "  WriteLn('$($_.C) ', SizeOf($($_.Unit).$($_.Name)));" })
+$pas = @('program pasizes;', '{$APPTYPE CONSOLE}', "uses $units;")
+$parts = [math]::Ceiling($lines.Count / 400)
+for ($i = 0; $i -lt $parts; $i++) {
+  $pas += @("procedure Part$i;", 'begin') + $lines[($i * 400)..([math]::Min($lines.Count, ($i + 1) * 400) - 1)] + @('end;')
+}
+$pas += @('begin') + (0..($parts - 1) | ForEach-Object { "  Part$_;" }) + @('end.')
 Set-Content "$Work\pasizes.pas" $pas
 $log = & "$Bin\ppcx64.exe" -n "@$Bin\moon-base.cfg" "@$Root\platform.cfg" "-FU$Work" "-FE$Work" "-Fu$Root\lib\win64\base" "-Fu$Root\lib\win64\fpc" "-Fu$Src" -vq "$Work\pasizes.pas" 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) { $log | Select-String 'Error|Fatal' | Select-Object -First 10; Write-Host 'SIZE_CHECK FAIL: Pascal side does not compile'; exit 1 }
@@ -69,7 +80,7 @@ $items | ForEach-Object { $live.Add($_.C) }
 $skipped = 0
 Push-Location $Work
 try {
-  for ($round = 1; $round -le 10; $round++) {
+  for ($round = 1; $round -le 40; $round++) {   # cl reports 100 errors a run
     Set-Content "$Work\csizes.cpp" ($hdr + ($live | ForEach-Object { "  printf(""$_ %zu\n"", sizeof($_));" }) + @('  return 0; }'))
     $out = & $cl /nologo /W0 /EHsc csizes.cpp /Fe:csizes.exe 2>&1 | ForEach-Object { "$_" }
     $bad = $out | Select-String 'csizes\.cpp\((\d+)\).*error' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value } | Sort-Object -Unique

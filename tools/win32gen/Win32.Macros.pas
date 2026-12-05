@@ -16,6 +16,12 @@ uses
 const
   { timezoneapi.h: GetTimeZoneInformation's failure }
   TIME_ZONE_ID_INVALID = Cardinal($FFFFFFFF);
+  { winuser.h's resource types the metadata leaves out (MAKEINTRESOURCE(RT_ICON + DIFFERENCE), ...) }
+  RT_STRING = PWSTR(6);
+  RT_RCDATA = PWSTR(10);
+  RT_GROUP_CURSOR = PWSTR(12);
+  RT_GROUP_ICON = PWSTR(14);
+  RT_MANIFEST = PWSTR(24);
 
 function SUCCEEDED(hr: HRESULT): Boolean; inline;
 function FAILED(hr: HRESULT): Boolean; inline;
@@ -39,7 +45,27 @@ function GET_KEYSTATE_WPARAM(wp: WPARAM): Word; inline;
 
 { winuser.h: an integer resource identifier where a name is expected }
 function MAKEINTRESOURCEW(i: Word): PWideChar; inline;
+function MAKEINTRESOURCEA(i: Word): PAnsiChar; inline;
+{ the UNICODE name (winuser.h: MAKEINTRESOURCE is MAKEINTRESOURCEW) }
+function MAKEINTRESOURCE(i: Word): PWideChar; inline;
 function IS_INTRESOURCE(p: Pointer): Boolean; inline;
+
+{ wingdi.h: a COLORREF (0x00bbggrr) and its parts }
+function RGB(r, g, b: Byte): COLORREF; inline;
+function GetRValue(rgb: COLORREF): Byte; inline;
+function GetGValue(rgb: COLORREF): Byte; inline;
+function GetBValue(rgb: COLORREF): Byte; inline;
+
+{ winnt.h: a language identifier and its parts }
+function MAKELANGID(p, s: Word): Word; inline;
+function PRIMARYLANGID(lgid: Word): Word; inline;
+function SUBLANGID(lgid: Word): Word; inline;
+
+{ winbase.h / minwinbase.h: the memory macros (RtlZeroMemory, RtlFillMemory, RtlCopyMemory, RtlMoveMemory) }
+procedure ZeroMemory(Destination: Pointer; Length: NativeUInt); inline;
+procedure FillMemory(Destination: Pointer; Length: NativeUInt; Fill: Byte); inline;
+procedure CopyMemory(Destination: Pointer; Source: Pointer; Length: NativeUInt); inline;
+procedure MoveMemory(Destination: Pointer; Source: Pointer; Length: NativeUInt); inline;
 
 implementation
 
@@ -131,9 +157,74 @@ begin
   Result := PWideChar(NativeUInt(i));
 end;
 
+function MAKEINTRESOURCEA(i: Word): PAnsiChar;
+begin
+  Result := PAnsiChar(NativeUInt(i));
+end;
+
+function MAKEINTRESOURCE(i: Word): PWideChar;
+begin
+  Result := PWideChar(NativeUInt(i));
+end;
+
 function IS_INTRESOURCE(p: Pointer): Boolean;
 begin
   Result := (NativeUInt(p) shr 16) = 0;
+end;
+
+function RGB(r, g, b: Byte): COLORREF;
+begin
+  Result := COLORREF(r or (Cardinal(g) shl 8) or (Cardinal(b) shl 16));
+end;
+
+function GetRValue(rgb: COLORREF): Byte;
+begin
+  Result := Byte(rgb);
+end;
+
+function GetGValue(rgb: COLORREF): Byte;
+begin
+  Result := Byte(rgb shr 8);
+end;
+
+function GetBValue(rgb: COLORREF): Byte;
+begin
+  Result := Byte(rgb shr 16);
+end;
+
+function MAKELANGID(p, s: Word): Word;
+begin
+  Result := (s shl 10) or p;
+end;
+
+function PRIMARYLANGID(lgid: Word): Word;
+begin
+  Result := lgid and $3FF;
+end;
+
+function SUBLANGID(lgid: Word): Word;
+begin
+  Result := lgid shr 10;
+end;
+
+procedure ZeroMemory(Destination: Pointer; Length: NativeUInt);
+begin
+  FillChar(Destination^, Length, 0);
+end;
+
+procedure FillMemory(Destination: Pointer; Length: NativeUInt; Fill: Byte);
+begin
+  FillChar(Destination^, Length, Fill);
+end;
+
+procedure CopyMemory(Destination: Pointer; Source: Pointer; Length: NativeUInt);
+begin
+  Move(Source^, Destination^, Length);
+end;
+
+procedure MoveMemory(Destination: Pointer; Source: Pointer; Length: NativeUInt);
+begin
+  Move(Source^, Destination^, Length);
 end;
 
 end.

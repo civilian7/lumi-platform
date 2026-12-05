@@ -1,5 +1,8 @@
 unit Winapi.Imm;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { Delphi's Winapi.Imm for MoonCompiler (FPC): the platform's binding of the
   Input Method Manager (Win32.UI.Input.Ime), plus Delphi's parameter forms -
   pointers where the metadata has constref/out records, var DWORDs for the
@@ -8,7 +11,7 @@ unit Winapi.Imm;
 interface
 
 uses
-  Windows, export Win32.UI.Input.Ime;
+  Winapi.Windows, export Win32.UI.Input.Ime;
 
 type
   TCompositionForm = COMPOSITIONFORM;
@@ -52,12 +55,12 @@ begin
   Result := Win32.UI.Input.Ime.ImmSetCandidateWindow(hImc, lpCandidate^);
 end;
 
-function ImmGetCompositionFontW(hImc: HIMC; lplf: Windows.PLogFontW): BOOL;
+function ImmGetCompositionFontW(hImc: HIMC; lplf: Winapi.Windows.PLogFontW): BOOL;
 begin
   Result := Win32.UI.Input.Ime.ImmGetCompositionFontW(hImc, Win32.Graphics.Gdi.LOGFONTW(Pointer(lplf)^));
 end;
 
-function ImmSetCompositionFontW(hImc: HIMC; lplf: Windows.PLogFontW): BOOL;
+function ImmSetCompositionFontW(hImc: HIMC; lplf: Winapi.Windows.PLogFontW): BOOL;
 begin
   Result := Win32.UI.Input.Ime.ImmSetCompositionFontW(hImc, Win32.Graphics.Gdi.LOGFONTW(Pointer(lplf)^));
 end;

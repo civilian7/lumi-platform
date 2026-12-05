@@ -1284,15 +1284,15 @@ const
   CLSID_WICGainMapMetadataReader: TGUID = '{3AC32DAF-27B9-4AF5-B0AB-D1189DCF34B3}';
   CLSID_WICGainMapMetadataWriter: TGUID = '{6F845268-A92E-4A02-B002-A67C362800B2}';
 
-function WICConvertBitmapSource(constref dstFormat: TGUID; pISrc: IWICBitmapSource; out ppIDst: IWICBitmapSource): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICConvertBitmapSource';
-function WICCreateBitmapFromSection(width: Cardinal; height: Cardinal; constref pixelFormat: TGUID; hSection: HANDLE; stride: Cardinal; offset: Cardinal; out ppIBitmap: IWICBitmap): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICCreateBitmapFromSection';
-function WICCreateBitmapFromSectionEx(width: Cardinal; height: Cardinal; constref pixelFormat: TGUID; hSection: HANDLE; stride: Cardinal; offset: Cardinal; desiredAccessLevel: WICSectionAccessLevel; out ppIBitmap: IWICBitmap): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICCreateBitmapFromSectionEx';
-function WICMapGuidToShortName(constref guid: TGUID; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICMapGuidToShortName';
-function WICMapShortNameToGuid(wzName: PWSTR; out pguid: TGUID): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICMapShortNameToGuid';
-function WICMapSchemaToName(constref guidMetadataFormat: TGUID; pwzSchema: PWSTR; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICMapSchemaToName';
-function WICMatchMetadataContent(constref guidContainerFormat: TGUID; pguidVendor: PGUID; pIStream: sharedtypes.IStream; out pguidMetadataFormat: TGUID): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICMatchMetadataContent';
-function WICSerializeMetadataContent(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; dwPersistOptions: Cardinal; pIStream: sharedtypes.IStream): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICSerializeMetadataContent';
-function WICGetMetadataContentSize(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; out pcbSize: UInt64): HRESULT; stdcall; external 'windowscodecs.dll' name 'WICGetMetadataContentSize';
+function WICConvertBitmapSource(constref dstFormat: TGUID; pISrc: IWICBitmapSource; out ppIDst: IWICBitmapSource): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICConvertBitmapSource';
+function WICCreateBitmapFromSection(width: Cardinal; height: Cardinal; constref pixelFormat: TGUID; hSection: HANDLE; stride: Cardinal; offset: Cardinal; out ppIBitmap: IWICBitmap): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICCreateBitmapFromSection';
+function WICCreateBitmapFromSectionEx(width: Cardinal; height: Cardinal; constref pixelFormat: TGUID; hSection: HANDLE; stride: Cardinal; offset: Cardinal; desiredAccessLevel: WICSectionAccessLevel; out ppIBitmap: IWICBitmap): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICCreateBitmapFromSectionEx';
+function WICMapGuidToShortName(constref guid: TGUID; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapGuidToShortName';
+function WICMapShortNameToGuid(wzName: PWSTR; out pguid: TGUID): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapShortNameToGuid';
+function WICMapSchemaToName(constref guidMetadataFormat: TGUID; pwzSchema: PWSTR; cchName: Cardinal; wzName: PWSTR; out pcchActual: Cardinal): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMapSchemaToName';
+function WICMatchMetadataContent(constref guidContainerFormat: TGUID; pguidVendor: PGUID; pIStream: sharedtypes.IStream; out pguidMetadataFormat: TGUID): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICMatchMetadataContent';
+function WICSerializeMetadataContent(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; dwPersistOptions: Cardinal; pIStream: sharedtypes.IStream): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICSerializeMetadataContent';
+function WICGetMetadataContentSize(constref guidContainerFormat: TGUID; pIWriter: IWICMetadataWriter; out pcbSize: UInt64): HRESULT; overload; stdcall; external 'windowscodecs.dll' name 'WICGetMetadataContentSize';
 
 implementation
 

@@ -29,7 +29,7 @@ unit SCPlatformControls;
 interface
 
 uses
-  Winapi.Windows, Messages, SysUtils, Classes, Types, Math, MultiMon, TypInfo,
+  Winapi.Windows, Winapi.Messages, SysUtils, Classes, Types, Math, TypInfo,
   Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.Graphics.Dxgi.Common, UI.Styles, UI.Graphics,
   { after UI.Graphics: TColor is Delphi's (BGR, system colors), not the platform's $RRGGBB }
   System.UITypes, Vcl.Graphics, Vcl.ActnList,
@@ -884,7 +884,7 @@ begin
   Result.X := Round((X + APoint.X) * Scale);
   Result.Y := Round((Y + APoint.Y) * Scale);
   if Window.Handle <> 0 then
-    Windows.ClientToScreen(Window.Handle, Result);
+    Winapi.Windows.ClientToScreen(Window.Handle, Result);
 end;
 
 function TSCControlHelper.ClientToParent(const APoint: TPoint; AParent: UI.Controls.TControl): TPoint;
@@ -911,7 +911,7 @@ begin
     Exit(APoint);
   var Pixel := APoint;
   if Window.Handle <> 0 then
-    Windows.ScreenToClient(Window.Handle, Pixel);
+    Winapi.Windows.ScreenToClient(Window.Handle, Pixel);
   var Scale := Window.Scale;
   Result.X := Round(Pixel.X / Scale - X);
   Result.Y := Round(Pixel.Y / Scale - Y);
@@ -969,13 +969,13 @@ var
 
 function TMouse.GetCursorPos: TPoint;
 begin
-  if not Windows.GetCursorPos(Result) then
+  if not Winapi.Windows.GetCursorPos(Result) then
     Result := Point(0, 0);
 end;
 
 procedure TMouse.SetCursorPos(const AValue: TPoint);
 begin
-  Windows.SetCursorPos(AValue.X, AValue.Y);
+  Winapi.Windows.SetCursorPos(AValue.X, AValue.Y);
 end;
 
 function TMouse.GetWheelScrollLines: Integer;

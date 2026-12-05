@@ -1263,12 +1263,12 @@ const
   DXGI_ERROR_MPO_UNPINNED = HRESULT(-2005270428);
   DXGI_ERROR_SETDISPLAYMODE_REQUIRED = HRESULT(-2005270427);
 
-function CreateDXGIFactory(constref riid: TGUID; out ppFactory): HRESULT; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory';
-function CreateDXGIFactory1(constref riid: TGUID; out ppFactory): HRESULT; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory1';
-function CreateDXGIFactory2(Flags: DXGI_CREATE_FACTORY_FLAGS; constref riid: TGUID; out ppFactory): HRESULT; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory2';
-function DXGIGetDebugInterface1(Flags: Cardinal; constref riid: TGUID; out pDebug): HRESULT; stdcall; external 'dxgi.dll' name 'DXGIGetDebugInterface1';
-function DXGIDeclareAdapterRemovalSupport: HRESULT; stdcall; external 'dxgi.dll' name 'DXGIDeclareAdapterRemovalSupport';
-function DXGIDisableVBlankVirtualization: HRESULT; stdcall; external 'dxgi.dll' name 'DXGIDisableVBlankVirtualization';
+function CreateDXGIFactory(constref riid: TGUID; out ppFactory): HRESULT; overload; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory';
+function CreateDXGIFactory1(constref riid: TGUID; out ppFactory): HRESULT; overload; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory1';
+function CreateDXGIFactory2(Flags: DXGI_CREATE_FACTORY_FLAGS; constref riid: TGUID; out ppFactory): HRESULT; overload; stdcall; external 'dxgi.dll' name 'CreateDXGIFactory2';
+function DXGIGetDebugInterface1(Flags: Cardinal; constref riid: TGUID; out pDebug): HRESULT; overload; stdcall; external 'dxgi.dll' name 'DXGIGetDebugInterface1';
+function DXGIDeclareAdapterRemovalSupport: HRESULT; overload; stdcall; external 'dxgi.dll' name 'DXGIDeclareAdapterRemovalSupport';
+function DXGIDisableVBlankVirtualization: HRESULT; overload; stdcall; external 'dxgi.dll' name 'DXGIDisableVBlankVirtualization';
 
 implementation
 

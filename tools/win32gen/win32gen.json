@@ -38,6 +38,24 @@
     "Windows.Win32.System.Ole",
     "Windows.Win32.System.Registry",
     "Windows.Win32.System.Kernel",
+    // what Delphi's Winapi.Windows (and Winapi.WinSvc, TlHelp32) gives the code that moved over (FPC's windows had it)
+    "Windows.Win32.System.Services",
+    "Windows.Win32.System.Pipes",
+    "Windows.Win32.System.Diagnostics.ToolHelp",
+    "Windows.Win32.System.Performance",
+    "Windows.Win32.System.EventLog",
+    "Windows.Win32.System.Diagnostics.Debug", "OutputDebugStringA",
+    // Delphi's Winapi.IpHlpApi, Winsock2, PsAPI, MMSystem
+    "Windows.Win32.NetworkManagement.IpHelper", "Windows.Win32.Networking.WinSock",
+    "Windows.Win32.System.ProcessStatus", "Windows.Win32.Media.Audio", "Windows.Win32.Media",
+    // Delphi's Winapi.Windows: gestures, touch and pointer input
+    "Windows.Win32.UI.Input.Touch", "Windows.Win32.UI.Input.Pointer",
+    "Windows.Win32.System.Time", "Windows.Win32.System.IO", "ProcessIdToSessionId", "WTSGetActiveConsoleSessionId",
+    "MulDiv",
+    // Delphi's Winapi.Windows (FPC's ComObj asks for the local computer's name)
+    "GetComputerNameW", "MAX_COMPUTERNAME_LENGTH",
+    // Delphi's Winapi.Windows: GetDriveType's results (System.IOUtils)
+    "DRIVE_UNKNOWN", "DRIVE_NO_ROOT_DIR", "DRIVE_REMOVABLE", "DRIVE_FIXED", "DRIVE_REMOTE", "DRIVE_CDROM", "DRIVE_RAMDISK",
     "Windows.Win32.System.SystemInformation",
     "Windows.Win32.System.SystemServices",
     "Windows.Win32.System.Memory",
@@ -67,8 +85,30 @@
   "exclude": [],
   // SDK macros (FAILED, LOWORD, MAKELPARAM, ...): written by hand, shipped with the generated units
   "handWritten": [ "tools/win32gen/Win32.Macros.pas" ],
+  // Delphi's names (the SDK's UNICODE macros: SendMessage, WNDCLASSEX; T/P names: TWndClassEx), for the
+  // compatibility units (Winapi.Windows passes them on). Not the RTL's own types:
+  "delphiUnit": "Win32.Delphi",
+  "delphiSkip": [ "TRect", "PRect", "TPoint", "PPoint", "TSize", "PSize", "TFileTime", "PFileTime", "TSystemTime",
+    "PSystemTime", "TGUID", "PGUID", "TRTLCriticalSection", "PRTLCriticalSection", "TMethod", "TObject" ],
+  // and none that the RTL or the platform declares (scanned each run): Types.TPointF, Vcl.Graphics.TBitmap, ...
+  "delphiSkipScan": [ "source/rtl/fpc/rtl/inc", "source/rtl/fpc/rtl/objpas", "source/rtl/fpc/rtl/win/sharedtypes.pp",
+    "source/rtl/fpc/packages/rtl-objpas", "source/rtl/fpc/packages/vcl-compat", "source/rtl/fpc/packages/fcl-base",
+    "source/rtl/fpc/packages/fcl-db", "source/vclcompat", "source/ui", "source/sc", "source/net", "source/dbrtl",
+    "source/design", "source/idectrls" ],
+  "delphiKeep": [ "PSecurityAttributes", "TSecurityAttributes" ],
+  // Delphi's names from C structure tags, which no rule gives: stem -> structure (T and P names)
+  "delphiNames": { "DeviceModeW": "DEVMODEW", "DeviceMode": "DEVMODEW" },
+  // Delphi's field names where its headers renamed the SDK's (a property each)
+  "fieldAliases": { "NOTIFYICONDATAW": { "Wnd": "hWnd" },
+    "MULTI_QI": { "IID": "pIID", "Itf": "pItf" },
+    "EXCEPINFO": { "Source": "bstrSource", "Description": "bstrDescription", "HelpFile": "bstrHelpFile" } },
+  // POINTER_32 members (the 32-bit interop structures of iphlpapi): 4 bytes, the metadata has a pointer
+  "fieldTypes": { "IP_OPTION_INFORMATION32": { "OptionsData": "Cardinal" }, "ICMP_ECHO_REPLY32": { "Data": "Cardinal" } },
   // DECLSPEC_ALIGN that the metadata leaves out (found by the MSVC size check)
   "align": {
-    "SLIST_ENTRY": { "alignment": 16, "padding": "_Padding: Pointer;" }
+    "SLIST_ENTRY": { "alignment": 16, "padding": "_Padding: Pointer;" },
+    // a CONTEXT (DECLSPEC_ALIGN(16)) inside dbghelp.h's #pragma pack(4): MSVC puts it at 16 and rounds the size up
+    "MINIDUMP_THREAD_CALLBACK": { "alignment": 16, "padding": "_PadEnd: array[0..11] of Byte;", "padBefore": { "Context": "_PadContext: Cardinal;" } },
+    "MINIDUMP_THREAD_EX_CALLBACK": { "alignment": 16, "padding": "_PadEnd: array[0..11] of Byte;", "padBefore": { "Context": "_PadContext: Cardinal;" } }
   }
 }

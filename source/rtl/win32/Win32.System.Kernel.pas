@@ -24,7 +24,9 @@ type
   PNT_TIB = Win32.Core.Shell.PNT_TIB;
   PLIST_ENTRY = Win32.Core.Shell.PLIST_ENTRY;
   PSLIST_ENTRY = Win32.Core.Shell.PSLIST_ENTRY;
+  PSLIST_HEADER = Win32.Core.Shell.PSLIST_HEADER;
   PPROCESSOR_NUMBER = Win32.Core.Shell.PPROCESSOR_NUMBER;
+  PEXCEPTION_ROUTINE = Win32.Core.Shell.PEXCEPTION_ROUTINE;
   PRTL_BALANCED_NODE = Win32.Core.Shell.PRTL_BALANCED_NODE;
   PSINGLE_LIST_ENTRY = Win32.Core.Shell.PSINGLE_LIST_ENTRY;
   PEXCEPTION_REGISTRATION_RECORD = Win32.Core.Shell.PEXCEPTION_REGISTRATION_RECORD;
@@ -101,13 +103,13 @@ const
   MAXUSHORT = 65535;
   MAXULONG = $FFFFFFFF;
 
-procedure RtlInitializeSListHead(out ListHead: SLIST_HEADER); stdcall; external 'ntdll.dll' name 'RtlInitializeSListHead';
-function RtlFirstEntrySList(constref ListHead: SLIST_HEADER): PSLIST_ENTRY; stdcall; external 'ntdll.dll' name 'RtlFirstEntrySList';
-function RtlInterlockedPopEntrySList(var ListHead: SLIST_HEADER): PSLIST_ENTRY; stdcall; external 'ntdll.dll' name 'RtlInterlockedPopEntrySList';
-function RtlInterlockedPushEntrySList(var ListHead: SLIST_HEADER; var ListEntry: SLIST_ENTRY): PSLIST_ENTRY; stdcall; external 'ntdll.dll' name 'RtlInterlockedPushEntrySList';
-function RtlInterlockedPushListSListEx(var ListHead: SLIST_HEADER; var List: SLIST_ENTRY; var ListEnd: SLIST_ENTRY; Count: Cardinal): PSLIST_ENTRY; stdcall; external 'ntdll.dll' name 'RtlInterlockedPushListSListEx';
-function RtlInterlockedFlushSList(var ListHead: SLIST_HEADER): PSLIST_ENTRY; stdcall; external 'ntdll.dll' name 'RtlInterlockedFlushSList';
-function RtlQueryDepthSList(constref ListHead: SLIST_HEADER): Word; stdcall; external 'ntdll.dll' name 'RtlQueryDepthSList';
+procedure RtlInitializeSListHead(out ListHead: SLIST_HEADER); overload; stdcall; external 'ntdll.dll' name 'RtlInitializeSListHead';
+function RtlFirstEntrySList(constref ListHead: SLIST_HEADER): PSLIST_ENTRY; overload; stdcall; external 'ntdll.dll' name 'RtlFirstEntrySList';
+function RtlInterlockedPopEntrySList(var ListHead: SLIST_HEADER): PSLIST_ENTRY; overload; stdcall; external 'ntdll.dll' name 'RtlInterlockedPopEntrySList';
+function RtlInterlockedPushEntrySList(var ListHead: SLIST_HEADER; var ListEntry: SLIST_ENTRY): PSLIST_ENTRY; overload; stdcall; external 'ntdll.dll' name 'RtlInterlockedPushEntrySList';
+function RtlInterlockedPushListSListEx(var ListHead: SLIST_HEADER; var List: SLIST_ENTRY; var ListEnd: SLIST_ENTRY; Count: Cardinal): PSLIST_ENTRY; overload; stdcall; external 'ntdll.dll' name 'RtlInterlockedPushListSListEx';
+function RtlInterlockedFlushSList(var ListHead: SLIST_HEADER): PSLIST_ENTRY; overload; stdcall; external 'ntdll.dll' name 'RtlInterlockedFlushSList';
+function RtlQueryDepthSList(constref ListHead: SLIST_HEADER): Word; overload; stdcall; external 'ntdll.dll' name 'RtlQueryDepthSList';
 
 implementation
 

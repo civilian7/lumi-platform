@@ -1,55 +1,170 @@
 unit Winapi.Windows;
 
-{ Delphi's Winapi.Windows for MoonCompiler (FPC): FPC's Windows unit passed
-  on whole ("uses export"), plus what Delphi's unit has and FPC's lacks or
-  declares another way. Only on the FPC search path: Delphi keeps its own.
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
 
-  Overloads here sit beside FPC's: GetFileSizeEx(H, var Int64) (Delphi)
-  and GetFileSizeEx(H, PInt64) (FPC) both resolve. }
+{ Delphi's Winapi.Windows: the platform's Windows API (Win32.*, generated from Microsoft's metadata by
+  tools\win32gen) under the names Delphi code uses. A compatibility unit only - it declares nothing of the API
+  itself: the namespaces Delphi's unit covers (kernel, user, GDI, security, registry, services, ...) passed on,
+  the SDK macros (Win32.Macros), and Delphi's names of them (Win32.Delphi, last: SendMessage for SendMessageW,
+  TWndClassEx, TSecurityAttributes). Here only what Delphi's unit has and the SDK has not: the DLL names, the
+  integer type names the metadata does not keep, and Delphi's own spellings. }
 
 interface
 
 { sharedtypes, not Types: this unit is in the windows package, below the rtl (TRect and TPoint are
   sharedtypes' there, the same types as Types') }
 uses
-  sharedtypes, export Windows;
+  { the RTL's TRect, TPoint, TSize, TFileTime (Delphi's unit has them: the same types) }
+  export sharedtypes,
+  { first: a name qualified with this unit (Winapi.Windows.MonitorFromRect) finds Delphi's forms of it }
+  export Win32.Delphi,
+  export Win32.Types,
+  export Win32.Foundation,
+  export Win32.Graphics.Gdi,
+  { the GDI print jobs: StartDoc, EndDoc, StartPage, EndPage (Delphi's Winapi.Windows has them) }
+  export Win32.Storage.Xps,
+  export Win32.Security,
+  export Win32.System.Registry,
+  export Win32.System.Power,
+  export Win32.System.IO,
+  export Win32.Core.Shell,
+  export Win32.UI.WindowsAndMessaging,
+  export Win32.System.Threading,
+  export Win32.System.Memory,
+  export Win32.System.Console,
+  export Win32.System.SystemServices,
+  export Win32.UI.Input.KeyboardAndMouse,
+  export Win32.System.Performance,
+  export Win32.Storage.FileSystem,
+  export Win32.System.SystemInformation,
+  export Win32.Globalization,
+  export Win32.System.Diagnostics.Debug,
+  export Win32.System.DataExchange,
+  export Win32.System.Kernel,
+  export Win32.System.Time,
+  export Win32.System.Environment,
+  export Win32.System.LibraryLoader,
+  export Win32.System.Services,
+  export Win32.System.EventLog,
+  export Win32.System.Diagnostics.ToolHelp,
+  export Win32.UI.Input,
+  export Win32.UI.Input.Touch,
+  export Win32.UI.Input.Pointer,
+  export Win32.System.Pipes,
+  export Win32.System.WindowsProgramming,
+  export Win32.UI.HiDpi,
+  { ProcessIdToSessionId, WTSGetActiveConsoleSessionId }
+  export Win32.System.RemoteDesktop,
+  export Win32.Macros;
 
-{ FPC's Windows declares the types RECT and POINT; Delphi's does not, so
-  Delphi code that lists Winapi.Windows after System.Types still calls the
-  Rect() and Point() functions. These (this unit's own names win over what it
-  passes on) keep that so. }
+const
+  kernel32 = 'kernel32.dll';
+  user32 = 'user32.dll';
+  gdi32 = 'gdi32.dll';
+  advapi32 = 'advapi32.dll';
+  shell32 = 'shell32.dll';
+  comctl32 = 'comctl32.dll';
+  version = 'version.dll';
+  msimg32 = 'msimg32.dll';
+  winspl = 'winspool.drv';
+
+type
+  { integer types the SDK names and the metadata keeps as plain integers }
+  SIZE_T = NativeUInt;
+  SSIZE_T = NativeInt;
+  INT_PTR = NativeInt;
+  UINT_PTR = NativeUInt;
+  LONG_PTR = NativeInt;
+  ULONG_PTR = NativeUInt;
+  DWORD_PTR = NativeUInt;
+  PSIZE_T = ^SIZE_T;
+  PULONG_PTR = ^ULONG_PTR;
+  PDWORD_PTR = ^DWORD_PTR;
+  UINT = Cardinal;
+  ULONG = Cardinal;
+  LONG = Longint;
+  USHORT = Word;
+  SHORT = Smallint;
+  UCHAR = Byte;
+  ULONGLONG = UInt64;
+  LONGLONG = Int64;
+  LANGID = Word;
+  LCID = Cardinal;
+  LCTYPE = Cardinal;
+  ATOM = Word;
+  HFILE = Integer;
+  PUINT = ^UINT;
+  PULONG = ^ULONG;
+  PLONG = ^LONG;
+  PUSHORT = ^USHORT;
+  LPVOID = Pointer;
+  LPCVOID = Pointer;
+  LPBYTE = PByte;
+  LPWORD = PWord;
+  LPDWORD = PDWord;
+  LPWSTR = PWideChar;
+  LPCWSTR = PWideChar;
+  LPSTR = PAnsiChar;
+  LPCSTR = PAnsiChar;
+  PLPWSTR = ^LPWSTR;
+
+  { GetKeyboardState's buffer }
+  TKeyboardState = array[0..255] of Byte;
+  PKeyboardState = ^TKeyboardState;
+
+  { Delphi's untyped procedure pointers }
+  TFarProc = Pointer;
+  TFNWndProc = Pointer;
+  TFNDlgProc = Pointer;
+  TFNHookProc = Pointer;
+  TFNTimerProc = Pointer;
+  TFNTopLevelExceptionFilter = Pointer;
+  TFNThreadStartRoutine = Pointer;
+
+  { Delphi's LARGE_INTEGER: the union (the metadata passes an Int64) }
+  _LARGE_INTEGER = record
+    case Integer of
+      0: (LowPart: Cardinal; HighPart: Longint);
+      1: (QuadPart: Int64);
+  end;
+  LARGE_INTEGER = _LARGE_INTEGER;
+  TLargeInteger = Int64;
+  PLargeInteger = ^TLargeInteger;
+  _ULARGE_INTEGER = record
+    case Integer of
+      0: (LowPart: Cardinal; HighPart: Cardinal);
+      1: (QuadPart: UInt64);
+  end;
+  ULARGE_INTEGER = _ULARGE_INTEGER;
+  TULargeInteger = ULARGE_INTEGER;
+  PULargeInteger = ^TULargeInteger;
+
+  { Delphi's spelling of INPUT (the type field is Itype) }
+  TInput = record
+    Itype: Cardinal;
+    case Integer of
+      0: (mi: TMouseInput);
+      1: (ki: TKeybdInput);
+      2: (hi: THardwareInput);
+  end;
+  PInput = ^TInput;
+
+function SendInput(cInputs: UINT; var pInputs: TInput; cbSize: Integer): UINT; overload; stdcall;
+  external user32 name 'SendInput';
+function SendInput(cInputs: UINT; pInputs: PInput; cbSize: Integer): UINT; overload; stdcall;
+  external user32 name 'SendInput';
+
+{ Delphi code that lists Winapi.Windows after System.Types still calls the Rect() and Point() functions }
 function Rect(Left, Top, Right, Bottom: Integer): TRect; overload; inline;
 function Rect(const TopLeft, BottomRight: TPoint): TRect; overload; inline;
 function Point(X, Y: Integer): TPoint; inline;
 
-{ Delphi passes a string where DrawText takes the text (FPC's takes a PChar) }
+{ Delphi passes a string where DrawText takes the text }
 function DrawText(DC: HDC; const Text: string; Count: Integer; var Rect: TRect; Format: UINT): Integer; overload;
+function DrawText(DC: HDC; Text: PWideChar; Count: Integer; var Rect: TRect; Format: UINT): Integer; overload;
 
-type
-  { slim reader/writer locks and condition variables (Vista+) }
-  SRWLOCK = record
-    Ptr: Pointer;
-  end;
-  PSRWLOCK = ^SRWLOCK;
-  RTL_SRWLOCK = SRWLOCK;
-  TRTLSRWLock = SRWLOCK;
-  CONDITION_VARIABLE = record
-    Ptr: Pointer;
-  end;
-  PCONDITION_VARIABLE = ^CONDITION_VARIABLE;
-
-procedure InitializeSRWLock(var SRWLock: SRWLOCK); stdcall; external kernel32 name 'InitializeSRWLock';
-procedure AcquireSRWLockExclusive(var SRWLock: SRWLOCK); stdcall; external kernel32 name 'AcquireSRWLockExclusive';
-procedure ReleaseSRWLockExclusive(var SRWLock: SRWLOCK); stdcall; external kernel32 name 'ReleaseSRWLockExclusive';
-procedure AcquireSRWLockShared(var SRWLock: SRWLOCK); stdcall; external kernel32 name 'AcquireSRWLockShared';
-procedure ReleaseSRWLockShared(var SRWLock: SRWLOCK); stdcall; external kernel32 name 'ReleaseSRWLockShared';
-function TryAcquireSRWLockExclusive(var SRWLock: SRWLOCK): BOOL; stdcall; external kernel32 name 'TryAcquireSRWLockExclusive';
-function TryAcquireSRWLockShared(var SRWLock: SRWLOCK): BOOL; stdcall; external kernel32 name 'TryAcquireSRWLockShared';
-procedure InitializeConditionVariable(var ConditionVariable: CONDITION_VARIABLE); stdcall; external kernel32 name 'InitializeConditionVariable';
-function SleepConditionVariableCS(var ConditionVariable: CONDITION_VARIABLE; var CriticalSection: TRTLCriticalSection;
-  dwMilliseconds: DWORD): BOOL; stdcall; external kernel32 name 'SleepConditionVariableCS';
-procedure WakeConditionVariable(var ConditionVariable: CONDITION_VARIABLE); stdcall; external kernel32 name 'WakeConditionVariable';
-procedure WakeAllConditionVariable(var ConditionVariable: CONDITION_VARIABLE); stdcall; external kernel32 name 'WakeAllConditionVariable';
+function InterlockedExchangePointer(var Target: Pointer; Value: Pointer): Pointer; inline;
 
 { job objects }
 type
@@ -110,6 +225,10 @@ const
   PROCESSOR_ARCHITECTURE_AMD64 = 9;
   PROCESSOR_ARCHITECTURE_ARM64 = 12;
   PROCESSOR_ARCHITECTURE_UNKNOWN = $FFFF;
+  { the SDK's old aliases the metadata leaves out (winbase.h) }
+  GMEM_DDESHARE = $2000;
+  GMEM_SHARE = $2000;
+  GMEM_LOWER = $1000;
 
 function CreateJobObject(lpJobAttributes: PSecurityAttributes; lpName: PWideChar): THandle; stdcall;
   external kernel32 name 'CreateJobObjectW';
@@ -129,215 +248,50 @@ function ReplaceFileW(lpReplacedFileName, lpReplacementFileName, lpBackupFileNam
 function ReplaceFile(lpReplacedFileName, lpReplacementFileName, lpBackupFileName: PWideChar;
   dwReplaceFlags: DWORD; lpExclude, lpReserved: Pointer): BOOL; stdcall; external kernel32 name 'ReplaceFileW';
 
+{ Delphi's: an untyped pointer (@Fn := GetProcAddress(...)); the metadata's FARPROC is a function type }
+function GetProcAddress(hModule: HMODULE; lpProcName: PAnsiChar): Pointer; overload; stdcall;
+  external kernel32 name 'GetProcAddress';
+{ Delphi's: the name as a string (export names are ASCII) }
+function GetProcAddress(hModule: HMODULE; lpProcName: PWideChar): Pointer; overload;
 
-function GetUserDefaultUILanguage: LANGID; stdcall; external kernel32 name 'GetUserDefaultUILanguage';
-function GetSystemDefaultUILanguage: LANGID; stdcall; external kernel32 name 'GetSystemDefaultUILanguage';
+{ TSmallPoint (mouse messages' coordinates) and TPoint }
+function SmallPointToPoint(const P: TSmallPoint): TPoint; inline;
+function PointToSmallPoint(const P: TPoint): TSmallPoint; inline;
 
-{ Delphi's parameter forms }
-function CreateTimerQueueTimer(var phNewTimer: THandle; TimerQueue: THandle; Callback: Pointer; Parameter: Pointer;
-  DueTime, Period: DWORD; Flags: ULONG): BOOL; overload; stdcall; external kernel32 name 'CreateTimerQueueTimer';
-function ProcessIdToSessionId(dwProcessId: DWORD; var pSessionId: DWORD): BOOL; stdcall; external kernel32 name 'ProcessIdToSessionId';
-function GetFileSizeEx(hFile: THandle; var lpFileSize: Int64): BOOL; overload; stdcall; external kernel32 name 'GetFileSizeEx';
-procedure GetNativeSystemInfo(var lpSystemInfo: TSystemInfo); overload; stdcall; external kernel32 name 'GetNativeSystemInfo';
-procedure GetSystemInfo(var lpSystemInfo: TSystemInfo); overload; stdcall; external kernel32 name 'GetSystemInfo';
-function TzSpecificLocalTimeToSystemTime(lpTimeZoneInformation: PTimeZoneInformation; var lpLocalTime,
-  lpUniversalTime: TSystemTime): BOOL; overload; stdcall; external kernel32 name 'TzSpecificLocalTimeToSystemTime';
-function GetComputerNameEx(NameType: COMPUTER_NAME_FORMAT; lpBuffer: PWideChar; var nSize: DWORD): BOOL; overload; stdcall;
-  external kernel32 name 'GetComputerNameExW';
-function GetSystemTimes(var lpIdleTime, lpKernelTime, lpUserTime: TFileTime): BOOL; stdcall; external kernel32 name 'GetSystemTimes';
-function GetUserDefaultLocaleName(lpLocaleName: PWideChar; cchLocaleName: Integer): Integer; stdcall;
-  external kernel32 name 'GetUserDefaultLocaleName';
-
-{ display devices }
-type
-  _DISPLAY_DEVICEW = record
-    cb: DWORD;
-    DeviceName: array[0..31] of WideChar;
-    DeviceString: array[0..127] of WideChar;
-    StateFlags: DWORD;
-    DeviceID: array[0..127] of WideChar;
-    DeviceKey: array[0..127] of WideChar;
-  end;
-  TDisplayDeviceW = _DISPLAY_DEVICEW;
-  TDisplayDevice = TDisplayDeviceW;
-  PDisplayDevice = ^TDisplayDevice;
-
+{$IFDEF CPUX64}
 const
-  DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = $00000001;
-  DISPLAY_DEVICE_MULTI_DRIVER = $00000002;
-  DISPLAY_DEVICE_PRIMARY_DEVICE = $00000004;
-  DISPLAY_DEVICE_MIRRORING_DRIVER = $00000008;
-  DISPLAY_DEVICE_VGA_COMPATIBLE = $00000010;
-  DISPLAY_DEVICE_REMOVABLE = $00000020;
-  DISPLAY_DEVICE_ACTIVE = $00000001;
-
-function EnumDisplayDevices(lpDevice: PWideChar; iDevNum: DWORD; var lpDisplayDevice: TDisplayDevice;
-  dwFlags: DWORD): BOOL; stdcall; external user32 name 'EnumDisplayDevicesW';
-function EnumDisplayDevicesW(lpDevice: PWideChar; iDevNum: DWORD; var lpDisplayDevice: TDisplayDeviceW;
-  dwFlags: DWORD): BOOL; stdcall; external user32 name 'EnumDisplayDevicesW';
-
-{ dynamic time zones (Vista+) }
-type
-  DYNAMIC_TIME_ZONE_INFORMATION = record
-    Bias: Longint;
-    StandardName: array[0..31] of WideChar;
-    StandardDate: TSystemTime;
-    StandardBias: Longint;
-    DaylightName: array[0..31] of WideChar;
-    DaylightDate: TSystemTime;
-    DaylightBias: Longint;
-    TimeZoneKeyName: array[0..127] of WideChar;
-    DynamicDaylightTimeDisabled: BOOLEAN;
-  end;
-  TDynamicTimeZoneInformation = DYNAMIC_TIME_ZONE_INFORMATION;
-  PDynamicTimeZoneInformation = ^TDynamicTimeZoneInformation;
-
-function GetDynamicTimeZoneInformation(var pTimeZoneInformation: TDynamicTimeZoneInformation): DWORD; stdcall;
-  external kernel32 name 'GetDynamicTimeZoneInformation';
-function GetTimeZoneInformationForYear(wYear: USHORT; pdtzi: PDynamicTimeZoneInformation;
-  var ptzi: TTimeZoneInformation): BOOL; stdcall; external kernel32 name 'GetTimeZoneInformationForYear';
-
-function InterlockedExchangePointer(var Target: Pointer; Value: Pointer): Pointer; inline;
-
-const
-  LOCALE_NAME_MAX_LENGTH = 85;
-
-function GetProcessId(Process: THandle): DWORD; stdcall; external kernel32 name 'GetProcessId';
-function GetSecurityDescriptorDacl(pSecurityDescriptor: PSECURITY_DESCRIPTOR; var lpbDaclPresent: BOOL;
-  var pDacl: PACL; var lpbDaclDefaulted: BOOL): BOOL; overload; stdcall; external advapi32 name 'GetSecurityDescriptorDacl';
-function GetSecurityDescriptorOwner(pSecurityDescriptor: PSECURITY_DESCRIPTOR; var pOwner: PSID;
-  var lpbOwnerDefaulted: BOOL): BOOL; overload; stdcall; external advapi32 name 'GetSecurityDescriptorOwner';
-function GetSecurityDescriptorGroup(pSecurityDescriptor: PSECURITY_DESCRIPTOR; var pGroup: PSID;
-  var lpbGroupDefaulted: BOOL): BOOL; overload; stdcall; external advapi32 name 'GetSecurityDescriptorGroup';
-
-const
-  PIPE_UNLIMITED_INSTANCES = 255;
-  USER_DEFAULT_SCREEN_DPI = 96;
-function GetLayeredWindowAttributes(hwnd: HWND; out pcrKey: COLORREF; out pbAlpha: Byte; out pdwFlags: DWORD): BOOL; stdcall;
-  external user32 name 'GetLayeredWindowAttributes';
-{ a layered window's picture and placement from a memory DC (Delphi's pointer form) }
-function UpdateLayeredWindow(Handle: HWND; hdcDest: HDC; pptDst: PPoint; _psize: PSize; hdcSrc: HDC;
-  pptSrc: PPoint; crKey: COLORREF; pblend: PBlendFunction; dwFlags: DWORD): BOOL; stdcall;
-  external user32 name 'UpdateLayeredWindow';
-
-const
-  CURSOR_SHOWING = $00000001;
-  CURSOR_SUPPRESSED = $00000002;
-
-type
-  { Delphi's spelling of INPUT (the type field is Itype); same layout as FPC's TINPUT }
-  TInput = record
-    Itype: DWORD;
-    case Integer of
-      0: (mi: TMouseInput);
-      1: (ki: TKeybdInput);
-      2: (hi: THardwareInput);
-  end;
-  PInput = ^TInput;
-
-function SendInput(cInputs: UINT; var pInputs: TInput; cbSize: Integer): UINT; overload; stdcall;
-  external user32 name 'SendInput';
-function SendInput(cInputs: UINT; pInputs: PInput; cbSize: Integer): UINT; overload; stdcall;
-  external user32 name 'SendInput';
-function GetDpiForWindow(hwnd: HWND): UINT; stdcall; external user32 name 'GetDpiForWindow';
-
-type
-  TLastInputInfo = record
-    cbSize: UINT;
-    dwTime: DWORD;
-  end;
-  PLastInputInfo = ^TLastInputInfo;
-
-function GetLastInputInfo(var plii: TLastInputInfo): BOOL; stdcall; external user32 name 'GetLastInputInfo';
-{ draw a window into a DC (PW_CLIENTONLY, PW_RENDERFULLCONTENT) }
-function PrintWindow(hwnd: HWND; hdcBlt: HDC; nFlags: UINT): BOOL; stdcall; external user32 name 'PrintWindow';
-const
-  PW_CLIENTONLY = 1;
-  PW_RENDERFULLCONTENT = 2;
-
-{ show or hide a window with an animation (AW_ flags) }
-function AnimateWindow(hWnd: HWND; dwTime: DWORD; dwFlags: DWORD): BOOL; stdcall; external user32 name 'AnimateWindow';
-const
-  AW_HOR_POSITIVE = $00000001;
-  AW_HOR_NEGATIVE = $00000002;
-  AW_VER_POSITIVE = $00000004;
-  AW_VER_NEGATIVE = $00000008;
-  AW_CENTER = $00000010;
-  AW_HIDE = $00010000;
-  AW_ACTIVATE = $00020000;
-  AW_SLIDE = $00040000;
-  AW_BLEND = $00080000;
-
-function GetSystemMetricsForDpi(nIndex: Integer; dpi: UINT): Integer; stdcall;
-  external user32 name 'GetSystemMetricsForDpi';
-
-{ touch gestures (winuser.h) }
-const
-  GID_BEGIN = 1;
-  GID_END = 2;
-  GID_ZOOM = 3;
-  GID_PAN = 4;
-  GID_ROTATE = 5;
-  GID_TWOFINGERTAP = 6;
-  GID_PRESSANDTAP = 7;
-  GC_ALLGESTURES = 1;
-  GC_ZOOM = 1;
-  GC_PAN = 1;
-  GC_PAN_WITH_SINGLE_FINGER_VERTICALLY = 2;
-  GC_PAN_WITH_SINGLE_FINGER_HORIZONTALLY = 4;
-  GC_PAN_WITH_GUTTER = 8;
-  GC_PAN_WITH_INERTIA = 16;
-  GC_ROTATE = 1;
-  GC_TWOFINGERTAP = 1;
-  GC_PRESSANDTAP = 1;
-  GF_BEGIN = 1;
-  GF_INERTIA = 2;
-  GF_END = 4;
-
-type
-  HGESTUREINFO = THandle;
-  GESTURECONFIG = record
-    dwID: DWORD;
-    dwWant: DWORD;
-    dwBlock: DWORD;
-  end;
-  TGestureConfig = GESTURECONFIG;
-  PGestureConfig = ^GESTURECONFIG;
-  GESTUREINFO = record
-    cbSize: UINT;
-    dwFlags: DWORD;
-    dwID: DWORD;
-    hwndTarget: HWND;
-    ptsLocation: POINTS;
-    dwInstanceID: DWORD;
-    dwSequenceID: DWORD;
-    ullArguments: UInt64;
-    cbExtraArgs: UINT;
-  end;
-  TGestureInfo = GESTUREINFO;
-  PGestureInfo = ^GESTUREINFO;
-
-function SetGestureConfig(hwnd: HWND; dwReserved: DWORD; cIDs: UINT; pGestureConfig: PGestureConfig;
-  cbSize: UINT): BOOL; stdcall; external user32 name 'SetGestureConfig';
-function GetGestureInfo(hGestureInfo: HGESTUREINFO; var pGestureInfo: GESTUREINFO): BOOL; stdcall;
-  external user32 name 'GetGestureInfo';
-function CloseGestureInfoHandle(hGestureInfo: HGESTUREINFO): BOOL; stdcall;
-  external user32 name 'CloseGestureInfoHandle';
-
-{ blend a bitmap with per-pixel alpha (msimg32; Delphi's Winapi.Windows.AlphaBlend) }
-function AlphaBlend(hdcDest: HDC; xoriginDest, yoriginDest, wDest, hDest: Integer; hdcSrc: HDC;
-  xoriginSrc, yoriginSrc, wSrc, hSrc: Integer; ftn: TBlendFunction): BOOL; stdcall;
-  external 'msimg32.dll' name 'AlphaBlend';
-const
-  ISMEX_NOSEND = $00000000;
-  ISMEX_SEND = $00000001;
-  ISMEX_NOTIFY = $00000002;
-  ISMEX_CALLBACK = $00000004;
-  ISMEX_REPLIED = $00000008;
-
-function InSendMessageEx(lpReserved: Pointer): DWORD; stdcall; external user32 name 'InSendMessageEx';
+  { the CONTEXT flags of this processor (the metadata names them per processor) }
+  CONTEXT_CONTROL = CONTEXT_CONTROL_AMD64;
+  CONTEXT_INTEGER = CONTEXT_INTEGER_AMD64;
+  CONTEXT_SEGMENTS = CONTEXT_SEGMENTS_AMD64;
+  CONTEXT_FLOATING_POINT = CONTEXT_FLOATING_POINT_AMD64;
+  CONTEXT_DEBUG_REGISTERS = CONTEXT_DEBUG_REGISTERS_AMD64;
+  CONTEXT_FULL = CONTEXT_FULL_AMD64;
+  CONTEXT_ALL = CONTEXT_ALL_AMD64;
+{$ENDIF}
 
 implementation
+
+function GetProcAddress(hModule: HMODULE; lpProcName: PWideChar): Pointer;
+begin
+  { an ordinal (MAKEINTRESOURCE) passes as it is }
+  if NativeUInt(lpProcName) <= $FFFF then
+    Exit(GetProcAddress(hModule, PAnsiChar(lpProcName)));
+  var AnsiName := AnsiString(UnicodeString(lpProcName));
+  Result := GetProcAddress(hModule, PAnsiChar(AnsiName));
+end;
+
+function SmallPointToPoint(const P: TSmallPoint): TPoint;
+begin
+  Result.X := P.X;
+  Result.Y := P.Y;
+end;
+
+function PointToSmallPoint(const P: TPoint): TSmallPoint;
+begin
+  Result.X := P.X;
+  Result.Y := P.Y;
+end;
 
 function Rect(Left, Top, Right, Bottom: Integer): TRect;
 begin
@@ -360,14 +314,20 @@ begin
   Result.X := X;
   Result.Y := Y;
 end;
-function InterlockedExchangePointer(var Target: Pointer; Value: Pointer): Pointer;
-begin
-  Result := InterlockedExchange(Target, Value);
-end;
 
 function DrawText(DC: HDC; const Text: string; Count: Integer; var Rect: TRect; Format: UINT): Integer;
 begin
-  Result := Windows.DrawTextW(DC, PWideChar(UnicodeString(Text)), Count, Rect, Format);
+  Result := Win32.Graphics.Gdi.DrawTextW(DC, PWideChar(UnicodeString(Text)), Count, Rect, Format);
+end;
+
+function DrawText(DC: HDC; Text: PWideChar; Count: Integer; var Rect: TRect; Format: UINT): Integer;
+begin
+  Result := Win32.Graphics.Gdi.DrawTextW(DC, Text, Count, Rect, Format);
+end;
+
+function InterlockedExchangePointer(var Target: Pointer; Value: Pointer): Pointer;
+begin
+  Result := System.InterlockedExchange(Target, Value);
 end;
 
 end.

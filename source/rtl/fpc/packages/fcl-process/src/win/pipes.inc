@@ -16,7 +16,7 @@
 {$IFDEF FPC_DOTTEDUNITS}
 uses WinApi.Windows;
 {$ELSE FPC_DOTTEDUNITS}
-uses windows;
+uses Winapi.Windows; { the platform's (Win32.*), not FPC's windows }
 {$ENDIF FPC_DOTTEDUNITS}
 
 Const piInheritablePipe : TSecurityAttributes = (

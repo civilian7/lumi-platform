@@ -654,7 +654,7 @@ uses
 {$ELSE FPC_DOTTEDUNITS}
 uses
   {$IFDEF UNIX} Unix, {$ENDIF}
-  {$IFDEF USE_WINDOWS_UNIT} Windows, {$ENDIF}
+  {$IFDEF USE_WINDOWS_UNIT} Winapi.Windows, {$ENDIF} { the platform's (Win32.*), not FPC's windows }
   sysconst;
 {$ENDIF FPC_DOTTEDUNITS}
 

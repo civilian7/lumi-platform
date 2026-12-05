@@ -80,7 +80,7 @@ uses
 {$ELSE FPC_DOTTEDUNITS}
 
   {$IFDEF WINDOWS}
-  Windows,
+  Winapi.Windows, { the platform's (Win32.*), not FPC's windows }
   {$ELSE}
   {$IFDEF LINUX}
   UnixType,

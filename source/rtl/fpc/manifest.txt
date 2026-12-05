@@ -1,12 +1,9 @@
 # FPC units brought into the platform by tools\rtlimport (do not edit this list by hand)
 # from MoonCompiler f0ae2c7e64546b2c119a930cfca90da282370296
-activex	winunits-base	packages/winunits-base/src/activex.pp
 base64	fcl-base	packages/fcl-base/src/base64.pp
 character	rtl	rtl/objpas/character.pas
 classes	rtl	rtl/win64/classes.pp rtl/objpas/classes/classesh.inc rtl/objpas/classes/textstreamh.inc rtl/objpas/classes/classes.inc rtl/objpas/classes/util.inc rtl/objpas/classes/bits.inc rtl/objpas/classes/streams.inc rtl/objpas/classes/parser.inc rtl/objpas/classes/collect.inc rtl/objpas/classes/lists.inc rtl/objpas/classes/stringl.inc rtl/objpas/classes/observer.inc rtl/win/tthread.inc rtl/objpas/classes/persist.inc rtl/objpas/classes/sllist.inc rtl/objpas/classes/resref.inc rtl/objpas/classes/compon.inc rtl/objpas/classes/action.inc rtl/objpas/classes/dm.inc rtl/objpas/classes/cregist.inc rtl/objpas/classes/intf.inc rtl/objpas/classes/extractstrings.inc rtl/objpas/classes/extractstrings.inc rtl/objpas/classes/filer.inc rtl/objpas/classes/reader.inc rtl/objpas/classes/writer.inc rtl/objpas/classes/twriter.inc rtl/objpas/classes/textstream.inc
 comconst	winunits-base	packages/winunits-base/src/comconst.pp
-commctrl	winunits-base	packages/winunits-base/src/commctrl.pp
-commdlg	winunits-base	packages/winunits-base/src/commdlg.pp
 comobj	winunits-base	packages/winunits-base/src/comobj.pp
 contnrs	fcl-base	packages/fcl-base/src/contnrs.pp
 cpu	rtl	rtl/x86_64/cpu.pp
@@ -17,7 +14,6 @@ dbconst	fcl-db	packages/fcl-db/src/base/dbconst.pas
 memds	fcl-db	packages/fcl-db/src/memds/memds.pp
 dom	fcl-xml	packages/fcl-xml/src/dom.pp
 dtdmodel	fcl-xml	packages/fcl-xml/src/dtdmodel.pp
-dwmapi	winunits-base	packages/winunits-base/src/dwmapi.pp
 exeinfo	rtl	rtl/inc/exeinfo.pp
 fgl	rtl	rtl/objpas/fgl.pp
 fmtbcd	rtl-objpas	packages/rtl-objpas/src/inc/fmtbcd.pp
@@ -41,10 +37,7 @@ lnfodwrf	rtl	rtl/inc/lnfodwrf.pp
 maskutils	fcl-base	packages/fcl-base/src/maskutils.pp
 math	rtl	rtl/objpas/math.pp rtl/x86_64/mathu.inc
 md5	hash	packages/hash/src/md5.pp packages/hash/src/md5x64_win.inc
-messages	rtl	rtl/win/messages.pp rtl/win/wininc/messages.inc
 moon.internal.pcre2	libpcre	packages/libpcre/src/moon.internal.pcre2.pp packages/libpcre/src/pcreconsts.inc
-multimon	winunits-base	packages/winunits-base/src/multimon.pp
-ole2	winunits-base	packages/winunits-base/src/ole2.pp
 pipes	fcl-process	packages/fcl-process/src/pipes.pp packages/fcl-process/src/win/pipes.inc
 process	fcl-process	packages/fcl-process/src/process.pp packages/fcl-process/src/processbody.inc packages/fcl-process/src/win/process.inc
 regexpr	regexpr	packages/regexpr/src/regexpr.pas
@@ -52,8 +45,6 @@ registry	fcl-registry	packages/fcl-registry/src/registry.pp packages/fcl-registr
 rtlconsts	rtl	rtl/objpas/rtlconsts.pp rtl/objpas/rtlconst.inc
 rtti	rtl-objpas	packages/rtl-objpas/src/inc/rtti.pp packages/rtl-objpas/src/x86_64/invoke.inc
 sha1	hash	packages/hash/src/sha1.pp packages/hash/src/sha1x64_win.inc packages/hash/src/sha1x86.inc
-shellapi	winunits-base	packages/winunits-base/src/shellapi.pp
-shlobj	winunits-base	packages/winunits-base/src/shlobj.pp
 sortbase	rtl	rtl/inc/sortbase.pp
 streamex	fcl-base	packages/fcl-base/src/streamex.pp
 strings	rtl	rtl/inc/strings.pp rtl/x86_64/strings.inc rtl/x86_64/stringss.inc rtl/inc/genstr.inc rtl/inc/genstrs.inc rtl/inc/stringsi.inc
@@ -76,18 +67,14 @@ system.uiconsts	rtl-objpas	packages/rtl-objpas/src/inc/system.uiconsts.pp
 system.uitypes	rtl-objpas	packages/rtl-objpas/src/inc/system.uitypes.pp
 system.zlib	vcl-compat	packages/vcl-compat/src/system.zlib.pp
 sysutils	rtl	rtl/win/sysutils.pp rtl/objpas/sysutils/sysutilh.inc rtl/objpas/sysutils/sysinth.inc rtl/objpas/sysutils/osutilsh.inc rtl/objpas/sysutils/datih.inc rtl/objpas/sysutils/sysstrh.inc rtl/objpas/sysutils/syssbh.inc rtl/objpas/sysutils/syssbh.inc rtl/objpas/sysutils/syspchh.inc rtl/objpas/sysutils/sysansih.inc rtl/objpas/sysutils/syscodepagesh.inc rtl/objpas/sysutils/syswideh.inc rtl/objpas/sysutils/sysunih.inc rtl/objpas/sysutils/sysencodingh.inc rtl/objpas/sysutils/finah.inc rtl/objpas/sysutils/finah.inc rtl/objpas/sysutils/filutilh.inc rtl/objpas/sysutils/diskh.inc rtl/objpas/sysutils/systhrdh.inc rtl/objpas/sysutils/syshelph.inc rtl/objpas/sysutils/intfh.inc rtl/objpas/sysutils/sysmarshalh.inc rtl/objpas/sysutils/sysutils.inc rtl/objpas/sysutils/sysansi.inc rtl/objpas/sysutils/syscodepages.inc rtl/objpas/sysutils/fina.inc rtl/inc/fexpand.inc rtl/objpas/sysutils/disk.inc rtl/objpas/sysutils/fina.inc rtl/inc/fexpand.inc rtl/objpas/sysutils/disk.inc rtl/objpas/sysutils/filutil.inc rtl/inc/varerror.inc rtl/objpas/sysutils/syshelp.inc rtl/objpas/sysutils/syshelps.inc rtl/objpas/sysutils/syshelps.inc rtl/objpas/sysutils/syshelps.inc rtl/objpas/sysutils/syshelps.inc rtl/objpas/sysutils/syshelpf.inc rtl/objpas/sysutils/syshelpf.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpo.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/syshelpb.inc rtl/objpas/sysutils/sysmarshal.inc rtl/objpas/sysutils/sysstr.inc rtl/objpas/sysutils/sysformt.inc rtl/objpas/sysutils/fmtflt.inc rtl/objpas/sysutils/fmtflt.inc rtl/objpas/sysutils/syssr.inc rtl/objpas/sysutils/syssb.inc rtl/objpas/sysutils/syssb.inc rtl/objpas/sysutils/dati.inc rtl/objpas/sysutils/syspch.inc rtl/x86_64/strings.inc rtl/inc/genstr.inc rtl/inc/stringsi.inc rtl/objpas/sysutils/sysint.inc rtl/objpas/sysutils/syswide.inc rtl/objpas/sysutils/sysformt.inc rtl/objpas/sysutils/syssr.inc rtl/objpas/sysutils/sysuni.inc rtl/objpas/sysutils/sysformt.inc rtl/objpas/sysutils/syssr.inc rtl/objpas/sysutils/syssr.inc rtl/objpas/sysutils/sysencoding.inc rtl/objpas/sysutils/sysuthrd.inc rtl/objpas/sysutils/osutil.inc rtl/objpas/sysutils/sysuintf.inc rtl/win/timezone.inc
-tlhelp32	winunits-base	packages/winunits-base/src/tlhelp32.pp
 types	rtl	rtl/objpas/types.pp
 typinfo	rtl	rtl/objpas/typinfo.pp
 unicodedata	rtl	rtl/objpas/unicodedata.pas rtl/objpas/unicodedata.inc rtl/objpas/unicodedata_le.inc rtl/objpas/weight_derivation.inc
 uriparser	fcl-base	packages/fcl-base/src/uriparser.pp
-uxtheme	winunits-base	packages/winunits-base/src/uxtheme.pp packages/winunits-base/src/tmschema.inc
 variants	rtl-objpas	packages/rtl-objpas/src/inc/variants.pp
 varutils	rtl-objpas	packages/rtl-objpas/src/inc/varutils.pp packages/rtl-objpas/src/inc/varutilh.inc packages/rtl-objpas/src/inc/varerror.inc packages/rtl-objpas/src/inc/cvarutil.inc packages/rtl-objpas/src/win/wvarutil.inc
 widestrutils	rtl-objpas	packages/rtl-objpas/src/inc/widestrutils.pp
 windirs	rtl	rtl/win/windirs.pp
-windows	rtl	rtl/win64/windows.pp rtl/win/wininc/base.inc rtl/win/wininc/errors.inc rtl/win/wininc/defines.inc rtl/win/wininc/struct.inc rtl/inc/typshrdh.inc rtl/win/wininc/messages.inc rtl/win/wininc/ascfun.inc rtl/win/wininc/unifun.inc rtl/win/wininc/unidef.inc rtl/win/wininc/func.inc rtl/win/wininc/redef.inc rtl/win/wininc/base.inc rtl/win/wininc/errors.inc rtl/win/wininc/defines.inc rtl/win/wininc/struct.inc rtl/inc/typshrd.inc rtl/win/wininc/messages.inc rtl/win/wininc/ascfun.inc rtl/win/wininc/unifun.inc rtl/win/wininc/unidef.inc rtl/win/wininc/func.inc rtl/win/wininc/redef.inc
-winspool	winunits-base	packages/winunits-base/src/winspool.pp
 xmlread	fcl-xml	packages/fcl-xml/src/xmlread.pp
 xmlreader	fcl-xml	packages/fcl-xml/src/xmlreader.pp
 xmltextreader	fcl-xml	packages/fcl-xml/src/xmltextreader.pp

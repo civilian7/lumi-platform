@@ -347,7 +347,7 @@ uses
 {$ELSE FPC_DOTTEDUNITS}
 uses
   {$IfDef MSWINDOWS}
-    windows, WinDirs,
+    Winapi.Windows, WinDirs, { the platform's (Win32.*), not FPC's windows }
   {$EndIf}
   {$IfDef WINCE}
     windows,
@@ -3120,8 +3120,8 @@ var
             CopyFlags:=COPY_FILE_COPY_SYMLINK;
             if Rec.IsDirectory then
               CopyFlags:=CopyFlags or $80; { COPY_FILE_DIRECTORY, Windows 10 build 19041+ }
-            if CopyFileExW(PWideChar(WideSource),PWideChar(WideDestination),nil,nil,nil,
-                CopyFlags)=0 then
+            if not CopyFileExW(PWideChar(WideSource),PWideChar(WideDestination),nil,nil,nil,
+                CopyFlags) then
               begin
               if GetLastError=ERROR_PRIVILEGE_NOT_HELD then
                 CopyUnprivilegedLink(WideSource,WideDestination,Rec.IsDirectory)

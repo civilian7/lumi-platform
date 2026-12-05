@@ -16,7 +16,7 @@ Uses
   WinApi.Windows;
 {$ELSE}
 Uses
-  Windows;
+  Winapi.Windows; { the platform's (Win32.*), not FPC's windows }
 {$ENDIF}
 
 Resourcestring

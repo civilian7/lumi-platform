@@ -37,6 +37,7 @@ type
   XPS_STYLE_SIMULATION = Integer;
   XPS_THUMBNAIL_SIZE = Integer;
   XPS_TILE_MODE = Integer;
+  PDOCINFOW = ^DOCINFOW;
   IXpsDocumentPackageTarget = interface;
   IXpsDocumentPackageTarget3D = interface;
   IXpsOMBrush = interface;
@@ -1201,16 +1202,16 @@ const
   XPS_E_NOT_ENOUGH_GRADIENT_STOPS = HRESULT(-2142108405);
   XPS_E_PACKAGE_WRITER_NOT_CLOSED = HRESULT(-2142108404);
 
-function DeviceCapabilitiesW(pDevice: PWSTR; pPort: PWSTR; fwCapability: PRINTER_DEVICE_CAPABILITIES; pOutput: PWSTR; pDevMode: PDEVMODEW = nil): Integer; stdcall; external 'winspool.drv' name 'DeviceCapabilitiesW';
-function Escape(aHdc: HDC; iEscape: Integer; cjIn: Integer; pvIn: PSTR; pvOut: Pointer = nil): Integer; stdcall; external 'gdi32.dll' name 'Escape';
-function ExtEscape(aHdc: HDC; iEscape: Integer; cjInput: Integer; lpInData: PSTR; cjOutput: Integer; lpOutData: PSTR): Integer; stdcall; external 'gdi32.dll' name 'ExtEscape';
-function StartDocW(aHdc: HDC; constref lpdi: DOCINFOW): Integer; stdcall; external 'gdi32.dll' name 'StartDocW';
-function EndDoc(aHdc: HDC): Integer; stdcall; external 'gdi32.dll' name 'EndDoc';
-function StartPage(aHdc: HDC): Integer; stdcall; external 'gdi32.dll' name 'StartPage';
-function EndPage(aHdc: HDC): Integer; stdcall; external 'gdi32.dll' name 'EndPage';
-function AbortDoc(aHdc: HDC): Integer; stdcall; external 'gdi32.dll' name 'AbortDoc';
-function SetAbortProc(aHdc: HDC; aProc: ABORTPROC): Integer; stdcall; external 'gdi32.dll' name 'SetAbortProc';
-function PrintWindow(aHwnd: HWND; hdcBlt: HDC; nFlags: PRINT_WINDOW_FLAGS): BOOL; stdcall; external 'user32.dll' name 'PrintWindow';
+function DeviceCapabilitiesW(pDevice: PWSTR; pPort: PWSTR; fwCapability: PRINTER_DEVICE_CAPABILITIES; pOutput: PWSTR; pDevMode: PDEVMODEW = nil): Integer; overload; stdcall; external 'winspool.drv' name 'DeviceCapabilitiesW';
+function Escape(aHdc: HDC; iEscape: Integer; cjIn: Integer; pvIn: PSTR; pvOut: Pointer = nil): Integer; overload; stdcall; external 'gdi32.dll' name 'Escape';
+function ExtEscape(aHdc: HDC; iEscape: Integer; cjInput: Integer; lpInData: PSTR; cjOutput: Integer; lpOutData: PSTR): Integer; overload; stdcall; external 'gdi32.dll' name 'ExtEscape';
+function StartDocW(aHdc: HDC; constref lpdi: DOCINFOW): Integer; overload; stdcall; external 'gdi32.dll' name 'StartDocW';
+function EndDoc(aHdc: HDC): Integer; overload; stdcall; external 'gdi32.dll' name 'EndDoc';
+function StartPage(aHdc: HDC): Integer; overload; stdcall; external 'gdi32.dll' name 'StartPage';
+function EndPage(aHdc: HDC): Integer; overload; stdcall; external 'gdi32.dll' name 'EndPage';
+function AbortDoc(aHdc: HDC): Integer; overload; stdcall; external 'gdi32.dll' name 'AbortDoc';
+function SetAbortProc(aHdc: HDC; aProc: ABORTPROC): Integer; overload; stdcall; external 'gdi32.dll' name 'SetAbortProc';
+function PrintWindow(aHwnd: HWND; hdcBlt: HDC; nFlags: PRINT_WINDOW_FLAGS): BOOL; overload; stdcall; external 'user32.dll' name 'PrintWindow';
 
 implementation
 

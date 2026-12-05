@@ -16,13 +16,14 @@ uses
 type
   PSTIME_FLAGS = Win32.Core.Shell.PSTIME_FLAGS;
   VARENUM = Win32.Core.Shell.VARENUM;
-  PVARIANT = Win32.Core.Shell.PVARIANT;
-  PPVARIANT = Win32.Core.Shell.PPVARIANT;
-  VARIANT_Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union_Anonymous_e__Struct = Win32.Core.Shell.VARIANT_Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union_Anonymous_e__Struct;
-  VARIANT_Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union = Win32.Core.Shell.VARIANT_Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union;
-  VARIANT_Anonymous_e__Union_Anonymous_e__Struct = Win32.Core.Shell.VARIANT_Anonymous_e__Union_Anonymous_e__Struct;
-  VARIANT_Anonymous_e__Union = Win32.Core.Shell.VARIANT_Anonymous_e__Union;
-  VARIANT = Win32.Core.Shell.VARIANT;
+  PVARENUM = Win32.Core.Shell.PVARENUM;
+  PVARIANT_ = Win32.Core.Shell.PVARIANT_;
+  PPVARIANT_ = Win32.Core.Shell.PPVARIANT_;
+  VARIANT__Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union_Anonymous_e__Struct = Win32.Core.Shell.VARIANT__Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union_Anonymous_e__Struct;
+  VARIANT__Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union = Win32.Core.Shell.VARIANT__Anonymous_e__Union_Anonymous_e__Struct_Anonymous_e__Union;
+  VARIANT__Anonymous_e__Union_Anonymous_e__Struct = Win32.Core.Shell.VARIANT__Anonymous_e__Union_Anonymous_e__Struct;
+  VARIANT__Anonymous_e__Union = Win32.Core.Shell.VARIANT__Anonymous_e__Union;
+  VARIANT_ = Win32.Core.Shell.VARIANT_;
 
 const
   PSTF_UTC = PSTIME_FLAGS(0);

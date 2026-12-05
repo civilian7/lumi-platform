@@ -24,7 +24,8 @@ uses
 {$ifdef FPC_DOTTEDUNITS}
   Winapi.Windows, System.SysUtils
 {$else}
-  Windows, SysUtils
+  { the platform: Winapi.Windows on the generated Win32.* bindings, not FPC's windows }
+  Winapi.Windows, SysUtils
 {$endif};
 
 var

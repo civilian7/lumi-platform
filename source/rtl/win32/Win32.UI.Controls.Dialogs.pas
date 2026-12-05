@@ -23,8 +23,14 @@ type
   OPEN_FILENAME_FLAGS_EX = Win32.Core.Shell.OPEN_FILENAME_FLAGS_EX;
   PAGESETUPDLG_FLAGS = Win32.Core.Shell.PAGESETUPDLG_FLAGS;
   PRINTDLGEX_FLAGS = Win32.Core.Shell.PRINTDLGEX_FLAGS;
+  PPRINTDLGW_ = Win32.Core.Shell.PPRINTDLGW_;
+  PCHOOSEFONTW_ = Win32.Core.Shell.PCHOOSEFONTW_;
+  PFINDREPLACEW = Win32.Core.Shell.PFINDREPLACEW;
+  PPRINTDLGEXW_ = Win32.Core.Shell.PPRINTDLGEXW_;
+  PCHOOSECOLORW_ = Win32.Core.Shell.PCHOOSECOLORW_;
   POPENFILENAMEA = Win32.Core.Shell.POPENFILENAMEA;
   POPENFILENAMEW = Win32.Core.Shell.POPENFILENAMEW;
+  PPAGESETUPDLGW_ = Win32.Core.Shell.PPAGESETUPDLGW_;
   PPRINTPAGERANGE = Win32.Core.Shell.PPRINTPAGERANGE;
   CHOOSECOLORA = Win32.Core.Shell.CHOOSECOLORA;
   CHOOSECOLORW_ = Win32.Core.Shell.CHOOSECOLORW_;
@@ -341,17 +347,17 @@ const
   NUM_BASIC_COLORS = 48;
   NUM_CUSTOM_COLORS = 16;
 
-function GetOpenFileNameW(var param0: OPENFILENAMEW): BOOL; stdcall; external 'comdlg32.dll' name 'GetOpenFileNameW';
-function GetSaveFileNameW(var param0: OPENFILENAMEW): BOOL; stdcall; external 'comdlg32.dll' name 'GetSaveFileNameW';
-function GetFileTitleW(param0: PWSTR; Buf: PWSTR; cchSize: Word): SmallInt; stdcall; external 'comdlg32.dll' name 'GetFileTitleW';
-function ChooseColorW(var param0: CHOOSECOLORW_): BOOL; stdcall; external 'comdlg32.dll' name 'ChooseColorW';
-function FindTextW(var param0: FINDREPLACEW): HWND; stdcall; external 'comdlg32.dll' name 'FindTextW';
-function ReplaceTextW(var param0: FINDREPLACEW): HWND; stdcall; external 'comdlg32.dll' name 'ReplaceTextW';
-function ChooseFontW(var param0: CHOOSEFONTW_): BOOL; stdcall; external 'comdlg32.dll' name 'ChooseFontW';
-function PrintDlgW(var pPD: PRINTDLGW_): BOOL; stdcall; external 'comdlg32.dll' name 'PrintDlgW';
-function PrintDlgExW(var pPD: PRINTDLGEXW_): HRESULT; stdcall; external 'comdlg32.dll' name 'PrintDlgExW';
-function CommDlgExtendedError: COMMON_DLG_ERRORS; stdcall; external 'comdlg32.dll' name 'CommDlgExtendedError';
-function PageSetupDlgW(var param0: PAGESETUPDLGW_): BOOL; stdcall; external 'comdlg32.dll' name 'PageSetupDlgW';
+function GetOpenFileNameW(var param0: OPENFILENAMEW): BOOL; overload; stdcall; external 'comdlg32.dll' name 'GetOpenFileNameW';
+function GetSaveFileNameW(var param0: OPENFILENAMEW): BOOL; overload; stdcall; external 'comdlg32.dll' name 'GetSaveFileNameW';
+function GetFileTitleW(param0: PWSTR; Buf: PWSTR; cchSize: Word): SmallInt; overload; stdcall; external 'comdlg32.dll' name 'GetFileTitleW';
+function ChooseColorW(var param0: CHOOSECOLORW_): BOOL; overload; stdcall; external 'comdlg32.dll' name 'ChooseColorW';
+function FindTextW(var param0: FINDREPLACEW): HWND; overload; stdcall; external 'comdlg32.dll' name 'FindTextW';
+function ReplaceTextW(var param0: FINDREPLACEW): HWND; overload; stdcall; external 'comdlg32.dll' name 'ReplaceTextW';
+function ChooseFontW(var param0: CHOOSEFONTW_): BOOL; overload; stdcall; external 'comdlg32.dll' name 'ChooseFontW';
+function PrintDlgW(var pPD: PRINTDLGW_): BOOL; overload; stdcall; external 'comdlg32.dll' name 'PrintDlgW';
+function PrintDlgExW(var pPD: PRINTDLGEXW_): HRESULT; overload; stdcall; external 'comdlg32.dll' name 'PrintDlgExW';
+function CommDlgExtendedError: COMMON_DLG_ERRORS; overload; stdcall; external 'comdlg32.dll' name 'CommDlgExtendedError';
+function PageSetupDlgW(var param0: PAGESETUPDLGW_): BOOL; overload; stdcall; external 'comdlg32.dll' name 'PageSetupDlgW';
 
 implementation
 

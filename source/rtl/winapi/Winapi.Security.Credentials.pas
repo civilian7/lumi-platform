@@ -1,5 +1,8 @@
 unit Winapi.Security.Credentials;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { The part of Delphi's Winapi.Security.Credentials that SC uses, for
   MoonCompiler (FPC): Windows Hello's UserConsentVerifier. }
 

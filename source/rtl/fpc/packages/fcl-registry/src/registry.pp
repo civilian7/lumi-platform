@@ -38,7 +38,7 @@ Uses
 {$ELSE FPC_DOTTEDUNITS}
 Uses
   {$ifndef XMLREG}
-    Windows,
+    Winapi.Windows, { the platform's (Win32.*), not FPC's windows }
   {$endif XMLREG}
     Classes,
     SysUtils,

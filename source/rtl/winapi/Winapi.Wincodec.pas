@@ -1,5 +1,8 @@
 unit Winapi.Wincodec;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { Delphi's Winapi.Wincodec for MoonCompiler (FPC): the platform's binding of
   WIC (Windows Imaging Component), generated from the Windows metadata
   (Win32.Graphics.Imaging), plus the names and parameter forms Delphi's unit

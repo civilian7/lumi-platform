@@ -1,5 +1,8 @@
 unit Winapi.D2D1;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { Delphi's Winapi.D2D1 for MoonCompiler (FPC): the platform's Direct2D and
   DirectWrite bindings (generated from the Windows metadata, so the interface
   and enumeration names are the SDK's, as in Delphi's), plus Delphi's own
@@ -9,7 +12,7 @@ unit Winapi.D2D1;
 interface
 
 uses
-  Windows,
+  Winapi.Windows,
   export Win32.Graphics.Direct2D.Common,
   export Win32.Graphics.Direct2D,
   export Win32.Graphics.DirectWrite,

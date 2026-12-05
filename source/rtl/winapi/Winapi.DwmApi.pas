@@ -1,29 +1,19 @@
 unit Winapi.DwmApi;
 
-{ Delphi's Winapi.DwmApi for MoonCompiler (FPC): FPC's dwmapi, plus Delphi's
-  form of DwmExtendFrameIntoClientArea (the margins by reference; FPC's is a
-  procedure variable taking a pointer, so both forms are functions here). }
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
+{ Delphi's Winapi.DwmApi: the generated Win32.* units passed on (tools\win32gen); Delphi's names and
+  parameter forms come from Win32.Delphi. The desktop window manager. }
 
 interface
 
 uses
-  Windows, UxTheme, export DwmApi;
-
-function DwmExtendFrameIntoClientArea(hWnd: HWND; const pMarInset: TMargins): HRESULT; overload;
-function DwmExtendFrameIntoClientArea(hWnd: HWND; pMarInset: PMARGINS): HRESULT; overload;
+  Winapi.Windows,
+  export Win32.Graphics.Dwm,
+  export Win32.UI.Controls,
+  export Win32.Delphi;
 
 implementation
-
-function DwmExtendFrameIntoClientArea(hWnd: HWND; const pMarInset: TMargins): HRESULT;
-begin
-  Result := DwmExtendFrameIntoClientArea(hWnd, @pMarInset);
-end;
-
-function DwmExtendFrameIntoClientArea(hWnd: HWND; pMarInset: PMARGINS): HRESULT;
-begin
-  if not Assigned(DwmApi.DwmExtendFrameIntoClientArea) then
-    Exit(E_NOTIMPL);
-  Result := DwmApi.DwmExtendFrameIntoClientArea(hWnd, pMarInset);
-end;
 
 end.

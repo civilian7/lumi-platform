@@ -1,16 +1,18 @@
 unit Winapi.IpHlpApi;
 
-{ Delphi's Winapi.IpHlpApi for MoonCompiler (FPC): FPC's IpHlpApi passed on,
-  with GetAdaptersAddresses taking the Vista+ adapter record of Winapi.IpTypes. }
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
+{ Delphi's Winapi.IpHlpApi: the generated Win32.* units passed on (tools\win32gen); Delphi's names and
+  parameter forms come from Win32.Delphi. The IP helper functions (GetAdaptersAddresses, GetIfTable). }
 
 interface
 
 uses
-  Windows, export IpHlpApi, Winapi.IpTypes;
-
-function GetAdaptersAddresses(Family: ULONG; Flags: ULONG; Reserved: Pointer;
-  AdapterAddresses: PIP_ADAPTER_ADDRESSES; SizePointer: PULONG): ULONG; stdcall;
-  external 'iphlpapi.dll' name 'GetAdaptersAddresses';
+  Winapi.Windows,
+  export Winapi.IpTypes,
+  export Win32.NetworkManagement.IpHelper,
+  export Win32.Delphi;
 
 implementation
 

@@ -15,6 +15,20 @@ uses
 
 type
   POVERLAPPED = ^OVERLAPPED;
+  PPOVERLAPPED = ^POVERLAPPED;
+  PIO_STATUS_BLOCK = ^IO_STATUS_BLOCK;
+  POVERLAPPED_ENTRY = ^OVERLAPPED_ENTRY;
+  IO_STATUS_BLOCK_Anonymous_e__Union = record
+    case Integer of
+      0: (Status: NTSTATUS;);
+      1: (Pointer: Pointer;);
+  end;
+  IO_STATUS_BLOCK = record
+    Anonymous: IO_STATUS_BLOCK_Anonymous_e__Union;
+    Information: NativeUInt;
+    property Status: NTSTATUS read Anonymous.Status write Anonymous.Status;
+    property Pointer: Pointer read Anonymous.Pointer write Anonymous.Pointer;
+  end;
   LPOVERLAPPED_COMPLETION_ROUTINE = procedure(dwErrorCode: Cardinal; dwNumberOfBytesTransfered: Cardinal; lpOverlapped: POVERLAPPED); stdcall;
   OVERLAPPED_Anonymous_e__Union_Anonymous_e__Struct = record
     Offset: Cardinal;
@@ -30,9 +44,29 @@ type
     InternalHigh: NativeUInt;
     Anonymous: OVERLAPPED_Anonymous_e__Union;
     hEvent: HANDLE;
+    property Offset: Cardinal read Anonymous.Offset write Anonymous.Offset;
+    property OffsetHigh: Cardinal read Anonymous.OffsetHigh write Anonymous.OffsetHigh;
+    property Pointer: Pointer read Anonymous.Pointer write Anonymous.Pointer;
   end;
+  OVERLAPPED_ENTRY = record
+    lpCompletionKey: NativeUInt;
+    lpOverlapped: POVERLAPPED;
+    Internal: NativeUInt;
+    dwNumberOfBytesTransferred: Cardinal;
+  end;
+  PIO_APC_ROUTINE = procedure(ApcContext: Pointer; IoStatusBlock: PIO_STATUS_BLOCK; Reserved: Cardinal); stdcall;
 
-function DeviceIoControl(hDevice: HANDLE; dwIoControlCode: Cardinal; lpInBuffer: Pointer; nInBufferSize: Cardinal; lpOutBuffer: Pointer; nOutBufferSize: Cardinal; lpBytesReturned: PCardinal = nil; lpOverlapped: POVERLAPPED = nil): BOOL; stdcall; external 'kernel32.dll' name 'DeviceIoControl';
+function CreateIoCompletionPort(FileHandle: HANDLE; ExistingCompletionPort: HANDLE; CompletionKey: NativeUInt; NumberOfConcurrentThreads: Cardinal): HANDLE; overload; stdcall; external 'kernel32.dll' name 'CreateIoCompletionPort';
+function GetQueuedCompletionStatus(CompletionPort: HANDLE; out lpNumberOfBytesTransferred: Cardinal; out lpCompletionKey: NativeUInt; lpOverlapped: PPOVERLAPPED; dwMilliseconds: Cardinal): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetQueuedCompletionStatus';
+function GetQueuedCompletionStatusEx(CompletionPort: HANDLE; lpCompletionPortEntries: POVERLAPPED_ENTRY; ulCount: Cardinal; out ulNumEntriesRemoved: Cardinal; dwMilliseconds: Cardinal; fAlertable: BOOL): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetQueuedCompletionStatusEx';
+function PostQueuedCompletionStatus(CompletionPort: HANDLE; dwNumberOfBytesTransferred: Cardinal; dwCompletionKey: NativeUInt; lpOverlapped: POVERLAPPED = nil): BOOL; overload; stdcall; external 'kernel32.dll' name 'PostQueuedCompletionStatus';
+function DeviceIoControl(hDevice: HANDLE; dwIoControlCode: Cardinal; lpInBuffer: Pointer; nInBufferSize: Cardinal; lpOutBuffer: Pointer; nOutBufferSize: Cardinal; lpBytesReturned: PCardinal = nil; lpOverlapped: POVERLAPPED = nil): BOOL; overload; stdcall; external 'kernel32.dll' name 'DeviceIoControl';
+function GetOverlappedResult(hFile: HANDLE; constref lpOverlapped: OVERLAPPED; out lpNumberOfBytesTransferred: Cardinal; bWait: BOOL): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetOverlappedResult';
+function CancelIoEx(hFile: HANDLE; lpOverlapped: POVERLAPPED = nil): BOOL; overload; stdcall; external 'kernel32.dll' name 'CancelIoEx';
+function CancelIo(hFile: HANDLE): BOOL; overload; stdcall; external 'kernel32.dll' name 'CancelIo';
+function GetOverlappedResultEx(hFile: HANDLE; constref lpOverlapped: OVERLAPPED; out lpNumberOfBytesTransferred: Cardinal; dwMilliseconds: Cardinal; bAlertable: BOOL): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetOverlappedResultEx';
+function CancelSynchronousIo(hThread: HANDLE): BOOL; overload; stdcall; external 'kernel32.dll' name 'CancelSynchronousIo';
+function BindIoCompletionCallback(FileHandle: HANDLE; aFunction: LPOVERLAPPED_COMPLETION_ROUTINE; Flags: Cardinal): BOOL; overload; stdcall; external 'kernel32.dll' name 'BindIoCompletionCallback';
 
 implementation
 

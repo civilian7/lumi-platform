@@ -7,7 +7,7 @@ unit Vcl.Clipbrd;
 interface
 
 uses
-  Windows, SysUtils, Classes, Vcl.Graphics, UI.Clipboard;
+  Winapi.Windows, SysUtils, Classes, Vcl.Graphics, UI.Clipboard;
 
 const
   CF_TEXT = UI.Clipboard.CF_TEXT;

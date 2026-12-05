@@ -1988,7 +1988,7 @@ const
   DWRITE_STANDARD_FONT_AXIS_COUNT = 5;
   DWRITE_NO_PALETTE_INDEX = 65535;
 
-function DWriteCreateFactory(factoryType: DWRITE_FACTORY_TYPE; constref iid: TGUID; out factory): HRESULT; stdcall; external 'dwrite.dll' name 'DWriteCreateFactory';
+function DWriteCreateFactory(factoryType: DWRITE_FACTORY_TYPE; constref iid: TGUID; out factory): HRESULT; overload; stdcall; external 'dwrite.dll' name 'DWriteCreateFactory';
 
 implementation
 

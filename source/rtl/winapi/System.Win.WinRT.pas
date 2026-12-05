@@ -1,5 +1,8 @@
 unit System.Win.WinRT;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { Delphi's TWindowsString for MoonCompiler (FPC): an HSTRING that is deleted
   when the last copy of the record goes away. }
 

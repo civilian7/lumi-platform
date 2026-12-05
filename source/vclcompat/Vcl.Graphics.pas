@@ -17,7 +17,7 @@ unit Vcl.Graphics;
 interface
 
 uses
-  Windows, Classes, SysUtils, Math, export System.UITypes;
+  Winapi.Windows, Classes, SysUtils, Math, export System.UITypes;
 
 const
   clSystemColor = TColor($FF000000);
@@ -1002,14 +1002,14 @@ procedure TCanvas.LineTo(X, Y: Integer);
 begin
   RequiredState;
   if FHandle <> 0 then
-    Windows.LineTo(FHandle, X, Y);
+    Winapi.Windows.LineTo(FHandle, X, Y);
   FPenPos := Point(X, Y);
 end;
 
 procedure TCanvas.Rectangle(X1, Y1, X2, Y2: Integer);
 begin
   RequiredState;
-  Windows.Rectangle(FHandle, X1, Y1, X2, Y2);
+  Winapi.Windows.Rectangle(FHandle, X1, Y1, X2, Y2);
 end;
 
 procedure TCanvas.Rectangle(const ARect: TRect);
@@ -1020,7 +1020,7 @@ end;
 procedure TCanvas.Ellipse(X1, Y1, X2, Y2: Integer);
 begin
   RequiredState;
-  Windows.Ellipse(FHandle, X1, Y1, X2, Y2);
+  Winapi.Windows.Ellipse(FHandle, X1, Y1, X2, Y2);
 end;
 
 procedure TCanvas.Ellipse(const ARect: TRect);
@@ -1031,25 +1031,25 @@ end;
 procedure TCanvas.RoundRect(X1, Y1, X2, Y2, X3, Y3: Integer);
 begin
   RequiredState;
-  Windows.RoundRect(FHandle, X1, Y1, X2, Y2, X3, Y3);
+  Winapi.Windows.RoundRect(FHandle, X1, Y1, X2, Y2, X3, Y3);
 end;
 
 procedure TCanvas.FillRect(const ARect: TRect);
 begin
   RequiredState;
-  Windows.FillRect(FHandle, ARect, FBrush.Handle);
+  Winapi.Windows.FillRect(FHandle, ARect, FBrush.Handle);
 end;
 
 procedure TCanvas.FrameRect(const ARect: TRect);
 begin
   RequiredState;
-  Windows.FrameRect(FHandle, ARect, FBrush.Handle);
+  Winapi.Windows.FrameRect(FHandle, ARect, FBrush.Handle);
 end;
 
 procedure TCanvas.TextOut(X, Y: Integer; const AText: string);
 begin
   RequiredState;
-  Windows.TextOutW(FHandle, X, Y, PWideChar(AText), Length(AText));
+  Winapi.Windows.TextOutW(FHandle, X, Y, PWideChar(AText), Length(AText));
   FPenPos := Point(X + TextWidth(AText), Y);
 end;
 
@@ -1059,7 +1059,7 @@ begin
   var Options: UINT := ETO_CLIPPED;
   if FBrush.Style <> bsClear then
     Options := Options or ETO_OPAQUE;
-  Windows.ExtTextOutW(FHandle, X, Y, Options, @ARect, PWideChar(AText), Length(AText), nil);
+  Winapi.Windows.ExtTextOutW(FHandle, X, Y, Options, @ARect, PWideChar(AText), Length(AText), nil);
 end;
 
 procedure TCanvas.TextRect(var Rect: TRect; var Text: string; TextFormat: TTextFormat);
@@ -1075,9 +1075,9 @@ begin
   var Format: UINT := 0;
   for var Item in TextFormat do
     Format := Format or Flags[Item];
-  var OldMode := Windows.SetBkMode(FHandle, if FBrush.Style = bsClear then TRANSPARENT else OPAQUE);
-  Windows.DrawTextW(FHandle, PWideChar(UnicodeString(Text)), Length(Text), Rect, Format);
-  Windows.SetBkMode(FHandle, OldMode);
+  var OldMode := Winapi.Windows.SetBkMode(FHandle, if FBrush.Style = bsClear then TRANSPARENT else OPAQUE);
+  Winapi.Windows.DrawTextW(FHandle, PWideChar(UnicodeString(Text)), Length(Text), Rect, Format);
+  Winapi.Windows.SetBkMode(FHandle, OldMode);
 end;
 
 function TCanvas.TextExtent(const AText: string): TSize;
@@ -1085,7 +1085,7 @@ begin
   Result := Default(TSize);
   RequiredState;
   if FHandle <> 0 then
-    Windows.GetTextExtentPoint32W(FHandle, PWideChar(AText), Length(AText), Result);
+    Winapi.Windows.GetTextExtentPoint32W(FHandle, PWideChar(AText), Length(AText), Result);
 end;
 
 function TCanvas.TextWidth(const AText: string): Integer;
@@ -1112,7 +1112,7 @@ end;
 
 procedure TCanvas.CopyRect(const ADest: TRect; ASource: TCanvas; const ASourceRect: TRect);
 begin
-  Windows.StretchBlt(FHandle, ADest.Left, ADest.Top, ADest.Width, ADest.Height, ASource.Handle,
+  Winapi.Windows.StretchBlt(FHandle, ADest.Left, ADest.Top, ADest.Width, ADest.Height, ASource.Handle,
     ASourceRect.Left, ASourceRect.Top, ASourceRect.Width, ASourceRect.Height, SRCCOPY);
 end;
 
@@ -1125,12 +1125,12 @@ end;
 
 function TCanvas.GetPixel(X, Y: Integer): TColor;
 begin
-  Result := TColor(Windows.GetPixel(FHandle, X, Y));
+  Result := TColor(Winapi.Windows.GetPixel(FHandle, X, Y));
 end;
 
 procedure TCanvas.SetPixel(X, Y: Integer; AValue: TColor);
 begin
-  Windows.SetPixel(FHandle, X, Y, ColorToRGB(AValue));
+  Winapi.Windows.SetPixel(FHandle, X, Y, ColorToRGB(AValue));
 end;
 
 { ---- TGraphic ---- }
@@ -1441,11 +1441,11 @@ end;
 procedure TIcon.ReadSize;
 var
   Info: TIconInfo;
-  Bits: Windows.BITMAP;
+  Bits: Winapi.Windows.BITMAP;
 begin
   FWidth := 0;
   FHeight := 0;
-  if (FHandle = 0) or not GetIconInfo(FHandle, @Info) then
+  if (FHandle = 0) or not GetIconInfo(FHandle, Info) then
     Exit;
   try
     if GetObject(Info.hbmColor, SizeOf(Bits), @Bits) <> 0 then

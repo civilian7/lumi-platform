@@ -283,8 +283,16 @@ begin
     for var Line in Lines do
       if Line.Trim.StartsWith('#INCLUDE') and (Pos('moon-', Line) > 0) then
         Cfg.Add('#INCLUDE ' + LibDir + 'base.cfg')
-      else if not Line.Trim.StartsWith('-Fu') and not Line.Trim.StartsWith('-Fl') then
+      { nor its aliases of Delphi's Winapi.* names to FPC's Windows units: the platform's own Winapi.* (on the
+        generated Win32.* bindings, lib\win64\fpc) are those units }
+      else if not Line.Trim.StartsWith('-Fu') and not Line.Trim.StartsWith('-Fl')
+        and not Line.Trim.StartsWith('-UaWinapi.', True) then
+      begin
         Cfg.Add(Line);
+        { Delphi's unit scope Winapi beside System: Windows is Winapi.Windows (FPC's windows unit is gone) }
+        if Line.Trim = '-FNSystem' then
+          Cfg.Add('-FNWinapi');
+      end;
     Cfg.SaveToFile(LibDir + 'static.cfg');
   finally
     Lines.Free;
@@ -335,6 +343,17 @@ begin
     finally
       Win32Units.Free;
     end;
+    { and Delphi's Winapi.* names over them (FPC's units use them in place of its windows unit): built once, here,
+      and taken from their ppus after (their sources off every later path) }
+    var WinapiFile: TSearchRec;
+    if FindFirst(PlatformDir + 'source\rtl\winapi\*.pas', faAnyFile, WinapiFile) = 0 then
+    try
+      repeat
+        Names := Names + ['  ' + ChangeFileExt(WinapiFile.Name, '')];
+      until FindNext(WinapiFile) <> 0;
+    finally
+      FindClose(WinapiFile);
+    end;
     Driver.Add(string.Join(','#10, Names) + ';');
     Driver.Add('');
     Driver.Add('implementation');
@@ -351,8 +370,10 @@ begin
     for var P in Paths do
       if Trim(P) <> '' then
         Args := Args + ['-Fu' + FpcDir + Trim(P), '-Fi' + FpcDir + Trim(P)];
-    { the Windows API bindings the RTL calls (through winrtl): built here, with the RTL, below it }
-    Args := Args + ['-Fu' + PlatformDir + 'source\rtl\win32', LibDir + 'fpc\fpcrtl_all.pas'];
+    { the Windows API bindings the RTL calls (through winrtl, and Delphi's Winapi.* names over them in place of
+      FPC's windows unit): built here, with the RTL, below it }
+    Args := Args + ['-Fu' + PlatformDir + 'source\rtl\win32', '-Fu' + PlatformDir + 'source\rtl\winapi',
+      LibDir + 'fpc\fpcrtl_all.pas'];
     var Output: string;
     var Code := RunTool(Compiler, Args, LibDir, Output);
     Result := Code = 0;
@@ -1211,7 +1232,7 @@ begin
 
   { the platform's units from their ppus here first (lib\win64 is searched before the sources); source\data for
     Lumi, which controls contains: the platform in one name, the standard controls with it }
-  var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat', PlatformDir + 'source\rtl\winapi',
+  var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat',
     PlatformDir + 'tools\common', PlatformDir + 'source\data'] + SourceTree(PlatformDir + 'source\sc');
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
     PackageUnits(PlatformDir + 'source\sc\controls.dpk');
@@ -1266,6 +1287,8 @@ begin
   ForceDirectories(LibDir);
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
+  { and the RTL's units: a unit no longer built (FPC's windows) must not stay to be found }
+  ClearDir(LibDir + 'fpc\');
   ClearDir(RedistDir);
   Say('  lib: rtlwin, rtl, dbrtl, ui, data, sc, controls, testing -> ' + LibDir);
   { first the FPC units the platform builds itself (source\rtl\fpc) with the Windows API bindings
@@ -1275,9 +1298,9 @@ begin
     Exit;
   { the system's package below the rtl: System, sharedtypes, Win32.*, winrtl and FPC's Windows units with their
     Delphi-named wrapper (Winapi.Windows, source\rtl\win) }
-  { the platform's own unit of it first (a package does not build a unit from its source: compiler backlog) }
-  Result := Compile(WinDir + '\Winapi.Windows.pas', [], LibDir, LibDir, [WinDir, LibDir], False) and
-    Compile(RtlDir + '\rtlwin.dpk', ['-WB104000000', '-Xg'], LibDir, LibDir, [LibDir, WinDir, RtlDir], False);
+  { Winapi.Windows (and the other Winapi.* units FPC's units use in place of its windows unit) were built with
+    the RTL above, in lib\win64\fpc: built again here they would be a second unit of the same name }
+  Result := Compile(RtlDir + '\rtlwin.dpk', ['-WB104000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   if not Result then
     Exit;
   { order: contained units without -FP, then the package, then the next one }
@@ -1285,17 +1308,17 @@ begin
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
   { (and the platform's own RTL units beside rtl.dpk: System.WideStrUtils) }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do
-    if Result then
-      for var Dir in [NetDir, WinDir, RtlDir] do
+    if Result and not FileExists(LibDir + 'fpc\' + U + '.ppu') then
+      for var Dir in [NetDir, RtlDir] do
         if FileExists(Dir + '\' + U + '.pas') then
         begin
           Result := Compile(Dir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
-            [NetDir, WinDir, RtlDir, LibDir], False);
+            [NetDir, RtlDir, LibDir], False);
           Break;
         end;
   if Result then
     Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
-      LibDir, LibDir, [LibDir, NetDir, WinDir, RtlDir], False);
+      LibDir, LibDir, [LibDir, NetDir, RtlDir], False);
   { the database runtime (Delphi's dbrtl): FPC's dataset units (built with the FPC RTL above) and the
     platform's Data.SqlTimSt }
   if Result then

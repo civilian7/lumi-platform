@@ -24,6 +24,12 @@ type
   DWM_TAB_WINDOW_REQUIREMENTS = Integer;
   DWM_WINDOW_CORNER_PREFERENCE = Integer;
   GESTURE_TYPE = Integer;
+  PMilMatrix3x2D = ^MilMatrix3x2D;
+  PDWM_BLURBEHIND = ^DWM_BLURBEHIND;
+  PDWM_TIMING_INFO = ^DWM_TIMING_INFO;
+  PDWM_PRESENT_PARAMETERS = ^DWM_PRESENT_PARAMETERS;
+  PDWM_THUMBNAIL_PROPERTIES = ^DWM_THUMBNAIL_PROPERTIES;
+  PDWM_TAB_WINDOW_REQUIREMENTS = ^DWM_TAB_WINDOW_REQUIREMENTS;
   {$PACKRECORDS 1}
   DWM_BLURBEHIND = record
     dwFlags: Cardinal;
@@ -215,37 +221,37 @@ const
   c_DwmMaxMonitors = 16;
   c_DwmMaxAdapters = 16;
 
-function DwmDefWindowProc(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; out plResult: LRESULT): BOOL; stdcall; external 'dwmapi.dll' name 'DwmDefWindowProc';
-function DwmEnableBlurBehindWindow(aHWnd: HWND; constref pBlurBehind: DWM_BLURBEHIND): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmEnableBlurBehindWindow';
-function DwmEnableComposition(uCompositionAction: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmEnableComposition';
-function DwmEnableMMCSS(fEnableMMCSS: BOOL): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmEnableMMCSS';
-function DwmExtendFrameIntoClientArea(aHWnd: HWND; constref pMarInset: MARGINS): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmExtendFrameIntoClientArea';
-function DwmGetColorizationColor(out pcrColorization: Cardinal; out pfOpaqueBlend: BOOL): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetColorizationColor';
-function DwmGetCompositionTimingInfo(aHwnd: HWND; out pTimingInfo: DWM_TIMING_INFO): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetCompositionTimingInfo';
-function DwmGetWindowAttribute(aHwnd: HWND; dwAttribute: Cardinal; pvAttribute: Pointer; cbAttribute: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetWindowAttribute';
-function DwmIsCompositionEnabled(out pfEnabled: BOOL): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmIsCompositionEnabled';
-function DwmModifyPreviousDxFrameDuration(aHwnd: HWND; cRefreshes: Integer; fRelative: BOOL): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmModifyPreviousDxFrameDuration';
-function DwmQueryThumbnailSourceSize(hThumbnail: NativeInt; out pSize: TSize): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmQueryThumbnailSourceSize';
-function DwmRegisterThumbnail(hwndDestination: HWND; hwndSource: HWND; out phThumbnailId: NativeInt): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmRegisterThumbnail';
-function DwmSetDxFrameDuration(aHwnd: HWND; cRefreshes: Integer): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmSetDxFrameDuration';
-function DwmSetPresentParameters(aHwnd: HWND; var pPresentParams: DWM_PRESENT_PARAMETERS): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmSetPresentParameters';
-function DwmSetWindowAttribute(aHwnd: HWND; dwAttribute: Cardinal; pvAttribute: Pointer; cbAttribute: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmSetWindowAttribute';
-function DwmUnregisterThumbnail(hThumbnailId: NativeInt): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmUnregisterThumbnail';
-function DwmUpdateThumbnailProperties(hThumbnailId: NativeInt; constref ptnProperties: DWM_THUMBNAIL_PROPERTIES): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmUpdateThumbnailProperties';
-function DwmSetIconicThumbnail(aHwnd: HWND; hbmp: HBITMAP; dwSITFlags: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmSetIconicThumbnail';
-function DwmSetIconicLivePreviewBitmap(aHwnd: HWND; hbmp: HBITMAP; pptClient: PPoint; dwSITFlags: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmSetIconicLivePreviewBitmap';
-function DwmInvalidateIconicBitmaps(aHwnd: HWND): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmInvalidateIconicBitmaps';
-function DwmAttachMilContent(aHwnd: HWND): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmAttachMilContent';
-function DwmDetachMilContent(aHwnd: HWND): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmDetachMilContent';
-function DwmFlush: HRESULT; stdcall; external 'dwmapi.dll' name 'DwmFlush';
-function DwmGetGraphicsStreamTransformHint(uIndex: Cardinal; out pTransform: MilMatrix3x2D): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetGraphicsStreamTransformHint';
-function DwmGetGraphicsStreamClient(uIndex: Cardinal; out pClientUuid: TGUID): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetGraphicsStreamClient';
-function DwmGetTransportAttributes(out pfIsRemoting: BOOL; out pfIsConnected: BOOL; out pDwGeneration: Cardinal): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetTransportAttributes';
-function DwmTransitionOwnedWindow(aHwnd: HWND; target: DWMTRANSITION_OWNEDWINDOW_TARGET): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmTransitionOwnedWindow';
-function DwmRenderGesture(gt: GESTURE_TYPE; cContacts: Cardinal; pdwPointerID: PCardinal; pPoints: PPoint): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmRenderGesture';
-function DwmTetherContact(dwPointerID: Cardinal; fEnable: BOOL; ptTether: TPoint): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmTetherContact';
-function DwmShowContact(dwPointerID: Cardinal; eShowContact: DWM_SHOWCONTACT): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmShowContact';
-function DwmGetUnmetTabRequirements(appWindow: HWND; out value: DWM_TAB_WINDOW_REQUIREMENTS): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmGetUnmetTabRequirements';
+function DwmDefWindowProc(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; out plResult: LRESULT): BOOL; overload; stdcall; external 'dwmapi.dll' name 'DwmDefWindowProc';
+function DwmEnableBlurBehindWindow(aHWnd: HWND; constref pBlurBehind: DWM_BLURBEHIND): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmEnableBlurBehindWindow';
+function DwmEnableComposition(uCompositionAction: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmEnableComposition';
+function DwmEnableMMCSS(fEnableMMCSS: BOOL): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmEnableMMCSS';
+function DwmExtendFrameIntoClientArea(aHWnd: HWND; constref pMarInset: MARGINS): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmExtendFrameIntoClientArea';
+function DwmGetColorizationColor(out pcrColorization: Cardinal; out pfOpaqueBlend: BOOL): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetColorizationColor';
+function DwmGetCompositionTimingInfo(aHwnd: HWND; out pTimingInfo: DWM_TIMING_INFO): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetCompositionTimingInfo';
+function DwmGetWindowAttribute(aHwnd: HWND; dwAttribute: Cardinal; pvAttribute: Pointer; cbAttribute: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetWindowAttribute';
+function DwmIsCompositionEnabled(out pfEnabled: BOOL): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmIsCompositionEnabled';
+function DwmModifyPreviousDxFrameDuration(aHwnd: HWND; cRefreshes: Integer; fRelative: BOOL): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmModifyPreviousDxFrameDuration';
+function DwmQueryThumbnailSourceSize(hThumbnail: NativeInt; out pSize: TSize): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmQueryThumbnailSourceSize';
+function DwmRegisterThumbnail(hwndDestination: HWND; hwndSource: HWND; out phThumbnailId: NativeInt): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmRegisterThumbnail';
+function DwmSetDxFrameDuration(aHwnd: HWND; cRefreshes: Integer): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmSetDxFrameDuration';
+function DwmSetPresentParameters(aHwnd: HWND; var pPresentParams: DWM_PRESENT_PARAMETERS): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmSetPresentParameters';
+function DwmSetWindowAttribute(aHwnd: HWND; dwAttribute: Cardinal; pvAttribute: Pointer; cbAttribute: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmSetWindowAttribute';
+function DwmUnregisterThumbnail(hThumbnailId: NativeInt): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmUnregisterThumbnail';
+function DwmUpdateThumbnailProperties(hThumbnailId: NativeInt; constref ptnProperties: DWM_THUMBNAIL_PROPERTIES): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmUpdateThumbnailProperties';
+function DwmSetIconicThumbnail(aHwnd: HWND; hbmp: HBITMAP; dwSITFlags: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmSetIconicThumbnail';
+function DwmSetIconicLivePreviewBitmap(aHwnd: HWND; hbmp: HBITMAP; pptClient: PPoint; dwSITFlags: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmSetIconicLivePreviewBitmap';
+function DwmInvalidateIconicBitmaps(aHwnd: HWND): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmInvalidateIconicBitmaps';
+function DwmAttachMilContent(aHwnd: HWND): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmAttachMilContent';
+function DwmDetachMilContent(aHwnd: HWND): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmDetachMilContent';
+function DwmFlush: HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmFlush';
+function DwmGetGraphicsStreamTransformHint(uIndex: Cardinal; out pTransform: MilMatrix3x2D): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetGraphicsStreamTransformHint';
+function DwmGetGraphicsStreamClient(uIndex: Cardinal; out pClientUuid: TGUID): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetGraphicsStreamClient';
+function DwmGetTransportAttributes(out pfIsRemoting: BOOL; out pfIsConnected: BOOL; out pDwGeneration: Cardinal): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetTransportAttributes';
+function DwmTransitionOwnedWindow(aHwnd: HWND; target: DWMTRANSITION_OWNEDWINDOW_TARGET): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmTransitionOwnedWindow';
+function DwmRenderGesture(gt: GESTURE_TYPE; cContacts: Cardinal; pdwPointerID: PCardinal; pPoints: PPoint): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmRenderGesture';
+function DwmTetherContact(dwPointerID: Cardinal; fEnable: BOOL; ptTether: TPoint): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmTetherContact';
+function DwmShowContact(dwPointerID: Cardinal; eShowContact: DWM_SHOWCONTACT): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmShowContact';
+function DwmGetUnmetTabRequirements(appWindow: HWND; out value: DWM_TAB_WINDOW_REQUIREMENTS): HRESULT; overload; stdcall; external 'dwmapi.dll' name 'DwmGetUnmetTabRequirements';
 
 implementation
 

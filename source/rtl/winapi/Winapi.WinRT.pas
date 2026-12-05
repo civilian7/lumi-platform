@@ -1,12 +1,15 @@
 unit Winapi.WinRT;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { The part of Delphi's Winapi.WinRT that SC uses, for MoonCompiler (FPC):
   HSTRING, IInspectable and the activation and string functions of combase. }
 
 interface
 
 uses
-  Windows;
+  Winapi.Windows;
 
 type
   HSTRING = type THandle;

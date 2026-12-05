@@ -18,20 +18,20 @@ type
   ACTRL_ACCESS_ENTRY_ACCESS_FLAGS = Cardinal;
   AUDIT_PARAM_TYPE = Integer;
   AUTHZ_ACCESS_CHECK_FLAGS = Cardinal;
-  AUTHZ_ACCESS_CHECK_RESULTS_HANDLE = Pointer;
-  AUTHZ_AUDIT_EVENT_HANDLE = Pointer;
+  AUTHZ_ACCESS_CHECK_RESULTS_HANDLE = NativeUInt;
+  AUTHZ_AUDIT_EVENT_HANDLE = NativeUInt;
   AUTHZ_AUDIT_EVENT_INFORMATION_CLASS = Integer;
-  AUTHZ_AUDIT_EVENT_TYPE_HANDLE = Pointer;
-  AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE = Pointer;
-  AUTHZ_CLIENT_CONTEXT_HANDLE = Pointer;
+  AUTHZ_AUDIT_EVENT_TYPE_HANDLE = NativeUInt;
+  AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE = NativeUInt;
+  AUTHZ_CLIENT_CONTEXT_HANDLE = NativeUInt;
   AUTHZ_CONTEXT_INFORMATION_CLASS = Integer;
   AUTHZ_GENERATE_RESULTS = Cardinal;
   AUTHZ_INITIALIZE_OBJECT_ACCESS_AUDIT_EVENT_FLAGS = Cardinal;
   AUTHZ_RESOURCE_MANAGER_FLAGS = Cardinal;
-  AUTHZ_RESOURCE_MANAGER_HANDLE = Pointer;
+  AUTHZ_RESOURCE_MANAGER_HANDLE = NativeUInt;
   AUTHZ_SECURITY_ATTRIBUTE_FLAGS = Cardinal;
   AUTHZ_SECURITY_ATTRIBUTE_OPERATION = Integer;
-  AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE = Pointer;
+  AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE = NativeUInt;
   AUTHZ_SID_OPERATION = Integer;
   AZ_PROP_CONSTANTS = Integer;
   MULTIPLE_TRUSTEE_OPERATION = Integer;
@@ -44,6 +44,7 @@ type
   PTRUSTEE_W = ^TRUSTEE_W;
   PPTRUSTEE_W = ^PTRUSTEE_W;
   PAUDIT_PARAM = ^AUDIT_PARAM;
+  PAUDIT_PARAMS = ^AUDIT_PARAMS;
   PAUTHZ_INIT_INFO = ^AUTHZ_INIT_INFO;
   PINHERITED_FROMW = ^INHERITED_FROMW;
   POBJECTS_AND_SID = ^OBJECTS_AND_SID;
@@ -51,20 +52,30 @@ type
   PAUDIT_OBJECT_TYPE = ^AUDIT_OBJECT_TYPE;
   PEXPLICIT_ACCESS_W = ^EXPLICIT_ACCESS_W;
   PAUDIT_OBJECT_TYPES = ^AUDIT_OBJECT_TYPES;
+  PAUTHZ_ACCESS_REPLY = ^AUTHZ_ACCESS_REPLY;
   POBJECTS_AND_NAME_W = ^OBJECTS_AND_NAME_W;
   PPEXPLICIT_ACCESS_W = ^PEXPLICIT_ACCESS_W;
   PACTRL_ACCESS_ENTRYA = ^ACTRL_ACCESS_ENTRYA;
   PACTRL_ACCESS_ENTRYW = ^ACTRL_ACCESS_ENTRYW;
+  PAUTHZ_SID_OPERATION = ^AUTHZ_SID_OPERATION;
   PPROG_INVOKE_SETTING = ^PROG_INVOKE_SETTING;
+  PAUTHZ_ACCESS_REQUEST = ^AUTHZ_ACCESS_REQUEST;
   PFN_OBJECT_MGR_FUNCTS = ^FN_OBJECT_MGR_FUNCTS;
   PACTRL_PROPERTY_ENTRYA = ^ACTRL_PROPERTY_ENTRYA;
   PACTRL_PROPERTY_ENTRYW = ^ACTRL_PROPERTY_ENTRYW;
   PAUTHZ_GENERATE_RESULTS = ^AUTHZ_GENERATE_RESULTS;
   PACTRL_ACCESS_ENTRY_LISTA = ^ACTRL_ACCESS_ENTRY_LISTA;
   PACTRL_ACCESS_ENTRY_LISTW = ^ACTRL_ACCESS_ENTRY_LISTW;
+  PAUTHZ_RPC_INIT_INFO_CLIENT = ^AUTHZ_RPC_INIT_INFO_CLIENT;
+  PAUTHZ_CLIENT_CONTEXT_HANDLE = ^AUTHZ_CLIENT_CONTEXT_HANDLE;
   PAUTHZ_SECURITY_ATTRIBUTE_V1 = ^AUTHZ_SECURITY_ATTRIBUTE_V1;
+  PAUTHZ_RESOURCE_MANAGER_HANDLE = ^AUTHZ_RESOURCE_MANAGER_HANDLE;
+  PAUTHZ_SOURCE_SCHEMA_REGISTRATION = ^AUTHZ_SOURCE_SCHEMA_REGISTRATION;
   PAUTHZ_ACCESS_CHECK_RESULTS_HANDLE = ^AUTHZ_ACCESS_CHECK_RESULTS_HANDLE;
+  PAUTHZ_SECURITY_ATTRIBUTE_OPERATION = ^AUTHZ_SECURITY_ATTRIBUTE_OPERATION;
   PAUTHZ_SECURITY_ATTRIBUTE_FQBN_VALUE = ^AUTHZ_SECURITY_ATTRIBUTE_FQBN_VALUE;
+  PAUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE = ^AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE;
+  PAUTHZ_SECURITY_EVENT_PROVIDER_HANDLE = ^AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE;
   PAUTHZ_SECURITY_ATTRIBUTES_INFORMATION = ^AUTHZ_SECURITY_ATTRIBUTES_INFORMATION;
   PAUTHZ_SECURITY_ATTRIBUTE_OCTET_STRING_VALUE = ^AUTHZ_SECURITY_ATTRIBUTE_OCTET_STRING_VALUE;
   IAzApplication = interface;
@@ -172,6 +183,8 @@ type
     Anonymous: ACTRL_OVERLAPPED_Anonymous_e__Union;
     Reserved2: Cardinal;
     hEvent: HANDLE;
+    property Provider: Pointer read Anonymous.Provider write Anonymous.Provider;
+    property Reserved1: Cardinal read Anonymous.Reserved1 write Anonymous.Reserved1;
   end;
   ACTRL_PROPERTY_ENTRYA = record
     lpProperty: PSTR;
@@ -294,6 +307,7 @@ type
     Reserved: Word;
     AttributeCount: Cardinal;
     Attribute: AUTHZ_SECURITY_ATTRIBUTES_INFORMATION_Attribute_e__Union;
+    property pAttributeV1: PAUTHZ_SECURITY_ATTRIBUTE_V1 read Attribute.pAttributeV1 write Attribute.pAttributeV1;
   end;
   AUTHZ_SECURITY_ATTRIBUTE_FQBN_VALUE = record
     Version: UInt64;
@@ -318,6 +332,11 @@ type
     Flags: AUTHZ_SECURITY_ATTRIBUTE_FLAGS;
     ValueCount: Cardinal;
     Values: AUTHZ_SECURITY_ATTRIBUTE_V1_Values_e__Union;
+    property pInt64: PInt64 read Values.pInt64 write Values.pInt64;
+    property pUint64: PUInt64 read Values.pUint64 write Values.pUint64;
+    property ppString: PPWSTR read Values.ppString write Values.ppString;
+    property pFqbn: PAUTHZ_SECURITY_ATTRIBUTE_FQBN_VALUE read Values.pFqbn write Values.pFqbn;
+    property pOctetString: PAUTHZ_SECURITY_ATTRIBUTE_OCTET_STRING_VALUE read Values.pOctetString write Values.pOctetString;
   end;
   AUTHZ_SOURCE_SCHEMA_REGISTRATION_Anonymous_e__Union = record
     case Integer of
@@ -334,6 +353,8 @@ type
     Anonymous: AUTHZ_SOURCE_SCHEMA_REGISTRATION_Anonymous_e__Union;
     dwObjectTypeNameCount: Cardinal;
     ObjectTypeNames: array[0..0] of AUTHZ_REGISTRATION_OBJECT_TYPE_NAME_OFFSET;  { variable length }
+    property pReserved: Pointer read Anonymous.pReserved write Anonymous.pReserved;
+    property pProviderGuid: PGUID read Anonymous.pProviderGuid write Anonymous.pProviderGuid;
   end;
   AzAuthorizationStore = record
     Reserved: Byte;
@@ -417,57 +438,57 @@ type
     function get_ApplyStoreSacl(out pbProp: BOOL): HRESULT; stdcall; overload;
     function put_ApplyStoreSacl(bProp: BOOL): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyAdministrators(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReaders(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyAdministrators(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReaders(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Scopes(out ppScopeCollection: IAzScopes): HRESULT; stdcall; overload;
-    function OpenScope(bstrScopeName: BSTR; varReserved: VARIANT; out ppScope: IAzScope): HRESULT; stdcall; overload;
-    function CreateScope(bstrScopeName: BSTR; varReserved: VARIANT; out ppScope: IAzScope): HRESULT; stdcall; overload;
-    function DeleteScope(bstrScopeName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenScope(bstrScopeName: BSTR; varReserved: VARIANT_; out ppScope: IAzScope): HRESULT; stdcall; overload;
+    function CreateScope(bstrScopeName: BSTR; varReserved: VARIANT_; out ppScope: IAzScope): HRESULT; stdcall; overload;
+    function DeleteScope(bstrScopeName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Operations(out ppOperationCollection: IAzOperations): HRESULT; stdcall; overload;
-    function OpenOperation(bstrOperationName: BSTR; varReserved: VARIANT; out ppOperation: IAzOperation): HRESULT; stdcall; overload;
-    function CreateOperation(bstrOperationName: BSTR; varReserved: VARIANT; out ppOperation: IAzOperation): HRESULT; stdcall; overload;
-    function DeleteOperation(bstrOperationName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenOperation(bstrOperationName: BSTR; varReserved: VARIANT_; out ppOperation: IAzOperation): HRESULT; stdcall; overload;
+    function CreateOperation(bstrOperationName: BSTR; varReserved: VARIANT_; out ppOperation: IAzOperation): HRESULT; stdcall; overload;
+    function DeleteOperation(bstrOperationName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Tasks(out ppTaskCollection: IAzTasks): HRESULT; stdcall; overload;
-    function OpenTask(bstrTaskName: BSTR; varReserved: VARIANT; out ppTask: IAzTask): HRESULT; stdcall; overload;
-    function CreateTask(bstrTaskName: BSTR; varReserved: VARIANT; out ppTask: IAzTask): HRESULT; stdcall; overload;
-    function DeleteTask(bstrTaskName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenTask(bstrTaskName: BSTR; varReserved: VARIANT_; out ppTask: IAzTask): HRESULT; stdcall; overload;
+    function CreateTask(bstrTaskName: BSTR; varReserved: VARIANT_; out ppTask: IAzTask): HRESULT; stdcall; overload;
+    function DeleteTask(bstrTaskName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_ApplicationGroups(out ppGroupCollection: IAzApplicationGroups): HRESULT; stdcall; overload;
-    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Roles(out ppRoleCollection: IAzRoles): HRESULT; stdcall; overload;
-    function OpenRole(bstrRoleName: BSTR; varReserved: VARIANT; out ppRole: IAzRole): HRESULT; stdcall; overload;
-    function CreateRole(bstrRoleName: BSTR; varReserved: VARIANT; out ppRole: IAzRole): HRESULT; stdcall; overload;
-    function DeleteRole(bstrRoleName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function InitializeClientContextFromToken(ullTokenHandle: UInt64; varReserved: VARIANT; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function InitializeClientContextFromName(ClientName: BSTR; DomainName: BSTR; varReserved: VARIANT; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
-    function get_DelegatedPolicyUsers(out pvarDelegatedPolicyUsers: VARIANT): HRESULT; stdcall; overload;
-    function AddDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function InitializeClientContextFromStringSid(SidString: BSTR; lOptions: Integer; varReserved: VARIANT; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
-    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReadersName(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_DelegatedPolicyUsersName(out pvarDelegatedPolicyUsers: VARIANT): HRESULT; stdcall; overload;
-    function AddDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenRole(bstrRoleName: BSTR; varReserved: VARIANT_; out ppRole: IAzRole): HRESULT; stdcall; overload;
+    function CreateRole(bstrRoleName: BSTR; varReserved: VARIANT_; out ppRole: IAzRole): HRESULT; stdcall; overload;
+    function DeleteRole(bstrRoleName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function InitializeClientContextFromToken(ullTokenHandle: UInt64; varReserved: VARIANT_; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function InitializeClientContextFromName(ClientName: BSTR; DomainName: BSTR; varReserved: VARIANT_; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
+    function get_DelegatedPolicyUsers(out pvarDelegatedPolicyUsers: VARIANT_): HRESULT; stdcall; overload;
+    function AddDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function InitializeClientContextFromStringSid(SidString: BSTR; lOptions: Integer; varReserved: VARIANT_; out ppClientContext: IAzClientContext): HRESULT; stdcall; overload;
+    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReadersName(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_DelegatedPolicyUsersName(out pvarDelegatedPolicyUsers: VARIANT_): HRESULT; stdcall; overload;
+    function AddDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzApplication2 = interface(IAzApplication)
     ['{086A68AF-A249-437C-B18D-D4D86D6A9660}']
-    function InitializeClientContextFromToken2(ulTokenHandleLowPart: Cardinal; ulTokenHandleHighPart: Cardinal; varReserved: VARIANT; out ppClientContext: IAzClientContext2): HRESULT; stdcall; overload;
-    function InitializeClientContext2(IdentifyingString: BSTR; varReserved: VARIANT; out ppClientContext: IAzClientContext2): HRESULT; stdcall; overload;
+    function InitializeClientContextFromToken2(ulTokenHandleLowPart: Cardinal; ulTokenHandleHighPart: Cardinal; varReserved: VARIANT_; out ppClientContext: IAzClientContext2): HRESULT; stdcall; overload;
+    function InitializeClientContext2(IdentifyingString: BSTR; varReserved: VARIANT_; out ppClientContext: IAzClientContext2): HRESULT; stdcall; overload;
   end;
   IAzApplication3 = interface(IAzApplication2)
     ['{181C845E-7196-4A7D-AC2E-020C0BB7A303}']
@@ -494,32 +515,32 @@ type
     function put_Type(lProp: Integer): HRESULT; stdcall; overload;
     function get_LdapQuery(out pbstrProp: BSTR): HRESULT; stdcall; overload;
     function put_LdapQuery(bstrProp: BSTR): HRESULT; stdcall; overload;
-    function get_AppMembers(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_AppNonMembers(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_Members(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_NonMembers(out pvarProp: VARIANT): HRESULT; stdcall; overload;
+    function get_AppMembers(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_AppNonMembers(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_Members(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_NonMembers(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
     function get_Description(out pbstrDescription: BSTR): HRESULT; stdcall; overload;
     function put_Description(bstrDescription: BSTR): HRESULT; stdcall; overload;
-    function AddAppMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteAppMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddAppNonMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteAppNonMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddNonMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteNonMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function AddAppMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteAppMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddAppNonMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteAppNonMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddNonMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteNonMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddNonMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteNonMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_MembersName(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_NonMembersName(out pvarProp: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddNonMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteNonMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_MembersName(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_NonMembersName(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzApplicationGroup2 = interface(IAzApplicationGroup)
     ['{3F0613FC-B71A-464E-A11D-5B881A56CEFA}']
@@ -533,13 +554,13 @@ type
   end;
   IAzApplicationGroups = interface(IDispatch)
     ['{4CE66AD5-9F3C-469D-A911-B99887A7E685}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
   IAzApplications = interface(IDispatch)
     ['{929B11A9-95C5-4A84-A29A-20AD42C2F16C}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -558,49 +579,49 @@ type
     function get_GenerateAudits(out pbProp: BOOL): HRESULT; stdcall; overload;
     function put_GenerateAudits(bProp: BOOL): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: AZ_PROP_CONSTANTS; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyAdministrators(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReaders(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Initialize(lFlags: AZ_PROP_CONSTANTS; bstrPolicyURL: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function UpdateCache(varReserved: VARIANT): HRESULT; stdcall; overload;
-    function _Delete(varReserved: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: AZ_PROP_CONSTANTS; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyAdministrators(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReaders(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Initialize(lFlags: AZ_PROP_CONSTANTS; bstrPolicyURL: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function UpdateCache(varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function _Delete(varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Applications(out ppAppCollection: IAzApplications): HRESULT; stdcall; overload;
-    function OpenApplication(bstrApplicationName: BSTR; varReserved: VARIANT; out ppApplication: IAzApplication): HRESULT; stdcall; overload;
-    function CreateApplication(bstrApplicationName: BSTR; varReserved: VARIANT; out ppApplication: IAzApplication): HRESULT; stdcall; overload;
-    function DeleteApplication(bstrApplicationName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenApplication(bstrApplicationName: BSTR; varReserved: VARIANT_; out ppApplication: IAzApplication): HRESULT; stdcall; overload;
+    function CreateApplication(bstrApplicationName: BSTR; varReserved: VARIANT_; out ppApplication: IAzApplication): HRESULT; stdcall; overload;
+    function DeleteApplication(bstrApplicationName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_ApplicationGroups(out ppGroupCollection: IAzApplicationGroups): HRESULT; stdcall; overload;
-    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_DelegatedPolicyUsers(out pvarDelegatedPolicyUsers: VARIANT): HRESULT; stdcall; overload;
-    function AddDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_DelegatedPolicyUsers(out pvarDelegatedPolicyUsers: VARIANT_): HRESULT; stdcall; overload;
+    function AddDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteDelegatedPolicyUser(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_TargetMachine(out pbstrTargetMachine: BSTR): HRESULT; stdcall; overload;
     function get_ApplyStoreSacl(out pbApplyStoreSacl: BOOL): HRESULT; stdcall; overload;
     function put_ApplyStoreSacl(bApplyStoreSacl: BOOL): HRESULT; stdcall; overload;
-    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReadersName(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_DelegatedPolicyUsersName(out pvarDelegatedPolicyUsers: VARIANT): HRESULT; stdcall; overload;
-    function AddDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReadersName(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_DelegatedPolicyUsersName(out pvarDelegatedPolicyUsers: VARIANT_): HRESULT; stdcall; overload;
+    function AddDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteDelegatedPolicyUserName(bstrDelegatedPolicyUser: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function CloseApplication(bstrApplicationName: BSTR; lFlag: Integer): HRESULT; stdcall; overload;
   end;
   IAzAuthorizationStore2 = interface(IAzAuthorizationStore)
     ['{B11E5584-D577-4273-B6C5-0973E0F8E80D}']
-    function OpenApplication2(bstrApplicationName: BSTR; varReserved: VARIANT; out ppApplication: IAzApplication2): HRESULT; stdcall; overload;
-    function CreateApplication2(bstrApplicationName: BSTR; varReserved: VARIANT; out ppApplication: IAzApplication2): HRESULT; stdcall; overload;
+    function OpenApplication2(bstrApplicationName: BSTR; varReserved: VARIANT_; out ppApplication: IAzApplication2): HRESULT; stdcall; overload;
+    function CreateApplication2(bstrApplicationName: BSTR; varReserved: VARIANT_; out ppApplication: IAzApplication2): HRESULT; stdcall; overload;
   end;
   IAzAuthorizationStore3 = interface(IAzAuthorizationStore2)
     ['{ABC08425-0C86-4FA0-9BE3-7189956C926E}']
@@ -615,29 +636,29 @@ type
     function put_BusinessRuleResult(bResult: BOOL): HRESULT; stdcall; overload;
     function put_BusinessRuleString(bstrBusinessRuleString: BSTR): HRESULT; stdcall; overload;
     function get_BusinessRuleString(out pbstrBusinessRuleString: BSTR): HRESULT; stdcall; overload;
-    function GetParameter(bstrParameterName: BSTR; out pvarParameterValue: VARIANT): HRESULT; stdcall; overload;
+    function GetParameter(bstrParameterName: BSTR; out pvarParameterValue: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzBizRuleInterfaces = interface(IDispatch)
     ['{E94128C7-E9DA-44CC-B0BD-53036F3AAB3D}']
-    function AddInterface(bstrInterfaceName: BSTR; lInterfaceFlag: Integer; varInterface: VARIANT): HRESULT; stdcall; overload;
-    function AddInterfaces(varInterfaceNames: VARIANT; varInterfaceFlags: VARIANT; varInterfaces: VARIANT): HRESULT; stdcall; overload;
-    function GetInterfaceValue(bstrInterfaceName: BSTR; out lInterfaceFlag: Integer; out varInterface: VARIANT): HRESULT; stdcall; overload;
+    function AddInterface(bstrInterfaceName: BSTR; lInterfaceFlag: Integer; varInterface: VARIANT_): HRESULT; stdcall; overload;
+    function AddInterfaces(varInterfaceNames: VARIANT_; varInterfaceFlags: VARIANT_; varInterfaces: VARIANT_): HRESULT; stdcall; overload;
+    function GetInterfaceValue(bstrInterfaceName: BSTR; out lInterfaceFlag: Integer; out varInterface: VARIANT_): HRESULT; stdcall; overload;
     function Remove(bstrInterfaceName: BSTR): HRESULT; stdcall; overload;
     function RemoveAll: HRESULT; stdcall; overload;
     function get_Count(out plCount: Cardinal): HRESULT; stdcall; overload;
   end;
   IAzBizRuleParameters = interface(IDispatch)
     ['{FC17685F-E25D-4DCD-BAE1-276EC9533CB5}']
-    function AddParameter(bstrParameterName: BSTR; varParameterValue: VARIANT): HRESULT; stdcall; overload;
-    function AddParameters(varParameterNames: VARIANT; varParameterValues: VARIANT): HRESULT; stdcall; overload;
-    function GetParameterValue(bstrParameterName: BSTR; out pvarParameterValue: VARIANT): HRESULT; stdcall; overload;
+    function AddParameter(bstrParameterName: BSTR; varParameterValue: VARIANT_): HRESULT; stdcall; overload;
+    function AddParameters(varParameterNames: VARIANT_; varParameterValues: VARIANT_): HRESULT; stdcall; overload;
+    function GetParameterValue(bstrParameterName: BSTR; out pvarParameterValue: VARIANT_): HRESULT; stdcall; overload;
     function Remove(varParameterName: BSTR): HRESULT; stdcall; overload;
     function RemoveAll: HRESULT; stdcall; overload;
     function get_Count(out plCount: Cardinal): HRESULT; stdcall; overload;
   end;
   IAzClientContext = interface(IDispatch)
     ['{EFF1F00B-488A-466D-AFD9-A401C5F9EEF5}']
-    function AccessCheck(bstrObjectName: BSTR; varScopeNames: VARIANT; varOperations: VARIANT; varParameterNames: VARIANT; varParameterValues: VARIANT; varInterfaceNames: VARIANT; varInterfaceFlags: VARIANT; varInterfaces: VARIANT; out pvarResults: VARIANT): HRESULT; stdcall; overload;
+    function AccessCheck(bstrObjectName: BSTR; varScopeNames: VARIANT_; varOperations: VARIANT_; varParameterNames: VARIANT_; varParameterValues: VARIANT_; varInterfaceNames: VARIANT_; varInterfaceFlags: VARIANT_; varInterfaces: VARIANT_; out pvarResults: VARIANT_): HRESULT; stdcall; overload;
     function GetBusinessRuleString(out pbstrBusinessRuleString: BSTR): HRESULT; stdcall; overload;
     function get_UserDn(out pbstrProp: BSTR): HRESULT; stdcall; overload;
     function get_UserSamCompat(out pbstrProp: BSTR): HRESULT; stdcall; overload;
@@ -646,17 +667,17 @@ type
     function get_UserCanonical(out pbstrProp: BSTR): HRESULT; stdcall; overload;
     function get_UserUpn(out pbstrProp: BSTR): HRESULT; stdcall; overload;
     function get_UserDnsSamCompat(out pbstrProp: BSTR): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function GetRoles(bstrScopeName: BSTR; out pvarRoleNames: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function GetRoles(bstrScopeName: BSTR; out pvarRoleNames: VARIANT_): HRESULT; stdcall; overload;
     function get_RoleForAccessCheck(out pbstrProp: BSTR): HRESULT; stdcall; overload;
     function put_RoleForAccessCheck(bstrProp: BSTR): HRESULT; stdcall; overload;
   end;
   IAzClientContext2 = interface(IAzClientContext)
     ['{2B0C92B8-208A-488A-8F81-E4EDB22111CD}']
-    function GetAssignedScopesPage(lOptions: Integer; PageSize: Integer; var pvarCursor: VARIANT; out pvarScopeNames: VARIANT): HRESULT; stdcall; overload;
-    function AddRoles(varRoles: VARIANT; bstrScopeName: BSTR): HRESULT; stdcall; overload;
-    function AddApplicationGroups(varApplicationGroups: VARIANT): HRESULT; stdcall; overload;
-    function AddStringSids(varStringSids: VARIANT): HRESULT; stdcall; overload;
+    function GetAssignedScopesPage(lOptions: Integer; PageSize: Integer; var pvarCursor: VARIANT_; out pvarScopeNames: VARIANT_): HRESULT; stdcall; overload;
+    function AddRoles(varRoles: VARIANT_; bstrScopeName: BSTR): HRESULT; stdcall; overload;
+    function AddApplicationGroups(varApplicationGroups: VARIANT_): HRESULT; stdcall; overload;
+    function AddStringSids(varStringSids: VARIANT_): HRESULT; stdcall; overload;
     function put_LDAPQueryDN(bstrLDAPQueryDN: BSTR): HRESULT; stdcall; overload;
     function get_LDAPQueryDN(out pbstrLDAPQueryDN: BSTR): HRESULT; stdcall; overload;
   end;
@@ -668,17 +689,17 @@ type
     function GetTasks(bstrScopeName: BSTR; out ppTaskCollection: IAzTasks): HRESULT; stdcall; overload;
     function get_BizRuleParameters(out ppBizRuleParam: IAzBizRuleParameters): HRESULT; stdcall; overload;
     function get_BizRuleInterfaces(out ppBizRuleInterfaces: IAzBizRuleInterfaces): HRESULT; stdcall; overload;
-    function GetGroups(bstrScopeName: BSTR; ulOptions: Cardinal; out pGroupArray: VARIANT): HRESULT; stdcall; overload;
-    function get_Sids(out pStringSidArray: VARIANT): HRESULT; stdcall; overload;
+    function GetGroups(bstrScopeName: BSTR; ulOptions: Cardinal; out pGroupArray: VARIANT_): HRESULT; stdcall; overload;
+    function get_Sids(out pStringSidArray: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzNameResolver = interface(IDispatch)
     ['{504D0F15-73E2-43DF-A870-A64F40714F53}']
     function NameFromSid(bstrSid: BSTR; out pSidType: Integer; out pbstrName: BSTR): HRESULT; stdcall; overload;
-    function NamesFromSids(vSids: VARIANT; out pvSidTypes: VARIANT; out pvNames: VARIANT): HRESULT; stdcall; overload;
+    function NamesFromSids(vSids: VARIANT_; out pvSidTypes: VARIANT_; out pvNames: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzObjectPicker = interface(IDispatch)
     ['{63130A48-699A-42D8-BF01-C62AC3FB79F9}']
-    function GetPrincipals(hParentWnd: HWND; bstrTitle: BSTR; out pvSidTypes: VARIANT; out pvNames: VARIANT; out pvSids: VARIANT): HRESULT; stdcall; overload;
+    function GetPrincipals(hParentWnd: HWND; bstrTitle: BSTR; out pvSidTypes: VARIANT_; out pvNames: VARIANT_; out pvSids: VARIANT_): HRESULT; stdcall; overload;
     function get_Name(out pbstrName: BSTR): HRESULT; stdcall; overload;
   end;
   IAzOperation = interface(IDispatch)
@@ -692,9 +713,9 @@ type
     function get_OperationID(out plProp: Integer): HRESULT; stdcall; overload;
     function put_OperationID(lProp: Integer): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzOperation2 = interface(IAzOperation)
     ['{1F5EA01F-44A2-4184-9C48-A75B4DCC8CCC}']
@@ -702,7 +723,7 @@ type
   end;
   IAzOperations = interface(IDispatch)
     ['{90EF9C07-9706-49D9-AF80-0438A5F3EC35}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -719,27 +740,27 @@ type
     function put_Description(bstrDescription: BSTR): HRESULT; stdcall; overload;
     function get_ApplicationData(out pbstrApplicationData: BSTR): HRESULT; stdcall; overload;
     function put_ApplicationData(bstrApplicationData: BSTR): HRESULT; stdcall; overload;
-    function AddAppMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteAppMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddTask(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteTask(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddOperation(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteOperation(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteMember(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function AddAppMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteAppMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddTask(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteTask(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddOperation(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteOperation(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteMember(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_AppMembers(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_Members(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_Operations(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_Tasks(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteMemberName(bstrProp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_MembersName(out pvarProp: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_AppMembers(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_Members(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_Operations(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_Tasks(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteMemberName(bstrProp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_MembersName(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzRoleAssignment = interface(IAzRole)
     ['{55647D31-0D5A-4FA3-B4AC-2B5F9AD5AB76}']
@@ -750,7 +771,7 @@ type
   end;
   IAzRoleAssignments = interface(IDispatch)
     ['{9C80B900-FCEB-4D73-A0F4-C83B0BBF2481}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -770,18 +791,18 @@ type
     function put_BizRuleImportedPath(bstrProp: BSTR): HRESULT; stdcall; overload;
     function get_IsRoleDefinition(out pfProp: BOOL): HRESULT; stdcall; overload;
     function put_IsRoleDefinition(fProp: BOOL): HRESULT; stdcall; overload;
-    function get_Operations(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function get_Tasks(out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function AddOperation(bstrOp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteOperation(bstrOp: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddTask(bstrTask: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeleteTask(bstrTask: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function get_Operations(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function get_Tasks(out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function AddOperation(bstrOp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteOperation(bstrOp: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddTask(bstrTask: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeleteTask(bstrTask: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzRoleDefinition = interface(IAzTask)
     ['{D97FCEA1-2599-44F1-9FC3-58E9FBE09466}']
@@ -792,13 +813,13 @@ type
   end;
   IAzRoleDefinitions = interface(IDispatch)
     ['{881F25A5-D755-4550-957A-D503A3B34001}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
   IAzRoles = interface(IDispatch)
     ['{95E0F119-13B4-4DAE-B65F-2F7D60D822E4}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -811,37 +832,37 @@ type
     function get_ApplicationData(out pbstrApplicationData: BSTR): HRESULT; stdcall; overload;
     function put_ApplicationData(bstrApplicationData: BSTR): HRESULT; stdcall; overload;
     function get_Writable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function GetProperty(lPropId: Integer; varReserved: VARIANT; out pvarProp: VARIANT): HRESULT; stdcall; overload;
-    function SetProperty(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyAdministrators(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReaders(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function GetProperty(lPropId: Integer; varReserved: VARIANT_; out pvarProp: VARIANT_): HRESULT; stdcall; overload;
+    function SetProperty(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePropertyItem(lPropId: Integer; varProp: VARIANT_; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyAdministrators(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReaders(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministrator(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReader(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_ApplicationGroups(out ppGroupCollection: IAzApplicationGroups): HRESULT; stdcall; overload;
-    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
-    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function CreateApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_; out ppGroup: IAzApplicationGroup): HRESULT; stdcall; overload;
+    function DeleteApplicationGroup(bstrGroupName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Roles(out ppRoleCollection: IAzRoles): HRESULT; stdcall; overload;
-    function OpenRole(bstrRoleName: BSTR; varReserved: VARIANT; out ppRole: IAzRole): HRESULT; stdcall; overload;
-    function CreateRole(bstrRoleName: BSTR; varReserved: VARIANT; out ppRole: IAzRole): HRESULT; stdcall; overload;
-    function DeleteRole(bstrRoleName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenRole(bstrRoleName: BSTR; varReserved: VARIANT_; out ppRole: IAzRole): HRESULT; stdcall; overload;
+    function CreateRole(bstrRoleName: BSTR; varReserved: VARIANT_; out ppRole: IAzRole): HRESULT; stdcall; overload;
+    function DeleteRole(bstrRoleName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_Tasks(out ppTaskCollection: IAzTasks): HRESULT; stdcall; overload;
-    function OpenTask(bstrTaskName: BSTR; varReserved: VARIANT; out ppTask: IAzTask): HRESULT; stdcall; overload;
-    function CreateTask(bstrTaskName: BSTR; varReserved: VARIANT; out ppTask: IAzTask): HRESULT; stdcall; overload;
-    function DeleteTask(bstrTaskName: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function Submit(lFlags: Integer; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function OpenTask(bstrTaskName: BSTR; varReserved: VARIANT_; out ppTask: IAzTask): HRESULT; stdcall; overload;
+    function CreateTask(bstrTaskName: BSTR; varReserved: VARIANT_; out ppTask: IAzTask): HRESULT; stdcall; overload;
+    function DeleteTask(bstrTaskName: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function Submit(lFlags: Integer; varReserved: VARIANT_): HRESULT; stdcall; overload;
     function get_CanBeDelegated(out pfProp: BOOL): HRESULT; stdcall; overload;
     function get_BizrulesWritable(out pfProp: BOOL): HRESULT; stdcall; overload;
-    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT): HRESULT; stdcall; overload;
-    function get_PolicyReadersName(out pvarReaders: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
-    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT): HRESULT; stdcall; overload;
+    function get_PolicyAdministratorsName(out pvarAdmins: VARIANT_): HRESULT; stdcall; overload;
+    function get_PolicyReadersName(out pvarReaders: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyAdministratorName(bstrAdmin: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function AddPolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
+    function DeletePolicyReaderName(bstrReader: BSTR; varReserved: VARIANT_): HRESULT; stdcall; overload;
   end;
   IAzScope2 = interface(IAzScope)
     ['{EE9FE8C9-C9F3-40E2-AA12-D1D8599727FD}']
@@ -856,7 +877,7 @@ type
   end;
   IAzScopes = interface(IDispatch)
     ['{78E14853-9F5E-406D-9B91-6BDBA6973510}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -866,7 +887,7 @@ type
   end;
   IAzTasks = interface(IDispatch)
     ['{B338CCAB-4C85-4388-8C0A-C58592BAD398}']
-    function get_Item(Index: Integer; out pvarObtPtr: VARIANT): HRESULT; stdcall; overload;
+    function get_Item(Index: Integer; out pvarObtPtr: VARIANT_): HRESULT; stdcall; overload;
     function get_Count(out plCount: Integer): HRESULT; stdcall; overload;
     function get__NewEnum(out ppEnumPtr: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -1361,66 +1382,66 @@ const
   AUTHZ_FLAG_ALLOW_MULTIPLE_SOURCE_INSTANCES = 1;
   OLESCRIPT_E_SYNTAX = HRESULT(-2147352319);
 
-function AuthzAccessCheck(Flags: AUTHZ_ACCESS_CHECK_FLAGS; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; pSecurityDescriptor: PSECURITY_DESCRIPTOR; OptionalSecurityDescriptorArray: PPSECURITY_DESCRIPTOR; OptionalSecurityDescriptorCount: Cardinal; var pReply: AUTHZ_ACCESS_REPLY; phAccessCheckResults: PAUTHZ_ACCESS_CHECK_RESULTS_HANDLE = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzAccessCheck';
-function AuthzCachedAccessCheck(Flags: Cardinal; hAccessCheckResults: AUTHZ_ACCESS_CHECK_RESULTS_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; var pReply: AUTHZ_ACCESS_REPLY): BOOL; stdcall; external 'authz.dll' name 'AuthzCachedAccessCheck';
-function AuthzOpenObjectAudit(Flags: Cardinal; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; pSecurityDescriptor: PSECURITY_DESCRIPTOR; OptionalSecurityDescriptorArray: PPSECURITY_DESCRIPTOR; OptionalSecurityDescriptorCount: Cardinal; constref pReply: AUTHZ_ACCESS_REPLY): BOOL; stdcall; external 'authz.dll' name 'AuthzOpenObjectAudit';
-function AuthzFreeHandle(hAccessCheckResults: AUTHZ_ACCESS_CHECK_RESULTS_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzFreeHandle';
-function AuthzInitializeResourceManager(Flags: Cardinal; pfnDynamicAccessCheck: PFN_AUTHZ_DYNAMIC_ACCESS_CHECK; pfnComputeDynamicGroups: PFN_AUTHZ_COMPUTE_DYNAMIC_GROUPS; pfnFreeDynamicGroups: PFN_AUTHZ_FREE_DYNAMIC_GROUPS; szResourceManagerName: PWSTR; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeResourceManager';
-function AuthzInitializeResourceManagerEx(Flags: AUTHZ_RESOURCE_MANAGER_FLAGS; pAuthzInitInfo: PAUTHZ_INIT_INFO; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeResourceManagerEx';
-function AuthzInitializeRemoteResourceManager(constref pRpcInitInfo: AUTHZ_RPC_INIT_INFO_CLIENT; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeRemoteResourceManager';
-function AuthzFreeResourceManager(hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzFreeResourceManager';
-function AuthzInitializeContextFromToken(Flags: Cardinal; TokenHandle: HANDLE; hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromToken';
-function AuthzInitializeContextFromSid(Flags: Cardinal; UserSid: PSID; hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromSid';
-function AuthzInitializeContextFromAuthzContext(Flags: Cardinal; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phNewAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromAuthzContext';
-function AuthzInitializeCompoundContext(UserContext: AUTHZ_CLIENT_CONTEXT_HANDLE; DeviceContext: AUTHZ_CLIENT_CONTEXT_HANDLE; out phCompoundContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzInitializeCompoundContext';
-function AuthzAddSidsToContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; Sids: PSID_AND_ATTRIBUTES; SidCount: Cardinal; RestrictedSids: PSID_AND_ATTRIBUTES; RestrictedSidCount: Cardinal; out phNewAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzAddSidsToContext';
-function AuthzModifySecurityAttributes(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pOperations: AUTHZ_SECURITY_ATTRIBUTE_OPERATION; pAttributes: PAUTHZ_SECURITY_ATTRIBUTES_INFORMATION = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzModifySecurityAttributes';
-function AuthzModifyClaims(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; ClaimClass: AUTHZ_CONTEXT_INFORMATION_CLASS; constref pClaimOperations: AUTHZ_SECURITY_ATTRIBUTE_OPERATION; pClaims: PAUTHZ_SECURITY_ATTRIBUTES_INFORMATION = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzModifyClaims';
-function AuthzModifySids(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; SidClass: AUTHZ_CONTEXT_INFORMATION_CLASS; constref pSidOperations: AUTHZ_SID_OPERATION; pSids: PTOKEN_GROUPS = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzModifySids';
-function AuthzSetAppContainerInformation(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; pAppContainerSid: PSID; CapabilityCount: Cardinal; pCapabilitySids: PSID_AND_ATTRIBUTES = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzSetAppContainerInformation';
-function AuthzGetInformationFromContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; InfoClass: AUTHZ_CONTEXT_INFORMATION_CLASS; BufferSize: Cardinal; out pSizeRequired: Cardinal; Buffer: Pointer): BOOL; stdcall; external 'authz.dll' name 'AuthzGetInformationFromContext';
-function AuthzFreeContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzFreeContext';
-function AuthzFreeAuditEvent(hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzFreeAuditEvent';
-function AuthzEvaluateSacl(AuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; constref Sacl: ACL; GrantedAccess: Cardinal; AccessGranted: BOOL; out pbGenerateAudit: BOOL): BOOL; stdcall; external 'authz.dll' name 'AuthzEvaluateSacl';
-function AuthzInstallSecurityEventSource(dwFlags: Cardinal; constref pRegistration: AUTHZ_SOURCE_SCHEMA_REGISTRATION): BOOL; stdcall; external 'authz.dll' name 'AuthzInstallSecurityEventSource';
-function AuthzUninstallSecurityEventSource(dwFlags: Cardinal; szEventSourceName: PWSTR): BOOL; stdcall; external 'authz.dll' name 'AuthzUninstallSecurityEventSource';
-function AuthzEnumerateSecurityEventSources(dwFlags: Cardinal; out Buffer: AUTHZ_SOURCE_SCHEMA_REGISTRATION; out pdwCount: Cardinal; pdwLength: PCardinal): BOOL; stdcall; external 'authz.dll' name 'AuthzEnumerateSecurityEventSources';
-function AuthzRegisterSecurityEventSource(dwFlags: Cardinal; szEventSourceName: PWSTR; out phEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzRegisterSecurityEventSource';
-function AuthzUnregisterSecurityEventSource(dwFlags: Cardinal; var phEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzUnregisterSecurityEventSource';
-function AuthzReportSecurityEventFromParams(dwFlags: Cardinal; hEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE; dwAuditId: Cardinal; pUserSid: PSID; constref pParams: AUDIT_PARAMS): BOOL; stdcall; external 'authz.dll' name 'AuthzReportSecurityEventFromParams';
-function AuthzRegisterCapChangeNotification(out phCapChangeSubscription: AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE; pfnCapChangeCallback: LPTHREAD_START_ROUTINE; pCallbackContext: Pointer = nil): BOOL; stdcall; external 'authz.dll' name 'AuthzRegisterCapChangeNotification';
-function AuthzUnregisterCapChangeNotification(hCapChangeSubscription: AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE): BOOL; stdcall; external 'authz.dll' name 'AuthzUnregisterCapChangeNotification';
-function AuthzFreeCentralAccessPolicyCache: BOOL; stdcall; external 'authz.dll' name 'AuthzFreeCentralAccessPolicyCache';
-function SetEntriesInAclW(cCountOfExplicitEntries: Cardinal; pListOfExplicitEntries: PEXPLICIT_ACCESS_W; OldAcl: PACL; NewAcl: PPACL): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'SetEntriesInAclW';
-function GetExplicitEntriesFromAclW(constref pacl: ACL; out pcCountOfExplicitEntries: Cardinal; pListOfExplicitEntries: PPEXPLICIT_ACCESS_W): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetExplicitEntriesFromAclW';
-function GetEffectiveRightsFromAclW(constref pacl: ACL; constref pTrustee: TRUSTEE_W; out pAccessRights: Cardinal): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetEffectiveRightsFromAclW';
-function GetAuditedPermissionsFromAclW(constref pacl: ACL; constref pTrustee: TRUSTEE_W; out pSuccessfulAuditedRights: Cardinal; out pFailedAuditRights: Cardinal): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetAuditedPermissionsFromAclW';
-function GetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; ppsidOwner: PPSID; ppsidGroup: PPSID; ppDacl: PPACL; ppSacl: PPACL; out ppSecurityDescriptor: PSECURITY_DESCRIPTOR): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetNamedSecurityInfoW';
-function GetSecurityInfo(aHandle: HANDLE; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; ppsidOwner: PPSID = nil; ppsidGroup: PPSID = nil; ppDacl: PPACL = nil; ppSacl: PPACL = nil; ppSecurityDescriptor: PPSECURITY_DESCRIPTOR = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetSecurityInfo';
-function SetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; psidOwner: PSID; psidGroup: PSID; pDacl: PACL = nil; pSacl: PACL = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'SetNamedSecurityInfoW';
-function SetSecurityInfo(aHandle: HANDLE; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; psidOwner: PSID; psidGroup: PSID; pDacl: PACL = nil; pSacl: PACL = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'SetSecurityInfo';
-function GetInheritanceSourceW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; Container: BOOL; pObjectClassGuids: PPGUID; GuidCount: Cardinal; constref pAcl: ACL; pfnArray: PFN_OBJECT_MGR_FUNCTS; constref pGenericMapping: GENERIC_MAPPING; out pInheritArray: INHERITED_FROMW): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'GetInheritanceSourceW';
-function FreeInheritedFromArray(pInheritArray: PINHERITED_FROMW; AceCnt: Word; pfnArray: PFN_OBJECT_MGR_FUNCTS = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'FreeInheritedFromArray';
-function TreeResetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; pOwner: PSID; pGroup: PSID; pDacl: PACL; pSacl: PACL; KeepExplicit: BOOL; fnProgress: FN_PROGRESS; ProgressInvokeSetting: PROG_INVOKE_SETTING; Args: Pointer = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'TreeResetNamedSecurityInfoW';
-function TreeSetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; pOwner: PSID; pGroup: PSID; pDacl: PACL; pSacl: PACL; dwAction: TREE_SEC_INFO; fnProgress: FN_PROGRESS; ProgressInvokeSetting: PROG_INVOKE_SETTING; Args: Pointer = nil): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'TreeSetNamedSecurityInfoW';
-function BuildSecurityDescriptorW(pOwner: PTRUSTEE_W; pGroup: PTRUSTEE_W; cCountOfAccessEntries: Cardinal; pListOfAccessEntries: PEXPLICIT_ACCESS_W; cCountOfAuditEntries: Cardinal; pListOfAuditEntries: PEXPLICIT_ACCESS_W; pOldSD: PSECURITY_DESCRIPTOR; out pSizeNewSD: Cardinal; out pNewSD: PSECURITY_DESCRIPTOR): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'BuildSecurityDescriptorW';
-function LookupSecurityDescriptorPartsW(ppOwner: PPTRUSTEE_W; ppGroup: PPTRUSTEE_W; pcCountOfAccessEntries: PCardinal; ppListOfAccessEntries: PPEXPLICIT_ACCESS_W; pcCountOfAuditEntries: PCardinal; ppListOfAuditEntries: PPEXPLICIT_ACCESS_W; pSD: PSECURITY_DESCRIPTOR): WIN32_ERROR; stdcall; external 'advapi32.dll' name 'LookupSecurityDescriptorPartsW';
-procedure BuildExplicitAccessWithNameW(var pExplicitAccess: EXPLICIT_ACCESS_W; pTrusteeName: PWSTR; AccessPermissions: Cardinal; AccessMode: ACCESS_MODE; Inheritance: ACE_FLAGS); stdcall; external 'advapi32.dll' name 'BuildExplicitAccessWithNameW';
-procedure BuildImpersonateExplicitAccessWithNameW(var pExplicitAccess: EXPLICIT_ACCESS_W; pTrusteeName: PWSTR; pTrustee: PTRUSTEE_W; AccessPermissions: Cardinal; AccessMode: ACCESS_MODE; Inheritance: Cardinal); stdcall; external 'advapi32.dll' name 'BuildImpersonateExplicitAccessWithNameW';
-procedure BuildTrusteeWithNameW(var pTrustee: TRUSTEE_W; pName: PWSTR); stdcall; external 'advapi32.dll' name 'BuildTrusteeWithNameW';
-procedure BuildImpersonateTrusteeW(var pTrustee: TRUSTEE_W; pImpersonateTrustee: PTRUSTEE_W = nil); stdcall; external 'advapi32.dll' name 'BuildImpersonateTrusteeW';
-procedure BuildTrusteeWithSidW(var pTrustee: TRUSTEE_W; aPSid: PSID); stdcall; external 'advapi32.dll' name 'BuildTrusteeWithSidW';
-procedure BuildTrusteeWithObjectsAndSidW(var pTrustee: TRUSTEE_W; pObjSid: POBJECTS_AND_SID; pObjectGuid: PGUID; pInheritedObjectGuid: PGUID; aPSid: PSID); stdcall; external 'advapi32.dll' name 'BuildTrusteeWithObjectsAndSidW';
-procedure BuildTrusteeWithObjectsAndNameW(var pTrustee: TRUSTEE_W; pObjName: POBJECTS_AND_NAME_W; aObjectType: SE_OBJECT_TYPE; ObjectTypeName: PWSTR; InheritedObjectTypeName: PWSTR; Name: PWSTR); stdcall; external 'advapi32.dll' name 'BuildTrusteeWithObjectsAndNameW';
-function GetTrusteeNameW(constref pTrustee: TRUSTEE_W): PWSTR; stdcall; external 'advapi32.dll' name 'GetTrusteeNameW';
-function GetTrusteeTypeW(pTrustee: PTRUSTEE_W = nil): TRUSTEE_TYPE; stdcall; external 'advapi32.dll' name 'GetTrusteeTypeW';
-function GetTrusteeFormW(constref pTrustee: TRUSTEE_W): TRUSTEE_FORM; stdcall; external 'advapi32.dll' name 'GetTrusteeFormW';
-function GetMultipleTrusteeOperationW(pTrustee: PTRUSTEE_W = nil): MULTIPLE_TRUSTEE_OPERATION; stdcall; external 'advapi32.dll' name 'GetMultipleTrusteeOperationW';
-function GetMultipleTrusteeW(pTrustee: PTRUSTEE_W = nil): PTRUSTEE_W; stdcall; external 'advapi32.dll' name 'GetMultipleTrusteeW';
-function ConvertSidToStringSidW(aSid: PSID; out StringSid: PWSTR): BOOL; stdcall; external 'advapi32.dll' name 'ConvertSidToStringSidW';
-function ConvertStringSidToSidW(StringSid: PWSTR; out aSid: PSID): BOOL; stdcall; external 'advapi32.dll' name 'ConvertStringSidToSidW';
-function ConvertStringSecurityDescriptorToSecurityDescriptorW(StringSecurityDescriptor: PWSTR; StringSDRevision: Cardinal; out aSecurityDescriptor: PSECURITY_DESCRIPTOR; SecurityDescriptorSize: PCardinal = nil): BOOL; stdcall; external 'advapi32.dll' name 'ConvertStringSecurityDescriptorToSecurityDescriptorW';
-function ConvertSecurityDescriptorToStringSecurityDescriptorW(aSecurityDescriptor: PSECURITY_DESCRIPTOR; RequestedStringSDRevision: Cardinal; SecurityInformation: OBJECT_SECURITY_INFORMATION; out StringSecurityDescriptor: PWSTR; StringSecurityDescriptorLen: PCardinal = nil): BOOL; stdcall; external 'advapi32.dll' name 'ConvertSecurityDescriptorToStringSecurityDescriptorW';
+function AuthzAccessCheck(Flags: AUTHZ_ACCESS_CHECK_FLAGS; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; pSecurityDescriptor: PSECURITY_DESCRIPTOR; OptionalSecurityDescriptorArray: PPSECURITY_DESCRIPTOR; OptionalSecurityDescriptorCount: Cardinal; var pReply: AUTHZ_ACCESS_REPLY; phAccessCheckResults: PAUTHZ_ACCESS_CHECK_RESULTS_HANDLE = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzAccessCheck';
+function AuthzCachedAccessCheck(Flags: Cardinal; hAccessCheckResults: AUTHZ_ACCESS_CHECK_RESULTS_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; var pReply: AUTHZ_ACCESS_REPLY): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzCachedAccessCheck';
+function AuthzOpenObjectAudit(Flags: Cardinal; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE; pSecurityDescriptor: PSECURITY_DESCRIPTOR; OptionalSecurityDescriptorArray: PPSECURITY_DESCRIPTOR; OptionalSecurityDescriptorCount: Cardinal; constref pReply: AUTHZ_ACCESS_REPLY): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzOpenObjectAudit';
+function AuthzFreeHandle(hAccessCheckResults: AUTHZ_ACCESS_CHECK_RESULTS_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzFreeHandle';
+function AuthzInitializeResourceManager(Flags: Cardinal; pfnDynamicAccessCheck: PFN_AUTHZ_DYNAMIC_ACCESS_CHECK; pfnComputeDynamicGroups: PFN_AUTHZ_COMPUTE_DYNAMIC_GROUPS; pfnFreeDynamicGroups: PFN_AUTHZ_FREE_DYNAMIC_GROUPS; szResourceManagerName: PWSTR; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeResourceManager';
+function AuthzInitializeResourceManagerEx(Flags: AUTHZ_RESOURCE_MANAGER_FLAGS; pAuthzInitInfo: PAUTHZ_INIT_INFO; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeResourceManagerEx';
+function AuthzInitializeRemoteResourceManager(constref pRpcInitInfo: AUTHZ_RPC_INIT_INFO_CLIENT; out phAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeRemoteResourceManager';
+function AuthzFreeResourceManager(hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzFreeResourceManager';
+function AuthzInitializeContextFromToken(Flags: Cardinal; TokenHandle: HANDLE; hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromToken';
+function AuthzInitializeContextFromSid(Flags: Cardinal; UserSid: PSID; hAuthzResourceManager: AUTHZ_RESOURCE_MANAGER_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromSid';
+function AuthzInitializeContextFromAuthzContext(Flags: Cardinal; hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; pExpirationTime: PInt64; Identifier: LUID; DynamicGroupArgs: Pointer; out phNewAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeContextFromAuthzContext';
+function AuthzInitializeCompoundContext(UserContext: AUTHZ_CLIENT_CONTEXT_HANDLE; DeviceContext: AUTHZ_CLIENT_CONTEXT_HANDLE; out phCompoundContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInitializeCompoundContext';
+function AuthzAddSidsToContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; Sids: PSID_AND_ATTRIBUTES; SidCount: Cardinal; RestrictedSids: PSID_AND_ATTRIBUTES; RestrictedSidCount: Cardinal; out phNewAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzAddSidsToContext';
+function AuthzModifySecurityAttributes(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pOperations: AUTHZ_SECURITY_ATTRIBUTE_OPERATION; pAttributes: PAUTHZ_SECURITY_ATTRIBUTES_INFORMATION = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzModifySecurityAttributes';
+function AuthzModifyClaims(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; ClaimClass: AUTHZ_CONTEXT_INFORMATION_CLASS; constref pClaimOperations: AUTHZ_SECURITY_ATTRIBUTE_OPERATION; pClaims: PAUTHZ_SECURITY_ATTRIBUTES_INFORMATION = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzModifyClaims';
+function AuthzModifySids(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; SidClass: AUTHZ_CONTEXT_INFORMATION_CLASS; constref pSidOperations: AUTHZ_SID_OPERATION; pSids: PTOKEN_GROUPS = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzModifySids';
+function AuthzSetAppContainerInformation(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; pAppContainerSid: PSID; CapabilityCount: Cardinal; pCapabilitySids: PSID_AND_ATTRIBUTES = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzSetAppContainerInformation';
+function AuthzGetInformationFromContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; InfoClass: AUTHZ_CONTEXT_INFORMATION_CLASS; BufferSize: Cardinal; out pSizeRequired: Cardinal; Buffer: Pointer): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzGetInformationFromContext';
+function AuthzFreeContext(hAuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzFreeContext';
+function AuthzFreeAuditEvent(hAuditEvent: AUTHZ_AUDIT_EVENT_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzFreeAuditEvent';
+function AuthzEvaluateSacl(AuthzClientContext: AUTHZ_CLIENT_CONTEXT_HANDLE; constref pRequest: AUTHZ_ACCESS_REQUEST; constref Sacl: ACL; GrantedAccess: Cardinal; AccessGranted: BOOL; out pbGenerateAudit: BOOL): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzEvaluateSacl';
+function AuthzInstallSecurityEventSource(dwFlags: Cardinal; constref pRegistration: AUTHZ_SOURCE_SCHEMA_REGISTRATION): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzInstallSecurityEventSource';
+function AuthzUninstallSecurityEventSource(dwFlags: Cardinal; szEventSourceName: PWSTR): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzUninstallSecurityEventSource';
+function AuthzEnumerateSecurityEventSources(dwFlags: Cardinal; out Buffer: AUTHZ_SOURCE_SCHEMA_REGISTRATION; out pdwCount: Cardinal; pdwLength: PCardinal): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzEnumerateSecurityEventSources';
+function AuthzRegisterSecurityEventSource(dwFlags: Cardinal; szEventSourceName: PWSTR; out phEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzRegisterSecurityEventSource';
+function AuthzUnregisterSecurityEventSource(dwFlags: Cardinal; var phEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzUnregisterSecurityEventSource';
+function AuthzReportSecurityEventFromParams(dwFlags: Cardinal; hEventProvider: AUTHZ_SECURITY_EVENT_PROVIDER_HANDLE; dwAuditId: Cardinal; pUserSid: PSID; constref pParams: AUDIT_PARAMS): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzReportSecurityEventFromParams';
+function AuthzRegisterCapChangeNotification(out phCapChangeSubscription: AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE; pfnCapChangeCallback: LPTHREAD_START_ROUTINE; pCallbackContext: Pointer = nil): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzRegisterCapChangeNotification';
+function AuthzUnregisterCapChangeNotification(hCapChangeSubscription: AUTHZ_CAP_CHANGE_SUBSCRIPTION_HANDLE): BOOL; overload; stdcall; external 'authz.dll' name 'AuthzUnregisterCapChangeNotification';
+function AuthzFreeCentralAccessPolicyCache: BOOL; overload; stdcall; external 'authz.dll' name 'AuthzFreeCentralAccessPolicyCache';
+function SetEntriesInAclW(cCountOfExplicitEntries: Cardinal; pListOfExplicitEntries: PEXPLICIT_ACCESS_W; OldAcl: PACL; NewAcl: PPACL): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'SetEntriesInAclW';
+function GetExplicitEntriesFromAclW(constref pacl: ACL; out pcCountOfExplicitEntries: Cardinal; pListOfExplicitEntries: PPEXPLICIT_ACCESS_W): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetExplicitEntriesFromAclW';
+function GetEffectiveRightsFromAclW(constref pacl: ACL; constref pTrustee: TRUSTEE_W; out pAccessRights: Cardinal): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetEffectiveRightsFromAclW';
+function GetAuditedPermissionsFromAclW(constref pacl: ACL; constref pTrustee: TRUSTEE_W; out pSuccessfulAuditedRights: Cardinal; out pFailedAuditRights: Cardinal): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetAuditedPermissionsFromAclW';
+function GetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; ppsidOwner: PPSID; ppsidGroup: PPSID; ppDacl: PPACL; ppSacl: PPACL; out ppSecurityDescriptor: PSECURITY_DESCRIPTOR): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetNamedSecurityInfoW';
+function GetSecurityInfo(aHandle: HANDLE; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; ppsidOwner: PPSID = nil; ppsidGroup: PPSID = nil; ppDacl: PPACL = nil; ppSacl: PPACL = nil; ppSecurityDescriptor: PPSECURITY_DESCRIPTOR = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetSecurityInfo';
+function SetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; psidOwner: PSID; psidGroup: PSID; pDacl: PACL = nil; pSacl: PACL = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'SetNamedSecurityInfoW';
+function SetSecurityInfo(aHandle: HANDLE; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; psidOwner: PSID; psidGroup: PSID; pDacl: PACL = nil; pSacl: PACL = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'SetSecurityInfo';
+function GetInheritanceSourceW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; Container: BOOL; pObjectClassGuids: PPGUID; GuidCount: Cardinal; constref pAcl: ACL; pfnArray: PFN_OBJECT_MGR_FUNCTS; constref pGenericMapping: GENERIC_MAPPING; out pInheritArray: INHERITED_FROMW): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'GetInheritanceSourceW';
+function FreeInheritedFromArray(pInheritArray: PINHERITED_FROMW; AceCnt: Word; pfnArray: PFN_OBJECT_MGR_FUNCTS = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'FreeInheritedFromArray';
+function TreeResetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; pOwner: PSID; pGroup: PSID; pDacl: PACL; pSacl: PACL; KeepExplicit: BOOL; fnProgress: FN_PROGRESS; ProgressInvokeSetting: PROG_INVOKE_SETTING; Args: Pointer = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'TreeResetNamedSecurityInfoW';
+function TreeSetNamedSecurityInfoW(pObjectName: PWSTR; aObjectType: SE_OBJECT_TYPE; SecurityInfo: OBJECT_SECURITY_INFORMATION; pOwner: PSID; pGroup: PSID; pDacl: PACL; pSacl: PACL; dwAction: TREE_SEC_INFO; fnProgress: FN_PROGRESS; ProgressInvokeSetting: PROG_INVOKE_SETTING; Args: Pointer = nil): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'TreeSetNamedSecurityInfoW';
+function BuildSecurityDescriptorW(pOwner: PTRUSTEE_W; pGroup: PTRUSTEE_W; cCountOfAccessEntries: Cardinal; pListOfAccessEntries: PEXPLICIT_ACCESS_W; cCountOfAuditEntries: Cardinal; pListOfAuditEntries: PEXPLICIT_ACCESS_W; pOldSD: PSECURITY_DESCRIPTOR; out pSizeNewSD: Cardinal; out pNewSD: PSECURITY_DESCRIPTOR): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'BuildSecurityDescriptorW';
+function LookupSecurityDescriptorPartsW(ppOwner: PPTRUSTEE_W; ppGroup: PPTRUSTEE_W; pcCountOfAccessEntries: PCardinal; ppListOfAccessEntries: PPEXPLICIT_ACCESS_W; pcCountOfAuditEntries: PCardinal; ppListOfAuditEntries: PPEXPLICIT_ACCESS_W; pSD: PSECURITY_DESCRIPTOR): WIN32_ERROR; overload; stdcall; external 'advapi32.dll' name 'LookupSecurityDescriptorPartsW';
+procedure BuildExplicitAccessWithNameW(var pExplicitAccess: EXPLICIT_ACCESS_W; pTrusteeName: PWSTR; AccessPermissions: Cardinal; AccessMode: ACCESS_MODE; Inheritance: ACE_FLAGS); overload; stdcall; external 'advapi32.dll' name 'BuildExplicitAccessWithNameW';
+procedure BuildImpersonateExplicitAccessWithNameW(var pExplicitAccess: EXPLICIT_ACCESS_W; pTrusteeName: PWSTR; pTrustee: PTRUSTEE_W; AccessPermissions: Cardinal; AccessMode: ACCESS_MODE; Inheritance: Cardinal); overload; stdcall; external 'advapi32.dll' name 'BuildImpersonateExplicitAccessWithNameW';
+procedure BuildTrusteeWithNameW(var pTrustee: TRUSTEE_W; pName: PWSTR); overload; stdcall; external 'advapi32.dll' name 'BuildTrusteeWithNameW';
+procedure BuildImpersonateTrusteeW(var pTrustee: TRUSTEE_W; pImpersonateTrustee: PTRUSTEE_W = nil); overload; stdcall; external 'advapi32.dll' name 'BuildImpersonateTrusteeW';
+procedure BuildTrusteeWithSidW(var pTrustee: TRUSTEE_W; aPSid: PSID); overload; stdcall; external 'advapi32.dll' name 'BuildTrusteeWithSidW';
+procedure BuildTrusteeWithObjectsAndSidW(var pTrustee: TRUSTEE_W; pObjSid: POBJECTS_AND_SID; pObjectGuid: PGUID; pInheritedObjectGuid: PGUID; aPSid: PSID); overload; stdcall; external 'advapi32.dll' name 'BuildTrusteeWithObjectsAndSidW';
+procedure BuildTrusteeWithObjectsAndNameW(var pTrustee: TRUSTEE_W; pObjName: POBJECTS_AND_NAME_W; aObjectType: SE_OBJECT_TYPE; ObjectTypeName: PWSTR; InheritedObjectTypeName: PWSTR; Name: PWSTR); overload; stdcall; external 'advapi32.dll' name 'BuildTrusteeWithObjectsAndNameW';
+function GetTrusteeNameW(constref pTrustee: TRUSTEE_W): PWSTR; overload; stdcall; external 'advapi32.dll' name 'GetTrusteeNameW';
+function GetTrusteeTypeW(pTrustee: PTRUSTEE_W = nil): TRUSTEE_TYPE; overload; stdcall; external 'advapi32.dll' name 'GetTrusteeTypeW';
+function GetTrusteeFormW(constref pTrustee: TRUSTEE_W): TRUSTEE_FORM; overload; stdcall; external 'advapi32.dll' name 'GetTrusteeFormW';
+function GetMultipleTrusteeOperationW(pTrustee: PTRUSTEE_W = nil): MULTIPLE_TRUSTEE_OPERATION; overload; stdcall; external 'advapi32.dll' name 'GetMultipleTrusteeOperationW';
+function GetMultipleTrusteeW(pTrustee: PTRUSTEE_W = nil): PTRUSTEE_W; overload; stdcall; external 'advapi32.dll' name 'GetMultipleTrusteeW';
+function ConvertSidToStringSidW(aSid: PSID; out StringSid: PWSTR): BOOL; overload; stdcall; external 'advapi32.dll' name 'ConvertSidToStringSidW';
+function ConvertStringSidToSidW(StringSid: PWSTR; out aSid: PSID): BOOL; overload; stdcall; external 'advapi32.dll' name 'ConvertStringSidToSidW';
+function ConvertStringSecurityDescriptorToSecurityDescriptorW(StringSecurityDescriptor: PWSTR; StringSDRevision: Cardinal; out aSecurityDescriptor: PSECURITY_DESCRIPTOR; SecurityDescriptorSize: PCardinal = nil): BOOL; overload; stdcall; external 'advapi32.dll' name 'ConvertStringSecurityDescriptorToSecurityDescriptorW';
+function ConvertSecurityDescriptorToStringSecurityDescriptorW(aSecurityDescriptor: PSECURITY_DESCRIPTOR; RequestedStringSDRevision: Cardinal; SecurityInformation: OBJECT_SECURITY_INFORMATION; out StringSecurityDescriptor: PWSTR; StringSecurityDescriptorLen: PCardinal = nil): BOOL; overload; stdcall; external 'advapi32.dll' name 'ConvertSecurityDescriptorToStringSecurityDescriptorW';
 
 implementation
 

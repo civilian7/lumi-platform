@@ -26,6 +26,7 @@ type
   PPRAWINPUT = ^PRAWINPUT;
   PRAWINPUTDEVICE = ^RAWINPUTDEVICE;
   PRAWINPUTDEVICELIST = ^RAWINPUTDEVICELIST;
+  PINPUT_MESSAGE_SOURCE = ^INPUT_MESSAGE_SOURCE;
   INPUT_MESSAGE_SOURCE = record
     deviceType: INPUT_MESSAGE_DEVICE_TYPE;
     originId: INPUT_MESSAGE_ORIGIN_ID;
@@ -47,6 +48,9 @@ type
     lLastX: Integer;
     lLastY: Integer;
     ulExtraInformation: Cardinal;
+    property ulButtons: Cardinal read Anonymous.ulButtons write Anonymous.ulButtons;
+    property usButtonFlags: Word read Anonymous.usButtonFlags write Anonymous.usButtonFlags;
+    property usButtonData: Word read Anonymous.usButtonData write Anonymous.usButtonData;
   end;
   RAWKEYBOARD = record
     MakeCode: Word;
@@ -71,6 +75,9 @@ type
   RAWINPUT = record
     header: RAWINPUTHEADER;
     data: RAWINPUT_data_e__Union;
+    property mouse: RAWMOUSE read data.mouse write data.mouse;
+    property keyboard: RAWKEYBOARD read data.keyboard write data.keyboard;
+    property hid: RAWHID read data.hid write data.hid;
   end;
   RAWINPUTDEVICE = record
     usUsagePage: Word;
@@ -157,15 +164,15 @@ const
   RIM_TYPEKEYBOARD = RID_DEVICE_INFO_TYPE(1);
   RIM_TYPEHID = RID_DEVICE_INFO_TYPE(2);
 
-function GetRawInputData(aHRawInput: HRAWINPUT; uiCommand: RAW_INPUT_DATA_COMMAND_FLAGS; pData: Pointer; pcbSize: PCardinal; cbSizeHeader: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'GetRawInputData';
-function GetRawInputDeviceInfoW(hDevice: HANDLE; uiCommand: RAW_INPUT_DEVICE_INFO_COMMAND; pData: Pointer; pcbSize: PCardinal): Cardinal; stdcall; external 'user32.dll' name 'GetRawInputDeviceInfoW';
-function GetRawInputBuffer(pData: PRAWINPUT; pcbSize: PCardinal; cbSizeHeader: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'GetRawInputBuffer';
-function RegisterRawInputDevices(pRawInputDevices: PRAWINPUTDEVICE; uiNumDevices: Cardinal; cbSize: Cardinal): BOOL; stdcall; external 'user32.dll' name 'RegisterRawInputDevices';
-function GetRegisteredRawInputDevices(pRawInputDevices: PRAWINPUTDEVICE; puiNumDevices: PCardinal; cbSize: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'GetRegisteredRawInputDevices';
-function GetRawInputDeviceList(pRawInputDeviceList: PRAWINPUTDEVICELIST; puiNumDevices: PCardinal; cbSize: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'GetRawInputDeviceList';
-function DefRawInputProc(paRawInput: PPRAWINPUT; nInput: Integer; cbSizeHeader: Cardinal): LRESULT; stdcall; external 'user32.dll' name 'DefRawInputProc';
-function GetCurrentInputMessageSource(out inputMessageSource: INPUT_MESSAGE_SOURCE): BOOL; stdcall; external 'user32.dll' name 'GetCurrentInputMessageSource';
-function GetCIMSSM(out inputMessageSource: INPUT_MESSAGE_SOURCE): BOOL; stdcall; external 'user32.dll' name 'GetCIMSSM';
+function GetRawInputData(aHRawInput: HRAWINPUT; uiCommand: RAW_INPUT_DATA_COMMAND_FLAGS; pData: Pointer; pcbSize: PCardinal; cbSizeHeader: Cardinal): Cardinal; overload; stdcall; external 'user32.dll' name 'GetRawInputData';
+function GetRawInputDeviceInfoW(hDevice: HANDLE; uiCommand: RAW_INPUT_DEVICE_INFO_COMMAND; pData: Pointer; pcbSize: PCardinal): Cardinal; overload; stdcall; external 'user32.dll' name 'GetRawInputDeviceInfoW';
+function GetRawInputBuffer(pData: PRAWINPUT; pcbSize: PCardinal; cbSizeHeader: Cardinal): Cardinal; overload; stdcall; external 'user32.dll' name 'GetRawInputBuffer';
+function RegisterRawInputDevices(pRawInputDevices: PRAWINPUTDEVICE; uiNumDevices: Cardinal; cbSize: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'RegisterRawInputDevices';
+function GetRegisteredRawInputDevices(pRawInputDevices: PRAWINPUTDEVICE; puiNumDevices: PCardinal; cbSize: Cardinal): Cardinal; overload; stdcall; external 'user32.dll' name 'GetRegisteredRawInputDevices';
+function GetRawInputDeviceList(pRawInputDeviceList: PRAWINPUTDEVICELIST; puiNumDevices: PCardinal; cbSize: Cardinal): Cardinal; overload; stdcall; external 'user32.dll' name 'GetRawInputDeviceList';
+function DefRawInputProc(paRawInput: PPRAWINPUT; nInput: Integer; cbSizeHeader: Cardinal): LRESULT; overload; stdcall; external 'user32.dll' name 'DefRawInputProc';
+function GetCurrentInputMessageSource(out inputMessageSource: INPUT_MESSAGE_SOURCE): BOOL; overload; stdcall; external 'user32.dll' name 'GetCurrentInputMessageSource';
+function GetCIMSSM(out inputMessageSource: INPUT_MESSAGE_SOURCE): BOOL; overload; stdcall; external 'user32.dll' name 'GetCIMSSM';
 
 implementation
 

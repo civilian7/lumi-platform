@@ -15,6 +15,7 @@ uses
 
 type
   PTIME_ZONE_INFORMATION = ^TIME_ZONE_INFORMATION;
+  PDYNAMIC_TIME_ZONE_INFORMATION = ^DYNAMIC_TIME_ZONE_INFORMATION;
   DYNAMIC_TIME_ZONE_INFORMATION = record
     Bias: Integer;
     StandardName: array[0..31] of WideChar;
@@ -36,11 +37,34 @@ type
     DaylightBias: Integer;
   end;
 
-function SystemTimeToTzSpecificLocalTime(lpTimeZoneInformation: PTIME_ZONE_INFORMATION; constref lpUniversalTime: TSystemTime; out lpLocalTime: TSystemTime): BOOL; stdcall; external 'kernel32.dll' name 'SystemTimeToTzSpecificLocalTime';
-function FileTimeToSystemTime(constref lpFileTime: TFileTime; out lpSystemTime: TSystemTime): BOOL; stdcall; external 'kernel32.dll' name 'FileTimeToSystemTime';
-function SystemTimeToFileTime(constref lpSystemTime: TSystemTime; out lpFileTime: TFileTime): BOOL; stdcall; external 'kernel32.dll' name 'SystemTimeToFileTime';
-function GetTimeZoneInformation(out lpTimeZoneInformation: TIME_ZONE_INFORMATION): Cardinal; stdcall; external 'kernel32.dll' name 'GetTimeZoneInformation';
-function GetDynamicTimeZoneInformation(out pTimeZoneInformation: DYNAMIC_TIME_ZONE_INFORMATION): Cardinal; stdcall; external 'kernel32.dll' name 'GetDynamicTimeZoneInformation';
+const
+  wszW32TimeRegKeyTimeProviders = 'System\CurrentControlSet\Services\W32Time\TimeProviders';
+  wszW32TimeRegKeyPolicyTimeProviders = 'Software\Policies\Microsoft\W32Time\TimeProviders';
+  wszW32TimeRegValueEnabled = 'Enabled';
+  wszW32TimeRegValueDllName = 'DllName';
+  wszW32TimeRegValueInputProvider = 'InputProvider';
+  wszW32TimeRegValueMetaDataProvider = 'MetaDataProvider';
+  TSF_Hardware = 1;
+  TSF_Authenticated = 2;
+  TSF_IPv6 = 4;
+  TSF_SignatureAuthenticated = 8;
+  TIME_ZONE_ID_INVALID = $FFFFFFFF;
+
+function SystemTimeToTzSpecificLocalTime(lpTimeZoneInformation: PTIME_ZONE_INFORMATION; constref lpUniversalTime: TSystemTime; out lpLocalTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'SystemTimeToTzSpecificLocalTime';
+function TzSpecificLocalTimeToSystemTime(lpTimeZoneInformation: PTIME_ZONE_INFORMATION; constref lpLocalTime: TSystemTime; out lpUniversalTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'TzSpecificLocalTimeToSystemTime';
+function FileTimeToSystemTime(constref lpFileTime: TFileTime; out lpSystemTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'FileTimeToSystemTime';
+function SystemTimeToFileTime(constref lpSystemTime: TSystemTime; out lpFileTime: TFileTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'SystemTimeToFileTime';
+function GetTimeZoneInformation(out lpTimeZoneInformation: TIME_ZONE_INFORMATION): Cardinal; overload; stdcall; external 'kernel32.dll' name 'GetTimeZoneInformation';
+function SetTimeZoneInformation(constref lpTimeZoneInformation: TIME_ZONE_INFORMATION): BOOL; overload; stdcall; external 'kernel32.dll' name 'SetTimeZoneInformation';
+function SetDynamicTimeZoneInformation(constref lpTimeZoneInformation: DYNAMIC_TIME_ZONE_INFORMATION): BOOL; overload; stdcall; external 'kernel32.dll' name 'SetDynamicTimeZoneInformation';
+function GetDynamicTimeZoneInformation(out pTimeZoneInformation: DYNAMIC_TIME_ZONE_INFORMATION): Cardinal; overload; stdcall; external 'kernel32.dll' name 'GetDynamicTimeZoneInformation';
+function GetTimeZoneInformationForYear(wYear: Word; pdtzi: PDYNAMIC_TIME_ZONE_INFORMATION; out ptzi: TIME_ZONE_INFORMATION): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetTimeZoneInformationForYear';
+function EnumDynamicTimeZoneInformation(dwIndex: Cardinal; out lpTimeZoneInformation: DYNAMIC_TIME_ZONE_INFORMATION): Cardinal; overload; stdcall; external 'advapi32.dll' name 'EnumDynamicTimeZoneInformation';
+function GetDynamicTimeZoneInformationEffectiveYears(constref lpTimeZoneInformation: DYNAMIC_TIME_ZONE_INFORMATION; out FirstYear: Cardinal; out LastYear: Cardinal): Cardinal; overload; stdcall; external 'advapi32.dll' name 'GetDynamicTimeZoneInformationEffectiveYears';
+function SystemTimeToTzSpecificLocalTimeEx(lpTimeZoneInformation: PDYNAMIC_TIME_ZONE_INFORMATION; constref lpUniversalTime: TSystemTime; out lpLocalTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'SystemTimeToTzSpecificLocalTimeEx';
+function TzSpecificLocalTimeToSystemTimeEx(lpTimeZoneInformation: PDYNAMIC_TIME_ZONE_INFORMATION; constref lpLocalTime: TSystemTime; out lpUniversalTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'TzSpecificLocalTimeToSystemTimeEx';
+function LocalFileTimeToLocalSystemTime(timeZoneInformation: PTIME_ZONE_INFORMATION; constref localFileTime: TFileTime; out localSystemTime: TSystemTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'LocalFileTimeToLocalSystemTime';
+function LocalSystemTimeToLocalFileTime(timeZoneInformation: PTIME_ZONE_INFORMATION; constref localSystemTime: TSystemTime; out localFileTime: TFileTime): BOOL; overload; stdcall; external 'kernel32.dll' name 'LocalSystemTimeToLocalFileTime';
 
 implementation
 

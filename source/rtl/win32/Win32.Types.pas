@@ -17,6 +17,7 @@ type
   PPGUID = ^PGUID;
   PPWord = ^PWord;
   PPInt64 = ^PInt64;
+  PPSingle = ^PSingle;
   PPUInt64 = ^PUInt64;
   PPInteger = ^PInteger;
   PPCardinal = ^PCardinal;

@@ -40,9 +40,11 @@ type
   PIMEKMSKEY = ^IMEKMSKEY;
   PSTYLEBUFW = ^STYLEBUFW;
   PINPUTCONTEXT = ^INPUTCONTEXT;
+  PCANDIDATEFORM = ^CANDIDATEFORM;
   PCANDIDATELIST = ^CANDIDATELIST;
   PPINPUTCONTEXT = ^PINPUTCONTEXT;
   PIMEFAREASTINFO = ^IMEFAREASTINFO;
+  PCOMPOSITIONFORM = ^COMPOSITIONFORM;
   PIMEMENUITEMINFOW = ^IMEMENUITEMINFOW;
   PIME_SENTENCE_MODE = ^IME_SENTENCE_MODE;
   PIME_CONVERSION_MODE = ^IME_CONVERSION_MODE;
@@ -212,6 +214,9 @@ type
     cbComment: Integer;
     uct: IMEUCT;
     pvComment: Pointer;
+    property ulPos: Cardinal read Anonymous.ulPos write Anonymous.ulPos;
+    property nPos1: Word read Anonymous.Anonymous.nPos1 write Anonymous.Anonymous.nPos1;
+    property nPos2: Word read Anonymous.Anonymous.nPos2 write Anonymous.Anonymous.nPos2;
   end;
   {$PACKRECORDS C}
   {$PACKRECORDS 1}
@@ -294,6 +299,8 @@ type
     dwVKEY: Cardinal;
     Anonymous1: IMEKMSKEY_Anonymous1_e__Union;
     Anonymous2: IMEKMSKEY_Anonymous2_e__Union;
+    property dwControl: Cardinal read Anonymous1.dwControl write Anonymous1.dwControl;
+    property dwNotUsed: Cardinal read Anonymous1.dwNotUsed write Anonymous1.dwNotUsed;
   end;
   {$PACKRECORDS C}
   {$PACKRECORDS 1}
@@ -384,6 +391,8 @@ type
     hMsgBuf: HIMCC;
     fdwInit: Cardinal;
     dwReserve: array[0..2] of Cardinal;
+    property A: LOGFONTA read lfFont.A write lfFont.A;
+    property W: LOGFONTW read lfFont.W write lfFont.W;
   end;
   {$PACKRECORDS 1}
   MORRSLT_Anonymous1_e__Union = record
@@ -421,6 +430,12 @@ type
     cWDD: Integer;
     pPrivate: Pointer;
     BLKBuff: array[0..0] of WideChar;
+    property pwchRead: PWSTR read Anonymous1.pwchRead write Anonymous1.pwchRead;
+    property pwchComp: PWSTR read Anonymous1.pwchComp write Anonymous1.pwchComp;
+    property cchRead: Word read Anonymous2.cchRead write Anonymous2.cchRead;
+    property cchComp: Word read Anonymous2.cchComp write Anonymous2.cchComp;
+    property pchReadIdxWDD: PWord read Anonymous3.pchReadIdxWDD write Anonymous3.pchReadIdxWDD;
+    property pchCompIdxWDD: PWord read Anonymous3.pchCompIdxWDD write Anonymous3.pchCompIdxWDD;
   end;
   {$PACKRECORDS C}
   PFNLOG = function(param0: PIMEDP; param1: HRESULT): BOOL; stdcall;
@@ -495,6 +510,10 @@ type
     nPos: Word;
     _bitfield: Word;
     pReserved: Pointer;
+    property wReadPos: Word read Anonymous1.wReadPos write Anonymous1.wReadPos;
+    property wCompPos: Word read Anonymous1.wCompPos write Anonymous1.wCompPos;
+    property cchRead: Word read Anonymous2.cchRead write Anonymous2.cchRead;
+    property cchComp: Word read Anonymous2.cchComp write Anonymous2.cchComp;
   end;
   {$PACKRECORDS C}
   fpCreateIFECommonInstanceType = function(ppvObj: PPointer): HRESULT; stdcall;
@@ -503,7 +522,7 @@ type
   IActiveIME = interface(IUnknown)
     ['{6FE20962-D077-11D0-8FE7-00AA006BCC59}']
     function Inquire(dwSystemInfoFlags: Cardinal; out pIMEInfo: IMEINFO; szWndClass: PWSTR; out pdwPrivate: Cardinal): HRESULT; stdcall; overload;
-    function ConversionList(aHIMC: HIMC; szSource: PWSTR; uFlag: Cardinal; uBufLen: Cardinal; out pDest: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function ConversionList(aHIMC: HIMC; szSource: PWSTR; uFlag: Cardinal; uBufLen: Cardinal; pDest: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
     function Configure(aHKL: HKL; aHWnd: HWND; dwMode: Cardinal; constref pRegisterWord: REGISTERWORDW): HRESULT; stdcall; overload;
     function Destroy(uReserved: Cardinal): HRESULT; stdcall; overload;
     function Escape(aHIMC: HIMC; uEscape: Cardinal; pData: Pointer; out plResult: LRESULT): HRESULT; stdcall; overload;
@@ -536,8 +555,8 @@ type
     function EnumRegisterWordW(aHKL: HKL; szReading: PWSTR; dwStyle: Cardinal; szRegister: PWSTR; pData: Pointer; out pEnum: IEnumRegisterWordW): HRESULT; stdcall; overload;
     function EscapeA(aHKL: HKL; aHIMC: HIMC; uEscape: Cardinal; pData: Pointer; out plResult: LRESULT): HRESULT; stdcall; overload;
     function EscapeW(aHKL: HKL; aHIMC: HIMC; uEscape: Cardinal; pData: Pointer; out plResult: LRESULT): HRESULT; stdcall; overload;
-    function GetCandidateListA(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; out pCandList: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
-    function GetCandidateListW(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; out pCandList: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetCandidateListA(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; pCandList: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetCandidateListW(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; pCandList: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateListCountA(aHIMC: HIMC; out pdwListSize: Cardinal; out pdwBufLen: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateListCountW(aHIMC: HIMC; out pdwListSize: Cardinal; out pdwBufLen: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateWindow(aHIMC: HIMC; dwIndex: Cardinal; out pCandidate: CANDIDATEFORM): HRESULT; stdcall; overload;
@@ -547,8 +566,8 @@ type
     function GetCompositionStringW(aHIMC: HIMC; dwIndex: Cardinal; dwBufLen: Cardinal; out plCopied: Integer; pBuf: Pointer): HRESULT; stdcall; overload;
     function GetCompositionWindow(aHIMC: HIMC; out pCompForm: COMPOSITIONFORM): HRESULT; stdcall; overload;
     function GetContext(aHWnd: HWND; out phIMC: HIMC): HRESULT; stdcall; overload;
-    function GetConversionListA(aHKL: HKL; aHIMC: HIMC; pSrc: PSTR; uBufLen: Cardinal; uFlag: Cardinal; out pDst: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
-    function GetConversionListW(aHKL: HKL; aHIMC: HIMC; pSrc: PWSTR; uBufLen: Cardinal; uFlag: Cardinal; out pDst: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetConversionListA(aHKL: HKL; aHIMC: HIMC; pSrc: PSTR; uBufLen: Cardinal; uFlag: Cardinal; pDst: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetConversionListW(aHKL: HKL; aHIMC: HIMC; pSrc: PWSTR; uBufLen: Cardinal; uFlag: Cardinal; pDst: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
     function GetConversionStatus(aHIMC: HIMC; out pfdwConversion: Cardinal; out pfdwSentence: Cardinal): HRESULT; stdcall; overload;
     function GetDefaultIMEWnd(aHWnd: HWND; out phDefWnd: HWND): HRESULT; stdcall; overload;
     function GetDescriptionA(aHKL: HKL; uBufLen: Cardinal; szDescription: PSTR; out puCopied: Cardinal): HRESULT; stdcall; overload;
@@ -607,8 +626,8 @@ type
     function EnumRegisterWordW(aHKL: HKL; szReading: PWSTR; dwStyle: Cardinal; szRegister: PWSTR; pData: Pointer; out pEnum: IEnumRegisterWordW): HRESULT; stdcall; overload;
     function EscapeA(aHKL: HKL; aHIMC: HIMC; uEscape: Cardinal; pData: Pointer; out plResult: LRESULT): HRESULT; stdcall; overload;
     function EscapeW(aHKL: HKL; aHIMC: HIMC; uEscape: Cardinal; pData: Pointer; out plResult: LRESULT): HRESULT; stdcall; overload;
-    function GetCandidateListA(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; out pCandList: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
-    function GetCandidateListW(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; out pCandList: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetCandidateListA(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; pCandList: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetCandidateListW(aHIMC: HIMC; dwIndex: Cardinal; uBufLen: Cardinal; pCandList: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateListCountA(aHIMC: HIMC; out pdwListSize: Cardinal; out pdwBufLen: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateListCountW(aHIMC: HIMC; out pdwListSize: Cardinal; out pdwBufLen: Cardinal): HRESULT; stdcall; overload;
     function GetCandidateWindow(aHIMC: HIMC; dwIndex: Cardinal; out pCandidate: CANDIDATEFORM): HRESULT; stdcall; overload;
@@ -618,8 +637,8 @@ type
     function GetCompositionStringW(aHIMC: HIMC; dwIndex: Cardinal; dwBufLen: Cardinal; out plCopied: Integer; pBuf: Pointer): HRESULT; stdcall; overload;
     function GetCompositionWindow(aHIMC: HIMC; out pCompForm: COMPOSITIONFORM): HRESULT; stdcall; overload;
     function GetContext(aHWnd: HWND; out phIMC: HIMC): HRESULT; stdcall; overload;
-    function GetConversionListA(aHKL: HKL; aHIMC: HIMC; pSrc: PSTR; uBufLen: Cardinal; uFlag: Cardinal; out pDst: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
-    function GetConversionListW(aHKL: HKL; aHIMC: HIMC; pSrc: PWSTR; uBufLen: Cardinal; uFlag: Cardinal; out pDst: CANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetConversionListA(aHKL: HKL; aHIMC: HIMC; pSrc: PSTR; uBufLen: Cardinal; uFlag: Cardinal; pDst: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
+    function GetConversionListW(aHKL: HKL; aHIMC: HIMC; pSrc: PWSTR; uBufLen: Cardinal; uFlag: Cardinal; pDst: PCANDIDATELIST; out puCopied: Cardinal): HRESULT; stdcall; overload;
     function GetConversionStatus(aHIMC: HIMC; out pfdwConversion: Cardinal; out pfdwSentence: Cardinal): HRESULT; stdcall; overload;
     function GetDefaultIMEWnd(aHWnd: HWND; out phDefWnd: HWND): HRESULT; stdcall; overload;
     function GetDescriptionA(aHKL: HKL; uBufLen: Cardinal; szDescription: PSTR; out puCopied: Cardinal): HRESULT; stdcall; overload;
@@ -1552,68 +1571,68 @@ const
   CLSID_ImePlugInDictDictionaryList_CHS: TGUID = '{7BF0129B-5BEF-4DE4-9B0B-5EDB66AC2FA6}';
   CLSID_ImePlugInDictDictionaryList_JPN: TGUID = '{4FE2776B-B0F9-4396-B5FC-E9D4CF1EC195}';
 
-function ImmInstallIMEW(lpszIMEFileName: PWSTR; lpszLayoutText: PWSTR): HKL; stdcall; external 'imm32.dll' name 'ImmInstallIMEW';
-function ImmGetDefaultIMEWnd(param0: HWND): HWND; stdcall; external 'imm32.dll' name 'ImmGetDefaultIMEWnd';
-function ImmGetDescriptionW(param0: HKL; lpszDescription: PWSTR; uBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetDescriptionW';
-function ImmGetIMEFileNameW(param0: HKL; lpszFileName: PWSTR; uBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetIMEFileNameW';
-function ImmGetProperty(param0: HKL; param1: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetProperty';
-function ImmIsIME(param0: HKL): BOOL; stdcall; external 'imm32.dll' name 'ImmIsIME';
-function ImmSimulateHotKey(param0: HWND; param1: IME_HOTKEY_IDENTIFIER): BOOL; stdcall; external 'imm32.dll' name 'ImmSimulateHotKey';
-function ImmCreateContext: HIMC; stdcall; external 'imm32.dll' name 'ImmCreateContext';
-function ImmDestroyContext(param0: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmDestroyContext';
-function ImmGetContext(param0: HWND): HIMC; stdcall; external 'imm32.dll' name 'ImmGetContext';
-function ImmReleaseContext(param0: HWND; param1: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmReleaseContext';
-function ImmAssociateContext(param0: HWND; param1: HIMC): HIMC; stdcall; external 'imm32.dll' name 'ImmAssociateContext';
-function ImmAssociateContextEx(param0: HWND; param1: HIMC; param2: Cardinal): BOOL; stdcall; external 'imm32.dll' name 'ImmAssociateContextEx';
-function ImmGetCompositionStringW(param0: HIMC; param1: IME_COMPOSITION_STRING; lpBuf: Pointer; dwBufLen: Cardinal): Integer; stdcall; external 'imm32.dll' name 'ImmGetCompositionStringW';
-function ImmSetCompositionStringW(param0: HIMC; dwIndex: SET_COMPOSITION_STRING_TYPE; lpComp: Pointer; dwCompLen: Cardinal; lpRead: Pointer; dwReadLen: Cardinal): BOOL; stdcall; external 'imm32.dll' name 'ImmSetCompositionStringW';
-function ImmGetCandidateListCountW(param0: HIMC; out lpdwListCount: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetCandidateListCountW';
-function ImmGetCandidateListW(param0: HIMC; deIndex: Cardinal; lpCandList: PCANDIDATELIST; dwBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetCandidateListW';
-function ImmGetGuideLineW(param0: HIMC; dwIndex: GET_GUIDE_LINE_TYPE; lpBuf: PWSTR; dwBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetGuideLineW';
-function ImmGetConversionStatus(param0: HIMC; lpfdwConversion: PIME_CONVERSION_MODE = nil; lpfdwSentence: PIME_SENTENCE_MODE = nil): BOOL; stdcall; external 'imm32.dll' name 'ImmGetConversionStatus';
-function ImmSetConversionStatus(param0: HIMC; param1: IME_CONVERSION_MODE; param2: IME_SENTENCE_MODE): BOOL; stdcall; external 'imm32.dll' name 'ImmSetConversionStatus';
-function ImmGetOpenStatus(param0: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmGetOpenStatus';
-function ImmSetOpenStatus(param0: HIMC; param1: BOOL): BOOL; stdcall; external 'imm32.dll' name 'ImmSetOpenStatus';
-function ImmGetCompositionFontW(param0: HIMC; out lplf: LOGFONTW): BOOL; stdcall; external 'imm32.dll' name 'ImmGetCompositionFontW';
-function ImmSetCompositionFontW(param0: HIMC; constref lplf: LOGFONTW): BOOL; stdcall; external 'imm32.dll' name 'ImmSetCompositionFontW';
-function ImmConfigureIMEW(param0: HKL; param1: HWND; param2: Cardinal; param3: Pointer): BOOL; stdcall; external 'imm32.dll' name 'ImmConfigureIMEW';
-function ImmEscapeW(param0: HKL; param1: HIMC; param2: IME_ESCAPE; param3: Pointer): LRESULT; stdcall; external 'imm32.dll' name 'ImmEscapeW';
-function ImmGetConversionListW(param0: HKL; param1: HIMC; lpSrc: PWSTR; lpDst: PCANDIDATELIST; dwBufLen: Cardinal; uFlag: GET_CONVERSION_LIST_FLAG): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetConversionListW';
-function ImmNotifyIME(param0: HIMC; dwAction: NOTIFY_IME_ACTION; dwIndex: NOTIFY_IME_INDEX; dwValue: Cardinal): BOOL; stdcall; external 'imm32.dll' name 'ImmNotifyIME';
-function ImmGetStatusWindowPos(param0: HIMC; out lpptPos: TPoint): BOOL; stdcall; external 'imm32.dll' name 'ImmGetStatusWindowPos';
-function ImmSetStatusWindowPos(param0: HIMC; constref lpptPos: TPoint): BOOL; stdcall; external 'imm32.dll' name 'ImmSetStatusWindowPos';
-function ImmGetCompositionWindow(param0: HIMC; out lpCompForm: COMPOSITIONFORM): BOOL; stdcall; external 'imm32.dll' name 'ImmGetCompositionWindow';
-function ImmSetCompositionWindow(param0: HIMC; constref lpCompForm: COMPOSITIONFORM): BOOL; stdcall; external 'imm32.dll' name 'ImmSetCompositionWindow';
-function ImmGetCandidateWindow(param0: HIMC; param1: Cardinal; out lpCandidate: CANDIDATEFORM): BOOL; stdcall; external 'imm32.dll' name 'ImmGetCandidateWindow';
-function ImmSetCandidateWindow(param0: HIMC; constref lpCandidate: CANDIDATEFORM): BOOL; stdcall; external 'imm32.dll' name 'ImmSetCandidateWindow';
-function ImmIsUIMessageW(param0: HWND; param1: Cardinal; param2: WPARAM; param3: LPARAM): BOOL; stdcall; external 'imm32.dll' name 'ImmIsUIMessageW';
-function ImmGetVirtualKey(param0: HWND): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetVirtualKey';
-function ImmRegisterWordW(param0: HKL; lpszReading: PWSTR; param2: Cardinal; lpszRegister: PWSTR): BOOL; stdcall; external 'imm32.dll' name 'ImmRegisterWordW';
-function ImmUnregisterWordW(param0: HKL; lpszReading: PWSTR; param2: Cardinal; lpszUnregister: PWSTR): BOOL; stdcall; external 'imm32.dll' name 'ImmUnregisterWordW';
-function ImmGetRegisterWordStyleW(param0: HKL; nItem: Cardinal; lpStyleBuf: PSTYLEBUFW): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetRegisterWordStyleW';
-function ImmEnumRegisterWordW(param0: HKL; param1: REGISTERWORDENUMPROCW; lpszReading: PWSTR; param3: Cardinal; lpszRegister: PWSTR; param5: Pointer): Cardinal; stdcall; external 'imm32.dll' name 'ImmEnumRegisterWordW';
-function ImmDisableIME(param0: Cardinal): BOOL; stdcall; external 'imm32.dll' name 'ImmDisableIME';
-function ImmEnumInputContext(idThread: Cardinal; lpfn: IMCENUMPROC; aLParam: LPARAM): BOOL; stdcall; external 'imm32.dll' name 'ImmEnumInputContext';
-function ImmGetImeMenuItemsW(param0: HIMC; param1: Cardinal; param2: Cardinal; lpImeParentMenu: PIMEMENUITEMINFOW; lpImeMenu: PIMEMENUITEMINFOW; dwSize: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetImeMenuItemsW';
-function ImmDisableTextFrameService(idThread: Cardinal): BOOL; stdcall; external 'imm32.dll' name 'ImmDisableTextFrameService';
-function ImmDisableLegacyIME: BOOL; stdcall; external 'imm32.dll' name 'ImmDisableLegacyIME';
-function ImmGetHotKey(param0: Cardinal; out lpuModifiers: Cardinal; out lpuVKey: Cardinal; out phKL: HKL): BOOL; stdcall; external 'imm32.dll' name 'ImmGetHotKey';
-function ImmSetHotKey(param0: Cardinal; param1: Cardinal; param2: Cardinal; param3: HKL): BOOL; stdcall; external 'imm32.dll' name 'ImmSetHotKey';
-function ImmGenerateMessage(param0: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmGenerateMessage';
-function ImmRequestMessageW(param0: HIMC; param1: WPARAM; param2: LPARAM): LRESULT; stdcall; external 'imm32.dll' name 'ImmRequestMessageW';
-function ImmCreateSoftKeyboard(param0: Cardinal; param1: HWND; param2: Integer; param3: Integer): HWND; stdcall; external 'imm32.dll' name 'ImmCreateSoftKeyboard';
-function ImmDestroySoftKeyboard(param0: HWND): BOOL; stdcall; external 'imm32.dll' name 'ImmDestroySoftKeyboard';
-function ImmShowSoftKeyboard(param0: HWND; param1: Integer): BOOL; stdcall; external 'imm32.dll' name 'ImmShowSoftKeyboard';
-function ImmLockIMC(param0: HIMC): PINPUTCONTEXT; stdcall; external 'imm32.dll' name 'ImmLockIMC';
-function ImmUnlockIMC(param0: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmUnlockIMC';
-function ImmGetIMCLockCount(param0: HIMC): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetIMCLockCount';
-function ImmCreateIMCC(param0: Cardinal): HIMCC; stdcall; external 'imm32.dll' name 'ImmCreateIMCC';
-function ImmDestroyIMCC(param0: HIMCC): HIMCC; stdcall; external 'imm32.dll' name 'ImmDestroyIMCC';
-function ImmLockIMCC(param0: HIMCC): Pointer; stdcall; external 'imm32.dll' name 'ImmLockIMCC';
-function ImmUnlockIMCC(param0: HIMCC): BOOL; stdcall; external 'imm32.dll' name 'ImmUnlockIMCC';
-function ImmGetIMCCLockCount(param0: HIMCC): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetIMCCLockCount';
-function ImmReSizeIMCC(param0: HIMCC; param1: Cardinal): HIMCC; stdcall; external 'imm32.dll' name 'ImmReSizeIMCC';
-function ImmGetIMCCSize(param0: HIMCC): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetIMCCSize';
+function ImmInstallIMEW(lpszIMEFileName: PWSTR; lpszLayoutText: PWSTR): HKL; overload; stdcall; external 'imm32.dll' name 'ImmInstallIMEW';
+function ImmGetDefaultIMEWnd(param0: HWND): HWND; overload; stdcall; external 'imm32.dll' name 'ImmGetDefaultIMEWnd';
+function ImmGetDescriptionW(param0: HKL; lpszDescription: PWSTR; uBufLen: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetDescriptionW';
+function ImmGetIMEFileNameW(param0: HKL; lpszFileName: PWSTR; uBufLen: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetIMEFileNameW';
+function ImmGetProperty(param0: HKL; param1: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetProperty';
+function ImmIsIME(param0: HKL): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmIsIME';
+function ImmSimulateHotKey(param0: HWND; param1: IME_HOTKEY_IDENTIFIER): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSimulateHotKey';
+function ImmCreateContext: HIMC; overload; stdcall; external 'imm32.dll' name 'ImmCreateContext';
+function ImmDestroyContext(param0: HIMC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmDestroyContext';
+function ImmGetContext(param0: HWND): HIMC; overload; stdcall; external 'imm32.dll' name 'ImmGetContext';
+function ImmReleaseContext(param0: HWND; param1: HIMC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmReleaseContext';
+function ImmAssociateContext(param0: HWND; param1: HIMC): HIMC; overload; stdcall; external 'imm32.dll' name 'ImmAssociateContext';
+function ImmAssociateContextEx(param0: HWND; param1: HIMC; param2: Cardinal): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmAssociateContextEx';
+function ImmGetCompositionStringW(param0: HIMC; param1: IME_COMPOSITION_STRING; lpBuf: Pointer; dwBufLen: Cardinal): Integer; overload; stdcall; external 'imm32.dll' name 'ImmGetCompositionStringW';
+function ImmSetCompositionStringW(param0: HIMC; dwIndex: SET_COMPOSITION_STRING_TYPE; lpComp: Pointer; dwCompLen: Cardinal; lpRead: Pointer; dwReadLen: Cardinal): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetCompositionStringW';
+function ImmGetCandidateListCountW(param0: HIMC; out lpdwListCount: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetCandidateListCountW';
+function ImmGetCandidateListW(param0: HIMC; deIndex: Cardinal; lpCandList: PCANDIDATELIST; dwBufLen: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetCandidateListW';
+function ImmGetGuideLineW(param0: HIMC; dwIndex: GET_GUIDE_LINE_TYPE; lpBuf: PWSTR; dwBufLen: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetGuideLineW';
+function ImmGetConversionStatus(param0: HIMC; lpfdwConversion: PIME_CONVERSION_MODE = nil; lpfdwSentence: PIME_SENTENCE_MODE = nil): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetConversionStatus';
+function ImmSetConversionStatus(param0: HIMC; param1: IME_CONVERSION_MODE; param2: IME_SENTENCE_MODE): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetConversionStatus';
+function ImmGetOpenStatus(param0: HIMC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetOpenStatus';
+function ImmSetOpenStatus(param0: HIMC; param1: BOOL): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetOpenStatus';
+function ImmGetCompositionFontW(param0: HIMC; out lplf: LOGFONTW): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetCompositionFontW';
+function ImmSetCompositionFontW(param0: HIMC; constref lplf: LOGFONTW): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetCompositionFontW';
+function ImmConfigureIMEW(param0: HKL; param1: HWND; param2: Cardinal; param3: Pointer): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmConfigureIMEW';
+function ImmEscapeW(param0: HKL; param1: HIMC; param2: IME_ESCAPE; param3: Pointer): LRESULT; overload; stdcall; external 'imm32.dll' name 'ImmEscapeW';
+function ImmGetConversionListW(param0: HKL; param1: HIMC; lpSrc: PWSTR; lpDst: PCANDIDATELIST; dwBufLen: Cardinal; uFlag: GET_CONVERSION_LIST_FLAG): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetConversionListW';
+function ImmNotifyIME(param0: HIMC; dwAction: NOTIFY_IME_ACTION; dwIndex: NOTIFY_IME_INDEX; dwValue: Cardinal): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmNotifyIME';
+function ImmGetStatusWindowPos(param0: HIMC; out lpptPos: TPoint): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetStatusWindowPos';
+function ImmSetStatusWindowPos(param0: HIMC; constref lpptPos: TPoint): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetStatusWindowPos';
+function ImmGetCompositionWindow(param0: HIMC; out lpCompForm: COMPOSITIONFORM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetCompositionWindow';
+function ImmSetCompositionWindow(param0: HIMC; constref lpCompForm: COMPOSITIONFORM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetCompositionWindow';
+function ImmGetCandidateWindow(param0: HIMC; param1: Cardinal; out lpCandidate: CANDIDATEFORM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetCandidateWindow';
+function ImmSetCandidateWindow(param0: HIMC; constref lpCandidate: CANDIDATEFORM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetCandidateWindow';
+function ImmIsUIMessageW(param0: HWND; param1: Cardinal; param2: WPARAM; param3: LPARAM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmIsUIMessageW';
+function ImmGetVirtualKey(param0: HWND): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetVirtualKey';
+function ImmRegisterWordW(param0: HKL; lpszReading: PWSTR; param2: Cardinal; lpszRegister: PWSTR): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmRegisterWordW';
+function ImmUnregisterWordW(param0: HKL; lpszReading: PWSTR; param2: Cardinal; lpszUnregister: PWSTR): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmUnregisterWordW';
+function ImmGetRegisterWordStyleW(param0: HKL; nItem: Cardinal; lpStyleBuf: PSTYLEBUFW): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetRegisterWordStyleW';
+function ImmEnumRegisterWordW(param0: HKL; param1: REGISTERWORDENUMPROCW; lpszReading: PWSTR; param3: Cardinal; lpszRegister: PWSTR; param5: Pointer): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmEnumRegisterWordW';
+function ImmDisableIME(param0: Cardinal): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmDisableIME';
+function ImmEnumInputContext(idThread: Cardinal; lpfn: IMCENUMPROC; aLParam: LPARAM): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmEnumInputContext';
+function ImmGetImeMenuItemsW(param0: HIMC; param1: Cardinal; param2: Cardinal; lpImeParentMenu: PIMEMENUITEMINFOW; lpImeMenu: PIMEMENUITEMINFOW; dwSize: Cardinal): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetImeMenuItemsW';
+function ImmDisableTextFrameService(idThread: Cardinal): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmDisableTextFrameService';
+function ImmDisableLegacyIME: BOOL; overload; stdcall; external 'imm32.dll' name 'ImmDisableLegacyIME';
+function ImmGetHotKey(param0: Cardinal; out lpuModifiers: Cardinal; out lpuVKey: Cardinal; out phKL: HKL): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGetHotKey';
+function ImmSetHotKey(param0: Cardinal; param1: Cardinal; param2: Cardinal; param3: HKL): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmSetHotKey';
+function ImmGenerateMessage(param0: HIMC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmGenerateMessage';
+function ImmRequestMessageW(param0: HIMC; param1: WPARAM; param2: LPARAM): LRESULT; overload; stdcall; external 'imm32.dll' name 'ImmRequestMessageW';
+function ImmCreateSoftKeyboard(param0: Cardinal; param1: HWND; param2: Integer; param3: Integer): HWND; overload; stdcall; external 'imm32.dll' name 'ImmCreateSoftKeyboard';
+function ImmDestroySoftKeyboard(param0: HWND): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmDestroySoftKeyboard';
+function ImmShowSoftKeyboard(param0: HWND; param1: Integer): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmShowSoftKeyboard';
+function ImmLockIMC(param0: HIMC): PINPUTCONTEXT; overload; stdcall; external 'imm32.dll' name 'ImmLockIMC';
+function ImmUnlockIMC(param0: HIMC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmUnlockIMC';
+function ImmGetIMCLockCount(param0: HIMC): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetIMCLockCount';
+function ImmCreateIMCC(param0: Cardinal): HIMCC; overload; stdcall; external 'imm32.dll' name 'ImmCreateIMCC';
+function ImmDestroyIMCC(param0: HIMCC): HIMCC; overload; stdcall; external 'imm32.dll' name 'ImmDestroyIMCC';
+function ImmLockIMCC(param0: HIMCC): Pointer; overload; stdcall; external 'imm32.dll' name 'ImmLockIMCC';
+function ImmUnlockIMCC(param0: HIMCC): BOOL; overload; stdcall; external 'imm32.dll' name 'ImmUnlockIMCC';
+function ImmGetIMCCLockCount(param0: HIMCC): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetIMCCLockCount';
+function ImmReSizeIMCC(param0: HIMCC; param1: Cardinal): HIMCC; overload; stdcall; external 'imm32.dll' name 'ImmReSizeIMCC';
+function ImmGetIMCCSize(param0: HIMCC): Cardinal; overload; stdcall; external 'imm32.dll' name 'ImmGetIMCCSize';
 
 implementation
 

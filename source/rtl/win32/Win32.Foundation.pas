@@ -50,6 +50,7 @@ type
   PBOOL = ^BOOL;
   PBSTR = ^BSTR;
   PHWND = ^HWND;
+  PLUID = ^LUID;
   PPSTR = ^PSTR;
   PPBOOL = ^PBOOL;
   PPBSTR = ^PBSTR;
@@ -58,6 +59,8 @@ type
   PPWSTR = ^PWSTR;
   PRECTL = ^RECTL;
   PHANDLE = ^HANDLE;
+  PPOINTL = ^POINTL;
+  PPOINTS = ^POINTS;
   PPPPSTR = ^PPPSTR;
   PPPWSTR = ^PPWSTR;
   PDECIMAL = ^DECIMAL;
@@ -69,6 +72,7 @@ type
   PPFileTime = ^PFileTime;
   PPROPERTYKEY = ^PROPERTYKEY;
   PVARIANT_BOOL = ^VARIANT_BOOL;
+  PUNICODE_STRING = ^UNICODE_STRING;
   APP_LOCAL_DEVICE_ID = record
     value: array[0..31] of Byte;
   end;
@@ -10729,28 +10733,28 @@ const
   _WIN32_WINNT_MAXVER = 2560;
   WINVER_MAXVER = 2560;
 
-function SysAllocString(psz: PWSTR): BSTR; stdcall; external 'oleaut32.dll' name 'SysAllocString';
-function SysReAllocString(var pbstr: BSTR; psz: PWSTR): Integer; stdcall; external 'oleaut32.dll' name 'SysReAllocString';
-function SysAllocStringLen(strIn: PWSTR; ui: Cardinal): BSTR; stdcall; external 'oleaut32.dll' name 'SysAllocStringLen';
-function SysReAllocStringLen(var pbstr: BSTR; psz: PWSTR; len: Cardinal): Integer; stdcall; external 'oleaut32.dll' name 'SysReAllocStringLen';
-function SysAddRefString(bstrString: BSTR): HRESULT; stdcall; external 'oleaut32.dll' name 'SysAddRefString';
-procedure SysReleaseString(bstrString: BSTR); stdcall; external 'oleaut32.dll' name 'SysReleaseString';
-procedure SysFreeString(bstrString: BSTR); stdcall; external 'oleaut32.dll' name 'SysFreeString';
-function SysStringLen(pbstr: BSTR): Cardinal; stdcall; external 'oleaut32.dll' name 'SysStringLen';
-function SysStringByteLen(aBstr: BSTR): Cardinal; stdcall; external 'oleaut32.dll' name 'SysStringByteLen';
-function SysAllocStringByteLen(psz: PSTR; len: Cardinal): BSTR; stdcall; external 'oleaut32.dll' name 'SysAllocStringByteLen';
-function CloseHandle(hObject: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'CloseHandle';
-function DuplicateHandle(hSourceProcessHandle: HANDLE; hSourceHandle: HANDLE; hTargetProcessHandle: HANDLE; out lpTargetHandle: HANDLE; dwDesiredAccess: Cardinal; bInheritHandle: BOOL; dwOptions: DUPLICATE_HANDLE_OPTIONS): BOOL; stdcall; external 'kernel32.dll' name 'DuplicateHandle';
-function CompareObjectHandles(hFirstObjectHandle: HANDLE; hSecondObjectHandle: HANDLE): BOOL; stdcall; external 'api-ms-win-core-handle-l1-1-0.dll' name 'CompareObjectHandles';
-function GetHandleInformation(hObject: HANDLE; out lpdwFlags: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetHandleInformation';
-function SetHandleInformation(hObject: HANDLE; dwMask: Cardinal; dwFlags: HANDLE_FLAGS): BOOL; stdcall; external 'kernel32.dll' name 'SetHandleInformation';
-function FreeLibrary(hLibModule: HMODULE): BOOL; stdcall; external 'kernel32.dll' name 'FreeLibrary';
-function GetLastError: WIN32_ERROR; stdcall; external 'kernel32.dll' name 'GetLastError';
-procedure SetLastError(dwErrCode: WIN32_ERROR); stdcall; external 'kernel32.dll' name 'SetLastError';
-procedure SetLastErrorEx(dwErrCode: WIN32_ERROR; dwType: Cardinal); stdcall; external 'user32.dll' name 'SetLastErrorEx';
-function GlobalFree(hMem: HGLOBAL): HGLOBAL; stdcall; external 'kernel32.dll' name 'GlobalFree';
-function LocalFree(hMem: HLOCAL): HLOCAL; stdcall; external 'kernel32.dll' name 'LocalFree';
-function RtlNtStatusToDosError(aStatus: NTSTATUS): Cardinal; stdcall; external 'ntdll.dll' name 'RtlNtStatusToDosError';
+function SysAllocString(psz: PWSTR): BSTR; overload; stdcall; external 'oleaut32.dll' name 'SysAllocString';
+function SysReAllocString(var pbstr: BSTR; psz: PWSTR): Integer; overload; stdcall; external 'oleaut32.dll' name 'SysReAllocString';
+function SysAllocStringLen(strIn: PWSTR; ui: Cardinal): BSTR; overload; stdcall; external 'oleaut32.dll' name 'SysAllocStringLen';
+function SysReAllocStringLen(var pbstr: BSTR; psz: PWSTR; len: Cardinal): Integer; overload; stdcall; external 'oleaut32.dll' name 'SysReAllocStringLen';
+function SysAddRefString(bstrString: BSTR): HRESULT; overload; stdcall; external 'oleaut32.dll' name 'SysAddRefString';
+procedure SysReleaseString(bstrString: BSTR); overload; stdcall; external 'oleaut32.dll' name 'SysReleaseString';
+procedure SysFreeString(bstrString: BSTR); overload; stdcall; external 'oleaut32.dll' name 'SysFreeString';
+function SysStringLen(pbstr: BSTR): Cardinal; overload; stdcall; external 'oleaut32.dll' name 'SysStringLen';
+function SysStringByteLen(aBstr: BSTR): Cardinal; overload; stdcall; external 'oleaut32.dll' name 'SysStringByteLen';
+function SysAllocStringByteLen(psz: PSTR; len: Cardinal): BSTR; overload; stdcall; external 'oleaut32.dll' name 'SysAllocStringByteLen';
+function CloseHandle(hObject: HANDLE): BOOL; overload; stdcall; external 'kernel32.dll' name 'CloseHandle';
+function DuplicateHandle(hSourceProcessHandle: HANDLE; hSourceHandle: HANDLE; hTargetProcessHandle: HANDLE; out lpTargetHandle: HANDLE; dwDesiredAccess: Cardinal; bInheritHandle: BOOL; dwOptions: DUPLICATE_HANDLE_OPTIONS): BOOL; overload; stdcall; external 'kernel32.dll' name 'DuplicateHandle';
+function CompareObjectHandles(hFirstObjectHandle: HANDLE; hSecondObjectHandle: HANDLE): BOOL; overload; stdcall; external 'api-ms-win-core-handle-l1-1-0.dll' name 'CompareObjectHandles';
+function GetHandleInformation(hObject: HANDLE; out lpdwFlags: Cardinal): BOOL; overload; stdcall; external 'kernel32.dll' name 'GetHandleInformation';
+function SetHandleInformation(hObject: HANDLE; dwMask: Cardinal; dwFlags: HANDLE_FLAGS): BOOL; overload; stdcall; external 'kernel32.dll' name 'SetHandleInformation';
+function FreeLibrary(hLibModule: HMODULE): BOOL; overload; stdcall; external 'kernel32.dll' name 'FreeLibrary';
+function GetLastError: WIN32_ERROR; overload; stdcall; external 'kernel32.dll' name 'GetLastError';
+procedure SetLastError(dwErrCode: WIN32_ERROR); overload; stdcall; external 'kernel32.dll' name 'SetLastError';
+procedure SetLastErrorEx(dwErrCode: WIN32_ERROR; dwType: Cardinal); overload; stdcall; external 'user32.dll' name 'SetLastErrorEx';
+function GlobalFree(hMem: HGLOBAL): HGLOBAL; overload; stdcall; external 'kernel32.dll' name 'GlobalFree';
+function LocalFree(hMem: HLOCAL): HLOCAL; overload; stdcall; external 'kernel32.dll' name 'LocalFree';
+function RtlNtStatusToDosError(aStatus: NTSTATUS): Cardinal; overload; stdcall; external 'ntdll.dll' name 'RtlNtStatusToDosError';
 
 implementation
 

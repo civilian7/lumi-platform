@@ -1,17 +1,17 @@
 unit Winapi.WinSvc;
 
-{ Delphi's Winapi.WinSvc for MoonCompiler (FPC): FPC's WinSvc passed on, plus
-  Delphi's var parameter form of StartServiceCtrlDispatcher. }
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
+{ Delphi's Winapi.WinSvc: the generated Win32.* units passed on (tools\win32gen); Delphi's names and
+  parameter forms come from Win32.Delphi. The service control manager. }
 
 interface
 
 uses
-  Windows, export WinSvc;
-
-function StartServiceCtrlDispatcherW(var lpServiceStartTable: SERVICE_TABLE_ENTRYW): BOOL; overload; stdcall;
-  external 'advapi32.dll' name 'StartServiceCtrlDispatcherW';
-function StartServiceCtrlDispatcher(var lpServiceStartTable: SERVICE_TABLE_ENTRYW): BOOL; overload; stdcall;
-  external 'advapi32.dll' name 'StartServiceCtrlDispatcherW';
+  Winapi.Windows,
+  export Win32.System.Services,
+  export Win32.Delphi;
 
 implementation
 

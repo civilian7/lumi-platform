@@ -55,6 +55,32 @@ FPC Windows 계열이 선언한 이름 23,719 중 Win32.*·다른 RTL·우리 �
 6. manifest·paths.txt·rtlwin.dpk 에서 FPC Windows 유닛을 뺀다. 남은 참조가 있으면 빌드가 실패하므로 그것이 검증.
 7. 셀프 테스트·파일럿·run_tests, rtlwin 크기 비교.
 
+## 결과(2026-12-05)
+
+단계 1~6 완료. FPC 의 `windows`·`messages`·winunits-base(activex·commctrl·commdlg·dwmapi·multimon·ole2·
+shellapi·shlobj·tlhelp32·uxtheme·winspool)와 `rtl\win\wininc` 는 플랫폼에서 빠졌다(소스 삭제, manifest·units.txt·
+paths.txt·rtlwin.dpk 정리). lib 어디에도 그 ppu 가 없고, 남은 참조는 빌드 실패로 드러난다.
+
+- **Winapi.* 는 RTL 층**: FPC 유닛(comobj·registry·process·pipes·fpwinmonitor·system.ioutils·
+  system.diagnostics·dateutils)이 FPC `windows` 대신 `Winapi.Windows`·`Winapi.ActiveX` 를 쓰므로, `lumi lib` 가
+  `source\rtl\winapi` 전부를 FPC RTL 과 한 번에(fpcrtl_all, `lib\win64\fpc`) 빌드한다. 그 뒤 단계·build-studio 의
+  검색 경로에서는 winapi 소스를 뺐다(다른 옵션으로 다시 컴파일되면 ppu 가 어긋남). 유닛마다 `{$mode unleashed}`.
+- **유닛 범위 Winapi**: `platform.cfg`·`net.cfg`·static.cfg 에 `-FNWinapi`(델파이 기본 범위와 같음) — `uses Windows`
+  가 `Winapi.Windows`. FPC 시절의 `-UaWinapi.X=X` 별칭은 지웠다(SC 코드가 이 별칭으로 FPC windows 를 쓰고 있었다).
+- **System 형 가림**: 메타데이터의 `VARIANT`·`PVARIANT` 가 대소문자 무시로 `System.Variant` 를 가리고 있었다
+  (`uses Winapi.Windows` 만으로 `var V: Variant` 가 레코드). 생성기 RtlNames 로 `VARIANT_` 로 바꾸고 델파이 이름
+  `TVariantArg` 를 Winapi.ActiveX 에 둔다. `PUnicodeString` 도 같은 처리.
+- **COM 메서드의 nil 인자**: metadata 가 [Optional] 을 빠뜨린 출력 인자(ITypeInfo.Invoke 의 pVarResult 등)는
+  생성기 `ComPointerParams` 표로 포인터(델파이와 같음).
+- **크기 검사**: 2266개 비교(전 1757). MINIDUMP 콜백(CONTEXT 가 `#pragma pack(4)` 안) 은 `align.padBefore`,
+  POINTER_32 필드는 `fieldTypes` 로 맞춤. 가변 길이 배열·SDK 보다 새 메타데이터(XSTATE_CONFIGURATION)는 알려진 차이.
+- rtlwin100.fpl 5,329,427 → 4,752,403 바이트.
+- 흰 화면 문제(파일럿 colors=1, ImageApp 픽셀 #FFFFFF)는 이번 변경 전 커밋(231ae1b)에서도 똑같이 나서 이 작업과
+  무관하다 — 따로 조사.
+
+남은 것: `System.Win.Registry`·`System.Win.ComObj` 의 델파이 이름(지금은 별칭으로 FPC registry·comobj),
+winunits-base 의 comobj·comconst 를 플랫폼 자체 구현으로 바꿀지.
+
 ## 위험
 
 - 334 파일이 한 번에 바뀌는 층이라, 단계 1의 측정 없이 손대면 오류가 수천 개 나올 수 있다 — 측정부터.

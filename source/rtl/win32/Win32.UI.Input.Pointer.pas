@@ -9,19 +9,132 @@ unit Win32.UI.Input.Pointer;
 interface
 
 uses
-  sharedtypes, Win32.Types;
+  sharedtypes, Win32.Core.Shell, Win32.Foundation, Win32.Graphics.Gdi, Win32.Types;
 
 {$PACKRECORDS C}
 
 type
-  HSYNTHETICPOINTERDEVICE = NativeUInt;
-  POINTER_FEEDBACK_MODE = Integer;
+  HSYNTHETICPOINTERDEVICE = Win32.Core.Shell.HSYNTHETICPOINTERDEVICE;
+  POINTER_BUTTON_CHANGE_TYPE = Win32.Core.Shell.POINTER_BUTTON_CHANGE_TYPE;
+  POINTER_DEVICE_CURSOR_TYPE = Win32.Core.Shell.POINTER_DEVICE_CURSOR_TYPE;
+  POINTER_DEVICE_TYPE = Win32.Core.Shell.POINTER_DEVICE_TYPE;
+  POINTER_FEEDBACK_MODE = Win32.Core.Shell.POINTER_FEEDBACK_MODE;
+  POINTER_FLAGS = Win32.Core.Shell.POINTER_FLAGS;
+  TOUCHPAD_ACTION = Win32.Core.Shell.TOUCHPAD_ACTION;
+  TOUCH_FEEDBACK_MODE = Win32.Core.Shell.TOUCH_FEEDBACK_MODE;
+  PPOINTER_INFO = Win32.Core.Shell.PPOINTER_INFO;
+  PINPUT_TRANSFORM = Win32.Core.Shell.PINPUT_TRANSFORM;
+  PPOINTER_PEN_INFO = Win32.Core.Shell.PPOINTER_PEN_INFO;
+  PPOINTER_TYPE_INFO = Win32.Core.Shell.PPOINTER_TYPE_INFO;
+  PPOINTER_TOUCH_INFO = Win32.Core.Shell.PPOINTER_TOUCH_INFO;
+  PPOINTER_DEVICE_INFO = Win32.Core.Shell.PPOINTER_DEVICE_INFO;
+  PPOINTER_DEVICE_PROPERTY = Win32.Core.Shell.PPOINTER_DEVICE_PROPERTY;
+  PPOINTER_DEVICE_CURSOR_INFO = Win32.Core.Shell.PPOINTER_DEVICE_CURSOR_INFO;
+  INPUT_INJECTION_VALUE = Win32.Core.Shell.INPUT_INJECTION_VALUE;
+  INPUT_TRANSFORM_Anonymous_e__Union_Anonymous_e__Struct = Win32.Core.Shell.INPUT_TRANSFORM_Anonymous_e__Union_Anonymous_e__Struct;
+  INPUT_TRANSFORM_Anonymous_e__Union = Win32.Core.Shell.INPUT_TRANSFORM_Anonymous_e__Union;
+  INPUT_TRANSFORM = Win32.Core.Shell.INPUT_TRANSFORM;
+  POINTER_DEVICE_CURSOR_INFO = Win32.Core.Shell.POINTER_DEVICE_CURSOR_INFO;
+  POINTER_DEVICE_INFO = Win32.Core.Shell.POINTER_DEVICE_INFO;
+  POINTER_DEVICE_PROPERTY = Win32.Core.Shell.POINTER_DEVICE_PROPERTY;
+  POINTER_INFO = Win32.Core.Shell.POINTER_INFO;
+  POINTER_PEN_INFO = Win32.Core.Shell.POINTER_PEN_INFO;
+  POINTER_TOUCH_INFO = Win32.Core.Shell.POINTER_TOUCH_INFO;
+  POINTER_TYPE_INFO_Anonymous_e__Union = Win32.Core.Shell.POINTER_TYPE_INFO_Anonymous_e__Union;
+  POINTER_TYPE_INFO = Win32.Core.Shell.POINTER_TYPE_INFO;
 
 const
+  POINTER_CHANGE_NONE = POINTER_BUTTON_CHANGE_TYPE(0);
+  POINTER_CHANGE_FIRSTBUTTON_DOWN = POINTER_BUTTON_CHANGE_TYPE(1);
+  POINTER_CHANGE_FIRSTBUTTON_UP = POINTER_BUTTON_CHANGE_TYPE(2);
+  POINTER_CHANGE_SECONDBUTTON_DOWN = POINTER_BUTTON_CHANGE_TYPE(3);
+  POINTER_CHANGE_SECONDBUTTON_UP = POINTER_BUTTON_CHANGE_TYPE(4);
+  POINTER_CHANGE_THIRDBUTTON_DOWN = POINTER_BUTTON_CHANGE_TYPE(5);
+  POINTER_CHANGE_THIRDBUTTON_UP = POINTER_BUTTON_CHANGE_TYPE(6);
+  POINTER_CHANGE_FOURTHBUTTON_DOWN = POINTER_BUTTON_CHANGE_TYPE(7);
+  POINTER_CHANGE_FOURTHBUTTON_UP = POINTER_BUTTON_CHANGE_TYPE(8);
+  POINTER_CHANGE_FIFTHBUTTON_DOWN = POINTER_BUTTON_CHANGE_TYPE(9);
+  POINTER_CHANGE_FIFTHBUTTON_UP = POINTER_BUTTON_CHANGE_TYPE(10);
+  POINTER_DEVICE_CURSOR_TYPE_UNKNOWN = POINTER_DEVICE_CURSOR_TYPE(0);
+  POINTER_DEVICE_CURSOR_TYPE_TIP = POINTER_DEVICE_CURSOR_TYPE(1);
+  POINTER_DEVICE_CURSOR_TYPE_ERASER = POINTER_DEVICE_CURSOR_TYPE(2);
+  POINTER_DEVICE_CURSOR_TYPE_MAX = POINTER_DEVICE_CURSOR_TYPE(-1);
+  POINTER_DEVICE_TYPE_INTEGRATED_PEN = POINTER_DEVICE_TYPE(1);
+  POINTER_DEVICE_TYPE_EXTERNAL_PEN = POINTER_DEVICE_TYPE(2);
+  POINTER_DEVICE_TYPE_TOUCH = POINTER_DEVICE_TYPE(3);
+  POINTER_DEVICE_TYPE_TOUCH_PAD = POINTER_DEVICE_TYPE(4);
+  POINTER_DEVICE_TYPE_MAX = POINTER_DEVICE_TYPE(-1);
   POINTER_FEEDBACK_DEFAULT = POINTER_FEEDBACK_MODE(1);
   POINTER_FEEDBACK_INDIRECT = POINTER_FEEDBACK_MODE(2);
   POINTER_FEEDBACK_NONE = POINTER_FEEDBACK_MODE(3);
+  POINTER_FLAG_NONE = POINTER_FLAGS(0);
+  POINTER_FLAG_NEW = POINTER_FLAGS(1);
+  POINTER_FLAG_INRANGE = POINTER_FLAGS(2);
+  POINTER_FLAG_INCONTACT = POINTER_FLAGS(4);
+  POINTER_FLAG_FIRSTBUTTON = POINTER_FLAGS(16);
+  POINTER_FLAG_SECONDBUTTON = POINTER_FLAGS(32);
+  POINTER_FLAG_THIRDBUTTON = POINTER_FLAGS(64);
+  POINTER_FLAG_FOURTHBUTTON = POINTER_FLAGS(128);
+  POINTER_FLAG_FIFTHBUTTON = POINTER_FLAGS(256);
+  POINTER_FLAG_PRIMARY = POINTER_FLAGS(8192);
+  POINTER_FLAG_CONFIDENCE = POINTER_FLAGS(16384);
+  POINTER_FLAG_CANCELED = POINTER_FLAGS(32768);
+  POINTER_FLAG_DOWN = POINTER_FLAGS(65536);
+  POINTER_FLAG_UPDATE = POINTER_FLAGS(131072);
+  POINTER_FLAG_UP = POINTER_FLAGS(262144);
+  POINTER_FLAG_WHEEL = POINTER_FLAGS(524288);
+  POINTER_FLAG_HWHEEL = POINTER_FLAGS(1048576);
+  POINTER_FLAG_CAPTURECHANGED = POINTER_FLAGS(2097152);
+  POINTER_FLAG_HASTRANSFORM = POINTER_FLAGS(4194304);
+  TA_3FINGER_TAP = TOUCHPAD_ACTION(0);
+  TA_3FINGER_PRESS = TOUCHPAD_ACTION(1);
+  TA_3FINGER_RELEASE = TOUCHPAD_ACTION(2);
+  TA_4FINGER_TAP = TOUCHPAD_ACTION(3);
+  TA_4FINGER_PRESS = TOUCHPAD_ACTION(4);
+  TA_4FINGER_RELEASE = TOUCHPAD_ACTION(5);
+  TA_5FINGER_TAP = TOUCHPAD_ACTION(6);
+  TA_5FINGER_PRESS = TOUCHPAD_ACTION(7);
+  TA_5FINGER_RELEASE = TOUCHPAD_ACTION(8);
+  TA_INERTIA_STOP = TOUCHPAD_ACTION(9);
+  TA_INERTIA_END = TOUCHPAD_ACTION(10);
+  TOUCH_FEEDBACK_DEFAULT = TOUCH_FEEDBACK_MODE(1);
+  TOUCH_FEEDBACK_INDIRECT = TOUCH_FEEDBACK_MODE(2);
+  TOUCH_FEEDBACK_NONE = TOUCH_FEEDBACK_MODE(3);
 
+function GetUnpredictedMessagePos: Cardinal; overload; stdcall; external 'user32.dll' name 'GetUnpredictedMessagePos';
+function InitializeTouchInjection(maxCount: Cardinal; dwMode: TOUCH_FEEDBACK_MODE): BOOL; overload; stdcall; external 'user32.dll' name 'InitializeTouchInjection';
+function InjectTouchInput(count: Cardinal; contacts: PPOINTER_TOUCH_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'InjectTouchInput';
+function GetPointerType(pointerId: Cardinal; out pointerType: POINTER_INPUT_TYPE): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerType';
+function GetPointerCursorId(pointerId: Cardinal; out cursorId: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerCursorId';
+function GetPointerInfo(pointerId: Cardinal; out pointerInfo: POINTER_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerInfo';
+function GetPointerInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; pointerInfo: PPOINTER_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerInfoHistory';
+function GetPointerFrameInfo(pointerId: Cardinal; pointerCount: PCardinal; pointerInfo: PPOINTER_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameInfo';
+function GetPointerFrameInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; pointerCount: PCardinal; pointerInfo: PPOINTER_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameInfoHistory';
+function GetPointerTouchInfo(pointerId: Cardinal; out touchInfo: POINTER_TOUCH_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerTouchInfo';
+function GetPointerTouchInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; touchInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerTouchInfoHistory';
+function GetPointerFrameTouchInfo(pointerId: Cardinal; pointerCount: PCardinal; touchInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameTouchInfo';
+function GetPointerFrameTouchInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; pointerCount: PCardinal; touchInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameTouchInfoHistory';
+function GetPointerPenInfo(pointerId: Cardinal; out penInfo: POINTER_PEN_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerPenInfo';
+function GetPointerPenInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; penInfo: PPOINTER_PEN_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerPenInfoHistory';
+function GetPointerFramePenInfo(pointerId: Cardinal; pointerCount: PCardinal; penInfo: PPOINTER_PEN_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFramePenInfo';
+function GetPointerFramePenInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; pointerCount: PCardinal; penInfo: PPOINTER_PEN_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFramePenInfoHistory';
+function GetPointerTouchpadInfo(pointerId: Cardinal; out touchpadInfo: POINTER_TOUCH_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerTouchpadInfo';
+function GetPointerTouchpadInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; touchpadInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerTouchpadInfoHistory';
+function GetPointerFrameTouchpadInfo(pointerId: Cardinal; pointerCount: PCardinal; touchpadInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameTouchpadInfo';
+function GetPointerFrameTouchpadInfoHistory(pointerId: Cardinal; entriesCount: PCardinal; pointerCount: PCardinal; touchpadInfo: PPOINTER_TOUCH_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerFrameTouchpadInfoHistory';
+function SkipPointerFrameMessages(pointerId: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'SkipPointerFrameMessages';
+function InjectSyntheticPointerInput(device: HSYNTHETICPOINTERDEVICE; pointerInfo: PPOINTER_TYPE_INFO; count: Cardinal): BOOL; overload; stdcall; external 'user32.dll' name 'InjectSyntheticPointerInput';
+procedure DestroySyntheticPointerDevice(device: HSYNTHETICPOINTERDEVICE); overload; stdcall; external 'user32.dll' name 'DestroySyntheticPointerDevice';
+function InjectTouchpadAction(hDevice: HSYNTHETICPOINTERDEVICE; action: TOUCHPAD_ACTION): BOOL; overload; stdcall; external 'user32.dll' name 'InjectTouchpadAction';
+function EnableMouseInPointer(fEnable: BOOL): BOOL; overload; stdcall; external 'user32.dll' name 'EnableMouseInPointer';
+function IsMouseInPointerEnabled: BOOL; overload; stdcall; external 'user32.dll' name 'IsMouseInPointerEnabled';
+function GetPointerInputTransform(pointerId: Cardinal; historyCount: Cardinal; inputTransform: PINPUT_TRANSFORM): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerInputTransform';
+function GetPointerDevices(deviceCount: PCardinal; pointerDevices: PPOINTER_DEVICE_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerDevices';
+function GetPointerDevice(device: HANDLE; out pointerDevice: POINTER_DEVICE_INFO): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerDevice';
+function GetPointerDeviceProperties(device: HANDLE; propertyCount: PCardinal; pointerProperties: PPOINTER_DEVICE_PROPERTY = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerDeviceProperties';
+function GetPointerDeviceRects(device: HANDLE; out pointerDeviceRect: TRect; out displayRect: TRect): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerDeviceRects';
+function GetPointerDeviceCursors(device: HANDLE; cursorCount: PCardinal; deviceCursors: PPOINTER_DEVICE_CURSOR_INFO = nil): BOOL; overload; stdcall; external 'user32.dll' name 'GetPointerDeviceCursors';
+function GetRawPointerDeviceData(pointerId: Cardinal; historyCount: Cardinal; propertiesCount: Cardinal; pProperties: PPOINTER_DEVICE_PROPERTY; out pValues: Integer): BOOL; overload; stdcall; external 'user32.dll' name 'GetRawPointerDeviceData';
 
 implementation
 

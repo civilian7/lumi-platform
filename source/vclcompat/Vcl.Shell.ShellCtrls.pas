@@ -9,7 +9,7 @@ unit Vcl.Shell.ShellCtrls;
 interface
 
 uses
-  Windows, ActiveX, ShlObj, SysUtils, Classes;
+  Winapi.Windows, Winapi.ActiveX, Winapi.ShlObj, SysUtils, Classes;
 
 type
   TShellFolder = class
@@ -103,7 +103,7 @@ var
 begin
   Attributes := SFGAO_FOLDER;
   Item := FPIDL;
-  Result := Succeeded(GetParentShellFolder.GetAttributesOf(1, Item, Attributes)) and
+  Result := Succeeded(GetParentShellFolder.GetAttributesOf(1, @Item, @Attributes)) and
     (Attributes and SFGAO_FOLDER <> 0);
 end;
 

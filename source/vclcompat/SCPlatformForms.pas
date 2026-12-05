@@ -23,7 +23,7 @@ unit SCPlatformForms;
 interface
 
 uses
-  Winapi.Windows, Messages, SysUtils, Classes, Types, MultiMon,
+  Winapi.Windows, Winapi.Messages, SysUtils, Classes, Types,
   Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.Graphics.Dxgi.Common, UI.Graphics, UI.Controls,
   { after UI.Graphics: TColor is Delphi's }
   System.UITypes, Vcl.Graphics, Vcl.ActnList,
@@ -960,7 +960,7 @@ const
 
 function TScreen.MonitorFromPoint(const APoint: TPoint; ADefault: TMonitorDefaultTo): TMonitor;
 begin
-  var Handle := MultiMon.MonitorFromPoint(APoint, MonitorFlags[ADefault]);
+  var Handle := Winapi.Windows.MonitorFromPoint(APoint, MonitorFlags[ADefault]);
   Result := nil;
   if Handle <> 0 then
     Result := MonitorFor(Handle);
@@ -968,7 +968,7 @@ end;
 
 function TScreen.MonitorFromRect(const ARect: TRect; ADefault: TMonitorDefaultTo): TMonitor;
 begin
-  var Handle := MultiMon.MonitorFromRect(@ARect, MonitorFlags[ADefault]);
+  var Handle := Winapi.Windows.MonitorFromRect(@ARect, MonitorFlags[ADefault]);
   Result := nil;
   if Handle <> 0 then
     Result := MonitorFor(Handle);
@@ -976,7 +976,7 @@ end;
 
 function TScreen.MonitorFromWindow(AWindow: HWND; ADefault: TMonitorDefaultTo): TMonitor;
 begin
-  var Handle := MultiMon.MonitorFromWindow(AWindow, MonitorFlags[ADefault]);
+  var Handle := Winapi.Windows.MonitorFromWindow(AWindow, MonitorFlags[ADefault]);
   Result := nil;
   if Handle <> 0 then
     Result := MonitorFor(Handle);
@@ -992,9 +992,9 @@ begin
   FCursor := AValue;
   var Shape := CursorHandle(AValue);
   if Shape <> 0 then
-    Windows.SetCursor(Shape)
+    Winapi.Windows.SetCursor(Shape)
   else
-    Windows.SetCursor(LoadCursorW(0, PWideChar(IDC_ARROW)));
+    Winapi.Windows.SetCursor(LoadCursorW(0, PWideChar(IDC_ARROW)));
 end;
 
 function EnumFontProc(const ALogFont: TLogFontW; const AMetric: TTextMetricW; AType: DWORD; AData: LPARAM): Integer; stdcall;

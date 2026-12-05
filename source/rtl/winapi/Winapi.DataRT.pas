@@ -1,5 +1,8 @@
 unit Winapi.DataRT;
 
+{ the platform's mode, written here: the RTL (FPC's units, in their own modes) is built with these units too }
+{$mode unleashed}
+
 { The part of Delphi's Winapi.DataRT that SC uses, for MoonCompiler (FPC):
   Windows.Data.Xml.Dom's document, declared up to the methods SC calls. }
 

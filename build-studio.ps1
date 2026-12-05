@@ -22,7 +22,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+$roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
 $roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
@@ -55,7 +55,7 @@ if ($Packages) {
   # or the SC profile's options would recompile them here and the packages would not match.
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
   # (source\vcl, system, net and data hold the platform's packages' units too: their ppus in lib\win64 come first)
-  $pkgRoots = @('vcl', 'system', 'net', 'data', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+  $pkgRoots = @('vcl', 'system', 'net', 'data', 'ToolsAPI', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Join-Path $Root 'tools\common'
   $pkgPaths = foreach ($r in $pkgRoots) {
     $r
@@ -84,7 +84,7 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPui', '-FPdata', '-FPsc', '-FPcontrols') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPui', '-FPdata', '-FPcontrols') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }

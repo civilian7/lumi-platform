@@ -1,6 +1,6 @@
 package scextra;
 
-{ The SC components the IDE adds (see sc.dpk), second part: never linked by an application. }
+{ The SC components the IDE adds (see ui.dpk), second part: never linked by an application. }
 
 {$I package.inc}
 
@@ -8,7 +8,6 @@ requires
   rtlwin,
   rtl,
   ui,
-  sc,
   controls,
   sceditor;
 
@@ -22,7 +21,6 @@ contains
   Vcl.Inspector.Editors,
   Vcl.Inspector.Rtti,
   Vcl.Inspector.Types,
-  Vcl.NavView,
   Vcl.PaintBox.Script,
   Vcl.RangeSlider,
   Vcl.Shell,

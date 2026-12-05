@@ -22,10 +22,16 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
 BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
-PACKAGES = ['sc', 'controls', 'sceditor', 'scextra']
+# ui: the base (2026-12-05: the platform's ui and SC's sc in one, built with one profile - source/vcl/vcl.cfg)
+PACKAGES = ['ui', 'controls', 'sceditor', 'scextra']
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
-BASE_ROOTS = ['SCLabels', 'SCPanel']
+BASE_ROOTS = ['SCLabels', 'SCPanel',
+              # what the platform's ui package held: forms, the windowless controls, styles, the IDE's open API
+              'Vcl.Lang', 'UI.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'UI.Settings', 'Vcl.FormFile', 'UI.Graphics',
+              'UI.Controls', 'Vcl.Timers', 'UI.Clipboard', 'UI.Dialogs', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls',
+              'UI.ExtCtrls', 'UI.Grids', 'Vcl.Designer', 'UI.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
+              'Ide.ToolsApi', 'Vcl.IdeServices', 'Vcl.IdeServices.Api']
 CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
                  'SCPageControl', 'SCTreeView', 'Vcl.Samples.Spin', 'SCStatusBar', 'SCScrollBox', 'Vcl.Mask',
                  'SCDateTimePicker', 'SCImageBox', 'SCGrid',
@@ -37,15 +43,16 @@ CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SC
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}
 HEAD = {
-    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vcl): what the simplest controls
-  (label, panel) need. With controls, what an application links; sceditor and scextra are the IDE's. The units
-  are laid out by what needs them (tools\\splitsc\\layers.py): each package requires only the ones before it and
-  stays under a Windows image's 65535 exports (LUMI/FPC 09226). Every unit is named here: one left out would be
-  linked into each module that uses it. Built like ui/data: the units in one compiler run, then the packages. }""",
+    'ui': """{ The base of the visual library (source\\vcl): forms, the windowless controls, styles, graphics and what
+  the simplest controls (label, panel) need, with the IDE's open API. With data and controls, what an application
+  links; sceditor and scextra are the IDE's. The units are laid out by what needs them (tools\\splitsc\\layers.py):
+  each package requires only the ones before it and stays under a Windows image's 65535 exports (LUMI/FPC 09226).
+  Every unit is named here: one left out would be linked into each module that uses it. Built by lumi lib: the
+  units of ui, data and controls in one compiler run, then the packages. }""",
     'controls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
-  sc: the controls an application's forms are made of (see sc.dpk). }""",
-    'sceditor': """{ The SC components the IDE adds (see sc.dpk), first part: never linked by an application. }""",
-    'scextra': """{ The SC components the IDE adds (see sc.dpk), second part: never linked by an application. }""",
+  ui: the controls an application's forms are made of (see ui.dpk). }""",
+    'sceditor': """{ The SC components the IDE adds (see ui.dpk), first part: never linked by an application. }""",
+    'scextra': """{ The SC components the IDE adds (see ui.dpk), second part: never linked by an application. }""",
 }
 
 
@@ -63,7 +70,7 @@ def uses_of(path):
 
 def exported_names():
     names = set()
-    for package in ('sc', 'controls', 'sceditor', 'scextra'):
+    for package in PACKAGES + ['sc']:
         image = os.path.join(ROOT, 'bin', package + '100.fpl')
         if not os.path.exists(image):
             continue
@@ -117,7 +124,8 @@ def main():
     options = parser.parse_args()
 
     spelling = {}
-    for package in PACKAGES:
+    # (and sc, the base before ui took it in)
+    for package in PACKAGES + ['sc']:
         if os.path.exists(os.path.join(SOURCE, 'vcl', package + '.dpk')):
             for unit in contained(package):
                 spelling[unit.lower()] = unit
@@ -137,7 +145,7 @@ def main():
     units = sorted(spelling)
     if options.source:
         files = {}
-        for top in ('vcl', 'system', 'net', 'data', 'rtl'):
+        for top in ('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI'):
             for base, dirs, names in os.walk(os.path.join(SOURCE, top)):
                 for f in names:
                     if f.lower().endswith('.pas'):
@@ -194,8 +202,8 @@ def main():
     lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
     passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
               if w.split() and w.split()[-1].lower() in spelling]
-    # ... and what the design package (source\design, built with the library on controls) uses
-    for folder, dirs, names in os.walk(os.path.join(SOURCE, 'design')):
+    # ... and what the design package (dclui: source/vcl/UI.Reg, UI.Icons, built with the library on controls) uses
+    for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['UI.Reg.pas', 'UI.Icons.pas'])]:
         for f in names:
             if f.lower().endswith('.pas'):
                 text = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ',
@@ -211,7 +219,7 @@ def main():
         target = editor if running < half else extra
         target += component
         running += sum(size[u] for u in component)
-    layout = {'sc': base, 'controls': controls, 'sceditor': set(editor), 'scextra': set(extra)}
+    layout = {'ui': base, 'controls': controls, 'sceditor': set(editor), 'scextra': set(extra)}
 
     owner = {u: p for p, members in layout.items() for u in members}
     plan = {}
@@ -228,12 +236,15 @@ def main():
     if options.write:
         for package in PACKAGES:
             extra_units, extra_requires = EXTRA.get(package, ([], []))
-            requires = ['rtlwin', 'rtl', 'ui'] + (['dbrtl'] if package == 'sc' else []) + extra_requires + plan[package]
+            requires = ['rtlwin', 'rtl'] + (['dbrtl'] if package == 'ui' else []) + extra_requires + plan[package]
             members = sorted([spelling[u] for u in layout[package]] + extra_units, key=str.lower)
             text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
                 package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))
             with open(os.path.join(SOURCE, 'vcl', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:
                 f.write(text)
+        # sc, the base ui took in
+        if os.path.exists(os.path.join(SOURCE, 'vcl', 'sc.dpk')):
+            os.remove(os.path.join(SOURCE, 'vcl', 'sc.dpk'))
         print('written')
 
 

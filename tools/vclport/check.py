@@ -50,6 +50,20 @@ target = {}
 for t, ms in result.items():
     for m in ms:
         target[m.lower()] = t
+# the compiler's aliases (source/vcl/vcl.cfg: -UaVcl.Controls=SCPlatformControls ...)
+ALIASES = {}
+for line in (SOURCE / 'vcl' / 'vcl.cfg').read_text(encoding='utf-8').splitlines():
+    if line.startswith('-Ua') and '=' in line:
+        alias, real = line[3:].split('=')
+        ALIASES[alias.strip().lower()] = real.strip().lower()
+_uses_of = uses_of
+
+
+def uses_of(path):
+    intf, impl = _uses_of(path)
+    return [ALIASES.get(u.lower(), u) for u in intf], [ALIASES.get(u.lower(), u) for u in impl]
+
+
 graph = defaultdict(set)      # interface edges between targets
 for name, path in units.items():
     intf, _ = uses_of(path)

@@ -54,7 +54,7 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { sc, controls: the SC components an application's forms are made of (the IDE adds sceditor and scextra) }
-  PlatformPackages: array[0..7] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'sc', 'controls', 'testing');
+  PlatformPackages: array[0..6] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'controls', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclui');
@@ -1214,10 +1214,11 @@ begin
   end;
 end;
 
-{ The SC components an application links (source\vcl\sc.dpk, controls.dpk; tools\splitsc\layers.py lays them
-  out), built with SC's profile (source\vcl\vcl.cfg: the Vcl.* aliases, its modes) as build-studio
-  builds the IDE's: the contained units in one compiler run, then each package (separate runs rebuild a shared
-  unit after another was compiled against it - docs\compiler-backlog.md). }
+{ The visual library an application links: ui (the base, with the IDE's ToolsAPI), data (Data.Window) and controls
+  (source\vcl\ui.dpk, controls.dpk, source\data\data.dpk; tools\splitsc\layers.py lays them out), built with the
+  library's profile (source\vcl\vcl.cfg) as build-studio builds the IDE's: the contained units in one compiler run,
+  then each package (separate runs rebuild a shared unit after another was compiled against it -
+  docs\compiler-backlog.md). }
 function BuildControls: Boolean;
 begin
   var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg'];
@@ -1234,9 +1235,10 @@ begin
   { the platform's units from their ppus here first (lib\win64 is searched before the sources); Lumi, the platform
     in one name, is in source\vcl with the standard controls }
   var Paths: TStringArray := [LibDir, PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\vcl') +
-    [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net'];
-  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\sc.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\controls.dpk');
+    [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net',
+    PlatformDir + 'source\ToolsAPI'];
+  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\ui.dpk') +
+    PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\controls.dpk');
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1258,7 +1260,9 @@ begin
 
   Result := Compile(Driver, Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\sc.dpk', ['-WB140000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\ui.dpk', ['-WB120000000'] + Profile, LibDir, LibDir, Paths, False);
+  if Result then
+    Result := Compile(PlatformDir + 'source\data\data.dpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\controls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
@@ -1278,7 +1282,8 @@ begin
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
-  DesignDir := PlatformDir + 'source\design';
+  { the design-time units of the visual library (dclui) are with it in source\vcl }
+  DesignDir := PlatformDir + 'source\vcl';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
   TestingDir := PlatformDir + 'source\testing';
@@ -1290,7 +1295,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, ui, data, sc, controls, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, ui, data, controls, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1321,18 +1326,7 @@ begin
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
     Result := Compile(RtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
-  { the units ui.dpk contains, in its order (the package is the one list) }
-  for U in PackageUnits(UIDir + '\ui.dpk') do
-    if Result then
-      { the ui package holds the IDE's ToolsAPI too (source\ToolsAPI) }
-      Result := Compile(if FileExists(UIDir + '\' + U + '.pas') then UIDir + '\' + U + '.pas' else ToolsApiDir + '\' + U + '.pas',
-        [], LibDir, LibDir, [UIDir, ToolsApiDir, LibDir], False);
-  if Result then
-    Result := Compile(UIDir + '\ui.dpk', ['-WB120000000', '-Xg'], LibDir, LibDir, [UIDir, ToolsApiDir, LibDir], False);
-  if Result then
-    Result := Compile(DataDir + '\Data.Window.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
-  if Result then
-    Result := Compile(DataDir + '\data.dpk', ['-WB130000000', '-Xg'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;
   { unit tests: fpcunit's units (source\testing, in FPC's own modes) and the runner, then their package }
@@ -1344,11 +1338,11 @@ begin
     Result := Compile(TestingDir + '\testing.dpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
   { design time: registration for the IDE's palette }
   if Result then
-    Result := Compile(DesignDir + '\UI.Icons.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);
+    Result := Compile(DesignDir + '\UI.Icons.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
   if Result then
-    Result := Compile(DesignDir + '\UI.Reg.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);
+    Result := Compile(DesignDir + '\UI.Reg.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
   if Result then
-    Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [DesignDir, LibDir], False);
+    Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
   if not Result then
     Exit;
   { the packages go where applications and design hosts load them from;
@@ -1379,7 +1373,7 @@ begin
       if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\ui.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\sc.dpk') + PackageUnits(PlatformDir + 'source\vcl\controls.dpk') + NetUnits do
+      PackageUnits(PlatformDir + 'source\vcl\controls.dpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

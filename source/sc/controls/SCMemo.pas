@@ -325,6 +325,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
+    /// <summary>첫 줄 글자의 기준선(디자이너의 기준선 맞춤) — Paint 와 같은 자리: 뷰포트 위 + 행 여백 절반 + 글꼴 기준선.</summary>
+    function TextBaseline: Single; override;
     /// <summary>여러 줄 입력 칸의 제자리는 <c>Text</c> 다.</summary>
     function SetDisplayText(const AValue: string): Boolean; override;
 
@@ -865,6 +867,27 @@ end;
 procedure TMemo.SetLines(const AValue: TStrings);
 begin
   FLines.Assign(AValue);
+end;
+
+function TMemo.TextBaseline: Single;
+begin
+  { 주의: 재기 전용 캔버스로 잰다 — 설계 중에는 핸들·D2D 가 아직 없을 수 있다(TCustomEdit.TextBaseline 과 같음). }
+  var LD2D := TD2DCanvas.Create;
+  try
+    LD2D.PPI := CurrentPPI;
+    LD2D.SetFont(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style);
+
+    var LLineHeight, LBaseline: Single;
+    LD2D.MeasureTextLine(LLineHeight, LBaseline);
+    if LLineHeight <= 0 then
+    begin
+      Exit(inherited TextBaseline);
+    end;
+
+    Result := ScrollViewportRect.Top + LineSpacingPx div 2 + LBaseline;
+  finally
+    LD2D.Free;
+  end;
 end;
 
 function TMemo.LineHeight: Integer;

@@ -472,7 +472,7 @@ uses
   Vcl.Lang;
 {$ENDREGION}
 
-{ SCUtilitySheet: generated (source/sc/tools/gen-utility-css.py) }
+{ SCUtilitySheet: generated (source/vcl/tools/gen-utility-css.py) }
 {$I SCStyleUtility.inc}
 
 function SCUtilityStyleSheetCss: string;

@@ -1,5 +1,5 @@
-r"""The one table of the UI unification (docs\design\vcl-unification.md): every unit of source\ui, source\vclcompat
-and source\sc -> the unit it becomes. Several units into one name = merged into that unit.
+r"""The one table of the UI unification (docs\design\vcl-unification.md): every unit of source\vcl, source\vcl
+and source\vcl -> the unit it becomes. Several units into one name = merged into that unit.
 
 Rules (2026-12-05, the user's decisions):
 - what shows (controls, forms, graphics) is Vcl.*: a control Delphi has goes into Delphi's unit (Vcl.StdCtrls,
@@ -83,8 +83,8 @@ GROUPS = {
 }
 
 # folders whose units do not show: their namespace
-NON_VISUAL = {'core': 'System', 'net': 'Net', 'export': 'Data.Export', 'excel': 'Data.Excel', 'script': 'System.Script',
-              'holiday': 'System', 'graphics': 'Vcl'}
+# (2026-12-05: the non-visual SC folders are source/system, net and data now)
+NON_VISUAL = {'system': 'System', 'net': 'Net', 'data': 'Data'}
 # names the rule would give that the RTL already has (or that read better otherwise)
 RENAMES = {
     'SCIOUtils': 'System.IOUtilsExt', 'SCHash': 'System.HashExt', 'SCRegEx': 'System.RegExExt',
@@ -98,7 +98,7 @@ RENAMES = {
 
 def all_units():
     units = {}
-    for folder in ['ui', 'vclcompat', 'sc']:
+    for folder in ['vcl', 'system', 'net', 'data']:
         for p in (SOURCE / folder).rglob('*.pas'):
             units[p.stem] = p
     return units
@@ -119,14 +119,14 @@ def target_of(name, path):
     if name.startswith('TextEditor'):
         return 'Vcl.' + stem
     stem = re.sub(r'^ResStrings\.', 'Consts.', stem)
-    if rel[0] == 'sc' and rel[1] in NON_VISUAL:
-        space = NON_VISUAL[rel[1]]
+    if rel[0] in NON_VISUAL:
+        space = NON_VISUAL[rel[0]]
         # no part twice: SCExport.Csv -> Data.Export.Csv, SCExcelMerge -> Data.Excel.Merge, Net.Consts.Client
         last = space.split('.')[-1]
         stem = re.sub(r'(^|\.)' + last + r'\.?(?=[A-Z])', r'\1', stem) if stem != last else stem
         stem = re.sub(r'^Consts\.' + last + '$', 'Consts', stem)
         return space + '.' + stem
-    if rel[0] == 'ui':
+    if name.startswith('UI.'):
         return 'Vcl.' + name[3:]
     return 'Vcl.' + stem
 
@@ -146,7 +146,7 @@ if __name__ == '__main__':
     if missing:
         print('NOT FOUND:', ' '.join(missing))
     # a target that is already a unit elsewhere (RTL, net, design ...)
-    others = {p.stem.lower() for top in ['rtl', 'net', 'design', 'data', 'idectrls', 'insight', 'ide', 'testing', 'ToolsAPI']
+    others = {p.stem.lower() for top in ['rtl', 'design', 'idectrls', 'insight', 'ide', 'testing', 'ToolsAPI']
               for p in (SOURCE / top).rglob('*.pas')}
     clash = sorted(t for t in result if t.lower() in others)
     print('clash with other units:', ' '.join(clash) or '-')

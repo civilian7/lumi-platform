@@ -1,4 +1,4 @@
-"""Write source\\sc\\{sc,sceditor,scextra}.dpk from split.json: every unit named (none implicit)."""
+"""Write source\\vcl\\{sc,sceditor,scextra}.dpk from split.json: every unit named (none implicit)."""
 import json, os, re, sys
 W = sys.argv[1]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'source')
@@ -10,7 +10,7 @@ for dp, dn, fn in os.walk(ROOT):
             names.setdefault(f[:-4].lower(), f[:-4])
 PKG = ['sc', 'sceditor', 'scextra']
 HEAD = {
-    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vclcompat), as a run-time package
+    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vcl), as a run-time package
   for lumiStudio on packages, with sceditor and scextra. SC does not fit one package: a Windows image
   exports at most 65535 symbols (the compiler rejects more, LUMI/FPC 09226), so the units are split in
   their dependency order (tools/splitsc) - each package requires only the ones before it. Every unit is

@@ -38,7 +38,7 @@ readme.write_text('# Notes\n\n' + 'x' * 120 + '\nends with spaces   \nthis is th
 FPC = Path(r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe')
 plugins = {}
 for name in ('TodoPanel', 'WordCheck', 'ClassWizard'):
-    build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'ui'),
+    build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'vcl'),
                             '-Fu' + str(root / 'source' / 'ToolsAPI'), '-FE' + str(work), '-FU' + str(work),
                             str(root / 'samples' / 'plugins' / name / (name + '.pas'))], capture_output=True, timeout=600)
     plugins[name] = work / (name + '.dll')

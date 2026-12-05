@@ -102,7 +102,7 @@ def main():
                 with io.open(path, 'w', encoding=enc, newline='') as f:
                     f.write(result)
     moves = []
-    for folder in ['ui', 'vclcompat', 'sc']:
+    for folder in ['vcl', 'system', 'net', 'data']:
         for p in sorted((plan.SOURCE / folder).rglob('*')):
             if p.is_file():
                 stem = p.name

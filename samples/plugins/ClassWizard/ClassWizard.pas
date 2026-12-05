@@ -6,7 +6,7 @@ library ClassWizard;
   What it shows: IWizardServices (a command as a new item), IEditorServices (the new unit's text), IHelpServices (a
   help topic and a line in Help > About), and the wizard and the topic taken away when the plugin is unloaded.
 
-  Build: fpc @platform.cfg -Fusource\ui -Fusource\ToolsAPI samples\plugins\ClassWizard\ClassWizard.pas }
+  Build: fpc @platform.cfg -Fusource\vcl -Fusource\ToolsAPI samples\plugins\ClassWizard\ClassWizard.pas }
 
 uses
   SysUtils, Ide.ToolsApi;

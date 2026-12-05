@@ -10,7 +10,7 @@ build-studio.ps1 -Packages); the exports each unit adds, from the packages built
 units' object files.
 
   python tools\splitsc\layers.py            the plan
-  python tools\splitsc\layers.py --write    write source\sc\{sc,controls,sceditor,scextra}.dpk
+  python tools\splitsc\layers.py --write    write source\vcl\{sc,controls,sceditor,scextra}.dpk
   --source   the uses from the sources (interface and implementation), not the ppus: when the packages do not
              build yet (units merged); the exports of a unit without an object file count 0 then
 """
@@ -33,11 +33,11 @@ CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SC
                  'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
                  'SCGridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
                  'SCMonthCalendar', 'SCBar', 'Vcl.WinXCtrls', 'SCPrintDialog', 'SCTaskDialog']
-# not SC's but above it: the platform in one name (source\sc\controls\Lumi.pas, `uses Lumi`), which passes the standard
+# not SC's but above it: the platform in one name (source\vcl\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}
 HEAD = {
-    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vclcompat): what the simplest controls
+    'sc': """{ The SC components' base and their VCL compatibility layer (source\\vcl): what the simplest controls
   (label, panel) need. With controls, what an application links; sceditor and scextra are the IDE's. The units
   are laid out by what needs them (tools\\splitsc\\layers.py): each package requires only the ones before it and
   stays under a Windows image's 65535 exports (LUMI/FPC 09226). Every unit is named here: one left out would be
@@ -50,7 +50,7 @@ HEAD = {
 
 
 def contained(name):
-    text = open(os.path.join(SOURCE, 'sc', name + '.dpk'), encoding='utf-8-sig').read()
+    text = open(os.path.join(SOURCE, 'vcl', name + '.dpk'), encoding='utf-8-sig').read()
     body = re.search(r'\bcontains\b([\s\S]*?);', text).group(1)
     return re.findall(r'([A-Za-z][\w.]*)', re.sub(r'\{[^}]*\}', '', body))
 
@@ -118,7 +118,7 @@ def main():
 
     spelling = {}
     for package in PACKAGES:
-        if os.path.exists(os.path.join(SOURCE, 'sc', package + '.dpk')):
+        if os.path.exists(os.path.join(SOURCE, 'vcl', package + '.dpk')):
             for unit in contained(package):
                 spelling[unit.lower()] = unit
     # the packages build's own, then the platform's (an RTL unit SC's package contains: comobj)
@@ -137,13 +137,13 @@ def main():
     units = sorted(spelling)
     if options.source:
         files = {}
-        for top in ('ui', 'vclcompat', 'sc', 'data', 'rtl'):
+        for top in ('vcl', 'system', 'net', 'data', 'rtl'):
             for base, dirs, names in os.walk(os.path.join(SOURCE, top)):
                 for f in names:
                     if f.lower().endswith('.pas'):
                         files[f[:-4].lower()] = os.path.join(base, f)
         aliases = {}
-        for line in open(os.path.join(SOURCE, 'vclcompat', 'vclcompat.cfg'), encoding='utf-8'):
+        for line in open(os.path.join(SOURCE, 'vcl', 'vcl.cfg'), encoding='utf-8'):
             if line.startswith('-Ua') and '=' in line:
                 alias, real = line[3:].strip().split('=')
                 aliases[alias.lower()] = real.lower()
@@ -190,7 +190,7 @@ def main():
 
     base = closure(BASE_ROOTS)
     # what Lumi (controls' unit of the platform in one name) passes on is controls' too: the data controls ...
-    lumi = open(os.path.join(SOURCE, 'sc', 'controls', 'Lumi.pas'), encoding='utf-8-sig').read()
+    lumi = open(os.path.join(SOURCE, 'vcl', 'Lumi.pas'), encoding='utf-8-sig').read()
     lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
     passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
               if w.split() and w.split()[-1].lower() in spelling]
@@ -232,7 +232,7 @@ def main():
             members = sorted([spelling[u] for u in layout[package]] + extra_units, key=str.lower)
             text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
                 package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))
-            with open(os.path.join(SOURCE, 'sc', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:
+            with open(os.path.join(SOURCE, 'vcl', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:
                 f.write(text)
         print('written')
 

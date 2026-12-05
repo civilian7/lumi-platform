@@ -1214,8 +1214,8 @@ begin
   end;
 end;
 
-{ The SC components an application links (source\sc\sc.dpk, controls.dpk; tools\splitsc\layers.py lays them
-  out), built with SC's profile (source\vclcompat\vclcompat.cfg: the Vcl.* aliases, its modes) as build-studio
+{ The SC components an application links (source\vcl\sc.dpk, controls.dpk; tools\splitsc\layers.py lays them
+  out), built with SC's profile (source\vcl\vcl.cfg: the Vcl.* aliases, its modes) as build-studio
   builds the IDE's: the contained units in one compiler run, then each package (separate runs rebuild a shared
   unit after another was compiled against it - docs\compiler-backlog.md). }
 function BuildControls: Boolean;
@@ -1223,7 +1223,7 @@ begin
   var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg'];
   var Lines := TStringList.Create;
   try
-    Lines.LoadFromFile(PlatformDir + 'source\vclcompat\vclcompat.cfg');
+    Lines.LoadFromFile(PlatformDir + 'source\vcl\vcl.cfg');
     for var Line in Lines do
       if (Trim(Line) <> '') and not Trim(Line).StartsWith('#') then
         Profile := Profile + [Trim(Line)];
@@ -1232,11 +1232,11 @@ begin
   end;
 
   { the platform's units from their ppus here first (lib\win64 is searched before the sources); Lumi, the platform
-    in one name, is in source\sc\controls with the standard controls }
-  var Paths: TStringArray := [LibDir, PlatformDir + 'source\vclcompat',
-    PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\sc');
-  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
-    PackageUnits(PlatformDir + 'source\sc\controls.dpk');
+    in one name, is in source\vcl with the standard controls }
+  var Paths: TStringArray := [LibDir, PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\vcl') +
+    [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net'];
+  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\sc.dpk') +
+    PackageUnits(PlatformDir + 'source\vcl\controls.dpk');
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1258,9 +1258,9 @@ begin
 
   Result := Compile(Driver, Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\sc\sc.dpk', ['-WB140000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\sc.dpk', ['-WB140000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\sc\controls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
+    Result := Compile(PlatformDir + 'source\vcl\controls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
   DeleteFile(Driver);
 end;
@@ -1274,7 +1274,7 @@ var
   Win32Units: TStringList;
 begin
   { Delphi's layout: source\rtl (the Windows bindings in rtl\win32), ui, data, design, ToolsAPI }
-  UIDir := PlatformDir + 'source\ui';
+  UIDir := PlatformDir + 'source\vcl';
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
@@ -1368,15 +1368,18 @@ begin
   { the symbol index of what the library offers: UI, Data, the Windows API, Net }
   Index := TStringList.Create;
   try
-    IndexDir(PlatformDir + 'source\ui', '', Index);
     IndexDir(PlatformDir + 'source\ToolsAPI', '', Index);
-    IndexDir(PlatformDir + 'source\data', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
-    IndexDir(PlatformDir + 'source\net', '', Index);
-    { the standard controls: the units of sc and controls (what applications link, Lumi with them) }
-    var ScDirs := SourceTree(PlatformDir + 'source\sc') + [PlatformDir + 'source\vclcompat'];
-    for var ScUnit in PackageUnits(PlatformDir + 'source\sc\sc.dpk') +
-      PackageUnits(PlatformDir + 'source\sc\controls.dpk') do
+    { the units of the packages an application links: ui, data, sc and controls (Lumi with them), the rtl's Net.*
+      (source\vcl, data, net and system hold the IDE's units too: by package, not by folder) }
+    var ScDirs := SourceTree(PlatformDir + 'source\vcl') + [PlatformDir + 'source\data', PlatformDir + 'source\net',
+      PlatformDir + 'source\system'];
+    var NetUnits: TStringArray := nil;
+    for var RtlUnit in PackageUnits(PlatformDir + 'source\rtl\rtl.dpk') do
+      if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') then
+        NetUnits := NetUnits + [RtlUnit];
+    for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\ui.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
+      PackageUnits(PlatformDir + 'source\vcl\sc.dpk') + PackageUnits(PlatformDir + 'source\vcl\controls.dpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

@@ -2,10 +2,10 @@
 error 09226).
 
   1. in a work folder: every SC unit compiled through a driver unit sc_all.pas that uses each unit of
-     source\\sc\\sc*.dpk, and the objdump -p text of a one-package build of them (SC_EXPORTS, or a
+     source\\vcl\\sc*.dpk, and the objdump -p text of a one-package build of them (SC_EXPORTS, or a
      sc100.fpl in the folder): it gives the exported names;
   2. python splitsc.py <work> [limit]   -> <work>\\split.json, the plan on stderr;
-  3. python writedpk.py <work>          -> source\\sc\\sc.dpk, sceditor.dpk, scextra.dpk.
+  3. python writedpk.py <work>          -> source\\vcl\\sc.dpk, sceditor.dpk, scextra.dpk.
 
 The units: everything sc_all reaches in the work folder (a .ppu there). Edges: every "Uses unit" of a ppu
 (interface and implementation, ppudump -Vhim). Cycles stay together (strongly connected components); the

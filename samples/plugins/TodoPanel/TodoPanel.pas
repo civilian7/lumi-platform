@@ -8,7 +8,7 @@ library TodoPanel;
   IMenuServices (a context menu item), IEditorServices (the text, the caret), a notifier (IIdeNotifier), and taking
   it all away again when the plugin is unloaded.
 
-  Build: fpc @platform.cfg -Fusource\ui -Fusource\ToolsAPI samples\plugins\TodoPanel\TodoPanel.pas
+  Build: fpc @platform.cfg -Fusource\vcl -Fusource\ToolsAPI samples\plugins\TodoPanel\TodoPanel.pas
   Load:  plugin.load with the DLL's path, or put the DLL in bin\plugins }
 
 uses

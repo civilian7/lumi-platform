@@ -272,7 +272,7 @@ check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command serv
 import tempfile
 plugin_out = Path(tempfile.mkdtemp(prefix='plugin-', dir=TEST_OUT))
 plugin_flags = ['@' + str(ROOT / 'platform.cfg')]
-build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'source' / 'ui'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
+build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'source' / 'vcl'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
                         f'-FE{plugin_out}', f'-FU{plugin_out}', str(ROOT / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')],
                        capture_output=True, timeout=600, creationflags=FLAGS)
 code, result = lumi('build', ROOT / 'tests' / 'toolsapi' / 'host')

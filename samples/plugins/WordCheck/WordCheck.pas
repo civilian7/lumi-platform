@@ -10,7 +10,7 @@ library WordCheck;
   What it shows: ICodeInsightProvider (diagnostics; no completions or hints), IOptionsServices (a page of its own
   in Tools > Options and the setting it keeps), and the page taken away when the plugin is unloaded.
 
-  Build: fpc @platform.cfg -Fusource\ui -Fusource\ToolsAPI samples\plugins\WordCheck\WordCheck.pas }
+  Build: fpc @platform.cfg -Fusource\vcl -Fusource\ToolsAPI samples\plugins\WordCheck\WordCheck.pas }
 
 uses
   SysUtils, Ide.ToolsApi;

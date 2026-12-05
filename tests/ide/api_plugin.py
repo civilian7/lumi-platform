@@ -23,7 +23,7 @@ work = root / 'out' / 'pluginapi'
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
 FPC = Path(r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe')
-build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'ui'),
+build = subprocess.run([str(FPC), '@' + str(root / 'platform.cfg'), '-Fu' + str(root / 'source' / 'vcl'),
                         '-Fu' + str(root / 'source' / 'ToolsAPI'), '-FE' + str(work), '-FU' + str(work),
                         str(root / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')], capture_output=True, timeout=600)
 plugin = work / 'HelloPlugin.dll'

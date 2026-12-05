@@ -11,7 +11,7 @@ what it shows.
 
 Build one (from the platform folder):
 
-    fpc @platform.cfg -Fusource\ui -Fusource\ToolsAPI -FEout\plugins samples\plugins\TodoPanel\TodoPanel.pas
+    fpc @platform.cfg -Fusource\vcl -Fusource\ToolsAPI -FEout\plugins samples\plugins\TodoPanel\TodoPanel.pas
 
 Load it with the command `plugin.load {"path": "...\TodoPanel.dll"}` (the command server, MCP's `call` tool), or
 put the DLL in bin\plugins. `tests\ide\api_examples.py` builds and loads all three.

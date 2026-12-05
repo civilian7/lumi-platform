@@ -3,7 +3,7 @@ r'''gen-tools-api: the IDE's open API from its one source, api\*.json (a file a 
   Ide.ToolsApi.pas         (source\ToolsAPI) the plugins' interfaces: each service's "interface" block (its name,
                            GUID, the IIdeServices property, its methods in order - a method: [Pascal name,
                            method id] or [name, id, result property]) as COM-rule methods
-  Vcl.IdeServices.Api.pas   (source\ui) those interfaces on the commands: each method a call of its command
+  Vcl.IdeServices.Api.pas   (source\vcl) those interfaces on the commands: each method a call of its command
   IdeApiDefs.pas   the methods' argument schemas (RegisterCommand takes a command's from here when it gives
                    none: UI.Commands.CommandSchemaFor), the method ids, the event names, IdeApiVersion
   api\README.md    the reference: each service's methods (arguments, result) and events
@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent.parent
 API = HERE / 'api'
 API_VERSION = 5
 TOOLS_API = HERE.parent / 'ToolsAPI' / 'Ide.ToolsApi.pas'
-SERVICES_IMPL = HERE.parent / 'ui' / 'Vcl.IdeServices.Api.pas'
+SERVICES_IMPL = HERE.parent / 'vcl' / 'Vcl.IdeServices.Api.pas'
 
 
 def load_services():

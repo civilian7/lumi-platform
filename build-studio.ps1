@@ -3,7 +3,7 @@ param(
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
   [string]$Out,
-  # lumiStudio on run-time packages: the IDE's SC packages (source\sc\sceditor, scextra) and idectrls built
+  # lumiStudio on run-time packages: the IDE's SC packages (source\vcl\sceditor, scextra) and idectrls built
   # first, the program on them and the platform's (lumi lib: rtl, winapi, ui, data, and SC's sc and controls,
   # which applications link too); bin gets the .fpl files
   [switch]$Packages,
@@ -11,10 +11,10 @@ param(
   [switch]$Hints
 )
 # Build lumiStudio (codename seoul) - or another program on the SC components - statically:
-# the compiler profile source\vclcompat\vclcompat.cfg (the Vcl.* aliases), the platform's sources
-# (source\ui, data, rtl, ToolsAPI), the compatibility layer and the SC packages (source\sc).
+# the compiler profile source\vcl\vcl.cfg (the Vcl.* aliases), the platform's sources
+# (source\vcl, data, rtl, ToolsAPI), the compatibility layer and the SC packages (source\vcl).
 # A program built into bin gets its run-time data next to it: data\lang (SC's text merged from
-# source\sc\lang, the IDE's own from source\ide\data\lang) and Highlighters.
+# source\vcl\lang, the IDE's own from source\ide\data\lang) and Highlighters.
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
@@ -22,8 +22,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
-$roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
+$roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
 $roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
@@ -50,13 +49,13 @@ if ([IO.Path]::GetFileNameWithoutExtension($Program) -eq 'lumiStudio') {
   if (-not (Test-Path (Join-Path $Root 'source\ide\lumiStudio.res'))) { throw 'lumiStudio.res was not made' }
 }
 $paths = $dirs | ForEach-Object { "-Fu$_"; "-Fi$_" }
-$profile = Get-Content (Join-Path $Root 'source\vclcompat\vclcompat.cfg') | Where-Object { $_ -and -not $_.StartsWith('#') }
+$profile = Get-Content (Join-Path $Root 'source\vcl\vcl.cfg') | Where-Object { $_ -and -not $_.StartsWith('#') }
 if ($Packages) {
   # The platform's packages come from their ppus in lib\win64 (lumi lib): their sources stay off the path,
   # or the SC profile's options would recompile them here and the packages would not match.
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
-  $pkgRoots = @('vclcompat', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
-  $pkgRoots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
+  # (source\vcl, system, net and data hold the platform's packages' units too: their ppus in lib\win64 come first)
+  $pkgRoots = @('vcl', 'system', 'net', 'data', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Join-Path $Root 'tools\common'
   $pkgPaths = foreach ($r in $pkgRoots) {
     $r
@@ -69,8 +68,8 @@ if ($Packages) {
     # (lumi lib) and their sources beside the IDE's below - found first, they would be compiled again here
     @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
-    @{ Name = 'sceditor'; File = 'source\sc\sceditor.dpk'; Base = '150000000' },
-    @{ Name = 'scextra'; File = 'source\sc\scextra.dpk'; Base = '158000000' },
+    @{ Name = 'sceditor'; File = 'source\vcl\sceditor.dpk'; Base = '150000000' },
+    @{ Name = 'scextra'; File = 'source\vcl\scextra.dpk'; Base = '158000000' },
     @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)
@@ -113,7 +112,7 @@ if (Test-Path $dbg) { & (Join-Path $Root 'bin\lumi.exe') dbg slim $dbg | Out-Nul
 function Install-RuntimeData([string]$Dir) {
   $langOut = Join-Path $Dir 'data\lang'
   New-Item -ItemType Directory -Force $langOut | Out-Null
-  $scLang = Join-Path $Root 'source\sc\lang'
+  $scLang = Join-Path $Root 'source\vcl\lang'
   foreach ($langFile in Get-ChildItem $scLang -Filter '*.lang') {
     $uiFile = Join-Path $scLang "ui\$($langFile.Name)"
     $merged = @(Get-Content $langFile.FullName -Encoding utf8) + $(if (Test-Path $uiFile) { Get-Content $uiFile -Encoding utf8 })
@@ -126,7 +125,7 @@ function Install-RuntimeData([string]$Dir) {
   $highlighters = Join-Path $Dir 'Highlighters'
   # kept up to date (a new syntax definition, Lumi Form.json, has to reach a folder made before it)
   New-Item -ItemType Directory -Force $highlighters | Out-Null
-  Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters\*') $highlighters -Recurse -Force
+  Copy-Item (Join-Path $Root 'source\vcl\TextEditor\Highlighters\*') $highlighters -Recurse -Force
 }
 
 if ($Studio) {

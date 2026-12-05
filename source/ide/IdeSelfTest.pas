@@ -2349,7 +2349,7 @@ begin
       on E: Exception do
         IdeNeeds := E.ClassName + ': ' + E.Message;
     end;
-    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('ui100.fpl') and IdeNeeds.Contains('vclx100.fpl') and
+    Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('vcl100.fpl') and IdeNeeds.Contains('vclx100.fpl') and
       IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
     { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
     var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
@@ -2601,7 +2601,7 @@ begin
     var UiCode := CodePointer(GetPropInfo(Vcl.Base.Controls.TControl, 'Left')^.GetProc);
     var PlaceInUi := ErrorSymbol(UiCode);
     Check('error report: lines in the call stack', PlaceInProgram.StartsWith('IdeShell.pas') and
-      PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
+      PlaceInUi.StartsWith('vcl100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
     { parameter name hints: a call's parameters by name (not a header, not a string) }
     var HintRoutines := TStringList.Create;
     HintRoutines.Values['Bark'] := string.Join(', ', ParameterNamesOf('(const AText: string; var ACount, AMax: Integer): Boolean'));
@@ -2854,7 +2854,7 @@ begin
     { About: the version, the program, the packages it loaded }
     var About := Shell.HelpArea.AboutText;
     Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
-      About.Contains('rtl100.fpl') and About.Contains('ui100.fpl'), About.Replace(sLineBreak, ' | '));
+      About.Contains('rtl100.fpl') and About.Contains('vcl100.fpl'), About.Replace(sLineBreak, ' | '));
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;

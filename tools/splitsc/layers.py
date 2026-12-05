@@ -1,7 +1,7 @@
-r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
+r"""Lay the visual library's units out in run-time packages by what needs them (docs\design\standard-controls.md):
 
-  sc        the base: what the simplest controls (label, panel) need;
-  controls  the standard controls and the grid, with what they need beyond the base - what an application links;
+  vcl       the base: forms, styles, the windowless controls and what the simplest controls (label, panel) need;
+  vclctrls  the standard controls and the grid, with what they need beyond the base - what an application links;
   vclx      the rest but the code editor (docking, the inspector, viewers ...): the IDE's, never an application's;
   vcleditor the code editor (Vcl.TextEditor.*) and what is built on it.
 
@@ -23,8 +23,8 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
 BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
-# ui: the base (2026-12-05: the platform's ui and SC's sc in one, built with one profile - source/vcl/vcl.cfg)
-PACKAGES = ['ui', 'controls', 'vclx', 'vcleditor']
+# vcl: the base (2026-12-05: the platform's ui and SC's sc in one, named vcl since, built with one profile - source/vcl/vcl.cfg)
+PACKAGES = ['vcl', 'vclctrls', 'vclx', 'vcleditor']
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
@@ -41,18 +41,18 @@ CONTROL_ROOTS = ['Vcl.Buttons', 'Vcl.Edit', 'Vcl.Memo', 'Vcl.ListBox', 'Vcl.Comb
                  'Vcl.GridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'Vcl.PaintBox', 'Vcl.TrayIcon', 'Vcl.RangeControls',
                  'Vcl.MonthCalendar', 'Vcl.Bar', 'Vcl.WinXCtrls', 'Vcl.PrintDialog', 'Vcl.TaskDialog']
 # not SC's but above it: the platform in one name (source\vcl\Lumi.pas, `uses Lumi`), which passes the standard
-# controls on - in controls, which then requires data (Lumi passes Data.Window on too)
-EXTRA = {'controls': (['Lumi'], ['data'])}
+# controls on - in vclctrls, which then requires data (Lumi passes Data.Window on too)
+EXTRA = {'vclctrls': (['Lumi'], ['data'])}
 HEAD = {
-    'ui': """{ The base of the visual library (source\\vcl): forms, the windowless controls, styles, graphics and what
-  the simplest controls (label, panel) need, with the IDE's open API. With data and controls, what an application
+    'vcl': """{ The base of the visual library (source\\vcl): forms, the windowless controls, styles, graphics and what
+  the simplest controls (label, panel) need, with the IDE's open API. With data and vclctrls, what an application
   links; vclx and vcleditor are the IDE's. The units are laid out by what needs them (tools\\splitsc\\layers.py):
   each package requires only the ones before it and stays under a Windows image's 65535 exports (LUMI/FPC 09226).
   Every unit is named here: one left out would be linked into each module that uses it. Built by lumi lib: the
-  units of ui, data and controls in one compiler run, then the packages. }""",
-    'controls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
-  ui: the controls an application's forms are made of (see ui.dpk). }""",
-    'vclx': """{ The components the IDE adds (see ui.dpk) but the code editor: docking, the inspector, viewers ... }""",
+  units of vcl, data and vclctrls in one compiler run, then the packages. }""",
+    'vclctrls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
+  vcl: the controls an application's forms are made of (see vcl.dpk). }""",
+    'vclx': """{ The components the IDE adds (see vcl.dpk) but the code editor: docking, the inspector, viewers ... }""",
     'vcleditor': """{ The code editor (Vcl.TextEditor.*) and what is built on it. }""",
 }
 
@@ -203,7 +203,7 @@ def main():
     lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
     passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
               if w.split() and w.split()[-1].lower() in spelling]
-    # ... and what the design package (dclui: source/vcl/Vcl.Reg, Vcl.Icons, built with the library on controls) uses
+    # ... and what the design package (dclvcl: source/vcl/Vcl.Reg, Vcl.Icons, built with the library on controls) uses
     for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['Vcl.Reg.pas', 'Vcl.Icons.pas'])]:
         for f in names:
             if f.lower().endswith('.pas'):
@@ -226,7 +226,7 @@ def main():
         if unit not in editor:
             editor.add(unit)
             todo += users[unit]
-    layout = {'ui': base, 'controls': controls, 'vclx': rest - editor, 'vcleditor': editor}
+    layout = {'vcl': base, 'vclctrls': controls, 'vclx': rest - editor, 'vcleditor': editor}
 
     owner = {u: p for p, members in layout.items() for u in members}
     plan = {}
@@ -243,7 +243,7 @@ def main():
     if options.write:
         for package in PACKAGES:
             extra_units, extra_requires = EXTRA.get(package, ([], []))
-            requires = ['rtlwin', 'rtl'] + (['dbrtl'] if package == 'ui' else []) + extra_requires + plan[package]
+            requires = ['rtlwin', 'rtl'] + (['dbrtl'] if package == 'vcl' else []) + extra_requires + plan[package]
             members = sorted([spelling[u] for u in layout[package]] + extra_units, key=str.lower)
             text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
                 package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))

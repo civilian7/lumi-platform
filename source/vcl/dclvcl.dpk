@@ -1,4 +1,4 @@
-package dclui;
+package dclvcl;
 
 { Design-time package: registers the platform's components with a design
   host (the IDE's palette). Never linked into an application. }
@@ -8,9 +8,9 @@ package dclui;
 requires
   rtl,
   rtlwin,
-  ui,
+  vcl,
   data,
-  controls;
+  vclctrls;
 
 contains
   Vcl.Icons,

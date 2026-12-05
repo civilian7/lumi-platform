@@ -375,7 +375,7 @@ if run.returncode == 2:
 else:
     check(run.returncode == 0, 'win32: structure sizes against MSVC', last)
 
-# 5. design host: load dclui at run time, Register through REGPROCS, design
+# 5. design host: load dclvcl at run time, Register through REGPROCS, design
 #    mode (the designer gets the input), unload and reload
 run = subprocess.run([str(ROOT / 'bin' / 'lumidesign.exe'), 'check', '--json'], capture_output=True,
                      timeout=120, creationflags=FLAGS)

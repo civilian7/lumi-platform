@@ -1,14 +1,14 @@
 package vclx;
 
-{ The components the IDE adds (see ui.dpk) but the code editor: docking, the inspector, viewers ... }
+{ The components the IDE adds (see vcl.dpk) but the code editor: docking, the inspector, viewers ... }
 
 {$I package.inc}
 
 requires
   rtlwin,
   rtl,
-  ui,
-  controls;
+  vcl,
+  vclctrls;
 
 contains
   System.ArrayUtils,

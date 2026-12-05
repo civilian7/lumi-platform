@@ -1,7 +1,7 @@
-package controls;
+package vclctrls;
 
 { The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
-  ui: the controls an application's forms are made of (see ui.dpk). }
+  vcl: the controls an application's forms are made of (see vcl.dpk). }
 
 {$I package.inc}
 
@@ -9,7 +9,7 @@ requires
   rtlwin,
   rtl,
   data,
-  ui;
+  vcl;
 
 contains
   Data.Excel.Import.Xlsx,

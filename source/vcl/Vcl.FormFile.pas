@@ -91,7 +91,7 @@ function RegisteredFormClasses: TArray<TPersistentClass>;
 { the palette page a class was registered on ('' none) }
 function FormClassCategory(AClass: TClass): string;
 { a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
-  a design package registers them (dclui: source\design\icons) }
+  a design package registers them (dclvcl: source\design\icons) }
 procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
 { its SVG ('' none) }
 function FormClassIcon(AClass: TClass): string;

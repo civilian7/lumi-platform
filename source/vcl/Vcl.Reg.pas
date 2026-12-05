@@ -1,7 +1,7 @@
 unit Vcl.Reg;
 
 { Design-time registration of the platform's components, like Delphi's
-  Vcl.Reg. Lives in the design-time package dclui, never in an application:
+  Vcl.Reg. Lives in the design-time package dclvcl, never in an application:
   a design host (the IDE, lumidesign) loads the package and calls Register
   through the package's REGPROCS table. }
 

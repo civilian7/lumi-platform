@@ -7,7 +7,7 @@ package checkpkg;
 requires
   rtl,
   rtlwin,
-  ui;
+  vcl;
 
 contains
   CheckLamp;

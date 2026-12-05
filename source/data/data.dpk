@@ -7,7 +7,7 @@ package data;
 
 requires
   rtl,
-  ui;
+  vcl;
 
 contains
   Data.Window;

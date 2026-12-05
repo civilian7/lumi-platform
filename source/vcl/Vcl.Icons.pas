@@ -4,7 +4,7 @@ unit Vcl.Icons;
   source\vcl\icons (24 units, one colour - currentColor - so a palette draws them in its own),
   compiled in and registered with the component classes (Vcl.FormFile.RegisterFormClassIcon). Delphi
   keeps such pictures as small bitmaps in .dcr files; these are vectors and stay sharp at any size and
-  DPI. Design-time, like the .dcr: in the design package dclui and in the IDE. }
+  DPI. Design-time, like the .dcr: in the design package dclvcl and in the IDE. }
 
 interface
 

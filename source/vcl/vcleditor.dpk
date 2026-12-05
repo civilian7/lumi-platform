@@ -7,8 +7,8 @@ package vcleditor;
 requires
   rtlwin,
   rtl,
-  ui,
-  controls,
+  vcl,
+  vclctrls,
   vclx;
 
 contains

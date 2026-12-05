@@ -53,11 +53,11 @@ type
 const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
-  { ui, controls: the components an application's forms are made of (the IDE adds vclx and vcleditor) }
-  PlatformPackages: array[0..6] of string = ('rtlwin', 'rtl', 'dbrtl', 'ui', 'data', 'controls', 'testing');
+  { vcl, vclctrls: the components an application's forms are made of (the IDE adds vclx and vcleditor) }
+  PlatformPackages: array[0..6] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'data', 'vclctrls', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
-  DesignPackages: array[0..0] of string = ('dclui');
+  DesignPackages: array[0..0] of string = ('dclvcl');
 
 var
   PackageSuffix: string;
@@ -1215,7 +1215,7 @@ begin
 end;
 
 { The visual library an application links: ui (the base, with the IDE's ToolsAPI), data (Data.Window) and controls
-  (source\vcl\ui.dpk, controls.dpk, source\data\data.dpk; tools\splitsc\layers.py lays them out), built with the
+  (source\vcl\vcl.dpk, vclctrls.dpk, source\data\data.dpk; tools\splitsc\layers.py lays them out), built with the
   library's profile (source\vcl\vcl.cfg) as build-studio builds the IDE's: the contained units in one compiler run,
   then each package (separate runs rebuild a shared unit after another was compiled against it -
   docs\compiler-backlog.md). }
@@ -1237,8 +1237,8 @@ begin
   var Paths: TStringArray := [LibDir, PlatformDir + 'tools\common'] + SourceTree(PlatformDir + 'source\vcl') +
     [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net',
     PlatformDir + 'source\ToolsAPI'];
-  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\ui.dpk') +
-    PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\controls.dpk');
+  var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
+    PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk');
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1260,11 +1260,11 @@ begin
 
   Result := Compile(Driver, Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\ui.dpk', ['-WB120000000'] + Profile, LibDir, LibDir, Paths, False);
+    Result := Compile(PlatformDir + 'source\vcl\vcl.dpk', ['-WB120000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
     Result := Compile(PlatformDir + 'source\data\data.dpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
-    Result := Compile(PlatformDir + 'source\vcl\controls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
+    Result := Compile(PlatformDir + 'source\vcl\vclctrls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
   DeleteFile(Driver);
 end;
@@ -1277,12 +1277,12 @@ var
   Index: TStringList;
   Win32Units: TStringList;
 begin
-  { Delphi's layout: source\rtl (the Windows bindings in rtl\win32), ui, data, design, ToolsAPI }
+  { Delphi's layout: sourcetl (the Windows bindings in rtlwin32), vcl, system, net, data, ToolsAPI }
   UIDir := PlatformDir + 'source\vcl';
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
-  { the design-time units of the visual library (dclui) are with it in source\vcl }
+  { the design-time units of the visual library (dclvcl) are with it in source\vcl }
   DesignDir := PlatformDir + 'source\vcl';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
@@ -1295,7 +1295,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, ui, data, controls, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, vcl, data, vclctrls, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1343,7 +1343,7 @@ begin
   if Result then
     Result := Compile(DesignDir + '\Vcl.Reg.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
   if Result then
-    Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
+    Result := Compile(DesignDir + '\dclvcl.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
   if not Result then
     Exit;
   { the packages go where applications and design hosts load them from;
@@ -1365,7 +1365,7 @@ begin
   try
     IndexDir(PlatformDir + 'source\ToolsAPI', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
-    { the units of the packages an application links: ui, data, sc and controls (Lumi with them), the rtl's Net.*
+    { the units of the packages an application links: vcl, data and vclctrls (Lumi with them), the rtl's Net.*
       (source\vcl, data, net and system hold the IDE's units too: by package, not by folder) }
     var ScDirs := SourceTree(PlatformDir + 'source\vcl') + [PlatformDir + 'source\data', PlatformDir + 'source\net',
       PlatformDir + 'source\system'];
@@ -1374,8 +1374,8 @@ begin
       if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') or
         FileExists(PlatformDir + 'source\system\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
-    for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\ui.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\controls.dpk') + NetUnits do
+    for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

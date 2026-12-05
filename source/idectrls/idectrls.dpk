@@ -9,7 +9,7 @@ package idectrls;
 requires
   rtl,
   rtlwin,
-  ui;
+  vcl;
 
 contains
   IdeToolPalette,

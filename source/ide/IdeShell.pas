@@ -10790,7 +10790,7 @@ begin
   ForceDirectories(Result);
   TFile.WriteAllText(TPath.Combine(Result, 'lumi.json'), '{ "main": "' + Name + '.dpk" }' + sLineBreak, TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Result, Name + '.dpk'), 'package ' + Name + ';' + sLineBreak + sLineBreak + '{$I package.inc}' +
-    sLineBreak + sLineBreak + 'requires' + sLineBreak + '  rtl,' + sLineBreak + '  rtlwin,' + sLineBreak + '  ui;' + sLineBreak +
+    sLineBreak + sLineBreak + 'requires' + sLineBreak + '  rtl,' + sLineBreak + '  rtlwin,' + sLineBreak + '  vcl;' + sLineBreak +
     sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
 end;
 

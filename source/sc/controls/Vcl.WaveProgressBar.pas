@@ -20,7 +20,7 @@ uses
   Vcl.Graphics,
   SCCanvas,        { TSCColor — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCUIAutomation;
 {$ENDREGION}
@@ -259,7 +259,7 @@ uses
   System.Math,
   Winapi.Windows,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TWaveProgressBar'}

@@ -19,14 +19,14 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCCanvas,          { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCGlyphs,          { TCheckGlyphState — 머리글 전체선택 상자의 3-상태 }
-  SCPrint,           { IPrintable — 인쇄 계약 }
-  SCImageList,
+  Vcl.Printers,           { IPrintable — 인쇄 계약 }
+  Vcl.ImgList,
   Vcl.ScrollControl,
-  SCSvg,
-  SCTheme,
+  Vcl.Svg,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -188,7 +188,7 @@ type
     /// </summary>
     property Hint: string read FHint write FHint;
     /// <summary>
-    ///   SVG 아이콘 이름 (SCSvg 레지스트리 키). ImageIndex 가 유효하면 그쪽이 우선.
+    ///   SVG 아이콘 이름 (Vcl.Svg 레지스트리 키). ImageIndex 가 유효하면 그쪽이 우선.
     /// </summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>

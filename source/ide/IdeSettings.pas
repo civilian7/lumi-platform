@@ -72,9 +72,9 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices,
-  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, Vcl.Samples.Spin, SCLabels, Vcl.Lang, SCTheme, SCTreeView, SCMemo,
+  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, Vcl.Samples.Spin, SCLabels, Vcl.Lang, Vcl.Themes, SCTreeView, SCMemo,
   SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, Vcl.TextEditor.FindDialog, SCBase, Vcl.Dock.Types,
-  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, SCDirect2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
+  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,
   IdeOptions;
@@ -333,7 +333,7 @@ begin
         Shell.AddRecent(ExcludeTrailingPathDelimiter(ExtractFilePath(ASettings.Projects[Index])));
   SaveOptions;
   ApplyOptions;
-  if Shell.Options.Theme <> (if SCTheme.IsDarkTheme then 'dark' else 'light') then
+  if Shell.Options.Theme <> (if Vcl.Themes.IsDarkTheme then 'dark' else 'light') then
     Shell.ApplyColorScheme;
   Shell.Log(SRes(@SImportDelphiDone, [ASettings.Version]));
 end;

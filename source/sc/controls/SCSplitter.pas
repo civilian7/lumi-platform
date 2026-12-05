@@ -17,11 +17,11 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GhostWindow,
   SCProperty,
   Vcl.ResizeGrip,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

@@ -19,9 +19,9 @@ uses
   Vcl.Forms,
   Vcl.ExtCtrls,
   SCBar,
-  SCDirect2D,
-  SCSvg,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Svg,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

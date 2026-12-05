@@ -24,7 +24,7 @@ uses
   Vcl.Container,
   Vcl.Items,
   SCUIAProvider,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGlyphs,
   SCGroupTitleRenderer;
 {$ENDREGION}
@@ -256,7 +256,7 @@ implementation
 uses
   System.Math,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang,           { SLangDef — 검증 기본 문구 }
   SCLabels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}

@@ -82,7 +82,7 @@ implementation
 uses
   Winapi.DwmApi,
   Winapi.UxTheme,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TDockFloatForm'}

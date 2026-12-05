@@ -19,7 +19,7 @@ uses
   System.UITypes,
   Vcl.Controls,
   SCColor,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GridFilterBuilder,
   Vcl.ScrollControl,
   SCUIAProvider;   { ISCAccessible — 접근성 계약 }
@@ -158,7 +158,7 @@ uses
   System.SysUtils,
   Winapi.Windows,
   Vcl.GridFilterBuilderDlg,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

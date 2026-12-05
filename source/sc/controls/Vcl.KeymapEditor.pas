@@ -34,7 +34,7 @@ uses
   Vcl.Lang,
   SCListView,
   SCPanel,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

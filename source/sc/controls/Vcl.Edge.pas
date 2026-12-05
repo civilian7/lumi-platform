@@ -23,7 +23,7 @@ uses
   Vcl.Controls,
   Vcl.ExtCtrls,     { TTimer — 첫 문서 신호가 안 올 때의 상한 }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCStyle,
   SCBar,            { TPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
   SCUIAProvider,
@@ -1375,7 +1375,7 @@ uses
     <c>System.TMonitor</c> 로 한정해 적는다. }
   Vcl.Forms,         { Application.Terminated — 앱이 끝나는 중인지 }
   SCLog,             { 프로세스가 죽었다는 것은 <b>어디엔가는 남아야</b> 한다 }
-  SCTheme,
+  Vcl.Themes,
   SCTaskDialog,      { 페이지의 alert·confirm 을 SC 대화상자로 }
   SCInputDialog,     { 페이지의 prompt 를 SC 입력 창으로 }
   Vcl.Lang,

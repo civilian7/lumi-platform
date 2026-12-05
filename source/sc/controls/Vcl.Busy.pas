@@ -66,7 +66,7 @@ uses
   System.SysUtils,
   System.Classes,
   Vcl.Forms,
-  SCSpinner;
+  Vcl.WinXCtrls;
 {$ENDREGION}
 
 type
@@ -176,7 +176,7 @@ uses
   SCLabels,
   Vcl.Lang,
   SCRangeControls,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

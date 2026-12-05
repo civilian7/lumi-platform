@@ -19,7 +19,7 @@ uses
   Vcl.StdCtrls,   { TCheckBoxState — .dfm 이 쓰는 cbUnchecked/cbChecked/cbGrayed 를 그대로 받기 위해 }
   SCProperty,     { TSCPadding — ContentPadding 그룹 프로퍼티 }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCButtons,
   SCGroupTitleRenderer,
   Vcl.Items,
@@ -543,7 +543,7 @@ uses
   SCGlyphs,
   Vcl.Lang,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 /// <summary>글꼴이 새로 만든 <c>TFont</c> 와 같은지 — 제목 글꼴의 <c>.dfm</c> 저장 판정.</summary>

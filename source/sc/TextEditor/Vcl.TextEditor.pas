@@ -26,7 +26,7 @@ uses
   Vcl.TextEditor.ActiveLine, Vcl.TextEditor.Border, Vcl.TextEditor.Caret, Vcl.TextEditor.CodeFolding, Vcl.TextEditor.CodeFolding.Hint.Form,
   Vcl.TextEditor.CodeFolding.Ranges, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Colors, Vcl.TextEditor.CompletionProposal,
   Vcl.TextEditor.CompletionProposal.PopupWindow, Vcl.TextEditor.CompletionProposal.Snippets, Vcl.TextEditor.Consts, Vcl.TextEditor.Fonts, Vcl.TextEditor.Glyph,
-  SCPrint,        { IPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
+  Vcl.Printers,        { IPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
   SCCanvas,       { TCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
   Vcl.TextEditor.Highlighter, Vcl.TextEditor.Highlighter.Attributes, Vcl.TextEditor.HighlightLine,
   Vcl.TextEditor.KeyboardHandler, Vcl.TextEditor.KeyCommands, Vcl.TextEditor.LeftMargin, Vcl.TextEditor.Lines, Vcl.TextEditor.MacroRecorder, Vcl.TextEditor.Marks,
@@ -2414,7 +2414,7 @@ uses
   Vcl.ImgList, Vcl.Menus, Vcl.ToolWin, SCBar, Vcl.TextEditor.Encoding, Vcl.TextEditor.Export.HTML, Vcl.TextEditor.Highlighter.Rules, Vcl.TextEditor.Language,
   Vcl.TextEditor.LeftMargin.Border, Vcl.TextEditor.LeftMargin.LineNumbers, Vcl.TextEditor.Search.Map, Vcl.TextEditor.Search.Normal,
   Vcl.TextEditor.Search.RegularExpressions, Vcl.TextEditor.Search.WildCard, Vcl.TextEditor.Undo.Item, SCUtils,
-  SCTheme,         { [SC] 분할 상자 색 — 클래스의 Theme 프로퍼티와 이름이 같아 SCTheme.Theme 로 부른다 }
+  Vcl.Themes,         { [SC] 분할 상자 색 — 클래스의 Theme 프로퍼티와 이름이 같아 Vcl.Themes.Theme 로 부른다 }
   Vcl.PrintPreview   { TPrintPreviewForm — 미리보기·인쇄·PDF 내보내기를 다 갖고 있다 }
 {$IFDEF ALPHASKINS}
   , acGlow, sConst, sMessages, sSkinManager, sStyleSimply, sVCLUtils
@@ -13810,7 +13810,7 @@ end;
 
 procedure TCustomTextEditor.PaintD2DSplitBoxes;
 begin
-  var LThumb := SCTheme.Theme('scrollbar.thumb');
+  var LThumb := Vcl.Themes.Theme('scrollbar.thumb');
   var LBar := Max(MulDiv(1, CurrentPPI, 96), 1);
   var LHalfWidth := Max(MulDiv(3, CurrentPPI, 96), 2);
   var LHeadHeight := Max(MulDiv(3, CurrentPPI, 96), 2);
@@ -13876,11 +13876,11 @@ begin
 
   if FSplitDragDirection = esdTopBottom then
   begin
-    D2D.FillRect(Rect(0, LStart, ClientWidth, LStart + LThick), SCTheme.Theme('accent'), LAlpha);
+    D2D.FillRect(Rect(0, LStart, ClientWidth, LStart + LThick), Vcl.Themes.Theme('accent'), LAlpha);
   end
   else
   begin
-    D2D.FillRect(Rect(LStart, 0, LStart + LThick, ClientHeight), SCTheme.Theme('accent'), LAlpha);
+    D2D.FillRect(Rect(LStart, 0, LStart + LThick, ClientHeight), Vcl.Themes.Theme('accent'), LAlpha);
   end;
 end;
 
@@ -20709,7 +20709,7 @@ begin
               //   <b>다음 줄의 영역</b>에 떨어진다.</b> 편집기는 바뀐 줄만 다시 그리므로(캐럿 이동·
               //   활성줄 강조) 그 줄이 다시 그려질 때 그림자가 지워졌다가, 북마크가 있는 줄이
               //   다시 그려질 때 되살아난다 — 「그림자가 깜빡인다」로 보인다(사용자 신고 2026-09-09).
-              //   그림자는 DrawKbdCap 이 캡 사각형의 Bottom·Bottom+1 에 긋는다(SCDirect2D).
+              //   그림자는 DrawKbdCap 이 캡 사각형의 Bottom·Bottom+1 에 긋는다(Vcl.Direct2D).
               // 주의: 높이는 캔버스에 <b>묻는다</b> — 여기 16 을 박아 두면 캡 규격이 바뀔 때
               //   그림자 자리 계산만 옛 값으로 남아 같은 결함이 조용히 돌아온다.
               { 그림자 몫(캡 <b>바깥</b> 2px)과 캡 최소 높이(96DPI 기준). }
@@ -20721,7 +20721,7 @@ begin
               //   배율로도 변하므로, 고정 크기로 두면 확대할수록 표식이 <b>줄 한가운데 작은
               //   점</b>이 되고 아주 작은 글꼴에서는 위아래 줄을 침범한다.
               // 주의: 그림자 몫 2px 를 뺀 나머지가 캡 몫이다 — 그림자는 캡 사각형의 Bottom·Bottom+1
-              //   에 그어져 캡 <b>바깥</b>을 쓴다(SCDirect2D.DrawKbdCap).
+              //   에 그어져 캡 <b>바깥</b>을 쓴다(Vcl.Direct2D.DrawKbdCap).
               var LCapH := Max(MulDiv(CAP_MIN_H_96, FCurrentPPI, 96), LLineHeight - CAP_SHADOW_H);
               var LCapW := D2D.MeasureKbdCap(LBmNum, LCapH);
 

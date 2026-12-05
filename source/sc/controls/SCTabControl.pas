@@ -13,7 +13,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Items,
   SCTabStyleRenderer,
   SCUIAProvider;
@@ -281,7 +281,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,   { MulDiv — DPI 환산 }
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

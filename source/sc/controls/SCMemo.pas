@@ -24,11 +24,11 @@ uses
   Vcl.StdCtrls,
   SCBase,
   SCIme,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEditMenu,
   Vcl.ScrollControl,
   SCStyle,          { TSCStyleState — ImeHighlightColor 의 인자 }
-  SCTheme,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCUITypes;

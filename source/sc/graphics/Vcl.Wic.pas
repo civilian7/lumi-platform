@@ -9,8 +9,8 @@
 ///   </para>
 ///   <para>
 ///     주의: <b>새로 만든 것이 아니라 <u>모은</u> 것이다.</b> WIC 는 이미
-///     <c>SCDirect2D</c>·<c>SCLiveChat</c>·<c>SCD2DBitmap</c>·<c>Vcl.SlideShow</c>·
-///     <c>SCPrintD2D</c> 다섯 곳에서 쓰고 있었는데, <b>저마다 팩토리를 만들고</b>
+///     <c>Vcl.Direct2D</c>·<c>SCLiveChat</c>·<c>Vcl.Direct2D</c>·<c>Vcl.SlideShow</c>·
+///     <c>Vcl.Printers</c> 다섯 곳에서 쓰고 있었는데, <b>저마다 팩토리를 만들고</b>
 ///     «디코더 → 프레임 → 포맷 변환» 의식을 네댓 벌 복제하고 있었다. 새 코드는
 ///     그 복제를 지우는 자리이기도 하다.
 ///   </para>

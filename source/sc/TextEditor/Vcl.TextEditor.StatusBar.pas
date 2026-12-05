@@ -23,7 +23,7 @@ uses
   Vcl.Graphics,
   Vcl.ExtCtrls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.KeyCommands,
@@ -280,8 +280,8 @@ uses
   System.UITypes,
   Vcl.Forms,
   SCStyle,
-  SCSvg,
-  SCTheme;
+  Vcl.Svg,
+  Vcl.Themes;
 {$ENDREGION}
 
 const

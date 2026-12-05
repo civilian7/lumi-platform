@@ -20,8 +20,8 @@ uses
   System.UITypes,
   Vcl.Controls,
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCDirect2D,
-  SCPrint,         { IPrintable — 인쇄 계약 }
+  Vcl.Direct2D,
+  Vcl.Printers,         { IPrintable — 인쇄 계약 }
   SCBase,
   Vcl.ScrollControl,
   SCUIAProvider,
@@ -262,7 +262,7 @@ uses
   System.SysUtils,
   System.DateUtils,
   System.Math,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

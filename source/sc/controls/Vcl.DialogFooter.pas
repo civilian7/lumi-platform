@@ -30,11 +30,11 @@ uses
   System.SysUtils,
   System.Classes,
   Winapi.Messages,   { CM_CONTROLLISTCHANGE — 자식이 붙고 떨어질 때 다시 배치 }
-  Vcl.Controls,
   SCButtons,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCPanel,
-  SCTheme;
+  Vcl.Themes,
+  Vcl.Controls;   { last: TAnchors is UI.Controls' (System.UITypes has one too) }
 {$ENDREGION}
 
 type

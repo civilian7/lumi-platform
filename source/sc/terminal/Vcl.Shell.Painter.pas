@@ -19,7 +19,7 @@ uses
   System.Classes,
   System.Types,
   Vcl.Graphics,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Shell;
 {$ENDREGION}
 

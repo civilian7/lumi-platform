@@ -22,8 +22,8 @@ uses
   Vcl.Controls,
   SCBase,
   SCCanvas,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

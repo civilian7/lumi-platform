@@ -24,7 +24,7 @@ uses
   Vcl.PivotGrid,
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCPivotTypes,
-  SCSearchBox,
+  Vcl.WinXCtrls,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -286,7 +286,7 @@ uses
   SCLabels,
   SCPanel,
   Vcl.PivotValueDlg,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

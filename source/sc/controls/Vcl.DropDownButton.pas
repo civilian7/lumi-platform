@@ -20,9 +20,9 @@ uses
   SCBase,
   SCButtons,
   SCButtonTypes,
-  SCImageList,
+  Vcl.ImgList,
   SCStyle,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCTreeView,
   SCUIAProvider,
   SCEvents,   { TNotifyProc — 메뉴 줄의 클릭 }
@@ -654,12 +654,12 @@ uses
   Vcl.Lang,
   SCButtonRender,
   SCScrollBarRenderer,
-  SCTheme,
+  Vcl.Themes,
   Vcl.PopupControl,
   SCBar,            { TMenuItems — 하위 메뉴·구분선이 있으면 메뉴로 연다(TDropDownButton.ShowAsMenu) }
   SCBar.Popup,      { ShowBarPopupItems }
   SCUIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
-  SCSvg,
+  Vcl.Svg,
   SCUtils;
 {$ENDREGION}
 

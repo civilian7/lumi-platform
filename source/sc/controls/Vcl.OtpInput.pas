@@ -17,7 +17,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -203,7 +203,7 @@ uses
   System.Math,
   Vcl.Clipbrd,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUIAutomation;   { UIA_ValueValuePropertyId }
 {$ENDREGION}
 

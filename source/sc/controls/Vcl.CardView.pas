@@ -22,8 +22,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCDirect2D,
-  SCPrint,         { IPrintable — 인쇄 계약 }
+  Vcl.Direct2D,
+  Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
   SCUIAProvider,
   SCColor;   { ISCAccessible — 접근성 계약 }
@@ -201,7 +201,7 @@ implementation
 uses
   System.SysUtils,
   System.Math,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

@@ -32,9 +32,9 @@ uses
   SCColor,
   SCBase,
   Vcl.Container,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Dock.Types,
-  SCTheme,
+  Vcl.Themes,
   SCUITypes;
 {$ENDREGION}
 
@@ -359,7 +359,7 @@ uses
   Vcl.Forms,
   Vcl.Graphics,
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   Vcl.Dock.Site;
 {$ENDREGION}
 

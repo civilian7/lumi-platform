@@ -28,7 +28,7 @@ uses
   SCForm,
   Vcl.HtmlText,       { HtmlTextToPlain — 힌트는 마크업이라 그대로 낼 수 없다 }
   SCListBox,
-  SCTheme;          { cdCompact — 밀도 }
+  Vcl.Themes;          { cdCompact — 밀도 }
 {$ENDREGION}
 
 type

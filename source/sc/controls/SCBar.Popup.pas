@@ -18,7 +18,7 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.AnimEngine,   // TPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
-  SCTheme,
+  Vcl.Themes,
   SCColor;        // IDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
 {$ENDREGION}
 
@@ -94,11 +94,11 @@ uses
   SCBar,
   SCBarBase,
   SCBase,        // SCStateTransitionMs — 전환 시간은 라이브러리 전체가 같은 값을 쓴다
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Lang,
   Vcl.PopupControl,   // HasActivePopupControl — 호스팅한 컨트롤이 연 드롭다운을 알아본다
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   SCUIAProvider,
   SCUtils;
 {$ENDREGION}

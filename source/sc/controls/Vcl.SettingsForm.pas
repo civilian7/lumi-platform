@@ -16,7 +16,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCForm,
   Vcl.NavView,
   SCSettingsModel,
@@ -304,8 +304,8 @@ uses
   SCPanel,
   Vcl.Samples.Spin,
   SCStyle,
-  SCSwitch,
-  SCTheme,
+  Vcl.WinXCtrls,
+  Vcl.Themes,
   SCColor,
   SCEvents;
 {$ENDREGION}

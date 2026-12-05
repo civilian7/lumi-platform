@@ -11,6 +11,8 @@ units' object files.
 
   python tools\splitsc\layers.py            the plan
   python tools\splitsc\layers.py --write    write source\sc\{sc,controls,sceditor,scextra}.dpk
+  --source   the uses from the sources (interface and implementation), not the ppus: when the packages do not
+             build yet (units merged); the exports of a unit without an object file count 0 then
 """
 import argparse, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -25,12 +27,12 @@ LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['SCLabels', 'SCPanel']
 CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
-                 'SCPageControl', 'SCTreeView', 'Vcl.Samples.Spin', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
+                 'SCPageControl', 'SCTreeView', 'Vcl.Samples.Spin', 'SCStatusBar', 'SCScrollBox', 'Vcl.Mask',
                  'SCDateTimePicker', 'SCImageBox', 'SCGrid',
                  # the rest of Delphi's palette pages (Additional, Win32, Windows 10, Dialogs)
                  'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
-                 'SCGridPanel', 'Vcl.ValEdit', 'SCSwitch', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
-                 'SCMonthCalendar', 'SCBar', 'SCSearchBox', 'SCPrintDialog', 'SCTaskDialog']
+                 'SCGridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
+                 'SCMonthCalendar', 'SCBar', 'Vcl.WinXCtrls', 'SCPrintDialog', 'SCTaskDialog']
 # not SC's but above it: the platform in one name (source\sc\controls\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}
@@ -111,6 +113,7 @@ def components(nodes, graph):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--write', action='store_true')
+    parser.add_argument('--source', action='store_true')
     options = parser.parse_args()
 
     spelling = {}
@@ -120,21 +123,48 @@ def main():
                 spelling[unit.lower()] = unit
     # the packages build's own, then the platform's (an RTL unit SC's package contains: comobj)
     ppus = {}
-    for folder in [LIB] + [os.path.join(os.path.dirname(LIB), d) for d in os.listdir(os.path.dirname(LIB))]:
+    for folder in [LIB, os.path.dirname(LIB)] + [os.path.join(os.path.dirname(LIB), d) for d in os.listdir(os.path.dirname(LIB))]:
         if os.path.isdir(folder):
             for f in os.listdir(folder):
                 if f.lower().endswith('.ppu'):
                     ppus.setdefault(f[:-4].lower(), os.path.join(folder, f))
     missing = sorted(u for u in spelling if u not in ppus)
-    if missing:
+    if missing and not options.source:
         sys.exit('no ppu in %s for %s (build-studio.ps1 -Packages first)' % (LIB, ', '.join(missing)))
     extras = {u.lower() for names, _ in EXTRA.values() for u in names}
     for unit in extras:
         spelling.pop(unit, None)
     units = sorted(spelling)
-    with ThreadPoolExecutor(16) as pool:
-        graph = {u: [d for d in deps if d in spelling and d != u] for u, deps in zip(units, pool.map(
-            uses_of, [ppus[u] for u in units]))}
+    if options.source:
+        files = {}
+        for top in ('ui', 'vclcompat', 'sc', 'data', 'rtl'):
+            for base, dirs, names in os.walk(os.path.join(SOURCE, top)):
+                for f in names:
+                    if f.lower().endswith('.pas'):
+                        files[f[:-4].lower()] = os.path.join(base, f)
+        aliases = {}
+        for line in open(os.path.join(SOURCE, 'vclcompat', 'vclcompat.cfg'), encoding='utf-8'):
+            if line.startswith('-Ua') and '=' in line:
+                alias, real = line[3:].strip().split('=')
+                aliases[alias.lower()] = real.lower()
+
+        def source_uses(unit):
+            text = open(files[unit], encoding='utf-8-sig', errors='replace').read()
+            out = []
+            code = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*|'[^'\n]*'", ' ', text, flags=re.S)
+            for m in re.finditer(r'(?<![\w.])uses\b([^;]*);', code, re.I):
+                for item in m.group(1).split(','):
+                    w = item.split()
+                    if w:
+                        name = (w[1] if w[0].lower() == 'export' and len(w) > 1 else w[0]).lower()
+                        out.append(aliases.get(name, name))
+            return out
+        graph = {u: [d for d in source_uses(u) if d in spelling and d != u] for u in units}
+        ppus = {u: ppus.get(u, os.path.join(LIB, u + '.ppu')) for u in units}
+    else:
+        with ThreadPoolExecutor(16) as pool:
+            graph = {u: [d for d in deps if d in spelling and d != u] for u, deps in zip(units, pool.map(
+                uses_of, [ppus[u] for u in units]))}
 
     exported = exported_names()
 
@@ -159,7 +189,20 @@ def main():
         return seen
 
     base = closure(BASE_ROOTS)
-    controls = closure(BASE_ROOTS + CONTROL_ROOTS) - base
+    # what Lumi (controls' unit of the platform in one name) passes on is controls' too: the data controls ...
+    lumi = open(os.path.join(SOURCE, 'sc', 'controls', 'Lumi.pas'), encoding='utf-8-sig').read()
+    lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
+    passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
+              if w.split() and w.split()[-1].lower() in spelling]
+    # ... and what the design package (source\design, built with the library on controls) uses
+    for folder, dirs, names in os.walk(os.path.join(SOURCE, 'design')):
+        for f in names:
+            if f.lower().endswith('.pas'):
+                text = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ',
+                              open(os.path.join(folder, f), encoding='utf-8-sig', errors='replace').read(), flags=re.S)
+                passed += [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', text, re.I)
+                           for w in m.group(1).split(',') if w.split() and w.split()[-1].lower() in spelling]
+    controls = closure(BASE_ROOTS + CONTROL_ROOTS + passed) - base
     rest = set(units) - base - controls
     # the rest in two, dependencies first, about half each
     half = sum(size[u] for u in rest) / 2

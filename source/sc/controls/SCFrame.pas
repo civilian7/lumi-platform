@@ -19,7 +19,7 @@ uses
   Vcl.Forms,
   Winapi.Windows,
   SCBase,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 type

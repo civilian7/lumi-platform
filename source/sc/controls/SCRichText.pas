@@ -18,7 +18,7 @@ interface
 uses
   System.Types,
   System.UITypes,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 const

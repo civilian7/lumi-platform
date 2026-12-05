@@ -172,7 +172,7 @@ uses
   SCJson,
   System.JsonHelpers,
   SCLog,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

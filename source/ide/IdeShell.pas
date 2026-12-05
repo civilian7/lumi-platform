@@ -404,7 +404,7 @@ type
     { Project > Format Project Sources: every source in AFolder formatted (an open one in its editor, the others on
       disk - AAsk: asked first); [changed, unchanged, skipped - the code would have changed] }
     function FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
-    { the theme (Options.Theme) as the platform's colour scheme: the SC controls follow it (SCPlatformTheme), the
+    { the theme (Options.Theme) as the platform's colour scheme: the SC controls follow it (Vcl.Themes), the
       platform's (the caption bar) too - set on SC alone, the next style change took it back }
     procedure ApplyColorScheme;
     procedure Notify(const AText: string);
@@ -996,7 +996,7 @@ uses
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
   Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
   SCTabStyleRenderer, SCBase, Vcl.Dock.Types, SCButtons, Vcl.Samples.Spin, SCLabels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
-  SCTheme, SCDirect2D, SCInputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
+  Vcl.Themes, Vcl.Direct2D, SCInputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, SCActionList, Insight.Format,
   Vcl.MarkdownViewer, System.Process,
   SCHttp.Client, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
@@ -6069,8 +6069,8 @@ begin
   var Scheme := if Options.Theme = 'dark' then csDark else csLight;
   if UI.Forms.Application.ColorScheme <> Scheme then
     UI.Forms.Application.ColorScheme := Scheme;
-  if (Options.Theme = 'dark') <> SCTheme.IsDarkTheme then
-    SCTheme.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
+  if (Options.Theme = 'dark') <> Vcl.Themes.IsDarkTheme then
+    Vcl.Themes.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
 end;
 
 procedure TIdeShell.UpdateTitleBar;
@@ -6085,11 +6085,11 @@ begin
   if TitleBar = nil then
     Exit;
   { the menu bar's colours: the bar and the menu one band }
-  var Back := Css(SCTheme.Theme('caption.bg'));
-  var Fore := Css(SCTheme.Theme('text'));
+  var Back := Css(Vcl.Themes.Theme('caption.bg'));
+  var Fore := Css(Vcl.Themes.Theme('text'));
   { its buttons' colours too (the variables they use) }
   TitleBar.Style := 'background-color: ' + Back + '; color: ' + Fore + '; --face: ' + Back + '; --text: ' + Fore +
-    '; --border: ' + Css(SCTheme.Theme('border'));
+    '; --border: ' + Css(Vcl.Themes.Theme('border'));
   TitleSearch.Caption := SRes(@STitleSearch) + '   Ctrl+.';
   TitleSearch.Hint := PlainCaption(SRes(@SInsightTitle)) + ' (Ctrl+.)';
   TitleNotices.Hint := SRes(@SNotices);

@@ -1,7 +1,7 @@
 ﻿program PilotDemo10;
 
 { Port pilot P10: SC's theme follows the platform's style sheets
-  (fpc\SCPlatformTheme). Light / dark, the accent, the application's own
+  (fpc\Vcl.Themes). Light / dark, the accent, the application's own
   --sc-<token> variables; one change gives SC one or two notifications, not
   one per token.
 
@@ -10,7 +10,7 @@
 
 uses
   SysUtils, Classes, UI.Styles, UI.Forms, UI.StdCtrls, SCButtons, UI.Controls, Vcl.Graphics,
-  SCBase, SCBevel, SCTheme, SCStyle, SCPlatformTheme;
+  SCBase, SCBevel, Vcl.Themes, SCStyle;
 
 type
   TCounter = class(TInterfacedObject, IThemeObserver)

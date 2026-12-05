@@ -25,9 +25,9 @@ uses
   System.Types,
   System.Math,
   Winapi.Windows,
-  SCDirect2D,
-  SCSvg,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Svg,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

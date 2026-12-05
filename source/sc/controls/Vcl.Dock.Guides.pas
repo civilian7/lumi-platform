@@ -29,9 +29,9 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Windows,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GhostWindow,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Dock.Types,
   SCColor;
 {$ENDREGION}

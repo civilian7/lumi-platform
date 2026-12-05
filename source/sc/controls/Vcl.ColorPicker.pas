@@ -21,7 +21,7 @@ uses
   Vcl.Controls,
   SCBase,
   SCCanvas,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGlyphs,
   SCUIAProvider,
   SCColor;
@@ -262,7 +262,7 @@ implementation
 uses
   System.Math,
   System.SysUtils,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   SCBase,   // SCFadeInPopup* — 등장 페이드는 라이브러리 전체가 같은 규칙을 쓴다
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

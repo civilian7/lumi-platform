@@ -71,7 +71,7 @@ end;
   스무 줄)은 2026-09-11에, 그것이 남긴 <c>FBitmap</c> 필드와 <c>FreeIndicatorBitmap</c> 은
   2026-09-15에 걷었다 — 뒤엣것은 <b>채우는 곳 없이 비우기만</b> 하고 있었고, 강조 정의를
   다시 읽을 때마다(<c>Highlighter.Import.JSON</c>) 「색이 바뀌었으니 비트맵을 버린다」며
-  <b>없는 비트맵</b>을 버렸다. 표시가 필요해지면 <c>SvgIcons</c>(SCSvg)에서 이름으로 가져다
+  <b>없는 비트맵</b>을 버렸다. 표시가 필요해지면 <c>SvgIcons</c>(Vcl.Svg)에서 이름으로 가져다
   D2D 로 그린다 — 그쪽은 DPI·테마를 따라간다. }
 
 procedure TTextEditorWordWrap.SetOnChange(const AValue: TNotifyEvent);

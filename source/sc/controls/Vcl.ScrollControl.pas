@@ -17,7 +17,7 @@ uses
   Vcl.Controls,
   System.UITypes,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCHintWindow,
   SCProperty,
   SCScrollBarRenderer,
@@ -457,7 +457,7 @@ uses
   System.Math,
   Vcl.Forms,    // Screen — 힌트 최대 폭 계산
   SCStyle,      // SCResolveColor — 시트 우선, 테마 폴백
-  SCTheme;      // Theme() — 스크롤바 스트립 배경색
+  Vcl.Themes;      // Theme() — 스크롤바 스트립 배경색
 {$ENDREGION}
 
 const

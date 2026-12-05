@@ -20,11 +20,11 @@ uses
   SCBar,
   SCBase,
   SCCaptionButton,
-  SCDirect2D,
-  SCImageList,
+  Vcl.Direct2D,
+  Vcl.ImgList,
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
-  SCSearchBox,
-  SCTheme,
+  Vcl.WinXCtrls,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -401,7 +401,7 @@ uses
   System.UITypes,
   Vcl.HtmlText,   { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
   Vcl.Lang,
-  SCSvg,
+  Vcl.Svg,
   SCStyle;
 {$ENDREGION}
 

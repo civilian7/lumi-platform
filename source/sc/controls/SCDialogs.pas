@@ -28,7 +28,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Dialogs,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 type

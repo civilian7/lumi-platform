@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   SCBase,
   SCCanvas,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -151,7 +151,7 @@ uses
   System.Types,
   System.Math,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TShape'}

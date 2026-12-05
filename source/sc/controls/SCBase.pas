@@ -18,10 +18,10 @@ uses
   Vcl.AnimEngine,   // TAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
   SCProperty,
   SCCanvas,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEvents,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -2354,8 +2354,7 @@ uses
   Vcl.AnimTypes,
   Winapi.D2D1,   { TD2D1Matrix3x2F — 공유 프레임의 원점 변환 }
   SCColor,      { TColorHelper.AdjustBrightness — SCDrawKbdShortcut 이 캡 배경을 뽑는다 }
-  System.CrashReport,
-  SCD2DHwnd,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
+  System.CrashReport,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
   System.Global,
   Vcl.HtmlText,   { HtmlTextToPlain — 아래 initialization 이 UIA 태그 제거기로 등록한다 }
   Vcl.Lang,
@@ -6479,7 +6478,7 @@ initialization
     이 유닛(SCBase)이 그 기본 구현을 등록한다. 등록 위치로 SCBase 를 고른 근거:
     SCAnimate·Vcl.Animation·SCBar.Popup·SCLabels·Vcl.NavView·SCRangeControls·Vcl.ScrollText 는
     전부 FBControls.dpk 안에서 SCBase 와 함께 패키지화되며(런타임 패키지는 로드 시 자신이
-    포함한 모든 유닛의 initialization 을 링크 순서대로 실행한다), SCDirect2D 는 오히려
+    포함한 모든 유닛의 initialization 을 링크 순서대로 실행한다), Vcl.Direct2D 는 오히려
     SCBase 가 uses 하는 쪽이라 SCBase 보다 먼저 링크된다. 즉 "SC 컨트롤을 쓰면" FBControls
     가 로드되고, 이 초기화 절이 앱의 첫 애니메이션보다 항상 먼저 돈다. }
   GSCAnimInvalidateProc :=

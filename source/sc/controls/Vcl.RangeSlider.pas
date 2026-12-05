@@ -16,9 +16,9 @@ uses
   SCColor,
   Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.SliderDecor,   { 장식 어휘(제목·현재값·±버튼·눈금) — TSlider 와 공유 }
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCUIAutomation;   { UIA_RangeValueValuePropertyId · UIA_ValueValuePropertyId }
 {$ENDREGION}

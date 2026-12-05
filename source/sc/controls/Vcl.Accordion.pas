@@ -29,11 +29,11 @@ uses
   Vcl.AnimTypes,
   SCAnimate,
   SCBase,
-  SCDirect2D,
-  SCImageList,
+  Vcl.Direct2D,
+  Vcl.ImgList,
   Vcl.Container,
   SCUIAProvider,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 
@@ -417,7 +417,7 @@ implementation
 uses
   Vcl.Lang,
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 — 렌더 시 at-use MulDiv }

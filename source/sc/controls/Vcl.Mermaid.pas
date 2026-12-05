@@ -109,7 +109,7 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.D2D1,
-  SCDirect2D,   { TD2DCanvas.DWriteFactory — 글자 폭을 그리기와 같은 DirectWrite 로 잰다 }
+  Vcl.Direct2D,   { TD2DCanvas.DWriteFactory — 글자 폭을 그리기와 같은 DirectWrite 로 잰다 }
   SCDllLoader,
   SCJson,
   Vcl.Lang;

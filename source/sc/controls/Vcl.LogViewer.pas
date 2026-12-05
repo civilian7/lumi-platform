@@ -24,7 +24,7 @@ uses
   Vcl.Forms,
 
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드 }
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Lang,
   SCLog,
   Vcl.LogHighlighter,
@@ -35,7 +35,7 @@ uses
   SCScrollBarRenderer,
   SCSplitter,
   Vcl.TextViewer,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

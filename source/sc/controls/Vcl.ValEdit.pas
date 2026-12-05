@@ -25,9 +25,9 @@ uses
   SCComboBox,   { 인플레이스 콤보 }
   SCEdit,
   Vcl.Samples.Spin,    { 인플레이스 스핀 }
-  SCDirect2D,
+  Vcl.Direct2D,
   SCScrollBarRenderer,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

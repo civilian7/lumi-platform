@@ -26,14 +26,14 @@ uses
   SCButtonRender,
   SCButtonTypes,
   SCCommand,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEvents,
   SCListBox,
   Vcl.PopupControl,
   System.Settings,
   SCStyle,
-  SCSvg,
-  SCTheme,
+  Vcl.Svg,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -341,7 +341,7 @@ type
 
     /// <summary>드롭다운 하위 아이템을 추가합니다.</summary>
     /// <param name="ACaption">표시 텍스트</param>
-    /// <param name="AIconName">SVG 아이콘 이름 (SCSvg 레지스트리 키)</param>
+    /// <param name="AIconName">SVG 아이콘 이름 (Vcl.Svg 레지스트리 키)</param>
     /// <param name="AColor">아이템 식별 색상 (clNone이면 없음)</param>
     /// <param name="AOnSelect">선택 시 콜백</param>
     /// <returns>만들어진 하위 항목 — <c>Hint</c> 등을 이어서 세울 수 있다.</returns>
@@ -7844,7 +7844,7 @@ begin
   AD2D.DrawRect(ARect, Theme('border'), 0.6);
 end;
 
-{ 주의: 키 캡 치수 상수를 <b>여기 다시 적지 않는다</b> — 원본은 <c>SCDirect2D</c> 안에 있고
+{ 주의: 키 캡 치수 상수를 <b>여기 다시 적지 않는다</b> — 원본은 <c>Vcl.Direct2D</c> 안에 있고
   (<c>CKbdPadH_96</c>·<c>CKbdGap_96</c>·<c>CKbdHeight_96</c>·<c>CKbdFontName</c>),
   그리는 것도 재는 것도 그쪽이다. 여기 사본이 있으면 <b>배율을 안 올린 값</b>과 견주게
   되어 고DPI 에서 캡이 어긋난다. 높이가 필요하면 <c>AD2D.KbdCapHeight</c> 를 묻는다. }

@@ -21,10 +21,10 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.ButtonEdit,
-  SCDirect2D,
-  SCImageList,
+  Vcl.Direct2D,
+  Vcl.ImgList,
   SCListBox,
-  SCSvg,          { TSvgIcon — 항목 아이콘 }
+  Vcl.Svg,          { TSvgIcon — 항목 아이콘 }
   SCUIAProvider;
 {$ENDREGION}
 

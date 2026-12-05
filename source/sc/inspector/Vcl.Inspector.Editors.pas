@@ -18,7 +18,7 @@ uses
   System.TypInfo,
   System.Generics.Collections,
   Vcl.Graphics,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Inspector.Types;
 {$ENDREGION}
 

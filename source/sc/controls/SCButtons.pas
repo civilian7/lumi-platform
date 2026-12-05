@@ -20,11 +20,11 @@ uses
   Vcl.Forms,
   Vcl.AnimTypes,      { SCLerpSingle — 상태 전환에서 오버레이 세기를 섞는다 }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCBar,
   SCStyle,
-  SCSvg,
-  SCImageList,
+  Vcl.Svg,
+  Vcl.ImgList,
   SCButtonTypes,
   SCCommand,
   SCUIAProvider;
@@ -324,7 +324,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>SC 컨트롤은 지금까지 <c>Action</c> 을 published 하지 않았다</b> — VCL 액션도,
-    ///   <c>SCActions</c> 의 전용 액션도, <c>TCommandAction</c> 도 디자이너에서 버튼에
+    ///   <c>Vcl.StdActns</c> 의 전용 액션도, <c>TCommandAction</c> 도 디자이너에서 버튼에
     ///   묶을 방법이 없었다.
     /// </remarks>
     property Action;
@@ -1128,7 +1128,7 @@ uses
   System.Generics.Collections,
   SCButtonRender,
   SCColor,
-  SCTheme,
+  Vcl.Themes,
   SCUIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
   Vcl.Lang,
   SCForm,
@@ -4376,7 +4376,7 @@ end;
 { 주의: 여기서 <c>&</c> 를 <b>미리 떼면</b> 안 된다.
   그러면 캔버스가 액셀러레이터 표시를 <b>볼 수 없어</b> 밑줄이 영영 그려지지 않는다 —
   Alt+C 는 듣는데(CMDialogChar 는 원문 FCaption 을 본다) 밑줄만 없는 상태가 된다.
-  '&' 해석은 <see cref="SCDirect2D.TD2DCanvas"/> 의 몫이다(StripAccelerator +
+  '&' 해석은 <see cref="Vcl.Direct2D.TD2DCanvas"/> 의 몫이다(StripAccelerator +
   키보드 큐). 버튼은 원문을 그대로 넘긴다. }
 
 procedure TButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);

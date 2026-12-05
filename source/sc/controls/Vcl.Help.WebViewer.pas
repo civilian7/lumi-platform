@@ -88,7 +88,7 @@ uses
   Vcl.Help,
   Vcl.Help.Doc,
   Vcl.Manual,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Edge;
 {$ENDREGION}
 

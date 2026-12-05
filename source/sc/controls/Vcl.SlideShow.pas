@@ -28,7 +28,7 @@ uses
   System.JsonHelpers,
   Vcl.AnimTypes,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.SlideFx,
   SCUIAProvider,
   SCColor;
@@ -199,7 +199,7 @@ uses
   System.Win.ComObj,
   SCAnimate,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Wic;
 {$ENDREGION}
 

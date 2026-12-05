@@ -23,7 +23,7 @@ uses
   System.SysUtils,
   System.UITypes,
   Vcl.Controls,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 type

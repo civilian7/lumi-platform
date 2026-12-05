@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Vcl.ExtCtrls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCProperty,
   SCUIAProvider,
   SCColor;

@@ -32,8 +32,7 @@ uses
   System.SysUtils,
   System.Types,
   Winapi.Windows,
-  SCD2DBitmap,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 type

@@ -5,7 +5,7 @@
 ///   주의: <see cref="TShellTreeView"/> 를 고치지 않고 따로 둔 까닭: 그 트리는 여러 앱과
 ///   대화상자가 <b>폴더 고르개</b>로 쓴다. 거기에 파일 표시·거르기·부분 새로 고침을 얹으면
 ///   쓰지도 않는 앱이 새 코드 경로를 지나고, 「폴더만 보이는 트리」라는 뜻이 흐려진다.
-///   <para>주의: 바탕(셸 열거·아이콘 캐시)은 <see cref="SCShellCore"/> 에 이미 갈라져 있어
+///   <para>주의: 바탕(셸 열거·아이콘 캐시)은 <see cref="Vcl.Shell.ShellCtrls"/> 에 이미 갈라져 있어
 ///   그대로 쓴다.</para>
 ///   <para>주의: 바탕화면 루트('')·「내 PC」 같은 특수 통은 다루지 않는다 — 이 트리의 뿌리는
 ///   <b>실재하는 폴더</b>다(앱의 작업 폴더). 그런 자리를 고르는 일은 폴더 고르개의 몫이다.</para>
@@ -21,7 +21,7 @@ uses
   System.Generics.Collections,
   Winapi.D2D1,
   System.Async,
-  SCShellCore,
+  Vcl.Shell.ShellCtrls,
   SCTreeView;
 {$ENDREGION}
 
@@ -41,7 +41,7 @@ type
 
   /// <summary>
   ///   폴더와 파일을 함께 내는 D2D 셸 트리. <see cref="TCustomTreeView"/> 를 확장해
-  ///   <see cref="SCShellCore"/> 로 파일 시스템을 읽고, <see cref="FileMask"/>·
+  ///   <see cref="Vcl.Shell.ShellCtrls"/> 로 파일 시스템을 읽고, <see cref="FileMask"/>·
   ///   <see cref="OnFilterItem"/> 으로 거른다.
   /// </summary>
   /// <remarks>
@@ -222,7 +222,7 @@ implementation
 uses
   System.IOUtils,
   Winapi.Windows,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 {$REGION 'TFileTreeView'}

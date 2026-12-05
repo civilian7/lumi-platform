@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider;
 {$ENDREGION}
 

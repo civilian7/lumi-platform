@@ -11,7 +11,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.UITypes,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCPaintBox,
   SCColor;
 {$ENDREGION}
@@ -105,7 +105,7 @@ uses
   SCLog,
   System.Script.QuickJS.Api,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

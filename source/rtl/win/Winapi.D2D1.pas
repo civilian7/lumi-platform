@@ -69,7 +69,7 @@ type
   TD2D1FeatureLevel = D2D1_FEATURE_LEVEL;
   TD2D1AlphaMode = D2D1_ALPHA_MODE;
 
-  { pointers the Delphi side declares (SCD2DMissing) }
+  { pointers the Delphi side declares (Vcl.Direct2D) }
   PD2D1_BITMAP_OPTIONS = ^D2D1_BITMAP_OPTIONS;
   PD2D1_BUFFER_PRECISION = ^D2D1_BUFFER_PRECISION;
   PD2D1_COLOR_BITMAP_GLYPH_SNAP_OPTION = ^D2D1_COLOR_BITMAP_GLYPH_SNAP_OPTION;

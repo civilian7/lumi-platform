@@ -112,7 +112,7 @@ implementation
 uses
   System.UITypes,
   Vcl.Controls,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

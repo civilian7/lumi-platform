@@ -26,7 +26,7 @@ uses
   Vcl.Controls,   { alClient }
   System.Async,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Edge;
 {$ENDREGION}
 
@@ -594,7 +594,7 @@ uses
   SCJson,
   System.JsonHelpers,
   SCLog,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

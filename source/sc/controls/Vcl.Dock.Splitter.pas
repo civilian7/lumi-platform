@@ -32,8 +32,8 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   Vcl.ResizeGrip,
   Vcl.Dock.Types;
 {$ENDREGION}

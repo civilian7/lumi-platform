@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   SCBase,
   Vcl.Container,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCColor;
 {$ENDREGION}
 

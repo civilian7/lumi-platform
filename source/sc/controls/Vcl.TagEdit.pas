@@ -17,7 +17,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEdit,
   SCUIAProvider,
   SCColor;
@@ -233,7 +233,7 @@ uses
   System.Math,
   SCStyle,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

@@ -16,9 +16,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCButtons,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -333,7 +333,7 @@ uses
   SCButtonRender,
   SCEvents,         { SCEventCheckOwner }
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.PopupControl;
 {$ENDREGION}

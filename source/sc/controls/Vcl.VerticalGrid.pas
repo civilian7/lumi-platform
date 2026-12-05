@@ -30,10 +30,10 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGlyphs,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCGrid,
   SCColor;

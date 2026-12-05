@@ -24,7 +24,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   SCBase,          { TSCCustomControl — 덮개(오버레이)의 베이스 }
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGridPanel;
 {$ENDREGION}
 
@@ -116,7 +116,7 @@ uses
   Winapi.WinSpool,   { PrintWindow }
   SCJson,
   System.JsonHelpers,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 
@@ -384,7 +384,7 @@ begin
   end;
 
   { 덮개를 잠깐 감추고 자식들을 다 그리게 한 뒤 그 모습을 뜬다. 주의: PrintWindow(PW_RENDERFULLCONTENT) 로 뜬다 — 자식이
-    창 렌더타깃(D2D)으로 그리므로 GDI 의 PaintTo·BitBlt 로는 빈 화면이 나온다(SCD2DHwnd 참조). }
+    창 렌더타깃(D2D)으로 그리므로 GDI 의 PaintTo·BitBlt 로는 빈 화면이 나온다(Vcl.Direct2D 참조). }
   FOverlay.Visible := False;
   RedrawWindow(Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN);
 

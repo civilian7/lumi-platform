@@ -17,7 +17,7 @@ uses
   System.UITypes,
   System.Async,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   { 주의: <b>서식 갈래는 여기가 아니라 저기 있다</b>. 이 유닛에는 웹 번들이 통째로
     박혀 있어서(리소스 지시어로 2.1MB), 그 열거형 하나 때문에 이 유닛을 <c>uses</c> 하면
     <b>번들까지 링크</b>된다 — 위지윅 편집기를 한 번도 만들지 않는 프로그램도 그렇다.
@@ -1339,7 +1339,7 @@ uses
   System.JsonHelpers,
   SCLog,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUtils,
   SCColor;         { SCShellExecute — 링크를 바깥 브라우저로 넘긴다 }
 {$ENDREGION}

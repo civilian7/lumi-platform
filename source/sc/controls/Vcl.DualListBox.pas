@@ -16,7 +16,7 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCButtons,
   SCListBox,
   SCUIAProvider,
@@ -213,7 +213,7 @@ uses
   Vcl.Lang,
   SCStyle,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

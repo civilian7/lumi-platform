@@ -356,7 +356,7 @@ type
   ///   <c>Vcl.StdCtrls</c> 에만 있어, <b>값을 주려는 모든 앱</b>이 표준 VCL 컨트롤 유닛을
   ///   함께 uses 해야 한다 — SC 컨트롤로 지은 화면에 <c>TButton</c>·<c>TLabel</c> 이 이름으로
   ///   닿게 된다.
-  ///   주의: <b>이름이 <c>TSCTextLayout</c> 이 아닌 까닭</b>: 그 이름은 <c>SCDirect2D</c> 가
+  ///   주의: <b>이름이 <c>TSCTextLayout</c> 이 아닌 까닭</b>: 그 이름은 <c>Vcl.Direct2D</c> 가
   ///   DirectWrite 레이아웃 <b>객체</b>에 이미 쓰고 있다. 두 유닛을 함께 uses 하는 곳이
   ///   많아 충돌한다. 그래서 <c>TSCTextAlign</c>(가로)과 <b>짝</b>이 되는 이름을 골랐다.
   /// </remarks>
@@ -374,9 +374,9 @@ type
   );
 
   { ---- 그라디언트 정지점 · 글꼴 메트릭 ----
-    주의: D2D 타입이 하나도 없는 순수 값이라 SCDirect2D 가 아니라 여기 둔다 — D2D 유닛에
+    주의: D2D 타입이 하나도 없는 순수 값이라 Vcl.Direct2D 가 아니라 여기 둔다 — D2D 유닛에
     두면 이것을 주고받는 API 를 백엔드 중립 계약으로 올릴 수 없다
-    (올리면 SCCanvas 가 SCDirect2D 를 물어 순환). TStrokeStyle 과 같은 사정이다. }
+    (올리면 SCCanvas 가 Vcl.Direct2D 를 물어 순환). TStrokeStyle 과 같은 사정이다. }
 
   /// <summary>그라디언트 색 정지점.</summary>
   TGradientStop = record
@@ -423,9 +423,9 @@ type
   end;
 
   { ---- 선·화살표 모양 ----
-    주의: <b>SCDirect2D 가 아니라 여기 둔다</b>. D2D 타입이 하나도 섞이지 않은 순수
+    주의: <b>Vcl.Direct2D 가 아니라 여기 둔다</b>. D2D 타입이 하나도 섞이지 않은 순수
     값 타입이라, D2D 유닛에 두면 이것을 인자로 받는 그리기 API 를 백엔드 중립
-    계약으로 올릴 수 없다 — 올리는 순간 SCCanvas 가 SCDirect2D 를 물어 순환이 된다. }
+    계약으로 올릴 수 없다 — 올리는 순간 SCCanvas 가 Vcl.Direct2D 를 물어 순환이 된다. }
   /// <summary>선 끝 모양.</summary>
   TCapStyle = (
     csFlat,

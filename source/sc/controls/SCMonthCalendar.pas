@@ -21,8 +21,8 @@ uses
   SCProperty,     { TProperty — Lunar 그룹 프로퍼티 }
   SCBase,
   SCCalendarOptions,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

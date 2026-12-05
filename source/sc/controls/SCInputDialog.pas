@@ -20,7 +20,7 @@ uses
   Vcl.DialogFooter,
   SCForm,
   SCPanel,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 type

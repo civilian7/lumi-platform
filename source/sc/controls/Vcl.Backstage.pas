@@ -21,8 +21,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCImageList,
+  Vcl.Direct2D,
+  Vcl.ImgList,
   SCUIAProvider,
   SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
@@ -300,8 +300,8 @@ uses
   Winapi.Windows,
   SCCanvas,
   SCCommand,
-  SCSvg,
-  SCTheme;
+  Vcl.Svg,
+  Vcl.Themes;
 {$ENDREGION}
 
 const

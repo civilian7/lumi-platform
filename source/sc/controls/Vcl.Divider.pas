@@ -16,7 +16,7 @@ uses
   SCColor,
   SCProperty,     { TProperty — Line 그룹 프로퍼티 }
   SCBase,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -189,7 +189,7 @@ uses
   System.Math,    { SameValue — Single 비교 }
   Winapi.Windows,
   Vcl.Forms,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCStyle;
 {$ENDREGION}
 

@@ -28,13 +28,13 @@ uses
   SCTabStyleRenderer,
   SCBar,
   SCBar.Popup,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GhostWindow,
-  SCImageList,
+  Vcl.ImgList,
   SCPanel,
   Vcl.ScrollController,
   SCTabDocument,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -1596,7 +1596,7 @@ uses
   Vcl.Lang,
   SCLog,
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   SCUtils;
 {$ENDREGION}
 

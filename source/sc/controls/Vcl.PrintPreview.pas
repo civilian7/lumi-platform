@@ -37,8 +37,8 @@ uses
   SCBase,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
   SCBar,
   SCForm,
-  SCDirect2D,       { TD2DCanvas — 종이 그림자를 직접 그린다 }
-  SCPrint,
+  Vcl.Direct2D,       { TD2DCanvas — 종이 그림자를 직접 그린다 }
+  Vcl.Printers,
   SCPanel,
   SCRangeControls,  { TSlider — 상태바의 배율 막대 }
   SCScrollBox,
@@ -441,7 +441,7 @@ uses
   Vcl.PrintExport,    { 내보내기가 지나는 단 하나의 통로 }
   SCTaskDialog,     { SCShowWarning }
   SCLog,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
-  SCTheme,          { SCBlendColor — 레일 바탕을 본문보다 어둡게 섞는다 }
+  Vcl.Themes,          { SCBlendColor — 레일 바탕을 본문보다 어둡게 섞는다 }
   Vcl.Lang;
 {$ENDREGION}
 

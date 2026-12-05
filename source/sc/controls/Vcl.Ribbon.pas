@@ -7,7 +7,7 @@
 
   기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSvgIcon,
   드롭다운은 TPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
-  (SCDirect2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
+  (Vcl.Direct2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
   알려 주고 TSCCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
 unit Vcl.Ribbon;
 
@@ -25,11 +25,11 @@ uses
   Vcl.Backstage,     { 파일 단추가 여는 화면 }
   SCBar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCForm,          { TRibbonForm 의 조상 }
-  SCImageList,
+  Vcl.ImgList,
   SCUIAProvider,
-  SCTheme,         { TDensity — 리본의 기본 밀도 }
+  Vcl.Themes,         { TDensity — 리본의 기본 밀도 }
   SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
@@ -993,7 +993,7 @@ uses
   SCCanvas,
   Vcl.TitleBarCtrls,    { 병합형 폼이 QAT 를 얹는 캡션 호스트 버튼 }
   SCCommand,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 

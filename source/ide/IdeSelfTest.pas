@@ -23,7 +23,7 @@ uses
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   Net.Json, Vcl.MarkdownViewer, SCTreeView, SCListBox, SCPageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, SCTheme, SCBar, SCActionList, SCDbCtrls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
+  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, SCBar, SCActionList, SCDbCtrls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, Vcl.Mermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -494,12 +494,12 @@ begin
     Shell.Options.Theme := 'dark';
     Shell.Settings.ApplyOptions;
     Pump;
-    var WentDark := SCTheme.IsDarkTheme;
+    var WentDark := Vcl.Themes.IsDarkTheme;
     Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dark.bmp');
     Shell.Options.Theme := 'light';
     Shell.Settings.ApplyOptions;
     Pump;
-    Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
+    Check('theme: dark and back', WentDark and not Vcl.Themes.IsDarkTheme and
       (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
     { the formatter: the token check (a changed word, a removed one: not the same code), the options' file (a
       profile, a project's), a project's .formatter.json over Tools > Options', Format Project Sources in a
@@ -2514,7 +2514,7 @@ begin
     NoticeMenu.Free;
     var ThemeBefore := Shell.Options.Theme;
     Shell.ThemeToggleClick(nil);
-    var ThemeFlipped := (Shell.Options.Theme <> ThemeBefore) and (SCTheme.IsDarkTheme = (Shell.Options.Theme = 'dark')) and
+    var ThemeFlipped := (Shell.Options.Theme <> ThemeBefore) and (Vcl.Themes.IsDarkTheme = (Shell.Options.Theme = 'dark')) and
       (Shell.TitleTheme.Glyph = (if Shell.Options.Theme = 'dark' then #$E706 else #$E708));
     Shell.ThemeToggleClick(nil);
     Check('caption bar: its buttons, notices, theme', BarOrder and BarHits and NoticeCounted and NoticeListed and

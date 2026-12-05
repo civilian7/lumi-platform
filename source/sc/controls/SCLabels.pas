@@ -11,7 +11,7 @@ uses
   Vcl.Controls,
   SCColor,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCBlink,
   SCCanvas,       { TVertAlign — Layout. 주의: Vcl.StdCtrls 의 TTextLayout 을 대신한다 }
   SCUIAProvider,
@@ -625,7 +625,7 @@ uses
   Vcl.Lang,
   SCRichText,        { 조각 렌더 계약 — FBHtml 이 있으면 litehtml, 없으면 경량 span }
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUtils;
 {$ENDREGION}
 

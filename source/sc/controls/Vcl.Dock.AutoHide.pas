@@ -31,9 +31,9 @@ uses
   Vcl.Controls,
   SCBase,
   SCPanel,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Dock.Types,
   SCColor;
 {$ENDREGION}

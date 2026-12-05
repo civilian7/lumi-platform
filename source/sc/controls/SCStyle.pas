@@ -235,7 +235,7 @@ type
     ///   <c>ApplyPreset</c> 은 IDE 안에서 실행되지 않는다. 그래서 디자이너에서 실제 모양을 보려면
     ///   IDE 쪽에도 같은 선택을 알려 줘야 한다. 이 값(또는 환경변수 <c>SC_DESIGN_THEME</c>,
     ///   레지스트리 <c>HKCU\Software\SuperCom\SCStyle\DesignTheme</c>)이 그 통로다.
-    ///   테마가 모양 프리셋을 지목하므로(SCTheme 참조) <b>색과 모양이 함께</b> 반영된다.
+    ///   테마가 모양 프리셋을 지목하므로(Vcl.Themes 참조) <b>색과 모양이 함께</b> 반영된다.
     /// </remarks>
     class var DesignThemeName: string;
     /// <summary>
@@ -468,7 +468,7 @@ uses
   UI.Forms,
   SCLog,
   SCStyleDefaults,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 
@@ -1766,7 +1766,7 @@ begin
       FInstance=nil 을 다시 보고 Create 를 또 부르는 무한 재귀를 막기 위해서다. }
     { 주의: 프리셋은 <b>모양 규칙</b>만 담는다 — 색은 테마 몫이다. 최종 사용자에게 보이는
       'Windows 11 Dark' 같은 한 벌 항목은 <b>테마</b>가 이 프리셋을 지목해 만든다
-      (SCTheme 의 테마 변형 참조). 그래서 선택 목록은 테마 하나뿐이다. }
+      (Vcl.Themes 의 테마 변형 참조). 그래서 선택 목록은 테마 하나뿐이다. }
     RegisterPreset('win11', 'Windows 11', SCWin11PresetCss);
     RegisterPreset('flat', 'Flat', SCFlatPresetCss);
   end;
@@ -2272,7 +2272,7 @@ end;
 
 initialization
   { 주의: 테마가 지목한 모양 프리셋을 적용하는 훅을 꽂는다.
-    `SCStyle` 이 `SCTheme` 을 uses 하므로 반대 방향 호출은 순환이다 — 그래서 테마는 신호만
+    `SCStyle` 이 `Vcl.Themes` 을 uses 하므로 반대 방향 호출은 순환이다 — 그래서 테마는 신호만
     보내고 실제 적용은 여기서 한다(후기 바인딩). 이 유닛이 링크되지 않은 앱에서는 훅이 nil 이라
     테마가 색만 바꾸고 조용히 넘어간다. }
   SCThemeStylePresetApplier :=

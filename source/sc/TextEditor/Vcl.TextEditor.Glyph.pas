@@ -12,7 +12,7 @@
   <c>Bitmap</c>·<c>MaskColor</c>·<c>Width</c>·<c>Height</c> 는 <b>꽂아도 아무 일이 없어</b>
   지웠다 — 남겨 두면 쓰는 사람이 원인을 한참 찾는다.
 
-  주의: 그림이 다시 필요해지면 <c>SvgIcons</c>(SCSvg)에서 이름으로 가져다 D2D 로 그린다. 마스크 색
+  주의: 그림이 다시 필요해지면 <c>SvgIcons</c>(Vcl.Svg)에서 이름으로 가져다 D2D 로 그린다. 마스크 색
   방식은 DPI·테마를 못 따라가고 가장자리가 계단으로 남는다. }
 unit Vcl.TextEditor.Glyph;
 

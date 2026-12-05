@@ -23,13 +23,13 @@ uses
   Vcl.StdCtrls,
   SCBase,
   SCIme,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEditMenu,
   SCEvents,
   SCInputStyle,
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   Vcl.BalloonTip,
-  SCTheme,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget — 바깥에서 표준 편집을 시킬 수 있게 }
   SCUIAProvider,
   SCUITypes;
@@ -806,7 +806,7 @@ uses
   Vcl.Clipbrd,
   SCStyle,
   Vcl.Lang,
-  SCSvg,
+  Vcl.Svg,
   SCLabels,         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
   System.ValidationRules,
   SCUIAutomation;   { UIA_ValueValuePropertyId — 값 변경 통지 }
@@ -3408,7 +3408,7 @@ begin
   //   SetText 는 VCL 관례대로 조용히 값만 바꾸지만, UIA SetValue 는 <b>사용자 입력의 대체
   //   경로</b>다. 통지 없이 값만 넣으면 유효성 검사·연동 필드·자동완성처럼 OnChange 에
   //   매달린 동작이 전부 건너뛰어져, 보조 기술로 채운 폼이 마우스로 채운 폼과 다르게 동작한다.
-  //   (실제로 SCSearchBox 자동완성이 UIA 로 채웠을 때만 뜨지 않아 드러났다.)
+  //   (실제로 Vcl.WinXCtrls 자동완성이 UIA 로 채웠을 때만 뜨지 않아 드러났다.)
   DoChange;
 end;
 

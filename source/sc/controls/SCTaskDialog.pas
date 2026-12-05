@@ -27,7 +27,7 @@ uses
   Vcl.ExtCtrls,   // TTimer — 자동 닫힘 카운트다운
   Vcl.Forms,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCButtons,
   SCCheckControls,
   SCForm,
@@ -492,8 +492,8 @@ uses
   System.Global,
   Vcl.Lang,
   SCStyle,
-  SCSvg,
-  SCTheme,
+  Vcl.Svg,
+  Vcl.Themes,
   SCColor,
   SCEvents;
 {$ENDREGION}

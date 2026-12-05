@@ -30,12 +30,12 @@ uses
   SCBase,
   SCEdit,
   SCDialogs,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCStyle,
   Vcl.Lang,
   Vcl.PopupControl,
-  SCSvg,
-  SCTheme,
+  Vcl.Svg,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

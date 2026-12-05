@@ -13,9 +13,9 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Controls,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCScrollBarRenderer,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 type

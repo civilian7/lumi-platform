@@ -25,8 +25,8 @@ uses
   Vcl.Barcode.Options,
   SCBase,
   SCCanvas,
-  SCDirect2D,
-  SCPrint,
+  Vcl.Direct2D,
+  Vcl.Printers,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -414,7 +414,7 @@ uses
   SCLog,
   SCStyle,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 resourcestring

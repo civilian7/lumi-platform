@@ -22,7 +22,7 @@ uses
   System.UITypes,
   SCColor,
   SCComboBox,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUITypes;
 {$ENDREGION}
 
@@ -87,7 +87,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,   { MulDiv — 96DPI 논리값 스케일 }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

@@ -185,10 +185,10 @@ implementation
 uses
   SCColor,
   System.CrashReport,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Lang,
   SCLog,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

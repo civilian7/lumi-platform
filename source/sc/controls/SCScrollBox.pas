@@ -18,11 +18,11 @@ uses
   Vcl.Controls,
   Vcl.Forms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Lang,
   SCProperty,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

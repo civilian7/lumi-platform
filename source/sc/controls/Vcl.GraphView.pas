@@ -23,7 +23,7 @@ uses
   Vcl.ExtCtrls,
   Vcl.Graphics,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   Vcl.GraphLayout;
 {$ENDREGION}
@@ -392,7 +392,7 @@ uses
   System.Generics.Defaults,
   Winapi.Windows,
   Vcl.Lang,   { SLangDef — 확대 막대의 설명 }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

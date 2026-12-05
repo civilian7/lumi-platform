@@ -17,7 +17,7 @@ uses
   Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
   UI.ExtCtrls, UI.Icons, UI.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, UI.Clipboard,
   SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, SCBar, SCActionList, Vcl.Terminal,
-  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, SCDirect2D, SCStatusBar,
+  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, SCStatusBar,
   SCBar.Popup, Vcl.Mermaid, LumiPe, SCHttp.Client,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }

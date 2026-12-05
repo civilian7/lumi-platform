@@ -141,7 +141,7 @@ const
     없는 꼴이라, 원인을 편집기 밖에서 찾게 된다.
     주의: <c>Winapi.D2D1</c> 은 D2D 1.0 헤더라 이 상수를 정의하지 않는다($00000004).
     주의: 미지원 렌더타깃에서는 <b>조용히 무시</b>된다 — <c>DrawTextLayout</c> 은 HRESULT 를 내지 않으므로
-    켜 두어 손해 볼 일이 없다. (같은 상수가 <c>SCDirect2D</c> 구현부에도 있으나 그쪽은 공개돼 있지
+    켜 두어 손해 볼 일이 없다. (같은 상수가 <c>Vcl.Direct2D</c> 구현부에도 있으나 그쪽은 공개돼 있지
     않아 여기서 따로 선언한다.) }
   CDrawTextColorFont: D2D1_DRAW_TEXT_OPTIONS = $00000004;
 

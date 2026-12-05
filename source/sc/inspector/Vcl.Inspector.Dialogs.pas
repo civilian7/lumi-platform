@@ -225,7 +225,7 @@ uses
   SCDialogs,
   Vcl.Lang,
   SCLog,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Inspector,
   SCEvents;   // 주의: implementation 전용 — 중첩 인스펙터(순환 참조 방지)
 {$ENDREGION}

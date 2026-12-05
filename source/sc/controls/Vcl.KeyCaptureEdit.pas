@@ -14,8 +14,8 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -974,7 +974,7 @@ begin
   { ── 단축키는 <b>키 캡</b>으로 그린다 ──────────────────────────────────────
     주의: <b>메뉴가 단축키를 보여 주는 방식과 같게</b> 한다 — 같은 것을 두 군데서 다르게
       그리면 「이 칸의 Ctrl+S」와 「메뉴의 Ctrl+S」가 같은 것으로 읽히지 않는다.
-      그리는 구현은 <c>SCDirect2D.DrawKbdCap</c> <b>한 곳</b>이다.
+      그리는 구현은 <c>Vcl.Direct2D.DrawKbdCap</c> <b>한 곳</b>이다.
     주의: <b>캡으로 그리는 것은 실제 단축키뿐이다.</b> 입력 대기 문구와 「없음」은 <b>글</b>이지
       키가 아니다 — 캡에 넣으면 그것까지 눌러야 할 키로 읽힌다. }
   var LAsCaps := (not FCapturing) and (FShortcut <> '');

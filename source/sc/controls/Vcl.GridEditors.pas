@@ -16,7 +16,7 @@ uses
   SCBase,
   SCComboBox,
   SCDateTimePicker,
-  SCMaskEdit,
+  Vcl.Mask,
   SCMemo,
   Vcl.Samples.Spin,
   SCGrid;

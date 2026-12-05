@@ -18,7 +18,7 @@ uses
   Vcl.Controls,
   SCProperty,     { TProperty — Tick 그룹 프로퍼티 }
   SCBase,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -436,7 +436,7 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   System.Math,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }

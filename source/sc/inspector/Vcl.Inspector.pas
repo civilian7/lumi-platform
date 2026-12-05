@@ -21,7 +21,7 @@ uses
   Vcl.Graphics,
   Vcl.ButtonEdit,
   SCComboBox,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEdit,
   SCHintWindow,
   SCListBox,
@@ -667,7 +667,7 @@ implementation
 uses
   System.Math,
   SCLog,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Inspector.Rtti,
   Vcl.Lang;
 {$ENDREGION}

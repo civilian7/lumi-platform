@@ -15,9 +15,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCImageList,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.ImgList,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -256,7 +256,7 @@ uses
   Winapi.Windows,
   Winapi.D2D1,
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 const

@@ -2203,7 +2203,7 @@ begin
   { 주의: <b>호스트 안에 펼치고, 호스트가 띠 두께로 접혀 있으면 펼치는 동안만 넓혀 달라고 한다</b>(OnHostSync →
     TDockHost.HandleHostSync 가 PoppedPanelId 를 본다). 판을 폼 위로 옮겨 겹쳐 띄우지 않는다.
     주의: 펼친 판이 안 그려지면 배치 방식이 아니라 D2D 렌더타깃 세대를 의심한다
-    (SCDirect2D TD2DCanvas.AttachTarget).
+    (Vcl.Direct2D TD2DCanvas.AttachTarget).
     넓히기를 위치 계산보다 먼저 해야 LDock 이 넓어진 폭을 본다. }
   DoHostSync;
   var LDock := FHost.ClientRect;

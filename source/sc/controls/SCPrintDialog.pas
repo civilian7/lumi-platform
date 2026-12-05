@@ -31,7 +31,7 @@ uses
   SCForm,       // TDialog — 자체 대화상자의 바탕
   SCLabels,
   SCPanel,
-  SCTheme;      // cdCompact — 대화상자 밀도
+  Vcl.Themes;      // cdCompact — 대화상자 밀도
 {$ENDREGION}
 
 type

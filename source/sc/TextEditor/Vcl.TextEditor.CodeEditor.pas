@@ -738,12 +738,12 @@ type
     /// <summary>
     ///   테마를 적용한다.
     ///   Themes 폴더의 JSON 파일을 Highlighter.Colors.LoadFromFile 로 로드한다(구문 하이라이트 전용).
-    ///   JSON 파일이 없으면 <see cref="ApplyThemeFromSCTheme"/> 로 폴백해 SCTheme 전역 테마
+    ///   JSON 파일이 없으면 <see cref="ApplyThemeFromSCTheme"/> 로 폴백해 Vcl.Themes 전역 테마
     ///   토큰 기반 크로마를 대신 적용한다 — JSON 없이도 다크/라이트가 정상 구동됨을 보장.
     /// </summary>
     procedure SetTheme(const ATheme: TEditorTheme);
     /// <summary>
-    ///   SCTheme(전역 테마) 토큰으로 에디터 크로마(<see cref="Colors"/>)를 채운다.
+    ///   Vcl.Themes(전역 테마) 토큰으로 에디터 크로마(<see cref="Colors"/>)를 채운다.
     ///   JSON 컬러 파일 없이도 다크/라이트 테마가 기본 구동되도록 하는 Layer 1 구현이다.
     ///   구문 하이라이트 전경색(Editor&lt;Type&gt;Foreground)도 <c>Theme('syntax.*')</c> 토큰에서
     ///   구동된다(Phase 2 완성) — 팔레트가 바뀌면 구문색도 함께 파생되어 일관성을 유지한다.
@@ -787,7 +787,7 @@ type
     function LoadHighlighter(const AName: string): Boolean; virtual;
     /// <summary>
     ///   IThemeObserver 구현(TSCCustomControl 조상에서 상속) override.
-    ///   전역 테마(SCTheme)가 변경되면 즉시 크로마를 재적용한다.
+    ///   전역 테마(Vcl.Themes)가 변경되면 즉시 크로마를 재적용한다.
     /// </summary>
     procedure ThemeChanged; override;
 
@@ -1154,7 +1154,7 @@ uses
   Vcl.Lang,
   SCLog,
   System.Settings,       { editor.fontFamily — 파생 셋이 각자 읽던 자리 }
-  SCTheme,
+  Vcl.Themes,
   Vcl.TextEditor.Highlighter.Colors,
   SCEvents;
 {$ENDREGION}
@@ -1265,7 +1265,7 @@ begin
     OnCreateHighlighterStream := HandleCreateHighlighterStream;
   end;
 
-  // JSON 컬러 파일 없이도 다크/라이트가 정상 구동되도록 SCTheme 토큰으로 크로마를 1회 적용.
+  // JSON 컬러 파일 없이도 다크/라이트가 정상 구동되도록 Vcl.Themes 토큰으로 크로마를 1회 적용.
   // (관찰자 등록/해제는 조상 TSCCustomControl.Create/Destroy 가 이미 수행 — 여기서 중복 등록하지 않는다)
   ApplyThemeFromSCTheme;
 end;
@@ -2222,92 +2222,92 @@ begin
   if TFile.Exists(LPath) then
     Highlighter.Colors.LoadFromFile(LPath)
   else
-    // JSON 파일이 없으면 SCTheme 전역 테마 토큰 기반 크로마로 폴백 — JSON 없이도 정상 구동 보장.
+    // JSON 파일이 없으면 Vcl.Themes 전역 테마 토큰 기반 크로마로 폴백 — JSON 없이도 정상 구동 보장.
     ApplyThemeColors;
 end;
 
 // ---------------------------------------------------------------------------
-// ApplyThemeFromSCTheme — SCTheme 전역 테마 토큰으로 크로마 구동 (Layer 1)
-// 화면에 실제로 렌더되는 색은 전부 SCTheme 토큰에서 파생시킨다. 매핑을 빠뜨리면 그 필드만
+// ApplyThemeFromSCTheme — Vcl.Themes 전역 테마 토큰으로 크로마 구동 (Layer 1)
+// 화면에 실제로 렌더되는 색은 전부 Vcl.Themes 토큰에서 파생시킨다. 매핑을 빠뜨리면 그 필드만
 // 네이티브 기본값(대부분 밝은색)이 남아 다크 테마에서 해당 영역이 하얗게 뜨므로,
 // 새 색상 필드를 쓰기 시작할 때는 여기 매핑도 함께 추가할 것.
 // ---------------------------------------------------------------------------
 procedure TCodeEditor.ApplyThemeFromSCTheme;
 begin
   // --- 배경/전경 기본 ---
-  Colors.EditorBackground := SCTheme.Theme('bg');
-  Colors.CodeFoldingBackground := SCTheme.Theme('bg');
-  Colors.MinimapBackground := SCTheme.Theme('bg');
-  Colors.RulerBackground := SCTheme.Theme('bg');
-  Colors.EditorForeground := SCTheme.Theme('text');
+  Colors.EditorBackground := Vcl.Themes.Theme('bg');
+  Colors.CodeFoldingBackground := Vcl.Themes.Theme('bg');
+  Colors.MinimapBackground := Vcl.Themes.Theme('bg');
+  Colors.RulerBackground := Vcl.Themes.Theme('bg');
+  Colors.EditorForeground := Vcl.Themes.Theme('text');
 
   // --- 거터(좌측 여백) ---
-  Colors.LeftMarginBackground := SCTheme.Theme('bg.secondary');
-  Colors.CodeFoldingHintIndicatorBackground := SCTheme.Theme('bg.secondary');
-  Colors.LeftMarginLineNumbers := SCTheme.Theme('text.secondary');
-  Colors.LeftMarginActiveLineNumber := SCTheme.Theme('text');
+  Colors.LeftMarginBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.CodeFoldingHintIndicatorBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.LeftMarginLineNumbers := Vcl.Themes.Theme('text.secondary');
+  Colors.LeftMarginActiveLineNumber := Vcl.Themes.Theme('text');
   // 거터 활성 라인 배경 — 미설정 시 네이티브 기본값($00E6FAFF/$00F0F0F0, 밝은색)이
   // 남아 다크 테마에서 현재 줄 거터가 밝게 뜬다. 거터 기본 배경과 동일 토큰으로 맞춰 균일하게.
-  Colors.LeftMarginActiveLineBackground := SCTheme.Theme('bg.secondary');
-  Colors.LeftMarginActiveLineBackgroundUnfocused := SCTheme.Theme('bg.secondary');
+  Colors.LeftMarginActiveLineBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.LeftMarginActiveLineBackgroundUnfocused := Vcl.Themes.Theme('bg.secondary');
 
   // --- 선택 영역 ---
-  Colors.SelectionBackground := SCTheme.Theme('selection');
-  Colors.SelectionForeground := SCTheme.Theme('selection.text');
+  Colors.SelectionBackground := Vcl.Themes.Theme('selection');
+  Colors.SelectionForeground := Vcl.Themes.Theme('selection.text');
 
   // --- 활성 라인 ---
-  Colors.ActiveLineBackground := SCTheme.Theme('bg.secondary');
+  Colors.ActiveLineBackground := Vcl.Themes.Theme('bg.secondary');
   Colors.ActiveLineForeground := clNone; // 배경만 강조, 글자색은 구문색 유지
 
   // --- 테두리 ---
-  Colors.LeftMarginBorder := SCTheme.Theme('border');
-  Colors.RulerBorder := SCTheme.Theme('border');
-  Colors.RightMargin := SCTheme.Theme('border.subtle');
-  Colors.CodeFoldingHintBorder := SCTheme.Theme('border');
-  Colors.CodeFoldingHintIndicatorBorder := SCTheme.Theme('border');
+  Colors.LeftMarginBorder := Vcl.Themes.Theme('border');
+  Colors.RulerBorder := Vcl.Themes.Theme('border');
+  Colors.RightMargin := Vcl.Themes.Theme('border.subtle');
+  Colors.CodeFoldingHintBorder := Vcl.Themes.Theme('border');
+  Colors.CodeFoldingHintIndicatorBorder := Vcl.Themes.Theme('border');
 
   // --- 스크롤바 --- (SC 컨트롤 TScrollController.Paint 와 동일한 색 배정)
   // hover 는 scrollbar.thumb.hover, accent 는 드래그 중에만 쓴다.
-  Colors.ScrollBarThumb := SCTheme.Theme('scrollbar.thumb');
-  Colors.ScrollBarTrack := SCTheme.Theme('scrollbar.track');
-  Colors.ScrollBarThumbHot := SCTheme.Theme('scrollbar.thumb.hover');
-  Colors.ScrollBarThumbDrag := SCTheme.Theme('accent');
+  Colors.ScrollBarThumb := Vcl.Themes.Theme('scrollbar.thumb');
+  Colors.ScrollBarTrack := Vcl.Themes.Theme('scrollbar.track');
+  Colors.ScrollBarThumbHot := Vcl.Themes.Theme('scrollbar.thumb.hover');
+  Colors.ScrollBarThumbDrag := Vcl.Themes.Theme('accent');
 
   // --- 캐럿 / 매칭 페어 / 검색 / SyncEdit — accent 계열 ---
-  Colors.CaretNonBlinkingBackground := SCTheme.Theme('accent');
-  Colors.CaretNonBlinkingForeground := SCTheme.Theme('text.inverse');
-  Colors.CaretMultiEditBackground := SCTheme.Theme('accent');
-  Colors.CaretMultiEditForeground := SCTheme.Theme('text.inverse');
-  Colors.MatchingPairMatched := SCTheme.Theme('accent.subtle');
-  Colors.MatchingPairUnderline := SCTheme.Theme('accent');
-  Colors.SearchHighlighterBackground := SCTheme.Theme('accent.subtle');
-  Colors.SearchInSelectionBackground := SCTheme.Theme('accent.subtle');
-  Colors.SyncEditBackground := SCTheme.Theme('accent.subtle');
-  Colors.SyncEditEditBorder := SCTheme.Theme('accent');
-  Colors.SyncEditWordBorder := SCTheme.Theme('accent');
+  Colors.CaretNonBlinkingBackground := Vcl.Themes.Theme('accent');
+  Colors.CaretNonBlinkingForeground := Vcl.Themes.Theme('text.inverse');
+  Colors.CaretMultiEditBackground := Vcl.Themes.Theme('accent');
+  Colors.CaretMultiEditForeground := Vcl.Themes.Theme('text.inverse');
+  Colors.MatchingPairMatched := Vcl.Themes.Theme('accent.subtle');
+  Colors.MatchingPairUnderline := Vcl.Themes.Theme('accent');
+  Colors.SearchHighlighterBackground := Vcl.Themes.Theme('accent.subtle');
+  Colors.SearchInSelectionBackground := Vcl.Themes.Theme('accent.subtle');
+  Colors.SyncEditBackground := Vcl.Themes.Theme('accent.subtle');
+  Colors.SyncEditEditBorder := Vcl.Themes.Theme('accent');
+  Colors.SyncEditWordBorder := Vcl.Themes.Theme('accent');
 
   // --- 자동완성(Completion Proposal) 팝업 ---
-  Colors.CompletionProposalBackground := SCTheme.Theme('bg.card');
-  Colors.CompletionProposalForeground := SCTheme.Theme('text');
-  Colors.CompletionProposalBorder := SCTheme.Theme('border');
-  Colors.CompletionProposalSelectedBackground := SCTheme.Theme('selection');
-  Colors.CompletionProposalSelectedText := SCTheme.Theme('selection.text');
+  Colors.CompletionProposalBackground := Vcl.Themes.Theme('bg.card');
+  Colors.CompletionProposalForeground := Vcl.Themes.Theme('text');
+  Colors.CompletionProposalBorder := Vcl.Themes.Theme('border');
+  Colors.CompletionProposalSelectedBackground := Vcl.Themes.Theme('selection');
+  Colors.CompletionProposalSelectedText := Vcl.Themes.Theme('selection.text');
 
   // --- 코드 폴딩 힌트 팝업(접힌 블록 미리보기) ---
-  Colors.CodeFoldingHintBackground := SCTheme.Theme('bg.card');
-  Colors.CodeFoldingHintText := SCTheme.Theme('text');
+  Colors.CodeFoldingHintBackground := Vcl.Themes.Theme('bg.card');
+  Colors.CodeFoldingHintText := Vcl.Themes.Theme('text');
 
-  // --- 구문색(Editor<타입>Foreground) — SCTheme syntax 토큰 (Phase 2 완성) ---
+  // --- 구문색(Editor<타입>Foreground) — Vcl.Themes syntax 토큰 (Phase 2 완성) ---
   // 하드코딩 VS Code 팔레트 제거. 팔레트가 바뀌면 구문색도 함께 파생된다.
-  var LKeyword := SCTheme.Theme('syntax.keyword');
-  var LString := SCTheme.Theme('syntax.string');
-  var LNumber := SCTheme.Theme('syntax.number');
-  var LFunction := SCTheme.Theme('syntax.function');
-  var LType := SCTheme.Theme('syntax.type');
-  var LOperator := SCTheme.Theme('syntax.operator');
-  var LVariable := SCTheme.Theme('syntax.variable');
-  var LDirective := SCTheme.Theme('syntax.directive');
-  var LComment := SCTheme.Theme('text.secondary'); // fg.dim 상당
+  var LKeyword := Vcl.Themes.Theme('syntax.keyword');
+  var LString := Vcl.Themes.Theme('syntax.string');
+  var LNumber := Vcl.Themes.Theme('syntax.number');
+  var LFunction := Vcl.Themes.Theme('syntax.function');
+  var LType := Vcl.Themes.Theme('syntax.type');
+  var LOperator := Vcl.Themes.Theme('syntax.operator');
+  var LVariable := Vcl.Themes.Theme('syntax.variable');
+  var LDirective := Vcl.Themes.Theme('syntax.directive');
+  var LComment := Vcl.Themes.Theme('text.secondary'); // fg.dim 상당
 
   Colors.EditorReservedWordForeground := LKeyword;
   Colors.EditorStringForeground := LString;
@@ -2325,13 +2325,13 @@ begin
   Colors.EditorAttributeForeground := LVariable;
   Colors.EditorCharacterForeground := LString;
   Colors.EditorValueForeground := LVariable;
-  Colors.EditorWebLinkForeground := SCTheme.Theme('text.link');
+  Colors.EditorWebLinkForeground := Vcl.Themes.Theme('text.link');
   Colors.EditorAssemblerCommentForeground := LComment;
   Colors.EditorAssemblerReservedWordForeground := LKeyword;
   Colors.EditorHighlightedBlockForeground := LType;
   Colors.EditorHighlightedBlockSymbolForeground := LOperator;
-  Colors.EditorHighlightedBlockBackground := SCTheme.Theme('accent.subtle');
-  Colors.EditorHighlightedBlockSymbolBackground := SCTheme.Theme('accent.subtle');
+  Colors.EditorHighlightedBlockBackground := Vcl.Themes.Theme('accent.subtle');
+  Colors.EditorHighlightedBlockSymbolBackground := Vcl.Themes.Theme('accent.subtle');
 
   // 각 Editor<타입>Background 는 배경 상속(clNone) — EditorBackground 위에 구문색 글자만 얹는다.
   // (원래 기본값이 White 라 다크 테마에서 글자 뒤에 흰 상자가 뜨는 것을 방지)
@@ -2358,62 +2358,62 @@ begin
   Colors.EditorAssemblerReservedWordBackground := clNone;
 
   // --- 워드랩 표시(줄바꿈 화살표/보조선) ---
-  Colors.WordWrapIndicatorArrow := SCTheme.Theme('text.secondary');
-  Colors.WordWrapIndicatorLines := SCTheme.Theme('border.subtle');
+  Colors.WordWrapIndicatorArrow := Vcl.Themes.Theme('text.secondary');
+  Colors.WordWrapIndicatorLines := Vcl.Themes.Theme('border.subtle');
 
   // --- 포커스 잃은 상태(Unfocused) — 포커스 시 색과 짝을 맞춘다 ---
   // 매핑이 없으면 네이티브 기본값(밝은색)이 남아 다크 테마에서 해당 영역만 하얗게 뜬다.
-  Colors.ActiveLineBackgroundUnfocused := SCTheme.Theme('bg.secondary');
+  Colors.ActiveLineBackgroundUnfocused := Vcl.Themes.Theme('bg.secondary');
   Colors.ActiveLineForegroundUnfocused := clNone;
-  Colors.SelectionBackgroundUnfocused := SCTheme.Theme('bg.tertiary'); // 포커스 시보다 흐리게
-  Colors.SelectionForegroundUnfocused := SCTheme.Theme('text');
+  Colors.SelectionBackgroundUnfocused := Vcl.Themes.Theme('bg.tertiary'); // 포커스 시보다 흐리게
+  Colors.SelectionForegroundUnfocused := Vcl.Themes.Theme('text');
 
   // --- 코드 폴딩 — 접힘 선/들여쓰기 가이드/힌트 마크 ---
-  Colors.CodeFoldingActiveLineBackground := SCTheme.Theme('bg.secondary');
-  Colors.CodeFoldingActiveLineBackgroundUnfocused := SCTheme.Theme('bg.secondary');
-  Colors.CodeFoldingCollapsedLine := SCTheme.Theme('border');
-  Colors.CodeFoldingFoldingLine := SCTheme.Theme('border.subtle');
-  Colors.CodeFoldingFoldingLineHighlight := SCTheme.Theme('accent');
-  Colors.CodeFoldingIndent := SCTheme.Theme('border.subtle');
-  Colors.CodeFoldingIndentHighlight := SCTheme.Theme('accent');
-  Colors.CodeFoldingHintIndicatorMark := SCTheme.Theme('text.secondary');
+  Colors.CodeFoldingActiveLineBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.CodeFoldingActiveLineBackgroundUnfocused := Vcl.Themes.Theme('bg.secondary');
+  Colors.CodeFoldingCollapsedLine := Vcl.Themes.Theme('border');
+  Colors.CodeFoldingFoldingLine := Vcl.Themes.Theme('border.subtle');
+  Colors.CodeFoldingFoldingLineHighlight := Vcl.Themes.Theme('accent');
+  Colors.CodeFoldingIndent := Vcl.Themes.Theme('border.subtle');
+  Colors.CodeFoldingIndentHighlight := Vcl.Themes.Theme('accent');
+  Colors.CodeFoldingHintIndicatorMark := Vcl.Themes.Theme('text.secondary');
 
   // --- 주석 태그(? ! * TODO) — 일반 주석보다 눈에 띄게 상태색 계열 사용 ---
-  Colors.EditorCommentTagQuestionForeground := SCTheme.Theme('syntax.type');
-  Colors.EditorCommentTagBangForeground := SCTheme.Theme('status.danger');
-  Colors.EditorCommentTagStarForeground := SCTheme.Theme('status.warning');
-  Colors.EditorCommentTagTodoForeground := SCTheme.Theme('status.success');
+  Colors.EditorCommentTagQuestionForeground := Vcl.Themes.Theme('syntax.type');
+  Colors.EditorCommentTagBangForeground := Vcl.Themes.Theme('status.danger');
+  Colors.EditorCommentTagStarForeground := Vcl.Themes.Theme('status.warning');
+  Colors.EditorCommentTagTodoForeground := Vcl.Themes.Theme('status.success');
 
   // --- 거터 — 북마크 패널/구분선/줄 상태 표시 ---
-  Colors.LeftMarginBookmarkPanelBackground := SCTheme.Theme('bg.secondary');
-  Colors.LeftMarginLineNumberLine := SCTheme.Theme('border.subtle');
-  Colors.LeftMarginLineStateModified := SCTheme.Theme('status.warning'); // 수정됨(미저장)
-  Colors.LeftMarginLineStateNormal := SCTheme.Theme('status.success');   // 저장됨
+  Colors.LeftMarginBookmarkPanelBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.LeftMarginLineNumberLine := Vcl.Themes.Theme('border.subtle');
+  Colors.LeftMarginLineStateModified := Vcl.Themes.Theme('status.warning'); // 수정됨(미저장)
+  Colors.LeftMarginLineStateNormal := Vcl.Themes.Theme('status.success');   // 저장됨
 
   // --- 매칭 페어 실패 ---
-  Colors.MatchingPairUnmatched := SCTheme.Theme('status.danger');
+  Colors.MatchingPairUnmatched := Vcl.Themes.Theme('status.danger');
 
   // --- 미니맵 ---
-  Colors.MinimapBookmark := SCTheme.Theme('accent');
-  Colors.MinimapVisibleRows := SCTheme.Theme('bg.tertiary'); // 현재 보이는 구간 박스
+  Colors.MinimapBookmark := Vcl.Themes.Theme('accent');
+  Colors.MinimapVisibleRows := Vcl.Themes.Theme('bg.tertiary'); // 현재 보이는 구간 박스
 
   // --- 눈금자(Ruler) / 이동 표시선 ---
   // RulerNumbers 는 아래에서 Fonts.Ruler.Color 로도 쓰이므로 반드시 매핑되어야 한다.
-  Colors.RulerNumbers := SCTheme.Theme('text.secondary');
-  Colors.RulerLines := SCTheme.Theme('border.subtle');
-  Colors.RulerSelection := SCTheme.Theme('accent.subtle');
-  Colors.RulerMovingEdge := SCTheme.Theme('accent');
-  Colors.RightMovingEdge := SCTheme.Theme('accent');
+  Colors.RulerNumbers := Vcl.Themes.Theme('text.secondary');
+  Colors.RulerLines := Vcl.Themes.Theme('border.subtle');
+  Colors.RulerSelection := Vcl.Themes.Theme('accent.subtle');
+  Colors.RulerMovingEdge := Vcl.Themes.Theme('accent');
+  Colors.RightMovingEdge := Vcl.Themes.Theme('accent');
 
   // --- 검색 하이라이트 / 검색 맵 ---
-  Colors.SearchHighlighterBorder := SCTheme.Theme('accent');
-  Colors.SearchHighlighterForeground := SCTheme.Theme('text');
-  Colors.SearchMapBackground := SCTheme.Theme('bg.secondary');
-  Colors.SearchMapForeground := SCTheme.Theme('accent');
-  Colors.SearchMapActiveLine := SCTheme.Theme('accent.hover');
+  Colors.SearchHighlighterBorder := Vcl.Themes.Theme('accent');
+  Colors.SearchHighlighterForeground := Vcl.Themes.Theme('text');
+  Colors.SearchMapBackground := Vcl.Themes.Theme('bg.secondary');
+  Colors.SearchMapForeground := Vcl.Themes.Theme('accent');
+  Colors.SearchMapActiveLine := Vcl.Themes.Theme('accent.hover');
 
   // --- 북마크가 있는 줄 ---
-  Colors.BookmarkLineBackground := SCTheme.Theme('accent.subtle');
+  Colors.BookmarkLineBackground := Vcl.Themes.Theme('accent.subtle');
 
   // Highlighter.Colors.AddElements 는 (JSON 컬러 미로드 상태의) 기본 토큰 색상표를
   // Editor<타입>Foreground/Background 필드에서 다시 빌드한다 — 위에서 갱신한 구문색이
@@ -3213,11 +3213,11 @@ begin
 
   if (LIndex >= 0) and (LIndex <= High(FLineChangeOf)) and (FLineChangeOf[LIndex] >= 0) then
   begin
-    var LColor := SCTheme.Theme('accent');
+    var LColor := Vcl.Themes.Theme('accent');
 
     if FLineChanges[FLineChangeOf[LIndex]].Kind = lckAdded then
     begin
-      LColor := SCTheme.Theme('status.success');
+      LColor := Vcl.Themes.Theme('status.success');
     end;
 
     // 여백 바탕 쪽으로 절반 섞는다 — 상태색 그대로는 글보다 눈에 먼저 들어온다(사용자 지시 2026-10-09).
@@ -3229,7 +3229,7 @@ begin
     거터는 행마다 클립하지 않으므로 경계를 넘어 그려도 잘리지 않는다. }
   var LWedgeH := System.Math.Max(3, MulDiv(WEDGE_H_96, CurrentPPI, 96));
   var LWedgeW := LBarW * 2;
-  var LDanger := SCTheme.Theme('status.danger');
+  var LDanger := Vcl.Themes.Theme('status.danger');
 
   if AIsFirstRow and (LIndex >= 0) and (LIndex <= High(FLineDeletedOf)) and (FLineDeletedOf[LIndex] >= 0) then
   begin

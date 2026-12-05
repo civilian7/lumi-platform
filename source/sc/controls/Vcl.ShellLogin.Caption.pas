@@ -160,12 +160,12 @@ uses
   SCBase,
   SCButtons,
   SCButtonTypes,     { bvSubtle }
-  SCDirect2D,
+  Vcl.Direct2D,
   SCHintWindow,      { SCHintText }
   SCLabels,
   SCPanel,
   Vcl.PopupControl,
-  SCTheme,
+  Vcl.Themes,
   SCUtils,           { SCShellExecute }
   Vcl.Lang,
   SCEvents;

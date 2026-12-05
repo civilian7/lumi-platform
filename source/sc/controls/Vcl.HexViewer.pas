@@ -16,9 +16,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;

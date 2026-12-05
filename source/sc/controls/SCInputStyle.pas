@@ -26,7 +26,7 @@ interface
 {$REGION 'uses'}
 uses
   System.UITypes,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

@@ -10,7 +10,7 @@ uses
   System.Types,
   System.UITypes,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

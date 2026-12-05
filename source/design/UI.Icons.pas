@@ -14,11 +14,11 @@ implementation
 uses
   System.SysUtils,
   Vcl.FormFile, UI.Forms, UI.StdCtrls, Vcl.Timers,
-  SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, SCMaskEdit,
+  SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, Vcl.Mask,
   SCScrollBox, Vcl.Samples.Spin, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, Vcl.ValEdit, SCPaintBox, SCTabControl, SCUpDown,
-  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
-  Data.DB, Data.MemDS, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, Vcl.MemTable;
+  SCMonthCalendar, SCListView, SCBar, Vcl.WinXCtrls, SCPrintDialog, SCTaskDialog, SCActionList,
+  Data.DB, Data.MemDS, SCDbCtrls, Vcl.DBGrids, SCDbLookupCombo, SCDbNavigator, Vcl.MemTable;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}

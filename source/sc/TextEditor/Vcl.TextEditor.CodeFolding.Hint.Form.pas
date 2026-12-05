@@ -7,7 +7,7 @@ interface
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Types, System.UITypes, Vcl.Controls, Vcl.Forms, Vcl.Graphics,
   Vcl.TextEditor.PopupWindow,
-  SCDirect2D;   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
+  Vcl.Direct2D;   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
 
 type
   TTextEditorCodeFoldingHintForm = class(TTextEditorPopupWindow)

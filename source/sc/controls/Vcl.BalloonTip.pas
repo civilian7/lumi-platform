@@ -121,9 +121,9 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.D2D1,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

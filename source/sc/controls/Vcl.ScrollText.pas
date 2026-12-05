@@ -13,7 +13,7 @@ uses
   Vcl.Controls,
   Vcl.AnimEngine,   { TAnimHandle }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -220,7 +220,7 @@ uses
   Winapi.Windows,   { MulDiv }
   Vcl.AnimTypes,      { ekLinear }
   SCStyle,          { SCResolveColor }
-  SCTheme;          { Theme }
+  Vcl.Themes;          { Theme }
 {$ENDREGION}
 
 {$REGION 'TScrollText'}

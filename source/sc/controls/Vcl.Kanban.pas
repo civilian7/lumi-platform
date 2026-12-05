@@ -29,11 +29,11 @@ uses
   Vcl.Controls,
   Vcl.AnimTypes,     { TEaseKind — 집기·안착·되돌아가기의 이징 }
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEdit,          { TEdit — 카드 제목 인라인 편집기 }
   SCProperty,      { TProperty — 카드 모양 묶음(하위 객체) }
   SCRichText,      { IRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
-  SCPrint,         { IPrintable — 인쇄 계약 }
+  Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
   SCBase,
   SCUIAProvider,
@@ -1031,7 +1031,7 @@ uses
   System.Math,
   System.Generics.Collections,   { TList<TUIAElement> — UIA 요소를 모을 때만 쓴다 }
   SCAnimate,       { TAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

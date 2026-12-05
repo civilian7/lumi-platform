@@ -17,7 +17,7 @@ uses
   SCColor,
   SCBase,
   Vcl.Container,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUITypes;
 {$ENDREGION}
 
@@ -190,7 +190,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

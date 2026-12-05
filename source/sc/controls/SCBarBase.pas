@@ -20,11 +20,11 @@ uses
   SCColor,
   SCBase,
   SCCommand,
-  SCDirect2D,
-  SCImageList,   // Images/ImageIndex 연동 — 툴바·메뉴바·상태바가 함께 얻는다
+  Vcl.Direct2D,
+  Vcl.ImgList,   // Images/ImageIndex 연동 — 툴바·메뉴바·상태바가 함께 얻는다
   SCLog,         // 해석되지 않는 CommandName 진단
   SCProperty,
-  SCTheme,
+  Vcl.Themes,
   SCUITypes;
 {$ENDREGION}
 

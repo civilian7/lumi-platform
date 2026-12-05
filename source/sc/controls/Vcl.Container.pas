@@ -16,9 +16,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
-  SCSvg,
+  Vcl.Direct2D,
+  Vcl.Themes,
+  Vcl.Svg,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

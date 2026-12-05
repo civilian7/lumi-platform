@@ -18,10 +18,10 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.ExtCtrls,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.HtmlText,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

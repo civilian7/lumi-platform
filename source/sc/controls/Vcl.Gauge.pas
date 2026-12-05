@@ -22,7 +22,7 @@ uses
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
@@ -478,7 +478,7 @@ uses
   Vcl.AnimTypes,
   SCAnimate,
   SCCanvas,
-  SCTheme,
+  Vcl.Themes,
   SCUIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
@@ -1366,7 +1366,7 @@ begin
   end;
 
   { 주의: 캐시한 비트맵은 디바이스 소속이다. 디바이스가 재생성되면 죽은 포인터가 되므로
-    세대 번호로 감지해 버린다(SCShellCore 아이콘 캐시와 같은 규칙). }
+    세대 번호로 감지해 버린다(Vcl.Shell.ShellCtrls 아이콘 캐시와 같은 규칙). }
   if D2D.DeviceGeneration <> FLastDeviceGen then
   begin
     FLastDeviceGen := D2D.DeviceGeneration;

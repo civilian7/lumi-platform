@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   SCBase,
   SCCanvas,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.ScrollControl,
   SCUIAProvider,
   SCJson,
@@ -124,7 +124,7 @@ type
     Title: string;
     /// <summary>설명(보조색 렌더).</summary>
     Description: string;
-    /// <summary>선택 아이콘 이름(SCSvg 레지스트리 키). 빈 문자열이면 색 점만 그립니다.</summary>
+    /// <summary>선택 아이콘 이름(Vcl.Svg 레지스트리 키). 빈 문자열이면 색 점만 그립니다.</summary>
     IconName: string;
     /// <summary>마커/막대 색. Value=0(기본)이면 테마 accent 로 해석합니다.</summary>
     Color: TSCColor;
@@ -491,10 +491,10 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCTheme,
+  Vcl.Themes,
   SCStyle,
-  SCImageList,
-  SCSvg;
+  Vcl.ImgList,
+  Vcl.Svg;
 {$ENDREGION}
 
 {$REGION 'TTimeLineEntry'}

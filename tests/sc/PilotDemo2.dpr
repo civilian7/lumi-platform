@@ -11,7 +11,7 @@
 
 uses
   SysUtils, Classes, Vcl.Forms, Vcl.Controls, Vcl.ActnList,
-  SCBase, SCSwitch, SCButtons, SCLabels;
+  SCBase, Vcl.WinXCtrls, SCButtons, SCLabels;
 
 type
   { Click is protected (as in the VCL): reached through a descendant here }

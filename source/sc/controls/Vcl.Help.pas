@@ -184,7 +184,7 @@ uses
   System.UITypes,
   Vcl.Menus,
   Vcl.HtmlViewer,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

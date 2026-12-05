@@ -14,7 +14,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -134,7 +134,7 @@ implementation
 uses
   System.Math,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TBevel'}

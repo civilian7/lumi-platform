@@ -12,7 +12,7 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEdit,
   Vcl.ScrollController,
   SCUIAProvider;
@@ -166,7 +166,7 @@ uses
   Winapi.Windows,
   SCBase,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

@@ -18,8 +18,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

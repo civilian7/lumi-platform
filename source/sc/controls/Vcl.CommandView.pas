@@ -20,11 +20,11 @@ uses
   Winapi.Messages,
   SCBase,
   SCCommand,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.ScrollControl,
-  SCSearchBox,
-  SCSvg,
-  SCTheme,
+  Vcl.WinXCtrls,
+  Vcl.Svg,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

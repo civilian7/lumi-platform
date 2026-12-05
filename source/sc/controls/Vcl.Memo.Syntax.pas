@@ -67,7 +67,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 {$REGION 'TSyntaxMemo'}

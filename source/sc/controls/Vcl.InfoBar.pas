@@ -17,8 +17,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -176,7 +176,7 @@ uses
   Vcl.Lang,
   SCRichText,   // 엔진 렌더러 계약(등록돼 있으면 litehtml, 없으면 위 span 렌더)
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 const

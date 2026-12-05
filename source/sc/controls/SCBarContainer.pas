@@ -25,9 +25,9 @@ uses
   Vcl.Graphics,
   Vcl.Container,
   SCLog,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GhostWindow,
-  SCTheme,
+  Vcl.Themes,
   SCBase,
   SCBar;
 {$ENDREGION}

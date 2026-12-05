@@ -23,12 +23,12 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Data.Export.Types,
   SCPivotEngine,
   SCPivotTypes,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider;
 {$ENDREGION}
 

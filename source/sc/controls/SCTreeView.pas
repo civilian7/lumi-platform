@@ -23,15 +23,15 @@ uses
   SCAnimate,
   SCBase,
   SCButtons,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEdit,        { TEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
   SCGlyphs,      { TExpandGlyphKind — ExpandGlyphKind 프로퍼티 타입 }
-  SCImageList,
+  Vcl.ImgList,
   SCCanvas,      { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCPrint,       { IPrintable — 인쇄 계약 }
+  Vcl.Printers,       { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
-  SCSearchBox,
-  SCTheme,
+  Vcl.WinXCtrls,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;
@@ -1169,7 +1169,7 @@ uses
   Vcl.Lang,     // SLangDef — 헤더 버튼 힌트
   SCStyle,
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
-  SCSvg,
+  Vcl.Svg,
   SCEvents;
 {$ENDREGION}
 

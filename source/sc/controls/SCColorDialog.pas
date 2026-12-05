@@ -109,7 +109,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Lang,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

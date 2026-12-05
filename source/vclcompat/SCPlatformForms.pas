@@ -384,7 +384,7 @@ implementation
 
 uses
   { SC's theme follows the platform's style sheets (linked with every SC form program) }
-  SCPlatformTheme;
+  Vcl.Themes;
 
 procedure RegisterPopupOpenQuery(AQuery: UI.Forms.TPopupOpenQuery);
 begin

@@ -23,11 +23,9 @@ uses
   SCButtons,
   Vcl.ColorPicker,
   SCCommand,
-  SCD2DBitmap,
-  SCD2DHwnd,
+  Vcl.Direct2D,
   SCDateTimePicker,
   Vcl.DialogFooter,
-  SCDirect2D,
   SCEditMenu,
   SCFontDialog,
   SCForm,
@@ -38,18 +36,18 @@ uses
   Vcl.Manual,
   Vcl.Mermaid,
   SCMonthCalendar,
-  SCPrint,
+  Vcl.Printers,
   Vcl.PrintExport,
   Vcl.PrintPreview,
   Vcl.RaTeX,
-  SCSearchBox,
+  Vcl.WinXCtrls,
   Vcl.SearchSuggest,
   Vcl.ShellLogin.Caption,
   Vcl.ShellLogin,
   SCStatusBar,
   SCStyle,
   Vcl.TableSizePicker,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
@@ -452,11 +450,11 @@ begin
   SCRegisterResStrings('SCButtons', CSCButtonsItems);
   SCRegisterResStrings('Vcl.ColorPicker', CSCColorPickerItems);
   SCRegisterResStrings('SCCommand', CSCCommandItems);
-  SCRegisterResStrings('SCD2DBitmap', CSCD2DBitmapItems);
-  SCRegisterResStrings('SCD2DHwnd', CSCD2DHwndItems);
+  SCRegisterResStrings('Vcl.Direct2D', CSCD2DBitmapItems);
+  SCRegisterResStrings('Vcl.Direct2D', CSCD2DHwndItems);
   SCRegisterResStrings('SCDateTimePicker', CSCDateTimePickerItems);
   SCRegisterResStrings('Vcl.DialogFooter', CSCDialogFooterItems);
-  SCRegisterResStrings('SCDirect2D', CSCDirect2DItems);
+  SCRegisterResStrings('Vcl.Direct2D', CSCDirect2DItems);
   SCRegisterResStrings('SCEditMenu', CSCEditMenuItems);
   SCRegisterResStrings('SCFontDialog', CSCFontDialogItems);
   SCRegisterResStrings('SCForm', CSCFormItems);
@@ -467,18 +465,18 @@ begin
   SCRegisterResStrings('Vcl.Manual', CSCManualItems);
   SCRegisterResStrings('Vcl.Mermaid', CSCMermaidItems);
   SCRegisterResStrings('SCMonthCalendar', CSCMonthCalendarItems);
-  SCRegisterResStrings('SCPrint', CSCPrintItems);
+  SCRegisterResStrings('Vcl.Printers', CSCPrintItems);
   SCRegisterResStrings('Vcl.PrintExport', CSCPrintExportItems);
   SCRegisterResStrings('Vcl.PrintPreview', CSCPrintPreviewItems);
   SCRegisterResStrings('Vcl.RaTeX', CSCRaTeXItems);
-  SCRegisterResStrings('SCSearchBox', CSCSearchBoxItems);
+  SCRegisterResStrings('Vcl.WinXCtrls', CSCSearchBoxItems);
   SCRegisterResStrings('Vcl.SearchSuggest', CSCSearchSuggestItems);
   SCRegisterResStrings('Vcl.ShellLogin.Caption', CSCShellLoginCaptionItems);
   SCRegisterResStrings('Vcl.ShellLogin', CSCShellLoginItems);
   SCRegisterResStrings('SCStatusBar', CSCStatusBarItems);
   SCRegisterResStrings('SCStyle', CSCStyleItems);
   SCRegisterResStrings('Vcl.TableSizePicker', CSCTableSizePickerItems);
-  SCRegisterResStrings('SCTheme', CSCThemeItems);
+  SCRegisterResStrings('Vcl.Themes', CSCThemeItems);
 end;
 
 procedure Unregister;

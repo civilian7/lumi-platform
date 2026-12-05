@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   SCBase,
   SCCalendarOptions,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -658,9 +658,9 @@ uses
   Vcl.Lang,            { SLangDef — '하루 종일' 힌트 문구 }
   System.Lunar,
   SCStyle,
-  SCSvg,             { SvgIcons — 좁은 칸에서 글자 대신 그리는 시계 아이콘 }
+  Vcl.Svg,             { SvgIcons — 좁은 칸에서 글자 대신 그리는 시계 아이콘 }
   SCUIAutomation,   { UIA_ValueValuePropertyId }
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

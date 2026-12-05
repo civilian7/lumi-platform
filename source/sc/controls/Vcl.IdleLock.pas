@@ -38,7 +38,7 @@ uses
   Vcl.Graphics,
   Vcl.ButtonEdit,
   SCButtons,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCLabels,
   Vcl.OtpInput;
 {$ENDREGION}

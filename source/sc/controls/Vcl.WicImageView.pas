@@ -18,7 +18,7 @@ uses
   System.Classes,
   Winapi.D2D1,
   SCBase,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 type
@@ -70,7 +70,7 @@ uses
   Winapi.ActiveX,
   Winapi.Wincodec,
   Vcl.Controls,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Wic;
 {$ENDREGION}
 

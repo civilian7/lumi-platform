@@ -13,8 +13,8 @@ uses
   System.UITypes,
   SCBarBase,
   SCButtonTypes,
-  SCDirect2D,
-  SCSvg;
+  Vcl.Direct2D,
+  Vcl.Svg;
 {$ENDREGION}
 
 /// <summary>버튼 콘텐츠를 ARect 안에 Display/IconPosition 규칙으로 배치·렌더합니다.
@@ -102,7 +102,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  SCTheme,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

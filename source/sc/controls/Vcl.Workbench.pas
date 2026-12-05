@@ -19,7 +19,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCPanel,
   SCPageControl,
   SCBar,
@@ -490,7 +490,7 @@ uses
   SCLog,
   System.Settings,
   SCForm,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Dock.Types,
   Vcl.Dock.Layout;
 {$ENDREGION}

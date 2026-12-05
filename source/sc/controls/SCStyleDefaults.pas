@@ -104,7 +104,7 @@ begin
     }
 
     /* ─────────────────────────────────────────────────────────────────────
-       Task 5 — 전환 1파(에디터 계열): SCEdit·SCComboBox·Vcl.Samples.Spin·SCSearchBox·
+       Task 5 — 전환 1파(에디터 계열): SCEdit·SCComboBox·Vcl.Samples.Spin·Vcl.WinXCtrls·
        Vcl.ButtonEdit·SCDateTimePicker·Vcl.KeyCaptureEdit. 값 대응표 전체는
        .superpowers/sdd/2026-07-28-lookandfeel/task-5-report.md 참조.
        ★이 블록을 쓰기 전 SCStyle.pas 의 ParseDeclarations 가 'bg'/'fg' 속성명을
@@ -449,7 +449,7 @@ begin
        위 주석대로 Color 폴백 보존을 위해 규칙을 걸지 않는다.
        ★셀렉터는 TTreeView 가 아니라 공통 조상 TCustomTreeView 로 건다 — PaintNode/
        PaintHeader/PaintStatusBar 가 전부 TCustomTreeView 자체에 구현돼 있고
-       TShellTreeView(형제 서브클래스, SCShellTreeView.pas)가 오버라이드 없이 그대로
+       TShellTreeView(형제 서브클래스, Vcl.Shell.ShellCtrls.pas)가 오버라이드 없이 그대로
        공유하므로, 리프 타입 TTreeView 로 좁히면 TShellTreeView 인스턴스는 영원히
        매칭되지 않는다(BuildAncestorNames 는 실제 인스턴스의 조상 체인만 훑는다 — 형제는
        서로의 조상이 아니다). 오늘 TCustomTreeView 의 직계 서브클래스는 이 둘뿐이고
@@ -698,7 +698,7 @@ end;
 function SCWin11PresetCss: string;
 begin
   // 주의: 대상은 전부 "ResolvedStyle(...).Radius 를 SCControlRadius 경유로 정확히 한 번만
-  // 읽는다"(SCEdit.pas/SCComboBox.pas/SCSearchBox.pas/Vcl.KeyCaptureEdit.pas/
+  // 읽는다"(SCEdit.pas/SCComboBox.pas/Vcl.WinXCtrls.pas/Vcl.KeyCaptureEdit.pas/
   // SCButtons.pas의 TSpeedButton·TIconButton/SCColorButton.pas/SCDateTimePicker.pas).
   // border-radius 값(4px)은 SCControlRadius 내부 폴백(radius.md, 기본 4)과 같아
   // 이 프리셋을 적용해도 이 타입들의 화면은 달라지지 않는다 — 값을 "명시적으로 고정"할

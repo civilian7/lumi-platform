@@ -27,7 +27,7 @@ uses
   System.UITypes,
   Vcl.Controls,
   SCProperty,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Ruler;
 {$ENDREGION}
 
@@ -220,7 +220,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }

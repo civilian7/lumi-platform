@@ -18,7 +18,7 @@ uses
   Vcl.Controls,
   Vcl.ExtCtrls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCProperty,
   SCUIAProvider,
   System.Hangul,
@@ -466,7 +466,7 @@ uses
   Winapi.MMSystem,
   Vcl.Forms,
   SCCanvas,
-  SCTheme,
+  Vcl.Themes,
   SCStyle,
   SCForm;
 {$ENDREGION}

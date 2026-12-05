@@ -5,7 +5,7 @@ interface
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Types, Vcl.Controls, Vcl.Forms, Vcl.Graphics, Vcl.TextEditor.CompletionProposal,
   Vcl.TextEditor.Lines, Vcl.TextEditor.PopupWindow, Vcl.TextEditor.Types, Vcl.TextEditor.Utils,
-  SCDirect2D,   { TD2DCanvas — 이 팝업도 D2D 로 그린다(아래 FD2D 주석 참조) }
+  Vcl.Direct2D,   { TD2DCanvas — 이 팝업도 D2D 로 그린다(아래 FD2D 주석 참조) }
   SCScrollBarRenderer;   { TScrollBarState — ScrollBarState 의 결과 형이라 인터페이스부에 있어야 한다 }
 
 type

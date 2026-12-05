@@ -23,16 +23,16 @@ uses
   Vcl.AnimEngine,   // TAnimHandle — 스크롤 전환 트랙을 붙잡아 둔다
   SCBar,
   SCCanvas,
-  SCDirect2D,
-  SCImageList,
+  Vcl.Direct2D,
+  Vcl.ImgList,
   SCJson,
   SCScrollBarRenderer,
   Vcl.ScrollControl,
-  SCSearchBox,
+  Vcl.WinXCtrls,
   SCUIAProvider,
   SCBase,
   SCColor,
-  SCTheme;          { TDensity — Density 의 기본값(cdCompact) }
+  Vcl.Themes;          { TDensity — Density 의 기본값(cdCompact) }
 {$ENDREGION}
 
 resourcestring
@@ -1075,7 +1075,7 @@ uses
   SCLog,            { LoadLayout — 손상된 배치 JSON 을 삼키지 않고 남긴다 }
   Vcl.PopupControl,
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   Vcl.Lang,
   SCEvents;
@@ -3060,7 +3060,7 @@ begin
 
       { 주의: 모서리 정리에 PushLayer 를 쓰면 안 된다 — D2D 레이어는 알파를 가진 중간 표면이라
         그 안에 그려지는 ClearType 텍스트가 깨져 항목 글자가 통째로 바래 보인다
-        (SCDirect2D 의 TTextAntialias 주석 참조). 대신 콘텐츠를 다 그린 뒤
+        (Vcl.Direct2D 의 TTextAntialias 주석 참조). 대신 콘텐츠를 다 그린 뒤
         모서리 사각만 다시 칠하는 방식을 쓴다(아래 RepaintRoundCorners). }
 
       var LEffHdr := EffectiveHeaderHeight;

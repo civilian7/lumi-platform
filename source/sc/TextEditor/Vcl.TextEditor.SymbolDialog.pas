@@ -26,7 +26,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCForm,
   SCPanel,
   SCEdit,
@@ -182,7 +182,7 @@ uses
   Vcl.Forms,       { Application.CancelHint - 칸을 옮길 때 말풍선을 새로 띄운다 }
   Vcl.Graphics,
   SCHintWindow,    { SCHintText - 제목 + 설명 두 줄 }
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

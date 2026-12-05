@@ -26,8 +26,8 @@ uses
   SCAnimate,
   Vcl.Container,
   SCGlyphs,       { TExpandGlyphKind — 접기 버튼 글리프 종류 }
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -637,7 +637,7 @@ uses
   Vcl.Lang,
   SCRichText,      { 조각 렌더 계약 — 설명 글을 재고 그린다 }
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }

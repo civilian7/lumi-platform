@@ -20,7 +20,7 @@ uses
   Vcl.Controls,
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드(공용) }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.ScrollControl,
   SCUIAProvider,
   SCColor;
@@ -597,7 +597,7 @@ uses
   Vcl.Image.Types,
   SCImageBox,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   SCLog,
   Vcl.Lang;

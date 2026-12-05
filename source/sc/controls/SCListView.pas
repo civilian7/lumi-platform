@@ -22,13 +22,13 @@ uses
   Winapi.D2D1,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGlyphs,
-  SCImageList,
+  Vcl.ImgList,
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCPrint,         { IPrintable — 인쇄 계약 }
+  Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;

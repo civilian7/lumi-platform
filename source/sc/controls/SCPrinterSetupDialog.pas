@@ -88,7 +88,7 @@ uses
   Vcl.Forms,
   System.Settings,
   Vcl.Lang,
-  SCTheme;
+  Vcl.Themes;
 
 { TSCPrinterDefaults }
 

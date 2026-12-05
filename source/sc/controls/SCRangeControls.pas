@@ -17,7 +17,7 @@ uses
   Vcl.AnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
   Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCHintWindow,
   SCScrollBarRenderer,
   Vcl.ScrollController,
@@ -845,7 +845,7 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const
@@ -2441,7 +2441,7 @@ begin
   SCResolveColor(LThumbStyle.Bg, LThumbCol, LThumbCol);
 
   { 모양별 렌더. 테두리는 한 픽셀 큰 도형을 먼저 깔아 표현한다
-    (SCDirect2D 에 도형 stroke 가 없어 DrawColorDot 과 같은 패턴).
+    (Vcl.Direct2D 에 도형 stroke 가 없어 DrawColorDot 과 같은 패턴).
     색은 맨 위에서 상태(LState)로 이미 해석한 LStyle 을 재사용 — 썸 테두리는 현재
     호버/눌림/포커스 상태를 그대로 반영해야 하므로 본체와 같은 스타일을 쓴다. }
   var LEdge := MulDiv(1, FCurrentPPI, 96);

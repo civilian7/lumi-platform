@@ -17,7 +17,10 @@
 ///   <para>대상을 <b>고정</b>하고 싶으면 <see cref="TControlAction.Control"/> 에 컨트롤을
 ///   지정한다. 지정하면 포커스와 무관하게 그 컨트롤에만 적용된다.</para>
 /// </remarks>
-unit SCActions;
+unit Vcl.StdActns;
+
+{ merged (tools\vclport\merge_units.py): SCActions, SCStdCommands }
+
 
 interface
 
@@ -27,8 +30,13 @@ uses
   SCActionList,
   Vcl.Controls,
   SCActionTargets,
-  Vcl.ScrollControl;
+  Vcl.ScrollControl,
+  System.SysUtils,
+  SCCommand;
 {$ENDREGION}
+
+{ ---- SCActions ---- }
+
 
 type
   /// <summary>
@@ -409,22 +417,52 @@ procedure SCApplyDefaultCaption(AAction: TCustomAction; const AOldDefault, ANewD
 /// <param name="ANewDefault">새 명령의 기본 아이콘.</param>
 procedure SCApplyDefaultIcon(AAction: TCustomAction; const AOldDefault, ANewDefault: string);
 
+
+{ ---- SCStdCommands ---- }
+
+
+type
+  /// <summary>표준 편집 명령을 등록하는 도우미.</summary>
+  TStdCommands = class
+  public
+    /// <summary>표준 편집 명령을 매니저에 등록한다.</summary>
+    /// <remarks>
+    ///   주의: 두 번 불러도 안전하다 — 이미 등록된 이름(앱이 먼저 등록한 같은 이름 포함)은 그대로 둔다.
+    /// </remarks>
+    /// <param name="AManager">등록할 매니저. <c>nil</c> 이면 전역 인스턴스.</param>
+    class procedure Install(AManager: TCommandManager = nil); static;
+  end;
+
+const
+  /// <summary>표준 편집 명령의 이름 — 툴바·메뉴가 <c>CommandName</c> 에 적는다.</summary>
+  SC_CMD_EDIT_CUT       = 'edit.cut';
+  SC_CMD_EDIT_COPY      = 'edit.copy';
+  SC_CMD_EDIT_PASTE     = 'edit.paste';
+  SC_CMD_EDIT_DELETE    = 'edit.delete';
+  SC_CMD_EDIT_SELECTALL = 'edit.selectall';
+
+
 implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils,
   System.Rtti,
   Vcl.Forms,
-  Vcl.Menus,   // TextToShortCut
+  Vcl.Menus,
+  // TextToShortCut
   Vcl.Dialogs,
   SCDialogs,
   SCEditTarget,
-  SCPrint,
+  Vcl.Printers,
   Vcl.PrintPreview,
   SCTaskDialog,
-  Vcl.Lang;
+  Vcl.Lang,
+  Winapi.Windows,
+  Vcl.Clipbrd;
 {$ENDREGION}
+
+{ ---- SCActions ---- }
+
 
 type
   { GetOwner(protected)를 읽는 접근자 — 컬렉션 항목에서 그것을 품은 컴포넌트를 찾는다. }
@@ -1613,5 +1651,203 @@ begin
 end;
 
 {$ENDREGION}
+
+
+{ ---- SCStdCommands ---- }
+
+
+resourcestring
+  SStdCut       = '잘라내기';
+  SStdCopy      = '복사';
+  SStdPaste     = '붙여넣기';
+  SStdDelete    = '삭제';
+  SStdSelectAll = '모두 선택';
+  SStdCategory  = '편집';
+
+  SStdNoTarget  = '편집할 수 있는 곳에 커서를 두세요';
+  SStdNoSel     = '먼저 텍스트를 선택하세요';
+  SStdReadOnly  = '읽기 전용입니다';
+  SStdNoClip    = '클립보드가 비어 있습니다';
+  SStdEmpty     = '선택할 내용이 없습니다';
+
+{$REGION 'TStdCommands'}
+
+class procedure TStdCommands.Install(AManager: TCommandManager);
+begin
+  var LMgr := AManager;
+  if not Assigned(LMgr) then
+  begin
+    LMgr := TCommandManager.Instance;
+  end;
+
+  if not Assigned(LMgr) then
+  begin
+    Exit;
+  end;
+
+  { 각 명령은 실행 시점에 대상을 다시 찾는다 — 포커스가 옮겨 다니기 때문이다.
+    주의: 이미 있는 이름은 건드리지 않는다 — 매니저는 중복 Add 에 있던 명령을 돌려주는데, 그것의 캡션·술어·힌트를 덮으면
+    앱이 제 실행기로 등록해 둔 edit.copy 가 표준 술어에 묶여, 편집 대상에 포커스가 없을 때마다 꺼졌다. }
+
+  if LMgr.Get(SC_CMD_EDIT_CUT) = nil then
+  begin
+    var LCut := LMgr.Add(SC_CMD_EDIT_CUT, '', 'cut',
+      procedure
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and LTarget.CanCut then
+        begin
+          LTarget.EditCut;
+        end;
+      end, False);
+    LCut.Caption := SRes(@SStdCut);
+    LCut.Category := SRes(@SStdCategory);
+    LCut.EnabledPredicate :=
+      function: Boolean
+      begin
+        var LTarget := SCFindEditTarget;
+        Result := Assigned(LTarget) and LTarget.CanCut;
+      end;
+    LCut.OnUpdate :=
+      procedure(ACommand: TSCCommand)
+      begin
+        var LTarget := SCFindEditTarget;
+        if not Assigned(LTarget) then
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoTarget);
+        end
+        else
+        if not LTarget.CanCopy then
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoSel);
+        end
+        else
+        begin
+          ACommand.DisabledHint := SRes(@SStdReadOnly);
+        end;
+      end;
+  end;
+
+  if LMgr.Get(SC_CMD_EDIT_COPY) = nil then
+  begin
+    var LCopy := LMgr.Add(SC_CMD_EDIT_COPY, '', 'copy',
+      procedure
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and LTarget.CanCopy then
+        begin
+          LTarget.EditCopy;
+        end;
+      end, False);
+    LCopy.Caption := SRes(@SStdCopy);
+    LCopy.Category := SRes(@SStdCategory);
+    LCopy.EnabledPredicate :=
+      function: Boolean
+      begin
+        var LTarget := SCFindEditTarget;
+        Result := Assigned(LTarget) and LTarget.CanCopy;
+      end;
+    LCopy.OnUpdate :=
+      procedure(ACommand: TSCCommand)
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) then
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoSel);
+        end
+        else
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoTarget);
+        end;
+      end;
+  end;
+
+  if LMgr.Get(SC_CMD_EDIT_PASTE) = nil then
+  begin
+    var LPaste := LMgr.Add(SC_CMD_EDIT_PASTE, '', 'edit-paste',
+      procedure
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and LTarget.CanPaste then
+        begin
+          LTarget.EditPaste;
+        end;
+      end, False);
+    LPaste.Caption := SRes(@SStdPaste);
+    LPaste.Category := SRes(@SStdCategory);
+    LPaste.EnabledPredicate :=
+      function: Boolean
+      begin
+        var LTarget := SCFindEditTarget;
+        Result := Assigned(LTarget) and LTarget.CanPaste;
+      end;
+    LPaste.OnUpdate :=
+      procedure(ACommand: TSCCommand)
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and not Clipboard.HasFormat(CF_UNICODETEXT) then
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoClip);
+        end
+        else
+        { 클립보드에 글이 있는데 붙여 넣을 수 없으면 대상이 읽기 전용이다. }
+        if Assigned(LTarget) then
+        begin
+          ACommand.DisabledHint := SRes(@SStdReadOnly);
+        end
+        else
+        begin
+          ACommand.DisabledHint := SRes(@SStdNoTarget);
+        end;
+      end;
+  end;
+
+  if LMgr.Get(SC_CMD_EDIT_DELETE) = nil then
+  begin
+    var LDelete := LMgr.Add(SC_CMD_EDIT_DELETE, '', 'trash',
+      procedure
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and LTarget.CanDelete then
+        begin
+          LTarget.EditDelete;
+        end;
+      end, False);
+    LDelete.Caption := SRes(@SStdDelete);
+    LDelete.Category := SRes(@SStdCategory);
+    LDelete.EnabledPredicate :=
+      function: Boolean
+      begin
+        var LTarget := SCFindEditTarget;
+        Result := Assigned(LTarget) and LTarget.CanDelete;
+      end;
+    LDelete.DisabledHint := SRes(@SStdNoSel);
+  end;
+
+  if LMgr.Get(SC_CMD_EDIT_SELECTALL) = nil then
+  begin
+    var LAll := LMgr.Add(SC_CMD_EDIT_SELECTALL, '', 'check',
+      procedure
+      begin
+        var LTarget := SCFindEditTarget;
+        if Assigned(LTarget) and LTarget.CanSelectAll then
+        begin
+          LTarget.EditSelectAll;
+        end;
+      end, False);
+    LAll.Caption := SRes(@SStdSelectAll);
+    LAll.Category := SRes(@SStdCategory);
+    LAll.EnabledPredicate :=
+      function: Boolean
+      begin
+        var LTarget := SCFindEditTarget;
+        Result := Assigned(LTarget) and LTarget.CanSelectAll;
+      end;
+    LAll.DisabledHint := SRes(@SStdEmpty);
+  end;
+end;
+
+{$ENDREGION}
+
 
 end.

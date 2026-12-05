@@ -27,7 +27,7 @@ uses
   System.Classes,
   System.Types,
   Vcl.Graphics,
-  SCPrint;
+  Vcl.Printers;
 {$ENDREGION}
 
 type

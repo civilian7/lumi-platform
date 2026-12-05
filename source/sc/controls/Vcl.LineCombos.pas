@@ -23,7 +23,7 @@ uses
   SCColor,
   SCComboBox,
   SCCanvas,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUITypes;
 {$ENDREGION}
 
@@ -150,7 +150,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

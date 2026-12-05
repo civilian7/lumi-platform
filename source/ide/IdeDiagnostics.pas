@@ -56,7 +56,7 @@ implementation
 uses
   System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
   UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
-  SCBar, SCBase, Vcl.Dock.Types, SCButtons, SCLabels, Vcl.Inspector.Rtti, SCTheme, Vcl.TextEditor.KeyCommands, SCDirect2D,
+  SCBar, SCBase, Vcl.Dock.Types, SCButtons, SCLabels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
   SCHttp.Client, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}

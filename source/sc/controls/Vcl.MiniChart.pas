@@ -21,7 +21,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
@@ -504,7 +504,7 @@ type
 /// <remarks>
 ///   Chart 의 <c>CP_COLORWAY</c> 와 같은 값이다 — 한 앱에서 두 차트를 섞어 써도
 ///   계열 색이 어긋나지 않게 하려는 것이다. 테마 토큰이 아닌 이유는 계열 색이
-///   테마가 아니라 데이터 표현의 일부이기 때문이다(SCTheme 의 chart.* 주석 참조).
+///   테마가 아니라 데이터 표현의 일부이기 때문이다(Vcl.Themes 의 chart.* 주석 참조).
 /// </remarks>
 function SCMiniChartColor(AIndex: Integer): TColor;
 
@@ -517,7 +517,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   SCCanvas,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

@@ -9,7 +9,7 @@ interface
 uses
   System.Classes,
   Vcl.Controls,
-  SCActions,
+  Vcl.StdActns,
   Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 

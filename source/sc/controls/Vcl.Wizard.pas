@@ -39,8 +39,8 @@ uses
   Vcl.AnimTypes,
   SCBase,
   SCButtons,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -292,7 +292,7 @@ uses
   SCAnimate,
   Vcl.Lang,
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 {$REGION 'TWizardPage'}

@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider;
 {$ENDREGION}
 
@@ -131,7 +131,7 @@ uses
   Vcl.Wic,
   Vcl.Lang,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TPaintBox'}

@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   SCBase,
-  SCDirect2D,   // TD2DCanvas — 미리보기를 직접 그린다
+  Vcl.Direct2D,   // TD2DCanvas — 미리보기를 직접 그린다
   SCForm,
   SCPanel,
   SCLabels,
@@ -95,7 +95,7 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   Vcl.Lang,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

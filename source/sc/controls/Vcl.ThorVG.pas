@@ -245,7 +245,7 @@ begin
   FillChar(ABuffer[0], Length(ABuffer) * SizeOf(Cardinal), 0);
 
   // 공유 엔진 참조카운트만 락(acquire/release 내부). 렌더 자체는 직렬화하지 않음
-  // — SVG 렌더는 메인 스레드(SCSvg) 전용이라 인스턴스별 캔버스에 락이 불필요.
+  // — SVG 렌더는 메인 스레드(Vcl.Svg) 전용이라 인스턴스별 캔버스에 락이 불필요.
   ThorVGEngineAcquire;
   try
     var LCanvas := tvg_swcanvas_create(0);

@@ -17,7 +17,7 @@ uses
   System.Types,
   System.UITypes,
   System.Classes,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.BalloonTip,
   SCColor;
 {$ENDREGION}

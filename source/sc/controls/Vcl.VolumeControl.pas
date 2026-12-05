@@ -26,7 +26,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCEvents,
   SCUIAProvider,
   SCUIAutomation,
@@ -241,7 +241,7 @@ implementation
 uses
   System.SysUtils,
   System.Math,
-  SCTheme,
+  Vcl.Themes,
   SCStyle,
   SCCanvas;   { SCDashStroke — 포커스 점선 }
 {$ENDREGION}

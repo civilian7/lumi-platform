@@ -20,7 +20,7 @@ uses
   Vcl.Controls,
   SCColor,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCUIAutomation,
   SCUITypes;
@@ -386,7 +386,7 @@ uses
   System.Math,
   Winapi.Windows,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

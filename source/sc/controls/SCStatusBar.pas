@@ -29,8 +29,8 @@ uses
   Vcl.SliderDecor,    { TSliderValuePos — svpDrag(끄는 동안에만 값 말풍선) }
   SCLog,   { TLogEntry/TLogLevels — LogFollow 프로퍼티 타입 }
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
-  SCTheme,
-  SCDirect2D,
+  Vcl.Themes,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -647,7 +647,7 @@ uses
   SCButtonTypes,
   SCButtonRender,
   SCStyle,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 type

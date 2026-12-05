@@ -29,7 +29,7 @@ uses
   Vcl.PaintBox.Script,
   Vcl.RangeSlider,
   SCSettingsModel,
-  SCShellCore,
+  Vcl.Shell.ShellCtrls,
   Vcl.ThumbView,
   SCTreeView,
   Vcl.Edge,
@@ -186,7 +186,7 @@ begin
   SCRegisterResStrings('Vcl.PaintBox.Script', CSCPaintBoxScriptItems);
   SCRegisterResStrings('Vcl.RangeSlider', CSCRangeSliderItems);
   SCRegisterResStrings('SCSettingsModel', CSCSettingsModelItems);
-  SCRegisterResStrings('SCShellCore', CSCShellCoreItems);
+  SCRegisterResStrings('Vcl.Shell.ShellCtrls', CSCShellCoreItems);
   SCRegisterResStrings('Vcl.ThumbView', CSCThumbViewItems);
   SCRegisterResStrings('SCTreeView', CSCTreeViewItems);
   SCRegisterResStrings('Vcl.Edge', CSCWebViewItems);

@@ -19,8 +19,8 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.ExtCtrls,
-  SCDirect2D,   // TD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
-  SCTheme;
+  Vcl.Direct2D,   // TD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
+  Vcl.Themes;
 {$ENDREGION}
 
 type
@@ -293,7 +293,7 @@ uses
   Winapi.ShellAPI,
   SCBase,
   SCStyle,
-  SCSvg,
+  Vcl.Svg,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

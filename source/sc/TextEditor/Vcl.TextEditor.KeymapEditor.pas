@@ -117,7 +117,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang,
   SCScrollBarRenderer;
 {$ENDREGION}

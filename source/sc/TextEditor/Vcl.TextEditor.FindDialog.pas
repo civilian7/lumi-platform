@@ -138,7 +138,7 @@ uses
   System.SysUtils,
   System.UITypes,
   Winapi.Windows,   { MulDiv — 96DPI 논리값을 지금 배율로 }
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
 

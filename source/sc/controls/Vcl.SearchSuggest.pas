@@ -6,7 +6,7 @@
 ///   떠 있는 동안에도 <b>계속 타이핑이 되어야</b> 하므로, 활성화되는 창이면 안 됩니다.
 ///   (같은 이유로 <c>TPopupControl.ShowAt</c> 은 쓸 수 없습니다 — 모달 루프를 돕니다.)
 ///
-///   앵커를 모르는 범용 컨트롤이라 <c>TWinControl</c> 만 받습니다. 덕분에 <c>SCSearchBox</c> 가
+///   앵커를 모르는 범용 컨트롤이라 <c>TWinControl</c> 만 받습니다. 덕분에 <c>Vcl.WinXCtrls</c> 가
 ///   이 유닛을 uses 해도 순환이 생기지 않습니다.
 /// </summary>
 unit Vcl.SearchSuggest;
@@ -22,10 +22,10 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.ScrollControl,
-  SCTheme,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 const

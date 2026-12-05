@@ -9,7 +9,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  Vcl.Controls, SCBase, SCDirect2D, Vcl.ScrollControl, SCTheme;
+  Vcl.Controls, SCBase, Vcl.Direct2D, Vcl.ScrollControl, Vcl.Themes;
 
 type
   TIdeWelcomeItem = record

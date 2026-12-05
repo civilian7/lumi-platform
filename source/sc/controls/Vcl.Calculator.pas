@@ -24,7 +24,7 @@ uses
   Vcl.Forms,
   Vcl.ButtonEdit,
   SCButtons,
-  SCDirect2D,       // 주의: Vcl.CalcEngine 앞 — TClipKind 의 ck* 멤버가 TCalcKey 의 ck* 를 가린다
+  Vcl.Direct2D,       // 주의: Vcl.CalcEngine 앞 — TClipKind 의 ck* 멤버가 TCalcKey 의 ck* 를 가린다
   Vcl.CalcEngine,
   SCLabels,
   SCPanel;
@@ -184,7 +184,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 const

@@ -18,8 +18,8 @@ uses
   System.Classes,
   System.Generics.Collections,
   Winapi.D2D1,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

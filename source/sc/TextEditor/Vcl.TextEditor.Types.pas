@@ -6,7 +6,7 @@ interface
 
 uses
   Winapi.Windows, System.Classes, System.Generics.Collections, System.SysUtils, Vcl.Controls, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics,
-  SCDirect2D,   { TD2DCanvas — 오버레이 훅이 받는 캔버스(TTextEditorPaintEvent) }
+  Vcl.Direct2D,   { TD2DCanvas — 오버레이 훅이 받는 캔버스(TTextEditorPaintEvent) }
   Vcl.TextEditor.Consts, Vcl.TextEditor.Marks;
 
 type

@@ -18,8 +18,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   Vcl.PopupControl,
   Vcl.ScrollController,   // TScrollRepeater — 스핀 버튼 연속 눌림
   SCUIAProvider,
@@ -323,7 +323,7 @@ uses
 
 type
   { SelectNext 는 protected 다 — 폼 이동을 우리가 대신하려면 이 통로가 필요하다.
-    (같은 저장소의 SCSearchBox·Vcl.TitleBarCtrls 도 같은 방식으로 부모 속성에 닿는다.) }
+    (같은 저장소의 Vcl.WinXCtrls·Vcl.TitleBarCtrls 도 같은 방식으로 부모 속성에 닿는다.) }
   TWinControlAccess = class(TWinControl);
 
 {$REGION 'TDateTimePicker'}

@@ -19,7 +19,7 @@ uses
   Vcl.DialogFooter,
   SCForm,            // TDialog — 자체 대화상자의 바탕
   Vcl.SignaturePad,
-  SCTheme;           // cdCompact — 대화상자 밀도
+  Vcl.Themes;           // cdCompact — 대화상자 밀도
 {$ENDREGION}
 
 type

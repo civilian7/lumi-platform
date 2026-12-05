@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   Vcl.PopupControl;
 {$ENDREGION}
@@ -220,9 +220,9 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Forms,
-  SCSvg,
+  Vcl.Svg,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   Vcl.Lang,
   SCColor;
 {$ENDREGION}

@@ -17,7 +17,7 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Windows,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCColor;
 {$ENDREGION}
 

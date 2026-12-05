@@ -26,7 +26,7 @@ uses
   Vcl.Container,
   SCPanel,
   SCSplitter,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -277,7 +277,7 @@ implementation
 uses
   Vcl.Lang,
   SCStyle,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }

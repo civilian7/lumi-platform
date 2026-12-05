@@ -29,7 +29,7 @@ uses
   SCComboBox,
   System.DataBinding,
   SCDateTimePicker,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.GridChangeTracker,
   Vcl.GridFilterBuilder,
   SCGridSelection,
@@ -37,10 +37,10 @@ uses
   SCGridUndo,
   SCHintWindow,
   SCScrollBarRenderer,
-  SCMaskEdit,
+  Vcl.Mask,
   SCMemo,
   System.Persistent,
-  SCPrint,
+  Vcl.Printers,
   SCProperty,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
@@ -257,7 +257,7 @@ type
   end;
 
   /// <summary>
-  ///   <b>96DPI 논리 단위</b>로 계산한 인쇄 배치 — 공용 인쇄 인프라(<c>SCPrint</c>)용.
+  ///   <b>96DPI 논리 단위</b>로 계산한 인쇄 배치 — 공용 인쇄 인프라(<c>Vcl.Printers</c>)용.
   /// </summary>
   /// <remarks>
   ///   주의: D2D 캔버스는 프린터 해상도로 만들되 DPI 를 알고 있어 <b>확대를 스스로 하므로</b>,
@@ -3265,7 +3265,7 @@ type
     /// </summary>
     /// <param name="ATitle">페이지 상단 제목. 빈 문자열이면 생략됩니다.</param>
     /// <remarks>
-    ///   공용 인쇄 인프라(<c>SCPrint</c>)를 거친다 — 벡터(XPS) 백엔드가 쓸 수 있으면
+    ///   공용 인쇄 인프라(<c>Vcl.Printers</c>)를 거친다 — 벡터(XPS) 백엔드가 쓸 수 있으면
     ///   그쪽으로, 아니면 D2D 래스터로 나간다. 화면과 <b>같은 렌더 경로</b>다.
     /// </remarks>
     procedure Print(const ATitle: string = '');
@@ -3280,7 +3280,7 @@ type
     /// </remarks>
     procedure PrintPreview(const ATitle: string = '');
 
-    { IPrintable — 공용 인쇄 인프라(SCPrint) 계약. D2D 로 종이에 그린다. }
+    { IPrintable — 공용 인쇄 인프라(Vcl.Printers) 계약. D2D 로 종이에 그린다. }
 
     /// <summary>
     ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
@@ -4408,7 +4408,6 @@ uses
   System.StrUtils,
   SCJson,
   System.JsonHelpers,
-  Vcl.Printers,
   SCBar,
   System.CrashReport,
   System.Csv,         { 붙여넣기 — 따옴표로 감싼 탭 구분 값 }
@@ -4427,7 +4426,7 @@ uses
   Vcl.PopupControl,
   System.Settings,
   SCStyle,
-  SCTheme,
+  Vcl.Themes,
   SCUtils,
   Data.Export.Manager,
   { 공개 ExportToCSV/ExportToXlsx 가 보장하는 포맷의 강제 링크 —
@@ -5679,7 +5678,7 @@ begin
   FImageCacheGen := 0;
   FCellBlobs := TDictionary<Int64, TBytes>.Create;
   // 전역 SC 테마에 맞춰 초기화한다. 테마 미초기화 시 IsDarkTheme 는 Light 로
-  // 보므로(SCTheme 규약), 다른 SC 컨트롤과 달리 그리드만 다크로 뜨던 문제를 막는다.
+  // 보므로(Vcl.Themes 규약), 다른 SC 컨트롤과 달리 그리드만 다크로 뜨던 문제를 막는다.
   if IsDarkTheme then
     FTheme := gtDark
   else
@@ -11010,7 +11009,7 @@ begin
   { 테마 색·글꼴 — 그리드와 같은 글꼴이라야 툴팁이 <b>셀 글자의 연장</b>으로 읽힌다. }
   var LHintStyle := ResolvedPartStyle('hint', ssNormal);
   var LHintBg: TColor;
-  SCResolveColor(LHintStyle.Bg, SCTheme.Theme('bg'), LHintBg);
+  SCResolveColor(LHintStyle.Bg, Vcl.Themes.Theme('bg'), LHintBg);
   FCellHint.Color := LHintBg;
   FCellHint.Font.Name := Canvas.Font.Name;
   FCellHint.Font.Size := Canvas.Font.Size;
@@ -18222,7 +18221,7 @@ begin
             아님) 1회 해석한다. }
           var LHintStyle := ResolvedPartStyle('hint', ssNormal);
           var LHintBg: TColor;
-          SCResolveColor(LHintStyle.Bg, SCTheme.Theme('bg'), LHintBg);
+          SCResolveColor(LHintStyle.Bg, Vcl.Themes.Theme('bg'), LHintBg);
           FGroupMarkerHint.Color := LHintBg;
           FGroupMarkerHint.Font.Name := SLang('system.font');
           FGroupMarkerHint.Font.Size := 9;
@@ -20395,14 +20394,14 @@ begin
     if LFilterActive then
     begin
       LD.FillRoundRect(LBoxRect, Sc96(2), FColors.FocusRect);
-      LArrowColor := SCTheme.Theme('text.inverse');
+      LArrowColor := Vcl.Themes.Theme('text.inverse');
     end
     else
     begin
       var LFill := FColors.HeaderBg;
       if LHover then
       begin
-        LFill := SCTheme.Theme('bg.hover');
+        LFill := Vcl.Themes.Theme('bg.hover');
       end;
 
       LD.FillRoundRect(LBoxRect, Sc96(2), LFill);

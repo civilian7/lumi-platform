@@ -26,8 +26,8 @@ uses
   System.Classes,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

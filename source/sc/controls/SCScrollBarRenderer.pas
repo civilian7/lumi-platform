@@ -28,8 +28,8 @@ uses
   System.Types,
   System.Math,
   Winapi.Windows,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCColor;
 {$ENDREGION}
 

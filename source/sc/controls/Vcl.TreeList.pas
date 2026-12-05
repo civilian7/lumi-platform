@@ -19,9 +19,9 @@ uses
   Vcl.Controls,
   Vcl.AnimTypes,
   SCAnimate,
-  SCDirect2D,
+  Vcl.Direct2D,
   SCGlyphs,      // TCheckGlyphState — 노드 CheckState 프로퍼티 타입 + 체크박스 글리프 SSOT
-  SCImageList,   // Images/ImageIndex 연동 — SCTreeView·Vcl.Breadcrumb 와 같은 규칙
+  Vcl.ImgList,   // Images/ImageIndex 연동 — SCTreeView·Vcl.Breadcrumb 와 같은 규칙
   SCUIAProvider,
   SCGrid,
   SCColor;
@@ -674,7 +674,7 @@ uses
   SCJson,     // JSON 저장/불러오기
   Vcl.Lang,
   SCLog,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 const

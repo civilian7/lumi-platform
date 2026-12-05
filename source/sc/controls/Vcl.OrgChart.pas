@@ -23,8 +23,8 @@ uses
   System.Generics.Collections,
   Vcl.Controls,
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
-  SCDirect2D,
-  SCPrint,         { IPrintable — 인쇄 계약 }
+  Vcl.Direct2D,
+  Vcl.Printers,         { IPrintable — 인쇄 계약 }
   SCBase,
   Vcl.ScrollControl,
   SCUIAProvider,
@@ -253,7 +253,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  SCTheme;
+  Vcl.Themes;
 {$ENDREGION}
 
 {$REGION 'TOrgNode'}

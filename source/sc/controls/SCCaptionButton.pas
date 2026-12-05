@@ -18,10 +18,10 @@ uses
   Winapi.Windows,
   Vcl.AnimTypes,
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.Lang,
-  SCTheme,
-  SCSvg,
+  Vcl.Themes,
+  Vcl.Svg,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}

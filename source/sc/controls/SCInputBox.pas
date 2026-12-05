@@ -56,7 +56,7 @@ uses
   SCForm,
   Vcl.Lang,
   SCPanel,
-  SCTheme,
+  Vcl.Themes,
   SCEvents;
 {$ENDREGION}
 

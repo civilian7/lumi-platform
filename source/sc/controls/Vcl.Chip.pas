@@ -15,8 +15,8 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCDirect2D,
-  SCTheme,
+  Vcl.Direct2D,
+  Vcl.Themes,
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -142,7 +142,7 @@ uses
   System.Math,
   SCStyle,
   Vcl.Lang,
-  SCSvg;
+  Vcl.Svg;
 {$ENDREGION}
 
 const

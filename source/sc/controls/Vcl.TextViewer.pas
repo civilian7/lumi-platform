@@ -21,9 +21,9 @@ uses
   Vcl.Clipbrd,
 
   SCBase,
-  SCDirect2D,
+  Vcl.Direct2D,
   Vcl.ScrollController,
-  SCTheme,
+  Vcl.Themes,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;

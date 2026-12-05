@@ -15,7 +15,7 @@ uses
   System.Types,
   Vcl.Graphics,
   SCCanvas,
-  SCDirect2D;
+  Vcl.Direct2D;
 {$ENDREGION}
 
 type

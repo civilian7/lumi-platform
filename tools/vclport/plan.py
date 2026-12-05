@@ -111,8 +111,9 @@ def target_of(name, path):
     if name in RENAMES:
         return RENAMES[name]
     rel = path.relative_to(SOURCE).parts
-    if name == 'Lumi':
-        return 'Lumi'
+    # done already (step 1 renamed it), or not ours to rename
+    if name == 'Lumi' or re.match(r'^(Vcl|System|Net|Data)\.', name):
+        return name
     # SC off every part (TextEditor.SCFind -> Vcl.TextEditor.Find)
     stem = '.'.join(part[2:] if re.match(r'^SC[A-Z]', part) else part for part in name.split('.'))
     if name.startswith('TextEditor'):

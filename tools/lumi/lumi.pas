@@ -1277,7 +1277,7 @@ var
   Index: TStringList;
   Win32Units: TStringList;
 begin
-  { Delphi's layout: sourcetl (the Windows bindings in rtlwin32), vcl, system, net, data, ToolsAPI }
+  { Delphi's layout: source\rtl (the Windows bindings in rtl\win32), vcl, system, net, data, ToolsAPI }
   UIDir := PlatformDir + 'source\vcl';
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';

@@ -291,13 +291,96 @@ implementation
 
 {$REGION 'uses'}
 uses
+  { (its clNone ... are compression levels: the colour is written Vcl.Graphics.clNone here) }
+  System.ZLib,      // .lottie(zip) 의 deflate 항목 풀기(raw deflate) - 외부 DLL 없이
   System.IOUtils,
   Winapi.Windows,
   Vcl.Graphics,   // TCanvas(Canvas.Handle=D2D BindDC용 HDC), TFont
   System.Log,          // 공통 로거(파일 읽기 실패 등 경고)
-  Vcl.ThorVG,       // ThorVG 바인딩(tvg_*) + 공유 엔진 lifecycle
-  System.Compress;     // .lottie(zip) 해제 — TArchiveReader(System.Zip/zlib 대체)
+  Vcl.ThorVG;       // ThorVG 바인딩(tvg_*) + 공유 엔진 lifecycle
 {$ENDREGION}
+
+{ the first animations/*.json of a .lottie (a zip): its central directory read, the entry stored or deflated.
+  nil when the archive is not one or has none (an entry over 64 MB is skipped: no Lottie JSON is that large). }
+function LottieJsonFromZip(const AZip: TBytes): TBytes;
+const
+  EndOfDirectory = $06054B50;
+  DirectoryEntry = $02014B50;
+  LocalEntry = $04034B50;
+  LargestEntry = 64 * 1024 * 1024;
+
+  function Word16(AOffset: Int64): Integer;
+  begin
+    Result := AZip[AOffset] or (AZip[AOffset + 1] shl 8);
+  end;
+
+  function Word32(AOffset: Int64): Cardinal;
+  begin
+    Result := Cardinal(AZip[AOffset]) or (Cardinal(AZip[AOffset + 1]) shl 8) or (Cardinal(AZip[AOffset + 2]) shl 16) or
+      (Cardinal(AZip[AOffset + 3]) shl 24);
+  end;
+
+begin
+  Result := nil;
+  var Size := Length(AZip);
+
+  { the end of the central directory: the last record of the archive, a comment of up to 64 KB after it }
+  var EndAt := Size - 22;
+  while (EndAt >= 0) and (EndAt >= Size - 22 - 65535) and (Word32(EndAt) <> EndOfDirectory) do
+    Dec(EndAt);
+
+  if EndAt < 0 then
+    Exit;
+
+  var Count := Word16(EndAt + 10);
+  var At := Int64(Word32(EndAt + 16));
+  for var Entry := 1 to Count do
+  begin
+    if (At + 46 > Size) or (Word32(At) <> DirectoryEntry) then
+      Exit;
+
+    var Method := Word16(At + 10);
+    var PackedSize := Int64(Word32(At + 20));
+    var Unpacked := Int64(Word32(At + 24));
+    var NameLength := Word16(At + 28);
+    var Next := At + 46 + NameLength + Word16(At + 30) + Word16(At + 32);
+    var LocalAt := Int64(Word32(At + 42));
+    if At + 46 + NameLength > Size then
+      Exit;
+
+    var Name := LowerCase(TEncoding.UTF8.GetString(AZip, At + 46, NameLength)).Replace('\', '/');
+    At := Next;
+    if not (Name.EndsWith('.json') and Name.Contains('animations/')) or (Unpacked > LargestEntry) then
+      Continue;
+
+    if (LocalAt + 30 > Size) or (Word32(LocalAt) <> LocalEntry) then
+      Exit;
+
+    var DataAt := LocalAt + 30 + Word16(LocalAt + 26) + Word16(LocalAt + 28);
+    if DataAt + PackedSize > Size then
+      Exit;
+
+    case Method of
+      0:
+        Result := Copy(AZip, DataAt, PackedSize);
+      8:
+        begin
+          var Source := TBytesStream.Create(Copy(AZip, DataAt, PackedSize));
+          { raw deflate (no zlib header): windowBits -15 }
+          var Inflater := TZDecompressionStream.Create(Source, -15, True);
+          try
+            SetLength(Result, Unpacked);
+            if (Unpacked > 0) and (Inflater.Read(Result[0], Unpacked) <> Unpacked) then
+              Result := nil;
+          finally
+            Inflater.Free;
+          end;
+        end;
+    end;
+
+    Exit;
+  end;
+end;
 
 // Lottie 파일에서 JSON 바이트를 읽는다. .lottie(dotLottie zip, 'PK')는 내부 animations/*.json 추출,
 // 그 외는 raw Lottie JSON 그대로. 실패(부재/읽기오류/손상 아카이브) 시 nil — 예외는 전파하지 않는다.
@@ -329,27 +412,7 @@ begin
   if (LBytes[0] = Ord('P')) and (LBytes[1] = Ord('K')) then
   begin
     try
-      var LReader := TArchiveReader.CreateFromMemory(LBytes);
-      try
-        var LEntry: TArchiveEntry;
-        while LReader.Next(LEntry) do
-        begin
-          // zip bomb 방어 — 64MB 초과 엔트리는 스킵(정상 Lottie JSON 을 크게 웃도는 상한)
-          if LEntry.Size > 64 * 1024 * 1024 then
-          begin
-            Continue;
-          end;
-
-          var LName := StringReplace(LEntry.Name, '\', '/', [rfReplaceAll]).ToLower;
-          if SameText(ExtractFileExt(LName), '.json') and (Pos('animations/', LName) > 0) then
-          begin
-            Result := LReader.ReadData;
-            Break;
-          end;
-        end;
-      finally
-        LReader.Free;
-      end;
+      Result := LottieJsonFromZip(LBytes);
     except
       on E: Exception do
       begin
@@ -1082,7 +1145,7 @@ begin
   FTrigger := ltFocusOrHover;
   FPlayMode := lpmLoopWhileActive;
   FColor := clWhite;
-  FHoverColor := clNone;
+  FHoverColor := Vcl.Graphics.clNone;
 
   { 카드형 기본: 라운드 테두리 표시 — 현재값 + dfm stored 기본값을 함께 설정 }
   Border.InitDefaults(True, bscRounded, clSilver, 8);
@@ -1184,12 +1247,12 @@ begin
 
   { 배경(호버색 우선) }
   var LBg := FColor;
-  if FHovering and (FHoverColor <> clNone) then
+  if FHovering and (FHoverColor <> Vcl.Graphics.clNone) then
   begin
     LBg := FHoverColor;
   end;
 
-  if LBg <> clNone then
+  if LBg <> Vcl.Graphics.clNone then
   begin
     D2D.FillRoundRect(LBox, LRadius, LBg);
   end;

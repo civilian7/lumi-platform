@@ -54,7 +54,8 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of (the IDE adds vclx and vcleditor) }
-  PlatformPackages: array[0..6] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'data', 'vclctrls', 'testing');
+  PlatformPackages: array[0..7] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'data', 'vclctrls', 'vcllottie',
+    'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclvcl');
@@ -1238,7 +1239,8 @@ begin
     [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net',
     PlatformDir + 'source\ToolsAPI'];
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
-    PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk');
+    PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk');
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1265,6 +1267,10 @@ begin
     Result := Compile(PlatformDir + 'source\data\data.dpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclctrls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
+      False);
+  { Lottie on its own (a native library of its own, sc_thorvg.dll): only an application that uses it requires it }
+  if Result then
+    Result := Compile(PlatformDir + 'source\vcl\vcllottie.dpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
       False);
   DeleteFile(Driver);
 end;
@@ -1295,7 +1301,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, vcl, data, vclctrls, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, vcl, data, vclctrls, vcllottie, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1375,7 +1381,8 @@ begin
         FileExists(PlatformDir + 'source\system\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
-      PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + NetUnits do
+      PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
+      NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

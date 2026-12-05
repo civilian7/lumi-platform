@@ -1,0 +1,17 @@
+package vcllottie;
+
+{ Lottie animations (TLottieViewer, TLottieButton): their own package, as they draw with ThorVG
+  (sc_thorvg.dll) - an application that requires it ships that library, one that does not ships none. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl;
+
+contains
+  Vcl.ThorVG,
+  Vcl.Lottie;
+
+end.

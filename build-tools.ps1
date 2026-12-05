@@ -17,8 +17,8 @@ New-Item -ItemType Directory -Force -Path $Out, (Join-Path $Root 'bin') | Out-Nu
 
 # The tools run on the platform's RTL, not the toolchain's: before there is a lumi to build it (lumi lib), the
 # RTL is built here from the same inputs - System and the native objects from the toolchain (the compiler's
-# contract), the units of tools\rtlimport\units.txt under the platform's names, the Win32.* bindings and
-# Winapi.* - with source\rtl\fpc\fpc.cfg, into out\tools\rtl. lumi lib builds the same into lib\win64.
+# contract), the units of source\rtl\units.txt, the Win32.* bindings and Winapi.* - with source\rtl\rtl.cfg,
+# into out\tools\rtl. lumi lib builds the same into lib\win64.
 $Base = Join-Path $Out 'base'
 $Rtl = Join-Path $Out 'rtl'
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Rtl
@@ -31,24 +31,23 @@ foreach ($unit in 'system', 'objpas', 'sysinit', 'sysdelay', 'fpintres') {
 }
 Copy-Item (Join-Path $Units 'rtl\moonzlib_*.o'), (Join-Path $Units 'libpcre\libmoonpcre*.a') $Base -Force
 $names = @()
-foreach ($line in Get-Content (Join-Path $Root 'tools\rtlimport\units.txt')) {
+$src = Join-Path $Root 'source\rtl'
+foreach ($line in Get-Content (Join-Path $src 'units.txt')) {
   if ($line.Trim() -eq '' -or $line.StartsWith('#')) { continue }
-  $columns = $line.Split("`t")
-  $names += $(if ($columns.Count -gt 2) { $columns[2].Trim() } else { $columns[0].Trim() })
+  $names += $line.Trim()
 }
 $names += Get-Content (Join-Path $Root 'source\rtl\win32\units.txt') | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }
-$names += Get-ChildItem (Join-Path $Root 'source\rtl\winapi\*.pas') | ForEach-Object { $_.BaseName }
+$names += Get-ChildItem (Join-Path $Root 'source\rtl\win\Winapi.*.pas') | ForEach-Object { $_.BaseName }
 $driver = Join-Path $Rtl 'toolsrtl_all.pas'
 Set-Content $driver -Encoding UTF8 -Value ("unit toolsrtl_all;`n`ninterface`n`nuses`n  " + ($names -join ",`n  ") +
   ";`n`nimplementation`n`nend.")
-$fpc = Join-Path $Root 'source\rtl\fpc'
-# LUMI_TOOLS: no memory leak report in the tools (source\rtl\fpc\rtl\win\sharedtypes.pp)
-$rtlArgs = @('-n', "@$(Join-Path $fpc 'fpc.cfg')", "-Fu$Base", "-Fo$Base", "-Fl$Base", '-FNWinapi', '-FNSystem.Win',
+# LUMI_TOOLS: no memory leak report in the tools (source\rtl\win\sharedtypes.pas)
+$rtlArgs = @('-n', "@$(Join-Path $src 'rtl.cfg')", "-Fu$Base", "-Fo$Base", "-Fl$Base", '-FNWinapi', '-FNSystem.Win',
   '-FNSystem', '-FNData', '-dLUMI_TOOLS', "-FU$Rtl", "-FE$Rtl", '-vq')
-foreach ($path in Get-Content (Join-Path $fpc 'paths.txt') | Where-Object { $_.Trim() }) {
-  $rtlArgs += "-Fu$(Join-Path $fpc $path.Trim())", "-Fi$(Join-Path $fpc $path.Trim())"
+foreach ($path in Get-Content (Join-Path $src 'paths.txt') | Where-Object { $_.Trim() }) {
+  $rtlArgs += "-Fu$(Join-Path $src $path.Trim())", "-Fi$(Join-Path $src $path.Trim())"
 }
-$rtlArgs += "-Fu$(Join-Path $Root 'source\rtl\win32')", "-Fu$(Join-Path $Root 'source\rtl\winapi')", $driver
+$rtlArgs += "-Fu$(Join-Path $Root 'source\rtl\win32')", $driver
 $log = & (Join-Path $Bin 'ppcx64.exe') @rtlArgs 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {
   $log | Select-String 'Error|Fatal' | ForEach-Object { "  $_" }

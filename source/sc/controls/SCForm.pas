@@ -993,9 +993,6 @@ const
 var
   { ShowModal 진입/종료 시 증감하는 모달 다이얼로그 활성 카운터 (UI 스레드 전용). }
   GModalDialogCount: Integer = 0;
-  { 폼-로컬 스타일시트 세대 카운터 — 폼마다 전역 고유 gen 을 부여해
-    매니저 Resolve 캐시 키가 폼 간 충돌하지 않게 한다. (UI 스레드 전용) }
-  GScopeStyleGenSeq: Integer = 0;
 
 { 주의: <b>같은 줄인지를 <c>Top</c> 으로 재지 않는다.</b> 한 줄에 높이가 다른 것들이
   나란히 서면(24px 콤보 옆 22px 버튼) 세로 가운데를 맞추느라 <c>Top</c> 이 1~2px
@@ -2108,8 +2105,7 @@ begin
   end;
 
   { 세대 증가 → Resolve 캐시 키 분리. 전역 시퀀스에서 받아 폼 간 충돌도 방지 }
-  Inc(GScopeStyleGenSeq);
-  FScopeStyleGen := GScopeStyleGenSeq;
+  FScopeStyleGen := NextScopeStyleGen;
 
   { 소멸 중에는 재적용/재그리기 생략 — 디자인 시점(핸들 미생성)에도 안전하게 }
   if csDestroying in ComponentState then

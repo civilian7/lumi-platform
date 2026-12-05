@@ -91,9 +91,8 @@
   "delphiSkip": [ "TRect", "PRect", "TPoint", "PPoint", "TSize", "PSize", "TFileTime", "PFileTime", "TSystemTime",
     "PSystemTime", "TGUID", "PGUID", "TRTLCriticalSection", "PRTLCriticalSection", "TMethod", "TObject" ],
   // and none that the RTL or the platform declares (scanned each run): Types.TPointF, Vcl.Graphics.TBitmap, ...
-  "delphiSkipScan": [ "source/rtl/fpc/rtl/inc", "source/rtl/fpc/rtl/objpas", "source/rtl/fpc/rtl/win/sharedtypes.pp",
-    "source/rtl/fpc/packages/rtl-objpas", "source/rtl/fpc/packages/vcl-compat", "source/rtl/fpc/packages/fcl-base",
-    "source/rtl/fpc/packages/fcl-db", "source/vclcompat", "source/ui", "source/sc", "source/net", "source/dbrtl",
+  "delphiSkipScan": [ "source/rtl/sys", "source/rtl/common", "source/rtl/win/sharedtypes.pas", "source/rtl/data",
+    "source/vclcompat", "source/ui", "source/sc", "source/net", "source/dbrtl",
     "source/design", "source/idectrls" ],
   "delphiKeep": [ "PSecurityAttributes", "TSecurityAttributes" ],
   // Delphi's names from C structure tags, which no rule gives: stem -> structure (T and P names)

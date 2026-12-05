@@ -23,6 +23,8 @@ type
     CloseOnSuccess: Boolean;
     { the designer shows the non-visual components (Delphi's option) }
     ShowNonVisual: Boolean;
+    { the style sheet the designed forms are drawn with (under the project's app.css): a .css file, '' none }
+    DesignStyleSheet: string;
     { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
     PaletteSort: Integer;
     PaletteUsage, PaletteRecent, PaletteFavorites, PaletteHidden: string;
@@ -220,7 +222,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
+    'showNonVisual', ShowNonVisual, 'designStyleSheet', DesignStyleSheet, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'toolCaptions', ToolCaptions, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
@@ -261,6 +263,8 @@ begin
       Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
     if Doc.Contains('showNonVisual') then
       Result.ShowNonVisual := Doc.B['showNonVisual'];
+    if Doc.Contains('designStyleSheet') then
+      Result.DesignStyleSheet := Doc.S['designStyleSheet'];
     if Doc.Contains('paletteSort') then
       Result.PaletteSort := EnsureRange(Doc.I['paletteSort'], 0, Ord(High(TIdePaletteSort)));
     if Doc.Contains('paletteUsage') then

@@ -138,6 +138,7 @@ IdeStrings.SUpdateDownloaded=Downloaded %s.
 IdeStrings.SGitMessage=Commit message
 IdeStrings.SGitCommitted=Committed: %s
 IdeStrings.SOptionsShowNonVisual=Show &non-visual components
+IdeStrings.SOptionsDesignStyleSheet=&Design style sheet
 IdeStrings.SOptionsEditor=Editor
 IdeStrings.SOptionsEditorFont=Editor &font
 IdeStrings.SOptionsEditorFontSize=&Size

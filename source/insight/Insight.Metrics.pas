@@ -7,7 +7,7 @@ unit Insight.Metrics;
 interface
 
 uses
-  SysUtils, Math, Generics.Collections, Insight.Lexer, Insight.Format;
+  SysUtils, Math, System.Generics.Collections, Insight.Lexer, Insight.Format;
 
 type
   TRoutineMetrics = record

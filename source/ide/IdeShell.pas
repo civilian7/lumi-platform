@@ -991,6 +991,8 @@ implementation
 
 {$REGION 'uses'}
 uses
+  { first: its names (TStyleSheet ...) do not hide UI.Styles' }
+  SCStyle,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
   Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer, UI.Events,
   SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
@@ -4235,6 +4237,7 @@ begin
     begin
       TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
       EmitEvent('module.saved', ['path', Tabs.Pages[Index].Hint]);
+      FormDesigner.FileSaved(Tabs.Pages[Index].Hint);
     end;
       Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
     end;
@@ -9202,6 +9205,7 @@ begin
   FormatOnSave(Editor, Tabs.ActivePage.Hint);
   Editor.SaveToFile(Tabs.ActivePage.Hint);
   EmitEvent('module.saved', ['path', Tabs.ActivePage.Hint]);
+  FormDesigner.FileSaved(Tabs.ActivePage.Hint);
   { the counts again (the saved code is what they count) }
   CodeInsight.RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
   CodeInsight.RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
@@ -11602,12 +11606,17 @@ end;
 
 procedure TStyleClassEditor.GetValues(AList: TStrings);
 begin
+  { the project's classes (app.css) first, then the utility classes every program has (bg-blue-600, rounded-lg) }
   var Shell := TIdeShell(Inspector.Owner);
-  if Shell.FFolder = '' then
-    Exit;
-  var Sheet := TPath.Combine(Shell.FFolder, 'app.css');
-  if FileExists(Sheet) then
-    for var Name in StyleSheetClasses(Shell.UnitText(Sheet)) do
+  if Shell.FFolder <> '' then
+  begin
+    var Sheet := TPath.Combine(Shell.FFolder, 'app.css');
+    if FileExists(Sheet) then
+      for var Name in StyleSheetClasses(Shell.UnitText(Sheet)) do
+        AList.Add(Name);
+  end;
+  for var Name in StyleSheetClasses(SCUtilityStyleSheetCss) do
+    if AList.IndexOf(Name) < 0 then
       AList.Add(Name);
 end;
 

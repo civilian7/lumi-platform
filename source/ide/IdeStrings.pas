@@ -153,6 +153,7 @@ resourcestring
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
+  SOptionsDesignStyleSheet = '디자인 스타일 시트(&D)';
   SOptionsEditor = '편집기';
   SOptionsEditorFont = '편집기 글꼴(&F)';
   SOptionsEditorFontSize = '크기(&S)';
@@ -595,7 +596,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..560] of TSCResStringItem = (
+  IdeStringItems: array[0..561] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -735,6 +736,7 @@ const
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),
+    (Res: @SOptionsDesignStyleSheet; Name: 'SOptionsDesignStyleSheet'),
     (Res: @SOptionsEditor; Name: 'SOptionsEditor'),
     (Res: @SOptionsEditorFont; Name: 'SOptionsEditorFont'),
     (Res: @SOptionsEditorFontSize; Name: 'SOptionsEditorFontSize'),

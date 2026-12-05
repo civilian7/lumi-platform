@@ -12,7 +12,7 @@ unit Insight.Outline;
 interface
 
 uses
-  SysUtils, Classes, Math, Generics.Collections, Insight.Lexer;
+  SysUtils, Classes, Math, System.Generics.Collections, Insight.Lexer;
 
 type
   TOutlineKind = (okFile, okUses, okUsedUnit, okTypeSection, okClass, okRecord, okInterface, okEnum, okTypeAlias,

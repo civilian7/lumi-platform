@@ -1,0 +1,156 @@
+unit LumiRun;
+
+{ Running another program from the tools: its output read as it comes (stdout, stderr with it or not), its exit
+  code; or started on its own and stopped later (a test server). CreateProcess with pipes, on the platform's
+  RTL (FPC's Process unit is not part of it). Arguments are quoted as Windows' command line parser reads them
+  (CommandLineToArgvW). }
+
+interface
+
+{$REGION 'uses'}
+uses
+  Winapi.Windows, System.SysUtils;
+{$ENDREGION}
+
+type
+  { a piece of the output as it comes (bytes as written: the tools' children write UTF-8) }
+  TRunChunk = reference to procedure(const AChunk: RawByteString);
+
+{ AExe with AArgs in ADir ('' the current folder), no console window; its output (stderr too when
+  AWithStderr) given to AOnChunk as it comes (nil: none) and returned whole; the exit code. EOSError when it
+  cannot start. }
+function RunCapture(const AExe: string; const AArgs: array of string; const ADir: string; AWithStderr: Boolean;
+  AOnChunk: TRunChunk; out AOutput: RawByteString): Cardinal;
+
+{ AExe with AArgs started on its own (no console window, no pipes): its process handle, for StopProcess.
+  EOSError when it cannot start. }
+function StartProcess(const AExe: string; const AArgs: array of string): THandle;
+
+{ the process ended (when it still runs) and its handle closed; 0 afterwards }
+procedure StopProcess(var AProcess: THandle);
+
+{ an argument as the command line carries it: quoted when it has a space, a tab or a quote, or is empty }
+function QuoteArgument(const AArg: string): string;
+
+implementation
+
+function QuoteArgument(const AArg: string): string;
+begin
+  if (AArg <> '') and (LastDelimiter(' '#9'"', AArg) = 0) then
+    Exit(AArg);
+  Result := '"';
+  var Backslashes := 0;
+  for var Character in AArg do
+  begin
+    if Character = '\' then
+    begin
+      Inc(Backslashes);
+      Continue;
+    end;
+    { backslashes before a quote are doubled, and the quote escaped }
+    if Character = '"' then
+      Result := Result + StringOfChar('\', Backslashes * 2 + 1) + '"'
+    else
+      Result := Result + StringOfChar('\', Backslashes) + Character;
+    Backslashes := 0;
+  end;
+  { backslashes before the closing quote are doubled }
+  Result := Result + StringOfChar('\', Backslashes * 2) + '"';
+end;
+
+function CommandLine(const AExe: string; const AArgs: array of string): string;
+begin
+  Result := QuoteArgument(AExe);
+  for var Arg in AArgs do
+    Result := Result + ' ' + QuoteArgument(Arg);
+end;
+
+function Launch(const AExe: string; const AArgs: array of string; const ADir: string; AStdout, AStderr: THandle;
+  out AInfo: TProcessInformation): Boolean;
+begin
+  var Startup: TStartupInfoW := Default(TStartupInfoW);
+  Startup.cb := SizeOf(Startup);
+  if AStdout <> 0 then
+  begin
+    Startup.dwFlags := STARTF_USESTDHANDLES;
+    Startup.hStdInput := GetStdHandle(STD_INPUT_HANDLE);
+    Startup.hStdOutput := AStdout;
+    Startup.hStdError := AStderr;
+  end;
+  { CreateProcessW may write into the command line: a copy of its own }
+  var Line := CommandLine(AExe, AArgs);
+  UniqueString(Line);
+  var Dir: PWideChar := nil;
+  if ADir <> '' then
+    Dir := PWideChar(ADir);
+  Result := CreateProcessW(nil, PWideChar(Line), nil, nil, AStdout <> 0, CREATE_NO_WINDOW, nil, Dir, Startup, AInfo);
+end;
+
+function RunCapture(const AExe: string; const AArgs: array of string; const ADir: string; AWithStderr: Boolean;
+  AOnChunk: TRunChunk; out AOutput: RawByteString): Cardinal;
+begin
+  AOutput := '';
+  var Security: TSecurityAttributes := Default(TSecurityAttributes);
+  Security.nLength := SizeOf(Security);
+  Security.bInheritHandle := True;
+  var ReadEnd, WriteEnd: THandle;
+  if not CreatePipe(ReadEnd, WriteEnd, @Security, 0) then
+    RaiseLastOSError;
+  try
+    { the child inherits the write end only }
+    SetHandleInformation(ReadEnd, HANDLE_FLAG_INHERIT, 0);
+    var ErrorEnd := if AWithStderr then WriteEnd else GetStdHandle(STD_ERROR_HANDLE);
+    var Info: TProcessInformation;
+    if not Launch(AExe, AArgs, ADir, WriteEnd, ErrorEnd, Info) then
+      raise EOSError.CreateFmt('cannot start %s: %s', [AExe, SysErrorMessage(GetLastError)]);
+    { ours closed: the pipe ends when the child (and what it started with the handle) is done }
+    CloseHandle(WriteEnd);
+    WriteEnd := 0;
+    try
+      var Chunk: array[0..4095] of Byte;
+      var Count: DWORD := 0;
+      while ReadFile(ReadEnd, Chunk[0], SizeOf(Chunk), Count, nil) and (Count > 0) do
+      begin
+        var Part: RawByteString;
+        SetString(Part, PAnsiChar(@Chunk[0]), Count);
+        AOutput := AOutput + Part;
+        if Assigned(AOnChunk) then
+          AOnChunk(Part);
+      end;
+      WaitForSingleObject(Info.hProcess, INFINITE);
+      Result := 0;
+      GetExitCodeProcess(Info.hProcess, Result);
+    finally
+      CloseHandle(Info.hThread);
+      CloseHandle(Info.hProcess);
+    end;
+  finally
+    CloseHandle(ReadEnd);
+    if WriteEnd <> 0 then
+      CloseHandle(WriteEnd);
+  end;
+end;
+
+function StartProcess(const AExe: string; const AArgs: array of string): THandle;
+begin
+  var Info: TProcessInformation;
+  if not Launch(AExe, AArgs, '', 0, 0, Info) then
+    raise EOSError.CreateFmt('cannot start %s: %s', [AExe, SysErrorMessage(GetLastError)]);
+  CloseHandle(Info.hThread);
+  Result := Info.hProcess;
+end;
+
+procedure StopProcess(var AProcess: THandle);
+begin
+  if AProcess = 0 then
+    Exit;
+  if WaitForSingleObject(AProcess, 0) = WAIT_TIMEOUT then
+  begin
+    TerminateProcess(AProcess, 0);
+    WaitForSingleObject(AProcess, 5000);
+  end;
+  CloseHandle(AProcess);
+  AProcess := 0;
+end;
+
+end.

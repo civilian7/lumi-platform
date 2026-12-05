@@ -13,7 +13,7 @@ program lumilsp;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Process, Net.Json, LumiUses;
+  Windows, SysUtils, Classes, Net.Json, LumiUses, LumiRun;
 
 var
   StdIn, StdOut: THandleStream;
@@ -180,33 +180,12 @@ end;
 { ---- diagnostics ---- }
 
 function RunLumi(const ADir: string): TJsonObject;
-var
-  P: TProcess;
-  Buf: TBytesStream;
-  Chunk: array[0..4095] of Byte;
-  N: Integer;
 begin
-  P := TProcess.Create(nil);
-  Buf := TBytesStream.Create;
-  try
-    P.Executable := LumiExe;
-    P.Parameters.Add('build');
-    P.Parameters.Add(ADir);
-    P.Parameters.Add('--json');
-    P.Options := [poUsePipes, poNoConsole];
-    P.Execute;
-    repeat
-      N := P.Output.Read(Chunk, SizeOf(Chunk));
-      if N > 0 then Buf.Write(Chunk, N);
-    until (N = 0) and not P.Running;
-    P.WaitOnExit;
-    Result := ParseJsonObject(TEncoding.UTF8.GetString(Buf.Bytes, 0, Buf.Size));
-    if Result = nil then
-      Result := TJsonObject.Create;
-  finally
-    Buf.Free;
-    P.Free;
-  end;
+  var Raw: RawByteString;
+  RunCapture(LumiExe, ['build', ADir, '--json'], '', False, nil, Raw);
+  Result := ParseJsonObject(UTF8Decode(Raw));
+  if Result = nil then
+    Result := TJsonObject.Create;
 end;
 
 procedure PublishFor(const ADocPath: string);

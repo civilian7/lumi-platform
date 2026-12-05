@@ -116,3 +116,27 @@ paths.txt·rtlwin.dpk 정리). lib 어디에도 그 ppu 가 없고, 남은 참�
 - 메시지 레코드·COM(ActiveX·ComObj)의 형이 다르면 런타임에만 드러나는 오류(크기·호출 규약)가 생길 수 있다 —
   win32 크기 검사(MSVC 1616/1757 비교)와 셀프 테스트로 잡는다.
 - 컴파일러 수정이 필요해 보이면 docs\compiler-backlog.md 에 적고 도구·라이브러리로 우회한다.
+
+## RTL 정리 (2026-12-05, 이어서)
+
+사용자 "source/rtl 은 여전히 정리가 미흡함. fpc 의존성을 최소화하고 나머지들도 정리해" — 범위 "전부".
+
+- **배치는 델파이처럼**: `source\rtl\fpc`(FPC 트리 rtl\...·packages\*\src) 를 없애고 `sys`(System.SysUtils·Types·
+  TypInfo·Variants·Character ...)·`common`(System.Classes·Math·StrUtils·IOUtils·Generics.*·RegularExpressions ...)·
+  `win`(Winapi.*·System.Win.*·winrtl·sharedtypes·leaktrack)·`data`(Data.DB·FmtBcd·memds) 로. `winapi` 폴더는
+  델파이의 rtl\win 처럼 `win` 에 합쳤다. `win32` 는 생성 바인딩 그대로. 파일은 `.pas`, 델파이에 이름이 있는
+  유닛은 그 철자(System.IOUtils.pas). git mv 라 이력이 이어진다. 출처는 `source\rtl\ORIGIN.md`.
+- **빌드 파일**: `fpc.cfg`·`manifest.txt`·`paths.txt` 와 `tools\rtlimport\units.txt` 대신 `source\rtl\rtl.cfg`·
+  `paths.txt`·`units.txt`(플랫폼 이름 한 줄씩). lumi lib 는 `lib\win64\rtl` 에(전 `lib\win64\fpc`).
+  `tools\rtlimport` 는 은퇴.
+- **조건 갈래 걷기**: `tools\unifdef`(파스칼 unifdef, 삼가 평가) 로 Win64·x86-64·이 컴파일러에서 정해지는
+  `{$IFDEF}` 를 소스에서 풀었다 — 131파일, 조건 1554개, 갈래 1196개, 6,488줄 감소. 정의 목록
+  `tools\unifdef\win64.defines` 는 `ppcx64 -va` 의 "Macro defined/undefined" 최종 상태(95개).
+- **죽은 유닛 삭제**: regexpr, process·pipes(fcl-process), dom·dtdmodel·xmlread·xmlreader·xmltextreader·xmlutils
+  (fcl-xml), uriparser. 도구는 `tools\common\LumiRun`(CreateProcess·파이프)·`LumiXml`(.dproj 읽기) 로.
+  System.NetEncoding 의 쓰지 않던 xmlread 참조도 뺐다. 똑같은 varerror.inc 두 벌은 하나로.
+- **래퍼 정리**: widestrutils 와 System.WideStrUtils(전달 + PWideChar 루틴) 를 System.WideStrUtils 하나로.
+- **generics 도 델파이 이름**: generics.collections·generics.defaults → System.Generics.Collections·.Defaults(전달
+  유닛 삭제). 예전 컴파일러 결함은 6cf2dd2c 뒤로 재현되지 않는다(`E:\ide\docs\compiler-backlog.md`).
+- **종료 코드 217**: 셀프 테스트의 인터페이스 변수(ISCStyleScope)가 디자인 표면이 닫힌 뒤 풀리며 해제된 폼의
+  `_Release` 를 불렀다. 쓰고 바로 nil.

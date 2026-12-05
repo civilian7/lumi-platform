@@ -133,12 +133,17 @@ function CheckStyles(AKnownType: TKnownType; AFormNames: TFormNames): TStyleDiag
   T<type>[.class][::part][:state] (one compound, one class, one state; :active
   as :pressed), variables resolved, colors as #rrggbb or transparent (so
   light-dark(), color-mix(), AccentColor work for it), in the current scheme.
-  Only the application sheets (RegisterAppStyle, SetAppStyleText). }
+  Only the application sheets (RegisterAppStyle, SetAppStyleText). A rule of
+  one class and no type (.primary) is the library's too: .primary.
+  ForeignStyleTextOf: the same for style sheets given as text (a form
+  designer's: the sheets of the application it designs, not its own), with the
+  default sheet's variables under them. }
 procedure RegisterForeignStyleTypes(const APrefix: string);
 { Another library's types by name (its controls' class names without the T: Bevel for TBevel), for when no
   prefix tells them apart; AOwner is what ForeignStyleText is asked with. }
 procedure RegisterForeignStyleTypeNames(const AOwner: string; const ANames: array of string);
 function ForeignStyleText(const APrefix: string): string;
+function ForeignStyleTextOf(const ASheets: array of string; const APrefix: string): string;
 
 { AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
 function MixColor(const AFrom, ATo: TStyleColor; AProgress: Single): TStyleColor;
@@ -1800,62 +1805,89 @@ begin
     (AName = 'bg') or (AName = 'border-color');
 end;
 
-function ForeignStyleText(const APrefix: string): string;
+{ the rules of ASheets for the library APrefix, with the variables of the default sheet and ASheets }
+function ForeignRulesOf(ASheets: TList; const APrefix: string): string;
 begin
   Result := '';
+  { the variables every application rule can use }
+  var Vars: TStringArray := nil;
+  for var SheetIndex := -1 to ASheets.Count - 1 do
+  begin
+    var Sheet := if SheetIndex < 0 then GDefault else TSheet(ASheets[SheetIndex]);
+    for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+      if SchemeApplies(TRule(Sheet.Rules[RuleIndex])) then
+        for var Decl in TRule(Sheet.Rules[RuleIndex]).Decls do
+          if Copy(Decl.Name, 1, 2) = '--' then
+            PushStr(Vars, Decl.Name + '=' + Decl.Value);
+  end;
+  for var SheetIndex := 0 to ASheets.Count - 1 do
+  begin
+    var Sheet := TSheet(ASheets[SheetIndex]);
+    for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+    begin
+      var Rule := TRule(Sheet.Rules[RuleIndex]);
+      if (Length(Rule.Compounds) <> 1) or not SchemeApplies(Rule) then
+        Continue;
+      var Compound := Rule.Compounds[0];
+      { a class alone (.primary) is every library's; a type is the library's when its name says so }
+      var ClassOnly := (Compound.TypeName = '') and not Compound.Root and (Length(Compound.Classes) = 1);
+      if (not ClassOnly and (ForeignPrefixOf(Compound.TypeName) <> APrefix)) or (Length(Compound.Classes) > 1) or
+        (StateCount(Compound.States) > 1) or (Compound.Id <> '') then
+        Continue;
+      var Selector := if ClassOnly then '' else 'T' + Compound.TypeName;
+      if Length(Compound.Classes) = 1 then
+        Selector := Selector + '.' + Compound.Classes[0];
+      if Compound.Part <> '' then
+        Selector := Selector + '::' + Compound.Part;
+      for var State in Compound.States do
+        Selector := Selector + ':' + (case State of
+          ssHover: 'hover'; ssActive: 'pressed'; ssFocus: 'focus'; ssDisabled: 'disabled';
+          ssChecked: 'checked'; ssSelected: 'selected'; end);
+      var Body := '';
+      for var Decl in Rule.Decls do
+      begin
+        if Copy(Decl.Name, 1, 2) = '--' then
+          Continue;
+        var Value, Missing: string;
+        if not ResolveVars(Decl.Value, Vars, Value, Missing) then
+          Continue;
+        var Color: TStyleColor;
+        if IsColorProperty(Decl.Name) and ParseColor(Value, Color) then
+          Value := if Color.A <= 0 then 'transparent' else '#' + IntToHex(Color.Rgb and $FFFFFF, 6);
+        Body := Body + ' ' + Decl.Name + ': ' + Value + ';';
+      end;
+      if Body <> '' then
+        Result := Result + Selector + ' {' + Body + ' }' + LineEnding;
+    end;
+  end;
+end;
+
+function ForeignStyleText(const APrefix: string): string;
+begin
   EnterCriticalSection(GLock);
   try
-    { the variables every application rule can use }
-    var Vars: TStringArray := nil;
-    for var SheetIndex := -1 to GApp.Count - 1 do
-    begin
-      var Sheet := if SheetIndex < 0 then GDefault else TSheet(GApp[SheetIndex]);
-      for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
-        if SchemeApplies(TRule(Sheet.Rules[RuleIndex])) then
-          for var Decl in TRule(Sheet.Rules[RuleIndex]).Decls do
-            if Copy(Decl.Name, 1, 2) = '--' then
-              PushStr(Vars, Decl.Name + '=' + Decl.Value);
-    end;
-    for var SheetIndex := 0 to GApp.Count - 1 do
-    begin
-      var Sheet := TSheet(GApp[SheetIndex]);
-      for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
-      begin
-        var Rule := TRule(Sheet.Rules[RuleIndex]);
-        if (Length(Rule.Compounds) <> 1) or not SchemeApplies(Rule) then
-          Continue;
-        var Compound := Rule.Compounds[0];
-        if (ForeignPrefixOf(Compound.TypeName) <> APrefix) or (Length(Compound.Classes) > 1) or
-          (StateCount(Compound.States) > 1) or (Compound.Id <> '') then
-          Continue;
-        var Selector := 'T' + Compound.TypeName;
-        if Length(Compound.Classes) = 1 then
-          Selector := Selector + '.' + Compound.Classes[0];
-        if Compound.Part <> '' then
-          Selector := Selector + '::' + Compound.Part;
-        for var State in Compound.States do
-          Selector := Selector + ':' + (case State of
-            ssHover: 'hover'; ssActive: 'pressed'; ssFocus: 'focus'; ssDisabled: 'disabled';
-            ssChecked: 'checked'; ssSelected: 'selected'; end);
-        var Body := '';
-        for var Decl in Rule.Decls do
-        begin
-          if Copy(Decl.Name, 1, 2) = '--' then
-            Continue;
-          var Value, Missing: string;
-          if not ResolveVars(Decl.Value, Vars, Value, Missing) then
-            Continue;
-          var Color: TStyleColor;
-          if IsColorProperty(Decl.Name) and ParseColor(Value, Color) then
-            Value := if Color.A <= 0 then 'transparent' else '#' + IntToHex(Color.Rgb and $FFFFFF, 6);
-          Body := Body + ' ' + Decl.Name + ': ' + Value + ';';
-        end;
-        if Body <> '' then
-          Result := Result + Selector + ' {' + Body + ' }' + LineEnding;
-      end;
-    end;
+    Result := ForeignRulesOf(GApp, APrefix);
   finally
     LeaveCriticalSection(GLock);
+  end;
+end;
+
+function ForeignStyleTextOf(const ASheets: array of string; const APrefix: string): string;
+begin
+  var Sheets := TList.Create;
+  try
+    for var Text in ASheets do
+      Sheets.Add(TSheet.Create(Text, ''));
+    EnterCriticalSection(GLock);
+    try
+      Result := ForeignRulesOf(Sheets, APrefix);
+    finally
+      LeaveCriticalSection(GLock);
+    end;
+  finally
+    for var Index := 0 to Sheets.Count - 1 do
+      TSheet(Sheets[Index]).Free;
+    Sheets.Free;
   end;
 end;
 

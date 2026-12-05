@@ -28,10 +28,10 @@ $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object 
 $roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
   $r
-  # source\rtl\fpc, win32 and winapi: the FPC units, the Windows API bindings and Delphi's Winapi.* names over
-  # them are built by lumi lib with their own options (lib\win64\fpc, static.cfg); their sources on this path
+  # source\rtl's units (sys, common, win, data), the Windows API bindings (win32) and Delphi's Winapi.* names
+  # over them are built by lumi lib with their own options (lib\win64\rtl, static.cfg); their sources on this path
   # would be recompiled here with the SC profile's
-  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(fpc|win32|winapi)(\\|$)' } | ForEach-Object FullName
+  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(sys|common|win|data|win32)(\\|$)' } | ForEach-Object FullName
 }
 # the IDE's open API from its one source (source\ide\api\*.json): IdeApiDefs.pas and api\README.md written again,
 # the menu commands without a method warned (LUMI3001)

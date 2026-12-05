@@ -7,17 +7,33 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.FormFile, UI.Designer,
-  SCPageControl, SCBar, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  SCPageControl, SCBar, SCStyle, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, IdeDesignArea;
 {$ENDREGION}
 
 type
+  { the form being designed: a platform form with the style sheet its controls are drawn with (SCStyle's scope:
+    the IDE's design sheet and the project's app.css), not the IDE's own }
+  TDesignSurface = class(UI.Forms.TForm, ISCStyleScope)
+  private
+    FStyleSheet: TStyleSheet;
+    FStyleText: string;
+    FStyleGen: Integer;
+  public
+    destructor Destroy; override;
+    function ScopeStyleSheet: TStyleSheet;
+    function ScopeStyleGen: Integer;
+    { the sheet in SCStyle's syntax ('' none); its controls drawn again }
+    procedure SetStyleText(const AText: string);
+    property StyleText: string read FStyleText;
+  end;
+
   { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
   TDesign = class
     FileName: string;
-    Surface: UI.Forms.TForm;
+    Surface: TDesignSurface;
     Designed: TDesignedForm;
     Designer: TFormDesigner;
     Modified: Boolean;
@@ -90,6 +106,11 @@ type
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
     procedure PlaceDesigns;
+    { the design's style sheet: Tools > Options' design style sheet with the project's app.css over it, for the
+      SC controls on the form (the IDE's own look stays) }
+    procedure ApplyDesignStyles(ADesign: TDesign);
+    { a file saved in an editor: a style sheet (app.css, the design sheet) restyles the open designs }
+    procedure FileSaved(const AFileName: string);
     procedure ToggleFormUnit;
     { the tab's form shown as text (Alt+F12) and in front of its code: the design side, as Delphi's }
     function FormTextShowing: Boolean;
@@ -136,7 +157,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.TypInfo, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
+  System.IOUtils, System.UITypes, System.TypInfo, UI.Styles, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
   SCListBox, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -606,7 +627,7 @@ begin
   Result := TDesign.Create;
   Result.FileName := AFileName;
   { owned by the shell: it goes with it (after the shell's destructor lets go of it) }
-  Result.Surface := UI.Forms.TForm.Create(Shell);
+  Result.Surface := TDesignSurface.Create(Shell);
   { designing, as in Delphi's designer: every component the surface owns is (the owner passes it on when it
     takes one, before the component's constructor body) - SC's controls keep their design-time values then
     (TEdit's font is not resized by the density) and a timer does not fire }
@@ -635,6 +656,8 @@ begin
   Backdrop.Visible := False;
   Backdrop.Parent := Page;
   Result.Surface.Parent := Backdrop;
+  { the sheet before the form's controls are made: they are drawn with it from the start }
+  ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   Result.IsDataModule := FileExists(UnitFile) and
     LowerCase(TFile.ReadAllText(UnitFile, TEncoding.UTF8)).Replace(' ', '').Contains('=class(tdatamodule)');
@@ -686,6 +709,64 @@ begin
   Result := DesignOnPage(Shell.Tabs.ActivePage);
   if Assigned(Result) and not Result.Showing then
     Result := nil;
+end;
+
+destructor TDesignSurface.Destroy;
+begin
+  FreeAndNil(FStyleSheet);
+  inherited Destroy;
+end;
+
+function TDesignSurface.ScopeStyleSheet: TStyleSheet;
+begin
+  Result := FStyleSheet;
+end;
+
+function TDesignSurface.ScopeStyleGen: Integer;
+begin
+  Result := FStyleGen;
+end;
+
+procedure TDesignSurface.SetStyleText(const AText: string);
+begin
+  if AText = FStyleText then
+    Exit;
+  FStyleText := AText;
+  if AText = '' then
+    FreeAndNil(FStyleSheet)
+  else
+  begin
+    if FStyleSheet = nil then
+      FStyleSheet := TStyleSheet.Create;
+    FStyleSheet.Parse(AText);
+  end;
+  { a new generation: SCStyle's cache keeps each scope's styles apart by it }
+  FStyleGen := NextScopeStyleGen;
+  Invalidate;
+end;
+
+procedure TIdeFormDesigner.ApplyDesignStyles(ADesign: TDesign);
+begin
+  var Sheets: TArray<string> := nil;
+  var DesignSheet := Shell.Options.DesignStyleSheet;
+  if (DesignSheet <> '') and FileExists(DesignSheet) then
+    Sheets := Sheets + [TFile.ReadAllText(DesignSheet, TEncoding.UTF8)];
+  { the project's look, as the program has it (every form of it gets app.css) }
+  var AppSheet := '';
+  if Shell.FFolder <> '' then
+    AppSheet := TPath.Combine(Shell.FFolder, 'app.css');
+  if (AppSheet = '') or not FileExists(AppSheet) then
+    AppSheet := TPath.Combine(ExtractFilePath(ADesign.FileName), 'app.css');
+  if FileExists(AppSheet) then
+    Sheets := Sheets + [TFile.ReadAllText(AppSheet, TEncoding.UTF8)];
+  ADesign.Surface.SetStyleText(if Length(Sheets) = 0 then '' else ForeignStyleTextOf(Sheets, 'SC'));
+end;
+
+procedure TIdeFormDesigner.FileSaved(const AFileName: string);
+begin
+  if SameText(ExtractFileExt(AFileName), '.css') then
+    for var Open in Designs do
+      ApplyDesignStyles(Open);
 end;
 
 { each design's window over its tab's area when that tab shows, hidden otherwise }

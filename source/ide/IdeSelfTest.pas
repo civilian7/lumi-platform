@@ -17,6 +17,8 @@ implementation
 
 {$REGION 'uses'}
 uses
+  { first: its names (TStyleSheet ...) do not hide the platform's }
+  SCStyle,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
@@ -3069,8 +3071,32 @@ begin
     Shell.Settings.ApplyOptions;
     Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
       (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
+    { the design style sheet (Tools > Options): the designed form's controls drawn with it, in the platform's CSS
+      (variables resolved), the IDE's own look not }
+    var DesignSheetFile := ExtractFilePath(MainFile) + 'design-test.css';
+    TFile.WriteAllText(DesignSheetFile, ':root { --brand: #123456; }'#10'.brand { background-color: var(--brand); }'#10,
+      TEncoding.UTF8);
+    var DesignOptions := Shell.Options;
+    DesignOptions.DesignStyleSheet := DesignSheetFile;
+    Shell.Options := DesignOptions;
+    Shell.Settings.ApplyOptions;
+    { 주의: 인터페이스 변수는 여기서 바로 놓는다 — 프로시저 끝까지 두면 디자인 표면(폼)이 닫힌 뒤에
+      해제된 폼의 _Release 를 부른다(종료 코드 217) }
+    var DesignScope := ScOwningStyleForm(NewDesign.Surface);
+    var HasDesignScope := Assigned(DesignScope);
+    DesignScope := nil;
+    var InDesign := TStyleManager.Instance.Resolve('TPanel', 'brand', TSCStyleState.ssNormal,
+      NewDesign.Surface.ScopeStyleSheet, NewDesign.Surface.ScopeStyleGen).Bg;
+    var InIde := TStyleManager.Instance.Resolve('TPanel', 'brand', TSCStyleState.ssNormal).Bg;
+    Check('design style sheet', HasDesignScope and (InDesign = TColor($563412)) and (InIde <> InDesign),
+      NewDesign.Surface.StyleText);
     Shell.Options := OldOptions;
     Shell.Settings.ApplyOptions;
+    TFile.Delete(DesignSheetFile);
+    { the utility classes (Tailwind's names) every program has, in the inspector's StyleClass list too }
+    var Utility := TStyleManager.Instance.Resolve('TPanel', 'bg-blue-600 rounded-lg text-white', TSCStyleState.ssNormal);
+    Check('utility classes', (Utility.Bg = TColor($EB6325)) and (Utility.Radius = 8) and (Utility.Fg = TColor($FFFFFF)) and
+      (Pos('.text-2xl {', SCUtilityStyleSheetCss) > 0), IntToHex(Utility.Bg, 6) + ' ' + IntToStr(Utility.Radius));
     { Find in Files: the form class's name in the project's units }
     var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
     Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
@@ -3665,7 +3691,7 @@ begin
       end;
       { a package's frame in the leak report: its source in the platform's source folder }
       var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
-        '..\..\source\rtl\fpc\rtl\objpas\classes\lists.inc');
+        '..\..\source\rtl\common\lists.inc');
       Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('lists.inc'), PackageSource);
       { the TStrings Visualizer: lumidbg's members of a string list - its strings (quotes doubled inside), not its
         fields; which values it is offered for }

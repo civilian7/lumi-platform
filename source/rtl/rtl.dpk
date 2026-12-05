@@ -36,17 +36,12 @@ contains
   generics.memoryexpanders,
   generics.helpers,
   generics.hashes,
-  generics.defaults,
-  generics.collections,
-  { FPC's generic units under Delphi's names (uses export) }
   System.Generics.Defaults,
   System.Generics.Collections,
   System.Math,
   System.SyncObjs,
-  system.threading,
+  System.Threading,
   System.Contnrs,
-  widestrutils,
-  { FPC's widestrutils under Delphi's name, with the PWideChar routines it lacks }
   System.WideStrUtils,
   System.Variants,
   { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) }

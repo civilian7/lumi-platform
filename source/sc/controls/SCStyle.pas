@@ -163,6 +163,12 @@ type
     ///   프리셋은 켜켜이 쌓이는 레이어가 아니라 서로 대체하는 대안이다.
     /// </summary>
     FPresetSheet: TStyleSheet;
+    /// <summary>
+    ///   유틸리티 클래스 시트(SCStyleUtility.inc, Tailwind 이름: bg-blue-600, rounded-lg ...).
+    ///   생성 시 1회 로드. 프리셋 위·앱 전역 시트 아래 — 프리셋이 타입 규칙으로 덮지 못하고,
+    ///   앱 시트의 규칙은 여전히 이긴다.
+    /// </summary>
+    FUtilitySheet: TStyleSheet;
     /// <summary>등록된 프리셋 레지스트리. 키 = 프리셋 이름. 내장·앱 프리셋을 구분하지 않는다.</summary>
     FPresets: TDictionary<string, TPresetEntry>;
     /// <summary>현재 적용된 프리셋 이름(빈 문자열 = 없음). 선택 UI 가 표시에 쓴다.</summary>
@@ -345,7 +351,7 @@ type
 
 /// <summary>
 ///   주어진 컨트롤의 부모 폼이 ISCStyleScope 를 구현하면 그 스코프를 반환한다.
-///   Vcl.Forms.GetParentForm 으로 폼을 찾고 Supports 로 질의. 실패 시 nil.
+///   가장 가까운 플랫폼 폼(UI.Forms.TForm)을 찾고 Supports 로 질의. 실패 시 nil.
 /// </summary>
 /// <param name="AControl">스코프를 조회할 컨트롤.</param>
 /// <returns>부모 폼의 ISCStyleScope. 없으면 nil.</returns>
@@ -353,6 +359,19 @@ function ScOwningStyleForm(AControl: TControl): ISCStyleScope;
 
 /// <summary>모든 필드가 미설정인 빈 스타일을 반환한다.</summary>
 function SCEmptyStyle: TSCStyle;
+
+/// <summary>
+///   유틸리티 클래스 시트의 CSS 텍스트(Tailwind 이름·팔레트, SC 가 그리는 속성만).
+///   모든 앱에 들어 있다 — StyleClass := 'bg-blue-600 text-white rounded-lg'.
+///   IDE 의 StyleClass 목록이 여기서 클래스 이름을 읽는다.
+/// </summary>
+function SCUtilityStyleSheetCss: string;
+
+/// <summary>
+///   범위 시트의 새 세대 번호(프로세스 안에서 유일). ISCStyleScope 를 구현하는 쪽이 시트를
+///   바꿀 때마다 받는다 — Resolve 캐시 키가 세대로 범위를 가르므로 범위끼리 겹치면 안 된다.
+/// </summary>
+function NextScopeStyleGen: Integer;
 
 /// <summary>스타일 색이 설정됐으면 그것을, 아니면 기본(Theme)색을 반환.</summary>
 /// <param name="AStyle">스타일에서 읽은 색. clNone·clDefault 이면 미설정.</param>
@@ -440,16 +459,35 @@ implementation
 
 {$REGION 'uses'}
 uses
+  System.Classes,
   System.IOUtils,
   System.Generics.Defaults,
   System.Win.Registry,
   Winapi.Windows,
   Vcl.Forms,
+  UI.Forms,
   SCLog,
   SCStyleDefaults,
   SCTheme,
   SCLang;
 {$ENDREGION}
+
+{ SCUtilitySheet: generated (source/sc/tools/gen-utility-css.py) }
+{$I SCStyleUtility.inc}
+
+function SCUtilityStyleSheetCss: string;
+begin
+  Result := SCUtilitySheet;
+end;
+
+var
+  GScopeStyleGenSeq: Integer = 0;
+
+function NextScopeStyleGen: Integer;
+begin
+  Inc(GScopeStyleGenSeq);
+  Result := GScopeStyleGenSeq;
+end;
 
 // ---------------------------------------------------------------------------
 // 내부 헬퍼
@@ -1036,14 +1074,18 @@ begin
     Exit;
   end;
 
-  var LForm := Vcl.Forms.GetParentForm(AControl);
+  { 가장 가까운 플랫폼 폼 — SC 폼(TSCCustomForm)이든, IDE 디자이너의 표면처럼 VCL 모양이 아닌
+    플랫폼 폼이든(GetParentForm 은 후자에서 nil 을 준다) 범위를 가질 수 있다 }
+  { 주의: 해제 중인 컨트롤·폼에서는 찾지 않는다 — 종료 때 폼이 사라지는 중에 그 폼에 인터페이스
+    참조를 붙였다 떼면(_AddRef/_Release) 해제된 메모리를 읽는다(종료 코드 217) }
+  var LControl := AControl;
 
-  if LForm = nil then
+  while (LControl <> nil) and not (csDestroying in LControl.ComponentState) and not (LControl is UI.Forms.TForm) do
   begin
-    Exit;
+    LControl := LControl.Parent;
   end;
 
-  if not Supports(LForm, ISCStyleScope, Result) then
+  if (LControl = nil) or (csDestroying in LControl.ComponentState) or not Supports(LControl, ISCStyleScope, Result) then
   begin
     Result := nil;
   end;
@@ -1695,6 +1737,9 @@ begin
   FPresetSheet := TStyleSheet.Create;
   FPresets := TDictionary<string, TPresetEntry>.Create;
 
+  FUtilitySheet := TStyleSheet.Create;
+  FUtilitySheet.Parse(SCUtilitySheet);
+
   FSheet := TStyleSheet.Create;
   FCache := TDictionary<string, TSCStyle>.Create;
 end;
@@ -1703,6 +1748,7 @@ destructor TStyleManager.Destroy;
 begin
   FBaseSheet.Free;
   FPresetSheet.Free;
+  FUtilitySheet.Free;
   FPresets.Free;
   FSheet.Free;
   FCache.Free;
@@ -2178,6 +2224,11 @@ begin
   Result := SCEmptyStyle;
   MergeSheetInto(Result, FBaseSheet, ATypeNames, LClassList, AState, APart);
   MergeSheetInto(Result, FPresetSheet, ATypeNames, LClassList, AState, APart);
+  { 유틸리티 규칙은 모두 클래스 하나짜리: 클래스가 없으면 볼 것이 없다 }
+  if LClassCount > 0 then
+  begin
+    MergeSheetInto(Result, FUtilitySheet, ATypeNames, LClassList, AState, APart);
+  end;
   MergeSheetInto(Result, FSheet, ATypeNames, LClassList, AState, APart);
   MergeSheetInto(Result, AScopeSheet, ATypeNames, LClassList, AState, APart);
 

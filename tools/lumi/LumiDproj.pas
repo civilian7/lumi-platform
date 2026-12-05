@@ -10,17 +10,12 @@ unit LumiDproj;
 interface
 
 uses
-  SysUtils, Classes, DOM, XMLRead, Net.Json;
+  SysUtils, Classes, LumiXml, Net.Json;
 
 { the .dproj's settings as lumi.json text; AWarnings: what was not carried over (macros, other configurations) }
 function DprojToLumiJson(const ADproj: string; out AWarnings: TStringArray): string;
 
 implementation
-
-function TextOf(ANode: TDOMNode): string;
-begin
-  Result := if Assigned(ANode) then Trim(string(ANode.TextContent)) else '';
-end;
 
 { a list in MSBuild's form ("a;b;$(X)"): its parts without macros (those are told) }
 procedure AddParts(const AText: string; AList, ASkipped: TStringList; AIsPath: Boolean);
@@ -46,8 +41,7 @@ end;
 function DprojToLumiJson(const ADproj: string; out AWarnings: TStringArray): string;
 begin
   AWarnings := nil;
-  var Document: TXMLDocument := nil;
-  ReadXMLFile(Document, ADproj);
+  var Document := ReadXmlFile(ADproj);
   var Paths := TStringList.Create;
   var Defines := TStringList.Create;
   var Scopes := TStringList.Create;
@@ -57,46 +51,43 @@ begin
     var Optimize := False;
     var DebugInfo := False;
     { the shared group: Condition "'$(Base)'!=''", else the first PropertyGroup without a condition }
-    var Shared: TDOMElement := nil;
-    var Plain: TDOMElement := nil;
-    var Groups := Document.DocumentElement.GetElementsByTagName('PropertyGroup');
-    for var Index := 0 to Groups.Count - 1 do
+    var Shared: TXmlElement := nil;
+    var Plain: TXmlElement := nil;
+    var Groups := Document.Descendants('PropertyGroup');
+    for var Group in Groups do
     begin
-      var Group := TDOMElement(Groups[Index]);
-      var Condition := string(Group.GetAttribute('Condition')).Replace(' ', '');
+      var Condition := Group.Attribute('Condition').Replace(' ', '');
       if (Condition = '''$(Base)''!=''''') and (Shared = nil) then
         Shared := Group
       else if (Condition = '') and (Plain = nil) then
         Plain := Group;
       { MainSource sits in the first group }
       if Main = '' then
-        Main := TextOf(Group.FindNode('MainSource'));
+        Main := Group.ChildText('MainSource');
     end;
     if Shared = nil then
       Shared := Plain;
     if Assigned(Shared) then
     begin
-      AddParts(TextOf(Shared.FindNode('DCC_Define')), Defines, Skipped, False);
-      AddParts(TextOf(Shared.FindNode('DCC_UnitSearchPath')), Paths, Skipped, True);
-      AddParts(TextOf(Shared.FindNode('DCC_Namespace')), Scopes, Skipped, False);
-      Optimize := SameText(TextOf(Shared.FindNode('DCC_Optimize')), 'true');
-      var Debug := TextOf(Shared.FindNode('DCC_DebugInformation'));
+      AddParts(Shared.ChildText('DCC_Define'), Defines, Skipped, False);
+      AddParts(Shared.ChildText('DCC_UnitSearchPath'), Paths, Skipped, True);
+      AddParts(Shared.ChildText('DCC_Namespace'), Scopes, Skipped, False);
+      Optimize := SameText(Shared.ChildText('DCC_Optimize'), 'true');
+      var Debug := Shared.ChildText('DCC_DebugInformation');
       DebugInfo := (Debug <> '') and not SameText(Debug, 'false') and (Debug <> '0');
     end;
     { the configurations' own settings (Debug, Release): not carried over }
-    for var Index := 0 to Groups.Count - 1 do
+    for var Group in Groups do
     begin
-      var Group := TDOMElement(Groups[Index]);
-      var Condition := string(Group.GetAttribute('Condition'));
-      if (Group <> Shared) and (Pos('$(Cfg_', Condition) > 0) and Assigned(Group.FindNode('DCC_Define')) then
+      var Condition := Group.Attribute('Condition');
+      if (Group <> Shared) and (Pos('$(Cfg_', Condition) > 0) and Assigned(Group.Child('DCC_Define')) then
         AWarnings := AWarnings + [Format('configuration %s: its defines (%s) are not in lumi.json', [Condition,
-          TextOf(Group.FindNode('DCC_Define'))])];
+          Group.ChildText('DCC_Define')])];
     end;
     { the units the project names: their folders }
-    var References := Document.DocumentElement.GetElementsByTagName('DCCReference');
-    for var Index := 0 to References.Count - 1 do
+    for var Reference in Document.Descendants('DCCReference') do
     begin
-      var Include := string(TDOMElement(References[Index]).GetAttribute('Include'));
+      var Include := Reference.Attribute('Include');
       var Folder := ExtractFilePath(Include).Replace('\', '/');
       if (Folder <> '') and (Paths.IndexOf(ExcludeTrailingPathDelimiter(Folder)) < 0) and (Paths.IndexOf(Folder) < 0) then
         Paths.Add(Folder.TrimRight(['/']));

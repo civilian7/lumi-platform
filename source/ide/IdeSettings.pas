@@ -614,6 +614,7 @@ begin
     Open.Designer.GridVisible := Shell.Options.ShowGrid;
     Open.Designer.SnapLines := Shell.Options.SnapLines;
     Open.Designer.ShowNonVisual := Shell.Options.ShowNonVisual;
+    Shell.FormDesigner.ApplyDesignStyles(Open);
     Open.Surface.Invalidate;
   end;
   Shell.Palette.Sort := TIdePaletteSort(Shell.Options.PaletteSort);
@@ -731,6 +732,14 @@ begin
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
     NonVisualBox.SetBounds(16, 134, 300, 24);
+    var DesignSheetLabel := TLabel.Create(Dialog);
+    DesignSheetLabel.Parent := Holder.Pages[0];
+    DesignSheetLabel.Caption := SRes(@SOptionsDesignStyleSheet);
+    DesignSheetLabel.SetBounds(16, 172, 300, 20);
+    var DesignSheetBox := TEdit.Create(Dialog);
+    DesignSheetBox.Parent := Holder.Pages[0];
+    DesignSheetBox.Text := Shell.Options.DesignStyleSheet;
+    DesignSheetBox.SetBounds(16, 194, 460, 28);
     { Language }
     var Language := RadioGroupOf(Dialog, SRes(@SOptionsLanguage), ['한국어', 'English'], 16, 220);
     Language.Parent := Holder.Pages[1];
@@ -1329,6 +1338,7 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
+    Shell.Options.DesignStyleSheet := Trim(DesignSheetBox.Text);
     for var Index := 0 to High(PluginBoxes) do
     begin
       var Value := '';

@@ -33,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Process, Net.Json, LumiUses, LumiPe, LumiDproj;
+  Windows, Winsock2, SysUtils, Classes, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun;
 
 type
   TDiag = record
@@ -185,54 +185,24 @@ end;
 
 function RunTool(const AExe: string; const AArgs: array of string; const ADir: string;
   out AOutput: string): Integer;
-var
-  P: TProcess;
-  S: string;
-  Buf: TStringStream;
-  Chunk: array[0..4095] of Byte;
-  N: Integer;
-  Pending, Part: RawByteString;
 begin
-  P := TProcess.Create(nil);
-  Buf := TStringStream.Create('');
-  try
-    P.Executable := AExe;
-    for S in AArgs do
-      P.Parameters.Add(S);
-    P.CurrentDirectory := ADir;
-    P.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
-    P.Execute;
-    Pending := '';
-    repeat
-      N := P.Output.Read(Chunk, SizeOf(Chunk));
-      if N > 0 then
+  var Pending: RawByteString := '';
+  var Raw: RawByteString;
+  Result := Integer(RunCapture(AExe, AArgs, ADir, True,
+    procedure(const AChunk: RawByteString)
+    begin
+      if not StreamCompiler then
+        Exit;
+      { whole lines out at once, as they come }
+      Pending := Pending + AChunk;
+      while Pos(#10, Pending) > 0 do
       begin
-        Buf.Write(Chunk, N);
-        if StreamCompiler then
-        begin
-          { whole lines out at once, as they come }
-          SetString(Part, PAnsiChar(@Chunk[0]), N);
-          Pending := Pending + Part;
-          while Pos(#10, Pending) > 0 do
-          begin
-            WriteLn('progress: ', TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
-            Flush(Output);
-            Delete(Pending, 1, Pos(#10, Pending));
-          end;
-        end;
+        WriteLn('progress: ', TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+        Flush(Output);
+        Delete(Pending, 1, Pos(#10, Pending));
       end;
-    until (N = 0) and not P.Running;
-    repeat
-      N := P.Output.Read(Chunk, SizeOf(Chunk));
-      if N > 0 then Buf.Write(Chunk, N);
-    until N = 0;
-    P.WaitOnExit;
-    Result := P.ExitStatus;
-    AOutput := UTF8Decode(Buf.DataString);
-  finally
-    Buf.Free;
-    P.Free;
-  end;
+    end, Raw));
+  AOutput := UTF8Decode(Raw);
 end;
 
 { ---- compiler ---- }
@@ -260,7 +230,7 @@ begin
 end;
 
 { The toolchain gives the platform System and what the compiler adds to every module by itself; the RTL
-  units above it are the platform's (source\rtl\fpc, tools\rtlimport), built by lumi lib into lib\win64. }
+  units above it are the platform's (source\rtl: sys, common, win, data), built by lumi lib into lib\win64. }
 const
   SystemLevelUnits: array[0..4] of string = ('system', 'objpas', 'sysinit', 'sysdelay', 'fpintres');
   { the toolchain's native objects the RTL links ($L and $linklib directives), under its units folder }
@@ -292,7 +262,7 @@ begin
     Cfg.Add('-Fu' + LibDir + 'base');
     Cfg.Add('-Fl' + LibDir + 'base');
     Cfg.Add('-Fo' + LibDir + 'base');
-    Cfg.Add('-Fu' + LibDir + 'fpc');
+    Cfg.Add('-Fu' + LibDir + 'rtl');
     Cfg.SaveToFile(LibDir + 'base.cfg');
     { a program built from sources without packages (build-studio's pilots): the toolchain's product
       configuration (fpc.cfg: Delphi mode, unit aliases, ...) on the platform's base instead of moon-base,
@@ -315,9 +285,9 @@ begin
   end;
 end;
 
-{ System-level units from the toolchain into lib\win64\base, then the platform's FPC units (source\rtl\fpc)
-  in one compiler run, with the options the toolchain builds its RTL with (source\rtl\fpc\fpc.cfg) }
-function BuildFpcRtl: Boolean;
+{ System-level units from the toolchain into lib\win64\base, then the platform's RTL units (source\rtl\units.txt,
+  in the folders of paths.txt) in one compiler run, with the options their sources were written for (rtl.cfg) }
+function BuildRtl: Boolean;
 begin
   var BaseDir := LibDir + 'base\';
   ForceDirectories(BaseDir);
@@ -334,28 +304,24 @@ begin
   for var Native in NativeObjects do
     CopyFile(PChar(ToolchainUnits + Native), PChar(BaseDir + ExtractFileName(Native)), False);
   WriteBaseCfg;
-  var FpcDir := PlatformDir + 'source\rtl\fpc\';
+  var SourceDir := PlatformDir + 'source\rtl\';
   var Units := TStringList.Create;
   var Paths := TStringList.Create;
   var Driver := TStringList.Create;
   try
-    Units.LoadFromFile(PlatformDir + 'tools\rtlimport\units.txt');
-    Paths.LoadFromFile(FpcDir + 'paths.txt');
-    Driver.Add('unit fpcrtl_all;');
+    Units.LoadFromFile(SourceDir + 'units.txt');
+    Paths.LoadFromFile(SourceDir + 'paths.txt');
+    Driver.Add('unit rtl_all;');
     Driver.Add('');
-    Driver.Add('{ lumi lib: every FPC unit of source\rtl\fpc, compiled in one run }');
+    Driver.Add('{ lumi lib: every RTL unit of source\rtl, compiled in one run }');
     Driver.Add('');
     Driver.Add('interface');
     Driver.Add('');
     Driver.Add('uses');
     var Names: TArray<string> := nil;
-    { the platform's name of each (units.txt's third column: System.SysUtils for FPC's sysutils) }
     for var Line in Units do
       if (Trim(Line) <> '') and not Line.StartsWith('#') then
-      begin
-        var Columns := Line.Split([#9]);
-        Names := Names + ['  ' + (if Length(Columns) > 2 then Trim(Columns[2]) else Trim(Columns[0]))];
-      end;
+        Names := Names + ['  ' + Trim(Line)];
     { and every Windows API binding (the windows package holds them all), in the same run }
     var Win32Units := TStringList.Create;
     try
@@ -366,10 +332,10 @@ begin
     finally
       Win32Units.Free;
     end;
-    { and Delphi's Winapi.* names over them (FPC's units use them in place of its windows unit): built once, here,
+    { and Delphi's Winapi.* names over them (the RTL's units use them): built once, here,
       and taken from their ppus after (their sources off every later path) }
     var WinapiFile: TSearchRec;
-    if FindFirst(PlatformDir + 'source\rtl\winapi\*.pas', faAnyFile, WinapiFile) = 0 then
+    if FindFirst(PlatformDir + 'source\rtl\win\Winapi.*.pas', faAnyFile, WinapiFile) = 0 then
     try
       repeat
         Names := Names + ['  ' + ChangeFileExt(WinapiFile.Name, '')];
@@ -382,30 +348,30 @@ begin
     Driver.Add('implementation');
     Driver.Add('');
     Driver.Add('end.');
-    ForceDirectories(LibDir + 'fpc\');
-    Driver.SaveToFile(LibDir + 'fpc\fpcrtl_all.pas');
+    ForceDirectories(LibDir + 'rtl\');
+    Driver.SaveToFile(LibDir + 'rtl\rtl_all.pas');
     { their units in a folder of their own (base.cfg names it): a program that builds the platform's sources
       itself (build-studio's static pilots) takes the RTL from there, not the platform's other ppus }
-    var OutDir := LibDir + 'fpc\';
+    var OutDir := LibDir + 'rtl\';
     ForceDirectories(OutDir);
-    { Delphi's unit scopes, as platform.cfg: FPC's own uses clauses name sysutils, windows, registry, which are
-      System.SysUtils, Winapi.Windows, System.Win.Registry here }
-    var Args: TArray<string> := ['-n', '@' + FpcDir + 'fpc.cfg', '-Fu' + BaseDir, '-Fo' + BaseDir, '-Fl' + BaseDir,
+    { Delphi's unit scopes, as platform.cfg: the RTL's uses clauses name sysutils, windows, registry, which are
+      System.SysUtils, Winapi.Windows, System.Win.Registry }
+    var Args: TArray<string> := ['-n', '@' + SourceDir + 'rtl.cfg', '-Fu' + BaseDir, '-Fo' + BaseDir, '-Fl' + BaseDir,
       '-FNWinapi', '-FNSystem.Win', '-FNSystem', '-FNData', '-FU' + OutDir, '-FE' + OutDir, '-vq'];
     for var P in Paths do
       if Trim(P) <> '' then
-        Args := Args + ['-Fu' + FpcDir + Trim(P), '-Fi' + FpcDir + Trim(P)];
-    { the Windows API bindings the RTL calls (through winrtl, and Delphi's Winapi.* names over them in place of
-      FPC's windows unit): built here, with the RTL, below it }
-    Args := Args + ['-Fu' + PlatformDir + 'source\rtl\win32', '-Fu' + PlatformDir + 'source\rtl\winapi',
-      LibDir + 'fpc\fpcrtl_all.pas'];
+        Args := Args + ['-Fu' + SourceDir + Trim(P), '-Fi' + SourceDir + Trim(P)];
+    { the Windows API bindings the RTL calls (through winrtl, and Delphi's Winapi.* names over them, in win):
+      built here, with the RTL, below it }
+    Args := Args + ['-Fu' + PlatformDir + 'source\rtl\win32',
+      LibDir + 'rtl\rtl_all.pas'];
     var Output: string;
     var Code := RunTool(Compiler, Args, LibDir, Output);
     Result := Code = 0;
     if not Result then
       for var Line in Output.Split([#10]) do
         if (Pos('Error:', Line) > 0) or (Pos('Fatal:', Line) > 0) then
-          AddDiag(LibDir + 'fpc\fpcrtl_all.pas', 0, 0, 'error', 'LUMI0002', Trim(Line));
+          AddDiag(LibDir + 'rtl\rtl_all.pas', 0, 0, 'error', 'LUMI0002', Trim(Line));
   finally
     Units.Free;
     Paths.Free;
@@ -1128,14 +1094,14 @@ begin
 end;
 
 { the RTL units in rtl.dpk that programs use by name (not windows, messages: the Win32.* bindings are those),
-  from the platform's copies of FPC's sources (source\rtl\fpc: System.SysUtils.pp, ...), under the names the
+  from the platform's RTL sources (source\rtl: sys\System.SysUtils.pas, ...), under the names the
   platform's code writes }
 procedure IndexRtl(AOut: TStrings);
 const
   Names: array[0..11] of string = ('SysUtils', 'Classes', 'Types', 'TypInfo', 'Rtti', 'Generics.Defaults',
     'Generics.Collections', 'Math', 'SyncObjs', 'System.Threading', 'Contnrs', 'Variants');
 begin
-  var Root := PlatformDir + 'source\rtl\fpc\';
+  var Root := PlatformDir + 'source\rtl\';
   var Dirs: TArray<string> := nil;
   var Paths := TStringList.Create;
   try
@@ -1318,32 +1284,31 @@ begin
   NetDir := PlatformDir + 'source\net';
   TestingDir := PlatformDir + 'source\testing';
   { the Delphi-named Windows units (Winapi.*), all in one folder }
-  WinDir := PlatformDir + 'source\rtl\winapi';
+  WinDir := PlatformDir + 'source\rtl\win';
   ForceDirectories(LibDir);
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
-  { and the RTL's units: a unit no longer built (FPC's windows) must not stay to be found }
-  ClearDir(LibDir + 'fpc\');
+  { and the RTL's units: a unit no longer built must not stay to be found }
+  ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
   Say('  lib: rtlwin, rtl, dbrtl, ui, data, sc, controls, testing -> ' + LibDir);
-  { first the FPC units the platform builds itself (source\rtl\fpc) with the Windows API bindings
-    (source\rtl\win32) they call through winrtl }
-  Result := BuildFpcRtl;
+  { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
+  Result := BuildRtl;
   if not Result then
     Exit;
   { the system's package below the rtl: System, sharedtypes, Win32.*, winrtl and FPC's Windows units with their
     Delphi-named wrapper (Winapi.Windows, source\rtl\win) }
   { Winapi.Windows (and the other Winapi.* units FPC's units use in place of its windows unit) were built with
-    the RTL above, in lib\win64\fpc: built again here they would be a second unit of the same name }
+    the RTL above, in lib\win64\rtl: built again here they would be a second unit of the same name }
   Result := Compile(RtlDir + '\rtlwin.dpk', ['-WB104000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
   if not Result then
     Exit;
   { order: contained units without -FP, then the package, then the next one }
   { the platform's JSON and HTTP (source\net, rtl.dpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
-  { (and the platform's own RTL units beside rtl.dpk: System.WideStrUtils) }
+  { (and the platform's own units beside rtl.dpk) }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do
-    if Result and not FileExists(LibDir + 'fpc\' + U + '.ppu') then
+    if Result and not FileExists(LibDir + 'rtl\' + U + '.ppu') then
       for var Dir in [NetDir, RtlDir] do
         if FileExists(Dir + '\' + U + '.pas') then
         begin
@@ -2071,7 +2036,7 @@ begin
   { the .rc -> .res: the toolchain's fpcres (windres would want gcc's preprocessor) }
   var Output: string;
   var Fpcres := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\fpcres.exe';
-  if not RunCommand(Fpcres, [DcuDir + 'resources.rc', '-of', 'res', '-o', DcuDir + 'resources.res'], Output, [poNoConsole]) or
+  if (RunTool(Fpcres, [DcuDir + 'resources.rc', '-of', 'res', '-o', DcuDir + 'resources.res'], '', Output) <> 0) or
     not FileExists(DcuDir + 'resources.res') then
   begin
     AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resources did not compile: ' + Trim(Output));
@@ -2281,7 +2246,7 @@ end;
 function Test: Boolean;
 var
   ServerSrc, ServerExe, Report, Output, P: string;
-  Server: TProcess;
+  Server: THandle;
   Port, I: Integer;
   S: TStringList;
   O: TJsonObject;
@@ -2290,7 +2255,7 @@ begin
   if not Result then
     Exit;
   ServerSrc := JStr(Project, 'testServer');
-  Server := nil;
+  Server := 0;
   if ServerSrc <> '' then
   begin
     ServerSrc := ExpandFileName(ProjectDir + ServerSrc);
@@ -2305,11 +2270,7 @@ begin
   try
     if ServerSrc <> '' then
     begin
-      Server := TProcess.Create(nil);
-      Server.Executable := ServerExe;
-      Server.Parameters.Add(IntToStr(Port));
-      Server.Options := [poNoConsole];
-      Server.Execute;
+      Server := StartProcess(ServerExe, [IntToStr(Port)]);
       { the test server must answer GET /health before the application starts }
       if not ServerReady(Port, 15000) then
       begin
@@ -2323,11 +2284,7 @@ begin
     RunTool(OutputExe, ['--selftest', Report, '--url', 'http://127.0.0.1:' + IntToStr(Port),
       '--shot', OutDir + 'screenshot.bmp', '--uia', PlatformDir + 'tools\uia\uia.ps1'], OutDir, Output);
   finally
-    if Assigned(Server) then
-    begin
-      Server.Terminate(0);
-      Server.Free;
-    end;
+    StopProcess(Server);
   end;
   if not FileExists(Report) then
   begin

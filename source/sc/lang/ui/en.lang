@@ -843,3 +843,16 @@ ai.cmd.new=Start a new conversation
 ai.cmd.clear=Clear the conversation
 ai.cmd.history=Open saved conversations
 ai.cmd.settings=Open AI provider and model settings
+
+# Data navigator(SCDbNavigator)
+nav.first=First record
+nav.prior=Prior record
+nav.next=Next record
+nav.last=Last record
+nav.insert=Insert record
+nav.delete=Delete record
+nav.edit=Edit record
+nav.post=Post edit
+nav.cancel=Cancel edit
+nav.refresh=Refresh data
+nav.delete.confirm=Delete record?

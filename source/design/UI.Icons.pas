@@ -18,7 +18,7 @@ uses
   SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
   SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
-  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo;
+  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -38,6 +38,7 @@ uses
 {$embedstr DataSourceIcon 'icons\DataSource.svg'}
 {$embedstr RatingIcon 'icons\Rating.svg'}
 {$embedstr MemDataSetIcon 'icons\MemDataSet.svg'}
+{$embedstr DbNavigatorIcon 'icons\DbNavigator.svg'}
 {$embedstr MemoIcon 'icons\Memo.svg'}
 {$embedstr ListBoxIcon 'icons\ListBox.svg'}
 {$embedstr ComboBoxIcon 'icons\ComboBox.svg'}
@@ -95,9 +96,9 @@ initialization
   { Delphi's StringGrid place }
   RegisterFormClasses([TGrid], 'Additional');
   RegisterFormClasses([TDataSource, TMemDataset], 'Data Access');
-  { Delphi's order (DBGrid, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox, DBRadioGroup,
+  { Delphi's order (DBGrid, DBNavigator, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox, DBRadioGroup,
     DBLookupComboBox), then SC's own }
-  RegisterFormClasses([TDbGrid, TDbText, TDbEdit, TDbMemo, TDbImage, TDbListBox, TDbComboBox, TDbCheckBox, TDbRadioGroup,
+  RegisterFormClasses([TDbGrid, TDbNavigator, TDbText, TDbEdit, TDbMemo, TDbImage, TDbListBox, TDbComboBox, TDbCheckBox, TDbRadioGroup,
     TDbLookupCombo, TDbMaskEdit, TDbButtonEdit, TDbComboEdit, TDbSpinEdit, TDbDateTimePicker, TDbMonthCalendar,
     TDbSwitch, TDbSlider, TDbRating, TDbColorButton], 'Data Controls');
 
@@ -119,6 +120,7 @@ initialization
   RegisterFormClassIcon(TMemDataset, Utf8Text(MemDataSetIcon));
   { a data control: its control's picture }
   RegisterFormClassIcon(TDbGrid, Utf8Text(GridIcon));
+  RegisterFormClassIcon(TDbNavigator, Utf8Text(DbNavigatorIcon));
   RegisterFormClassIcon(TDbText, Utf8Text(LabelIcon));
   RegisterFormClassIcon(TDbEdit, Utf8Text(EditIcon));
   RegisterFormClassIcon(TDbMemo, Utf8Text(MemoIcon));

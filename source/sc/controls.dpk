@@ -45,6 +45,7 @@ contains
   SCDbGrid,
   SCDbLookupCombo,
   SCDbMapping,
+  SCDbNavigator,
   SCDialogFooter,
   SCDialogs,
   SCEdit,

@@ -1,0 +1,25 @@
+package vcleditorsql;
+
+{ The SQL editor on the code editor (TextEditor\Sql): SQL and its dialects, context, the editor. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls,
+  vcleditor,
+  vcleditorcode;
+
+contains
+  Vcl.TextEditor.SQL,
+  Vcl.TextEditor.SQL.Editor,
+  Vcl.TextEditor.SQL.MySQL,
+  Vcl.TextEditor.SQL.Oracle,
+  Vcl.TextEditor.SQL.PostgreSQL,
+  Vcl.TextEditor.SQL.SQLite,
+  Vcl.TextEditor.SQL.SQLServer,
+  Vcl.TextEditor.SqlContext;
+
+end.

@@ -1,6 +1,6 @@
 package vclx;
 
-{ The components the IDE adds (see vcl.dpk) but the code editor: docking, the inspector, viewers ... }
+{ The components the IDE adds (see vcl.dpk): docking, the inspector, viewers ... - never an application's. }
 
 {$I package.inc}
 
@@ -102,7 +102,6 @@ contains
   Vcl.Tabs,
   Vcl.Terminal,
   Vcl.ThumbView,
-  Vcl.ToolWin,
   Vcl.Workbench,
   Winapi.DwmApi;
 

@@ -69,7 +69,6 @@ if ($Packages) {
     @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
     @{ Name = 'vclx'; File = 'source\vcl\vclx.dpk'; Base = '150000000' },
-    @{ Name = 'vcleditor'; File = 'source\vcl\vcleditor.dpk'; Base = '158000000' },
     @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)
@@ -84,7 +83,7 @@ if ($Packages) {
   # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
   # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
   # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
-  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPvcl', '-FPdata', '-FPvclctrls') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @(if ($Hints) { '-vh' }) + @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPdbrtl', '-FPvcl', '-FPdata', '-FPvclctrls', '-FPvcleditor', '-FPvcleditorcode', '-FPvcleditordiff', '-FPvcleditorsql', '-FPvcleditormd') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }

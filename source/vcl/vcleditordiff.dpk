@@ -1,0 +1,19 @@
+package vcleditordiff;
+
+{ Comparing texts on the text editor (TextEditor\Diff): diff and the diff viewer. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls,
+  vcleditor;
+
+contains
+  Vcl.TextEditor.Compare.ScrollBar,
+  Vcl.TextEditor.Diff,
+  Vcl.TextEditor.DiffViewer;
+
+end.

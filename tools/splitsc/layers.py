@@ -2,8 +2,8 @@ r"""Lay the visual library's units out in run-time packages by what needs them (
 
   vcl       the base: forms, styles, the windowless controls and what the simplest controls (label, panel) need;
   vclctrls  the standard controls and the grid, with what they need beyond the base - what an application links;
-  vclx      the rest but the code editor (docking, the inspector, viewers ...): the IDE's, never an application's;
-  vcleditor the code editor (Vcl.TextEditor.*) and what is built on it.
+  vcleditor*  the text editor, by what it does (TextEditor\Core, Code, Diff, Sql, Markdown): an application's;
+  vclx      the rest (docking, the inspector, viewers ...): the IDE's, never an application's.
 
 Each package requires only the ones before it, and stays under the PE export limit (65535; the compiler rejects
 more, error 09226). The units and their uses come from the ppus of a packages build (lib\win64\studio, made by
@@ -24,7 +24,12 @@ SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
 BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
 # vcl: the base (2026-12-05: the platform's ui and SC's sc in one, named vcl since, built with one profile - source/vcl/vcl.cfg)
-PACKAGES = ['vcl', 'vclctrls', 'vclx', 'vcleditor']
+PACKAGES = ['vcl', 'vclctrls', 'vcleditor', 'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vclx']
+# the text editor by what it does (2026-12-06): each package one folder of sourcecl\TextEditor, an application's
+# (above vclctrls, which takes in what they need beyond it); TextEditor\Spell is in none (compiled out:
+# TEXT_EDITOR_SPELL_CHECK is not defined)
+EDITOR_FOLDERS = {'vcleditor': 'Core', 'vcleditorcode': 'Code', 'vcleditordiff': 'Diff', 'vcleditorsql': 'Sql',
+                  'vcleditormd': 'Markdown'}
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
@@ -52,8 +57,15 @@ HEAD = {
   units of vcl, data and vclctrls in one compiler run, then the packages. }""",
     'vclctrls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
   vcl: the controls an application's forms are made of (see vcl.dpk). }""",
-    'vclx': """{ The components the IDE adds (see vcl.dpk) but the code editor: docking, the inspector, viewers ... }""",
-    'vcleditor': """{ The code editor (Vcl.TextEditor.*) and what is built on it. }""",
+    'vclx': """{ The components the IDE adds (see vcl.dpk): docking, the inspector, viewers ... - never an application's. }""",
+    'vcleditor': """{ The text editor's core (source\\vcl\\TextEditor\\Core): the control - lines, caret, painting,
+  highlighting, search, undo, folding, margins, minimap, completion. }""",
+    'vcleditorcode': """{ The code editor on the text editor (TextEditor\\Code): find bar and dialog, sticky scroll, status bar,
+  lint, snippets, key maps, symbols, split host, plug-ins. }""",
+    'vcleditordiff': """{ Comparing texts on the text editor (TextEditor\\Diff): diff and the diff viewer. }""",
+    'vcleditorsql': """{ The SQL editor on the code editor (TextEditor\\Sql): SQL and its dialects, context, the editor. }""",
+    'vcleditormd': """{ Markdown on the code editor (TextEditor\\Markdown): scanning, the source editor, box drawing, lint
+  (sc_mdlint.dll). }""",
 }
 
 
@@ -143,6 +155,16 @@ def main():
     extras = {u.lower() for names, _ in EXTRA.values() for u in names}
     for unit in extras:
         spelling.pop(unit, None)
+    # the text editor's folders: every unit of each, by the folder; TextEditor\Spell in no package
+    editor_of = {}
+    for package, folder in list(EDITOR_FOLDERS.items()) + [(None, 'Spell')]:
+        for f in os.listdir(os.path.join(SOURCE, 'vcl', 'TextEditor', folder)):
+            if f.lower().endswith('.pas'):
+                if package:
+                    spelling[f[:-4].lower()] = f[:-4]
+                    editor_of[f[:-4].lower()] = package
+                else:
+                    spelling.pop(f[:-4].lower(), None)
     units = sorted(spelling)
     if options.source:
         files = {}
@@ -211,22 +233,16 @@ def main():
                               open(os.path.join(folder, f), encoding='utf-8-sig', errors='replace').read(), flags=re.S)
                 passed += [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', text, re.I)
                            for w in m.group(1).split(',') if w.split() and w.split()[-1].lower() in spelling]
+    # the text editor's packages are an application's: what they need beyond vcl is vclctrls' (the editor's folders
+    # by themselves), the rest - the IDE's - vclx
+    editor_units = set(editor_of)
     controls = closure(BASE_ROOTS + CONTROL_ROOTS + passed) - base
-    rest = set(units) - base - controls
-    # the rest by what it is: the code editor (Vcl.TextEditor.*) and every unit that uses it in vcleditor, the
-    # others in vclx (2026-12-05: was two halves by size, the packages' names said nothing of what they held)
-    users = {u: set() for u in rest}
-    for u in rest:
-        for d in graph[u]:
-            if d in users:
-                users[d].add(u)
-    editor, todo = set(), [u for u in rest if u.startswith('vcl.texteditor')]
-    while todo:
-        unit = todo.pop()
-        if unit not in editor:
-            editor.add(unit)
-            todo += users[unit]
-    layout = {'vcl': base, 'vclctrls': controls, 'vclx': rest - editor, 'vcleditor': editor}
+    for unit in editor_units:
+        controls |= closure([unit]) - base - editor_units
+    rest = set(units) - base - controls - editor_units
+    layout = {'vcl': base, 'vclctrls': controls, 'vclx': rest}
+    for package in EDITOR_FOLDERS:
+        layout[package] = {u for u in editor_units if editor_of[u] == package}
 
     owner = {u: p for p, members in layout.items() for u in members}
     plan = {}

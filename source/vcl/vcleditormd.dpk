@@ -1,0 +1,23 @@
+package vcleditormd;
+
+{ Markdown on the code editor (TextEditor\Markdown): scanning, the source editor, box drawing, lint
+  (sc_mdlint.dll). }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls,
+  vcleditor,
+  vcleditorcode;
+
+contains
+  Vcl.TextEditor.BoxDraw,
+  Vcl.TextEditor.BoxTable,
+  Vcl.TextEditor.MarkdownLint,
+  Vcl.TextEditor.MarkdownScan,
+  Vcl.TextEditor.MarkdownSource;
+
+end.

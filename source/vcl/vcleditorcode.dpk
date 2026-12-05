@@ -1,0 +1,35 @@
+package vcleditorcode;
+
+{ The code editor on the text editor (TextEditor\Code): find bar and dialog, sticky scroll, status bar,
+  lint, snippets, key maps, symbols, split host, plug-ins. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls,
+  vcleditor;
+
+contains
+  Vcl.TextEditor.Actions,
+  Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.Complete,
+  Vcl.TextEditor.Find,
+  Vcl.TextEditor.FindDialog,
+  Vcl.TextEditor.HighlighterLibrary,
+  Vcl.TextEditor.KeymapDialog,
+  Vcl.TextEditor.KeymapEditor,
+  Vcl.TextEditor.Keymaps,
+  Vcl.TextEditor.Lint,
+  Vcl.TextEditor.Monarch.Converter,
+  Vcl.TextEditor.Plugins,
+  Vcl.TextEditor.SharedEditors,
+  Vcl.TextEditor.Snippet,
+  Vcl.TextEditor.SplitHost,
+  Vcl.TextEditor.StatusBar,
+  Vcl.TextEditor.StickyScroll,
+  Vcl.TextEditor.SymbolDialog;
+
+end.

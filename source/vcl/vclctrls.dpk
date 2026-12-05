@@ -137,6 +137,7 @@ contains
   Vcl.TaskDialog,
   Vcl.ThemeSelector,
   Vcl.TitleBarCtrls,
+  Vcl.ToolWin,
   Vcl.TopMostGuard,
   Vcl.TrayIcon,
   Vcl.TreeList,

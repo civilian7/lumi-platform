@@ -53,9 +53,10 @@ type
 const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
-  { vcl, vclctrls: the components an application's forms are made of (the IDE adds vclx and vcleditor) }
-  PlatformPackages: array[0..7] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'data', 'vclctrls', 'vcllottie',
-    'testing');
+  { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
+    (an application's too); vcllottie Lottie (sc_thorvg.dll); the IDE adds vclx }
+  PlatformPackages: array[0..12] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'data', 'vclctrls', 'vcleditor',
+    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcllottie', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclvcl');
@@ -1221,7 +1222,18 @@ end;
   then each package (separate runs rebuild a shared unit after another was compiled against it -
   docs\compiler-backlog.md). }
 function BuildControls: Boolean;
+type
+  TEditorPackage = record
+    Name, Base: string;
+  end;
+const
+  EditorPackages: array[0..4] of TEditorPackage = ((Name: 'vcleditor'; Base: '158000000'),
+    (Name: 'vcleditorcode'; Base: '15A000000'), (Name: 'vcleditordiff'; Base: '15B000000'),
+    (Name: 'vcleditorsql'; Base: '15C000000'), (Name: 'vcleditormd'; Base: '15D000000'));
 begin
+  var EditorUnits: TStringArray := nil;
+  for var Editor in EditorPackages do
+    EditorUnits := EditorUnits + PackageUnits(PlatformDir + 'source\vcl\' + Editor.Name + '.dpk');
   var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg'];
   var Lines := TStringList.Create;
   try
@@ -1240,7 +1252,7 @@ begin
     PlatformDir + 'source\ToolsAPI'];
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
     PackageUnits(PlatformDir + 'source\data\data.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk');
+    PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') + EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1268,6 +1280,12 @@ begin
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclctrls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
+  { the text editor by what it does (source\vcl\TextEditor\Core, Code, Diff, Sql, Markdown): an application requires
+    what it uses }
+  for var Editor in EditorPackages do
+    if Result then
+      Result := Compile(PlatformDir + 'source\vcl\' + Editor.Name + '.dpk', ['-WB' + Editor.Base] + Profile, LibDir,
+        LibDir, Paths, False);
   { Lottie on its own (a native library of its own, sc_thorvg.dll): only an application that uses it requires it }
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vcllottie.dpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
@@ -1301,7 +1319,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, vcl, data, vclctrls, vcllottie, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, vcl, data, vclctrls, vcleditor*, vcllottie, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1382,7 +1400,9 @@ begin
         NetUnits := NetUnits + [RtlUnit];
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
-      NetUnits do
+      PackageUnits(PlatformDir + 'source\vcl\vcleditor.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.dpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.dpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vcleditormd.dpk') + NetUnits do
       for var ScDir in ScDirs do
         if FileExists(ScDir + '\' + ScUnit + '.pas') then
         begin

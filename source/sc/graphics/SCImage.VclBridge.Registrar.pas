@@ -17,17 +17,17 @@ uses
 procedure RegisterAll;
 begin
   // 표준 포맷
-  TPicture.RegisterFileFormat('jpg',  'JPEG Image (SCImage)',  TSCImageGraphic);
-  TPicture.RegisterFileFormat('jpeg', 'JPEG Image (SCImage)',  TSCImageGraphic);
-  TPicture.RegisterFileFormat('png',  'PNG Image (SCImage)',   TSCImageGraphic);
-  TPicture.RegisterFileFormat('tga',  'TGA Image (SCImage)',   TSCImageGraphic);
-  TPicture.RegisterFileFormat('gif',  'GIF Image (SCImage)',   TSCImageGraphic);
+  TPicture.RegisterFileFormat('jpg',  'JPEG Image (SCImage)',  TImageGraphic);
+  TPicture.RegisterFileFormat('jpeg', 'JPEG Image (SCImage)',  TImageGraphic);
+  TPicture.RegisterFileFormat('png',  'PNG Image (SCImage)',   TImageGraphic);
+  TPicture.RegisterFileFormat('tga',  'TGA Image (SCImage)',   TImageGraphic);
+  TPicture.RegisterFileFormat('gif',  'GIF Image (SCImage)',   TImageGraphic);
 
   // v0.8+ 추가 포맷
-  TPicture.RegisterFileFormat('webp', 'WebP Image',            TSCImageGraphic);
-  TPicture.RegisterFileFormat('tif',  'TIFF Image',            TSCImageGraphic);
-  TPicture.RegisterFileFormat('tiff', 'TIFF Image',            TSCImageGraphic);
-  TPicture.RegisterFileFormat('avif', 'AVIF Image',            TSCImageGraphic);
+  TPicture.RegisterFileFormat('webp', 'WebP Image',            TImageGraphic);
+  TPicture.RegisterFileFormat('tif',  'TIFF Image',            TImageGraphic);
+  TPicture.RegisterFileFormat('tiff', 'TIFF Image',            TImageGraphic);
+  TPicture.RegisterFileFormat('avif', 'AVIF Image',            TImageGraphic);
 
   { 주의: <b>'bmp' 는 등록하지 않는다</b> — VCL 의 기본이 <c>TBitmap</c> 이라 <c>Picture.LoadFromFile</c> 뒤
     <c>Picture.Bitmap.Canvas</c> 로 그리는 흔한 코드가 있다. 여기서 가져가면 <c>Picture.Bitmap</c> 이 형식을 바꾸며
@@ -41,13 +41,13 @@ begin
     SVG 는 전용 렌더러(ThorVG)를 가진 <c>TSvgGraphic</c> 이 맡는 것이 맞으므로,
     <b>지금 동작을 그대로 두되 그것을 명시로</b> 바꾼다. }
 
-  System.Classes.RegisterClass(TSCImageGraphic);
+  System.Classes.RegisterClass(TImageGraphic);
 end;
 
 procedure UnregisterAll;
 begin
-  TPicture.UnregisterGraphicClass(TSCImageGraphic);
-  System.Classes.UnRegisterClass(TSCImageGraphic);
+  TPicture.UnregisterGraphicClass(TImageGraphic);
+  System.Classes.UnRegisterClass(TImageGraphic);
 end;
 
 initialization

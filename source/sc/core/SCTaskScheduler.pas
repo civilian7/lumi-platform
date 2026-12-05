@@ -19,7 +19,7 @@
 ///   공백 있는 경로에서 조용히 끊긴다.
 ///
 ///   주의: <b>권한</b>: 다른 사용자로 도는 작업이나 <c>trlHighest</c> 등록은 관리자 권한이
-///   필요하다. 권한이 모자라면 예외 대신 False 와 <see cref="TSCTaskScheduler.LastError"/>
+///   필요하다. 권한이 모자라면 예외 대신 False 와 <see cref="TTaskScheduler.LastError"/>
 ///   로 알린다.
 /// </remarks>
 unit SCTaskScheduler;
@@ -34,7 +34,7 @@ uses
 
 type
   /// <summary>작업이 지금 어떤 상태인가.</summary>
-  TSCTaskState = (
+  TTaskState = (
     ttsUnknown,
     ttsDisabled,
     ttsQueued,
@@ -43,7 +43,7 @@ type
   );
 
   /// <summary>언제 돌 것인가.</summary>
-  TSCTaskTriggerKind = (
+  TTaskTriggerKind = (
     ttkOnce,
     ttkDaily,
     ttkWeekly,
@@ -55,7 +55,7 @@ type
   );
 
   /// <summary>어떤 권한으로 돌 것인가.</summary>
-  TSCTaskRunLevel = (
+  TTaskRunLevel = (
     /// <summary>보통 권한. 승격이 필요 없는 작업은 이쪽이다.</summary>
     trlLimited,
     /// <summary>가능한 가장 높은 권한. 주의: 등록에 관리자 권한이 필요하다.</summary>
@@ -63,7 +63,7 @@ type
   );
 
   /// <summary>로그온 방식 — 「로그인해 있어야 도는가」를 가른다.</summary>
-  TSCTaskLogonKind = (
+  TTaskLogonKind = (
     /// <summary>대화형 로그온 상태에서만 돈다. 비밀번호가 필요 없다.</summary>
     tlkInteractive,
     /// <summary>
@@ -78,7 +78,7 @@ type
   );
 
   /// <summary>이미 돌고 있을 때 또 트리거되면.</summary>
-  TSCTaskInstancePolicy = (
+  TTaskInstancePolicy = (
     tipParallel,
     tipQueue,
     /// <summary>돌고 있으면 새 인스턴스를 시작하지 않는다(기본).</summary>
@@ -87,7 +87,7 @@ type
   );
 
   /// <summary>작업 상태를 한국어로 표시하는 헬퍼.</summary>
-  TSCTaskStateHelper = record helper for TSCTaskState
+  TTaskStateHelper = record helper for TTaskState
     /// <summary>작업 상태에 해당하는 한국어 문구를 돌려준다. 그 밖의 값은 「알 수 없음」으로 표시한다.</summary>
     function ToString: string;
   end;
@@ -107,13 +107,13 @@ type
   TWeekDays = set of TWeekDay;
 
   /// <summary>등록된 작업 하나의 요약.</summary>
-  TSCTaskInfo = record
+  TTaskInfo = record
     /// <summary>폴더를 포함한 전체 이름(예: <c>\MyApp\Nightly</c>).</summary>
     Path: string;
     Name: string;
     Folder: string;
     Enabled: Boolean;
-    State: TSCTaskState;
+    State: TTaskState;
     /// <summary>마지막으로 돈 시각. <b>한 번도 돈 적이 없으면 0</b>.</summary>
     /// <remarks>
     ///   주의: 스케줄러는 「없음」을 <c>1899-12-30</c> 으로 준다 — 여기서는 <b>0 으로 바꿔</b>
@@ -131,8 +131,8 @@ type
   end;
 
   /// <summary>언제 돌지의 정의.</summary>
-  TSCTaskTrigger = record
-    Kind: TSCTaskTriggerKind;
+  TTaskTrigger = record
+    Kind: TTaskTriggerKind;
     /// <summary>시작 시각. <c>ttkOnce</c>·<c>ttkDaily</c>·<c>ttkWeekly</c>·<c>ttkMonthly</c> 에 쓴다.</summary>
     StartAt: TDateTime;
     /// <summary><c>ttkDaily</c>: 며칠마다. 0 이면 1 로 본다.</summary>
@@ -153,20 +153,20 @@ type
     DelayMinutes: Cardinal;
 
     /// <summary>매일 지정 시각에 도는 트리거를 만듭니다.</summary>
-    class function Daily(const AAt: TDateTime; const AEveryDays: Word = 1): TSCTaskTrigger; static;
+    class function Daily(const AAt: TDateTime; const AEveryDays: Word = 1): TTaskTrigger; static;
     /// <summary>지정 요일마다 도는 트리거를 만듭니다.</summary>
     class function Weekly(const AAt: TDateTime; const ADays: TWeekDays;
-      const AEveryWeeks: Word = 1): TSCTaskTrigger; static;
+      const AEveryWeeks: Word = 1): TTaskTrigger; static;
     /// <summary>한 번만 도는 트리거를 만듭니다.</summary>
-    class function Once(const AAt: TDateTime): TSCTaskTrigger; static;
+    class function Once(const AAt: TDateTime): TTaskTrigger; static;
     /// <summary>로그온할 때 도는 트리거를 만듭니다.</summary>
-    class function AtLogon(const AUserId: string = ''): TSCTaskTrigger; static;
+    class function AtLogon(const AUserId: string = ''): TTaskTrigger; static;
     /// <summary>부팅할 때 도는 트리거를 만듭니다. 주의: SYSTEM 계정이 필요합니다.</summary>
-    class function AtStartup: TSCTaskTrigger; static;
+    class function AtStartup: TTaskTrigger; static;
   end;
 
   /// <summary>무엇을 실행할지.</summary>
-  TSCTaskAction = record
+  TTaskAction = record
     /// <summary>실행 파일 경로.</summary>
     Path: string;
     Arguments: string;
@@ -174,20 +174,20 @@ type
 
     /// <summary>실행 동작 하나를 만듭니다.</summary>
     class function Exec(const APath: string; const AArgs: string = '';
-      const AWorkDir: string = ''): TSCTaskAction; static;
+      const AWorkDir: string = ''): TTaskAction; static;
   end;
 
   /// <summary>등록할 작업의 전체 정의.</summary>
-  TSCTaskDefinition = record
+  TTaskDefinition = record
     /// <summary>폴더 없는 이름이면 루트(<c>\</c>)에 등록됩니다.</summary>
     Name: string;
     Folder: string;
     Description: string;
     Author: string;
-    Triggers: TArray<TSCTaskTrigger>;
-    Actions: TArray<TSCTaskAction>;
-    RunLevel: TSCTaskRunLevel;
-    LogonKind: TSCTaskLogonKind;
+    Triggers: TArray<TTaskTrigger>;
+    Actions: TArray<TTaskAction>;
+    RunLevel: TTaskRunLevel;
+    LogonKind: TTaskLogonKind;
     /// <summary>어느 계정으로 돌릴지. 비면 등록하는 사용자.</summary>
     UserId: string;
     /// <summary><c>tlkPassword</c> 일 때만 쓰입니다. 주의: 어디에도 로그로 남기지 않습니다.</summary>
@@ -201,7 +201,7 @@ type
     RunOnBattery: Boolean;
     /// <summary>돌다가 이 시간을 넘기면 멈춘다(분). 0 이면 제한 없음.</summary>
     TimeLimitMinutes: Cardinal;
-    InstancePolicy: TSCTaskInstancePolicy;
+    InstancePolicy: TTaskInstancePolicy;
     /// <summary>숨김 작업으로 둘지(작업 스케줄러 UI 에서 기본으로 안 보인다).</summary>
     Hidden: Boolean;
 
@@ -211,7 +211,7 @@ type
     ///   특히 <c>RunOnBattery</c> 는 기본이 False 이면 노트북에서 <b>조용히 안 도는</b>
     ///   작업이 된다.
     /// </remarks>
-    class function Create(const AName: string): TSCTaskDefinition; static;
+    class function Create(const AName: string): TTaskDefinition; static;
   end;
 
   /// <summary>
@@ -224,7 +224,7 @@ type
   ///   자기가 초기화했을 때만 해제한다.</para>
   ///   <para>주의: 스레드 안전하지 않다. 인스턴스를 스레드마다 따로 만든다.</para>
   /// </remarks>
-  TSCTaskScheduler = class
+  TTaskScheduler = class
   strict private
     FService: Variant;
     FConnected: Boolean;
@@ -246,24 +246,24 @@ type
     /// <param name="ARecursive">하위 폴더까지 훑을지.</param>
     /// <param name="AIncludeHidden">숨김 작업도 넣을지.</param>
     function  ListTasks(const AFolder: string = '\'; const ARecursive: Boolean = False;
-      const AIncludeHidden: Boolean = True): TArray<TSCTaskInfo>;
+      const AIncludeHidden: Boolean = True): TArray<TTaskInfo>;
 
     /// <summary>하위 폴더 이름을 나열합니다.</summary>
     function  ListFolders(const AFolder: string = '\'): TArray<string>;
 
     /// <summary>작업 하나의 정보를 읽습니다.</summary>
     /// <param name="AFullName">폴더를 포함한 이름(예: <c>\MyApp\Nightly</c>).</param>
-    function  GetTask(const AFullName: string; out AInfo: TSCTaskInfo): Boolean;
+    function  GetTask(const AFullName: string; out AInfo: TTaskInfo): Boolean;
 
     /// <summary>그 이름의 작업이 있는지 봅니다.</summary>
     function  Exists(const AFullName: string): Boolean;
 
     /// <summary>작업을 등록합니다. 같은 이름이 있으면 <b>덮어씁니다</b>.</summary>
-    function  Register(const ADef: TSCTaskDefinition): Boolean;
+    function  Register(const ADef: TTaskDefinition): Boolean;
 
     /// <summary>작업 XML 을 그대로 등록합니다. 내보낸 정의를 옮길 때 씁니다.</summary>
     function  RegisterXml(const AFullName: string; const AXml: string;
-      const ALogonKind: TSCTaskLogonKind = tlkInteractive;
+      const ALogonKind: TTaskLogonKind = tlkInteractive;
       const AUserId: string = ''; const APassword: string = ''): Boolean;
 
     /// <summary>작업 정의를 XML 로 내보냅니다.</summary>
@@ -427,7 +427,7 @@ begin
 end;
 
 {$REGION 'enum helper'}
-function TSCTaskStateHelper.ToString: string;
+function TTaskStateHelper.ToString: string;
 begin
   case Self of
     ttsDisabled: Result := '사용 안 함';
@@ -440,60 +440,60 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTaskTrigger'}
-class function TSCTaskTrigger.Once(const AAt: TDateTime): TSCTaskTrigger;
+{$REGION 'TTaskTrigger'}
+class function TTaskTrigger.Once(const AAt: TDateTime): TTaskTrigger;
 begin
-  Result := Default(TSCTaskTrigger);
+  Result := Default(TTaskTrigger);
   Result.Kind := ttkOnce;
   Result.StartAt := AAt;
 end;
 
-class function TSCTaskTrigger.Daily(const AAt: TDateTime; const AEveryDays: Word): TSCTaskTrigger;
+class function TTaskTrigger.Daily(const AAt: TDateTime; const AEveryDays: Word): TTaskTrigger;
 begin
-  Result := Default(TSCTaskTrigger);
+  Result := Default(TTaskTrigger);
   Result.Kind := ttkDaily;
   Result.StartAt := AAt;
   Result.DaysInterval := AEveryDays;
 end;
 
-class function TSCTaskTrigger.Weekly(const AAt: TDateTime; const ADays: TWeekDays;
-  const AEveryWeeks: Word): TSCTaskTrigger;
+class function TTaskTrigger.Weekly(const AAt: TDateTime; const ADays: TWeekDays;
+  const AEveryWeeks: Word): TTaskTrigger;
 begin
-  Result := Default(TSCTaskTrigger);
+  Result := Default(TTaskTrigger);
   Result.Kind := ttkWeekly;
   Result.StartAt := AAt;
   Result.WeekDays := ADays;
   Result.WeeksInterval := AEveryWeeks;
 end;
 
-class function TSCTaskTrigger.AtLogon(const AUserId: string): TSCTaskTrigger;
+class function TTaskTrigger.AtLogon(const AUserId: string): TTaskTrigger;
 begin
-  Result := Default(TSCTaskTrigger);
+  Result := Default(TTaskTrigger);
   Result.Kind := ttkAtLogon;
   Result.UserId := AUserId;
 end;
 
-class function TSCTaskTrigger.AtStartup: TSCTaskTrigger;
+class function TTaskTrigger.AtStartup: TTaskTrigger;
 begin
-  Result := Default(TSCTaskTrigger);
+  Result := Default(TTaskTrigger);
   Result.Kind := ttkAtStartup;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTaskAction'}
-class function TSCTaskAction.Exec(const APath, AArgs, AWorkDir: string): TSCTaskAction;
+{$REGION 'TTaskAction'}
+class function TTaskAction.Exec(const APath, AArgs, AWorkDir: string): TTaskAction;
 begin
-  Result := Default(TSCTaskAction);
+  Result := Default(TTaskAction);
   Result.Path := APath;
   Result.Arguments := AArgs;
   Result.WorkingDirectory := AWorkDir;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTaskDefinition'}
-class function TSCTaskDefinition.Create(const AName: string): TSCTaskDefinition;
+{$REGION 'TTaskDefinition'}
+class function TTaskDefinition.Create(const AName: string): TTaskDefinition;
 begin
-  Result := Default(TSCTaskDefinition);
+  Result := Default(TTaskDefinition);
   Result.Name := AName;
   Result.Folder := '\';
   Result.RunLevel := trlLimited;
@@ -506,8 +506,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTaskScheduler'}
-constructor TSCTaskScheduler.Create;
+{$REGION 'TTaskScheduler'}
+constructor TTaskScheduler.Create;
 begin
   inherited Create;
 
@@ -517,7 +517,7 @@ begin
   FComInitialized := (LHr = S_OK) or (LHr = S_FALSE);
 end;
 
-destructor TSCTaskScheduler.Destroy;
+destructor TTaskScheduler.Destroy;
 begin
   FService := Unassigned;
 
@@ -529,12 +529,12 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCTaskScheduler.Fail(const AContext: string; const AError: Exception);
+procedure TTaskScheduler.Fail(const AContext: string; const AError: Exception);
 begin
   FLastError := Format('%s 실패: %s: %s', [AContext, AError.ClassName, AError.Message]);
 end;
 
-function TSCTaskScheduler.Connect: Boolean;
+function TTaskScheduler.Connect: Boolean;
 begin
   FLastError := '';
   if FConnected then
@@ -559,12 +559,12 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.EnsureConnected: Boolean;
+function TTaskScheduler.EnsureConnected: Boolean;
 begin
   Result := FConnected or Connect;
 end;
 
-function TSCTaskScheduler.GetFolder(const APath: string; const ACreate: Boolean;
+function TTaskScheduler.GetFolder(const APath: string; const ACreate: Boolean;
   out AFolder: Variant): Boolean;
 begin
   AFolder := Unassigned;
@@ -608,7 +608,7 @@ begin
 end;
 
 // '\A\B\Name' -> 폴더 '\A\B', 이름 'Name'
-function TSCTaskScheduler.SplitPath(const AFull: string; out AFolder, AName: string): Boolean;
+function TTaskScheduler.SplitPath(const AFull: string; out AFolder, AName: string): Boolean;
 begin
   AFolder := '\';
   AName := AFull;
@@ -646,7 +646,7 @@ begin
   Result := True;
 end;
 
-function TSCTaskScheduler.ListFolders(const AFolder: string): TArray<string>;
+function TTaskScheduler.ListFolders(const AFolder: string): TArray<string>;
 var
   LFolder: Variant;
 begin
@@ -669,8 +669,8 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.ListTasks(const AFolder: string; const ARecursive: Boolean;
-  const AIncludeHidden: Boolean): TArray<TSCTaskInfo>;
+function TTaskScheduler.ListTasks(const AFolder: string; const ARecursive: Boolean;
+  const AIncludeHidden: Boolean): TArray<TTaskInfo>;
 var
   LFolder: Variant;
 begin
@@ -692,7 +692,7 @@ begin
     for var I := 1 to Integer(LTasks.Count) do
     begin
       var LTask := LTasks.Item[I];
-      var LItem := Default(TSCTaskInfo);
+      var LItem := Default(TTaskInfo);
       LItem.Path := string(LTask.Path);
       LItem.Name := string(LTask.Name);
       LItem.Folder := string(LFolder.Path);
@@ -741,13 +741,13 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.GetTask(const AFullName: string; out AInfo: TSCTaskInfo): Boolean;
+function TTaskScheduler.GetTask(const AFullName: string; out AInfo: TTaskInfo): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
   LName: string;
 begin
-  AInfo := Default(TSCTaskInfo);
+  AInfo := Default(TTaskInfo);
   FLastError := '';
 
   if not SplitPath(AFullName, LFolderPath, LName) then
@@ -798,9 +798,9 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.Exists(const AFullName: string): Boolean;
+function TTaskScheduler.Exists(const AFullName: string): Boolean;
 var
-  LInfo: TSCTaskInfo;
+  LInfo: TTaskInfo;
 begin
   Result := GetTask(AFullName, LInfo);
   if Result then
@@ -809,7 +809,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.GetXml(const AFullName: string; out AXml: string): Boolean;
+function TTaskScheduler.GetXml(const AFullName: string; out AXml: string): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -840,7 +840,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.Register(const ADef: TSCTaskDefinition): Boolean;
+function TTaskScheduler.Register(const ADef: TTaskDefinition): Boolean;
 var
   LFolder: Variant;
 begin
@@ -1045,8 +1045,8 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.RegisterXml(const AFullName, AXml: string;
-  const ALogonKind: TSCTaskLogonKind; const AUserId, APassword: string): Boolean;
+function TTaskScheduler.RegisterXml(const AFullName, AXml: string;
+  const ALogonKind: TTaskLogonKind; const AUserId, APassword: string): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -1095,7 +1095,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.Delete(const AFullName: string): Boolean;
+function TTaskScheduler.Delete(const AFullName: string): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -1132,7 +1132,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.Run(const AFullName, AArguments: string): Boolean;
+function TTaskScheduler.Run(const AFullName, AArguments: string): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -1177,7 +1177,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.Stop(const AFullName: string): Boolean;
+function TTaskScheduler.Stop(const AFullName: string): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -1207,7 +1207,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.SetEnabled(const AFullName: string; const AEnabled: Boolean): Boolean;
+function TTaskScheduler.SetEnabled(const AFullName: string; const AEnabled: Boolean): Boolean;
 var
   LFolder: Variant;
   LFolderPath: string;
@@ -1237,7 +1237,7 @@ begin
   end;
 end;
 
-function TSCTaskScheduler.CreateFolder(const AFolder: string): Boolean;
+function TTaskScheduler.CreateFolder(const AFolder: string): Boolean;
 var
   LFolder: Variant;
 begin
@@ -1245,7 +1245,7 @@ begin
   Result := GetFolder(AFolder, True, LFolder);
 end;
 
-function TSCTaskScheduler.DeleteFolder(const AFolder: string): Boolean;
+function TTaskScheduler.DeleteFolder(const AFolder: string): Boolean;
 var
   LRoot: Variant;
 begin

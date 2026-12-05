@@ -45,24 +45,24 @@ const
 
 type
   /// <summary>비교 화면의 어느 쪽인가 — 왼쪽은 원본(old), 오른쪽은 수정본(new).</summary>
-  TSCDiffSide = (
+  TDiffSide = (
     dsLeft,
     dsRight
   );
   /// <summary>비교 화면의 쪽 집합.</summary>
-  TSCDiffSides = set of TSCDiffSide;
+  TDiffSides = set of TDiffSide;
 
   /// <summary>접힌 변경 없는 구간을 어떻게 펼칠지 — 위쪽 일부·전체·아래쪽 일부.</summary>
-  TSCDiffExpandMode = (
+  TDiffExpandMode = (
     demAbove,
     demAll,
     demBelow
   );
   /// <summary>펼치는 방식의 집합.</summary>
-  TSCDiffExpandModes = set of TSCDiffExpandMode;
+  TDiffExpandModes = set of TDiffExpandMode;
 
   /// <summary>좌우 줄 맞춤 칸의 종류.</summary>
-  TSCDiffPadKind = (
+  TDiffPadKind = (
     /// <summary>변경 구간 끝의 빗금 칸 — 짧은 쪽에 모자란 행만큼(변경의 일부로 보인다).</summary>
     dpkHatch,
     /// <summary>바뀌지 않은 같은 줄이 좌우에서 다른 행 수로 접혀(줄 바꿈) 생긴 차이를 메우는 빈 칸 — 변경이 아니다.</summary>
@@ -70,24 +70,24 @@ type
   );
 
   /// <summary>좌우 화면 행을 맞추려고 한쪽 편집기에 붙이는 칸 하나(뷰 존).</summary>
-  TSCDiffPad = record
+  TDiffPad = record
     /// <summary>칸을 붙일 쪽.</summary>
-    Side: TSCDiffSide;
+    Side: TDiffSide;
     /// <summary>칸이 붙는 0 기반 줄 — 칸은 이 줄 <b>위</b>에 놓입니다. 그쪽 줄 수와 같으면 마지막 줄 아래입니다.</summary>
     Line: Integer;
     /// <summary>칸 높이(화면 행 수, 1 이상).</summary>
     Rows: Integer;
     /// <summary>칸 종류.</summary>
-    Kind: TSCDiffPadKind;
+    Kind: TDiffPadKind;
   end;
   /// <summary>줄 맞춤 칸 목록 — 줄 순서(같은 줄이면 붙이는 순서)대로입니다.</summary>
-  TSCDiffPads = TArray<TSCDiffPad>;
+  TDiffPads = TArray<TDiffPad>;
 
   /// <summary>비교 화면이 만든 편집기를 호스트가 꾸밀 기회(글꼴·강조 정의·거터 등).</summary>
   /// <param name="ASender">비교 화면</param>
   /// <param name="AEditor">꾸밀 편집기</param>
   /// <param name="ASide">그 편집기가 놓인 쪽</param>
-  TSCDiffSetupEditorEvent = procedure(ASender: TObject; AEditor: TTextEditor; ASide: TSCDiffSide) of object;
+  TDiffSetupEditorEvent = procedure(ASender: TObject; AEditor: TTextEditor; ASide: TDiffSide) of object;
 
   /// <summary>변경 구간(또는 전체)을 한쪽에 적용하기 직전 — 호스트가 적용을 대신 맡을 기회.</summary>
   /// <param name="ASender">비교 화면.</param>
@@ -108,7 +108,7 @@ type
   ///   주의: 핸들러 안에서 <c>SetTexts</c> 로 글을 새로 실으면(호스트의 글이 비교 뒤에 바뀌어 다시 싣는 경우 등) 비교 화면은
   ///   그 뒤에 아무것도 하지 않습니다 — 넘긴 줄 번호는 옛 글 기준이기 때문입니다.
   /// </remarks>
-  TSCDiffApplyHunkEvent = procedure(ASender: TObject; ATarget: TSCDiffSide; AStart, ACount: Integer;
+  TDiffApplyHunkEvent = procedure(ASender: TObject; ATarget: TDiffSide; AStart, ACount: Integer;
     const ALines: TArray<string>; var AHandled: Boolean) of object;
 
   /// <summary>변경 구간의 오른쪽 클릭 메뉴를 띄우기 직전 — 호스트가 제 항목을 더하거나 기본 항목을 고칠 기회.</summary>
@@ -122,11 +122,11 @@ type
   ///   메뉴는 열 때마다 비우고 다시 짓습니다 — 더한 항목은 그 한 번만 삽니다. 주의: 항목의 클릭 핸들러 안에서 이 메뉴를
   ///   비우거나 해제하지 마십시오(메뉴가 닫히며 그 항목을 아직 잡고 있습니다).
   /// </remarks>
-  TSCDiffHunkMenuEvent = procedure(ASender: TObject; AIndex: Integer; AMenu: TPopupMenu) of object;
+  TDiffHunkMenuEvent = procedure(ASender: TObject; AIndex: Integer; AMenu: TPopupMenu) of object;
 
   /// <summary>두 편집기 사이의 연결 표시 칸. 좌우의 같은 변경 구간을 띠로 잇습니다.</summary>
   /// <remarks>배경을 칠한 뒤 <c>OnPaint</c> 를 부릅니다. 띠는 비교 화면이 그립니다.</remarks>
-  TSCDiffConnector = class(TPaintBox)
+  TDiffConnector = class(TPaintBox)
   private
     FOnLeave: TNotifyEvent;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
@@ -168,7 +168,7 @@ type
   ///   느려진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDiffViewer = class(TSCCustomControl, ISCAccessible)
+  TDiffViewer = class(TSCCustomControl, ISCAccessible)
   private type
     // 한쪽 글의 비교 상태 — 좌우가 같은 규칙으로 다시 비교·복사되도록 쪽마다 하나씩 둔다.
     TSideText = record
@@ -195,22 +195,22 @@ type
     FAddedLines: Integer;
     FAlignedWidth: Integer;
     // 빗금 칸을 붙일 헌크 — 빈 줄 무시로 FHunks 에서 빠진 헌크도 든다(좌우 줄 맞춤은 무시와 상관없이 지킨다).
-    FAlignHunks: TSCDiffHunks;
+    FAlignHunks: TDiffHunks;
     FAppSeparator: TToolSeparator;
     FApplyAll: TBarDropdownItem;
     FApplyAllLeft: TToolSubItem;
     FApplyAllRight: TToolSubItem;
     FApplySeparator: TToolSeparator;
-    FApplyTargets: TSCDiffSides;
+    FApplyTargets: TDiffSides;
     // 쪽마다 빈 칸(dpkBlank)이 붙은 줄과 그 행 수(X = 줄, Y = 행, 줄 순) — 줄 바꿈일 때만 찬다. TextTopY 가 쓴다.
-    FBlankRows: array[TSCDiffSide] of TArray<TPoint>;
+    FBlankRows: array[TDiffSide] of TArray<TPoint>;
     FBtnApplyLeft: TToolButton;
     FBtnApplyRight: TToolButton;
     FBtnHideUnchanged: TToolToggleButton;
     FBtnNext: TToolButton;
     FBtnPrev: TToolButton;
     FCaretEditor: TTextEditor;
-    FConnector: TSCDiffConnector;
+    FConnector: TDiffConnector;
     FContextLines: Integer;
     FCurrent: Integer;
     FDetectMoves: Boolean;
@@ -219,7 +219,7 @@ type
     FHotHunk: Integer;
     FHunkMenu: TPopupMenu;
     FHotMove: Integer;
-    FHunks: TSCDiffHunks;
+    FHunks: TDiffHunks;
     FIgnore: TBarDropdownItem;
     FIgnoreBlankLines: Boolean;
     FIgnoreBlankLinesItem: TToolSubItem;
@@ -230,12 +230,12 @@ type
     FIgnoreWhitespace: Boolean;
     FIgnoreWhitespaceItem: TToolSubItem;
     FLeft: TTextEditor;
-    FLeftKind: TArray<TSCDiffRowKind>;
+    FLeftKind: TArray<TDiffRowKind>;
     // 줄마다 그 줄이 든 옮겨진 덩어리(FMoves 인덱스, 없으면 -1).
     FLeftMove: TArray<Integer>;
-    FLeftRanges: TArray<TSCDiffCharRanges>;
+    FLeftRanges: TArray<TDiffCharRanges>;
     FModifiedReadOnly: Boolean;
-    FMoves: TSCDiffMoves;
+    FMoves: TDiffMoves;
     FNavEditor: TTextEditor;
     FNavigating: Boolean;
     FNavIndex: Integer;
@@ -244,7 +244,7 @@ type
     FOriginalReadOnly: Boolean;
     FOverview: TPaintBox;
     FOverviewGrab: Integer;
-    FPendingSides: TSCDiffSides;
+    FPendingSides: TDiffSides;
     FPrevLeftCaretChanged: TTextEditorCaretChangedEvent;
     FPrevLeftChange: TNotifyEvent;
     FPrevLeftChangeScale: TTexteditorChangeScaleEvent;
@@ -265,19 +265,19 @@ type
     FRemovedLines: Integer;
     // 사용자가 「위로·아래로 N줄 더」로 펴 둔 줄(쪽마다 0 기반 [X, Y]) — 접기를 다시 걸 때 이 줄은 접지 않는다.
     //   좌우는 같은 줄을 가리킨다(재비교 때 고치지 않은 쪽에서 고친 쪽으로 다시 옮겨 맞춘다).
-    FRevealed: array[TSCDiffSide] of TArray<TPoint>;
+    FRevealed: array[TDiffSide] of TArray<TPoint>;
     FRight: TTextEditor;
-    FRightKind: TArray<TSCDiffRowKind>;
+    FRightKind: TArray<TDiffRowKind>;
     FRightMove: TArray<Integer>;
-    FRightRanges: TArray<TSCDiffCharRanges>;
-    FRows: TSCDiffRows;
+    FRightRanges: TArray<TDiffCharRanges>;
+    FRows: TDiffRows;
     FShowApplyAll: Boolean;
     FShowHeader: Boolean;
     FSplitMoved: Boolean;
     FSplitter: TSplitter;
     FSummary: TToolText;
     FSyncing: Boolean;
-    FTexts: array[TSCDiffSide] of TSideText;
+    FTexts: array[TDiffSide] of TSideText;
     // SetTexts 마다 하나씩 는다 — 호스트 적용 핸들러가 글을 새로 실었는지 알아보는 표식.
     FTextsGen: Integer;
     FTitleLeft: TLabel;
@@ -286,35 +286,35 @@ type
     FUnchangedMenu: TPopupMenu;
     FWordWrap: Boolean;
     // 마지막으로 편집기에 붙인 줄 맞춤 칸 — 행 수 변화 알림에서 같은 칸이면 다시 걸지 않는다(되먹임 차단).
-    FZonePads: TSCDiffPads;
+    FZonePads: TDiffPads;
     FZoomSource: TTextEditor;
 
-    FOnApplyHunk: TSCDiffApplyHunkEvent;
+    FOnApplyHunk: TDiffApplyHunkEvent;
     FOnCurrentChange: TNotifyEvent;
-    FOnHunkMenu: TSCDiffHunkMenuEvent;
+    FOnHunkMenu: TDiffHunkMenuEvent;
     FOnModifiedChange: TNotifyEvent;
     FOnOriginalChange: TNotifyEvent;
-    FOnSetupEditor: TSCDiffSetupEditorEvent;
+    FOnSetupEditor: TDiffSetupEditorEvent;
     procedure ApplyFolds(const AAnchor: TTextEditor = nil);
     procedure ApplyFoldTexts;
     procedure ApplyHeaderTexts;
-    procedure ApplyLines(const ATarget: TSCDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>;
+    procedure ApplyLines(const ATarget: TDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>;
       const AReachesEnd: Boolean);
     procedure ApplyWidths;
     procedure ApplyZones(const AAnchor: TTextEditor = nil; const AOnlyIfChanged: Boolean = False);
     procedure BuildHeader;
-    function  CanApplyTo(const ATarget: TSCDiffSide): Boolean;
+    function  CanApplyTo(const ATarget: TDiffSide): Boolean;
     function  CaretHunk: Integer;
     function  CaretMove: Integer;
     procedure ClearRevealed;
     function  CompareKey(const ALine: string): string;
     function  ComputeCurrent: Integer;
-    function  ComputePads: TSCDiffPads;
-    procedure CopyAll(const ATarget: TSCDiffSide);
-    function  CopyButtonRect(const AIndex: Integer; const ATarget: TSCDiffSide): TRect;
-    procedure CopyCurrent(const ATarget: TSCDiffSide);
-    procedure CopyHunk(const AIndex: Integer; const ATarget: TSCDiffSide);
-    procedure CopyRows(const ATarget, ASelSide: TSCDiffSide; const AFirst, ALast, AFirstRow, ALastRow: Integer);
+    function  ComputePads: TDiffPads;
+    procedure CopyAll(const ATarget: TDiffSide);
+    function  CopyButtonRect(const AIndex: Integer; const ATarget: TDiffSide): TRect;
+    procedure CopyCurrent(const ATarget: TDiffSide);
+    procedure CopyHunk(const AIndex: Integer; const ATarget: TDiffSide);
+    procedure CopyRows(const ATarget, ASelSide: TDiffSide; const AFirst, ALast, AFirstRow, ALastRow: Integer);
     function  CreateEditor(const AName: string): TTextEditor;
     procedure DoConnectorContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
     procedure DoConnectorLeave(ASender: TObject);
@@ -342,12 +342,12 @@ type
     procedure DoTokenAttribute(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
       var AForegroundColor: TColor; var ABackgroundColor: TColor; var AStyles: TFontStyles;
       var AUnderline: TTextEditorUnderline; var AUnderlineColor: TColor);
-    function  EditorOf(const ASide: TSCDiffSide): TTextEditor;
+    function  EditorOf(const ASide: TDiffSide): TTextEditor;
     procedure EnforceEditorOptions(const AEditor: TTextEditor);
-    procedure ExpandFoldAround(const AHunk: TSCDiffHunk);
-    procedure ExpandFoldsWithin(const ARanges: TArray<TPoint>; const AKeySide: TSCDiffSide);
+    procedure ExpandFoldAround(const AHunk: TDiffHunk);
+    procedure ExpandFoldsWithin(const ARanges: TArray<TPoint>; const AKeySide: TDiffSide);
     procedure ExpandForeignFolds(const AEditor: TTextEditor);
-    procedure FinishApply(const ATarget: TSCDiffSide);
+    procedure FinishApply(const ATarget: TDiffSide);
     procedure FlushPendingRediff;
     function  GetChangeCount: Integer;
     function  GetLeftTitle: string;
@@ -356,17 +356,17 @@ type
     function  GetRightTitle: string;
     function  GetSummaryText: string;
     procedure GotoHunk(const AIndex: Integer);
-    function  GotoPartnerOf(const ASide: TSCDiffSide; const ALine: Integer): Boolean;
+    function  GotoPartnerOf(const ASide: TDiffSide; const ALine: Integer): Boolean;
     function  HalfLeftWidth(const AClientWidth: Integer): Integer;
     procedure HookEditorEvents;
     function  HunkAtConnector(const AY: Integer): Integer;
     function  HunkAtLine(const ALeftSide: Boolean; const ALine: Integer): Integer;
-    procedure HunkBand(const AHunk: TSCDiffHunk; out ALeftTop, ALeftBottom, ARightTop, ARightBottom: Integer);
-    procedure InitSideText(const ASide: TSCDiffSide; const AText: string);
+    procedure HunkBand(const AHunk: TDiffHunk; out ALeftTop, ALeftBottom, ARightTop, ARightBottom: Integer);
+    procedure InitSideText(const ASide: TDiffSide; const AText: string);
     procedure InvalidateAll;
     function  IsOwnCaretChanged(const AEvent: TTextEditorCaretChangedEvent): Boolean;
     function  IsCaretVisible(const AEditor: TTextEditor): Boolean;
-    function  IsEditPending(const ASide: TSCDiffSide): Boolean;
+    function  IsEditPending(const ASide: TDiffSide): Boolean;
     function  IsOwnChange(const AEvent: TNotifyEvent): Boolean;
     function  IsOwnChangeScale(const AEvent: TTexteditorChangeScaleEvent): Boolean;
     function  IsOwnContextPopup(const AEvent: TContextPopupEvent): Boolean;
@@ -379,29 +379,29 @@ type
     function  LinesHeight(const AEditor: TTextEditor; const AStart, ACount: Integer): Integer;
     procedure LockPaint;
     function  MoveAtConnector(const AX, AY: Integer): Integer;
-    procedure MoveBand(const AMove: TSCDiffMove; out ALeftTop, ALeftBottom, ARightTop, ARightBottom: Integer);
-    procedure MirrorApplied(const ATarget: TSCDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>);
+    procedure MoveBand(const AMove: TDiffMove; out ALeftTop, ALeftBottom, ARightTop, ARightBottom: Integer);
+    procedure MirrorApplied(const ATarget: TDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>);
     procedure MirrorFolds(const ASource: TTextEditor);
-    function  MoveInHunk(const AIndex: Integer; out ASide: TSCDiffSide; out ALine: Integer): Boolean;
+    function  MoveInHunk(const AIndex: Integer; out ASide: TDiffSide; out ALine: Integer): Boolean;
     function  NavigatedHunk: Integer;
     procedure NotifySetupEditors;
     function  OverviewViewport: TRect;
-    procedure PaintBand(ACanvas: TD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
+    procedure PaintBand(ACanvas: TD2DCanvas; const AHunk: TDiffHunk; const ACurrent, AHot: Boolean);
     procedure PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
     procedure PaintMoves(ACanvas: TD2DCanvas);
     procedure Rediff;
     procedure Refold(const AAnchor: TTextEditor);
     function  ReferenceLine(out AEditor: TTextEditor; out ALine: Integer): Boolean;
     procedure RefreshCurrent;
-    procedure RefreshSideText(const ASide: TSCDiffSide);
-    procedure ReplaceLines(const ASide: TSCDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>);
-    procedure RequestUnchangedMenu(const ASide: TSCDiffSide; const ALine: Integer; const AKeyboard: Boolean);
+    procedure RefreshSideText(const ASide: TDiffSide);
+    procedure ReplaceLines(const ASide: TDiffSide; const AStart, ACount: Integer; const ALines: TArray<string>);
+    procedure RequestUnchangedMenu(const ASide: TDiffSide; const ALine: Integer; const AKeyboard: Boolean);
     procedure ResyncScroll(const ASource: TTextEditor = nil);
     procedure ScrollOverviewTo(const AY: Integer);
-    function  SelectedRowSpan(const ASide: TSCDiffSide; const AFirst, ALast: Integer; out AFirstRow,
+    function  SelectedRowSpan(const ASide: TDiffSide; const AFirst, ALast: Integer; out AFirstRow,
       ALastRow: Integer): Boolean;
-    function  SelectionLines(out ASide: TSCDiffSide; out AFirst, ALast: Integer): Boolean;
-    procedure SetApplyTargets(const AValue: TSCDiffSides);
+    function  SelectionLines(out ASide: TDiffSide; out AFirst, ALast: Integer): Boolean;
+    procedure SetApplyTargets(const AValue: TDiffSides);
     procedure SetContextLines(const AValue: Integer);
     procedure SetDetectMoves(const AValue: Boolean);
     procedure SetHideUnchanged(const AValue: Boolean);
@@ -412,20 +412,20 @@ type
     procedure SetIgnoreWhitespace(const AValue: Boolean);
     procedure SetLeftTitle(const AValue: string);
     procedure SetModifiedReadOnly(const AValue: Boolean);
-    procedure SetOnApplyHunk(const AValue: TSCDiffApplyHunkEvent);
-    procedure SetOnSetupEditor(const AValue: TSCDiffSetupEditorEvent);
+    procedure SetOnApplyHunk(const AValue: TDiffApplyHunkEvent);
+    procedure SetOnSetupEditor(const AValue: TDiffSetupEditorEvent);
     procedure SetOriginalReadOnly(const AValue: Boolean);
     procedure SetRightTitle(const AValue: string);
     procedure SetShowApplyAll(const AValue: Boolean);
     procedure SetShowHeader(const AValue: Boolean);
     procedure SetWordWrap(const AValue: Boolean);
-    function  SideOf(const ASender: TObject): TSCDiffSide;
-    function  SideReadOnly(const ASide: TSCDiffSide): Boolean;
-    function  SideText(const ASide: TSCDiffSide): string;
+    function  SideOf(const ASender: TObject): TDiffSide;
+    function  SideReadOnly(const ASide: TDiffSide): Boolean;
+    function  SideText(const ASide: TDiffSide): string;
     procedure SyncScrollBarReserve;
     function  TextTopY(const AEditor: TTextEditor; const ALine: Integer): Integer;
     function  TopTextLine: Integer;
-    function  UnchangedFoldIndex(const ASide: TSCDiffSide; const ALine: Integer): Integer;
+    function  UnchangedFoldIndex(const ASide: TDiffSide; const ALine: Integer): Integer;
     procedure UnhookEditorEvents;
     procedure UpdateActiveMove;
     procedure UnlockPaint;
@@ -440,7 +440,7 @@ type
     // ISCAccessible — 묶음(urGroup). 근거는 클래스 remarks.
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     procedure UIAElementInvoke(const AId: Integer);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementToggle(const AId: Integer);
     function  UIAEnabled: Boolean;
@@ -448,16 +448,16 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
     procedure UIAInvoke;
     function  UIAName: string;
-    function  UIAPatterns: TSCUIAPatterns;
-    function  UIARange: TSCUIARange;
+    function  UIAPatterns: TUIAPatterns;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAReadOnly: Boolean;
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIASetValue(const AValue: string);
     procedure UIAToggle;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     function  UIAValue: string;
   protected
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
@@ -489,8 +489,8 @@ type
     /// <param name="AScreenPoint">메뉴를 띄울 화면 좌표.</param>
     /// <param name="AModes">메뉴에 넣을 방식 — 비어 있지 않고 <c>demAll</c> 하나뿐인 경우는 오지 않습니다(그때는 곧바로 폅니다).</param>
     /// <remarks>메뉴는 모달로 돕니다 — 시험이 창 없이 경로를 확인하도록 가상으로 둡니다.</remarks>
-    procedure PopupUnchangedMenu(const ASide: TSCDiffSide; const ALine: Integer; const AScreenPoint: TPoint;
-      const AModes: TSCDiffExpandModes); virtual;
+    procedure PopupUnchangedMenu(const ASide: TDiffSide; const ALine: Integer; const AScreenPoint: TPoint;
+      const AModes: TDiffExpandModes); virtual;
     procedure Resize; override;
     procedure ThemeChanged; override;
   public
@@ -552,7 +552,7 @@ type
     /// <param name="AIndex">0 기반 변경 구간 인덱스.</param>
     /// <param name="ASide">줄을 읽을 쪽.</param>
     /// <remarks>인덱스가 범위 밖이거나 그쪽에 줄이 없으면(순수 추가·삭제) 클립보드를 건드리지 않습니다.</remarks>
-    procedure CopyHunkToClipboard(const AIndex: Integer; const ASide: TSCDiffSide);
+    procedure CopyHunkToClipboard(const AIndex: Integer; const ASide: TDiffSide);
     /// <summary>변경 구간 하나의 오른쪽(수정본) 줄을 왼쪽(원본) 편집기의 같은 구간에 갈아 끼웁니다.</summary>
     /// <param name="AIndex">0 기반 변경 구간 인덱스. 범위 밖이면 아무 일도 하지 않습니다.</param>
     /// <remarks>
@@ -583,7 +583,7 @@ type
     ///   펼친 채 둡니다. <c>SetTexts</c>·<c>HideUnchanged</c>·<c>ContextLines</c>·무시 옵션을 바꾸면 접기를 처음부터 다시
     ///   걸어 이 기억도 버립니다. 전체 펼치기는 편집기 거터의 펴기와 같습니다(접기 칸으로 다시 접을 수 있음).
     /// </remarks>
-    function  ExpandUnchanged(const ASide: TSCDiffSide; const ALine: Integer; const AMode: TSCDiffExpandMode): Boolean;
+    function  ExpandUnchanged(const ASide: TDiffSide; const ALine: Integer; const AMode: TDiffExpandMode): Boolean;
     /// <summary>캐럿이 들어 있는 옮겨진 줄 덩어리의 짝(다른 쪽의 같은 덩어리)으로 캐럿을 옮깁니다(Alt+F7).</summary>
     /// <returns>옮겼으면 True. 캐럿(기준 줄 규칙은 <c>NextChange</c> 와 같음 — 화면 밖이면 캐럿으로 치지 않음)이 옮겨진 덩어리
     ///   안에 없거나 <c>DetectMoves</c> 가 꺼져 있으면 아무 일도 하지 않고 False.</returns>
@@ -600,18 +600,18 @@ type
     /// <returns>그쪽 원문 줄(공백 무시여도 정규화 전)을 플랫폼 기본 줄바꿈(<c>sLineBreak</c>)으로 이은 글 — 마지막 줄 뒤에는
     ///   줄바꿈을 붙이지 않습니다. 인덱스가 범위 밖이거나 그쪽에 줄이 없으면 빈 문자열.</returns>
     /// <remarks>다시 비교를 기다리는 편집이 있으면 먼저 다시 비교합니다 — 인덱스는 그 뒤의 구간 목록 기준입니다.</remarks>
-    function  HunkText(const AIndex: Integer; const ASide: TSCDiffSide): string;
+    function  HunkText(const AIndex: Integer; const ASide: TDiffSide): string;
     /// <summary>그 줄이 칠해질 배경색 — 바뀌지 않았거나 칠하지 않는 줄이면 <c>clNone</c>.</summary>
     /// <param name="ASide">줄 번호를 읽을 쪽.</param>
     /// <param name="ALine">그 쪽의 0 기반 줄.</param>
     /// <returns>옮겨진 줄은 <c>diff.moved</c>, 삭제·수정 줄은 왼쪽 <c>diff.removed.line</c>·오른쪽 <c>diff.added.line</c> 을 배경에 옅게
     ///   섞은 색. 편집기의 줄 배경 콜백이 이 값을 그대로 씁니다 — 시험·자동화가 화면과 같은 판정을 읽는 통로입니다.</returns>
-    function  LineBackground(const ASide: TSCDiffSide; const ALine: Integer): TColor;
+    function  LineBackground(const ASide: TDiffSide; const ALine: Integer): TColor;
     /// <summary>그 줄이 든 옮겨진 줄 덩어리.</summary>
     /// <param name="ASide">줄 번호를 읽을 쪽.</param>
     /// <param name="ALine">그 쪽의 0 기반 줄.</param>
     /// <returns><c>Moves</c> 의 0 기반 인덱스. 옮겨진 줄이 아니면 -1.</returns>
-    function  MoveAt(const ASide: TSCDiffSide; const ALine: Integer): Integer;
+    function  MoveAt(const ASide: TDiffSide; const ALine: Integer): Integer;
 
     /// <summary>기준 줄 뒤의 첫 변경 구간으로 옮기고 그 첫 줄을 화면 위 1/3 자리에 둡니다(F7).</summary>
     /// <remarks>
@@ -638,7 +638,7 @@ type
     /// <returns>연결 칸 클라이언트 좌표의 단추 사각형. 받을 쪽에 적용할 수 없거나(<c>CopyAllToLeft</c> 의 기준) 인덱스가
     ///   없으면 빈 사각형.</returns>
     /// <remarks>단추는 마우스가 올라간 띠에만 그려지지만, 누름 판정은 이 사각형으로 합니다.</remarks>
-    function  ProbeCopyButtonRect(const AIndex: Integer; const ATarget: TSCDiffSide): TRect;
+    function  ProbeCopyButtonRect(const AIndex: Integer; const ATarget: TDiffSide): TRect;
     /// <summary>오른쪽에 적용(→) 단추의 자리 — <c>ProbeCopyButtonRect(AIndex, dsRight)</c> 와 같습니다.</summary>
     /// <param name="AIndex">0 기반 변경 구간 인덱스.</param>
     /// <returns>연결 칸 클라이언트 좌표의 단추 사각형. 수정본이 읽기 전용이거나 인덱스가 없으면 빈 사각형.</returns>
@@ -672,14 +672,14 @@ type
     /// <returns>접힌 구간이 아니면(또는 <c>HideUnchanged</c> 가 꺼졌으면) 빈 집합. 접힌 구간이면 <c>demAll</c> 에 더해, 구간이
     ///   문서 맨 처음에서 시작하지 않으면 <c>demAbove</c>, 문서 끝에서 끝나지 않으면 <c>demBelow</c>.</returns>
     /// <remarks>남은 줄이 적어 위·아래 펼치기가 전체 펼치기와 같아지는 경우도 그 방향을 넣어 돌려줍니다 — 메뉴는 그때 그 항목을 뺍니다.</remarks>
-    function  UnchangedExpandModes(const ASide: TSCDiffSide; const ALine: Integer): TSCDiffExpandModes;
+    function  UnchangedExpandModes(const ASide: TDiffSide; const ALine: Integer): TDiffExpandModes;
 
     /// <summary>수정본에만 있는 줄 수(수정 줄 포함).</summary>
     property AddedLines: Integer read FAddedLines;
     /// <summary>지금 두 편집기에 붙어 있는 줄 맞춤 칸(빗금·빈 칸) 목록 — 시험·자동화가 화면과 같은 맞춤을 읽는 통로입니다.</summary>
     /// <remarks>규칙은 <c>DiffAlignPads</c> 를 보십시오. 줄 바꿈이 꺼져 있으면 변경 구간 끝의 빗금 칸만 듭니다.
     ///   다시 비교·접기·줄 바꿈 행 수 변화 때 새로 셉니다.</remarks>
-    property AlignPads: TSCDiffPads read FZonePads;
+    property AlignPads: TDiffPads read FZonePads;
     /// <summary>변경 구간(헌크) 수.</summary>
     property ChangeCount: Integer read GetChangeCount;
     /// <summary>현재 변경 구간의 1 기반 번호. 변경이 없거나 화면 맨 위 아래로 변경이 없으면 0.</summary>
@@ -703,7 +703,7 @@ type
     /// <summary>옮겨진 줄 덩어리 짝 목록(왼쪽 줄 순) — <c>DetectMoves</c> 가 꺼져 있으면 비어 있습니다.</summary>
     /// <remarks>다시 비교할 때마다 새로 셉니다. 짝은 변경 구간(<c>ChangeCount</c>)과 따로 셉니다 — 옮겨진 줄도 제 변경 구간에
     ///   그대로 들어 있어 이동(F7)·적용(→·←)은 옮김과 상관없이 같습니다.</remarks>
-    property Moves: TSCDiffMoves read FMoves;
+    property Moves: TDiffMoves read FMoves;
     /// <summary>원본의 지금 글 — 왼쪽 편집기의 글에 원래 원본의 끝 줄바꿈을 붙인 것(<c>ModifiedText</c> 의 짝).</summary>
     /// <remarks><c>OriginalReadOnly</c> 를 끄고 원본을 고치거나 왼쪽에 적용(←)하면 바뀝니다. 앱은 <c>OnOriginalChange</c> 에서
     ///   이 값을 읽어 저장합니다. 끝 줄바꿈 규칙은 <c>ModifiedText</c> 와 같습니다.</remarks>
@@ -729,7 +729,7 @@ type
     ///   <c>OnApplyHunk</c> 가 걸려 있어야 합니다. 기본은 두 쪽 다 — 읽기 전용 기본값에서는 그래서 아무 단추도 없습니다.
     ///   호스트가 적용을 맡는 쪽을 하나로 줄이거나, 지금은 받을 수 없는 상태(대상 문서가 읽기 전용 등)일 때 비웁니다.
     /// </remarks>
-    property ApplyTargets: TSCDiffSides read FApplyTargets write SetApplyTargets default [dsLeft, dsRight];
+    property ApplyTargets: TDiffSides read FApplyTargets write SetApplyTargets default [dsLeft, dsRight];
     /// <summary>변경 없는 구간을 접을 때 변경 앞뒤로 남겨 둘 같은 줄 수(0 이상).</summary>
     /// <remarks><c>HideUnchanged</c> 가 켜져 있으면 바꾸는 즉시 다시 접습니다(사용자가 펴 둔 구간과 위·아래로 일부 펼친 줄도
     ///   다시 접힙니다 — 문맥이 바뀌면 구간 경계가 달라져 펼친 줄이 어느 구간의 위·아래였는지가 성립하지 않는다).</remarks>
@@ -813,9 +813,9 @@ type
     /// <remarks>
     ///   걸려 있으면 받는 편집기가 읽기 전용이어도 그쪽 적용 단추(연결 칸 →·←, 머리 줄)와 Alt+→/← 가 살아납니다
     ///   (<c>ApplyTargets</c> 에 든 쪽만). 비교 화면에 보이는 글이 호스트 문서의 사본일 때 — 원본 문서에 실행 취소 한 걸음으로
-    ///   적용하고 비교 화면에는 결과만 비추고 싶을 때 씁니다. 인자 계약은 <c>TSCDiffApplyHunkEvent</c> 를 보십시오.
+    ///   적용하고 비교 화면에는 결과만 비추고 싶을 때 씁니다. 인자 계약은 <c>TDiffApplyHunkEvent</c> 를 보십시오.
     /// </remarks>
-    property OnApplyHunk: TSCDiffApplyHunkEvent read FOnApplyHunk write SetOnApplyHunk;
+    property OnApplyHunk: TDiffApplyHunkEvent read FOnApplyHunk write SetOnApplyHunk;
     /// <summary>현재 변경 구간(<c>CurrentChange</c>)이 바뀔 때 불립니다.</summary>
     property OnCurrentChange: TNotifyEvent read FOnCurrentChange write FOnCurrentChange;
     /// <summary>변경 구간의 오른쪽 클릭 메뉴를 띄우기 직전에 불립니다 — 호스트가 제 항목을 더하는 자리.</summary>
@@ -823,9 +823,9 @@ type
     ///   메뉴는 연결 칸의 띠를 오른쪽 클릭하거나, 편집기의 변경 줄 위에서 오른쪽 클릭·메뉴 키(Shift+F10)를 누르면 뜹니다.
     ///   편집기에 호스트가 <c>PopupMenu</c> 를 걸었거나 호스트의 <c>OnContextPopup</c> 이 처리했으면(<c>OnSetupEditor</c> 에서
     ///   체인) 편집기 쪽에서는 이 메뉴를 띄우지 않습니다 — 호스트 메뉴를 덮지 않습니다. 인자 계약은
-    ///   <c>TSCDiffHunkMenuEvent</c>, 기본 항목은 <c>BuildHunkMenu</c> 를 보십시오.
+    ///   <c>TDiffHunkMenuEvent</c>, 기본 항목은 <c>BuildHunkMenu</c> 를 보십시오.
     /// </remarks>
-    property OnHunkMenu: TSCDiffHunkMenuEvent read FOnHunkMenu write FOnHunkMenu;
+    property OnHunkMenu: TDiffHunkMenuEvent read FOnHunkMenu write FOnHunkMenu;
     /// <summary>수정본을 고쳐(입력·되돌리기·실행 취소) 다시 비교한 뒤 불립니다 — <c>ModifiedText</c> 가 새 글입니다.</summary>
     /// <remarks><c>ModifiedText</c> 가 앞서 알린 값과 실제로 달라졌을 때만 불립니다(고쳤다가 제자리로 돌리면 한 번 더).
     ///   <c>SetTexts</c> 로 글을 새로 실을 때는 불리지 않습니다.</remarks>
@@ -843,7 +843,7 @@ type
     ///   원래 값이 보입니다). 이 이벤트 밖에서 그대로 대입하면 재비교·F7 이동·현재 변경 추적·접기 동기가
     ///   사라집니다.</para>
     /// </remarks>
-    property OnSetupEditor: TSCDiffSetupEditorEvent read FOnSetupEditor write SetOnSetupEditor;
+    property OnSetupEditor: TDiffSetupEditorEvent read FOnSetupEditor write SetOnSetupEditor;
   end;
 
 /// <summary>좌우 화면 행을 맞출 칸(뷰 존) 목록을 셉니다 — 비교 화면이 편집기에 붙이는 칸을 정하는 순수 함수입니다.</summary>
@@ -860,8 +860,8 @@ type
 ///   <para>칸이 붙을 줄이 접혀 숨은 줄(행 0)이면 그 뒤의 처음 보이는 줄로 옮깁니다 — 숨은 줄은 높이가 없어 화면 자리는 같고,
 ///   숨은 줄에 붙은 칸은 접힘과 함께 사라지기 때문입니다. 같은 쪽·같은 줄·같은 종류의 칸이 잇따르면 하나로 합칩니다.</para>
 /// </remarks>
-function DiffAlignPads(const AHunks: TSCDiffHunks; const ALeftCount, ARightCount: Integer;
-  const ALeftRows, ARightRows: TArray<Integer>): TSCDiffPads;
+function DiffAlignPads(const AHunks: TDiffHunks; const ALeftCount, ARightCount: Integer;
+  const ALeftRows, ARightRows: TArray<Integer>): TDiffPads;
 
 resourcestring
   STextEditorDiffApplyAll = '모두 적용';
@@ -965,11 +965,11 @@ const
 
 type
   // 글자 영역의 위 여백(PaintTopOffset)은 protected 다 — 연결 띠를 편집기 글줄과 같은 높이에 그리려면 필요하다.
-  TSCDiffEditorAccess = class(TTextEditor);
+  TDiffEditorAccess = class(TTextEditor);
 
 function EditorTextTop(const AEditor: TTextEditor): Integer;
 begin
-  Result := TSCDiffEditorAccess(AEditor).PaintTopOffset;
+  Result := TDiffEditorAccess(AEditor).PaintTopOffset;
 end;
 
 // 글자가 시작하는 X(편집기 기준) — 거터·접기 칸·거터 간격. 왼쪽 미니맵·검색 지도는 비교 화면에서 쓰지 않는다.
@@ -1099,7 +1099,7 @@ begin
 end;
 
 // 빈 줄 무시에서 세지 않는 행 — 변경 행이고, 있는 쪽 줄이 모두 비었다.
-function IsBlankRow(const ARow: TSCDiffRow; const AOld, ANew: TArray<string>): Boolean;
+function IsBlankRow(const ARow: TDiffRow; const AOld, ANew: TArray<string>): Boolean;
 begin
   Result := (ARow.Kind <> drkEqual)
     and ((ARow.LeftLine < 0) or IsBlankLine(AOld[ARow.LeftLine]))
@@ -1107,7 +1107,7 @@ begin
 end;
 
 // 줄 끝 공백 무시일 때 줄 끝 공백 안에서만 바뀐 구간은 칠하지 않는다.
-function WithoutTrailingRanges(const ALine: string; const ARanges: TSCDiffCharRanges): TSCDiffCharRanges;
+function WithoutTrailingRanges(const ALine: string; const ARanges: TDiffCharRanges): TDiffCharRanges;
 begin
   var LTextEnd := TrimTrailingBlanks(ALine).Length;
   Result := nil;
@@ -1122,7 +1122,7 @@ begin
 end;
 
 // 공백 무시일 때 공백만으로 된 구간은 「바뀐 낱말」이 아니다 — 칠하면 무시한다는 설정과 어긋난다.
-function WithoutBlankRanges(const ALine: string; const ARanges: TSCDiffCharRanges): TSCDiffCharRanges;
+function WithoutBlankRanges(const ALine: string; const ARanges: TDiffCharRanges): TDiffCharRanges;
 begin
   Result := nil;
   for var LRange in ARanges do
@@ -1182,7 +1182,7 @@ begin
   Result := (ACount > 0) and (AStart <= AFold.ToLine - 1) and (AStart + ACount - 1 >= AFold.FromLine - 1);
 end;
 
-function OtherSide(const ASide: TSCDiffSide): TSCDiffSide;
+function OtherSide(const ASide: TDiffSide): TDiffSide;
 begin
   Result := dsLeft;
   if ASide = dsLeft then
@@ -1192,7 +1192,7 @@ begin
 end;
 
 // 헌크의 한쪽 줄 구간 — 좌우를 같은 코드로 다루려고 쪽으로 고른다.
-function HunkStart(const AHunk: TSCDiffHunk; const ASide: TSCDiffSide): Integer;
+function HunkStart(const AHunk: TDiffHunk; const ASide: TDiffSide): Integer;
 begin
   Result := AHunk.RightStart;
   if ASide = dsLeft then
@@ -1201,7 +1201,7 @@ begin
   end;
 end;
 
-function HunkCount(const AHunk: TSCDiffHunk; const ASide: TSCDiffSide): Integer;
+function HunkCount(const AHunk: TDiffHunk; const ASide: TDiffSide): Integer;
 begin
   Result := AHunk.RightCount;
   if ASide = dsLeft then
@@ -1211,7 +1211,7 @@ begin
 end;
 
 // 행의 한쪽 줄 번호 — 그쪽이 빗금 칸 자리(그 행에 줄이 없음)면 -1.
-function RowLine(const ARow: TSCDiffRow; const ASide: TSCDiffSide): Integer;
+function RowLine(const ARow: TDiffRow; const ASide: TDiffSide): Integer;
 begin
   Result := ARow.RightLine;
   if ASide = dsLeft then
@@ -1221,7 +1221,7 @@ begin
 end;
 
 // 변경 행이 ASide 의 고른 줄 [AFirst, ALast] 에 걸치는가. 같은 줄은 고른 것으로 치지 않는다.
-function RowSelected(const ARow: TSCDiffRow; const ASide: TSCDiffSide; const AFirst, ALast: Integer): Boolean;
+function RowSelected(const ARow: TDiffRow; const ASide: TDiffSide; const AFirst, ALast: Integer): Boolean;
 begin
   var LLine := RowLine(ARow, ASide);
   Result := (ARow.Kind <> drkEqual) and (LLine >= AFirst) and (LLine <= ALast) and (LLine >= 0);
@@ -1267,11 +1267,11 @@ begin
 end;
 
 // 접을 구간에서 펼친 줄(왼쪽 줄 번호)을 뺀 나머지 조각. 좌우는 같은 행이라 같은 차이만큼 함께 줄인다.
-function HiddenParts(const AFold: TSCDiffFold; const ARevealed: TArray<TPoint>): TSCDiffFolds;
+function HiddenParts(const AFold: TDiffFold; const ARevealed: TArray<TPoint>): TDiffFolds;
 begin
   if Length(ARevealed) = 0 then
   begin
-    Exit(TSCDiffFolds.Create(AFold));
+    Exit(TDiffFolds.Create(AFold));
   end;
 
   Result := nil;
@@ -1292,7 +1292,7 @@ begin
       // 한 줄만 접는 조각은 오히려 자리를 먹는다(UnchangedFolds 와 같은 기준).
       if (LRunStart >= 0) and (I - LRunStart >= 2) then
       begin
-        var LPart: TSCDiffFold;
+        var LPart: TDiffFold;
         LPart.LeftFrom := AFold.LeftFrom + LRunStart;
         LPart.LeftTo := AFold.LeftFrom + I - 1;
         LPart.RightFrom := AFold.RightFrom + LRunStart;
@@ -1307,7 +1307,7 @@ begin
 end;
 
 // 고치지 않은 쪽(AKey)의 펼친 줄을 새 비교 행으로 다른 쪽 줄 번호로 옮긴다 — 접히는 것은 같은 행뿐이라 그 행만 본다.
-function MapRevealed(const ARows: TSCDiffRows; const AKeyRanges: TArray<TPoint>; const AKey: TSCDiffSide): TArray<TPoint>;
+function MapRevealed(const ARows: TDiffRows; const AKeyRanges: TArray<TPoint>; const AKey: TDiffSide): TArray<TPoint>;
 begin
   Result := nil;
   if Length(AKeyRanges) = 0 then
@@ -1360,16 +1360,16 @@ end;
 
 type
   // 칸 목록을 키우며 모은다 — 큰 문서에서 칸마다 배열을 다시 잡지 않게 두 배씩 늘린다.
-  TSCDiffPadBuilder = record
+  TDiffPadBuilder = record
   private
     FCount: Integer;
-    FItems: TSCDiffPads;
+    FItems: TDiffPads;
   public
-    procedure Add(const ASide: TSCDiffSide; const ALine, ARows: Integer; const AKind: TSCDiffPadKind);
-    function  Done: TSCDiffPads;
+    procedure Add(const ASide: TDiffSide; const ALine, ARows: Integer; const AKind: TDiffPadKind);
+    function  Done: TDiffPads;
   end;
 
-procedure TSCDiffPadBuilder.Add(const ASide: TSCDiffSide; const ALine, ARows: Integer; const AKind: TSCDiffPadKind);
+procedure TDiffPadBuilder.Add(const ASide: TDiffSide; const ALine, ARows: Integer; const AKind: TDiffPadKind);
 begin
   if ARows <= 0 then
   begin
@@ -1400,7 +1400,7 @@ begin
   Inc(FCount);
 end;
 
-function TSCDiffPadBuilder.Done: TSCDiffPads;
+function TDiffPadBuilder.Done: TDiffPads;
 begin
   SetLength(FItems, FCount);
   Result := FItems;
@@ -1441,10 +1441,10 @@ begin
   end;
 end;
 
-function DiffAlignPads(const AHunks: TSCDiffHunks; const ALeftCount, ARightCount: Integer;
-  const ALeftRows, ARightRows: TArray<Integer>): TSCDiffPads;
+function DiffAlignPads(const AHunks: TDiffHunks; const ALeftCount, ARightCount: Integer;
+  const ALeftRows, ARightRows: TArray<Integer>): TDiffPads;
 begin
-  var LBuilder := Default(TSCDiffPadBuilder);
+  var LBuilder := Default(TDiffPadBuilder);
   // 행 배열이 없으면 같은 줄은 좌우 모두 한 행이라 짝 줄을 훑을 까닭이 없다(줄 바꿈 꺼짐 — 지금까지의 맞춤 그대로).
   var LWrapped := (Length(ALeftRows) > 0) and (Length(ARightRows) > 0);
   var LLeft := 0;
@@ -1505,7 +1505,7 @@ begin
 end;
 
 // 두 칸 목록이 같은가 — 행 수 변화 알림이 같은 칸을 다시 걸지 않게(되먹임 차단).
-function SamePads(const AFirst, ASecond: TSCDiffPads): Boolean;
+function SamePads(const AFirst, ASecond: TDiffPads): Boolean;
 begin
   if Length(AFirst) <> Length(ASecond) then
   begin
@@ -1525,8 +1525,8 @@ begin
   Result := True;
 end;
 
-{$REGION 'TSCDiffConnector'}
-procedure TSCDiffConnector.CMMouseLeave(var AMessage: TMessage);
+{$REGION 'TDiffConnector'}
+procedure TDiffConnector.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1536,7 +1536,7 @@ begin
   end;
 end;
 
-procedure TSCDiffConnector.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TDiffConnector.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 주의: inherited 를 부르지 않는다 — TPaintBox 는 테마 bg 로 Clear 한 뒤 OnPaint 를 부르므로, 뒤에 칠하면 OnPaint
   //   그림을 덮고 앞에 칠하면 Clear 가 지운다. 배경을 먼저 칠하고 OnPaint 를 직접 부른다.
@@ -1549,8 +1549,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCDiffViewer'}
-constructor TSCDiffViewer.Create(AOwner: TComponent);
+{$REGION 'TDiffViewer'}
+constructor TDiffViewer.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Width := Sc(800);
@@ -1593,7 +1593,7 @@ begin
   FSplitter.OnMoved := DoSplitterMoved;
   FSplitter.Left := FLeft.Left + FLeft.Width + 1;
 
-  FConnector := AddControl<TSCDiffConnector>('pbConnector', '', alLeft);
+  FConnector := AddControl<TDiffConnector>('pbConnector', '', alLeft);
   FConnector.Left := FSplitter.Left + FSplitter.Width + 1;
   FConnector.OnPaint := DoConnectorPaint;
   FConnector.OnMouseDown := DoConnectorMouseDown;
@@ -1610,7 +1610,7 @@ begin
   UpdateSummary;
 end;
 
-destructor TSCDiffViewer.Destroy;
+destructor TDiffViewer.Destroy;
 begin
   // 타이머는 Self 가 소유해 inherited 가 해제한다 — 그 전에 멈춰, 해체 중인 편집기를 읽는 재비교가 끼지 않게.
   if Assigned(FRediffTimer) then
@@ -1621,7 +1621,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCDiffViewer.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TDiffViewer.AlignControls(AControl: TControl; var ARect: TRect);
 begin
   // 주의: 자식을 놓기 <b>전에</b> 왼쪽 폭부터 정한다. Resize 에서 정하면 옛 폭으로 한 번 놓인 뒤 다시 놓여,
   //   창 크기를 바꾸는 내내 가운데 경계(분할선·연결 띠)와 오른쪽 편집기가 한 프레임씩 튄다(깜빡임).
@@ -1642,7 +1642,7 @@ begin
   inherited AlignControls(AControl, ARect);
 end;
 
-procedure TSCDiffViewer.ApplyFolds(const AAnchor: TTextEditor);
+procedure TDiffViewer.ApplyFolds(const AAnchor: TTextEditor);
 begin
   FSyncing := True;
   try
@@ -1711,7 +1711,7 @@ begin
   InvalidateAll;
 end;
 
-procedure TSCDiffViewer.ApplyFoldTexts;
+procedure TDiffViewer.ApplyFoldTexts;
 begin
   // 다시 접지 않고 글자만 바꾼다 — 사용자가 펴 둔 구간을 언어 전환이 다시 접지 않게.
   for var LEditor in TArray<TTextEditor>.Create(FLeft, FRight) do
@@ -1725,7 +1725,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.ApplyHeaderTexts;
+procedure TDiffViewer.ApplyHeaderTexts;
 begin
   // 주의: 항목 Name 이 UIA AutomationId 로 나가는지 확증되지 않았다 — 스크린리더가 읽도록 AccessibleName 도 채운다.
   var LPrev := SRes(@STextEditorDiffPrevChange);
@@ -1764,7 +1764,7 @@ begin
   FBtnHideUnchanged.Hint := SCHintText(LHideUnchanged, SRes(@STextEditorDiffHideUnchangedHint));
 end;
 
-procedure TSCDiffViewer.ApplyLanguage;
+procedure TDiffViewer.ApplyLanguage;
 begin
   inherited ApplyLanguage;
   ApplyHeaderTexts;
@@ -1774,7 +1774,7 @@ end;
 
 // 받는 쪽 [AStart, AStart + ACount) 를 ALines 로 갈아 끼운다. 호스트가 맡으면 화면 사본만 맞추고, 아니면 받는 편집기를 고친다.
 //   AReachesEnd — 두 쪽 모두 글 끝에 닿은 범위인가(끝 줄바꿈을 보낸 쪽에 맞출지).
-procedure TSCDiffViewer.ApplyLines(const ATarget: TSCDiffSide; const AStart, ACount: Integer;
+procedure TDiffViewer.ApplyLines(const ATarget: TDiffSide; const AStart, ACount: Integer;
   const ALines: TArray<string>; const AReachesEnd: Boolean);
 begin
   var LEditor := EditorOf(ATarget);
@@ -1844,7 +1844,7 @@ begin
   FinishApply(ATarget);
 end;
 
-procedure TSCDiffViewer.ApplyWidths;
+procedure TDiffViewer.ApplyWidths;
 begin
   FOverview.Width := Sc(OVERVIEW_WIDTH);
   FSplitter.Width := Sc(SPLITTER_WIDTH);
@@ -1858,7 +1858,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.ApplyZones(const AAnchor: TTextEditor; const AOnlyIfChanged: Boolean);
+procedure TDiffViewer.ApplyZones(const AAnchor: TTextEditor; const AOnlyIfChanged: Boolean);
 begin
   var LPads := ComputePads;
   if AOnlyIfChanged and SamePads(LPads, FZonePads) then
@@ -1871,7 +1871,7 @@ begin
 
   FZonePads := LPads;
   // 쪽별 빈 칸 표 — 칸 목록은 쪽마다 줄 순이라 차례로 채우면 정렬돼 있다. 세어 두고 한 번에 잡는다(큰 문서).
-  var LBlankCount: array[TSCDiffSide] of Integer;
+  var LBlankCount: array[TDiffSide] of Integer;
   LBlankCount[dsLeft] := 0;
   LBlankCount[dsRight] := 0;
   for var LPad in LPads do
@@ -1883,7 +1883,7 @@ begin
 
   end;
 
-  for var LSide := Low(TSCDiffSide) to High(TSCDiffSide) do
+  for var LSide := Low(TDiffSide) to High(TDiffSide) do
   begin
     FBlankRows[LSide] := nil;
     SetLength(FBlankRows[LSide], LBlankCount[LSide]);
@@ -1934,7 +1934,7 @@ begin
   FConnector.Invalidate;
 end;
 
-procedure TSCDiffViewer.BuildHeader;
+procedure TDiffViewer.BuildHeader;
 begin
   FHeader := AddControl<TPanel>('pnlDiffHeader', '', alTop);
   // 머리 줄과 본문 사이는 아래쪽 선 하나 — 편집기가 테두리를 두르지 않으므로(CreateEditor) 제목이 글에 붙어 보이지 않게.
@@ -2008,11 +2008,11 @@ begin
   UpdateHeaderHeight;
 end;
 
-procedure TSCDiffViewer.BuildHunkMenu(const AMenu: TPopupMenu; const AIndex: Integer);
+procedure TDiffViewer.BuildHunkMenu(const AMenu: TPopupMenu; const AIndex: Integer);
 var
   // 짝 이동 항목의 클릭이 잡는다 — 클로저가 잡는 변수는 인라인으로 둘 수 없다.
   LMoveLine: Integer;
-  LMoveSide: TSCDiffSide;
+  LMoveSide: TDiffSide;
 begin
   if not Assigned(AMenu) or (AIndex < 0) or (AIndex > High(FHunks)) then
   begin
@@ -2098,14 +2098,14 @@ begin
   DoHunkMenu(AIndex, AMenu);
 end;
 
-function TSCDiffViewer.CanApplyTo(const ATarget: TSCDiffSide): Boolean;
+function TDiffViewer.CanApplyTo(const ATarget: TDiffSide): Boolean;
 begin
   Result := (ATarget in FApplyTargets) and Assigned(FLeft) and Assigned(FRight)
     and (not EditorOf(ATarget).ReadOnly or Assigned(FOnApplyHunk));
 end;
 
 // 기준 줄이 캐럿이고 그 줄이 변경 구간 안이면 그 구간의 0 기반 인덱스, 아니면 -1.
-function TSCDiffViewer.CaretHunk: Integer;
+function TDiffViewer.CaretHunk: Integer;
 begin
   Result := NavigatedHunk;
   if Result >= 0 then
@@ -2124,7 +2124,7 @@ begin
 end;
 
 // 기준 줄이 캐럿이고 그 줄이 옮겨진 덩어리 안이면 그 짝 인덱스, 아니면 -1.
-function TSCDiffViewer.CaretMove: Integer;
+function TDiffViewer.CaretMove: Integer;
 begin
   var LEditor: TTextEditor;
   var LLine: Integer;
@@ -2136,7 +2136,7 @@ begin
   Result := MoveAt(SideOf(LEditor), LLine);
 end;
 
-procedure TSCDiffViewer.ChangeScale(AM, AD: Integer; AIsDpiChange: Boolean);
+procedure TDiffViewer.ChangeScale(AM, AD: Integer; AIsDpiChange: Boolean);
 begin
   inherited ChangeScale(AM, AD, AIsDpiChange);
   // 자식 폭은 inherited 가 M/D 로 이미 늘였다 — 반올림이 쌓이지 않게 논리값에서 다시 잡는다.
@@ -2150,14 +2150,14 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.ClearRevealed;
+procedure TDiffViewer.ClearRevealed;
 begin
   FRevealed[dsLeft] := nil;
   FRevealed[dsRight] := nil;
 end;
 
 // 비교에 쓰는 열쇠 — 무시 옵션대로 줄을 다듬는다. 화면·적용은 원문을 쓴다.
-function TSCDiffViewer.CompareKey(const ALine: string): string;
+function TDiffViewer.CompareKey(const ALine: string): string;
 begin
   Result := ALine;
   if FIgnoreWhitespace then
@@ -2177,7 +2177,7 @@ begin
 end;
 
 // 스펙 §7 — 캐럿이 화면 안의 변경에 있으면 그 번호, 아니면 화면 맨 위에 걸친(없으면 그 아래 첫) 변경의 번호.
-function TSCDiffViewer.ComputeCurrent: Integer;
+function TDiffViewer.ComputeCurrent: Integer;
 begin
   var LIndex := CaretHunk;
   if LIndex >= 0 then
@@ -2201,7 +2201,7 @@ begin
 end;
 
 // 지금 글·접기·줄 바꿈 상태로 붙일 칸. 줄 바꿈이 꺼져 있으면 행 배열을 묻지 않는다 — 지금까지의 줄 수 맞춤 그대로.
-function TSCDiffViewer.ComputePads: TSCDiffPads;
+function TDiffViewer.ComputePads: TDiffPads;
 begin
   var LLeftRows: TArray<Integer> := nil;
   var LRightRows: TArray<Integer> := nil;
@@ -2215,7 +2215,7 @@ begin
     LRightRows);
 end;
 
-procedure TSCDiffViewer.CopyAll(const ATarget: TSCDiffSide);
+procedure TDiffViewer.CopyAll(const ATarget: TDiffSide);
 begin
   if not CanApplyTo(ATarget) then
   begin
@@ -2250,19 +2250,19 @@ begin
   ApplyLines(ATarget, 0, Length(LTargetLines), LSourceLines, True);
 end;
 
-procedure TSCDiffViewer.CopyAllToLeft;
+procedure TDiffViewer.CopyAllToLeft;
 begin
   CopyAll(dsLeft);
 end;
 
-procedure TSCDiffViewer.CopyAllToRight;
+procedure TDiffViewer.CopyAllToRight;
 begin
   CopyAll(dsRight);
 end;
 
 // 띠 위의 적용 단추 — →(오른쪽에 적용)는 띠 왼쪽 가장자리, ←(왼쪽에 적용)는 오른쪽 가장자리에 둬서 내용이 흐르는
 //   쪽이 단추 자리로 읽히게 한다. 세로는 띠 가운데 — 띠가 단추보다 낮아도(한 줄 헌크) 가운데를 맞춰 조금 넘친다.
-function TSCDiffViewer.CopyButtonRect(const AIndex: Integer; const ATarget: TSCDiffSide): TRect;
+function TDiffViewer.CopyButtonRect(const AIndex: Integer; const ATarget: TDiffSide): TRect;
 begin
   if not CanApplyTo(ATarget) or (AIndex < 0) or (AIndex > High(FHunks)) then
   begin
@@ -2286,12 +2286,12 @@ begin
   Result := TRect.Create(LLeft, LTop, LLeft + LWidth, LTop + LHeight);
 end;
 
-procedure TSCDiffViewer.CopyCurrent(const ATarget: TSCDiffSide);
+procedure TDiffViewer.CopyCurrent(const ATarget: TDiffSide);
 begin
   FlushPendingRediff;
   // 줄을 골랐으면 고른 줄만. 주의: 고른 줄이 변경에 걸치지 않아도 캐럿 헌크로 넘어가지 않는다 — 줄을 통째로 고르면 캐럿이
   //   다음 줄 머리에 놓이는데, 그 줄이 변경이면 고르지 않은 변경이 통째로 바뀐다.
-  var LSide: TSCDiffSide;
+  var LSide: TDiffSide;
   var LFirst: Integer;
   var LLast: Integer;
   if SelectionLines(LSide, LFirst, LLast) then
@@ -2315,17 +2315,17 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.CopyCurrentToLeft;
+procedure TDiffViewer.CopyCurrentToLeft;
 begin
   CopyCurrent(dsLeft);
 end;
 
-procedure TSCDiffViewer.CopyCurrentToRight;
+procedure TDiffViewer.CopyCurrentToRight;
 begin
   CopyCurrent(dsRight);
 end;
 
-procedure TSCDiffViewer.CopyHunk(const AIndex: Integer; const ATarget: TSCDiffSide);
+procedure TDiffViewer.CopyHunk(const AIndex: Integer; const ATarget: TDiffSide);
 begin
   if not CanApplyTo(ATarget) then
   begin
@@ -2348,7 +2348,7 @@ begin
   ApplyLines(ATarget, HunkStart(LHunk, ATarget), HunkCount(LHunk, ATarget), LLines, LReachesEnd);
 end;
 
-procedure TSCDiffViewer.CopyHunkToClipboard(const AIndex: Integer; const ASide: TSCDiffSide);
+procedure TDiffViewer.CopyHunkToClipboard(const AIndex: Integer; const ASide: TDiffSide);
 begin
   FlushPendingRediff;
   // 줄이 없는 쪽(순수 추가·삭제)은 넣을 글이 없다 — 빈 글로 사용자의 클립보드를 지우지 않는다.
@@ -2360,12 +2360,12 @@ begin
   Clipboard.AsText := HunkText(AIndex, ASide);
 end;
 
-procedure TSCDiffViewer.CopyHunkToLeft(const AIndex: Integer);
+procedure TDiffViewer.CopyHunkToLeft(const AIndex: Integer);
 begin
   CopyHunk(AIndex, dsLeft);
 end;
 
-procedure TSCDiffViewer.CopyHunkToRight(const AIndex: Integer);
+procedure TDiffViewer.CopyHunkToRight(const AIndex: Integer);
 begin
   CopyHunk(AIndex, dsRight);
 end;
@@ -2373,7 +2373,7 @@ end;
 // 고른 행만 받는 쪽에 적용한다. 첫 고른 행부터 마지막 고른 행까지를 바꿈 하나로 합친다 — 변경마다 따로 바꾸면 실행 취소가
 //   여러 걸음이 되고, 호스트(OnApplyHunk)도 여러 번 불려 제 문서에 여러 걸음을 남긴다. 그 사이의 고르지 않은 행과 같은 줄은
 //   받는 쪽 줄을 그대로 다시 넣는다.
-procedure TSCDiffViewer.CopyRows(const ATarget, ASelSide: TSCDiffSide; const AFirst, ALast, AFirstRow,
+procedure TDiffViewer.CopyRows(const ATarget, ASelSide: TDiffSide; const AFirst, ALast, AFirstRow,
   ALastRow: Integer);
 begin
   var LSource := OtherSide(ATarget);
@@ -2432,7 +2432,7 @@ begin
   ApplyLines(ATarget, LStart, LCount, LLines, ALastRow = High(FRows));
 end;
 
-function TSCDiffViewer.CreateEditor(const AName: string): TTextEditor;
+function TDiffViewer.CreateEditor(const AName: string): TTextEditor;
 begin
   Result := TTextEditor.Create(Self);
   // 주의: AddControl 로 만들지 않는다 — TextEditor 는 csSetCaption 이라 Name 을 주면 본문이 이름으로 바뀐다.
@@ -2452,7 +2452,7 @@ begin
   Result.OnScroll := DoEditorScroll;
 end;
 
-procedure TSCDiffViewer.DoConnectorContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
+procedure TDiffViewer.DoConnectorContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
 begin
   // 연결 칸은 초점을 받지 않아 메뉴 키로 오는 일(-1,-1)이 없다 — 마우스 자리만 본다.
   if (AMousePos.X < 0) and (AMousePos.Y < 0) then
@@ -2478,7 +2478,7 @@ begin
   PopupHunkMenu(LIndex, FConnector.ClientToScreen(AMousePos));
 end;
 
-procedure TSCDiffViewer.DoConnectorLeave(ASender: TObject);
+procedure TDiffViewer.DoConnectorLeave(ASender: TObject);
 begin
   if (FHotHunk >= 0) or (FHotMove >= 0) then
   begin
@@ -2488,7 +2488,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoConnectorMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
+procedure TDiffViewer.DoConnectorMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   if AButton <> mbLeft then
@@ -2542,7 +2542,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoConnectorMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
+procedure TDiffViewer.DoConnectorMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
 begin
   var LIndex := HunkAtConnector(AY);
   var LMove := MoveAtConnector(AX, AY);
@@ -2595,7 +2595,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoConnectorPaint(ASender: TObject; AD2D: TD2DCanvas);
+procedure TDiffViewer.DoConnectorPaint(ASender: TObject; AD2D: TD2DCanvas);
 begin
   for var I := 0 to High(FHunks) do
   begin
@@ -2607,7 +2607,7 @@ begin
   // 적용 단추는 띠 위에 얹는다 — 띠를 다 그린 뒤에 그려야 이웃 띠가 덮지 않는다.
   var LRadius := Sc(COPY_BUTTON_RADIUS);
   var LIcon := Sc(COPY_ICON_SIZE);
-  for var LTarget := Low(TSCDiffSide) to High(TSCDiffSide) do
+  for var LTarget := Low(TDiffSide) to High(TDiffSide) do
   begin
     var LButton := CopyButtonRect(FHotHunk, LTarget);
     if LButton.IsEmpty then
@@ -2629,7 +2629,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoCurrentChange;
+procedure TDiffViewer.DoCurrentChange;
 begin
   if Assigned(FOnCurrentChange) then
   begin
@@ -2637,7 +2637,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoEditorCaretChanged(const ASender: TObject; const AX, AY: Integer; const AOffset: Integer);
+procedure TDiffViewer.DoEditorCaretChanged(const ASender: TObject; const AX, AY: Integer; const AOffset: Integer);
 begin
   var LPrevious := FPrevRightCaretChanged;
   if ASender = FLeft then
@@ -2662,7 +2662,7 @@ begin
   UpdateActiveMove;
 end;
 
-procedure TSCDiffViewer.DoEditorChange(ASender: TObject);
+procedure TDiffViewer.DoEditorChange(ASender: TObject);
 begin
   var LPrevious := FPrevRightChange;
   if ASender = FLeft then
@@ -2688,7 +2688,7 @@ begin
   FRediffTimer.Enabled := True;
 end;
 
-procedure TSCDiffViewer.DoEditorChangeScale(const ASender: TObject; const AMultiplier, ADivider: Integer;
+procedure TDiffViewer.DoEditorChangeScale(const ASender: TObject; const AMultiplier, ADivider: Integer;
   const AIsDpiChange: Boolean);
 begin
   var LPrevious := FPrevRightChangeScale;
@@ -2736,7 +2736,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoEditorContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
+procedure TDiffViewer.DoEditorContextPopup(ASender: TObject; AMousePos: TPoint; var AHandled: Boolean);
 begin
   var LPrevious := FPrevRightContextPopup;
   if ASender = FLeft then
@@ -2789,7 +2789,7 @@ begin
   PopupHunkMenu(LIndex, LEditor.ClientToScreen(LPoint));
 end;
 
-procedure TSCDiffViewer.DoEditorFoldChanged(ASender: TObject);
+procedure TDiffViewer.DoEditorFoldChanged(ASender: TObject);
 begin
   var LPrevious := FPrevRightFoldChanged;
   if ASender = FLeft then
@@ -2837,7 +2837,7 @@ begin
   MirrorFolds(LEditor);
 end;
 
-procedure TSCDiffViewer.DoEditorMouseUp(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
+procedure TDiffViewer.DoEditorMouseUp(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   var LPrevious := FPrevRightMouseUp;
@@ -2873,7 +2873,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoEditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TDiffViewer.DoEditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   var LPrevious := FPrevRightKeyDown;
   if ASender = FLeft then
@@ -2950,7 +2950,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoEditorScroll(const ASender: TObject; const AScrollBar: TScrollBarKind);
+procedure TDiffViewer.DoEditorScroll(const ASender: TObject; const AScrollBar: TScrollBarKind);
 begin
   if FSyncing or (csDestroying in ComponentState) then
   begin
@@ -2994,7 +2994,7 @@ end;
 
 // 편집기가 줄을 다시 나눠 줄별 행 수가 바뀌었다(폭·줌·편집·접기) — 칸을 다시 센다. 편집기가 메시지 루프로 미뤄
 //   부르므로 여기서 편집기를 고쳐도 재진입하지 않는다.
-procedure TSCDiffViewer.DoEditorWrapChanged(ASender: TObject);
+procedure TDiffViewer.DoEditorWrapChanged(ASender: TObject);
 begin
   var LPrevious := FPrevRightWrapChanged;
   if ASender = FLeft then
@@ -3026,12 +3026,12 @@ begin
   RefreshCurrent;
 end;
 
-procedure TSCDiffViewer.DoHideUnchangedToggled(AChecked: Boolean);
+procedure TDiffViewer.DoHideUnchangedToggled(AChecked: Boolean);
 begin
   HideUnchanged := AChecked;
 end;
 
-procedure TSCDiffViewer.DoHunkMenu(const AIndex: Integer; const AMenu: TPopupMenu);
+procedure TDiffViewer.DoHunkMenu(const AIndex: Integer; const AMenu: TPopupMenu);
 begin
   if Assigned(FOnHunkMenu) then
   begin
@@ -3039,7 +3039,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean;
+procedure TDiffViewer.DoLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean;
   var AForeground: TColor; var ABackground: TColor);
 begin
   if (ASender <> FLeft) and (ASender <> FRight) then
@@ -3055,7 +3055,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoModifiedChange;
+procedure TDiffViewer.DoModifiedChange;
 begin
   if Assigned(FOnModifiedChange) then
   begin
@@ -3063,7 +3063,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoOriginalChange;
+procedure TDiffViewer.DoOriginalChange;
 begin
   if Assigned(FOnOriginalChange) then
   begin
@@ -3071,7 +3071,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoOverviewMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
+procedure TDiffViewer.DoOverviewMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   if AButton = mbLeft then
@@ -3091,7 +3091,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoOverviewMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
+procedure TDiffViewer.DoOverviewMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
 begin
   if ssLeft in AShift then
   begin
@@ -3099,7 +3099,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoOverviewPaint(ASender: TObject; AD2D: TD2DCanvas);
+procedure TDiffViewer.DoOverviewPaint(ASender: TObject; AD2D: TD2DCanvas);
 begin
   AD2D.FillRect(FOverview.ClientRect, Theme('bg.secondary'));
 
@@ -3157,12 +3157,12 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoRediffTimer(ASender: TObject);
+procedure TDiffViewer.DoRediffTimer(ASender: TObject);
 begin
   RediffNow;
 end;
 
-procedure TSCDiffViewer.DoSplitterMoved(ASender: TObject);
+procedure TDiffViewer.DoSplitterMoved(ASender: TObject);
 begin
   FSplitMoved := True;
   LayoutTitles;
@@ -3171,12 +3171,12 @@ begin
   FConnector.Invalidate;
 end;
 
-procedure TSCDiffViewer.DoTokenAttribute(const ASender: TObject; const AText: string; const ALine: Integer;
+procedure TDiffViewer.DoTokenAttribute(const ASender: TObject; const AText: string; const ALine: Integer;
   const AChar: Integer; var AForegroundColor: TColor; var ABackgroundColor: TColor; var AStyles: TFontStyles;
   var AUnderline: TTextEditorUnderline; var AUnderlineColor: TColor);
 begin
   var LLeftSide := ASender = FLeft;
-  var LRanges: TSCDiffCharRanges := nil;
+  var LRanges: TDiffCharRanges := nil;
   if LLeftSide then
   begin
     if (ALine >= 0) and (ALine < Length(FLeftRanges)) then
@@ -3215,7 +3215,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.EditorOf(const ASide: TSCDiffSide): TTextEditor;
+function TDiffViewer.EditorOf(const ASide: TDiffSide): TTextEditor;
 begin
   Result := FRight;
   if ASide = dsLeft then
@@ -3224,7 +3224,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.EnforceEditorOptions(const AEditor: TTextEditor);
+procedure TDiffViewer.EnforceEditorOptions(const AEditor: TTextEditor);
 begin
   // 주의: 줄 바꿈은 비교 화면의 WordWrap 하나로 좌우 같게 — 한쪽만 켜지면 행 맞춤의 전제(같은 규칙으로 센 행)가 깨진다.
   //   두 편집기의 최대 스크롤이 같아야 픽셀 1:1 동기가 바닥까지 맞으므로 문서 끝 여백을 끈다. 막대는 오버레이(soAutoHide)가 아니라 자리를 예약한다 — 덮으면 끝 줄·긴 줄 끝 글자가
@@ -3237,7 +3237,7 @@ begin
   AEditor.CodeFolding.Visible := FHideUnchanged;
 end;
 
-procedure TSCDiffViewer.ExpandFoldAround(const AHunk: TSCDiffHunk);
+procedure TDiffViewer.ExpandFoldAround(const AHunk: TDiffHunk);
 begin
   if not FHideUnchanged then
   begin
@@ -3285,7 +3285,7 @@ begin
 end;
 
 // ARanges(AKeySide 쪽 1 기반 [From, To] = X, Y)와 겹치는 새 fold 를 좌우 함께 편다. 좌우 fold 는 같은 순번끼리 짝이다.
-procedure TSCDiffViewer.ExpandFoldsWithin(const ARanges: TArray<TPoint>; const AKeySide: TSCDiffSide);
+procedure TDiffViewer.ExpandFoldsWithin(const ARanges: TArray<TPoint>; const AKeySide: TDiffSide);
 begin
   if Length(ARanges) = 0 then
   begin
@@ -3338,7 +3338,7 @@ begin
 end;
 
 // 호출자가 FSyncing 을 세운다 — 여기서 부르는 ExpandAll 도 OnFoldChanged 를 낸다.
-procedure TSCDiffViewer.ExpandForeignFolds(const AEditor: TTextEditor);
+procedure TDiffViewer.ExpandForeignFolds(const AEditor: TTextEditor);
 begin
   var LForeign := TList<TTextEditorCodeFoldingRange>.Create;
   try
@@ -3362,8 +3362,8 @@ begin
   end;
 end;
 
-function TSCDiffViewer.ExpandUnchanged(const ASide: TSCDiffSide; const ALine: Integer;
-  const AMode: TSCDiffExpandMode): Boolean;
+function TDiffViewer.ExpandUnchanged(const ASide: TDiffSide; const ALine: Integer;
+  const AMode: TDiffExpandMode): Boolean;
 begin
   // 편집 뒤 아직 비교하지 않았으면 접기가 낡았다 — 다시 건 접기에서 줄을 찾는다.
   FlushPendingRediff;
@@ -3396,7 +3396,7 @@ begin
   end;
 
   // 좌우 fold 는 같은 순번끼리 같은 줄 구간이다 — 같은 줄 수를 양쪽에 적어 다시 접을 때 대칭으로 뺀다.
-  for var LSide := Low(TSCDiffSide) to High(TSCDiffSide) do
+  for var LSide := Low(TDiffSide) to High(TDiffSide) do
   begin
     var LSideFold := LOtherFolds[LIndex];
     if LSide = ASide then
@@ -3421,7 +3421,7 @@ begin
   Result := True;
 end;
 
-procedure TSCDiffViewer.FinishApply(const ATarget: TSCDiffSide);
+procedure TDiffViewer.FinishApply(const ATarget: TDiffSide);
 begin
   // 묶음 안의 편집은 강조 상태를 다시 훑지 않는다(편집기 EndUpdate 가 묶음 안에서는 건너뛴다).
   var LEditor := EditorOf(ATarget);
@@ -3436,7 +3436,7 @@ begin
 end;
 
 // 헌크를 읽는 동작(이동·되돌리기·연결 칸 클릭·설정 바꾸기) 앞에서 — 편집 뒤 아직 비교하지 않은 헌크는 줄 자리가 낡았다.
-procedure TSCDiffViewer.FlushPendingRediff;
+procedure TDiffViewer.FlushPendingRediff;
 begin
   if FRediffTimer.Enabled then
   begin
@@ -3444,7 +3444,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.FocusedEditor: TTextEditor;
+function TDiffViewer.FocusedEditor: TTextEditor;
 begin
   Result := nil;
   if FLeft.Focused then
@@ -3458,32 +3458,32 @@ begin
   end;
 end;
 
-function TSCDiffViewer.GetChangeCount: Integer;
+function TDiffViewer.GetChangeCount: Integer;
 begin
   Result := Length(FHunks);
 end;
 
-function TSCDiffViewer.GetLeftTitle: string;
+function TDiffViewer.GetLeftTitle: string;
 begin
   Result := FTitleLeft.Caption;
 end;
 
-function TSCDiffViewer.GetModifiedText: string;
+function TDiffViewer.GetModifiedText: string;
 begin
   Result := SideText(dsRight);
 end;
 
-function TSCDiffViewer.GetOriginalText: string;
+function TDiffViewer.GetOriginalText: string;
 begin
   Result := SideText(dsLeft);
 end;
 
-function TSCDiffViewer.GetRightTitle: string;
+function TDiffViewer.GetRightTitle: string;
 begin
   Result := FTitleRight.Caption;
 end;
 
-function TSCDiffViewer.GetSummaryText: string;
+function TDiffViewer.GetSummaryText: string;
 begin
   if Length(FHunks) = 0 then
   begin
@@ -3504,7 +3504,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.GotoHunk(const AIndex: Integer);
+procedure TDiffViewer.GotoHunk(const AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex > High(FHunks)) then
   begin
@@ -3552,7 +3552,7 @@ begin
   DoCurrentChange;
 end;
 
-function TSCDiffViewer.GotoMovedPartner: Boolean;
+function TDiffViewer.GotoMovedPartner: Boolean;
 begin
   FlushPendingRediff;
   var LEditor: TTextEditor;
@@ -3566,7 +3566,7 @@ begin
 end;
 
 // ASide 의 ALine 이 든 옮겨진 덩어리의 짝 쪽 같은 순번 줄로 캐럿을 옮긴다.
-function TSCDiffViewer.GotoPartnerOf(const ASide: TSCDiffSide; const ALine: Integer): Boolean;
+function TDiffViewer.GotoPartnerOf(const ASide: TDiffSide; const ALine: Integer): Boolean;
 begin
   var LIndex := MoveAt(ASide, ALine);
   if LIndex < 0 then
@@ -3611,12 +3611,12 @@ begin
   Result := True;
 end;
 
-function TSCDiffViewer.HalfLeftWidth(const AClientWidth: Integer): Integer;
+function TDiffViewer.HalfLeftWidth(const AClientWidth: Integer): Integer;
 begin
   Result := Max((AClientWidth - FOverview.Width - FConnector.Width - FSplitter.Width) div 2, 0);
 end;
 
-procedure TSCDiffViewer.HookEditorEvents;
+procedure TDiffViewer.HookEditorEvents;
 begin
   // 주의: 호스트가 OnSetupEditor 에서 제 핸들러를 걸었으면 덮지 않고 보관해 먼저 부른다(체인).
   //   이미 우리 것이 걸려 있으면 그대로 둔다 — 다시 보관하면 자기 자신을 부르는 고리가 된다.
@@ -3737,7 +3737,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.HunkAtConnector(const AY: Integer): Integer;
+function TDiffViewer.HunkAtConnector(const AY: Integer): Integer;
 begin
   Result := -1;
   for var I := 0 to High(FHunks) do
@@ -3756,7 +3756,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.HunkAtLine(const ALeftSide: Boolean; const ALine: Integer): Integer;
+function TDiffViewer.HunkAtLine(const ALeftSide: Boolean; const ALine: Integer): Integer;
 begin
   Result := -1;
   for var I := 0 to High(FHunks) do
@@ -3778,7 +3778,7 @@ begin
 end;
 
 // 헌크 하나의 좌우 글줄 범위를 연결 칸의 화면 Y 로. 헌크 안에는 뷰 존이 없으므로(빗금은 헌크 끝 아래) 글줄 높이만 잰다.
-procedure TSCDiffViewer.HunkBand(const AHunk: TSCDiffHunk; out ALeftTop, ALeftBottom, ARightTop,
+procedure TDiffViewer.HunkBand(const AHunk: TDiffHunk; out ALeftTop, ALeftBottom, ARightTop,
   ARightBottom: Integer);
 begin
   ALeftTop := EditorTextTop(FLeft) + TextTopY(FLeft, AHunk.LeftStart) - FLeft.ScrollY;
@@ -3787,7 +3787,7 @@ begin
   ARightBottom := ARightTop + LinesHeight(FRight, AHunk.RightStart, AHunk.RightCount);
 end;
 
-function TSCDiffViewer.HunkText(const AIndex: Integer; const ASide: TSCDiffSide): string;
+function TDiffViewer.HunkText(const AIndex: Integer; const ASide: TDiffSide): string;
 begin
   FlushPendingRediff;
   if (AIndex < 0) or (AIndex > High(FHunks)) then
@@ -3801,7 +3801,7 @@ begin
   Result := string.Join(sLineBreak, LLines);
 end;
 
-procedure TSCDiffViewer.InitSideText(const ASide: TSCDiffSide; const AText: string);
+procedure TDiffViewer.InitSideText(const ASide: TDiffSide; const AText: string);
 begin
   FTexts[ASide].Lines := TextToLines(AText);
   FTexts[ASide].TrailingBreak := TrailingBreakOf(AText);
@@ -3811,7 +3811,7 @@ begin
   FTexts[ASide].SnapAfterText := '';
 end;
 
-procedure TSCDiffViewer.InvalidateAll;
+procedure TDiffViewer.InvalidateAll;
 begin
   FLeft.Invalidate;
   FRight.Invalidate;
@@ -3819,7 +3819,7 @@ begin
   FConnector.Invalidate;
 end;
 
-function TSCDiffViewer.IsCaretVisible(const AEditor: TTextEditor): Boolean;
+function TDiffViewer.IsCaretVisible(const AEditor: TTextEditor): Boolean;
 begin
   var LHeight := AEditor.ClientHeight;
   // 아직 배치되지 않은 편집기는 잴 화면이 없다 — 캐럿을 기준으로 둔다.
@@ -3835,56 +3835,56 @@ begin
 end;
 
 // 자기 핸들러 판별은 Data(=Self)만으로는 모자라다 — 파생 클래스가 같은 인스턴스의 다른 메서드를 걸 수 있다.
-function TSCDiffViewer.IsOwnCaretChanged(const AEvent: TTextEditorCaretChangedEvent): Boolean;
+function TDiffViewer.IsOwnCaretChanged(const AEvent: TTextEditorCaretChangedEvent): Boolean;
 begin
   var LOwn: TTextEditorCaretChangedEvent := DoEditorCaretChanged;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnChange(const AEvent: TNotifyEvent): Boolean;
+function TDiffViewer.IsOwnChange(const AEvent: TNotifyEvent): Boolean;
 begin
   var LOwn: TNotifyEvent := DoEditorChange;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnChangeScale(const AEvent: TTexteditorChangeScaleEvent): Boolean;
+function TDiffViewer.IsOwnChangeScale(const AEvent: TTexteditorChangeScaleEvent): Boolean;
 begin
   var LOwn: TTexteditorChangeScaleEvent := DoEditorChangeScale;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnContextPopup(const AEvent: TContextPopupEvent): Boolean;
+function TDiffViewer.IsOwnContextPopup(const AEvent: TContextPopupEvent): Boolean;
 begin
   var LOwn: TContextPopupEvent := DoEditorContextPopup;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnFoldChanged(const AEvent: TNotifyEvent): Boolean;
+function TDiffViewer.IsOwnFoldChanged(const AEvent: TNotifyEvent): Boolean;
 begin
   var LOwn: TNotifyEvent := DoEditorFoldChanged;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnKeyDown(const AEvent: TKeyEvent): Boolean;
+function TDiffViewer.IsOwnKeyDown(const AEvent: TKeyEvent): Boolean;
 begin
   var LOwn: TKeyEvent := DoEditorKeyDown;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnMouseUp(const AEvent: TMouseEvent): Boolean;
+function TDiffViewer.IsOwnMouseUp(const AEvent: TMouseEvent): Boolean;
 begin
   var LOwn: TMouseEvent := DoEditorMouseUp;
   var LEvent := AEvent;
   Result := (TMethod(LEvent).Data = TMethod(LOwn).Data) and (TMethod(LEvent).Code = TMethod(LOwn).Code);
 end;
 
-function TSCDiffViewer.IsOwnWrapChanged(const AEvent: TNotifyEvent): Boolean;
+function TDiffViewer.IsOwnWrapChanged(const AEvent: TNotifyEvent): Boolean;
 begin
   var LOwn: TNotifyEvent := DoEditorWrapChanged;
   var LEvent := AEvent;
@@ -3894,12 +3894,12 @@ end;
 // 그쪽을 고쳤는데 아직 다시 비교하지 않았는가. 주의: OnChange 는 편집기 EndUpdate 의 맨 끝이라, 그보다 먼저
 //   나는 접힘 알림에서는 아직 적히지 않았다 — 줄 수로도 본다(줄 수가 같은 편집은 접힘 줄이 밀리지 않는다).
 //   주의: 타이머가 섰는지가 아니라 「그쪽」이 고쳐졌는지를 본다 — 다른 쪽 편집이 기다리는 동안 이쪽에서 누른 접기를 삼키지 않게.
-function TSCDiffViewer.IsEditPending(const ASide: TSCDiffSide): Boolean;
+function TDiffViewer.IsEditPending(const ASide: TDiffSide): Boolean;
 begin
   Result := (ASide in FPendingSides) or (EditorOf(ASide).Lines.Count <> FTexts[ASide].LineCount);
 end;
 
-procedure TSCDiffViewer.LayoutTitles;
+procedure TDiffViewer.LayoutTitles;
 begin
   if not Assigned(FTitleLeft) or not Assigned(FLeft) or not Assigned(FRight) then
   begin
@@ -3915,7 +3915,7 @@ begin
   FTitleRight.SetBounds(LRightX, LTop, Max(FRight.Left + FRight.Width - FHeader.Left - LRightX, 0), LHeight);
 end;
 
-function TSCDiffViewer.LineBackground(const ASide: TSCDiffSide; const ALine: Integer): TColor;
+function TDiffViewer.LineBackground(const ASide: TDiffSide; const ALine: Integer): TColor;
 begin
   Result := clNone;
   if MoveAt(ASide, ALine) >= 0 then
@@ -3941,7 +3941,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.LineColor(const ALeftSide: Boolean): TColor;
+function TDiffViewer.LineColor(const ALeftSide: Boolean): TColor;
 begin
   // 토큰의 기본값은 진한 상태색이다 — 배경에 옅게 섞어야 글자가 읽힌다.
   if ALeftSide then
@@ -3956,7 +3956,7 @@ end;
 
 // 줄 [AStart, AStart + ACount) 의 글줄 높이(px, 콘텐츠 기준). 그 사이에 뷰 존이 없는 구간(헌크·옮긴 덩어리)에만 쓴다.
 //   줄 바꿈이 꺼져 있으면 줄 수 × 줄 높이 그대로. 켜져 있으면 줄마다 행 수가 달라 끝 줄 윗변 + 그 줄 행 수로 잰다.
-function TSCDiffViewer.LinesHeight(const AEditor: TTextEditor; const AStart, ACount: Integer): Integer;
+function TDiffViewer.LinesHeight(const AEditor: TTextEditor; const AStart, ACount: Integer): Integer;
 begin
   if not FWordWrap or (ACount <= 0) then
   begin
@@ -3967,7 +3967,7 @@ begin
   Result := TextTopY(AEditor, LLast) - TextTopY(AEditor, AStart) + AEditor.LineRowCount(LLast + 1) * AEditor.LineHeight;
 end;
 
-procedure TSCDiffViewer.Loaded;
+procedure TDiffViewer.Loaded;
 begin
   inherited Loaded;
   NotifySetupEditors;
@@ -3976,7 +3976,7 @@ end;
 // 주의: fold 하나를 접고 펼 때마다 편집기가 막대를 다시 재고(배치 재구축) 동기로 다시 그린다 — 큰 글에서 fold 가
 //   수백 개면 그것만으로 초 단위가 된다. 대량 접기는 그리기 잠금으로 감싸 풀 때 한 번만 치른다.
 //   BeginUpdate 는 쓰지 않는다 — 편집 묶음용이라 접힘 상태를 백업·삭제한다.
-procedure TSCDiffViewer.LockPaint;
+procedure TDiffViewer.LockPaint;
 begin
   FLeft.IncPaintLock;
   FRight.IncPaintLock;
@@ -3984,7 +3984,7 @@ end;
 
 // 호스트가 적용을 맡은 뒤 — 받는 쪽 화면 사본에 같은 바꿈을 비춘다. 글을 다시 싣지 않으므로(SetTexts 가 아니라)
 //   스크롤·캐럿·현재 변경 번호가 튀지 않는다. 끝 줄바꿈은 건드리지 않는다(호스트에 넘기지 않은 값이다).
-procedure TSCDiffViewer.MirrorApplied(const ATarget: TSCDiffSide; const AStart, ACount: Integer;
+procedure TDiffViewer.MirrorApplied(const ATarget: TDiffSide; const AStart, ACount: Integer;
   const ALines: TArray<string>);
 begin
   var LEditor := EditorOf(ATarget);
@@ -4010,7 +4010,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.MirrorFolds(const ASource: TTextEditor);
+procedure TDiffViewer.MirrorFolds(const ASource: TTextEditor);
 begin
   var LTarget := FLeft;
   if ASource = FLeft then
@@ -4047,7 +4047,7 @@ begin
   RefreshCurrent;
 end;
 
-function TSCDiffViewer.MoveAt(const ASide: TSCDiffSide; const ALine: Integer): Integer;
+function TDiffViewer.MoveAt(const ASide: TDiffSide; const ALine: Integer): Integer;
 begin
   Result := -1;
   if ASide = dsLeft then
@@ -4069,7 +4069,7 @@ begin
 end;
 
 // 연결 칸 좌표가 가리키는 옮겨진 덩어리 표시 — 왼쪽 가장자리면 왼쪽 덩어리, 오른쪽 가장자리면 오른쪽 덩어리.
-function TSCDiffViewer.MoveAtConnector(const AX, AY: Integer): Integer;
+function TDiffViewer.MoveAtConnector(const AX, AY: Integer): Integer;
 begin
   Result := -1;
   var LHit := Sc(MOVE_HIT_WIDTH);
@@ -4101,7 +4101,7 @@ begin
 end;
 
 // 옮겨진 덩어리의 좌우 줄 범위를 연결 칸의 화면 Y 로(HunkBand 와 같은 셈 — 덩어리는 헌크 안이라 뷰 존이 끼지 않는다).
-procedure TSCDiffViewer.MoveBand(const AMove: TSCDiffMove; out ALeftTop, ALeftBottom, ARightTop,
+procedure TDiffViewer.MoveBand(const AMove: TDiffMove; out ALeftTop, ALeftBottom, ARightTop,
   ARightBottom: Integer);
 begin
   ALeftTop := EditorTextTop(FLeft) + TextTopY(FLeft, AMove.LeftStart) - FLeft.ScrollY;
@@ -4112,7 +4112,7 @@ end;
 
 // 방금 이동(GotoHunk)한 헌크 — 두 캐럿이 그 자리 그대로이고 그 헌크가 화면 안이면. 아니면 -1.
 // 그 구간 안에 든 옮겨진 덩어리(첫 것)의 쪽과 첫 줄 — 왼쪽(지운 자리)을 먼저 본다.
-function TSCDiffViewer.MoveInHunk(const AIndex: Integer; out ASide: TSCDiffSide; out ALine: Integer): Boolean;
+function TDiffViewer.MoveInHunk(const AIndex: Integer; out ASide: TDiffSide; out ALine: Integer): Boolean;
 begin
   ASide := dsLeft;
   ALine := -1;
@@ -4145,7 +4145,7 @@ begin
   Result := False;
 end;
 
-function TSCDiffViewer.NavigatedHunk: Integer;
+function TDiffViewer.NavigatedHunk: Integer;
 begin
   Result := -1;
   if (FNavIndex < 0) or (FNavIndex > High(FHunks)) or not Assigned(FNavEditor) then
@@ -4168,7 +4168,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.NextChange;
+procedure TDiffViewer.NextChange;
 begin
   FlushPendingRediff;
   if Length(FHunks) = 0 then
@@ -4234,7 +4234,7 @@ begin
   GotoHunk(LIndex);
 end;
 
-procedure TSCDiffViewer.NotifySetupEditors;
+procedure TDiffViewer.NotifySetupEditors;
 begin
   if Assigned(FOnSetupEditor) then
   begin
@@ -4264,7 +4264,7 @@ begin
 end;
 
 // 개요 막대 위의 「지금 보이는 영역」 — 좌우 높이가 같으므로 오른쪽 기준 px 비율이면 된다.
-function TSCDiffViewer.OverviewViewport: TRect;
+function TDiffViewer.OverviewViewport: TRect;
 begin
   var LContent := FRight.ContentHeight;
   if LContent <= 0 then
@@ -4278,7 +4278,7 @@ begin
   Result := TRect.Create(0, LTop, FOverview.ClientWidth, LBottom);
 end;
 
-procedure TSCDiffViewer.PaintBand(ACanvas: TD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
+procedure TDiffViewer.PaintBand(ACanvas: TD2DCanvas; const AHunk: TDiffHunk; const ACurrent, AHot: Boolean);
 begin
   var LLeftTop: Integer;
   var LLeftBottom: Integer;
@@ -4328,7 +4328,7 @@ begin
   ACanvas.StrokePath(TSCColor.FromColor(SCColor.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
 end;
 
-procedure TSCDiffViewer.PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
+procedure TDiffViewer.PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
 begin
   ACanvas.FillRect(ARect, Theme('bg.secondary'));
   var LStep := Max(Sc(HATCH_STEP), 2);
@@ -4351,7 +4351,7 @@ end;
 
 // 옮겨진 덩어리 — 평소에는 연결 칸 양 가장자리의 가는 막대만, 캐럿이 든(또는 마우스가 올라간) 짝만 두 자리를
 //   점선 테두리로 잇는다. 모든 짝을 이으면 먼 자리끼리의 선이 헌크 띠를 가로질러 화면이 어지럽다.
-procedure TSCDiffViewer.PaintMoves(ACanvas: TD2DCanvas);
+procedure TDiffViewer.PaintMoves(ACanvas: TD2DCanvas);
 begin
   if Length(FMoves) = 0 then
   begin
@@ -4397,7 +4397,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.PrevChange;
+procedure TDiffViewer.PrevChange;
 begin
   FlushPendingRediff;
   if Length(FHunks) = 0 then
@@ -4466,7 +4466,7 @@ begin
   GotoHunk(LIndex);
 end;
 
-procedure TSCDiffViewer.PopupHunkMenu(const AIndex: Integer; const AScreenPoint: TPoint);
+procedure TDiffViewer.PopupHunkMenu(const AIndex: Integer; const AScreenPoint: TPoint);
 begin
   if not Assigned(FHunkMenu) then
   begin
@@ -4479,8 +4479,8 @@ begin
   FHunkMenu.Popup(AScreenPoint.X, AScreenPoint.Y);
 end;
 
-procedure TSCDiffViewer.PopupUnchangedMenu(const ASide: TSCDiffSide; const ALine: Integer; const AScreenPoint: TPoint;
-  const AModes: TSCDiffExpandModes);
+procedure TDiffViewer.PopupUnchangedMenu(const ASide: TDiffSide; const ALine: Integer; const AScreenPoint: TPoint;
+  const AModes: TDiffExpandModes);
 begin
   if not Assigned(FUnchangedMenu) then
   begin
@@ -4519,23 +4519,23 @@ begin
   FUnchangedMenu.Popup(AScreenPoint.X, AScreenPoint.Y);
 end;
 
-function TSCDiffViewer.ProbeHunkAtConnector(const AY: Integer): Integer;
+function TDiffViewer.ProbeHunkAtConnector(const AY: Integer): Integer;
 begin
   Result := HunkAtConnector(AY);
 end;
 
-function TSCDiffViewer.ProbeCopyButtonRect(const AIndex: Integer; const ATarget: TSCDiffSide): TRect;
+function TDiffViewer.ProbeCopyButtonRect(const AIndex: Integer; const ATarget: TDiffSide): TRect;
 begin
   Result := CopyButtonRect(AIndex, ATarget);
 end;
 
-function TSCDiffViewer.ProbeRevertButtonRect(const AIndex: Integer): TRect;
+function TDiffViewer.ProbeRevertButtonRect(const AIndex: Integer): TRect;
 begin
   Result := CopyButtonRect(AIndex, dsRight);
 end;
 
 // 버퍼는 건드리지 않고 비교 결과만 다시 계산한다 — 편집 중 재비교가 캐럿·실행 취소 기록을 잃지 않게.
-procedure TSCDiffViewer.Rediff;
+procedure TDiffViewer.Rediff;
 begin
   var LOld := FTexts[dsLeft].Lines;
   var LNew := FTexts[dsRight].Lines;
@@ -4725,7 +4725,7 @@ begin
   FNavIndex := -1;
 end;
 
-procedure TSCDiffViewer.RediffNow;
+procedure TDiffViewer.RediffNow;
 begin
   FRediffTimer.Enabled := False;
   // 고친 쪽이 기준이다 — 사용자가 보던 그쪽 자리를 두고 다른 쪽을 맞춘다. 모르거나 둘 다 고쳤으면 오른쪽.
@@ -4779,7 +4779,7 @@ begin
   end;
 
   // 글이 그대로인 재비교(거듭 부름·되돌린 뒤 제자리)는 알리지 않는다 — 앱이 저장 표시를 헛되이 켜지 않게.
-  for var LSide := Low(TSCDiffSide) to High(TSCDiffSide) do
+  for var LSide := Low(TDiffSide) to High(TDiffSide) do
   begin
     var LText := SideText(LSide);
     if LText = FTexts[LSide].LastText then
@@ -4800,7 +4800,7 @@ begin
   end;
 end;
 // 기준 줄 — 캐럿이 화면 안이면 캐럿 줄(그 편집기 쪽 번호, True), 아니면 오른쪽 화면 맨 위 줄(False).
-function TSCDiffViewer.ReferenceLine(out AEditor: TTextEditor; out ALine: Integer): Boolean;
+function TDiffViewer.ReferenceLine(out AEditor: TTextEditor; out ALine: Integer): Boolean;
 begin
   AEditor := FCaretEditor;
   // 사용자가 누른 쪽이 캐럿 알림보다 확실하다 — 초점이 있는 편집기를 먼저 본다. 이동 뒤에는 두 캐럿이 다
@@ -4824,7 +4824,7 @@ begin
 end;
 
 // 펼친 줄을 반영해 접기를 다시 건다 — 이미 통째로 펴 둔 구간은 편 채로 둔다. 좌우 줄이 맞는 상태에서만 부른다.
-procedure TSCDiffViewer.Refold(const AAnchor: TTextEditor);
+procedure TDiffViewer.Refold(const AAnchor: TTextEditor);
 begin
   var LExpanded: TArray<TPoint> := nil;
   for var LFold in CustomFolds(FLeft) do
@@ -4841,7 +4841,7 @@ begin
   RefreshCurrent;
 end;
 
-procedure TSCDiffViewer.RefreshCurrent;
+procedure TDiffViewer.RefreshCurrent;
 begin
   // 번호가 그대로여도 캐럿이 변경 안팎을 오갔을 수 있다 — 적용 단추의 켜짐은 캐럿 헌크로 정한다.
   UpdateApplyButtons;
@@ -4858,7 +4858,7 @@ begin
 end;
 
 // 편집기 버퍼는 그대로 두고 비교할 줄만 다시 읽는다 — 편집 중 재비교가 캐럿·실행 취소 기록을 잃지 않게.
-procedure TSCDiffViewer.RefreshSideText(const ASide: TSCDiffSide);
+procedure TDiffViewer.RefreshSideText(const ASide: TDiffSide);
 begin
   var LEditor := EditorOf(ASide);
   FTexts[ASide].Lines := EditorLines(LEditor);
@@ -4883,7 +4883,7 @@ end;
 
 // ASide 편집기의 0 기반 줄 [AStart, AStart + ACount) 를 ALines 로 갈아 끼운다. 줄 번호는 비교 결과 기준이다.
 // 주의: Lines[] 에 직접 쓰지 않고 선택 + SelectedText 로 한다 — 그래야 실행 취소 기록에 남는다. 묶음은 부르는 쪽이 건다.
-procedure TSCDiffViewer.ReplaceLines(const ASide: TSCDiffSide; const AStart, ACount: Integer;
+procedure TDiffViewer.ReplaceLines(const ASide: TDiffSide; const AStart, ACount: Integer;
   const ALines: TArray<string>);
 begin
   var LEditor := EditorOf(ASide);
@@ -4947,7 +4947,7 @@ begin
   LEditor.SelectedText := LText;
   LEditor.SelectionStartPosition := LEditor.TextPosition;
 end;
-procedure TSCDiffViewer.RequestUnchangedMenu(const ASide: TSCDiffSide; const ALine: Integer; const AKeyboard: Boolean);
+procedure TDiffViewer.RequestUnchangedMenu(const ASide: TDiffSide; const ALine: Integer; const AKeyboard: Boolean);
 begin
   if not HandleAllocated then
   begin
@@ -4963,7 +4963,7 @@ begin
   PostMessage(Handle, WM_SCDIFF_UNCHANGED_MENU, LFlags, ALine);
 end;
 
-procedure TSCDiffViewer.Resize;
+procedure TDiffViewer.Resize;
 begin
   inherited Resize;
   // 좌우 폭은 AlignControls 가 이미 정했다 — 여기서 다시 정하면 자식이 한 번 더 놓인다.
@@ -4975,7 +4975,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.ResyncScroll(const ASource: TTextEditor);
+procedure TDiffViewer.ResyncScroll(const ASource: TTextEditor);
 begin
   var LSource := FLeft;
   if Assigned(ASource) then
@@ -5002,11 +5002,11 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.RevertCurrentHunk;
+procedure TDiffViewer.RevertCurrentHunk;
 begin
   CopyCurrent(dsRight);
 end;
-procedure TSCDiffViewer.ScrollOverviewTo(const AY: Integer);
+procedure TDiffViewer.ScrollOverviewTo(const AY: Integer);
 begin
   // OverviewViewport 의 역함수 — 사각형 윗변 = AY − 잡은 오프셋. 세터가 0..최대로 자른다.
   //   오른쪽만 옮기면 OnScroll 이 왼쪽을 따라오게 한다.
@@ -5015,7 +5015,7 @@ begin
 end;
 
 // ASide 의 고른 줄 [AFirst, ALast] 에 걸친 변경 행 가운데 첫·마지막 행 인덱스. 하나도 없으면 False.
-function TSCDiffViewer.SelectedRowSpan(const ASide: TSCDiffSide; const AFirst, ALast: Integer; out AFirstRow,
+function TDiffViewer.SelectedRowSpan(const ASide: TDiffSide; const AFirst, ALast: Integer; out AFirstRow,
   ALastRow: Integer): Boolean;
 begin
   AFirstRow := -1;
@@ -5050,7 +5050,7 @@ begin
 end;
 
 // 기준 편집기(초점이 있는 쪽, 없으면 마지막으로 캐럿이 움직인 쪽)에서 고른 줄 [AFirst, ALast](0 기반). 고른 글이 없으면 False.
-function TSCDiffViewer.SelectionLines(out ASide: TSCDiffSide; out AFirst, ALast: Integer): Boolean;
+function TDiffViewer.SelectionLines(out ASide: TDiffSide; out AFirst, ALast: Integer): Boolean;
 begin
   ASide := dsRight;
   AFirst := -1;
@@ -5079,14 +5079,14 @@ begin
   Result := True;
 end;
 
-procedure TSCDiffViewer.SetApplyTargets(const AValue: TSCDiffSides);
+procedure TDiffViewer.SetApplyTargets(const AValue: TDiffSides);
 begin
   FApplyTargets := AValue;
   FConnector.Invalidate;
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.SetContextLines(const AValue: Integer);
+procedure TDiffViewer.SetContextLines(const AValue: Integer);
 begin
   var LValue := Max(AValue, 0);
   if FContextLines = LValue then
@@ -5104,7 +5104,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.SetDetectMoves(const AValue: Boolean);
+procedure TDiffViewer.SetDetectMoves(const AValue: Boolean);
 begin
   if FDetectMoves = AValue then
   begin
@@ -5120,7 +5120,7 @@ begin
   InvalidateAll;
 end;
 
-procedure TSCDiffViewer.SetHideUnchanged(const AValue: Boolean);
+procedure TDiffViewer.SetHideUnchanged(const AValue: Boolean);
 begin
   if FHideUnchanged = AValue then
   begin
@@ -5136,18 +5136,18 @@ begin
   RefreshCurrent;
 end;
 
-procedure TSCDiffViewer.SetIgnoreBlankLines(const AValue: Boolean);
+procedure TDiffViewer.SetIgnoreBlankLines(const AValue: Boolean);
 begin
   SetIgnoreOption(FIgnoreBlankLines, AValue);
 end;
 
-procedure TSCDiffViewer.SetIgnoreCase(const AValue: Boolean);
+procedure TDiffViewer.SetIgnoreCase(const AValue: Boolean);
 begin
   SetIgnoreOption(FIgnoreCase, AValue);
 end;
 
 // 무시 옵션 넷이 같은 길을 탄다 — 글은 그대로 두고 비교만 다시 한다.
-procedure TSCDiffViewer.SetIgnoreOption(var AField: Boolean; const AValue: Boolean);
+procedure TDiffViewer.SetIgnoreOption(var AField: Boolean; const AValue: Boolean);
 begin
   if AField = AValue then
   begin
@@ -5173,22 +5173,22 @@ begin
   InvalidateAll;
 end;
 
-procedure TSCDiffViewer.SetIgnoreTrailingWhitespace(const AValue: Boolean);
+procedure TDiffViewer.SetIgnoreTrailingWhitespace(const AValue: Boolean);
 begin
   SetIgnoreOption(FIgnoreTrailingWhitespace, AValue);
 end;
 
-procedure TSCDiffViewer.SetIgnoreWhitespace(const AValue: Boolean);
+procedure TDiffViewer.SetIgnoreWhitespace(const AValue: Boolean);
 begin
   SetIgnoreOption(FIgnoreWhitespace, AValue);
 end;
 
-procedure TSCDiffViewer.SetLeftTitle(const AValue: string);
+procedure TDiffViewer.SetLeftTitle(const AValue: string);
 begin
   FTitleLeft.Caption := AValue;
 end;
 
-procedure TSCDiffViewer.SetModifiedReadOnly(const AValue: Boolean);
+procedure TDiffViewer.SetModifiedReadOnly(const AValue: Boolean);
 begin
   FModifiedReadOnly := AValue;
   FRight.ReadOnly := AValue;
@@ -5197,7 +5197,7 @@ begin
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.SetOnApplyHunk(const AValue: TSCDiffApplyHunkEvent);
+procedure TDiffViewer.SetOnApplyHunk(const AValue: TDiffApplyHunkEvent);
 begin
   FOnApplyHunk := AValue;
   // 읽기 전용 쪽의 적용 단추가 생기거나 사라진다.
@@ -5205,7 +5205,7 @@ begin
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.SetOnSetupEditor(const AValue: TSCDiffSetupEditorEvent);
+procedure TDiffViewer.SetOnSetupEditor(const AValue: TDiffSetupEditorEvent);
 begin
   FOnSetupEditor := AValue;
 
@@ -5216,7 +5216,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.SetOriginalReadOnly(const AValue: Boolean);
+procedure TDiffViewer.SetOriginalReadOnly(const AValue: Boolean);
 begin
   FOriginalReadOnly := AValue;
   FLeft.ReadOnly := AValue;
@@ -5225,24 +5225,24 @@ begin
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.SetRightTitle(const AValue: string);
+procedure TDiffViewer.SetRightTitle(const AValue: string);
 begin
   FTitleRight.Caption := AValue;
 end;
 
-procedure TSCDiffViewer.SetShowApplyAll(const AValue: Boolean);
+procedure TDiffViewer.SetShowApplyAll(const AValue: Boolean);
 begin
   FShowApplyAll := AValue;
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.SetShowHeader(const AValue: Boolean);
+procedure TDiffViewer.SetShowHeader(const AValue: Boolean);
 begin
   FShowHeader := AValue;
   FHeader.Visible := AValue;
 end;
 
-procedure TSCDiffViewer.SetTexts(const AOldText, ANewText: string);
+procedure TDiffViewer.SetTexts(const AOldText, ANewText: string);
 begin
   Inc(FTextsGen);
   // 새 글을 싣는다 — 앞 글에 대해 미뤄 둔 재비교는 버린다.
@@ -5259,7 +5259,7 @@ begin
   // 주의: FSyncing 동안 싣는다 — 싣기가 OnChange 를 내도 재비교 타이머를 걸지 않게(곧바로 비교가 뒤따른다).
   FSyncing := True;
   try
-    for var LSide := Low(TSCDiffSide) to High(TSCDiffSide) do
+    for var LSide := Low(TDiffSide) to High(TDiffSide) do
     begin
       var LEditor := EditorOf(LSide);
       LEditor.ReadOnly := False;
@@ -5284,7 +5284,7 @@ begin
     FSyncing := False;
   end;
 
-  for var LSide := Low(TSCDiffSide) to High(TSCDiffSide) do
+  for var LSide := Low(TDiffSide) to High(TDiffSide) do
   begin
     FTexts[LSide].LineCount := EditorOf(LSide).Lines.Count;
     FTexts[LSide].LastText := SideText(LSide);
@@ -5307,7 +5307,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.SetWordWrap(const AValue: Boolean);
+procedure TDiffViewer.SetWordWrap(const AValue: Boolean);
 begin
   if FWordWrap = AValue then
   begin
@@ -5341,7 +5341,7 @@ begin
   InvalidateAll;
 end;
 
-function TSCDiffViewer.SideOf(const ASender: TObject): TSCDiffSide;
+function TDiffViewer.SideOf(const ASender: TObject): TDiffSide;
 begin
   Result := dsRight;
   if ASender = FLeft then
@@ -5350,7 +5350,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.SideReadOnly(const ASide: TSCDiffSide): Boolean;
+function TDiffViewer.SideReadOnly(const ASide: TDiffSide): Boolean;
 begin
   Result := FModifiedReadOnly;
   if ASide = dsLeft then
@@ -5360,7 +5360,7 @@ begin
 end;
 
 // 한쪽의 지금 글. 줄 사이 줄바꿈은 편집기가 줄마다 종류를 기억한다 — 끝 하나만 따로 붙인다.
-function TSCDiffViewer.SideText(const ASide: TSCDiffSide): string;
+function TDiffViewer.SideText(const ASide: TDiffSide): string;
 begin
   Result := EditorOf(ASide).Lines.Text + FTexts[ASide].TrailingBreak;
 end;
@@ -5368,7 +5368,7 @@ end;
 //   않고(세로 막대가 생겨 폭이 줄면 오히려 는다), 풀면 넘침이 늘지 않으므로 한 번 맞추면 그 자리에 선다.
 //   두 번째 바퀴는 그 가정을 지키는 안전판이다. 호출자가 FSyncing 을 세운다 — 예약이 바뀌면 편집기가 위치를
 //   잘라 OnScroll 을 낸다.
-procedure TSCDiffViewer.SyncScrollBarReserve;
+procedure TDiffViewer.SyncScrollBarReserve;
 begin
   for var I := 1 to 2 do
   begin
@@ -5386,7 +5386,7 @@ end;
 // 그 줄 글자의 첫 행 윗변(콘텐츠 px). 주의: LineTopY 는 그 줄 위에 붙은 뷰 존의 윗변을 준다 — 줄 바꿈 맞춤의 빈 칸은
 //   앞 줄의 행 차이를 메우는 것이라 다음 줄 위에 붙는데, 그것까지 그 줄로 치면 연결 띠·이동 자리가 칸 높이만큼 위로
 //   뜬다. 같은 줄에 빈 칸과 빗금 칸이 함께 붙으면 빈 칸이 먼저라(DiffAlignPads 차례) 빈 칸만 건너면 빗금 윗변이다.
-function TSCDiffViewer.TextTopY(const AEditor: TTextEditor; const ALine: Integer): Integer;
+function TDiffViewer.TextTopY(const AEditor: TTextEditor; const ALine: Integer): Integer;
 begin
   Result := AEditor.LineTopY(ALine);
   var LBlanks := FBlankRows[SideOf(AEditor)];
@@ -5418,7 +5418,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.ThemeChanged;
+procedure TDiffViewer.ThemeChanged;
 begin
   inherited ThemeChanged;
   InvalidateAll;
@@ -5426,7 +5426,7 @@ end;
 
 // 오른쪽 화면 맨 위(ScrollY)에 걸친 글줄(0 기반). 접힌 줄·빗금 칸이 있어 줄 번호 × 줄 높이로는 셀 수 없다 —
 //   LineTopY 가 줄 번호에 대해 줄지 않으므로 이분 탐색한다.
-function TSCDiffViewer.TopTextLine: Integer;
+function TDiffViewer.TopTextLine: Integer;
 begin
   var LScrollY := FRight.ScrollY;
   var LLow := 0;
@@ -5448,12 +5448,12 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TDiffViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-procedure TSCDiffViewer.UIAElementInvoke(const AId: Integer);
+procedure TDiffViewer.UIAElementInvoke(const AId: Integer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -5484,7 +5484,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.UIAElements: TSCUIAElements;
+function TDiffViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
   if not Assigned(FLeft) or not Assigned(FRight) or (Length(FHunks) = 0) then
@@ -5502,7 +5502,7 @@ begin
   var LTotal := Length(FHunks);
   var LCanRight := CanApplyTo(dsRight);
   var LCanLeft := CanApplyTo(dsLeft);
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to High(FHunks) do
     begin
@@ -5528,7 +5528,7 @@ begin
         Continue;
       end;
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := SRes(@STextEditorDiffUIAHunk, [I + 1, LTotal,
@@ -5560,7 +5560,7 @@ begin
       LElement.ParentId := -1;
       LList.Add(LElement);
 
-      for var LTarget := Low(TSCDiffSide) to High(TSCDiffSide) do
+      for var LTarget := Low(TDiffSide) to High(TDiffSide) do
       begin
         if ((LTarget = dsRight) and not LCanRight) or ((LTarget = dsLeft) and not LCanLeft) then
         begin
@@ -5569,7 +5569,7 @@ begin
 
         var LRect := CopyButtonRect(I, LTarget);
         LRect.Offset(LOrigin);
-        var LButton := Default(TSCUIAElement);
+        var LButton := Default(TUIAElement);
         LButton.Role := urButton;
         LButton.Bounds := LRect;
         LButton.Patterns := [upInvoke];
@@ -5604,37 +5604,37 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.UIAElementSelect(const AId: Integer);
+procedure TDiffViewer.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCDiffViewer.UIAElementToggle(const AId: Integer);
+procedure TDiffViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 요소 없음(no-op).
 end;
 
-function TSCDiffViewer.UIAEnabled: Boolean;
+function TDiffViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCDiffViewer.UIAExpanded: Boolean;
+function TDiffViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDiffViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure TDiffViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-procedure TSCDiffViewer.UIAInvoke;
+procedure TDiffViewer.UIAInvoke;
 begin
   // 묶음은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCDiffViewer.UIAName: string;
+function TDiffViewer.UIAName: string;
 begin
   // 제목을 둘 다 안 주면(비 갤러리 데모 등) 기존처럼 Hint·Name 으로 물러난다.
   if (LeftTitle <> '') or (RightTitle <> '') then
@@ -5649,57 +5649,57 @@ begin
   end;
 end;
 
-function TSCDiffViewer.UIAPatterns: TSCUIAPatterns;
+function TDiffViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCDiffViewer.UIARange: TSCUIARange;
+function TDiffViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
-procedure TSCDiffViewer.UIARangeSetValue(const AValue: Double);
+procedure TDiffViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 미지원(no-op).
 end;
 
-function TSCDiffViewer.UIAReadOnly: Boolean;
+function TDiffViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-function TSCDiffViewer.UIARole: TSCUIARole;
+function TDiffViewer.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCDiffViewer.UIASelected: Boolean;
+function TDiffViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDiffViewer.UIASelectSelf;
+procedure TDiffViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCDiffViewer.UIASetValue(const AValue: string);
+procedure TDiffViewer.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작(비교 내용은 SetTexts 가 정식 경로).
 end;
 
-procedure TSCDiffViewer.UIAToggle;
+procedure TDiffViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCDiffViewer.UIAToggleState: TSCUIAToggle;
+function TDiffViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-function TSCDiffViewer.UIAValue: string;
+function TDiffViewer.UIAValue: string;
 begin
   // 자동화가 「지금 무엇을 보고 있는지」 확인하는 경로다.
   if Length(FHunks) = 0 then
@@ -5714,7 +5714,7 @@ begin
   end;
 end;
 
-function TSCDiffViewer.UnchangedExpandModes(const ASide: TSCDiffSide; const ALine: Integer): TSCDiffExpandModes;
+function TDiffViewer.UnchangedExpandModes(const ASide: TDiffSide; const ALine: Integer): TDiffExpandModes;
 begin
   Result := [];
   var LIndex := UnchangedFoldIndex(ASide, ALine);
@@ -5738,7 +5738,7 @@ begin
 end;
 
 // ALine(0 기반)을 품은 접힌 「변경 없는 구간」 fold 의 순번(CustomFolds 기준), 없으면 -1.
-function TSCDiffViewer.UnchangedFoldIndex(const ASide: TSCDiffSide; const ALine: Integer): Integer;
+function TDiffViewer.UnchangedFoldIndex(const ASide: TDiffSide; const ALine: Integer): Integer;
 begin
   Result := -1;
   if not FHideUnchanged then
@@ -5757,7 +5757,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.UnhookEditorEvents;
+procedure TDiffViewer.UnhookEditorEvents;
 begin
   // 우리 것이 걸려 있을 때만 보관해 둔 원래 값으로 되돌린다 — 밖에서 덮인 것을 건드리지 않는다.
   var LLeftKey := FLeft.OnKeyDown;
@@ -5857,14 +5857,14 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.UnlockPaint;
+procedure TDiffViewer.UnlockPaint;
 begin
   // 풀리는 순간 편집기가 막대를 한 번 다시 재고 다시 그린다(DecPaintLock).
   FRight.DecPaintLock;
   FLeft.DecPaintLock;
 end;
 
-procedure TSCDiffViewer.UpdateActiveMove;
+procedure TDiffViewer.UpdateActiveMove;
 begin
   var LActive := CaretMove;
   if LActive <> FActiveMove then
@@ -5874,7 +5874,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.UpdateApplyButtons;
+procedure TDiffViewer.UpdateApplyButtons;
 begin
   if not Assigned(FLeft) or not Assigned(FRight) or not Assigned(FBtnApplyRight) then
   begin
@@ -5895,7 +5895,7 @@ begin
   var LHasCurrent := False;
   if HandleAllocated then
   begin
-    var LSide: TSCDiffSide;
+    var LSide: TDiffSide;
     var LFirst: Integer;
     var LLast: Integer;
     if SelectionLines(LSide, LFirst, LLast) then
@@ -5918,7 +5918,7 @@ begin
   FApplyAllLeft.Enabled := LLeft and LHasChanges;
 end;
 
-procedure TSCDiffViewer.UpdateHeaderHeight;
+procedure TDiffViewer.UpdateHeaderHeight;
 begin
   // 툴바 높이는 밀도·DPI 로 바뀐다 — 상수로 잡으면 아래가 잘리거나 빈 띠가 남는다.
   FHeader.Height := Sc(TITLE_HEIGHT) + FToolBar.Height;
@@ -5926,7 +5926,7 @@ begin
   LayoutTitles;
 end;
 
-procedure TSCDiffViewer.UpdateIgnoreItems;
+procedure TDiffViewer.UpdateIgnoreItems;
 begin
   FIgnoreWhitespaceItem.Checked := FIgnoreWhitespace;
   FIgnoreTrailingWhitespaceItem.Checked := FIgnoreTrailingWhitespace;
@@ -5947,7 +5947,7 @@ begin
   FIgnore.Hint := SCHintText(LIgnore, SRes(@STextEditorDiffIgnoreHint));
 end;
 
-procedure TSCDiffViewer.UpdateSummary;
+procedure TDiffViewer.UpdateSummary;
 begin
   FSummary.Caption := GetSummaryText;
   FSummary.AccessibleName := FSummary.Caption;
@@ -5957,7 +5957,7 @@ begin
   UpdateApplyButtons;
 end;
 
-procedure TSCDiffViewer.WMSCDiffResync(var AMessage: TMessage);
+procedure TDiffViewer.WMSCDiffResync(var AMessage: TMessage);
 begin
   if (csDestroying in ComponentState) or not Assigned(FLeft) or not Assigned(FRight) then
   begin
@@ -5973,7 +5973,7 @@ begin
   RefreshCurrent;
 end;
 
-procedure TSCDiffViewer.WMSCDiffUnchangedMenu(var AMessage: TMessage);
+procedure TDiffViewer.WMSCDiffUnchangedMenu(var AMessage: TMessage);
 begin
   if (csDestroying in ComponentState) or not Assigned(FLeft) or not Assigned(FRight) then
   begin
@@ -6020,7 +6020,7 @@ begin
   PopupUnchangedMenu(LSide, LLine, LPoint, LModes);
 end;
 
-procedure TSCDiffViewer.WMSetFocus(var AMessage: TWMSetFocus);
+procedure TDiffViewer.WMSetFocus(var AMessage: TWMSetFocus);
 begin
   inherited;
 

@@ -21,7 +21,7 @@ uses
 
 type
   /// <summary>Windows 계정 확인 정적 래퍼.</summary>
-  TSCWinCred = class
+  TWinCred = class
   public
     /// <summary>이 컴퓨터에서 계정 확인 창을 쓸 수 있는지.</summary>
     /// <remarks>
@@ -162,13 +162,13 @@ begin
   Result := (LSidA <> nil) and (LSidB <> nil) and EqualSid(LSidA, LSidB);
 end;
 
-class function TSCWinCred.IsAvailable: Boolean;
+class function TWinCred.IsAvailable: Boolean;
 begin
   LoadCredUI;
   Result := GCredUIOk;
 end;
 
-class function TSCWinCred.VerifyCurrentUser(const ACaption, AMessage: string;
+class function TWinCred.VerifyCurrentUser(const ACaption, AMessage: string;
   AWindow: HWND): Boolean;
 begin
   Result := False;

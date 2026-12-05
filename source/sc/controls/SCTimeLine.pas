@@ -349,25 +349,25 @@ type
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
   protected
     // ISCAccessible — UIA 리스트(가시 아이템을 ListItem 프래그먼트로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1665,7 +1665,7 @@ begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-function TTimeLine.UIARole: TSCUIARole;
+function TTimeLine.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -1689,7 +1689,7 @@ begin
   Result := FSelectedIndex;
 end;
 
-function TTimeLine.UIAPatterns: TSCUIAPatterns;
+function TTimeLine.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -1704,7 +1704,7 @@ begin
   // 타임라인 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TTimeLine.UIAToggleState: TSCUIAToggle;
+function TTimeLine.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1724,7 +1724,7 @@ begin
   // no-op.
 end;
 
-function TTimeLine.UIAElements: TSCUIAElements;
+function TTimeLine.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 뷰포트에 걸친 가시 아이템만 노출한다.
   Result := nil;
@@ -1733,7 +1733,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     var LCount := GetCount;
 
@@ -1769,7 +1769,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := LItem.Title;
@@ -1836,10 +1836,10 @@ begin
   // 타임라인 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TTimeLine.UIARange: TSCUIARange;
+function TTimeLine.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TTimeLine.UIARangeSetValue(const AValue: Double);

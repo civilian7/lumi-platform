@@ -494,7 +494,7 @@ begin
 
   { 주의: TryParseObj 는 깨진 JSON 에 예외 대신 nil 을 준다 — 저장해 둔 배치가 망가져
     있어도 화면은 기본 배치로 떠야 한다. }
-  var LRoot := TSCJsonHelper.TryParseObj(AJson);
+  var LRoot := TJsonHelper.TryParseObj(AJson);
   if LRoot = nil then
   begin
     Exit;

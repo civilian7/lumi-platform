@@ -14,10 +14,10 @@
 ///     <item><c>fontsize</c> — <c>TFontSizeComboBox</c>. 셀 값은 크기(숫자)</item>
 ///   </list>
 ///
-///   <para>주의: <b>새 편집기를 직접 만들려면</b> <see cref="ISCGridInplaceEditor"/> 를 구현한
+///   <para>주의: <b>새 편집기를 직접 만들려면</b> <see cref="IGridInplaceEditor"/> 를 구현한
 ///   컨트롤을 만들고 <c>TGridEditors.Register</c> 로 얹으면 된다. 이 유닛의 어댑터들이
 ///   그 본보기다 — 하나가 40줄 안팎이다. 편집 종료(Enter·Esc·포커스 이탈)를 그리드에 알리려면
-///   <see cref="ISCGridEditorHostAware"/> 도 함께 구현한다(안 하면 다른 셀을 눌렀을 때만 닫힌다).</para>
+///   <see cref="IGridEditorHostAware"/> 도 함께 구현한다(안 하면 다른 셀을 눌렀을 때만 닫힌다).</para>
 ///
 ///   <para>주의: 여기에 <b>없는</b> 것: 파일·폴더 선택(모달 대화상자를 띄우는 동안 편집 상태를
 ///   유지하는 처리가 따로 필요하다)과 별점·태그(각각 <c>FBControls.Widgets</c> 패키지에 있어
@@ -44,9 +44,9 @@ uses
 type
   /// <summary>색상 셀 편집기 — 셀을 편집하면 색 팔레트가 뜬다.</summary>
   /// <remarks>셀 값은 <c>ColorToString</c> 형식이다. 읽을 수 없는 값이면 검정으로 시작한다.</remarks>
-  TGridColorInplaceEdit = class(TColorButton, ISCGridInplaceEditor, ISCGridEditorHostAware)
+  TGridColorInplaceEdit = class(TColorButton, IGridInplaceEditor, IGridEditorHostAware)
   private
-    FHost: ISCGridEditorHost;
+    FHost: IGridEditorHost;
     /// <summary>팔레트 팝업이 떠 있는 동안 True. <see cref="DoClick"/> 이 세운다.</summary>
     /// <remarks>주의: <c>ShowPalette</c> 는 자체 추적 루프를 돌며 <b>반환하지 않는다</b> —
     ///   그동안 포커스가 팝업으로 넘어가므로, 이 플래그가 없으면 그리드가 편집을 닫아
@@ -60,7 +60,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>편집 확정과 취소를 알릴 그리드 호스트를 저장한다.</summary>
-    procedure SetEditorHost(const AHost: ISCGridEditorHost);
+    procedure SetEditorHost(const AHost: IGridEditorHost);
 
     /// <summary>셀 문자열을 색으로 읽어 셀 위치에 버튼을 표시하고 포커스를 준다. 읽을 수 없으면 검정으로 시작한다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
@@ -76,9 +76,9 @@ type
   end;
 
   /// <summary>글꼴 이름 셀 편집기.</summary>
-  TGridFontInplaceEdit = class(TFontComboBox, ISCGridInplaceEditor, ISCGridEditorHostAware)
+  TGridFontInplaceEdit = class(TFontComboBox, IGridInplaceEditor, IGridEditorHostAware)
   private
-    FHost: ISCGridEditorHost;
+    FHost: IGridEditorHost;
   protected
     procedure DoExit; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -86,7 +86,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>편집 확정과 취소를 알릴 그리드 호스트를 저장한다.</summary>
-    procedure SetEditorHost(const AHost: ISCGridEditorHost);
+    procedure SetEditorHost(const AHost: IGridEditorHost);
 
     /// <summary>셀 문자열을 글꼴 이름으로 설정하고 셀 위치에 콤보 상자를 표시해 포커스를 준다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
@@ -102,9 +102,9 @@ type
   end;
 
   /// <summary>글꼴 크기 셀 편집기.</summary>
-  TGridFontSizeInplaceEdit = class(TFontSizeComboBox, ISCGridInplaceEditor, ISCGridEditorHostAware)
+  TGridFontSizeInplaceEdit = class(TFontSizeComboBox, IGridInplaceEditor, IGridEditorHostAware)
   private
-    FHost: ISCGridEditorHost;
+    FHost: IGridEditorHost;
   protected
     procedure DoExit; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -112,7 +112,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>편집 확정과 취소를 알릴 그리드 호스트를 저장한다.</summary>
-    procedure SetEditorHost(const AHost: ISCGridEditorHost);
+    procedure SetEditorHost(const AHost: IGridEditorHost);
 
     /// <summary>셀 문자열을 숫자로 읽어 글꼴 크기를 설정하고 셀 위치에 콤보 상자를 표시해 포커스를 준다. 읽을 수 없으면 10으로 시작한다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
@@ -174,7 +174,7 @@ begin
   ShowText := True;
 end;
 
-procedure TGridColorInplaceEdit.SetEditorHost(const AHost: ISCGridEditorHost);
+procedure TGridColorInplaceEdit.SetEditorHost(const AHost: IGridEditorHost);
 begin
   FHost := AHost;
 end;
@@ -282,7 +282,7 @@ begin
   ShowClearButton := False;   // 셀에서 X 버튼은 자리만 차지한다
 end;
 
-procedure TGridFontInplaceEdit.SetEditorHost(const AHost: ISCGridEditorHost);
+procedure TGridFontInplaceEdit.SetEditorHost(const AHost: IGridEditorHost);
 begin
   FHost := AHost;
 end;
@@ -372,7 +372,7 @@ begin
   ShowClearButton := False;
 end;
 
-procedure TGridFontSizeInplaceEdit.SetEditorHost(const AHost: ISCGridEditorHost);
+procedure TGridFontSizeInplaceEdit.SetEditorHost(const AHost: IGridEditorHost);
 begin
   FHost := AHost;
 end;
@@ -463,19 +463,19 @@ end;
 
 initialization
   TGridEditors.Register('color',
-    function(AOwner: TWinControl): ISCGridInplaceEditor
+    function(AOwner: TWinControl): IGridInplaceEditor
     begin
       Result := TGridColorInplaceEdit.Create(AOwner);
     end);
 
   TGridEditors.Register('font',
-    function(AOwner: TWinControl): ISCGridInplaceEditor
+    function(AOwner: TWinControl): IGridInplaceEditor
     begin
       Result := TGridFontInplaceEdit.Create(AOwner);
     end);
 
   TGridEditors.Register('fontsize',
-    function(AOwner: TWinControl): ISCGridInplaceEditor
+    function(AOwner: TWinControl): IGridInplaceEditor
     begin
       Result := TGridFontSizeInplaceEdit.Create(AOwner);
     end);

@@ -2,7 +2,7 @@
 ///   오브젝트 인스펙터 부속 다이얼로그 — TStrings 편집기, TGraphic 편집기, TCollection 편집기.
 ///   에디터(SCInspector.Editors)가 이 유닛을 사용한다(방향: Editors → Dialogs). 이 유닛의
 ///   interface 는 인스펙터 컨트롤(SCInspector.pas)이나 에디터를 참조하지 않는다(순환 방지).
-///   컬렉션 다이얼로그는 중첩 인스펙터(TSCObjectInspector)를 쓰지만 그 참조는 implementation
+///   컬렉션 다이얼로그는 중첩 인스펙터(TObjectInspector)를 쓰지만 그 참조는 implementation
 ///   에만 둔다(interface 에 두면 Editors → Dialogs → SCInspector → Editors 순환).
 ///   모든 폼은 .dfm 없이 코드로 컨트롤을 생성한다(TDialog + CreateNew).
 /// </summary>
@@ -49,12 +49,12 @@ type
   ///   확인(mrOk) 직후 대상 객체에 반영하기 직전 호출되는 승인 콜백. False 를 반환하면 반영하지
   ///   않는다. 에디터가 인스펙터의 veto 훅(OnItemSetValue)을 여기에 연결한다.
   /// </summary>
-  TSCInspectorApplyCheck = reference to function: Boolean;
+  TInspectorApplyCheck = reference to function: Boolean;
 
   /// <summary>
   ///   TStrings 프로퍼티를 여러 줄 메모로 편집하는 다이얼로그.
   /// </summary>
-  TSCInspectorStringsDialog = class(TDialog)
+  TInspectorStringsDialog = class(TDialog)
   private
     FBtnCancel: TButton;
     FBtnOK: TButton;
@@ -82,14 +82,14 @@ type
     ///   되쓰기 직전 승인 콜백(nil 허용). False 를 반환하면 되쓰기를 하지 않고 False 를 반환합니다.
     /// </param>
     /// <returns>확인을 눌러 내용이 실제로 반영되면 True</returns>
-    class function Execute(AStrings: TStrings; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+    class function Execute(AStrings: TStrings; const ACanApply: TInspectorApplyCheck = nil): Boolean;
   end;
 
   /// <summary>
   ///   TGraphic(TBitmap/TIcon/TPngImage…) 프로퍼티를 미리보기·불러오기·저장·지우기로 편집하는
   ///   다이얼로그. 편집은 내부 작업 사본(TPicture)에서 이루어지며, 확인을 눌러야 대상에 반영된다.
   /// </summary>
-  TSCInspectorGraphicDialog = class(TDialog)
+  TInspectorGraphicDialog = class(TDialog)
   private
     FBtnCancel: TButton;
     FBtnClear: TButton;
@@ -127,7 +127,7 @@ type
     ///   되쓰기 직전 승인 콜백(nil 허용). False 를 반환하면 되쓰기를 하지 않고 False 를 반환합니다.
     /// </param>
     /// <returns>확인을 눌러 이미지가 실제로 반영되면 True</returns>
-    class function Execute(AGraphic: TGraphic; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+    class function Execute(AGraphic: TGraphic; const ACanApply: TInspectorApplyCheck = nil): Boolean;
   end;
 
   /// <summary>
@@ -138,7 +138,7 @@ type
   ///   작업 사본을 안전하게 뜰 수 없기 때문이다(Delphi IDE 도 동일). 따라서 "취소" 가 없고
   ///   "닫기" 만 있으며, 승인(veto) 콜백은 다이얼로그를 열기 <b>전에</b> 한 번만 태운다.
   /// </summary>
-  TSCInspectorCollectionDialog = class(TDialog)
+  TInspectorCollectionDialog = class(TDialog)
   private
     FBtnAdd: TButton;
     FBtnClose: TButton;
@@ -146,7 +146,7 @@ type
     FBtnDown: TButton;
     FBtnUp: TButton;
     FCollection: TCollection;
-    FInspector: TComponent;   // 실제 타입은 TSCObjectInspector — 순환 참조를 피해 TComponent 로 보관
+    FInspector: TComponent;   // 실제 타입은 TObjectInspector — 순환 참조를 피해 TComponent 로 보관
     FList: TListBox;
     FModified: Boolean;
     FOnChange: TNotifyEvent;
@@ -162,7 +162,7 @@ type
     procedure DoDelete;
     procedure DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
     procedure DoMove(ADelta: Integer);
-    function  InspectorSetValue(ASender: TObject; AItem: TSCInspectorItem; var AValue: TValue): Boolean;
+    function  InspectorSetValue(ASender: TObject; AItem: TInspectorItem; var AValue: TValue): Boolean;
     procedure RebuildList(ASelectIndex: Integer);
     function  SelectedIndex: Integer;
     procedure SetInspectorTarget(AIndex: Integer);
@@ -193,7 +193,7 @@ type
     /// </summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     /// <summary>
-    ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TSCObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
+    ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
     ///   이벤트 칸의 두 번 누르기·편집기를 건다. 항목의 하위 컬렉션을 열 때 생기는 다이얼로그에도 걸린다.
     ///   주의: 전역이다 — 건 쪽이 다이얼로그를 닫은 뒤 nil 로 되돌린다.
     /// </summary>
@@ -211,7 +211,7 @@ type
     /// <param name="ACollection">편집 대상 컬렉션(입력·출력). nil 이면 아무 일도 하지 않습니다.</param>
     /// <param name="ACanApply">열기 전 승인 콜백(nil 허용). False 를 반환하면 열지 않습니다.</param>
     /// <returns>편집으로 컬렉션이 실제로 바뀌었으면 True</returns>
-    class function Execute(ACollection: TCollection; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+    class function Execute(ACollection: TCollection; const ACanApply: TInspectorApplyCheck = nil): Boolean;
   end;
 
 implementation
@@ -268,8 +268,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCInspectorStringsDialog'}
-procedure TSCInspectorStringsDialog.InitializeNewForm;
+{$REGION 'TInspectorStringsDialog'}
+procedure TInspectorStringsDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -278,7 +278,7 @@ begin
   ContentPadding := 0;
 end;
 
-constructor TSCInspectorStringsDialog.CreateFor(AStrings: TStrings);
+constructor TInspectorStringsDialog.CreateFor(AStrings: TStrings);
 begin
   inherited CreateNew(Application);
 
@@ -289,7 +289,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCInspectorStringsDialog.CreateControls;
+procedure TInspectorStringsDialog.CreateControls;
 begin
   { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
   FPanelFooter := TPanel.Create(Self);
@@ -337,7 +337,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorStringsDialog.DoBtnClick(ASender: TObject);
+procedure TInspectorStringsDialog.DoBtnClick(ASender: TObject);
 begin
   if TButton(ASender).Tag = 1 then
   begin
@@ -349,8 +349,8 @@ begin
   end;
 end;
 
-class function TSCInspectorStringsDialog.Execute(AStrings: TStrings;
-  const ACanApply: TSCInspectorApplyCheck): Boolean;
+class function TInspectorStringsDialog.Execute(AStrings: TStrings;
+  const ACanApply: TInspectorApplyCheck): Boolean;
 begin
   Result := False;
   if not Assigned(AStrings) then
@@ -358,7 +358,7 @@ begin
     Exit;
   end;
 
-  var LDialog := TSCInspectorStringsDialog.CreateFor(AStrings);
+  var LDialog := TInspectorStringsDialog.CreateFor(AStrings);
   try
     if LDialog.ShowModal <> mrOk then
     begin
@@ -388,14 +388,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCInspectorGraphicDialog'}
-destructor TSCInspectorGraphicDialog.Destroy;
+{$REGION 'TInspectorGraphicDialog'}
+destructor TInspectorGraphicDialog.Destroy;
 begin
   FreeAndNil(FPicture);
   inherited;
 end;
 
-procedure TSCInspectorGraphicDialog.InitializeNewForm;
+procedure TInspectorGraphicDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -406,7 +406,7 @@ begin
   FPicture := TPicture.Create;
 end;
 
-constructor TSCInspectorGraphicDialog.CreateFor(AGraphic: TGraphic);
+constructor TInspectorGraphicDialog.CreateFor(AGraphic: TGraphic);
 begin
   inherited CreateNew(Application);
 
@@ -417,7 +417,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCInspectorGraphicDialog.CreateControls;
+procedure TInspectorGraphicDialog.CreateControls;
 begin
   { 푸터 — 좌측은 불러오기/저장/지우기, 우측은 확인/취소 }
   FPanelFooter := TPanel.Create(Self);
@@ -502,7 +502,7 @@ begin
   UpdatePreview;
 end;
 
-procedure TSCInspectorGraphicDialog.DoBtnClick(ASender: TObject);
+procedure TInspectorGraphicDialog.DoBtnClick(ASender: TObject);
 begin
   case TButton(ASender).Tag of
     1:
@@ -528,13 +528,13 @@ begin
   end;
 end;
 
-procedure TSCInspectorGraphicDialog.DoClear;
+procedure TInspectorGraphicDialog.DoClear;
 begin
   FPicture.Graphic := nil;
   UpdatePreview;
 end;
 
-procedure TSCInspectorGraphicDialog.DoLoad;
+procedure TInspectorGraphicDialog.DoLoad;
 begin
   var LDialog := TSCOpenDialog.Create(nil);
   try
@@ -562,7 +562,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorGraphicDialog.DoSave;
+procedure TInspectorGraphicDialog.DoSave;
 begin
   if not Assigned(FPicture.Graphic) then
   begin
@@ -593,7 +593,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorGraphicDialog.UpdatePreview;
+procedure TInspectorGraphicDialog.UpdatePreview;
 begin
   if (not Assigned(FPicture.Graphic)) or FPicture.Graphic.Empty then
   begin
@@ -620,8 +620,8 @@ begin
   end;
 end;
 
-class function TSCInspectorGraphicDialog.Execute(AGraphic: TGraphic;
-  const ACanApply: TSCInspectorApplyCheck): Boolean;
+class function TInspectorGraphicDialog.Execute(AGraphic: TGraphic;
+  const ACanApply: TInspectorApplyCheck): Boolean;
 begin
   Result := False;
   if not Assigned(AGraphic) then
@@ -629,7 +629,7 @@ begin
     Exit;
   end;
 
-  var LDialog := TSCInspectorGraphicDialog.CreateFor(AGraphic);
+  var LDialog := TInspectorGraphicDialog.CreateFor(AGraphic);
   try
     if LDialog.ShowModal <> mrOk then
     begin
@@ -667,8 +667,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCInspectorCollectionDialog'}
-procedure TSCInspectorCollectionDialog.InitializeNewForm;
+{$REGION 'TInspectorCollectionDialog'}
+procedure TInspectorCollectionDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -677,7 +677,7 @@ begin
   ContentPadding := 0;
 end;
 
-constructor TSCInspectorCollectionDialog.CreateFor(ACollection: TCollection);
+constructor TInspectorCollectionDialog.CreateFor(ACollection: TCollection);
 begin
   inherited CreateNew(Application);
 
@@ -688,7 +688,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCInspectorCollectionDialog.CreateControls;
+procedure TInspectorCollectionDialog.CreateControls;
 begin
   { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
   FPanelFooter := TPanel.Create(Self);
@@ -792,7 +792,7 @@ begin
   FList.OnKeyUp := DoListKeyUp;
 
   { 우측 — 중첩 인스펙터 }
-  var LInspector := TSCObjectInspector.Create(Self);
+  var LInspector := TObjectInspector.Create(Self);
   LInspector.Parent := FPanelBody;
   LInspector.AlignWithMargins := True;
   LInspector.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
@@ -811,7 +811,7 @@ begin
   RebuildList(0);
 end;
 
-procedure TSCInspectorCollectionDialog.Changed;
+procedure TInspectorCollectionDialog.Changed;
 begin
   FModified := True;
   if Assigned(FOnChange) then
@@ -820,14 +820,14 @@ begin
   end;
 end;
 
-procedure TSCInspectorCollectionDialog.CMRefreshItems(var AMessage: TMessage);
+procedure TInspectorCollectionDialog.CMRefreshItems(var AMessage: TMessage);
 begin
   // 중첩 인스펙터가 값을 기록한 뒤 도착한다 — 이제 DisplayName 이 새 값을 반영한다.
   Changed;
   RebuildList(FList.SelectedIndex);
 end;
 
-procedure TSCInspectorCollectionDialog.DoAdd;
+procedure TInspectorCollectionDialog.DoAdd;
 begin
   var LNewIndex := -1;
   try
@@ -850,7 +850,7 @@ begin
   RebuildList(LNewIndex);
 end;
 
-procedure TSCInspectorCollectionDialog.DoBtnClick(ASender: TObject);
+procedure TInspectorCollectionDialog.DoBtnClick(ASender: TObject);
 begin
   // 주의: 알 수 없는 Tag(툴바에 새 버튼을 추가하며 Tag 지정을 빠뜨린 경우)는 아무 case 에도 걸리지
   //   않아 아무 동작도 하지 않는다 — else 를 "닫기" 로 두면 조용히 다이얼로그가 닫힌다.
@@ -886,7 +886,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorCollectionDialog.DoDelete;
+procedure TInspectorCollectionDialog.DoDelete;
 begin
   var LIndex := SelectedIndex;
   if LIndex < 0 then
@@ -896,7 +896,7 @@ begin
 
   // 주의: UAF 방지 — 곧 해제될 항목을 중첩 인스펙터가 붙들고 있으면 dangling 이 된다.
   //   반드시 Free 보다 먼저 떼어낸다.
-  TSCObjectInspector(FInspector).Component := nil;
+  TObjectInspector(FInspector).Component := nil;
 
   try
     DeleteItem(LIndex);
@@ -911,7 +911,7 @@ begin
   RebuildList(LIndex);
 end;
 
-procedure TSCInspectorCollectionDialog.DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TInspectorCollectionDialog.DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   // 화살표/Home/End 로 목록 선택이 바뀐 뒤(KeyDown 은 이미 처리 완료) 중첩 인스펙터 타깃과
   // 버튼 상태를 현재 SelectedIndex 에 맞춰 동기화한다. 그렇지 않으면 인스펙터가 옛 항목을 계속
@@ -925,7 +925,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorCollectionDialog.DoMove(ADelta: Integer);
+procedure TInspectorCollectionDialog.DoMove(ADelta: Integer);
 begin
   var LIndex := SelectedIndex;
   if LIndex < 0 then
@@ -953,7 +953,7 @@ begin
   RebuildList(LNewIndex);
 end;
 
-function TSCInspectorCollectionDialog.InspectorSetValue(ASender: TObject; AItem: TSCInspectorItem;
+function TInspectorCollectionDialog.InspectorSetValue(ASender: TObject; AItem: TInspectorItem;
   var AValue: TValue): Boolean;
 begin
   Result := True;   // 주의: veto 훅이다 — 값 설정을 막지 않도록 반드시 True 를 반환한다.
@@ -968,7 +968,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorCollectionDialog.RebuildList(ASelectIndex: Integer);
+procedure TInspectorCollectionDialog.RebuildList(ASelectIndex: Integer);
 begin
   FList.Clear;
   for var I := 0 to ItemCount - 1 do
@@ -995,7 +995,7 @@ begin
   UpdateButtons;
 end;
 
-function TSCInspectorCollectionDialog.SelectedIndex: Integer;
+function TInspectorCollectionDialog.SelectedIndex: Integer;
 begin
   Result := FList.SelectedIndex;
   if (Result < 0) or (Result >= ItemCount) then
@@ -1004,7 +1004,7 @@ begin
   end;
 end;
 
-function TSCInspectorCollectionDialog.ItemCount: Integer;
+function TInspectorCollectionDialog.ItemCount: Integer;
 begin
   Result := 0;
   if Assigned(FCollection) then
@@ -1013,17 +1013,17 @@ begin
   end;
 end;
 
-function TSCInspectorCollectionDialog.ItemAt(AIndex: Integer): TPersistent;
+function TInspectorCollectionDialog.ItemAt(AIndex: Integer): TPersistent;
 begin
   Result := FCollection.Items[AIndex];
 end;
 
-function TSCInspectorCollectionDialog.ItemText(AIndex: Integer): string;
+function TInspectorCollectionDialog.ItemText(AIndex: Integer): string;
 begin
   Result := Format('%d - %s', [AIndex, FCollection.Items[AIndex].DisplayName]);
 end;
 
-function TSCInspectorCollectionDialog.AddItem: Integer;
+function TInspectorCollectionDialog.AddItem: Integer;
 begin
   Result := -1;
   if Assigned(FCollection) then
@@ -1032,17 +1032,17 @@ begin
   end;
 end;
 
-procedure TSCInspectorCollectionDialog.DeleteItem(AIndex: Integer);
+procedure TInspectorCollectionDialog.DeleteItem(AIndex: Integer);
 begin
   FCollection.Items[AIndex].Free;   // TCollectionItem.Free 가 컬렉션에서 자신을 제거한다(별도 Remove 불필요)
 end;
 
-procedure TSCInspectorCollectionDialog.MoveItem(AIndex, ANewIndex: Integer);
+procedure TInspectorCollectionDialog.MoveItem(AIndex, ANewIndex: Integer);
 begin
   FCollection.Items[AIndex].Index := ANewIndex;
 end;
 
-procedure TSCInspectorCollectionDialog.SetInspectorTarget(AIndex: Integer);
+procedure TInspectorCollectionDialog.SetInspectorTarget(AIndex: Integer);
 begin
   var LTarget: TObject := nil;
   if (AIndex >= 0) and (AIndex < ItemCount) then
@@ -1051,10 +1051,10 @@ begin
   end;
 
   // 같은 객체면 SetComponent 가 즉시 Exit 한다(불필요한 트리 재구축 없음).
-  TSCObjectInspector(FInspector).Component := LTarget;
+  TObjectInspector(FInspector).Component := LTarget;
 end;
 
-procedure TSCInspectorCollectionDialog.UpdateButtons;
+procedure TInspectorCollectionDialog.UpdateButtons;
 begin
   var LCount := ItemCount;
 
@@ -1066,8 +1066,8 @@ begin
   FBtnDown.Enabled := LHasSel and (LIndex < LCount - 1);
 end;
 
-class function TSCInspectorCollectionDialog.Execute(ACollection: TCollection;
-  const ACanApply: TSCInspectorApplyCheck): Boolean;
+class function TInspectorCollectionDialog.Execute(ACollection: TCollection;
+  const ACanApply: TInspectorApplyCheck): Boolean;
 begin
   Result := False;
   if not Assigned(ACollection) then
@@ -1082,7 +1082,7 @@ begin
     Exit;
   end;
 
-  var LDialog := TSCInspectorCollectionDialog.CreateFor(ACollection);
+  var LDialog := TInspectorCollectionDialog.CreateFor(ACollection);
   try
     LDialog.ShowModal;
     Result := LDialog.FModified;   // 편집은 live 반영 — 바뀐 게 있으면 호출자가 트리를 갱신한다

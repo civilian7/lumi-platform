@@ -58,7 +58,7 @@ type
   ///   주의: <c>TGrid</c> 의 <c>goAlternateRows</c> + <c>AlternateRowInterval</c> +
   ///     <c>Colors.AltRow</c> 세 갈래를 하나의 서브프로퍼티로 모은 형태다.
   /// </summary>
-  TAlternateRows = class(TSCProperty)
+  TAlternateRows = class(TProperty)
   strict private
     FColor: TColor;
     FEnabled: Boolean;
@@ -136,7 +136,7 @@ type
   ///   영역·렌더링에는 영향이 없다. 테두리를 실제로 그리려면 파생 Paint 에서
   ///   DrawBorder 를 호출한다.
   /// </remarks>
-  TScrollControl = class(TBorderedControl, ISCAccessibleScroll, ISCRevealHost)
+  TScrollControl = class(TBorderedControl, IAccessibleScroll, IRevealHost)
   private
     FAlternateRows: TAlternateRows;
     procedure AlternateRowsChanged(ASender: TObject);
@@ -299,7 +299,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>
-    ///   <paramref name="AChild"/> 가 보이는 자리로 세로 스크롤한다(<c>ISCRevealHost</c>). 검증기가
+    ///   <paramref name="AChild"/> 가 보이는 자리로 세로 스크롤한다(<c>IRevealHost</c>). 검증기가
     ///   스크롤 밖의 실패 칸에 포커스를 주기 전에 부른다. 이미 보이면 아무것도 하지 않는다.
     /// </summary>
     /// <param name="AChild">이 컨트롤의 직계 자식.</param>
@@ -391,13 +391,13 @@ type
     /// </summary>
     property OnScrollHint: TScrollHintEvent read FOnScrollHint write FOnScrollHint;
 
-    // ISCAccessibleScroll — UIA Scroll 패턴(IScrollProvider). 파생 전체가 공유한다.
+    // IAccessibleScroll — UIA Scroll 패턴(IScrollProvider). 파생 전체가 공유한다.
     /// <summary>현재 스크롤 상태(가능 여부·퍼센트·뷰 크기)를 UIA 규약(0~100)으로 보고합니다.</summary>
-    function  UIAScrollInfo: TSCUIAScrollInfo;
+    function  UIAScrollInfo: TUIAScrollInfo;
     /// <summary>지정 증분만큼 스크롤합니다.</summary>
     /// <param name="AHorz">수평 증분(saNoAmount=변경 없음).</param>
     /// <param name="AVert">수직 증분(saNoAmount=변경 없음).</param>
-    procedure UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+    procedure UIAScroll(const AHorz, AVert: TUIAScrollAmount);
     /// <summary>스크롤 위치를 퍼센트(0~100)로 설정합니다. 음수는 해당 축 유지.</summary>
     /// <param name="AHorzPercent">수평 위치(0~100), 음수면 유지.</param>
     /// <param name="AVertPercent">수직 위치(0~100), 음수면 유지.</param>
@@ -578,7 +578,7 @@ begin
 end;
 
 /// <summary>UIA 스크롤 증분을 픽셀 델타로 환산한다. Large=뷰포트 1페이지, Small=그 1/8.</summary>
-function ScrollDeltaOf(const AAmount: TSCUIAScrollAmount; AViewport: Integer): Integer;
+function ScrollDeltaOf(const AAmount: TUIAScrollAmount; AViewport: Integer): Integer;
 begin
   var LLarge := Max(1, AViewport);
   var LSmall := Max(1, AViewport div 8);
@@ -618,9 +618,9 @@ begin
     Theme('text.secondary'), 1.0, MulDiv(6, CurrentPPI, 96), True);
 end;
 
-function TScrollControl.UIAScrollInfo: TSCUIAScrollInfo;
+function TScrollControl.UIAScrollInfo: TUIAScrollInfo;
 begin
-  Result := Default(TSCUIAScrollInfo);
+  Result := Default(TUIAScrollInfo);
 
   var LView := ScrollViewportRect;
 
@@ -634,7 +634,7 @@ begin
   Result.VerticalViewSize := ViewSizeOf(ContentHeight, LView.Height);
 end;
 
-procedure TScrollControl.UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+procedure TScrollControl.UIAScroll(const AHorz, AVert: TUIAScrollAmount);
 begin
   var LView := ScrollViewportRect;
 

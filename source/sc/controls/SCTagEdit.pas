@@ -111,24 +111,24 @@ type
     procedure Resize; override;
 
     // ISCAccessible — 태그 목록을 값으로 노출하고, 태그 하나하나를 요소로 준다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -790,7 +790,7 @@ begin
   end;
 end;
 
-function TTagEdit.UIARole: TSCUIARole;
+function TTagEdit.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -810,7 +810,7 @@ begin
   Result := string.Join(', ', FTags.ToStringArray);
 end;
 
-function TTagEdit.UIAPatterns: TSCUIAPatterns;
+function TTagEdit.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -825,7 +825,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TTagEdit.UIAToggleState: TSCUIAToggle;
+function TTagEdit.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -862,9 +862,9 @@ begin
   end;
 end;
 
-function TTagEdit.UIAElements: TSCUIAElements;
+function TTagEdit.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FTagBounds.Count = 0 then
@@ -872,7 +872,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FTagBounds.Count - 1 do
     begin
@@ -885,7 +885,7 @@ begin
       var LTopLeft := ClientToScreen(LR.TopLeft);
       var LBotRight := ClientToScreen(LR.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := FTags[I];
@@ -951,9 +951,9 @@ begin
   // 토글 개념 없음(no-op).
 end;
 
-function TTagEdit.UIARange: TSCUIARange;
+function TTagEdit.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TTagEdit.UIARangeSetValue(const AValue: Double);

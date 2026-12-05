@@ -3,10 +3,10 @@
 /// </summary>
 /// <remarks>
 ///  본 유닛은 두 가지 사용 방식을 모두 제공:
-///   1) <c>TSCYaml</c> — 'section.key = value' 형 단순 설정 파일(2-level INI 스타일 YAML)
-///   2) <c>TSCYamlDoc</c> — 중첩 map/seq/scalar/null 노드 트리 + 멀티문서
+///   1) <c>TYaml</c> — 'section.key = value' 형 단순 설정 파일(2-level INI 스타일 YAML)
+///   2) <c>TYamlDoc</c> — 중첩 map/seq/scalar/null 노드 트리 + 멀티문서
 ///
-///  <c>TSCYamlDoc</c> 지원 범위:
+///  <c>TYamlDoc</c> 지원 범위:
 ///   * 블록 매핑(<c>key: value</c>) / 시퀀스(<c>- item</c>) / 중첩
 ///   * 플로우 스타일 <c>{a: 1, b: [x, y]}</c> · <c>[1, 2, 3]</c>
 ///   * 평문/단일쿼트(<c>''</c> 이스케이프)/이중쿼트(<c>\n \t \r \\ \" \xNN \uNNNN</c>)
@@ -42,12 +42,12 @@ resourcestring
 
 type
   /// <summary>YAML 파싱 중 중첩 깊이 또는 노드 수 제한을 넘으면 발생한다.</summary>
-  ESCYamlError = class(Exception);
+  EYamlError = class(Exception);
 
   /// <summary>
   ///   노드 종류. null 은 명시적이고 nil 과 구분됨.
   /// </summary>
-  TSCYamlNodeKind = (
+  TYamlNodeKind = (
     yknNull,
     yknScalar,
     yknMap,
@@ -57,7 +57,7 @@ type
   /// <summary>
   ///   스칼라 표기 스타일(라이터/디버깅용 정보).
   /// </summary>
-  TSCYamlScalarStyle = (
+  TYamlScalarStyle = (
     yssPlain,
     yssSingle,
     yssDouble,
@@ -65,33 +65,33 @@ type
     yssFolded
   );
 
-  TSCYamlNode = class;
-  TSCYamlDoc = class;
+  TYamlNode = class;
+  TYamlDoc = class;
 
   /// <summary>
   ///   중첩 YAML 노드(null/scalar/map/seq 4종).
   /// </summary>
-  TSCYamlNode = class
+  TYamlNode = class
   private
     FAnchor: string;       // &name
     FComment: string;
-    FKind: TSCYamlNodeKind;
-    FMap: TObjectDictionary<string, TSCYamlNode>;
+    FKind: TYamlNodeKind;
+    FMap: TObjectDictionary<string, TYamlNode>;
     FMapKeys: TStringList; // 삽입 순서 보존
     FScalar: string;
-    FScalarStyle: TSCYamlScalarStyle;
-    FSeq: TObjectList<TSCYamlNode>;
+    FScalarStyle: TYamlScalarStyle;
+    FSeq: TObjectList<TYamlNode>;
     FTag: string;          // !!str, !!int, !<custom>
 
     function  GetKeys: TArray<string>;
-    function  GetMap(const AKey: string): TSCYamlNode;
+    function  GetMap(const AKey: string): TYamlNode;
     function  GetSeqCount: Integer;
-    function  GetSeqItem(AIndex: Integer): TSCYamlNode;
-    procedure SetKindInternal(AKind: TSCYamlNodeKind);
+    function  GetSeqItem(AIndex: Integer): TYamlNode;
+    procedure SetKindInternal(AKind: TYamlNodeKind);
     /// <summary>수·참거짓을 평문 표기로 넣는다(<c>SetInt</c>·<c>SetBool</c>·<c>SetFloat</c> 공용).</summary>
     procedure SetTyped(const AKey, AValue: string);
   public
-    constructor Create(AKind: TSCYamlNodeKind = yknMap);
+    constructor Create(AKind: TYamlNodeKind = yknMap);
     destructor Destroy; override;
 
     /// <summary>맵과 시퀀스의 하위 노드를 해제하고 스칼라 값을 비운다. 노드 종류와 메타데이터는 유지한다.</summary>
@@ -128,28 +128,28 @@ type
     /// <summary>
     ///   서브 맵 노드(없으면 생성).
     /// </summary>
-    function EnsureMap(const AKey: string): TSCYamlNode;
+    function EnsureMap(const AKey: string): TYamlNode;
     /// <summary>
     ///   서브 시퀀스 노드(없으면 생성).
     /// </summary>
-    function EnsureSeq(const AKey: string): TSCYamlNode;
+    function EnsureSeq(const AKey: string): TYamlNode;
     /// <summary>
     ///   이미 만들어둔 노드를 키에 부착(소유권 양도).
     /// </summary>
-    procedure SetNode(const AKey: string; ANode: TSCYamlNode);
+    procedure SetNode(const AKey: string; ANode: TYamlNode);
 
     { 시퀀스 조작 }
     /// <summary>시퀀스 끝에 새 맵을 추가해 돌려준다. 시퀀스가 아니면 <c>nil</c> 을 준다.</summary>
-    function  AddMap: TSCYamlNode;
+    function  AddMap: TYamlNode;
     /// <summary>시퀀스 끝에 새 시퀀스를 추가해 돌려준다. 시퀀스가 아니면 <c>nil</c> 을 준다.</summary>
-    function  AddSeq: TSCYamlNode;
+    function  AddSeq: TYamlNode;
     /// <summary>시퀀스 끝에 글 값을 담은 스칼라를 추가해 돌려준다. 시퀀스가 아니면 <c>nil</c> 을 준다.</summary>
-    function  AddScalar(const AValue: string): TSCYamlNode;
+    function  AddScalar(const AValue: string): TYamlNode;
     /// <summary>시퀀스 끝에 명시적 null 노드를 추가해 돌려준다. 시퀀스가 아니면 <c>nil</c> 을 준다.</summary>
-    function  AddNull: TSCYamlNode;
+    function  AddNull: TYamlNode;
     /// <summary>기존 노드를 시퀀스 끝에 붙이고 소유권을 넘겨받는다.</summary>
     /// <remarks>주의: 이 노드가 시퀀스가 아니면 아무 작업도 하지 않아 소유권은 호출자에게 남는다.</remarks>
-    procedure AddNode(ANode: TSCYamlNode);
+    procedure AddNode(ANode: TYamlNode);
 
     /// <summary>읽어 둔 YAML 앵커 이름을 담는다.</summary>
     /// <remarks>주의: 문서를 다시 쓸 때 앵커 표기는 출력하지 않는다.</remarks>
@@ -162,17 +162,17 @@ type
     /// <summary>시퀀스의 항목 수를 돌려준다. 시퀀스가 아니면 0을 준다.</summary>
     property Count: Integer read GetSeqCount;
     /// <summary>시퀀스 항목을 0부터 시작하는 인덱스로 읽는다. 시퀀스가 아니거나 범위를 벗어나면 <c>nil</c> 을 준다.</summary>
-    property Items[AIndex: Integer]: TSCYamlNode read GetSeqItem;
+    property Items[AIndex: Integer]: TYamlNode read GetSeqItem;
     /// <summary>맵의 키를 삽입 순서의 배열로 돌려준다. 맵이 아니면 빈 배열을 준다.</summary>
     property Keys: TArray<string> read GetKeys;
     /// <summary>노드가 null·스칼라·맵·시퀀스 중 어느 종류인지 나타낸다.</summary>
-    property Kind: TSCYamlNodeKind read FKind;
+    property Kind: TYamlNodeKind read FKind;
     /// <summary>맵에서 지정한 키의 값 노드를 읽는다. 맵이 아니거나 키가 없으면 <c>nil</c> 을 준다.</summary>
-    property Map[const AKey: string]: TSCYamlNode read GetMap;
+    property Map[const AKey: string]: TYamlNode read GetMap;
     /// <summary>스칼라에 담긴 글 값을 읽거나 바꾼다. 값을 직접 대입하면 표기 스타일은 유지한다.</summary>
     property Scalar: string read FScalar write FScalar;
     /// <summary>스칼라의 표기 스타일을 담는다. 다시 쓸 때 단일·이중 인용 스타일은 모두 이중 인용으로 출력한다.</summary>
-    property ScalarStyle: TSCYamlScalarStyle read FScalarStyle write FScalarStyle;
+    property ScalarStyle: TYamlScalarStyle read FScalarStyle write FScalarStyle;
     /// <summary>노드의 명시적 YAML 태그를 담는다.</summary>
     /// <remarks>주의: 다시 쓸 때 <c>!!str</c> 은 스칼라의 인용 여부에 반영될 수 있지만 태그 자체는 출력하지 않는다.</remarks>
     property Tag: string read FTag write FTag;
@@ -181,15 +181,15 @@ type
   /// <summary>
   ///   YAML 문서. 단일 또는 멀티문서(<c>LoadAllDocuments</c>).
   /// </summary>
-  TSCYamlDoc = class
+  TYamlDoc = class
   private
-    FRoot: TSCYamlNode;
+    FRoot: TYamlNode;
 
-    procedure Emit(AOut: TStringBuilder; ANode: TSCYamlNode; AIndent: Integer);
+    procedure Emit(AOut: TStringBuilder; ANode: TYamlNode; AIndent: Integer);
     /// <summary>노드의 온 줄 주석(<c>Comment</c>, 줄마다 #10)을 <c># …</c> 줄로.</summary>
     procedure EmitComment(AOut: TStringBuilder; const APad, AComment: string);
     /// <summary>「접두 + 키: 값」 한 쌍 — 맵의 키와 시퀀스 항목 맵의 키가 같은 규칙을 쓴다.</summary>
-    procedure EmitPair(AOut: TStringBuilder; const APrefix, AKey: string; AChild: TSCYamlNode;
+    procedure EmitPair(AOut: TStringBuilder; const APrefix, AKey: string; AChild: TYamlNode;
       AChildIndent: Integer);
   public
     constructor Create;
@@ -210,16 +210,16 @@ type
     /// <summary>
     ///   여러 문서가 들어있는 입력을 모두 파싱. 각 노드의 소유권은 호출자가 가짐.
     /// </summary>
-    class function LoadAllDocuments(const AContent: string): TArray<TSCYamlNode>; static;
+    class function LoadAllDocuments(const AContent: string): TArray<TYamlNode>; static;
 
     /// <summary>문서가 소유하는 최상위 노드를 돌려준다.</summary>
-    property Root: TSCYamlNode read FRoot;
+    property Root: TYamlNode read FRoot;
   end;
 
   /// <summary>
   ///   2-레벨 'section.key = value' 설정 파일(YAML 풍 INI). 기존 API 보존.
   /// </summary>
-  TSCYaml = class
+  TYaml = class
   private
     FComments: TDictionary<string, string>;
     FData: TDictionary<string, string>;
@@ -645,7 +645,7 @@ end;
 /// <summary>
 ///   스칼라 표기 일치 시 잘라낸 내용+스타일 반환. 일치 안 하면 raw + plain.
 /// </summary>
-procedure ParseQuotedScalar(const S: string; out AValue: string; out AStyle: TSCYamlScalarStyle);
+procedure ParseQuotedScalar(const S: string; out AValue: string; out AStyle: TYamlScalarStyle);
 var
   LS: string;
   Q: Char;
@@ -804,7 +804,7 @@ end;
 ///   </list>
 ///   글로 넣는 API(<c>SetStr</c>·<c>AddScalar</c>)는 수처럼 보이는 값에 <c>yssDouble</c> 을 매겨 둔다.
 /// </remarks>
-function ScalarText(ANode: TSCYamlNode): string;
+function ScalarText(ANode: TYamlNode): string;
 begin
   var LText := ANode.Scalar;
   var LQuote := (ANode.ScalarStyle in [yssSingle, yssDouble]) or NeedsStructQuote(LText) or
@@ -838,7 +838,7 @@ end;
 /// <summary>
 ///   글로 넣는 값의 표기 — 평문이면 다른 종류로 읽힐 값만 인용으로 매긴다.
 /// </summary>
-function TextStyleFor(const AValue: string): TSCYamlScalarStyle;
+function TextStyleFor(const AValue: string): TYamlScalarStyle;
 begin
   if LooksTyped(AValue) then
   begin
@@ -851,7 +851,7 @@ begin
 end;
 
 /// <summary>
-///   <c>TSCYaml</c> 의 <b>평탄 저장소</b>(섹션/키 2단) 전용 인용 판정.
+///   <c>TYaml</c> 의 <b>평탄 저장소</b>(섹션/키 2단) 전용 인용 판정.
 /// </summary>
 /// <remarks>
 ///   주의: <b>일반 <see cref="NeedsQuote"/> 보다 훨씬 좁다.</b> 평탄 쪽의 읽기는
@@ -896,16 +896,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCYamlNode'}
+{$REGION 'TYamlNode'}
 
-constructor TSCYamlNode.Create(AKind: TSCYamlNodeKind);
+constructor TYamlNode.Create(AKind: TYamlNodeKind);
 begin
   inherited Create;
 
   SetKindInternal(AKind);
 end;
 
-destructor TSCYamlNode.Destroy;
+destructor TYamlNode.Destroy;
 begin
   FMapKeys.Free;
   FMap.Free;
@@ -913,14 +913,14 @@ begin
   inherited;
 end;
 
-procedure TSCYamlNode.SetKindInternal(AKind: TSCYamlNodeKind);
+procedure TYamlNode.SetKindInternal(AKind: TYamlNodeKind);
 begin
   FKind := AKind;
   if AKind = yknMap then
   begin
     if FMap = nil then
     begin
-      FMap := TObjectDictionary<string, TSCYamlNode>.Create([doOwnsValues]);
+      FMap := TObjectDictionary<string, TYamlNode>.Create([doOwnsValues]);
       FMapKeys := TStringList.Create;
       { 주의: 키 순서 목록도 대소문자를 가린다 — 값 사전(FMap)이 가리므로, 안 가리면 Remove('name') 이 순서 목록에서
         'Name' 을 지워 출력에서 엉뚱한 키가 사라지고, 출력할 때 없는 값을 읽어 죽었다. }
@@ -931,11 +931,11 @@ begin
   if AKind = yknSeq then
   begin
     if FSeq = nil then
-      FSeq := TObjectList<TSCYamlNode>.Create(True);
+      FSeq := TObjectList<TYamlNode>.Create(True);
   end;
 end;
 
-procedure TSCYamlNode.Clear;
+procedure TYamlNode.Clear;
 begin
   if FMap <> nil then
     FMap.Clear;
@@ -949,18 +949,18 @@ begin
   FScalar := '';
 end;
 
-function TSCYamlNode.IsNull: Boolean;
+function TYamlNode.IsNull: Boolean;
 begin
   Result := FKind = yknNull;
 end;
 
-function TSCYamlNode.GetMap(const AKey: string): TSCYamlNode;
+function TYamlNode.GetMap(const AKey: string): TYamlNode;
 begin
   if (FMap = nil) or not FMap.TryGetValue(AKey, Result) then
     Result := nil;
 end;
 
-function TSCYamlNode.GetSeqItem(AIndex: Integer): TSCYamlNode;
+function TYamlNode.GetSeqItem(AIndex: Integer): TYamlNode;
 begin
   if (FSeq = nil) or (AIndex < 0) or (AIndex >= FSeq.Count) then
     Result := nil
@@ -968,7 +968,7 @@ begin
     Result := FSeq[AIndex];
 end;
 
-function TSCYamlNode.GetSeqCount: Integer;
+function TYamlNode.GetSeqCount: Integer;
 begin
   if FSeq = nil then
     Result := 0
@@ -976,7 +976,7 @@ begin
     Result := FSeq.Count;
 end;
 
-function TSCYamlNode.GetKeys: TArray<string>;
+function TYamlNode.GetKeys: TArray<string>;
 begin
   if FMapKeys = nil then
     SetLength(Result, 0)
@@ -988,12 +988,12 @@ begin
   end;
 end;
 
-function TSCYamlNode.HasKey(const AKey: string): Boolean;
+function TYamlNode.HasKey(const AKey: string): Boolean;
 begin
   Result := (FMap <> nil) and FMap.ContainsKey(AKey);
 end;
 
-procedure TSCYamlNode.Remove(const AKey: string);
+procedure TYamlNode.Remove(const AKey: string);
 begin
   if FMap <> nil then
     FMap.Remove(AKey);
@@ -1006,9 +1006,9 @@ begin
   end;
 end;
 
-function TSCYamlNode.GetStr(const AKey, ADefault: string): string;
+function TYamlNode.GetStr(const AKey, ADefault: string): string;
 var
-  LNode: TSCYamlNode;
+  LNode: TYamlNode;
 begin
   if (FMap <> nil) and FMap.TryGetValue(AKey, LNode) and (LNode.Kind = yknScalar) then
     Result := LNode.Scalar
@@ -1016,7 +1016,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCYamlNode.GetInt(const AKey: string; ADefault: Integer): Integer;
+function TYamlNode.GetInt(const AKey: string; ADefault: Integer): Integer;
 var
   LValue: Int64;
 begin
@@ -1029,7 +1029,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCYamlNode.GetBool(const AKey: string; ADefault: Boolean): Boolean;
+function TYamlNode.GetBool(const AKey: string; ADefault: Boolean): Boolean;
 var
   S: string;
 begin
@@ -1043,7 +1043,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCYamlNode.GetFloat(const AKey: string; ADefault: Double): Double;
+function TYamlNode.GetFloat(const AKey: string; ADefault: Double): Double;
 var
   LFS: TFormatSettings;
 begin
@@ -1053,12 +1053,12 @@ begin
     Result := ADefault;
 end;
 
-procedure TSCYamlNode.SetStr(const AKey, AValue: string);
+procedure TYamlNode.SetStr(const AKey, AValue: string);
 begin
   if FMap = nil then
     Exit;
 
-  var LNode: TSCYamlNode;
+  var LNode: TYamlNode;
   if FMap.TryGetValue(AKey, LNode) and (LNode.Kind = yknScalar) then
   begin
     LNode.Scalar := AValue;
@@ -1067,7 +1067,7 @@ begin
   end;
 
   var LIsNew := not FMap.ContainsKey(AKey);
-  LNode := TSCYamlNode.Create(yknScalar);
+  LNode := TYamlNode.Create(yknScalar);
   LNode.Scalar := AValue;
   LNode.ScalarStyle := TextStyleFor(AValue);
   FMap.AddOrSetValue(AKey, LNode);
@@ -1075,12 +1075,12 @@ begin
     FMapKeys.Add(AKey);
 end;
 
-procedure TSCYamlNode.SetTyped(const AKey, AValue: string);
+procedure TYamlNode.SetTyped(const AKey, AValue: string);
 begin
   SetStr(AKey, AValue);
 
   // SetStr 는 수처럼 보이는 글을 인용으로 매긴다 — 여기는 진짜 수·참거짓이므로 평문으로 되돌린다.
-  var LNode: TSCYamlNode;
+  var LNode: TYamlNode;
 
   if Assigned(FMap) and FMap.TryGetValue(AKey, LNode) then
   begin
@@ -1088,12 +1088,12 @@ begin
   end;
 end;
 
-procedure TSCYamlNode.SetInt(const AKey: string; AValue: Integer);
+procedure TYamlNode.SetInt(const AKey: string; AValue: Integer);
 begin
   SetTyped(AKey, IntToStr(AValue));
 end;
 
-procedure TSCYamlNode.SetBool(const AKey: string; AValue: Boolean);
+procedure TYamlNode.SetBool(const AKey: string; AValue: Boolean);
 begin
   if AValue then
     SetTyped(AKey, 'true')
@@ -1101,26 +1101,26 @@ begin
     SetTyped(AKey, 'false');
 end;
 
-procedure TSCYamlNode.SetFloat(const AKey: string; AValue: Double);
+procedure TYamlNode.SetFloat(const AKey: string; AValue: Double);
 begin
   var LFS := TFormatSettings.Create;
   LFS.DecimalSeparator := '.';
   SetTyped(AKey, FloatToStr(AValue, LFS));
 end;
 
-procedure TSCYamlNode.SetNull(const AKey: string);
+procedure TYamlNode.SetNull(const AKey: string);
 begin
   if FMap = nil then
     Exit;
 
   var LIsNew := not FMap.ContainsKey(AKey);
-  var LNode := TSCYamlNode.Create(yknNull);
+  var LNode := TYamlNode.Create(yknNull);
   FMap.AddOrSetValue(AKey, LNode);
   if LIsNew then
     FMapKeys.Add(AKey);
 end;
 
-function TSCYamlNode.EnsureMap(const AKey: string): TSCYamlNode;
+function TYamlNode.EnsureMap(const AKey: string): TYamlNode;
 begin
   if FMap = nil then
     Exit(nil);
@@ -1129,7 +1129,7 @@ begin
     Exit;
 
   var LIsNew := not FMap.ContainsKey(AKey);
-  Result := TSCYamlNode.Create(yknMap);
+  Result := TYamlNode.Create(yknMap);
   FMap.AddOrSetValue(AKey, Result);
   if LIsNew then
   begin
@@ -1138,7 +1138,7 @@ begin
 
 end;
 
-function TSCYamlNode.EnsureSeq(const AKey: string): TSCYamlNode;
+function TYamlNode.EnsureSeq(const AKey: string): TYamlNode;
 begin
   if FMap = nil then
     Exit(nil);
@@ -1147,13 +1147,13 @@ begin
     Exit;
 
   var LIsNew := not FMap.ContainsKey(AKey);
-  Result := TSCYamlNode.Create(yknSeq);
+  Result := TYamlNode.Create(yknSeq);
   FMap.AddOrSetValue(AKey, Result);
   if LIsNew then
     FMapKeys.Add(AKey);
 end;
 
-procedure TSCYamlNode.SetNode(const AKey: string; ANode: TSCYamlNode);
+procedure TYamlNode.SetNode(const AKey: string; ANode: TYamlNode);
 begin
   if FMap = nil then
     Exit;
@@ -1164,45 +1164,45 @@ begin
     FMapKeys.Add(AKey);
 end;
 
-function TSCYamlNode.AddMap: TSCYamlNode;
+function TYamlNode.AddMap: TYamlNode;
 begin
   if FSeq = nil then
     Exit(nil);
 
-  Result := TSCYamlNode.Create(yknMap);
+  Result := TYamlNode.Create(yknMap);
   FSeq.Add(Result);
 end;
 
-function TSCYamlNode.AddSeq: TSCYamlNode;
+function TYamlNode.AddSeq: TYamlNode;
 begin
   if FSeq = nil then
     Exit(nil);
 
-  Result := TSCYamlNode.Create(yknSeq);
+  Result := TYamlNode.Create(yknSeq);
   FSeq.Add(Result);
 end;
 
-function TSCYamlNode.AddScalar(const AValue: string): TSCYamlNode;
+function TYamlNode.AddScalar(const AValue: string): TYamlNode;
 begin
   if FSeq = nil then
     Exit(nil);
 
-  Result := TSCYamlNode.Create(yknScalar);
+  Result := TYamlNode.Create(yknScalar);
   Result.Scalar := AValue;
   Result.ScalarStyle := TextStyleFor(AValue);
   FSeq.Add(Result);
 end;
 
-function TSCYamlNode.AddNull: TSCYamlNode;
+function TYamlNode.AddNull: TYamlNode;
 begin
   if FSeq = nil then
     Exit(nil);
 
-  Result := TSCYamlNode.Create(yknNull);
+  Result := TYamlNode.Create(yknNull);
   FSeq.Add(Result);
 end;
 
-procedure TSCYamlNode.AddNode(ANode: TSCYamlNode);
+procedure TYamlNode.AddNode(ANode: TYamlNode);
 begin
   if FSeq <> nil then
   begin
@@ -1222,7 +1222,7 @@ const
   MAX_YAML_NODES = 500000;
 
 type
-  TAnchorMap = TDictionary<string, TSCYamlNode>;
+  TAnchorMap = TDictionary<string, TYamlNode>;
 
   /// <summary>
   ///   한 문서의 파서 상태(앵커 테이블 공유).
@@ -1231,20 +1231,20 @@ type
   private
     FAnchors: TAnchorMap;        // 외부 소유(문서 단위)
     FDepth: Integer;             // 재귀 깊이(스택 오버플로 방지용 — 조작된 입력 방어)
-    FGarbage: TObjectList<TSCYamlNode>;  // 머지로 소비된 임시 노드 — 앵커 dangling 방지
+    FGarbage: TObjectList<TYamlNode>;  // 머지로 소비된 임시 노드 — 앵커 dangling 방지
     FLines: TStringList;
     FNodeCount: Integer;         // 파싱 세션 누적 복제 노드 수(별칭 폭탄 방어)
 
-    function  CloneNode(ASrc: TSCYamlNode): TSCYamlNode;
+    function  CloneNode(ASrc: TYamlNode): TYamlNode;
     procedure EnterDepth;        // 재귀 진입 시 깊이 증가 + 상한 검사
     function  ExtractPrefix(var S: string; out ATag, AAnchor: string): Boolean;
-    procedure MergeMap(ATarget, ASource: TSCYamlNode);
-    procedure PurgeAnchorsInSubtree(ANode: TSCYamlNode);  // 서브트리 free 전 dangling 앵커 제거
-    function  ParseBlock(var AIdx: Integer; AIndent: Integer): TSCYamlNode;
-    function  ParseFlow(const S: string; var APos: Integer): TSCYamlNode;
-    function  ParseFlowMapping(const S: string; var APos: Integer): TSCYamlNode;
-    function  ParseFlowSequence(const S: string; var APos: Integer): TSCYamlNode;
-    function  ParseScalarOrAlias(const S: string): TSCYamlNode;
+    procedure MergeMap(ATarget, ASource: TYamlNode);
+    procedure PurgeAnchorsInSubtree(ANode: TYamlNode);  // 서브트리 free 전 dangling 앵커 제거
+    function  ParseBlock(var AIdx: Integer; AIndent: Integer): TYamlNode;
+    function  ParseFlow(const S: string; var APos: Integer): TYamlNode;
+    function  ParseFlowMapping(const S: string; var APos: Integer): TYamlNode;
+    function  ParseFlowSequence(const S: string; var APos: Integer): TYamlNode;
+    function  ParseScalarOrAlias(const S: string): TYamlNode;
     function  ReadFlowToken(const S: string; var APos: Integer): string;
     procedure SkipFlowSpace(const S: string; var APos: Integer);
     function  TryReadBlockScalar(AIdx: Integer; ABaseIndent: Integer; AHeader: Char; AChomp: Char; out AValue: string; out ANextIdx: Integer): Boolean;
@@ -1252,7 +1252,7 @@ type
     constructor Create(ALines: TStringList; AAnchors: TAnchorMap);
     destructor Destroy; override;
 
-    function ParseDocument: TSCYamlNode;
+    function ParseDocument: TYamlNode;
 
     property Lines: TStringList read FLines;
   end;
@@ -1263,7 +1263,7 @@ begin
 
   FLines := ALines;
   FAnchors := AAnchors;
-  FGarbage := TObjectList<TSCYamlNode>.Create(True);
+  FGarbage := TObjectList<TYamlNode>.Create(True);
 end;
 
 destructor TYamlParser.Destroy;
@@ -1277,11 +1277,11 @@ begin
   Inc(FDepth);
   if FDepth > MAX_YAML_DEPTH then
   begin
-    raise ESCYamlError.Create(SRes(@SYamlNestingDepthExceeded, [MAX_YAML_DEPTH]));
+    raise EYamlError.Create(SRes(@SYamlNestingDepthExceeded, [MAX_YAML_DEPTH]));
   end;
 end;
 
-function TYamlParser.CloneNode(ASrc: TSCYamlNode): TSCYamlNode;
+function TYamlParser.CloneNode(ASrc: TYamlNode): TYamlNode;
 begin
   if ASrc = nil then
     Exit(nil);
@@ -1290,12 +1290,12 @@ begin
   Inc(FNodeCount);
   if FNodeCount > MAX_YAML_NODES then
   begin
-    raise ESCYamlError.Create(SRes(@SYamlNodeBudgetExceeded, [MAX_YAML_NODES]));
+    raise EYamlError.Create(SRes(@SYamlNodeBudgetExceeded, [MAX_YAML_NODES]));
   end;
 
   EnterDepth;
   try
-    Result := TSCYamlNode.Create(ASrc.Kind);
+    Result := TYamlNode.Create(ASrc.Kind);
     Result.FScalar := ASrc.FScalar;
     Result.FScalarStyle := ASrc.FScalarStyle;
     Result.FTag := ASrc.FTag;
@@ -1304,7 +1304,7 @@ begin
     // FAnchor 는 복제 사본에 옮기지 않음(원본 식별자 유지)
     if ASrc.Kind = yknMap then
     begin
-     var LChild: TSCYamlNode;
+     var LChild: TYamlNode;
      for var LKey in ASrc.GetKeys do
       begin
         LChild := ASrc.Map[LKey];
@@ -1323,7 +1323,7 @@ begin
   end;
 end;
 
-procedure TYamlParser.MergeMap(ATarget, ASource: TSCYamlNode);
+procedure TYamlParser.MergeMap(ATarget, ASource: TYamlNode);
 begin
   if (ATarget = nil) or (ASource = nil) or (ATarget.Kind <> yknMap) or (ASource.Kind <> yknMap) then
     Exit;
@@ -1338,12 +1338,12 @@ begin
   end;
 end;
 
-procedure TYamlParser.PurgeAnchorsInSubtree(ANode: TSCYamlNode);
+procedure TYamlParser.PurgeAnchorsInSubtree(ANode: TYamlNode);
 var
-  LSubtree: TDictionary<TSCYamlNode, Boolean>;
+  LSubtree: TDictionary<TYamlNode, Boolean>;
   LDoomedKeys: TList<string>;
 
-  procedure Collect(ACur: TSCYamlNode);
+  procedure Collect(ACur: TYamlNode);
   begin
     if (ACur = nil) or LSubtree.ContainsKey(ACur) then
     begin
@@ -1372,7 +1372,7 @@ begin
     Exit;
   end;
 
-  LSubtree := TDictionary<TSCYamlNode, Boolean>.Create;
+  LSubtree := TDictionary<TYamlNode, Boolean>.Create;
   try
     Collect(ANode);
 
@@ -1460,11 +1460,11 @@ begin
   end;
 end;
 
-function TYamlParser.ParseScalarOrAlias(const S: string): TSCYamlNode;
+function TYamlParser.ParseScalarOrAlias(const S: string): TYamlNode;
 var
   LRaw, LTag, LAnchor, LName, LContent: string;
-  LStyle: TSCYamlScalarStyle;
-  LAliased: TSCYamlNode;
+  LStyle: TYamlScalarStyle;
+  LAliased: TYamlNode;
   LPos: Integer;
 begin
   LRaw := Trim(S);
@@ -1479,7 +1479,7 @@ begin
       Exit;
     end;
     // 미지의 별칭 → 빈 null 로 폴백
-    Result := TSCYamlNode.Create(yknNull);
+    Result := TYamlNode.Create(yknNull);
     Exit;
   end;
 
@@ -1488,7 +1488,7 @@ begin
   // 빈/null
   if IsExplicitNull(LRaw) then
   begin
-    Result := TSCYamlNode.Create(yknNull);
+    Result := TYamlNode.Create(yknNull);
     Result.Tag := LTag;
     Result.Anchor := LAnchor;
     if LAnchor <> '' then
@@ -1525,11 +1525,11 @@ begin
   // 태그 후처리: !!str 강제는 quote 결과를 문자열로 유지(기본 동작과 동일)
   if SameText(LTag, '!!null') then
   begin
-    Result := TSCYamlNode.Create(yknNull);
+    Result := TYamlNode.Create(yknNull);
   end
   else
   begin
-    Result := TSCYamlNode.Create(yknScalar);
+    Result := TYamlNode.Create(yknScalar);
     Result.Scalar := LContent;
     Result.ScalarStyle := LStyle;
   end;
@@ -1616,14 +1616,14 @@ begin
   Result := TrimRight(Copy(S, LStart, APos - LStart));
 end;
 
-function TYamlParser.ParseFlowMapping(const S: string; var APos: Integer): TSCYamlNode;
+function TYamlParser.ParseFlowMapping(const S: string; var APos: Integer): TYamlNode;
 var
   LKey: string;
-  LVal: TSCYamlNode;
+  LVal: TYamlNode;
 begin
   // 깊이 검사를 노드 생성보다 먼저 — 상한 초과 시 이 레벨 노드를 만들지 않는다.
   EnterDepth;
-  Result := TSCYamlNode.Create(yknMap);
+  Result := TYamlNode.Create(yknMap);
   try
     // 파싱 중 예외(하위 깊이초과 등) 시 이 레벨 노드를 해제해 연쇄 누수를 막는다.
     try
@@ -1651,7 +1651,7 @@ begin
         LKey := ReadFlowToken(S, APos);
         // 인용 키 정규화
         var LDummy: string;
-        var LStyle: TSCYamlScalarStyle;
+        var LStyle: TYamlScalarStyle;
         ParseQuotedScalar(LKey, LDummy, LStyle);
         if LStyle <> yssPlain then
           LKey := LDummy;
@@ -1666,7 +1666,7 @@ begin
         end;
 
         if LVal = nil then
-          LVal := TSCYamlNode.Create(yknNull);
+          LVal := TYamlNode.Create(yknNull);
 
         // 중복 키면 SetNode(doOwnsValues)가 기존 값 노드를 free 한다.
         // free 전에 그 노드를 가리키는 앵커를 제거해, 이후 별칭이 freed 노드를 CloneNode 하는 UAF 를 막는다.
@@ -1698,13 +1698,13 @@ begin
   end;
 end;
 
-function TYamlParser.ParseFlowSequence(const S: string; var APos: Integer): TSCYamlNode;
+function TYamlParser.ParseFlowSequence(const S: string; var APos: Integer): TYamlNode;
 var
-  LItem: TSCYamlNode;
+  LItem: TYamlNode;
 begin
   // 깊이 검사를 노드 생성보다 먼저 — 상한 초과 시 이 레벨 노드를 만들지 않는다.
   EnterDepth;
-  Result := TSCYamlNode.Create(yknSeq);
+  Result := TYamlNode.Create(yknSeq);
   try
     // 파싱 중 예외(하위 깊이초과 등) 시 이 레벨 노드를 해제해 연쇄 누수를 막는다.
     try
@@ -1729,7 +1729,7 @@ begin
 
         LItem := ParseFlow(S, APos);
         if LItem = nil then
-          LItem := TSCYamlNode.Create(yknNull);
+          LItem := TYamlNode.Create(yknNull);
 
         Result.AddNode(LItem);
         SkipFlowSpace(S, APos);
@@ -1753,13 +1753,13 @@ begin
   end;
 end;
 
-function TYamlParser.ParseFlow(const S: string; var APos: Integer): TSCYamlNode;
+function TYamlParser.ParseFlow(const S: string; var APos: Integer): TYamlNode;
 var
   LToken: string;
 begin
   SkipFlowSpace(S, APos);
   if APos > Length(S) then
-    Exit(TSCYamlNode.Create(yknNull));
+    Exit(TYamlNode.Create(yknNull));
 
   case S[APos] of
     '{':
@@ -1891,7 +1891,7 @@ begin
   Result := True;
 end;
 
-function TYamlParser.ParseBlock(var AIdx: Integer; AIndent: Integer): TSCYamlNode;
+function TYamlParser.ParseBlock(var AIdx: Integer; AIndent: Integer): TYamlNode;
 var
   LLine: string;
   LStripped: string;
@@ -1919,10 +1919,10 @@ var
     end;
   end;
 
-  function ParseValueAtLine(const ARaw: string; ALineIdx: Integer; ABaseIndent: Integer; out ANext: Integer): TSCYamlNode;
+  function ParseValueAtLine(const ARaw: string; ALineIdx: Integer; ABaseIndent: Integer; out ANext: Integer): TYamlNode;
   var
     LTrim, LTag, LAnchor: string;
-    LChild: TSCYamlNode;
+    LChild: TYamlNode;
     LWhich: Char;
     LChomping: Char;
   begin
@@ -1946,7 +1946,7 @@ var
       // 다음 줄에서 자식 파싱
       LChild := ParseBlock(ANext, ABaseIndent + 1);
       if LChild = nil then
-        LChild := TSCYamlNode.Create(yknNull);
+        LChild := TYamlNode.Create(yknNull);
 
       LChild.Tag := LTag;
       LChild.Anchor := LAnchor;
@@ -1970,7 +1970,7 @@ var
 
       if TryReadBlockScalar(ALineIdx + 1, ABaseIndent, LWhich, LChomping, LBlockVal, ANext) then
       begin
-        Result := TSCYamlNode.Create(yknScalar);
+        Result := TYamlNode.Create(yknScalar);
         Result.Scalar := LBlockVal;
         if LWhich = '|' then
           Result.ScalarStyle := yssLiteral
@@ -2024,7 +2024,7 @@ var
   end;
 
   // 값이 빈 키의 자식 — 더 깊은 줄, 또는 키와 같은 들여쓰기의 블록 목록.
-  function ParseKeyChild(var AFrom: Integer; AKeyIndent: Integer; AChildIndent: Integer): TSCYamlNode;
+  function ParseKeyChild(var AFrom: Integer; AKeyIndent: Integer; AChildIndent: Integer): TYamlNode;
   begin
     if IsCompactSeqAt(AFrom, AKeyIndent) then
     begin
@@ -2037,11 +2037,11 @@ var
 
     if Result = nil then
     begin
-      Result := TSCYamlNode.Create(yknNull);
+      Result := TYamlNode.Create(yknNull);
     end;
   end;
 
-  procedure MaybeApplyMerge(AMap: TSCYamlNode; const AKey: string; AValueNode: TSCYamlNode);
+  procedure MaybeApplyMerge(AMap: TYamlNode; const AKey: string; AValueNode: TYamlNode);
   begin
     if (AKey = '<<') and (AValueNode <> nil) then
     begin
@@ -2069,7 +2069,7 @@ var
   end;
 
   // 키 앞에 모인 주석을 그 값 노드에 단다(출력기가 키 앞에 다시 쓴다).
-  procedure AddPair(AMap: TSCYamlNode; const AKey: string; AChild: TSCYamlNode);
+  procedure AddPair(AMap: TYamlNode; const AKey: string; AChild: TYamlNode);
   begin
     if Assigned(AChild) and (LComment <> '') then
     begin
@@ -2127,9 +2127,9 @@ begin
     if Result = nil then
     begin
       if LIsSeq then
-        Result := TSCYamlNode.Create(yknSeq)
+        Result := TYamlNode.Create(yknSeq)
       else
-        Result := TSCYamlNode.Create(yknMap);
+        Result := TYamlNode.Create(yknMap);
     end;
 
     if LIsSeq and (Result.Kind = yknSeq) then
@@ -2137,12 +2137,12 @@ begin
       // 항목 앞의 주석은 항목의 것 — 항목 맵 안의 키 앞 주석과 섞이지 않게 먼저 떼어 둔다.
       var LItemComment := LComment;
       LComment := '';
-      var LItem: TSCYamlNode;
+      var LItem: TYamlNode;
       if LStripped = '-' then
       begin
         Inc(AIdx);
         LItem := ParseBlock(AIdx, LLineIndent + 2);
-        if LItem = nil then LItem := TSCYamlNode.Create(yknNull);
+        if LItem = nil then LItem := TYamlNode.Create(yknNull);
       end
       else
       begin
@@ -2150,12 +2150,12 @@ begin
         LColon := FindKeyColon(LRest);
         if LColon > 0 then
         begin
-          LItem := TSCYamlNode.Create(yknMap);
+          LItem := TYamlNode.Create(yknMap);
           LKey := Trim(Copy(LRest, 1, LColon - 1));
           { 주의: 시퀀스 항목의 맵 키도 따옴표를 벗긴다 — 쓰는 쪽(KeyText)은 똑같이 따옴표를 붙이는데 여기서만 안
             벗기면 「- "a: b": x」 가 키 "a: b"(따옴표째)로 돌아왔다. }
           var LSeqKey: string;
-          var LSeqStyle: TSCYamlScalarStyle;
+          var LSeqStyle: TYamlScalarStyle;
           ParseQuotedScalar(LKey, LSeqKey, LSeqStyle);
           if LSeqStyle <> yssPlain then
             LKey := LSeqKey;
@@ -2214,7 +2214,7 @@ begin
             LKey := Trim(Copy(LS, 1, LColon - 1));
             // 이어지는 키도 같다(위 주의 참조).
             var LNextKey: string;
-            var LNextStyle: TSCYamlScalarStyle;
+            var LNextStyle: TYamlScalarStyle;
             ParseQuotedScalar(LKey, LNextKey, LNextStyle);
             if LNextStyle <> yssPlain then
               LKey := LNextKey;
@@ -2263,7 +2263,7 @@ begin
       LKey := Trim(Copy(LStripped, 1, LColon - 1));
       // 키 인용 정규화
       var LK2: string;
-      var LStyle: TSCYamlScalarStyle;
+      var LStyle: TYamlScalarStyle;
       ParseQuotedScalar(LKey, LK2, LStyle);
       if LStyle <> yssPlain then
         LKey := LK2;
@@ -2294,7 +2294,7 @@ begin
   end;
 end;
 
-function TYamlParser.ParseDocument: TSCYamlNode;
+function TYamlParser.ParseDocument: TYamlNode;
 var
   I: Integer;
 begin
@@ -2338,7 +2338,7 @@ begin
   // 머리 주석은 첫 키(또는 첫 항목) 앞에 붙인다 — 그 자리에 다시 써진다.
   if (LHead <> '') and Assigned(Result) then
   begin
-    var LFirst: TSCYamlNode := nil;
+    var LFirst: TYamlNode := nil;
 
     if (Result.Kind = yknMap) and (Length(Result.Keys) > 0) then
     begin
@@ -2364,29 +2364,29 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCYamlDoc'}
+{$REGION 'TYamlDoc'}
 
-constructor TSCYamlDoc.Create;
+constructor TYamlDoc.Create;
 begin
   inherited;
 
-  FRoot := TSCYamlNode.Create(yknMap);
+  FRoot := TYamlNode.Create(yknMap);
 end;
 
-destructor TSCYamlDoc.Destroy;
+destructor TYamlDoc.Destroy;
 begin
   FRoot.Free;
 
   inherited;
 end;
 
-procedure TSCYamlDoc.Clear;
+procedure TYamlDoc.Clear;
 begin
   FRoot.Free;
-  FRoot := TSCYamlNode.Create(yknMap);
+  FRoot := TYamlNode.Create(yknMap);
 end;
 
-procedure TSCYamlDoc.LoadFromFile(const AFileName: string);
+procedure TYamlDoc.LoadFromFile(const AFileName: string);
 begin
   if not TFile.Exists(AFileName) then
   begin
@@ -2397,7 +2397,7 @@ begin
   LoadFromString(TFile.ReadAllText(AFileName, TEncoding.UTF8));
 end;
 
-procedure TSCYamlDoc.LoadFromString(const AContent: string);
+procedure TYamlDoc.LoadFromString(const AContent: string);
 begin
   Clear;
 
@@ -2411,7 +2411,7 @@ begin
       var LNew := LParser.ParseDocument;
       if LNew = nil then
       begin
-        LNew := TSCYamlNode.Create(yknMap);
+        LNew := TYamlNode.Create(yknMap);
       end;
       FRoot.Free;
       FRoot := LNew;
@@ -2424,14 +2424,14 @@ begin
   end;
 end;
 
-class function TSCYamlDoc.LoadAllDocuments(const AContent: string): TArray<TSCYamlNode>;
+class function TYamlDoc.LoadAllDocuments(const AContent: string): TArray<TYamlNode>;
 var
   LRaw, LBlock: TStringList;
   LAnchors: TAnchorMap;
   LParser: TYamlParser;
-  LNodes: TList<TSCYamlNode>;
+  LNodes: TList<TYamlNode>;
   LLine: string;
-  LNode: TSCYamlNode;
+  LNode: TYamlNode;
 
   procedure FlushBlock;
   begin
@@ -2452,7 +2452,7 @@ var
   end;
 
 begin
-  LNodes := TList<TSCYamlNode>.Create;
+  LNodes := TList<TYamlNode>.Create;
   LRaw := TStringList.Create;
   LBlock := TStringList.Create;
   LAnchors := TAnchorMap.Create;
@@ -2492,7 +2492,7 @@ begin
   end;
 end;
 
-procedure TSCYamlDoc.SaveToFile(const AFileName: string);
+procedure TYamlDoc.SaveToFile(const AFileName: string);
 begin
   // 주의: ExtractFilePath 는 '/' 를 구분자로 보지 않아 '' 를 주고, ForceDirectories('') 는 EInOutError 다.
   var LDir := TPath.GetDirectoryName(AFileName.Replace('/', PathDelim));
@@ -2505,7 +2505,7 @@ begin
   TFile.WriteAllText(AFileName, ToString, TEncoding.UTF8);
 end;
 
-procedure TSCYamlDoc.Emit(AOut: TStringBuilder; ANode: TSCYamlNode;
+procedure TYamlDoc.Emit(AOut: TStringBuilder; ANode: TYamlNode;
   AIndent: Integer);
 begin
   if ANode = nil then
@@ -2522,7 +2522,7 @@ begin
         for var I := 0 to ANode.FMapKeys.Count - 1 do
         begin
           var LKey := ANode.FMapKeys[I];
-          var LChild: TSCYamlNode;
+          var LChild: TYamlNode;
           if not ANode.FMap.TryGetValue(LKey, LChild) then
             Continue;
 
@@ -2577,7 +2577,7 @@ begin
   end;
 end;
 
-procedure TSCYamlDoc.EmitComment(AOut: TStringBuilder; const APad, AComment: string);
+procedure TYamlDoc.EmitComment(AOut: TStringBuilder; const APad, AComment: string);
 begin
   if AComment = '' then
   begin
@@ -2597,7 +2597,7 @@ begin
   end;
 end;
 
-procedure TSCYamlDoc.EmitPair(AOut: TStringBuilder; const APrefix, AKey: string; AChild: TSCYamlNode;
+procedure TYamlDoc.EmitPair(AOut: TStringBuilder; const APrefix, AKey: string; AChild: TYamlNode;
   AChildIndent: Integer);
 begin
   // 「- 」 접두면 주석은 키 열에 맞춘다 — 주석의 들여쓰기는 YAML 에서 뜻이 없다.
@@ -2630,7 +2630,7 @@ begin
   end;
 end;
 
-function TSCYamlDoc.ToString: string;
+function TYamlDoc.ToString: string;
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -2643,9 +2643,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCYaml — 2-level INI facade'}
+{$REGION 'TYaml — 2-level INI facade'}
 
-constructor TSCYaml.Create;
+constructor TYaml.Create;
 begin
   inherited;
 
@@ -2655,7 +2655,7 @@ begin
   FSections.Duplicates := dupIgnore;
 end;
 
-destructor TSCYaml.Destroy;
+destructor TYaml.Destroy;
 begin
   FSections.Free;
   FComments.Free;
@@ -2664,26 +2664,26 @@ begin
   inherited;
 end;
 
-procedure TSCYaml.Clear;
+procedure TYaml.Clear;
 begin
   FData.Clear;
   FComments.Clear;
   FSections.Clear;
 end;
 
-function TSCYaml.DataCount: Integer;
+function TYaml.DataCount: Integer;
 begin
   Result := FData.Count;
 end;
 
-function TSCYaml.Delete(const ASection, AKey: string): Boolean;
+function TYaml.Delete(const ASection, AKey: string): Boolean;
 begin
   Result := FData.ContainsKey(ASection + '.' + AKey);
   if Result then
     FData.Remove(ASection + '.' + AKey);
 end;
 
-procedure TSCYaml.DoLoadFromFile(const AFileName: string; AClear: Boolean);
+procedure TYaml.DoLoadFromFile(const AFileName: string; AClear: Boolean);
 begin
   if AClear then
     Clear;
@@ -2757,9 +2757,9 @@ begin
   end;
 end;
 
-function TSCYaml.GetBool(const ASection, AKey: string; ADefault: Boolean): Boolean;
+function TYaml.GetBool(const ASection, AKey: string; ADefault: Boolean): Boolean;
 begin
-  { 주의: TSCYamlNode.GetBool 과 같은 규칙으로 읽는다 — 'true' 만 참으로 보면, 설정 창(SCSettingsForm)이
+  { 주의: TYamlNode.GetBool 과 같은 규칙으로 읽는다 — 'true' 만 참으로 보면, 설정 창(SCSettingsForm)이
     '1'/'0' 으로 저장한 스위치가 다시 읽을 때 전부 「꺼짐」이 된다. 모르는 값은 기본값으로 둔다. }
   var LVal: string;
   if not FData.TryGetValue(ASection + '.' + AKey, LVal) then
@@ -2783,7 +2783,7 @@ begin
   end;
 end;
 
-function TSCYaml.GetFloat(const ASection, AKey: string; ADefault: Double): Double;
+function TYaml.GetFloat(const ASection, AKey: string; ADefault: Double): Double;
 begin
   var LVal: string;
   if FData.TryGetValue(ASection + '.' + AKey, LVal) then
@@ -2797,7 +2797,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCYaml.GetInt(const ASection, AKey: string; ADefault: Integer): Integer;
+function TYaml.GetInt(const ASection, AKey: string; ADefault: Integer): Integer;
 begin
   var LVal: string;
   if FData.TryGetValue(ASection + '.' + AKey, LVal) then
@@ -2812,7 +2812,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCYaml.GetKeys(const ASection: string): TArray<string>;
+function TYaml.GetKeys(const ASection: string): TArray<string>;
 begin
   var LList := TStringList.Create;
   try
@@ -2830,40 +2830,40 @@ begin
   end;
 end;
 
-function TSCYaml.GetSection(AIndex: Integer): string;
+function TYaml.GetSection(AIndex: Integer): string;
 begin
   Result := FSections[AIndex];
 end;
 
-function TSCYaml.GetSections: TArray<string>;
+function TYaml.GetSections: TArray<string>;
 begin
   SetLength(Result, FSections.Count);
   for var I := 0 to FSections.Count - 1 do
     Result[I] := FSections[I];
 end;
 
-function TSCYaml.GetStr(const ASection, AKey: string; const ADefault: string): string;
+function TYaml.GetStr(const ASection, AKey: string; const ADefault: string): string;
 begin
   if not FData.TryGetValue(ASection + '.' + AKey, Result) then
     Result := ADefault;
 end;
 
-function TSCYaml.Has(const ASection, AKey: string): Boolean;
+function TYaml.Has(const ASection, AKey: string): Boolean;
 begin
   Result := FData.ContainsKey(ASection + '.' + AKey);
 end;
 
-procedure TSCYaml.LoadFromFile(const AFileName: string);
+procedure TYaml.LoadFromFile(const AFileName: string);
 begin
   DoLoadFromFile(AFileName, True);
 end;
 
-procedure TSCYaml.MergeFromFile(const AFileName: string);
+procedure TYaml.MergeFromFile(const AFileName: string);
 begin
   DoLoadFromFile(AFileName, False);
 end;
 
-procedure TSCYaml.SaveToFile(const AFileName: string);
+procedure TYaml.SaveToFile(const AFileName: string);
 begin
   var LDir := ExtractFilePath(AFileName);
   if (LDir <> '') and not TDirectory.Exists(LDir) then
@@ -2915,12 +2915,12 @@ begin
   end;
 end;
 
-function TSCYaml.SectionCount: Integer;
+function TYaml.SectionCount: Integer;
 begin
   Result := FSections.Count;
 end;
 
-procedure TSCYaml.SetBool(const ASection, AKey: string; AValue: Boolean);
+procedure TYaml.SetBool(const ASection, AKey: string; AValue: Boolean);
 begin
   if AValue then
     SetStr(ASection, AKey, 'true')
@@ -2928,24 +2928,24 @@ begin
     SetStr(ASection, AKey, 'false');
 end;
 
-procedure TSCYaml.SetFloat(const ASection, AKey: string; AValue: Double);
+procedure TYaml.SetFloat(const ASection, AKey: string; AValue: Double);
 begin
   var LFS := TFormatSettings.Create;
   LFS.DecimalSeparator := '.';
   SetStr(ASection, AKey, FloatToStr(AValue, LFS));
 end;
 
-procedure TSCYaml.SetInt(const ASection, AKey: string; AValue: Integer);
+procedure TYaml.SetInt(const ASection, AKey: string; AValue: Integer);
 begin
   SetStr(ASection, AKey, IntToStr(AValue));
 end;
 
-procedure TSCYaml.SetSectionComment(const ASection, AComment: string);
+procedure TYaml.SetSectionComment(const ASection, AComment: string);
 begin
   FComments.AddOrSetValue(ASection, AComment);
 end;
 
-procedure TSCYaml.SetStr(const ASection, AKey, AValue: string);
+procedure TYaml.SetStr(const ASection, AKey, AValue: string);
 begin
   if FSections.IndexOf(ASection) < 0 then
     FSections.Add(ASection);

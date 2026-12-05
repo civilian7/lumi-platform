@@ -1,6 +1,6 @@
-program PilotDemo4;
+﻿program PilotDemo4;
 
-{ Port pilot P4: the IDE's editor. A TSCCodeEditor fills a VCL-shaped form
+{ Port pilot P4: the IDE's editor. A TCodeEditor fills a VCL-shaped form
   with Object Pascal source and its syntax highlighting (the language file
   from Highlighters\ beside the program), takes typed characters at the caret
   and undoes them.
@@ -34,7 +34,7 @@ const
 type
   TPilot = class(TForm)
   public
-    Editor: TSCCodeEditor;
+    Editor: TCodeEditor;
     procedure Build;
   end;
 
@@ -43,7 +43,7 @@ begin
   Caption := 'SC port pilot 4';
   SetBounds(100, 100, 640, 400);
 
-  Editor := TSCCodeEditor.Create(Self);
+  Editor := TCodeEditor.Create(Self);
   Editor.Parent := Self;
   Editor.Align := alClient;
   Editor.SetLanguage('Object Pascal');

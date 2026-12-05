@@ -47,10 +47,10 @@ resourcestring
 
 type
   /// <summary>공휴일 조회에서 범위를 벗어난 경우 발생합니다.</summary>
-  ESCHolidayError = class(Exception);
+  EHolidayError = class(Exception);
 
   /// <summary>공휴일의 종류.</summary>
-  TSCHolidayKind = (
+  THolidayKind = (
     /// <summary>양력 고정일(새해첫날·삼일절 등).</summary>
     hkFixed,
     /// <summary>음력 기준일(설날·추석·부처님오신날).</summary>
@@ -60,10 +60,10 @@ type
   );
 
   /// <summary>공휴일 하루.</summary>
-  TSCHoliday = record
+  THoliday = record
     Date: TDate;
     Name: string;
-    Kind: TSCHolidayKind;
+    Kind: THolidayKind;
 
     /// <summary>이 날이 대체공휴일이면 그 원인이 된 공휴일의 이름.</summary>
     SubstituteFor: string;
@@ -72,7 +72,7 @@ type
   /// <summary>
   ///   대한민국 공휴일 계산.
   /// </summary>
-  TSCKoreanHolidays = class
+  TKoreanHolidays = class
   strict private
     class function LunarRow(AYear: Integer; AIndex: Integer): TDate; static;
   public
@@ -89,8 +89,8 @@ type
     /// <param name="AUseSubstitute">
     ///   대체공휴일을 포함할지 여부(기본 True). 끄면 법정 공휴일만 돌려줍니다.
     /// </param>
-    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
-    class function ForYear(AYear: Integer; AUseSubstitute: Boolean = True): TArray<TSCHoliday>; static;
+    /// <exception cref="EHolidayError">표 범위를 벗어난 경우</exception>
+    class function ForYear(AYear: Integer; AUseSubstitute: Boolean = True): TArray<THoliday>; static;
 
     /// <summary>
     ///   그 날짜가 공휴일인지 확인합니다.
@@ -108,14 +108,14 @@ type
     /// <param name="AFromYear">시작 연도.</param>
     /// <param name="AToYear">끝 연도.</param>
     /// <param name="AUseSubstitute">대체공휴일 포함 여부.</param>
-    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
+    /// <exception cref="EHolidayError">표 범위를 벗어난 경우</exception>
     class procedure FillStrings(ATarget: TStrings; AFromYear, AToYear: Integer;
       AUseSubstitute: Boolean = True); static;
 
     /// <summary>
     ///   연도 구간의 공휴일을 JSON 문서로 돌려줍니다.
     /// </summary>
-    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
+    /// <exception cref="EHolidayError">표 범위를 벗어난 경우</exception>
     class function ToJson(AFromYear, AToYear: Integer;
       AUseSubstitute: Boolean = True): string; static;
   end;
@@ -222,7 +222,7 @@ procedure CheckYear(AYear: Integer);
 begin
   if (AYear < HOLIDAY_MIN_YEAR) or (AYear > HOLIDAY_MAX_YEAR) then
   begin
-    raise ESCHolidayError.Create(SRes(@SHolidayYearOutOfRange,
+    raise EHolidayError.Create(SRes(@SHolidayYearOutOfRange,
       [AYear, HOLIDAY_MIN_YEAR, HOLIDAY_MAX_YEAR]));
   end;
 end;
@@ -270,19 +270,19 @@ begin
   end;
 end;
 
-{$REGION 'TSCKoreanHolidays'}
+{$REGION 'TKoreanHolidays'}
 
-class function TSCKoreanHolidays.MinYear: Integer;
+class function TKoreanHolidays.MinYear: Integer;
 begin
   Result := HOLIDAY_MIN_YEAR;
 end;
 
-class function TSCKoreanHolidays.MaxYear: Integer;
+class function TKoreanHolidays.MaxYear: Integer;
 begin
   Result := HOLIDAY_MAX_YEAR;
 end;
 
-class function TSCKoreanHolidays.LunarRow(AYear, AIndex: Integer): TDate;
+class function TKoreanHolidays.LunarRow(AYear, AIndex: Integer): TDate;
 begin
   CheckYear(AYear);
 
@@ -290,15 +290,15 @@ begin
   Result := EncodeDate(AYear, LMMDD div 100, LMMDD mod 100);
 end;
 
-class function TSCKoreanHolidays.ForYear(AYear: Integer; AUseSubstitute: Boolean): TArray<TSCHoliday>;
+class function TKoreanHolidays.ForYear(AYear: Integer; AUseSubstitute: Boolean): TArray<THoliday>;
 var
-  LList: TList<TSCHoliday>;
+  LList: TList<THoliday>;
   LTaken: TDictionary<Integer, string>;
 
-  procedure AddDay(ADate: TDate; const AName: string; AKind: TSCHolidayKind;
+  procedure AddDay(ADate: TDate; const AName: string; AKind: THolidayKind;
     const ASubstituteFor: string = '');
   begin
-    var LItem := Default(TSCHoliday);
+    var LItem := Default(THoliday);
     LItem.Date := ADate;
     LItem.Name := AName;
     LItem.Kind := AKind;
@@ -311,7 +311,7 @@ var
 begin
   CheckYear(AYear);
 
-  LList := TList<TSCHoliday>.Create;
+  LList := TList<THoliday>.Create;
   LTaken := TDictionary<Integer, string>.Create;
   try
     { 1) 양력 고정 공휴일 }
@@ -353,8 +353,8 @@ begin
     if AUseSubstitute then
     begin
       { 날짜순으로 훑어야 앞선 대체공휴일이 뒤 계산에 반영된다. }
-      LList.Sort(TComparer<TSCHoliday>.Construct(
-        function(const A, B: TSCHoliday): Integer
+      LList.Sort(TComparer<THoliday>.Construct(
+        function(const A, B: THoliday): Integer
         begin
           Result := CompareDate(A.Date, B.Date);
         end));
@@ -432,8 +432,8 @@ begin
       end;
     end;
 
-    LList.Sort(TComparer<TSCHoliday>.Construct(
-      function(const A, B: TSCHoliday): Integer
+    LList.Sort(TComparer<THoliday>.Construct(
+      function(const A, B: THoliday): Integer
       begin
         Result := CompareDate(A.Date, B.Date);
       end));
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-class function TSCKoreanHolidays.IsHoliday(ADate: TDate; out AName: string;
+class function TKoreanHolidays.IsHoliday(ADate: TDate; out AName: string;
   AUseSubstitute: Boolean): Boolean;
 begin
   AName := '';
@@ -478,7 +478,7 @@ begin
   Result := False;
 end;
 
-class procedure TSCKoreanHolidays.FillStrings(ATarget: TStrings;
+class procedure TKoreanHolidays.FillStrings(ATarget: TStrings;
   AFromYear, AToYear: Integer; AUseSubstitute: Boolean);
 begin
   CheckYear(AFromYear);
@@ -508,10 +508,10 @@ begin
   end;
 end;
 
-class function TSCKoreanHolidays.ToJson(AFromYear, AToYear: Integer;
+class function TKoreanHolidays.ToJson(AFromYear, AToYear: Integer;
   AUseSubstitute: Boolean): string;
 const
-  KIND_NAMES: array[TSCHolidayKind] of string = ('fixed', 'lunar', 'substitute');
+  KIND_NAMES: array[THolidayKind] of string = ('fixed', 'lunar', 'substitute');
 begin
   CheckYear(AFromYear);
   CheckYear(AToYear);

@@ -59,7 +59,7 @@ type
   ///   문서 전체가 아니라 <b>한 줄~몇 줄짜리 조각</b>(굵게·색·링크 정도)을 대상으로 한다.
   ///   스크롤·선택이 필요한 본문은 <c>TSCHtmlDocumentViewer</c> 를 직접 쓴다.
   /// </remarks>
-  ISCRichTextRenderer = interface
+  IRichTextRenderer = interface
     ['{2C7F1A64-8E3D-4B90-9F51-6A0D7C3E1B22}']
     /// <summary>주어진 폭 안에서 조각이 실제로 차지할 크기를 잰다.</summary>
     /// <param name="AD2D">측정에 쓸 캔버스.</param>
@@ -115,7 +115,7 @@ function SCRichTextSize(const AHtml: string; AMaxWidth: Integer;
 ///   여기에 등록된 것이 있으면 <see cref="SCRichTextRenderer"/> 가 그것을 돌려준다.
 /// </remarks>
 /// <param name="ARenderer">구현체. nil 을 넘기면 등록을 해제합니다.</param>
-procedure SCRegisterRichTextRenderer(const ARenderer: ISCRichTextRenderer);
+procedure SCRegisterRichTextRenderer(const ARenderer: IRichTextRenderer);
 
 /// <summary>
 ///   <b>기본</b> 렌더러를 등록합니다. 이 유닛이 자기 초기화에서 경량 span 엔진을 넣습니다.
@@ -125,7 +125,7 @@ procedure SCRegisterRichTextRenderer(const ARenderer: ISCRichTextRenderer);
 ///   가진 쪽이 갈아 끼우고 싶을 때를 위해 열어 둔다.
 /// </remarks>
 /// <param name="ARenderer">구현체. nil 을 넘기면 기본 자리를 비웁니다.</param>
-procedure SCRegisterDefaultRichTextRenderer(const ARenderer: ISCRichTextRenderer);
+procedure SCRegisterDefaultRichTextRenderer(const ARenderer: IRichTextRenderer);
 
 /// <summary>
 ///   쓸 렌더러. 엔진이 등록돼 있으면 그것, 아니면 <b>내장 경량 span 엔진</b>입니다.
@@ -137,7 +137,7 @@ procedure SCRegisterDefaultRichTextRenderer(const ARenderer: ISCRichTextRenderer
 ///   경우가 이론상 남아 있다.</para>
 /// </remarks>
 /// <returns>렌더러. 기본 구현까지 없으면 nil.</returns>
-function SCRichTextRenderer: ISCRichTextRenderer;
+function SCRichTextRenderer: IRichTextRenderer;
 
 /// <summary>
 ///   문자열에 HTML 태그로 보이는 것이 있는지 대략 판단합니다.
@@ -169,7 +169,7 @@ type
   ///   계약 안에 두면 <b>계약을 쓰는 것 자체가</b> 기본 구현을 끌고 온다.
   ///   <para>주의: 엔진(<c>FBHtml</c>)이 있으면 그쪽이 이긴다 — 이것은 <b>바닥</b>이다.</para>
   /// </remarks>
-  TSpanRichTextRenderer = class(TInterfacedObject, ISCRichTextRenderer)
+  TSpanRichTextRenderer = class(TInterfacedObject, IRichTextRenderer)
   private
     { (기본색, HTML) → 파싱된 span. 주의: 라벨·목록 설명은 같은 글을 그릴 때마다 다시 파싱했다 —
       글은 거의 바뀌지 않으므로 파싱 결과를 붙잡아 둔다. span 배열은 WrapSpans·DrawSpans 가
@@ -186,8 +186,8 @@ type
   end;
 
 var
-  GRichText: ISCRichTextRenderer = nil;
-  GDefaultRichText: ISCRichTextRenderer = nil;
+  GRichText: IRichTextRenderer = nil;
+  GDefaultRichText: IRichTextRenderer = nil;
 
 {$REGION 'TSpanRichTextRenderer'}
 
@@ -320,17 +320,17 @@ begin
   end;
 end;
 
-procedure SCRegisterRichTextRenderer(const ARenderer: ISCRichTextRenderer);
+procedure SCRegisterRichTextRenderer(const ARenderer: IRichTextRenderer);
 begin
   GRichText := ARenderer;
 end;
 
-procedure SCRegisterDefaultRichTextRenderer(const ARenderer: ISCRichTextRenderer);
+procedure SCRegisterDefaultRichTextRenderer(const ARenderer: IRichTextRenderer);
 begin
   GDefaultRichText := ARenderer;
 end;
 
-function SCRichTextRenderer: ISCRichTextRenderer;
+function SCRichTextRenderer: IRichTextRenderer;
 begin
   { 주의: 초기화 순서를 믿지 않는다 — 자리가 둘이라 누가 먼저 등록하든 결과가 같다.
     한 자리에 둘이 등록하는 방식이면 링크 순서가 승자를 바꿔, 앱에 따라 다르게 그려진다. }

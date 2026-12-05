@@ -1,0 +1,148 @@
+r"""The one table of the UI unification (docs\design\vcl-unification.md): every unit of source\ui, source\vclcompat
+and source\sc -> the unit it becomes. Several units into one name = merged into that unit.
+
+Rules (2026-12-05, the user's decisions):
+- what shows (controls, forms, graphics) is Vcl.*: a control Delphi has goes into Delphi's unit (Vcl.StdCtrls,
+  Vcl.ExtCtrls, Vcl.ComCtrls ...); one Delphi does not have gets a unit of its own, SC dropped (SCKanban ->
+  Vcl.Kanban);
+- what does not show takes the namespace of its use: System.* (core), Net.* (net), Data.* (export, excel),
+  System.Script.* (QuickJS) ...;
+- no SC prefix on units or types (TSCForm -> TForm: same names in a hierarchy are merged into one class).
+
+    python -I tools\vclport\plan.py            print the plan: target <- sources, and the checks
+"""
+import re, sys
+from collections import defaultdict
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[2] / 'source'
+
+# Delphi's units (and a few of the platform's own groups): the units merged into each
+GROUPS = {
+    'Vcl.Controls': ['UI.Controls', 'SCPlatformControls', 'SCBase', 'SCUITypes', 'SCEvents', 'SCInputStyle',
+                     'SCClickEffect', 'SCIme', 'SCHintWindow', 'SCBlink', 'SCProperty'],
+    'Vcl.Forms': ['UI.Forms', 'SCPlatformForms', 'SCForm', 'SCFrame', 'SCMainForm', 'SCFormContainer',
+                  'SCScrollBox', 'SCDataModule', 'SCCaptionButton'],
+    'Vcl.Graphics': ['Vcl.Graphics', 'UI.Graphics', 'SCCanvas', 'SCColor', 'SCGlyphs'],
+    'Vcl.Direct2D': ['SCDirect2D', 'SCD2DBitmap', 'SCD2DHwnd', 'SCD2DMissing'],
+    'Vcl.StdCtrls': ['SCPlatformStdCtrls', 'SCLabels', 'SCButtons', 'SCButtonTypes', 'SCButtonRender', 'SCEdit',
+                     'SCEditMenu', 'SCEditTarget', 'SCMemo', 'SCCheckControls', 'SCComboBox', 'SCListBox',
+                     'SCRangeControls', 'SCScrollBarRenderer'],
+    'Vcl.ExtCtrls': ['UI.StdCtrls', 'UI.ExtCtrls', 'SCPlatformExtCtrls', 'SCPanel', 'SCBevel', 'SCShape',
+                     'SCPaintBox', 'SCImageBox', 'SCSplitter', 'SCRadioGroup', 'SCFlowPanel', 'SCGridPanel',
+                     'SCTrayIcon', 'SCColorButton', 'SCLine'],
+    'Vcl.ComCtrls': ['SCPageControl', 'SCTabControl', 'SCTabStyleRenderer', 'SCTabDocument', 'SCTreeView',
+                     'SCListView', 'SCStatusBar', 'SCDateTimePicker', 'SCMonthCalendar', 'SCCalendarOptions',
+                     'SCUpDown', 'SCAnimate', 'SCRichText'],
+    'Vcl.Menus': ['Vcl.Menus', 'SCBar', 'SCBarBase', 'SCBar.Popup', 'SCBar.Floating', 'SCBarContainer',
+                  'SCBarCustomize'],
+    'Vcl.Dialogs': ['Vcl.Dialogs', 'UI.Dialogs', 'SCDialogs', 'SCMessageDialog', 'SCTaskDialog', 'SCInputBox',
+                    'SCInputDialog', 'SCColorDialog', 'SCFontDialog', 'SCPrintDialog', 'SCPrinterSetupDialog',
+                    'SCDialogService', 'SCSelectDirectory'],
+    'Vcl.Mask': ['SCMaskEdit', 'SCRegexMask'],
+    'Vcl.Samples.Spin': ['SCSpinEdit'],
+    'Vcl.ButtonGroup': ['SCButtonGroup'],
+    'Vcl.Grids': ['UI.Grids', 'SCGrid', 'SCGridSelection', 'SCGridUndo', 'SCGridStyleRules', 'SCGroupTitleRenderer'],
+    'Vcl.ValEdit': ['SCValueListEditor'],
+    'Vcl.DBCtrls': ['Vcl.DBCtrls', 'SCDbCtrls', 'SCDbExtraCtrls', 'SCDbMoreCtrls', 'SCDbValueCtrls', 'SCDbListCtrls',
+                    'SCDbLookupCombo', 'SCDbNavigator', 'SCDbFieldControls', 'SCDbFieldLink', 'SCDbMapping',
+                    'SCDbMarkdownEditor', 'SCDbBoardCtrls'],
+    'Vcl.DBGrids': ['SCDbGrid', 'SCDbBandGrid', 'SCDbVerticalGrid', 'SCDbTreeList'],
+    'Vcl.ActnList': ['Vcl.ActnList', 'SCActionList', 'SCItemAction', 'SCActionTargets'],
+    'Vcl.StdActns': ['SCActions', 'SCStdCommands'],
+    'Vcl.ImgList': ['Vcl.ImgList', 'SCImageList'],
+    'Vcl.Clipbrd': ['Vcl.Clipbrd', 'UI.Clipboard'],
+    'Vcl.Printers': ['Vcl.Printers', 'SCPrint', 'SCPrintD2D'],
+    'Vcl.Shell.ShellCtrls': ['Vcl.Shell.ShellCtrls', 'SCShellCore', 'SCShellTreeView', 'SCShellListView',
+                             'SCShellTreeComboBox'],
+    'Vcl.Styles': ['UI.Styles', 'SCStyle', 'SCStyleDefaults'],
+    'Vcl.Themes': ['SCPlatformTheme', 'SCTheme'],
+    'Vcl.WinXCtrls': ['SCSwitch', 'SCSearchBox', 'SCSpinner'],
+    'Vcl.Tabs': ['SCTabSet'],
+    'Vcl.Touch.Keyboard': ['SCVirtualKeyboard'],
+    'Vcl.Edge': ['SCWebView'],
+    'Vcl.TitleBarCtrls': ['SCCaptionBar'],
+    'Vcl.ToolWin': ['Vcl.ToolWin'],
+    'Vcl.AppEvnts': ['Vcl.AppEvnts'],
+    'Vcl.Svg': ['SCSvg', 'SCSvgBuilder', 'SCSvgCanvas', 'SCSvgGraphic'],
+    # the platform's own (UI.* without a Delphi counterpart)
+    'Vcl.Automation': ['UI.Automation', 'SCUIAProvider', 'SCUIAutomation'],
+    'Vcl.Commands': ['UI.Commands', 'SCCommand', 'SCCommandList'],
+    'Vcl.Designer': ['UI.Designer'],
+    'Vcl.FormFile': ['UI.FormFile'],
+    'Vcl.Settings': ['UI.Settings', 'SCSettingsModel'],
+    'Vcl.Rtti': ['UI.Rtti'],
+    'Vcl.Events': ['UI.Events'],
+    'Vcl.Jobs': ['UI.Jobs'],
+    'Vcl.Timers': ['UI.Timers'],
+    'Vcl.CommandLine': ['UI.CommandLine'],
+    'Vcl.CommandServer': ['UI.CommandServer'],
+    'Vcl.IdeServices': ['UI.IdeServices'],
+    'Vcl.IdeServices.Api': ['UI.IdeServices.Api'],
+    'Vcl.Lang': ['SCLang'],
+}
+
+# folders whose units do not show: their namespace
+NON_VISUAL = {'core': 'System', 'net': 'Net', 'export': 'Data.Export', 'excel': 'Data.Excel', 'script': 'System.Script',
+              'holiday': 'System', 'graphics': 'Vcl'}
+# names the rule would give that the RTL already has (or that read better otherwise)
+RENAMES = {
+    'SCIOUtils': 'System.IOUtilsExt', 'SCHash': 'System.HashExt', 'SCRegEx': 'System.RegExExt',
+    'SCSyncObjs': 'System.SyncObjsExt', 'SCThreadPool': 'System.ThreadPoolExt', 'SCDateUtils': 'System.DateUtilsExt',
+    'SCRegistry': 'System.Win.RegistryExt', 'SCStrings': 'System.StringsExt', 'SCCommandLine': 'System.CommandLine',
+    'SCDictionary': 'System.DictionaryExt', 'SCQuickJS.API': 'System.Script.QuickJS.Api',
+    'SCInspector.Attributes': 'System.Inspector.Attributes', 'SCPixelBuffer': 'Vcl.PixelBuffer',
+    'SCAnimEngine': 'Vcl.AnimEngine', 'SCAnimTypes': 'Vcl.AnimTypes',
+}
+
+
+def all_units():
+    units = {}
+    for folder in ['ui', 'vclcompat', 'sc']:
+        for p in (SOURCE / folder).rglob('*.pas'):
+            units[p.stem] = p
+    return units
+
+
+def target_of(name, path):
+    for target, members in GROUPS.items():
+        if name in members:
+            return target
+    if name in RENAMES:
+        return RENAMES[name]
+    rel = path.relative_to(SOURCE).parts
+    if name == 'Lumi':
+        return 'Lumi'
+    if name.startswith('TextEditor'):
+        return 'Vcl.' + name
+    stem = name[2:] if name.startswith('SC') else name
+    stem = re.sub(r'^ResStrings\.', 'Consts.', stem)
+    if rel[0] == 'sc' and rel[1] in NON_VISUAL:
+        return NON_VISUAL[rel[1]] + '.' + stem
+    if rel[0] == 'ui':
+        return 'Vcl.' + name[3:]
+    return 'Vcl.' + stem
+
+
+def plan():
+    units = all_units()
+    result = defaultdict(list)
+    for name, path in sorted(units.items()):
+        result[target_of(name, path)].append(name)
+    return units, result
+
+
+if __name__ == '__main__':
+    units, result = plan()
+    missing = sorted(m for ms in GROUPS.values() for m in ms if m not in units)
+    print('units', len(units), '-> targets', len(result), '; merged groups', sum(1 for v in result.values() if len(v) > 1))
+    if missing:
+        print('NOT FOUND:', ' '.join(missing))
+    # a target that is already a unit elsewhere (RTL, net, design ...)
+    others = {p.stem.lower() for top in ['rtl', 'net', 'design', 'data', 'idectrls', 'insight', 'ide', 'testing', 'ToolsAPI']
+              for p in (SOURCE / top).rglob('*.pas')}
+    clash = sorted(t for t in result if t.lower() in others)
+    print('clash with other units:', ' '.join(clash) or '-')
+    for t, ms in sorted(result.items()):
+        if '-v' in sys.argv or len(ms) > 1:
+            print('%-28s <- %s' % (t, ' '.join(ms)))

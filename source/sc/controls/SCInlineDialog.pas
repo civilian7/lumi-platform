@@ -10,7 +10,7 @@
 ///       폼 전체, 워크스페이스의 화면 하나에 놓으면 그 화면만 막고 다른 탭은 그대로 쓴다.</item>
 ///     <item>Esc 는 취소(안에 Cancel 단추가 있으면 그것이 먼저). Enter 는 안의 Default 단추.</item>
 ///     <item>안의 <c>TButton</c>·<c>TDialogFooter</c> 단추의 <c>ModalResult</c> 는 폼이 아니라 이 대화상자가 받는다
-///       (<see cref="ISCModalScope"/>).</item>
+///       (<see cref="IModalScope"/>).</item>
 ///   </list>
 ///   <c>ShowModal</c> 은 결과가 날 때까지 기다린다(메시지는 계속 돈다). 기다리지 않으려면 <c>Open(콜백)</c>.
 ///   주의: 검증 후 거부는 대화상자의 <c>ModalResult</c> 로 — 핸들러에서 <c>dlgX.ModalResult := mrNone</c>
@@ -43,7 +43,7 @@ type
 
   /// <summary>폼 안 대화상자. 그리는 법은 패널과 같고, 띄우는 법은 대화상자와 같다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TInlineDialog = class(TPanel, ISCModalScope)
+  TInlineDialog = class(TPanel, IModalScope)
   strict private
     FBackdrop: TCustomControl;
     FModalResult: TModalResult;

@@ -3,12 +3,12 @@
 ///   탭 타입별 `is TSCXxxTab` 분기를 `Supports(Tab, IXxx)` 로 치환해 Workspace 의
 ///   탭 타입 의존을 제거한다. 새 탭 타입 추가 시 Workspace 를 건드리지 않아도 됨.
 ///   인터페이스 역할 분리:
-///     - ISCTabDocument    : 파일 수명 (FilePath/Modified/Save/Reload/CanClose)
-///     - ISCTabExecutable  : 실행 가능 탭 (SQL/Python/Script — Execute 메서드)
-///     - ISCTabPrintable   : 인쇄/PDF 내보내기 가능 탭
-///     - ISCTabSearchable  : 에디터 Ctrl+F 검색 지원 탭
-///     - ISCTabCancelable  : 실행 중단 가능 탭 (ESC 로 워커 kill)
-///   구현은 각 탭 클래스에서 직접 (`TSCXxxTab = class(TPageTabSheet, ISCTabDocument)`).
+///     - ITabDocument    : 파일 수명 (FilePath/Modified/Save/Reload/CanClose)
+///     - ITabExecutable  : 실행 가능 탭 (SQL/Python/Script — Execute 메서드)
+///     - ITabPrintable   : 인쇄/PDF 내보내기 가능 탭
+///     - ITabSearchable  : 에디터 Ctrl+F 검색 지원 탭
+///     - ITabCancelable  : 실행 중단 가능 탭 (ESC 로 워커 kill)
+///   구현은 각 탭 클래스에서 직접 (`TSCXxxTab = class(TPageTabSheet, ITabDocument)`).
 ///   기본 구현이 필요하면 TPageTabSheet 에 implements 지시어 사용.
 /// </summary>
 unit SCTabDocument;
@@ -19,7 +19,7 @@ type
   /// <summary>
   ///   파일/문서 수명 관리 인터페이스. 저장/복원/수정 여부 등 공통 조작.
   /// </summary>
-  ISCTabDocument = interface
+  ITabDocument = interface
     ['{5A2D7F3E-8C6B-4E9A-9F4D-1B2C3D4E5F60}']
     /// <summary>탭에 연결된 파일 경로를 반환. 연결된 파일이 없으면 빈 문자열.</summary>
     function GetFilePath: string;
@@ -55,7 +55,7 @@ type
   /// <summary>
   ///   실행 가능한 탭. SQL 쿼리/Python 셀/스크립트 실행 등.
   /// </summary>
-  ISCTabExecutable = interface
+  ITabExecutable = interface
     ['{6B3E8A4F-9D7C-5F0B-A054-2C3D4E5F6071}']
     /// <summary>
     ///   현재 탭의 기본 실행 동작 (F5 / Ctrl+Enter 기본 바인딩).
@@ -70,7 +70,7 @@ type
   /// <summary>
   ///   인쇄/PDF 내보내기 가능한 탭.
   /// </summary>
-  ISCTabPrintable = interface
+  ITabPrintable = interface
     ['{7C4F9B50-AE8D-6A1C-B165-3D4E5F607182}']
     /// <summary>탭의 내용을 호출자가 지정한 경로에 PDF로 저장.</summary>
     procedure ExportPdf(const APath: string);
@@ -89,7 +89,7 @@ type
   /// <summary>
   ///   Ctrl+F 검색/치환 지원 탭.
   /// </summary>
-  ISCTabSearchable = interface
+  ITabSearchable = interface
     ['{8D50AC61-BF9E-7B2D-C276-4E5F60718293}']
     /// <summary>현재 탭의 에디터에서 텍스트를 찾는 UI를 표시.</summary>
     procedure ShowFind;
@@ -100,7 +100,7 @@ type
   /// <summary>
   ///   실행 중단 가능 탭. ESC 눌렀을 때 워커 프로세스 kill 등.
   /// </summary>
-  ISCTabCancelable = interface
+  ITabCancelable = interface
     ['{9E61BD72-C0AF-8C3E-D387-5F607182A3A4}']
     /// <summary>
     ///   현재 실행 중인 작업을 중단. 비실행 상태면 no-op.

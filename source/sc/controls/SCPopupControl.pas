@@ -30,8 +30,8 @@ type
     // SCBar.Popup(TPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
     // 호스팅하는 콘텐츠 컨트롤(자체 HWND)은 자식 윈도우로 UIA 트리에 자동 노출되므로,
     // 이 루트는 팝업 창 자체를 urPane 으로 최소 노출한다(자식 요소는 콘텐츠가 담당).
-    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
-    FUIAHost: TSCUIAHost;
+    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
+    FUIAHost: TUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   private
     FClosing: Boolean;
@@ -52,24 +52,24 @@ type
     procedure RestoreForeground(APrevWnd: HWND);
 
     // ISCAccessible — 팝업 호스트 루트(urPane). 콘텐츠 요소는 자식 컨트롤이 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -259,7 +259,7 @@ begin
   UnregisterOpenPopup(Self);
 
   // UIA 프로바이더 정리 — 무효화·연결 해제·SendMessage 컨텍스트 예외 처리까지
-  // TSCUIAHost.Release 안에 있다.
+  // TUIAHost.Release 안에 있다.
   FUIAHost.Release;
 
   inherited;
@@ -267,7 +267,7 @@ end;
 
 procedure TPopupControl.WMGetObject(var AMessage: TMessage);
 begin
-  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
+  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
   begin
     inherited;
@@ -528,7 +528,7 @@ end;
 { ---- ISCAccessible — 팝업 호스트 루트(urPane). 호스팅하는 콘텐츠 컨트롤이 자체 HWND 로
   UIA 트리에 자식으로 자동 노출되므로, 루트는 팝업 창 자체만 최소 노출한다(내부 요소 없음). }
 
-function TPopupControl.UIARole: TSCUIARole;
+function TPopupControl.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -547,7 +547,7 @@ begin
   Result := '';
 end;
 
-function TPopupControl.UIAPatterns: TSCUIAPatterns;
+function TPopupControl.UIAPatterns: TUIAPatterns;
 begin
   // 팝업 호스트 루트는 패턴 없음(콘텐츠 컨트롤이 자체 패턴을 노출).
   Result := [];
@@ -563,7 +563,7 @@ begin
   // no-op.
 end;
 
-function TPopupControl.UIAToggleState: TSCUIAToggle;
+function TPopupControl.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -583,7 +583,7 @@ begin
   // no-op.
 end;
 
-function TPopupControl.UIAElements: TSCUIAElements;
+function TPopupControl.UIAElements: TUIAElements;
 begin
   // 콘텐츠는 자식 컨트롤(자체 HWND)이 노출 — 루트는 내부 요소 없음.
   Result := nil;
@@ -619,9 +619,9 @@ begin
   // no-op.
 end;
 
-function TPopupControl.UIARange: TSCUIARange;
+function TPopupControl.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPopupControl.UIARangeSetValue(const AValue: Double);

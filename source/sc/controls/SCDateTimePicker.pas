@@ -78,7 +78,7 @@ type
   ///   ESC/외부 클릭으로 팝업을 닫습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDateTimePicker = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCValidatable)
+  TDateTimePicker = class(TSCCustomControl, ISCAccessible, IErrorState, IValidatable)
   private
     FAliveFlag:   PBoolean;          // ToggleDropdown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FCalPopup:    TPopupControl;   // 달력 드롭다운 팝업 (ShowAt 블록 중에만 유효)
@@ -94,7 +94,7 @@ type
     FSavedHint:   TSavedHint;
     FOnValidate:  TValidateInputEvent;
   private
-    { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
+    { IErrorState · IValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
     function  GetErrorText: string;
     function  ValidateInput(out AError: string): Boolean;
@@ -154,24 +154,24 @@ type
     /// <returns>쓸 것이면 True.</returns>
     function  IsDateTimeStored: Boolean; virtual;
     // ISCAccessible — UIA(DateTimePicker: Value + 캘린더 드롭다운 ExpandCollapse) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -244,12 +244,12 @@ type
     /// </remarks>
     property DateTime: TDateTime read FDateTime write SetDateTime stored IsDateTimeStored;
     /// <summary>
-    ///   검증 실패 사유(<c>ISCErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.
+    ///   검증 실패 사유(<c>IErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.
     ///   지우는 것은 검증기 몫입니다.
     /// </summary>
     property ErrorText: string read FErrorText write SetErrorText;
     /// <summary>
-    ///   저장 시점 앱 규칙(<c>ISCValidatable</c>). 「시작일은 오늘 이후」 같은 것. <c>AError</c> 를 채우면
+    ///   저장 시점 앱 규칙(<c>IValidatable</c>). 「시작일은 오늘 이후」 같은 것. <c>AError</c> 를 채우면
     ///   실패입니다. 날짜 선택기는 빈 값이 없으므로 <c>Required</c> 는 없습니다.
     /// </summary>
     property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
@@ -1853,7 +1853,7 @@ end;
 
 {$REGION 'TDateTimePicker UIA'}
 
-function TDateTimePicker.UIARole: TSCUIARole;
+function TDateTimePicker.UIARole: TUIARole;
 begin
   // 날짜 종류는 캘린더 드롭다운이 있어 콤보박스로, 시간 전용은 에디트로 노출.
   if FKind <> dtkTime then
@@ -1886,7 +1886,7 @@ begin
   Result := System.SysUtils.FormatDateTime(EffectiveFormat, FDateTime);
 end;
 
-function TDateTimePicker.UIAPatterns: TSCUIAPatterns;
+function TDateTimePicker.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
   // 날짜 종류에만 캘린더 드롭다운 → ExpandCollapse 패턴 추가.
@@ -1906,7 +1906,7 @@ begin
   // 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TDateTimePicker.UIAToggleState: TSCUIAToggle;
+function TDateTimePicker.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1976,7 +1976,7 @@ begin
   end;
 end;
 
-function TDateTimePicker.UIAElements: TSCUIAElements;
+function TDateTimePicker.UIAElements: TUIAElements;
 const
   { 세그먼트 종류별 이름 — 화면에는 숫자만 보이므로 "무엇의 숫자인지"를 이름으로 준다.
     리터럴(구분자)은 요소로 내지 않는다. }
@@ -1990,7 +1990,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FSegments.Count - 1 do
     begin
@@ -2006,7 +2006,7 @@ begin
       var LTopLeft := ClientToScreen(LRect.TopLeft);
       var LBotRight := ClientToScreen(LRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;          { FSegments 인덱스 — MouseDown 의 FFocusedSeg 와 같은 좌표계 }
       LElement.ParentId := -1;
       LElement.Role := urEdit;
@@ -2079,10 +2079,10 @@ begin
   // 내부 항목 없음(no-op).
 end;
 
-function TDateTimePicker.UIARange: TSCUIARange;
+function TDateTimePicker.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TDateTimePicker.UIARangeSetValue(const AValue: Double);

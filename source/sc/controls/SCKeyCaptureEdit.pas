@@ -134,24 +134,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 단축키 캡처 입력(Value=Shortcut 문자열).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1111,7 +1111,7 @@ begin
   end;
 end;
 
-function TKeyCaptureEdit.UIARole: TSCUIARole;
+function TKeyCaptureEdit.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -1146,7 +1146,7 @@ begin
   end;
 end;
 
-function TKeyCaptureEdit.UIAPatterns: TSCUIAPatterns;
+function TKeyCaptureEdit.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -1161,7 +1161,7 @@ begin
   // Invoke 패턴 미지원(Value 로 노출) — 무동작.
 end;
 
-function TKeyCaptureEdit.UIAToggleState: TSCUIAToggle;
+function TKeyCaptureEdit.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1184,7 +1184,7 @@ begin
   DoChange;
 end;
 
-function TKeyCaptureEdit.UIAElements: TSCUIAElements;
+function TKeyCaptureEdit.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1219,9 +1219,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TKeyCaptureEdit.UIARange: TSCUIARange;
+function TKeyCaptureEdit.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TKeyCaptureEdit.UIARangeSetValue(const AValue: Double);

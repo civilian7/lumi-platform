@@ -2,7 +2,7 @@
 ///   <c>TDataSource</c> 에 바인딩되는 세로 그리드 — 행이 필드, 열이 레코드.
 /// </summary>
 /// <remarks>
-///   주의: 값 접근은 전부 <see cref="ISCDataCursor"/> 를 거친다. 스캔 규칙
+///   주의: 값 접근은 전부 <see cref="IDataCursor"/> 를 거친다. 스캔 규칙
 ///   (<c>DisableControls</c> · <c>RecNo</c> 복원 · 편집 중 이동 금지)이 어댑터 안에 있어
 ///   이 컨트롤은 축만 신경 쓰면 된다. <c>TDbGrid</c> 와 같은 계약을 <b>축을 뒤집어</b>
 ///   쓰는 것이 요점이다 — 계약이 첫 소비처에 물들지 않았다는 증거이기도 하다.
@@ -49,7 +49,7 @@ type
   TDbVerticalGrid = class(TVerticalGrid)
   strict private
     FAutoRows: Boolean;
-    FCursor: ISCDataCursor;
+    FCursor: IDataCursor;
     /// 커서가 만들어질 때의 데이터셋(바뀌면 커서를 다시 만든다)
     FCursorDataSet: TDataSet;
     FDataLink: TDbVertGridDataLink;
@@ -65,7 +65,7 @@ type
     FReadingCells: Boolean;
     procedure AutoCreateRows;
     /// <summary>현재 데이터셋에 대한 커서. 없으면 nil.</summary>
-    function  Cursor: ISCDataCursor;
+    function  Cursor: IDataCursor;
     /// <summary>행의 <c>DataField</c> 에 대응하는 커서 필드 인덱스. 없으면 -1.</summary>
     function  FieldIndexOfRow(ARow: Integer): Integer;
     function  GetDataSource: TDataSource;
@@ -174,7 +174,7 @@ begin
   FCursorDataSet := nil;
 end;
 
-function TDbVerticalGrid.Cursor: ISCDataCursor;
+function TDbVerticalGrid.Cursor: IDataCursor;
 begin
   var LDs := FDataLink.DataSet;
   if (LDs = nil) or not FDataLink.Active then

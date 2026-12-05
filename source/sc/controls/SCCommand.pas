@@ -17,11 +17,11 @@ uses
   Vcl.Controls,      { KeyDataToShiftState }
   Vcl.Forms,
   Vcl.Menus,
-  SCAsync,   { ISCCancellationToken · ISCAliveToken · TSCAsync.Run — 오래 걸리는 명령 }
+  SCAsync,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }
   SCEvents,  { TNotifyProc — 호출자를 받는 실행 본문 }
   SCLang,
   SCLink,
-  SCValue,   { ISCValue — 파라미터 있는 명령 }
+  SCValue,   { IValue — 파라미터 있는 명령 }
   SCLog;
 {$ENDREGION}
 
@@ -45,7 +45,7 @@ type
   ///   <para>이 인터페이스를 여기(SCCommand)에 두는 이유는 순환 참조 방지다 —
   ///   SCForm 이 SCCommand 를 쓰므로 그 반대 방향 참조를 만들 수 없다.</para>
   /// </remarks>
-  ISCCommandScope = interface
+  ICommandScope = interface
     ['{7B2A1C64-9E3D-4F58-8A11-5C0D2E7F4B93}']
     /// <summary>이 스코프가 보유한 명령 매니저.</summary>
     function CommandScope: TCommandManager;
@@ -96,8 +96,8 @@ type
     FUseCount: Integer;
     FRunning: Boolean;
     FProgress: Integer;
-    FCancelToken: ISCCancellationToken;
-    FAlive: ISCAliveToken;   { 해제된 명령을 비동기 콜백이 건드리지 않게 하는 표식 }
+    FCancelToken: ICancellationToken;
+    FAlive: IAliveToken;   { 해제된 명령을 비동기 콜백이 건드리지 않게 하는 표식 }
     FOnExecuteAsync: TCommandAsyncProc;
     FOnAsyncDone: TCommandUpdateProc;
     FOnProgress: TCommandUpdateProc;
@@ -115,7 +115,7 @@ type
     FInvoker: TObject;
 
     FOnExecute: TProc;
-    FOnExecuteParam: TProc<ISCValue>;
+    FOnExecuteParam: TProc<IValue>;
     FOnExecuteSender: TNotifyProc;
     FOnUpdate: TCommandUpdateProc;
 
@@ -156,7 +156,7 @@ type
     ///   "둘 다 호출" 규칙을 여기서는 따르지 않는다: 알림 이벤트와 달리 명령은
     ///   <b>두 번 실행되면 그 자체가 버그</b>다 (저장이 두 번 일어난다).
     /// </remarks>
-    procedure Execute(const AParam: ISCValue); overload;
+    procedure Execute(const AParam: IValue); overload;
     /// <summary>
     ///   <b>호출자를 밝히며</b> 실행합니다. 툴바 버튼·메뉴 항목처럼 같은 명령을 거는 곳이
     ///   여럿일 때, 핸들러가 어디서 눌렸는지 구분할 수 있게 합니다. Enabled일 때만 동작합니다.
@@ -170,7 +170,7 @@ type
     ///   주의: 인자 없는 <c>Execute</c> 오버로드와 헷갈리지 않도록 파라미터를 함께 받는다 —
     ///   <c>Execute(nil, LItem)</c> 처럼 부른다.
     /// </remarks>
-    procedure Execute(const AParam: ISCValue; ASender: TObject); overload;
+    procedure Execute(const AParam: IValue; ASender: TObject); overload;
 
     /// <summary>
     ///   상태를 다시 계산합니다 — 조건자를 평가한 뒤 <c>OnUpdate</c> 를 부릅니다.
@@ -311,14 +311,14 @@ type
     /// <summary>
     ///   파라미터를 받는 실행 본문. 지정하면 <see cref="OnExecute"/> 보다 우선한다.
     /// </summary>
-    property OnExecuteParam: TProc<ISCValue> read FOnExecuteParam write FOnExecuteParam;
+    property OnExecuteParam: TProc<IValue> read FOnExecuteParam write FOnExecuteParam;
     /// <summary>
     ///   <b>호출자를 받는</b> 실행 본문. <see cref="OnExecuteParam"/> 보다는 뒤,
     ///   <see cref="OnExecute"/> 보다는 앞선다.
     /// </summary>
     /// <remarks>
     ///   같은 명령을 툴바·메뉴·컨텍스트 메뉴에 함께 걸고 출처에 따라 다르게 동작해야 할 때 쓴다.
-    ///   <c>ASender</c> 는 <see cref="Execute(ISCValue;TObject)"/> 로 넘긴 객체이며,
+    ///   <c>ASender</c> 는 <see cref="Execute(IValue;TObject)"/> 로 넘긴 객체이며,
     ///   호출자를 밝히지 않은 경로로 실행되면 nil 이다.
     /// </remarks>
     property OnExecuteSender: TNotifyProc read FOnExecuteSender write FOnExecuteSender;
@@ -489,7 +489,7 @@ type
     /// </summary>
     /// <param name="AName">명령 이름.</param>
     /// <param name="AParam">이름-값 파라미터.</param>
-    procedure Execute(const AName: string; const AParam: ISCValue); overload;
+    procedure Execute(const AName: string; const AParam: IValue); overload;
 
     /// <summary>
     ///   명령을 이름으로 찾습니다.
@@ -570,7 +570,7 @@ type
   ///   주의: 이것이 "명령 하나를 정의하면 툴바·메뉴·단축키·팔레트·액션이 전부 따라온다"의 마지막
   ///   조각이다(설계서 3-4). 지금까지 명령을 액션에 연결하는 <b>공개 경로가 없어</b>
   ///   디자이너 사용자는 같은 기능을 액션에 다시 배선해야 했다.
-  ///   <para>해석 순서는 <b>폼별 우선 → 전역 폴백</b>이다(<see cref="ISCCommandScope"/>).</para>
+  ///   <para>해석 순서는 <b>폼별 우선 → 전역 폴백</b>이다(<see cref="ICommandScope"/>).</para>
   /// </remarks>
   TCommandAction = class(TCustomAction)
   private
@@ -647,7 +647,7 @@ type
     function OnExecute(AProc: TProc): TCommandBuilder; overload;
     /// <summary>파라미터를 받는 실행 본문을 지정합니다(무인자 본문보다 우선).</summary>
     /// <param name="AProc">파라미터를 받는 실행 본문.</param>
-    function OnExecute(AProc: TProc<ISCValue>): TCommandBuilder; overload;
+    function OnExecute(AProc: TProc<IValue>): TCommandBuilder; overload;
     /// <summary>
     ///   <b>호출자를 받는</b> 실행 본문을 지정합니다(무인자 본문보다 우선, 파라미터 본문보다는 뒤).
     /// </summary>
@@ -690,7 +690,7 @@ function SCCmd(AManager: TCommandManager; const AName: string): TCommandBuilder;
 /// <param name="ALinkCommand">링크에서 오는 명령 이름.</param>
 /// <param name="ACommandName">실행할 SC 명령 이름. 비우면 <c>ALinkCommand</c> 와 같은 이름을 쓴다.</param>
 /// <param name="AScope">명령을 찾을 스코프. nil 이면 전역.</param>
-procedure SCMapLinkToCommand(ADispatcher: TSCLinkDispatcher;
+procedure SCMapLinkToCommand(ADispatcher: TLinkDispatcher;
   const ALinkCommand: string; const ACommandName: string = '';
   AScope: TCommandManager = nil);
 
@@ -718,7 +718,7 @@ uses
   SCSettings;
 {$ENDREGION}
 
-procedure SCMapLinkToCommand(ADispatcher: TSCLinkDispatcher;
+procedure SCMapLinkToCommand(ADispatcher: TLinkDispatcher;
   const ALinkCommand: string; const ACommandName: string;
   AScope: TCommandManager);
 begin
@@ -736,7 +736,7 @@ begin
   var LScope := AScope;
 
   ADispatcher.Add(ALinkCommand,
-    procedure(const ALink: ISCLink)
+    procedure(const ALink: ILink)
     begin
       var LMgr := LScope;
       if not Assigned(LMgr) then
@@ -767,13 +767,13 @@ begin
     Exit;
   end;
 
-  { ① 폼별 스코프 — Owner 사슬을 거슬러 올라가며 첫 ISCCommandScope 를 찾는다.
+  { ① 폼별 스코프 — Owner 사슬을 거슬러 올라가며 첫 ICommandScope 를 찾는다.
     프레임 안의 액션이 프레임→폼 순으로 올라가므로 가장 가까운 스코프가 이긴다. }
   var LNode := AOwner;
   while Assigned(LNode) do
   begin
-    var LScope: ISCCommandScope;
-    if Supports(LNode, ISCCommandScope, LScope) and Assigned(LScope.CommandScope) then
+    var LScope: ICommandScope;
+    if Supports(LNode, ICommandScope, LScope) and Assigned(LScope.CommandScope) then
     begin
       Result := LScope.CommandScope.Get(AName);
       if Assigned(Result) then
@@ -846,7 +846,7 @@ begin
   Result := Self;
 end;
 
-function TCommandBuilder.OnExecute(AProc: TProc<ISCValue>): TCommandBuilder;
+function TCommandBuilder.OnExecute(AProc: TProc<IValue>): TCommandBuilder;
 begin
   FCommand.OnExecuteParam := AProc;
   Result := Self;
@@ -1053,7 +1053,7 @@ begin
   inherited Create;
 
   { 주의: 해제되면 이 표식이 꺼지고, 아직 돌고 있던 비동기 명령의 콜백은 스스로 물러난다. }
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
 
   FName := AName;
   FEnabled := True;
@@ -1102,7 +1102,7 @@ procedure TSCCommand.RunAsync(ASender: TObject);
 begin
   FRunning := True;
   FProgress := 0;
-  FCancelToken := TSCAsync.NewCancellationToken;
+  FCancelToken := TAsync.NewCancellationToken;
 
   var LBody := FOnExecuteAsync;
   var LToken := FCancelToken;
@@ -1113,14 +1113,14 @@ begin
     들어올 때마다 확인한다. }
   var LAlive := FAlive;
 
-  TSCAsync.Run(
+  TAsync.Run(
     procedure
     begin
       LBody(
         { 진행률 — 워커에서 부르므로 메인으로 넘겨 알린다. }
         procedure(AValue: Integer)
         begin
-          TSCAsync.Post(
+          TAsync.Post(
             procedure
             begin
               if not LAlive.Alive then
@@ -1140,7 +1140,7 @@ begin
           Result := LToken.IsCancelled;
         end);
     end,
-    { 끝났을 때 — TSCAsync 가 메인 스레드에서 부른다. }
+    { 끝났을 때 — TAsync 가 메인 스레드에서 부른다. }
     procedure
     begin
       if not LAlive.Alive then
@@ -1213,12 +1213,12 @@ begin
   Execute(nil);
 end;
 
-procedure TSCCommand.Execute(const AParam: ISCValue);
+procedure TSCCommand.Execute(const AParam: IValue);
 begin
   Execute(AParam, nil);
 end;
 
-procedure TSCCommand.Execute(const AParam: ISCValue; ASender: TObject);
+procedure TSCCommand.Execute(const AParam: IValue; ASender: TObject);
 begin
   if not FEnabled then
   begin
@@ -1626,7 +1626,7 @@ begin
     Exit;
   end;
 
-  var LSettings := SCSettings.TSCSettings.Instance;
+  var LSettings := SCSettings.TSettings.Instance;
 
   if AShortcut = '' then
   begin
@@ -1663,7 +1663,7 @@ end;
 
 procedure TCommandManager.ResetUserShortcuts(const AKeymapName: string);
 begin
-  var LSettings := SCSettings.TSCSettings.Instance;
+  var LSettings := SCSettings.TSettings.Instance;
 
   for var LPair in FItems do
   begin
@@ -1683,7 +1683,7 @@ end;
 
 function TCommandManager.IsUserShortcut(const AName: string): Boolean;
 begin
-  Result := SCSettings.TSCSettings.Instance.GetStr('keybindings', AName, '') <> '';
+  Result := SCSettings.TSettings.Instance.GetStr('keybindings', AName, '') <> '';
 end;
 
 function TCommandManager.RegisterSecondary(const AName: string): Integer;
@@ -1805,7 +1805,7 @@ begin
     { keybindings 섹션에서 사용자 정의 덮어쓰기 }
     for var LPair in FItems do
     begin
-      var LCustom := SCSettings.TSCSettings.Instance.GetStr('keybindings', LPair.Key, '');
+      var LCustom := SCSettings.TSettings.Instance.GetStr('keybindings', LPair.Key, '');
       if LCustom <> '' then
         ApplyEntry(LPair.Key, LCustom);
     end;
@@ -1834,7 +1834,7 @@ begin
   Execute(AName, nil);
 end;
 
-procedure TCommandManager.Execute(const AName: string; const AParam: ISCValue);
+procedure TCommandManager.Execute(const AName: string; const AParam: IValue);
 begin
   var LCmd := Get(AName);
   if LCmd <> nil then
@@ -1908,8 +1908,8 @@ begin
   var LActive := Screen.ActiveCustomForm;
   if Assigned(LActive) then
   begin
-    var LScope: ISCCommandScope;
-    if Supports(LActive, ISCCommandScope, LScope) and Assigned(LScope.CommandScope) and
+    var LScope: ICommandScope;
+    if Supports(LActive, ICommandScope, LScope) and Assigned(LScope.CommandScope) and
       Assigned(LScope.CommandScope.FindByShortcut(LShortCut)) then
     begin
       Exit;

@@ -173,24 +173,24 @@ type
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
 
     // ISCAccessible — 애니메이션 뷰어(역할만, 패턴 없음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -247,24 +247,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — Lottie 애니메이션 카드형 버튼(Invoke=Click).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -296,7 +296,7 @@ uses
   Vcl.Graphics,   // TCanvas(Canvas.Handle=D2D BindDC용 HDC), TFont
   SCLog,          // 공통 로거(파일 읽기 실패 등 경고)
   SCThorVG,       // ThorVG 바인딩(tvg_*) + 공유 엔진 lifecycle
-  SCCompress;     // .lottie(zip) 해제 — TSCArchiveReader(System.Zip/zlib 대체)
+  SCCompress;     // .lottie(zip) 해제 — TArchiveReader(System.Zip/zlib 대체)
 {$ENDREGION}
 
 // Lottie 파일에서 JSON 바이트를 읽는다. .lottie(dotLottie zip, 'PK')는 내부 animations/*.json 추출,
@@ -329,9 +329,9 @@ begin
   if (LBytes[0] = Ord('P')) and (LBytes[1] = Ord('K')) then
   begin
     try
-      var LReader := TSCArchiveReader.CreateFromMemory(LBytes);
+      var LReader := TArchiveReader.CreateFromMemory(LBytes);
       try
-        var LEntry: TSCArchiveEntry;
+        var LEntry: TArchiveEntry;
         while LReader.Next(LEntry) do
         begin
           // zip bomb 방어 — 64MB 초과 엔트리는 스킵(정상 Lottie JSON 을 크게 웃도는 상한)
@@ -964,7 +964,7 @@ begin
   DrawFrame(ClientRect);
 end;
 
-function TLottieViewer.UIARole: TSCUIARole;
+function TLottieViewer.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
@@ -983,7 +983,7 @@ begin
   Result := '';
 end;
 
-function TLottieViewer.UIAPatterns: TSCUIAPatterns;
+function TLottieViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -998,7 +998,7 @@ begin
   // 애니메이션 뷰어 — Invoke 패턴 미지원(no-op).
 end;
 
-function TLottieViewer.UIAToggleState: TSCUIAToggle;
+function TLottieViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1018,7 +1018,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TLottieViewer.UIAElements: TSCUIAElements;
+function TLottieViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1053,9 +1053,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TLottieViewer.UIARange: TSCUIARange;
+function TLottieViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TLottieViewer.UIARangeSetValue(const AValue: Double);
@@ -1260,7 +1260,7 @@ begin
   end;
 end;
 
-function TLottieButton.UIARole: TSCUIARole;
+function TLottieButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -1283,7 +1283,7 @@ begin
   Result := '';
 end;
 
-function TLottieButton.UIAPatterns: TSCUIAPatterns;
+function TLottieButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -1301,7 +1301,7 @@ begin
   end;
 end;
 
-function TLottieButton.UIAToggleState: TSCUIAToggle;
+function TLottieButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1321,7 +1321,7 @@ begin
   // Value 패턴 미지원(Invoke 로 노출) — 무동작.
 end;
 
-function TLottieButton.UIAElements: TSCUIAElements;
+function TLottieButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1356,9 +1356,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TLottieButton.UIARange: TSCUIARange;
+function TLottieButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TLottieButton.UIARangeSetValue(const AValue: Double);

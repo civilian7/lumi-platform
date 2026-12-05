@@ -131,19 +131,19 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     { ISCAccessible — 볼륨은 「범위 값」이고 음소거는 「토글」이라 둘 다 내준다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
-    function  UIARange: TSCUIARange;
+    function  UIAPatterns: TUIAPatterns;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
@@ -904,7 +904,7 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TVolumeControl.UIARole: TSCUIARole;
+function TVolumeControl.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -927,12 +927,12 @@ begin
   end;
 end;
 
-function TVolumeControl.UIAPatterns: TSCUIAPatterns;
+function TVolumeControl.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue, upToggle];
 end;
 
-function TVolumeControl.UIARange: TSCUIARange;
+function TVolumeControl.UIARange: TUIARange;
 begin
   Result.Min := VOL_MIN;
   Result.Max := VOL_MAX;
@@ -947,7 +947,7 @@ begin
   Volume := Round(AValue);
 end;
 
-function TVolumeControl.UIAToggleState: TSCUIAToggle;
+function TVolumeControl.UIAToggleState: TUIAToggle;
 begin
   if FMuted then
   begin
@@ -1002,7 +1002,7 @@ begin
   Volume := StrToIntDef(LDigits, FVolume);
 end;
 
-function TVolumeControl.UIAElements: TSCUIAElements;
+function TVolumeControl.UIAElements: TUIAElements;
 begin
   { 단일요소 — 스피커는 별도 프래그먼트로 내지 않는다. 음소거는 <b>Toggle 패턴</b>으로
     이미 컨트롤 자신이 내주므로, 요소를 하나 더 두면 같은 것을 두 번 읽게 된다. }

@@ -318,7 +318,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseArr(AJson);
+  var LRoot := TJsonHelper.TryParseArr(AJson);
   if LRoot = nil then
   begin
     FreeAndNil(LRoot);

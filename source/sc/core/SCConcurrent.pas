@@ -1,7 +1,7 @@
 ﻿/// <summary>
-///   스레드안전 컬렉션 — TSCConcurrentQueue&lt;T&gt;(비차단 FIFO),
-///     TSCBlockingQueue&lt;T&gt;(생산자-소비자, bounded/unbounded, Complete 로 채널 역할),
-///     TSCConcurrentDictionary&lt;K,V&gt;(단일 락 사전). 모두 락 기반(TRTLCriticalSection + TConditionVariableCS).
+///   스레드안전 컬렉션 — TConcurrentQueue&lt;T&gt;(비차단 FIFO),
+///     TBlockingQueue&lt;T&gt;(생산자-소비자, bounded/unbounded, Complete 로 채널 역할),
+///     TConcurrentDictionary&lt;K,V&gt;(단일 락 사전). 모두 락 기반(TRTLCriticalSection + TConditionVariableCS).
 /// </summary>
 unit SCConcurrent;
 
@@ -17,17 +17,17 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SBlockingQueueEnqueueAfterComplete = 'TSCBlockingQueue: Complete 후 Enqueue 불가';
-  SBlockingQueueDequeueAfterCompleteEmpty = 'TSCBlockingQueue: Complete+빈 상태 Dequeue 불가';
+  SBlockingQueueEnqueueAfterComplete = 'TBlockingQueue: Complete 후 Enqueue 불가';
+  SBlockingQueueDequeueAfterCompleteEmpty = 'TBlockingQueue: Complete+빈 상태 Dequeue 불가';
 
 type
   /// <summary>완료된 차단 큐에 추가하거나 완료된 빈 차단 큐에서 제거할 때 발생하는 예외.</summary>
-  ESCConcurrentError = class(Exception);
+  EConcurrentError = class(Exception);
 
   /// <summary>
   ///   비차단 스레드안전 FIFO 큐.
   /// </summary>
-  TSCConcurrentQueue<T> = class
+  TConcurrentQueue<T> = class
   strict private
     FQueue: TQueue<T>;
     FLock: TRTLCriticalSection;
@@ -67,7 +67,7 @@ type
   ///   해제 전 반드시 Complete 호출 + 모든 생산자/소비자 스레드 종료(조인)를 보장할 것.
   ///     WaitFor 에 블로킹된 스레드가 있는 상태로 Free 하면 조건변수 해제가 UB(AV 위험).
   /// </remarks>
-  TSCBlockingQueue<T> = class
+  TBlockingQueue<T> = class
   strict private
     FCapacity: Integer;
     FCompleted: Boolean;
@@ -86,11 +86,11 @@ type
     /// <summary>차단 큐에서 아직 꺼내지 않은 항목 수 반환.</summary>
     function  Count: Integer;
     /// <summary>
-    ///   가장 오래된 항목 제거+반환. 항목이 생길 때까지 블록. Complete+빈 이면 ESCConcurrentError.
+    ///   가장 오래된 항목 제거+반환. 항목이 생길 때까지 블록. Complete+빈 이면 EConcurrentError.
     /// </summary>
     function  Dequeue: T;
     /// <summary>
-    ///   항목 추가. bounded+가득이면 공간이 생길 때까지 블록. Complete 후면 ESCConcurrentError.
+    ///   항목 추가. bounded+가득이면 공간이 생길 때까지 블록. Complete 후면 EConcurrentError.
     /// </summary>
     procedure Enqueue(const AItem: T);
     /// <summary>Complete 호출 여부 반환. 완료 후에도 남은 항목은 꺼낼 수 있음.</summary>
@@ -112,7 +112,7 @@ type
   /// <summary>
   ///   스레드안전 사전(단일 락). 모든 접근이 락 보호됨.
   /// </summary>
-  TSCConcurrentDictionary<K, V> = class
+  TConcurrentDictionary<K, V> = class
   strict private
     FDict: TDictionary<K, V>;
     FLock: TRTLCriticalSection;
@@ -159,9 +159,9 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCConcurrentQueue<T>'}
+{$REGION 'TConcurrentQueue<T>'}
 
-constructor TSCConcurrentQueue<T>.Create;
+constructor TConcurrentQueue<T>.Create;
 begin
   inherited Create;
 
@@ -169,7 +169,7 @@ begin
   InitializeCriticalSection(FLock);
 end;
 
-destructor TSCConcurrentQueue<T>.Destroy;
+destructor TConcurrentQueue<T>.Destroy;
 begin
   FQueue.Free;
   DeleteCriticalSection(FLock);
@@ -177,7 +177,7 @@ begin
   inherited;
 end;
 
-procedure TSCConcurrentQueue<T>.Enqueue(const AItem: T);
+procedure TConcurrentQueue<T>.Enqueue(const AItem: T);
 begin
   EnterCriticalSection(FLock);
   try
@@ -187,7 +187,7 @@ begin
   end;
 end;
 
-function TSCConcurrentQueue<T>.TryDequeue(out AItem: T): Boolean;
+function TConcurrentQueue<T>.TryDequeue(out AItem: T): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -199,7 +199,7 @@ begin
   end;
 end;
 
-function TSCConcurrentQueue<T>.TryPeek(out AItem: T): Boolean;
+function TConcurrentQueue<T>.TryPeek(out AItem: T): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -211,7 +211,7 @@ begin
   end;
 end;
 
-function TSCConcurrentQueue<T>.Count: Integer;
+function TConcurrentQueue<T>.Count: Integer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -221,7 +221,7 @@ begin
   end;
 end;
 
-function TSCConcurrentQueue<T>.IsEmpty: Boolean;
+function TConcurrentQueue<T>.IsEmpty: Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -231,7 +231,7 @@ begin
   end;
 end;
 
-procedure TSCConcurrentQueue<T>.Clear;
+procedure TConcurrentQueue<T>.Clear;
 begin
   EnterCriticalSection(FLock);
   try
@@ -241,7 +241,7 @@ begin
   end;
 end;
 
-function TSCConcurrentQueue<T>.ToArray: TArray<T>;
+function TConcurrentQueue<T>.ToArray: TArray<T>;
 begin
   EnterCriticalSection(FLock);
   try
@@ -252,8 +252,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBlockingQueue<T>'}
-constructor TSCBlockingQueue<T>.Create(ACapacity: Integer);
+{$REGION 'TBlockingQueue<T>'}
+constructor TBlockingQueue<T>.Create(ACapacity: Integer);
 begin
   inherited Create;
 
@@ -265,7 +265,7 @@ begin
   FCompleted := False;
 end;
 
-destructor TSCBlockingQueue<T>.Destroy;
+destructor TBlockingQueue<T>.Destroy;
 begin
   // 계약: 호출 전 Complete + 모든 블로킹 스레드 종료를 보장해야 함(아래 클래스 주석 참조).
   FNotFull.Free;
@@ -275,7 +275,7 @@ begin
   inherited;
 end;
 
-procedure TSCBlockingQueue<T>.Enqueue(const AItem: T);
+procedure TBlockingQueue<T>.Enqueue(const AItem: T);
 begin
   EnterCriticalSection(FLock);
   try
@@ -283,7 +283,7 @@ begin
       FNotFull.WaitFor(FLock, INFINITE);
     // 깨어난 뒤 재검사: 대기 중 동시 Complete 가 발생했을 수 있음.
     if FCompleted then
-      raise ESCConcurrentError.Create(SRes(@SBlockingQueueEnqueueAfterComplete));
+      raise EConcurrentError.Create(SRes(@SBlockingQueueEnqueueAfterComplete));
 
     FQueue.Enqueue(AItem);
     FNotEmpty.Release;   // 항목 1개 → 소비자 1명만 깨움(thundering-herd 회피)
@@ -292,7 +292,7 @@ begin
   end;
 end;
 
-function TSCBlockingQueue<T>.Dequeue: T;
+function TBlockingQueue<T>.Dequeue: T;
 begin
   EnterCriticalSection(FLock);
   try
@@ -300,7 +300,7 @@ begin
       FNotEmpty.WaitFor(FLock, INFINITE);
 
     if FQueue.Count = 0 then
-      raise ESCConcurrentError.Create(SRes(@SBlockingQueueDequeueAfterCompleteEmpty));
+      raise EConcurrentError.Create(SRes(@SBlockingQueueDequeueAfterCompleteEmpty));
 
     Result := FQueue.Dequeue;
     FNotFull.Release;    // 슬롯 1개 → 생산자 1명만 깨움
@@ -309,7 +309,7 @@ begin
   end;
 end;
 
-function TSCBlockingQueue<T>.TryEnqueue(const AItem: T; ATimeoutMs: Cardinal): Boolean;
+function TBlockingQueue<T>.TryEnqueue(const AItem: T; ATimeoutMs: Cardinal): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -341,7 +341,7 @@ begin
   end;
 end;
 
-function TSCBlockingQueue<T>.TryDequeue(out AItem: T; ATimeoutMs: Cardinal): Boolean;
+function TBlockingQueue<T>.TryDequeue(out AItem: T; ATimeoutMs: Cardinal): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -373,7 +373,7 @@ begin
   end;
 end;
 
-procedure TSCBlockingQueue<T>.Complete;
+procedure TBlockingQueue<T>.Complete;
 begin
   EnterCriticalSection(FLock);
   try
@@ -385,7 +385,7 @@ begin
   end;
 end;
 
-function TSCBlockingQueue<T>.IsCompleted: Boolean;
+function TBlockingQueue<T>.IsCompleted: Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-function TSCBlockingQueue<T>.Count: Integer;
+function TBlockingQueue<T>.Count: Integer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -406,8 +406,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCConcurrentDictionary<K,V>'}
-constructor TSCConcurrentDictionary<K, V>.Create;
+{$REGION 'TConcurrentDictionary<K,V>'}
+constructor TConcurrentDictionary<K, V>.Create;
 begin
   inherited Create;
 
@@ -415,7 +415,7 @@ begin
   InitializeCriticalSection(FLock);
 end;
 
-destructor TSCConcurrentDictionary<K, V>.Destroy;
+destructor TConcurrentDictionary<K, V>.Destroy;
 begin
   FDict.Free;
   DeleteCriticalSection(FLock);
@@ -423,7 +423,7 @@ begin
   inherited;
 end;
 
-function TSCConcurrentDictionary<K, V>.TryGetValue(const AKey: K; out AValue: V): Boolean;
+function TConcurrentDictionary<K, V>.TryGetValue(const AKey: K; out AValue: V): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -433,7 +433,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.TryAdd(const AKey: K; const AValue: V): Boolean;
+function TConcurrentDictionary<K, V>.TryAdd(const AKey: K; const AValue: V): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -445,7 +445,7 @@ begin
   end;
 end;
 
-procedure TSCConcurrentDictionary<K, V>.AddOrSetValue(const AKey: K; const AValue: V);
+procedure TConcurrentDictionary<K, V>.AddOrSetValue(const AKey: K; const AValue: V);
 begin
   EnterCriticalSection(FLock);
   try
@@ -455,7 +455,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.TryRemove(const AKey: K; out AValue: V): Boolean;
+function TConcurrentDictionary<K, V>.TryRemove(const AKey: K; out AValue: V): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -467,7 +467,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.GetOrAdd(const AKey: K; const AValueFactory: TFunc<K, V>): V;
+function TConcurrentDictionary<K, V>.GetOrAdd(const AKey: K; const AValueFactory: TFunc<K, V>): V;
 begin
   EnterCriticalSection(FLock);
   try
@@ -481,7 +481,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.ContainsKey(const AKey: K): Boolean;
+function TConcurrentDictionary<K, V>.ContainsKey(const AKey: K): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.Count: Integer;
+function TConcurrentDictionary<K, V>.Count: Integer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -501,7 +501,7 @@ begin
   end;
 end;
 
-procedure TSCConcurrentDictionary<K, V>.Clear;
+procedure TConcurrentDictionary<K, V>.Clear;
 begin
   EnterCriticalSection(FLock);
   try
@@ -511,7 +511,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.ToArray: TArray<TPair<K, V>>;
+function TConcurrentDictionary<K, V>.ToArray: TArray<TPair<K, V>>;
 begin
   EnterCriticalSection(FLock);
   try
@@ -521,7 +521,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.Keys: TArray<K>;
+function TConcurrentDictionary<K, V>.Keys: TArray<K>;
 begin
   EnterCriticalSection(FLock);
   try
@@ -531,7 +531,7 @@ begin
   end;
 end;
 
-function TSCConcurrentDictionary<K, V>.Values: TArray<V>;
+function TConcurrentDictionary<K, V>.Values: TArray<V>;
 begin
   EnterCriticalSection(FLock);
   try

@@ -49,24 +49,24 @@ type
 
     // ISCAccessible — 테마 편집 패널(색 토큰 목록)을 UIA Group(컨테이너)으로 노출.
     // 내부 색 행 항목의 UIA 노출은 백로그 — 컨테이너 역할만 제공.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -295,7 +295,7 @@ begin
   Reload;   { 외부 테마 전환 시 키/색 재반영 }
 end;
 
-function TThemeViewer.UIARole: TSCUIARole;
+function TThemeViewer.UIARole: TUIARole;
 begin
   // 색 토큰 목록을 담는 편집 패널 → Group(컨테이너).
   Result := urGroup;
@@ -315,7 +315,7 @@ begin
   Result := '';
 end;
 
-function TThemeViewer.UIAPatterns: TSCUIAPatterns;
+function TThemeViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [upScroll];
 end;
@@ -330,7 +330,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TThemeViewer.UIAToggleState: TSCUIAToggle;
+function TThemeViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -350,7 +350,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TThemeViewer.UIAElements: TSCUIAElements;
+function TThemeViewer.UIAElements: TUIAElements;
 begin
   // 색 행 항목의 UIA 노출은 백로그(컨테이너 역할만 제공).
   Result := nil;
@@ -386,9 +386,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TThemeViewer.UIARange: TSCUIARange;
+function TThemeViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TThemeViewer.UIARangeSetValue(const AValue: Double);

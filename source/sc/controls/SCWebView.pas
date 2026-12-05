@@ -472,7 +472,7 @@ type
   ///   디자인타임 또는 WebView2 런타임 미설치 환경에서는 D2D 플레이스홀더를 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWebView = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget, ISCViewTarget)
+  TWebView = class(TSCCustomControl, ISCAccessible, INavigateTarget, IViewTarget)
   private
     /// <summary>
     ///   준비 전에 등록된 가상 호스트. 한 줄에 <c>호스트=폴더</c> 로 담는다.
@@ -745,24 +745,24 @@ type
 
     // ISCAccessible — WebView2 호스팅 컨테이너(역할만, 패턴 없음).
     // WebView2 는 자체 UIA 트리를 보유하므로 내부 문서 콘텐츠는 별도로 노출하지 않는다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -932,13 +932,13 @@ type
       ATimeoutMs: Cardinal = 3000): Boolean;
     /// <summary>이전 페이지로 이동합니다.</summary>
     procedure GoBack;
-    /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 할 수 있는가(INavigateTarget).</summary>
     function  CanNavigate(ACommand: TNavigateCommand): Boolean;
-    /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 수행한다(INavigateTarget).</summary>
     procedure ExecuteNavigate(ACommand: TNavigateCommand);
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>다음 페이지로 이동합니다.</summary>
     procedure GoForward;
@@ -5037,7 +5037,7 @@ begin
   end;
 end;
 
-function TWebView.UIARole: TSCUIARole;
+function TWebView.UIARole: TUIARole;
 begin
   Result := urDocument;
 end;
@@ -5060,7 +5060,7 @@ begin
   Result := '';
 end;
 
-function TWebView.UIAPatterns: TSCUIAPatterns;
+function TWebView.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -5075,7 +5075,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TWebView.UIAToggleState: TSCUIAToggle;
+function TWebView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -5095,7 +5095,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TWebView.UIAElements: TSCUIAElements;
+function TWebView.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -5130,9 +5130,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TWebView.UIARange: TSCUIARange;
+function TWebView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TWebView.UIARangeSetValue(const AValue: Double);
@@ -5152,7 +5152,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TWebView (ISCNavigateTarget·ISCViewTarget)'}
+{$REGION 'TWebView (INavigateTarget·IViewTarget)'}
 function TWebView.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   case ACommand of

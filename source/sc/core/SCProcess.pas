@@ -19,7 +19,7 @@ const
   /// <summary>자식을 띄우지 못했을 때 돌려주는 종료 코드.</summary>
   /// <remarks>
   ///   주의: 이 값은 실제 종료 코드 <c>0xFFFFFFFF</c> 와 <b>구별되지 않습니다</b>.
-  ///   띄우기 실패인지 알아야 하면 <c>TSCProcResult.SpawnFailed</c> 를 보세요.
+  ///   띄우기 실패인지 알아야 하면 <c>TProcResult.SpawnFailed</c> 를 보세요.
   /// </remarks>
   SC_PROC_SPAWN_FAILED = -1;
 
@@ -34,10 +34,10 @@ const
 
 type
   /// <summary>세션 시작 실패, 호출에 맞지 않는 세션 상태, 자식의 표준입력 쓰기 실패를 알리는 예외.</summary>
-  ESCProcessError = class(Exception);
+  EProcessError = class(Exception);
 
   /// <summary>자식이 뱉은 바이트를 문자열로 옮길 때 쓸 코드페이지.</summary>
-  TSCProcEncoding = (
+  TProcEncoding = (
     peAuto,
     peUtf8,
     peOem,
@@ -45,15 +45,15 @@ type
   );
 
   /// <summary>자식 프로세스와 주고받을 때 선택한 인코딩 방식을 표시할 이름으로 바꿉니다.</summary>
-  TSCProcEncodingHelper = record helper for TSCProcEncoding
+  TProcEncodingHelper = record helper for TProcEncoding
     /// <summary><c>peUtf8</c> · <c>peOem</c> · <c>peAnsi</c> 는 각각 <c>UTF-8</c> · <c>OEM</c> · <c>ANSI</c> 로, 그 밖의 값은 <c>Auto</c> 로 돌려줍니다.</summary>
     function ToString: string;
   end;
 
   /// <summary>자식을 띄울 때의 선택 항목.</summary>
-  TSCProcOptions = record
+  TProcOptions = record
     /// <summary>출력 디코드 방식. 기본 <c>peAuto</c>(UTF-8 로 엄격 검증 후 실패하면 OEM 코드페이지).</summary>
-    Encoding: TSCProcEncoding;
+    Encoding: TProcEncoding;
 
     /// <summary><c>NAME=VALUE</c> 꼴의 환경변수 목록. 기본은 현재 환경에 덮어쓰기.</summary>
     Env: TArray<string>;
@@ -75,7 +75,7 @@ type
 
     /// <summary>기본값이 채워진 선택 항목을 만듭니다.</summary>
     /// <returns><c>peAuto</c> · 30초 · 창 없음 · 부모와 함께 종료.</returns>
-    class function Create: TSCProcOptions; static;
+    class function Create: TProcOptions; static;
 
     /// <summary>환경변수 하나를 덮어씁니다(같은 이름이 이미 있으면 바꿉니다).</summary>
     /// <param name="AName">변수 이름. 대소문자를 구분하지 않습니다.</param>
@@ -84,7 +84,7 @@ type
   end;
 
   /// <summary><c>Exec</c> 의 결과.</summary>
-  TSCProcResult = record
+  TProcResult = record
     ElapsedMs: Integer;
     ExitCode: Integer;
 
@@ -102,7 +102,7 @@ type
   end;
 
   /// <summary><c>ExecRaw</c> 의 결과 — 출력을 <b>풀지 않고</b> 바이트 그대로 돌려줍니다.</summary>
-  TSCProcRawResult = record
+  TProcRawResult = record
     /// <summary>취소 질의가 참을 돌려 트리째 세웠으면 True.</summary>
     Cancelled: Boolean;
     ElapsedMs: Integer;
@@ -116,13 +116,13 @@ type
   end;
 
   /// <summary>도는 동안 되풀이해 묻는 취소 질의. True 를 돌려주면 트리째 세웁니다.</summary>
-  TSCProcCancelQuery = reference to function: Boolean;
+  TProcCancelQuery = reference to function: Boolean;
 
   /// <summary>stderr 에서 읽은 조각 하나. <b>부른 스레드</b>에서 불립니다.</summary>
-  TSCProcChunkProc = reference to procedure(const AChunk: TBytes);
+  TProcChunkProc = reference to procedure(const AChunk: TBytes);
 
   /// <summary>목록에 실려 나오는 프로세스 한 항목.</summary>
-  TSCProcInfo = record
+  TProcInfo = record
     /// <summary>실행 파일 이름(경로 없음).</summary>
     Name: string;
 
@@ -135,7 +135,7 @@ type
   end;
 
   /// <summary>Job 하나와 그 뿌리 프로세스 핸들. <c>Run</c> 이 띄운 것을 나중에 세우려고 들고 있습니다.</summary>
-  TSCProcJobEntry = record
+  TProcJobEntry = record
     Job: THandle;
     Process: THandle;
   end;
@@ -153,10 +153,10 @@ type
   ///   늦게 온 응답이 다음 요청의 답 자리에 끼어들면 그때부터 모든 답이 한 칸씩 밀리고,
   ///   조용히 틀린 값을 주는 고장이라 찾을 수가 없기 때문입니다.
   /// </remarks>
-  TSCProcess = class
+  TProcess = class
   strict private
     class var FJobLock: TCriticalSection;
-    class var FJobs: TDictionary<Cardinal, TSCProcJobEntry>;
+    class var FJobs: TDictionary<Cardinal, TProcJobEntry>;
     class constructor Create;
     class destructor Destroy;
   private
@@ -173,7 +173,7 @@ type
     FLines: TQueue<string>;
     FLock: TCriticalSection;
     FMaxBuffer: Integer;
-    FOptions: TSCProcOptions;
+    FOptions: TProcOptions;
     FOutBuf: TBytes;
     FOutEof: Boolean;
     FOutLen: Integer;
@@ -201,9 +201,9 @@ type
     function  GetRunning: Boolean;
     function  GetStdErrText: string;
     procedure ReaderDone(ALineMode: Boolean);
-    class function Enumerate(APidFilter: Cardinal; const ANameFilter: string; AWithPath: Boolean): TArray<TSCProcInfo>; static;
-    class function ExecCore(const ACmdLine: string; const AOptions: TSCProcOptions; const AInput: TBytes;
-      const AIsCancelled: TSCProcCancelQuery; const AOnStdErr: TSCProcChunkProc): TSCProcRawResult; static;
+    class function Enumerate(APidFilter: Cardinal; const ANameFilter: string; AWithPath: Boolean): TArray<TProcInfo>; static;
+    class function ExecCore(const ACmdLine: string; const AOptions: TProcOptions; const AInput: TBytes;
+      const AIsCancelled: TProcCancelQuery; const AOnStdErr: TProcChunkProc): TProcRawResult; static;
     class function KillTreeByScan(APid: Cardinal): Boolean; static;
     class procedure RegisterJob(APid: Cardinal; AJob, AProcess: THandle); static;
     class procedure SweepJobs; static;
@@ -217,7 +217,7 @@ type
     /// <param name="AExe">실행 파일</param>
     /// <param name="AArgs">인자 배열</param>
     /// <param name="AOptions">인코딩 · 제한 시간 · 작업 디렉터리 · 환경변수</param>
-    constructor Create(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions); overload;
+    constructor Create(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions); overload;
 
     /// <summary>이미 조립된 명령행 한 줄로 세션을 준비합니다. 아직 띄우지 않습니다.</summary>
     /// <param name="ACmdLine">명령행 전체. 주의: 인용은 <b>부르는 쪽 책임</b>입니다(<c>SCQuoteArg</c> 를 쓰세요).</param>
@@ -230,7 +230,7 @@ type
     /// <summary>이미 조립된 명령행 한 줄과 선택 항목으로 세션을 준비합니다.</summary>
     /// <param name="ACmdLine">명령행 전체. 인용은 부르는 쪽 책임입니다.</param>
     /// <param name="AOptions">인코딩 · 제한 시간 · 작업 디렉터리 · 환경변수</param>
-    constructor CreateCmdLine(const ACmdLine: string; const AOptions: TSCProcOptions); overload;
+    constructor CreateCmdLine(const ACmdLine: string; const AOptions: TProcOptions); overload;
 
     /// <summary>살아 있으면 트리째 세우고 파이프·리더 스레드를 정리합니다.</summary>
     destructor Destroy; override;
@@ -255,12 +255,12 @@ type
     /// <param name="ALine">꺼낸 줄. 끝의 CR/LF 는 떼어 냅니다.</param>
     /// <param name="ATimeoutMs">제한 시간(ms). 0 이면 선택 항목의 <c>TimeoutMs</c>.</param>
     /// <returns>줄을 꺼냈으면 True. 자식이 출력을 끝냈거나(EOF) 제한 시간을 넘겼으면 False.</returns>
-    /// <exception cref="ESCProcessError">아직 <c>Start</c> 하지 않았거나, 이미 버려진(<c>Broken</c>) 인스턴스인 경우</exception>
+    /// <exception cref="EProcessError">아직 <c>Start</c> 하지 않았거나, 이미 버려진(<c>Broken</c>) 인스턴스인 경우</exception>
     /// <remarks>주의: 제한 시간을 넘기면 트리를 세우고 <c>Broken</c> 을 세웁니다. 그 뒤로는 쓸 수 없습니다.</remarks>
     function  ReadLine(out ALine: string; ATimeoutMs: Cardinal = 0): Boolean;
 
     /// <summary>파이프를 만들고 자식을 띄웁니다. 리더 스레드가 곧바로 출력을 빨아들이기 시작합니다.</summary>
-    /// <exception cref="ESCProcessError">파이프를 만들지 못했거나 <c>CreateProcess</c> 가 실패한 경우</exception>
+    /// <exception cref="EProcessError">파이프를 만들지 못했거나 <c>CreateProcess</c> 가 실패한 경우</exception>
     procedure Start;
 
     /// <summary>자식과 그 손자까지 강제로 세웁니다(Job Object).</summary>
@@ -274,12 +274,12 @@ type
 
     /// <summary>자식의 표준입력에 그대로 씁니다(줄바꿈을 붙이지 않습니다).</summary>
     /// <param name="AText">보낼 문자열</param>
-    /// <exception cref="ESCProcessError">시작 전이거나 버려진 인스턴스이거나 쓰기가 실패한 경우</exception>
+    /// <exception cref="EProcessError">시작 전이거나 버려진 인스턴스이거나 쓰기가 실패한 경우</exception>
     procedure Write(const AText: string);
 
     /// <summary>자식의 표준입력에 한 줄을 씁니다(<c>#10</c> 을 붙입니다).</summary>
     /// <param name="AText">보낼 줄</param>
-    /// <exception cref="ESCProcessError">시작 전이거나 버려진 인스턴스이거나 쓰기가 실패한 경우</exception>
+    /// <exception cref="EProcessError">시작 전이거나 버려진 인스턴스이거나 쓰기가 실패한 경우</exception>
     procedure WriteLine(const AText: string);
 
     /// <summary>
@@ -295,7 +295,7 @@ type
     ///   따로 살아남아야 하는 것을 띄울 때는 그 값을 False 로 두세요.
     ///   주의: 창을 띄우지 않는 경우(<c>ShowWindow=False</c>) 표준입출력은 모두 <c>NUL</c> 로 갑니다.
     /// </remarks>
-    class function Run(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions): Cardinal; overload; static;
+    class function Run(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions): Cardinal; overload; static;
 
     /// <summary>기본 선택 항목으로 자식을 띄우고 기다리지 않습니다.</summary>
     /// <param name="AExe">실행 파일</param>
@@ -309,7 +309,7 @@ type
     /// <param name="AOptions">선택 항목</param>
     /// <returns>종료 코드와 출력. 띄우지 못했으면 <c>SC_PROC_SPAWN_FAILED</c>, 제한 시간을 넘겼으면 <c>SC_PROC_TIMEOUT</c>.</returns>
     /// <remarks>주의: 자식의 표준입력은 <c>NUL</c> 입니다 — 그러지 않으면 자격 증명을 묻는 도구가 영원히 기다립니다.</remarks>
-    class function Exec(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions): TSCProcResult; overload; static;
+    class function Exec(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions): TProcResult; overload; static;
 
     /// <summary>제한 시간과 작업 디렉터리만 지정해 캡처 실행합니다.</summary>
     /// <param name="AExe">실행 파일</param>
@@ -317,14 +317,14 @@ type
     /// <param name="ATimeoutMs">제한 시간(ms). 0 이면 무제한.</param>
     /// <param name="AWorkDir">작업 디렉터리</param>
     /// <returns>종료 코드와 출력</returns>
-    class function Exec(const AExe: string; const AArgs: array of string; ATimeoutMs: Cardinal = 30000; const AWorkDir: string = ''): TSCProcResult; overload; static;
+    class function Exec(const AExe: string; const AArgs: array of string; ATimeoutMs: Cardinal = 30000; const AWorkDir: string = ''): TProcResult; overload; static;
 
     /// <summary>이미 조립된 명령행 한 줄로 캡처 실행합니다.</summary>
     /// <param name="ACmdLine">명령행 전체. 주의: 인용은 <b>부르는 쪽 책임</b>입니다(<c>SCQuoteArg</c> 를 쓰세요).</param>
     /// <param name="AOptions">선택 항목</param>
     /// <returns>종료 코드와 출력</returns>
     /// <remarks>주의: <c>cmd.exe /c</c> 로 감싸지 마세요 — <c>cmd</c> 는 따옴표가 정확히 둘이 아니면 닫는 따옴표를 벗깁니다. 셸 기능이 필요하면 <c>cmd.exe</c> 를 대상으로 <b>명시</b>하세요.</remarks>
-    class function ExecCmdLine(const ACmdLine: string; const AOptions: TSCProcOptions): TSCProcResult; static;
+    class function ExecCmdLine(const ACmdLine: string; const AOptions: TProcOptions): TProcResult; static;
 
     /// <summary>자식을 띄워 끝까지 기다리고, 출력을 <b>바이트 그대로</b> 돌려줍니다.</summary>
     /// <param name="AExe">실행 파일</param>
@@ -340,15 +340,15 @@ type
     ///   주의: <c>AIsCancelled</c>·<c>AOnStdErr</c> 는 <b>부른 스레드</b>에서 불립니다. 화면을 만지려면 부르는 쪽이 메인으로 넘깁니다.
     ///   주의: 출력에 상한을 두지 않습니다(<c>MaxBufferBytes</c> 는 세션 판의 것) — 큰 blob 을 그대로 받아야 한다.
     /// </remarks>
-    class function ExecRaw(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions;
-      const AInput: TBytes; const AIsCancelled: TSCProcCancelQuery = nil;
-      const AOnStdErr: TSCProcChunkProc = nil): TSCProcRawResult; static;
+    class function ExecRaw(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions;
+      const AInput: TBytes; const AIsCancelled: TProcCancelQuery = nil;
+      const AOnStdErr: TProcChunkProc = nil): TProcRawResult; static;
 
     /// <summary>PID 로 프로세스 하나를 찾습니다.</summary>
     /// <param name="APid">찾을 PID</param>
     /// <param name="AInfo">찾은 항목</param>
     /// <returns>찾았으면 True</returns>
-    class function Find(APid: Cardinal; out AInfo: TSCProcInfo): Boolean; static;
+    class function Find(APid: Cardinal; out AInfo: TProcInfo): Boolean; static;
 
     /// <summary>그 PID 가 지금 살아 있는지 봅니다.</summary>
     /// <param name="APid">볼 PID</param>
@@ -377,7 +377,7 @@ type
 
     /// <summary>지금 살아 있는 프로세스를 모두 나열합니다.</summary>
     /// <returns>PID · 부모 PID · 이름 · 경로 · 세션. 주의: 권한이 없어 경로를 못 얻은 항목도 <b>빠지지 않습니다</b>(경로가 빈 문자열).</returns>
-    class function List: TArray<TSCProcInfo>; static;
+    class function List: TArray<TProcInfo>; static;
 
     /// <summary>지금 살아 있는 프로세스를 <b>이름·PID·부모 PID 만</b> 채워 나열합니다.</summary>
     /// <returns>
@@ -392,12 +392,12 @@ type
     ///   경로나 세션이 필요하면 <c>List</c> 를 쓰세요.
     ///   주의: 항목 수는 <c>List</c> 와 <b>같습니다</b> — 권한이 없어도 항목을 버리지 않습니다.
     /// </remarks>
-    class function ListBasic: TArray<TSCProcInfo>; static;
+    class function ListBasic: TArray<TProcInfo>; static;
 
     /// <summary>이름으로 걸러 나열합니다.</summary>
     /// <param name="AName">실행 파일 이름. 대소문자를 구분하지 않습니다.</param>
     /// <returns>이름이 맞는 항목들</returns>
-    class function ListByName(const AName: string): TArray<TSCProcInfo>; static;
+    class function ListByName(const AName: string): TArray<TProcInfo>; static;
 
     /// <summary>제한 시간을 넘겨 버려진 인스턴스이면 True. 그 뒤로는 주고받을 수 없습니다.</summary>
     property Broken: Boolean read FBroken;
@@ -500,7 +500,7 @@ type
   end;
 
   // 주의: RTL 에 JOBOBJECT_BASIC_ACCOUNTING_INFORMATION 이 없다. ActiveProcesses 만 쓴다.
-  TSCJobAccounting = record
+  TJobAccounting = record
     TotalUserTime: Int64;
     TotalKernelTime: Int64;
     ThisPeriodTotalUserTime: Int64;
@@ -532,12 +532,12 @@ function QueryFullProcessImageNameW(hProcess: THandle; dwFlags: DWORD; lpExeName
   var lpdwSize: DWORD): BOOL; stdcall; external kernel32 name 'QueryFullProcessImageNameW';
 
 type
-  TSCProcSpawn = record
+  TProcSpawn = record
     CmdLine: string;
     ErrorText: string;
     InJob: Boolean;
     Job: THandle;
-    Options: TSCProcOptions;
+    Options: TProcOptions;
     Pid: Cardinal;
     Process: THandle;
     Redirect: Boolean;
@@ -547,19 +547,19 @@ type
     Thread: THandle;
   end;
 
-  TSCProcReader = class(TThread)
+  TProcReader = class(TThread)
   private
     FLineMode: Boolean;
-    FOwner: TSCProcess;
+    FOwner: TProcess;
     FPipe: THandle;
   protected
     procedure Execute; override;
   public
-    constructor Create(AOwner: TSCProcess; APipe: THandle; ALineMode: Boolean);
+    constructor Create(AOwner: TProcess; APipe: THandle; ALineMode: Boolean);
   end;
 
   /// <summary>자식 stdin 에 바이트를 다 쓰고 닫는다 — <c>ExecCore</c> 의 드레인 고리와 나란히 돈다.</summary>
-  TSCProcInputWriter = class(TThread)
+  TProcInputWriter = class(TThread)
   private
     FData: TBytes;
     FPipe: THandle;
@@ -756,7 +756,7 @@ begin
 end;
 
 /// <summary>자식의 원시 출력 바이트를 문자열로 옮깁니다. 계약상 절대 예외를 내지 않습니다.</summary>
-function DecodeChildOutput(const ABytes: TBytes; AOffset, ASize: Integer; AEncoding: TSCProcEncoding): string;
+function DecodeChildOutput(const ABytes: TBytes; AOffset, ASize: Integer; AEncoding: TProcEncoding): string;
 begin
   if ASize <= 0 then
   begin
@@ -793,7 +793,7 @@ begin
 end;
 
 /// <summary>문자열을 자식 stdin 에 보낼 바이트로 옮깁니다.</summary>
-function EncodeChildInput(const AText: string; AEncoding: TSCProcEncoding): TBytes;
+function EncodeChildInput(const AText: string; AEncoding: TProcEncoding): TBytes;
 begin
   var LCodePage: Cardinal := CP_UTF8;
 
@@ -950,7 +950,7 @@ end;
 ///   자식을 만들어 Job 에 넣고 재개합니다.
 ///   주의: 순서(CREATE_SUSPENDED → Assign → Resume)를 지켜야 그 사이에 자식이 띄운 손자가 빠져나가지 않습니다.
 /// </summary>
-function SpawnProcess(var ASpawn: TSCProcSpawn): Boolean;
+function SpawnProcess(var ASpawn: TProcSpawn): Boolean;
 begin
   Result := False;
   ASpawn.ErrorText := '';
@@ -1156,7 +1156,7 @@ begin
 end;
 
 /// <summary>띄운 자식을 트리째 세웁니다. Job 에 들지 못했으면 뿌리만 세웁니다(손자가 남습니다).</summary>
-procedure KillSpawnTree(const ASpawn: TSCProcSpawn);
+procedure KillSpawnTree(const ASpawn: TProcSpawn);
 begin
   if ASpawn.InJob then
   begin
@@ -1329,7 +1329,7 @@ begin
     Exit(False);
   end;
 
-  var LAcc: TSCJobAccounting;
+  var LAcc: TJobAccounting;
   ZeroMemory(@LAcc, SizeOf(LAcc));
 
   if not QueryInformationJobObject(AJob, JobObjectBasicAccountingInformation, @LAcc, SizeOf(LAcc), nil) then
@@ -1369,8 +1369,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCProcEncodingHelper'}
-function TSCProcEncodingHelper.ToString: string;
+{$REGION 'TProcEncodingHelper'}
+function TProcEncodingHelper.ToString: string;
 begin
   case Self of
     peUtf8:
@@ -1393,16 +1393,16 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCProcOptions'}
-class function TSCProcOptions.Create: TSCProcOptions;
+{$REGION 'TProcOptions'}
+class function TProcOptions.Create: TProcOptions;
 begin
-  Result := Default(TSCProcOptions);
+  Result := Default(TProcOptions);
   Result.Encoding := peAuto;
   Result.KillOnParentExit := True;
   Result.TimeoutMs := 30000;
 end;
 
-procedure TSCProcOptions.PutEnv(const AName, AValue: string);
+procedure TProcOptions.PutEnv(const AName, AValue: string);
 begin
   for var I := 0 to High(Env) do
   begin
@@ -1417,8 +1417,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCProcReader'}
-constructor TSCProcReader.Create(AOwner: TSCProcess; APipe: THandle; ALineMode: Boolean);
+{$REGION 'TProcReader'}
+constructor TProcReader.Create(AOwner: TProcess; APipe: THandle; ALineMode: Boolean);
 begin
   inherited Create(True);
   FOwner := AOwner;
@@ -1427,7 +1427,7 @@ begin
   FreeOnTerminate := False;
 end;
 
-procedure TSCProcReader.Execute;
+procedure TProcReader.Execute;
 begin
   var LBuf: TBytes;
   SetLength(LBuf, 8192);
@@ -1485,8 +1485,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCProcInputWriter'}
-constructor TSCProcInputWriter.Create(APipe: THandle; const AData: TBytes);
+{$REGION 'TProcInputWriter'}
+constructor TProcInputWriter.Create(APipe: THandle; const AData: TBytes);
 begin
   FPipe := APipe;
   FData := AData;
@@ -1495,7 +1495,7 @@ begin
   inherited Create(False);
 end;
 
-procedure TSCProcInputWriter.Execute;
+procedure TProcInputWriter.Execute;
 begin
   var LPos := 0;
 
@@ -1523,7 +1523,7 @@ begin
   CloseIfOpen(FPipe);
 end;
 
-procedure TSCProcInputWriter.StopAndWait;
+procedure TProcInputWriter.StopAndWait;
 begin
   Terminate;
 
@@ -1541,14 +1541,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCProcess'}
-class constructor TSCProcess.Create;
+{$REGION 'TProcess'}
+class constructor TProcess.Create;
 begin
   FJobLock := TCriticalSection.Create;
-  FJobs := TDictionary<Cardinal, TSCProcJobEntry>.Create;
+  FJobs := TDictionary<Cardinal, TProcJobEntry>.Create;
 end;
 
-class destructor TSCProcess.Destroy;
+class destructor TProcess.Destroy;
 begin
   // Job 핸들을 닫으면 KILL_ON_JOB_CLOSE 가 걸린 트리는 함께 죽는다 — 의도한 마지막 안전망이다.
   for var LPair in FJobs do
@@ -1562,22 +1562,22 @@ begin
   FJobLock.Free;
 end;
 
-constructor TSCProcess.Create(const AExe: string; const AArgs: array of string);
+constructor TProcess.Create(const AExe: string; const AArgs: array of string);
 begin
-  Create(AExe, AArgs, TSCProcOptions.Create);
+  Create(AExe, AArgs, TProcOptions.Create);
 end;
 
-constructor TSCProcess.Create(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions);
+constructor TProcess.Create(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions);
 begin
   CreateCmdLine(SCBuildCmdLine(AExe, AArgs), AOptions);
 end;
 
-constructor TSCProcess.CreateCmdLine(const ACmdLine: string);
+constructor TProcess.CreateCmdLine(const ACmdLine: string);
 begin
-  CreateCmdLine(ACmdLine, TSCProcOptions.Create);
+  CreateCmdLine(ACmdLine, TProcOptions.Create);
 end;
 
-constructor TSCProcess.CreateCmdLine(const ACmdLine: string; const AOptions: TSCProcOptions);
+constructor TProcess.CreateCmdLine(const ACmdLine: string; const AOptions: TProcOptions);
 begin
   inherited Create;
   FCmdLine := ACmdLine;
@@ -1591,7 +1591,7 @@ begin
   SetLength(FErrBuf, 8192);
 end;
 
-destructor TSCProcess.Destroy;
+destructor TProcess.Destroy;
 begin
   if FStarted then
   begin
@@ -1632,7 +1632,7 @@ begin
   inherited;
 end;
 
-procedure TSCProcess.ClearStdErr;
+procedure TProcess.ClearStdErr;
 begin
   FLock.Enter;
   try
@@ -1643,7 +1643,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.CloseInput;
+procedure TProcess.CloseInput;
 begin
   FWriteLock.Enter;
   try
@@ -1653,7 +1653,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.CloseInputForced;
+procedure TProcess.CloseInputForced;
 begin
   // 주의: 소멸자에서는 자물쇠를 무한정 기다리지 않는다. 다른 스레드가 Write 안에서 — 파이프가
   //   가득 찬 WriteFile 에서 — 막혀 있으면 그 자물쇠는 영영 안 풀리고, 소멸이 그 자리에서
@@ -1688,7 +1688,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.ExtractLines;
+procedure TProcess.ExtractLines;
 begin
   var LStart := 0;
 
@@ -1741,7 +1741,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.FeedErr(const ABuf: TBytes; ACount: Integer);
+procedure TProcess.FeedErr(const ABuf: TBytes; ACount: Integer);
 begin
   FLock.Enter;
   try
@@ -1772,7 +1772,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.FeedOut(const ABuf: TBytes; ACount: Integer);
+procedure TProcess.FeedOut(const ABuf: TBytes; ACount: Integer);
 begin
   FLock.Enter;
   try
@@ -1793,24 +1793,24 @@ begin
   FLineEvent.SetEvent;
 end;
 
-class function TSCProcess.Exec(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions): TSCProcResult;
+class function TProcess.Exec(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions): TProcResult;
 begin
   Result := ExecCmdLine(SCBuildCmdLine(AExe, AArgs), AOptions);
 end;
 
-class function TSCProcess.Exec(const AExe: string; const AArgs: array of string; ATimeoutMs: Cardinal; const AWorkDir: string): TSCProcResult;
+class function TProcess.Exec(const AExe: string; const AArgs: array of string; ATimeoutMs: Cardinal; const AWorkDir: string): TProcResult;
 begin
-  var LOptions := TSCProcOptions.Create;
+  var LOptions := TProcOptions.Create;
   LOptions.TimeoutMs := ATimeoutMs;
   LOptions.WorkDir := AWorkDir;
   Result := ExecCmdLine(SCBuildCmdLine(AExe, AArgs), LOptions);
 end;
 
-class function TSCProcess.ExecCmdLine(const ACmdLine: string; const AOptions: TSCProcOptions): TSCProcResult;
+class function TProcess.ExecCmdLine(const ACmdLine: string; const AOptions: TProcOptions): TProcResult;
 begin
   var LRaw := ExecCore(ACmdLine, AOptions, nil, nil, nil);
 
-  Result := Default(TSCProcResult);
+  Result := Default(TProcResult);
   Result.ElapsedMs := LRaw.ElapsedMs;
   Result.ExitCode := LRaw.ExitCode;
   Result.SpawnFailed := LRaw.SpawnFailed;
@@ -1838,16 +1838,16 @@ begin
   end;
 end;
 
-class function TSCProcess.ExecRaw(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions;
-  const AInput: TBytes; const AIsCancelled: TSCProcCancelQuery; const AOnStdErr: TSCProcChunkProc): TSCProcRawResult;
+class function TProcess.ExecRaw(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions;
+  const AInput: TBytes; const AIsCancelled: TProcCancelQuery; const AOnStdErr: TProcChunkProc): TProcRawResult;
 begin
   Result := ExecCore(SCBuildCmdLine(AExe, AArgs), AOptions, AInput, AIsCancelled, AOnStdErr);
 end;
 
-class function TSCProcess.ExecCore(const ACmdLine: string; const AOptions: TSCProcOptions; const AInput: TBytes;
-  const AIsCancelled: TSCProcCancelQuery; const AOnStdErr: TSCProcChunkProc): TSCProcRawResult;
+class function TProcess.ExecCore(const ACmdLine: string; const AOptions: TProcOptions; const AInput: TBytes;
+  const AIsCancelled: TProcCancelQuery; const AOnStdErr: TProcChunkProc): TProcRawResult;
 begin
-  Result := Default(TSCProcRawResult);
+  Result := Default(TProcRawResult);
   Result.ExitCode := SC_PROC_SPAWN_FAILED;
   Result.SpawnFailed := True;
 
@@ -1912,7 +1912,7 @@ begin
     end;
   end;
 
-  var LSpawn := Default(TSCProcSpawn);
+  var LSpawn := Default(TProcSpawn);
   LSpawn.CmdLine := ACmdLine;
   LSpawn.Options := AOptions;
   LSpawn.Redirect := True;
@@ -1941,11 +1941,11 @@ begin
   CloseIfOpen(LErrWrite);
   CloseIfOpen(LInRead);
 
-  var LWriter: TSCProcInputWriter := nil;
+  var LWriter: TProcInputWriter := nil;
 
   if LInWrite <> 0 then
   begin
-    LWriter := TSCProcInputWriter.Create(LInWrite, AInput);
+    LWriter := TProcInputWriter.Create(LInWrite, AInput);
     // 이제 닫는 것은 쓰는 스레드의 몫이다.
     LInWrite := 0;
   end;
@@ -2135,7 +2135,7 @@ begin
   Result.ElapsedMs := Integer(GetTickCount64 - LStart);
 end;
 
-class function TSCProcess.Enumerate(APidFilter: Cardinal; const ANameFilter: string; AWithPath: Boolean): TArray<TSCProcInfo>;
+class function TProcess.Enumerate(APidFilter: Cardinal; const ANameFilter: string; AWithPath: Boolean): TArray<TProcInfo>;
 begin
   Result := nil;
 
@@ -2175,7 +2175,7 @@ begin
         SetLength(Result, LCount * 2);
       end;
 
-      var LInfo := Default(TSCProcInfo);
+      var LInfo := Default(TProcInfo);
       LInfo.Pid := LEntry.th32ProcessID;
       LInfo.ParentPid := LEntry.th32ParentProcessID;
       LInfo.Name := LEntry.szExeFile;
@@ -2218,10 +2218,10 @@ begin
   end;
 end;
 
-class function TSCProcess.Find(APid: Cardinal; out AInfo: TSCProcInfo): Boolean;
+class function TProcess.Find(APid: Cardinal; out AInfo: TProcInfo): Boolean;
 begin
   Result := False;
-  AInfo := Default(TSCProcInfo);
+  AInfo := Default(TProcInfo);
 
   // 주의: 하나를 찾자고 <b>모든</b> 프로세스의 경로를 묻지 않는다 — 그것만으로 호출당 40ms 가 든다.
   var LFound := Enumerate(APid, '', True);
@@ -2232,7 +2232,7 @@ begin
   end;
 end;
 
-function TSCProcess.GetExitCode: Integer;
+function TProcess.GetExitCode: Integer;
 begin
   if FProcess = 0 then
   begin
@@ -2250,12 +2250,12 @@ begin
   end;
 end;
 
-function TSCProcess.GetRunning: Boolean;
+function TProcess.GetRunning: Boolean;
 begin
   Result := (FProcess <> 0) and (WaitForSingleObject(FProcess, 0) = WAIT_TIMEOUT);
 end;
 
-function TSCProcess.GetStdErrText: string;
+function TProcess.GetStdErrText: string;
 begin
   FLock.Enter;
   try
@@ -2265,19 +2265,19 @@ begin
   end;
 end;
 
-class function TSCProcess.IsRunning(APid: Cardinal): Boolean;
+class function TProcess.IsRunning(APid: Cardinal): Boolean;
 begin
   // 주의: 스냅샷으로 전 프로세스를 훑지 않는다 — 호출당 40~50ms 라 폴링 루프에 쓰면 그대로 드러난다
   //   (10회에 431ms → 0ms).
   Result := PidIsAlive(APid);
 end;
 
-class function TSCProcess.IsRunning(const AName: string): Boolean;
+class function TProcess.IsRunning(const AName: string): Boolean;
 begin
   Result := Length(ListByName(AName)) > 0;
 end;
 
-class function TSCProcess.Kill(APid: Cardinal): Boolean;
+class function TProcess.Kill(APid: Cardinal): Boolean;
 begin
   Result := False;
 
@@ -2294,7 +2294,7 @@ begin
   end;
 end;
 
-class function TSCProcess.KillTree(APid: Cardinal): Boolean;
+class function TProcess.KillTree(APid: Cardinal): Boolean;
 begin
   Result := False;
   if APid = 0 then
@@ -2304,7 +2304,7 @@ begin
 
   FJobLock.Enter;
   try
-    var LEntry: TSCProcJobEntry;
+    var LEntry: TProcJobEntry;
     if FJobs.TryGetValue(APid, LEntry) then
     begin
       // 주의: 등록부에는 <b>시체가 남아 있다</b> — SweepJobs 는 Run 진입 때만 돌기 때문이다.
@@ -2330,7 +2330,7 @@ begin
   Result := KillTreeByScan(APid);
 end;
 
-class function TSCProcess.KillTreeByScan(APid: Cardinal): Boolean;
+class function TProcess.KillTreeByScan(APid: Cardinal): Boolean;
 begin
   // 주의: 뿌리가 이미 죽었어도 <b>자손 사냥은 한다</b>. Windows 는 고아를 다른 부모에게 넘기지
   //   않으므로 손자의 ParentPid 는 죽은 PID 를 그대로 가리킨다 — 여기서 그만두면 「직계 자식이
@@ -2392,34 +2392,34 @@ begin
   end;
 end;
 
-class function TSCProcess.List: TArray<TSCProcInfo>;
+class function TProcess.List: TArray<TProcInfo>;
 begin
   Result := Enumerate(0, '', True);
 end;
 
-class function TSCProcess.ListBasic: TArray<TSCProcInfo>;
+class function TProcess.ListBasic: TArray<TProcInfo>;
 begin
   // 스냅샷이 늘 채워 주는 것만 쓴다 — 경로·세션을 캐는 프로세스당 세 번의 호출을 통째로 건너뛴다.
   Result := Enumerate(0, '', False);
 end;
 
-class function TSCProcess.ListByName(const AName: string): TArray<TSCProcInfo>;
+class function TProcess.ListByName(const AName: string): TArray<TProcInfo>;
 begin
   Result := Enumerate(0, AName, True);
 end;
 
-function TSCProcess.ReadLine(out ALine: string; ATimeoutMs: Cardinal): Boolean;
+function TProcess.ReadLine(out ALine: string; ATimeoutMs: Cardinal): Boolean;
 begin
   ALine := '';
 
   if not FStarted then
   begin
-    raise ESCProcessError.Create(SRes(@SProcessNotStartedRead));
+    raise EProcessError.Create(SRes(@SProcessNotStartedRead));
   end;
 
   if FBroken then
   begin
-    raise ESCProcessError.Create(SRes(@SProcessTimedOutRestart));
+    raise EProcessError.Create(SRes(@SProcessTimedOutRestart));
   end;
 
   var LTimeout := ATimeoutMs;
@@ -2471,7 +2471,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.ReaderDone(ALineMode: Boolean);
+procedure TProcess.ReaderDone(ALineMode: Boolean);
 begin
   if not ALineMode then
   begin
@@ -2496,7 +2496,7 @@ begin
   FLineEvent.SetEvent;
 end;
 
-class procedure TSCProcess.RegisterJob(APid: Cardinal; AJob, AProcess: THandle);
+class procedure TProcess.RegisterJob(APid: Cardinal; AJob, AProcess: THandle);
 begin
   FJobLock.Enter;
   try
@@ -2504,14 +2504,14 @@ begin
     //   프로세스가 끝날 때까지 영영 새어 나간다(AddOrSetValue 는 값만 갈아 끼운다).
     //   옛 Job 을 닫으면 KILL_ON_JOB_CLOSE 로 그 트리가 함께 죽지만, 그 자리의 PID 가 이미
     //   재사용됐다는 것은 뿌리가 사라졌다는 뜻이라 의도한 마지막 안전망이 도는 것이다.
-    var LOld: TSCProcJobEntry;
+    var LOld: TProcJobEntry;
     if FJobs.TryGetValue(APid, LOld) then
     begin
       CloseIfOpen(LOld.Process);
       CloseIfOpen(LOld.Job);
     end;
 
-    var LEntry := Default(TSCProcJobEntry);
+    var LEntry := Default(TProcJobEntry);
     LEntry.Job := AJob;
     LEntry.Process := AProcess;
     FJobs.AddOrSetValue(APid, LEntry);
@@ -2520,12 +2520,12 @@ begin
   end;
 end;
 
-class function TSCProcess.Run(const AExe: string; const AArgs: array of string; const AOptions: TSCProcOptions): Cardinal;
+class function TProcess.Run(const AExe: string; const AArgs: array of string; const AOptions: TProcOptions): Cardinal;
 begin
   Result := 0;
   SweepJobs;
 
-  var LSpawn := Default(TSCProcSpawn);
+  var LSpawn := Default(TProcSpawn);
   LSpawn.CmdLine := SCBuildCmdLine(AExe, AArgs);
   LSpawn.Options := AOptions;
 
@@ -2577,16 +2577,16 @@ begin
   Result := LSpawn.Pid;
 end;
 
-class function TSCProcess.Run(const AExe: string; const AArgs: array of string): Cardinal;
+class function TProcess.Run(const AExe: string; const AArgs: array of string): Cardinal;
 begin
-  Result := Run(AExe, AArgs, TSCProcOptions.Create);
+  Result := Run(AExe, AArgs, TProcOptions.Create);
 end;
 
-procedure TSCProcess.Start;
+procedure TProcess.Start;
 begin
   if FStarted then
   begin
-    raise ESCProcessError.Create(SRes(@SProcessAlreadyStarted));
+    raise EProcessError.Create(SRes(@SProcessAlreadyStarted));
   end;
 
   var LSA := Default(TSecurityAttributes);
@@ -2599,25 +2599,25 @@ begin
 
   if not CreatePipe(LInRead, FInWrite, @LSA, 0) then
   begin
-    raise ESCProcessError.CreateFmt(SRes(@SProcessCreatePipeStdinFailed), [SysErrorMessage(GetLastError)]);
+    raise EProcessError.CreateFmt(SRes(@SProcessCreatePipeStdinFailed), [SysErrorMessage(GetLastError)]);
   end;
 
   try
     if not CreatePipe(FOutRead, LOutWrite, @LSA, 0) then
     begin
-      raise ESCProcessError.CreateFmt(SRes(@SProcessCreatePipeStdoutFailed), [SysErrorMessage(GetLastError)]);
+      raise EProcessError.CreateFmt(SRes(@SProcessCreatePipeStdoutFailed), [SysErrorMessage(GetLastError)]);
     end;
 
     if not CreatePipe(FErrRead, LErrWrite, @LSA, 0) then
     begin
-      raise ESCProcessError.CreateFmt(SRes(@SProcessCreatePipeStderrFailed), [SysErrorMessage(GetLastError)]);
+      raise EProcessError.CreateFmt(SRes(@SProcessCreatePipeStderrFailed), [SysErrorMessage(GetLastError)]);
     end;
 
     SetHandleInformation(FInWrite, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(FOutRead, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(FErrRead, HANDLE_FLAG_INHERIT, 0);
 
-    var LSpawn := Default(TSCProcSpawn);
+    var LSpawn := Default(TProcSpawn);
     LSpawn.CmdLine := FCmdLine;
     LSpawn.Options := FOptions;
     LSpawn.Redirect := True;
@@ -2627,7 +2627,7 @@ begin
 
     if not SpawnProcess(LSpawn) then
     begin
-      raise ESCProcessError.Create(LSpawn.ErrorText);
+      raise EProcessError.Create(LSpawn.ErrorText);
     end;
 
     FInJob := LSpawn.InJob;
@@ -2645,13 +2645,13 @@ begin
 
   // 주의: stdin 에 쓰는 동안 누군가는 계속 읽고 있어야 한다 — 아니면 자식이 stdout 을 가득 채운 채
   //   블록되고 부모는 stdin 쓰기에서 막혀 서로 기다린다.
-  FReaderOut := TSCProcReader.Create(Self, FOutRead, True);
-  FReaderErr := TSCProcReader.Create(Self, FErrRead, False);
+  FReaderOut := TProcReader.Create(Self, FOutRead, True);
+  FReaderErr := TProcReader.Create(Self, FErrRead, False);
   FReaderOut.Start;
   FReaderErr.Start;
 end;
 
-class procedure TSCProcess.SweepJobs;
+class procedure TProcess.SweepJobs;
 begin
   FJobLock.Enter;
   try
@@ -2659,7 +2659,7 @@ begin
     try
       for var LPair in FJobs do
       begin
-        var LAcc: TSCJobAccounting;
+        var LAcc: TJobAccounting;
         ZeroMemory(@LAcc, SizeOf(LAcc));
 
         // 뿌리가 끝났어도 손자가 남아 있으면 Job 을 닫으면 안 된다(닫는 순간 죽는다).
@@ -2688,7 +2688,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.Terminate;
+procedure TProcess.Terminate;
 begin
   if FProcess = 0 then
   begin
@@ -2716,7 +2716,7 @@ begin
   WaitForSingleObject(FProcess, 2000);
 end;
 
-function TSCProcess.WaitFor(ATimeoutMs: Cardinal): Boolean;
+function TProcess.WaitFor(ATimeoutMs: Cardinal): Boolean;
 begin
   if FProcess = 0 then
   begin
@@ -2726,16 +2726,16 @@ begin
   Result := WaitForSingleObject(FProcess, ATimeoutMs) = WAIT_OBJECT_0;
 end;
 
-procedure TSCProcess.Write(const AText: string);
+procedure TProcess.Write(const AText: string);
 begin
   if not FStarted then
   begin
-    raise ESCProcessError.Create(SRes(@SProcessNotStartedWrite));
+    raise EProcessError.Create(SRes(@SProcessNotStartedWrite));
   end;
 
   if FBroken then
   begin
-    raise ESCProcessError.Create(SRes(@SProcessTimedOutRestart));
+    raise EProcessError.Create(SRes(@SProcessTimedOutRestart));
   end;
 
   if AText = '' then
@@ -2753,7 +2753,7 @@ begin
   try
     if FInWrite = 0 then
     begin
-      raise ESCProcessError.Create(SRes(@SProcessStdinClosed));
+      raise EProcessError.Create(SRes(@SProcessStdinClosed));
     end;
 
     var LWritten: DWORD := 0;
@@ -2762,12 +2762,12 @@ begin
     begin
       if not WriteFile(FInWrite, LBytes[LOffset], DWORD(Length(LBytes) - LOffset), LWritten, nil) then
       begin
-        raise ESCProcessError.CreateFmt(SRes(@SProcessStdinWriteFailed), [SysErrorMessage(GetLastError)]);
+        raise EProcessError.CreateFmt(SRes(@SProcessStdinWriteFailed), [SysErrorMessage(GetLastError)]);
       end;
 
       if LWritten = 0 then
       begin
-        raise ESCProcessError.Create(SRes(@SProcessStdinWroteZeroBytes));
+        raise EProcessError.Create(SRes(@SProcessStdinWroteZeroBytes));
       end;
 
       Inc(LOffset, Integer(LWritten));
@@ -2777,7 +2777,7 @@ begin
   end;
 end;
 
-procedure TSCProcess.WriteLine(const AText: string);
+procedure TProcess.WriteLine(const AText: string);
 begin
   Write(AText + #10);
 end;

@@ -21,7 +21,7 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCExcelTemplateItems: array[0..0] of TSCResStringItem;
+  CSCExcelTemplateItems: array[0..0] of TResStringItem;
 
 procedure FillTables;
 begin

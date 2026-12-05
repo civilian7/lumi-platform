@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCProperty — 컴포넌트의 그룹 프로퍼티(서브객체, 예: Border/Title/Description)용 베이스.
+///   TProperty — 컴포넌트의 그룹 프로퍼티(서브객체, 예: Border/Title/Description)용 베이스.
 ///   TSCPersistent(변경 알림·배치)에 다음을 특화한다:
 ///   (1) Owner 역참조 + GetOwner override — Object Inspector 그룹핑/스트리밍 문맥과
 ///       서브객체→소유 컨트롤 접근을 제공한다.
@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>서브객체 변경이 소유 컨트롤에 요구하는 갱신 종류.</summary>
-  TSCPropertyChange = (
+  TPropertyChange = (
     pcRepaint,    // 색·표시 등 — 재도색만
     pcRelayout    // 크기·폰트·표시 여부 등 — 부모 레이아웃 재계산까지
   );
@@ -31,9 +31,9 @@ type
   /// <summary>
   ///   변경 알림·Owner·DPI 훅을 제공하는 그룹 프로퍼티 베이스.
   /// </summary>
-  TSCProperty = class(TSCPersistent)
+  TProperty = class(TSCPersistent)
   strict private
-    FLastChange: TSCPropertyChange;
+    FLastChange: TPropertyChange;
     FOwner: TPersistent;
   protected
     /// <summary>OI/스트리밍 문맥용 소유자. 생성자에서 받은 AOwner 를 반환한다.</summary>
@@ -48,13 +48,13 @@ type
     /// <summary>변경 종류를 기록하고 알림을 발생시킨다(배치 중이면 지연). 소유 컨트롤 핸들러는
     ///   LastChange 로 재도색/재레이아웃을 판단한다.</summary>
     /// <param name="AKind">이 변경이 요구하는 갱신 종류.</param>
-    procedure Change(AKind: TSCPropertyChange);
+    procedure Change(AKind: TPropertyChange);
     /// <summary>DPI 변경 시 소유 컨트롤의 ChangeScale 에서 호출된다. 픽셀 값을 보관하는
     ///   서브클래스가 오버라이드하여 ScaleValue 로 재계산한다. 기본 구현은 무동작.</summary>
     procedure ChangeScale(M, D: Integer); virtual;
 
     /// <summary>가장 최근 Change 로 기록된 갱신 종류. 소유 컨트롤 OnChanged 핸들러가 읽는다.</summary>
-    property LastChange: TSCPropertyChange read FLastChange;
+    property LastChange: TPropertyChange read FLastChange;
     /// <summary>이 서브객체를 소유한 컨트롤/부모(생성자 AOwner).</summary>
     property Owner: TPersistent read FOwner;
   end;
@@ -73,7 +73,7 @@ type
   ///   기본값을 <c>FDefAll</c> 에 보관하고 <c>stored</c> 로 판정한다(<c>TBorder</c> 와 같은 방식).
   ///   이걸 빠뜨리면 손대지 않은 폼에도 <c>All</c> 이 매번 <c>.dfm</c> 에 기록된다.</para>
   /// </remarks>
-  TSCPadding = class(TSCProperty)
+  TSCPadding = class(TProperty)
   strict private
     FAll: Integer;
     FBottom: Integer;
@@ -113,9 +113,9 @@ type
 
 implementation
 
-{$REGION 'TSCProperty'}
+{$REGION 'TProperty'}
 
-constructor TSCProperty.Create(AOwner: TPersistent);
+constructor TProperty.Create(AOwner: TPersistent);
 begin
   inherited Create;
 
@@ -123,23 +123,23 @@ begin
   FLastChange := pcRepaint;
 end;
 
-procedure TSCProperty.Change(AKind: TSCPropertyChange);
+procedure TProperty.Change(AKind: TPropertyChange);
 begin
   FLastChange := AKind;
   Changed;   // TSCPersistent.Changed → OnChanged 발화(배치 중이면 지연)
 end;
 
-procedure TSCProperty.ChangeScale(M, D: Integer);
+procedure TProperty.ChangeScale(M, D: Integer);
 begin
   // 기본 무동작 — 픽셀 값을 보관하는 서브클래스가 오버라이드한다.
 end;
 
-function TSCProperty.GetOwner: TPersistent;
+function TProperty.GetOwner: TPersistent;
 begin
   Result := FOwner;
 end;
 
-function TSCProperty.ScaleValue(AValue, M, D: Integer): Integer;
+function TProperty.ScaleValue(AValue, M, D: Integer): Integer;
 begin
   if D = 0 then
   begin

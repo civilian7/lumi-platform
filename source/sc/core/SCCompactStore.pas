@@ -5,9 +5,9 @@
   주의: published 컬렉션을 그대로 두면 DFM 에 항목마다 「item … end」 블록과 속성 줄이 줄줄이 써져 양이 커진다.
     편집은 published 컬렉션(Object Inspector·편집기)으로 그대로 하고, 저장만 이 도구로 바꾼다:
       - 컬렉션 속성은 stored False
-      - DefineProperties 에서 TSCCompactStore.DefineCollection(Filer, 'XxxJson', 컬렉션, 'Xxx')
+      - DefineProperties 에서 TCompactStore.DefineCollection(Filer, 'XxxJson', 컬렉션, 'Xxx')
         → 문자열 목록 「( '…' '…' )」 — 항목 하나가 한 줄(기본값과 다른 속성만 담은 JSON 객체)
-      - 행 데이터 같은 것도 TSCCompactStore.DefineLines 로 한 행 한 줄
+      - 행 데이터 같은 것도 TCompactStore.DefineLines 로 한 행 한 줄
   주의: 압축·이진은 쓰지 않는다 — DFM 은 git 으로 관리한다. 한 항목만 바뀌면 diff 도 그 줄만 바뀌어야 한다.
     한 줄짜리 큰 JSON 도 안 된다(DFM 이 64자마다 끊어 줄이 밀린다).
   주의: 컬렉션 블록으로 저장된 DFM 도 published 라 그대로 읽힌다 — 다음 저장부터 이 형식으로 바뀐다.
@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>DFM 에 컬렉션은 항목마다 JSON 한 줄로, 문자열 목록은 문자열마다 한 줄로 저장·복원한다.</summary>
-  TSCCompactStore = class sealed
+  TCompactStore = class sealed
   public
     /// <summary>컬렉션 → 줄 목록. 항목 하나가 한 줄(기본값과 다른 공개 속성만 담은 JSON 객체).</summary>
     class function CollectionToLines(ACollection: TCollection): TArray<string>; static;
@@ -242,7 +242,7 @@ begin
   end;
 end;
 
-class function TSCCompactStore.CollectionToLines(ACollection: TCollection): TArray<string>;
+class function TCompactStore.CollectionToLines(ACollection: TCollection): TArray<string>;
 begin
   Result := nil;
   var LScratch: TCollection;
@@ -262,7 +262,7 @@ begin
   end;
 end;
 
-class procedure TSCCompactStore.LinesToCollection(const ALines: TArray<string>; ACollection: TCollection);
+class procedure TCompactStore.LinesToCollection(const ALines: TArray<string>; ACollection: TCollection);
 begin
   ACollection.BeginUpdate;
   try
@@ -310,7 +310,7 @@ end;
 type
   { DefineProperty 는 메서드 포인터를 받는다 — 한 번의 DefineProperty 동안만 사는 받는 쪽. 읽기·쓰기는 그 안에서
     바로 불린다(TReader/TWriter.DefineProperty 가 동기로 부른다). }
-  TSCCompactCollectionIO = class
+  TCompactCollectionIO = class
   strict private
     FCollection: TCollection;
   public
@@ -319,7 +319,7 @@ type
     procedure WriteData(Writer: TWriter);
   end;
 
-  TSCCompactLinesIO = class
+  TCompactLinesIO = class
   strict private
     FLines: TStrings;
   public
@@ -328,29 +328,29 @@ type
     procedure WriteData(Writer: TWriter);
   end;
 
-constructor TSCCompactCollectionIO.Create(ACollection: TCollection);
+constructor TCompactCollectionIO.Create(ACollection: TCollection);
 begin
   inherited Create;
   FCollection := ACollection;
 end;
 
-procedure TSCCompactCollectionIO.ReadData(Reader: TReader);
+procedure TCompactCollectionIO.ReadData(Reader: TReader);
 begin
-  TSCCompactStore.LinesToCollection(ReadLines(Reader), FCollection);
+  TCompactStore.LinesToCollection(ReadLines(Reader), FCollection);
 end;
 
-procedure TSCCompactCollectionIO.WriteData(Writer: TWriter);
+procedure TCompactCollectionIO.WriteData(Writer: TWriter);
 begin
-  WriteLines(Writer, TSCCompactStore.CollectionToLines(FCollection));
+  WriteLines(Writer, TCompactStore.CollectionToLines(FCollection));
 end;
 
-constructor TSCCompactLinesIO.Create(ALines: TStrings);
+constructor TCompactLinesIO.Create(ALines: TStrings);
 begin
   inherited Create;
   FLines := ALines;
 end;
 
-procedure TSCCompactLinesIO.ReadData(Reader: TReader);
+procedure TCompactLinesIO.ReadData(Reader: TReader);
 begin
   FLines.BeginUpdate;
   try
@@ -364,12 +364,12 @@ begin
   end;
 end;
 
-procedure TSCCompactLinesIO.WriteData(Writer: TWriter);
+procedure TCompactLinesIO.WriteData(Writer: TWriter);
 begin
   WriteLines(Writer, FLines.ToStringArray);
 end;
 
-class procedure TSCCompactStore.DefineCollection(AFiler: TFiler; const AName: string; ACollection: TCollection;
+class procedure TCompactStore.DefineCollection(AFiler: TFiler; const AName: string; ACollection: TCollection;
   const APublishedName: string);
 begin
   var LHas := Assigned(ACollection) and (ACollection.Count > 0);
@@ -385,7 +385,7 @@ begin
     end;
   end;
 
-  var IO := TSCCompactCollectionIO.Create(ACollection);
+  var IO := TCompactCollectionIO.Create(ACollection);
   try
     AFiler.DefineProperty(AName, IO.ReadData, IO.WriteData, LHas);
   finally
@@ -393,9 +393,9 @@ begin
   end;
 end;
 
-class procedure TSCCompactStore.DefineLines(AFiler: TFiler; const AName: string; ALines: TStrings);
+class procedure TCompactStore.DefineLines(AFiler: TFiler; const AName: string; ALines: TStrings);
 begin
-  var IO := TSCCompactLinesIO.Create(ALines);
+  var IO := TCompactLinesIO.Create(ALines);
   try
     AFiler.DefineProperty(AName, IO.ReadData, IO.WriteData, Assigned(ALines) and (ALines.Count > 0));
   finally

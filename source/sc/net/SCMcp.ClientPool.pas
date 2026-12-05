@@ -1,7 +1,7 @@
-﻿/// <summary>외부 MCP 서버 호출 풀 — TSCMcpRegistry 의 서버 정의를 사용해
+﻿/// <summary>외부 MCP 서버 호출 풀 — TMcpRegistry 의 서버 정의를 사용해
 /// MCP(JSON-RPC 2.0 over Streamable HTTP) 호출. tools/list 결과 메모리 캐싱 (24h TTL).
 /// 인증 헤더 자동 주입 (Bearer/Basic/Custom).
-/// 전송은 공용 [[SCHttp.Mcp]] 의 TSCMcpClient 를 재사용한다 (SSE 응답 파싱·페이지네이션 포함).
+/// 전송은 공용 [[SCHttp.Mcp]] 의 TMcpClient 를 재사용한다 (SSE 응답 파싱·페이지네이션 포함).
 /// 설계: docs/design/feature/core-mcp-agent.md.</summary>
 unit SCMcp.ClientPool;
 
@@ -17,7 +17,7 @@ uses
 
 type
   /// <summary>도구 메타데이터 (tools/list 결과 단일 항목).</summary>
-  TSCMcpToolDescriptor = record
+  TMcpToolDescriptor = record
     ServerId: string;
     Name: string;
     Description: string;
@@ -25,7 +25,7 @@ type
   end;
 
   /// <summary>외부 MCP 서버 호출 결과.</summary>
-  TSCMcpCallResult = record
+  TMcpCallResult = record
     Success: Boolean;
     Text: string;          { 성공 시 결과 텍스트 (content[0].text) }
     ErrorMessage: string;  { 실패 시 메시지 }
@@ -33,16 +33,16 @@ type
   end;
 
   /// <summary>외부 MCP 서버 호출 풀 + 캐시. 싱글톤.</summary>
-  TSCMcpClientPool = class
+  TMcpClientPool = class
   strict private
-    class var FInstance: TSCMcpClientPool;
+    class var FInstance: TMcpClientPool;
 
     class constructor Create;
     class destructor Destroy;
   private
     type
       TCacheEntry = record
-        Tools: TArray<TSCMcpToolDescriptor>;
+        Tools: TArray<TMcpToolDescriptor>;
         FetchedAt: TDateTime;
       end;
     var
@@ -54,19 +54,19 @@ type
     destructor Destroy; override;
 
     /// <summary>프로세스 전역 싱글톤 풀. 클래스 생성자에서 만들고 클래스 소멸자에서 해제한다.</summary>
-    class property Instance: TSCMcpClientPool read FInstance;
+    class property Instance: TMcpClientPool read FInstance;
 
     /// <summary>특정 서버의 도구 호출. 인증 헤더 자동 주입.</summary>
-    function  CallTool(const AServerId, AToolName: string; AArgs: TJsonObject): TSCMcpCallResult;
+    function  CallTool(const AServerId, AToolName: string; AArgs: TJsonObject): TMcpCallResult;
     /// <summary>캐시 강제 무효화 (서버 등록/제거 후).</summary>
     procedure InvalidateCache(const AServerId: string = '');
     /// <summary>등록된 서버 id 의 도구 목록 조회 (캐시 우선).
     /// AForce = True 면 캐시 무시하고 재조회.</summary>
-    function  ListTools(const AServerId: string; AForce: Boolean = False): TArray<TSCMcpToolDescriptor>;
+    function  ListTools(const AServerId: string; AForce: Boolean = False): TArray<TMcpToolDescriptor>;
     /// <summary>모든 활성 서버 + 로컬 자동 도구 통합 (호출자가 로컬을 별도 추가).
     /// 로컬은 ServerId='local' 또는 빈 문자열로 prefix 가 없음.
     /// 외부 서버는 ServerId.ToolName 형태로 상위에서 prefix 가능.</summary>
-    function  ListAllTools: TArray<TSCMcpToolDescriptor>;
+    function  ListAllTools: TArray<TMcpToolDescriptor>;
 
     /// <summary>캐시 TTL (초). 기본 86400 (24h).</summary>
     property CacheTtlSec: Integer read FCacheTtlSec write FCacheTtlSec;
@@ -84,7 +84,7 @@ uses
 {$ENDREGION}
 
 { 서버 정의의 인증 설정을 MCP 클라이언트에 적용 (Bearer/Basic/Custom 헤더). }
-procedure ApplyAuth(const AClient: TSCMcpClient; const AInfo: TSCMcpServerInfo);
+procedure ApplyAuth(const AClient: TMcpClient; const AInfo: TMcpServerInfo);
 begin
   case AInfo.Auth.Kind of
   akBearer:
@@ -107,19 +107,19 @@ begin
   end;
 end;
 
-{ TSCMcpClientPool }
+{ TMcpClientPool }
 
-class constructor TSCMcpClientPool.Create;
+class constructor TMcpClientPool.Create;
 begin
-  FInstance := TSCMcpClientPool.Create;
+  FInstance := TMcpClientPool.Create;
 end;
 
-class destructor TSCMcpClientPool.Destroy;
+class destructor TMcpClientPool.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCMcpClientPool.Create;
+constructor TMcpClientPool.Create;
 begin
   inherited;
 
@@ -128,7 +128,7 @@ begin
   FCacheTtlSec := 86400; { 24h }
 end;
 
-destructor TSCMcpClientPool.Destroy;
+destructor TMcpClientPool.Destroy;
 begin
   FCache.Free;
   FLock.Free;
@@ -136,11 +136,11 @@ begin
   inherited;
 end;
 
-function TSCMcpClientPool.ListTools(const AServerId: string; AForce: Boolean): TArray<TSCMcpToolDescriptor>;
+function TMcpClientPool.ListTools(const AServerId: string; AForce: Boolean): TArray<TMcpToolDescriptor>;
 begin
   Result := nil;
 
-  var LInfo := TSCMcpRegistry.Instance.GetServer(AServerId);
+  var LInfo := TMcpRegistry.Instance.GetServer(AServerId);
   if LInfo.Id = '' then
   begin
     Exit;
@@ -169,9 +169,9 @@ begin
     end;
   end;
 
-  { 원격 조회 — tools/list (공용 TSCMcpClient 전송 재사용) }
+  { 원격 조회 — tools/list (공용 TMcpClient 전송 재사용) }
   var LToolsArr: TJsonArray;
-  var LClient := TSCMcpClient.Create(LInfo.Url);
+  var LClient := TMcpClient.Create(LInfo.Url);
   try
     ApplyAuth(LClient, LInfo);
     try
@@ -207,11 +207,11 @@ begin
     end;
 
     { 필터 적용 }
-    var LFiltered: TArray<TSCMcpToolDescriptor>;
+    var LFiltered: TArray<TMcpToolDescriptor>;
     SetLength(LFiltered, 0);
     for var T in Result do
     begin
-      if TSCMcpRegistry.Instance.IsToolAllowed(LInfo, T.Name) then
+      if TMcpRegistry.Instance.IsToolAllowed(LInfo, T.Name) then
       begin
         LFiltered := LFiltered + [T];
       end;
@@ -234,11 +234,11 @@ begin
   end;
 end;
 
-function TSCMcpClientPool.ListAllTools: TArray<TSCMcpToolDescriptor>;
+function TMcpClientPool.ListAllTools: TArray<TMcpToolDescriptor>;
 begin
-  var LAll: TArray<TSCMcpToolDescriptor>;
+  var LAll: TArray<TMcpToolDescriptor>;
   SetLength(LAll, 0);
-  var LServers := TSCMcpRegistry.Instance.ListServers;
+  var LServers := TMcpRegistry.Instance.ListServers;
   for var S in LServers do
   begin
     if not S.Enabled then
@@ -253,11 +253,11 @@ begin
   Result := LAll;
 end;
 
-function TSCMcpClientPool.CallTool(const AServerId, AToolName: string; AArgs: TJsonObject): TSCMcpCallResult;
+function TMcpClientPool.CallTool(const AServerId, AToolName: string; AArgs: TJsonObject): TMcpCallResult;
 begin
-  Result := Default(TSCMcpCallResult);
+  Result := Default(TMcpCallResult);
 
-  var LInfo := TSCMcpRegistry.Instance.GetServer(AServerId);
+  var LInfo := TMcpRegistry.Instance.GetServer(AServerId);
   if LInfo.Id = '' then
   begin
     Result.ErrorMessage := 'Unknown server: ' + AServerId;
@@ -270,14 +270,14 @@ begin
     Exit;
   end;
 
-  if not TSCMcpRegistry.Instance.IsToolAllowed(LInfo, AToolName) then
+  if not TMcpRegistry.Instance.IsToolAllowed(LInfo, AToolName) then
   begin
     Result.ErrorMessage := 'Tool not allowed by filter: ' + AToolName;
     Exit;
   end;
 
   var LResult: TJsonObject;
-  var LClient := TSCMcpClient.Create(LInfo.Url);
+  var LClient := TMcpClient.Create(LInfo.Url);
   try
     ApplyAuth(LClient, LInfo);
     try
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-procedure TSCMcpClientPool.InvalidateCache(const AServerId: string);
+procedure TMcpClientPool.InvalidateCache(const AServerId: string);
 begin
   FLock.Enter;
   try

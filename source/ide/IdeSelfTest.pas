@@ -35,7 +35,7 @@ uses
 type
   { the self-check reaches protected parts (a class of this program's: the access a unit's own has) }
   TSplitterAccess = class(TDockSplitter);
-  TInspectorAccess = class(TSCObjectInspector);
+  TInspectorAccess = class(TObjectInspector);
 
 var
   Shell: TIdeShell;
@@ -643,7 +643,7 @@ begin
       { a value typed in the inspector: Backspace (WM_CHAR #8) takes the letter before the caret, Del the one after
         it - the text box's, not Edit > Delete's (that deleted the selected component) }
       var ValueInspector := TInspectorAccess(Shell.Inspector);
-      var HintItem: TSCInspectorItem := nil;
+      var HintItem: TInspectorItem := nil;
       for var Item in ValueInspector.VisibleItems do
         if SameText(Item.Caption, 'Hint') then
           HintItem := Item;
@@ -2559,7 +2559,7 @@ begin
       Format('%s: %d', [ReferenceName, LocalFound]));
     { View > Sticky Scroll: the editor gets one, then not }
     ExecuteCommand('view.stickyScroll');
-    var StickyMade := MenuEditor.FindComponent('StickyScroll') is TSCStickyScroll;
+    var StickyMade := MenuEditor.FindComponent('StickyScroll') is TStickyScroll;
     ExecuteCommand('view.stickyScroll');
     Check('view: sticky scroll', StickyMade and (MenuEditor.FindComponent('StickyScroll') = nil), BoolToStr(StickyMade, True));
     { View > Minimap and Word Wrap: on for the open editors, then off again }
@@ -2817,7 +2817,7 @@ begin
     var ReopenFile := TPath.Combine(ExtractFilePath(ParamStr(1)), 'reopen.txt');
     { (no BOM: a BOM decides the encoding by itself) }
     TFile.WriteAllBytes(ReopenFile, TEncoding.UTF8.GetBytes(#$D55C#$AE00));
-    var ReopenEditor := TSCCodeEditor.Create(nil);
+    var ReopenEditor := TCodeEditor.Create(nil);
     try
       ReopenEditor.Visible := False;
       ReopenEditor.Parent := Shell;
@@ -2831,7 +2831,7 @@ begin
     end;
     { the test at the caret: its method's, else its class's }
     var KeptTests := Shell.Testing.TestsFound;
-    var CaretTestEditor := TSCCodeEditor.Create(nil);
+    var CaretTestEditor := TCodeEditor.Create(nil);
     try
       CaretTestEditor.Visible := False;
       CaretTestEditor.Parent := Shell;
@@ -2994,7 +2994,7 @@ begin
     Check('inspector instances', (EditAt > 0) and (NewDesign.Designer.Selected = Placed) and
       Shell.Instances.Items[0].StartsWith('Form1: TForm1'), Shell.Instances.Items.CommaText);
     Shell.Inspector.Component := Placed;
-    var EventItem := TSCInspectorItem.Create(nil);
+    var EventItem := TInspectorItem.Create(nil);
     var EventEditor := TDesignEventEditor.Create(Shell.Inspector, EventItem, nil, nil);
     try
       EventItem.Instance := Placed;
@@ -3189,7 +3189,7 @@ begin
       EditedMenu.AddItem('Open', nil, 'Ctrl+O');
       EditedMenu.AddSeparator;
       EditedMenu.AddSubmenu('Recent').Items.Add.Caption := 'a.txt';
-      var MenuEditorWindow := TSCInspectorCollectionDialog.CreateFor(EditedMenu.Items);
+      var MenuEditorWindow := TInspectorCollectionDialog.CreateFor(EditedMenu.Items);
       try
         MenuEditorWindow.Show;
         Pump;
@@ -3222,7 +3222,7 @@ begin
       ModelessStage := 'pump';
       Pump;
       ModelessStage := 'look';
-      var DesignerWindow := TSCInspectorCollectionDialog(DesignWindowOf(OpenedMenu));
+      var DesignerWindow := TInspectorCollectionDialog(DesignWindowOf(OpenedMenu));
       { Visible reads False here (the SC dialog's own flag): the window's, and not modal }
       var OpenedModeless := Assigned(DesignerWindow) and not (fsModal in DesignerWindow.FormState);
       var OnScreen := Assigned(DesignerWindow) and DesignerWindow.HandleAllocated and IsWindowVisible(DesignerWindow.Handle);
@@ -3990,7 +3990,7 @@ begin
     var InspectQuickFile := TPath.Combine(Shell.FFolder, 'InspectRows.pas');
     TFile.WriteAllText(InspectQuickFile, 'unit InspectRows;' + #10 + 'interface' + #10 + 'implementation' + #10 + 'procedure P(A: Boolean);' +
       #10 + 'begin' + #10 + '  if A = True then' + #10 + '    A := A;' + #10 + 'end;' + #10 + 'end.' + #10, TEncoding.UTF8);
-    var InspectQuickEditor := TSCCodeEditor.Create(nil);
+    var InspectQuickEditor := TCodeEditor.Create(nil);
     try
       InspectQuickEditor.Text := TFile.ReadAllText(InspectQuickFile);
       var DisabledBefore := Shell.Options.DisabledInspections;

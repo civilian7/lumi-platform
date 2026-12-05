@@ -16,7 +16,7 @@ uses
 
 type
   /// <summary>Windows Hello 사용자 동의 사용 가능 여부.</summary>
-  TSCUserConsentAvailability = (
+  TUserConsentAvailability = (
     ucaAvailable,
     ucaDeviceNotPresent,
     ucaNotConfigured,
@@ -26,7 +26,7 @@ type
   );
 
   /// <summary>Windows Hello 사용자 동의 검증 결과.</summary>
-  TSCUserConsentResult = (
+  TUserConsentResult = (
     ucrVerified,
     ucrDeviceNotPresent,
     ucrNotConfigured,
@@ -38,16 +38,16 @@ type
     ucrError
   );
 
-  /// <summary>TSCUserConsentAvailability 문자열/판정 헬퍼.</summary>
-  TSCUserConsentAvailabilityHelper = record helper for TSCUserConsentAvailability
+  /// <summary>TUserConsentAvailability 문자열/판정 헬퍼.</summary>
+  TUserConsentAvailabilityHelper = record helper for TUserConsentAvailability
     /// <summary>Windows Hello 사용자 동의 사용 가능 상태를 소문자 문자열로 반환한다. 그 외 값은 'not-supported' 를 반환한다.</summary>
     function ToString: string;
     /// <summary>ucaAvailable 여부.</summary>
     function IsAvailable: Boolean;
   end;
 
-  /// <summary>TSCUserConsentResult 문자열/판정 헬퍼.</summary>
-  TSCUserConsentResultHelper = record helper for TSCUserConsentResult
+  /// <summary>TUserConsentResult 문자열/판정 헬퍼.</summary>
+  TUserConsentResultHelper = record helper for TUserConsentResult
     /// <summary>Windows Hello 사용자 동의 검증 결과를 소문자 문자열로 반환한다. 그 외 값은 'error' 를 반환한다.</summary>
     function ToString: string;
     /// <summary>ucrVerified 여부(인증 성공).</summary>
@@ -55,11 +55,11 @@ type
   end;
 
   /// <summary>Windows Hello 사용자 동의 검증 정적 래퍼.</summary>
-  TSCUserConsent = class
+  TUserConsent = class
   public
     /// <summary>현재 장치/사용자에서 Windows Hello 동의를 쓸 수 있는지 확인한다. 미지원 OS 나
     ///   초기화 실패 시 ucaNotSupported 를 반환한다(예외를 던지지 않는다).</summary>
-    class function CheckAvailability: TSCUserConsentAvailability;
+    class function CheckAvailability: TUserConsentAvailability;
     /// <summary>CheckAvailability = ucaAvailable 의 단축.</summary>
     class function IsAvailable: Boolean;
     /// <summary>Windows Hello 다이얼로그를 띄워 사용자 동의(지문·얼굴·PIN)를 받는다. 다이얼로그가
@@ -67,7 +67,7 @@ type
     /// <param name="AMessage">다이얼로그에 표시할 안내 문구(예: '로그인하려면 인증하세요').</param>
     /// <param name="AWindow">동의 다이얼로그를 연결할 창 핸들. 0 이면 현재 활성 창(GetActiveWindow).</param>
     /// <returns>검증 결과. 미지원/오류는 ucrNotSupported/ucrError.</returns>
-    class function Verify(const AMessage: string; AWindow: HWND = 0): TSCUserConsentResult;
+    class function Verify(const AMessage: string; AWindow: HWND = 0): TUserConsentResult;
   end;
 
 implementation
@@ -102,7 +102,7 @@ type
 
   /// <summary>검증 async 완료 콜백. 결과를 필드에 담고 완료 플래그를 세운다. 수명은 인터페이스
   ///   참조로 관리하고(호출측이 IInterface 로 보유) 객체 참조로는 읽기만 한다.</summary>
-  TSCVerifyHandler = class(TInterfacedObject, AsyncOperationCompletedHandler_1__UI_UserConsentVerificationResult)
+  TVerifyHandler = class(TInterfacedObject, AsyncOperationCompletedHandler_1__UI_UserConsentVerificationResult)
   private
     FDone: Boolean;
     FStatus: AsyncStatus;
@@ -116,7 +116,7 @@ type
   end;
 
   /// <summary>가용성 async 완료 콜백.</summary>
-  TSCAvailHandler = class(TInterfacedObject, AsyncOperationCompletedHandler_1__UI_UserConsentVerifierAvailability)
+  TAvailHandler = class(TInterfacedObject, AsyncOperationCompletedHandler_1__UI_UserConsentVerifierAvailability)
   private
     FDone: Boolean;
     FStatus: AsyncStatus;
@@ -130,7 +130,7 @@ type
   end;
 
 {$REGION 'Handlers'}
-procedure TSCVerifyHandler.Invoke(asyncInfo: IAsyncOperation_1__UI_UserConsentVerificationResult;
+procedure TVerifyHandler.Invoke(asyncInfo: IAsyncOperation_1__UI_UserConsentVerificationResult;
   AStatus: AsyncStatus); safecall;
 begin
   FStatus := AStatus;
@@ -142,7 +142,7 @@ begin
   FDone := True;
 end;
 
-procedure TSCAvailHandler.Invoke(asyncInfo: IAsyncOperation_1__UI_UserConsentVerifierAvailability;
+procedure TAvailHandler.Invoke(asyncInfo: IAsyncOperation_1__UI_UserConsentVerifierAvailability;
   AStatus: AsyncStatus); safecall;
 begin
   FStatus := AStatus;
@@ -186,7 +186,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'Mapping'}
-function MapResult(AValue: UI_UserConsentVerificationResult): TSCUserConsentResult;
+function MapResult(AValue: UI_UserConsentVerificationResult): TUserConsentResult;
 begin
   case AValue of
     UI_UserConsentVerificationResult.Verified:
@@ -208,7 +208,7 @@ begin
   end;
 end;
 
-function MapAvailability(AValue: UI_UserConsentVerifierAvailability): TSCUserConsentAvailability;
+function MapAvailability(AValue: UI_UserConsentVerifierAvailability): TUserConsentAvailability;
 begin
   case AValue of
     UI_UserConsentVerifierAvailability.Available:
@@ -227,8 +227,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUserConsentAvailabilityHelper'}
-function TSCUserConsentAvailabilityHelper.ToString: string;
+{$REGION 'TUserConsentAvailabilityHelper'}
+function TUserConsentAvailabilityHelper.ToString: string;
 begin
   case Self of
     ucaAvailable:
@@ -246,14 +246,14 @@ begin
   end;
 end;
 
-function TSCUserConsentAvailabilityHelper.IsAvailable: Boolean;
+function TUserConsentAvailabilityHelper.IsAvailable: Boolean;
 begin
   Result := Self = ucaAvailable;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUserConsentResultHelper'}
-function TSCUserConsentResultHelper.ToString: string;
+{$REGION 'TUserConsentResultHelper'}
+function TUserConsentResultHelper.ToString: string;
 begin
   case Self of
     ucrVerified:
@@ -277,14 +277,14 @@ begin
   end;
 end;
 
-function TSCUserConsentResultHelper.IsVerified: Boolean;
+function TUserConsentResultHelper.IsVerified: Boolean;
 begin
   Result := Self = ucrVerified;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUserConsent'}
-class function TSCUserConsent.CheckAvailability: TSCUserConsentAvailability;
+{$REGION 'TUserConsent'}
+class function TUserConsent.CheckAvailability: TUserConsentAvailability;
 begin
   try
     var LAsync := TUI_UserConsentVerifier.CheckAvailabilityAsync;
@@ -293,7 +293,7 @@ begin
       Exit(ucaNotSupported);
     end;
 
-    var LHandler := TSCAvailHandler.Create;
+    var LHandler := TAvailHandler.Create;
     var LKeep: IInterface := LHandler;   // 인터페이스 참조로 수명 유지(콜백 중 조기 해제 방지)
     LAsync.put_Completed(LHandler);
 
@@ -314,12 +314,12 @@ begin
   end;
 end;
 
-class function TSCUserConsent.IsAvailable: Boolean;
+class function TUserConsent.IsAvailable: Boolean;
 begin
   Result := CheckAvailability = ucaAvailable;
 end;
 
-class function TSCUserConsent.Verify(const AMessage: string; AWindow: HWND): TSCUserConsentResult;
+class function TUserConsent.Verify(const AMessage: string; AWindow: HWND): TUserConsentResult;
 begin
   try
     var LStatics := TUI_UserConsentVerifier.Statics;
@@ -348,7 +348,7 @@ begin
       Exit(ucrError);
     end;
 
-    var LHandler := TSCVerifyHandler.Create;
+    var LHandler := TVerifyHandler.Create;
     var LKeep: IInterface := LHandler;   // 인터페이스 참조로 수명 유지
     LAsync.put_Completed(LHandler);
 

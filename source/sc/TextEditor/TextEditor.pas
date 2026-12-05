@@ -26,7 +26,7 @@ uses
   TextEditor.ActiveLine, TextEditor.Border, TextEditor.Caret, TextEditor.CodeFolding, TextEditor.CodeFolding.Hint.Form,
   TextEditor.CodeFolding.Ranges, TextEditor.CodeFolding.Regions, TextEditor.Colors, TextEditor.CompletionProposal,
   TextEditor.CompletionProposal.PopupWindow, TextEditor.CompletionProposal.Snippets, TextEditor.Consts, TextEditor.Fonts, TextEditor.Glyph,
-  SCPrint,        { ISCPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
+  SCPrint,        { IPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
   SCCanvas,       { TCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
   TextEditor.Highlighter, TextEditor.Highlighter.Attributes, TextEditor.HighlightLine,
   TextEditor.KeyboardHandler, TextEditor.KeyCommands, TextEditor.LeftMargin, TextEditor.Lines, TextEditor.MacroRecorder, TextEditor.Marks,
@@ -76,7 +76,7 @@ type
 
   /// <summary>[SC] 스크롤바의 분할 상자 — 어느 쪽으로 나누는 손잡이를 보일까.</summary>
   /// <remarks>「가로/세로 분할」은 선을 말하는지 칸을 말하는지 엇갈려 쓰지 않는다 — 칸이 놓이는 모양으로 부른다.</remarks>
-  TSCEditorSplitMode = (
+  TEditorSplitMode = (
     esmNone,
     esmTopBottom,
     esmLeftRight,
@@ -84,7 +84,7 @@ type
   );
 
   /// <summary>[SC] 나누는 방향 — 위아래로 나누기(가로 분할선) · 좌우로 나누기(세로 분할선).</summary>
-  TSCEditorSplitDirection = (
+  TEditorSplitDirection = (
     esdTopBottom,
     esdLeftRight
   );
@@ -93,10 +93,10 @@ type
   /// <param name="ASender">편집기.</param>
   /// <param name="ADirection">나눌 방향.</param>
   /// <param name="APosition">분할선을 둘 자리 — 편집기 클라이언트 좌표(위아래면 Y, 좌우면 X).</param>
-  TSCEditorSplitBoxDropEvent = procedure(ASender: TObject; ADirection: TSCEditorSplitDirection;
+  TEditorSplitBoxDropEvent = procedure(ASender: TObject; ADirection: TEditorSplitDirection;
     APosition: Integer) of object;
 
-  TCustomTextEditor = class abstract(TSCCustomControl, ISCPrintable)
+  TCustomTextEditor = class abstract(TSCCustomControl, IPrintable)
   strict private type
     TTextEditorCaretHelper = record
       ShowAlways: Boolean;
@@ -468,7 +468,7 @@ type
     FRightMargin: TTextEditorRightMargin;
     FRightMarginMovePosition: Integer;
     // SC: 픽셀 스크롤 — 행 배치 캐시와 세로 스크롤 상태(px). FScrollY 는 SetScrollY 로만 바뀐다.
-    FRowLayout: TSCRowLayout;
+    FRowLayout: TRowLayout;
     // SC: 픽셀 스크롤 — 배치를 지을 때의 가로 막대 예약. 문서 끝 여백이 이것을 보므로 바뀌면 다시 짓는다.
     FRowLayoutHorizontalReserved: Boolean;
     FRowLayoutValid: Boolean;
@@ -481,7 +481,7 @@ type
     FReserveHorizontalScrollBar: Boolean;
     FHorizontalOverflow: Boolean;
     // SC: 픽셀 스크롤 — 맨 위 행의 글줄 앵커. 배치를 다시 지을 때 뷰 행이 아니라 이 글줄로 되돌아간다.
-    FScrollAnchor: TSCScrollAnchor;
+    FScrollAnchor: TScrollAnchor;
     // SC: 픽셀 스크롤 — 앵커 행의 글자 윗변에서 FScrollY 까지(칸 안이면 음수). 배치가 잘라 낸 값이 아니라
     //   마지막으로 스크롤한 자리의 값이다 — 뷰 존을 지웠다 다시 넣어도 같은 자리로 돌아오게.
     FScrollAnchorOffset: Integer;
@@ -507,11 +507,11 @@ type
     FScrollHintLine: Integer;
     FScrollY: Integer; // SC: 픽셀 스크롤 — 세로 위치의 유일한 원천(px)
     // [SC] 분할 상자 — 보일 손잡이·끄는 중인 방향과 자리(편집기 클라이언트 좌표).
-    FSplitBoxMode: TSCEditorSplitMode;
+    FSplitBoxMode: TEditorSplitMode;
     FSplitDragActive: Boolean;
-    FSplitDragDirection: TSCEditorSplitDirection;
+    FSplitDragDirection: TEditorSplitDirection;
     FSplitDragPosition: Integer;
-    FOnSplitBoxDrop: TSCEditorSplitBoxDropEvent;
+    FOnSplitBoxDrop: TEditorSplitBoxDropEvent;
     FSearch: TTextEditorSearch;
     FSearchEngine: TTextEditorSearchBase;
     FSearchString: string;
@@ -598,7 +598,7 @@ type
     // SC: 줄 바꿈 — FLineNumbers.Cache·FWordWrapLine.* 는 이 표에서 채우는 파생 캐시다(채우는 곳은 FillWrapRowCaches 하나).
     FWordWrapLine: TTextEditorWordWrapLine;
     // SC: 줄 바꿈 — 행 구간 표(행·줄 0 기반). 줄 바꿈이 꺼져 있으면 비어 있다.
-    FWrapRows: TSCWrapRows;
+    FWrapRows: TWrapRows;
     // SC: 줄 바꿈 — 캐럿이 행 경계(앞 행 끝 = 다음 행 처음)에서 앞 행 끝에 서 있는가. SetViewPosition 이 정한다.
     FCaretAtRowEnd: Boolean;
     // SC: 줄 바꿈 — 숨은(또는 부모 없는) 편집기에서 토글해 다음 재구축 뒤 캐럿을 FPosition.Text 에서 다시 세워야 하는가.
@@ -609,12 +609,12 @@ type
     // SC: 줄 바꿈 — 폭을 재지 못하는 상태(숨김·폭 0)에서 줄마다 한 행으로 지은 표인가. 잴 수 있게 되면 다시 짓는다.
     FWrapRowsUnmeasured: Boolean;
     // SC: 줄 바꿈 — 줄 글 → 나눈 결과. 측정 조건(FWrapMeasureKey: 폭·글꼴·탭)이 같을 때만 다시 쓴다.
-    FWrapMeasureCache: TDictionary<string, TSCWrapLineMeasure>;
+    FWrapMeasureCache: TDictionary<string, TWrapLineMeasure>;
     FWrapMeasureKey: string;
     FWrapConcealed: Boolean; // [SC] 줄 바꿈을 감춘 뒤의 폭으로 나눈다(WrapConcealed)
     FWrapConcealQuery: Integer; // [SC] WrapConcealed — 줄을 재며 감춤 훅을 부르는 중(중첩 깊이)
     // SC: 줄 바꿈 — 지난 재구축의 줄별 결과(줄 차례). 앞뒤로 그대로인 줄은 FWrapMeasureCache 를 거치지 않고 다시 쓴다.
-    FWrapSlots: TArray<TSCWrapLineSlot>;
+    FWrapSlots: TArray<TWrapLineSlot>;
     // SC: 줄 바꿈 — 표를 마지막으로 재며 지을 때의 본문 글꼴. 글꼴이 바뀌었는지 SizeOrFontChanged 가 본다.
     FWrapFontKey: string;
     FOnWrapChanged: TNotifyEvent;
@@ -787,7 +787,7 @@ type
     // SC: 줄 바꿈 — 줄별 행 수가 바뀌었으면 OnWrapChanged 를 안전한 지점(그리기 밖)에서 한 번 부른다.
     procedure NotifyWrapChanged;
     procedure PaintD2DMinimapWrappedRows(const AStartRow, ALeft, ALineHeight: Integer);
-    function  WrapColumnToChar(const ARow: TSCWrapRow; const AText: string; const AColumn: Integer): Integer;
+    function  WrapColumnToChar(const ARow: TWrapRow; const AText: string; const AColumn: Integer): Integer;
     function  WrapLineOffsets(const ALine: Integer): TArray<Integer>;
     function  WrapTextToView(const ATextPosition: TTextEditorTextPosition; const APreferRowEnd: Boolean): TTextEditorViewPosition;
     function  WrapViewCells(const AText: string; const AChars: Integer): Integer;
@@ -797,9 +797,9 @@ type
     // SC: 줄 바꿈 — 줄 하나를 재어 나누는 본체(MeasureWrapLine)는 재구축이 줄 글로 캐시해 다시 쓴다.
     //   숨었다 보이면(CMVisibleChanged) 못 재고 지은 표를 다시 짓는다.
     function  IsWrapCollapsedHeader(const ALine: Integer): Boolean;
-    function  IsSameWrapSlot(const ASlot: TSCWrapLineSlot; const ALine: Integer): Boolean;
+    function  IsSameWrapSlot(const ASlot: TWrapLineSlot; const ALine: Integer): Boolean;
     function  MeasureWrapLine(const ALine: Integer; const ACanBreak: Boolean; const AMaxWidth: Integer;
-      const AIsCollapsedHeader: Boolean): TSCWrapLineMeasure;
+      const AIsCollapsedHeader: Boolean): TWrapLineMeasure;
     function  WrapFontKey: string;
     procedure CMVisibleChanged(var AMessage: TMessage); message CM_VISIBLECHANGED;
     procedure DecCharacterCount(const AText: string);
@@ -993,7 +993,7 @@ type
     procedure FinishSplitDrag(const AAccept: Boolean);
     procedure PaintD2DSplitBoxes;
     procedure ReleaseHighlighterBorrowers;
-    procedure SetSplitBoxMode(const AValue: TSCEditorSplitMode);
+    procedure SetSplitBoxMode(const AValue: TEditorSplitMode);
     function  SplitBoxLength: Integer;
     procedure PaintD2DScrollBarBookmarks(const ABarRect: TRect);
     function ScrollBarBookmarkAt(const APoint: TPoint; out ALine: Integer; out ASlot: Integer): Boolean;
@@ -1070,7 +1070,7 @@ type
 
       주의: <b>이벤트 슬롯은 <u>하나</u>라 나눠 쓸 수 없다.</b> 앱이 그것을 쓰고 있는데 라이브러리가
         공급자 계층을 얹으려면 둘 중 하나가 밀려난다 — 가상 메서드를 사이에 두면 파생이
-        <c>inherited</c> 로 이벤트를 살려 두고 제 몫을 덧붙일 수 있다(<c>TSCCodeEditor</c> 가 그렇게 한다).
+        <c>inherited</c> 로 이벤트를 살려 두고 제 몫을 덧붙일 수 있다(<c>TCodeEditor</c> 가 그렇게 한다).
       주의: <b>동기다.</b> 팝업이 이 호출 직후 목록을 그리므로 여기서 미룰 수 없다 — 오래 걸리는
         후보(파일 목록·언어 서버)는 공급자가 스스로 캐시를 들고 있어야 한다. }
     procedure DoCompletionProposalExecute(var AParams: TCompletionProposalParams); virtual;
@@ -1213,7 +1213,7 @@ type
     function D2DDiffKindForLine(const ATextLine: Integer): TTextEditorDiffKind;
     // SC: 픽셀 스크롤 — 행 배치 층. 파생·시험이 줄 ↔ 픽셀을 같은 원천에서 묻게 protected 로 둔다.
     /// <summary>행 배치를 돌려준다. 무효화됐으면 줄 번호 캐시와 함께 다시 만든다.</summary>
-    function  RowLayout: TSCRowLayout;
+    function  RowLayout: TRowLayout;
     /// <summary>행 배치를 무효화한다. 다음 <see cref="RowLayout"/> 호출이 다시 만든다.</summary>
     procedure InvalidateRowLayout;
     /// <summary>뷰 존 하나의 현재 높이(px) — 줄 수 × 줄 높이 + 논리 px 의 DPI 환산.</summary>
@@ -1244,7 +1244,7 @@ type
     /// <summary>화면 행 하나의 구간(어느 줄의 어느 글자부터 몇 글자, 이어지는 행 들여쓰기 px).</summary>
     /// <param name="ARow">화면 행(0 기반). 줄 바꿈이 켜져 있을 때만 뜻이 있다.</param>
     /// <returns>행 구간 표의 그 행. 범위 밖이면 빈 레코드(Line = -1).</returns>
-    function  WrapRowAt(const ARow: Integer): TSCWrapRow;
+    function  WrapRowAt(const ARow: Integer): TWrapRow;
     // SC: 줄 바꿈 — 그리기가 행마다 줄의 어느 구간을 어디에 그릴지. 시험이 그리기 대신 이것을 본다.
     /// <summary>화면 행 하나가 그릴 줄 구간과 가로 이동량을 구한다. 줄 바꿈이 꺼져 있거나 줄이 한 행이면
     ///   구간은 줄 전체, 이동은 0 이다.</summary>
@@ -1318,18 +1318,18 @@ type
     /// <param name="ALayout">이번 그리기에서 확정한 행 배치(<see cref="RowLayout"/> 를 별도 문장으로 먼저 받은 값).</param>
     /// <param name="AViewRow0">0 기반 뷰 행.</param>
     /// <returns>px. 부분 스크롤이면 글자 영역 위로 올라가 음수가 될 수 있다.</returns>
-    function  RowPaintTop(const ALayout: TSCRowLayout; const AViewRow0: Integer): Integer;
+    function  RowPaintTop(const ALayout: TRowLayout; const AViewRow0: Integer): Integer;
     /// <summary>뷰 행의 글자 윗변 클라이언트 Y — 그리기 루프의 <c>LY</c>.</summary>
     /// <param name="ALayout">이번 그리기에서 확정한 행 배치.</param>
     /// <param name="AViewRow0">0 기반 뷰 행.</param>
     /// <returns>px.</returns>
     /// <remarks>단순 모드가 아니면 <see cref="ViewPositionToPixels"/> 의 Y 와 같아야 한다.</remarks>
-    function  RowPaintY(const ALayout: TSCRowLayout; const AViewRow0: Integer): Integer;
+    function  RowPaintY(const ALayout: TRowLayout; const AViewRow0: Integer): Integer;
     /// <summary>한 행 위에 붙은 뷰 존들을 위에서부터 쌓아 그린다. 코드렌즈 단추의 히트 사각형도 갱신한다.</summary>
-    /// <param name="AZones">그 행의 뷰 존(<c>TSCRowLayout.ZonesAt</c>).</param>
+    /// <param name="AZones">그 행의 뷰 존(<c>TRowLayout.ZonesAt</c>).</param>
     /// <param name="ATop">첫 뷰 존의 윗변 클라이언트 Y.</param>
     /// <param name="ATextX0">가로 스크롤을 반영한 글자 영역 원점 X.</param>
-    procedure PaintD2DViewZones(const AZones: TSCRowZones; const ATop, ATextX0: Integer);
+    procedure PaintD2DViewZones(const AZones: TRowZones; const ATop, ATextX0: Integer);
     /// <summary>뷰 행이 글자 영역에 한 픽셀이라도 걸치는가 — 위·아래가 잘린 부분 행도 참.</summary>
     /// <param name="AViewRow1">1 기반 뷰 행.</param>
     /// <returns>걸치면 True. 아래 경계에 딱 붙은 행까지 넉넉히 참으로 준다(그리기는 클립이 자른다).</returns>
@@ -1376,33 +1376,33 @@ type
     /// <summary>[SC] 그 방향의 분할 상자가 보이는가(<see cref="SplitBoxMode"/> 가 그 방향을 담는가).</summary>
     /// <param name="ADirection">물을 방향.</param>
     /// <returns>보이면 True.</returns>
-    function  HasSplitBox(const ADirection: TSCEditorSplitDirection): Boolean;
+    function  HasSplitBox(const ADirection: TEditorSplitDirection): Boolean;
     /// <summary>[SC] 분할선을 그 자리에 두어도 되는가 — 가장자리에 너무 가까우면 거짓(놓으면 나누지 않는다).</summary>
     /// <param name="ADirection">나눌 방향.</param>
     /// <param name="APosition">편집기 클라이언트 좌표의 자리(위아래면 Y, 좌우면 X).</param>
     /// <returns>양쪽 칸이 모두 96DPI 기준 40px 이상 남으면 True.</returns>
-    function  IsSplitPositionValid(const ADirection: TSCEditorSplitDirection; const APosition: Integer): Boolean;
+    function  IsSplitPositionValid(const ADirection: TEditorSplitDirection; const APosition: Integer): Boolean;
     /// <summary>[SC] 그 점이 분할 상자 위인가.</summary>
     /// <param name="APoint">편집기 클라이언트 좌표.</param>
     /// <param name="ADirection">위라면 그 상자의 방향.</param>
     /// <returns>보이는 분할 상자 위면 True.</returns>
-    function  SplitBoxAt(const APoint: TPoint; out ADirection: TSCEditorSplitDirection): Boolean;
+    function  SplitBoxAt(const APoint: TPoint; out ADirection: TEditorSplitDirection): Boolean;
     /// <summary>[SC] 분할 상자의 자리(편집기 클라이언트 좌표). 그 방향이 꺼져 있으면 빈 사각형.</summary>
     /// <param name="ADirection">상자의 방향.</param>
     /// <returns>위아래 상자는 오른쪽 위 모서리(세로 막대 맨 위), 좌우 상자는 가로 막대의 오른쪽 끝 — 가로 막대가 없으면
     ///   (줄 바꿈 등) 세로 막대 자리의 맨 아래.</returns>
     /// <remarks>막대가 자동으로 숨어 있어도 상자는 늘 그 자리에 있다 — 숨은 막대처럼 「올려야 보이는」 손잡이는 찾을 수 없다.</remarks>
-    function  SplitBoxRect(const ADirection: TSCEditorSplitDirection): TRect;
+    function  SplitBoxRect(const ADirection: TEditorSplitDirection): TRect;
 
     /// <summary>[SC] 스크롤바에 보일 분할 상자. 기본 <c>esmNone</c>(상자 없음 — 스크롤바 모양·동작이 예전과 같다).</summary>
     /// <remarks>상자를 끌어 놓으면 <see cref="OnSplitBoxDrop"/> 만 온다 — 실제로 칸을 나누는 것은 받는 쪽
-    ///   (<c>TSCSplitEditorHost</c>)이다. 이미 나뉜 칸에서는 받는 쪽이 <c>esmNone</c> 으로 돌려 둔다.</remarks>
-    property SplitBoxMode: TSCEditorSplitMode read FSplitBoxMode write SetSplitBoxMode;
+    ///   (<c>TSplitEditorHost</c>)이다. 이미 나뉜 칸에서는 받는 쪽이 <c>esmNone</c> 으로 돌려 둔다.</remarks>
+    property SplitBoxMode: TEditorSplitMode read FSplitBoxMode write SetSplitBoxMode;
     /// <summary>[SC] 분할 상자를 끄는 중인가.</summary>
     property SplitDragging: Boolean read FSplitDragActive;
     /// <summary>[SC] 분할 상자를 끌어 놓은 자리가 받아들일 만할 때(<see cref="IsSplitPositionValid"/>) 한 번 온다.
     ///   상자를 두 번 누르면 가운데 자리로 온다.</summary>
-    property OnSplitBoxDrop: TSCEditorSplitBoxDropEvent read FOnSplitBoxDrop write FOnSplitBoxDrop;
+    property OnSplitBoxDrop: TEditorSplitBoxDropEvent read FOnSplitBoxDrop write FOnSplitBoxDrop;
 
     function CanFocus: Boolean; override;
     function CaretInView: Boolean;
@@ -1661,7 +1661,7 @@ type
     procedure CollapseD2DFoldsByLevel(const AMaxLevel: Integer);
     procedure SetD2DGhostText(const ALine, AChar: Integer; const AText: string);
     /// <summary>자동완성 팝업을 사용자가 명시 호출(Ctrl+Space). 최소 글자수 게이트를 우회해 항상 띄운다.</summary>
-    { ── 인쇄(ISCPrintable) — 구현부 주석 참조 ── }
+    { ── 인쇄(IPrintable) — 구현부 주석 참조 ── }
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
     /// <summary>바로 인쇄한다. <returns>찍은 쪽 수(0 이면 찍을 것이 없거나 취소).</returns></summary>
@@ -5742,7 +5742,7 @@ begin
         FWrapChangedPending := True;
       end;
 
-      FWrapRows := Default(TSCWrapRows);
+      FWrapRows := Default(TWrapRows);
       FWrapSlots := nil;
 
       if LCacheLength <> Length(FLineNumbers.Cache) then
@@ -5823,7 +5823,7 @@ begin
       Continue;
     end;
 
-    var LSlot: PSCWrapLineSlot := @FWrapSlots[LLine];
+    var LSlot: PWrapLineSlot := @FWrapSlots[LLine];
     var LWrapCount := Length(LSlot.Measure.Breaks) + 1;
     var LStart := 0;
     for var W := 0 to LWrapCount - 1 do
@@ -5869,7 +5869,7 @@ begin
     Ord(FLines.Columns), FPaintHelper.CharWidth, Ord(FSimpleMode)]);
   if not Assigned(FWrapMeasureCache) then
   begin
-    FWrapMeasureCache := TDictionary<string, TSCWrapLineMeasure>.Create;
+    FWrapMeasureCache := TDictionary<string, TWrapLineMeasure>.Create;
   end;
 
   if LMeasureKey <> FWrapMeasureKey then
@@ -5904,7 +5904,7 @@ begin
   begin
     // ACollapsed 는 1 기반 줄 번호로 매긴 배열이다(CreateLineNumbersCache 의 것 그대로). 접기가 꺼져 있으면 비어 있다.
     LHidden[LLine] := (LLine + 1 <= High(ACollapsed)) and ACollapsed[LLine + 1];
-    var LSlot: PSCWrapLineSlot := @FWrapSlots[LLine];
+    var LSlot: PWrapLineSlot := @FWrapSlots[LLine];
     var LKept := (LLine < LPrefix) or (LLine >= LLineCount - LSuffix);
     if not LKept then
     begin
@@ -5955,10 +5955,10 @@ begin
   // 편집마다 옛 글이 쌓인다 — 문서보다 한참 커지면 지금 줄들의 것만 남긴다.
   if FWrapMeasureCache.Count > 2 * LLineCount + 1024 then
   begin
-    var LKeptCache := TDictionary<string, TSCWrapLineMeasure>.Create(LLineCount);
+    var LKeptCache := TDictionary<string, TWrapLineMeasure>.Create(LLineCount);
     for var LLine := 0 to LLineCount - 1 do
     begin
-      var LKeptMeasure: TSCWrapLineMeasure;
+      var LKeptMeasure: TWrapLineMeasure;
       var LKeptKey := WrapMeasureCacheKey(LLine, FLines[LLine]);
       if FWrapMeasureCache.TryGetValue(LKeptKey, LKeptMeasure) then
       begin
@@ -6164,7 +6164,7 @@ end;
 // SC: 줄 바꿈 — 접힌 머리 줄은 그리기가 요약 글로 바꿔 한 행에 그린다 — 원문으로 나누면 행 수가 어긋난다.
 // SC: 줄 바꿈 — 지난 재구축의 기록이 이 줄의 것인가. 글은 내용이 아니라 인스턴스로 견준다(해시·비교 없이 끝난다).
 //   배율은 정확히 같아야 한다 — 사전 열쇠(천분율 반올림)보다 엄격하니 다시 쓰는 쪽으로 틀릴 일은 없다.
-function TCustomTextEditor.IsSameWrapSlot(const ASlot: TSCWrapLineSlot; const ALine: Integer): Boolean;
+function TCustomTextEditor.IsSameWrapSlot(const ASlot: TWrapLineSlot; const ALine: Integer): Boolean;
 begin
   // Items 로 바로 읽는다 — FLines[] 는 줄마다 임시 문자열을 만들고 풀어 이 비교보다 비싸다.
   Result := (Pointer(ASlot.Text) = Pointer(FLines.Items^[ALine].TextLine)) and (ASlot.Scale = LineScale(ALine));
@@ -6191,7 +6191,7 @@ end;
 //   이것에 기댄다. 줄 글 밖의 상태(하이라이터·conceal·캐럿)를 읽게 고치면 그 캐시 열쇠도 함께 고쳐야 한다.
 //   [SC] 줄 배율(LineScale)과, WrapConcealed 면 감춤 답(WrapConcealKey)을 읽는다 — 그래서 열쇠가 WrapMeasureCacheKey 다.
 function TCustomTextEditor.MeasureWrapLine(const ALine: Integer; const ACanBreak: Boolean; const AMaxWidth: Integer;
-  const AIsCollapsedHeader: Boolean): TSCWrapLineMeasure;
+  const AIsCollapsedHeader: Boolean): TWrapLineMeasure;
 begin
   Result.Breaks := nil;
   Result.Indent := 0;
@@ -9336,7 +9336,7 @@ begin
   //   기존 스마트 Home(들여쓰기 뒤 → 들여쓰기 처음, 그 앞 → 줄 처음). 행 처음으로만 가던 옛 분기는 줄 처음에
   //   닿을 길이 없었다.
   LViewPosition := ViewPosition;
-  var LWrapRow := Default(TSCWrapRow);
+  var LWrapRow := Default(TWrapRow);
   if PrepareWrapRows and (LViewPosition.Row >= 1) and (LViewPosition.Row <= FWrapRows.RowCount) then
   begin
     LWrapRow := FWrapRows.Row(LViewPosition.Row - 1);
@@ -13111,7 +13111,7 @@ procedure TCustomTextEditor.SyncTopLineFromScrollY(const AKeepOffset: Boolean);
 begin
   var LRow := FRowLayout.RowAtY(FScrollY);
   FLineNumbers.TopLine := LRow + 1;
-  var LAnchor := TSCRowLayout.AnchorAt(FLineNumbers.Cache, LRow);
+  var LAnchor := TRowLayout.AnchorAt(FLineNumbers.Cache, LRow);
   if not AKeepOffset or (LAnchor.TextLine <> FScrollAnchor.TextLine) or (LAnchor.WrapRow <> FScrollAnchor.WrapRow) then
   begin
     FScrollAnchorOffset := FScrollY - FRowLayout.RowTextTop(LRow);
@@ -13776,7 +13776,7 @@ begin
   end;
 end;
 
-function TCustomTextEditor.HasSplitBox(const ADirection: TSCEditorSplitDirection): Boolean;
+function TCustomTextEditor.HasSplitBox(const ADirection: TEditorSplitDirection): Boolean;
 begin
   case ADirection of
     esdTopBottom:
@@ -13794,7 +13794,7 @@ begin
   end;
 end;
 
-function TCustomTextEditor.IsSplitPositionValid(const ADirection: TSCEditorSplitDirection;
+function TCustomTextEditor.IsSplitPositionValid(const ADirection: TEditorSplitDirection;
   const APosition: Integer): Boolean;
 begin
   var LMargin := MulDiv(SC_SPLIT_EDGE_MARGIN, CurrentPPI, 96);
@@ -13816,7 +13816,7 @@ begin
   var LHeadHeight := Max(MulDiv(3, CurrentPPI, 96), 2);
   var LGap := Max(MulDiv(2, CurrentPPI, 96), 1);
 
-  for var LDirection := Low(TSCEditorSplitDirection) to High(TSCEditorSplitDirection) do
+  for var LDirection := Low(TEditorSplitDirection) to High(TEditorSplitDirection) do
   begin
     var LRect := SplitBoxRect(LDirection);
 
@@ -13903,7 +13903,7 @@ begin
   end;
 end;
 
-procedure TCustomTextEditor.SetSplitBoxMode(const AValue: TSCEditorSplitMode);
+procedure TCustomTextEditor.SetSplitBoxMode(const AValue: TEditorSplitMode);
 begin
   if FSplitBoxMode = AValue then
   begin
@@ -13915,12 +13915,12 @@ begin
   Invalidate;
 end;
 
-function TCustomTextEditor.SplitBoxAt(const APoint: TPoint; out ADirection: TSCEditorSplitDirection): Boolean;
+function TCustomTextEditor.SplitBoxAt(const APoint: TPoint; out ADirection: TEditorSplitDirection): Boolean;
 begin
   ADirection := esdTopBottom;
   Result := False;
 
-  for var LDirection := Low(TSCEditorSplitDirection) to High(TSCEditorSplitDirection) do
+  for var LDirection := Low(TEditorSplitDirection) to High(TEditorSplitDirection) do
   begin
     if PtInRect(SplitBoxRect(LDirection), APoint) then
     begin
@@ -13937,7 +13937,7 @@ begin
   Result := Max(MulDiv(SC_SPLIT_BOX_LENGTH, CurrentPPI, 96), 4);
 end;
 
-function TCustomTextEditor.SplitBoxRect(const ADirection: TSCEditorSplitDirection): TRect;
+function TCustomTextEditor.SplitBoxRect(const ADirection: TEditorSplitDirection): TRect;
 begin
   Result := TRect.Empty;
 
@@ -17368,7 +17368,7 @@ begin
   // [SC] 분할 상자 — 스크롤바보다 먼저(상자는 막대 끝에 붙어 있다). 캐럿·선택·앱의 OnMouseDown 으로 새지 않는다.
   if AButton = mbLeft then
   begin
-    var LSplitDirection: TSCEditorSplitDirection;
+    var LSplitDirection: TEditorSplitDirection;
 
     if SplitBoxAt(Point(X, Y), LSplitDirection) then
     begin
@@ -18062,7 +18062,7 @@ begin
       Exit;
 
     // [SC] 분할 상자 위 — 막대가 없어 글 위에 얹혔어도 글의 호버(낱말·링크)로 넘기지 않는다.
-    var LSplitDirection: TSCEditorSplitDirection;
+    var LSplitDirection: TEditorSplitDirection;
 
     if SplitBoxAt(LPoint, LSplitDirection) then
     begin
@@ -18461,7 +18461,7 @@ end;
 function TCustomTextEditor.DoGetPrettyCommentColor(const ALineText: string; const ATokenPos: Integer;
   const ADefault: TColor; var AStyles: TFontStyles; out AApplied: Boolean): TColor;
 begin
-  // 기본은 no-op — 파생 클래스(TSCCodeEditor)가 pretty comment 를 구현한다.
+  // 기본은 no-op — 파생 클래스(TCodeEditor)가 pretty comment 를 구현한다.
   AApplied := False;
   Result := ADefault;
 end;
@@ -18597,7 +18597,7 @@ end;
 
 // SC: 줄 바꿈 — 행 안 뷰 열(1 기반)을 줄 안 글자(0 기반)로. 행 구간 밖으로는 나가지 않는다 — 행 끝 너머 열은
 //   그 행 끝(경계)에 붙는다. 탭 칸 가운데는 탭 뒤로 올린다(줄 바꿈이 꺼졌을 때의 ViewToTextPosition 과 같다).
-function TCustomTextEditor.WrapColumnToChar(const ARow: TSCWrapRow; const AText: string;
+function TCustomTextEditor.WrapColumnToChar(const ARow: TWrapRow; const AText: string;
   const AColumn: Integer): Integer;
 begin
   var LEnd := Min(ARow.Start + ARow.Length, AText.Length);
@@ -18811,11 +18811,11 @@ begin
 end;
 
 // SC: 줄 바꿈
-function TCustomTextEditor.WrapRowAt(const ARow: Integer): TSCWrapRow;
+function TCustomTextEditor.WrapRowAt(const ARow: Integer): TWrapRow;
 begin
   if (ARow < 0) or (ARow >= FWrapRows.RowCount) then
   begin
-    Result := Default(TSCWrapRow);
+    Result := Default(TWrapRow);
     Result.Line := -1;
     Exit;
   end;
@@ -19374,10 +19374,10 @@ begin
     Exit(LLayout.RowTop(LLayout.RowCount));
   end;
 
-  var LAnchor: TSCScrollAnchor;
+  var LAnchor: TScrollAnchor;
   LAnchor.TextLine := Max(ATextLine, 0) + 1;
   LAnchor.WrapRow := 0;
-  Result := LLayout.RowTop(TSCRowLayout.RowOfAnchor(FLineNumbers.Cache, LLayout.RowCount, LAnchor));
+  Result := LLayout.RowTop(TRowLayout.RowOfAnchor(FLineNumbers.Cache, LLayout.RowCount, LAnchor));
 end;
 
 // [SC] 줄 숨김 범위 — 바뀌면 같은 행 번호가 다른 줄을 가리키므로 캐럿을 원문 자리에서 다시 세운다.
@@ -19977,7 +19977,7 @@ begin
 end;
 
 // SC: 픽셀 스크롤 — 줄 ↔ 픽셀의 유일한 원천. 캐시가 다시 만들어지면 여기도 다시 만든다.
-function TCustomTextEditor.RowLayout: TSCRowLayout;
+function TCustomTextEditor.RowLayout: TRowLayout;
 begin
   CreateLineNumbersCache;
   if not FRowLayoutValid then
@@ -20021,7 +20021,7 @@ begin
   end;
 
   // 미리 최대 길이로 잡고 채운 뒤 실제 길이로 줄인다 — 이어 붙이기는 뷰 존 수의 제곱이다.
-  var LZones: TSCRowZones;
+  var LZones: TRowZones;
   SetLength(LZones, Length(FViewZones) + Length(FHiddenRanges));
   var LZoneCount := 0;
 
@@ -20048,7 +20048,7 @@ begin
 
       end;
 
-      var LZone: TSCRowZone;
+      var LZone: TRowZone;
       LZone.Row := LRow;
       LZone.Height := HiddenRangePixelHeight(I);
       LZone.ZoneIndex := HIDDEN_ZONE_BASE - I;
@@ -20077,7 +20077,7 @@ begin
       Continue;
     end;
 
-    var LZone: TSCRowZone;
+    var LZone: TRowZone;
     LZone.Row := LRow;
     LZone.Height := ViewZonePixelHeight(I);
     LZone.ZoneIndex := I;
@@ -20119,7 +20119,7 @@ begin
   FRowLayoutValid := True;
   FRowLayoutHorizontalReserved := FScrollHelper.HorizontalNeeded and not IsScrollAutoHide;
 
-  var LAnchorRow := TSCRowLayout.RowOfAnchor(FLineNumbers.Cache, FRowLayout.RowCount, FScrollAnchor);
+  var LAnchorRow := TRowLayout.RowOfAnchor(FLineNumbers.Cache, FRowLayout.RowCount, FScrollAnchor);
   // 칸 안이면 음수 — 새 칸 높이와 글자 한 줄 안으로 자른다. 넘치면 다음 행이 맨 위가 된다.
   var LAnchorHeight := GetLineHeight;
   if FRowLayout.HasRowHeights then
@@ -20155,13 +20155,13 @@ begin
 end;
 
 // SC: 픽셀 스크롤
-function TCustomTextEditor.RowPaintTop(const ALayout: TSCRowLayout; const AViewRow0: Integer): Integer;
+function TCustomTextEditor.RowPaintTop(const ALayout: TRowLayout; const AViewRow0: Integer): Integer;
 begin
   Result := PaintTopOffset + ALayout.RowTop(AViewRow0) - FScrollY;
 end;
 
 // SC: 픽셀 스크롤 — 그리기 루프의 LY. 뷰 존 높이를 손으로 더하지 않는다 — 배치 층이 이미 넣었다.
-function TCustomTextEditor.RowPaintY(const ALayout: TSCRowLayout; const AViewRow0: Integer): Integer;
+function TCustomTextEditor.RowPaintY(const ALayout: TRowLayout; const AViewRow0: Integer): Integer;
 begin
   Result := PaintTopOffset + ALayout.RowTextTop(AViewRow0) - FScrollY;
 end;
@@ -20176,7 +20176,7 @@ begin
 end;
 
 // SC: 픽셀 스크롤 — 원본 루프 안의 뷰 존 그리기를 떼어 왔다. 칸 사각형 하나가 기준이라 칸 높이가 바뀌어도 따라간다.
-procedure TCustomTextEditor.PaintD2DViewZones(const AZones: TSCRowZones; const ATop, ATextX0: Integer);
+procedure TCustomTextEditor.PaintD2DViewZones(const AZones: TRowZones; const ATop, ATextX0: Integer);
 begin
   var LZTop := ATop;
   for var LRowZone in AZones do
@@ -21201,7 +21201,7 @@ begin
               // 스타일로 반영). AUnderline enum 은 이 경로에서 전달하지 않는다.
               //
               // 주의: <b>배경은 오래 버려지고 있었다</b>(2026-09-05에 살렸다). 그래서
-              //   <c>TSCCodeEditor.AddDecoration</c> 의 배경도 <b>아무 일도 하지 않았다</b> —
+              //   <c>TCodeEditor.AddDecoration</c> 의 배경도 <b>아무 일도 하지 않았다</b> —
               //   데코레이션 핸들러는 <c>ABackgroundColor</c> 를 성실히 채우는데 여기서
               //   흘려보냈다. GDI 경로에서만 먹혀서 <b>겉보기로는 「되는 기능」</b>이었다.
               var LTkCustom := False;
@@ -22293,11 +22293,11 @@ begin
   Paint;
 end;
 
-{ ── 인쇄(ISCPrintable) ───────────────────────────────────────────────────────
+{ ── 인쇄(IPrintable) ───────────────────────────────────────────────────────
   주의: <b>SC 공용 인쇄에 얹는다.</b> 예전에는 편집기 옆에 붙이는 별도 컴포넌트
   (<c>TTextEditorPrint</c>)가 <c>Printer.Canvas</c> 에 GDI 로 찍고, 미리보기는 또 따로
   화면 DC 에 배율을 걸어 다시 그렸다 — 인쇄·미리보기·PDF 가 세 벌이었고 PDF 는 아예 없었다.
-  <c>ISCPrintable</c> 하나만 채우면 그 셋이 <b>같은 코드</b>에서 나온다:
+  <c>IPrintable</c> 하나만 채우면 그 셋이 <b>같은 코드</b>에서 나온다:
     · 인쇄     — TPrintJob → ID2D1PrintControl(벡터, XPS)
     · 미리보기 — TPrintPreviewForm → TD2DBitmapCanvas
     · PDF      — TPrintExport → SCPdfVectorCanvas(벡터)
@@ -22441,7 +22441,7 @@ begin
 
   LOptions.Title := ATitle;
 
-  Result := TPrintJob.Print(Self as ISCPrintable, LOptions);
+  Result := TPrintJob.Print(Self as IPrintable, LOptions);
 end;
 
 procedure TCustomTextEditor.PrintPreview(const ATitle: string);
@@ -22449,7 +22449,7 @@ begin
   FPrintTitle := ATitle;
 
   { 주의: 미리보기 창이 인쇄·PDF 내보내기까지 갖고 있다 — 여기서 또 만들 것이 없다. }
-  TPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
+  TPrintPreviewForm.Execute(Self as IPrintable, ATitle);
 end;
 
 procedure  TCustomTextEditor.PaintProgressBar;
@@ -27648,7 +27648,7 @@ begin
     if LMemoryStream.Size > 0 then
       Move(LMemoryStream.Memory^, LBytes[0], LMemoryStream.Size);
 
-    TSCAtomicFile.WriteAllBytes(AFilename, LBytes);
+    TAtomicFile.WriteAllBytes(AFilename, LBytes);
   finally
     LMemoryStream.Free;
   end;

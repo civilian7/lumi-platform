@@ -7,7 +7,7 @@
 ///     - null-safe 단일 키 → SafeStr / SafeInt / SafeInt64 / SafeFloat / SafeBool / SafeDate / SafeEnum / SafeObj / SafeArr
 ///     - 배열을 통째로 → Strings / Ints / Objects
 ///     - 짓기 → NewObject / NewArray / SetEnum / SetDate / Merge / ToBytes
-///     - 같은 것을 메서드로 → TSCJsonObjectHelper · TSCJsonArrayHelper (<c>LObj.Str('name')</c>)
+///     - 같은 것을 메서드로 → TJsonObjectHelper · TJsonArrayHelper (<c>LObj.Str('name')</c>)
 /// </summary>
 unit SCJsonHelpers;
 
@@ -49,7 +49,7 @@ type
   /// <summary>
   ///   SCJson 사용 보조 클래스 헬퍼들.
   /// </summary>
-  TSCJsonHelper = class
+  TJsonHelper = class
   private
     /// <summary>열거형 값을 JSON 에 쓸 이름으로 바꾼다.</summary>
     class function EnumName(ATypeInfo: PTypeInfo; AOrdinal: Integer; AStripPrefix: Boolean): string; static;
@@ -206,7 +206,7 @@ type
     /// <summary>지정 키의 배열을 정수 배열로. 키가 없거나 배열이 아니면 빈 배열.</summary>
     class function Ints(AObj: TJsonObject; const AKey: string): TArray<Integer>; overload; static;
     /// <summary>배열 안의 객체들. 객체가 아닌 요소(null 포함)는 건너뛴다. nil 이면 빈 배열. Free 금지(배열 소유).</summary>
-    /// <remarks><c>for var LItem in TSCJsonHelper.Objects(LArr) do</c> 로 인덱스·형 검사 없이 돈다.</remarks>
+    /// <remarks><c>for var LItem in TJsonHelper.Objects(LArr) do</c> 로 인덱스·형 검사 없이 돈다.</remarks>
     class function Objects(AArr: TJsonArray): TArray<TJsonObject>; overload; static;
     /// <summary>지정 키의 배열 안의 객체들. 키가 없거나 배열이 아니면 빈 배열.</summary>
     class function Objects(AObj: TJsonObject; const AKey: string): TArray<TJsonObject>; overload; static;
@@ -239,13 +239,13 @@ type
     class procedure Merge(ADst, ASrc: TJsonObject; ADeep: Boolean = True); static;
   end;
 
-  /// <summary><c>TSCJsonHelper</c> 의 읽기 함수를 객체의 메서드로 쓴다 — <c>LObj.Str('name')</c>.</summary>
+  /// <summary><c>TJsonHelper</c> 의 읽기 함수를 객체의 메서드로 쓴다 — <c>LObj.Str('name')</c>.</summary>
   /// <remarks>
   ///   <para>전부 예외 없이 기본값을 돌려준다. <b>객체가 nil 이어도 부를 수 있다</b> —
   ///   <c>LObj.Obj('user').Str('name')</c> 은 <c>user</c> 가 없어도 빈 문자열이다.</para>
   ///   <para>주의: 이 유닛을 uses 한 유닛에서만 보인다.</para>
   /// </remarks>
-  TSCJsonObjectHelper = class helper for TJsonObject
+  TJsonObjectHelper = class helper for TJsonObject
   public
     /// <summary>지정 키의 배열. 없거나 배열이 아니면 nil.</summary>
     function Arr(const AKey: string): TJsonArray;
@@ -287,8 +287,8 @@ type
     function Strings(const AKey: string): TArray<string>;
   end;
 
-  /// <summary><c>TSCJsonHelper</c> 의 배열 함수를 배열의 메서드로 쓴다. 배열이 nil 이어도 부를 수 있다.</summary>
-  TSCJsonArrayHelper = class helper for TJsonArray
+  /// <summary><c>TJsonHelper</c> 의 배열 함수를 배열의 메서드로 쓴다. 배열이 nil 이어도 부를 수 있다.</summary>
+  TJsonArrayHelper = class helper for TJsonArray
   public
     /// <summary>요소를 정수 배열로. 정수로 읽을 수 없는 요소는 건너뛴다.</summary>
     function Ints: TArray<Integer>;
@@ -322,7 +322,7 @@ function SCBuildJsArgs(const AArgs: array of const): string;
 ///     내용이 있으면 파싱하여 TJsonObject 로 반환합니다.
 ///     파싱 결과가 오브젝트가 아니면(배열/원시값) EJsonCastException 을 발생시킵니다.
 ///     호출자가 결과를 소유하므로 Free 책임이 있습니다.
-///   실패 시 nil 을 원하면 TSCJsonHelper.TryParseObj 를 사용하세요.
+///   실패 시 nil 을 원하면 TJsonHelper.TryParseObj 를 사용하세요.
 /// </summary>
 /// <param name="AData">파싱할 JSON 문자열. 생략 또는 공백이면 빈 오브젝트 생성</param>
 /// <returns>새 또는 파싱된 TJsonObject (호출자 소유)</returns>
@@ -335,7 +335,7 @@ function JO(const AData: string = ''): TJsonObject;
 ///     내용이 있으면 파싱하여 TJsonArray 로 반환합니다.
 ///     파싱 결과가 배열이 아니면(오브젝트/원시값) EJsonCastException 을 발생시킵니다.
 ///     호출자가 결과를 소유하므로 Free 책임이 있습니다.
-///   실패 시 nil 을 원하면 TSCJsonHelper.TryParseArr 를 사용하세요.
+///   실패 시 nil 을 원하면 TJsonHelper.TryParseArr 를 사용하세요.
 /// </summary>
 /// <param name="AData">파싱할 JSON 문자열. 생략 또는 공백이면 빈 배열 생성</param>
 /// <returns>새 또는 파싱된 TJsonArray (호출자 소유)</returns>
@@ -566,8 +566,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonHelper'}
-class function TSCJsonHelper.TryParseObj(const AJson: string): TJsonObject;
+{$REGION 'TJsonHelper'}
+class function TJsonHelper.TryParseObj(const AJson: string): TJsonObject;
 var
   LValue: TJsonBaseObject;
 begin
@@ -586,7 +586,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.TryParseArr(const AJson: string): TJsonArray;
+class function TJsonHelper.TryParseArr(const AJson: string): TJsonArray;
 var
   LValue: TJsonBaseObject;
 begin
@@ -605,7 +605,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.TryParseObj(const ABytes: TBytes): TJsonObject;
+class function TJsonHelper.TryParseObj(const ABytes: TBytes): TJsonObject;
 var
   LValue: TJsonBaseObject;
 begin
@@ -624,7 +624,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.TryParseArr(const ABytes: TBytes): TJsonArray;
+class function TJsonHelper.TryParseArr(const ABytes: TBytes): TJsonArray;
 var
   LValue: TJsonBaseObject;
 begin
@@ -643,7 +643,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.ToBytes(AJson: TJsonBaseObject; ACompact: Boolean): TBytes;
+class function TJsonHelper.ToBytes(AJson: TJsonBaseObject; ACompact: Boolean): TBytes;
 begin
   Result := nil;
   if AJson = nil then
@@ -655,7 +655,7 @@ begin
     Move(Pointer(LUtf8)^, Result[0], Length(Result));
 end;
 
-class function TSCJsonHelper.LoadObjectFromFile(const APath: string): TJsonObject;
+class function TJsonHelper.LoadObjectFromFile(const APath: string): TJsonObject;
 var
   LValue: TJsonBaseObject;
 begin
@@ -676,7 +676,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.LoadArrayFromFile(const APath: string): TJsonArray;
+class function TJsonHelper.LoadArrayFromFile(const APath: string): TJsonArray;
 var
   LValue: TJsonBaseObject;
 begin
@@ -695,7 +695,7 @@ begin
   end;
 end;
 
-class procedure TSCJsonHelper.SaveObjectToFile(AObj: TJsonObject; const APath: string; AIndent: Boolean);
+class procedure TJsonHelper.SaveObjectToFile(AObj: TJsonObject; const APath: string; AIndent: Boolean);
 var
   LTmp: string;
 begin
@@ -735,7 +735,7 @@ begin
   end;
 end;
 
-class procedure TSCJsonHelper.SaveArrayToFile(AArr: TJsonArray; const APath: string; AIndent: Boolean);
+class procedure TJsonHelper.SaveArrayToFile(AArr: TJsonArray; const APath: string; AIndent: Boolean);
 begin
   if (AArr = nil) or (APath = '') then
     Exit;
@@ -870,7 +870,7 @@ begin
 end;
 
 type
-  TSCJsonReadKind = (
+  TJsonReadKind = (
     jrkString,
     jrkInt,
     jrkInt64,
@@ -889,7 +889,7 @@ type
 ///   False 면 게터가 예외를 낼 자리라 기본값을 쓴다. 그 밖의 예외(거대한 실수의 Trunc 등)는
 ///   게터에서 그대로 올라간다.
 /// </remarks>
-function CanRead(AItem: PJsonDataValue; AKind: TSCJsonReadKind): Boolean;
+function CanRead(AItem: PJsonDataValue; AKind: TJsonReadKind): Boolean;
 begin
   if AItem = nil then
   begin
@@ -974,7 +974,7 @@ end;
 
 { ---- 점 표기 경로 ---- }
 
-class function TSCJsonHelper.PathS(AObj: TJsonObject; const APath: string; const ADefault: string): string;
+class function TJsonHelper.PathS(AObj: TJsonObject; const APath: string; const ADefault: string): string;
 begin
   var LItem := ResolveItem(AObj, APath);
   if CanRead(LItem, jrkString) then
@@ -983,7 +983,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathI(AObj: TJsonObject; const APath: string; ADefault: Integer): Integer;
+class function TJsonHelper.PathI(AObj: TJsonObject; const APath: string; ADefault: Integer): Integer;
 begin
   var LItem := ResolveItem(AObj, APath);
   if CanRead(LItem, jrkInt) then
@@ -992,7 +992,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathI64(AObj: TJsonObject; const APath: string; ADefault: Int64): Int64;
+class function TJsonHelper.PathI64(AObj: TJsonObject; const APath: string; ADefault: Int64): Int64;
 begin
   var LItem := ResolveItem(AObj, APath);
   if CanRead(LItem, jrkInt64) then
@@ -1001,7 +1001,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathF(AObj: TJsonObject; const APath: string; ADefault: Double): Double;
+class function TJsonHelper.PathF(AObj: TJsonObject; const APath: string; ADefault: Double): Double;
 begin
   var LItem := ResolveItem(AObj, APath);
   if CanRead(LItem, jrkFloat) then
@@ -1010,7 +1010,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathB(AObj: TJsonObject; const APath: string; ADefault: Boolean): Boolean;
+class function TJsonHelper.PathB(AObj: TJsonObject; const APath: string; ADefault: Boolean): Boolean;
 begin
   var LItem := ResolveItem(AObj, APath);
   if CanRead(LItem, jrkBool) then
@@ -1019,18 +1019,18 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathDate(AObj: TJsonObject; const APath: string; ADefault: TDateTime): TDateTime;
+class function TJsonHelper.PathDate(AObj: TJsonObject; const APath: string; ADefault: TDateTime): TDateTime;
 begin
   if not ReadDate(ResolveItem(AObj, APath), Result) then
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.PathExists(AObj: TJsonObject; const APath: string): Boolean;
+class function TJsonHelper.PathExists(AObj: TJsonObject; const APath: string): Boolean;
 begin
   Result := ResolveItem(AObj, APath) <> nil;
 end;
 
-class function TSCJsonHelper.PathObj(AObj: TJsonObject; const APath: string): TJsonObject;
+class function TJsonHelper.PathObj(AObj: TJsonObject; const APath: string): TJsonObject;
 begin
   Result := nil;
   // 주의: 형을 먼저 본다 — 형변환 예외를 잡아 nil 로 바꾸면 「문자열 또는 배열」처럼 형이 갈리는 값을
@@ -1041,7 +1041,7 @@ begin
     Result := LItem.ObjectValue;
 end;
 
-class function TSCJsonHelper.PathArr(AObj: TJsonObject; const APath: string): TJsonArray;
+class function TJsonHelper.PathArr(AObj: TJsonObject; const APath: string): TJsonArray;
 begin
   Result := nil;
   // 주의: 형을 먼저 본다 — 까닭은 PathObj 와 같다(키맵의 "keys": "Ctrl+S" 가 기동마다 55번 예외를 냈다).
@@ -1052,7 +1052,7 @@ end;
 
 { ---- null-safe 단일 키 ---- }
 
-class procedure TSCJsonHelper.CopyItem(const ASrc: TJsonArray; const AIndex: Integer;
+class procedure TJsonHelper.CopyItem(const ASrc: TJsonArray; const AIndex: Integer;
   const ADst: TJsonArray);
 begin
   if (ASrc = nil) or (ADst = nil) or (AIndex < 0) or (AIndex >= ASrc.Count) then
@@ -1078,7 +1078,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.SafeStr(AObj: TJsonObject; const AKey: string; const ADefault: string): string;
+class function TJsonHelper.SafeStr(AObj: TJsonObject; const AKey: string; const ADefault: string): string;
 begin
   var LItem := FindValue(AObj, AKey);
   if CanRead(LItem, jrkString) then
@@ -1087,7 +1087,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeInt(AObj: TJsonObject; const AKey: string; ADefault: Integer): Integer;
+class function TJsonHelper.SafeInt(AObj: TJsonObject; const AKey: string; ADefault: Integer): Integer;
 begin
   var LItem := FindValue(AObj, AKey);
   if CanRead(LItem, jrkInt) then
@@ -1096,7 +1096,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeInt64(AObj: TJsonObject; const AKey: string; ADefault: Int64): Int64;
+class function TJsonHelper.SafeInt64(AObj: TJsonObject; const AKey: string; ADefault: Int64): Int64;
 begin
   var LItem := FindValue(AObj, AKey);
   if CanRead(LItem, jrkInt64) then
@@ -1105,7 +1105,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeBool(AObj: TJsonObject; const AKey: string; ADefault: Boolean): Boolean;
+class function TJsonHelper.SafeBool(AObj: TJsonObject; const AKey: string; ADefault: Boolean): Boolean;
 begin
   var LItem := FindValue(AObj, AKey);
   if CanRead(LItem, jrkBool) then
@@ -1114,7 +1114,7 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeFloat(AObj: TJsonObject; const AKey: string; ADefault: Double): Double;
+class function TJsonHelper.SafeFloat(AObj: TJsonObject; const AKey: string; ADefault: Double): Double;
 begin
   var LItem := FindValue(AObj, AKey);
   if CanRead(LItem, jrkFloat) then
@@ -1123,13 +1123,13 @@ begin
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeDate(AObj: TJsonObject; const AKey: string; ADefault: TDateTime): TDateTime;
+class function TJsonHelper.SafeDate(AObj: TJsonObject; const AKey: string; ADefault: TDateTime): TDateTime;
 begin
   if not ReadDate(FindValue(AObj, AKey), Result) then
     Result := ADefault;
 end;
 
-class function TSCJsonHelper.SafeObj(AObj: TJsonObject; const AKey: string): TJsonObject;
+class function TJsonHelper.SafeObj(AObj: TJsonObject; const AKey: string): TJsonObject;
 begin
   Result := nil;
   var LItem := FindValue(AObj, AKey);
@@ -1137,7 +1137,7 @@ begin
     Result := LItem.ObjectValue;
 end;
 
-class function TSCJsonHelper.SafeArr(AObj: TJsonObject; const AKey: string): TJsonArray;
+class function TJsonHelper.SafeArr(AObj: TJsonObject; const AKey: string): TJsonArray;
 begin
   Result := nil;
   var LItem := FindValue(AObj, AKey);
@@ -1145,7 +1145,7 @@ begin
     Result := LItem.ArrayValue;
 end;
 
-class function TSCJsonHelper.HasValue(AObj: TJsonObject; const AKey: string): Boolean;
+class function TJsonHelper.HasValue(AObj: TJsonObject; const AKey: string): Boolean;
 begin
   var LItem := FindValue(AObj, AKey);
   Result := (LItem <> nil) and not LItem.IsNull;
@@ -1166,7 +1166,7 @@ begin
     Result := Copy(AName, LPos, MaxInt);
 end;
 
-class function TSCJsonHelper.EnumName(ATypeInfo: PTypeInfo; AOrdinal: Integer; AStripPrefix: Boolean): string;
+class function TJsonHelper.EnumName(ATypeInfo: PTypeInfo; AOrdinal: Integer; AStripPrefix: Boolean): string;
 begin
   Result := GetEnumName(ATypeInfo, AOrdinal);
   if AStripPrefix then
@@ -1178,7 +1178,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.EnumOrdinal(ATypeInfo: PTypeInfo; AObj: TJsonObject; const AKey: string;
+class function TJsonHelper.EnumOrdinal(ATypeInfo: PTypeInfo; AObj: TJsonObject; const AKey: string;
   ADefault: Integer): Integer;
 begin
   Result := ADefault;
@@ -1216,7 +1216,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.SafeEnum<T>(AObj: TJsonObject; const AKey: string; ADefault: T): T;
+class function TJsonHelper.SafeEnum<T>(AObj: TJsonObject; const AKey: string; ADefault: T): T;
 begin
   Result := ADefault;
   if SizeOf(T) > SizeOf(Integer) then
@@ -1228,7 +1228,7 @@ begin
   Move(LOrdinal, Result, SizeOf(T));
 end;
 
-class procedure TSCJsonHelper.SetEnum<T>(AObj: TJsonObject; const AKey: string; AValue: T; AStripPrefix: Boolean);
+class procedure TJsonHelper.SetEnum<T>(AObj: TJsonObject; const AKey: string; AValue: T; AStripPrefix: Boolean);
 begin
   var LInfo: PTypeInfo := TypeInfo(T);
   if (AObj = nil) or (LInfo = nil) or (LInfo.Kind <> tkEnumeration) or (SizeOf(T) > SizeOf(Integer)) then
@@ -1241,7 +1241,7 @@ end;
 
 { ---- 배열을 통째로 ---- }
 
-class function TSCJsonHelper.Strings(AArr: TJsonArray): TArray<string>;
+class function TJsonHelper.Strings(AArr: TJsonArray): TArray<string>;
 begin
   Result := nil;
   if AArr = nil then
@@ -1261,12 +1261,12 @@ begin
   SetLength(Result, LCount);
 end;
 
-class function TSCJsonHelper.Strings(AObj: TJsonObject; const AKey: string): TArray<string>;
+class function TJsonHelper.Strings(AObj: TJsonObject; const AKey: string): TArray<string>;
 begin
   Result := Strings(SafeArr(AObj, AKey));
 end;
 
-class function TSCJsonHelper.Ints(AArr: TJsonArray): TArray<Integer>;
+class function TJsonHelper.Ints(AArr: TJsonArray): TArray<Integer>;
 begin
   Result := nil;
   if AArr = nil then
@@ -1286,12 +1286,12 @@ begin
   SetLength(Result, LCount);
 end;
 
-class function TSCJsonHelper.Ints(AObj: TJsonObject; const AKey: string): TArray<Integer>;
+class function TJsonHelper.Ints(AObj: TJsonObject; const AKey: string): TArray<Integer>;
 begin
   Result := Ints(SafeArr(AObj, AKey));
 end;
 
-class function TSCJsonHelper.Objects(AArr: TJsonArray): TArray<TJsonObject>;
+class function TJsonHelper.Objects(AArr: TJsonArray): TArray<TJsonObject>;
 begin
   Result := nil;
   if AArr = nil then
@@ -1311,7 +1311,7 @@ begin
   SetLength(Result, LCount);
 end;
 
-class function TSCJsonHelper.Objects(AObj: TJsonObject; const AKey: string): TArray<TJsonObject>;
+class function TJsonHelper.Objects(AObj: TJsonObject; const AKey: string): TArray<TJsonObject>;
 begin
   Result := Objects(SafeArr(AObj, AKey));
 end;
@@ -1378,7 +1378,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.NewArray(const AValues: array of const): TJsonArray;
+class function TJsonHelper.NewArray(const AValues: array of const): TJsonArray;
 begin
   Result := TJsonArray.Create;
   try
@@ -1390,7 +1390,7 @@ begin
   end;
 end;
 
-class function TSCJsonHelper.NewObject(const APairs: array of const): TJsonObject;
+class function TJsonHelper.NewObject(const APairs: array of const): TJsonObject;
 begin
   Result := TJsonObject.Create;
   try
@@ -1439,13 +1439,13 @@ begin
   end;
 end;
 
-class procedure TSCJsonHelper.SetDate(AObj: TJsonObject; const AKey: string; AValue: TDateTime);
+class procedure TJsonHelper.SetDate(AObj: TJsonObject; const AKey: string; AValue: TDateTime);
 begin
   if AObj <> nil then
     AObj.S[AKey] := DateToISO8601(AValue, False);
 end;
 
-class procedure TSCJsonHelper.Merge(ADst, ASrc: TJsonObject; ADeep: Boolean);
+class procedure TJsonHelper.Merge(ADst, ASrc: TJsonObject; ADeep: Boolean);
 begin
   if (ADst = nil) or (ASrc = nil) or (ADst = ASrc) then
     Exit;
@@ -1477,117 +1477,117 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonObjectHelper'}
-function TSCJsonObjectHelper.Arr(const AKey: string): TJsonArray;
+{$REGION 'TJsonObjectHelper'}
+function TJsonObjectHelper.Arr(const AKey: string): TJsonArray;
 begin
-  Result := TSCJsonHelper.SafeArr(Self, AKey);
+  Result := TJsonHelper.SafeArr(Self, AKey);
 end;
 
-function TSCJsonObjectHelper.Bool(const AKey: string; ADefault: Boolean): Boolean;
+function TJsonObjectHelper.Bool(const AKey: string; ADefault: Boolean): Boolean;
 begin
-  Result := TSCJsonHelper.SafeBool(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeBool(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Date(const AKey: string; ADefault: TDateTime): TDateTime;
+function TJsonObjectHelper.Date(const AKey: string; ADefault: TDateTime): TDateTime;
 begin
-  Result := TSCJsonHelper.SafeDate(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeDate(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Float(const AKey: string; ADefault: Double): Double;
+function TJsonObjectHelper.Float(const AKey: string; ADefault: Double): Double;
 begin
-  Result := TSCJsonHelper.SafeFloat(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeFloat(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Has(const AKey: string): Boolean;
+function TJsonObjectHelper.Has(const AKey: string): Boolean;
 begin
-  Result := TSCJsonHelper.HasValue(Self, AKey);
+  Result := TJsonHelper.HasValue(Self, AKey);
 end;
 
-function TSCJsonObjectHelper.Int(const AKey: string; ADefault: Integer): Integer;
+function TJsonObjectHelper.Int(const AKey: string; ADefault: Integer): Integer;
 begin
-  Result := TSCJsonHelper.SafeInt(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeInt(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Ints(const AKey: string): TArray<Integer>;
+function TJsonObjectHelper.Ints(const AKey: string): TArray<Integer>;
 begin
-  Result := TSCJsonHelper.Ints(Self, AKey);
+  Result := TJsonHelper.Ints(Self, AKey);
 end;
 
-function TSCJsonObjectHelper.Long(const AKey: string; ADefault: Int64): Int64;
+function TJsonObjectHelper.Long(const AKey: string; ADefault: Int64): Int64;
 begin
-  Result := TSCJsonHelper.SafeInt64(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeInt64(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Obj(const AKey: string): TJsonObject;
+function TJsonObjectHelper.Obj(const AKey: string): TJsonObject;
 begin
-  Result := TSCJsonHelper.SafeObj(Self, AKey);
+  Result := TJsonHelper.SafeObj(Self, AKey);
 end;
 
-function TSCJsonObjectHelper.Objects(const AKey: string): TArray<TJsonObject>;
+function TJsonObjectHelper.Objects(const AKey: string): TArray<TJsonObject>;
 begin
-  Result := TSCJsonHelper.Objects(Self, AKey);
+  Result := TJsonHelper.Objects(Self, AKey);
 end;
 
-function TSCJsonObjectHelper.PathArr(const APath: string): TJsonArray;
+function TJsonObjectHelper.PathArr(const APath: string): TJsonArray;
 begin
-  Result := TSCJsonHelper.PathArr(Self, APath);
+  Result := TJsonHelper.PathArr(Self, APath);
 end;
 
-function TSCJsonObjectHelper.PathBool(const APath: string; ADefault: Boolean): Boolean;
+function TJsonObjectHelper.PathBool(const APath: string; ADefault: Boolean): Boolean;
 begin
-  Result := TSCJsonHelper.PathB(Self, APath, ADefault);
+  Result := TJsonHelper.PathB(Self, APath, ADefault);
 end;
 
-function TSCJsonObjectHelper.PathFloat(const APath: string; ADefault: Double): Double;
+function TJsonObjectHelper.PathFloat(const APath: string; ADefault: Double): Double;
 begin
-  Result := TSCJsonHelper.PathF(Self, APath, ADefault);
+  Result := TJsonHelper.PathF(Self, APath, ADefault);
 end;
 
-function TSCJsonObjectHelper.PathHas(const APath: string): Boolean;
+function TJsonObjectHelper.PathHas(const APath: string): Boolean;
 begin
-  Result := TSCJsonHelper.PathExists(Self, APath);
+  Result := TJsonHelper.PathExists(Self, APath);
 end;
 
-function TSCJsonObjectHelper.PathInt(const APath: string; ADefault: Integer): Integer;
+function TJsonObjectHelper.PathInt(const APath: string; ADefault: Integer): Integer;
 begin
-  Result := TSCJsonHelper.PathI(Self, APath, ADefault);
+  Result := TJsonHelper.PathI(Self, APath, ADefault);
 end;
 
-function TSCJsonObjectHelper.PathObj(const APath: string): TJsonObject;
+function TJsonObjectHelper.PathObj(const APath: string): TJsonObject;
 begin
-  Result := TSCJsonHelper.PathObj(Self, APath);
+  Result := TJsonHelper.PathObj(Self, APath);
 end;
 
-function TSCJsonObjectHelper.PathStr(const APath: string; const ADefault: string): string;
+function TJsonObjectHelper.PathStr(const APath: string; const ADefault: string): string;
 begin
-  Result := TSCJsonHelper.PathS(Self, APath, ADefault);
+  Result := TJsonHelper.PathS(Self, APath, ADefault);
 end;
 
-function TSCJsonObjectHelper.Str(const AKey: string; const ADefault: string): string;
+function TJsonObjectHelper.Str(const AKey: string; const ADefault: string): string;
 begin
-  Result := TSCJsonHelper.SafeStr(Self, AKey, ADefault);
+  Result := TJsonHelper.SafeStr(Self, AKey, ADefault);
 end;
 
-function TSCJsonObjectHelper.Strings(const AKey: string): TArray<string>;
+function TJsonObjectHelper.Strings(const AKey: string): TArray<string>;
 begin
-  Result := TSCJsonHelper.Strings(Self, AKey);
+  Result := TJsonHelper.Strings(Self, AKey);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCJsonArrayHelper'}
-function TSCJsonArrayHelper.Ints: TArray<Integer>;
+{$REGION 'TJsonArrayHelper'}
+function TJsonArrayHelper.Ints: TArray<Integer>;
 begin
-  Result := TSCJsonHelper.Ints(Self);
+  Result := TJsonHelper.Ints(Self);
 end;
 
-function TSCJsonArrayHelper.Objects: TArray<TJsonObject>;
+function TJsonArrayHelper.Objects: TArray<TJsonObject>;
 begin
-  Result := TSCJsonHelper.Objects(Self);
+  Result := TJsonHelper.Objects(Self);
 end;
 
-function TSCJsonArrayHelper.Strings: TArray<string>;
+function TJsonArrayHelper.Strings: TArray<string>;
 begin
-  Result := TSCJsonHelper.Strings(Self);
+  Result := TJsonHelper.Strings(Self);
 end;
 {$ENDREGION}
 

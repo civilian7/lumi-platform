@@ -83,13 +83,13 @@ type
     function  IsItemOn(AIndex: Integer): Boolean; override;
     /// <summary>누르면 켜고 끈다(토글).</summary>
     procedure ActivateItem(AIndex: Integer); override;
-    function  ItemUIARole: TSCUIARole; override;
-    function  ItemUIAPatterns: TSCUIAPatterns; override;
+    function  ItemUIARole: TUIARole; override;
+    function  ItemUIAPatterns: TUIAPatterns; override;
     /// <summary>정렬이 켜져 있으면 목록이 바뀔 때마다 다시 늘어놓는다.</summary>
     procedure ItemsCountChanged; override;
 
     function  UIAValue: string; override;
-    function  UIAPatterns: TSCUIAPatterns; override;
+    function  UIAPatterns: TUIAPatterns; override;
     procedure UIAElementToggle(const AId: Integer); override;
   public
     /// <summary>모든 항목을 켠다.</summary>
@@ -346,12 +346,12 @@ begin
   end;
 end;
 
-function TCheckGroup.ItemUIARole: TSCUIARole;
+function TCheckGroup.ItemUIARole: TUIARole;
 begin
   Result := urCheckBox;
 end;
 
-function TCheckGroup.ItemUIAPatterns: TSCUIAPatterns;
+function TCheckGroup.ItemUIAPatterns: TUIAPatterns;
 begin
   { 주의: Selection 이 아니라 Toggle 이다 — 스크린 리더가 "선택됨" 대신 "선택 표시됨/해제됨"
     으로 읽어야 여러 개를 켤 수 있는 자리임이 전달된다. }
@@ -390,7 +390,7 @@ begin
   end;
 end;
 
-function TCheckGroup.UIAPatterns: TSCUIAPatterns;
+function TCheckGroup.UIAPatterns: TUIAPatterns;
 begin
   { 그룹 자체는 선택 컨테이너가 아니다 — 항목마다 독립적인 토글이다. }
   Result := [];

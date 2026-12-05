@@ -22,20 +22,20 @@ uses
 
 type
   /// <summary>선이 이어지는 쪽.</summary>
-  TSCLineDir = (
+  TLineDir = (
     sldLeft,
     sldRight,
     sldUp,
     sldDown
   );
 
-  TSCLineDirs = set of TSCLineDir;
+  TLineDirs = set of TLineDir;
 
 /// <summary>그 글자가 <b>어느 쪽으로 이어지는가</b>.</summary>
 /// <param name="AChar">볼 글자.</param>
 /// <returns>이어지는 쪽들. 선 글자가 아니면 빈 집합.</returns>
 /// <remarks>주의: 공백도 빈 집합이다 — 「아무 데로도 안 이어짐」이 곧 「선이 없음」이다.</remarks>
-function SCLineDirsOf(AChar: Char): TSCLineDirs;
+function SCLineDirsOf(AChar: Char): TLineDirs;
 
 /// <summary>그 방향들을 가진 <b>선 글자</b>.</summary>
 /// <param name="ADirs">이어질 쪽들.</param>
@@ -44,10 +44,10 @@ function SCLineDirsOf(AChar: Char): TSCLineDirs;
 ///   주의: 한쪽으로만 이어지는 것은 <b>그 축의 줄</b>로 그린다 — 오른쪽 하나면 <c>─</c> 다.
 ///   막 그리기 시작한 칸이 그렇다.
 /// </remarks>
-function SCLineCharOf(ADirs: TSCLineDirs): Char;
+function SCLineCharOf(ADirs: TLineDirs): Char;
 
 /// <summary>맞은편 쪽.</summary>
-function SCOppositeDir(ADir: TSCLineDir): TSCLineDir;
+function SCOppositeDir(ADir: TLineDir): TLineDir;
 
 /// <summary>그 줄의 <b>화면 칸</b> <paramref name="ACol"/> 에 있는 글자.</summary>
 /// <param name="ALine">볼 줄.</param>
@@ -90,7 +90,7 @@ function SCPutAtColumn(const ALine: string; ACol: Integer; AChar: Char): string;
 ///   그 방향을 털어 <c>┌</c> 로 세우는 것이 이 함수다(실측 2026-09-10).
 ///   주의: <b>지우기도 이것으로 완성된다</b> — 방향을 뺀 뒤 남은 것이 허공을 가리키면 함께 사라진다.
 /// </remarks>
-function SCSupportedDirs(ADirs: TSCLineDirs; ALeft, ARight, AUp, ADown: Char): TSCLineDirs;
+function SCSupportedDirs(ADirs: TLineDirs; ALeft, ARight, AUp, ADown: Char): TLineDirs;
 
 /// <summary>그 줄에서 <b>글자 자리</b> <paramref name="AIndex"/> 가 몇째 화면 칸인가.</summary>
 /// <param name="ALine">볼 줄.</param>
@@ -113,7 +113,7 @@ const
     '─', '│', '┌', '┐', '└', '┘', '├', '┤', '┬', '┴', '┼'
   );
 
-  DIR_TABLE: array[0..10] of TSCLineDirs = (
+  DIR_TABLE: array[0..10] of TLineDirs = (
     [sldLeft, sldRight],                        // ─
     [sldUp, sldDown],                           // │
     [sldRight, sldDown],                        // ┌
@@ -127,7 +127,7 @@ const
     [sldLeft, sldRight, sldUp, sldDown]         // ┼
   );
 
-function SCLineDirsOf(AChar: Char): TSCLineDirs;
+function SCLineDirsOf(AChar: Char): TLineDirs;
 begin
   Result := [];
 
@@ -140,7 +140,7 @@ begin
   end;
 end;
 
-function SCLineCharOf(ADirs: TSCLineDirs): Char;
+function SCLineCharOf(ADirs: TLineDirs): Char;
 begin
   if ADirs = [] then
   begin
@@ -179,7 +179,7 @@ begin
   Result := ' ';
 end;
 
-function SCSupportedDirs(ADirs: TSCLineDirs; ALeft, ARight, AUp, ADown: Char): TSCLineDirs;
+function SCSupportedDirs(ADirs: TLineDirs; ALeft, ARight, AUp, ADown: Char): TLineDirs;
 begin
   Result := ADirs;
 
@@ -204,7 +204,7 @@ begin
   end;
 end;
 
-function SCOppositeDir(ADir: TSCLineDir): TSCLineDir;
+function SCOppositeDir(ADir: TLineDir): TLineDir;
 begin
   case ADir of
     sldLeft:

@@ -11,7 +11,7 @@
 ///   해상도(같은 15.6ms)가 겹치면 프레임 간격이 눈에 띄게 튄다. 틱은 타이머가 주되,
 ///   <b>얼마나 지났는지는</b> 고해상도 카운터로 따로 잰다.</para>
 ///
-///   <para>주의: <b>틱 소스는 갈아 끼울 수 있다</b>(<see cref="ISCAnimTickSource"/>). 지금은 타이머
+///   <para>주의: <b>틱 소스는 갈아 끼울 수 있다</b>(<see cref="IAnimTickSource"/>). 지금은 타이머
 ///   기반이지만, DWM 수직동기에 맞추는 구현으로 바꾸면 엔진을 쓰는 모든 컨트롤이 한꺼번에
 ///   부드러워진다.</para>
 ///
@@ -32,16 +32,16 @@ uses
 
 type
   /// <summary>애니메이션 손잡이. 0 은 "없음"(이미 끝났거나 만들어지지 않음)입니다.</summary>
-  TSCAnimHandle = type Integer;
+  TAnimHandle = type Integer;
 
   /// <summary>매 프레임 진행률(이징 적용 후)을 받습니다.</summary>
-  TSCAnimStepProc = reference to procedure(AProgress: Single);
+  TAnimStepProc = reference to procedure(AProgress: Single);
 
   /// <summary>애니메이션이 끝났을 때 한 번 호출됩니다.</summary>
-  TSCAnimDoneProc = reference to procedure;
+  TAnimDoneProc = reference to procedure;
 
   /// <summary>틱 발생 시 직전 틱으로부터 지난 시간(초)을 받습니다.</summary>
-  TSCAnimTickProc = reference to procedure(ADeltaSec: Double);
+  TAnimTickProc = reference to procedure(ADeltaSec: Double);
 
   /// <summary>대상을 다시 그리게 하는 무효화 훅.</summary>
   /// <param name="AComponent">다시 그려야 할 대상. 실제 무효화 방법은 훅 구현이 결정합니다.</param>
@@ -51,7 +51,7 @@ type
   ///   주입한다(<see cref="GSCAnimInvalidateProc"/>). 훅이 없으면 무효화 요청은 조용히
   ///   무시된다 — 그 상황은 최초 1회만 <c>TSCLog</c> 로 경고한다.
   /// </remarks>
-  TSCAnimInvalidateProc = reference to procedure(const AComponent: TComponent);
+  TAnimInvalidateProc = reference to procedure(const AComponent: TComponent);
 
   /// <summary>
   ///   애니메이션 시작 옵션. <see cref="Default"/> 로 만든 뒤 필요한 것만 바꿉니다.
@@ -61,7 +61,7 @@ type
   ///   기본 오버로드에 붙이면 호출부가 <c>Start(t, 200, ekLinear, s, nil, 0, True, False, False)</c>
   ///   처럼 읽기 어려워진다.
   /// </remarks>
-  TSCAnimOptions = record
+  TAnimOptions = record
     /// <summary>시작을 늦출 시간(밀리초).</summary>
     DelayMs: Integer;
     /// <summary>매 프레임 대상을 다시 그릴지. 알파만 바꾸는 등 다시 그릴 필요가 없으면 끕니다.</summary>
@@ -74,16 +74,16 @@ type
     AutoReverse: Boolean;
 
     /// <summary>기본값(지연 없음 · 무효화 함 · 반복/왕복 없음).</summary>
-    class function Default: TSCAnimOptions; static;
+    class function Default: TAnimOptions; static;
   end;
 
   /// <summary>
   ///   프레임을 만들어 주는 것. 엔진은 이 인터페이스만 알고, 실제 구현(타이머·수직동기)은 모릅니다.
   /// </summary>
-  ISCAnimTickSource = interface
+  IAnimTickSource = interface
     ['{2C7A6F41-5E3B-4C8A-9D21-7E4F5A8B6C33}']
     /// <summary>틱을 받을 콜백을 지정합니다. 시작 전에 불러야 합니다.</summary>
-    procedure SetOnTick(const AProc: TSCAnimTickProc);
+    procedure SetOnTick(const AProc: TAnimTickProc);
     /// <summary>틱을 시작합니다. 이미 돌고 있으면 아무 일도 하지 않습니다.</summary>
     procedure Start;
     /// <summary>틱을 멈춥니다.</summary>
@@ -94,25 +94,25 @@ type
 
   /// <summary>애니메이션 하나의 상태.</summary>
   /// <remarks>엔진 내부용이지만, 진행 중 상태를 들여다볼 수 있도록 공개한다.</remarks>
-  TSCAnimTrack = class
+  TAnimTrack = class
   private
     FAutoReverse: Boolean;
     FCancelled: Boolean;
     FDelaySec: Double;
     FDurationSec: Double;
-    FEase: TSCEaseKind;
+    FEase: TEaseKind;
     FElapsedSec: Double;
-    FHandle: TSCAnimHandle;
+    FHandle: TAnimHandle;
     FInvalidateTarget: Boolean;
     FLoop: Boolean;
     FReversing: Boolean;
     FTarget: TComponent;
 
-    FOnDone: TSCAnimDoneProc;
-    FOnStep: TSCAnimStepProc;
+    FOnDone: TAnimDoneProc;
+    FOnStep: TAnimStepProc;
   public
     /// <summary>이 트랙의 손잡이.</summary>
-    property Handle: TSCAnimHandle read FHandle;
+    property Handle: TAnimHandle read FHandle;
     /// <summary>대상 컴포넌트(없을 수 있음). 파괴되면 트랙이 자동 취소됩니다.</summary>
     property Target: TComponent read FTarget;
     /// <summary>취소 표시. 순회 중 안전하게 지우기 위해 즉시 제거하지 않습니다.</summary>
@@ -125,9 +125,9 @@ type
   /// <remarks>
   ///   모든 메서드는 <b>메인 스레드에서만</b> 부르십시오 — 콜백이 컨트롤을 건드리기 때문입니다.
   /// </remarks>
-  TSCAnimEngine = class(TComponent)
+  TAnimEngine = class(TComponent)
   strict private
-    class var FInstance: TSCAnimEngine;
+    class var FInstance: TAnimEngine;
 
     class constructor Create;
     class destructor Destroy;
@@ -136,14 +136,14 @@ type
     FNextHandle: Integer;
     FReducedMotion: Boolean;
     FReducedMotionKnown: Boolean;
-    FTick: ISCAnimTickSource;
+    FTick: IAnimTickSource;
     FTicking: Boolean;
-    FTracks: TObjectList<TSCAnimTrack>;
+    FTracks: TObjectList<TAnimTrack>;
 
     /// <summary>진행이 끝난·취소된 트랙을 실제로 지운다(순회 밖에서만).</summary>
     procedure Sweep;
     /// <summary>트랙 하나를 진행시킨다. 끝났으면 True.</summary>
-    function  StepTrack(ATrack: TSCAnimTrack; ADeltaSec: Double): Boolean;
+    function  StepTrack(ATrack: TAnimTrack; ADeltaSec: Double): Boolean;
     /// <summary>틱 처리. 모든 트랙을 진행시키고 다시 그리기를 한 번으로 묶는다.</summary>
     procedure DoTick(ADeltaSec: Double);
     /// <summary>트랙이 있으면 틱을 켜고, 없으면 끈다(놀 때 타이머를 돌리지 않는다).</summary>
@@ -157,7 +157,7 @@ type
     destructor Destroy; override;
 
     /// <summary>엔진 인스턴스. 직접 만들지 마십시오.</summary>
-    class function Instance: TSCAnimEngine;
+    class function Instance: TAnimEngine;
 
     /// <summary>애니메이션을 시작합니다.</summary>
     /// <param name="ATarget">
@@ -178,14 +178,14 @@ type
     ///   <c>AOnDone</c> 을 <b>그 자리에서</b> 부른다. 애니메이션만 사라지고 결과는 같아야 하기
     ///   때문이다(그리다 만 화면이 남으면 안 된다).
     /// </remarks>
-    class function Start(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
-      const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc = nil;
-      ADelayMs: Integer = 0; AInvalidateTarget: Boolean = True): TSCAnimHandle; overload;
+    class function Start(ATarget: TComponent; ADurationMs: Integer; AEase: TEaseKind;
+      const AOnStep: TAnimStepProc; const AOnDone: TAnimDoneProc = nil;
+      ADelayMs: Integer = 0; AInvalidateTarget: Boolean = True): TAnimHandle; overload;
 
     /// <summary>
     ///   옵션 레코드로 시작합니다 — 반복·왕복처럼 인자가 더 필요할 때 씁니다.
     /// </summary>
-    /// <param name="AOptions">지연·무효화·반복·왕복. <c>TSCAnimOptions.Default</c> 로 시작하세요.</param>
+    /// <param name="AOptions">지연·무효화·반복·왕복. <c>TAnimOptions.Default</c> 로 시작하세요.</param>
     /// <returns>손잡이. 즉시 완료됐거나 만들지 않았으면 0.</returns>
     /// <remarks>
     ///   주의: <b>반복(Loop)은 스스로 끝나지 않는다</b> — <see cref="Cancel"/> 이나
@@ -195,12 +195,12 @@ type
     ///   "동작 줄이기" 규칙은 위 오버로드와 같다 — 반복이라도 트랙을 만들지 않고
     ///   끝 상태를 한 번 적용한다.
     /// </remarks>
-    class function Start(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
-      const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc;
-      const AOptions: TSCAnimOptions): TSCAnimHandle; overload;
+    class function Start(ATarget: TComponent; ADurationMs: Integer; AEase: TEaseKind;
+      const AOnStep: TAnimStepProc; const AOnDone: TAnimDoneProc;
+      const AOptions: TAnimOptions): TAnimHandle; overload;
 
     /// <summary>손잡이로 애니메이션을 취소합니다(콜백 없음).</summary>
-    class procedure Cancel(AHandle: TSCAnimHandle);
+    class procedure Cancel(AHandle: TAnimHandle);
 
     /// <summary>대상에 걸린 애니메이션을 모두 취소합니다(콜백 없음).</summary>
     class procedure CancelFor(ATarget: TComponent);
@@ -219,14 +219,14 @@ type
     ///   주의: 「내 애니메이션이 도는가」는 이것으로 묻는다 — <see cref="IsAnimating"/> 은 대상 단위라, 같은 대상에 다른
     ///   애니메이션이 돌면 이미 취소된 내 것까지 도는 것으로 보인다.
     /// </remarks>
-    class function IsActive(AHandle: TSCAnimHandle): Boolean;
+    class function IsActive(AHandle: TAnimHandle): Boolean;
 
     /// <summary>진행 중인 애니메이션 개수(디버그·테스트용).</summary>
     class function ActiveCount: Integer;
 
     /// <summary>틱 소스를 갈아 끼웁니다(수직동기 구현 등).</summary>
     /// <remarks>진행 중인 애니메이션이 있으면 새 소스로 이어서 돕니다.</remarks>
-    class procedure SetTickSource(const ASource: ISCAnimTickSource);
+    class procedure SetTickSource(const ASource: IAnimTickSource);
 
     /// <summary>시스템의 "동작 줄이기" 설정을 다시 읽습니다.</summary>
     /// <remarks>
@@ -261,12 +261,12 @@ type
   ///
   ///   <para>"hot 인 부분 없음"은 -1 로 나타낸다(SCBase 의 <c>SCNoPart</c> 와 같은 값).</para>
   /// </remarks>
-  TSCPartTransition = class
+  TPartTransition = class
   public
     /// <summary>"hot 인 부분이 없음"을 뜻하는 부분 ID.</summary>
     const NoPart = -1;
   private
-    FAnim: TSCAnimHandle;
+    FAnim: TAnimHandle;
     FBlend: Single;
     FHotPart: Integer;
     FPrevHotPart: Integer;
@@ -281,7 +281,7 @@ type
     /// <param name="APart">새로 hot 이 된 부분 ID. 없으면 -1.</param>
     /// <param name="ADurationMs">전환 시간(밀리초). 0 이하면 전환 없이 즉시 반영합니다.</param>
     /// <param name="AEase">이징.</param>
-    procedure ChangeTo(APart: Integer; ADurationMs: Integer; AEase: TSCEaseKind = ekOutCubic);
+    procedure ChangeTo(APart: Integer; ADurationMs: Integer; AEase: TEaseKind = ekOutCubic);
 
     /// <summary>해당 부분의 hover 세기(0~1). 오버레이 알파나 색 혼합에 그대로 씁니다.</summary>
     function  AlphaOf(APart: Integer): Single;
@@ -306,10 +306,10 @@ var
   ///   core(FBCore)에서 Vcl 을 없애기 위한 콜백 역전이다 — 무효화의 "실제 동작"은 항상
   ///   controls 쪽 책임이고, 엔진은 훅이 있으면 부르고 없으면 아무 것도 하지 않는다.
   /// </remarks>
-  GSCAnimInvalidateProc: TSCAnimInvalidateProc = nil;
+  GSCAnimInvalidateProc: TAnimInvalidateProc = nil;
 
 resourcestring
-  SAnimEngineMainThreadOnlyAssert = 'TSCAnimEngine 은 메인 스레드에서만 쓸 수 있습니다 — TThread.Queue 로 넘기세요.';
+  SAnimEngineMainThreadOnlyAssert = 'TAnimEngine 은 메인 스레드에서만 쓸 수 있습니다 — TThread.Queue 로 넘기세요.';
   SAnimEngineFinishException = '애니메이션 마무리 중 예외 (%s: %s)';
   SAnimEngineStepException = '애니메이션 진행 중 예외 (%s: %s)';
   SAnimEngineInvalidateHookMissing = '무효화 훅(GSCAnimInvalidateProc)이 등록되지 않아 대상을 다시 그리지 못합니다';
@@ -341,7 +341,7 @@ var
   { GSCAnimInvalidateProc 미등록 경고를 프로세스 수명 중 1회로 제한한다. }
   GAnimInvalidateHookWarned: Boolean = False;
 
-{$REGION 'TSCAnimTimerTickSource'}
+{$REGION 'TAnimTimerTickSource'}
 
 type
   /// <summary>
@@ -351,7 +351,7 @@ type
   ///   주의: <c>TTimer</c> 를 쓰지 않는 이유는 의존을 줄이기 위해서다(이 유닛은 core 에 있다).
   ///   동작은 같다 — <c>TTimer</c> 도 내부에서 숨은 창 + <c>SetTimer</c> 를 쓴다.
   /// </remarks>
-  TSCAnimTimerTickSource = class(TInterfacedObject, ISCAnimTickSource)
+  TAnimTimerTickSource = class(TInterfacedObject, IAnimTickSource)
   private
     FHandle: HWND;
     FLast: Int64;
@@ -359,20 +359,20 @@ type
     FTimerId: UINT_PTR;
     FWatch: TStopwatch;
 
-    FOnTick: TSCAnimTickProc;
+    FOnTick: TAnimTickProc;
 
     procedure WndProc(var AMsg: TMessage);
   public
     constructor Create;
     destructor Destroy; override;
 
-    procedure SetOnTick(const AProc: TSCAnimTickProc);
+    procedure SetOnTick(const AProc: TAnimTickProc);
     procedure Start;
     procedure Stop;
     function  IsRunning: Boolean;
   end;
 
-constructor TSCAnimTimerTickSource.Create;
+constructor TAnimTimerTickSource.Create;
 begin
   inherited Create;
 
@@ -380,7 +380,7 @@ begin
   FWatch := TStopwatch.StartNew;
 end;
 
-destructor TSCAnimTimerTickSource.Destroy;
+destructor TAnimTimerTickSource.Destroy;
 begin
   Stop;
 
@@ -393,17 +393,17 @@ begin
   inherited;
 end;
 
-function TSCAnimTimerTickSource.IsRunning: Boolean;
+function TAnimTimerTickSource.IsRunning: Boolean;
 begin
   Result := FRunning;
 end;
 
-procedure TSCAnimTimerTickSource.SetOnTick(const AProc: TSCAnimTickProc);
+procedure TAnimTimerTickSource.SetOnTick(const AProc: TAnimTickProc);
 begin
   FOnTick := AProc;
 end;
 
-procedure TSCAnimTimerTickSource.Start;
+procedure TAnimTimerTickSource.Start;
 begin
   if FRunning or (FHandle = 0) then
   begin
@@ -415,7 +415,7 @@ begin
   FRunning := FTimerId <> 0;
 end;
 
-procedure TSCAnimTimerTickSource.Stop;
+procedure TAnimTimerTickSource.Stop;
 begin
   if not FRunning then
   begin
@@ -427,7 +427,7 @@ begin
   FRunning := False;
 end;
 
-procedure TSCAnimTimerTickSource.WndProc(var AMsg: TMessage);
+procedure TAnimTimerTickSource.WndProc(var AMsg: TMessage);
 begin
   if AMsg.Msg <> WM_TIMER then
   begin
@@ -463,27 +463,27 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCAnimEngine'}
+{$REGION 'TAnimEngine'}
 
-class constructor TSCAnimEngine.Create;
+class constructor TAnimEngine.Create;
 begin
   FInstance := nil;
 end;
 
-class destructor TSCAnimEngine.Destroy;
+class destructor TAnimEngine.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCAnimEngine.Create(AOwner: TComponent);
+constructor TAnimEngine.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   FEnabled := True;
   FNextHandle := 1;
-  FTracks := TObjectList<TSCAnimTrack>.Create(True);
+  FTracks := TObjectList<TAnimTrack>.Create(True);
 
-  FTick := TSCAnimTimerTickSource.Create;
+  FTick := TAnimTimerTickSource.Create;
   FTick.SetOnTick(
     procedure(ADeltaSec: Double)
     begin
@@ -491,7 +491,7 @@ begin
     end);
 end;
 
-destructor TSCAnimEngine.Destroy;
+destructor TAnimEngine.Destroy;
 begin
   if Assigned(FTick) then
   begin
@@ -504,17 +504,17 @@ begin
   inherited;
 end;
 
-class function TSCAnimEngine.Instance: TSCAnimEngine;
+class function TAnimEngine.Instance: TAnimEngine;
 begin
   if FInstance = nil then
   begin
-    FInstance := TSCAnimEngine.Create(nil);
+    FInstance := TAnimEngine.Create(nil);
   end;
 
   Result := FInstance;
 end;
 
-class function TSCAnimEngine.ActiveCount: Integer;
+class function TAnimEngine.ActiveCount: Integer;
 begin
   Result := 0;
 
@@ -527,17 +527,17 @@ begin
   end;
 end;
 
-class function TSCAnimEngine.GetEnabled: Boolean;
+class function TAnimEngine.GetEnabled: Boolean;
 begin
   Result := Instance.FEnabled;
 end;
 
-class procedure TSCAnimEngine.SetEnabled(AValue: Boolean);
+class procedure TAnimEngine.SetEnabled(AValue: Boolean);
 begin
   Instance.FEnabled := AValue;
 end;
 
-function TSCAnimEngine.GetReducedMotion: Boolean;
+function TAnimEngine.GetReducedMotion: Boolean;
 begin
   if not FReducedMotionKnown then
   begin
@@ -558,17 +558,17 @@ begin
   Result := FReducedMotion;
 end;
 
-class function TSCAnimEngine.ReducedMotion: Boolean;
+class function TAnimEngine.ReducedMotion: Boolean;
 begin
   Result := Instance.GetReducedMotion;
 end;
 
-class procedure TSCAnimEngine.RefreshSystemSettings;
+class procedure TAnimEngine.RefreshSystemSettings;
 begin
   Instance.FReducedMotionKnown := False;
 end;
 
-class procedure TSCAnimEngine.SetTickSource(const ASource: ISCAnimTickSource);
+class procedure TAnimEngine.SetTickSource(const ASource: IAnimTickSource);
 begin
   if ASource = nil then
   begin
@@ -596,7 +596,7 @@ begin
   end;
 end;
 
-procedure TSCAnimEngine.UpdateTickState;
+procedure TAnimEngine.UpdateTickState;
 begin
   if not Assigned(FTick) then
   begin
@@ -624,7 +624,7 @@ begin
   end;
 end;
 
-class function TSCAnimOptions.Default: TSCAnimOptions;
+class function TAnimOptions.Default: TAnimOptions;
 begin
   Result.DelayMs := 0;
   Result.InvalidateTarget := True;
@@ -632,20 +632,20 @@ begin
   Result.AutoReverse := False;
 end;
 
-class function TSCAnimEngine.Start(ATarget: TComponent; ADurationMs: Integer;
-  AEase: TSCEaseKind; const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc;
-  ADelayMs: Integer; AInvalidateTarget: Boolean): TSCAnimHandle;
+class function TAnimEngine.Start(ATarget: TComponent; ADurationMs: Integer;
+  AEase: TEaseKind; const AOnStep: TAnimStepProc; const AOnDone: TAnimDoneProc;
+  ADelayMs: Integer; AInvalidateTarget: Boolean): TAnimHandle;
 begin
-  var LOptions := TSCAnimOptions.Default;
+  var LOptions := TAnimOptions.Default;
   LOptions.DelayMs := ADelayMs;
   LOptions.InvalidateTarget := AInvalidateTarget;
 
   Result := Start(ATarget, ADurationMs, AEase, AOnStep, AOnDone, LOptions);
 end;
 
-class function TSCAnimEngine.Start(ATarget: TComponent; ADurationMs: Integer;
-  AEase: TSCEaseKind; const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc;
-  const AOptions: TSCAnimOptions): TSCAnimHandle;
+class function TAnimEngine.Start(ATarget: TComponent; ADurationMs: Integer;
+  AEase: TEaseKind; const AOnStep: TAnimStepProc; const AOnDone: TAnimDoneProc;
+  const AOptions: TAnimOptions): TAnimHandle;
 begin
   { 주의: 엔진은 메인 스레드 전용이다 — 워커에서 부르면 트랙 목록을 동시에 고쳐 터진다.
     콜백도 UI 를 건드리므로 애초에 워커에서 시작할 이유가 없다. 워커에서 화면을 바꾸려면
@@ -674,7 +674,7 @@ begin
     Exit;
   end;
 
-  var LTrack := TSCAnimTrack.Create;
+  var LTrack := TAnimTrack.Create;
   LTrack.FHandle := LSelf.FNextHandle;
   Inc(LSelf.FNextHandle);
 
@@ -700,7 +700,7 @@ begin
   Result := LTrack.FHandle;
 end;
 
-class procedure TSCAnimEngine.Cancel(AHandle: TSCAnimHandle);
+class procedure TAnimEngine.Cancel(AHandle: TAnimHandle);
 begin
   { 주의: 메인 스레드 전용 — Start 와 같은 이유다(트랙 목록 동시 수정). }
   Assert(GetCurrentThreadID = MainThreadID,
@@ -729,7 +729,7 @@ begin
   end;
 end;
 
-class procedure TSCAnimEngine.CancelFor(ATarget: TComponent);
+class procedure TAnimEngine.CancelFor(ATarget: TComponent);
 begin
   { 주의: 메인 스레드 전용 — Start 와 같은 이유다. }
   Assert(GetCurrentThreadID = MainThreadID,
@@ -756,7 +756,7 @@ begin
   end;
 end;
 
-class procedure TSCAnimEngine.FinishFor(ATarget: TComponent);
+class procedure TAnimEngine.FinishFor(ATarget: TComponent);
 begin
   { 주의: 메인 스레드 전용 — Start 와 같은 이유다. }
   Assert(GetCurrentThreadID = MainThreadID,
@@ -771,7 +771,7 @@ begin
 
   { 끝 상태를 적용한 뒤 취소한다. 콜백 안에서 또 취소가 들어올 수 있으므로
     목록 사본을 만들어 순회한다. }
-  var LSnapshot := TList<TSCAnimTrack>.Create;
+  var LSnapshot := TList<TAnimTrack>.Create;
   try
     for var LTrack in LSelf.FTracks do
     begin
@@ -813,7 +813,7 @@ begin
   end;
 end;
 
-class function TSCAnimEngine.IsActive(AHandle: TSCAnimHandle): Boolean;
+class function TAnimEngine.IsActive(AHandle: TAnimHandle): Boolean;
 begin
   Result := False;
   if AHandle = 0 then
@@ -830,7 +830,7 @@ begin
   end;
 end;
 
-class function TSCAnimEngine.IsAnimating(ATarget: TComponent): Boolean;
+class function TAnimEngine.IsAnimating(ATarget: TComponent): Boolean;
 begin
   Result := False;
   if ATarget = nil then
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-procedure TSCAnimEngine.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TAnimEngine.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
@@ -869,7 +869,7 @@ begin
   end;
 end;
 
-function TSCAnimEngine.StepTrack(ATrack: TSCAnimTrack; ADeltaSec: Double): Boolean;
+function TAnimEngine.StepTrack(ATrack: TAnimTrack; ADeltaSec: Double): Boolean;
 begin
   Result := False;
 
@@ -933,7 +933,7 @@ begin
   Result := True;
 end;
 
-procedure TSCAnimEngine.DoTick(ADeltaSec: Double);
+procedure TAnimEngine.DoTick(ADeltaSec: Double);
 begin
   if FTicking then
   begin
@@ -1011,7 +1011,7 @@ begin
   UpdateTickState;
 end;
 
-procedure TSCAnimEngine.Sweep;
+procedure TAnimEngine.Sweep;
 begin
   for var I := FTracks.Count - 1 downto 0 do
   begin
@@ -1024,9 +1024,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPartTransition'}
+{$REGION 'TPartTransition'}
 
-constructor TSCPartTransition.Create(ATarget: TComponent);
+constructor TPartTransition.Create(ATarget: TComponent);
 begin
   inherited Create;
 
@@ -1036,16 +1036,16 @@ begin
   FBlend := 1;
 end;
 
-destructor TSCPartTransition.Destroy;
+destructor TPartTransition.Destroy;
 begin
   { 진행 중인 전환을 끊는다 — 엔진이 대상 파괴도 감시하지만, 이 상태 묶음이 먼저 사라질
     수도 있으므로(대상보다 짧게 사는 경우) 명시적으로 정리한다. }
-  TSCAnimEngine.Cancel(FAnim);
+  TAnimEngine.Cancel(FAnim);
 
   inherited;
 end;
 
-function TSCPartTransition.AlphaOf(APart: Integer): Single;
+function TPartTransition.AlphaOf(APart: Integer): Single;
 begin
   if APart < 0 then
   begin
@@ -1066,9 +1066,9 @@ begin
   Result := 0;
 end;
 
-procedure TSCPartTransition.Settle;
+procedure TPartTransition.Settle;
 begin
-  TSCAnimEngine.Cancel(FAnim);
+  TAnimEngine.Cancel(FAnim);
   FAnim := 0;
 
   { 직전 부분도 지운다 — 남겨 두면 AlphaOf 가 그 부분에 1-1=0 을 주긴 하지만,
@@ -1077,9 +1077,9 @@ begin
   FBlend := 1;
 end;
 
-procedure TSCPartTransition.ChangeTo(APart: Integer; ADurationMs: Integer; AEase: TSCEaseKind);
+procedure TPartTransition.ChangeTo(APart: Integer; ADurationMs: Integer; AEase: TEaseKind);
 var
-  LSelf: TSCPartTransition;
+  LSelf: TPartTransition;
 begin
   if APart = FHotPart then
   begin
@@ -1100,10 +1100,10 @@ begin
 
   { 주의: 직전 전환이 아직 돌고 있으면 끊는다 — 두 트랙이 같은 진행률을 쓰면 값이 튄다.
     핸들로 이 트랙만 골라 끊어야 대상의 다른 애니메이션이 죽지 않는다. }
-  TSCAnimEngine.Cancel(FAnim);
+  TAnimEngine.Cancel(FAnim);
 
   LSelf := Self;
-  FAnim := TSCAnimEngine.Start(FTarget, ADurationMs, AEase,
+  FAnim := TAnimEngine.Start(FTarget, ADurationMs, AEase,
     procedure(AProgress: Single)
     begin
       LSelf.FBlend := AProgress;

@@ -48,7 +48,7 @@ type
   TRouteGuard = reference to procedure(const AFrom, ATo: string; var AAllow: Boolean);
 
   /// <summary>화면 폼이 선택적으로 구현하는 계약. 미구현 폼도 TForm 경로로 동작합니다.</summary>
-  ISCScreen = interface
+  IScreen = interface
     ['{9DEC7D7F-0F09-4806-9715-094F8022C10E}']
     /// <summary>닫기 가능 여부(저장 확인 등)를 판정합니다.</summary>
     /// <returns>닫아도 되면 True, 취소해야 하면 False.</returns>
@@ -184,7 +184,7 @@ type
     /// </param>
     /// <returns>일치하는 패턴이 있으면 True.</returns>
     function  MatchRoute(const ARoute: string; out AInfo: TScreenInfo;
-      var AParams: ISCValue): Boolean;
+      var AParams: IValue): Boolean;
     /// <summary>등록된 가드에 이동 허가를 묻는다. 하나라도 거부하면 False.</summary>
     function  CanLeave(const ATo: string): Boolean;
   public
@@ -194,7 +194,7 @@ type
     /// <summary>히스토리를 한 칸 <b>앞으로</b> 이동한다. 앞이 없으면 nil.</summary>
     /// <param name="AParams">화면의 Request 로 전달할 파라미터.</param>
     /// <returns>화면의 Response. 이동하지 않았으면 nil.</returns>
-    function GoForward(const AParams: ISCValue = nil): ISCValue;
+    function GoForward(const AParams: IValue = nil): IValue;
     /// <summary>뒤로 갈 수 있는지.</summary>
     function CanGoBack: Boolean;
     /// <summary>앞으로 갈 수 있는지.</summary>
@@ -232,7 +232,7 @@ type
     /// <summary>이동 가드가 허용하면 히스토리를 한 칸 <b>뒤로</b> 이동해 이전 화면을 모달로 표시한다.</summary>
     /// <param name="AParams">화면의 Request 로 전달할 파라미터.</param>
     /// <returns>화면의 Response. 뒤로 갈 항목이 없거나 가드가 거부하면 nil.</returns>
-    function GoBack(const AParams: ISCValue = nil): ISCValue;
+    function GoBack(const AParams: IValue = nil): IValue;
     /// <summary>패키지명(대소문자 무시)이 현재 로드되어 있는지 여부.</summary>
     function IsLoaded(const APackageName: string): Boolean;
     /// <summary>
@@ -243,14 +243,14 @@ type
     /// <param name="AParams">화면의 Request 로 전달할 파라미터.</param>
     /// <returns>화면의 Response 파라미터.</returns>
     /// <exception cref="EClassNotFound">AScreenId 가 등록되어 있지 않은 경우 발생.</exception>
-    function Navigate(const AScreenId: string; const AParams: ISCValue = nil): ISCValue;
+    function Navigate(const AScreenId: string; const AParams: IValue = nil): IValue;
     /// <summary>
     ///   패키지를 로드(필요 시)하고 폼을 생성해 반환합니다(모달리스). 호출자가 표시/관리.
     /// </summary>
     function Open(const APackageName, AFormName: string): TForm;
     /// <summary>
     ///   RegisterScreen 으로 등록된 논리 화면ID 를 해석해 Open 을 호출합니다. 생성된 폼이
-    ///   ISCScreen 을 지원하면 반환하기 전에 ScreenActivated 를 호출합니다.
+    ///   IScreen 을 지원하면 반환하기 전에 ScreenActivated 를 호출합니다.
     /// </summary>
     /// <param name="AScreenId">등록된 논리 화면ID.</param>
     /// <returns>생성된 폼(모달리스). 호출자가 표시/관리.</returns>
@@ -271,13 +271,13 @@ type
     ///   폼을 생성해 모달로 표시한 뒤 해제합니다. AParams 는 폼의 Request 로 전달됩니다.
     ///   폼이 TSCCustomForm 계열이 아니면 일반 ShowModal 로 동작합니다.
     /// </summary>
-    function ShowModal(const APackageName, AFormName: string; const AParams: ISCValue = nil): Integer; overload;
+    function ShowModal(const APackageName, AFormName: string; const AParams: IValue = nil): Integer; overload;
     /// <summary>
     ///   모달 표시 후 폼의 Response 파라미터를 돌려줍니다(M-3). 폼이 TSCCustomForm 계열이 아니면
     ///   AResponse 는 nil 이 됩니다. Response 는 폼을 Free 하기 전에 읽습니다
-    ///   (ISCValue 는 인터페이스이므로 폼 해제 후에도 참조가 유효합니다).
+    ///   (IValue 는 인터페이스이므로 폼 해제 후에도 참조가 유효합니다).
     /// </summary>
-    function ShowModal(const APackageName, AFormName: string; const AParams: ISCValue; out AResponse: ISCValue): Integer; overload;
+    function ShowModal(const APackageName, AFormName: string; const AParams: IValue; out AResponse: IValue): Integer; overload;
     /// <summary>
     ///   RegisterScreen 으로 등록된 논리 화면ID 를 해석해 ShowModal(out AResponse) 을 호출합니다.
     /// </summary>
@@ -286,9 +286,9 @@ type
     /// <param name="AResponse">모달 종료 후 폼의 Response 파라미터.</param>
     /// <returns>폼의 ModalResult.</returns>
     /// <exception cref="EClassNotFound">AScreenId 가 등록되어 있지 않은 경우 발생.</exception>
-    function ShowModalScreen(const AScreenId: string; const AParams: ISCValue; out AResponse: ISCValue): Integer;
+    function ShowModalScreen(const AScreenId: string; const AParams: IValue; out AResponse: IValue): Integer;
     { 경로(패턴 포함)를 풀어 그 화면을 모달로 띄운다 — 경로 파라미터를 Request 에 합친다. }
-    function ShowRoute(const ARoute: string; const AParams: ISCValue; out AResponse: ISCValue): Integer;
+    function ShowRoute(const ARoute: string; const AParams: IValue; out AResponse: IValue): Integer;
     { 이 모듈의 코드로 된 이동 가드를 뗀다(패키지를 내리기 전). }
     procedure DropGuardsOf(AModule: HMODULE);
     /// <summary>패키지가 로드되어 있으면 고정을 해제합니다(미로드면 아무 동작도 하지 않습니다).</summary>
@@ -352,7 +352,7 @@ type
     property OnResidents: TModuleResidentsEvent read FOnResidents write FOnResidents;
     /// <summary>
     ///   패키지 이름 → .bpl 전체 경로. 빈 문자열을 돌려주면 <c>ModulePath</c> 규칙을 쓴다. 업데이트 엔진의 버전 폴더에서
-    ///   찾고 열기 직전에 새 버전을 받는 해석기(<c>TSCPackageResolver</c>)를 꽂는 자리다.
+    ///   찾고 열기 직전에 새 버전을 받는 해석기(<c>TPackageResolver</c>)를 꽂는 자리다.
     /// </summary>
     property OnResolvePath: TFunc<string, string> read FOnResolvePath write FOnResolvePath;
   end;
@@ -520,9 +520,9 @@ begin
   FKeepAlive := 0;   // 기본 0: 유휴·미고정 패키지 전부 언로드(하위 호환)
   FIdleUnloadMs := 0;
 
-  FModulePath := TSCGlobal.Path['module'];
+  FModulePath := TGlobal.Path['module'];
   if FModulePath = '' then
-    FModulePath := TSCGlobal.ApplicationPath;
+    FModulePath := TGlobal.ApplicationPath;
 end;
 
 destructor TFormManager.Destroy;
@@ -620,7 +620,7 @@ begin
   Result := (FHistory.Count > 0) and (FHistoryIndex < FHistory.Count - 1);
 end;
 
-function TFormManager.GoForward(const AParams: ISCValue): ISCValue;
+function TFormManager.GoForward(const AParams: IValue): IValue;
 begin
   Result := nil;
 
@@ -639,7 +639,7 @@ begin
   ShowRoute(FHistory[FHistoryIndex], AParams, Result);
 end;
 
-function TFormManager.GoBack(const AParams: ISCValue): ISCValue;
+function TFormManager.GoBack(const AParams: IValue): IValue;
 begin
   Result := nil;
 
@@ -665,7 +665,7 @@ begin
   end;
 
   { 로드 전 해석: 업데이트 엔진의 버전 폴더처럼 패키지마다 위치가 다르면 훅이 경로를 정한다(그 자리에서
-    「열기 직전 업데이트」도 한다 — TSCPackageResolver). 빈 문자열이면 ModulePath 규칙. }
+    「열기 직전 업데이트」도 한다 — TPackageResolver). 빈 문자열이면 ModulePath 규칙. }
   var LFileName := '';
   if Assigned(FOnResolvePath) then
     LFileName := FOnResolvePath(APackageName);
@@ -727,7 +727,7 @@ begin
     FOnLoad(Result);
 end;
 
-function TFormManager.Navigate(const AScreenId: string; const AParams: ISCValue): ISCValue;
+function TFormManager.Navigate(const AScreenId: string; const AParams: IValue): IValue;
 begin
   { 경로 패턴을 쓰면 화면의 Request 에 경로 파라미터가 합쳐진다 —
     'order/:id' 로 등록하고 'order/1024' 로 이동하면 Request.S['id'] = '1024'. }
@@ -776,8 +776,8 @@ begin
   var LInfo := ResolveScreen(AScreenId);
   Result := Open(LInfo.PackageName, LInfo.FormName);
 
-  var LScreen: ISCScreen;
-  if Supports(Result, ISCScreen, LScreen) then
+  var LScreen: IScreen;
+  if Supports(Result, IScreen, LScreen) then
   begin
     LScreen.ScreenActivated;
   end;
@@ -812,7 +812,7 @@ begin
 end;
 
 function TFormManager.MatchRoute(const ARoute: string; out AInfo: TScreenInfo;
-  var AParams: ISCValue): Boolean;
+  var AParams: IValue): Boolean;
 begin
   Result := False;
 
@@ -841,7 +841,7 @@ begin
     end;
 
     { 고정 세그먼트가 모두 맞는지 먼저 확인한다 — 확인 전에 파라미터를 채우면
-      뒤에서 불일치가 나왔을 때 호출자의 ISCValue 가 오염된다. }
+      뒤에서 불일치가 나왔을 때 호출자의 IValue 가 오염된다. }
     var LOk := True;
     for var I := 0 to High(LPatParts) do
     begin
@@ -889,7 +889,7 @@ begin
 end;
 
 function TFormManager.ShowModal(const APackageName, AFormName: string;
-  const AParams: ISCValue): Integer;
+  const AParams: IValue): Integer;
 begin
   var LForm := Open(APackageName, AFormName);
   try
@@ -903,8 +903,8 @@ begin
   end;
 end;
 
-function TFormManager.ShowModal(const APackageName, AFormName: string; const AParams: ISCValue;
-  out AResponse: ISCValue): Integer;
+function TFormManager.ShowModal(const APackageName, AFormName: string; const AParams: IValue;
+  out AResponse: IValue): Integer;
 begin
   AResponse := nil;
 
@@ -913,7 +913,7 @@ begin
     if LForm is TSCCustomForm then
     begin
       Result := TSCCustomForm(LForm).ShowModalWithParams(AParams);
-      { Response 는 폼을 Free 하기 전에 읽는다 — ISCValue 는 인터페이스이므로
+      { Response 는 폼을 Free 하기 전에 읽는다 — IValue 는 인터페이스이므로
         폼 해제 후에도 이 참조는 유효하다(M-3). }
       AResponse := TSCCustomForm(LForm).Response;
     end
@@ -927,15 +927,15 @@ begin
   end;
 end;
 
-function TFormManager.ShowModalScreen(const AScreenId: string; const AParams: ISCValue;
-  out AResponse: ISCValue): Integer;
+function TFormManager.ShowModalScreen(const AScreenId: string; const AParams: IValue;
+  out AResponse: IValue): Integer;
 begin
   var LInfo := ResolveScreen(AScreenId);
   Result := ShowModal(LInfo.PackageName, LInfo.FormName, AParams, AResponse);
 end;
 
-function TFormManager.ShowRoute(const ARoute: string; const AParams: ISCValue;
-  out AResponse: ISCValue): Integer;
+function TFormManager.ShowRoute(const ARoute: string; const AParams: IValue;
+  out AResponse: IValue): Integer;
 begin
   { 주의: 찾은 등록(LInfo)으로 띄운다 — 화면 ID 로 다시 찾으면 정확히 일치하는 키만 보므로 'order/:id' 로 등록한 화면에
     'order/1024' 로 가면 늘 「등록되지 않은 화면」 예외였다. 뒤로·앞으로 가기도 이 길로 경로 파라미터를 되살린다. }

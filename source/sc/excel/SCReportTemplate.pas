@@ -19,13 +19,13 @@ type
   ///   보고서 쿼리 정의. Phase 1 — 단일/다중 통합 컨테이너.
   ///   일반 보고서는 queries[0] 만 사용. Phase 2 에서 마스터-디테일/대시보드 확장 예정.
   /// </summary>
-  TSCReportQuery = record
+  TReportQuery = record
     Id: string;            // 기본 'main'. 다중 쿼리 시 토큰 네임스페이스 ({FIELD.id.col})
     Sql: string;
   end;
 
   /// <summary>결과 표의 컬럼 하나 — 이름·라벨·정렬·서식·푸터 집계.</summary>
-  TSCReportField = record
+  TReportField = record
     Name: string;          // 컬럼 이름 또는 표현식
     Caption: string;       // 표시 라벨 (헤더)
     Width: string;         // '20%' / '120px' / 빈값=auto
@@ -36,7 +36,7 @@ type
   end;
 
   /// <summary>보고서 매개변수 하나 — 실행 전에 사용자가 채운다.</summary>
-  TSCReportParameter = record
+  TReportParameter = record
     Name: string;
     Caption: string;
     Kind: string;           // 'text' / 'date' / 'number' / 'select'
@@ -47,7 +47,7 @@ type
   /// <summary>
   ///   차트 정의 — Chart.js 4.x 호환. 본문 텍스트 영역에 canvas 임베드.
   /// </summary>
-  TSCReportChart = record
+  TReportChart = record
     Id: string;             // canvas id (HTML 고유)
     QueryId: string;        // 데이터 소스 쿼리 id (빈값=primary)
     Kind: string;           // 'bar' / 'line' / 'pie' / 'doughnut' / 'area' / 'scatter'
@@ -92,17 +92,17 @@ type
   end;
 
   /// <summary>보고서 템플릿 하나의 정의 — 쿼리·컬럼·매개변수 등.</summary>
-  TSCReportTemplate = record
+  TReportTemplate = record
     Id: string;
     Name: string;
     Description: string;
     Title: string;
     SQL: string;           // primary 쿼리 SQL (queries[0] 와 동기화 — 호환용 alias)
-    Queries: TArray<TSCReportQuery>;  // Phase 1 — 항상 1개 이상. 단일 쿼리도 여기에 담김
+    Queries: TArray<TReportQuery>;  // Phase 1 — 항상 1개 이상. 단일 쿼리도 여기에 담김
     PrimaryQuery: string;  // 기본 쿼리 id (빈값 → queries[0])
-    Parameters: TArray<TSCReportParameter>;
+    Parameters: TArray<TReportParameter>;
     GroupBy: string;
-    Fields: TArray<TSCReportField>;
+    Fields: TArray<TReportField>;
     HeaderHtml: string;       // 보고서 헤더 (문서 최상단, 1회)
     FooterHtml: string;       // 보고서 푸터 (문서 최하단, 1회)
     GroupHeaderHtml: string;
@@ -127,7 +127,7 @@ type
     PaperSize: string;     // 'A4' / 'Letter' / 'A3' / 'Legal' (기본 A4)
     Orientation: string;   // 'portrait' / 'landscape' (기본 portrait)
     // 차트 — 본문 텍스트 영역에 canvas 로 임베드 (Chart.js 4.x)
-    Charts: TArray<TSCReportChart>;
+    Charts: TArray<TReportChart>;
     // PDF 한글 폰트 — True 시 @font-face 로 한글 폰트 명시. 시스템 폰트 (Malgun Gothic /
     // Nanum Gothic / Noto Sans KR) 를 폴백 체인으로 지정.
     EmbedKoreanFont: Boolean;
@@ -145,21 +145,21 @@ type
   end;
 
   /// <summary>보고서 템플릿 카탈로그. 파일에서 읽어 보관하고 사용자 템플릿 저장·삭제를 맡는다.</summary>
-  TSCReportCatalog = class
+  TReportCatalog = class
   strict private
-    class var FInstance: TSCReportCatalog;
+    class var FInstance: TReportCatalog;
     class constructor Create;
     class destructor Destroy;
   private
-    FTemplates: TArray<TSCReportTemplate>;
+    FTemplates: TArray<TReportTemplate>;
     FLoaded: Boolean;
     procedure DoLoad;
-    function ParseField(AObj: TJsonObject): TSCReportField;
-    function ParseParam(AObj: TJsonObject): TSCReportParameter;
-    function ParseTemplate(AObj: TJsonObject): TSCReportTemplate;
+    function ParseField(AObj: TJsonObject): TReportField;
+    function ParseParam(AObj: TJsonObject): TReportParameter;
+    function ParseTemplate(AObj: TJsonObject): TReportTemplate;
   public
     /// <summary>프로세스 전체에서 쓰는 카탈로그 하나. 클래스 생성자에서 만든다.</summary>
-    class property Instance: TSCReportCatalog read FInstance;
+    class property Instance: TReportCatalog read FInstance;
     /// <summary>
     ///   이름 → 파일명에 사용 가능한 ASCII id (소문자 + 영숫자 + _ ).
     ///   한글/공백/특수문자는 _ 로 치환. 빈 결과면 'report' + 타임스탬프.
@@ -170,13 +170,13 @@ type
     /// <summary>캐시를 버리고 템플릿을 디스크에서 다시 읽는다.</summary>
     procedure Reload;
     /// <summary>전체 템플릿 목록. 처음 부르면 읽는다.</summary>
-    function Templates: TArray<TSCReportTemplate>;
+    function Templates: TArray<TReportTemplate>;
     /// <summary>Id 가 같은 템플릿을 돌려준다. 대소문자는 무시하며, 없으면 빈 레코드다.</summary>
-    function FindById(const AId: string): TSCReportTemplate;
+    function FindById(const AId: string): TReportTemplate;
     /// <summary>사용자 템플릿 폴더 경로(userdata/reports 아래).</summary>
     function UserDir: string;
     /// <summary>사용자 템플릿을 UserDir 아래 파일로 저장한다. Id 나 Name 이 비어 있으면 False 다.</summary>
-    function SaveUserTemplate(const ATpl: TSCReportTemplate): Boolean;
+    function SaveUserTemplate(const ATpl: TReportTemplate): Boolean;
     /// <summary>사용자 정의 템플릿의 파일을 지운다. 대상이 없거나 지우지 못하면 False 다.</summary>
     function DeleteUserTemplate(const AId: string): Boolean;
   end;
@@ -191,18 +191,18 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCReportCatalog'}
-class constructor TSCReportCatalog.Create;
+{$REGION 'TReportCatalog'}
+class constructor TReportCatalog.Create;
 begin
-  FInstance := TSCReportCatalog.Create;
+  FInstance := TReportCatalog.Create;
 end;
 
-class destructor TSCReportCatalog.Destroy;
+class destructor TReportCatalog.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-procedure TSCReportCatalog.EnsureLoaded;
+procedure TReportCatalog.EnsureLoaded;
 begin
   if not FLoaded then
   begin
@@ -211,20 +211,20 @@ begin
 
 end;
 
-procedure TSCReportCatalog.Reload;
+procedure TReportCatalog.Reload;
 begin
   FLoaded := False;
   DoLoad;
 end;
 
-function TSCReportCatalog.UserDir: string;
+function TReportCatalog.UserDir: string;
 begin
-  Result := TSCGlobal.GetFullPath('userdata', 'reports');
+  Result := TGlobal.GetFullPath('userdata', 'reports');
 end;
 
-function TSCReportCatalog.ParseField(AObj: TJsonObject): TSCReportField;
+function TReportCatalog.ParseField(AObj: TJsonObject): TReportField;
 begin
-  Result := Default(TSCReportField);
+  Result := Default(TReportField);
   Result.Name := AObj.S['name'];
   Result.Caption := AObj.S['caption'];
   Result.Width := AObj.S['width'];
@@ -238,9 +238,9 @@ begin
 
 end;
 
-function TSCReportCatalog.ParseParam(AObj: TJsonObject): TSCReportParameter;
+function TReportCatalog.ParseParam(AObj: TJsonObject): TReportParameter;
 begin
-  Result := Default(TSCReportParameter);
+  Result := Default(TReportParameter);
   Result.Name := AObj.S['name'];
   Result.Caption := AObj.S['caption'];
   Result.Kind := AObj.S['kind'];
@@ -254,9 +254,9 @@ begin
   end;
 end;
 
-function TSCReportCatalog.ParseTemplate(AObj: TJsonObject): TSCReportTemplate;
+function TReportCatalog.ParseTemplate(AObj: TJsonObject): TReportTemplate;
 begin
-  Result := Default(TSCReportTemplate);
+  Result := Default(TReportTemplate);
   Result.Id := AObj.S['id'];
   Result.Name := AObj.S['name'];
   Result.Description := AObj.S['description'];
@@ -432,19 +432,19 @@ begin
   Result.Subject  := AObj.S['subject'];
 end;
 
-procedure TSCReportCatalog.DoLoad;
+procedure TReportCatalog.DoLoad;
 var
   LRoot: TJsonObject;
   LArr: TJsonArray;
-  LList: TList<TSCReportTemplate>;
+  LList: TList<TReportTemplate>;
   LPath: string;
 begin
   FLoaded := True;
   SetLength(FTemplates, 0);
-  LList := TList<TSCReportTemplate>.Create;
+  LList := TList<TReportTemplate>.Create;
   try
     { 시스템 카탈로그 }
-    LPath := TSCGlobal.GetFullPath('data', 'report-templates.json');
+    LPath := TGlobal.GetFullPath('data', 'report-templates.json');
     if TFile.Exists(LPath) then
     begin
       try
@@ -493,13 +493,13 @@ begin
   end;
 end;
 
-function TSCReportCatalog.Templates: TArray<TSCReportTemplate>;
+function TReportCatalog.Templates: TArray<TReportTemplate>;
 begin
   EnsureLoaded;
   Result := FTemplates;
 end;
 
-class function TSCReportCatalog.MakeId(const AName: string): string;
+class function TReportCatalog.MakeId(const AName: string): string;
 var
   LCh: Char;
 begin
@@ -521,7 +521,7 @@ begin
     Result := 'report_' + FormatDateTime('yyyymmddhhnnss', Now);
 end;
 
-function TSCReportCatalog.FindById(const AId: string): TSCReportTemplate;
+function TReportCatalog.FindById(const AId: string): TReportTemplate;
 begin
   EnsureLoaded;
   for var T in FTemplates do
@@ -530,11 +530,11 @@ begin
       Exit(T);
     end;
 
-  Result := Default(TSCReportTemplate);
+  Result := Default(TReportTemplate);
 end;
 
-function TSCReportCatalog.SaveUserTemplate(
-  const ATpl: TSCReportTemplate): Boolean;
+function TReportCatalog.SaveUserTemplate(
+  const ATpl: TReportTemplate): Boolean;
 var
   LRoot, LObj: TJsonObject;
   LArr: TJsonArray;
@@ -698,7 +698,7 @@ begin
   end;
 end;
 
-function TSCReportCatalog.DeleteUserTemplate(const AId: string): Boolean;
+function TReportCatalog.DeleteUserTemplate(const AId: string): Boolean;
 begin
   Result := False;
   EnsureLoaded;

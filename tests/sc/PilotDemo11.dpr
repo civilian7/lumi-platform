@@ -1,4 +1,4 @@
-program PilotDemo11;
+﻿program PilotDemo11;
 
 { Port pilot P11: the IDE designs a form. The application's form file (and
   its base form's) opens in a platform form without the application's class
@@ -40,12 +40,12 @@ const
     '}' + LineEnding;
 
 type
-  TInspectorAccess = class(TSCObjectInspector);
+  TInspectorAccess = class(TObjectInspector);
 
   { the IDE window: the object inspector }
   TIdeWindow = class(Vcl.Forms.TForm)
   public
-    Inspector: TSCObjectInspector;
+    Inspector: TObjectInspector;
     Designer: TFormDesigner;
     procedure SelectionChanged(Sender: TObject);
   end;
@@ -67,7 +67,7 @@ end;
 
 {$I PilotTrace.inc}
 
-function FindItem(AInspector: TSCObjectInspector; const AName: string): TSCInspectorItem;
+function FindItem(AInspector: TObjectInspector; const AName: string): TInspectorItem;
 begin
   for var Item in TInspectorAccess(AInspector).VisibleItems do
     if SameText(Item.Name, AName) then
@@ -93,7 +93,7 @@ begin
   var Ide := TIdeWindow.CreateNew(Application);
   Ide.Caption := 'IDE';
   Ide.SetBounds(60, 60, 340, 480);
-  Ide.Inspector := TSCObjectInspector.Create(Ide);
+  Ide.Inspector := TObjectInspector.Create(Ide);
   Ide.Inspector.Parent := Ide;
   Ide.Inspector.Align := alClient;
 

@@ -221,7 +221,7 @@ begin
     if TFile.Exists(LPath) then
     begin
       { 주의: 손으로 try..except 를 적지 않는다 — SCJsonHelpers 가 실패를 nil 로 준다. }
-      GFormAnchors := TSCJsonHelper.LoadObjectFromFile(LPath);
+      GFormAnchors := TJsonHelper.LoadObjectFromFile(LPath);
 
       if not Assigned(GFormAnchors) then
       begin
@@ -283,7 +283,7 @@ begin
 
   { 실행 인자 규약(SCCommandLine) — Windows 표준 나누기. 주의: FindCmdLineSwitch 는 «--이름=값» 을 읽지 못하고 조용히 False,
     ParamStr 는 따옴표·역슬래시를 표준과 다르게 나눈다. }
-  for var LArg in TSCCommandLine.ProcessArgs do
+  for var LArg in TCommandLine.ProcessArgs do
   begin
     var LParam := LArg;
 
@@ -461,7 +461,7 @@ begin
     Exit(FBaseDir);
   end;
 
-  Result := TPath.Combine(TSCGlobal.Path['data'], 'manual');
+  Result := TPath.Combine(TGlobal.Path['data'], 'manual');
 end;
 
 class function TManual.GetLang: string;

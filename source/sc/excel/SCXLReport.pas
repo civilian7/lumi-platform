@@ -13,7 +13,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCXLReportData = class;
+  TXLReportData = class;
 
   /// <summary>
   ///   스칼라 필드 콜백 — 템플릿의 {{name}} 필드 값을 제공
@@ -24,7 +24,7 @@ type
   /// <param name="AValue">
   ///   반환할 값
   /// </param>
-  TSCXLGetValueProc = reference to procedure(const AName: string; var AValue: Variant);
+  TXLGetValueProc = reference to procedure(const AName: string; var AValue: Variant);
 
   /// <summary>
   ///   밴드 행 콜백 — 행 단위로 데이터 제공
@@ -41,22 +41,22 @@ type
   /// <param name="AEof">
   ///   True로 설정하면 반복 종료
   /// </param>
-  TSCXLGetRowProc = reference to procedure(const ABandName: string; ARowIndex: Integer; ARow: TSCXLReportData; var AEof: Boolean);
+  TXLGetRowProc = reference to procedure(const ABandName: string; ARowIndex: Integer; ARow: TXLReportData; var AEof: Boolean);
   /// <summary>
   ///   리포트 데이터 빌더 — 스칼라 값과 TDataSet을 조합하여 JSON 구성
   /// </summary>
   /// <remarks>
-  ///   var LData := TSCXLReportData.Create;
+  ///   var LData := TXLReportData.Create;
   ///   try
   ///     LData.Add('company', '주식회사 ABC');
   ///     LData.Add('total', 350);
   ///     LData.AddDataSet('customers', qryCustomers);
-  ///     TSCXLReport.Generate('template.xlsx', LData, 'output.xlsx');
+  ///     TXLReport.Generate('template.xlsx', LData, 'output.xlsx');
   ///   finally
   ///     LData.Free;
   ///   end;
   /// </remarks>
-  TSCXLReportData = class
+  TXLReportData = class
   private
     FJson: TJsonObject;
     class procedure FieldToJson(AField: TField; const AObj: TJsonObject;
@@ -74,7 +74,7 @@ type
     /// <param name="AValue">
     ///   문자열 값
     /// </param>
-    function Add(const AKey, AValue: string): TSCXLReportData; overload;
+    function Add(const AKey, AValue: string): TXLReportData; overload;
 
     /// <summary>
     ///   스칼라 정수 값 추가
@@ -85,7 +85,7 @@ type
     /// <param name="AValue">
     ///   정수 값
     /// </param>
-    function Add(const AKey: string; AValue: Integer): TSCXLReportData; overload;
+    function Add(const AKey: string; AValue: Integer): TXLReportData; overload;
 
     /// <summary>
     ///   스칼라 실수 값 추가
@@ -96,7 +96,7 @@ type
     /// <param name="AValue">
     ///   실수 값
     /// </param>
-    function Add(const AKey: string; AValue: Double): TSCXLReportData; overload;
+    function Add(const AKey: string; AValue: Double): TXLReportData; overload;
 
     /// <summary>
     ///   스칼라 Boolean 값 추가
@@ -107,7 +107,7 @@ type
     /// <param name="AValue">
     ///   Boolean 값
     /// </param>
-    function Add(const AKey: string; AValue: Boolean): TSCXLReportData; overload;
+    function Add(const AKey: string; AValue: Boolean): TXLReportData; overload;
 
     /// <summary>
     ///   JSON 객체 직접 추가 (소유권 이전됨)
@@ -118,9 +118,9 @@ type
     /// <param name="AValue">
     ///   JSON 값 (소유권 이전)
     /// </param>
-    function Add(const AKey: string; AValue: TJsonObject): TSCXLReportData; overload;
+    function Add(const AKey: string; AValue: TJsonObject): TXLReportData; overload;
     /// <summary>JSON 배열 직접 추가 (소유권 이전됨)</summary>
-    function Add(const AKey: string; AValue: TJsonArray): TSCXLReportData; overload;
+    function Add(const AKey: string; AValue: TJsonArray): TXLReportData; overload;
 
     /// <summary>
     ///   TDataSet을 JSON 배열로 추가
@@ -131,7 +131,7 @@ type
     /// <param name="ADataSet">
     ///   데이터셋 (현재 위치부터 끝까지 순회)
     /// </param>
-    function AddDataSet(const AKey: string; ADataSet: TDataSet): TSCXLReportData;
+    function AddDataSet(const AKey: string; ADataSet: TDataSet): TXLReportData;
 
     /// <summary>
     ///   TDataSet의 현재 레코드를 중첩 객체로 추가
@@ -142,7 +142,7 @@ type
     /// <param name="ADataSet">
     ///   데이터셋 (현재 레코드만)
     /// </param>
-    function AddRecord(const AKey: string; ADataSet: TDataSet): TSCXLReportData;
+    function AddRecord(const AKey: string; ADataSet: TDataSet): TXLReportData;
 
     /// <summary>
     ///   내부 JSON 객체 반환 (소유권 유지)
@@ -158,7 +158,7 @@ type
   /// <summary>
   ///   Excel 템플릿 + JSON 데이터 → 완성된 .xlsx 생성 엔진
   /// </summary>
-  TSCXLReport = class
+  TXLReport = class
   private
     FTemplatePath: string;
     FOutputPath: string;
@@ -188,7 +188,7 @@ type
     /// <param name="AData">
     ///   데이터 빌더 (소유권 이전 없음)
     /// </param>
-    procedure Generate(AData: TSCXLReportData); overload;
+    procedure Generate(AData: TXLReportData); overload;
 
     /// <summary>
     ///   JSON 파일로 리포트 생성
@@ -209,9 +209,9 @@ type
     class procedure Generate(const ATemplatePath: string; AJsonObject: TJsonObject; const AOutputPath: string); overload; static;
 
     /// <summary>
-    ///   템플릿 + TSCXLReportData → 출력 파일 (인스턴스 불필요)
+    ///   템플릿 + TXLReportData → 출력 파일 (인스턴스 불필요)
     /// </summary>
-    class procedure Generate(const ATemplatePath: string; AData: TSCXLReportData; const AOutputPath: string); overload; static;
+    class procedure Generate(const ATemplatePath: string; AData: TXLReportData; const AOutputPath: string); overload; static;
 
     /// <summary>
     ///   템플릿 + JSON 파일 → 출력 파일 (인스턴스 불필요)
@@ -234,7 +234,7 @@ type
     ///   밴드 행 콜백
     /// </param>
     class procedure Generate(const ATemplatePath, AOutputPath: string;
-      AOnGetValue: TSCXLGetValueProc; AOnGetRow: TSCXLGetRowProc); overload; static;
+      AOnGetValue: TXLGetValueProc; AOnGetRow: TXLGetRowProc); overload; static;
 
     /// <summary>
     ///   템플릿 스캔 — 필드명/밴드명 반환
@@ -296,14 +296,14 @@ uses
   SCXLReport.Api;
 {$ENDREGION}
 
-{$REGION 'TSCXLReportData'}
-constructor TSCXLReportData.Create;
+{$REGION 'TXLReportData'}
+constructor TXLReportData.Create;
 begin
   inherited;
   FJson := TJsonObject.Create;
 end;
 
-destructor TSCXLReportData.Destroy;
+destructor TXLReportData.Destroy;
 begin
   FJson.Free;
   inherited;
@@ -311,7 +311,7 @@ end;
 
 { 주의: 값을 만들어 돌려주지 않고 받는 객체에 쓴다 — SCJson 은 홑값을 객체로 들고 있지 않다.
   null 은 키를 만들지 않는 것으로 갈음한다(읽는 쪽이 없는 키를 빈 값으로 본다). }
-class procedure TSCXLReportData.FieldToJson(AField: TField; const AObj: TJsonObject;
+class procedure TXLReportData.FieldToJson(AField: TField; const AObj: TJsonObject;
   const AKey: string);
 begin
   if AField.IsNull then
@@ -343,77 +343,77 @@ begin
   end;
 end;
 
-function TSCXLReportData.Add(const AKey, AValue: string): TSCXLReportData;
+function TXLReportData.Add(const AKey, AValue: string): TXLReportData;
 begin
   FJson.S[AKey] := AValue;
   Result := Self;
 end;
 
-function TSCXLReportData.Add(const AKey: string; AValue: Integer): TSCXLReportData;
+function TXLReportData.Add(const AKey: string; AValue: Integer): TXLReportData;
 begin
   FJson.F[AKey] := AValue;
   Result := Self;
 end;
 
-function TSCXLReportData.Add(const AKey: string; AValue: Double): TSCXLReportData;
+function TXLReportData.Add(const AKey: string; AValue: Double): TXLReportData;
 begin
   FJson.F[AKey] := AValue;
   Result := Self;
 end;
 
-function TSCXLReportData.Add(const AKey: string; AValue: Boolean): TSCXLReportData;
+function TXLReportData.Add(const AKey: string; AValue: Boolean): TXLReportData;
 begin
   FJson.B[AKey] := AValue;
   Result := Self;
 end;
 
-function TSCXLReportData.Add(const AKey: string; AValue: TJsonObject): TSCXLReportData;
+function TXLReportData.Add(const AKey: string; AValue: TJsonObject): TXLReportData;
 begin
   FJson.O[AKey] := AValue;   { 소유가 넘어간다 }
   Result := Self;
 end;
 
-function TSCXLReportData.Add(const AKey: string; AValue: TJsonArray): TSCXLReportData;
+function TXLReportData.Add(const AKey: string; AValue: TJsonArray): TXLReportData;
 begin
   FJson.A[AKey] := AValue;   { 소유가 넘어간다 }
   Result := Self;
 end;
 
-function TSCXLReportData.AddDataSet(const AKey: string; ADataSet: TDataSet): TSCXLReportData;
+function TXLReportData.AddDataSet(const AKey: string; ADataSet: TDataSet): TXLReportData;
 begin
-  TSCXLReport.DataSetToJsonArray(ADataSet, FJson.A[AKey]);
+  TXLReport.DataSetToJsonArray(ADataSet, FJson.A[AKey]);
   Result := Self;
 end;
 
-function TSCXLReportData.AddRecord(const AKey: string; ADataSet: TDataSet): TSCXLReportData;
+function TXLReportData.AddRecord(const AKey: string; ADataSet: TDataSet): TXLReportData;
 begin
-  TSCXLReport.RecordToJsonObject(ADataSet, FJson.O[AKey]);
+  TXLReport.RecordToJsonObject(ADataSet, FJson.O[AKey]);
   Result := Self;
 end;
 
-function TSCXLReportData.ToJSON: TJsonObject;
+function TXLReportData.ToJSON: TJsonObject;
 begin
   Result := FJson;
 end;
 
-function TSCXLReportData.ToJsonString: string;
+function TXLReportData.ToJsonString: string;
 begin
   Result := FJson.ToJSON;
 end;
 
 // ============================================================================
-// TSCXLReport
+// TXLReport
 // ============================================================================
 
 {$ENDREGION}
 
-{$REGION 'TSCXLReport'}
-constructor TSCXLReport.Create;
+{$REGION 'TXLReport'}
+constructor TXLReport.Create;
 begin
   inherited;
 end;
 
-class procedure TSCXLReport.CheckResult(AResult: Integer);
+class procedure TXLReport.CheckResult(AResult: Integer);
 begin
   if AResult = 0 then
     Exit;
@@ -422,18 +422,18 @@ begin
   if LMessage.IsEmpty then
     LMessage := 'Unknown error (code: ' + IntToStr(AResult) + ')';
 
-  raise ESCXLReportException.Create(TSCXLReportError(AResult), LMessage);
+  raise EXLReportException.Create(TXLReportError(AResult), LMessage);
 end;
 
 // --- DataSet 변환 유틸리티 ---
 
-class procedure TSCXLReport.RecordToJsonObject(ADataSet: TDataSet; const AObj: TJsonObject);
+class procedure TXLReport.RecordToJsonObject(ADataSet: TDataSet; const AObj: TJsonObject);
 begin
   for var I := 0 to ADataSet.FieldCount - 1 do
-    TSCXLReportData.FieldToJson(ADataSet.Fields[I], AObj, ADataSet.Fields[I].FieldName);
+    TXLReportData.FieldToJson(ADataSet.Fields[I], AObj, ADataSet.Fields[I].FieldName);
 end;
 
-class procedure TSCXLReport.DataSetToJsonArray(ADataSet: TDataSet; const AArr: TJsonArray);
+class procedure TXLReport.DataSetToJsonArray(ADataSet: TDataSet; const AArr: TJsonArray);
 begin
 
   var LBookmark := ADataSet.Bookmark;
@@ -453,7 +453,7 @@ end;
 
 // --- 인스턴스 메서드 ---
 
-procedure TSCXLReport.Generate(const AJsonData: string);
+procedure TXLReport.Generate(const AJsonData: string);
 begin
   CheckResult(SCXR_Generate(
     PWideChar(FTemplatePath),
@@ -462,17 +462,17 @@ begin
   ));
 end;
 
-procedure TSCXLReport.Generate(AJsonObject: TJsonObject);
+procedure TXLReport.Generate(AJsonObject: TJsonObject);
 begin
   Generate(AJsonObject.ToJSON);
 end;
 
-procedure TSCXLReport.Generate(AData: TSCXLReportData);
+procedure TXLReport.Generate(AData: TXLReportData);
 begin
   Generate(AData.ToJsonString);
 end;
 
-procedure TSCXLReport.GenerateFromFile(const AJsonFilePath: string);
+procedure TXLReport.GenerateFromFile(const AJsonFilePath: string);
 begin
   CheckResult(SCXR_GenerateFromFile(
     PWideChar(FTemplatePath),
@@ -483,7 +483,7 @@ end;
 
 // --- class 메서드 (인스턴스 불필요) ---
 
-class procedure TSCXLReport.Generate(const ATemplatePath, AJsonData, AOutputPath: string);
+class procedure TXLReport.Generate(const ATemplatePath, AJsonData, AOutputPath: string);
 begin
   CheckResult(SCXR_Generate(
     PWideChar(ATemplatePath),
@@ -492,17 +492,17 @@ begin
   ));
 end;
 
-class procedure TSCXLReport.Generate(const ATemplatePath: string; AJsonObject: TJsonObject; const AOutputPath: string);
+class procedure TXLReport.Generate(const ATemplatePath: string; AJsonObject: TJsonObject; const AOutputPath: string);
 begin
   Generate(ATemplatePath, AJsonObject.ToJSON, AOutputPath);
 end;
 
-class procedure TSCXLReport.Generate(const ATemplatePath: string; AData: TSCXLReportData; const AOutputPath: string);
+class procedure TXLReport.Generate(const ATemplatePath: string; AData: TXLReportData; const AOutputPath: string);
 begin
   Generate(ATemplatePath, AData.ToJsonString, AOutputPath);
 end;
 
-class procedure TSCXLReport.GenerateFromFile(const ATemplatePath, AJsonFilePath, AOutputPath: string);
+class procedure TXLReport.GenerateFromFile(const ATemplatePath, AJsonFilePath, AOutputPath: string);
 begin
   CheckResult(SCXR_GenerateFromFile(
     PWideChar(ATemplatePath),
@@ -511,7 +511,7 @@ begin
   ));
 end;
 
-class procedure TSCXLReport.ScanTemplate(const ATemplatePath: string;
+class procedure TXLReport.ScanTemplate(const ATemplatePath: string;
   out AFields: TArray<string>;
   out ABands: TJsonObject);
 begin
@@ -520,11 +520,11 @@ begin
     다음 SCXR_* 호출 시 버퍼가 덮어써지므로 반환 직후 사용해야 함. }
   var LResult := string(SCXR_ScanTemplate(PWideChar(ATemplatePath)));
   if LResult.IsEmpty then
-    raise ESCXLReportException.Create(xreInternal, string(SCXR_LastError));
+    raise EXLReportException.Create(xreInternal, string(SCXR_LastError));
 
-  var LJson := TSCJsonHelper.TryParseObj(LResult);
+  var LJson := TJsonHelper.TryParseObj(LResult);
   if LJson = nil then
-    raise ESCXLReportException.Create(xreInternal, 'ScanTemplate: invalid JSON');
+    raise EXLReportException.Create(xreInternal, 'ScanTemplate: invalid JSON');
 
   try
     // 루트 필드
@@ -547,15 +547,15 @@ begin
   end;
 end;
 
-class procedure TSCXLReport.Generate(const ATemplatePath, AOutputPath: string;
-  AOnGetValue: TSCXLGetValueProc; AOnGetRow: TSCXLGetRowProc);
+class procedure TXLReport.Generate(const ATemplatePath, AOutputPath: string;
+  AOnGetValue: TXLGetValueProc; AOnGetRow: TXLGetRowProc);
 begin
   // 1. 템플릿 스캔
   var LFields: TArray<string>;
   var LBands: TJsonObject;
   ScanTemplate(ATemplatePath, LFields, LBands);
   try
-    var LData := TSCXLReportData.Create;
+    var LData := TXLReportData.Create;
     try
       // 2. 스칼라 필드 콜백 호출
       if Assigned(AOnGetValue) then
@@ -596,7 +596,7 @@ begin
             var LEof := False;
             while not LEof do
             begin
-              var LRow := TSCXLReportData.Create;
+              var LRow := TXLReportData.Create;
               try
                 AOnGetRow(LBandName, LRowIndex, LRow, LEof);
                 if not LEof then
@@ -625,7 +625,7 @@ begin
   end;
 end;
 
-class function TSCXLReport.Version: string;
+class function TXLReport.Version: string;
 begin
   Result := string(SCXR_Version);
 end;

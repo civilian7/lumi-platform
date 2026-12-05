@@ -1,11 +1,11 @@
 ﻿unit SCEmail;
 
 {******************************************************************************
-  TSCEmail / TSCSmtpClient / TSCImapClient / TSCPop3Client
+  TEmail / TSmtpClient / TImapClient / TPop3Client
   sc_email.dll 고수준 Delphi 래퍼.
 
   사용 예 (SMTP 발송):
-    var LMail := TSCEmail.Create;
+    var LMail := TEmail.Create;
     try
       LMail.SetFrom('bot@company.com', 'Bot');
       LMail.AddTo('user@company.com');
@@ -18,7 +18,7 @@
     end;
 
   사용 예 (IMAP 수신):
-    var LImap := TSCImapClient.Create('imap.gmail.com', 993, 'user', 'pass', SC_MAIL_TLS_IMPLICIT);
+    var LImap := TImapClient.Create('imap.gmail.com', 993, 'user', 'pass', SC_MAIL_TLS_IMPLICIT);
     try
       var LFolders := LImap.ListFolders;
       LImap.Select('INBOX');
@@ -40,12 +40,12 @@ uses
 
 type
   /// <summary>이메일 모듈 오류 예외</summary>
-  ESCEmailError = class(Exception);
+  EEmailError = class(Exception);
 
   /// <summary>
   ///   이메일 메시지 빌더
   /// </summary>
-  TSCEmail = class
+  TEmail = class
   private
     FHandle: HSCEmail;
   public
@@ -90,7 +90,7 @@ type
   /// <summary>
   ///   SMTP 클라이언트 (세션 유지)
   /// </summary>
-  TSCSmtpClient = class
+  TSmtpClient = class
   private
     FHandle: HSCSmtp;
   public
@@ -102,13 +102,13 @@ type
     /// <summary>OAuth2 액세스 토큰으로 인증</summary>
     procedure AuthOAuth2(const AUser, AToken: string);
     /// <summary>메시지 발송</summary>
-    procedure Send(AEmail: TSCEmail);
+    procedure Send(AEmail: TEmail);
   end;
 
   /// <summary>
   ///   IMAP 클라이언트
   /// </summary>
-  TSCImapClient = class
+  TImapClient = class
   private
     FHandle: HSCImap;
   public
@@ -142,7 +142,7 @@ type
   /// <summary>
   ///   POP3 클라이언트
   /// </summary>
-  TSCPop3Client = class
+  TPop3Client = class
   private
     FHandle: HSCPop3;
   public
@@ -178,49 +178,49 @@ end;
 procedure Check(AResult: Int32);
 begin
   if AResult <> SC_MAIL_OK then
-    raise ESCEmailError.Create(SCEmailLastError);
+    raise EEmailError.Create(SCEmailLastError);
 end;
 
-{$REGION 'TSCEmail'}
-constructor TSCEmail.Create;
+{$REGION 'TEmail'}
+constructor TEmail.Create;
 begin
   inherited Create;
   Check(sc_email_create(FHandle));
 end;
 
-destructor TSCEmail.Destroy;
+destructor TEmail.Destroy;
 begin
   if FHandle <> nil then
     sc_email_free(FHandle);
   inherited;
 end;
 
-procedure TSCEmail.AddAttachment(const APath: string);
+procedure TEmail.AddAttachment(const APath: string);
 begin
   Check(sc_email_add_attachment(FHandle, PWideChar(APath)));
 end;
 
-procedure TSCEmail.AddBcc(const AAddress, AName: string);
+procedure TEmail.AddBcc(const AAddress, AName: string);
 begin
   Check(sc_email_add_bcc(FHandle, PWideChar(AAddress), PWideChar(AName)));
 end;
 
-procedure TSCEmail.AddCc(const AAddress, AName: string);
+procedure TEmail.AddCc(const AAddress, AName: string);
 begin
   Check(sc_email_add_cc(FHandle, PWideChar(AAddress), PWideChar(AName)));
 end;
 
-procedure TSCEmail.AddInlineImage(const APath, AContentId: string);
+procedure TEmail.AddInlineImage(const APath, AContentId: string);
 begin
   Check(sc_email_add_inline_image(FHandle, PWideChar(APath), PWideChar(AContentId)));
 end;
 
-procedure TSCEmail.AddTo(const AAddress, AName: string);
+procedure TEmail.AddTo(const AAddress, AName: string);
 begin
   Check(sc_email_add_to(FHandle, PWideChar(AAddress), PWideChar(AName)));
 end;
 
-function TSCEmail.BuildMime: RawByteString;
+function TEmail.BuildMime: RawByteString;
 begin
   var LMime: PAnsiChar;
   var LLen: Int32;
@@ -233,87 +233,87 @@ begin
   end;
 end;
 
-function TSCEmail.SendSimple(const AHost: string; APort: Integer;
+function TEmail.SendSimple(const AHost: string; APort: Integer;
   const AUser, APass: string; ATls: Integer): Boolean;
 begin
   Result := sc_smtp_send_simple(FHandle, PWideChar(AHost), APort,
     PWideChar(AUser), PWideChar(APass), ATls) = SC_MAIL_OK;
 end;
 
-procedure TSCEmail.SetBodyHtml(const AHtml: string);
+procedure TEmail.SetBodyHtml(const AHtml: string);
 begin
   Check(sc_email_set_body_html(FHandle, PWideChar(AHtml)));
 end;
 
-procedure TSCEmail.SetBodyText(const AText: string);
+procedure TEmail.SetBodyText(const AText: string);
 begin
   Check(sc_email_set_body_text(FHandle, PWideChar(AText)));
 end;
 
-procedure TSCEmail.SetFrom(const AAddress, AName: string);
+procedure TEmail.SetFrom(const AAddress, AName: string);
 begin
   Check(sc_email_set_from(FHandle, PWideChar(AAddress), PWideChar(AName)));
 end;
 
-procedure TSCEmail.SetHeader(const AName, AValue: string);
+procedure TEmail.SetHeader(const AName, AValue: string);
 begin
   Check(sc_email_set_header(FHandle, PWideChar(AName), PWideChar(AValue)));
 end;
 
-procedure TSCEmail.SetPriority(APriority: Integer);
+procedure TEmail.SetPriority(APriority: Integer);
 begin
   Check(sc_email_set_priority(FHandle, APriority));
 end;
 
-procedure TSCEmail.SetReplyTo(const AAddress: string);
+procedure TEmail.SetReplyTo(const AAddress: string);
 begin
   Check(sc_email_set_reply_to(FHandle, PWideChar(AAddress)));
 end;
 
-procedure TSCEmail.SetSubject(const ASubject: string);
+procedure TEmail.SetSubject(const ASubject: string);
 begin
   Check(sc_email_set_subject(FHandle, PWideChar(ASubject)));
 end;
 
-{ TSCSmtpClient }
+{ TSmtpClient }
 
 {$ENDREGION}
 
-{$REGION 'TSCSmtpClient'}
-constructor TSCSmtpClient.Create(const AHost: string; APort, ATls: Integer);
+{$REGION 'TSmtpClient'}
+constructor TSmtpClient.Create(const AHost: string; APort, ATls: Integer);
 begin
   inherited Create;
   Check(sc_smtp_connect(PWideChar(AHost), APort, ATls, FHandle));
 end;
 
-destructor TSCSmtpClient.Destroy;
+destructor TSmtpClient.Destroy;
 begin
   if FHandle <> nil then
     sc_smtp_close(FHandle);
   inherited;
 end;
 
-procedure TSCSmtpClient.Auth(const AUser, APass: string);
+procedure TSmtpClient.Auth(const AUser, APass: string);
 begin
   Check(sc_smtp_auth(FHandle, PWideChar(AUser), PWideChar(APass)));
 end;
 
-procedure TSCSmtpClient.AuthOAuth2(const AUser, AToken: string);
+procedure TSmtpClient.AuthOAuth2(const AUser, AToken: string);
 begin
   Check(sc_smtp_auth_oauth2(FHandle, PWideChar(AUser), PWideChar(AToken)));
 end;
 
-procedure TSCSmtpClient.Send(AEmail: TSCEmail);
+procedure TSmtpClient.Send(AEmail: TEmail);
 begin
   Check(sc_smtp_send(FHandle, AEmail.Handle));
 end;
 
-{ TSCImapClient }
+{ TImapClient }
 
 {$ENDREGION}
 
-{$REGION 'TSCImapClient'}
-constructor TSCImapClient.Create(const AHost: string; APort: Integer;
+{$REGION 'TImapClient'}
+constructor TImapClient.Create(const AHost: string; APort: Integer;
   const AUser, APass: string; ATls: Integer);
 begin
   inherited Create;
@@ -321,24 +321,24 @@ begin
   Check(sc_imap_auth(FHandle, PWideChar(AUser), PWideChar(APass)));
 end;
 
-destructor TSCImapClient.Destroy;
+destructor TImapClient.Destroy;
 begin
   if FHandle <> nil then
     sc_imap_close(FHandle);
   inherited;
 end;
 
-procedure TSCImapClient.ClearFlag(AUid: Integer; const AFlag: string);
+procedure TImapClient.ClearFlag(AUid: Integer; const AFlag: string);
 begin
   Check(sc_imap_clear_flag(FHandle, AUid, PWideChar(AFlag)));
 end;
 
-procedure TSCImapClient.Delete(AUid: Integer);
+procedure TImapClient.Delete(AUid: Integer);
 begin
   Check(sc_imap_delete(FHandle, AUid));
 end;
 
-function TSCImapClient.FetchBody(AUid: Integer): string;
+function TImapClient.FetchBody(AUid: Integer): string;
 begin
   var LBody: PWideChar;
   Check(sc_imap_fetch_body(FHandle, AUid, LBody));
@@ -349,7 +349,7 @@ begin
   end;
 end;
 
-function TSCImapClient.FetchHeaders(AUid: Integer): string;
+function TImapClient.FetchHeaders(AUid: Integer): string;
 begin
   var LJson: PWideChar;
   Check(sc_imap_fetch_headers(FHandle, AUid, LJson));
@@ -360,7 +360,7 @@ begin
   end;
 end;
 
-function TSCImapClient.ListAttachments(AUid: Integer): string;
+function TImapClient.ListAttachments(AUid: Integer): string;
 begin
   var LJson: PWideChar;
   Check(sc_imap_list_attachments(FHandle, AUid, LJson));
@@ -371,7 +371,7 @@ begin
   end;
 end;
 
-function TSCImapClient.ListFolders: string;
+function TImapClient.ListFolders: string;
 begin
   var LJson: PWideChar;
   Check(sc_imap_list_folders(FHandle, LJson));
@@ -382,17 +382,17 @@ begin
   end;
 end;
 
-procedure TSCImapClient.Move(AUid: Integer; const ADestFolder: string);
+procedure TImapClient.Move(AUid: Integer; const ADestFolder: string);
 begin
   Check(sc_imap_move(FHandle, AUid, PWideChar(ADestFolder)));
 end;
 
-procedure TSCImapClient.SaveAttachment(AUid, AIndex: Integer; const ADestPath: string);
+procedure TImapClient.SaveAttachment(AUid, AIndex: Integer; const ADestPath: string);
 begin
   Check(sc_imap_save_attachment(FHandle, AUid, AIndex, PWideChar(ADestPath)));
 end;
 
-function TSCImapClient.Search(const ACriteria: string): string;
+function TImapClient.Search(const ACriteria: string): string;
 begin
   var LJson: PWideChar;
   Check(sc_imap_search(FHandle, PWideChar(ACriteria), LJson));
@@ -403,22 +403,22 @@ begin
   end;
 end;
 
-function TSCImapClient.Select(const AFolder: string): Integer;
+function TImapClient.Select(const AFolder: string): Integer;
 begin
   Check(sc_imap_select(FHandle, PWideChar(AFolder), @Result));
 end;
 
-procedure TSCImapClient.SetFlag(AUid: Integer; const AFlag: string);
+procedure TImapClient.SetFlag(AUid: Integer; const AFlag: string);
 begin
   Check(sc_imap_set_flag(FHandle, AUid, PWideChar(AFlag)));
 end;
 
-{ TSCPop3Client }
+{ TPop3Client }
 
 {$ENDREGION}
 
-{$REGION 'TSCPop3Client'}
-constructor TSCPop3Client.Create(const AHost: string; APort: Integer;
+{$REGION 'TPop3Client'}
+constructor TPop3Client.Create(const AHost: string; APort: Integer;
   const AUser, APass: string; ATls: Integer);
 begin
   inherited Create;
@@ -426,19 +426,19 @@ begin
   Check(sc_pop3_auth(FHandle, PWideChar(AUser), PWideChar(APass)));
 end;
 
-destructor TSCPop3Client.Destroy;
+destructor TPop3Client.Destroy;
 begin
   if FHandle <> nil then
     sc_pop3_close(FHandle);
   inherited;
 end;
 
-procedure TSCPop3Client.Delete(AMsgNum: Integer);
+procedure TPop3Client.Delete(AMsgNum: Integer);
 begin
   Check(sc_pop3_delete(FHandle, AMsgNum));
 end;
 
-function TSCPop3Client.FetchBody(AMsgNum: Integer): string;
+function TPop3Client.FetchBody(AMsgNum: Integer): string;
 begin
   var LBody: PWideChar;
   Check(sc_pop3_fetch_body(FHandle, AMsgNum, LBody));
@@ -449,7 +449,7 @@ begin
   end;
 end;
 
-function TSCPop3Client.FetchHeaders(AMsgNum: Integer): string;
+function TPop3Client.FetchHeaders(AMsgNum: Integer): string;
 begin
   var LJson: PWideChar;
   Check(sc_pop3_fetch_headers(FHandle, AMsgNum, LJson));
@@ -460,7 +460,7 @@ begin
   end;
 end;
 
-function TSCPop3Client.List: string;
+function TPop3Client.List: string;
 begin
   var LJson: PWideChar;
   Check(sc_pop3_list(FHandle, LJson));
@@ -471,7 +471,7 @@ begin
   end;
 end;
 
-procedure TSCPop3Client.Stat(out ACount, ASize: Integer);
+procedure TPop3Client.Stat(out ACount, ASize: Integer);
 begin
   Check(sc_pop3_stat(FHandle, @ACount, @ASize));
 end;

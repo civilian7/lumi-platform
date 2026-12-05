@@ -1,7 +1,7 @@
 ﻿/// <summary>전송 계층과 무관한 JSON-RPC 2.0 / MCP(Model Context Protocol) 코어.</summary>
 /// <remarks>
 ///   <para>HTTP/stdio 등 전송 방식과 완전히 분리되어 있다 — 요청 JSON 문자열을 받아 응답 JSON
-///   문자열을 반환할 뿐이며, 실제 전송(예: TSCMcpServer)은 이 클래스를 감싸는 상위 계층이 담당한다.</para>
+///   문자열을 반환할 뿐이며, 실제 전송(예: TMcpServer)은 이 클래스를 감싸는 상위 계층이 담당한다.</para>
 ///
 ///   <para><b>dual-era 서버</b>다. 두 세대의 MCP 를 같은 엔드포인트에서 동시에 받는다.</para>
 ///   <list type="bullet">
@@ -50,10 +50,10 @@ type
   ///   주의: 작업 id 는 <b>연결과 무관한 내구성 있는 핸들</b>이다. 클라이언트가 끊겼다 붙어도
   ///   같은 id 로 폴링을 이어 간다 — 그것이 "연결을 붙잡지 않는다"는 이 확장의 요지다.
   /// </remarks>
-  TSCMcpTask = class
+  TMcpTask = class
   public
     TaskId: string;
-    Status: TSCMcpTaskStatus;
+    Status: TMcpTaskStatus;
     StatusMessage: string;
     /// <summary>완료 시 원래 요청이 동기로 돌려줬을 결과 텍스트.</summary>
     ResultText: string;
@@ -80,7 +80,7 @@ type
   ///   구 규격의 <c>listChanged</c> 능력 광고는 "보낼 수 있다"였지만, 여기서는
   ///   구독 요청이 "보내라"까지 정한다.
   /// </remarks>
-  TSCMcpNotificationFilter = record
+  TMcpNotificationFilter = record
     ToolsListChanged: Boolean;
     PromptsListChanged: Boolean;
     ResourcesListChanged: Boolean;
@@ -99,26 +99,26 @@ type
   ///   <b>원래 JSON 타입</b>(숫자/문자열)을 기억해 둔다 — 알림의
   ///   <c>_meta.subscriptionId</c> 에 같은 타입으로 실어야 클라이언트가 대조할 수 있다.
   /// </remarks>
-  TSCMcpSubscription = class
+  TMcpSubscription = class
   public
     /// <summary>id 의 문자열 표현. 레지스트리 키로 쓴다.</summary>
     IdText: string;
     /// <summary>id 가 JSON 숫자였는지.</summary>
     IdIsNumber: Boolean;
-    Filter: TSCMcpNotificationFilter;
+    Filter: TMcpNotificationFilter;
     /// <summary>이 구독의 알림이 나갈 채널(HTTP=이 요청의 SSE, stdio=stdout).</summary>
     Sink: TProc<string>;
   end;
 
   /// <summary>tools/call 처리 직전에 발생하는 이벤트. AAllow 를 False 로 설정하면 도구 실행이
   /// 거부되고 isError content 응답이 반환된다(JSON-RPC 프로토콜 오류가 아님).</summary>
-  TSCMcpToolCallEvent = procedure(Sender: TObject; const AToolName: string; const AArgs: TJsonObject; var AAllow: Boolean) of object;
+  TMcpToolCallEvent = procedure(Sender: TObject; const AToolName: string; const AArgs: TJsonObject; var AAllow: Boolean) of object;
 
-  /// <summary>리소스 없음 — ISCMcpResourceProvider.ReadResource 에서 URI 미존재 시 발생.
+  /// <summary>리소스 없음 — IMcpResourceProvider.ReadResource 에서 URI 미존재 시 발생.
   /// 프로토콜이 이를 JSON-RPC -32002(Resource not found)로 매핑한다.</summary>
   EMcpResourceNotFound = class(Exception);
 
-  /// <summary>메인 스레드가 정한 시간 안에 도구를 실행하지 못했다(<see cref="TSCMcpProtocol.MainThreadTimeoutMs"/>).</summary>
+  /// <summary>메인 스레드가 정한 시간 안에 도구를 실행하지 못했다(<see cref="TMcpProtocol.MainThreadTimeoutMs"/>).</summary>
   /// <remarks>도구 결과(isError)로 돌아간다 — 클라이언트가 끝없이 기다리지 않게.</remarks>
   EMcpMainThreadTimeout = class(Exception);
 
@@ -154,7 +154,7 @@ type
 
   /// <summary>MCP resources/list 항목. Title/Description/MimeType 는 선택(빈 문자열이면 생략),
   /// Size 는 -1 이면 생략.</summary>
-  TSCMcpResource = record
+  TMcpResource = record
     Uri: string;
     Name: string;
     Title: string;
@@ -164,7 +164,7 @@ type
   end;
 
   /// <summary>MCP resources/read 결과 1건. IsBlob=False 면 Text, True 면 BlobBase64(base64) 사용.</summary>
-  TSCMcpResourceContent = record
+  TMcpResourceContent = record
     Uri: string;
     MimeType: string;
     Text: string;
@@ -173,68 +173,68 @@ type
   end;
 
   /// <summary>리소스 공급자 — 소비자가 구현해 프로토콜에 주입. 미주입이면 resources 능력 미광고.</summary>
-  ISCMcpResourceProvider = interface
+  IMcpResourceProvider = interface
     ['{6E2A1B44-9C3D-4F17-A5E8-3B7C1D9F2A61}']
     /// <summary>resources/list 항목 목록을 반환한다.</summary>
-    function ListResources: TArray<TSCMcpResource>;
+    function ListResources: TArray<TMcpResource>;
     /// <summary>URI 로 리소스 내용을 반환한다. 미존재면 EMcpResourceNotFound 를 발생시킨다.</summary>
-    function ReadResource(const AUri: string): TSCMcpResourceContent;
+    function ReadResource(const AUri: string): TMcpResourceContent;
   end;
 
   /// <summary>MCP prompts/list 의 인자 스펙 1건.</summary>
-  TSCMcpPromptArgument = record
+  TMcpPromptArgument = record
     Name: string;
     Description: string;
     Required: Boolean;
   end;
 
   /// <summary>MCP prompts/list 항목. Title/Description 선택, Arguments 는 인자 스펙 목록.</summary>
-  TSCMcpPrompt = record
+  TMcpPrompt = record
     Name: string;
     Title: string;
     Description: string;
-    Arguments: TArray<TSCMcpPromptArgument>;
+    Arguments: TArray<TMcpPromptArgument>;
   end;
 
   /// <summary>prompts/get 결과 메시지 1건(v1: 텍스트 콘텐츠만). Role='user'|'assistant'.</summary>
-  TSCMcpPromptMessage = record
+  TMcpPromptMessage = record
     Role: string;
     Text: string;
   end;
 
   /// <summary>prompts/get 결과 — 설명 + 메시지 목록.</summary>
-  TSCMcpPromptResult = record
+  TMcpPromptResult = record
     Description: string;
-    Messages: TArray<TSCMcpPromptMessage>;
+    Messages: TArray<TMcpPromptMessage>;
   end;
 
   /// <summary>프롬프트 공급자 — 소비자가 구현해 프로토콜에 주입. 미주입이면 prompts 능력 미광고.</summary>
-  ISCMcpPromptProvider = interface
+  IMcpPromptProvider = interface
     ['{A1D5F3C2-7B84-4E19-9F6A-2C8E1B5D7F33}']
     /// <summary>prompts/list 항목 목록을 반환한다.</summary>
-    function ListPrompts: TArray<TSCMcpPrompt>;
+    function ListPrompts: TArray<TMcpPrompt>;
     /// <summary>이름+인자로 프롬프트를 렌더링해 반환한다. 미존재/인자오류면 EMcpPromptError.</summary>
-    function GetPrompt(const AName: string; AArgs: TJsonObject): TSCMcpPromptResult;
+    function GetPrompt(const AName: string; AArgs: TJsonObject): TMcpPromptResult;
   end;
 
   /// <summary>completion/complete 의 참조 대상 — 프롬프트 인자 또는 리소스 템플릿 변수.</summary>
-  TSCMcpCompletionRef = record
+  TMcpCompletionRef = record
     RefType: string;   // 'ref/prompt' | 'ref/resource'
     Name: string;      // ref/prompt: 프롬프트 이름
     Uri: string;       // ref/resource: 리소스 URI 템플릿
   end;
 
   /// <summary>인자 자동완성 공급자 — 소비자가 구현해 주입. 미주입이면 completions 능력 미광고.</summary>
-  ISCMcpCompletionProvider = interface
+  IMcpCompletionProvider = interface
     ['{2F9B4C61-8D37-4A52-B1E9-7C4D2A8F5E14}']
     /// <summary>참조/인자명/현재값에 대한 자동완성 후보를 반환한다(최대 100개 권장).</summary>
-    function Complete(const ARef: TSCMcpCompletionRef; const AArgName, AArgValue: string): TArray<string>;
+    function Complete(const ARef: TMcpCompletionRef; const AArgName, AArgValue: string): TArray<string>;
   end;
 
   /// <summary>현재 처리 중인 tools/call 의 실행 컨텍스트 — 도구 메서드가 진행률/로그 알림을 보내고
-  /// 취소 여부를 폴링하는 데 쓴다. TSCMcpContext.Current 로 얻는다(전역 McpReportProgress/McpLog
+  /// 취소 여부를 폴링하는 데 쓴다. TMcpContext.Current 로 얻는다(전역 McpReportProgress/McpLog
   /// 대신 응집적·테스트 가능한 접근). 컨텍스트 밖(전송 채널/토큰 없음)에서는 모든 호출이 no-op/False.</summary>
-  ISCMcpToolContext = interface
+  IMcpToolContext = interface
     ['{7D3E9A21-4C58-4B1F-8E6A-1F9C2D4B7A85}']
     /// <summary>진행률 알림(notifications/progress). progressToken 없으면 no-op.</summary>
     procedure ReportProgress(AProgress: Double; ATotal: Double = -1; const AMessage: string = '');
@@ -254,29 +254,29 @@ type
 
   /// <summary>현재 스레드의 도구 실행 컨텍스트 접근자. 어느 클래스/함수에서든 Current 로 얻는다
   /// (상속 강제 없음 — RTTI 로 등록한 순수 클래스에서도 동작).</summary>
-  TSCMcpContext = class
+  TMcpContext = class
   public
     /// <summary>현재 tools/call 처리 스레드의 컨텍스트. 컨텍스트 밖이면 no-op 컨텍스트를 반환한다
     /// (Assigned 검사 불필요 — 항상 유효한 인터페이스).</summary>
-    class function Current: ISCMcpToolContext; static;
+    class function Current: IMcpToolContext; static;
   end;
 
   /// <summary>도구 클래스용 선택적 편의 베이스. 상속하면 Context 로 실행 컨텍스트에 접근한다
   /// (강제 아님 — 순수 TObject 도 RTTI 로 그대로 등록 가능). Context 는 protected 라 도구로 노출되지 않는다.</summary>
   TSCMcpTool = class
   protected
-    /// <summary>현재 도구 실행 컨텍스트(= TSCMcpContext.Current).</summary>
-    function Context: ISCMcpToolContext;
+    /// <summary>현재 도구 실행 컨텍스트(= TMcpContext.Current).</summary>
+    function Context: IMcpToolContext;
   end;
 
   /// <summary>도구 레지스트리를 주입받아 JSON-RPC 2.0 요청을 MCP 규격에 따라 처리하는 전송무관 코어.</summary>
-  TSCMcpProtocol = class
+  TMcpProtocol = class
   private
-    FCacheScope: TSCMcpCacheScope;
+    FCacheScope: TMcpCacheScope;
     FCacheTtlMs: Integer;
     FCancelLock: TCriticalSection;
     FCancelled: TDictionary<string, Boolean>;
-    FCompletionProvider: ISCMcpCompletionProvider;
+    FCompletionProvider: IMcpCompletionProvider;
     FDispatchLock: TCriticalSection;
     FInstructions: string;
     FLoggingEnabled: Boolean;
@@ -287,25 +287,25 @@ type
     /// <summary>메인 스레드에 넘겼지만 아직 끝나지 않은 일 수(시간 초과로 먼저 돌아온 것 포함).</summary>
     FPendingMarshaled: Integer;
     FNotifySink: TProc<string>;
-    FPromptProvider: ISCMcpPromptProvider;
+    FPromptProvider: IMcpPromptProvider;
     FPromptsListChanged: Boolean;
-    FRegistry: TSCMcpToolRegistry;
+    FRegistry: TMcpToolRegistry;
     FStopping: Boolean;
-    FResourceProvider: ISCMcpResourceProvider;
+    FResourceProvider: IMcpResourceProvider;
     FResourcesListChanged: Boolean;
     FServerName: string;
     FServerVersion: string;
     FSubLock: TCriticalSection;
-    FSubscriptions: TObjectDictionary<string, TSCMcpSubscription>;
+    FSubscriptions: TObjectDictionary<string, TMcpSubscription>;
     FTaskLock: TCriticalSection;
     FTaskPollIntervalMs: Integer;
     FTaskSeq: Integer;
     FTaskTtlMs: Integer;
-    FTasks: TObjectDictionary<string, TSCMcpTask>;
+    FTasks: TObjectDictionary<string, TMcpTask>;
     FTasksEnabled: Boolean;
     FToolsListChanged: Boolean;
 
-    FOnToolCall: TSCMcpToolCallEvent;
+    FOnToolCall: TMcpToolCallEvent;
 
     procedure AddCapabilities(AInto: TJsonObject);
     function BuildCompletionResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
@@ -316,15 +316,15 @@ type
     function BuildUnsupportedVersionResponse(const AId: TJsonDataValueHelper; const ARequested: string): string;
     function FinishResult(AEnv: TJsonObject; ACacheable: Boolean = False): string;
     procedure FanOutNotification(const AMethod: string; AParams: TJsonObject;
-      const AWants: TFunc<TSCMcpSubscription, Boolean>);
+      const AWants: TFunc<TMcpSubscription, Boolean>);
     function BuildTaskHandleResponse(const AId: TJsonDataValueHelper; const ATaskId: string): string;
     function BuildTasksCancelResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
     function BuildTasksGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
     function BuildTasksUpdateResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
     function ClientSupportsTasks: Boolean;
-    procedure FillTaskFields(ATask: TSCMcpTask; AInto: TJsonObject);
+    procedure FillTaskFields(ATask: TMcpTask; AInto: TJsonObject);
     function OpenSubscription(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
-    procedure SendSubscriptionNotif(ASub: TSCMcpSubscription; const AMethod: string; AParams: TJsonObject);
+    procedure SendSubscriptionNotif(ASub: TMcpSubscription; const AMethod: string; AParams: TJsonObject);
     function BuildPingResponse(const AId: TJsonDataValueHelper): string;
     function BuildPromptsGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
     function BuildPromptsListResponse(const AId: TJsonDataValueHelper): string;
@@ -344,7 +344,7 @@ type
     /// 호출자가 생성/해제를 책임진다(본 클래스는 참조만 보관).</param>
     /// <param name="AServerName">initialize 응답의 serverInfo.name 에 쓰일 서버 이름</param>
     /// <param name="AServerVersion">initialize 응답의 serverInfo.version 에 쓰일 서버 버전</param>
-    constructor Create(ARegistry: TSCMcpToolRegistry; const AServerName, AServerVersion: string);
+    constructor Create(ARegistry: TMcpToolRegistry; const AServerName, AServerVersion: string);
     destructor Destroy; override;
 
     /// <summary>JSON-RPC 2.0 요청 문자열 하나를 처리해 응답 문자열을 반환한다.</summary>
@@ -416,20 +416,20 @@ type
     property LoggingEnabled: Boolean read FLoggingEnabled write FLoggingEnabled;
     /// <summary>인자 자동완성 공급자. 주입하면 completions 능력을 광고하고 completion/complete 를
     /// 처리한다. nil(기본)이면 completions 미광고.</summary>
-    property CompletionProvider: ISCMcpCompletionProvider read FCompletionProvider write FCompletionProvider;
+    property CompletionProvider: IMcpCompletionProvider read FCompletionProvider write FCompletionProvider;
 
     /// <summary>tools/call 처리 직전에 발생. 핸들러에서 AAllow 를 False 로 설정하면 해당 호출을 거부한다.</summary>
     /// <remarks>이 이벤트와 도구 메서드는 HTTP <b>워커 스레드</b>에서 실행된다(메인/UI 스레드가 아님).
     /// <c>MarshalToMainThread</c> 참조.</remarks>
-    property OnToolCall: TSCMcpToolCallEvent read FOnToolCall write FOnToolCall;
+    property OnToolCall: TMcpToolCallEvent read FOnToolCall write FOnToolCall;
 
     /// <summary>리소스 공급자. 주입하면 initialize 가 capabilities.resources 를 광고하고
     /// resources/list·resources/read 를 처리한다. nil(기본)이면 resources 능력 미광고.</summary>
     /// <remarks>ListResources/ReadResource 는 tools/call 과 동일하게 마샬링/직렬화되어 실행된다.</remarks>
-    property ResourceProvider: ISCMcpResourceProvider read FResourceProvider write FResourceProvider;
+    property ResourceProvider: IMcpResourceProvider read FResourceProvider write FResourceProvider;
     /// <summary>프롬프트 공급자. 주입하면 initialize 가 capabilities.prompts 를 광고하고
     /// prompts/list·prompts/get 를 처리한다. nil(기본)이면 prompts 능력 미광고.</summary>
-    property PromptProvider: ISCMcpPromptProvider read FPromptProvider write FPromptProvider;
+    property PromptProvider: IMcpPromptProvider read FPromptProvider write FPromptProvider;
 
     /// <summary>목록·읽기 결과에 실을 캐시 신선도 힌트(밀리초). 기본 60000(1분).</summary>
     /// <remarks>
@@ -446,7 +446,7 @@ type
     ///   따라 달라질 수 있는데 <c>csPublic</c> 으로 광고하면 공유 프록시가 남의 목록을
     ///   돌려줄 수 있다. 목록이 누구에게나 같다고 확신할 때만 <c>csPublic</c> 으로 올린다.
     /// </remarks>
-    property CacheScope: TSCMcpCacheScope read FCacheScope write FCacheScope;
+    property CacheScope: TMcpCacheScope read FCacheScope write FCacheScope;
     /// <summary><c>initialize</c>·<c>server/discover</c> 가 돌려줄 자연어 사용 안내(선택). 빈 문자열이면 생략.</summary>
     property Instructions: string read FInstructions write FInstructions;
 
@@ -491,7 +491,7 @@ type
     /// <remarks>주의: 워커 스레드 도구(<c>SetRunsOnWorkerThread</c>)가 콜백을 기다리는 중에 앱이 닫히면, 메인
     ///   스레드는 <c>Stop</c> 안에서 <c>CheckSynchronize</c> 만 돌아 윈도우 메시지가 오지 않는다 — 콜백은
     ///   끝내 오지 않고 워커는 제 시간 한도까지 서서 종료가 늦어진다. 이 값으로 곧바로 물러나게 한다.
-    ///   <c>TSCMcpServer.Stop</c> 이 세우고 <c>Start</c> 가 내린다.</remarks>
+    ///   <c>TMcpServer.Stop</c> 이 세우고 <c>Start</c> 가 내린다.</remarks>
     property Stopping: Boolean read FStopping write FStopping;
   end;
 
@@ -515,7 +515,7 @@ type
 ///
 ///   <example>
 ///     <code>
-///   if TSCMcpContext.Current.InputResponses = nil then
+///   if TMcpContext.Current.InputResponses = nil then
 ///   begin
 ///     McpRequireInput('{"who":{"method":"elicitation/create","params":{"mode":"form",' +
 ///       '"message":"이름을 알려 주세요","requestedSchema":{"type":"object",' +
@@ -529,7 +529,7 @@ procedure McpRequireInput(const AInputRequestsJson: string; const ARequestState:
 /// <summary>
 ///   현재 <c>tools/call</c> 을 작업 핸들로 끝낸다(Tasks 확장).
 /// </summary>
-/// <param name="ATaskId"><c>TSCMcpProtocol.CreateTask</c> 로 받은 작업 id.</param>
+/// <param name="ATaskId"><c>TMcpProtocol.CreateTask</c> 로 받은 작업 id.</param>
 /// <exception cref="EMcpTaskHandle">항상 발생한다 — 이것이 이 함수의 동작이다.</exception>
 /// <remarks>
 ///   주의: <b>클라이언트가 Tasks 확장을 선언했는지 먼저 확인해야 한다.</b> 선언하지 않은
@@ -637,11 +637,11 @@ threadvar
     SSE 스트림)로 보내기 위한 것으로, 서버 브로드캐스트(list_changed)용 FNotifySink 과 구분된다. }
   GRequestSink: TProc<string>;
   GProgressToken: string;
-  GContextProtocol: TSCMcpProtocol;
+  GContextProtocol: TMcpProtocol;
   GRequestId: string;
   { 주의: 요청 하나의 세대와 그 요청이 선언한 값들. 연결이 아니라 <b>요청</b>에 매달려 있다 —
     stateless 규약이라 같은 연결에 modern 과 legacy 요청이 섞여 들어와도 각각 맞게 처리된다. }
-  GEra: TSCMcpEra;
+  GEra: TMcpEra;
   GReqProtocolVersion: string;
   GReqLogLevel: string;
   { MRTR — 재시도 요청이 실어 온 값들. 요청 처리 동안만 유효하고 소유권은 요청 JSON 에 있다. }
@@ -855,11 +855,11 @@ begin
   end;
 end;
 
-{$REGION 'TSCMcpTaskStatusHelper'}
+{$REGION 'TMcpTaskStatusHelper'}
 {$ENDREGION}
 
-{$REGION 'TSCMcpNotificationFilter'}
-function TSCMcpNotificationFilter.WantsResource(const AUri: string): Boolean;
+{$REGION 'TMcpNotificationFilter'}
+function TMcpNotificationFilter.WantsResource(const AUri: string): Boolean;
 begin
   Result := False;
   for var LUri in ResourceUris do
@@ -894,17 +894,17 @@ begin
 end;
 
 type
-  { ISCMcpToolContext 구현 — 생성 시점의 (프로토콜/요청id/토큰/sink)을 스냅샷한다. 이 값들은
+  { IMcpToolContext 구현 — 생성 시점의 (프로토콜/요청id/토큰/sink)을 스냅샷한다. 이 값들은
     한 요청 처리 동안 불변이고, IsCancelled 만 프로토콜의 라이브 취소 집합을 조회하므로
     스냅샷이어도 취소는 실시간 반영된다. }
-  TSCMcpToolContextImpl = class(TInterfacedObject, ISCMcpToolContext)
+  TMcpToolContextImpl = class(TInterfacedObject, IMcpToolContext)
   private
-    FProtocol: TSCMcpProtocol;
+    FProtocol: TMcpProtocol;
     FRequestId: string;
     FProgressToken: string;
     FSink: TProc<string>;
   public
-    constructor Create(AProtocol: TSCMcpProtocol; const ARequestId, AProgressToken: string; const ASink: TProc<string>);
+    constructor Create(AProtocol: TMcpProtocol; const ARequestId, AProgressToken: string; const ASink: TProc<string>);
     procedure ReportProgress(AProgress: Double; ATotal: Double; const AMessage: string);
     procedure Log(const ALevel, ALogger, AMessage: string);
     function IsCancelled: Boolean;
@@ -913,7 +913,7 @@ type
     function RequestState: string;
   end;
 
-constructor TSCMcpToolContextImpl.Create(AProtocol: TSCMcpProtocol; const ARequestId, AProgressToken: string; const ASink: TProc<string>);
+constructor TMcpToolContextImpl.Create(AProtocol: TMcpProtocol; const ARequestId, AProgressToken: string; const ASink: TProc<string>);
 begin
   inherited Create;
   FProtocol := AProtocol;
@@ -922,7 +922,7 @@ begin
   FSink := ASink;
 end;
 
-procedure TSCMcpToolContextImpl.ReportProgress(AProgress: Double; ATotal: Double; const AMessage: string);
+procedure TMcpToolContextImpl.ReportProgress(AProgress: Double; ATotal: Double; const AMessage: string);
 begin
   if (FProgressToken = '') or (not Assigned(FSink)) then
   begin
@@ -943,7 +943,7 @@ begin
   end;
 end;
 
-procedure TSCMcpToolContextImpl.Log(const ALevel, ALogger, AMessage: string);
+procedure TMcpToolContextImpl.Log(const ALevel, ALogger, AMessage: string);
 begin
   if not Assigned(FSink) then
   begin
@@ -973,7 +973,7 @@ begin
   end;
 end;
 
-function TSCMcpToolContextImpl.IsCancelled: Boolean;
+function TMcpToolContextImpl.IsCancelled: Boolean;
 begin
   if FProtocol = nil then
   begin
@@ -994,43 +994,43 @@ begin
   Result := FProtocol.IsCancelled(FRequestId);
 end;
 
-function TSCMcpToolContextImpl.ProgressToken: string;
+function TMcpToolContextImpl.ProgressToken: string;
 begin
   Result := FProgressToken;
 end;
 
-function TSCMcpToolContextImpl.InputResponses: TJsonObject;
+function TMcpToolContextImpl.InputResponses: TJsonObject;
 begin
   { 스냅샷하지 않고 지금 읽는다 — 이 값은 요청 JSON 이 소유하며 요청 처리 동안만 유효하다.
     도구가 보관해 두었다가 나중에 읽으면 이미 해제된 객체를 본다. }
   Result := GInputResponses;
 end;
 
-function TSCMcpToolContextImpl.RequestState: string;
+function TMcpToolContextImpl.RequestState: string;
 begin
   Result := GRequestState;
 end;
 
-class function TSCMcpContext.Current: ISCMcpToolContext;
+class function TMcpContext.Current: IMcpToolContext;
 begin
   { 현재 스레드-로컬 상태를 스냅샷한 컨텍스트. 항상 유효한 인터페이스(밖이면 모두 no-op/False). }
-  Result := TSCMcpToolContextImpl.Create(GContextProtocol, GRequestId, GProgressToken, GRequestSink);
+  Result := TMcpToolContextImpl.Create(GContextProtocol, GRequestId, GProgressToken, GRequestSink);
 end;
 
-function TSCMcpTool.Context: ISCMcpToolContext;
+function TSCMcpTool.Context: IMcpToolContext;
 begin
-  Result := TSCMcpContext.Current;
+  Result := TMcpContext.Current;
 end;
 
-{ 전역 편의 함수 — 컨텍스트 인터페이스로 위임(하위호환). 신규 코드는 TSCMcpContext.Current 권장. }
+{ 전역 편의 함수 — 컨텍스트 인터페이스로 위임(하위호환). 신규 코드는 TMcpContext.Current 권장. }
 procedure McpReportProgress(AProgress: Double; ATotal: Double; const AMessage: string);
 begin
-  TSCMcpContext.Current.ReportProgress(AProgress, ATotal, AMessage);
+  TMcpContext.Current.ReportProgress(AProgress, ATotal, AMessage);
 end;
 
 procedure McpLog(const ALevel, ALogger, AMessage: string);
 begin
-  TSCMcpContext.Current.Log(ALevel, ALogger, AMessage);
+  TMcpContext.Current.Log(ALevel, ALogger, AMessage);
 end;
 
 { JSON 값을 문자열로 정규화한다 — id/requestId 는 숫자(13)일 수도 문자열("abc")일 수도 있다.
@@ -1073,9 +1073,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCMcpProtocol'}
+{$REGION 'TMcpProtocol'}
 
-constructor TSCMcpProtocol.Create(ARegistry: TSCMcpToolRegistry; const AServerName, AServerVersion: string);
+constructor TMcpProtocol.Create(ARegistry: TMcpToolRegistry; const AServerName, AServerVersion: string);
 begin
   inherited Create;
 
@@ -1089,14 +1089,14 @@ begin
   FCancelLock := TCriticalSection.Create;
   FCancelled := TDictionary<string, Boolean>.Create;
   FSubLock := TCriticalSection.Create;
-  FSubscriptions := TObjectDictionary<string, TSCMcpSubscription>.Create([doOwnsValues]);
+  FSubscriptions := TObjectDictionary<string, TMcpSubscription>.Create([doOwnsValues]);
   FTaskLock := TCriticalSection.Create;
-  FTasks := TObjectDictionary<string, TSCMcpTask>.Create([doOwnsValues]);
+  FTasks := TObjectDictionary<string, TMcpTask>.Create([doOwnsValues]);
   FTaskTtlMs := 60 * 60 * 1000;
   FTaskPollIntervalMs := 1000;
 end;
 
-destructor TSCMcpProtocol.Destroy;
+destructor TMcpProtocol.Destroy;
 begin
   { 남은 구독에 정상 종료 신호를 보낸 뒤 정리한다 — 스트림만 끊기면 클라이언트가
     비정상 절단으로 보고 재연결을 시도한다. }
@@ -1122,7 +1122,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCMcpProtocol.BuildErrorResponse(const AId: TJsonDataValueHelper; ACode: Integer; const AMessage: string): string;
+function TMcpProtocol.BuildErrorResponse(const AId: TJsonDataValueHelper; ACode: Integer; const AMessage: string): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1134,9 +1134,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildCompletionResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildCompletionResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
-  LRef: TSCMcpCompletionRef;
+  LRef: TMcpCompletionRef;
   LArgName: string;
   LArgValue: string;
   LValues: TArray<string>;
@@ -1192,7 +1192,7 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.AddCapabilities(AInto: TJsonObject);
+procedure TMcpProtocol.AddCapabilities(AInto: TJsonObject);
 begin
   { 능력 광고 — 지원하는 프리미티브만 노출한다(MCP 협상 규약). tools 는 항상,
     resources/prompts 는 공급자가 주입된 경우에만 광고한다. listChanged 는 알림 전송
@@ -1243,7 +1243,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildInitializeResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildInitializeResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1267,7 +1267,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildDiscoverResponse(const AId: TJsonDataValueHelper): string;
+function TMcpProtocol.BuildDiscoverResponse(const AId: TJsonDataValueHelper): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1288,7 +1288,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildUnsupportedVersionResponse(const AId: TJsonDataValueHelper; const ARequested: string): string;
+function TMcpProtocol.BuildUnsupportedVersionResponse(const AId: TJsonDataValueHelper; const ARequested: string): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1328,7 +1328,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildInputRequiredResponse(const AId: TJsonDataValueHelper;
+function TMcpProtocol.BuildInputRequiredResponse(const AId: TJsonDataValueHelper;
   AInputRequired: EMcpInputRequired): string;
 var
   LRequests: TJsonObject;
@@ -1425,7 +1425,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.FinishResult(AEnv: TJsonObject; ACacheable: Boolean): string;
+function TMcpProtocol.FinishResult(AEnv: TJsonObject; ACacheable: Boolean): string;
 begin
   { legacy 세대에는 손대지 않는다 — resultType·_meta.serverInfo·ttlMs 는 modern 세대에
     생긴 필드라, 구 클라이언트에 보내면 규격에 없는 필드가 섞인다. }
@@ -1451,7 +1451,7 @@ begin
   Result := AEnv.ToJSON;
 end;
 
-function TSCMcpProtocol.BuildPingResponse(const AId: TJsonDataValueHelper): string;
+function TMcpProtocol.BuildPingResponse(const AId: TJsonDataValueHelper): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1463,7 +1463,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildToolResultEnvelope(const AId: TJsonDataValueHelper; const AText: string; AIsError: Boolean): string;
+function TMcpProtocol.BuildToolResultEnvelope(const AId: TJsonDataValueHelper; const AText: string; AIsError: Boolean): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -1478,7 +1478,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildToolsCallResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildToolsCallResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 { 아래 지역변수는 앱 부착 클로저(LDispatch)가 캡처하므로 인라인이 아니라 var 블록으로 선언한다. }
 var
   LName: string;
@@ -1623,14 +1623,14 @@ end;
   두 스레드가 동시에 진입하지 않는다. tools/call·resources·prompts 처리가 공유한다. }
 type
   /// <summary>워커와 메인이 나눠 갖는 완료 신호 — 인터페이스라 시간 초과 뒤 늦게 끝나도 해제된 것을 만지지 않는다.</summary>
-  ISCMarshalBox = interface
+  IMarshalBox = interface
     procedure Finish(const AError: string; AHasError: Boolean);
     function Wait(ATimeoutMs: Cardinal): Boolean;
     function HasError: Boolean;
     function ErrorText: string;
   end;
 
-  TSCMarshalBox = class(TInterfacedObject, ISCMarshalBox)
+  TMarshalBox = class(TInterfacedObject, IMarshalBox)
   strict private
     FDone: TEvent;
     FError: string;
@@ -1644,49 +1644,49 @@ type
     function ErrorText: string;
   end;
 
-constructor TSCMarshalBox.Create;
+constructor TMarshalBox.Create;
 begin
   inherited Create;
   FDone := TEvent.Create(nil, True, False, '');
 end;
 
-destructor TSCMarshalBox.Destroy;
+destructor TMarshalBox.Destroy;
 begin
   FDone.Free;
   inherited;
 end;
 
-procedure TSCMarshalBox.Finish(const AError: string; AHasError: Boolean);
+procedure TMarshalBox.Finish(const AError: string; AHasError: Boolean);
 begin
   FError := AError;
   FHasError := AHasError;
   FDone.SetEvent;
 end;
 
-function TSCMarshalBox.Wait(ATimeoutMs: Cardinal): Boolean;
+function TMarshalBox.Wait(ATimeoutMs: Cardinal): Boolean;
 begin
   Result := FDone.WaitFor(ATimeoutMs) = wrSignaled;
 end;
 
-function TSCMarshalBox.HasError: Boolean;
+function TMarshalBox.HasError: Boolean;
 begin
   Result := FHasError;
 end;
 
-function TSCMarshalBox.ErrorText: string;
+function TMarshalBox.ErrorText: string;
 begin
   Result := FError;
 end;
 
-procedure TSCMcpProtocol.RunMarshaled(const AProc: TThreadProcedure);
+procedure TMcpProtocol.RunMarshaled(const AProc: TThreadProcedure);
 var
-  LBox: ISCMarshalBox;
+  LBox: IMarshalBox;
   LProc: TThreadProcedure;
-  LSelf: TSCMcpProtocol;
+  LSelf: TMcpProtocol;
 begin
   if FMarshalToMainThread and (FMainThreadTimeoutMs > 0) and (TThread.CurrentThread.ThreadID <> MainThreadID) then
   begin
-    LBox := TSCMarshalBox.Create;
+    LBox := TMarshalBox.Create;
     LProc := AProc;
     LSelf := Self;
     TInterlocked.Increment(FPendingMarshaled);
@@ -1744,7 +1744,7 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.SendNotification(const AMethod: string; AParams: TJsonObject);
+procedure TMcpProtocol.SendNotification(const AMethod: string; AParams: TJsonObject);
 begin
   if not Assigned(FNotifySink) then
   begin
@@ -1766,7 +1766,7 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.SendSubscriptionNotif(ASub: TSCMcpSubscription; const AMethod: string;
+procedure TMcpProtocol.SendSubscriptionNotif(ASub: TMcpSubscription; const AMethod: string;
   AParams: TJsonObject);
 begin
   if not Assigned(ASub.Sink) then
@@ -1801,10 +1801,10 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.FanOutNotification(const AMethod: string; AParams: TJsonObject;
-  const AWants: TFunc<TSCMcpSubscription, Boolean>);
+procedure TMcpProtocol.FanOutNotification(const AMethod: string; AParams: TJsonObject;
+  const AWants: TFunc<TMcpSubscription, Boolean>);
 var
-  LTargets: TArray<TSCMcpSubscription>;
+  LTargets: TArray<TMcpSubscription>;
 begin
   { 락 안에서 대상만 추려 내고, 실제 전송은 락 밖에서 한다 — sink 은 소켓 쓰기라
     느릴 수 있고, 그 사이 다른 스레드가 구독을 열고 닫을 수 있다. }
@@ -1828,7 +1828,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.OpenSubscription(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.OpenSubscription(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 begin
   Result := '';
 
@@ -1852,7 +1852,7 @@ begin
     Exit;
   end;
 
-  var LSub := TSCMcpSubscription.Create;
+  var LSub := TMcpSubscription.Create;
   LSub.IdText := LIdText;
   LSub.IdIsNumber := LIdIsNumber;
   LSub.Sink := GRequestSink;
@@ -1912,7 +1912,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.ClientSupportsTasks: Boolean;
+function TMcpProtocol.ClientSupportsTasks: Boolean;
 begin
   { 주의: 지원한다고 선언하지 않은 클라이언트에게 작업 핸들을 돌려주면 안 된다. 그 클라이언트는
     resultType:"task" 를 이해하지 못해 결과를 잃어버린다. }
@@ -1920,9 +1920,9 @@ begin
             GReqClientCaps.O['extensions'].Contains(MCP_EXT_TASKS);
 end;
 
-function TSCMcpProtocol.CreateTask(const AStatusMessage: string): string;
+function TMcpProtocol.CreateTask(const AStatusMessage: string): string;
 begin
-  var LTask := TSCMcpTask.Create;
+  var LTask := TMcpTask.Create;
   LTask.Status := tsWorking;
   LTask.StatusMessage := AStatusMessage;
 
@@ -1938,9 +1938,9 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.CompleteTask(const ATaskId, AResultText: string);
+procedure TMcpProtocol.CompleteTask(const ATaskId, AResultText: string);
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   FTaskLock.Enter;
   try
@@ -1954,9 +1954,9 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.FailTask(const ATaskId, AMessage: string);
+procedure TMcpProtocol.FailTask(const ATaskId, AMessage: string);
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   FTaskLock.Enter;
   try
@@ -1970,9 +1970,9 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.UpdateTaskStatus(const ATaskId, AMessage: string);
+procedure TMcpProtocol.UpdateTaskStatus(const ATaskId, AMessage: string);
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   FTaskLock.Enter;
   try
@@ -1985,9 +1985,9 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.RequireTaskInput(const ATaskId, AInputRequestsJson: string);
+procedure TMcpProtocol.RequireTaskInput(const ATaskId, AInputRequestsJson: string);
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   FTaskLock.Enter;
   try
@@ -2002,9 +2002,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.TaskInputResponses(const ATaskId: string): string;
+function TMcpProtocol.TaskInputResponses(const ATaskId: string): string;
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   Result := '';
   FTaskLock.Enter;
@@ -2018,7 +2018,7 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.FillTaskFields(ATask: TSCMcpTask; AInto: TJsonObject);
+procedure TMcpProtocol.FillTaskFields(ATask: TMcpTask; AInto: TJsonObject);
 begin
   AInto.S['taskId'] := ATask.TaskId;
   AInto.S['status'] := ATask.Status.ToString;
@@ -2031,9 +2031,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildTaskHandleResponse(const AId: TJsonDataValueHelper; const ATaskId: string): string;
+function TMcpProtocol.BuildTaskHandleResponse(const AId: TJsonDataValueHelper; const ATaskId: string): string;
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -2065,10 +2065,10 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildTasksGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildTasksGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
-  LTask: TSCMcpTask;
-  LStatus: TSCMcpTaskStatus;
+  LTask: TMcpTask;
+  LStatus: TMcpTaskStatus;
   LResultText: string;
   LErrorMessage: string;
   LInputRequests: string;
@@ -2149,9 +2149,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildTasksUpdateResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildTasksUpdateResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   var LTaskId := AParams.S['taskId'];
 
@@ -2186,9 +2186,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildTasksCancelResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildTasksCancelResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
-  LTask: TSCMcpTask;
+  LTask: TMcpTask;
 begin
   var LTaskId := AParams.S['taskId'];
 
@@ -2213,7 +2213,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.IsSubscriptionOpen(const ASubId: string): Boolean;
+function TMcpProtocol.IsSubscriptionOpen(const ASubId: string): Boolean;
 begin
   FSubLock.Enter;
   try
@@ -2223,9 +2223,9 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.CloseSubscription(const ASubId: string);
+procedure TMcpProtocol.CloseSubscription(const ASubId: string);
 var
-  LSub: TSCMcpSubscription;
+  LSub: TMcpSubscription;
 begin
   FSubLock.Enter;
   try
@@ -2276,7 +2276,7 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.CloseAllSubscriptions;
+procedure TMcpProtocol.CloseAllSubscriptions;
 var
   LIds: TArray<string>;
 begin
@@ -2293,13 +2293,13 @@ begin
   end;
 end;
 
-procedure TSCMcpProtocol.NotifyResourceUpdated(const AUri: string);
+procedure TMcpProtocol.NotifyResourceUpdated(const AUri: string);
 begin
   var LParams := TJsonObject.Create;
   try
     LParams.S['uri'] := AUri;
     FanOutNotification('notifications/resources/updated', LParams,
-      function(ASub: TSCMcpSubscription): Boolean
+      function(ASub: TMcpSubscription): Boolean
       begin
         Result := ASub.Filter.WantsResource(AUri);
       end);
@@ -2315,37 +2315,37 @@ end;
   주의: 두 경로를 합치면 안 된다. modern 클라이언트에 브로드캐스트로 보내면 구독하지 않은
   알림을 보내는 것이 되고(스펙 위반), legacy 클라이언트를 구독 목록에 넣을 방법은 없다. }
 
-procedure TSCMcpProtocol.NotifyToolsListChanged;
+procedure TMcpProtocol.NotifyToolsListChanged;
 begin
   SendNotification('notifications/tools/list_changed', nil);
   FanOutNotification('notifications/tools/list_changed', nil,
-    function(ASub: TSCMcpSubscription): Boolean
+    function(ASub: TMcpSubscription): Boolean
     begin
       Result := ASub.Filter.ToolsListChanged;
     end);
 end;
 
-procedure TSCMcpProtocol.NotifyResourcesListChanged;
+procedure TMcpProtocol.NotifyResourcesListChanged;
 begin
   SendNotification('notifications/resources/list_changed', nil);
   FanOutNotification('notifications/resources/list_changed', nil,
-    function(ASub: TSCMcpSubscription): Boolean
+    function(ASub: TMcpSubscription): Boolean
     begin
       Result := ASub.Filter.ResourcesListChanged;
     end);
 end;
 
-procedure TSCMcpProtocol.NotifyPromptsListChanged;
+procedure TMcpProtocol.NotifyPromptsListChanged;
 begin
   SendNotification('notifications/prompts/list_changed', nil);
   FanOutNotification('notifications/prompts/list_changed', nil,
-    function(ASub: TSCMcpSubscription): Boolean
+    function(ASub: TMcpSubscription): Boolean
     begin
       Result := ASub.Filter.PromptsListChanged;
     end);
 end;
 
-function TSCMcpProtocol.IsCancelled(const ARequestId: string): Boolean;
+function TMcpProtocol.IsCancelled(const ARequestId: string): Boolean;
 begin
   if FStopping then
   begin
@@ -2360,9 +2360,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildResourcesListResponse(const AId: TJsonDataValueHelper): string;
+function TMcpProtocol.BuildResourcesListResponse(const AId: TJsonDataValueHelper): string;
 var
-  LList: TArray<TSCMcpResource>;
+  LList: TArray<TMcpResource>;
 begin
   RunMarshaled(
     procedure
@@ -2394,10 +2394,10 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildResourcesReadResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildResourcesReadResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
   LUri: string;
-  LContent: TSCMcpResourceContent;
+  LContent: TMcpResourceContent;
   LNotFound: Boolean;
   LError: string;
 begin
@@ -2474,9 +2474,9 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildPromptsListResponse(const AId: TJsonDataValueHelper): string;
+function TMcpProtocol.BuildPromptsListResponse(const AId: TJsonDataValueHelper): string;
 var
-  LList: TArray<TSCMcpPrompt>;
+  LList: TArray<TMcpPrompt>;
 begin
   RunMarshaled(
     procedure
@@ -2516,11 +2516,11 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildPromptsGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
+function TMcpProtocol.BuildPromptsGetResponse(const AId: TJsonDataValueHelper; AParams: TJsonObject): string;
 var
   LName: string;
   LArgs: TJsonObject;
-  LRes: TSCMcpPromptResult;
+  LRes: TMcpPromptResult;
   LError: string;
 begin
   LName := AParams.S['name'];
@@ -2576,7 +2576,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.BuildToolsListResponse(const AId: TJsonDataValueHelper): string;
+function TMcpProtocol.BuildToolsListResponse(const AId: TJsonDataValueHelper): string;
 begin
   var LEnv := NewEnvelope(AId);
   try
@@ -2586,8 +2586,8 @@ begin
       캐시한 클라이언트가 매번 무효화하고, LLM 프롬프트 캐시도 계속 빗나간다.
       등록 순서는 RTTI 순회·해시 순서에 좌우되므로 여기서 확정한다. }
     var LTools := FRegistry.ListTools;
-    TArray.Sort<TSCMcpToolInfo>(LTools, TComparer<TSCMcpToolInfo>.Construct(
-      function(const A, B: TSCMcpToolInfo): Integer
+    TArray.Sort<TMcpToolInfo>(LTools, TComparer<TMcpToolInfo>.Construct(
+      function(const A, B: TMcpToolInfo): Integer
       begin
         Result := CompareStr(A.Name, B.Name);
       end));
@@ -2614,7 +2614,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.DispatchRequest(AReq: TJsonObject): string;
+function TMcpProtocol.DispatchRequest(AReq: TJsonObject): string;
 begin
   var LMethod := AReq.S['method'];
   { Values[] 로 읽으면 id 의 실제 JSON 타입(문자열/숫자/없음)을 그대로 보존한다.
@@ -2766,14 +2766,14 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.Handle(const ARequestJson: string; out AIsNotification: Boolean): string;
+function TMcpProtocol.Handle(const ARequestJson: string; out AIsNotification: Boolean): string;
 begin
   { 기본 요청 sink 은 서버 브로드캐스트 채널(FNotifySink) — stdio 는 이게 stdout 이라 progress/log 가
     그대로 나간다. HTTP 는 요청별 SSE 스트림을 쓰려면 sink 인자 오버로드를 호출한다. }
   Result := Handle(ARequestJson, AIsNotification, FNotifySink);
 end;
 
-function TSCMcpProtocol.Handle(const ARequestJson: string; out AIsNotification: Boolean;
+function TMcpProtocol.Handle(const ARequestJson: string; out AIsNotification: Boolean;
   const ARequestSink: TProc<string>): string;
 var
   LReq: TJsonObject;
@@ -2790,7 +2790,7 @@ begin
     end;
   end;
 
-  { 이 스레드의 요청 컨텍스트 설정 — 처리 중 TSCMcpContext.Current(및 McpReportProgress/McpLog)가
+  { 이 스레드의 요청 컨텍스트 설정 — 처리 중 TMcpContext.Current(및 McpReportProgress/McpLog)가
     sink·프로토콜·요청 id 를 읽는다. IsCancelled 는 요청 id 로 취소 집합을 조회하므로 id 도 저장한다. }
   var LPrevSink := GRequestSink;
   var LPrevProto := GContextProtocol;
@@ -2830,7 +2830,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.SetupRequestEra(AReq: TJsonObject; out AError: string): Boolean;
+function TMcpProtocol.SetupRequestEra(AReq: TJsonObject; out AError: string): Boolean;
 begin
   Result := True;
   AError := '';
@@ -2887,7 +2887,7 @@ begin
   GReqClientCaps := LMeta.O[MCP_META_CLIENT_CAPABILITIES];
 end;
 
-function TSCMcpProtocol.NegotiateProtocolVersion(const AClientVersion: string): string;
+function TMcpProtocol.NegotiateProtocolVersion(const AClientVersion: string): string;
 const
   SUPPORTED_VERSIONS: array[0..2] of string = ('2025-11-25', '2025-06-18', '2025-03-26');
 begin
@@ -2903,7 +2903,7 @@ begin
   end;
 end;
 
-function TSCMcpProtocol.NewEnvelope(const AId: TJsonDataValueHelper): TJsonObject;
+function TMcpProtocol.NewEnvelope(const AId: TJsonDataValueHelper): TJsonObject;
 begin
   Result := TJsonObject.Create;
   Result.S['jsonrpc'] := '2.0';

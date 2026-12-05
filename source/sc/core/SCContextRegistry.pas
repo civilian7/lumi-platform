@@ -30,10 +30,10 @@ uses
 
 type
   /// <summary>등록 규칙 위반(GUID 없는 인터페이스, 미등록 조회).</summary>
-  ESCContextError = class(Exception);
+  EContextError = class(Exception);
 
   /// <summary>인터페이스 GUID → 인스턴스. 프로세스에 하나.</summary>
-  TSCContextRegistry = class sealed
+  TContextRegistry = class sealed
   strict private
     type
       TEntry = record
@@ -47,7 +47,7 @@ type
     class function  OwnerModule(const AInstance: IInterface): HMODULE; static;
   public
     /// <summary>
-    ///   <c>T</c> 의 GUID 를 돌려줍니다. GUID 없는 인터페이스면 <c>ESCContextError</c>.
+    ///   <c>T</c> 의 GUID 를 돌려줍니다. GUID 없는 인터페이스면 <c>EContextError</c>.
     /// </summary>
     class function  GuidOf<T: IInterface>: TGUID; static;
 
@@ -67,7 +67,7 @@ type
 
     /// <summary>조회합니다. 없으면 <c>False</c>.</summary>
     class function  TryGet<T: IInterface>(out AInstance: T): Boolean; static;
-    /// <summary>조회합니다. 없으면 <c>ESCContextError</c>.</summary>
+    /// <summary>조회합니다. 없으면 <c>EContextError</c>.</summary>
     class function  Get<T: IInterface>: T; static;
     /// <summary>그 GUID 로 등록된 것이 있는지.</summary>
     class function  Contains(const AIID: TGUID): Boolean; static;
@@ -100,16 +100,16 @@ uses
 
 procedure SCContextModuleUnload(AInstance: THandle);
 begin
-  TSCContextRegistry.PurgeModule(HMODULE(AInstance));
+  TContextRegistry.PurgeModule(HMODULE(AInstance));
 end;
 
-class constructor TSCContextRegistry.Create;
+class constructor TContextRegistry.Create;
 begin
   FItems := TDictionary<TGUID, TEntry>.Create;
   AddModuleUnloadProc(SCContextModuleUnload);
 end;
 
-class destructor TSCContextRegistry.Destroy;
+class destructor TContextRegistry.Destroy;
 begin
   RemoveModuleUnloadProc(SCContextModuleUnload);
 
@@ -120,7 +120,7 @@ begin
   LItems.Free;
 end;
 
-class function TSCContextRegistry.OwnerModule(const AInstance: IInterface): HMODULE;
+class function TContextRegistry.OwnerModule(const AInstance: IInterface): HMODULE;
 begin
   var LObj := AInstance as TObject;
   if LObj <> nil then
@@ -129,7 +129,7 @@ begin
     Result := FindHInstance(PPointer(PPointer(AInstance)^)^);
 end;
 
-class function TSCContextRegistry.GuidOf<T>: TGUID;
+class function TContextRegistry.GuidOf<T>: TGUID;
 var
   LInfo: PTypeInfo;
   LData: PTypeData;
@@ -137,18 +137,18 @@ begin
   LInfo := TypeInfo(T);
   if (LInfo = nil) or (LInfo^.Kind <> tkInterface) then
   begin
-    raise ESCContextError.Create(SRes(@SContextRegistry_01));
+    raise EContextError.Create(SRes(@SContextRegistry_01));
   end;
   LData := GetTypeData(LInfo);
   if not (ifHasGuid in LData^.IntfFlags) then
   begin
-    raise ESCContextError.CreateFmt(SRes(@SContextRegistry_02),
+    raise EContextError.CreateFmt(SRes(@SContextRegistry_02),
       [string(LInfo^.Name)]);
   end;
   Result := LData^.GUID;
 end;
 
-class procedure TSCContextRegistry.Register(const AIID: TGUID; const AInstance: IInterface);
+class procedure TContextRegistry.Register(const AIID: TGUID; const AInstance: IInterface);
 var
   LEntry: TEntry;
 begin
@@ -172,12 +172,12 @@ begin
   end;
 end;
 
-class procedure TSCContextRegistry.Register<T>(const AInstance: T);
+class procedure TContextRegistry.Register<T>(const AInstance: T);
 begin
   Register(GuidOf<T>, IInterface(AInstance));
 end;
 
-class procedure TSCContextRegistry.Unregister(const AIID: TGUID);
+class procedure TContextRegistry.Unregister(const AIID: TGUID);
 var
   LEntry: TEntry;
 begin
@@ -198,12 +198,12 @@ begin
   // LEntry.Instance 의 마지막 참조는 락 밖에서 놓인다(소멸자가 다시 이 레지스트리를 불러도 교착 없음).
 end;
 
-class procedure TSCContextRegistry.Unregister<T>;
+class procedure TContextRegistry.Unregister<T>;
 begin
   Unregister(GuidOf<T>);
 end;
 
-class procedure TSCContextRegistry.UnregisterInstance(const AIID: TGUID; const AInstance: IInterface);
+class procedure TContextRegistry.UnregisterInstance(const AIID: TGUID; const AInstance: IInterface);
 var
   LEntry: TEntry;
 begin
@@ -224,7 +224,7 @@ begin
   end;
 end;
 
-class function TSCContextRegistry.TryGet<T>(out AInstance: T): Boolean;
+class function TContextRegistry.TryGet<T>(out AInstance: T): Boolean;
 var
   LEntry: TEntry;
   LIID: TGUID;
@@ -249,16 +249,16 @@ begin
   end;
 end;
 
-class function TSCContextRegistry.Get<T>: T;
+class function TContextRegistry.Get<T>: T;
 begin
   if not TryGet<T>(Result) then
   begin
-    raise ESCContextError.CreateFmt(SRes(@SContextRegistry_03),
+    raise EContextError.CreateFmt(SRes(@SContextRegistry_03),
       [string(PTypeInfo(TypeInfo(T))^.Name)]);
   end;
 end;
 
-class function TSCContextRegistry.Contains(const AIID: TGUID): Boolean;
+class function TContextRegistry.Contains(const AIID: TGUID): Boolean;
 begin
   if FItems = nil then
   begin
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-class function TSCContextRegistry.Count: Integer;
+class function TContextRegistry.Count: Integer;
 begin
   if FItems = nil then
   begin
@@ -288,7 +288,7 @@ begin
   end;
 end;
 
-class function TSCContextRegistry.PurgeModule(AModule: HMODULE): Integer;
+class function TContextRegistry.PurgeModule(AModule: HMODULE): Integer;
 var
   LDoomed: TList<TEntry>;
 begin

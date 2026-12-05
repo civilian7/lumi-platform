@@ -1829,7 +1829,7 @@ begin
   var LText := '';
   if FSettingsSection <> '' then
   begin
-    LText := TSCSettings.Instance.GetStr(FSettingsSection, SC_WB_SETTINGS_KEY);
+    LText := TSettings.Instance.GetStr(FSettingsSection, SC_WB_SETTINGS_KEY);
   end;
 
   if LText = '' then
@@ -1841,7 +1841,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(LText);
+  var LRoot := TJsonHelper.TryParseObj(LText);
   if not Assigned(LRoot) then
   begin
     FallBackToDefault(SRes(@SDockLayoutsParseFailed));
@@ -1941,7 +1941,7 @@ begin
     end;
 
     LRoot.S['dock'] := TDockManager.SaveLayouts(GetManagers);
-    TSCSettings.Instance.SetStr(FSettingsSection, SC_WB_SETTINGS_KEY, LRoot.ToJSON);
+    TSettings.Instance.SetStr(FSettingsSection, SC_WB_SETTINGS_KEY, LRoot.ToJSON);
   finally
     LRoot.Free;
   end;

@@ -86,7 +86,7 @@ var
     글자가 겹치고 캐럿이 어긋난다 — 이모지가 안 맞는 것과 견줄 수 없는 고장이다.
     이모지 범위는 여기 두지 않는다: 없으면 이모지만 어긋나고, 그건 사전을 넣으면 낫는다. }
 const
-  WIDE_FALLBACK: array [0 .. 9] of TSCCodeRange = (
+  WIDE_FALLBACK: array [0 .. 9] of TCodeRange = (
     (First: $2E80; Last: $303E),   // CJK 부수·강희 부수·한중일 기호/구두점
     (First: $3041; Last: $33FF),   // 가나·한글 호환 자모·한중일 기호
     (First: $3400; Last: $4DBF),   // CJK 통합 한자 확장 A
@@ -101,7 +101,7 @@ const
 
 procedure BuildWideTable;
 
-  procedure Mark(const ARange: TSCCodeRange);
+  procedure Mark(const ARange: TCodeRange);
   begin
     var LFrom := ARange.First;
     var LTo := ARange.Last;

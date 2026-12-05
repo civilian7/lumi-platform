@@ -60,10 +60,10 @@ resourcestring
 
 type
   /// <summary>레거시 호환: 변수 딕셔너리 타입.</summary>
-  TSCTemplateVars = TDictionary<string, string>;
+  TTemplateVars = TDictionary<string, string>;
 
   /// <summary>컴파일된 템플릿 노드의 종류(내부용).</summary>
-  TSCTemplateNodeKind = (
+  TTemplateNodeKind = (
     tnkText,
     tnkVar,
     tnkRawVar,
@@ -76,30 +76,30 @@ type
   );
 
   /// <summary>컴파일된 템플릿 노드(내부용). 블록은 자식 목록을 갖는다.</summary>
-  TSCTemplateNode = class
+  TTemplateNode = class
   private
-    FChildren: TObjectList<TSCTemplateNode>;
+    FChildren: TObjectList<TTemplateNode>;
     FCloseName: string;
-    FElseChildren: TObjectList<TSCTemplateNode>;
+    FElseChildren: TObjectList<TTemplateNode>;
     FInElse: Boolean;
-    FKind: TSCTemplateNodeKind;
+    FKind: TTemplateNodeKind;
     FText: string;
   public
-    constructor Create(const AKind: TSCTemplateNodeKind; const AText: string);
+    constructor Create(const AKind: TTemplateNodeKind; const AText: string);
     destructor Destroy; override;
   end;
 
   /// <summary>컴파일된 템플릿(최상위 노드 목록, 노드를 소유한다).</summary>
-  TSCTemplateProgram = TObjectList<TSCTemplateNode>;
+  TTemplateProgram = TObjectList<TTemplateNode>;
 
   /// <summary>Mustache 계열 HTML 템플릿 엔진(데이터 = SCJson <c>TJsonObject</c>).</summary>
-  TSCTemplate = class
+  TTemplate = class
   private
     { 이름 → 컴파일한 프로그램. 주의: 값을 소유하지만 사전이 해제하게 두지 않는다 — 다른 스레드가 렌더 중인 프로그램을
       바꿔 끼우거나 비울 수 있어서다. 바뀐 것은 Retire 로 넘긴다. }
-    FCache: TDictionary<string, TSCTemplateProgram>;
+    FCache: TDictionary<string, TTemplateProgram>;
     { 렌더 중에 캐시에서 빠진 프로그램 — 진행 중인 렌더가 모두 끝나면 해제한다. }
-    FRetired: TObjectList<TSCTemplateProgram>;
+    FRetired: TObjectList<TTemplateProgram>;
     { 진행 중인 렌더 수(FLock 안에서만 바꾼다). }
     FActiveRenders: Integer;
     FCacheEnabled: Boolean;
@@ -111,18 +111,18 @@ type
     FStamps: TDictionary<string, TDateTime>;
     FTrimStandalone: Boolean;
     FViewsDir: string;
-    function  Compile(const ASource: string): TSCTemplateProgram;
+    function  Compile(const ASource: string): TTemplateProgram;
     function  IsTruthyName(const AStack: TList<TJsonObject>; const AName: string): Boolean;
-    function  LoadProgram(const AName: string): TSCTemplateProgram;
-    procedure Retire(const AProgram: TSCTemplateProgram);
+    function  LoadProgram(const AName: string): TTemplateProgram;
+    procedure Retire(const AProgram: TTemplateProgram);
     function  RenderLayoutLocked(const ALayout, APage: string; const AData: TJsonObject): string;
     procedure EnterRender;
     procedure LeaveRender;
     function  Lookup(const AStack: TList<TJsonObject>; const AIndex: TList<Integer>; const AName: string): string;
-    function  PartialProgram(const AName: string): TSCTemplateProgram;
-    function  RenderProgram(const AProgram: TSCTemplateProgram; const AData: TJsonObject): string;
+    function  PartialProgram(const AName: string): TTemplateProgram;
+    function  RenderProgram(const AProgram: TTemplateProgram; const AData: TJsonObject): string;
     function  ResolvePath(const AName: string): string;
-    procedure RenderNodes(const ANodes: TSCTemplateProgram; const AStack: TList<TJsonObject>;
+    procedure RenderNodes(const ANodes: TTemplateProgram; const AStack: TList<TJsonObject>;
       const AIndex: TList<Integer>; const ASB: TStringBuilder; const ADepth: Integer);
   public
     /// <summary>빈 데이터로 만든다(엔진이 데이터를 소유한다).</summary>
@@ -201,7 +201,7 @@ type
     /// <summary>정수 값을 넣는다.</summary>
     procedure SetInt(const AKey: string; AValue: Int64);
     /// <summary>레거시 호환: 딕셔너리 배열을 객체 배열로 넣는다.</summary>
-    procedure SetList(const AKey: string; const AItems: TArray<TSCTemplateVars>);
+    procedure SetList(const AKey: string; const AItems: TArray<TTemplateVars>);
     /// <summary>문자열 값을 넣는다.</summary>
     procedure SetVar(const AKey, AValue: string);
     /// <summary>여러 문자열 값을 한 번에 넣는다(<c>[키1, 값1, 키2, 값2, …]</c>).</summary>
@@ -223,7 +223,7 @@ type
   end;
 
 /// <summary>레거시 호환: 단일 항목용 딕셔너리를 만든다(호출한 쪽이 해제한다).</summary>
-function TemplateItem(const APairs: array of string): TSCTemplateVars;
+function TemplateItem(const APairs: array of string): TTemplateVars;
 
 implementation
 
@@ -247,9 +247,9 @@ begin
     .Replace('"', '&quot;').Replace('''', '&#39;');
 end;
 
-function TemplateItem(const APairs: array of string): TSCTemplateVars;
+function TemplateItem(const APairs: array of string): TTemplateVars;
 begin
-  Result := TSCTemplateVars.Create;
+  Result := TTemplateVars.Create;
 
   var I := 0;
   while I < Length(APairs) - 1 do
@@ -259,8 +259,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCTemplateNode'}
-constructor TSCTemplateNode.Create(const AKind: TSCTemplateNodeKind; const AText: string);
+{$REGION 'TTemplateNode'}
+constructor TTemplateNode.Create(const AKind: TTemplateNodeKind; const AText: string);
 begin
   inherited Create;
 
@@ -268,11 +268,11 @@ begin
   FText := AText;
   if AKind in [tnkSection, tnkInverted, tnkIf, tnkUnless, tnkEach] then
   begin
-    FChildren := TObjectList<TSCTemplateNode>.Create(True);
+    FChildren := TObjectList<TTemplateNode>.Create(True);
   end;
 end;
 
-destructor TSCTemplateNode.Destroy;
+destructor TTemplateNode.Destroy;
 begin
   FreeAndNil(FElseChildren);
   FreeAndNil(FChildren);
@@ -281,21 +281,21 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTemplate'}
-constructor TSCTemplate.Create;
+{$REGION 'TTemplate'}
+constructor TTemplate.Create;
 begin
   Create(TJsonObject.Create, True);
 end;
 
-constructor TSCTemplate.Create(AData: TJsonObject; AOwnsData: Boolean);
+constructor TTemplate.Create(AData: TJsonObject; AOwnsData: Boolean);
 begin
   inherited Create;
 
   FData := AData;
   FOwnsData := AOwnsData;
   FLock := TCriticalSection.Create;
-  FCache := TDictionary<string, TSCTemplateProgram>.Create;
-  FRetired := TObjectList<TSCTemplateProgram>.Create(True);
+  FCache := TDictionary<string, TTemplateProgram>.Create;
+  FRetired := TObjectList<TTemplateProgram>.Create(True);
   FStamps := TDictionary<string, TDateTime>.Create;
   FPartials := TDictionary<string, string>.Create;
   FExt := '.html';
@@ -303,7 +303,7 @@ begin
   FTrimStandalone := True;
 end;
 
-destructor TSCTemplate.Destroy;
+destructor TTemplate.Destroy;
 begin
   if Assigned(FCache) then
   begin
@@ -326,7 +326,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCTemplate.ClearCache;
+procedure TTemplate.ClearCache;
 begin
   FLock.Enter;
   try
@@ -342,13 +342,13 @@ begin
   end;
 end;
 
-function TSCTemplate.Compile(const ASource: string): TSCTemplateProgram;
+function TTemplate.Compile(const ASource: string): TTemplateProgram;
 begin
-  Result := TSCTemplateProgram.Create(True);
-  var LOpen := TList<TSCTemplateNode>.Create;
+  Result := TTemplateProgram.Create(True);
+  var LOpen := TList<TTemplateNode>.Create;
   try
     try
-      var LCur: TObjectList<TSCTemplateNode> := Result;
+      var LCur: TObjectList<TTemplateNode> := Result;
       var LSrc := ASource;
       if FTrimStandalone then
       begin
@@ -362,13 +362,13 @@ begin
         var LTagOpen := Pos('{{', LSrc, LPos);
         if LTagOpen = 0 then
         begin
-          LCur.Add(TSCTemplateNode.Create(tnkText, Copy(LSrc, LPos, LLen - LPos + 1)));
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LPos, LLen - LPos + 1)));
           Break;
         end;
 
         if LTagOpen > LPos then
         begin
-          LCur.Add(TSCTemplateNode.Create(tnkText, Copy(LSrc, LPos, LTagOpen - LPos)));
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LPos, LTagOpen - LPos)));
         end;
 
         // {{{ 원본 }}}
@@ -377,7 +377,7 @@ begin
           var LRawClose := Pos('}}}', LSrc, LTagOpen + 3);
           if LRawClose > 0 then
           begin
-            LCur.Add(TSCTemplateNode.Create(tnkRawVar, Trim(Copy(LSrc, LTagOpen + 3, LRawClose - LTagOpen - 3))));
+            LCur.Add(TTemplateNode.Create(tnkRawVar, Trim(Copy(LSrc, LTagOpen + 3, LRawClose - LTagOpen - 3))));
             LPos := LRawClose + 3;
             Continue;
           end;
@@ -386,7 +386,7 @@ begin
         var LTagClose := Pos('}}', LSrc, LTagOpen + 2);
         if LTagClose = 0 then
         begin
-          LCur.Add(TSCTemplateNode.Create(tnkText, Copy(LSrc, LTagOpen, LLen - LTagOpen + 1)));
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LTagOpen, LLen - LTagOpen + 1)));
           Break;
         end;
 
@@ -404,15 +404,15 @@ begin
             end;
 
           '&':
-            LCur.Add(TSCTemplateNode.Create(tnkRawVar, Trim(LInner.Substring(1))));
+            LCur.Add(TTemplateNode.Create(tnkRawVar, Trim(LInner.Substring(1))));
 
           '>':
-            LCur.Add(TSCTemplateNode.Create(tnkPartial, Trim(LInner.Substring(1))));
+            LCur.Add(TTemplateNode.Create(tnkPartial, Trim(LInner.Substring(1))));
 
           '#', '^':
             begin
               var LBody := Trim(LInner.Substring(1));
-              var LNode: TSCTemplateNode;
+              var LNode: TTemplateNode;
               var LSpace := LBody.IndexOf(' ');
               var LWord := '';
               if LSpace > 0 then
@@ -426,16 +426,16 @@ begin
                 var LArg := Trim(LBody.Substring(LSpace + 1));
                 if LWord = 'if' then
                 begin
-                  LNode := TSCTemplateNode.Create(tnkIf, LArg);
+                  LNode := TTemplateNode.Create(tnkIf, LArg);
                 end
                 else
                 if LWord = 'unless' then
                 begin
-                  LNode := TSCTemplateNode.Create(tnkUnless, LArg);
+                  LNode := TTemplateNode.Create(tnkUnless, LArg);
                 end
                 else
                 begin
-                  LNode := TSCTemplateNode.Create(tnkEach, LArg);
+                  LNode := TTemplateNode.Create(tnkEach, LArg);
                 end;
 
                 LNode.FCloseName := LWord;
@@ -443,12 +443,12 @@ begin
               else
               if LInner[1] = '#' then
               begin
-                LNode := TSCTemplateNode.Create(tnkSection, LBody);
+                LNode := TTemplateNode.Create(tnkSection, LBody);
                 LNode.FCloseName := LBody;
               end
               else
               begin
-                LNode := TSCTemplateNode.Create(tnkInverted, LBody);
+                LNode := TTemplateNode.Create(tnkInverted, LBody);
                 LNode.FCloseName := LBody;
               end;
 
@@ -484,7 +484,7 @@ begin
             end;
         else
           begin
-            var LTop: TSCTemplateNode := nil;
+            var LTop: TTemplateNode := nil;
             if LOpen.Count > 0 then
             begin
               LTop := LOpen[LOpen.Count - 1];
@@ -493,12 +493,12 @@ begin
             if (LInner = 'else') and Assigned(LTop) and (LTop.FKind in [tnkIf, tnkUnless]) and not LTop.FInElse then
             begin
               LTop.FInElse := True;
-              LTop.FElseChildren := TObjectList<TSCTemplateNode>.Create(True);
+              LTop.FElseChildren := TObjectList<TTemplateNode>.Create(True);
               LCur := LTop.FElseChildren;
             end
             else
             begin
-              LCur.Add(TSCTemplateNode.Create(tnkVar, LInner));
+              LCur.Add(TTemplateNode.Create(tnkVar, LInner));
             end;
           end;
         end;
@@ -512,7 +512,7 @@ begin
   end;
 end;
 
-function TSCTemplate.IsTruthyName(const AStack: TList<TJsonObject>; const AName: string): Boolean;
+function TTemplate.IsTruthyName(const AStack: TList<TJsonObject>; const AName: string): Boolean;
 begin
   // !key 부정 — 앞의 '!' 를 반복으로 소비한다('!!!!…x' 가 재귀로 스택을 먹지 않게).
   var LName := AName;
@@ -586,7 +586,7 @@ begin
   end;
 end;
 
-function TSCTemplate.LoadProgram(const AName: string): TSCTemplateProgram;
+function TTemplate.LoadProgram(const AName: string): TTemplateProgram;
 begin
   FLock.Enter;
   try
@@ -608,7 +608,7 @@ begin
       Exit;
     end;
 
-    var LOld: TSCTemplateProgram;
+    var LOld: TTemplateProgram;
     if FCache.TryGetValue(AName, LOld) then
     begin
       Retire(LOld);
@@ -622,7 +622,7 @@ begin
   end;
 end;
 
-function TSCTemplate.Lookup(const AStack: TList<TJsonObject>; const AIndex: TList<Integer>;
+function TTemplate.Lookup(const AStack: TList<TJsonObject>; const AIndex: TList<Integer>;
   const AName: string): string;
 begin
   Result := '';
@@ -706,7 +706,7 @@ begin
   end;
 end;
 
-function TSCTemplate.PartialProgram(const AName: string): TSCTemplateProgram;
+function TTemplate.PartialProgram(const AName: string): TTemplateProgram;
 begin
   Result := nil;
   FLock.Enter;
@@ -735,12 +735,12 @@ begin
   end;
 end;
 
-procedure TSCTemplate.RegisterPartial(const AName, ATemplate: string);
+procedure TTemplate.RegisterPartial(const AName, ATemplate: string);
 begin
   FLock.Enter;
   try
     FPartials.AddOrSetValue(AName, ATemplate);
-    var LOld: TSCTemplateProgram;
+    var LOld: TTemplateProgram;
     if FCache.TryGetValue('@' + AName, LOld) then
     begin
       FCache.Remove('@' + AName);
@@ -751,17 +751,17 @@ begin
   end;
 end;
 
-procedure TSCTemplate.RegisterPartialFromFile(const AName, AFilePath: string);
+procedure TTemplate.RegisterPartialFromFile(const AName, AFilePath: string);
 begin
   RegisterPartial(AName, TFile.ReadAllText(AFilePath, TEncoding.UTF8));
 end;
 
-function TSCTemplate.Render(const ATemplate: string): string;
+function TTemplate.Render(const ATemplate: string): string;
 begin
   Result := Render(ATemplate, FData);
 end;
 
-function TSCTemplate.Render(const ATemplate: string; const AData: TJsonObject): string;
+function TTemplate.Render(const ATemplate: string; const AData: TJsonObject): string;
 begin
   var LProgram := Compile(ATemplate);
   EnterRender;
@@ -773,7 +773,7 @@ begin
   end;
 end;
 
-procedure TSCTemplate.Retire(const AProgram: TSCTemplateProgram);
+procedure TTemplate.Retire(const AProgram: TTemplateProgram);
 begin
   // FLock 안에서 부른다.
   if FActiveRenders > 0 then
@@ -788,7 +788,7 @@ end;
 
 { 렌더 구간 — 이 안에서 캐시가 바뀌어도 쓰고 있는 프로그램이 해제되지 않는다.
   주의: 캐시에서 프로그램을 꺼내는 일(LoadProgram·파셜)도 구간 안에서 해야 한다 — 꺼낸 뒤 들어가면 그 사이에 바뀐다. }
-procedure TSCTemplate.EnterRender;
+procedure TTemplate.EnterRender;
 begin
   FLock.Enter;
   try
@@ -798,7 +798,7 @@ begin
   end;
 end;
 
-procedure TSCTemplate.LeaveRender;
+procedure TTemplate.LeaveRender;
 begin
   FLock.Enter;
   try
@@ -812,7 +812,7 @@ begin
   end;
 end;
 
-function TSCTemplate.RenderFile(const AFilePath: string): string;
+function TTemplate.RenderFile(const AFilePath: string): string;
 begin
   if not TFile.Exists(AFilePath) then
   begin
@@ -822,7 +822,7 @@ begin
   Result := Render(TFile.ReadAllText(AFilePath, TEncoding.UTF8));
 end;
 
-function TSCTemplate.RenderFile(const AName: string; const AData: TJsonObject): string;
+function TTemplate.RenderFile(const AName: string; const AData: TJsonObject): string;
 begin
   // 캐시가 소유한다 — 여기서 해제하지 않는다.
   EnterRender;
@@ -833,7 +833,7 @@ begin
   end;
 end;
 
-function TSCTemplate.RenderFileWithLayout(const ALayout, AName: string; const AData: TJsonObject): string;
+function TTemplate.RenderFileWithLayout(const ALayout, AName: string; const AData: TJsonObject): string;
 begin
   EnterRender;
   try
@@ -843,7 +843,7 @@ begin
   end;
 end;
 
-function TSCTemplate.RenderLayoutLocked(const ALayout, APage: string; const AData: TJsonObject): string;
+function TTemplate.RenderLayoutLocked(const ALayout, APage: string; const AData: TJsonObject): string;
 begin
   var LPage := APage;
   var LProgram := LoadProgram(ALayout);
@@ -870,10 +870,10 @@ begin
   end;
 end;
 
-procedure TSCTemplate.RenderNodes(const ANodes: TSCTemplateProgram; const AStack: TList<TJsonObject>;
+procedure TTemplate.RenderNodes(const ANodes: TTemplateProgram; const AStack: TList<TJsonObject>;
   const AIndex: TList<Integer>; const ASB: TStringBuilder; const ADepth: Integer);
 
-  procedure RenderChild(const AChildren: TObjectList<TSCTemplateNode>);
+  procedure RenderChild(const AChildren: TObjectList<TTemplateNode>);
   begin
     if Assigned(AChildren) then
     begin
@@ -881,7 +881,7 @@ procedure TSCTemplate.RenderNodes(const ANodes: TSCTemplateProgram; const AStack
     end;
   end;
 
-  procedure RenderInFrame(const AFrame: TJsonObject; const AChildren: TObjectList<TSCTemplateNode>);
+  procedure RenderInFrame(const AFrame: TJsonObject; const AChildren: TObjectList<TTemplateNode>);
   begin
     AStack.Add(AFrame);
     try
@@ -893,7 +893,7 @@ procedure TSCTemplate.RenderNodes(const ANodes: TSCTemplateProgram; const AStack
 
   // 배열을 돈다. 객체는 그 안으로, 스칼라는 '.' 프레임으로 싼다.
   // 주의: AScalarArrays: each 는 배열 원소도 빈 스칼라로 한 번 돈다(옛 core), 섹션은 건너뛴다(옛 net).
-  procedure RenderArray(const AArray: TJsonArray; const AChildren: TObjectList<TSCTemplateNode>;
+  procedure RenderArray(const AArray: TJsonArray; const AChildren: TObjectList<TTemplateNode>;
     const AScalarArrays: Boolean);
   begin
     for var I := 0 to AArray.Count - 1 do
@@ -1061,7 +1061,7 @@ begin
   end;
 end;
 
-function TSCTemplate.RenderProgram(const AProgram: TSCTemplateProgram; const AData: TJsonObject): string;
+function TTemplate.RenderProgram(const AProgram: TTemplateProgram; const AData: TJsonObject): string;
 begin
   var LStack := TList<TJsonObject>.Create;
   var LIndex := TList<Integer>.Create;
@@ -1088,7 +1088,7 @@ begin
   end;
 end;
 
-function TSCTemplate.ResolvePath(const AName: string): string;
+function TTemplate.ResolvePath(const AName: string): string;
 begin
   var LFile := AName;
   if ExtractFileExt(LFile) = '' then
@@ -1142,7 +1142,7 @@ begin
     YearOf(AWhen), FormatDateTime('hh:nn:ss', AWhen), LSign, LOffset div 60, LOffset mod 60]);
 end;
 
-class procedure TSCTemplate.SaveToEml(const APath, AHtmlBody: string; const AFrom, ATo, ASubject, ACc: string);
+class procedure TTemplate.SaveToEml(const APath, AHtmlBody: string; const AFrom, ATo, ASubject, ACc: string);
 begin
   var LBoundary := '----=_Part_' + FormatDateTime('yyyymmddhhnnsszzz', Now);
 
@@ -1211,12 +1211,12 @@ begin
   end;
 end;
 
-class procedure TSCTemplate.SaveToHtml(const APath, AHtml: string);
+class procedure TTemplate.SaveToHtml(const APath, AHtml: string);
 begin
   TFile.WriteAllText(APath, AHtml, TEncoding.UTF8);
 end;
 
-class procedure TSCTemplate.SaveToMht(const APath, AHtml, ASubject: string);
+class procedure TTemplate.SaveToMht(const APath, AHtml, ASubject: string);
 begin
   var LBoundary := '----=_NextPart_' + FormatDateTime('yyyymmddhhnnsszzz', Now);
   var LLocation := 'file:///' + APath.Replace('\', '/');
@@ -1309,7 +1309,7 @@ begin
   end;
 end;
 
-procedure TSCTemplate.SetArray(const AKey: string; const AValues: array of string);
+procedure TTemplate.SetArray(const AKey: string; const AValues: array of string);
 begin
   var LArr := FData.A[AKey];
   LArr.Clear;
@@ -1319,12 +1319,12 @@ begin
   end;
 end;
 
-procedure TSCTemplate.SetBool(const AKey: string; AValue: Boolean);
+procedure TTemplate.SetBool(const AKey: string; AValue: Boolean);
 begin
   FData.B[AKey] := AValue;
 end;
 
-procedure TSCTemplate.SetDataFromJson(const AJson: string);
+procedure TTemplate.SetDataFromJson(const AJson: string);
 begin
   // 주의: 기반형으로 파싱한 뒤 타입을 본다 — 루트가 배열이면 'as TJsonObject' 가 EInvalidCast 를 던지며
   //   파싱한 객체를 누수시킨다.
@@ -1344,12 +1344,12 @@ begin
   FOwnsData := True;
 end;
 
-procedure TSCTemplate.SetInt(const AKey: string; AValue: Int64);
+procedure TTemplate.SetInt(const AKey: string; AValue: Int64);
 begin
   FData.L[AKey] := AValue;
 end;
 
-procedure TSCTemplate.SetList(const AKey: string; const AItems: TArray<TSCTemplateVars>);
+procedure TTemplate.SetList(const AKey: string; const AItems: TArray<TTemplateVars>);
 begin
   var LArr := FData.A[AKey];
   LArr.Clear;
@@ -1363,12 +1363,12 @@ begin
   end;
 end;
 
-procedure TSCTemplate.SetVar(const AKey, AValue: string);
+procedure TTemplate.SetVar(const AKey, AValue: string);
 begin
   FData.S[AKey] := AValue;
 end;
 
-procedure TSCTemplate.SetVars(const APairs: array of string);
+procedure TTemplate.SetVars(const APairs: array of string);
 begin
   var I := 0;
   while I < Length(APairs) - 1 do

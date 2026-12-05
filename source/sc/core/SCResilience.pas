@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   복원력·속도제어 정책 — TSCRetry(재시도+백오프), TSCCircuitBreaker(회로차단기),
-///     TSCRateLimiter(토큰버킷 속도제한), TSCDebouncer(트레일링 디바운스), TSCThrottler(리딩 스로틀).
+///   복원력·속도제어 정책 — TRetry(재시도+백오프), TCircuitBreaker(회로차단기),
+///     TRateLimiter(토큰버킷 속도제한), TDebouncer(트레일링 디바운스), TThrottler(리딩 스로틀).
 ///     동기 실행 — 백그라운드는 호출자가 SCAsync/SCThreadPool 로 감쌀 것.
 /// </summary>
 unit SCResilience;
@@ -16,79 +16,79 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SRetryUnreachable = 'TSCRetry: 도달 불가';
-  SCircuitBreakerOpen = 'TSCCircuitBreaker: Open 상태';
+  SRetryUnreachable = 'TRetry: 도달 불가';
+  SCircuitBreakerOpen = 'TCircuitBreaker: Open 상태';
 
 type
   /// <summary>재시도 및 회로차단 정책에서 직접 발생시키는 예외의 기반 클래스.</summary>
-  ESCResilienceError = class(Exception);
+  EResilienceError = class(Exception);
   /// <summary>Open 상태에서 리셋 대기 시간이 지나기 전에 실행을 요청하면 발생하는 예외.</summary>
-  ESCCircuitOpenError = class(ESCResilienceError);
+  ECircuitOpenError = class(EResilienceError);
 
   /// <summary>
   ///   백오프 전략.
   /// </summary>
-  TSCBackoff = (boFixed, boExponential);
+  TBackoff = (boFixed, boExponential);
 
   /// <summary>
   ///   재시도 정책.
   /// </summary>
-  TSCRetryPolicy = record
+  TRetryPolicy = record
     MaxAttempts: Integer;     // 총 시도(첫 시도 포함)
     BaseDelayMs: Cardinal;
     MaxDelayMs: Cardinal;
-    Backoff: TSCBackoff;
+    Backoff: TBackoff;
     Jitter: Boolean;          // 지연을 50~100% 로 랜덤화(equal jitter)
     /// <summary>
     ///   기본값: 3회/100ms/30000ms/exponential/jitter on.
     /// </summary>
-    class function Default: TSCRetryPolicy; static;
+    class function Default: TRetryPolicy; static;
   end;
 
   /// <summary>
   ///   재시도 직전 콜백(로깅용).
   /// </summary>
-  TSCRetryEvent = reference to procedure(AAttempt: Integer; AException: Exception; ADelayMs: Cardinal);
+  TRetryEvent = reference to procedure(AAttempt: Integer; AException: Exception; ADelayMs: Cardinal);
 
   /// <summary>
   ///   동기 재시도 정책 실행기.
   /// </summary>
-  TSCRetry = class
+  TRetry = class
   private
-    class function ComputeDelay(const APolicy: TSCRetryPolicy; AAttempt: Integer): Cardinal; static;
+    class function ComputeDelay(const APolicy: TRetryPolicy; AAttempt: Integer): Cardinal; static;
   public
     /// <summary>
     ///   동기 재시도. 마지막 시도까지 실패하면 마지막 예외 재발생.
     /// </summary>
-    class procedure Execute(const AAction: TProc; const APolicy: TSCRetryPolicy;
+    class procedure Execute(const AAction: TProc; const APolicy: TRetryPolicy;
       const AShouldRetry: TFunc<Exception, Boolean> = nil;
-      const AOnRetry: TSCRetryEvent = nil); overload; static;
+      const AOnRetry: TRetryEvent = nil); overload; static;
     /// <summary>
     ///   결과 있는 동기 재시도.
     /// </summary>
-    class function Execute<T>(const AAction: TFunc<T>; const APolicy: TSCRetryPolicy;
+    class function Execute<T>(const AAction: TFunc<T>; const APolicy: TRetryPolicy;
       const AShouldRetry: TFunc<Exception, Boolean> = nil;
-      const AOnRetry: TSCRetryEvent = nil): T; overload; static;
+      const AOnRetry: TRetryEvent = nil): T; overload; static;
   end;
 
   /// <summary>
   ///   회로 상태.
   /// </summary>
-  TSCCircuitState = (csClosed, csOpen, csHalfOpen);
+  TCircuitState = (csClosed, csOpen, csHalfOpen);
 
   /// <summary>
   ///   회로차단기. 연속 실패 임계 도달 시 Open, ResetTimeout 후 HalfOpen 시도
   ///     (동시 요청 시 복수 프로브 가능 — Action 은 락 밖 실행). Open 상태 Execute 는
-  ///     ESCCircuitOpenError. 스레드안전.
+  ///     ECircuitOpenError. 스레드안전.
   /// </summary>
-  TSCCircuitBreaker = class
+  TCircuitBreaker = class
   strict private
     FFailureCount: Integer;
     FFailureThreshold: Integer;
     FLock: TRTLCriticalSection;
     FOpenedTick: UInt64;
     FResetTimeoutMs: Cardinal;
-    FState: TSCCircuitState;
+    FState: TCircuitState;
     { 열릴 때마다 하나씩 는다 — 늦게 끝난 옛 호출의 성공이 그 사이 열린 차단기를 닫지 못하게 가린다. }
     FOpenEpoch: Integer;
   public
@@ -96,10 +96,10 @@ type
     destructor Destroy; override;
 
     /// <summary>
-    ///   동기 실행. Open 이면 ESCCircuitOpenError. 실패 누적 임계 도달 시 Open.
+    ///   동기 실행. Open 이면 ECircuitOpenError. 실패 누적 임계 도달 시 Open.
     /// </summary>
     procedure Execute(const AAction: TProc); overload;
-    /// <summary>Open 상태에서 리셋 대기 시간이 지나기 전에는 ESCCircuitOpenError 발생. 실행이 허용되면 AAction 을 동기 실행하고 결과 반환.</summary>
+    /// <summary>Open 상태에서 리셋 대기 시간이 지나기 전에는 ECircuitOpenError 발생. 실행이 허용되면 AAction 을 동기 실행하고 결과 반환.</summary>
     function  Execute<T>(const AAction: TFunc<T>): T; overload;
     /// <summary>
     ///   수동 Closed 복귀(실패카운트 0).
@@ -108,14 +108,14 @@ type
     /// <summary>
     ///   현재 상태(스냅샷).
     /// </summary>
-    function  State: TSCCircuitState;
+    function  State: TCircuitState;
   end;
 
   /// <summary>
   ///   토큰 버킷 속도제한기. 스레드안전.
   ///     Rent 가 아니라 토큰 단위 — TryAcquire(즉시)/Acquire(블록)/TryAcquire(타임아웃).
   /// </summary>
-  TSCRateLimiter = class
+  TRateLimiter = class
   strict private
     FCapacity: Double;
     FLastTick: UInt64;
@@ -150,12 +150,12 @@ type
   ///   Trigger 는 단일 스레드에서 호출할 것 — 동시 Trigger 시 타이머 과예약으로
   ///     Action 이 이중 실행될 수 있다. Remove 는 락 밖 호출(콜백 동기 대기 데드락 회피).
   /// </remarks>
-  TSCDebouncer = class
+  TDebouncer = class
   strict private
     FAction: TProc;
     FDelayMs: Cardinal;
     FLock: TRTLCriticalSection;
-    FTimer: PSCTimer;
+    FTimer: PTimer;
     { 콜백이 지금 실행 중인 스레드(없으면 0) — 해제가 도는 콜백을 기다린다. }
     FFiringThread: TThreadID;
 
@@ -181,7 +181,7 @@ type
   /// <summary>
   ///   리딩 에지 스로틀러. 첫 Trigger 즉시 Action(호출 스레드), 이후 IntervalMs 동안 무시.
   /// </summary>
-  TSCThrottler = class
+  TThrottler = class
   strict private
     FAction: TProc;
     FHasFired: Boolean;
@@ -209,8 +209,8 @@ uses
 const
   CRateLimiterPollCapMs = 50;   // RateLimiter 타임아웃 폴링 슬라이스 상한(ms)
 
-{$REGION 'TSCRetryPolicy'}
-class function TSCRetryPolicy.Default: TSCRetryPolicy;
+{$REGION 'TRetryPolicy'}
+class function TRetryPolicy.Default: TRetryPolicy;
 begin
   Result.MaxAttempts := 3;
   Result.BaseDelayMs := 100;
@@ -220,8 +220,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRetry'}
-class function TSCRetry.ComputeDelay(const APolicy: TSCRetryPolicy; AAttempt: Integer): Cardinal;
+{$REGION 'TRetry'}
+class function TRetry.ComputeDelay(const APolicy: TRetryPolicy; AAttempt: Integer): Cardinal;
 var
   LDelay: UInt64;
 begin
@@ -244,8 +244,8 @@ begin
     Result := Result div 2 + Cardinal(Random(Integer(Result div 2) + 1));   // 50~100%
 end;
 
-class function TSCRetry.Execute<T>(const AAction: TFunc<T>; const APolicy: TSCRetryPolicy;
-  const AShouldRetry: TFunc<Exception, Boolean>; const AOnRetry: TSCRetryEvent): T;
+class function TRetry.Execute<T>(const AAction: TFunc<T>; const APolicy: TRetryPolicy;
+  const AShouldRetry: TFunc<Exception, Boolean>; const AOnRetry: TRetryEvent): T;
 var
   LAttempts: Integer;
   LDelay: Cardinal;
@@ -271,11 +271,11 @@ begin
     end;
   end;
 
-  raise ESCResilienceError.Create(SRes(@SRetryUnreachable));   // 컴파일러 만족용(루프가 Exit/raise)
+  raise EResilienceError.Create(SRes(@SRetryUnreachable));   // 컴파일러 만족용(루프가 Exit/raise)
 end;
 
-class procedure TSCRetry.Execute(const AAction: TProc; const APolicy: TSCRetryPolicy;
-  const AShouldRetry: TFunc<Exception, Boolean>; const AOnRetry: TSCRetryEvent);
+class procedure TRetry.Execute(const AAction: TProc; const APolicy: TRetryPolicy;
+  const AShouldRetry: TFunc<Exception, Boolean>; const AOnRetry: TRetryEvent);
 begin
   Execute<Integer>(
     function: Integer
@@ -287,8 +287,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCircuitBreaker'}
-constructor TSCCircuitBreaker.Create(AFailureThreshold: Integer; AResetTimeoutMs: Cardinal);
+{$REGION 'TCircuitBreaker'}
+constructor TCircuitBreaker.Create(AFailureThreshold: Integer; AResetTimeoutMs: Cardinal);
 begin
   inherited Create;
 
@@ -300,15 +300,15 @@ begin
   FOpenedTick := 0;
 end;
 
-destructor TSCCircuitBreaker.Destroy;
+destructor TCircuitBreaker.Destroy;
 begin
   DeleteCriticalSection(FLock);
   inherited;
 end;
 
-function TSCCircuitBreaker.Execute<T>(const AAction: TFunc<T>): T;
+function TCircuitBreaker.Execute<T>(const AAction: TFunc<T>): T;
 var
-  LEntryState: TSCCircuitState;
+  LEntryState: TCircuitState;
   LEntryEpoch: Integer;
 begin
   // 1) 진입 판정
@@ -317,7 +317,7 @@ begin
     if FState = csOpen then
     begin
       if GetTickCount64 - FOpenedTick < FResetTimeoutMs then
-        raise ESCCircuitOpenError.Create(SRes(@SCircuitBreakerOpen))
+        raise ECircuitOpenError.Create(SRes(@SCircuitBreakerOpen))
       else
         FState := csHalfOpen;
     end;
@@ -365,7 +365,7 @@ begin
   end;
 end;
 
-procedure TSCCircuitBreaker.Execute(const AAction: TProc);
+procedure TCircuitBreaker.Execute(const AAction: TProc);
 begin
   Execute<Integer>(
     function: Integer
@@ -375,7 +375,7 @@ begin
     end);
 end;
 
-function TSCCircuitBreaker.State: TSCCircuitState;
+function TCircuitBreaker.State: TCircuitState;
 begin
   EnterCriticalSection(FLock);
   try
@@ -385,7 +385,7 @@ begin
   end;
 end;
 
-procedure TSCCircuitBreaker.Reset;
+procedure TCircuitBreaker.Reset;
 begin
   EnterCriticalSection(FLock);
   try
@@ -397,8 +397,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRateLimiter'}
-constructor TSCRateLimiter.Create(ACapacity: Integer; ARefillPerSec: Double);
+{$REGION 'TRateLimiter'}
+constructor TRateLimiter.Create(ACapacity: Integer; ARefillPerSec: Double);
 begin
   inherited Create;
 
@@ -409,13 +409,13 @@ begin
   FLastTick := GetTickCount64;
 end;
 
-destructor TSCRateLimiter.Destroy;
+destructor TRateLimiter.Destroy;
 begin
   DeleteCriticalSection(FLock);
   inherited;
 end;
 
-procedure TSCRateLimiter.Refill;
+procedure TRateLimiter.Refill;
 begin
   var LNow := GetTickCount64;
   if LNow > FLastTick then
@@ -425,7 +425,7 @@ begin
   end;
 end;
 
-function TSCRateLimiter.TryAcquire(ATokens: Integer): Boolean;
+function TRateLimiter.TryAcquire(ATokens: Integer): Boolean;
 begin
   if ATokens < 1 then
     ATokens := 1;
@@ -441,7 +441,7 @@ begin
   end;
 end;
 
-function TSCRateLimiter.TryAcquire(ATokens: Integer; ATimeoutMs: Cardinal): Boolean;
+function TRateLimiter.TryAcquire(ATokens: Integer; ATimeoutMs: Cardinal): Boolean;
 begin
   if ATokens < 1 then
     ATokens := 1;
@@ -495,7 +495,7 @@ begin
   until False;
 end;
 
-procedure TSCRateLimiter.Acquire(ATokens: Integer);
+procedure TRateLimiter.Acquire(ATokens: Integer);
 begin
   // 통 크기를 넘는 요청은 받을 수 없다 — 받지 못한 채 돌아가면 호출자는 받은 줄 안다.
   if ATokens > FCapacity then
@@ -505,8 +505,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCDebouncer'}
-constructor TSCDebouncer.Create(ADelayMs: Cardinal; const AAction: TProc);
+{$REGION 'TDebouncer'}
+constructor TDebouncer.Create(ADelayMs: Cardinal; const AAction: TProc);
 begin
   inherited Create;
 
@@ -516,7 +516,7 @@ begin
   FTimer := nil;
 end;
 
-destructor TSCDebouncer.Destroy;
+destructor TDebouncer.Destroy;
 begin
   Cancel;
 
@@ -542,7 +542,7 @@ end;
   기다리는 사이 Remove 가 콜백을 기다려 데드락. → FTimer 를 락 안에서 떼어내(LOld) 비운 뒤,
   Remove 는 반드시 락 밖에서 호출한다. Once(콜백 대기 없음)는 락 안 호출 무방. }
 
-procedure TSCDebouncer.Fire;
+procedure TDebouncer.Fire;
 begin
   EnterCriticalSection(FLock);
   try
@@ -565,9 +565,9 @@ begin
   end;
 end;
 
-procedure TSCDebouncer.Trigger;
+procedure TDebouncer.Trigger;
 var
-  LOld: PSCTimer;
+  LOld: PTimer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -578,19 +578,19 @@ begin
   end;
 
   if LOld <> nil then
-    TSCTimerQueue.Remove(LOld);   // 락 밖 — 콜백 대기해도 데드락 없음
+    TTimerQueue.Remove(LOld);   // 락 밖 — 콜백 대기해도 데드락 없음
 
   EnterCriticalSection(FLock);
   try
-    FTimer := TSCTimerQueue.Once(FDelayMs, procedure begin Fire; end);
+    FTimer := TTimerQueue.Once(FDelayMs, procedure begin Fire; end);
   finally
     LeaveCriticalSection(FLock);
   end;
 end;
 
-procedure TSCDebouncer.Cancel;
+procedure TDebouncer.Cancel;
 var
-  LOld: PSCTimer;
+  LOld: PTimer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -601,12 +601,12 @@ begin
   end;
 
   if LOld <> nil then
-    TSCTimerQueue.Remove(LOld);   // 락 밖
+    TTimerQueue.Remove(LOld);   // 락 밖
 end;
 
-procedure TSCDebouncer.Flush;
+procedure TDebouncer.Flush;
 var
-  LOld: PSCTimer;
+  LOld: PTimer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -618,15 +618,15 @@ begin
 
   if LOld <> nil then
   begin
-    TSCTimerQueue.Remove(LOld);   // 락 밖
+    TTimerQueue.Remove(LOld);   // 락 밖
     if Assigned(FAction) then
       FAction();
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThrottler'}
-constructor TSCThrottler.Create(AIntervalMs: Cardinal; const AAction: TProc);
+{$REGION 'TThrottler'}
+constructor TThrottler.Create(AIntervalMs: Cardinal; const AAction: TProc);
 begin
   inherited Create;
 
@@ -637,14 +637,14 @@ begin
   FHasFired := False;
 end;
 
-destructor TSCThrottler.Destroy;
+destructor TThrottler.Destroy;
 begin
   DeleteCriticalSection(FLock);
 
   inherited;
 end;
 
-procedure TSCThrottler.Trigger;
+procedure TThrottler.Trigger;
 var
   LFire: Boolean;
 begin

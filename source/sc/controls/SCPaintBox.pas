@@ -72,24 +72,24 @@ type
     procedure SaveToFile(const AFileName: string);
 
     // ISCAccessible — UIA 커스텀 드로잉 표면(Pane).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -239,7 +239,7 @@ begin
     begin
       { PNG 은 WIC 로 쓴다 — OS 코덱이라 sc_image.dll 이 없어도 동작하고,
         TPngImage(순수 파스칼 zlib)보다 몇 배 빠르다(graphics\test\WicBench). }
-      TSCWic.SaveToFile(LBmp, AFileName, wfPng);
+      TWic.SaveToFile(LBmp, AFileName, wfPng);
     end
     else
     begin
@@ -250,7 +250,7 @@ begin
   end;
 end;
 
-function TPaintBox.UIARole: TSCUIARole;
+function TPaintBox.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -269,7 +269,7 @@ begin
   Result := '';
 end;
 
-function TPaintBox.UIAPatterns: TSCUIAPatterns;
+function TPaintBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -284,7 +284,7 @@ begin
   // 커스텀 드로잉 표면 — Invoke 패턴 미지원(무동작).
 end;
 
-function TPaintBox.UIAToggleState: TSCUIAToggle;
+function TPaintBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -304,7 +304,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TPaintBox.UIAElements: TSCUIAElements;
+function TPaintBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -339,9 +339,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TPaintBox.UIARange: TSCUIARange;
+function TPaintBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPaintBox.UIARangeSetValue(const AValue: Double);

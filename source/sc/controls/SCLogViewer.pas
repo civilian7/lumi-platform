@@ -23,7 +23,7 @@ uses
   Vcl.Clipbrd,
   Vcl.Forms,
 
-  SCAsync,          { ISCAliveToken — 워커 콜백의 UAF 가드 }
+  SCAsync,          { IAliveToken — 워커 콜백의 UAF 가드 }
   SCDirect2D,
   SCLang,
   SCLog,
@@ -56,7 +56,7 @@ type
   TLogViewer = class;
 
   /// <summary>컬럼/그리드/표시 요소의 표시 여부 그룹 프로퍼티. 값은 소유 로그뷰어의 필드/세터에 위임한다.</summary>
-  TLogVisibility = class(TSCProperty)
+  TLogVisibility = class(TProperty)
   private
     FLog: TLogViewer;
     function  GetShowBookmarks: Boolean;
@@ -101,7 +101,7 @@ type
   end;
 
   /// <summary>로그 필터(레벨/태그/텍스트) 그룹 프로퍼티. 값은 소유 로그뷰어의 필드/세터에 위임한다.</summary>
-  TLogFilter = class(TSCProperty)
+  TLogFilter = class(TProperty)
   private
     FLog: TLogViewer;
     function  GetLevels: TLogLevels;
@@ -127,9 +127,9 @@ type
   ///   Log 메서드는 어느 스레드에서든 안전하게 호출할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLogViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget, ISCContentTarget)
+  TLogViewer = class(TSCCustomControl, ISCAccessible, IEditTarget, IContentTarget)
   private
-    FAlive: ISCAliveToken;
+    FAlive: IAliveToken;
     FAutoScroll: Boolean;
     FBookmarkWidth: Integer;
     FBookmarks: array[0..9] of Integer;
@@ -312,24 +312,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 로그 뷰어(역할만, 패턴 없음. 항목별 값은 UIA Value 로 집계하지 않음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -344,9 +344,9 @@ type
     procedure BeginUpdate;
     /// <summary>모든 로그 항목과 북마크·선택을 지웁니다.</summary>
     procedure Clear;
-    /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 할 수 있는가(IContentTarget).</summary>
     function  CanContent(ACommand: TContentCommand): Boolean;
-    /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 수행한다(IContentTarget).</summary>
     procedure ExecuteContent(ACommand: TContentCommand);
     /// <summary>번호 북마크를 모두 지웁니다. 로그 항목은 남습니다.</summary>
     procedure ClearAllBookmarks;
@@ -354,7 +354,7 @@ type
     procedure CopyAll;
     /// <summary>선택된 행만 클립보드에 복사합니다. 선택이 없으면 아무 일도 하지 않습니다.</summary>
     procedure CopySelected;
-    // ISCEditTarget — 복사만 한다(읽기 전용 표시). 나머지는 False 라 그 액션이 흐려진다.
+    // IEditTarget — 복사만 한다(읽기 전용 표시). 나머지는 False 라 그 액션이 흐려진다.
     /// <summary>False — 잘라낼 수 없다.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 것이 있으면 True.</summary>
@@ -974,7 +974,7 @@ begin
   FMaxEntries := 1000;
 
   { 주의: 워커가 예약한 UI 갱신이 파괴된 뷰어를 만지지 않게 하는 표식(HandleLogEntry 참조). }
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FShowBookmarks := True;
   FShowTimestamp := True;
   FShowLevel := False;
@@ -1094,7 +1094,7 @@ begin
   else
   begin
     { 여기도 같은 가드가 필요하다 — Clear 직후 뷰어가 파괴되면 이 코드가 나중에 실행된다. }
-    TSCAsync.PostAlive(FAlive,
+    TAsync.PostAlive(FAlive,
       procedure
       begin
         ClearSegCache;
@@ -1207,7 +1207,7 @@ begin
     DoUIUpdate
   else
   begin
-    TSCAsync.PostAlive(FAlive,
+    TAsync.PostAlive(FAlive,
       procedure
       begin
         DoUIUpdate;
@@ -1833,7 +1833,7 @@ begin
 end;
 
 // FSegCache 는 메인 스레드에서만 접근한다(Paint 의 GetSegments 와 경합 방지).
-// 워커 스레드에서 무효화가 필요하면 TSCAsync.Post 로 메인 스레드에 위임할 것.
+// 워커 스레드에서 무효화가 필요하면 TAsync.Post 로 메인 스레드에 위임할 것.
 procedure TLogViewer.ClearSegCache;
 begin
   FSegCache.Clear;
@@ -2263,7 +2263,7 @@ begin
           PostAlive 가 실행을 건너뛴다. 예약한 것을 취소할 방법이 없으므로(ForceQueue 는
           대상이 없고 RemoveQueuedEvents 는 남의 큐까지 지운다) "실행돼도 아무것도
           만지지 않게" 하는 쪽으로 막는다. }
-        TSCAsync.PostAlive(FAlive,
+        TAsync.PostAlive(FAlive,
           procedure
           begin
             FlushPending;
@@ -3284,7 +3284,7 @@ begin
   end
   else
   begin
-    TSCAsync.PostAlive(FAlive,
+    TAsync.PostAlive(FAlive,
       procedure
       begin
         ClearSegCache;
@@ -3708,7 +3708,7 @@ begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-function TLogViewer.UIARole: TSCUIARole;
+function TLogViewer.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -3755,10 +3755,10 @@ begin
   end;
 end;
 
-function TLogViewer.UIAPatterns: TSCUIAPatterns;
+function TLogViewer.UIAPatterns: TUIAPatterns;
 begin
   // upScroll 은 광고하지 않는다 — TLogViewer 는 TSCCustomControl 파생이라 TScrollControl 의
-  // 공통 Scroll 구현(ISCAccessibleScroll)을 상속받지 않는다. 행 단위 자체 스크롤(TopIndex)이라
+  // 공통 Scroll 구현(IAccessibleScroll)을 상속받지 않는다. 행 단위 자체 스크롤(TopIndex)이라
   // 픽셀 모델과 맞지 않아 따로 구현해야 하며, 지금은 가시 영역 판독(upValue)까지만 지원한다.
   Result := [upValue];
 end;
@@ -3773,7 +3773,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TLogViewer.UIAToggleState: TSCUIAToggle;
+function TLogViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3793,7 +3793,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TLogViewer.UIAElements: TSCUIAElements;
+function TLogViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3828,9 +3828,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TLogViewer.UIARange: TSCUIARange;
+function TLogViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TLogViewer.UIARangeSetValue(const AValue: Double);
@@ -3850,7 +3850,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TLogViewer (ISCEditTarget)'}
+{$REGION 'TLogViewer (IEditTarget)'}
 function TLogViewer.CanCut: Boolean;
 begin
   Result := False;
@@ -3898,7 +3898,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TLogViewer (ISCContentTarget)'}
+{$REGION 'TLogViewer (IContentTarget)'}
 function TLogViewer.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := (ACommand = ccClear) and (EntryCount > 0);

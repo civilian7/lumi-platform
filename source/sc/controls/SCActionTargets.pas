@@ -59,7 +59,7 @@ type
   );
 
   /// <summary>재생 명령을 받는 컨트롤(동영상·카메라·기록 재생)의 계약.</summary>
-  ISCMediaTarget = interface
+  IMediaTarget = interface
     ['{4D8A2E65-1C9B-4F37-A6D0-7B5E3C9A2F14}']
     /// <summary>지금 이 명령을 할 수 있는가(재생 중이면 「재생」이 False 등).</summary>
     /// <param name="ACommand">명령.</param>
@@ -84,7 +84,7 @@ type
 
   /// <summary>내용을 파일로 내보내는 컨트롤(그리드·목록·피벗·차트·이미지·ERD …)의 계약.</summary>
   /// <remarks>인쇄의 「파일로」(지면을 구운 PDF·그림)와 다르다 — 이쪽은 <b>데이터 자체</b>를 표·그림 형식으로 쓴다.</remarks>
-  ISCExportTarget = interface
+  IExportTarget = interface
     ['{9B2D6F41-5E8A-4C73-B1F9-3A7C5D2E8F60}']
     /// <summary>이 형식으로 내보낼 수 있는가. 쓸 줄 모르는 형식·내용이 없으면 False.</summary>
     /// <param name="AFormat">형식.</param>
@@ -107,7 +107,7 @@ type
   );
 
   /// <summary>내용 명령을 받는 컨트롤(이미지·로그·서명·화이트보드·주식 차트 그리기)의 계약.</summary>
-  ISCContentTarget = interface
+  IContentTarget = interface
     ['{3F7A1C58-9D2E-4B46-8A05-6C1E4B9D7F23}']
     /// <summary>지금 이 명령을 할 수 있는가(지울 것이 없으면 「지우기」가 False 등).</summary>
     /// <param name="ACommand">명령.</param>
@@ -119,7 +119,7 @@ type
   end;
 
   /// <summary>보기 명령을 받는 컨트롤의 계약.</summary>
-  ISCViewTarget = interface
+  IViewTarget = interface
     ['{8A3F5C21-4B7E-4D19-9C60-1E2D7B5A3F48}']
     /// <summary>지금 이 명령을 할 수 있는가. 할 줄 모르는 명령은 False.</summary>
     /// <param name="ACommand">명령.</param>
@@ -131,7 +131,7 @@ type
   end;
 
   /// <summary>이동 명령을 받는 컨트롤의 계약.</summary>
-  ISCNavigateTarget = interface
+  INavigateTarget = interface
     ['{2C9E7A13-6F4B-4A58-8D21-5B3E9C7F1A06}']
     /// <summary>지금 이 명령을 할 수 있는가(첫 페이지에서는 「이전」이 False 등).</summary>
     /// <param name="ACommand">명령.</param>
@@ -143,7 +143,7 @@ type
   end;
 
   /// <summary>찾기 명령을 받는 컨트롤의 계약.</summary>
-  ISCFindTarget = interface
+  IFindTarget = interface
     ['{6E1B4D97-3A2C-4F85-B07E-9D4C2A6B8E31}']
     /// <summary>지금 이 명령을 할 수 있는가.</summary>
     /// <param name="ACommand">명령.</param>

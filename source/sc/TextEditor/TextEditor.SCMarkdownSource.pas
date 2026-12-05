@@ -22,7 +22,7 @@ uses
   TextEditor,                     { TCustomTextEditor — AssignEditorSettings 의 인자 }
   TextEditor.Types,               { TTextEditorCustomLineColorsEvent }
   TextEditor.MarkdownScan,        { 원문 훑기 — 제목·울타리·접을 구간 }
-  TextEditor.BoxDraw,             { TSCLineDir — 화살표로 선을 그릴 때의 방향 }
+  TextEditor.BoxDraw,             { TLineDir — 화살표로 선을 그릴 때의 방향 }
   TextEditor.SCCodeEditor,
   { 주의: <b>위지윅 유닛을 더 이상 들지 않는다</b>(2026-09-12). 서식 갈래 하나 때문에
     <c>SCMarkdownEditor</c> 를 들었는데, 그 유닛에는 웹 번들이 통째로 박혀 있어(2.1MB)
@@ -37,7 +37,7 @@ const
 
 type
   /// <summary>접기 명령의 갈래.</summary>
-  TSCMdFoldAction = (
+  TMdFoldAction = (
     /// <summary>커서가 든 구역을 접는다.</summary>
     mdfaCollapse,
     /// <summary>커서가 든 구역을 편다.</summary>
@@ -51,11 +51,11 @@ type
   );
 
   /// <summary>제목 단계별 색 — 인덱스 1~6.</summary>
-  TSCMdHeadingColors = array[1..SC_MD_HEADING_LEVELS] of TColor;
+  TMdHeadingColors = array[1..SC_MD_HEADING_LEVELS] of TColor;
 
   /// <summary>마크다운 원문을 다루는 코드 편집기.</summary>
   /// <remarks>유닛 머리말 참조.</remarks>
-  TSCMarkdownSourceEditor = class(TSCCodeEditor)
+  TMarkdownSourceEditor = class(TCodeEditor)
   private
     /// <summary>화살표로 선을 긋는 모드인가.</summary>
     FBoxDrawing: Boolean;
@@ -67,12 +67,12 @@ type
     /// <summary>줄마다 「울타리 코드 블록 안인가」.</summary>
     FFenceLines: TArray<Boolean>;
     /// <summary>줄마다 울타리 블록 안에서 맡은 자리 — <see cref="FFenceLines"/> 와 같은 걸음에 만든다.</summary>
-    FFenceRoles: TArray<TSCMdFenceRole>;
+    FFenceRoles: TArray<TMdFenceRole>;
     /// <summary><see cref="FFenceLines"/> 를 만들 때 본 원문 — 그대로면 다시 훑지 않는다.</summary>
     FFenceText: string;
     /// <summary>앞머리가 차지한 줄 수(<see cref="SCMdFrontMatterEnd"/>). 0 = 없음.</summary>
     FFrontMatterEnd: Integer;
-    FHeadingColors: TSCMdHeadingColors;
+    FHeadingColors: TMdHeadingColors;
     /// <summary><see cref="CanFold"/>·<see cref="HasHeadings"/> 의 답(0 = 모름, 1 = 아니다, 2 = 그렇다).</summary>
     /// <remarks>주의: 0 을 「모름」으로 둔다 — 필드는 0 으로 시작하므로 생성자에서 따로 세울 일이 없다.</remarks>
     FProbeFold: Integer;
@@ -92,7 +92,7 @@ type
     function  BoxDrawCharAt(ALine, ACol: Integer): Char;
     function  GetHeadingColor(ALevel: Integer): TColor;
     procedure BoxDrawAddLine(ALastLine: Integer);
-    procedure BoxDrawCell(ALine, ACol: Integer; ADir: TSCLineDir; AAdd: Boolean);
+    procedure BoxDrawCell(ALine, ACol: Integer; ADir: TLineDir; AAdd: Boolean);
     procedure HandleLineColors(const ASender: TObject; const ALine: Integer;
       var AUseColors: Boolean; var AForeground: TColor; var ABackground: TColor);
     procedure SetHeadingColor(ALevel: Integer; AValue: TColor);
@@ -136,7 +136,7 @@ type
     /// <param name="AAction">무엇을 할 것인가.</param>
     /// <param name="ALevel"><c>mdfaToLevel</c> 일 때 접을 제목 단계.</param>
     /// <returns>실행했으면 True. 접기가 꺼져 있으면 False.</returns>
-    function  ApplyFold(AAction: TSCMdFoldAction; ALevel: Integer = 0): Boolean;
+    function  ApplyFold(AAction: TMdFoldAction; ALevel: Integer = 0): Boolean;
     /// <summary>고른 글(또는 고른 줄들)에 마크다운 서식을 매긴다.</summary>
     /// <param name="AFormat">매길 서식. <see cref="FormatSupported"/> 가 False 면 아무 일도 하지 않는다.</param>
     /// <returns>원문이 바뀌었으면 True.</returns>
@@ -166,7 +166,7 @@ type
     /// <summary>[SC] 그 줄이 울타리 블록 안에서 맡은 자리.</summary>
     /// <param name="ALine">0-based 줄.</param>
     /// <returns>여는 줄·내용·닫는 줄. 블록 밖이거나 범위 밖이면 <c>mfrNone</c>.</returns>
-    function  FenceRole(ALine: Integer): TSCMdFenceRole;
+    function  FenceRole(ALine: Integer): TMdFenceRole;
     /// <summary>그 서식을 <b>원문 화면에서</b> 매길 수 있는가.</summary>
     /// <param name="AFormat">볼 서식.</param>
     /// <returns>매길 수 있으면 True.</returns>
@@ -185,7 +185,7 @@ type
     /// <returns>제목들(줄 번호는 0부터). 없으면 빈 배열.</returns>
     /// <remarks>주의: <b>목차 <u>화면</u>은 만들지 않는다</b> — 트리로 세울지 목록으로 세울지는
     ///   쓰는 쪽의 몫이다. 컴포넌트는 <b>무엇이 있는지</b>까지만 답한다.</remarks>
-    function  Headings: TSCMdHeadings;
+    function  Headings: TMdHeadings;
     /// <summary>빈 마크다운 표를 넣는다.</summary>
     /// <param name="ARows">줄 수(제목 줄 포함).</param>
     /// <param name="ACols">칸 수.</param>
@@ -237,7 +237,7 @@ type
     ///   주의: <b>아래로 나가려 하면 빈 줄을 하나 만든다</b> — 거기서 멈추면 모드를 끄고·줄을 만들고·
     ///   다시 켜서·제자리를 찾아가야 해서 흐름이 끊긴다.
     /// </remarks>
-    function  BoxDrawStep(ADir: TSCLineDir; AErase: Boolean): Boolean;
+    function  BoxDrawStep(ADir: TLineDir; AErase: Boolean): Boolean;
     /// <summary>선을 그릴 수 있는 줄 범위.</summary>
     /// <param name="AFirst">첫 줄.</param>
     /// <param name="ALast">마지막 줄.</param>
@@ -323,7 +323,7 @@ const
 
 type
   /// <summary>줄 맨 앞에 붙은 마크다운 표식의 갈래.</summary>
-  TSCMdLinePrefix = (
+  TMdLinePrefix = (
     mlpNone,
     mlpHeading,
     mlpQuote,
@@ -369,7 +369,7 @@ begin
 end;
 
 { 줄 맨 앞에 붙은 표식의 갈래. }
-function LinePrefixOf(const ALine: string): TSCMdLinePrefix;
+function LinePrefixOf(const ALine: string): TMdLinePrefix;
 begin
   var LText := ALine.TrimLeft;
 
@@ -443,7 +443,7 @@ begin
   end;
 end;
 
-{$REGION 'TSCMarkdownSourceEditor'}
+{$REGION 'TMarkdownSourceEditor'}
 
 { [SC] 할 일 줄이면 상자 안 글자의 자리(1 기반), 아니면 0. 인용 표시(>) 뒤의 할 일도 본다.
   주의: 「- [ ]」 다음은 공백이거나 줄 끝이어야 한다 — 「- [x]y」 는 링크 참조처럼 읽히는 글이다. }
@@ -482,7 +482,7 @@ begin
   Result := LPos + 3;
 end;
 
-constructor TSCMarkdownSourceEditor.Create(AOwner: TComponent);
+constructor TMarkdownSourceEditor.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -503,30 +503,30 @@ begin
     FHeadingColors[I] := TColors.SysNone;
   end;
 
-  { 주의: <b>조상이 걸어 둔 것을 뺏지 않고 <u>앞에 얹는다</u></b> — <c>TSCCodeEditor</c> 자신이
+  { 주의: <b>조상이 걸어 둔 것을 뺏지 않고 <u>앞에 얹는다</u></b> — <c>TCodeEditor</c> 자신이
     같은 자리에 줄 데코레이션을 걸어 두었다(그쪽도 같은 방식으로 얹었다). 덮어쓰면 그것이
     조용히 죽는다. }
   FOrigLineColors := OnCustomLineColors;
   OnCustomLineColors := HandleLineColors;
 end;
 
-procedure TSCMarkdownSourceEditor.AssignEditorSettings(const ASource: TCustomTextEditor);
+procedure TMarkdownSourceEditor.AssignEditorSettings(const ASource: TCustomTextEditor);
 begin
   inherited AssignEditorSettings(ASource);
 
-  if not (ASource is TSCMarkdownSourceEditor) or (ASource = Self) then
+  if not (ASource is TMarkdownSourceEditor) or (ASource = Self) then
   begin
     Exit;
   end;
 
-  var LSource := TSCMarkdownSourceEditor(ASource);
+  var LSource := TMarkdownSourceEditor(ASource);
 
   FHeadingColors := LSource.FHeadingColors;
   SyntaxHighlight := LSource.SyntaxHighlight;
   Invalidate;
 end;
 
-function TSCMarkdownSourceEditor.AlignBoxTable: Boolean;
+function TMarkdownSourceEditor.AlignBoxTable: Boolean;
 begin
   Result := False;
 
@@ -601,7 +601,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.ApplyFold(AAction: TSCMdFoldAction; ALevel: Integer): Boolean;
+function TMarkdownSourceEditor.ApplyFold(AAction: TMdFoldAction; ALevel: Integer): Boolean;
 begin
   Result := False;
 
@@ -647,7 +647,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.ApplyFormat(AFormat: TMarkdownFormat): Boolean;
+function TMarkdownSourceEditor.ApplyFormat(AFormat: TMarkdownFormat): Boolean;
 begin
   Result := False;
 
@@ -899,7 +899,7 @@ begin
   Result := True;
 end;
 
-procedure TSCMarkdownSourceEditor.BoxDrawAddLine(ALastLine: Integer);
+procedure TMarkdownSourceEditor.BoxDrawAddLine(ALastLine: Integer);
 begin
   if (ALastLine < 0) or (ALastLine >= Lines.Count) then
   begin
@@ -923,7 +923,7 @@ begin
   SelectedText := LText + sLineBreak;
 end;
 
-procedure TSCMarkdownSourceEditor.BoxDrawCell(ALine, ACol: Integer; ADir: TSCLineDir; AAdd: Boolean);
+procedure TMarkdownSourceEditor.BoxDrawCell(ALine, ACol: Integer; ADir: TLineDir; AAdd: Boolean);
 begin
   if (ALine < 0) or (ALine >= Lines.Count) or (ACol < 0) then
   begin
@@ -973,7 +973,7 @@ begin
   SelectedText := LNew;
 end;
 
-function TSCMarkdownSourceEditor.BoxDrawCharAt(ALine, ACol: Integer): Char;
+function TMarkdownSourceEditor.BoxDrawCharAt(ALine, ACol: Integer): Char;
 begin
   Result := ' ';
 
@@ -983,7 +983,7 @@ begin
   end;
 end;
 
-function TSCMarkdownSourceEditor.BoxDrawRange(out AFirst, ALast: Integer): Boolean;
+function TMarkdownSourceEditor.BoxDrawRange(out AFirst, ALast: Integer): Boolean;
 begin
   AFirst := 0;
   ALast := 0;
@@ -999,7 +999,7 @@ begin
   ALast := Lines.Count - 1;
 end;
 
-function TSCMarkdownSourceEditor.BoxDrawStep(ADir: TSCLineDir; AErase: Boolean): Boolean;
+function TMarkdownSourceEditor.BoxDrawStep(ADir: TLineDir; AErase: Boolean): Boolean;
 begin
   Result := False;
 
@@ -1084,7 +1084,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.BoxTableRange(out AFirst, ALast: Integer): Boolean;
+function TMarkdownSourceEditor.BoxTableRange(out AFirst, ALast: Integer): Boolean;
 begin
   AFirst := 0;
   ALast := 0;
@@ -1106,7 +1106,7 @@ begin
   Result := FenceBlockRange(AFirst, ALast);
 end;
 
-function TSCMarkdownSourceEditor.CanAlignBoxTable: Boolean;
+function TMarkdownSourceEditor.CanAlignBoxTable: Boolean;
 begin
   var LFirst := 0;
   var LLast := 0;
@@ -1114,7 +1114,7 @@ begin
   Result := BoxTableRange(LFirst, LLast);
 end;
 
-procedure TSCMarkdownSourceEditor.SyncProbeText;
+procedure TMarkdownSourceEditor.SyncProbeText;
 begin
   { 주의: <b>원문으로 기억한다</b>(2026-09-23 LumiMD 코드 검토). 이 둘은 메뉴 잠금 때문에 <b>유휴마다</b>
     불리는데 매번 문서 전체를 훑었다. 원문을 잇는 값(<c>Text</c>)과 견주는 값은 그대로 치르지만,
@@ -1131,7 +1131,7 @@ begin
   end;
 end;
 
-function TSCMarkdownSourceEditor.CanFold: Boolean;
+function TMarkdownSourceEditor.CanFold: Boolean;
 begin
   if not CodeFolding.Visible then
   begin
@@ -1148,7 +1148,7 @@ begin
   Result := FProbeFold = 2;
 end;
 
-procedure TSCMarkdownSourceEditor.CollapseSelection;
+procedure TMarkdownSourceEditor.CollapseSelection;
 begin
   var LPos := TextPosition;
 
@@ -1156,7 +1156,7 @@ begin
   SelectionEndPosition := LPos;
 end;
 
-procedure TSCMarkdownSourceEditor.DblClick;
+procedure TMarkdownSourceEditor.DblClick;
 begin
   // [SC] 상자를 누른 두 번째 누름이다 — 조상에 넘기면 엉뚱한 자리(옛 캐럿)의 낱말을 고른다.
   if (FTaskClickTick <> 0) and (GetTickCount - FTaskClickTick <= GetDoubleClickTime) then
@@ -1167,7 +1167,7 @@ begin
   inherited DblClick;
 end;
 
-procedure TSCMarkdownSourceEditor.DoCaretMoved;
+procedure TMarkdownSourceEditor.DoCaretMoved;
 begin
   inherited DoCaretMoved;
 
@@ -1192,7 +1192,7 @@ begin
   end;
 end;
 
-function TSCMarkdownSourceEditor.FenceBlockAt(ALine: Integer; out AOpen, AClose: Integer): Boolean;
+function TMarkdownSourceEditor.FenceBlockAt(ALine: Integer; out AOpen, AClose: Integer): Boolean;
 begin
   AOpen := -1;
   AClose := -1;
@@ -1221,7 +1221,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.FenceBlockRange(out AFirst, ALast: Integer): Boolean;
+function TMarkdownSourceEditor.FenceBlockRange(out AFirst, ALast: Integer): Boolean;
 begin
   Result := False;
   AFirst := 0;
@@ -1277,7 +1277,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.FenceRole(ALine: Integer): TSCMdFenceRole;
+function TMarkdownSourceEditor.FenceRole(ALine: Integer): TMdFenceRole;
 begin
   Result := mfrNone;
 
@@ -1287,7 +1287,7 @@ begin
   end;
 end;
 
-class function TSCMarkdownSourceEditor.FormatSupported(AFormat: TMarkdownFormat): Boolean;
+class function TMarkdownSourceEditor.FormatSupported(AFormat: TMarkdownFormat): Boolean;
 begin
   Result := AFormat in [mdfBold, mdfItalic, mdfStrike, mdfCode, mdfLink,
     mdfParagraph, mdfH1, mdfH2, mdfH3, mdfH4, mdfH5, mdfH6,
@@ -1295,7 +1295,7 @@ begin
     mdfQuote, mdfCodeBlock, mdfHorizontalRule];
 end;
 
-function TSCMarkdownSourceEditor.GetHeadingColor(ALevel: Integer): TColor;
+function TMarkdownSourceEditor.GetHeadingColor(ALevel: Integer): TColor;
 begin
   if (ALevel < 1) or (ALevel > SC_MD_HEADING_LEVELS) then
   begin
@@ -1305,7 +1305,7 @@ begin
   Result := FHeadingColors[ALevel];
 end;
 
-function TSCMarkdownSourceEditor.GoToHeading(ANext: Boolean): Boolean;
+function TMarkdownSourceEditor.GoToHeading(ANext: Boolean): Boolean;
 begin
   Result := False;
 
@@ -1374,10 +1374,10 @@ begin
   Result := True;
 end;
 
-procedure TSCMarkdownSourceEditor.HandleLineColors(const ASender: TObject; const ALine: Integer;
+procedure TMarkdownSourceEditor.HandleLineColors(const ASender: TObject; const ALine: Integer;
   var AUseColors: Boolean; var AForeground: TColor; var ABackground: TColor);
 begin
-  { 주의: 조상이 걸어 둔 것을 <b>먼저</b> 부른다 — 덮어쓰면 <c>TSCCodeEditor</c> 의 줄 데코레이션이
+  { 주의: 조상이 걸어 둔 것을 <b>먼저</b> 부른다 — 덮어쓰면 <c>TCodeEditor</c> 의 줄 데코레이션이
     조용히 죽는다(이벤트를 가로챌 땐 반드시 체인한다). }
   if Assigned(FOrigLineColors) then
   begin
@@ -1415,7 +1415,7 @@ begin
   ABackground := SCBlendColor(Colors.EditorBackground, Colors.EditorForeground, CODE_BLOCK_TINT);
 end;
 
-function TSCMarkdownSourceEditor.HasHeadings: Boolean;
+function TMarkdownSourceEditor.HasHeadings: Boolean;
 begin
   SyncProbeText;
 
@@ -1427,12 +1427,12 @@ begin
   Result := FProbeHead = 2;
 end;
 
-function TSCMarkdownSourceEditor.Headings: TSCMdHeadings;
+function TMarkdownSourceEditor.Headings: TMdHeadings;
 begin
   Result := SCMdScanHeadings(Text);
 end;
 
-function TSCMarkdownSourceEditor.InsertTable(ARows, ACols: Integer): Boolean;
+function TMarkdownSourceEditor.InsertTable(ARows, ACols: Integer): Boolean;
 begin
   Result := False;
 
@@ -1484,17 +1484,17 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.IsCodeBlockLine(ALine: Integer): Boolean;
+function TMarkdownSourceEditor.IsCodeBlockLine(ALine: Integer): Boolean;
 begin
   Result := (ALine >= 0) and (ALine <= High(FFenceLines)) and FFenceLines[ALine];
 end;
 
-function TSCMarkdownSourceEditor.IsFrontMatterLine(ALine: Integer): Boolean;
+function TMarkdownSourceEditor.IsFrontMatterLine(ALine: Integer): Boolean;
 begin
   Result := (ALine >= 0) and (ALine < FFrontMatterEnd);
 end;
 
-procedure TSCMarkdownSourceEditor.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TMarkdownSourceEditor.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if FBoxDrawing and (AKey in [VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN]) and
     (AShift * [ssCtrl, ssAlt] = []) then
@@ -1530,7 +1530,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCMarkdownSourceEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
+procedure TMarkdownSourceEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
 begin
   if (AButton = mbLeft) and (AShift * [ssShift, ssCtrl, ssAlt] = []) and not ReadOnly then
   begin
@@ -1560,7 +1560,7 @@ begin
   inherited MouseDown(AButton, AShift, X, Y);
 end;
 
-procedure TSCMarkdownSourceEditor.RebuildFenceLines;
+procedure TMarkdownSourceEditor.RebuildFenceLines;
 begin
   var LText := Text;
 
@@ -1598,7 +1598,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownSourceEditor.RebuildFoldRanges;
+procedure TMarkdownSourceEditor.RebuildFoldRanges;
 begin
   ClearD2DFoldRanges;
 
@@ -1620,7 +1620,7 @@ begin
   RebuildD2DFoldCache;
 end;
 
-procedure TSCMarkdownSourceEditor.ReplaceLines(AFirst, ALast: Integer; const ANewLines: TArray<string>);
+procedure TMarkdownSourceEditor.ReplaceLines(AFirst, ALast: Integer; const ANewLines: TArray<string>);
 begin
   var LStart := TextPosition;
   LStart.Line := AFirst;
@@ -1690,7 +1690,7 @@ begin
   DoChange;
 end;
 
-procedure TSCMarkdownSourceEditor.SetHeadingColor(ALevel: Integer; AValue: TColor);
+procedure TMarkdownSourceEditor.SetHeadingColor(ALevel: Integer; AValue: TColor);
 begin
   if (ALevel < 1) or (ALevel > SC_MD_HEADING_LEVELS) or (FHeadingColors[ALevel] = AValue) then
   begin
@@ -1702,7 +1702,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMarkdownSourceEditor.SetSyntaxHighlight(AValue: Boolean);
+procedure TMarkdownSourceEditor.SetSyntaxHighlight(AValue: Boolean);
 begin
   if FSyntaxHighlight = AValue then
   begin
@@ -1714,7 +1714,7 @@ begin
   Invalidate;
 end;
 
-function TSCMarkdownSourceEditor.SetextLevel(ALine: Integer): Integer;
+function TMarkdownSourceEditor.SetextLevel(ALine: Integer): Integer;
 begin
   Result := 0;
 
@@ -1736,7 +1736,7 @@ begin
   Result := FSetextLines[ALine];
 end;
 
-procedure TSCMarkdownSourceEditor.SplitSetextUnderline(ALine: Integer);
+procedure TMarkdownSourceEditor.SplitSetextUnderline(ALine: Integer);
 begin
   if (ALine < 0) or (ALine + 1 >= Lines.Count) then
   begin
@@ -1759,7 +1759,7 @@ begin
   Lines.Insert(ALine + 1, '');
 end;
 
-procedure TSCMarkdownSourceEditor.StopBoxDrawing;
+procedure TMarkdownSourceEditor.StopBoxDrawing;
 begin
   if not FBoxDrawing then
   begin
@@ -1774,7 +1774,7 @@ begin
   end;
 end;
 
-function TSCMarkdownSourceEditor.TryShowCompletion: Boolean;
+function TMarkdownSourceEditor.TryShowCompletion: Boolean;
 begin
   Result := CompletionProposal.Active;
 
@@ -1793,7 +1793,7 @@ begin
   ShowCompletion;
 end;
 
-function TSCMarkdownSourceEditor.ToggleBoxDrawing: Boolean;
+function TMarkdownSourceEditor.ToggleBoxDrawing: Boolean;
 begin
   if FBoxDrawing then
   begin
@@ -1820,7 +1820,7 @@ begin
   end;
 end;
 
-function TSCMarkdownSourceEditor.ToggleTask(ALine: Integer): Boolean;
+function TMarkdownSourceEditor.ToggleTask(ALine: Integer): Boolean;
 begin
   Result := False;
 
@@ -1869,7 +1869,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.WrapSelection(const AMark: string): Boolean;
+function TMarkdownSourceEditor.WrapSelection(const AMark: string): Boolean;
 begin
   Result := False;
 

@@ -146,24 +146,24 @@ type
     /// <summary>디자인 중 그 점의 항목.</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
     // ISCAccessible — UIA(브레드크럼: 경로 세그먼트 Invoke) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -739,7 +739,7 @@ end;
 
 {$REGION 'TBreadcrumb UIA'}
 
-function TBreadcrumb.UIARole: TSCUIARole;
+function TBreadcrumb.UIARole: TUIARole;
 begin
   // 브레드크럼은 표준 UIA ControlType 이 없어 Custom 으로 노출한다.
   Result := urCustom;
@@ -760,7 +760,7 @@ begin
   Result := '';
 end;
 
-function TBreadcrumb.UIAPatterns: TSCUIAPatterns;
+function TBreadcrumb.UIAPatterns: TUIAPatterns;
 begin
   // 루트 자체는 패턴 없음(세그먼트 항목이 Invoke 를 노출).
   Result := [];
@@ -776,7 +776,7 @@ begin
   // 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TBreadcrumb.UIAToggleState: TSCUIAToggle;
+function TBreadcrumb.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -796,9 +796,9 @@ begin
   // no-op.
 end;
 
-function TBreadcrumb.UIAElements: TSCUIAElements;
+function TBreadcrumb.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -809,11 +809,11 @@ begin
 
   var LRects := ItemRects;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urButton;
       LElement.Name := FItems[I].Caption;
@@ -878,10 +878,10 @@ begin
   // 세그먼트는 체크 토글 개념 없음(no-op).
 end;
 
-function TBreadcrumb.UIARange: TSCUIARange;
+function TBreadcrumb.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TBreadcrumb.UIARangeSetValue(const AValue: Double);

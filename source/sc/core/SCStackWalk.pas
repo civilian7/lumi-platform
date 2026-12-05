@@ -37,7 +37,7 @@ type
   ///   x64 leaf pop(순서는 보장되나 SCIsCodeAddress 한 겹만 통과한 추정). 소비자는 이 표시를
   ///   "확실하지 않음"으로만 읽어야 하며 두 생산자를 구별할 수 없다.
   /// </summary>
-  TSCFrameOrigin = (
+  TFrameOrigin = (
     foContext,
     foChain,
     foScan
@@ -47,7 +47,7 @@ type
   TSCStackFrames = record
     Count: Integer;
     Addrs: array[0..SC_MAX_STACK_FRAMES - 1] of UInt64;
-    Origins: array[0..SC_MAX_STACK_FRAMES - 1] of TSCFrameOrigin;
+    Origins: array[0..SC_MAX_STACK_FRAMES - 1] of TFrameOrigin;
   end;
 
 /// <summary>
@@ -233,7 +233,7 @@ begin
   Result := True;
 end;
 
-procedure AddFrame(var AFrames: TSCStackFrames; AAddr: UInt64; AOrigin: TSCFrameOrigin);
+procedure AddFrame(var AFrames: TSCStackFrames; AAddr: UInt64; AOrigin: TFrameOrigin);
 begin
   if AFrames.Count >= SC_MAX_STACK_FRAMES then
   begin

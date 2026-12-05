@@ -3767,7 +3767,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(AText);
+  var LRoot := TJsonHelper.TryParseObj(AText);
   if not Assigned(LRoot) then
   begin
     raise EDockError.Create(SRes(@SDockLayoutsParseFailed));

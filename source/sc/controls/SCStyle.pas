@@ -118,7 +118,7 @@ type
   ///   세대 카운터를 노출해 자식 컨트롤의 Resolve 가 전역 시트 위에 폼 시트를
   ///   캐스케이드(폼 우선)할 수 있게 한다. 폼↔컨트롤 직접 참조를 피해 순환을 방지.
   /// </summary>
-  ISCStyleScope = interface
+  IStyleScope = interface
     ['{3B1C8E5A-6D2F-4A7B-9C0E-5F8A1D2B3C4E}']
     /// <summary>폼-로컬 스타일시트. 미설정이면 nil.</summary>
     function ScopeStyleSheet: TStyleSheet;
@@ -350,12 +350,12 @@ type
   end;
 
 /// <summary>
-///   주어진 컨트롤의 부모 폼이 ISCStyleScope 를 구현하면 그 스코프를 반환한다.
+///   주어진 컨트롤의 부모 폼이 IStyleScope 를 구현하면 그 스코프를 반환한다.
 ///   가장 가까운 플랫폼 폼(UI.Forms.TForm)을 찾고 Supports 로 질의. 실패 시 nil.
 /// </summary>
 /// <param name="AControl">스코프를 조회할 컨트롤.</param>
-/// <returns>부모 폼의 ISCStyleScope. 없으면 nil.</returns>
-function ScOwningStyleForm(AControl: TControl): ISCStyleScope;
+/// <returns>부모 폼의 IStyleScope. 없으면 nil.</returns>
+function ScOwningStyleForm(AControl: TControl): IStyleScope;
 
 /// <summary>모든 필드가 미설정인 빈 스타일을 반환한다.</summary>
 function SCEmptyStyle: TSCStyle;
@@ -368,7 +368,7 @@ function SCEmptyStyle: TSCStyle;
 function SCUtilityStyleSheetCss: string;
 
 /// <summary>
-///   범위 시트의 새 세대 번호(프로세스 안에서 유일). ISCStyleScope 를 구현하는 쪽이 시트를
+///   범위 시트의 새 세대 번호(프로세스 안에서 유일). IStyleScope 를 구현하는 쪽이 시트를
 ///   바꿀 때마다 받는다 — Resolve 캐시 키가 세대로 범위를 가르므로 범위끼리 겹치면 안 된다.
 /// </summary>
 function NextScopeStyleGen: Integer;
@@ -1065,7 +1065,7 @@ end;
 // ScOwningStyleForm
 // ---------------------------------------------------------------------------
 
-function ScOwningStyleForm(AControl: TControl): ISCStyleScope;
+function ScOwningStyleForm(AControl: TControl): IStyleScope;
 begin
   Result := nil;
 
@@ -1085,7 +1085,7 @@ begin
     LControl := LControl.Parent;
   end;
 
-  if (LControl = nil) or (csDestroying in LControl.ComponentState) or not Supports(LControl, ISCStyleScope, Result) then
+  if (LControl = nil) or (csDestroying in LControl.ComponentState) or not Supports(LControl, IStyleScope, Result) then
   begin
     Result := nil;
   end;

@@ -794,7 +794,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..251] of TSCResStringItem = (
+  IdeMenuItems: array[0..251] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),

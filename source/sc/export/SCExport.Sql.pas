@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   SQL INSERT 내보내기 라이터 — 행마다 INSERT INTO 문 생성.
-///   식별자 인용 문자·테이블명은 옵션(TSCSqlExportOptions), 값은 타입별 인용.
+///   식별자 인용 문자·테이블명은 옵션(TSqlExportOptions), 값은 타입별 인용.
 /// </summary>
 unit SCExport.Sql;
 
@@ -18,27 +18,27 @@ uses
 {$ENDREGION}
 
 type
-  TSCSqlExportFormat = class(TSCExportFormatBase)
+  TSqlExportFormat = class(TExportFormatBase)
   strict private
     function  QuoteId(const AName: string; AQuote: Char): string;
-    function  SqlValue(const ASource: ISCExportSource; AIndex: Integer; const AOpt: TSCSqlExportOptions): string;
+    function  SqlValue(const ASource: IExportSource; AIndex: Integer; const AOpt: TSqlExportOptions): string;
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
-function TSCSqlExportFormat.FormatName: string;
+function TSqlExportFormat.FormatName: string;
 begin
   Result := 'sql';
 end;
 
-function TSCSqlExportFormat.FileExtension: string;
+function TSqlExportFormat.FileExtension: string;
 begin
   Result := 'sql';
 end;
 
-function TSCSqlExportFormat.QuoteId(const AName: string; AQuote: Char): string;
+function TSqlExportFormat.QuoteId(const AName: string; AQuote: Char): string;
 begin
   { SQL Server 의 [이름] — 여는 것과 닫는 것이 다르고, 이름 안의 ] 를 두 번 쓴다. }
   if AQuote = '[' then
@@ -62,7 +62,7 @@ begin
   Result := True;
 end;
 
-function TSCSqlExportFormat.SqlValue(const ASource: ISCExportSource; AIndex: Integer; const AOpt: TSCSqlExportOptions): string;
+function TSqlExportFormat.SqlValue(const ASource: IExportSource; AIndex: Integer; const AOpt: TSqlExportOptions): string;
 begin
   if ASource.IsNull(AIndex) then
   begin
@@ -125,7 +125,7 @@ begin
   Result := '''' + LVal.Replace('''', '''''') + '''';
 end;
 
-procedure TSCSqlExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TSqlExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LCols := ASource.ColumnCount;
   var LQuote := AOptions.Sql.QuoteChar;
@@ -200,6 +200,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCSqlExportFormat.Create);
+  TDataExport.RegisterFormat(TSqlExportFormat.Create);
 
 end.

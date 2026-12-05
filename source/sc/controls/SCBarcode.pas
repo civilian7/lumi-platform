@@ -58,7 +58,7 @@ type
   ///   사유가 텍스트로 표시된다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBarcode = class(TSCCustomControl, ISCAccessible, ISCPrintable)
+  TBarcode = class(TSCCustomControl, ISCAccessible, IPrintable)
   private
     FAngle: TSCBarcodeAngle;
     FAztec: TSCBarcodeAztecSettings;
@@ -222,31 +222,31 @@ type
     /// <summary>인코딩 실패 사유. 성공이면 빈 문자열.</summary>
     property ErrorText: string read GetErrorText;
 
-    // ISCPrintable — 바코드는 언제나 한 장이다.
+    // IPrintable — 바코드는 언제나 한 장이다.
     /// <summary>인쇄 배치를 계산하고 필요한 페이지 수를 돌려줍니다.</summary>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>한 페이지를 그립니다. 반드시 <c>PreparePrint</c> 뒤에 호출됩니다.</summary>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     // ISCAccessible — 그림이지만 값을 가진다(Data 를 읽어 준다).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1418,7 +1418,7 @@ begin
   RenderTo(ACanvas, APage.ContentRect, False);
 end;
 
-function TBarcode.UIARole: TSCUIARole;
+function TBarcode.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
@@ -1446,7 +1446,7 @@ begin
   end;
 end;
 
-function TBarcode.UIAPatterns: TSCUIAPatterns;
+function TBarcode.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -1461,7 +1461,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TBarcode.UIAToggleState: TSCUIAToggle;
+function TBarcode.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1481,7 +1481,7 @@ begin
   // 읽기 전용 — 보조기술이 바코드 데이터를 바꾸게 두지 않는다.
 end;
 
-function TBarcode.UIAElements: TSCUIAElements;
+function TBarcode.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1516,9 +1516,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TBarcode.UIARange: TSCUIARange;
+function TBarcode.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TBarcode.UIARangeSetValue(const AValue: Double);

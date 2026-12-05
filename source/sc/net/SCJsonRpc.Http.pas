@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   메시지 한 건을 <c>POST</c> 의 본문으로 실어 보내고 응답 본문을 그대로 돌려준다.
-///   봉투 해석·id 짝 맞추기는 하지 않는다 — 그것은 <c>TSCJsonRpcClient</c> 의 몫이다.
+///   봉투 해석·id 짝 맞추기는 하지 않는다 — 그것은 <c>TJsonRpcClient</c> 의 몫이다.
 ///   <para>주의: <b>2xx 가 아니어도 본문이 JSON 이면 그대로 올린다.</b> 서버 오류를
 ///   <c>500</c> + JSON-RPC <c>error</c> 객체로 답하는 서버가 흔한데, 상태 코드만 보고
 ///   전송 실패로 접으면 <c>error.code</c> 가 통째로 사라진다 — 호출자는 「왜 실패했는지」를
@@ -14,14 +14,14 @@
 ///   <para>주의: <b>비동기 콜백 경로(<c>SendAsync</c>·<c>SendConcurrent</c>)를 쓰지 않는다.</b>
 ///   그 경로의 콜백은 메인 스레드 큐로 마샬링되는데, 워커가 그 결과를 기다리는 동안
 ///   메인이 블록해 있으면 큐가 펌프되지 않아 교착한다. 여기서는 동기 <c>Send</c> 만
-///   쓰고, 병렬성은 <c>TSCJsonRpcClient</c> 가 띄우는 워커 스레드로 얻는다.</para>
+///   쓰고, 병렬성은 <c>TJsonRpcClient</c> 가 띄우는 워커 스레드로 얻는다.</para>
 /// </remarks>
 /// <example>
 ///   <code>
-///   var LTransport := TSCJsonRpcHttpTransport.Create('https://api.example.com/rpc');
-///   (LTransport as TSCJsonRpcHttpTransport).SetBearer(LToken);
+///   var LTransport := TJsonRpcHttpTransport.Create('https://api.example.com/rpc');
+///   (LTransport as TJsonRpcHttpTransport).SetBearer(LToken);
 ///
-///   var LClient := TSCJsonRpcClient.Create(LTransport);
+///   var LClient := TJsonRpcClient.Create(LTransport);
 ///   try
 ///     var LResp := LClient.Call('ping');
 ///     ShowMessage(LResp.ResultText);
@@ -56,7 +56,7 @@ type
   ///   <para>주의: 여러 스레드가 동시에 불러도 된다 — 헤더 스냅숏과 제한 시간 적용을 내부
   ///   잠금 아래에서 한다.</para>
   /// </remarks>
-  TSCJsonRpcHttpTransport = class(TInterfacedObject, ISCJsonRpcTransport)
+  TJsonRpcHttpTransport = class(TInterfacedObject, IJsonRpcTransport)
   strict private
     FClient: ISCHttpClient;
     FConnectTimeoutMs: Integer;
@@ -65,7 +65,7 @@ type
     FSendTimeoutMs: Integer;
     FUrl: string;
 
-    FOnInbound: TSCJsonRpcInboundProc;
+    FOnInbound: TJsonRpcInboundProc;
     function  Execute(const AMessageJson: string; const ATimeoutMs: Integer): ISCHttpClientResponse;
     function  GetEndpoint: string;
     function  GetIsDuplex: Boolean;
@@ -73,14 +73,14 @@ type
     procedure RaiseTransportFailure(const AErrorText: string);
     function  Roundtrip(const AMessageJson: string; const ATimeoutMs: Integer): string;
     procedure SendOneWay(const AMessageJson: string; const ATimeoutMs: Integer);
-    procedure SetOnInbound(const AProc: TSCJsonRpcInboundProc);
+    procedure SetOnInbound(const AProc: TJsonRpcInboundProc);
   public
     /// <summary>종단점 URL 로 전송을 만듭니다.</summary>
     /// <param name="AUrl">JSON-RPC 종단점 URL. 비어 있으면 예외입니다.</param>
     /// <param name="AClient">
     ///   쓸 HTTP 클라이언트. nil 이면 이 전송 전용으로 하나 만듭니다.
     /// </param>
-    /// <exception cref="ESCJsonRpcTransportError">URL 이 비어 있을 때.</exception>
+    /// <exception cref="EJsonRpcTransportError">URL 이 비어 있을 때.</exception>
     /// <remarks>
     ///   주의: <b>넘겨받은 클라이언트의 제한 시간을 고쳐 쓴다.</b> 남과 나눠 쓰는 클라이언트를
     ///   넘기면 그쪽 설정이 바뀌니, 설정이 다른 곳과 섞이면 곤란할 때는 nil 을 준다.
@@ -111,8 +111,8 @@ type
 /// <summary>HTTP 종단점에 붙는 JSON-RPC 클라이언트를 한 줄로 만듭니다.</summary>
 /// <param name="AUrl">JSON-RPC 종단점 URL.</param>
 /// <returns>새 클라이언트. <b>호출자가 해제합니다.</b></returns>
-/// <exception cref="ESCJsonRpcTransportError">URL 이 비어 있을 때.</exception>
-function SCJsonRpcHttpClient(const AUrl: string): TSCJsonRpcClient;
+/// <exception cref="EJsonRpcTransportError">URL 이 비어 있을 때.</exception>
+function SCJsonRpcHttpClient(const AUrl: string): TJsonRpcClient;
 
 implementation
 
@@ -121,9 +121,9 @@ uses
   System.StrUtils;
 {$ENDREGION}
 
-function SCJsonRpcHttpClient(const AUrl: string): TSCJsonRpcClient;
+function SCJsonRpcHttpClient(const AUrl: string): TJsonRpcClient;
 begin
-  Result := TSCJsonRpcClient.Create(TSCJsonRpcHttpTransport.Create(AUrl));
+  Result := TJsonRpcClient.Create(TJsonRpcHttpTransport.Create(AUrl));
 end;
 
 /// 본문이 JSON 처럼 생겼는지 — 상태 코드가 2xx 가 아닐 때 「오류 객체인가」를 가른다.
@@ -133,15 +133,15 @@ begin
   Result := (LTrimmed <> '') and CharInSet(LTrimmed[Low(LTrimmed)], ['{', '[']);
 end;
 
-{$REGION 'TSCJsonRpcHttpTransport'}
+{$REGION 'TJsonRpcHttpTransport'}
 
-constructor TSCJsonRpcHttpTransport.Create(const AUrl: string; const AClient: ISCHttpClient);
+constructor TJsonRpcHttpTransport.Create(const AUrl: string; const AClient: ISCHttpClient);
 begin
   inherited Create;
 
   if (Trim(AUrl) = '') then
   begin
-    raise ESCJsonRpcTransportError.Create('JSON-RPC 종단점 URL 이 비어 있습니다.');
+    raise EJsonRpcTransportError.Create('JSON-RPC 종단점 URL 이 비어 있습니다.');
   end;
 
   FConnectTimeoutMs := SC_JSONRPC_HTTP_CONNECT_TIMEOUT;
@@ -160,7 +160,7 @@ begin
   end;
 end;
 
-destructor TSCJsonRpcHttpTransport.Destroy;
+destructor TJsonRpcHttpTransport.Destroy;
 begin
   FOnInbound := nil;
   FClient := nil;
@@ -170,7 +170,7 @@ begin
   inherited;
 end;
 
-procedure TSCJsonRpcHttpTransport.ClearHeaders;
+procedure TJsonRpcHttpTransport.ClearHeaders;
 begin
   FLock.Enter;
   try
@@ -180,12 +180,12 @@ begin
   end;
 end;
 
-procedure TSCJsonRpcHttpTransport.Close;
+procedure TJsonRpcHttpTransport.Close;
 begin
   // HTTP 는 요청마다 새로 붙으므로 닫을 것이 없다. 인터페이스를 맞추기 위한 자리다.
 end;
 
-function TSCJsonRpcHttpTransport.Execute(const AMessageJson: string;
+function TJsonRpcHttpTransport.Execute(const AMessageJson: string;
   const ATimeoutMs: Integer): ISCHttpClientResponse;
 begin
   var LRecv := ATimeoutMs;
@@ -223,17 +223,17 @@ begin
   end;
 end;
 
-function TSCJsonRpcHttpTransport.GetEndpoint: string;
+function TJsonRpcHttpTransport.GetEndpoint: string;
 begin
   Result := FUrl;
 end;
 
-function TSCJsonRpcHttpTransport.GetIsDuplex: Boolean;
+function TJsonRpcHttpTransport.GetIsDuplex: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCJsonRpcHttpTransport.RaiseTransportFailure(const AErrorText: string);
+procedure TJsonRpcHttpTransport.RaiseTransportFailure(const AErrorText: string);
 begin
   // 주의: sc_http.dll 은 상태 0 + 오류 글로 실패를 알린다 — 「끊긴 것」과 「시간이 다한 것」을
   //   코드로 가르지 않는다. 그래서 글에서 알아본다. 못 알아보면 전송 실패로 둔다
@@ -243,14 +243,14 @@ begin
   if ContainsText(LLower, 'timeout') or ContainsText(LLower, 'timed out') or
      ContainsText(LLower, 'time out') then
   begin
-    raise ESCJsonRpcTimeoutError.CreateFmt('%s 로 보낸 요청이 시간 안에 끝나지 않았습니다: %s',
+    raise EJsonRpcTimeoutError.CreateFmt('%s 로 보낸 요청이 시간 안에 끝나지 않았습니다: %s',
       [FUrl, AErrorText]);
   end;
 
-  raise ESCJsonRpcTransportError.CreateFmt('%s 에 붙지 못했습니다: %s', [FUrl, AErrorText]);
+  raise EJsonRpcTransportError.CreateFmt('%s 에 붙지 못했습니다: %s', [FUrl, AErrorText]);
 end;
 
-function TSCJsonRpcHttpTransport.Roundtrip(const AMessageJson: string;
+function TJsonRpcHttpTransport.Roundtrip(const AMessageJson: string;
   const ATimeoutMs: Integer): string;
 begin
   var LResponse := Execute(AMessageJson, ATimeoutMs);
@@ -279,11 +279,11 @@ begin
     Exit(LBody);
   end;
 
-  raise ESCJsonRpcTransportError.CreateFmt('%s 가 HTTP %d 로 답했습니다: %s',
+  raise EJsonRpcTransportError.CreateFmt('%s 가 HTTP %d 로 답했습니다: %s',
     [FUrl, LStatus, Copy(LBody, 1, 200)]);
 end;
 
-procedure TSCJsonRpcHttpTransport.SendOneWay(const AMessageJson: string;
+procedure TJsonRpcHttpTransport.SendOneWay(const AMessageJson: string;
   const ATimeoutMs: Integer);
 begin
   var LResponse := Execute(AMessageJson, ATimeoutMs);
@@ -298,12 +298,12 @@ begin
   //   닿지 않은」 상태가 조용히 이어진다 — 알림은 응답이 없어 다른 단서가 없다.
   if (LStatus < 200) or (LStatus >= 300) then
   begin
-    raise ESCJsonRpcTransportError.CreateFmt('%s 가 알림에 HTTP %d 로 답했습니다.',
+    raise EJsonRpcTransportError.CreateFmt('%s 가 알림에 HTTP %d 로 답했습니다.',
       [FUrl, LStatus]);
   end;
 end;
 
-procedure TSCJsonRpcHttpTransport.SetBearer(const AToken: string);
+procedure TJsonRpcHttpTransport.SetBearer(const AToken: string);
 begin
   if (AToken = '') then
   begin
@@ -316,7 +316,7 @@ begin
   SetHeader('Authorization', 'Bearer ' + AToken);
 end;
 
-procedure TSCJsonRpcHttpTransport.SetHeader(const AName, AValue: string);
+procedure TJsonRpcHttpTransport.SetHeader(const AName, AValue: string);
 begin
   FLock.Enter;
   try
@@ -326,7 +326,7 @@ begin
   end;
 end;
 
-procedure TSCJsonRpcHttpTransport.SetOnInbound(const AProc: TSCJsonRpcInboundProc);
+procedure TJsonRpcHttpTransport.SetOnInbound(const AProc: TJsonRpcInboundProc);
 begin
   // HTTP 는 서버가 먼저 말을 걸 수 없어 이 콜백이 불릴 일이 없다. 그래도 보관은 한다 —
   // SSE 를 얹은 파생 전송이 이 자리를 그대로 쓴다.

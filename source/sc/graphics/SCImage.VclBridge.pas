@@ -13,21 +13,21 @@ uses
   SCImage.Types;
 
 type
-  /// <summary>ISCImage 와 VCL 의 TBitmap 사이를 픽셀 복사로 옮기는 변환기.</summary>
-  TSCImageBitmapBridge = class
+  /// <summary>IImage 와 VCL 의 TBitmap 사이를 픽셀 복사로 옮기는 변환기.</summary>
+  TImageBitmapBridge = class
   public
-    /// ISCImage → TBitmap (BGRA8 또는 BGR8 변환 후 ScanLine 복사)
-    class procedure CopyToBitmap(const ASource: ISCImage; ABitmap: TBitmap); static;
+    /// IImage → TBitmap (BGRA8 또는 BGR8 변환 후 ScanLine 복사)
+    class procedure CopyToBitmap(const ASource: IImage; ABitmap: TBitmap); static;
 
     /// 새 TBitmap 생성하여 반환 (호출자 소유)
-    class function ToBitmap(const ASource: ISCImage): TBitmap; static;
+    class function ToBitmap(const ASource: IImage): TBitmap; static;
   end;
 
 implementation
 
-class procedure TSCImageBitmapBridge.CopyToBitmap(const ASource: ISCImage; ABitmap: TBitmap);
+class procedure TImageBitmapBridge.CopyToBitmap(const ASource: IImage; ABitmap: TBitmap);
 var
-  LInfo: TSCLockInfo;
+  LInfo: TLockInfo;
   LSrcRow, LDstRow: PByte;
   LBytesPerPixel: Integer;
 begin
@@ -61,7 +61,7 @@ begin
   end;
 end;
 
-class function TSCImageBitmapBridge.ToBitmap(const ASource: ISCImage): TBitmap;
+class function TImageBitmapBridge.ToBitmap(const ASource: IImage): TBitmap;
 begin
   Result := TBitmap.Create;
   try

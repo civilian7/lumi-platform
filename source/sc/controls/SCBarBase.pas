@@ -375,7 +375,7 @@ type
   ///   바 안쪽 여백(Left/Top/Right/Bottom) 그룹 프로퍼티.
   ///   값은 소유 바(TCustomBar)의 GetPad/SetPad 에 index(0~3)로 위임한다.
   /// </summary>
-  TBarPadding = class(TSCProperty)
+  TBarPadding = class(TProperty)
   private
     FBar: TCustomBar;
     function  GetValue(AIndex: Integer): Integer;

@@ -34,7 +34,7 @@ uses
 
 type
   /// <summary>저장할 때 고를 형식.</summary>
-  TSCWicFormat = (
+  TWicFormat = (
     wfPng,
     wfJpeg,
     wfBmp,
@@ -43,7 +43,7 @@ type
   );
 
   /// <summary>WIC 로 그림을 읽고 쓴다.</summary>
-  TSCWic = class
+  TWic = class
   public
     /// <summary>쓸 수 있는가(팩토리를 만들 수 있는가).</summary>
     /// <returns>쓸 수 있으면 True.</returns>
@@ -86,7 +86,7 @@ type
     /// <param name="AQuality">JPEG 품질 0~100. 다른 형식에서는 무시된다.</param>
     /// <returns>성공하면 True.</returns>
     class function SaveToFile(ABitmap: TBitmap; const AFileName: string;
-      AFormat: TSCWicFormat = wfPng; AQuality: Integer = 90): Boolean; static;
+      AFormat: TWicFormat = wfPng; AQuality: Integer = 90): Boolean; static;
 
     /// <summary>비트맵을 스트림에 쓴다.</summary>
     /// <param name="ABitmap">쓸 비트맵.</param>
@@ -99,7 +99,7 @@ type
     ///   위치가 움직이므로, 다 쓴 뒤 읽으려면 호출자가 <c>Position</c> 을 되돌려야 한다.
     /// </remarks>
     class function SaveToStream(ABitmap: TBitmap; AStream: TStream;
-      AFormat: TSCWicFormat = wfPng; AQuality: Integer = 90): Boolean; static;
+      AFormat: TWicFormat = wfPng; AQuality: Integer = 90): Boolean; static;
 
     /// <summary>들고 있던 팩토리를 놓습니다. 다음 호출에서 다시 만듭니다.</summary>
     /// <remarks>
@@ -141,12 +141,12 @@ var
   놓으면 정상 종료한다. }
 procedure ReleaseFactoryAtExit;
 begin
-  TSCWic.Release;
+  TWic.Release;
 end;
 
-{$REGION 'TSCWic'}
+{$REGION 'TWic'}
 
-class function TSCWic.Factory: IWICImagingFactory;
+class function TWic.Factory: IWICImagingFactory;
 begin
   EnterCriticalSection(GLock);
   try
@@ -176,7 +176,7 @@ begin
   end;
 end;
 
-class procedure TSCWic.Release;
+class procedure TWic.Release;
 begin
   EnterCriticalSection(GLock);
   try
@@ -187,7 +187,7 @@ begin
   end;
 end;
 
-class function TSCWic.IsAvailable: Boolean;
+class function TWic.IsAvailable: Boolean;
 begin
   Result := Factory <> nil;
 end;
@@ -197,7 +197,7 @@ function FrameToBitmap(const AFrame: IWICBitmapSource): TBitmap;
 begin
   Result := nil;
 
-  var LWic := TSCWic.Factory;
+  var LWic := TWic.Factory;
   if (LWic = nil) or (AFrame = nil) then
   begin
     Exit;
@@ -278,7 +278,7 @@ function DecoderFromFile(const AFileName: string): IWICBitmapDecoder;
 begin
   Result := nil;
 
-  var LWic := TSCWic.Factory;
+  var LWic := TWic.Factory;
   if LWic = nil then
   begin
     Exit;
@@ -294,12 +294,12 @@ begin
   Result := LDecoder;
 end;
 
-class function TSCWic.LoadFromFile(const AFileName: string): TBitmap;
+class function TWic.LoadFromFile(const AFileName: string): TBitmap;
 begin
   Result := FrameToBitmap(FirstFrame(DecoderFromFile(AFileName)));
 end;
 
-class function TSCWic.LoadFromStream(AStream: TStream): TBitmap;
+class function TWic.LoadFromStream(AStream: TStream): TBitmap;
 begin
   Result := nil;
 
@@ -322,7 +322,7 @@ begin
   Result := FrameToBitmap(FirstFrame(LDecoder));
 end;
 
-class function TSCWic.LoadFromBytes(const ABytes: TBytes): TBitmap;
+class function TWic.LoadFromBytes(const ABytes: TBytes): TBitmap;
 begin
   Result := nil;
   if Length(ABytes) = 0 then
@@ -338,7 +338,7 @@ begin
   end;
 end;
 
-class function TSCWic.LoadThumbnail(const AFileName: string;
+class function TWic.LoadThumbnail(const AFileName: string;
   AMaxWidth, AMaxHeight: Integer): TBitmap;
 begin
   Result := nil;
@@ -387,7 +387,7 @@ end;
 
 { 주의: <c>GUID_ContainerFormat*</c> 은 <b>타입 상수</b>라 다른 타입 상수 배열을 초기화할 수 없다
   (E2026). 그래서 표가 아니라 함수다. }
-function ContainerOf(AFormat: TSCWicFormat): TGUID;
+function ContainerOf(AFormat: TWicFormat): TGUID;
 begin
   case AFormat of
     wfJpeg: Result := GUID_ContainerFormatJpeg;
@@ -444,11 +444,11 @@ end;
 
 { 파일·스트림 공통 인코드 본체 — 어디에 쓸지(IStream)만 다르다. }
 function EncodeTo(const ATarget: IStream; ABitmap: TBitmap;
-  AFormat: TSCWicFormat; AQuality: Integer): Boolean;
+  AFormat: TWicFormat; AQuality: Integer): Boolean;
 begin
   Result := False;
 
-  var LWic := TSCWic.Factory;
+  var LWic := TWic.Factory;
   if (LWic = nil) or (ATarget = nil) or (not Assigned(ABitmap)) or ABitmap.Empty then
   begin
     Exit;
@@ -592,8 +592,8 @@ begin
   Result := LEncoder.Commit = S_OK;
 end;
 
-class function TSCWic.SaveToFile(ABitmap: TBitmap; const AFileName: string;
-  AFormat: TSCWicFormat; AQuality: Integer): Boolean;
+class function TWic.SaveToFile(ABitmap: TBitmap; const AFileName: string;
+  AFormat: TWicFormat; AQuality: Integer): Boolean;
 begin
   Result := False;
 
@@ -617,8 +617,8 @@ begin
   Result := EncodeTo(LStream, ABitmap, AFormat, AQuality);
 end;
 
-class function TSCWic.SaveToStream(ABitmap: TBitmap; AStream: TStream;
-  AFormat: TSCWicFormat; AQuality: Integer): Boolean;
+class function TWic.SaveToStream(ABitmap: TBitmap; AStream: TStream;
+  AFormat: TWicFormat; AQuality: Integer): Boolean;
 begin
   Result := False;
   if AStream = nil then

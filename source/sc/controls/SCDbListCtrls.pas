@@ -36,7 +36,7 @@ type
   /// <summary>레코드를 읽어 항목을 다시 만들라는 요청.</summary>
   /// <param name="ACursor">스캔 구간이 열린 커서. 데이터셋이 닫혀 있으면 nil.</param>
   /// <param name="ACount">읽을 레코드 수. 닫혀 있으면 0.</param>
-  TDbListLoadEvent = procedure(const ACursor: ISCDataCursor; ACount: Integer) of object;
+  TDbListLoadEvent = procedure(const ACursor: IDataCursor; ACount: Integer) of object;
 
   /// <summary>컨트롤의 선택을 그 레코드로 옮기라는 요청.</summary>
   /// <param name="ARow">레코드 순번(0부터). 가리킬 레코드가 없으면 -1.</param>
@@ -52,7 +52,7 @@ type
   TDbListLink = class(TDataLink)
   strict private
     FControl: TWinControl;
-    FCursor: ISCDataCursor;
+    FCursor: IDataCursor;
     FCursorDataSet: TDataSet;
     { 미뤄 둔 다시 읽기가 대기열에 있는가 — 소멸할 때 걷어 낼지를 이것으로 안다. }
     FDeferred: Boolean;
@@ -70,7 +70,7 @@ type
     FStale: Boolean;
     { 선택과 현재 레코드를 맞추는 중인가 — 맞추다 생긴 통지가 반대쪽을 다시 움직이지 않게 한다. }
     FSyncing: Boolean;
-    function  Cursor: ISCDataCursor;
+    function  Cursor: IDataCursor;
     procedure DeferredRebuild;
     procedure RowEntered(ARow: Integer);
     function  Usable: Boolean;
@@ -154,7 +154,7 @@ type
     function  GetRebuildCount: Integer;
     procedure HandleSelect(ASender: TObject);
     function  ItemOfRecord(ARow: Integer): Integer;
-    procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+    procedure LoadRecords(const ACursor: IDataCursor; ACount: Integer);
     procedure SelectRow(ARow: Integer);
     procedure SetCaptionField(const AValue: string);
     procedure SetDataSource(AValue: TDataSource);
@@ -213,7 +213,7 @@ type
     function  GetRebuildCount: Integer;
     function  GetSelectedIndex: Integer;
     procedure HandleGetValue(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
-    procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+    procedure LoadRecords(const ACursor: IDataCursor; ACount: Integer);
     procedure SelectRow(ARow: Integer);
     procedure SetCaptionField(const AValue: string);
     procedure SetDataFields(const AValue: string);
@@ -280,7 +280,7 @@ type
     procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TThumbItem);
     procedure HandleGetThumbnailData(ASender: TObject; const AKey: string; var AData: TBytes);
     procedure HandleSelectionChange(ASender: TObject);
-    procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+    procedure LoadRecords(const ACursor: IDataCursor; ACount: Integer);
     procedure SelectRow(ARow: Integer);
     procedure SetCaptionField(const AValue: string);
     procedure SetDataSource(AValue: TDataSource);
@@ -343,7 +343,7 @@ type
     function  GetRebuildCount: Integer;
     function  GetSelectedIndex: Integer;
     procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TTimelineItem);
-    procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+    procedure LoadRecords(const ACursor: IDataCursor; ACount: Integer);
     procedure SelectRow(ARow: Integer);
     procedure SetDataSource(AValue: TDataSource);
     procedure SetDescriptionField(const AValue: string);
@@ -406,7 +406,7 @@ type
     function  GetDataSource: TDataSource;
     function  GetRebuildCount: Integer;
     procedure SelectRow(ARow: Integer);
-    procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+    procedure LoadRecords(const ACursor: IDataCursor; ACount: Integer);
     procedure SetCategoryField(const AValue: string);
     procedure SetDataSource(AValue: TDataSource);
     procedure SetValueField(const AValue: string);
@@ -499,7 +499,7 @@ begin
   Result := not (csDestroying in FControl.ComponentState);
 end;
 
-function TDbListLink.Cursor: ISCDataCursor;
+function TDbListLink.Cursor: IDataCursor;
 begin
   { 데이터셋이 바뀌면 커서도 새로 만든다 — 옛 데이터셋을 쥔 커서로 읽으면 닫힌 것을 훑는다. }
   if (FCursor = nil) or (FCursorDataSet <> DataSet) then
@@ -1092,7 +1092,7 @@ begin
   FAutoColumnKey := LKey;
 end;
 
-procedure TDbListView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbListView.LoadRecords(const ACursor: IDataCursor; ACount: Integer);
 begin
   // 항목을 새로 넣으면 정렬이 풀린 순서가 된다 — 걸려 있던 정렬을 끝에서 다시 건다.
   var LSort := SortLevels;
@@ -1318,7 +1318,7 @@ begin
   inherited SelectedIndex := ARow;
 end;
 
-procedure TDbCardView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbCardView.LoadRecords(const ACursor: IDataCursor; ACount: Integer);
 begin
   var LValues: TArray<TArray<string>> := nil;
 
@@ -1558,7 +1558,7 @@ begin
   end;
 end;
 
-procedure TDbThumbView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbThumbView.LoadRecords(const ACursor: IDataCursor; ACount: Integer);
 begin
   var LItems: TArray<TThumbItem> := nil;
   var LBlob := False;
@@ -1821,7 +1821,7 @@ begin
   inherited SelectedIndex := ARow;
 end;
 
-procedure TDbTimeLine.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbTimeLine.LoadRecords(const ACursor: IDataCursor; ACount: Integer);
 begin
   var LItems: TArray<TTimelineItem> := nil;
 
@@ -1976,7 +1976,7 @@ begin
   end;
 end;
 
-procedure TDbMiniChart.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbMiniChart.LoadRecords(const ACursor: IDataCursor; ACount: Integer);
 begin
   var LValues: TArray<Double> := nil;
   var LCategories: TArray<string> := nil;

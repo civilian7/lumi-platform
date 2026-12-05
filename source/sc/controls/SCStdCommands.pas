@@ -4,7 +4,7 @@
 /// </summary>
 /// <remarks>
 ///   <para>주의: <b>대상은 고정되지 않는다.</b> 실행할 때마다 지금 포커스를 가진 컨트롤에서
-///   <see cref="ISCEditTarget"/> 를 찾는다(<c>SCFindEditTarget</c>). 그래서 같은 '복사'
+///   <see cref="IEditTarget"/> 를 찾는다(<c>SCFindEditTarget</c>). 그래서 같은 '복사'
 ///   단추가 편집상자·메모·앞으로 계약을 구현할 어떤 컨트롤에서든 동작한다 —
 ///   앱이 컨트롤 종류를 판별하는 코드를 갖지 않아도 된다.</para>
 ///

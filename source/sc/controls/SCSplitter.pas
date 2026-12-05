@@ -49,7 +49,7 @@ type
   /// <summary>
   ///   그립(핸들) 모양·색·크기 그룹 프로퍼티. 값은 소유 스플리터의 필드/세터에 위임한다.
   /// </summary>
-  TSplitterGrip = class(TSCProperty)
+  TSplitterGrip = class(TProperty)
   private
     FSplitter: TSplitter;
     function  GetColor: TColor;
@@ -151,24 +151,24 @@ type
     procedure ThemeChanged; override;
 
     // ISCAccessible — 분할바(패널 리사이즈 그립)를 UIA Pane 으로 노출(최소 역할, 값/패턴 없음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1347,7 +1347,7 @@ begin
   inherited;
 end;
 
-function TSplitter.UIARole: TSCUIARole;
+function TSplitter.UIARole: TUIARole;
 begin
   // 분할바 — 전용 UIA 역할이 없어 Pane 으로 최소 노출.
   Result := urPane;
@@ -1367,7 +1367,7 @@ begin
   Result := '';
 end;
 
-function TSplitter.UIAPatterns: TSCUIAPatterns;
+function TSplitter.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1382,7 +1382,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSplitter.UIAToggleState: TSCUIAToggle;
+function TSplitter.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1402,7 +1402,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSplitter.UIAElements: TSCUIAElements;
+function TSplitter.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1437,9 +1437,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSplitter.UIARange: TSCUIARange;
+function TSplitter.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSplitter.UIARangeSetValue(const AValue: Double);

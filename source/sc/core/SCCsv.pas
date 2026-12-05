@@ -14,46 +14,46 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SCsvColumnNotFound = 'TSCCsvReader: 컬럼 없음 "%s"';
+  SCsvColumnNotFound = 'TCsvReader: 컬럼 없음 "%s"';
 
 type
   /// <summary>요청한 열 이름이 헤더에 없을 때 발생하는 예외입니다.</summary>
-  ESCCsvError = class(Exception);
+  ECsvError = class(Exception);
 
   /// <summary>
   ///   CSV 파싱/쓰기 옵션.
   /// </summary>
-  TSCCsvOptions = record
+  TCsvOptions = record
     Delimiter: Char;      // 기본 ','
     Quote: Char;          // 기본 '"'
     HasHeader: Boolean;   // 기본 False
     TrimFields: Boolean;  // 기본 False (비-따옴표 필드만 트림)
 
     /// <summary>구분자는 쉼표, 인용 문자는 큰따옴표로 설정하고 헤더 읽기와 필드 공백 제거를 끈 옵션을 반환합니다.</summary>
-    class function Default: TSCCsvOptions; static;
+    class function Default: TCsvOptions; static;
     /// <summary>기본 CSV 옵션에서 구분자만 탭으로 바꾼 옵션을 반환합니다.</summary>
-    class function Tsv: TSCCsvOptions; static;
+    class function Tsv: TCsvOptions; static;
   end;
 
   /// <summary>
   ///   스트리밍 CSV 리더. Next 로 논리 레코드 단위 읽기, 위치/헤더명 필드 접근.
   /// </summary>
-  TSCCsvReader = class
+  TCsvReader = class
   strict private
     FCurrent: TArray<string>;
     FHeaderMap: TDictionary<string, Integer>;
     FHeaders: TArray<string>;
-    FOptions: TSCCsvOptions;
+    FOptions: TCsvOptions;
     FOwnsStream: Boolean;
     FReader: TStreamReader;
     FStream: TStream;
 
     function ParseFields(const ABuf: string; AEofForce: Boolean; out AFields: TArray<string>): Boolean;
   public
-    constructor Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TSCCsvOptions; AEncoding: TEncoding = nil);
+    constructor Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TCsvOptions; AEncoding: TEncoding = nil);
     destructor Destroy; override;
 
-    /// <summary>헤더 이름으로 현재 레코드의 필드 값을 읽습니다. 이름이 없으면 ESCCsvError 가 발생합니다.</summary>
+    /// <summary>헤더 이름으로 현재 레코드의 필드 값을 읽습니다. 이름이 없으면 ECsvError 가 발생합니다.</summary>
     /// <remarks>주의: 같은 이름이 여럿이면 첫 열을 사용하며, 현재 레코드에 해당 위치가 없으면 빈 문자열을 반환합니다.</remarks>
     function Field(const AName: string): string;
     /// <summary>0부터 시작하는 인덱스로 현재 레코드의 필드 값을 읽습니다.</summary>
@@ -61,9 +61,9 @@ type
     function FieldByIndex(AIndex: Integer): string;
     /// <summary>파일을 읽기 전용으로 열고 스트림을 소유하는 리더를 생성합니다.</summary>
     /// <param name="AEncoding">BOM 이 없을 때 사용할 인코딩입니다. nil 이면 UTF-8 을 사용합니다.</param>
-    class function FromFile(const AFileName: string; const AOptions: TSCCsvOptions; AEncoding: TEncoding = nil): TSCCsvReader; static;
+    class function FromFile(const AFileName: string; const AOptions: TCsvOptions; AEncoding: TEncoding = nil): TCsvReader; static;
     /// <summary>문자열을 UTF-8 메모리 스트림으로 변환해 읽는 리더를 생성합니다.</summary>
-    class function FromString(const AText: string; const AOptions: TSCCsvOptions): TSCCsvReader; static;
+    class function FromString(const AText: string; const AOptions: TCsvOptions): TCsvReader; static;
     /// <summary>지정한 이름이 읽어 둔 헤더에 있는지 확인합니다.</summary>
     /// <remarks>주의: HasHeader 가 꺼져 있으면 항상 False 를 반환합니다.</remarks>
     function HasColumn(const AName: string): Boolean;
@@ -85,9 +85,9 @@ type
   /// <summary>
   ///   CSV 라이터. WriteRow 가 필요한 필드만 따옴표로 감싸고 내부 따옴표 이중화, CRLF 종료.
   /// </summary>
-  TSCCsvWriter = class
+  TCsvWriter = class
   strict private
-    FOptions: TSCCsvOptions;
+    FOptions: TCsvOptions;
     FOwnsStream: Boolean;
     FStream: TStream;
     FWriter: TStreamWriter;
@@ -98,7 +98,7 @@ type
     /// <param name="AWriteBom">False 면 UTF-8 계열 인코딩의 preamble(BOM) 기록을 억제합니다.
     ///   RTL TStreamWriter 는 스트림 Position=0 이면 무조건 preamble 을 기록하므로, preamble 이
     ///   빈 UTF-8 인코딩으로 대체해 억제합니다. UTF-8 외 인코딩은 억제를 지원하지 않아 BOM 이 그대로 기록됩니다.</param>
-    constructor Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TSCCsvOptions; AEncoding: TEncoding = nil; AWriteBom: Boolean = True);
+    constructor Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TCsvOptions; AEncoding: TEncoding = nil; AWriteBom: Boolean = True);
     destructor Destroy; override;
 
     /// <summary>필드를 구분자로 연결하고 필요한 필드를 따옴표로 감싸며, 내부 따옴표는 이중화하고 레코드는 CRLF 로 끝냅니다.</summary>
@@ -108,10 +108,10 @@ type
   /// <summary>
   ///   CSV 편의(클래스 메서드). 일괄 읽기/쓰기.
   /// </summary>
-  TSCCsv = class
+  TCsv = class
     /// <summary>
     ///   CSV 텍스트의 앞부분 레코드를 표본으로 구분자를 추정합니다. 읽기 옵션을 스스로 바꾸지 않으므로
-    ///   결과를 <c>TSCCsvOptions.Delimiter</c> 에 넣는 것은 호출자의 선택입니다(옵트인).
+    ///   결과를 <c>TCsvOptions.Delimiter</c> 에 넣는 것은 호출자의 선택입니다(옵트인).
     /// </summary>
     /// <param name="AText">CSV 텍스트. 따옴표 안의 줄바꿈은 레코드를 나누지 않습니다.</param>
     /// <param name="AMaxRecords">표본으로 삼을 비어 있지 않은 레코드 수(최소 1).</param>
@@ -137,13 +137,13 @@ type
     class function DetectDelimiterInLines(const ALines: TArray<string>; AQuote: Char = '"';
       ADefault: Char = ','): Char; static;
     /// <summary>문자열의 모든 데이터 레코드를 필드 배열로 읽습니다. HasHeader 가 켜져 있으면 첫 레코드를 제외합니다.</summary>
-    class function ReadAll(const AText: string; const AOptions: TSCCsvOptions): TArray<TArray<string>>; static;
+    class function ReadAll(const AText: string; const AOptions: TCsvOptions): TArray<TArray<string>>; static;
     /// <summary>파일의 모든 데이터 레코드를 필드 배열로 읽습니다. HasHeader 가 켜져 있으면 첫 레코드를 제외합니다.</summary>
     /// <param name="AEncoding">BOM 이 없을 때 사용할 인코딩입니다. nil 이면 UTF-8 을 사용합니다.</param>
-    class function ReadAllFromFile(const AFileName: string; const AOptions: TSCCsvOptions; AEncoding: TEncoding = nil): TArray<TArray<string>>; static;
+    class function ReadAllFromFile(const AFileName: string; const AOptions: TCsvOptions; AEncoding: TEncoding = nil): TArray<TArray<string>>; static;
     /// <summary>각 필드 배열을 CRLF 로 끝나는 레코드로 써서 BOM 없는 문자열로 반환합니다.</summary>
     /// <remarks>주의: HasHeader 를 켜도 헤더를 자동으로 쓰지 않습니다. 헤더가 필요하면 첫 레코드로 전달합니다.</remarks>
-    class function WriteAll(const ARows: TArray<TArray<string>>; const AOptions: TSCCsvOptions): string; static;
+    class function WriteAll(const ARows: TArray<TArray<string>>; const AOptions: TCsvOptions): string; static;
   end;
 
 implementation
@@ -154,7 +154,7 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>preamble(BOM)이 빈 UTF-8 인코딩 — TSCCsvWriter 의 BOM 억제용(유닛 내부 전용).</summary>
+  /// <summary>preamble(BOM)이 빈 UTF-8 인코딩 — TCsvWriter 의 BOM 억제용(유닛 내부 전용).</summary>
   TUTF8NoBomEncoding = class(TUTF8Encoding)
   public
     function GetPreamble: TBytes; override;
@@ -173,9 +173,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCsvOptions'}
+{$REGION 'TCsvOptions'}
 
-class function TSCCsvOptions.Default: TSCCsvOptions;
+class function TCsvOptions.Default: TCsvOptions;
 begin
   Result.Delimiter := ',';
   Result.Quote := '"';
@@ -183,7 +183,7 @@ begin
   Result.TrimFields := False;
 end;
 
-class function TSCCsvOptions.Tsv: TSCCsvOptions;
+class function TCsvOptions.Tsv: TCsvOptions;
 begin
   Result := Default;
   Result.Delimiter := #9;
@@ -191,9 +191,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCsvReader'}
+{$REGION 'TCsvReader'}
 
-constructor TSCCsvReader.Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TSCCsvOptions; AEncoding: TEncoding);
+constructor TCsvReader.Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TCsvOptions; AEncoding: TEncoding);
 begin
   inherited Create;
 
@@ -216,17 +216,17 @@ begin
   end;
 end;
 
-class function TSCCsvReader.FromString(const AText: string; const AOptions: TSCCsvOptions): TSCCsvReader;
+class function TCsvReader.FromString(const AText: string; const AOptions: TCsvOptions): TCsvReader;
 begin
-  Result := TSCCsvReader.Create(TStringStream.Create(AText, TEncoding.UTF8), True, AOptions, TEncoding.UTF8);
+  Result := TCsvReader.Create(TStringStream.Create(AText, TEncoding.UTF8), True, AOptions, TEncoding.UTF8);
 end;
 
-class function TSCCsvReader.FromFile(const AFileName: string; const AOptions: TSCCsvOptions; AEncoding: TEncoding): TSCCsvReader;
+class function TCsvReader.FromFile(const AFileName: string; const AOptions: TCsvOptions; AEncoding: TEncoding): TCsvReader;
 begin
-  Result := TSCCsvReader.Create(TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite), True, AOptions, AEncoding);
+  Result := TCsvReader.Create(TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite), True, AOptions, AEncoding);
 end;
 
-destructor TSCCsvReader.Destroy;
+destructor TCsvReader.Destroy;
 begin
   FReader.Free;
   FHeaderMap.Free;
@@ -236,7 +236,7 @@ begin
   inherited;
 end;
 
-function TSCCsvReader.ParseFields(const ABuf: string; AEofForce: Boolean; out AFields: TArray<string>): Boolean;
+function TCsvReader.ParseFields(const ABuf: string; AEofForce: Boolean; out AFields: TArray<string>): Boolean;
 type
   TState = (sStart, sUnquoted, sQuoted, sQuoteEnd);
 var
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-function TSCCsvReader.Next: Boolean;
+function TCsvReader.Next: Boolean;
 const
   MAX_RECORD_LEN = 16 * 1024 * 1024;   // 16MB — 미종료 따옴표로 한 레코드가 파일 전체를 누적하는 DoS 방어
 var
@@ -367,7 +367,7 @@ begin
   Result := False;   // EOF 시 ParseFields(force=True)=True 라 실질 미도달
 end;
 
-function TSCCsvReader.FieldByIndex(AIndex: Integer): string;
+function TCsvReader.FieldByIndex(AIndex: Integer): string;
 begin
   if (AIndex >= 0) and (AIndex < System.Length(FCurrent)) then
     Result := FCurrent[AIndex]
@@ -375,26 +375,26 @@ begin
     Result := '';
 end;
 
-function TSCCsvReader.Field(const AName: string): string;
+function TCsvReader.Field(const AName: string): string;
 var
   LIdx: Integer;
 begin
   if not FHeaderMap.TryGetValue(AName, LIdx) then
-    raise ESCCsvError.Create(SRes(@SCsvColumnNotFound, [AName]));
+    raise ECsvError.Create(SRes(@SCsvColumnNotFound, [AName]));
 
   Result := FieldByIndex(LIdx);
 end;
 
-function TSCCsvReader.HasColumn(const AName: string): Boolean;
+function TCsvReader.HasColumn(const AName: string): Boolean;
 begin
   Result := FHeaderMap.ContainsKey(AName);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCsvWriter'}
+{$REGION 'TCsvWriter'}
 
-constructor TSCCsvWriter.Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TSCCsvOptions; AEncoding: TEncoding; AWriteBom: Boolean);
+constructor TCsvWriter.Create(AStream: TStream; AOwnsStream: Boolean; const AOptions: TCsvOptions; AEncoding: TEncoding; AWriteBom: Boolean);
 begin
   inherited Create;
 
@@ -414,7 +414,7 @@ begin
   FWriter := TStreamWriter.Create(FStream, AEncoding);
 end;
 
-destructor TSCCsvWriter.Destroy;
+destructor TCsvWriter.Destroy;
 begin
   FWriter.Free;   // flush
   if FOwnsStream then
@@ -423,7 +423,7 @@ begin
   inherited;
 end;
 
-function TSCCsvWriter.EscapeField(const AValue: string): string;
+function TCsvWriter.EscapeField(const AValue: string): string;
 begin
   if (Pos(FOptions.Delimiter, AValue) > 0) or (Pos(FOptions.Quote, AValue) > 0) or (Pos(#13, AValue) > 0) or (Pos(#10, AValue) > 0) then
     Result :=
@@ -434,7 +434,7 @@ begin
     Result := AValue;
 end;
 
-procedure TSCCsvWriter.WriteRow(const AFields: TArray<string>);
+procedure TCsvWriter.WriteRow(const AFields: TArray<string>);
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -454,9 +454,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCsv'}
+{$REGION 'TCsv'}
 
-class function TSCCsv.DetectDelimiter(const AText: string; AMaxRecords: Integer; AQuote: Char;
+class function TCsv.DetectDelimiter(const AText: string; AMaxRecords: Integer; AQuote: Char;
   ADefault: Char): Char;
 const
   // 한 레코드가 끝없이 따옴표 안에 머무는 텍스트(짝이 안 맞는 따옴표)에서 전체를 훑지 않게 한다.
@@ -522,7 +522,7 @@ begin
   end;
 end;
 
-class function TSCCsv.DetectDelimiterInLines(const ALines: TArray<string>; AQuote: Char; ADefault: Char): Char;
+class function TCsv.DetectDelimiterInLines(const ALines: TArray<string>; AQuote: Char; ADefault: Char): Char;
 const
   CANDIDATES: array[0..3] of Char = (',', #9, ';', '|');
 var
@@ -592,9 +592,9 @@ begin
   end;
 end;
 
-class function TSCCsv.ReadAll(const AText: string; const AOptions: TSCCsvOptions): TArray<TArray<string>>;
+class function TCsv.ReadAll(const AText: string; const AOptions: TCsvOptions): TArray<TArray<string>>;
 begin
-  var LReader := TSCCsvReader.FromString(AText, AOptions);
+  var LReader := TCsvReader.FromString(AText, AOptions);
   var LList := TList<TArray<string>>.Create;
   try
     while LReader.Next do
@@ -607,9 +607,9 @@ begin
   end;
 end;
 
-class function TSCCsv.ReadAllFromFile(const AFileName: string; const AOptions: TSCCsvOptions; AEncoding: TEncoding): TArray<TArray<string>>;
+class function TCsv.ReadAllFromFile(const AFileName: string; const AOptions: TCsvOptions; AEncoding: TEncoding): TArray<TArray<string>>;
 begin
-  var LReader := TSCCsvReader.FromFile(AFileName, AOptions, AEncoding);
+  var LReader := TCsvReader.FromFile(AFileName, AOptions, AEncoding);
   var LList := TList<TArray<string>>.Create;
   try
     while LReader.Next do
@@ -621,11 +621,11 @@ begin
   end;
 end;
 
-class function TSCCsv.WriteAll(const ARows: TArray<TArray<string>>; const AOptions: TSCCsvOptions): string;
+class function TCsv.WriteAll(const ARows: TArray<TArray<string>>; const AOptions: TCsvOptions): string;
 begin
   var LSs := TStringStream.Create('', TEncoding.UTF8);
   try
-    var LWriter := TSCCsvWriter.Create(LSs, False, AOptions, TEncoding.UTF8);
+    var LWriter := TCsvWriter.Create(LSs, False, AOptions, TEncoding.UTF8);
     try
       for var I := 0 to System.Length(ARows) - 1 do
         LWriter.WriteRow(ARows[I]);

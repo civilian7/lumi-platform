@@ -24,10 +24,10 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCGridItems: array[0..12] of TSCResStringItem;
-  CSCGridCommandsItems: array[0..33] of TSCResStringItem;
-  CSCGridFilterBuilderItems: array[0..2] of TSCResStringItem;
-  CSCTreeListItems: array[0..4] of TSCResStringItem;
+  CSCGridItems: array[0..12] of TResStringItem;
+  CSCGridCommandsItems: array[0..33] of TResStringItem;
+  CSCGridFilterBuilderItems: array[0..2] of TResStringItem;
+  CSCTreeListItems: array[0..4] of TResStringItem;
 
 procedure FillTables;
 begin

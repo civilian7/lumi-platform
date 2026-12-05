@@ -1,4 +1,4 @@
-unit SCPlatformControls;
+﻿unit SCPlatformControls;
 
 { What SC's controls - written for the VCL - need from their base, on the
   platform's windowless UI.Controls. FPC (MoonCompiler) only; the SC port
@@ -315,7 +315,7 @@ type
   TCustomHint = class(TComponent)
   end;
 
-  TSCControlHelper = class helper for UI.Controls.TControl
+  TControlHelper = class helper for UI.Controls.TControl
   private
     function GetLeftI: Integer;
     function GetTopI: Integer;
@@ -796,64 +796,64 @@ begin
   else
     inherited Assign(Source);
 end;
-{ ---- TSCControlHelper ---- }
+{ ---- TControlHelper ---- }
 
-function TSCControlHelper.GetLeftI: Integer;
+function TControlHelper.GetLeftI: Integer;
 begin
   Result := Round(inherited Left);
 end;
 
-function TSCControlHelper.GetTopI: Integer;
+function TControlHelper.GetTopI: Integer;
 begin
   Result := Round(inherited Top);
 end;
 
-function TSCControlHelper.GetWidthI: Integer;
+function TControlHelper.GetWidthI: Integer;
 begin
   Result := Round(inherited Width);
 end;
 
-function TSCControlHelper.GetHeightI: Integer;
+function TControlHelper.GetHeightI: Integer;
 begin
   Result := Round(inherited Height);
 end;
 
-procedure TSCControlHelper.SetLeftI(AValue: Integer);
+procedure TControlHelper.SetLeftI(AValue: Integer);
 begin
   inherited Left := AValue;
 end;
 
-procedure TSCControlHelper.SetTopI(AValue: Integer);
+procedure TControlHelper.SetTopI(AValue: Integer);
 begin
   inherited Top := AValue;
 end;
 
-procedure TSCControlHelper.SetWidthI(AValue: Integer);
+procedure TControlHelper.SetWidthI(AValue: Integer);
 begin
   inherited Width := AValue;
 end;
 
-procedure TSCControlHelper.SetHeightI(AValue: Integer);
+procedure TControlHelper.SetHeightI(AValue: Integer);
 begin
   inherited Height := AValue;
 end;
 
-function TSCControlHelper.GetClientRect: TRect;
+function TControlHelper.GetClientRect: TRect;
 begin
   Result := Rect(0, 0, GetWidthI, GetHeightI);
 end;
 
-function TSCControlHelper.GetBoundsRect: TRect;
+function TControlHelper.GetBoundsRect: TRect;
 begin
   Result := Bounds(GetLeftI, GetTopI, GetWidthI, GetHeightI);
 end;
 
-procedure TSCControlHelper.SetBoundsRect(const AValue: TRect);
+procedure TControlHelper.SetBoundsRect(const AValue: TRect);
 begin
   SetBounds(AValue.Left, AValue.Top, AValue.Right - AValue.Left, AValue.Bottom - AValue.Top);
 end;
 
-procedure TSCControlHelper.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TControlHelper.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   { an SC control: its virtual SetBounds (SC overrides it) }
   if Self is TCustomControl then
@@ -862,17 +862,17 @@ begin
     inherited SetBounds(Single(ALeft), Single(ATop), Single(AWidth), Single(AHeight));
 end;
 
-function TSCControlHelper.GetControl(AIndex: Integer): UI.Controls.TControl;
+function TControlHelper.GetControl(AIndex: Integer): UI.Controls.TControl;
 begin
   Result := Children[AIndex];
 end;
 
-function TSCControlHelper.GetControlCount: Integer;
+function TControlHelper.GetControlCount: Integer;
 begin
   Result := ChildCount;
 end;
 
-function TSCControlHelper.ClientToScreen(const APoint: TPoint): TPoint;
+function TControlHelper.ClientToScreen(const APoint: TPoint): TPoint;
 var
   X, Y: Single;
 begin
@@ -887,21 +887,21 @@ begin
     Winapi.Windows.ClientToScreen(Window.Handle, Result);
 end;
 
-function TSCControlHelper.ClientToParent(const APoint: TPoint; AParent: UI.Controls.TControl): TPoint;
+function TControlHelper.ClientToParent(const APoint: TPoint; AParent: UI.Controls.TControl): TPoint;
 begin
   if AParent = nil then
     AParent := Parent;
   Result := if AParent = nil then APoint else AParent.ScreenToClient(ClientToScreen(APoint));
 end;
 
-function TSCControlHelper.ParentToClient(const APoint: TPoint; AParent: UI.Controls.TControl): TPoint;
+function TControlHelper.ParentToClient(const APoint: TPoint; AParent: UI.Controls.TControl): TPoint;
 begin
   if AParent = nil then
     AParent := Parent;
   Result := if AParent = nil then APoint else ScreenToClient(AParent.ClientToScreen(APoint));
 end;
 
-function TSCControlHelper.ScreenToClient(const APoint: TPoint): TPoint;
+function TControlHelper.ScreenToClient(const APoint: TPoint): TPoint;
 var
   X, Y: Single;
 begin
@@ -917,7 +917,7 @@ begin
   Result.Y := Round(Pixel.Y / Scale - Y);
 end;
 
-function TSCControlHelper.Showing: Boolean;
+function TControlHelper.Showing: Boolean;
 begin
   var Control: UI.Controls.TControl := Self;
   while Assigned(Control) do
@@ -930,7 +930,7 @@ begin
   Result := Assigned(Window) and (Window.Handle <> 0) and IsWindowVisible(Window.Handle);
 end;
 
-function TSCControlHelper.Perform(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
+function TControlHelper.Perform(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
 var
   Message: TMessage;
 begin
@@ -945,7 +945,7 @@ begin
   Result := Message.Result;
 end;
 
-function TSCControlHelper.Handle: HWND;
+function TControlHelper.Handle: HWND;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Handle);
@@ -953,7 +953,7 @@ begin
   Result := if Assigned(Window) then Window.Handle else 0;
 end;
 
-function TSCControlHelper.CurrentPPI: Integer;
+function TControlHelper.CurrentPPI: Integer;
 begin
   Result := USER_DEFAULT_SCREEN_DPI;
 end;
@@ -984,7 +984,7 @@ begin
     Result := 3;
 end;
 
-function TSCControlHelper.GetTextBuf(ABuffer: PChar; ASize: Integer): Integer;
+function TControlHelper.GetTextBuf(ABuffer: PChar; ASize: Integer): Integer;
 begin
   Result := 0;
   if (ABuffer = nil) or (ASize <= 0) then
@@ -996,11 +996,11 @@ begin
   ABuffer[Result] := #0;
 end;
 
-procedure TSCControlHelper.ScaleForPPI(ANewPPI: Integer);
+procedure TControlHelper.ScaleForPPI(ANewPPI: Integer);
 begin
 end;
 
-procedure TSCControlHelper.ScaleForCurrentDPI;
+procedure TControlHelper.ScaleForCurrentDPI;
 begin
 end;
 
@@ -1025,12 +1025,12 @@ begin
     inherited Assign(Source);
 end;
 
-function TSCControlHelper.GetStyleElements: TStyleElements;
+function TControlHelper.GetStyleElements: TStyleElements;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).StyleElements else [seFont, seClient, seBorder];
 end;
 
-procedure TSCControlHelper.SetStyleElements(AValue: TStyleElements);
+procedure TControlHelper.SetStyleElements(AValue: TStyleElements);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).StyleElements := AValue;
@@ -1049,7 +1049,7 @@ begin
   end;
 end;
 
-function TSCControlHelper.FindNextControl(ACurrent: UI.Controls.TControl; AGoForward, ACheckTabStop,
+function TControlHelper.FindNextControl(ACurrent: UI.Controls.TControl; AGoForward, ACheckTabStop,
   ACheckParent: Boolean): UI.Controls.TControl;
 begin
   Result := nil;
@@ -1071,14 +1071,14 @@ begin
   end;
 end;
 
-procedure TSCControlHelper.SelectNext(ACurrent: UI.Controls.TControl; AGoForward, ACheckTabStop: Boolean);
+procedure TControlHelper.SelectNext(ACurrent: UI.Controls.TControl; AGoForward, ACheckTabStop: Boolean);
 begin
   var Next := FindNextControl(ACurrent, AGoForward, ACheckTabStop, False);
   if Assigned(Next) then
     Next.SetFocus;
 end;
 
-function TSCControlHelper.ControlAtPos(const APos: TPoint; AAllowDisabled: Boolean; AAllowWinControls: Boolean;
+function TControlHelper.ControlAtPos(const APos: TPoint; AAllowDisabled: Boolean; AAllowWinControls: Boolean;
   AAllLevels: Boolean): UI.Controls.TControl;
 begin
   Result := nil;
@@ -1100,23 +1100,23 @@ begin
   end;
 end;
 
-function TSCControlHelper.GetHelpKeyword: string;
+function TControlHelper.GetHelpKeyword: string;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).HelpKeyword else '';
 end;
 
-procedure TSCControlHelper.SetHelpKeyword(const AValue: string);
+procedure TControlHelper.SetHelpKeyword(const AValue: string);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).HelpKeyword := AValue;
 end;
 
-function TSCControlHelper.GetHelpContext: THelpContext;
+function TControlHelper.GetHelpContext: THelpContext;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).HelpContext else 0;
 end;
 
-function TSCControlHelper.DoKeyPress(var Message: TWMKey): Boolean;
+function TControlHelper.DoKeyPress(var Message: TWMKey): Boolean;
 begin
   if Self is TCustomControl then
     Result := TCustomControl(Self).DoKeyPress(Message)
@@ -1124,45 +1124,45 @@ begin
     Result := Assigned(SurfaceKeyPressHook) and SurfaceKeyPressHook(Self, Message);
 end;
 
-procedure TSCControlHelper.SetHelpContext(AValue: THelpContext);
+procedure TControlHelper.SetHelpContext(AValue: THelpContext);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).HelpContext := AValue;
 end;
 
-procedure TSCControlHelper.UpdateExplicitBounds;
+procedure TControlHelper.UpdateExplicitBounds;
 begin
 end;
 
-procedure TSCControlHelper.DisableAlign;
+procedure TControlHelper.DisableAlign;
 begin
   if Self is TCustomControl then
     TCustomControl(Self).DisableAlign;
 end;
 
-procedure TSCControlHelper.EnableAlign;
+procedure TControlHelper.EnableAlign;
 begin
   if Self is TCustomControl then
     TCustomControl(Self).EnableAlign;
 end;
 
-procedure TSCControlHelper.GetTabOrderList(AList: TList);
+procedure TControlHelper.GetTabOrderList(AList: TList);
 begin
   CollectFocusable(Self, False, AList);
 end;
 
-function TSCControlHelper.GetWindowProc: TWndMethod;
+function TControlHelper.GetWindowProc: TWndMethod;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).WindowProc else nil;
 end;
 
-procedure TSCControlHelper.SetWindowProc(AValue: TWndMethod);
+procedure TControlHelper.SetWindowProc(AValue: TWndMethod);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).WindowProc := AValue;
 end;
 
-function TSCControlHelper.GetOnClick: TNotifyEvent;
+function TControlHelper.GetOnClick: TNotifyEvent;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).OnClick);
@@ -1171,7 +1171,7 @@ begin
     Result := TNotifyEvent(GetMethodProp(Self, 'OnClick'));
 end;
 
-procedure TSCControlHelper.SetOnClick(AValue: TNotifyEvent);
+procedure TControlHelper.SetOnClick(AValue: TNotifyEvent);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).OnClick := AValue
@@ -1179,7 +1179,7 @@ begin
     SetMethodProp(Self, 'OnClick', TMethod(AValue));
 end;
 
-function TSCControlHelper.GetOnResize: TNotifyEvent;
+function TControlHelper.GetOnResize: TNotifyEvent;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).OnResize);
@@ -1188,7 +1188,7 @@ begin
     Result := TNotifyEvent(GetMethodProp(Self, 'OnResize'));
 end;
 
-procedure TSCControlHelper.SetOnResize(AValue: TNotifyEvent);
+procedure TControlHelper.SetOnResize(AValue: TNotifyEvent);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).OnResize := AValue
@@ -1196,7 +1196,7 @@ begin
     SetMethodProp(Self, 'OnResize', TMethod(AValue));
 end;
 
-function TSCControlHelper.GetOnDblClick: TNotifyEvent;
+function TControlHelper.GetOnDblClick: TNotifyEvent;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).OnDblClick);
@@ -1205,7 +1205,7 @@ begin
     Result := TNotifyEvent(GetMethodProp(Self, 'OnDblClick'));
 end;
 
-procedure TSCControlHelper.SetOnDblClick(AValue: TNotifyEvent);
+procedure TControlHelper.SetOnDblClick(AValue: TNotifyEvent);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).OnDblClick := AValue
@@ -1213,18 +1213,18 @@ begin
     SetMethodProp(Self, 'OnDblClick', TMethod(AValue));
 end;
 
-function TSCControlHelper.GetAlignWithMargins: Boolean;
+function TControlHelper.GetAlignWithMargins: Boolean;
 begin
   Result := (Self is TCustomControl) and TCustomControl(Self).AlignWithMargins;
 end;
 
-procedure TSCControlHelper.SetAlignWithMargins(AValue: Boolean);
+procedure TControlHelper.SetAlignWithMargins(AValue: Boolean);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).AlignWithMargins := AValue;
 end;
 
-function TSCControlHelper.Margins: TMargins;
+function TControlHelper.Margins: TMargins;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Margins);
@@ -1233,7 +1233,7 @@ begin
   Result := ScratchMargins;
 end;
 
-function TSCControlHelper.Padding: TPadding;
+function TControlHelper.Padding: TPadding;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Padding);
@@ -1242,7 +1242,7 @@ begin
   Result := ScratchPadding;
 end;
 
-function TSCControlHelper.Constraints: TSizeConstraints;
+function TControlHelper.Constraints: TSizeConstraints;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Constraints);
@@ -1251,7 +1251,7 @@ begin
   Result := ScratchConstraints;
 end;
 
-function TSCControlHelper.Font: TFont;
+function TControlHelper.Font: TFont;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Font);
@@ -1260,7 +1260,7 @@ begin
   Result := ScratchFont;
 end;
 
-function TSCControlHelper.Brush: Vcl.Graphics.TBrush;
+function TControlHelper.Brush: Vcl.Graphics.TBrush;
 begin
   if not Assigned(ScratchBrush) then
     ScratchBrush := Vcl.Graphics.TBrush.Create;
@@ -1268,12 +1268,12 @@ begin
   Result := ScratchBrush;
 end;
 
-function TSCControlHelper.GetTextLen: Integer;
+function TControlHelper.GetTextLen: Integer;
 begin
   Result := Length(Caption);
 end;
 
-function TSCControlHelper.ContainsControl(AControl: UI.Controls.TControl): Boolean;
+function TControlHelper.ContainsControl(AControl: UI.Controls.TControl): Boolean;
 begin
   var Control := AControl;
   while Assigned(Control) and (Control <> Self) do
@@ -1424,7 +1424,7 @@ begin
   Result := if Bar = 0 then Hint else Copy(Hint, Bar + 1, MaxInt);
 end;
 
-function TSCControlHelper.HandleAllocated: Boolean;
+function TControlHelper.HandleAllocated: Boolean;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).HandleAllocated);
@@ -1432,12 +1432,12 @@ begin
   Result := Assigned(Window) and (Window.Handle <> 0);
 end;
 
-function TSCControlHelper.ParentWindow: HWND;
+function TControlHelper.ParentWindow: HWND;
 begin
   Result := 0;
 end;
 
-function TSCControlHelper.GetCaption: TCaption;
+function TControlHelper.GetCaption: TCaption;
 begin
   { a platform control's own Caption (a form, a label, a button) through RTTI: this helper hides it
     in the IDE's code otherwise - an embedded designed form read '' }
@@ -1449,7 +1449,7 @@ begin
     Result := '';
 end;
 
-procedure TSCControlHelper.SetCaption(const AValue: TCaption);
+procedure TControlHelper.SetCaption(const AValue: TCaption);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).Caption := AValue
@@ -1457,7 +1457,7 @@ begin
     SetStrProp(Self, 'Caption', AValue);
 end;
 
-function TSCControlHelper.GetColor: TColor;
+function TControlHelper.GetColor: TColor;
 begin
   if Self is TCustomControl then
     Exit(TCustomControl(Self).Color);
@@ -1475,56 +1475,56 @@ begin
   Result := if Assigned(Control) then TCustomControl(Control).Color else clBtnFace;
 end;
 
-procedure TSCControlHelper.SetColor(AValue: TColor);
+procedure TControlHelper.SetColor(AValue: TColor);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).Color := AValue;
 end;
 
-function TSCControlHelper.GetShowHint: Boolean;
+function TControlHelper.GetShowHint: Boolean;
 begin
   Result := (Self is TCustomControl) and TCustomControl(Self).ShowHint;
 end;
 
-procedure TSCControlHelper.SetShowHint(AValue: Boolean);
+procedure TControlHelper.SetShowHint(AValue: Boolean);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).ShowHint := AValue;
 end;
 
-function TSCControlHelper.GetControlStyle: TControlStyle;
+function TControlHelper.GetControlStyle: TControlStyle;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).ControlStyle else [];
 end;
 
-procedure TSCControlHelper.SetControlStyle(AValue: TControlStyle);
+procedure TControlHelper.SetControlStyle(AValue: TControlStyle);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).ControlStyle := AValue;
 end;
 
-function TSCControlHelper.GetAction: TBasicAction;
+function TControlHelper.GetAction: TBasicAction;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).GetAction else nil;
 end;
 
-procedure TSCControlHelper.SetAction(AValue: TBasicAction);
+procedure TControlHelper.SetAction(AValue: TBasicAction);
 begin
   if Self is TCustomControl then
     TCustomControl(Self).SetAction(AValue);
 end;
 
-function TSCControlHelper.GetActionLink: TBasicActionLink;
+function TControlHelper.GetActionLink: TBasicActionLink;
 begin
   Result := if Self is TCustomControl then TCustomControl(Self).FActionLink else nil;
 end;
 
-function TSCControlHelper.WindowHandle: HWND;
+function TControlHelper.WindowHandle: HWND;
 begin
   Result := if HandleAllocated then Handle else 0;
 end;
 
-procedure TSCControlHelper.Realign;
+procedure TControlHelper.Realign;
 begin
   { VCL: no aligning before the control has its window (a constructor that
     changes the font realigns before its fields exist); the window's creation
@@ -1534,17 +1534,17 @@ begin
   LayoutChildren;
   Invalidate;
 end;
-procedure TSCControlHelper.Repaint;
+procedure TControlHelper.Repaint;
 begin
   Invalidate;
 end;
 
-procedure TSCControlHelper.Refresh;
+procedure TControlHelper.Refresh;
 begin
   Invalidate;
 end;
 
-procedure TSCControlHelper.Update;
+procedure TControlHelper.Update;
 begin
   { painting is the window's frame; nothing to flush per control }
 end;

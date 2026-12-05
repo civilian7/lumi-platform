@@ -13,16 +13,16 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SRandomNextIntBoundMustBePositive = 'TSCRandom.NextInt: bound 는 1 이상이어야 함';
+  SRandomNextIntBoundMustBePositive = 'TRandom.NextInt: bound 는 1 이상이어야 함';
 
 type
   /// <summary>정수 난수의 상한이 0 이하이거나 최댓값이 최솟값보다 작을 때 발생하는 예외.</summary>
-  ESCRandomError = class(Exception);
+  ERandomError = class(Exception);
 
   /// <summary>
   ///   xoshiro256** 의사난수 생성기(값 타입).
   /// </summary>
-  TSCRandom = record
+  TRandom = record
   strict private
     FState: array[0..3] of UInt64;
 
@@ -31,11 +31,11 @@ type
     /// <summary>
     ///   결정적 시드로 생성(동일 시드 = 동일 수열).
     /// </summary>
-    class function Create(ASeed: UInt64): TSCRandom; static;
+    class function Create(ASeed: UInt64): TRandom; static;
     /// <summary>
     ///   시각+성능카운터+스레드ID 로 자동 시드.
     /// </summary>
-    class function CreateAutoSeed: TSCRandom; static;
+    class function CreateAutoSeed: TRandom; static;
 
     /// <summary>난수의 최상위 비트가 1이면 True, 0이면 False.</summary>
     function  NextBool: Boolean;
@@ -50,11 +50,11 @@ type
     /// </summary>
     function  NextDouble: Double;
     /// <summary>
-    ///   [0, ABound) 정수. ABound &lt;= 0 이면 ESCRandomError.
+    ///   [0, ABound) 정수. ABound &lt;= 0 이면 ERandomError.
     /// </summary>
     function  NextInt(ABound: Integer): Integer;
     /// <summary>
-    ///   [AMin, AMax] 정수. AMax &lt; AMin 이면 ESCRandomError.
+    ///   [AMin, AMax] 정수. AMax &lt; AMin 이면 ERandomError.
     /// </summary>
     function  NextIntRange(AMin, AMax: Integer): Integer;
     /// <summary>생성기가 출력한 64비트 난수 전체를 부호 없는 정수로 반환.</summary>
@@ -102,14 +102,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCRandom'}
+{$REGION 'TRandom'}
 
-class function TSCRandom.Create(ASeed: UInt64): TSCRandom;
+class function TRandom.Create(ASeed: UInt64): TRandom;
 begin
   Result.Seed(ASeed);
 end;
 
-class function TSCRandom.CreateAutoSeed: TSCRandom;
+class function TRandom.CreateAutoSeed: TRandom;
 var
   LPc: Int64;
   LSeed: UInt64;
@@ -121,7 +121,7 @@ begin
   Result.Seed(LSeed);
 end;
 
-function TSCRandom.NextRaw: UInt64;
+function TRandom.NextRaw: UInt64;
 var
   LT: UInt64;
 begin
@@ -135,29 +135,29 @@ begin
   FState[3] := RotL(FState[3], 45);
 end;
 
-function TSCRandom.NextUInt64: UInt64;
+function TRandom.NextUInt64: UInt64;
 begin
   Result := NextRaw;
 end;
 
-function TSCRandom.NextCardinal: Cardinal;
+function TRandom.NextCardinal: Cardinal;
 begin
   Result := Cardinal(NextRaw shr 32);
 end;
 
-function TSCRandom.NextInt(ABound: Integer): Integer;
+function TRandom.NextInt(ABound: Integer): Integer;
 begin
   if ABound <= 0 then
-    raise ESCRandomError.Create(SRes(@SRandomNextIntBoundMustBePositive));
+    raise ERandomError.Create(SRes(@SRandomNextIntBoundMustBePositive));
 
   // Lemire multiply-shift (거의 균등, 빠름)
   Result := Integer((UInt64(NextCardinal) * UInt64(Cardinal(ABound))) shr 32);
 end;
 
-function TSCRandom.NextIntRange(AMin, AMax: Integer): Integer;
+function TRandom.NextIntRange(AMin, AMax: Integer): Integer;
 begin
   if AMax < AMin then
-    raise ESCRandomError.Create('TSCRandom.NextIntRange: AMax < AMin');
+    raise ERandomError.Create('TRandom.NextIntRange: AMax < AMin');
 
   // 범위 폭을 Int64 로 계산 — (AMax - AMin + 1) 이 Integer 를 넘칠 수 있다(예: Low..High).
   // 폭은 최대 2^32 까지 가능하므로 Lemire multiply-shift 를 UInt64 로 직접 적용한다.
@@ -166,18 +166,18 @@ begin
   Result := Integer(Int64(AMin) + LOffset);
 end;
 
-function TSCRandom.NextDouble: Double;
+function TRandom.NextDouble: Double;
 begin
   // 상위 53비트 → [0,1)
   Result := (NextRaw shr 11) * (1.0 / 9007199254740992.0);
 end;
 
-function TSCRandom.NextBool: Boolean;
+function TRandom.NextBool: Boolean;
 begin
   Result := (NextRaw shr 63) <> 0;
 end;
 
-function TSCRandom.NextBytes(ACount: Integer): TBytes;
+function TRandom.NextBytes(ACount: Integer): TBytes;
 var
   I: Integer;
   LChunk: UInt64;
@@ -200,7 +200,7 @@ begin
   end;
 end;
 
-procedure TSCRandom.Seed(ASeed: UInt64);
+procedure TRandom.Seed(ASeed: UInt64);
 begin
   var LSm := ASeed;
   for var I := 0 to 3 do
@@ -210,7 +210,7 @@ begin
     FState[0] := 1;   // 전부-0 상태 회피
 end;
 
-procedure TSCRandom.Shuffle<T>(var AArray: TArray<T>);
+procedure TRandom.Shuffle<T>(var AArray: TArray<T>);
 var
   J: Integer;
   LTmp: T;

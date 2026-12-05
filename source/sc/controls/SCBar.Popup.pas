@@ -17,9 +17,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Forms,
-  SCAnimEngine,   // TSCPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
+  SCAnimEngine,   // TPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
   SCTheme,
-  SCColor;        // ISCDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
+  SCColor;        // IDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
 {$ENDREGION}
 
 /// <summary>
@@ -118,7 +118,7 @@ type
   /// <summary>
   ///   팝업 메뉴 윈도우 (borderless form)
   /// </summary>
-  TPopupWindow = class(TCustomForm, ISCAccessible, ISCDensityScope)
+  TPopupWindow = class(TCustomForm, ISCAccessible, IDensityScope)
   private
     FZoom: Single;   { 여는 쪽의 앱 줌 배율 — CreatePopup 이 받는다 }
     /// <summary>96DPI 논리값을 이 팝업의 배율(DPI + 앱 줌)로 올린다.</summary>
@@ -127,8 +127,8 @@ type
     // UIA 루트 프로바이더 — TPopupWindow 는 TSCCustomControl 이 아닌 TCustomForm 직접
     // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl /
     // SCTerminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
-    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
-    FUIAHost: TSCUIAHost;
+    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
+    FUIAHost: TUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   private
     FD2D: TD2DCanvas;
@@ -143,7 +143,7 @@ type
     FHotIndex: Integer;
     { 항목 hover 전환 진행률. 주의: 이 창은 TCustomForm 파생이라 TSCCustomControl 의
       부분 전환(ChangeHotPart/PartHoverAlpha)을 물려받지 못해 상태를 직접 든다. }
-    FHotTrans: TSCPartTransition;
+    FHotTrans: TPartTransition;
     FOpeningSubmenu: Boolean;
     FSubWindow: TPopupWindow;
     /// <summary>
@@ -186,7 +186,7 @@ type
     procedure DoScroll(ADelta: Integer);
     procedure DrawToolbarStrip;
     /// <summary>
-    ///   ISCDensityScope — 메뉴에 얹힌 컨트롤은 <b>항상 compact</b>. 메뉴 항목은 9pt
+    ///   IDensityScope — 메뉴에 얹힌 컨트롤은 <b>항상 compact</b>. 메뉴 항목은 9pt
     ///   촘촘한 목록인데 컨트롤만 기본 밀도(10pt·32px)로 앉으면 글자가 혼자 커 보인다.
     /// </summary>
     /// <returns>언제나 <c>cdCompact</c>.</returns>
@@ -230,24 +230,24 @@ type
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
   protected
     // ISCAccessible — UIA 메뉴(urMenu 루트 + 항목 urMenuItem 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -436,7 +436,7 @@ begin
     end;
   end;
   FHotIndex := -1;
-  FHotTrans := TSCPartTransition.Create(Self);
+  FHotTrans := TPartTransition.Create(Self);
   FSubWindow := nil;
   FClosing := False;
   FScrollOffset := 0;
@@ -538,7 +538,7 @@ begin
   FreeAndNil(FHotTrans);
 
   // UIA 프로바이더 정리 — 무효화·연결 해제·SendMessage 컨텍스트 예외 처리까지
-  // TSCUIAHost.Release 안에 있다.
+  // TUIAHost.Release 안에 있다.
   FUIAHost.Release;
 
   { 자식으로 잡아 둔 앱 컨트롤을 먼저 놓아 준다 — inherited 가 자식을 해제하기 전에. }
@@ -553,7 +553,7 @@ end;
 
 procedure TPopupWindow.WMGetObject(var AMessage: TMessage);
 begin
-  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
+  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
   begin
     inherited;
@@ -2464,7 +2464,7 @@ end;
   실행한다(서브메뉴는 열릴 때 그 자체가 별도 TPopupWindow=별도 Menu 로 접근 가능해지므로,
   이번 범위에서는 서브메뉴 보유 항목에 별도 ExpandCollapse 패턴을 달지 않는다). }
 
-function TPopupWindow.UIARole: TSCUIARole;
+function TPopupWindow.UIARole: TUIARole;
 begin
   Result := urMenu;
 end;
@@ -2483,7 +2483,7 @@ begin
   Result := '';
 end;
 
-function TPopupWindow.UIAPatterns: TSCUIAPatterns;
+function TPopupWindow.UIAPatterns: TUIAPatterns;
 begin
   // 메뉴 루트 자체는 선택형 컨테이너가 아니다(항목이 Invoke 로 실행됨) — 패턴 없음.
   Result := [];
@@ -2499,7 +2499,7 @@ begin
   // 메뉴 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TPopupWindow.UIAToggleState: TSCUIAToggle;
+function TPopupWindow.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2519,9 +2519,9 @@ begin
   // no-op.
 end;
 
-function TPopupWindow.UIAElements: TSCUIAElements;
+function TPopupWindow.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -2530,7 +2530,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -2543,7 +2543,7 @@ begin
       var LTopLeft := ClientToScreen(FItems[I].Bounds.TopLeft);
       var LBotRight := ClientToScreen(FItems[I].Bounds.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urMenuItem;
       LElement.Name := SCUIACaptionName(FItems[I].Caption);
@@ -2643,9 +2643,9 @@ begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TPopupWindow.UIARange: TSCUIARange;
+function TPopupWindow.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPopupWindow.UIARangeSetValue(const AValue: Double);

@@ -6,7 +6,7 @@
 //
 // - ISCAccessible: 컨트롤이 자신의 UIA 시맨틱(역할·이름·값·패턴 등)을 제공하기 위해
 //   구현하는 opt-in 인터페이스.
-// - TSCUIAProvider: WM_GETOBJECT 응답용 루트 프로바이더(단일 요소 = 자식 없음).
+// - TUIAProvider: WM_GETOBJECT 응답용 루트 프로바이더(단일 요소 = 자식 없음).
 //   WM_GETOBJECT 처리는 소비자(SCBase.TSCCustomControl.WMGetObject)가 인라인으로 수행한다.
 
 unit SCUIAProvider;
@@ -19,7 +19,7 @@ uses
   System.Classes,
   System.Types,
   Winapi.Windows,
-  Winapi.Messages,   { TMessage — TSCUIAHost.HandleGetObject }
+  Winapi.Messages,   { TMessage — TUIAHost.HandleGetObject }
   Winapi.ActiveX,
   Vcl.Controls,
   Vcl.Forms,
@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>UIA 컨트롤 역할. SC 컨트롤이 자신을 어떤 UIA ControlType 으로 노출할지 지정한다.</summary>
-  TSCUIARole = (
+  TUIARole = (
     urPane,
     urGroup,
     urButton,
@@ -73,7 +73,7 @@ type
   );
 
   /// <summary>SC 컨트롤이 지원하는 UIA 패턴 종류.</summary>
-  TSCUIAPattern = (
+  TUIAPattern = (
     upInvoke,
     upValue,
     upToggle,
@@ -92,17 +92,17 @@ type
     upText
   );
   /// <summary>광고할 UIA 패턴 종류들의 집합. 광고하지 않은 패턴은 GetPatternProvider 가 nil 을 돌려준다.</summary>
-  TSCUIAPatterns = set of TSCUIAPattern;
+  TUIAPatterns = set of TUIAPattern;
 
   /// <summary>토글(체크박스 등) 상태.</summary>
-  TSCUIAToggle = (
+  TUIAToggle = (
     utOff,
     utOn,
     utIndeterminate
   );
 
   /// <summary>Scroll 패턴의 스크롤 증분(UIA ScrollAmount 의 SC 대응 열거형).</summary>
-  TSCUIAScrollAmount = (
+  TUIAScrollAmount = (
     saNoAmount,
     saSmallDecrement,
     saLargeDecrement,
@@ -115,7 +115,7 @@ type
   /// 퍼센트·뷰 크기는 UIA 규약대로 0~100 범위이며, 해당 축이 스크롤 불가면
   /// 퍼센트는 <c>UIA_ScrollPatternNoScroll</c>(-1), 뷰 크기는 100 으로 보고한다.
   /// </summary>
-  TSCUIAScrollInfo = record
+  TUIAScrollInfo = record
     HorizontallyScrollable: Boolean;
     VerticallyScrollable: Boolean;
     HorizontalScrollPercent: Double;
@@ -125,24 +125,24 @@ type
   end;
 
   /// <summary>컨트롤 내부 논리 요소(셀·항목 등) 1개의 UIA 메타데이터.</summary>
-  TSCUIAElement = record
+  TUIAElement = record
     Id: Integer;
-    Role: TSCUIARole;
+    Role: TUIARole;
     Name: string;
     Value: string;
     AutomationId: string; // UIA AutomationId. 빈 문자열이면 미보고(VT_EMPTY) — 제로필 안전 설계라
                           // 이 필드를 채우지 않는 기존 producer(그리드 셀 등)는 종전과 동일하다.
     Bounds: TRect;
-    Patterns: TSCUIAPatterns;
+    Patterns: TUIAPatterns;
     Row: Integer;
     Col: Integer;
     Selected: Boolean;
     Checked: Boolean;     // 체크박스형 항목의 체크 상태(기본 False, 기존 소비자 무영향)
     Editable: Boolean;    // 항목 값 쓰기(ValuePattern.SetValue) 허용 여부.
-                          // 주의: 제로필 안전 설계: Default(TSCUIAElement) 는 False = 읽기전용 이므로
+                          // 주의: 제로필 안전 설계: Default(TUIAElement) 는 False = 읽기전용 이므로
                           // 이 필드를 채우지 않는 기존 producer 는 종전대로 읽기전용으로 보고된다
                           // (ParentId 처럼 "기본값이 위험한 쪽"이 되지 않도록 의도적으로 반전 명명).
-    Enabled: Boolean;     // 항목 활성화 상태. 주의: Default(TSCUIAElement) 제로필은 False 이므로
+    Enabled: Boolean;     // 항목 활성화 상태. 주의: Default(TUIAElement) 제로필은 False 이므로
                           // 요소를 생성하는 모든 producer 가 반드시 명시 설정해야 한다(True 또는 실제값).
                           // 미설정 시 프래그먼트가 비활성으로 오보고된다.
     Focused: Boolean;     // 이 항목이 현재 키보드 포커스를 가졌는지(UIA HasKeyboardFocus).
@@ -158,16 +158,16 @@ type
                           // 이 필드를 채우지 않는 기존 producer 는 종전과 동일하다.
                           // 태그는 프래그먼트가 UIA 로 넘길 때 걷으므로 원본 힌트를 그대로 넣으면 된다.
   end;
-  TSCUIAElements = TArray<TSCUIAElement>;
+  TUIAElements = TArray<TUIAElement>;
 
   /// <summary>
   /// RangeValue 패턴(IRangeValueProvider)에 필요한 값 묶음. 인터페이스 비대화를 막기 위해
   /// 값·최소·최대·증분을 레코드 하나로 묶어 <see cref="ISCAccessible.UIARange"/> 로 반환한다.
-  /// RangeValue 패턴을 지원하지 않는 컨트롤은 기본값(Default(TSCUIARange), 전부 0/True)을
-  /// 반환하면 되고, 실제로는 <see cref="TSCUIAPatterns"/> 에 upRangeValue 가 없으면
+  /// RangeValue 패턴을 지원하지 않는 컨트롤은 기본값(Default(TUIARange), 전부 0/True)을
+  /// 반환하면 되고, 실제로는 <see cref="TUIAPatterns"/> 에 upRangeValue 가 없으면
   /// GetPatternProvider 가 조회 자체를 생략한다.
   /// </summary>
-  TSCUIARange = record
+  TUIARange = record
     Value: Double;
     Min: Double;
     Max: Double;
@@ -182,7 +182,7 @@ type
   /// 70종을 넘어 계약을 확장하면 전부 수정해야 한다. 프로바이더는 <c>Supports</c> 로 선택적으로
   /// 조회하며, 미구현(또는 빈 값)이면 컴포넌트 <c>Name</c> 으로 폴백한다.
   /// </summary>
-  ISCUIAAutomationId = interface
+  IUIAAutomationId = interface
     ['{3F2A1C64-9E5B-4D77-8A31-6C0E2B4F91D5}']
     /// <summary>UIA AutomationId 속성 값(빈 문자열이면 프로바이더가 컴포넌트 Name 으로 폴백).</summary>
     function UIAAutomationId: string;
@@ -203,7 +203,7 @@ type
   ///   주의: <b>디자이너에서 새로 넣을 것이 없다</b> — 라벨의 <c>FocusControl</c> 은 Alt
   ///   액셀러레이터 때문에 <b>이미 연결해 두는</b> 값이다. 그 연결을 이름으로도 쓴다.
   /// </remarks>
-  ISCUIALabelFor = interface
+  IUIALabelFor = interface
     ['{7A5C1E42-9D31-4B6A-8C0F-2E4B7D915AC3}']
     /// <summary>이름을 대신 줄 대상. 없으면 <c>nil</c>.</summary>
     function UIALabelTarget: TWinControl;
@@ -215,10 +215,10 @@ type
   ///   컨트롤이 UIA <c>AccessKey</c>(예: <c>Alt+C</c>)를 알릴 때 구현하는 opt-in 인터페이스.
   /// </summary>
   /// <remarks>
-  ///   <see cref="ISCAccessible"/> 를 넓히지 않고 따로 둔 이유는 <see cref="ISCUIAAutomationId"/> 와 같다.
+  ///   <see cref="ISCAccessible"/> 를 넓히지 않고 따로 둔 이유는 <see cref="IUIAAutomationId"/> 와 같다.
   ///   값은 대개 <see cref="SCUIACaptionAccessKey"/> 로 만든다.
   /// </remarks>
-  ISCUIAAccessKey = interface
+  IUIAAccessKey = interface
     ['{C4E1B7A2-5D93-4F0E-9B6A-1F2D8C3E7A40}']
     /// <summary>UIA AccessKey 속성 값. 없으면 빈 문자열.</summary>
     function UIAAccessKey: string;
@@ -226,25 +226,25 @@ type
 
   /// <summary>
   /// SC 컨트롤이 UIA 시맨틱을 제공하기 위해 구현하는 opt-in 인터페이스.
-  /// 컨트롤이 이 인터페이스를 구현하면 TSCUIAProvider 가 이를 통해 역할·이름·값·패턴을
+  /// 컨트롤이 이 인터페이스를 구현하면 TUIAProvider 가 이를 통해 역할·이름·값·패턴을
   /// 조회하고, 미구현 시에는 기본 폴백(Hint/Name, urPane)을 사용한다.
   /// </summary>
   ISCAccessible = interface
     ['{66B79D45-0720-40F4-912D-13C43E0EA52B}']
     /// <summary>컨트롤의 UIA 역할(ControlType 매핑 소스).</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name 속성 값.</summary>
     function  UIAName: string;
     /// <summary>UIA Value 패턴의 현재 값.</summary>
     function  UIAValue: string;
     /// <summary>컨트롤이 지원하는 UIA 패턴 집합.</summary>
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     /// <summary>컨트롤 활성화 여부(IsEnabled).</summary>
     function  UIAEnabled: Boolean;
     /// <summary>Invoke 패턴 실행(버튼 클릭 등).</summary>
     procedure UIAInvoke;
     /// <summary>Toggle 패턴 현재 상태.</summary>
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     /// <summary>Toggle 패턴 상태 전환.</summary>
     procedure UIAToggle;
     /// <summary>Value 패턴 읽기 전용 여부.</summary>
@@ -253,7 +253,7 @@ type
     /// <param name="AValue">설정할 새 값.</param>
     procedure UIASetValue(const AValue: string);
     /// <summary>컨트롤 내부 논리 요소(셀·항목 등) 목록.</summary>
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     /// <summary>지정 내부 요소를 Invoke.</summary>
     /// <param name="AId">대상 요소 Id.</param>
     procedure UIAElementInvoke(const AId: Integer);
@@ -272,8 +272,8 @@ type
     /// <param name="AId">대상 요소 Id.</param>
     procedure UIAElementToggle(const AId: Integer);
     /// <summary>RangeValue 패턴(IRangeValueProvider)의 현재 값 묶음. 미지원 컨트롤은
-    /// 기본값(Default(TSCUIARange))을 반환한다(무해 — upRangeValue 미광고 시 조회되지 않음).</summary>
-    function  UIARange: TSCUIARange;
+    /// 기본값(Default(TUIARange))을 반환한다(무해 — upRangeValue 미광고 시 조회되지 않음).</summary>
+    function  UIARange: TUIARange;
     /// <summary>RangeValue 패턴의 SetValue 요청을 처리한다(범위로 클램프 후 반영). 미지원/읽기전용
     /// 컨트롤은 no-op.</summary>
     /// <param name="AValue">설정할 새 값.</param>
@@ -293,7 +293,7 @@ type
   /// 구현하는 확장 인터페이스. SelectionPattern 의 CanSelectMultiple 이 이 인터페이스
   /// 구현 여부(Supports)로 실제 값을 반영한다. 미구현 컨트롤은 기존처럼 False 로 보고된다.
   /// </summary>
-  ISCAccessibleMultiSelect = interface
+  IAccessibleMultiSelect = interface
     ['{B0C75D8B-25D4-4253-85F5-694DDE2B9897}']
     /// <summary>이 컨트롤이 현재 다중 선택을 허용하는지 여부(예: FMultiSelect).</summary>
     function UIACanSelectMultiple: Boolean;
@@ -311,15 +311,15 @@ type
   ///   선택은 보통 몇 개라 전량 스냅샷보다 훨씬 싸다.</para>
   ///   <para>미구현 컨트롤은 종전대로 스냅샷을 훑는다(무회귀).</para>
   /// </remarks>
-  ISCAccessibleSelectionState = interface
+  IAccessibleSelectionState = interface
     ['{5D3E9A47-1C86-4B02-9F5D-7A24E8B0C316}']
     /// <summary>현재 선택된 요소 전부. 화면 밖 요소도 포함한다.</summary>
     /// <returns>선택된 요소 배열. 선택이 없으면 빈 배열.</returns>
-    function UIASelectedElements: TSCUIAElements;
+    function UIASelectedElements: TUIAElements;
   end;
 
   /// <summary>내부 요소 값을 쓰는 선택적 인터페이스. 구현하지 않은 컨트롤은 값 쓰기를 지원하지 않는다.</summary>
-  ISCAccessibleEditable = interface
+  IAccessibleEditable = interface
     ['{9C1D4E3A-5B77-42F0-9E58-1D6B0C7A4F82}']
     /// <summary>지정 내부 요소에 새 값을 설정한다(정식 커밋 경로 사용). 읽기전용·비활성 요소는 무시(no-op).</summary>
     /// <param name="AId">대상 요소 Id.</param>
@@ -336,7 +336,7 @@ type
   /// 미구현 컨트롤은 종전처럼 요소 스냅샷의 max(Row/Col)+1 로 폴백한다(무회귀). 스냅샷은 가시
   /// 요소만 담으므로 그 값은 스크롤 위치에 따라 변한다 — 그리드는 반드시 이 인터페이스를 구현해야 한다.
   /// </remarks>
-  ISCAccessibleGrid = interface
+  IAccessibleGrid = interface
     ['{2E7B8A15-6F04-4C9B-B3D1-0A5E9C2F7B64}']
     /// <summary>그리드의 총 행 수(스크롤 위치와 무관).</summary>
     function  UIAGridRowCount: Integer;
@@ -356,14 +356,14 @@ type
   /// 프로바이더는 <c>UIAPatterns</c> 에 <c>upScroll</c> 이 있고 이 인터페이스를 구현한 컨트롤에만
   /// Scroll 패턴을 부착한다(둘 중 하나라도 없으면 패턴 미광고 — 죽은 패턴 방지).
   /// </remarks>
-  ISCAccessibleScroll = interface
+  IAccessibleScroll = interface
     ['{7A4F0C36-9B21-4D58-8E0A-3C6D1B7E52F9}']
     /// <summary>현재 스크롤 상태(가능 여부·퍼센트·뷰 크기).</summary>
-    function  UIAScrollInfo: TSCUIAScrollInfo;
+    function  UIAScrollInfo: TUIAScrollInfo;
     /// <summary>지정 증분만큼 스크롤한다.</summary>
     /// <param name="AHorz">수평 증분(saNoAmount=변경 없음).</param>
     /// <param name="AVert">수직 증분(saNoAmount=변경 없음).</param>
-    procedure UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+    procedure UIAScroll(const AHorz, AVert: TUIAScrollAmount);
     /// <summary>스크롤 위치를 퍼센트(0~100)로 설정한다. 음수(UIA_ScrollPatternNoScroll)는 해당 축 변경 없음.</summary>
     /// <param name="AHorzPercent">수평 위치(0~100), 음수면 유지.</param>
     /// <param name="AVertPercent">수직 위치(0~100), 음수면 유지.</param>
@@ -382,7 +382,7 @@ type
   /// 윈도우 포커스를 준 뒤 해당 요소를 현재 항목(그리드의 현재 셀 등)으로 만들어야 하며, 요소 스냅샷의
   /// <c>Focused</c> 필드로 그 상태를 보고해야 한다(HasKeyboardFocus).
   /// </remarks>
-  ISCAccessibleFocus = interface
+  IAccessibleFocus = interface
     ['{5D3E6B21-08AF-4C1E-9B72-4E1F8A0D63C7}']
     /// <summary>지정 내부 요소에 키보드 포커스를 준다(컨트롤 포커스 + 현재 항목 이동). 미해당 요소는 no-op.</summary>
     /// <param name="AId">대상 요소 Id.</param>
@@ -398,7 +398,7 @@ type
   /// 미구현 컨트롤은 AddToSelection 이 종전대로 단일 Select 로 격하되고, RemoveFromSelection 은
   /// <b>거짓 성공 대신</b> <c>UIA_E_INVALIDOPERATION</c> 를 반환한다(실제로 아무 일도 하지 않았음을 정직하게 보고).
   /// </remarks>
-  ISCAccessibleSelectionEdit = interface
+  IAccessibleSelectionEdit = interface
     ['{4A9F2D70-3C18-4E6B-9F45-8B27C1E0D5A3}']
     /// <summary>지정 요소를 현재 선택 집합에 추가한다.</summary>
     /// <param name="AId">대상 요소 Id.</param>
@@ -411,27 +411,27 @@ type
   end;
 
   /// <summary>요소 선택 가감 요청의 처리 결과.</summary>
-  TSCUIASelectResult = (
-    usrNotSupported,  // 컨트롤이 ISCAccessibleSelectionEdit 미구현
+  TUIASelectResult = (
+    usrNotSupported,  // 컨트롤이 IAccessibleSelectionEdit 미구현
     usrFailed,        // 구현했으나 처리 거부(다중 선택 미허용 등)
     usrOk             // 처리됨
   );
 
   /// <summary>셀 프래그먼트(복합 컨트롤의 내부 요소) — 전방 선언.</summary>
-  TSCUIAFragment = class;
+  TUIAFragment = class;
 
   /// <summary>
   ///   <c>WM_GETOBJECT</c> 응답으로 돌려주는 <b>루트</b> 프로바이더의 공통 조상.
   /// </summary>
   /// <remarks>
-  ///   루트는 종류가 둘이다 — 컨트롤용 <see cref="TSCUIAProvider"/> 와 폼용
-  ///   <see cref="TSCUIAFormProvider"/>. 둘은 구현이 전혀 다르지만 <b>호스팅 쪽에서 보면</b>
+  ///   루트는 종류가 둘이다 — 컨트롤용 <see cref="TUIAProvider"/> 와 폼용
+  ///   <see cref="TUIAFormProvider"/>. 둘은 구현이 전혀 다르지만 <b>호스팅 쪽에서 보면</b>
   ///   생성 방식(대상 컨트롤 하나)과 해제 방식(<c>Invalidate</c>)이 같다.
-  ///   그 공통점만 여기에 모아 <see cref="TSCUIAHost"/> 가 클래스 참조 하나로 둘 다 다룬다.
+  ///   그 공통점만 여기에 모아 <see cref="TUIAHost"/> 가 클래스 참조 하나로 둘 다 다룬다.
   ///   <para>주의: <c>Invalidate</c> 는 <b>반드시</b> 대상 소멸 전에 불러야 한다 — 안 부르면
   ///   UIA 클라이언트가 이미 해제된 컨트롤을 통해 들어와 UAF 가 된다.</para>
   /// </remarks>
-  TSCUIARootProvider = class(TInterfacedObject)
+  TUIARootProvider = class(TInterfacedObject)
   public
     /// <summary>대상 컨트롤을 받아 생성한다(소유하지 않는다).</summary>
     /// <param name="AControl">노출 대상. raw 참조로만 보관한다.</param>
@@ -441,8 +441,8 @@ type
     procedure Invalidate; virtual; abstract;
   end;
 
-  /// <summary>루트 프로바이더 클래스 참조 — <see cref="TSCUIAHost"/> 가 이것으로 만든다.</summary>
-  TSCUIARootProviderClass = class of TSCUIARootProvider;
+  /// <summary>루트 프로바이더 클래스 참조 — <see cref="TUIAHost"/> 가 이것으로 만든다.</summary>
+  TUIARootProviderClass = class of TUIARootProvider;
 
   /// <summary>
   /// WM_GETOBJECT 응답으로 반환되는 SC 컨트롤 루트 UIA 프로바이더.
@@ -457,7 +457,7 @@ type
   /// 셀 프래그먼트는 온디맨드로 생성되며 루트를 인터페이스로 보유해 루트 수명을 유지한다
   /// (루트→셀 단방향, 순환 참조 없음).
   /// </remarks>
-  TSCUIAProvider = class(TSCUIARootProvider, IRawElementProviderSimple,
+  TUIAProvider = class(TUIARootProvider, IRawElementProviderSimple,
     IRawElementProviderFragment, IRawElementProviderFragmentRoot,
     IInvokeProvider, IValueProvider, IToggleProvider, IGridProvider, ITableProvider, IItemContainerProvider,
     ISelectionProvider, ISelectionItemProvider, IRangeValueProvider,
@@ -465,7 +465,7 @@ type
   strict private
     FControl: TWinControl;
     { 요소 스냅숏의 짧은 캐시. 메인 스레드의 클로저 안에서만 읽고 쓴다(SnapshotElements 참조). }
-    FSnapshot: TSCUIAElements;
+    FSnapshot: TUIAElements;
     FSnapshotTick: UInt64;
     FSnapshotValid: Boolean;
     { 캐시를 버리라는 표식(interlocked 0/1) — UIA 스레드가 세우고 메인 스레드가 거둔다. }
@@ -473,13 +473,13 @@ type
     function  Acc(out AAcc: ISCAccessible): Boolean;
     function  RootAutomationId: string;
     function  RootName: string;
-    function  RootRole: TSCUIARole;
-    /// <summary>컨트롤의 총 행/열 수(ISCAccessibleGrid). 미구현이면 False 를 반환하고 스냅샷 폴백을 쓴다.</summary>
+    function  RootRole: TUIARole;
+    /// <summary>컨트롤의 총 행/열 수(IAccessibleGrid). 미구현이면 False 를 반환하고 스냅샷 폴백을 쓴다.</summary>
     function  GridCounts(out ARowCount, AColCount: Integer): Boolean;
-    /// <summary>컨트롤의 현재 스크롤 상태(ISCAccessibleScroll). 미구현이면 "스크롤 불가" 기본값.</summary>
-    function  ScrollInfo: TSCUIAScrollInfo;
+    /// <summary>컨트롤의 현재 스크롤 상태(IAccessibleScroll). 미구현이면 "스크롤 불가" 기본값.</summary>
+    function  ScrollInfo: TUIAScrollInfo;
     /// <summary>HWND 없는 자식 컨트롤(라벨 등)을 요소 스냅샷에 덧붙인다. 반드시 메인 스레드에서 호출.</summary>
-    procedure AppendGraphicChildren(var AElements: TSCUIAElements);
+    procedure AppendGraphicChildren(var AElements: TUIAElements);
   strict protected
     /// <summary>노출 대상. <c>Invalidate</c> 뒤에는 <c>nil</c>.</summary>
     /// <remarks>
@@ -496,7 +496,7 @@ type
     /// <summary>대상 컨트롤이 아직 유효한지(Invalidate 전) 반환한다. 스레드 무관(원자적 포인터 nil 검사).</summary>
     function  IsControlValid: Boolean;
     /// <summary>대상 컨트롤의 내부 요소(셀) 스냅샷을 메인 스레드에서 조회해 값복사로 반환한다.</summary>
-    function  SnapshotElements: TSCUIAElements;
+    function  SnapshotElements: TUIAElements;
     /// <summary>캐시해 둔 요소 스냅숏을 버리게 한다 — 접근성 동작이 컨트롤을 바꾼 직후에 부른다.</summary>
     procedure MarkSnapshotStale;
     /// <summary>지정 Id 의 내부 요소를 선택한다(메인 스레드 마샬링).</summary>
@@ -515,29 +515,29 @@ type
     /// <summary>지정 Id 의 내부 요소에 값을 설정한다(메인 스레드 마샬링).</summary>
     /// <param name="AId">대상 요소 Id.</param>
     /// <param name="AValue">설정할 새 값.</param>
-    /// <returns>컨트롤이 <see cref="ISCAccessibleEditable"/> 를 구현하고 예외 없이 처리했으면 True.</returns>
+    /// <returns>컨트롤이 <see cref="IAccessibleEditable"/> 를 구현하고 예외 없이 처리했으면 True.</returns>
     function  SetElementValue(const AId: Integer; const AValue: string): Boolean;
     /// <summary>지정 Id 의 내부 요소가 보이도록 스크롤한다(메인 스레드 마샬링).</summary>
     /// <param name="AId">대상 요소 Id.</param>
-    /// <returns>컨트롤이 <see cref="ISCAccessibleScroll"/> 를 구현했으면 True.</returns>
+    /// <returns>컨트롤이 <see cref="IAccessibleScroll"/> 를 구현했으면 True.</returns>
     function  ScrollElementIntoView(const AId: Integer): Boolean;
-    /// <summary>대상 컨트롤이 <see cref="ISCAccessibleScroll"/> 를 구현하는지(ScrollItem 패턴 광고 게이트).</summary>
+    /// <summary>대상 컨트롤이 <see cref="IAccessibleScroll"/> 를 구현하는지(ScrollItem 패턴 광고 게이트).</summary>
     function  SupportsScroll: Boolean;
-    /// <summary>대상 컨트롤이 <see cref="ISCAccessibleFocus"/> 를 구현하는지(IsKeyboardFocusable 보고 게이트).</summary>
+    /// <summary>대상 컨트롤이 <see cref="IAccessibleFocus"/> 를 구현하는지(IsKeyboardFocusable 보고 게이트).</summary>
     /// <returns>구현하면 True — 프래그먼트가 IsKeyboardFocusable=True 로 보고해야 UIA 가 SetFocus 를 허용한다.</returns>
     function  SupportsFocus: Boolean;
     /// <summary>지정 Id 의 내부 요소에 키보드 포커스를 준다(메인 스레드 마샬링).</summary>
     /// <param name="AId">대상 요소 Id.</param>
-    /// <returns>컨트롤이 <see cref="ISCAccessibleFocus"/> 를 구현하고 예외 없이 처리했으면 True.</returns>
+    /// <returns>컨트롤이 <see cref="IAccessibleFocus"/> 를 구현하고 예외 없이 처리했으면 True.</returns>
     function  FocusElement(const AId: Integer): Boolean;
     /// <summary>지정 Id 의 내부 요소를 선택 집합에 추가한다(메인 스레드 마샬링).</summary>
     /// <param name="AId">대상 요소 Id.</param>
     /// <returns>처리 결과(미지원/거부/성공).</returns>
-    function  AddElementToSelection(const AId: Integer): TSCUIASelectResult;
+    function  AddElementToSelection(const AId: Integer): TUIASelectResult;
     /// <summary>지정 Id 의 내부 요소를 선택 집합에서 제거한다(메인 스레드 마샬링).</summary>
     /// <param name="AId">대상 요소 Id.</param>
     /// <returns>처리 결과(미지원/거부/성공).</returns>
-    function  RemoveElementFromSelection(const AId: Integer): TSCUIASelectResult;
+    function  RemoveElementFromSelection(const AId: Integer): TUIASelectResult;
     // IRawElementProviderSimple
     /// <summary>서버 측 프로바이더이며 COM 스레딩을 쓴다고 광고한다.</summary>
     /// <remarks>
@@ -559,7 +559,7 @@ type
     function get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
     /// <summary>임베디드 프래그먼트 루트가 없어 nil 을 돌려준다.</summary>
     function GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
-    /// <summary>컨트롤이 ISCAccessibleFocus 를 구현하면 실제로 포커스를 옮긴다. 옮길 수 없으면 실패를 돌려준다.</summary>
+    /// <summary>컨트롤이 IAccessibleFocus 를 구현하면 실제로 포커스를 옮긴다. 옮길 수 없으면 실패를 돌려준다.</summary>
     function SetFocus: HRESULT; stdcall;
     /// <summary>이 프로바이더 자신이 프래그먼트 루트다.</summary>
     function get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
@@ -598,7 +598,7 @@ type
     /// <summary>항상 행 우선(RowMajor)으로 답한다.</summary>
     function get_RowOrColumnMajor(out pRetVal: RowOrColumnMajor): HRESULT; stdcall;
     /// <summary>요소 목록 중 조건에 맞는 것을 프래그먼트 SAFEARRAY 로(빈 배열 포함).</summary>
-    function  FragmentArray(const AElements: TSCUIAElements; const AWhere: TFunc<TSCUIAElement, Boolean>;
+    function  FragmentArray(const AElements: TUIAElements; const AWhere: TFunc<TUIAElement, Boolean>;
       out pRetVal: SAFEARRAY): HRESULT;
     // IGridProvider
     /// <summary>행·열 위치의 셀 프래그먼트를 찾아 돌려준다.</summary>
@@ -610,7 +610,7 @@ type
     // ISelectionProvider
     /// <summary>선택된 셀 프래그먼트 배열을 돌려준다. 선택이 없으면 빈 배열이다.</summary>
     function GetSelection(out pRetVal: SAFEARRAY): HRESULT; stdcall;
-    /// <summary>다중 선택 가능 여부를 돌려준다. ISCAccessibleMultiSelect 를 구현한 컨트롤만 실제 설정을 따른다.</summary>
+    /// <summary>다중 선택 가능 여부를 돌려준다. IAccessibleMultiSelect 를 구현한 컨트롤만 실제 설정을 따른다.</summary>
     function get_CanSelectMultiple(out pRetVal: BOOL): HRESULT; stdcall;
     /// <summary>선택 필수 여부를 돌려준다. 항상 False 다.</summary>
     function get_IsSelectionRequired(out pRetVal: BOOL): HRESULT; stdcall;
@@ -639,7 +639,7 @@ type
     function get_LargeChange(out pRetVal: Double): HRESULT; stdcall;
     /// <summary>작은 증분을 돌려준다.</summary>
     function get_SmallChange(out pRetVal: Double): HRESULT; stdcall;
-    // IExpandCollapseProvider — 루트 자체의 확장/축소(콤보박스 드롭다운 등). TSCUIAFragment 와
+    // IExpandCollapseProvider — 루트 자체의 확장/축소(콤보박스 드롭다운 등). TUIAFragment 와
     // 동일 RTL 시그니처(Winapi.UIAutomation.IExpandCollapseProvider).
     /// <summary>컨트롤 자신을 펼친다(메인 스레드).</summary>
     function Expand: HRESULT; stdcall;
@@ -647,7 +647,7 @@ type
     function Collapse: HRESULT; stdcall;
     /// <summary>펼침 상태를 돌려준다.</summary>
     function get_ExpandCollapseState(out pRetVal: ExpandCollapseState): HRESULT; stdcall;
-    // IScrollProvider — 컨트롤이 upScroll 광고 + ISCAccessibleScroll 구현 시에만 패턴이 부착된다.
+    // IScrollProvider — 컨트롤이 upScroll 광고 + IAccessibleScroll 구현 시에만 패턴이 부착된다.
     /// <summary>UIA 스크롤 증분을 SC 증분으로 옮겨 컨트롤에 위임한다.</summary>
     function Scroll(horizontalAmount: ScrollAmount; verticalAmount: ScrollAmount): HRESULT; stdcall;
     /// <summary>지정한 퍼센트(0~100) 위치로 스크롤한다.</summary>
@@ -671,7 +671,7 @@ type
   /// <b>AutomationId 와 자식 트리</b>만 우리가 낸다.
   /// </summary>
   /// <remarks>
-  /// 주의: <b>속성을 우리가 말하면 안 된다.</b> <see cref="TSCUIAProvider"/> 의 <c>GetPropertyValue</c>
+  /// 주의: <b>속성을 우리가 말하면 안 된다.</b> <see cref="TUIAProvider"/> 의 <c>GetPropertyValue</c>
   /// 를 그대로 쓰면 창의 ControlType 이 <c>Window</c> 가 아니라 <c>Pane</c> 으로 보고되고 캡션도
   /// 덮여 UIA 트리가 망가진다. 그래서 <c>GetPropertyValue</c>·<c>GetPatternProvider</c> 만
   /// 다시 구현해 AutomationId 를 뺀 나머지를 <c>Unassigned</c>/<c>nil</c> 로 돌려준다.
@@ -679,11 +679,11 @@ type
   /// 주의: <b>그렇다고 프래그먼트까지 버리면 안 된다</b>. <c>IRawElementProviderSimple</c>
   /// <b>하나만</b> 구현하면 <c>Navigate</c> 가 없어 <b>폼 바로 밑에 놓인 창 없는 자식(라벨)이
   /// UIA 트리에 아예 안 올라간다</b>. 컨테이너(탭 페이지·패널) 안의 라벨은 그 컨테이너의
-  /// <see cref="TSCUIAProvider"/> 가 내주므로 <b>우연히</b> 보이고, 폼 직속 라벨만 조용히
+  /// <see cref="TUIAProvider"/> 가 내주므로 <b>우연히</b> 보이고, 폼 직속 라벨만 조용히
   /// 사라진다 — 화면 낭독도 NVDA 도 못 읽는다.
-  /// 그래서 <see cref="TSCUIAProvider"/> 에서 파생해 <c>AppendGraphicChildren</c> 을 그대로 물려받는다.
+  /// 그래서 <see cref="TUIAProvider"/> 에서 파생해 <c>AppendGraphicChildren</c> 을 그대로 물려받는다.
   /// </remarks>
-  TSCUIAFormProvider = class(TSCUIAProvider, IRawElementProviderSimple)
+  TUIAFormProvider = class(TUIAProvider, IRawElementProviderSimple)
   public
     // IRawElementProviderSimple — 이 둘만 폼 규약으로 덮는다.
     /// <summary>패턴을 하나도 주지 않는다. 창의 Window·Transform 패턴은 OS 기본 프로바이더가 담당한다.</summary>
@@ -695,7 +695,7 @@ type
   /// <summary>
   /// 복합 컨트롤(그리드)의 내부 셀 1개를 UIA 트리에 노출하는 프래그먼트(잎 요소).
   /// IRawElementProviderSimple/Fragment + IGridItemProvider + ISelectionItemProvider 를
-  /// 구현한다. 루트(TSCUIAProvider)를 온디맨드로 참조하며, 셀 스냅샷(FElement)은 값복사다.
+  /// 구현한다. 루트(TUIAProvider)를 온디맨드로 참조하며, 셀 스냅샷(FElement)은 값복사다.
   /// </summary>
   /// <remarks>
   /// 루트를 인터페이스(FRootIntf)로 보유해 루트 수명을 유지한다 — FRoot(typed) 포인터는
@@ -703,23 +703,23 @@ type
   /// 순환 참조가 없다. 루트 컨트롤이 무효화(Invalidate)되면 셀 메서드도
   /// UIA_E_ELEMENTNOTAVAILABLE 를 반환한다.
   /// </remarks>
-  TSCUIAFragment = class(TInterfacedObject, IRawElementProviderSimple,
+  TUIAFragment = class(TInterfacedObject, IRawElementProviderSimple,
     IRawElementProviderFragment, IGridItemProvider, ITableItemProvider, ISelectionItemProvider,
     IValueProvider, IInvokeProvider, IExpandCollapseProvider, IToggleProvider,
     IScrollItemProvider, IVirtualizedItemProvider)
   strict private
-    FRoot: TSCUIAProvider;
+    FRoot: TUIAProvider;
     FRootIntf: IRawElementProviderFragmentRoot;
-    FElement: TSCUIAElement;
+    FElement: TUIAElement;
     /// <summary>같은 ParentId(형제) 그룹에서 문서 순서 기준 ADelta 만큼 떨어진 형제 프래그먼트.</summary>
-    function  SiblingAt(const AElements: TSCUIAElements; ADelta: Integer): IRawElementProviderFragment;
+    function  SiblingAt(const AElements: TUIAElements; ADelta: Integer): IRawElementProviderFragment;
     /// <summary>ParentId 가 현재 요소 Id 인 자식 요소 중 첫(AFirst=True)/마지막 프래그먼트.</summary>
-    function  ChildEdge(const AElements: TSCUIAElements; AFirst: Boolean): IRawElementProviderFragment;
+    function  ChildEdge(const AElements: TUIAElements; AFirst: Boolean): IRawElementProviderFragment;
   public
     /// <summary>루트 프로바이더와 셀 스냅샷으로 셀 프래그먼트를 생성한다.</summary>
     /// <param name="ARoot">부모 루트 프로바이더(인터페이스로 보유해 수명 유지).</param>
     /// <param name="AElement">셀 메타데이터 스냅샷(값복사).</param>
-    constructor Create(ARoot: TSCUIAProvider; const AElement: TSCUIAElement);
+    constructor Create(ARoot: TUIAProvider; const AElement: TUIAElement);
     // IRawElementProviderSimple
     /// <summary>루트와 같이 서버 측 프로바이더이며 COM 스레딩을 쓴다고 광고한다.</summary>
     function get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
@@ -738,7 +738,7 @@ type
     function get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
     /// <summary>임베디드 프래그먼트 루트가 없어 nil 을 돌려준다.</summary>
     function GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
-    /// <summary>ISCAccessibleFocus 를 구현한 컨트롤이면 실제로 포커스를 옮긴다. 그리드는 해당 셀로 이동한다.</summary>
+    /// <summary>IAccessibleFocus 를 구현한 컨트롤이면 실제로 포커스를 옮긴다. 그리드는 해당 셀로 이동한다.</summary>
     function SetFocus: HRESULT; stdcall;
     /// <summary>루트 프래그먼트(FRootIntf)를 돌려준다.</summary>
     function get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
@@ -791,7 +791,7 @@ type
     function Toggle: HRESULT; stdcall;
     /// <summary>스냅샷의 체크 상태를 돌려준다.</summary>
     function get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
-    // IScrollItemProvider — 화면 밖 요소를 보이게 스크롤(컨트롤이 ISCAccessibleScroll 구현 시에만 광고).
+    // IScrollItemProvider — 화면 밖 요소를 보이게 스크롤(컨트롤이 IAccessibleScroll 구현 시에만 광고).
     /// <summary>루트의 ScrollElementIntoView 로 셀이 보이도록 스크롤한다.</summary>
     function ScrollIntoView: HRESULT; stdcall;
     // IVirtualizedItemProvider — ItemContainer 로 찾은 화면 밖 셀을 실체화(= 보이게 스크롤).
@@ -826,10 +826,10 @@ type
   ///   주의: <c>Release</c> 는 <b>반드시 <c>inherited Destroy</c> 앞</b>에서 불러야 한다. 핸들이
   ///   사라진 뒤에는 UIA 가 이미 해제된 컨트롤을 통해 들어올 수 있다.
   /// </remarks>
-  TSCUIAHost = record
+  TUIAHost = record
   private
     FProvider: IRawElementProviderSimple;   { RC 보유 — 컨트롤이 프로바이더 수명을 쥔다 }
-    FProviderObj: TSCUIARootProvider;       { Invalidate 호출용 raw 참조(소유하지 않음) }
+    FProviderObj: TUIARootProvider;       { Invalidate 호출용 raw 참조(소유하지 않음) }
   public
     /// <summary>
     ///   <c>WM_GETOBJECT</c> 를 처리한다. 루트 요청이면 프로바이더를 만들어(최초 1회) 응답을
@@ -839,10 +839,10 @@ type
     /// <param name="AControl">프로바이더가 가리킬 컨트롤. 소멸 중이면 아무것도 하지 않는다.</param>
     /// <param name="AMessage">처리할 메시지. True 를 반환할 때만 Result 를 채운다.</param>
     /// <param name="AProviderClass">만들 루트 프로바이더 클래스. 생략하면
-    ///   <see cref="TSCUIAProvider"/>(컨트롤용). 폼은 <see cref="TSCUIAFormProvider"/> 를 넘긴다.</param>
+    ///   <see cref="TUIAProvider"/>(컨트롤용). 폼은 <see cref="TUIAFormProvider"/> 를 넘긴다.</param>
     /// <returns>이 도우미가 응답했으면 True.</returns>
     function  HandleGetObject(AControl: TWinControl; var AMessage: TMessage;
-      AProviderClass: TSCUIARootProviderClass = nil): Boolean;
+      AProviderClass: TUIARootProviderClass = nil): Boolean;
 
     /// <summary>
     ///   프로바이더를 무효화·연결 해제하고 참조를 버린다. 여러 번 불러도 안전하다.
@@ -860,7 +860,7 @@ type
 
     /// <summary>프로바이더가 아직 없으면 지금 만든다(이미 있으면 아무것도 하지 않는다).</summary>
     /// <param name="AControl">프로바이더가 가리킬 컨트롤. 소멸 중이면 만들지 않는다.</param>
-    /// <param name="AProviderClass">만들 루트 프로바이더 클래스. 생략하면 <see cref="TSCUIAProvider"/>.</param>
+    /// <param name="AProviderClass">만들 루트 프로바이더 클래스. 생략하면 <see cref="TUIAProvider"/>.</param>
     /// <remarks>
     ///   주의: <b>통지를 내기 전에 이것을 불러야 한다.</b> 프로바이더는 원래 <c>WM_GETOBJECT</c> 가
     ///   와야 생기는데, 그 물음은 <b>통지보다 늦게</b> 올 수 있다. 그러면 컨트롤의
@@ -873,7 +873,7 @@ type
     ///   통지마다 불러도 비용이 없다.</para>
     /// </remarks>
     procedure EnsureProvider(AControl: TWinControl;
-      AProviderClass: TSCUIARootProviderClass = nil);
+      AProviderClass: TUIARootProviderClass = nil);
 
     /// <summary>
     ///   이 컨트롤에 <b>포커스가 왔음</b>을 보조기술에 알린다.
@@ -935,10 +935,10 @@ const
   /// </remarks>
   SC_UIA_FULL_EMIT_LIMIT = 1000;
 
-/// <summary>TSCUIARole 을 UIA ControlType Id 로 매핑한다.</summary>
+/// <summary>TUIARole 을 UIA ControlType Id 로 매핑한다.</summary>
 /// <param name="ARole">SC UIA 역할.</param>
 /// <returns>대응하는 UIA_*ControlTypeId 상수(미지정 역할은 Pane).</returns>
-function SCUIARoleToControlTypeId(ARole: TSCUIARole): Integer;
+function SCUIARoleToControlTypeId(ARole: TUIARole): Integer;
 
 /// <summary>요소를 전부 내보낼지(True) 화면에 걸친 것만 낼지(False) 정한다.</summary>
 /// <param name="ACount">컨트롤이 가진 항목의 총 수.</param>
@@ -968,13 +968,13 @@ function SCUIAReadValue(const AAcc: ISCAccessible): string;
 ///   주의: 판정을 <b>한 곳</b>에 둔다. 「구분선은 빼자」가 여러 자리에 흩어지면 늘어날 때
 ///   한쪽만 고쳐진다 — 프로바이더는 빼는데 낭독은 읽는 식이 된다.
 /// </remarks>
-function SCUIARoleIsDecorative(ARole: TSCUIARole): Boolean;
+function SCUIARoleIsDecorative(ARole: TUIARole): Boolean;
 
 type
   /// <summary>표현용 태그를 걷어 평문을 돌려주는 함수의 형태.</summary>
   /// <param name="AText">태그가 섞여 있을 수 있는 원문.</param>
   /// <returns>화면에 보이는 글자와 같은 평문.</returns>
-  TSCUIAPlainTextFunc = function(const AText: string): string;
+  TUIAPlainTextFunc = function(const AText: string): string;
 
 /// <summary>
 ///   이름·도움말에서 표현용 태그를 걷어낼 함수를 등록한다.
@@ -991,7 +991,7 @@ type
 ///   <para>미등록 상태에서는 원문을 그대로 쓴다 — 태그가 없는 컨트롤에는 무해하고,
 ///   FBControls 를 링크하지 않은 앱에서 기능이 죽는 것보다 낫다.</para>
 /// </remarks>
-procedure SCUIASetPlainTextFunc(const AFunc: TSCUIAPlainTextFunc);
+procedure SCUIASetPlainTextFunc(const AFunc: TUIAPlainTextFunc);
 
 /// <summary>그 컨트롤에 포커스를 <b>실제로 줄 수 있는</b> 상태인지 판정합니다.</summary>
 /// <param name="AControl">판정할 컨트롤. <c>nil</c> 이어도 됩니다(False 를 돌려줍니다).</param>
@@ -1010,7 +1010,7 @@ procedure SCUIASetPlainTextFunc(const AFunc: TSCUIAPlainTextFunc);
 /// </remarks>
 function SCCanTakeFocus(AControl: TWinControl): Boolean;
 
-/// <summary>자기를 가리키는 형제 라벨(<see cref="ISCUIALabelFor"/>)의 캡션을 컨트롤의 이름으로 돌려줍니다.</summary>
+/// <summary>자기를 가리키는 형제 라벨(<see cref="IUIALabelFor"/>)의 캡션을 컨트롤의 이름으로 돌려줍니다.</summary>
 /// <param name="AControl">이름을 찾을 대상 컨트롤.</param>
 /// <returns>연결된 라벨이 없으면 빈 문자열.</returns>
 /// <remarks>
@@ -1081,7 +1081,7 @@ end;
 var
   { 표현용 태그 제거기. SCBase(FBControls) 의 initialization 이 등록한다 —
     이 유닛은 SCHtmlText 를 직접 알지 않는다(SCUIASetPlainTextFunc 의 remarks 참조). }
-  GPlainTextFunc: TSCUIAPlainTextFunc = nil;
+  GPlainTextFunc: TUIAPlainTextFunc = nil;
 
 function SCCanTakeFocus(AControl: TWinControl): Boolean;
 begin
@@ -1105,7 +1105,7 @@ begin
     AControl.Visible and AControl.Enabled;
 end;
 
-procedure SCUIASetPlainTextFunc(const AFunc: TSCUIAPlainTextFunc);
+procedure SCUIASetPlainTextFunc(const AFunc: TUIAPlainTextFunc);
 begin
   GPlainTextFunc := AFunc;
 end;
@@ -1126,7 +1126,7 @@ end;
 
 type
   // TWinControl.TabStop 은 protected 다 — 포커스 가능 여부 판정에만 쓰는 캐스트 액세서.
-  TSCTabStopAccess = class(TWinControl);
+  TTabStopAccess = class(TWinControl);
 
 // 주의: oleaut32 SafeArrayPutElement 의 pv 는 요소 타입에 따라 의미가 다르다(문서화된 예외).
 //   - 값 타입(VT_I4 등): pv = **데이터의 주소** — 포인터를 따라가 cbElements 바이트를 복사한다.
@@ -1232,7 +1232,7 @@ begin
 end;
 
 
-function SCUIARoleToControlTypeId(ARole: TSCUIARole): Integer;
+function SCUIARoleToControlTypeId(ARole: TUIARole): Integer;
 begin
   case ARole of
     urButton:
@@ -1311,7 +1311,7 @@ begin
   Result := (ACount >= 0) and (ACount <= SC_UIA_FULL_EMIT_LIMIT);
 end;
 
-function SCUIARoleIsDecorative(ARole: TSCUIARole): Boolean;
+function SCUIARoleIsDecorative(ARole: TUIARole): Boolean;
 begin
   { 지금은 구분선 하나뿐이지만, 장식 판정을 <b>한 곳</b>에 두어 늘릴 때 흩어지지 않게 한다. }
   Result := ARole = urSeparator;
@@ -1376,25 +1376,25 @@ begin
   Result := AAcc.UIAValue;
 end;
 
-{$REGION 'TSCUIAProvider'}
-constructor TSCUIARootProvider.Create(AControl: TWinControl);
+{$REGION 'TUIAProvider'}
+constructor TUIARootProvider.Create(AControl: TWinControl);
 begin
   inherited Create;
   { 대상 보관은 파생 쪽 몫이다 — 컨트롤 루트와 폼 루트가 서로 다른 필드를 쓴다. }
 end;
 
-constructor TSCUIAProvider.Create(AControl: TWinControl);
+constructor TUIAProvider.Create(AControl: TWinControl);
 begin
   inherited Create(AControl);
   FControl := AControl;
 end;
 
-function TSCUIAProvider.Acc(out AAcc: ISCAccessible): Boolean;
+function TUIAProvider.Acc(out AAcc: ISCAccessible): Boolean;
 begin
   Result := Supports(FControl, ISCAccessible, AAcc);
 end;
 
-function TSCUIAProvider.ElementProviderFromPoint(x: Double; y: Double;
+function TUIAProvider.ElementProviderFromPoint(x: Double; y: Double;
   out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
 begin
   if FControl = nil then
@@ -1407,7 +1407,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
+function TUIAProvider.get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
 var
   LRect: TRect;
 begin
@@ -1444,7 +1444,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAProvider.GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1456,7 +1456,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetFocus(out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+function TUIAProvider.GetFocus(out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1467,7 +1467,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
+function TUIAProvider.get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1478,7 +1478,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAProvider.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 var
   LHost: IRawElementProviderSimple;
   LHandle: HWND;
@@ -1516,7 +1516,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
 var
   LReadOnly: Boolean;
 begin
@@ -1547,9 +1547,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
+function TUIAProvider.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
 var
-  LPatterns: TSCUIAPatterns;
+  LPatterns: TUIAPatterns;
   LHasAcc: Boolean;
   LHasScroll: Boolean;
 begin
@@ -1578,7 +1578,7 @@ begin
         LPatterns := LAcc.UIAPatterns;
       end;
 
-      LHasScroll := Supports(FControl, ISCAccessibleScroll);
+      LHasScroll := Supports(FControl, IAccessibleScroll);
     end);
 
   // Self 로부터의 인터페이스 캐스팅은 VCL 무관 → 클로저 밖에서 수행해도 안전.
@@ -1638,7 +1638,7 @@ begin
           pRetVal := Self as IExpandCollapseProvider;
         end;
       UIA_ScrollPatternId:
-        // upScroll 광고 + ISCAccessibleScroll 구현이 둘 다 있을 때만 부착(죽은 패턴 방지).
+        // upScroll 광고 + IAccessibleScroll 구현이 둘 다 있을 때만 부착(죽은 패턴 방지).
         if (upScroll in LPatterns) and LHasScroll then
         begin
           pRetVal := Self as IScrollProvider;
@@ -1649,7 +1649,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: OleVariant): HRESULT; stdcall;
+function TUIAProvider.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: OleVariant): HRESULT; stdcall;
 var
   LValue: OleVariant;
 begin
@@ -1680,8 +1680,8 @@ begin
           LValue := RootAutomationId;
         UIA_AccessKeyPropertyId:
           begin
-            var LKey: ISCUIAAccessKey;
-            if Supports(FControl, ISCUIAAccessKey, LKey) then
+            var LKey: IUIAAccessKey;
+            if Supports(FControl, IUIAAccessKey, LKey) then
             begin
               LValue := LKey.UIAAccessKey;
             end;
@@ -1698,7 +1698,7 @@ begin
           // 주고 타이핑하는 가장 흔한 자동화 시나리오가 막힌다).
           // TabStop 을 함께 보는 이유: 패널·그룹박스 같은 컨테이너도 CanFocus 는 True 라
           // CanFocus 만으로는 포커스 대상이 아닌 것까지 광고하게 된다.
-          LValue := FControl.CanFocus and TSCTabStopAccess(FControl).TabStop;
+          LValue := FControl.CanFocus and TTabStopAccess(FControl).TabStop;
         { 주의: 순수 장식(구분선 등)은 훑기에서 뺀다 — 의미 없는 것을 읽어 주면 정작
           중요한 것이 묻히고, 에이전트는 후보가 늘어 잘못 고른다. }
         UIA_IsControlElementPropertyId:
@@ -1712,7 +1712,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
+function TUIAProvider.get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1726,12 +1726,12 @@ begin
     유닛 주석 참조). 컴파일도 게이트도 잡지 못하고, 증상은 원인에서 멀리 떨어져 나온다.
     같은 등록 방식에서 이 비트만 빼면 다른 프로세스의 조회 64회 중 <b>37회를 워커 스레드로</b>
     받는다. 비트가 있으면 0회다.
-    파생·새 프래그먼트 프로바이더도 마찬가지다(TSCUIAFragment 의 같은 메서드 참조). }
+    파생·새 프래그먼트 프로바이더도 마찬가지다(TUIAFragment 의 같은 메서드 참조). }
   pRetVal := ProviderOptions_ServerSideProvider or ProviderOptions_UseComThreading;
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetRuntimeId(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAProvider.GetRuntimeId(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1743,17 +1743,17 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Control: TWinControl;
+function TUIAProvider.Control: TWinControl;
 begin
   Result := FControl;
 end;
 
-procedure TSCUIAProvider.Invalidate;
+procedure TUIAProvider.Invalidate;
 begin
   FControl := nil;
 end;
 
-function TSCUIAProvider.Invoke: HRESULT; stdcall;
+function TUIAProvider.Invoke: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -1785,9 +1785,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Navigate(direction: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+function TUIAProvider.Navigate(direction: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
 begin
   if FControl = nil then
   begin
@@ -1807,7 +1807,7 @@ begin
         begin
           if LElements[I].ParentId < 0 then
           begin
-            pRetVal := TSCUIAFragment.Create(Self, LElements[I]) as IRawElementProviderFragment;
+            pRetVal := TUIAFragment.Create(Self, LElements[I]) as IRawElementProviderFragment;
             Break;
           end;
         end;
@@ -1819,7 +1819,7 @@ begin
         begin
           if LElements[I].ParentId < 0 then
           begin
-            pRetVal := TSCUIAFragment.Create(Self, LElements[I]) as IRawElementProviderFragment;
+            pRetVal := TUIAFragment.Create(Self, LElements[I]) as IRawElementProviderFragment;
             Break;
           end;
         end;
@@ -1830,18 +1830,18 @@ begin
 end;
 
 /// <summary>
-///   UIA AutomationId — 컨트롤이 <see cref="ISCUIAAutomationId"/> 로 지정한 값을 우선하고,
+///   UIA AutomationId — 컨트롤이 <see cref="IUIAAutomationId"/> 로 지정한 값을 우선하고,
 ///   없거나 비었으면 컴포넌트 <c>Name</c>(예: <c>btnSave</c>)으로 폴백한다. 이 폴백 덕분에
 ///   기존 폼들은 아무 수정 없이도 안정적인 automationId 셀렉터를 갖는다(캡션·언어 변경에
 ///   흔들리는 Name 속성보다 견고).
 /// </summary>
-function TSCUIAProvider.RootAutomationId: string;
+function TUIAProvider.RootAutomationId: string;
 var
-  LAid: ISCUIAAutomationId;
+  LAid: IUIAAutomationId;
 begin
   Result := '';
 
-  if Supports(FControl, ISCUIAAutomationId, LAid) then
+  if Supports(FControl, IUIAAutomationId, LAid) then
   begin
     Result := LAid.UIAAutomationId;
   end;
@@ -1863,8 +1863,8 @@ begin
   var LParent := AControl.Parent;
   for var I := 0 to LParent.ControlCount - 1 do
   begin
-    var LLabel: ISCUIALabelFor;
-    if not Supports(LParent.Controls[I], ISCUIALabelFor, LLabel) then
+    var LLabel: IUIALabelFor;
+    if not Supports(LParent.Controls[I], IUIALabelFor, LLabel) then
     begin
       Continue;
     end;
@@ -1882,7 +1882,7 @@ begin
   end;
 end;
 
-function TSCUIAProvider.RootName: string;
+function TUIAProvider.RootName: string;
 var
   LAcc: ISCAccessible;
 begin
@@ -1913,7 +1913,7 @@ begin
     (「탭」)로 말해 주고, 그것이 정직하다.
     주의: <b>자동화는 <c>AutomationId</c> 로 찾는다</b> — 거기에는 컴포넌트 이름이 그대로
     들어간다(<c>RootAutomationId</c>). 이름과 식별자는 다른 것이고, 섞으면 둘 다 나빠진다.
-    주의: 이름을 주고 싶으면 라벨을 <c>FocusControl</c> 로 잇는다(<c>ISCUIALabelFor</c>). }
+    주의: 이름을 주고 싶으면 라벨을 <c>FocusControl</c> 로 잇는다(<c>IUIALabelFor</c>). }
   Result := TControl(FControl).Hint;
 
   { 주의: 이름은 <b>평문</b>이어야 한다. 힌트는 TSCHintWindow 가 HTML 로 렌더할 수 있어
@@ -1924,7 +1924,7 @@ begin
   Result := PlainText(Result);
 end;
 
-function TSCUIAProvider.RootRole: TSCUIARole;
+function TUIAProvider.RootRole: TUIARole;
 var
   LAcc: ISCAccessible;
 begin
@@ -1944,7 +1944,7 @@ end;
 ///   그대로여서, 뒤이은 키 입력이 엉뚱한 컨트롤로 갔다. 거짓 성공 대신 실제로 옮기고,
 ///   옮길 수 없으면 실패를 정직하게 보고한다.
 /// </remarks>
-function TSCUIAProvider.SetFocus: HRESULT; stdcall;
+function TUIAProvider.SetFocus: HRESULT; stdcall;
 var
   LFocused: Boolean;
 begin
@@ -1979,7 +1979,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.SetValue(val: PChar): HRESULT; stdcall;
+function TUIAProvider.SetValue(val: PChar): HRESULT; stdcall;
 var
   LValue: string;
 begin
@@ -2014,7 +2014,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Toggle: HRESULT; stdcall;
+function TUIAProvider.Toggle: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2046,9 +2046,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
+function TUIAProvider.get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
 var
-  LState: TSCUIAToggle;
+  LState: TUIAToggle;
 begin
   if FControl = nil then
   begin
@@ -2085,7 +2085,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_Value(out pRetVal: PChar): HRESULT; stdcall;
+function TUIAProvider.get_Value(out pRetVal: PChar): HRESULT; stdcall;
 var
   LValue: string;
 begin
@@ -2116,7 +2116,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.SetValue(val: Double): HRESULT; stdcall;
+function TUIAProvider.SetValue(val: Double): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2148,16 +2148,16 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_Value(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_Value(out pRetVal: Double): HRESULT; stdcall;
 var
-  LRange: TSCUIARange;
+  LRange: TUIARange;
 begin
   if FControl = nil then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  LRange := Default(TSCUIARange);
+  LRange := Default(TUIARange);
   RunMain(
     procedure
     var
@@ -2179,16 +2179,16 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_Maximum(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_Maximum(out pRetVal: Double): HRESULT; stdcall;
 var
-  LRange: TSCUIARange;
+  LRange: TUIARange;
 begin
   if FControl = nil then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  LRange := Default(TSCUIARange);
+  LRange := Default(TUIARange);
   RunMain(
     procedure
     var
@@ -2210,16 +2210,16 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_Minimum(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_Minimum(out pRetVal: Double): HRESULT; stdcall;
 var
-  LRange: TSCUIARange;
+  LRange: TUIARange;
 begin
   if FControl = nil then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  LRange := Default(TSCUIARange);
+  LRange := Default(TUIARange);
   RunMain(
     procedure
     var
@@ -2241,16 +2241,16 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_LargeChange(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_LargeChange(out pRetVal: Double): HRESULT; stdcall;
 var
-  LRange: TSCUIARange;
+  LRange: TUIARange;
 begin
   if FControl = nil then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  LRange := Default(TSCUIARange);
+  LRange := Default(TUIARange);
   RunMain(
     procedure
     var
@@ -2272,16 +2272,16 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_SmallChange(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_SmallChange(out pRetVal: Double): HRESULT; stdcall;
 var
-  LRange: TSCUIARange;
+  LRange: TUIARange;
 begin
   if FControl = nil then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  LRange := Default(TSCUIARange);
+  LRange := Default(TUIARange);
   RunMain(
     procedure
     var
@@ -2303,7 +2303,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.IsControlValid: Boolean;
+function TUIAProvider.IsControlValid: Boolean;
 begin
   // 포인터 nil 검사만 수행 — Invalidate 의 단일 대입과 원자적이라 스레드 무관하게 안전.
   Result := FControl <> nil;
@@ -2313,9 +2313,9 @@ const
   // 요소 스냅숏을 다시 쓰는 시한(밀리초). 한 번의 훑기(형제 순회)가 이어지는 동안만 살아 있으면 된다.
   SNAPSHOT_CACHE_MS = 50;
 
-function TSCUIAProvider.SnapshotElements: TSCUIAElements;
+function TUIAProvider.SnapshotElements: TUIAElements;
 var
-  LResult: TSCUIAElements;
+  LResult: TUIAElements;
 begin
   LResult := nil;
   if FControl = nil then
@@ -2365,7 +2365,7 @@ begin
   Result := LResult;
 end;
 
-procedure TSCUIAProvider.MarkSnapshotStale;
+procedure TUIAProvider.MarkSnapshotStale;
 begin
   AtomicExchange(FSnapshotStale, 1);
 end;
@@ -2391,10 +2391,10 @@ end;
 ///   대상이 아니라 <b>읽히는</b> 요소라 Name/Value 만으로 충분하다. 조작 가능한 그래픽 컨트롤이
 ///   생기면 그때 Id 라우팅을 추가한다.</para>
 /// </remarks>
-procedure TSCUIAProvider.AppendGraphicChildren(var AElements: TSCUIAElements);
+procedure TUIAProvider.AppendGraphicChildren(var AElements: TUIAElements);
 var
   LAcc: ISCAccessible;
-  LAid: ISCUIAAutomationId;
+  LAid: IUIAAutomationId;
 begin
   if FControl = nil then
   begin
@@ -2427,7 +2427,7 @@ begin
       Continue;
     end;
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := SC_UIA_GRAPHIC_CHILD_ID_BASE + I;
     LElement.Role := LAcc.UIARole;
     LElement.Name := LAcc.UIAName;
@@ -2438,7 +2438,7 @@ begin
     LElement.ParentId := -1;               // 컨트롤의 직계 자식(최상위 프래그먼트).
 
     LElement.AutomationId := '';
-    if Supports(LChild, ISCUIAAutomationId, LAid) then
+    if Supports(LChild, IUIAAutomationId, LAid) then
     begin
       LElement.AutomationId := LAid.UIAAutomationId;
     end;
@@ -2457,7 +2457,7 @@ begin
   end;
 end;
 
-procedure TSCUIAProvider.SelectElement(const AId: Integer);
+procedure TUIAProvider.SelectElement(const AId: Integer);
 begin
   if FControl = nil then
   begin
@@ -2483,7 +2483,7 @@ begin
     end);
 end;
 
-procedure TSCUIAProvider.InvokeElement(const AId: Integer);
+procedure TUIAProvider.InvokeElement(const AId: Integer);
 begin
   if FControl = nil then
   begin
@@ -2509,7 +2509,7 @@ begin
     end);
 end;
 
-procedure TSCUIAProvider.ExpandElement(const AId: Integer; AExpand: Boolean);
+procedure TUIAProvider.ExpandElement(const AId: Integer; AExpand: Boolean);
 begin
   if FControl = nil then
   begin
@@ -2535,7 +2535,7 @@ begin
     end);
 end;
 
-procedure TSCUIAProvider.ToggleElement(const AId: Integer);
+procedure TUIAProvider.ToggleElement(const AId: Integer);
 begin
   if FControl = nil then
   begin
@@ -2561,7 +2561,7 @@ begin
     end);
 end;
 
-function TSCUIAProvider.SetElementValue(const AId: Integer; const AValue: string): Boolean;
+function TUIAProvider.SetElementValue(const AId: Integer; const AValue: string): Boolean;
 var
   LSupported: Boolean;
 begin
@@ -2574,7 +2574,7 @@ begin
   if not RunMain(
     procedure
     var
-      LEdit: ISCAccessibleEditable;
+      LEdit: IAccessibleEditable;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2582,7 +2582,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleEditable, LEdit) then
+      if Supports(FControl, IAccessibleEditable, LEdit) then
       begin
         LSupported := True;
         MarkSnapshotStale;
@@ -2597,7 +2597,7 @@ begin
   Result := LSupported;
 end;
 
-function TSCUIAProvider.ScrollElementIntoView(const AId: Integer): Boolean;
+function TUIAProvider.ScrollElementIntoView(const AId: Integer): Boolean;
 var
   LSupported: Boolean;
 begin
@@ -2610,7 +2610,7 @@ begin
   if not RunMain(
     procedure
     var
-      LScroll: ISCAccessibleScroll;
+      LScroll: IAccessibleScroll;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2618,7 +2618,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleScroll, LScroll) then
+      if Supports(FControl, IAccessibleScroll, LScroll) then
       begin
         LSupported := True;
         MarkSnapshotStale;
@@ -2632,7 +2632,7 @@ begin
   Result := LSupported;
 end;
 
-function TSCUIAProvider.SupportsFocus: Boolean;
+function TUIAProvider.SupportsFocus: Boolean;
 var
   LSupported: Boolean;
 begin
@@ -2651,13 +2651,13 @@ begin
         Exit;
       end;
 
-      LSupported := Supports(FControl, ISCAccessibleFocus);
+      LSupported := Supports(FControl, IAccessibleFocus);
     end);
 
   Result := LSupported;
 end;
 
-function TSCUIAProvider.SupportsScroll: Boolean;
+function TUIAProvider.SupportsScroll: Boolean;
 var
   LSupported: Boolean;
 begin
@@ -2676,13 +2676,13 @@ begin
         Exit;
       end;
 
-      LSupported := Supports(FControl, ISCAccessibleScroll);
+      LSupported := Supports(FControl, IAccessibleScroll);
     end);
 
   Result := LSupported;
 end;
 
-function TSCUIAProvider.FocusElement(const AId: Integer): Boolean;
+function TUIAProvider.FocusElement(const AId: Integer): Boolean;
 var
   LSupported: Boolean;
 begin
@@ -2695,7 +2695,7 @@ begin
   if not RunMain(
     procedure
     var
-      LFocus: ISCAccessibleFocus;
+      LFocus: IAccessibleFocus;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2703,7 +2703,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleFocus, LFocus) then
+      if Supports(FControl, IAccessibleFocus, LFocus) then
       begin
         LSupported := True;
         MarkSnapshotStale;
@@ -2717,9 +2717,9 @@ begin
   Result := LSupported;
 end;
 
-function TSCUIAProvider.AddElementToSelection(const AId: Integer): TSCUIASelectResult;
+function TUIAProvider.AddElementToSelection(const AId: Integer): TUIASelectResult;
 var
-  LResult: TSCUIASelectResult;
+  LResult: TUIASelectResult;
 begin
   if FControl = nil then
   begin
@@ -2730,7 +2730,7 @@ begin
   if not RunMain(
     procedure
     var
-      LSel: ISCAccessibleSelectionEdit;
+      LSel: IAccessibleSelectionEdit;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2738,7 +2738,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleSelectionEdit, LSel) then
+      if Supports(FControl, IAccessibleSelectionEdit, LSel) then
       begin
         MarkSnapshotStale;
         if LSel.UIAElementAddToSelection(AId) then
@@ -2758,9 +2758,9 @@ begin
   Result := LResult;
 end;
 
-function TSCUIAProvider.RemoveElementFromSelection(const AId: Integer): TSCUIASelectResult;
+function TUIAProvider.RemoveElementFromSelection(const AId: Integer): TUIASelectResult;
 var
-  LResult: TSCUIASelectResult;
+  LResult: TUIASelectResult;
 begin
   if FControl = nil then
   begin
@@ -2771,7 +2771,7 @@ begin
   if not RunMain(
     procedure
     var
-      LSel: ISCAccessibleSelectionEdit;
+      LSel: IAccessibleSelectionEdit;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2779,7 +2779,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleSelectionEdit, LSel) then
+      if Supports(FControl, IAccessibleSelectionEdit, LSel) then
       begin
         MarkSnapshotStale;
         if LSel.UIAElementRemoveFromSelection(AId) then
@@ -2799,12 +2799,12 @@ begin
   Result := LResult;
 end;
 
-function TSCUIAProvider.Scroll(horizontalAmount: ScrollAmount; verticalAmount: ScrollAmount): HRESULT; stdcall;
+function TUIAProvider.Scroll(horizontalAmount: ScrollAmount; verticalAmount: ScrollAmount): HRESULT; stdcall;
 var
-  LHorz: TSCUIAScrollAmount;
-  LVert: TSCUIAScrollAmount;
+  LHorz: TUIAScrollAmount;
+  LVert: TUIAScrollAmount;
 
-  function MapAmount(AAmount: ScrollAmount): TSCUIAScrollAmount;
+  function MapAmount(AAmount: ScrollAmount): TUIAScrollAmount;
   begin
     case AAmount of
       ScrollAmount_LargeDecrement:
@@ -2831,7 +2831,7 @@ begin
   if not RunMain(
     procedure
     var
-      LScroll: ISCAccessibleScroll;
+      LScroll: IAccessibleScroll;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2839,7 +2839,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleScroll, LScroll) then
+      if Supports(FControl, IAccessibleScroll, LScroll) then
       begin
         LScroll.UIAScroll(LHorz, LVert);
       end;
@@ -2851,7 +2851,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.SetScrollPercent(horizontalPercent: Double; verticalPercent: Double): HRESULT; stdcall;
+function TUIAProvider.SetScrollPercent(horizontalPercent: Double; verticalPercent: Double): HRESULT; stdcall;
 var
   LHorz: Double;
   LVert: Double;
@@ -2867,14 +2867,14 @@ begin
   if not RunMain(
     procedure
     var
-      LScroll: ISCAccessibleScroll;
+      LScroll: IAccessibleScroll;
     begin
       if FControl = nil then
       begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleScroll, LScroll) then
+      if Supports(FControl, IAccessibleScroll, LScroll) then
       begin
         LScroll.UIAScrollToPercent(LHorz, LVert);
       end;
@@ -2886,11 +2886,11 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.ScrollInfo: TSCUIAScrollInfo;
+function TUIAProvider.ScrollInfo: TUIAScrollInfo;
 var
-  LInfo: TSCUIAScrollInfo;
+  LInfo: TUIAScrollInfo;
 begin
-  LInfo := Default(TSCUIAScrollInfo);
+  LInfo := Default(TUIAScrollInfo);
   LInfo.HorizontalScrollPercent := UIA_ScrollPatternNoScroll;
   LInfo.VerticalScrollPercent := UIA_ScrollPatternNoScroll;
   LInfo.HorizontalViewSize := 100;
@@ -2904,7 +2904,7 @@ begin
   RunMain(
     procedure
     var
-      LScroll: ISCAccessibleScroll;
+      LScroll: IAccessibleScroll;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2912,7 +2912,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleScroll, LScroll) then
+      if Supports(FControl, IAccessibleScroll, LScroll) then
       begin
         LInfo := LScroll.UIAScrollInfo;
       end;
@@ -2921,7 +2921,7 @@ begin
   Result := LInfo;
 end;
 
-function TSCUIAProvider.get_HorizontalScrollPercent(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_HorizontalScrollPercent(out pRetVal: Double): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2932,7 +2932,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_VerticalScrollPercent(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_VerticalScrollPercent(out pRetVal: Double): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2943,7 +2943,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_HorizontalViewSize(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_HorizontalViewSize(out pRetVal: Double): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2954,7 +2954,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_VerticalViewSize(out pRetVal: Double): HRESULT; stdcall;
+function TUIAProvider.get_VerticalViewSize(out pRetVal: Double): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2965,7 +2965,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_HorizontallyScrollable(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_HorizontallyScrollable(out pRetVal: BOOL): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2976,7 +2976,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_VerticallyScrollable(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_VerticallyScrollable(out pRetVal: BOOL): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -2987,7 +2987,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GridCounts(out ARowCount, AColCount: Integer): Boolean;
+function TUIAProvider.GridCounts(out ARowCount, AColCount: Integer): Boolean;
 var
   LRows: Integer;
   LCols: Integer;
@@ -3006,7 +3006,7 @@ begin
   RunMain(
     procedure
     var
-      LGrid: ISCAccessibleGrid;
+      LGrid: IAccessibleGrid;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3014,7 +3014,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleGrid, LGrid) then
+      if Supports(FControl, IAccessibleGrid, LGrid) then
       begin
         LRows := LGrid.UIAGridRowCount;
         LCols := LGrid.UIAGridColumnCount;
@@ -3027,9 +3027,9 @@ begin
   Result := LOk;
 end;
 
-function TSCUIAProvider.GetItem(row: Integer; column: Integer; out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAProvider.GetItem(row: Integer; column: Integer; out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
 
   function FindFragment: Boolean;
   begin
@@ -3039,7 +3039,7 @@ var
     begin
       if (LElements[I].Row = row) and (LElements[I].Col = column) then
       begin
-        pRetVal := TSCUIAFragment.Create(Self, LElements[I]) as IRawElementProviderSimple;
+        pRetVal := TUIAFragment.Create(Self, LElements[I]) as IRawElementProviderSimple;
         Exit(True);
       end;
     end;
@@ -3063,7 +3063,7 @@ begin
   end;
 
   // 스냅샷은 가시 요소만 담으므로 화면 밖 셀은 여기서 발견되지 않는다. 그리드가
-  // ISCAccessibleGrid 를 구현하면 대상 셀을 화면으로 스크롤(실체화)한 뒤 재조회한다 —
+  // IAccessibleGrid 를 구현하면 대상 셀을 화면으로 스크롤(실체화)한 뒤 재조회한다 —
   // 이것이 없으면 스크립트가 화면 밖 행에 영영 접근할 수 없다(가상화 그리드의 표준 동작).
   if not GridCounts(LRowCount, LColCount) then
   begin
@@ -3080,14 +3080,14 @@ begin
   RunMain(
     procedure
     var
-      LGrid: ISCAccessibleGrid;
+      LGrid: IAccessibleGrid;
     begin
       if FControl = nil then
       begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleGrid, LGrid) then
+      if Supports(FControl, IAccessibleGrid, LGrid) then
       begin
         LGrid.UIAGridScrollCellIntoView(LTargetRow, LTargetCol);
       end;
@@ -3097,9 +3097,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_RowCount(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAProvider.get_RowCount(out pRetVal: Integer): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
   LMax: Integer;
   LRowCount: Integer;
   LColCount: Integer;
@@ -3130,9 +3130,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_ColumnCount(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAProvider.get_ColumnCount(out pRetVal: Integer): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
   LMax: Integer;
   LRowCount: Integer;
   LColCount: Integer;
@@ -3162,9 +3162,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.GetSelection(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAProvider.GetSelection(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
   LArray: PSafeArray;
   LIndex: Longint;
   LCount: Integer;
@@ -3178,10 +3178,10 @@ begin
   PPointer(@pRetVal)^ := nil;
 
   { 주의: 스냅샷은 화면에 걸친 요소만 담는다(관례) — 그것만 훑으면 스크롤 밖의 선택이 빠진다.
-    컨트롤이 ISCAccessibleSelectionState 를 구현하면 뷰포트와 무관한 목록을 받아 쓴다.
+    컨트롤이 IAccessibleSelectionState 를 구현하면 뷰포트와 무관한 목록을 받아 쓴다.
     미구현이면 종전대로 스냅샷을 훑는다(무회귀). }
-  var LSelState: ISCAccessibleSelectionState;
-  if Supports(FControl, ISCAccessibleSelectionState, LSelState) then
+  var LSelState: IAccessibleSelectionState;
+  if Supports(FControl, IAccessibleSelectionState, LSelState) then
   begin
     LElements := LSelState.UIASelectedElements;
     for var I := 0 to High(LElements) do
@@ -3222,7 +3222,7 @@ begin
     // 프래그먼트 인터페이스를 SAFEARRAY 에 저장한다. VT_UNKNOWN 요소는 **인터페이스 포인터 값 자체**를
     // pv 로 넘겨야 한다(SafeArrayPutIntfElement 주석의 함정 참조). 배열이 AddRef 로 소유권을 잡고, 지역
     // 인터페이스 변수는 스코프를 벗어나며 Release 되어 참조는 정확히 1(배열 소유)로 남는다.
-    var LFrag: IRawElementProviderSimple := TSCUIAFragment.Create(Self, LElements[I]) as IRawElementProviderSimple;
+    var LFrag: IRawElementProviderSimple := TUIAFragment.Create(Self, LElements[I]) as IRawElementProviderSimple;
     SafeArrayPutIntfElement(LArray, LIndex, Pointer(LFrag));
     Inc(LIndex);
   end;
@@ -3231,7 +3231,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.FragmentArray(const AElements: TSCUIAElements; const AWhere: TFunc<TSCUIAElement, Boolean>;
+function TUIAProvider.FragmentArray(const AElements: TUIAElements; const AWhere: TFunc<TUIAElement, Boolean>;
   out pRetVal: SAFEARRAY): HRESULT;
 var
   LArray: PSafeArray;
@@ -3250,7 +3250,7 @@ begin
     if AWhere(AElements[I]) then
     begin
       { VT_UNKNOWN 은 인터페이스 포인터 값 자체를 넘긴다 — GetSelection 의 주석과 같다. }
-      var LFrag: IRawElementProviderSimple := TSCUIAFragment.Create(Self, AElements[I]) as IRawElementProviderSimple;
+      var LFrag: IRawElementProviderSimple := TUIAFragment.Create(Self, AElements[I]) as IRawElementProviderSimple;
       SafeArrayPutIntfElement(LArray, LIndex, Pointer(LFrag));
       Inc(LIndex);
     end;
@@ -3258,7 +3258,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.FindItemByProperty(pStartAfter: IRawElementProviderSimple; propertyId: UIA_PROPERTY_ID;
+function TUIAProvider.FindItemByProperty(pStartAfter: IRawElementProviderSimple; propertyId: UIA_PROPERTY_ID;
   value: OleVariant; out pFound: IRawElementProviderSimple): HRESULT; stdcall;
 var
   LAfterId: OleVariant;
@@ -3323,29 +3323,29 @@ begin
       Exit(E_INVALIDARG);
     if LHit then
     begin
-      pFound := TSCUIAFragment.Create(Self, E) as IRawElementProviderSimple;
+      pFound := TUIAFragment.Create(Self, E) as IRawElementProviderSimple;
       Exit(S_OK);
     end;
   end;
   Result := S_OK;   // 못 찾으면 pFound=nil(UIA 규약)
 end;
 
-function TSCUIAProvider.GetRowHeaders(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAProvider.GetRowHeaders(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if FControl = nil then
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
-  Result := FragmentArray(nil, function(E: TSCUIAElement): Boolean begin Result := False; end, pRetVal);
+  Result := FragmentArray(nil, function(E: TUIAElement): Boolean begin Result := False; end, pRetVal);
 end;
 
-function TSCUIAProvider.GetColumnHeaders(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAProvider.GetColumnHeaders(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if FControl = nil then
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   Result := FragmentArray(SnapshotElements,
-    function(E: TSCUIAElement): Boolean begin Result := E.Role = urHeaderItem; end, pRetVal);
+    function(E: TUIAElement): Boolean begin Result := E.Role = urHeaderItem; end, pRetVal);
 end;
 
-function TSCUIAProvider.get_RowOrColumnMajor(out pRetVal: RowOrColumnMajor): HRESULT; stdcall;
+function TUIAProvider.get_RowOrColumnMajor(out pRetVal: RowOrColumnMajor): HRESULT; stdcall;
 begin
   if FControl = nil then
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
@@ -3353,7 +3353,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_CanSelectMultiple(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_CanSelectMultiple(out pRetVal: BOOL): HRESULT; stdcall;
 var
   LCanMulti: Boolean;
 begin
@@ -3362,13 +3362,13 @@ begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  // ISCAccessibleMultiSelect 를 함께 구현한 컨트롤(예: TThumbView)은 실제 다중선택
+  // IAccessibleMultiSelect 를 함께 구현한 컨트롤(예: TThumbView)은 실제 다중선택
   // 여부를 반영하고, 미구현 컨트롤(단일 선택)은 기존처럼 False.
   LCanMulti := False;
   RunMain(
     procedure
     var
-      LMulti: ISCAccessibleMultiSelect;
+      LMulti: IAccessibleMultiSelect;
     begin
       // FControl 역참조(Supports)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3376,7 +3376,7 @@ begin
         Exit;
       end;
 
-      if Supports(FControl, ISCAccessibleMultiSelect, LMulti) then
+      if Supports(FControl, IAccessibleMultiSelect, LMulti) then
       begin
         LCanMulti := LMulti.UIACanSelectMultiple;
       end;
@@ -3386,7 +3386,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_IsSelectionRequired(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_IsSelectionRequired(out pRetVal: BOOL): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3397,7 +3397,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Select: HRESULT; stdcall;
+function TUIAProvider.Select: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3429,13 +3429,13 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.AddToSelection: HRESULT; stdcall;
+function TUIAProvider.AddToSelection: HRESULT; stdcall;
 begin
   // 단일 선택 항목(라디오) — AddToSelection 은 Select 와 동일하게 처리.
   Result := Select;
 end;
 
-function TSCUIAProvider.RemoveFromSelection: HRESULT; stdcall;
+function TUIAProvider.RemoveFromSelection: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3446,7 +3446,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_IsSelected(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAProvider.get_IsSelected(out pRetVal: BOOL): HRESULT; stdcall;
 var
   LSelected: Boolean;
 begin
@@ -3477,7 +3477,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_SelectionContainer(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAProvider.get_SelectionContainer(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3489,7 +3489,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Expand: HRESULT; stdcall;
+function TUIAProvider.Expand: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3521,7 +3521,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.Collapse: HRESULT; stdcall;
+function TUIAProvider.Collapse: HRESULT; stdcall;
 begin
   if FControl = nil then
   begin
@@ -3553,7 +3553,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAProvider.get_ExpandCollapseState(out pRetVal: ExpandCollapseState): HRESULT; stdcall;
+function TUIAProvider.get_ExpandCollapseState(out pRetVal: ExpandCollapseState): HRESULT; stdcall;
 var
   LExpanded: Boolean;
 begin
@@ -3595,10 +3595,10 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUIAFormProvider'}
+{$REGION 'TUIAFormProvider'}
 
 /// <summary>패턴은 하나도 제공하지 않는다 — 창의 Window/Transform 패턴은 호스트(OS)가 담당한다.</summary>
-function TSCUIAFormProvider.GetPatternProvider(patternId: UIA_PATTERN_ID;
+function TUIAFormProvider.GetPatternProvider(patternId: UIA_PATTERN_ID;
   out pRetVal: IUnknown): HRESULT; stdcall;
 begin
   pRetVal := nil;
@@ -3608,14 +3608,14 @@ end;
 /// <summary>
 ///   AutomationId 만 채운다. 그 외 속성은 <c>Unassigned</c> 를 반환해 UIA 가 호스트(기본 창)
 ///   프로바이더의 값을 쓰게 한다 — 그래야 ControlType 이 <c>Window</c> 로, Name 이 캡션으로
-///   정상 보고된다. 폼이 <see cref="ISCUIAAutomationId"/> 로 지정한 값을 우선하고, 비었으면
+///   정상 보고된다. 폼이 <see cref="IUIAAutomationId"/> 로 지정한 값을 우선하고, 비었으면
 ///   컴포넌트 <c>Name</c>(예: <c>frmLogin</c>)으로 폴백한다(컨트롤과 동일한 규약).
 /// </summary>
 /// <remarks>
-///   주의: <b>조상 것을 부르지 않는다.</b> <see cref="TSCUIAProvider"/> 는 Name·ControlType·
+///   주의: <b>조상 것을 부르지 않는다.</b> <see cref="TUIAProvider"/> 는 Name·ControlType·
 ///   IsEnabled 를 자기 값으로 내는데, 창에서는 그것이 곧 트리를 망가뜨린다(클래스 주석 참조).
 /// </remarks>
-function TSCUIAFormProvider.GetPropertyValue(propertyId: UIA_PROPERTY_ID;
+function TUIAFormProvider.GetPropertyValue(propertyId: UIA_PROPERTY_ID;
   out pRetVal: OleVariant): HRESULT; stdcall;
 var
   LValue: OleVariant;
@@ -3632,7 +3632,7 @@ begin
     RunMain(
       procedure
       var
-        LAid: ISCUIAAutomationId;
+        LAid: IUIAAutomationId;
         LText: string;
       begin
         if Control = nil then
@@ -3641,7 +3641,7 @@ begin
         end;
 
         LText := '';
-        if Supports(Control, ISCUIAAutomationId, LAid) then
+        if Supports(Control, IUIAAutomationId, LAid) then
         begin
           LText := LAid.UIAAutomationId;
         end;
@@ -3663,8 +3663,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUIAFragment'}
-constructor TSCUIAFragment.Create(ARoot: TSCUIAProvider; const AElement: TSCUIAElement);
+{$REGION 'TUIAFragment'}
+constructor TUIAFragment.Create(ARoot: TUIAProvider; const AElement: TUIAElement);
 begin
   inherited Create;
   FRoot := ARoot;
@@ -3673,7 +3673,7 @@ begin
   FElement := AElement;
 end;
 
-function TSCUIAFragment.SiblingAt(const AElements: TSCUIAElements; ADelta: Integer): IRawElementProviderFragment;
+function TUIAFragment.SiblingAt(const AElements: TUIAElements; ADelta: Integer): IRawElementProviderFragment;
 var
   LOrder: TList<Integer>;
 begin
@@ -3708,14 +3708,14 @@ begin
     var LTarget := LPos + ADelta;
     if (LTarget >= 0) and (LTarget < LOrder.Count) then
     begin
-      Result := TSCUIAFragment.Create(FRoot, AElements[LOrder[LTarget]]) as IRawElementProviderFragment;
+      Result := TUIAFragment.Create(FRoot, AElements[LOrder[LTarget]]) as IRawElementProviderFragment;
     end;
   finally
     LOrder.Free;
   end;
 end;
 
-function TSCUIAFragment.ChildEdge(const AElements: TSCUIAElements; AFirst: Boolean): IRawElementProviderFragment;
+function TUIAFragment.ChildEdge(const AElements: TUIAElements; AFirst: Boolean): IRawElementProviderFragment;
 var
   LFound: Integer;
 begin
@@ -3737,23 +3737,23 @@ begin
 
   if LFound >= 0 then
   begin
-    Result := TSCUIAFragment.Create(FRoot, AElements[LFound]) as IRawElementProviderFragment;
+    Result := TUIAFragment.Create(FRoot, AElements[LFound]) as IRawElementProviderFragment;
   end;
 end;
 
-function TSCUIAFragment.get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
+function TUIAFragment.get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  // 주의: UseComThreading 를 빼지 마라 — 까닭은 TSCUIAProvider.get_ProviderOptions 의 주석에 있다.
+  // 주의: UseComThreading 를 빼지 마라 — 까닭은 TUIAProvider.get_ProviderOptions 의 주석에 있다.
   pRetVal := ProviderOptions_ServerSideProvider or ProviderOptions_UseComThreading;
   Result := S_OK;
 end;
 
-function TSCUIAFragment.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
+function TUIAFragment.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -3800,7 +3800,7 @@ begin
         pRetVal := Self as IToggleProvider;
       end;
     UIA_ScrollItemPatternId:
-      // 컨트롤이 스크롤 경로(ISCAccessibleScroll)를 제공할 때만 광고 — no-op 패턴 방지.
+      // 컨트롤이 스크롤 경로(IAccessibleScroll)를 제공할 때만 광고 — no-op 패턴 방지.
       if FRoot.SupportsScroll then
       begin
         pRetVal := Self as IScrollItemProvider;
@@ -3816,28 +3816,28 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.GetRowHeaderItems(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAFragment.GetRowHeaderItems(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
-  Result := FRoot.FragmentArray(nil, function(E: TSCUIAElement): Boolean begin Result := False; end, pRetVal);
+  Result := FRoot.FragmentArray(nil, function(E: TUIAElement): Boolean begin Result := False; end, pRetVal);
 end;
 
-function TSCUIAFragment.GetColumnHeaderItems(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAFragment.GetColumnHeaderItems(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   var LCol := FElement.Col;
   Result := FRoot.FragmentArray(FRoot.SnapshotElements,
-    function(E: TSCUIAElement): Boolean begin Result := (E.Role = urHeaderItem) and (E.Col = LCol); end, pRetVal);
+    function(E: TUIAElement): Boolean begin Result := (E.Role = urHeaderItem) and (E.Col = LCol); end, pRetVal);
 end;
 
-function TSCUIAFragment.Realize: HRESULT; stdcall;
+function TUIAFragment.Realize: HRESULT; stdcall;
 begin
   Result := ScrollIntoView;
 end;
 
-function TSCUIAFragment.ScrollIntoView: HRESULT; stdcall;
+function TUIAFragment.ScrollIntoView: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -3852,7 +3852,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: OleVariant): HRESULT; stdcall;
+function TUIAFragment.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: OleVariant): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -3895,7 +3895,7 @@ begin
       pRetVal := FElement.Focused;
     UIA_IsKeyboardFocusablePropertyId:
       // 주의: UIA 는 IsKeyboardFocusable=True 인 요소에만 SetFocus 를 허용한다(False 면 클라이언트에
-      // "대상 요소가 포커스를 받을 수 없습니다" 예외). 컨트롤이 ISCAccessibleFocus 를 구현해 실제로
+      // "대상 요소가 포커스를 받을 수 없습니다" 예외). 컨트롤이 IAccessibleFocus 를 구현해 실제로
       // 항목 포커스를 옮길 수 있을 때만 True — 미구현 컨트롤은 종전대로 미보고(무회귀).
       pRetVal := FElement.Enabled and FRoot.SupportsFocus;
     UIA_LevelPropertyId:
@@ -3921,7 +3921,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAFragment.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -3933,9 +3933,9 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Navigate(direction: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+function TUIAFragment.Navigate(direction: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
 var
-  LElements: TSCUIAElements;
+  LElements: TUIAElements;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -3962,7 +3962,7 @@ begin
           begin
             if LElements[I].Id = FElement.ParentId then
             begin
-              LParent := TSCUIAFragment.Create(FRoot, LElements[I]) as IRawElementProviderFragment;
+              LParent := TUIAFragment.Create(FRoot, LElements[I]) as IRawElementProviderFragment;
               Break;
             end;
           end;
@@ -4001,7 +4001,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.GetRuntimeId(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAFragment.GetRuntimeId(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 var
   LArray: PSafeArray;
   LIndex: Longint;
@@ -4031,7 +4031,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
+function TUIAFragment.get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4046,7 +4046,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
+function TUIAFragment.GetEmbeddedFragmentRoots(out pRetVal: SAFEARRAY): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4058,20 +4058,20 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.SetFocus: HRESULT; stdcall;
+function TUIAFragment.SetFocus: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  // 컨트롤이 ISCAccessibleFocus 를 구현하면 실제로 포커스를 옮긴다(그리드=현재 셀 이동).
+  // 컨트롤이 IAccessibleFocus 를 구현하면 실제로 포커스를 옮긴다(그리드=현재 셀 이동).
   // 미구현 컨트롤은 종전대로 no-op(S_OK) — 자동화가 SetFocus 실패로 중단되지 않게 한다(무회귀).
   FRoot.FocusElement(FElement.Id);
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
+function TUIAFragment.get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4082,7 +4082,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_Row(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAFragment.get_Row(out pRetVal: Integer): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4093,7 +4093,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_Column(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAFragment.get_Column(out pRetVal: Integer): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4104,7 +4104,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_RowSpan(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAFragment.get_RowSpan(out pRetVal: Integer): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4115,7 +4115,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_ColumnSpan(out pRetVal: Integer): HRESULT; stdcall;
+function TUIAFragment.get_ColumnSpan(out pRetVal: Integer): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4126,7 +4126,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_ContainingGrid(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAFragment.get_ContainingGrid(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4137,7 +4137,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Select: HRESULT; stdcall;
+function TUIAFragment.Select: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4148,7 +4148,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.AddToSelection: HRESULT; stdcall;
+function TUIAFragment.AddToSelection: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4162,13 +4162,13 @@ begin
       // 컨트롤이 다중 선택 경로를 갖되 거부(예: goMultiSelect 미설정) → 정직한 실패.
       Result := HRESULT(UIA_E_INVALIDOPERATION);
   else
-    // ISCAccessibleSelectionEdit 미구현 컨트롤 → 종전대로 단일 선택으로 격하(무회귀).
+    // IAccessibleSelectionEdit 미구현 컨트롤 → 종전대로 단일 선택으로 격하(무회귀).
     FRoot.SelectElement(FElement.Id);
     Result := S_OK;
   end;
 end;
 
-function TSCUIAFragment.RemoveFromSelection: HRESULT; stdcall;
+function TUIAFragment.RemoveFromSelection: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4185,7 +4185,7 @@ begin
   Result := HRESULT(UIA_E_INVALIDOPERATION);
 end;
 
-function TSCUIAFragment.get_IsSelected(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAFragment.get_IsSelected(out pRetVal: BOOL): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4196,7 +4196,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_SelectionContainer(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+function TUIAFragment.get_SelectionContainer(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4207,7 +4207,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.SetValue(val: PChar): HRESULT; stdcall;
+function TUIAFragment.SetValue(val: PChar): HRESULT; stdcall;
 var
   LValue: string;
 begin
@@ -4226,14 +4226,14 @@ begin
   LValue := val;
   if not FRoot.SetElementValue(FElement.Id, LValue) then
   begin
-    // 컨트롤이 ISCAccessibleEditable 미구현이거나 커밋 중 예외 발생.
+    // 컨트롤이 IAccessibleEditable 미구현이거나 커밋 중 예외 발생.
     Exit(E_FAIL);
   end;
 
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_Value(out pRetVal: PChar): HRESULT; stdcall;
+function TUIAFragment.get_Value(out pRetVal: PChar): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4245,7 +4245,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
+function TUIAFragment.get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4257,7 +4257,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Invoke: HRESULT; stdcall;
+function TUIAFragment.Invoke: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4269,7 +4269,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Expand: HRESULT; stdcall;
+function TUIAFragment.Expand: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4280,7 +4280,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Collapse: HRESULT; stdcall;
+function TUIAFragment.Collapse: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4291,7 +4291,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_ExpandCollapseState(out pRetVal: ExpandCollapseState): HRESULT; stdcall;
+function TUIAFragment.get_ExpandCollapseState(out pRetVal: ExpandCollapseState): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4316,7 +4316,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.Toggle: HRESULT; stdcall;
+function TUIAFragment.Toggle: HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4328,7 +4328,7 @@ begin
   Result := S_OK;
 end;
 
-function TSCUIAFragment.get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
+function TUIAFragment.get_ToggleState(out pRetVal: ToggleState): HRESULT; stdcall;
 begin
   if not FRoot.IsControlValid then
   begin
@@ -4349,9 +4349,9 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUIAHost'}
-function TSCUIAHost.HandleGetObject(AControl: TWinControl; var AMessage: TMessage;
-  AProviderClass: TSCUIARootProviderClass): Boolean;
+{$REGION 'TUIAHost'}
+function TUIAHost.HandleGetObject(AControl: TWinControl; var AMessage: TMessage;
+  AProviderClass: TUIARootProviderClass): Boolean;
 begin
   Result := False;
 
@@ -4379,13 +4379,13 @@ begin
   Result := True;
 end;
 
-function TSCUIAHost.HasProvider: Boolean;
+function TUIAHost.HasProvider: Boolean;
 begin
   Result := Assigned(FProvider);
 end;
 
-procedure TSCUIAHost.EnsureProvider(AControl: TWinControl;
-  AProviderClass: TSCUIARootProviderClass);
+procedure TUIAHost.EnsureProvider(AControl: TWinControl;
+  AProviderClass: TUIARootProviderClass);
 begin
   if Assigned(FProviderObj) then
   begin
@@ -4414,7 +4414,7 @@ begin
 
   if AProviderClass = nil then
   begin
-    AProviderClass := TSCUIAProvider;
+    AProviderClass := TUIAProvider;
   end;
 
   var LObj := AProviderClass.Create(AControl);
@@ -4432,7 +4432,7 @@ begin
   FProviderObj := LObj;
 end;
 
-procedure TSCUIAHost.Release;
+procedure TUIAHost.Release;
 begin
   if Assigned(FProviderObj) then
   begin
@@ -4450,12 +4450,12 @@ begin
   FProviderObj := nil;
 end;
 
-procedure TSCUIAHost.NotifyEvent(AEventId: Integer);
+procedure TUIAHost.NotifyEvent(AEventId: Integer);
 begin
   { 컨트롤이 「바뀌었다」고 알리는 자리다 — 듣는 쪽이 있든 없든 캐시해 둔 요소 스냅숏은 더 쓸 수 없다. }
   if Assigned(FProvider) then
   begin
-    (FProvider as TSCUIAProvider).MarkSnapshotStale;
+    (FProvider as TUIAProvider).MarkSnapshotStale;
   end;
 
   { 주의: 듣는 쪽이 없으면 아무것도 하지 않는다 — 값 변경처럼 자주 일어나는 자리에서
@@ -4470,16 +4470,16 @@ begin
   UiaRaiseAutomationEvent(FProvider, AEventId);
 end;
 
-procedure TSCUIAHost.NotifyFocus;
+procedure TUIAHost.NotifyFocus;
 begin
   NotifyEvent(UIA_AutomationFocusChangedEventId);
 end;
 
-procedure TSCUIAHost.NotifyStructureChanged;
+procedure TUIAHost.NotifyStructureChanged;
 begin
   if Assigned(FProvider) then
   begin
-    (FProvider as TSCUIAProvider).MarkSnapshotStale;
+    (FProvider as TUIAProvider).MarkSnapshotStale;
   end;
 
   if (not Assigned(FProvider)) or (not UiaClientsAreListening) then
@@ -4494,11 +4494,11 @@ begin
     LDummy, 0);
 end;
 
-procedure TSCUIAHost.NotifyPropertyChanged(APropertyId: Cardinal; const AOld, ANew: OleVariant);
+procedure TUIAHost.NotifyPropertyChanged(APropertyId: Cardinal; const AOld, ANew: OleVariant);
 begin
   if Assigned(FProvider) then
   begin
-    (FProvider as TSCUIAProvider).MarkSnapshotStale;
+    (FProvider as TUIAProvider).MarkSnapshotStale;
   end;
 
   if (not Assigned(FProvider)) or (not UiaClientsAreListening) then

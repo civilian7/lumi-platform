@@ -29,19 +29,19 @@ uses
 {$ENDREGION}
 
 type
-  TSCSnippetNodeKind = (snkText, snkStop);
+  TSnippetNodeKind = (snkText, snkStop);
 
-  TSCSnippetNode = record
-    Kind: TSCSnippetNodeKind;
+  TSnippetNode = record
+    Kind: TSnippetNodeKind;
     Text: string;    // snkText: 리터럴 / snkStop: (사용 안 함, 값은 FValues)
     Index: Integer;  // snkStop: 탭스톱 인덱스(0=최종)
   end;
 
   /// <summary>단일 스니펫 전개 세션. Editor 에 붙여 Start→Next/Prev 로 탭스톱 순회.</summary>
-  TSCSnippetSession = class
+  TSnippetSession = class
   strict private
     FEditor: TTextEditor;
-    FNodes: TArray<TSCSnippetNode>;
+    FNodes: TArray<TSnippetNode>;
     FValues: TDictionary<Integer, string>;
     FOrder: TArray<Integer>;          // 방문 순서: 1,2,...,N, 그 다음 0
     FPrimaryOffset: TDictionary<Integer, Integer>; // 인덱스→최초 출현 char offset(0-base)
@@ -75,7 +75,7 @@ type
 
 implementation
 
-constructor TSCSnippetSession.Create(const AEditor: TTextEditor);
+constructor TSnippetSession.Create(const AEditor: TTextEditor);
 begin
   inherited Create;
 
@@ -85,7 +85,7 @@ begin
   FPrimaryLen := TDictionary<Integer, Integer>.Create;
 end;
 
-destructor TSCSnippetSession.Destroy;
+destructor TSnippetSession.Destroy;
 begin
   FValues.Free;
   FPrimaryOffset.Free;
@@ -94,7 +94,7 @@ begin
   inherited;
 end;
 
-function TSCSnippetSession.AdvancePos(const AAnchor: TTextEditorTextPosition;
+function TSnippetSession.AdvancePos(const AAnchor: TTextEditorTextPosition;
   const AText: string; const ACount: Integer): TTextEditorTextPosition;
 begin
   Result := AAnchor;
@@ -121,7 +121,7 @@ begin
   end;
 end;
 
-procedure TSCSnippetSession.Parse(const ABody: string);
+procedure TSnippetSession.Parse(const ABody: string);
 var
   LBuf: TStringBuilder;
   LIndices: TList<Integer>;
@@ -130,7 +130,7 @@ var
   begin
     if LBuf.Length > 0 then
     begin
-      var LNode: TSCSnippetNode;
+      var LNode: TSnippetNode;
       LNode.Kind := snkText;
       LNode.Text := LBuf.ToString;
       LNode.Index := -1;
@@ -155,7 +155,7 @@ var
   procedure AddStop(const AIndex: Integer; const ADefault: string);
   begin
     FlushText;
-    var LNode: TSCSnippetNode;
+    var LNode: TSnippetNode;
     LNode.Kind := snkStop;
     LNode.Text := '';
     LNode.Index := AIndex;
@@ -280,7 +280,7 @@ begin
   end;
 end;
 
-function TSCSnippetSession.Render: string;
+function TSnippetSession.Render: string;
 var
   LSB: TStringBuilder;
 begin
@@ -310,7 +310,7 @@ begin
   end;
 end;
 
-function TSCSnippetSession.ReadActiveValue: string;
+function TSnippetSession.ReadActiveValue: string;
 begin
   var LCaret := FEditor.TextPosition;
   // 캐럿이 필드 시작보다 앞이면(비정상) 기존 값 유지
@@ -323,7 +323,7 @@ begin
   Result := FEditor.SelectedText;
 end;
 
-procedure TSCSnippetSession.SelectStop(const AOrderPos: Integer);
+procedure TSnippetSession.SelectStop(const AOrderPos: Integer);
 begin
   var LIdx := FOrder[AOrderPos];
   var LOff := FPrimaryOffset[LIdx];
@@ -338,7 +338,7 @@ begin
   FActiveOrderIdx := AOrderPos;
 end;
 
-function TSCSnippetSession.Start(const ABody: string): Boolean;
+function TSnippetSession.Start(const ABody: string): Boolean;
 begin
   Parse(ABody);
   FRender := Render;
@@ -359,7 +359,7 @@ begin
   Result := True;
 end;
 
-function TSCSnippetSession.Next: Boolean;
+function TSnippetSession.Next: Boolean;
 begin
   if not FActive then
     Exit(False);
@@ -402,7 +402,7 @@ begin
   Result := True;
 end;
 
-function TSCSnippetSession.Prev: Boolean;
+function TSnippetSession.Prev: Boolean;
 begin
   if (not FActive) or (FActiveOrderIdx <= 0) then
     Exit(False);
@@ -426,7 +426,7 @@ begin
   Result := True;
 end;
 
-procedure TSCSnippetSession.Cancel;
+procedure TSnippetSession.Cancel;
 begin
   FActive := False;
 end;

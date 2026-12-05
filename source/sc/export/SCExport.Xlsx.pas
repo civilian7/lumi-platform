@@ -29,21 +29,21 @@ uses
 {$ENDREGION}
 
 type
-  TSCXlsxExportFormat = class(TSCExportFormatBase)
+  TXlsxExportFormat = class(TExportFormatBase)
   strict private
-    procedure WriteCell(ASheet: HXlsxSheet; AXlsxRow, AXlsxCol: Integer; const ASource: ISCExportSource; ASrcCol: Integer);
+    procedure WriteCell(ASheet: HXlsxSheet; AXlsxRow, AXlsxCol: Integer; const ASource: IExportSource; ASrcCol: Integer);
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteFile(const ASource: ISCExportSource; const AFileName: string; const AOptions: TSCExportOptions); override;
+    procedure WriteFile(const ASource: IExportSource; const AFileName: string; const AOptions: TExportOptions); override;
   end;
 
-function TSCXlsxExportFormat.FormatName: string;
+function TXlsxExportFormat.FormatName: string;
 begin
   Result := 'xlsx';
 end;
 
-function TSCXlsxExportFormat.FileExtension: string;
+function TXlsxExportFormat.FileExtension: string;
 begin
   Result := 'xlsx';
 end;
@@ -53,7 +53,7 @@ procedure CheckCell(ARc, ARow, ACol: Integer);
 begin
   if ARc <> SCXLSX_OK then
   begin
-    raise ESCExportError.Create(SRes(@SXlsxCellWriteFailed, [ARow, ACol]));
+    raise EExportError.Create(SRes(@SXlsxCellWriteFailed, [ARow, ACol]));
   end;
 end;
 
@@ -107,8 +107,8 @@ begin
   end;
 end;
 
-procedure TSCXlsxExportFormat.WriteCell(ASheet: HXlsxSheet; AXlsxRow, AXlsxCol: Integer;
-  const ASource: ISCExportSource; ASrcCol: Integer);
+procedure TXlsxExportFormat.WriteCell(ASheet: HXlsxSheet; AXlsxRow, AXlsxCol: Integer;
+  const ASource: IExportSource; ASrcCol: Integer);
 begin
   var LVal := ASource.Value(ASrcCol);
 
@@ -174,8 +174,8 @@ begin
   CheckCell(SCXLSX_SetCellString(ASheet, AXlsxRow, AXlsxCol, PWideChar(LVal)), AXlsxRow, AXlsxCol);
 end;
 
-procedure TSCXlsxExportFormat.WriteFile(const ASource: ISCExportSource; const AFileName: string;
-  const AOptions: TSCExportOptions);
+procedure TXlsxExportFormat.WriteFile(const ASource: IExportSource; const AFileName: string;
+  const AOptions: TExportOptions);
 begin
   var LBook: HXlsxBook;
   try
@@ -184,13 +184,13 @@ begin
     { sc_xlsx.dll delay-load 실패 시 raw EExternalException 이 노출됨 — 도메인 예외로 변환 }
     on E: EExternalException do
     begin
-      raise ESCExportError.Create(SRes(@SXlsxEngineLoadFailed));
+      raise EExportError.Create(SRes(@SXlsxEngineLoadFailed));
     end;
   end;
 
   if LBook = nil then
   begin
-    raise ESCExportError.Create(SRes(@SXlsxWorkbookCreateFailed));
+    raise EExportError.Create(SRes(@SXlsxWorkbookCreateFailed));
   end;
 
   try
@@ -206,7 +206,7 @@ begin
     var LSheet := SCXLSX_OpenSheet(LBook, 0);
     if LSheet = nil then
     begin
-      raise ESCExportError.Create(SRes(@SXlsxSheetOpenFailed));
+      raise EExportError.Create(SRes(@SXlsxSheetOpenFailed));
     end;
 
     try
@@ -246,7 +246,7 @@ begin
 
     if SCXLSX_Save(LBook) <> SCXLSX_OK then
     begin
-      raise ESCExportError.Create(SRes(@SXlsxSaveFailed));
+      raise EExportError.Create(SRes(@SXlsxSaveFailed));
     end;
   finally
     SCXLSX_Close(LBook);
@@ -254,6 +254,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCXlsxExportFormat.Create);
+  TDataExport.RegisterFormat(TXlsxExportFormat.Create);
 
 end.

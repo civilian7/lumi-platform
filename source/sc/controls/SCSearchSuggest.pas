@@ -63,25 +63,25 @@ type
     procedure UpdateContentSize;
   protected
     // ISCAccessible — UIA 리스트(항목은 프래그먼트로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -545,7 +545,7 @@ begin
   SetContentSize(0, RowCount * ItemHeightPx);
 end;
 
-function TSuggestView.UIARole: TSCUIARole;
+function TSuggestView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -565,7 +565,7 @@ begin
   Result := FSelectedIndex;
 end;
 
-function TSuggestView.UIAPatterns: TSCUIAPatterns;
+function TSuggestView.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -580,7 +580,7 @@ begin
   // 목록 자체는 Invoke 대상이 아니다.
 end;
 
-function TSuggestView.UIAToggleState: TSCUIAToggle;
+function TSuggestView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -600,9 +600,9 @@ begin
   // 읽기 전용.
 end;
 
-function TSuggestView.UIAElements: TSCUIAElements;
+function TSuggestView.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FItems.Count = 0 then
@@ -610,7 +610,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     var LH := ItemHeightPx;
     for var I := 0 to FItems.Count - 1 do
@@ -621,7 +621,7 @@ begin
       var LTopLeft := ClientToScreen(Point(0, LTop));
       var LBotRight := ClientToScreen(Point(ClientWidth, LTop + LH));
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := FItems[I];
@@ -679,9 +679,9 @@ begin
   // 토글 대상 아님.
 end;
 
-function TSuggestView.UIARange: TSCUIARange;
+function TSuggestView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSuggestView.UIARangeSetValue(const AValue: Double);

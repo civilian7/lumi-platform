@@ -94,11 +94,11 @@ uses
 
 class function TSCPrinterDefaults.Load: TPrinterSetupResult;
 var
-  LS: TSCSettings;
+  LS: TSettings;
   LD, LC: Integer;
 begin
   Result := Default(TPrinterSetupResult);
-  LS := TSCSettings.Instance;
+  LS := TSettings.Instance;
   Result.PrinterName := LS.GetStr('printer', 'name', '');
   Result.PaperSize := LS.GetStr('printer', 'paperSize', 'A4');
   if SameText(LS.GetStr('printer', 'orientation', 'portrait'), 'landscape') then
@@ -128,9 +128,9 @@ end;
 
 class procedure TSCPrinterDefaults.Save(const AResult: TPrinterSetupResult);
 var
-  LS: TSCSettings;
+  LS: TSettings;
 begin
-  LS := TSCSettings.Instance;
+  LS := TSettings.Instance;
   LS.SetStr('printer', 'name', AResult.PrinterName);
   LS.SetStr('printer', 'paperSize', AResult.PaperSize);
   if AResult.Orientation = poLandscape then

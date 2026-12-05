@@ -35,7 +35,7 @@ uses
 type
   /// <summary>TTextEditor 용 GDI sticky scroll 오버레이(컴패니언).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCStickyScroll = class(TCustomControl, ISCAccessible)
+  TStickyScroll = class(TCustomControl, ISCAccessible)
   strict private
     FEditor: TTextEditor;
     FMaxLines: Integer;
@@ -46,7 +46,7 @@ type
     FD2D: TD2DCanvas;
     FStickyLines: TArray<Integer>;
     FTimer: TTimer;
-    FUIAHost: TSCUIAHost;   { TSCCustomControl 이 아니라 UIA 루트 호스팅을 직접 한다 }
+    FUIAHost: TUIAHost;   { TSCCustomControl 이 아니라 UIA 루트 호스팅을 직접 한다 }
 
     function  ComputeSticky: TArray<Integer>;
     procedure HandleTimer(ASender: TObject);
@@ -57,24 +57,24 @@ type
   protected
     { ISCAccessible — 고정 헤더 줄 목록(urList). 각 줄이 항목 하나이고 Invoke 는 그 줄로
       이동한다(클릭과 같은 경로). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -123,7 +123,7 @@ uses
 const
   CTextPadding = 8;
 
-constructor TSCStickyScroll.Create(AOwner: TComponent);
+constructor TStickyScroll.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -149,7 +149,7 @@ begin
   FD2D := TD2DCanvas.Create;
 end;
 
-function TSCStickyScroll.ComputeSticky: TArray<Integer>;
+function TStickyScroll.ComputeSticky: TArray<Integer>;
 begin
   Result := nil;
   if FEditor = nil then
@@ -189,12 +189,12 @@ begin
     Result := Copy(Result, Length(Result) - FMaxLines, FMaxLines);
 end;
 
-procedure TSCStickyScroll.HandleTimer(ASender: TObject);
+procedure TStickyScroll.HandleTimer(ASender: TObject);
 begin
   Refresh;
 end;
 
-procedure TSCStickyScroll.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
+procedure TStickyScroll.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
 begin
   inherited MouseDown(AButton, AShift, X, Y);
   if (FEditor = nil) or (Length(FStickyLines) = 0) then
@@ -209,7 +209,7 @@ begin
   end;
 end;
 
-procedure TSCStickyScroll.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TStickyScroll.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FEditor) then
@@ -220,7 +220,7 @@ begin
   end;
 end;
 
-procedure TSCStickyScroll.Paint;
+procedure TStickyScroll.Paint;
 begin
   { 열지 못하면 아무것도 그리지 않고 물러난다 — 반쯤 그린 화면을 남기지 않는다. }
   if not FD2D.BeginDraw(Canvas.Handle, ClientRect) then
@@ -266,7 +266,7 @@ begin
   end;
 end;
 
-procedure TSCStickyScroll.Refresh;
+procedure TStickyScroll.Refresh;
 begin
   if (csDestroying in ComponentState) or (FEditor = nil) then
     Exit;
@@ -298,7 +298,7 @@ begin
   Invalidate;
 end;
 
-function TSCStickyScroll.SameLines(const A, B: TArray<Integer>): Boolean;
+function TStickyScroll.SameLines(const A, B: TArray<Integer>): Boolean;
 begin
   if Length(A) <> Length(B) then
     Exit(False);
@@ -308,7 +308,7 @@ begin
   Result := True;
 end;
 
-procedure TSCStickyScroll.SetEditor(const AValue: TTextEditor);
+procedure TStickyScroll.SetEditor(const AValue: TTextEditor);
 begin
   if FEditor = AValue then
     Exit;
@@ -332,7 +332,7 @@ begin
   Refresh;
 end;
 
-procedure TSCStickyScroll.SetFocus;
+procedure TStickyScroll.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -342,7 +342,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCStickyScroll.SetMaxLines(const AValue: Integer);
+procedure TStickyScroll.SetMaxLines(const AValue: Integer);
 begin
   if (FMaxLines <> AValue) and (AValue > 0) then
   begin
@@ -352,12 +352,12 @@ begin
 end;
 
 // SC: 줄 바꿈
-function TSCStickyScroll.StickyLines: TArray<Integer>;
+function TStickyScroll.StickyLines: TArray<Integer>;
 begin
   Result := ComputeSticky;
 end;
 
-destructor TSCStickyScroll.Destroy;
+destructor TStickyScroll.Destroy;
 begin
   { 주의: inherited 앞에서 풀어야 한다 — 핸들이 사라진 뒤에는 UIA 가 이미 해제된 컨트롤로 들어온다. }
   FUIAHost.Release;
@@ -367,7 +367,7 @@ begin
   inherited;
 end;
 
-procedure TSCStickyScroll.WMGetObject(var AMessage: TMessage);
+procedure TStickyScroll.WMGetObject(var AMessage: TMessage);
 begin
   if not FUIAHost.HandleGetObject(Self, AMessage) then
   begin
@@ -375,12 +375,12 @@ begin
   end;
 end;
 
-function TSCStickyScroll.UIARole: TSCUIARole;
+function TStickyScroll.UIARole: TUIARole;
 begin
   Result := urList;
 end;
 
-function TSCStickyScroll.UIAName: string;
+function TStickyScroll.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -389,48 +389,48 @@ begin
   end;
 end;
 
-function TSCStickyScroll.UIAValue: string;
+function TStickyScroll.UIAValue: string;
 begin
   // Value 패턴 미광고 — 줄 텍스트는 각 요소가 들고 있다.
   Result := '';
 end;
 
-function TSCStickyScroll.UIAPatterns: TSCUIAPatterns;
+function TStickyScroll.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCStickyScroll.UIAEnabled: Boolean;
+function TStickyScroll.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCStickyScroll.UIAInvoke;
+procedure TStickyScroll.UIAInvoke;
 begin
   // 오버레이 자체는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCStickyScroll.UIAToggleState: TSCUIAToggle;
+function TStickyScroll.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCStickyScroll.UIAToggle;
+procedure TStickyScroll.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCStickyScroll.UIAReadOnly: Boolean;
+function TStickyScroll.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCStickyScroll.UIASetValue(const AValue: string);
+procedure TStickyScroll.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCStickyScroll.UIAElements: TSCUIAElements;
+function TStickyScroll.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -451,7 +451,7 @@ begin
     var LTopLeft := ClientToScreen(Point(0, I * LLineHeight));
     var LBotRight := ClientToScreen(Point(ClientWidth, (I + 1) * LLineHeight));
 
-    Result[I] := Default(TSCUIAElement);
+    Result[I] := Default(TUIAElement);
     Result[I].Id := I;         { MouseDown 의 LRow 와 같은 좌표계 — Invoke 가 클릭과 일치한다 }
     Result[I].ParentId := -1;  { 평면 목록 }
     Result[I].Role := urListItem;
@@ -463,7 +463,7 @@ begin
   end;
 end;
 
-procedure TSCStickyScroll.UIAElementInvoke(const AId: Integer);
+procedure TStickyScroll.UIAElementInvoke(const AId: Integer);
 begin
   { 주의: 클릭(MouseDown)과 같은 경로 — 따로 흉내 내면 갈라진다. }
   if (FEditor = nil) or (AId < 0) or (AId > High(FStickyLines)) then
@@ -479,47 +479,47 @@ begin
   end;
 end;
 
-procedure TSCStickyScroll.UIAElementSelect(const AId: Integer);
+procedure TStickyScroll.UIAElementSelect(const AId: Integer);
 begin
   // 선택 상태를 두지 않는다 — 활성화가 곧 이동이다(no-op).
 end;
 
-procedure TSCStickyScroll.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TStickyScroll.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCStickyScroll.UIASelected: Boolean;
+function TStickyScroll.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCStickyScroll.UIASelectSelf;
+procedure TStickyScroll.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCStickyScroll.UIAElementToggle(const AId: Integer);
+procedure TStickyScroll.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 요소 없음(no-op).
 end;
 
-function TSCStickyScroll.UIARange: TSCUIARange;
+function TStickyScroll.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
-procedure TSCStickyScroll.UIARangeSetValue(const AValue: Double);
+procedure TStickyScroll.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 미지원(no-op).
 end;
 
-function TSCStickyScroll.UIAExpanded: Boolean;
+function TStickyScroll.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCStickyScroll.UIAExpandSelf(const AExpand: Boolean);
+procedure TStickyScroll.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;

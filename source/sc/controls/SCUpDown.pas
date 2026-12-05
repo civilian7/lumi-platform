@@ -107,20 +107,20 @@ type
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
 
     { ISCAccessible }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     { 아래는 이 컨트롤에 해당 없음 — 인터페이스 계약을 채우기 위한 무동작 구현. }
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
@@ -536,7 +536,7 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TUpDown.UIARole: TSCUIARole;
+function TUpDown.UIARole: TUIARole;
 begin
   { 전용 역할이 없다 — 값을 올리고 내리는 성격이 가장 가까운 것은 슬라이더다. }
   Result := urSlider;
@@ -552,7 +552,7 @@ begin
   Result := IntToStr(FPosition);
 end;
 
-function TUpDown.UIAPatterns: TSCUIAPatterns;
+function TUpDown.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
@@ -562,7 +562,7 @@ begin
   Result := Enabled;
 end;
 
-function TUpDown.UIARange: TSCUIARange;
+function TUpDown.UIARange: TUIARange;
 begin
   Result.Min := FMin;
   Result.Max := FMax;
@@ -583,7 +583,7 @@ procedure TUpDown.UIAInvoke;
 begin
 end;
 
-function TUpDown.UIAToggleState: TSCUIAToggle;
+function TUpDown.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -606,7 +606,7 @@ begin
   end;
 end;
 
-function TUpDown.UIAElements: TSCUIAElements;
+function TUpDown.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;

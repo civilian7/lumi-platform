@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>표준 편집 동작을 받는 컨트롤이 구현하는 계약.</summary>
-  ISCEditTarget = interface
+  IEditTarget = interface
     ['{2B7E4A19-6C35-4F8D-9A02-5E1D7C3B4F60}']
     /// <summary>지금 잘라낼 수 있는가(선택이 있고 읽기 전용이 아닌가).</summary>
     /// <returns>가능하면 True.</returns>
@@ -59,8 +59,8 @@ type
   end;
 
   /// <summary>실행 취소·다시 실행을 받는 컨트롤이 구현하는 계약.</summary>
-  /// <remarks><see cref="ISCEditTarget"/> 와 나눈 것은 되돌리기 기록이 없는 컨트롤(목록·뷰어)이 빈 구현을 들고 있지 않게 하려는 것이다.</remarks>
-  ISCUndoTarget = interface
+  /// <remarks><see cref="IEditTarget"/> 와 나눈 것은 되돌리기 기록이 없는 컨트롤(목록·뷰어)이 빈 구현을 들고 있지 않게 하려는 것이다.</remarks>
+  IUndoTarget = interface
     ['{5E0C9B21-7A4D-4C36-8F15-2D6B9A3E1C47}']
     /// <summary>되돌릴 편집이 있는가.</summary>
     /// <returns>있으면 True.</returns>
@@ -82,10 +82,10 @@ type
 /// </remarks>
 /// <param name="AControl">시작 컨트롤. <c>nil</c> 이면 <c>Screen.ActiveControl</c> 부터.</param>
 /// <returns>찾은 계약. 없으면 <c>nil</c>.</returns>
-function SCFindEditTarget(AControl: TWinControl = nil): ISCEditTarget;
+function SCFindEditTarget(AControl: TWinControl = nil): IEditTarget;
 
 /// <summary>편집 계약을 구현한 컨트롤 자신을 찾는다 — <see cref="SCFindEditTarget"/> 와 같은 길로 거슬러 올라간다.</summary>
-/// <remarks>같은 컨트롤에서 다른 계약(<see cref="ISCUndoTarget"/>)을 함께 물을 때 쓴다.</remarks>
+/// <remarks>같은 컨트롤에서 다른 계약(<see cref="IUndoTarget"/>)을 함께 물을 때 쓴다.</remarks>
 /// <param name="AControl">시작 컨트롤. <c>nil</c> 이면 <c>Screen.ActiveControl</c> 부터.</param>
 /// <returns>찾은 컨트롤. 없으면 <c>nil</c>.</returns>
 function SCFindEditControl(AControl: TWinControl = nil): TControl;
@@ -98,7 +98,7 @@ uses
   Vcl.Forms;
 {$ENDREGION}
 
-function SCFindEditTarget(AControl: TWinControl): ISCEditTarget;
+function SCFindEditTarget(AControl: TWinControl): IEditTarget;
 begin
   Result := nil;
 
@@ -110,7 +110,7 @@ begin
 
   while Assigned(LControl) do
   begin
-    if Supports(LControl, ISCEditTarget, Result) then
+    if Supports(LControl, IEditTarget, Result) then
     begin
       Exit;
     end;
@@ -131,7 +131,7 @@ begin
 
   while Assigned(Result) do
   begin
-    if Supports(Result, ISCEditTarget) then
+    if Supports(Result, IEditTarget) then
     begin
       Exit;
     end;

@@ -104,24 +104,24 @@ type
     procedure Resize; override;
 
     // ISCAccessible — 두 목록은 각자 컨트롤이므로 여기서는 그룹(Pane) 역할만 노출한다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -729,7 +729,7 @@ begin
     Format('%s (%d)', [LRight, FSelected.Items.Count]), taLeftJustify, Theme('text.secondary'));
 end;
 
-function TDualListBox.UIARole: TSCUIARole;
+function TDualListBox.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -749,7 +749,7 @@ begin
     FAvailable.Items.Count + FSelected.Items.Count]);
 end;
 
-function TDualListBox.UIAPatterns: TSCUIAPatterns;
+function TDualListBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -764,7 +764,7 @@ begin
   // 컨테이너 — Invoke 패턴 미지원(무동작).
 end;
 
-function TDualListBox.UIAToggleState: TSCUIAToggle;
+function TDualListBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -784,7 +784,7 @@ begin
   // 읽기 전용 — 무동작.
 end;
 
-function TDualListBox.UIAElements: TSCUIAElements;
+function TDualListBox.UIAElements: TUIAElements;
 begin
   // 두 목록·버튼은 각자 윈도우 컨트롤이라 자체 프래그먼트로 노출된다.
   Result := nil;
@@ -820,9 +820,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TDualListBox.UIARange: TSCUIARange;
+function TDualListBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TDualListBox.UIARangeSetValue(const AValue: Double);

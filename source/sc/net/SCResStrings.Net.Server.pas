@@ -26,12 +26,12 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCMcpAutoToolsItems: array[0..2] of TSCResStringItem;
-  CSCMcpRegistrationItems: array[0..0] of TSCResStringItem;
-  CSCMcpServerItems: array[0..2] of TSCResStringItem;
-  CSCMcpToolCatalogItems: array[0..1] of TSCResStringItem;
-  CSCMcpToolRegistryItems: array[0..2] of TSCResStringItem;
-  CSCMcpAppServerHostItems: array[0..5] of TSCResStringItem;
+  CSCMcpAutoToolsItems: array[0..2] of TResStringItem;
+  CSCMcpRegistrationItems: array[0..0] of TResStringItem;
+  CSCMcpServerItems: array[0..2] of TResStringItem;
+  CSCMcpToolCatalogItems: array[0..1] of TResStringItem;
+  CSCMcpToolRegistryItems: array[0..2] of TResStringItem;
+  CSCMcpAppServerHostItems: array[0..5] of TResStringItem;
 
 procedure FillTables;
 begin

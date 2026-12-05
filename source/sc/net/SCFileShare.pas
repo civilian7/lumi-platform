@@ -33,11 +33,11 @@ uses
 type
   /// <summary>파일 한 건이 오갔을 때.</summary>
   /// <remarks>주의: <b>서버 스레드에서 불린다</b> — UI 를 직접 건드리지 말 것.</remarks>
-  TSCFileShareFileEvent = procedure(ASender: TObject; const AFileName, AFullPath: string) of object;
+  TFileShareFileEvent = procedure(ASender: TObject; const AFileName, AFullPath: string) of object;
 
   /// <summary>사람이 읽을 진행 기록.</summary>
-  /// <remarks>주의: <see cref="TSCFileShareFileEvent"/> 와 같이 서버 스레드에서 불린다.</remarks>
-  TSCFileShareLogEvent = procedure(ASender: TObject; const AText: string) of object;
+  /// <remarks>주의: <see cref="TFileShareFileEvent"/> 와 같이 서버 스레드에서 불린다.</remarks>
+  TFileShareLogEvent = procedure(ASender: TObject; const AText: string) of object;
 
   /// <summary>
   ///   폰↔PC 파일 주고받기 서버(비시각).
@@ -49,7 +49,7 @@ type
   ///   QR 은 그때부터 통하지 않는다. 일부러 그렇다(공유를 끝내면 끝난 것이다).</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCFileShareServer = class(TComponent)
+  TFileShareServer = class(TComponent)
   private
     FActive: Boolean;
     FAddress: string;
@@ -64,9 +64,9 @@ type
     FTitle: string;
     FToken: string;
 
-    FOnFileReceived: TSCFileShareFileEvent;
-    FOnFileSent: TSCFileShareFileEvent;
-    FOnLog: TSCFileShareLogEvent;
+    FOnFileReceived: TFileShareFileEvent;
+    FOnFileSent: TFileShareFileEvent;
+    FOnLog: TFileShareLogEvent;
     function  BuildPage: string;
     function  GetUrl: string;
     function  Root: string;
@@ -94,7 +94,7 @@ type
     /// <summary>내려줄 파일 목록을 비운다.</summary>
     procedure ClearOffers;
     /// <summary>서버를 연다. 이미 열려 있으면 아무 일도 하지 않는다.</summary>
-    /// <exception cref="ESCFileShareError">주소를 찾지 못했거나 포트를 열지 못한 경우.</exception>
+    /// <exception cref="EFileShareError">주소를 찾지 못했거나 포트를 열지 못한 경우.</exception>
     procedure Start;
     /// <summary>서버를 닫는다.</summary>
     procedure Stop;
@@ -145,15 +145,15 @@ type
     property MaxUploadMB: Integer read FMaxUploadMB write FMaxUploadMB default 50;
 
     /// <summary>폰에서 파일을 받아 저장한 뒤 호출된다(파일 이름·저장 경로).</summary>
-    property OnFileReceived: TSCFileShareFileEvent read FOnFileReceived write FOnFileReceived;
+    property OnFileReceived: TFileShareFileEvent read FOnFileReceived write FOnFileReceived;
     /// <summary>파일을 폰으로 보낸 뒤 호출된다(파일 이름·경로).</summary>
-    property OnFileSent: TSCFileShareFileEvent read FOnFileSent write FOnFileSent;
+    property OnFileSent: TFileShareFileEvent read FOnFileSent write FOnFileSent;
     /// <summary>로그 한 줄을 알릴 때 호출된다.</summary>
-    property OnLog: TSCFileShareLogEvent read FOnLog write FOnLog;
+    property OnLog: TFileShareLogEvent read FOnLog write FOnLog;
   end;
 
   /// <summary>파일 공유 서버 작업 실패 예외.</summary>
-  ESCFileShareError = class(Exception);
+  EFileShareError = class(Exception);
 
 implementation
 
@@ -167,9 +167,9 @@ const
   DEFAULT_PORT = 8421;
   DEFAULT_MAX_MB = 50;
 
-{$REGION 'TSCFileShareServer'}
+{$REGION 'TFileShareServer'}
 
-constructor TSCFileShareServer.Create(AOwner: TComponent);
+constructor TFileShareServer.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -178,7 +178,7 @@ begin
   FOffered := TStringList.Create;
 end;
 
-destructor TSCFileShareServer.Destroy;
+destructor TFileShareServer.Destroy;
 begin
   Stop;
   FOffered.Free;
@@ -186,12 +186,12 @@ begin
   inherited;
 end;
 
-procedure TSCFileShareServer.ClearOffers;
+procedure TFileShareServer.ClearOffers;
 begin
   FOffered.Clear;
 end;
 
-procedure TSCFileShareServer.Offer(const AFileName: string);
+procedure TFileShareServer.Offer(const AFileName: string);
 begin
   if (AFileName = '') or not TFile.Exists(AFileName) then
   begin
@@ -204,14 +204,14 @@ begin
   end;
 end;
 
-class function TSCFileShareServer.LanAddresses: TArray<string>;
+class function TFileShareServer.LanAddresses: TArray<string>;
 begin
   Result := nil;
 
   var LWithGateway: TArray<string> := nil;
   var LOthers: TArray<string> := nil;
 
-  for var LAdapter in TSCSysInfo.NetAdapters do
+  for var LAdapter in TSysInfo.NetAdapters do
   begin
     if (not LAdapter.IsUp) or LAdapter.IsLoopback then
     begin
@@ -240,12 +240,12 @@ begin
   Result := LWithGateway + LOthers;
 end;
 
-function TSCFileShareServer.Root: string;
+function TFileShareServer.Root: string;
 begin
   Result := '/s/' + FToken;
 end;
 
-function TSCFileShareServer.GetUrl: string;
+function TFileShareServer.GetUrl: string;
 begin
   Result := '';
 
@@ -257,7 +257,7 @@ begin
   Result := Format('http://%s:%d%s/', [FAddress, FPort, Root]);
 end;
 
-procedure TSCFileShareServer.Log(const AText: string);
+procedure TFileShareServer.Log(const AText: string);
 begin
   if Assigned(FOnLog) then
   begin
@@ -269,7 +269,7 @@ end;
 
   주의: <b>경로를 지어 보내는 것이 고전적인 공격이다</b> — `..\..\Windows\System32\x.dll`.
   이름만 남기고 경로 구분자·드라이브를 통째로 걷어낸다. 파일 이름이 비면 우리가 짓는다. }
-function TSCFileShareServer.SafeFileName(const AName: string): string;
+function TFileShareServer.SafeFileName(const AName: string): string;
 begin
   Result := AName;
 
@@ -295,7 +295,7 @@ end;
 
 { 같은 이름이 있으면 <c>(2)</c> 를 붙인다 — <b>덮어쓰지 않는다</b>.
   받는 쪽이 모르는 사이에 남의 파일을 지우는 일이 없어야 한다. }
-function TSCFileShareServer.UniquePath(const AName: string): string;
+function TFileShareServer.UniquePath(const AName: string): string;
 begin
   Result := TPath.Combine(FReceiveFolder, AName);
 
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-function TSCFileShareServer.BuildPage: string;
+function TFileShareServer.BuildPage: string;
 begin
   var LList := '';
 
@@ -413,12 +413,12 @@ f.addEventListener('submit',function(e){
   Result := Result.Replace('@LIST@', LList, [rfReplaceAll]);
 end;
 
-procedure TSCFileShareServer.HandleIndex(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleIndex(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
 begin
   ARes.Send(200, 'text/html; charset=utf-8', BuildPage);
 end;
 
-procedure TSCFileShareServer.HandleUpload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleUpload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
 begin
   { 주의: ParseFilesBin 이다 — 문자열 판(ParseFiles)은 UTF-8 디코드를 거쳐 사진·zip 을 깨뜨린다. }
   var LFiles := AReq.ParseFilesBin;
@@ -482,7 +482,7 @@ begin
   ARes.Send(200, 'text/plain; charset=utf-8', Format('%d개 받았습니다', [LSaved]));
 end;
 
-procedure TSCFileShareServer.HandleDownload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleDownload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
 begin
   var LIndex := StrToIntDef(AReq.QueryParam('i'), -1);
 
@@ -537,7 +537,7 @@ begin
   end;
 end;
 
-procedure TSCFileShareServer.SetActive(AValue: Boolean);
+procedure TFileShareServer.SetActive(AValue: Boolean);
 begin
   if FActive = AValue then
   begin
@@ -569,7 +569,7 @@ begin
   end;
 end;
 
-procedure TSCFileShareServer.Loaded;
+procedure TFileShareServer.Loaded;
 begin
   inherited;
 
@@ -580,7 +580,7 @@ begin
   end;
 end;
 
-procedure TSCFileShareServer.Start;
+procedure TFileShareServer.Start;
 begin
   if FActive then
   begin
@@ -589,7 +589,7 @@ begin
 
   if FReceiveFolder = '' then
   begin
-    raise ESCFileShareError.Create('받을 폴더(ReceiveFolder)를 정해야 합니다');
+    raise EFileShareError.Create('받을 폴더(ReceiveFolder)를 정해야 합니다');
   end;
 
   if not TDirectory.Exists(FReceiveFolder) then
@@ -605,7 +605,7 @@ begin
 
     if Length(LAddrs) = 0 then
     begin
-      raise ESCFileShareError.Create('이 PC 의 네트워크 주소를 찾지 못했습니다');
+      raise EFileShareError.Create('이 PC 의 네트워크 주소를 찾지 못했습니다');
     end;
 
     FAddress := LAddrs[0];
@@ -629,7 +629,7 @@ begin
       var LErr := FServer.GetLastError;
       FreeAndNil(FServer);
 
-      raise ESCFileShareError.CreateFmt('포트 %d 를 열지 못했습니다: %s', [FPort, LErr]);
+      raise EFileShareError.CreateFmt('포트 %d 를 열지 못했습니다: %s', [FPort, LErr]);
     end;
   except
     FreeAndNil(FServer);
@@ -643,7 +643,7 @@ begin
   Log('열림: ' + GetUrl);
 end;
 
-procedure TSCFileShareServer.Stop;
+procedure TFileShareServer.Stop;
 begin
   if Assigned(FServer) then
   begin

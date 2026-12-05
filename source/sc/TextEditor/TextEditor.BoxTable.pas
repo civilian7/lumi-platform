@@ -161,7 +161,7 @@ const
 
 type
   { 가로줄 <b>한가운데</b>에 앉은 삼거리 — 벽이 아니라 아래(위)로 이어지는 자리다. }
-  TSCJunction = record
+  TJunction = record
     Ch: Char;
     Col: Integer;   // 원래 서 있던 화면 칸
   end;
@@ -170,7 +170,7 @@ type
     주의: <b>줄 범위를 함께 들고 다닌다</b> — 차선은 <b>같은 그림 안에서만</b> 나눠 쓴다.
       범위를 보지 않았더니, 빈 줄로 떨어져 있는 <b>다른 상자</b>가 위 그림의 차선에 끌려가
       까닭 없이 한 칸 넓어졌다(실측 2026-09-11). 줄 범위가 겹치는 것이 「한 그림」의 표다. }
-  TSCLane = record
+  TLane = record
     Col: Integer;
     First: Integer;
     Last: Integer;
@@ -332,7 +332,7 @@ end;
 { 이어짐 자리를 <b>벽으로 세지 않고</b> 토막 낸다 — 그 자리와 칸은 따로 적어 둔다.
   주의: <c>AJunctions</c> 는 <c>ASegments</c> 와 길이가 같다 — <c>k</c>번 토막 <b>안에</b> 있는 것이다. }
 procedure SplitSkippingJunctions(const ALine: string; out ASegments: TArray<string>;
-  out ABorders: TArray<Char>; out AJunctions: TArray<TSCJunction>);
+  out ABorders: TArray<Char>; out AJunctions: TArray<TJunction>);
 begin
   ASegments := nil;
   ABorders := nil;
@@ -340,7 +340,7 @@ begin
 
   var LSeg := '';
   var LCol := 0;
-  var LJunc: TSCJunction;
+  var LJunc: TJunction;
 
   LJunc.Ch := #0;
   LJunc.Col := 0;
@@ -696,10 +696,10 @@ begin
     begin
       var LTopSeg: TArray<string>;
       var LTopBrd: TArray<Char>;
-      var LTopJun: TArray<TSCJunction>;
+      var LTopJun: TArray<TJunction>;
       var LBotSeg: TArray<string>;
       var LBotBrd: TArray<Char>;
-      var LBotJun: TArray<TSCJunction>;
+      var LBotJun: TArray<TJunction>;
 
       { 주의: <b>이어짐 자리는 세지 않는다.</b> <c>└────────┼────────┘</c> 처럼 <b>연결선이 지나가는</b>
         테두리는 여전히 뚜껑 하나다 — 그것을 벽으로 세면 「테두리 둘」 검사에 걸려 <b>틀이 아예
@@ -1138,7 +1138,7 @@ begin
   { ① 줄마다 테두리로 토막 내어 둔다. }
   var LSegments: TArray<TArray<string>>;
   var LBorders: TArray<TArray<Char>>;
-  var LJunctions: TArray<TArray<TSCJunction>>;
+  var LJunctions: TArray<TArray<TJunction>>;
   var LKeys: TArray<string>;
 
   SetLength(LSegments, LLineCount);
@@ -1191,7 +1191,7 @@ begin
 
     var LSeg2: TArray<string>;
     var LBrd2: TArray<Char>;
-    var LJun2: TArray<TSCJunction>;
+    var LJun2: TArray<TJunction>;
 
     SplitSkippingJunctions(ALines[I], LSeg2, LBrd2, LJun2);
 
@@ -1290,7 +1290,7 @@ begin
   end;
 
   { 앞선 묶음이 정한 칸들 — 뒤에 오는 작은 묶음이 여기에 붙는다(<c>LANE_SNAP</c> 참조). }
-  var LLanes: TArray<TSCLane> := nil;
+  var LLanes: TArray<TLane> := nil;
 
   for var LG := 0 to High(LGroups) do
   begin
@@ -1375,7 +1375,7 @@ begin
         세다 한두 칸 틀린 것」만 잡을 만큼의 폭이다. }
       for var LLane in LLanes do
       begin
-        { 같은 그림인가 — 줄 범위가 겹쳐야 한다(<c>TSCLane</c> 설명). }
+        { 같은 그림인가 — 줄 범위가 겹쳐야 한다(<c>TLane</c> 설명). }
         if (LLane.First > LLast) or (I > LLane.Last) then
         begin
           Continue;
@@ -1389,7 +1389,7 @@ begin
         end;
       end;
 
-      var LNew: TSCLane;
+      var LNew: TLane;
       LNew.Col := LTarget[K];
       LNew.First := I;
       LNew.Last := LLast;

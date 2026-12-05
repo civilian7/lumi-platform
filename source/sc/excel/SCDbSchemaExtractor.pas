@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   현재 DB 의 스키마를 TSCDbTemplate 으로 추출 — Phase 4 사용자 정의 템플릿용.
+///   현재 DB 의 스키마를 TDbTemplate 으로 추출 — Phase 4 사용자 정의 템플릿용.
 /// </summary>
 unit SCDbSchemaExtractor;
 
@@ -15,15 +15,15 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>활성 DB 스키마를 <c>TSCDbTemplate</c> 으로 바꾸는 도우미. 클래스 메서드로만 쓴다.</summary>
-  TSCDbSchemaExtractor = class
+  /// <summary>활성 DB 스키마를 <c>TDbTemplate</c> 으로 바꾸는 도우미. 클래스 메서드로만 쓴다.</summary>
+  TDbSchemaExtractor = class
   public
     /// <summary>
-    ///   활성 DB → TSCDbTemplate 변환. 사용자가 이름/설명 수정 가능하도록
+    ///   활성 DB → TDbTemplate 변환. 사용자가 이름/설명 수정 가능하도록
     ///   기본값만 채움.
     /// </summary>
     class function Extract(AProvider: ISCDatabaseProvider;
-      const ATemplateName, ADescription: string): TSCDbTemplate; static;
+      const ATemplateName, ADescription: string): TDbTemplate; static;
   end;
 
 implementation
@@ -33,21 +33,21 @@ uses
   System.StrUtils;
 {$ENDREGION}
 
-{ TSCDbSchemaExtractor }
+{ TDbSchemaExtractor }
 
-{$REGION 'TSCDbSchemaExtractor'}
-class function TSCDbSchemaExtractor.Extract(AProvider: ISCDatabaseProvider;
-  const ATemplateName, ADescription: string): TSCDbTemplate;
+{$REGION 'TDbSchemaExtractor'}
+class function TDbSchemaExtractor.Extract(AProvider: ISCDatabaseProvider;
+  const ATemplateName, ADescription: string): TDbTemplate;
 var
   LTables: TArray<TSCNavTableInfo>;
   LCols: TArray<TSCNavColumnInfo>;
-  LTblList: TList<TSCDbTplTable>;
-  LColList: TList<TSCDbTplColumn>;
-  LTbl: TSCDbTplTable;
-  LCol: TSCDbTplColumn;
+  LTblList: TList<TDbTplTable>;
+  LColList: TList<TDbTplColumn>;
+  LTbl: TDbTplTable;
+  LCol: TDbTplColumn;
   LSafeId: string;
 begin
-  Result := Default(TSCDbTemplate);
+  Result := Default(TDbTemplate);
   if AProvider = nil then
   begin
     Exit;
@@ -73,20 +73,20 @@ begin
   Result.Icon := '⭐';
   Result.Description := ADescription;
 
-  LTblList := TList<TSCDbTplTable>.Create;
+  LTblList := TList<TDbTplTable>.Create;
   try
     LTables := AProvider.GetTables;
     for var TInfo in LTables do
     begin
-      LTbl := Default(TSCDbTplTable);
+      LTbl := Default(TDbTplTable);
       LTbl.Name := TInfo.Name;
 
-      LColList := TList<TSCDbTplColumn>.Create;
+      LColList := TList<TDbTplColumn>.Create;
       try
         LCols := AProvider.GetColumns(TInfo.Name);
         for var CInfo in LCols do
         begin
-          LCol := Default(TSCDbTplColumn);
+          LCol := Default(TDbTplColumn);
           LCol.Name := CInfo.Name;
           LCol.DbType := UpperCase(CInfo.ColType);
           { 표준 타입으로 정규화 }

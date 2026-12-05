@@ -31,7 +31,7 @@ type
   ///   주의: <b>이름은 실행파일에서 딴다</b> — 한 폴더에 여러 exe 를 두는 제품이 있다 —
   ///   같은 값 이름을 쓰면 나중에 켠 쪽이 상대의 등록을 <b>덮어써 조용히 지운다</b>.
   /// </remarks>
-  TSCAutoStart = class
+  TAutoStart = class
   strict private
     class function RunKeyPath: string; static;
     class function ValueName(const AInstance: string): string; static;
@@ -124,14 +124,14 @@ uses
   System.Win.Registry;
 {$ENDREGION}
 
-{$REGION 'TSCAutoStart'}
+{$REGION 'TAutoStart'}
 
-class function TSCAutoStart.RunKeyPath: string;
+class function TAutoStart.RunKeyPath: string;
 begin
   Result := 'Software\Microsoft\Windows\CurrentVersion\Run';
 end;
 
-class function TSCAutoStart.ValueName(const AInstance: string): string;
+class function TAutoStart.ValueName(const AInstance: string): string;
 begin
   Result := ChangeFileExt(ExtractFileName(ParamStr(0)), '');
   if AInstance <> '' then
@@ -140,7 +140,7 @@ begin
   end;
 end;
 
-class function TSCAutoStart.CommandLine(const AArgs: string): string;
+class function TAutoStart.CommandLine(const AArgs: string): string;
 begin
   { 주의: 따옴표로 감싼다 — 경로에 공백이 있으면(「Program Files」·바탕 화면의 한글 폴더)
     셸이 첫 공백에서 끊어 엉뚱한 것을 실행하려 든다. }
@@ -152,12 +152,12 @@ begin
   end;
 end;
 
-class function TSCAutoStart.Registered: string;
+class function TAutoStart.Registered: string;
 begin
   Result := Registered('');
 end;
 
-class function TSCAutoStart.Registered(const AInstance: string): string;
+class function TAutoStart.Registered(const AInstance: string): string;
 var
   LReg: TRegistry;
 begin
@@ -178,17 +178,17 @@ begin
   LReg.Free;
 end;
 
-class function TSCAutoStart.IsEnabled: Boolean;
+class function TAutoStart.IsEnabled: Boolean;
 begin
   Result := Registered <> '';
 end;
 
-class function TSCAutoStart.IsEnabled(const AInstance: string): Boolean;
+class function TAutoStart.IsEnabled(const AInstance: string): Boolean;
 begin
   Result := Registered(AInstance) <> '';
 end;
 
-class function TSCAutoStart.Forget(const AValueName: string): Boolean;
+class function TAutoStart.Forget(const AValueName: string): Boolean;
 var
   LReg: TRegistry;
 begin
@@ -215,17 +215,17 @@ begin
   LReg.Free;
 end;
 
-class function TSCAutoStart.SetEnabled(AValue: Boolean): Boolean;
+class function TAutoStart.SetEnabled(AValue: Boolean): Boolean;
 begin
   Result := SetEnabled(AValue, '');
 end;
 
-class function TSCAutoStart.SetEnabled(AValue: Boolean; const AArgs: string): Boolean;
+class function TAutoStart.SetEnabled(AValue: Boolean; const AArgs: string): Boolean;
 begin
   Result := SetEnabled(AValue, AArgs, '');
 end;
 
-class function TSCAutoStart.SetEnabled(AValue: Boolean; const AArgs, AInstance: string): Boolean;
+class function TAutoStart.SetEnabled(AValue: Boolean; const AArgs, AInstance: string): Boolean;
 begin
   Result := False;
   var LName := ValueName(AInstance);
@@ -261,7 +261,7 @@ begin
   LReg.Free;
 end;
 
-class procedure TSCAutoStart.SplitCommandLine(const ACommandLine: string; out AModule, AArgs: string);
+class procedure TAutoStart.SplitCommandLine(const ACommandLine: string; out AModule, AArgs: string);
 begin
   var LIndex := 1;
 
@@ -290,12 +290,12 @@ begin
   AArgs := Trim(Copy(ACommandLine, LIndex, MaxInt));
 end;
 
-class function TSCAutoStart.Sync: Boolean;
+class function TAutoStart.Sync: Boolean;
 begin
   Result := Sync('');
 end;
 
-class function TSCAutoStart.Sync(const AInstance: string): Boolean;
+class function TAutoStart.Sync(const AInstance: string): Boolean;
 begin
   Result := False;
 

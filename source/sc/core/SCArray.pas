@@ -14,22 +14,22 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SSpanCreateRangeExceeded = 'TSCSpan.Create 범위 초과: start=%d len=%d arr=%d';
-  SSpanIndexOutOfRange = 'TSCSpan 인덱스 범위 초과: %d (len=%d)';
-  SSpanSliceRangeExceeded = 'TSCSpan.Slice 범위 초과: start=%d len=%d span=%d';
+  SSpanCreateRangeExceeded = 'TSpan.Create 범위 초과: start=%d len=%d arr=%d';
+  SSpanIndexOutOfRange = 'TSpan 인덱스 범위 초과: %d (len=%d)';
+  SSpanSliceRangeExceeded = 'TSpan.Slice 범위 초과: start=%d len=%d span=%d';
 
 type
   /// <summary>
-  ///   TSCSpan 범위/인덱스 오류.
+  ///   TSpan 범위/인덱스 오류.
   /// </summary>
-  ESCSpanError = class(Exception);
+  ESpanError = class(Exception);
 
   /// <summary>
   ///   TArray&lt;T&gt; 위의 무복사 슬라이스 뷰(ArraySegment 패턴).
   ///     backing TArray 참조 + 시작 + 길이를 보유 — backing refcount 로 생존 보장.
   ///     슬라이스끼리 backing 을 공유하므로 원소 쓰기는 backing 에 직접 반영됨.
   /// </summary>
-  TSCSpan<T> = record
+  TSpan<T> = record
   private
     FArray: TArray<T>;
     FLength: Integer;
@@ -41,28 +41,28 @@ type
     /// <summary>
     ///   배열 전체를 가리키는 스팬(무복사 — 참조 공유).
     /// </summary>
-    class function Create(const AArray: TArray<T>): TSCSpan<T>; overload; static;
+    class function Create(const AArray: TArray<T>): TSpan<T>; overload; static;
     /// <summary>
     ///   [AStart, AStart+ALength) 구간 스팬.
     /// </summary>
-    class function Create(const AArray: TArray<T>; AStart, ALength: Integer): TSCSpan<T>; overload; static;
+    class function Create(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>; overload; static;
 
     /// <summary>스팬에 원소가 없으면 True.</summary>
     function IsEmpty: Boolean;
     /// <summary>
     ///   AStart 부터 끝까지의 하위 스팬(backing 공유).
     /// </summary>
-    function Slice(AStart: Integer): TSCSpan<T>; overload;
+    function Slice(AStart: Integer): TSpan<T>; overload;
     /// <summary>
     ///   [AStart, AStart+ALength) 하위 스팬.
     /// </summary>
-    function Slice(AStart, ALength: Integer): TSCSpan<T>; overload;
+    function Slice(AStart, ALength: Integer): TSpan<T>; overload;
     /// <summary>
     ///   스팬 구간을 새 배열로 복사.
     /// </summary>
     function ToArray: TArray<T>;
 
-    /// <summary>스팬의 0 기준 인덱스로 원본 배열의 원소를 읽거나 씀. 범위를 벗어나면 ESCSpanError.</summary>
+    /// <summary>스팬의 0 기준 인덱스로 원본 배열의 원소를 읽거나 씀. 범위를 벗어나면 ESpanError.</summary>
     property Items[AIndex: Integer]: T read GetItem write SetItem; default;
     /// <summary>스팬이 가리키는 구간의 원소 개수.</summary>
     property Length: Integer read FLength;
@@ -73,7 +73,7 @@ type
   ///   RTL 의 System.Generics.Collections.TArray(Sort/BinarySearch/Copy) 를 확장하여
   ///   Insert/Remove/Concat/Union/Uniq/Intersection/IndexOf 와
   ///   함수형 연산(Map/Filter/Reduce/ForEach/Find/Count/Any/All/Take/Skip) 을 제공함.
-  ///   추가로 무복사 뷰(<c>TSCSpan&lt;T&gt;</c>) 생성을 위한 <c>Slice</c> 클래스 메서드 제공.
+  ///   추가로 무복사 뷰(<c>TSpan&lt;T&gt;</c>) 생성을 위한 <c>Slice</c> 클래스 메서드 제공.
   /// </summary>
   TSCArray<T> = class
   public type
@@ -325,11 +325,11 @@ type
     /// <summary>
     ///   배열 전체에 대한 무복사 뷰.
     /// </summary>
-    class function Slice(const AArray: TArray<T>): TSCSpan<T>; overload; static;
+    class function Slice(const AArray: TArray<T>): TSpan<T>; overload; static;
     /// <summary>
     ///   [AStart, AStart+ALength) 구간의 무복사 뷰.
     /// </summary>
-    class function Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSCSpan<T>; overload; static;
+    class function Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>; overload; static;
     {$ENDREGION}
 
     {$REGION '문자열 변환'}
@@ -894,7 +894,7 @@ begin
   if LN < 2 then
     Exit;
 
-  var LR := TSCRandom.CreateAutoSeed;
+  var LR := TRandom.CreateAutoSeed;
   var J: Integer;
   var LTmp: T;
 
@@ -1309,7 +1309,7 @@ begin
   for var I := 0 to LN - 1 do
     LCopy[I] := AArray[I];
 
-  var LR := TSCRandom.CreateAutoSeed;
+  var LR := TRandom.CreateAutoSeed;
   { 부분 Fisher-Yates — 앞쪽 ACount 슬롯만 셔플 }
   for var I := 0 to ACount - 1 do
   begin
@@ -1415,31 +1415,31 @@ end;
 
 {$REGION 'TSCArray<T>.Slice'}
 
-class function TSCArray<T>.Slice(const AArray: TArray<T>): TSCSpan<T>;
+class function TSCArray<T>.Slice(const AArray: TArray<T>): TSpan<T>;
 begin
-  Result := TSCSpan<T>.Create(AArray);
+  Result := TSpan<T>.Create(AArray);
 end;
 
-class function TSCArray<T>.Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSCSpan<T>;
+class function TSCArray<T>.Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>;
 begin
-  Result := TSCSpan<T>.Create(AArray, AStart, ALength);
+  Result := TSpan<T>.Create(AArray, AStart, ALength);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSpan<T>'}
+{$REGION 'TSpan<T>'}
 
-class function TSCSpan<T>.Create(const AArray: TArray<T>): TSCSpan<T>;
+class function TSpan<T>.Create(const AArray: TArray<T>): TSpan<T>;
 begin
   Result.FArray := AArray;
   Result.FStart := 0;
   Result.FLength := System.Length(AArray);
 end;
 
-class function TSCSpan<T>.Create(const AArray: TArray<T>; AStart, ALength: Integer): TSCSpan<T>;
+class function TSpan<T>.Create(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>;
 begin
   if (AStart < 0) or (ALength < 0) or (ALength > System.Length(AArray) - AStart) then
-    raise ESCSpanError.Create(SRes(@SSpanCreateRangeExceeded,
+    raise ESpanError.Create(SRes(@SSpanCreateRangeExceeded,
       [AStart, ALength, System.Length(AArray)]));
 
   Result.FArray := AArray;
@@ -1447,31 +1447,31 @@ begin
   Result.FLength := ALength;
 end;
 
-function TSCSpan<T>.GetItem(AIndex: Integer): T;
+function TSpan<T>.GetItem(AIndex: Integer): T;
 begin
   if (AIndex < 0) or (AIndex >= FLength) then
-    raise ESCSpanError.Create(SRes(@SSpanIndexOutOfRange, [AIndex, FLength]));
+    raise ESpanError.Create(SRes(@SSpanIndexOutOfRange, [AIndex, FLength]));
 
   Result := FArray[FStart + AIndex];
 end;
 
-procedure TSCSpan<T>.SetItem(AIndex: Integer; const AValue: T);
+procedure TSpan<T>.SetItem(AIndex: Integer; const AValue: T);
 begin
   if (AIndex < 0) or (AIndex >= FLength) then
-    raise ESCSpanError.Create(SRes(@SSpanIndexOutOfRange, [AIndex, FLength]));
+    raise ESpanError.Create(SRes(@SSpanIndexOutOfRange, [AIndex, FLength]));
 
   FArray[FStart + AIndex] := AValue;
 end;
 
-function TSCSpan<T>.Slice(AStart: Integer): TSCSpan<T>;
+function TSpan<T>.Slice(AStart: Integer): TSpan<T>;
 begin
   Result := Slice(AStart, FLength - AStart);
 end;
 
-function TSCSpan<T>.Slice(AStart, ALength: Integer): TSCSpan<T>;
+function TSpan<T>.Slice(AStart, ALength: Integer): TSpan<T>;
 begin
   if (AStart < 0) or (ALength < 0) or (ALength > FLength - AStart) then
-    raise ESCSpanError.Create(SRes(@SSpanSliceRangeExceeded,
+    raise ESpanError.Create(SRes(@SSpanSliceRangeExceeded,
       [AStart, ALength, FLength]));
 
   Result.FArray := FArray;
@@ -1479,14 +1479,14 @@ begin
   Result.FLength := ALength;
 end;
 
-function TSCSpan<T>.ToArray: TArray<T>;
+function TSpan<T>.ToArray: TArray<T>;
 begin
   SetLength(Result, FLength);
   for var I := 0 to FLength - 1 do
     Result[I] := FArray[FStart + I];
 end;
 
-function TSCSpan<T>.IsEmpty: Boolean;
+function TSpan<T>.IsEmpty: Boolean;
 begin
   Result := FLength = 0;
 end;

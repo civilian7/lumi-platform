@@ -25,14 +25,14 @@ type
     FDataLink: TFieldDataLink;
     { 어댑터는 한 번 만들어 재사용한다 — 접근할 때마다 만들면 인터페이스 참조가
       매번 새 객체를 가리켜, 호출측이 보관해 둔 참조와 어긋난다. }
-    FBinding: ISCFieldBinding;
+    FBinding: IFieldBinding;
     { 외부에서 지정한 바인딩(JSON·XML 등). 지정되면 데이터셋 어댑터 대신 이것을 쓴다. }
-    FExternal: ISCFieldBinding;
+    FExternal: IFieldBinding;
     { 외부 소스의 변화를 컨트롤의 DataChange 로 되돌리는 다리. }
-    FObserver: ISCDataObserver;
+    FObserver: IDataObserver;
     FOnDataChange: TNotifyEvent;
     FControl: TComponent;
-    function  GetBinding: ISCFieldBinding;
+    function  GetBinding: IFieldBinding;
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
     function  GetField: TField;
@@ -64,7 +64,7 @@ type
     property DataLink: TFieldDataLink read FDataLink;
 
     /// <summary>
-    ///   컨트롤이 데이터에 닿는 <b>유일한 통로</b>(<see cref="ISCFieldBinding"/>).
+    ///   컨트롤이 데이터에 닿는 <b>유일한 통로</b>(<see cref="IFieldBinding"/>).
     /// </summary>
     /// <remarks>
     ///   주의: 컨트롤은 <c>Field</c>/<c>DataLink</c> 대신 <b>이것만</b> 써야 한다. 그래야 나중에
@@ -75,13 +75,13 @@ type
     ///   지정하는 경로가 생기면 그때 이 프로퍼티가 다른 구현을 돌려주고, <b>컨트롤 코드는
     ///   그대로다.</b></para>
     /// </remarks>
-    property Binding: ISCFieldBinding read GetBinding;
+    property Binding: IFieldBinding read GetBinding;
 
     /// <summary>
     ///   컨트롤을 읽기전용으로 둘지 — <b>사용자 설정</b>이지 소스의 성질이 아니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 그래서 <see cref="ISCFieldBinding"/> 에 넣지 않았다. "이 소스가 수정 가능한가"는
+    ///   주의: 그래서 <see cref="IFieldBinding"/> 에 넣지 않았다. "이 소스가 수정 가능한가"는
     ///   <c>Binding.CanModify</c> 이고, 이것은 "사용자가 이 컨트롤을 잠갔는가"다. 둘을 한
     ///   곳에 두면 JSON 소스에 "사용자가 잠갔는지"를 물어보는 이상한 계약이 된다.
     /// </remarks>
@@ -97,7 +97,7 @@ type
     ///
     ///   <para>지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시된다. 둘을 섞어 쓰지 말 것.</para>
     /// </remarks>
-    procedure SetExternalBinding(const ABinding: ISCFieldBinding);
+    procedure SetExternalBinding(const ABinding: IFieldBinding);
   end;
 
 implementation
@@ -149,7 +149,7 @@ begin
   FreeAndNil(ADest.FDataLink);
 end;
 
-procedure TDbFieldLink.SetExternalBinding(const ABinding: ISCFieldBinding);
+procedure TDbFieldLink.SetExternalBinding(const ABinding: IFieldBinding);
 begin
   { 먼저 이전 소스에서 뗀다 — 남겨 두면 해제된 컨트롤로 통지가 간다. }
   if (FExternal <> nil) and (FObserver <> nil) then
@@ -171,13 +171,13 @@ begin
     입장에서는 두 경로가 구분되지 않는다. }
   if FObserver = nil then
   begin
-    FObserver := TSCNotifyObserver.Create(FControl, FOnDataChange);
+    FObserver := TNotifyObserver.Create(FControl, FOnDataChange);
   end;
 
   FExternal.AddObserver(FObserver);
 end;
 
-function TDbFieldLink.GetBinding: ISCFieldBinding;
+function TDbFieldLink.GetBinding: IFieldBinding;
 begin
   { 외부 소스가 지정돼 있으면 그쪽이 이긴다. }
   if FExternal <> nil then

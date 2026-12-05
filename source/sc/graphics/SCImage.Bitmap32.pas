@@ -1,7 +1,7 @@
 ﻿unit SCImage.Bitmap32;
 
 (*
-  TSCBitmap32 — BGRA8 전용 비트맵 클래스
+  TBitmap32 — BGRA8 전용 비트맵 클래스
 
   GR32 TBitmap32 동등 대안. 분기 없는 hot loop + AVX2 SIMD + OpenMP.
 
@@ -9,7 +9,7 @@
    - BGRA8 32-bit 고정 (4채널, premultiplied 아님)
    - inline pixel 접근 (Pixel/SetPixel/PixelAddr)
    - VCL TBitmap 호환 (Assign/AssignTo)
-   - ISCImage 호환 (FromImage/ToImage)
+   - IImage 호환 (FromImage/ToImage)
    - sc_image64.dll의 BGRA8 fast-path 함수 위임
 
   메모리 레이아웃: contiguous, stride = Width * 4
@@ -35,10 +35,10 @@ resourcestring
   SBitmap32SaveToFileFailed = 'SaveToFile 실패: %s';
 
 type
-  TSCColor32 = type Cardinal;  // 0xAARRGGBB
+  TColor32 = type Cardinal;  // 0xAARRGGBB
 
-  /// 채널 단위 분해/합성/변환 헬퍼 — TSCColor32 ↔ TColor (VCL)
-  TSCColor32Helper = record helper for TSCColor32
+  /// 채널 단위 분해/합성/변환 헬퍼 — TColor32 ↔ TColor (VCL)
+  TColor32Helper = record helper for TColor32
     /// <summary>빨강(R) 채널 값</summary>
     function  R: Byte; inline;
     /// <summary>초록(G) 채널 값</summary>
@@ -52,20 +52,20 @@ type
     /// <summary>0xAABBGGRR 순서로 바꾼다 (Win32 GDI+ 호환)</summary>
     function  ToColorWithAlpha: Cardinal; inline; // 0xAABBGGRR (Win32 GDI+ 호환)
     /// <summary>알파만 바꾼 색상을 돌려준다</summary>
-    function  WithAlpha(AAlpha: Byte): TSCColor32; inline;
+    function  WithAlpha(AAlpha: Byte): TColor32; inline;
     /// <summary>RGB에 알파를 곱한 사전 곱셈 색상. 알파가 0 또는 255면 그대로 돌려준다</summary>
-    function  Premultiplied: TSCColor32;        // RGB *= A/255
+    function  Premultiplied: TColor32;        // RGB *= A/255
     /// <summary>사전 곱셈 색상을 원래 RGB로 되돌린다. 알파가 0 또는 255면 그대로 돌려준다</summary>
     /// <remarks>주의: 8비트 정수 나눗셈이라 Premultiplied 후 되돌리면 알파가 낮을 때 RGB가 원래 값과 다를 수 있다</remarks>
-    function  Unpremultiplied: TSCColor32;      // RGB /= A/255
+    function  Unpremultiplied: TColor32;      // RGB /= A/255
     /// <summary>채널을 R, G, B, A 순서로 꺼낸다</summary>
     procedure Decompose(out AR, AG, AB, AA: Byte); inline;
   end;
 
   /// <summary>BGRA8 고정 32비트 비트맵. 픽셀 버퍼는 네이티브 이미지 핸들이 관리한다</summary>
-  TSCBitmap32 = class
+  TBitmap32 = class
   strict private
-    FHandle: TSCImageHandle;  // sci_image_t* — BGRA8 고정
+    FHandle: TImageHandle;  // sci_image_t* — BGRA8 고정
     FPixels: PByte;
     FWidth, FHeight: Integer;
     FStride: Integer;
@@ -80,54 +80,54 @@ type
     /// <summary>빈 이미지로 크기를 바꾼다. 0 이하 크기면 기존 내용을 그대로 둔다</summary>
     procedure SetSize(AWidth, AHeight: Integer);
     /// <summary>모든 픽셀을 AColor로 채운다 (기본 0 = 투명 검정)</summary>
-    procedure Clear(AColor: TSCColor32 = 0);
+    procedure Clear(AColor: TColor32 = 0);
     /// <summary>(X, Y) 픽셀의 메모리 주소</summary>
     /// <remarks>주의: 좌표 범위를 검사하지 않는다. 밖의 좌표는 버퍼 밖 메모리를 가리킨다</remarks>
     function  PixelAddr(X, Y: Integer): PCardinal; inline;
     /// <summary>(X, Y) 픽셀 색상을 읽는다</summary>
     /// <remarks>주의: 좌표 범위를 검사하지 않는다</remarks>
-    function  Pixel(X, Y: Integer): TSCColor32; inline;
+    function  Pixel(X, Y: Integer): TColor32; inline;
     /// <summary>(X, Y) 픽셀에 AColor를 그대로 쓴다</summary>
     /// <remarks>주의: 좌표 범위를 검사하지 않는다. 바깥 좌표일 수 있으면 SetPixelSafe를 쓴다</remarks>
-    procedure SetPixel(X, Y: Integer; AColor: TSCColor32); inline;
+    procedure SetPixel(X, Y: Integer; AColor: TColor32); inline;
     /// <summary>(X, Y)가 이미지 안일 때만 픽셀을 쓴다</summary>
-    procedure SetPixelSafe(X, Y: Integer; AColor: TSCColor32); inline;
+    procedure SetPixelSafe(X, Y: Integer; AColor: TColor32); inline;
     /// <summary>(X, Y) 픽셀에 AColor를 src over 알파 합성한다. 범위 밖이거나 알파가 0이면 무시한다</summary>
-    procedure BlendPixel(X, Y: Integer; AColor: TSCColor32);
+    procedure BlendPixel(X, Y: Integer; AColor: TColor32);
     /// <summary>Y행의 시작 주소. 범위 검사를 하지 않는다</summary>
     function  Scanline(Y: Integer): PCardinal;
 
     { ── 직접 그리기 API (BGRA8 fast-path, 클립 자동 처리) ── }
     /// <summary>가로선을 AX1에서 AX2까지 양 끝 포함으로 긋는다. 이미지 밖은 잘라낸다</summary>
-    procedure HLine(AX1, AY, AX2: Integer; AColor: TSCColor32);
+    procedure HLine(AX1, AY, AX2: Integer; AColor: TColor32);
     /// <summary>세로선을 AY1에서 AY2까지 양 끝 포함으로 긋는다. 이미지 밖은 잘라낸다</summary>
-    procedure VLine(AX, AY1, AY2: Integer; AColor: TSCColor32);
+    procedure VLine(AX, AY1, AY2: Integer; AColor: TColor32);
     /// <summary>두 점을 잇는 직선을 긋는다. 이미지 밖은 잘라낸다</summary>
-    procedure Line(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+    procedure Line(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
     /// <summary>실수 좌표 직선을 안티앨리어싱으로 긋는다</summary>
-    procedure LineAA(AX1, AY1, AX2, AY2: Single; AColor: TSCColor32);
+    procedure LineAA(AX1, AY1, AX2, AY2: Single; AColor: TColor32);
     /// <summary>사각형을 채운다. 두 점의 순서는 상관없고 양 끝을 포함한다</summary>
-    procedure FillRect(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+    procedure FillRect(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
     /// <summary>사각형 테두리를 긋는다</summary>
-    procedure FrameRect(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+    procedure FrameRect(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
     /// <summary>원 테두리를 그린다. 반지름이 0이면 중심 한 점을 찍는다</summary>
-    procedure DrawCircle(ACX, ACY, ARadius: Integer; AColor: TSCColor32);
+    procedure DrawCircle(ACX, ACY, ARadius: Integer; AColor: TColor32);
     /// <summary>원을 채운다. 반지름이 0이면 중심 한 점을 찍는다</summary>
-    procedure FillCircle(ACX, ACY, ARadius: Integer; AColor: TSCColor32);
+    procedure FillCircle(ACX, ACY, ARadius: Integer; AColor: TColor32);
     /// <summary>점들을 순서대로 잇는 꺾은선을 긋는다. 점이 2개 미만이면 아무것도 하지 않는다</summary>
-    procedure DrawPolyline(const APts: array of TPoint; AColor: TSCColor32);
+    procedure DrawPolyline(const APts: array of TPoint; AColor: TColor32);
     /// <summary>행 AY의 가로 구간들을 채운다</summary>
     /// <remarks>AStartEnd는 [x0, x1, x0, x1, ...] 쌍으로 준다. 주의: 짝이 안 맞는 마지막 값은 조용히 무시된다</remarks>
-    procedure FillScanlines(AY: Integer; const AStartEnd: array of Integer; AColor: TSCColor32);
+    procedure FillScanlines(AY: Integer; const AStartEnd: array of Integer; AColor: TColor32);
 
     /// VCL TBitmap → BGRA8 복사 (24bit는 0xFF 알파 채움)
     procedure Assign(ASource: TBitmap); overload;
-    procedure Assign(ASource: TSCBitmap32); overload;
-    /// <summary>ISCImage 내용을 BGRA8로 바꿔 복사하고 크기도 원본에 맞춘다</summary>
-    procedure AssignFromImage(const ASource: ISCImage);
+    procedure Assign(ASource: TBitmap32); overload;
+    /// <summary>IImage 내용을 BGRA8로 바꿔 복사하고 크기도 원본에 맞춘다</summary>
+    procedure AssignFromImage(const ASource: IImage);
     procedure AssignTo(ADest: TBitmap);
     /// <summary>현재 픽셀을 복사한 새 ISCImage를 만든다 (BGRA8)</summary>
-    function  ToImage: ISCImage;
+    function  ToImage: IImage;
 
     /// <summary>파일을 읽어 BGRA8로 바꾼다. 읽기에 실패하면 예외를 던진다</summary>
     procedure LoadFromFile(const AFileName: string);
@@ -145,7 +145,7 @@ type
     procedure FlipHorizontal;
 
     /// <summary>네이티브 이미지 핸들 (sci_image_t*). 이 객체가 소유하며 Destroy에서 해제한다</summary>
-    property Handle: TSCImageHandle read FHandle;
+    property Handle: TImageHandle read FHandle;
     /// <summary>픽셀 가로 크기</summary>
     property Width: Integer read FWidth;
     /// <summary>픽셀 세로 크기</summary>
@@ -159,147 +159,147 @@ type
 
 const
   // ── 기본 / 시스템 색상 ──
-  scTransparent : TSCColor32 = $00000000;
-  scNone        : TSCColor32 = $00000000;
+  scTransparent : TColor32 = $00000000;
+  scNone        : TColor32 = $00000000;
 
   // ── 그레이스케일 ──
-  scBlack       : TSCColor32 = $FF000000;
-  scDimGray     : TSCColor32 = $FF696969;
-  scGray        : TSCColor32 = $FF808080;
-  scDarkGray    : TSCColor32 = $FFA9A9A9;
-  scSilver      : TSCColor32 = $FFC0C0C0;
-  scLightGray   : TSCColor32 = $FFD3D3D3;
-  scGainsboro   : TSCColor32 = $FFDCDCDC;
-  scWhiteSmoke  : TSCColor32 = $FFF5F5F5;
-  scWhite       : TSCColor32 = $FFFFFFFF;
+  scBlack       : TColor32 = $FF000000;
+  scDimGray     : TColor32 = $FF696969;
+  scGray        : TColor32 = $FF808080;
+  scDarkGray    : TColor32 = $FFA9A9A9;
+  scSilver      : TColor32 = $FFC0C0C0;
+  scLightGray   : TColor32 = $FFD3D3D3;
+  scGainsboro   : TColor32 = $FFDCDCDC;
+  scWhiteSmoke  : TColor32 = $FFF5F5F5;
+  scWhite       : TColor32 = $FFFFFFFF;
 
   // ── 빨강 계열 ──
-  scMaroon      : TSCColor32 = $FF800000;
-  scDarkRed     : TSCColor32 = $FF8B0000;
-  scFirebrick   : TSCColor32 = $FFB22222;
-  scCrimson     : TSCColor32 = $FFDC143C;
-  scRed         : TSCColor32 = $FFFF0000;
-  scTomato      : TSCColor32 = $FFFF6347;
-  scSalmon      : TSCColor32 = $FFFA8072;
-  scLightSalmon : TSCColor32 = $FFFFA07A;
-  scIndianRed   : TSCColor32 = $FFCD5C5C;
+  scMaroon      : TColor32 = $FF800000;
+  scDarkRed     : TColor32 = $FF8B0000;
+  scFirebrick   : TColor32 = $FFB22222;
+  scCrimson     : TColor32 = $FFDC143C;
+  scRed         : TColor32 = $FFFF0000;
+  scTomato      : TColor32 = $FFFF6347;
+  scSalmon      : TColor32 = $FFFA8072;
+  scLightSalmon : TColor32 = $FFFFA07A;
+  scIndianRed   : TColor32 = $FFCD5C5C;
 
   // ── 분홍 계열 ──
-  scPink        : TSCColor32 = $FFFFC0CB;
-  scLightPink   : TSCColor32 = $FFFFB6C1;
-  scHotPink     : TSCColor32 = $FFFF69B4;
-  scDeepPink    : TSCColor32 = $FFFF1493;
-  scMediumVioletRed: TSCColor32 = $FFC71585;
-  scPaleVioletRed: TSCColor32 = $FFDB7093;
+  scPink        : TColor32 = $FFFFC0CB;
+  scLightPink   : TColor32 = $FFFFB6C1;
+  scHotPink     : TColor32 = $FFFF69B4;
+  scDeepPink    : TColor32 = $FFFF1493;
+  scMediumVioletRed: TColor32 = $FFC71585;
+  scPaleVioletRed: TColor32 = $FFDB7093;
 
   // ── 주황 계열 ──
-  scOrangeRed   : TSCColor32 = $FFFF4500;
-  scDarkOrange  : TSCColor32 = $FFFF8C00;
-  scOrange      : TSCColor32 = $FFFFA500;
-  scCoral       : TSCColor32 = $FFFF7F50;
+  scOrangeRed   : TColor32 = $FFFF4500;
+  scDarkOrange  : TColor32 = $FFFF8C00;
+  scOrange      : TColor32 = $FFFFA500;
+  scCoral       : TColor32 = $FFFF7F50;
 
   // ── 노랑 계열 ──
-  scGold        : TSCColor32 = $FFFFD700;
-  scYellow      : TSCColor32 = $FFFFFF00;
-  scLightYellow : TSCColor32 = $FFFFFFE0;
-  scLemonChiffon: TSCColor32 = $FFFFFACD;
-  scKhaki       : TSCColor32 = $FFF0E68C;
-  scDarkKhaki   : TSCColor32 = $FFBDB76B;
-  scOlive       : TSCColor32 = $FF808000;
+  scGold        : TColor32 = $FFFFD700;
+  scYellow      : TColor32 = $FFFFFF00;
+  scLightYellow : TColor32 = $FFFFFFE0;
+  scLemonChiffon: TColor32 = $FFFFFACD;
+  scKhaki       : TColor32 = $FFF0E68C;
+  scDarkKhaki   : TColor32 = $FFBDB76B;
+  scOlive       : TColor32 = $FF808000;
 
   // ── 초록 계열 ──
-  scGreenYellow : TSCColor32 = $FFADFF2F;
-  scChartreuse  : TSCColor32 = $FF7FFF00;
-  scLawnGreen   : TSCColor32 = $FF7CFC00;
-  scLime        : TSCColor32 = $FF00FF00;
-  scGreen       : TSCColor32 = $FF008000;
-  scLimeGreen   : TSCColor32 = $FF32CD32;
-  scForestGreen : TSCColor32 = $FF228B22;
-  scDarkGreen   : TSCColor32 = $FF006400;
-  scSeaGreen    : TSCColor32 = $FF2E8B57;
-  scMediumSeaGreen: TSCColor32 = $FF3CB371;
-  scLightGreen  : TSCColor32 = $FF90EE90;
-  scPaleGreen   : TSCColor32 = $FF98FB98;
-  scOliveDrab   : TSCColor32 = $FF6B8E23;
-  scYellowGreen : TSCColor32 = $FF9ACD32;
+  scGreenYellow : TColor32 = $FFADFF2F;
+  scChartreuse  : TColor32 = $FF7FFF00;
+  scLawnGreen   : TColor32 = $FF7CFC00;
+  scLime        : TColor32 = $FF00FF00;
+  scGreen       : TColor32 = $FF008000;
+  scLimeGreen   : TColor32 = $FF32CD32;
+  scForestGreen : TColor32 = $FF228B22;
+  scDarkGreen   : TColor32 = $FF006400;
+  scSeaGreen    : TColor32 = $FF2E8B57;
+  scMediumSeaGreen: TColor32 = $FF3CB371;
+  scLightGreen  : TColor32 = $FF90EE90;
+  scPaleGreen   : TColor32 = $FF98FB98;
+  scOliveDrab   : TColor32 = $FF6B8E23;
+  scYellowGreen : TColor32 = $FF9ACD32;
 
   // ── 청록 계열 ──
-  scAqua        : TSCColor32 = $FF00FFFF;
-  scCyan        : TSCColor32 = $FF00FFFF;
-  scLightCyan   : TSCColor32 = $FFE0FFFF;
-  scTurquoise   : TSCColor32 = $FF40E0D0;
-  scMediumTurquoise: TSCColor32 = $FF48D1CC;
-  scDarkTurquoise: TSCColor32 = $FF00CED1;
-  scTeal        : TSCColor32 = $FF008080;
-  scDarkCyan    : TSCColor32 = $FF008B8B;
+  scAqua        : TColor32 = $FF00FFFF;
+  scCyan        : TColor32 = $FF00FFFF;
+  scLightCyan   : TColor32 = $FFE0FFFF;
+  scTurquoise   : TColor32 = $FF40E0D0;
+  scMediumTurquoise: TColor32 = $FF48D1CC;
+  scDarkTurquoise: TColor32 = $FF00CED1;
+  scTeal        : TColor32 = $FF008080;
+  scDarkCyan    : TColor32 = $FF008B8B;
 
   // ── 파랑 계열 ──
-  scLightBlue   : TSCColor32 = $FFADD8E6;
-  scSkyBlue     : TSCColor32 = $FF87CEEB;
-  scLightSkyBlue: TSCColor32 = $FF87CEFA;
-  scDeepSkyBlue : TSCColor32 = $FF00BFFF;
-  scDodgerBlue  : TSCColor32 = $FF1E90FF;
-  scCornflowerBlue: TSCColor32 = $FF6495ED;
-  scSteelBlue   : TSCColor32 = $FF4682B4;
-  scRoyalBlue   : TSCColor32 = $FF4169E1;
-  scBlue        : TSCColor32 = $FF0000FF;
-  scMediumBlue  : TSCColor32 = $FF0000CD;
-  scDarkBlue    : TSCColor32 = $FF00008B;
-  scNavy        : TSCColor32 = $FF000080;
-  scMidnightBlue: TSCColor32 = $FF191970;
+  scLightBlue   : TColor32 = $FFADD8E6;
+  scSkyBlue     : TColor32 = $FF87CEEB;
+  scLightSkyBlue: TColor32 = $FF87CEFA;
+  scDeepSkyBlue : TColor32 = $FF00BFFF;
+  scDodgerBlue  : TColor32 = $FF1E90FF;
+  scCornflowerBlue: TColor32 = $FF6495ED;
+  scSteelBlue   : TColor32 = $FF4682B4;
+  scRoyalBlue   : TColor32 = $FF4169E1;
+  scBlue        : TColor32 = $FF0000FF;
+  scMediumBlue  : TColor32 = $FF0000CD;
+  scDarkBlue    : TColor32 = $FF00008B;
+  scNavy        : TColor32 = $FF000080;
+  scMidnightBlue: TColor32 = $FF191970;
 
   // ── 보라 / 마젠타 계열 ──
-  scLavender    : TSCColor32 = $FFE6E6FA;
-  scThistle     : TSCColor32 = $FFD8BFD8;
-  scPlum        : TSCColor32 = $FFDDA0DD;
-  scViolet      : TSCColor32 = $FFEE82EE;
-  scOrchid      : TSCColor32 = $FFDA70D6;
-  scFuchsia     : TSCColor32 = $FFFF00FF;
-  scMagenta     : TSCColor32 = $FFFF00FF;
-  scMediumOrchid: TSCColor32 = $FFBA55D3;
-  scMediumPurple: TSCColor32 = $FF9370DB;
-  scBlueViolet  : TSCColor32 = $FF8A2BE2;
-  scDarkViolet  : TSCColor32 = $FF9400D3;
-  scDarkOrchid  : TSCColor32 = $FF9932CC;
-  scDarkMagenta : TSCColor32 = $FF8B008B;
-  scPurple      : TSCColor32 = $FF800080;
-  scIndigo      : TSCColor32 = $FF4B0082;
-  scSlateBlue   : TSCColor32 = $FF6A5ACD;
-  scDarkSlateBlue: TSCColor32 = $FF483D8B;
+  scLavender    : TColor32 = $FFE6E6FA;
+  scThistle     : TColor32 = $FFD8BFD8;
+  scPlum        : TColor32 = $FFDDA0DD;
+  scViolet      : TColor32 = $FFEE82EE;
+  scOrchid      : TColor32 = $FFDA70D6;
+  scFuchsia     : TColor32 = $FFFF00FF;
+  scMagenta     : TColor32 = $FFFF00FF;
+  scMediumOrchid: TColor32 = $FFBA55D3;
+  scMediumPurple: TColor32 = $FF9370DB;
+  scBlueViolet  : TColor32 = $FF8A2BE2;
+  scDarkViolet  : TColor32 = $FF9400D3;
+  scDarkOrchid  : TColor32 = $FF9932CC;
+  scDarkMagenta : TColor32 = $FF8B008B;
+  scPurple      : TColor32 = $FF800080;
+  scIndigo      : TColor32 = $FF4B0082;
+  scSlateBlue   : TColor32 = $FF6A5ACD;
+  scDarkSlateBlue: TColor32 = $FF483D8B;
 
   // ── 갈색 계열 ──
-  scCornsilk    : TSCColor32 = $FFFFF8DC;
-  scBlanchedAlmond: TSCColor32 = $FFFFEBCD;
-  scBisque      : TSCColor32 = $FFFFE4C4;
-  scWheat       : TSCColor32 = $FFF5DEB3;
-  scBurlyWood   : TSCColor32 = $FFDEB887;
-  scTan         : TSCColor32 = $FFD2B48C;
-  scRosyBrown   : TSCColor32 = $FFBC8F8F;
-  scSandyBrown  : TSCColor32 = $FFF4A460;
-  scGoldenrod   : TSCColor32 = $FFDAA520;
-  scPeru        : TSCColor32 = $FFCD853F;
-  scChocolate   : TSCColor32 = $FFD2691E;
-  scSaddleBrown : TSCColor32 = $FF8B4513;
-  scSienna      : TSCColor32 = $FFA0522D;
-  scBrown       : TSCColor32 = $FFA52A2A;
+  scCornsilk    : TColor32 = $FFFFF8DC;
+  scBlanchedAlmond: TColor32 = $FFFFEBCD;
+  scBisque      : TColor32 = $FFFFE4C4;
+  scWheat       : TColor32 = $FFF5DEB3;
+  scBurlyWood   : TColor32 = $FFDEB887;
+  scTan         : TColor32 = $FFD2B48C;
+  scRosyBrown   : TColor32 = $FFBC8F8F;
+  scSandyBrown  : TColor32 = $FFF4A460;
+  scGoldenrod   : TColor32 = $FFDAA520;
+  scPeru        : TColor32 = $FFCD853F;
+  scChocolate   : TColor32 = $FFD2691E;
+  scSaddleBrown : TColor32 = $FF8B4513;
+  scSienna      : TColor32 = $FFA0522D;
+  scBrown       : TColor32 = $FFA52A2A;
 
-/// (R, G, B, A) → TSCColor32 (0xAARRGGBB)
-function Color32(AR, AG, AB: Byte; AA: Byte = 255): TSCColor32; inline;
+/// (R, G, B, A) → TColor32 (0xAARRGGBB)
+function Color32(AR, AG, AB: Byte; AA: Byte = 255): TColor32; inline;
 
-/// VCL TColor → TSCColor32 (시스템 컬러는 ColorToRGB로 해석)
-function Color32FromColor(AColor: TColor; AAlpha: Byte = 255): TSCColor32; inline;
+/// VCL TColor → TColor32 (시스템 컬러는 ColorToRGB로 해석)
+function Color32FromColor(AColor: TColor; AAlpha: Byte = 255): TColor32; inline;
 
-/// TSCColor32 → VCL TColor (alpha 무시)
-function Color32ToColor(AColor: TSCColor32): TColor; inline;
+/// TColor32 → VCL TColor (alpha 무시)
+function Color32ToColor(AColor: TColor32): TColor; inline;
 
 /// src over dst 알파 블렌드
-function Color32Blend(ASrc, ADst: TSCColor32): TSCColor32;
+function Color32Blend(ASrc, ADst: TColor32): TColor32;
 
 /// 두 색상을 t (0..1) 만큼 선형 보간
-function Color32Lerp(AC1, AC2: TSCColor32; T: Single): TSCColor32;
+function Color32Lerp(AC1, AC2: TColor32; T: Single): TColor32;
 
-/// HSV → TSCColor32 (Hue: 0..360, Sat/Val: 0..1)
-function Color32FromHSV(AHueDeg, ASat, AVal: Single; AAlpha: Byte = 255): TSCColor32;
+/// HSV → TColor32 (Hue: 0..360, Sat/Val: 0..1)
+function Color32FromHSV(AHueDeg, ASat, AVal: Single; AAlpha: Byte = 255): TColor32;
 
 implementation
 
@@ -312,7 +312,7 @@ uses
 { 추가 export 함수.
   주의: DLL 이름은 반드시 SCImageLib 상수를 쓴다 — 'sc_image64.dll' 처럼 <b>하드코딩</b>하면
   32비트에는 없는 이름이라 FBGraphics.bpl 로드가 막힌다. }
-function sci_image_to_grayscale_bgra8(h: TSCImageHandle): Integer; cdecl;
+function sci_image_to_grayscale_bgra8(h: TImageHandle): Integer; cdecl;
 { 주의: delayed 는 플랫폼 전용 지시어라 컴파일러가 W1002 를 낸다 — 이 유닛은 Windows
   DLL 래퍼이므로 <b>의도한 것</b>이고 고칠 것이 없다. DLL 이 없어도 앱이 뜨게 하려고
   일부러 지연 로드를 쓴다.
@@ -320,27 +320,27 @@ function sci_image_to_grayscale_bgra8(h: TSCImageHandle): Integer; cdecl;
   덮으면 그것을 놓친다. 이 경고는 저장소 전체 경고의 95%를 차지해 나머지를 가린다. }
 {$WARN SYMBOL_PLATFORM OFF}
   external SCImageLib name 'sci_image_to_grayscale_bgra8' delayed;
-function sci_image_resize_half_bgra8(h: TSCImageHandle): Integer; cdecl;
+function sci_image_resize_half_bgra8(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_resize_half_bgra8' delayed;
-function sci_image_flip_h_bgra8(h: TSCImageHandle): Integer; cdecl;
+function sci_image_flip_h_bgra8(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_flip_h_bgra8' delayed;
-function sci_image_invert_bgra8(h: TSCImageHandle): Integer; cdecl;
+function sci_image_invert_bgra8(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_invert_bgra8' delayed;
 {$WARN SYMBOL_PLATFORM ON}
 
-constructor TSCBitmap32.Create;
+constructor TBitmap32.Create;
 begin
   inherited Create;
   sci_image_create(FHandle);
 end;
 
-constructor TSCBitmap32.Create(AWidth, AHeight: Integer);
+constructor TBitmap32.Create(AWidth, AHeight: Integer);
 begin
   Create;
   SetSize(AWidth, AHeight);
 end;
 
-destructor TSCBitmap32.Destroy;
+destructor TBitmap32.Destroy;
 begin
   if FHandle <> nil then
   begin
@@ -350,7 +350,7 @@ begin
   inherited;
 end;
 
-procedure TSCBitmap32.NeedHandle;
+procedure TBitmap32.NeedHandle;
 begin
   if FHandle = nil then
   begin
@@ -359,9 +359,9 @@ begin
 
 end;
 
-procedure TSCBitmap32.RefreshLockInfo;
-var LInfo: TSCNativeImageInfo;
-    LLock: TSCNativeLockInfo;
+procedure TBitmap32.RefreshLockInfo;
+var LInfo: TNativeImageInfo;
+    LLock: TNativeLockInfo;
 begin
   if (FHandle = nil) or (sci_image_get_info(FHandle, LInfo) <> 0) then
   begin
@@ -377,7 +377,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.SetSize(AWidth, AHeight: Integer);
+procedure TBitmap32.SetSize(AWidth, AHeight: Integer);
 begin
   NeedHandle;
   if (AWidth <= 0) or (AHeight <= 0) then
@@ -389,7 +389,7 @@ begin
   RefreshLockInfo;
 end;
 
-procedure TSCBitmap32.Clear(AColor: TSCColor32);
+procedure TBitmap32.Clear(AColor: TColor32);
 type TArr = array[0..$3FFFFFF] of Cardinal;
 var P: ^TArr; I, N: Integer;
 begin
@@ -407,28 +407,28 @@ begin
 
 end;
 
-function TSCBitmap32.PixelAddr(X, Y: Integer): PCardinal;
+function TBitmap32.PixelAddr(X, Y: Integer): PCardinal;
 begin
   Result := PCardinal(NativeUInt(FPixels) + NativeUInt(Y) * NativeUInt(FStride) +
     NativeUInt(X) * 4);
 end;
 
-function TSCBitmap32.Pixel(X, Y: Integer): TSCColor32;
+function TBitmap32.Pixel(X, Y: Integer): TColor32;
 begin
   Result := PixelAddr(X, Y)^;
 end;
 
-procedure TSCBitmap32.SetPixel(X, Y: Integer; AColor: TSCColor32);
+procedure TBitmap32.SetPixel(X, Y: Integer; AColor: TColor32);
 begin
   PixelAddr(X, Y)^ := AColor;
 end;
 
-function TSCBitmap32.Scanline(Y: Integer): PCardinal;
+function TBitmap32.Scanline(Y: Integer): PCardinal;
 begin
   Result := PCardinal(NativeUInt(FPixels) + NativeUInt(Y) * NativeUInt(FStride));
 end;
 
-procedure TSCBitmap32.Assign(ASource: TBitmap);
+procedure TBitmap32.Assign(ASource: TBitmap);
 type TPixArr = array[0..$3FFFFFF] of Cardinal;
 var Y, X: Integer; SrcRow, DstRow: PByte; P: ^TPixArr;
 begin
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.Assign(ASource: TSCBitmap32);
+procedure TBitmap32.Assign(ASource: TBitmap32);
 begin
   if ASource = nil then
   begin
@@ -466,8 +466,8 @@ begin
     Move(ASource.Pixels^, FPixels^, FStride * FHeight);
 end;
 
-procedure TSCBitmap32.AssignFromImage(const ASource: ISCImage);
-var LSrc: ISCImage; LSI: TSCLockInfo;
+procedure TBitmap32.AssignFromImage(const ASource: IImage);
+var LSrc: IImage; LSI: TLockInfo;
 begin
   if ASource = nil then
   begin
@@ -483,7 +483,7 @@ begin
   finally LSrc.Unlock; end;
 end;
 
-procedure TSCBitmap32.AssignTo(ADest: TBitmap);
+procedure TBitmap32.AssignTo(ADest: TBitmap);
 var Y: Integer;
 begin
   if ADest = nil then
@@ -497,8 +497,8 @@ begin
     Move(Scanline(Y)^, ADest.ScanLine[Y]^, FWidth * 4);
 end;
 
-function TSCBitmap32.ToImage: ISCImage;
-var LRI: TSCLockInfo;
+function TBitmap32.ToImage: IImage;
+var LRI: TLockInfo;
 begin
   Result := TSCImage.CreateBlank(FWidth, FHeight, pfBGRA8);
   LRI := Result.&Lock;
@@ -507,7 +507,7 @@ begin
   finally Result.Unlock; end;
 end;
 
-procedure TSCBitmap32.LoadFromFile(const AFileName: string);
+procedure TBitmap32.LoadFromFile(const AFileName: string);
 var LUtf8: AnsiString;
 begin
   NeedHandle;
@@ -519,8 +519,8 @@ begin
   RefreshLockInfo;
 end;
 
-procedure TSCBitmap32.SaveToFile(const AFileName: string; AQuality: Integer);
-var LUtf8: AnsiString; LFmt: TSCImageFormat;
+procedure TBitmap32.SaveToFile(const AFileName: string; AQuality: Integer);
+var LUtf8: AnsiString; LFmt: TImageFormat;
 begin
   if FHandle = nil then
   begin
@@ -541,7 +541,7 @@ begin
     raise Exception.Create(SRes(@SBitmap32SaveToFileFailed, [AFileName]));
 end;
 
-procedure TSCBitmap32.ToGrayscale;
+procedure TBitmap32.ToGrayscale;
 begin
   if FHandle <> nil then
   begin
@@ -550,7 +550,7 @@ begin
 
 end;
 
-procedure TSCBitmap32.Invert;
+procedure TBitmap32.Invert;
 begin
   if FHandle <> nil then
   begin
@@ -559,7 +559,7 @@ begin
 
 end;
 
-procedure TSCBitmap32.ResizeHalf;
+procedure TBitmap32.ResizeHalf;
 begin
   if FHandle <> nil then
   begin
@@ -568,21 +568,21 @@ begin
   end;
 end;
 
-{ ── TSCColor32 헬퍼 ── }
+{ ── TColor32 헬퍼 ── }
 
-function TSCColor32Helper.R: Byte; begin Result := (Self shr 16) and $FF; end;
-function TSCColor32Helper.G: Byte; begin Result := (Self shr  8) and $FF; end;
-function TSCColor32Helper.B: Byte; begin Result :=  Self         and $FF; end;
-function TSCColor32Helper.A: Byte; begin Result := (Self shr 24) and $FF; end;
+function TColor32Helper.R: Byte; begin Result := (Self shr 16) and $FF; end;
+function TColor32Helper.G: Byte; begin Result := (Self shr  8) and $FF; end;
+function TColor32Helper.B: Byte; begin Result :=  Self         and $FF; end;
+function TColor32Helper.A: Byte; begin Result := (Self shr 24) and $FF; end;
 
-function TSCColor32Helper.ToColor: TColor;
+function TColor32Helper.ToColor: TColor;
 begin
   Result := TColor((Self and $FF) shl 16) or
             TColor(Self and $FF00) or
             TColor((Self shr 16) and $FF);
 end;
 
-function TSCColor32Helper.ToColorWithAlpha: Cardinal;
+function TColor32Helper.ToColorWithAlpha: Cardinal;
 begin
   // 0xAARRGGBB → 0xAABBGGRR (GDI+/Win32 일부 API 형식)
   Result := (Self and $FF000000) or
@@ -591,12 +591,12 @@ begin
             ((Self shr 16) and $FF);
 end;
 
-function TSCColor32Helper.WithAlpha(AAlpha: Byte): TSCColor32;
+function TColor32Helper.WithAlpha(AAlpha: Byte): TColor32;
 begin
   Result := (Self and $00FFFFFF) or (Cardinal(AAlpha) shl 24);
 end;
 
-function TSCColor32Helper.Premultiplied: TSCColor32;
+function TColor32Helper.Premultiplied: TColor32;
 var LA, LR, LG, LB: Cardinal;
 begin
   LA := (Self shr 24) and $FF;
@@ -611,7 +611,7 @@ begin
   Result := (LA shl 24) or (LR shl 16) or (LG shl 8) or LB;
 end;
 
-function TSCColor32Helper.Unpremultiplied: TSCColor32;
+function TColor32Helper.Unpremultiplied: TColor32;
 var LA, LR, LG, LB: Cardinal;
 begin
   LA := (Self shr 24) and $FF;
@@ -638,7 +638,7 @@ begin
   Result := (LA shl 24) or (LR shl 16) or (LG shl 8) or LB;
 end;
 
-procedure TSCColor32Helper.Decompose(out AR, AG, AB, AA: Byte);
+procedure TColor32Helper.Decompose(out AR, AG, AB, AA: Byte);
 begin
   AB :=  Self         and $FF;
   AG := (Self shr 8)  and $FF;
@@ -646,7 +646,7 @@ begin
   AA := (Self shr 24) and $FF;
 end;
 
-function Color32(AR, AG, AB: Byte; AA: Byte): TSCColor32;
+function Color32(AR, AG, AB: Byte; AA: Byte): TColor32;
 begin
   Result := (Cardinal(AA) shl 24) or
             (Cardinal(AR) shl 16) or
@@ -654,7 +654,7 @@ begin
              Cardinal(AB);
 end;
 
-function Color32FromColor(AColor: TColor; AAlpha: Byte): TSCColor32;
+function Color32FromColor(AColor: TColor; AAlpha: Byte): TColor32;
 var LRgb: Cardinal;
 begin
   LRgb := Cardinal(ColorToRGB(AColor));  // 0x00BBGGRR
@@ -664,14 +664,14 @@ begin
             ((LRgb shr 16) and $FF);         // B
 end;
 
-function Color32ToColor(AColor: TSCColor32): TColor;
+function Color32ToColor(AColor: TColor32): TColor;
 begin
   Result := TColor(((AColor and $FF) shl 16) or
                    (AColor and $FF00) or
                    ((AColor shr 16) and $FF));
 end;
 
-function Color32Blend(ASrc, ADst: TSCColor32): TSCColor32;
+function Color32Blend(ASrc, ADst: TColor32): TColor32;
 var
   Sa, Inv: Cardinal;
   Sr, Sg, Sb, Dr, Dg, Db, Da, Or_, Og, Ob, Oa: Cardinal;
@@ -706,7 +706,7 @@ begin
   Result := (Oa shl 24) or (Or_ shl 16) or (Og shl 8) or Ob;
 end;
 
-function Color32Lerp(AC1, AC2: TSCColor32; T: Single): TSCColor32;
+function Color32Lerp(AC1, AC2: TColor32; T: Single): TColor32;
 var
   R1, G1, B1, A1, R2, G2, B2, A2: Single;
 begin
@@ -722,7 +722,7 @@ begin
     Round(A1 + (A2 - A1) * T));
 end;
 
-function Color32FromHSV(AHueDeg, ASat, AVal: Single; AAlpha: Byte): TSCColor32;
+function Color32FromHSV(AHueDeg, ASat, AVal: Single; AAlpha: Byte): TColor32;
 var
   C, X, M, Rf, Gf, Bf: Single;
   Hp: Integer;
@@ -754,16 +754,16 @@ begin
                     Round((Bf + M) * 255), AAlpha);
 end;
 
-procedure TSCBitmap32.SetPixelSafe(X, Y: Integer; AColor: TSCColor32);
+procedure TBitmap32.SetPixelSafe(X, Y: Integer; AColor: TColor32);
 begin
   if (X >= 0) and (Y >= 0) and (X < FWidth) and (Y < FHeight) then
     PixelAddr(X, Y)^ := AColor;
 end;
 
-procedure TSCBitmap32.BlendPixel(X, Y: Integer; AColor: TSCColor32);
+procedure TBitmap32.BlendPixel(X, Y: Integer; AColor: TColor32);
 var
   P: PCardinal;
-  LSrc, LDst: TSCColor32;
+  LSrc, LDst: TColor32;
   Sa, Da, Inv, Sr, Sg, Sb, Dr, Dg, Db, Or_, Og, Ob, Oa: Cardinal;
 begin
   if (X < 0) or (Y < 0) or (X >= FWidth) or (Y >= FHeight) then
@@ -804,7 +804,7 @@ begin
 
 end;
 
-procedure TSCBitmap32.HLine(AX1, AY, AX2: Integer; AColor: TSCColor32);
+procedure TBitmap32.HLine(AX1, AY, AX2: Integer; AColor: TColor32);
 var
   LP: PCardinal;
   I: Integer;
@@ -838,7 +838,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.VLine(AX, AY1, AY2: Integer; AColor: TSCColor32);
+procedure TBitmap32.VLine(AX, AY1, AY2: Integer; AColor: TColor32);
 var
   I: Integer;
 begin
@@ -862,7 +862,7 @@ begin
     PixelAddr(AX, I)^ := AColor;
 end;
 
-procedure TSCBitmap32.Line(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+procedure TBitmap32.Line(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
 var
   Dx, Dy, Sx, Sy, Err, E2: Integer;
 begin
@@ -903,14 +903,14 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.LineAA(AX1, AY1, AX2, AY2: Single; AColor: TSCColor32);
+procedure TBitmap32.LineAA(AX1, AY1, AX2, AY2: Single; AColor: TColor32);
 { Wu's antialiased line — alpha만 변조해서 BlendPixel 호출 }
   function Frac01(V: Single): Single; inline;
   begin Result := V - Floor(V); end;
   function Rfrac01(V: Single): Single; inline;
   begin Result := 1 - (V - Floor(V)); end;
   procedure Plot(X, Y: Integer; A: Single);
-  var LA: Cardinal; LCol: TSCColor32;
+  var LA: Cardinal; LCol: TColor32;
   begin
     LA := Round(((AColor shr 24) and $FF) * A);
     if LA = 0 then
@@ -999,7 +999,7 @@ begin
 
 end;
 
-procedure TSCBitmap32.FillRect(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+procedure TBitmap32.FillRect(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
 var Y, T: Integer;
 begin
   if AX1 > AX2 then begin T := AX1; AX1 := AX2; AX2 := T; end;
@@ -1011,7 +1011,7 @@ begin
 
 end;
 
-procedure TSCBitmap32.FrameRect(AX1, AY1, AX2, AY2: Integer; AColor: TSCColor32);
+procedure TBitmap32.FrameRect(AX1, AY1, AX2, AY2: Integer; AColor: TColor32);
 begin
   HLine(AX1, AY1, AX2, AColor);
   HLine(AX1, AY2, AX2, AColor);
@@ -1019,7 +1019,7 @@ begin
   VLine(AX2, AY1, AY2, AColor);
 end;
 
-procedure TSCBitmap32.DrawCircle(ACX, ACY, ARadius: Integer; AColor: TSCColor32);
+procedure TBitmap32.DrawCircle(ACX, ACY, ARadius: Integer; AColor: TColor32);
 var
   X, Y, D: Integer;
 begin
@@ -1045,7 +1045,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.FillCircle(ACX, ACY, ARadius: Integer; AColor: TSCColor32);
+procedure TBitmap32.FillCircle(ACX, ACY, ARadius: Integer; AColor: TColor32);
 var X, Y, D: Integer;
 begin
   if ARadius < 1 then begin SetPixelSafe(ACX, ACY, AColor); Exit; end;
@@ -1066,7 +1066,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.DrawPolyline(const APts: array of TPoint; AColor: TSCColor32);
+procedure TBitmap32.DrawPolyline(const APts: array of TPoint; AColor: TColor32);
 var I: Integer;
 begin
   if Length(APts) < 2 then
@@ -1078,8 +1078,8 @@ begin
     Line(APts[I].X, APts[I].Y, APts[I+1].X, APts[I+1].Y, AColor);
 end;
 
-procedure TSCBitmap32.FillScanlines(AY: Integer;
-  const AStartEnd: array of Integer; AColor: TSCColor32);
+procedure TBitmap32.FillScanlines(AY: Integer;
+  const AStartEnd: array of Integer; AColor: TColor32);
 var I: Integer;
 begin
   // [x0, x1, x0, x1, ...] 형식
@@ -1091,7 +1091,7 @@ begin
   end;
 end;
 
-procedure TSCBitmap32.FlipHorizontal;
+procedure TBitmap32.FlipHorizontal;
 begin
   if FHandle <> nil then
   begin

@@ -175,7 +175,7 @@ type
   ///   <para>주의: <b>왕복에서 표기가 정규화된다.</b> 내용은 같아도 파일이 달라질 수 있다 —
   ///   <c>_기울임_</c>→<c>*기울임*</c>, <c>+ 목록</c>→<c>- 목록</c>, setext 제목→<c>#</c>,
   ///   참조 링크 정의 소멸 등(전체 표는 <c>web\mdeditor\README.md</c>). <b>원문을 그대로
-  ///   보존해야 하는 문서에는 쓰지 않는다</b> — 그때는 <c>TSCCodeEditor</c> + 미리보기
+  ///   보존해야 하는 문서에는 쓰지 않는다</b> — 그때는 <c>TCodeEditor</c> + 미리보기
   ///   조합을 쓴다.</para>
   ///   <para>주의: <b>참조 스타일 이미지</b>(<c>![a][1]</c> + <c>[1]: url</c>)는 정의 블록이
   ///   저장 후 사라진다 — 이미지 자체 텍스트(<c>![a][1]</c>)는 남지만 다시 열면 정의 없는
@@ -219,9 +219,9 @@ type
   ///   내려간다. 평문 편집기로 떨어지는 대체 경로는 없다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TMarkdownEditor = class(TSCCustomControl, ISCEditTarget, ISCUndoTarget, ISCFindTarget)
+  TMarkdownEditor = class(TSCCustomControl, IEditTarget, IUndoTarget, IFindTarget)
   private
-    FAliveToken: ISCAliveToken;
+    FAliveToken: IAliveToken;
     FBundleDir: string;
     FCanRedo: Boolean;
     FCanUndo: Boolean;
@@ -804,7 +804,7 @@ type
     /// <remarks><see cref="ReadOnly"/> 중에도 동작합니다 — 선택은 문서를 바꾸지 않고,
     ///   복사하려면 먼저 골라야 합니다.</remarks>
     procedure SelectAll;
-    // ISCEditTarget — 툴바·메뉴의 표준 편집 액션이 이 편집기에도 닿게 한다.
+    // IEditTarget — 툴바·메뉴의 표준 편집 액션이 이 편집기에도 닿게 한다.
     /// <summary>잘라낼 수 있으면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 수 있으면 True.</summary>
@@ -825,9 +825,9 @@ type
     procedure EditDelete;
     /// <summary>전체를 선택한다.</summary>
     procedure EditSelectAll;
-    // ISCUndoTarget — CanUndo·CanRedo 는 프로퍼티라 계약 메서드를 다른 이름으로 잇는다.
-    function  ISCUndoTarget.CanUndo = UndoTargetCanUndo;
-    function  ISCUndoTarget.CanRedo = UndoTargetCanRedo;
+    // IUndoTarget — CanUndo·CanRedo 는 프로퍼티라 계약 메서드를 다른 이름으로 잇는다.
+    function  IUndoTarget.CanUndo = UndoTargetCanUndo;
+    function  IUndoTarget.CanRedo = UndoTargetCanRedo;
     /// <summary>되돌릴 편집이 있으면 True.</summary>
     function  UndoTargetCanUndo: Boolean;
     /// <summary>다시 실행할 편집이 있으면 True.</summary>
@@ -836,9 +836,9 @@ type
     procedure EditUndo;
     /// <summary>되돌린 편집을 다시 실행한다.</summary>
     procedure EditRedo;
-    /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 할 수 있는가(IFindTarget).</summary>
     function  CanFind(ACommand: TFindCommand): Boolean;
-    /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 수행한다(IFindTarget).</summary>
     procedure ExecuteFind(ACommand: TFindCommand);
     /// <summary>커서 자리에 <b>크기를 정해</b> 표를 넣습니다.</summary>
     /// <param name="ARows">머리글 줄을 <b>포함한</b> 줄 수(1~100. 벗어나면 잘립니다).</param>
@@ -1521,7 +1521,7 @@ constructor TMarkdownEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FAliveToken := TSCAsync.NewAliveToken;
+  FAliveToken := TAsync.NewAliveToken;
 
   { 주의: 구문 색은 <b>지정 없음</b>으로 시작한다 — 페이지의 기본 팔레트를 그대로 쓴다.
     주의: <c>TColors.SysNone</c> 은 0 이 아니므로 <b>여기서 세우지 않으면 검정으로 태어난다</b>. }
@@ -2067,7 +2067,7 @@ begin
     Exit;
   end;
 
-  var LObj := TSCJsonHelper.TryParseObj(AJson);
+  var LObj := TJsonHelper.TryParseObj(AJson);
 
   if not Assigned(LObj) then
   begin
@@ -3082,7 +3082,7 @@ begin
     항상 거짓이라 no-op, SCAsync.pas 설명 참조). 생존 토큰으로 감싼 PostAlive 를
     쓴다: LoadBundle 은 이미 이 클래스의 메서드라 Alive 가 False 로 내려간 뒤에는
     호출 자체가 걸러진다. }
-  TSCAsync.PostAlive(FAliveToken, LoadBundle);
+  TAsync.PostAlive(FAliveToken, LoadBundle);
 end;
 
 procedure TMarkdownEditor.Redo;

@@ -6,7 +6,7 @@
 ///   <list type="bullet">
 ///     <item>Base URL + path 결합, default header, 인증 전략 자동 적용</item>
 ///     <item>단축 verb sync (Get/Post/...) + async</item>
-///     <item>인증 전략(<c>TSCRestAuthProc</c>): Bearer/ApiKey/Basic 정적 + OAuth2 자동갱신 + 사용자 정의 (HMAC 등)</item>
+///     <item>인증 전략(<c>TRestAuthProc</c>): Bearer/ApiKey/Basic 정적 + OAuth2 자동갱신 + 사용자 정의 (HMAC 등)</item>
 ///     <item>JSON 양방향 매핑 (<c>SCJsonMapper</c>) — <c>PostJsonObject</c>/<c>PostJson&lt;T&gt;</c></item>
 ///   </list>
 /// </remarks>
@@ -45,41 +45,41 @@ type
   /// <summary>
   ///   REST 호출 실패 예외. 토큰 획득·로그인 응답 파싱 실패 시 발생한다.
   /// </summary>
-  ESCRestError = class(Exception);
+  ERestError = class(Exception);
 
   /// <summary>
   ///   매 요청 직전 호출되어 request 에 인증 헤더 등을 추가.
   /// </summary>
-  TSCRestAuthProc = reference to procedure(ARequest: ISCHttpClientRequest);
+  TRestAuthProc = reference to procedure(ARequest: ISCHttpClientRequest);
 
   /// <summary>
   ///   로깅 훅 — 요청 직전/응답 직후 통지 (audit/debug).
   ///     AKind: 'req' 또는 'resp'. AStatus: 응답 시 HTTP code, 요청 시 0.
   /// </summary>
-  TSCRestLogProc = reference to procedure(const AKind, AMethod, AUrl: string; AStatus: Integer; AElapsedMs: Double);
+  TRestLogProc = reference to procedure(const AKind, AMethod, AUrl: string; AStatus: Integer; AElapsedMs: Double);
 
   /// <summary>
   ///   Retry 정책 — 응답 status 와 시도 횟수로 재시도 여부/대기시간 결정.
   ///     ARetryAfterSec: 응답의 Retry-After 헤더(없으면 0). 반환 ms (0=재시도 안 함).
   /// </summary>
-  TSCRestRetryProc = reference to function(AStatus, AAttempt, ARetryAfterSec: Integer): Integer;
+  TRestRetryProc = reference to function(AStatus, AAttempt, ARetryAfterSec: Integer): Integer;
 
   /// <summary>
   ///   form key-value pair (PostForm 등에 사용).
   /// </summary>
-  TSCFormPair = record
+  TFormPair = record
     Name: string;
     Value: string;
     /// <summary>
-    ///   이름과 값으로 TSCFormPair 를 만든다.
+    ///   이름과 값으로 TFormPair 를 만든다.
     /// </summary>
-    class function Pair(const AName, AValue: string): TSCFormPair; static;
+    class function Pair(const AName, AValue: string): TFormPair; static;
   end;
 
   /// <summary>
   ///   범용 REST 클라이언트.
   /// </summary>
-  ISCRestClient = interface
+  IRestClient = interface
     ['{A3F1E2B7-9C4D-4E8F-B2A1-5D7E1F3C8A22}']
     /// <summary>
     ///   기본 URL 지정. 이후 요청의 path 가 이 URL 뒤에 결합된다.
@@ -88,7 +88,7 @@ type
     /// <summary>
     ///   인증 전략 지정. 매 요청 직전 AProc 가 헤더를 추가한다. nil 이면 인증 없이 보낸다.
     /// </summary>
-    procedure SetAuth(const AProc: TSCRestAuthProc);
+    procedure SetAuth(const AProc: TRestAuthProc);
     /// <summary>
     ///   모든 요청에 자동 적용될 default header 추가/덮어쓰기.
     /// </summary>
@@ -104,12 +104,12 @@ type
     /// <summary>
     ///   로깅 훅 등록 — 모든 요청/응답 통지.
     /// </summary>
-    procedure SetLogger(const AProc: TSCRestLogProc);
+    procedure SetLogger(const AProc: TRestLogProc);
     /// <summary>
     ///   재시도 정책 등록. 미설정 시 <c>DefaultRetryPolicy</c> 사용
     ///     (429/503 만 backoff 재시도, 최대 3회).
     /// </summary>
-    procedure SetRetryPolicy(const AProc: TSCRestRetryProc);
+    procedure SetRetryPolicy(const AProc: TRestRetryProc);
     /// <summary>
     ///   NewRequest 가 사용할 default HTTP 메서드. 기본 GET.
     ///     "모든 호출이 POST" 형 RPC-style API(키움/KIS/일부 금융 등)에서 <c>hmPost</c> 권장.
@@ -162,7 +162,7 @@ type
     /// <summary>
     ///   application/x-www-form-urlencoded POST. 값은 URL-encode 자동.
     /// </summary>
-    function PostForm(const APath: string; const AFields: TArray<TSCFormPair>): ISCHttpClientResponse;
+    function PostForm(const APath: string; const AFields: TArray<TFormPair>): ISCHttpClientResponse;
 
     { ─ 파일 다운로드 (인증/default header 자동 적용) ─ }
     /// <summary>
@@ -213,17 +213,17 @@ type
   end;
 
   /// <summary>
-  ///   구현체. <c>TSCRestClient.New</c> 로 인터페이스 획득.
+  ///   구현체. <c>TRestClient.New</c> 로 인터페이스 획득.
   /// </summary>
-  TSCRestClient = class(TInterfacedObject, ISCRestClient)
+  TRestClient = class(TInterfacedObject, IRestClient)
   strict private
-    FAuth: TSCRestAuthProc;
+    FAuth: TRestAuthProc;
     FBaseUrl: string;
     FDefaultMethod: TSCHttpMethod;
     FDefaults: TSCHttpHeaders;
     FHttp: ISCHttpClient;
-    FLogger: TSCRestLogProc;
-    FRetry: TSCRestRetryProc;
+    FLogger: TRestLogProc;
+    FRetry: TRestRetryProc;
 
     function SendWithRetry(const ABuilder: TFunc<ISCHttpClientRequest>; const AMethod, AUrl: string): ISCHttpClientResponse;
   public
@@ -232,9 +232,9 @@ type
 
     /// <summary>
     ///   새 인스턴스(인터페이스). 클래스 변수 없이 한 줄 사용 가능.
-    ///     예: <c>TSCRestClient.New('https://api.example.com').Get('/users');</c>
+    ///     예: <c>TRestClient.New('https://api.example.com').Get('/users');</c>
     /// </summary>
-    class function New(const ABaseUrl: string = ''): ISCRestClient; static;
+    class function New(const ABaseUrl: string = ''): IRestClient; static;
 
     /// <summary>
     ///   기본 URL 지정. 이후 요청의 path 가 이 URL 뒤에 결합된다.
@@ -243,7 +243,7 @@ type
     /// <summary>
     ///   인증 전략 지정. 매 요청 직전 AProc 가 헤더를 추가한다. nil 이면 인증 없이 보낸다.
     /// </summary>
-    procedure SetAuth(const AProc: TSCRestAuthProc);
+    procedure SetAuth(const AProc: TRestAuthProc);
     /// <summary>
     ///   모든 요청에 자동 적용될 default header 추가/덮어쓰기.
     /// </summary>
@@ -259,7 +259,7 @@ type
     /// <summary>
     ///   로깅 훅 등록. 모든 요청 전후에 호출된다.
     /// </summary>
-    procedure SetLogger(const AProc: TSCRestLogProc);
+    procedure SetLogger(const AProc: TRestLogProc);
     /// <summary>
     ///   재시도 정책 설정. 429/503 등에서 정책이 반환한 대기시간만큼 대기 후 재시도합니다.
     /// </summary>
@@ -269,7 +269,7 @@ type
     ///     이 정책이 설정된 경우 재시도 동안 호출 스레드를 멈추므로, UI 멈춤을 피하려면
     ///     메인 스레드가 아닌 워커 스레드에서 호출해야 합니다.
     /// </remarks>
-    procedure SetRetryPolicy(const AProc: TSCRestRetryProc);
+    procedure SetRetryPolicy(const AProc: TRestRetryProc);
     /// <summary>
     ///   기본 HTTP 메서드 지정. NewRequest 와 그 결과 빌더의 기본값이 된다.
     /// </summary>
@@ -314,7 +314,7 @@ type
     /// <summary>
     ///   application/x-www-form-urlencoded POST. 필드 이름·값은 URL 인코딩된다. 재시도 정책을 적용한다.
     /// </summary>
-    function  PostForm(const APath: string; const AFields: TArray<TSCFormPair>): ISCHttpClientResponse;
+    function  PostForm(const APath: string; const AFields: TArray<TFormPair>): ISCHttpClientResponse;
     /// <summary>
     ///   동기 파일 다운로드. NewRequest 가 만든 URL·헤더를 그대로 넘긴다. 성공 시 True.
     ///     주의: 재시도 정책은 적용되지 않는다.
@@ -363,32 +363,32 @@ type
 ///   기본 retry 정책 — 429/503 만 exponential backoff 재시도 (최대 3회).
 ///     Retry-After 헤더가 있으면 우선 사용, 없으면 2^attempt 초.
 /// </summary>
-function DefaultRetryPolicy: TSCRestRetryProc;
+function DefaultRetryPolicy: TRestRetryProc;
 
 { ============================================================
-  인증 전략 헬퍼 — 클로저 반환. ISCRestClient.SetAuth 에 전달.
+  인증 전략 헬퍼 — 클로저 반환. IRestClient.SetAuth 에 전달.
   OAuth2 등 stateful 전략은 내부 ref-counted 객체로 capture.
   ============================================================ }
 
 /// <summary>
 ///   정적 Bearer 토큰. <c>Authorization: Bearer &lt;token&gt;</c>
 /// </summary>
-function RestBearer(const AToken: string): TSCRestAuthProc;
+function RestBearer(const AToken: string): TRestAuthProc;
 
 /// <summary>
 ///   매번 ATokenGetter 를 호출하여 최신 토큰 사용. refresh 책임은 호출자.
 /// </summary>
-function RestBearerDynamic(const ATokenGetter: TFunc<string>): TSCRestAuthProc;
+function RestBearerDynamic(const ATokenGetter: TFunc<string>): TRestAuthProc;
 
 /// <summary>
 ///   API Key 를 헤더로. 예: <c>RestApiKey('X-API-Key', 'abc...')</c>
 /// </summary>
-function RestApiKey(const AHeaderName, AKey: string): TSCRestAuthProc;
+function RestApiKey(const AHeaderName, AKey: string): TRestAuthProc;
 
 /// <summary>
 ///   HTTP Basic auth.
 /// </summary>
-function RestBasic(const AUser, APass: string): TSCRestAuthProc;
+function RestBasic(const AUser, APass: string): TRestAuthProc;
 
 /// <summary>
 ///   OAuth2 Client Credentials grant — 토큰 자동 발급/갱신.
@@ -398,7 +398,7 @@ function RestBasic(const AUser, APass: string): TSCRestAuthProc;
 function RestOAuth2ClientCredentials(
   const ATokenUrl, AClientId, AClientSecret: string;
   const AScope: string = '';
-  AExpireSafetyMs: Integer = 30000): TSCRestAuthProc;
+  AExpireSafetyMs: Integer = 30000): TRestAuthProc;
 
 /// <summary>
 ///   OAuth2 Password grant — username/password 로 access_token 발급/자동 갱신.
@@ -410,7 +410,7 @@ function RestOAuth2Password(
   const AScope: string = '';
   const AClientId: string = '';
   const AClientSecret: string = '';
-  AExpireSafetyMs: Integer = 30000): TSCRestAuthProc;
+  AExpireSafetyMs: Integer = 30000): TRestAuthProc;
 
 /// <summary>
 ///   임의 JSON 로그인 — POST loginUrl 에 JSON body 전송, 응답에서 token 추출.
@@ -433,7 +433,7 @@ function RestPasswordJsonLogin(
   const AExpiresInPath: string = 'expires_in';
   AExpireSafetyMs: Integer = 30000;
   const ATokenHeader: string = 'Authorization';
-  const ATokenPrefix: string = 'Bearer '): TSCRestAuthProc;
+  const ATokenPrefix: string = 'Bearer '): TRestAuthProc;
 
 /// <summary>
 ///   완전 사용자 정의 토큰 페치 — caching + 자동 갱신 인프라만 사용.
@@ -444,7 +444,7 @@ function RestTokenAuth(
   const AFetcher: TFunc<TArray<string>>;  // [token, expiresInSecAsStr]
   AExpireSafetyMs: Integer = 30000;
   const AHeaderName: string = 'Authorization';
-  const APrefix: string = 'Bearer '): TSCRestAuthProc;
+  const APrefix: string = 'Bearer '): TRestAuthProc;
 
 /// <summary>
 ///   세션 로그인 — 로그인 응답의 <b>헤더</b>에서 세션 ID 추출, 이후 요청에 자동 첨부.
@@ -477,7 +477,7 @@ function RestSessionHeader(
   const ASessionHeaderIn: string = 'X-Session-Id';
   const ASessionHeaderOut: string = '';
   const ABodyTemplate: string = '{"username":"{user}","password":"{pass}"}';
-  AValidityMs: Integer = 30 * 60 * 1000): TSCRestAuthProc;
+  AValidityMs: Integer = 30 * 60 * 1000): TRestAuthProc;
 
 /// <summary>
 ///   세션 로그인 — 로그인 응답의 <b>JSON body</b>에서 세션 ID 추출 후 헤더로 첨부.
@@ -495,7 +495,7 @@ function RestSessionJson(
   const ASessionHeaderOut: string = 'X-Session-Id';
   const ABodyTemplate: string = '{"username":"{user}","password":"{pass}"}';
   AValidityMs: Integer = 30 * 60 * 1000;
-  const ATokenPrefix: string = ''): TSCRestAuthProc;
+  const ATokenPrefix: string = ''): TRestAuthProc;
 
 implementation
 
@@ -505,10 +505,10 @@ uses
 {$ENDREGION}
 
 { ============================================================
-  TSCFormPair
+  TFormPair
   ============================================================ }
 
-class function TSCFormPair.Pair(const AName, AValue: string): TSCFormPair;
+class function TFormPair.Pair(const AName, AValue: string): TFormPair;
 begin
   Result.Name := AName;
   Result.Value := AValue;
@@ -517,7 +517,7 @@ end;
 { ============================================================
   Default retry policy — 429/503 만 exponential backoff (최대 3회).
   ============================================================ }
-function DefaultRetryPolicy: TSCRestRetryProc;
+function DefaultRetryPolicy: TRestRetryProc;
 begin
   Result :=
     function(AStatus, AAttempt, ARetryAfterSec: Integer): Integer
@@ -534,10 +534,10 @@ begin
 end;
 
 { ============================================================
-  TSCRestClient
+  TRestClient
   ============================================================ }
 
-constructor TSCRestClient.Create(const ABaseUrl: string);
+constructor TRestClient.Create(const ABaseUrl: string);
 begin
   inherited Create;
   FHttp := TSCHttpClient.New;
@@ -547,60 +547,60 @@ begin
   FDefaultMethod := hmGet;
 end;
 
-destructor TSCRestClient.Destroy;
+destructor TRestClient.Destroy;
 begin
   FDefaults.Free;
   inherited;
 end;
 
-class function TSCRestClient.New(const ABaseUrl: string): ISCRestClient;
+class function TRestClient.New(const ABaseUrl: string): IRestClient;
 begin
-  Result := TSCRestClient.Create(ABaseUrl);
+  Result := TRestClient.Create(ABaseUrl);
 end;
 
-procedure TSCRestClient.SetBaseUrl(const AUrl: string);
+procedure TRestClient.SetBaseUrl(const AUrl: string);
 begin
   FBaseUrl := AUrl;
 end;
 
-procedure TSCRestClient.SetAuth(const AProc: TSCRestAuthProc);
+procedure TRestClient.SetAuth(const AProc: TRestAuthProc);
 begin
   FAuth := AProc;
 end;
 
-procedure TSCRestClient.SetDefaultHeader(const AName, AValue: string);
+procedure TRestClient.SetDefaultHeader(const AName, AValue: string);
 begin
   FDefaults.SetValue(AName, AValue);
 end;
 
-procedure TSCRestClient.SetTimeouts(AConnectMs, ASendMs, ARecvMs: Integer);
+procedure TRestClient.SetTimeouts(AConnectMs, ASendMs, ARecvMs: Integer);
 begin
   FHttp.SetTimeouts(AConnectMs, ASendMs, ARecvMs);
 end;
 
-procedure TSCRestClient.SetUserAgent(const AValue: string);
+procedure TRestClient.SetUserAgent(const AValue: string);
 begin
   FHttp.SetUserAgent(AValue);
 end;
 
-procedure TSCRestClient.SetLogger(const AProc: TSCRestLogProc);
+procedure TRestClient.SetLogger(const AProc: TRestLogProc);
 begin
   FLogger := AProc;
 end;
 
-procedure TSCRestClient.SetRetryPolicy(const AProc: TSCRestRetryProc);
+procedure TRestClient.SetRetryPolicy(const AProc: TRestRetryProc);
 begin
   FRetry := AProc;
 end;
 
-procedure TSCRestClient.SetDefaultMethod(AValue: TSCHttpMethod);
+procedure TRestClient.SetDefaultMethod(AValue: TSCHttpMethod);
 begin
   FDefaultMethod := AValue;
 end;
 
 // 로그 + retry 적용 sync 전송. 빌더 함수가 매 시도마다 새 ISCHttpClientRequest 반환.
 // (인터페이스 ref 가 재사용되면 안 됨 — Send 후 한 번만 사용 가정)
-function TSCRestClient.SendWithRetry(const ABuilder: TFunc<ISCHttpClientRequest>; const AMethod, AUrl: string): ISCHttpClientResponse;
+function TRestClient.SendWithRetry(const ABuilder: TFunc<ISCHttpClientRequest>; const AMethod, AUrl: string): ISCHttpClientResponse;
 begin
   if Assigned(FLogger) then
     FLogger('req', AMethod, AUrl, 0, 0);
@@ -628,7 +628,7 @@ begin
   end;
 end;
 
-function TSCRestClient.NewRequest(const APath: string): ISCHttpClientRequest;
+function TRestClient.NewRequest(const APath: string): ISCHttpClientRequest;
 begin
   // base + path 결합 — 슬래시 한 번만
   var LUrl: string;
@@ -654,7 +654,7 @@ begin
     FAuth(Result);
 end;
 
-function TSCRestClient.Get(const APath: string): ISCHttpClientResponse;
+function TRestClient.Get(const APath: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -664,7 +664,7 @@ begin
     'GET', APath);
 end;
 
-function TSCRestClient.Post(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Post(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -674,7 +674,7 @@ begin
     'POST', APath);
 end;
 
-function TSCRestClient.Put(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Put(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -684,7 +684,7 @@ begin
     'PUT', APath);
 end;
 
-function TSCRestClient.Patch(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Patch(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -694,7 +694,7 @@ begin
     'PATCH', APath);
 end;
 
-function TSCRestClient.Delete(const APath: string): ISCHttpClientResponse;
+function TRestClient.Delete(const APath: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -704,7 +704,7 @@ begin
     'DELETE', APath);
 end;
 
-function TSCRestClient.PostJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.PostJson(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -714,7 +714,7 @@ begin
     'POST', APath);
 end;
 
-function TSCRestClient.PutJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.PutJson(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -724,7 +724,7 @@ begin
     'PUT', APath);
 end;
 
-function TSCRestClient.PostJsonObject(const APath: string;
+function TRestClient.PostJsonObject(const APath: string;
   const AObj: TJsonObject): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
@@ -735,8 +735,8 @@ begin
     'POST', APath);
 end;
 
-function TSCRestClient.PostForm(const APath: string;
-  const AFields: TArray<TSCFormPair>): ISCHttpClientResponse;
+function TRestClient.PostForm(const APath: string;
+  const AFields: TArray<TFormPair>): ISCHttpClientResponse;
 begin
   // application/x-www-form-urlencoded — URL-encode 자동
   var LBody := TStringBuilder.Create;
@@ -766,20 +766,20 @@ end;
 
 // 다운로드 — base URL + 인증 헤더 자동 적용. NewRequest 로 빌더 만들면 그것의
 // URL/Headers 를 그대로 raw download API 에 전달 (sc_http.dll 의 DownloadSync/Download).
-function TSCRestClient.Download(const APath, ADestPath: string): Boolean;
+function TRestClient.Download(const APath, ADestPath: string): Boolean;
 begin
   var LReq := NewRequest(APath);  // url + default headers + auth 적용된 빌더
   Result := FHttp.Download(LReq.GetUrl, ADestPath, LReq.GetHeadersString);
 end;
 
-procedure TSCRestClient.Download(const APath, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>);
+procedure TRestClient.Download(const APath, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>);
 begin
   var LReq := NewRequest(APath);
   FHttp.Download(LReq.GetUrl, ADestPath, AProgress, AComplete,
     LReq.GetHeadersString);
 end;
 
-function TSCRestClient.Call(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Call(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -789,7 +789,7 @@ begin
     'POST', APath);
 end;
 
-function TSCRestClient.CallJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.CallJson(const APath, ABody: string): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -799,7 +799,7 @@ begin
     'POST', APath);
 end;
 
-function TSCRestClient.CallJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+function TRestClient.CallJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
 begin
   Result := SendWithRetry(
     function: ISCHttpClientRequest
@@ -809,24 +809,24 @@ begin
     'POST', APath);
 end;
 
-procedure TSCRestClient.CallJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.CallJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Json(ABody).SendAsync(ACallback);
 end;
 
 // PostFile (multipart) 는 ISCHttpClientResponse factory 노출 필요 — 다음 사이클로 보류.
 
-procedure TSCRestClient.GetAsync(const APath: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.GetAsync(const APath: string; const ACallback: TProc<ISCHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmGet).SendAsync(ACallback);
 end;
 
-procedure TSCRestClient.PostAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.PostAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Body(ABody).SendAsync(ACallback);
 end;
 
-procedure TSCRestClient.PostJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.PostJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Json(ABody).SendAsync(ACallback);
 end;
@@ -835,7 +835,7 @@ end;
   인증 전략 헬퍼
   ============================================================ }
 
-function RestBearer(const AToken: string): TSCRestAuthProc;
+function RestBearer(const AToken: string): TRestAuthProc;
 begin
   Result :=
     procedure(R: ISCHttpClientRequest)
@@ -844,7 +844,7 @@ begin
     end;
 end;
 
-function RestBearerDynamic(const ATokenGetter: TFunc<string>): TSCRestAuthProc;
+function RestBearerDynamic(const ATokenGetter: TFunc<string>): TRestAuthProc;
 begin
   Result :=
     procedure(R: ISCHttpClientRequest)
@@ -853,7 +853,7 @@ begin
     end;
 end;
 
-function RestApiKey(const AHeaderName, AKey: string): TSCRestAuthProc;
+function RestApiKey(const AHeaderName, AKey: string): TRestAuthProc;
 begin
   Result :=
     procedure(R: ISCHttpClientRequest)
@@ -862,7 +862,7 @@ begin
     end;
 end;
 
-function RestBasic(const AUser, APass: string): TSCRestAuthProc;
+function RestBasic(const AUser, APass: string): TRestAuthProc;
 begin
   Result :=
     procedure(R: ISCHttpClientRequest)
@@ -927,7 +927,7 @@ begin
   LExpiresIn := 0;
   FFetcher(LToken, LExpiresIn);
   if LToken = '' then
-    raise ESCRestError.Create(SRes(@STokenFetcherReturnedEmptyToken));
+    raise ERestError.Create(SRes(@STokenFetcherReturnedEmptyToken));
 
   if LExpiresIn <= 0 then
     LExpiresIn := 3600;
@@ -951,7 +951,7 @@ begin
 end;
 
 // 캐시 + 자동 갱신 위에 인증 헤더 추가하는 공통 builder.
-function BuildAuthFromState(const AState: ITokenState; const AHeaderName, APrefix: string): TSCRestAuthProc;
+function BuildAuthFromState(const AState: ITokenState; const AHeaderName, APrefix: string): TRestAuthProc;
 begin
   Result :=
     procedure(R: ISCHttpClientRequest)
@@ -993,7 +993,7 @@ end;
 function RestOAuth2ClientCredentials(
   const ATokenUrl, AClientId, AClientSecret: string;
   const AScope: string;
-  AExpireSafetyMs: Integer): TSCRestAuthProc;
+  AExpireSafetyMs: Integer): TRestAuthProc;
 var
   LState: ITokenState;
 begin
@@ -1013,12 +1013,12 @@ begin
         .Body(LForm).Send;
 
       if not LResp.IsSuccess then
-        raise ESCRestError.Create(SRes(@SOAuth2ClientCredentialsFailed,
+        raise ERestError.Create(SRes(@SOAuth2ClientCredentialsFailed,
           [LResp.StatusCode, LResp.Body]));
 
       var LJ := LResp.AsJsonObject;
       if LJ = nil then
-        raise ESCRestError.Create(SRes(@SOAuth2ResponseNotJsonObject) + LResp.Body);
+        raise ERestError.Create(SRes(@SOAuth2ResponseNotJsonObject) + LResp.Body);
 
       try
         AToken := ExtractJsonStr(LJ, 'access_token');
@@ -1034,7 +1034,7 @@ end;
 function RestOAuth2Password(
   const ATokenUrl, AUsername, APassword: string;
   const AScope, AClientId, AClientSecret: string;
-  AExpireSafetyMs: Integer): TSCRestAuthProc;
+  AExpireSafetyMs: Integer): TRestAuthProc;
 var
   LState: ITokenState;
 begin
@@ -1060,12 +1060,12 @@ begin
         .Body(LForm).Send;
 
       if not LResp.IsSuccess then
-        raise ESCRestError.Create(SRes(@SOAuth2PasswordFailed,
+        raise ERestError.Create(SRes(@SOAuth2PasswordFailed,
           [LResp.StatusCode, LResp.Body]));
 
       var LJ := LResp.AsJsonObject;
       if LJ = nil then
-        raise ESCRestError.Create(SRes(@SOAuth2ResponseNotJsonObject) + LResp.Body);
+        raise ERestError.Create(SRes(@SOAuth2ResponseNotJsonObject) + LResp.Body);
 
       try
         AToken := ExtractJsonStr(LJ, 'access_token');
@@ -1095,7 +1095,7 @@ function RestPasswordJsonLogin(
   const ALoginUrl, AUsername, APassword: string;
   const ABodyTemplate, ATokenPath, AExpiresInPath: string;
   AExpireSafetyMs: Integer;
-  const ATokenHeader, ATokenPrefix: string): TSCRestAuthProc;
+  const ATokenHeader, ATokenPrefix: string): TRestAuthProc;
 var
   LState: ITokenState;
 begin
@@ -1108,16 +1108,16 @@ begin
         .Json(LBody).Send;
 
       if not LResp.IsSuccess then
-        raise ESCRestError.Create(SRes(@SPasswordLoginFailed, [LResp.StatusCode, LResp.Body]));
+        raise ERestError.Create(SRes(@SPasswordLoginFailed, [LResp.StatusCode, LResp.Body]));
 
       var LJ := LResp.AsJsonObject;
       if LJ = nil then
-        raise ESCRestError.Create(SRes(@SLoginResponseNotJsonObject) + LResp.Body);
+        raise ERestError.Create(SRes(@SLoginResponseNotJsonObject) + LResp.Body);
 
       try
         AToken := ExtractJsonStr(LJ, ATokenPath);
         if AToken = '' then
-          raise ESCRestError.Create(SRes(@SLoginResponseTokenPathMissing, [ATokenPath, LResp.Body]));
+          raise ERestError.Create(SRes(@SLoginResponseTokenPathMissing, [ATokenPath, LResp.Body]));
         AExpiresInSec := ExtractJsonInt(LJ, AExpiresInPath, 3600);
       finally
         LJ.Free;
@@ -1130,7 +1130,7 @@ end;
 function RestTokenAuth(
   const AFetcher: TFunc<TArray<string>>;
   AExpireSafetyMs: Integer;
-  const AHeaderName, APrefix: string): TSCRestAuthProc;
+  const AHeaderName, APrefix: string): TRestAuthProc;
 var
   LState: ITokenState;
 begin
@@ -1139,7 +1139,7 @@ begin
     begin
       var LArr := AFetcher();
       if Length(LArr) < 1 then
-        raise ESCRestError.Create(SRes(@STokenFetcherReturnedEmptyResult));
+        raise ERestError.Create(SRes(@STokenFetcherReturnedEmptyResult));
 
       AToken := LArr[0];
       if Length(LArr) >= 2 then
@@ -1156,7 +1156,7 @@ function RestSessionHeader(
   const ALoginUrl, AUsername, APassword: string;
   const ASessionHeaderIn, ASessionHeaderOut: string;
   const ABodyTemplate: string;
-  AValidityMs: Integer): TSCRestAuthProc;
+  AValidityMs: Integer): TRestAuthProc;
 var
   LState: ITokenState;
   LOutHeader: string;
@@ -1176,11 +1176,11 @@ begin
         .Send;
 
       if not LResp.IsSuccess then
-        raise ESCRestError.Create(SRes(@SSessionLoginFailed, [LResp.StatusCode, LResp.Body]));
+        raise ERestError.Create(SRes(@SSessionLoginFailed, [LResp.StatusCode, LResp.Body]));
 
       AToken := LResp.GetHeader(ASessionHeaderIn);
       if AToken = '' then
-        raise ESCRestError.Create(SRes(@SLoginResponseHeaderMissing, [ASessionHeaderIn]));
+        raise ERestError.Create(SRes(@SLoginResponseHeaderMissing, [ASessionHeaderIn]));
 
       // 만료 정보 없음 — AValidityMs 캡처하여 expires 적용
       AExpiresInSec := AValidityMs div 1000;
@@ -1195,7 +1195,7 @@ function RestSessionJson(
   const ALoginUrl, AUsername, APassword: string;
   const ASessionPath, ASessionHeaderOut, ABodyTemplate: string;
   AValidityMs: Integer;
-  const ATokenPrefix: string): TSCRestAuthProc;
+  const ATokenPrefix: string): TRestAuthProc;
 var
   LState: ITokenState;
 begin
@@ -1210,16 +1210,16 @@ begin
         .Send;
 
       if not LResp.IsSuccess then
-        raise ESCRestError.Create(SRes(@SSessionLoginFailed, [LResp.StatusCode, LResp.Body]));
+        raise ERestError.Create(SRes(@SSessionLoginFailed, [LResp.StatusCode, LResp.Body]));
 
       var LJ := LResp.AsJsonObject;
       if LJ = nil then
-        raise ESCRestError.Create(SRes(@SSessionResponseNotJsonObject) + LResp.Body);
+        raise ERestError.Create(SRes(@SSessionResponseNotJsonObject) + LResp.Body);
 
       try
         AToken := ExtractJsonStr(LJ, ASessionPath);
         if AToken = '' then
-          raise ESCRestError.Create(SRes(@SSessionResponsePathMissing, [ASessionPath, LResp.Body]));
+          raise ERestError.Create(SRes(@SSessionResponsePathMissing, [ASessionPath, LResp.Body]));
       finally
         LJ.Free;
       end;

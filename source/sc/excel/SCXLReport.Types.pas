@@ -11,7 +11,7 @@ type
   /// <summary>
   ///   sc_xlreport.dll 반환 에러 코드
   /// </summary>
-  TSCXLReportError = (
+  TXLReportError = (
     xreSuccess            =  0,
     xreTemplateOpenFailed = -1,
     xreJsonParseFailed    = -2,
@@ -24,20 +24,20 @@ type
   /// <summary>
   ///   리포트 생성 실패 시 발생하는 예외
   /// </summary>
-  ESCXLReportException = class(Exception)
+  EXLReportException = class(Exception)
   private
-    FErrorCode: TSCXLReportError;
+    FErrorCode: TXLReportError;
   public
-    constructor Create(AErrorCode: TSCXLReportError; const AMessage: string);
+    constructor Create(AErrorCode: TXLReportError; const AMessage: string);
     /// <summary>
     ///   DLL에서 반환한 에러 코드
     /// </summary>
-    property ErrorCode: TSCXLReportError read FErrorCode;
+    property ErrorCode: TXLReportError read FErrorCode;
   end;
 
 implementation
 
-constructor ESCXLReportException.Create(AErrorCode: TSCXLReportError; const AMessage: string);
+constructor EXLReportException.Create(AErrorCode: TXLReportError; const AMessage: string);
 begin
   inherited Create(AMessage);
   FErrorCode := AErrorCode;

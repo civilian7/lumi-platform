@@ -68,7 +68,7 @@ begin
   LSkippedCount := 0;
   AReport := '';
 
-  var LMonarch := TSCJsonHelper.TryParseObj(AMonarchJson);
+  var LMonarch := TJsonHelper.TryParseObj(AMonarchJson);
   if LMonarch = nil then
   begin
     AReport := 'ERROR: invalid Monarch JSON';

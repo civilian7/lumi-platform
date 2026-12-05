@@ -67,7 +67,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -114,7 +114,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -161,7 +161,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -208,7 +208,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -239,7 +239,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -270,7 +270,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -301,7 +301,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -335,7 +335,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -366,7 +366,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -400,7 +400,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -437,7 +437,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -504,7 +504,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbPasswordEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbPasswordEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -652,7 +652,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbFileEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbFileEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -789,7 +789,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbDirectoryEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbDirectoryEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -926,7 +926,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbCalcEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbCalcEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1085,7 +1085,7 @@ begin
   end;
 end;
 
-procedure TDbBadge.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbBadge.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1148,7 +1148,7 @@ begin
   end;
 end;
 
-procedure TDbLinkLabel.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbLinkLabel.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1211,7 +1211,7 @@ begin
   end;
 end;
 
-procedure TDbFlapDisplay.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbFlapDisplay.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1279,7 +1279,7 @@ begin
   end;
 end;
 
-procedure TDbTextViewer.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbTextViewer.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1342,7 +1342,7 @@ begin
   end;
 end;
 
-procedure TDbHtmlViewer.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbHtmlViewer.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1410,7 +1410,7 @@ begin
   end;
 end;
 
-procedure TDbHexViewer.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbHexViewer.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1537,7 +1537,7 @@ begin
   end;
 end;
 
-procedure TDbSignaturePad.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbSignaturePad.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 

@@ -20,9 +20,9 @@ uses
   Vcl.Forms,
   SCBase,
   SCDirect2D,
-  SCCanvas,          { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,          { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCGlyphs,          { TCheckGlyphState — 머리글 전체선택 상자의 3-상태 }
-  SCPrint,           { ISCPrintable — 인쇄 계약 }
+  SCPrint,           { IPrintable — 인쇄 계약 }
   SCImageList,
   SCScrollControl,
   SCSvg,
@@ -323,7 +323,7 @@ type
   ///   항목마다 배치를 다시 재면 O(N²) 가 됩니다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TListBox = class(TScrollControl, ISCAccessible, ISCAccessibleSelectionState, ISCPrintable, ISCEditTarget)
+  TListBox = class(TScrollControl, ISCAccessible, IAccessibleSelectionState, IPrintable, IEditTarget)
   private
     { 구분선 논리 높이(96DPI 기준) — 일반 항목보다 얇게, 24px 통째 차지 방지 }
     const CSeparatorHLogical = 9;
@@ -498,28 +498,28 @@ type
     procedure DoSelect(AIndex: Integer); virtual;
 
     // ISCAccessible — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
 
 
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
-    { ISCAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
-    function  UIASelectedElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
+    { IAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
+    function  UIASelectedElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -630,15 +630,15 @@ type
     /// </remarks>
     function  ItemAtY(AY: Integer): Integer;
 
-    { ISCPrintable — 보이는 항목을 한 줄씩 인쇄한다. }
+    { IPrintable — 보이는 항목을 한 줄씩 인쇄한다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>총 페이지 수. 항목이 없으면 0.</returns>
     /// <remarks>주의: 가상 모드에서도 동작합니다 — <see cref="ItemAt"/> 로 한 건씩 물어 그립니다.</remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
@@ -687,7 +687,7 @@ type
     /// <returns>지운 항목 수.</returns>
     /// <remarks>주의: 뒤에서부터 지운다 — 앞에서 지우면 남은 것의 인덱스가 밀린다.</remarks>
     function  DeleteSelected: Integer;
-    // ISCEditTarget — 전체 선택·선택 항목 삭제만(항목은 글이 아니다).
+    // IEditTarget — 전체 선택·선택 항목 삭제만(항목은 글이 아니다).
     /// <summary>잘라낼 수 있으면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 수 있으면 True.</summary>
@@ -3780,7 +3780,7 @@ begin
   DoSelect(FSelectedIndex);
 end;
 
-function TListBox.UIARole: TSCUIARole;
+function TListBox.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -3817,7 +3817,7 @@ begin
   Result := '';
 end;
 
-function TListBox.UIAPatterns: TSCUIAPatterns;
+function TListBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -3832,7 +3832,7 @@ begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TListBox.UIAToggleState: TSCUIAToggle;
+function TListBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3852,7 +3852,7 @@ begin
   // no-op.
 end;
 
-function TListBox.UIASelectedElements: TSCUIAElements;
+function TListBox.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 항목만 담는다(관례). 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽히므로, 여기서는 화면 여부와 무관하게 낸다.
@@ -3881,7 +3881,7 @@ begin
   var LBotRight := ClientToScreen(Point(ClientWidth, LY + LItemH));
 
   SetLength(Result, 1);
-  Result[0] := Default(TSCUIAElement);
+  Result[0] := Default(TUIAElement);
   Result[0].Id := FSelectedIndex;
   Result[0].ParentId := -1;
   Result[0].Role := urListItem;
@@ -3895,9 +3895,9 @@ begin
   Result[0].Level := -1;
 end;
 
-function TListBox.UIAElements: TSCUIAElements;
+function TListBox.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -3906,7 +3906,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     { 주의: 항목이 적으면 <b>전부</b> 낸다 — 스크롤 밖을 빼면 "세 번째를 고르라"가
       스크롤 위치에 따라 갈리고, 선택 통지도 반쪽이 된다(통지는 가는데 클라이언트가
@@ -3942,7 +3942,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := ItemAt(I).Caption;
@@ -3999,10 +3999,10 @@ begin
   // 리스트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TListBox.UIARange: TSCUIARange;
+function TListBox.UIARange: TUIARange;
 begin
   // 리스트박스는 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TListBox.UIARangeSetValue(const AValue: Double);
@@ -4023,7 +4023,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TListBox (ISCEditTarget)'}
+{$REGION 'TListBox (IEditTarget)'}
 function TListBox.CanCut: Boolean;
 begin
   Result := False;

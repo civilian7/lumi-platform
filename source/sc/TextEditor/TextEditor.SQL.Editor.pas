@@ -89,7 +89,7 @@ type
   end;
 
   [ComponentPlatforms(pfidWindows)]
-  TSQLEditor = class(TSCCodeEditor)
+  TSQLEditor = class(TCodeEditor)
   strict private
     // 고른 후보의 사용 기록(대문자 이름 → 점수). 편집기 사이에 함께 쓴다 — 탭을 옮겨도 같은 이름을 다시 고르기 쉽게.
     class var FUsage: TDictionary<string, TSQLCompletionUsage>;
@@ -784,7 +784,7 @@ end;
 
 procedure TSQLEditor.DoLanguageRescan;
 begin
-  // 주의: inherited 가 린트(TSCCodeEditor.RunLint)를 건다 — 빠뜨리면 OnLint 를 물려도 SQL 편집기에서는
+  // 주의: inherited 가 린트(TCodeEditor.RunLint)를 건다 — 빠뜨리면 OnLint 를 물려도 SQL 편집기에서는
   //   검사가 한 번도 돌지 않았다(2026-10-04 실측).
   inherited;
 
@@ -1163,7 +1163,7 @@ begin
   //   떠서 물결 밑줄의 까닭(과 빠른 수정 안내)을 볼 길이 없었다.
   var LIssues := MarkerMessagesAt(HoverTextPosition);
   Result := SchemaHoverInfo(AWord);
-  // 스키마가 모르는 낱말(함수·키워드)은 호스트에 묻는다 — 부모(TSCCodeEditor)를 부르지 않으므로 여기서 직접.
+  // 스키마가 모르는 낱말(함수·키워드)은 호스트에 묻는다 — 부모(TCodeEditor)를 부르지 않으므로 여기서 직접.
   if (Result = '') and Assigned(OnHoverInfo) then
   begin
     OnHoverInfo(Self, HoverTextPosition, False, Result);

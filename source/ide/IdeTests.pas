@@ -49,7 +49,7 @@ type
     procedure DebugTest(const AOnly: string);
     { d7studio's Run / Debug Test at the caret: the test method (Class.Method) whose implementation the caret is in,
       else its class - one the test project has; '' none }
-    function TestAtCaret(AEditor: TSCCodeEditor): string;
+    function TestAtCaret(AEditor: TCodeEditor): string;
     procedure FillTestTree;
     procedure OpenTest(ANode: TTreeNode);
     function FailedTestNames: string;
@@ -471,7 +471,7 @@ begin
       Result := Result + (if Result = '' then '' else ',') + TestResults.Names[Index];
 end;
 
-function TIdeTests.TestAtCaret(AEditor: TSCCodeEditor): string;
+function TIdeTests.TestAtCaret(AEditor: TCodeEditor): string;
 begin
   Result := '';
   if AEditor = nil then

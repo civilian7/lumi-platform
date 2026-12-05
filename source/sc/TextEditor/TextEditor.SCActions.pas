@@ -14,37 +14,37 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>코드 편집기 액션의 베이스 — 대상은 <see cref="TSCCodeEditor"/>.</summary>
-  TSCCodeEditorAction = class(TControlAction)
+  /// <summary>코드 편집기 액션의 베이스 — 대상은 <see cref="TCodeEditor"/>.</summary>
+  TCodeEditorAction = class(TControlAction)
   protected
     function TargetClass: TControlClass; override;
     /// <summary>대상 편집기. 없으면 nil.</summary>
-    function Editor(ATarget: TObject): TSCCodeEditor;
+    function Editor(ATarget: TObject): TCodeEditor;
   end;
 
   /// <summary>잘라내기.</summary>
-  TSCCodeEditorCutAction = class(TSCCodeEditorAction)
+  TCodeEditorCutAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
   end;
 
   /// <summary>복사.</summary>
-  TSCCodeEditorCopyAction = class(TSCCodeEditorAction)
+  TCodeEditorCopyAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
   end;
 
   /// <summary>붙여넣기.</summary>
-  TSCCodeEditorPasteAction = class(TSCCodeEditorAction)
+  TCodeEditorPasteAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
   end;
 
   /// <summary>실행 취소 — 되돌릴 것이 없으면 흐려진다.</summary>
-  TSCCodeEditorUndoAction = class(TSCCodeEditorAction)
+  TCodeEditorUndoAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
@@ -52,7 +52,7 @@ type
   end;
 
   /// <summary>다시 실행 — 다시 할 것이 없으면 흐려진다.</summary>
-  TSCCodeEditorRedoAction = class(TSCCodeEditorAction)
+  TCodeEditorRedoAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
@@ -60,7 +60,7 @@ type
   end;
 
   /// <summary>모두 고르기.</summary>
-  TSCCodeEditorSelectAllAction = class(TSCCodeEditorAction)
+  TCodeEditorSelectAllAction = class(TCodeEditorAction)
   public
     constructor Create(AOwner: TComponent); override;
     procedure ExecuteTarget(Target: TObject); override;
@@ -82,27 +82,27 @@ resourcestring
   SEdAct_Redo = '다시 실행';
   SEdAct_SelectAll = '모두 고르기';
 
-{$REGION 'TSCCodeEditorAction'}
-function TSCCodeEditorAction.TargetClass: TControlClass;
+{$REGION 'TCodeEditorAction'}
+function TCodeEditorAction.TargetClass: TControlClass;
 begin
-  Result := TSCCodeEditor;
+  Result := TCodeEditor;
 end;
 
-function TSCCodeEditorAction.Editor(ATarget: TObject): TSCCodeEditor;
+function TCodeEditorAction.Editor(ATarget: TObject): TCodeEditor;
 begin
-  Result := TSCCodeEditor(ResolveTarget(ATarget));
+  Result := TCodeEditor(ResolveTarget(ATarget));
 end;
 {$ENDREGION}
 
 {$REGION '액션'}
-constructor TSCCodeEditorCutAction.Create(AOwner: TComponent);
+constructor TCodeEditorCutAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_Cut);
   ShortCut := TextToShortCut('Ctrl+X');
 end;
 
-procedure TSCCodeEditorCutAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorCutAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then
@@ -111,14 +111,14 @@ begin
   end;
 end;
 
-constructor TSCCodeEditorCopyAction.Create(AOwner: TComponent);
+constructor TCodeEditorCopyAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_Copy);
   ShortCut := TextToShortCut('Ctrl+C');
 end;
 
-procedure TSCCodeEditorCopyAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorCopyAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then
@@ -127,14 +127,14 @@ begin
   end;
 end;
 
-constructor TSCCodeEditorPasteAction.Create(AOwner: TComponent);
+constructor TCodeEditorPasteAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_Paste);
   ShortCut := TextToShortCut('Ctrl+V');
 end;
 
-procedure TSCCodeEditorPasteAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorPasteAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then
@@ -143,14 +143,14 @@ begin
   end;
 end;
 
-constructor TSCCodeEditorUndoAction.Create(AOwner: TComponent);
+constructor TCodeEditorUndoAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_Undo);
   ShortCut := TextToShortCut('Ctrl+Z');
 end;
 
-procedure TSCCodeEditorUndoAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorUndoAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then
@@ -159,20 +159,20 @@ begin
   end;
 end;
 
-procedure TSCCodeEditorUndoAction.UpdateTarget(Target: TObject);
+procedure TCodeEditorUndoAction.UpdateTarget(Target: TObject);
 begin
   var E := Editor(Target);
   Enabled := Assigned(E) and E.CanUndo;
 end;
 
-constructor TSCCodeEditorRedoAction.Create(AOwner: TComponent);
+constructor TCodeEditorRedoAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_Redo);
   ShortCut := TextToShortCut('Ctrl+Y');
 end;
 
-procedure TSCCodeEditorRedoAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorRedoAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then
@@ -181,20 +181,20 @@ begin
   end;
 end;
 
-procedure TSCCodeEditorRedoAction.UpdateTarget(Target: TObject);
+procedure TCodeEditorRedoAction.UpdateTarget(Target: TObject);
 begin
   var E := Editor(Target);
   Enabled := Assigned(E) and E.CanRedo;
 end;
 
-constructor TSCCodeEditorSelectAllAction.Create(AOwner: TComponent);
+constructor TCodeEditorSelectAllAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SRes(@SEdAct_SelectAll);
   ShortCut := TextToShortCut('Ctrl+A');
 end;
 
-procedure TSCCodeEditorSelectAllAction.ExecuteTarget(Target: TObject);
+procedure TCodeEditorSelectAllAction.ExecuteTarget(Target: TObject);
 begin
   var E := Editor(Target);
   if Assigned(E) then

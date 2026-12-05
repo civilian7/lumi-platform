@@ -31,7 +31,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TDateRangePicker = class(TButtonEdit)
   private
-    FAlive: ISCAliveToken;   { 팝업 루프가 도는 사이 자신이 파괴됐는지 알아보는 표식 }
+    FAlive: IAliveToken;   { 팝업 루프가 도는 사이 자신이 파괴됐는지 알아보는 표식 }
     FEndDate: TDate;
     FSeparator: string;
     FStartDate: TDate;
@@ -102,7 +102,7 @@ constructor TDateRangePicker.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FSeparator := CDateRangeSeparator;
   FStartDate := 0;
   FEndDate := 0;

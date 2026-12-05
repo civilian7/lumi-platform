@@ -401,7 +401,7 @@ type
     ///   같은 항목이 두 갈래로 노출되고 선택 상태가 갈립니다. 표준 UIA 상호작용
     ///   (Expand → 목록 항목 Select)이 그대로 성립합니다.
     /// </remarks>
-    function  UIARole: TSCUIARole; override;
+    function  UIARole: TUIARole; override;
 
     /// <summary>고를 수 있는 값 — <see cref="Items"/> 를 그대로 낸다.</summary>
     /// <remarks>
@@ -1351,7 +1351,7 @@ begin
   // 기본 no-op. 서브클래스가 override.
 end;
 
-function TComboBox.UIARole: TSCUIARole;
+function TComboBox.UIARole: TUIARole;
 begin
   Result := urComboBox;
 end;

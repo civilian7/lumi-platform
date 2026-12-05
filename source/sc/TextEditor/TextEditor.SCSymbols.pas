@@ -29,7 +29,7 @@ uses
 
 type
   /// <summary>목록에 담긴 문자 하나.</summary>
-  TSCSymbolItem = record
+  TSymbolItem = record
     /// <summary>실제로 문서에 넣을 글자. 대리쌍·변형 선택자·ZWJ 조합이라 <b>Length 가 1이 아닐 수 있다</b>.</summary>
     Text: string;
     /// <summary>화면에 보일 이름(짧게).</summary>
@@ -40,15 +40,15 @@ type
     Group: Integer;
   end;
 
-  TSCSymbolItems = TArray<TSCSymbolItem>;
+  TSymbolItems = TArray<TSymbolItem>;
 
   /// <summary>이어진 코드포인트 구간(양끝 포함).</summary>
-  TSCCodeRange = record
+  TCodeRange = record
     First: Integer;
     Last: Integer;
   end;
 
-  TSCCodeRanges = TArray<TSCCodeRange>;
+  TCodeRanges = TArray<TCodeRange>;
 
 /// <summary>사전 파일의 경로. 비우면 다음에 읽을 때 <b>기본 자리에서 다시 찾는다</b>.</summary>
 /// <remarks>
@@ -64,17 +64,17 @@ procedure SCSymbolSetDataFile(const AValue: string);
 function SCSymbolGroupNames: TArray<string>;
 
 /// <summary>담긴 문자 전부(갈래 순서대로).</summary>
-function SCSymbolAll: TSCSymbolItems;
+function SCSymbolAll: TSymbolItems;
 
 /// <summary>검색어와 갈래로 걸러낸 것.</summary>
 /// <param name="AFilter">공백으로 나눈 낱말 <b>전부</b>가 이름·검색어·글자 어딘가에 있어야 걸린다.
 ///   순서는 보지 않으므로 「빨강 하트」와 「하트 빨강」이 같다. 비우면 거르지 않는다.</param>
 /// <param name="AGroup">갈래 번호. 음수면 모든 갈래.</param>
-function SCSymbolMatch(const AFilter: string; AGroup: Integer = -1): TSCSymbolItems;
+function SCSymbolMatch(const AFilter: string; AGroup: Integer = -1): TSymbolItems;
 
 /// <summary>글자로 목록에서 찾는다.</summary>
 /// <returns>목록에 없으면 False(그때 <paramref name="AItem"/> 은 비어 있다).</returns>
-function SCSymbolFind(const AText: string; out AItem: TSCSymbolItem): Boolean;
+function SCSymbolFind(const AText: string; out AItem: TSymbolItem): Boolean;
 
 const
   /// <summary>이모지를 그릴 때 쓰는 글꼴. 윈도우에 늘 있는 것이라 없을 걱정은 하지 않는다.</summary>
@@ -96,14 +96,14 @@ function SCSymbolNeedsEmojiFont(const AText: string): Boolean;
 ///   주의: 한글·한자 같은 전각과 이모지가 함께 들어 있다. <c>TextEditor.Utils.IsWideChar</c> 가
 ///   이것으로 조회표를 짓는다 — 폭 계산이 한 곳에서 나와야 그리기·캐럿·히트테스트가 어긋나지 않는다.
 /// </remarks>
-function SCSymbolWideRanges: TSCCodeRanges;
+function SCSymbolWideRanges: TCodeRanges;
 
 /// <summary>이 글자를 방금 썼다고 알린다 — 최근 목록의 맨 앞으로 온다.</summary>
 /// <remarks>목록에 없는 글자는 무시한다.</remarks>
 procedure SCSymbolTouch(const AText: string);
 
 /// <summary>최근 쓴 순서대로(가장 최근이 앞).</summary>
-function SCSymbolRecent: TSCSymbolItems;
+function SCSymbolRecent: TSymbolItems;
 
 /// <summary>최근 목록을 <b>한 문자열로</b> 꺼내고 되돌린다 — 앱이 제 설정에 저장하는 통로.</summary>
 /// <remarks>모양은 정하지 않은 것으로 다룬다. 사람이 읽거나 손으로 고칠 것이 아니다.</remarks>
@@ -118,7 +118,7 @@ uses
   System.StrUtils,
   System.IOUtils,
   SCJson,          { 프로젝트 표준 JSON — RTL 판은 한글을 \uXXXX 로 부풀린다 }
-  SCJsonHelpers;   { TSCJsonHelper — TryParseObj·PathArr·SafeStr 은 여기 있다(SCJson 이 아니다) }
+  SCJsonHelpers;   { TJsonHelper — TryParseObj·PathArr·SafeStr 은 여기 있다(SCJson 이 아니다) }
 {$ENDREGION}
 
 const
@@ -132,9 +132,9 @@ const
   DATA_NAME = 'Symbols.json';
 
 var
-  GItems: TSCSymbolItems;
+  GItems: TSymbolItems;
   GGroups: TArray<string>;
-  GWide: TSCCodeRanges;
+  GWide: TCodeRanges;
   GReady: Boolean = False;
   GFile: string = '';
 
@@ -179,9 +179,9 @@ end;
 
 { '2E80-303E' 나 '2705' 를 구간으로 읽는다. 읽을 수 없는 줄은 조용히 버린다 — 자료 파일은
   손으로 고치는 것이라 오타가 하나 있다고 전체가 무너지면 안 된다. }
-function ParseRange(const AText: string; out ARange: TSCCodeRange): Boolean;
+function ParseRange(const AText: string; out ARange: TCodeRange): Boolean;
 begin
-  ARange := Default(TSCCodeRange);
+  ARange := Default(TCodeRange);
 
   var LText := AText.Trim;
 
@@ -228,7 +228,7 @@ begin
 
   { 주의: <c>TryParseObj</c> 는 실패하면 <b>nil</b> 을 준다 — 바깥에서 온 파일이라 실패가 정상 경로다
     (손으로 고치다 쉼표 하나를 빠뜨릴 수 있다). 예외를 위로 올리면 창을 여는 순간 오류 창이 뜬다. }
-  var LRoot := TSCJsonHelper.TryParseObj(TFile.ReadAllText(GFile, TEncoding.UTF8));
+  var LRoot := TJsonHelper.TryParseObj(TFile.ReadAllText(GFile, TEncoding.UTF8));
 
   if LRoot = nil then
   begin
@@ -242,7 +242,7 @@ begin
     begin
       for var I := 0 to LWide.Count - 1 do
       begin
-        var LRange := Default(TSCCodeRange);
+        var LRange := Default(TCodeRange);
 
         if ParseRange(LWide.S[I], LRange) then
         begin
@@ -285,7 +285,7 @@ begin
           Continue;
         end;
 
-        var LItem := Default(TSCSymbolItem);
+        var LItem := Default(TSymbolItem);
 
         LItem.Text := LObj.Str('text', '');
         LItem.Name := LObj.Str('name', '');
@@ -345,14 +345,14 @@ begin
   Result := GGroups;
 end;
 
-function SCSymbolAll: TSCSymbolItems;
+function SCSymbolAll: TSymbolItems;
 begin
   EnsureData;
 
   Result := GItems;
 end;
 
-function SCSymbolWideRanges: TSCCodeRanges;
+function SCSymbolWideRanges: TCodeRanges;
 begin
   EnsureData;
 
@@ -382,7 +382,7 @@ begin
   end;
 end;
 
-function SCSymbolMatch(const AFilter: string; AGroup: Integer = -1): TSCSymbolItems;
+function SCSymbolMatch(const AFilter: string; AGroup: Integer = -1): TSymbolItems;
 begin
   EnsureData;
 
@@ -417,11 +417,11 @@ begin
   end;
 end;
 
-function SCSymbolFind(const AText: string; out AItem: TSCSymbolItem): Boolean;
+function SCSymbolFind(const AText: string; out AItem: TSymbolItem): Boolean;
 begin
   EnsureData;
 
-  AItem := Default(TSCSymbolItem);
+  AItem := Default(TSymbolItem);
 
   for var LItem in GItems do
   begin
@@ -440,7 +440,7 @@ procedure SCSymbolTouch(const AText: string);
 begin
   EnsureData;
 
-  var LItem := Default(TSCSymbolItem);
+  var LItem := Default(TSymbolItem);
 
   if not SCSymbolFind(AText, LItem) then
   begin
@@ -460,7 +460,7 @@ begin
   GRecent := LNew;
 end;
 
-function SCSymbolRecent: TSCSymbolItems;
+function SCSymbolRecent: TSymbolItems;
 begin
   EnsureData;
 
@@ -468,7 +468,7 @@ begin
 
   for var LText in GRecent do
   begin
-    var LItem := Default(TSCSymbolItem);
+    var LItem := Default(TSymbolItem);
 
     { 사전에서 빠진 글자는 내지 않는다 — 옛 설정에 남아 있을 수 있다. }
     if SCSymbolFind(LText, LItem) then

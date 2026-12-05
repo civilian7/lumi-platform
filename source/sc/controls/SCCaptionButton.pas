@@ -84,24 +84,24 @@ type
     // ISCAccessible — 폼 캡션 버튼(최소/최대/닫기/커스텀)을 UIA Button + Invoke 로 노출.
     // 이름은 종류별 힌트(최소화/최대화/닫기 등) 또는 캡션. 각 버튼이 자체 HWND 컨트롤이므로
     // 캡션바 트리에 개별 요소로 자동 노출된다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -549,7 +549,7 @@ begin
   end;
 end;
 
-function TSCCaptionButton.UIARole: TSCUIARole;
+function TSCCaptionButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -574,7 +574,7 @@ begin
   Result := '';
 end;
 
-function TSCCaptionButton.UIAPatterns: TSCUIAPatterns;
+function TSCCaptionButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -590,7 +590,7 @@ begin
   Click;
 end;
 
-function TSCCaptionButton.UIAToggleState: TSCUIAToggle;
+function TSCCaptionButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -610,7 +610,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionButton.UIAElements: TSCUIAElements;
+function TSCCaptionButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -645,9 +645,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCCaptionButton.UIARange: TSCUIARange;
+function TSCCaptionButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSCCaptionButton.UIARangeSetValue(const AValue: Double);

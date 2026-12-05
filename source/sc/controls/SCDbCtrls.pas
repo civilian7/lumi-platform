@@ -76,7 +76,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>외부 소스의 현재 값을 화면에 다시 읽어들입니다.</summary>
     procedure RefreshBinding;
@@ -131,7 +131,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -183,7 +183,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -237,7 +237,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -292,7 +292,7 @@ type
     /// </summary>
     /// <param name="ABinding">붙일 바인딩. <c>nil</c> 이면 <c>DataSource</c> 경로로 돌아갑니다.</param>
     /// <remarks>표시 전용이므로 값을 쓰지 않습니다. 소스가 통지하면 자동으로 갱신됩니다.</remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 Caption 에 표시합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -340,7 +340,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -398,7 +398,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -450,7 +450,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -501,7 +501,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -550,7 +550,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -594,7 +594,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 BLOB(그래픽) 필드를 찾아
     ///   바이트를 읽어 이미지로 표시하고, 불러온 이미지를 이 필드에 기록합니다.</summary>
@@ -637,7 +637,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 Boolean 필드명.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -682,7 +682,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 날짜 필드명.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -730,7 +730,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 정수 필드명.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -780,7 +780,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -829,7 +829,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 필드명. DataSource 의 데이터셋에서 이 이름의 필드를 찾아 연동합니다.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -878,7 +878,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 숫자 필드명.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -923,7 +923,7 @@ type
     ///   지정하면 <c>DataSource</c>/<c>DataField</c> 는 무시됩니다 — 둘을 섞어 쓰지 마십시오.
     ///   소스가 값 변화를 알리면 화면이 <b>자동으로</b> 갱신됩니다(데이터셋 경로와 같은 동작).
     /// </remarks>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
   published
     /// <summary>바인딩할 정수(색상) 필드명.</summary>
     property DataField: string read GetDataField write SetDataField;
@@ -956,7 +956,7 @@ end;
 
 procedure TDbEdit.DataChange(ASender: TObject);
 begin
-  { 주의: 소스는 ISCFieldBinding 하나로만 만진다 — TField 를 직접 보면 JSON·XML 소스가
+  { 주의: 소스는 IFieldBinding 하나로만 만진다 — TField 를 직접 보면 JSON·XML 소스가
     붙을 때 이 컨트롤을 다시 고쳐야 한다. }
   var LBinding := FLink.Binding;
 
@@ -1051,7 +1051,7 @@ begin
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TDbEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
   RefreshBinding;
@@ -1132,7 +1132,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbCheckBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbCheckBox.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1267,7 +1267,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbButtonEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbButtonEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1417,7 +1417,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbSpinEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbSpinEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1571,7 +1571,7 @@ end;
 
 procedure TDbText.DataChange(ASender: TObject);
 begin
-  { 소스는 ISCFieldBinding 하나로만 만진다 — TField 를 직접 보면 JSON·XML 소스가
+  { 소스는 IFieldBinding 하나로만 만진다 — TField 를 직접 보면 JSON·XML 소스가
     붙을 때 이 컨트롤을 다시 고쳐야 한다. }
   var LBinding := FLink.Binding;
 
@@ -1607,7 +1607,7 @@ begin
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TDbText.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbText.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
   DataChange(Self);
@@ -1641,7 +1641,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbDateTimePicker.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbDateTimePicker.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1801,7 +1801,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbMemo.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbMemo.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1949,7 +1949,7 @@ begin
   inherited OnChange := InternalOnChange;
 end;
 
-procedure TDbComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbComboBox.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2074,7 +2074,7 @@ begin
   inherited OnChange := InternalOnChange;
 end;
 
-procedure TDbRadioGroup.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbRadioGroup.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2172,7 +2172,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbListBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbListBox.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2300,7 +2300,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbImage.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbImage.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2421,7 +2421,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbSwitch.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbSwitch.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2518,7 +2518,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbMonthCalendar.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbMonthCalendar.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2655,7 +2655,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbRating.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbRating.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2782,7 +2782,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbMaskEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbMaskEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2930,7 +2930,7 @@ begin
   UpdateEffectiveReadOnly;
 end;
 
-procedure TDbComboEdit.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbComboEdit.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3072,7 +3072,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbSlider.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbSlider.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3180,7 +3180,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbColorButton.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbColorButton.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 

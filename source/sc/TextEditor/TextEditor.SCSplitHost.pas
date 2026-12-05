@@ -30,19 +30,19 @@ const
 
 type
   /// <summary>그릇 사용 규칙을 어겼다(편집기 없이 나눔, 다른 원본의 묶음을 줌 등).</summary>
-  ESCSplitEditorError = class(Exception);
+  ESplitEditorError = class(Exception);
 
   /// <summary>나눈 칸의 편집기가 생겼거나 사라진다.</summary>
-  /// <param name="ASender">그릇(<see cref="TSCSplitEditorHost"/>).</param>
+  /// <param name="ASender">그릇(<see cref="TSplitEditorHost"/>).</param>
   /// <param name="APrimary">원본 편집기. 주의: <c>OnDestroySplitEditor</c> 에서는 <b>풀리는 중</b>일 수 있다 —
   ///   <c>csDestroying in APrimary.ComponentState</c> 이면 만지지 않는다.</param>
   /// <param name="AEditor">나눈 칸의 편집기(둘째).</param>
-  TSCSplitEditorEvent = procedure(ASender: TObject; APrimary, AEditor: TCustomTextEditor) of object;
+  TSplitEditorEvent = procedure(ASender: TObject; APrimary, AEditor: TCustomTextEditor) of object;
 
   /// <summary>
   ///   편집기 하나(<see cref="Editor"/>)를 담아, 스크롤바의 분할 상자를 끌면 같은 문서를 두 칸으로 나눠 보인다.
   ///   둘째 칸은 원본과 <b>같은 클래스</b>로 만들고 겉모양을 <c>AssignEditorSettings</c> 로 옮긴 뒤
-  ///   <see cref="TSCSharedEditorGroup"/> 으로 원본의 버퍼에 묶는다. 스크롤·캐럿·선택·접기는 칸마다 따로다.
+  ///   <see cref="TSharedEditorGroup"/> 으로 원본의 버퍼에 묶는다. 스크롤·캐럿·선택·접기는 칸마다 따로다.
   /// </summary>
   /// <remarks>
   ///   <para>기본 <see cref="SplitMode"/> 는 <c>esmNone</c> — 상자가 없고 아무 일도 일어나지 않는다. 켜는 앱만 켠다.</para>
@@ -53,7 +53,7 @@ type
   /// </remarks>
   /// <example>
   ///   <code>
-  ///   FHost := TSCSplitEditorHost.Create(Self);
+  ///   FHost := TSplitEditorHost.Create(Self);
   ///   FHost.Parent := Self;
   ///   FHost.Align := alClient;
   ///   FHost.Editor := FSource;            // 부모를 그릇으로 옮기고 alClient 로 세운다
@@ -61,29 +61,29 @@ type
   ///   FHost.OnCreateSplitEditor := SplitEditorCreated;
   ///   </code>
   /// </example>
-  TSCSplitEditorHost = class(TSCCustomControl)
+  TSplitEditorHost = class(TSCCustomControl)
   private
-    FDirection: TSCEditorSplitDirection;
+    FDirection: TEditorSplitDirection;
     FEditor: TCustomTextEditor;
-    FGroup: TSCSharedEditorGroup;
+    FGroup: TSharedEditorGroup;
     FLastFocused: TCustomTextEditor;
-    FOwnGroup: TSCSharedEditorGroup;
+    FOwnGroup: TSharedEditorGroup;
     FSplitEditor: TCustomTextEditor;
-    FSplitMode: TSCEditorSplitMode;
+    FSplitMode: TEditorSplitMode;
     FSplitter: TSplitter;
     FUnsplitPending: Boolean;
 
-    FOnCreateSplitEditor: TSCSplitEditorEvent;
-    FOnDestroySplitEditor: TSCSplitEditorEvent;
+    FOnCreateSplitEditor: TSplitEditorEvent;
+    FOnDestroySplitEditor: TSplitEditorEvent;
     FOnSplitChanged: TNotifyEvent;
     procedure CMFocusChanged(var AMessage: TCMFocusChanged); message CM_FOCUSCHANGED;
     procedure DoSplitChanged;
-    procedure EditorSplitBoxDrop(ASender: TObject; ADirection: TSCEditorSplitDirection; APosition: Integer);
+    procedure EditorSplitBoxDrop(ASender: TObject; ADirection: TEditorSplitDirection; APosition: Integer);
     function  GetIsSplit: Boolean;
     procedure PostUnsplit;
     procedure SetEditor(const AValue: TCustomTextEditor);
-    procedure SetGroup(const AValue: TSCSharedEditorGroup);
-    procedure SetSplitMode(const AValue: TSCEditorSplitMode);
+    procedure SetGroup(const AValue: TSharedEditorGroup);
+    procedure SetSplitMode(const AValue: TEditorSplitMode);
     procedure SplitterDoubleClick(ASender: TObject);
     procedure SplitterMoved(ASender: TObject);
     procedure TearDownSplit(const AKeep: TCustomTextEditor);
@@ -108,8 +108,8 @@ type
     /// <remarks>순서: 만들기 → <c>AssignEditorSettings</c> → <see cref="OnCreateSplitEditor"/> → 묶음에 보기로 더함
     ///   (<c>ChainEditor</c>) → 원본의 맨 위 줄·캐럿을 받음 → <see cref="OnSplitChanged"/>. 주의: 앱이 둘째 칸에 건 사건 처리기는
     ///   묶음에 더하기 <b>전</b>에 건다 — 묶음의 <c>OnViewsChanged</c> 로 걸어도 된다.</remarks>
-    /// <exception cref="ESCSplitEditorError">편집기가 없거나, 받은 묶음의 원본이 이 편집기가 아닐 때.</exception>
-    procedure Split(const ADirection: TSCEditorSplitDirection; const APosition: Integer = -1);
+    /// <exception cref="ESplitEditorError">편집기가 없거나, 받은 묶음의 원본이 이 편집기가 아닐 때.</exception>
+    procedure Split(const ADirection: TEditorSplitDirection; const APosition: Integer = -1);
     /// <summary>설정을 다시 맞춘다 — 원본의 겉모양이 바뀐 뒤 둘째 칸에 <c>AssignEditorSettings</c> 를 다시 부른다.</summary>
     /// <remarks>나뉘지 않았으면 아무것도 하지 않는다. 앱이 둘째 칸에 따로 입힌 것은 앱이 다시 입힌다.</remarks>
     procedure SyncSettings;
@@ -120,7 +120,7 @@ type
     procedure Unsplit(const AKeep: TCustomTextEditor = nil);
 
     /// <summary>나뉜 방향. 나뉘지 않았으면 마지막 값.</summary>
-    property Direction: TSCEditorSplitDirection read FDirection;
+    property Direction: TEditorSplitDirection read FDirection;
     /// <summary>원본 편집기. 주면 부모를 그릇으로 옮기고 <c>alClient</c> 로 세운다.</summary>
     /// <remarks>나뉜 채로 바꾸면 먼저 합친다. 편집기의 <c>OnSplitBoxDrop</c>·<c>SplitBoxMode</c> 는 그릇이 쓴다.</remarks>
     property Editor: TCustomTextEditor read FEditor write SetEditor;
@@ -128,19 +128,19 @@ type
     ///   <c>OnViewsChanged</c> 가 둘째 칸에도 온다). nil 이면 나눌 때 그릇이 제 묶음을 만들고 원본의 <c>OnChange</c> 처리기를
     ///   둘째 칸에도 이어 준다.</summary>
     /// <remarks>주의: 묶음의 <c>Primary</c> 는 <see cref="Editor"/> 여야 한다. 묶음을 그릇보다 먼저 풀지 않는다.</remarks>
-    property Group: TSCSharedEditorGroup read FGroup write SetGroup;
+    property Group: TSharedEditorGroup read FGroup write SetGroup;
     /// <summary>나뉘어 있는가.</summary>
     property IsSplit: Boolean read GetIsSplit;
     /// <summary>둘째 칸의 편집기. 나뉘지 않았으면 nil.</summary>
     property SplitEditor: TCustomTextEditor read FSplitEditor;
     /// <summary>원본의 스크롤바에 보일 분할 상자. 기본 <c>esmNone</c>.</summary>
     /// <remarks>나뉘어 있는 동안은 상자를 거둔다(두 칸까지). 바꿔도 이미 나뉜 칸은 그대로다.</remarks>
-    property SplitMode: TSCEditorSplitMode read FSplitMode write SetSplitMode;
+    property SplitMode: TEditorSplitMode read FSplitMode write SetSplitMode;
 
     /// <summary>둘째 칸을 만들고 겉모양을 옮긴 직후, 묶기 전 — 앱이 자기 설정·도우미를 거는 자리.</summary>
-    property OnCreateSplitEditor: TSCSplitEditorEvent read FOnCreateSplitEditor write FOnCreateSplitEditor;
+    property OnCreateSplitEditor: TSplitEditorEvent read FOnCreateSplitEditor write FOnCreateSplitEditor;
     /// <summary>둘째 칸을 거두기 직전 — 건 것을 걷는 자리. 둘째 칸이 바깥에서 풀리는 중이면 오지 않는다.</summary>
-    property OnDestroySplitEditor: TSCSplitEditorEvent read FOnDestroySplitEditor write FOnDestroySplitEditor;
+    property OnDestroySplitEditor: TSplitEditorEvent read FOnDestroySplitEditor write FOnDestroySplitEditor;
     /// <summary>나뉘거나 합쳐진 뒤 한 번.</summary>
     property OnSplitChanged: TNotifyEvent read FOnSplitChanged write FOnSplitChanged;
   end;
@@ -170,7 +170,7 @@ type
   TSplitEditorClass = class of TCustomTextEditor;
 
   /// <summary>두 번 누름을 알리는 분할선 — <c>TSplitter</c> 는 <c>DblClick</c> 을 내놓지 않는다.</summary>
-  TSCSplitHostBar = class(TSplitter)
+  TSplitHostBar = class(TSplitter)
   private
     FOnDoubleClick: TNotifyEvent;
   protected
@@ -179,9 +179,9 @@ type
     property OnDoubleClick: TNotifyEvent read FOnDoubleClick write FOnDoubleClick;
   end;
 
-{$REGION 'TSCSplitHostBar'}
+{$REGION 'TSplitHostBar'}
 
-procedure TSCSplitHostBar.DblClick;
+procedure TSplitHostBar.DblClick;
 begin
   inherited DblClick;
 
@@ -193,9 +193,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSplitEditorHost'}
+{$REGION 'TSplitEditorHost'}
 
-constructor TSCSplitEditorHost.Create(AOwner: TComponent);
+constructor TSplitEditorHost.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   TabStop := False;
@@ -203,7 +203,7 @@ begin
   FDirection := esdTopBottom;
 end;
 
-destructor TSCSplitEditorHost.Destroy;
+destructor TSplitEditorHost.Destroy;
 begin
   FOnSplitChanged := nil;
 
@@ -234,7 +234,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCSplitEditorHost.ActiveEditor: TCustomTextEditor;
+function TSplitEditorHost.ActiveEditor: TCustomTextEditor;
 begin
   Result := FEditor;
 
@@ -259,7 +259,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.CMFocusChanged(var AMessage: TCMFocusChanged);
+procedure TSplitEditorHost.CMFocusChanged(var AMessage: TCMFocusChanged);
 begin
   // 폼이 포커스가 옮겨 갔다고 자식에게 돌린다 — 마지막으로 일한 칸을 기억해 둔다(포커스가 판·메뉴로 가도 남게).
   if Assigned(AMessage.Sender) and ((AMessage.Sender = FEditor) or (AMessage.Sender = FSplitEditor)) then
@@ -270,7 +270,7 @@ begin
   inherited;
 end;
 
-procedure TSCSplitEditorHost.DoSplitChanged;
+procedure TSplitEditorHost.DoSplitChanged;
 begin
   UpdateSplitBoxes;
 
@@ -280,7 +280,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.EditorSplitBoxDrop(ASender: TObject; ADirection: TSCEditorSplitDirection;
+procedure TSplitEditorHost.EditorSplitBoxDrop(ASender: TObject; ADirection: TEditorSplitDirection;
   APosition: Integer);
 begin
   if ASender <> FEditor then
@@ -300,12 +300,12 @@ begin
   Split(ADirection, LPosition);
 end;
 
-function TSCSplitEditorHost.GetIsSplit: Boolean;
+function TSplitEditorHost.GetIsSplit: Boolean;
 begin
   Result := Assigned(FSplitEditor);
 end;
 
-procedure TSCSplitEditorHost.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TSplitEditorHost.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
 
@@ -351,7 +351,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.PostUnsplit;
+procedure TSplitEditorHost.PostUnsplit;
 begin
   // 주의: 분할선의 사건 안에서 분할선을 풀 수 없다 — 그 메서드가 돌아와 자기 필드를 만진다. 한 박자 미룬다.
   if FUnsplitPending or not HandleAllocated then
@@ -363,7 +363,7 @@ begin
   PostMessage(Handle, WM_SC_SPLITHOST_UNSPLIT, 0, 0);
 end;
 
-procedure TSCSplitEditorHost.SetEditor(const AValue: TCustomTextEditor);
+procedure TSplitEditorHost.SetEditor(const AValue: TCustomTextEditor);
 begin
   if AValue = FEditor then
   begin
@@ -397,7 +397,7 @@ begin
   UpdateSplitBoxes;
 end;
 
-procedure TSCSplitEditorHost.SetGroup(const AValue: TSCSharedEditorGroup);
+procedure TSplitEditorHost.SetGroup(const AValue: TSharedEditorGroup);
 begin
   if AValue = FGroup then
   begin
@@ -417,7 +417,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.SetSplitMode(const AValue: TSCEditorSplitMode);
+procedure TSplitEditorHost.SetSplitMode(const AValue: TEditorSplitMode);
 begin
   if AValue = FSplitMode then
   begin
@@ -428,16 +428,16 @@ begin
   UpdateSplitBoxes;
 end;
 
-procedure TSCSplitEditorHost.Split(const ADirection: TSCEditorSplitDirection; const APosition: Integer);
+procedure TSplitEditorHost.Split(const ADirection: TEditorSplitDirection; const APosition: Integer);
 begin
   if not Assigned(FEditor) then
   begin
-    raise ESCSplitEditorError.Create(SRes(@STextEditorSplitNoEditor));
+    raise ESplitEditorError.Create(SRes(@STextEditorSplitNoEditor));
   end;
 
   if Assigned(FGroup) and Assigned(FGroup.Primary) and (FGroup.Primary <> FEditor) then
   begin
-    raise ESCSplitEditorError.Create(SRes(@STextEditorSplitForeignGroup));
+    raise ESplitEditorError.Create(SRes(@STextEditorSplitForeignGroup));
   end;
 
   if Assigned(FSplitEditor) then
@@ -489,7 +489,7 @@ begin
         LEditor.Align := alRight;
       end;
 
-      FSplitter := TSCSplitHostBar.Create(Self);
+      FSplitter := TSplitHostBar.Create(Self);
       FSplitter.Parent := Self;
       FSplitter.Name := 'splSplitEditor';
 
@@ -510,7 +510,7 @@ begin
       FSplitter.MaxSize := 0;
       FSplitter.LinkedControl := LEditor;
       FSplitter.OnMoved := SplitterMoved;
-      TSCSplitHostBar(FSplitter).OnDoubleClick := SplitterDoubleClick;
+      TSplitHostBar(FSplitter).OnDoubleClick := SplitterDoubleClick;
     finally
       EnableAlign;
     end;
@@ -525,7 +525,7 @@ begin
     if not Assigned(LGroup) then
     begin
       // 앱이 묶음을 주지 않았으면 원본의 바뀜 알림을 둘째 칸에도 잇는다 — 어느 칸에서 쳐도 앱이 「고쳤다」를 듣게.
-      FOwnGroup := TSCSharedEditorGroup.Create(nil);
+      FOwnGroup := TSharedEditorGroup.Create(nil);
       FOwnGroup.Primary := FEditor;
       LEditor.OnChange := LAppOnChange;
       LGroup := FOwnGroup;
@@ -554,12 +554,12 @@ begin
   DoSplitChanged;
 end;
 
-procedure TSCSplitEditorHost.SplitterDoubleClick(ASender: TObject);
+procedure TSplitEditorHost.SplitterDoubleClick(ASender: TObject);
 begin
   PostUnsplit;
 end;
 
-procedure TSCSplitEditorHost.SplitterMoved(ASender: TObject);
+procedure TSplitEditorHost.SplitterMoved(ASender: TObject);
 begin
   if not Assigned(FSplitEditor) or not Assigned(FEditor) then
   begin
@@ -590,7 +590,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.SyncSettings;
+procedure TSplitEditorHost.SyncSettings;
 begin
   if Assigned(FSplitEditor) and Assigned(FEditor) then
   begin
@@ -598,7 +598,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.TearDownSplit(const AKeep: TCustomTextEditor);
+procedure TSplitEditorHost.TearDownSplit(const AKeep: TCustomTextEditor);
 begin
   var LSplit := FSplitEditor;
 
@@ -673,7 +673,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.Unsplit(const AKeep: TCustomTextEditor);
+procedure TSplitEditorHost.Unsplit(const AKeep: TCustomTextEditor);
 begin
   if not Assigned(FSplitEditor) then
   begin
@@ -691,7 +691,7 @@ begin
   DoSplitChanged;
 end;
 
-procedure TSCSplitEditorHost.UpdateSplitBoxes;
+procedure TSplitEditorHost.UpdateSplitBoxes;
 begin
   if not Assigned(FEditor) then
   begin
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCSplitEditorHost.WMUnsplit(var AMessage: TMessage);
+procedure TSplitEditorHost.WMUnsplit(var AMessage: TMessage);
 begin
   FUnsplitPending := False;
   Unsplit(nil);

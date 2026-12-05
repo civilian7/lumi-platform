@@ -1,7 +1,7 @@
 ﻿/// <summary>로컬 MCP 서버의 접근 토큰 — 한 번 만들어 파일에 두고 계속 쓴다.</summary>
 /// <remarks>
 ///   파일은 &lt;config&gt;\mcp\&lt;section&gt;.token 이고 내용은 DPAPI(사용자 범위)+엔트로피로 싼 바이트다.
-///   앱(서버)과 다리(stdio 클라이언트)가 같은 사용자로 돌므로 둘 다 풀 수 있다. 다리는 TSCGlobal 의 경로
+///   앱(서버)과 다리(stdio 클라이언트)가 같은 사용자로 돌므로 둘 다 풀 수 있다. 다리는 TGlobal 의 경로
 ///   규칙을 몰라도 되게 ReadFile 에 경로를 받는다.
 ///   core 에 두는 까닭: 서버(FBNet.Server)와 다리(FBNet.Client)가 함께 쓰는데 두 패키지는 서로를 requires 하지 않는다.
 ///   토큰 값은 로그·예외 메시지 어디에도 싣지 않는다.
@@ -28,13 +28,13 @@ type
   EMcpTokenFileError = class(Exception);
 
   /// <summary>MCP 토큰 파일을 읽고 쓰는 함수 모음.</summary>
-  TSCMcpToken = record
+  TMcpToken = record
   public
     /// <summary>섹션의 토큰을 돌려준다. 파일이 없거나 풀리지 않으면 새로 만들어 저장한다.</summary>
     /// <param name="ASection">설정 섹션 이름(파일 이름이 된다).</param>
     /// <returns>토큰(새로 만든 것은 소문자 16진 64자).</returns>
     /// <exception cref="EArgumentException">섹션 이름을 파일 이름으로 쓸 수 없는 경우</exception>
-    /// <exception cref="ESCCryptError">DPAPI 로 감싸지 못한 경우</exception>
+    /// <exception cref="ECryptError">DPAPI 로 감싸지 못한 경우</exception>
     class function  Ensure(const ASection: string): string; static;
     /// <summary>파일 경로를 받아 Ensure 와 같은 일을 한다.</summary>
     /// <param name="AFileName">토큰 파일 경로. 상위 폴더가 없으면 만든다.</param>
@@ -70,7 +70,7 @@ type
     /// <param name="AFileName">토큰 파일 경로. 상위 폴더가 없으면 만든다.</param>
     /// <param name="AToken">쓸 토큰. 빈 글이면 EArgumentException.</param>
     /// <exception cref="EArgumentException">빈 토큰</exception>
-    /// <exception cref="ESCCryptError">DPAPI 로 감싸지 못한 경우</exception>
+    /// <exception cref="ECryptError">DPAPI 로 감싸지 못한 경우</exception>
     class procedure WriteFile(const AFileName, AToken: string); static;
   end;
 
@@ -137,9 +137,9 @@ begin
   end;
 
   try
-    AToken := TEncoding.UTF8.GetString(TSCCrypt.UnprotectDataWithEntropy(LBytes, EntropyBytes)).Trim;
+    AToken := TEncoding.UTF8.GetString(TCrypt.UnprotectDataWithEntropy(LBytes, EntropyBytes)).Trim;
   except
-    on ESCCryptError do
+    on ECryptError do
     begin
       AToken := '';
     end;
@@ -159,16 +159,16 @@ end;
 
 function MutexNameFor(const AFileName: string): string;
 begin
-  Result := MUTEX_PREFIX + Copy(LowerCase(TSCCrypt.HashString(LowerCase(TPath.GetFullPath(AFileName)))), 1, 32);
+  Result := MUTEX_PREFIX + Copy(LowerCase(TCrypt.HashString(LowerCase(TPath.GetFullPath(AFileName)))), 1, 32);
 end;
 
-{$REGION 'TSCMcpToken'}
-class function TSCMcpToken.Ensure(const ASection: string): string;
+{$REGION 'TMcpToken'}
+class function TMcpToken.Ensure(const ASection: string): string;
 begin
   Result := EnsureFile(FilePath(ASection));
 end;
 
-class function TSCMcpToken.EnsureFile(const AFileName: string): string;
+class function TMcpToken.EnsureFile(const AFileName: string): string;
 begin
   var LMutex := CreateMutex(nil, False, PChar(MutexNameFor(AFileName)));
 
@@ -222,22 +222,22 @@ begin
   end;
 end;
 
-class function TSCMcpToken.FilePath(const ASection: string): string;
+class function TMcpToken.FilePath(const ASection: string): string;
 begin
   if (ASection = '') or ASection.StartsWith('.') or not TPath.HasValidFileNameChars(ASection, False) then
   begin
     raise EArgumentException.Create(SRes(@SMcpTokenBadSection, [ASection]));
   end;
 
-  Result := TPath.Combine(TPath.Combine(TSCGlobal.Path['config'], TOKEN_DIR), ASection + TOKEN_EXT);
+  Result := TPath.Combine(TPath.Combine(TGlobal.Path['config'], TOKEN_DIR), ASection + TOKEN_EXT);
 end;
 
-class function TSCMcpToken.NewToken: string;
+class function TMcpToken.NewToken: string;
 begin
-  Result := TSCCrypt.HexEncode(TSCCrypt.RandomBytes(TOKEN_BYTES));
+  Result := TCrypt.HexEncode(TCrypt.RandomBytes(TOKEN_BYTES));
 end;
 
-class function TSCMcpToken.ReadFile(const AFileName: string; out AToken: string): Boolean;
+class function TMcpToken.ReadFile(const AFileName: string; out AToken: string): Boolean;
 begin
   try
     Result := InspectFile(AFileName, AToken) = fsOk;
@@ -258,13 +258,13 @@ begin
   end;
 end;
 
-class function TSCMcpToken.Regenerate(const ASection: string): string;
+class function TMcpToken.Regenerate(const ASection: string): string;
 begin
   Result := NewToken;
   WriteFile(FilePath(ASection), Result);
 end;
 
-class function TSCMcpToken.SameToken(const A, B: string): Boolean;
+class function TMcpToken.SameToken(const A, B: string): Boolean;
 begin
   var LA := TEncoding.UTF8.GetBytes(A);
   var LB := TEncoding.UTF8.GetBytes(B);
@@ -286,15 +286,15 @@ begin
   Result := (LDiff = 0) and (Length(LA) > 0);
 end;
 
-class procedure TSCMcpToken.WriteFile(const AFileName, AToken: string);
+class procedure TMcpToken.WriteFile(const AFileName, AToken: string);
 begin
   if AToken = '' then
   begin
     raise EArgumentException.Create(SRes(@SMcpTokenEmpty, [AFileName]));
   end;
 
-  var LBlob := TSCCrypt.ProtectDataWithEntropy(TEncoding.UTF8.GetBytes(AToken), EntropyBytes, dsUser);
-  TSCAtomicFile.WriteAllBytes(AFileName, LBlob);
+  var LBlob := TCrypt.ProtectDataWithEntropy(TEncoding.UTF8.GetBytes(AToken), EntropyBytes, dsUser);
+  TAtomicFile.WriteAllBytes(AFileName, LBlob);
 end;
 {$ENDREGION}
 

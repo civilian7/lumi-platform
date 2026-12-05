@@ -80,24 +80,24 @@ type
 
     // ISCAccessible — 컨테이너 공통 기본 구현(urGroup). 캡션 프로퍼티를 가진 서브클래스는
     // UIAName 을(를) override 하여 실제 캡션 소스를 노출한다(예: TPanel.Caption).
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -138,24 +138,24 @@ type
 
     // ISCAccessible — 섹션 공통 기본 구현(urGroup). 캡션을 가진 서브클래스(예: TAccordionSection)는
     // UIAName/UIAPatterns/UIAExpanded/UIAExpandSelf 를 override 하여 실제 상태를 노출한다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -322,7 +322,7 @@ begin
   end;
 end;
 
-function TCustomContainer.UIARole: TSCUIARole;
+function TCustomContainer.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -341,7 +341,7 @@ begin
   Result := '';
 end;
 
-function TCustomContainer.UIAPatterns: TSCUIAPatterns;
+function TCustomContainer.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -356,7 +356,7 @@ begin
   // 그룹 컨테이너는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TCustomContainer.UIAToggleState: TSCUIAToggle;
+function TCustomContainer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -376,7 +376,7 @@ begin
   // 그룹 컨테이너는 Value 패턴 미지원 — 무동작.
 end;
 
-function TCustomContainer.UIAElements: TSCUIAElements;
+function TCustomContainer.UIAElements: TUIAElements;
 begin
   // 자식은 TWinControl-parented VCL host 로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
@@ -413,10 +413,10 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TCustomContainer.UIARange: TSCUIARange;
+function TCustomContainer.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCustomContainer.UIARangeSetValue(const AValue: Double);
@@ -480,7 +480,7 @@ begin
   end;
 end;
 
-function TContainerSection.UIARole: TSCUIARole;
+function TContainerSection.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -499,7 +499,7 @@ begin
   Result := '';
 end;
 
-function TContainerSection.UIAPatterns: TSCUIAPatterns;
+function TContainerSection.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -514,7 +514,7 @@ begin
   // 그룹 섹션은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TContainerSection.UIAToggleState: TSCUIAToggle;
+function TContainerSection.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -534,7 +534,7 @@ begin
   // 그룹 섹션은 Value 패턴 미지원 — 무동작.
 end;
 
-function TContainerSection.UIAElements: TSCUIAElements;
+function TContainerSection.UIAElements: TUIAElements;
 begin
   // 자식은 TWinControl-parented VCL host 로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
@@ -571,10 +571,10 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TContainerSection.UIARange: TSCUIARange;
+function TContainerSection.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TContainerSection.UIARangeSetValue(const AValue: Double);

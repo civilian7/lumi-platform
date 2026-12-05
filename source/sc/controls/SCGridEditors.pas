@@ -1,9 +1,9 @@
 ﻿unit SCGridEditors;
 
 // TGrid 의 셀 인플레이스 편집기 모음.
-// SCGrid.pas 비대화 완화를 위해 분리 — 편집기는 ISCGridInplaceEditor 로만 그리드와 결합하므로
+// SCGrid.pas 비대화 완화를 위해 분리 — 편집기는 IGridInplaceEditor 로만 그리드와 결합하므로
 // 순수 추출이 가능하다(그리드는 구상 타입을 implementation 에서만 생성).
-// 순환 참조: 본 유닛 interface 가 SCGrid(TGridColumn/ISCGridInplaceEditor)를 use 하고,
+// 순환 참조: 본 유닛 interface 가 SCGrid(TGridColumn/IGridInplaceEditor)를 use 하고,
 // SCGrid 는 implementation 에서 본 유닛을 use 한다(합법적 Delphi 순환).
 
 interface
@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>셀의 한 줄 텍스트를 입력 마스크로 편집하는 인플레이스 편집기.</summary>
-  TGridTextEdit = class(TMaskEdit, ISCGridInplaceEditor)
+  TGridTextEdit = class(TMaskEdit, IGridInplaceEditor)
   public
     /// <summary>셀에 초기 텍스트를 표시하고 전체 선택한 뒤 포커스를 준다. 지정 마스크가 없는 날짜 열은 텍스트 길이로 마스크를 고른다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
@@ -40,7 +40,7 @@ type
   end;
 
   /// <summary>셀에서 증감 버튼으로 숫자를 조절하는 인플레이스 편집기.</summary>
-  TGridSpinInplaceEdit = class(TSpinEdit, ISCGridInplaceEditor)
+  TGridSpinInplaceEdit = class(TSpinEdit, IGridInplaceEditor)
   public
     /// <summary>열의 범위와 증감 간격을 적용해 숫자 입력란을 표시하고 포커스를 준다. 초기값을 숫자로 읽지 못하면 최솟값을 쓴다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
@@ -56,7 +56,7 @@ type
   end;
 
   /// <summary>셀에서 목록을 선택하거나 설정에 따라 텍스트를 직접 입력하는 인플레이스 편집기.</summary>
-  TGridComboInplaceEdit = class(TComboBox, ISCGridInplaceEditor)
+  TGridComboInplaceEdit = class(TComboBox, IGridInplaceEditor)
   private
     FSelectionOnly: Boolean;
     procedure SetSelectionOnly(AValue: Boolean);
@@ -84,7 +84,7 @@ type
   end;
 
   /// <summary>셀의 날짜를 달력에서 고를 수 있는 인플레이스 편집기.</summary>
-  TGridDateInplaceEdit = class(TDateTimePicker, ISCGridInplaceEditor)
+  TGridDateInplaceEdit = class(TDateTimePicker, IGridInplaceEditor)
   private
     /// <summary>
     ///   편집 시작 시점의 표시 서식.
@@ -116,7 +116,7 @@ type
   end;
 
   /// <summary>셀 아래에 펼쳐 여러 줄 텍스트를 편집하는 인플레이스 편집기.</summary>
-  TGridMemoInplaceEdit = class(TMemo, ISCGridInplaceEditor)
+  TGridMemoInplaceEdit = class(TMemo, IGridInplaceEditor)
   public
     /// <summary>초기 텍스트를 넣고 셀 아래 남은 높이에 맞춰 메모를 2~5행 높이로 펼친 뒤 포커스를 준다.</summary>
     procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;

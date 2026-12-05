@@ -14,7 +14,7 @@ uses
 {$ENDREGION}
 
 type
-  ISCMap<K, V> = interface
+  IMap<K, V> = interface
     ['{80CB9ACF-A74F-4727-B472-FF5FDDC3E9A8}']
     {$REGION 'Getter/Setter'}
     /// <summary>맵에 저장된 키와 값 쌍의 개수를 반환합니다.</summary>
@@ -51,7 +51,7 @@ type
     property Values: TArray<V> read GetValues;
   end;
 
-  TSCMap<K, V> = class(TInterfacedObject, ISCMap<K, V>)
+  TMap<K, V> = class(TInterfacedObject, IMap<K, V>)
   private
     FItems: TObjectDictionary<K, V>;
   protected
@@ -65,7 +65,7 @@ type
     destructor Destroy; override;
 
     /// <summary>지정한 객체 소유권과 초기 용량으로 빈 맵을 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): ISCMap<k, V>;
+    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<k, V>;
 
     /// <summary>키와 값을 추가하거나 기존 값을 교체한 뒤, 콜백이 지정되면 키와 값을 전달합니다.</summary>
     procedure Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil); virtual;
@@ -96,7 +96,7 @@ type
     property Values: TArray<V> read GetValues;
   end;
 
-  TSCSafeMap<K, V> = class(TSCMap<K, V>, ISCLockable)
+  TSafeMap<K, V> = class(TMap<K, V>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -114,7 +114,7 @@ type
     destructor Destroy; override;
 
     /// <summary>지정한 객체 소유권과 초기 용량으로 잠금을 사용하는 빈 맵을 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): ISCMap<K, V>;
+    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<K, V>;
 
     /// <summary>키와 값을 추가하거나 기존 값을 교체합니다.</summary>
     /// <remarks>콜백을 지정하면 잠금을 유지한 채 키와 값을 전달합니다.</remarks>
@@ -136,7 +136,7 @@ type
     function  ToArray: TArray<TPair<K, V>>; override;
   end;
 
-  TSCStringMap<V> = class(TSCMap<string, V>)
+  TSCStringMap<V> = class(TMap<string, V>)
   protected
     {$REGION 'Getter/Setter'}
     /// <summary>저장된 모든 키를 반환합니다.</summary>
@@ -145,7 +145,7 @@ type
     {$ENDREGION}
   public
     /// <summary>문자열 키를 대문자로 저장하는 빈 맵을 지정한 객체 소유권과 초기 용량으로 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): ISCMap<string, V>;
+    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<string, V>;
 
     /// <summary>키를 대문자로 변환해 값을 추가하거나 교체합니다.</summary>
     /// <remarks>콜백을 지정하면 대문자로 변환한 키와 값을 전달합니다.</remarks>
@@ -163,7 +163,7 @@ type
     procedure Remove(const AKey: string; const AProc: TProc<string> = nil); override;
   end;
 
-  TSCSafeStringMap<V> = class(TSCStringMap<V>, ISCLockable)
+  TSafeStringMap<V> = class(TSCStringMap<V>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -181,7 +181,7 @@ type
     destructor Destroy; override;
 
     /// <summary>지정한 객체 소유권과 초기 용량으로 잠금을 사용하는 빈 문자열 키 맵을 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): ISCMap<string, V>;
+    class function New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<string, V>;
 
     /// <summary>잠금 상태에서 키를 대문자로 변환해 값을 추가하거나 교체합니다.</summary>
     /// <remarks>콜백을 지정하면 잠금을 유지한 채 변환한 키와 값을 전달합니다.</remarks>
@@ -203,7 +203,7 @@ type
     function  ToArray: TArray<TPair<string, V>>; override;
   end;
 
-  ISCList<T> = interface
+  IList<T> = interface
     ['{9342C1E4-C7C8-441D-9809-15E061609465}']
     {$REGION 'Getter/Setter'}
     /// <summary>리스트에 저장된 항목의 개수를 반환합니다.</summary>
@@ -237,7 +237,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSCList<T> = class(TInterfacedObject, ISCList<T>)
+  TSCList<T> = class(TInterfacedObject, IList<T>)
   private
     FItems: TList<T>;
   protected
@@ -251,7 +251,7 @@ type
     destructor Destroy; override;
 
     /// <summary>빈 리스트를 만들어 인터페이스로 반환합니다.</summary>
-    class function New: ISCList<T>;
+    class function New: IList<T>;
 
     /// <summary>리스트 끝에 값을 추가합니다.</summary>
     procedure Add(const AValue: T); virtual;
@@ -276,7 +276,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSCSafeList<T> = class(TSCList<T>)
+  TSafeList<T> = class(TSCList<T>)
   strict private
     LockObject: TObject;
   private
@@ -294,7 +294,7 @@ type
     destructor Destroy; override;
 
     /// <summary>잠금을 사용하는 빈 리스트를 만들어 인터페이스로 반환합니다.</summary>
-    class function New: ISCList<T>;
+    class function New: IList<T>;
 
     /// <summary>잠금 상태에서 리스트 끝에 값을 추가합니다.</summary>
     procedure Add(const AValue: T); override;
@@ -314,7 +314,7 @@ type
     function  ToArray: TArray<T>; override;
   end;
 
-  TSCObjectList<T: class> = class(TInterfacedObject, ISCList<T>)
+  TSCObjectList<T: class> = class(TInterfacedObject, IList<T>)
   private
     FItems: TObjectList<T>;
   protected
@@ -328,7 +328,7 @@ type
     destructor Destroy; override;
 
     /// <summary>객체 소유 여부를 지정해 빈 객체 리스트를 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObject: Boolean = True): ISCList<T>;
+    class function New(const AOwnsObject: Boolean = True): IList<T>;
 
     /// <summary>리스트 끝에 객체를 추가합니다.</summary>
     procedure Add(const AValue: T); virtual;
@@ -357,7 +357,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSCSafeObjectList<T: class> = class(TSCObjectList<T>, ISCLockable)
+  TSafeObjectList<T: class> = class(TSCObjectList<T>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -373,7 +373,7 @@ type
     destructor Destroy; override;
 
     /// <summary>객체 소유 여부를 지정해 잠금을 사용하는 빈 객체 리스트를 만들어 인터페이스로 반환합니다.</summary>
-    class function New(const AOwnsObject: Boolean = True): ISCList<T>;
+    class function New(const AOwnsObject: Boolean = True): IList<T>;
 
     /// <summary>잠금 상태에서 리스트 끝에 객체를 추가합니다.</summary>
     procedure Add(const AValue: T); override;
@@ -397,7 +397,7 @@ type
     function  ToArray: TArray<T>; override;
   end;
 
-  ISCSet<T> = interface
+  ISet<T> = interface
     ['{0A2D98A1-E1E5-4D7E-BFF0-723B59DBABBE}']
     /// <summary>집합에 저장된 서로 다른 값의 개수를 반환합니다.</summary>
     function  GetCount: Integer;
@@ -421,7 +421,7 @@ type
     property Count: Integer read GetCount;
   end;
 
-  TSCSet<T> = class(TInterfacedObject, ISCSet<T>)
+  TSCSet<T> = class(TInterfacedObject, ISet<T>)
   private
     FItems: THashSet<T>;
   protected
@@ -431,7 +431,7 @@ type
     destructor Destroy; override;
 
     /// <summary>빈 집합을 만들어 인터페이스로 반환합니다.</summary>
-    class function New: ISCSet<T>;
+    class function New: ISet<T>;
 
     /// <summary>집합에 없는 값을 추가하고 실제 추가 여부를 반환합니다.</summary>
     function  Add(const AValue: T): Boolean; virtual;
@@ -452,7 +452,7 @@ type
     property Count: Integer read GetCount;
   end;
 
-  TSCSafeSet<T> = class(TSCSet<T>, ISCLockable)
+  TSafeSet<T> = class(TSCSet<T>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -466,7 +466,7 @@ type
     destructor Destroy; override;
 
     /// <summary>잠금을 사용하는 빈 집합을 만들어 인터페이스로 반환합니다.</summary>
-    class function New: ISCSet<T>;
+    class function New: ISet<T>;
 
     /// <summary>잠금 상태에서 집합에 없는 값을 추가하고 실제 추가 여부를 반환합니다.</summary>
     function  Add(const AValue: T): Boolean; override;
@@ -486,21 +486,21 @@ type
 
 implementation
 
-{$REGION 'TSCMap<K, V>'}
+{$REGION 'TMap<K, V>'}
 
-constructor TSCMap<K, V>.Create(const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
+constructor TMap<K, V>.Create(const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
 begin
   FItems := TObjectDictionary<K, V>.Create(AOwnsObjects, ACapacity);
 end;
 
-destructor TSCMap<K, V>.Destroy;
+destructor TMap<K, V>.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-procedure TSCMap<K, V>.Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil);
+procedure TMap<K, V>.Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil);
 begin
   { 주의: 같은 키에 같은 값을 다시 넣으면 바꾸지 않는다 — 값을 소유하는 맵(doOwnsValues)은 바꿀 때 옛 값을 해제하므로,
     같은 객체를 「갱신」 삼아 다시 넣으면 해제된 객체를 쥐게 됐다. }
@@ -514,7 +514,7 @@ begin
     AProc(AKey, AValue);
 end;
 
-procedure TSCMap<K, V>.Clear(const AProc: TProc);
+procedure TMap<K, V>.Clear(const AProc: TProc);
 begin
   FItems.Clear;
 
@@ -522,78 +522,78 @@ begin
     AProc();
 end;
 
-function TSCMap<K, V>.Exists(const AKey: K): Boolean;
+function TMap<K, V>.Exists(const AKey: K): Boolean;
 begin
   Result := FItems.ContainsKey(AKey);
 end;
 
-procedure TSCMap<K, V>.ForEach(const AProc: TProc<TPair<K, V>>);
+procedure TMap<K, V>.ForEach(const AProc: TProc<TPair<K, V>>);
 begin
   for var LPair in FItems do
     AProc(LPair);
 end;
 
-function TSCMap<K, V>.Get(const AKey: K): V;
+function TMap<K, V>.Get(const AKey: K): V;
 begin
   FItems.TryGetValue(AKey, Result);
 end;
 
-function TSCMap<K, V>.Get(const AKey: K; out AValue: V): Boolean;
+function TMap<K, V>.Get(const AKey: K; out AValue: V): Boolean;
 begin
   Result := FItems.TryGetValue(AKey, AValue);
 end;
 
-function TSCMap<K, V>.GetCount: Integer;
+function TMap<K, V>.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCMap<K, V>.GetKeys: TArray<K>;
+function TMap<K, V>.GetKeys: TArray<K>;
 begin
   Result := FItems.Keys.ToArray;
 end;
 
-function TSCMap<K, V>.GetValues: TArray<V>;
+function TMap<K, V>.GetValues: TArray<V>;
 begin
   Result := FItems.Values.ToArray;
 end;
 
-class function TSCMap<K, V>.New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): ISCMap<k, V>;
+class function TMap<K, V>.New(const AOwnsObjects: TDictionaryOwnerships = []; ACapacity: Integer = 0): IMap<k, V>;
 begin
-  Result := TSCMap<K, V>.Create(AOwnsObjects, ACapacity);
+  Result := TMap<K, V>.Create(AOwnsObjects, ACapacity);
 end;
 
-procedure TSCMap<K, V>.Remove(const AKey: K; const Aproc: TProc<K> = nil);
+procedure TMap<K, V>.Remove(const AKey: K; const Aproc: TProc<K> = nil);
 begin
   FItems.Remove(AKey);
   if Assigned(AProc) then
     AProc(AKey);
 end;
 
-function TSCMap<K, V>.ToArray: TArray<TPair<K, V>>;
+function TMap<K, V>.ToArray: TArray<TPair<K, V>>;
 begin
   Result := FItems.ToArray;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSafeMap<K, V>'}
+{$REGION 'TSafeMap<K, V>'}
 
-constructor TSCSafeMap<K, V>.Create(const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
+constructor TSafeMap<K, V>.Create(const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
 begin
   inherited;
 
   LockObject := TObject.Create;
 end;
 
-destructor TSCSafeMap<K, V>.Destroy;
+destructor TSafeMap<K, V>.Destroy;
 begin
   LockObject.Free;
 
   inherited;
 end;
 
-procedure TSCSafeMap<K, V>.Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil);
+procedure TSafeMap<K, V>.Add(const AKey: K; const AValue: V; const AProc: TProc<K, V> = nil);
 begin
   Enter;
   try
@@ -603,7 +603,7 @@ begin
   end;
 end;
 
-procedure TSCSafeMap<K, V>.Clear(const AProc: TProc);
+procedure TSafeMap<K, V>.Clear(const AProc: TProc);
 begin
   Enter;
   try
@@ -613,12 +613,12 @@ begin
   end;
 end;
 
-procedure TSCSafeMap<K, V>.Enter;
+procedure TSafeMap<K, V>.Enter;
 begin
   System.TMonitor.Enter(LockObject);
 end;
 
-function TSCSafeMap<K, V>.Exists(const AKey: K): Boolean;
+function TSafeMap<K, V>.Exists(const AKey: K): Boolean;
 begin
   Enter;
   try
@@ -628,7 +628,7 @@ begin
   end;
 end;
 
-procedure TSCSafeMap<K, V>.ForEach(const AProc: TProc<TPair<K, V>>);
+procedure TSafeMap<K, V>.ForEach(const AProc: TProc<TPair<K, V>>);
 begin
   // 락 밖에서 콜백을 호출하기 위해 스냅샷을 먼저 만든다 (ToArray 가 락을 잡음)
   var LPairs := ToArray;
@@ -637,7 +637,7 @@ begin
     AProc(LPair);
 end;
 
-function TSCSafeMap<K, V>.Get(const AKey: K; out AValue: V): Boolean;
+function TSafeMap<K, V>.Get(const AKey: K; out AValue: V): Boolean;
 begin
   Enter;
   try
@@ -647,7 +647,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.Get(const AKey: K): V;
+function TSafeMap<K, V>.Get(const AKey: K): V;
 begin
   Enter;
   try
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.GetCount: Integer;
+function TSafeMap<K, V>.GetCount: Integer;
 begin
   Enter;
   try
@@ -667,7 +667,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.GetKeys: TArray<K>;
+function TSafeMap<K, V>.GetKeys: TArray<K>;
 begin
   Enter;
   try
@@ -677,7 +677,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.GetValues: TArray<V>;
+function TSafeMap<K, V>.GetValues: TArray<V>;
 begin
   Enter;
   try
@@ -687,18 +687,18 @@ begin
   end;
 end;
 
-procedure TSCSafeMap<K, V>.Leave;
+procedure TSafeMap<K, V>.Leave;
 begin
   System.TMonitor.Exit(LockObject);
 end;
 
-class function TSCSafeMap<K, V>.New(const AOwnsObjects: TDictionaryOwnerships;
-  ACapacity: Integer): ISCMap<K, V>;
+class function TSafeMap<K, V>.New(const AOwnsObjects: TDictionaryOwnerships;
+  ACapacity: Integer): IMap<K, V>;
 begin
-  Result := TSCSafeMap<K, V>.Create(AOwnsObjects, ACapacity);
+  Result := TSafeMap<K, V>.Create(AOwnsObjects, ACapacity);
 end;
 
-procedure TSCSafeMap<K, V>.Remove(const AKey: K; const AProc: TProc<K> = nil);
+procedure TSafeMap<K, V>.Remove(const AKey: K; const AProc: TProc<K> = nil);
 begin
   Enter;
   try
@@ -708,7 +708,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.ToArray: TArray<TPair<K, V>>;
+function TSafeMap<K, V>.ToArray: TArray<TPair<K, V>>;
 begin
   Enter;
   try
@@ -718,7 +718,7 @@ begin
   end;
 end;
 
-function TSCSafeMap<K, V>.TryEnter: Boolean;
+function TSafeMap<K, V>.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(LockObject);
 end;
@@ -760,7 +760,7 @@ begin
 end;
 
 class function TSCStringMap<V>.New(const AOwnsObjects: TDictionaryOwnerships;
-  ACapacity: Integer): ISCMap<string, V>;
+  ACapacity: Integer): IMap<string, V>;
 begin
   Result := TSCStringMap<V>.Create(AOwnsObjects, ACapacity);
 end;
@@ -772,9 +772,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSafeStringMap<V>'}
+{$REGION 'TSafeStringMap<V>'}
 
-constructor TSCSafeStringMap<V>.Create(
+constructor TSafeStringMap<V>.Create(
   const AOwnsObjects: TDictionaryOwnerships; ACapacity: Integer);
 begin
   inherited;
@@ -782,14 +782,14 @@ begin
   LockObject := TObject.Create;
 end;
 
-destructor TSCSafeStringMap<V>.Destroy;
+destructor TSafeStringMap<V>.Destroy;
 begin
   LockObject.Free;
 
   inherited;
 end;
 
-procedure TSCSafeStringMap<V>.Add(const AKey: string; const AValue: V; const AProc: TProc<string, V> = nil);
+procedure TSafeStringMap<V>.Add(const AKey: string; const AValue: V; const AProc: TProc<string, V> = nil);
 begin
   Enter;
   try
@@ -799,7 +799,7 @@ begin
   end;
 end;
 
-procedure TSCSafeStringMap<V>.Clear(const AProc: TProc);
+procedure TSafeStringMap<V>.Clear(const AProc: TProc);
 begin
   Enter;
   try
@@ -809,12 +809,12 @@ begin
   end;
 end;
 
-procedure TSCSafeStringMap<V>.Enter;
+procedure TSafeStringMap<V>.Enter;
 begin
   System.TMonitor.Enter(LockObject);
 end;
 
-function TSCSafeStringMap<V>.Exists(const AKey: string): Boolean;
+function TSafeStringMap<V>.Exists(const AKey: string): Boolean;
 begin
   Enter;
   try
@@ -824,7 +824,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.Get(const AKey: string; out AValue: V): Boolean;
+function TSafeStringMap<V>.Get(const AKey: string; out AValue: V): Boolean;
 begin
   Enter;
   try
@@ -834,7 +834,7 @@ begin
   end;
 end;
 
-procedure TSCSafeStringMap<V>.ForEach(const AProc: TProc<TPair<string, V>>);
+procedure TSafeStringMap<V>.ForEach(const AProc: TProc<TPair<string, V>>);
 begin
   // 락 밖에서 콜백을 호출하기 위해 스냅샷을 먼저 만든다 (ToArray 가 락을 잡음)
   var LPairs := ToArray;
@@ -843,7 +843,7 @@ begin
     AProc(LPair);
 end;
 
-function TSCSafeStringMap<V>.ToArray: TArray<TPair<string, V>>;
+function TSafeStringMap<V>.ToArray: TArray<TPair<string, V>>;
 begin
   Enter;
   try
@@ -853,7 +853,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.Get(const AKey: string): V;
+function TSafeStringMap<V>.Get(const AKey: string): V;
 begin
   Enter;
   try
@@ -863,7 +863,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.GetCount: Integer;
+function TSafeStringMap<V>.GetCount: Integer;
 begin
   Enter;
   try
@@ -873,7 +873,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.GetKeys: TArray<string>;
+function TSafeStringMap<V>.GetKeys: TArray<string>;
 begin
   Enter;
   try
@@ -883,7 +883,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.GetValues: TArray<V>;
+function TSafeStringMap<V>.GetValues: TArray<V>;
 begin
   Enter;
   try
@@ -893,18 +893,18 @@ begin
   end;
 end;
 
-procedure TSCSafeStringMap<V>.Leave;
+procedure TSafeStringMap<V>.Leave;
 begin
   System.TMonitor.Exit(LockObject);
 end;
 
-class function TSCSafeStringMap<V>.New(const AOwnsObjects: TDictionaryOwnerships;
-  ACapacity: Integer): ISCMap<string, V>;
+class function TSafeStringMap<V>.New(const AOwnsObjects: TDictionaryOwnerships;
+  ACapacity: Integer): IMap<string, V>;
 begin
-  Result := TSCSafeStringMap<V>.Create(AOwnsObjects, ACapacity);
+  Result := TSafeStringMap<V>.Create(AOwnsObjects, ACapacity);
 end;
 
-procedure TSCSafeStringMap<V>.Remove(const AKey: string; const AProc: TProc<string> = nil);
+procedure TSafeStringMap<V>.Remove(const AKey: string; const AProc: TProc<string> = nil);
 begin
   Enter;
   try
@@ -914,7 +914,7 @@ begin
   end;
 end;
 
-function TSCSafeStringMap<V>.TryEnter: Boolean;
+function TSafeStringMap<V>.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(LockObject);
 end;
@@ -976,7 +976,7 @@ begin
   FItems.Move(ACurrIndex, ANewIndex);
 end;
 
-class function TSCList<T>.New: ISCList<T>;
+class function TSCList<T>.New: IList<T>;
 begin
   Result := TSCList<T>.Create;
 end;
@@ -998,23 +998,23 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSafeList<T>'}
+{$REGION 'TSafeList<T>'}
 
-constructor TSCSafeList<T>.Create;
+constructor TSafeList<T>.Create;
 begin
   inherited;
 
   LockObject := TObject.Create;
 end;
 
-destructor TSCSafeList<T>.Destroy;
+destructor TSafeList<T>.Destroy;
 begin
   LockObject.Free;
 
   inherited;
 end;
 
-procedure TSCSafeList<T>.Add(const AValue: T);
+procedure TSafeList<T>.Add(const AValue: T);
 begin
   Enter;
   try
@@ -1024,7 +1024,7 @@ begin
   end;
 end;
 
-procedure TSCSafeList<T>.Clear;
+procedure TSafeList<T>.Clear;
 begin
   Enter;
   try
@@ -1034,7 +1034,7 @@ begin
   end;
 end;
 
-procedure TSCSafeList<T>.Delete(const AIndex: Integer);
+procedure TSafeList<T>.Delete(const AIndex: Integer);
 begin
   Enter;
   try
@@ -1044,18 +1044,18 @@ begin
   end;
 end;
 
-procedure TSCSafeList<T>.Enter;
+procedure TSafeList<T>.Enter;
 begin
   System.TMonitor.Enter(LockObject);
 end;
 
-procedure TSCSafeList<T>.ForEach(const AProc: TProc<T>);
+procedure TSafeList<T>.ForEach(const AProc: TProc<T>);
 begin
   for var LItem in ToArray do
     AProc(LItem);
 end;
 
-function TSCSafeList<T>.GetCount: Integer;
+function TSafeList<T>.GetCount: Integer;
 begin
   Enter;
   try
@@ -1065,7 +1065,7 @@ begin
   end;
 end;
 
-function TSCSafeList<T>.GetItem(Index: Integer): T;
+function TSafeList<T>.GetItem(Index: Integer): T;
 begin
   Enter;
   try
@@ -1075,7 +1075,7 @@ begin
   end;
 end;
 
-function TSCSafeList<T>.IndexOf(const AValue: T): Integer;
+function TSafeList<T>.IndexOf(const AValue: T): Integer;
 begin
   Enter;
   try
@@ -1085,12 +1085,12 @@ begin
   end;
 end;
 
-procedure TSCSafeList<T>.Leave;
+procedure TSafeList<T>.Leave;
 begin
   System.TMonitor.Exit(LockObject);
 end;
 
-procedure TSCSafeList<T>.Move(const ACurrIndex, ANewIndex: Integer);
+procedure TSafeList<T>.Move(const ACurrIndex, ANewIndex: Integer);
 begin
   Enter;
   try
@@ -1100,12 +1100,12 @@ begin
   end;
 end;
 
-class function TSCSafeList<T>.New: ISCList<T>;
+class function TSafeList<T>.New: IList<T>;
 begin
-  Result := TSCSafeList<T>.Create;
+  Result := TSafeList<T>.Create;
 end;
 
-procedure TSCSafeList<T>.Remove(const AValue: T);
+procedure TSafeList<T>.Remove(const AValue: T);
 begin
   Enter;
   try
@@ -1115,7 +1115,7 @@ begin
   end;
 end;
 
-procedure TSCSafeList<T>.SetItem(Index: Integer; const Value: T);
+procedure TSafeList<T>.SetItem(Index: Integer; const Value: T);
 begin
   Enter;
   try
@@ -1125,7 +1125,7 @@ begin
   end;
 end;
 
-function TSCSafeList<T>.ToArray: TArray<T>;
+function TSafeList<T>.ToArray: TArray<T>;
 begin
   Enter;
   try
@@ -1135,7 +1135,7 @@ begin
   end;
 end;
 
-function TSCSafeList<T>.TryEnter: Boolean;
+function TSafeList<T>.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(LockObject);
 end;
@@ -1197,7 +1197,7 @@ begin
   FItems.Move(ACurrIndex, ANewIndex);
 end;
 
-class function TSCObjectList<T>.New(const AOwnsObject: Boolean): ISCList<T>;
+class function TSCObjectList<T>.New(const AOwnsObject: Boolean): IList<T>;
 begin
   Result := TSCObjectList<T>.Create(AOwnsObject);
 end;
@@ -1219,22 +1219,22 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSafeObjectList<T>'}
+{$REGION 'TSafeObjectList<T>'}
 
-constructor TSCSafeObjectList<T>.Create(const AOwnsObject: Boolean);
+constructor TSafeObjectList<T>.Create(const AOwnsObject: Boolean);
 begin
   inherited;
 
   LockObject := TObject.Create;
 end;
 
-destructor TSCSafeObjectList<T>.Destroy;
+destructor TSafeObjectList<T>.Destroy;
 begin
   LockObject.Free;
   inherited;
 end;
 
-procedure TSCSafeObjectList<T>.Add(const AValue: T);
+procedure TSafeObjectList<T>.Add(const AValue: T);
 begin
   Enter;
   try
@@ -1244,7 +1244,7 @@ begin
   end;
 end;
 
-procedure TSCSafeObjectList<T>.Clear;
+procedure TSafeObjectList<T>.Clear;
 begin
   Enter;
   try
@@ -1254,7 +1254,7 @@ begin
   end;
 end;
 
-procedure TSCSafeObjectList<T>.Delete(const AIndex: Integer);
+procedure TSafeObjectList<T>.Delete(const AIndex: Integer);
 begin
   Enter;
   try
@@ -1264,12 +1264,12 @@ begin
   end;
 end;
 
-procedure TSCSafeObjectList<T>.Enter;
+procedure TSafeObjectList<T>.Enter;
 begin
   System.TMonitor.Enter(LockObject);
 end;
 
-procedure TSCSafeObjectList<T>.ForEach(const AProc: TProc<T>);
+procedure TSafeObjectList<T>.ForEach(const AProc: TProc<T>);
 begin
   var LItems := ToArray;
 
@@ -1277,7 +1277,7 @@ begin
     AProc(LItem);
 end;
 
-function TSCSafeObjectList<T>.GetCount: Integer;
+function TSafeObjectList<T>.GetCount: Integer;
 begin
   Enter;
   try
@@ -1287,7 +1287,7 @@ begin
   end;
 end;
 
-function TSCSafeObjectList<T>.GetItem(Index: Integer): T;
+function TSafeObjectList<T>.GetItem(Index: Integer): T;
 begin
   Enter;
   try
@@ -1297,7 +1297,7 @@ begin
   end;
 end;
 
-function TSCSafeObjectList<T>.IndexOf(const AValue: T): Integer;
+function TSafeObjectList<T>.IndexOf(const AValue: T): Integer;
 begin
   Enter;
   try
@@ -1307,12 +1307,12 @@ begin
   end;
 end;
 
-procedure TSCSafeObjectList<T>.Leave;
+procedure TSafeObjectList<T>.Leave;
 begin
   System.TMonitor.Exit(LockObject);
 end;
 
-procedure TSCSafeObjectList<T>.Move(const ACurrIndex, ANewIndex: Integer);
+procedure TSafeObjectList<T>.Move(const ACurrIndex, ANewIndex: Integer);
 begin
   Enter;
   try
@@ -1322,12 +1322,12 @@ begin
   end;
 end;
 
-class function TSCSafeObjectList<T>.New(const AOwnsObject: Boolean): ISCList<T>;
+class function TSafeObjectList<T>.New(const AOwnsObject: Boolean): IList<T>;
 begin
-  Result := TSCSafeObjectList<T>.Create(AOwnsObject);
+  Result := TSafeObjectList<T>.Create(AOwnsObject);
 end;
 
-procedure TSCSafeObjectList<T>.Remove(const AValue: T);
+procedure TSafeObjectList<T>.Remove(const AValue: T);
 begin
   Enter;
   try
@@ -1337,7 +1337,7 @@ begin
   end;
 end;
 
-procedure TSCSafeObjectList<T>.SetItem(Index: Integer; const Value: T);
+procedure TSafeObjectList<T>.SetItem(Index: Integer; const Value: T);
 begin
   Enter;
   try
@@ -1347,7 +1347,7 @@ begin
   end;
 end;
 
-function TSCSafeObjectList<T>.ToArray: TArray<T>;
+function TSafeObjectList<T>.ToArray: TArray<T>;
 begin
   Enter;
   try
@@ -1357,7 +1357,7 @@ begin
   end;
 end;
 
-function TSCSafeObjectList<T>.TryEnter: Boolean;
+function TSafeObjectList<T>.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(LockObject);
 end;
@@ -1409,7 +1409,7 @@ begin
   Result := FItems.Count;
 end;
 
-class function TSCSet<T>.New: ISCSet<T>;
+class function TSCSet<T>.New: ISet<T>;
 begin
   Result := TSCSet<T>.Create;
 end;
@@ -1426,23 +1426,23 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSafeSet<T>'}
+{$REGION 'TSafeSet<T>'}
 
-constructor TSCSafeSet<T>.Create;
+constructor TSafeSet<T>.Create;
 begin
   inherited;
 
   LockObject := TObject.Create;
 end;
 
-destructor TSCSafeSet<T>.Destroy;
+destructor TSafeSet<T>.Destroy;
 begin
   LockObject.Free;
 
   inherited;
 end;
 
-function TSCSafeSet<T>.Add(const AValue: T): Boolean;
+function TSafeSet<T>.Add(const AValue: T): Boolean;
 begin
   Enter;
   try
@@ -1452,7 +1452,7 @@ begin
   end;
 end;
 
-function TSCSafeSet<T>.AddRange(const AValues: array of T): Boolean;
+function TSafeSet<T>.AddRange(const AValues: array of T): Boolean;
 begin
   Enter;
   try
@@ -1462,7 +1462,7 @@ begin
   end;
 end;
 
-procedure TSCSafeSet<T>.Clear;
+procedure TSafeSet<T>.Clear;
 begin
   Enter;
   try
@@ -1472,7 +1472,7 @@ begin
   end;
 end;
 
-function TSCSafeSet<T>.Delete(const AValue: T): Boolean;
+function TSafeSet<T>.Delete(const AValue: T): Boolean;
 begin
   Enter;
   try
@@ -1482,12 +1482,12 @@ begin
   end;
 end;
 
-procedure TSCSafeSet<T>.Enter;
+procedure TSafeSet<T>.Enter;
 begin
   System.TMonitor.Enter(LockObject);
 end;
 
-procedure TSCSafeSet<T>.ForEach(const AProc: TProc<T>);
+procedure TSafeSet<T>.ForEach(const AProc: TProc<T>);
 begin
   var LValues := ToArray;
 
@@ -1495,7 +1495,7 @@ begin
     AProc(LValue);
 end;
 
-function TSCSafeSet<T>.GetCount: Integer;
+function TSafeSet<T>.GetCount: Integer;
 begin
   Enter;
   try
@@ -1505,17 +1505,17 @@ begin
   end;
 end;
 
-procedure TSCSafeSet<T>.Leave;
+procedure TSafeSet<T>.Leave;
 begin
   System.TMonitor.Exit(LockObject);
 end;
 
-class function TSCSafeSet<T>.New: ISCSet<T>;
+class function TSafeSet<T>.New: ISet<T>;
 begin
-  Result := TSCSafeSet<T>.Create;
+  Result := TSafeSet<T>.Create;
 end;
 
-procedure TSCSafeSet<T>.Remove(const AValue: T);
+procedure TSafeSet<T>.Remove(const AValue: T);
 begin
   Enter;
   try
@@ -1525,7 +1525,7 @@ begin
   end;
 end;
 
-function TSCSafeSet<T>.ToArray: TArray<T>;
+function TSafeSet<T>.ToArray: TArray<T>;
 begin
   Enter;
   try
@@ -1535,7 +1535,7 @@ begin
   end;
 end;
 
-function TSCSafeSet<T>.TryEnter: Boolean;
+function TSafeSet<T>.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(LockObject);
 end;

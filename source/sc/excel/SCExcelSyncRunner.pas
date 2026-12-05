@@ -20,14 +20,14 @@ type
   /// <summary>
   ///   동기화 모드.
   /// </summary>
-  TSCSyncMode = (
+  TSyncMode = (
     smInsertOnly,   // 새 행 추가만 (기존 변경 무시, 삭제 안함)
     smMerge,        // INSERT + UPDATE (삭제 안함)
     smFullSync      // INSERT + UPDATE + DELETE (DB = XLSX)
   );
 
   /// <summary>동기화 결과를 담는다. 실패 사유는 Error 에, 변경 행 수는 Inserted·Updated·Deleted 에 든다.</summary>
-  TSCSyncResult = record
+  TSyncResult = record
     Success: Boolean;
     Error: string;
     Inserted: Integer;
@@ -35,17 +35,17 @@ type
     Deleted: Integer;
   end;
 
-  TSCExcelSyncProgress = reference to procedure(const APhase: string; ATableIdx, ATableTotal, ARowIdx, ARowTotal: Integer);
+  TExcelSyncProgress = reference to procedure(const APhase: string; ATableIdx, ATableTotal, ARowIdx, ARowTotal: Integer);
 
   /// <summary>매니페스트 기반 엑셀→DB 동기화 실행기다. PK 로 행을 맞춘다.</summary>
-  TSCExcelSyncRunner = class
+  TExcelSyncRunner = class
   private
     class function ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
     class function FormatLiteral(const AValue, ADbType: string): string; static;
-    class procedure SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TSCManifestTable; AMode: TSCSyncMode; var AResult: TSCSyncResult); static;
+    class procedure SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult); static;
   public
     /// <summary>항목의 XLSX 를 AMode 에 따라 DB 와 맞춘다. 한 트랜잭션으로 묶으며 실패하면 롤백하고 Error 를 채운다.</summary>
-    class function Run(AProvider: ISCDatabaseProvider; const AEntry: TSCManifestEntry; AMode: TSCSyncMode; const AOnProgress: TSCExcelSyncProgress = nil): TSCSyncResult; static;
+    class function Run(AProvider: ISCDatabaseProvider; const AEntry: TManifestEntry; AMode: TSyncMode; const AOnProgress: TExcelSyncProgress = nil): TSyncResult; static;
   end;
 
 implementation
@@ -57,9 +57,9 @@ uses
   SCQueryResult;
 {$ENDREGION}
 
-{$REGION 'TSCExcelSyncRunner'}
+{$REGION 'TExcelSyncRunner'}
 
-class function TSCExcelSyncRunner.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
+class function TExcelSyncRunner.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
 var
   LBuf: array[0..4095] of WideChar;
 begin
@@ -69,7 +69,7 @@ begin
     Result := '';
 end;
 
-class function TSCExcelSyncRunner.FormatLiteral(const AValue, ADbType: string): string;
+class function TExcelSyncRunner.FormatLiteral(const AValue, ADbType: string): string;
 begin
   if AValue = '' then
     Exit('NULL');
@@ -95,7 +95,7 @@ begin
     Result := QuotedStr(AValue);
 end;
 
-class procedure TSCExcelSyncRunner.SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TSCManifestTable; AMode: TSCSyncMode; var AResult: TSCSyncResult);
+class procedure TExcelSyncRunner.SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult);
 var
   LSheet: HXlsxSheet;
   LSheetIdx, LSheetCount: Integer;
@@ -261,13 +261,13 @@ begin
   end;
 end;
 
-class function TSCExcelSyncRunner.Run(AProvider: ISCDatabaseProvider;
-  const AEntry: TSCManifestEntry; AMode: TSCSyncMode;
-  const AOnProgress: TSCExcelSyncProgress): TSCSyncResult;
+class function TExcelSyncRunner.Run(AProvider: ISCDatabaseProvider;
+  const AEntry: TManifestEntry; AMode: TSyncMode;
+  const AOnProgress: TExcelSyncProgress): TSyncResult;
 var
   LBook: HXlsxBook;
 begin
-  Result := Default(TSCSyncResult);
+  Result := Default(TSyncResult);
   if not TFile.Exists(AEntry.FilePath) then
   begin
     Result.Error := 'File not found';

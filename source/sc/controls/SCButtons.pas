@@ -83,27 +83,27 @@ type
 
     // ISCAccessible — UIA 버튼(Invoke 패턴). 파생이 역할·패턴을 넓힐 수 있도록 virtual.
     /// <summary>UIA 역할 — 버튼(urButton).</summary>
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     /// <summary>UIA Name — 캡션 → Hint → 컴포넌트 Name 순으로 폴백한다(아이콘 전용 버튼 대응).</summary>
     function  UIAName: string; virtual;
     function  UIAValue: string;
     /// <summary>UIA 패턴 — Invoke.</summary>
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean;
     /// <summary>UIA Invoke — 실제 클릭 경로(DoClick)와 동일하게 디스패치한다.</summary>
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -199,7 +199,7 @@ type
   ///   테마 적용 버튼. TSCCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TButton = class(TButtonControl, ISCAccessible, ISCUIAAccessKey)
+  TButton = class(TButtonControl, ISCAccessible, IUIAAccessKey)
   private
     FCancel: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -285,29 +285,29 @@ type
     function  PreferredWidth: Integer;
 
     // ISCAccessible
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
 
-    // ISCUIAAccessKey — CMDialogChar 가 Alt+글자를 실제로 듣는 컨트롤이라 알린다.
+    // IUIAAccessKey — CMDialogChar 가 Alt+글자를 실제로 듣는 컨트롤이라 알린다.
     function  UIAAccessKey: string;
 
     /// <summary>버튼에 연결된 커맨드 객체. TSCCommand 는 TComponent 파생이 아니라
@@ -543,7 +543,7 @@ type
 
     // ISCAccessible — 메뉴를 펼치는 버튼이므로 Invoke + ExpandCollapse 를 함께 노출한다.
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(드롭다운 메뉴).</summary>
-    function  UIAPatterns: TSCUIAPatterns; override;
+    function  UIAPatterns: TUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
     /// <remarks>주의: 재정의하지 않으면 조상(<c>TFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
     ///   ExpandCollapse 를 광고해 놓고 <b>열려도 "닫힘"이라 답하게</b> 된다.</remarks>
@@ -609,24 +609,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 토글 스위치(Checked 상태를 UIA Toggle 패턴으로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -688,7 +688,7 @@ type
 
     // ISCAccessible — 메인 액션(Invoke) + 드롭다운(ExpandCollapse).
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(보조 메뉴).</summary>
-    function  UIAPatterns: TSCUIAPatterns; override;
+    function  UIAPatterns: TUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
     /// <remarks>주의: 재정의하지 않으면 조상(<c>TFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
     ///   ExpandCollapse 를 광고해 놓고 <b>열려도 "닫힘"이라 답하게</b> 된다.</remarks>
@@ -885,25 +885,25 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — UIA 탭(세그먼트 = 상호 배타 탭 집합) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1009,24 +1009,24 @@ type
     procedure SetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
 
     // ISCAccessible — UIA 텍스트(캡션을 Name/Value 로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1718,7 +1718,7 @@ begin
   Result := FDropdownOpen;
 end;
 
-function TMenuButton.UIAPatterns: TSCUIAPatterns;
+function TMenuButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
@@ -1964,7 +1964,7 @@ begin
   end;
 end;
 
-function TToggleButton.UIARole: TSCUIARole;
+function TToggleButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -1986,7 +1986,7 @@ begin
   Result := '';
 end;
 
-function TToggleButton.UIAPatterns: TSCUIAPatterns;
+function TToggleButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upToggle];
 end;
@@ -2001,7 +2001,7 @@ begin
   // 토글 스위치는 Invoke 패턴 미지원(Toggle 로 노출) — 무동작.
 end;
 
-function TToggleButton.UIAToggleState: TSCUIAToggle;
+function TToggleButton.UIAToggleState: TUIAToggle;
 begin
   if FChecked then
   begin
@@ -2032,7 +2032,7 @@ begin
   // Value 패턴 미지원(Toggle 로 노출) — 무동작.
 end;
 
-function TToggleButton.UIAElements: TSCUIAElements;
+function TToggleButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -2067,9 +2067,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TToggleButton.UIARange: TSCUIARange;
+function TToggleButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TToggleButton.UIARangeSetValue(const AValue: Double);
@@ -2176,7 +2176,7 @@ begin
   end;
 end;
 
-function TSplitButton.UIAPatterns: TSCUIAPatterns;
+function TSplitButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
@@ -3070,7 +3070,7 @@ begin
   end;
 end;
 
-function TSegmentedButton.UIARole: TSCUIARole;
+function TSegmentedButton.UIARole: TUIARole;
 begin
   Result := urTab;
 end;
@@ -3095,7 +3095,7 @@ begin
   Result := FSelectedIndex;
 end;
 
-function TSegmentedButton.UIAPatterns: TSCUIAPatterns;
+function TSegmentedButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -3110,7 +3110,7 @@ begin
   // 세그먼트 그룹 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSegmentedButton.UIAToggleState: TSCUIAToggle;
+function TSegmentedButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3130,9 +3130,9 @@ begin
   // no-op.
 end;
 
-function TSegmentedButton.UIAElements: TSCUIAElements;
+function TSegmentedButton.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -3141,7 +3141,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -3149,7 +3149,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTabItem;
       LElement.Name := SCUIACaptionName(FItems[I].Caption);
@@ -3224,10 +3224,10 @@ begin
   // 세그먼트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TSegmentedButton.UIARange: TSCUIARange;
+function TSegmentedButton.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSegmentedButton.UIARangeSetValue(const AValue: Double);
@@ -3607,7 +3607,7 @@ begin
   end;
 end;
 
-function TBadge.UIARole: TSCUIARole;
+function TBadge.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -3630,7 +3630,7 @@ begin
   Result := Caption;
 end;
 
-function TBadge.UIAPatterns: TSCUIAPatterns;
+function TBadge.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -3645,7 +3645,7 @@ begin
   // 뱃지는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TBadge.UIAToggleState: TSCUIAToggle;
+function TBadge.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3665,7 +3665,7 @@ begin
   // Value 패턴 미지원(패턴 미광고) — 무동작.
 end;
 
-function TBadge.UIAElements: TSCUIAElements;
+function TBadge.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3700,9 +3700,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TBadge.UIARange: TSCUIARange;
+function TBadge.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TBadge.UIARangeSetValue(const AValue: Double);
@@ -3923,7 +3923,7 @@ begin
   SCDispatchClick(Self, FOnClick);
 end;
 
-function TFlatButton.UIARole: TSCUIARole;
+function TFlatButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -3950,7 +3950,7 @@ begin
   Result := '';
 end;
 
-function TFlatButton.UIAPatterns: TSCUIAPatterns;
+function TFlatButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -3969,7 +3969,7 @@ begin
   end;
 end;
 
-function TFlatButton.UIAToggleState: TSCUIAToggle;
+function TFlatButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3989,7 +3989,7 @@ begin
   // 버튼은 Value 패턴 미지원 — 무동작.
 end;
 
-function TFlatButton.UIAElements: TSCUIAElements;
+function TFlatButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -4024,9 +4024,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TFlatButton.UIARange: TSCUIARange;
+function TFlatButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
   Result.ReadOnly := True;
 end;
 
@@ -4844,7 +4844,7 @@ begin
     inherited;
 end;
 
-function TButton.UIARole: TSCUIARole;
+function TButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -4864,7 +4864,7 @@ begin
   Result := '';
 end;
 
-function TButton.UIAPatterns: TSCUIAPatterns;
+function TButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -4882,7 +4882,7 @@ begin
   end;
 end;
 
-function TButton.UIAToggleState: TSCUIAToggle;
+function TButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -4902,7 +4902,7 @@ begin
   // 버튼은 Value 패턴 미지원 — 무동작.
 end;
 
-function TButton.UIAElements: TSCUIAElements;
+function TButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -4938,7 +4938,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TButton.UIARange: TSCUIARange;
+function TButton.UIARange: TUIARange;
 begin
   // 버튼은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   // 주의: 이 클래스에 Boolean 프로퍼티 Default(기본 버튼 여부)가 있어 전역 Default() 컴파일러

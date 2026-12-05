@@ -30,31 +30,31 @@ type
   { View > New Edit Window: a window of its own on an open file's text, freed when it is closed }
   TEditWindow = class(Vcl.Forms.TForm)
   public
-    View: TSCCodeEditor;
+    View: TCodeEditor;
     procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
   end;
 
   { the inspector's event column for a designed form: the handler's name from the form file's
     event table (the designed form has no code to point at), typing a name makes that handler }
   { StyleClass: the classes the project's style sheet (app.css) has, to pick from or type }
-  TStyleClassEditor = class(TSCInspectorEditor)
+  TStyleClassEditor = class(TInspectorEditor)
   public
-    function GetEditKind: TSCInspectorEditKind; override;
+    function GetEditKind: TInspectorEditKind; override;
     procedure GetValues(AList: TStrings); override;
   end;
 
   { Style: its CSS declarations edited one a line (the ... button), kept as "a: b; c: d" }
-  TStyleTextEditor = class(TSCInspectorEditor)
+  TStyleTextEditor = class(TInspectorEditor)
   public
-    function GetAttributes: TSCInspectorEditorAttributes; override;
+    function GetAttributes: TInspectorEditorAttributes; override;
     function Edit: Boolean; override;
   end;
 
-  TDesignEventEditor = class(TSCMethodInspectorEditor)
+  TDesignEventEditor = class(TMethodInspectorEditor)
   public
     function GetValueText: string; override;
     function SetValueText(const AText: string): Boolean; override;
-    function GetEditKind: TSCInspectorEditKind; override;
+    function GetEditKind: TInspectorEditKind; override;
     { Delphi's event dropdown: the form's methods whose parameters are the event's }
     procedure GetValues(AList: TStrings); override;
   end;
@@ -92,7 +92,7 @@ type
   public
     Panel: TPanel;
     Types, Members: TComboBox;
-    Editor: TSCCodeEditor;
+    Editor: TCodeEditor;
     FileName: string;
     { the lines the items go to (1-based) and the types' names }
     TypeNames: TArray<string>;
@@ -181,7 +181,7 @@ type
   end;
 
   { the inspector's rows and in-place editing (protected in SC): the open API's inspector.valueRect, the self-test }
-  TInspectorAccess = class(TSCObjectInspector);
+  TInspectorAccess = class(TObjectInspector);
   TTreeAccess = class(TTreeView);
 
   TIdeShell = class(Vcl.Forms.TForm)
@@ -301,9 +301,9 @@ type
     DefaultUIFontSize, AppliedUIFontSize: Integer;
     { Peek Definition: the declaration under a line of an editor, in its code (a view zone): the file, its line, the
       lines shown }
-    PeekHost: TSCCodeEditor;
+    PeekHost: TCodeEditor;
     { the name at the caret whose places are marked, in which editor (marked again only when it changes) }
-    NameSpotsEditor: TSCCodeEditor;
+    NameSpotsEditor: TCodeEditor;
     NameSpotsWord: string;
     NameSpotsLength: Integer;
     PeekLine0, PeekTargetLine: Integer;
@@ -351,7 +351,7 @@ type
     Options: TIdeOptions;
     Tree: TTreeView;
     Tabs: TPageControl;
-    Inspector: TSCObjectInspector;
+    Inspector: TObjectInspector;
     Output: TMemo;
     Menu: TMenuBar;
     Tools: TToolBar;
@@ -368,7 +368,7 @@ type
     { Expand Selection's steps (the ranges before each, offsets in the text with LF line ends) for Shrink Selection,
       in this editor while the selection is the last step's }
     ExpandHistory: TArray<TPoint>;
-    ExpandEditor: TSCCodeEditor;
+    ExpandEditor: TCodeEditor;
     ExpandLast: TPoint;
     { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
     AssistantStarted: Boolean;
@@ -434,10 +434,10 @@ type
     function CodeTemplates: TArray<TCodeTemplate>;
     { a template's text at the editor's caret, indented as the line, the caret at its '|'; AWordToo: the
       keyword just typed before the caret is replaced }
-    procedure InsertTemplate(AEditor: TSCCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
+    procedure InsertTemplate(AEditor: TCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
     { Ctrl+J: the keyword before the caret expands; without one, the list to choose from }
     procedure CodeTemplateCommand;
-    procedure CodeTemplateIn(AEditor: TSCCodeEditor);
+    procedure CodeTemplateIn(AEditor: TCodeEditor);
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure EditorChanged(Sender: TObject);
     procedure ViewUnits;
@@ -445,24 +445,24 @@ type
     { the type AName names for the code at ALine (1-based) of AEditor: a type itself, a unit variable or
       constant, a field or property of a type there, a parameter of the routine around the line, an inline
       var (typed, or := T.Create); '' when unknown }
-    function TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+    function TypeNameOf(AEditor: TCodeEditor; const AName: string; ALine: Integer): string;
     { the type a chain names: A.B.C (calls' and indexes' arguments ignored: A.Items[1].Name, A.Get(2).X) -
       A as TypeNameOf, then each member's type (a field's or property's, a function's result) }
-    function ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+    function ChainTypeOf(AEditor: TCodeEditor; const AChain: string; ALine: Integer): string;
     { the resolver on a context: an editor's (its text and the outlines it sees), a file's (open or not) }
-    function ContextOf(AEditor: TSCCodeEditor): TCodeContext;
+    function ContextOf(AEditor: TCodeEditor): TCodeContext;
     function ContextOfFile(const AFileName: string): TCodeContext;
     function TypeNameIn(const AContext: TCodeContext; const AName: string; ALine: Integer): string;
     function MemberOfIn(const AContext: TCodeContext; const ATypeName, AName: string): TOutlineNode;
     function ChainTypeIn(const AContext: TCodeContext; const AChain: string; ALine: Integer): string;
     { a type's member named AName (its ancestors too), or nil }
-    function MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
+    function MemberOf(AEditor: TCodeEditor; const ATypeName, AName: string): TOutlineNode;
     procedure EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
     { those units taken out of the uses clauses (a clause left empty goes) }
-    function RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
+    function RemoveUsesUnits(AEditor: TCodeEditor; const AUnits: TArray<string>): Boolean;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
       program's); a clause made when there is none; False when it was there already }
-    function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
+    function AddUsesUnit(AEditor: TCodeEditor; const AUnit: string): Boolean;
     { Delphi's Open File at Cursor (Ctrl+Enter): the unit named at the caret (a uses clause's, dotted names too) or
       the file of an include directive - beside the file, in the project, in the platform's sources; the file
       opened, '' when not found }
@@ -496,8 +496,8 @@ type
     procedure EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;
       var ABackground: System.UITypes.TColor);
     { Edit > Selection: Expand Selection (Shift+Alt+=), Shrink Selection (Shift+Alt+-) }
-    procedure ExpandSelection(AEditor: TSCCodeEditor);
-    procedure ShrinkSelection(AEditor: TSCCodeEditor);
+    procedure ExpandSelection(AEditor: TCodeEditor);
+    procedure ShrinkSelection(AEditor: TCodeEditor);
     { the opened nodes' expressions, to open them again after the next stop }
     procedure KeepOpened(ANodes: TTreeNodes; AOpened: TStringList);
     procedure OpenAgain(ANodes: TTreeNodes; AOpened: TStringList);
@@ -510,9 +510,9 @@ type
     procedure NavigateHistory(AStep: Integer);
     { Delphi's Shift+Ctrl+Up/Down: from a method's (unit routine's) declaration to its body and back; the
       line (1-based) to go to, 0 when there is no other side }
-    function OtherSideLine(AEditor: TSCCodeEditor): Integer;
+    function OtherSideLine(AEditor: TCodeEditor): Integer;
     { the navigation bars of the open units }
-    function NavBarOf(AEditor: TSCCodeEditor): TNavBar;
+    function NavBarOf(AEditor: TCodeEditor): TNavBar;
     { the bar's lists from the unit's outline, and the caret's type and member chosen (only when the text or
       the caret's line changed) }
     procedure UpdateNavBar(ABar: TNavBar);
@@ -520,14 +520,14 @@ type
     procedure FillNavMembers(ABar: TNavBar; ATypeIndex: Integer);
     { the type an undeclared name gets: from "Name := expression" in the routine around ALine (a string, a
       whole or real number, True/False, T.Create, a chain's type); '' when it cannot tell }
-    function GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+    function GuessType(AEditor: TCodeEditor; const AName: string; ALine: Integer): string;
     procedure EditorLightBulbClick(ASender: TObject);
     { Delphi's Extract Resource String: the quoted text at the caret becomes a resourcestring of the unit's
       implementation (its section when it has one), the text replaced by the name }
-    function StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
+    function StringLiteralAt(AEditor: TCodeEditor; out AStart, AStop: Integer): string;
     { the class the caret is in (its declaration, or one of its methods' bodies) }
-    function ClassAtCaret(AEditor: TSCCodeEditor; AOutline: TOutline): TOutlineNode;
-    function RoutineParamsAt(AEditor: TSCCodeEditor): string;
+    function ClassAtCaret(AEditor: TCodeEditor; AOutline: TOutline): TOutlineNode;
+    function RoutineParamsAt(AEditor: TCodeEditor): string;
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -575,7 +575,7 @@ type
     function EncodingOfIndex(AIndex: Integer): TEncoding;
     { File's Reopen with Encoding (d7studio's): the file's bytes read again as AIndex's encoding - an editor without
       unsaved changes; false: not reopened }
-    function ReopenWithEncoding(AEditor: TSCCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
+    function ReopenWithEncoding(AEditor: TCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
     { Edit > Line Endings: editor.lineEnding.crlf (0), .lf (1) - every line of the file changed }
     procedure RegisterLineEndingCommand(AIndex: Integer);
     { a file the IDE makes (a new unit, form, program): its text with Options' line ending }
@@ -631,9 +631,9 @@ type
     procedure WriteLeakReportWanted(const AFolder: string; AWanted: Boolean);
     { Delphi on save: an event handler the form names whose body is still empty goes (its declaration,
       its body, the form's link to it); the unit's open text is changed, the form too }
-    procedure RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
+    procedure RemoveEmptyHandlers(AEditor: TCodeEditor; const AUnitFile: string);
     { the editor a file is open in, or nil }
-    function EditorForFile(const AFileName: string): TSCCodeEditor;
+    function EditorForFile(const AFileName: string): TCodeEditor;
     { a unit's text: its editor's when open, else the file's }
     function UnitText(const AUnitFile: string): string;
     { a unit's text changed: in its editor when open (and on disk too with AToDisk), else on disk }
@@ -661,18 +661,18 @@ type
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
     { the minimap's width and characters: View > Large Minimap's or the usual }
-    procedure ApplyMinimapSize(AEditor: TSCCodeEditor);
+    procedure ApplyMinimapSize(AEditor: TCodeEditor);
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
     procedure PeekDefinition;
     { the places of the name at the caret (outside strings and comments), and the scroll bar's marks: those places,
       the breakpoints, the line it stopped on }
     procedure EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
-    procedure RefreshNameSpots(AEditor: TSCCodeEditor; AForce: Boolean = False);
-    procedure RefreshOverviewMarks(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure RefreshNameSpots(AEditor: TCodeEditor; AForce: Boolean = False);
+    procedure RefreshOverviewMarks(AEditor: TCodeEditor; const AFileName: string);
     procedure ClosePeek;
-    procedure AddPeekZone(AEditor: TSCCodeEditor);
+    procedure AddPeekZone(AEditor: TCodeEditor);
     { the editor's sticky scroll made or taken away (View > Sticky Scroll) }
-    procedure ApplyStickyScroll(AEditor: TSCCodeEditor);
+    procedure ApplyStickyScroll(AEditor: TCodeEditor);
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
       0 back to 100% }
     procedure ZoomActive(AStep: Integer);
@@ -709,7 +709,7 @@ type
     procedure CreateEventHandler(ADesign: TDesign; AInstance: TPersistent; const AEventName: string;
       const AMethodName: string = '');
     procedure InspectorEventDblClick(ASender: TObject; const AEventName: string);
-    procedure InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
+    procedure InspectorEditorClass(ASender: TObject; AItem: TInspectorItem; var AClass: TInspectorEditorClass);
     procedure BuildPaletteMenu(APopup: TPopupMenu);
     { View > AI Assistant: the claude CLI in the terminal, the IDE its MCP server (lumi mcp --pid) }
     procedure StartAssistant;
@@ -744,9 +744,9 @@ type
     procedure LoadNewMenuItems;
     procedure SaveNewMenuItems;
     procedure CustomizeNewMenu;
-    { View > New Edit Window: the file's buffer shared (TSCSharedEditorGroup, owned by the editor - the window
+    { View > New Edit Window: the file's buffer shared (TSharedEditorGroup, owned by the editor - the window
       too, so both go with the file's tab); scrolling, caret and selection the window's own }
-    function NewEditWindow(AEditor: TSCCodeEditor): TEditWindow;
+    function NewEditWindow(AEditor: TCodeEditor): TEditWindow;
     { a repository item copied into the project under a free name (its unit, class and form renamed), added
       to the program and opened in the designer; nil when there is no such item or no project }
     function UseRepositoryItem(const ATitle: string): TDesign;
@@ -759,9 +759,9 @@ type
     procedure ToggleHiddenTool(const AId: string);
     { Delphi's Surround: the selected lines (the caret's) inside begin/end, try/finally, try/except, if, for or
       while ('begin', 'finally', 'except', 'if', 'for', 'while'), the caret where the code goes; one undo step }
-    function SurroundWith(AEditor: TSCCodeEditor; const AKind: string): Boolean;
+    function SurroundWith(AEditor: TCodeEditor; const AKind: string): Boolean;
     { the caret's line once more below it }
-    function DuplicateLine(AEditor: TSCCodeEditor): Boolean;
+    function DuplicateLine(AEditor: TCodeEditor): Boolean;
     procedure CustomizeToolBar;
     procedure ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure RefreshToDo;
@@ -857,7 +857,7 @@ type
     procedure GoToStructureNode(ANode: TTreeNode);
     procedure SaveAll;
     { Options > Formatter > Format on save: a Pascal file formatted before it is written }
-    procedure FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure FormatOnSave(AEditor: TCodeEditor; const AFileName: string);
     { what the IDE does for a menu command (nil: not yet) }
   public
     { the menu commands' handlers by id (BindCommands puts them in) }
@@ -870,8 +870,8 @@ type
     procedure ShowTerminal;
     procedure Build;
     procedure OpenFolder(const AFolder: string);
-    function OpenFile(const AFileName: string): TSCCodeEditor;
-    function ActiveEditor: TSCCodeEditor;
+    function OpenFile(const AFileName: string): TCodeEditor;
+    function ActiveEditor: TCodeEditor;
     procedure SaveActive;
     { what shows around the editor: no Code/Design line on the Welcome Page, no bottom dock without a
       project (Delphi) }
@@ -916,7 +916,7 @@ function TextFix(const ATitle: string; ALine0, AFrom, ATo: Integer; const AText:
 function IsSelfAssignment(const AStatement: string): Boolean;
 function IdeFix(const ATitle, AId: string): TEditorMarkerFix;
 function GoToPlaceHandler(AShell: TIdeShell; const APlace: TCodePlace): TMenuClickEvent;
-function CodeLensClick(AShell: TIdeShell; AEditor: TSCCodeEditor; ALine, AColumn: Integer): TProc;
+function CodeLensClick(AShell: TIdeShell; AEditor: TCodeEditor; ALine, AColumn: Integer): TProc;
 function LastNamePart(const AName: string): string;
 function BodyCalls(const ALines: TArray<string>; ALine, AEndLine: Integer; const ACallee: string): Boolean;
 function SplitTop(const AText: string; ASeparator: Char): TArray<string>;
@@ -924,7 +924,7 @@ procedure ParamNames(const AParams: string; out ANames, ADefaults: TArray<string
 function BracketedFrom(const AText: string; AStart: Integer; out AAfter: Integer): string;
 function InterfaceDeclaration(const ALine: string): string;
 function RenameUnitInText(const AText, AOld, ANew: string): string;
-procedure InsertLines(AEditor: TSCCodeEditor; ALine: Integer; const ALines: array of string);
+procedure InsertLines(AEditor: TCodeEditor; ALine: Integer; const ALines: array of string);
 function FormatOfConcatenation(const AText: string): string;
 function ConstParameterList(const AHeader: string): string;
 function IsTypeOrDescendant(const AContext: TCodeContext; const ATypeName, AOwner: string): Boolean;
@@ -970,12 +970,12 @@ const
     ('.form', 'Lumi Form'));
 
 function HighlighterFor(const AFileName: string): string;
-procedure InsertText(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
+procedure InsertText(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
 function LanguageTabsOf(const AList, ALanguage: string; out AWidth: Integer; out AUseTabs: Boolean): Boolean;
 function LineEndingName(ABreak: TTextEditorLineBreak): string;
-function LineEndingOf(AEditor: TSCCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
+function LineEndingOf(AEditor: TCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
 function PixelsAsBitmap(AWidth, AHeight: Integer; const APixels: TArray<Cardinal>): TMemoryStream;
-procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string);
+procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string);
 function SameCode(const A, B: string): Boolean;
 function SourceLanguageOf(const AFileName: string): Integer;
 function SplitArguments(const AText: string): TArray<string>;
@@ -1006,11 +1006,11 @@ uses
 function RunToEnd(const AProgram: string; const AArguments: array of string; out AOutput: string;
   const AFolder: string; AWithErrors: Boolean): Integer;
 begin
-  var Options := TSCProcOptions.Create;
+  var Options := TProcOptions.Create;
   Options.TimeoutMs := 0;
   Options.WorkDir := AFolder;
   Options.Encoding := peUtf8;
-  var Ran := TSCProcess.Exec(AProgram, AArguments, Options);
+  var Ran := TProcess.Exec(AProgram, AArguments, Options);
   AOutput := if AWithErrors then Ran.StdOut + Ran.StdErr else Ran.StdOut;
   Result := if Ran.SpawnFailed then -1 else Ran.ExitCode;
 end;
@@ -1166,11 +1166,11 @@ begin
   { every collection editor's inspector (the menu designer's, the action list editor's, a collection property's):
     an item's events as the IDE's inspector has them - a double click writes the handler, the drop-down lists the
     form's methods }
-  TSCInspectorCollectionDialog.OnConfigure :=
+  TInspectorCollectionDialog.OnConfigure :=
     procedure(AInspector: TComponent)
     begin
-      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
-      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
+      TObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
+      TObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
     end;
   StartPage := TIdeStartPage.Create(Self);
   MacroLibrary := TIdeMacros.Create(Self);
@@ -1327,7 +1327,7 @@ begin
       SCRegisterPropertyCategory(Category, PropertyName);
   end;
   SCSetDefaultPropertyCategory('Miscellaneous');
-  Inspector := TSCObjectInspector.Create(Self);
+  Inspector := TObjectInspector.Create(Self);
   Inspector.Parent := InspectorHost;
   Inspector.Align := alClient;
   Inspector.ShowPages := True;
@@ -1862,7 +1862,7 @@ begin
 end;
 
 { the line ending most of the editor's lines have; AMixed: not all the same, AAny: a line ends at all }
-function LineEndingOf(AEditor: TSCCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
+function LineEndingOf(AEditor: TCodeEditor; out AMixed, AAny: Boolean): TTextEditorLineBreak;
 begin
   var CRLFs := 0;
   var LFs := 0;
@@ -1889,7 +1889,7 @@ begin
 end;
 
 { every line of the editor ending in ABreak, the new ones too }
-procedure SetLineEnding(AEditor: TSCCodeEditor; ABreak: TTextEditorLineBreak);
+procedure SetLineEnding(AEditor: TCodeEditor; ABreak: TTextEditorLineBreak);
 begin
   AEditor.Lines.SetLineBreakFlags(ABreak);
   AEditor.Lines.LineBreak := ABreak;
@@ -1959,7 +1959,7 @@ begin
     else TEncoding.GetEncoding(Winapi.Windows.GetACP);
 end;
 
-function TIdeShell.ReopenWithEncoding(AEditor: TSCCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
+function TIdeShell.ReopenWithEncoding(AEditor: TCodeEditor; const AFileName: string; AIndex: Integer): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not FileExists(AFileName) then
@@ -2231,7 +2231,7 @@ begin
   RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
     procedure(ACall: TCommandCall)
     begin
-      { the editor's own recorder (TSCCodeEditor: Shift+Ctrl+R / Shift+Ctrl+P there too) }
+      { the editor's own recorder (TCodeEditor: Shift+Ctrl+R / Shift+Ctrl+P there too) }
       if Assigned(ActiveEditor) then
         ActiveEditor.MacroRecordToggle;
     end, 'edit', '', '', '', Self);
@@ -2644,7 +2644,7 @@ begin
   for var Index := 0 to Tabs.PageCount - 1 do
   begin
     var Page := Tabs.Pages[Index];
-    var Dirty := (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and TSCCodeEditor(Page.Controls[0]).Modified;
+    var Dirty := (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) and TCodeEditor(Page.Controls[0]).Modified;
     var OnPage := FormDesigner.DesignOnPage(Page);
     if Assigned(OnPage) and OnPage.Modified then
       Dirty := True;
@@ -3013,10 +3013,10 @@ begin
         Exit;
       var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
       TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
-      var Printing := TSCProcOptions.Create;
+      var Printing := TProcOptions.Create;
       Printing.ShowWindow := True;
       Printing.KillOnParentExit := False;
-      TSCProcess.Run('notepad.exe', ['/p', PrintFile], Printing);
+      TProcess.Run('notepad.exe', ['/p', PrintFile], Printing);
     end);
 
   Router.Route('file.new.other', procedure
@@ -4210,7 +4210,7 @@ begin
   Log(SRes(@SFormatProjectDone, [Result[0], Result[1], Result[2]]));
 end;
 
-procedure TIdeShell.FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeShell.FormatOnSave(AEditor: TCodeEditor; const AFileName: string);
 begin
   if not Options.FormatOnSave or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
@@ -4230,12 +4230,12 @@ end;
 procedure TIdeShell.SaveAll;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
-    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
     begin
-      RemoveEmptyHandlers(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
-      FormatOnSave(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
+      RemoveEmptyHandlers(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
+      FormatOnSave(TCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
     begin
-      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
+      TCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
       EmitEvent('module.saved', ['path', Tabs.Pages[Index].Hint]);
       FormDesigner.FileSaved(Tabs.Pages[Index].Hint);
     end;
@@ -4303,18 +4303,18 @@ procedure TIdeShell.EditorTokenColor(const ASender: TObject; const AText: string
   var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
 begin
   { names only (a word of letters, digits and _), by what they are: types teal, routines brown, fields blue }
-  if (AText = '') or not CharInSet(AText[1], ['A'..'Z', 'a'..'z', '_']) or not (ASender is TSCCodeEditor) then
+  if (AText = '') or not CharInSet(AText[1], ['A'..'Z', 'a'..'z', '_']) or not (ASender is TCodeEditor) then
     Exit;
   for var Ch in AText do
     if not CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
       Exit;
   { a routine's own parameter or local: purple (over a field of the same name) }
-  if CodeInsight.IsLocalName(TSCCodeEditor(ASender), ALine, AText) then
+  if CodeInsight.IsLocalName(TCodeEditor(ASender), ALine, AText) then
   begin
     AForegroundColor := System.UITypes.TColor($8C3C6E);
     Exit;
   end;
-  case CodeInsight.NameKind(TSCCodeEditor(ASender), AText) of
+  case CodeInsight.NameKind(TCodeEditor(ASender), AText) of
     't': AForegroundColor := System.UITypes.TColor($807F00);
     'r': AForegroundColor := System.UITypes.TColor($265E79);
     'f': AForegroundColor := System.UITypes.TColor($801000);
@@ -4856,7 +4856,7 @@ end;
 
 { a lens's click: the caret on the routine's name, then Find References (made in a call of its own: one closure
   per lens) }
-function CodeLensClick(AShell: TIdeShell; AEditor: TSCCodeEditor; ALine, AColumn: Integer): TProc;
+function CodeLensClick(AShell: TIdeShell; AEditor: TCodeEditor; ALine, AColumn: Integer): TProc;
 begin
   Result := procedure
     begin
@@ -5439,8 +5439,8 @@ begin
       { the file's editor on the preview's tab, focused }
       if Assigned(Page) then
         for var Index := 0 to Page.ControlCount - 1 do
-          if (Page.Controls[Index] is TSCCodeEditor) and TSCCodeEditor(Page.Controls[Index]).CanFocus then
-            TSCCodeEditor(Page.Controls[Index]).SetFocus;
+          if (Page.Controls[Index] is TCodeEditor) and TCodeEditor(Page.Controls[Index]).CanFocus then
+            TCodeEditor(Page.Controls[Index]).SetFocus;
     end);
 
   var At := Mouse.CursorPos;
@@ -5716,14 +5716,14 @@ begin
   end;
 end;
 
-procedure TIdeShell.ApplyStickyScroll(AEditor: TSCCodeEditor);
+procedure TIdeShell.ApplyStickyScroll(AEditor: TCodeEditor);
 begin
   if AEditor = nil then
     Exit;
-  var Sticky := AEditor.FindComponent('StickyScroll') as TSCStickyScroll;
+  var Sticky := AEditor.FindComponent('StickyScroll') as TStickyScroll;
   if EditorsStickyScroll and (Sticky = nil) then
   begin
-    Sticky := TSCStickyScroll.Create(AEditor);
+    Sticky := TStickyScroll.Create(AEditor);
     Sticky.Name := 'StickyScroll';
     Sticky.Editor := AEditor;
   end
@@ -5743,14 +5743,14 @@ end;
 
 procedure TIdeShell.EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
 begin
-  if ASender is TSCCodeEditor then
+  if ASender is TCodeEditor then
   begin
-    RefreshNameSpots(TSCCodeEditor(ASender));
-    ModuleApi.EditorCaretMoved(TSCCodeEditor(ASender));
+    RefreshNameSpots(TCodeEditor(ASender));
+    ModuleApi.EditorCaretMoved(TCodeEditor(ASender));
   end;
 end;
 
-procedure TIdeShell.RefreshNameSpots(AEditor: TSCCodeEditor; AForce: Boolean);
+procedure TIdeShell.RefreshNameSpots(AEditor: TCodeEditor; AForce: Boolean);
 begin
   if AEditor = nil then
     Exit;
@@ -5787,7 +5787,7 @@ begin
   RefreshOverviewMarks(AEditor, FileName);
 end;
 
-procedure TIdeShell.RefreshOverviewMarks(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeShell.RefreshOverviewMarks(AEditor: TCodeEditor; const AFileName: string);
 begin
   if AEditor = nil then
     Exit;
@@ -5882,7 +5882,7 @@ begin
       CodeInsight.RefreshCodeLens(Host, Tabs.Pages[Index].Hint);
 end;
 
-procedure TIdeShell.AddPeekZone(AEditor: TSCCodeEditor);
+procedure TIdeShell.AddPeekZone(AEditor: TCodeEditor);
 begin
   var Header := ExtractFileName(PeekFile) + ' (' + IntToStr(PeekTargetLine) + ')';
   var Shown := PeekLines;
@@ -5909,7 +5909,7 @@ begin
     end);
 end;
 
-procedure TIdeShell.ApplyMinimapSize(AEditor: TSCCodeEditor);
+procedure TIdeShell.ApplyMinimapSize(AEditor: TCodeEditor);
 begin
   AEditor.Minimap.Width := if EditorsMinimapLarge then 240 else 140;
   AEditor.Fonts.Minimap.Size := if EditorsMinimapLarge then 2 else 1;
@@ -5918,9 +5918,9 @@ end;
 procedure TIdeShell.ApplyEditorView;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
-    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
     begin
-      var Editor := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
+      var Editor := TCodeEditor(Tabs.Pages[Index].Controls[0]);
       Editor.MinimapVisible := EditorsMinimap;
       ApplyMinimapSize(Editor);
       Editor.WordWrapActive := EditorsWordWrap;
@@ -6327,7 +6327,7 @@ end;
 
 { an editor's whole text replaced as one undoable step (not Text :=, which clears the undo history and
   scrolls to the top); the caret back where it was }
-procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string);
+procedure ReplaceEditorText(AEditor: TCodeEditor; const AText: string);
 begin
   var Caret := AEditor.TextPosition;
   if AEditor.Lines.Count = 0 then
@@ -6656,9 +6656,9 @@ begin
     for var Index := 0 to Tabs.PageCount - 1 do
     begin
       var Page := Tabs.Pages[Index];
-      if (Page.Hint = '') or (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+      if (Page.Hint = '') or (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) then
         Continue;
-      var Editor := TSCCodeEditor(Page.Controls[0]);
+      var Editor := TCodeEditor(Page.Controls[0]);
       if Editor.Modified then
         List.Add(JsonObjectOf(['file', Page.Hint, 'text', Editor.Text]));
     end;
@@ -6808,7 +6808,7 @@ begin
   end;
 end;
 
-procedure TIdeShell.RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
+procedure TIdeShell.RemoveEmptyHandlers(AEditor: TCodeEditor; const AUnitFile: string);
 begin
   for var Open in FormDesigner.Designs do
   begin
@@ -6833,13 +6833,13 @@ begin
   end;
 end;
 
-function TIdeShell.EditorForFile(const AFileName: string): TSCCodeEditor;
+function TIdeShell.EditorForFile(const AFileName: string): TCodeEditor;
 begin
   Result := nil;
   for var Index := 0 to Tabs.PageCount - 1 do
     if SameText(Tabs.Pages[Index].Hint, AFileName) and (Tabs.Pages[Index].ControlCount > 0) and
-      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      Exit(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+      (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      Exit(TCodeEditor(Tabs.Pages[Index].Controls[0]));
 end;
 
 procedure TIdeShell.SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean);
@@ -6966,9 +6966,9 @@ begin
   for var PageIndex := 0 to Tabs.PageCount - 1 do
   begin
     var Page := Tabs.Pages[PageIndex];
-    if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+    if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) then
       Continue;
-    var Editor := TSCCodeEditor(Page.Controls[0]);
+    var Editor := TCodeEditor(Page.Controls[0]);
     for var Number := 0 to 9 do
     begin
       var Position: TTextEditorTextPosition;
@@ -8033,7 +8033,7 @@ end;
 
 procedure TIdeShell.FoldCommand(const AWhat: string);
 var
-  Editor: TSCCodeEditor;
+  Editor: TCodeEditor;
 
   { the fold range that starts on a declaration's line, else the first one after it that starts on a "begin"
     (a routine's body, after its local declarations) - its first line, 0 when there is none }
@@ -8290,7 +8290,7 @@ end;
 procedure TIdeShell.InspectorEventDblClick(ASender: TObject; const AEventName: string);
 begin
   { the inspector that asked: the IDE's, or the menu designer's (a menu item) }
-  var Target := if ASender is TSCObjectInspector then TSCObjectInspector(ASender).Component else Inspector.Component;
+  var Target := if ASender is TObjectInspector then TObjectInspector(ASender).Component else Inspector.Component;
   if not (Target is TPersistent) then
     Exit;
   var OwnerPath: string;
@@ -8302,7 +8302,7 @@ begin
     CreateEventHandler(Design, TPersistent(Target), AEventName);
 end;
 
-procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
+procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TInspectorItem; var AClass: TInspectorEditorClass);
 begin
   var OwnerPath: string;
   var Component := EventOwner(AItem.Instance, OwnerPath);
@@ -8556,18 +8556,18 @@ begin
   AAction := caFree;
 end;
 
-function TIdeShell.NewEditWindow(AEditor: TSCCodeEditor): TEditWindow;
+function TIdeShell.NewEditWindow(AEditor: TCodeEditor): TEditWindow;
 begin
   Result := nil;
   if AEditor = nil then
     Exit;
-  var Group: TSCSharedEditorGroup := nil;
+  var Group: TSharedEditorGroup := nil;
   for var Index := 0 to AEditor.ComponentCount - 1 do
-    if AEditor.Components[Index] is TSCSharedEditorGroup then
-      Group := TSCSharedEditorGroup(AEditor.Components[Index]);
+    if AEditor.Components[Index] is TSharedEditorGroup then
+      Group := TSharedEditorGroup(AEditor.Components[Index]);
   if Group = nil then
   begin
-    Group := TSCSharedEditorGroup.Create(AEditor);
+    Group := TSharedEditorGroup.Create(AEditor);
     Group.Primary := AEditor;
   end;
   Result := TEditWindow.CreateNew(AEditor);
@@ -8575,7 +8575,7 @@ begin
   Result.Position := poOwnerFormCenter;
   Result.SetBounds(0, 0, 900, 640);
   Result.OnClose := Result.WindowClose;
-  Result.View := TSCCodeEditor.Create(Result);
+  Result.View := TCodeEditor.Create(Result);
   Result.View.Parent := Result;
   Result.View.Align := alClient;
   Result.View.AssignEditorSettings(AEditor);
@@ -9078,7 +9078,7 @@ begin
   end;
 end;
 
-function TIdeShell.OpenFile(const AFileName: string): TSCCodeEditor;
+function TIdeShell.OpenFile(const AFileName: string): TCodeEditor;
 begin
   { a form file opens in the designer }
   if SameText(ExtractFileExt(AFileName), '.form') then
@@ -9095,11 +9095,11 @@ begin
       if Assigned(OnPage) then
         OnPage.Showing := False;
       FormDesigner.PlaceDesigns;
-      Exit(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+      Exit(TCodeEditor(Tabs.Pages[Index].Controls[0]));
     end;
   var Page := Tabs.AddTab(ExtractFileName(AFileName));
   Page.Hint := AFileName;
-  Result := TSCCodeEditor.Create(Self);
+  Result := TCodeEditor.Create(Self);
   Result.Parent := Page;
   Result.Align := alClient;
   var Language := HighlighterFor(AFileName);
@@ -9184,11 +9184,11 @@ begin
   Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
 end;
 
-function TIdeShell.ActiveEditor: TSCCodeEditor;
+function TIdeShell.ActiveEditor: TCodeEditor;
 begin
   var Page := Tabs.ActivePage;
-  Result := if Assigned(Page) and (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) then
-    TSCCodeEditor(Page.Controls[0]) else nil;
+  Result := if Assigned(Page) and (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) then
+    TCodeEditor(Page.Controls[0]) else nil;
 end;
 
 procedure TIdeShell.SaveActive;
@@ -9436,8 +9436,8 @@ begin
   { an open tab of the program shows the change }
   for var Index := 0 to Tabs.PageCount - 1 do
     if SameText(Tabs.Pages[Index].Hint, MainFile) and (Tabs.Pages[Index].ControlCount > 0) and
-      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(MainFile);
+      (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      TCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(MainFile);
 end;
 
 { File > New > Console Application (Delphi's): a new project beside the open one - a console program that
@@ -9507,8 +9507,8 @@ begin
   TFile.WriteAllText(Program_, Text, TEncoding.UTF8);
   for var Index := 0 to Tabs.PageCount - 1 do
     if SameText(Tabs.Pages[Index].Hint, Program_) and (Tabs.Pages[Index].ControlCount > 0) and
-      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(Program_);
+      (Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      TCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(Program_);
 end;
 
 procedure TIdeShell.GoToImplementation;
@@ -9741,7 +9741,7 @@ begin
   Result := Copy(ALine, At + 1, AStop - 1 - At);
 end;
 
-function TIdeShell.ContextOf(AEditor: TSCCodeEditor): TCodeContext;
+function TIdeShell.ContextOf(AEditor: TCodeEditor): TCodeContext;
 begin
   Result.Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
   Result.Known := CodeInsight.KnownOutlines(AEditor);
@@ -9758,29 +9758,29 @@ begin
       Result.Known := Result.Known + [Outline];
 end;
 
-function TIdeShell.TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+function TIdeShell.TypeNameOf(AEditor: TCodeEditor; const AName: string; ALine: Integer): string;
 begin
   Result := TypeNameIn(ContextOf(AEditor), AName, ALine);
 end;
 
-function TIdeShell.MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
+function TIdeShell.MemberOf(AEditor: TCodeEditor; const ATypeName, AName: string): TOutlineNode;
 begin
   Result := MemberOfIn(ContextOf(AEditor), ATypeName, AName);
 end;
 
-function TIdeShell.ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+function TIdeShell.ChainTypeOf(AEditor: TCodeEditor; const AChain: string; ALine: Integer): string;
 begin
   Result := ChainTypeIn(ContextOf(AEditor), AChain, ALine);
 end;
 
 procedure TIdeShell.EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
 begin
-  if not (ASender is TSCCodeEditor) then
+  if not (ASender is TCodeEditor) then
     Exit;
   { paused: the value of the name (with its .fields) under the mouse }
   if Debugging.DebugPaused and not AProbe then
   begin
-    var Expression := TSCCodeEditor(ASender).WordAtTextPosition(APosition, False, ['.']);
+    var Expression := TCodeEditor(ASender).WordAtTextPosition(APosition, False, ['.']);
     if Expression <> '' then
     begin
       var Value := Debugging.DebugEvaluate(Expression);
@@ -9791,12 +9791,12 @@ begin
       end;
     end;
   end;
-  AInfo := InsightApi.HoverAt(TSCCodeEditor(ASender), APosition);
+  AInfo := InsightApi.HoverAt(TCodeEditor(ASender), APosition);
 end;
 
 { text into the editor at APosition as one undoable step (the editor's own selection set for it - a selection
   left from before is not replaced) }
-procedure InsertText(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
+procedure InsertText(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
 begin
   { the editor puts an empty range's text at the caret: the caret there first }
   AEditor.TextPosition := APosition;
@@ -9804,7 +9804,7 @@ begin
 end;
 
 { whole lines in before line ALine (0-based; at the end when past it), undoable }
-procedure InsertLines(AEditor: TSCCodeEditor; ALine: Integer; const ALines: array of string);
+procedure InsertLines(AEditor: TCodeEditor; ALine: Integer; const ALines: array of string);
 begin
   var Text := '';
   for var Line in ALines do
@@ -9818,7 +9818,7 @@ begin
   end;
 end;
 
-function TIdeShell.RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
+function TIdeShell.RemoveUsesUnits(AEditor: TCodeEditor; const AUnits: TArray<string>): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or (Length(AUnits) = 0) then
@@ -9884,7 +9884,7 @@ begin
   end;
 end;
 
-function TIdeShell.AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
+function TIdeShell.AddUsesUnit(AEditor: TCodeEditor; const AUnit: string): Boolean;
 begin
   Result := False;
   var Outline := ParseOutline(AEditor.Text);
@@ -9999,7 +9999,7 @@ begin
         end;
 end;
 
-function TIdeShell.GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+function TIdeShell.GuessType(AEditor: TCodeEditor; const AName: string; ALine: Integer): string;
 begin
   Result := '';
   { the first "Name :=" from the routine's start (or 200 lines up) to the caret's line and a little after }
@@ -10042,7 +10042,7 @@ begin
   end;
 end;
 
-function TIdeShell.SurroundWith(AEditor: TSCCodeEditor; const AKind: string): Boolean;
+function TIdeShell.SurroundWith(AEditor: TCodeEditor; const AKind: string): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -10103,7 +10103,7 @@ begin
   Result := True;
 end;
 
-function TIdeShell.DuplicateLine(AEditor: TSCCodeEditor): Boolean;
+function TIdeShell.DuplicateLine(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or (AEditor.TextPosition.Line >= AEditor.Lines.Count) then
@@ -10115,7 +10115,7 @@ begin
 end;
 
 { the quoted text around the caret: its 1-based columns (quotes included), '' none }
-function TIdeShell.StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
+function TIdeShell.StringLiteralAt(AEditor: TCodeEditor; out AStart, AStop: Integer): string;
 begin
   Result := '';
   AStart := 0;
@@ -10290,7 +10290,7 @@ begin
   Result := Copy(AHeader, 1, Open) + TrimLeft(string.Join(';', Groups)) + Copy(AHeader, Close, MaxInt);
 end;
 
-function TIdeShell.ClassAtCaret(AEditor: TSCCodeEditor; AOutline: TOutline): TOutlineNode;
+function TIdeShell.ClassAtCaret(AEditor: TCodeEditor; AOutline: TOutline): TOutlineNode;
 begin
   Result := nil;
   var Line := AEditor.TextPosition.Line + 1;
@@ -10406,7 +10406,7 @@ begin
   end;
 end;
 
-function TIdeShell.RoutineParamsAt(AEditor: TSCCodeEditor): string;
+function TIdeShell.RoutineParamsAt(AEditor: TCodeEditor): string;
 begin
   Result := '';
   var OldName: string;
@@ -10425,7 +10425,7 @@ begin
   end;
 end;
 
-function TIdeShell.NavBarOf(AEditor: TSCCodeEditor): TNavBar;
+function TIdeShell.NavBarOf(AEditor: TCodeEditor): TNavBar;
 begin
   for var Bar in NavBars do
     if Bar.Editor = AEditor then
@@ -10566,7 +10566,7 @@ begin
   end;
 end;
 
-function TIdeShell.OtherSideLine(AEditor: TSCCodeEditor): Integer;
+function TIdeShell.OtherSideLine(AEditor: TCodeEditor): Integer;
 begin
   Result := 0;
   var Outline := ParseOutline(AEditor.Text);
@@ -11002,9 +11002,9 @@ begin
   if FileName = '' then
     Exit;
   { a diff: added lines green, removed red, hunk heads blue }
-  if SameText(ExtractFileExt(FileName), '.diff') and (ASender is TSCCodeEditor) and (ALine < TSCCodeEditor(ASender).Lines.Count) then
+  if SameText(ExtractFileExt(FileName), '.diff') and (ASender is TCodeEditor) and (ALine < TCodeEditor(ASender).Lines.Count) then
   begin
-    var Text := TSCCodeEditor(ASender).Lines[ALine];
+    var Text := TCodeEditor(ASender).Lines[ALine];
     if Text.StartsWith('+') and not Text.StartsWith('+++') then
     begin
       AUseColors := True;
@@ -11335,7 +11335,7 @@ type
   TDesignWindowLink = class(TComponent)
   private
     FTarget: TComponent;
-    FWindow: TSCInspectorCollectionDialog;
+    FWindow: TInspectorCollectionDialog;
     FDesigner: TFormDesigner;
     procedure WindowChange(ASender: TObject);
     procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
@@ -11387,7 +11387,7 @@ begin
 end;
 
 procedure ShowDesignWindow(ATarget: TComponent; ADesigner: TFormDesigner;
-  const ACreate: TFunc<TSCInspectorCollectionDialog>);
+  const ACreate: TFunc<TInspectorCollectionDialog>);
 begin
   if DesignWindowLinks = nil then
     DesignWindowLinks := TList.Create;
@@ -11435,15 +11435,15 @@ begin
     Exit;
   var MenuItems := Items;
   ShowDesignWindow(Component, Designer,
-    function: TSCInspectorCollectionDialog
+    function: TInspectorCollectionDialog
     begin
-      Result := TSCInspectorCollectionDialog.CreateFor(MenuItems);
+      Result := TInspectorCollectionDialog.CreateFor(MenuItems);
     end);
 end;
 
 type
   { the action list editor's window: the collection editor's, its items a list's actions }
-  TActionListDialog = class(TSCInspectorCollectionDialog)
+  TActionListDialog = class(TInspectorCollectionDialog)
   private
     FList: TCustomActionList;
   protected
@@ -11525,7 +11525,7 @@ begin
     Exit;
   var List := TCustomActionList(Component);
   ShowDesignWindow(Component, Designer,
-    function: TSCInspectorCollectionDialog
+    function: TInspectorCollectionDialog
     begin
       Result := TActionListDialog.CreateForList(List);
     end);
@@ -11599,7 +11599,7 @@ begin
   Result := string.Join('; ', Parts);
 end;
 
-function TStyleClassEditor.GetEditKind: TSCInspectorEditKind;
+function TStyleClassEditor.GetEditKind: TInspectorEditKind;
 begin
   Result := iekComboText;
 end;
@@ -11620,7 +11620,7 @@ begin
       AList.Add(Name);
 end;
 
-function TStyleTextEditor.GetAttributes: TSCInspectorEditorAttributes;
+function TStyleTextEditor.GetAttributes: TInspectorEditorAttributes;
 begin
   Result := inherited GetAttributes + [ieaDialog];
 end;
@@ -11631,7 +11631,7 @@ begin
   Result := SCInputQueryMulti(Item.Name, SRes(@SPromptStyle), Text) and SetValueText(LinesToStyle(Text));
 end;
 
-function TDesignEventEditor.GetEditKind: TSCInspectorEditKind;
+function TDesignEventEditor.GetEditKind: TInspectorEditKind;
 begin
   Result := iekComboText;
 end;
@@ -11984,7 +11984,7 @@ begin
     ReadFrom(ExtractFilePath(RecentFile) + 'templates.json');
 end;
 
-procedure TIdeShell.InsertTemplate(AEditor: TSCCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
+procedure TIdeShell.InsertTemplate(AEditor: TCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
 begin
   { the caret's place in the text: row and column (1-based) of '|', which goes }
   var Lines := ATemplate.Text.Replace(#13#10, #10).Split([#10]);
@@ -12024,7 +12024,7 @@ begin
     CodeTemplateIn(ActiveEditor);
 end;
 
-procedure TIdeShell.CodeTemplateIn(AEditor: TSCCodeEditor);
+procedure TIdeShell.CodeTemplateIn(AEditor: TCodeEditor);
 begin
   var Editor := AEditor;
   var Templates := CodeTemplates;
@@ -12055,9 +12055,9 @@ end;
 
 procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if not (Sender is TSCCodeEditor) then
+  if not (Sender is TCodeEditor) then
     Exit;
-  var Editor := TSCCodeEditor(Sender);
+  var Editor := TCodeEditor(Sender);
   { Esc: a peeked declaration closed }
   if (Key = VK_ESCAPE) and (Editor = PeekHost) then
     ClosePeek;
@@ -12236,7 +12236,7 @@ begin
 end;
 
 { an editor position (Char from 1, Line from 0) as an offset in its text with LF line ends, and back }
-function EditorOffset(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): Integer;
+function EditorOffset(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): Integer;
 begin
   Result := 0;
   for var Line := 0 to Min(APosition.Line, AEditor.Lines.Count) - 1 do
@@ -12244,7 +12244,7 @@ begin
   Inc(Result, APosition.Char - 1);
 end;
 
-function EditorPosition(AEditor: TSCCodeEditor; AOffset: Integer): TTextEditorTextPosition;
+function EditorPosition(AEditor: TCodeEditor; AOffset: Integer): TTextEditorTextPosition;
 begin
   var Line := 0;
   var Left := AOffset;
@@ -12256,7 +12256,7 @@ begin
   Result := GetPosition(Left + 1, Line);
 end;
 
-procedure TIdeShell.ExpandSelection(AEditor: TSCCodeEditor);
+procedure TIdeShell.ExpandSelection(AEditor: TCodeEditor);
 begin
   if AEditor = nil then
     Exit;
@@ -12284,7 +12284,7 @@ begin
   AEditor.SelectionEndPosition := EditorPosition(AEditor, NewStop);
 end;
 
-procedure TIdeShell.ShrinkSelection(AEditor: TSCCodeEditor);
+procedure TIdeShell.ShrinkSelection(AEditor: TCodeEditor);
 begin
   if (AEditor = nil) or (AEditor <> ExpandEditor) or (ExpandHistory = nil) then
     Exit;
@@ -12362,19 +12362,19 @@ end;
 
 procedure TIdeShell.EditorChanged(Sender: TObject);
 begin
-  if Sender is TSCCodeEditor then
-    ModuleApi.EditorChanged(TSCCodeEditor(Sender));
+  if Sender is TCodeEditor then
+    ModuleApi.EditorChanged(TCodeEditor(Sender));
   { a Markdown file's preview follows its text }
-  if (Sender is TSCCodeEditor) and Assigned(TSCCodeEditor(Sender).Parent) then
+  if (Sender is TCodeEditor) and Assigned(TCodeEditor(Sender).Parent) then
   begin
-    var Preview := TSCCodeEditor(Sender).Parent.FindComponent('MarkdownPreview');
+    var Preview := TCodeEditor(Sender).Parent.FindComponent('MarkdownPreview');
     if Preview is TMarkdownViewer then
-      TMarkdownViewer(Preview).Markdown := TSCCodeEditor(Sender).Text;
+      TMarkdownViewer(Preview).Markdown := TCodeEditor(Sender).Text;
   end;
   { the names' kinds are made again at the next paint }
   CodeInsight.NameKindsEditor := nil;
   { typing: the check waits until it stops }
-  if Assigned(Diagnostics.InsightTimer) and (Sender is TSCCodeEditor) then
+  if Assigned(Diagnostics.InsightTimer) and (Sender is TCodeEditor) then
   begin
     Diagnostics.InsightTimer.Enabled := False;
     Diagnostics.InsightTimer.Enabled := True;

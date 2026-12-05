@@ -382,7 +382,7 @@ type
   // slightly slower than using the direct indexed properties.
   TJsonDataValueHelper = record
   private type
-     TInternSkipClearType = (iscNone, iscValue, iscObj{$IFDEF USE_UTF8STRING_VALUES}, iscValueUTF8{$ENDIF});
+     TInternSkipClearType = (iscNone, IValue, iscObj{$IFDEF USE_UTF8STRING_VALUES}, iscValueUTF8{$ENDIF});
   private
     function GetValue: string; inline;
     {$IFDEF SUPPORTS_UTF8STRING}
@@ -9767,7 +9767,7 @@ end;
 
 class operator TJsonDataValueHelper.Implicit(const Value: string): TJsonDataValueHelper;
 begin
-  Result.InternClear(iscValue);
+  Result.InternClear(IValue);
   Result.FData.FTyp := jdtString;
   Result.FData.FValue := Value;
 end;
@@ -9828,7 +9828,7 @@ begin
   Result.FData.FTyp := jdtUTF8String;
   Result.FData.FValueUTF8 := Value;
   {$ELSE}
-  Result.InternClear(iscValue);
+  Result.InternClear(IValue);
   Result.FData.FTyp := jdtString;
   Result.FData.FValue := UTF8ToString(Value);
   {$ENDIF USE_UTF8STRING_VALUES}
@@ -10618,7 +10618,7 @@ begin
   FData.FName := '';
   FData.FNameResolver := nil;
   FData.FIntern := nil;
-  if (SkipClear <> iscValue) and (FData.FValue <> '') then
+  if (SkipClear <> IValue) and (FData.FValue <> '') then
     FData.FValue := '';
   {$IFDEF USE_UTF8STRING_VALUES}
   if (SkipClear <> iscValueUTF8) and (FData.FValueUTF8 <> '') then

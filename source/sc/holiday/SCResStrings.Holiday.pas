@@ -22,8 +22,8 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCHolidayItems: array[0..14] of TSCResStringItem;
-  CSCLunarItems: array[0..41] of TSCResStringItem;
+  CSCHolidayItems: array[0..14] of TResStringItem;
+  CSCLunarItems: array[0..41] of TResStringItem;
 
 procedure FillTables;
 begin

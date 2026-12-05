@@ -44,9 +44,9 @@ type
     procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
     { the options on an editor; AFileName: its language's Source Options }
-    procedure ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string = '');
+    procedure ApplyEditorOptions(AEditor: TCodeEditor; const AFileName: string = '');
     { Options > Search on an editor's Find (made, or the options changed) }
-    procedure ApplySearchOptions(AEditor: TSCCodeEditor);
+    procedure ApplySearchOptions(AEditor: TCodeEditor);
     { Options > Status Bar: the editor's status bar parts shown or left out }
     procedure ApplyStatusParts;
     { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
@@ -456,7 +456,7 @@ begin
   TFile.WriteAllText(OptionsFile, Shell.Options.ToJson, TEncoding.UTF8);
 end;
 
-procedure TIdeSettings.ApplySearchOptions(AEditor: TSCCodeEditor);
+procedure TIdeSettings.ApplySearchOptions(AEditor: TCodeEditor);
 begin
   AEditor.FindController.CaseSensitive := Shell.Options.SearchCase;
   AEditor.FindController.WholeWords := Shell.Options.SearchWholeWords;
@@ -474,7 +474,7 @@ begin
   end;
 end;
 
-procedure TIdeSettings.ApplyEditorOptions(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeSettings.ApplyEditorOptions(AEditor: TCodeEditor; const AFileName: string);
 begin
   AEditor.Fonts.Text.Name := Shell.Options.EditorFont;
   AEditor.Fonts.Text.Size := Shell.Options.EditorFontSize;
@@ -589,7 +589,7 @@ begin
             Designed := Designed or (TObject(Child) = TObject(Open.Surface));
           if Designed then
             Continue;
-          if not (Child is TSCCodeEditor) and SameText(Child.Font.Name, OldName) and (Child.Font.Size = OldSize) then
+          if not (Child is TCodeEditor) and SameText(Child.Font.Name, OldName) and (Child.Font.Size = OldSize) then
           begin
             Child.Font.Name := WantedFont;
             Child.Font.Size := WantedSize;
@@ -606,8 +606,8 @@ begin
   Shell.ApplyColorScheme;
   Shell.UpdateTitleBar;
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      ApplyEditorOptions(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      ApplyEditorOptions(TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
   for var Open in Shell.FormDesigner.Designs do
   begin
     Open.Designer.Grid := Shell.Options.GridSize;
@@ -1273,8 +1273,8 @@ begin
     { the open editors' Find: only when the defaults changed (else what their dialogs chose stays) }
     if SearchChanged then
       for var Index := 0 to Shell.Tabs.PageCount - 1 do
-        if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-          ApplySearchOptions(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]));
+        if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+          ApplySearchOptions(TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]));
     var HiddenParts := '';
     for var Index := 0 to High(StatusPartNames) do
       if not PartBoxes[Index].Checked then

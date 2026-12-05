@@ -133,7 +133,7 @@ type
   /// <summary>가상 키보드의 색상 프로퍼티를 Object Inspector 에서 그룹핑하는 서브객체.
   /// 자체 상태를 보관하지 않고 소유 키보드의 색 필드/세터로 위임하므로, 무효화·재도색 로직이
   /// 기존 세터에 그대로 보존됩니다. 모든 색은 clNone 이면 해당 테마 토큰을 따릅니다.</summary>
-  TVKColors = class(TSCProperty)
+  TVKColors = class(TProperty)
   private
     FKb: TVirtualKeyboard;
     function  GetBackgroundColor: TColor;
@@ -186,7 +186,7 @@ type
   /// <summary>가상 키보드의 표시(가시성) 프로퍼티를 Object Inspector 에서 그룹핑하는 서브객체.
   /// 자체 상태를 보관하지 않고 소유 키보드의 표시 필드/세터로 위임하므로, 레이아웃 재구성 로직이
   /// 기존 세터에 그대로 보존됩니다.</summary>
-  TVKVisibility = class(TSCProperty)
+  TVKVisibility = class(TProperty)
   private
     FKb: TVirtualKeyboard;
     function  GetShowArrows: Boolean;
@@ -366,24 +366,24 @@ type
     function  WantKeyDlgCode: Word; override;
 
     // ISCAccessible — 온스크린 키보드 접근성(루트=urGroup, 각 키=urButton)
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -2536,7 +2536,7 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TVirtualKeyboard.UIARole: TSCUIARole;
+function TVirtualKeyboard.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -2551,7 +2551,7 @@ begin
   Result := GetText;
 end;
 
-function TVirtualKeyboard.UIAPatterns: TSCUIAPatterns;
+function TVirtualKeyboard.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -2566,7 +2566,7 @@ begin
   // 루트 자체는 호출 동작이 없다
 end;
 
-function TVirtualKeyboard.UIAToggleState: TSCUIAToggle;
+function TVirtualKeyboard.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2586,7 +2586,7 @@ begin
   Text := AValue;
 end;
 
-function TVirtualKeyboard.UIAElements: TSCUIAElements;
+function TVirtualKeyboard.UIAElements: TUIAElements;
 begin
   EnsureLayout;
 
@@ -2647,9 +2647,9 @@ begin
   // 키는 토글 개념이 없다
 end;
 
-function TVirtualKeyboard.UIARange: TSCUIARange;
+function TVirtualKeyboard.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TVirtualKeyboard.UIARangeSetValue(const AValue: Double);

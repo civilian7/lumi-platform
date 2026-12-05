@@ -97,7 +97,7 @@ begin
     Exit;
   end;
 
-  var Records := TSCCsv.ReadAll(FRows.Text, TSCCsvOptions.Default);
+  var Records := TCsv.ReadAll(FRows.Text, TCsvOptions.Default);
   FFilling := True;
   DisableControls;
   try
@@ -162,7 +162,7 @@ begin
 
   FFilling := True;
   try
-    FRows.Text := TSCCsv.WriteAll(Records, TSCCsvOptions.Default);
+    FRows.Text := TCsv.WriteAll(Records, TCsvOptions.Default);
   finally
     FFilling := False;
   end;

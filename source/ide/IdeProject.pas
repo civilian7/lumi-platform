@@ -287,7 +287,7 @@ begin
   { cancel: lumi and the compiler under it }
   Cancelled := True;
   if ProcessId <> 0 then
-    TSCProcess.KillTree(ProcessId);
+    TProcess.KillTree(ProcessId);
 end;
 
 procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
@@ -1189,10 +1189,10 @@ begin
               var Arguments: TArray<string> := [ACommand, Folder, '--json', '--progress'];
               if Shell.BuildForDebugging then
                 Arguments := Arguments + ['--debug'];
-              var Options := TSCProcOptions.Create;
+              var Options := TProcOptions.Create;
               Options.TimeoutMs := 0;
               Options.Encoding := peUtf8;
-              var Process := TSCProcess.Create(Lumi, Arguments, Options);
+              var Process := TProcess.Create(Lumi, Arguments, Options);
               try
                 Process.Start;
                 Watch.ProcessId := Process.Pid;
@@ -1615,7 +1615,7 @@ begin
     Code.Add('');
     Code.Add('{ Made by lumiStudio (Project > Languages, Update Language Files makes it again): the project''s resource');
     Code.Add('  strings registered with SCLang, which reads them from data\lang\<code>\*.lang beside the program.');
-    Code.Add('  SRes(@SName) is a string in the language chosen: TSCLang.Instance.Change(SCResolveLanguage(''auto'')). }');
+    Code.Add('  SRes(@SName) is a string in the language chosen: TLang.Instance.Change(SCResolveLanguage(''auto'')). }');
     Code.Add('');
     Code.Add('interface');
     Code.Add('');
@@ -1631,7 +1631,7 @@ begin
           Entries := Entries + [Format('    (Res: @%s.%s; Name: ''%s'')', [Item.UnitName, Item.Name, Item.Name])];
       Code.Add('');
       Code.Add('const');
-      Code.Add(Format('  %sItems: array[0..%d] of TSCResStringItem = (', [UnitName.Replace('.', '_'), High(Entries)]));
+      Code.Add(Format('  %sItems: array[0..%d] of TResStringItem = (', [UnitName.Replace('.', '_'), High(Entries)]));
       Code.Add(string.Join(',' + sLineBreak, Entries) + ');');
     end;
     Code.Add('');

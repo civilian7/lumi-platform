@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.Forms,
-  SCAnimEngine,   // TSCAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
+  SCAnimEngine,   // TAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
   SCProperty,
   SCCanvas,
   SCDirect2D,
@@ -117,7 +117,7 @@ type
   ///   말풍선이 한 번 뜨고 사라지면 어느 칸이 문제였는지 알 수 없다.
   ///   새 입력 컨트롤은 이 인터페이스만 구현하면 검증기가 자동으로 알아본다.
   /// </remarks>
-  ISCErrorState = interface
+  IErrorState = interface
     ['{4E8B1C57-2A93-4D06-8F71-6B0C9E3A5D28}']
     /// <summary>오류 사유를 세우거나(문자열) 지운다(빈 문자열).</summary>
     /// <param name="AValue">사용자에게 보일 사유. 빈 문자열이면 정상 상태로 되돌린다.</param>
@@ -133,10 +133,10 @@ type
   /// <remarks>
   ///   규칙(<c>Required</c>·<c>MinLength</c>·<c>Pattern</c>·<c>OnValidate</c>)은 컨트롤에 선언해 두고,
   ///   저장 시점에는 폼이 한 번에 모은다 — 저장 단추마다 칸을 나열하던 코드가 한 줄이 된다.
-  ///   주의: 여기서는 <b>판정만</b> 한다. 오류 표시(<see cref="ISCErrorState"/>)·포커스·말풍선은
+  ///   주의: 여기서는 <b>판정만</b> 한다. 오류 표시(<see cref="IErrorState"/>)·포커스·말풍선은
   ///   검증기가 맡는다 — 둘을 섞으면 「판정만 하고 싶은」 호출(저장 단추 활성화)이 불가능해진다.
   /// </remarks>
-  ISCValidatable = interface
+  IValidatable = interface
     ['{9C4D2E71-6B5A-4F38-A2D0-3E7C1B8F5A64}']
     /// <summary>자기 규칙을 평가한다.</summary>
     /// <param name="AError">실패면 사용자에게 보일 사유(항목 이름을 앞에 붙인 완성 문장).</param>
@@ -158,7 +158,7 @@ type
 
 /// <summary>
 ///   오류 사유를 컨트롤의 힌트로 보이고, 지울 때는 앱의 원래 힌트를 되돌린다.
-///   <c>ISCErrorState.SetErrorText</c> 구현이 부른다.
+///   <c>IErrorState.SetErrorText</c> 구현이 부른다.
 /// </summary>
 /// <remarks>
 ///   주의: 되돌리지 않으면 한 번 검증에 걸린 칸은 고친 뒤에도 마우스를 올리면 옛 사유가 뜬다 —
@@ -178,7 +178,7 @@ type
   ///   검증기가 실패한 칸에 포커스를 주기 전에 조상들을 이것으로 연다. 구체 클래스를 알면 하위
   ///   패키지에 의존하게 되므로(페이지 컨트롤은 Widgets 패키지) 인터페이스로 묻는다.
   /// </remarks>
-  ISCRevealHost = interface
+  IRevealHost = interface
     ['{2F7A9D41-8C3E-4B65-9E12-7D0B5A6C3F88}']
     /// <summary><paramref name="AChild"/>(직계 또는 후손)가 보이도록 자신의 상태를 바꾼다.</summary>
     /// <param name="AChild">드러낼 자식.</param>
@@ -261,7 +261,7 @@ type
   ///   Color=clNone 이면 렌더 시 Theme('border') 폴백 + 스타일시트 캐스케이드가 적용된다.
   ///   TBorderedControl / TBorderedGraphicControl 이 소유하며, 변경 시 OnChange 로 소유 컨트롤을 갱신한다.
   /// </summary>
-  TBorder = class(TSCProperty)
+  TBorder = class(TProperty)
   strict private
     FColor: TColor;
     FCornerRadius: Integer;
@@ -349,7 +349,7 @@ type
   ///   모든 SC 커스텀 컨트롤의 베이스 클래스
   /// </summary>
   TSCCustomControl = class(TCustomControl, ILanguage, IThemeable, IThemeObserver,
-    ISCUIAAutomationId, ISCDensityScope)
+    IUIAAutomationId, IDensityScope)
   strict private
     FZoomFactor: Single;   { 앱 줌 누적 배율(1.0=없음) — Sc 가 함께 반영한다 }
     { 디자인 중 왼쪽 단추로 누른 내부 요소 — 놓을 때까지 마우스를 받는다. <see cref="DesignItemAt"/> 참조. }
@@ -362,8 +362,8 @@ type
     FDesignDropTarget: TPersistent;
     FDesignDropRect: TRect;
     FDesignMarkShown: Boolean;
-    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
-    FUIAHost: TSCUIAHost;
+    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
+    FUIAHost: TUIAHost;
     { 주의: <c>CM_ENABLEDCHANGED</c> 는 <b>부모가 꺼져도</b> 온다 — 그때 이 컨트롤의
       <c>Enabled</c> 는 그대로다. 직전 값을 들고 있어야 <b>실제로 바뀐 때만</b> 보낸다. }
     FUIAEnabledLast: Boolean;
@@ -411,14 +411,14 @@ type
     FDefaultTabStop: Boolean;
     FMinHeight: Integer;
     FMinWidth: Integer;
-    FPartTrans: TSCPartTransition;   { 부분(항목·탭)별 hover 전환 진행률 }
+    FPartTrans: TPartTransition;   { 부분(항목·탭)별 hover 전환 진행률 }
     FResizeDragEdge: TResizeEdge;
     FResizeDragging: Boolean;
     FResizeDragOriginal: Integer;
     FResizeDragStart: Integer;
     FResizeEdges: TResizeEdges;
     FResolvedDensity: TDensity;
-    FStateAnim: TSCAnimHandle;
+    FStateAnim: TAnimHandle;
     FStateBlend: Single;
     FStyleClass: string;
     FPrevVisualState: TSCStyleState;
@@ -1276,7 +1276,7 @@ type
     property StyleClass: string read FStyleClass write SetStyleClass;
 
     /// <summary>
-    ///   ISCUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
+    ///   IUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
     ///   빈 문자열을 반환하면 프로바이더가 컴포넌트 <c>Name</c> 으로 폴백한다.
     /// </summary>
     /// <returns><see cref="AutomationId"/> 프로퍼티 값(미지정이면 빈 문자열).</returns>
@@ -1293,7 +1293,7 @@ type
     ///   (다른 유닛, <c>TSCCustomControl</c> 의 자손이 아니다)이 자식을 재귀 갱신할 때 부른다.
     /// </remarks>
     procedure PropagateDensity;
-    /// <summary>ISCDensityScope — 이 컨트롤이 지정한 밀도.</summary>
+    /// <summary>IDensityScope — 이 컨트롤이 지정한 밀도.</summary>
     function  ScopeDensity: TDensity;
 
     /// <summary>
@@ -1530,7 +1530,7 @@ type
   ///   부모 Canvas의 HDC에 D2D로 렌더링합니다.
   /// </summary>
   TSCGraphicControl = class(TGraphicControl, ILanguage, IThemeable, IThemeObserver,
-    ISCUIAAutomationId)
+    IUIAAutomationId)
   private
     FContextMenu: TComponent;
     FZoomFactor: Single;   { 앱 줌 누적 배율(1.0=없음) — Sc 가 함께 반영한다 }
@@ -1733,7 +1733,7 @@ type
     property StyleClass: string read FStyleClass write SetStyleClass;
 
     /// <summary>
-    ///   ISCUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
+    ///   IUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
     ///   빈 문자열을 반환하면 프로바이더가 컴포넌트 <c>Name</c> 으로 폴백한다.
     /// </summary>
     /// <returns><see cref="AutomationId"/> 프로퍼티 값(미지정이면 빈 문자열).</returns>
@@ -2243,10 +2243,10 @@ function SCNextTextPos(const AText: string; APos: Integer): Integer;
 const
   /// <summary>"hot 인 부분이 없음"을 뜻하는 부분 ID. <see cref="TSCCustomControl.ChangeHotPart"/> 참조.</summary>
   /// <remarks>
-  ///   주의: 진행률을 실제로 굴리는 <c>TSCPartTransition</c> 이 정한 값을 그대로 쓴다 — 두 곳에
+  ///   주의: 진행률을 실제로 굴리는 <c>TPartTransition</c> 이 정한 값을 그대로 쓴다 — 두 곳에
   ///   따로 -1 을 적어 두면 한쪽만 바뀌었을 때 조용히 어긋난다.
   /// </remarks>
-  SCNoPart = TSCPartTransition.NoPart;
+  SCNoPart = TPartTransition.NoPart;
 
 /// <summary>
 ///   <paramref name="AMenu"/> 를 <paramref name="AControl"/> 의 컨텍스트 메뉴로 띄운다. 띄웠으면 True.
@@ -2274,13 +2274,13 @@ function SCStoredUnlessDefault(AComponent: TComponent; AIsDefault: Boolean): Boo
 type
   /// <summary>단추의 <c>ModalResult</c> 를 폼 대신 받는 자리 — 폼 안 대화상자(<c>TInlineDialog</c>)가 구현한다.</summary>
   /// <remarks>주의: 이것이 없으면 폼 안 대화상자의 「확인」이 폼의 <c>ModalResult</c> 를 세워, 폼이 모달 대화상자이면 그 창이 닫힌다.</remarks>
-  ISCModalScope = interface
+  IModalScope = interface
     ['{6F1E2B7A-4C3D-4E8F-9A1B-2C3D4E5F6A7B}']
     procedure SetScopeModalResult(AValue: TModalResult);
   end;
 
-/// <summary>부모를 따라 올라가며 가장 가까운 <see cref="ISCModalScope"/> 를 찾는다(폼에서 멈춘다). 없으면 nil.</summary>
-function SCFindModalScope(AControl: TControl): ISCModalScope;
+/// <summary>부모를 따라 올라가며 가장 가까운 <see cref="IModalScope"/> 를 찾는다(폼에서 멈춘다). 없으면 nil.</summary>
+function SCFindModalScope(AControl: TControl): IModalScope;
 
 type
   /// <summary>
@@ -2510,7 +2510,7 @@ type
 function CanFadePopup(AForm: TCustomForm): Boolean;
 begin
   Result := Assigned(AForm) and (SCPopupFadeMs > 0) and
-    TSCAnimEngine.GetEnabled and not TSCAnimEngine.ReducedMotion;
+    TAnimEngine.GetEnabled and not TAnimEngine.ReducedMotion;
 end;
 
 procedure SCAttachPopupOwner(AForm: TCustomForm; AForeground: HWND);
@@ -2554,7 +2554,7 @@ begin
 
   { 주의: 다시 그릴 필요가 없다 — 창 알파만 바뀌므로 무효화를 끈다(AInvalidateTarget=False).
     켜 두면 페이드 내내 팝업 내용 전체가 매 프레임 다시 그려진다. }
-  TSCAnimEngine.Start(AForm, SCPopupFadeMs, ekOutQuad,
+  TAnimEngine.Start(AForm, SCPopupFadeMs, ekOutQuad,
     procedure(AProgress: Single)
     begin
       TFormAlphaAccess(LForm).AlphaBlendValue := Round(255 * AProgress);
@@ -3512,7 +3512,7 @@ begin
   FVisualState := ssNormal;
   FPrevVisualState := ssNormal;
   FStateBlend := 1;
-  FPartTrans := TSCPartTransition.Create(Self);
+  FPartTrans := TPartTransition.Create(Self);
 
   ControlStyle := ControlStyle + [csOpaque];
   { DoubleBuffered 불필요 — D2D DC 렌더타겟이 자체 버퍼링.
@@ -3555,8 +3555,8 @@ begin
     GWheelDelivery.Detach;
   end;
 
-  if TSCGlobal.ShuttingDown then
-    TSCCrashReport.Breadcrumb(ClassName + '.Destroy begin');
+  if TGlobal.ShuttingDown then
+    TCrashReport.Breadcrumb(ClassName + '.Destroy begin');
 
   FStyleCache.Free;
 
@@ -3568,7 +3568,7 @@ begin
 
   // UIA 프로바이더 정리: 내부 참조 무효화(FControl=nil) 후 UIA 프레임워크와 연결 해제.
   // 클라이언트의 잔여 참조가 이후 메서드를 호출해도 nil 가드로 UIA_E_ELEMENTNOTAVAILABLE 반환(dangling 차단).
-  // SendMessage 컨텍스트 예외(RPC_E_CANTCALLOUT) 처리까지 TSCUIAHost.Release 안에 있다.
+  // SendMessage 컨텍스트 예외(RPC_E_CANTCALLOUT) 처리까지 TUIAHost.Release 안에 있다.
   FUIAHost.Release;
 
   UnregisterThemeObserver(Self);
@@ -3586,7 +3586,7 @@ end;
 
 function TSCCustomControl.UIAAutomationId: string;
 begin
-  // 미지정이면 빈 문자열 — 프로바이더(TSCUIAProvider.RootAutomationId)가 컴포넌트 Name 으로 폴백한다.
+  // 미지정이면 빈 문자열 — 프로바이더(TUIAProvider.RootAutomationId)가 컴포넌트 Name 으로 폴백한다.
   Result := FAutomationId;
 end;
 
@@ -4504,7 +4504,7 @@ begin
   end;
 end;
 
-function SCFindModalScope(AControl: TControl): ISCModalScope;
+function SCFindModalScope(AControl: TControl): IModalScope;
 begin
   Result := nil;
   if not Assigned(AControl) then
@@ -4515,7 +4515,7 @@ begin
   var LParent := AControl.Parent;
   while Assigned(LParent) and not (LParent is TCustomForm) do
   begin
-    if Supports(LParent, ISCModalScope, Result) then
+    if Supports(LParent, IModalScope, Result) then
     begin
       Exit;
     end;
@@ -4665,7 +4665,7 @@ end;
 
 function TSCCustomControl.EnsureStyleCacheFresh(out AScopeSheet: TStyleSheet; out AScopeGen: Integer): Boolean;
 begin
-  // 부모 폼이 ISCStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
+  // 부모 폼이 IStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
   var LScope := ScOwningStyleForm(Self);
   AScopeSheet := nil;
   AScopeGen := 0;
@@ -4809,12 +4809,12 @@ begin
   { 주의: 직전 전환이 아직 돌고 있으면 끊는다 — 두 트랙이 같은 FStateBlend 를 쓰면 값이 튄다.
     (전환 시간 안에 hover 를 여러 번 넘나들면 실제로 일어난다.) 핸들로 이 트랙만
     골라 끊어야 한다 — CancelFor(Self) 는 접기·전환 같은 다른 목적의 트랙까지 죽인다. }
-  TSCAnimEngine.Cancel(FStateAnim);
+  TAnimEngine.Cancel(FStateAnim);
 
   { 주의: 엔진이 대상 파괴를 감시하므로 여기서 수명을 따로 챙기지 않아도 된다.
     "동작 줄이기" 환경에서는 엔진이 트랙을 만들지 않고 진행률 1 을 즉시 준다. }
   var LSelf := Self;
-  FStateAnim := TSCAnimEngine.Start(Self, StateTransitionMs(FPrevVisualState, FVisualState), ekOutCubic,
+  FStateAnim := TAnimEngine.Start(Self, StateTransitionMs(FPrevVisualState, FVisualState), ekOutCubic,
     procedure(AProgress: Single)
     begin
       LSelf.FStateBlend := AProgress;
@@ -4840,7 +4840,7 @@ begin
   end;
 
   { 디자이너에서는 즉시 바뀌어야 한다 — 폼을 편집하는데 색이 흐르면 방해만 된다.
-    주의: 진행률을 굴리는 일은 TSCPartTransition 이 한다 — 컨트롤 전체 전환과 별개의
+    주의: 진행률을 굴리는 일은 TPartTransition 이 한다 — 컨트롤 전체 전환과 별개의
       트랙이라, 마우스가 닫기 버튼에 올라가 둘이 동시에 시작돼도 서로 끊지 않는다. }
   if not FAnimateStateChanges or (csDesigning in ComponentState) then
   begin
@@ -4945,7 +4945,7 @@ end;
 
 procedure TSCCustomControl.SettleTransitions;
 begin
-  TSCAnimEngine.Cancel(FStateAnim);
+  TAnimEngine.Cancel(FStateAnim);
   FStateAnim := 0;
   FPrevVisualState := FVisualState;
   FStateBlend := 1;
@@ -5218,7 +5218,7 @@ end;
 
 procedure TSCCustomControl.WMGetObject(var AMessage: TMessage);
 begin
-  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
+  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
   begin
     inherited;
@@ -5590,7 +5590,7 @@ begin
     TStyleManager.Instance.EnsureDesignLoaded;
   end;
 
-  // 부모 폼이 ISCStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
+  // 부모 폼이 IStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
   var LScope := ScOwningStyleForm(Self);
   var LScopeSheet: TStyleSheet := nil;
   var LScopeGen := 0;

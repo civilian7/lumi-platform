@@ -21,7 +21,7 @@ type
 
   /// <summary>대소문자를 구분하지 않는 이름으로 값을 저장하고 형식별로 읽는 인터페이스.</summary>
   /// <remarks>주의: 형식별 설정 메서드와 속성으로 객체가 저장된 이름을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
-  ISCValue = interface
+  IValue = interface
     ['{BF5BB787-6517-4FD7-B11B-8C5E6FF8ED5D}']
     {$REGION 'Getter/Setter'}
     /// <summary>지정한 이름의 논리값을 반환하며, 항목이 없으면 EValueNotFound를 발생시킨다.</summary>
@@ -107,9 +107,9 @@ type
 
   /// <summary>대소문자를 구분하지 않는 이름으로 값을 저장하며, 소멸할 때 저장된 객체를 해제한다.</summary>
   /// <remarks>주의: 형식별 설정 메서드와 속성으로 객체가 저장된 이름을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
-  TSCValue = class(TInterfacedObject, ISCValue)
+  TSCValue = class(TInterfacedObject, IValue)
   strict private
-    FItems: ISCMap<string, TValue>;
+    FItems: IMap<string, TValue>;
     /// <summary>
     ///   대문자 키 → 마지막으로 쓴 원래 이름. 조회는 대소문자를 무시하지만(FItems), JSON 으로 내보낼 때는 원래 이름을
     ///   살린다 — 대문자로 내보내면({"ID":…}) JSON 쪽(대소문자 구분)에서 키를 못 찾는다.
@@ -143,7 +143,7 @@ type
     destructor Destroy; override;
 
     /// <summary>빈 TSCValue를 생성해 참조 카운트로 관리되는 ISCValue로 반환한다.</summary>
-    class function New: ISCValue; static;
+    class function New: IValue; static;
 
     /// <summary>지정한 이름에 TValue를 추가하거나 덮어쓰며, 교체되는 객체는 다른 항목에서 참조하지 않으면 해제한다.</summary>
     /// <remarks>주의: 기존 항목과 대소문자만 다른 이름에 다른 값을 쓰면 기존 항목을 별도 참조로 판단해 교체되는 객체를 해제하지 않을 수 있다.</remarks>
@@ -189,15 +189,15 @@ type
   end;
 
   /// <summary>
-  ///   TSCValues 딕셔너리(doOwnsValues)가 소유하는 TSCValue 전용 서브클래스.
+  ///   TValues 딕셔너리(doOwnsValues)가 소유하는 TSCValue 전용 서브클래스.
   ///   TSCValue 는 TInterfacedObject(참조 카운트) 이므로, 소유 딕셔너리가 값을 Free 하는 동시에
-  ///   누군가 ISCValue 인터페이스로 참조하면 조기/이중 해제가 발생한다. 이 서브클래스는
+  ///   누군가 IValue 인터페이스로 참조하면 조기/이중 해제가 발생한다. 이 서브클래스는
   ///   _AddRef/_Release 를 무력화(-1)하여 딕셔너리를 유일 소유자로 만든다.
   ///   (독립적으로 인터페이스 수명관리가 필요한 곳은 여전히 TSCValue 를 그대로 사용한다.)
-  ///   ISCValue 를 다시 명시(re-list)해야 새 인터페이스 메서드 테이블이 이 클래스의
+  ///   IValue 를 다시 명시(re-list)해야 새 인터페이스 메서드 테이블이 이 클래스의
   ///   _AddRef/_Release 에 바인딩된다.
   /// </summary>
-  TSCOwnedValue = class(TSCValue, ISCValue)
+  TOwnedValue = class(TSCValue, IValue)
   protected
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
@@ -205,7 +205,7 @@ type
 
   /// <summary>대소문자를 구분하지 않는 그룹 이름으로 값 집합을 관리하는 인터페이스.</summary>
   /// <remarks>주의: 그룹의 형식별 속성이나 설정 메서드로 객체가 저장된 항목을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
-  ISCValues = interface
+  IValues = interface
     ['{71F2456C-5B8F-43CF-B200-2D21D5883368}']
     {$REGION 'Getter/Setter'}
     /// <summary>지정한 그룹에서 이름에 해당하는 논리값을 읽는다.</summary>
@@ -279,9 +279,9 @@ type
 
   /// <summary>이름별 값 집합을 소유하고 그룹과 항목 이름으로 값에 접근한다.</summary>
   /// <remarks>주의: 그룹의 형식별 속성이나 설정 메서드로 객체가 저장된 항목을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
-  TSCValues = class(TInterfacedObject, ISCValues)
+  TValues = class(TInterfacedObject, IValues)
   strict private
-    FItems: ISCMap<string, TSCValue>;
+    FItems: IMap<string, TSCValue>;
   private
     {$REGION 'Getter/Setter'}
     function  GetBoolean(const AGroupName, AValueName: string): Boolean;
@@ -533,7 +533,7 @@ begin
     Result := LValue.IsObject;
 end;
 
-class function TSCValue.New: ISCValue;
+class function TSCValue.New: IValue;
 begin
   Result := TSCValue.Create;
 end;
@@ -649,15 +649,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCOwnedValue'}
+{$REGION 'TOwnedValue'}
 
-function TSCOwnedValue._AddRef: Integer;
+function TOwnedValue._AddRef: Integer;
 begin
   { 참조 카운트 무력화 — 소유 딕셔너리(doOwnsValues)가 유일 소유자 }
   Result := -1;
 end;
 
-function TSCOwnedValue._Release: Integer;
+function TOwnedValue._Release: Integer;
 begin
   { 참조 카운트 무력화 — 인터페이스 참조가 해제해도 객체를 Free 하지 않음 }
   Result := -1;
@@ -665,124 +665,124 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCValues'}
+{$REGION 'TValues'}
 
-constructor TSCValues.Create;
+constructor TValues.Create;
 begin
   inherited;
 
   Fitems := TSCStringMap<TSCValue>.Create([doOwnsValues]);
 end;
 
-destructor TSCValues.Destroy;
+destructor TValues.Destroy;
 begin
   inherited;
 end;
 
-function TSCValues.Add(const AName: string): TSCValue;
+function TValues.Add(const AName: string): TSCValue;
 begin
-  { doOwnsValues 딕셔너리가 소유하므로 참조 카운트 없는 TSCOwnedValue 로 생성(조기/이중 해제 방지) }
-  Result := TSCOwnedValue.Create;
+  { doOwnsValues 딕셔너리가 소유하므로 참조 카운트 없는 TOwnedValue 로 생성(조기/이중 해제 방지) }
+  Result := TOwnedValue.Create;
   FItems.Add(AName, Result);
 end;
 
-procedure TSCValues.Clear;
+procedure TValues.Clear;
 begin
   FItems.Clear;
 end;
 
-function TSCValues.Exists(const AName: string): Boolean;
+function TValues.Exists(const AName: string): Boolean;
 begin
   Result := FItems.Exists(AName);
 end;
 
-function TSCValues.GetBoolean(const AGroupName, AValueName: string): Boolean;
+function TValues.GetBoolean(const AGroupName, AValueName: string): Boolean;
 begin
   Result := GetGroup(AGroupName).B[AValueName];
 end;
 
-function TSCValues.GetCount: Integer;
+function TValues.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCValues.GetDateTime(const AGroupName, AValueName: string): TDateTime;
+function TValues.GetDateTime(const AGroupName, AValueName: string): TDateTime;
 begin
   Result := GetGroup(AGroupName).d[AValueName];
 end;
 
-function TSCValues.GetExtended(const AGroupName, AValueName: string): Extended;
+function TValues.GetExtended(const AGroupName, AValueName: string): Extended;
 begin
   Result := GetGroup(AGroupName).E[AValueName];
 end;
 
-function TSCValues.GetGroup(const AName: string): TSCValue;
+function TValues.GetGroup(const AName: string): TSCValue;
 begin
   if not FItems.Get(AName, Result) then
     raise EGroupNotFound.CreateFmt('Group not found: %s', [AName]);
 end;
 
-function TSCValues.GetGroupNames: TArray<string>;
+function TValues.GetGroupNames: TArray<string>;
 begin
   Result := FItems.Keys;
 end;
 
-function TSCValues.GetInt64(const AGroupName, AValueName: string): Int64;
+function TValues.GetInt64(const AGroupName, AValueName: string): Int64;
 begin
   Result := GetGroup(AGroupName).L[AValueName];
 end;
 
-function TSCValues.GetInteger(const AGroupName, AValueName: string): Integer;
+function TValues.GetInteger(const AGroupName, AValueName: string): Integer;
 begin
   Result := GetGroup(AGroupName).I[AValueName];
 end;
 
-function TSCValues.GetObject(const AGroupName, AValueName: string): TObject;
+function TValues.GetObject(const AGroupName, AValueName: string): TObject;
 begin
   Result := GetGroup(AGroupName).O[AValueName];
 end;
 
-function TSCValues.GetString(const AGroupName, AValueName: string): string;
+function TValues.GetString(const AGroupName, AValueName: string): string;
 begin
   Result := GetGroup(AGroupName).S[AValueName];
 end;
 
-procedure TSCValues.Remove(const AName: string);
+procedure TValues.Remove(const AName: string);
 begin
   FItems.Remove(AName.ToLower());
 end;
 
-procedure TSCValues.SetBoolean(const AGroupName, AValueName: string; const Value: Boolean);
+procedure TValues.SetBoolean(const AGroupName, AValueName: string; const Value: Boolean);
 begin
   GetGroup(AGroupName).B[AValueName] := Value;
 end;
 
-procedure TSCValues.SetDateTime(const AGroupName, AValueName: string; const Value: TDateTime);
+procedure TValues.SetDateTime(const AGroupName, AValueName: string; const Value: TDateTime);
 begin
   GetGroup(AGroupName).d[AValueName] := Value;
 end;
 
-procedure TSCValues.SetExtended(const AGroupName, AValueName: string; const Value: Extended);
+procedure TValues.SetExtended(const AGroupName, AValueName: string; const Value: Extended);
 begin
   GetGroup(AGroupName).E[AValueName] := Value;
 end;
 
-procedure TSCValues.SetInt64(const AGroupName, AValueName: string; const Value: Int64);
+procedure TValues.SetInt64(const AGroupName, AValueName: string; const Value: Int64);
 begin
   GetGroup(AGroupName).L[AValueName] := Value;
 end;
 
-procedure TSCValues.SetInteger(const AGroupName, AValueName: string; const Value: Integer);
+procedure TValues.SetInteger(const AGroupName, AValueName: string; const Value: Integer);
 begin
   GetGroup(AGroupName).I[AValueName] := Value;
 end;
 
-procedure TSCValues.SetObject(const AGroupName, AValueName: string; const Value: TObject);
+procedure TValues.SetObject(const AGroupName, AValueName: string; const Value: TObject);
 begin
   GetGroup(AGroupName).O[AValueName] := Value;
 end;
 
-procedure TSCValues.SetString(const AGroupName, AValueName, Value: string);
+procedure TValues.SetString(const AGroupName, AValueName, Value: string);
 begin
   GetGroup(AGroupName).S[AValueName] := Value;
 end;

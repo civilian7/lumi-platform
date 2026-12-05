@@ -27,7 +27,7 @@ type
   ///   한다 — 그 다형성이 이 인터페이스의 존재 이유다. 화면 하나를 직접 아는 코드에서는
   ///   그 폼의 메서드를 그냥 부르면 되고, 이것이 필요 없다.
   /// </remarks>
-  ISCVoiceTarget = interface
+  IVoiceTarget = interface
     ['{2E7A9C41-5B36-4D08-9F1A-7C4E2B85A0D3}']
 
     /// <summary>

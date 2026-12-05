@@ -81,7 +81,7 @@ begin
   AHeight := 0;
   Result := False;
 
-  if (Length(AData) = 0) or not TSCWic.IsAvailable then
+  if (Length(AData) = 0) or not TWic.IsAvailable then
   begin
     Exit;
   end;
@@ -89,7 +89,7 @@ begin
   var LStream := TStreamAdapter.Create(TBytesStream.Create(AData), soOwned) as IStream;
 
   var LDecoder: IWICBitmapDecoder;
-  if Failed(TSCWic.Factory.CreateDecoderFromStream(LStream, GUID_NULL, WICDecodeMetadataCacheOnDemand,
+  if Failed(TWic.Factory.CreateDecoderFromStream(LStream, GUID_NULL, WICDecodeMetadataCacheOnDemand,
     LDecoder)) then
   begin
     Exit;

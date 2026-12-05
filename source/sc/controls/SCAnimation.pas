@@ -38,10 +38,10 @@ type
     FAutoReverse: Boolean;
     FDelay: Integer;
     FDuration: Integer;
-    FEase: TSCEaseKind;
+    FEase: TEaseKind;
     FLoop: Boolean;
     FEnabled: Boolean;
-    FHandle: TSCAnimHandle;
+    FHandle: TAnimHandle;
     { Start 를 부를 때마다 하나씩 는다 — 시작 도중 OnFinish 가 다시 시작했는지 가린다. }
     FStartSerial: Integer;
     FPropertyName: string;
@@ -54,11 +54,11 @@ type
   protected
     /// <summary>실제 애니메이션을 건다. 파생이 값 종류에 맞게 구현한다.</summary>
     /// <returns>엔진 손잡이. 즉시 완료됐으면 0.</returns>
-    function  DoStart: TSCAnimHandle; virtual; abstract;
+    function  DoStart: TAnimHandle; virtual; abstract;
     /// <summary>대상이 사라지면 참조를 끊는다.</summary>
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
 
-    property Handle: TSCAnimHandle read FHandle;
+    property Handle: TAnimHandle read FHandle;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -77,7 +77,7 @@ type
     function IsRunning: Boolean;
   protected
     /// <summary>이 컴포넌트의 설정을 엔진 옵션으로 옮긴다.</summary>
-    function  BuildOptions: TSCAnimOptions;
+    function  BuildOptions: TAnimOptions;
   published
     /// <summary>끝나면 거꾸로 한 번 더 돌아옵니다. Loop 과 함께 쓰면 왕복을 되풀이합니다.</summary>
     property AutoReverse: Boolean read FAutoReverse write FAutoReverse default False;
@@ -91,7 +91,7 @@ type
     /// <summary>진행 시간(밀리초).</summary>
     property Duration: Integer read FDuration write FDuration default 250;
     /// <summary>이징 곡선.</summary>
-    property Ease: TSCEaseKind read FEase write FEase default ekOutCubic;
+    property Ease: TEaseKind read FEase write FEase default ekOutCubic;
     /// <summary>False 면 <see cref="Start"/> 가 아무 일도 하지 않습니다.</summary>
     property Enabled: Boolean read FEnabled write FEnabled default True;
     /// <summary>움직일 프로퍼티 이름. 대상의 <c>published</c> 프로퍼티여야 합니다.</summary>
@@ -111,7 +111,7 @@ type
   private
     FStopValue: Integer;
   protected
-    function DoStart: TSCAnimHandle; override;
+    function DoStart: TAnimHandle; override;
   published
     /// <summary>목표값. 시작값은 <b>시작 시점의 현재값</b>입니다.</summary>
     property StopValue: Integer read FStopValue write FStopValue default 0;
@@ -123,7 +123,7 @@ type
   private
     FStopValue: Byte;
   protected
-    function DoStart: TSCAnimHandle; override;
+    function DoStart: TAnimHandle; override;
   published
     /// <summary>목표값(0..255). 시작값은 시작 시점의 현재값입니다.</summary>
     property StopValue: Byte read FStopValue write FStopValue default 0;
@@ -135,7 +135,7 @@ type
   private
     FStopValue: TColor;
   protected
-    function DoStart: TSCAnimHandle; override;
+    function DoStart: TAnimHandle; override;
   public
     /// <summary>목표 색을 선언한 기본값(clNone)으로 두고 만든다.</summary>
     /// <param name="AOwner">소유자.</param>
@@ -155,7 +155,7 @@ type
   private
     FStopValue: Single;
   protected
-    function DoStart: TSCAnimHandle; override;
+    function DoStart: TAnimHandle; override;
   published
     /// <summary>목표값. 시작값은 시작 시점의 현재값입니다.</summary>
     property StopValue: Single read FStopValue write FStopValue;
@@ -251,7 +251,7 @@ begin
     Exit;
   end;
 
-  TSCAnimEngine.Cancel(FHandle);
+  TAnimEngine.Cancel(FHandle);
   FHandle := 0;
 end;
 
@@ -259,12 +259,12 @@ function TCustomAnimation.IsRunning: Boolean;
 begin
   { 주의: 대상 단위로 묻지 않는다 — 같은 대상·프로퍼티의 다른 애니메이션이 시작하며 이 트랙을 취소해도(콜백 없음)
     그쪽이 도는 동안 True 였다. }
-  Result := TSCAnimEngine.IsActive(FHandle);
+  Result := TAnimEngine.IsActive(FHandle);
 end;
 
-function TCustomAnimation.BuildOptions: TSCAnimOptions;
+function TCustomAnimation.BuildOptions: TAnimOptions;
 begin
-  Result := TSCAnimOptions.Default;
+  Result := TAnimOptions.Default;
   Result.DelayMs := FDelay;
   Result.Loop := FLoop;
   Result.AutoReverse := FAutoReverse;
@@ -274,7 +274,7 @@ end;
 
 {$REGION '값 종류별'}
 
-function TIntAnimation.DoStart: TSCAnimHandle;
+function TIntAnimation.DoStart: TAnimHandle;
 begin
   var LSelf := Self;
   Result := TAnimate.Int(Target, PropertyName, FStopValue, Duration, Ease,
@@ -289,7 +289,7 @@ begin
     BuildOptions);
 end;
 
-function TByteAnimation.DoStart: TSCAnimHandle;
+function TByteAnimation.DoStart: TAnimHandle;
 begin
   var LSelf := Self;
   Result := TAnimate.Byte_(Target, PropertyName, FStopValue, Duration, Ease,
@@ -311,7 +311,7 @@ begin
   FStopValue := clNone;
 end;
 
-function TColorAnimation.DoStart: TSCAnimHandle;
+function TColorAnimation.DoStart: TAnimHandle;
 begin
   var LSelf := Self;
   Result := TAnimate.Color(Target, PropertyName, FStopValue, Duration, Ease,
@@ -326,7 +326,7 @@ begin
     BuildOptions);
 end;
 
-function TFloatAnimation.DoStart: TSCAnimHandle;
+function TFloatAnimation.DoStart: TAnimHandle;
 begin
   var LSelf := Self;
   Result := TAnimate.Float(Target, PropertyName, FStopValue, Duration, Ease,

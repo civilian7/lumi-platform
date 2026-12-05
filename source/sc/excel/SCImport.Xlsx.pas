@@ -36,10 +36,10 @@ resourcestring
 
 type
   /// <summary>xlsx 읽기 중의 오류.</summary>
-  ESCXlsxImportError = class(Exception);
+  EXlsxImportError = class(Exception);
 
   /// <summary>병합된 칸 하나. 좌표는 <b>0-based</b>(엑셀의 1-based 가 아니다).</summary>
-  TSCXlsxMergeInfo = record
+  TXlsxMergeInfo = record
     Row: Integer;
     Col: Integer;
     /// <summary>합쳐진 행 수. 1 이상.</summary>
@@ -55,34 +55,34 @@ type
   ///   날짜만은 예외로 <c>TDateTime</c> 을 지역 서식 문자열로 푼다 — 직렬 숫자를 그대로 내면
   ///   사람이 읽을 수 없기 때문이다.
   /// </remarks>
-  TSCXlsxSheetData = record
+  TXlsxSheetData = record
     Name: string;
     RowCount: Integer;
     ColCount: Integer;
     /// <summary><c>[행][열]</c>, 0-based.</summary>
     Cells: TArray<TArray<string>>;
-    Merges: TArray<TSCXlsxMergeInfo>;
+    Merges: TArray<TXlsxMergeInfo>;
 
     /// <summary>범위를 벗어나면 예외 대신 빈 문자열을 준다.</summary>
     function Cell(ARow, ACol: Integer): string;
   end;
 
   /// <summary>xlsx 읽기 진입점(클래스 메서드).</summary>
-  TSCXlsxImport = class
+  TXlsxImport = class
   strict private
     class function CellText(ASheet: Pointer; ARow, ACol: Integer): string; static;
     class function HandleText(AProc: TFunc<PWideChar, Integer, Integer>): string; static;
     class function OpenBook(const AFileName: string): Pointer; static;
   public
     /// <summary>워크북의 시트 이름을 순서대로 돌려줍니다.</summary>
-    /// <exception cref="ESCXlsxImportError">파일이 없거나 열 수 없을 때.</exception>
+    /// <exception cref="EXlsxImportError">파일이 없거나 열 수 없을 때.</exception>
     class function SheetNames(const AFileName: string): TArray<string>;
     /// <summary>인덱스로 시트 하나를 읽습니다(0 = 첫 시트).</summary>
-    /// <exception cref="ESCXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
-    class function ReadSheet(const AFileName: string; ASheetIndex: Integer = 0): TSCXlsxSheetData; overload;
+    /// <exception cref="EXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
+    class function ReadSheet(const AFileName: string; ASheetIndex: Integer = 0): TXlsxSheetData; overload;
     /// <summary>이름으로 시트 하나를 읽습니다.</summary>
-    /// <exception cref="ESCXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
-    class function ReadSheet(const AFileName, ASheetName: string): TSCXlsxSheetData; overload;
+    /// <exception cref="EXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
+    class function ReadSheet(const AFileName, ASheetName: string): TXlsxSheetData; overload;
   end;
 
 const
@@ -98,8 +98,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCXlsxSheetData'}
-function TSCXlsxSheetData.Cell(ARow, ACol: Integer): string;
+{$REGION 'TXlsxSheetData'}
+function TXlsxSheetData.Cell(ARow, ACol: Integer): string;
 begin
   Result := '';
 
@@ -117,8 +117,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCXlsxImport'}
-class function TSCXlsxImport.HandleText(AProc: TFunc<PWideChar, Integer, Integer>): string;
+{$REGION 'TXlsxImport'}
+class function TXlsxImport.HandleText(AProc: TFunc<PWideChar, Integer, Integer>): string;
 begin
   Result := '';
 
@@ -151,7 +151,7 @@ begin
   end;
 end;
 
-class function TSCXlsxImport.CellText(ASheet: Pointer; ARow, ACol: Integer): string;
+class function TXlsxImport.CellText(ASheet: Pointer; ARow, ACol: Integer): string;
 begin
   Result := '';
 
@@ -179,11 +179,11 @@ begin
     end);
 end;
 
-class function TSCXlsxImport.OpenBook(const AFileName: string): Pointer;
+class function TXlsxImport.OpenBook(const AFileName: string): Pointer;
 begin
   if not TFile.Exists(AFileName) then
   begin
-    raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxFileNotFound), [AFileName]);
+    raise EXlsxImportError.CreateFmt(SRes(@SXlsxFileNotFound), [AFileName]);
   end;
 
   try
@@ -192,7 +192,7 @@ begin
     { delay-load 실패는 raw EExternalException 으로 올라온다 — 도메인 예외로 바꾼다. }
     on E: EExternalException do
     begin
-      raise ESCXlsxImportError.Create(SRes(@SXlsxReadEngineLoadFailed));
+      raise EXlsxImportError.Create(SRes(@SXlsxReadEngineLoadFailed));
     end;
   end;
 
@@ -207,14 +207,14 @@ begin
 
     if LReason <> '' then
     begin
-      raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxOpenFailedReason), [AFileName, LReason]);
+      raise EXlsxImportError.CreateFmt(SRes(@SXlsxOpenFailedReason), [AFileName, LReason]);
     end;
 
-    raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxOpenFailed), [AFileName]);
+    raise EXlsxImportError.CreateFmt(SRes(@SXlsxOpenFailed), [AFileName]);
   end;
 end;
 
-class function TSCXlsxImport.SheetNames(const AFileName: string): TArray<string>;
+class function TXlsxImport.SheetNames(const AFileName: string): TArray<string>;
 begin
   Result := nil;
 
@@ -240,17 +240,17 @@ begin
   end;
 end;
 
-class function TSCXlsxImport.ReadSheet(const AFileName: string;
-  ASheetIndex: Integer = 0): TSCXlsxSheetData;
+class function TXlsxImport.ReadSheet(const AFileName: string;
+  ASheetIndex: Integer = 0): TXlsxSheetData;
 begin
-  Result := Default(TSCXlsxSheetData);
+  Result := Default(TXlsxSheetData);
 
   var LBook := OpenBook(AFileName);
   try
     var LSheet := SCXLSX_OpenSheet(LBook, ASheetIndex);
     if LSheet = nil then
     begin
-      raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxSheetNotFound), [IntToStr(ASheetIndex)]);
+      raise EXlsxImportError.CreateFmt(SRes(@SXlsxSheetNotFound), [IntToStr(ASheetIndex)]);
     end;
 
     try
@@ -274,7 +274,7 @@ begin
 
       if Int64(LRows) * LCols > SC_XLSX_MAX_CELLS then
       begin
-        raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxTooManyCells), [LRows, LCols]);
+        raise EXlsxImportError.CreateFmt(SRes(@SXlsxTooManyCells), [LRows, LCols]);
       end;
 
       Result.RowCount := LRows;
@@ -326,7 +326,7 @@ begin
   end;
 end;
 
-class function TSCXlsxImport.ReadSheet(const AFileName, ASheetName: string): TSCXlsxSheetData;
+class function TXlsxImport.ReadSheet(const AFileName, ASheetName: string): TXlsxSheetData;
 begin
   var LNames := SheetNames(AFileName);
 
@@ -338,7 +338,7 @@ begin
     end;
   end;
 
-  raise ESCXlsxImportError.CreateFmt(SRes(@SXlsxSheetNotFound), [ASheetName]);
+  raise EXlsxImportError.CreateFmt(SRes(@SXlsxSheetNotFound), [ASheetName]);
 end;
 {$ENDREGION}
 

@@ -7,7 +7,7 @@ interface
 
 type
   /// <summary>화면 행 하나 — 어느 줄의 몇 번째 행이며 줄 안의 어느 구간인가.</summary>
-  TSCWrapRow = record
+  TWrapRow = record
     /// <summary>텍스트 줄(0 기반).</summary>
     Line: Integer;
     /// <summary>그 줄 안에서 몇 번째 행인가(0 = 첫 행).</summary>
@@ -21,7 +21,7 @@ type
   end;
 
   /// <summary>줄 하나를 나눈 결과 — 같은 글을 같은 측정 조건(폭·글꼴·탭)으로 나누면 늘 같으므로 다시 재지 않고 쓴다.</summary>
-  TSCWrapLineMeasure = record
+  TWrapLineMeasure = record
     /// <summary>둘째 행부터 각 행의 시작 글자(0 기반). nil = 한 행.</summary>
     Breaks: TArray<Integer>;
     /// <summary>이어지는 행 들여쓰기(px).</summary>
@@ -37,8 +37,8 @@ type
   ///   같은 글 <b>인스턴스</b>(문자열 포인터)이고 배율이 같으면 같은 결과다. 이 기록이 글을 붙잡고 있어 참조가
   ///   둘 이상이므로, 줄 글이 바뀌면 새 문자열이 되어 포인터가 달라진다(쓰기 시 복사).
   /// </remarks>
-  PSCWrapLineSlot = ^TSCWrapLineSlot;
-  TSCWrapLineSlot = record
+  PWrapLineSlot = ^TWrapLineSlot;
+  TWrapLineSlot = record
     /// <summary>나눌 때의 줄 글.</summary>
     Text: string;
     /// <summary>나눌 때의 줄 배율.</summary>
@@ -48,15 +48,15 @@ type
     /// <summary>다른 재구축이 다시 써도 되는 결과인가(그리기 도중·접힌 머리 줄에서 잰 것은 아니다).</summary>
     Reusable: Boolean;
     /// <summary>나눈 결과.</summary>
-    Measure: TSCWrapLineMeasure;
+    Measure: TWrapLineMeasure;
   end;
 
   /// <summary>문서 전체의 행 구간 표.</summary>
-  TSCWrapRows = record
+  TWrapRows = record
   private
     FFirstRow: TArray<Integer>;
     FRowCountOf: TArray<Integer>;
-    FRows: TArray<TSCWrapRow>;
+    FRows: TArray<TWrapRow>;
     procedure Reindex(const AFromLine: Integer);
   public
     /// <summary>표를 짓는다. 배열 넷은 줄 수만큼. 숨은 줄(접힘)은 행이 없다.</summary>
@@ -70,7 +70,7 @@ type
     /// <param name="ASlots">줄마다 기록. 숨은 줄의 기록은 읽지 않는다.</param>
     /// <param name="AHidden">줄마다 숨김 여부. 길이는 ASlots 와 같다.</param>
     /// <remarks>줄마다 배열 셋을 따로 만들어 넘기면 그 할당·참조 세기가 5만 줄에서 재구축 비용의 큰 몫이었다.</remarks>
-    procedure Build(const ASlots: TArray<TSCWrapLineSlot>; const AHidden: TArray<Boolean>); overload;
+    procedure Build(const ASlots: TArray<TWrapLineSlot>; const AHidden: TArray<Boolean>); overload;
     /// <summary>줄의 첫 행. 숨은 줄이면 다음 보이는 줄의 첫 행(없으면 RowCount).</summary>
     function  FirstRowOf(const ALine: Integer): Integer;
     /// <summary>표가 아는 줄 수. 줄을 넣거나 지운 뒤 표를 다시 짓지 않았으면 글의 줄 수와 다르다.</summary>
@@ -79,7 +79,7 @@ type
     /// <returns>행 수 변화량(새 - 옛).</returns>
     function  ReplaceLine(const ALine, ALength: Integer; const ABreaks: TArray<Integer>; const AIndent: Integer): Integer;
     /// <summary>행 하나.</summary>
-    function  Row(const ARow: Integer): TSCWrapRow;
+    function  Row(const ARow: Integer): TWrapRow;
     /// <summary>줄의 행 수. 숨은 줄은 0.</summary>
     function  RowCountOf(const ALine: Integer): Integer;
     /// <summary>줄마다 행 수(숨은 줄 0)의 복사본 — 표를 고쳐도 바뀌지 않는다.</summary>
@@ -108,7 +108,7 @@ function SCWrapIndent(const AText: string; const AOffsets: TArray<Integer>; cons
 /// <param name="ASuffix">뒤에서부터 그대로인 줄 수. APrefix + ASuffix 는 옛·새 줄 수를 넘지 않는다.</param>
 /// <param name="ANewCount">새 줄 수.</param>
 /// <remarks>뒤쪽은 비트째 옮긴다 — 기록마다 참조를 늘렸다 줄이지 않으므로 줄 수가 아니라 옮기는 바이트에만 비례한다.</remarks>
-procedure SCSpliceWrapSlots(var ASlots: TArray<TSCWrapLineSlot>; const APrefix, ASuffix, ANewCount: Integer);
+procedure SCSpliceWrapSlots(var ASlots: TArray<TWrapLineSlot>; const APrefix, ASuffix, ANewCount: Integer);
 
 implementation
 
@@ -249,12 +249,12 @@ begin
   end;
 end;
 
-procedure SCSpliceWrapSlots(var ASlots: TArray<TSCWrapLineSlot>; const APrefix, ASuffix, ANewCount: Integer);
+procedure SCSpliceWrapSlots(var ASlots: TArray<TWrapLineSlot>; const APrefix, ASuffix, ANewCount: Integer);
 begin
   var LOldCount := Length(ASlots);
   for var I := APrefix to LOldCount - ASuffix - 1 do
   begin
-    ASlots[I] := Default(TSCWrapLineSlot);
+    ASlots[I] := Default(TWrapLineSlot);
   end;
 
   if ANewCount = LOldCount then
@@ -262,7 +262,7 @@ begin
     Exit;
   end;
 
-  var LSize := SizeOf(TSCWrapLineSlot);
+  var LSize := SizeOf(TWrapLineSlot);
   if ANewCount > LOldCount then
   begin
     SetLength(ASlots, ANewCount);
@@ -291,8 +291,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCWrapRows'}
-procedure TSCWrapRows.Build(const ALineLengths: TArray<Integer>; const ABreaks: TArray<TArray<Integer>>;
+{$REGION 'TWrapRows'}
+procedure TWrapRows.Build(const ALineLengths: TArray<Integer>; const ABreaks: TArray<TArray<Integer>>;
   const AIndents: TArray<Integer>; const AHidden: TArray<Boolean>);
 begin
   var LLineCount := Length(ALineLengths);
@@ -349,7 +349,7 @@ begin
   end;
 end;
 
-procedure TSCWrapRows.Build(const ASlots: TArray<TSCWrapLineSlot>; const AHidden: TArray<Boolean>);
+procedure TWrapRows.Build(const ASlots: TArray<TWrapLineSlot>; const AHidden: TArray<Boolean>);
 begin
   var LLineCount := Length(ASlots);
   SetLength(FRowCountOf, LLineCount);
@@ -380,8 +380,8 @@ begin
       Continue;
     end;
 
-    var LSlot: PSCWrapLineSlot := @ASlots[I];
-    var LTarget: ^TSCWrapRow := @FRows[LRow];
+    var LSlot: PWrapLineSlot := @ASlots[I];
+    var LTarget: ^TWrapRow := @FRows[LRow];
     var LStart := 0;
     for var W := 0 to LRowCount - 1 do
     begin
@@ -409,7 +409,7 @@ begin
   end;
 end;
 
-function TSCWrapRows.FirstRowOf(const ALine: Integer): Integer;
+function TWrapRows.FirstRowOf(const ALine: Integer): Integer;
 begin
   if (ALine < 0) or (ALine >= Length(FFirstRow)) then
   begin
@@ -419,12 +419,12 @@ begin
   Result := FFirstRow[ALine];
 end;
 
-function TSCWrapRows.LineCount: Integer;
+function TWrapRows.LineCount: Integer;
 begin
   Result := Length(FRowCountOf);
 end;
 
-procedure TSCWrapRows.Reindex(const AFromLine: Integer);
+procedure TWrapRows.Reindex(const AFromLine: Integer);
 begin
   var LRow := 0;
   if AFromLine > 0 then
@@ -439,13 +439,13 @@ begin
   end;
 end;
 
-function TSCWrapRows.ReplaceLine(const ALine, ALength: Integer; const ABreaks: TArray<Integer>; const AIndent: Integer): Integer;
+function TWrapRows.ReplaceLine(const ALine, ALength: Integer; const ABreaks: TArray<Integer>; const AIndent: Integer): Integer;
 begin
   var LOldCount := FRowCountOf[ALine];
   var LNewCount := Length(ABreaks) + 1;
   Result := LNewCount - LOldCount;
   var LFirst := FFirstRow[ALine];
-  var LNew: TArray<TSCWrapRow>;
+  var LNew: TArray<TWrapRow>;
   SetLength(LNew, LNewCount);
   var LStart := 0;
   for var W := 0 to LNewCount - 1 do
@@ -475,17 +475,17 @@ begin
   Reindex(ALine);
 end;
 
-function TSCWrapRows.Row(const ARow: Integer): TSCWrapRow;
+function TWrapRows.Row(const ARow: Integer): TWrapRow;
 begin
   Result := FRows[ARow];
 end;
 
-function TSCWrapRows.RowCount: Integer;
+function TWrapRows.RowCount: Integer;
 begin
   Result := Length(FRows);
 end;
 
-function TSCWrapRows.RowCountOf(const ALine: Integer): Integer;
+function TWrapRows.RowCountOf(const ALine: Integer): Integer;
 begin
   if (ALine < 0) or (ALine >= Length(FRowCountOf)) then
   begin
@@ -495,13 +495,13 @@ begin
   Result := FRowCountOf[ALine];
 end;
 
-function TSCWrapRows.RowCounts: TArray<Integer>;
+function TWrapRows.RowCounts: TArray<Integer>;
 begin
   // 주의: 참조를 그대로 넘기면 ReplaceLine 이 원소를 고칠 때 받은 쪽 배열도 함께 바뀐다(동적 배열은 원소 대입에 복사하지 않는다).
   Result := Copy(FRowCountOf);
 end;
 
-function TSCWrapRows.RowOf(const ALine, AChar: Integer; const APreferEnd: Boolean): Integer;
+function TWrapRows.RowOf(const ALine, AChar: Integer; const APreferEnd: Boolean): Integer;
 begin
   var LFirst := FFirstRow[ALine];
   var LCount := FRowCountOf[ALine];

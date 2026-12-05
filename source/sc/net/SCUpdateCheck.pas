@@ -10,7 +10,7 @@ interface
 
 type
   /// <summary>릴리스에 붙은 다운로드 자산 하나.</summary>
-  TSCUpdateAsset = record
+  TUpdateAsset = record
     Name: string;       { 파일 이름 (예: DataChat-Pro-0.55-setup.exe) }
     DownloadUrl: string;{ Browser download URL }
     Size: Int64;        { 바이트 }
@@ -18,7 +18,7 @@ type
   end;
 
   /// <summary>업데이트 확인 결과. 실패해도 예외 없이 Ok=False 로 돌아온다.</summary>
-  TSCUpdateInfo = record
+  TUpdateInfo = record
     Ok: Boolean;             { API 호출 성공? }
     HasUpdate: Boolean;      { 최신 > 현재? }
     Current: string;         { 1.2.3 형식 — GetAppVersion에서 뒤 4번째 자리 제거 }
@@ -26,13 +26,13 @@ type
     ReleaseUrl: string;      { GitHub html_url }
     ReleaseNotes: string;    { body (요약) }
     ErrorMsg: string;        { Ok=False일 때 원인 }
-    Assets: TArray<TSCUpdateAsset>; { 다운로드 가능 자산 목록 (Phase 1) }
+    Assets: TArray<TUpdateAsset>; { 다운로드 가능 자산 목록 (Phase 1) }
   end;
 
   TDownloadProgress = reference to procedure(ABytesReceived, ATotalBytes: Int64);
 
   /// <summary>GitHub 릴리스로 업데이트 여부를 확인하고 자산을 내려받는다.</summary>
-  TSCUpdateCheck = class
+  TUpdateCheck = class
   strict private
     class function NormalizeVersion(const AVer: string): string; static;
     class function CompareSemver(const ALeft, ARight: string): Integer; static;
@@ -42,13 +42,13 @@ type
     ///   네트워크 실패/파싱 실패는 `Ok=False`로 돌아감 — 예외 안 던짐.
     /// </summary>
     /// <param name="AOwner">저장소 소유자.</param>
-    /// <param name="ARepo">저장소 이름. <b>비우면 <c>TSCGlobal.Path.AppName</c> 의 소문자</b>.</param>
+    /// <param name="ARepo">저장소 이름. <b>비우면 <c>TGlobal.Path.AppName</c> 의 소문자</b>.</param>
     /// <remarks>
     ///   주의: 기본 저장소는 앱 이름에서 딴다(한 앱의 저장소를 박지 않는다) —
     ///   <c>AppName</c> 이 'DataChat' 인 앱은 같은 저장소를 본다. 저장소 이름이 앱 이름과
     ///   다르면 <b>명시해서 넘긴다</b>.
     /// </remarks>
-    class function CheckLatest(const AOwner: string = 'civilian7'; const ARepo: string = ''): TSCUpdateInfo; static;
+    class function CheckLatest(const AOwner: string = 'civilian7'; const ARepo: string = ''): TUpdateInfo; static;
 
     /// <summary>
     ///   버전 비교만 필요할 때 (단위 테스트용).
@@ -60,7 +60,7 @@ type
     ///   특정 태그의 릴리즈를 조회(에셋 목록 포함). 버전 비교는 하지 않는다.
     ///   대용량 에셋(모델 등) 고정 태그 호스팅에 사용. 실패 시 Ok=False.
     /// </summary>
-    class function CheckLatestByTag(const AOwner, ARepo, ATag: string): TSCUpdateInfo; static;
+    class function CheckLatestByTag(const AOwner, ARepo, ATag: string): TUpdateInfo; static;
 
     /// <summary>
     ///   한 저장소에 <b>여러 제품의 릴리스</b>가 섞여 있을 때, 태그가 <c>ATagPrefix</c> 로 시작하는
@@ -78,7 +78,7 @@ type
     ///   <para>주의: 맞는 태그가 하나도 없으면 <c>Ok=False</c> — 「최신입니다」라고 말하면 거짓이 된다.</para>
     /// </remarks>
     class function CheckLatestTagged(const AOwner, ARepo, ATagPrefix: string;
-      const ACurrentVersion: string = ''): TSCUpdateInfo; static;
+      const ACurrentVersion: string = ''): TUpdateInfo; static;
 
     /// <summary>
     ///   <b>우리 서버</b>의 매니페스트(JSON)로 최신 버전을 확인한다. GitHub 을 쓰지 않는다.
@@ -100,7 +100,7 @@ type
     ///   아니라 <c>url</c>) — 우리 형식이라 굳이 남의 이름을 따를 이유가 없고, 섞여 들어오면
     ///   <b>조용히 빈 주소</b>가 되는 편이 낫다(엉뚱한 것을 받는 것보다).
     /// </remarks>
-    class function CheckManifest(const AUrl: string; const ACurrentVersion: string = ''): TSCUpdateInfo; static;
+    class function CheckManifest(const AUrl: string; const ACurrentVersion: string = ''): TUpdateInfo; static;
 
     /// <summary>
     ///   주어진 URL 본문에서 첫 hex64 SHA256 을 추출(소문자). 실패 시 빈 문자열.
@@ -112,7 +112,7 @@ type
     ///   AAsset.DownloadUrl 에서 받아 ADestPath 에 저장. AOnProgress 가 nil 이 아니면
     ///   진행률 콜백 호출. 완료 시 True, 실패 시 False + AErrorMsg.
     /// </summary>
-    class function DownloadAsset(const AAsset: TSCUpdateAsset; const ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
+    class function DownloadAsset(const AAsset: TUpdateAsset; const ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
 
     /// <summary>
     ///   다운로드 받은 파일의 SHA256 hex digest 를 계산.
@@ -124,12 +124,12 @@ type
     ///   2) 실패 시 ANotes 본문에서 'AInstaller.Name' 와 같은 라인의 hex64 추출.
     ///   둘 다 못 찾으면 빈 문자열 — 호출자가 검증 skip 또는 경고 표시.
     /// </summary>
-    class function FindExpectedSha256(const AInstaller: TSCUpdateAsset; const AAssets: TArray<TSCUpdateAsset>; const ANotes: string): string; static;
+    class function FindExpectedSha256(const AInstaller: TUpdateAsset; const AAssets: TArray<TUpdateAsset>; const ANotes: string): string; static;
     /// <summary>
     ///   다운로드 + SHA256 비교 + (성공 시) silent 설치. 한 번에 처리.
     ///   AExpectedSha256 가 빈 문자열이면 검증 skip.
     /// </summary>
-    class function DownloadVerifyAndLaunch(const AAsset: TSCUpdateAsset; const AExpectedSha256, ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
+    class function DownloadVerifyAndLaunch(const AAsset: TUpdateAsset; const AExpectedSha256, ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
 
     /// <summary>
     ///   다운로드 받은 인스톨러를 silent 모드로 실행 후 현재 프로세스 종료.
@@ -204,7 +204,7 @@ end;
 /// </remarks>
 function UserAgentHeader: string;
 begin
-  var LName := StringReplace(TSCGlobal.Path.AppName, ' ', '', [rfReplaceAll]);
+  var LName := StringReplace(TGlobal.Path.AppName, ' ', '', [rfReplaceAll]);
   if LName = '' then
   begin
     LName := SC_FALLBACK_APP_NAME;
@@ -215,8 +215,8 @@ end;
 
 { ---- 버전 비교 ---- }
 
-{$REGION 'TSCUpdateCheck'}
-class function TSCUpdateCheck.NormalizeVersion(const AVer: string): string;
+{$REGION 'TUpdateCheck'}
+class function TUpdateCheck.NormalizeVersion(const AVer: string): string;
 var
   LParts: TArray<string>;
 begin
@@ -256,7 +256,7 @@ begin
   Result := string.Join('.', LParts);
 end;
 
-class function TSCUpdateCheck.CompareSemver(const ALeft, ARight: string): Integer;
+class function TUpdateCheck.CompareSemver(const ALeft, ARight: string): Integer;
 var
   LL: TArray<string>;
   LR: TArray<string>;
@@ -296,14 +296,14 @@ begin
   Result := 0;
 end;
 
-class function TSCUpdateCheck.Compare(const ALeft, ARight: string): Integer;
+class function TUpdateCheck.Compare(const ALeft, ARight: string): Integer;
 begin
   Result := CompareSemver(ALeft, ARight);
 end;
 
 { ---- GitHub API 호출 ---- }
 
-class function TSCUpdateCheck.CheckLatest(const AOwner, ARepo: string): TSCUpdateInfo;
+class function TUpdateCheck.CheckLatest(const AOwner, ARepo: string): TUpdateInfo;
 var
   LUrl: string;
   LHeaders: string;
@@ -320,7 +320,7 @@ begin
   var LRepo := ARepo;
   if LRepo = '' then
   begin
-    LRepo := LowerCase(TSCGlobal.Path.AppName);
+    LRepo := LowerCase(TGlobal.Path.AppName);
   end;
 
   LUrl := Format('https://api.github.com/repos/%s/%s/releases/latest',
@@ -412,7 +412,7 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.CheckLatestByTag(const AOwner, ARepo, ATag: string): TSCUpdateInfo;
+class function TUpdateCheck.CheckLatestByTag(const AOwner, ARepo, ATag: string): TUpdateInfo;
 var
   LUrl: string;
   LHeaders: string;
@@ -499,8 +499,8 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.CheckLatestTagged(const AOwner, ARepo, ATagPrefix: string;
-  const ACurrentVersion: string): TSCUpdateInfo;
+class function TUpdateCheck.CheckLatestTagged(const AOwner, ARepo, ATagPrefix: string;
+  const ACurrentVersion: string): TUpdateInfo;
 begin
   FillChar(Result, SizeOf(Result), 0);
 
@@ -523,7 +523,7 @@ begin
   end;
 
   { 주의: 밖에서 온 문자열이다 — 프록시가 로그인 페이지를 돌려주면 배열이 아니다. 예외 아닌 정상 경로. }
-  var LReleases := TSCJsonHelper.TryParseArr(LBody);
+  var LReleases := TJsonHelper.TryParseArr(LBody);
   if not Assigned(LReleases) then
   begin
     Result.ErrorMsg := 'Release list is not a JSON array';
@@ -590,8 +590,8 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.CheckManifest(const AUrl: string;
-  const ACurrentVersion: string): TSCUpdateInfo;
+class function TUpdateCheck.CheckManifest(const AUrl: string;
+  const ACurrentVersion: string): TUpdateInfo;
 begin
   FillChar(Result, SizeOf(Result), 0);
 
@@ -623,7 +623,7 @@ begin
 
   { 주의: 파싱 실패는 예외가 아니라 정상 경로다 — 밖에서 온 문자열이고, 프록시가 로그인
     페이지를 대신 돌려주는 일이 흔하다. }
-  var LJson := TSCJsonHelper.TryParseObj(LBody);
+  var LJson := TJsonHelper.TryParseObj(LBody);
   if not Assigned(LJson) then
   begin
     Result.ErrorMsg := '업데이트 정보를 읽을 수 없습니다.';
@@ -665,7 +665,7 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.FetchSha256Text(const AUrl: string): string;
+class function TUpdateCheck.FetchSha256Text(const AUrl: string): string;
 var
   LBody: string;
   LMatch: TMatch;
@@ -682,8 +682,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCUpdateCheck'}
-class function TSCUpdateCheck.DownloadAsset(const AAsset: TSCUpdateAsset;
+{$REGION 'TUpdateCheck'}
+class function TUpdateCheck.DownloadAsset(const AAsset: TUpdateAsset;
   const ADestPath: string; AOnProgress: TDownloadProgress;
   out AErrorMsg: string): Boolean;
 var
@@ -747,7 +747,7 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.ComputeFileSha256(const AFilePath: string): string;
+class function TUpdateCheck.ComputeFileSha256(const AFilePath: string): string;
 var
   LStream: TFileStream;
   LHash: THashSHA2;
@@ -775,8 +775,8 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.FindExpectedSha256(const AInstaller: TSCUpdateAsset;
-  const AAssets: TArray<TSCUpdateAsset>; const ANotes: string): string;
+class function TUpdateCheck.FindExpectedSha256(const AInstaller: TUpdateAsset;
+  const AAssets: TArray<TUpdateAsset>; const ANotes: string): string;
 var
   LBody: string;
   LRegex: TRegEx;
@@ -828,8 +828,8 @@ begin
   end;
 end;
 
-class function TSCUpdateCheck.DownloadVerifyAndLaunch(
-  const AAsset: TSCUpdateAsset;
+class function TUpdateCheck.DownloadVerifyAndLaunch(
+  const AAsset: TUpdateAsset;
   const AExpectedSha256, ADestPath: string;
   AOnProgress: TDownloadProgress;
   out AErrorMsg: string): Boolean;
@@ -865,7 +865,7 @@ begin
   Result := LaunchInstallerAndExit(ADestPath, AErrorMsg);
 end;
 
-class function TSCUpdateCheck.LaunchInstallerAndExit(
+class function TUpdateCheck.LaunchInstallerAndExit(
   const AInstallerPath: string; out AErrorMsg: string): Boolean;
 var
   LExec: TSCShellExecuteResult;

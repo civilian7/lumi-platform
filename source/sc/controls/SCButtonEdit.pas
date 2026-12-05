@@ -58,7 +58,7 @@ type
     bpLeft
   );
 
-  PSCAliveNode = ^TAliveNode;
+  PAliveNode = ^TAliveNode;
   /// <summary>
   ///   ShowDropdown/파생 클래스의 블로킹 모달 프레임 생존 감시 노드.
   ///   재진입(AutoFilter type-ahead)으로 여러 모달 프레임이 스택에 중첩될 수 있으므로,
@@ -68,7 +68,7 @@ type
   /// </summary>
   TAliveNode = record
     Alive: Boolean;
-    Prev: PSCAliveNode;
+    Prev: PAliveNode;
   end;
 
   /// <summary>
@@ -292,7 +292,7 @@ type
     ///   버튼은 자체 HWND 가 없어 UIA 가 스스로 발견하지 못하므로, 이 컨트롤의 프래그먼트로
     ///   내보내야 드롭다운·찾아보기·클리어 버튼을 자동화로 클릭할 수 있습니다.
     /// </summary>
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAElements: TUIAElements; override;
     /// <summary>ISCAccessible — 지정 버튼을 클릭합니다(마우스와 동일한 <see cref="ClickButton"/> 경로).</summary>
     procedure UIAElementInvoke(const AId: Integer); override;
 
@@ -316,7 +316,7 @@ type
   ///   구현자는 <c>TComponent</c> 계열이라 참조 카운팅이 없다 — 이 참조를 들고 있어도
   ///   수명에 관여하지 않으므로, 닫을 때 <c>nil</c> 로 놓아 주기만 하면 된다.
   /// </remarks>
-  ISCDropdownHost = interface
+  IDropdownHost = interface
     ['{3E1B0A54-6C7D-4B2E-9A38-5C1F7D2A9E41}']
     /// <summary>드롭다운을 닫는다(값은 바꾸지 않는다).</summary>
     procedure CloseDropdown;
@@ -330,10 +330,10 @@ type
   ///   그대로 동작한다 — 구현하면 <b>열 때 현재 값을 받고, 스스로 닫고, 높이를 스스로
   ///   정할 수 있게</b> 될 뿐이다. 옵트인이다.
   /// </remarks>
-  ISCDropdownContent = interface
+  IDropdownContent = interface
     ['{9D4C2F71-08A6-4E53-B7C0-2A6E5B348D19}']
     /// <summary>호스트를 건네받는다. 닫힐 때 <c>nil</c> 로 다시 불린다.</summary>
-    procedure SetDropdownHost(const AHost: ISCDropdownHost);
+    procedure SetDropdownHost(const AHost: IDropdownHost);
     /// <summary>열리기 직전, 에디트의 현재 값을 받는다.</summary>
     procedure PrepareDropdown(const AValue: string);
     /// <summary>내용이 바라는 높이(device px). 0 이면 호스트가 정한다.</summary>
@@ -343,9 +343,9 @@ type
   /// <summary>
   ///   드롭다운 버튼이 포함된 에디트.
   /// </summary>
-  TDropdownEdit = class(TButtonEdit, ISCDropdownHost)
+  TDropdownEdit = class(TButtonEdit, IDropdownHost)
   private
-    FAliveChain: PSCAliveNode;   // ShowDropdown/파생 생존 감시 프레임 체인(head=최심 프레임). nil=감시 프레임 없음
+    FAliveChain: PAliveNode;   // ShowDropdown/파생 생존 감시 프레임 체인(head=최심 프레임). nil=감시 프레임 없음
     FDropdownControl: TWinControl;
     FDropdownHeight: Integer;
     FDropdownWidth: Integer;
@@ -402,7 +402,7 @@ type
     ///   에디트가 좁아도 항목이 잘리지 않게. 목록을 가진 파생(<c>TComboBox</c>)이 잰다.
     /// </remarks>
     function DropdownContentWidth: Integer; virtual;
-    /// <summary>ISCDropdownHost — 내용이 고른 값을 받아 확정하고 닫는다.</summary>
+    /// <summary>IDropdownHost — 내용이 고른 값을 받아 확정하고 닫는다.</summary>
     /// <remarks>
     ///   주의: 닫기를 <b>먼저</b> 한다. 값 대입은 OnChange 를 부르고, 그 핸들러가 다시 무엇을
     ///   띄우면 아직 열려 있는 모달 루프 위에 프레임이 겹친다.
@@ -420,7 +420,7 @@ type
     procedure SetDropdownHeight(AHeight: Integer);
 
     /// <summary>ISCAccessible — 베이스(에디트 + 버튼)에 ExpandCollapse 패턴을 더한다.</summary>
-    function  UIAPatterns: TSCUIAPatterns; override;
+    function  UIAPatterns: TUIAPatterns; override;
     /// <summary>ISCAccessible — 드롭다운 팝업이 열려 있는지.</summary>
     function  UIAExpanded: Boolean; override;
     /// <summary>
@@ -436,7 +436,7 @@ type
     /// </summary>
     /// <remarks>
     ///   수명은 이 컨트롤이 갖지 않습니다 — 원래 <c>Owner</c> 가 계속 가집니다.
-    ///   <c>ISCDropdownHost</c> 계약을 구현하면 열 때 현재 값을 받고 스스로 닫을 수 있습니다.
+    ///   <c>IDropdownHost</c> 계약을 구현하면 열 때 현재 값을 받고 스스로 닫을 수 있습니다.
     /// </remarks>
     property DropdownControl: TWinControl read FDropdownControl write SetDropdownControl;
     /// <summary>
@@ -1156,7 +1156,7 @@ begin
   inherited;
 end;
 
-function TButtonEdit.UIAElements: TSCUIAElements;
+function TButtonEdit.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -1170,7 +1170,7 @@ begin
 
     var LItem := FButtons[I];
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := I;
     LElement.Role := urButton;
     LElement.Patterns := [upInvoke];
@@ -1396,7 +1396,7 @@ begin
   end;
 end;
 
-function TDropdownEdit.UIAPatterns: TSCUIAPatterns;
+function TDropdownEdit.UIAPatterns: TUIAPatterns;
 begin
   Result := inherited UIAPatterns + [upExpandCollapse];
 end;
@@ -1549,9 +1549,9 @@ begin
 
   { 내용이 계약을 구현하면 호스트를 건네고 현재 값을 알려 준다. 구현하지 않은 내용은
     그냥 띄우기만 한다(옵트인). }
-  var LContent: ISCDropdownContent := nil;
+  var LContent: IDropdownContent := nil;
   var LHeight := FDropdownHeight;
-  if Supports(FDropdownControl, ISCDropdownContent, LContent) then
+  if Supports(FDropdownControl, IDropdownContent, LContent) then
   begin
     LContent.SetDropdownHost(Self);
     LContent.PrepareDropdown(Text);

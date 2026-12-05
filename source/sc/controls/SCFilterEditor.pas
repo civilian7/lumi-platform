@@ -91,24 +91,24 @@ type
     procedure ClearFilter;
 
     { ISCAccessible — 조건 트리를 줄마다 낸다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -449,7 +449,7 @@ end;
 
 { ISCAccessible }
 
-function TFilterEditor.UIARole: TSCUIARole;
+function TFilterEditor.UIARole: TUIARole;
 begin
   Result := urTree;
 end;
@@ -472,7 +472,7 @@ begin
   Result := Format('조건 %d줄', [NodeLineCount(FRoot) - 1]);
 end;
 
-function TFilterEditor.UIAPatterns: TSCUIAPatterns;
+function TFilterEditor.UIAPatterns: TUIAPatterns;
 begin
   { 조건을 고치는 길은 편집 창 하나뿐이다(더블클릭과 같은 경로). }
   Result := [upInvoke, upScroll];
@@ -488,7 +488,7 @@ begin
   EditFilter;
 end;
 
-function TFilterEditor.UIAToggleState: TSCUIAToggle;
+function TFilterEditor.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -508,7 +508,7 @@ begin
   // no-op.
 end;
 
-function TFilterEditor.UIAElements: TSCUIAElements;
+function TFilterEditor.UIAElements: TUIAElements;
 var
   LRowH: Integer;
   LIndent: Integer;
@@ -533,7 +533,7 @@ var
     var LTopLeft := ClientToScreen(Point(LX, LY));
     var LBotRight := ClientToScreen(Point(Width - LPad, LY + LRowH));
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := LId;
     LElement.Role := urTreeItem;
     LElement.Name := NodeText(ANode);
@@ -600,9 +600,9 @@ begin
   // no-op.
 end;
 
-function TFilterEditor.UIARange: TSCUIARange;
+function TFilterEditor.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TFilterEditor.UIARangeSetValue(const AValue: Double);

@@ -41,14 +41,14 @@ uses
 
 type
   /// <summary>32/64비트 레지스트리 갈래(WOW64) 선택.</summary>
-  TSCRegistryView = (
+  TRegistryView = (
     rvDefault,
     rvNative64,
     rvNative32
   );
 
   /// <summary>레지스트리 값의 원시 종류.</summary>
-  TSCRegValueKind = (
+  TRegValueKind = (
     rvkUnknown,
     rvkString,
     rvkExpandString,
@@ -60,7 +60,7 @@ type
   );
 
   /// <summary>레지스트리 값의 종류를 Win32 형식 이름으로 바꾸는 열거형 헬퍼.</summary>
-  TSCRegValueKindHelper = record helper for TSCRegValueKind
+  TRegValueKindHelper = record helper for TRegValueKind
     /// <summary><c>REG_SZ</c> 같은 Win32 형식 이름을 돌려줍니다. 대응하는 이름이 없으면 <c>UNKNOWN</c>.</summary>
     function ToString: string;
   end;
@@ -84,19 +84,19 @@ type
     FCurrentPath: string;
     FLastError: DWORD;
     FRootKey: HKEY;
-    FView: TSCRegistryView;
+    FView: TRegistryView;
     function  BuildAccess(const AExtra: DWORD): DWORD;
-    function  CoerceToFloat(const AKind: TSCRegValueKind; const AData: TBytes;
+    function  CoerceToFloat(const AKind: TRegValueKind; const AData: TBytes;
       out AValue: Double): Boolean;
-    function  CoerceToInt64(const AKind: TSCRegValueKind; const AData: TBytes;
+    function  CoerceToInt64(const AKind: TRegValueKind; const AData: TBytes;
       out AValue: Int64): Boolean;
-    function  CoerceToString(const AKind: TSCRegValueKind; const AData: TBytes;
+    function  CoerceToString(const AKind: TRegValueKind; const AData: TBytes;
       out AValue: string): Boolean;
     function  DoOpen(const APath: string; const AAccess: DWORD;
       const ACreate: Boolean): Boolean;
-    function  ExpandIfNeeded(const AKind: TSCRegValueKind; const AText: string): string;
-    function  KindOf(const ARegType: DWORD): TSCRegValueKind;
-    function  TryGetRaw(const AName: string; out AKind: TSCRegValueKind;
+    function  ExpandIfNeeded(const AKind: TRegValueKind; const AText: string): string;
+    function  KindOf(const ARegType: DWORD): TRegValueKind;
+    function  TryGetRaw(const AName: string; out AKind: TRegValueKind;
       out AData: TBytes): Boolean;
     function  WriteRaw(const AName: string; const ARegType: DWORD;
       const AData: Pointer; const ASize: DWORD): Boolean;
@@ -114,7 +114,7 @@ type
     ///   조용히 실패한다.
     /// </remarks>
     constructor Create(const AAccess: DWORD = KEY_READ;
-      const AView: TSCRegistryView = rvDefault);
+      const AView: TRegistryView = rvDefault);
     destructor  Destroy; override;
 
     /// <summary>열린 키를 닫습니다. 열려 있지 않으면 아무 일도 하지 않습니다.</summary>
@@ -139,7 +139,7 @@ type
     function  GetValueNames: TArray<string>;
 
     /// <summary>값의 원시 종류를 봅니다. 없으면 <c>rvkUnknown</c>.</summary>
-    function  GetValueKind(const AName: string): TSCRegValueKind;
+    function  GetValueKind(const AName: string): TRegValueKind;
 
     /// <summary>키를 <b>읽기 전용</b>으로 엽니다. 없으면 만들지 않고 False.</summary>
     /// <param name="APath">루트 아래 상대 경로(예: <c>'Software\Foo'</c>).</param>
@@ -266,7 +266,7 @@ type
     property RootKey: HKEY read FRootKey write FRootKey;
 
     /// <summary>32/64비트 갈래.</summary>
-    property View: TSCRegistryView read FView;
+    property View: TRegistryView read FView;
   end;
 
 resourcestring
@@ -292,8 +292,8 @@ const
   // 이름 길이 상한(Win32 규약).
   SC_REG_MAX_NAME = 16383;
 
-{$REGION 'TSCRegValueKindHelper'}
-function TSCRegValueKindHelper.ToString: string;
+{$REGION 'TRegValueKindHelper'}
+function TRegValueKindHelper.ToString: string;
 begin
   case Self of
     rvkString:       Result := 'REG_SZ';
@@ -310,7 +310,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TSCRegistry'}
-constructor TSCRegistry.Create(const AAccess: DWORD; const AView: TSCRegistryView);
+constructor TSCRegistry.Create(const AAccess: DWORD; const AView: TRegistryView);
 begin
   inherited Create;
 
@@ -352,7 +352,7 @@ begin
   FCurrentPath := '';
 end;
 
-function TSCRegistry.CoerceToFloat(const AKind: TSCRegValueKind; const AData: TBytes;
+function TSCRegistry.CoerceToFloat(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: Double): Boolean;
 var
   LInt: Int64;
@@ -395,7 +395,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.CoerceToInt64(const AKind: TSCRegValueKind; const AData: TBytes;
+function TSCRegistry.CoerceToInt64(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: Int64): Boolean;
 var
   LText: string;
@@ -462,7 +462,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.CoerceToString(const AKind: TSCRegValueKind; const AData: TBytes;
+function TSCRegistry.CoerceToString(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: string): Boolean;
 var
   LInt: Int64;
@@ -578,7 +578,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ExpandIfNeeded(const AKind: TSCRegValueKind; const AText: string): string;
+function TSCRegistry.ExpandIfNeeded(const AKind: TRegValueKind; const AText: string): string;
 begin
   Result := AText;
 
@@ -636,7 +636,7 @@ begin
   end;
 end;
 
-function TSCRegistry.GetValueKind(const AName: string): TSCRegValueKind;
+function TSCRegistry.GetValueKind(const AName: string): TRegValueKind;
 var
   LType: DWORD;
 begin
@@ -701,7 +701,7 @@ begin
   end;
 end;
 
-function TSCRegistry.KindOf(const ARegType: DWORD): TSCRegValueKind;
+function TSCRegistry.KindOf(const ARegType: DWORD): TRegValueKind;
 begin
   case ARegType of
     REG_SZ:        Result := rvkString;
@@ -745,7 +745,7 @@ end;
 
 function TSCRegistry.ReadBinary(const AName: string): TBytes;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
 begin
   if not TryGetRaw(AName, LKind, Result) then
   begin
@@ -763,7 +763,7 @@ end;
 
 function TSCRegistry.ReadFloat(const AName: string; const ADefault: Double): Double;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
   LData: TBytes;
 begin
   Result := ADefault;
@@ -798,7 +798,7 @@ end;
 
 function TSCRegistry.ReadMultiString(const AName: string): TArray<string>;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
   LData: TBytes;
 begin
   Result := nil;
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-function TSCRegistry.TryGetRaw(const AName: string; out AKind: TSCRegValueKind;
+function TSCRegistry.TryGetRaw(const AName: string; out AKind: TRegValueKind;
   out AData: TBytes): Boolean;
 var
   LType: DWORD;
@@ -916,7 +916,7 @@ end;
 
 function TSCRegistry.TryReadBool(const AName: string; out AValue: Boolean): Boolean;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
   LData: TBytes;
 begin
   AValue := False;
@@ -955,7 +955,7 @@ end;
 
 function TSCRegistry.TryReadInt64(const AName: string; out AValue: Int64): Boolean;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
   LData: TBytes;
 begin
   AValue := 0;
@@ -998,7 +998,7 @@ end;
 
 function TSCRegistry.TryReadString(const AName: string; out AValue: string): Boolean;
 var
-  LKind: TSCRegValueKind;
+  LKind: TRegValueKind;
   LData: TBytes;
 begin
   AValue := '';

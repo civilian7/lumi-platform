@@ -25,25 +25,25 @@ uses
 
 type
   /// <summary>묶음 사용 규칙을 어겼다(원본 없이 보기를 더함, 원본을 보기로 더함 등).</summary>
-  ESCSharedEditorError = class(Exception);
+  ESharedEditorError = class(Exception);
 
   /// <summary>보기 명단이 어떻게 바뀌었나.</summary>
-  TSCSharedViewAction = (
+  TSharedViewAction = (
     svaAdded,
     svaRemoved
   );
 
   /// <summary>묶인 편집기 하나에서 글이 바뀌었다.</summary>
-  /// <param name="ASender">묶음(<see cref="TSCSharedEditorGroup"/>).</param>
+  /// <param name="ASender">묶음(<see cref="TSharedEditorGroup"/>).</param>
   /// <param name="AEditor">고친 편집기 — 원본일 수도 보기일 수도 있다.</param>
-  TSCSharedEditorChangeEvent = procedure(ASender: TObject; AEditor: TCustomTextEditor) of object;
+  TSharedEditorChangeEvent = procedure(ASender: TObject; AEditor: TCustomTextEditor) of object;
 
   /// <summary>보기 명단이 바뀌었다.</summary>
   /// <param name="ASender">묶음.</param>
   /// <param name="AEditor">더해지거나 빠진 보기 편집기. 주의: <c>svaRemoved</c> 는 그 편집기가 <b>풀리는 중</b>일 수 있다 —
   ///   <c>csDestroying in AEditor.ComponentState</c> 이면 사건 처리기를 걷는 것 말고는 만지지 않는다.</param>
   /// <param name="AAction">더해졌나 빠졌나.</param>
-  TSCSharedViewEvent = procedure(ASender: TObject; AEditor: TCustomTextEditor; AAction: TSCSharedViewAction) of object;
+  TSharedViewEvent = procedure(ASender: TObject; AEditor: TCustomTextEditor; AAction: TSharedViewAction) of object;
 
   /// <summary>
   ///   버퍼(줄·실행 취소 기록) 하나를 여러 편집기에서 함께 고치게 묶는다. 원본(<see cref="Primary"/>)이 버퍼의
@@ -64,13 +64,13 @@ type
   /// </remarks>
   /// <example>
   ///   <code>
-  ///   FGroup := TSCSharedEditorGroup.Create(nil);
+  ///   FGroup := TSharedEditorGroup.Create(nil);
   ///   FGroup.Primary := FSource;
   ///   FGroup.OnChanged := EditorsChanged;
   ///   FGroup.AddView(LViewEditor);
   ///   </code>
   /// </example>
-  TSCSharedEditorGroup = class(TComponent)
+  TSharedEditorGroup = class(TComponent)
   private
     type
       TEntry = record
@@ -81,10 +81,10 @@ type
     FPrimary: TEntry;
     FViews: TList<TEntry>;
 
-    FOnChanged: TSCSharedEditorChangeEvent;
-    FOnViewsChanged: TSCSharedViewEvent;
+    FOnChanged: TSharedEditorChangeEvent;
+    FOnViewsChanged: TSharedViewEvent;
     procedure DetachView(const AIndex: Integer; const AEditorGoing: Boolean);
-    procedure DoViewsChanged(const AEditor: TCustomTextEditor; const AAction: TSCSharedViewAction);
+    procedure DoViewsChanged(const AEditor: TCustomTextEditor; const AAction: TSharedViewAction);
     procedure EditorChange(ASender: TObject);
     function  GetEditor(const AIndex: Integer): TCustomTextEditor;
     function  GetEditorCount: Integer;
@@ -113,7 +113,7 @@ type
     /// <remarks>주의: 묶은 <b>뒤에</b> <c>OnChange</c> 를 건다 — 묶는 순간 편집기가 바뀜을 알려도 <see cref="OnChanged"/> 가 오지 않는다.
     ///   다른 원본에 이미 묶인 편집기는 넣지 않는다(라이브러리 단언에 걸린다). 성공하면 <see cref="OnViewsChanged"/> 가
     ///   <c>svaAdded</c> 로 온다.</remarks>
-    /// <exception cref="ESCSharedEditorError">원본이 없거나, <c>AEditor</c> 가 nil 이거나 원본 자신일 때.</exception>
+    /// <exception cref="ESharedEditorError">원본이 없거나, <c>AEditor</c> 가 nil 이거나 원본 자신일 때.</exception>
     procedure AddView(const AEditor: TCustomTextEditor);
     /// <summary>원본과 모든 보기에 같은 일을 한다 — 원본이 먼저, 그다음 보기를 더한 차례대로.</summary>
     /// <param name="AProc">편집기마다 부를 것. 그 안에서 보기를 빼도 된다(명단 사본을 돈다).</param>
@@ -155,9 +155,9 @@ type
     /// <summary>묶인 어느 편집기에서 글이 바뀌었다 — 고친 편집기에서 <b>한 번</b> 온다.</summary>
     /// <remarks>주의: <c>TCustomTextEditor.OnChange</c> 는 고친 편집기만 쏜다. 묶음은 그것을 받아 나머지의 멀티 캐럿을 지운 뒤 이 사건을
     ///   부른다. 원본이 풀리는 중에는 오지 않는다.</remarks>
-    property OnChanged: TSCSharedEditorChangeEvent read FOnChanged write FOnChanged;
+    property OnChanged: TSharedEditorChangeEvent read FOnChanged write FOnChanged;
     /// <summary>보기가 더해지거나 빠졌다 — 편집기마다 따로 든 줄 장식(여백 표시 등)을 걸고 걷는 자리.</summary>
-    property OnViewsChanged: TSCSharedViewEvent read FOnViewsChanged write FOnViewsChanged;
+    property OnViewsChanged: TSharedViewEvent read FOnViewsChanged write FOnViewsChanged;
   end;
 
 resourcestring
@@ -173,15 +173,15 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCSharedEditorGroup'}
+{$REGION 'TSharedEditorGroup'}
 
-constructor TSCSharedEditorGroup.Create(AOwner: TComponent);
+constructor TSharedEditorGroup.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FViews := TList<TEntry>.Create;
 end;
 
-destructor TSCSharedEditorGroup.Destroy;
+destructor TSharedEditorGroup.Destroy;
 begin
   // 주의: 사건부터 끊는다 — 떼는 중에 앱의 처리기가 불리면 그 앱은 이미 풀리는 중일 수 있다.
   FOnChanged := nil;
@@ -200,21 +200,21 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCSharedEditorGroup.AddView(const AEditor: TCustomTextEditor);
+procedure TSharedEditorGroup.AddView(const AEditor: TCustomTextEditor);
 begin
   if not Assigned(AEditor) then
   begin
-    raise ESCSharedEditorError.Create(SRes(@STextEditorSharedNoView));
+    raise ESharedEditorError.Create(SRes(@STextEditorSharedNoView));
   end;
 
   if not Assigned(FPrimary.Editor) then
   begin
-    raise ESCSharedEditorError.Create(SRes(@STextEditorSharedNoPrimary));
+    raise ESharedEditorError.Create(SRes(@STextEditorSharedNoPrimary));
   end;
 
   if AEditor = FPrimary.Editor then
   begin
-    raise ESCSharedEditorError.Create(SRes(@STextEditorSharedPrimaryAsView));
+    raise ESharedEditorError.Create(SRes(@STextEditorSharedPrimaryAsView));
   end;
 
   if HasEditor(AEditor) then
@@ -235,7 +235,7 @@ begin
   DoViewsChanged(AEditor, svaAdded);
 end;
 
-procedure TSCSharedEditorGroup.DetachView(const AIndex: Integer; const AEditorGoing: Boolean);
+procedure TSharedEditorGroup.DetachView(const AIndex: Integer; const AEditorGoing: Boolean);
 begin
   var LEntry := FViews[AIndex];
   FViews.Delete(AIndex);
@@ -260,7 +260,7 @@ begin
   DoViewsChanged(LEditor, svaRemoved);
 end;
 
-procedure TSCSharedEditorGroup.DoViewsChanged(const AEditor: TCustomTextEditor; const AAction: TSCSharedViewAction);
+procedure TSharedEditorGroup.DoViewsChanged(const AEditor: TCustomTextEditor; const AAction: TSharedViewAction);
 begin
   if Assigned(FOnViewsChanged) then
   begin
@@ -268,7 +268,7 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.EditorChange(ASender: TObject);
+procedure TSharedEditorGroup.EditorChange(ASender: TObject);
 begin
   if not (ASender is TCustomTextEditor) then
   begin
@@ -305,7 +305,7 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.ForEachEditor(const AProc: TProc<TCustomTextEditor>);
+procedure TSharedEditorGroup.ForEachEditor(const AProc: TProc<TCustomTextEditor>);
 begin
   if not Assigned(FPrimary.Editor) then
   begin
@@ -316,7 +316,7 @@ begin
   ForEachView(AProc);
 end;
 
-procedure TSCSharedEditorGroup.ForEachView(const AProc: TProc<TCustomTextEditor>);
+procedure TSharedEditorGroup.ForEachView(const AProc: TProc<TCustomTextEditor>);
 begin
   if not Assigned(FViews) then
   begin
@@ -336,7 +336,7 @@ begin
   end;
 end;
 
-function TSCSharedEditorGroup.GetEditor(const AIndex: Integer): TCustomTextEditor;
+function TSharedEditorGroup.GetEditor(const AIndex: Integer): TCustomTextEditor;
 begin
   if AIndex = 0 then
   begin
@@ -348,7 +348,7 @@ begin
   end;
 end;
 
-function TSCSharedEditorGroup.GetEditorCount: Integer;
+function TSharedEditorGroup.GetEditorCount: Integer;
 begin
   Result := 0;
 
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-function TSCSharedEditorGroup.GetModified: Boolean;
+function TSharedEditorGroup.GetModified: Boolean;
 begin
   Result := False;
 
@@ -375,17 +375,17 @@ begin
   end;
 end;
 
-function TSCSharedEditorGroup.GetView(const AIndex: Integer): TCustomTextEditor;
+function TSharedEditorGroup.GetView(const AIndex: Integer): TCustomTextEditor;
 begin
   Result := FViews[AIndex].Editor;
 end;
 
-function TSCSharedEditorGroup.GetViewCount: Integer;
+function TSharedEditorGroup.GetViewCount: Integer;
 begin
   Result := FViews.Count;
 end;
 
-function TSCSharedEditorGroup.HasEditor(const AEditor: TCustomTextEditor): Boolean;
+function TSharedEditorGroup.HasEditor(const AEditor: TCustomTextEditor): Boolean;
 begin
   Result := False;
 
@@ -409,20 +409,20 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.HookChange(var AEntry: TEntry);
+procedure TSharedEditorGroup.HookChange(var AEntry: TEntry);
 begin
   AEntry.SavedOnChange := AEntry.Editor.OnChange;
   AEntry.Editor.OnChange := EditorChange;
 end;
 
-function TSCSharedEditorGroup.IsOurHandler(const AEditor: TCustomTextEditor): Boolean;
+function TSharedEditorGroup.IsOurHandler(const AEditor: TCustomTextEditor): Boolean;
 begin
   var LHandler: TNotifyEvent := AEditor.OnChange;
   var LOurs: TNotifyEvent := EditorChange;
   Result := (TMethod(LHandler).Code = TMethod(LOurs).Code) and (TMethod(LHandler).Data = TMethod(LOurs).Data);
 end;
 
-procedure TSCSharedEditorGroup.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TSharedEditorGroup.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
 
@@ -465,7 +465,7 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.ReleasePrimary(const AEditorGoing: Boolean);
+procedure TSharedEditorGroup.ReleasePrimary(const AEditorGoing: Boolean);
 begin
   if not Assigned(FPrimary.Editor) then
   begin
@@ -482,7 +482,7 @@ begin
   FPrimary.SavedOnChange := nil;
 end;
 
-procedure TSCSharedEditorGroup.RemoveView(const AEditor: TCustomTextEditor);
+procedure TSharedEditorGroup.RemoveView(const AEditor: TCustomTextEditor);
 begin
   for var I := FViews.Count - 1 downto 0 do
   begin
@@ -494,7 +494,7 @@ begin
   end;
 end;
 
-function TSCSharedEditorGroup.SavedChangeOf(const AEditor: TCustomTextEditor): TNotifyEvent;
+function TSharedEditorGroup.SavedChangeOf(const AEditor: TCustomTextEditor): TNotifyEvent;
 begin
   Result := nil;
 
@@ -517,7 +517,7 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.SetModified(const AValue: Boolean);
+procedure TSharedEditorGroup.SetModified(const AValue: Boolean);
 begin
   ForEachEditor(
     procedure(AEditor: TCustomTextEditor)
@@ -526,7 +526,7 @@ begin
     end);
 end;
 
-procedure TSCSharedEditorGroup.SetPrimary(const AValue: TCustomTextEditor);
+procedure TSharedEditorGroup.SetPrimary(const AValue: TCustomTextEditor);
 begin
   if AValue = FPrimary.Editor then
   begin
@@ -535,7 +535,7 @@ begin
 
   if Assigned(AValue) and HasEditor(AValue) then
   begin
-    raise ESCSharedEditorError.Create(SRes(@STextEditorSharedViewAsPrimary));
+    raise ESharedEditorError.Create(SRes(@STextEditorSharedViewAsPrimary));
   end;
 
   // 다시 묶을 보기 — 옛 원본에서 떼어 둔다.
@@ -564,7 +564,7 @@ begin
   end;
 end;
 
-procedure TSCSharedEditorGroup.UnhookChange(const AEntry: TEntry);
+procedure TSharedEditorGroup.UnhookChange(const AEntry: TEntry);
 begin
   // 주의: 자리가 아직 묶음 것일 때만 되돌린다 — 앱이 그새 다른 처리기를 걸었으면(또는 nil 로 끊었으면) 그대로 둔다.
   if IsOurHandler(AEntry.Editor) then

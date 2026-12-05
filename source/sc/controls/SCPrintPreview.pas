@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   라이브러리 공용 인쇄 미리보기 창. <see cref="ISCPrintable"/> 을 구현한 것이면
+///   라이브러리 공용 인쇄 미리보기 창. <see cref="IPrintable"/> 을 구현한 것이면
 ///   무엇이든 — 그리드든 메모든 차트든 — 같은 창으로 미리 보고 인쇄합니다.
 /// </summary>
 /// <remarks>
@@ -123,24 +123,24 @@ type
     procedure BitmapChanged;
 
     { ISCAccessible — 그림 한 장. 읽을 것은 <see cref="Description"/> 뿐이다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -159,7 +159,7 @@ type
   /// <summary>공용 인쇄 미리보기 창.</summary>
   TPrintPreviewForm = class(TSCForm)
   private
-    FDoc: ISCPrintable;
+    FDoc: IPrintable;
     FOptions: TPrintOptions;
     FPageInfo: TPrintPageInfo;
     FPageNo: Integer;
@@ -303,26 +303,26 @@ type
       AMousePos: TPoint): Boolean; override;
   public
     /// <summary>미리볼 문서와 인쇄 옵션, 창 배치 설정을 저장하고 첫 쪽과 페이지 전체 맞춤 모드로 초기화한다.</summary>
-    constructor CreateFor(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+    constructor CreateFor(const ADoc: IPrintable; const AOptions: TPrintOptions;
       const APlacement: TPrintPreviewPlacement); reintroduce;
     destructor Destroy; override;
 
     /// <summary>미리보기 창을 모달로 띄웁니다.</summary>
     /// <param name="ADoc">미리볼 문서. nil 이면 아무 동작도 하지 않습니다.</param>
     /// <param name="AOptions">여백·제목.</param>
-    class procedure Execute(const ADoc: ISCPrintable; const AOptions: TPrintOptions); overload;
+    class procedure Execute(const ADoc: IPrintable; const AOptions: TPrintOptions); overload;
 
     /// <summary>자리·크기·부모까지 지정해 미리보기 창을 모달로 띄웁니다.</summary>
     /// <param name="ADoc">미리볼 문서. nil 이면 아무 동작도 하지 않습니다.</param>
     /// <param name="AOptions">여백·제목.</param>
     /// <param name="APlacement">띄울 자리·크기·최대화·부모 핸들.</param>
-    class procedure Execute(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+    class procedure Execute(const ADoc: IPrintable; const AOptions: TPrintOptions;
       const APlacement: TPrintPreviewPlacement); overload;
 
     /// <summary>제목만 주고 나머지는 기본값으로 미리보기를 띄웁니다.</summary>
     /// <param name="ADoc">미리볼 문서.</param>
     /// <param name="ATitle">문서 제목.</param>
-    class procedure Execute(const ADoc: ISCPrintable; const ATitle: string = ''); overload;
+    class procedure Execute(const ADoc: IPrintable; const ATitle: string = ''); overload;
 
     /// <summary>도구 모음 — 호스트가 자기 항목을 덧붙일 수 있습니다.</summary>
     /// <remarks>주의: <see cref="RegisterExtender"/> 안에서 쓴다. 그 밖에서 만지면 아직 없거나 이미 사라졌다.</remarks>
@@ -339,7 +339,7 @@ type
     property HostPanel: TPanel read FHostPanel;
 
     /// <summary>미리볼 문서. 호스트가 자기 것을 되찾을 때 쓴다.</summary>
-    property Doc: ISCPrintable read FDoc;
+    property Doc: IPrintable read FDoc;
 
     /// <summary>지금 보고 있는 쪽(1부터). 값을 넣으면 그 쪽으로 넘어갑니다.</summary>
     /// <remarks>
@@ -419,7 +419,7 @@ function SCPaperName(AWidthMM, AHeightMM: Double): string;
 /// <param name="AOptions">여백·제목 등 잡 설정.</param>
 /// <param name="AOwner">대화상자의 주인. nil 이어도 된다.</param>
 /// <returns>쓴 파일 수. 취소했거나 형식이 없으면 0.</returns>
-function SCExportPrintable(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+function SCExportPrintable(const ADoc: IPrintable; const AOptions: TPrintOptions;
   AOwner: TComponent = nil): Integer;
 
 resourcestring
@@ -630,7 +630,7 @@ begin
   DrawBorder;
 end;
 
-function TPreviewSheet.UIARole: TSCUIARole;
+function TPreviewSheet.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
@@ -649,7 +649,7 @@ begin
   Result := '';
 end;
 
-function TPreviewSheet.UIAPatterns: TSCUIAPatterns;
+function TPreviewSheet.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -664,7 +664,7 @@ begin
   // 그림은 누를 것이 아니다 — 쪽 이동은 툴바가 낸다.
 end;
 
-function TPreviewSheet.UIAToggleState: TSCUIAToggle;
+function TPreviewSheet.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -684,7 +684,7 @@ begin
   // no-op.
 end;
 
-function TPreviewSheet.UIAElements: TSCUIAElements;
+function TPreviewSheet.UIAElements: TUIAElements;
 begin
   { 한 장의 그림이라 쪼갤 것이 없다 — 축소판 띠도 <b>합쳐 구운 한 장</b>이다. }
   Result := nil;
@@ -720,9 +720,9 @@ begin
   // no-op.
 end;
 
-function TPreviewSheet.UIARange: TSCUIARange;
+function TPreviewSheet.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPreviewSheet.UIARangeSetValue(const AValue: Double);
@@ -788,13 +788,13 @@ begin
   Result := System.Default(TPrintPreviewPlacement);
 end;
 
-class procedure TPrintPreviewForm.Execute(const ADoc: ISCPrintable;
+class procedure TPrintPreviewForm.Execute(const ADoc: IPrintable;
   const AOptions: TPrintOptions);
 begin
   Execute(ADoc, AOptions, TPrintPreviewPlacement.Default);
 end;
 
-class procedure TPrintPreviewForm.Execute(const ADoc: ISCPrintable;
+class procedure TPrintPreviewForm.Execute(const ADoc: IPrintable;
   const AOptions: TPrintOptions; const APlacement: TPrintPreviewPlacement);
 begin
   if not Assigned(ADoc) then
@@ -832,7 +832,7 @@ begin
   end;
 end;
 
-class procedure TPrintPreviewForm.Execute(const ADoc: ISCPrintable; const ATitle: string);
+class procedure TPrintPreviewForm.Execute(const ADoc: IPrintable; const ATitle: string);
 begin
   var LOptions := TPrintOptions.Default;
   LOptions.Title := ATitle;
@@ -840,7 +840,7 @@ begin
   Execute(ADoc, LOptions);
 end;
 
-constructor TPrintPreviewForm.CreateFor(const ADoc: ISCPrintable;
+constructor TPrintPreviewForm.CreateFor(const ADoc: IPrintable;
   const AOptions: TPrintOptions; const APlacement: TPrintPreviewPlacement);
 begin
   inherited Create(nil);
@@ -1848,7 +1848,7 @@ end;
 {$ENDREGION}
 
 
-function SCExportPrintable(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+function SCExportPrintable(const ADoc: IPrintable; const AOptions: TPrintOptions;
   AOwner: TComponent): Integer;
 begin
   Result := 0;

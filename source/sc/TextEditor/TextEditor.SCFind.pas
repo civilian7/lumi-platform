@@ -31,7 +31,7 @@ type
   /// <summary>찾을 말을 어떻게 읽을 것인가.</summary>
   /// <remarks>주의: 편집기의 <see cref="TTextEditorSearchEngine"/> 과 <b>일대일</b>이다 — 이름을 새로
   ///   짓는 대신 그대로 옮긴다. 두 벌이 되면 어느 쪽이 진짜인지 묻게 된다.</remarks>
-  TSCFindEngine = (
+  TFindEngine = (
     /// <summary>글자 그대로.</summary>
     sfeNormal,
     /// <summary><c>\n</c>·<c>\t</c> 같은 이스케이프를 푼다.</summary>
@@ -43,7 +43,7 @@ type
   );
 
   /// <summary>어디를 뒤지는가.</summary>
-  TSCFindScope = (
+  TFindScope = (
     /// <summary>문서 전체.</summary>
     sfsDocument,
     /// <summary>고른 자리 안에서만.</summary>
@@ -56,23 +56,23 @@ type
   /// <param name="AFound">찾았으면 True.</param>
   /// <remarks>주의: <b>메시지 상자를 띄우지 않는다</b> — 어디에 어떻게 보일지는 화면의 일이다.
   ///   막대는 칸 옆에 적고, 대화상자는 아래에 적고, 사이드바는 제목에 센다.</remarks>
-  TSCFindStatusEvent = procedure(ASender: TObject; const AText: string; AFound: Boolean) of object;
+  TFindStatusEvent = procedure(ASender: TObject; const AText: string; AFound: Boolean) of object;
 
   /// <summary>찾기·바꾸기의 상태와 동작. 화면은 이것을 쓴다.</summary>
-  TSCEditorFindController = class(TObject)
+  TEditorFindController = class(TObject)
   private
     FBackwards: Boolean;
     FCaseSensitive: Boolean;
     FEditor: TCustomTextEditor;
-    FEngine: TSCFindEngine;
+    FEngine: TFindEngine;
     FFindText: string;
     FHighlightResults: Boolean;
     FReplaceText: string;
-    FScope: TSCFindScope;
+    FScope: TFindScope;
     FWholeWords: Boolean;
     FWrapAround: Boolean;
 
-    FOnStatus: TSCFindStatusEvent;
+    FOnStatus: TFindStatusEvent;
     function GetMatchCount: Integer;
     function GetMatchIndex: Integer;
   protected
@@ -140,9 +140,9 @@ type
     /// <summary>낱말 단위로만 맞추는가.</summary>
     property WholeWords: Boolean read FWholeWords write FWholeWords;
     /// <summary>찾을 말을 어떻게 읽는가.</summary>
-    property Engine: TSCFindEngine read FEngine write FEngine;
+    property Engine: TFindEngine read FEngine write FEngine;
     /// <summary>어디를 뒤지는가.</summary>
-    property Scope: TSCFindScope read FScope write FScope;
+    property Scope: TFindScope read FScope write FScope;
     /// <summary>끝에 닿으면 처음으로 돌아가는가. 기본 True.</summary>
     property WrapAround: Boolean read FWrapAround write FWrapAround;
     /// <summary>위쪽으로 찾는가.</summary>
@@ -153,7 +153,7 @@ type
     property HighlightResults: Boolean read FHighlightResults write FHighlightResults;
 
     /// <summary>한 번 찾고 난 결과.</summary>
-    property OnStatus: TSCFindStatusEvent read FOnStatus write FOnStatus;
+    property OnStatus: TFindStatusEvent read FOnStatus write FOnStatus;
   end;
 
 resourcestring
@@ -170,13 +170,13 @@ uses
 
 const
   { 편집기 엔진과 일대일 — 차례를 바꾸면 조용히 다른 엔진이 된다. }
-  ENGINE_MAP: array[TSCFindEngine] of TTextEditorSearchEngine = (
+  ENGINE_MAP: array[TFindEngine] of TTextEditorSearchEngine = (
     seNormal, seExtended, seRegularExpression, seWildcard
   );
 
-{$REGION 'TSCEditorFindController'}
+{$REGION 'TEditorFindController'}
 
-constructor TSCEditorFindController.Create(AEditor: TCustomTextEditor);
+constructor TEditorFindController.Create(AEditor: TCustomTextEditor);
 begin
   inherited Create;
 
@@ -188,7 +188,7 @@ begin
   FHighlightResults := True;
 end;
 
-procedure TSCEditorFindController.Apply;
+procedure TEditorFindController.Apply;
 begin
   if not Assigned(FEditor) then
   begin
@@ -236,7 +236,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.SearchOptions: TTextEditorSearchOptions;
+function TEditorFindController.SearchOptions: TTextEditorSearchOptions;
 begin
   Result := [];
 
@@ -266,7 +266,7 @@ begin
     창이 계속 튀어나오면 쓸 수 없다. }
 end;
 
-function TSCEditorFindController.ReplaceOptions(AAll: Boolean): TTextEditorReplaceOptions;
+function TEditorFindController.ReplaceOptions(AAll: Boolean): TTextEditorReplaceOptions;
 begin
   Result := [];
 
@@ -298,7 +298,7 @@ begin
     맡는다. 켜 두면 「모두 바꾸기」가 개수만큼 창을 띄운다. }
 end;
 
-procedure TSCEditorFindController.DoStatus(const AText: string; AFound: Boolean);
+procedure TEditorFindController.DoStatus(const AText: string; AFound: Boolean);
 begin
   if Assigned(FOnStatus) then
   begin
@@ -306,7 +306,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.FindNext: Boolean;
+function TEditorFindController.FindNext: Boolean;
 begin
   Result := False;
 
@@ -336,7 +336,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.FindPrevious: Boolean;
+function TEditorFindController.FindPrevious: Boolean;
 begin
   Result := False;
 
@@ -359,7 +359,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.ReplaceCurrent: Boolean;
+function TEditorFindController.ReplaceCurrent: Boolean;
 begin
   Result := False;
 
@@ -393,7 +393,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.ReplaceAll: Integer;
+function TEditorFindController.ReplaceAll: Integer;
 begin
   Result := 0;
 
@@ -418,7 +418,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.CountAll: Integer;
+function TEditorFindController.CountAll: Integer;
 begin
   Result := 0;
 
@@ -433,7 +433,7 @@ begin
   Result := FEditor.Search.Items.Count;
 end;
 
-function TSCEditorFindController.GetMatchCount: Integer;
+function TEditorFindController.GetMatchCount: Integer;
 begin
   Result := 0;
 
@@ -443,7 +443,7 @@ begin
   end;
 end;
 
-function TSCEditorFindController.GetMatchIndex: Integer;
+function TEditorFindController.GetMatchIndex: Integer;
 begin
   Result := -1;
 
@@ -453,7 +453,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindController.ClearHighlight;
+procedure TEditorFindController.ClearHighlight;
 begin
   if not Assigned(FEditor) then
   begin

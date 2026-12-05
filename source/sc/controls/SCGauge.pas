@@ -302,24 +302,24 @@ type
     function DialRect: TRect;
 
     { ISCAccessible — 눈금판은 RangeValue 그 자체다(값·최소·최대). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -731,7 +731,7 @@ end;
   값이 바늘 그림 안에만 있으면 자동화·화면 리더가 읽을 수 없다.
   구간(Ranges)은 읽기 전용 텍스트 요소로 함께 낸다. }
 
-function TGauge.UIARole: TSCUIARole;
+function TGauge.UIARole: TUIARole;
 begin
   { 읽기 전용 계기 — 진행률 표시기가 UIA 에서 가장 가까운 역할이다. }
   Result := urProgressBar;
@@ -763,7 +763,7 @@ begin
   end;
 end;
 
-function TGauge.UIAPatterns: TSCUIAPatterns;
+function TGauge.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue, upRangeValue];
 end;
@@ -778,7 +778,7 @@ begin
   { 계기는 Invoke 대상이 아니다. }
 end;
 
-function TGauge.UIAToggleState: TSCUIAToggle;
+function TGauge.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -809,9 +809,9 @@ begin
   { 선택 항목이 아니다. }
 end;
 
-function TGauge.UIARange: TSCUIARange;
+function TGauge.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
   Result.Value := FValue;
   Result.Min := FMinimum;
   Result.Max := FMaximum;
@@ -855,7 +855,7 @@ begin
   Result := False;
 end;
 
-function TGauge.UIAElements: TSCUIAElements;
+function TGauge.UIAElements: TUIAElements;
 begin
   { 색 구간을 읽기 전용 텍스트로 낸다 — '정상/주의/위험' 같은 띠가 그림으로만
     있으면 지금 값이 어느 구간인지 자동화가 알 수 없다. }
@@ -876,7 +876,7 @@ begin
   begin
     var LRng := FRanges[I];
 
-    var LE := Default(TSCUIAElement);
+    var LE := Default(TUIAElement);
     LE.Id := I;
     LE.Role := urText;
     LE.Name := Format('%s~%s',

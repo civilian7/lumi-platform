@@ -14,7 +14,7 @@ unit SCIpc.Pipe;
     다시 만들 필요가 없다).
 
   사용:
-    var LServer := TSCIpcPipeServer.Create('myapp.control');
+    var LServer := TIpcPipeServer.Create('myapp.control');
     LServer.OnMessage :=
       procedure(const AConnId: UInt64; const AData: TBytes)
       begin
@@ -84,23 +84,23 @@ const
 
 type
   /// <summary>파이프 서버 이름이 비었거나, 이미 시작했거나, 보안 서술자나 첫 파이프 인스턴스를 만들지 못했을 때 발생하는 예외.</summary>
-  ESCIpcPipe = class(Exception);
+  EIpcPipe = class(Exception);
 
   /// <summary>메시지가 도착했을 때 불린다. 주의: 워커 스레드에서 온다.</summary>
-  TSCIpcMessageProc = reference to procedure(const AConnId: UInt64; const AData: TBytes);
+  TIpcMessageProc = reference to procedure(const AConnId: UInt64; const AData: TBytes);
 
   /// <summary>연결·끊김 통지. 주의: 워커 스레드에서 온다.</summary>
-  TSCIpcConnectionProc = reference to procedure(const AConnId: UInt64);
+  TIpcConnectionProc = reference to procedure(const AConnId: UInt64);
 
   /// <summary>운반 계층이 삼킬 수 없는 오류를 알린다. 주의: 워커 스레드에서 온다.</summary>
-  TSCIpcErrorProc = reference to procedure(const AContext: string; const AErrorCode: Cardinal;
+  TIpcErrorProc = reference to procedure(const AContext: string; const AErrorCode: Cardinal;
     const AText: string);
 
   /// <summary>클라이언트 쪽 메시지 도착. 주의: 워커 스레드에서 온다.</summary>
-  TSCIpcClientMessageProc = reference to procedure(const AData: TBytes);
+  TIpcClientMessageProc = reference to procedure(const AData: TBytes);
 
   /// <summary>클라이언트 쪽 끊김 통지. 주의: 워커 스레드에서 온다.</summary>
-  TSCIpcClientEventProc = reference to procedure;
+  TIpcClientEventProc = reference to procedure;
 
   /// <summary>
   ///   서버가 들고 있는 연결 하나. 파이프 핸들과 그 핸들에 대한 입출력 잠금을 갖는다.
@@ -111,7 +111,7 @@ type
   ///   핸들을 닫는 것은 <b>읽기 스레드 하나뿐</b>이고(또는 읽기 스레드가 모두 끝난 뒤의
   ///   <c>Stop</c>), 다른 경로는 <see cref="RequestClose"/> 로 취소만 건다.
   /// </remarks>
-  TSCIpcPipeConnection = class
+  TIpcPipeConnection = class
   strict private
     FClosed: Boolean;
     FHandle: THandle;
@@ -148,12 +148,12 @@ type
   ///   <see cref="OnError"/> 로만 알린다(파이프는 Authenticated Users 누구나 보낸다 —
   ///   한 요청이 깨졌다고 서버가 죽으면 안 된다).
   /// </remarks>
-  TSCIpcPipeServer = class
+  TIpcPipeServer = class
   private
     FAcceptThread: TThread;
     FActive: Integer;
     FCleanupPending: Integer;
-    FConnections: TDictionary<UInt64, TSCIpcPipeConnection>;
+    FConnections: TDictionary<UInt64, TIpcPipeConnection>;
     FFirstPipe: THandle;
     FFullName: string;
     FLastError: string;
@@ -170,10 +170,10 @@ type
     FSendTimeoutMs: Cardinal;
     FStopEvent: THandle;
 
-    FOnConnection: TSCIpcConnectionProc;
-    FOnDisconnect: TSCIpcConnectionProc;
-    FOnError: TSCIpcErrorProc;
-    FOnMessage: TSCIpcMessageProc;
+    FOnConnection: TIpcConnectionProc;
+    FOnDisconnect: TIpcConnectionProc;
+    FOnError: TIpcErrorProc;
+    FOnMessage: TIpcMessageProc;
     function  CreatePipeInstance(const AFirstInstance: Boolean; out AError: DWORD): THandle;
     function  GetActive: Boolean;
     // 주의: 이름을 GetLastError 로 지으면 Winapi.Windows.GetLastError 를 가려 이 클래스 안의
@@ -187,14 +187,14 @@ type
     procedure ReportError(const AContext: string; const AErrorCode: DWORD; const AText: string = '');
     procedure SetLastErrorText(const AText: string);
     procedure SetupSecurity;
-    // 주의: 워커 스레드가 부른다(TSCIpcAcceptThread·TSCIpcReaderThread). 그래서 strict 가 아니다.
+    // 주의: 워커 스레드가 부른다(TIpcAcceptThread·TIpcReaderThread). 그래서 strict 가 아니다.
     procedure AcceptThreadDied(const AError: Exception);
     procedure DoAcceptLoop;
-    procedure DoReadLoop(const AConnection: TSCIpcPipeConnection);
+    procedure DoReadLoop(const AConnection: TIpcPipeConnection);
   public
     /// <summary>파이프 이름을 정한다. 앞에 <c>\\.\pipe\</c> 를 붙이지 않은 이름을 준다.</summary>
     /// <param name="APipeName">파이프 이름. 빈 문자열이면 예외.</param>
-    /// <exception cref="ESCIpcPipe">이름이 비었을 때</exception>
+    /// <exception cref="EIpcPipe">이름이 비었을 때</exception>
     constructor Create(const APipeName: string);
     destructor  Destroy; override;
 
@@ -226,7 +226,7 @@ type
     ///   보안 서술자를 만들고 <b>첫 파이프 인스턴스를 이 스레드에서 만든 뒤</b>
     ///   accept 스레드를 띄운다.
     /// </summary>
-    /// <exception cref="ESCIpcPipe">
+    /// <exception cref="EIpcPipe">
     ///   이미 돌고 있을 때 · SDDL 파싱이 실패했을 때 ·
     ///   첫 인스턴스 생성이 실패했을 때(그 이름을 이미 누가 쓰고 있으면 여기서 걸린다)
     /// </exception>
@@ -287,20 +287,20 @@ type
     property SendTimeoutMs: Cardinal read FSendTimeoutMs write FSendTimeoutMs;
 
     /// <summary>새 연결이 붙었을 때.</summary>
-    property OnConnection: TSCIpcConnectionProc read FOnConnection write FOnConnection;
+    property OnConnection: TIpcConnectionProc read FOnConnection write FOnConnection;
     /// <summary>연결이 끊겼을 때.</summary>
-    property OnDisconnect: TSCIpcConnectionProc read FOnDisconnect write FOnDisconnect;
+    property OnDisconnect: TIpcConnectionProc read FOnDisconnect write FOnDisconnect;
     /// <summary>운반 계층이 삼킬 수 없는 오류를 만났을 때.</summary>
-    property OnError: TSCIpcErrorProc read FOnError write FOnError;
+    property OnError: TIpcErrorProc read FOnError write FOnError;
     /// <summary>메시지가 도착했을 때.</summary>
-    property OnMessage: TSCIpcMessageProc read FOnMessage write FOnMessage;
+    property OnMessage: TIpcMessageProc read FOnMessage write FOnMessage;
   end;
 
   /// <summary>
   ///   이름 있는 파이프 클라이언트. <c>Connect</c> 가 성공하면 읽기 스레드가 붙어
   ///   <see cref="OnMessage"/> 로 메시지를 올린다.
   /// </summary>
-  TSCIpcPipeClient = class
+  TIpcPipeClient = class
   private
     FErrorLock: TCriticalSection;
     FFullName: string;
@@ -313,15 +313,15 @@ type
     FSendTimeoutMs: Cardinal;
     FStopEvent: THandle;
 
-    FOnDisconnect: TSCIpcClientEventProc;
-    FOnError: TSCIpcErrorProc;
-    FOnMessage: TSCIpcClientMessageProc;
+    FOnDisconnect: TIpcClientEventProc;
+    FOnError: TIpcErrorProc;
+    FOnMessage: TIpcClientMessageProc;
     function  GetConnected: Boolean;
     // 주의: 이름을 GetLastError 로 지으면 Winapi.Windows.GetLastError 를 가린다.
     function  GetLastErrorText: string;
     procedure ReportError(const AContext: string; const AErrorCode: DWORD; const AText: string = '');
     procedure SetLastErrorText(const AText: string);
-    // 주의: 워커 스레드(TSCIpcClientReadThread)가 부른다. 그래서 strict 가 아니다.
+    // 주의: 워커 스레드(TIpcClientReadThread)가 부른다. 그래서 strict 가 아니다.
     procedure DoReadLoop;
   public
     /// <summary>
@@ -367,11 +367,11 @@ type
     property SendTimeoutMs: Cardinal read FSendTimeoutMs write FSendTimeoutMs;
 
     /// <summary>연결이 끊겼을 때.</summary>
-    property OnDisconnect: TSCIpcClientEventProc read FOnDisconnect write FOnDisconnect;
+    property OnDisconnect: TIpcClientEventProc read FOnDisconnect write FOnDisconnect;
     /// <summary>운반 계층이 삼킬 수 없는 오류를 만났을 때.</summary>
-    property OnError: TSCIpcErrorProc read FOnError write FOnError;
+    property OnError: TIpcErrorProc read FOnError write FOnError;
     /// <summary>메시지가 도착했을 때.</summary>
-    property OnMessage: TSCIpcClientMessageProc read FOnMessage write FOnMessage;
+    property OnMessage: TIpcClientMessageProc read FOnMessage write FOnMessage;
   end;
 
 /// <summary>글을 UTF-8 바이트열로 바꾼다(BOM 없음).</summary>
@@ -416,32 +416,32 @@ threadvar
   GIpcWorkerServer: Pointer;
 
 type
-  TSCIpcAcceptThread = class(TThread)
+  TIpcAcceptThread = class(TThread)
   strict private
-    FServer: TSCIpcPipeServer;
+    FServer: TIpcPipeServer;
   protected
     procedure Execute; override;
   public
-    constructor Create(const AServer: TSCIpcPipeServer);
+    constructor Create(const AServer: TIpcPipeServer);
   end;
 
-  TSCIpcReaderThread = class(TThread)
+  TIpcReaderThread = class(TThread)
   strict private
-    FConnection: TSCIpcPipeConnection;
-    FServer: TSCIpcPipeServer;
+    FConnection: TIpcPipeConnection;
+    FServer: TIpcPipeServer;
   protected
     procedure Execute; override;
   public
-    constructor Create(const AServer: TSCIpcPipeServer; const AConnection: TSCIpcPipeConnection);
+    constructor Create(const AServer: TIpcPipeServer; const AConnection: TIpcPipeConnection);
   end;
 
-  TSCIpcClientReadThread = class(TThread)
+  TIpcClientReadThread = class(TThread)
   strict private
-    FClient: TSCIpcPipeClient;
+    FClient: TIpcPipeClient;
   protected
     procedure Execute; override;
   public
-    constructor Create(const AClient: TSCIpcPipeClient);
+    constructor Create(const AClient: TIpcPipeClient);
   end;
 
 // 주의: RTL 의 ReadFile/WriteFile 은 lpNumberOfBytes… 가 var 라 nil 을 넘길 수 없다.
@@ -768,14 +768,14 @@ begin
     // 주의: GetLastError 를 두 번 부르지 않는다 — 그 사이 SysErrorMessage 가 FormatMessage 로
     //   LastError 를 바꿔 번호와 글이 서로 다른 오류를 가리킨다.
     LErr := GetLastError;
-    raise ESCIpcPipe.CreateFmt('파이프 보안 서술자 생성 실패(SDDL=%s, 오류 %d: %s)',
+    raise EIpcPipe.CreateFmt('파이프 보안 서술자 생성 실패(SDDL=%s, 오류 %d: %s)',
       [ASddl, LErr, SysErrorMessage(LErr)]);
   end;
 end;
 
-{$REGION 'TSCIpcAcceptThread'}
+{$REGION 'TIpcAcceptThread'}
 
-constructor TSCIpcAcceptThread.Create(const AServer: TSCIpcPipeServer);
+constructor TIpcAcceptThread.Create(const AServer: TIpcPipeServer);
 begin
   inherited Create(True);
 
@@ -783,7 +783,7 @@ begin
   FreeOnTerminate := False;
 end;
 
-procedure TSCIpcAcceptThread.Execute;
+procedure TIpcAcceptThread.Execute;
 begin
   // 주의: 최상위 try..except 가 없으면 accept 스레드가 <b>조용히 죽고</b> Active 는 True 인 채
   //   아무도 받지 않는다 — Stop 도 안 걸려 겉보기 멀쩡하다(「죽었는데 초록불」).
@@ -799,10 +799,10 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIpcReaderThread'}
+{$REGION 'TIpcReaderThread'}
 
-constructor TSCIpcReaderThread.Create(const AServer: TSCIpcPipeServer;
-  const AConnection: TSCIpcPipeConnection);
+constructor TIpcReaderThread.Create(const AServer: TIpcPipeServer;
+  const AConnection: TIpcPipeConnection);
 begin
   inherited Create(True);
 
@@ -814,7 +814,7 @@ begin
   FreeOnTerminate := True;
 end;
 
-procedure TSCIpcReaderThread.Execute;
+procedure TIpcReaderThread.Execute;
 begin
   // 주의: DoReadLoop 의 finally 가 연결 정리와 ReaderLeft 를 보장하지만, 그 뒤로 새어 나간
   //   예외는 스레드를 죽이며 아무 흔적도 남기지 않는다. 여기서 붙잡아 알린다.
@@ -830,9 +830,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIpcClientReadThread'}
+{$REGION 'TIpcClientReadThread'}
 
-constructor TSCIpcClientReadThread.Create(const AClient: TSCIpcPipeClient);
+constructor TIpcClientReadThread.Create(const AClient: TIpcPipeClient);
 begin
   inherited Create(True);
 
@@ -840,7 +840,7 @@ begin
   FreeOnTerminate := False;
 end;
 
-procedure TSCIpcClientReadThread.Execute;
+procedure TIpcClientReadThread.Execute;
 begin
   try
     FClient.DoReadLoop;
@@ -854,9 +854,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIpcPipeConnection'}
+{$REGION 'TIpcPipeConnection'}
 
-constructor TSCIpcPipeConnection.Create(const AId: UInt64; const AHandle: THandle);
+constructor TIpcPipeConnection.Create(const AId: UInt64; const AHandle: THandle);
 begin
   inherited Create;
 
@@ -865,7 +865,7 @@ begin
   FIoLock := TCriticalSection.Create;
 end;
 
-destructor TSCIpcPipeConnection.Destroy;
+destructor TIpcPipeConnection.Destroy;
 begin
   CloseIo;
   FreeAndNil(FIoLock);
@@ -873,7 +873,7 @@ begin
   inherited;
 end;
 
-procedure TSCIpcPipeConnection.CloseIo;
+procedure TIpcPipeConnection.CloseIo;
 var
   LHandle: THandle;
 begin
@@ -891,7 +891,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeConnection.RequestClose;
+procedure TIpcPipeConnection.RequestClose;
 begin
   FClosed := True;
 
@@ -906,21 +906,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIpcPipeServer'}
+{$REGION 'TIpcPipeServer'}
 
-constructor TSCIpcPipeServer.Create(const APipeName: string);
+constructor TIpcPipeServer.Create(const APipeName: string);
 begin
   inherited Create;
 
   if (APipeName = '') then
   begin
-    raise ESCIpcPipe.Create('파이프 이름이 필요합니다.');
+    raise EIpcPipe.Create('파이프 이름이 필요합니다.');
   end;
 
   FPipeName := APipeName;
   FFullName := SC_IPC_PIPE_PREFIX + APipeName;
   FLock := TCriticalSection.Create;
-  FConnections := TDictionary<UInt64, TSCIpcPipeConnection>.Create;
+  FConnections := TDictionary<UInt64, TIpcPipeConnection>.Create;
   FFirstPipe := INVALID_HANDLE_VALUE;
   FMaxMessageSize := SC_IPC_DEFAULT_MAX_MESSAGE;
   FNextConnId := 1;
@@ -930,7 +930,7 @@ begin
   FReadersDone := CreateEvent(nil, True, True, nil);
 end;
 
-destructor TSCIpcPipeServer.Destroy;
+destructor TIpcPipeServer.Destroy;
 begin
   Stop;
   if (FStopEvent <> 0) then
@@ -949,7 +949,7 @@ begin
   inherited;
 end;
 
-procedure TSCIpcPipeServer.AcceptThreadDied(const AError: Exception);
+procedure TIpcPipeServer.AcceptThreadDied(const AError: Exception);
 begin
   // 주의: accept 스레드가 죽었는데 Active 가 True 로 남으면 「아무도 받지 않는 서버」가
   //   겉보기 멀쩡해진다. 사실을 반영하고 알린다. 자원 정리는 Stop/Destroy 가 맡는다
@@ -959,7 +959,7 @@ begin
   ReportError('AcceptThread', 0, Format('%s: %s', [AError.ClassName, AError.Message]));
 end;
 
-procedure TSCIpcPipeServer.Broadcast(const AData: TBytes);
+procedure TIpcPipeServer.Broadcast(const AData: TBytes);
 var
   LIds: TArray<UInt64>;
 begin
@@ -976,12 +976,12 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.Broadcast(const AText: string);
+procedure TIpcPipeServer.Broadcast(const AText: string);
 begin
   Broadcast(SCIpcTextToBytes(AText));
 end;
 
-function TSCIpcPipeServer.ConnectionCount: Integer;
+function TIpcPipeServer.ConnectionCount: Integer;
 begin
   FLock.Enter;
   try
@@ -991,7 +991,7 @@ begin
   end;
 end;
 
-function TSCIpcPipeServer.CreatePipeInstance(const AFirstInstance: Boolean; out AError: DWORD): THandle;
+function TIpcPipeServer.CreatePipeInstance(const AFirstInstance: Boolean; out AError: DWORD): THandle;
 var
   LOpenMode: DWORD;
 begin
@@ -1012,9 +1012,9 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.DisconnectClient(const AConnId: UInt64);
+procedure TIpcPipeServer.DisconnectClient(const AConnId: UInt64);
 var
-  LConnection: TSCIpcPipeConnection;
+  LConnection: TIpcPipeConnection;
 begin
   FLock.Enter;
   try
@@ -1027,10 +1027,10 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.DoAcceptLoop;
+procedure TIpcPipeServer.DoAcceptLoop;
 var
   LConnId: UInt64;
-  LConnection: TSCIpcPipeConnection;
+  LConnection: TIpcPipeConnection;
   LErr: DWORD;
   LFailures: Integer;
   LOverlapped: TOverlapped;
@@ -1132,7 +1132,7 @@ begin
           try
             LConnId := FNextConnId;
             Inc(FNextConnId);
-            LConnection := TSCIpcPipeConnection.Create(LConnId, LPipe);
+            LConnection := TIpcPipeConnection.Create(LConnId, LPipe);
             FConnections.Add(LConnId, LConnection);
           finally
             FLock.Leave;
@@ -1177,7 +1177,7 @@ begin
 
         ReaderEntered;
         try
-          TSCIpcReaderThread.Create(Self, LConnection).Start;
+          TIpcReaderThread.Create(Self, LConnection).Start;
         except
           on E: Exception do
           begin
@@ -1201,7 +1201,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.DoReadLoop(const AConnection: TSCIpcPipeConnection);
+procedure TIpcPipeServer.DoReadLoop(const AConnection: TIpcPipeConnection);
 var
   LBuffer: TBytes;
   LData: TBytes;
@@ -1256,12 +1256,12 @@ begin
   end;
 end;
 
-function TSCIpcPipeServer.GetActive: Boolean;
+function TIpcPipeServer.GetActive: Boolean;
 begin
   Result := AtomicCmpExchange(FActive, 0, 0) <> 0;
 end;
 
-function TSCIpcPipeServer.GetLastErrorText: string;
+function TIpcPipeServer.GetLastErrorText: string;
 begin
   FLock.Enter;
   try
@@ -1271,7 +1271,7 @@ begin
   end;
 end;
 
-function TSCIpcPipeServer.IsWorkerThread: Boolean;
+function TIpcPipeServer.IsWorkerThread: Boolean;
 begin
   Result := GIpcWorkerServer = Pointer(Self);
 end;
@@ -1284,7 +1284,7 @@ end;
 //   그러면 Stop 의 WaitForSingleObject(FReadersDone) 가 즉시 통과하고, 그 뒤
 //   RemoveConnection→CloseIo→Free 하는 동안 reader B 가 그 연결을 읽는다(use-after-free).
 // 주의: FLock 을 쥔 채로는 절대 대기하지 않는다 — Stop 의 대기는 잠금 밖이다.
-procedure TSCIpcPipeServer.ReaderEntered;
+procedure TIpcPipeServer.ReaderEntered;
 begin
   FLock.Enter;
   try
@@ -1298,7 +1298,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.ReaderLeft;
+procedure TIpcPipeServer.ReaderLeft;
 begin
   FLock.Enter;
   try
@@ -1313,7 +1313,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.ReleaseSecurity;
+procedure TIpcPipeServer.ReleaseSecurity;
 begin
   FSecAttrsPtr := nil;
   if Assigned(FSecurityDescriptor) then
@@ -1323,9 +1323,9 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.RemoveConnection(const AConnId: UInt64; const ANotify: Boolean);
+procedure TIpcPipeServer.RemoveConnection(const AConnId: UInt64; const ANotify: Boolean);
 var
-  LConnection: TSCIpcPipeConnection;
+  LConnection: TIpcPipeConnection;
 begin
   LConnection := nil;
   FLock.Enter;
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.ReportError(const AContext: string; const AErrorCode: DWORD;
+procedure TIpcPipeServer.ReportError(const AContext: string; const AErrorCode: DWORD;
   const AText: string);
 var
   LText: string;
@@ -1385,9 +1385,9 @@ begin
   end;
 end;
 
-function TSCIpcPipeServer.Send(const AConnId: UInt64; const AData: TBytes): Boolean;
+function TIpcPipeServer.Send(const AConnId: UInt64; const AData: TBytes): Boolean;
 var
-  LConnection: TSCIpcPipeConnection;
+  LConnection: TIpcPipeConnection;
   LErr: DWORD;
   LFailure: string;
 begin
@@ -1443,12 +1443,12 @@ begin
   end;
 end;
 
-function TSCIpcPipeServer.Send(const AConnId: UInt64; const AText: string): Boolean;
+function TIpcPipeServer.Send(const AConnId: UInt64; const AText: string): Boolean;
 begin
   Result := Send(AConnId, SCIpcTextToBytes(AText));
 end;
 
-procedure TSCIpcPipeServer.SetLastErrorText(const AText: string);
+procedure TIpcPipeServer.SetLastErrorText(const AText: string);
 begin
   FLock.Enter;
   try
@@ -1458,7 +1458,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.SetupSecurity;
+procedure TIpcPipeServer.SetupSecurity;
 begin
   ReleaseSecurity;
   if (FSecuritySddl = '') then
@@ -1477,13 +1477,13 @@ begin
   FSecAttrsPtr := @FSecAttrs;
 end;
 
-procedure TSCIpcPipeServer.Start;
+procedure TIpcPipeServer.Start;
 var
   LErr: DWORD;
 begin
   if (AtomicCmpExchange(FActive, 1, 0) <> 0) then
   begin
-    raise ESCIpcPipe.Create('이미 시작된 파이프 서버입니다.');
+    raise EIpcPipe.Create('이미 시작된 파이프 서버입니다.');
   end;
 
   SetLastErrorText('');
@@ -1496,12 +1496,12 @@ begin
       var LText := Format('파이프 %s 생성 실패: %s (오류 %d)',
         [FFullName, SysErrorMessage(LErr), LErr]);
       SetLastErrorText(LText);
-      raise ESCIpcPipe.Create(LText);
+      raise EIpcPipe.Create(LText);
     end;
 
     ResetEvent(FStopEvent);
     SetEvent(FReadersDone);
-    FAcceptThread := TSCIpcAcceptThread.Create(Self);
+    FAcceptThread := TIpcAcceptThread.Create(Self);
     FAcceptThread.Start;
 
     // 주의: 여기부터 Stop 이 실제로 정리할 것이 생긴다. 콜백에서 부른 Stop 은 정리를 미루므로
@@ -1520,7 +1520,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeServer.Stop;
+procedure TIpcPipeServer.Stop;
 var
   LIds: TArray<UInt64>;
 begin
@@ -1581,9 +1581,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIpcPipeClient'}
+{$REGION 'TIpcPipeClient'}
 
-constructor TSCIpcPipeClient.Create(const APipeName: string);
+constructor TIpcPipeClient.Create(const APipeName: string);
 begin
   inherited Create;
 
@@ -1605,7 +1605,7 @@ begin
   FStopEvent := CreateEvent(nil, True, False, nil);
 end;
 
-destructor TSCIpcPipeClient.Destroy;
+destructor TIpcPipeClient.Destroy;
 begin
   Disconnect;
   if Assigned(FReadThread) then
@@ -1626,7 +1626,7 @@ begin
   inherited;
 end;
 
-function TSCIpcPipeClient.Connect(const ATimeoutMs: Cardinal): Boolean;
+function TIpcPipeClient.Connect(const ATimeoutMs: Cardinal): Boolean;
 var
   LDeadline: UInt64;
   LErr: DWORD;
@@ -1684,12 +1684,12 @@ begin
   end;
 
   ResetEvent(FStopEvent);
-  FReadThread := TSCIpcClientReadThread.Create(Self);
+  FReadThread := TIpcClientReadThread.Create(Self);
   FReadThread.Start;
   Result := True;
 end;
 
-procedure TSCIpcPipeClient.Disconnect;
+procedure TIpcPipeClient.Disconnect;
 var
   LHandle: THandle;
 begin
@@ -1721,7 +1721,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeClient.DoReadLoop;
+procedure TIpcPipeClient.DoReadLoop;
 var
   LBuffer: TBytes;
   LData: TBytes;
@@ -1797,12 +1797,12 @@ begin
   end;
 end;
 
-function TSCIpcPipeClient.GetConnected: Boolean;
+function TIpcPipeClient.GetConnected: Boolean;
 begin
   Result := FHandle <> INVALID_HANDLE_VALUE;
 end;
 
-function TSCIpcPipeClient.GetLastErrorText: string;
+function TIpcPipeClient.GetLastErrorText: string;
 begin
   FErrorLock.Enter;
   try
@@ -1812,7 +1812,7 @@ begin
   end;
 end;
 
-procedure TSCIpcPipeClient.ReportError(const AContext: string; const AErrorCode: DWORD;
+procedure TIpcPipeClient.ReportError(const AContext: string; const AErrorCode: DWORD;
   const AText: string);
 var
   LText: string;
@@ -1837,7 +1837,7 @@ begin
   end;
 end;
 
-function TSCIpcPipeClient.Send(const AData: TBytes): Boolean;
+function TIpcPipeClient.Send(const AData: TBytes): Boolean;
 var
   LErr: DWORD;
   LText: string;
@@ -1864,12 +1864,12 @@ begin
   end;
 end;
 
-function TSCIpcPipeClient.Send(const AText: string): Boolean;
+function TIpcPipeClient.Send(const AText: string): Boolean;
 begin
   Result := Send(SCIpcTextToBytes(AText));
 end;
 
-procedure TSCIpcPipeClient.SetLastErrorText(const AText: string);
+procedure TIpcPipeClient.SetLastErrorText(const AText: string);
 begin
   FErrorLock.Enter;
   try

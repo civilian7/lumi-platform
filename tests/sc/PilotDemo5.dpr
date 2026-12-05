@@ -1,6 +1,6 @@
 ﻿program PilotDemo5;
 
-{ Port pilot P5: the IDE's object inspector. A TSCObjectInspector lists the
+{ Port pilot P5: the IDE's object inspector. A TObjectInspector lists the
   published properties of a TButton through RTTI, shows their values, and a
   value set through the inspector's source reaches the button.
 
@@ -14,11 +14,11 @@ uses
 
 type
   { VisibleItems is protected: reached through a descendant here }
-  TInspectorAccess = class(TSCObjectInspector);
+  TInspectorAccess = class(TObjectInspector);
 
   TPilot = class(TForm)
   public
-    Inspector: TSCObjectInspector;
+    Inspector: TObjectInspector;
     Button: TButton;
     procedure Build;
   end;
@@ -28,7 +28,7 @@ begin
   Caption := 'SC port pilot 5';
   SetBounds(100, 100, 560, 420);
 
-  Inspector := TSCObjectInspector.Create(Self);
+  Inspector := TObjectInspector.Create(Self);
   Inspector.Parent := Self;
   Inspector.Align := alLeft;
   Inspector.Width := 300;
@@ -53,7 +53,7 @@ begin
     Inc(Failures);
 end;
 
-function FindItem(const AName: string): TSCInspectorItem;
+function FindItem(const AName: string): TInspectorItem;
 begin
   for var Item in TInspectorAccess(Pilot.Inspector).VisibleItems do
     if SameText(Item.Name, AName) then

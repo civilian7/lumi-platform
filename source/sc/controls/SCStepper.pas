@@ -117,24 +117,24 @@ type
 
     // ISCAccessible — 값 범위를 가진 컨트롤이라 RangeValue 패턴으로 노출한다.
     /// <summary>UIA 역할 — 전용 spinner 역할이 없어 범위 값 컨트롤인 urSlider 로 노출한다.</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -979,7 +979,7 @@ begin
   Invalidate;
 end;
 
-function TStepper.UIARole: TSCUIARole;
+function TStepper.UIARole: TUIARole;
 begin
   { 전용 spinner 역할이 없다 — 범위 값을 가진 컨트롤이라 urSlider 가 가장 가깝다. }
   Result := urSlider;
@@ -999,7 +999,7 @@ begin
   Result := DisplayText;
 end;
 
-function TStepper.UIAPatterns: TSCUIAPatterns;
+function TStepper.UIAPatterns: TUIAPatterns;
 begin
   { 주의: RangeValue 만 내면 값을 읽지 못하는 소비자가 많다 — 스크린 리더 일부와 UIA 자동화의
     GetValue 경로는 ValuePattern 만 본다. TSlider 도 같은 이유로 둘을 함께 노출한다. }
@@ -1016,7 +1016,7 @@ begin
   // 값 컨트롤이라 Invoke 대상이 아니다(no-op).
 end;
 
-function TStepper.UIAToggleState: TSCUIAToggle;
+function TStepper.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1041,7 +1041,7 @@ begin
   end;
 end;
 
-function TStepper.UIAElements: TSCUIAElements;
+function TStepper.UIAElements: TUIAElements;
 begin
   { 버튼을 별도 프래그먼트로 내지 않는다 — RangeValue 로 값을 직접 바꿀 수 있으므로
     자동화가 버튼을 찾을 필요가 없고, 죽은 요소를 늘리지 않는다. }
@@ -1078,7 +1078,7 @@ begin
   // no-op.
 end;
 
-function TStepper.UIARange: TSCUIARange;
+function TStepper.UIARange: TUIARange;
 begin
   Result.Value := FValue;
   Result.Min := FMin;

@@ -21,7 +21,7 @@ type
   /// <summary>
   ///   한 시트의 diff 요약.
   /// </summary>
-  TSCSheetDiff = record
+  TSheetDiff = record
     SheetName: string;
     TableName: string;
     PKColumn: string;
@@ -39,10 +39,10 @@ type
   /// <summary>
   ///   전체 워크북 diff.
   /// </summary>
-  TSCWorkbookDiff = record
+  TWorkbookDiff = record
     FilePath: string;
-    Entry: TSCManifestEntry;
-    Sheets: TArray<TSCSheetDiff>;
+    Entry: TManifestEntry;
+    Sheets: TArray<TSheetDiff>;
     Error: string;
     /// <summary>모든 시트의 INSERT 후보 합계.</summary>
     function TotalInserts: Integer;
@@ -53,16 +53,16 @@ type
   end;
 
   /// <summary>XLSX 시트를 DB 테이블과 PK 기준으로 대조한다.</summary>
-  TSCExcelDiffer = class
+  TExcelDiffer = class
   private
     const MAX_SAMPLE = 10;  // 미리보기 PK 샘플 개수
     class function ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
-    class procedure DiffSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TSCManifestTable; out ASheetDiff: TSCSheetDiff); static;
+    class procedure DiffSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; out ASheetDiff: TSheetDiff); static;
   public
     /// <summary>
     ///   매니페스트 + XLSX 파일로 diff 분석.
     /// </summary>
-    class function Diff(AProvider: ISCDatabaseProvider; const AEntry: TSCManifestEntry): TSCWorkbookDiff; static;
+    class function Diff(AProvider: ISCDatabaseProvider; const AEntry: TManifestEntry): TWorkbookDiff; static;
   end;
 
 implementation
@@ -75,8 +75,8 @@ uses
   SCQueryResult;
 {$ENDREGION}
 
-{$REGION 'TSCWorkbookDiff'}
-function TSCWorkbookDiff.TotalInserts: Integer;
+{$REGION 'TWorkbookDiff'}
+function TWorkbookDiff.TotalInserts: Integer;
 begin
   Result := 0;
   for var S in Sheets do
@@ -86,7 +86,7 @@ begin
 
 end;
 
-function TSCWorkbookDiff.TotalUpdates: Integer;
+function TWorkbookDiff.TotalUpdates: Integer;
 begin
   Result := 0;
   for var S in Sheets do
@@ -96,7 +96,7 @@ begin
 
 end;
 
-function TSCWorkbookDiff.TotalDeletes: Integer;
+function TWorkbookDiff.TotalDeletes: Integer;
 begin
   Result := 0;
   for var S in Sheets do
@@ -106,12 +106,12 @@ begin
 
 end;
 
-{ TSCExcelDiffer }
+{ TExcelDiffer }
 
 {$ENDREGION}
 
-{$REGION 'TSCExcelDiffer'}
-class function TSCExcelDiffer.ReadCellAsString(ASheet: HXlsxSheet;
+{$REGION 'TExcelDiffer'}
+class function TExcelDiffer.ReadCellAsString(ASheet: HXlsxSheet;
   ARow, ACol: Integer): string;
 var
   LBuf: array[0..4095] of WideChar;
@@ -122,9 +122,9 @@ begin
     Result := '';
 end;
 
-class procedure TSCExcelDiffer.DiffSheet(AProvider: ISCDatabaseProvider;
-  ABook: HXlsxBook; const AManTable: TSCManifestTable;
-  out ASheetDiff: TSCSheetDiff);
+class procedure TExcelDiffer.DiffSheet(AProvider: ISCDatabaseProvider;
+  ABook: HXlsxBook; const AManTable: TManifestTable;
+  out ASheetDiff: TSheetDiff);
 var
   LSheet: HXlsxSheet;
   LSheetIdx: Integer;
@@ -136,7 +136,7 @@ var
   LSig: TStringBuilder;
   LPkColIdx, LPKManIdx: Integer;
 begin
-  ASheetDiff := Default(TSCSheetDiff);
+  ASheetDiff := Default(TSheetDiff);
   ASheetDiff.SheetName := AManTable.SheetName;
   ASheetDiff.TableName := AManTable.TableName;
   ASheetDiff.PKColumn := AManTable.PKColumn;
@@ -301,12 +301,12 @@ begin
   end;
 end;
 
-class function TSCExcelDiffer.Diff(AProvider: ISCDatabaseProvider;
-  const AEntry: TSCManifestEntry): TSCWorkbookDiff;
+class function TExcelDiffer.Diff(AProvider: ISCDatabaseProvider;
+  const AEntry: TManifestEntry): TWorkbookDiff;
 var
   LBook: HXlsxBook;
 begin
-  Result := Default(TSCWorkbookDiff);
+  Result := Default(TWorkbookDiff);
   Result.Entry := AEntry;
   Result.FilePath := AEntry.FilePath;
 

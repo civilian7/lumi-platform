@@ -56,7 +56,7 @@ type
   ///   D2D 기반 HTML/마크다운 문서 뷰어. TScrollControl 로 스크롤/테마 자동.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  THtmlViewer = class(TScrollControl, ISCAccessible, ISCEditTarget)
+  THtmlViewer = class(TScrollControl, ISCAccessible, IEditTarget)
   private
     FBasePath: string;
     FContentMarginX: Integer;
@@ -129,24 +129,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — HTML/마크다운 문서 뷰어(읽기전용 Value=Html 원문).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -178,7 +178,7 @@ type
     function  Text: string;
     /// <summary>보이는 글자를 전부 고른다.</summary>
     procedure SelectAll;
-    // ISCEditTarget — 읽기 전용 표시 — 복사·전체 선택만.
+    // IEditTarget — 읽기 전용 표시 — 복사·전체 선택만.
     /// <summary>잘라낼 수 있으면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 수 있으면 True.</summary>
@@ -1061,7 +1061,7 @@ begin
   Reparse;   { 색상 토큰이 런에 박히므로 재파싱 }
 end;
 
-function THtmlViewer.UIARole: TSCUIARole;
+function THtmlViewer.UIARole: TUIARole;
 begin
   Result := urDocument;
 end;
@@ -1080,7 +1080,7 @@ begin
   Result := FHtml;
 end;
 
-function THtmlViewer.UIAPatterns: TSCUIAPatterns;
+function THtmlViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
@@ -1095,7 +1095,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function THtmlViewer.UIAToggleState: TSCUIAToggle;
+function THtmlViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1115,7 +1115,7 @@ begin
   // 읽기 전용 뷰어 — Value 설정 무시(no-op).
 end;
 
-function THtmlViewer.UIAElements: TSCUIAElements;
+function THtmlViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1150,9 +1150,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function THtmlViewer.UIARange: TSCUIARange;
+function THtmlViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure THtmlViewer.UIARangeSetValue(const AValue: Double);
@@ -1172,7 +1172,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'THtmlViewer (ISCEditTarget)'}
+{$REGION 'THtmlViewer (IEditTarget)'}
 function THtmlViewer.CanCut: Boolean;
 begin
   Result := False;

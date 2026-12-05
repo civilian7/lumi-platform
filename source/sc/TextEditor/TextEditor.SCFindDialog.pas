@@ -4,7 +4,7 @@
   SCStock·SCReport) 컴포넌트 저장소 안에만도 두 벌이다. 찾을 칸 하나, 바꿀 칸 하나,
   체크박스 몇 개, 단추 넉 대 — 매번 같은 것을 짓고 매번 같은 실수를 한다.
 
-  주의: <b>동작은 여기 없다.</b> 무엇을 찾고 어떻게 바꾸는지는 <c>TSCEditorFindController</c>
+  주의: <b>동작은 여기 없다.</b> 무엇을 찾고 어떻게 바꾸는지는 <c>TEditorFindController</c>
   가 안다. 이 유닛은 <b>그 값을 받아 적는 칸</b>과 <b>누르면 부를 단추</b>뿐이다. 그래서
   같은 컨트롤러를 인라인 막대나 사이드바가 그대로 쓸 수 있다.
 
@@ -13,8 +13,8 @@
   들고 있다가 폼과 함께 버린다(<c>Execute</c> 를 두지 않은 까닭이다).
 
   주의: <b>고치려면 두 갈래</b>: 칸을 더하거나 배치를 바꾸려면 이 클래스를 상속해
-  <c>CreateControls</c> 를 덮고, 찾는 방식을 바꾸려면 <c>TSCEditorFindController</c> 를 덮어
-  <see cref="TSCEditorFindDialog.Controller"/> 로 넘긴다. }
+  <c>CreateControls</c> 를 덮고, 찾는 방식을 바꾸려면 <c>TEditorFindController</c> 를 덮어
+  <see cref="TEditorFindDialog.Controller"/> 로 넘긴다. }
 unit TextEditor.SCFindDialog;
 
 interface
@@ -36,22 +36,22 @@ uses
 
 type
   /// <summary>창이 무엇을 보여 줄 것인가.</summary>
-  TSCFindDialogMode = (
+  TFindDialogMode = (
     /// <summary>찾기만 — 바꿀 칸과 바꾸기 단추를 감춘다.</summary>
     sfmFind,
     /// <summary>찾기와 바꾸기.</summary>
     sfmReplace
   );
 
-  TSCEditorFindDialog = class;
+  TEditorFindDialog = class;
 
   /// <summary>찾기 창의 <b>종류</b> — 앱이 제 창으로 갈아 끼울 때 쓴다.</summary>
-  /// <remarks>주의: <see cref="TSCCodeEditor.FindDialogClass"/> 에 넣으면 그 편집기가 이 종류로
+  /// <remarks>주의: <see cref="TCodeEditor.FindDialogClass"/> 에 넣으면 그 편집기가 이 종류로
   ///   창을 만든다. 파생은 <c>CreateFor</c> 를 그대로 물려받으므로 생성자를 다시 쓸 필요가 없다.</remarks>
-  TSCEditorFindDialogClass = class of TSCEditorFindDialog;
+  TEditorFindDialogClass = class of TEditorFindDialog;
 
   /// <summary>찾기·바꾸기 대화상자.</summary>
-  TSCEditorFindDialog = class(TDialog)
+  TEditorFindDialog = class(TDialog)
   private
     FBtnCount: TButton;
     FBtnNext: TButton;
@@ -63,12 +63,12 @@ type
     FChkWholeWords: TCheckBox;
     FChkWrap: TCheckBox;
     FCmbEngine: TComboBox;
-    FController: TSCEditorFindController;
+    FController: TEditorFindController;
     FEditFind: TEdit;
     FEditReplace: TEdit;
     FLblReplace: TLabel;
     FLblStatus: TLabel;
-    FMode: TSCFindDialogMode;
+    FMode: TFindDialogMode;
     FOwnsController: Boolean;
     procedure CountClick(ASender: TObject);
     procedure NextClick(ASender: TObject);
@@ -94,8 +94,8 @@ type
     ///   주의: <b>컨트롤러를 밖에서 받는 까닭</b>: 인라인 막대·사이드바가 <b>같은 것</b>을 써야
     ///   찾던 말과 옵션이 화면을 옮겨도 이어진다. 창이 제 것을 만들면 창을 닫을 때마다 잃는다.
     /// </remarks>
-    constructor CreateFor(AController: TSCEditorFindController;
-      AMode: TSCFindDialogMode = sfmReplace; AOwnsController: Boolean = False); reintroduce;
+    constructor CreateFor(AController: TEditorFindController;
+      AMode: TFindDialogMode = sfmReplace; AOwnsController: Boolean = False); reintroduce;
     destructor Destroy; override;
 
     /// <summary>창을 띄우고 찾을 칸에 포커스를 준다.</summary>
@@ -104,9 +104,9 @@ type
     procedure ShowFor(const AInitialText: string = '');
 
     /// <summary>쓰고 있는 컨트롤러.</summary>
-    property Controller: TSCEditorFindController read FController;
+    property Controller: TEditorFindController read FController;
     /// <summary>찾기만인가 바꾸기까지인가.</summary>
-    property Mode: TSCFindDialogMode read FMode;
+    property Mode: TFindDialogMode read FMode;
   end;
 
 resourcestring
@@ -149,10 +149,10 @@ const
   GAP = 8;
   LABEL_W = 64;
 
-{$REGION 'TSCEditorFindDialog'}
+{$REGION 'TEditorFindDialog'}
 
-constructor TSCEditorFindDialog.CreateFor(AController: TSCEditorFindController;
-  AMode: TSCFindDialogMode; AOwnsController: Boolean);
+constructor TEditorFindDialog.CreateFor(AController: TEditorFindController;
+  AMode: TFindDialogMode; AOwnsController: Boolean);
 begin
   { 주의: <b>인자·크기를 먼저 정하고 나서 CreateControls 가 불린다</b>(TSCCustomForm 규약) —
     그래서 여기서 세운 값을 그쪽이 읽을 수 있다. }
@@ -179,7 +179,7 @@ begin
   end;
 end;
 
-destructor TSCEditorFindDialog.Destroy;
+destructor TEditorFindDialog.Destroy;
 begin
   if Assigned(FController) then
   begin
@@ -195,7 +195,7 @@ begin
   inherited;
 end;
 
-procedure TSCEditorFindDialog.CreateControls;
+procedure TEditorFindDialog.CreateControls;
 begin
   var LGap := ScaleValue(GAP);
   var LRow := ScaleValue(ROW_H);
@@ -310,7 +310,7 @@ begin
   PushToControls;
 end;
 
-procedure TSCEditorFindDialog.DoClose(var AAction: TCloseAction);
+procedure TEditorFindDialog.DoClose(var AAction: TCloseAction);
 begin
   { 주의: <b>닫을 때 강조를 지운다</b> — 편집기 안에 남으면 사용자가 지울 길이 없다. }
   if Assigned(FController) then
@@ -324,7 +324,7 @@ begin
   inherited;
 end;
 
-procedure TSCEditorFindDialog.PullFromControls;
+procedure TEditorFindDialog.PullFromControls;
 begin
   if not Assigned(FController) then
   begin
@@ -348,11 +348,11 @@ begin
 
   if FCmbEngine.ItemIndex >= 0 then
   begin
-    FController.Engine := TSCFindEngine(FCmbEngine.ItemIndex);
+    FController.Engine := TFindEngine(FCmbEngine.ItemIndex);
   end;
 end;
 
-procedure TSCEditorFindDialog.PushToControls;
+procedure TEditorFindDialog.PushToControls;
 begin
   if not Assigned(FController) then
   begin
@@ -368,7 +368,7 @@ begin
   FCmbEngine.ItemIndex := Ord(FController.Engine);
 end;
 
-procedure TSCEditorFindDialog.ShowFor(const AInitialText: string);
+procedure TEditorFindDialog.ShowFor(const AInitialText: string);
 begin
   if (AInitialText <> '') and Assigned(FEditFind) then
   begin
@@ -394,7 +394,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.StatusChanged(ASender: TObject; const AText: string; AFound: Boolean);
+procedure TEditorFindDialog.StatusChanged(ASender: TObject; const AText: string; AFound: Boolean);
 begin
   if not Assigned(FLblStatus) then
   begin
@@ -414,7 +414,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.NextClick(ASender: TObject);
+procedure TEditorFindDialog.NextClick(ASender: TObject);
 begin
   PullFromControls;
 
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.PreviousClick(ASender: TObject);
+procedure TEditorFindDialog.PreviousClick(ASender: TObject);
 begin
   PullFromControls;
 
@@ -434,7 +434,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.ReplaceClick(ASender: TObject);
+procedure TEditorFindDialog.ReplaceClick(ASender: TObject);
 begin
   PullFromControls;
 
@@ -444,7 +444,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.ReplaceAllClick(ASender: TObject);
+procedure TEditorFindDialog.ReplaceAllClick(ASender: TObject);
 begin
   PullFromControls;
 
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-procedure TSCEditorFindDialog.CountClick(ASender: TObject);
+procedure TEditorFindDialog.CountClick(ASender: TObject);
 begin
   PullFromControls;
 

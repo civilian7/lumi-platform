@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   캐시 프리미티브 — TSCCache&lt;K,V&gt;(O(1) LRU 용량제한 + 선택 TTL 만료, lazy+수동 Sweep),
-///     TSCMemoize(함수 결과 캐싱). 락 기반(TRTLCriticalSection).
+///   캐시 프리미티브 — TCache&lt;K,V&gt;(O(1) LRU 용량제한 + 선택 TTL 만료, lazy+수동 Sweep),
+///     TMemoize(함수 결과 캐싱). 락 기반(TRTLCriticalSection).
 /// </summary>
 unit SCCache;
 
@@ -15,16 +15,16 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SCacheCapacityMustBeNonNegative = 'TSCCache: 용량은 0(무제한) 이상이어야 함';
+  SCacheCapacityMustBeNonNegative = 'TCache: 용량은 0(무제한) 이상이어야 함';
 
 type
   /// <summary>캐시 생성 시 음수 용량을 지정하면 발생하는 예외.</summary>
-  ESCCacheError = class(Exception);
+  ECacheError = class(Exception);
 
   /// <summary>
   ///   LRU 용량제한 + TTL 만료 통합 캐시. 스레드안전.
   /// </summary>
-  TSCCache<K, V> = class
+  TCache<K, V> = class
   strict private
     type
       TNode = class
@@ -98,7 +98,7 @@ type
   /// <summary>
   ///   함수 메모이제이션. Wrap 은 결과를 캐싱하는 새 함수를 반환한다.
   /// </summary>
-  TSCMemoize = class
+  TMemoize = class
     /// <summary>
     ///   함수를 메모이즈한 새 함수 반환. 반환 클로저가 내부 캐시를 refcount 소유
     ///     (클로저 해제 시 캐시 자동 해제 — 수동 Free 불요).
@@ -113,13 +113,13 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCCache<K,V>'}
-constructor TSCCache<K, V>.Create(ACapacity: Integer; ADefaultTtlMs: Cardinal);
+{$REGION 'TCache<K,V>'}
+constructor TCache<K, V>.Create(ACapacity: Integer; ADefaultTtlMs: Cardinal);
 begin
   inherited Create;
 
   if ACapacity < 0 then
-    raise ESCCacheError.Create(SRes(@SCacheCapacityMustBeNonNegative));
+    raise ECacheError.Create(SRes(@SCacheCapacityMustBeNonNegative));
 
   InitializeCriticalSection(FLock);
   FMap := TDictionary<K, TNode>.Create;
@@ -129,7 +129,7 @@ begin
   FDefaultTtlMs := ADefaultTtlMs;
 end;
 
-destructor TSCCache<K, V>.Destroy;
+destructor TCache<K, V>.Destroy;
 begin
   Clear;
   FMap.Free;
@@ -138,12 +138,12 @@ begin
   inherited;
 end;
 
-function TSCCache<K, V>.IsExpired(ANode: TNode): Boolean;
+function TCache<K, V>.IsExpired(ANode: TNode): Boolean;
 begin
   Result := (ANode.ExpiryTick <> 0) and (GetTickCount64 >= ANode.ExpiryTick);
 end;
 
-procedure TSCCache<K, V>.Unlink(ANode: TNode);
+procedure TCache<K, V>.Unlink(ANode: TNode);
 begin
   if ANode.Prev <> nil then
     ANode.Prev.Next := ANode.Next
@@ -159,7 +159,7 @@ begin
   ANode.Next := nil;
 end;
 
-procedure TSCCache<K, V>.PushFront(ANode: TNode);
+procedure TCache<K, V>.PushFront(ANode: TNode);
 begin
   ANode.Prev := nil;
   ANode.Next := FHead;
@@ -171,7 +171,7 @@ begin
     FTail := ANode;
 end;
 
-procedure TSCCache<K, V>.MoveToFront(ANode: TNode);
+procedure TCache<K, V>.MoveToFront(ANode: TNode);
 begin
   if FHead = ANode then
     Exit;
@@ -180,14 +180,14 @@ begin
   PushFront(ANode);
 end;
 
-procedure TSCCache<K, V>.EvictNode(ANode: TNode);
+procedure TCache<K, V>.EvictNode(ANode: TNode);
 begin
   Unlink(ANode);
   FMap.Remove(ANode.Key);
   ANode.Free;
 end;
 
-function TSCCache<K, V>.DoGet(const AKey: K; out AValue: V): Boolean;
+function TCache<K, V>.DoGet(const AKey: K; out AValue: V): Boolean;
 var
   LNode: TNode;
 begin
@@ -205,7 +205,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCache<K, V>.DoPut(const AKey: K; const AValue: V; ATtlMs: Cardinal);
+procedure TCache<K, V>.DoPut(const AKey: K; const AValue: V; ATtlMs: Cardinal);
 var
   LNode: TNode;
   LExpiry: UInt64;
@@ -234,7 +234,7 @@ begin
   end;
 end;
 
-function TSCCache<K, V>.TryGet(const AKey: K; out AValue: V): Boolean;
+function TCache<K, V>.TryGet(const AKey: K; out AValue: V): Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -244,12 +244,12 @@ begin
   end;
 end;
 
-procedure TSCCache<K, V>.Put(const AKey: K; const AValue: V);
+procedure TCache<K, V>.Put(const AKey: K; const AValue: V);
 begin
   Put(AKey, AValue, FDefaultTtlMs);
 end;
 
-procedure TSCCache<K, V>.Put(const AKey: K; const AValue: V; ATtlMs: Cardinal);
+procedure TCache<K, V>.Put(const AKey: K; const AValue: V; ATtlMs: Cardinal);
 begin
   EnterCriticalSection(FLock);
   try
@@ -259,7 +259,7 @@ begin
   end;
 end;
 
-function TSCCache<K, V>.GetOrAdd(const AKey: K; const AFactory: TFunc<K, V>): V;
+function TCache<K, V>.GetOrAdd(const AKey: K; const AFactory: TFunc<K, V>): V;
 begin
   EnterCriticalSection(FLock);
   try
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-function TSCCache<K, V>.Remove(const AKey: K): Boolean;
+function TCache<K, V>.Remove(const AKey: K): Boolean;
 var
   LNode: TNode;
 begin
@@ -287,7 +287,7 @@ begin
   end;
 end;
 
-function TSCCache<K, V>.ContainsKey(const AKey: K): Boolean;
+function TCache<K, V>.ContainsKey(const AKey: K): Boolean;
 var
   LNode: TNode;
 begin
@@ -308,7 +308,7 @@ begin
   end;
 end;
 
-function TSCCache<K, V>.Count: Integer;
+function TCache<K, V>.Count: Integer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-procedure TSCCache<K, V>.Clear;
+procedure TCache<K, V>.Clear;
 var
   LNode: TNode;
   LNext: TNode;
@@ -341,7 +341,7 @@ begin
   end;
 end;
 
-procedure TSCCache<K, V>.Sweep;
+procedure TCache<K, V>.Sweep;
 var
   LNode: TNode;
   LNext: TNode;
@@ -362,12 +362,12 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMemoize'}
-class function TSCMemoize.Wrap<K, V>(const AFunc: TFunc<K, V>; ACapacity: Integer; ADefaultTtlMs: Cardinal): TFunc<K, V>;
+{$REGION 'TMemoize'}
+class function TMemoize.Wrap<K, V>(const AFunc: TFunc<K, V>; ACapacity: Integer; ADefaultTtlMs: Cardinal): TFunc<K, V>;
 var
-  LCacheRef: ISCShared<TSCCache<K, V>>;
+  LCacheRef: IShared<TCache<K, V>>;
 begin
-  LCacheRef := TSCShared<TSCCache<K, V>>.Make(TSCCache<K, V>.Create(ACapacity, ADefaultTtlMs));
+  LCacheRef := TShared<TCache<K, V>>.Make(TCache<K, V>.Create(ACapacity, ADefaultTtlMs));
   Result :=
     function(AKey: K): V
     begin

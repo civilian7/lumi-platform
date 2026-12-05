@@ -59,7 +59,7 @@ type
   ///   바이트/파일/URL 에서 이미지를 로드해 D2D 로 표시하는 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCImage = class(TBorderedControl, ISCAccessible, ISCViewTarget, ISCEditTarget, ISCExportTarget, ISCContentTarget)
+  TSCImage = class(TBorderedControl, ISCAccessible, IViewTarget, IEditTarget, IExportTarget, IContentTarget)
   private
     FBgra: TBytes;             // 디코드된 BGRA(straight alpha) — 저장·클립보드 원본. 렌더 시 premultiply 사본 사용
     FBitmap: ID2D1Bitmap;      // 현재 D2D 비트맵(디바이스 종속 — device-loss 시 재생성)
@@ -165,24 +165,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — 이미지 표시 컨트롤(역할만, 패턴 없음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -215,7 +215,7 @@ type
     procedure CopyToClipboard;
     /// <summary>클립보드의 이미지를 붙여넣기(있으면). ReadOnly 면 무동작.</summary>
     procedure PasteFromClipboard;
-    // ISCEditTarget — 그림 복사·붙여넣기.
+    // IEditTarget — 그림 복사·붙여넣기.
     /// <summary>잘라낼 수 있으면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 수 있으면 True.</summary>
@@ -235,9 +235,9 @@ type
     procedure EditDelete;
     /// <summary>전체를 선택한다.</summary>
     procedure EditSelectAll;
-    /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
+    /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;
-    /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
+    /// <summary>파일로 내보낸다(IExportTarget).</summary>
     procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>클립보드에 붙여넣을 이미지가 있는지.</summary>
     function  CanPaste: Boolean;
@@ -245,9 +245,9 @@ type
     function  HasImage: Boolean;
     /// <summary>Zoom 을 컨트롤에 맞게 초기화하고 팬을 중앙으로.</summary>
     procedure ResetView;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
 
     /// <summary>
@@ -264,9 +264,9 @@ type
 
     /// <summary>이미지를 위아래로 뒤집습니다.</summary>
     procedure FlipVertical;
-    /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 할 수 있는가(IContentTarget).</summary>
     function  CanContent(ACommand: TContentCommand): Boolean;
-    /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 수행한다(IContentTarget).</summary>
     procedure ExecuteContent(ACommand: TContentCommand);
 
     /// <summary>
@@ -468,10 +468,10 @@ begin
   end;
 end;
 
-{ FBGraphics 코어(ISCImage)로 이미지를 디코드해 BGRA8 버퍼로 추출. AFitW/H>0 이면 맞춤 리사이즈.
+{ FBGraphics 코어(IImage)로 이미지를 디코드해 BGRA8 버퍼로 추출. AFitW/H>0 이면 맞춤 리사이즈.
   APremultiply=True 면 D2D 렌더용 premultiplied, False 면 straight alpha 원본 그대로 반환.
   코어 TSCImage 는 유닛 한정(SCImage.TSCImage) — 본 유닛의 TSCImage(컨트롤)와 구분. }
-function ExtractBgra(const AImg: ISCImage; AFitW, AFitH: Integer; out ABgra: TBytes;
+function ExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer; APremultiply: Boolean = True): Boolean;
 begin
   Result := False;
@@ -1519,7 +1519,7 @@ begin
     Exit;
   end;
 
-  { FBGraphics 코어: BGRA 버퍼 → ISCImage → 확장자 형식(ifAuto)으로 인코딩 }
+  { FBGraphics 코어: BGRA 버퍼 → IImage → 확장자 형식(ifAuto)으로 인코딩 }
   try
     var LImg := SCImage.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
     LImg.SaveToFile(AFileName, ifAuto, AQuality);
@@ -1611,7 +1611,7 @@ begin
   Invalidate;
 end;
 
-function TSCImage.UIARole: TSCUIARole;
+function TSCImage.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
@@ -1630,7 +1630,7 @@ begin
   Result := '';
 end;
 
-function TSCImage.UIAPatterns: TSCUIAPatterns;
+function TSCImage.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1645,7 +1645,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCImage.UIAToggleState: TSCUIAToggle;
+function TSCImage.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1665,7 +1665,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCImage.UIAElements: TSCUIAElements;
+function TSCImage.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1700,9 +1700,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCImage.UIARange: TSCUIARange;
+function TSCImage.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSCImage.UIARangeSetValue(const AValue: Double);
@@ -1930,7 +1930,7 @@ begin
   end;
 
   var LSource := FSources[FIndex];
-  var LImg: ISCImage := nil;
+  var LImg: IImage := nil;
   try
     if LSource.Kind = okFile then
     begin
@@ -2339,7 +2339,7 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCImage (ISCViewTarget)'}
+{$REGION 'TSCImage (IViewTarget)'}
 const
   { 확대·축소 한 번의 배율. }
   IMAGE_ZOOM_STEP = 1.25;
@@ -2421,7 +2421,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImage (ISCContentTarget)'}
+{$REGION 'TSCImage (IContentTarget)'}
 function TSCImage.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := HasImage and (ACommand in [ccClear, ccRotateLeft, ccRotateRight, ccFlipHorizontal, ccFlipVertical]);

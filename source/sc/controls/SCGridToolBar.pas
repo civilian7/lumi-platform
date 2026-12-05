@@ -32,7 +32,7 @@ type
 
   /// <summary>TGrid 조작 툴바. Grid 를 지정하고 VisibleButtons 로 표시할 버튼을 고릅니다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TGridToolBar = class(TToolBar, ISCCommandScope)
+  TGridToolBar = class(TToolBar, ICommandScope)
   private
     FButtonSize: TGridButtonSize;
     FCommandSet: TGridCommandSet;
@@ -83,11 +83,11 @@ type
     property Commands[AKind: TGridCommandKind]: TSCCommand read GetCommand;
 
     /// <summary>
-    ///   이 툴바가 보유한 명령 매니저를 알립니다(<c>ISCCommandScope</c>).
+    ///   이 툴바가 보유한 명령 매니저를 알립니다(<c>ICommandScope</c>).
     /// </summary>
     /// <remarks>
     ///   주의: 툴바 아이템은 이름으로 명령을 되찾는다(<c>SCResolveCommand</c>). 그 탐색이
-    ///   Owner 사슬의 <c>ISCCommandScope</c> 를 보므로, 이것을 노출하지 않으면 우리 명령이
+    ///   Owner 사슬의 <c>ICommandScope</c> 를 보므로, 이것을 노출하지 않으면 우리 명령이
     ///   전역에도 없어 버튼이 빈 칸이 되고 클릭이 조용히 무시된다.
     /// </remarks>
     /// <returns>이 툴바 전용 명령 매니저.</returns>

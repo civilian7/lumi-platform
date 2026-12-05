@@ -198,13 +198,13 @@ begin
     GComInitialized := True;
   end;
 
-  // 팩토리는 프로세스에 하나(TSCWic)만 둔다. 주의: TSCWic 은 실패를 기억하므로, COM 이 초기화되기
+  // 팩토리는 프로세스에 하나(TWic)만 둔다. 주의: TWic 은 실패를 기억하므로, COM 이 초기화되기
   // 전에 누가 먼저 물어 실패가 굳었을 수 있다 — 방금 초기화했으니 한 번 풀고 다시 묻는다.
-  Result := TSCWic.Factory;
+  Result := TWic.Factory;
   if Result = nil then
   begin
-    TSCWic.Release;
-    Result := TSCWic.Factory;
+    TWic.Release;
+    Result := TWic.Factory;
   end;
 end;
 

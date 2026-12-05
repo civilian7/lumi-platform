@@ -24,7 +24,7 @@ type
   ///   다른 조사는 「받침이 있나 없나」 둘로 갈리는데 「(으)로」만 ㄹ 받침을 받침 없는 쪽으로
   ///   칩니다 — 「서울<b>로</b>」이지 「서울으로」가 아닙니다.
   /// </remarks>
-  TSCJongseong = (
+  TJongseong = (
     jsNone,
     jsRieul,
     jsOther,
@@ -77,7 +77,7 @@ function IsHangulJamo(const AChar: Char): Boolean;
 ///   주의: 판정할 수 없으면 <b>지어내지 않고</b> <c>jsUnknown</c> 을 돌려줍니다. 기호로 끝나거나
 ///   빈 문자열인 경우인데, 이때 조사를 찍으면 반은 틀립니다. 부르는 쪽이 손대지 않는 편이 낫습니다.
 /// </remarks>
-function JongseongOf(const AText: string): TSCJongseong;
+function JongseongOf(const AText: string): TJongseong;
 
 /// <summary>낱말 뒤에 알맞은 조사를 붙여 돌려줍니다.</summary>
 /// <param name="AWord">앞말</param>
@@ -447,7 +447,7 @@ begin
   Result := False;
 end;
 
-function JongseongOf(const AText: string): TSCJongseong;
+function JongseongOf(const AText: string): TJongseong;
 begin
   var LCh: Char;
   if not LastMeaningfulChar(AText, LCh) then
@@ -509,7 +509,7 @@ begin
 end;
 
 // 받침 갈래로 짝의 한쪽을 고른다.
-function PickJosa(APairIndex: Integer; AJong: TSCJongseong): string;
+function PickJosa(APairIndex: Integer; AJong: TJongseong): string;
 begin
   if (AJong = jsNone) or ((AJong = jsRieul) and JOSA_PAIRS[APairIndex].RieulTakesNo) then
   begin

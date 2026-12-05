@@ -80,7 +80,7 @@ type
     FFetchEofProp: TRttiProperty;
     FFetchNextMethod: TRttiMethod;
     FFetchQueued: Boolean;
-    FAlive: ISCAliveToken;
+    FAlive: IAliveToken;
     /// <summary>
     ///   값 접근 경로. <b>그리드는 필드가 아니라 이것만 본다.</b>
     /// </summary>
@@ -91,7 +91,7 @@ type
     ///   레코드 <b>생성·삭제</b>는 여전히 데이터셋을 직접 다룬다 — 계약에 넣을 만큼
     ///   일반적이지 않고, 그리드는 어차피 <c>TDataSource</c> 를 아는 컴포넌트다.
     /// </remarks>
-    FCursor: ISCDataCursor;
+    FCursor: IDataCursor;
     /// 커서가 만들어질 때의 데이터셋(바뀌면 커서를 다시 만든다)
     FCursorDataSet: TDataSet;
     procedure AutoCreateColumns;
@@ -102,7 +102,7 @@ type
     destructor Destroy; override;
 
     /// <summary>현재 데이터셋에 대한 커서. 없으면 nil.</summary>
-    function  Cursor: ISCDataCursor;
+    function  Cursor: IDataCursor;
     /// <summary>컬럼의 <c>DataField</c> 에 대응하는 커서 필드 인덱스. 없으면 -1.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
     function  FieldIndexOfColumn(ACol: Integer): Integer;
@@ -272,7 +272,7 @@ begin
   FOptions := [dgEditing, dgConfirmDelete];
   FDataLink := TGridBinderDataLink.Create(Self);
   FCellCache := TDictionary<Int64, string>.Create;
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FEditGridRow := -1;
 
   FGrid.DataMode := gdmVirtual;
@@ -389,7 +389,7 @@ begin
   end;
 end;
 
-function TGridDataBinder.Cursor: ISCDataCursor;
+function TGridDataBinder.Cursor: IDataCursor;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -648,7 +648,7 @@ begin
 
   { 주의: 지금은 그리는 중이다 — 여기서 행 수를 바꾸면 그리던 프레임 안에서 배치가 달라진다. 메시지 루프로 미룬다. }
   FFetchQueued := True;
-  TSCAsync.PostAlive(FAlive,
+  TAsync.PostAlive(FAlive,
     procedure
     begin
       FFetchQueued := False;

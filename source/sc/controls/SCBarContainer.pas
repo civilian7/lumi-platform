@@ -941,7 +941,7 @@ begin
     Exit;
   end;
 
-  var LVal := TSCJsonHelper.TryParseObj(AJson);
+  var LVal := TJsonHelper.TryParseObj(AJson);
   if LVal = nil then
   begin
     Exit;

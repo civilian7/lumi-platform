@@ -38,7 +38,7 @@ type
   ///   이기는지는 정해져 있어야 한다.</b>
   ///   <para>주의: 둘 다 비면 <b>통신하지 않는다</b> — 망분리 배포가 그 상태다.</para>
   /// </remarks>
-  TSCUpdateSource = record
+  TUpdateSource = record
     /// <summary>매니페스트 주소(우리 서버). 있으면 이것이 이긴다.</summary>
     ManifestUrl: string;
     /// <summary>GitHub 소유자.</summary>
@@ -57,14 +57,14 @@ type
   end;
 
   /// <summary>업데이트 확인 창.</summary>
-  TSCUpdateDialog = class(TDialog)
+  TUpdateDialog = class(TDialog)
   private
     FBtnDownload: TButton;
-    FInfo: TSCUpdateInfo;
+    FInfo: TUpdateInfo;
     FLabelStatus: TLabel;
-    FLive: ISCAliveToken;
+    FLive: IAliveToken;
     FMemoNotes: TMemo;
-    FSource: TSCUpdateSource;
+    FSource: TUpdateSource;
     procedure DownloadClick(ASender: TObject);
     procedure ShowResult;
     procedure StartCheck;
@@ -72,17 +72,17 @@ type
     procedure CreateControls; override;
   public
     /// <summary>어디를 볼지 정해서 창을 만듭니다. 조회는 창이 뜬 뒤 시작합니다.</summary>
-    constructor CreateFor(const ASource: TSCUpdateSource); reintroduce;
+    constructor CreateFor(const ASource: TUpdateSource); reintroduce;
 
     destructor Destroy; override;
 
     /// <summary>조회 결과.</summary>
-    property Info: TSCUpdateInfo read FInfo;
+    property Info: TUpdateInfo read FInfo;
   end;
 
 /// <summary>「업데이트 확인」 창을 띄웁니다. 도움말 메뉴에서 이 한 줄을 부르면 됩니다.</summary>
 /// <param name="ASource">조회할 곳.</param>
-procedure SCCheckForUpdates(const ASource: TSCUpdateSource);
+procedure SCCheckForUpdates(const ASource: TUpdateSource);
 
 implementation
 
@@ -103,18 +103,18 @@ const
   GAP = 10;
   NOTES_HEIGHT = 150;
 
-{$REGION 'TSCUpdateDialog'}
-constructor TSCUpdateDialog.CreateFor(const ASource: TSCUpdateSource);
+{$REGION 'TUpdateDialog'}
+constructor TUpdateDialog.CreateFor(const ASource: TUpdateSource);
 begin
   inherited CreateNew(nil);
 
   FSource := ASource;
-  FLive := TSCAsync.NewAliveToken;
+  FLive := TAsync.NewAliveToken;
   Width := ScaleValue(DLG_WIDTH);
   SetTitle('업데이트 확인');
 end;
 
-destructor TSCUpdateDialog.Destroy;
+destructor TUpdateDialog.Destroy;
 begin
   { 늦게 도착하는 조회 결과가 사라진 창을 만지지 않게 한다. }
   FLive.Alive := False;
@@ -122,7 +122,7 @@ begin
   inherited;
 end;
 
-procedure TSCUpdateDialog.CreateControls;
+procedure TUpdateDialog.CreateControls;
 begin
   { 주의: 단추 줄을 먼저 — 생성자가 alBottom 을 세운다. }
   var LFooter := TDialogFooter.Create(Self, [dbClose]);
@@ -157,7 +157,7 @@ begin
   StartCheck;
 end;
 
-procedure TSCUpdateDialog.DownloadClick(ASender: TObject);
+procedure TUpdateDialog.DownloadClick(ASender: TObject);
 begin
   if FInfo.ReleaseUrl <> '' then
   begin
@@ -165,7 +165,7 @@ begin
   end;
 end;
 
-procedure TSCUpdateDialog.ShowResult;
+procedure TUpdateDialog.ShowResult;
 begin
   var LName := FSource.ProductName;
   if LName = '' then
@@ -210,10 +210,10 @@ begin
   end;
 end;
 
-procedure TSCUpdateDialog.StartCheck;
+procedure TUpdateDialog.StartCheck;
 var
-  LLive: ISCAliveToken;
-  LSource: TSCUpdateSource;
+  LLive: IAliveToken;
+  LSource: TUpdateSource;
 begin
   if (FSource.ManifestUrl = '') and (FSource.GitHubRepo = '') then
   begin
@@ -230,26 +230,26 @@ begin
   TThread.CreateAnonymousThread(
     procedure
     var
-      LInfo: TSCUpdateInfo;
+      LInfo: TUpdateInfo;
     begin
       if LSource.ManifestUrl <> '' then
       begin
-        LInfo := TSCUpdateCheck.CheckManifest(LSource.ManifestUrl, LSource.CurrentVersion);
+        LInfo := TUpdateCheck.CheckManifest(LSource.ManifestUrl, LSource.CurrentVersion);
       end
       else
       begin
         if LSource.GitHubTagPrefix <> '' then
         begin
-          LInfo := TSCUpdateCheck.CheckLatestTagged(LSource.GitHubOwner, LSource.GitHubRepo,
+          LInfo := TUpdateCheck.CheckLatestTagged(LSource.GitHubOwner, LSource.GitHubRepo,
             LSource.GitHubTagPrefix, LSource.CurrentVersion);
         end
         else
         begin
-          LInfo := TSCUpdateCheck.CheckLatest(LSource.GitHubOwner, LSource.GitHubRepo);
+          LInfo := TUpdateCheck.CheckLatest(LSource.GitHubOwner, LSource.GitHubRepo);
         end;
       end;
 
-      TSCAsync.PostAlive(LLive,
+      TAsync.PostAlive(LLive,
         procedure
         begin
           FInfo := LInfo;
@@ -259,9 +259,9 @@ begin
 end;
 {$ENDREGION}
 
-procedure SCCheckForUpdates(const ASource: TSCUpdateSource);
+procedure SCCheckForUpdates(const ASource: TUpdateSource);
 begin
-  var LDlg := TSCUpdateDialog.CreateFor(ASource);
+  var LDlg := TUpdateDialog.CreateFor(ASource);
   try
     LDlg.ShowModal;
   finally

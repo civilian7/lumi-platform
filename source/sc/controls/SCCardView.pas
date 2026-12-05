@@ -21,9 +21,9 @@ uses
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
   Vcl.Controls,
-  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
-  SCPrint,         { ISCPrintable — 인쇄 계약 }
+  SCPrint,         { IPrintable — 인쇄 계약 }
   SCScrollControl,
   SCUIAProvider,
   SCColor;   { ISCAccessible — 접근성 계약 }
@@ -55,7 +55,7 @@ type
   ///   화면에서 크게 보이는 것과 같은 글이어야 「세 번째 카드」를 말로 가리킬 수 있다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TCardView = class(TScrollControl, ISCPrintable, ISCAccessible)
+  TCardView = class(TScrollControl, IPrintable, ISCAccessible)
   private
     FCardCount: Integer;
     FCardHeight: Integer;
@@ -113,39 +113,39 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    { ISCPrintable — 카드를 종이 폭에 맞춰 격자로 앉힌다. }
+    { IPrintable — 카드를 종이 폭에 맞춰 격자로 앉힌다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>총 페이지 수. 카드가 없거나 한 장도 못 들어가면 0.</returns>
     /// <remarks>주의: 한 줄에 몇 장이 들어가는지는 <b>종이 폭</b>으로 다시 셉니다 — 화면의
     ///   줄바꿈을 그대로 옮기면 종이 밖으로 나갑니다.</remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 카드 목록(Selection FragmentRoot + 카드 프래그먼트). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -767,7 +767,7 @@ end;
   낭독기가 카드 하나를 읽을 때 줄을 다 읽어 주는 편이 낫고, 줄을 따로 요소로 내면
   화살표 이동이 카드가 아니라 줄 단위가 되어 <b>키보드 조작과 어긋난다</b>. }
 
-function TCardView.UIARole: TSCUIARole;
+function TCardView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -787,7 +787,7 @@ begin
   Result := '';
 end;
 
-function TCardView.UIAPatterns: TSCUIAPatterns;
+function TCardView.UIAPatterns: TUIAPatterns;
 begin
   { 주의: <b>줄 수 있는 것만 광고한다.</b> 광고는 약속이라, 없는 패턴을 적으면 클라이언트가
     「있다」고 믿고 요청했다가 실패한다(check-uia-patterns.py 가 그것을 막는다). }
@@ -804,7 +804,7 @@ begin
   // 목록 루트는 Invoke 대상이 아니다.
 end;
 
-function TCardView.UIAToggleState: TSCUIAToggle;
+function TCardView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -845,7 +845,7 @@ begin
   Result := '';
 end;
 
-function TCardView.UIAElements: TSCUIAElements;
+function TCardView.UIAElements: TUIAElements;
 begin
   Result := nil;
   if FCardCount = 0 then
@@ -886,7 +886,7 @@ begin
     var LTopLeft := ClientToScreen(LRect.TopLeft);
     var LBotRight := ClientToScreen(LRect.BottomRight);
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := I;
     LElement.Role := urListItem;
     LElement.Name := CardCaption(I);
@@ -948,9 +948,9 @@ begin
   // 카드는 체크 상태가 없다.
 end;
 
-function TCardView.UIARange: TSCUIARange;
+function TCardView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCardView.UIARangeSetValue(const AValue: Double);

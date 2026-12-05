@@ -34,7 +34,7 @@ type
   ///   예외 내용을 보여 주는 화면 부품. HTML 을 그릴 수 있는 뷰어가 있으면 그것을 쓰고,
   ///   없으면 다이얼로그가 평문 메모로 대신한다.
   /// </summary>
-  ISCExceptionView = interface
+  IExceptionView = interface
     ['{6A1D9C42-3E7B-4B18-9F52-2C5A7E0B41D3}']
     /// <summary>배치·부모 지정에 쓸 실제 컨트롤.</summary>
     function  Control: TWinControl;
@@ -58,7 +58,7 @@ type
   end;
 
   /// <summary>예외 화면 부품을 만드는 팩토리. <c>AOwner</c> 가 수명을 갖는다.</summary>
-  TExceptionViewFactory = function(AOwner: TComponent): ISCExceptionView;
+  TExceptionViewFactory = function(AOwner: TComponent): IExceptionView;
 
   /// <summary>
   ///   예외 정보 표시 다이얼로그
@@ -76,7 +76,7 @@ type
     FMemoStack: TMemo;
     FStackTrace: string;
 
-    FView: ISCExceptionView;
+    FView: IExceptionView;
 
     /// <summary>
     ///   시스템 정보(「[구역]」 줄과 「라벨<TAB>값」 줄)를 평문으로 펴면서 <b>구역마다 값이 한
@@ -156,7 +156,7 @@ type
     ///   스택이 한 줄도 없어 보고를 받아도 원인을 짚을 수 없다.
     ///   주의: <b>기본으로 켜지 않는 까닭</b>: VEH 스택은 「마지막으로 잡힌 예외」의 것이다. VEH 를
     ///   설치하지 않은 앱이나 VEH 가 이 예외를 보지 못한 경로에서는 <b>엉뚱한 예외의 스택</b>이
-    ///   보일 수 있다 — <c>TSCCrashReport</c> 의 VEH 를 설치한 앱만 켠다.
+    ///   보일 수 있다 — <c>TCrashReport</c> 의 VEH 를 설치한 앱만 켠다.
     ///   주의: <c>SCExceptionDialog</c> 의 initialization 이 등록하는 기본 콜백에만 적용된다.
     ///   앱이 <c>SCExceptionDialogProc</c> 를 자기 함수로 덮으면 이 값은 쓰이지 않는다.
     /// </remarks>
@@ -949,8 +949,8 @@ begin
 
   if (LStack = '') and TExceptionDialog.UseVEHStackFallback then
   begin
-    LStack := TSCCrashReport.GetLastVEHStackTrace(True);
-    LFullStack := TSCCrashReport.GetLastVEHStackTrace(False);
+    LStack := TCrashReport.GetLastVEHStackTrace(True);
+    LFullStack := TCrashReport.GetLastVEHStackTrace(False);
 
     // 라우터는 E.StackTrace 만 로그에 남기므로, 채워 넣은 스택은 여기서 따로 남겨야 로그에 남는다.
     if LFullStack <> '' then

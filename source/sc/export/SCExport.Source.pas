@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   범용 배열 기반 내보내기 소스. 컬럼명 + 행(TArray&lt;TArray&lt;string&gt;&gt;)을 그대로 받는다.
 ///   그리드/쿼리결과가 배열로 넘기기만 하면 되며, 외부 의존이 없다.
-///   다른 소스의 행 구간만 잘라 내보내는 래퍼(TSCRangeExportSource)도 여기 있다.
+///   다른 소스의 행 구간만 잘라 내보내는 래퍼(TRangeExportSource)도 여기 있다.
 /// </summary>
 unit SCExport.Source;
 
@@ -13,28 +13,28 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>배열 기반 ISCExportSource 구현.</summary>
-  TSCArrayExportSource = class(TInterfacedObject, ISCExportSource)
+  /// <summary>배열 기반 IExportSource 구현.</summary>
+  TArrayExportSource = class(TInterfacedObject, IExportSource)
   strict private
     FColumns: TArray<string>;
     FCursor: Integer;
     FNullMarker: string;
     FRows: TArray<TArray<string>>;
-    FTypes: TArray<TSCExportColType>;
+    FTypes: TArray<TExportColType>;
   public
     /// <summary>
     ///   생성. ATypes 가 nil 이면 전 컬럼을 ectText 로 간주한다.
     ///   ANullMarker 와 일치하는 값은 NULL 로 처리한다(기본 SC_EXPORT_NULL).
     /// </summary>
     constructor Create(const AColumns: TArray<string>; const ARows: TArray<TArray<string>>;
-      const ATypes: TArray<TSCExportColType> = nil; const ANullMarker: string = SC_EXPORT_NULL);
+      const ATypes: TArray<TExportColType> = nil; const ANullMarker: string = SC_EXPORT_NULL);
 
     /// <summary>컬럼 수를 돌려준다.</summary>
     function  ColumnCount: Integer;
     /// <summary>인덱스의 컬럼 이름. 범위 밖이면 빈 문자열이다.</summary>
     function  ColumnName(AIndex: Integer): string;
     /// <summary>인덱스의 컬럼 종류. 종류 배열이 없거나 범위 밖이면 ectText 다.</summary>
-    function  ColumnType(AIndex: Integer): TSCExportColType;
+    function  ColumnType(AIndex: Integer): TExportColType;
     function  MoveNext: Boolean;
     /// <summary>현재 행의 인덱스 값. 커서가 행 밖이거나 범위 밖이면 빈 문자열이다.</summary>
     function  Value(AIndex: Integer): string;
@@ -47,16 +47,16 @@ type
   /// <summary>
   ///   다른 소스의 행 구간만 내보내고 진행률을 알리는 소스 래퍼. 컬럼·값은 안쪽 소스를 그대로 쓴다.
   /// </summary>
-  TSCRangeExportSource = class(TInterfacedObject, ISCExportSource)
+  TRangeExportSource = class(TInterfacedObject, IExportSource)
   strict private
     FCount: Integer;
     FDone: Integer;
     FFrom: Integer;
-    FInner: ISCExportSource;
+    FInner: IExportSource;
     FLastPercent: Integer;
     FSkipped: Integer;
 
-    FOnProgress: TSCExportProgressProc;
+    FOnProgress: TExportProgressProc;
   public
     /// <summary>행 구간 래퍼를 만듭니다.</summary>
     /// <param name="AInner">감쌀 소스.</param>
@@ -69,15 +69,15 @@ type
     ///   주의: 퍼센트가 바뀔 때만 부른다 — 받는 쪽이 매번 메시지 펌프를 돌리는 창이면 행마다 부르는 것만으로
     ///   내보내기가 몇 배 느려진다.
     /// </remarks>
-    constructor Create(const AInner: ISCExportSource; AFrom, ACount: Integer;
-      const AOnProgress: TSCExportProgressProc = nil);
+    constructor Create(const AInner: IExportSource; AFrom, ACount: Integer;
+      const AOnProgress: TExportProgressProc = nil);
 
     /// <summary>안쪽 소스의 컬럼 수를 돌려준다.</summary>
     function  ColumnCount: Integer;
     /// <summary>안쪽 소스의 컬럼 이름을 돌려준다.</summary>
     function  ColumnName(AIndex: Integer): string;
     /// <summary>안쪽 소스의 컬럼 종류를 돌려준다.</summary>
-    function  ColumnType(AIndex: Integer): TSCExportColType;
+    function  ColumnType(AIndex: Integer): TExportColType;
     /// <summary>안쪽 소스의 NULL 판정을 그대로 쓴다.</summary>
     function  IsNull(AIndex: Integer): Boolean;
     function  MoveNext: Boolean;
@@ -89,10 +89,10 @@ type
 
 implementation
 
-{$REGION 'TSCRangeExportSource'}
+{$REGION 'TRangeExportSource'}
 
-constructor TSCRangeExportSource.Create(const AInner: ISCExportSource; AFrom, ACount: Integer;
-  const AOnProgress: TSCExportProgressProc);
+constructor TRangeExportSource.Create(const AInner: IExportSource; AFrom, ACount: Integer;
+  const AOnProgress: TExportProgressProc);
 begin
   inherited Create;
 
@@ -108,27 +108,27 @@ begin
   FLastPercent := -1;
 end;
 
-function TSCRangeExportSource.ColumnCount: Integer;
+function TRangeExportSource.ColumnCount: Integer;
 begin
   Result := FInner.ColumnCount;
 end;
 
-function TSCRangeExportSource.ColumnName(AIndex: Integer): string;
+function TRangeExportSource.ColumnName(AIndex: Integer): string;
 begin
   Result := FInner.ColumnName(AIndex);
 end;
 
-function TSCRangeExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TRangeExportSource.ColumnType(AIndex: Integer): TExportColType;
 begin
   Result := FInner.ColumnType(AIndex);
 end;
 
-function TSCRangeExportSource.IsNull(AIndex: Integer): Boolean;
+function TRangeExportSource.IsNull(AIndex: Integer): Boolean;
 begin
   Result := FInner.IsNull(AIndex);
 end;
 
-function TSCRangeExportSource.MoveNext: Boolean;
+function TRangeExportSource.MoveNext: Boolean;
 begin
   while FSkipped < FFrom do
   begin
@@ -164,7 +164,7 @@ begin
   end;
 end;
 
-procedure TSCRangeExportSource.Reset;
+procedure TRangeExportSource.Reset;
 begin
   FInner.Reset;
   FDone := 0;
@@ -172,16 +172,16 @@ begin
   FLastPercent := -1;
 end;
 
-function TSCRangeExportSource.Value(AIndex: Integer): string;
+function TRangeExportSource.Value(AIndex: Integer): string;
 begin
   Result := FInner.Value(AIndex);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCArrayExportSource'}
+{$REGION 'TArrayExportSource'}
 
-constructor TSCArrayExportSource.Create(const AColumns: TArray<string>; const ARows: TArray<TArray<string>>; const ATypes: TArray<TSCExportColType>; const ANullMarker: string);
+constructor TArrayExportSource.Create(const AColumns: TArray<string>; const ARows: TArray<TArray<string>>; const ATypes: TArray<TExportColType>; const ANullMarker: string);
 begin
   inherited Create;
   FColumns := AColumns;
@@ -191,12 +191,12 @@ begin
   FCursor := -1;
 end;
 
-function TSCArrayExportSource.ColumnCount: Integer;
+function TArrayExportSource.ColumnCount: Integer;
 begin
   Result := Length(FColumns);
 end;
 
-function TSCArrayExportSource.ColumnName(AIndex: Integer): string;
+function TArrayExportSource.ColumnName(AIndex: Integer): string;
 begin
   if (AIndex >= 0) and (AIndex < Length(FColumns)) then
     Result := FColumns[AIndex]
@@ -204,7 +204,7 @@ begin
     Result := '';
 end;
 
-function TSCArrayExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TArrayExportSource.ColumnType(AIndex: Integer): TExportColType;
 begin
   if (AIndex >= 0) and (AIndex < Length(FTypes)) then
     Result := FTypes[AIndex]
@@ -212,13 +212,13 @@ begin
     Result := ectText;
 end;
 
-function TSCArrayExportSource.MoveNext: Boolean;
+function TArrayExportSource.MoveNext: Boolean;
 begin
   Inc(FCursor);
   Result := FCursor < Length(FRows);
 end;
 
-function TSCArrayExportSource.Value(AIndex: Integer): string;
+function TArrayExportSource.Value(AIndex: Integer): string;
 begin
   if (FCursor >= 0) and (FCursor < Length(FRows)) and (AIndex >= 0) and (AIndex < Length(FRows[FCursor])) then
     Result := FRows[FCursor][AIndex]
@@ -226,7 +226,7 @@ begin
     Result := '';
 end;
 
-function TSCArrayExportSource.IsNull(AIndex: Integer): Boolean;
+function TArrayExportSource.IsNull(AIndex: Integer): Boolean;
 begin
   { 행/컬럼 범위를 벗어나거나 NULL 마커와 일치하면 NULL 로 본다. }
   if (FCursor < 0) or (FCursor >= Length(FRows)) then
@@ -242,7 +242,7 @@ begin
   Result := FRows[FCursor][AIndex] = FNullMarker;
 end;
 
-procedure TSCArrayExportSource.Reset;
+procedure TArrayExportSource.Reset;
 begin
   FCursor := -1;
 end;

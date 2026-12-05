@@ -7,7 +7,7 @@ uses
 
 type
   /// <summary>이미지 처리 오류. Status 로 원인 코드를 본다.</summary>
-  ESCImageError = class(Exception)
+  EImageError = class(Exception)
   strict private
     FStatus: Integer;
   public
@@ -28,7 +28,7 @@ type
     pfBGRA8);
 
   /// <summary>이미지 파일 형식. ifAuto 는 형식을 자동으로 정한다.</summary>
-  TSCImageFormat = (
+  TImageFormat = (
     ifAuto,
     ifJPEG,
     ifPNG,
@@ -45,7 +45,7 @@ type
     ifHEIF);
 
   /// <summary>리샘플링 필터 종류.</summary>
-  TSCResampleFilter = (
+  TResampleFilter = (
     rfNearest,
     rfBilinear,
     rfBicubic,        // = Lanczos3 (호환성)
@@ -80,7 +80,7 @@ type
   end;
 
   /// <summary>픽셀 버퍼 잠금 정보. Pixels 는 첫 픽셀의 주소.</summary>
-  TSCLockInfo = record
+  TLockInfo = record
     Pixels: PByte;
     Stride: Cardinal;
     Width: Cardinal;
@@ -88,11 +88,11 @@ type
     Format: TSCPixelFormat;
   end;
 
-  TSCImageHandle = Pointer;
+  TImageHandle = Pointer;
 
 implementation
 
-constructor ESCImageError.Create(AStatus: Integer; const AMessage: string);
+constructor EImageError.Create(AStatus: Integer; const AMessage: string);
 begin
   inherited Create(AMessage);
 

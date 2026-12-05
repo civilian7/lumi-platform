@@ -19,7 +19,7 @@ uses
   SCDirect2D,
   SCScrollControl,
   SCTheme,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -29,7 +29,7 @@ type
   ///   D2D Hex 뷰어. TScrollControl 기반으로 스크롤/테마를 자동 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  THexViewer = class(TScrollControl, ISCAccessible, ISCEditTarget)
+  THexViewer = class(TScrollControl, ISCAccessible, IEditTarget)
   private
     const BYTES_PER_LINE = 16;
     const ADDR_CHARS     = 8;
@@ -100,31 +100,31 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — Hex 뷰어(역할만, 패턴 없음. 대용량 바이너리라 UIA Value 로 집계하지 않음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
 
     /// <summary>선택 영역을 16진 텍스트로 클립보드에 복사합니다.</summary>
     procedure CopyAsHex;
-    // ISCEditTarget — 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
+    // IEditTarget — 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
     /// <summary>항상 False — 읽기 전용 뷰어다.</summary>
     function  CanCut: Boolean;
     /// <summary>선택 영역이 있으면 True.</summary>
@@ -839,7 +839,7 @@ begin
   end;
 end;
 
-function THexViewer.UIARole: TSCUIARole;
+function THexViewer.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -931,7 +931,7 @@ begin
   end;
 end;
 
-function THexViewer.UIAPatterns: TSCUIAPatterns;
+function THexViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
@@ -946,7 +946,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function THexViewer.UIAToggleState: TSCUIAToggle;
+function THexViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -966,7 +966,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function THexViewer.UIAElements: TSCUIAElements;
+function THexViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1001,9 +1001,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function THexViewer.UIARange: TSCUIARange;
+function THexViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure THexViewer.UIARangeSetValue(const AValue: Double);
@@ -1024,7 +1024,7 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'THexViewer (ISCEditTarget)'}
+{$REGION 'THexViewer (IEditTarget)'}
 function THexViewer.CanCut: Boolean;
 begin
   { 읽기 전용 — 잘라낼 수 없다. }

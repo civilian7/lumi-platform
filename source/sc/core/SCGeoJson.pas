@@ -8,7 +8,7 @@
 ///   <para>주의: <b>구멍을 버리지 않는다.</b> GeoJSON 의 <c>Polygon</c> 은 첫 링이 바깥이고
 ///   나머지가 <b>구멍</b>이다. 구멍을 버리면 어떤 구역이 다른 구역을 둘러싼 자리가
 ///   메워져, 안쪽 구역이 통째로 가려진다(행정경계에 실제로 있는 모양이다).
-///   <see cref="TSCGeoJsonRing.IsHole"/> 로 갈라 둔다 — 쓰는 쪽이 무시하려면 무시하면 된다.</para>
+///   <see cref="TGeoJsonRing.IsHole"/> 로 갈라 둔다 — 쓰는 쪽이 무시하려면 무시하면 된다.</para>
 ///
 ///   <para>주의: <b>속성을 버리지 않는다.</b> 이름만 읽으면 「고성군」이 강원·경남에 둘 있고
 ///   행정구역 개편으로 이름이 바뀐다. 코드로 짝지어야 하는데 그 코드가 속성에 있다.</para>
@@ -32,7 +32,7 @@ uses
 
 type
   /// <summary>경위도 한 점.</summary>
-  TSCGeoJsonPoint = record
+  TGeoJsonPoint = record
     /// <summary>경도.</summary>
     Lon: Double;
     /// <summary>위도.</summary>
@@ -40,9 +40,9 @@ type
   end;
 
   /// <summary>닫힌 고리 하나.</summary>
-  TSCGeoJsonRing = record
+  TGeoJsonRing = record
     /// <summary>꼭짓점.</summary>
-    Points: TArray<TSCGeoJsonPoint>;
+    Points: TArray<TGeoJsonPoint>;
 
     /// <summary>
     ///   이 링이 <b>구멍</b>인지. <c>Polygon</c> 의 첫 링이 바깥이고 나머지가 구멍입니다.
@@ -60,9 +60,9 @@ type
   end;
 
   /// <summary>피처 하나 — 속성 + 링들.</summary>
-  TSCGeoJsonFeature = record
+  TGeoJsonFeature = record
     /// <summary>모든 링(바깥·구멍 섞여 있고 <c>IsHole</c> 로 갈립니다).</summary>
-    Rings: TArray<TSCGeoJsonRing>;
+    Rings: TArray<TGeoJsonRing>;
 
     /// <summary>이 피처를 감싸는 경계.</summary>
     MinLon: Double;
@@ -94,15 +94,15 @@ type
   /// <summary>
   ///   GeoJSON <c>FeatureCollection</c> 을 읽은 결과.
   /// </summary>
-  TSCGeoJson = class
+  TGeoJson = class
   strict private
-    FFeatures: TArray<TSCGeoJsonFeature>;
+    FFeatures: TArray<TGeoJsonFeature>;
     FMinLon: Double;
     FMaxLon: Double;
     FMinLat: Double;
     FMaxLat: Double;
-    procedure ReadPolygon(AArr: TObject; var AFeature: TSCGeoJsonFeature; APart: Integer);
-    function  ReadRing(AArr: TObject): TArray<TSCGeoJsonPoint>;
+    procedure ReadPolygon(AArr: TObject; var AFeature: TGeoJsonFeature; APart: Integer);
+    function  ReadRing(AArr: TObject): TArray<TGeoJsonPoint>;
   public
     /// <summary>GeoJSON 문자열을 읽습니다.</summary>
     /// <param name="AGeoJson">GeoJSON 본문. 비었거나 형식이 아니면 결과가 빕니다.</param>
@@ -114,7 +114,7 @@ type
     function  Count: Integer;
 
     /// <summary>피처들.</summary>
-    property Features: TArray<TSCGeoJsonFeature> read FFeatures;
+    property Features: TArray<TGeoJsonFeature> read FFeatures;
 
     /// <summary>전체를 감싸는 경계.</summary>
     property MinLon: Double read FMinLon;
@@ -135,9 +135,9 @@ uses
   System.Math;
 {$ENDREGION}
 
-{$REGION 'TSCGeoJsonFeature'}
+{$REGION 'TGeoJsonFeature'}
 
-function TSCGeoJsonFeature.Prop(const AName: string): string;
+function TGeoJsonFeature.Prop(const AName: string): string;
 begin
   Result := '';
   if not Assigned(Props) then
@@ -151,7 +151,7 @@ begin
   end;
 end;
 
-function TSCGeoJsonFeature.PropAny(const ANames: array of string): string;
+function TGeoJsonFeature.PropAny(const ANames: array of string): string;
 begin
   for var I := 0 to High(ANames) do
   begin
@@ -167,9 +167,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGeoJson'}
+{$REGION 'TGeoJson'}
 
-constructor TSCGeoJson.Create(const AGeoJson: string);
+constructor TGeoJson.Create(const AGeoJson: string);
 begin
   inherited Create;
 
@@ -185,7 +185,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(AGeoJson);
+  var LRoot := TJsonHelper.TryParseObj(AGeoJson);
   if not Assigned(LRoot) then
   begin
     Exit;
@@ -223,7 +223,7 @@ begin
 
       var LType := LGeom.Str('type');
 
-      FFeatures[LN] := Default(TSCGeoJsonFeature);
+      FFeatures[LN] := Default(TGeoJsonFeature);
       FFeatures[LN].MinLon := MaxDouble;
       FFeatures[LN].MaxLon := -MaxDouble;
       FFeatures[LN].MinLat := MaxDouble;
@@ -285,7 +285,7 @@ begin
   end;
 end;
 
-destructor TSCGeoJson.Destroy;
+destructor TGeoJson.Destroy;
 begin
   for var I := 0 to High(FFeatures) do
   begin
@@ -295,12 +295,12 @@ begin
   inherited;
 end;
 
-function TSCGeoJson.Count: Integer;
+function TGeoJson.Count: Integer;
 begin
   Result := Length(FFeatures);
 end;
 
-function TSCGeoJson.ReadRing(AArr: TObject): TArray<TSCGeoJsonPoint>;
+function TGeoJson.ReadRing(AArr: TObject): TArray<TGeoJsonPoint>;
 begin
   Result := nil;
 
@@ -330,7 +330,7 @@ begin
   SetLength(Result, LN);
 end;
 
-procedure TSCGeoJson.ReadPolygon(AArr: TObject; var AFeature: TSCGeoJsonFeature;
+procedure TGeoJson.ReadPolygon(AArr: TObject; var AFeature: TGeoJsonFeature;
   APart: Integer);
 begin
   var LPoly := AArr as TJsonArray;

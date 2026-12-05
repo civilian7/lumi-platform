@@ -35,18 +35,18 @@ type
     { the marks again: the last check's and the quick ones (a line the check marked is not marked twice) }
     procedure ShowDiagnostics;
     { an editor's text through the quick syntax check (a Pascal source); its marks shown }
-    procedure QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure QuickCheck(AEditor: TCodeEditor; const AFileName: string);
     procedure InsightTick(Sender: TObject);
     function InsightShadow: string;
     { Alt+Enter: what can be done for the name at the caret - "uses:<Unit>" for each unit that declares it,
       "var" and "field" (declare it); the menu runs the chosen one }
-    function QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
-    procedure ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
+    function QuickFixes(AEditor: TCodeEditor): TArray<string>;
+    procedure ApplyQuickFix(AEditor: TCodeEditor; const AFix: string);
     procedure QuickFixCommand;
     { a diagnostic's quick fixes (the editor's marker fixes): text the editor puts, or a refactoring the IDE makes (#1 id) }
-    function DiagnosticFixes(AEditor: TSCCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
+    function DiagnosticFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
       ASole: Boolean): TArray<TEditorMarkerFix>;
-    procedure ApplyEditorFix(AEditor: TSCCodeEditor; const AFix: TEditorMarkerFix);
+    procedure ApplyEditorFix(AEditor: TCodeEditor; const AFix: TEditorMarkerFix);
     function DiagnosticsDoc: TJsonArray;
   end;
 
@@ -105,7 +105,7 @@ begin
       'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
 end;
 
-function TIdeDiagnostics.QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
+function TIdeDiagnostics.QuickFixes(AEditor: TCodeEditor): TArray<string>;
 begin
   Result := nil;
   if AEditor = nil then
@@ -131,7 +131,7 @@ begin
   Result := Result + ['var', 'field'];
 end;
 
-procedure TIdeDiagnostics.ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
+procedure TIdeDiagnostics.ApplyQuickFix(AEditor: TCodeEditor; const AFix: string);
 begin
   if AEditor = nil then
     Exit;
@@ -200,7 +200,7 @@ begin
   ShowDiagnostics;
 end;
 
-procedure TIdeDiagnostics.QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeDiagnostics.QuickCheck(AEditor: TCodeEditor; const AFileName: string);
 begin
   var Kept: TArray<TDiagnostic> := nil;
   for var Diagnostic in QuickDiagnostics do
@@ -266,9 +266,9 @@ begin
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
   begin
     var Page := Shell.Tabs.Pages[Index];
-    if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+    if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) then
       Continue;
-    var Editor := TSCCodeEditor(Page.Controls[0]);
+    var Editor := TCodeEditor(Page.Controls[0]);
     var Markers: TArray<TEditorMarker> := nil;
     for var Diagnostic in ADiagnostics do
     begin
@@ -340,7 +340,7 @@ begin
   end;
 end;
 
-function TIdeDiagnostics.DiagnosticFixes(AEditor: TSCCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
+function TIdeDiagnostics.DiagnosticFixes(AEditor: TCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
   ASole: Boolean): TArray<TEditorMarkerFix>;
 begin
   Result := nil;
@@ -476,7 +476,7 @@ begin
     Result := [IdeFix(PlainCaption(SRes(@SCmdRefactorRemoveWith)), 'with:' + IntToStr(ALine0))];
 end;
 
-procedure TIdeDiagnostics.ApplyEditorFix(AEditor: TSCCodeEditor; const AFix: TEditorMarkerFix);
+procedure TIdeDiagnostics.ApplyEditorFix(AEditor: TCodeEditor; const AFix: TEditorMarkerFix);
 begin
   if AEditor = nil then
     Exit;
@@ -555,9 +555,9 @@ begin
   begin
     var Page := Shell.Tabs.Pages[Index];
     { every open text: what is in the editor is what is checked }
-    if (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and
+    if (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) and
       SameText(Copy(Page.Hint, 1, Length(Folder)), Folder) then
-      TFile.WriteAllText(Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt), TSCCodeEditor(Page.Controls[0]).Text,
+      TFile.WriteAllText(Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt), TCodeEditor(Page.Controls[0]).Text,
         TEncoding.UTF8);
   end;
   var Lumi := GetEnvironmentVariable('LUMI');

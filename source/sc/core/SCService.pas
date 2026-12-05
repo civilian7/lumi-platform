@@ -24,17 +24,17 @@ uses
 {$ENDREGION}
 
 type
-  TSCService = class;
+  TService = class;
   /// <summary><c>Run</c> 이 서비스 인스턴스를 만들 때 사용하는 클래스 참조.</summary>
-  TSCServiceClass = class of TSCService;
+  TServiceClass = class of TService;
 
   /// <summary><c>--install</c> 류 명령을 처리할 함수. <c>SCService.Install</c> 이 등록한다.</summary>
-  TSCServiceCommandProc = function(AService: TSCService): Integer;
+  TServiceCommandProc = function(AService: TService): Integer;
 
   /// <summary>Windows 서비스·백그라운드·콘솔 모드에서 워커의 시작과 정지를 관리하는 기반 컴포넌트.</summary>
-  TSCService = class(TComponent)
+  TService = class(TComponent)
   strict private
-    class var FCurrent: TSCService;
+    class var FCurrent: TService;
   private
     FAcceptPause: Boolean;
     FBackgroundStop: THandle;
@@ -46,10 +46,10 @@ type
     FDataDir: string;
     FDescription: string;
     FDisplayName: string;
-    FEventLog: TSCEventLog;
+    FEventLog: TEventLog;
     FInstance: string;
     FLastState: DWORD;
-    FMode: TSCServiceMode;
+    FMode: TServiceMode;
     FServiceName: string;
     FSessionWnd: HWND;
     FStatusHandle: SERVICE_STATUS_HANDLE;
@@ -66,7 +66,7 @@ type
     procedure ApplyEnvironment;
     procedure AttachConsoleIfAny;
     procedure CreateSessionWindow;
-    function  DetectMode: TSCServiceMode;
+    function  DetectMode: TServiceMode;
     procedure DestroySessionWindow;
     procedure NoteWorkerFailed;
     procedure PumpUntilStop;
@@ -128,7 +128,7 @@ type
     /// <summary>모드를 판별해 서비스·콘솔·명령을 처리합니다.</summary>
     /// <param name="AClass">앱의 서비스 클래스.</param>
     /// <returns>처리했으면 True(앱은 즉시 종료). False 면 GUI 로 계속 갑니다.</returns>
-    class function  Run(AClass: TSCServiceClass): Boolean; static;
+    class function  Run(AClass: TServiceClass): Boolean; static;
     /// <summary>
     ///   스스로 멈춘다 — 서비스 관리자의 정지·콘솔의 Ctrl+C 와 같은 길(DoStop 을 거쳐 끝난다). 어느 스레드에서 불러도 된다.
     ///   관리 API 의 종료처럼 프로세스 안에서 내리는 경우에 쓴다.
@@ -152,7 +152,7 @@ type
     procedure WriteOut(const AText: string);
 
     /// <summary>지금 돌고 있는 서비스 인스턴스. GUI 모드에서는 nil 입니다.</summary>
-    class property Current: TSCService read FCurrent;
+    class property Current: TService read FCurrent;
 
     /// <summary>SCM 에 일시 정지를 받는다고 알릴지 여부. 1단계에서는 항상 False 입니다.</summary>
     /// <remarks>주의: <b>쓰기를 두지 않는다</b> — 켜면 <c>SERVICE_ACCEPT_PAUSE_CONTINUE</c> 를
@@ -171,7 +171,7 @@ type
     /// <summary><c>--instance=</c> 로 받은 인스턴스 이름. 기본 인스턴스는 빈 문자열입니다.</summary>
     property Instance: string read FInstance;
     /// <summary>커맨드라인으로 갈린 실행 모습.</summary>
-    property Mode: TSCServiceMode read FMode;
+    property Mode: TServiceMode read FMode;
     /// <summary>SCM 에 등록되는 실제 이름(<c>BaseName$Instance</c>).</summary>
     property ServiceName: string read FServiceName;
     /// <summary>정지 절차에 허용할 시간(밀리초).</summary>
@@ -182,7 +182,7 @@ type
 
 /// <summary>명령 처리기를 등록합니다 — <c>SCService.Install</c> 이 부릅니다.</summary>
 /// <param name="AProc">처리기. nil 이면 명령 지원을 끕니다.</param>
-procedure SCSetServiceCommandProc(AProc: TSCServiceCommandProc);
+procedure SCSetServiceCommandProc(AProc: TServiceCommandProc);
 
 implementation
 
@@ -195,21 +195,21 @@ uses
 {$ENDREGION}
 
 type
-  TSCServiceWorker = class(TThread)
+  TServiceWorker = class(TThread)
   private
-    FOwner: TSCService;
+    FOwner: TService;
   protected
     procedure Execute; override;
   public
-    constructor Create(AOwner: TSCService);
+    constructor Create(AOwner: TService);
   end;
 
   // 주의: Delphi 13 RTL 에 WTSSESSION_NOTIFICATION 이 없다(Winapi.Windows.pas·
   //   Winapi.WinSvc.pas 전수 grep 으로 확인). SERVICE_CONTROL_SESSIONCHANGE
   //   의 lpEventData 가 가리키는 실제 구조체는 cbSize·dwSessionId 두 필드뿐이라
   //   dwSessionId 만 쓰는 최소 선언으로 대신한다.
-  PSCWtsSessionNotification = ^TSCWtsSessionNotification;
-  TSCWtsSessionNotification = record
+  PWtsSessionNotification = ^TWtsSessionNotification;
+  TWtsSessionNotification = record
     cbSize: DWORD;
     dwSessionId: DWORD;
   end;
@@ -239,17 +239,17 @@ function ShutdownBlockReasonDestroy(hWnd: HWND): BOOL; stdcall;
   external 'user32.dll' name 'ShutdownBlockReasonDestroy';
 
 var
-  GCommandProc: TSCServiceCommandProc = nil;
+  GCommandProc: TServiceCommandProc = nil;
 
   // 주의: 핸들러가 인스턴스를 만지는 동안 그것을 해제하지 못하게 막는 자물쇠다.
-  //   OS·SCM 이 부르는 핸들러는 TSCService.Current 를 읽고 그 포인터를 역참조하는데,
+  //   OS·SCM 이 부르는 핸들러는 TService.Current 를 읽고 그 포인터를 역참조하는데,
   //   Assigned 검사와 역참조 사이에 메인 스레드가 Run 의 finally 에서 객체를 해제하면
   //   그대로 use-after-free 다. 검사 시점을 앞당기는 것으로는 창이 좁아질 뿐 닫히지
   //   않는다 — 핸들러가 「본문 전체」를 이 안에서 돌고, 소멸자가 Current 를 내릴 때
   //   같은 자물쇠를 잡으면 그때 비로소 닫힌다.
   GHandlerLock: TRTLCriticalSection;
 
-procedure SCSetServiceCommandProc(AProc: TSCServiceCommandProc);
+procedure SCSetServiceCommandProc(AProc: TServiceCommandProc);
 begin
   GCommandProc := AProc;
 end;
@@ -271,7 +271,7 @@ begin
   //   해제될지 알 수 없다(GHandlerLock 선언부 참조).
   Winapi.Windows.EnterCriticalSection(GHandlerLock);
   try
-    var LService := TSCService.Current;
+    var LService := TService.Current;
 
     if Assigned(LService) then
     begin
@@ -308,7 +308,7 @@ begin
 
         Winapi.Windows.EnterCriticalSection(GHandlerLock);
         try
-          var LService := TSCService.Current;
+          var LService := TService.Current;
 
           if Assigned(LService) then
           begin
@@ -331,7 +331,7 @@ begin
         begin
           Winapi.Windows.EnterCriticalSection(GHandlerLock);
           try
-            var LService := TSCService.Current;
+            var LService := TService.Current;
 
             if Assigned(LService) then
             begin
@@ -381,7 +381,7 @@ begin
   //   서비스 스레드가 해체를 마치고 나갈 수 있다. 자물쇠가 그 창을 닫는다.
   Winapi.Windows.EnterCriticalSection(GHandlerLock);
   try
-    var LService := TSCService.Current;
+    var LService := TService.Current;
 
     if not Assigned(LService) then
     begin
@@ -430,7 +430,7 @@ begin
           //   반드시 nil 검사한다(다른 제어와 뒤섞여 오는 상황을 짐작만으로 배제하지 않는다).
           if Assigned(AEventData) then
           begin
-            LSessionId := PSCWtsSessionNotification(AEventData)^.dwSessionId;
+            LSessionId := PWtsSessionNotification(AEventData)^.dwSessionId;
           end;
 
           LService.DoSessionChange(AEventType, LSessionId);
@@ -466,7 +466,7 @@ end;
 
 procedure ServiceMainProc(AArgc: DWORD; AArgv: PLPWSTR); stdcall;
 begin
-  var LService := TSCService.Current;
+  var LService := TService.Current;
 
   if not Assigned(LService) then
   begin
@@ -551,11 +551,11 @@ begin
   //   「서비스 모드 전용」이다. 콘솔·GUI 모드에서는 이 프로시저가 아예 돌지 않아
   //   FEventLog 는 nil 로 남는다(DoException 이 그것으로 콘솔·GUI 를 가른다).
   //   주의: 해제도 이 프로시저(= SCM 이 만든 서비스 스레드) 안에서만 한다 — 아래
-  //   finally. TSCService.Destroy(메인 스레드, StartServiceCtrlDispatcher 가
+  //   finally. TService.Destroy(메인 스레드, StartServiceCtrlDispatcher 가
   //   돌아온 뒤)까지 들고 가지 않는 것은, 그러면 이 스레드가 이미 끝낸 객체를
   //   메인 스레드가 다시 만지는 모양이 되어 1단계에서 겪은 use-after-free 패턴을
   //   그대로 반복하기 때문이다 — 만든 스레드가 그대로 닫는 것이 가장 좁은 창이다.
-  LService.FEventLog := TSCEventLog.Create(LService.ServiceName);
+  LService.FEventLog := TEventLog.Create(LService.ServiceName);
   try
     LService.ReportStatus(SERVICE_START_PENDING);
 
@@ -678,15 +678,15 @@ begin
   end;
 end;
 
-{$REGION 'TSCServiceWorker'}
+{$REGION 'TServiceWorker'}
 
-constructor TSCServiceWorker.Create(AOwner: TSCService);
+constructor TServiceWorker.Create(AOwner: TService);
 begin
   FOwner := AOwner;
   inherited Create(False);
 end;
 
-procedure TSCServiceWorker.Execute;
+procedure TServiceWorker.Execute;
 begin
   NameThreadForDebugging('SCService.Worker');
   try
@@ -706,9 +706,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCService'}
+{$REGION 'TService'}
 
-constructor TSCService.Create(AOwner: TComponent);
+constructor TService.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -719,7 +719,7 @@ begin
   FStopEvent := TEvent.Create(nil, True, False, '');
 end;
 
-destructor TSCService.Destroy;
+destructor TService.Destroy;
 begin
   // 주의: Current 를 「가장 먼저」 내린다 — 핸들러가 이 객체에 닿는 유일한 통로라,
   //   해체를 시작하기 전에 끊어야 한다. 맨 뒤에 두면 창이 가장 넓다.
@@ -750,7 +750,7 @@ begin
   //   편이 접근 위반보다 훨씬 싸다.
   // 주의: 남는 위험 하나는 이것으로도 닫히지 않는다 — 버려진 워커는 FOwner(이 객체)를
   //   거쳐 FStopEvent 를 읽으므로, 객체 자체가 사라지는 것은 그대로다. 완전히
-  //   닫으려면 생존 표식(ISCAliveToken 류)이 필요하고 그것은 이 단계 밖이다.
+  //   닫으려면 생존 표식(IAliveToken 류)이 필요하고 그것은 이 단계 밖이다.
   if System.SyncObjs.TInterlocked.CompareExchange(FWorkerAbandoned, 0, 0) = 0 then
   begin
     FreeAndNil(FStopEvent);
@@ -762,7 +762,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCService.AdoptServiceName(const AName: string);
+procedure TService.AdoptServiceName(const AName: string);
 begin
   FServiceName := AName;
 
@@ -783,7 +783,7 @@ begin
   ApplyEnvironment;
 end;
 
-procedure TSCService.ApplyEnvironment;
+procedure TService.ApplyEnvironment;
 begin
   // 주의: 서비스의 작업 디렉터리는 C:\Windows\System32 다 — 상대 경로가 전부 어긋난다.
   System.SysUtils.SetCurrentDir(ExtractFilePath(ParamStr(0)));
@@ -838,7 +838,7 @@ begin
   end;
 end;
 
-procedure TSCService.AttachConsoleIfAny;
+procedure TService.AttachConsoleIfAny;
 begin
   // 주의: 두 번 불려도 안전해야 한다 — 이미 콘솔에 붙은 채로 AttachConsole 을 부르면
   //   ERROR_ACCESS_DENIED 로 실패하고, 이어지는 AllocConsole 도 「이미 있다」로
@@ -870,7 +870,7 @@ begin
   end;
 end;
 
-procedure TSCService.CreateSessionWindow;
+procedure TService.CreateSessionWindow;
 begin
   var LClass: Winapi.Windows.TWndClass;
   FillChar(LClass, SizeOf(LClass), 0);
@@ -902,7 +902,7 @@ begin
   end;
 end;
 
-procedure TSCService.DestroySessionWindow;
+procedure TService.DestroySessionWindow;
 begin
   if FSessionWnd = 0 then
   begin
@@ -917,9 +917,9 @@ begin
   Winapi.Windows.UnregisterClass(SC_SESSION_WNDCLASS, HInstance);
 end;
 
-function TSCService.DetectMode: TSCServiceMode;
+function TService.DetectMode: TServiceMode;
 begin
-  var LCmd := TSCCommandLine.Instance;
+  var LCmd := TCommandLine.Instance;
 
   if LCmd.HasFlag('service') then
   begin
@@ -953,11 +953,11 @@ begin
   Result := smNone;
 end;
 
-procedure TSCService.DoContinue;
+procedure TService.DoContinue;
 begin
 end;
 
-procedure TSCService.DoException(AException: Exception);
+procedure TService.DoException(AException: Exception);
 begin
   var LText := Format('처리되지 않은 예외: %s: %s', [AException.ClassName, AException.Message]);
 
@@ -973,42 +973,42 @@ begin
   end;
 end;
 
-procedure TSCService.DoExecute;
+procedure TService.DoExecute;
 begin
   // 기본은 정지까지 잔다 — 루프를 돌 앱만 재정의한다. 스레드를 늘 만들어 두면
   // 정지 신호 처리가 한 곳으로 모인다.
   WaitStop(INFINITE);
 end;
 
-procedure TSCService.DoPause;
+procedure TService.DoPause;
 begin
 end;
 
-procedure TSCService.DoPowerEvent(AEvent: DWORD);
+procedure TService.DoPowerEvent(AEvent: DWORD);
 begin
 end;
 
-procedure TSCService.DoPreShutdown;
+procedure TService.DoPreShutdown;
 begin
 end;
 
-procedure TSCService.DoSessionChange(AEvent: DWORD; ASessionId: DWORD);
+procedure TService.DoSessionChange(AEvent: DWORD; ASessionId: DWORD);
 begin
 end;
 
-procedure TSCService.DoShutdown;
+procedure TService.DoShutdown;
 begin
 end;
 
-procedure TSCService.DoStart;
+procedure TService.DoStart;
 begin
 end;
 
-procedure TSCService.DoStop;
+procedure TService.DoStop;
 begin
 end;
 
-procedure TSCService.InternalStart;
+procedure TService.InternalStart;
 begin
   // 주의: FStopping 도 함께 되돌린다 — 이벤트만 리셋하고 이 값을 1 로 남겨 두면,
   //   한 번 정지한 뒤로 InternalStop 이 영영 무동작이 되어 같은 프로세스 안에서
@@ -1020,7 +1020,7 @@ begin
   StartWorker;
 end;
 
-procedure TSCService.InternalStop;
+procedure TService.InternalStop;
 begin
   // 주의: SCM 은 STOP 을 두 번 보낼 수 있다 — 두 번째는 무시한다.
   if System.SyncObjs.TInterlocked.CompareExchange(FStopping, 1, 0) <> 0 then
@@ -1046,13 +1046,13 @@ begin
   StopWorker;
 end;
 
-procedure TSCService.NoteWorkerFailed;
+procedure TService.NoteWorkerFailed;
 begin
   System.SyncObjs.TInterlocked.Exchange(FWorkerFailed, 1);
   SignalStop;
 end;
 
-procedure TSCService.PumpUntilStop;
+procedure TService.PumpUntilStop;
 begin
   var LHandles: array[0..1] of THandle;
   LHandles[0] := FBackgroundStop;
@@ -1090,7 +1090,7 @@ begin
   end;
 end;
 
-procedure TSCService.ReportPending(AHintMs: Cardinal);
+procedure TService.ReportPending(AHintMs: Cardinal);
 begin
   // 콘솔 모드에는 SCM 이 없다 — 아무 일도 하지 않는다(호출부가 분기하지 않게).
   if FStatusHandle = 0 then
@@ -1118,7 +1118,7 @@ begin
   Winapi.WinSvc.SetServiceStatus(FStatusHandle, LStatus);
 end;
 
-procedure TSCService.ReportStatus(AState: DWORD; AExitCode: DWORD = NO_ERROR);
+procedure TService.ReportStatus(AState: DWORD; AExitCode: DWORD = NO_ERROR);
 begin
   // ReportPending 이 START/STOP 중 어느 쪽으로 보고할지 이 값으로 가린다.
   FLastState := AState;
@@ -1182,7 +1182,7 @@ begin
   Winapi.WinSvc.SetServiceStatus(FStatusHandle, LStatus);
 end;
 
-procedure TSCService.RequestStop(AControl: DWORD);
+procedure TService.RequestStop(AControl: DWORD);
 begin
   // 어느 제어로 멈추는지 남겨 둔다 — 해체하는 서비스 스레드가 이 값으로
   // DoPreShutdown·DoShutdown 을 가른다.
@@ -1193,14 +1193,14 @@ begin
   SignalStop;
 end;
 
-procedure TSCService.Stop;
+procedure TService.Stop;
 begin
   RequestStop(SERVICE_CONTROL_STOP);
 end;
 
-class function TSCService.Run(AClass: TSCServiceClass): Boolean;
+class function TService.Run(AClass: TServiceClass): Boolean;
 begin
-  TSCCommandLine.Parse;
+  TCommandLine.Parse;
 
   var LService := AClass.Create(nil);
   FCurrent := LService;
@@ -1224,7 +1224,7 @@ begin
       LService.AttachConsoleIfAny;
     end;
 
-    var LInstance := TSCCommandLine.Instance.GetValue('instance');
+    var LInstance := TCommandLine.Instance.GetValue('instance');
 
     if not SCIsValidInstanceName(LInstance) then
     begin
@@ -1302,7 +1302,7 @@ begin
   end;
 end;
 
-procedure TSCService.RestoreConsoleInput;
+procedure TService.RestoreConsoleInput;
 begin
   if not FConsoleTamed then
   begin
@@ -1324,7 +1324,7 @@ begin
   Winapi.Windows.SetConsoleMode(LIn, FConsoleInMode or ENABLE_EXTENDED_FLAGS);
 end;
 
-procedure TSCService.RunBackground;
+procedure TService.RunBackground;
 begin
   var LName := SCBackgroundStopEventName(FServiceName);
 
@@ -1399,14 +1399,14 @@ begin
     DestroySessionWindow;
   finally
     // 주의: 이 이벤트를 만든 스레드(여기, 메인 스레드)가 닫는다. 닫는 순간 이름 있는
-    //   커널 객체가 사라져야 TSCServiceControl.StopBackground 의 폴링이 「정리까지
+    //   커널 객체가 사라져야 TServiceControl.StopBackground 의 폴링이 「정리까지
     //   끝났다」고 판정할 수 있다(SCService.Install.pas 참조).
     Winapi.Windows.CloseHandle(FBackgroundStop);
     FBackgroundStop := 0;
   end;
 end;
 
-procedure TSCService.RunConsole;
+procedure TService.RunConsole;
 begin
   AttachConsoleIfAny;
 
@@ -1444,7 +1444,7 @@ begin
   Winapi.Windows.SetConsoleCtrlHandler(@ConsoleCtrlHandler, False);
 end;
 
-procedure TSCService.SignalBackgroundStop;
+procedure TService.SignalBackgroundStop;
 begin
   // 신호만 준다 — 해제된 뒤 늦게 불려도(SessionWndProc 재진입 등) 안전하게 물러난다.
   if FBackgroundStop <> 0 then
@@ -1453,7 +1453,7 @@ begin
   end;
 end;
 
-procedure TSCService.SignalStop;
+procedure TService.SignalStop;
 begin
   // 정지 신호만 준다 — 해제된 뒤 늦게 불려도 안전하게 물러난다.
   if Assigned(FStopEvent) then
@@ -1462,17 +1462,17 @@ begin
   end;
 end;
 
-procedure TSCService.StartWorker;
+procedure TService.StartWorker;
 begin
   if Assigned(FWorker) then
   begin
     Exit;
   end;
 
-  FWorker := TSCServiceWorker.Create(Self);
+  FWorker := TServiceWorker.Create(Self);
 end;
 
-procedure TSCService.StopWorker;
+procedure TService.StopWorker;
 begin
   // 주의: 원자적으로 「떼어 낸다」 — 읽고·비우고를 따로 하면 두 스레드가 같은
   //   FWorker 를 집어 같은 객체를 두 번 Free 하거나, 한쪽이 nil 을 보고 join 을
@@ -1524,7 +1524,7 @@ begin
   LWorker.Free;
 end;
 
-procedure TSCService.TameConsoleInput;
+procedure TService.TameConsoleInput;
 begin
   // 주의: 두 번 들어오면 이미 손본 값을 「원래 값」으로 저장해 복구가 영영 불가능해진다.
   if FConsoleTamed then
@@ -1563,7 +1563,7 @@ begin
   FConsoleTamed := Winapi.Windows.SetConsoleMode(LIn, LMode);
 end;
 
-function TSCService.WaitStop(ATimeoutMs: Cardinal): Boolean;
+function TService.WaitStop(ATimeoutMs: Cardinal): Boolean;
 begin
   // 주의: 이벤트가 이미 해제됐으면 「정지됐다」로 답한다 — nil.WaitFor 는 AV 이고,
   //   워커의 except 가 그것을 삼켜 아무 흔적 없이 끝난다.
@@ -1575,7 +1575,7 @@ begin
   Result := FStopEvent.WaitFor(ATimeoutMs) = wrSignaled;
 end;
 
-procedure TSCService.WriteOut(const AText: string);
+procedure TService.WriteOut(const AText: string);
 begin
   if FConsoleAttached then
   begin
@@ -1641,7 +1641,7 @@ initialization
     만든 또 다른 스레드</b>에서, ConsoleCtrlHandler 는 <b>OS 가 그때 끼워 넣는 스레드</b>에서
     돈다. 셋 다 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를 세워 주지
     않는다 — 그런데 그 경로는 델파이 힙을 마음껏 만진다: ServiceMainProc 은 SCM 이 준 이름을
-    string 으로 받고 AdoptServiceName·TSCEventLog.Create·TSCLog·Format 을 거쳐 DoStart(앱의
+    string 으로 받고 AdoptServiceName·TEventLog.Create·TSCLog·Format 을 거쳐 DoStart(앱의
     기동 전체)를 그 스레드에서 돌리고, ServiceHandlerEx 는 Format + TSCLog 로 기록하며
     DoPause·DoSessionChange 같은 앱 재정의 자리를 부른다.
     IsMultiThread 가 False 면 FastMM 이 잠금을 통째로 건너뛰므로, 이 두 SCM 스레드가 같은

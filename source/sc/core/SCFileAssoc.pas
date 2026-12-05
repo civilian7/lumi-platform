@@ -19,7 +19,7 @@
 ///   지우기, 셸 통지)는 전부 같다. 앱마다 베끼면 그중 하나가 <c>SHChangeNotify</c> 를
 ///   빠뜨리는 날이 오고, 그때 증상은 「등록은 됐는데 탐색기가 모른다」로 나타난다.</para>
 ///
-///   <para>주의: <b>URL 프로토콜도 여기 있다</b>(<see cref="TSCUrlProtocol"/>) — <c>HKCU\Software\Classes\&lt;스킴&gt;</c> 에
+///   <para>주의: <b>URL 프로토콜도 여기 있다</b>(<see cref="TUrlProtocol"/>) — <c>HKCU\Software\Classes\&lt;스킴&gt;</c> 에
 ///   <c>URL Protocol</c> 값과 열기 명령을 쓰는 것은 확장자 연결과 같은 자리·같은 규칙(HKCU 만, 사용자가 켤 때만,
 ///   우리 것만 지우기)이다. 앱마다 베끼지 않는다.</para>
 /// </remarks>
@@ -34,7 +34,7 @@ uses
 
 type
   /// <summary>연결할 파일 형식 하나 — 앱마다 다른 <b>넷</b>이 전부 여기 있다.</summary>
-  TSCFileAssocSpec = record
+  TFileAssocSpec = record
     /// <summary>확장자. <b>점을 포함</b>한다(예: <c>'.md'</c>).</summary>
     Extension: string;
     /// <summary>ProgID. <b>회사·제품·버전</b>을 담아 남의 것과 겹치지 않게 한다(MS 권고).
@@ -51,11 +51,11 @@ type
     /// <param name="ATypeName">표시 이름.</param>
     /// <param name="AIconIndex">아이콘 번호(기본 0).</param>
     class function Make(const AExtension, AProgId, ATypeName: string;
-      AIconIndex: Integer = 0): TSCFileAssocSpec; static;
+      AIconIndex: Integer = 0): TFileAssocSpec; static;
   end;
 
   /// <summary>확장자 연결을 등록·해제한다. 상태를 갖지 않는다.</summary>
-  TSCFileAssoc = record
+  TFileAssoc = record
   strict private
     /// <summary>지금 실행 중인 파일의 전체 경로.</summary>
     class function ExePath: string; static;
@@ -69,16 +69,16 @@ type
     ///   경로</b>를 가리켜, 더블클릭이 조용히 실패한다. 그때는 「연결 안 됨」으로 봐야
     ///   다시 등록할 기회가 생긴다.
     /// </remarks>
-    class function IsRegistered(const ASpec: TSCFileAssocSpec): Boolean; static;
+    class function IsRegistered(const ASpec: TFileAssocSpec): Boolean; static;
 
     /// <summary>확장자를 이 실행 파일에 연결한다(현재 사용자).</summary>
     /// <param name="ASpec">등록할 명세.</param>
     /// <exception cref="Exception">레지스트리에 쓸 수 없으면 발생.</exception>
-    class procedure Register(const ASpec: TSCFileAssocSpec); static;
+    class procedure Register(const ASpec: TFileAssocSpec); static;
 
     /// <summary>연결을 해제한다 — <b>우리 ProgID 일 때만</b> 확장자 키를 지운다.</summary>
     /// <param name="ASpec">해제할 명세.</param>
-    class procedure Unregister(const ASpec: TSCFileAssocSpec); static;
+    class procedure Unregister(const ASpec: TFileAssocSpec); static;
 
     /// <summary>원하는 상태로 맞춘다 — 이미 그 상태면 <b>아무것도 하지 않는다</b>.</summary>
     /// <param name="ASpec">대상 명세.</param>
@@ -92,11 +92,11 @@ type
     ///   <para>주의: <b>바뀌지 않았으면 레지스트리를 건드리지 않는다</b> — 설정 창을 열고 확인만
     ///   눌러도 셸 통지가 나가면 탐색기가 괜히 갱신된다.</para>
     /// </remarks>
-    class function Apply(const ASpec: TSCFileAssocSpec; AWanted: Boolean): Boolean; static;
+    class function Apply(const ASpec: TFileAssocSpec; AWanted: Boolean): Boolean; static;
   end;
 
   /// <summary>등록할 URL 프로토콜 하나 — <c>스킴://…</c> 링크를 이 앱으로.</summary>
-  TSCUrlProtocolSpec = record
+  TUrlProtocolSpec = record
     /// <summary>레지스트리 기본값(예: <c>'URL:LumiMD'</c>). 「URL:」로 시작하는 것이 관례다.</summary>
     DisplayName: string;
     /// <summary>실행 파일 안의 아이콘 번호. 보통 0(첫 아이콘).</summary>
@@ -111,11 +111,11 @@ type
     /// <param name="ADisplayName">레지스트리 기본값.</param>
     /// <param name="ASwitch">전용 스위치.</param>
     /// <param name="AIconIndex">아이콘 번호(기본 0).</param>
-    class function Make(const AScheme, ADisplayName, ASwitch: string; AIconIndex: Integer = 0): TSCUrlProtocolSpec; static;
+    class function Make(const AScheme, ADisplayName, ASwitch: string; AIconIndex: Integer = 0): TUrlProtocolSpec; static;
   end;
 
   /// <summary>그 스킴이 지금 누구에게 등록돼 있나.</summary>
-  TSCUrlProtocolState = (
+  TUrlProtocolState = (
     /// <summary>아무에게도.</summary>
     upsNone,
     /// <summary>지금 이 실행 파일에.</summary>
@@ -125,31 +125,31 @@ type
   );
 
   /// <summary>URL 프로토콜을 등록·해제한다(현재 사용자). 상태를 갖지 않는다.</summary>
-  TSCUrlProtocol = record
+  TUrlProtocol = record
   public
     /// <summary>명령줄의 첫 토큰(실행 파일) — 따옴표로 싸였으면 벗긴다. 비면 빈 값.</summary>
     /// <param name="ACommand">레지스트리의 열기 명령 원문.</param>
     class function  CommandExe(const ACommand: string): string; static;
     /// <summary>등록된 열기 명령의 실행 파일. 등록이 없으면 빈 값.</summary>
     /// <param name="ASpec">볼 명세.</param>
-    class function  RegisteredExe(const ASpec: TSCUrlProtocolSpec): string; static;
+    class function  RegisteredExe(const ASpec: TUrlProtocolSpec): string; static;
     /// <summary>지금 상태.</summary>
     /// <param name="ASpec">볼 명세.</param>
     /// <remarks>주의: <b>실행 파일까지 견준다</b> — 포터블 사본이 여럿이거나 폴더를 옮기면 스킴은 있는데 명령이 다른
     ///   (또는 없는) 경로를 가리킨다. 그때 「등록됨」으로 보면 다시 등록할 기회가 사라진다.</remarks>
-    class function  State(const ASpec: TSCUrlProtocolSpec): TSCUrlProtocolState; static;
+    class function  State(const ASpec: TUrlProtocolSpec): TUrlProtocolState; static;
     /// <summary>이 실행 파일로 등록한다 — 다른 것이 등록돼 있으면 덮는다(사용자가 켠 것이다).</summary>
     /// <param name="ASpec">등록할 명세.</param>
     /// <exception cref="Exception">레지스트리에 쓸 수 없으면 발생.</exception>
-    class procedure Register(const ASpec: TSCUrlProtocolSpec); static;
+    class procedure Register(const ASpec: TUrlProtocolSpec); static;
     /// <summary>해제한다 — <b>이 실행 파일일 때만</b> 지운다.</summary>
     /// <param name="ASpec">해제할 명세.</param>
-    class procedure Unregister(const ASpec: TSCUrlProtocolSpec); static;
+    class procedure Unregister(const ASpec: TUrlProtocolSpec); static;
     /// <summary>원하는 상태로 맞춘다 — 이미 그 상태면 아무것도 하지 않는다. 예외를 내보내지 않는다.</summary>
     /// <param name="ASpec">대상 명세.</param>
     /// <param name="AWanted">등록하고 싶으면 <c>True</c>.</param>
     /// <returns>지금 상태가 원하는 것과 같으면 True. 바꾸다 실패했으면 False(로그만).</returns>
-    class function  Apply(const ASpec: TSCUrlProtocolSpec; AWanted: Boolean): Boolean; static;
+    class function  Apply(const ASpec: TUrlProtocolSpec; AWanted: Boolean): Boolean; static;
   end;
 
 resourcestring
@@ -178,10 +178,10 @@ const
 
   LOG_TAG = 'ASSOC';
 
-{$REGION 'TSCFileAssocSpec'}
+{$REGION 'TFileAssocSpec'}
 
-class function TSCFileAssocSpec.Make(const AExtension, AProgId, ATypeName: string;
-  AIconIndex: Integer): TSCFileAssocSpec;
+class function TFileAssocSpec.Make(const AExtension, AProgId, ATypeName: string;
+  AIconIndex: Integer): TFileAssocSpec;
 begin
   Result.Extension := AExtension;
 
@@ -199,14 +199,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFileAssoc'}
+{$REGION 'TFileAssoc'}
 
-class function TSCFileAssoc.ExePath: string;
+class function TFileAssoc.ExePath: string;
 begin
   Result := ParamStr(0);
 end;
 
-class function TSCFileAssoc.IsRegistered(const ASpec: TSCFileAssocSpec): Boolean;
+class function TFileAssoc.IsRegistered(const ASpec: TFileAssocSpec): Boolean;
 begin
   Result := False;
 
@@ -247,7 +247,7 @@ begin
   end;
 end;
 
-class procedure TSCFileAssoc.Register(const ASpec: TSCFileAssocSpec);
+class procedure TFileAssoc.Register(const ASpec: TFileAssocSpec);
 begin
   if (ASpec.Extension = '') or (ASpec.ProgId = '') then
   begin
@@ -314,7 +314,7 @@ begin
   SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nil, nil);
 end;
 
-class procedure TSCFileAssoc.Unregister(const ASpec: TSCFileAssocSpec);
+class procedure TFileAssoc.Unregister(const ASpec: TFileAssocSpec);
 begin
   if (ASpec.Extension = '') or (ASpec.ProgId = '') then
   begin
@@ -362,7 +362,7 @@ begin
   SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nil, nil);
 end;
 
-class function TSCFileAssoc.Apply(const ASpec: TSCFileAssocSpec; AWanted: Boolean): Boolean;
+class function TFileAssoc.Apply(const ASpec: TFileAssocSpec; AWanted: Boolean): Boolean;
 begin
   var LNow := IsRegistered(ASpec);
 
@@ -394,10 +394,10 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCUrlProtocolSpec'}
+{$REGION 'TUrlProtocolSpec'}
 
-class function TSCUrlProtocolSpec.Make(const AScheme, ADisplayName, ASwitch: string;
-  AIconIndex: Integer): TSCUrlProtocolSpec;
+class function TUrlProtocolSpec.Make(const AScheme, ADisplayName, ASwitch: string;
+  AIconIndex: Integer): TUrlProtocolSpec;
 begin
   Result.Scheme := AScheme.ToLower;
   Result.DisplayName := ADisplayName;
@@ -407,9 +407,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCUrlProtocol'}
+{$REGION 'TUrlProtocol'}
 
-class function TSCUrlProtocol.CommandExe(const ACommand: string): string;
+class function TUrlProtocol.CommandExe(const ACommand: string): string;
 begin
   var LCommand := ACommand.Trim;
 
@@ -440,7 +440,7 @@ begin
   Result := LCommand.Substring(0, LSpace);
 end;
 
-class function TSCUrlProtocol.RegisteredExe(const ASpec: TSCUrlProtocolSpec): string;
+class function TUrlProtocol.RegisteredExe(const ASpec: TUrlProtocolSpec): string;
 begin
   Result := '';
 
@@ -465,7 +465,7 @@ begin
   end;
 end;
 
-class function TSCUrlProtocol.State(const ASpec: TSCUrlProtocolSpec): TSCUrlProtocolState;
+class function TUrlProtocol.State(const ASpec: TUrlProtocolSpec): TUrlProtocolState;
 begin
   Result := upsNone;
 
@@ -494,7 +494,7 @@ begin
   Result := upsOtherExe;
 end;
 
-class procedure TSCUrlProtocol.Register(const ASpec: TSCUrlProtocolSpec);
+class procedure TUrlProtocol.Register(const ASpec: TUrlProtocolSpec);
 begin
   if ASpec.Scheme = '' then
   begin
@@ -538,7 +538,7 @@ begin
   end;
 end;
 
-class procedure TSCUrlProtocol.Unregister(const ASpec: TSCUrlProtocolSpec);
+class procedure TUrlProtocol.Unregister(const ASpec: TUrlProtocolSpec);
 begin
   // 주의: 우리 것일 때만 — 그 사이 다른 위치의 사본이나 남이 가져갔으면 뺏지 않는다.
   if State(ASpec) <> upsThisExe then
@@ -555,7 +555,7 @@ begin
   end;
 end;
 
-class function TSCUrlProtocol.Apply(const ASpec: TSCUrlProtocolSpec; AWanted: Boolean): Boolean;
+class function TUrlProtocol.Apply(const ASpec: TUrlProtocolSpec; AWanted: Boolean): Boolean;
 begin
   var LNow := State(ASpec) = upsThisExe;
 
@@ -578,7 +578,7 @@ begin
   except
     on E: Exception do
     begin
-      // 주의: 설정 창이 닫히는 흐름 안이다 — 올리면 다른 설정까지 반영되지 않은 것처럼 보인다(TSCFileAssoc.Apply 와 같은 까닭).
+      // 주의: 설정 창이 닫히는 흐름 안이다 — 올리면 다른 설정까지 반영되지 않은 것처럼 보인다(TFileAssoc.Apply 와 같은 까닭).
       TSCLog.Instance.Error(SRes(@SFileAssocUrlProtocolChangeFailed, [ASpec.Scheme, E.ClassName, E.Message]), LOG_TAG);
       Result := False;
     end;

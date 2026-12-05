@@ -225,24 +225,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 슬라이더와 같이 RangeValue + Value 두 패턴을 <b>읽기/쓰기</b>로 연다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1500,7 +1500,7 @@ begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-function TKnob.UIARole: TSCUIARole;
+function TKnob.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -1525,7 +1525,7 @@ begin
   Result := IntToStr(FPosition);
 end;
 
-function TKnob.UIAPatterns: TSCUIAPatterns;
+function TKnob.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue, upValue];
 end;
@@ -1540,7 +1540,7 @@ begin
   // 노브는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TKnob.UIAToggleState: TSCUIAToggle;
+function TKnob.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1565,7 +1565,7 @@ begin
   end;
 end;
 
-function TKnob.UIAElements: TSCUIAElements;
+function TKnob.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1600,7 +1600,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TKnob.UIARange: TSCUIARange;
+function TKnob.UIARange: TUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;

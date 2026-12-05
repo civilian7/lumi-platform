@@ -101,24 +101,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — UIA 그룹 컨테이너(제목/본문을 Name 으로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -726,7 +726,7 @@ begin
   end;
 end;
 
-function TInfoBar.UIARole: TSCUIARole;
+function TInfoBar.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -753,7 +753,7 @@ begin
   Result := Text;
 end;
 
-function TInfoBar.UIAPatterns: TSCUIAPatterns;
+function TInfoBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -768,7 +768,7 @@ begin
   // 인포바 루트는 Invoke 대상 아님 — 닫기 버튼은 UIAElements 의 개별 요소(Id=0)로 노출.
 end;
 
-function TInfoBar.UIAToggleState: TSCUIAToggle;
+function TInfoBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -788,7 +788,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TInfoBar.UIAElements: TSCUIAElements;
+function TInfoBar.UIAElements: TUIAElements;
 begin
   // 닫기(x) 버튼은 실제 컨트롤이 아니라 커스텀 페인트 사각형(CloseRect)이라 UIA 로 액션이
   // 불가능했다 — Id=0 으로 노출해 스크린리더/자동화가 Invoke 할 수 있게 한다.
@@ -802,7 +802,7 @@ begin
   var LTopLeft := ClientToScreen(LRect.TopLeft);
   var LBotRight := ClientToScreen(LRect.BottomRight);
 
-  var LElement := Default(TSCUIAElement);
+  var LElement := Default(TUIAElement);
   LElement.Id := 0;
   LElement.Role := urButton;
   LElement.Name := SLangDef('common.close', '닫기');
@@ -853,9 +853,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TInfoBar.UIARange: TSCUIARange;
+function TInfoBar.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TInfoBar.UIARangeSetValue(const AValue: Double);

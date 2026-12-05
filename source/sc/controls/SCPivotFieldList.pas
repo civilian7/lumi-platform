@@ -22,7 +22,7 @@ uses
   SCListBox,
   SCPivotEngine,
   SCPivotGrid,
-  SCAsync,          { ISCAliveToken — 예약한 콜백의 UAF 가드 }
+  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCPivotTypes,
   SCSearchBox,
   SCUIAProvider;
@@ -157,8 +157,8 @@ type
   private
     FLastAvailableFilter: string;
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
-      (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
-    FAlive: ISCAliveToken;
+      (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
+    FAlive: IAliveToken;
     FApplyButton: TButton;
     FAreaBoxes: array [TSCPivotArea] of TPivotAreaBox;
     FAvailable: TPivotAvailableList;
@@ -217,24 +217,24 @@ type
     procedure Paint; override;
     { ISCAccessible — 루트는 urPane. 자식(검색상자·체크 목록·4영역 박스)은 각자 HWND 를
       가진 컨트롤이라 자체 UIA 프래그먼트를 낸다 — 여기서 중복 노출하지 않는다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -447,7 +447,7 @@ end;
 
 constructor TPivotFieldList.Create(AOwner: TComponent);
 begin
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   inherited Create(AOwner);
 
   { 내부 자식들이 TAB 순회에 포함되도록(WS_EX_CONTROLPARENT) }
@@ -1155,7 +1155,7 @@ begin
   begin
     FProfileRunning := True;
     { 주의: 메서드 포인터를 그대로 넘기면 이 목록이 파괴된 뒤에도 불린다 — 표식으로 감싼다. }
-    TSCAsync.PostAlive(FAlive, ProfileNextPending);
+    TAsync.PostAlive(FAlive, ProfileNextPending);
   end;
 end;
 
@@ -1215,7 +1215,7 @@ begin
     { 한 필드씩만 처리하고 스스로를 다시 예약한다 — 메시지 루프에 매번 양보하므로
       필드가 아무리 많아도 화면이 멎지 않는다. }
     { 주의: 메서드 포인터를 그대로 넘기면 이 목록이 파괴된 뒤에도 불린다 — 표식으로 감싼다. }
-    TSCAsync.PostAlive(FAlive, ProfileNextPending);
+    TAsync.PostAlive(FAlive, ProfileNextPending);
   end
   else
   begin
@@ -1441,7 +1441,7 @@ begin
   EditFieldSettings(TSCPivotField(LData));
 end;
 
-function TPivotFieldList.UIARole: TSCUIARole;
+function TPivotFieldList.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -1460,7 +1460,7 @@ begin
   Result := '';
 end;
 
-function TPivotFieldList.UIAPatterns: TSCUIAPatterns;
+function TPivotFieldList.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1475,7 +1475,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TPivotFieldList.UIAToggleState: TSCUIAToggle;
+function TPivotFieldList.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1495,7 +1495,7 @@ begin
   // 읽기 전용 컨테이너 — 무동작.
 end;
 
-function TPivotFieldList.UIAElements: TSCUIAElements;
+function TPivotFieldList.UIAElements: TUIAElements;
 begin
   { 자식(검색상자·체크 목록·4영역 박스)은 각자 HWND 를 가진 컨트롤이라 자체 UIA
     프래그먼트를 낸다 — 여기서 중복 노출하지 않는다. }
@@ -1532,9 +1532,9 @@ begin
   // 내부 논리 요소 없음.
 end;
 
-function TPivotFieldList.UIARange: TSCUIARange;
+function TPivotFieldList.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPivotFieldList.UIARangeSetValue(const AValue: Double);

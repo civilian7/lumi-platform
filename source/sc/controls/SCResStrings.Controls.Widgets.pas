@@ -39,25 +39,25 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCBarContainerItems: array[0..0] of TSCResStringItem;
-  CSCBarCustomizeItems: array[0..5] of TSCResStringItem;
-  CSCDockLayoutItems: array[0..11] of TSCResStringItem;
-  CSCDockManagerItems: array[0..3] of TSCResStringItem;
-  CSCDownloaderItems: array[0..3] of TSCResStringItem;
-  CSCFormContainerItems: array[0..3] of TSCResStringItem;
-  CSCMainFormItems: array[0..2] of TSCResStringItem;
-  CSCMarkdownViewerItems: array[0..23] of TSCResStringItem;
-  CSCModuleManagerItems: array[0..2] of TSCResStringItem;
-  CSCNavViewItems: array[0..3] of TSCResStringItem;
-  CSCPaintBoxItems: array[0..1] of TSCResStringItem;
-  CSCPaintBoxScriptItems: array[0..4] of TSCResStringItem;
-  CSCRangeSliderItems: array[0..1] of TSCResStringItem;
-  CSCSettingsModelItems: array[0..0] of TSCResStringItem;
-  CSCShellCoreItems: array[0..0] of TSCResStringItem;
-  CSCThumbViewItems: array[0..1] of TSCResStringItem;
-  CSCTreeViewItems: array[0..4] of TSCResStringItem;
-  CSCWebViewItems: array[0..13] of TSCResStringItem;
-  CSCWorkbenchItems: array[0..8] of TSCResStringItem;
+  CSCBarContainerItems: array[0..0] of TResStringItem;
+  CSCBarCustomizeItems: array[0..5] of TResStringItem;
+  CSCDockLayoutItems: array[0..11] of TResStringItem;
+  CSCDockManagerItems: array[0..3] of TResStringItem;
+  CSCDownloaderItems: array[0..3] of TResStringItem;
+  CSCFormContainerItems: array[0..3] of TResStringItem;
+  CSCMainFormItems: array[0..2] of TResStringItem;
+  CSCMarkdownViewerItems: array[0..23] of TResStringItem;
+  CSCModuleManagerItems: array[0..2] of TResStringItem;
+  CSCNavViewItems: array[0..3] of TResStringItem;
+  CSCPaintBoxItems: array[0..1] of TResStringItem;
+  CSCPaintBoxScriptItems: array[0..4] of TResStringItem;
+  CSCRangeSliderItems: array[0..1] of TResStringItem;
+  CSCSettingsModelItems: array[0..0] of TResStringItem;
+  CSCShellCoreItems: array[0..0] of TResStringItem;
+  CSCThumbViewItems: array[0..1] of TResStringItem;
+  CSCTreeViewItems: array[0..4] of TResStringItem;
+  CSCWebViewItems: array[0..13] of TResStringItem;
+  CSCWorkbenchItems: array[0..8] of TResStringItem;
 
 procedure FillTables;
 begin

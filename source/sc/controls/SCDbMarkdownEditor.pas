@@ -51,7 +51,7 @@ type
 
     /// <summary>데이터셋이 아닌 소스(JSON·XML 등)에 잇는다. 붙인 직후 값을 한 번 읽어 온다.</summary>
     /// <param name="ABinding">필드 하나를 가리키는 바인딩.</param>
-    procedure BindTo(const ABinding: ISCFieldBinding);
+    procedure BindTo(const ABinding: IFieldBinding);
 
     /// <summary>연결된 필드. 연결되지 않았으면 nil.</summary>
     property Field: TField read GetField;
@@ -79,7 +79,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TDbMarkdownEditor.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbMarkdownEditor.BindTo(const ABinding: IFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 

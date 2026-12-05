@@ -3,7 +3,7 @@
 {$I TextEditor.Defines.inc}
 
 (*
-  TextEditor.SCCodeEditor — TSCCodeEditor
+  TextEditor.SCCodeEditor — TCodeEditor
   ============================================
   TTextEditor 기반의 SCEditor 코어 API 네이티브 구현.
   Monaco(SCEditor)의 TSCCustomEditor editor-core 를 네이티브로 대체함을 증명한다.
@@ -45,7 +45,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.Menus,
-  SCAsync,          { ISCAliveToken — 워커 콜백이 죽은 편집기를 만지지 않게 }
+  SCAsync,          { IAliveToken — 워커 콜백이 죽은 편집기를 만지지 않게 }
   SCBar,
   SCUIAProvider,
   TextEditor,
@@ -57,8 +57,8 @@ uses
   TextEditor.MacroRecorder,
   TextEditor.Painthelper,
   TextEditor.Monarch.Converter,
-  TextEditor.SCFind,        { TSCEditorFindController — 찾기의 상태와 동작 }
-  TextEditor.SCFindDialog;  { TSCEditorFindDialog — 내장 찾기 창 }
+  TextEditor.SCFind,        { TEditorFindController — 찾기의 상태와 동작 }
+  TextEditor.SCFindDialog;  { TEditorFindDialog — 내장 찾기 창 }
 {$ENDREGION}
 
 var
@@ -76,13 +76,13 @@ var
 
 type
   /// <summary>언어 id 의 강조 정의 파일을 앱이 따로 알려 주는 함수(빈 문자열: 모름).</summary>
-  TSCHighlighterLookup = reference to function(const ALangId: string): string;
+  THighlighterLookup = reference to function(const ALangId: string): string;
 
 var
   /// <summary>
   ///   폴더를 보기 전에 묻는 곳 — 앱이 등록한 언어(플러그인의 강조 정의)가 여기서 나온다.
   /// </summary>
-  SCHighlighterLookup: TSCHighlighterLookup;
+  SCHighlighterLookup: THighlighterLookup;
 
 /// <summary>언어 id 에 해당하는 강조 정의 파일을 찾는다.</summary>
 /// <param name="ALangId">언어 id — <c>Highlighters</c> 폴더의 파일 이름(확장자 제외).</param>
@@ -154,9 +154,9 @@ type
   ///   <para>주의: <b>규칙은 여기에 적지 않는다.</b> 이 훅이 <b>베이스의 전부</b>이고, 무엇을
   ///   문제로 볼지는 편집기마다 다르다 — 마크다운 편집기는 마크다운 규칙을, 코드 편집기는
   ///   그 언어의 규칙을 각자 꽂는다. 규칙이 여럿이고 이름·설정이 붙으면
-  ///   <c>TextEditor.SCLint</c> 의 <c>ISCLinter</c> 로 한 겹 올린다(그쪽이 이쪽을 안다).</para>
+  ///   <c>TextEditor.SCLint</c> 의 <c>ILinter</c> 로 한 겹 올린다(그쪽이 이쪽을 안다).</para>
   /// </remarks>
-  TSCLintProc = reference to function(const ALines: TArray<string>;
+  TLintProc = reference to function(const ALines: TArray<string>;
     const ACancelled: TFunc<Boolean>): TArray<TEditorMarker>;
 
   /// <summary>완성 후보 한 판 — 자리를 보고 목록을 짓는다.</summary>
@@ -164,13 +164,13 @@ type
   /// <remarks>
   ///   주의: <b>익명 메서드라야 했다.</b> 코어의 <c>OnCompletionProposalExecute</c> 는
   ///   <c>of object</c> 라 클로저를 물릴 수 없는데, 공급자 계층은 <b>인터페이스를 캡처</b>해
-  ///   수명을 지켜야 한다(<see cref="TSCLintProc"/> 와 같은 사정).
+  ///   수명을 지켜야 한다(<see cref="TLintProc"/> 와 같은 사정).
   ///   <para>주의: <b>규칙은 여기에 적지 않는다.</b> 이 훅이 베이스의 전부이고, 무엇을 낼지는
   ///   편집기마다 다르다. 자리 판정·공급자 묶기는 <c>TextEditor.SCComplete</c> 가 한 겹
   ///   올린다(그쪽이 이쪽을 안다 — 순서를 뒤집으면 유닛이 순환한다).</para>
   ///   <para>주의: <b>메인 스레드·동기</b>다 — 팝업이 곧바로 이 목록을 그린다.</para>
   /// </remarks>
-  TSCCompleteProc = reference to procedure(var AParams: TCompletionProposalParams);
+  TCompleteProc = reference to procedure(var AParams: TCompletionProposalParams);
 
   TEditorCompletionKind = (
     eckMethod    = 0,
@@ -200,7 +200,7 @@ type
 
   TEditorTheme = (etDark, etLight, etHighContrast);
 
-  ISCEditor = interface
+  IEditor = interface
     ['{7A3F2C91-8D5E-4B6A-92F4-0C1D2E3F4A5B}']
     function  GetText: string;
     procedure SetText(const AValue: string);
@@ -231,7 +231,7 @@ type
   // -------------------------------------------------------------------------
   /// <summary>
   ///   내장 컨텍스트 메뉴 커스터마이즈 콜백. 메뉴가 화면에 표시되기 직전, 기본 항목이
-  ///   채워진 뒤(<see cref="TSCCodeEditor.IncludeDefaultItems"/>=True 인 경우) 호출됩니다.
+  ///   채워진 뒤(<see cref="TCodeEditor.IncludeDefaultItems"/>=True 인 경우) 호출됩니다.
   /// </summary>
   /// <param name="AMenu">표시 직전의 테마 팝업 메뉴. 항목을 추가/제거할 수 있습니다.</param>
   /// <param name="ACaret">메뉴가 표시될 화면 좌표(우클릭 지점 또는 키보드 호출 시 캐럿 아래).</param>
@@ -241,7 +241,7 @@ type
   ///   • AMenu.Clear 후 항목을 추가하면 완전히 대체됩니다(테마는 유지).
   ///   • 매 표시 시 호출되므로 상태에 따라 동적으로 항목을 구성할 수 있습니다.
   /// </remarks>
-  TSCEditorContextMenuEvent = reference to procedure(ASender: TObject;
+  TEditorContextMenuEvent = reference to procedure(ASender: TObject;
     AMenu: TPopupMenu; const ACaret: TPoint; var AHandled: Boolean);
 
   /// <summary>마우스가 머문 자리에 띄울 말을 묻는다(호버).</summary>
@@ -250,48 +250,48 @@ type
   /// <param name="AProbe">True 면 <b>띄울 것이 있는지만</b> 묻는다 — 마우스가 움직일 때마다 온다. 아무 글이나
   ///   비우지 않고 돌려주면 「있다」이고, 비싼 일(파일 읽기)은 하지 말 것. False 면 실제로 띄울 말을 묻는다.</param>
   /// <param name="AInfo">띄울 말. 비워 두면 띄우지 않는다. <c>&lt;html&gt;</c> 로 시작하면 서식(<c>&lt;b&gt;</c>·<c>&lt;br&gt;</c>…)을 읽는다.</param>
-  TSCEditorHoverEvent = procedure(ASender: TObject; const APosition: TTextEditorTextPosition;
+  TEditorHoverEvent = procedure(ASender: TObject; const APosition: TTextEditorTextPosition;
     AProbe: Boolean; var AInfo: string) of object;
 
   /// <summary>여백의 변경 줄 표시 하나의 갈래 — 기준 판(마지막 커밋 따위)과 지금 글을 견준 결과.</summary>
-  TSCLineChangeKind = (
+  TLineChangeKind = (
     lckAdded,
     lckModified,
     lckDeleted
   );
 
   /// <summary>여백의 변경 줄 표시 하나(VS Code 의 거터 색 띠).</summary>
-  TSCLineChange = record
-    Kind: TSCLineChangeKind;
+  TLineChange = record
+    Kind: TLineChangeKind;
     /// <summary>첫 줄(0 기준). 지운 것이면 지운 줄들이 <b>이 줄 앞</b>에 있었다 — 줄 수와 같으면 끝 뒤다.</summary>
     Line: Integer;
     /// <summary>덮는 줄 수. 지운 것이면 지운 줄 수(표시는 줄 사이 한 자리다).</summary>
     Count: Integer;
   end;
 
-  TSCLineChanges = TArray<TSCLineChange>;
+  TLineChanges = TArray<TLineChange>;
 
   /// <summary>변경 줄 표시를 눌렀다.</summary>
   /// <param name="AIndex"><c>LineChanges</c> 의 차례.</param>
   /// <param name="AScreenPoint">누른 화면 좌표 — 메뉴를 띄울 자리.</param>
-  TSCLineChangeClickEvent = procedure(ASender: TObject; AIndex: Integer; const AScreenPoint: TPoint) of object;
+  TLineChangeClickEvent = procedure(ASender: TObject; AIndex: Integer; const AScreenPoint: TPoint) of object;
   /// <summary>줄 표식을 눌렀다 — 줄은 0부터.</summary>
-  TSCLineGlyphClickEvent = procedure(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint) of object;
+  TLineGlyphClickEvent = procedure(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint) of object;
 
   /// <summary>변경 줄 표시 위에 마우스가 머물렀다 — 띄울 말을 묻는다(비우면 띄우지 않는다).</summary>
-  TSCLineChangeHintEvent = procedure(ASender: TObject; AIndex: Integer; var AHint: string) of object;
+  TLineChangeHintEvent = procedure(ASender: TObject; AIndex: Integer; var AHint: string) of object;
 
   /// <summary>줄 끝에 흐린 글로 붙일 말을 묻는다 — 문제 표시(린트)가 그 줄에 없을 때만 불린다.</summary>
   /// <param name="ALine">줄(0 기준).</param>
   /// <param name="AText">붙일 말. 비우면 붙이지 않는다.</param>
-  TSCLineEndTextEvent = procedure(ASender: TObject; ALine: Integer; var AText: string) of object;
+  TLineEndTextEvent = procedure(ASender: TObject; ALine: Integer; var AText: string) of object;
 
-  /// <summary><see cref="TSCLineEndTextEvent"/> 로 붙인 글을 눌렀다.</summary>
+  /// <summary><see cref="TLineEndTextEvent"/> 로 붙인 글을 눌렀다.</summary>
   /// <param name="ALine">줄(0 기준).</param>
-  TSCLineEndClickEvent = procedure(ASender: TObject; ALine: Integer) of object;
+  TLineEndClickEvent = procedure(ASender: TObject; ALine: Integer) of object;
 
   // =========================================================================
-  //  TSCCodeEditor
+  //  TCodeEditor
   // =========================================================================
   /// <summary>
   ///   TTextEditor を基盤とした SCEditor コア API 네이티브 구현.
@@ -300,7 +300,7 @@ type
   // IThemeObserver 는 TSCCustomControl(TCustomTextEditor 의 조상)이 이미 구현하고 있어
   // 여기서 다시 나열하지 않는다 — ThemeChanged 는 override 로 재정의한다.
   [ComponentPlatforms(pfidWindows)]
-  TSCCodeEditor = class(TTextEditor, ISCEditor, ISCAccessible, ISCViewTarget, ISCFindTarget, ISCEditTarget, ISCUndoTarget)
+  TCodeEditor = class(TTextEditor, IEditor, ISCAccessible, IViewTarget, IFindTarget, IEditTarget, IUndoTarget)
   strict private
     { ── 강조 정의 공유(옵트인) ──
       주의: 정의 하나를 짓는 데 31ms 다(실측 2026-09-16). 같은 언어를 쓰는 편집기가 여럿이면
@@ -309,7 +309,7 @@ type
         <c>Highlighter.Clear</c> 가 <c>FEditor.ClearMatchingPair</c> 를 부르므로, 소유자가
         먼저 죽으면 끝낼 때 죽은 편집기를 만진다. }
     class var FShareDefs: Boolean;
-    class var FDefOwners: TObjectDictionary<string, TSCCodeEditor>;
+    class var FDefOwners: TObjectDictionary<string, TCodeEditor>;
   strict private
     { 이 인스턴스가 <b>정의를 소유하는 숨은 편집기</b>인가 — 그것은 캐시에서 빌리지 않는다.
       주의: <b><c>class var</c> 절을 <u>닫고</u> 선언한다.</b> 그냥 이어 쓰면 이것도
@@ -340,7 +340,7 @@ type
     FOverviewHintLine: Integer;
 
     // --- lint ---
-    FOnLint: TSCLintProc;
+    FOnLint: TLintProc;
     /// <summary>린트를 돌릴 것인가. 훅이 없으면 이 값과 무관하게 아무 일도 없다.</summary>
     FLintEnabled: Boolean;
     /// <summary>지금 돌고 있는 검사의 세대. 새 검사를 걸 때마다 올라간다.</summary>
@@ -354,14 +354,14 @@ type
     /// <summary>소멸 뒤에 도착하는 워커 콜백을 막는 표식.</summary>
     /// <remarks>주의: <c>TThread.RemoveQueuedEvents(nil)</c> 은 아무것도 지우지 않는다 —
     ///   「실행되지 않게」가 아니라 <b>「실행돼도 아무것도 만지지 않게」</b>가 답이다(CLAUDE.md).</remarks>
-    FLintAlive: ISCAliveToken;
+    FLintAlive: IAliveToken;
     /// <summary>거터에 문제 표식을 그릴 것인가.</summary>
     FGutterIssueIcons: Boolean;
     FIssueInlineMessage: Boolean;
     FOnIssuesChanged: TNotifyEvent;
 
     // --- 변경 줄 표시 ---
-    FLineChanges: TSCLineChanges;
+    FLineChanges: TLineChanges;
     /// <summary>줄(0 기준) → 그 줄을 덮는 추가·수정 표시의 차례(없으면 -1). 그릴 때 행마다 목록을 훑지 않으려고 둔다.</summary>
     FLineChangeOf: TArray<Integer>;
     /// <summary>줄(0 기준, 줄 수까지) → 그 줄 앞의 지운 표시의 차례(없으면 -1).</summary>
@@ -371,38 +371,38 @@ type
     FLineChangeBarRight: Integer;
     /// <summary>툴팁이 지금 가리키는 표시(-1 = 없음) — 같은 표시 위에서 툴팁을 다시 만들지 않으려고.</summary>
     FLineChangeHintIndex: Integer;
-    FOnLineChangeClick: TSCLineChangeClickEvent;
-    FOnLineChangeHint: TSCLineChangeHintEvent;
+    FOnLineChangeClick: TLineChangeClickEvent;
+    FOnLineChangeHint: TLineChangeHintEvent;
 
     // --- 호스트의 줄 끝 글 ---
     /// <summary>호스트 글을 마지막으로 준 줄(0 기준, -1 = 없음)과 그 글이 그려진 자리.</summary>
     FLineEndHostLine: Integer;
     FLineEndHitLine: Integer;
     FLineEndHitRect: TRect;
-    FOnLineEndClick: TSCLineEndClickEvent;
+    FOnLineEndClick: TLineEndClickEvent;
     { 거터 전구: 캐럿 줄에 빠른 수정이 있으면 표시 칸에 그리고(누를 자리), 누르면 알린다 }
     FOnLightBulbClick: TNotifyEvent;
     FBulbLine: Integer;
     FBulbRect: TRect;
     FQuickFixHint: string;
-    FOnLineEndText: TSCLineEndTextEvent;
+    FOnLineEndText: TLineEndTextEvent;
     { 줄 표식: 표식들, 그린 칸의 가로 자리(맞히기가 읽는다), 툴팁이 가리키는 줄(-1 = 없음) }
     FLineGlyphs: TArray<TEditorLineGlyph>;
     FOverviewMarks: TArray<TEditorOverviewMark>;
     FGlyphLeft, FGlyphRight: Integer;
     FGlyphHintLine: Integer;
-    FOnLineGlyphClick: TSCLineGlyphClickEvent;
+    FOnLineGlyphClick: TLineGlyphClickEvent;
 
     // --- 자동 완성 ---
-    FOnComplete: TSCCompleteProc;
+    FOnComplete: TCompleteProc;
 
     // --- 찾기 ---
     /// <summary>찾기의 상태와 동작. 처음 쓸 때 만든다.</summary>
-    FFindController: TSCEditorFindController;
+    FFindController: TEditorFindController;
     /// <summary>내장 찾기 창. 처음 띄울 때 만들고 닫아도 살려 둔다(찾던 말이 남는다).</summary>
-    FFindDialog: TSCEditorFindDialog;
+    FFindDialog: TEditorFindDialog;
     /// <summary>어떤 종류의 창을 만들 것인가.</summary>
-    FFindDialogClass: TSCEditorFindDialogClass;
+    FFindDialogClass: TEditorFindDialogClass;
 
     // --- decoration storage ---
     FDecorations: TDictionary<Integer, TDecoration>;
@@ -430,11 +430,11 @@ type
     // --- published events ---
     FOnReady: TNotifyEvent;
     FOnCursorChange: TEditorCursorChangeEvent;
-    FOnContextMenu: TSCEditorContextMenuEvent;
+    FOnContextMenu: TEditorContextMenuEvent;
 
     // --- original event slots (chain) ---
     FOnColorsRebuilt: TNotifyEvent;
-    FOnHoverInfo: TSCEditorHoverEvent;
+    FOnHoverInfo: TEditorHoverEvent;
     FOrigOnCustomTokenAttribute: TTextEditorCustomTokenAttributeEvent;
     FOrigOnCustomLineColors: TTextEditorCustomLineColorsEvent;
     FOrigOnCaretChanged: TTextEditorCaretChangedEvent;
@@ -458,7 +458,7 @@ type
 
     function ClassNameToColor(const AClassName: string): TColor;
     /// <summary>린트 한 판을 건다 — 줄을 베껴 워커로 보내고 결과만 받아 앉힌다.</summary>
-    function  GetFindController: TSCEditorFindController;
+    function  GetFindController: TEditorFindController;
     procedure RunLint;
     /// <summary>마커가 있는 자리들(1 기준), 줄·칸 차례로.</summary>
     function  IssuePositions: TArray<TEditorPosition>;
@@ -466,7 +466,7 @@ type
     procedure SetIssueInlineMessage(const AValue: Boolean);
     /// <summary>캐럿 줄의 문제 글(줄 끝) — 없으면 빈 문자열.</summary>
     function  IssueLineEndText(const ALine: Integer; var AColor: TColor; var ABackColor: TColor): string;
-    procedure SetLineChanges(const AValue: TSCLineChanges);
+    procedure SetLineChanges(const AValue: TLineChanges);
     /// <summary>변경 줄 툴팁을 지금 자리에 맞춘다. 표시 위가 아니면 False(다른 툴팁에 맡긴다).</summary>
     function  UpdateLineChangeHint(const X, Y: Integer): Boolean;
 
@@ -600,13 +600,13 @@ type
     /// <param name="AMode">찾기만인지 바꾸기까지인지.</param>
     /// <returns>만든 창. <c>nil</c> 을 내면 <see cref="ShowFindDialog"/> 가 아무 일도 하지 않는다.</returns>
     /// <remarks>
-    ///   주의: <b>갈아 끼우는 길이 둘이다.</b> 창의 <b>모양</b>만 바꾸려면 <c>TSCEditorFindDialog</c>
+    ///   주의: <b>갈아 끼우는 길이 둘이다.</b> 창의 <b>모양</b>만 바꾸려면 <c>TEditorFindDialog</c>
     ///   를 상속해 <see cref="FindDialogClass"/> 에 넣으면 되고(한 줄), <b>만드는 방식</b>까지
     ///   바꾸려면(창을 안 쓰고 막대를 띄운다든지) 이 메서드를 덮는다.
     ///   주의: <b>컨트롤러는 편집기가 쥔다</b> — 창에 넘겨주되 소유권은 넘기지 않는다. 그래야
     ///     창을 닫았다 다시 열어도 찾던 말과 옵션이 남고, 막대·사이드바가 같은 것을 쓴다.
     /// </remarks>
-    function CreateFindDialog(AMode: TSCFindDialogMode): TSCEditorFindDialog; virtual;
+    function CreateFindDialog(AMode: TFindDialogMode): TEditorFindDialog; virtual;
     /// <summary>완성 후보를 묻는다 — 이벤트를 먼저 쏘고 <see cref="OnComplete"/> 를 부른다.</summary>
     /// <param name="AParams">팝업이 쓸 목록과 옵션.</param>
     /// <remarks>
@@ -624,7 +624,7 @@ type
 
     /// <summary>[SC] 겉모양과 도우미를 옮겨 온다 — 코어 것에 더해 린트(공급자·켬)·완성 공급자·호버 공급자·주석 꾸밈·
     ///   이슈 표시 방식·찾기 대화상자 클래스·내장 오른쪽 단추 메뉴 설정.</summary>
-    /// <param name="ASource">본뜰 편집기. <c>TSCCodeEditor</c> 가 아니면 코어 것만 옮긴다.</param>
+    /// <param name="ASource">본뜰 편집기. <c>TCodeEditor</c> 가 아니면 코어 것만 옮긴다.</param>
     /// <remarks>린트 결과(표식)·변경 줄 띠 자료·장식은 칸마다 따로라 옮기지 않는다 — 린트는 이 편집기가 스스로 다시 돈다.</remarks>
     procedure AssignEditorSettings(const ASource: TCustomTextEditor); override;
 
@@ -640,7 +640,7 @@ type
     /// </remarks>
     function  MarkerSeverityColor(const ASeverity: TEditorMarkerSeverity): TColor; virtual;
 
-    // ---- ISCEditor implementation (public so callers can use directly) ----
+    // ---- IEditor implementation (public so callers can use directly) ----
     function  GetText: string;
     procedure SetText(const AValue: string);
     function  GetSelectedText: string;
@@ -767,7 +767,7 @@ type
     /// </remarks>
     /// <remarks>
     ///   주의: <b>고정폭인지 <u>여기서</u> 검사한다.</b> 파생 셋이 각자
-    ///   <c>TSCSettings 'editor.fontFamily'</c> 를 읽고 <c>Cascadia Code</c>→<c>Consolas</c>
+    ///   <c>TSettings 'editor.fontFamily'</c> 를 읽고 <c>Cascadia Code</c>→<c>Consolas</c>
     ///   폴백을 적고 있었는데, 셋 다 「깔려 있나」만 보고 <b>고정폭인지는 보지 않았다</b> —
     ///   설정에 <c>Segoe UI</c> 가 적히면 그대로 물렸고, 그러면 긴 줄의 40~50%가 가로
     ///   스크롤로도 닿지 않는다(실측 2026-09-15 · <see cref="FixedPitchFont"/>).
@@ -795,29 +795,29 @@ type
     // 다른 SC 컨트롤 66개가 이미 구현하는 인터페이스인데 에디터만 빠져 있어, 자동화 도구에
     // 문서 내용·읽기전용 여부가 노출되지 않았다. 역할은 urDocument(코드 문서).
     /// <summary>UIA 역할 — 코드 문서이므로 <c>urDocument</c>.</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — Hint 가 있으면 Hint, 없으면 컴포넌트 Name.</summary>
     function  UIAName: string;
     /// <summary>UIA Value — 편집 중인 전체 텍스트.</summary>
     function  UIAValue: string;
     /// <summary>지원 패턴 — 값 읽기/쓰기, 텍스트, 스크롤.</summary>
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     /// <summary>읽기 전용 여부 — 에디터의 ReadOnly 를 그대로 노출.</summary>
     function  UIAReadOnly: Boolean;
     /// <summary>UIA 로 전체 텍스트를 교체한다(읽기 전용이면 무시).</summary>
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -872,12 +872,12 @@ type
     /// <remarks>
     ///   주의: <b>이것이 베이스의 전부다.</b> 편집기는 규칙을 하나도 모르고, 무엇을 문제로 볼지는
     ///   꽂는 쪽이 정한다 — 마크다운 편집기는 마크다운 규칙을, 코드 편집기는 그 언어의 규칙을.
-    ///   주의: 규칙이 여럿이고 이름·설정이 붙으면 <c>TextEditor.SCLint</c> 의 <c>ISCLinter</c> 와
+    ///   주의: 규칙이 여럿이고 이름·설정이 붙으면 <c>TextEditor.SCLint</c> 의 <c>ILinter</c> 와
     ///     <c>SCAttachLinter</c> 로 한 겹 올린다. <b>편집기는 그 유닛을 모른다</b> —
     ///     아는 쪽이 늘 그쪽이라야 유닛이 순환하지 않는다.
-    ///   주의: <b>워커 스레드에서 불린다</b> — 자세한 것은 <see cref="TSCLintProc"/>.
+    ///   주의: <b>워커 스레드에서 불린다</b> — 자세한 것은 <see cref="TLintProc"/>.
     /// </remarks>
-    property OnLint: TSCLintProc read FOnLint write FOnLint;
+    property OnLint: TLintProc read FOnLint write FOnLint;
     /// <summary>찾기 창을 띄운다(처음이면 만든다).</summary>
     /// <param name="AMode">찾기만 보일지, 바꾸기까지 보일지.</param>
     /// <param name="AInitialText">찾을 칸에 미리 적을 글자. 비우면 <b>지금 고른 글</b>을 쓴다.</param>
@@ -887,21 +887,21 @@ type
     ///   주의: 한 줄로 쓸 수 있는 것이 이 메서드를 둔 까닭이다: 앱이 컨트롤러와 창을 손수
     ///     만들어 엮지 않아도 <c>Ctrl+F</c> 에 이것만 걸면 찾기가 선다.
     /// </remarks>
-    procedure ShowFindDialog(AMode: TSCFindDialogMode = sfmReplace;
+    procedure ShowFindDialog(AMode: TFindDialogMode = sfmReplace;
       const AInitialText: string = '');
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
-    /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 할 수 있는가(IFindTarget).</summary>
     function  CanFind(ACommand: TFindCommand): Boolean;
-    /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 수행한다(IFindTarget).</summary>
     procedure ExecuteFind(ACommand: TFindCommand);
-    // ISCEditTarget·ISCUndoTarget — 표준 편집 액션(TEditAction)이 이 편집기에도 닿게 한다.
+    // IEditTarget·IUndoTarget — 표준 편집 액션(TEditAction)이 이 편집기에도 닿게 한다.
     //   주의: CanUndo·CanRedo·CanPaste 는 조상의 프로퍼티라 계약 메서드를 다른 이름으로 잇는다.
-    function  ISCEditTarget.CanPaste = EditCanPaste;
-    function  ISCUndoTarget.CanUndo = EditCanUndo;
-    function  ISCUndoTarget.CanRedo = EditCanRedo;
+    function  IEditTarget.CanPaste = EditCanPaste;
+    function  IUndoTarget.CanUndo = EditCanUndo;
+    function  IUndoTarget.CanRedo = EditCanRedo;
     /// <summary>선택이 있고 읽기 전용이 아니면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>선택이 있으면 True.</summary>
@@ -933,21 +933,21 @@ type
 
     /// <summary>찾기의 상태와 동작. 처음 읽을 때 만들어진다.</summary>
     /// <remarks>주의: 막대·사이드바처럼 <b>제 화면</b>을 쓰는 앱은 창을 띄우지 않고 이것만 쓴다.</remarks>
-    property FindController: TSCEditorFindController read GetFindController;
-    /// <summary>어떤 종류의 찾기 창을 만들 것인가. 기본은 내장 <c>TSCEditorFindDialog</c>.</summary>
+    property FindController: TEditorFindController read GetFindController;
+    /// <summary>어떤 종류의 찾기 창을 만들 것인가. 기본은 내장 <c>TEditorFindDialog</c>.</summary>
     /// <remarks>
     ///   주의: <b>창을 만들기 <u>전에</u> 넣어야 한다</b> — 이미 만든 창은 그대로 쓰인다(닫아도
     ///   살려 두므로). 보통은 편집기를 만든 직후에 한 번 넣는다.
     /// </remarks>
-    property FindDialogClass: TSCEditorFindDialogClass read FFindDialogClass write FFindDialogClass;
+    property FindDialogClass: TEditorFindDialogClass read FFindDialogClass write FFindDialogClass;
 
     /// <summary>완성 후보를 짓는 훅. <c>nil</c> 이면 편집기의 기본 동작만 돈다.</summary>
     /// <remarks>
     ///   주의: <b>손으로 꽂지 말고 <c>SCAttachCompletion</c>(<c>TextEditor.SCComplete</c>)을 쓴다</b> —
     ///   자리 판정과 「목록을 내가 짓는다」의 함정 셋이 거기 한 곳에 모여 있다.
-    ///   주의: <b>워커가 아니라 메인 스레드</b>다(<see cref="TSCCompleteProc"/>).
+    ///   주의: <b>워커가 아니라 메인 스레드</b>다(<see cref="TCompleteProc"/>).
     /// </remarks>
-    property OnComplete: TSCCompleteProc read FOnComplete write FOnComplete;
+    property OnComplete: TCompleteProc read FOnComplete write FOnComplete;
     /// <summary>린트를 돌릴 것인가. 기본 True — 훅이 없으면 어차피 아무 일도 없다.</summary>
     property LintEnabled: Boolean read FLintEnabled write FLintEnabled;
     /// <summary>거터(표시 칸)에 문제 표식을 그릴 것인가. 기본 True.</summary>
@@ -981,13 +981,13 @@ type
     ///   고친 뒤 다시 넣는다. 그 사이 줄이 밀린 표시가 잠깐 보일 수 있다.
     ///   주의: 빈 배열을 넣으면 지운다.
     /// </remarks>
-    property LineChanges: TSCLineChanges read FLineChanges write SetLineChanges;
+    property LineChanges: TLineChanges read FLineChanges write SetLineChanges;
     /// <summary>변경 줄 띠를 눌렀다. 주의: 편집기의 누름 처리(캐럿 옮기기)는 건너뛴다 — 메뉴는 누름이 끝난 뒤에 띄울 것.</summary>
-    property OnLineChangeClick: TSCLineChangeClickEvent read FOnLineChangeClick write FOnLineChangeClick;
+    property OnLineChangeClick: TLineChangeClickEvent read FOnLineChangeClick write FOnLineChangeClick;
     /// <summary>변경 줄 띠 위의 툴팁 글을 묻는다.</summary>
-    property OnLineChangeHint: TSCLineChangeHintEvent read FOnLineChangeHint write FOnLineChangeHint;
+    property OnLineChangeHint: TLineChangeHintEvent read FOnLineChangeHint write FOnLineChangeHint;
     /// <summary>호스트의 줄 끝 글(<see cref="OnLineEndText"/>)을 눌렀다. 주의: 편집기의 누름 처리는 건너뛴다.</summary>
-    property OnLineEndClick: TSCLineEndClickEvent read FOnLineEndClick write FOnLineEndClick;
+    property OnLineEndClick: TLineEndClickEvent read FOnLineEndClick write FOnLineEndClick;
     /// <summary>거터 전구를 눌렀다 — 있으면 캐럿 줄에 빠른 수정이 있을 때 전구를 그린다.</summary>
     property OnLightBulbClick: TNotifyEvent read FOnLightBulbClick write FOnLightBulbClick;
     /// <summary>문제 툴팁 끝의 빠른 수정 안내 — 비면 기본(SQuickFixHint). 호스트의 단축키를 적는다.</summary>
@@ -997,13 +997,13 @@ type
     /// <summary>스크롤 막대에 찍을 호스트 표식(문제 표식 밑에). 빈 배열이면 지운다.</summary>
     property OverviewMarks: TArray<TEditorOverviewMark> read FOverviewMarks write SetOverviewMarks;
     /// <summary>줄 표식을 눌렀다. 주의: 편집기의 누름 처리는 건너뛴다.</summary>
-    property OnLineGlyphClick: TSCLineGlyphClickEvent read FOnLineGlyphClick write FOnLineGlyphClick;
+    property OnLineGlyphClick: TLineGlyphClickEvent read FOnLineGlyphClick write FOnLineGlyphClick;
     /// <summary>줄 끝에 흐린 글로 붙일 말을 묻는다(blame 따위).</summary>
     /// <remarks>
     ///   주의: <b>문제 표시가 이긴다</b> — 그 줄에 줄 끝 문제 글이 있으면 묻지 않는다. 고칠 것이 먼저다.
     ///   주의: 그리는 줄마다 묻는다 — 싸게 답할 것. 산문 편집기라면 캐럿 줄만 답하는 것을 권한다(<see cref="IssueInlineMessage"/>).
     /// </remarks>
-    property OnLineEndText: TSCLineEndTextEvent read FOnLineEndText write FOnLineEndText;
+    property OnLineEndText: TLineEndTextEvent read FOnLineEndText write FOnLineEndText;
 
     /// <summary>테마가 바뀌어 <b>강조 색표를 다시 지은 직후</b> 발생합니다.</summary>
     /// <remarks>
@@ -1018,7 +1018,7 @@ type
     /// <summary>마우스가 머문 자리에 띄울 말을 묻는다 — 문제 표시(마커)가 없는 자리에서만 불린다.</summary>
     /// <remarks>주의: 「뜰까」(<c>AProbe = True</c>, 마우스가 움직일 때마다)와 「무엇이 뜰까」(<c>False</c>, 띄울 때 한 번)로
     ///   나뉘어 온다 — 앞의 것에서는 싼 판정만 하십시오.</remarks>
-    property OnHoverInfo: TSCEditorHoverEvent read FOnHoverInfo write FOnHoverInfo;
+    property OnHoverInfo: TEditorHoverEvent read FOnHoverInfo write FOnHoverInfo;
     // ---- Decorations ----
     function  AddDecoration(const AStartLine, AStartCol, AEndLine, AEndCol: Integer;
       const AClassName: string; const AOptionsJson: string = ''): Integer;
@@ -1112,9 +1112,9 @@ type
     property OnCursorChange: TEditorCursorChangeEvent read FOnCursorChange write FOnCursorChange;
     /// <summary>
     ///   내장 컨텍스트 메뉴를 커스터마이즈하는 이벤트. 메뉴 표시 직전(기본 항목이 채워진 뒤)
-    ///   호출됩니다. 항목 추가·완전 대체·억제가 모두 가능합니다. <see cref="TSCEditorContextMenuEvent"/> 참조.
+    ///   호출됩니다. 항목 추가·완전 대체·억제가 모두 가능합니다. <see cref="TEditorContextMenuEvent"/> 참조.
     /// </summary>
-    property OnContextMenu: TSCEditorContextMenuEvent read FOnContextMenu write FOnContextMenu;
+    property OnContextMenu: TEditorContextMenuEvent read FOnContextMenu write FOnContextMenu;
   published
     /// <summary>편집기의 글 — 폼 디자이너에서 넣은 글이 .dfm 에 실린다.</summary>
     /// <remarks>
@@ -1148,7 +1148,7 @@ uses
   System.Math,      { Max · Min — 마지막 편집 자리를 문서 범위 안으로 가둔다 }
   Vcl.Forms,        { Screen.Fonts — 글꼴이 깔려 있나 }
   SCColor,          { SCBlendColor — 변경 표시 띠 색을 누그러뜨린다 }
-  SCGlobal,         { TSCGlobal.GetFullPath — data\editor\… }
+  SCGlobal,         { TGlobal.GetFullPath — data\editor\… }
   SCJson,
   SCJsonHelpers,
   SCLang,
@@ -1163,7 +1163,7 @@ uses
 // className → background color mapping
 // 簡略マッピング。unknown は light gray.
 // ---------------------------------------------------------------------------
-function TSCCodeEditor.ClassNameToColor(const AClassName: string): TColor;
+function TCodeEditor.ClassNameToColor(const AClassName: string): TColor;
 begin
   if SameText(AClassName, 'error-line') then
     Result := $00CCE0FF  // pale red (BGR)
@@ -1187,12 +1187,12 @@ end;
 // ---------------------------------------------------------------------------
 // IInterface — no-ref for VCL component (owned by parent/owner)
 // ---------------------------------------------------------------------------
-function TSCCodeEditor._AddRef: Integer;
+function TCodeEditor._AddRef: Integer;
 begin
   Result := -1;
 end;
 
-function TSCCodeEditor._Release: Integer;
+function TCodeEditor._Release: Integer;
 begin
   Result := -1;
 end;
@@ -1200,7 +1200,7 @@ end;
 // ---------------------------------------------------------------------------
 // constructor / destructor
 // ---------------------------------------------------------------------------
-constructor TSCCodeEditor.Create(AOwner: TComponent);
+constructor TCodeEditor.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -1214,14 +1214,14 @@ begin
 
   { 주의: 린트는 <b>훅이 꽂혔을 때만</b> 돈다 — 기본값이 켬이어도 아무 비용이 없다. }
   FLintEnabled := True;
-  FLintAlive   := TSCAsync.NewAliveToken;
+  FLintAlive   := TAsync.NewAliveToken;
   FGutterIssueIcons := True;
   FBulbLine := -1;
   FGlyphHintLine := -1;
   FIssueInlineMessage := True;
 
   { 주의: 기본은 <b>내장 창</b>이다 — 앱이 아무것도 하지 않아도 찾기가 선다. }
-  FFindDialogClass := TSCEditorFindDialog;
+  FFindDialogClass := TEditorFindDialog;
   FDecorations := TDictionary<Integer, TDecoration>.Create;
   FNextDecoId  := 1;
   FReady       := False;
@@ -1270,7 +1270,7 @@ begin
   ApplyThemeFromSCTheme;
 end;
 
-destructor TSCCodeEditor.Destroy;
+destructor TCodeEditor.Destroy;
 begin
   { 주의: <b>가장 먼저 표식을 내린다.</b> 돌고 있는 린트 워커가 끝나면 메인 스레드로 결과를 보내는데,
     그때 이 편집기는 이미 없을 수 있다 — 토큰이 죽어 있으면 그 콜백은 아무것도 만지지 않고 물러난다.
@@ -1305,16 +1305,16 @@ begin
   inherited;
 end;
 
-procedure TSCCodeEditor.AssignEditorSettings(const ASource: TCustomTextEditor);
+procedure TCodeEditor.AssignEditorSettings(const ASource: TCustomTextEditor);
 begin
   inherited AssignEditorSettings(ASource);
 
-  if not (ASource is TSCCodeEditor) or (ASource = Self) then
+  if not (ASource is TCodeEditor) or (ASource = Self) then
   begin
     Exit;
   end;
 
-  var LSource := TSCCodeEditor(ASource);
+  var LSource := TCodeEditor(ASource);
 
   FOnLint := LSource.FOnLint;
   FLintEnabled := LSource.FLintEnabled;
@@ -1331,13 +1331,13 @@ end;
 // ---------------------------------------------------------------------------
 // Loaded — fire OnReady once after streaming
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.Loaded;
+procedure TCodeEditor.Loaded;
 begin
   inherited;
   MarkReady;
 end;
 
-procedure TSCCodeEditor.SetName(const AValue: TComponentName);
+procedure TCodeEditor.SetName(const AValue: TComponentName);
 begin
   var LText := Text;
 
@@ -1349,7 +1349,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.AfterConstruction;
+procedure TCodeEditor.AfterConstruction;
 begin
   inherited;
 
@@ -1361,13 +1361,13 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ApplyThemeColors;
+procedure TCodeEditor.ApplyThemeColors;
 begin
   ApplyThemeFromSCTheme;
   Colors.MarkDefaults;
 end;
 
-function TSCCodeEditor.PartOf(const AIndex: Integer): TPersistent;
+function TCodeEditor.PartOf(const AIndex: Integer): TPersistent;
 begin
   case AIndex of
     0:
@@ -1391,7 +1391,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.PartBytes(const APart: TPersistent): TBytes;
+function TCodeEditor.PartBytes(const APart: TPersistent): TBytes;
 begin
   var LStream := TBytesStream.Create;
   try
@@ -1410,7 +1410,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.IsPartStored(const AIndex: Integer): Boolean;
+function TCodeEditor.IsPartStored(const AIndex: Integer): Boolean;
 begin
   var LDefault := FPartDefaults[AIndex];
   if LDefault = nil then
@@ -1422,52 +1422,52 @@ begin
   Result := (Length(LNow) <> Length(LDefault)) or not CompareMem(@LNow[0], @LDefault[0], Length(LNow));
 end;
 
-function TSCCodeEditor.IsBorderStored: Boolean;
+function TCodeEditor.IsBorderStored: Boolean;
 begin
   Result := IsPartStored(0);
 end;
 
-function TSCCodeEditor.IsCodeFoldingStored: Boolean;
+function TCodeEditor.IsCodeFoldingStored: Boolean;
 begin
   Result := IsPartStored(1);
 end;
 
-function TSCCodeEditor.IsCompletionProposalStored: Boolean;
+function TCodeEditor.IsCompletionProposalStored: Boolean;
 begin
   Result := IsPartStored(2);
 end;
 
-function TSCCodeEditor.IsLeftMarginStored: Boolean;
+function TCodeEditor.IsLeftMarginStored: Boolean;
 begin
   Result := IsPartStored(3);
 end;
 
-function TSCCodeEditor.IsMatchingPairsStored: Boolean;
+function TCodeEditor.IsMatchingPairsStored: Boolean;
 begin
   Result := IsPartStored(4);
 end;
 
-function TSCCodeEditor.IsRightMarginStored: Boolean;
+function TCodeEditor.IsRightMarginStored: Boolean;
 begin
   Result := IsPartStored(5);
 end;
 
-function TSCCodeEditor.IsSelectionStored: Boolean;
+function TCodeEditor.IsSelectionStored: Boolean;
 begin
   Result := IsPartStored(6);
 end;
 
-function TSCCodeEditor.IsTabsStored: Boolean;
+function TCodeEditor.IsTabsStored: Boolean;
 begin
   Result := IsPartStored(7);
 end;
 
-function TSCCodeEditor.GetEditorLines: TTextEditorLines;
+function TCodeEditor.GetEditorLines: TTextEditorLines;
 begin
   Result := inherited Lines;
 end;
 
-procedure TSCCodeEditor.SetEditorLines(const AValue: TTextEditorLines);
+procedure TCodeEditor.SetEditorLines(const AValue: TTextEditorLines);
 begin
   if Assigned(AValue) and (AValue <> inherited Lines) then
   begin
@@ -1478,7 +1478,7 @@ end;
 // ---------------------------------------------------------------------------
 // MarkReady
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.MarkReady;
+procedure TCodeEditor.MarkReady;
 begin
   if not FReady then
   begin
@@ -1492,7 +1492,7 @@ end;
 // ---------------------------------------------------------------------------
 // 내장 컨텍스트 메뉴
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.BuildDefaultContextItems(AMenu: TPopupMenu);
+procedure TCodeEditor.BuildDefaultContextItems(AMenu: TPopupMenu);
 begin
   // 각 항목의 활성/비활성은 표시 직전 OnUpdate 훅으로 편집기 상태에서 갱신한다.
   AMenu.AddItem(SLangDef('sceditor.ctx.undo', '실행 취소(&U)'),
@@ -1566,7 +1566,7 @@ begin
     end, 'Ctrl+A');
 end;
 
-procedure TSCCodeEditor.ShowInternalContextMenu(const AScreenX, AScreenY: Integer);
+procedure TCodeEditor.ShowInternalContextMenu(const AScreenX, AScreenY: Integer);
 begin
   if not Assigned(FInternalPopup) then
   begin
@@ -1600,7 +1600,7 @@ begin
   FInternalPopup.Popup(AScreenX, AScreenY);
 end;
 
-procedure TSCCodeEditor.WMContextMenu(var AMessage: TWMContextMenu);
+procedure TCodeEditor.WMContextMenu(var AMessage: TWMContextMenu);
 var
   LPt: TPoint;
 begin
@@ -1638,7 +1638,7 @@ end;
 // ---------------------------------------------------------------------------
 // Internal event handlers
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.HandleCustomTokenAttribute(
+procedure TCodeEditor.HandleCustomTokenAttribute(
   const ASender: TObject; const AText: string;
   const ALine: Integer; const AChar: Integer;
   var AForegroundColor: TColor; var ABackgroundColor: TColor;
@@ -1730,7 +1730,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.HandleCreateHighlighterStream(const ASender: TObject;
+procedure TCodeEditor.HandleCreateHighlighterStream(const ASender: TObject;
   const AName: string; var AStream: TStream);
 begin
   var LPath := SCFindHighlighterFile(AName);
@@ -1748,7 +1748,7 @@ begin
   AStream := TFileStream.Create(LPath, fmOpenRead or fmShareDenyWrite);
 end;
 
-procedure TSCCodeEditor.HandleCustomLineColors(
+procedure TCodeEditor.HandleCustomLineColors(
   const ASender: TObject; const ALine: Integer;
   var AUseColors: Boolean; var AForeground: TColor; var ABackground: TColor);
 begin
@@ -1776,7 +1776,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.HandleCaretChanged(
+procedure TCodeEditor.HandleCaretChanged(
   const ASender: TObject; const X, Y, AOffset: Integer);
 begin
   if Assigned(FOrigOnCaretChanged) then
@@ -1790,14 +1790,14 @@ begin
 end;
 
 // ---------------------------------------------------------------------------
-// ISCEditor
+// IEditor
 // ---------------------------------------------------------------------------
-function TSCCodeEditor.GetText: string;
+function TCodeEditor.GetText: string;
 begin
   Result := Lines.Text;
 end;
 
-procedure TSCCodeEditor.SetText(const AValue: string);
+procedure TCodeEditor.SetText(const AValue: string);
 begin
   // TCustomTextEditor.SetText 경유 — 캐럿/언두 초기화 + 언어 재분석 타이머 시작까지 일임.
   // (Lines.Text 직접 대입은 SetText 의 재분석 트리거를 우회해 파일 첫 로딩 시
@@ -1805,22 +1805,22 @@ begin
   inherited Text := AValue;
 end;
 
-function TSCCodeEditor.GetSelectedText: string;
+function TCodeEditor.GetSelectedText: string;
 begin
   Result := SelectedText;
 end;
 
-function TSCCodeEditor.GetReady: Boolean;
+function TCodeEditor.GetReady: Boolean;
 begin
   Result := True; // native editor is always ready
 end;
 
-procedure TSCCodeEditor.InsertText(const AText: string);
+procedure TCodeEditor.InsertText(const AText: string);
 begin
   SelectedText := AText;
 end;
 
-procedure TSCCodeEditor.FocusEditor;
+procedure TCodeEditor.FocusEditor;
 begin
   SetFocus;
 end;
@@ -1828,12 +1828,12 @@ end;
 // ---------------------------------------------------------------------------
 // Text helpers
 // ---------------------------------------------------------------------------
-function TSCCodeEditor.GetLineCount: Integer;
+function TCodeEditor.GetLineCount: Integer;
 begin
   Result := Lines.Count;
 end;
 
-function TSCCodeEditor.GetLineText(const ALineIndex: Integer): string;
+function TCodeEditor.GetLineText(const ALineIndex: Integer): string;
 begin
   if (ALineIndex >= 0) and (ALineIndex < Lines.Count) then
     Result := Lines[ALineIndex]
@@ -1841,12 +1841,12 @@ begin
     Result := '';
 end;
 
-procedure TSCCodeEditor.AppendText(const AText: string);
+procedure TCodeEditor.AppendText(const AText: string);
 begin
   Lines.Text := Lines.Text + AText;
 end;
 
-procedure TSCCodeEditor.ReplaceSelection(const AText: string);
+procedure TCodeEditor.ReplaceSelection(const AText: string);
 begin
   SelectedText := AText;
 end;
@@ -1854,7 +1854,7 @@ end;
 // ---------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.GoToLine(const ALine: Integer);
+procedure TCodeEditor.GoToLine(const ALine: Integer);
 begin
   { 주의: <b>빼지 않는다 — <c>TCustomTextEditor.GoToLine</c> 은 <u>1-based</u> 다.</b>
     여기 있던 주석은 「SCEditor 1-based → TTextEditor 0-based」라고 적고 <c>ALine - 1</c> 을
@@ -1873,7 +1873,7 @@ begin
   inherited GoToLine(ALine);
 end;
 
-procedure TSCCodeEditor.DoChange;
+procedure TCodeEditor.DoChange;
 begin
   inherited;
 
@@ -1885,18 +1885,18 @@ begin
   FHasReturn := False;
 end;
 
-procedure TSCCodeEditor.ClearLastEditPosition;
+procedure TCodeEditor.ClearLastEditPosition;
 begin
   FHasLastEdit := False;
   FHasReturn := False;
 end;
 
-function TSCCodeEditor.HasLastEditPosition: Boolean;
+function TCodeEditor.HasLastEditPosition: Boolean;
 begin
   Result := FHasLastEdit;
 end;
 
-function TSCCodeEditor.GoToLastEditPosition: Boolean;
+function TCodeEditor.GoToLastEditPosition: Boolean;
 begin
   Result := FHasLastEdit;
 
@@ -1939,13 +1939,13 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.RevealLine(const ALine: Integer);
+procedure TCodeEditor.RevealLine(const ALine: Integer);
 begin
   GoToLine(ALine);
   EnsureCursorPositionVisible;
 end;
 
-procedure TSCCodeEditor.SetSelection(
+procedure TCodeEditor.SetSelection(
   const AStartLine, AStartCol, AEndLine, AEndCol: Integer);
 var
   LStart: TTextEditorTextPosition;
@@ -1965,7 +1965,7 @@ begin
   SelectionEndPosition   := LEnd;
 end;
 
-function TSCCodeEditor.GetCursorPosition: TEditorPosition;
+function TCodeEditor.GetCursorPosition: TEditorPosition;
 begin
   // TTextEditor: Line 0-based, Char 1-based → Monaco: Line 1-based, Column 1-based
   Result.Line   := TextPosition.Line + 1;
@@ -1975,34 +1975,34 @@ end;
 // ---------------------------------------------------------------------------
 // Edit
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.UndoEdit;
+procedure TCodeEditor.UndoEdit;
 begin
   DoUndo;
 end;
 
-procedure TSCCodeEditor.RedoEdit;
+procedure TCodeEditor.RedoEdit;
 begin
   DoRedo;
 end;
 
-procedure TSCCodeEditor.FoldAll;
+procedure TCodeEditor.FoldAll;
 begin
   CollapseAll;
 end;
 
-procedure TSCCodeEditor.UnfoldAll;
+procedure TCodeEditor.UnfoldAll;
 begin
   ExpandAll;
 end;
 
-procedure TSCCodeEditor.ToggleLineComment;
+procedure TCodeEditor.ToggleLineComment;
 begin
   // 네이티브 라인 주석 토글 — DoLineComment 은 strict private 이므로
   // public CommandProcessor 로 LineComment 키 명령을 실행한다.
   CommandProcessor(TKeyCommands.LineComment, #0, nil);
 end;
 
-procedure TSCCodeEditor.ShowCompletion;
+procedure TCodeEditor.ShowCompletion;
 begin
   // CompletionProposal 비활성 시 트리거해도 팝업이 뜨지 않으므로 가드.
   if not CompletionProposal.Active then
@@ -2016,13 +2016,13 @@ begin
   DoExecuteCompletionProposal(False);
 end;
 
-procedure TSCCodeEditor.FindText(const AText: string);
+procedure TCodeEditor.FindText(const AText: string);
 begin
   SearchString := AText;
   SearchAll(AText);
 end;
 
-procedure TSCCodeEditor.FormatDocument;
+procedure TCodeEditor.FormatDocument;
 begin
   // 에디터 자체 포매터 없음 — no-op.
   // 호스트가 언어에 맞는 포매터로 텍스트를 만든 뒤 SetText 로 적용한다.
@@ -2031,12 +2031,12 @@ end;
 // ---------------------------------------------------------------------------
 // Appearance
 // ---------------------------------------------------------------------------
-function TSCCodeEditor.GetFontSize: Integer;
+function TCodeEditor.GetFontSize: Integer;
 begin
   Result := Font.Size;
 end;
 
-procedure TSCCodeEditor.SetFontSize(const ASize: Integer);
+procedure TCodeEditor.SetFontSize(const ASize: Integer);
 begin
   Font.Size := ASize;
 end;
@@ -2096,31 +2096,31 @@ begin
   end;
 end;
 
-class destructor TSCCodeEditor.Destroy;
+class destructor TCodeEditor.Destroy;
 begin
   { 소유자들을 놓으면 그들이 든 정의도 정상 경로로 간다(소멸자가 Clear 를 부를 때
     FEditor 가 <b>살아 있는</b> 자기 자신이라 안전하다). }
   FreeAndNil(FDefOwners);
 end;
 
-class function TSCCodeEditor.SharedHighlighter(const APath: string): TTextEditorHighlighter;
+class function TCodeEditor.SharedHighlighter(const APath: string): TTextEditorHighlighter;
 begin
   Result := nil;
 
   if FDefOwners = nil then
   begin
-    FDefOwners := TObjectDictionary<string, TSCCodeEditor>.Create([doOwnsValues]);
+    FDefOwners := TObjectDictionary<string, TCodeEditor>.Create([doOwnsValues]);
   end;
 
   { 주의: 열쇠에 <b>고친 시각</b>을 넣는다 — 개발 중에 정의를 갈아 끼우면 새로 짓는다.
     안 넣으면 파일을 고쳐도 옛 정의가 프로세스가 끝날 때까지 남는다. }
   var LKey := APath.ToLower + '|' + DateTimeToStr(TFile.GetLastWriteTime(APath));
-  var LOwner: TSCCodeEditor := nil;
+  var LOwner: TCodeEditor := nil;
 
   if not FDefOwners.TryGetValue(LKey, LOwner) then
   begin
     { 숨은 소유자 — 화면에 붙지 않고 정의만 든다. }
-    LOwner := TSCCodeEditor.Create(nil);
+    LOwner := TCodeEditor.Create(nil);
     LOwner.FIsDefOwner := True;
     LOwner.Highlighter.LoadFromFile(APath);
 
@@ -2138,7 +2138,7 @@ begin
   Result := LOwner.Highlighter;
 end;
 
-procedure TSCCodeEditor.SetLanguage(const ALangId: string);
+procedure TCodeEditor.SetLanguage(const ALangId: string);
 begin
   var LPath := SCFindHighlighterFile(ALangId);
   if LPath = '' then
@@ -2168,37 +2168,37 @@ begin
   Highlighter.LoadFromFile(LPath);
 end;
 
-function TSCCodeEditor.GetMinimapVisible: Boolean;
+function TCodeEditor.GetMinimapVisible: Boolean;
 begin
   Result := Minimap.Visible;
 end;
 
-procedure TSCCodeEditor.SetMinimapVisible(const AVisible: Boolean);
+procedure TCodeEditor.SetMinimapVisible(const AVisible: Boolean);
 begin
   Minimap.Visible := AVisible;
 end;
 
-function TSCCodeEditor.GetWordWrapActive: Boolean;
+function TCodeEditor.GetWordWrapActive: Boolean;
 begin
   Result := WordWrap.Active;
 end;
 
-procedure TSCCodeEditor.SetWordWrapActive(const AActive: Boolean);
+procedure TCodeEditor.SetWordWrapActive(const AActive: Boolean);
 begin
   WordWrap.Active := AActive;
 end;
 
-function TSCCodeEditor.GetReadOnly: Boolean;
+function TCodeEditor.GetReadOnly: Boolean;
 begin
   Result := inherited ReadOnly;
 end;
 
-procedure TSCCodeEditor.SetReadOnly(const AValue: Boolean);
+procedure TCodeEditor.SetReadOnly(const AValue: Boolean);
 begin
   inherited ReadOnly := AValue;
 end;
 
-procedure TSCCodeEditor.SetTheme(const ATheme: TEditorTheme);
+procedure TCodeEditor.SetTheme(const ATheme: TEditorTheme);
 const
   CThemesDir = '..\..\Themes\';
 begin
@@ -2232,7 +2232,7 @@ end;
 // 네이티브 기본값(대부분 밝은색)이 남아 다크 테마에서 해당 영역이 하얗게 뜨므로,
 // 새 색상 필드를 쓰기 시작할 때는 여기 매핑도 함께 추가할 것.
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.ApplyThemeFromSCTheme;
+procedure TCodeEditor.ApplyThemeFromSCTheme;
 begin
   // --- 배경/전경 기본 ---
   Colors.EditorBackground := SCTheme.Theme('bg');
@@ -2445,12 +2445,12 @@ end;
 
 { ---- ISCAccessible (UI Automation) ---- }
 
-function TSCCodeEditor.UIARole: TSCUIARole;
+function TCodeEditor.UIARole: TUIARole;
 begin
   Result := urDocument;
 end;
 
-function TSCCodeEditor.UIAName: string;
+function TCodeEditor.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2459,12 +2459,12 @@ begin
   end;
 end;
 
-function TSCCodeEditor.UIAValue: string;
+function TCodeEditor.UIAValue: string;
 begin
   Result := Text;
 end;
 
-function TSCCodeEditor.UIAPatterns: TSCUIAPatterns;
+function TCodeEditor.UIAPatterns: TUIAPatterns;
 begin
   { 주의: upText 를 뺐다(2026-08-29). 프로바이더에 ITextProvider 구현이 없어,
     광고를 보고 TextPattern 을 요청한 클라이언트가 <b>있다고 믿고 실패</b>했다.
@@ -2474,32 +2474,32 @@ begin
   Result := [upValue, upScroll];
 end;
 
-function TSCCodeEditor.UIAEnabled: Boolean;
+function TCodeEditor.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCodeEditor.UIAInvoke;
+procedure TCodeEditor.UIAInvoke;
 begin
   // 문서는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCCodeEditor.UIAToggleState: TSCUIAToggle;
+function TCodeEditor.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCodeEditor.UIAToggle;
+procedure TCodeEditor.UIAToggle;
 begin
   // 문서는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCCodeEditor.UIAReadOnly: Boolean;
+function TCodeEditor.UIAReadOnly: Boolean;
 begin
   Result := ReadOnly;
 end;
 
-procedure TSCCodeEditor.UIASetValue(const AValue: string);
+procedure TCodeEditor.UIASetValue(const AValue: string);
 begin
   if not ReadOnly then
   begin
@@ -2507,39 +2507,39 @@ begin
   end;
 end;
 
-function TSCCodeEditor.UIAElements: TSCUIAElements;
+function TCodeEditor.UIAElements: TUIAElements;
 begin
   // 줄 단위 하위 요소는 노출하지 않는다 — 대용량 문서에서 요소 수가 폭증한다.
   // 내용은 UIAValue(Value 패턴)로 읽는다.
   Result := nil;
 end;
 
-procedure TSCCodeEditor.UIAElementInvoke(const AId: Integer);
+procedure TCodeEditor.UIAElementInvoke(const AId: Integer);
 begin
   // 하위 요소를 노출하지 않으므로 무동작.
 end;
 
-procedure TSCCodeEditor.UIAElementSelect(const AId: Integer);
+procedure TCodeEditor.UIAElementSelect(const AId: Integer);
 begin
   // 하위 요소를 노출하지 않으므로 무동작.
 end;
 
-procedure TSCCodeEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCodeEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 하위 요소를 노출하지 않으므로 무동작.
 end;
 
-procedure TSCCodeEditor.UIAElementToggle(const AId: Integer);
+procedure TCodeEditor.UIAElementToggle(const AId: Integer);
 begin
   // 하위 요소를 노출하지 않으므로 무동작.
 end;
 
-function TSCCodeEditor.UIASelected: Boolean;
+function TCodeEditor.UIASelected: Boolean;
 begin
   Result := Focused;
 end;
 
-procedure TSCCodeEditor.UIASelectSelf;
+procedure TCodeEditor.UIASelectSelf;
 begin
   if CanFocus then
   begin
@@ -2547,28 +2547,28 @@ begin
   end;
 end;
 
-function TSCCodeEditor.UIARange: TSCUIARange;
+function TCodeEditor.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원(문서는 수치 범위가 아니다).
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
-procedure TSCCodeEditor.UIARangeSetValue(const AValue: Double);
+procedure TCodeEditor.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCodeEditor.UIAExpanded: Boolean;
+function TCodeEditor.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCodeEditor.UIAExpandSelf(const AExpand: Boolean);
+procedure TCodeEditor.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;
 
-procedure TSCCodeEditor.ApplyEditorFont(const ASizePt: Integer);
+procedure TCodeEditor.ApplyEditorFont(const ASizePt: Integer);
 const
   { 설정이 비었을 때의 차례 — 앞엣것이 없으면 뒤로 내려간다. }
   FALLBACKS: array[0..2] of string = ('Cascadia Code', 'Consolas', 'Courier New');
@@ -2591,7 +2591,7 @@ begin
 
   if LSize <= 0 then
   begin
-    var LPx := TSCSettings.Instance.GetInt('editor', 'fontSize', 14);
+    var LPx := TSettings.Instance.GetInt('editor', 'fontSize', 14);
 
     if (LPx < 6) or (LPx > 48) then
     begin
@@ -2601,7 +2601,7 @@ begin
     LSize := Max(6, (LPx * 3) div 4);   { px -> pt }
   end;
 
-  var LWanted := TSCSettings.Instance.GetStr('editor', 'fontFamily', '');
+  var LWanted := TSettings.Instance.GetStr('editor', 'fontFamily', '');
 
   if (LWanted = '') or (Screen.Fonts.IndexOf(LWanted) < 0) then
   begin
@@ -2628,7 +2628,7 @@ begin
   Fonts.Minimap.Name := Fonts.Text.Name;
 end;
 
-function TSCCodeEditor.LoadHighlighter(const AName: string): Boolean;
+function TCodeEditor.LoadHighlighter(const AName: string): Boolean;
 begin
   Result := False;
 
@@ -2637,7 +2637,7 @@ begin
     Exit;
   end;
 
-  var LPath := TPath.Combine(TSCGlobal.GetFullPath('data', 'editor', 'highlighters'),
+  var LPath := TPath.Combine(TGlobal.GetFullPath('data', 'editor', 'highlighters'),
     AName + '.json');
 
   if not TFile.Exists(LPath) then
@@ -2664,7 +2664,7 @@ begin
       LColor := 'dark.json';
     end;
 
-    var LColorPath := TPath.Combine(TSCGlobal.GetFullPath('data', 'editor', 'colors'), LColor);
+    var LColorPath := TPath.Combine(TGlobal.GetFullPath('data', 'editor', 'colors'), LColor);
 
     if TFile.Exists(LColorPath) then
     begin
@@ -2680,7 +2680,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ThemeChanged;
+procedure TCodeEditor.ThemeChanged;
 begin
   inherited; // TSCCustomControl.ThemeChanged (Invalidate)
 
@@ -2694,7 +2694,7 @@ end;
 // Lint
 // ---------------------------------------------------------------------------
 
-procedure TSCCodeEditor.DoCompletionProposalExecute(var AParams: TCompletionProposalParams);
+procedure TCodeEditor.DoCompletionProposalExecute(var AParams: TCompletionProposalParams);
 begin
   inherited;
 
@@ -2704,24 +2704,24 @@ begin
   end;
 end;
 
-function TSCCodeEditor.GetFindController: TSCEditorFindController;
+function TCodeEditor.GetFindController: TEditorFindController;
 begin
   { 주의: <b>처음 쓸 때 만든다</b> — 찾지 않는 편집기에 만들어 둘 값이 없다. }
   if not Assigned(FFindController) then
   begin
-    FFindController := TSCEditorFindController.Create(Self);
+    FFindController := TEditorFindController.Create(Self);
   end;
 
   Result := FFindController;
 end;
 
-function TSCCodeEditor.CreateFindDialog(AMode: TSCFindDialogMode): TSCEditorFindDialog;
+function TCodeEditor.CreateFindDialog(AMode: TFindDialogMode): TEditorFindDialog;
 begin
   { 주의: <c>AOwnsController = False</c> — 컨트롤러는 편집기가 쥔다(선언부 주석). }
   Result := FFindDialogClass.CreateFor(FindController, AMode, False);
 end;
 
-procedure TSCCodeEditor.ShowFindDialog(AMode: TSCFindDialogMode; const AInitialText: string);
+procedure TCodeEditor.ShowFindDialog(AMode: TFindDialogMode; const AInitialText: string);
 begin
   { 주의: 모드가 바뀌면 창을 다시 짓는다 — 「찾기」로 연 창에는 바꿀 칸이 아예 없다. }
   if Assigned(FFindDialog) and (FFindDialog.Mode <> AMode) then
@@ -2751,7 +2751,7 @@ begin
   FFindDialog.ShowFor(LText);
 end;
 
-procedure TSCCodeEditor.DoPaintScrollBarOverview(const ABarRect, ATrack: TRect);
+procedure TCodeEditor.DoPaintScrollBarOverview(const ABarRect, ATrack: TRect);
 const
   { 표식 두께·폭 — 96DPI 기준 논리값. 북마크(2px)보다 조금 굵게 해 눈에 먼저 들어오게 한다. }
   MARK_H_96 = 3;
@@ -2813,7 +2813,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.MarkerMessagesForLine(const ALine: Integer): string;
+function TCodeEditor.MarkerMessagesForLine(const ALine: Integer): string;
 begin
   Result := '';
 
@@ -2850,7 +2850,7 @@ begin
   Result := SRes(@STextEditorCodeEditorMarkerMessagesForLine, [ALine + 1]) + Result;
 end;
 
-function TSCCodeEditor.OverviewMarkerLineAt(const X, Y: Integer; out ALine: Integer): Boolean;
+function TCodeEditor.OverviewMarkerLineAt(const X, Y: Integer; out ALine: Integer): Boolean;
 begin
   Result := False;
   ALine := -1;
@@ -2887,7 +2887,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.UpdateOverviewHint(const X, Y: Integer);
+procedure TCodeEditor.UpdateOverviewHint(const X, Y: Integer);
 begin
   var LLine := -1;
 
@@ -2921,7 +2921,7 @@ begin
   Application.CancelHint;
 end;
 
-procedure TSCCodeEditor.MouseMove(AShift: TShiftState; X, Y: Integer);
+procedure TCodeEditor.MouseMove(AShift: TShiftState; X, Y: Integer);
 begin
   inherited;
 
@@ -2931,7 +2931,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.LineGlyphIndex(const ALine: Integer): Integer;
+function TCodeEditor.LineGlyphIndex(const ALine: Integer): Integer;
 begin
   for var LIndex := 0 to High(FLineGlyphs) do
   begin
@@ -2945,7 +2945,7 @@ begin
 end;
 
 { 그 자리(거터 표시 칸)에 표식이 있는 줄(0부터), 없으면 -1 — 칸의 가로 자리는 마지막으로 그린 때의 것 }
-function TSCCodeEditor.LineGlyphAt(const X, Y: Integer): Integer;
+function TCodeEditor.LineGlyphAt(const X, Y: Integer): Integer;
 begin
   Result := -1;
 
@@ -2962,7 +2962,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.UpdateGlyphHint(const X, Y: Integer): Boolean;
+function TCodeEditor.UpdateGlyphHint(const X, Y: Integer): Boolean;
 begin
   var LLine := LineGlyphAt(X, Y);
   Result := LLine >= 0;
@@ -2993,7 +2993,7 @@ begin
   Application.CancelHint;
 end;
 
-procedure TSCCodeEditor.SetOverviewMarks(const AMarks: TArray<TEditorOverviewMark>);
+procedure TCodeEditor.SetOverviewMarks(const AMarks: TArray<TEditorOverviewMark>);
 begin
   if (Length(AMarks) = 0) and (Length(FOverviewMarks) = 0) then
   begin
@@ -3004,14 +3004,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCCodeEditor.SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);
+procedure TCodeEditor.SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);
 begin
   FLineGlyphs := Copy(AGlyphs);
   FGlyphHintLine := -1;
   Invalidate;
 end;
 
-procedure TSCCodeEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
+procedure TCodeEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
 begin
   if (AButton = mbLeft) and (AShift * [ssShift, ssCtrl, ssAlt] = []) then
   begin
@@ -3063,7 +3063,7 @@ begin
   inherited;
 end;
 
-function TSCCodeEditor.LineChangeAt(const X, Y: Integer): Integer;
+function TCodeEditor.LineChangeAt(const X, Y: Integer): Integer;
 begin
   Result := -1;
 
@@ -3099,7 +3099,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.SetLineChanges(const AValue: TSCLineChanges);
+procedure TCodeEditor.SetLineChanges(const AValue: TLineChanges);
 begin
   FLineChanges := Copy(AValue);
   FLineChangeOf := nil;
@@ -3144,7 +3144,7 @@ begin
   Invalidate;
 end;
 
-function TSCCodeEditor.UpdateLineChangeHint(const X, Y: Integer): Boolean;
+function TCodeEditor.UpdateLineChangeHint(const X, Y: Integer): Boolean;
 begin
   var LIndex := -1;
 
@@ -3183,7 +3183,7 @@ begin
   Application.CancelHint;
 end;
 
-procedure TSCCodeEditor.DoPaintGutterRow(const ALine: Integer; const ARowRect: TRect;
+procedure TCodeEditor.DoPaintGutterRow(const ALine: Integer; const ARowRect: TRect;
   const AIsFirstRow, AIsLastRow: Boolean);
 const
   { 띠 폭·지운 표시의 반높이 — 96DPI 기준 논리값. }
@@ -3245,7 +3245,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.DoLineEndTextPainted(const ALine: Integer; const ARect: TRect);
+procedure TCodeEditor.DoLineEndTextPainted(const ALine: Integer; const ARect: TRect);
 begin
   inherited;
 
@@ -3262,7 +3262,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.MarkerSeverityColor(const ASeverity: TEditorMarkerSeverity): TColor;
+function TCodeEditor.MarkerSeverityColor(const ASeverity: TEditorMarkerSeverity): TColor;
 begin
   case ASeverity of
     esError:
@@ -3275,7 +3275,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.LineWorstSeverity(const ALine: Integer;
+function TCodeEditor.LineWorstSeverity(const ALine: Integer;
   out ASeverity: TEditorMarkerSeverity): Boolean;
 begin
   Result := False;
@@ -3300,7 +3300,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.SetIssueInlineMessage(const AValue: Boolean);
+procedure TCodeEditor.SetIssueInlineMessage(const AValue: Boolean);
 begin
   if FIssueInlineMessage = AValue then
   begin
@@ -3311,7 +3311,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCodeEditor.SetGutterIssueIcons(const AValue: Boolean);
+procedure TCodeEditor.SetGutterIssueIcons(const AValue: Boolean);
 begin
   if FGutterIssueIcons = AValue then
   begin
@@ -3335,7 +3335,7 @@ end;
   쓰므로, 겹치는 줄에서는 캡이 이 점을 덮는다(호출 순서로 그렇게 정했다 — 코어의
   <c>DoPaintLineGutter</c> 주석). 왼쪽 끝에 두면 캡의 둥근 모서리 바깥으로 <b>살짝 비쳐</b>
   둘 다 있다는 것이 그래도 읽힌다. }
-procedure TSCCodeEditor.DoPaintLineGutter(const ALine: Integer; const ARect: TRect);
+procedure TCodeEditor.DoPaintLineGutter(const ALine: Integer; const ARect: TRect);
 const
   { 점 지름·왼쪽 여백 — 96DPI 기준 논리값이다(쓰는 자리에서 배율로 올린다). }
   DOT_D_96 = 6;
@@ -3431,7 +3431,7 @@ begin
 end;
 
 { 마커가 있는 자리들을 <b>줄·칸 차례</b>로 모은다. 같은 자리는 한 번만 담는다. }
-function TSCCodeEditor.IssuePositions: TArray<TEditorPosition>;
+function TCodeEditor.IssuePositions: TArray<TEditorPosition>;
 begin
   Result := nil;
 
@@ -3475,7 +3475,7 @@ begin
     end));
 end;
 
-function TSCCodeEditor.Issues: TArray<TEditorMarker>;
+function TCodeEditor.Issues: TArray<TEditorMarker>;
 begin
   Result := nil;
 
@@ -3503,12 +3503,12 @@ begin
     end));
 end;
 
-function TSCCodeEditor.IssueCount: Integer;
+function TCodeEditor.IssueCount: Integer;
 begin
   Result := Length(IssuePositions);
 end;
 
-function TSCCodeEditor.GoToNextIssue(AForward: Boolean): Boolean;
+function TCodeEditor.GoToNextIssue(AForward: Boolean): Boolean;
 begin
   var LAll := IssuePositions;
 
@@ -3567,7 +3567,7 @@ begin
   GoToLineAndSetPosition(LAll[LPick].Line - 1, LAll[LPick].Column, rpMiddle);
 end;
 
-procedure TSCCodeEditor.ClearLint;
+procedure TCodeEditor.ClearLint;
 begin
   { 주의: <b>세대를 올려 돌고 있는 검사를 버린다</b> — 그러지 않으면 방금 지운 마커를 그 검사가
     도로 앉힌다. }
@@ -3575,19 +3575,19 @@ begin
   ClearMarkers;
 end;
 
-procedure TSCCodeEditor.DoLanguageRescan;
+procedure TCodeEditor.DoLanguageRescan;
 begin
   inherited;
 
   RunLint;
 end;
 
-procedure TSCCodeEditor.Lint;
+procedure TCodeEditor.Lint;
 begin
   RunLint;
 end;
 
-procedure TSCCodeEditor.RunLint;
+procedure TCodeEditor.RunLint;
 var
   { 주의: <b>클로저가 잡는 변수는 <u>인라인 선언이 아니라</u> <c>var</c> 블록이다</b>(CLAUDE.md).
     인라인 변수를 익명 메서드가 캡처하면 컴파일이 막힌다.
@@ -3595,8 +3595,8 @@ var
       「함수를 <b>부른</b> 결과」로 읽어 «Not enough actual parameters» 가 난다(실측). }
   LLines: TArray<string>;
   LGeneration: Integer;
-  LToken: ISCAliveToken;
-  LProc: TSCLintProc;
+  LToken: IAliveToken;
+  LProc: TLintProc;
 begin
   if not FLintEnabled or not Assigned(FOnLint) or (csDestroying in ComponentState) then
   begin
@@ -3622,7 +3622,7 @@ begin
   { 주의: <c>SCAsync.</c> 로 한정한다 — 다른 유닛에도 <c>Run</c> 이 있어 <c>E2250 no overloaded
     version of 'Run'</c> 이 난다(<c>SCGlobal</c>·<c>SCSettings</c> 를 uses 에 들이면서 드러났다).
     한정하면 그 다툼이 사라지고 어느 <c>Run</c> 인지도 읽는 사람에게 보인다. }
-  SCAsync.TSCAsync.Run(
+  SCAsync.TAsync.Run(
     procedure
     begin
       { 주의: <b>취소는 <u>세대 비교</u>다</b> — 사람이 계속 치면 새 검사가 걸리고, 그 순간부터
@@ -3633,7 +3633,7 @@ begin
           Result := not LToken.Alive or (LGeneration <> FLintGeneration);
         end);
 
-      TSCAsync.PostAlive(LToken,
+      TAsync.PostAlive(LToken,
         procedure
         begin
           { 주의: <b>늦게 도착한 결과는 버린다.</b> 이 검사가 도는 동안 사람이 더 쳤으면 세대가
@@ -3649,7 +3649,7 @@ begin
     end, nil);
 end;
 
-function TSCCodeEditor.MarkerMessagesAt(const ATextPosition: TTextEditorTextPosition): string;
+function TCodeEditor.MarkerMessagesAt(const ATextPosition: TTextEditorTextPosition): string;
 begin
   Result := '';
 
@@ -3712,7 +3712,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.LineMarkerFixes(const ALine: Integer): TArray<TEditorMarkerFix>;
+function TCodeEditor.LineMarkerFixes(const ALine: Integer): TArray<TEditorMarkerFix>;
 begin
   Result := nil;
   var LList: TList<TEditorMarker>;
@@ -3721,7 +3721,7 @@ begin
       Result := Result + LMarker.Fixes;
 end;
 
-function TSCCodeEditor.MarkerFixesAt(const ALine, AChar: Integer): TArray<TEditorMarkerFix>;
+function TCodeEditor.MarkerFixesAt(const ALine, AChar: Integer): TArray<TEditorMarkerFix>;
 begin
   Result := nil;
   var LList: TList<TEditorMarker>;
@@ -3757,7 +3757,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ApplyMarkerFix(const AFix: TEditorMarkerFix);
+procedure TCodeEditor.ApplyMarkerFix(const AFix: TEditorMarkerFix);
 begin
   if (AFix.Range.StartLine < 1) or (AFix.Range.EndLine > Lines.Count) then
   begin
@@ -3783,7 +3783,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.GetHoverInfo(const AWord: string): string;
+function TCodeEditor.GetHoverInfo(const AWord: string): string;
 begin
   Result := inherited GetHoverInfo(AWord);
 
@@ -3800,7 +3800,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.HasHoverInfoAt(const ATextPosition: TTextEditorTextPosition): Boolean;
+function TCodeEditor.HasHoverInfoAt(const ATextPosition: TTextEditorTextPosition): Boolean;
 begin
   { 주의: <b>같은 함수로 찾는다</b> — 「뜰까」와 「무엇이 뜰까」가 다른 셈을 쓰면, 타이머는 도는데
     내용이 비어 <b>아무 일도 안 일어나는</b> 자리가 생긴다(반대도 마찬가지다). }
@@ -3814,7 +3814,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.DoGetLineEndText(const ALine: Integer; var AColor: TColor;
+function TCodeEditor.DoGetLineEndText(const ALine: Integer; var AColor: TColor;
   var ABackColor: TColor): string;
 begin
   Result := inherited DoGetLineEndText(ALine, AColor, ABackColor);
@@ -3842,7 +3842,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.IssueLineEndText(const ALine: Integer; var AColor: TColor;
+function TCodeEditor.IssueLineEndText(const ALine: Integer; var AColor: TColor;
   var ABackColor: TColor): string;
 begin
   Result := '';
@@ -3899,7 +3899,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ClearMarkers;
+procedure TCodeEditor.ClearMarkers;
 begin
   for var LList in FMarkers.Values do
     LList.Free;
@@ -3915,7 +3915,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.SetMarkers(const AMarkers: TArray<TEditorMarker>);
+procedure TCodeEditor.SetMarkers(const AMarkers: TArray<TEditorMarker>);
 begin
   ClearMarkers;
   // 코어 D2D 진단 물결 밑줄도 함께 초기화 — 실제 렌더는 코어(TCustomTextEditor)가 담당한다.
@@ -3970,7 +3970,7 @@ end;
 // ---------------------------------------------------------------------------
 // Decorations
 // ---------------------------------------------------------------------------
-function TSCCodeEditor.AddDecoration(
+function TCodeEditor.AddDecoration(
   const AStartLine, AStartCol, AEndLine, AEndCol: Integer;
   const AClassName: string; const AOptionsJson: string): Integer;
 var
@@ -3989,19 +3989,19 @@ begin
   Invalidate;
 end;
 
-procedure TSCCodeEditor.RemoveDecoration(const AId: Integer);
+procedure TCodeEditor.RemoveDecoration(const AId: Integer);
 begin
   FDecorations.Remove(AId);
   Invalidate;
 end;
 
-procedure TSCCodeEditor.ClearDecorations;
+procedure TCodeEditor.ClearDecorations;
 begin
   FDecorations.Clear;
   Invalidate;
 end;
 
-procedure TSCCodeEditor.SetLinkHighlight(const ALine0, AStartChar, AEndChar: Integer);
+procedure TCodeEditor.SetLinkHighlight(const ALine0, AStartChar, AEndChar: Integer);
 begin
   // 같은 구간이면 재그리기 생략(호버 이동 시 매 픽셀마다 Invalidate 되는 것 방지).
   if (FLinkLine = ALine0) and (FLinkStartChar = AStartChar) and (FLinkEndChar = AEndChar) then
@@ -4015,7 +4015,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCodeEditor.ClearLinkHighlight;
+procedure TCodeEditor.ClearLinkHighlight;
 begin
   if FLinkLine < 0 then
   begin
@@ -4028,7 +4028,7 @@ begin
   Invalidate;
 end;
 
-function TSCCodeEditor.ApplyPrettyComment(const AComment: string; var AForeground: TColor;
+function TCodeEditor.ApplyPrettyComment(const AComment: string; var AForeground: TColor;
   var AStyles: TFontStyles): Boolean;
 const
   TAGS: array[0..4] of string = ('TODO', 'FIXME', 'HACK', 'NOTE', 'BUG');
@@ -4093,7 +4093,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.FindLineCommentStart(const ALineText: string): Integer;
+function TCodeEditor.FindLineCommentStart(const ALineText: string): Integer;
 begin
   Result := -1;
 
@@ -4132,7 +4132,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.DoGetPrettyCommentColor(const ALineText: string; const ATokenPos: Integer;
+function TCodeEditor.DoGetPrettyCommentColor(const ALineText: string; const ATokenPos: Integer;
   const ADefault: TColor; var AStyles: TFontStyles; out AApplied: Boolean): TColor;
 begin
   AApplied := False;
@@ -4167,7 +4167,7 @@ end;
 // ---------------------------------------------------------------------------
 // Language registration
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.RegisterLanguage(const ALangId, AMonarchJson: string);
+procedure TCodeEditor.RegisterLanguage(const ALangId, AMonarchJson: string);
 begin
   var LReport: string;
   var LConverted := ConvertMonarch(AMonarchJson, ALangId, LReport);
@@ -4180,7 +4180,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.RegisterTheme(const AId, AJson: string);
+procedure TCodeEditor.RegisterTheme(const AId, AJson: string);
 begin
   var LTmpFile := TPath.GetTempFileName;
   try
@@ -4192,13 +4192,13 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.RegisterSnippets(const ALangId, ASnippetsJson: string);
+procedure TCodeEditor.RegisterSnippets(const ALangId, ASnippetsJson: string);
 begin
   // VSCode snippet format:
   //   { "name": { "prefix": "keyword", "body": ["line1", "line2"], "description": "..." } }
   // Best-effort parse; on any exception, silently ignore.
   try
-    var LObj := TSCJsonHelper.TryParseObj(ASnippetsJson);
+    var LObj := TJsonHelper.TryParseObj(ASnippetsJson);
     if not Assigned(LObj) then
       Exit;
 
@@ -4249,7 +4249,7 @@ end;
 // Keyboard macro (record / playback) — TTextEditorMacroRecorder 래핑
 // SCEditor 의 매크로 기록/재생 기능을 네이티브로 이식.
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.MacroRecordToggle;
+procedure TCodeEditor.MacroRecordToggle;
 begin
   if FMacro.State = msRecording then
     FMacro.Stop
@@ -4261,7 +4261,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.MacroPlay;
+procedure TCodeEditor.MacroPlay;
 begin
   if FMacro.State <> msStopped then
     FMacro.Stop;
@@ -4270,27 +4270,27 @@ begin
     FMacro.PlaybackMacro(Self);
 end;
 
-procedure TSCCodeEditor.MacroStop;
+procedure TCodeEditor.MacroStop;
 begin
   FMacro.Stop;
 end;
 
-function TSCCodeEditor.MacroState: TTextEditorMacroState;
+function TCodeEditor.MacroState: TTextEditorMacroState;
 begin
   Result := FMacro.State;
 end;
 
-function TSCCodeEditor.MacroIsEmpty: Boolean;
+function TCodeEditor.MacroIsEmpty: Boolean;
 begin
   Result := FMacro.IsEmpty;
 end;
 
-procedure TSCCodeEditor.MacroSaveToFile(const AFileName: string);
+procedure TCodeEditor.MacroSaveToFile(const AFileName: string);
 begin
   FMacro.SaveToFile(AFileName);
 end;
 
-procedure TSCCodeEditor.MacroLoadFromFile(const AFileName: string);
+procedure TCodeEditor.MacroLoadFromFile(const AFileName: string);
 begin
   if TFile.Exists(AFileName) then
     FMacro.LoadFromFile(AFileName);
@@ -4302,36 +4302,36 @@ begin
     Format('macro_slot_%d.tmac', [ASlot]));
 end;
 
-procedure TSCCodeEditor.MacroSaveSlot(const ASlot: Integer);
+procedure TCodeEditor.MacroSaveSlot(const ASlot: Integer);
 begin
   MacroSaveToFile(MacroSlotPath(ASlot));
 end;
 
-procedure TSCCodeEditor.MacroLoadSlot(const ASlot: Integer);
+procedure TCodeEditor.MacroLoadSlot(const ASlot: Integer);
 begin
   MacroLoadFromFile(MacroSlotPath(ASlot));
 end;
 
-procedure TSCCodeEditor.ToggleBookmarkSlot(const ASlot: Integer);
+procedure TCodeEditor.ToggleBookmarkSlot(const ASlot: Integer);
 begin
   // 현재 캐럿 위치에 해당 슬롯 북마크를 설정/해제(토글).
   ToggleBookmark(ASlot);
 end;
 
-procedure TSCCodeEditor.GoToBookmarkSlot(const ASlot: Integer);
+procedure TCodeEditor.GoToBookmarkSlot(const ASlot: Integer);
 begin
   // 해당 슬롯 북마크가 설정돼 있으면 그 위치로 이동(없으면 무동작).
   GoToBookmark(ASlot);
 end;
 
 
-{$REGION 'TSCCodeEditor (보기·찾기·편집 계약)'}
-function TSCCodeEditor.CanView(ACommand: TViewCommand): Boolean;
+{$REGION 'TCodeEditor (보기·찾기·편집 계약)'}
+function TCodeEditor.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwZoomIn, vwZoomOut, vwZoomReset, vwExpandAll, vwCollapseAll];
 end;
 
-procedure TSCCodeEditor.ExecuteView(ACommand: TViewCommand);
+procedure TCodeEditor.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwZoomIn:
@@ -4347,7 +4347,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.CanFind(ACommand: TFindCommand): Boolean;
+function TCodeEditor.CanFind(ACommand: TFindCommand): Boolean;
 begin
   case ACommand of
     fdFind, fdFindNext, fdFindPrev:
@@ -4359,7 +4359,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ExecuteFind(ACommand: TFindCommand);
+procedure TCodeEditor.ExecuteFind(ACommand: TFindCommand);
 begin
   case ACommand of
     fdFind:
@@ -4373,47 +4373,47 @@ begin
   end;
 end;
 
-function TSCCodeEditor.CanCut: Boolean;
+function TCodeEditor.CanCut: Boolean;
 begin
   Result := SelectionAvailable and not ReadOnly;
 end;
 
-function TSCCodeEditor.CanCopy: Boolean;
+function TCodeEditor.CanCopy: Boolean;
 begin
   Result := SelectionAvailable;
 end;
 
-function TSCCodeEditor.EditCanPaste: Boolean;
+function TCodeEditor.EditCanPaste: Boolean;
 begin
   Result := not ReadOnly and CanPaste;
 end;
 
-function TSCCodeEditor.CanDelete: Boolean;
+function TCodeEditor.CanDelete: Boolean;
 begin
   Result := SelectionAvailable and not ReadOnly;
 end;
 
-function TSCCodeEditor.CanSelectAll: Boolean;
+function TCodeEditor.CanSelectAll: Boolean;
 begin
   Result := Text <> '';
 end;
 
-procedure TSCCodeEditor.EditCut;
+procedure TCodeEditor.EditCut;
 begin
   CutToClipboard;
 end;
 
-procedure TSCCodeEditor.EditCopy;
+procedure TCodeEditor.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCCodeEditor.EditPaste;
+procedure TCodeEditor.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TSCCodeEditor.EditDelete;
+procedure TCodeEditor.EditDelete;
 begin
   if CanDelete then
   begin
@@ -4421,27 +4421,27 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.EditSelectAll;
+procedure TCodeEditor.EditSelectAll;
 begin
   SelectAll;
 end;
 
-function TSCCodeEditor.EditCanUndo: Boolean;
+function TCodeEditor.EditCanUndo: Boolean;
 begin
   Result := not ReadOnly and CanUndo;
 end;
 
-function TSCCodeEditor.EditCanRedo: Boolean;
+function TCodeEditor.EditCanRedo: Boolean;
 begin
   Result := not ReadOnly and CanRedo;
 end;
 
-procedure TSCCodeEditor.EditUndo;
+procedure TCodeEditor.EditUndo;
 begin
   DoUndo;
 end;
 
-procedure TSCCodeEditor.EditRedo;
+procedure TCodeEditor.EditRedo;
 begin
   DoRedo;
 end;

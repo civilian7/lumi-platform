@@ -16,7 +16,7 @@ type
   ///   범용 명령 라우터
   /// </summary>
   /// <typeparam name="T">핸들러 타입 (reference to procedure/function)</typeparam>
-  TSCRouter<T> = class
+  TRouter<T> = class
   private
     FRoutes: TDictionary<string, T>;
   public
@@ -54,15 +54,15 @@ type
 
 implementation
 
-{$REGION 'TSCRouter<T>'}
-constructor TSCRouter<T>.Create;
+{$REGION 'TRouter<T>'}
+constructor TRouter<T>.Create;
 begin
   inherited Create;
 
   FRoutes := TDictionary<string, T>.Create;
 end;
 
-destructor TSCRouter<T>.Destroy;
+destructor TRouter<T>.Destroy;
 begin
   FRoutes.Clear;
   FRoutes.Free;
@@ -70,19 +70,19 @@ begin
   inherited;
 end;
 
-procedure TSCRouter<T>.Add(const ACommand: string; const AHandler: T);
+procedure TRouter<T>.Add(const ACommand: string; const AHandler: T);
 begin
   { AddOrSetValue — 서브클래스가 같은 명령을 재등록(override)할 수 있도록 허용.
     TDictionary.Add 는 중복 키 시 예외 → 이후 Add 호출 전체가 건너뛰어지는 버그 방지. }
   FRoutes.AddOrSetValue(ACommand, AHandler);
 end;
 
-function TSCRouter<T>.Count: Integer;
+function TRouter<T>.Count: Integer;
 begin
   Result := FRoutes.Count;
 end;
 
-function TSCRouter<T>.TryGet(const ACommand: string; out AHandler: T): Boolean;
+function TRouter<T>.TryGet(const ACommand: string; out AHandler: T): Boolean;
 begin
   Result := FRoutes.TryGetValue(ACommand, AHandler);
 end;

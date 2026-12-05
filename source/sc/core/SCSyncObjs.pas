@@ -3,13 +3,13 @@
 /// </summary>
 /// <remarks>
 ///   <para>
-///     <c>TSCLock</c> — <b>새 코드의 기본값</b>. SRWLOCK 기반 8바이트 값 타입이라 힙 할당도
+///     <c>TLock</c> — <b>새 코드의 기본값</b>. SRWLOCK 기반 8바이트 값 타입이라 힙 할당도
 ///     생성/해제도 없고, 배타와 공유(읽기) 모드를 하나로 제공한다.
 ///   </para>
 ///   <para>
-///     <c>TCriticalSection</c>(RTL) — <b>재진입이 필요할 때만</b>. <c>TSCLock</c> 은 비재귀라
+///     <c>TCriticalSection</c>(RTL) — <b>재진입이 필요할 때만</b>. <c>TLock</c> 은 비재귀라
 ///     같은 스레드가 중첩 획득하면 자기 자신에 데드락한다. 주의: 기존 <c>TCriticalSection</c> 코드를
-///     <c>TSCLock</c> 으로 <b>기계적으로 치환하면 안 된다</b> — 사용처마다 중첩 획득이 없는지
+///     <c>TLock</c> 으로 <b>기계적으로 치환하면 안 된다</b> — 사용처마다 중첩 획득이 없는지
 ///     확인해야 한다. 이 저장소에 <c>TCriticalSection</c> 사용처가 아직 남아 있는 이유다.
 ///   </para>
 ///   <para>
@@ -18,10 +18,10 @@
 ///   </para>
 ///   <para>
 ///     <c>TLightweightMREW</c>(RTL) — 읽기/쓰기 락이 필요하고 인터페이스가 필요 없을 때.
-///     그 자체가 무할당 managed record 이므로 <c>TSCReadWriteLock</c> 으로 감싸지 말고 직접 쓴다.
+///     그 자체가 무할당 managed record 이므로 <c>TReadWriteLock</c> 으로 감싸지 말고 직접 쓴다.
 ///   </para>
 ///   <para>
-///     <c>TSCSafeObject</c> / <c>TSCReadWriteLock</c> — 락을 <b>인터페이스로 주고받아야</b> 할 때만.
+///     <c>TSafeObject</c> / <c>TReadWriteLock</c> — 락을 <b>인터페이스로 주고받아야</b> 할 때만.
 ///     힙 할당과 참조 카운팅이 붙으므로 그 필요가 없으면 위의 값 타입을 쓴다.
 ///   </para>
 /// </remarks>
@@ -39,13 +39,13 @@ uses
 
 type
   /// <summary>동기화 자료형의 잘못된 사용(락 복사 등)에 발생합니다.</summary>
-  ESCLockError = class(Exception);
+  ELockError = class(Exception);
 
   { [platform] Windows' slim reader/writer lock itself - what the RTL's TLightweightMREW is on Win64. A
     lock in a run-time package must not need TLightweightMREW's Initialize operator: the compiler does
     not import a management operator it calls implicitly from another package (docs\compiler-backlog.md).
     Zero is the unlocked state (SRWLOCK_INIT): a class field or a zeroed record is ready. }
-  TSCSlimLock = record
+  TSlimLock = record
     Value: Pointer;
     procedure BeginRead; inline;
     procedure EndRead; inline;
@@ -56,7 +56,7 @@ type
   end;
 
   /// <summary>배타 락의 획득과 해제를 제공하는 인터페이스다.</summary>
-  ISCLockable = interface
+  ILockable = interface
     ['{51A17E76-B81B-4BB6-B13E-E76625FD1956}']
     /// <summary>배타 락을 획득할 때까지 대기한다.</summary>
     procedure Enter;
@@ -70,7 +70,7 @@ type
   /// <summary>
   ///   다중 읽기 / 단일 쓰기 락 (readers-writers)
   /// </summary>
-  ISCReadWriteLock = interface
+  IReadWriteLock = interface
     ['{7F3A2C19-5D4B-4E8A-9C1F-2B6E8A0D4F35}']
     /// <summary>공유 읽기 락을 획득할 때까지 대기한다. 여러 스레드가 동시에 보유할 수 있다.</summary>
     procedure BeginRead;
@@ -128,18 +128,18 @@ type
   ///     Assert 로 검출한다. <b>공유 보유자는 추적하지 않으므로</b> 공유 재귀는 못 잡는다.
   ///   </para>
   /// </remarks>
-  TSCLock = record
+  TLock = record
   strict private
     { the RTL's slim reader/writer lock (an SRWLOCK on Windows, a pthread rwlock elsewhere) }
-    FLock: TSCSlimLock;
+    FLock: TSlimLock;
   {$IFDEF DEBUG}
     FOwner: TThreadID;
   {$ENDIF}
   public
-    class operator Initialize(out ADest: TSCLock);
+    class operator Initialize(out ADest: TLock);
     /// <summary>락 복사를 막습니다 — 항상 예외를 발생시킵니다.</summary>
-    /// <exception cref="ESCLockError">언제나. 락은 복사할 수 있는 값이 아닙니다.</exception>
-    class operator Assign(var ADest: TSCLock; const [ref] ASrc: TSCLock);
+    /// <exception cref="ELockError">언제나. 락은 복사할 수 있는 값이 아닙니다.</exception>
+    class operator Assign(var ADest: TLock; const [ref] ASrc: TLock);
 
     /// <summary>배타 락을 획득한다. 다른 스레드의 배타/공유 보유가 모두 풀릴 때까지 대기한다.</summary>
     procedure Enter;
@@ -159,14 +159,14 @@ type
   end;
 
   /// <summary>
-  ///   <c>ISCLockable</c> 로 주고받을 수 있는 힙 락 객체. <c>System.TMonitor</c> 기반이라 재진입 가능.
+  ///   <c>ILockable</c> 로 주고받을 수 있는 힙 락 객체. <c>System.TMonitor</c> 기반이라 재진입 가능.
   /// </summary>
   /// <remarks>
-  ///   락을 <b>인터페이스로 전달해야 할 때만</b> 쓴다. 그냥 락이 필요하면 <c>TSCLock</c>(값 타입,
+  ///   락을 <b>인터페이스로 전달해야 할 때만</b> 쓴다. 그냥 락이 필요하면 <c>TLock</c>(값 타입,
   ///   무할당)이 낫고, 이미 있는 객체를 잠그려면 <c>System.TMonitor.Enter(그 객체)</c> 로 충분하다 —
   ///   <b>락 전용 객체를 따로 만들 필요가 없다</b>.
   /// </remarks>
-  TSCSafeObject = class(TInterfacedObject, ISCLockable)
+  TSafeObject = class(TInterfacedObject, ILockable)
   public
     /// <summary>이 객체의 모니터를 획득할 때까지 대기한다. 이미 보유한 스레드도 다시 획득할 수 있다.</summary>
     procedure Enter; inline;
@@ -190,12 +190,12 @@ type
   ///   <para>
   ///     주의: <b>인터페이스가 꼭 필요할 때만 쓴다.</b> 감싸고 있는 <c>TLightweightMREW</c> 자체가
   ///     무할당 managed record 이므로, 필드에 그것을 직접 두면 힙 할당과 참조 카운팅이 사라진다.
-  ///     이 래퍼는 <c>ISCReadWriteLock</c> 으로 주고받기 위한 것이다.
+  ///     이 래퍼는 <c>IReadWriteLock</c> 으로 주고받기 위한 것이다.
   ///   </para>
   /// </remarks>
-  TSCReadWriteLock = class(TInterfacedObject, ISCReadWriteLock)
+  TReadWriteLock = class(TInterfacedObject, IReadWriteLock)
   protected
-    FLock: TSCSlimLock;
+    FLock: TSlimLock;
   public
     /// <summary>공유 읽기 락을 획득할 때까지 대기한다. 여러 스레드가 동시에 보유할 수 있다.</summary>
     procedure BeginRead;
@@ -214,10 +214,10 @@ type
   end;
 
 resourcestring
-  SSyncObjsLockReentrantAssert = 'TSCLock.Enter 재진입 — SRWLOCK 은 비재귀라 자기 자신에 데드락. TCriticalSection 을 사용하라.';
-  SSyncObjsLockNotOwnedAssert = 'TSCLock.Leave 미보유/교차스레드 해제 — Enter 한 스레드에서만 Leave 해야 한다.';
-  SSyncObjsLockReadWhileExclusiveAssert = 'TSCLock.EnterRead 를 배타 보유 중 호출 — SRWLOCK 은 비재귀라 자기 자신에 데드락.';
-  SSyncObjsLockNoCopy = 'TSCLock 은 복사할 수 없습니다 — 잠긴 락이 복제되면 해제가 미정의 동작이 됩니다. 락을 담은 객체를 참조로 전달하십시오.';
+  SSyncObjsLockReentrantAssert = 'TLock.Enter 재진입 — SRWLOCK 은 비재귀라 자기 자신에 데드락. TCriticalSection 을 사용하라.';
+  SSyncObjsLockNotOwnedAssert = 'TLock.Leave 미보유/교차스레드 해제 — Enter 한 스레드에서만 Leave 해야 한다.';
+  SSyncObjsLockReadWhileExclusiveAssert = 'TLock.EnterRead 를 배타 보유 중 호출 — SRWLOCK 은 비재귀라 자기 자신에 데드락.';
+  SSyncObjsLockNoCopy = 'TLock 은 복사할 수 없습니다 — 잠긴 락이 복제되면 해제가 미정의 동작이 됩니다. 락을 담은 객체를 참조로 전달하십시오.';
 
 implementation
 
@@ -232,32 +232,32 @@ procedure AcquireSRWLockExclusive(var ALock: Pointer); stdcall; external 'kernel
 procedure ReleaseSRWLockExclusive(var ALock: Pointer); stdcall; external 'kernel32.dll';
 function TryAcquireSRWLockExclusive(var ALock: Pointer): ByteBool; stdcall; external 'kernel32.dll';
 
-procedure TSCSlimLock.BeginRead;
+procedure TSlimLock.BeginRead;
 begin
   AcquireSRWLockShared(Value);
 end;
 
-procedure TSCSlimLock.EndRead;
+procedure TSlimLock.EndRead;
 begin
   ReleaseSRWLockShared(Value);
 end;
 
-function TSCSlimLock.TryBeginRead: Boolean;
+function TSlimLock.TryBeginRead: Boolean;
 begin
   Result := TryAcquireSRWLockShared(Value);
 end;
 
-procedure TSCSlimLock.BeginWrite;
+procedure TSlimLock.BeginWrite;
 begin
   AcquireSRWLockExclusive(Value);
 end;
 
-procedure TSCSlimLock.EndWrite;
+procedure TSlimLock.EndWrite;
 begin
   ReleaseSRWLockExclusive(Value);
 end;
 
-function TSCSlimLock.TryBeginWrite: Boolean;
+function TSlimLock.TryBeginWrite: Boolean;
 begin
   Result := TryAcquireSRWLockExclusive(Value);
 end;
@@ -297,8 +297,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLock'}
-class operator TSCLock.Initialize(out ADest: TSCLock);
+{$REGION 'TLock'}
+class operator TLock.Initialize(out ADest: TLock);
 begin
   { the lock starts unlocked (SRWLOCK_INIT) }
   ADest.FLock.Value := nil;
@@ -307,15 +307,15 @@ begin
   {$ENDIF}
 end;
 
-class operator TSCLock.Assign(var ADest: TSCLock; const [ref] ASrc: TSCLock);
+class operator TLock.Assign(var ADest: TLock; const [ref] ASrc: TLock);
 begin
   { 주의: 조용히 복사되면 잠긴 SRWLOCK 이 복제돼 어느 쪽을 해제해도 미정의 동작이 된다.
     "값 복사 금지" 를 문서로만 두면 컴파일러가 아무 말도 하지 않으므로 여기서 세운다.
     락을 옮겨야 한다면 락이 아니라 락을 소유한 객체를 참조로 넘겨야 한다. }
-  raise ESCLockError.Create(SRes(@SSyncObjsLockNoCopy));
+  raise ELockError.Create(SRes(@SSyncObjsLockNoCopy));
 end;
 
-procedure TSCLock.Enter;
+procedure TLock.Enter;
 begin
   {$IFDEF DEBUG}
   Assert(FOwner <> Winapi.Windows.GetCurrentThreadId,
@@ -329,7 +329,7 @@ begin
   {$ENDIF}
 end;
 
-procedure TSCLock.Leave;
+procedure TLock.Leave;
 begin
   {$IFDEF DEBUG}
   Assert(FOwner = Winapi.Windows.GetCurrentThreadId,
@@ -340,7 +340,7 @@ begin
   FLock.EndWrite;
 end;
 
-function TSCLock.TryEnter: Boolean;
+function TLock.TryEnter: Boolean;
 begin
   Result := FLock.TryBeginWrite;
 
@@ -352,7 +352,7 @@ begin
   {$ENDIF}
 end;
 
-procedure TSCLock.EnterRead;
+procedure TLock.EnterRead;
 begin
   {$IFDEF DEBUG}
   { 배타 보유 중 공유 획득도 자기 자신에 데드락한다. 공유 보유자는 추적하지 않으므로
@@ -364,63 +364,63 @@ begin
   FLock.BeginRead;
 end;
 
-procedure TSCLock.LeaveRead;
+procedure TLock.LeaveRead;
 begin
   FLock.EndRead;
 end;
 
-function TSCLock.TryEnterRead: Boolean;
+function TLock.TryEnterRead: Boolean;
 begin
   Result := FLock.TryBeginRead;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSafeObject'}
+{$REGION 'TSafeObject'}
 { 주의: 자기 자신을 모니터 대상으로 쓴다. TMonitor 는 아무 TObject 에나 걸 수 있으므로
   잠금용 더미 객체를 따로 만들 필요가 없다(인스턴스마다 힙 할당 하나를 아낀다). }
-procedure TSCSafeObject.Enter;
+procedure TSafeObject.Enter;
 begin
   System.TMonitor.Enter(Self);
 end;
 
-procedure TSCSafeObject.Leave;
+procedure TSafeObject.Leave;
 begin
   System.TMonitor.Exit(Self);
 end;
 
-function TSCSafeObject.TryEnter: Boolean;
+function TSafeObject.TryEnter: Boolean;
 begin
   Result := System.TMonitor.TryEnter(Self);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCReadWriteLock'}
-procedure TSCReadWriteLock.BeginRead;
+{$REGION 'TReadWriteLock'}
+procedure TReadWriteLock.BeginRead;
 begin
   FLock.BeginRead;
 end;
 
-function TSCReadWriteLock.TryBeginRead: Boolean;
+function TReadWriteLock.TryBeginRead: Boolean;
 begin
   Result := FLock.TryBeginRead;
 end;
 
-procedure TSCReadWriteLock.EndRead;
+procedure TReadWriteLock.EndRead;
 begin
   FLock.EndRead;
 end;
 
-procedure TSCReadWriteLock.BeginWrite;
+procedure TReadWriteLock.BeginWrite;
 begin
   FLock.BeginWrite;
 end;
 
-function TSCReadWriteLock.TryBeginWrite: Boolean;
+function TReadWriteLock.TryBeginWrite: Boolean;
 begin
   Result := FLock.TryBeginWrite;
 end;
 
-procedure TSCReadWriteLock.EndWrite;
+procedure TReadWriteLock.EndWrite;
 begin
   FLock.EndWrite;
 end;

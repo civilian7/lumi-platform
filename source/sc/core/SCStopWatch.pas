@@ -37,20 +37,20 @@ uses
 
 type
   /// <summary>구간 하나의 기록.</summary>
-  TSCStopWatchLap = record
+  TStopWatchLap = record
     /// <summary>구간 이름(<c>Lap</c> 에 넘긴 라벨).</summary>
     Name: string;
     /// <summary>구간에 걸린 시간(마이크로초).</summary>
     Micros: Int64;
   end;
 
-  TSCStopWatchLaps = TArray<TSCStopWatchLap>;
+  TStopWatchLaps = TArray<TStopWatchLap>;
 
   /// <summary>고해상도 카운터로 전체 경과 시간과 구간별 소요 시간을 측정하고 구간 기록을 모으는 레코드.</summary>
   TSCStopWatch = record
   private
     FLapTick: Int64;
-    FLaps: TSCStopWatchLaps;
+    FLaps: TStopWatchLaps;
     FStartTick: Int64;
     FStartTime: TDateTime;
     FTag: string;
@@ -117,7 +117,7 @@ type
 
     /// <summary>모아 둔 구간(측정 순서 그대로).</summary>
     /// <remarks>직접 집계·저장할 때 쓴다. <see cref="Report"/> 는 이것을 정렬해 낸다.</remarks>
-    property Laps: TSCStopWatchLaps read FLaps;
+    property Laps: TStopWatchLaps read FLaps;
   end;
 
 implementation
@@ -221,7 +221,7 @@ procedure TSCStopWatch.Mark(const ALabel: string);
 begin
   var LUs := LapUs;
 
-  var LRec: TSCStopWatchLap;
+  var LRec: TStopWatchLap;
   LRec.Name := ALabel;
   LRec.Micros := LUs;
 
@@ -288,9 +288,9 @@ begin
 
   { 주의: 원본 순서를 흩지 않는다 — Laps 는 측정 순서 그대로여야 호출측이 흐름을 읽는다. }
   var LSorted := Copy(FLaps);
-  TArray.Sort<TSCStopWatchLap>(LSorted,
-    TComparer<TSCStopWatchLap>.Construct(
-      function(const A, B: TSCStopWatchLap): Integer
+  TArray.Sort<TStopWatchLap>(LSorted,
+    TComparer<TStopWatchLap>.Construct(
+      function(const A, B: TStopWatchLap): Integer
       begin
         { 내림차순 — 뺄셈으로 만들지 않는다. Int64 차가 Integer 범위를 넘을 수 있다. }
         if B.Micros > A.Micros then

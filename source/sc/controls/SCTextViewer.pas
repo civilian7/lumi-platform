@@ -24,7 +24,7 @@ uses
   SCDirect2D,
   SCScrollController,
   SCTheme,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -34,7 +34,7 @@ type
   ///   경량 읽기 전용 텍스트 뷰어
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTextViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget)
+  TTextViewer = class(TSCCustomControl, ISCAccessible, IEditTarget)
   private
     FCharWidth: Integer;
     FLeftOffset: Integer;
@@ -106,31 +106,31 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 읽기전용 텍스트 뷰어(Value=Text).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
 
     /// <summary>선택 영역을 클립보드에 복사합니다. 선택이 없으면 아무 일도 하지 않습니다.</summary>
     procedure CopySelection;
-    // ISCEditTarget — 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
+    // IEditTarget — 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
     /// <summary>항상 거짓 — 뷰어는 읽기 전용이다.</summary>
     function  CanCut: Boolean;
     /// <summary>선택 영역이 있으면 참.</summary>
@@ -822,7 +822,7 @@ begin
   Invalidate;
 end;
 
-function TTextViewer.UIARole: TSCUIARole;
+function TTextViewer.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -841,7 +841,7 @@ begin
   Result := GetText;
 end;
 
-function TTextViewer.UIAPatterns: TSCUIAPatterns;
+function TTextViewer.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -856,7 +856,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TTextViewer.UIAToggleState: TSCUIAToggle;
+function TTextViewer.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -876,7 +876,7 @@ begin
   // 읽기 전용 뷰어 — Value 설정 무시(no-op).
 end;
 
-function TTextViewer.UIAElements: TSCUIAElements;
+function TTextViewer.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -911,9 +911,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TTextViewer.UIARange: TSCUIARange;
+function TTextViewer.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TTextViewer.UIARangeSetValue(const AValue: Double);
@@ -933,7 +933,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TTextViewer (ISCEditTarget)'}
+{$REGION 'TTextViewer (IEditTarget)'}
 function TTextViewer.CanCut: Boolean;
 begin
   { 읽기 전용 — 잘라낼 수 없다. }

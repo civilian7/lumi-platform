@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   전역 블링킹 매니저. 등록된 ISCBlinkable 컨트롤에 타이머 기반 깜빡임을 브로드캐스팅합니다.
+///   전역 블링킹 매니저. 등록된 IBlinkable 컨트롤에 타이머 기반 깜빡임을 브로드캐스팅합니다.
 /// </summary>
 unit SCBlink;
 
@@ -16,7 +16,7 @@ type
   /// <summary>
   ///   블링킹 대상 컨트롤이 구현하는 인터페이스.
   /// </summary>
-  ISCBlinkable = interface
+  IBlinkable = interface
     ['{A3E7F1D2-8B4C-4E5A-9D6F-1C2A3B4D5E6F}']
     /// <summary>
     ///   블링킹 틱. AVisible=True이면 표시, False이면 숨김.
@@ -35,7 +35,7 @@ type
     class destructor Destroy;
   private
     FBlinkOn: Boolean;
-    FItems: TList<ISCBlinkable>;
+    FItems: TList<IBlinkable>;
     FInterval: Integer;
     FTimerHandle: NativeUInt;
 
@@ -50,15 +50,15 @@ type
     /// <summary>
     ///   블링킹 대상을 등록합니다. 첫 등록 시 타이머가 시작됩니다.
     /// </summary>
-    procedure Register(const AItem: ISCBlinkable);
+    procedure Register(const AItem: IBlinkable);
     /// <summary>
     ///   블링킹 대상을 해제합니다. 등록된 항목이 없으면 타이머가 중지됩니다.
     /// </summary>
-    procedure Unregister(const AItem: ISCBlinkable);
+    procedure Unregister(const AItem: IBlinkable);
     /// <summary>
     ///   등록 여부를 확인합니다.
     /// </summary>
-    function IsRegistered(const AItem: ISCBlinkable): Boolean;
+    function IsRegistered(const AItem: IBlinkable): Boolean;
 
     /// <summary>
     ///   블링킹 간격 (밀리초). 기본 500ms. 250 보다 짧으면 250 으로 둔다.
@@ -106,7 +106,7 @@ constructor TBlinkManager.Create;
 begin
   inherited;
 
-  FItems := TList<ISCBlinkable>.Create;
+  FItems := TList<IBlinkable>.Create;
   FInterval := 500;
   FBlinkOn := True;
   GBlinkManager := Self;
@@ -121,7 +121,7 @@ begin
   inherited;
 end;
 
-procedure TBlinkManager.Register(const AItem: ISCBlinkable);
+procedure TBlinkManager.Register(const AItem: IBlinkable);
 begin
   if FItems.Contains(AItem) then
     Exit;
@@ -131,7 +131,7 @@ begin
     StartTimer;
 end;
 
-procedure TBlinkManager.Unregister(const AItem: ISCBlinkable);
+procedure TBlinkManager.Unregister(const AItem: IBlinkable);
 begin
   FItems.Remove(AItem);
   { 해제 시 표시 상태로 복원 }
@@ -140,7 +140,7 @@ begin
     StopTimer;
 end;
 
-function TBlinkManager.IsRegistered(const AItem: ISCBlinkable): Boolean;
+function TBlinkManager.IsRegistered(const AItem: IBlinkable): Boolean;
 begin
   Result := FItems.Contains(AItem);
 end;

@@ -54,7 +54,7 @@ type
   );
 
   /// <summary>스크롤박스 배경 색·이미지·표시모드 그룹 프로퍼티. 값은 소유 박스의 필드/세터에 위임한다.</summary>
-  TScrollBackground = class(TSCProperty)
+  TScrollBackground = class(TProperty)
   private
     FBox: TScrollBox;
     function  GetColor: TColor;
@@ -117,24 +117,24 @@ type
     function  PaintedBgColor: TColor; override;
 
     // ISCAccessible — 범용 스크롤 컨테이너(urPane). 자식은 windowed host 로 자동 노출된다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -696,7 +696,7 @@ begin
   DrawBorder;
 end;
 
-function TScrollBox.UIARole: TSCUIARole;
+function TScrollBox.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -715,7 +715,7 @@ begin
   Result := '';
 end;
 
-function TScrollBox.UIAPatterns: TSCUIAPatterns;
+function TScrollBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upScroll];
 end;
@@ -730,7 +730,7 @@ begin
   // 범용 컨테이너 — Invoke 패턴 미지원(no-op).
 end;
 
-function TScrollBox.UIAToggleState: TSCUIAToggle;
+function TScrollBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -750,7 +750,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TScrollBox.UIAElements: TSCUIAElements;
+function TScrollBox.UIAElements: TUIAElements;
 begin
   // 자식은 windowed host 로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
@@ -786,9 +786,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TScrollBox.UIARange: TSCUIARange;
+function TScrollBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TScrollBox.UIARangeSetValue(const AValue: Double);

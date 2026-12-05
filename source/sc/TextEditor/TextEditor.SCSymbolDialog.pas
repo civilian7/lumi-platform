@@ -39,9 +39,9 @@ uses
 
 type
   /// <summary>거른 문자들을 격자로 늘어놓고 하나를 고르게 하는 컨트롤.</summary>
-  TSCSymbolGrid = class(TSCCustomControl)
+  TSymbolGrid = class(TSCCustomControl)
   strict private
-    FItems: TSCSymbolItems;
+    FItems: TSymbolItems;
     /// <summary>키보드·선택 자리. 호버와 <b>따로</b> 둔다 — 하나로 합치면 마우스가 지나가기만 해도
     ///   선택이 바뀌어, 아래 설명 줄이 손도 대지 않은 것을 가리킨다.</summary>
     FIndex: Integer;
@@ -54,7 +54,7 @@ type
 
     function  GetCols: Integer;
     function  GetRows: Integer;
-    function  GetSelected: TSCSymbolItem;
+    function  GetSelected: TSymbolItem;
     function  MaxScroll: Integer;
     procedure SetIndex(AValue: Integer);
     procedure SetScrollY(AValue: Integer);
@@ -90,14 +90,14 @@ type
     /// <summary>고른 칸이 화면 안에 들어오도록 스크롤한다.</summary>
     procedure EnsureVisible;
     /// <summary>보여 줄 것을 갈아 끼운다. 자리는 맨 앞으로 돌아간다.</summary>
-    procedure SetItems(const AValue: TSCSymbolItems);
+    procedure SetItems(const AValue: TSymbolItems);
     /// <summary>세로 스크롤을 다룰 때 필요한 값 — 창이 스크롤바에 실어 준다.</summary>
     function  ContentHeight: Integer;
 
     property Count: Integer read GetRows;
     property ItemIndex: Integer read FIndex write SetIndex;
     /// <summary>고른 항목. 고른 것이 없으면 빈 레코드.</summary>
-    property Selected: TSCSymbolItem read GetSelected;
+    property Selected: TSymbolItem read GetSelected;
     property ScrollY: Integer read FScrollY write SetScrollY;
 
     /// <summary>고른 자리가 바뀔 때.</summary>
@@ -107,10 +107,10 @@ type
   end;
 
   /// <summary>이모지·기호를 골라 넣는 대화상자.</summary>
-  TSCSymbolDialog = class(TDialog)
+  TSymbolDialog = class(TDialog)
   private
     FGroups: TListBox;
-    FGrid: TSCSymbolGrid;
+    FGrid: TSymbolGrid;
     FBar: TScrollBar;
     { 담은 것 — 푸터 왼쪽의 편집 칸. 「무엇을 골랐는지」가 눈에 보여야 여러 개를 담을 마음이 든다.
       주의: <b>손으로 고칠 수 있다</b>(사용자 지시 2026-09-23 — 「하나 빼기」 단추 대신 칸에서 직접 지운다).
@@ -163,7 +163,7 @@ type
     class function Execute(out AText: string): Boolean; static;
   end;
 
-/// <summary>이모지·기호를 하나 고른다 — <see cref="TSCSymbolDialog.Execute"/> 의 짧은 이름.</summary>
+/// <summary>이모지·기호를 하나 고른다 — <see cref="TSymbolDialog.Execute"/> 의 짧은 이름.</summary>
 function SCPickSymbol(out AText: string): Boolean;
 
 resourcestring
@@ -208,9 +208,9 @@ const
   LIST_RECENT = 1;
   LIST_FIRST_GROUP = 2;
 
-{$REGION 'TSCSymbolGrid'}
+{$REGION 'TSymbolGrid'}
 
-constructor TSCSymbolGrid.Create(AOwner: TComponent);
+constructor TSymbolGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -221,34 +221,34 @@ begin
   TabStop := True;
 end;
 
-procedure TSCSymbolGrid.CreateParams(var Params: TCreateParams);
+procedure TSymbolGrid.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
   Params.Style := Params.Style or WS_TABSTOP;
 end;
 
-function TSCSymbolGrid.GetCols: Integer;
+function TSymbolGrid.GetCols: Integer;
 begin
   Result := Max(1, (ClientWidth - Sc(4)) div Sc(FCellSize));
 end;
 
-function TSCSymbolGrid.GetRows: Integer;
+function TSymbolGrid.GetRows: Integer;
 begin
   Result := (Length(FItems) + GetCols - 1) div GetCols;
 end;
 
-function TSCSymbolGrid.ContentHeight: Integer;
+function TSymbolGrid.ContentHeight: Integer;
 begin
   Result := GetRows * Sc(FCellSize) + Sc(4);
 end;
 
-function TSCSymbolGrid.MaxScroll: Integer;
+function TSymbolGrid.MaxScroll: Integer;
 begin
   Result := Max(0, ContentHeight - ClientHeight);
 end;
 
-function TSCSymbolGrid.CellRect(AIndex: Integer): TRect;
+function TSymbolGrid.CellRect(AIndex: Integer): TRect;
 begin
   var LCols := GetCols;
   var LSize := Sc(FCellSize);
@@ -260,7 +260,7 @@ begin
   Result := Rect(LX, LY, LX + LSize, LY + LSize);
 end;
 
-function TSCSymbolGrid.IndexAt(AX, AY: Integer): Integer;
+function TSymbolGrid.IndexAt(AX, AY: Integer): Integer;
 begin
   var LCols := GetCols;
   var LSize := Sc(FCellSize);
@@ -280,17 +280,17 @@ begin
   end;
 end;
 
-function TSCSymbolGrid.GetSelected: TSCSymbolItem;
+function TSymbolGrid.GetSelected: TSymbolItem;
 begin
   if (FIndex >= 0) and (FIndex <= High(FItems)) then
   begin
     Exit(FItems[FIndex]);
   end;
 
-  Result := Default(TSCSymbolItem);
+  Result := Default(TSymbolItem);
 end;
 
-procedure TSCSymbolGrid.SetItems(const AValue: TSCSymbolItems);
+procedure TSymbolGrid.SetItems(const AValue: TSymbolItems);
 begin
   FItems := AValue;
   FHoverIndex := -1;
@@ -311,7 +311,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.SetIndex(AValue: Integer);
+procedure TSymbolGrid.SetIndex(AValue: Integer);
 begin
   if Length(FItems) = 0 then
   begin
@@ -337,7 +337,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.SetScrollY(AValue: Integer);
+procedure TSymbolGrid.SetScrollY(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, MaxScroll);
 
@@ -350,7 +350,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSymbolGrid.EnsureVisible;
+procedure TSymbolGrid.EnsureVisible;
 begin
   if FIndex < 0 then
   begin
@@ -373,7 +373,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.Resize;
+procedure TSymbolGrid.Resize;
 begin
   inherited;
 
@@ -383,12 +383,12 @@ begin
   Invalidate;
 end;
 
-function TSCSymbolGrid.WantKeyDlgCode: Word;
+function TSymbolGrid.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCSymbolGrid.CMWantSpecialKey(var AMsg: TCMWantSpecialKey);
+procedure TSymbolGrid.CMWantSpecialKey(var AMsg: TCMWantSpecialKey);
 begin
   inherited;
 
@@ -398,7 +398,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.CMMouseLeave(var AMsg: TMessage);
+procedure TSymbolGrid.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -410,7 +410,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.DblClick;
+procedure TSymbolGrid.DblClick;
 begin
   inherited;
 
@@ -420,7 +420,7 @@ begin
   end;
 end;
 
-function TSCSymbolGrid.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TSymbolGrid.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   ScrollY := FScrollY - (AWheelDelta div WHEEL_DELTA) * Sc(FCellSize);
@@ -428,7 +428,7 @@ begin
   Result := True;
 end;
 
-procedure TSCSymbolGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TSymbolGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -469,7 +469,7 @@ begin
   ItemIndex := EnsureRange(LNew, 0, High(FItems));
 end;
 
-procedure TSCSymbolGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSymbolGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSymbolGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -505,7 +505,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolGrid.UpdateHoverHint;
+procedure TSymbolGrid.UpdateHoverHint;
 begin
   { 주의: <b>아래 설명 줄만으로는 모자란다.</b> 그 줄은 <b>고른 것</b>을 가리키는데(FIndex),
     눈은 <b>가리킨 것</b>을 보고 있다(FHoverIndex) — 격자를 훑는 동안 손은 아직 아무것도
@@ -536,7 +536,7 @@ begin
     그 뒤로 부모 설정을 따라가지 않는다. 힌트가 비면 VCL 이 알아서 안 띄운다. }
 end;
 
-procedure TSCSymbolGrid.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TSymbolGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('control.bg'));
 
@@ -588,9 +588,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSymbolDialog'}
+{$REGION 'TSymbolDialog'}
 
-procedure TSCSymbolDialog.InitializeNewForm;
+procedure TSymbolDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -598,7 +598,7 @@ begin
   KeyPreview := True;
 end;
 
-procedure TSCSymbolDialog.CreateControls;
+procedure TSymbolDialog.CreateControls;
 begin
   { 주의: <b><c>InitializeNewForm</c> 에서 짓지 않는다.</b> 거기서는 PPI 가 아직 96 인데, 짓는 도중
     <c>ClientWidth</c> 대입이 창 핸들을 만들면 VCL 이 PPI 를 모니터 값으로 올리며 <b>자식만</b>
@@ -611,7 +611,7 @@ begin
   BuildContent;
 end;
 
-procedure TSCSymbolDialog.BuildContent;
+procedure TSymbolDialog.BuildContent;
 begin
   { 주의: <b>창 크기를 내용에서 거꾸로 내지 않는다</b>(LumiMD 사용자 지시 2026-09-23: 「창 크기를
     통일하고, 좌측 사이드바의 선택방법도 통일」). 코드 조각·클립아트 창과 나란히 쓰이는데
@@ -680,7 +680,7 @@ begin
   FBar.Width := Sc(CBarW);
   FBar.OnChange := DoBarChange;
 
-  FGrid := LGridBox.AddControl<TSCSymbolGrid>('grdSymbols', '', alClient);
+  FGrid := LGridBox.AddControl<TSymbolGrid>('grdSymbols', '', alClient);
   FGrid.OnChange := DoGridChange;
   FGrid.OnChoose := DoGridChoose;
 
@@ -688,7 +688,7 @@ begin
   Height := Sc(CDlgH);
 end;
 
-procedure TSCSymbolDialog.LayoutFooter;
+procedure TSymbolDialog.LayoutFooter;
 begin
   if not Assigned(FFooter) or not Assigned(FBasket) then
   begin
@@ -715,7 +715,7 @@ begin
     Max(Sc(80), LRight - Sc(CGap * 2) - LLeft), LHeight);
 end;
 
-procedure TSCSymbolDialog.Resize;
+procedure TSymbolDialog.Resize;
 begin
   inherited;
 
@@ -728,7 +728,7 @@ begin
   LayoutFooter;
 end;
 
-procedure TSCSymbolDialog.Refill;
+procedure TSymbolDialog.Refill;
 begin
   if FFilling then
   begin
@@ -743,7 +743,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolDialog.RefillCore;
+procedure TSymbolDialog.RefillCore;
 begin
   var LGroup := -1;
 
@@ -764,7 +764,7 @@ begin
   SyncBar;
 end;
 
-procedure TSCSymbolDialog.SyncBar;
+procedure TSymbolDialog.SyncBar;
 begin
   FSyncing := True;
   try
@@ -778,12 +778,12 @@ begin
   end;
 end;
 
-procedure TSCSymbolDialog.DoGroupSelect(ASender: TObject; AIndex: Integer);
+procedure TSymbolDialog.DoGroupSelect(ASender: TObject; AIndex: Integer);
 begin
   Refill;
 end;
 
-procedure TSCSymbolDialog.DoGridChange(ASender: TObject);
+procedure TSymbolDialog.DoGridChange(ASender: TObject);
 begin
   if not FSyncing then
   begin
@@ -791,14 +791,14 @@ begin
   end;
 end;
 
-procedure TSCSymbolDialog.DoGridChoose(ASender: TObject);
+procedure TSymbolDialog.DoGridChoose(ASender: TObject);
 begin
   { 주의: <b>두 번 누르는 것은 「담기」이지 「끝내기」가 아니다.</b> 예전에는 여기서 창을 닫았는데,
     이모지는 여러 개를 잇달아 넣는 일이 잦아 그때마다 창을 다시 열어야 했다(사용자 지시). }
   PickCurrent;
 end;
 
-procedure TSCSymbolDialog.PickCurrent;
+procedure TSymbolDialog.PickCurrent;
 begin
   var LItem := FGrid.Selected;
 
@@ -817,7 +817,7 @@ begin
   DoBasketChange(FBasket);
 end;
 
-procedure TSCSymbolDialog.DoBarChange(ASender: TObject);
+procedure TSymbolDialog.DoBarChange(ASender: TObject);
 begin
   if FSyncing then
   begin
@@ -827,7 +827,7 @@ begin
   FGrid.ScrollY := FBar.Position;
 end;
 
-procedure TSCSymbolDialog.DoBasketChange(ASender: TObject);
+procedure TSymbolDialog.DoBasketChange(ASender: TObject);
 begin
   { 주의: <b>담은 것이 있을 때만 확인을 켠다</b>(LumiMD 사용자 지시 2026-09-23). 예전에는 빈 채로
     눌러도 격자가 가리키는 글자를 대신 넣었는데, 격자에는 늘 무언가가 가리켜져 있어서
@@ -835,7 +835,7 @@ begin
   FFooter.BtnOK.Enabled := FBasket.Text <> '';
 end;
 
-procedure TSCSymbolDialog.DoFooterClick(AButton: TDialogButton);
+procedure TSymbolDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton <> dbOK then
   begin
@@ -854,7 +854,7 @@ begin
   ModalResult := mrOk;
 end;
 
-procedure TSCSymbolDialog.DoShow;
+procedure TSymbolDialog.DoShow;
 begin
   inherited;
 
@@ -877,7 +877,7 @@ begin
   end;
 end;
 
-procedure TSCSymbolDialog.DoStartUp;
+procedure TSymbolDialog.DoStartUp;
 begin
   inherited;
 
@@ -885,7 +885,7 @@ begin
   LayoutFooter;
 end;
 
-procedure TSCSymbolDialog.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TSymbolDialog.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   { Enter 는 「지금 가리키는 글자 담기」다 — 기본 단추로 새어 나가지 않게 폼이 먼저 받는다.
     주의: 담은 것 칸에서 누른 Enter 만은 확인이다 — 거기서 고치던 사람은 끝내려는 것이다. }
@@ -900,11 +900,11 @@ begin
   inherited;
 end;
 
-class function TSCSymbolDialog.Execute(out AText: string): Boolean;
+class function TSymbolDialog.Execute(out AText: string): Boolean;
 begin
   AText := '';
 
-  var LDlg := TSCSymbolDialog.CreateNew(nil);
+  var LDlg := TSymbolDialog.CreateNew(nil);
   try
     Result := LDlg.ShowModal = mrOk;
 
@@ -932,7 +932,7 @@ end;
 
 function SCPickSymbol(out AText: string): Boolean;
 begin
-  Result := TSCSymbolDialog.Execute(AText);
+  Result := TSymbolDialog.Execute(AText);
 end;
 
 end.

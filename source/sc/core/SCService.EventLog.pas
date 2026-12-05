@@ -3,7 +3,7 @@
 ///   시작 완료 · 정지 · 시작 실패 · 처리되지 않은 예외 — 을 남기는 얇은 래퍼.
 /// </summary>
 /// <remarks>
-///   주의: <c>TSCEventLog</c> 의 모든 public 메서드는 예외를 <b>절대</b> 밖으로
+///   주의: <c>TEventLog</c> 의 모든 public 메서드는 예외를 <b>절대</b> 밖으로
 ///   내보내지 않는다. 이 클래스를 부르는 자리는 서비스 시작·정지 경로다 —
 ///   「알리기」에 실패했다고 서비스 자체가 죽으면 본말이 뒤집힌다. 실패는
 ///   삼키되, 가능하면 <c>SCLog</c> 로 대신 남긴다(생성자·<c>Write</c> 모두).
@@ -26,7 +26,7 @@ uses
 const
   // 주의: 서비스 생애 사건 ID — 우리가 정한 값이다(Windows 가 강제하지 않는다).
   //   한자리에 모아 둔다 — 흩어지면 이벤트 뷰어에서 ID 만 보고 무엇인지
-  //   되짚어야 한다. Task 3 부터는 TSCServiceLifecycleEvent → (심각도, ID) 매핑의
+  //   되짚어야 한다. Task 3 부터는 TServiceLifecycleEvent → (심각도, ID) 매핑의
   //   내부 값으로만 쓰인다 — 바깥에는 열거형 하나만 노출한다(아래 참조).
   //     1 = 시작 완료
   //     2 = 정지
@@ -40,13 +40,13 @@ const
 type
   /// <summary>이벤트 뷰어에 남길 서비스 생애 사건. 심각도와 이벤트 ID 가 이 값 하나로 정해진다.</summary>
   /// <remarks>
-  ///   주의: <c>TSCEventLog.Write</c> 는 처음에 심각도(<c>TSCEventLogKind</c>)와 ID(<c>DWORD</c>)를
+  ///   주의: <c>TEventLog.Write</c> 는 처음에 심각도(<c>TSCEventLogKind</c>)와 ID(<c>DWORD</c>)를
   ///   따로 받았다 — <c>Write(elkInfo, SC_SVC_EVENTID_EXCEPTION, …)</c> 처럼 심각도와 ID 가
-  ///   어긋난 짝도 컴파일이 그대로 통과했다. <c>TSCService</c>(Task 3)의 부르는 자리 넷이
+  ///   어긋난 짝도 컴파일이 그대로 통과했다. <c>TService</c>(Task 3)의 부르는 자리 넷이
   ///   전부 <b>컴파일 타임에 고정된 짝</b>만 쓰고(런타임에 짝을 고르는 자리가 없다), 이
   ///   열거형 하나로 합쳐 어긋난 짝 자체가 나올 수 없게 했다.
   /// </remarks>
-  TSCServiceLifecycleEvent = (
+  TServiceLifecycleEvent = (
     /// <summary>시작 완료 — Info, ID 1.</summary>
     sleStart,
     /// <summary>정지 — Info, ID 2.</summary>
@@ -61,7 +61,7 @@ type
   ///   <c>RegisterEventSource</c>/<c>ReportEvent</c>/<c>DeregisterEventSource</c> 를
   ///   감싼 얇은 래퍼. 인스턴스 하나가 소스 핸들 하나를 들고 있는다.
   /// </summary>
-  TSCEventLog = class
+  TEventLog = class
   private
     FHandle: THandle;
     FSource: string;
@@ -89,7 +89,7 @@ type
     ///   파일 로그(<c>SCLog</c>)를 <b>대체하지 않으므로</b>, 통로 하나가
     ///   죽어도 사건 자체의 기록은 사라지지 않는다.
     /// </remarks>
-    procedure Write(AEvent: TSCServiceLifecycleEvent; const AText: string);
+    procedure Write(AEvent: TServiceLifecycleEvent; const AText: string);
   end;
 
 implementation
@@ -99,8 +99,8 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCEventLog'}
-constructor TSCEventLog.Create(const ASource: string);
+{$REGION 'TEventLog'}
+constructor TEventLog.Create(const ASource: string);
 begin
   inherited Create;
 
@@ -138,7 +138,7 @@ begin
   end;
 end;
 
-destructor TSCEventLog.Destroy;
+destructor TEventLog.Destroy;
 begin
   if FHandle <> 0 then
   begin
@@ -153,7 +153,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCEventLog.Write(AEvent: TSCServiceLifecycleEvent; const AText: string);
+procedure TEventLog.Write(AEvent: TServiceLifecycleEvent; const AText: string);
 begin
   if FHandle = 0 then
   begin

@@ -355,7 +355,7 @@ type
   ///   <c>OnEventClick</c> 으로 자기 편집 화면을 여는 편이 낫습니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TScheduler = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TScheduler = class(TSCCustomControl, ISCAccessible, INavigateTarget)
   private
     FEvents: TSchedulerEvents;
     FWeekOptions: TCalendarWeekOptions;
@@ -490,24 +490,24 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 일정 하나하나를 요소로 노출한다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -517,9 +517,9 @@ type
 
     /// <summary>오늘이 보이도록 이동합니다.</summary>
     procedure GoToday;
-    /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 할 수 있는가(INavigateTarget).</summary>
     function  CanNavigate(ACommand: TNavigateCommand): Boolean;
-    /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 수행한다(INavigateTarget).</summary>
     procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>다음 기간(월 뷰=다음 달, 주 뷰=다음 주, 일 뷰=다음 날)으로 이동합니다.</summary>
@@ -2887,7 +2887,7 @@ begin
   end;
 end;
 
-function TScheduler.UIARole: TSCUIARole;
+function TScheduler.UIARole: TUIARole;
 begin
   Result := urTable;
 end;
@@ -2906,7 +2906,7 @@ begin
   Result := PeriodCaption;
 end;
 
-function TScheduler.UIAPatterns: TSCUIAPatterns;
+function TScheduler.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -2921,7 +2921,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TScheduler.UIAToggleState: TSCUIAToggle;
+function TScheduler.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2941,9 +2941,9 @@ begin
   // 읽기 전용 — 무동작.
 end;
 
-function TScheduler.UIAElements: TSCUIAElements;
+function TScheduler.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FHitRects.Count = 0 then
@@ -2951,7 +2951,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FHitRects.Count - 1 do
     begin
@@ -2960,7 +2960,7 @@ begin
       var LTopLeft := ClientToScreen(LR.TopLeft);
       var LBotRight := ClientToScreen(LR.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := LEvent.Caption;
@@ -3033,9 +3033,9 @@ begin
   // 토글 개념 없음(no-op).
 end;
 
-function TScheduler.UIARange: TSCUIARange;
+function TScheduler.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TScheduler.UIARangeSetValue(const AValue: Double);
@@ -3055,7 +3055,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TScheduler (ISCNavigateTarget)'}
+{$REGION 'TScheduler (INavigateTarget)'}
 function TScheduler.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   Result := ACommand in [nvPrior, nvNext, nvToday];

@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>객체·레코드를 상세로 남기는 <c>TSCLog</c> 확장.</summary>
-  TSCLogObjectHelper = class helper for TSCLog
+  TLogObjectHelper = class helper for TSCLog
   public
     /// <summary>객체를 상세로 남긴다 — 컴포넌트는 DFM, 그 밖은 필드 JSON.</summary>
     /// <param name="AText">한 줄 메시지.</param>
@@ -105,7 +105,7 @@ begin
   end;
 end;
 
-procedure TSCLogObjectHelper.LogObject(const AText: string; AObject: TObject; ALevel: TLogLevel; const ATag: string);
+procedure TLogObjectHelper.LogObject(const AText: string; AObject: TObject; ALevel: TLogLevel; const ATag: string);
 var
   LType: string;
 begin
@@ -118,7 +118,7 @@ begin
   LogDetail(AText, LDetail, ALevel, ATag, LType);
 end;
 
-procedure TSCLogObjectHelper.LogValue<T>(const AText: string; const AValue: T; ALevel: TLogLevel; const ATag: string);
+procedure TLogObjectHelper.LogValue<T>(const AText: string; const AValue: T; ALevel: TLogLevel; const ATag: string);
 begin
   if not Enabled(ALevel) then
   begin

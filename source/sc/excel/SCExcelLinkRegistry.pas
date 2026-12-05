@@ -18,7 +18,7 @@ uses
 
 type
   /// <summary>연결의 동기화 방향.</summary>
-  TSCExcelLinkMode = (
+  TExcelLinkMode = (
     elmExcelToNew,         { Excel 시트 → 새 테이블 생성 }
     elmExcelToExisting,    { Excel 시트 → 기존 테이블 적재 }
     elmDbToExcel,          { DB 쿼리/테이블 → Excel 출력 }
@@ -26,14 +26,14 @@ type
   );
 
   /// <summary>DB 에 쓸 때의 정책(누적·전체 교체·PK 기준 갱신).</summary>
-  TSCExcelLinkPolicy = (
+  TExcelLinkPolicy = (
     elpAppend,             { 무조건 INSERT (누적용) }
     elpReplace,            { TRUNCATE + INSERT }
     elpUpsert              { PK 기반 INSERT or UPDATE }
   );
 
   /// <summary>시트의 엑셀 열과 DB 컬럼 한 쌍의 매핑.</summary>
-  TSCExcelLinkColumn = record
+  TExcelLinkColumn = record
     Id: Integer;
     SheetId: Integer;
     ExcelHeader: string;
@@ -47,7 +47,7 @@ type
   end;
 
   /// <summary>연결에 속한 시트 하나와 그 매핑.</summary>
-  TSCExcelLinkSheet = record
+  TExcelLinkSheet = record
     Id: Integer;
     LinkId: Integer;
     SheetName: string;
@@ -58,30 +58,30 @@ type
     TemplatePath: string;      { mode=db_to_excel + 양식 사용 시 }
     OutputFolder: string;      { mode=db_to_excel — 출력 폴더 }
     OutputPattern: string;     { mode=db_to_excel — 파일명 패턴 (토큰 가능) }
-    Columns: TArray<TSCExcelLinkColumn>;
+    Columns: TArray<TExcelLinkColumn>;
   end;
 
   /// <summary>Excel ↔ DB 연결 하나. Id 가 0 이면 아직 저장되지 않은 새 연결이다.</summary>
-  TSCExcelLink = record
+  TExcelLink = record
     Id: Integer;
     DisplayName: string;
     ExcelPath: string;
     ExcelMtime: Int64;
     ExcelSize: Int64;
     DbUri: string;
-    Mode: TSCExcelLinkMode;
-    Policy: TSCExcelLinkPolicy;
+    Mode: TExcelLinkMode;
+    Policy: TExcelLinkPolicy;
     PkColumns: TArray<string>;
     WatchEnabled: Boolean;
     AutoSync: Boolean;          { 변경 감지 시 자동 동기화 (사용자 확인 없이) }
     ValidationRules: string;   { 전체 검증 규칙 JSON }
     CumulativeMode: Boolean;   { 자동 누적 모드 }
     SourceTag: string;         { 누적 시 _source_tag 컬럼 값 }
-    Sheets: TArray<TSCExcelLinkSheet>;
+    Sheets: TArray<TExcelLinkSheet>;
   end;
 
   /// <summary>연결 한 번의 동기화 결과 기록.</summary>
-  TSCExcelLinkHistory = record
+  TExcelLinkHistory = record
     Id: Integer;
     LinkId: Integer;
     Ts: string;
@@ -95,9 +95,9 @@ type
   end;
 
   /// <summary>excel-links.db 의 연결 목록을 읽고 쓰는 레지스트리. 프로세스 전역 인스턴스는 Instance 로 쓴다.</summary>
-  TSCExcelLinkRegistry = class
+  TExcelLinkRegistry = class
   strict private
-    class var FInstance: TSCExcelLinkRegistry;
+    class var FInstance: TExcelLinkRegistry;
 
     class constructor Create;
     class destructor Destroy;
@@ -105,32 +105,32 @@ type
     FDB: TSCSQLiteDatabase;
 
     procedure EnsureSchema;
-    function  ModeToStr(AMode: TSCExcelLinkMode): string;
-    function  StrToMode(const AStr: string): TSCExcelLinkMode;
-    function  PolicyToStr(APolicy: TSCExcelLinkPolicy): string;
-    function  StrToPolicy(const AStr: string): TSCExcelLinkPolicy;
-    function  LoadLinkFromHandle(LinkId: Integer): TSCExcelLink;
-    procedure LoadSheetsFor(var ALink: TSCExcelLink);
-    procedure LoadColumnsFor(var ASheet: TSCExcelLinkSheet);
-    procedure SaveSheets(ALinkId: Integer; const ASheets: TArray<TSCExcelLinkSheet>);
-    procedure SaveColumns(ASheetId: Integer; const ACols: TArray<TSCExcelLinkColumn>);
+    function  ModeToStr(AMode: TExcelLinkMode): string;
+    function  StrToMode(const AStr: string): TExcelLinkMode;
+    function  PolicyToStr(APolicy: TExcelLinkPolicy): string;
+    function  StrToPolicy(const AStr: string): TExcelLinkPolicy;
+    function  LoadLinkFromHandle(LinkId: Integer): TExcelLink;
+    procedure LoadSheetsFor(var ALink: TExcelLink);
+    procedure LoadColumnsFor(var ASheet: TExcelLinkSheet);
+    procedure SaveSheets(ALinkId: Integer; const ASheets: TArray<TExcelLinkSheet>);
+    procedure SaveColumns(ASheetId: Integer; const ACols: TArray<TExcelLinkColumn>);
   public
     constructor Create;
     destructor Destroy; override;
 
     /// <summary>모든 연결을 최근 갱신순으로 돌려준다.</summary>
-    function ListAll: TArray<TSCExcelLink>;
+    function ListAll: TArray<TExcelLink>;
     /// <summary>DB 주소(db_uri)가 같은 연결을 최근 갱신순으로 돌려준다.</summary>
-    function ListByDb(const ADbUri: string): TArray<TSCExcelLink>;
+    function ListByDb(const ADbUri: string): TArray<TExcelLink>;
     /// <summary>id 의 연결을 돌려준다. 없으면 Id 가 0 인 기본값이다.</summary>
-    function GetById(AId: Integer): TSCExcelLink;
+    function GetById(AId: Integer): TExcelLink;
     /// <summary>엑셀 경로가 같은 연결을 모두 찾는다.</summary>
-    function FindByExcelPath(const APath: string): TArray<TSCExcelLink>;
+    function FindByExcelPath(const APath: string): TArray<TExcelLink>;
 
     /// <summary>
     ///   저장 (Id=0 이면 INSERT, > 0 이면 UPDATE). 반환=Id.
     /// </summary>
-    function  Save(const ALink: TSCExcelLink): Integer;
+    function  Save(const ALink: TExcelLink): Integer;
     /// <summary>연결을 지운다. 시트·컬럼·이력은 CASCADE 로 함께 지워진다.</summary>
     procedure Delete(AId: Integer);
 
@@ -147,7 +147,7 @@ type
     /// <summary>
     ///   최근 히스토리 N건.
     /// </summary>
-    function GetRecentHistory(ALinkId: Integer; ALimit: Integer = 20): TArray<TSCExcelLinkHistory>;
+    function GetRecentHistory(ALinkId: Integer; ALimit: Integer = 20): TArray<TExcelLinkHistory>;
 
     /// <summary>
     ///   기존 SCExcelImportManifest 매핑 1회 마이그레이션. 성공한 항목 수.
@@ -155,7 +155,7 @@ type
     function MigrateFromLegacy: Integer;
 
     /// <summary>프로세스 전역 레지스트리 인스턴스. 클래스 초기화 때 만들어지고 종료 때 해제된다.</summary>
-    class property Instance: TSCExcelLinkRegistry read FInstance;
+    class property Instance: TExcelLinkRegistry read FInstance;
   end;
 
 implementation
@@ -178,24 +178,24 @@ begin
   Result := QuotedStr(AValue);
 end;
 
-{$REGION 'TSCExcelLinkRegistry'}
-class constructor TSCExcelLinkRegistry.Create;
+{$REGION 'TExcelLinkRegistry'}
+class constructor TExcelLinkRegistry.Create;
 begin
-  FInstance := TSCExcelLinkRegistry.Create;
+  FInstance := TExcelLinkRegistry.Create;
 end;
 
-class destructor TSCExcelLinkRegistry.Destroy;
+class destructor TExcelLinkRegistry.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCExcelLinkRegistry.Create;
+constructor TExcelLinkRegistry.Create;
 var
   LDir: string;
   LPath: string;
 begin
   inherited;
-  LDir := TSCGlobal.GetFullPath('userdata', 'db');
+  LDir := TGlobal.GetFullPath('userdata', 'db');
   ForceDirectories(LDir);
   LPath := TPath.Combine(LDir, 'excel-links.db');
 
@@ -204,7 +204,7 @@ begin
   EnsureSchema;
 end;
 
-destructor TSCExcelLinkRegistry.Destroy;
+destructor TExcelLinkRegistry.Destroy;
 begin
   if FInstance = Self then
     FInstance := nil;
@@ -212,7 +212,7 @@ begin
   inherited;
 end;
 
-procedure TSCExcelLinkRegistry.EnsureSchema;
+procedure TExcelLinkRegistry.EnsureSchema;
 begin
   FDB.Execute(
     'CREATE TABLE IF NOT EXISTS excel_links (' +
@@ -302,7 +302,7 @@ begin
   FDB.Execute('CREATE INDEX IF NOT EXISTS idx_history_link ON excel_link_history(link_id)');
 end;
 
-function TSCExcelLinkRegistry.ModeToStr(AMode: TSCExcelLinkMode): string;
+function TExcelLinkRegistry.ModeToStr(AMode: TExcelLinkMode): string;
 begin
   case AMode of
     elmExcelToNew:
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.StrToMode(const AStr: string): TSCExcelLinkMode;
+function TExcelLinkRegistry.StrToMode(const AStr: string): TExcelLinkMode;
 begin
   if AStr = 'excel_to_new' then
     Result := elmExcelToNew
@@ -332,7 +332,7 @@ begin
     Result := elmExcelToExisting;
 end;
 
-function TSCExcelLinkRegistry.PolicyToStr(APolicy: TSCExcelLinkPolicy): string;
+function TExcelLinkRegistry.PolicyToStr(APolicy: TExcelLinkPolicy): string;
 begin
   case APolicy of
     elpAppend:
@@ -346,7 +346,7 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.StrToPolicy(const AStr: string): TSCExcelLinkPolicy;
+function TExcelLinkRegistry.StrToPolicy(const AStr: string): TExcelLinkPolicy;
 begin
   if AStr = 'append' then
     Result := elpAppend
@@ -357,11 +357,11 @@ begin
     Result := elpReplace;
 end;
 
-procedure TSCExcelLinkRegistry.LoadColumnsFor(var ASheet: TSCExcelLinkSheet);
+procedure TExcelLinkRegistry.LoadColumnsFor(var ASheet: TExcelLinkSheet);
 var
   LRes: TSCQueryResult;
-  LCols: TList<TSCExcelLinkColumn>;
-  LCol: TSCExcelLinkColumn;
+  LCols: TList<TExcelLinkColumn>;
+  LCol: TExcelLinkColumn;
 begin
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, sheet_id, excel_header, db_column, db_type, is_pk, is_nullable,' +
@@ -369,11 +369,11 @@ begin
     ' FROM excel_link_columns WHERE sheet_id=' + IntToStr(ASheet.Id) +
     ' ORDER BY ordinal');
   try
-    LCols := TList<TSCExcelLinkColumn>.Create;
+    LCols := TList<TExcelLinkColumn>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
-        LCol := Default(TSCExcelLinkColumn);
+        LCol := Default(TExcelLinkColumn);
         LCol.Id := StrToIntDef(LRes.Rows[I][0], 0);
         LCol.SheetId := StrToIntDef(LRes.Rows[I][1], 0);
         LCol.ExcelHeader := LRes.Rows[I][2];
@@ -395,11 +395,11 @@ begin
   end;
 end;
 
-procedure TSCExcelLinkRegistry.LoadSheetsFor(var ALink: TSCExcelLink);
+procedure TExcelLinkRegistry.LoadSheetsFor(var ALink: TExcelLink);
 var
   LRes: TSCQueryResult;
-  LSheets: TList<TSCExcelLinkSheet>;
-  LSh: TSCExcelLinkSheet;
+  LSheets: TList<TExcelLinkSheet>;
+  LSh: TExcelLinkSheet;
 begin
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, link_id, sheet_name, table_name, header_row, data_start_row,' +
@@ -407,11 +407,11 @@ begin
     ' FROM excel_link_sheets WHERE link_id=' + IntToStr(ALink.Id) +
     ' ORDER BY id');
   try
-    LSheets := TList<TSCExcelLinkSheet>.Create;
+    LSheets := TList<TExcelLinkSheet>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
-        LSh := Default(TSCExcelLinkSheet);
+        LSh := Default(TExcelLinkSheet);
         LSh.Id := StrToIntDef(LRes.Rows[I][0], 0);
         LSh.LinkId := StrToIntDef(LRes.Rows[I][1], 0);
         LSh.SheetName := LRes.Rows[I][2];
@@ -434,13 +434,13 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.LoadLinkFromHandle(LinkId: Integer): TSCExcelLink;
+function TExcelLinkRegistry.LoadLinkFromHandle(LinkId: Integer): TExcelLink;
 var
   LRes: TSCQueryResult;
   LPkArr: TJsonArray;
   LPkList: TList<string>;
 begin
-  Result := Default(TSCExcelLink);
+  Result := Default(TExcelLink);
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, display_name, excel_path, excel_mtime, excel_size, db_uri,' +
     '       mode, policy, pk_columns, watch_enabled, validation_rules,' +
@@ -495,17 +495,17 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.ListAll: TArray<TSCExcelLink>;
+function TExcelLinkRegistry.ListAll: TArray<TExcelLink>;
 var
   LRes: TSCQueryResult;
-  LList: TList<TSCExcelLink>;
+  LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
     'SELECT id FROM excel_links ORDER BY updated_at DESC');
   try
-    LList := TList<TSCExcelLink>.Create;
+    LList := TList<TExcelLink>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
@@ -522,10 +522,10 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.ListByDb(const ADbUri: string): TArray<TSCExcelLink>;
+function TExcelLinkRegistry.ListByDb(const ADbUri: string): TArray<TExcelLink>;
 var
   LRes: TSCQueryResult;
-  LList: TList<TSCExcelLink>;
+  LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
@@ -533,7 +533,7 @@ begin
     'SELECT id FROM excel_links WHERE db_uri=' + Q(ADbUri) +
     ' ORDER BY updated_at DESC');
   try
-    LList := TList<TSCExcelLink>.Create;
+    LList := TList<TExcelLink>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
@@ -550,22 +550,22 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.GetById(AId: Integer): TSCExcelLink;
+function TExcelLinkRegistry.GetById(AId: Integer): TExcelLink;
 begin
   Result := LoadLinkFromHandle(AId);
 end;
 
-function TSCExcelLinkRegistry.FindByExcelPath(const APath: string): TArray<TSCExcelLink>;
+function TExcelLinkRegistry.FindByExcelPath(const APath: string): TArray<TExcelLink>;
 var
   LRes: TSCQueryResult;
-  LList: TList<TSCExcelLink>;
+  LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
     'SELECT id FROM excel_links WHERE excel_path=' + Q(APath));
   try
-    LList := TList<TSCExcelLink>.Create;
+    LList := TList<TExcelLink>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
@@ -582,9 +582,9 @@ begin
   end;
 end;
 
-procedure TSCExcelLinkRegistry.SaveColumns(ASheetId: Integer; const ACols: TArray<TSCExcelLinkColumn>);
+procedure TExcelLinkRegistry.SaveColumns(ASheetId: Integer; const ACols: TArray<TExcelLinkColumn>);
 var
-  C: TSCExcelLinkColumn;
+  C: TExcelLinkColumn;
   LSQL: string;
 begin
   FDB.Execute('DELETE FROM excel_link_columns WHERE sheet_id=' + IntToStr(ASheetId));
@@ -602,9 +602,9 @@ begin
   end;
 end;
 
-procedure TSCExcelLinkRegistry.SaveSheets(ALinkId: Integer; const ASheets: TArray<TSCExcelLinkSheet>);
+procedure TExcelLinkRegistry.SaveSheets(ALinkId: Integer; const ASheets: TArray<TExcelLinkSheet>);
 var
-  LSh: TSCExcelLinkSheet;
+  LSh: TExcelLinkSheet;
   LSQL: string;
   LSheetId: Integer;
 begin
@@ -626,7 +626,7 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.Save(const ALink: TSCExcelLink): Integer;
+function TExcelLinkRegistry.Save(const ALink: TExcelLink): Integer;
 var
   LSQL: string;
   LPkJson: string;
@@ -717,13 +717,13 @@ begin
   end;
 end;
 
-procedure TSCExcelLinkRegistry.Delete(AId: Integer);
+procedure TExcelLinkRegistry.Delete(AId: Integer);
 begin
   { CASCADE 가 시트/컬럼/히스토리도 삭제 }
   FDB.Execute('DELETE FROM excel_links WHERE id=' + IntToStr(AId));
 end;
 
-procedure TSCExcelLinkRegistry.UpdateMtime(AId: Integer; AMtime, ASize: Int64);
+procedure TExcelLinkRegistry.UpdateMtime(AId: Integer; AMtime, ASize: Int64);
 begin
   FDB.Execute(
     'UPDATE excel_links SET excel_mtime=' + IntToStr(AMtime) +
@@ -732,7 +732,7 @@ begin
     ' WHERE id=' + IntToStr(AId));
 end;
 
-procedure TSCExcelLinkRegistry.RecordHistory(ALinkId: Integer; const ADirection: string;
+procedure TExcelLinkRegistry.RecordHistory(ALinkId: Integer; const ADirection: string;
   AInserted: Integer;
   AUpdated: Integer;
   ADeleted: Integer;
@@ -748,11 +748,11 @@ begin
     Q(AStatus) + ',' + Q(AMessage) + ')');
 end;
 
-function TSCExcelLinkRegistry.GetRecentHistory(ALinkId: Integer; ALimit: Integer): TArray<TSCExcelLinkHistory>;
+function TExcelLinkRegistry.GetRecentHistory(ALinkId: Integer; ALimit: Integer): TArray<TExcelLinkHistory>;
 var
   LRes: TSCQueryResult;
-  LList: TList<TSCExcelLinkHistory>;
-  H: TSCExcelLinkHistory;
+  LList: TList<TExcelLinkHistory>;
+  H: TExcelLinkHistory;
 begin
   Result := nil;
   LRes := TSCSQLiteQuery.Execute(FDB.Handle,
@@ -761,11 +761,11 @@ begin
     ' FROM excel_link_history WHERE link_id=' + IntToStr(ALinkId) +
     ' ORDER BY ts DESC LIMIT ' + IntToStr(ALimit));
   try
-    LList := TList<TSCExcelLinkHistory>.Create;
+    LList := TList<TExcelLinkHistory>.Create;
     try
       for var I := 0 to LRes.RowCount - 1 do
       begin
-        H := Default(TSCExcelLinkHistory);
+        H := Default(TExcelLinkHistory);
         H.Id := StrToIntDef(LRes.Rows[I][0], 0);
         H.LinkId := StrToIntDef(LRes.Rows[I][1], 0);
         H.Ts := LRes.Rows[I][2];
@@ -787,7 +787,7 @@ begin
   end;
 end;
 
-function TSCExcelLinkRegistry.MigrateFromLegacy: Integer;
+function TExcelLinkRegistry.MigrateFromLegacy: Integer;
 begin
   { 기존 SCExcelImportManifest (json) → excel-links.db 마이그레이션.
     구현은 후속 — 현재는 placeholder. 사용자가 처음 허브 사용 시 안내 메시지로

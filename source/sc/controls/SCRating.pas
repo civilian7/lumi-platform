@@ -84,24 +84,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — 별점을 UIA RangeValue 패턴(0..Count)으로 노출한다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -506,7 +506,7 @@ begin
   end;
 end;
 
-function TRating.UIARole: TSCUIARole;
+function TRating.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -526,7 +526,7 @@ begin
   Result := '';
 end;
 
-function TRating.UIAPatterns: TSCUIAPatterns;
+function TRating.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
@@ -541,7 +541,7 @@ begin
   // 별점은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TRating.UIAToggleState: TSCUIAToggle;
+function TRating.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -562,7 +562,7 @@ begin
   // (문자열) Value 패턴 미지원 — RangeValue 의 SetValue(Double) 로 값을 바꾼다.
 end;
 
-function TRating.UIAElements: TSCUIAElements;
+function TRating.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -597,7 +597,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TRating.UIARange: TSCUIARange;
+function TRating.UIARange: TUIARange;
 begin
   Result.Value := FHalves / 2;
   Result.Min := 0;

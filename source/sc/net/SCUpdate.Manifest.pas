@@ -9,7 +9,7 @@
 ///       업무 BPL 이면 빌드 기준 코어 버전(<c>requiresCore</c>)과 interface 해시.</item>
 ///     <item>주의: 서명은 <b>원문 바이트</b>에 한다 — 봉투 <c>{"payload": base64(매니페스트 UTF-8), "sig": base64, "keyId"}</c>.
 ///       JSON 정규화(키 순서·공백)에 기대지 않으므로 서버·클라이언트 구현이 달라도 검증이 깨지지 않는다.</item>
-///     <item>서명은 Ed25519(<c>TSCCrypt.Sign/Verify</c>, sc_crypt.dll). 클라이언트는 공개키를 <b>고정</b>해 둔다(키 ID → 공개키).</item>
+///     <item>서명은 Ed25519(<c>TCrypt.Sign/Verify</c>, sc_crypt.dll). 클라이언트는 공개키를 <b>고정</b>해 둔다(키 ID → 공개키).</item>
 ///     <item>업무 화면 패키지 칸(<c>screens</c>·<c>api</c>·<c>requires</c>·<c>mandatory</c>·<c>minVersion</c>)은 고르는 칸이다. 비어 있으면
 ///       쓰지 않는다 — 그래서 칸이 없던 매니페스트는 읽고 다시 써도 바이트가 같고 ETag 가 그대로다.</item>
 ///   </list>
@@ -41,7 +41,7 @@ const
 
 type
   /// <summary>화면 고유 권한 하나(<c>approve</c> …).</summary>
-  TSCUpdateScreenAction = record
+  TUpdateScreenAction = record
     /// <summary>권한 키.</summary>
     Key: string;
     /// <summary>표시 이름.</summary>
@@ -49,19 +49,19 @@ type
   end;
 
   /// <summary>구성요소가 내놓는 화면 하나.</summary>
-  TSCUpdateScreen = record
+  TUpdateScreen = record
     /// <summary>화면 코드(대문자로 정규화한 값).</summary>
     Code: string;
     /// <summary>표시 이름.</summary>
     Title: string;
     /// <summary>화면 고유 권한.</summary>
-    Actions: TArray<TSCUpdateScreenAction>;
+    Actions: TArray<TUpdateScreenAction>;
     /// <summary>웹 화면 정의의 JSON 원문(객체 또는 문자열). 네이티브 화면이면 빈다.</summary>
     Web: string;
   end;
 
   /// <summary>구성요소에 속한 파일 하나.</summary>
-  TSCUpdateFile = record
+  TUpdateFile = record
     /// <summary>구성요소 폴더 안의 상대 경로(<c>FBCore.bpl</c>, <c>web/app.js</c> …). 「..」 금지.</summary>
     Path: string;
     /// <summary>소문자 hex SHA-256.</summary>
@@ -70,7 +70,7 @@ type
   end;
 
   /// <summary>매니페스트의 구성요소 하나(코어·업무 BPL·웹·셸 UI·런처).</summary>
-  TSCUpdateComponent = record
+  TUpdateComponent = record
     /// <summary>구성요소 ID(<c>core</c>, <c>HIS.OR.Order</c>, <c>web.or</c>, <c>shellui.snuh</c>, <c>launcher</c> …).</summary>
     Id: string;
     Version: string;
@@ -79,9 +79,9 @@ type
     /// <summary>업무 BPL 이 빌드될 때의 코어 버전. 비면 검사하지 않는다.</summary>
     RequiresCore: string;
     InterfaceHash: string;
-    Files: TArray<TSCUpdateFile>;
+    Files: TArray<TUpdateFile>;
     /// <summary>내놓는 화면.</summary>
-    Screens: TArray<TSCUpdateScreen>;
+    Screens: TArray<TUpdateScreen>;
     /// <summary>요구하는 셸 API 판(<c>SC_SHELL_API_VERSION</c>). 0 이면 검사하지 않는다.</summary>
     Api: Integer;
     /// <summary>먼저 실려 있어야 하는 구성요소 ID.</summary>
@@ -99,27 +99,27 @@ type
   end;
 
   /// <summary>배포 매니페스트 본문. 구성요소 목록과 채널·사이트·발행 시각을 든다.</summary>
-  TSCUpdateManifest = class
+  TUpdateManifest = class
   strict private
     FChannel: string;
-    FComponents: TList<TSCUpdateComponent>;
+    FComponents: TList<TUpdateComponent>;
     FIssuedAt: string;
     FSite: string;
-    class procedure ParseShellFields(const AObj: TJsonObject; var AComponent: TSCUpdateComponent); static;
-    class procedure WriteShellFields(const AObj: TJsonObject; const AComponent: TSCUpdateComponent); static;
+    class procedure ParseShellFields(const AObj: TJsonObject; var AComponent: TUpdateComponent); static;
+    class procedure WriteShellFields(const AObj: TJsonObject; const AComponent: TUpdateComponent); static;
   public
     constructor Create;
     destructor Destroy; override;
     /// <summary>매니페스트 JSON 을 읽는다. 형식이 틀리면 <c>EUpdateManifestError</c>.</summary>
-    class function Parse(const AJson: string): TSCUpdateManifest; static;
+    class function Parse(const AJson: string): TUpdateManifest; static;
     /// <summary><c>sc-manifest/1</c> 형식 JSON 문자열을 만든다.</summary>
     function  ToJson: string;
     /// <summary>구성요소를 목록 끝에 추가한다. ID 중복은 검사하지 않는다.</summary>
-    procedure Add(const AComponent: TSCUpdateComponent);
+    procedure Add(const AComponent: TUpdateComponent);
     /// <summary>ID 로 구성요소를 찾는다(대소문자 무시). 있으면 True.</summary>
-    function  TryFind(const AId: string; out AComponent: TSCUpdateComponent): Boolean;
+    function  TryFind(const AId: string; out AComponent: TUpdateComponent): Boolean;
     /// <summary>구성요소 목록의 복사본을 돌려준다.</summary>
-    function  Components: TArray<TSCUpdateComponent>;
+    function  Components: TArray<TUpdateComponent>;
     /// <summary>배포 채널 이름.</summary>
     property Channel: string read FChannel write FChannel;
     /// <summary>배포 사이트 이름.</summary>
@@ -129,7 +129,7 @@ type
   end;
 
   /// <summary>서명 봉투 만들기·검증.</summary>
-  TSCManifestSigner = class sealed
+  TManifestSigner = class sealed
   public
     /// <summary>매니페스트 JSON 을 서명해 봉투 JSON 을 돌려준다(배포 서버·시험용).</summary>
     class function Sign(const AManifestJson: string; const APrivateKey: TBytes; const AKeyId: string): string; static;
@@ -236,14 +236,14 @@ begin
   Result := 0;
 end;
 
-{ TSCUpdateComponent }
+{ TUpdateComponent }
 
-function TSCUpdateComponent.IsLiveReplaceable: Boolean;
+function TUpdateComponent.IsLiveReplaceable: Boolean;
 begin
   Result := SameText(Kind, SC_KIND_BIZ) or SameText(Kind, SC_KIND_ADDON);
 end;
 
-function TSCUpdateComponent.HasScreen(const ACode: string): Boolean;
+function TUpdateComponent.HasScreen(const ACode: string): Boolean;
 begin
   var LCode := SCUpdateNormCode(ACode);
   for var S in Screens do
@@ -252,7 +252,7 @@ begin
   Result := False;
 end;
 
-function TSCUpdateComponent.ScreenCodes: TArray<string>;
+function TUpdateComponent.ScreenCodes: TArray<string>;
 begin
   SetLength(Result, Length(Screens));
   for var I := 0 to High(Screens) do
@@ -271,31 +271,31 @@ begin
   Result := True;
 end;
 
-{ TSCUpdateManifest }
+{ TUpdateManifest }
 
-constructor TSCUpdateManifest.Create;
+constructor TUpdateManifest.Create;
 begin
   inherited Create;
-  FComponents := TList<TSCUpdateComponent>.Create;
+  FComponents := TList<TUpdateComponent>.Create;
 end;
 
-destructor TSCUpdateManifest.Destroy;
+destructor TUpdateManifest.Destroy;
 begin
   FComponents.Free;
   inherited;
 end;
 
-procedure TSCUpdateManifest.Add(const AComponent: TSCUpdateComponent);
+procedure TUpdateManifest.Add(const AComponent: TUpdateComponent);
 begin
   FComponents.Add(AComponent);
 end;
 
-function TSCUpdateManifest.Components: TArray<TSCUpdateComponent>;
+function TUpdateManifest.Components: TArray<TUpdateComponent>;
 begin
   Result := FComponents.ToArray;
 end;
 
-function TSCUpdateManifest.TryFind(const AId: string; out AComponent: TSCUpdateComponent): Boolean;
+function TUpdateManifest.TryFind(const AId: string; out AComponent: TUpdateComponent): Boolean;
 begin
   for var C in FComponents do
     if SameText(C.Id, AId) then
@@ -306,7 +306,7 @@ begin
   Result := False;
 end;
 
-class function TSCUpdateManifest.Parse(const AJson: string): TSCUpdateManifest;
+class function TUpdateManifest.Parse(const AJson: string): TUpdateManifest;
 var
   LRoot: TJsonBaseObject;
 begin
@@ -322,7 +322,7 @@ begin
     var O := TJsonObject(LRoot);
     if O.S['schema'] <> 'sc-manifest/1' then
       raise EUpdateManifestError.CreateFmt(SRes(@SUpdateManifestText1), [O.S['schema']]);
-    Result := TSCUpdateManifest.Create;
+    Result := TUpdateManifest.Create;
     try
       Result.Channel := O.S['channel'];
       Result.Site := O.S['site'];
@@ -333,7 +333,7 @@ begin
         for var I := 0 to O.A['components'].Count - 1 do
         begin
           var CO := O.A['components'].O[I];
-          var C := Default(TSCUpdateComponent);
+          var C := Default(TUpdateComponent);
           C.Id := CO.S['id'];
           C.Version := CO.S['version'];
           C.Kind := CO.S['kind'];
@@ -379,7 +379,7 @@ begin
   end;
 end;
 
-class procedure TSCUpdateManifest.ParseShellFields(const AObj: TJsonObject; var AComponent: TSCUpdateComponent);
+class procedure TUpdateManifest.ParseShellFields(const AObj: TJsonObject; var AComponent: TUpdateComponent);
 begin
   AComponent.Api := AObj.I['api'];
   AComponent.Mandatory := AObj.B['mandatory'];
@@ -403,7 +403,7 @@ begin
   for var I := 0 to LScreens.Count - 1 do
   begin
     var SO := LScreens.O[I];
-    var S := Default(TSCUpdateScreen);
+    var S := Default(TUpdateScreen);
     S.Code := SCUpdateNormCode(SO.S['code']);
     S.Title := SO.S['title'];
     if S.Code = '' then
@@ -431,7 +431,7 @@ begin
   end;
 end;
 
-class procedure TSCUpdateManifest.WriteShellFields(const AObj: TJsonObject; const AComponent: TSCUpdateComponent);
+class procedure TUpdateManifest.WriteShellFields(const AObj: TJsonObject; const AComponent: TUpdateComponent);
 begin
   if AComponent.Api <> 0 then
     AObj.I['api'] := AComponent.Api;
@@ -473,7 +473,7 @@ begin
   end;
 end;
 
-function TSCUpdateManifest.ToJson: string;
+function TUpdateManifest.ToJson: string;
 begin
   var O := TJsonObject.Create;
   try
@@ -508,12 +508,12 @@ begin
   end;
 end;
 
-{ TSCManifestSigner }
+{ TManifestSigner }
 
-class function TSCManifestSigner.Sign(const AManifestJson: string; const APrivateKey: TBytes; const AKeyId: string): string;
+class function TManifestSigner.Sign(const AManifestJson: string; const APrivateKey: TBytes; const AKeyId: string): string;
 begin
   var LBytes := TEncoding.UTF8.GetBytes(AManifestJson);
-  var LSig := TSCCrypt.Sign(LBytes, APrivateKey);
+  var LSig := TCrypt.Sign(LBytes, APrivateKey);
   var O := TJsonObject.Create;
   try
     O.S['payload'] := TNetEncoding.Base64String.EncodeBytesToString(LBytes).Replace(#13, '').Replace(#10, '');
@@ -525,7 +525,7 @@ begin
   end;
 end;
 
-class function TSCManifestSigner.Verify(const AEnvelopeJson: string; const ATrustedKeys: TDictionary<string, TBytes>;
+class function TManifestSigner.Verify(const AEnvelopeJson: string; const ATrustedKeys: TDictionary<string, TBytes>;
   out AManifestJson, AError: string): Boolean;
 var
   LRoot: TJsonBaseObject;
@@ -564,7 +564,7 @@ begin
       AError := SRes(@SUpdateManifestError);
       Exit;
     end;
-    if (Length(LSig) <> 64) or not TSCCrypt.Verify(LPayload, LSig, LKey) then
+    if (Length(LSig) <> 64) or not TCrypt.Verify(LPayload, LSig, LKey) then
     begin
       AError := SRes(@SUpdateManifest_06);
       Exit;

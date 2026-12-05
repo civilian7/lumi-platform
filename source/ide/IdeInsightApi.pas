@@ -1,4 +1,4 @@
-unit IdeInsightApi;
+﻿unit IdeInsightApi;
 
 { The open API's sixth stage (ToolsAPI v2): the editor's extension points - code insight asked at a place
   (completions, the hint, the declaration, the references, the parameter hint, the outline, the file's problems),
@@ -23,7 +23,7 @@ type
     constructor Create(AShell: Vcl.Forms.TForm);
     procedure RegisterCommands;
     { the hint over a place: the debugger's value aside, the declaration's and the providers' }
-    function HoverAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+    function HoverAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
   end;
 
 { a language registered for the file's extension (language.register): its name, '' none }
@@ -150,7 +150,7 @@ begin
     end;
 end;
 
-function TIdeInsightApi.HoverAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+function TIdeInsightApi.HoverAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
 begin
   Result := Shell.CodeInsight.DeclarationTip(AEditor, APosition);
   var Path := Shell.ModuleApi.PathOf(AEditor);
@@ -162,7 +162,7 @@ begin
 end;
 
 { the place the arguments name (line and column from 1; none: the caret's) }
-function PlaceArg(AEditor: TSCCodeEditor; ACall: TCommandCall): TTextEditorTextPosition;
+function PlaceArg(AEditor: TCodeEditor; ACall: TCommandCall): TTextEditorTextPosition;
 begin
   var Line := EnsureRange(ACall.ArgInt('line', AEditor.TextPosition.Line + 1), 1, Max(1, AEditor.Lines.Count));
   var LineText := if Line <= AEditor.Lines.Count then AEditor.Lines[Line - 1] else '';
@@ -312,9 +312,9 @@ begin
       for var Index := 0 to Shell.Tabs.PageCount - 1 do
       begin
         var Page := Shell.Tabs.Pages[Index];
-        if (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and
+        if (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) and
           (RegisteredLanguageFor(Page.Hint) = Language.Name) then
-          TSCCodeEditor(Page.Controls[0]).SetLanguage(Language.Name);
+          TCodeEditor(Page.Controls[0]).SetLanguage(Language.Name);
       end;
     end, 'editor', '', '', '', Shell);
   RegisterCommand('language.list', function: string begin Result := 'Languages'; end,

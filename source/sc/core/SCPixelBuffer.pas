@@ -25,7 +25,7 @@
 ///       GDI 가 하드웨어 가속을 쓴다. <b>그리기를 옮겨 오면 안 되는 근거</b>가 이것이다.</description></item>
 ///   </list>
 ///
-///   <para>주의: <c>TSCBitmap32</c>(<c>SCImage.Bitmap32</c>)와 헷갈리지 말 것 — 그쪽은
+///   <para>주의: <c>TBitmap32</c>(<c>SCImage.Bitmap32</c>)와 헷갈리지 말 것 — 그쪽은
 ///   <b><c>sc_image.dll</c> 을 문다</b>. 이 버퍼는 <b>의존이 없다</b>(FBCore = rtl 뿐).</para>
 /// </remarks>
 unit SCPixelBuffer;
@@ -39,7 +39,7 @@ uses
 
 type
   /// <summary>BGRA8 화소 버퍼. 캐시용 저장소이며 그리기 표면이 아니다.</summary>
-  TSCPixelBuffer = class
+  TPixelBuffer = class
   strict private
     FBits: TBytes;
     FHeight: Integer;
@@ -55,7 +55,7 @@ type
     constructor Create(AWidth, AHeight: Integer); overload;
 
     /// <summary>다른 버퍼의 내용을 그대로 가져온다.</summary>
-    procedure Assign(ASource: TSCPixelBuffer);
+    procedure Assign(ASource: TPixelBuffer);
 
     /// <summary>모든 화소를 한 색으로. 색은 <c>$AARRGGBB</c>.</summary>
     procedure Clear(AColor: Cardinal = 0);
@@ -101,20 +101,20 @@ type
 
 implementation
 
-{$REGION 'TSCPixelBuffer'}
-constructor TSCPixelBuffer.Create;
+{$REGION 'TPixelBuffer'}
+constructor TPixelBuffer.Create;
 begin
   inherited Create;
 end;
 
-constructor TSCPixelBuffer.Create(AWidth, AHeight: Integer);
+constructor TPixelBuffer.Create(AWidth, AHeight: Integer);
 begin
   inherited Create;
 
   SetSize(AWidth, AHeight);
 end;
 
-procedure TSCPixelBuffer.Assign(ASource: TSCPixelBuffer);
+procedure TPixelBuffer.Assign(ASource: TPixelBuffer);
 begin
   if not Assigned(ASource) or ASource.IsEmpty then
   begin
@@ -127,7 +127,7 @@ begin
   Move(ASource.FBits[0], FBits[0], Length(FBits));
 end;
 
-procedure TSCPixelBuffer.Clear(AColor: Cardinal);
+procedure TPixelBuffer.Clear(AColor: Cardinal);
 begin
   if IsEmpty then
   begin
@@ -150,7 +150,7 @@ begin
   end;
 end;
 
-procedure TSCPixelBuffer.CopyFrom(APixels: PByte; AStride, AWidth, AHeight: Integer);
+procedure TPixelBuffer.CopyFrom(APixels: PByte; AStride, AWidth, AHeight: Integer);
 begin
   if (APixels = nil) or (AWidth <= 0) or (AHeight <= 0) then
   begin
@@ -171,7 +171,7 @@ begin
   end;
 end;
 
-function TSCPixelBuffer.GetBits: PByte;
+function TPixelBuffer.GetBits: PByte;
 begin
   if Length(FBits) = 0 then
   begin
@@ -181,32 +181,32 @@ begin
   Result := @FBits[0];
 end;
 
-function TSCPixelBuffer.GetByteCount: Integer;
+function TPixelBuffer.GetByteCount: Integer;
 begin
   Result := Length(FBits);
 end;
 
-function TSCPixelBuffer.GetStride: Integer;
+function TPixelBuffer.GetStride: Integer;
 begin
   Result := FWidth * 4;
 end;
 
-function TSCPixelBuffer.IsEmpty: Boolean;
+function TPixelBuffer.IsEmpty: Boolean;
 begin
   Result := (FWidth <= 0) or (FHeight <= 0);
 end;
 
-function TSCPixelBuffer.PixelAddr(AX, AY: Integer): PCardinal;
+function TPixelBuffer.PixelAddr(AX, AY: Integer): PCardinal;
 begin
   Result := PCardinal(@FBits[(AY * FWidth + AX) * 4]);
 end;
 
-function TSCPixelBuffer.ScanLine(AY: Integer): PCardinal;
+function TPixelBuffer.ScanLine(AY: Integer): PCardinal;
 begin
   Result := PCardinal(@FBits[AY * FWidth * 4]);
 end;
 
-procedure TSCPixelBuffer.SetSize(AWidth, AHeight: Integer);
+procedure TPixelBuffer.SetSize(AWidth, AHeight: Integer);
 begin
   if AWidth < 0 then
   begin
@@ -222,7 +222,7 @@ begin
     들고 있어, 지우기·복사·화소 주소가 힙을 넘어 썼다. }
   if Int64(AWidth) * AHeight * 4 > MaxInt then
   begin
-    raise ERangeError.CreateFmt('TSCPixelBuffer: %d x %d is too large', [AWidth, AHeight]);
+    raise ERangeError.CreateFmt('TPixelBuffer: %d x %d is too large', [AWidth, AHeight]);
   end;
 
   FWidth := AWidth;

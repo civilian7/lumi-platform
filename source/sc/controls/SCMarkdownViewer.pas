@@ -191,7 +191,7 @@ type
   /// <remarks>주의: 편집 API 가 없다 — 유닛 머리말 참조.</remarks>
   TMarkdownViewer = class(TSCCustomControl)
   private
-    FAliveToken: ISCAliveToken;
+    FAliveToken: IAliveToken;
     /// <summary>개발용 번들 폴더. 비면 패키지 리소스를 쓴다.</summary>
     FBundleDir: string;
     /// <summary>호스트가 칠한 코드 블록 — <see cref="SetCodeBlocks"/> 가 채운다.</summary>
@@ -698,7 +698,7 @@ end;
 
   주의: <b>메서드가 아니라 유닛 함수</b>인 까닭: 인자 형이 <c>TJsonObject</c> 라 메서드로 두면
     <c>SCJson</c> 을 <b>interface</b> uses 에 올려야 한다. 그러면 이 유닛을 쓰는 모든 곳이
-    그것을 함께 들이고, <c>SCValue</c> 와 같이 쓰는 유닛에서 <c>ISCValue</c> 가 가려진다
+    그것을 함께 들이고, <c>SCValue</c> 와 같이 쓰는 유닛에서 <c>IValue</c> 가 가려진다
     (C:\works\CLAUDE.md 의 실측). 구현부에만 두는 편이 값이 싸다. }
 procedure PostJson(AWebView: TWebView; AMsg: TJsonObject; AReady: Boolean);
 begin
@@ -764,7 +764,7 @@ constructor TMarkdownViewer.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FAliveToken := TSCAsync.NewAliveToken;
+  FAliveToken := TAsync.NewAliveToken;
 
   { 주의: 인쇄 기본값 — 배경 켬·여백 「정하지 않음」. 까닭은 그 레코드의 설명에. }
   FPrintSettings := TWebViewPrintSettings.Default;
@@ -924,7 +924,7 @@ begin
     Exit;
   end;
 
-  var LObj := TSCJsonHelper.TryParseObj(AJson);
+  var LObj := TJsonHelper.TryParseObj(AJson);
 
   if not Assigned(LObj) then
   begin
@@ -1442,7 +1442,7 @@ begin
 
   { 주의: <b>시간 상한을 둔다.</b> <c>ready</c> 가 끝내 오지 않으면(번들 로드 실패·페이지 스크립트
     오류) 빈 판만 보이는 앱이 된다 — 그것이 결함을 가리는 가장 나쁜 모양이다. }
-  TSCAsync.Delay(MDVIEW_COVER_TIMEOUT_MS,
+  TAsync.Delay(MDVIEW_COVER_TIMEOUT_MS,
     procedure
     begin
       { 주의: Self 를 만지기 전에 생존부터 본다 — 이 예약은 취소할 수 없다. }

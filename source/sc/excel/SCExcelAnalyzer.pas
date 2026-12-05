@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   Excel Smart Import — XLSX 워크북 구조 분석.
 ///   sc_xlsx.dll (OpenXLSX) 활용. 시트별 메타데이터(데이터 영역, 헤더, 컬럼 통계, PK/FK 후보)
-///   추출. TSCSchemaInferrer 가 이 결과로 DDL 후보 설계.
+///   추출. TSchemaInferrer 가 이 결과로 DDL 후보 설계.
 /// </summary>
 unit SCExcelAnalyzer;
 
@@ -19,7 +19,7 @@ type
   /// <summary>
   ///   셀 타입 통계 — 컬럼별 표본 검사 결과.
   /// </summary>
-  TSCExcelTypeStats = record
+  TExcelTypeStats = record
     IntCount: Integer;       // 정수로 파싱 가능
     RealCount: Integer;      // 실수로 파싱 가능
     DateCount: Integer;      // 날짜 패턴 (Excel serial 또는 한국어 날짜 문자열)
@@ -34,45 +34,45 @@ type
   /// <summary>
   ///   한 컬럼의 메타데이터.
   /// </summary>
-  TSCExcelColumnMeta = record
+  TExcelColumnMeta = record
     Index: Integer;          // 0-based 컬럼 인덱스 (헤더 행 기준)
     Letter: string;          // 'A', 'B', ..., 'AA' — 디버그용
     HeaderText: string;      // 헤더 셀의 텍스트
-    TypeStats: TSCExcelTypeStats;
+    TypeStats: TExcelTypeStats;
     HasMergedCells: Boolean; // 데이터 영역에 병합 셀 영향
   end;
 
   /// <summary>
   ///   한 시트의 메타데이터.
   /// </summary>
-  TSCExcelSheetMeta = record
+  TExcelSheetMeta = record
     Name: string;            // 시트 이름
     SheetIndex: Integer;     // 0-based
     RowCount: Integer;       // 데이터 행 (헤더 제외)
     HeaderRow: Integer;      // 헤더 행 번호 (1-based) — 보통 1
     ColumnCount: Integer;
-    Columns: TArray<TSCExcelColumnMeta>;
+    Columns: TArray<TExcelColumnMeta>;
     Issues: TArray<string>;  // 'merged_cells', 'multiple_tables', 'no_header' 등
   end;
 
   /// <summary>
   ///   전체 워크북 분석 결과.
   /// </summary>
-  TSCExcelWorkbookMeta = record
+  TExcelWorkbookMeta = record
     FilePath: string;
-    Sheets: TArray<TSCExcelSheetMeta>;
+    Sheets: TArray<TExcelSheetMeta>;
     LoadError: string;       // 비어있지 않으면 분석 실패
   end;
 
   /// <summary>
   ///   Excel 워크북 분석기. 단일 진입점 Analyze() — 모든 메타데이터 추출.
   /// </summary>
-  TSCExcelAnalyzer = class
+  TExcelAnalyzer = class
   private
     const MAX_SAMPLE_ROWS = 1000;  // 컬럼 통계용 표본 한도
     class function ColumnLetter(AIndex: Integer): string; static;
-    class procedure AnalyzeSheet(ASheet: HXlsxSheet; const ASheetName: string; ASheetIndex: Integer; out AMeta: TSCExcelSheetMeta); static;
-    class procedure AnalyzeColumn(ASheet: HXlsxSheet; AColIdx: Integer; AHeaderRow: Integer; ADataRowCount: Integer; var ACol: TSCExcelColumnMeta); static;
+    class procedure AnalyzeSheet(ASheet: HXlsxSheet; const ASheetName: string; ASheetIndex: Integer; out AMeta: TExcelSheetMeta); static;
+    class procedure AnalyzeColumn(ASheet: HXlsxSheet; AColIdx: Integer; AHeaderRow: Integer; ADataRowCount: Integer; var ACol: TExcelColumnMeta); static;
   public
     /// <summary>
     ///   한 셀 값을 문자열로 읽음 (외부 사용 가능).
@@ -87,13 +87,13 @@ type
     /// <summary>
     ///   XLSX 파일 분석. LoadError 가 비어있으면 성공.
     /// </summary>
-    class function Analyze(const AFilePath: string): TSCExcelWorkbookMeta; static;
+    class function Analyze(const AFilePath: string): TExcelWorkbookMeta; static;
   end;
 
 implementation
 
-{$REGION 'TSCExcelAnalyzer'}
-class function TSCExcelAnalyzer.ColumnLetter(AIndex: Integer): string;
+{$REGION 'TExcelAnalyzer'}
+class function TExcelAnalyzer.ColumnLetter(AIndex: Integer): string;
 begin
   Result := '';
   Inc(AIndex);  // 1-based 변환
@@ -105,7 +105,7 @@ begin
   end;
 end;
 
-class function TSCExcelAnalyzer.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
+class function TExcelAnalyzer.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
 const
   { Excel 셀 한 칸의 최대 글자 수 32767 + 종료 널. }
   BIG_LEN = 32768;
@@ -128,7 +128,7 @@ begin
     Result := '';
 end;
 
-class function TSCExcelAnalyzer.IsPlainInteger(const AValue: string): Boolean;
+class function TExcelAnalyzer.IsPlainInteger(const AValue: string): Boolean;
 begin
   var LStart := 1;
   if (AValue <> '') and (AValue[1] = '-') then
@@ -148,7 +148,7 @@ begin
   Result := True;
 end;
 
-class procedure TSCExcelAnalyzer.AnalyzeColumn(ASheet: HXlsxSheet; AColIdx: Integer; AHeaderRow: Integer; ADataRowCount: Integer; var ACol: TSCExcelColumnMeta);
+class procedure TExcelAnalyzer.AnalyzeColumn(ASheet: HXlsxSheet; AColIdx: Integer; AHeaderRow: Integer; ADataRowCount: Integer; var ACol: TExcelColumnMeta);
 var
   LSampleRows, LRow: Integer;
   LValue: string;
@@ -157,7 +157,7 @@ var
   LCellType: Integer;
   LLowerVal: string;
 begin
-  ACol.TypeStats := Default(TSCExcelTypeStats);
+  ACol.TypeStats := Default(TExcelTypeStats);
   if ADataRowCount <= 0 then
   begin
     ACol.TypeStats.SampleSize := 0;
@@ -237,13 +237,13 @@ begin
   end;
 end;
 
-class procedure TSCExcelAnalyzer.AnalyzeSheet(ASheet: HXlsxSheet; const ASheetName: string; ASheetIndex: Integer; out AMeta: TSCExcelSheetMeta);
+class procedure TExcelAnalyzer.AnalyzeSheet(ASheet: HXlsxSheet; const ASheetName: string; ASheetIndex: Integer; out AMeta: TExcelSheetMeta);
 var
   LRowCount, LColCount: Integer;
   LHeaderRow: Integer;
   LHeader: string;
 begin
-  AMeta := Default(TSCExcelSheetMeta);
+  AMeta := Default(TExcelSheetMeta);
   AMeta.Name := ASheetName;
   AMeta.SheetIndex := ASheetIndex;
 
@@ -299,7 +299,7 @@ begin
     AMeta.Issues := AMeta.Issues + ['header_only'];
 end;
 
-class function TSCExcelAnalyzer.Analyze(const AFilePath: string): TSCExcelWorkbookMeta;
+class function TExcelAnalyzer.Analyze(const AFilePath: string): TExcelWorkbookMeta;
 var
   LBook: HXlsxBook;
   LSheet: HXlsxSheet;
@@ -308,7 +308,7 @@ var
   LSheetName: string;
   LErrBuf: array[0..1023] of WideChar;
 begin
-  Result := Default(TSCExcelWorkbookMeta);
+  Result := Default(TExcelWorkbookMeta);
   Result.FilePath := AFilePath;
 
   if not FileExists(AFilePath) then

@@ -18,14 +18,14 @@ uses
 
 type
   /// <summary>쿼리 한 개의 결과 스냅샷을 담는다. .rpx 패키징과 동결 재렌더에 쓴다.</summary>
-  TSCReportQuerySnapshot = record
+  TReportQuerySnapshot = record
     Id: string;
     Columns: TArray<string>;
     Rows: TArray<TArray<string>>;
   end;
 
   /// <summary>렌더 결과를 담는다. Html 과 primary 쿼리의 Columns·Rows·AllResults 를 싣는다.</summary>
-  TSCReportResult = record
+  TReportResult = record
     Success: Boolean;
     Error: string;
     Html: string;
@@ -33,29 +33,29 @@ type
     Title: string;
     Columns: TArray<string>;            // primary 쿼리 (호환)
     Rows: TArray<TArray<string>>;       // primary 쿼리 (호환)
-    AllResults: TArray<TSCReportQuerySnapshot>;  // primary + 보조 — .rpx 패키징용
+    AllResults: TArray<TReportQuerySnapshot>;  // primary + 보조 — .rpx 패키징용
   end;
 
   /// <summary>보고서 템플릿과 데이터를 HTML 로 렌더링하는 정적 진입점이다.</summary>
-  TSCReportRenderer = class
+  TReportRenderer = class
   private
     class function FormatValue(const AValue, AFormat: string): string; static;
     class function ResolveParams(const ASource: string; const AParams: TDictionary<string, string>): string; static;
     class function HtmlEscape(const S: string): string; static;
-    class function SubstituteFieldValue(const ATemplate: string; const AColNames: TArray<string>; const ARow: TArray<string>; const AFields: TArray<TSCReportField>): string; static;
-    class function ComputeAggregate(const AKind, AColName: string; const AColNames: TArray<string>; const ARows: TList<TArray<string>>; const AFields: TArray<TSCReportField>): string; static;
+    class function SubstituteFieldValue(const ATemplate: string; const AColNames: TArray<string>; const ARow: TArray<string>; const AFields: TArray<TReportField>): string; static;
+    class function ComputeAggregate(const AKind, AColName: string; const AColNames: TArray<string>; const ARows: TList<TArray<string>>; const AFields: TArray<TReportField>): string; static;
     class function FindColIndex(const AColName: string; const AColNames: TArray<string>): Integer; static;
-    class function GetFieldFormat(const AColName: string; const AFields: TArray<TSCReportField>): string; static;
+    class function GetFieldFormat(const AColName: string; const AFields: TArray<TReportField>): string; static;
     class function BuildDefaultStyle: string; static; class function PageCss(const APaperSize, AOrientation: string): string; static;
   public
     /// <summary>
     ///   SQL 실행 + 템플릿 렌더링.
     /// </summary>
-    class function Render(AProvider: ISCDatabaseProvider; const ATemplate: TSCReportTemplate; const AParamValues: TDictionary<string, string>): TSCReportResult; static;
+    class function Render(AProvider: ISCDatabaseProvider; const ATemplate: TReportTemplate; const AParamValues: TDictionary<string, string>): TReportResult; static;
     /// <summary>
     ///   스냅샷 데이터로 렌더 (SQL 미실행). .rpx 매개변수 변경 시 재렌더에 사용.
     /// </summary>
-    class function RenderFrozen(const ATemplate: TSCReportTemplate; const AAllResults: TArray<TSCReportQuerySnapshot>; const AParamValues: TDictionary<string, string>): TSCReportResult; static;
+    class function RenderFrozen(const ATemplate: TReportTemplate; const AAllResults: TArray<TReportQuerySnapshot>; const AParamValues: TDictionary<string, string>): TReportResult; static;
   end;
 
 implementation
@@ -83,8 +83,8 @@ type
     DetailRows: TList<TArray<string>>;
   end;
 
-{$REGION 'TSCReportRenderer'}
-class function TSCReportRenderer.HtmlEscape(const S: string): string;
+{$REGION 'TReportRenderer'}
+class function TReportRenderer.HtmlEscape(const S: string): string;
 begin
   Result := S
     .Replace('&', '&amp;', [rfReplaceAll])
@@ -93,7 +93,7 @@ begin
     .Replace('"', '&quot;',[rfReplaceAll]);
 end;
 
-class function TSCReportRenderer.FormatValue(const AValue,
+class function TReportRenderer.FormatValue(const AValue,
   AFormat: string): string;
 var
   LNum: Double;
@@ -171,7 +171,7 @@ begin
   end;
 end;
 
-class function TSCReportRenderer.ResolveParams(const ASource: string;
+class function TReportRenderer.ResolveParams(const ASource: string;
   const AParams: TDictionary<string, string>): string;
 var
   LMatches: TMatchCollection;
@@ -189,7 +189,7 @@ begin
   end;
 end;
 
-class function TSCReportRenderer.FindColIndex(const AColName: string;
+class function TReportRenderer.FindColIndex(const AColName: string;
   const AColNames: TArray<string>): Integer;
 begin
   for var I := 0 to High(AColNames) do
@@ -201,8 +201,8 @@ begin
   Result := -1;
 end;
 
-class function TSCReportRenderer.GetFieldFormat(const AColName: string;
-  const AFields: TArray<TSCReportField>): string;
+class function TReportRenderer.GetFieldFormat(const AColName: string;
+  const AFields: TArray<TReportField>): string;
 begin
   for var F in AFields do
     if SameText(F.Name, AColName) then
@@ -213,10 +213,10 @@ begin
   Result := '';
 end;
 
-class function TSCReportRenderer.SubstituteFieldValue(
+class function TReportRenderer.SubstituteFieldValue(
   const ATemplate: string; const AColNames: TArray<string>;
   const ARow: TArray<string>;
-  const AFields: TArray<TSCReportField>): string;
+  const AFields: TArray<TReportField>): string;
 var
   LRe: TRegEx;
   LMatches: TMatchCollection;
@@ -234,10 +234,10 @@ begin
   end;
 end;
 
-class function TSCReportRenderer.ComputeAggregate(const AKind, AColName: string;
+class function TReportRenderer.ComputeAggregate(const AKind, AColName: string;
   const AColNames: TArray<string>;
   const ARows: TList<TArray<string>>;
-  const AFields: TArray<TSCReportField>): string;
+  const AFields: TArray<TReportField>): string;
 var
   LIdx: Integer;
   LSum, LMinV, LMaxV, LNum: Double;
@@ -290,7 +290,7 @@ begin
   else if SameText(AKind, 'MAX') and (LCount > 0) then Result := FormatValue(FloatToStr(LMaxV), LFormat);
 end;
 
-class function TSCReportRenderer.PageCss(const APaperSize, AOrientation: string): string;
+class function TReportRenderer.PageCss(const APaperSize, AOrientation: string): string;
 var
   LWidthMm, LHeightMm: Integer;
   LSize, LOrient: string;
@@ -361,7 +361,7 @@ begin
     '}';
 end;
 
-class function TSCReportRenderer.BuildDefaultStyle: string;
+class function TReportRenderer.BuildDefaultStyle: string;
 begin
   Result :=
     '.page{font-family:''맑은 고딕'',Malgun Gothic,Arial,sans-serif;font-size:11pt}' +
@@ -391,7 +391,7 @@ end;
 // BuildHtml — 데이터가 모두 로드된 후 실제 HTML 빌드. Render/RenderFrozen 공용.
 // ARows 는 GroupBy 정렬로 변경됨 (호출측 합의). 메모리는 호출측 소유.
 function BuildHtml(
-  const ATemplate: TSCReportTemplate;
+  const ATemplate: TReportTemplate;
   const AParamValues: TDictionary<string, string>;
   const APrimaryQid: string;
   const ACols: TArray<string>;
@@ -403,7 +403,7 @@ var
   LSB: TStringBuilder;
   LToday, LTime, LDateTime: string;
   LRowCount: Integer;
-  LFields: TArray<TSCReportField>;
+  LFields: TArray<TReportField>;
   LFieldCount: Integer;
   LRowsPerPage, LFirstPageRows: Integer;
   LRowsOnPage, LCapacity, LPageIndex: Integer;
@@ -461,8 +461,8 @@ var
     // 페이지 번호 — 현재(LPageIndex+1)는 즉시, 총 페이지는 마커
     Result := Result.Replace('{PAGE}', IntToStr(LPageIndex + 1), [rfReplaceAll]);
     Result := Result.Replace('{PAGES}', '__SC_TOTAL_PAGES__', [rfReplaceAll]);
-    Result := TSCReportRenderer.ResolveParams(Result, AParamValues);
-    Result := TSCReportRenderer.SubstituteFieldValue(Result, ACols, ARow,
+    Result := TReportRenderer.ResolveParams(Result, AParamValues);
+    Result := TReportRenderer.SubstituteFieldValue(Result, ACols, ARow,
       ATemplate.Fields);
     // 그룹 집계
     if AGroupRows <> nil then
@@ -474,7 +474,7 @@ var
         var LKind := LMatches[I].Groups[1].Value;
         var LCol := LMatches[I].Groups[2].Value;
         Result := Result.Replace(LMatches[I].Value,
-          TSCReportRenderer.ComputeAggregate(LKind, LCol, ACols, AGroupRows,
+          TReportRenderer.ComputeAggregate(LKind, LCol, ACols, AGroupRows,
             ATemplate.Fields), [rfReplaceAll]);
       end;
     end;
@@ -489,7 +489,7 @@ var
       var LAuxCols: TArray<string>; var LAuxRows: TList<TArray<string>>;
       var LVal := '';
       if FindAuxByQid(LQid, LAuxCols, LAuxRows) then
-        LVal := TSCReportRenderer.ComputeAggregate(LKind, LCol, LAuxCols,
+        LVal := TReportRenderer.ComputeAggregate(LKind, LCol, LAuxCols,
           LAuxRows, ATemplate.Fields);
       Result := Result.Replace(LMatches[I].Value, LVal, [rfReplaceAll]);
     end;
@@ -504,12 +504,12 @@ var
       var LVal := '';
       if FindAuxByQid(LQid, LAuxCols, LAuxRows) and (LAuxRows.Count > 0) then
       begin
-        var LIdx := TSCReportRenderer.FindColIndex(LCol, LAuxCols);
+        var LIdx := TReportRenderer.FindColIndex(LCol, LAuxCols);
         if (LIdx >= 0) and (LIdx < Length(LAuxRows[0])) then
           LVal := LAuxRows[0][LIdx];
       end;
       Result := Result.Replace(LMatches[I].Value,
-        TSCReportRenderer.HtmlEscape(LVal), [rfReplaceAll]);
+        TReportRenderer.HtmlEscape(LVal), [rfReplaceAll]);
     end;
     // 전체 집계 — {SUM.col} / {AVG.col} / {COUNT.col} / {MIN.col} / {MAX.col}
     LRe := TRegEx.Create('\{(SUM|AVG|COUNT|MIN|MAX)\.([a-zA-Z_][a-zA-Z0-9_]*)\}');
@@ -519,25 +519,25 @@ var
       var LKind := LMatches[I].Groups[1].Value;
       var LCol := LMatches[I].Groups[2].Value;
       Result := Result.Replace(LMatches[I].Value,
-        TSCReportRenderer.ComputeAggregate(LKind, LCol, ACols, ARows,
+        TReportRenderer.ComputeAggregate(LKind, LCol, ACols, ARows,
           ATemplate.Fields), [rfReplaceAll]);
     end;
   end;
 
-  procedure RenderRow(const R: TArray<string>; const AFields: TArray<TSCReportField>);
+  procedure RenderRow(const R: TArray<string>; const AFields: TArray<TReportField>);
   begin
     LSB.Append('<tr>');
     for var F in AFields do
     begin
-      var LIdx := TSCReportRenderer.FindColIndex(F.Name, ACols);
+      var LIdx := TReportRenderer.FindColIndex(F.Name, ACols);
       var LVal := '';
       if (LIdx >= 0) and (LIdx < Length(R)) then
-        LVal := TSCReportRenderer.FormatValue(R[LIdx], F.Format);
+        LVal := TReportRenderer.FormatValue(R[LIdx], F.Format);
       var LCls := '';
       if F.Align = 'right' then LCls := ' class="align-right"'
       else if F.Align = 'center' then LCls := ' class="align-center"';
       LSB.AppendFormat('<td%s>%s</td>',
-        [LCls, TSCReportRenderer.HtmlEscape(LVal)]);
+        [LCls, TReportRenderer.HtmlEscape(LVal)]);
     end;
     LSB.Append('</tr>');
   end;
@@ -578,31 +578,31 @@ var
         + 'data-chart-stacked="%d" '
         + 'data-chart-y-axis-min="%s" data-chart-y-axis-max="%s" '
         + 'data-chart-null-policy="%s"></canvas></div>',
-        [TSCReportRenderer.HtmlEscape(LChPos),
-         TSCReportRenderer.HtmlEscape(LCh.Id),
+        [TReportRenderer.HtmlEscape(LChPos),
+         TReportRenderer.HtmlEscape(LCh.Id),
          LCh.HeightPx,
-         TSCReportRenderer.HtmlEscape(LCh.Kind),
-         TSCReportRenderer.HtmlEscape(LCh.Title),
-         TSCReportRenderer.HtmlEscape(LCh.LabelsCol),
-         TSCReportRenderer.HtmlEscape(string.Join(',', LCh.SeriesCols)),
-         TSCReportRenderer.HtmlEscape(LCh.QueryId),
-         TSCReportRenderer.HtmlEscape(LCh.Palette),
+         TReportRenderer.HtmlEscape(LCh.Kind),
+         TReportRenderer.HtmlEscape(LCh.Title),
+         TReportRenderer.HtmlEscape(LCh.LabelsCol),
+         TReportRenderer.HtmlEscape(string.Join(',', LCh.SeriesCols)),
+         TReportRenderer.HtmlEscape(LCh.QueryId),
+         TReportRenderer.HtmlEscape(LCh.Palette),
          Ord(LCh.ShowLegend),
-         TSCReportRenderer.HtmlEscape(LCh.LegendPosition),
+         TReportRenderer.HtmlEscape(LCh.LegendPosition),
          Ord(LCh.ShowDataLabels),
          Ord(LCh.ShowGrid),
          Ord(LCh.ShowTooltip),
-         TSCReportRenderer.HtmlEscape(string.Join(',', LCh.SeriesColors)),
+         TReportRenderer.HtmlEscape(string.Join(',', LCh.SeriesColors)),
          Ord(LCh.ShowRegression),
-         TSCReportRenderer.HtmlEscape(LCh.XAxisLabel),
-         TSCReportRenderer.HtmlEscape(LCh.YAxisLabel),
-         TSCReportRenderer.HtmlEscape(LCh.NumberFormat),
-         TSCReportRenderer.HtmlEscape(LCh.SortBy),
+         TReportRenderer.HtmlEscape(LCh.XAxisLabel),
+         TReportRenderer.HtmlEscape(LCh.YAxisLabel),
+         TReportRenderer.HtmlEscape(LCh.NumberFormat),
+         TReportRenderer.HtmlEscape(LCh.SortBy),
          LCh.TopN,
          Ord(LCh.Stacked),
-         TSCReportRenderer.HtmlEscape(LCh.YAxisMin),
-         TSCReportRenderer.HtmlEscape(LCh.YAxisMax),
-         TSCReportRenderer.HtmlEscape(LCh.NullPolicy)]);
+         TReportRenderer.HtmlEscape(LCh.YAxisMin),
+         TReportRenderer.HtmlEscape(LCh.YAxisMax),
+         TReportRenderer.HtmlEscape(LCh.NullPolicy)]);
     end;
   end;
 
@@ -633,7 +633,7 @@ var
       end;
 
       LSB.Append('>')
-        .Append(TSCReportRenderer.HtmlEscape(IfThen(F.Caption <> '',
+        .Append(TReportRenderer.HtmlEscape(IfThen(F.Caption <> '',
           F.Caption, F.Name)))
         .Append('</th>');
     end;
@@ -662,13 +662,13 @@ var
     begin
       LVal := '';
       if F.Footer <> '' then
-        LVal := TSCReportRenderer.ComputeAggregate(F.Footer, F.Name,
+        LVal := TReportRenderer.ComputeAggregate(F.Footer, F.Name,
           ACols, ARows, LFields);
       var LCls := ' class="align-right"';
       if F.Align = 'left' then LCls := ' class="align-left"'
       else if F.Align = 'center' then LCls := ' class="align-center"';
       LSB.AppendFormat('<td%s>%s</td>',
-        [LCls, TSCReportRenderer.HtmlEscape(LVal)]);
+        [LCls, TReportRenderer.HtmlEscape(LVal)]);
     end;
     LSB.Append('</tr>');
   end;
@@ -724,7 +724,7 @@ begin
   var LGroupIdx := -1;
   if ATemplate.GroupBy <> '' then
   begin
-    LGroupIdx := TSCReportRenderer.FindColIndex(ATemplate.GroupBy, ACols);
+    LGroupIdx := TReportRenderer.FindColIndex(ATemplate.GroupBy, ACols);
     if LGroupIdx >= 0 then
       ARows.Sort(TComparer<TArray<string>>.Construct(
         function(const A, B: TArray<string>): Integer
@@ -781,23 +781,23 @@ begin
     LCapacity := LFirstPageRows;
 
     LSB.Append('<!DOCTYPE html><html><head><meta charset="utf-8"><title>');
-    LSB.Append(TSCReportRenderer.HtmlEscape(ATemplate.Title));
+    LSB.Append(TReportRenderer.HtmlEscape(ATemplate.Title));
     LSB.Append('</title>');
     LSB.Append('<meta name="generator" content="SC Report">');
     if ATemplate.Author <> '' then
       LSB.AppendFormat('<meta name="author" content="%s">',
-        [TSCReportRenderer.HtmlEscape(ATemplate.Author)]);
+        [TReportRenderer.HtmlEscape(ATemplate.Author)]);
     if ATemplate.Keywords <> '' then
       LSB.AppendFormat('<meta name="keywords" content="%s">',
-        [TSCReportRenderer.HtmlEscape(ATemplate.Keywords)]);
+        [TReportRenderer.HtmlEscape(ATemplate.Keywords)]);
     if ATemplate.Subject <> '' then
       LSB.AppendFormat('<meta name="subject" content="%s">',
-        [TSCReportRenderer.HtmlEscape(ATemplate.Subject)]);
+        [TReportRenderer.HtmlEscape(ATemplate.Subject)]);
     LSB.AppendFormat('<meta name="dcterms.created" content="%s">',
       [FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)]);
     LSB.Append('<style>');
-    LSB.Append(TSCReportRenderer.PageCss(ATemplate.PaperSize, ATemplate.Orientation));
-    LSB.Append(TSCReportRenderer.BuildDefaultStyle);
+    LSB.Append(TReportRenderer.PageCss(ATemplate.PaperSize, ATemplate.Orientation));
+    LSB.Append(TReportRenderer.BuildDefaultStyle);
     { 한글 폰트 임베드 옵션 — 시스템 한글 폰트 폴백 체인. PDF 변환 시 Chrome 이
       이 font-family 우선순위로 글리프 선택. 다른 OS 사용자에게 PDF 배포 시
       base64 임베드 (woff2) 가 추가로 필요하나 현재는 시스템 폰트 의존. }
@@ -903,7 +903,7 @@ begin
             end;
 
             LSB.Append('>')
-              .Append(TSCReportRenderer.HtmlEscape(IfThen(DF.Caption <> '',
+              .Append(TReportRenderer.HtmlEscape(IfThen(DF.Caption <> '',
                 DF.Caption, DF.Name)))
               .Append('</th>');
           end;
@@ -913,15 +913,15 @@ begin
             LSB.Append('<tr>');
             for var DF in LDFields do
             begin
-              var LIdx := TSCReportRenderer.FindColIndex(DF.Name, AMdDetailCols);
+              var LIdx := TReportRenderer.FindColIndex(DF.Name, AMdDetailCols);
               var LVal := '';
               if (LIdx >= 0) and (LIdx < Length(DR)) then
-                LVal := TSCReportRenderer.FormatValue(DR[LIdx], DF.Format);
+                LVal := TReportRenderer.FormatValue(DR[LIdx], DF.Format);
               var LCls := '';
               if DF.Align = 'right' then LCls := ' class="align-right"'
               else if DF.Align = 'center' then LCls := ' class="align-center"';
               LSB.AppendFormat('<td%s>%s</td>',
-                [LCls, TSCReportRenderer.HtmlEscape(LVal)]);
+                [LCls, TReportRenderer.HtmlEscape(LVal)]);
             end;
             LSB.Append('</tr>');
           end;
@@ -936,13 +936,13 @@ begin
             begin
               var LVal := '';
               if DF.Footer <> '' then
-                LVal := TSCReportRenderer.ComputeAggregate(DF.Footer,
+                LVal := TReportRenderer.ComputeAggregate(DF.Footer,
                   DF.Name, AMdDetailCols, AMdEntries[I].DetailRows, LDFields);
               var LCls := ' class="align-right"';
               if DF.Align = 'left' then LCls := ' class="align-left"'
               else if DF.Align = 'center' then LCls := ' class="align-center"';
               LSB.AppendFormat('<td%s>%s</td>',
-                [LCls, TSCReportRenderer.HtmlEscape(LVal)]);
+                [LCls, TReportRenderer.HtmlEscape(LVal)]);
             end;
             LSB.Append('</tr></tfoot></table>');
           end
@@ -1018,7 +1018,7 @@ begin
                   nil, LCurGroup)])
               else
                 LSB.AppendFormat('<tr class="grp-hdr"><td colspan="%d">%s</td></tr>',
-                  [LFieldCount, TSCReportRenderer.HtmlEscape(LCurGroup)]);
+                  [LFieldCount, TReportRenderer.HtmlEscape(LCurGroup)]);
               Inc(LRowsOnPage);
             end;
 
@@ -1116,7 +1116,7 @@ begin
         LSB.Append('</script>');
         LSB.AppendFormat(
           '<script>window.__SC_REPORT_PRIMARY_QID=%s;</script>',
-          ['"' + TSCReportRenderer.HtmlEscape(LPrimaryId) + '"']);
+          ['"' + TReportRenderer.HtmlEscape(LPrimaryId) + '"']);
       finally
         LDataObj.Free;
       end;
@@ -1267,9 +1267,9 @@ begin
   end;
 end;
 
-class function TSCReportRenderer.Render(AProvider: ISCDatabaseProvider;
-  const ATemplate: TSCReportTemplate;
-  const AParamValues: TDictionary<string, string>): TSCReportResult;
+class function TReportRenderer.Render(AProvider: ISCDatabaseProvider;
+  const ATemplate: TReportTemplate;
+  const AParamValues: TDictionary<string, string>): TReportResult;
 var
   LSql: string;
   LRes: TSCQueryResult;
@@ -1288,7 +1288,7 @@ var
   end;
 
 begin
-  Result := Default(TSCReportResult);
+  Result := Default(TReportResult);
   if AProvider = nil then
   begin
     Result.Error := 'No active provider';
@@ -1405,7 +1405,7 @@ begin
           for var I := 0 to LAuxRes.RowCount - 1 do
             LAux.Rows.Add(LAuxRes.Rows[I]);
           { AllResults 에도 누적 }
-          var LSnap: TSCReportQuerySnapshot;
+          var LSnap: TReportQuerySnapshot;
           LSnap.Id := LAux.Id;
           LSnap.Columns := LAux.Cols;
           SetLength(LSnap.Rows, LAux.Rows.Count);
@@ -1506,19 +1506,19 @@ begin
   end;
 end;
 
-class function TSCReportRenderer.RenderFrozen(
-  const ATemplate: TSCReportTemplate;
-  const AAllResults: TArray<TSCReportQuerySnapshot>;
-  const AParamValues: TDictionary<string, string>): TSCReportResult;
+class function TReportRenderer.RenderFrozen(
+  const ATemplate: TReportTemplate;
+  const AAllResults: TArray<TReportQuerySnapshot>;
+  const AParamValues: TDictionary<string, string>): TReportResult;
 var
   LCols: TArray<string>;
   LRows: TList<TArray<string>>;
   LAuxResults: TArray<TAuxResultRec>;
   LPrimaryQid: string;
-  LPrimary: TSCReportQuerySnapshot;
+  LPrimary: TReportQuerySnapshot;
   LFound: Boolean;
 begin
-  Result := Default(TSCReportResult);
+  Result := Default(TReportResult);
   if Length(AAllResults) = 0 then
   begin
     Result.Error := 'No data in snapshot';

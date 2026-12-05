@@ -22,76 +22,76 @@ type
     procedure CleanUsesCommand;
     { Delphi's Complete Case: the case statement at the caret over an enumerated value gets a branch for each value
       it does not have yet (before its else, or its end) }
-    function CompleteCase(AEditor: TSCCodeEditor): Boolean;
+    function CompleteCase(AEditor: TCodeEditor): Boolean;
     { Delphi's Remove With: the "with X do" at the caret goes, X. written before each of its type's members in the
       statement it covered (a class or record of this unit or the project; one subject) }
-    function RemoveWith(AEditor: TSCCodeEditor): Boolean;
+    function RemoveWith(AEditor: TCodeEditor): Boolean;
     procedure FindUnitCommand;
     { Delphi's Rename (Shift+Ctrl+E): the places of the name at APosition across the project's units - a
       global one (type, routine, variable, constant) wherever it is not a member; a member of a class in the
       class, in TClass.Name, after a chain that is the class or a descendant, bare in their methods.
       AOldName the name; AFormHandler: a method some form names as an event handler }
-    function RenameSpots(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
+    function RenameSpots(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
       out AFormHandler: Boolean): TArray<TRenameSpot>;
     procedure RenameCommand;
     { Delphi's Declare Variable (Shift+Ctrl+V), in the dialect's way: "Name := ..." on the caret's line becomes
       an inline "var Name := ..." (its type inferred); otherwise "var Name: AType;" above the line. True when done }
-    function DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+    function DeclareVariable(AEditor: TCodeEditor; const AName, AType: string): Boolean;
     { Delphi's Declare Field (Shift+Ctrl+D): "Name: AType;" in the private part of the class whose method the
       caret is in (a private part made when there is none). True when done }
-    function DeclareField(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+    function DeclareField(AEditor: TCodeEditor; const AName, AType: string): Boolean;
     { Delphi's Extract Method: the selected lines into a new routine above the one they are in (a method of
       its class, declared in its private part), called where they were; the routine's parameters and locals
       they use become parameters (var when they are assigned). One undo step }
-    function ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function ExtractMethod(AEditor: TCodeEditor; const AName: string): Boolean;
     procedure ExtractMethodCommand;
-    function ExtractResourceString(AEditor: TSCCodeEditor; const AName: string;
+    function ExtractResourceString(AEditor: TCodeEditor; const AName: string;
       const ASection: string = 'resourcestring'): Boolean;
     { Delphi's Extract Constant: the selection (one line) or the string literal at the caret, as a constant in the
       implementation's const section }
     procedure ExtractConstantCommand;
     { Delphi's Encapsulate Field: the field at the caret (FName: T) gets a property Name: T read FName write FName
       in its class's public section (made at the class's end when it has none) }
-    function EncapsulateField(AEditor: TSCCodeEditor): Boolean;
+    function EncapsulateField(AEditor: TCodeEditor): Boolean;
     { Delphi's Rename Unit: AUnitFile (and its .form) renamed on disk, its unit line, and the name in every
       project file's uses clauses and Name. qualifiers; an open page follows it. The new file, '' when not done }
     function RenameUnit(const AUnitFile, ANewName: string): string;
     { Delphi's Convert to Format: the selected concatenation ('a' + X + 'b') as Format('a%sb', [X]) }
-    function ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
+    function ConvertToFormat(AEditor: TCodeEditor): Boolean;
     { Delphi's Const Parameters: the routine at the caret, its declaration and body header both, gets const on its
       value parameters of a managed type (string, Variant, a dynamic array, an interface I...) }
-    function ConstParameters(AEditor: TSCCodeEditor): Boolean;
+    function ConstParameters(AEditor: TCodeEditor): Boolean;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
-    function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function IntroduceVariable(AEditor: TCodeEditor; const AName: string): Boolean;
     { Inline Variable: a variable set once ("var X := ..."): its uses take the expression (in brackets when an
       operator is beside them), its line goes }
-    function InlineVariable(AEditor: TSCCodeEditor): Boolean;
+    function InlineVariable(AEditor: TCodeEditor): Boolean;
     { Safe Delete: the routine at the caret, its declaration and its body, when nothing else in the project
       uses it (else the uses are told, nothing goes) }
-    function SafeDelete(AEditor: TSCCodeEditor): Boolean;
+    function SafeDelete(AEditor: TCodeEditor): Boolean;
     { Introduce Field: the selected expression set into a new private field of the method's class on the line
       above ("FName := ..."), the field in its place; its type from the expression }
-    function IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function IntroduceField(AEditor: TCodeEditor; const AName: string): Boolean;
     { Extract Interface: the class's public methods into IName (a GUID of its own) above it; the class implements it }
-    function ExtractInterface(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function ExtractInterface(AEditor: TCodeEditor; const AName: string): Boolean;
     { Pull Members Up / Push Members Down: the method at the caret (its declaration line) into the ancestor (the one
       subclass) in this unit, the same visibility; its body's heading named for that class }
-    function MoveMember(AEditor: TSCCodeEditor; AUp: Boolean): Boolean;
+    function MoveMember(AEditor: TCodeEditor; AUp: Boolean): Boolean;
     { Extract Superclass: a new class between the class and its ancestor; the class's public methods (not the
       overrides) go up into it }
-    function ExtractSuperclass(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function ExtractSuperclass(AEditor: TCodeEditor; const AName: string): Boolean;
     { Change Parameters: the routine at the caret gets ANewParams ("A: Integer; B: string = ''"; empty: none) in
       its declaration and body; each call's arguments follow the parameters by name, a new one takes its default }
-    function ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
+    function ChangeParams(AEditor: TCodeEditor; const ANewParams: string): Boolean;
     procedure ChangeParamsCommand;
     { Move: the global routine at the caret into ATargetFile (declared in its interface, its body before the
       unit's end); this unit uses the target when it still calls it; other units that call it are told }
-    function MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
+    function MoveRoutine(AEditor: TCodeEditor; const ATargetFile: string): Boolean;
     procedure MoveRoutineCommand;
     procedure DeclareCommand(AField: Boolean);
     { Delphi's refactoring preview: the changed lines shown, OK keeps the change, Cancel takes it back }
-    function ConfirmRefactoring(AEditor: TSCCodeEditor; const ABefore: string): Boolean;
+    function ConfirmRefactoring(AEditor: TCodeEditor; const ABefore: string): Boolean;
   end;
 
 implementation
@@ -119,7 +119,7 @@ begin
   ShellForm := AShell;
 end;
 
-function TIdeRefactor.ConfirmRefactoring(AEditor: TSCCodeEditor; const ABefore: string): Boolean;
+function TIdeRefactor.ConfirmRefactoring(AEditor: TCodeEditor; const ABefore: string): Boolean;
 begin
   Result := True;
   { unattended (a test, a script through the open API): no dialog }
@@ -142,7 +142,7 @@ begin
     ReplaceEditorText(AEditor, ABefore);
 end;
 
-function TIdeRefactor.RemoveWith(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.RemoveWith(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -278,7 +278,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.CompleteCase(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.CompleteCase(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -421,7 +421,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.RenameSpots(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
+function TIdeRefactor.RenameSpots(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
   out AFormHandler: Boolean): TArray<TRenameSpot>;
 begin
   Result := nil;
@@ -552,7 +552,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+function TIdeRefactor.DeclareVariable(AEditor: TCodeEditor; const AName, AType: string): Boolean;
 begin
   Result := False;
   var Caret := AEditor.TextPosition;
@@ -575,7 +575,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.DeclareField(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+function TIdeRefactor.DeclareField(AEditor: TCodeEditor; const AName, AType: string): Boolean;
 begin
   Result := False;
   if not IsValidIdent(AName) or (AType = '') then
@@ -621,7 +621,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeRefactor.ExtractMethod(AEditor: TCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
@@ -856,7 +856,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.ExtractResourceString(AEditor: TSCCodeEditor; const AName: string; const ASection: string): Boolean;
+function TIdeRefactor.ExtractResourceString(AEditor: TCodeEditor; const AName: string; const ASection: string): Boolean;
 begin
   Result := False;
   var Start, Stop: Integer;
@@ -927,7 +927,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.ConstParameters(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.ConstParameters(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -974,7 +974,7 @@ begin
     ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
 end;
 
-function TIdeRefactor.ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.ConvertToFormat(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not AEditor.SelectionAvailable then
@@ -1026,15 +1026,15 @@ begin
     begin
       Shell.Tabs.Pages[Index].Hint := NewFile;
       Shell.Tabs.Pages[Index].Caption := ExtractFileName(NewFile);
-      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-        TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]).Modified := False;
+      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+        TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]).Modified := False;
     end;
   if Shell.FFolder <> '' then
     Shell.OpenFolder(Shell.FFolder);
   Result := NewFile;
 end;
 
-function TIdeRefactor.EncapsulateField(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.EncapsulateField(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -1148,7 +1148,7 @@ begin
     ExtractResourceString(Editor, Trim(Name));
 end;
 
-function TIdeRefactor.IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeRefactor.IntroduceVariable(AEditor: TCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
@@ -1170,7 +1170,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.InlineVariable(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.InlineVariable(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -1241,7 +1241,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.ExtractInterface(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeRefactor.ExtractInterface(AEditor: TCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not IsValidIdent(AName) then
@@ -1287,7 +1287,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.MoveMember(AEditor: TSCCodeEditor; AUp: Boolean): Boolean;
+function TIdeRefactor.MoveMember(AEditor: TCodeEditor; AUp: Boolean): Boolean;
 const
   VisibilityWords: array[TVisibility] of string = ('', 'private', 'strict private', 'protected', 'strict protected', 'public',
     'published');
@@ -1404,7 +1404,7 @@ begin
   end;
 end;
 
-function TIdeRefactor.ExtractSuperclass(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeRefactor.ExtractSuperclass(AEditor: TCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not IsValidIdent(AName) then
@@ -1470,7 +1470,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
+function TIdeRefactor.ChangeParams(AEditor: TCodeEditor; const ANewParams: string): Boolean;
 begin
   Result := False;
   if AEditor = nil then
@@ -1558,7 +1558,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
+function TIdeRefactor.MoveRoutine(AEditor: TCodeEditor; const ATargetFile: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not FileExists(ATargetFile) then
@@ -1685,7 +1685,7 @@ begin
     ChangeParams(Editor, Params);
 end;
 
-function TIdeRefactor.IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeRefactor.IntroduceField(AEditor: TCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
   if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
@@ -1716,7 +1716,7 @@ begin
   Result := True;
 end;
 
-function TIdeRefactor.SafeDelete(AEditor: TSCCodeEditor): Boolean;
+function TIdeRefactor.SafeDelete(AEditor: TCodeEditor): Boolean;
 begin
   Result := False;
   if AEditor = nil then

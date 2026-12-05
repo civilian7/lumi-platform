@@ -25,12 +25,12 @@ type
   ///   <c>AServer.RegisterTool</c> 을 부르는 자리다. 주의: 훅이 <c>RegisterTool</c> 을 부르지 않으면
   ///   그 도구는 <b>조용히 빠진다</b> — 걸러 낼 의도가 아니라면 반드시 불러야 한다.
   /// </remarks>
-  TSCMcpToolRegisterProc = reference to procedure(AServer: TSCMcpServer;
-    const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+  TMcpToolRegisterProc = reference to procedure(AServer: TMcpServer;
+    const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
 
   /// <summary>표준적인 MCP 서버 조립(서버 생성 → 설정 로드 → 카탈로그 전체 등록 →
   /// Start/Stop)을 감싼 앱 호스트. 도구는 각 앱이 유닛 initialization 에서
-  /// TSCMcpToolCatalog.Add 로 자가등록해두면 이 클래스가 전부 배선한다.</summary>
+  /// TMcpToolCatalog.Add 로 자가등록해두면 이 클래스가 전부 배선한다.</summary>
   /// <remarks>
   ///   리소스·프롬프트 공급자, 로깅, 등록 래퍼(<see cref="OnRegisterTool"/>), RTTI 자동 도구
   ///   (<see cref="AutoToolNamespaces"/>)는 전부 선택이다 — 아무것도 설정하지 않으면 카탈로그
@@ -39,45 +39,45 @@ type
   ///   훅·공급자·네임스페이스는 그 전에 설정해야 한다 — 서버는 시작 후 등록을 거부하고, 등록이
   ///   끝난 뒤 바꾼 훅은 반영되지 않는다.
   /// </remarks>
-  TSCMcpAppServerHost = class
+  TMcpAppServerHost = class
   private
     FAllowSystemTools: Boolean;
     FAutoToolNamespaces: TArray<string>;
     FClientId: string;
     FLegacyToken: string;
     FRequireToken: Boolean;
-    FServer: TSCMcpServer;
+    FServer: TMcpServer;
     FSettingsSection: string;
     FSystemAutoToolNamespaces: TArray<string>;
     FToken: string;
     FTokenFile: string;
     FToolsRegistered: Boolean;
 
-    FOnRegisterTool: TSCMcpToolRegisterProc;
+    FOnRegisterTool: TMcpToolRegisterProc;
     function  EnsureToken: string;
     function  GetActive: Boolean;
     function  GetLoggingEnabled: Boolean;
     function  ResolveTokenFile: string;
     function  GetPort: Integer;
-    function  GetPromptProvider: ISCMcpPromptProvider;
-    function  GetResourceProvider: ISCMcpResourceProvider;
+    function  GetPromptProvider: IMcpPromptProvider;
+    function  GetResourceProvider: IMcpResourceProvider;
     function  IsAutoNamespaceExposed(const ANamespace: string): Boolean;
     procedure RegisterAutoTool(const AName, ADescription, ASchemaJson: string);
     function  RegisterAutoTools: Integer;
     procedure RegisterCatalogTools(out ARegistered, ASkipped: Integer);
     procedure SetClientId(const AValue: string);
     procedure SetLoggingEnabled(AValue: Boolean);
-    procedure SetPromptProvider(const AValue: ISCMcpPromptProvider);
-    procedure SetResourceProvider(const AValue: ISCMcpResourceProvider);
+    procedure SetPromptProvider(const AValue: IMcpPromptProvider);
+    procedure SetResourceProvider(const AValue: IMcpResourceProvider);
   protected
     /// <summary>도구 하나를 서버에 등록한다. <see cref="OnRegisterTool"/> 이 있으면 그것에 맡기고,
-    /// 없으면 <c>TSCMcpServer.RegisterTool</c> 을 그대로 부른다.</summary>
+    /// 없으면 <c>TMcpServer.RegisterTool</c> 을 그대로 부른다.</summary>
     /// <param name="AName">도구 이름</param>
     /// <param name="ADescription">도구 설명</param>
     /// <param name="ASchemaJson">입력 JSON Schema 문자열</param>
     /// <param name="AHandler">도구 핸들러</param>
     procedure DoRegisterTool(const AName, ADescription, ASchemaJson: string;
-      const AHandler: TSCMcpToolHandler); virtual;
+      const AHandler: TMcpToolHandler); virtual;
   public
     /// <summary>서버를 만들고 설정 섹션에서 포트·인증 토큰을 읽는다. 도구는 아직 등록하지 않는다.</summary>
     /// <param name="AAppName">MCP 클라이언트에 보고되는 서버 이름</param>
@@ -108,7 +108,7 @@ type
     /// <returns>등록 재료. RequireToken 이 False 면 토큰·토큰 파일이 하나도 실리지 않는다.</returns>
     /// <remarks>RequireToken 이 True 면 토큰을 아직 만들지 않았을 때 여기서 만든다(파일이 생긴다).</remarks>
     /// <exception cref="ESCMcpError">토큰을 준비하지 못한 경우</exception>
-    function  Registration(AKind: TSCMcpClientKind; const ABridgeExe: string): TSCMcpClientRegistration;
+    function  Registration(AKind: TMcpClientKind; const ABridgeExe: string): TMcpClientRegistration;
 
     /// <summary>도구를 등록(최초 1회)하고, RequireToken 이면 토큰을 걸어 서버를 시작한다.</summary>
     /// <remarks>Server.AuthToken 은 여기서 정해진다 — 앱이 직접 쓴 값은 덮인다. 끄려면 RequireToken := False.</remarks>
@@ -129,33 +129,33 @@ type
     /// <summary>RTTI 자동 도구(<c>SCMcp.AutoTools</c>)로 노출할 네임스페이스. 기본 빈 배열 = 자동 도구 없음.</summary>
     /// <remarks>
     ///   비어 있지 않으면 등록 시 <see cref="AllowSystemTools"/> 로 <see cref="SystemAutoToolNamespaces"/>
-    ///   를 걸러 <c>SCMcpAutoNamespaces</c> 에 주입하고, <c>TSCMcpAutoTools.BuildToolList</c> 의 도구를
+    ///   를 걸러 <c>SCMcpAutoNamespaces</c> 에 주입하고, <c>TMcpAutoTools.BuildToolList</c> 의 도구를
     ///   <see cref="DoRegisterTool"/> 로 등록한다. <c>SCMcpScriptHostGetter</c> 는 앱이 따로 주입한다.
     ///   주의: <c>SCMcpAutoNamespaces</c> 는 <b>프로세스 전역</b>이다 — 호스트 둘이 서로 다른 목록을 주면
     ///   나중에 등록한 쪽이 이긴다.
     /// </remarks>
     property AutoToolNamespaces: TArray<string> read FAutoToolNamespaces write FAutoToolNamespaces;
-    /// <summary>MCP logging 능력 광고 여부(<c>TSCMcpServer.LoggingEnabled</c> 위임). 기본 False.</summary>
+    /// <summary>MCP logging 능력 광고 여부(<c>TMcpServer.LoggingEnabled</c> 위임). 기본 False.</summary>
     property LoggingEnabled: Boolean read GetLoggingEnabled write SetLoggingEnabled;
     /// <summary>현재 포트.</summary>
     property Port: Integer read GetPort;
-    /// <summary>프롬프트 공급자(<c>TSCMcpServer.PromptProvider</c> 위임). 기본 nil. Start 전에 설정한다.</summary>
-    property PromptProvider: ISCMcpPromptProvider read GetPromptProvider write SetPromptProvider;
-    /// <summary>리소스 공급자(<c>TSCMcpServer.ResourceProvider</c> 위임). 기본 nil. Start 전에 설정한다.</summary>
-    property ResourceProvider: ISCMcpResourceProvider read GetResourceProvider write SetResourceProvider;
+    /// <summary>프롬프트 공급자(<c>TMcpServer.PromptProvider</c> 위임). 기본 nil. Start 전에 설정한다.</summary>
+    property PromptProvider: IMcpPromptProvider read GetPromptProvider write SetPromptProvider;
+    /// <summary>리소스 공급자(<c>TMcpServer.ResourceProvider</c> 위임). 기본 nil. Start 전에 설정한다.</summary>
+    property ResourceProvider: IMcpResourceProvider read GetResourceProvider write SetResourceProvider;
     /// <summary>요청에 Bearer 토큰을 요구하는가. 기본 True(설계 D4 — 꺼야 위험해지게).</summary>
     /// <remarks>Start 때 반영한다. 실행 중에 바꾸면 다음 Start 부터다. 등록 재료를 보여 줄 화면이 없는 앱만
     ///   False 로 두고 그 까닭을 앱 코드에 적는다.</remarks>
     property RequireToken: Boolean read FRequireToken write FRequireToken;
     /// <summary>감싼 서버. 바인드 주소·인증 훅·자동완성 공급자처럼 호스트가 따로 내지 않는 설정에 쓴다.</summary>
     /// <remarks>주의: 여기서 <c>RegisterTool</c> 을 직접 부르면 <see cref="OnRegisterTool"/> 래퍼를 거치지 않는다.</remarks>
-    property Server: TSCMcpServer read FServer;
+    property Server: TMcpServer read FServer;
     /// <summary><see cref="AutoToolNamespaces"/> 중 OS·네트워크 표면이라 <see cref="AllowSystemTools"/>
     /// 가 False 면 빼는 네임스페이스. 기본 빈 배열.</summary>
     property SystemAutoToolNamespaces: TArray<string> read FSystemAutoToolNamespaces write FSystemAutoToolNamespaces;
 
-    /// <summary>도구 등록 래퍼 훅. nil(기본)이면 <c>TSCMcpServer.RegisterTool</c> 을 그대로 부른다.</summary>
-    property OnRegisterTool: TSCMcpToolRegisterProc read FOnRegisterTool write FOnRegisterTool;
+    /// <summary>도구 등록 래퍼 훅. nil(기본)이면 <c>TMcpServer.RegisterTool</c> 을 그대로 부른다.</summary>
+    property OnRegisterTool: TMcpToolRegisterProc read FOnRegisterTool write FOnRegisterTool;
   end;
 
 implementation
@@ -222,7 +222,7 @@ begin
   end;
 end;
 
-constructor TSCMcpAppServerHost.Create(const AAppName, AAppVersion: string; APort: Integer;
+constructor TMcpAppServerHost.Create(const AAppName, AAppVersion: string; APort: Integer;
   const ASettingsSection: string; AAllowSystemTools: Boolean);
 begin
   inherited Create;
@@ -231,24 +231,24 @@ begin
   FRequireToken := True;
   FClientId := MakeClientId(AAppName, ASettingsSection);
   // 토큰은 여기서 만들지 않는다 — 생성 직후 RequireToken := False 를 거는 앱이 쓸모없는 파일을 남기지 않게.
-  FLegacyToken := TSCSettings.Instance.GetStr(ASettingsSection, 'auth_token', '');
+  FLegacyToken := TSettings.Instance.GetStr(ASettingsSection, 'auth_token', '');
 
-  var LPort := TSCSettings.Instance.GetInt(ASettingsSection, 'port', APort);
-  FServer := TSCMcpServer.Create(LPort);
+  var LPort := TSettings.Instance.GetInt(ASettingsSection, 'port', APort);
+  FServer := TMcpServer.Create(LPort);
   FServer.ServerName := AAppName;
   FServer.ServerVersion := AAppVersion;
   FServer.MarshalToMainThread := True;
 end;
 
-destructor TSCMcpAppServerHost.Destroy;
+destructor TMcpAppServerHost.Destroy;
 begin
   Stop;
   FreeAndNil(FServer);
   inherited;
 end;
 
-procedure TSCMcpAppServerHost.DoRegisterTool(const AName, ADescription, ASchemaJson: string;
-  const AHandler: TSCMcpToolHandler);
+procedure TMcpAppServerHost.DoRegisterTool(const AName, ADescription, ASchemaJson: string;
+  const AHandler: TMcpToolHandler);
 begin
   if Assigned(FOnRegisterTool) then
   begin
@@ -260,7 +260,7 @@ begin
   end;
 end;
 
-function TSCMcpAppServerHost.EnsureToken: string;
+function TMcpAppServerHost.EnsureToken: string;
 begin
   if FToken <> '' then
   begin
@@ -275,16 +275,16 @@ begin
       // 옛 설정이 이긴다 — 다리는 파일을 읽으므로 같은 값을 파일에도 둔다.
       var LStored: string;
 
-      if not TSCMcpToken.ReadFile(LFile, LStored) or not TSCMcpToken.SameToken(LStored, FLegacyToken) then
+      if not TMcpToken.ReadFile(LFile, LStored) or not TMcpToken.SameToken(LStored, FLegacyToken) then
       begin
-        TSCMcpToken.WriteFile(LFile, FLegacyToken);
+        TMcpToken.WriteFile(LFile, FLegacyToken);
       end;
 
       FToken := FLegacyToken;
     end
     else
     begin
-      FToken := TSCMcpToken.EnsureFile(LFile);
+      FToken := TMcpToken.EnsureFile(LFile);
     end;
   except
     // 부르는 쪽(앱)은 ESCMcpError 만 받는다 — 토큰 실패를 같은 종류로 올려 토큰 없는 서버가 뜨지 않게 한다.
@@ -299,32 +299,32 @@ begin
   Result := FToken;
 end;
 
-function TSCMcpAppServerHost.GetActive: Boolean;
+function TMcpAppServerHost.GetActive: Boolean;
 begin
   Result := FServer.Active;
 end;
 
-function TSCMcpAppServerHost.GetLoggingEnabled: Boolean;
+function TMcpAppServerHost.GetLoggingEnabled: Boolean;
 begin
   Result := FServer.LoggingEnabled;
 end;
 
-function TSCMcpAppServerHost.GetPort: Integer;
+function TMcpAppServerHost.GetPort: Integer;
 begin
   Result := FServer.Port;
 end;
 
-function TSCMcpAppServerHost.GetPromptProvider: ISCMcpPromptProvider;
+function TMcpAppServerHost.GetPromptProvider: IMcpPromptProvider;
 begin
   Result := FServer.PromptProvider;
 end;
 
-function TSCMcpAppServerHost.GetResourceProvider: ISCMcpResourceProvider;
+function TMcpAppServerHost.GetResourceProvider: IMcpResourceProvider;
 begin
   Result := FServer.ResourceProvider;
 end;
 
-function TSCMcpAppServerHost.IsAutoNamespaceExposed(const ANamespace: string): Boolean;
+function TMcpAppServerHost.IsAutoNamespaceExposed(const ANamespace: string): Boolean;
 begin
   if FAllowSystemTools then
   begin
@@ -342,7 +342,7 @@ begin
   Result := True;
 end;
 
-procedure TSCMcpAppServerHost.RegenerateToken;
+procedure TMcpAppServerHost.RegenerateToken;
 begin
   if FLegacyToken <> '' then
   begin
@@ -366,7 +366,7 @@ begin
   var LFile := ResolveTokenFile;
 
   try
-    FToken := TSCMcpToken.Regenerate(FSettingsSection);
+    FToken := TMcpToken.Regenerate(FSettingsSection);
   except
     on E: Exception do
     begin
@@ -381,13 +381,13 @@ begin
   end;
 end;
 
-function TSCMcpAppServerHost.ResolveTokenFile: string;
+function TMcpAppServerHost.ResolveTokenFile: string;
 begin
   if FTokenFile = '' then
   begin
     try
       // FilePath 도 섹션명이 잘못되면 던진다 — 같은 로그·ESCMcpError 경로를 타도록 try 안에서 부른다.
-      FTokenFile := TSCMcpToken.FilePath(FSettingsSection);
+      FTokenFile := TMcpToken.FilePath(FSettingsSection);
     except
       on E: Exception do
       begin
@@ -402,16 +402,16 @@ end;
 
 // 이름을 파라미터로 받아 캡처한다 — 호출마다 따로 잡히므로, 루프 변수를 직접 캡처했을 때처럼
 // 모든 핸들러가 마지막 도구 이름을 보는 일이 없다.
-procedure TSCMcpAppServerHost.RegisterAutoTool(const AName, ADescription, ASchemaJson: string);
+procedure TMcpAppServerHost.RegisterAutoTool(const AName, ADescription, ASchemaJson: string);
 begin
   DoRegisterTool(AName, ADescription, ASchemaJson,
     function(AArgs: TJsonObject): string
     begin
-      Result := TSCMcpAutoTools.Dispatch(AName, AArgs);
+      Result := TMcpAutoTools.Dispatch(AName, AArgs);
     end);
 end;
 
-function TSCMcpAppServerHost.RegisterAutoTools: Integer;
+function TMcpAppServerHost.RegisterAutoTools: Integer;
 begin
   Result := 0;
   if Length(FAutoToolNamespaces) = 0 then
@@ -434,7 +434,7 @@ begin
     LExposed.Free;
   end;
 
-  var LTools := TSCMcpAutoTools.BuildToolList;
+  var LTools := TMcpAutoTools.BuildToolList;
   try
     for var I := 0 to LTools.Count - 1 do
     begin
@@ -447,11 +447,11 @@ begin
   end;
 end;
 
-procedure TSCMcpAppServerHost.RegisterCatalogTools(out ARegistered, ASkipped: Integer);
+procedure TMcpAppServerHost.RegisterCatalogTools(out ARegistered, ASkipped: Integer);
 begin
   ARegistered := 0;
   ASkipped := 0;
-  for var LEntry in TSCMcpToolCatalog.All do
+  for var LEntry in TMcpToolCatalog.All do
   begin
     // 시스템 도구는 명시 허용 없이는 등록하지 않는다(DataChat allow_system_tools 보존).
     if LEntry.IsSystem and not FAllowSystemTools then
@@ -472,7 +472,7 @@ begin
   end;
 end;
 
-procedure TSCMcpAppServerHost.RegisterTools;
+procedure TMcpAppServerHost.RegisterTools;
 var
   LRegistered: Integer;
   LSkipped: Integer;
@@ -491,10 +491,10 @@ begin
     [LRegistered, LAuto, LSkipped, BoolToStr(FAllowSystemTools, True)]), 'MCP');
 end;
 
-function TSCMcpAppServerHost.Registration(AKind: TSCMcpClientKind;
-  const ABridgeExe: string): TSCMcpClientRegistration;
+function TMcpAppServerHost.Registration(AKind: TMcpClientKind;
+  const ABridgeExe: string): TMcpClientRegistration;
 begin
-  var LInput := Default(TSCMcpRegistrationInput);
+  var LInput := Default(TMcpRegistrationInput);
   LInput.ServerId := FClientId;
   LInput.Port := FServer.Port;
   LInput.BridgeExe := ABridgeExe;
@@ -508,7 +508,7 @@ begin
   Result := SCMcpBuildRegistration(AKind, LInput);
 end;
 
-procedure TSCMcpAppServerHost.SetClientId(const AValue: string);
+procedure TMcpAppServerHost.SetClientId(const AValue: string);
 begin
   var LValid := (AValue.Length >= 1) and (AValue.Length <= CLIENT_ID_MAX_LENGTH);
 
@@ -532,22 +532,22 @@ begin
   FClientId := AValue;
 end;
 
-procedure TSCMcpAppServerHost.SetLoggingEnabled(AValue: Boolean);
+procedure TMcpAppServerHost.SetLoggingEnabled(AValue: Boolean);
 begin
   FServer.LoggingEnabled := AValue;
 end;
 
-procedure TSCMcpAppServerHost.SetPromptProvider(const AValue: ISCMcpPromptProvider);
+procedure TMcpAppServerHost.SetPromptProvider(const AValue: IMcpPromptProvider);
 begin
   FServer.PromptProvider := AValue;
 end;
 
-procedure TSCMcpAppServerHost.SetResourceProvider(const AValue: ISCMcpResourceProvider);
+procedure TMcpAppServerHost.SetResourceProvider(const AValue: IMcpResourceProvider);
 begin
   FServer.ResourceProvider := AValue;
 end;
 
-procedure TSCMcpAppServerHost.Start;
+procedure TMcpAppServerHost.Start;
 begin
   RegisterTools;
 
@@ -575,7 +575,7 @@ begin
   FServer.Start;
 end;
 
-procedure TSCMcpAppServerHost.Stop;
+procedure TMcpAppServerHost.Stop;
 begin
   if Assigned(FServer) and FServer.Active then
   begin

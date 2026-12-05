@@ -15,7 +15,7 @@ uses
 const
   /// <summary>
   ///   옛 제품명 상수 — <b>라이브러리는 더 이상 쓰지 않는다</b>. 앱 이름은
-  ///   <c>TSCGlobal.Path.AppName</c> 으로 묻는다.
+  ///   <c>TGlobal.Path.AppName</c> 으로 묻는다.
   /// </summary>
   /// <remarks>
   ///   주의: <b>한 앱(DataChat)의 이름이다 — 라이브러리 코드에서 쓰지 않는다.</b>
@@ -23,7 +23,7 @@ const
   ///   DataChat 이라고 적힌다</b>. 라이브러리는 <c>AppName</c> 또는 중립 이름을 쓴다.
   ///   이 상수를 직접 참조하는 옛 앱이 깨지지 않도록 값만 남기고 폐기 표시한다.
   /// </remarks>
-  CAppName = 'DataChat' deprecated 'TSCGlobal.Path.AppName 을 쓰세요';
+  CAppName = 'DataChat' deprecated 'TGlobal.Path.AppName 을 쓰세요';
 
   /// <summary>
   ///   실행파일 이름조차 얻지 못했을 때의 마지막 앱 이름(중립).
@@ -32,13 +32,13 @@ const
 
 type
   /// <summary>실행파일 정보와 명령줄 인수, 앱 경로와 실행 상태를 한곳에서 제공한다.</summary>
-  TSCGlobal = class sealed
+  TGlobal = class sealed
   strict private
     type
       TSCPath = class
       private
         FAppName: string;
-        FItems: ISCMap<string, string>;
+        FItems: IMap<string, string>;
         FPortable: Boolean;
         FRoot: string;
         FSystemInstalled: Boolean;
@@ -170,7 +170,7 @@ type
 
     class var
       FAutoMode: Boolean;
-      FContext: ISCShellContext;
+      FContext: IShellContext;
       FPath: TSCPath;
       FRunScriptFile: string;
       FSafeMode: Boolean;
@@ -181,8 +181,8 @@ type
   private
     class function GetApplicationName: string; static;
     class function GetApplicationPath: string; static;
-    class function GetContext: ISCShellContext; static;
-    class procedure SetContext(const AValue: ISCShellContext); static;
+    class function GetContext: IShellContext; static;
+    class procedure SetContext(const AValue: IShellContext); static;
     class function GetIniFileName: string; static;
     class function GetParam(AName: string): string; static;
     class function GetParamCount: Integer; static;
@@ -207,7 +207,7 @@ type
     ///   앱 셸이 서면 셸의 컨텍스트를 여기 걸어 둔다 — 셸·웹 화면·자동화·폼이 모두 같은 값을 본다.
     ///   셸이 없는 앱은 처음 쓸 때 하나 만든다.
     /// </remarks>
-    class property Context: ISCShellContext read GetContext write SetContext;
+    class property Context: IShellContext read GetContext write SetContext;
     /// <summary><c>config</c> 경로 아래 <c>&lt;앱 이름&gt;.ini</c>.</summary>
     class property IniFileName: string read GetIniFileName;
     /// <summary>
@@ -261,7 +261,7 @@ uses
   SCUtils;
 {$ENDREGION}
 
-{$REGION 'TSCGlobal.TSCPath'}
+{$REGION 'TGlobal.TSCPath'}
 
 { 이 경로가 <paramref name="ARoot"/> 아래인가.
   주의: 대소문자를 무시하되 <b>경로 구분자까지</b> 견준다 — 그러지 않으면
@@ -327,38 +327,38 @@ begin
   end;
 end;
 
-constructor TSCGlobal.TSCPath.Create;
+constructor TGlobal.TSCPath.Create;
 begin
   FItems := TSCStringMap<string>.Create;
   FRoot := ExtractFilePath(ParamStr(0));
 end;
 
-destructor TSCGlobal.TSCPath.Destroy;
+destructor TGlobal.TSCPath.Destroy;
 begin
   inherited;
 end;
 
-procedure TSCGlobal.TSCPath.Add(const AName, AValue: string);
+procedure TGlobal.TSCPath.Add(const AName, AValue: string);
 begin
   FItems.Add(AName.ToLower, AValue);
 end;
 
-procedure TSCGlobal.TSCPath.Clear;
+procedure TGlobal.TSCPath.Clear;
 begin
   FItems.Clear;
 end;
 
-function TSCGlobal.TSCPath.Exists(const APathName: string): Boolean;
+function TGlobal.TSCPath.Exists(const APathName: string): Boolean;
 begin
   Result := TDirectory.Exists(APathName);
 end;
 
-function TSCGlobal.TSCPath.Exists(const APathName, AFileName: string): Boolean;
+function TGlobal.TSCPath.Exists(const APathName, AFileName: string): Boolean;
 begin
   Result := TFile.Exists(TPath.Combine(APathName, AFileName));
 end;
 
-procedure TSCGlobal.TSCPath.ForceDirectories;
+procedure TGlobal.TSCPath.ForceDirectories;
 begin
   FItems.ForEach(
     procedure(LPair: TPair<string, string>)
@@ -370,7 +370,7 @@ begin
   );
 end;
 
-function TSCGlobal.TSCPath.GetAppName: string;
+function TGlobal.TSCPath.GetAppName: string;
 begin
   Result := FAppName;
   if Result <> '' then
@@ -387,7 +387,7 @@ end;
 
 { <paramref name="AVar"/> 가 가리키는 곳 아래의 <c>&lt;회사&gt;\&lt;앱&gt;</c>. 회사를 지정하지
   않았으면 그 한 겹이 없다 — 라이브러리가 이름을 지어내지 않는다. }
-function TSCGlobal.TSCPath.ShellBase(const AVar: string): string;
+function TGlobal.TSCPath.ShellBase(const AVar: string): string;
 begin
   var LRoot := GetEnvironmentVariable(AVar);
 
@@ -399,7 +399,7 @@ begin
   Result := TPath.Combine(TPath.Combine(LRoot, FVendor), GetAppName);
 end;
 
-function TSCGlobal.TSCPath.RoamingBase: string;
+function TGlobal.TSCPath.RoamingBase: string;
 begin
   Result := ShellBase('APPDATA');
 
@@ -427,23 +427,23 @@ begin
   end;
 end;
 
-function TSCGlobal.TSCPath.LocalBase: string;
+function TGlobal.TSCPath.LocalBase: string;
 begin
   Result := ShellBase('LOCALAPPDATA');
 end;
 
-function TSCGlobal.TSCPath.GetCount: Integer;
+function TGlobal.TSCPath.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCGlobal.TSCPath.GetPath(const AName: string): string;
+function TGlobal.TSCPath.GetPath(const AName: string): string;
 begin
   { Add 가 키를 소문자로 저장하므로 조회도 소문자로 정규화 (대소문자 불일치 방어) }
   FItems.Get(AName.ToLower, Result);
 end;
 
-procedure TSCGlobal.TSCPath.InitStandardPaths;
+procedure TGlobal.TSCPath.InitStandardPaths;
 begin
   { 쓰기 가능 루트(모든 런타임 상태의 부모):
     - 포터블: <exe>\userdata\<앱 이름>
@@ -547,7 +547,7 @@ begin
   Add('workspace', TPath.Combine(LLocal, 'workspace'));
 end;
 
-function TSCGlobal.TSCPath.SetPortable(AValue: Boolean; out AError: string): Boolean;
+function TGlobal.TSCPath.SetPortable(AValue: Boolean; out AError: string): Boolean;
 begin
   AError := '';
 
@@ -609,7 +609,7 @@ begin
   Result := True;
 end;
 
-procedure TSCGlobal.TSCPath.MigrateFrom(const ALegacyRoot: string);
+procedure TGlobal.TSCPath.MigrateFrom(const ALegacyRoot: string);
 begin
   if ALegacyRoot = '' then
   begin
@@ -656,7 +656,7 @@ begin
   end;
 end;
 
-procedure TSCGlobal.TSCPath.SetAppName(const AValue: string);
+procedure TGlobal.TSCPath.SetAppName(const AValue: string);
 begin
   if SameText(FAppName, AValue) then
   begin
@@ -669,7 +669,7 @@ begin
   InitStandardPaths;
 end;
 
-procedure TSCGlobal.TSCPath.SetVendor(const AValue: string);
+procedure TGlobal.TSCPath.SetVendor(const AValue: string);
 begin
   if SameText(FVendor, AValue) then
   begin
@@ -682,68 +682,68 @@ begin
   InitStandardPaths;
 end;
 
-procedure TSCGlobal.TSCPath.SetPath(const AName, Value: string);
+procedure TGlobal.TSCPath.SetPath(const AName, Value: string);
 begin
   { GetPath 와 일관되게 소문자 키로 저장 }
   FItems.Add(AName.ToLower, Value);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGlobal'}
-class constructor TSCGlobal.Create;
+{$REGION 'TGlobal'}
+class constructor TGlobal.Create;
 begin
   FPath := TSCPath.Create;
   FPath.InitStandardPaths;
 end;
 
-class destructor TSCGlobal.Destroy;
+class destructor TGlobal.Destroy;
 begin
   FContext := nil;
   FPath.Free;
 end;
 
-class function TSCGlobal.GetContext: ISCShellContext;
+class function TGlobal.GetContext: IShellContext;
 begin
   // 처음 쓸 때 만든다 — 쓰지 않는 앱은 비용이 없다.
   if not Assigned(FContext) then
   begin
-    FContext := TSCShellContext.Create;
+    FContext := TShellContext.Create;
   end;
 
   Result := FContext;
 end;
 
-class procedure TSCGlobal.SetContext(const AValue: ISCShellContext);
+class procedure TGlobal.SetContext(const AValue: IShellContext);
 begin
   FContext := AValue;
 end;
 
-class function TSCGlobal.GetApplicationName: string;
+class function TGlobal.GetApplicationName: string;
 begin
   Result := ChangeFileExt(ExtractFileName(ParamStr(0)), '');
 end;
 
-class function TSCGlobal.GetApplicationPath: string;
+class function TGlobal.GetApplicationPath: string;
 begin
   Result := ExtractFilePath(ParamStr(0));
 end;
 
-class function TSCGlobal.GetFullPath(const APath, AFileName: string): string;
+class function TGlobal.GetFullPath(const APath, AFileName: string): string;
 begin
   Result := TPath.Combine(Path[APath], AFileName);
 end;
 
-class function TSCGlobal.GetFullPath(const APath, ASubDir, AFileName: string): string;
+class function TGlobal.GetFullPath(const APath, ASubDir, AFileName: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(Path[APath], ASubDir), AFileName);
 end;
 
-class function TSCGlobal.GetIniFileName: string;
+class function TGlobal.GetIniFileName: string;
 begin
   Result := TPath.Combine(Path['config'], ApplicationName + '.ini');
 end;
 
-class function TSCGlobal.GetParam(AName: string): string;
+class function TGlobal.GetParam(AName: string): string;
 begin
   if not FindCmdLineSwitch(AName, Result, True) then
   begin
@@ -751,18 +751,18 @@ begin
   end;
 end;
 
-class function TSCGlobal.GetParamCount: Integer;
+class function TGlobal.GetParamCount: Integer;
 begin
   { 주의: 한정 없이 쓰면 이 클래스의 class property ParamCount 로 풀려 자기 자신을 부른다(무한 재귀). }
   Result := System.ParamCount;
 end;
 
-class function TSCGlobal.GetPath: TSCPath;
+class function TGlobal.GetPath: TSCPath;
 begin
   Result := FPath;
 end;
 
-class function TSCGlobal.GetVersion: string;
+class function TGlobal.GetVersion: string;
 begin
   Result := GetAppVersion;
 end;
@@ -776,13 +776,13 @@ initialization
   GCrashLogDirProc :=
     function: string
     begin
-      Result := TSCGlobal.Path['logs'];
+      Result := TGlobal.Path['logs'];
     end;
 
   GCrashAutoModeProc :=
     function: Boolean
     begin
-      Result := TSCGlobal.AutoMode;
+      Result := TGlobal.AutoMode;
     end;
 
 end.

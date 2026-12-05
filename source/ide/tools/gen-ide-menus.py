@@ -588,7 +588,7 @@ def main():
     out.append(',\n'.join(f"    (Bar: {pascal_string(bar)}; Id: {pascal_string(command_id)}; Icon: {pascal_string(icon)})"
                           for bar, command_id, icon in tools) + ');')
     out.append(CODE + 'const')
-    out.append(f'  IdeMenuItems: array[0..{len(names) - 1}] of TSCResStringItem = (')
+    out.append(f'  IdeMenuItems: array[0..{len(names) - 1}] of TResStringItem = (')
     out.append(',\n'.join(f"    (Res: @{n}; Name: '{n}')" for n in names) + ');')
     out.append('')
     out.append('initialization')

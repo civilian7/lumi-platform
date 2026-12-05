@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Winapi.D2D1,
   Vcl.Controls,
-  SCAsync,          { ISCAliveToken — 워커 콜백의 UAF 가드(공용) }
+  SCAsync,          { IAliveToken — 워커 콜백의 UAF 가드(공용) }
   SCBase,
   SCDirect2D,
   SCScrollControl,
@@ -119,8 +119,8 @@ type
   ///   받아 균일 셀 가상화로 렌더합니다. 단일/다중 선택·호버·키보드 탐색을 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TThumbView = class(TScrollControl, ISCAccessible, ISCAccessibleMultiSelect,
-    ISCAccessibleSelectionState)
+  TThumbView = class(TScrollControl, ISCAccessible, IAccessibleMultiSelect,
+    IAccessibleSelectionState)
   private type
     /// <summary>LRU 사슬의 마디 — 캐시 키 하나. 앞(<c>Prev</c>)이 더 오래 쓰지 않은 쪽이다.</summary>
     TLruNode = class
@@ -170,7 +170,7 @@ type
     FHoverIndex: Integer;
     FItems: TList<TThumbItem>;
     FLastDeviceGen: Cardinal;
-    FLive: ISCAliveToken;
+    FLive: IAliveToken;
     FMarqueeActive: Boolean;
     FMarqueeAdditive: Boolean;
     FMarqueeAnchor: TPoint;
@@ -283,31 +283,31 @@ type
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
   protected
     // ISCAccessible — UIA 리스트(Selection 컨테이너 + 가시 항목 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
-    { ISCAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
-    function  UIASelectedElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
+    { IAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
+    function  UIASelectedElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
 
-    // ISCAccessibleMultiSelect — SelectionPattern.CanSelectMultiple 실값 반영.
+    // IAccessibleMultiSelect — SelectionPattern.CanSelectMultiple 실값 반영.
     function  UIACanSelectMultiple: Boolean;
 
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
@@ -647,14 +647,14 @@ type
   /// </summary>
   TThumbLoadThread = class(TThread)
   private
-    FLive: ISCAliveToken;
+    FLive: IAliveToken;
     FOnResult: TThumbResultProc;
     FQueue: TThumbQueue;
     procedure ProcessRequest(const ARequest: TThumbRequest);
   protected
     procedure Execute; override;
   public
-    constructor Create(const AQueue: TThumbQueue; const ALive: ISCAliveToken; const AOnResult: TThumbResultProc);
+    constructor Create(const AQueue: TThumbQueue; const ALive: IAliveToken; const AOnResult: TThumbResultProc);
   end;
 
 {$REGION '디코드 헬퍼'}
@@ -695,9 +695,9 @@ begin
   AH := Max(1, Round(ASrcH * LScale));
 end;
 
-{ ISCImage 를 BGRA8 premultiplied 버퍼로 추출한다(AFitW/H>0 이면 맞춤 리사이즈).
+{ IImage 를 BGRA8 premultiplied 버퍼로 추출한다(AFitW/H>0 이면 맞춤 리사이즈).
   코어 이미지 타입은 SCImage.TSCImage 로 한정(SCImageBox.TSCImage 컨트롤과 동명 충돌 방지). }
-function ThumbExtractBgra(const AImg: ISCImage; AFitW, AFitH: Integer; out ABgra: TBytes;
+function ThumbExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer): Boolean;
 begin
   Result := False;
@@ -905,7 +905,7 @@ begin
   Result.Gen := ARequest.Gen;
   Result.Buffer.Failed := True;   // 기본 실패 — 성공 시 갱신
 
-  var LImg: ISCImage := nil;
+  var LImg: IImage := nil;
   try
     { ① 내장 썸네일 — 원본 디코드보다 훨씬 싸다. 파일이면 앞부분만 읽어 EXIF 를 훑는다
       (APP1 은 파일 머리에 있다). }
@@ -1087,7 +1087,7 @@ end;
 
 {$REGION 'TThumbLoadThread'}
 
-constructor TThumbLoadThread.Create(const AQueue: TThumbQueue; const ALive: ISCAliveToken;
+constructor TThumbLoadThread.Create(const AQueue: TThumbQueue; const ALive: IAliveToken;
   const AOnResult: TThumbResultProc);
 begin
   { 주의: 생성자 안에서 Start 를 부르면 안 된다.
@@ -1127,7 +1127,7 @@ end;
 
 procedure TThumbLoadThread.ProcessRequest(const ARequest: TThumbRequest);
 var
-  LLive: ISCAliveToken;
+  LLive: IAliveToken;
   LProc: TThumbResultProc;
   LResult: TThumbResult;
 begin
@@ -1267,7 +1267,7 @@ begin
   Width := 400;
   Height := 300;
 
-  FLive := TSCAsync.NewAliveToken;
+  FLive := TAsync.NewAliveToken;
 
   { 워커 풀 — ThreadCount=0 이면 CPU 코어-1(최대 8)로 자동 결정. 모든 워커가 하나의 공유
     LIFO 큐를 소비하고, 결과는 Alive-token 가드된 TThread.Queue 로 메인 스레드에 게시한다. }
@@ -1526,7 +1526,7 @@ begin
   { LRU 축출 — 단, 현재 화면에 보이는 셀의 키는 축출에서 제외한다. MaxCachedThumbs 가
     가시 셀 수보다 작아도 Paint↔RequestThumb 가 서로의 썸네일을 계속 축출하는 재디코딩
     순환(thrash)을 막는다. 보호 대상이 많으면 캐시가 일시적으로 상한을 초과할 수 있다.
-    주의: TSCCache(core)를 쓰지 않는 까닭이 이 보호다 — 그쪽은 상한을 넘는 순간 스스로 축출해
+    주의: TCache(core)를 쓰지 않는 까닭이 이 보호다 — 그쪽은 상한을 넘는 순간 스스로 축출해
     「보이는 것은 남긴다」를 끼워 넣을 자리가 없다. }
   var LVisible := VisibleKeySet;
   try
@@ -3204,7 +3204,7 @@ begin
   end;
 end;
 
-function TThumbView.UIARole: TSCUIARole;
+function TThumbView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -3223,7 +3223,7 @@ begin
   Result := '';
 end;
 
-function TThumbView.UIAPatterns: TSCUIAPatterns;
+function TThumbView.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -3238,7 +3238,7 @@ begin
   // 그리드 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TThumbView.UIAToggleState: TSCUIAToggle;
+function TThumbView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3258,7 +3258,7 @@ begin
   // no-op.
 end;
 
-function TThumbView.UIASelectedElements: TSCUIAElements;
+function TThumbView.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 칸만 담는다 — 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽힌다. 여기서는 화면 여부와 무관하게 낸다.
@@ -3282,7 +3282,7 @@ begin
   var LCellW := CellImageWidthPx;
   var LFullH := CellFullHeightPx;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var LIndex := 0 to LCount - 1 do
     begin
@@ -3300,7 +3300,7 @@ begin
       var LTopLeft := ClientToScreen(Point(LX, LY));
       var LBotRight := ClientToScreen(Point(LX + LCellW, LY + LFullH));
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := LIndex;
       LElement.ParentId := -1;
       LElement.Role := urListItem;
@@ -3322,7 +3322,7 @@ begin
   end;
 end;
 
-function TThumbView.UIAElements: TSCUIAElements;
+function TThumbView.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 가시 항목만 값복사 스냅샷으로 반환.
   Result := nil;
@@ -3343,7 +3343,7 @@ begin
     다르게 동작하고, 선택 통지도 반쪽이 된다. }
   var LEmitAll := SCUIAEmitAll(LCount);
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var LIndex := 0 to LCount - 1 do
     begin
@@ -3368,7 +3368,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := LIndex;
       LElement.Role := urListItem;
       LElement.Name := LItem.Caption;
@@ -3427,9 +3427,9 @@ begin
   // 체크 토글 개념 없음(no-op).
 end;
 
-function TThumbView.UIARange: TSCUIARange;
+function TThumbView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TThumbView.UIARangeSetValue(const AValue: Double);

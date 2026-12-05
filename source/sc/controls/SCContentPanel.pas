@@ -79,10 +79,10 @@ type
   );
 
   /// <summary>
-  ///   콘텐츠 패널 헤더의 제목 텍스트·스타일을 묶는 그룹 프로퍼티(TSCProperty 파생).
+  ///   콘텐츠 패널 헤더의 제목 텍스트·스타일을 묶는 그룹 프로퍼티(TProperty 파생).
   ///   Object Inspector 에서 Title.Text/Color/BgColor/Bold/Height/Shape 로 그룹핑된다.
   /// </summary>
-  TContentTitle = class(TSCProperty)
+  TContentTitle = class(TProperty)
   strict private
     FBgColor: TColor;
     FBold: Boolean;
@@ -127,11 +127,11 @@ type
   end;
 
   /// <summary>
-  ///   콘텐츠 패널의 하단 푸터 스트립 스타일/텍스트를 묶는 그룹 프로퍼티(TSCProperty 파생).
+  ///   콘텐츠 패널의 하단 푸터 스트립 스타일/텍스트를 묶는 그룹 프로퍼티(TProperty 파생).
   ///   Text 를 지정하면 텍스트를 그리고, 비어 있으면 FooterContent 로 지정한 자식 컨트롤이
   ///   푸터 영역을 채운다. Visible=True + Height>0 일 때만 표시된다.
   /// </summary>
-  TContentFooter = class(TSCProperty)
+  TContentFooter = class(TProperty)
   strict private
     FAlign: TAlignment;
     FBgColor: TColor;
@@ -167,7 +167,7 @@ type
   /// <summary>
   ///   접기/펼치기 버튼(원형 chevron) 외형 설정.
   /// </summary>
-  TContentToggle = class(TSCProperty)
+  TContentToggle = class(TProperty)
   strict private
     FColor: TColor;
     FKind: TExpandGlyphKind;
@@ -195,7 +195,7 @@ type
   end;
 
   /// <summary>제목 아래에 붙는 설명 문단의 글꼴·색·표시 여부 묶음.</summary>
-  TContentDesc = class(TSCProperty)
+  TContentDesc = class(TProperty)
   strict private
     FBgColor: TColor;
     FColor: TColor;
@@ -471,8 +471,8 @@ type
     function  UIAExpanded: Boolean; override;
     procedure UIAExpandSelf(const AExpand: Boolean); override;
     function  UIAName: string; override;
-    function  UIAPatterns: TSCUIAPatterns; override;
-    function  UIARole: TSCUIARole; override;
+    function  UIAPatterns: TUIAPatterns; override;
+    function  UIARole: TUIARole; override;
     function  UIAValue: string; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -1028,7 +1028,7 @@ end;
 procedure TContentPanel.HeaderChanged(Sender: TObject);
 begin
   { 색·표시 변경(pcRepaint)은 재도색만, 텍스트·높이·폰트 변경(pcRelayout)은 헤더 재계산. }
-  if (Sender is TSCProperty) and (TSCProperty(Sender).LastChange = pcRepaint) then
+  if (Sender is TProperty) and (TProperty(Sender).LastChange = pcRepaint) then
   begin
     Invalidate;
   end
@@ -2534,7 +2534,7 @@ begin
   end;
 end;
 
-function TContentPanel.UIAPatterns: TSCUIAPatterns;
+function TContentPanel.UIAPatterns: TUIAPatterns;
 begin
   { 접기 버튼이 실제로 표시·동작할 때만(PaintHeader/MouseDown 의 LShowToggle 게이트와 동일)
     ExpandCollapse 를 광고한다 — 설명이 없으면 접어도 시각적 변화가 없어 버튼 자체가 숨는다. }
@@ -2546,7 +2546,7 @@ begin
   Result := [];
 end;
 
-function TContentPanel.UIARole: TSCUIARole;
+function TContentPanel.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;

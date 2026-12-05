@@ -129,24 +129,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 슬라이드쇼 컨테이너(역할만, 패턴 없음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -206,7 +206,7 @@ uses
 // 이 컨트롤의 공개 이징 종류를 전역 애니메이션 엔진의 이징으로 옮긴다.
 //   주의: published 프로퍼티라 enum 자체는 바꾸지 않는다 — 기존 .dfm 이 값 이름으로 스트리밍되기 때문.
 //     계산만 SCAnimTypes.SCApplyEase 에 위임한다(공식은 동일).
-function EaseKindOf(const AEasing: TSlideEasing): TSCEaseKind;
+function EaseKindOf(const AEasing: TSlideEasing): TEaseKind;
 begin
   case AEasing of
     seInQuad:
@@ -363,7 +363,7 @@ begin
     FZip.Read('deck.json', LBytes);
     { 주의: TryParseObj 는 깨진 JSON 에 예외 대신 nil 을 준다 — 남이 만든 묶음 파일이라
       망가져 있을 수 있고, 그때는 빈 자료로 두는 것이 종전 동작이다. }
-    var LJson := TSCJsonHelper.TryParseObj(TEncoding.UTF8.GetString(LBytes));
+    var LJson := TJsonHelper.TryParseObj(TEncoding.UTF8.GetString(LBytes));
 
     if Assigned(LJson) then
     begin
@@ -433,7 +433,7 @@ begin
   FZip.Read(FPages[AIndex], LBytes);
 
   var LStream: IStream := TStreamAdapter.Create(TBytesStream.Create(LBytes), soOwned);
-  var LFactory := TSCWic.Factory;
+  var LFactory := TWic.Factory;
   if LFactory = nil then
   begin
     OleError(REGDB_E_CLASSNOTREG);
@@ -765,7 +765,7 @@ begin
   Result := DLGC_WANTARROWS;
 end;
 
-function TSlideShow.UIARole: TSCUIARole;
+function TSlideShow.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -788,7 +788,7 @@ begin
   Result := '';
 end;
 
-function TSlideShow.UIAPatterns: TSCUIAPatterns;
+function TSlideShow.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -803,7 +803,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSlideShow.UIAToggleState: TSCUIAToggle;
+function TSlideShow.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -823,7 +823,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSlideShow.UIAElements: TSCUIAElements;
+function TSlideShow.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -858,9 +858,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSlideShow.UIARange: TSCUIARange;
+function TSlideShow.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSlideShow.UIARangeSetValue(const AValue: Double);

@@ -46,9 +46,9 @@ resourcestring
 
 type
   /// <summary>헤더 밴드에서 마우스 버튼이 눌렸을 때(정렬 토글 등 소비자 확장용).</summary>
-  TSCInspectorHeaderMouseEvent = procedure(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer) of object;
+  TInspectorHeaderMouseEvent = procedure(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer) of object;
 
-  TSCCustomObjectInspector = class;
+  TCustomObjectInspector = class;
 
   /// <summary>
   ///   하단 명령 줄에 무엇을 걸지 앱이 채워 주는 이벤트.
@@ -59,29 +59,29 @@ type
   ///   없다. 그래서 지금 고른 대상을 보고 앱이 목록을 만든다.
   ///   그리는 중에 불리므로 <b>무거운 계산을 넣지 말 것</b>.
   /// </remarks>
-  TSCInspectorGetCommandsEvent = procedure(ASender: TObject; ACommands: TStrings) of object;
+  TInspectorGetCommandsEvent = procedure(ASender: TObject; ACommands: TStrings) of object;
 
   /// <summary>하단 명령 줄의 항목을 눌렀을 때.</summary>
-  TSCInspectorCommandEvent = procedure(ASender: TObject; AIndex: Integer;
+  TInspectorCommandEvent = procedure(ASender: TObject; AIndex: Integer;
     const ACaption: string) of object;
 
   /// <summary>하단 상태 줄 문구를 앱이 갈아 끼울 때. 비워 두면 컨트롤이 만든 문구를 쓴다.</summary>
-  TSCInspectorGetStatusEvent = procedure(ASender: TObject; var AText: string) of object;
+  TInspectorGetStatusEvent = procedure(ASender: TObject; var AText: string) of object;
 
   /// <summary>
   ///   인스펙터 전용 인플레이스 콤보. 선택이 확정되는 시점(DoConfirm)에만 호스트에 커밋을
   ///   요청한다. OnChange 에 커밋을 물리면 타이핑 중에도 값이 반영되므로 사용하지 않는다.
   /// </summary>
-  TSCInspectorComboEdit = class(TComboBox)
+  TInspectorComboEdit = class(TComboBox)
   private
-    FInspector: TSCCustomObjectInspector;
+    FInspector: TCustomObjectInspector;
     FShowColorChips: Boolean;
   protected
     procedure DoConfirm; override;
     procedure InitDropItem(AItem: TListItem; AIndex: Integer); override;
   public
     /// <summary>커밋을 요청할 호스트 인스펙터. 생성 직후 호스트가 지정합니다.</summary>
-    property Inspector: TSCCustomObjectInspector read FInspector write FInspector;
+    property Inspector: TCustomObjectInspector read FInspector write FInspector;
     /// <summary>
     ///   True 면 드롭다운 항목마다 Items.Objects[] 에 실린 TColor 로 색상칩을 표시합니다.
     ///   색상 에디터(ieaColorChip)를 열 때 호스트가 켭니다.
@@ -90,20 +90,20 @@ type
   end;
 
   /// <summary>
-  ///   오브젝트 인스펙터 베이스. 항목 트리를 소스(ISCInspectorSource)에서 받아 행으로 평탄화해
+  ///   오브젝트 인스펙터 베이스. 항목 트리를 소스(IInspectorSource)에서 받아 행으로 평탄화해
   ///   그린다. 색상은 전부 테마 토큰(inspector.*)이며 published 색상 프로퍼티를 두지 않는다.
   ///   메트릭(행 높이·거터·스플리터)은 device px 필드로 보관하고 ChangeScale 에서 재계산한다.
   /// </summary>
-  TSCCustomObjectInspector = class(TScrollControl, ISCAccessible)
+  TCustomObjectInspector = class(TScrollControl, ISCAccessible)
   private
-    FActivePage: TSCInspectorPage;
-    FCombo: TSCInspectorComboEdit;
+    FActivePage: TInspectorPage;
+    FCombo: TInspectorComboEdit;
     FComponent: TObject;
     FEdit: TButtonEdit;
     FEditButton: TButtonEditItem;
     FEditErrorHint: TSCHintWindow;
-    FEditingItem: TSCInspectorItem;
-    FEditors: TObjectDictionary<TSCInspectorItem, TSCInspectorEditor>;
+    FEditingItem: TInspectorItem;
+    FEditors: TObjectDictionary<TInspectorItem, TInspectorEditor>;
     FExpandState: TDictionary<string, Boolean>;
     // 현재 적용 중인 필터 문자열(소문자·Trim). ApplyFilter 가 설정하며, 지연 확장으로 뒤늦게
     // 만들어진 자식에도 같은 필터를 재적용하기 위해 보관한다('' 이면 필터 없음).
@@ -112,7 +112,7 @@ type
     FGutterWidth: Integer;
     FHeaderPropText: string;
     FHeaderValueText: string;
-    FHot: TSCInspectorItem;
+    FHot: TInspectorItem;
     FItemHeight: Integer;
     // SetObjects 로 등록된 전체 대상(기준 포함, 참조만 보관 — 소유하지 않음). Notification
     // 에서 해제된 비-기준 객체를 찾아 목록에서 제거하기 위한 용도(dangling 방지).
@@ -139,9 +139,9 @@ type
     FMultiple: Boolean;   // SetObjects 로 2개 이상 대상을 붙인 상태(Component 세터의 조기 반환 억제)
     FObjectVisibility: TMemberVisibility;
     FReadOnly: Boolean;
-    FRoots: TSCInspectorItemList;
+    FRoots: TInspectorItemList;
     FSearch: TEdit;
-    FSelected: TSCInspectorItem;
+    FSelected: TInspectorItem;
     FSettingUpEditor: Boolean;
     FShowGridLines: Boolean;
     FShowGutter: Boolean;
@@ -158,55 +158,55 @@ type
     FCommandRects: TArray<TRect>;
     FHoverCommand: Integer;
 
-    FOnCommandClick: TSCInspectorCommandEvent;
-    FOnGetCommands: TSCInspectorGetCommandsEvent;
-    FOnGetStatusText: TSCInspectorGetStatusEvent;
+    FOnCommandClick: TInspectorCommandEvent;
+    FOnGetCommands: TInspectorGetCommandsEvent;
+    FOnGetStatusText: TInspectorGetStatusEvent;
     FSortByCategory: Boolean;
-    FSource: ISCInspectorSource;
+    FSource: IInspectorSource;
     FSplitterDown: Boolean;
     FSplitterHot: Boolean;
     FSplitterPos: Integer;
     FTrackChange: Boolean;
     FUpdating: Integer;
-    FVisible: TList<TSCInspectorItem>;
+    FVisible: TList<TInspectorItem>;
     { 숨긴 분류(델파이 인스펙터의 보기 ▸): 분류 행과 그 아래가 보이지 않는다 }
     FHiddenCategories: TStringList;
     FVisibleDirty: Boolean;
 
-    FOnBeforeAddItem: TSCInspectorItemEvent;
-    FOnCollapseItem: TSCInspectorItemEvent;
-    FOnEventDblClick: TSCInspectorEventDblClick;
-    FOnExpandItem: TSCInspectorItemEvent;
-    FOnGetEditorClass: TSCInspectorEditorClassEvent;
-    FOnGetItemCaption: TSCInspectorCaptionEvent;
-    FOnGetItemReadOnly: TSCInspectorItemEvent;
-    FOnHeaderMouseDown: TSCInspectorHeaderMouseEvent;
-    FOnItemSetValue: TSCInspectorSetValueEvent;
-    FOnSelectItem: TSCInspectorItemEvent;
-    FOnSplitterPosChanged: TSCInspectorSplitterEvent;
+    FOnBeforeAddItem: TInspectorItemEvent;
+    FOnCollapseItem: TInspectorItemEvent;
+    FOnEventDblClick: TInspectorEventDblClick;
+    FOnExpandItem: TInspectorItemEvent;
+    FOnGetEditorClass: TInspectorEditorClassEvent;
+    FOnGetItemCaption: TInspectorCaptionEvent;
+    FOnGetItemReadOnly: TInspectorItemEvent;
+    FOnHeaderMouseDown: TInspectorHeaderMouseEvent;
+    FOnItemSetValue: TInspectorSetValueEvent;
+    FOnSelectItem: TInspectorItemEvent;
+    FOnSplitterPosChanged: TInspectorSplitterEvent;
 
-    procedure ApplyBeforeAddFilter(AList: TSCInspectorItemList);
-    procedure ApplyFilterToChildren(AItem: TSCInspectorItem);
+    procedure ApplyBeforeAddFilter(AList: TInspectorItemList);
+    procedure ApplyFilterToChildren(AItem: TInspectorItem);
     procedure BuildAllChildren;
     function  ClampSplitterPos(AValue: Integer): Integer;
     procedure ClearTargets;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
-    procedure DiscardItemRefs(AItem: TSCInspectorItem);
+    procedure DiscardItemRefs(AItem: TInspectorItem);
     procedure DoSearchChange(ASender: TObject);
     procedure EditButtonClick(ASender: TObject);
     procedure EditorExit(ASender: TObject);
     procedure EditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
-    function  EnsureComboEditor: TSCInspectorComboEdit;
+    function  EnsureComboEditor: TInspectorComboEdit;
     function  EnsureSearchEdit: TEdit;
     function  EnsureTextEditor: TButtonEdit;
-    function  InternalCollapse(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
-    function  InternalExpand(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
-    function  MarkFilter(AItem: TSCInspectorItem; const ALower: string): Boolean;
+    function  InternalCollapse(AItem: TInspectorItem; AFireEvent: Boolean): Boolean;
+    function  InternalExpand(AItem: TInspectorItem; AFireEvent: Boolean): Boolean;
+    function  MarkFilter(AItem: TInspectorItem; const ALower: string): Boolean;
     procedure PositionSearch;
     procedure RebuildFromSource;
-    procedure RestoreExpandState(AItem: TSCInspectorItem);
+    procedure RestoreExpandState(AItem: TInspectorItem);
     function  Scaled96(AValue: Integer): Integer;
-    procedure SetActivePage(AValue: TSCInspectorPage);
+    procedure SetActivePage(AValue: TInspectorPage);
     procedure SetComponent(AValue: TObject);
     procedure SetFixedSplitter(AValue: Boolean);
     procedure SetGutterWidth(AValue: Integer);
@@ -219,7 +219,7 @@ type
     function  IsSplitterPosStored: Boolean;
     procedure SetItemHeight(AValue: Integer);
     procedure SetObjectVisibility(AValue: TMemberVisibility);
-    procedure SetSelectedItem(AValue: TSCInspectorItem);
+    procedure SetSelectedItem(AValue: TInspectorItem);
     procedure SetShowGridLines(AValue: Boolean);
     procedure SetShowGutter(AValue: Boolean);
     procedure SetShowGutterEdge(AValue: Boolean);
@@ -228,11 +228,11 @@ type
     procedure SetShowPages(AValue: Boolean);
     procedure SetShowSearch(AValue: Boolean);
     procedure SetSortByCategory(AValue: Boolean);
-    procedure SetSource(const AValue: ISCInspectorSource);
+    procedure SetSource(const AValue: IInspectorSource);
     procedure SetSplitterPos(AValue: Integer);
-    procedure ShowEditError(AItem: TSCInspectorItem; const AText: string);
-    procedure TrackItemChange(AItem: TSCInspectorItem; AIndex: Integer);
-    procedure UpdateItemHint(AItem: TSCInspectorItem; AX: Integer);
+    procedure ShowEditError(AItem: TInspectorItem; const AText: string);
+    procedure TrackItemChange(AItem: TInspectorItem; AIndex: Integer);
+    procedure UpdateItemHint(AItem: TInspectorItem; AX: Integer);
     procedure WMEraseBkgnd(var AMessage: TWMEraseBkgnd); message WM_ERASEBKGND;
     procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure WMTimer(var AMessage: TWMTimer); message WM_TIMER;
@@ -242,12 +242,12 @@ type
     ///   가리키므로 트리를 통째로 다시 만든다(이 경우 AItem 은 호출 후 해제되어 접근 금지).
     ///   그 외에는 재렌더만 한다.
     /// </summary>
-    procedure AfterValueChanged(AItem: TSCInspectorItem); virtual;
+    procedure AfterValueChanged(AItem: TInspectorItem); virtual;
     /// <summary>
     ///   항목의 인플레이스 편집을 시작한다. 읽기전용·카테고리·편집 불가(iekNone)면 아무 일도
     ///   하지 않는다. 진입 시 기존 편집을 먼저 취소한다.
     /// </summary>
-    procedure BeginEdit(AItem: TSCInspectorItem); virtual;
+    procedure BeginEdit(AItem: TInspectorItem); virtual;
     /// <summary>인플레이스 편집을 취소한다(값을 쓰지 않는다).</summary>
     procedure CancelEdit; virtual;
     /// <summary>
@@ -265,9 +265,9 @@ type
     ///   값 설정 직전 veto 훅. 에디터에 주입되어 소스에 값을 쓰기 직전 OnItemSetValue 를 발화한다.
     ///   False 를 반환하면 설정이 취소된다.
     /// </summary>
-    function  DoItemSetValue(AItem: TSCInspectorItem; var AValue: TValue): Boolean; virtual;
+    function  DoItemSetValue(AItem: TInspectorItem; var AValue: TValue): Boolean; virtual;
     /// <summary>항목의 에디터 인스턴스(캐시). 소스가 없거나 카테고리면 nil.</summary>
-    function  EditorFor(AItem: TSCInspectorItem): TSCInspectorEditor;
+    function  EditorFor(AItem: TInspectorItem): TInspectorEditor;
     /// <summary>인플레이스 편집 컨트롤을 붙일 사각형(값 텍스트 시작점과 같은 규칙).</summary>
     function  EditorRect(AIndex: Integer): TRect;
     /// <summary>편집 컨트롤을 숨긴다(편집 상태 필드는 건드리지 않는다).</summary>
@@ -289,18 +289,18 @@ type
     /// <summary>±(확장/축소) 글리프 사각형. Expandable 이 아니면 의미 없다.</summary>
     function  GlyphRect(AIndex: Integer): TRect;
     /// <summary>표시 이름(OnGetItemCaption 반영).</summary>
-    function  ItemCaption(AItem: TSCInspectorItem): string;
+    function  ItemCaption(AItem: TInspectorItem): string;
     /// <summary>클라이언트 Y 좌표의 항목. 없으면 nil.</summary>
-    function  ItemAtPos(AY: Integer): TSCInspectorItem;
+    function  ItemAtPos(AY: Integer): TInspectorItem;
     /// <summary>가시 목록에서 항목의 인덱스. 없으면 -1.</summary>
-    function  ItemIndex(AItem: TSCInspectorItem): Integer;
+    function  ItemIndex(AItem: TInspectorItem): Integer;
     /// <summary>항목이 읽기전용인지(컨트롤 ReadOnly · 소스 · OnGetItemReadOnly 종합).</summary>
-    function  IsItemReadOnly(AItem: TSCInspectorItem): Boolean;
+    function  IsItemReadOnly(AItem: TInspectorItem): Boolean;
     /// <summary>
     ///   값이 기본값과 달라 PaintRow 가 볼드로 그리는 행인지(값 셀 잘림 힌트 측정 시
     ///   PaintRow 와 동일한 폰트를 쓰기 위해 UpdateItemHint 도 이 판정을 공유한다).
     /// </summary>
-    function  IsItemValueBold(AItem: TSCInspectorItem): Boolean;
+    function  IsItemValueBold(AItem: TInspectorItem): Boolean;
     /// <summary>이름 텍스트 셀.</summary>
     function  NameRect(AIndex: Integer): TRect;
     /// <summary>행 전체 사각형(클라이언트 좌표, 스크롤 반영).</summary>
@@ -352,30 +352,30 @@ type
     function  ScrollViewportRect: TRect; override;
 
     /// <summary>현재 인플레이스 편집 중인 항목(없으면 nil).</summary>
-    property EditingItem: TSCInspectorItem read FEditingItem;
-    property Roots: TSCInspectorItemList read FRoots;
-    property VisibleItems: TList<TSCInspectorItem> read FVisible;
+    property EditingItem: TInspectorItem read FEditingItem;
+    property Roots: TInspectorItemList read FRoots;
+    property VisibleItems: TList<TInspectorItem> read FVisible;
 
     { ISCAccessible }
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -398,7 +398,7 @@ type
     /// <summary>항목을 접습니다. OnCollapseItem 이 False 를 반환하면 취소되고 False 를 돌려줍니다.</summary>
     /// <param name="AItem">대상 항목. nil 이면 아무 일도 하지 않습니다.</param>
     /// <returns>실제로 접혔으면 True.</returns>
-    function  CollapseItem(AItem: TSCInspectorItem): Boolean;
+    function  CollapseItem(AItem: TInspectorItem): Boolean;
     /// <summary>BeginUpdate 를 해제하고, 마지막 짝에서 가시 목록을 재계산·재렌더합니다.</summary>
     procedure EndUpdate;
     /// <summary>모든 항목을 재귀적으로 펼칩니다(하위 항목은 지연 생성됩니다).</summary>
@@ -409,10 +409,10 @@ type
     /// </summary>
     /// <param name="AItem">대상 항목. nil·확장 불가·이미 확장이면 False.</param>
     /// <returns>실제로 펼쳐졌으면 True.</returns>
-    function  ExpandItem(AItem: TSCInspectorItem): Boolean;
+    function  ExpandItem(AItem: TInspectorItem): Boolean;
     /// <summary>항목을 선택합니다. OnSelectItem 이 False 를 반환하면 취소됩니다.</summary>
     /// <param name="AItem">대상 항목(nil 이면 선택 해제).</param>
-    procedure SelectItem(AItem: TSCInspectorItem);
+    procedure SelectItem(AItem: TInspectorItem);
     /// <summary>보고 있던 객체가 해제됐음을 알린다 — 값을 더 읽지 않는다.</summary>
     /// <remarks>
     ///   주의: <b>다시 짓지 않는다.</b> 여기서 <c>SetObjects</c> 를 부르면 항목·편집기가
@@ -434,9 +434,9 @@ type
     /// <summary>지금 보이는 대상의 분류 이름들(SortByCategory 일 때 생긴 분류 행, 위에서부터).</summary>
     function  CategoryNames: TArray<string>;
     /// <summary>델파이처럼 목록에서 고르는 값(열거·Boolean)을 다음 값으로 — 두 번 누름. 바꿨으면 True.</summary>
-    function  CycleValue(AItem: TSCInspectorItem): Boolean;
+    function  CycleValue(AItem: TInspectorItem): Boolean;
     /// <summary>보이는 행 가운데 이름이 AName 인 것(없으면 nil).</summary>
-    function  VisibleItem(const AName: string): TSCInspectorItem;
+    function  VisibleItem(const AName: string): TInspectorItem;
     /// <summary>분류를 보이거나 숨긴다(델파이 인스펙터의 보기 ▸).</summary>
     procedure SetCategoryVisible(const AName: string; AVisible: Boolean);
     function  CategoryVisible(const AName: string): Boolean;
@@ -458,19 +458,19 @@ type
     procedure UpdateProperties;
 
     /// <summary>
-    ///   편집 대상 객체. 대입하면 RTTI 소스(TSCRttiInspectorSource)를 만들어 부착합니다.
+    ///   편집 대상 객체. 대입하면 RTTI 소스(TRttiInspectorSource)를 만들어 부착합니다.
     ///   nil 을 대입하면 소스를 떼고 목록을 비웁니다.
     /// </summary>
     property Component: TObject read FComponent write SetComponent;
     /// <summary>항목을 공급하는 소스. 직접 대입하면 Component 대신 이 소스를 사용합니다.</summary>
-    property Source: ISCInspectorSource read FSource write SetSource;
+    property Source: IInspectorSource read FSource write SetSource;
     /// <summary>현재 선택된 항목(없으면 nil).</summary>
-    property SelectedItem: TSCInspectorItem read FSelected write SetSelectedItem;
+    property SelectedItem: TInspectorItem read FSelected write SetSelectedItem;
     /// <summary>
     ///   현재 표시 중인 탭(ShowPages 가 True 일 때만 의미가 있습니다). 변경 시 편집을 취소하고
     ///   선택을 해제한 뒤 가시 목록을 다시 만듭니다.
     /// </summary>
-    property ActivePage: TSCInspectorPage read FActivePage write SetActivePage;
+    property ActivePage: TInspectorPage read FActivePage write SetActivePage;
 
     /// <summary>True 면 모든 항목이 읽기전용으로 표시됩니다(T5 의 편집도 차단).</summary>
     property ReadOnly: Boolean read FReadOnly write FReadOnly default False;
@@ -560,52 +560,52 @@ type
     ///   트리에서 제거됩니다(자식이 있으면 함께 제거됩니다). 최상위 구축과 지연 확장 양쪽에서
     ///   호출되며, 제거된 항목은 이후 어떤 경로에서도 접근할 수 없습니다.
     /// </summary>
-    property OnBeforeAddItem: TSCInspectorItemEvent read FOnBeforeAddItem write FOnBeforeAddItem;
+    property OnBeforeAddItem: TInspectorItemEvent read FOnBeforeAddItem write FOnBeforeAddItem;
     /// <summary>항목이 접히기 직전. False 를 반환하면 취소됩니다.</summary>
-    property OnCollapseItem: TSCInspectorItemEvent read FOnCollapseItem write FOnCollapseItem;
+    property OnCollapseItem: TInspectorItemEvent read FOnCollapseItem write FOnCollapseItem;
     /// <summary>
     ///   Events 탭(ActivePage = ipEvents)에서 iikEvent 행을 더블클릭했을 때 발생합니다.
     ///   AEventName 은 이벤트 프로퍼티 이름입니다(폼 디자이너 연동용).
     /// </summary>
-    property OnEventDblClick: TSCInspectorEventDblClick read FOnEventDblClick write FOnEventDblClick;
+    property OnEventDblClick: TInspectorEventDblClick read FOnEventDblClick write FOnEventDblClick;
     /// <summary>항목이 펼쳐지기 직전. False 를 반환하면 취소됩니다.</summary>
-    property OnExpandItem: TSCInspectorItemEvent read FOnExpandItem write FOnExpandItem;
+    property OnExpandItem: TInspectorItemEvent read FOnExpandItem write FOnExpandItem;
     /// <summary>
     ///   항목의 에디터 클래스를 정한 직후 발생합니다. AClass 에는 레지스트리가 고른 기본 클래스가
     ///   들어오며, 다른 클래스로 바꾸거나 nil 로 지워 해당 행을 편집 불가로 만들 수 있습니다.
     ///   에디터는 항목당 한 번만 생성·캐시되므로 이 이벤트도 항목당 한 번만 발생합니다.
     /// </summary>
-    property OnGetEditorClass: TSCInspectorEditorClassEvent read FOnGetEditorClass write FOnGetEditorClass;
+    property OnGetEditorClass: TInspectorEditorClassEvent read FOnGetEditorClass write FOnGetEditorClass;
     /// <summary>표시 이름을 치환합니다(빈 문자열이면 기본 Caption 사용).</summary>
-    property OnGetItemCaption: TSCInspectorCaptionEvent read FOnGetItemCaption write FOnGetItemCaption;
+    property OnGetItemCaption: TInspectorCaptionEvent read FOnGetItemCaption write FOnGetItemCaption;
     /// <summary>True 를 반환하면 해당 항목을 읽기전용으로 취급합니다.</summary>
-    property OnGetItemReadOnly: TSCInspectorItemEvent read FOnGetItemReadOnly write FOnGetItemReadOnly;
+    property OnGetItemReadOnly: TInspectorItemEvent read FOnGetItemReadOnly write FOnGetItemReadOnly;
     /// <summary>헤더 밴드에서 마우스 버튼이 눌렸을 때.</summary>
-    property OnHeaderMouseDown: TSCInspectorHeaderMouseEvent read FOnHeaderMouseDown write FOnHeaderMouseDown;
+    property OnHeaderMouseDown: TInspectorHeaderMouseEvent read FOnHeaderMouseDown write FOnHeaderMouseDown;
     /// <summary>
     ///   값이 소스에 기록되기 직전에 발생합니다. False 를 반환하면 설정이 취소되며,
     ///   AValue 를 var 로 변조해 다른 값을 기록하게 할 수 있습니다.
     ///   인플레이스 편집·체크박스 토글·다이얼로그 등 모든 값 설정 경로에서 한 번씩만 발화합니다.
     /// </summary>
-    property OnItemSetValue: TSCInspectorSetValueEvent read FOnItemSetValue write FOnItemSetValue;
+    property OnItemSetValue: TInspectorSetValueEvent read FOnItemSetValue write FOnItemSetValue;
     /// <summary>하단 명령 줄의 항목을 눌렀을 때.</summary>
-    property OnCommandClick: TSCInspectorCommandEvent read FOnCommandClick write FOnCommandClick;
+    property OnCommandClick: TInspectorCommandEvent read FOnCommandClick write FOnCommandClick;
     /// <summary>
     ///   하단 명령 줄에 걸 항목을 채웁니다. 지금 고른 대상은 <c>Selected</c> 로 봅니다.
     /// </summary>
     /// <remarks>주의: 아무것도 채우지 않으면 줄을 그리지 않습니다 — 빈 띠만 남기지 않습니다.</remarks>
-    property OnGetCommands: TSCInspectorGetCommandsEvent read FOnGetCommands write FOnGetCommands;
+    property OnGetCommands: TInspectorGetCommandsEvent read FOnGetCommands write FOnGetCommands;
     /// <summary>하단 상태 줄 문구를 갈아 끼웁니다. 비워 두면 컨트롤이 만든 문구를 씁니다.</summary>
-    property OnGetStatusText: TSCInspectorGetStatusEvent read FOnGetStatusText write FOnGetStatusText;
+    property OnGetStatusText: TInspectorGetStatusEvent read FOnGetStatusText write FOnGetStatusText;
     /// <summary>고른 속성이 바뀐 뒤 발생합니다. 바뀐 항목이 인자로 넘어옵니다.</summary>
-    property OnSelectItem: TSCInspectorItemEvent read FOnSelectItem write FOnSelectItem;
+    property OnSelectItem: TInspectorItemEvent read FOnSelectItem write FOnSelectItem;
     /// <summary>스플리터가 움직일 때. APos 를 보정할 수 있습니다.</summary>
-    property OnSplitterPosChanged: TSCInspectorSplitterEvent read FOnSplitterPosChanged write FOnSplitterPosChanged;
+    property OnSplitterPosChanged: TInspectorSplitterEvent read FOnSplitterPosChanged write FOnSplitterPosChanged;
   end;
 
   /// <summary>디자이너에 노출되는 오브젝트 인스펙터.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCObjectInspector = class(TSCCustomObjectInspector)
+  TObjectInspector = class(TCustomObjectInspector)
   published
     property Align;
     property Anchors;
@@ -701,8 +701,8 @@ const
   // 별도로 차단한다).
   MAX_FILTER_DEPTH = 4;
 
-{$REGION 'TSCInspectorComboEdit'}
-procedure TSCInspectorComboEdit.DoConfirm;
+{$REGION 'TInspectorComboEdit'}
+procedure TInspectorComboEdit.DoConfirm;
 begin
   inherited;
 
@@ -713,7 +713,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorComboEdit.InitDropItem(AItem: TListItem; AIndex: Integer);
+procedure TInspectorComboEdit.InitDropItem(AItem: TListItem; AIndex: Integer);
 begin
   inherited;
 
@@ -727,13 +727,13 @@ begin
     Exit;
   end;
 
-  // 에디터(TSCColorInspectorEditor.GetValues)가 Objects[] 에 색을 실어 보낸다.
+  // 에디터(TColorInspectorEditor.GetValues)가 Objects[] 에 색을 실어 보낸다.
   AItem.Color := TColor(NativeInt(Items.Objects[AIndex]));
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomObjectInspector'}
-constructor TSCCustomObjectInspector.Create(AOwner: TComponent);
+{$REGION 'TCustomObjectInspector'}
+constructor TCustomObjectInspector.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -747,12 +747,12 @@ begin
   Width := 240;
   Height := 320;
 
-  FEditors := TObjectDictionary<TSCInspectorItem, TSCInspectorEditor>.Create([doOwnsValues]);
+  FEditors := TObjectDictionary<TInspectorItem, TInspectorEditor>.Create([doOwnsValues]);
   FExpandState := TDictionary<string, Boolean>.Create;
   FMultiObjects := TList<TObject>.Create;
   FNotified := TList<TComponent>.Create;
-  FRoots := TSCInspectorItemList.Create(True);
-  FVisible := TList<TSCInspectorItem>.Create;
+  FRoots := TInspectorItemList.Create(True);
+  FVisible := TList<TInspectorItem>.Create;
   FHiddenCategories := TStringList.Create;
   FHiddenCategories.CaseSensitive := False;
 
@@ -766,7 +766,7 @@ begin
   FSplitterPos := SPLITTER_DEF_96;
 end;
 
-destructor TSCCustomObjectInspector.Destroy;
+destructor TCustomObjectInspector.Destroy;
 begin
   FCommands.Free;
 
@@ -814,7 +814,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomObjectInspector.AfterValueChanged(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.AfterValueChanged(AItem: TInspectorItem);
 begin
   // 클래스형 프로퍼티는 값 설정으로 인스턴스 자체가 교체될 수 있다. 하위 노드는 옛 인스턴스를
   // 물고 있으므로 그대로 두면 dangling — 트리를 다시 만든다.
@@ -828,7 +828,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.ApplyBeforeAddFilter(AList: TSCInspectorItemList);
+procedure TCustomObjectInspector.ApplyBeforeAddFilter(AList: TInspectorItemList);
 begin
   if (not Assigned(FOnBeforeAddItem)) or (not Assigned(AList)) then
   begin
@@ -850,12 +850,12 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ApplyFilter(const AText: string);
+procedure TCustomObjectInspector.ApplyFilter(const AText: string);
 
   // 매치된(또는 매치된 자손을 둔) 노드를 펼쳐 조상 체인이 눈에 보이게 한다. 자기 캡션만
   // 매치되고 자손은 매치되지 않은 노드를 펼쳐도, 그 자손들은 MatchesFilter=False 라
   // RebuildVisible(AddNode)이 어차피 걸러내므로 해가 없다.
-  procedure ExpandMatched(AItem: TSCInspectorItem);
+  procedure ExpandMatched(AItem: TInspectorItem);
   begin
     for var LChild in AItem.Children do
     begin
@@ -907,7 +907,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ApplyFilterToChildren(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.ApplyFilterToChildren(AItem: TInspectorItem);
 begin
   // 주의: 지연 확장으로 뒤늦게 만들어진 자식은 MatchesFilter 기본값이 True 라, 필터가 켜진 상태
   //   에서 그대로 두면 매치되지 않는 행이 필터 결과에 끼어든다 — 현재 필터를 다시 적용한다.
@@ -923,7 +923,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.BeginEdit(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.BeginEdit(AItem: TInspectorItem);
 begin
   CancelEdit;
 
@@ -1030,14 +1030,14 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.BeginUpdate;
+procedure TCustomObjectInspector.BeginUpdate;
 begin
   Inc(FUpdating);
 end;
 
-procedure TSCCustomObjectInspector.BuildAllChildren;
+procedure TCustomObjectInspector.BuildAllChildren;
 
-  procedure ExpandNode(AItem: TSCInspectorItem; ADepth: Integer);
+  procedure ExpandNode(AItem: TInspectorItem; ADepth: Integer);
   begin
     // ADepth = MAX_FILTER_DEPTH 인 노드는 자식(depth+1)을 만들지 않고 여기서 멈춘다
     if ADepth >= MAX_FILTER_DEPTH then
@@ -1065,7 +1065,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.CancelEdit;
+procedure TCustomObjectInspector.CancelEdit;
 begin
   // 주의: 편집 상태를 가장 먼저 끊는다. 이어지는 Hide/포커스 이동이 OnExit → CommitEdit 를
   //   재유입시켜도 (재구축으로 곧 해제될) 항목에 값을 쓰지 않는다 — 재구축 UAF 방어의 핵심.
@@ -1073,7 +1073,7 @@ begin
   HideEditors;
 end;
 
-procedure TSCCustomObjectInspector.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomObjectInspector.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // device px 로 보관하는 레이아웃 필드를 새 배율로 재계산한다. 나머지 메트릭(글리프·체크박스·
   // 패딩 등)은 전부 Scaled96 으로 사용 시점에 계산하므로 갱신할 필드가 없다 — 유닛 전역 var 로
@@ -1092,7 +1092,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomObjectInspector.ClampSplitterPos(AValue: Integer): Integer;
+function TCustomObjectInspector.ClampSplitterPos(AValue: Integer): Integer;
 begin
   // 핸들이 없으면 ClientWidth 접근이 핸들을 강제 생성한다(Parent 미설정 상태에서
   // "Control has no parent window" EInvalidOperation 발생). 이 경우 클램프를 건너뛰고
@@ -1113,7 +1113,7 @@ begin
   Result := EnsureRange(AValue, LMin, LMax);
 end;
 
-procedure TSCCustomObjectInspector.ClearTargets;
+procedure TCustomObjectInspector.ClearTargets;
 begin
   // 주의: 대상 추적 상태(기준 객체·다중 대상 목록·FreeNotification)를 한 번에 정리한다.
   //   SetSource 가 소스를 교체할 때마다 호출되므로 "소스 종류 ↔ 대상 추적 상태"가 항상
@@ -1138,7 +1138,7 @@ begin
   FSubjectsStale := False;
 end;
 
-procedure TSCCustomObjectInspector.CMMouseLeave(var AMessage: TMessage);
+procedure TCustomObjectInspector.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1160,9 +1160,9 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.CollapseAll;
+procedure TCustomObjectInspector.CollapseAll;
 
-  procedure CollapseRecursive(AItem: TSCInspectorItem);
+  procedure CollapseRecursive(AItem: TInspectorItem);
   begin
     InternalCollapse(AItem, True);
 
@@ -1186,12 +1186,12 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.CollapseItem(AItem: TSCInspectorItem): Boolean;
+function TCustomObjectInspector.CollapseItem(AItem: TInspectorItem): Boolean;
 begin
   Result := InternalCollapse(AItem, True);
 end;
 
-procedure TSCCustomObjectInspector.CommitEdit;
+procedure TCustomObjectInspector.CommitEdit;
 begin
   if not Assigned(FEditingItem) then
   begin
@@ -1266,7 +1266,7 @@ begin
   AfterValueChanged(LItem);
 end;
 
-procedure TSCCustomObjectInspector.BuildCommands;
+procedure TCustomObjectInspector.BuildCommands;
 begin
   FCommands.Clear;
   SetLength(FCommandRects, 0);
@@ -1279,7 +1279,7 @@ begin
   FOnGetCommands(Self, FCommands);
 end;
 
-function TSCCustomObjectInspector.CommandAt(AX, AY: Integer): Integer;
+function TCustomObjectInspector.CommandAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1293,7 +1293,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.CommandBarHeight: Integer;
+function TCustomObjectInspector.CommandBarHeight: Integer;
 begin
   Result := 0;
 
@@ -1304,7 +1304,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.ContentBottom: Integer;
+function TCustomObjectInspector.ContentBottom: Integer;
 begin
   Result := ClientHeight - CommandBarHeight - StatusBarHeight;
 
@@ -1314,7 +1314,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.DefaultStatusText: string;
+function TCustomObjectInspector.DefaultStatusText: string;
 begin
   { 필터가 없으면 "모두 표시" — IDE 의 'All shown' 자리다. }
   if FFilterText = '' then
@@ -1326,7 +1326,7 @@ begin
   Result := Format('%d개 표시 (필터: %s)', [FVisible.Count, FFilterText]);
 end;
 
-function TSCCustomObjectInspector.StatusBarHeight: Integer;
+function TCustomObjectInspector.StatusBarHeight: Integer;
 begin
   Result := 0;
 
@@ -1336,7 +1336,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ComboDrawItem(ASender: TObject; AD2D: TD2DCanvas;
+procedure TCustomObjectInspector.ComboDrawItem(ASender: TObject; AD2D: TD2DCanvas;
   AIndex: Integer; const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
   if not Assigned(FCombo) or not Assigned(FSelected) then
@@ -1363,7 +1363,7 @@ begin
   AHandled := LEditor.DrawValueItem(AD2D, AIndex, FCombo.Items[AIndex], ARect, LColor);
 end;
 
-procedure TSCCustomObjectInspector.PaintBottomBars(AD2D: TD2DCanvas);
+procedure TCustomObjectInspector.PaintBottomBars(AD2D: TD2DCanvas);
 begin
   var LPad := Scaled96(TEXT_PAD_96);
   var LBottom := ClientHeight;
@@ -1421,14 +1421,14 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.ContentTop: Integer;
+function TCustomObjectInspector.ContentTop: Integer;
 begin
   // 주의: 단일 choke point — 검색창/헤더/행/편집기/스크롤 뷰포트가 모두 이 값을 원점으로 삼는다.
   //   구성 요소 높이를 직접 원점으로 쓰는 곳이 남으면 검색창·탭바를 켤 때 좌표가 밀린다.
   Result := SearchHeight + TabBarHeight + EffectiveHeaderHeight;
 end;
 
-procedure TSCCustomObjectInspector.DblClick;
+procedure TCustomObjectInspector.DblClick;
 begin
   inherited;
 
@@ -1478,7 +1478,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.DialogButtonRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.DialogButtonRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
@@ -1519,7 +1519,7 @@ begin
   // '...' 을 <b>상시</b> 낸다(행을 펼치지 않고도 한 번에 고칠 수 있어야 한다).
   //
   // 주의: 지금 이 저장소에는 그 조합(펼침 + 다이얼로그 + 인플레이스 편집기)이 없다.
-  // <c>TSCFontInspectorEditor</c> 는 펼침 + 다이얼로그지만 <c>iekNone</c> 이라 위 규칙만으로
+  // <c>TFontInspectorEditor</c> 는 펼침 + 다이얼로그지만 <c>iekNone</c> 이라 위 규칙만으로
   // 이미 나온다. 이 갈래는 <b>앞으로 그런 속성을 더할 때를 위한 자리</b>다 — 넓혀 두지
   // 않으면 그때 헤더에서 다이얼로그로 갈 길이 없어진다.
   if (LEditor.GetEditKind <> iekNone) and not LItem.Expandable then
@@ -1547,7 +1547,7 @@ begin
   Result := Rect(LRight - LSize - 1, LValueRect.Top + 1, LRight - 1, LValueRect.Bottom - 1);
 end;
 
-procedure TSCCustomObjectInspector.DiscardItemRefs(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.DiscardItemRefs(AItem: TInspectorItem);
 begin
   if not Assigned(AItem) then
   begin
@@ -1579,7 +1579,7 @@ begin
   FVisibleDirty := True;
 end;
 
-function TSCCustomObjectInspector.DoItemSetValue(AItem: TSCInspectorItem;
+function TCustomObjectInspector.DoItemSetValue(AItem: TInspectorItem;
   var AValue: TValue): Boolean;
 begin
   Result := True;
@@ -1589,12 +1589,12 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.DoSearchChange(ASender: TObject);
+procedure TCustomObjectInspector.DoSearchChange(ASender: TObject);
 begin
   ApplyFilter(FSearch.Text);
 end;
 
-procedure TSCCustomObjectInspector.EditButtonClick(ASender: TObject);
+procedure TCustomObjectInspector.EditButtonClick(ASender: TObject);
 begin
   if not Assigned(FEditingItem) then
   begin
@@ -1619,7 +1619,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.EditorExit(ASender: TObject);
+procedure TCustomObjectInspector.EditorExit(ASender: TObject);
 begin
   // 셋업 중의 포커스 이동은 커밋이 아니다.
   if FSettingUpEditor then
@@ -1630,7 +1630,7 @@ begin
   CommitEdit;
 end;
 
-function TSCCustomObjectInspector.EditorFor(AItem: TSCInspectorItem): TSCInspectorEditor;
+function TCustomObjectInspector.EditorFor(AItem: TInspectorItem): TInspectorEditor;
 begin
   Result := nil;
   if (not Assigned(AItem)) or (not Assigned(FSource)) then
@@ -1661,7 +1661,7 @@ begin
   FEditors.Add(AItem, Result);
 end;
 
-procedure TSCCustomObjectInspector.EditorKeyDown(ASender: TObject; var AKey: Word;
+procedure TCustomObjectInspector.EditorKeyDown(ASender: TObject; var AKey: Word;
   AShift: TShiftState);
 begin
   case AKey of
@@ -1684,7 +1684,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.EditorRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.EditorRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
@@ -1713,7 +1713,7 @@ begin
   Dec(Result.Bottom);
 end;
 
-function TSCCustomObjectInspector.EffectiveHeaderHeight: Integer;
+function TCustomObjectInspector.EffectiveHeaderHeight: Integer;
 begin
   if FShowHeader then
   begin
@@ -1725,12 +1725,12 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.EffectiveItemHeight: Integer;
+function TCustomObjectInspector.EffectiveItemHeight: Integer;
 begin
   Result := System.Math.Max(FItemHeight, 4);
 end;
 
-procedure TSCCustomObjectInspector.EndUpdate;
+procedure TCustomObjectInspector.EndUpdate;
 begin
   if FUpdating > 0 then
   begin
@@ -1748,11 +1748,11 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.EnsureComboEditor: TSCInspectorComboEdit;
+function TCustomObjectInspector.EnsureComboEditor: TInspectorComboEdit;
 begin
   if not Assigned(FCombo) then
   begin
-    FCombo := TSCInspectorComboEdit.Create(Self);
+    FCombo := TInspectorComboEdit.Create(Self);
     FCombo.Parent := Self;              // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
     FCombo.Inspector := Self;
     FCombo.Visible := False;
@@ -1767,7 +1767,7 @@ begin
   Result := FCombo;
 end;
 
-function TSCCustomObjectInspector.EnsureSearchEdit: TEdit;
+function TCustomObjectInspector.EnsureSearchEdit: TEdit;
 begin
   if not Assigned(FSearch) then
   begin
@@ -1783,7 +1783,7 @@ begin
   Result := FSearch;
 end;
 
-function TSCCustomObjectInspector.EnsureTextEditor: TButtonEdit;
+function TCustomObjectInspector.EnsureTextEditor: TButtonEdit;
 begin
   if not Assigned(FEdit) then
   begin
@@ -1804,7 +1804,7 @@ begin
   Result := FEdit;
 end;
 
-procedure TSCCustomObjectInspector.EnsureVisible(AIndex: Integer);
+procedure TCustomObjectInspector.EnsureVisible(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
   begin
@@ -1831,9 +1831,9 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ExpandAll;
+procedure TCustomObjectInspector.ExpandAll;
 
-  procedure ExpandRecursive(AItem: TSCInspectorItem);
+  procedure ExpandRecursive(AItem: TInspectorItem);
   begin
     InternalExpand(AItem, True);
     if not AItem.Expanded then
@@ -1859,12 +1859,12 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.ExpandItem(AItem: TSCInspectorItem): Boolean;
+function TCustomObjectInspector.ExpandItem(AItem: TInspectorItem): Boolean;
 begin
   Result := InternalExpand(AItem, True);
 end;
 
-function TSCCustomObjectInspector.ExtraRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.ExtraRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
@@ -1907,7 +1907,7 @@ begin
   Result := Rect(LValue.Left + LPad, LTop, LValue.Left + LPad + LSize, LTop + LSize);
 end;
 
-function TSCCustomObjectInspector.GlyphRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.GlyphRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
@@ -1923,7 +1923,7 @@ begin
     LCX - LSize div 2 + LSize, LCY - LSize div 2 + LSize);
 end;
 
-procedure TSCCustomObjectInspector.HideEditors;
+procedure TCustomObjectInspector.HideEditors;
 begin
   // 편집기가 포커스를 갖고 있었을 때만 인스펙터로 되돌린다. 사용자가 폼의 다른 컨트롤로
   // 이동해 커밋된 경우(OnExit)에 SetFocus 를 부르면 포커스를 도로 뺏어온다.
@@ -1948,7 +1948,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.InternalCollapse(AItem: TSCInspectorItem;
+function TCustomObjectInspector.InternalCollapse(AItem: TInspectorItem;
   AFireEvent: Boolean): Boolean;
 begin
   Result := False;
@@ -1973,7 +1973,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.InternalExpand(AItem: TSCInspectorItem;
+function TCustomObjectInspector.InternalExpand(AItem: TInspectorItem;
   AFireEvent: Boolean): Boolean;
 begin
   Result := False;
@@ -2006,7 +2006,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.IsItemReadOnly(AItem: TSCInspectorItem): Boolean;
+function TCustomObjectInspector.IsItemReadOnly(AItem: TInspectorItem): Boolean;
 begin
   Result := True;
   if not Assigned(AItem) then
@@ -2032,12 +2032,12 @@ begin
   Result := False;
 end;
 
-function TSCCustomObjectInspector.IsItemValueBold(AItem: TSCInspectorItem): Boolean;
+function TCustomObjectInspector.IsItemValueBold(AItem: TInspectorItem): Boolean;
 begin
   Result := Assigned(FSource) and Assigned(AItem) and (not FSource.IsDefaultValue(AItem));
 end;
 
-function TSCCustomObjectInspector.ItemAtPos(AY: Integer): TSCInspectorItem;
+function TCustomObjectInspector.ItemAtPos(AY: Integer): TInspectorItem;
 begin
   Result := nil;
   var LContentTop := ContentTop;
@@ -2055,7 +2055,7 @@ begin
   Result := FVisible[LIndex];
 end;
 
-function TSCCustomObjectInspector.ItemCaption(AItem: TSCInspectorItem): string;
+function TCustomObjectInspector.ItemCaption(AItem: TInspectorItem): string;
 begin
   Result := '';
   if not Assigned(AItem) then
@@ -2079,7 +2079,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.ItemIndex(AItem: TSCInspectorItem): Integer;
+function TCustomObjectInspector.ItemIndex(AItem: TInspectorItem): Integer;
 begin
   Result := -1;
   if not Assigned(AItem) then
@@ -2090,7 +2090,7 @@ begin
   Result := FVisible.IndexOf(AItem);
 end;
 
-procedure TSCCustomObjectInspector.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomObjectInspector.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2196,7 +2196,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.MarkFilter(AItem: TSCInspectorItem;
+function TCustomObjectInspector.MarkFilter(AItem: TInspectorItem;
   const ALower: string): Boolean;
 begin
   // 자식을 먼저 평가 — 자식이 하나라도 매치하면 부모(카테고리 포함)도 보여야 한다.
@@ -2224,7 +2224,7 @@ begin
   AItem.MatchesFilter := Result;
 end;
 
-procedure TSCCustomObjectInspector.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomObjectInspector.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -2362,7 +2362,7 @@ begin
   BeginEdit(LItem);
 end;
 
-procedure TSCCustomObjectInspector.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomObjectInspector.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2409,7 +2409,7 @@ begin
   UpdateItemHint(LHot, AX);
 end;
 
-procedure TSCCustomObjectInspector.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomObjectInspector.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -2417,7 +2417,7 @@ begin
   FSplitterDown := False;
 end;
 
-function TSCCustomObjectInspector.NameRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.NameRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FVisible.Count) then
@@ -2430,7 +2430,7 @@ begin
   Result := Rect(LLeft, LRow.Top, System.Math.Max(LLeft, FSplitterPos), LRow.Bottom);
 end;
 
-function TSCCustomObjectInspector.IsShowing(AObject: TObject): Boolean;
+function TCustomObjectInspector.IsShowing(AObject: TObject): Boolean;
 begin
   Result := False;
 
@@ -2458,7 +2458,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ReleaseSubjects;
+procedure TCustomObjectInspector.ReleaseSubjects;
 begin
   if FSubjectsStale then
   begin
@@ -2482,7 +2482,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomObjectInspector.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -2536,7 +2536,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.Paint;
+procedure TCustomObjectInspector.Paint;
 begin
   if csDestroying in ComponentState then
   begin
@@ -2601,7 +2601,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.PaintHeader(AD2D: TD2DCanvas; const ARect: TRect);
+procedure TCustomObjectInspector.PaintHeader(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -2620,7 +2620,7 @@ begin
     GetHeaderValueText, taLeftJustify, LColor, 1.0, 0);
 end;
 
-procedure TSCCustomObjectInspector.PaintRow(AD2D: TD2DCanvas; AIndex: Integer;
+procedure TCustomObjectInspector.PaintRow(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect);
 begin
   var LItem := FVisible[AIndex];
@@ -2799,7 +2799,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.PaintTabBar(AD2D: TD2DCanvas; const ARect: TRect);
+procedure TCustomObjectInspector.PaintTabBar(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -2838,7 +2838,7 @@ begin
     ThemeColorOr('inspector.tab.border', Theme('border')));
 end;
 
-procedure TSCCustomObjectInspector.PositionSearch;
+procedure TCustomObjectInspector.PositionSearch;
 begin
   if not Assigned(FSearch) then
   begin
@@ -2855,7 +2855,7 @@ begin
   FSearch.BoundsRect := Rect(0, 0, ClientWidth, SearchHeight);
 end;
 
-procedure TSCCustomObjectInspector.RebuildFromSource;
+procedure TCustomObjectInspector.RebuildFromSource;
 begin
   // 재구축 순서(UAF 방지): 편집기 무효화 → 에디터 캐시 비우기 → 항목 해제 → 참조 초기화 → 재생성
   CancelEdit;
@@ -2896,7 +2896,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomObjectInspector.VisibleItem(const AName: string): TSCInspectorItem;
+function TCustomObjectInspector.VisibleItem(const AName: string): TInspectorItem;
 begin
   for var LItem in FVisible do
   begin
@@ -2909,7 +2909,7 @@ begin
   Result := nil;
 end;
 
-function TSCCustomObjectInspector.CycleValue(AItem: TSCInspectorItem): Boolean;
+function TCustomObjectInspector.CycleValue(AItem: TInspectorItem): Boolean;
 begin
   Result := False;
   if not Assigned(AItem) or IsItemReadOnly(AItem) then
@@ -2943,7 +2943,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.CategoryNames: TArray<string>;
+function TCustomObjectInspector.CategoryNames: TArray<string>;
 begin
   Result := nil;
   for var LRoot in FRoots do
@@ -2955,12 +2955,12 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.CategoryVisible(const AName: string): Boolean;
+function TCustomObjectInspector.CategoryVisible(const AName: string): Boolean;
 begin
   Result := FHiddenCategories.IndexOf(AName) < 0;
 end;
 
-procedure TSCCustomObjectInspector.SetCategoryVisible(const AName: string; AVisible: Boolean);
+procedure TCustomObjectInspector.SetCategoryVisible(const AName: string; AVisible: Boolean);
 begin
   if CategoryVisible(AName) = AVisible then
   begin
@@ -2980,11 +2980,11 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.RebuildVisible;
+procedure TCustomObjectInspector.RebuildVisible;
 
   // 카테고리 행은 자식(재귀 포함) 중 현재 탭에 속하는 항목이 하나라도 있어야 보인다.
   // 빈 카테고리 헤더가 뜨는 것을 막는다(브리프 요구).
-  function CategoryHasTabChild(AItem: TSCInspectorItem; AWantEvent: Boolean): Boolean;
+  function CategoryHasTabChild(AItem: TInspectorItem; AWantEvent: Boolean): Boolean;
   begin
     Result := False;
     for var LChild in AItem.Children do
@@ -3005,7 +3005,7 @@ procedure TSCCustomObjectInspector.RebuildVisible;
     end;
   end;
 
-  procedure AddNode(AItem: TSCInspectorItem);
+  procedure AddNode(AItem: TInspectorItem);
   begin
     if not AItem.MatchesFilter then
     begin
@@ -3070,7 +3070,7 @@ begin
   UpdateEditorBounds;
 end;
 
-procedure TSCCustomObjectInspector.Resize;
+procedure TCustomObjectInspector.Resize;
 begin
   inherited;
 
@@ -3088,7 +3088,7 @@ begin
   UpdateEditorBounds;
 end;
 
-procedure TSCCustomObjectInspector.RestoreExpandState(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.RestoreExpandState(AItem: TInspectorItem);
 begin
   var LExpanded := False;
   if FExpandState.TryGetValue(AItem.QualifiedName, LExpanded) and LExpanded then
@@ -3107,19 +3107,19 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.RowRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.RowRect(AIndex: Integer): TRect;
 begin
   var LItemH := EffectiveItemHeight;
   var LTop := ContentTop + AIndex * LItemH - ScrollTop;
   Result := Rect(0, LTop, ClientWidth, LTop + LItemH);
 end;
 
-function TSCCustomObjectInspector.Scaled96(AValue: Integer): Integer;
+function TCustomObjectInspector.Scaled96(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-procedure TSCCustomObjectInspector.Scrolled;
+procedure TCustomObjectInspector.Scrolled;
 begin
   inherited;
 
@@ -3129,12 +3129,12 @@ begin
   UpdateEditorBounds;
 end;
 
-function TSCCustomObjectInspector.ScrollViewportRect: TRect;
+function TCustomObjectInspector.ScrollViewportRect: TRect;
 begin
   Result := Rect(0, ContentTop, ClientWidth, ContentBottom);
 end;
 
-procedure TSCCustomObjectInspector.SetShowCommandBar(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowCommandBar(AValue: Boolean);
 begin
   if FShowCommandBar <> AValue then
   begin
@@ -3145,7 +3145,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SetShowStatusBar(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowStatusBar(AValue: Boolean);
 begin
   if FShowStatusBar <> AValue then
   begin
@@ -3155,7 +3155,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.SearchHeight: Integer;
+function TCustomObjectInspector.SearchHeight: Integer;
 begin
   if FShowSearch then
   begin
@@ -3167,7 +3167,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SelectItem(AItem: TSCInspectorItem);
+procedure TCustomObjectInspector.SelectItem(AItem: TInspectorItem);
 begin
   if FSelected = AItem then
   begin
@@ -3183,7 +3183,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetActivePage(AValue: TSCInspectorPage);
+procedure TCustomObjectInspector.SetActivePage(AValue: TInspectorPage);
 begin
   if FActivePage = AValue then
   begin
@@ -3198,7 +3198,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetComponent(AValue: TObject);
+procedure TCustomObjectInspector.SetComponent(AValue: TObject);
 begin
   // 다중 대상(SetObjects) 상태에서는 같은 기준 객체를 다시 대입해도 단일 소스로 되돌려야 한다.
   if (FComponent = AValue) and not FMultiple then
@@ -3212,7 +3212,7 @@ begin
     Exit;
   end;
 
-  var LRtti := TSCRttiInspectorSource.Create(AValue);
+  var LRtti := TRttiInspectorSource.Create(AValue);
   LRtti.ObjectVisibility := FObjectVisibility;
   LRtti.SortByCategory := FSortByCategory;
   SetSource(LRtti);   // 인터페이스 대입 — 수명은 참조 카운트가 관리한다.
@@ -3231,7 +3231,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SetFixedSplitter(AValue: Boolean);
+procedure TCustomObjectInspector.SetFixedSplitter(AValue: Boolean);
 begin
   if FFixedSplitter = AValue then
   begin
@@ -3247,7 +3247,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.GetHeaderPropText: string;
+function TCustomObjectInspector.GetHeaderPropText: string;
 begin
   Result := FHeaderPropText;
   if Result = '' then
@@ -3256,7 +3256,7 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.GetHeaderValueText: string;
+function TCustomObjectInspector.GetHeaderValueText: string;
 begin
   Result := FHeaderValueText;
   if Result = '' then
@@ -3265,32 +3265,32 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.IsHeaderPropTextStored: Boolean;
+function TCustomObjectInspector.IsHeaderPropTextStored: Boolean;
 begin
   Result := FHeaderPropText <> '';
 end;
 
-function TSCCustomObjectInspector.IsHeaderValueTextStored: Boolean;
+function TCustomObjectInspector.IsHeaderValueTextStored: Boolean;
 begin
   Result := FHeaderValueText <> '';
 end;
 
-function TSCCustomObjectInspector.IsGutterWidthStored: Boolean;
+function TCustomObjectInspector.IsGutterWidthStored: Boolean;
 begin
   Result := FGutterWidth <> MulDiv(GUTTER_WIDTH_96, CurrentPPI, 96);
 end;
 
-function TSCCustomObjectInspector.IsItemHeightStored: Boolean;
+function TCustomObjectInspector.IsItemHeightStored: Boolean;
 begin
   Result := FItemHeight <> MulDiv(ITEM_HEIGHT_96, CurrentPPI, 96);
 end;
 
-function TSCCustomObjectInspector.IsSplitterPosStored: Boolean;
+function TCustomObjectInspector.IsSplitterPosStored: Boolean;
 begin
   Result := FSplitterPos <> MulDiv(SPLITTER_DEF_96, CurrentPPI, 96);
 end;
 
-procedure TSCCustomObjectInspector.SetGutterWidth(AValue: Integer);
+procedure TCustomObjectInspector.SetGutterWidth(AValue: Integer);
 begin
   if AValue < 4 then
   begin
@@ -3311,7 +3311,7 @@ begin
   UpdateEditorBounds;
 end;
 
-procedure TSCCustomObjectInspector.SetItemHeight(AValue: Integer);
+procedure TCustomObjectInspector.SetItemHeight(AValue: Integer);
 begin
   if AValue < 4 then
   begin
@@ -3328,7 +3328,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetObjects(const AObjects: array of TObject);
+procedure TCustomObjectInspector.SetObjects(const AObjects: array of TObject);
 begin
   CancelEdit;   // 새 소스를 붙이기 전에 편집기를 닫는다(SetSource 와 동일한 UAF 방지 순서)
   if Length(AObjects) = 0 then
@@ -3337,7 +3337,7 @@ begin
     Exit;
   end;
 
-  var LRtti := TSCRttiInspectorSource.Create(AObjects[0]);
+  var LRtti := TRttiInspectorSource.Create(AObjects[0]);
   LRtti.ObjectVisibility := FObjectVisibility;
   LRtti.SortByCategory := FSortByCategory;
   LRtti.SetObjects(AObjects);   // 단일 객체는 길이 1인 특수 케이스 — 같은 경로를 탄다.
@@ -3373,7 +3373,7 @@ begin
   FMultiple := Length(AObjects) > 1;
 end;
 
-procedure TSCCustomObjectInspector.SetObjectVisibility(AValue: TMemberVisibility);
+procedure TCustomObjectInspector.SetObjectVisibility(AValue: TMemberVisibility);
 begin
   if FObjectVisibility = AValue then
   begin
@@ -3389,12 +3389,12 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SetSelectedItem(AValue: TSCInspectorItem);
+procedure TCustomObjectInspector.SetSelectedItem(AValue: TInspectorItem);
 begin
   SelectItem(AValue);
 end;
 
-procedure TSCCustomObjectInspector.SetShowGridLines(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowGridLines(AValue: Boolean);
 begin
   if FShowGridLines = AValue then
   begin
@@ -3405,7 +3405,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetShowGutter(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowGutter(AValue: Boolean);
 begin
   if FShowGutter = AValue then
   begin
@@ -3416,7 +3416,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetShowGutterEdge(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowGutterEdge(AValue: Boolean);
 begin
   if FShowGutterEdge = AValue then
   begin
@@ -3427,7 +3427,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetShowHeader(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader = AValue then
   begin
@@ -3439,7 +3439,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetShowItemHint(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowItemHint(AValue: Boolean);
 begin
   if FShowItemHint = AValue then
   begin
@@ -3455,7 +3455,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SetShowPages(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowPages(AValue: Boolean);
 begin
   if FShowPages = AValue then
   begin
@@ -3469,7 +3469,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetShowSearch(AValue: Boolean);
+procedure TCustomObjectInspector.SetShowSearch(AValue: Boolean);
 begin
   if FShowSearch = AValue then
   begin
@@ -3498,7 +3498,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomObjectInspector.SetSortByCategory(AValue: Boolean);
+procedure TCustomObjectInspector.SetSortByCategory(AValue: Boolean);
 begin
   if FSortByCategory = AValue then
   begin
@@ -3514,7 +3514,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.SetSource(const AValue: ISCInspectorSource);
+procedure TCustomObjectInspector.SetSource(const AValue: IInspectorSource);
 begin
   if FSource = AValue then
   begin
@@ -3549,7 +3549,7 @@ begin
   RebuildFromSource;
 end;
 
-procedure TSCCustomObjectInspector.SetSplitterPos(AValue: Integer);
+procedure TCustomObjectInspector.SetSplitterPos(AValue: Integer);
 begin
   var LPos := ClampSplitterPos(AValue);
   if Assigned(FOnSplitterPosChanged) then
@@ -3568,7 +3568,7 @@ begin
   UpdateEditorBounds;   // 값 셀의 좌변이 움직였다 — 편집 중이면 편집기도 따라간다.
 end;
 
-procedure TSCCustomObjectInspector.ShowEditError(AItem: TSCInspectorItem; const AText: string);
+procedure TCustomObjectInspector.ShowEditError(AItem: TInspectorItem; const AText: string);
 begin
   if (not Assigned(AItem)) or (not HandleAllocated) then
   begin
@@ -3599,7 +3599,7 @@ begin
   Winapi.Windows.SetTimer(Handle, EDIT_ERROR_HINT_TIMER_ID, EDIT_ERROR_HINT_MS, nil);
 end;
 
-function TSCCustomObjectInspector.TabBarHeight: Integer;
+function TCustomObjectInspector.TabBarHeight: Integer;
 begin
   if FShowPages then
   begin
@@ -3611,7 +3611,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.TrackItemChange(AItem: TSCInspectorItem; AIndex: Integer);
+procedure TCustomObjectInspector.TrackItemChange(AItem: TInspectorItem; AIndex: Integer);
 begin
   if (not FTrackChange) or (not Assigned(AItem)) or (AIndex < 0) then
   begin
@@ -3646,7 +3646,7 @@ begin
   Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
-procedure TSCCustomObjectInspector.UpdateEditorBounds;
+procedure TCustomObjectInspector.UpdateEditorBounds;
 begin
   if not Assigned(FEditingItem) then
   begin
@@ -3683,7 +3683,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.UpdateItemHint(AItem: TSCInspectorItem; AX: Integer);
+procedure TCustomObjectInspector.UpdateItemHint(AItem: TInspectorItem; AX: Integer);
 begin
   if not FShowItemHint then
   begin
@@ -3757,30 +3757,30 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.UpdateProperties;
+procedure TCustomObjectInspector.UpdateProperties;
 begin
   RebuildFromSource;
 end;
 
-function TSCCustomObjectInspector.ValueRect(AIndex: Integer): TRect;
+function TCustomObjectInspector.ValueRect(AIndex: Integer): TRect;
 begin
   var LRow := RowRect(AIndex);
   Result := Rect(FSplitterPos + 1, LRow.Top, ClientWidth, LRow.Bottom);
 end;
 
-procedure TSCCustomObjectInspector.WMEraseBkgnd(var AMessage: TWMEraseBkgnd);
+procedure TCustomObjectInspector.WMEraseBkgnd(var AMessage: TWMEraseBkgnd);
 begin
   AMessage.Result := 1;   // D2D 가 전체를 칠한다(깜빡임 방지)
 end;
 
-procedure TSCCustomObjectInspector.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TCustomObjectInspector.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCCustomObjectInspector.WMTimer(var AMessage: TWMTimer);
+procedure TCustomObjectInspector.WMTimer(var AMessage: TWMTimer);
 begin
   inherited;
 
@@ -3796,8 +3796,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomObjectInspector (ISCAccessible)'}
-function TSCCustomObjectInspector.UIARole: TSCUIARole;
+{$REGION 'TCustomObjectInspector (ISCAccessible)'}
+function TCustomObjectInspector.UIARole: TUIARole;
 begin
   Result := urTree;
 end;
@@ -3807,7 +3807,7 @@ end;
 ///   계속 덮어쓰이므로 그 임시 텍스트를 노출하지 않도록 Name 을 쓴다. False(기본값)면
 ///   다른 SC 컨트롤과 동일하게 Hint 를 우선하고, 비어 있으면 Name 으로 대체한다.
 /// </summary>
-function TSCCustomObjectInspector.UIAName: string;
+function TCustomObjectInspector.UIAName: string;
 begin
   if FShowItemHint then
   begin
@@ -3822,55 +3822,55 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.UIAValue: string;
+function TCustomObjectInspector.UIAValue: string;
 begin
   Result := '';   // 인스펙터 자체는 단일 값을 갖지 않는다.
 end;
 
-function TSCCustomObjectInspector.UIASelectionKey: NativeInt;
+function TCustomObjectInspector.UIASelectionKey: NativeInt;
 begin
   { 선택은 항목 <b>객체</b>다 — 포인터를 키로 쓴다(nil 이면 0). }
   Result := NativeInt(FSelected);
 end;
 
-function TSCCustomObjectInspector.UIAPatterns: TSCUIAPatterns;
+function TCustomObjectInspector.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCCustomObjectInspector.UIAEnabled: Boolean;
+function TCustomObjectInspector.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCustomObjectInspector.UIAInvoke;
+procedure TCustomObjectInspector.UIAInvoke;
 begin
   // 루트는 Invoke 대상이 아니다(no-op).
 end;
 
-function TSCCustomObjectInspector.UIAToggleState: TSCUIAToggle;
+function TCustomObjectInspector.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCustomObjectInspector.UIAToggle;
+procedure TCustomObjectInspector.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCCustomObjectInspector.UIAReadOnly: Boolean;
+function TCustomObjectInspector.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TSCCustomObjectInspector.UIASetValue(const AValue: string);
+procedure TCustomObjectInspector.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCCustomObjectInspector.UIAElements: TSCUIAElements;
+function TCustomObjectInspector.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LLastAtLevel: TDictionary<Integer, Integer>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다. 가시 행의 값복사 스냅샷을 반환한다.
@@ -3880,14 +3880,14 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   LLastAtLevel := TDictionary<Integer, Integer>.Create;
   try
     for var I := 0 to FVisible.Count - 1 do
     begin
       var LItem := FVisible[I];
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTreeItem;
       LElement.Name := ItemCaption(LItem);
@@ -3936,12 +3936,12 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.UIAElementInvoke(const AId: Integer);
+procedure TCustomObjectInspector.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementSelect(AId);
 end;
 
-procedure TSCCustomObjectInspector.UIAElementSelect(const AId: Integer);
+procedure TCustomObjectInspector.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FVisible.Count) then
   begin
@@ -3952,7 +3952,7 @@ begin
   EnsureVisible(AId);
 end;
 
-procedure TSCCustomObjectInspector.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomObjectInspector.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   if (AId < 0) or (AId >= FVisible.Count) then
   begin
@@ -3970,17 +3970,17 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.UIASelected: Boolean;
+function TCustomObjectInspector.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomObjectInspector.UIASelectSelf;
+procedure TCustomObjectInspector.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCCustomObjectInspector.UIAElementToggle(const AId: Integer);
+procedure TCustomObjectInspector.UIAElementToggle(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FVisible.Count) then
   begin
@@ -4011,22 +4011,22 @@ begin
   end;
 end;
 
-function TSCCustomObjectInspector.UIARange: TSCUIARange;
+function TCustomObjectInspector.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
-procedure TSCCustomObjectInspector.UIARangeSetValue(const AValue: Double);
+procedure TCustomObjectInspector.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCCustomObjectInspector.UIAExpanded: Boolean;
+function TCustomObjectInspector.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomObjectInspector.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomObjectInspector.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

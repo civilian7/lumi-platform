@@ -18,21 +18,21 @@ uses
 
 type
   /// <summary>포맷 라이터 base — 파일↔스트림 브리지 제공.</summary>
-  TSCExportFormatBase = class(TInterfacedObject, ISCExportFormat)
+  TExportFormatBase = class(TInterfacedObject, IExportFormat)
   public
     /// <summary>포맷 이름. 하위 클래스가 구현한다.</summary>
     function  FormatName: string; virtual; abstract;
     /// <summary>기본 파일 확장자. 하위 클래스가 구현한다.</summary>
     function  FileExtension: string; virtual; abstract;
     /// <summary>기본: TFileStream 을 열어 WriteStream 에 위임(텍스트 포맷용).</summary>
-    procedure WriteFile(const ASource: ISCExportSource; const AFileName: string; const AOptions: TSCExportOptions); virtual;
+    procedure WriteFile(const ASource: IExportSource; const AFileName: string; const AOptions: TExportOptions); virtual;
     /// <summary>기본: 임시파일로 WriteFile 후 스트림에 복사(파일-네이티브 포맷용).</summary>
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); virtual;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); virtual;
   end;
 
 implementation
 
-procedure TSCExportFormatBase.WriteFile(const ASource: ISCExportSource; const AFileName: string; const AOptions: TSCExportOptions);
+procedure TExportFormatBase.WriteFile(const ASource: IExportSource; const AFileName: string; const AOptions: TExportOptions);
 begin
   var LStream := TFileStream.Create(AFileName, fmCreate);
   try
@@ -42,7 +42,7 @@ begin
   end;
 end;
 
-procedure TSCExportFormatBase.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TExportFormatBase.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   { 파일-네이티브 포맷(xlsx) 브리지 — 임시파일에 쓰고 스트림으로 복사한다. }
   var LTemp := TPath.GetTempFileName;

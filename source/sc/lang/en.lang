@@ -505,11 +505,11 @@ SCAnimate.SAnimPropFloatNotFound=Published float property not found: %s.%s
 SCAnimate.SAnimPropIntNotFound=Published integer property not found: %s.%s
 SCAnimEngine.SAnimEngineFinishException=Exception while finishing an animation (%s: %s)
 SCAnimEngine.SAnimEngineInvalidateHookMissing=The invalidate hook (GSCAnimInvalidateProc) is not registered, so the target cannot be redrawn
-SCAnimEngine.SAnimEngineMainThreadOnlyAssert=TSCAnimEngine can be used only on the main thread — hand it over with TThread.Queue.
+SCAnimEngine.SAnimEngineMainThreadOnlyAssert=TAnimEngine can be used only on the main thread — hand it over with TThread.Queue.
 SCAnimEngine.SAnimEngineStepException=Exception while running an animation (%s: %s)
-SCArray.SSpanCreateRangeExceeded=TSCSpan.Create range exceeded: start=%d len=%d arr=%d
-SCArray.SSpanIndexOutOfRange=TSCSpan index out of range: %d (len=%d)
-SCArray.SSpanSliceRangeExceeded=TSCSpan.Slice range exceeded: start=%d len=%d span=%d
+SCArray.SSpanCreateRangeExceeded=TSpan.Create range exceeded: start=%d len=%d arr=%d
+SCArray.SSpanIndexOutOfRange=TSpan index out of range: %d (len=%d)
+SCArray.SSpanSliceRangeExceeded=TSpan.Slice range exceeded: start=%d len=%d span=%d
 SCAsync.SAwaitNotAllowedOnMainThread=Await cannot be called on the main thread (UI freeze).
 SCAsync.SOperationCancelled=Operation was cancelled.
 SCAtomicFile.SAtomicFileTempDeleteFailed=Failed to delete the temp file after an atomic write failure: %s (%s: %s)
@@ -584,8 +584,8 @@ SCBroker.SQLite.SSQLiteApiNoOrderBookData=SQLite: no order book data (marcap.db 
 SCBuffer.SByteBufferPositionOutOfRange=ByteBuffer Position out of range: %d (len=%d)
 SCBuffer.SByteBufferReadBoundsExceeded=ByteBuffer read bounds exceeded: pos=%d need=%d len=%d
 SCBuffer.SByteBufferSizeLimitExceeded=ByteBuffer size limit exceeded: %d
-SCBuffer.SRingBufferCapacityMustBePositive=TSCRingBuffer capacity must be at least 1
-SCBuffer.SRingBufferEmpty=TSCRingBuffer is empty
+SCBuffer.SRingBufferCapacityMustBePositive=TRingBuffer capacity must be at least 1
+SCBuffer.SRingBufferEmpty=TRingBuffer is empty
 SCButtonEdit.SButtonEditPasswordSyncAssumptionViolated=Password plain-text sync: non-● characters are not contiguous (IME/programmatic set) — assumption violated
 SCButtons.SButtonKindAddDefault=Add
 SCButtons.SButtonKindApplyDefault=Apply
@@ -603,7 +603,7 @@ SCButtons.SButtonKindSaveDefault=Save
 SCButtons.SButtonKindSearchDefault=Search
 SCButtons.SButtonKindSettingsDefault=Settings
 SCButtons.SButtonKindYesDefault=Yes
-SCCache.SCacheCapacityMustBeNonNegative=TSCCache: capacity must be 0 (unlimited) or greater
+SCCache.SCacheCapacityMustBeNonNegative=TCache: capacity must be 0 (unlimited) or greater
 SCColorPicker.SColorPickerUIABrightnessName=Brightness
 SCColorPicker.SColorPickerUIAHueSaturationName=Hue and saturation
 SCColorPicker.SColorPickerUIAHueSaturationValueFormat=Hue %d, saturation %d
@@ -656,8 +656,8 @@ SCCompress.SDllNotAvailable=sc_compress.dll not available
 SCCompress.SDllNotAvailableForDecompress=sc_compress.dll not available — cannot decompress
 SCCompress.SEmptyBuffer=Empty buffer
 SCCompress.SInvalidHeaderNotSCZ1=Invalid header (not SCZ1)
-SCConcurrent.SBlockingQueueDequeueAfterCompleteEmpty=TSCBlockingQueue: cannot dequeue when Complete and empty
-SCConcurrent.SBlockingQueueEnqueueAfterComplete=TSCBlockingQueue: cannot enqueue after Complete
+SCConcurrent.SBlockingQueueDequeueAfterCompleteEmpty=TBlockingQueue: cannot dequeue when Complete and empty
+SCConcurrent.SBlockingQueueEnqueueAfterComplete=TBlockingQueue: cannot enqueue after Complete
 SCConnection.Base.SDialectOutParamsNotSupported=This dialect does not support OUT parameters (RETURNING/PL-SQL OUT)
 SCContextHolder.SContextHolder_01=
 SCContextRegistry.SContextRegistry_01=
@@ -722,7 +722,7 @@ SCCrypt.SSecretboxDecryptFailedAuthFailed=secretbox decryption failed (authentic
 SCCrypt.SSecretboxFailed=secretbox failed
 SCCrypt.SSecretboxKeyNonceSizeRequired=key=32B, nonce=24B required
 SCCrypt.SSignFailed=Signing failed
-SCCsv.SCsvColumnNotFound=TSCCsvReader: column not found "%s"
+SCCsv.SCsvColumnNotFound=TCsvReader: column not found "%s"
 SCCurl.SCurlLineBreakInHeader=
 SCCurl.SCurlLineBreakInQuote=
 SCCurl.SCurlMimeAddDataFailed=MIME data part add failed: name=%s
@@ -2315,7 +2315,7 @@ SCNavView.SNavViewCollapseCaption=Collapse
 SCNavView.SNavViewExpandCaption=Expand
 SCNavView.SNavViewLayoutJsonReadFailedFormat=Could not read the navigation layout JSON: %s
 SCNavView.SNavViewLoadFromJsonRootNotObject=LoadFromJSON: top-level JSON is not an object.
-SCObjectPool.SObjectPoolFactoryRequired=TSCObjectPool: AFactory is required
+SCObjectPool.SObjectPoolFactoryRequired=TObjectPool: AFactory is required
 SCOracle.Connection.SOracleBlobChunkFetchFailed=Oracle BLOB chunk fetch failed: %s
 SCOracle.Connection.SOracleBlobChunkFetchFailedNoResult=Oracle BLOB chunk fetch failed: no result object.
 SCOracle.Connection.SOracleCommitFailedNoConnection=Oracle commit failed: no connection.
@@ -2401,7 +2401,7 @@ SCQuickJS.Classes.SQuickJSNewContextFailed=JS_NewContext failed
 SCQuickJS.Classes.SQuickJSNewRuntimeFailed=JS_NewRuntime failed
 SCQuickJS.Engine.SQuickJSEngineFileNotFound=
 SCQuickJS.Engine.SQuickJSEngineInstallFailed=
-SCRandom.SRandomNextIntBoundMustBePositive=TSCRandom.NextInt: bound must be at least 1
+SCRandom.SRandomNextIntBoundMustBePositive=TRandom.NextInt: bound must be at least 1
 SCRangeSlider.SRangeSliderHighName=End
 SCRangeSlider.SRangeSliderLowName=Start
 SCRaTeX.SRaTeXBadArgs=
@@ -3274,8 +3274,8 @@ SCReport.Strings.SZoom=Zoom
 SCReport.Strings.SZoom2=Zoom:
 SCReport.Strings.SZoomIn=Zoom In
 SCReport.Strings.SZoomOut=Zoom Out
-SCResilience.SCircuitBreakerOpen=TSCCircuitBreaker: Open state
-SCResilience.SRetryUnreachable=TSCRetry: unreachable
+SCResilience.SCircuitBreakerOpen=TCircuitBreaker: Open state
+SCResilience.SRetryUnreachable=TRetry: unreachable
 SCScreens.SScreensText1=
 SCScreens.SScreensText2=
 SCScreens.SScreensText3=
@@ -3538,10 +3538,10 @@ SCStyle.SStyleUnknownStateFormat=SCStyle: unknown state ":%s", skip
 SCStyle.SStyleUnregisteredPresetFormat=SCStyle: unregistered preset "%s", ignored
 SCStyle.SStyleUnsupportedFontStyleFormat=SCStyle: unsupported font-style value "%s"
 SCStyle.SStyleUnsupportedFontWeightFormat=SCStyle: unsupported font-weight value "%s"
-SCSyncObjs.SSyncObjsLockNoCopy=TSCLock cannot be copied — releasing a copied locked lock is undefined behavior. Pass the object that holds the lock by reference.
-SCSyncObjs.SSyncObjsLockNotOwnedAssert=TSCLock.Leave without ownership / from another thread — Leave only on the thread that called Enter.
-SCSyncObjs.SSyncObjsLockReadWhileExclusiveAssert=TSCLock.EnterRead called while holding it exclusively — SRWLOCK is non-recursive and deadlocks on itself.
-SCSyncObjs.SSyncObjsLockReentrantAssert=TSCLock.Enter reentered — SRWLOCK is non-recursive and deadlocks on itself. Use TCriticalSection.
+SCSyncObjs.SSyncObjsLockNoCopy=TLock cannot be copied — releasing a copied locked lock is undefined behavior. Pass the object that holds the lock by reference.
+SCSyncObjs.SSyncObjsLockNotOwnedAssert=TLock.Leave without ownership / from another thread — Leave only on the thread that called Enter.
+SCSyncObjs.SSyncObjsLockReadWhileExclusiveAssert=TLock.EnterRead called while holding it exclusively — SRWLOCK is non-recursive and deadlocks on itself.
+SCSyncObjs.SSyncObjsLockReentrantAssert=TLock.Enter reentered — SRWLOCK is non-recursive and deadlocks on itself. Use TCriticalSection.
 SCTableSizePicker.STableSizePickerSizeFormat=%d × %d Table
 SCTableSizePicker.STableSizePickerTitle=Table Size
 SCTableSizePicker.STableSizePickerUIAName=Select table size

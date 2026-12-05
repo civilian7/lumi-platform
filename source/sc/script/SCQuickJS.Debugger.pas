@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>디버거 실행 모드.</summary>
-  TSCQJSStepMode = (
+  TQJSStepMode = (
     /// <summary>브레이크포인트를 만날 때까지 계속 실행.</summary>
     qsmRun,
     /// <summary>다음 줄까지 — 호출한 함수 안으로는 들어가지 않는다.</summary>
@@ -45,9 +45,9 @@ type
   );
 
   /// <summary>디버거를 붙일 수 없는 소스를 만났을 때.</summary>
-  ESCQJSDebugError = class(Exception);
+  EQJSDebugError = class(Exception);
 
-  TSCQJSDebugger = class;
+  TQJSDebugger = class;
 
   /// <summary>스크립트가 멈췄을 때 발생합니다.</summary>
   /// <param name="ASender">멈춘 디버거.</param>
@@ -58,13 +58,13 @@ type
   ///   여기서 기다려야 하며, 기다리는 동안 메시지를 돌려야 UI 가 산다.
   ///   핸들러 안에서 <c>Resume</c>/<c>StepXxx</c>/<c>Abort</c> 로 다음 동작을 정한다.
   /// </remarks>
-  TSCQJSPauseEvent = procedure(ASender: TSCQJSDebugger; ALine: Integer;
+  TQJSPauseEvent = procedure(ASender: TQJSDebugger; ALine: Integer;
     const AFileName: string) of object;
 
   /// <summary>QuickJS 컨텍스트에 붙는 소스 수준 디버거.</summary>
-  TSCQJSDebugger = class
+  TQJSDebugger = class
   strict private
-    class var FAttached: TSCQJSDebugger;
+    class var FAttached: TQJSDebugger;
   private
     FAbortRequested: Boolean;
     FContext: IQuickJSContext;
@@ -72,12 +72,12 @@ type
     FCurrentLine: Integer;
     FPaused: Boolean;
 
-    FOnPause: TSCQJSPauseEvent;
+    FOnPause: TQJSPauseEvent;
     function DoBreak(ALine: Integer; const AFileName: string): Integer;
   public
     /// <summary>디버거를 만들고 컨텍스트에 <c>__dbg</c> 를 설치합니다.</summary>
     /// <param name="AContext">디버깅할 컨텍스트. 살아 있는 동안 참조를 유지합니다.</param>
-    /// <exception cref="ESCQJSDebugError">이미 다른 디버거가 붙어 있는 경우.</exception>
+    /// <exception cref="EQJSDebugError">이미 다른 디버거가 붙어 있는 경우.</exception>
     constructor Create(const AContext: IQuickJSContext);
     destructor Destroy; override;
 
@@ -98,7 +98,7 @@ type
     /// <param name="ASource">원본 스크립트.</param>
     /// <param name="AFileName">정지 알림에 실릴 이름.</param>
     /// <returns>계측된 소스. 줄 번호는 원본과 같습니다.</returns>
-    /// <exception cref="ESCQJSDebugError">계측할 수 없는 소스인 경우.</exception>
+    /// <exception cref="EQJSDebugError">계측할 수 없는 소스인 경우.</exception>
     function Instrument(const ASource, AFileName: string): string;
 
     /// <summary>브레이크포인트를 켜거나 끕니다.</summary>
@@ -156,7 +156,7 @@ type
     property CurrentFile: string read FCurrentFile;
 
     /// <summary>스크립트가 멈출 때 발생합니다.</summary>
-    property OnPause: TSCQJSPauseEvent read FOnPause write FOnPause;
+    property OnPause: TQJSPauseEvent read FOnPause write FOnPause;
   end;
 
 implementation
@@ -183,23 +183,23 @@ begin
     Exit;
   end;
 
-  Result := TSCQJSDebugger(AUserData).DoBreak(ALine, string(System.AnsiStrings.StrPas(AFileName)));
+  Result := TQJSDebugger(AUserData).DoBreak(ALine, string(System.AnsiStrings.StrPas(AFileName)));
 end;
 
-{ TSCQJSDebugger }
+{ TQJSDebugger }
 
-constructor TSCQJSDebugger.Create(const AContext: IQuickJSContext);
+constructor TQJSDebugger.Create(const AContext: IQuickJSContext);
 begin
   inherited Create;
 
   if FAttached <> nil then
   begin
-    raise ESCQJSDebugError.Create(SRes(@SDebuggerAlreadyAttached));
+    raise EQJSDebugError.Create(SRes(@SDebuggerAlreadyAttached));
   end;
 
   if AContext = nil then
   begin
-    raise ESCQJSDebugError.Create(SRes(@SDebuggerNoContext));
+    raise EQJSDebugError.Create(SRes(@SDebuggerNoContext));
   end;
 
   FContext := AContext;
@@ -210,7 +210,7 @@ begin
   FAttached := Self;
 end;
 
-destructor TSCQJSDebugger.Destroy;
+destructor TQJSDebugger.Destroy;
 begin
   if FAttached = Self then
   begin
@@ -225,23 +225,23 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCQJSDebugger.AbortScript;
+procedure TQJSDebugger.AbortScript;
 begin
   FAbortRequested := True;
 end;
 
-class function TSCQJSDebugger.CanInstrument(const ASource: string; out AReason: string): Boolean;
+class function TQJSDebugger.CanInstrument(const ASource: string; out AReason: string): Boolean;
 begin
   AReason := '';
   Result := True;
 end;
 
-procedure TSCQJSDebugger.ClearBreakpoints;
+procedure TQJSDebugger.ClearBreakpoints;
 begin
   QJS_DebugClearBreakpoints;
 end;
 
-function TSCQJSDebugger.DoBreak(ALine: Integer; const AFileName: string): Integer;
+function TQJSDebugger.DoBreak(ALine: Integer; const AFileName: string): Integer;
 begin
   FAbortRequested := False;
   FCurrentLine := ALine;
@@ -269,12 +269,12 @@ begin
   end;
 end;
 
-function TSCQJSDebugger.Instrument(const ASource, AFileName: string): string;
+function TQJSDebugger.Instrument(const ASource, AFileName: string): string;
 begin
   var LReason := '';
   if not CanInstrument(ASource, LReason) then
   begin
-    raise ESCQJSDebugError.Create(LReason);
+    raise EQJSDebugError.Create(LReason);
   end;
 
   var LSrc := UTF8Encode(ASource);
@@ -292,7 +292,7 @@ begin
   end;
 end;
 
-function TSCQJSDebugger.Eval(const AExpr: string; out AText: string): Boolean;
+function TQJSDebugger.Eval(const AExpr: string; out AText: string): Boolean;
 begin
   Result := False;
   AText := '';
@@ -321,7 +321,7 @@ begin
 
   // 네이티브는 ok(불리언) 과 text(문자열) 두 키를 가진 JSON 객체를 준다.
   // 주의: 중괄호 주석에 그 JSON 을 그대로 적지 말 것 — 안의 닫는 중괄호가 주석을 먼저 끝낸다.
-  var LValue := TSCJsonHelper.TryParseObj(LJson);
+  var LValue := TJsonHelper.TryParseObj(LJson);
   if LValue = nil then
   begin
     LValue.Free;
@@ -338,7 +338,7 @@ begin
   end;
 end;
 
-function TSCQJSDebugger.Locals: string;
+function TQJSDebugger.Locals: string;
 begin
   Result := '{}';
   if FContext = nil then
@@ -359,12 +359,12 @@ begin
   end;
 end;
 
-procedure TSCQJSDebugger.Resume;
+procedure TQJSDebugger.Resume;
 begin
   QJS_DebugSetStepMode(Ord(qsmRun));
 end;
 
-procedure TSCQJSDebugger.SetBreakpoint(ALine: Integer; AEnabled: Boolean);
+procedure TQJSDebugger.SetBreakpoint(ALine: Integer; AEnabled: Boolean);
 begin
   if AEnabled then
   begin
@@ -376,17 +376,17 @@ begin
   end;
 end;
 
-procedure TSCQJSDebugger.StepInto;
+procedure TQJSDebugger.StepInto;
 begin
   QJS_DebugSetStepMode(Ord(qsmStepInto));
 end;
 
-procedure TSCQJSDebugger.StepOut;
+procedure TQJSDebugger.StepOut;
 begin
   QJS_DebugSetStepMode(Ord(qsmStepOut));
 end;
 
-procedure TSCQJSDebugger.StepOver;
+procedure TQJSDebugger.StepOver;
 begin
   QJS_DebugSetStepMode(Ord(qsmStepOver));
 end;

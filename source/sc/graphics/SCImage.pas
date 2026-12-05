@@ -14,7 +14,7 @@ type
   /// </summary>
   /// <remarks>
   ///   인터페이스이므로 수명은 참조 카운트가 관리합니다 — 직접 <c>Free</c> 하지 마십시오.
-  ///   모든 메서드는 실패 시 <see cref="ESCImageError"/> 를 던집니다(오류 코드를 조용히
+  ///   모든 메서드는 실패 시 <see cref="EImageError"/> 를 던집니다(오류 코드를 조용히
   ///   돌려주지 않습니다).
   /// </remarks>
   /// <example>
@@ -25,7 +25,7 @@ type
   ///   LImg.SaveToFile('out.png');
   ///   </code>
   /// </example>
-  ISCImage = interface
+  IImage = interface
     ['{B7E3D6F2-5E91-4F3A-9F31-9D2EAEC2D9A1}']
     /// <summary><see cref="Width"/> 의 게터.</summary>
     function  GetWidth: Integer;
@@ -38,19 +38,19 @@ type
     /// <summary><see cref="Info"/> 의 게터.</summary>
     function  GetInfo: TSCImageInfo;
     /// <summary><see cref="Handle"/> 의 게터.</summary>
-    function  GetHandle: TSCImageHandle;
+    function  GetHandle: TImageHandle;
 
     /// <summary>파일에서 이미지를 읽어 현재 내용을 대체합니다.</summary>
     /// <param name="AFileName">읽을 파일 경로. 형식은 확장자가 아니라 <b>내용</b>으로 판별합니다.</param>
-    /// <exception cref="ESCImageError">파일이 없거나 지원하지 않는 형식인 경우.</exception>
+    /// <exception cref="EImageError">파일이 없거나 지원하지 않는 형식인 경우.</exception>
     procedure LoadFromFile(const AFileName: string);
     /// <summary>스트림에서 이미지를 읽어 현재 내용을 대체합니다.</summary>
     /// <param name="AStream">읽을 스트림. <b>현재 위치부터 끝까지</b> 읽습니다.</param>
-    /// <exception cref="ESCImageError">디코드에 실패한 경우.</exception>
+    /// <exception cref="EImageError">디코드에 실패한 경우.</exception>
     procedure LoadFromStream(AStream: TStream);
     /// <summary>메모리 바이트 배열에서 이미지를 읽어 현재 내용을 대체합니다.</summary>
     /// <param name="ABytes">인코드된 이미지 바이트(PNG/JPEG 등).</param>
-    /// <exception cref="ESCImageError">디코드에 실패한 경우.</exception>
+    /// <exception cref="EImageError">디코드에 실패한 경우.</exception>
     procedure LoadFromBytes(const ABytes: TBytes);
     /// <summary>이미지를 파일로 저장합니다.</summary>
     /// <param name="AFileName">저장할 경로.</param>
@@ -58,8 +58,8 @@ type
     ///   저장 형식. 기본 <c>ifAuto</c> 는 <b>확장자로</b> 형식을 고릅니다.
     /// </param>
     /// <param name="AQuality">손실 압축(JPEG 등) 품질 1~100. 무손실 형식에서는 무시됩니다.</param>
-    /// <exception cref="ESCImageError">경로에 쓸 수 없거나 인코드에 실패한 경우.</exception>
-    procedure SaveToFile(const AFileName: string; AFormat: TSCImageFormat = ifAuto; AQuality: Integer = 90);
+    /// <exception cref="EImageError">경로에 쓸 수 없거나 인코드에 실패한 경우.</exception>
+    procedure SaveToFile(const AFileName: string; AFormat: TImageFormat = ifAuto; AQuality: Integer = 90);
     /// <summary>이미지를 인코드해 스트림에 씁니다.</summary>
     /// <param name="AStream">쓸 스트림. 현재 위치에 이어 씁니다.</param>
     /// <param name="AFormat">저장 형식(기본 PNG). <c>ifAuto</c> 는 스트림에 확장자가 없어 쓸 수 없습니다.</param>
@@ -68,21 +68,21 @@ type
     ///   주의: 네이티브가 메모리 인코드를 지원하지 않아 <b>임시 파일을 거칩니다</b>(TEMP 에 만들고
     ///   지웁니다). 큰 이미지를 반복 저장하는 경로에서는 비용을 감안하십시오.
     /// </remarks>
-    /// <exception cref="ESCImageError">인코드에 실패한 경우.</exception>
+    /// <exception cref="EImageError">인코드에 실패한 경우.</exception>
     procedure SaveToStream(AStream: TStream;
-      AFormat: TSCImageFormat = ifPNG; AQuality: Integer = 90);
+      AFormat: TImageFormat = ifPNG; AQuality: Integer = 90);
 
     /// <summary>픽셀 형식을 바꿉니다(예: RGB8 → BGRA8).</summary>
     /// <param name="AFormat">바꿀 픽셀 형식.</param>
     /// <remarks>채널이 줄어드는 변환(알파 제거 등)은 되돌릴 수 없습니다.</remarks>
-    /// <exception cref="ESCImageError">지원하지 않는 변환인 경우.</exception>
+    /// <exception cref="EImageError">지원하지 않는 변환인 경우.</exception>
     procedure ConvertTo(AFormat: TSCPixelFormat);
     /// <summary>이미지 크기를 바꿉니다(가로세로 비율을 유지하지 않습니다).</summary>
     /// <param name="ANewWidth">새 너비(px). 1 이상이어야 합니다.</param>
     /// <param name="ANewHeight">새 높이(px). 1 이상이어야 합니다.</param>
     /// <param name="AFilter">재표본화 필터. 기본 <c>rfBicubic</c>.</param>
-    /// <exception cref="ESCImageError">크기가 0 이하이거나 메모리가 부족한 경우.</exception>
-    procedure Resize(ANewWidth, ANewHeight: Integer; AFilter: TSCResampleFilter = rfBicubic);
+    /// <exception cref="EImageError">크기가 0 이하이거나 메모리가 부족한 경우.</exception>
+    procedure Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter = rfBicubic);
     /// <summary>시계 방향으로 90도씩 회전합니다.</summary>
     /// <param name="AQuarterTurns">90도 회전 횟수(기본 1). 2 면 180도, 3 이면 270도입니다.</param>
     /// <remarks>홀수 번 돌리면 <see cref="Width"/> 와 <see cref="Height"/> 가 서로 바뀝니다.</remarks>
@@ -96,7 +96,7 @@ type
     /// <param name="AY">잘라낼 영역의 위쪽(px).</param>
     /// <param name="AWidth">잘라낼 너비(px).</param>
     /// <param name="AHeight">잘라낼 높이(px).</param>
-    /// <exception cref="ESCImageError">영역이 이미지 밖으로 나가는 경우.</exception>
+    /// <exception cref="EImageError">영역이 이미지 밖으로 나가는 경우.</exception>
     procedure Crop(AX, AY: Integer; AWidth, AHeight: Cardinal);
 
     /// <summary>흑백(그레이스케일)으로 바꿉니다. 알파 채널은 유지됩니다.</summary>
@@ -116,13 +116,13 @@ type
     ///   호출하면 안 됩니다. 반환된 포인터는 <c>Unlock</c> 이후 무효입니다.
     ///   행 사이 간격은 너비가 아니라 <c>Stride</c> 입니다(패딩이 있을 수 있음).
     /// </remarks>
-    /// <exception cref="ESCImageError">이미 잠겨 있거나 비어 있는 경우.</exception>
-    function &Lock: TSCLockInfo;
+    /// <exception cref="EImageError">이미 잠겨 있거나 비어 있는 경우.</exception>
+    function &Lock: TLockInfo;
     /// <summary><see cref="Lock"/> 으로 얻은 버퍼를 놓아 줍니다.</summary>
     procedure Unlock;
     /// <summary>같은 내용의 독립된 사본을 만듭니다.</summary>
     /// <returns>새 이미지. 원본과 픽셀을 공유하지 않습니다.</returns>
-    function Clone: ISCImage;
+    function Clone: IImage;
 
     /// <summary>이미지 너비(px). 비어 있으면 0.</summary>
     property Width: Integer read GetWidth;
@@ -137,11 +137,11 @@ type
     /// <summary>
     ///   네이티브 이미지 핸들. <c>sc_image</c> API 를 직접 부를 때만 쓰십시오.
     /// </summary>
-    property Handle: TSCImageHandle read GetHandle;
+    property Handle: TImageHandle read GetHandle;
   end;
 
   /// <summary>
-  ///   <see cref="ISCImage"/> 의 기본 구현. 네이티브 <c>sc_image.dll</c> 을 감쌉니다.
+  ///   <see cref="IImage"/> 의 기본 구현. 네이티브 <c>sc_image.dll</c> 을 감쌉니다.
   /// </summary>
   /// <remarks>
   ///   주의: <c>TInterfacedObject</c> 파생이라 <b>인터페이스 변수로만</b> 보유하십시오
@@ -153,13 +153,13 @@ type
   ///   섞어 쓸 일이 있으면 <c>SCImage.TSCImage</c> 처럼 유닛으로 한정하십시오.
   ///   (조회 도구 <c>sc-api.py</c> 는 <b>먼저 찾은 하나만</b> 답합니다.)</para>
   /// </remarks>
-  TSCImage = class(TInterfacedObject, ISCImage)
+  TSCImage = class(TInterfacedObject, IImage)
   strict private
-    FHandle: TSCImageHandle;
+    FHandle: TImageHandle;
     procedure Check(AStatus: Integer); inline;
     function  ToUtf8(const AStr: string): RawByteString;
     function  NativeFormatToImageFormat(AFmt: Integer): TSCPixelFormat;
-    function  ImageFormatToNative(AFmt: TSCImageFormat): Integer;
+    function  ImageFormatToNative(AFmt: TImageFormat): Integer;
   public
     constructor Create;
     destructor Destroy; override;
@@ -167,25 +167,25 @@ type
     /// <summary>파일을 읽어 새 이미지를 만듭니다.</summary>
     /// <param name="AFileName">읽을 파일 경로.</param>
     /// <returns>읽어들인 이미지.</returns>
-    /// <exception cref="ESCImageError">파일이 없거나 지원하지 않는 형식인 경우.</exception>
-    class function FromFile(const AFileName: string): ISCImage; static;
+    /// <exception cref="EImageError">파일이 없거나 지원하지 않는 형식인 경우.</exception>
+    class function FromFile(const AFileName: string): IImage; static;
     /// <summary>스트림을 읽어 새 이미지를 만듭니다.</summary>
     /// <param name="AStream">읽을 스트림(현재 위치부터 끝까지).</param>
     /// <returns>읽어들인 이미지.</returns>
-    /// <exception cref="ESCImageError">디코드에 실패한 경우.</exception>
-    class function FromStream(AStream: TStream): ISCImage; static;
+    /// <exception cref="EImageError">디코드에 실패한 경우.</exception>
+    class function FromStream(AStream: TStream): IImage; static;
     /// <summary>메모리 바이트에서 새 이미지를 만듭니다.</summary>
     /// <param name="ABytes">인코드된 이미지 바이트(PNG/JPEG 등).</param>
     /// <returns>읽어들인 이미지.</returns>
-    /// <exception cref="ESCImageError">디코드에 실패한 경우.</exception>
-    class function FromBytes(const ABytes: TBytes): ISCImage; static;
+    /// <exception cref="EImageError">디코드에 실패한 경우.</exception>
+    class function FromBytes(const ABytes: TBytes): IImage; static;
     /// <summary>지정한 크기의 빈 이미지를 만듭니다.</summary>
     /// <param name="AWidth">너비(px).</param>
     /// <param name="AHeight">높이(px).</param>
     /// <param name="AFormat">픽셀 형식. 기본 <c>pfBGRA8</c>(윈도우 GDI/D2D 와 같은 배치).</param>
     /// <returns>새 이미지. 픽셀 초기값은 정의되지 않습니다 — 직접 채우십시오.</returns>
-    /// <exception cref="ESCImageError">크기가 0 이하이거나 메모리가 부족한 경우.</exception>
-    class function CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat = pfBGRA8): ISCImage; static;
+    /// <exception cref="EImageError">크기가 0 이하이거나 메모리가 부족한 경우.</exception>
+    class function CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat = pfBGRA8): IImage; static;
     /// <summary>이미 가진 픽셀 버퍼를 <b>복사해</b> 새 이미지를 만듭니다.</summary>
     /// <param name="AData">픽셀 버퍼 시작 주소.</param>
     /// <param name="AWidth">너비(px).</param>
@@ -193,58 +193,58 @@ type
     /// <param name="AStride">한 행의 바이트 수. 패딩이 있으면 너비×바이트수보다 큽니다.</param>
     /// <param name="AFormat">버퍼의 픽셀 형식.</param>
     /// <returns>새 이미지. 원본 버퍼와 메모리를 공유하지 <b>않으므로</b> 호출 후 버퍼를 놓아 줘도 됩니다.</returns>
-    /// <exception cref="ESCImageError">인자가 서로 맞지 않거나 메모리가 부족한 경우.</exception>
-    class function FromPixels(AData: PByte; AWidth, AHeight: Integer; AStride: Integer; AFormat: TSCPixelFormat): ISCImage; static;
+    /// <exception cref="EImageError">인자가 서로 맞지 않거나 메모리가 부족한 경우.</exception>
+    class function FromPixels(AData: PByte; AWidth, AHeight: Integer; AStride: Integer; AFormat: TSCPixelFormat): IImage; static;
     /// <summary>연결된 네이티브 <c>sc_image</c> 라이브러리의 버전 문자열.</summary>
     /// <returns>예: <c>"1.2.0"</c>. DLL 을 못 찾으면 예외가 납니다.</returns>
     class function VersionString: string; static;
 
-    /// <summary><see cref="ISCImage.Width"/> 참조.</summary>
+    /// <summary><see cref="IImage.Width"/> 참조.</summary>
     function  GetWidth: Integer;
-    /// <summary><see cref="ISCImage.Height"/> 참조.</summary>
+    /// <summary><see cref="IImage.Height"/> 참조.</summary>
     function  GetHeight: Integer;
-    /// <summary><see cref="ISCImage.PixelFormat"/> 참조.</summary>
+    /// <summary><see cref="IImage.PixelFormat"/> 참조.</summary>
     function  GetPixelFormat: TSCPixelFormat;
-    /// <summary><see cref="ISCImage.IsEmpty"/> 참조.</summary>
+    /// <summary><see cref="IImage.IsEmpty"/> 참조.</summary>
     function  GetIsEmpty: Boolean;
-    /// <summary><see cref="ISCImage.Info"/> 참조.</summary>
+    /// <summary><see cref="IImage.Info"/> 참조.</summary>
     function  GetInfo: TSCImageInfo;
-    /// <summary><see cref="ISCImage.Handle"/> 참조.</summary>
-    function  GetHandle: TSCImageHandle;
-    /// <summary><see cref="ISCImage.LoadFromFile"/> 참조.</summary>
+    /// <summary><see cref="IImage.Handle"/> 참조.</summary>
+    function  GetHandle: TImageHandle;
+    /// <summary><see cref="IImage.LoadFromFile"/> 참조.</summary>
     procedure LoadFromFile(const AFileName: string);
-    /// <summary><see cref="ISCImage.LoadFromStream"/> 참조.</summary>
+    /// <summary><see cref="IImage.LoadFromStream"/> 참조.</summary>
     procedure LoadFromStream(AStream: TStream);
-    /// <summary><see cref="ISCImage.LoadFromBytes"/> 참조.</summary>
+    /// <summary><see cref="IImage.LoadFromBytes"/> 참조.</summary>
     procedure LoadFromBytes(const ABytes: TBytes);
-    /// <summary><see cref="ISCImage.SaveToFile"/> 참조.</summary>
-    procedure SaveToFile(const AFileName: string; AFormat: TSCImageFormat = ifAuto; AQuality: Integer = 90);
-    /// <summary><see cref="ISCImage.SaveToStream"/> 참조.</summary>
-    procedure SaveToStream(AStream: TStream; AFormat: TSCImageFormat = ifPNG; AQuality: Integer = 90);
-    /// <summary><see cref="ISCImage.ConvertTo"/> 참조.</summary>
+    /// <summary><see cref="IImage.SaveToFile"/> 참조.</summary>
+    procedure SaveToFile(const AFileName: string; AFormat: TImageFormat = ifAuto; AQuality: Integer = 90);
+    /// <summary><see cref="IImage.SaveToStream"/> 참조.</summary>
+    procedure SaveToStream(AStream: TStream; AFormat: TImageFormat = ifPNG; AQuality: Integer = 90);
+    /// <summary><see cref="IImage.ConvertTo"/> 참조.</summary>
     procedure ConvertTo(AFormat: TSCPixelFormat);
-    /// <summary><see cref="ISCImage.Resize"/> 참조.</summary>
-    procedure Resize(ANewWidth, ANewHeight: Integer; AFilter: TSCResampleFilter = rfBicubic);
-    /// <summary><see cref="ISCImage.Rotate90"/> 참조.</summary>
+    /// <summary><see cref="IImage.Resize"/> 참조.</summary>
+    procedure Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter = rfBicubic);
+    /// <summary><see cref="IImage.Rotate90"/> 참조.</summary>
     procedure Rotate90(AQuarterTurns: Integer = 1);
-    /// <summary><see cref="ISCImage.FlipHorizontal"/> 참조.</summary>
+    /// <summary><see cref="IImage.FlipHorizontal"/> 참조.</summary>
     procedure FlipHorizontal;
-    /// <summary><see cref="ISCImage.FlipVertical"/> 참조.</summary>
+    /// <summary><see cref="IImage.FlipVertical"/> 참조.</summary>
     procedure FlipVertical;
-    /// <summary><see cref="ISCImage.Crop"/> 참조.</summary>
+    /// <summary><see cref="IImage.Crop"/> 참조.</summary>
     procedure Crop(AX, AY: Integer; AWidth, AHeight: Cardinal);
-    /// <summary><see cref="ISCImage.ToGrayscale"/> 참조.</summary>
+    /// <summary><see cref="IImage.ToGrayscale"/> 참조.</summary>
     procedure ToGrayscale;
-    /// <summary><see cref="ISCImage.Invert"/> 참조.</summary>
+    /// <summary><see cref="IImage.Invert"/> 참조.</summary>
     procedure Invert;
-    /// <summary><see cref="ISCImage.AdjustBrightness"/> 참조.</summary>
+    /// <summary><see cref="IImage.AdjustBrightness"/> 참조.</summary>
     procedure AdjustBrightness(ADelta: Double);
-    /// <summary><see cref="ISCImage.Lock"/> 참조.</summary>
-    function  &Lock: TSCLockInfo;
-    /// <summary><see cref="ISCImage.Unlock"/> 참조.</summary>
+    /// <summary><see cref="IImage.Lock"/> 참조.</summary>
+    function  &Lock: TLockInfo;
+    /// <summary><see cref="IImage.Unlock"/> 참조.</summary>
     procedure Unlock;
-    /// <summary><see cref="ISCImage.Clone"/> 참조.</summary>
-    function  Clone: ISCImage;
+    /// <summary><see cref="IImage.Clone"/> 참조.</summary>
+    function  Clone: IImage;
   end;
 
 resourcestring
@@ -287,7 +287,7 @@ begin
   else
     LMsgStr := Format('SCImage error %d', [AStatus]);
 
-  raise ESCImageError.Create(AStatus, LMsgStr);
+  raise EImageError.Create(AStatus, LMsgStr);
 end;
 
 function TSCImage.ToUtf8(const AStr: string): RawByteString;
@@ -309,7 +309,7 @@ begin
   end;
 end;
 
-function TSCImage.ImageFormatToNative(AFmt: TSCImageFormat): Integer;
+function TSCImage.ImageFormatToNative(AFmt: TImageFormat): Integer;
 begin
   case AFmt of
     ifJPEG: Result := 1;
@@ -331,7 +331,7 @@ end;
 
 function TSCImage.GetWidth: Integer;
 var
-  LInfo: TSCNativeImageInfo;
+  LInfo: TNativeImageInfo;
 begin
   Check(sci_image_get_info(FHandle, LInfo));
   Result := Integer(LInfo.Width);
@@ -339,7 +339,7 @@ end;
 
 function TSCImage.GetHeight: Integer;
 var
-  LInfo: TSCNativeImageInfo;
+  LInfo: TNativeImageInfo;
 begin
   Check(sci_image_get_info(FHandle, LInfo));
   Result := Integer(LInfo.Height);
@@ -347,14 +347,14 @@ end;
 
 function TSCImage.GetPixelFormat: TSCPixelFormat;
 var
-  LInfo: TSCNativeImageInfo;
+  LInfo: TNativeImageInfo;
 begin
   Check(sci_image_get_info(FHandle, LInfo));
   Result := NativeFormatToImageFormat(LInfo.Format);
 end;
 
 function TSCImage.GetIsEmpty: Boolean;
-var LInfo: TSCNativeImageInfo;
+var LInfo: TNativeImageInfo;
 begin
   if sci_image_get_info(FHandle, LInfo) <> 0 then
   begin
@@ -366,7 +366,7 @@ end;
 
 function TSCImage.GetInfo: TSCImageInfo;
 var
-  LNative: TSCNativeImageInfo;
+  LNative: TNativeImageInfo;
 begin
   Check(sci_image_get_info(FHandle, LNative));
   Result.Width := LNative.Width;
@@ -376,7 +376,7 @@ begin
   Result.Premultiplied := LNative.Premultiplied <> 0;
 end;
 
-function TSCImage.GetHandle: TSCImageHandle;
+function TSCImage.GetHandle: TImageHandle;
 begin
   Result := FHandle;
 end;
@@ -396,7 +396,7 @@ var
 begin
   LSize := AStream.Size - AStream.Position;
   if LSize <= 0 then
-    raise ESCImageError.Create(-1, 'empty stream');
+    raise EImageError.Create(-1, 'empty stream');
 
   SetLength(LBytes, LSize);
   AStream.ReadBuffer(LBytes[0], LSize);
@@ -406,12 +406,12 @@ end;
 procedure TSCImage.LoadFromBytes(const ABytes: TBytes);
 begin
   if Length(ABytes) = 0 then
-    raise ESCImageError.Create(-1, 'empty bytes');
+    raise EImageError.Create(-1, 'empty bytes');
 
   Check(sci_image_load_from_memory(FHandle, @ABytes[0], NativeUInt(Length(ABytes))));
 end;
 
-procedure TSCImage.SaveToFile(const AFileName: string; AFormat: TSCImageFormat; AQuality: Integer);
+procedure TSCImage.SaveToFile(const AFileName: string; AFormat: TImageFormat; AQuality: Integer);
 var
   LUtf8: RawByteString;
 begin
@@ -424,7 +424,7 @@ begin
   Check(sci_image_convert_format(FHandle, Ord(AFormat)));
 end;
 
-procedure TSCImage.Resize(ANewWidth, ANewHeight: Integer; AFilter: TSCResampleFilter);
+procedure TSCImage.Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter);
 begin
   Check(sci_image_resize(FHandle, Cardinal(ANewWidth), Cardinal(ANewHeight), Ord(AFilter)));
 end;
@@ -464,9 +464,9 @@ begin
   Check(sci_image_adjust_brightness(FHandle, ADelta));
 end;
 
-function TSCImage.&Lock: TSCLockInfo;
+function TSCImage.&Lock: TLockInfo;
 var
-  LNative: TSCNativeLockInfo;
+  LNative: TNativeLockInfo;
 begin
   Check(sci_image_lock(FHandle, LNative));
   Result.Pixels := LNative.Pixels;
@@ -481,10 +481,10 @@ begin
   Check(sci_image_unlock(FHandle));
 end;
 
-function TSCImage.Clone: ISCImage;
+function TSCImage.Clone: IImage;
 var
   LNew: TSCImage;
-  LNewHandle: TSCImageHandle;
+  LNewHandle: TImageHandle;
 begin
   Check(sci_image_clone(FHandle, LNewHandle));
   LNew := TSCImage.Create;
@@ -494,7 +494,7 @@ begin
   Result := LNew;
 end;
 
-procedure TSCImage.SaveToStream(AStream: TStream; AFormat: TSCImageFormat; AQuality: Integer);
+procedure TSCImage.SaveToStream(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
 var
   LTempFile: string;
   LFs: TFileStream;
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-class function TSCImage.FromFile(const AFileName: string): ISCImage;
+class function TSCImage.FromFile(const AFileName: string): IImage;
 var
   LImg: TSCImage;
 begin
@@ -525,7 +525,7 @@ begin
   LImg.LoadFromFile(AFileName);
 end;
 
-class function TSCImage.FromStream(AStream: TStream): ISCImage;
+class function TSCImage.FromStream(AStream: TStream): IImage;
 var
   LImg: TSCImage;
 begin
@@ -534,7 +534,7 @@ begin
   LImg.LoadFromStream(AStream);
 end;
 
-class function TSCImage.FromBytes(const ABytes: TBytes): ISCImage;
+class function TSCImage.FromBytes(const ABytes: TBytes): IImage;
 var LImg: TSCImage;
 begin
   LImg := TSCImage.Create;
@@ -542,7 +542,7 @@ begin
   LImg.LoadFromBytes(ABytes);
 end;
 
-class function TSCImage.CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat): ISCImage;
+class function TSCImage.CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat): IImage;
 var
   LImg: TSCImage;
   LFmtNative: Integer;
@@ -563,13 +563,13 @@ begin
     pfBGRA8:
       LFmtNative := 6;
   else
-    raise ESCImageError.Create(-1, SRes(@SImageCreateBlankUnknownFormat));
+    raise EImageError.Create(-1, SRes(@SImageCreateBlankUnknownFormat));
   end;
 
   LImg.Check(sci_image_create_blank(LImg.FHandle, Cardinal(AWidth), Cardinal(AHeight), LFmtNative));
 end;
 
-class function TSCImage.FromPixels(AData: PByte; AWidth, AHeight, AStride: Integer; AFormat: TSCPixelFormat): ISCImage;
+class function TSCImage.FromPixels(AData: PByte; AWidth, AHeight, AStride: Integer; AFormat: TSCPixelFormat): IImage;
 var
   LImg: TSCImage;
   LFmtNative: Integer;
@@ -588,7 +588,7 @@ begin
     pfBGRA8:
       LFmtNative := 6;
   else
-    raise ESCImageError.Create(-1, SRes(@SImageFromPixelsUnknownFormat));
+    raise EImageError.Create(-1, SRes(@SImageFromPixelsUnknownFormat));
   end;
 
   LImg := TSCImage.Create;

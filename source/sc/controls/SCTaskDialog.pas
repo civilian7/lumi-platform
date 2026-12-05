@@ -89,24 +89,24 @@ type
     ///   그리므로 Caption 이 비어 있다. 베이스의 구현을 그대로 물려받으면 낭독기가
     ///   <b>이름 없는 버튼</b>을 읽는다.
     /// </remarks>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -132,7 +132,7 @@ type
   ///   <para>결과 값 — 공용 버튼은 <c>mrOk</c>/<c>mrYes</c>/<c>mrNo</c>/<c>mrCancel</c>/
   ///   <c>mrRetry</c>/<c>mrClose</c>, 커스텀 버튼은 <c>SC_TD_CUSTOM_BASE + 인덱스</c>,
   ///   커맨드 링크는 <c>SC_TD_LINK_BASE + 인덱스</c> 다.</para>
-  ///   <para><c>TSCGlobal.AutoMode</c> 에서는 화면을 띄우지 않고 기본 버튼 값을 즉시 돌려준다.</para>
+  ///   <para><c>TGlobal.AutoMode</c> 에서는 화면을 띄우지 않고 기본 버튼 값을 즉시 돌려준다.</para>
   /// </remarks>
   TTaskDialog = class(TDialog)
   private
@@ -450,7 +450,7 @@ procedure SCSetTaskDialogIconResolver(const AResolver: TTaskDialogIconResolver);
 /// <param name="AInstruction">본문 위에 큰 글씨로 표시할 주 지시문. 비우면 본문만 나온다.</param>
 /// <param name="ACaption">창 제목. 비우면 <c>Application.Title</c> 을 쓴다.</param>
 /// <returns>결과가 <c>mrYes</c> 이면 <c>True</c>.</returns>
-/// <remarks>주의: <c>TSCGlobal.AutoMode</c> 에서는 창을 띄우지 않고 <c>True</c> 를 돌려준다.</remarks>
+/// <remarks>주의: <c>TGlobal.AutoMode</c> 에서는 창을 띄우지 않고 <c>True</c> 를 돌려준다.</remarks>
 function SCConfirm(const AText: string; const AInstruction: string = '';
   const ACaption: string = ''; AHost: TControl = nil): Boolean;
 
@@ -879,7 +879,7 @@ end;
 
 { ISCAccessible — 이름은 제목, 값은 설명. }
 
-function TCommandLink.UIARole: TSCUIARole;
+function TCommandLink.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -897,7 +897,7 @@ begin
   Result := FNote;
 end;
 
-function TCommandLink.UIAPatterns: TSCUIAPatterns;
+function TCommandLink.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -915,7 +915,7 @@ begin
   end;
 end;
 
-function TCommandLink.UIAToggleState: TSCUIAToggle;
+function TCommandLink.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -935,7 +935,7 @@ begin
   // no-op.
 end;
 
-function TCommandLink.UIAElements: TSCUIAElements;
+function TCommandLink.UIAElements: TUIAElements;
 begin
   // 버튼은 내부 요소가 없다.
   Result := nil;
@@ -971,9 +971,9 @@ begin
   // no-op.
 end;
 
-function TCommandLink.UIARange: TSCUIARange;
+function TCommandLink.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCommandLink.UIARangeSetValue(const AValue: Double);
@@ -1455,7 +1455,7 @@ end;
 function TTaskDialog.Execute: Integer;
 begin
   { 자동화 모드 — 화면 없이 기본 버튼 값을 돌려준다(무인 실행에서 멈추지 않게). }
-  if TSCGlobal.AutoMode then
+  if TGlobal.AutoMode then
   begin
     if tdbYes in FButtons then
     begin

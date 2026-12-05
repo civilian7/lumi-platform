@@ -145,24 +145,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 검색어 입력(Value=검색 텍스트).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1426,7 +1426,7 @@ begin
   Invalidate;
 end;
 
-function TSearchBox.UIARole: TSCUIARole;
+function TSearchBox.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -1445,7 +1445,7 @@ begin
   Result := Text;
 end;
 
-function TSearchBox.UIAPatterns: TSCUIAPatterns;
+function TSearchBox.UIAPatterns: TUIAPatterns;
 begin
   // Invoke = "지금 입력된 말로 검색을 실행" — Enter 와 같은 동작.
   // 보조 기술이 값을 채운 뒤 검색을 <b>실행할 방법</b>이 있어야 한다. Value 만 노출하면
@@ -1464,7 +1464,7 @@ begin
   CommitSearch;
 end;
 
-function TSearchBox.UIAToggleState: TSCUIAToggle;
+function TSearchBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1497,7 +1497,7 @@ begin
   DoEditChange(FEdit);
 end;
 
-function TSearchBox.UIAElements: TSCUIAElements;
+function TSearchBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1532,9 +1532,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSearchBox.UIARange: TSCUIARange;
+function TSearchBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSearchBox.UIARangeSetValue(const AValue: Double);

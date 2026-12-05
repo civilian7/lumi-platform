@@ -11,7 +11,7 @@
     *메인 스레드*에서 실행되며 자동으로 ShuttingDown 가드 + 예외 로깅된다.
   - work/body 람다는 *백그라운드*에서 실행된다(메인 아님) → 그 안에서 UI/VCL 접근 금지.
   - TThread.Queue / Synchronize / ForceQueue / CreateAnonymousThread 를 직접 쓰지 말 것.
-    반드시 TSCAsync 를 경유한다(일관된 에러처리·종료가드·정책 제어를 위해).
+    반드시 TAsync 를 경유한다(일관된 에러처리·종료가드·정책 제어를 위해).
 
 ================================================================================
 [1] 무엇을 언제 쓰나 (의사결정)
@@ -23,12 +23,12 @@
   백그라운드에서 결과를 동기 취득     → Await<T>(func)        (메인 호출 금지!)
   여러 작업 동시 → 전부/하나 완료    → WhenAll / WhenAny
   컬렉션/정수구간 병렬 처리          → ParallelForEach<T> / ParallelFor
-  진행률 보고                        → NewProgress(proc) + ISCProgress.Report
+  진행률 보고                        → NewProgress(proc) + IProgress.Report
   취소                               → NewCancellationToken / CancelAfter /
                                         NewLinkedToken / token.ThrowIfCancelled
 
 ================================================================================
-[2] 실행 정책 TSCAsyncExec  (aeDedicated vs aePooled)
+[2] 실행 정책 TAsyncExec  (aeDedicated vs aePooled)
 --------------------------------------------------------------------------------
   aeDedicated (기본): 작업마다 전용 OS 스레드. 장기/블로킹 작업에 안전.
       → 네트워크/디스크 IO, Sleep/대기, 외부 DLL 호출, 수백 ms+ 작업.
@@ -42,17 +42,17 @@
 [3] API + 예제
 --------------------------------------------------------------------------------
   // 메인 지연 / 1회성 타이머
-  TSCAsync.Post(procedure begin FStatus.Caption := '완료'; end);
-  TSCAsync.Delay(500, procedure begin FHint.Hide; end);
+  TAsync.Post(procedure begin FStatus.Caption := '완료'; end);
+  TAsync.Delay(500, procedure begin FHint.Hide; end);
 
   // 백그라운드 + 완료 (fire-and-forget)
-  TSCAsync.Run(
+  TAsync.Run(
     procedure begin Client.Connect; end,            // bg
     procedure begin FBtn.Enabled := True; end,       // 메인(완료)
     procedure(E: Exception) begin Toast(E.Message); end);  // 메인(에러)
 
   // 결과 있는 작업 (UI 빌더) — 권장 패턴
-  TSCAsync.Start<TQuote>(function: TQuote begin Result := FetchQuote(ASym); end)
+  TAsync.Start<TQuote>(function: TQuote begin Result := FetchQuote(ASym); end)
     .Target(Self)                                    // 폼 파괴 시 콜백 스킵
     .Cancelable(FToken)                              // 취소 연결
     .OnSuccess(procedure(const Q: TQuote) begin ShowQuote(Q); end)
@@ -62,38 +62,38 @@
     .Launch;
 
   // 백그라운드 파이프라인 (순차 합성) — Await 는 Run 안에서
-  TSCAsync.Run(procedure
+  TAsync.Run(procedure
   begin
-    var raw  := TSCAsync.Await<string>(function: string begin Result := Http.Get(url); end);
+    var raw  := TAsync.Await<string>(function: string begin Result := Http.Get(url); end);
     var data := Parse(raw);                          // bg 계속
-    TSCAsync.Post(procedure begin Render(data); end);// 결과는 메인으로
+    TAsync.Post(procedure begin Render(data); end);// 결과는 메인으로
   end);
 
   // 병렬 배리어
-  TSCAsync.WhenAll([
+  TAsync.WhenAll([
       procedure begin Step1; end,
       procedure begin Step2; end],
     procedure begin AllDone; end);                   // 메인, 전부 끝나면 1회
 
   // 다종목 병렬 계산
-  TSCAsync.ParallelForEach<string>(Symbols,
+  TAsync.ParallelForEach<string>(Symbols,
     procedure(const ASym: string) begin ComputeIndicators(ASym); end, // bg, 스레드안전해야
     procedure begin Grid.Refresh; end,               // 메인, 완료 시
     8);                                              // 최대 동시성(0=CPU수)
 
   // 진행률
-  var LProg := TSCAsync.NewProgress(procedure(N: Integer) begin Bar.Position := N; end);
-  TSCAsync.Run(procedure
+  var LProg := TAsync.NewProgress(procedure(N: Integer) begin Bar.Position := N; end);
+  TAsync.Run(procedure
   begin
     for var I := 0 to 99 do begin DoChunk(I); LProg.Report(I + 1); end;  // Report→메인
   end);
 
   // 취소
-  FToken := TSCAsync.NewCancellationToken;
+  FToken := TAsync.NewCancellationToken;
   FToken.CancelAfter(5000);                          // 5초 타임아웃
   // ... 워커 루프 안에서:  FToken.ThrowIfCancelled;   또는  if FToken.IsCancelled then Exit;
   // DLL 에 넘길 때:        SomeDllCall(..., FToken.FlagPtr);
-  // 두 취소원 결합:        LLinked := TSCAsync.NewLinkedToken(FUserToken, FTimeoutToken);
+  // 두 취소원 결합:        LLinked := TAsync.NewLinkedToken(FUserToken, FTimeoutToken);
 
 ================================================================================
 [4] 함정 (반드시 숙지)
@@ -105,7 +105,7 @@
       work 가 외부 소유 객체를 참조하면 그 객체가 work 보다 먼저 Free 되면 댕글링.
       → 객체 수명은 busy 카운터(+소멸자 대기) 와 취소 토큰으로 별도 보장.
       work 가 토큰 인터페이스를 캡처하면 토큰 수명은 work 종료까지 보장된다.
-  (3) Await 는 메인 스레드에서 호출 금지 → ESCAsyncError. 반드시 Run/스레드 안에서.
+  (3) Await 는 메인 스레드에서 호출 금지 → EAsyncError. 반드시 Run/스레드 안에서.
       (Await 의 워커는 항상 aeDedicated 이므로 풀 안에서 호출해도 풀 고갈 없음.)
   (4) aePooled 작업에서 블로킹(네트워크/Sleep/대기) 금지 — 풀 고갈.
   (5) 콜백은 메인에서 실행되므로 콘솔/서비스(메시지 루프 없음)에서는
@@ -119,7 +119,7 @@
 [5] 금지
 --------------------------------------------------------------------------------
   TThread.Queue / TThread.Synchronize / TThread.ForceQueue /
-  TThread.CreateAnonymousThread 직접 호출 금지 → 전부 TSCAsync 로 대체.
+  TThread.CreateAnonymousThread 직접 호출 금지 → 전부 TAsync 로 대체.
   (Post=ForceQueue, Sync=Synchronize, Run/Start=CreateAnonymousThread+Queue 대체)
 *******************************************************************************}
 
@@ -146,20 +146,20 @@ type
   /// <summary>
   ///   비동기 오용(예: Await 를 메인 스레드에서 호출).
   /// </summary>
-  ESCAsyncError = class(Exception);
+  EAsyncError = class(Exception);
 
   /// <summary>
   ///   백그라운드 실행 정책.
   ///     aeDedicated = 작업마다 전용 OS 스레드(장기/블로킹 IO 안전, 기본).
   ///     aePooled    = SCThreadPool(Windows TP) 재사용(짧고 잦은 CPU 작업 고속, 블로킹 금지).
   /// </summary>
-  TSCAsyncExec = (aeDedicated, aePooled);
+  TAsyncExec = (aeDedicated, aePooled);
 
   /// <summary>
   ///   소유자가 죽은 뒤에도 큐에 남아 실행되는 콜백으로부터 <b>UAF 를 막는</b> 생존 표식.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>메인 큐에 넣은 익명 메서드는 취소할 수 없다.</b> <see cref="TSCAsync.Post"/> 는
+  ///   주의: <b>메인 큐에 넣은 익명 메서드는 취소할 수 없다.</b> <see cref="TAsync.Post"/> 는
   ///   <c>ForceQueue(nil, …)</c> 라 지울 열쇠(<c>FThread</c>·<c>FMethod</c>)가 둘 다 없고,
   ///   <c>TThread.RemoveQueuedEvents(nil)</c> 은 <b>아무것도 지우지 않는다</b> — RTL 판정이
   ///   <c>nil</c> 에서 항상 거짓이라 no-op 이다(1인자 판은 조건이 <c>AThread &lt;&gt; nil</c>,
@@ -170,10 +170,10 @@ type
   ///   <para>쓰는 법: 컨트롤이 토큰을 필드로 들고, 콜백은 <c>Self</c> 가 아니라 <b>토큰을</b>
   ///   캡처한다. 소멸자에서 <c>Alive := False</c> 로 내리면, 토큰은 참조 카운트로 여전히
   ///   살아 있으므로 나중에 실행되는 콜백이 <b>안전하게 읽고</b> 그냥 물러난다.
-  ///   <see cref="TSCAsync.PostAlive"/> 가 이 확인을 대신 해 준다.</para>
+  ///   <see cref="TAsync.PostAlive"/> 가 이 확인을 대신 해 준다.</para>
   ///   <para>워커가 읽고 메인이 쓰는 자리라 값은 <c>TInterlocked</c> 로 다룬다.</para>
   /// </remarks>
-  ISCAliveToken = interface
+  IAliveToken = interface
     ['{9B3E7D14-58C2-4A6F-B0E5-1D74C9F2A836}']
     /// <summary><c>Alive</c> 의 게터.</summary>
     function  GetAlive: Boolean;
@@ -187,7 +187,7 @@ type
   ///   협력형 취소 토큰. UI 에서 Cancel 호출 시 워커는 IsCancelled 체크로 중단,
   ///   완료 콜백은 OnCancel 로 분기. DLL 전달용 FlagPtr(PInteger) 제공.
   /// </summary>
-  ISCCancellationToken = interface
+  ICancellationToken = interface
     ['{C8A7B6D1-5E4F-4A3B-9D2C-8F7E6B5A4D3C}']
     /// <summary>토큰의 취소 플래그를 1로 설정해 작업에 중단을 요청한다.</summary>
     procedure Cancel;
@@ -211,7 +211,7 @@ type
   /// <summary>
   ///   진행률 보고자. 워커에서 Report 호출 시 값을 메인 스레드로 마샬링.
   /// </summary>
-  ISCProgress = interface
+  IProgress = interface
     ['{1F2E3D4C-5B6A-4079-8C1D-2E3F4A5B6C7D}']
     /// <summary>등록된 진행률 콜백에 <c>AValue</c> 를 전달하도록 메인 스레드에 큐잉한다.</summary>
     procedure Report(AValue: Integer);
@@ -220,21 +220,21 @@ type
   /// <summary>
   ///   완료 카운터(내부용). 모든 작업이 Done 하면 OnDone 을 메인에서 1회 호출.
   /// </summary>
-  ISCCounter = interface
+  ICounter = interface
     ['{6A5B4C3D-2E1F-4980-A7B6-C5D4E3F2A1B0}']
     /// <summary>남은 작업 수가 0이 될 때(전체 완료) 또는 첫 완료 때(하나 완료) 메인 스레드에 콜백을 한 번 큐잉한다.</summary>
     procedure Done;
   end;
 
   /// <summary>
-  ///   타입 있는 결과를 가진 fluent 비동기 작업. TSCAsync.Start&lt;T&gt; 로 생성.
+  ///   타입 있는 결과를 가진 fluent 비동기 작업. TAsync.Start&lt;T&gt; 로 생성.
   /// </summary>
-  ISCAsyncTask<T> = interface
+  IAsyncTask<T> = interface
     ['{8B4F4E2C-4A89-4A7B-9E55-2C5C1F6D7A01}']
     /// <summary>
     ///   취소 토큰 연결. 완료 시점에 토큰이 Cancelled 이면 OnSuccess/OnError 스킵 + OnCancel 호출.
     /// </summary>
-    function  Cancelable(const AToken: ISCCancellationToken): ISCAsyncTask<T>;
+    function  Cancelable(const AToken: ICancellationToken): IAsyncTask<T>;
     /// <summary>
     ///   작업 시작. 호출 후 빌더 참조 해제 시 작업은 계속 진행.
     /// </summary>
@@ -242,39 +242,39 @@ type
     /// <summary>
     ///   취소 시 메인 스레드에서 호출 (UI 정리용).
     /// </summary>
-    function  OnCancel(const AProc: TProc): ISCAsyncTask<T>;
+    function  OnCancel(const AProc: TProc): IAsyncTask<T>;
     /// <summary>
     ///   메인 스레드에서 예외를 받아 처리. 미지정 시 로그만 남음.
     /// </summary>
-    function  OnError(const AProc: TProc<Exception>): ISCAsyncTask<T>;
+    function  OnError(const AProc: TProc<Exception>): IAsyncTask<T>;
     /// <summary>
     ///   성공/실패/취소 무관하게 메인 스레드에서 마지막에 실행. UI 복원용.
     /// </summary>
-    function  OnFinally(const AProc: TProc): ISCAsyncTask<T>;
+    function  OnFinally(const AProc: TProc): IAsyncTask<T>;
     /// <summary>
     ///   메인 스레드에서 결과를 받아 처리.
     /// </summary>
-    function  OnSuccess(const AProc: TProc<T>): ISCAsyncTask<T>;
+    function  OnSuccess(const AProc: TProc<T>): IAsyncTask<T>;
     /// <summary>
     ///   SCThreadPool(풀)에서 실행(짧은 CPU 작업용). 기본은 전용 스레드.
     /// </summary>
-    function  Pooled: ISCAsyncTask<T>;
+    function  Pooled: IAsyncTask<T>;
     /// <summary>
     ///   대상 컴포넌트가 파괴되면 OnSuccess/OnError 스킵 (OnFinally 는 실행).
     /// </summary>
-    function  Target(AComp: TComponent): ISCAsyncTask<T>;
+    function  Target(AComp: TComponent): IAsyncTask<T>;
   end;
 
   /// <summary>
-  ///   ISCAsyncTask&lt;T&gt; 의 내부 구현. 직접 생성하지 말 것 — TSCAsync.Start&lt;T&gt; 사용.
+  ///   IAsyncTask&lt;T&gt; 의 내부 구현. 직접 생성하지 말 것 — TAsync.Start&lt;T&gt; 사용.
   /// </summary>
-  TSCAsyncTask<T> = class(TInterfacedObject, ISCAsyncTask<T>)
+  TAsyncTask<T> = class(TInterfacedObject, IAsyncTask<T>)
   private
-    FExec: TSCAsyncExec;
+    FExec: TAsyncExec;
     FFunc: TFunc<T>;
     FResult: T;
     FTarget: TComponent;
-    FToken: ISCCancellationToken;
+    FToken: ICancellationToken;
 
     FOnCancel: TProc;
     FOnError: TProc<Exception>;
@@ -284,28 +284,28 @@ type
     constructor Create(const AFunc: TFunc<T>);
 
     /// <summary>작업이 끝난 뒤 메인 스레드에서 완료 콜백을 고를 때 확인할 취소 토큰을 연결한다.</summary>
-    function  Cancelable(const AToken: ISCCancellationToken): ISCAsyncTask<T>;
+    function  Cancelable(const AToken: ICancellationToken): IAsyncTask<T>;
     /// <summary>설정된 실행 정책으로 작업을 시작하고 완료 콜백 처리까지 빌더 참조를 유지한다.</summary>
     procedure Launch;
     /// <summary>완료 처리 시 토큰이 취소 상태이면 메인 스레드에서 실행할 콜백을 등록한다.</summary>
-    function  OnCancel(const AProc: TProc): ISCAsyncTask<T>;
+    function  OnCancel(const AProc: TProc): IAsyncTask<T>;
     /// <summary>취소되지 않은 작업에서 예외가 발생하면 메인 스레드에서 그 예외를 받을 콜백을 등록한다.</summary>
-    function  OnError(const AProc: TProc<Exception>): ISCAsyncTask<T>;
+    function  OnError(const AProc: TProc<Exception>): IAsyncTask<T>;
     /// <summary>성공·실패·취소 콜백 처리 뒤 메인 스레드에서 실행할 콜백을 등록한다.</summary>
     /// <remarks>주의: 대상 컴포넌트의 상태와 무관하게 실행되므로 이 콜백에서 대상의 필드에 접근하면 파괴 중이거나 파괴된 객체를 참조할 수 있다.</remarks>
-    function  OnFinally(const AProc: TProc): ISCAsyncTask<T>;
+    function  OnFinally(const AProc: TProc): IAsyncTask<T>;
     /// <summary>취소되지 않은 작업이 성공하면 메인 스레드에서 그 결과를 받을 콜백을 등록한다.</summary>
-    function  OnSuccess(const AProc: TProc<T>): ISCAsyncTask<T>;
+    function  OnSuccess(const AProc: TProc<T>): IAsyncTask<T>;
     /// <summary>작업을 <c>TSCThreadPool</c> 에서 실행하도록 설정한다.</summary>
-    function  Pooled: ISCAsyncTask<T>;
+    function  Pooled: IAsyncTask<T>;
     /// <summary>성공·오류·취소 콜백 실행 전에 파괴 중이거나 디자인 중인지 확인할 컴포넌트를 지정한다.</summary>
-    function  Target(AComp: TComponent): ISCAsyncTask<T>;
+    function  Target(AComp: TComponent): IAsyncTask<T>;
   end;
 
   /// <summary>
   ///   비동기 유틸리티. 모든 비동기 호출의 단일 진입점.
   /// </summary>
-  TSCAsync = class
+  TAsync = class
   strict private
     class var FContextCapture: TFunc<string>;
     class var FContextRestore: TProc<string>;
@@ -313,39 +313,39 @@ type
     /// <summary>
     ///   AProc 를 정책에 따라 백그라운드에서 실행(전용 스레드 또는 풀).
     /// </summary>
-    class procedure RunOnBackground(AExec: TSCAsyncExec; const AProc: TProc); static;
+    class procedure RunOnBackground(AExec: TAsyncExec; const AProc: TProc); static;
     /// <summary>
     ///   완료 카운터 생성(WhenAll/병렬 내부용, 비제네릭).
     /// </summary>
-    class function  NewCounter(ACount: Integer; const AOnDone: TProc): ISCCounter; static;
+    class function  NewCounter(ACount: Integer; const AOnDone: TProc): ICounter; static;
     /// <summary>
     ///   작업 1건을 백그라운드 실행하고 끝나면 카운터 Done(비제네릭).
     /// </summary>
-    class procedure SpawnCounted(AExec: TSCAsyncExec; const AWork: TProc; const ACounter: ISCCounter); static;
+    class procedure SpawnCounted(AExec: TAsyncExec; const AWork: TProc; const ACounter: ICounter); static;
   public
     /// <summary>
     ///   워커 람다가 캡처한 VCL 컴포넌트가 아직 유효한지 판정.
     ///     - nil이면 False
     ///     - csDestroying 진행 중이면 False
-    ///     - TSCGlobal.ShuttingDown이면 False
-    ///   람다 안에서 `if not TSCAsync.Alive(LTab) then Exit;` 관례로 사용.
+    ///     - TGlobal.ShuttingDown이면 False
+    ///   람다 안에서 `if not TAsync.Alive(LTab) then Exit;` 관례로 사용.
     /// </summary>
     class function Alive(AComp: TComponent): Boolean; static;
 
     /// <summary>
-    ///   TSCAsyncTask 및 내부 비동기 콜백 공통 에러 로거.
+    ///   TAsyncTask 및 내부 비동기 콜백 공통 에러 로거.
     /// </summary>
     class procedure LogError(E: Exception; const AContext: string); static;
 
     /// <summary>
     ///   새 취소 토큰 생성. UI 측에서 보관하다 Cancel 호출.
     /// </summary>
-    class function NewCancellationToken: ISCCancellationToken; static;
+    class function NewCancellationToken: ICancellationToken; static;
 
     /// <summary>새 생존 토큰을 만든다(<c>Alive = True</c> 상태로).</summary>
     /// <remarks>컨트롤 생성자에서 만들어 필드에 두고, 소멸자에서 <c>Alive := False</c>.</remarks>
     /// <returns>살아 있는 상태의 토큰.</returns>
-    class function NewAliveToken: ISCAliveToken; static;
+    class function NewAliveToken: IAliveToken; static;
 
     /// <summary>토큰이 아직 살아 있을 때만 메인 스레드에서 실행한다.</summary>
     /// <remarks>
@@ -354,7 +354,7 @@ type
     /// </remarks>
     /// <param name="AToken">소유자의 생존 토큰. <c>nil</c> 이면 확인 없이 실행한다.</param>
     /// <param name="AProc">메인 스레드에서 실행할 코드.</param>
-    class procedure PostAlive(const AToken: ISCAliveToken; const AProc: TProc); static;
+    class procedure PostAlive(const AToken: IAliveToken; const AProc: TProc); static;
 
     /// <summary>
     ///   메인 스레드에서 지연 실행합니다.
@@ -368,7 +368,7 @@ type
     ///   AWork 중 예외 발생 시 AOnError가 있으면 메인 스레드에서 호출, 없으면 출력 패널에 로그.
     ///   TThread.CreateAnonymousThread + TThread.Queue 대체.
     /// </summary>
-    class procedure Run(const AWork: TProc; const ADone: TProc = nil; const AOnError: TProc<Exception> = nil; AExec: TSCAsyncExec = aeDedicated); overload; static;
+    class procedure Run(const AWork: TProc; const ADone: TProc = nil; const AOnError: TProc<Exception> = nil; AExec: TAsyncExec = aeDedicated); overload; static;
 
     /// <summary>
     ///   AMs 밀리초 후 메인 스레드에서 AProc 실행(1회성 UI 타이머). ShuttingDown 시 스킵.
@@ -377,7 +377,7 @@ type
 
     /// <summary>
     ///   백그라운드에서 AFunc 실행하고 결과가 나올 때까지 호출 스레드를 블록(결과 반환).
-    ///   메인 스레드에서 호출 금지(UI 프리즈) — ESCOperationCancelled 가 아닌 ESCAsyncError 발생.
+    ///   메인 스레드에서 호출 금지(UI 프리즈) — ESCOperationCancelled 가 아닌 EAsyncError 발생.
     ///   백그라운드 파이프라인/순차합성(MCP 등)에서 사용. 워커 예외는 호출 스레드로 재전파.
     /// </summary>
     class function Await<T>(const AFunc: TFunc<T>): T; static;
@@ -385,11 +385,11 @@ type
     /// <summary>
     ///   여러 작업을 병렬 실행하고 전부 끝나면 메인에서 AOnDone 1회 호출.
     /// </summary>
-    class procedure WhenAll(const AWorks: array of TProc; const AOnDone: TProc = nil; AExec: TSCAsyncExec = aePooled); static;
+    class procedure WhenAll(const AWorks: array of TProc; const AOnDone: TProc = nil; AExec: TAsyncExec = aePooled); static;
     /// <summary>
     ///   여러 작업 중 하나라도 끝나면 메인에서 AOnAny 1회 호출(나머지는 계속 진행).
     /// </summary>
-    class procedure WhenAny(const AWorks: array of TProc; const AOnAny: TProc = nil; AExec: TSCAsyncExec = aePooled); static;
+    class procedure WhenAny(const AWorks: array of TProc; const AOnAny: TProc = nil; AExec: TAsyncExec = aePooled); static;
 
     /// <summary>
     ///   배열 항목을 병렬 처리. 완료 시 메인에서 AOnDone. AMaxConcurrency&lt;=0 이면 CPU 수.
@@ -403,11 +403,11 @@ type
     /// <summary>
     ///   진행률 보고자 생성. AProc 는 메인 스레드에서 호출됨.
     /// </summary>
-    class function NewProgress(const AProc: TProc<Integer>): ISCProgress; static;
+    class function NewProgress(const AProc: TProc<Integer>): IProgress; static;
     /// <summary>
     ///   두 토큰 중 하나라도 취소되면 취소된 것으로 보이는 링크 토큰.
     /// </summary>
-    class function NewLinkedToken(const A, B: ISCCancellationToken): ISCCancellationToken; static;
+    class function NewLinkedToken(const A, B: ICancellationToken): ICancellationToken; static;
 
     /// <summary>
     ///   컨텍스트 자동 상속 — 메인 스레드의 ThreadVar 값을 워커에 전파.
@@ -421,7 +421,7 @@ type
 
     /// <summary>타입 있는 비동기 작업을 시작합니다. fluent 체이닝 빌더를 반환.
     /// <code>
-    /// TSCAsync.Start&lt;string&gt;(function: string begin Result := DoWork; end)
+    /// TAsync.Start&lt;string&gt;(function: string begin Result := DoWork; end)
     ///   .Target(Self)
     ///   .OnSuccess(procedure(const A: string) begin FEdit.Text := A; end)
     ///   .OnError(procedure(E: Exception) begin ShowMessage(E.Message); end)
@@ -429,7 +429,7 @@ type
     ///   .Launch;
     /// </code>
     /// </summary>
-    class function Start<T>(const AFunc: TFunc<T>): ISCAsyncTask<T>; static;
+    class function Start<T>(const AFunc: TFunc<T>): IAsyncTask<T>; static;
 
     /// <summary>
     ///   현재 스레드를 블록하고 메인 스레드에서 AProc을 실행합니다.
@@ -453,7 +453,7 @@ uses
 
 type
   { 워커가 읽고 메인이 쓰므로 값은 Interlocked 로 다룬다. }
-  TSCAliveToken = class(TInterfacedObject, ISCAliveToken)
+  TAliveToken = class(TInterfacedObject, IAliveToken)
   strict private
     FAlive: Integer;
     function  GetAlive: Boolean;
@@ -462,7 +462,7 @@ type
     constructor Create;
   end;
 
-  TSCCancellationToken = class(TInterfacedObject, ISCCancellationToken)
+  TCancellationToken = class(TInterfacedObject, ICancellationToken)
   strict private
     FFlag: Integer;
   public
@@ -473,13 +473,13 @@ type
     procedure ThrowIfCancelled;
   end;
 
-  TSCLinkedToken = class(TInterfacedObject, ISCCancellationToken)
+  TLinkedToken = class(TInterfacedObject, ICancellationToken)
   strict private
     FFlag: Integer;
-    FA: ISCCancellationToken;
-    FB: ISCCancellationToken;
+    FA: ICancellationToken;
+    FB: ICancellationToken;
   public
-    constructor Create(const A, B: ISCCancellationToken);
+    constructor Create(const A, B: ICancellationToken);
 
     procedure Cancel;
     procedure CancelAfter(AMs: Cardinal);
@@ -488,7 +488,7 @@ type
     procedure ThrowIfCancelled;
   end;
 
-  TSCProgress = class(TInterfacedObject, ISCProgress)
+  TProgress = class(TInterfacedObject, IProgress)
   strict private
     FProc: TProc<Integer>;
   public
@@ -497,7 +497,7 @@ type
     procedure Report(AValue: Integer);
   end;
 
-  TSCCounter = class(TInterfacedObject, ISCCounter)
+  TCounter = class(TInterfacedObject, ICounter)
   strict private
     FRemaining: Integer;
     FFired: Integer;
@@ -510,22 +510,22 @@ type
     procedure Done;
   end;
 
-{$REGION 'TSCCancellationToken'}
+{$REGION 'TCancellationToken'}
 
-{$REGION 'TSCAliveToken'}
-constructor TSCAliveToken.Create;
+{$REGION 'TAliveToken'}
+constructor TAliveToken.Create;
 begin
   inherited Create;
 
   FAlive := 1;
 end;
 
-function TSCAliveToken.GetAlive: Boolean;
+function TAliveToken.GetAlive: Boolean;
 begin
   Result := TInterlocked.CompareExchange(FAlive, 0, 0) <> 0;
 end;
 
-procedure TSCAliveToken.SetAlive(AValue: Boolean);
+procedure TAliveToken.SetAlive(AValue: Boolean);
 begin
   if AValue then
   begin
@@ -538,14 +538,14 @@ begin
 end;
 {$ENDREGION}
 
-procedure TSCCancellationToken.Cancel;
+procedure TCancellationToken.Cancel;
 begin
   TInterlocked.Exchange(FFlag, 1);
 end;
 
-procedure TSCCancellationToken.CancelAfter(AMs: Cardinal);
+procedure TCancellationToken.CancelAfter(AMs: Cardinal);
 var
-  LSelf: ISCCancellationToken;
+  LSelf: ICancellationToken;
   LMs: Cardinal;
 begin
   LSelf := Self; { 대기 동안 토큰 유지 }
@@ -559,17 +559,17 @@ begin
   ).Start;
 end;
 
-function TSCCancellationToken.FlagPtr: PInteger;
+function TCancellationToken.FlagPtr: PInteger;
 begin
   Result := @FFlag;
 end;
 
-function TSCCancellationToken.IsCancelled: Boolean;
+function TCancellationToken.IsCancelled: Boolean;
 begin
   Result := TInterlocked.CompareExchange(FFlag, 0, 0) <> 0;
 end;
 
-procedure TSCCancellationToken.ThrowIfCancelled;
+procedure TCancellationToken.ThrowIfCancelled;
 begin
   if IsCancelled then
     raise ESCOperationCancelled.Create(SRes(@SOperationCancelled));
@@ -577,9 +577,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLinkedToken'}
+{$REGION 'TLinkedToken'}
 
-constructor TSCLinkedToken.Create(const A, B: ISCCancellationToken);
+constructor TLinkedToken.Create(const A, B: ICancellationToken);
 begin
   inherited Create;
 
@@ -587,14 +587,14 @@ begin
   FB := B;
 end;
 
-procedure TSCLinkedToken.Cancel;
+procedure TLinkedToken.Cancel;
 begin
   TInterlocked.Exchange(FFlag, 1);
 end;
 
-procedure TSCLinkedToken.CancelAfter(AMs: Cardinal);
+procedure TLinkedToken.CancelAfter(AMs: Cardinal);
 var
-  LSelf: ISCCancellationToken;
+  LSelf: ICancellationToken;
   LMs: Cardinal;
 begin
   LSelf := Self;
@@ -608,19 +608,19 @@ begin
   ).Start;
 end;
 
-function TSCLinkedToken.FlagPtr: PInteger;
+function TLinkedToken.FlagPtr: PInteger;
 begin
   Result := @FFlag; { 주의: 소스 토큰은 반영 안 함(자체 플래그만) — DLL 전달은 소스 토큰 사용 }
 end;
 
-function TSCLinkedToken.IsCancelled: Boolean;
+function TLinkedToken.IsCancelled: Boolean;
 begin
   Result := (TInterlocked.CompareExchange(FFlag, 0, 0) <> 0)
             or ((FA <> nil) and FA.IsCancelled)
             or ((FB <> nil) and FB.IsCancelled);
 end;
 
-procedure TSCLinkedToken.ThrowIfCancelled;
+procedure TLinkedToken.ThrowIfCancelled;
 begin
   if IsCancelled then
     raise ESCOperationCancelled.Create(SRes(@SOperationCancelled));
@@ -628,23 +628,23 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCProgress'}
+{$REGION 'TProgress'}
 
-constructor TSCProgress.Create(const AProc: TProc<Integer>);
+constructor TProgress.Create(const AProc: TProc<Integer>);
 begin
   inherited Create;
 
   FProc := AProc;
 end;
 
-procedure TSCProgress.Report(AValue: Integer);
+procedure TProgress.Report(AValue: Integer);
 var
   LV: Integer;
   LP: TProc<Integer>;
 begin
   LV := AValue;
   LP := FProc;
-  TSCAsync.Post(
+  TAsync.Post(
     procedure
     begin
       if Assigned(LP) then
@@ -654,9 +654,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCounter'}
+{$REGION 'TCounter'}
 
-constructor TSCCounter.Create(ACount: Integer; const AOnDone: TProc; AOnce: Boolean);
+constructor TCounter.Create(ACount: Integer; const AOnDone: TProc; AOnce: Boolean);
 begin
   inherited Create;
 
@@ -665,7 +665,7 @@ begin
   FOnce := AOnce;
 end;
 
-procedure TSCCounter.Done;
+procedure TCounter.Done;
 var
   LFire: Boolean;
 begin
@@ -675,32 +675,32 @@ begin
     LFire := TInterlocked.Decrement(FRemaining) = 0;
 
   if LFire and Assigned(FOnDone) then
-    TSCAsync.Post(FOnDone);
+    TAsync.Post(FOnDone);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCAsyncTask<T>'}
+{$REGION 'TAsyncTask<T>'}
 
-constructor TSCAsyncTask<T>.Create(const AFunc: TFunc<T>);
+constructor TAsyncTask<T>.Create(const AFunc: TFunc<T>);
 begin
   inherited Create;
 
   FFunc := AFunc;
 end;
 
-function TSCAsyncTask<T>.Cancelable(const AToken: ISCCancellationToken): ISCAsyncTask<T>;
+function TAsyncTask<T>.Cancelable(const AToken: ICancellationToken): IAsyncTask<T>;
 begin
   FToken := AToken;
   Result := Self;
 end;
 
-procedure TSCAsyncTask<T>.Launch;
+procedure TAsyncTask<T>.Launch;
 var
-  LSelf: ISCAsyncTask<T>;
+  LSelf: IAsyncTask<T>;
 begin
   LSelf := Self; { Launch 복귀 이후에도 Run 콜백이 끝날 때까지 객체 유지 }
-  TSCAsync.Run(
+  TAsync.Run(
     procedure
     begin
       FResult := FFunc();
@@ -713,26 +713,26 @@ begin
       try
         if LCancelled then
         begin
-          if Assigned(FOnCancel) and ((FTarget = nil) or TSCAsync.Alive(FTarget)) then
+          if Assigned(FOnCancel) and ((FTarget = nil) or TAsync.Alive(FTarget)) then
           begin
             try
               FOnCancel();
             except
               on E: Exception do
-                TSCAsync.LogError(E, 'Task.Cancel');
+                TAsync.LogError(E, 'Task.Cancel');
             end;
           end;
         end
         else
         if Assigned(FOnSuccess) then
         begin
-          if (FTarget = nil) or TSCAsync.Alive(FTarget) then
+          if (FTarget = nil) or TAsync.Alive(FTarget) then
           begin
             try
               FOnSuccess(FResult);
             except
               on ES: Exception do
-                TSCAsync.LogError(ES, 'Task.Success');
+                TAsync.LogError(ES, 'Task.Success');
             end;
           end;
         end;
@@ -743,7 +743,7 @@ begin
             FOnFinally();
           except
             on EF: Exception do
-              TSCAsync.LogError(EF, 'Task.Finally');
+              TAsync.LogError(EF, 'Task.Finally');
           end;
         end;
         LSelf := nil;
@@ -757,31 +757,31 @@ begin
       try
         if LCancelled then
         begin
-          if Assigned(FOnCancel) and ((FTarget = nil) or TSCAsync.Alive(FTarget)) then
+          if Assigned(FOnCancel) and ((FTarget = nil) or TAsync.Alive(FTarget)) then
           begin
             try
               FOnCancel();
             except
               on EC: Exception do
-                TSCAsync.LogError(EC, 'Task.Cancel');
+                TAsync.LogError(EC, 'Task.Cancel');
             end;
           end;
         end
         else
         if Assigned(FOnError) then
         begin
-          if (FTarget = nil) or TSCAsync.Alive(FTarget) then
+          if (FTarget = nil) or TAsync.Alive(FTarget) then
           begin
             try
               FOnError(E);
             except
               on EE: Exception do
-                TSCAsync.LogError(EE, 'Task.Error');
+                TAsync.LogError(EE, 'Task.Error');
             end;
           end;
         end
         else
-          TSCAsync.LogError(E, 'Task');
+          TAsync.LogError(E, 'Task');
       finally
         if Assigned(FOnFinally) then
         begin
@@ -789,7 +789,7 @@ begin
             FOnFinally();
           except
             on EF: Exception do
-              TSCAsync.LogError(EF, 'Task.Finally');
+              TAsync.LogError(EF, 'Task.Finally');
           end;
         end;
         LSelf := nil;
@@ -799,37 +799,37 @@ begin
   );
 end;
 
-function TSCAsyncTask<T>.OnCancel(const AProc: TProc): ISCAsyncTask<T>;
+function TAsyncTask<T>.OnCancel(const AProc: TProc): IAsyncTask<T>;
 begin
   FOnCancel := AProc;
   Result := Self;
 end;
 
-function TSCAsyncTask<T>.OnError(const AProc: TProc<Exception>): ISCAsyncTask<T>;
+function TAsyncTask<T>.OnError(const AProc: TProc<Exception>): IAsyncTask<T>;
 begin
   FOnError := AProc;
   Result := Self;
 end;
 
-function TSCAsyncTask<T>.OnFinally(const AProc: TProc): ISCAsyncTask<T>;
+function TAsyncTask<T>.OnFinally(const AProc: TProc): IAsyncTask<T>;
 begin
   FOnFinally := AProc;
   Result := Self;
 end;
 
-function TSCAsyncTask<T>.OnSuccess(const AProc: TProc<T>): ISCAsyncTask<T>;
+function TAsyncTask<T>.OnSuccess(const AProc: TProc<T>): IAsyncTask<T>;
 begin
   FOnSuccess := AProc;
   Result := Self;
 end;
 
-function TSCAsyncTask<T>.Pooled: ISCAsyncTask<T>;
+function TAsyncTask<T>.Pooled: IAsyncTask<T>;
 begin
   FExec := aePooled;
   Result := Self;
 end;
 
-function TSCAsyncTask<T>.Target(AComp: TComponent): ISCAsyncTask<T>;
+function TAsyncTask<T>.Target(AComp: TComponent): IAsyncTask<T>;
 begin
   FTarget := AComp;
   Result := Self;
@@ -837,17 +837,17 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCAsync'}
+{$REGION 'TAsync'}
 
-class function TSCAsync.Alive(AComp: TComponent): Boolean;
+class function TAsync.Alive(AComp: TComponent): Boolean;
 begin
-  Result := (not TSCGlobal.ShuttingDown)
+  Result := (not TGlobal.ShuttingDown)
             and (AComp <> nil)
             and (not (csDestroying in AComp.ComponentState))
             and (not (csDesigning in AComp.ComponentState));
 end;
 
-class procedure TSCAsync.LogError(E: Exception; const AContext: string);
+class procedure TAsync.LogError(E: Exception; const AContext: string);
 begin
   var LMsg := Format('[%s] %s: %s', [AContext, E.ClassName, E.Message]);
   ODS('[ASYNC] %s', [LMsg]);
@@ -858,17 +858,17 @@ begin
   end;
 end;
 
-class function TSCAsync.NewCancellationToken: ISCCancellationToken;
+class function TAsync.NewCancellationToken: ICancellationToken;
 begin
-  Result := TSCCancellationToken.Create;
+  Result := TCancellationToken.Create;
 end;
 
-class function TSCAsync.NewAliveToken: ISCAliveToken;
+class function TAsync.NewAliveToken: IAliveToken;
 begin
-  Result := TSCAliveToken.Create;
+  Result := TAliveToken.Create;
 end;
 
-class procedure TSCAsync.PostAlive(const AToken: ISCAliveToken; const AProc: TProc);
+class procedure TAsync.PostAlive(const AToken: IAliveToken; const AProc: TProc);
 begin
   if not Assigned(AProc) then
   begin
@@ -890,7 +890,7 @@ begin
     end);
 end;
 
-class procedure TSCAsync.Post(const AProc: TProc);
+class procedure TAsync.Post(const AProc: TProc);
 var
   LProc: TProc;
 begin
@@ -898,19 +898,19 @@ begin
   TThread.ForceQueue(nil,
     procedure
     begin
-      if TSCGlobal.ShuttingDown then
+      if TGlobal.ShuttingDown then
         Exit;
 
       try
         LProc();
       except
         on E: Exception do
-          TSCAsync.LogError(E, 'Post');
+          TAsync.LogError(E, 'Post');
       end;
     end);
 end;
 
-class procedure TSCAsync.RunOnBackground(AExec: TSCAsyncExec; const AProc: TProc);
+class procedure TAsync.RunOnBackground(AExec: TAsyncExec; const AProc: TProc);
 begin
   if AExec = aePooled then
     TSCThreadPool.QueueWork(AProc)
@@ -918,12 +918,12 @@ begin
     TThread.CreateAnonymousThread(AProc).Start;
 end;
 
-class function TSCAsync.NewCounter(ACount: Integer; const AOnDone: TProc): ISCCounter;
+class function TAsync.NewCounter(ACount: Integer; const AOnDone: TProc): ICounter;
 begin
-  Result := TSCCounter.Create(ACount, AOnDone);
+  Result := TCounter.Create(ACount, AOnDone);
 end;
 
-class procedure TSCAsync.Run(const AWork: TProc; const ADone: TProc; const AOnError: TProc<Exception>; AExec: TSCAsyncExec);
+class procedure TAsync.Run(const AWork: TProc; const ADone: TProc; const AOnError: TProc<Exception>; AExec: TAsyncExec);
 var
   { 클로저가 캡처하는 변수는 인라인이 아닌 var 블록 선언 필요 }
   LWork, LDone: TProc;
@@ -971,7 +971,7 @@ begin
       TThread.Queue(nil,
         procedure
         begin
-          if TSCGlobal.ShuttingDown then
+          if TGlobal.ShuttingDown then
           begin
             LError.Free;
             Exit;
@@ -983,7 +983,7 @@ begin
               if Assigned(LOnError) then
                 LOnError(LError)
               else
-                TSCAsync.LogError(LError, 'Run');
+                TAsync.LogError(LError, 'Run');
             finally
               LError.Free;
             end;
@@ -995,25 +995,25 @@ begin
               LDone();
             except
               on E: Exception do
-                TSCAsync.LogError(E, 'Run.Done');
+                TAsync.LogError(E, 'Run.Done');
             end;
           end;
         end);
     end);
 end;
 
-class procedure TSCAsync.SetContextHandlers(const ACapture: TFunc<string>; const ARestore: TProc<string>);
+class procedure TAsync.SetContextHandlers(const ACapture: TFunc<string>; const ARestore: TProc<string>);
 begin
   FContextCapture := ACapture;
   FContextRestore := ARestore;
 end;
 
-class function TSCAsync.Start<T>(const AFunc: TFunc<T>): ISCAsyncTask<T>;
+class function TAsync.Start<T>(const AFunc: TFunc<T>): IAsyncTask<T>;
 begin
-  Result := TSCAsyncTask<T>.Create(AFunc);
+  Result := TAsyncTask<T>.Create(AFunc);
 end;
 
-class procedure TSCAsync.SpawnCounted(AExec: TSCAsyncExec; const AWork: TProc; const ACounter: ISCCounter);
+class procedure TAsync.SpawnCounted(AExec: TAsyncExec; const AWork: TProc; const ACounter: ICounter);
 begin
   RunOnBackground(AExec,
     procedure
@@ -1023,14 +1023,14 @@ begin
           AWork();
       except
         on E: Exception do
-          TSCAsync.LogError(E, 'WhenAll/Any');
+          TAsync.LogError(E, 'WhenAll/Any');
       end;
 
       ACounter.Done;
     end);
 end;
 
-class procedure TSCAsync.Delay(AMs: Cardinal; const AProc: TProc);
+class procedure TAsync.Delay(AMs: Cardinal; const AProc: TProc);
 var
   LProc: TProc;
   LMs: Cardinal;
@@ -1041,12 +1041,12 @@ begin
     procedure
     begin
       Sleep(LMs);
-      TSCAsync.Post(LProc); { Post 가 ShuttingDown 가드 }
+      TAsync.Post(LProc); { Post 가 ShuttingDown 가드 }
     end
   ).Start;
 end;
 
-class function TSCAsync.Await<T>(const AFunc: TFunc<T>): T;
+class function TAsync.Await<T>(const AFunc: TFunc<T>): T;
 var
   LEvent: TEvent;
   LResult: T;
@@ -1054,7 +1054,7 @@ var
   LFunc: TFunc<T>;
 begin
   if TThread.Current.ThreadID = MainThreadID then
-    raise ESCAsyncError.Create(SRes(@SAwaitNotAllowedOnMainThread));
+    raise EAsyncError.Create(SRes(@SAwaitNotAllowedOnMainThread));
 
   LFunc := AFunc;
   LError := nil;
@@ -1081,14 +1081,14 @@ begin
   Result := LResult;
 end;
 
-class procedure TSCAsync.WhenAll(const AWorks: array of TProc; const AOnDone: TProc; AExec: TSCAsyncExec);
+class procedure TAsync.WhenAll(const AWorks: array of TProc; const AOnDone: TProc; AExec: TAsyncExec);
 var
-  LCounter: ISCCounter;
+  LCounter: ICounter;
 begin
   if Length(AWorks) = 0 then
   begin
     if Assigned(AOnDone) then
-      TSCAsync.Post(AOnDone);
+      TAsync.Post(AOnDone);
 
     Exit;
   end;
@@ -1098,28 +1098,28 @@ begin
     SpawnCounted(AExec, AWorks[I], LCounter);
 end;
 
-class procedure TSCAsync.WhenAny(const AWorks: array of TProc; const AOnAny: TProc; AExec: TSCAsyncExec);
+class procedure TAsync.WhenAny(const AWorks: array of TProc; const AOnAny: TProc; AExec: TAsyncExec);
 var
-  LCounter: ISCCounter;
+  LCounter: ICounter;
 begin
   if Length(AWorks) = 0 then
   begin
     if Assigned(AOnAny) then
-      TSCAsync.Post(AOnAny);
+      TAsync.Post(AOnAny);
     Exit;
   end;
 
-  LCounter := TSCCounter.Create(Length(AWorks), AOnAny, True); { Once }
+  LCounter := TCounter.Create(Length(AWorks), AOnAny, True); { Once }
   for var I := 0 to High(AWorks) do
     SpawnCounted(AExec, AWorks[I], LCounter);
 end;
 
-class procedure TSCAsync.ParallelForEach<T>(const AItems: TArray<T>; const ABody: TProc<T>; const AOnDone: TProc; AMaxConcurrency: Integer);
+class procedure TAsync.ParallelForEach<T>(const AItems: TArray<T>; const ABody: TProc<T>; const AOnDone: TProc; AMaxConcurrency: Integer);
 var
   LN: Integer;
   LWorkers: Integer;
   LNextIndex: Integer;
-  LCounter: ISCCounter;
+  LCounter: ICounter;
   LItems: TArray<T>;
   LBody: TProc<T>;
 begin
@@ -1127,7 +1127,7 @@ begin
   if LN = 0 then
   begin
     if Assigned(AOnDone) then
-      TSCAsync.Post(AOnDone);
+      TAsync.Post(AOnDone);
     Exit;
   end;
 
@@ -1159,7 +1159,7 @@ begin
               LBody(LItems[LI]);
             except
               on E: Exception do
-                TSCAsync.LogError(E, 'ParallelForEach');
+                TAsync.LogError(E, 'ParallelForEach');
             end;
           until False;
         finally
@@ -1168,19 +1168,19 @@ begin
       end);
 end;
 
-class procedure TSCAsync.ParallelFor(ALow, AHigh: Integer; const ABody: TProc<Integer>; const AOnDone: TProc; AMaxConcurrency: Integer);
+class procedure TAsync.ParallelFor(ALow, AHigh: Integer; const ABody: TProc<Integer>; const AOnDone: TProc; AMaxConcurrency: Integer);
 var
   LN: Integer;
   LWorkers: Integer;
   LNext: Integer;
   LHigh: Integer;
-  LCounter: ISCCounter;
+  LCounter: ICounter;
   LBody: TProc<Integer>;
 begin
   if AHigh < ALow then
   begin
     if Assigned(AOnDone) then
-      TSCAsync.Post(AOnDone);
+      TAsync.Post(AOnDone);
 
     Exit;
   end;
@@ -1213,7 +1213,7 @@ begin
               LBody(LI);
             except
               on E: Exception do
-                TSCAsync.LogError(E, 'ParallelFor');
+                TAsync.LogError(E, 'ParallelFor');
             end;
           until False;
         finally
@@ -1223,17 +1223,17 @@ begin
     );
 end;
 
-class function TSCAsync.NewProgress(const AProc: TProc<Integer>): ISCProgress;
+class function TAsync.NewProgress(const AProc: TProc<Integer>): IProgress;
 begin
-  Result := TSCProgress.Create(AProc);
+  Result := TProgress.Create(AProc);
 end;
 
-class function TSCAsync.NewLinkedToken(const A, B: ISCCancellationToken): ISCCancellationToken;
+class function TAsync.NewLinkedToken(const A, B: ICancellationToken): ICancellationToken;
 begin
-  Result := TSCLinkedToken.Create(A, B);
+  Result := TLinkedToken.Create(A, B);
 end;
 
-class procedure TSCAsync.Sync(const AProc: TProc);
+class procedure TAsync.Sync(const AProc: TProc);
 var
   LProc: TProc;
 begin
@@ -1245,21 +1245,21 @@ begin
       LProc();
     except
       on E: Exception do
-        TSCAsync.LogError(E, 'Sync');
+        TAsync.LogError(E, 'Sync');
     end;
   end
   else
     TThread.Synchronize(nil,
       procedure
       begin
-        if TSCGlobal.ShuttingDown then
+        if TGlobal.ShuttingDown then
           Exit;
 
         try
           LProc();
         except
           on E: Exception do
-            TSCAsync.LogError(E, 'Sync');
+            TAsync.LogError(E, 'Sync');
         end;
       end);
 end;

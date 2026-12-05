@@ -19,7 +19,7 @@ type
   /// <summary>
   ///   UUIDv7 생성기(클래스 메서드 전용).
   /// </summary>
-  TSCUuid = class
+  TUuid = class
   strict private
     class var FCounter: Cardinal;
     class var FLastMs: UInt64;
@@ -69,21 +69,21 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCUuid'}
+{$REGION 'TUuid'}
 
-class constructor TSCUuid.Create;
+class constructor TUuid.Create;
 begin
   InitializeCriticalSection(FLock);
   FLastMs := 0;
   FCounter := 0;
 end;
 
-class destructor TSCUuid.Destroy;
+class destructor TUuid.Destroy;
 begin
   DeleteCriticalSection(FLock);
 end;
 
-class function TSCUuid.CurrentUnixMs: UInt64;
+class function TUuid.CurrentUnixMs: UInt64;
 var
   LFt: TFileTime;
   LLi: UInt64;
@@ -93,7 +93,7 @@ begin
   Result := (LLi - UInt64(116444736000000000)) div 10000;   // → Unix ms(UTC)
 end;
 
-class function TSCUuid.NewV7: TGUID;
+class function TUuid.NewV7: TGUID;
 var
   LMs: UInt64;
   LRandA: Cardinal;
@@ -146,7 +146,7 @@ begin
     Result.D4[I] := LB[8 + I];
 end;
 
-class function TSCUuid.NewV7String: string;
+class function TUuid.NewV7String: string;
 begin
   Result := LowerCase(Copy(GUIDToString(NewV7), 2, 36));   // {..} 제거 + 소문자
 end;

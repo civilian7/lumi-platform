@@ -215,7 +215,7 @@ type
 
   /// <summary>노드-링크 그래프 보기.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TGraphView = class(TSCCustomControl, ISCAccessible, ISCViewTarget)
+  TGraphView = class(TSCCustomControl, ISCAccessible, IViewTarget)
   private
     FDownAt: TPoint;
     FDragNode: Integer;
@@ -294,24 +294,24 @@ type
     function  WantKeyDlgCode: Word; override;
 
     { ISCAccessible }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -338,9 +338,9 @@ type
     procedure RemoveEdgesFrom(const AId: string);
     /// <summary>모든 점이 화면에 들어오게 확대·이동한다. 이후 배치가 움직여도 계속 따라간다.</summary>
     procedure FitAll;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>그 점을 화면 가운데로 옮긴다(확대는 그대로).</summary>
     procedure CenterOn(const AId: string);
@@ -2004,7 +2004,7 @@ end;
 
 { ISCAccessible }
 
-function TGraphView.UIARole: TSCUIARole;
+function TGraphView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -2023,7 +2023,7 @@ begin
   Result := '';
 end;
 
-function TGraphView.UIAPatterns: TSCUIAPatterns;
+function TGraphView.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -2038,7 +2038,7 @@ begin
   // 그래프 전체는 누를 대상이 아니다 — 점(요소)을 누른다.
 end;
 
-function TGraphView.UIAToggleState: TSCUIAToggle;
+function TGraphView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2058,7 +2058,7 @@ begin
   // Value 패턴 미지원.
 end;
 
-function TGraphView.UIAElements: TSCUIAElements;
+function TGraphView.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -2072,7 +2072,7 @@ begin
     var LTopLeft := ClientToScreen(Point(Round(LPoint.X) - LRadius, Round(LPoint.Y) - LRadius));
     var LBottomRight := ClientToScreen(Point(Round(LPoint.X) + LRadius, Round(LPoint.Y) + LRadius));
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     // 주의: 0 을 피한다 — 요소 번호 0 은 「컨트롤 자신」과 헷갈리는 소비자가 있다.
     LElement.Id := LIndex + 1;
     LElement.Role := urListItem;
@@ -2129,9 +2129,9 @@ begin
   // 토글할 요소가 없다.
 end;
 
-function TGraphView.UIARange: TSCUIARange;
+function TGraphView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGraphView.UIARangeSetValue(const AValue: Double);
@@ -2151,7 +2151,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TGraphView (ISCViewTarget)'}
+{$REGION 'TGraphView (IViewTarget)'}
 function TGraphView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand = vwZoomFit;

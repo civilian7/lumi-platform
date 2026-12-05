@@ -185,10 +185,10 @@ begin
   end;
 end;
 
-// TSCUIARole 이름의 "ur" 접두어를 뗀 값을 role 필드로 쓴다(urEdit → Edit).
-function SCHelpMapRoleName(ARole: TSCUIARole): string;
+// TUIARole 이름의 "ur" 접두어를 뗀 값을 role 필드로 쓴다(urEdit → Edit).
+function SCHelpMapRoleName(ARole: TUIARole): string;
 begin
-  Result := GetEnumName(TypeInfo(TSCUIARole), Ord(ARole));
+  Result := GetEnumName(TypeInfo(TUIARole), Ord(ARole));
   if Copy(Result, 1, 2) = 'ur' then
   begin
     Result := Copy(Result, 3, MaxInt);
@@ -464,7 +464,7 @@ begin
 
     SCHelpMapFillForm(LRoot.A['forms'].AddObject, AForm);
 
-    TSCJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
+    TJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
   finally
     LRoot.Free;
   end;
@@ -483,7 +483,7 @@ begin
       SCHelpMapFillForm(LForms.AddObject, Screen.Forms[I]);
     end;
 
-    TSCJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
+    TJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
   finally
     LRoot.Free;
   end;
@@ -517,7 +517,7 @@ begin
       SCHelpMapAddActions(LActions, Screen.DataModules[I]);
     end;
 
-    TSCJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
+    TJsonHelper.SaveObjectToFile(LRoot, AFileName, True);
   finally
     LRoot.Free;
   end;

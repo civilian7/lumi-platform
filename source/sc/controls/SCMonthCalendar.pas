@@ -18,7 +18,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCProperty,     { TSCProperty — Lunar 그룹 프로퍼티 }
+  SCProperty,     { TProperty — Lunar 그룹 프로퍼티 }
   SCBase,
   SCCalendarOptions,
   SCDirect2D,
@@ -129,7 +129,7 @@ type
   ///   주의: <b>표시 여부는 여기 없다</b> — <c>ShowLunar</c>/<c>ShowLunarMonthOnFirst</c> 는
   ///   <c>Show*</c> 계열에 둔다(서로 무관한 on/off 를 접두어만 보고 묶지 않는다). 이 그룹은 <b>어떻게 그릴지</b>만 담는다.
   /// </remarks>
-  TCalendarLunar = class(TSCProperty)
+  TCalendarLunar = class(TProperty)
   strict private
     FAccentColor: TColor;
     FColor: TColor;
@@ -184,7 +184,7 @@ type
   ///   달력. 한 달을 격자로 보여 주고 날짜를 고르게 합니다. 특정 날짜에 표시를 붙일 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMonthCalendar = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TMonthCalendar = class(TSCCustomControl, ISCAccessible, INavigateTarget)
   private
     FDate: TDate;
     { 날짜를 누가 대입했는가 — 아니면 생성자가 넣은 「오늘」이라 .dfm 에 쓰지 않는다. }
@@ -337,24 +337,24 @@ type
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
     procedure PaintDecade(AD2D: TD2DCanvas);
     // ISCAccessible — UIA 달력(역할 + 선택 날짜 값) 노출. 일자 셀 Grid 는 후속 태스크로 보류.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -374,9 +374,9 @@ type
 
     /// <summary>오늘 날짜로 이동하고 선택합니다.</summary>
     procedure GotoToday;
-    /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 할 수 있는가(INavigateTarget).</summary>
     function  CanNavigate(ACommand: TNavigateCommand): Boolean;
-    /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 수행한다(INavigateTarget).</summary>
     procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>그 날짜가 골라져 있는지.</summary>
@@ -507,7 +507,7 @@ type
     ///   주 시작 요일과 주말·공휴일 색 묶음.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>TSCProperty</c> 하위 그룹 프로퍼티다. 세터가 <c>Assign</c> 을 하므로
+    ///   주의: <c>TProperty</c> 하위 그룹 프로퍼티다. 세터가 <c>Assign</c> 을 하므로
     ///   <c>.dfm</c> 에 <c>WeekOptions.FirstDay = dowMonday</c> 처럼 중첩 표기로 적힌다.
     /// </remarks>
     property WeekOptions: TCalendarWeekOptions read FWeekOptions write SetWeekOptions;
@@ -2645,7 +2645,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TMonthCalendar UIA'}
-function TMonthCalendar.UIARole: TSCUIARole;
+function TMonthCalendar.UIARole: TUIARole;
 begin
   Result := urCalendar;
 end;
@@ -2665,7 +2665,7 @@ begin
   Result := DateToStr(FDate);
 end;
 
-function TMonthCalendar.UIAPatterns: TSCUIAPatterns;
+function TMonthCalendar.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -2680,7 +2680,7 @@ begin
   // 달력 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TMonthCalendar.UIAToggleState: TSCUIAToggle;
+function TMonthCalendar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2701,7 +2701,7 @@ begin
   // no-op.
 end;
 
-function TMonthCalendar.UIAElements: TSCUIAElements;
+function TMonthCalendar.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -2725,7 +2725,7 @@ begin
       var LTopLeft := ClientToScreen(LRect.TopLeft);
       var LBotRight := ClientToScreen(LRect.BottomRight);
 
-      Result[LIdx] := Default(TSCUIAElement);
+      Result[LIdx] := Default(TUIAElement);
       Result[LIdx].Id := LIdx;
       Result[LIdx].ParentId := -1;
       Result[LIdx].Role := urCell;
@@ -2795,10 +2795,10 @@ begin
   // no-op.
 end;
 
-function TMonthCalendar.UIARange: TSCUIARange;
+function TMonthCalendar.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TMonthCalendar.UIARangeSetValue(const AValue: Double);
@@ -2818,7 +2818,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TMonthCalendar (ISCNavigateTarget)'}
+{$REGION 'TMonthCalendar (INavigateTarget)'}
 function TMonthCalendar.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   Result := ACommand in [nvPrior, nvNext, nvToday];

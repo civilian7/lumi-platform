@@ -27,12 +27,12 @@ uses
   SCEdit,        { TEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
   SCGlyphs,      { TExpandGlyphKind — ExpandGlyphKind 프로퍼티 타입 }
   SCImageList,
-  SCCanvas,      { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
-  SCPrint,       { ISCPrintable — 인쇄 계약 }
+  SCCanvas,      { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
+  SCPrint,       { IPrintable — 인쇄 계약 }
   SCScrollControl,
   SCSearchBox,
   SCTheme,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -265,7 +265,7 @@ type
   /// <summary>
   ///   D2D 범용 트리뷰 베이스. 노드 관리, 선택/호버, 키보드, 인라인 필터, D2D 페인트.
   /// </summary>
-  TCustomTreeView = class(TScrollControl, ISCAccessible, ISCPrintable, ISCEditTarget, ISCViewTarget)
+  TCustomTreeView = class(TScrollControl, ISCAccessible, IPrintable, IEditTarget, IViewTarget)
   private
     FAnimateCollapse: Boolean;      // 노드 펼침/접힘 시 reveal 애니메이션 사용 여부(기본 True)
     FAnimBlockH: Integer;           // 애니 대상 자식 블록의 전체 높이(콘텐츠 좌표, device px)
@@ -681,16 +681,16 @@ type
     property FilteredNodes: TList<TTreeNode> read FFilteredNodes;
     property FlatNodes: TList<TTreeNode> read FFlatNodes;
 
-    { ISCPrintable — 펼쳐진 노드를 들여쓴 목록으로 인쇄한다. }
+    { IPrintable — 펼쳐진 노드를 들여쓴 목록으로 인쇄한다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>총 페이지 수. 펼쳐진 노드가 없으면 0.</returns>
     /// <remarks>주의: <b>화면에 펼쳐진 것만</b> 인쇄합니다 — 접힌 가지는 나오지 않습니다.
     ///   전부 인쇄하려면 <c>ExpandAll</c> 을 먼저 부르십시오.</remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
@@ -878,24 +878,24 @@ type
     // ISCAccessible — UIA 계층 트리(FragmentRoot + 노드 프래그먼트) 노출. base 로 리프트하여
     // TShellTreeView 등 파생 컨트롤도 별도 구현 없이 트리(urTree)로 노출된다(파생은 필요 시 override).
     // 가시(펼쳐진 조상) 노드를 플랫 스냅샷으로 내보내되 Level/ParentId 로 계층을 표현한다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -983,9 +983,9 @@ type
     /// </summary>
     /// <remarks>주의: 노드가 많으면 평탄화 목록이 그만큼 커집니다 — 수천 개 규모에서는 느립니다.</remarks>
     procedure ExpandAll;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>모든 노드를 펼칩니다. <see cref="ExpandAll"/> 의 다른 이름입니다.</summary>
     /// <remarks>
@@ -1012,7 +1012,7 @@ type
     /// </remarks>
     procedure CopyToClipboard;
 
-    // ISCEditTarget — 트리는 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
+    // IEditTarget — 트리는 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
     /// <summary>항상 거짓 — 트리는 읽기 전용이다.</summary>
     function  CanCut: Boolean;
     /// <summary>표시 중인 노드 가운데 선택된 것이 하나라도 있으면 참.</summary>
@@ -4851,7 +4851,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomTreeView (ISCPrintable)'}
+{$REGION 'TCustomTreeView (IPrintable)'}
 
 { 노드의 깊이(뿌리=0). 부모를 타고 올라가 센다. }
 function SCTreeNodeDepth(ANode: TTreeNode): Integer;
@@ -4933,7 +4933,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TCustomTreeView (ISCAccessible)'}
-function TCustomTreeView.UIARole: TSCUIARole;
+function TCustomTreeView.UIARole: TUIARole;
 begin
   Result := urTree;
 end;
@@ -4953,7 +4953,7 @@ begin
   Result := '';
 end;
 
-function TCustomTreeView.UIAPatterns: TSCUIAPatterns;
+function TCustomTreeView.UIAPatterns: TUIAPatterns;
 begin
   // 트리 루트는 선택 컨테이너(Selection) — 개별 노드가 SelectionItem/ExpandCollapse/Invoke 를 갖는다.
   Result := [upSelection, upScroll];
@@ -4969,7 +4969,7 @@ begin
   // 트리 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TCustomTreeView.UIAToggleState: TSCUIAToggle;
+function TCustomTreeView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -4989,9 +4989,9 @@ begin
   // no-op.
 end;
 
-function TCustomTreeView.UIAElements: TSCUIAElements;
+function TCustomTreeView.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LNodes: TList<TTreeNode>;
   LLastAtDepth: TDictionary<Integer, Integer>;
 begin
@@ -5004,7 +5004,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   LLastAtDepth := TDictionary<Integer, Integer>.Create;
   try
     var LY := EffectiveHeaderHeight - ScrollTop;
@@ -5013,7 +5013,7 @@ begin
       var LNode := LNodes[I];
       var LH := GetNodeHeight(LNode);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTreeItem;
       LElement.Name := LNode.Text;
@@ -5157,10 +5157,10 @@ begin
   ToggleNodeCheck(LNodes[AId]);
 end;
 
-function TCustomTreeView.UIARange: TSCUIARange;
+function TCustomTreeView.UIARange: TUIARange;
 begin
   // 트리는 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCustomTreeView.UIARangeSetValue(const AValue: Double);
@@ -5180,7 +5180,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomTreeView (복사·ISCEditTarget)'}
+{$REGION 'TCustomTreeView (복사·IEditTarget)'}
 procedure TCustomTreeView.CopyToClipboard;
 begin
   var LNodes := GetDisplayNodes;
@@ -5285,7 +5285,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomTreeView (ISCViewTarget)'}
+{$REGION 'TCustomTreeView (IViewTarget)'}
 function TCustomTreeView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwExpandAll, vwCollapseAll];

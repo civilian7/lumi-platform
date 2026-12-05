@@ -48,40 +48,40 @@ type
     constructor Create(AShell: Vcl.Forms.TForm);
     { Delphi's block completion: Enter after a begin (case ... of, record, class) that nothing closes below
       puts its end; under it at the same indent; True when it did }
-    function CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
+    function CompleteBlockEnd(AEditor: TCodeEditor): Boolean;
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
       classes, the types and routines of the other open units }
     procedure CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
     { the code insight's outlines the editor's text can see: its own, the other open units', the project's
       units' (from disk) - each parsed again only when changed }
-    function KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
+    function KnownOutlines(AEditor: TCodeEditor): TArray<TOutline>;
     { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
-    function MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+    function MemberCompletions(AEditor: TCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
     { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
       variable, constant, or X.Member through X's type and its ancestors; the unit's file and the place
       (line, column from 1), False when not found }
-    function FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
+    function FindDeclaration(AEditor: TCodeEditor; const AFileName: string; out ATargetFile: string;
       out ALine, AColumn: Integer): Boolean;
     { the same for the name at APosition (the mouse's, a test's), the declaration's outline node too }
-    function DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+    function DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
       out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
     { Delphi's declaration tip: over a name, what it is (type, routine with its parameters, property, variable
       with its type) and where (unit, line) }
-    function DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+    function DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
     procedure GoToDeclaration;
     { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
       call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
       the caret is in no known call }
-    function ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
-    procedure ShowParameterHint(AEditor: TSCCodeEditor);
+    function ParameterHint(AEditor: TCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
+    procedure ShowParameterHint(AEditor: TCodeEditor);
     procedure HideParameterHint;
     { Delphi's Find Unit (Shift+Ctrl+A): the units that declare AName - the project's (their outlines) and
       the platform library's (lumi's symbol index, lib\win64\symbols.txt) }
-    function UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
+    function UnitsDeclaring(AEditor: TCodeEditor; const AName: string): TArray<string>;
     { Delphi's Clean Uses: the units in the editor's uses clauses that nothing in it uses - a unit the index knows
       (a project unit, a library unit in symbols.txt) none of whose names the text has; a unit it does not know
       stays (it cannot tell) }
-    function UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
+    function UnusedUnits(AEditor: TCodeEditor): TArray<string>;
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
       "Routine", with the unit), filtered as typed; the chosen one's place }
     function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
@@ -90,30 +90,30 @@ type
     { Delphi's class completion (Shift+Ctrl+C) for the class at the caret (or whose method it is in): empty
       bodies for its methods without one; for properties, the F fields and Get/Set methods their read and
       write name and the class lacks. How many things were added }
-    function CompleteClass(AEditor: TSCCodeEditor): Integer;
+    function CompleteClass(AEditor: TCodeEditor): Integer;
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
-    function CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
+    function CompletionUsesUnit(AEditor: TCodeEditor; const AKeyword: string): string;
     procedure CompletionInserted(const ASender: TObject; const AKeyword: string);
     { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
       sources, its headers not counted), a click finds them; cleared when the view is off }
-    procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure RefreshCodeLens(AEditor: TCodeEditor; const AFileName: string);
     { the override marks: the methods of the file's classes that override an ancestor's or a descendant overrides, at
       their declarations and implementations; a click: a menu to each of them and the type hierarchy }
-    function OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
-    procedure RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
+    function OverrideMarks(AEditor: TCodeEditor; const AFileName: string): TArray<TOverrideMark>;
+    procedure RefreshOverrideMarks(AEditor: TCodeEditor; const AFileName: string);
     procedure OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
     { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
       names; cleared when the view is off }
-    procedure RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure RefreshParameterHints(AEditor: TCodeEditor; const AFileName: string);
     { how often AName is used as a whole word in ASources (routine header lines not counted) }
     function ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
     procedure RefreshMetrics;
     procedure ExportMetrics;
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
-    function NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
+    function NameKind(AEditor: TCodeEditor; const AName: string): Char;
     { a parameter or local of the routine around this line (0-based) }
-    function IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
+    function IsLocalName(AEditor: TCodeEditor; ALine: Integer; const AName: string): Boolean;
     { the routines that call AName and those that call them, or (ACallees) the ones it calls and they call }
     procedure ShowCallHierarchy(const AName: string; ACallees: Boolean = False);
     { AName's ancestors down to it, then the types derived from it (the project's classes and interfaces) }
@@ -145,7 +145,7 @@ begin
   ShellForm := AShell;
 end;
 
-function TIdeCodeInsight.NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
+function TIdeCodeInsight.NameKind(AEditor: TCodeEditor; const AName: string): Char;
 begin
   Result := #0;
   if AEditor = nil then
@@ -247,7 +247,7 @@ begin
     Result := NameKinds.ValueFromIndex[At][1];
 end;
 
-function TIdeCodeInsight.IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
+function TIdeCodeInsight.IsLocalName(AEditor: TCodeEditor; ALine: Integer; const AName: string): Boolean;
 begin
   Result := False;
   NameKind(AEditor, AName);
@@ -654,7 +654,7 @@ begin
     end;
 end;
 
-procedure TIdeCodeInsight.RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeCodeInsight.RefreshParameterHints(AEditor: TCodeEditor; const AFileName: string);
 begin
   if AEditor = nil then
     Exit;
@@ -684,7 +684,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
+function TIdeCodeInsight.OverrideMarks(AEditor: TCodeEditor; const AFileName: string): TArray<TOverrideMark>;
 type
   TMethodAt = record
     TypeName, Name: string;
@@ -815,7 +815,7 @@ begin
   end;
 end;
 
-procedure TIdeCodeInsight.RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeCodeInsight.RefreshOverrideMarks(AEditor: TCodeEditor; const AFileName: string);
 begin
   if AEditor = nil then
     Exit;
@@ -840,9 +840,9 @@ end;
 
 procedure TIdeCodeInsight.OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
 begin
-  if not (ASender is TSCCodeEditor) or (Shell.Tabs.ActivePage = nil) then
+  if not (ASender is TCodeEditor) or (Shell.Tabs.ActivePage = nil) then
     Exit;
-  var Editor := TSCCodeEditor(ASender);
+  var Editor := TCodeEditor(ASender);
   var FileName := Shell.Tabs.ActivePage.Hint;
   for var Mark in OverrideMarks(Editor, FileName) do
   begin
@@ -865,7 +865,7 @@ begin
   end;
 end;
 
-procedure TIdeCodeInsight.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeCodeInsight.RefreshCodeLens(AEditor: TCodeEditor; const AFileName: string);
 begin
   RefreshOverrideMarks(AEditor, AFileName);
   if AEditor = nil then
@@ -890,7 +890,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
+function TIdeCodeInsight.KnownOutlines(AEditor: TCodeEditor): TArray<TOutline>;
 begin
   Result := nil;
   var Seen := TStringList.Create;
@@ -900,11 +900,11 @@ begin
     for var Index := 0 to Shell.Tabs.PageCount - 1 do
     begin
       var Page := Shell.Tabs.Pages[Index];
-      if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) or (Page.Hint = '') then
+      if (Page.ControlCount = 0) or not (Page.Controls[0] is TCodeEditor) or (Page.Hint = '') then
         Continue;
       if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
         Continue;
-      var Outline := Outlines.Outline(Page.Hint, TSCCodeEditor(Page.Controls[0]).Text);
+      var Outline := Outlines.Outline(Page.Hint, TCodeEditor(Page.Controls[0]).Text);
       if Page.Controls[0] = AEditor then
         Result := [Outline] + Result
       else
@@ -921,7 +921,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+function TIdeCodeInsight.MemberCompletions(AEditor: TCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
 begin
   Result := nil;
   var TypeName := Shell.ChainTypeOf(AEditor, AQualifier, ALine);
@@ -963,14 +963,14 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
+function TIdeCodeInsight.FindDeclaration(AEditor: TCodeEditor; const AFileName: string; out ATargetFile: string;
   out ALine, AColumn: Integer): Boolean;
 begin
   var Node: TOutlineNode;
   Result := DeclarationAt(AEditor, AEditor.TextPosition, ATargetFile, ALine, AColumn, Node);
 end;
 
-function TIdeCodeInsight.DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+function TIdeCodeInsight.DeclarationTip(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
 begin
   Result := '';
   var Target: string;
@@ -1009,15 +1009,15 @@ begin
     IntToStr(Line) + ')';
 end;
 
-function TIdeCodeInsight.DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+function TIdeCodeInsight.DeclarationAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
   out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
 
   function FileOf(AOutline: TOutline): string;
   begin
     Result := '';
     for var Index := 0 to Shell.Tabs.PageCount - 1 do
-      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) and
-        (Outlines.Outline(Shell.Tabs.Pages[Index].Hint, TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]).Text) = AOutline) then
+      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) and
+        (Outlines.Outline(Shell.Tabs.Pages[Index].Hint, TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]).Text) = AOutline) then
         Exit(Shell.Tabs.Pages[Index].Hint);
     if Shell.FFolder <> '' then
       for var FileName in TDirectory.GetFiles(Shell.FFolder, '*.pas') do
@@ -1156,7 +1156,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
+function TIdeCodeInsight.ParameterHint(AEditor: TCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
 begin
   Result := False;
   ASignature := '';
@@ -1290,7 +1290,7 @@ begin
   Result := True;
 end;
 
-procedure TIdeCodeInsight.ShowParameterHint(AEditor: TSCCodeEditor);
+procedure TIdeCodeInsight.ShowParameterHint(AEditor: TCodeEditor);
 begin
   var Signature, Marked: string;
   var Argument: Integer;
@@ -1322,7 +1322,7 @@ begin
     ParameterHintWindow.ReleaseHandle;
 end;
 
-function TIdeCodeInsight.UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
+function TIdeCodeInsight.UnitsDeclaring(AEditor: TCodeEditor; const AName: string): TArray<string>;
 
   procedure Add(const AUnit: string);
   begin
@@ -1373,7 +1373,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
+function TIdeCodeInsight.UnusedUnits(AEditor: TCodeEditor): TArray<string>;
 begin
   Result := nil;
   if AEditor = nil then
@@ -1494,7 +1494,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
+function TIdeCodeInsight.CompletionUsesUnit(AEditor: TCodeEditor; const AKeyword: string): string;
 begin
   Result := '';
   { a member (X.Name) needs no unit }
@@ -1523,9 +1523,9 @@ end;
 
 procedure TIdeCodeInsight.CompletionInserted(const ASender: TObject; const AKeyword: string);
 begin
-  if ASender is TSCCodeEditor then
+  if ASender is TCodeEditor then
   begin
-    var Added := CompletionUsesUnit(TSCCodeEditor(ASender), AKeyword);
+    var Added := CompletionUsesUnit(TCodeEditor(ASender), AKeyword);
     if Added <> '' then
       Shell.Log(SRes(@SUnitAdded, [Added]));
   end;
@@ -1545,7 +1545,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.CompleteClass(AEditor: TSCCodeEditor): Integer;
+function TIdeCodeInsight.CompleteClass(AEditor: TCodeEditor): Integer;
 begin
   Result := 0;
   var Outline := ParseOutline(AEditor.Text);
@@ -1745,7 +1745,7 @@ procedure TIdeCodeInsight.CompletionExecute(const ASender: TObject; var AParams:
   end;
 
 begin
-  var Editor := if ASender is TSCCodeEditor then TSCCodeEditor(ASender) else nil;
+  var Editor := if ASender is TCodeEditor then TCodeEditor(ASender) else nil;
   { after "X." (and the start of a name): X's members only }
   if Assigned(Editor) then
   begin
@@ -1804,7 +1804,7 @@ begin
   end;
 end;
 
-function TIdeCodeInsight.CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
+function TIdeCodeInsight.CompleteBlockEnd(AEditor: TCodeEditor): Boolean;
 
   function IndentOf(const ALine: string): string;
   begin

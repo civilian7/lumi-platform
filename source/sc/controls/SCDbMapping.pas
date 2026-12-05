@@ -40,7 +40,7 @@ procedure MapFieldToEditor(const AField: TField; out AColumnType: TColumnType;
 /// <param name="AText">화면에서 받은 문자열.</param>
 /// <param name="AFormat">숫자·날짜 파싱에 쓸 서식 설정.</param>
 /// <exception cref="EConvertError">숫자·날짜로 바꿀 수 없는 문자열이면 발생합니다.</exception>
-procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TColumnType;
+procedure AssignBindingFromText(const ABinding: IFieldBinding; AColumnType: TColumnType;
   const AText: string; const AFormat: TFormatSettings);
 
 implementation
@@ -110,7 +110,7 @@ begin
   Result := TryStrToDateTime(LText.Replace('T', ' '), AValue, LIso);
 end;
 
-procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TColumnType;
+procedure AssignBindingFromText(const ABinding: IFieldBinding; AColumnType: TColumnType;
   const AText: string; const AFormat: TFormatSettings);
 begin
   // ctBoolean 은 빈값을 NULL 이 아니라 False 로 저장(체크박스 미체크 = False).

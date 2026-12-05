@@ -1538,7 +1538,7 @@ type
     function  CreateImageFromBitmap(ABitmap: Vcl.Graphics.TBitmap;
       AHasAlpha: Boolean = False): TCanvasImage;
     /// <summary>
-    ///   <c>TSCPixelBuffer</c> 를 <b>복사 없이</b> 그립니다.
+    ///   <c>TPixelBuffer</c> 를 <b>복사 없이</b> 그립니다.
     /// </summary>
     /// <param name="ABuffer">그릴 버퍼(BGRA8 · top-down).</param>
     /// <param name="ADest">놓을 자리.</param>
@@ -1550,7 +1550,7 @@ type
     ///   되풀이해 그린다면 이것보다 <see cref="CreateImage"/> + <see cref="DrawImage"/> 가
     ///   훨씬 낫다.
     /// </remarks>
-    procedure DrawBuffer(ABuffer: TSCPixelBuffer; const ADest: TRect;
+    procedure DrawBuffer(ABuffer: TPixelBuffer; const ADest: TRect;
       AHasAlpha: Boolean = False; ASmooth: Boolean = True);
     /// <summary>
     ///   D2D 비트맵의 픽셀 크기(가로,세로). 비트맵이 nil 이면 (0,0).
@@ -7822,7 +7822,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.DrawBuffer(ABuffer: TSCPixelBuffer; const ADest: TRect;
+procedure TD2DCanvas.DrawBuffer(ABuffer: TPixelBuffer; const ADest: TRect;
   AHasAlpha, ASmooth: Boolean);
 begin
   if (FTarget = nil) or not Assigned(ABuffer) or ABuffer.IsEmpty then

@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   CSV/TSV 내보내기 라이터. core SCCsv.TSCCsvWriter(인용/이스케이프)를 래핑한다.
+///   CSV/TSV 내보내기 라이터. core SCCsv.TCsvWriter(인용/이스케이프)를 래핑한다.
 ///   'csv'(옵션 구분자) 와 'tsv'(탭 강제) 를 자가등록한다.
 /// </summary>
 unit SCExport.Csv;
@@ -19,7 +19,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCCsvExportFormat = class(TSCExportFormatBase)
+  TCsvExportFormat = class(TExportFormatBase)
   strict private
     FName: string;
     FExt: string;
@@ -29,10 +29,10 @@ type
 
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
-constructor TSCCsvExportFormat.Create(const AName, AExt: string; AForceDelim: Char);
+constructor TCsvExportFormat.Create(const AName, AExt: string; AForceDelim: Char);
 begin
   inherited Create;
 
@@ -41,17 +41,17 @@ begin
   FForceDelim := AForceDelim;
 end;
 
-function TSCCsvExportFormat.FormatName: string;
+function TCsvExportFormat.FormatName: string;
 begin
   Result := FName;
 end;
 
-function TSCCsvExportFormat.FileExtension: string;
+function TCsvExportFormat.FileExtension: string;
 begin
   Result := FExt;
 end;
 
-procedure TSCCsvExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TCsvExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LEnc := AOptions.Encoding;
   if LEnc = nil then
@@ -70,7 +70,7 @@ begin
     end;
   end;
 
-  var LOpts := TSCCsvOptions.Default;
+  var LOpts := TCsvOptions.Default;
   if FForceDelim <> #0 then
     LOpts.Delimiter := FForceDelim
   else
@@ -78,7 +78,7 @@ begin
 
   LOpts.Quote := AOptions.CsvQuote;
 
-  var LWriter := TSCCsvWriter.Create(AStream, False, LOpts, LEnc, False);   // AWriteBom=False 고정 — BOM 은 위에서 수동 부착
+  var LWriter := TCsvWriter.Create(AStream, False, LOpts, LEnc, False);   // AWriteBom=False 고정 — BOM 은 위에서 수동 부착
   try
     var LCols := ASource.ColumnCount;
 
@@ -124,6 +124,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCCsvExportFormat.Create('csv', 'csv', #0));
-  TSCDataExport.RegisterFormat(TSCCsvExportFormat.Create('tsv', 'tsv', #9));
+  TDataExport.RegisterFormat(TCsvExportFormat.Create('csv', 'csv', #0));
+  TDataExport.RegisterFormat(TCsvExportFormat.Create('tsv', 'tsv', #9));
 end.

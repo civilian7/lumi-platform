@@ -47,7 +47,7 @@ const
 
 type
   /// <summary>싱크 하나의 설정.</summary>
-  TSCLogSinkConfig = record
+  TLogSinkConfig = record
     /// <summary>파일을 둘 폴더. 비면 파일을 쓰지 않는다(stdout 만).</summary>
     Dir: string;
     /// <summary>파일명 접두어. <c>app</c> · <c>access</c>.</summary>
@@ -65,13 +65,13 @@ type
     Stdout: Boolean;
 
     /// <summary>파일과 stdout 출력을 끄고, 파일명 접두어를 <c>app</c> 으로 두며, 파일 크기 상한과 큐 용량에 기본값을 적용한 설정을 반환한다.</summary>
-    class function Default: TSCLogSinkConfig; static;
+    class function Default: TLogSinkConfig; static;
   end;
 
   /// <summary>비동기 JSONL 싱크.</summary>
-  TSCLogSink = class
+  TLogSink = class
   strict private
-    FConfig: TSCLogSinkConfig;
+    FConfig: TLogSinkConfig;
     FCurrentPath: string;
     FDayKey: string;
     // 주의: <c>FDropped</c> 은 <b>아직 알리지 않은</b> 유실 수다 — 다음 줄에 실으면서 0 으로
@@ -114,7 +114,7 @@ type
   public
     /// <summary>싱크를 만든다. 아직 <c>TSCLog</c> 에 붙지 않는다.</summary>
     /// <param name="AConfig">설정.</param>
-    constructor Create(const AConfig: TSCLogSinkConfig);
+    constructor Create(const AConfig: TLogSinkConfig);
     destructor Destroy; override;
 
     /// <summary><c>TSCLog</c> 의 파일 쓰기를 끄고 이 싱크를 구독자로 건다.</summary>
@@ -182,9 +182,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCLogSinkConfig'}
+{$REGION 'TLogSinkConfig'}
 
-class function TSCLogSinkConfig.Default: TSCLogSinkConfig;
+class function TLogSinkConfig.Default: TLogSinkConfig;
 begin
   Result.Dir := '';
   Result.FilePrefix := 'app';
@@ -197,9 +197,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLogSink'}
+{$REGION 'TLogSink'}
 
-constructor TSCLogSink.Create(const AConfig: TSCLogSinkConfig);
+constructor TLogSink.Create(const AConfig: TLogSinkConfig);
 begin
   inherited Create;
   FConfig := AConfig;
@@ -252,7 +252,7 @@ begin
   FWriter.Start;
 end;
 
-destructor TSCLogSink.Destroy;
+destructor TLogSink.Destroy;
 begin
   { 주의: 붙어 있으면 먼저 뗀다 — 그대로 해제하면 TSCLog 가 해제된 구독자를 불렀다. }
   Detach;
@@ -292,7 +292,7 @@ begin
   inherited;
 end;
 
-procedure TSCLogSink.Attach;
+procedure TLogSink.Attach;
 begin
   // 주의: 되돌리기 위해 원래 값을 기억한다. 다른 앱이 파일 쓰기를 쓰고 있을 수 있다.
   FPrevFileEnabled := TSCLog.Instance.FileEnabled;
@@ -301,7 +301,7 @@ begin
   FAttached := True;
 end;
 
-procedure TSCLogSink.Detach;
+procedure TLogSink.Detach;
 begin
   if not FAttached then
     Exit;
@@ -311,7 +311,7 @@ begin
   TSCLog.Instance.FileEnabled := FPrevFileEnabled;
 end;
 
-function TSCLogSink.Count: Integer;
+function TLogSink.Count: Integer;
 begin
   Result := FTail - FHead;
   if Result < 0 then
@@ -320,7 +320,7 @@ begin
   end;
 end;
 
-function TSCLogSink.TryPush(const ALine: string): Boolean;
+function TLogSink.TryPush(const ALine: string): Boolean;
 begin
   FQueueLock.Enter;
   try
@@ -344,7 +344,7 @@ begin
   FWakeup.SetEvent;
 end;
 
-procedure TSCLogSink.DrainOnce;
+procedure TLogSink.DrainOnce;
 var
   LBatch: TArray<string>;
 begin
@@ -387,7 +387,7 @@ begin
   end;
 end;
 
-function TSCLogSink.PathFor(const ADayKey: string): string;
+function TLogSink.PathFor(const ADayKey: string): string;
 begin
   var LName := FConfig.FilePrefix;
   if FConfig.Instance <> '' then
@@ -398,7 +398,7 @@ begin
   Result := TPath.Combine(FConfig.Dir, Format('%s-%s.jsonl', [LName, ADayKey]));
 end;
 
-procedure TSCLogSink.EnsureStream;
+procedure TLogSink.EnsureStream;
 begin
   var LToday := FormatDateTime('yyyymmdd', TTimeZone.Local.ToUniversalTime(Now));
   if Assigned(FStream) and (LToday = FDayKey) then
@@ -427,7 +427,7 @@ begin
   FStream.Seek(0, soEnd);
 end;
 
-procedure TSCLogSink.RotateBySize;
+procedure TLogSink.RotateBySize;
 begin
   if (FConfig.MaxFileBytes <= 0) or (not Assigned(FStream)) then
   begin
@@ -458,7 +458,7 @@ begin
   EnforceTotalCap;
 end;
 
-procedure TSCLogSink.EnforceTotalCap;
+procedure TLogSink.EnforceTotalCap;
 begin
   if FConfig.MaxTotalBytes <= 0 then
   begin
@@ -515,7 +515,7 @@ begin
   end;
 end;
 
-procedure TSCLogSink.WriteToStdout(const ALine: string);
+procedure TLogSink.WriteToStdout(const ALine: string);
 begin
   if FStdoutBroken then
   begin
@@ -543,7 +543,7 @@ begin
   end;
 end;
 
-procedure TSCLogSink.WriteNow(const ALine: string);
+procedure TLogSink.WriteNow(const ALine: string);
 begin
   if FConfig.Stdout then
   begin
@@ -591,7 +591,7 @@ begin
   end;
 end;
 
-function TSCLogSink.EntryToJson(const AEntry: TLogEntry): string;
+function TLogSink.EntryToJson(const AEntry: TLogEntry): string;
 begin
   // 주의: <b>필드 매핑은 이 한 곳에만 둔다</b>(설계 §4.4). 나중에 OTLP 로 옮길 때 이 표만 본다.
   //   OTel Logs Data Model 을 짧은 키로: Timestamp→ts · SeverityText→lvl · Body→msg ·
@@ -612,13 +612,13 @@ begin
 
     // 주의: <b>지금 읽어야 한다.</b> 이 메서드는 <c>Log</c> 을 부른 스레드에서 동기로 불리므로
     //   threadvar 가 그 요청의 값이다. writer 스레드에서 읽으면 엉뚱한 요청의 id 가 붙는다.
-    var LTrace := TSCLogContext.TraceId;
+    var LTrace := TLogContext.TraceId;
     if LTrace <> '' then
     begin
       LDoc.S['trace_id'] := LTrace;
     end;
 
-    var LSpan := TSCLogContext.SpanId;
+    var LSpan := TLogContext.SpanId;
     if LSpan <> '' then
     begin
       LDoc.S['span_id'] := LSpan;
@@ -632,7 +632,7 @@ begin
   end;
 end;
 
-procedure TSCLogSink.HandleEntry(const AEntry: TLogEntry);
+procedure TLogSink.HandleEntry(const AEntry: TLogEntry);
 begin
   // 주의: <b>최상단을 통째로 감싼다.</b> SCLog 의 구독자 호출부에는 except 가 없어서,
   //   여기서 예외가 새면 Log 을 부른 업무 코드로 올라가고 뒤의 구독자도 건너뛴다.
@@ -662,7 +662,7 @@ begin
   end;
 end;
 
-procedure TSCLogSink.WriteRaw(const AJsonLine: string; const ASync: Boolean);
+procedure TLogSink.WriteRaw(const AJsonLine: string; const ASync: Boolean);
 begin
   try
     if ASync then
@@ -680,23 +680,23 @@ begin
   end;
 end;
 
-function TSCLogSink.Flush(const ATimeoutMs: Integer): Boolean;
+function TLogSink.Flush(const ATimeoutMs: Integer): Boolean;
 begin
   FWakeup.SetEvent;
   Result := FIdle.WaitFor(ATimeoutMs) = wrSignaled;
 end;
 
-function TSCLogSink.Dropped: Int64;
+function TLogSink.Dropped: Int64;
 begin
   Result := TInterlocked.Read(FDroppedTotal) + TInterlocked.Read(FDropped);
 end;
 
-function TSCLogSink.WriteErrors: Int64;
+function TLogSink.WriteErrors: Int64;
 begin
   Result := TInterlocked.Read(FWriteErrors);
 end;
 
-function TSCLogSink.QueueDepth: Integer;
+function TLogSink.QueueDepth: Integer;
 begin
   FQueueLock.Enter;
   try

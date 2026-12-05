@@ -17,7 +17,7 @@ uses
   Vcl.ActnList,   { TCustomAction — ActionChange 재정의 }
   Vcl.Controls,
   SCColor,
-  SCAnimEngine,   { TSCAnimHandle — 썸이 미끄러지는 트랙을 붙잡아 둔다 }
+  SCAnimEngine,   { TAnimHandle — 썸이 미끄러지는 트랙을 붙잡아 둔다 }
   SCBase,
   SCDirect2D,
   SCStyle,        { TSCStyleState — ResolveColors 인자 }
@@ -60,7 +60,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TSwitch = class(TSCCustomControl, ISCAccessible)
   strict private
-    FAnim: TSCAnimHandle;
+    FAnim: TAnimHandle;
     FAnimateMs: Integer;
     FAnimated: Boolean;
     FBorderColor: TColor;
@@ -141,24 +141,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -654,7 +654,7 @@ begin
   { 디자이너에서는 늘 즉시 이동한다 — 폼을 여는 동안 썸이 흘러가면 방해만 된다. }
   if not FAnimated or (csDesigning in ComponentState) or not HandleAllocated then
   begin
-    TSCAnimEngine.Cancel(FAnim);
+    TAnimEngine.Cancel(FAnim);
     FThumbPos := LTo;
     Invalidate;
 
@@ -662,11 +662,11 @@ begin
   end;
 
   LFrom := FThumbPos;
-  TSCAnimEngine.Cancel(FAnim);
+  TAnimEngine.Cancel(FAnim);
 
   { 주의: 캡처하는 변수는 var 블록에 둔다 — 인라인 변수를 익명 메서드가 캡처하면 컴파일 에러다. }
   LSelf := Self;
-  FAnim := TSCAnimEngine.Start(Self, FAnimateMs, ekOutCubic,
+  FAnim := TAnimEngine.Start(Self, FAnimateMs, ekOutCubic,
     procedure(AProgress: Single)
     begin
       LSelf.FThumbPos := SCLerpSingle(LFrom, LTo, AProgress);
@@ -883,7 +883,7 @@ begin
   end;
 end;
 
-function TSwitch.UIARole: TSCUIARole;
+function TSwitch.UIARole: TUIARole;
 begin
   Result := urCheckBox;
 end;
@@ -902,7 +902,7 @@ begin
   Result := '';
 end;
 
-function TSwitch.UIAPatterns: TSCUIAPatterns;
+function TSwitch.UIAPatterns: TUIAPatterns;
 begin
   Result := [upToggle];
 end;
@@ -917,7 +917,7 @@ begin
   // 스위치는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSwitch.UIAToggleState: TSCUIAToggle;
+function TSwitch.UIAToggleState: TUIAToggle;
 begin
   if FChecked then
   begin
@@ -944,7 +944,7 @@ begin
   // 스위치는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSwitch.UIAElements: TSCUIAElements;
+function TSwitch.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -980,10 +980,10 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSwitch.UIARange: TSCUIARange;
+function TSwitch.UIARange: TUIARange;
 begin
   // 스위치는 RangeValue 패턴 미지원(Toggle 패턴만 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSwitch.UIARangeSetValue(const AValue: Double);

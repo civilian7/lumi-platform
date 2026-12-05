@@ -14,7 +14,7 @@ uses
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
   Vcl.Controls,
   SCColor,
-  SCProperty,     { TSCProperty — Line 그룹 프로퍼티 }
+  SCProperty,     { TProperty — Line 그룹 프로퍼티 }
   SCBase,
   SCTheme,
   SCUIAProvider;
@@ -55,7 +55,7 @@ type
   ///   은 <b>손대지 않은 폼에서도 매번 <c>.dfm</c> 에 기록된다</b>. 그래서 <c>stored</c> 판정
   ///   함수를 둔다.</para>
   /// </remarks>
-  TDividerLine = class(TSCProperty)
+  TDividerLine = class(TProperty)
   strict private
     FAlpha: Single;
     FColor: TColor;
@@ -86,7 +86,7 @@ type
   ///   선의 색·굵기·모양·불투명도는 <see cref="TDivider.Line"/> 그룹으로 제어합니다.
   ///
   ///   HWND 가 없는 그래픽 컨트롤이라 OS 가 스스로 발견하지 못한다 — UIA 에는 부모 SC 컨트롤의
-  ///   <b>프래그먼트</b>로 노출된다(<c>TSCUIAProvider.AppendGraphicChildren</c>).
+  ///   <b>프래그먼트</b>로 노출된다(<c>TUIAProvider.AppendGraphicChildren</c>).
   ///   따라서 <b>부모가 SC 컨트롤일 때만</b> 접근성 트리에 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
@@ -129,26 +129,26 @@ type
     // 곧 섹션 제목이라 스크린 리더가 읽어야 한다. 패턴은 없다(그래픽 자식은 Id 위임 경로가
     // 없어 패턴을 광고하면 죽은 패턴이 된다 — SCUIAProvider.AppendGraphicChildren 주석 참조).
     /// <summary>UIA 역할 — 캡션이 있으면 텍스트, 없으면 장식용 그룹.</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — 캡션(없으면 Hint → 컴포넌트 Name).</summary>
     function  UIAName: string;
     /// <summary>UIA Value — 캡션과 동일(읽기 전용).</summary>
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-function TDivider.UIARole: TSCUIARole;
+function TDivider.UIARole: TUIARole;
 begin
   // 캡션이 있으면 섹션 제목처럼 읽혀야 하므로 텍스트.
   if FCaption <> '' then
@@ -552,7 +552,7 @@ begin
   Result := FCaption;
 end;
 
-function TDivider.UIAPatterns: TSCUIAPatterns;
+function TDivider.UIAPatterns: TUIAPatterns;
 begin
   // 패턴 없음 — 구분선은 조작 대상이 아니다.
   Result := [];
@@ -568,7 +568,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TDivider.UIAToggleState: TSCUIAToggle;
+function TDivider.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -588,7 +588,7 @@ begin
   // 읽기 전용 — 무동작.
 end;
 
-function TDivider.UIAElements: TSCUIAElements;
+function TDivider.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -623,9 +623,9 @@ begin
   // 내부 요소 없음.
 end;
 
-function TDivider.UIARange: TSCUIARange;
+function TDivider.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TDivider.UIARangeSetValue(const AValue: Double);

@@ -89,24 +89,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — UIA 장식용 Pane(도형은 상호작용 요소가 아님).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -408,7 +408,7 @@ begin
   end;
 end;
 
-function TShape.UIARole: TSCUIARole;
+function TShape.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -427,7 +427,7 @@ begin
   Result := '';
 end;
 
-function TShape.UIAPatterns: TSCUIAPatterns;
+function TShape.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -442,7 +442,7 @@ begin
   // 장식용 도형 — Invoke 패턴 미지원(무동작).
 end;
 
-function TShape.UIAToggleState: TSCUIAToggle;
+function TShape.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -462,7 +462,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TShape.UIAElements: TSCUIAElements;
+function TShape.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -497,9 +497,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TShape.UIARange: TSCUIARange;
+function TShape.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TShape.UIARangeSetValue(const AValue: Double);

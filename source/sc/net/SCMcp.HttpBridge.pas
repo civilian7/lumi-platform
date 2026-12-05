@@ -36,7 +36,7 @@ const
 
 type
   /// <summary>HTTP 한 번의 결과.</summary>
-  TSCMcpBridgeHttpResult = record
+  TMcpBridgeHttpResult = record
     /// <summary>응답 본문.</summary>
     Body: string;
     /// <summary>응답의 Content-Type.</summary>
@@ -48,16 +48,16 @@ type
   end;
 
   /// <summary>본문을 서버에 POST 한다. 닿지 못하면 False, 답을 기다리다 실패했으면 AResult.Delivered 를 True 로.</summary>
-  TSCMcpBridgeSend = reference to function(const ABody: string; out AResult: TSCMcpBridgeHttpResult): Boolean;
+  TMcpBridgeSend = reference to function(const ABody: string; out AResult: TMcpBridgeHttpResult): Boolean;
 
   /// <summary>앱을 띄운다. 프로세스를 만들었으면 True.</summary>
-  TSCMcpBridgeLaunch = reference to function: Boolean;
+  TMcpBridgeLaunch = reference to function: Boolean;
 
   /// <summary>밀리초만큼 기다린다.</summary>
-  TSCMcpBridgeWait = reference to procedure(AMs: Integer);
+  TMcpBridgeWait = reference to procedure(AMs: Integer);
 
   /// <summary>한 번 넘긴 결과.</summary>
-  TSCMcpBridgeForward = (
+  TMcpBridgeForward = (
     bfwOk,
     bfwUnreachable,
     bfwBadReply,
@@ -66,7 +66,7 @@ type
   );
 
   /// <summary>앱이 꺼져 있어도 tools/list 에 낼 도구 하나.</summary>
-  TSCMcpBridgeTool = record
+  TMcpBridgeTool = record
     /// <summary>설명.</summary>
     Description: string;
     /// <summary>이름.</summary>
@@ -76,7 +76,7 @@ type
   end;
 
   /// <summary>앱마다 다른 것 — 이름·판·도구 목록·띄울 exe·안내 문구.</summary>
-  TSCMcpBridgeConfig = record
+  TMcpBridgeConfig = record
     /// <summary>띄울 때 줄 인자(예: '--mcp').</summary>
     AppArgs: string;
     /// <summary>띄울 exe. 상대 경로면 다리 exe 의 폴더 기준. 빈 글이면 띄우지 않는다.</summary>
@@ -101,7 +101,7 @@ type
     /// <summary>initialize 의 serverInfo.version.</summary>
     ServerVersion: string;
     /// <summary>tools/list 에 낼 도구.</summary>
-    Tools: TArray<TSCMcpBridgeTool>;
+    Tools: TArray<TMcpBridgeTool>;
     /// <summary>401 일 때의 안내. 빈 글이면 기본 문구.</summary>
     UnauthorizedText: string;
     /// <summary>닿지 못했거나 남의 응답일 때의 안내. 빈 글이면 기본 문구.</summary>
@@ -114,11 +114,11 @@ type
     /// <param name="ADefaultPort">기본 포트.</param>
     /// <returns>설정.</returns>
     class function Create(const AServerName, AAppTitle, AAppExe: string;
-      ADefaultPort: Integer): TSCMcpBridgeConfig; static;
+      ADefaultPort: Integer): TMcpBridgeConfig; static;
   end;
 
   /// <summary>stdin 바이트를 줄로 자르는 버퍼. 바이트로 모은 뒤 자르므로 읽기 덩이 경계에서 UTF-8 글자가 잘려도 깨지지 않는다.</summary>
-  TSCMcpLineBuffer = record
+  TMcpLineBuffer = record
   private
     FPending: TBytes;
   public
@@ -133,13 +133,13 @@ type
   end;
 
   /// <summary>다리의 판단. 한 스레드에서 줄마다 Handle 을 부른다.</summary>
-  TSCMcpHttpBridge = class
+  TMcpHttpBridge = class
   private
-    FConfig: TSCMcpBridgeConfig;
-    FLaunch: TSCMcpBridgeLaunch;
-    FSend: TSCMcpBridgeSend;
-    FWait: TSCMcpBridgeWait;
-    function  Forward(const ALine: string; out AReply: string): TSCMcpBridgeForward;
+    FConfig: TMcpBridgeConfig;
+    FLaunch: TMcpBridgeLaunch;
+    FSend: TMcpBridgeSend;
+    FWait: TMcpBridgeWait;
+    function  Forward(const ALine: string; out AReply: string): TMcpBridgeForward;
     function  ForwardAfterLaunch(const ALine: string; out AReply: string; out ANotice: string): Boolean;
     function  InitializeResult(const AWantVersion: string): string;
     function  LaunchFailedText: string;
@@ -154,8 +154,8 @@ type
     /// <param name="ASend">서버에 POST 하는 함수.</param>
     /// <param name="ALaunch">서버에 닿지 못할 때 앱을 띄우는 함수. nil 이면 띄우지 않고 곧바로 안내한다.</param>
     /// <param name="AWait">다시 보내기 전에 기다리는 함수. nil 이면 기다리지 않는다.</param>
-    constructor Create(const AConfig: TSCMcpBridgeConfig; const ASend: TSCMcpBridgeSend;
-      const ALaunch: TSCMcpBridgeLaunch = nil; const AWait: TSCMcpBridgeWait = nil);
+    constructor Create(const AConfig: TMcpBridgeConfig; const ASend: TMcpBridgeSend;
+      const ALaunch: TMcpBridgeLaunch = nil; const AWait: TMcpBridgeWait = nil);
 
     /// <summary>stdin 의 한 줄(JSON-RPC 메시지 하나)을 처리한다.</summary>
     /// <param name="ALine">디코드·트림한 줄.</param>
@@ -167,7 +167,7 @@ type
     /// <returns>종료 코드. 정상 0, 처리하지 못한 예외 1(까닭은 stderr).</returns>
     /// <remarks>stdout 에는 JSON-RPC 메시지만 쓴다 — 다른 글이 한 줄이라도 섞이면 클라이언트가 끊는다.
     ///   토큰은 요청마다 --token-file 에서 읽는다. 앱의 다리 .dpr 은 설정을 채워 이것 하나를 부른다.</remarks>
-    class function Run(const AConfig: TSCMcpBridgeConfig): Integer; static;
+    class function Run(const AConfig: TMcpBridgeConfig): Integer; static;
   end;
 
 /// <summary>토큰 파일에서 Authorization 헤더 값을 만든다.</summary>
@@ -193,7 +193,7 @@ procedure SCMcpBridgeParseArgs(const AArgs: TArray<string>; ADefaultPort: Intege
 /// <param name="ABridge">판단.</param>
 /// <param name="ABytes">줄 바이트.</param>
 /// <returns>쓸 한 줄. 깨진 UTF-8 이면 -32700(id null). 빈 줄·알림이면 빈 글.</returns>
-function SCMcpBridgeProcessLine(ABridge: TSCMcpHttpBridge; const ABytes: TBytes): string;
+function SCMcpBridgeProcessLine(ABridge: TMcpHttpBridge; const ABytes: TBytes): string;
 
 implementation
 
@@ -294,7 +294,7 @@ begin
 end;
 
 // SSE 면 마지막 data: 줄의 JSON 을, 아니면 본문을 그대로.
-function ExtractJson(const AResult: TSCMcpBridgeHttpResult): string;
+function ExtractJson(const AResult: TMcpBridgeHttpResult): string;
 begin
   if not AResult.ContentType.StartsWith('text/event-stream', True) then
   begin
@@ -418,7 +418,7 @@ begin
 
   var LToken: string;
 
-  if TSCMcpToken.ReadFile(ATokenFile, LToken) then
+  if TMcpToken.ReadFile(ATokenFile, LToken) then
   begin
     Result := 'Bearer ' + LToken;
   end;
@@ -472,7 +472,7 @@ begin
   end;
 end;
 
-function SCMcpBridgeProcessLine(ABridge: TSCMcpHttpBridge; const ABytes: TBytes): string;
+function SCMcpBridgeProcessLine(ABridge: TMcpHttpBridge; const ABytes: TBytes): string;
 begin
   Result := '';
 
@@ -499,11 +499,11 @@ begin
   Result := ABridge.Handle(LLine);
 end;
 
-procedure RunLoop(ABridge: TSCMcpHttpBridge; AErr: THandle; const APrefix: string);
+procedure RunLoop(ABridge: TMcpHttpBridge; AErr: THandle; const APrefix: string);
 begin
   var LOut := GetStdHandle(STD_OUTPUT_HANDLE);
   var LIn := GetStdHandle(STD_INPUT_HANDLE);
-  var LBuffer := Default(TSCMcpLineBuffer);
+  var LBuffer := Default(TMcpLineBuffer);
   var LChunk: TBytes;
   SetLength(LChunk, 65536);
 
@@ -544,8 +544,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCMcpLineBuffer'}
-procedure TSCMcpLineBuffer.Append(const AChunk: TBytes; ACount: Integer);
+{$REGION 'TMcpLineBuffer'}
+procedure TMcpLineBuffer.Append(const AChunk: TBytes; ACount: Integer);
 begin
   if ACount <= 0 then
   begin
@@ -555,7 +555,7 @@ begin
   FPending := FPending + Copy(AChunk, 0, ACount);
 end;
 
-function TSCMcpLineBuffer.TakeLines(AEof: Boolean): TArray<TBytes>;
+function TMcpLineBuffer.TakeLines(AEof: Boolean): TArray<TBytes>;
 begin
   Result := nil;
 
@@ -581,11 +581,11 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMcpBridgeConfig'}
-class function TSCMcpBridgeConfig.Create(const AServerName, AAppTitle, AAppExe: string;
-  ADefaultPort: Integer): TSCMcpBridgeConfig;
+{$REGION 'TMcpBridgeConfig'}
+class function TMcpBridgeConfig.Create(const AServerName, AAppTitle, AAppExe: string;
+  ADefaultPort: Integer): TMcpBridgeConfig;
 begin
-  Result := Default(TSCMcpBridgeConfig);
+  Result := Default(TMcpBridgeConfig);
   Result.ServerName := AServerName;
   Result.ServerVersion := '1';
   Result.AppTitle := AAppTitle;
@@ -595,9 +595,9 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMcpHttpBridge'}
-constructor TSCMcpHttpBridge.Create(const AConfig: TSCMcpBridgeConfig; const ASend: TSCMcpBridgeSend;
-  const ALaunch: TSCMcpBridgeLaunch; const AWait: TSCMcpBridgeWait);
+{$REGION 'TMcpHttpBridge'}
+constructor TMcpHttpBridge.Create(const AConfig: TMcpBridgeConfig; const ASend: TMcpBridgeSend;
+  const ALaunch: TMcpBridgeLaunch; const AWait: TMcpBridgeWait);
 begin
   inherited Create;
   FConfig := AConfig;
@@ -606,12 +606,12 @@ begin
   FWait := AWait;
 end;
 
-function TSCMcpHttpBridge.Forward(const ALine: string; out AReply: string): TSCMcpBridgeForward;
+function TMcpHttpBridge.Forward(const ALine: string; out AReply: string): TMcpBridgeForward;
 begin
   AReply := '';
 
   // 주의: initialize 를 먼저 보내지 않는다 — 앱 서버는 무상태라 tools/call 을 곧바로 받는다.
-  var LResult: TSCMcpBridgeHttpResult;
+  var LResult: TMcpBridgeHttpResult;
 
   if not FSend(ALine, LResult) then
   begin
@@ -636,7 +636,7 @@ begin
     Exit(bfwBadReply);
   end;
 
-  var LObj := TSCJsonHelper.TryParseObj(ExtractJson(LResult));
+  var LObj := TJsonHelper.TryParseObj(ExtractJson(LResult));
 
   if not Assigned(LObj) then
   begin
@@ -652,7 +652,7 @@ begin
   Result := bfwOk;
 end;
 
-function TSCMcpHttpBridge.ForwardAfterLaunch(const ALine: string; out AReply: string;
+function TMcpHttpBridge.ForwardAfterLaunch(const ALine: string; out AReply: string;
   out ANotice: string): Boolean;
 begin
   AReply := '';
@@ -706,11 +706,11 @@ begin
   ANotice := LaunchTimeoutText;
 end;
 
-function TSCMcpHttpBridge.Handle(const ALine: string): string;
+function TMcpHttpBridge.Handle(const ALine: string): string;
 begin
   Result := '';
 
-  var LReq := TSCJsonHelper.TryParseObj(ALine);
+  var LReq := TJsonHelper.TryParseObj(ALine);
 
   if not Assigned(LReq) then
   begin
@@ -787,7 +787,7 @@ begin
   end;
 end;
 
-function TSCMcpHttpBridge.InitializeResult(const AWantVersion: string): string;
+function TMcpHttpBridge.InitializeResult(const AWantVersion: string): string;
 begin
   var LVersion := KNOWN_VERSIONS[0];
 
@@ -811,7 +811,7 @@ begin
   end;
 end;
 
-function TSCMcpHttpBridge.LaunchFailedText: string;
+function TMcpHttpBridge.LaunchFailedText: string;
 begin
   if FConfig.LaunchFailedText <> '' then
   begin
@@ -821,7 +821,7 @@ begin
   Result := SRes(@SMcpBridgeLaunchFailed, [FConfig.AppTitle, ExtractFileName(FConfig.AppExe)]);
 end;
 
-function TSCMcpHttpBridge.LaunchTimeoutText: string;
+function TMcpHttpBridge.LaunchTimeoutText: string;
 begin
   if FConfig.LaunchTimeoutText <> '' then
   begin
@@ -831,7 +831,7 @@ begin
   Result := SRes(@SMcpBridgeLaunchTimeout, [FConfig.AppTitle]);
 end;
 
-function TSCMcpHttpBridge.NoAnswerText: string;
+function TMcpHttpBridge.NoAnswerText: string;
 begin
   if FConfig.NoAnswerText <> '' then
   begin
@@ -841,7 +841,7 @@ begin
   Result := SRes(@SMcpBridgeNoAnswer, [FConfig.AppTitle]);
 end;
 
-class function TSCMcpHttpBridge.Run(const AConfig: TSCMcpBridgeConfig): Integer;
+class function TMcpHttpBridge.Run(const AConfig: TMcpBridgeConfig): Integer;
 var
   // 주의: 전송·띄우기 함수가 잡는다 — 클로저가 캡처하는 변수는 var 블록에 둔다.
   LAppArgs: string;
@@ -879,7 +879,7 @@ begin
       LExe := TPath.Combine(ExtractFilePath(ParamStr(0)), LExe);
     end;
 
-    var LLaunch: TSCMcpBridgeLaunch := nil;
+    var LLaunch: TMcpBridgeLaunch := nil;
 
     if LExe <> '' then
     begin
@@ -890,10 +890,10 @@ begin
         end;
     end;
 
-    var LBridge := TSCMcpHttpBridge.Create(AConfig,
-      function(const ABody: string; out AResult: TSCMcpBridgeHttpResult): Boolean
+    var LBridge := TMcpHttpBridge.Create(AConfig,
+      function(const ABody: string; out AResult: TMcpBridgeHttpResult): Boolean
       begin
-        AResult := Default(TSCMcpBridgeHttpResult);
+        AResult := Default(TMcpBridgeHttpResult);
 
         // 주의: 닿았는지는 걸린 시간으로 가른다. 루프백에서 연결 거부는 즉시 오고, 듣는
         //   소켓이 있으면 연결은 곧바로 맺어진다 — 연결 상한을 넘겨서야 실패했다면 요청은 이미 들어갔고 답만 못 받은
@@ -962,7 +962,7 @@ begin
   end;
 end;
 
-function TSCMcpHttpBridge.ToolsListResult: string;
+function TMcpHttpBridge.ToolsListResult: string;
 begin
   var LRes := TJsonObject.Create;
   try
@@ -974,7 +974,7 @@ begin
       LTool.S['name'] := LDef.Name;
       LTool.S['description'] := LDef.Description;
 
-      var LSchema := TSCJsonHelper.TryParseObj(LDef.SchemaJson);
+      var LSchema := TJsonHelper.TryParseObj(LDef.SchemaJson);
 
       if Assigned(LSchema) then
       begin
@@ -994,7 +994,7 @@ begin
   end;
 end;
 
-function TSCMcpHttpBridge.UnauthorizedText: string;
+function TMcpHttpBridge.UnauthorizedText: string;
 begin
   if FConfig.UnauthorizedText <> '' then
   begin
@@ -1009,7 +1009,7 @@ begin
   Result := SRes(@SMcpBridgeUnauthorized, [FConfig.AppTitle]);
 end;
 
-function TSCMcpHttpBridge.UnreachableText: string;
+function TMcpHttpBridge.UnreachableText: string;
 begin
   if FConfig.UnreachableText <> '' then
   begin

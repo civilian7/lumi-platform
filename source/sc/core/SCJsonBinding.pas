@@ -2,7 +2,7 @@
 ///   JSON 배열(REST 응답)을 <c>TDataSet</c> <b>없이</b> data-aware 컨트롤에 직결하는 소스.
 /// </summary>
 /// <remarks>
-///   주의: <b>이 유닛이 계약의 시험대다.</b> <c>ISCFieldBinding</c>/<c>ISCDataCursor</c> 가 정말
+///   주의: <b>이 유닛이 계약의 시험대다.</b> <c>IFieldBinding</c>/<c>IDataCursor</c> 가 정말
 ///   소스 중립이라면, 여기서 <c>Data.DB</c> 를 한 줄도 쓰지 않고 컨트롤을 붙일 수 있어야
 ///   한다. 실제로 이 유닛은 FBCore 소속이라 <c>dbrtl</c>/<c>vcldb</c> 를 아예 못 본다 —
 ///   컴파일이 곧 증명이다.
@@ -29,10 +29,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCJsonSource = class;
+  TJsonSource = class;
 
   /// <summary>
-  ///   <see cref="TSCJsonSource"/> 의 필드 하나에 대한 바인딩.
+  ///   <see cref="TJsonSource"/> 의 필드 하나에 대한 바인딩.
   /// </summary>
   /// <remarks>
   ///   소스를 <b>소유하지 않는다</b> — 소스가 먼저 사라지면 이 객체는 미바인딩으로 동작한다.
@@ -43,9 +43,9 @@ type
   ///   (그리드 셀). 따라다니는 바인딩을 그리드에 쓰면 커서가 움직일 때마다 편집 대상이
   ///   바뀐다.</para>
   /// </remarks>
-  TSCJsonFieldBinding = class(TInterfacedObject, ISCFieldBinding)
+  TJsonFieldBinding = class(TInterfacedObject, IFieldBinding)
   private
-    [Weak] FSource: TSCJsonSource;
+    [Weak] FSource: TJsonSource;
     FFieldName: string;
     /// <summary>고정 행 번호. 음수면 소스의 현재 레코드를 따라간다.</summary>
     FRecNo: Integer;
@@ -60,17 +60,17 @@ type
     /// <param name="ASource">대상 소스. <b>소유하지 않는다.</b></param>
     /// <param name="AFieldName">바인딩할 필드(JSON 속성)명.</param>
     /// <param name="ARecNo">고정할 0-based 행. 음수면 현재 레코드를 따라간다.</param>
-    constructor Create(ASource: TSCJsonSource; const AFieldName: string;
+    constructor Create(ASource: TJsonSource; const AFieldName: string;
       ARecNo: Integer = -1);
     destructor Destroy; override;
 
-    { ISCFieldBinding }
+    { IFieldBinding }
     /// <summary>소스와 대상 레코드가 있고, 비어 있지 않은 속성명이 필드 스키마에 등록돼 있으면 True 다.</summary>
     function  IsBound: Boolean;
     /// <summary>바인딩을 만들 때 지정한 JSON 속성명을 돌려준다.</summary>
     function  FieldName: string;
     /// <summary>소스 스키마에서 이 속성의 필드 정보를 돌려준다. 등록된 필드를 찾지 못하면 기본값.</summary>
-    function  FieldInfo: TSCFieldInfo;
+    function  FieldInfo: TFieldInfo;
     /// <summary>편집 중 보류한 문자열이 있으면 그 값을, 그 외에는 대상 레코드의 속성 값을 문자열로 돌려준다.</summary>
     function  GetText: string;
     /// <summary>수정할 수 있으면 대상 속성에 값을 쓴다. 편집 중이면 커밋까지 보류한다.</summary>
@@ -112,26 +112,26 @@ type
     /// <remarks>주의: 현재 레코드를 따라가는 바인딩은 커서를 옮긴 뒤 커밋하면 이동한 행에 값을 쓴다.</remarks>
     procedure CommitRecord;
     /// <summary>소스가 지원하는 데이터 작업을 돌려준다. 소스가 없으면 빈 집합.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
     { 관측은 소스가 관리한다 — 필드 바인딩은 위임만 한다. 레코드 이동은 모든 필드에
       영향을 주므로 관측 대상이 필드가 아니라 소스인 것이 맞다. }
     /// <summary>값·위치 변화를 받을 관측자를 소스에 등록한다. 소스가 없으면 무시한다.</summary>
-    procedure AddObserver(const AObserver: ISCDataObserver);
+    procedure AddObserver(const AObserver: IDataObserver);
     /// <summary>소스에서 값·위치 변화 관측자를 해제한다. 소스가 없으면 무시한다.</summary>
-    procedure RemoveObserver(const AObserver: ISCDataObserver);
+    procedure RemoveObserver(const AObserver: IDataObserver);
   end;
 
   /// <summary>
   ///   JSON 객체 배열 위의 커서. 레코드 이동과 필드 값 접근을 제공합니다.
   /// </summary>
-  TSCJsonSource = class(TInterfacedObject, ISCDataCursor)
+  TJsonSource = class(TInterfacedObject, IDataCursor)
   private
     FArray: TJsonArray;
     FOwnsArray: Boolean;
     FRecNo: Integer;
-    FFields: TArray<TSCFieldInfo>;
+    FFields: TArray<TFieldInfo>;
     FReadOnly: Boolean;
-    FObservers: TArray<ISCDataObserver>;
+    FObservers: TArray<IDataObserver>;
     /// <summary>편집 중인 필드 바인딩 수. <c>State</c> 가 이것으로 답한다.</summary>
     FEditingCount: Integer;
     /// <summary>등록된 관측자 모두에게 변화를 알린다.</summary>
@@ -166,13 +166,13 @@ type
     /// <summary>이 소스의 필드 하나에 대한 바인딩을 만듭니다.</summary>
     /// <param name="AFieldName">JSON 속성명.</param>
     /// <returns>필드 바인딩. 필드가 없어도 객체는 만들어지고 <c>IsBound</c> 가 False 다.</returns>
-    function  BindField(const AFieldName: string): ISCFieldBinding;
+    function  BindField(const AFieldName: string): IFieldBinding;
 
-    { ISCDataCursor }
+    { IDataCursor }
     /// <summary>첫 레코드의 JSON 키로 만든 스키마에 등록된 필드 수를 돌려준다.</summary>
     function  FieldCount: Integer;
     /// <summary>0-based 인덱스로 스키마의 필드 정보를 돌려준다. 범위 밖이면 기본값.</summary>
-    function  FieldInfo(AIndex: Integer): TSCFieldInfo;
+    function  FieldInfo(AIndex: Integer): TFieldInfo;
     /// <summary>대소문자를 구분하지 않고 스키마에서 일치하는 첫 필드의 0-based 인덱스를 찾는다. 없으면 -1.</summary>
     function  IndexOfField(const AName: string): Integer;
     /// <summary>소스 JSON 배열의 원소 수를 돌려준다. 배열이 없으면 0.</summary>
@@ -196,7 +196,7 @@ type
     /// <summary>커서를 옮기지 않고 지정 행의 필드 값이 JSON null 이거나 없는지 확인한다. 음수 행은 True.</summary>
     function  IsNullAt(ARecNo, AField: Integer): Boolean;
     /// <summary>배열이 없으면 <c>dstInactive</c>, 편집 중인 필드가 있으면 <c>dstEdit</c>, 그 외에는 <c>dstBrowse</c> 를 돌려준다.</summary>
-    function  State: TSCDataState;
+    function  State: TDataState;
     { 주의: 무동작이다. 배열 인덱싱은 현재 위치를 건드리지 않으므로 막을 것도 되돌릴 것도 없다.
       데이터셋 어댑터가 DisableControls + RecNo 복원을 하는 자리이며, 여기가 비어 있다는
       것이 스캔 개념이 소스별 사정이라는 증거다. }
@@ -205,9 +205,9 @@ type
     /// <summary>스캔 중 커서가 이동하지 않으므로 스캔을 끝낼 때 위치를 복원하지 않는다.</summary>
     procedure EndScan;
     /// <summary>스키마의 지정 필드에 대해 새 행 바인딩을 만든다. 행 번호가 음수면 현재 레코드를 따라간다.</summary>
-    function  BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+    function  BindFieldAt(ARecNo, AField: Integer): IFieldBinding;
     /// <summary>레코드 이동은 항상 지원하며, 읽기 전용이 아니면 편집도 지원한다.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
 
     /// <summary>필드 값을 문자열로 씁니다(현재 레코드).</summary>
     /// <param name="AFieldName">JSON 속성명.</param>
@@ -240,10 +240,10 @@ type
 
     /// <summary>값·위치 변화를 받을 관측자를 등록합니다.</summary>
     /// <param name="AObserver">등록할 관측자. 중복 등록은 무시됩니다.</param>
-    procedure AddObserver(const AObserver: ISCDataObserver);
+    procedure AddObserver(const AObserver: IDataObserver);
     /// <summary>관측자를 뗍니다. 없는 것을 떼도 무해합니다.</summary>
     /// <param name="AObserver">뗄 관측자.</param>
-    procedure RemoveObserver(const AObserver: ISCDataObserver);
+    procedure RemoveObserver(const AObserver: IDataObserver);
     /// <summary>필드 바인딩이 DOM 을 직접 고친 뒤 부릅니다(타입별 접근자 경로).</summary>
     procedure NotifyFromBinding;
 
@@ -254,7 +254,7 @@ type
 implementation
 
 { JSON 타입 → 소스 중립 논리 타입. }
-function JsonTypeToDataType(AType: TJsonDataType): TSCDataType;
+function JsonTypeToDataType(AType: TJsonDataType): TDataType;
 begin
   case AType of
     jdtString:
@@ -277,9 +277,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCJsonSource'}
+{$REGION 'TJsonSource'}
 
-constructor TSCJsonSource.Create(const AJson: string; AReadOnly: Boolean);
+constructor TJsonSource.Create(const AJson: string; AReadOnly: Boolean);
 begin
   inherited Create;
 
@@ -296,7 +296,7 @@ begin
   BuildFields;
 end;
 
-constructor TSCJsonSource.Create(AArray: TJsonArray; AOwnsArray: Boolean; AReadOnly: Boolean);
+constructor TJsonSource.Create(AArray: TJsonArray; AOwnsArray: Boolean; AReadOnly: Boolean);
 begin
   inherited Create;
 
@@ -313,7 +313,7 @@ begin
   BuildFields;
 end;
 
-destructor TSCJsonSource.Destroy;
+destructor TJsonSource.Destroy;
 begin
   if FOwnsArray then
   begin
@@ -323,7 +323,7 @@ begin
   inherited;
 end;
 
-procedure TSCJsonSource.BuildFields;
+procedure TJsonSource.BuildFields;
 begin
   FFields := nil;
   if (FArray = nil) or (FArray.Count = 0) then
@@ -345,7 +345,7 @@ begin
   begin
     var LName := LObj.Names[I];
 
-    FFields[I] := Default(TSCFieldInfo);
+    FFields[I] := Default(TFieldInfo);
     FFields[I].Name := LName;
     FFields[I].DataType := JsonTypeToDataType(LObj.Types[LName]);
     FFields[I].ReadOnly := FReadOnly;
@@ -353,12 +353,12 @@ begin
   end;
 end;
 
-function TSCJsonSource.CurrentObject: TJsonObject;
+function TJsonSource.CurrentObject: TJsonObject;
 begin
   Result := RecordAt(-1);
 end;
 
-function TSCJsonSource.RecordAt(ARecNo: Integer): TJsonObject;
+function TJsonSource.RecordAt(ARecNo: Integer): TJsonObject;
 begin
   Result := nil;
 
@@ -377,7 +377,7 @@ begin
   Result := FArray.O[LRecNo];
 end;
 
-procedure TSCJsonSource.NoteFieldEditing(ABegin: Boolean);
+procedure TJsonSource.NoteFieldEditing(ABegin: Boolean);
 begin
   if ABegin then
   begin
@@ -392,7 +392,7 @@ begin
   end;
 end;
 
-procedure TSCJsonSource.AddObserver(const AObserver: ISCDataObserver);
+procedure TJsonSource.AddObserver(const AObserver: IDataObserver);
 begin
   if AObserver = nil then
   begin
@@ -410,7 +410,7 @@ begin
   FObservers := FObservers + [AObserver];
 end;
 
-procedure TSCJsonSource.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TJsonSource.RemoveObserver(const AObserver: IDataObserver);
 begin
   for var I := 0 to High(FObservers) do
   begin
@@ -423,7 +423,7 @@ begin
   end;
 end;
 
-procedure TSCJsonSource.NotifyObservers;
+procedure TJsonSource.NotifyObservers;
 begin
   { 주의: 사본을 돌린다 — 핸들러가 도중에 관측자를 떼면(컨트롤 해제 등) 원본을 순회하던
     인덱스가 어긋난다. }
@@ -435,37 +435,37 @@ begin
   end;
 end;
 
-procedure TSCJsonSource.NotifyFromBinding;
+procedure TJsonSource.NotifyFromBinding;
 begin
   NotifyObservers;
 end;
 
-function TSCJsonSource.CurrentRecord: TJsonObject;
+function TJsonSource.CurrentRecord: TJsonObject;
 begin
   Result := CurrentObject;
 end;
 
-function TSCJsonSource.BindField(const AFieldName: string): ISCFieldBinding;
+function TJsonSource.BindField(const AFieldName: string): IFieldBinding;
 begin
-  Result := TSCJsonFieldBinding.Create(Self, AFieldName);
+  Result := TJsonFieldBinding.Create(Self, AFieldName);
 end;
 
-function TSCJsonSource.FieldCount: Integer;
+function TJsonSource.FieldCount: Integer;
 begin
   Result := Length(FFields);
 end;
 
-function TSCJsonSource.FieldInfo(AIndex: Integer): TSCFieldInfo;
+function TJsonSource.FieldInfo(AIndex: Integer): TFieldInfo;
 begin
   if (AIndex < 0) or (AIndex > High(FFields)) then
   begin
-    Exit(Default(TSCFieldInfo));
+    Exit(Default(TFieldInfo));
   end;
 
   Result := FFields[AIndex];
 end;
 
-function TSCJsonSource.IndexOfField(const AName: string): Integer;
+function TJsonSource.IndexOfField(const AName: string): Integer;
 begin
   for var I := 0 to High(FFields) do
   begin
@@ -478,7 +478,7 @@ begin
   Result := -1;
 end;
 
-function TSCJsonSource.RecordCount: Integer;
+function TJsonSource.RecordCount: Integer;
 begin
   if FArray = nil then
   begin
@@ -488,12 +488,12 @@ begin
   Result := FArray.Count;
 end;
 
-function TSCJsonSource.RecNo: Integer;
+function TJsonSource.RecNo: Integer;
 begin
   Result := FRecNo;
 end;
 
-procedure TSCJsonSource.MoveTo(ARecNo: Integer);
+procedure TJsonSource.MoveTo(ARecNo: Integer);
 begin
   if (FArray = nil) or (ARecNo < 0) or (ARecNo >= FArray.Count) then
   begin
@@ -504,24 +504,24 @@ begin
   NotifyObservers;
 end;
 
-function TSCJsonSource.HasValue(const AFieldName: string): Boolean;
+function TJsonSource.HasValue(const AFieldName: string): Boolean;
 begin
   Result := HasValueAt(-1, AFieldName);
 end;
 
-function TSCJsonSource.HasValueAt(ARecNo: Integer; const AFieldName: string): Boolean;
+function TJsonSource.HasValueAt(ARecNo: Integer; const AFieldName: string): Boolean;
 begin
   var LObj := RecordAt(ARecNo);
   Result := (LObj <> nil) and LObj.Contains(AFieldName) and
     (LObj.Types[AFieldName] <> jdtNone);
 end;
 
-function TSCJsonSource.GetFieldText(const AFieldName: string): string;
+function TJsonSource.GetFieldText(const AFieldName: string): string;
 begin
   Result := GetFieldTextAt(-1, AFieldName);
 end;
 
-function TSCJsonSource.GetFieldTextAt(ARecNo: Integer; const AFieldName: string): string;
+function TJsonSource.GetFieldTextAt(ARecNo: Integer; const AFieldName: string): string;
 begin
   var LObj := RecordAt(ARecNo);
   if (LObj = nil) or not LObj.Contains(AFieldName) then
@@ -533,12 +533,12 @@ begin
   Result := LObj.S[AFieldName];
 end;
 
-procedure TSCJsonSource.SetFieldText(const AFieldName, AValue: string);
+procedure TJsonSource.SetFieldText(const AFieldName, AValue: string);
 begin
   SetFieldTextAt(-1, AFieldName, AValue);
 end;
 
-procedure TSCJsonSource.SetFieldTextAt(ARecNo: Integer; const AFieldName, AValue: string);
+procedure TJsonSource.SetFieldTextAt(ARecNo: Integer; const AFieldName, AValue: string);
 begin
   if FReadOnly then
   begin
@@ -605,17 +605,17 @@ begin
   NotifyObservers;
 end;
 
-function TSCJsonSource.IsNull(AField: Integer): Boolean;
+function TJsonSource.IsNull(AField: Integer): Boolean;
 begin
   Result := not HasValue(FieldInfo(AField).Name);
 end;
 
-function TSCJsonSource.GetAsString(AField: Integer): string;
+function TJsonSource.GetAsString(AField: Integer): string;
 begin
   Result := GetFieldText(FieldInfo(AField).Name);
 end;
 
-function TSCJsonSource.GetAsInteger(AField: Integer): Int64;
+function TJsonSource.GetAsInteger(AField: Integer): Int64;
 begin
   var LObj := CurrentObject;
   var LName := FieldInfo(AField).Name;
@@ -627,7 +627,7 @@ begin
   Result := LObj.L[LName];
 end;
 
-function TSCJsonSource.GetAsFloat(AField: Integer): Double;
+function TJsonSource.GetAsFloat(AField: Integer): Double;
 begin
   var LObj := CurrentObject;
   var LName := FieldInfo(AField).Name;
@@ -639,7 +639,7 @@ begin
   Result := LObj.F[LName];
 end;
 
-function TSCJsonSource.GetValue(AField: Integer): Variant;
+function TJsonSource.GetValue(AField: Integer): Variant;
 begin
   if IsNull(AField) then
   begin
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-function TSCJsonSource.GetAsStringAt(ARecNo, AField: Integer): string;
+function TJsonSource.GetAsStringAt(ARecNo, AField: Integer): string;
 begin
   { 배열이라 인덱싱이 공짜다 — 현재 위치를 건드리지 않고, 편집 중에도 막을 이유가 없다
     (보류 값은 바인딩 안에만 있고 DOM 은 언제나 확정된 값이다). }
@@ -676,7 +676,7 @@ begin
   Result := GetFieldTextAt(ARecNo, LName);
 end;
 
-function TSCJsonSource.IsNullAt(ARecNo, AField: Integer): Boolean;
+function TJsonSource.IsNullAt(ARecNo, AField: Integer): Boolean;
 begin
   Result := True;
   if ARecNo < 0 then
@@ -693,7 +693,7 @@ begin
   Result := not HasValueAt(ARecNo, LName);
 end;
 
-function TSCJsonSource.State: TSCDataState;
+function TJsonSource.State: TDataState;
 begin
   if FArray = nil then
   begin
@@ -710,23 +710,23 @@ begin
   Result := dstBrowse;
 end;
 
-procedure TSCJsonSource.BeginScan;
+procedure TJsonSource.BeginScan;
 begin
   { 무동작 — 선언부 주석 참조. }
 end;
 
-procedure TSCJsonSource.EndScan;
+procedure TJsonSource.EndScan;
 begin
 end;
 
-function TSCJsonSource.BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+function TJsonSource.BindFieldAt(ARecNo, AField: Integer): IFieldBinding;
 begin
   { 주의: 매번 새로 만든다. 하나를 캐시해 대상만 갈아 끼우면 호출자가 들고 있던 참조가
     조용히 다른 셀을 가리킨다. }
-  Result := TSCJsonFieldBinding.Create(Self, FieldInfo(AField).Name, ARecNo);
+  Result := TJsonFieldBinding.Create(Self, FieldInfo(AField).Name, ARecNo);
 end;
 
-function TSCJsonSource.Capabilities: TSCDataCapabilities;
+function TJsonSource.Capabilities: TDataCapabilities;
 begin
   { 이동은 언제나 된다(배열이므로). 편집은 읽기전용이 아닐 때만.
     주의: 추가/삭제·정렬·필터는 아직 광고하지 않는다 — 구현하지 않은 능력을 광고하면
@@ -741,9 +741,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonFieldBinding'}
+{$REGION 'TJsonFieldBinding'}
 
-constructor TSCJsonFieldBinding.Create(ASource: TSCJsonSource; const AFieldName: string;
+constructor TJsonFieldBinding.Create(ASource: TJsonSource; const AFieldName: string;
   ARecNo: Integer);
 begin
   inherited Create;
@@ -753,7 +753,7 @@ begin
   FRecNo := ARecNo;
 end;
 
-destructor TSCJsonFieldBinding.Destroy;
+destructor TJsonFieldBinding.Destroy;
 begin
   { 주의: 편집 중인 채로 버려지는 것이 정상 경로다(그리드가 셀 편집을 취소하면 바인딩을 놓는다).
     보류 값은 함께 사라지므로 그것이 곧 취소이고, 소스의 편집 카운트는 여기서 되돌린다 —
@@ -766,7 +766,7 @@ begin
   inherited;
 end;
 
-function TSCJsonFieldBinding.TargetObject: TJsonObject;
+function TJsonFieldBinding.TargetObject: TJsonObject;
 begin
   if FSource = nil then
   begin
@@ -776,20 +776,20 @@ begin
   Result := FSource.RecordAt(FRecNo);
 end;
 
-function TSCJsonFieldBinding.IsBound: Boolean;
+function TJsonFieldBinding.IsBound: Boolean;
 begin
   Result := (FSource <> nil) and (FFieldName <> '') and
     (FSource.IndexOfField(FFieldName) >= 0) and (TargetObject <> nil);
 end;
 
-function TSCJsonFieldBinding.FieldName: string;
+function TJsonFieldBinding.FieldName: string;
 begin
   Result := FFieldName;
 end;
 
-function TSCJsonFieldBinding.FieldInfo: TSCFieldInfo;
+function TJsonFieldBinding.FieldInfo: TFieldInfo;
 begin
-  Result := Default(TSCFieldInfo);
+  Result := Default(TFieldInfo);
   if FSource = nil then
   begin
     Exit;
@@ -798,7 +798,7 @@ begin
   Result := FSource.FieldInfo(FSource.IndexOfField(FFieldName));
 end;
 
-function TSCJsonFieldBinding.GetText: string;
+function TJsonFieldBinding.GetText: string;
 begin
   { 편집 중이면 사용자가 친 값을 그대로 보여 준다 — DOM 을 읽으면 타이핑이 되돌아간다. }
   if FEditing and FPendingValid then
@@ -814,7 +814,7 @@ begin
   Result := FSource.GetFieldTextAt(FRecNo, FFieldName);
 end;
 
-procedure TSCJsonFieldBinding.SetText(const AValue: string);
+procedure TJsonFieldBinding.SetText(const AValue: string);
 begin
   if not CanModify then
   begin
@@ -834,7 +834,7 @@ begin
   FSource.SetFieldTextAt(FRecNo, FFieldName, AValue);
 end;
 
-function TSCJsonFieldBinding.IsNull: Boolean;
+function TJsonFieldBinding.IsNull: Boolean;
 begin
   Result := (FSource = nil) or not FSource.HasValueAt(FRecNo, FFieldName);
 end;
@@ -842,7 +842,7 @@ end;
 { 타입별 접근자 — JSON 네이티브 타입으로 직접 읽고 쓴다. 문자열을 거치면 로케일에 따라
   숫자·날짜가 왕복에서 깨진다. }
 
-procedure TSCJsonFieldBinding.Clear;
+procedure TJsonFieldBinding.Clear;
 begin
   if not CanModify then
   begin
@@ -859,7 +859,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.GetAsInteger: Int64;
+function TJsonFieldBinding.GetAsInteger: Int64;
 begin
   Result := 0;
   if FSource = nil then
@@ -874,7 +874,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.SetAsInteger(const AValue: Int64);
+procedure TJsonFieldBinding.SetAsInteger(const AValue: Int64);
 begin
   if not CanModify then
   begin
@@ -889,7 +889,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.GetAsFloat: Double;
+function TJsonFieldBinding.GetAsFloat: Double;
 begin
   Result := 0;
   if FSource = nil then
@@ -904,7 +904,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.SetAsFloat(const AValue: Double);
+procedure TJsonFieldBinding.SetAsFloat(const AValue: Double);
 begin
   if not CanModify then
   begin
@@ -919,7 +919,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.GetAsBoolean: Boolean;
+function TJsonFieldBinding.GetAsBoolean: Boolean;
 begin
   Result := False;
   if FSource = nil then
@@ -934,7 +934,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.SetAsBoolean(const AValue: Boolean);
+procedure TJsonFieldBinding.SetAsBoolean(const AValue: Boolean);
 begin
   if not CanModify then
   begin
@@ -949,7 +949,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.GetAsDateTime: TDateTime;
+function TJsonFieldBinding.GetAsDateTime: TDateTime;
 begin
   Result := 0;
   if FSource = nil then
@@ -964,7 +964,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.SetAsDateTime(const AValue: TDateTime);
+procedure TJsonFieldBinding.SetAsDateTime(const AValue: TDateTime);
 begin
   if not CanModify then
   begin
@@ -979,7 +979,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.GetAsBytes: TBytes;
+function TJsonFieldBinding.GetAsBytes: TBytes;
 begin
   Result := nil;
   if FSource = nil then
@@ -1002,7 +1002,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.SetAsBytes(const AValue: TBytes);
+procedure TJsonFieldBinding.SetAsBytes(const AValue: TBytes);
 begin
   if not CanModify then
   begin
@@ -1012,12 +1012,12 @@ begin
   FSource.SetFieldTextAt(FRecNo, FFieldName, TNetEncoding.Base64.EncodeBytesToString(AValue));
 end;
 
-function TSCJsonFieldBinding.CanModify: Boolean;
+function TJsonFieldBinding.CanModify: Boolean;
 begin
   Result := IsBound and (dcEdit in FSource.Capabilities);
 end;
 
-function TSCJsonFieldBinding.BeginEdit: Boolean;
+function TJsonFieldBinding.BeginEdit: Boolean;
 begin
   Result := CanModify;
   if not Result then
@@ -1033,17 +1033,17 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.MarkModified;
+procedure TJsonFieldBinding.MarkModified;
 begin
   { DOM 은 즉시 반영이 가능하므로 따로 표시할 것이 없다. 보류 값이 곧 '수정됨'이다. }
 end;
 
-function TSCJsonFieldBinding.IsEditing: Boolean;
+function TJsonFieldBinding.IsEditing: Boolean;
 begin
   Result := FEditing;
 end;
 
-procedure TSCJsonFieldBinding.CommitRecord;
+procedure TJsonFieldBinding.CommitRecord;
 begin
   if not FEditing then
   begin
@@ -1065,7 +1065,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.AddObserver(const AObserver: ISCDataObserver);
+procedure TJsonFieldBinding.AddObserver(const AObserver: IDataObserver);
 begin
   if FSource <> nil then
   begin
@@ -1073,7 +1073,7 @@ begin
   end;
 end;
 
-procedure TSCJsonFieldBinding.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TJsonFieldBinding.RemoveObserver(const AObserver: IDataObserver);
 begin
   if FSource <> nil then
   begin
@@ -1081,7 +1081,7 @@ begin
   end;
 end;
 
-function TSCJsonFieldBinding.Capabilities: TSCDataCapabilities;
+function TJsonFieldBinding.Capabilities: TDataCapabilities;
 begin
   if FSource = nil then
   begin

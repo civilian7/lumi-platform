@@ -2,7 +2,7 @@
 ///   타입 기반 발행/구독 이벤트 버스.
 ///     Subscribe&lt;T&gt; 로 이벤트 타입 T 를 구독하고 Publish&lt;T&gt; 로 동기 발행하면
 ///     해당 타입의 모든 핸들러가 호출된다(타입별 채널 격리, TypeInfo 키).
-///     구독은 ISCSubscription 토큰을 돌려주며, Cancel 호출 또는 토큰 소멸(RAII) 시 자동 해제 —
+///     구독은 ISubscription 토큰을 돌려주며, Cancel 호출 또는 토큰 소멸(RAII) 시 자동 해제 —
 ///     별도의 weak-event 등록 없이 구독자 수명에 맞춰 dangling 을 방지한다.
 ///     스레드 안전(임계영역). 핸들러는 락 밖에서 호출(스냅샷)되어 발행 중 구독/해제·재진입에 안전.
 /// </summary>
@@ -22,17 +22,17 @@ resourcestring
 
 type
   /// <summary>nil 핸들러로 이벤트를 구독하려 할 때 발생하는 예외.</summary>
-  ESCEventBusError = class(Exception);
+  EEventBusError = class(Exception);
 
   /// <summary>
   ///   이벤트 수신 콜백(const 전달로 레코드 복사 회피).
   /// </summary>
-  TSCEventProc<T> = reference to procedure(const AEvent: T);
+  TEventProc<T> = reference to procedure(const AEvent: T);
 
   /// <summary>
   ///   구독 토큰. 해제하면 더 이상 이벤트를 받지 않는다.
   /// </summary>
-  ISCSubscription = interface
+  ISubscription = interface
     ['{B6D2F1A0-9C3E-4D77-8E21-6A7B2C4D5E8F}']
     /// <summary>
     ///   구독을 해제한다(멱등).
@@ -47,7 +47,7 @@ type
   /// <summary>
   ///   타입 소거된 이벤트 핸들러(내부용).
   /// </summary>
-  ISCEventHandler = interface
+  IEventHandler = interface
     ['{2F8A6C14-7B3D-4E59-9A0C-1D5E7F2B4A63}']
     /// <summary>
     ///   이벤트(T 포인터)를 핸들러로 전달한다.
@@ -59,13 +59,13 @@ type
   ///   제네릭 핸들러 홀더(내부용) — T 를 알므로 포인터를 안전히 역참조한다.
   ///     E2506 회피를 위해 interface 에 선언(제네릭 메서드 Subscribe&lt;T&gt; 가 참조).
   /// </summary>
-  TSCEventHandler<T> = class(TInterfacedObject, ISCEventHandler)
+  TEventHandler<T> = class(TInterfacedObject, IEventHandler)
   public type
     PEvent = ^T;
   private
-    FProc: TSCEventProc<T>;
+    FProc: TEventProc<T>;
   public
-    constructor Create(const AProc: TSCEventProc<T>);
+    constructor Create(const AProc: TEventProc<T>);
 
     /// <summary>AEvent 를 T 포인터로 역참조해 등록된 콜백에 이벤트 값을 전달한다.</summary>
     procedure Invoke(AEvent: Pointer);
@@ -80,7 +80,7 @@ type
   ///   살아있을 때만 AProc 를 실행하며, KillLocked 는 동일 락 보유 상태에서 호출되어
   ///   RunIfAlive 와 직렬화된다(check-then-act UAF 방지).
   /// </remarks>
-  ISCAlive = interface
+  IAlive = interface
     ['{74C1E9B2-3A6F-4D08-B5E7-9C2A1F4D6B80}']
     /// <summary>락을 잡고 버스의 현재 생존 상태를 읽어 반환한다.</summary>
     /// <remarks>주의: 반환 직후 버스가 종료될 수 있으므로 버스 접근까지 보호하려면 RunIfAlive 를 사용한다.</remarks>
@@ -99,29 +99,29 @@ type
   /// <summary>
   ///   타입 기반 발행/구독 이벤트 버스.
   /// </summary>
-  TSCEventBus = class
+  TEventBus = class
   strict private
-    class var FInstance: TSCEventBus;
+    class var FInstance: TEventBus;
 
     class constructor Create;
     class destructor Destroy;
   private type
-    TSCSubEntry = record
+    TSubEntry = record
       Id: Int64;
-      Handler: ISCEventHandler;
+      Handler: IEventHandler;
     end;
 
     { 진행 중 디스패치 1건의 식별 정보. Seq 는 배리어 비교용 단조 순번, ThreadId 는
       대기 시 '자기 스레드' 항목을 제외해 재진입(핸들러 내 Cancel/Destroy) 자기-대기
       데드락을 막기 위한 발행 스레드 식별자. }
-    TSCActiveDispatch = record
+    TActiveDispatch = record
       Seq: Int64;
       ThreadId: TThreadID;
     end;
   private
-    FActiveDispatch: TList<TSCActiveDispatch>;   { 진행 중 디스패치 목록(FLock 보호) — 배리어 대기용 }
-    FAlive: ISCAlive;
-    FChannels: TObjectDictionary<Pointer, TList<TSCSubEntry>>;
+    FActiveDispatch: TList<TActiveDispatch>;   { 진행 중 디스패치 목록(FLock 보호) — 배리어 대기용 }
+    FAlive: IAlive;
+    FChannels: TObjectDictionary<Pointer, TList<TSubEntry>>;
     FDispatchSeq: Int64;             { 디스패치마다 부여하는 단조 증가 순번(FLock 보호) }
     FLock: TRTLCriticalSection;
     FNextId: Int64;
@@ -129,9 +129,9 @@ type
     function  CaptureDispatchBarrier: Int64;
     function  DoCount(AKey: Pointer): Integer;
     procedure DoPublish(AKey, AEvent: Pointer);
-    function  DoSubscribe(AKey: Pointer; const AHandler: ISCEventHandler): Int64;
+    function  DoSubscribe(AKey: Pointer; const AHandler: IEventHandler): Int64;
     function  HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
-    function  NewSubscription(AKey: Pointer; AId: Int64): ISCSubscription;
+    function  NewSubscription(AKey: Pointer; AId: Int64): ISubscription;
     procedure Remove(AKey: Pointer; AId: Int64);
     procedure RemoveActiveDispatch(ASeq: Int64);
     procedure WaitDispatchBelow(ABarrier: Int64);
@@ -159,7 +159,7 @@ type
     /// <returns>
     ///   구독 토큰(Cancel 또는 소멸 시 해제)
     /// </returns>
-    function Subscribe<T>(const AHandler: TSCEventProc<T>): ISCSubscription;
+    function Subscribe<T>(const AHandler: TEventProc<T>): ISubscription;
     /// <summary>
     ///   이벤트 타입 T 의 현재 구독자 수.
     /// </summary>
@@ -168,7 +168,7 @@ type
     /// <summary>
     ///   프로세스 공용 기본 버스.
     /// </summary>
-    class property Instance: TSCEventBus read FInstance;
+    class property Instance: TEventBus read FInstance;
   end;
 
 implementation
@@ -183,7 +183,7 @@ type
   /// <summary>
   ///   버스 생존 플래그 구현.
   /// </summary>
-  TSCAlive = class(TInterfacedObject, ISCAlive)
+  TAlive = class(TInterfacedObject, IAlive)
   private
     FAlive: Boolean;
     FLock: TRTLCriticalSection;
@@ -201,40 +201,40 @@ type
   /// <summary>
   ///   구독 토큰 구현.
   /// </summary>
-  TSCSubscription = class(TInterfacedObject, ISCSubscription)
+  TSubscription = class(TInterfacedObject, ISubscription)
   private
-    FAlive: ISCAlive;
-    FBus: TSCEventBus;
+    FAlive: IAlive;
+    FBus: TEventBus;
     FCancelled: Boolean;
     FId: Int64;
     FKey: Pointer;
   public
-    constructor Create(ABus: TSCEventBus; const AAlive: ISCAlive; AKey: Pointer; AId: Int64);
+    constructor Create(ABus: TEventBus; const AAlive: IAlive; AKey: Pointer; AId: Int64);
     destructor Destroy; override;
 
     procedure Cancel;
     function  IsActive: Boolean;
   end;
 
-{$REGION 'TSCEventHandler<T>'}
+{$REGION 'TEventHandler<T>'}
 
-constructor TSCEventHandler<T>.Create(const AProc: TSCEventProc<T>);
+constructor TEventHandler<T>.Create(const AProc: TEventProc<T>);
 begin
   inherited Create;
 
   FProc := AProc;
 end;
 
-procedure TSCEventHandler<T>.Invoke(AEvent: Pointer);
+procedure TEventHandler<T>.Invoke(AEvent: Pointer);
 begin
   FProc(PEvent(AEvent)^);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCAlive'}
+{$REGION 'TAlive'}
 
-constructor TSCAlive.Create;
+constructor TAlive.Create;
 begin
   inherited Create;
 
@@ -242,14 +242,14 @@ begin
   InitializeCriticalSection(FLock);
 end;
 
-destructor TSCAlive.Destroy;
+destructor TAlive.Destroy;
 begin
   DeleteCriticalSection(FLock);
 
   inherited;
 end;
 
-function TSCAlive.Alive: Boolean;
+function TAlive.Alive: Boolean;
 begin
   EnterCriticalSection(FLock);
   try
@@ -259,23 +259,23 @@ begin
   end;
 end;
 
-procedure TSCAlive.Enter;
+procedure TAlive.Enter;
 begin
   EnterCriticalSection(FLock);
 end;
 
-procedure TSCAlive.KillLocked;
+procedure TAlive.KillLocked;
 begin
   // 호출자가 이미 Enter 로 락을 보유한 상태에서 호출해야 한다.
   FAlive := False;
 end;
 
-procedure TSCAlive.Leave;
+procedure TAlive.Leave;
 begin
   LeaveCriticalSection(FLock);
 end;
 
-procedure TSCAlive.RunIfAlive(const AProc: TProc);
+procedure TAlive.RunIfAlive(const AProc: TProc);
 begin
   EnterCriticalSection(FLock);
   try
@@ -290,8 +290,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSubscription'}
-constructor TSCSubscription.Create(ABus: TSCEventBus; const AAlive: ISCAlive; AKey: Pointer; AId: Int64);
+{$REGION 'TSubscription'}
+constructor TSubscription.Create(ABus: TEventBus; const AAlive: IAlive; AKey: Pointer; AId: Int64);
 begin
   inherited Create;
 
@@ -301,16 +301,16 @@ begin
   FId := AId;
 end;
 
-destructor TSCSubscription.Destroy;
+destructor TSubscription.Destroy;
 begin
   Cancel;
 
   inherited;
 end;
 
-procedure TSCSubscription.Cancel;
+procedure TSubscription.Cancel;
 var
-  LBus: TSCEventBus;
+  LBus: TEventBus;
   LKey: Pointer;
   LId: Int64;
   LBarrier: Int64;
@@ -384,35 +384,35 @@ begin
   until False;
 end;
 
-function TSCSubscription.IsActive: Boolean;
+function TSubscription.IsActive: Boolean;
 begin
   Result := (not FCancelled) and (FAlive <> nil) and FAlive.Alive;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCEventBus'}
-class constructor TSCEventBus.Create;
+{$REGION 'TEventBus'}
+class constructor TEventBus.Create;
 begin
-  FInstance := TSCEventBus.Create;
+  FInstance := TEventBus.Create;
 end;
 
-class destructor TSCEventBus.Destroy;
+class destructor TEventBus.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCEventBus.Create;
+constructor TEventBus.Create;
 begin
   inherited Create;
 
-  FAlive := TSCAlive.Create;
-  FChannels := TObjectDictionary<Pointer, TList<TSCSubEntry>>.Create([doOwnsValues]);
-  FActiveDispatch := TList<TSCActiveDispatch>.Create;
+  FAlive := TAlive.Create;
+  FChannels := TObjectDictionary<Pointer, TList<TSubEntry>>.Create([doOwnsValues]);
+  FActiveDispatch := TList<TActiveDispatch>.Create;
   InitializeCriticalSection(FLock);
 end;
 
-destructor TSCEventBus.Destroy;
+destructor TEventBus.Destroy;
 var
   LBarrier: Int64;
 begin
@@ -450,7 +450,7 @@ begin
   inherited;
 end;
 
-procedure TSCEventBus.Clear;
+procedure TEventBus.Clear;
 begin
   FAlive.RunIfAlive(
     procedure
@@ -464,7 +464,7 @@ begin
     end);
 end;
 
-function TSCEventBus.DoCount(AKey: Pointer): Integer;
+function TEventBus.DoCount(AKey: Pointer): Integer;
 var
   LResult: Integer;
 begin
@@ -472,7 +472,7 @@ begin
   FAlive.RunIfAlive(
     procedure
     var
-      LList: TList<TSCSubEntry>;
+      LList: TList<TSubEntry>;
     begin
       EnterCriticalSection(FLock);
       try
@@ -485,18 +485,18 @@ begin
   Result := LResult;
 end;
 
-procedure TSCEventBus.DoPublish(AKey, AEvent: Pointer);
+procedure TEventBus.DoPublish(AKey, AEvent: Pointer);
 var
-  LSnapshot: TArray<TSCSubEntry>;
+  LSnapshot: TArray<TSubEntry>;
   LIndex: Integer;
   LMarked: Boolean;
   LMySeq: Int64;
-  LAlive: ISCAlive;
+  LAlive: IAlive;
 begin
   LMarked := False;
   LMySeq := 0;
 
-  { alive 게이트를 로컬로 캡처 — 인터페이스 참조가 TSCAlive 인스턴스를 살려두므로, 핸들러 안에서
+  { alive 게이트를 로컬로 캡처 — 인터페이스 참조가 TAlive 인스턴스를 살려두므로, 핸들러 안에서
     버스가 Free 되어 Destroy 가 kill·FLock 삭제까지 마쳐도 아래 finally 의 RunIfAlive 는 안전하게
     호출되어(단지 alive=false 라 no-op) 삭제된 자원 접근을 원천 차단한다(E1). }
   LAlive := FAlive;
@@ -507,8 +507,8 @@ begin
   LAlive.RunIfAlive(
     procedure
     var
-      LList: TList<TSCSubEntry>;
-      LEntry: TSCActiveDispatch;
+      LList: TList<TSubEntry>;
+      LEntry: TActiveDispatch;
     begin
       EnterCriticalSection(FLock);
       try
@@ -548,7 +548,7 @@ begin
   end;
 end;
 
-function TSCEventBus.CaptureDispatchBarrier: Int64;
+function TEventBus.CaptureDispatchBarrier: Int64;
 begin
   { 현재까지 발급된 마지막 디스패치 순번을 배리어로 확정. 호출 시점 이후 시작되는 디스패치는
     이 값보다 큰 순번을 받으므로, 배리어 이하만 기다리면 '지금 진행 중이던' 디스패치의 종료를 보장한다. }
@@ -560,7 +560,7 @@ begin
   end;
 end;
 
-function TSCEventBus.HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
+function TEventBus.HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
 begin
   { 배리어 이하 순번의 '타 스레드' 디스패치가 아직 활성인지 검사(FLock 보호). 자기 스레드 항목은
     제외 — 재진입(핸들러 내 Cancel/Destroy) 시 자기 자신을 기다리는 데드락을 방지한다(E3).
@@ -583,7 +583,7 @@ begin
   end;
 end;
 
-procedure TSCEventBus.RemoveActiveDispatch(ASeq: Int64);
+procedure TEventBus.RemoveActiveDispatch(ASeq: Int64);
 begin
   { 자기 디스패치 순번을 활성 목록에서 제거(FLock 보호). 발행 finally 에서 alive 가드(RunIfAlive)
     안으로만 호출된다 — 종료된 버스에서는 RunIfAlive 가 이 호출을 건너뛰어 삭제된 자원 접근을 막는다. }
@@ -602,7 +602,7 @@ begin
   end;
 end;
 
-procedure TSCEventBus.WaitDispatchBelow(ABarrier: Int64);
+procedure TEventBus.WaitDispatchBelow(ABarrier: Int64);
 begin
   { 타 스레드의 배리어 이하 in-flight 디스패치가 모두 끝날 때까지 대기(Destroy 전용, kill 이전에 호출).
     자기 스레드 항목은 HasDispatchAtOrBelow 가 제외하므로, 콜백 안에서의 Destroy(재진입)도 자기
@@ -622,7 +622,7 @@ begin
   end;
 end;
 
-function TSCEventBus.DoSubscribe(AKey: Pointer; const AHandler: ISCEventHandler): Int64;
+function TEventBus.DoSubscribe(AKey: Pointer; const AHandler: IEventHandler): Int64;
 var
   LResult: Int64;
 begin
@@ -631,14 +631,14 @@ begin
   FAlive.RunIfAlive(
     procedure
     var
-      LList: TList<TSCSubEntry>;
-      LEntry: TSCSubEntry;
+      LList: TList<TSubEntry>;
+      LEntry: TSubEntry;
     begin
       EnterCriticalSection(FLock);
       try
         if not FChannels.TryGetValue(AKey, LList) then
         begin
-          LList := TList<TSCSubEntry>.Create;
+          LList := TList<TSubEntry>.Create;
           FChannels.Add(AKey, LList);
         end;
 
@@ -654,7 +654,7 @@ begin
   Result := LResult;
 end;
 
-procedure TSCEventBus.Publish<T>(const AEvent: T);
+procedure TEventBus.Publish<T>(const AEvent: T);
 var
   LEvent: T;
 begin
@@ -662,14 +662,14 @@ begin
   DoPublish(TypeInfo(T), @LEvent);
 end;
 
-function TSCEventBus.NewSubscription(AKey: Pointer; AId: Int64): ISCSubscription;
+function TEventBus.NewSubscription(AKey: Pointer; AId: Int64): ISubscription;
 begin
-  Result := TSCSubscription.Create(Self, FAlive, AKey, AId);
+  Result := TSubscription.Create(Self, FAlive, AKey, AId);
 end;
 
-procedure TSCEventBus.Remove(AKey: Pointer; AId: Int64);
+procedure TEventBus.Remove(AKey: Pointer; AId: Int64);
 var
-  LList: TList<TSCSubEntry>;
+  LList: TList<TSubEntry>;
   LIndex: Integer;
 begin
   EnterCriticalSection(FLock);
@@ -690,20 +690,20 @@ begin
   end;
 end;
 
-function TSCEventBus.Subscribe<T>(const AHandler: TSCEventProc<T>): ISCSubscription;
+function TEventBus.Subscribe<T>(const AHandler: TEventProc<T>): ISubscription;
 var
   LKey: Pointer;
   LId: Int64;
 begin
   if not Assigned(AHandler) then
-    raise ESCEventBusError.Create(SRes(@SEventBusSubscribeHandlerNil));
+    raise EEventBusError.Create(SRes(@SEventBusSubscribeHandlerNil));
 
   LKey := TypeInfo(T);
-  LId := DoSubscribe(LKey, TSCEventHandler<T>.Create(AHandler));
+  LId := DoSubscribe(LKey, TEventHandler<T>.Create(AHandler));
   Result := NewSubscription(LKey, LId);
 end;
 
-function TSCEventBus.SubscriberCount<T>: Integer;
+function TEventBus.SubscriberCount<T>: Integer;
 begin
   Result := DoCount(TypeInfo(T));
 end;

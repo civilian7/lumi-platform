@@ -40,7 +40,7 @@ const
 
 type
   /// <summary>터미널 오류(DLL 로드 실패, 세션 생성/시작 실패 등).</summary>
-  ESCTerminalError = class(Exception);
+  ETerminalError = class(Exception);
 
   /// <summary>
   ///   커서 모양. <c>csShell</c>(기본)은 셸이 DECSCUSR 로 지정한 모양을 그대로 따르고,
@@ -75,13 +75,13 @@ type
   ///   나타나지만 자동화로 터미널 <b>출력을 검증할 수는 없다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTerminal = class(TCustomControl, ISCAccessible, ISCFindTarget, ISCEditTarget)
+  TSCTerminal = class(TCustomControl, ISCAccessible, IFindTarget, IEditTarget)
   strict private
     // UIA 루트 프로바이더 — TSCTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
     // TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl 과 동일한
     // WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
-    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
-    FUIAHost: TSCUIAHost;
+    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
+    FUIAHost: TUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
     function  IsTerminalFontStored: Boolean;
   private
@@ -89,7 +89,7 @@ type
     FPainter: TRataPainter;
 
     // hover 휠 스크롤용 부모 폼 WindowProc 체인 훅(아래 HookParentForm 주석 참조).
-    FHookedForm: TCustomForm;   // 이 터미널이 등록된 폼(훅은 폼당 하나 — TSCFormWheelHook)
+    FHookedForm: TCustomForm;   // 이 터미널이 등록된 폼(훅은 폼당 하나 — TFormWheelHook)
     FShellPath: string;
     FShellArgs: string;
     FWorkingDir: string;
@@ -276,7 +276,7 @@ type
       그 코드가 앱(폼)에 노출되면 TSCTerminal 을 쓰는 사람마다 라우팅을 직접 짜야 하므로,
       부모 폼의 WindowProc 을 가로채 컨트롤 안에 숨긴다. 앱 코드는 0줄이다.
 
-      주의: 훅은 '폼당 하나'다(TSCFormWheelHook). 터미널마다 체인 훅을 걸면 소멸 순서가 LIFO 가
+      주의: 훅은 '폼당 하나'다(TFormWheelHook). 터미널마다 체인 훅을 걸면 소멸 순서가 LIFO 가
       아닐 때 반드시 깨진다 — 먼저 죽는 터미널이 체인에 자기 메서드를 남기면 해제된 Self 로
       호출되고(UAF), 남기지 않으려 원본을 복원하면 뒤에 걸린 훅이 끊긴다. 폼당 훅 하나가
       터미널 목록을 들고 돌리면 그 딜레마가 사라진다. }
@@ -285,7 +285,7 @@ type
   protected
     /// <summary>
     ///   마우스가 이 컨트롤 위에 있으면 휠을 자신에게 돌린다. 처리했으면 True.
-    ///   폼 훅(TSCFormWheelHook)이 등록된 터미널들을 돌며 호출한다.
+    ///   폼 훅(TFormWheelHook)이 등록된 터미널들을 돌며 호출한다.
     /// </summary>
     function  RouteHoverWheel(var AMessage: TMessage): Boolean;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -320,24 +320,24 @@ type
 
     // ISCAccessible — 터미널 화면(urDocument). 화면 텍스트를 읽는 rata API 가 없어
     // Value 패턴은 노출하지 못한다(역할 + 이름만 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -458,11 +458,11 @@ type
     ///   인라인 검색 입력 다이얼로그 (Ctrl+Shift+F). 매치 시 위치로 스크롤.
     /// </summary>
     procedure ShowSearchDialog;
-    /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 할 수 있는가(IFindTarget).</summary>
     function  CanFind(ACommand: TFindCommand): Boolean;
-    /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
+    /// <summary>찾기 명령을 수행한다(IFindTarget).</summary>
     procedure ExecuteFind(ACommand: TFindCommand);
-    // ISCEditTarget — 복사만 한다(읽기 전용 표시). 나머지는 False 라 그 액션이 흐려진다.
+    // IEditTarget — 복사만 한다(읽기 전용 표시). 나머지는 False 라 그 액션이 흐려진다.
     /// <summary>False — 잘라낼 수 없다.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 것이 있으면 True.</summary>
@@ -607,7 +607,7 @@ uses
   SCUtils;
 {$ENDREGION}
 
-{$REGION 'TSCFormWheelHook'}
+{$REGION 'TFormWheelHook'}
 type
   /// <summary>
   ///   폼 하나의 WindowProc 을 가로채, 마우스가 올라간 터미널로 휠 메시지를 돌려주는 훅.
@@ -619,7 +619,7 @@ type
   ///   남기지 않으려고 원본을 복원하면 <b>뒤에 걸린 훅이 통째로 끊긴다</b>. 폼당 훅 하나가
   ///   터미널 목록을 들고 돌리면 그 딜레마 자체가 없어진다.
   /// </remarks>
-  TSCFormWheelHook = class(TComponent)
+  TFormWheelHook = class(TComponent)
   strict private
     FForm: TCustomForm;
     FOldWndProc: TWndMethod;
@@ -638,9 +638,9 @@ type
 
 var
   // 폼 → 훅. 값 소유(제거 시 자동 해제 → WindowProc 원복).
-  GFormWheelHooks: TObjectDictionary<TCustomForm, TSCFormWheelHook> = nil;
+  GFormWheelHooks: TObjectDictionary<TCustomForm, TFormWheelHook> = nil;
 
-constructor TSCFormWheelHook.Create(AForm: TCustomForm);
+constructor TFormWheelHook.Create(AForm: TCustomForm);
 begin
   inherited Create(nil);
 
@@ -652,7 +652,7 @@ begin
   AForm.WindowProc := FormWndProc;
 end;
 
-destructor TSCFormWheelHook.Destroy;
+destructor TFormWheelHook.Destroy;
 begin
   // FForm 이 nil 이면 폼이 이미 죽었다 — 복원할 대상이 없다(그리고 복원하면 안 된다).
   if Assigned(FForm) then
@@ -664,7 +664,7 @@ begin
   inherited;
 end;
 
-procedure TSCFormWheelHook.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TFormWheelHook.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -676,7 +676,7 @@ begin
   end;
 end;
 
-procedure TSCFormWheelHook.AddTerminal(ATerminal: TSCTerminal);
+procedure TFormWheelHook.AddTerminal(ATerminal: TSCTerminal);
 begin
   if FTerminals.IndexOf(ATerminal) < 0 then
   begin
@@ -684,17 +684,17 @@ begin
   end;
 end;
 
-procedure TSCFormWheelHook.RemoveTerminal(ATerminal: TSCTerminal);
+procedure TFormWheelHook.RemoveTerminal(ATerminal: TSCTerminal);
 begin
   FTerminals.Remove(ATerminal);
 end;
 
-function TSCFormWheelHook.TerminalCount: Integer;
+function TFormWheelHook.TerminalCount: Integer;
 begin
   Result := FTerminals.Count;
 end;
 
-procedure TSCFormWheelHook.FormWndProc(var AMessage: TMessage);
+procedure TFormWheelHook.FormWndProc(var AMessage: TMessage);
 begin
   if AMessage.Msg = WM_MOUSEWHEEL then
   begin
@@ -874,7 +874,7 @@ begin
   FSearchEdit := nil;
 
   // UIA 프로바이더 정리 — 무효화·연결 해제·SendMessage 컨텍스트 예외 처리까지
-  // TSCUIAHost.Release 안에 있다.
+  // TUIAHost.Release 안에 있다.
   FUIAHost.Release;
 
   { 충분한 timeout 으로 종료 — Rust 측 reader/writer 스레드 join 보장.
@@ -926,7 +926,7 @@ end;
 
 procedure TSCTerminal.HookParentForm;
 var
-  LHook: TSCFormWheelHook;
+  LHook: TFormWheelHook;
 begin
   if csDesigning in ComponentState then
   begin
@@ -943,7 +943,7 @@ begin
 
   if not GFormWheelHooks.TryGetValue(LForm, LHook) then
   begin
-    LHook := TSCFormWheelHook.Create(LForm);   // 이 폼의 첫 터미널 — 훅을 설치한다.
+    LHook := TFormWheelHook.Create(LForm);   // 이 폼의 첫 터미널 — 훅을 설치한다.
     GFormWheelHooks.Add(LForm, LHook);
   end;
 
@@ -954,7 +954,7 @@ end;
 
 procedure TSCTerminal.UnhookParentForm;
 var
-  LHook: TSCFormWheelHook;
+  LHook: TFormWheelHook;
 begin
   if FHookedForm = nil then
   begin
@@ -1133,7 +1133,7 @@ end;
 
 procedure TSCTerminal.WMGetObject(var AMessage: TMessage);
 begin
-  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
+  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
   begin
     inherited;
@@ -2216,7 +2216,7 @@ begin
   begin
     if not RataLoadLibrary then
     begin
-      raise ESCTerminalError.Create(SRes(@STerminalShellDllLoadFailed));
+      raise ETerminalError.Create(SRes(@STerminalShellDllLoadFailed));
     end;
   end;
 
@@ -2259,7 +2259,7 @@ begin
 
   LRes := rata_session_create(@LOpts, FSession);
   if LRes <> RATA_OK then
-    raise ESCTerminalError.Create(SRes(@STerminalSessionCreateFailed) + RataResultText(LRes));
+    raise ETerminalError.Create(SRes(@STerminalSessionCreateFailed) + RataResultText(LRes));
 
   rata_session_set_callbacks(FSession,
     @RataRenderProc, @RataExitProc, @RataBellProc, @RataTitleProc, Self);
@@ -2271,7 +2271,7 @@ begin
   begin
     rata_session_destroy(FSession);
     FSession := nil;
-    raise ESCTerminalError.Create(SRes(@STerminalSessionStartFailed) + RataResultText(LRes));
+    raise ETerminalError.Create(SRes(@STerminalSessionStartFailed) + RataResultText(LRes));
   end;
 
   FActive := True;
@@ -3388,7 +3388,7 @@ end;
   있는 것은 selection_get_text 뿐인데 그것을 쓰려면 사용자의 실제 선택을 파괴해야 한다.
   따라서 역할 + 이름만 노출된다 — 자동화로 터미널 출력을 검증할 수는 없다. }
 
-function TSCTerminal.UIARole: TSCUIARole;
+function TSCTerminal.UIARole: TUIARole;
 begin
   Result := urDocument;
 end;
@@ -3408,7 +3408,7 @@ begin
   Result := '';
 end;
 
-function TSCTerminal.UIAPatterns: TSCUIAPatterns;
+function TSCTerminal.UIAPatterns: TUIAPatterns;
 begin
   // Value 패턴 미광고 — 화면 텍스트 스냅샷 비용 회피.
   Result := [];
@@ -3424,7 +3424,7 @@ begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCTerminal.UIAToggleState: TSCUIAToggle;
+function TSCTerminal.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3444,7 +3444,7 @@ begin
   // Value 패턴 미광고 — 설정 요청 무시(no-op).
 end;
 
-function TSCTerminal.UIAElements: TSCUIAElements;
+function TSCTerminal.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3479,9 +3479,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCTerminal.UIARange: TSCUIARange;
+function TSCTerminal.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSCTerminal.UIARangeSetValue(const AValue: Double);
@@ -3576,7 +3576,7 @@ initialization
     (SCHttp.Client·SCUia.Events·SCThreadPool 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 
-  GFormWheelHooks := TObjectDictionary<TCustomForm, TSCFormWheelHook>.Create([doOwnsValues]);
+  GFormWheelHooks := TObjectDictionary<TCustomForm, TFormWheelHook>.Create([doOwnsValues]);
 
 finalization
   // 정상 경로에서는 마지막 터미널이 빠질 때 훅이 이미 제거된다. 여기 남아 있다면 폼이 먼저

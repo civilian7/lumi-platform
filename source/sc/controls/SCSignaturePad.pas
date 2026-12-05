@@ -53,7 +53,7 @@ type
   ///   <b>속도</b>로 굵기를 바꿔 잉크에 가까운 모양을 냅니다(<see cref="VariableWidth"/>).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSignaturePad = class(TSCCustomControl, ISCAccessible, ISCUndoTarget, ISCContentTarget)
+  TSignaturePad = class(TSCCustomControl, ISCAccessible, IUndoTarget, IContentTarget)
   private
     { 96DPI 논리 기준값 — 쓸 때 CurrentPPI 로 스케일한다. }
     const CGuideMarginLogical = 16;
@@ -117,24 +117,24 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 그림 입력이라 값 대신 "서명 있음/없음"을 이름으로 알린다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -143,19 +143,19 @@ type
 
     /// <summary>서명을 모두 지웁니다.</summary>
     procedure Clear;
-    /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 할 수 있는가(IContentTarget).</summary>
     function  CanContent(ACommand: TContentCommand): Boolean;
-    /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
+    /// <summary>내용 명령을 수행한다(IContentTarget).</summary>
     procedure ExecuteContent(ACommand: TContentCommand);
     /// <summary>마지막 획 하나를 취소합니다(Ctrl+Z 와 같은 동작).</summary>
     procedure Undo;
-    /// <summary>True — 획 기록을 밖에 드러내지 않으므로 늘 살려 둔다. 지울 획이 없으면 되돌리기는 아무것도 하지 않는다(ISCUndoTarget).</summary>
+    /// <summary>True — 획 기록을 밖에 드러내지 않으므로 늘 살려 둔다. 지울 획이 없으면 되돌리기는 아무것도 하지 않는다(IUndoTarget).</summary>
     function  CanUndo: Boolean;
-    /// <summary>False — 다시 실행은 없다(ISCUndoTarget).</summary>
+    /// <summary>False — 다시 실행은 없다(IUndoTarget).</summary>
     function  CanRedo: Boolean;
-    /// <summary>마지막 획을 지운다(ISCUndoTarget).</summary>
+    /// <summary>마지막 획을 지운다(IUndoTarget).</summary>
     procedure EditUndo;
-    /// <summary>아무것도 하지 않는다(ISCUndoTarget).</summary>
+    /// <summary>아무것도 하지 않는다(IUndoTarget).</summary>
     procedure EditRedo;
     /// <summary>
     ///   큰 창을 띄워 서명을 받고, 확인하면 그 결과를 이 패드로 가져옵니다.
@@ -1112,7 +1112,7 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSignaturePad.UIARole: TSCUIARole;
+function TSignaturePad.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
@@ -1139,7 +1139,7 @@ begin
   end;
 end;
 
-function TSignaturePad.UIAPatterns: TSCUIAPatterns;
+function TSignaturePad.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1153,7 +1153,7 @@ procedure TSignaturePad.UIAInvoke;
 begin
 end;
 
-function TSignaturePad.UIAToggleState: TSCUIAToggle;
+function TSignaturePad.UIAToggleState: TUIAToggle;
 begin
   Result := utIndeterminate;
 end;
@@ -1171,7 +1171,7 @@ procedure TSignaturePad.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSignaturePad.UIAElements: TSCUIAElements;
+function TSignaturePad.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1201,9 +1201,9 @@ procedure TSignaturePad.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSignaturePad.UIARange: TSCUIARange;
+function TSignaturePad.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSignaturePad.UIARangeSetValue(const AValue: Double);
@@ -1223,7 +1223,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSignaturePad (ISCUndoTarget)'}
+{$REGION 'TSignaturePad (IUndoTarget)'}
 function TSignaturePad.CanUndo: Boolean;
 begin
   Result := True;
@@ -1244,7 +1244,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSignaturePad (ISCContentTarget)'}
+{$REGION 'TSignaturePad (IContentTarget)'}
 function TSignaturePad.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := (ACommand = ccClear) and (True);

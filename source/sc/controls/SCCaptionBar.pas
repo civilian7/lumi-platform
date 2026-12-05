@@ -22,7 +22,7 @@ uses
   SCCaptionButton,
   SCDirect2D,
   SCImageList,
-  SCAsync,          { ISCAliveToken — 예약한 콜백의 UAF 가드 }
+  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCSearchBox,
   SCTheme,
   SCUIAProvider;
@@ -218,8 +218,8 @@ type
   TCaptionBar = class(TSCCustomControl, ISCAccessible)
   private
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
-      (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
-    FAlive: ISCAliveToken;
+      (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
+    FAlive: IAliveToken;
     FActive: Boolean;
     FBtnClose: TSCCaptionButton;
     FBtnMaximize: TSCCaptionButton;
@@ -271,24 +271,24 @@ type
     // 시스템/커스텀 버튼(FBtnMenu/FBtnMinimize/... 및 FCustomButtons)은 자체 HWND TSCCaptionButton
     // 컨트롤이라 개별 UIA 요소로 자동 노출된다. 직접 렌더되는 호스트 버튼(FHostButtons) 항목의
     // UIA 노출은 백로그.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -659,7 +659,7 @@ end;
 
 constructor TCaptionBar.Create(AOwner: TComponent);
 begin
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   inherited;
 
   FActive := True;
@@ -1230,7 +1230,7 @@ begin
         // 버튼/폼 이벤트 마무리로 팝업이 곧장 비활성화(WMActivate WA_INACTIVE)되어
         // 닫혀버린다. 이벤트 종료 후로 지연 실행해 팝업이 포커스를 유지하게 한다.
         { 주의: FMenuPopup 을 읽는 것도 이 바가 살아 있을 때만 뜻이 있다 — 표식을 함께 넘긴다. }
-        TSCAsync.PostAlive(FAlive,
+        TAsync.PostAlive(FAlive,
           procedure
           begin
             if FMenuPopup <> nil then
@@ -1528,7 +1528,7 @@ begin
   ApplyChildColors;
 end;
 
-function TCaptionBar.UIARole: TSCUIARole;
+function TCaptionBar.UIARole: TUIARole;
 begin
   Result := urTitleBar;
 end;
@@ -1552,7 +1552,7 @@ begin
   Result := FTitle;
 end;
 
-function TCaptionBar.UIAPatterns: TSCUIAPatterns;
+function TCaptionBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1567,7 +1567,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TCaptionBar.UIAToggleState: TSCUIAToggle;
+function TCaptionBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1587,9 +1587,9 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TCaptionBar.UIAElements: TSCUIAElements;
+function TCaptionBar.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   { 주의: 호스트 버튼은 캡션바가 <b>직접 그리는</b> 것이라 자체 HWND 가 없다 — 여기서
     내보내지 않으면 화면 리더·자동화에 아예 존재하지 않는다.
@@ -1601,7 +1601,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FHostButtons.Count - 1 do
     begin
@@ -1642,7 +1642,7 @@ begin
       var LTopLeft := ClientToScreen(LItem.FRect.TopLeft);
       var LBotRight := ClientToScreen(LItem.FRect.BottomRight);
 
-      var LE := Default(TSCUIAElement);
+      var LE := Default(TUIAElement);
       LE.Id := I;
       LE.Role := urButton;
       LE.Name := LName;
@@ -1716,9 +1716,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TCaptionBar.UIARange: TSCUIARange;
+function TCaptionBar.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCaptionBar.UIARangeSetValue(const AValue: Double);

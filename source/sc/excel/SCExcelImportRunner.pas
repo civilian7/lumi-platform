@@ -18,10 +18,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCExcelImportProgress = reference to procedure(const APhase: string; ATableIdx, ATableTotal, ARowIdx, ARowTotal: Integer);
+  TExcelImportProgress = reference to procedure(const APhase: string; ATableIdx, ATableTotal, ARowIdx, ARowTotal: Integer);
 
   /// <summary>가져오기 결과를 담는다. 실패 사유는 Error 에 든다.</summary>
-  TSCExcelImportResult = record
+  TExcelImportResult = record
     Success: Boolean;
     Error: string;
     TablesCreated: Integer;
@@ -29,15 +29,15 @@ type
   end;
 
   /// <summary>검토된 가져오기 계획을 DB 에 적용한다(테이블 생성·행 삽입·FK 추가).</summary>
-  TSCExcelImportRunner = class
+  TExcelImportRunner = class
   private
-    class function  BuildCreateTableSQL(const ATable: TSCInferredTable; ADialect: ISQLDialect): string; static;
-    class procedure InsertSheetData(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const ATable: TSCInferredTable; const AOnProgress: TSCExcelImportProgress; ATableIdx, ATableTotal: Integer; out ARowsInserted: Int64); static;
+    class function  BuildCreateTableSQL(const ATable: TInferredTable; ADialect: ISQLDialect): string; static;
+    class procedure InsertSheetData(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const ATable: TInferredTable; const AOnProgress: TExcelImportProgress; ATableIdx, ATableTotal: Integer; out ARowsInserted: Int64); static;
     class function  MapType(const ADbType: string; AMaxLen: Integer; const ADialectName: string): string; static;
     class function  ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
   public
     /// <summary>계획의 테이블을 한 트랜잭션에서 만들고 행을 채운 뒤 FK 를 붙인다. 실패하면 롤백하고 Error 를 채운다.</summary>
-    class function Run(AProvider: ISCDatabaseProvider; const APlan: TSCImportPlan; const AOnProgress: TSCExcelImportProgress = nil): TSCExcelImportResult; static;
+    class function Run(AProvider: ISCDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress = nil): TExcelImportResult; static;
   end;
 
 implementation
@@ -52,9 +52,9 @@ uses
 resourcestring
   SExcelImportNotNumber = '숫자 열에 숫자가 아닌 값이 있습니다: "%s"';
 
-{$REGION 'TSCExcelImportRunner'}
+{$REGION 'TExcelImportRunner'}
 
-class function TSCExcelImportRunner.MapType(const ADbType: string; AMaxLen: Integer; const ADialectName: string): string;
+class function TExcelImportRunner.MapType(const ADbType: string; AMaxLen: Integer; const ADialectName: string): string;
 var
   LDialect: string;
 begin
@@ -132,7 +132,7 @@ begin
   end;
 end;
 
-class function TSCExcelImportRunner.BuildCreateTableSQL(const ATable: TSCInferredTable; ADialect: ISQLDialect): string;
+class function TExcelImportRunner.BuildCreateTableSQL(const ATable: TInferredTable; ADialect: ISQLDialect): string;
 var
   LSB: TStringBuilder;
   LFirst: Boolean;
@@ -194,7 +194,7 @@ begin
   end;
 end;
 
-class function TSCExcelImportRunner.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
+class function TExcelImportRunner.ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string;
 var
   LBuf: array[0..4095] of WideChar;
 begin
@@ -204,10 +204,10 @@ begin
     Result := '';
 end;
 
-class procedure TSCExcelImportRunner.InsertSheetData(
+class procedure TExcelImportRunner.InsertSheetData(
   AProvider: ISCDatabaseProvider; ABook: HXlsxBook;
-  const ATable: TSCInferredTable;
-  const AOnProgress: TSCExcelImportProgress;
+  const ATable: TInferredTable;
+  const AOnProgress: TExcelImportProgress;
   ATableIdx, ATableTotal: Integer;
   out ARowsInserted: Int64);
 const
@@ -420,13 +420,13 @@ begin
   end;
 end;
 
-class function TSCExcelImportRunner.Run(AProvider: ISCDatabaseProvider; const APlan: TSCImportPlan; const AOnProgress: TSCExcelImportProgress): TSCExcelImportResult;
+class function TExcelImportRunner.Run(AProvider: ISCDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress): TExcelImportResult;
 var
   LBook: HXlsxBook;
   LCreateSql: string;
   LRowsInserted: Int64;
 begin
-  Result := Default(TSCExcelImportResult);
+  Result := Default(TExcelImportResult);
   if AProvider = nil then
   begin
     Result.Error := 'No active database provider';

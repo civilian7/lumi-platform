@@ -2,7 +2,7 @@
 
 {$I TextEditor.Defines.inc}
 
-// TextEditor.SCStatusBar — TSCCodeEditor 에 붙이는 편집기 상태 표시줄.
+// TextEditor.SCStatusBar — TCodeEditor 에 붙이는 편집기 상태 표시줄.
 //
 // Editor 프로퍼티로 편집기에 묶으면 OnCaretChanged·OnChange·OnCommandProcessed 를 (기존 처리기를 이어 부르며)
 // 받아 갱신하고, 편집기 사건 밖에서 바뀌는 상태(액션으로 시작한 매크로 기록 등)는 저빈도 타이머로 보강한다.
@@ -44,7 +44,7 @@ resourcestring
 
 type
   /// <summary>칸 종류. 미리 정의된 항목은 편집기 상태를 스스로 표시한다.</summary>
-  TSCEditorStatusPanelKind = (
+  TEditorStatusPanelKind = (
     spkCaret,
     spkSelection,
     spkInsertMode,
@@ -58,22 +58,22 @@ type
     spkCustom
   );
 
-  TSCEditorStatusBar = class;
+  TEditorStatusBar = class;
 
   /// <summary>상태 표시줄 칸 하나.</summary>
-  TSCEditorStatusPanel = class(TCollectionItem)
+  TEditorStatusPanel = class(TCollectionItem)
   strict private
     FAlignment: TAlignment;
     FHint: string;
     FIconName: string;
-    FKind: TSCEditorStatusPanelKind;
+    FKind: TEditorStatusPanelKind;
     FSpring: Boolean;
     FText: string;
     FWidth: Integer;
 
     procedure SetAlignment(const AValue: TAlignment);
     procedure SetIconName(const AValue: string);
-    procedure SetKind(const AValue: TSCEditorStatusPanelKind);
+    procedure SetKind(const AValue: TEditorStatusPanelKind);
     procedure SetSpring(const AValue: Boolean);
     procedure SetText(const AValue: string);
     procedure SetWidth(const AValue: Integer);
@@ -90,7 +90,7 @@ type
     /// <summary>글자 왼쪽에 그릴 SVG 레지스트리 아이콘 이름. 비우면 글자만 그린다.</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>칸 종류(편집기에서 값을 읽는 항목 또는 앱이 채우는 글자).</summary>
-    property Kind: TSCEditorStatusPanelKind read FKind write SetKind default spkText;
+    property Kind: TEditorStatusPanelKind read FKind write SetKind default spkText;
     /// <summary>True 면 남는 폭을 흡수한다(보통 한 칸에만 둔다).</summary>
     property Spring: Boolean read FSpring write SetSpring default False;
     /// <summary>spkText/spkCustom 칸에 보일 글자.</summary>
@@ -104,37 +104,37 @@ type
   end;
 
   /// <summary>칸 모음.</summary>
-  TSCEditorStatusPanels = class(TOwnedCollection)
+  TEditorStatusPanels = class(TOwnedCollection)
   strict private
-    function  GetItem(AIndex: Integer): TSCEditorStatusPanel;
-    procedure SetItem(AIndex: Integer; const AValue: TSCEditorStatusPanel);
+    function  GetItem(AIndex: Integer): TEditorStatusPanel;
+    procedure SetItem(AIndex: Integer; const AValue: TEditorStatusPanel);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>빈 칸을 하나 더한다.</summary>
-    function  Add: TSCEditorStatusPanel;
+    function  Add: TEditorStatusPanel;
     /// <summary>종류·폭·정렬을 정해 칸을 더한다.</summary>
     /// <param name="AKind">칸 종류.</param>
     /// <param name="AWidth">고정 폭(96DPI 논리값). 0 이면 글자에 맞춘다.</param>
     /// <param name="AAlignment">글자 정렬.</param>
     /// <returns>더한 칸.</returns>
-    function  AddPanel(AKind: TSCEditorStatusPanelKind; AWidth: Integer;
-      AAlignment: TAlignment = taLeftJustify): TSCEditorStatusPanel;
+    function  AddPanel(AKind: TEditorStatusPanelKind; AWidth: Integer;
+      AAlignment: TAlignment = taLeftJustify): TEditorStatusPanel;
 
-    property Items[AIndex: Integer]: TSCEditorStatusPanel read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TEditorStatusPanel read GetItem write SetItem; default;
   end;
 
   /// <summary>칸 하나를 직접 그리고 싶을 때.</summary>
-  TSCDrawPanelEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel; AD2D: TD2DCanvas;
+  TDrawPanelEvent = procedure(ASender: TEditorStatusBar; APanel: TEditorStatusPanel; AD2D: TD2DCanvas;
     const ARect: TRect; var ADefaultDraw: Boolean) of object;
   /// <summary>칸에 보일 글자를 바꾸고 싶을 때.</summary>
-  TSCGetPanelTextEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel;
+  TGetPanelTextEvent = procedure(ASender: TEditorStatusBar; APanel: TEditorStatusPanel;
     var AText: string) of object;
   /// <summary>칸을 눌렀을 때. AHandled 를 True 로 두면 내장 동작(매크로·확대)을 하지 않는다.</summary>
-  TSCPanelClickEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel;
+  TPanelClickEvent = procedure(ASender: TEditorStatusBar; APanel: TEditorStatusPanel;
     AButton: TMouseButton; var AHandled: Boolean) of object;
 
-  /// <summary>TSCCodeEditor 에 붙이는 편집기 상태 표시줄.</summary>
+  /// <summary>TCodeEditor 에 붙이는 편집기 상태 표시줄.</summary>
   /// <remarks>
   ///   UIA 로는 <b>상태 표시줄</b>(urStatusBar)로 보고한다. 값은 보이는 칸의 글자를 <c>' | '</c> 로 이은 한 줄이고,
   ///   칸 하나하나가 요소(<c>urText</c>)로도 나온다.
@@ -143,11 +143,11 @@ type
   ///   「무엇인가 있어야 할 자리가 비었다」로 읽힌다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCEditorStatusBar = class(TSCCustomControl, ISCAccessible)
+  TEditorStatusBar = class(TSCCustomControl, ISCAccessible)
   strict private
-    FEditor: TSCCodeEditor;
+    FEditor: TCodeEditor;
     FEncoding: string;
-    FHintPanel: TSCEditorStatusPanel;
+    FHintPanel: TEditorStatusPanel;
     FLanguage: string;
     FLastSnapshot: string;
     FLineEnding: string;
@@ -157,13 +157,13 @@ type
     FOrigOnCaretChanged: TTextEditorCaretChangedEvent;
     FOrigOnChange: TNotifyEvent;
     FOrigOnCommandProcessed: TTextEditorProcessCommandEvent;
-    FPanels: TSCEditorStatusPanels;
+    FPanels: TEditorStatusPanels;
     FSeparatorColor: TColor;
     FTimer: TTimer;
 
-    FOnDrawPanel: TSCDrawPanelEvent;
-    FOnGetPanelText: TSCGetPanelTextEvent;
-    FOnPanelClick: TSCPanelClickEvent;
+    FOnDrawPanel: TDrawPanelEvent;
+    FOnGetPanelText: TGetPanelTextEvent;
+    FOnPanelClick: TPanelClickEvent;
     function  ComputeSnapshot: string;
     procedure HandleCaretChanged(const ASender: TObject; const X, Y, AOffset: Integer);
     procedure HandleChange(ASender: TObject);
@@ -171,22 +171,22 @@ type
       const AData: Pointer);
     procedure HandleTimer(ASender: TObject);
     procedure HookEditor;
-    function  IsPanelShown(APanel: TSCEditorStatusPanel): Boolean;
+    function  IsPanelShown(APanel: TEditorStatusPanel): Boolean;
     function  MeasureText(const AText: string): Integer;
-    function  PanelAtX(const AX: Integer): TSCEditorStatusPanel;
+    function  PanelAtX(const AX: Integer): TEditorStatusPanel;
     /// <summary>칸별 클라이언트 좌표 사각형. 인덱스는 <c>Panels</c> 와 같고, 감춘 칸은 폭 0 이다.</summary>
     /// <remarks>
     ///   주의: 폭 산정은 <b>여기 한 곳</b>에만 둔다 — 그리기·클릭·UIA 가 따로 재면 클릭 자리와 그려진 자리가
     ///   어긋나는데 빌드는 통과한다.
     /// </remarks>
     function  PanelRects: TArray<TRect>;
-    function  PanelText(APanel: TSCEditorStatusPanel): string;
-    function  PanelWidth(APanel: TSCEditorStatusPanel): Integer;
-    procedure SetEditor(const AValue: TSCCodeEditor);
+    function  PanelText(APanel: TEditorStatusPanel): string;
+    function  PanelWidth(APanel: TEditorStatusPanel): Integer;
+    procedure SetEditor(const AValue: TCodeEditor);
     procedure SetEncoding(const AValue: string);
     procedure SetLanguage(const AValue: string);
     procedure SetLineEnding(const AValue: string);
-    procedure SetPanels(const AValue: TSCEditorStatusPanels);
+    procedure SetPanels(const AValue: TEditorStatusPanels);
     function  IsPanelsStored: Boolean;
     procedure ReadNoPanels(AReader: TReader);
     procedure WriteNoPanels(AWriter: TWriter);
@@ -194,24 +194,24 @@ type
     procedure UnhookEditor;
   protected
     { ISCAccessible — 상태 표시줄. 근거는 클래스 remarks. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -238,12 +238,12 @@ type
     procedure UpdateStatus;
     /// <summary>생성자가 넣는 기본 패널(빈 칸·매크로·언어·인코딩·줄 끝·캐럿·선택·삽입·수정·배율)을 더한다.</summary>
     /// <param name="APanels">더할 목록.</param>
-    class procedure AddDefaultPanels(APanels: TSCEditorStatusPanels); static;
+    class procedure AddDefaultPanels(APanels: TEditorStatusPanels); static;
   published
     /// <summary>묶을 편집기. 묶으면 편집기의 캐럿·변경·명령 사건을 이어 받아 스스로 갱신한다.</summary>
     /// <remarks>주의: 편집기의 <c>OnCaretChanged</c>·<c>OnChange</c>·<c>OnCommandProcessed</c> 를 이 바가 가로채
     ///   기존 처리기를 이어 부른다 — 묶은 <b>뒤에</b> 앱이 그 셋을 다시 대입하면 이 바의 갱신이 끊긴다.</remarks>
-    property Editor: TSCCodeEditor read FEditor write SetEditor;
+    property Editor: TCodeEditor read FEditor write SetEditor;
     /// <summary>spkEncoding 칸에 보일 인코딩 글자(앱이 문서를 읽을 때 정한다).</summary>
     property Encoding: string read FEncoding write SetEncoding;
     /// <summary>spkLanguage 칸에 보일 언어 이름.</summary>
@@ -251,7 +251,7 @@ type
     /// <summary>spkLineEnding 칸에 보일 줄 끝 글자(CRLF/LF/CR).</summary>
     property LineEnding: string read FLineEnding write SetLineEnding;
     /// <summary>칸 정의.</summary>
-    property Panels: TSCEditorStatusPanels read FPanels write SetPanels stored IsPanelsStored;
+    property Panels: TEditorStatusPanels read FPanels write SetPanels stored IsPanelsStored;
     /// <summary>칸 사이 구분선 색. clNone 이면 테마(statusbar.border).</summary>
     property SeparatorColor: TColor read FSeparatorColor write SetSeparatorColor default clNone;
 
@@ -265,11 +265,11 @@ type
     property Visible;
 
     /// <summary>칸을 직접 그린다. ADefaultDraw 를 False 로 두면 기본 그리기를 하지 않는다.</summary>
-    property OnDrawPanel: TSCDrawPanelEvent read FOnDrawPanel write FOnDrawPanel;
+    property OnDrawPanel: TDrawPanelEvent read FOnDrawPanel write FOnDrawPanel;
     /// <summary>칸에 보일 글자를 바꾼다.</summary>
-    property OnGetPanelText: TSCGetPanelTextEvent read FOnGetPanelText write FOnGetPanelText;
+    property OnGetPanelText: TGetPanelTextEvent read FOnGetPanelText write FOnGetPanelText;
     /// <summary>칸을 눌렀다. 매크로·확대 칸은 AHandled 를 세우지 않으면 내장 동작을 한다.</summary>
-    property OnPanelClick: TSCPanelClickEvent read FOnPanelClick write FOnPanelClick;
+    property OnPanelClick: TPanelClickEvent read FOnPanelClick write FOnPanelClick;
   end;
 
 implementation
@@ -291,8 +291,8 @@ const
   ICON_GAP = 4;
   DEFAULT_HEIGHT = 24;
 
-{$REGION 'TSCEditorStatusPanel'}
-constructor TSCEditorStatusPanel.Create(ACollection: TCollection);
+{$REGION 'TEditorStatusPanel'}
+constructor TEditorStatusPanel.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -301,16 +301,16 @@ begin
   FWidth := 80;
 end;
 
-procedure TSCEditorStatusPanel.Assign(ASource: TPersistent);
+procedure TEditorStatusPanel.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCEditorStatusPanel) then
+  if not (ASource is TEditorStatusPanel) then
   begin
     inherited Assign(ASource);
 
     Exit;
   end;
 
-  var LSource := TSCEditorStatusPanel(ASource);
+  var LSource := TEditorStatusPanel(ASource);
   FAlignment := LSource.FAlignment;
   FHint := LSource.FHint;
   FIconName := LSource.FIconName;
@@ -321,12 +321,12 @@ begin
   Changed(False);
 end;
 
-function TSCEditorStatusPanel.GetDisplayName: string;
+function TEditorStatusPanel.GetDisplayName: string;
 begin
-  Result := GetEnumName(TypeInfo(TSCEditorStatusPanelKind), Ord(FKind));
+  Result := GetEnumName(TypeInfo(TEditorStatusPanelKind), Ord(FKind));
 end;
 
-procedure TSCEditorStatusPanel.SetAlignment(const AValue: TAlignment);
+procedure TEditorStatusPanel.SetAlignment(const AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -335,7 +335,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusPanel.SetIconName(const AValue: string);
+procedure TEditorStatusPanel.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -344,7 +344,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusPanel.SetKind(const AValue: TSCEditorStatusPanelKind);
+procedure TEditorStatusPanel.SetKind(const AValue: TEditorStatusPanelKind);
 begin
   if FKind <> AValue then
   begin
@@ -353,7 +353,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusPanel.SetSpring(const AValue: Boolean);
+procedure TEditorStatusPanel.SetSpring(const AValue: Boolean);
 begin
   if FSpring <> AValue then
   begin
@@ -362,7 +362,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusPanel.SetText(const AValue: string);
+procedure TEditorStatusPanel.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -371,7 +371,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusPanel.SetWidth(const AValue: Integer);
+procedure TEditorStatusPanel.SetWidth(const AValue: Integer);
 begin
   if FWidth <> AValue then
   begin
@@ -381,14 +381,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCEditorStatusPanels'}
-function TSCEditorStatusPanels.Add: TSCEditorStatusPanel;
+{$REGION 'TEditorStatusPanels'}
+function TEditorStatusPanels.Add: TEditorStatusPanel;
 begin
-  Result := TSCEditorStatusPanel(inherited Add);
+  Result := TEditorStatusPanel(inherited Add);
 end;
 
-function TSCEditorStatusPanels.AddPanel(AKind: TSCEditorStatusPanelKind; AWidth: Integer;
-  AAlignment: TAlignment): TSCEditorStatusPanel;
+function TEditorStatusPanels.AddPanel(AKind: TEditorStatusPanelKind; AWidth: Integer;
+  AAlignment: TAlignment): TEditorStatusPanel;
 begin
   Result := Add;
   Result.Kind := AKind;
@@ -396,29 +396,29 @@ begin
   Result.Alignment := AAlignment;
 end;
 
-function TSCEditorStatusPanels.GetItem(AIndex: Integer): TSCEditorStatusPanel;
+function TEditorStatusPanels.GetItem(AIndex: Integer): TEditorStatusPanel;
 begin
-  Result := TSCEditorStatusPanel(inherited Items[AIndex]);
+  Result := TEditorStatusPanel(inherited Items[AIndex]);
 end;
 
-procedure TSCEditorStatusPanels.SetItem(AIndex: Integer; const AValue: TSCEditorStatusPanel);
+procedure TEditorStatusPanels.SetItem(AIndex: Integer; const AValue: TEditorStatusPanel);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCEditorStatusPanels.Update(AItem: TCollectionItem);
+procedure TEditorStatusPanels.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
-  if Owner is TSCEditorStatusBar then
+  if Owner is TEditorStatusBar then
   begin
-    TSCEditorStatusBar(Owner).Invalidate;
+    TEditorStatusBar(Owner).Invalidate;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCEditorStatusBar'}
-constructor TSCEditorStatusBar.Create(AOwner: TComponent);
+{$REGION 'TEditorStatusBar'}
+constructor TEditorStatusBar.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -430,7 +430,7 @@ begin
 
   FMeasureCanvas := TD2DCanvas.Create;
 
-  FPanels := TSCEditorStatusPanels.Create(Self, TSCEditorStatusPanel);
+  FPanels := TEditorStatusPanels.Create(Self, TEditorStatusPanel);
   AddDefaultPanels(FPanels);
 
   FTimer := TTimer.Create(Self);
@@ -439,7 +439,7 @@ begin
   FTimer.OnTimer := HandleTimer;
 end;
 
-class procedure TSCEditorStatusBar.AddDefaultPanels(APanels: TSCEditorStatusPanels);
+class procedure TEditorStatusBar.AddDefaultPanels(APanels: TEditorStatusPanels);
 begin
   // 기본 구성 — 왼쪽은 남는 폭을 먹는 빈 칸, 상태는 오른쪽에 모인다.
   APanels.AddPanel(spkText, 0).Spring := True;
@@ -454,10 +454,10 @@ begin
   APanels.AddPanel(spkZoom, 60, taCenter);
 end;
 
-function TSCEditorStatusBar.IsPanelsStored: Boolean;
+function TEditorStatusBar.IsPanelsStored: Boolean;
 begin
   { 기본 구성을 따로 만들어 견준다 — 하나라도 다르면 쓴다. }
-  var LDefault := TSCEditorStatusPanels.Create(nil, TSCEditorStatusPanel);
+  var LDefault := TEditorStatusPanels.Create(nil, TEditorStatusPanel);
   try
     AddDefaultPanels(LDefault);
     if FPanels.Count <> LDefault.Count then
@@ -482,14 +482,14 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.DefineProperties(AFiler: TFiler);
+procedure TEditorStatusBar.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
   AFiler.DefineProperty('NoPanels', ReadNoPanels, WriteNoPanels, FPanels.Count = 0);
 end;
 
-procedure TSCEditorStatusBar.ReadNoPanels(AReader: TReader);
+procedure TEditorStatusBar.ReadNoPanels(AReader: TReader);
 begin
   if AReader.ReadBoolean then
   begin
@@ -497,12 +497,12 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.WriteNoPanels(AWriter: TWriter);
+procedure TEditorStatusBar.WriteNoPanels(AWriter: TWriter);
 begin
   AWriter.WriteBoolean(True);
 end;
 
-destructor TSCEditorStatusBar.Destroy;
+destructor TEditorStatusBar.Destroy;
 begin
   UnhookEditor;
   FreeAndNil(FPanels);
@@ -511,14 +511,14 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCEditorStatusBar.CMMouseLeave(var AMessage: TMessage);
+procedure TEditorStatusBar.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
   FHintPanel := nil;
 end;
 
-function TSCEditorStatusBar.ComputeSnapshot: string;
+function TEditorStatusBar.ComputeSnapshot: string;
 begin
   // 보일 글자를 모두 이어 붙여 「바뀌었나」만 가린다.
   var LBuilder := TStringBuilder.Create;
@@ -534,7 +534,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.CreateParams(var AParams: TCreateParams);
+procedure TEditorStatusBar.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
 
@@ -542,7 +542,7 @@ begin
   AParams.Style := AParams.Style or WS_CLIPCHILDREN;
 end;
 
-procedure TSCEditorStatusBar.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TEditorStatusBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 색 — 스타일 시트(StyleClass) > 프로퍼티 > 테마 순. 다른 띠 위에 얹을 때(편집기 아래 보기 탭 줄 등)
     시트로 그 띠의 바탕·선 색을 받아 한 줄로 보이게 한다. }
@@ -629,7 +629,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.HandleCaretChanged(const ASender: TObject; const X, Y, AOffset: Integer);
+procedure TEditorStatusBar.HandleCaretChanged(const ASender: TObject; const X, Y, AOffset: Integer);
 begin
   if Assigned(FOrigOnCaretChanged) then
   begin
@@ -639,7 +639,7 @@ begin
   UpdateStatus;
 end;
 
-procedure TSCEditorStatusBar.HandleChange(ASender: TObject);
+procedure TEditorStatusBar.HandleChange(ASender: TObject);
 begin
   if Assigned(FOrigOnChange) then
   begin
@@ -649,7 +649,7 @@ begin
   UpdateStatus;
 end;
 
-procedure TSCEditorStatusBar.HandleCommandProcessed(const ASender: TObject; var ACommand: TTextEditorCommand;
+procedure TEditorStatusBar.HandleCommandProcessed(const ASender: TObject; var ACommand: TTextEditorCommand;
   const AChar: Char; const AData: Pointer);
 begin
   if Assigned(FOrigOnCommandProcessed) then
@@ -661,13 +661,13 @@ begin
   UpdateStatus;
 end;
 
-procedure TSCEditorStatusBar.HandleTimer(ASender: TObject);
+procedure TEditorStatusBar.HandleTimer(ASender: TObject);
 begin
   // 편집기 사건 밖에서 바뀌는 상태(액션으로 시작한 매크로 기록 등)를 보강한다. 바뀐 때만 다시 그리므로 유휴 비용은 거의 없다.
   UpdateStatus;
 end;
 
-procedure TSCEditorStatusBar.HookEditor;
+procedure TEditorStatusBar.HookEditor;
 begin
   if not Assigned(FEditor) then
   begin
@@ -687,19 +687,19 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.IsPanelShown(APanel: TSCEditorStatusPanel): Boolean;
+function TEditorStatusBar.IsPanelShown(APanel: TEditorStatusPanel): Boolean;
 begin
   Result := APanel.Spring or (APanel.IconName <> '') or (PanelText(APanel) <> '');
 end;
 
-function TSCEditorStatusBar.MeasureText(const AText: string): Integer;
+function TEditorStatusBar.MeasureText(const AText: string): Integer;
 begin
   FMeasureCanvas.PPI := CurrentPPI;
   FMeasureCanvas.SetFont(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style);
   Result := FMeasureCanvas.TextWidth(AText);
 end;
 
-procedure TSCEditorStatusBar.MouseMove(AShift: TShiftState; X, Y: Integer);
+procedure TEditorStatusBar.MouseMove(AShift: TShiftState; X, Y: Integer);
 begin
   inherited MouseMove(AShift, X, Y);
 
@@ -724,7 +724,7 @@ begin
   Application.CancelHint;
 end;
 
-procedure TSCEditorStatusBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
+procedure TEditorStatusBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
 begin
   inherited MouseUp(AButton, AShift, X, Y);
 
@@ -781,7 +781,7 @@ begin
   UpdateStatus;
 end;
 
-procedure TSCEditorStatusBar.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TEditorStatusBar.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
@@ -796,7 +796,7 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.PanelAtX(const AX: Integer): TSCEditorStatusPanel;
+function TEditorStatusBar.PanelAtX(const AX: Integer): TEditorStatusPanel;
 begin
   Result := nil;
 
@@ -810,7 +810,7 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.PanelRects: TArray<TRect>;
+function TEditorStatusBar.PanelRects: TArray<TRect>;
 begin
   Result := nil;
   if FPanels.Count = 0 then
@@ -866,7 +866,7 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.PanelText(APanel: TSCEditorStatusPanel): string;
+function TEditorStatusBar.PanelText(APanel: TEditorStatusPanel): string;
 begin
   Result := '';
 
@@ -964,7 +964,7 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.PanelWidth(APanel: TSCEditorStatusPanel): Integer;
+function TEditorStatusBar.PanelWidth(APanel: TEditorStatusPanel): Integer;
 begin
   if not IsPanelShown(APanel) then
   begin
@@ -984,7 +984,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.SetEditor(const AValue: TSCCodeEditor);
+procedure TEditorStatusBar.SetEditor(const AValue: TCodeEditor);
 begin
   if FEditor = AValue then
   begin
@@ -1009,7 +1009,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCEditorStatusBar.SetEncoding(const AValue: string);
+procedure TEditorStatusBar.SetEncoding(const AValue: string);
 begin
   if FEncoding <> AValue then
   begin
@@ -1018,7 +1018,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.SetFocus;
+procedure TEditorStatusBar.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -1028,7 +1028,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCEditorStatusBar.SetLanguage(const AValue: string);
+procedure TEditorStatusBar.SetLanguage(const AValue: string);
 begin
   if FLanguage <> AValue then
   begin
@@ -1037,7 +1037,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.SetLineEnding(const AValue: string);
+procedure TEditorStatusBar.SetLineEnding(const AValue: string);
 begin
   if FLineEnding <> AValue then
   begin
@@ -1046,12 +1046,12 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.SetPanels(const AValue: TSCEditorStatusPanels);
+procedure TEditorStatusBar.SetPanels(const AValue: TEditorStatusPanels);
 begin
   FPanels.Assign(AValue);
 end;
 
-procedure TSCEditorStatusBar.SetSeparatorColor(const AValue: TColor);
+procedure TEditorStatusBar.SetSeparatorColor(const AValue: TColor);
 begin
   if FSeparatorColor <> AValue then
   begin
@@ -1060,7 +1060,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.UnhookEditor;
+procedure TEditorStatusBar.UnhookEditor;
 begin
   if not Assigned(FEditor) then
   begin
@@ -1076,7 +1076,7 @@ begin
   FOrigOnCommandProcessed := nil;
 end;
 
-procedure TSCEditorStatusBar.UpdateStatus;
+procedure TEditorStatusBar.UpdateStatus;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1091,17 +1091,17 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.UIARole: TSCUIARole;
+function TEditorStatusBar.UIARole: TUIARole;
 begin
   Result := urStatusBar;
 end;
 
-function TSCEditorStatusBar.UIAName: string;
+function TEditorStatusBar.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCEditorStatusBar.UIAValue: string;
+function TEditorStatusBar.UIAValue: string;
 begin
   Result := '';
 
@@ -1122,42 +1122,42 @@ begin
   end;
 end;
 
-function TSCEditorStatusBar.UIAPatterns: TSCUIAPatterns;
+function TEditorStatusBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCEditorStatusBar.UIAEnabled: Boolean;
+function TEditorStatusBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCEditorStatusBar.UIAInvoke;
+procedure TEditorStatusBar.UIAInvoke;
 begin
   // Invoke 패턴을 내지 않는다.
 end;
 
-function TSCEditorStatusBar.UIAToggleState: TSCUIAToggle;
+function TEditorStatusBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCEditorStatusBar.UIAToggle;
+procedure TEditorStatusBar.UIAToggle;
 begin
   // Toggle 패턴을 내지 않는다.
 end;
 
-function TSCEditorStatusBar.UIAReadOnly: Boolean;
+function TEditorStatusBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCEditorStatusBar.UIASetValue(const AValue: string);
+procedure TEditorStatusBar.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 값은 편집기 상태에서 온다.
 end;
 
-function TSCEditorStatusBar.UIAElements: TSCUIAElements;
+function TEditorStatusBar.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -1171,7 +1171,7 @@ begin
 
     var LTopLeft := ClientToScreen(LRects[I].TopLeft);
     var LBottomRight := ClientToScreen(LRects[I].BottomRight);
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
 
     LElement.Id := I;   // Panels 인덱스 — Invoke 가 클릭과 같은 칸을 가리킨다
     LElement.ParentId := -1;
@@ -1192,7 +1192,7 @@ begin
   end;
 end;
 
-procedure TSCEditorStatusBar.UIAElementInvoke(const AId: Integer);
+procedure TEditorStatusBar.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FPanels.Count) or not Assigned(FOnPanelClick) then
   begin
@@ -1203,47 +1203,47 @@ begin
   FOnPanelClick(Self, FPanels[AId], mbLeft, LHandled);
 end;
 
-procedure TSCEditorStatusBar.UIAElementSelect(const AId: Integer);
+procedure TEditorStatusBar.UIAElementSelect(const AId: Integer);
 begin
   // 칸에 선택 상태가 없다.
 end;
 
-procedure TSCEditorStatusBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TEditorStatusBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 펼침 개념이 없다.
 end;
 
-function TSCEditorStatusBar.UIASelected: Boolean;
+function TEditorStatusBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCEditorStatusBar.UIASelectSelf;
+procedure TEditorStatusBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤이 아니다.
 end;
 
-procedure TSCEditorStatusBar.UIAElementToggle(const AId: Integer);
+procedure TEditorStatusBar.UIAElementToggle(const AId: Integer);
 begin
   // 켜고 끌 요소가 없다.
 end;
 
-function TSCEditorStatusBar.UIARange: TSCUIARange;
+function TEditorStatusBar.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
-procedure TSCEditorStatusBar.UIARangeSetValue(const AValue: Double);
+procedure TEditorStatusBar.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴을 내지 않는다.
 end;
 
-function TSCEditorStatusBar.UIAExpanded: Boolean;
+function TEditorStatusBar.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCEditorStatusBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TEditorStatusBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 펼침 개념이 없다.
 end;

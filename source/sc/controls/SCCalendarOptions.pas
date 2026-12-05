@@ -38,7 +38,7 @@ type
   ///   주의: 색은 모두 <c>clNone</c> 이 기본입니다. <c>clNone</c> 이면 컨트롤이 <b>테마 색</b>을
   ///   씁니다 — 여기에 색을 박아 두면 테마를 바꿔도 달력만 이전 테마의 색으로 남습니다.
   /// </remarks>
-  TCalendarWeekOptions = class(TSCProperty)
+  TCalendarWeekOptions = class(TProperty)
   private
     FFirstDay: TFirstDayOfWeek;
     FHolidayColor: TColor;
@@ -322,12 +322,12 @@ begin
   FKoreanCachedYears.Add(AYear);
 
   { 범위 밖 연도는 조용히 넘어간다 — 달력이 그 해를 그린다고 예외를 띄울 수는 없다. }
-  if (AYear < TSCKoreanHolidays.MinYear) or (AYear > TSCKoreanHolidays.MaxYear) then
+  if (AYear < TKoreanHolidays.MinYear) or (AYear > TKoreanHolidays.MaxYear) then
   begin
     Exit;
   end;
 
-  for var LItem in TSCKoreanHolidays.ForYear(AYear, FSubstituteHolidays) do
+  for var LItem in TKoreanHolidays.ForYear(AYear, FSubstituteHolidays) do
   begin
     var LName := LItem.Name;
     if LItem.SubstituteFor <> '' then
@@ -362,7 +362,7 @@ begin
     없는 줄만 더한다. }
   var LLines := TStringList.Create;
   try
-    TSCKoreanHolidays.FillStrings(LLines, AFromYear, AToYear, FSubstituteHolidays);
+    TKoreanHolidays.FillStrings(LLines, AFromYear, AToYear, FSubstituteHolidays);
     FHolidays.BeginUpdate;
     try
       for var LLine in LLines do

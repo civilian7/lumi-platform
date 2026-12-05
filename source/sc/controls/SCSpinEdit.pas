@@ -112,12 +112,12 @@ type
     /// <remarks>
     ///   스피너의 UIA 표준은 증감 버튼을 요소로 노출하는 것이 아니라 RangeValue 패턴입니다 —
     ///   자동화가 버튼을 N 번 클릭할 필요 없이 값을 직접 설정하고, 스크린 리더는 최소·최대·
-    ///   증분을 함께 읽습니다. 역할은 <c>urEdit</c> 를 유지합니다(TSCUIARole 에 스피너 역할이
+    ///   증분을 함께 읽습니다. 역할은 <c>urEdit</c> 를 유지합니다(TUIARole 에 스피너 역할이
     ///   없고, urSlider 로 바꾸면 스크린 리더가 슬라이더로 오독합니다).
     /// </remarks>
-    function  UIAPatterns: TSCUIAPatterns; override;
+    function  UIAPatterns: TUIAPatterns; override;
     /// <summary>ISCAccessible — 값·최소·최대·증분 묶음(RangeValue 패턴의 소스).</summary>
-    function  UIARange: TSCUIARange; override;
+    function  UIARange: TUIARange; override;
     /// <summary>ISCAccessible — RangeValue 로 값을 설정합니다(SetValue 가 Min/Max 로 클램프).</summary>
     /// <param name="AValue">설정할 새 값.</param>
     procedure UIARangeSetValue(const AValue: Double); override;
@@ -328,12 +328,12 @@ begin
   end;
 end;
 
-function TSpinEdit.UIAPatterns: TSCUIAPatterns;
+function TSpinEdit.UIAPatterns: TUIAPatterns;
 begin
   Result := inherited UIAPatterns + [upRangeValue];
 end;
 
-function TSpinEdit.UIARange: TSCUIARange;
+function TSpinEdit.UIARange: TUIARange;
 begin
   Result.Value := FValue;
   Result.Min := FMin;

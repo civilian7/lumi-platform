@@ -21,7 +21,7 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCPivotDataSetSourceItems: array[0..1] of TSCResStringItem;
+  CSCPivotDataSetSourceItems: array[0..1] of TResStringItem;
 
 procedure FillTables;
 begin

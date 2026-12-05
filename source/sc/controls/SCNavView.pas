@@ -20,7 +20,7 @@ uses
   SCProperty,
   SCAnimTypes,
   SCAnimate,
-  SCAnimEngine,   // TSCAnimHandle — 스크롤 전환 트랙을 붙잡아 둔다
+  SCAnimEngine,   // TAnimHandle — 스크롤 전환 트랙을 붙잡아 둔다
   SCBar,
   SCCanvas,
   SCDirect2D,
@@ -266,10 +266,10 @@ type
 
   /// <summary>
   ///   내비게이션 헤더(햄버거 버튼 + 인라인 검색창)의 스타일을 묶는 그룹 프로퍼티
-  ///   (TSCProperty 파생). TContentPanel 의 Title/Footer/Description 과 같은 패턴으로,
+  ///   (TProperty 파생). TContentPanel 의 Title/Footer/Description 과 같은 패턴으로,
   ///   Object Inspector 에서 Header.BgColor / Header.Height / ... 로 그룹핑된다.
   /// </summary>
-  TNavHeader = class(TSCProperty)
+  TNavHeader = class(TProperty)
   strict private
     FBgColor: TColor;
     FDividerColor: TColor;
@@ -317,7 +317,7 @@ type
   ///   네비게이션 시맨틱을 갖는다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TNavView = class(TScrollControl, ISCAccessible, ISCViewTarget)
+  TNavView = class(TScrollControl, ISCAccessible, IViewTarget)
   private
     FActiveFlyoutPopup: TObject;  // 현재 열린 서브 flyout 팝업(TPopupControl). nil=닫힘. TObject 로
                                    // 보관하는 이유는 SCPopupControl 이 implementation uses 에만 있기
@@ -350,7 +350,7 @@ type
     FResizeStartX: Integer;
     FResizing: Boolean;
     FSavedWidth: Integer;
-    FScrollAnim: TSCAnimHandle;
+    FScrollAnim: TAnimHandle;
     FScrollFrom: Integer;
     FScrollTo: Integer;
     FScrollHoldTimerId: NativeUInt;
@@ -804,24 +804,24 @@ type
 
     // ISCAccessible — 현재는 최소 구현(urTree 반환 등). 항목·섹션·선택의 완전한 UIA 트리 노출은
     // 후속 UIA 태스크에서 채운다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -880,9 +880,9 @@ type
     ///   참조.
     /// </summary>
     procedure ExpandAll;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>
     ///   JSON 문자열(<c>{ "items": [...], "footer": [...] }</c>)을 파싱해 상단 목록(<see cref="Items"/>)
@@ -1941,7 +1941,7 @@ begin
   TabStop := True;
 
   { 주의: 탐색 창은 <b>크롬</b>이지 입력 폼이 아니다 — compact 밀도 범위로 선언한다
-    (ISCDensityScope). 헤더의 검색 상자는 입력 컨트롤이라 기본 밀도에서는 본문
+    (IDensityScope). 헤더의 검색 상자는 입력 컨트롤이라 기본 밀도에서는 본문
     크기(14px=10pt)를 쓰는데, 항목·메뉴는 caption(12px=9pt)이라 검색 글자만
     한 단계 커 보였다. 항목 높이는 이 컨트롤이 직접 재므로 영향받지 않는다. }
   Density := cdCompact;
@@ -2006,7 +2006,7 @@ begin
   if HandleAllocated then
   begin
     KillScrollHoldTimer;
-    TSCAnimEngine.Cancel(FScrollAnim);
+    TAnimEngine.Cancel(FScrollAnim);
   end;
 
   // 진행 중인 reveal 애니를 먼저 해제한다(TSCValueAnimator.Destroy 가 내부 생존 플래그로
@@ -2344,7 +2344,7 @@ end;
 procedure TNavView.HeaderChanged(ASender: TObject);
 begin
   { 색·아이콘 변경(pcRepaint)은 재도색만, 높이 변경(pcRelayout)은 뷰포트·검색창 재배치까지. }
-  if (ASender is TSCProperty) and (TSCProperty(ASender).LastChange = pcRepaint) then
+  if (ASender is TProperty) and (TProperty(ASender).LastChange = pcRepaint) then
   begin
     Invalidate;
 
@@ -4766,9 +4766,9 @@ begin
 
   { 주의: 진행 중이던 <b>스크롤</b>만 끊는다 — 이 컨트롤은 펼침/접힘에도 엔진을 쓰므로
     CancelFor(Self) 로 대상 전체를 멈추면 그쪽까지 죽는다. }
-  TSCAnimEngine.Cancel(FScrollAnim);
+  TAnimEngine.Cancel(FScrollAnim);
 
-  FScrollAnim := TSCAnimEngine.Start(Self, NAV_SCROLL_ANIM_MS, ekOutQuad,
+  FScrollAnim := TAnimEngine.Start(Self, NAV_SCROLL_ANIM_MS, ekOutQuad,
     procedure(AProgress: Single)
     begin
       { 기존 손계산(1 - Sqr(1 - t))이 곧 ease-out 2차라 ekOutQuad 와 같은 곡선이다. }
@@ -5172,7 +5172,7 @@ begin
 end;
 
 {$REGION 'TNavView (ISCAccessible)'}
-function TNavView.UIARole: TSCUIARole;
+function TNavView.UIARole: TUIARole;
 begin
   // TTreeView 대체 목적 — 트리와 동일한 계층 네비게이션 역할로 노출한다.
   Result := urTree;
@@ -5193,11 +5193,11 @@ begin
   Result := '';
 end;
 
-function TNavView.UIAPatterns: TSCUIAPatterns;
+function TNavView.UIAPatterns: TUIAPatterns;
 begin
   // 루트는 선택 컨테이너(Selection) + 스크롤 가능 — 개별 항목이 SelectionItem/ExpandCollapse/
   // Invoke 를 갖는다(TCustomTreeView 관례와 동일). upScroll 은 베이스(TScrollControl) 의
-  // ISCAccessibleScroll 구현이 GetScrollInfo 를 그대로 처리한다.
+  // IAccessibleScroll 구현이 GetScrollInfo 를 그대로 처리한다.
   Result := [upSelection, upScroll];
 end;
 
@@ -5211,7 +5211,7 @@ begin
   // no-op — 컨트롤 자체는 Invoke 대상 아님.
 end;
 
-function TNavView.UIAToggleState: TSCUIAToggle;
+function TNavView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -5231,7 +5231,7 @@ begin
   // no-op.
 end;
 
-function TNavView.UIAElements: TSCUIAElements;
+function TNavView.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 현재 표시 중인(FVisual/FVisualFooter) 행만
   // 값복사 스냅샷으로 반환한다 — 접힌 섹션·서브는 Rebuild 가 애초에 걸러내므로(TCustomTreeView 의
@@ -5247,7 +5247,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     var LLastHeaderId := -1;
     var LLastDepth0Id := -1;
@@ -5262,7 +5262,7 @@ begin
         Continue;
       end;
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTreeItem;
       LElement.Name := LRow.Item.Caption;
@@ -5336,7 +5336,7 @@ begin
         Continue;
       end;
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := FVisual.Count + I;
       LElement.Role := urTreeItem;
       LElement.Name := LRow.Item.Caption;
@@ -5487,9 +5487,9 @@ begin
   // no-op.
 end;
 
-function TNavView.UIARange: TSCUIARange;
+function TNavView.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TNavView.UIARangeSetValue(const AValue: Double);
@@ -5509,7 +5509,7 @@ end;
 {$ENDREGION}
 {$ENDREGION}
 
-{$REGION 'TNavView (ISCViewTarget)'}
+{$REGION 'TNavView (IViewTarget)'}
 function TNavView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwExpandAll, vwCollapseAll];

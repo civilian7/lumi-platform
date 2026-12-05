@@ -2,8 +2,8 @@
 ///   로그 중계 — 이 프로세스의 로그(<c>TSCLog</c>)를 이름 있는 파이프로 로그뷰어 앱에 실시간으로 보낸다.
 /// </summary>
 /// <remarks>
-///   <para>앱은 <c>.dpr</c> 에서 한 줄로 켠다: <c>TSCLogRelay.Install;</c>. 뷰어는 <c>SCLogRelayPipeName</c> 으로
-///   <c>TSCIpcPipeServer</c> 를 열고 메시지(JSON)를 받는다. 여러 앱이 한 뷰어에 연결된다.</para>
+///   <para>앱은 <c>.dpr</c> 에서 한 줄로 켠다: <c>TLogRelay.Install;</c>. 뷰어는 <c>SCLogRelayPipeName</c> 으로
+///   <c>TIpcPipeServer</c> 를 열고 메시지(JSON)를 받는다. 여러 앱이 한 뷰어에 연결된다.</para>
 ///   <para>메시지: 처음 연결할 때 <c>{"type":"hello","app","pid","exe"}</c>, 그 뒤 로그를 묶어
 ///   <c>{"type":"batch","dropped"(앞 묶음 뒤 넘쳐 버린 건수),"items":[로그…]}</c>. 로그 한 건은
 ///   <c>{"seq","time"(ISO 8601, 로컬),"level"(0..5 = TLogLevel),"tag","text","detail"·"detailType"(있을 때만)}</c>.</para>
@@ -12,7 +12,7 @@
 ///   <c>SC_LOG_RELAY_RETRY_MS</c> 마다 한 번 연결을 시도할 뿐이다. 큐가 <c>SC_LOG_RELAY_QUEUE</c> 를 넘으면 오래된 것부터
 ///   버리고, 버린 건수는 다음 묶음의 <c>dropped</c> 로 알린다 — 뷰어를 늦게 켜도 그 직전 로그는 보인다.</para>
 ///   <para>기본은 이름 있는 파이프 <c>\\.\pipe\SCLogRelay</c>(같은 PC). 다른 PC 의 뷰어로 보내려면 UDP
-///   (<c>TSCLogRelayOptions</c>, 또는 환경 변수 <c>SC_LOG_RELAY=udp://호스트:포트</c>).</para>
+///   (<c>TLogRelayOptions</c>, 또는 환경 변수 <c>SC_LOG_RELAY=udp://호스트:포트</c>).</para>
 /// </remarks>
 unit SCLog.Relay;
 
@@ -41,7 +41,7 @@ const
 
 type
   /// <summary>로그를 보내는 방식.</summary>
-  TSCLogRelayTransport = (
+  TLogRelayTransport = (
     /// <summary>이름 있는 파이프 — 같은 PC 의 로그 뷰어. 연결 지향이라 뷰어가 없으면 큐에 남았다가 연결되면 간다.</summary>
     lrtPipe,
     /// <summary>UDP — 다른 PC 의 로그 뷰어로도 보낸다. 연결이 없어 뷰어가 없으면 그대로 사라진다.</summary>
@@ -49,9 +49,9 @@ type
   );
 
   /// <summary>로그 중계 설정.</summary>
-  TSCLogRelayOptions = record
+  TLogRelayOptions = record
     /// <summary>보내는 방식.</summary>
-    Transport: TSCLogRelayTransport;
+    Transport: TLogRelayTransport;
     /// <summary>파이프 이름(접두어 없이). 비면 <see cref="SCLogRelayPipeName"/>.</summary>
     PipeName: string;
     /// <summary>UDP 받는 쪽 호스트(이름 또는 주소). 비면 127.0.0.1.</summary>
@@ -59,16 +59,16 @@ type
     /// <summary>UDP 포트. 0 이면 <c>SC_LOG_RELAY_UDP_PORT</c>.</summary>
     UdpPort: Word;
     /// <summary>기본값 — 파이프, 표준 이름.</summary>
-    class function Default: TSCLogRelayOptions; static;
+    class function Default: TLogRelayOptions; static;
     /// <summary>
     ///   <c>pipe://이름</c>·<c>udp://호스트:포트</c> 꼴을 읽는다. 환경 변수 <c>SC_LOG_RELAY</c> 가 같은 꼴이다.
     /// </summary>
     /// <returns>읽었으면 True.</returns>
-    class function TryParse(const AText: string; out AOptions: TSCLogRelayOptions): Boolean; static;
+    class function TryParse(const AText: string; out AOptions: TLogRelayOptions): Boolean; static;
   end;
 
   /// <summary>로그 중계를 켜고 끈다.</summary>
-  TSCLogRelay = class
+  TLogRelay = class
   strict private
     class var FHandler: ISCLogHandler;
   public
@@ -84,7 +84,7 @@ type
     /// </summary>
     /// <param name="AAppName">뷰어에 보일 앱 이름. 비면 실행 파일 이름.</param>
     /// <param name="AOptions">전송 설정.</param>
-    class procedure Install(const AAppName: string; const AOptions: TSCLogRelayOptions); overload; static;
+    class procedure Install(const AAppName: string; const AOptions: TLogRelayOptions); overload; static;
     /// <summary>끈다 — 남은 로그를 잠깐(최대 1초) 보내 보고 연결을 닫는다.</summary>
     class procedure Uninstall; static;
     /// <summary>켜져 있는가.</summary>
@@ -114,9 +114,9 @@ begin
   Result := 'SCLogRelay';
 end;
 
-{ TSCLogRelayOptions }
+{ TLogRelayOptions }
 
-class function TSCLogRelayOptions.Default: TSCLogRelayOptions;
+class function TLogRelayOptions.Default: TLogRelayOptions;
 begin
   Result.Transport := lrtPipe;
   Result.PipeName := SCLogRelayPipeName;
@@ -124,7 +124,7 @@ begin
   Result.UdpPort := SC_LOG_RELAY_UDP_PORT;
 end;
 
-class function TSCLogRelayOptions.TryParse(const AText: string; out AOptions: TSCLogRelayOptions): Boolean;
+class function TLogRelayOptions.TryParse(const AText: string; out AOptions: TLogRelayOptions): Boolean;
 begin
   AOptions := Default;
   var LText := Trim(AText);
@@ -173,7 +173,7 @@ type
 
   TPipeTransport = class(TInterfacedObject, IRelayTransport)
   strict private
-    FClient: TSCIpcPipeClient;
+    FClient: TIpcPipeClient;
   public
     constructor Create(const APipeName: string);
     destructor Destroy; override;
@@ -205,7 +205,7 @@ type
 constructor TPipeTransport.Create(const APipeName: string);
 begin
   inherited Create;
-  FClient := TSCIpcPipeClient.Create(APipeName);
+  FClient := TIpcPipeClient.Create(APipeName);
 end;
 
 destructor TPipeTransport.Destroy;
@@ -327,7 +327,7 @@ end;
 
 type
   { 큐에 넣고 뒤 스레드가 보낸다. Write 는 여러 스레드에서 동시에 온다(ISCLogHandler 계약). }
-  TSCLogRelayHandler = class(TInterfacedObject, ISCLogHandler)
+  TLogRelayHandler = class(TInterfacedObject, ISCLogHandler)
   strict private
     FLock: TCriticalSection;
     { 고정 크기 원형 버퍼 — 넘치면 가장 오래된 칸을 덮는다(O(1)). 목록 앞을 지우는 방식은 넘친 뒤 로그마다 큐 전체를 당긴다. }
@@ -340,7 +340,7 @@ type
     FSeq: Int64;
     FDropped: Int64;
     FHello: string;
-    FOptions: TSCLogRelayOptions;
+    FOptions: TLogRelayOptions;
     FAppName: string;
     procedure Run;
     function  TakeAll: TArray<TLogEntry>;
@@ -348,7 +348,7 @@ type
     procedure PutBackLocked(const AEntries: TArray<TLogEntry>; AFrom: Integer);
     procedure AddJson(AItems: TJsonArray; const AEntry: TLogEntry);
   public
-    constructor Create(const AAppName: string; const AOptions: TSCLogRelayOptions);
+    constructor Create(const AAppName: string; const AOptions: TLogRelayOptions);
     destructor Destroy; override;
     procedure Close;
     procedure Flush;
@@ -356,7 +356,7 @@ type
     procedure Stop(AWaitMs: Cardinal);
   end;
 
-constructor TSCLogRelayHandler.Create(const AAppName: string; const AOptions: TSCLogRelayOptions);
+constructor TLogRelayHandler.Create(const AAppName: string; const AOptions: TLogRelayOptions);
 begin
   inherited Create;
   FOptions := AOptions;
@@ -381,7 +381,7 @@ begin
   FThread.Start;
 end;
 
-destructor TSCLogRelayHandler.Destroy;
+destructor TLogRelayHandler.Destroy;
 begin
   Stop(0);
   FWake.Free;
@@ -389,7 +389,7 @@ begin
   inherited;
 end;
 
-procedure TSCLogRelayHandler.Stop(AWaitMs: Cardinal);
+procedure TLogRelayHandler.Stop(AWaitMs: Cardinal);
 begin
   if not Assigned(FThread) then
   begin
@@ -420,17 +420,17 @@ begin
   FreeAndNil(FThread);
 end;
 
-procedure TSCLogRelayHandler.Close;
+procedure TLogRelayHandler.Close;
 begin
   // 연결은 뒤 스레드가 쥐고 있다 — 끊고 다시 붙는 것도 그쪽이 한다.
 end;
 
-procedure TSCLogRelayHandler.Flush;
+procedure TLogRelayHandler.Flush;
 begin
   FWake.SetEvent;
 end;
 
-procedure TSCLogRelayHandler.Write(const AEntry: TLogEntry);
+procedure TLogRelayHandler.Write(const AEntry: TLogEntry);
 var
   LWasEmpty: Boolean;
 begin
@@ -461,7 +461,7 @@ begin
   end;
 end;
 
-function TSCLogRelayHandler.TakeAll: TArray<TLogEntry>;
+function TLogRelayHandler.TakeAll: TArray<TLogEntry>;
 begin
   FLock.Enter;
   try
@@ -471,7 +471,7 @@ begin
   end;
 end;
 
-function TSCLogRelayHandler.TakeAllLocked: TArray<TLogEntry>;
+function TLogRelayHandler.TakeAllLocked: TArray<TLogEntry>;
 begin
   SetLength(Result, FCount);
   for var I := 0 to FCount - 1 do
@@ -485,7 +485,7 @@ begin
   FCount := 0;
 end;
 
-procedure TSCLogRelayHandler.PutBackLocked(const AEntries: TArray<TLogEntry>; AFrom: Integer);
+procedure TLogRelayHandler.PutBackLocked(const AEntries: TArray<TLogEntry>; AFrom: Integer);
 begin
   // 보내지 못한 것을 큐 앞에 되돌린다 — 그 사이 새로 온 것 뒤가 아니라 앞이어야 차례가 맞다. 넘치면 오래된 쪽을 버린다.
   var LPending := TakeAllLocked;
@@ -500,7 +500,7 @@ begin
   FCount := Length(LAll) - LStart;
 end;
 
-procedure TSCLogRelayHandler.AddJson(AItems: TJsonArray; const AEntry: TLogEntry);
+procedure TLogRelayHandler.AddJson(AItems: TJsonArray; const AEntry: TLogEntry);
 begin
   var LJson := AItems.AddObject;
   LJson.L['seq'] := TInterlocked.Increment(FSeq);
@@ -518,7 +518,7 @@ begin
   end;
 end;
 
-procedure TSCLogRelayHandler.Run;
+procedure TLogRelayHandler.Run;
 begin
   var LTransport: IRelayTransport;
   if FOptions.Transport = lrtUdp then
@@ -627,11 +627,11 @@ begin
   LTransport.Disconnect;
 end;
 
-{ TSCLogRelay }
+{ TLogRelay }
 
-class procedure TSCLogRelay.Install(const AAppName, APipeName: string);
+class procedure TLogRelay.Install(const AAppName, APipeName: string);
 begin
-  var LOptions := TSCLogRelayOptions.Default;
+  var LOptions := TLogRelayOptions.Default;
   if APipeName <> '' then
   begin
     LOptions.PipeName := APipeName;
@@ -640,9 +640,9 @@ begin
   Install(AAppName, LOptions);
 end;
 
-class procedure TSCLogRelay.Install(const AAppName: string; const AOptions: TSCLogRelayOptions);
+class procedure TLogRelay.Install(const AAppName: string; const AOptions: TLogRelayOptions);
 var
-  LEnv: TSCLogRelayOptions;
+  LEnv: TLogRelayOptions;
 begin
   if Assigned(FHandler) then
   begin
@@ -656,7 +656,7 @@ begin
   end;
 
   var LOptions := AOptions;
-  if TSCLogRelayOptions.TryParse(GetEnvironmentVariable('SC_LOG_RELAY'), LEnv) then
+  if TLogRelayOptions.TryParse(GetEnvironmentVariable('SC_LOG_RELAY'), LEnv) then
   begin
     LOptions := LEnv;
   end;
@@ -676,11 +676,11 @@ begin
     LOptions.UdpPort := SC_LOG_RELAY_UDP_PORT;
   end;
 
-  FHandler := TSCLogRelayHandler.Create(LName, LOptions);
+  FHandler := TLogRelayHandler.Create(LName, LOptions);
   TSCLog.Instance.AddHandler(FHandler);
 end;
 
-class procedure TSCLogRelay.Uninstall;
+class procedure TLogRelay.Uninstall;
 begin
   if not Assigned(FHandler) then
   begin
@@ -688,11 +688,11 @@ begin
   end;
 
   TSCLog.Instance.RemoveHandler(FHandler);
-  (FHandler as TSCLogRelayHandler).Stop(1000);
+  (FHandler as TLogRelayHandler).Stop(1000);
   FHandler := nil;
 end;
 
-class function TSCLogRelay.Installed: Boolean;
+class function TLogRelay.Installed: Boolean;
 begin
   Result := Assigned(FHandler);
 end;
@@ -700,6 +700,6 @@ end;
 initialization
 
 finalization
-  TSCLogRelay.Uninstall;
+  TLogRelay.Uninstall;
 
 end.

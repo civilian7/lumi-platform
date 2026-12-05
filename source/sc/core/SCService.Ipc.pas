@@ -1,6 +1,6 @@
 ﻿{******************************************************************************}
 {                                                                              }
-{       SCService.Ipc — TSCService 의 제어 채널(JSON-RPC over 이름 있는 파이프) }
+{       SCService.Ipc — TService 의 제어 채널(JSON-RPC over 이름 있는 파이프) }
 {                                                                              }
 {******************************************************************************}
 unit SCService.Ipc;
@@ -15,7 +15,7 @@ unit SCService.Ipc;
   주의: 기본은 꺼져 있다 — 이 객체를 만들고 Start 를 불러야 파이프가 생긴다.
 
   사용:
-    FCtl := TSCServiceControlChannel.Create(Self);   // Self 는 TSCService = Owner
+    FCtl := TServiceControlChannel.Create(Self);   // Self 는 TService = Owner
     FCtl.OnReload :=
       procedure
       begin
@@ -23,7 +23,7 @@ unit SCService.Ipc;
       end;
     FCtl.Start;
     ...
-    // 주의: 해제하지 않는다 — 서비스가 Owner 라 TSCService.Destroy 가 워커를 거둔 뒤에
+    // 주의: 해제하지 않는다 — 서비스가 Owner 라 TService.Destroy 가 워커를 거둔 뒤에
     //   DestroyComponents 로 놓아 준다. 순서를 앱이 지킬 필요가 없다.
 *)
 
@@ -52,26 +52,26 @@ const
   ///   범용이라 파일 전송 같은 것도 상정하지만, 제어 요청은 수십~수백 바이트다.
   ///   이 파이프는 <b>인증된 사용자 누구나</b> 열 수 있으므로 상한이 곧 한 연결이
   ///   차지할 수 있는 메모리다. 더 큰 것을 받아야 하면
-  ///   <see cref="TSCServiceControlChannel.MaxMessageSize"/> 로 올린다.
+  ///   <see cref="TServiceControlChannel.MaxMessageSize"/> 로 올린다.
   /// </remarks>
   SC_SERVICE_CTL_MAX_MESSAGE = 1024 * 1024;
 
 type
   /// <summary><c>reload</c> 를 받았을 때 앱이 할 일.</summary>
-  TSCServiceReloadProc = reference to procedure;
+  TServiceReloadProc = reference to procedure;
 
   /// <summary><c>stats</c> 응답에 앱이 자기 수치를 더할 자리.</summary>
   /// <remarks>기본 수치가 이미 채워진 뒤에 불린다 — 덮어써도 되고 더해도 된다.</remarks>
-  TSCServiceStatsProc = reference to procedure(const AResult: TJsonObject);
+  TServiceStatsProc = reference to procedure(const AResult: TJsonObject);
 
   /// <summary>
-  ///   <see cref="SCService|TSCService"/> 의 제어 채널. 이름 있는 파이프 위에서
+  ///   <see cref="SCService|TService"/> 의 제어 채널. 이름 있는 파이프 위에서
   ///   JSON-RPC 2.0 으로 <c>status</c>·<c>stats</c>·<c>reload</c> 에 답하고,
   ///   붙어 있는 클라이언트에 <c>log</c> 알림을 먼저 보낸다.
   /// </summary>
   /// <remarks>
   ///   주의: <b>기본은 꺼짐</b>이다 — <see cref="Start"/> 를 부르기 전에는 파이프가 생기지
-  ///   않는다. <c>TSCService</c> 는 이 유닛을 모른다(그래서 순환이 없다).
+  ///   않는다. <c>TService</c> 는 이 유닛을 모른다(그래서 순환이 없다).
   ///   <para>주의: <b>인스턴스마다 파이프가 다르다</b> — 이름을 <c>ServiceName</c>
   ///   (<c>BaseName$Instance</c>)에서 따므로 같은 exe 의 두 인스턴스가 충돌하지 않는다.</para>
   ///   <para>주의: <b>처리기는 워커 스레드에서 불린다.</b> VCL 을 직접 만지지 말고
@@ -80,34 +80,34 @@ type
   ///   누구나 보낼 수 있으므로 한 요청이 깨진 것과 프로세스가 죽는 것은 다른 일이다.</para>
   ///   <para>주의: <b>수명은 <c>Owner</c> 가 맡는다 — 앱이 해제하지 않는다.</b>
   ///   <c>Create(AService)</c> 로 만들면 그 서비스가 <c>Owner</c> 가 되고,
-  ///   <c>TSCService.Destroy</c> 는 <c>SignalStop; StopWorker;</c> 를 <b>마친 뒤</b>
+  ///   <c>TService.Destroy</c> 는 <c>SignalStop; StopWorker;</c> 를 <b>마친 뒤</b>
   ///   <c>TComponent.Destroy</c>(=<c>DestroyComponents</c>)로 가므로 <b>올바른 순서가
   ///   저절로 나온다</b> — 「<c>DoStop</c> 에서 놓지 말고 소멸자의 <c>inherited</c>
   ///   <b>다음</b>에 놓아라」를 앱마다 지킬 필요가 없다.</para>
   ///   <para>주의: <b>그래도 남는 구멍 하나</b>: <c>StopWorker</c> 가 워커를 <b>거두지 못해
   ///   버린</b> 경우(정지 시간 초과)에는 그 워커가 계속 돌면서 서비스 객체 자체를 만진다.
   ///   채널에 가드를 넣어도 닫히지 않는다 — 버려진 워커가 읽는 것이 <c>Self</c> 이기
-  ///   때문이다. 완전히 닫으려면 생존 표식(<c>ISCAliveToken</c> 류)이 필요하고 그것은
+  ///   때문이다. 완전히 닫으려면 생존 표식(<c>IAliveToken</c> 류)이 필요하고 그것은
   ///   이 단계 밖이다. 그때까지는 <c>DoExecute</c> 가 <c>WaitStop</c> 에 자주 들러
   ///   제때 빠져나오게 하는 것이 유일한 방어다.</para>
   ///   <para>주의: <b>처리기 안에서 이 객체를 해제하지 마라.</b> 그 경우 소멸자는 자기를
   ///   기다리는 대신 <b>파이프 서버와 디스패처를 일부러 흘린다</b>(끝나 가는 프로세스에서
-  ///   핸들 몇 개를 흘리는 편이 접근 위반보다 싸다 — <c>TSCService</c> 가 조인하지 못한
+  ///   핸들 몇 개를 흘리는 편이 접근 위반보다 싸다 — <c>TService</c> 가 조인하지 못한
   ///   워커를 두고 <c>FStopEvent</c> 를 흘리는 것과 같은 판단이다). 정상 경로는 바깥
   ///   스레드에서 해제하는 것이다.</para>
   /// </remarks>
-  TSCServiceControlChannel = class(TComponent)
+  TServiceControlChannel = class(TComponent)
   strict private
-    FDispatcher: TSCJsonRpcDispatcher;
+    FDispatcher: TJsonRpcDispatcher;
     FErrorCount: Integer;
-    FPipe: TSCIpcPipeServer;
+    FPipe: TIpcPipeServer;
     FRequestCount: Integer;
-    FService: TSCService;
+    FService: TService;
     FServiceName: string;
     FStartTick: UInt64;
 
-    FOnReload: TSCServiceReloadProc;
-    FOnStats: TSCServiceStatsProc;
+    FOnReload: TServiceReloadProc;
+    FOnStats: TServiceStatsProc;
     procedure DoReload(const AParams: TJsonObject; const AResult: TJsonObject);
     procedure DoStats(const AParams: TJsonObject; const AResult: TJsonObject);
     procedure DoStatus(const AParams: TJsonObject; const AResult: TJsonObject);
@@ -119,7 +119,7 @@ type
     function  GetSendTimeoutMs: Cardinal;
     procedure HandleError(const AContext: string; const AErrorCode: Cardinal; const AText: string);
     procedure HandleMessage(const AConnId: UInt64; const AData: TBytes);
-    procedure InitChannel(const AService: TSCService; const AServiceName: string);
+    procedure InitChannel(const AService: TService; const AServiceName: string);
     function  IsCallbackThread: Boolean;
     procedure RegisterDefaults;
     procedure SetMaxMessageSize(const AValue: Integer);
@@ -131,15 +131,15 @@ type
     ///   <b>그 서비스가 <c>Owner</c> 가 되므로 앱이 해제하지 않습니다.</b>
     /// </summary>
     /// <param name="AService">이름을 딸 서비스이자 <c>Owner</c>. nil 이면 예외입니다.</param>
-    /// <exception cref="ESCIpcPipe">
-    ///   <c>Owner</c> 가 <c>TSCService</c> 가 아니거나 그 이름이 비어 있을 때.
+    /// <exception cref="EIpcPipe">
+    ///   <c>Owner</c> 가 <c>TService</c> 가 아니거나 그 이름이 비어 있을 때.
     /// </exception>
     constructor Create(AOwner: TComponent); overload; override;
 
     /// <summary>서비스 객체 없이 이름만으로 만듭니다(도구·시험용).</summary>
     /// <param name="AOwner">수명을 맡을 소유자. nil 이면 <b>직접 해제해야 합니다</b>.</param>
     /// <param name="AServiceName">파이프 이름을 딸 서비스 이름.</param>
-    /// <exception cref="ESCIpcPipe">이름이 비어 있을 때.</exception>
+    /// <exception cref="EIpcPipe">이름이 비어 있을 때.</exception>
     /// <remarks>주의: <c>reintroduce</c> 는 <c>TComponent.Create</c>(가상)를 가린다는 W1010 을
     ///   없앤다. 이것은 그 가상 생성자를 대신하려는 것이 아니라 <b>이름만 같은 다른
     ///   생성자</b>이므로 가리는 것이 의도다 — 대신하는 쪽은 위의 한 인자 판이다.</remarks>
@@ -167,7 +167,7 @@ type
     procedure Notify(const AMethod: string; const AParams: TJsonObject = nil);
 
     /// <summary>파이프를 만들고 요청을 받기 시작합니다.</summary>
-    /// <exception cref="ESCIpcPipe">
+    /// <exception cref="EIpcPipe">
     ///   이미 켜져 있을 때 · 그 이름의 파이프를 이미 누가 쓰고 있을 때 ·
     ///   보안 서술자를 만들지 못했을 때.
     /// </exception>
@@ -193,7 +193,7 @@ type
     ///   주의: 기본 메서드(<c>status</c>·<c>stats</c>·<c>reload</c>)는 이미 등록돼 있다.
     ///   같은 이름으로 다시 등록하면 덮어쓴다.
     /// </remarks>
-    property Dispatcher: TSCJsonRpcDispatcher read FDispatcher;
+    property Dispatcher: TJsonRpcDispatcher read FDispatcher;
     /// <summary>운반 계층이 알려 온 오류의 누적 수.</summary>
     property ErrorCount: Integer read FErrorCount;
     /// <summary><c>\\.\pipe\</c> 를 붙인 제어 파이프의 전체 이름.</summary>
@@ -211,7 +211,7 @@ type
     /// <summary>한 건을 보내며 기다릴 최대 시간(ms).</summary>
     /// <remarks>
     ///   주의: 기본값 <c>SC_IPC_DEFAULT_SEND_TIMEOUT_MS</c>(30000)는
-    ///   <c>TSCService.StopTimeoutMs</c> 의 기본값 <b>30000 과 같다</b>. 응답을 읽지 않는
+    ///   <c>TService.StopTimeoutMs</c> 의 기본값 <b>30000 과 같다</b>. 응답을 읽지 않는
     ///   클라이언트에게 보내다 막히면 <b>한 번의 Send 가 정지 예산 전부</b>를 먹어,
     ///   서비스가 제 시간에 멎지 못하고 SCM 이 죽인 것처럼 보인다. 정지 시간이 빠듯한
     ///   서비스라면 이 값을 그보다 <b>훨씬 짧게</b>(예: 2000) 내려 둔다.
@@ -228,9 +228,9 @@ type
     property ServiceName: string read FServiceName;
 
     /// <summary><c>reload</c> 를 받았을 때. 없으면 <c>-32601</c> 로 답합니다.</summary>
-    property OnReload: TSCServiceReloadProc read FOnReload write FOnReload;
+    property OnReload: TServiceReloadProc read FOnReload write FOnReload;
     /// <summary><c>stats</c> 응답에 앱이 자기 수치를 더할 자리.</summary>
-    property OnStats: TSCServiceStatsProc read FOnStats write FOnStats;
+    property OnStats: TServiceStatsProc read FOnStats write FOnStats;
   end;
 
 /// <summary>서비스 이름으로 제어 파이프 이름을 만듭니다(<c>\\.\pipe\</c> 접두어 없음).</summary>
@@ -248,7 +248,7 @@ function SCComposeControlPipeName(const AServiceName: string): string; overload;
 /// <remarks>
 ///   주의: 백그라운드 프로세스는 사용자마다 따로 돈다 — 기계 전체에 이름 하나면 원격 데스크톱·사용자 전환에서 두 번째
 ///   사용자의 프로세스가 이름을 못 얻어 시작에 실패하고, 다른 사용자가 남의 프로세스에 붙을 수 있었다. 세션 번호를 붙이고
-///   파이프 권한도 그 사용자와 SYSTEM 으로 좁힌다(<see cref="TSCServiceControlChannel"/>).
+///   파이프 권한도 그 사용자와 SYSTEM 으로 좁힌다(<see cref="TServiceControlChannel"/>).
 /// </remarks>
 function SCComposeControlPipeName(const AServiceName: string; ASessionLocal: Boolean): string; overload;
 
@@ -342,7 +342,7 @@ begin
 end;
 
 // 열거형 값을 그대로 내보내면 순서가 바뀌는 날 프로토콜이 조용히 달라진다 — 이름으로 낸다.
-function _ModeToText(const AMode: TSCServiceMode): string;
+function _ModeToText(const AMode: TServiceMode): string;
 begin
   case AMode of
     smBackground:
@@ -366,39 +366,39 @@ begin
   end;
 end;
 
-{$REGION 'TSCServiceControlChannel'}
+{$REGION 'TServiceControlChannel'}
 
-constructor TSCServiceControlChannel.Create(AOwner: TComponent);
+constructor TServiceControlChannel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   // 주의: TComponent 의 가상 생성자를 그대로 물려받는다 — 그래야 Owner 가 서비스가 되고
-  //   TSCService.Destroy 가 워커를 거둔 뒤 DestroyComponents 로 이것을 놓아 준다.
+  //   TService.Destroy 가 워커를 거둔 뒤 DestroyComponents 로 이것을 놓아 준다.
   //   여기서 Owner 를 강제하는 것이 계약의 전부다(앱이 순서를 지킬 일이 없다).
-  if not (AOwner is TSCService) then
+  if not (AOwner is TService) then
   begin
-    raise ESCIpcPipe.Create('제어 채널의 Owner 는 TSCService 여야 합니다 — ' +
+    raise EIpcPipe.Create('제어 채널의 Owner 는 TService 여야 합니다 — ' +
       '이름만으로 만들려면 Create(AOwner, AServiceName) 을 쓰십시오.');
   end;
 
-  InitChannel(TSCService(AOwner), TSCService(AOwner).ServiceName);
+  InitChannel(TService(AOwner), TService(AOwner).ServiceName);
 end;
 
-constructor TSCServiceControlChannel.Create(AOwner: TComponent; const AServiceName: string);
+constructor TServiceControlChannel.Create(AOwner: TComponent; const AServiceName: string);
 begin
   inherited Create(AOwner);
 
-  var LService: TSCService := nil;
+  var LService: TService := nil;
 
-  if AOwner is TSCService then
+  if AOwner is TService then
   begin
-    LService := TSCService(AOwner);
+    LService := TService(AOwner);
   end;
 
   InitChannel(LService, AServiceName);
 end;
 
-destructor TSCServiceControlChannel.Destroy;
+destructor TServiceControlChannel.Destroy;
 begin
   // 주의: 처리기 안에서 해제하면 파이프 서버가 자기 워커 스레드를 기다리게 되어 교착하거나,
   //   기다리지 않고 빠져나가 그 스레드가 해제된 객체를 계속 만진다. 그 경우 일부러
@@ -428,7 +428,7 @@ begin
   inherited;
 end;
 
-function TSCServiceControlChannel.ConnectionCount: Integer;
+function TServiceControlChannel.ConnectionCount: Integer;
 begin
   Result := 0;
   if Assigned(FPipe) then
@@ -437,14 +437,14 @@ begin
   end;
 end;
 
-procedure TSCServiceControlChannel.DoReload(const AParams: TJsonObject; const AResult: TJsonObject);
+procedure TServiceControlChannel.DoReload(const AParams: TJsonObject; const AResult: TJsonObject);
 begin
   // 주의: 타입을 적어 선언한다 — 인라인 추론(`var X := FOnReload`)은 이름만 쓴 것을
   //   <b>호출</b>로 읽는다(reference to … 라서다).
-  var LProc: TSCServiceReloadProc := FOnReload;
+  var LProc: TServiceReloadProc := FOnReload;
   if not Assigned(LProc) then
   begin
-    raise ESCJsonRpcError.Create(SC_JSONRPC_METHOD_NOT_FOUND,
+    raise EJsonRpcError.Create(SC_JSONRPC_METHOD_NOT_FOUND,
       '이 서비스는 reload 를 구현하지 않았습니다.');
   end;
 
@@ -452,7 +452,7 @@ begin
   AResult.B['reloaded'] := True;
 end;
 
-procedure TSCServiceControlChannel.DoStats(const AParams: TJsonObject; const AResult: TJsonObject);
+procedure TServiceControlChannel.DoStats(const AParams: TJsonObject; const AResult: TJsonObject);
 begin
   AResult.I['pid'] := Integer(GetCurrentProcessId);
   AResult.L['uptimeMs'] := Int64(GetTickCount64 - FStartTick);
@@ -460,14 +460,14 @@ begin
   AResult.I['requests'] := TInterlocked.CompareExchange(FRequestCount, 0, 0);
   AResult.I['errors'] := TInterlocked.CompareExchange(FErrorCount, 0, 0);
 
-  var LProc: TSCServiceStatsProc := FOnStats;
+  var LProc: TServiceStatsProc := FOnStats;
   if Assigned(LProc) then
   begin
     LProc(AResult);
   end;
 end;
 
-procedure TSCServiceControlChannel.DoStatus(const AParams: TJsonObject; const AResult: TJsonObject);
+procedure TServiceControlChannel.DoStatus(const AParams: TJsonObject; const AResult: TJsonObject);
 begin
   AResult.S['service'] := FServiceName;
   AResult.I['pid'] := Integer(GetCurrentProcessId);
@@ -486,12 +486,12 @@ begin
   end;
 end;
 
-function TSCServiceControlChannel.GetActive: Boolean;
+function TServiceControlChannel.GetActive: Boolean;
 begin
   Result := Assigned(FPipe) and FPipe.Active;
 end;
 
-function TSCServiceControlChannel.GetFullPipeName: string;
+function TServiceControlChannel.GetFullPipeName: string;
 begin
   Result := '';
   if Assigned(FPipe) then
@@ -500,7 +500,7 @@ begin
   end;
 end;
 
-function TSCServiceControlChannel.GetLastError: string;
+function TServiceControlChannel.GetLastError: string;
 begin
   Result := '';
   if Assigned(FPipe) then
@@ -509,7 +509,7 @@ begin
   end;
 end;
 
-function TSCServiceControlChannel.GetMaxMessageSize: Integer;
+function TServiceControlChannel.GetMaxMessageSize: Integer;
 begin
   Result := 0;
   if Assigned(FPipe) then
@@ -518,7 +518,7 @@ begin
   end;
 end;
 
-function TSCServiceControlChannel.GetSecuritySddl: string;
+function TServiceControlChannel.GetSecuritySddl: string;
 begin
   Result := '';
   if Assigned(FPipe) then
@@ -527,7 +527,7 @@ begin
   end;
 end;
 
-function TSCServiceControlChannel.GetSendTimeoutMs: Cardinal;
+function TServiceControlChannel.GetSendTimeoutMs: Cardinal;
 begin
   Result := 0;
   if Assigned(FPipe) then
@@ -536,7 +536,7 @@ begin
   end;
 end;
 
-procedure TSCServiceControlChannel.HandleError(const AContext: string; const AErrorCode: Cardinal;
+procedure TServiceControlChannel.HandleError(const AContext: string; const AErrorCode: Cardinal;
   const AText: string);
 begin
   GChannelCallback := Pointer(Self);
@@ -553,7 +553,7 @@ begin
   end;
 end;
 
-procedure TSCServiceControlChannel.HandleMessage(const AConnId: UInt64; const AData: TBytes);
+procedure TServiceControlChannel.HandleMessage(const AConnId: UInt64; const AData: TBytes);
 begin
   // 주의: 여기서 새어 나간 예외는 운반 계층이 잡아 주지만(그쪽도 try..except 를 갖는다)
   //   그것에 기대지 않는다 — 이 자리가 앱 코드에 가장 가깝고, 파이프는 인증된 사용자
@@ -587,22 +587,22 @@ begin
   end;
 end;
 
-procedure TSCServiceControlChannel.InitChannel(const AService: TSCService; const AServiceName: string);
+procedure TServiceControlChannel.InitChannel(const AService: TService; const AServiceName: string);
 begin
   if (AServiceName = '') then
   begin
-    raise ESCIpcPipe.Create('제어 채널에는 서비스 이름이 필요합니다.');
+    raise EIpcPipe.Create('제어 채널에는 서비스 이름이 필요합니다.');
   end;
 
   FService := AService;
   FServiceName := AServiceName;
   FStartTick := GetTickCount64;
 
-  FDispatcher := TSCJsonRpcDispatcher.Create;
+  FDispatcher := TJsonRpcDispatcher.Create;
 
   // 사용자 세션의 백그라운드 프로세스는 세션마다 이름을 따로 두고, 그 사용자와 SYSTEM 만 붙게 한다.
   var LSessionLocal := Assigned(AService) and (AService.Mode = smBackground);
-  FPipe := TSCIpcPipeServer.Create(SCComposeControlPipeName(AServiceName, LSessionLocal));
+  FPipe := TIpcPipeServer.Create(SCComposeControlPipeName(AServiceName, LSessionLocal));
   if LSessionLocal then
   begin
     var LSid := CurrentUserSid;
@@ -622,12 +622,12 @@ begin
   RegisterDefaults;
 end;
 
-function TSCServiceControlChannel.IsCallbackThread: Boolean;
+function TServiceControlChannel.IsCallbackThread: Boolean;
 begin
   Result := GChannelCallback = Pointer(Self);
 end;
 
-procedure TSCServiceControlChannel.Log(const AText: string; const ALevel: string);
+procedure TServiceControlChannel.Log(const AText: string; const ALevel: string);
 begin
   var LParams := TJsonObject.Create;
   try
@@ -640,7 +640,7 @@ begin
   end;
 end;
 
-procedure TSCServiceControlChannel.Notify(const AMethod: string; const AParams: TJsonObject);
+procedure TServiceControlChannel.Notify(const AMethod: string; const AParams: TJsonObject);
 begin
   if not Active then
   begin
@@ -650,7 +650,7 @@ begin
   FPipe.Broadcast(SCJsonRpcBuildNotification(AMethod, AParams));
 end;
 
-procedure TSCServiceControlChannel.RegisterDefaults;
+procedure TServiceControlChannel.RegisterDefaults;
 begin
   FDispatcher.RegisterMethod('status',
     procedure(const AParams: TJsonObject; const AResult: TJsonObject)
@@ -671,28 +671,28 @@ begin
     end);
 end;
 
-procedure TSCServiceControlChannel.SetMaxMessageSize(const AValue: Integer);
+procedure TServiceControlChannel.SetMaxMessageSize(const AValue: Integer);
 begin
   FPipe.MaxMessageSize := AValue;
 end;
 
-procedure TSCServiceControlChannel.SetSecuritySddl(const AValue: string);
+procedure TServiceControlChannel.SetSecuritySddl(const AValue: string);
 begin
   FPipe.SecuritySddl := AValue;
 end;
 
-procedure TSCServiceControlChannel.SetSendTimeoutMs(const AValue: Cardinal);
+procedure TServiceControlChannel.SetSendTimeoutMs(const AValue: Cardinal);
 begin
   FPipe.SendTimeoutMs := AValue;
 end;
 
-procedure TSCServiceControlChannel.Start;
+procedure TServiceControlChannel.Start;
 begin
   FPipe.Start;
   TSCLog.Instance.Info(Format('제어 채널을 열었습니다: %s', [FPipe.FullName]), 'SVC');
 end;
 
-procedure TSCServiceControlChannel.Stop;
+procedure TServiceControlChannel.Stop;
 begin
   if Assigned(FPipe) then
   begin

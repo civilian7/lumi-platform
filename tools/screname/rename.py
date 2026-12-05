@@ -19,7 +19,7 @@ import argparse, io, os, re, collections, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SRC = os.path.join(ROOT, 'source')
-DECL = re.compile(r'^\s*([TIE]\w+)\s*(?:<[^>]*>)?\s*=\s*(?:packed\s+)?'
+DECL = re.compile(r'^\s*([TIEP]\w+)\s*(?:<[^>]*>)?\s*=\s*(?:packed\s+)?'
                   r'(class|interface|record|\(|set\b|type\b|array|procedure|function|reference|\^|[\w.<>, ]+\s*;)',
                   re.I | re.M)
 TEXT = ('.pas', '.pp', '.inc', '.dpr', '.dpk', '.lpr', '.dfm', '.form', '.lang', '.json', '.css', '.py', '.ps1',
@@ -55,10 +55,14 @@ def declared(folder):
 def build_map(only=None):
     if only:
         return {old.lower(): old[0] + old[3:] for old in only}, []
-    controls = declared(os.path.join(SRC, 'sc', 'controls'))
-    sc_all = declared(os.path.join(SRC, 'sc'))
+    # 2026-12-05 (docs\design\vcl-unification.md): every type of sc, ui and vclcompat, T/E/I/P
+    controls = collections.defaultdict(set)
+    for part in ('sc', 'ui', 'vclcompat'):
+        for k, v in declared(os.path.join(SRC, part)).items():
+            controls[k] |= v
+    sc_all = controls
     taken = collections.defaultdict(set)
-    for part in ('rtl', 'ui', 'vclcompat', 'data', 'net', 'design', 'ToolsAPI'):
+    for part in ('rtl', 'data', 'net', 'design', 'ToolsAPI', 'ide', 'idectrls', 'insight', 'testing'):
         for k, v in declared(os.path.join(SRC, part)).items():
             taken[k] |= v
     mapping, kept = {}, []
@@ -66,7 +70,7 @@ def build_map(only=None):
         # the prefix as spelled: TSCFoo or TScFoo (TScMermaid...) - not TScrollBar, TScheduler or an enum's tsCard
         # (case-blind, a first run took those for prefixed: TScrollViewportAccess became TrollViewportAccess)
         old = sorted(spellings)[0]
-        if not re.match(r'^[TE]S[Cc][A-Z0-9]', old) or low in KEEP:
+        if not re.match(r'^[TEIP]S[Cc][A-Z0-9]', old) or low in KEEP or low in taken:
             continue
         new = old[0] + old[3:]
         if new.lower() in taken or new.lower() in sc_all:
@@ -103,7 +107,7 @@ def main():
             out.write('# kept (the new name is taken)\n')
             for old, new in kept:
                 out.write('# %s\t%s\n' % (old, new))
-    word = re.compile(r'\b([TE]SC\w+)\b', re.I)
+    word = re.compile(r'\b([TEIP]SC\w+)\b', re.I)
     changed, hits = 0, 0
     for path in files():
         text, enc = read(path)

@@ -62,24 +62,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — UIA 장식용 Pane(구분선은 상호작용 요소가 아님).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -278,7 +278,7 @@ begin
   end;
 end;
 
-function TBevel.UIARole: TSCUIARole;
+function TBevel.UIARole: TUIARole;
 begin
   { 주의: 테두리는 순수 장식이다 — urSeparator 를 주면 프로바이더가 IsControlElement 를
     False 로 답해 훑기에서 빠진다. urPane 이면 <b>의미 없는 칸</b>으로 트리에 남는다. }
@@ -299,7 +299,7 @@ begin
   Result := '';
 end;
 
-function TBevel.UIAPatterns: TSCUIAPatterns;
+function TBevel.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -314,7 +314,7 @@ begin
   // 장식용 구분선 — Invoke 패턴 미지원(무동작).
 end;
 
-function TBevel.UIAToggleState: TSCUIAToggle;
+function TBevel.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -334,7 +334,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TBevel.UIAElements: TSCUIAElements;
+function TBevel.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -369,9 +369,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TBevel.UIARange: TSCUIARange;
+function TBevel.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TBevel.UIARangeSetValue(const AValue: Double);

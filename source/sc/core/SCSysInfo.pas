@@ -32,14 +32,14 @@ uses
 
 type
   /// <summary>펌웨어 종류.</summary>
-  TSCFirmwareType = (
+  TFirmwareType = (
     sfwUnknown,
     sfwBios,
     sfwUefi
   );
 
   /// <summary>프로세서 아키텍처.</summary>
-  TSCCpuArch = (
+  TCpuArch = (
     scaUnknown,
     scaX86,
     scaX64,
@@ -48,7 +48,7 @@ type
   );
 
   /// <summary>논리 드라이브 종류.</summary>
-  TSCDriveKind = (
+  TDriveKind = (
     sdkUnknown,
     sdkNoRoot,
     sdkRemovable,
@@ -59,25 +59,25 @@ type
   );
 
   /// <summary>펌웨어 종류를 화면에 표시할 이름으로 바꾸는 헬퍼.</summary>
-  TSCFirmwareTypeHelper = record helper for TSCFirmwareType
+  TFirmwareTypeHelper = record helper for TFirmwareType
     /// <summary>펌웨어 종류에 따라 <c>Legacy BIOS</c>, <c>UEFI</c>, <c>알 수 없음</c> 중 하나를 반환한다.</summary>
     function ToString: string;
   end;
 
   /// <summary>프로세서 아키텍처를 화면에 표시할 이름으로 바꾸는 헬퍼.</summary>
-  TSCCpuArchHelper = record helper for TSCCpuArch
+  TCpuArchHelper = record helper for TCpuArch
     /// <summary><c>x86</c>, <c>x64</c>, <c>ARM</c>, <c>ARM64</c> 중 해당 이름을 반환하고, 그 외에는 <c>알 수 없음</c>을 반환한다.</summary>
     function ToString: string;
   end;
 
   /// <summary>논리 드라이브 종류를 화면에 표시할 이름으로 바꾸는 헬퍼.</summary>
-  TSCDriveKindHelper = record helper for TSCDriveKind
+  TDriveKindHelper = record helper for TDriveKind
     /// <summary>논리 드라이브 종류를 <c>이동식</c>, <c>네트워크</c> 같은 이름으로 반환한다. 루트가 없으면 <c>루트 없음</c>, 분류할 수 없으면 <c>알 수 없음</c>을 반환한다.</summary>
     function ToString: string;
   end;
 
   /// <summary>운영체제 정보.</summary>
-  TSCOsInfo = record
+  TOsInfo = record
     MajorVersion: Cardinal;
     MinorVersion: Cardinal;
     BuildNumber: Cardinal;
@@ -90,7 +90,7 @@ type
     InstallDate: TDateTime;
     IsServer: Boolean;
     Is64Bit: Boolean;
-    Firmware: TSCFirmwareType;
+    Firmware: TFirmwareType;
     SecureBoot: Boolean;
     UptimeMs: UInt64;
     /// <summary>빌드 번호로 Windows 11 인지 봅니다.</summary>
@@ -106,7 +106,7 @@ type
   end;
 
   /// <summary>장비 신원 — 전부 SMBIOS 원본에서 온다.</summary>
-  TSCMachineInfo = record
+  TMachineInfo = record
     Manufacturer: string;
     Model: string;
     Version: string;
@@ -125,12 +125,12 @@ type
   end;
 
   /// <summary>CPU 정보.</summary>
-  TSCCpuInfo = record
+  TCpuInfo = record
     Name: string;
     Vendor: string;
     Identifier: string;
     MHz: Cardinal;
-    Arch: TSCCpuArch;
+    Arch: TCpuArch;
     LogicalCount: Cardinal;
     PhysicalCores: Cardinal;
     Sockets: Cardinal;
@@ -142,7 +142,7 @@ type
   end;
 
   /// <summary>메모리 슬롯 하나.</summary>
-  TSCMemoryModule = record
+  TMemoryModule = record
     Locator: string;
     BankLocator: string;
     Manufacturer: string;
@@ -155,7 +155,7 @@ type
   end;
 
   /// <summary>메모리 정보.</summary>
-  TSCMemoryInfo = record
+  TMemoryInfo = record
     TotalPhysical: UInt64;
     AvailPhysical: UInt64;
     TotalVirtual: UInt64;
@@ -169,11 +169,11 @@ type
     ///   차이가 난다(32.0 GB 설치 / 27.7 GB 가용).
     /// </summary>
     InstalledPhysical: UInt64;
-    Modules: TArray<TSCMemoryModule>;
+    Modules: TArray<TMemoryModule>;
   end;
 
   /// <summary>디스플레이 어댑터 + 현재 모드.</summary>
-  TSCDisplayInfo = record
+  TDisplayInfo = record
     DeviceName: string;
     AdapterName: string;
     IsPrimary: Boolean;
@@ -184,7 +184,7 @@ type
   end;
 
   /// <summary>GPU — DXGI 에서 온다.</summary>
-  TSCGpuInfo = record
+  TGpuInfo = record
     Description: string;
     VendorId: Cardinal;
     DeviceId: Cardinal;
@@ -213,9 +213,9 @@ type
   end;
 
   /// <summary>논리 드라이브.</summary>
-  TSCDriveInfo = record
+  TDriveInfo = record
     Root: string;
-    Kind: TSCDriveKind;
+    Kind: TDriveKind;
     VolumeName: string;
     FileSystem: string;
     SerialNumber: Cardinal;
@@ -225,7 +225,7 @@ type
   end;
 
   /// <summary>물리 저장장치.</summary>
-  TSCStorageDeviceInfo = record
+  TStorageDeviceInfo = record
     Index: Cardinal;
     VendorId: string;
     ProductId: string;
@@ -237,7 +237,7 @@ type
   end;
 
   /// <summary>네트워크 어댑터.</summary>
-  TSCNetAdapterInfo = record
+  TNetAdapterInfo = record
     Name: string;
     FriendlyName: string;
     Description: string;
@@ -255,7 +255,7 @@ type
   end;
 
   /// <summary>프린터.</summary>
-  TSCPrinterInfo = record
+  TPrinterInfo = record
     Name: string;
     DriverName: string;
     PortName: string;
@@ -269,7 +269,7 @@ type
   end;
 
   /// <summary>장치 관리자에 보이는 장치 하나.</summary>
-  TSCDeviceInfo = record
+  TDeviceInfo = record
     ClassName: string;
     Description: string;
     FriendlyName: string;
@@ -279,7 +279,7 @@ type
   end;
 
   /// <summary>설치된 프로그램.</summary>
-  TSCInstalledProgram = record
+  TInstalledProgram = record
     DisplayName: string;
     DisplayVersion: string;
     Publisher: string;
@@ -292,7 +292,7 @@ type
   end;
 
   /// <summary>전원·배터리.</summary>
-  TSCPowerInfo = record
+  TPowerInfo = record
     OnAcPower: Boolean;
     HasBattery: Boolean;
     BatteryPercent: Integer;
@@ -302,7 +302,7 @@ type
   end;
 
   /// <summary>사용자·세션·로케일.</summary>
-  TSCSessionInfo = record
+  TSessionInfo = record
     ComputerName: string;
     DnsDomain: string;
     UserName: string;
@@ -316,7 +316,7 @@ type
   end;
 
   /// <summary>지금 이 순간의 부하.</summary>
-  TSCPerformanceInfo = record
+  TPerformanceInfo = record
     /// <summary>이 호출과 직전 호출 사이의 CPU 사용률(%). 첫 호출은 0.</summary>
     CpuUsagePercent: Double;
     ProcessCount: Cardinal;
@@ -336,7 +336,7 @@ type
   ///   주의: <see cref="Machine"/>·<see cref="Memory"/> 의 SMBIOS 부분은 <b>한 번만 읽고
   ///   캐시</b>한다(장비가 도는 동안 바뀌지 않는다). 나머지는 매번 새로 읽는다.
   /// </remarks>
-  TSCSysInfo = class
+  TSysInfo = class
   strict private
     class var FSmbiosRaw: TBytes;
     class var FSmbiosRead: Boolean;
@@ -350,43 +350,43 @@ type
     class procedure WalkSmbios(const AProc: TProc<Byte, Integer, Byte>); static;
   public
     /// <summary>운영체제 정보.</summary>
-    class function OS: TSCOsInfo; static;
+    class function OS: TOsInfo; static;
 
     /// <summary>장비 신원(SMBIOS).</summary>
-    class function Machine: TSCMachineInfo; static;
+    class function Machine: TMachineInfo; static;
 
     /// <summary>CPU 정보.</summary>
-    class function Cpu: TSCCpuInfo; static;
+    class function Cpu: TCpuInfo; static;
 
     /// <summary>메모리 정보와 슬롯 목록.</summary>
-    class function Memory: TSCMemoryInfo; static;
+    class function Memory: TMemoryInfo; static;
 
     /// <summary>바탕화면에 붙어 있는 디스플레이들.</summary>
-    class function Displays: TArray<TSCDisplayInfo>; static;
+    class function Displays: TArray<TDisplayInfo>; static;
 
     /// <summary>GPU 어댑터들(DXGI).</summary>
-    class function Gpus: TArray<TSCGpuInfo>; static;
+    class function Gpus: TArray<TGpuInfo>; static;
 
     /// <summary>연결된 모니터들(EDID).</summary>
     class function Monitors: TArray<TSCMonitorInfo>; static;
 
     /// <summary>논리 드라이브들.</summary>
-    class function Drives: TArray<TSCDriveInfo>; static;
+    class function Drives: TArray<TDriveInfo>; static;
 
     /// <summary>물리 저장장치들.</summary>
     /// <remarks>주의: <c>\\.\PhysicalDriveN</c> 을 <b>접근 권한 0</b> 으로 연다 — 그래야
     ///   관리자가 아니어도 조회가 된다.</remarks>
-    class function StorageDevices: TArray<TSCStorageDeviceInfo>; static;
+    class function StorageDevices: TArray<TStorageDeviceInfo>; static;
 
     /// <summary>네트워크 어댑터들.</summary>
-    class function NetAdapters: TArray<TSCNetAdapterInfo>; static;
+    class function NetAdapters: TArray<TNetAdapterInfo>; static;
 
     /// <summary>설치된 프린터들.</summary>
-    class function Printers: TArray<TSCPrinterInfo>; static;
+    class function Printers: TArray<TPrinterInfo>; static;
 
     /// <summary>장치 관리자에 보이는 장치들.</summary>
     /// <param name="AClassFilter">클래스 이름으로 거릅니다. 빈 문자열이면 전부.</param>
-    class function Devices(const AClassFilter: string = ''): TArray<TSCDeviceInfo>; static;
+    class function Devices(const AClassFilter: string = ''): TArray<TDeviceInfo>; static;
 
     /// <summary>설치된 프로그램들.</summary>
     /// <remarks>
@@ -394,17 +394,17 @@ type
     ///   전부에 일관성 검사를 걸어 느리고, 패키지를 <b>복구해 버리기도</b> 한다.
     ///   여기서는 레지스트리 <c>Uninstall</c> 키를 읽는다(HKLM 64/32비트 + HKCU).
     /// </remarks>
-    class function InstalledPrograms: TArray<TSCInstalledProgram>; static;
+    class function InstalledPrograms: TArray<TInstalledProgram>; static;
 
     /// <summary>전원·배터리 상태.</summary>
-    class function Power: TSCPowerInfo; static;
+    class function Power: TPowerInfo; static;
 
     /// <summary>사용자·세션·로케일.</summary>
-    class function Session: TSCSessionInfo; static;
+    class function Session: TSessionInfo; static;
 
     /// <summary>지금 부하. CPU 사용률은 <b>직전 호출과의 차이</b>로 잽니다.</summary>
     /// <remarks>주의: 첫 호출은 기준점만 잡고 <c>CpuUsagePercent</c> 가 0 이다.</remarks>
-    class function Performance: TSCPerformanceInfo; static;
+    class function Performance: TPerformanceInfo; static;
   end;
 
 implementation
@@ -774,7 +774,7 @@ begin
 end;
 
 {$REGION 'enum helpers'}
-function TSCFirmwareTypeHelper.ToString: string;
+function TFirmwareTypeHelper.ToString: string;
 begin
   case Self of
     sfwBios: Result := 'Legacy BIOS';
@@ -784,7 +784,7 @@ begin
   end;
 end;
 
-function TSCCpuArchHelper.ToString: string;
+function TCpuArchHelper.ToString: string;
 begin
   case Self of
     scaX86: Result := 'x86';
@@ -796,7 +796,7 @@ begin
   end;
 end;
 
-function TSCDriveKindHelper.ToString: string;
+function TDriveKindHelper.ToString: string;
 begin
   case Self of
     sdkNoRoot: Result := '루트 없음';
@@ -811,13 +811,13 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCOsInfo'}
-function TSCOsInfo.IsWindows11: Boolean;
+{$REGION 'TOsInfo'}
+function TOsInfo.IsWindows11: Boolean;
 begin
   Result := (MajorVersion > 10) or ((MajorVersion = 10) and (BuildNumber >= 22000));
 end;
 
-function TSCOsInfo.VersionText: string;
+function TOsInfo.VersionText: string;
 begin
   Result := Format('%d.%d.%d.%d',
     [MajorVersion, MinorVersion, BuildNumber, UpdateBuildRevision]);
@@ -836,8 +836,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — SMBIOS 바탕'}
-class function TSCSysInfo.EnsureSmbios: Boolean;
+{$REGION 'TSysInfo — SMBIOS 바탕'}
+class function TSysInfo.EnsureSmbios: Boolean;
 begin
   if FSmbiosRead then
   begin
@@ -859,7 +859,7 @@ begin
   end;
 end;
 
-class function TSCSysInfo.ReadSmbiosLocked: Boolean;
+class function TSysInfo.ReadSmbiosLocked: Boolean;
 begin
 
   var LSize := GetSystemFirmwareTable(SMBIOS_PROVIDER, 0, nil, 0);
@@ -883,7 +883,7 @@ begin
   Result := True;
 end;
 
-class function TSCSysInfo.SmbiosString(const AStringsAt: Integer; const AIndex: Byte): string;
+class function TSysInfo.SmbiosString(const AStringsAt: Integer; const AIndex: Byte): string;
 begin
   Result := '';
   if AIndex = 0 then
@@ -911,7 +911,7 @@ begin
 end;
 
 // 구조체마다 (타입, 고정영역 시작, 고정영역 길이) 를 준다.
-class procedure TSCSysInfo.WalkSmbios(const AProc: TProc<Byte, Integer, Byte>);
+class procedure TSysInfo.WalkSmbios(const AProc: TProc<Byte, Integer, Byte>);
 begin
   if not EnsureSmbios then
   begin
@@ -950,12 +950,12 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — OS'}
-class function TSCSysInfo.OS: TSCOsInfo;
+{$REGION 'TSysInfo — OS'}
+class function TSysInfo.OS: TOsInfo;
 var
   LVer: TOsVersionInfoExW_;
 begin
-  Result := Default(TSCOsInfo);
+  Result := Default(TOsInfo);
 
   FillChar(LVer, SizeOf(LVer), 0);
   LVer.dwOSVersionInfoSize := SizeOf(LVer);
@@ -1017,16 +1017,16 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Machine'}
-class function TSCSysInfo.Machine: TSCMachineInfo;
+{$REGION 'TSysInfo — Machine'}
+class function TSysInfo.Machine: TMachineInfo;
 begin
-  Result := Default(TSCMachineInfo);
+  Result := Default(TMachineInfo);
   if not EnsureSmbios then
   begin
     Exit;
   end;
 
-  var LInfo := Default(TSCMachineInfo);
+  var LInfo := Default(TMachineInfo);
   WalkSmbios(
     procedure(AType: Byte; APos: Integer; ALen: Byte)
     begin
@@ -1085,12 +1085,12 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — CPU'}
-class function TSCSysInfo.Cpu: TSCCpuInfo;
+{$REGION 'TSysInfo — CPU'}
+class function TSysInfo.Cpu: TCpuInfo;
 var
   LSi: TSystemInfo;
 begin
-  Result := Default(TSCCpuInfo);
+  Result := Default(TCpuInfo);
 
   var LReg := TSCRegistry.Create;
   try
@@ -1166,12 +1166,12 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Memory'}
-class function TSCSysInfo.Memory: TSCMemoryInfo;
+{$REGION 'TSysInfo — Memory'}
+class function TSysInfo.Memory: TMemoryInfo;
 var
   LMs: TMemoryStatusEx;
 begin
-  Result := Default(TSCMemoryInfo);
+  Result := Default(TMemoryInfo);
 
   FillChar(LMs, SizeOf(LMs), 0);
   LMs.dwLength := SizeOf(LMs);
@@ -1192,7 +1192,7 @@ begin
     Result.InstalledPhysical := LKb * 1024;
   end;
 
-  var LList := TList<TSCMemoryModule>.Create;
+  var LList := TList<TMemoryModule>.Create;
   try
     WalkSmbios(
       procedure(AType: Byte; APos: Integer; ALen: Byte)
@@ -1223,7 +1223,7 @@ begin
         end;
 
         var LAt := APos + ALen;
-        var LMod := Default(TSCMemoryModule);
+        var LMod := Default(TMemoryModule);
         LMod.SizeMb := LSizeMb;
         LMod.FormFactor := FormFactorName(FSmbiosRaw[APos + 14]);
         LMod.BankLocator := SmbiosString(LAt, FSmbiosRaw[APos + 17]);
@@ -1262,8 +1262,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Displays / GPU / Monitors'}
-class function TSCSysInfo.Displays: TArray<TSCDisplayInfo>;
+{$REGION 'TSysInfo — Displays / GPU / Monitors'}
+class function TSysInfo.Displays: TArray<TDisplayInfo>;
 var
   LDev: TDisplayDevice;
   LMode: TDeviceMode;
@@ -1287,7 +1287,7 @@ begin
       Continue;
     end;
 
-    var LItem := Default(TSCDisplayInfo);
+    var LItem := Default(TDisplayInfo);
     LItem.DeviceName := ArrToStr(LDev.DeviceName, 32);
     LItem.AdapterName := ArrToStr(LDev.DeviceString, 128);
     LItem.IsPrimary := (LDev.StateFlags and DISPLAY_DEVICE_PRIMARY_DEVICE) <> 0;
@@ -1306,7 +1306,7 @@ begin
   end;
 end;
 
-class function TSCSysInfo.Gpus: TArray<TSCGpuInfo>;
+class function TSysInfo.Gpus: TArray<TGpuInfo>;
 var
   // 주의: 인라인 변수에 프로시저 타입 캐스트(`T(GetProcAddress(...))`)를 쓰면 컴파일러가
   //   그것을 <b>호출</b>로 읽어 E2035 가 난다. var 블록 + `@X :=` 관용구로 적는다.
@@ -1347,7 +1347,7 @@ begin
       var LDesc := Default(TDxgiAdapterDesc1_);
       if LAdapter.GetDesc1(LDesc) = S_OK then
       begin
-        var LItem := Default(TSCGpuInfo);
+        var LItem := Default(TGpuInfo);
         LItem.Description := ArrToStr(LDesc.Description, 128);
         LItem.VendorId := LDesc.VendorId;
         LItem.DeviceId := LDesc.DeviceId;
@@ -1430,7 +1430,7 @@ begin
   Result := True;
 end;
 
-class function TSCSysInfo.Monitors: TArray<TSCMonitorInfo>;
+class function TSysInfo.Monitors: TArray<TSCMonitorInfo>;
 begin
   Result := nil;
 
@@ -1485,8 +1485,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Drives / Storage'}
-class function TSCSysInfo.Drives: TArray<TSCDriveInfo>;
+{$REGION 'TSysInfo — Drives / Storage'}
+class function TSysInfo.Drives: TArray<TDriveInfo>;
 var
   LVolName: array[0..MAX_PATH] of Char;
   LFsName: array[0..MAX_PATH] of Char;
@@ -1509,7 +1509,7 @@ begin
 
     var LLetter := Char(Ord('A') + I);
     var LRoot: string := Concat(LLetter, ':\');
-    var LItem := Default(TSCDriveInfo);
+    var LItem := Default(TDriveInfo);
     LItem.Root := LRoot;
 
     case GetDriveType(PChar(LRoot)) of
@@ -1544,7 +1544,7 @@ begin
   end;
 end;
 
-class function TSCSysInfo.StorageDevices: TArray<TSCStorageDeviceInfo>;
+class function TSysInfo.StorageDevices: TArray<TStorageDeviceInfo>;
 var
   LQuery: TStoragePropertyQuery_;
   LBuf: array[0..1023] of Byte;
@@ -1583,7 +1583,7 @@ begin
       SetLength(LRaw, SizeOf(LBuf));
       Move(LBuf[0], LRaw[0], SizeOf(LBuf));
 
-      var LItem := Default(TSCStorageDeviceInfo);
+      var LItem := Default(TStorageDeviceInfo);
       LItem.Index := I;
       LItem.VendorId := AnsiAt(LRaw, LDesc.VendorIdOffset);
       LItem.ProductId := AnsiAt(LRaw, LDesc.ProductIdOffset);
@@ -1619,8 +1619,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Network'}
-class function TSCSysInfo.NetAdapters: TArray<TSCNetAdapterInfo>;
+{$REGION 'TSysInfo — Network'}
+class function TSysInfo.NetAdapters: TArray<TNetAdapterInfo>;
 var
   LLen: ULONG;
   LBuf: TBytes;
@@ -1645,7 +1645,7 @@ begin
   var LCur := LFirst;
   while LCur <> nil do
   begin
-    var LItem := Default(TSCNetAdapterInfo);
+    var LItem := Default(TNetAdapterInfo);
     LItem.Name := string(AnsiString(LCur.AdapterName));
     LItem.FriendlyName := PtrToStr(LCur.FriendlyName);
     LItem.Description := PtrToStr(LCur.Description);
@@ -1709,8 +1709,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Printers'}
-class function TSCSysInfo.Printers: TArray<TSCPrinterInfo>;
+{$REGION 'TSysInfo — Printers'}
+class function TSysInfo.Printers: TArray<TPrinterInfo>;
 var
   LNeeded: DWORD;
   LReturned: DWORD;
@@ -1748,7 +1748,7 @@ begin
   for var I := 0 to Integer(LReturned) - 1 do
   begin
     var LRec := PPrinterInfo2(PByte(LArr) + NativeInt(I) * SizeOf(TPrinterInfo2));
-    var LItem := Default(TSCPrinterInfo);
+    var LItem := Default(TPrinterInfo);
     LItem.Name := PtrToStr(LRec.pPrinterName);
     LItem.DriverName := PtrToStr(LRec.pDriverName);
     LItem.PortName := PtrToStr(LRec.pPortName);
@@ -1773,8 +1773,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Devices'}
-class function TSCSysInfo.Devices(const AClassFilter: string): TArray<TSCDeviceInfo>;
+{$REGION 'TSysInfo — Devices'}
+class function TSysInfo.Devices(const AClassFilter: string): TArray<TDeviceInfo>;
 var
   LData: TSpDevInfoData_;
   LProp: array[0..1023] of Byte;
@@ -1821,7 +1821,7 @@ begin
 
         Inc(LIdx);
 
-        var LItem := Default(TSCDeviceInfo);
+        var LItem := Default(TDeviceInfo);
 
         FillChar(LProp, SizeOf(LProp), 0);
         if LGetProp(LSet, LData, SPDRP_CLASS_, nil, @LProp[0], SizeOf(LProp), @LNeeded) then
@@ -1869,11 +1869,11 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — InstalledPrograms'}
-class function TSCSysInfo.InstalledPrograms: TArray<TSCInstalledProgram>;
+{$REGION 'TSysInfo — InstalledPrograms'}
+class function TSysInfo.InstalledPrograms: TArray<TInstalledProgram>;
 
   procedure Scan(const ARoot: HKEY; const APath: string; const APerUser: Boolean;
-    const AIs32On64: Boolean; const AList: TList<TSCInstalledProgram>);
+    const AIs32On64: Boolean; const AList: TList<TInstalledProgram>);
   begin
     var LReg := TSCRegistry.Create;
     try
@@ -1911,7 +1911,7 @@ class function TSCSysInfo.InstalledPrograms: TArray<TSCInstalledProgram>;
             Continue;
           end;
 
-          var LItem := Default(TSCInstalledProgram);
+          var LItem := Default(TInstalledProgram);
           LItem.DisplayName := LName;
           LItem.DisplayVersion := LSub.ReadString('DisplayVersion');
           LItem.Publisher := LSub.ReadString('Publisher');
@@ -1935,7 +1935,7 @@ const
   UNINSTALL_PATH = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall';
   UNINSTALL_WOW = 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall';
 begin
-  var LList := TList<TSCInstalledProgram>.Create;
+  var LList := TList<TInstalledProgram>.Create;
   try
     Scan(HKEY_LOCAL_MACHINE, UNINSTALL_PATH, False, False, LList);
     Scan(HKEY_LOCAL_MACHINE, UNINSTALL_WOW, False, True, LList);
@@ -1947,12 +1947,12 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSysInfo — Power / Session / Performance'}
-class function TSCSysInfo.Power: TSCPowerInfo;
+{$REGION 'TSysInfo — Power / Session / Performance'}
+class function TSysInfo.Power: TPowerInfo;
 var
   LPs: TSystemPowerStatus;
 begin
-  Result := Default(TSCPowerInfo);
+  Result := Default(TPowerInfo);
   Result.BatteryPercent := -1;
   Result.BatterySecondsLeft := -1;
 
@@ -1976,7 +1976,7 @@ begin
   end;
 end;
 
-class function TSCSysInfo.Session: TSCSessionInfo;
+class function TSysInfo.Session: TSessionInfo;
 var
   LName: array[0..511] of Char;
   LSize: DWORD;
@@ -1985,7 +1985,7 @@ var
   LElev: TOKEN_ELEVATION;
   LLen: DWORD;
 begin
-  Result := Default(TSCSessionInfo);
+  Result := Default(TSessionInfo);
 
   LSize := Length(LName);
   FillChar(LName, SizeOf(LName), 0);
@@ -2039,14 +2039,14 @@ begin
   end;
 end;
 
-class function TSCSysInfo.Performance: TSCPerformanceInfo;
+class function TSysInfo.Performance: TPerformanceInfo;
 var
   LIdle: TFileTime;
   LKernel: TFileTime;
   LUser: TFileTime;
   LPi: TPerformanceInformation_;
 begin
-  Result := Default(TSCPerformanceInfo);
+  Result := Default(TPerformanceInfo);
 
   FillChar(LPi, SizeOf(LPi), 0);
   LPi.cb := SizeOf(LPi);

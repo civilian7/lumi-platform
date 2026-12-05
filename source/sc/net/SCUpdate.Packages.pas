@@ -2,15 +2,15 @@
 ///   업무 화면 패키지 관리자 — 화면을 열 때 그 BPL 을 워커에서 최신으로 맞추고, 메인 스레드에서 싣고, 실린 판을 재시작 없이 바꾼다.
 /// </summary>
 /// <remarks>
-///   <para><c>ISCPackageServices</c>(FBAppShell.Api)를 구현한다. 엔진(<c>TSCUpdateEngine</c>)이
+///   <para><c>ISCPackageServices</c>(FBAppShell.Api)를 구현한다. 엔진(<c>TUpdateEngine</c>)이
 ///   blob·버전 폴더·<c>current.json</c> 을 맡고, 이 유닛은 그 위에서 정책·순서·되돌리기를 맡는다.</para>
 ///   <para>열기(<c>EnsureCurrent</c>): 워커가 매니페스트를 묻고(ETag·최소 간격) → 서명 검증 → 그 구성요소의 blob 을 받아 버전 폴더에
 ///   깐다. 끝나면 메인 스레드에서 싣기 전 검사 → 전환 → 싣기 → 화면 코드가 레지스트리에 올랐는지 확인한다. 실패하면 되돌리고 그
 ///   판을 격리한다.</para>
-///   <para>정책: 설치본이 있고 시간 예산(<c>BudgetMs</c>, 기본 1.5초)을 넘기면 설치본으로 열고, 새 판이 오면 <c>ISCPackageUpdatePrompt</c>
+///   <para>정책: 설치본이 있고 시간 예산(<c>BudgetMs</c>, 기본 1.5초)을 넘기면 설치본으로 열고, 새 판이 오면 <c>IPackageUpdatePrompt</c>
 ///   로 알린다. 설치본이 없거나 <c>mandatory</c>·<c>minVersion</c> 미달이면 새 판이 올 때까지 기다린다. 서버에 닿지 않으면 설치본으로 연다.</para>
 ///   <para>실린 패키지 교체(<c>ReplaceLive</c>): 열린 인스턴스가 있으면 <c>slrNeedsClose</c> 로 돌려주고 호스트가 묻는다. 없으면 그것을
-///   requires 하는 실린 패키지를 깊은 것부터 내리고, 내리기 계약(<c>ISCPackageUnloadHook</c>)을 밟고, 새 판을 싣고, 내린 것을
+///   requires 하는 실린 패키지를 깊은 것부터 내리고, 내리기 계약(<c>IPackageUnloadHook</c>)을 밟고, 새 판을 싣고, 내린 것을
 ///   다시 싣는다.</para>
 ///   <para>호스트가 꽂는 것: <c>InstanceCounter</c>(모든 호스트의 열린 화면 수), <c>Loader</c>(기본은 <c>LoadPackage</c>),
 ///   <c>UnloadHook</c>(확장 기여 회수·잔여물 검사), <c>Prompt</c>(닫고 업데이트 묻기·정보 막대).</para>
@@ -41,7 +41,7 @@ type
   /// <summary>
   ///   폴더 공급자 — <c>&lt;폴더&gt;\manifest.json</c>(서명 봉투)과 <c>&lt;폴더&gt;\blobs\&lt;sha256&gt;</c>(망분리 반입·파일 공유·시험).
   /// </summary>
-  TSCFolderUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
+  TFolderUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
   strict private
     FDir: string;
   public
@@ -59,19 +59,19 @@ type
   end;
 
   /// <summary>HTTP 공급자 — 배포 서버(sc-deploy)의 <c>/v1/manifest</c>·<c>/v1/blobs</c>.</summary>
-  TSCHttpUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
+  THttpUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
   strict private
     FBaseUrl: string;
     FChannel: string;
     FSite: string;
-    FBlobs: ISCBlobSource;
+    FBlobs: IBlobSource;
   public
     constructor Create(const ABaseUrl, AChannel, ASite: string);
     /// <summary>공급자 이름(<c>http:</c> + 주소).</summary>
     function  Name: string;
-    /// <summary><c>TSCDeployClient.FetchManifest</c>. 304 면 True 와 빈 봉투.</summary>
+    /// <summary><c>TDeployClient.FetchManifest</c>. 304 면 True 와 빈 봉투.</summary>
     function  FetchManifest(const AETag: string; out ANewETag, AManifest: string): Boolean;
-    /// <summary><c>TSCHttpBlobSource.Fetch</c>.</summary>
+    /// <summary><c>THttpBlobSource.Fetch</c>.</summary>
     function  FetchBlob(const ASha256, ADestFile: string): Boolean;
   end;
 
@@ -79,14 +79,14 @@ type
   ///   패키지의 열린 인스턴스 수 — <b>모든 호스트(떠 있는 창 포함)</b>의 화면과, 그 패키지 코드를 쥔 점유를 센다.
   /// </summary>
   /// <remarks>워크스페이스가 구현한다. 그 전에는 <c>SCUpdate.Packages.Forms</c> 의 <c>TFormManager</c> 판을 쓴다.</remarks>
-  ISCPackageInstanceCounter = interface
+  IPackageInstanceCounter = interface
     ['{4C8D61A7-0E52-4B0B-9C1D-7A3F2E9B6D11}']
     /// <summary>그 패키지의 열린 인스턴스 수.</summary>
     function  InstanceCount(const APackageId: string): Integer;
   end;
 
-  /// <summary>패키지를 싣고 내리는 쪽. 기본은 <c>TSCRawPackageLoader</c>(<c>LoadPackage</c>·<c>UnloadPackage</c>).</summary>
-  ISCPackageLoader = interface
+  /// <summary>패키지를 싣고 내리는 쪽. 기본은 <c>TRawPackageLoader</c>(<c>LoadPackage</c>·<c>UnloadPackage</c>).</summary>
+  IPackageLoader = interface
     ['{9F0B3E52-61C4-4A7D-8E25-0B6C1D4A9F37}']
     /// <summary>실려 있는가.</summary>
     function  IsLoaded(const APackageId: string): Boolean;
@@ -102,7 +102,7 @@ type
   ///   내리기 계약의 호스트 몫 — 관리자는 <c>BeforeUnload</c> → 주소 범위 재기 → <c>Unload</c> →
   ///   <c>ScanResidue</c> 순서로 부른다.
   /// </summary>
-  ISCPackageUnloadHook = interface
+  IPackageUnloadHook = interface
     ['{2B7E4F19-8C3A-4D60-A15E-6F0D2C9B8E43}']
     /// <summary>내리기 직전 — 그 모듈의 확장 <c>Finalize</c>·기여 회수·알림 해제·대기 작업 버림.</summary>
     procedure BeforeUnload(const APackageId: string; AModule: HMODULE);
@@ -114,7 +114,7 @@ type
   end;
 
   /// <summary>사용자 판단이 필요한 교체를 호스트에 알린다 — 메인 스레드에서 불린다.</summary>
-  ISCPackageUpdatePrompt = interface
+  IPackageUpdatePrompt = interface
     ['{6E1A9C34-5B2D-4F78-9A0C-3D8E7B1F2A65}']
     /// <summary>
     ///   새 판이 깔렸지만 열린 인스턴스가 있다. 호스트는 [닫고 업데이트] → 닫은 뒤 <c>ReplaceLive</c> /
@@ -129,7 +129,7 @@ type
   end;
 
   /// <summary>기본 싣개 — <c>LoadPackage</c>·<c>UnloadPackage</c> 를 바로 부르고 핸들을 기억한다.</summary>
-  TSCRawPackageLoader = class(TInterfacedObject, ISCPackageLoader)
+  TRawPackageLoader = class(TInterfacedObject, IPackageLoader)
   strict private
     FModules: TDictionary<string, HMODULE>;
   public
@@ -146,7 +146,7 @@ type
   end;
 
   /// <summary>실린 패키지 교체 결과.</summary>
-  TSCLiveResult = (
+  TLiveResult = (
     /// <summary>바꿀 새 판이 없다.</summary>
     slrNotNeeded,
     /// <summary>내리고 새 판을 실었다.</summary>
@@ -162,9 +162,9 @@ type
   );
 
   /// <summary><c>ReplaceLive</c> 의 보고.</summary>
-  TSCLiveReport = record
+  TLiveReport = record
     /// <summary>결과.</summary>
-    Result: TSCLiveResult;
+    Result: TLiveResult;
     /// <summary>패키지 ID.</summary>
     PackageId: string;
     /// <summary>바꾸기 전 판.</summary>
@@ -182,7 +182,7 @@ type
   end;
 
   /// <summary>작업이 끝난 모양.</summary>
-  TSCPackageOutcome = (
+  TPackageOutcome = (
     /// <summary>아직 진행 중.</summary>
     spoRunning,
     /// <summary>최신 판으로 열 수 있다.</summary>
@@ -195,10 +195,10 @@ type
     spoCancelled
   );
 
-  TSCPackageManager = class;
+  TPackageManager = class;
 
   /// <summary><c>EnsureCurrent</c>·<c>Prefetch</c> 가 돌려주는 작업.</summary>
-  TSCPackageOperation = class(TInterfacedObject, ISCPackageOperation)
+  TPackageOperation = class(TInterfacedObject, ISCPackageOperation)
   private
     FCode: string;
     FPackageId: string;
@@ -209,17 +209,17 @@ type
     FCancelled: Integer;
     FFinished: Boolean;
     FReported: Boolean;
-    FOutcome: TSCPackageOutcome;
+    FOutcome: TPackageOutcome;
     FMessage: string;
     FVersion: string;
     FOffline: Boolean;
     FStaged: Boolean;
-    FTarget: TSCUpdateComponent;
+    FTarget: TUpdateComponent;
     FHasTarget: Boolean;
     FError: string;
     FWorkerDone: TEvent;
-    FLive: TSCLiveReport;
-    procedure Report(ASucceeded: Boolean; AOutcome: TSCPackageOutcome; const AMessage: string);
+    FLive: TLiveReport;
+    procedure Report(ASucceeded: Boolean; AOutcome: TPackageOutcome; const AMessage: string);
   public
     constructor Create(const ACode: string; APolicy: TSCUpdatePolicy; const ADone: ISCPackageReady);
     destructor Destroy; override;
@@ -236,7 +236,7 @@ type
     /// <summary>화면 코드.</summary>
     property Code: string read FCode;
     /// <summary>끝난 모양.</summary>
-    property Outcome: TSCPackageOutcome read FOutcome;
+    property Outcome: TPackageOutcome read FOutcome;
     /// <summary>실패·안내 문구.</summary>
     property Message: string read FMessage;
     /// <summary>열 때 쓴 판.</summary>
@@ -246,26 +246,26 @@ type
     /// <summary><c>ISCPackageReady</c> 를 이미 불렀다(예산 초과로 설치본을 먼저 열었으면 받기는 아직일 수 있다).</summary>
     property Reported: Boolean read FReported;
     /// <summary>완료 때 실린 패키지를 바꿨으면 그 보고.</summary>
-    property Live: TSCLiveReport read FLive;
+    property Live: TLiveReport read FLive;
   end;
 
   /// <summary>
   ///   <c>ISCPackageServices</c> 구현 — 받기는 워커, 싣기·교체는 메인 스레드. 화면 카탈로그(<c>Catalog</c>)도 함께 낸다.
   /// </summary>
-  TSCPackageManager = class(TInterfacedObject, ISCPackageServices)
+  TPackageManager = class(TInterfacedObject, ISCPackageServices)
   strict private type
     TLink = class(TInterfacedObject)
     public
-      Manager: TSCPackageManager;
+      Manager: TPackageManager;
     end;
   strict private
-    FEngine: TSCUpdateEngine;
+    FEngine: TUpdateEngine;
     FProvider: ISCUpdateProvider;
     FKeys: TDictionary<string, TBytes>;
     FLink: IInterface;
     FLinkObj: TLink;
     FLock: TObject;
-    FManifest: TSCUpdateManifest;
+    FManifest: TUpdateManifest;
     FETag: string;
     FLastCheck: UInt64;
     FCatalog: ISCScreenCatalog;
@@ -277,10 +277,10 @@ type
     FNoLive: TDictionary<string, string>;
     FActive: Integer;
     FIdle: TEvent;
-    FLoader: ISCPackageLoader;
-    FCounter: ISCPackageInstanceCounter;
-    FUnloadHook: ISCPackageUnloadHook;
-    FPrompt: ISCPackageUpdatePrompt;
+    FLoader: IPackageLoader;
+    FCounter: IPackageInstanceCounter;
+    FUnloadHook: IPackageUnloadHook;
+    FPrompt: IPackageUpdatePrompt;
     FRegistry: ISCScreenRegistry;
     FHostApiVersion: Integer;
     FCoreVersion: string;
@@ -292,24 +292,24 @@ type
     procedure SetManifest(const AJson, AEnvelope, AETag: string);
     function  RefreshManifest(AForce: Boolean; out AOffline: Boolean; out AError: string): Boolean;
     function  ManifestFresh: Boolean;
-    function  TryComponent(const AId: string; out AComponent: TSCUpdateComponent): Boolean;
-    function  ComponentOfCode(const ACode: string; out AComponent: TSCUpdateComponent): Boolean;
+    function  TryComponent(const AId: string; out AComponent: TUpdateComponent): Boolean;
+    function  ComponentOfCode(const ACode: string; out AComponent: TUpdateComponent): Boolean;
     function  PackageLock(const AId: string): TObject;
-    function  MustWait(const AComponent: TSCUpdateComponent): Boolean;
+    function  MustWait(const AComponent: TUpdateComponent): Boolean;
     function  BplFile(const AId, AVersion: string): string;
     function  PreLoadCheck(const AId, AVersion: string; out AError: string): Boolean;
     function  LoadAndVerify(const AId: string; out AError: string): Boolean;
     function  EnsureLoaded(const AId: string; out AError: string): Boolean;
-    function  UnloadOne(const AId: string; var AReport: TSCLiveReport; out AError: string): Boolean;
+    function  UnloadOne(const AId: string; var AReport: TLiveReport; out AError: string): Boolean;
     function  LoadedDependents(const AId: string): TArray<string>;
     function  TargetVersion(const AId: string): string;
     function  Instances(const AId: string): Integer;
-    procedure Worker(const AOp: TSCPackageOperation);
-    procedure StartWorker(const AOp: TSCPackageOperation);
-    procedure StartBudget(const AOp: TSCPackageOperation);
-    procedure BudgetExpired(const AOp: TSCPackageOperation);
-    procedure Complete(const AOp: TSCPackageOperation);
-    procedure CompleteInstalled(const AOp: TSCPackageOperation; const AReason: string);
+    procedure Worker(const AOp: TPackageOperation);
+    procedure StartWorker(const AOp: TPackageOperation);
+    procedure StartBudget(const AOp: TPackageOperation);
+    procedure BudgetExpired(const AOp: TPackageOperation);
+    procedure Complete(const AOp: TPackageOperation);
+    procedure CompleteInstalled(const AOp: TPackageOperation; const AReason: string);
     procedure NotifyFailed(const AId, AMessage: string);
   public
     /// <summary>
@@ -352,7 +352,7 @@ type
     ///   깔린 새 판으로 실린 패키지를 바꾼다(메인 스레드). 열린 인스턴스가 있으면 바꾸지 않고 <c>slrNeedsClose</c>.
     ///   호스트는 인스턴스를 닫은 뒤 다시 부른다.
     /// </summary>
-    function  ReplaceLive(const APackageId: string): TSCLiveReport;
+    function  ReplaceLive(const APackageId: string): TLiveReport;
     /// <summary>깔린 새 판을 다음 시작에 바꾸도록 미룬다([나중에]).</summary>
     procedure DeferToRestart(const APackageId: string);
     /// <summary>
@@ -361,7 +361,7 @@ type
     function  ResolveInstalled(const APackageId: string): string;
     /// <summary>서버에 매니페스트를 지금 묻는다(최소 간격 무시). 서버에 닿았으면 True.</summary>
     function  CheckNow(out AError: string): Boolean;
-    /// <summary>실린 판 폴더는 남기고 엔진 청소(<c>TSCUpdateEngine.Cleanup</c>)를 돌린다.</summary>
+    /// <summary>실린 판 폴더는 남기고 엔진 청소(<c>TUpdateEngine.Cleanup</c>)를 돌린다.</summary>
     function  Cleanup: Integer;
     /// <summary>
     ///   화면 카탈로그(코드 → 패키지 ID, 서명 매니페스트 기준). <c>TSCScreenRegistry.Instance.SetCatalog</c> 에 건다.
@@ -369,15 +369,15 @@ type
     function  Catalog: ISCScreenCatalog;
 
     /// <summary>업데이트 엔진.</summary>
-    property Engine: TSCUpdateEngine read FEngine;
-    /// <summary>싣개. 기본 <c>TSCRawPackageLoader</c>.</summary>
-    property Loader: ISCPackageLoader read FLoader write FLoader;
+    property Engine: TUpdateEngine read FEngine;
+    /// <summary>싣개. 기본 <c>TRawPackageLoader</c>.</summary>
+    property Loader: IPackageLoader read FLoader write FLoader;
     /// <summary>열린 인스턴스 수를 세는 쪽. nil 이면 실린 것은 모두 0개로 본다.</summary>
-    property InstanceCounter: ISCPackageInstanceCounter read FCounter write FCounter;
+    property InstanceCounter: IPackageInstanceCounter read FCounter write FCounter;
     /// <summary>내리기 계약의 호스트 몫. nil 이면 바로 내린다.</summary>
-    property UnloadHook: ISCPackageUnloadHook read FUnloadHook write FUnloadHook;
+    property UnloadHook: IPackageUnloadHook read FUnloadHook write FUnloadHook;
     /// <summary>사용자에게 묻는 쪽. nil 이면 묻지 않고 그대로 둔다.</summary>
-    property Prompt: ISCPackageUpdatePrompt read FPrompt write FPrompt;
+    property Prompt: IPackageUpdatePrompt read FPrompt write FPrompt;
     /// <summary>화면 등록을 확인할 레지스트리. 기본 <c>TSCScreenRegistry.Instance</c>.</summary>
     property Registry: ISCScreenRegistry read FRegistry write FRegistry;
     /// <summary>호스트 API 판 — 매니페스트 <c>api</c> 가 이보다 크면 싣지 않는다. 기본 <c>SC_SHELL_API_VERSION</c>.</summary>
@@ -483,28 +483,28 @@ end;
 
 {$REGION 'providers'}
 
-constructor TSCFolderUpdateProvider.Create(const ADir: string);
+constructor TFolderUpdateProvider.Create(const ADir: string);
 begin
   inherited Create;
   FDir := ADir;
 end;
 
-class function TSCFolderUpdateProvider.ManifestFile(const ADir: string): string;
+class function TFolderUpdateProvider.ManifestFile(const ADir: string): string;
 begin
   Result := TPath.Combine(ADir, 'manifest.json');
 end;
 
-class function TSCFolderUpdateProvider.BlobDir(const ADir: string): string;
+class function TFolderUpdateProvider.BlobDir(const ADir: string): string;
 begin
   Result := TPath.Combine(ADir, 'blobs');
 end;
 
-function TSCFolderUpdateProvider.Name: string;
+function TFolderUpdateProvider.Name: string;
 begin
   Result := 'folder:' + FDir;
 end;
 
-function TSCFolderUpdateProvider.FetchManifest(const AETag: string; out ANewETag, AManifest: string): Boolean;
+function TFolderUpdateProvider.FetchManifest(const AETag: string; out ANewETag, AManifest: string): Boolean;
 begin
   ANewETag := '';
   AManifest := '';
@@ -523,7 +523,7 @@ begin
   Result := True;
 end;
 
-function TSCFolderUpdateProvider.FetchBlob(const ASha256, ADestFile: string): Boolean;
+function TFolderUpdateProvider.FetchBlob(const ASha256, ADestFile: string): Boolean;
 begin
   var LSrc := TPath.Combine(BlobDir(FDir), ASha256.ToLower);
   Result := TFile.Exists(LSrc);
@@ -531,27 +531,27 @@ begin
     TFile.Copy(LSrc, ADestFile, True);
 end;
 
-constructor TSCHttpUpdateProvider.Create(const ABaseUrl, AChannel, ASite: string);
+constructor THttpUpdateProvider.Create(const ABaseUrl, AChannel, ASite: string);
 begin
   inherited Create;
   FBaseUrl := ABaseUrl;
   FChannel := AChannel;
   FSite := ASite;
-  FBlobs := TSCHttpBlobSource.Create(ABaseUrl);
+  FBlobs := THttpBlobSource.Create(ABaseUrl);
 end;
 
-function TSCHttpUpdateProvider.Name: string;
+function THttpUpdateProvider.Name: string;
 begin
   Result := 'http:' + FBaseUrl;
 end;
 
-function TSCHttpUpdateProvider.FetchManifest(const AETag: string; out ANewETag, AManifest: string): Boolean;
+function THttpUpdateProvider.FetchManifest(const AETag: string; out ANewETag, AManifest: string): Boolean;
 var
   LErr: string;
 begin
   ANewETag := AETag;
   AManifest := '';
-  case TSCDeployClient.FetchManifest(FBaseUrl, FChannel, FSite, ANewETag, AManifest, LErr) of
+  case TDeployClient.FetchManifest(FBaseUrl, FChannel, FSite, ANewETag, AManifest, LErr) of
     mfChanged, mfNotModified:
       Result := True;
   else
@@ -559,7 +559,7 @@ begin
   end;
 end;
 
-function TSCHttpUpdateProvider.FetchBlob(const ASha256, ADestFile: string): Boolean;
+function THttpUpdateProvider.FetchBlob(const ASha256, ADestFile: string): Boolean;
 var
   LErr: string;
 begin
@@ -568,7 +568,7 @@ end;
 
 type
   { 엔진의 blob 공급원 자리에 공급자를 꽂는다. }
-  TProviderBlobSource = class(TInterfacedObject, ISCBlobSource)
+  TProviderBlobSource = class(TInterfacedObject, IBlobSource)
   strict private
     FProvider: ISCUpdateProvider;
   public
@@ -584,7 +584,7 @@ type
   public
     constructor Create;
     destructor Destroy; override;
-    procedure Update(const AManifest: TSCUpdateManifest);
+    procedure Update(const AManifest: TUpdateManifest);
     function  PackageOf(const ACode: string; out APackageId: string): Boolean;
   end;
 
@@ -624,7 +624,7 @@ begin
   inherited;
 end;
 
-procedure TManifestCatalog.Update(const AManifest: TSCUpdateManifest);
+procedure TManifestCatalog.Update(const AManifest: TUpdateManifest);
 begin
   TMonitor.Enter(FLock);
   try
@@ -651,32 +651,32 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCRawPackageLoader'}
+{$REGION 'TRawPackageLoader'}
 
-constructor TSCRawPackageLoader.Create;
+constructor TRawPackageLoader.Create;
 begin
   inherited Create;
   FModules := TDictionary<string, HMODULE>.Create;
 end;
 
-destructor TSCRawPackageLoader.Destroy;
+destructor TRawPackageLoader.Destroy;
 begin
   FModules.Free;
   inherited;
 end;
 
-function TSCRawPackageLoader.IsLoaded(const APackageId: string): Boolean;
+function TRawPackageLoader.IsLoaded(const APackageId: string): Boolean;
 begin
   Result := FModules.ContainsKey(APackageId.ToLower);
 end;
 
-function TSCRawPackageLoader.ModuleOf(const APackageId: string): HMODULE;
+function TRawPackageLoader.ModuleOf(const APackageId: string): HMODULE;
 begin
   if not FModules.TryGetValue(APackageId.ToLower, Result) then
     Result := 0;
 end;
 
-function TSCRawPackageLoader.Load(const APackageId, AFileName: string; out AError: string): Boolean;
+function TRawPackageLoader.Load(const APackageId, AFileName: string; out AError: string): Boolean;
 begin
   AError := '';
   if IsLoaded(APackageId) then
@@ -693,7 +693,7 @@ begin
   end;
 end;
 
-function TSCRawPackageLoader.Unload(const APackageId: string; out AError: string): Boolean;
+function TRawPackageLoader.Unload(const APackageId: string; out AError: string): Boolean;
 var
   LModule: HMODULE;
 begin
@@ -715,9 +715,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPackageOperation'}
+{$REGION 'TPackageOperation'}
 
-constructor TSCPackageOperation.Create(const ACode: string; APolicy: TSCUpdatePolicy; const ADone: ISCPackageReady);
+constructor TPackageOperation.Create(const ACode: string; APolicy: TSCUpdatePolicy; const ADone: ISCPackageReady);
 begin
   inherited Create;
   FCode := SCUpdateNormCode(ACode);
@@ -727,38 +727,38 @@ begin
   FWorkerDone := TEvent.Create(nil, True, False, '');
 end;
 
-destructor TSCPackageOperation.Destroy;
+destructor TPackageOperation.Destroy;
 begin
   FWorkerDone.Free;
   inherited;
 end;
 
-function TSCPackageOperation.PackageId: string;
+function TPackageOperation.PackageId: string;
 begin
   Result := FPackageId;
 end;
 
-function TSCPackageOperation.Progress: Integer;
+function TPackageOperation.Progress: Integer;
 begin
   Result := TInterlocked.CompareExchange(FProgress, 0, 0);
 end;
 
-function TSCPackageOperation.Finished: Boolean;
+function TPackageOperation.Finished: Boolean;
 begin
   Result := FFinished;
 end;
 
-procedure TSCPackageOperation.Cancel;
+procedure TPackageOperation.Cancel;
 begin
   TInterlocked.Exchange(FCancelled, 1);
 end;
 
-function TSCPackageOperation.Cancelled: Boolean;
+function TPackageOperation.Cancelled: Boolean;
 begin
   Result := TInterlocked.CompareExchange(FCancelled, 0, 0) <> 0;
 end;
 
-procedure TSCPackageOperation.Report(ASucceeded: Boolean; AOutcome: TSCPackageOutcome; const AMessage: string);
+procedure TPackageOperation.Report(ASucceeded: Boolean; AOutcome: TPackageOutcome; const AMessage: string);
 begin
   if FReported then
     Exit;
@@ -775,9 +775,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPackageManager'}
+{$REGION 'TPackageManager'}
 
-constructor TSCPackageManager.Create(const ARoot: string; const AProvider: ISCUpdateProvider;
+constructor TPackageManager.Create(const ARoot: string; const AProvider: ISCUpdateProvider;
   const ATrustedKeys: TDictionary<string, TBytes>);
 begin
   inherited Create;
@@ -786,7 +786,7 @@ begin
   if ATrustedKeys <> nil then
     for var P in ATrustedKeys do
       FKeys.Add(P.Key, P.Value);
-  FEngine := TSCUpdateEngine.Create(ARoot, TProviderBlobSource.Create(AProvider));
+  FEngine := TUpdateEngine.Create(ARoot, TProviderBlobSource.Create(AProvider));
   FLinkObj := TLink.Create;
   FLinkObj.Manager := Self;
   FLink := FLinkObj;
@@ -799,7 +799,7 @@ begin
   FFailed := TDictionary<string, string>.Create;
   FNoLive := TDictionary<string, string>.Create;
   FIdle := TEvent.Create(nil, True, True, '');
-  FLoader := TSCRawPackageLoader.Create;
+  FLoader := TRawPackageLoader.Create;
   FRegistry := TSCScreenRegistry.Instance;
   FHostApiVersion := SC_SHELL_API_VERSION;
   FBudgetMs := 1500;
@@ -808,7 +808,7 @@ begin
   LoadCachedManifest;
 end;
 
-destructor TSCPackageManager.Destroy;
+destructor TPackageManager.Destroy;
 begin
   { 워커가 엔진을 쓰는 동안 풀지 않는다 — 취소를 걸고 끝날 때까지 기다린다. 큐에 남은 완료는 링크가 끊겨 아무것도 하지 않는다. }
   if FOps <> nil then
@@ -835,27 +835,27 @@ begin
   inherited;
 end;
 
-function TSCPackageManager.Catalog: ISCScreenCatalog;
+function TPackageManager.Catalog: ISCScreenCatalog;
 begin
   Result := FCatalog;
 end;
 
-function TSCPackageManager.Provider: ISCUpdateProvider;
+function TPackageManager.Provider: ISCUpdateProvider;
 begin
   Result := FProvider;
 end;
 
-function TSCPackageManager.AddNotifier(const ANotifier: ISCPackageNotifier): Integer;
+function TPackageManager.AddNotifier(const ANotifier: ISCPackageNotifier): Integer;
 begin
   Result := FNotifiers.Add(ANotifier);
 end;
 
-procedure TSCPackageManager.RemoveNotifier(AIndex: Integer);
+procedure TPackageManager.RemoveNotifier(AIndex: Integer);
 begin
   FNotifiers.Remove(AIndex);
 end;
 
-procedure TSCPackageManager.NotifyFailed(const AId, AMessage: string);
+procedure TPackageManager.NotifyFailed(const AId, AMessage: string);
 begin
   FFailed.AddOrSetValue(AId.ToLower, AMessage);
   FNotifiers.Notify(
@@ -865,9 +865,9 @@ begin
     end);
 end;
 
-procedure TSCPackageManager.SetManifest(const AJson, AEnvelope, AETag: string);
+procedure TPackageManager.SetManifest(const AJson, AEnvelope, AETag: string);
 begin
-  var M := TSCUpdateManifest.Parse(AJson);
+  var M := TUpdateManifest.Parse(AJson);
   TMonitor.Enter(FLock);
   try
     FManifest.Free;
@@ -890,7 +890,7 @@ begin
   end;
 end;
 
-procedure TSCPackageManager.LoadCachedManifest;
+procedure TPackageManager.LoadCachedManifest;
 var
   LJson, LErr: string;
 begin
@@ -899,7 +899,7 @@ begin
   if not TFile.Exists(LFile) then
     Exit;
   var LEnv := TFile.ReadAllText(LFile, TEncoding.UTF8);
-  if not TSCManifestSigner.Verify(LEnv, FKeys, LJson, LErr) then
+  if not TManifestSigner.Verify(LEnv, FKeys, LJson, LErr) then
     Exit;
   var LTag := '';
   if TFile.Exists(TPath.Combine(FEngine.Root, ETAG_FILE)) then
@@ -911,7 +911,7 @@ begin
   end;
 end;
 
-function TSCPackageManager.RefreshManifest(AForce: Boolean; out AOffline: Boolean; out AError: string): Boolean;
+function TPackageManager.RefreshManifest(AForce: Boolean; out AOffline: Boolean; out AError: string): Boolean;
 var
   LTag, LEnv, LJson: string;
 begin
@@ -949,7 +949,7 @@ begin
   end;
   if LEnv = '' then
     Exit(True);
-  if not TSCManifestSigner.Verify(LEnv, FKeys, LJson, AError) then
+  if not TManifestSigner.Verify(LEnv, FKeys, LJson, AError) then
   begin
     AError := Format(SRes(@SUpdatePackagesSignature), [AError]);
     Exit(False);
@@ -966,7 +966,7 @@ begin
   Result := True;
 end;
 
-function TSCPackageManager.ManifestFresh: Boolean;
+function TPackageManager.ManifestFresh: Boolean;
 begin
   TMonitor.Enter(FLock);
   try
@@ -977,7 +977,7 @@ begin
   end;
 end;
 
-function TSCPackageManager.CheckNow(out AError: string): Boolean;
+function TPackageManager.CheckNow(out AError: string): Boolean;
 var
   LOffline: Boolean;
 begin
@@ -985,7 +985,7 @@ begin
   FLastError := AError;
 end;
 
-function TSCPackageManager.TryComponent(const AId: string; out AComponent: TSCUpdateComponent): Boolean;
+function TPackageManager.TryComponent(const AId: string; out AComponent: TUpdateComponent): Boolean;
 begin
   TMonitor.Enter(FLock);
   try
@@ -995,14 +995,14 @@ begin
   end;
 end;
 
-function TSCPackageManager.ComponentOfCode(const ACode: string; out AComponent: TSCUpdateComponent): Boolean;
+function TPackageManager.ComponentOfCode(const ACode: string; out AComponent: TUpdateComponent): Boolean;
 var
   LId: string;
 begin
   Result := FCatalog.PackageOf(ACode, LId) and TryComponent(LId, AComponent);
 end;
 
-function TSCPackageManager.PackageLock(const AId: string): TObject;
+function TPackageManager.PackageLock(const AId: string): TObject;
 begin
   TMonitor.Enter(FLock);
   try
@@ -1016,12 +1016,12 @@ begin
   end;
 end;
 
-function TSCPackageManager.InstalledVersion(const APackageId: string): string;
+function TPackageManager.InstalledVersion(const APackageId: string): string;
 begin
   Result := FEngine.CurrentVersion(APackageId);
 end;
 
-function TSCPackageManager.LoadedVersion(const APackageId: string): string;
+function TPackageManager.LoadedVersion(const APackageId: string): string;
 begin
   if not FLoader.IsLoaded(APackageId) then
     Exit('');
@@ -1029,7 +1029,7 @@ begin
     Result := FEngine.CurrentVersion(APackageId);
 end;
 
-function TSCPackageManager.MustWait(const AComponent: TSCUpdateComponent): Boolean;
+function TPackageManager.MustWait(const AComponent: TUpdateComponent): Boolean;
 begin
   var LInstalled := FEngine.CurrentVersion(AComponent.Id);
   if LInstalled = '' then
@@ -1041,9 +1041,9 @@ begin
   Result := (AComponent.MinVersion <> '') and (SCCompareVersions(LInstalled, AComponent.MinVersion) < 0);
 end;
 
-function TSCPackageManager.ScreensOf(const APackageId: string): TArray<string>;
+function TPackageManager.ScreensOf(const APackageId: string): TArray<string>;
 var
-  LComponent: TSCUpdateComponent;
+  LComponent: TUpdateComponent;
 begin
   Result := nil;
   if not TryComponent(APackageId, LComponent) then
@@ -1057,9 +1057,9 @@ begin
   end;
 end;
 
-function TSCPackageManager.State(const APackageId: string): TSCPackageState;
+function TPackageManager.State(const APackageId: string): TSCPackageState;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   var LKnown := TryComponent(APackageId, C);
   for var LOp in FOps do
@@ -1081,16 +1081,16 @@ begin
     Result := spsUnknown;
 end;
 
-function TSCPackageManager.ResolveInstalled(const APackageId: string): string;
+function TPackageManager.ResolveInstalled(const APackageId: string): string;
 begin
   Result := BplFile(APackageId, FEngine.CurrentVersion(APackageId));
   if (Result <> '') and not TFile.Exists(Result) then
     Result := '';
 end;
 
-function TSCPackageManager.BplFile(const AId, AVersion: string): string;
+function TPackageManager.BplFile(const AId, AVersion: string): string;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   if AVersion = '' then
     Exit('');
@@ -1105,16 +1105,16 @@ begin
         Exit(TPath.Combine(LDir, F.Path.Replace('/', PathDelim)));
 end;
 
-function TSCPackageManager.Instances(const AId: string): Integer;
+function TPackageManager.Instances(const AId: string): Integer;
 begin
   if (FCounter = nil) or not FLoader.IsLoaded(AId) then
     Exit(0);
   Result := FCounter.InstanceCount(AId);
 end;
 
-function TSCPackageManager.PreLoadCheck(const AId, AVersion: string; out AError: string): Boolean;
+function TPackageManager.PreLoadCheck(const AId, AVersion: string; out AError: string): Boolean;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   AError := '';
   var LFile := BplFile(AId, AVersion);
@@ -1163,9 +1163,9 @@ begin
   Result := True;
 end;
 
-function TSCPackageManager.LoadAndVerify(const AId: string; out AError: string): Boolean;
+function TPackageManager.LoadAndVerify(const AId: string; out AError: string): Boolean;
 var
-  C, RC: TSCUpdateComponent;
+  C, RC: TUpdateComponent;
 begin
   var LVer := FEngine.CurrentVersion(AId);
   var LHasMeta := FEngine.TryGetStaged(AId, LVer, C);
@@ -1216,7 +1216,7 @@ begin
   Result := True;
 end;
 
-function TSCPackageManager.EnsureLoaded(const AId: string; out AError: string): Boolean;
+function TPackageManager.EnsureLoaded(const AId: string; out AError: string): Boolean;
 begin
   AError := '';
   if FLoader.IsLoaded(AId) then
@@ -1239,9 +1239,9 @@ begin
   NotifyFailed(AId, AError);
 end;
 
-function TSCPackageManager.LoadedDependents(const AId: string): TArray<string>;
+function TPackageManager.LoadedDependents(const AId: string): TArray<string>;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
   LOrder: TList<string>;
   LSeen: TList<string>;
 
@@ -1278,9 +1278,9 @@ begin
   end;
 end;
 
-function TSCPackageManager.TargetVersion(const AId: string): string;
+function TPackageManager.TargetVersion(const AId: string): string;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   Result := '';
   var LCur := FEngine.CurrentVersion(AId);
@@ -1298,7 +1298,7 @@ begin
     Result := LCur;
 end;
 
-function TSCPackageManager.UnloadOne(const AId: string; var AReport: TSCLiveReport; out AError: string): Boolean;
+function TPackageManager.UnloadOne(const AId: string; var AReport: TLiveReport; out AError: string): Boolean;
 var
   LBase, LSize: NativeUInt;
   LInfo: TModuleInfo;
@@ -1339,13 +1339,13 @@ begin
   Result := True;
 end;
 
-function TSCPackageManager.ReplaceLive(const APackageId: string): TSCLiveReport;
+function TPackageManager.ReplaceLive(const APackageId: string): TLiveReport;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
   LErr: string;
   LTarget: string;
 begin
-  Result := Default(TSCLiveReport);
+  Result := Default(TLiveReport);
   Result.PackageId := APackageId;
   Result.FromVersion := LoadedVersion(APackageId);
   if Result.FromVersion = '' then
@@ -1482,14 +1482,14 @@ begin
     EnsureLoaded(LReloads[I], LErr);
 end;
 
-procedure TSCPackageManager.DeferToRestart(const APackageId: string);
+procedure TPackageManager.DeferToRestart(const APackageId: string);
 begin
   var LTarget := TargetVersion(APackageId);
   if LTarget <> '' then
     FEngine.MarkPending(APackageId, LTarget);
 end;
 
-function TSCPackageManager.Cleanup: Integer;
+function TPackageManager.Cleanup: Integer;
 begin
   var LDirs: TArray<string> := nil;
   for var LPair in FLoadedVersions do
@@ -1498,12 +1498,12 @@ begin
   Result := FEngine.Cleanup(LDirs);
 end;
 
-procedure TSCPackageManager.Worker(const AOp: TSCPackageOperation);
+procedure TPackageManager.Worker(const AOp: TPackageOperation);
 var
   LErr: string;
   LOffline: Boolean;
-  C: TSCUpdateComponent;
-  LOp: TSCPackageOperation;
+  C: TUpdateComponent;
+  LOp: TPackageOperation;
 begin
   { 워커 스레드. 엔진의 받기만 하고 싣기·전환은 하지 않는다. }
   RefreshManifest(False, LOffline, LErr);
@@ -1536,8 +1536,8 @@ begin
     Exit;
   end;
 
-  var LPlan: TSCUpdatePlan;
-  var LStep: TSCUpdateStep;
+  var LPlan: TUpdatePlan;
+  var LStep: TUpdateStep;
   LStep.Component := C;
   LStep.FromVersion := FEngine.CurrentVersion(C.Id);
   LStep.MissingBlobs := 0;
@@ -1545,7 +1545,7 @@ begin
   { 요구하는 구성요소가 아직 없으면 함께 받는다. }
   for var R in C.Requires do
   begin
-    var RC: TSCUpdateComponent;
+    var RC: TUpdateComponent;
     if (FEngine.CurrentVersion(R) = '') and TryComponent(R, RC) and not FEngine.IsQuarantined(R, RC.Version) then
     begin
       LStep.Component := RC;
@@ -1575,7 +1575,7 @@ begin
   end;
 end;
 
-procedure TSCPackageManager.StartWorker(const AOp: TSCPackageOperation);
+procedure TPackageManager.StartWorker(const AOp: TPackageOperation);
 var
   LLink: IInterface;
   LOpRef: ISCPackageOperation;
@@ -1591,19 +1591,19 @@ begin
         try
           var LMgr := TLink(LLink as TObject).Manager;
           if LMgr <> nil then
-            LMgr.Worker(LOpRef as TSCPackageOperation);
+            LMgr.Worker(LOpRef as TPackageOperation);
         except
           on E: Exception do
-            (LOpRef as TSCPackageOperation).FError := E.Message;
+            (LOpRef as TPackageOperation).FError := E.Message;
         end;
       finally
-        (LOpRef as TSCPackageOperation).FWorkerDone.SetEvent;
+        (LOpRef as TPackageOperation).FWorkerDone.SetEvent;
         TThread.Queue(nil,
           procedure
           begin
             var LMgr := TLink(LLink as TObject).Manager;
             if LMgr <> nil then
-              LMgr.Complete(LOpRef as TSCPackageOperation);
+              LMgr.Complete(LOpRef as TPackageOperation);
           end);
         var LMgr := TLink(LLink as TObject).Manager;
         if (LMgr <> nil) and (TInterlocked.Decrement(LMgr.FActive) = 0) then
@@ -1612,7 +1612,7 @@ begin
     end).Start;
 end;
 
-procedure TSCPackageManager.StartBudget(const AOp: TSCPackageOperation);
+procedure TPackageManager.StartBudget(const AOp: TPackageOperation);
 var
   LLink: IInterface;
   LOpRef: ISCPackageOperation;
@@ -1624,21 +1624,21 @@ begin
   TThread.CreateAnonymousThread(
     procedure
     begin
-      if (LOpRef as TSCPackageOperation).FWorkerDone.WaitFor(Cardinal(LBudget)) = wrSignaled then
+      if (LOpRef as TPackageOperation).FWorkerDone.WaitFor(Cardinal(LBudget)) = wrSignaled then
         Exit;
       TThread.Queue(nil,
         procedure
         begin
           var LMgr := TLink(LLink as TObject).Manager;
           if LMgr <> nil then
-            LMgr.BudgetExpired(LOpRef as TSCPackageOperation);
+            LMgr.BudgetExpired(LOpRef as TPackageOperation);
         end);
     end).Start;
 end;
 
-procedure TSCPackageManager.BudgetExpired(const AOp: TSCPackageOperation);
+procedure TPackageManager.BudgetExpired(const AOp: TPackageOperation);
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
   LErr: string;
 begin
   if AOp.FReported or AOp.FFinished or AOp.Cancelled then
@@ -1658,7 +1658,7 @@ begin
   end;
 end;
 
-procedure TSCPackageManager.CompleteInstalled(const AOp: TSCPackageOperation; const AReason: string);
+procedure TPackageManager.CompleteInstalled(const AOp: TPackageOperation; const AReason: string);
 var
   LErr: string;
 begin
@@ -1679,7 +1679,7 @@ begin
     AOp.Report(False, spoFailed, Format(SRes(@SUpdatePackagesNotInstalled), [LId, LErr]));
 end;
 
-procedure TSCPackageManager.Complete(const AOp: TSCPackageOperation);
+procedure TPackageManager.Complete(const AOp: TPackageOperation);
 var
   LErr: string;
 begin
@@ -1802,15 +1802,15 @@ begin
   end;
 end;
 
-function TSCPackageManager.EnsureCurrent(const AScreenCode: string; APolicy: TSCUpdatePolicy;
+function TPackageManager.EnsureCurrent(const AScreenCode: string; APolicy: TSCUpdatePolicy;
   const ADone: ISCPackageReady): ISCPackageOperation;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
   LLink: IInterface;
   LRef: ISCPackageOperation;
   LFresh: Boolean;
 begin
-  var LOp := TSCPackageOperation.Create(AScreenCode, APolicy, ADone);
+  var LOp := TPackageOperation.Create(AScreenCode, APolicy, ADone);
   Result := LOp;
   if ComponentOfCode(LOp.FCode, C) then
   begin
@@ -1834,7 +1834,7 @@ begin
         var LMgr := TLink(LLink as TObject).Manager;
         if LMgr = nil then
           Exit;
-        var LO := LRef as TSCPackageOperation;
+        var LO := LRef as TPackageOperation;
         try
           if LFresh then
             LMgr.Complete(LO)
@@ -1853,16 +1853,16 @@ begin
     StartBudget(LOp);
 end;
 
-function TSCPackageManager.Prefetch(const AScreenCodes: array of string): TArray<ISCPackageOperation>;
+function TPackageManager.Prefetch(const AScreenCodes: array of string): TArray<ISCPackageOperation>;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   Result := nil;
   var LSeen := TList<string>.Create;
   try
     for var LCode in AScreenCodes do
     begin
-      var LOp := TSCPackageOperation.Create(LCode, supWaitLatest, nil);
+      var LOp := TPackageOperation.Create(LCode, supWaitLatest, nil);
       LOp.FPrefetch := True;
       if ComponentOfCode(LOp.FCode, C) then
       begin

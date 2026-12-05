@@ -17,7 +17,7 @@ interface
 type
   /// <summary>마크다운 서식 갈래 — 굵게·제목·목록·인용 따위.</summary>
   /// <remarks>주의: <b>두 화면이 같은 목록을 본다</b>: 위지윅(<c>TMarkdownEditor</c>)과 소스
-  ///   편집기(<c>TSCMarkdownSourceEditor</c>). 하나를 더하면 양쪽을 함께 봐야 한다.</remarks>
+  ///   편집기(<c>TMarkdownSourceEditor</c>). 하나를 더하면 양쪽을 함께 봐야 한다.</remarks>
   TMarkdownFormat = (
     mdfBold,
     mdfItalic,

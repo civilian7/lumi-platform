@@ -19,7 +19,7 @@
 ///     <item>실행 중에 바꿀 수 없는 것(<c>biz-lib</c>·<c>core</c>·열린 화면)은 <c>MarkPending</c> 으로 적어 두고 다음 시작에
 ///       <c>ApplyPending</c> 이 전환한다.</item>
 ///     <item>싣다 실패한 판은 <c>Quarantine</c> 으로 격리한다 — 그 판은 다시 계획하지 않고, 새 판이 나와야 다시 시도한다.</item>
-///     <item>blob 공급원(<c>ISCBlobSource</c>)은 바꿔 끼운다 — HTTP(배포 서버), 폴더(망분리 반입·파일 노드·시험).</item>
+///     <item>blob 공급원(<c>IBlobSource</c>)은 바꿔 끼운다 — HTTP(배포 서버), 폴더(망분리 반입·파일 노드·시험).</item>
 ///   </list>
 ///   주의: 상태(current·previous·pending·격리)는 잠금 안에서 바꾼다 — 받기(<c>Stage</c>)는 워커에서, 전환은 메인 스레드에서 돈다.
 /// </remarks>
@@ -40,14 +40,14 @@ type
   EUpdateEngineError = class(Exception);
 
   /// <summary>blob(내용 주소 파일) 공급원.</summary>
-  ISCBlobSource = interface
+  IBlobSource = interface
     ['{2E4F6A81-9B3C-4D5E-8F70-A1B2C3D4E5F6}']
     /// <summary>그 해시의 파일을 <c>ADestFile</c> 에 내려받는다. 실패면 False(<c>AError</c>).</summary>
     function Fetch(const ASha256: string; const ADestFile: string; out AError: string): Boolean;
   end;
 
   /// <summary>폴더 공급원 — <c>&lt;폴더&gt;\&lt;sha256&gt;</c>(망분리 반입 묶음·파일 노드·시험).</summary>
-  TSCFolderBlobSource = class(TInterfacedObject, ISCBlobSource)
+  TFolderBlobSource = class(TInterfacedObject, IBlobSource)
   strict private
     FDir: string;
   public
@@ -57,16 +57,16 @@ type
   end;
 
   /// <summary>구성요소 하나의 계획.</summary>
-  TSCUpdateStep = record
-    Component: TSCUpdateComponent;
+  TUpdateStep = record
+    Component: TUpdateComponent;
     FromVersion: string;
     /// <summary>캐시에 없어 내려받을 파일 수.</summary>
     MissingBlobs: Integer;
   end;
 
   /// <summary>업데이트 계획. 바뀐 구성요소 단계와 거부된 구성요소 목록을 든다.</summary>
-  TSCUpdatePlan = record
-    Steps: TArray<TSCUpdateStep>;
+  TUpdatePlan = record
+    Steps: TArray<TUpdateStep>;
     /// <summary>깔지 않을 구성요소와 까닭(requiresCore 불일치·격리한 판 등).</summary>
     Rejected: TArray<string>;
     /// <summary>깔 구성요소가 하나도 없으면 True.</summary>
@@ -74,16 +74,16 @@ type
   end;
 
   /// <summary>받기를 멈출지 묻는다(워커에서 불린다). True 면 멈춘다.</summary>
-  TSCUpdateCancelled = reference to function: Boolean;
+  TUpdateCancelled = reference to function: Boolean;
 
   /// <summary>받기 진행률(받은 파일 수·전체 파일 수). 워커에서 불린다.</summary>
-  TSCUpdateProgress = reference to procedure(ADone, ATotal: Integer);
+  TUpdateProgress = reference to procedure(ADone, ATotal: Integer);
 
   /// <summary>업데이트 엔진. 버전 폴더와 current.json 을 관리하며 blob 을 내려받아 깐다.</summary>
-  TSCUpdateEngine = class
+  TUpdateEngine = class
   strict private
     FRoot: string;
-    FSource: ISCBlobSource;
+    FSource: IBlobSource;
     FLock: TObject;
     FCurrent: TDictionary<string, string>;
     FPrevious: TDictionary<string, string>;
@@ -95,12 +95,12 @@ type
     procedure SaveCurrent;
     procedure RememberId(const AId: string);
     function  BlobPath(const ASha256: string): string;
-    function  EnsureBlob(const AFile: TSCUpdateFile; out AError: string): Boolean;
-    function  StageOne(const AComponent: TSCUpdateComponent): string;
-    function  FolderComplete(const AComponent: TSCUpdateComponent; const ADir: string): Boolean;
+    function  EnsureBlob(const AFile: TUpdateFile; out AError: string): Boolean;
+    function  StageOne(const AComponent: TUpdateComponent): string;
+    function  FolderComplete(const AComponent: TUpdateComponent; const ADir: string): Boolean;
     procedure SwitchTo(const AId, AVersion: string);
   public
-    constructor Create(const ARoot: string; const ASource: ISCBlobSource);
+    constructor Create(const ARoot: string; const ASource: IBlobSource);
     destructor Destroy; override;
 
     /// <summary>파일의 SHA-256(소문자 hex).</summary>
@@ -109,12 +109,12 @@ type
     /// <summary>
     ///   지금 버전과 비교해 바뀐 구성요소만 계획한다. <c>requiresCore</c> 불일치·격리한 판은 <c>Rejected</c> 로.
     /// </summary>
-    function  Plan(const AManifest: TSCUpdateManifest): TSCUpdatePlan;
+    function  Plan(const AManifest: TUpdateManifest): TUpdatePlan;
     /// <summary>
     ///   계획대로 받고·검증하고·버전 폴더에 깔고, 모두 성공하면 <c>current.json</c> 을 한 번에 바꾼다.
     ///   하나라도 실패하면 아무것도 전환하지 않고 False(<c>AError</c>).
     /// </summary>
-    function  Apply(const APlan: TSCUpdatePlan; out AError: string): Boolean;
+    function  Apply(const APlan: TUpdatePlan; out AError: string): Boolean;
     /// <summary>
     ///   계획대로 받고·검증하고·버전 폴더에 깐다. <b>전환하지 않는다</b> — 실린 패키지를 내린 뒤 <c>ApplyLive</c> 로 바꾼다.
     ///   이미 온전히 깔린 판의 폴더는 건드리지 않는다(실려 있을 수 있다).
@@ -123,8 +123,8 @@ type
     /// <param name="AError">실패 사유.</param>
     /// <param name="ACancelled">파일마다 묻는다. True 면 멈추고 실패(받은 blob 은 남는다).</param>
     /// <param name="AProgress">파일마다 알린다.</param>
-    function  Stage(const APlan: TSCUpdatePlan; out AError: string; const ACancelled: TSCUpdateCancelled = nil;
-      const AProgress: TSCUpdateProgress = nil): Boolean;
+    function  Stage(const APlan: TUpdatePlan; out AError: string; const ACancelled: TUpdateCancelled = nil;
+      const AProgress: TUpdateProgress = nil): Boolean;
     /// <summary>그 판의 폴더가 온전히 깔려 있는가.</summary>
     function  IsStaged(const AComponentId, AVersion: string): Boolean;
     /// <summary>
@@ -157,9 +157,9 @@ type
     /// <summary>그 판의 폴더 경로(있는지는 보지 않는다).</summary>
     function  VersionDir(const AComponentId, AVersion: string): string;
     /// <summary>깔 때 적어 둔 그 판의 매니페스트 항목을 읽는다. 없으면 False.</summary>
-    function  TryGetStaged(const AComponentId, AVersion: string; out AComponent: TSCUpdateComponent): Boolean;
+    function  TryGetStaged(const AComponentId, AVersion: string; out AComponent: TUpdateComponent): Boolean;
     /// <summary>
-    ///   파일 이름으로 지금 버전의 실제 경로를 찾는다(예: <c>HIS.OR.Order.bpl</c>). 런처·패키지 해석기(<c>TSCPackageResolver</c>)가 쓴다.
+    ///   파일 이름으로 지금 버전의 실제 경로를 찾는다(예: <c>HIS.OR.Order.bpl</c>). 런처·패키지 해석기(<c>TPackageResolver</c>)가 쓴다.
     /// </summary>
     function  ResolveFile(const AComponentId, AFileName: string): string;
     /// <summary>
@@ -194,22 +194,22 @@ resourcestring
 const
   COMPONENT_SUFFIX = '.component.json';
 
-{ TSCUpdatePlan }
+{ TUpdatePlan }
 
-function TSCUpdatePlan.IsEmpty: Boolean;
+function TUpdatePlan.IsEmpty: Boolean;
 begin
   Result := Length(Steps) = 0;
 end;
 
-{ TSCFolderBlobSource }
+{ TFolderBlobSource }
 
-constructor TSCFolderBlobSource.Create(const ADir: string);
+constructor TFolderBlobSource.Create(const ADir: string);
 begin
   inherited Create;
   FDir := ADir;
 end;
 
-function TSCFolderBlobSource.Fetch(const ASha256, ADestFile: string; out AError: string): Boolean;
+function TFolderBlobSource.Fetch(const ASha256, ADestFile: string; out AError: string): Boolean;
 begin
   AError := '';
   var LSrc := TPath.Combine(FDir, ASha256);
@@ -222,9 +222,9 @@ begin
   Result := True;
 end;
 
-{ TSCUpdateEngine }
+{ TUpdateEngine }
 
-constructor TSCUpdateEngine.Create(const ARoot: string; const ASource: ISCBlobSource);
+constructor TUpdateEngine.Create(const ARoot: string; const ASource: IBlobSource);
 begin
   inherited Create;
   if ASource = nil then
@@ -243,7 +243,7 @@ begin
   LoadCurrent;
 end;
 
-destructor TSCUpdateEngine.Destroy;
+destructor TUpdateEngine.Destroy;
 begin
   FStaging.Free;
   FIds.Free;
@@ -255,28 +255,28 @@ begin
   inherited;
 end;
 
-class function TSCUpdateEngine.FileSha256(const AFile: string): string;
+class function TUpdateEngine.FileSha256(const AFile: string): string;
 begin
   Result := THashSHA2.GetHashStringFromFile(AFile, THashSHA2.TSHA2Version.SHA256).ToLower;
 end;
 
-function TSCUpdateEngine.BlobPath(const ASha256: string): string;
+function TUpdateEngine.BlobPath(const ASha256: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(FRoot, 'blobs'), ASha256.ToLower);
 end;
 
-function TSCUpdateEngine.VersionDir(const AComponentId, AVersion: string): string;
+function TUpdateEngine.VersionDir(const AComponentId, AVersion: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(TPath.Combine(FRoot, 'versions'), AComponentId), AVersion);
 end;
 
-procedure TSCUpdateEngine.RememberId(const AId: string);
+procedure TUpdateEngine.RememberId(const AId: string);
 begin
   if not FIds.ContainsKey(AId.ToLower) then
     FIds.Add(AId.ToLower, AId);
 end;
 
-procedure TSCUpdateEngine.LoadCurrent;
+procedure TUpdateEngine.LoadCurrent;
 begin
   FCurrent.Clear;
   FPrevious.Clear;
@@ -315,7 +315,7 @@ begin
   end;
 end;
 
-procedure TSCUpdateEngine.SaveCurrent;
+procedure TUpdateEngine.SaveCurrent;
 begin
   var O := TJsonObject.Create;
   try
@@ -368,7 +368,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.CurrentVersion(const AComponentId: string): string;
+function TUpdateEngine.CurrentVersion(const AComponentId: string): string;
 begin
   TMonitor.Enter(FLock);
   try
@@ -379,7 +379,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.PreviousVersion(const AComponentId: string): string;
+function TUpdateEngine.PreviousVersion(const AComponentId: string): string;
 begin
   TMonitor.Enter(FLock);
   try
@@ -390,7 +390,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.ComponentDir(const AComponentId: string): string;
+function TUpdateEngine.ComponentDir(const AComponentId: string): string;
 begin
   var LVer := CurrentVersion(AComponentId);
   if LVer = '' then
@@ -398,7 +398,7 @@ begin
   Result := VersionDir(AComponentId, LVer);
 end;
 
-function TSCUpdateEngine.ResolveFile(const AComponentId, AFileName: string): string;
+function TUpdateEngine.ResolveFile(const AComponentId, AFileName: string): string;
 begin
   Result := '';
   var LDir := ComponentDir(AComponentId);
@@ -409,7 +409,7 @@ begin
     Result := LPath;
 end;
 
-function TSCUpdateEngine.IsQuarantined(const AComponentId, AVersion: string): Boolean;
+function TUpdateEngine.IsQuarantined(const AComponentId, AVersion: string): Boolean;
 var
   LList: TArray<string>;
 begin
@@ -425,7 +425,7 @@ begin
   end;
 end;
 
-procedure TSCUpdateEngine.Quarantine(const AComponentId, AVersion: string);
+procedure TUpdateEngine.Quarantine(const AComponentId, AVersion: string);
 var
   LList: TArray<string>;
 begin
@@ -446,13 +446,13 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.Plan(const AManifest: TSCUpdateManifest): TSCUpdatePlan;
+function TUpdateEngine.Plan(const AManifest: TUpdateManifest): TUpdatePlan;
 var
-  LCore: TSCUpdateComponent;
-  LSteps: TList<TSCUpdateStep>;
+  LCore: TUpdateComponent;
+  LSteps: TList<TUpdateStep>;
   LRejected: TList<string>;
 begin
-  LSteps := TList<TSCUpdateStep>.Create;
+  LSteps := TList<TUpdateStep>.Create;
   LRejected := TList<string>.Create;
   try
     var LCoreVer := '';
@@ -473,7 +473,7 @@ begin
         LRejected.Add(Format(SRes(@SUpdateEngine_05), [C.Id, C.Version]));
         Continue;
       end;
-      var S: TSCUpdateStep;
+      var S: TUpdateStep;
       S.Component := C;
       S.FromVersion := CurrentVersion(C.Id);
       S.MissingBlobs := 0;
@@ -490,7 +490,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.EnsureBlob(const AFile: TSCUpdateFile; out AError: string): Boolean;
+function TUpdateEngine.EnsureBlob(const AFile: TUpdateFile; out AError: string): Boolean;
 begin
   AError := '';
   var LBlob := BlobPath(AFile.Sha256);
@@ -523,7 +523,7 @@ begin
   Result := True;
 end;
 
-function TSCUpdateEngine.FolderComplete(const AComponent: TSCUpdateComponent; const ADir: string): Boolean;
+function TUpdateEngine.FolderComplete(const AComponent: TUpdateComponent; const ADir: string): Boolean;
 begin
   if not TDirectory.Exists(ADir) then
     Exit(False);
@@ -536,7 +536,7 @@ begin
   Result := True;
 end;
 
-function TSCUpdateEngine.StageOne(const AComponent: TSCUpdateComponent): string;
+function TUpdateEngine.StageOne(const AComponent: TUpdateComponent): string;
 begin
   var LDir := VersionDir(AComponent.Id, AComponent.Version);
   Result := LDir;
@@ -559,7 +559,7 @@ begin
     TDirectory.Delete(LDir, True);
   TDirectory.Move(LStage, LDir);
 
-  var M := TSCUpdateManifest.Create;
+  var M := TUpdateManifest.Create;
   try
     M.Add(AComponent);
     var LRoot := TJsonBaseObject.Parse(M.ToJson) as TJsonObject;
@@ -573,8 +573,8 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.Stage(const APlan: TSCUpdatePlan; out AError: string; const ACancelled: TSCUpdateCancelled;
-  const AProgress: TSCUpdateProgress): Boolean;
+function TUpdateEngine.Stage(const APlan: TUpdatePlan; out AError: string; const ACancelled: TUpdateCancelled;
+  const AProgress: TUpdateProgress): Boolean;
 begin
   AError := '';
   var LTotal := 0;
@@ -632,19 +632,19 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.IsStaged(const AComponentId, AVersion: string): Boolean;
+function TUpdateEngine.IsStaged(const AComponentId, AVersion: string): Boolean;
 begin
   Result := (AVersion <> '') and TDirectory.Exists(VersionDir(AComponentId, AVersion));
 end;
 
-function TSCUpdateEngine.TryGetStaged(const AComponentId, AVersion: string; out AComponent: TSCUpdateComponent): Boolean;
+function TUpdateEngine.TryGetStaged(const AComponentId, AVersion: string; out AComponent: TUpdateComponent): Boolean;
 begin
-  AComponent := Default(TSCUpdateComponent);
+  AComponent := Default(TUpdateComponent);
   var LMeta := VersionDir(AComponentId, AVersion) + COMPONENT_SUFFIX;
   if not TFile.Exists(LMeta) then
     Exit(False);
   try
-    var M := TSCUpdateManifest.Parse('{"schema":"sc-manifest/1","components":[' +
+    var M := TUpdateManifest.Parse('{"schema":"sc-manifest/1","components":[' +
       TFile.ReadAllText(LMeta, TEncoding.UTF8) + ']}');
     try
       Result := M.TryFind(AComponentId, AComponent);
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-procedure TSCUpdateEngine.SwitchTo(const AId, AVersion: string);
+procedure TUpdateEngine.SwitchTo(const AId, AVersion: string);
 begin
   var LKey := AId.ToLower;
   RememberId(AId);
@@ -670,7 +670,7 @@ begin
     FPending.Remove(LKey);
 end;
 
-function TSCUpdateEngine.Apply(const APlan: TSCUpdatePlan; out AError: string): Boolean;
+function TUpdateEngine.Apply(const APlan: TUpdatePlan; out AError: string): Boolean;
 begin
   if not Stage(APlan, AError) then
     Exit(False);
@@ -686,7 +686,7 @@ begin
   Result := True;
 end;
 
-function TSCUpdateEngine.ApplyLive(const AComponentId, AVersion: string): Boolean;
+function TUpdateEngine.ApplyLive(const AComponentId, AVersion: string): Boolean;
 begin
   if not IsStaged(AComponentId, AVersion) then
     Exit(False);
@@ -700,7 +700,7 @@ begin
   Result := True;
 end;
 
-procedure TSCUpdateEngine.MarkPending(const AComponentId, AVersion: string);
+procedure TUpdateEngine.MarkPending(const AComponentId, AVersion: string);
 begin
   TMonitor.Enter(FLock);
   try
@@ -712,7 +712,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.PendingVersion(const AComponentId: string): string;
+function TUpdateEngine.PendingVersion(const AComponentId: string): string;
 begin
   TMonitor.Enter(FLock);
   try
@@ -723,7 +723,7 @@ begin
   end;
 end;
 
-procedure TSCUpdateEngine.ClearPending(const AComponentId: string);
+procedure TUpdateEngine.ClearPending(const AComponentId: string);
 begin
   TMonitor.Enter(FLock);
   try
@@ -737,7 +737,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.ApplyPending: TArray<string>;
+function TUpdateEngine.ApplyPending: TArray<string>;
 begin
   Result := nil;
   TMonitor.Enter(FLock);
@@ -761,7 +761,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.Rollback(const AComponentId: string): Boolean;
+function TUpdateEngine.Rollback(const AComponentId: string): Boolean;
 var
   LPrev: string;
 begin
@@ -784,7 +784,7 @@ begin
   end;
 end;
 
-function TSCUpdateEngine.Cleanup(const AInUseDirs: array of string): Integer;
+function TUpdateEngine.Cleanup(const AInUseDirs: array of string): Integer;
 
   function InUse(const ADir: string): Boolean;
   begin
@@ -808,7 +808,7 @@ function TSCUpdateEngine.Cleanup(const AInUseDirs: array of string): Integer;
 
 var
   LKeepBlobs: TDictionary<string, Boolean>;
-  LComp: TSCUpdateComponent;
+  LComp: TUpdateComponent;
 begin
   Result := 0;
   LKeepBlobs := TDictionary<string, Boolean>.Create;

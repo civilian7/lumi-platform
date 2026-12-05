@@ -11,7 +11,7 @@ uses
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCAnimEngine,   { TSCAnimHandle }
+  SCAnimEngine,   { TAnimHandle }
   SCBase,
   SCDirect2D,
   SCUIAProvider,
@@ -41,7 +41,7 @@ type
   ///   지원하며, 속도·간격·색을 자유롭게 지정할 수 있습니다.
   /// </summary>
   /// <remarks>
-  ///   <para>애니메이션은 전역 <c>TSCAnimEngine</c> 의 <b>Loop</b> 트랙 하나로 굴러간다 —
+  ///   <para>애니메이션은 전역 <c>TAnimEngine</c> 의 <b>Loop</b> 트랙 하나로 굴러간다 —
   ///   자체 <c>TTimer</c> 를 두지 않는다. 진행률(0..1, 선형 이징)에 콘텐츠 한 바퀴 길이
   ///   (주기)를 곱해 픽셀 오프셋을 얻고, 그 오프셋으로 두 벌을 나란히 그려 끊김 없이
   ///   이어지게 한다(오프셋 위치와 그보다 한 주기 앞선 위치).</para>
@@ -56,7 +56,7 @@ type
   ///   <para>주의: <b>정지 상태로 그리는 경우</b> — <see cref="Active"/>=False, <see cref="Speed"/>
   ///   0 이하, 디자인타임(<c>csDesigning</c>), 콘텐츠가 없어 주기가 0 이하인 경우는 엔진을
   ///   아예 부르지 않고 오프셋 0 으로 정지 렌더한다(예외를 던지지 않는다).
-  ///   "동작 줄이기"(<c>TSCAnimEngine.ReducedMotion</c>) 또는 엔진 전역 스위치가 꺼진
+  ///   "동작 줄이기"(<c>TAnimEngine.ReducedMotion</c>) 또는 엔진 전역 스위치가 꺼진
   ///   경우는 엔진 자체가 즉시 진행률 1.0 을 돌려주는데, 이 컨트롤은 두 벌을 그리는
   ///   방식이라 진행률 1.0(=한 주기를 다 돈 지점)의 픽셀 배치가 진행률 0 과 같아 — 그래서
   ///   이 경우를 따로 가로채지 않아도 자연스럽게 정지 상태로 보인다.</para>
@@ -74,7 +74,7 @@ type
   TScrollText = class(TSCCustomControl, ISCAccessible)
   private
     FActive: Boolean;
-    FAnimHandle: TSCAnimHandle;
+    FAnimHandle: TAnimHandle;
     FBgColor: TColor;
     FDirection: TScrollTextDirection;
     FGap: Integer;
@@ -144,26 +144,26 @@ type
     // ISCAccessible — UIA 텍스트(역할 urText, 패턴 없음).
     // 라벨과 같은 계약이다 — 조작 대상이 아니라 '읽히는' 요소라 아래 조작 계열 메서드는
     // 전부 무동작이다. UIAName/UIAValue 는 스크롤 위치와 무관하게 전체 텍스트를 돌려준다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — 전체 줄을 이은 텍스트(없으면 Hint → 컴포넌트 Name).</summary>
     function  UIAName: string;
     /// <summary>UIA Value — UIAName 과 동일(읽기 전용).</summary>
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -248,7 +248,7 @@ end;
 destructor TScrollText.Destroy;
 begin
   { 주의: 엔진에 유령 트랙을 남기지 않는다 — Self 가 해제된 뒤 콜백이 도는 사고를 막는다. }
-  TSCAnimEngine.CancelFor(Self);
+  TAnimEngine.CancelFor(Self);
 
   FreeAndNil(FLines);
 
@@ -412,7 +412,7 @@ end;
 
 procedure TScrollText.RequestRestart;
 begin
-  TSCAnimEngine.Cancel(FAnimHandle);
+  TAnimEngine.Cancel(FAnimHandle);
   FAnimHandle := 0;
   FRunning := False;
   FOffset := 0;
@@ -451,11 +451,11 @@ begin
     LDurationMs := 1;
   end;
 
-  var LOptions := TSCAnimOptions.Default;
+  var LOptions := TAnimOptions.Default;
   LOptions.Loop := True;
 
   var LSelf := Self;
-  FAnimHandle := TSCAnimEngine.Start(Self, LDurationMs, ekLinear,
+  FAnimHandle := TAnimEngine.Start(Self, LDurationMs, ekLinear,
     procedure(AProgress: Single)
     begin
       LSelf.FOffset := AProgress * LSelf.FPeriod;
@@ -573,7 +573,7 @@ begin
   end;
 end;
 
-function TScrollText.UIARole: TSCUIARole;
+function TScrollText.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -598,7 +598,7 @@ begin
   Result := UIAName;
 end;
 
-function TScrollText.UIAPatterns: TSCUIAPatterns;
+function TScrollText.UIAPatterns: TUIAPatterns;
 begin
   // 패턴 없음 — 흐르는 텍스트는 조작 대상이 아니다. Name/Value 로 전체 내용을 읽는다.
   Result := [];
@@ -614,7 +614,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TScrollText.UIAToggleState: TSCUIAToggle;
+function TScrollText.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -634,7 +634,7 @@ begin
   // Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TScrollText.UIAElements: TSCUIAElements;
+function TScrollText.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -669,9 +669,9 @@ begin
   // 토글 가능한 내부 요소 없음 — 무동작.
 end;
 
-function TScrollText.UIARange: TSCUIARange;
+function TScrollText.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
   Result.ReadOnly := True;
 end;
 

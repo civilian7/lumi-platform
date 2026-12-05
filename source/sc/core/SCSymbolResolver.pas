@@ -41,7 +41,7 @@ type
   end;
 
   /// <summary>DbgHelp로 현재 프로세스의 런타임 주소를 해석하고 위치 문자열로 서식화한다.</summary>
-  TSCSymbolResolver = class
+  TSymbolResolver = class
   strict private
     class var FAvailable: Boolean;
     class var FEnabled: Boolean;
@@ -55,7 +55,7 @@ type
     class function  EnsureLoaded: Boolean; static;
   public
     /// <summary>
-    ///   dbghelp.dll 을 쓸지. 기본 True. <c>TSCCrashReport.UseDbgHelp</c> 가 이 값을
+    ///   dbghelp.dll 을 쓸지. 기본 True. <c>TCrashReport.UseDbgHelp</c> 가 이 값을
     ///   관리한다(그쪽 setter 에서 동기화) — 여기를 직접 바꾸는 것은 테스트 등 예외적
     ///   상황에서만 쓴다.
     /// </summary>
@@ -233,8 +233,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSymbolResolver'}
-class constructor TSCSymbolResolver.Create;
+{$REGION 'TSymbolResolver'}
+class constructor TSymbolResolver.Create;
 begin
   { 임계영역은 어떤 EnsureLoaded/Resolve 보다 먼저 존재해야 하므로 클래스 생성자에서 1회 생성.
     Initialize 가 직접 생성하면 FInitialized=True 를 본 동시 호출자가 미초기화 CS 에
@@ -245,12 +245,12 @@ begin
   FEnabled := True;
 end;
 
-class destructor TSCSymbolResolver.Destroy;
+class destructor TSymbolResolver.Destroy;
 begin
   DeleteCriticalSection(FLock);
 end;
 
-class function TSCSymbolResolver.EnsureLoaded: Boolean;
+class function TSymbolResolver.EnsureLoaded: Boolean;
 begin
   if FInitialized then
     Exit(FAvailable);
@@ -259,7 +259,7 @@ begin
   Result := FAvailable;
 end;
 
-class procedure TSCSymbolResolver.Finalize;
+class procedure TSymbolResolver.Finalize;
 begin
   if not FInitialized then
     Exit;
@@ -272,7 +272,7 @@ begin
   FAvailable := False;
 end;
 
-class function TSCSymbolResolver.FormatAddress(AAddr: UInt64): string;
+class function TSymbolResolver.FormatAddress(AAddr: UInt64): string;
 begin
   Result := FormatAddress(AAddr, Resolve(AAddr));
 end;
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-class function TSCSymbolResolver.FormatAddress(AAddr: UInt64; const AInfo: TSCSymbolInfo): string;
+class function TSymbolResolver.FormatAddress(AAddr: UInt64; const AInfo: TSCSymbolInfo): string;
 begin
   { 주의: 델파이 패키지(.bpl)는 interface 의 루틴을 <b>모두</b> 내보낸다 — export 이름이 곧 그 루틴이다.
     시스템 DLL 의 「가장 가까운 export」 와 달리 믿을 만하므로 '~' 를 달지 않고 「유닛.클래스.메서드」 로
@@ -400,7 +400,7 @@ begin
     Result := Format('0x%.16x', [AAddr]);
 end;
 
-class procedure TSCSymbolResolver.Initialize;
+class procedure TSymbolResolver.Initialize;
 begin
   if FInitialized then
     Exit;
@@ -414,7 +414,7 @@ begin
 
     FAvailable := False;
 
-    { 주의: C1(리뷰) — TSCCrashReport.UseDbgHelp=False 게이트가 여기서 최종적으로 먹혀야 한다.
+    { 주의: C1(리뷰) — TCrashReport.UseDbgHelp=False 게이트가 여기서 최종적으로 먹혀야 한다.
       EnsureLoaded/Resolve 를 통한 자가 초기화(첫 주소 해석 시점)까지 포함해 이 클래스로
       들어오는 모든 경로가 결국 Initialize 를 거치므로, "로드 자체를 막는다" 계약을
       지키는 유일한 자리가 여기다. }
@@ -453,12 +453,12 @@ begin
   end;
 end;
 
-class function TSCSymbolResolver.IsAvailable: Boolean;
+class function TSymbolResolver.IsAvailable: Boolean;
 begin
   Result := FAvailable;
 end;
 
-class function TSCSymbolResolver.LoadModule(const AImagePath: string): UInt64;
+class function TSymbolResolver.LoadModule(const AImagePath: string): UInt64;
 begin
   Result := 0;
   if not EnsureLoaded then
@@ -476,7 +476,7 @@ begin
   end;
 end;
 
-class function TSCSymbolResolver.Resolve(AAddr: UInt64): TSCSymbolInfo;
+class function TSymbolResolver.Resolve(AAddr: UInt64): TSCSymbolInfo;
 var
   LSym: TSymbolInfoW;
   LLine: TImagehlpLineW64;
@@ -545,6 +545,6 @@ end;
 initialization
 
 finalization
-  TSCSymbolResolver.Finalize;
+  TSymbolResolver.Finalize;
 
 end.

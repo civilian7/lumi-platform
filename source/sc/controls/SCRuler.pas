@@ -16,7 +16,7 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCProperty,     { TSCProperty — Tick 그룹 프로퍼티 }
+  SCProperty,     { TProperty — Tick 그룹 프로퍼티 }
   SCBase,
   SCTheme,
   SCUIAProvider,
@@ -88,7 +88,7 @@ type
   ///   길이는 전부 <b>96DPI 논리 px</b> 다 — 렌더가 그릴 때 현재 DPI 로 스케일한다.
   ///   음수는 0 으로 클램프하며(눈금 숨김), 상한은 두지 않는다(두께보다 길면 렌더가 자른다).
   /// </remarks>
-  TRulerTick = class(TSCProperty)
+  TRulerTick = class(TProperty)
   strict private
     FColor: TColor;
     FMajorEvery: Integer;
@@ -170,7 +170,7 @@ type
   ///   <c>화면좌표 = Offset - Origin + 논리좌표 * Scale</c> 규칙을 따릅니다.
   ///
   ///   HWND 가 없는 그래픽 컨트롤이라 UIA 에는 부모 SC 컨트롤의 <b>프래그먼트</b>로 노출된다
-  ///   (<c>TSCUIAProvider.AppendGraphicChildren</c>) — 부모가 SC 컨트롤일 때만 나타난다.
+  ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 부모가 SC 컨트롤일 때만 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
   TRuler = class(TSCGraphicControl, ISCAccessible)
@@ -252,26 +252,26 @@ type
     // 읽을 값은 현재 마커 위치를 단위 문자열로 준다(PositionToText). 패턴은 없다 —
     // 그래픽 자식은 Id 위임 경로가 없어 패턴을 광고하면 죽은 패턴이 된다.
     /// <summary>UIA 역할 — 표준 역할이 없어 urCustom.</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — Hint(없으면 컴포넌트 Name).</summary>
     function  UIAName: string;
     /// <summary>UIA Value — 현재 마커 위치의 단위 표시 문자열(예: '2.50 cm').</summary>
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -381,24 +381,24 @@ type
     { ISCAccessible — 눈금자 꼭지점 — 장식이라 이름만 알린다.
       HWND 가 없어 자기 창으로는 노출될 수 없다. 부모 컨트롤의 프로바이더가
       AppendGraphicChildren 에서 이 인터페이스를 찾아 프래그먼트로 낸다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1405,7 +1405,7 @@ begin
   end;
 end;
 
-function TRuler.UIARole: TSCUIARole;
+function TRuler.UIARole: TUIARole;
 begin
   Result := urCustom;
 end;
@@ -1430,7 +1430,7 @@ begin
   Result := PositionToText(FMarkerPosition);
 end;
 
-function TRuler.UIAPatterns: TSCUIAPatterns;
+function TRuler.UIAPatterns: TUIAPatterns;
 begin
   // 패턴 없음 — 그래픽 자식은 Id 위임 경로가 없다.
   Result := [];
@@ -1446,7 +1446,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TRuler.UIAToggleState: TSCUIAToggle;
+function TRuler.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1466,7 +1466,7 @@ begin
   // 읽기 전용 — 무동작.
 end;
 
-function TRuler.UIAElements: TSCUIAElements;
+function TRuler.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1501,9 +1501,9 @@ begin
   // 내부 요소 없음.
 end;
 
-function TRuler.UIARange: TSCUIARange;
+function TRuler.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TRuler.UIARangeSetValue(const AValue: Double);
@@ -1605,7 +1605,7 @@ end;
 {$ENDREGION}
 
 
-function TRulerCorner.UIARole: TSCUIARole;
+function TRulerCorner.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -1625,7 +1625,7 @@ begin
   Result := '';
 end;
 
-function TRulerCorner.UIAPatterns: TSCUIAPatterns;
+function TRulerCorner.UIAPatterns: TUIAPatterns;
 begin
   { 그래픽 자식 프래그먼트는 위임 경로가 없어 프로바이더가 패턴을 광고하지 않는다
     (AppendGraphicChildren 참조) — 여기서 무엇을 돌려주든 조회되지 않는다. }
@@ -1642,7 +1642,7 @@ begin
   // Invoke 패턴 미광고 — 무동작.
 end;
 
-function TRulerCorner.UIAToggleState: TSCUIAToggle;
+function TRulerCorner.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1662,7 +1662,7 @@ begin
   // 읽기 전용 — 무동작.
 end;
 
-function TRulerCorner.UIAElements: TSCUIAElements;
+function TRulerCorner.UIAElements: TUIAElements;
 begin
   // 그래픽 자식은 자기 하위 요소를 낼 수 없다(프래그먼트 한 겹).
   Result := nil;
@@ -1698,9 +1698,9 @@ begin
   // 토글 가능한 요소 없음(no-op).
 end;
 
-function TRulerCorner.UIARange: TSCUIARange;
+function TRulerCorner.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TRulerCorner.UIARangeSetValue(const AValue: Double);

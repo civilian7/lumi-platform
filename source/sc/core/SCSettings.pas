@@ -20,7 +20,7 @@ type
   /// <summary>
   ///   편집 확정(Enter) 후 커서 이동 방향
   /// </summary>
-  TSCEditEnterAction = (eaNone, eaRight, eaDown);
+  TEditEnterAction = (eaNone, eaRight, eaDown);
 
 const
   /// <summary>Enter 로 편집을 마쳤을 때의 기본 이동 — <b>아래 칸</b>.</summary>
@@ -36,23 +36,23 @@ type
   /// <summary>
   ///   애플리케이션 설정 싱글톤. data/settings.yaml 파일로 저장/로드합니다.
   /// </summary>
-  TSCSettings = class sealed
+  TSettings = class sealed
   strict private
-    class var FInstance: TSCSettings;
+    class var FInstance: TSettings;
   private
     FCmdOverrides: TDictionary<string, string>;
     FDirty: Boolean;
     FFilePath: string;
     FLoaded: Boolean;
     FLock: TObject;
-    FYaml: TSCYaml;
+    FYaml: TYaml;
 
     FOnChanged: TProc<string>;
 
     function  GetGridAutoCommit: Boolean;
-    function  GetGridEditEnterAction: TSCEditEnterAction;
+    function  GetGridEditEnterAction: TEditEnterAction;
     procedure SetGridAutoCommit(AValue: Boolean);
-    procedure SetGridEditEnterAction(AValue: TSCEditEnterAction);
+    procedure SetGridEditEnterAction(AValue: TEditEnterAction);
   public
     class constructor Create;
     class destructor Destroy;
@@ -130,7 +130,7 @@ type
     /// <summary>그리드 편집 변경을 자동으로 커밋할지 정합니다. 기본값은 False입니다.</summary>
     property GridAutoCommit: Boolean read GetGridAutoCommit write SetGridAutoCommit;
     /// <summary>Enter로 그리드 편집을 확정한 뒤 커서를 어느 칸으로 옮길지 정합니다. 값이 없거나 범위를 벗어나면 아래 칸으로 이동합니다.</summary>
-    property GridEditEnterAction: TSCEditEnterAction read GetGridEditEnterAction write SetGridEditEnterAction;
+    property GridEditEnterAction: TEditEnterAction read GetGridEditEnterAction write SetGridEditEnterAction;
 
     /// <summary>
     ///   커맨드라인에서 --section.key=value 형태 파라미터를 파싱하여 오버라이드에 등록.
@@ -142,7 +142,7 @@ type
     function HasOverride(const ASection, AKey: string): Boolean;
 
     /// <summary>클래스 초기화 시 생성되는 애플리케이션 공용 설정 인스턴스를 반환합니다.</summary>
-    class property Instance: TSCSettings read FInstance;
+    class property Instance: TSettings read FInstance;
 
     /// <summary>설정 값을 쓰거나 키를 삭제한 뒤 섹션.키를 전달하는 콜백입니다. JSON 설정을 적용한 뒤에는 *를 전달합니다.</summary>
     property OnChanged: TProc<string> read FOnChanged write FOnChanged;
@@ -159,32 +159,32 @@ uses
   SCUtils;
 {$ENDREGION}
 
-{$REGION 'TSCSettings'}
+{$REGION 'TSettings'}
 
-class constructor TSCSettings.Create;
+class constructor TSettings.Create;
 begin
-  FInstance := TSCSettings.Create;
+  FInstance := TSettings.Create;
 end;
 
-class destructor TSCSettings.Destroy;
+class destructor TSettings.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-class procedure TSCSettings.InitSettings;
+class procedure TSettings.InitSettings;
 begin
   if (FInstance <> nil) and not FInstance.FLoaded then
     FInstance.Load;
 end;
 
-constructor TSCSettings.Create;
+constructor TSettings.Create;
 begin
   inherited;
 
-  FFilePath := TSCGlobal.GetFullPath('config', 'settings.yaml');
+  FFilePath := TGlobal.GetFullPath('config', 'settings.yaml');
   FLock := TObject.Create;
   FCmdOverrides := TDictionary<string, string>.Create;
-  FYaml := TSCYaml.Create;
+  FYaml := TYaml.Create;
 
   FYaml.SetSectionComment('general', 'General settings');
   FYaml.SetSectionComment('editor', 'Editor settings');
@@ -200,7 +200,7 @@ begin
   FYaml.SetSectionComment('email', 'Email settings');
 end;
 
-destructor TSCSettings.Destroy;
+destructor TSettings.Destroy;
 begin
   FCmdOverrides.Free;
   FYaml.Free;
@@ -209,7 +209,7 @@ begin
   inherited;
 end;
 
-procedure TSCSettings.Load;
+procedure TSettings.Load;
 begin
   if not TFile.Exists(FFilePath) then
   begin
@@ -239,7 +239,7 @@ begin
   end;
 end;
 
-procedure TSCSettings.Save;
+procedure TSettings.Save;
 begin
   { 비정상 상태 감시 — Load 가 끝나지 않은 상태에서 Save 호출되면 settings.yaml
     이 빈 상태로 덮어써질 위험. 이전에 'dialect:' 만 남는 truncation 의 원인
@@ -313,7 +313,7 @@ begin
   FDirty := False;
 end;
 
-procedure TSCSettings.FlushIfDirty;
+procedure TSettings.FlushIfDirty;
 begin
   if not FDirty then
     Exit;
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-procedure TSCSettings.ParseCommandLine;
+procedure TSettings.ParseCommandLine;
 begin
   FCmdOverrides.Clear;
 
@@ -383,7 +383,7 @@ end;
 // 스레드 안전: FYaml/FCmdOverrides 공유 상태를 FLock(System.TMonitor, 재진입 가능)으로 보호한다.
 // Set 계열의 FOnChanged 콜백은 락 밖에서 호출해 콜백-내-외부락 데드락을 피한다.
 
-function TSCSettings.HasOverride(const ASection, AKey: string): Boolean;
+function TSettings.HasOverride(const ASection, AKey: string): Boolean;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -393,7 +393,7 @@ begin
   end;
 end;
 
-function TSCSettings.GetStr(const ASection, AKey: string; const ADefault: string): string;
+function TSettings.GetStr(const ASection, AKey: string; const ADefault: string): string;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -408,7 +408,7 @@ begin
   end;
 end;
 
-function TSCSettings.GetInt(const ASection, AKey: string; ADefault: Integer): Integer;
+function TSettings.GetInt(const ASection, AKey: string; ADefault: Integer): Integer;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -422,7 +422,7 @@ begin
   end;
 end;
 
-function TSCSettings.GetBool(const ASection, AKey: string; ADefault: Boolean): Boolean;
+function TSettings.GetBool(const ASection, AKey: string; ADefault: Boolean): Boolean;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -436,7 +436,7 @@ begin
   end;
 end;
 
-function TSCSettings.GetFloat(const ASection, AKey: string; ADefault: Double): Double;
+function TSettings.GetFloat(const ASection, AKey: string; ADefault: Double): Double;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -450,7 +450,7 @@ begin
   end;
 end;
 
-procedure TSCSettings.SetStr(const ASection, AKey, AValue: string);
+procedure TSettings.SetStr(const ASection, AKey, AValue: string);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -464,7 +464,7 @@ begin
     FOnChanged(ASection + '.' + AKey);
 end;
 
-procedure TSCSettings.SetInt(const ASection, AKey: string; AValue: Integer);
+procedure TSettings.SetInt(const ASection, AKey: string; AValue: Integer);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -478,7 +478,7 @@ begin
     FOnChanged(ASection + '.' + AKey);
 end;
 
-procedure TSCSettings.SetBool(const ASection, AKey: string; AValue: Boolean);
+procedure TSettings.SetBool(const ASection, AKey: string; AValue: Boolean);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -492,7 +492,7 @@ begin
     FOnChanged(ASection + '.' + AKey);
 end;
 
-procedure TSCSettings.SetFloat(const ASection, AKey: string; AValue: Double);
+procedure TSettings.SetFloat(const ASection, AKey: string; AValue: Double);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -506,7 +506,7 @@ begin
     FOnChanged(ASection + '.' + AKey);
 end;
 
-function TSCSettings.Has(const ASection, AKey: string): Boolean;
+function TSettings.Has(const ASection, AKey: string): Boolean;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-function TSCSettings.Delete(const ASection, AKey: string): Boolean;
+function TSettings.Delete(const ASection, AKey: string): Boolean;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -533,7 +533,7 @@ begin
     FOnChanged(ASection + '.' + AKey);
 end;
 
-function TSCSettings.GetSections: TArray<string>;
+function TSettings.GetSections: TArray<string>;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -543,7 +543,7 @@ begin
   end;
 end;
 
-function TSCSettings.GetKeys(const ASection: string): TArray<string>;
+function TSettings.GetKeys(const ASection: string): TArray<string>;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -555,25 +555,25 @@ end;
 
 { ---- 편의 프로퍼티 ---- }
 
-function TSCSettings.GetGridAutoCommit: Boolean;
+function TSettings.GetGridAutoCommit: Boolean;
 begin
   Result := GetBool('general', 'autoCommit', False);
 end;
 
-procedure TSCSettings.SetGridAutoCommit(AValue: Boolean);
+procedure TSettings.SetGridAutoCommit(AValue: Boolean);
 begin
   SetBool('general', 'autoCommit', AValue);
 end;
 
-function TSCSettings.GetGridEditEnterAction: TSCEditEnterAction;
+function TSettings.GetGridEditEnterAction: TEditEnterAction;
 var
   LVal: Integer;
 begin
   LVal := GetInt('grid', 'editEnterAction', Ord(SC_DEFAULT_GRID_ENTER_ACTION));
 
-  if (LVal >= Ord(Low(TSCEditEnterAction))) and (LVal <= Ord(High(TSCEditEnterAction))) then
+  if (LVal >= Ord(Low(TEditEnterAction))) and (LVal <= Ord(High(TEditEnterAction))) then
   begin
-    Result := TSCEditEnterAction(LVal);
+    Result := TEditEnterAction(LVal);
   end
   else
   begin
@@ -582,14 +582,14 @@ begin
   end;
 end;
 
-procedure TSCSettings.SetGridEditEnterAction(AValue: TSCEditEnterAction);
+procedure TSettings.SetGridEditEnterAction(AValue: TEditEnterAction);
 begin
   SetInt('grid', 'editEnterAction', Ord(AValue));
 end;
 
 { ---- 직렬화 ---- }
 
-function TSCSettings.ToJson: string;
+function TSettings.ToJson: string;
 begin
 Result := BuildJson(
   procedure(LJson: TJsonObject)
@@ -750,7 +750,7 @@ Result := BuildJson(
   end);
 end;
 
-procedure TSCSettings.ApplyFromJson(const AJson: string);
+procedure TSettings.ApplyFromJson(const AJson: string);
 var
   LJson: TJsonObject;
 

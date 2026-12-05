@@ -49,7 +49,7 @@ type
   ///   Zlib/Gzip/Deflate=zlib-ng(DLL) 우선·RTL 폴백,
   ///   나머지=sc_compress.dll.
   /// </summary>
-  TSCCompressAlgo = (
+  TCompressAlgo = (
     caStore,    // 무압축(헤더만)
     caZlib,     // zlib-ng(DLL) 우선, RTL 폴백 — zlib 컨테이너
     caGzip,     // zlib-ng(DLL) 우선, RTL 폴백 — gzip 컨테이너
@@ -61,51 +61,51 @@ type
   );
 
   /// <summary>코덱을 사용할 수 없거나 압축·해제에 실패했을 때 발생하는 예외다.</summary>
-  ESCCompressError = class(Exception);
+  ECompressError = class(Exception);
 
   /// <summary>해제 출력이 상한을 넘었다(압축 폭탄 방어).</summary>
   /// <remarks>
   ///   주의: 손상된 입력과 가르려고 둔 하위 클래스다 — HTTP 서버는 앞의 것을 413, 뒤의 것을 400
-  ///   으로 답해야 한다. 같은 <see cref="ESCCompressError"/> 로 내면 메시지 문자열을 대조해야
-  ///   하고, 메시지나 번역이 바뀌면 조용히 틀어진다. 하위 클래스라 기존 <c>on E: ESCCompressError</c>
+  ///   으로 답해야 한다. 같은 <see cref="ECompressError"/> 로 내면 메시지 문자열을 대조해야
+  ///   하고, 메시지나 번역이 바뀌면 조용히 틀어진다. 하위 클래스라 기존 <c>on E: ECompressError</c>
   ///   처리는 그대로 잡힌다.
   /// </remarks>
-  ESCCompressLimitError = class(ESCCompressError);
+  ECompressLimitError = class(ECompressError);
 
   /// <summary>
   ///   압축 facade(클래스 메서드 전용).
   /// </summary>
-  TSCCompress = class
+  TCompress = class
   strict private
-    class function CompressNative(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel, AThreads: Integer): TBytes; static;
-    class function CompressRtl(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel: Integer): TBytes; static;
-    class function DecompressNative(const APayload: TBytes; AAlgo: TSCCompressAlgo; AOrigLen: Int64): TBytes; static;
-    class function DecompressNativeGrow(const APayload: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64 = 0): TBytes; static;
-    class function DecompressRtl(const APayload: TBytes; AAlgo: TSCCompressAlgo; AOrigLen: Int64): TBytes; static;
-    class function DecompressRtlAll(const APayload: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64 = 0): TBytes; static;
-    class function NativeAlgoId(AAlgo: TSCCompressAlgo): Integer; static;
-    class function NativeAvail(AAlgo: TSCCompressAlgo): Boolean; static;
+    class function CompressNative(const AData: TBytes; AAlgo: TCompressAlgo; ALevel, AThreads: Integer): TBytes; static;
+    class function CompressRtl(const AData: TBytes; AAlgo: TCompressAlgo; ALevel: Integer): TBytes; static;
+    class function DecompressNative(const APayload: TBytes; AAlgo: TCompressAlgo; AOrigLen: Int64): TBytes; static;
+    class function DecompressNativeGrow(const APayload: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64 = 0): TBytes; static;
+    class function DecompressRtl(const APayload: TBytes; AAlgo: TCompressAlgo; AOrigLen: Int64): TBytes; static;
+    class function DecompressRtlAll(const APayload: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64 = 0): TBytes; static;
+    class function NativeAlgoId(AAlgo: TCompressAlgo): Integer; static;
+    class function NativeAvail(AAlgo: TCompressAlgo): Boolean; static;
   public
     /// <summary>
     ///   해당 알고리즘이 현재 환경에서 사용 가능한지(네이티브는 DLL+코덱 포함 여부).
     /// </summary>
-    class function Available(AAlgo: TSCCompressAlgo): Boolean; static;
+    class function Available(AAlgo: TCompressAlgo): Boolean; static;
 
     /// <summary>
     ///   압축. 결과는 자기기술 헤더(16B)+payload. ALevel=0 이면 코덱 기본값.
     ///     AThreads: 1=단일, 0=자동(코어수), N=N스레드. 멀티코어는 zstd/lzma 만(lz4/brotli/RTL 무시).
     ///     모든 호출 thread-safe(동시 호출 안전 — 공유 가변상태 없음).
     /// </summary>
-    class function Compress(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
+    class function Compress(const AData: TBytes; AAlgo: TCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
     /// <summary>
     ///   표준 단일 스트림으로 압축(SCZ1 헤더 없음) — 외부 도구 호환
     ///     (.gz/.zst/.xz/.br 파일 그대로). 해제는 DecompressRaw(algo 명시).
     /// </summary>
-    class function CompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
+    class function CompressRaw(const AData: TBytes; AAlgo: TCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
     /// <summary>
     ///   UTF-8 문자열 압축(편의).
     /// </summary>
-    class function CompressString(const AText: string; AAlgo: TSCCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
+    class function CompressString(const AText: string; AAlgo: TCompressAlgo; ALevel: Integer = 0; AThreads: Integer = 1): TBytes; static;
     /// <summary>
     ///   Compress 결과를 해제. 헤더에서 알고리즘/원본크기 자동 인식. thread-safe.
     /// </summary>
@@ -113,11 +113,11 @@ type
     /// <summary>
     ///   표준 단일 스트림 해제(외부 .gz/.zst/.xz 등). 알고리즘 명시 필요.
     /// </summary>
-    class function DecompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo): TBytes; overload; static;
+    class function DecompressRaw(const AData: TBytes; AAlgo: TCompressAlgo): TBytes; overload; static;
     /// <summary>
     ///   표준 단일 스트림 해제 + 출력 상한. 해제 출력이 AMaxOut(>0) 을 넘으면
-    ///     할당 전/도중에 ESCCompressLimitError(ESCCompressError 하위)로 중단(압축 폭탄 방어).
-    ///     AMaxOut=0 이면 무제한(2GB 안전상한). 손상된 입력은 ESCCompressError.
+    ///     할당 전/도중에 ECompressLimitError(ECompressError 하위)로 중단(압축 폭탄 방어).
+    ///     AMaxOut=0 이면 무제한(2GB 안전상한). 손상된 입력은 ECompressError.
     /// </summary>
     /// <param name="AData">
     ///   압축 데이터(raw 스트림)
@@ -131,7 +131,7 @@ type
     /// <returns>
     ///   해제된 바이트
     /// </returns>
-    class function DecompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64): TBytes; overload; static;
+    class function DecompressRaw(const AData: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64): TBytes; overload; static;
     /// <summary>
     ///   Compress 결과를 UTF-8 문자열로 해제(편의).
     /// </summary>
@@ -141,7 +141,7 @@ type
   /// <summary>
   ///   아카이브 포맷. safTar* 는 압축 tar(libarchive 필터).
   /// </summary>
-  TSCArchiveFormat = (
+  TArchiveFormat = (
     safSevenZip,
     safZip,
     safTar,
@@ -153,25 +153,25 @@ type
   /// <summary>
   ///   아카이브 엔트리 메타.
   /// </summary>
-  TSCArchiveEntry = record
+  TArchiveEntry = record
     Name: string;
     Size: Int64;
   end;
 
   /// <summary>아카이브 기능을 사용할 수 없거나 생성·열기·읽기·쓰기에 실패했을 때 발생하는 예외다.</summary>
-  ESCArchiveError = class(Exception);
+  EArchiveError = class(Exception);
 
   /// <summary>
   ///   아카이브 쓰기(파일). 사용: Create → AddBuffer/AddFile … → Finish → Free.
   /// </summary>
-  TSCArchiveWriter = class
+  TArchiveWriter = class
   strict private
     FHandle: Pointer;
   public
     /// <summary>
     ///   아카이브 파일 생성. ALevel=0 이면 코덱 기본 레벨.
     /// </summary>
-    constructor Create(const APath: string; AFormat: TSCArchiveFormat = safSevenZip; ALevel: Integer = 0);
+    constructor Create(const APath: string; AFormat: TArchiveFormat = safSevenZip; ALevel: Integer = 0);
     destructor Destroy; override;
 
     /// <summary>
@@ -191,7 +191,7 @@ type
   /// <summary>
   ///   아카이브 읽기. 사용: Open → while Next do ReadData … → Free.
   /// </summary>
-  TSCArchiveReader = class
+  TArchiveReader = class
   strict private
     FCurSize: Int64;
     FHandle: Pointer;
@@ -209,7 +209,7 @@ type
     /// <summary>
     ///   다음 엔트리로 이동. 반환 True 면 AEntry 채움, False 면 끝.
     /// </summary>
-    function Next(out AEntry: TSCArchiveEntry): Boolean;
+    function Next(out AEntry: TArchiveEntry): Boolean;
     /// <summary>
     ///   현재 엔트리 데이터를 읽어 반환(Next 직후).
     /// </summary>
@@ -219,7 +219,7 @@ type
   /// <summary>
   ///   편의 정적 메서드.
   /// </summary>
-  TSCArchive = class
+  TArchive = class
   public
     /// <summary>
     ///   libarchive(sc_compress.dll) 사용 가능 여부.
@@ -259,11 +259,11 @@ const
 
 type
   { 압축 함수 포인터 }
-  TScCompressBound = function(AAlgo, ASrcLen: Integer): Integer; stdcall;
-  TScCompressFn    = function(AAlgo, ALevel, AThreads: Integer; ASrc: Pointer; ASrcLen: Integer; ADst: Pointer; ADstCap: Integer): Integer; stdcall;
-  TScDecompressFn  = function(AAlgo: Integer; ASrc: Pointer; ASrcLen: Integer; ADst: Pointer; ADstCap: Integer): Integer; stdcall;
-  TScHasAlgoFn     = function(AAlgo: Integer): Integer; stdcall;
-  TScOutSizeFn     = function(AAlgo: Integer; ASrc: Pointer; ASrcLen: Integer): Int64; stdcall;
+  TCompressBound = function(AAlgo, ASrcLen: Integer): Integer; stdcall;
+  TCompressFn    = function(AAlgo, ALevel, AThreads: Integer; ASrc: Pointer; ASrcLen: Integer; ADst: Pointer; ADstCap: Integer): Integer; stdcall;
+  TDecompressFn  = function(AAlgo: Integer; ASrc: Pointer; ASrcLen: Integer; ADst: Pointer; ADstCap: Integer): Integer; stdcall;
+  THasAlgoFn     = function(AAlgo: Integer): Integer; stdcall;
+  TOutSizeFn     = function(AAlgo: Integer; ASrc: Pointer; ASrcLen: Integer): Int64; stdcall;
 
   { libarchive 함수 포인터 }
   TArcCreateFile = function(APath: PWideChar; AFormat, AFilter, ALevel: Integer): Pointer; stdcall;
@@ -280,11 +280,11 @@ type
   이후 읽기 전용 → 호출 시점 동기화 불필요. lazy 초기화 레이스 제거(thread-safe). }
 var
   { 압축 포인터 }
-  GScCompressBound: TScCompressBound = nil;
-  GScCompress: TScCompressFn = nil;
-  GScDecompress: TScDecompressFn = nil;
-  GScHasAlgo: TScHasAlgoFn = nil;
-  GScCodecOutSize: TScOutSizeFn = nil;
+  GScCompressBound: TCompressBound = nil;
+  GScCompress: TCompressFn = nil;
+  GScDecompress: TDecompressFn = nil;
+  GScHasAlgo: THasAlgoFn = nil;
+  GScCodecOutSize: TOutSizeFn = nil;
 
   { 아카이브(libarchive) 포인터 }
   GArc_CreateFile: TArcCreateFile = nil;
@@ -323,7 +323,7 @@ begin
   @GArc_Close      := GetProcAddress(LDll, 'ScArc_Close');
 end;
 
-function MapLibFmt(AFormat: TSCArchiveFormat): Integer;
+function MapLibFmt(AFormat: TArchiveFormat): Integer;
 begin
   case AFormat of
     safZip: Result := SC_FMT_ZIP;
@@ -333,7 +333,7 @@ begin
   end;
 end;
 
-function MapFilter(AFormat: TSCArchiveFormat): Integer;
+function MapFilter(AFormat: TArchiveFormat): Integer;
 begin
   case AFormat of
     safTarGz:
@@ -349,13 +349,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCompress'}
+{$REGION 'TCompress'}
 
 const
   CMagic: array[0..3] of Byte = (Ord('S'), Ord('C'), Ord('Z'), Ord('1'));
   CHeaderSize = 16;
 
-class function TSCCompress.NativeAlgoId(AAlgo: TSCCompressAlgo): Integer;
+class function TCompress.NativeAlgoId(AAlgo: TCompressAlgo): Integer;
 begin
   case AAlgo of
   caZstd:
@@ -377,7 +377,7 @@ begin
   end;
 end;
 
-class function TSCCompress.NativeAvail(AAlgo: TSCCompressAlgo): Boolean;
+class function TCompress.NativeAvail(AAlgo: TCompressAlgo): Boolean;
 begin
   Result := Assigned(GScCompress)
     and Assigned(GScCompressBound)
@@ -385,7 +385,7 @@ begin
     and (GScHasAlgo(NativeAlgoId(AAlgo)) <> 0);
 end;
 
-class function TSCCompress.Available(AAlgo: TSCCompressAlgo): Boolean;
+class function TCompress.Available(AAlgo: TCompressAlgo): Boolean;
 begin
   case AAlgo of
   caStore, caZlib, caGzip, caDeflate:
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-class function TSCCompress.CompressRtl(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel: Integer): TBytes;
+class function TCompress.CompressRtl(const AData: TBytes; AAlgo: TCompressAlgo; ALevel: Integer): TBytes;
 var
   LWindowBits: Integer;
   LLevel: TZCompressionLevel;
@@ -435,7 +435,7 @@ begin
   end;
 end;
 
-class function TSCCompress.DecompressRtl(const APayload: TBytes; AAlgo: TSCCompressAlgo; AOrigLen: Int64): TBytes;
+class function TCompress.DecompressRtl(const APayload: TBytes; AAlgo: TCompressAlgo; AOrigLen: Int64): TBytes;
 var
   LWindowBits: Integer;
   LRead: Integer;
@@ -470,7 +470,7 @@ begin
       { 주의: 원본 길이에 못 미치면 잘린 입력이다 — 짧은 결과를 그대로 돌려주면 반쯤 쓰인 캐시·잘린 전송이 「성공」으로
         보여 데이터가 조용히 사라졌다(빈 payload 를 거절하는 것과 같은 판단). }
       if LTotal <> AOrigLen then
-        raise ESCCompressError.Create(SRes(@SDecompressFailed, [NativeAlgoId(AAlgo)]));
+        raise ECompressError.Create(SRes(@SDecompressFailed, [NativeAlgoId(AAlgo)]));
     finally
       LZ.Free;
     end;
@@ -479,39 +479,39 @@ begin
   end;
 end;
 
-class function TSCCompress.CompressNative(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel, AThreads: Integer): TBytes;
+class function TCompress.CompressNative(const AData: TBytes; AAlgo: TCompressAlgo; ALevel, AThreads: Integer): TBytes;
 begin
   if not (Assigned(GScCompress) and Assigned(GScCompressBound)) then
-    raise ESCCompressError.Create(SRes(@SCodecNotAvailable, [GetEnumName(TypeInfo(TSCCompressAlgo), Ord(AAlgo))]));
+    raise ECompressError.Create(SRes(@SCodecNotAvailable, [GetEnumName(TypeInfo(TCompressAlgo), Ord(AAlgo))]));
 
   var LId := NativeAlgoId(AAlgo);
   if (Assigned(GScHasAlgo)) and (GScHasAlgo(LId) = 0) then
-    raise ESCCompressError.Create(SRes(@SCodecNotBuiltIn, [LId]));
+    raise ECompressError.Create(SRes(@SCodecNotBuiltIn, [LId]));
 
   if Length(AData) = 0 then
     Exit(nil);
 
   var LBound := GScCompressBound(LId, Length(AData));
   if LBound <= 0 then
-    raise ESCCompressError.Create(SRes(@SCompressBoundFailed));
+    raise ECompressError.Create(SRes(@SCompressBoundFailed));
 
   SetLength(Result, LBound);
   var LN := GScCompress(LId, ALevel, AThreads, @AData[0], Length(AData), @Result[0], LBound);
   if LN < 0 then
-    raise ESCCompressError.Create(SRes(@SCompressFailed, [LId]));
+    raise ECompressError.Create(SRes(@SCompressFailed, [LId]));
 
   SetLength(Result, LN);
 end;
 
-class function TSCCompress.DecompressNative(const APayload: TBytes; AAlgo: TSCCompressAlgo; AOrigLen: Int64): TBytes;
+class function TCompress.DecompressNative(const APayload: TBytes; AAlgo: TCompressAlgo; AOrigLen: Int64): TBytes;
 begin
   if not Assigned(GScDecompress) then
-    raise ESCCompressError.Create(SRes(@SDllNotAvailableForDecompress));
+    raise ECompressError.Create(SRes(@SDllNotAvailableForDecompress));
 
   // 네이티브 ADstCap 이 32-bit Integer 라 원본길이가 MaxInt 를 넘으면 narrowing 시 음수 truncation → 힙 오버플로.
   // 헤더의 원본길이는 신뢰할 수 없으므로 narrowing 전에 거부한다.
   if (AOrigLen > MaxInt) then
-    raise ESCCompressLimitError.Create(SRes(@SDecompressOutputLimitExceeded, [AOrigLen, MaxInt]));
+    raise ECompressLimitError.Create(SRes(@SDecompressOutputLimitExceeded, [AOrigLen, MaxInt]));
 
   SetLength(Result, AOrigLen);
   if AOrigLen = 0 then
@@ -521,17 +521,17 @@ begin
   // 단, AOrigLen > 0(원본이 있어야 함)인데 payload 가 비어 있는 것은 정상 상황이 아니라 데이터 손상이다.
   // 조용히 빈 배열을 반환하면 무증상 데이터 소실이 되므로 다른 실패 경로(LN < 0)와 동일하게 raise 한다.
   if Length(APayload) = 0 then
-    raise ESCCompressError.Create(SRes(@SCompressedDataCorruptEmptyPayload, [AOrigLen]));
+    raise ECompressError.Create(SRes(@SCompressedDataCorruptEmptyPayload, [AOrigLen]));
 
   var LN := GScDecompress(NativeAlgoId(AAlgo), @APayload[0], Length(APayload), @Result[0], Integer(AOrigLen));
   // 원본 길이에 못 미쳐도 실패다(DecompressRtl 과 같은 판단).
   if (LN < 0) or (LN <> AOrigLen) then
-    raise ESCCompressError.Create(SRes(@SDecompressFailed, [NativeAlgoId(AAlgo)]));
+    raise ECompressError.Create(SRes(@SDecompressFailed, [NativeAlgoId(AAlgo)]));
 
   SetLength(Result, LN);
 end;
 
-class function TSCCompress.Compress(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel, AThreads: Integer): TBytes;
+class function TCompress.Compress(const AData: TBytes; AAlgo: TCompressAlgo; ALevel, AThreads: Integer): TBytes;
 var
   LPayload: TBytes;
   LOrigLen: UInt64;
@@ -560,23 +560,23 @@ begin
     Move(LPayload[0], Result[CHeaderSize], Length(LPayload));
 end;
 
-class function TSCCompress.Decompress(const AData: TBytes): TBytes;
+class function TCompress.Decompress(const AData: TBytes): TBytes;
 var
-  LAlgo: TSCCompressAlgo;
+  LAlgo: TCompressAlgo;
   LOrigLen: UInt64;
   LPayload: TBytes;
 begin
   if (Length(AData) < CHeaderSize) or
      (AData[0] <> CMagic[0]) or (AData[1] <> CMagic[1]) or
      (AData[2] <> CMagic[2]) or (AData[3] <> CMagic[3]) then
-    raise ESCCompressError.Create(SRes(@SInvalidHeaderNotSCZ1));
+    raise ECompressError.Create(SRes(@SInvalidHeaderNotSCZ1));
 
-  LAlgo := TSCCompressAlgo(AData[4]);
+  LAlgo := TCompressAlgo(AData[4]);
   Move(AData[8], LOrigLen, 8);
   // 헤더의 원본길이는 신뢰할 수 없다 — Int64→Integer narrowing(음수 truncation → 힙 오버플로)을
   // 막기 위해 모든 해제 경로 진입 전에 상한을 검증한다(DecompressRtl 은 자체 가드가 없다).
   if LOrigLen > MaxInt then
-    raise ESCCompressLimitError.Create(SRes(@SDecompressOutputLimitExceeded, [LOrigLen, MaxInt]));
+    raise ECompressLimitError.Create(SRes(@SDecompressOutputLimitExceeded, [LOrigLen, MaxInt]));
 
   LPayload := Copy(AData, CHeaderSize, Length(AData) - CHeaderSize);
 
@@ -594,17 +594,17 @@ begin
   end;
 end;
 
-class function TSCCompress.CompressString(const AText: string; AAlgo: TSCCompressAlgo; ALevel, AThreads: Integer): TBytes;
+class function TCompress.CompressString(const AText: string; AAlgo: TCompressAlgo; ALevel, AThreads: Integer): TBytes;
 begin
   Result := Compress(TEncoding.UTF8.GetBytes(AText), AAlgo, ALevel, AThreads);
 end;
 
-class function TSCCompress.DecompressString(const AData: TBytes): string;
+class function TCompress.DecompressString(const AData: TBytes): string;
 begin
   Result := TEncoding.UTF8.GetString(Decompress(AData));
 end;
 
-class function TSCCompress.CompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo; ALevel, AThreads: Integer): TBytes;
+class function TCompress.CompressRaw(const AData: TBytes; AAlgo: TCompressAlgo; ALevel, AThreads: Integer): TBytes;
 begin
   { 헤더 없이 코덱 원본 스트림만 — CompressNative/Rtl 출력이 곧 표준 스트림 }
   case AAlgo of
@@ -620,7 +620,7 @@ begin
   end;
 end;
 
-class function TSCCompress.DecompressRtlAll(const APayload: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64): TBytes;
+class function TCompress.DecompressRtlAll(const APayload: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64): TBytes;
 var
   LBuf: TBytes;
   LRead: Integer;
@@ -650,7 +650,7 @@ begin
           // 출력 상한 초과 시 중단(압축 폭탄 방어). 스트리밍이라 누적 시점에 차단 가능.
           // 상한을 주지 않으면 문서대로 2GB(MaxInt) 에서 막는다 — 아니면 압축 폭탄이 메모리를 다 쓴다.
           if ((AMaxOut > 0) and (LOut.Size > AMaxOut)) or ((AMaxOut <= 0) and (LOut.Size > MaxInt)) then
-            raise ESCCompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceeded, [AMaxOut]));
+            raise ECompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceeded, [AMaxOut]));
         end;
       until LRead <= 0;
     finally
@@ -664,14 +664,14 @@ begin
   end;
 end;
 
-class function TSCCompress.DecompressNativeGrow(const APayload: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64): TBytes;
+class function TCompress.DecompressNativeGrow(const APayload: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64): TBytes;
 var
   LCap: Int64;
   LCeil: Int64;
   LN: Integer;
 begin
   if not Assigned(GScDecompress) then
-    raise ESCCompressError.Create(SRes(@SDllNotAvailable));
+    raise ECompressError.Create(SRes(@SDllNotAvailable));
 
   var LId := NativeAlgoId(AAlgo);
   if Length(APayload) = 0 then
@@ -695,12 +695,12 @@ begin
   if LSize > 0 then
   begin
     if (LSize > LCeil) then   // 선언된 원본크기가 상한 초과 → 할당 전 거부(폭탄)
-      raise ESCCompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceededRange, [LSize, LCeil]));
+      raise ECompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceededRange, [LSize, LCeil]));
 
     SetLength(Result, LSize);
     LN := GScDecompress(LId, @APayload[0], Length(APayload), @Result[0], Integer(LSize));   // LSize <= LCeil <= MaxInt 보장됨
     if LN < 0 then
-      raise ESCCompressError.Create(SRes(@SDecompressRawFailed, [LId]));
+      raise ECompressError.Create(SRes(@SDecompressRawFailed, [LId]));
 
     SetLength(Result, LN);
     Exit;
@@ -725,7 +725,7 @@ begin
     end;
 
     if LN <> -3 then
-      raise ESCCompressError.Create(SRes(@SDecompressRawFailed, [LId]));
+      raise ECompressError.Create(SRes(@SDecompressRawFailed, [LId]));
 
     if (LCap = LCeil) then
       Break;   // 이미 상한까지 시도함
@@ -735,15 +735,15 @@ begin
       LCap := LCeil;
   end;
 
-  raise ESCCompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceeded, [LCeil]));
+  raise ECompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceeded, [LCeil]));
 end;
 
-class function TSCCompress.DecompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo): TBytes;
+class function TCompress.DecompressRaw(const AData: TBytes; AAlgo: TCompressAlgo): TBytes;
 begin
   Result := DecompressRaw(AData, AAlgo, 0);
 end;
 
-class function TSCCompress.DecompressRaw(const AData: TBytes; AAlgo: TSCCompressAlgo; AMaxOut: Int64): TBytes;
+class function TCompress.DecompressRaw(const AData: TBytes; AAlgo: TCompressAlgo; AMaxOut: Int64): TBytes;
 begin
   if Length(AData) = 0 then
     Exit(nil);
@@ -752,7 +752,7 @@ begin
     caStore:
       begin
         if (AMaxOut > 0) and (Int64(Length(AData)) > AMaxOut) then
-          raise ESCCompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceededStore));
+          raise ECompressLimitError.Create(SRes(@SDecompressRawOutputLimitExceededStore));
         Result := Copy(AData);
       end;
     caZlib, caGzip, caDeflate:
@@ -767,21 +767,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCArchiveWriter'}
+{$REGION 'TArchiveWriter'}
 
-constructor TSCArchiveWriter.Create(const APath: string; AFormat: TSCArchiveFormat; ALevel: Integer);
+constructor TArchiveWriter.Create(const APath: string; AFormat: TArchiveFormat; ALevel: Integer);
 begin
   inherited Create;
 
   if not Assigned(GArc_CreateFile) then
-    raise ESCArchiveError.Create(SRes(@SDllNotAvailable));
+    raise EArchiveError.Create(SRes(@SDllNotAvailable));
 
   FHandle := GArc_CreateFile(PWideChar(APath), MapLibFmt(AFormat), MapFilter(AFormat), ALevel);
   if FHandle = nil then
-    raise ESCArchiveError.Create(SRes(@SArchiveCreateFailed, [APath]));
+    raise EArchiveError.Create(SRes(@SArchiveCreateFailed, [APath]));
 end;
 
-destructor TSCArchiveWriter.Destroy;
+destructor TArchiveWriter.Destroy;
 begin
   { GArc_Close 바인딩 확인 — 부분 로드된 DLL(CreateFile 은 있고 Close 는 없음)에서 nil 호출 AV 방지. }
   if (FHandle <> nil) and Assigned(GArc_Close) then
@@ -790,60 +790,60 @@ begin
   inherited;
 end;
 
-procedure TSCArchiveWriter.AddBuffer(const AName: string; const AData: TBytes);
+procedure TArchiveWriter.AddBuffer(const AName: string; const AData: TBytes);
 begin
   var LPtr: Pointer := nil;
   if Length(AData) > 0 then
     LPtr := @AData[0];
 
   if GArc_AddBuffer(FHandle, PWideChar(AName), LPtr, Length(AData)) < 0 then
-    raise ESCArchiveError.Create(SRes(@SArchiveEntryAddFailed, [AName]));
+    raise EArchiveError.Create(SRes(@SArchiveEntryAddFailed, [AName]));
 end;
 
-procedure TSCArchiveWriter.AddFile(const AName, ASrcPath: string);
+procedure TArchiveWriter.AddFile(const AName, ASrcPath: string);
 begin
   if GArc_AddFile(FHandle, PWideChar(AName), PWideChar(ASrcPath)) < 0 then
-    raise ESCArchiveError.Create(SRes(@SArchiveFileAddFailed, [ASrcPath]));
+    raise EArchiveError.Create(SRes(@SArchiveFileAddFailed, [ASrcPath]));
 end;
 
-procedure TSCArchiveWriter.Finish;
+procedure TArchiveWriter.Finish;
 begin
   if GArc_Finish(FHandle) < 0 then
-    raise ESCArchiveError.Create(SRes(@SArchiveFinalizeFailed));
+    raise EArchiveError.Create(SRes(@SArchiveFinalizeFailed));
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCArchiveReader'}
+{$REGION 'TArchiveReader'}
 
-constructor TSCArchiveReader.CreateFromFile(const APath: string);
+constructor TArchiveReader.CreateFromFile(const APath: string);
 begin
   inherited Create;
 
   if not Assigned(GArc_OpenFile) then
-    raise ESCArchiveError.Create(SRes(@SDllNotAvailable));
+    raise EArchiveError.Create(SRes(@SDllNotAvailable));
 
   FHandle := GArc_OpenFile(PWideChar(APath));
   if FHandle = nil then
-    raise ESCArchiveError.Create(SRes(@SArchiveOpenFailed, [APath]));
+    raise EArchiveError.Create(SRes(@SArchiveOpenFailed, [APath]));
 end;
 
-constructor TSCArchiveReader.CreateFromMemory(const AData: TBytes);
+constructor TArchiveReader.CreateFromMemory(const AData: TBytes);
 begin
   inherited Create;
 
   if not Assigned(GArc_OpenMem) then
-    raise ESCArchiveError.Create(SRes(@SDllNotAvailable));
+    raise EArchiveError.Create(SRes(@SDllNotAvailable));
 
   if Length(AData) = 0 then
-    raise ESCArchiveError.Create(SRes(@SEmptyBuffer));
+    raise EArchiveError.Create(SRes(@SEmptyBuffer));
 
   FHandle := GArc_OpenMem(@AData[0], Length(AData));
   if FHandle = nil then
-    raise ESCArchiveError.Create(SRes(@SArchiveMemoryOpenFailed));
+    raise EArchiveError.Create(SRes(@SArchiveMemoryOpenFailed));
 end;
 
-destructor TSCArchiveReader.Destroy;
+destructor TArchiveReader.Destroy;
 begin
   { GArc_Close 바인딩 확인 — 부분 로드된 DLL 에서 nil 호출 AV 방지. }
   if (FHandle <> nil) and Assigned(GArc_Close) then
@@ -852,7 +852,7 @@ begin
   inherited;
 end;
 
-function TSCArchiveReader.Next(out AEntry: TSCArchiveEntry): Boolean;
+function TArchiveReader.Next(out AEntry: TArchiveEntry): Boolean;
 var
   LBuf: array[0..1023] of WideChar;
   LSize: Int64;
@@ -861,7 +861,7 @@ begin
   LSize := 0;
   var LR := GArc_Next(FHandle, @LBuf[0], Length(LBuf), @LSize);
   if LR < 0 then
-    raise ESCArchiveError.Create(SRes(@SArchiveEntryReadError));
+    raise EArchiveError.Create(SRes(@SArchiveEntryReadError));
 
   Result := LR = 1;
   if Result then
@@ -872,7 +872,7 @@ begin
   end;
 end;
 
-function TSCArchiveReader.ReadData: TBytes;
+function TArchiveReader.ReadData: TBytes;
 begin
   if FCurSize <= 0 then
     Exit(nil);
@@ -880,25 +880,25 @@ begin
   SetLength(Result, FCurSize);
   var LGot := GArc_ReadData(FHandle, @Result[0], FCurSize);
   if LGot < 0 then
-    raise ESCArchiveError.Create(SRes(@SArchiveDataReadError));
+    raise EArchiveError.Create(SRes(@SArchiveDataReadError));
 
   SetLength(Result, LGot);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCArchive'}
+{$REGION 'TArchive'}
 
-class function TSCArchive.Available: Boolean;
+class function TArchive.Available: Boolean;
 begin
   Result := Assigned(GArc_OpenFile) and Assigned(GArc_CreateFile);
 end;
 
-class procedure TSCArchive.ExtractAll(const AArchivePath, ADestDir: string);
+class procedure TArchive.ExtractAll(const AArchivePath, ADestDir: string);
 var
-  LEntry: TSCArchiveEntry;
+  LEntry: TArchiveEntry;
 begin
-  var LReader := TSCArchiveReader.CreateFromFile(AArchivePath);
+  var LReader := TArchiveReader.CreateFromFile(AArchivePath);
   try
     // Zip Slip 방어: 추출 경로가 반드시 대상 폴더 하위에 머물도록 검증
     var LRoot := IncludeTrailingPathDelimiter(TPath.GetFullPath(ADestDir));

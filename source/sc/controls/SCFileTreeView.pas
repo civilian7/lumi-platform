@@ -57,7 +57,7 @@ type
     { 비동기 콜백이 잡는 생존 표식 — 소멸자에서 내리면 늦게 도착한 결과가 아무것도 만지지 않는다.
       주의: 일반 private 다 — strict private 는 class var/class 생성자·소멸자 전용(전역 규칙)이고,
       TShellTreeView 도 같은 필드를 일반 private 에 둔다. }
-    FAlive: ISCAliveToken;
+    FAlive: IAliveToken;
     FAsyncLoad: Boolean;
     FFileMask: string;
     FIconCache: TShellIconCache;
@@ -230,7 +230,7 @@ constructor TFileTreeView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FAsyncLoad := True;
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FIconCache := TShellIconCache.Create;
   FRawChildren := TObjectDictionary<TTreeNode, TObjectList<TShellNode>>.Create([doOwnsValues]);
   ShowHeader := False;

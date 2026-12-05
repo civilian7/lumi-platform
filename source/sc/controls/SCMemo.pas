@@ -29,7 +29,7 @@ uses
   SCScrollControl,
   SCStyle,          { TSCStyleState — ImeHighlightColor 의 인자 }
   SCTheme,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCUITypes;
 {$ENDREGION}
@@ -100,7 +100,7 @@ type
   ///   Task 2 범위: 캐럿/선택 필드, 좌표 변환, 키보드 내비, 마우스 hit-test, 깜빡임.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMemo = class(TScrollControl, ISCAccessible, ISCErrorState, ISCEditTarget, ISCUndoTarget, ISCValidatable)
+  TMemo = class(TScrollControl, ISCAccessible, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     FLines: TMemoStrings;
     FPlaceholder: string;
@@ -331,24 +331,24 @@ type
     function SetDisplayText(const AValue: string): Boolean; override;
 
     // ISCAccessible — 여러줄 텍스트 편집기(Value=Text).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -368,16 +368,16 @@ type
     /// <summary>전체 텍스트를 선택합니다.</summary>
     procedure SelectAll;
 
-    /// <summary>오류 사유를 세우거나(문자열) 지웁니다(빈 문자열) — <c>ISCErrorState</c>.</summary>
+    /// <summary>오류 사유를 세우거나(문자열) 지웁니다(빈 문자열) — <c>IErrorState</c>.</summary>
     /// <param name="AValue">사용자에게 보일 사유. 빈 문자열이면 정상 상태로 되돌립니다.</param>
     /// <remarks>주의: <c>TValidator</c> 가 이 경로로 사유를 세웁니다. 값은
     ///   <see cref="ErrorText"/> 로도 읽고 쓸 수 있습니다.</remarks>
     procedure SetErrorText(const AValue: string);
-    /// <summary>지금 세워져 있는 오류 사유 — <c>ISCErrorState</c>. 없으면 빈 문자열.</summary>
+    /// <summary>지금 세워져 있는 오류 사유 — <c>IErrorState</c>. 없으면 빈 문자열.</summary>
     /// <returns>오류 사유.</returns>
     function  GetErrorText: string;
     /// <summary>
-    ///   <c>Required</c> 와 <c>OnValidate</c> 를 평가합니다(<c>ISCValidatable</c>). 판정만 하고
+    ///   <c>Required</c> 와 <c>OnValidate</c> 를 평가합니다(<c>IValidatable</c>). 판정만 하고
     ///   오류 표시는 하지 않습니다. 항목 이름은 이 메모를 <c>FocusControl</c> 로 가리키는
     ///   <c>TLabel</c> 의 캡션에서 가져옵니다.
     /// </summary>
@@ -390,7 +390,7 @@ type
     procedure CutToClipboard;
     /// <summary>클립보드의 텍스트를 현재 캐럿 위치에 붙여넣습니다.</summary>
     procedure PasteFromClipboard;
-    // ISCEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
+    // IEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
     /// <summary>선택된 글자가 있고 <c>ReadOnly</c> 가 아닐 때 참.</summary>
     function  CanCut: Boolean;
     /// <summary>선택된 글자가 있으면 참.</summary>
@@ -420,9 +420,9 @@ type
     function  CanUndo: Boolean;
     /// <summary>다시 실행 가능한 동작이 있으면 True.</summary>
     function  CanRedo: Boolean;
-    /// <summary><see cref="Undo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Undo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditUndo;
-    /// <summary><see cref="Redo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Redo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditRedo;
 
     /// <summary>
@@ -567,7 +567,7 @@ type
     ///   오류 사유. 비어 있지 않으면 테두리를 <c>status.danger</c> 색으로 그리고 힌트로 사유를 보입니다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>TValidator</c> 가 <see cref="ISCErrorState"/> 로 이 값을 세웁니다 — 말풍선은
+    ///   주의: <c>TValidator</c> 가 <see cref="IErrorState"/> 로 이 값을 세웁니다 — 말풍선은
     ///   한 번 뜨고 사라지므로 <b>테두리에 상태가 남아야</b> 어느 칸이 문제였는지 알 수 있습니다.
     /// </remarks>
     property ErrorText: string read FErrorText write SetErrorText;
@@ -3201,7 +3201,7 @@ begin
   inherited;
 end;
 
-function TMemo.UIARole: TSCUIARole;
+function TMemo.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -3220,7 +3220,7 @@ begin
   Result := GetText;
 end;
 
-function TMemo.UIAPatterns: TSCUIAPatterns;
+function TMemo.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
@@ -3235,7 +3235,7 @@ begin
   // Invoke 패턴 미지원(Value 로 노출) — 무동작.
 end;
 
-function TMemo.UIAToggleState: TSCUIAToggle;
+function TMemo.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3258,7 +3258,7 @@ begin
   end;
 end;
 
-function TMemo.UIAElements: TSCUIAElements;
+function TMemo.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3293,9 +3293,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TMemo.UIARange: TSCUIARange;
+function TMemo.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TMemo.UIARangeSetValue(const AValue: Double);
@@ -3315,7 +3315,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TMemo (ISCEditTarget)'}
+{$REGION 'TMemo (IEditTarget)'}
 function TMemo.CanCut: Boolean;
 begin
   Result := CanCopy and not FReadOnly;

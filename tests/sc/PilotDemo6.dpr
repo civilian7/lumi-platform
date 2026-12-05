@@ -18,8 +18,8 @@ type
   TPilot = class(TForm)
   public
     Dock: TDockHost;
-    Editor: TSCCodeEditor;
-    Inspector: TSCObjectInspector;
+    Editor: TCodeEditor;
+    Inspector: TObjectInspector;
     function NewPanel(const AId, ATitle: string; AContent: TControl): TDockPanel;
     function NewNote(const AText: string): TLabel;
     procedure Build;
@@ -49,12 +49,12 @@ begin
   Dock.Parent := Self;
   Dock.Align := alClient;
 
-  Editor := TSCCodeEditor.Create(Self);
+  Editor := TCodeEditor.Create(Self);
   Editor.SetLanguage('Object Pascal');
   Editor.Text := 'unit Main;' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak + 'end.';
 
-  Inspector := TSCObjectInspector.Create(Self);
+  Inspector := TObjectInspector.Create(Self);
 
   NewPanel('files', '파일', NewNote('Main.pas' + sLineBreak + 'Main.form' + sLineBreak + 'Main.css'));
   NewPanel('editor', 'Main.pas', Editor);

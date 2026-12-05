@@ -88,25 +88,25 @@ type
     procedure UpdateContentSize;
   protected
     // ISCAccessible — UIA 리스트(Selection FragmentRoot + 명령 항목 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -740,7 +740,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TCommandView UIA'}
-function TCommandView.UIARole: TSCUIARole;
+function TCommandView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -765,7 +765,7 @@ begin
   Result := FSelectedIndex;
 end;
 
-function TCommandView.UIAPatterns: TSCUIAPatterns;
+function TCommandView.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -780,7 +780,7 @@ begin
   // 팔레트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TCommandView.UIAToggleState: TSCUIAToggle;
+function TCommandView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -800,9 +800,9 @@ begin
   // no-op.
 end;
 
-function TCommandView.UIAElements: TSCUIAElements;
+function TCommandView.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   // 현재 필터링되어 렌더링 중인 명령 목록(FItems)만 노출한다.
@@ -812,7 +812,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -825,7 +825,7 @@ begin
       var LStableId: Integer := I;
       FCommandIndex.TryGetValue(FItems[I].Command, LStableId);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := LStableId;
       LElement.Role := urListItem;
       LElement.Name := SCUIACaptionName(FItems[I].Command.Caption);
@@ -896,10 +896,10 @@ begin
   // 명령 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TCommandView.UIARange: TSCUIARange;
+function TCommandView.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCommandView.UIARangeSetValue(const AValue: Double);

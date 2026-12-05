@@ -163,14 +163,14 @@ uses
 
 type
   { C ABI 의 문자열 — UTF-8 바이트와 길이. <b>낸 쪽이 소유한다.</b> }
-  TScStr = record
+  TStr = record
     Ptr: PAnsiChar;
     Len: NativeUInt;
   end;
 
-  PScEditorHost = ^TScEditorHost;
-  PScEditorPluginInfo = ^TScEditorPluginInfo;
-  TScEditorPluginInfo = record
+  PEditorHost = ^TEditorHost;
+  PEditorPluginInfo = ^TEditorPluginInfo;
+  TEditorPluginInfo = record
     Abi: UInt32;
     Id: PAnsiChar;
     Name: PAnsiChar;
@@ -181,22 +181,22 @@ type
     Priority: Int32;
   end;
 
-  TScEditorLogProc = procedure(ACtx: Pointer; ALevel: Int32; AMsg: TScStr); cdecl;
+  TEditorLogProc = procedure(ACtx: Pointer; ALevel: Int32; AMsg: TStr); cdecl;
 
   { 호스트가 플러그인에 건네는 것. 주의: <b>항목은 뒤에만 더한다</b> — <c>Size</c> 가 그 약속이다. }
-  TScEditorHost = record
+  TEditorHost = record
     Size: UInt32;
-    Log: TScEditorLogProc;
+    Log: TEditorLogProc;
     Ctx: Pointer;
   end;
 
-  TScAbiFunc = function: UInt32; cdecl;
-  TScInfoFunc = function: PScEditorPluginInfo; cdecl;
-  TScInitFunc = function(AHost: PScEditorHost): Int32; cdecl;
-  TScShutdownProc = procedure; cdecl;
-  TScTransformFunc = function(ASlot: UInt32; AFormat, AInput: TScStr; out AOut: TScStr): Int32; cdecl;
-  TScFreeProc = procedure(AStr: TScStr); cdecl;
-  TScLastErrorFunc = function: PAnsiChar; cdecl;
+  TAbiFunc = function: UInt32; cdecl;
+  TInfoFunc = function: PEditorPluginInfo; cdecl;
+  TInitFunc = function(AHost: PEditorHost): Int32; cdecl;
+  TShutdownProc = procedure; cdecl;
+  TTransformFunc = function(ASlot: UInt32; AFormat, AInput: TStr; out AOut: TStr): Int32; cdecl;
+  TFreeProc = procedure(AStr: TStr); cdecl;
+  TLastErrorFunc = function: PAnsiChar; cdecl;
 
 const
   { <c>sc_editor_plugin_transform</c> 의 답. }
@@ -237,7 +237,7 @@ end;
 
 { 플러그인이 <c>log</c> 로 부르는 자리. 주의: <b>여기서 예외가 나가면 플러그인이 죽는다</b> —
   그쪽은 델파이 예외를 받을 줄 모른다. 그래서 통째로 감싼다. }
-procedure HostLog(ACtx: Pointer; ALevel: Int32; AMsg: TScStr); cdecl;
+procedure HostLog(ACtx: Pointer; ALevel: Int32; AMsg: TStr); cdecl;
 begin
   try
     var LText := '';
@@ -286,14 +286,14 @@ type
   private
     FCommand: string;
     FFormats: TArray<string>;
-    FFree: TScFreeProc;
+    FFree: TFreeProc;
     FId: string;
-    FLastError: TScLastErrorFunc;
+    FLastError: TLastErrorFunc;
     FName: string;
     FPriority: Integer;
-    FShutdown: TScShutdownProc;
+    FShutdown: TShutdownProc;
     FSlots: TTextEditorPluginSlots;
-    FTransform: TScTransformFunc;
+    FTransform: TTransformFunc;
     FVersion: string;
     function  PluginError: string;
   public
@@ -324,14 +324,14 @@ end;
 
 constructor TTextEditorLibraryPlugin.Create(AModule: HMODULE; const AFileName: string);
 { 주의: <b>함수 포인터는 <c>var</c> 블록에 타입을 적어 둔다</b> — 인라인 추론에 맡기면
-  <c>TScInfoFunc(포인터)</c> 가 「형 변환」인지 「부르기」인지 모호해져 E2066 이 난다. }
+  <c>TInfoFunc(포인터)</c> 가 「형 변환」인지 「부르기」인지 모호해져 E2066 이 난다. }
 var
-  LInfoFunc: TScInfoFunc;
-  LInfo: PScEditorPluginInfo;
+  LInfoFunc: TInfoFunc;
+  LInfo: PEditorPluginInfo;
 begin
   inherited Create;
 
-  LInfoFunc := TScInfoFunc(GetProcAddress(AModule, 'sc_editor_plugin_info'));
+  LInfoFunc := TInfoFunc(GetProcAddress(AModule, 'sc_editor_plugin_info'));
   LInfo := LInfoFunc();
 
   if not Assigned(LInfo) then
@@ -376,10 +376,10 @@ begin
     FFormats := LFormats.Split([';'], TStringSplitOptions.ExcludeEmpty);
   end;
 
-  FTransform := TScTransformFunc(GetProcAddress(AModule, 'sc_editor_plugin_transform'));
-  FFree := TScFreeProc(GetProcAddress(AModule, 'sc_editor_plugin_free'));
-  FShutdown := TScShutdownProc(GetProcAddress(AModule, 'sc_editor_plugin_shutdown'));
-  FLastError := TScLastErrorFunc(GetProcAddress(AModule, 'sc_editor_plugin_last_error'));
+  FTransform := TTransformFunc(GetProcAddress(AModule, 'sc_editor_plugin_transform'));
+  FFree := TFreeProc(GetProcAddress(AModule, 'sc_editor_plugin_free'));
+  FShutdown := TShutdownProc(GetProcAddress(AModule, 'sc_editor_plugin_shutdown'));
+  FLastError := TLastErrorFunc(GetProcAddress(AModule, 'sc_editor_plugin_last_error'));
 
   if not Assigned(FTransform) or not Assigned(FFree) then
   begin
@@ -486,9 +486,9 @@ begin
   var LInBytes := TEncoding.UTF8.GetBytes(AInput);
   var LFmtBytes := TEncoding.UTF8.GetBytes(AFormat);
 
-  var LIn: TScStr;
-  var LFmt: TScStr;
-  var LOut: TScStr;
+  var LIn: TStr;
+  var LFmt: TStr;
+  var LOut: TStr;
 
   LIn.Len := Length(LInBytes);
   LIn.Ptr := nil;
@@ -702,9 +702,9 @@ function TTextEditorPlugins.LoadLibraryFile(const AFileName: string): Boolean;
 { 주의: 함수 포인터는 <c>var</c> 블록에 타입을 적는다(<c>TTextEditorLibraryPlugin.Create</c> 의 설명 참조). }
 var
   LAbi: UInt32;
-  LAbiFunc: TScAbiFunc;
-  LHost: TScEditorHost;
-  LInitFunc: TScInitFunc;
+  LAbiFunc: TAbiFunc;
+  LHost: TEditorHost;
+  LInitFunc: TInitFunc;
   LOk: Boolean;
   LPlugin: ITextEditorPlugin;
   LStatus: Int32;
@@ -737,7 +737,7 @@ begin
 
   LOk := False;
   try
-    LAbiFunc := TScAbiFunc(GetProcAddress(LModule, 'sc_editor_plugin_abi'));
+    LAbiFunc := TAbiFunc(GetProcAddress(LModule, 'sc_editor_plugin_abi'));
 
     if not Assigned(LAbiFunc) then
     begin
@@ -764,7 +764,7 @@ begin
       Exit;
     end;
 
-    LInitFunc := TScInitFunc(GetProcAddress(LModule, 'sc_editor_plugin_init'));
+    LInitFunc := TInitFunc(GetProcAddress(LModule, 'sc_editor_plugin_init'));
 
     if Assigned(LInitFunc) then
     begin

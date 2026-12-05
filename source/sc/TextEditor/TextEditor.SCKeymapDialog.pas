@@ -1,6 +1,6 @@
 ﻿{ TextEditor.SCKeymapDialog — 편집기 단축키를 명령별로 고치는 창.
 
-  주의: <b>내용은 <c>TSCEditorKeymapEditor</c> 가 한다</b> — 이 창은 그것을 담고 확인/취소를 붙일
+  주의: <b>내용은 <c>TEditorKeymapEditor</c> 가 한다</b> — 이 창은 그것을 담고 확인/취소를 붙일
   뿐이다. 설정 창 안에 표를 바로 넣는 앱은 이 창 없이 그 컨트롤을 쓴다.
 
   주의: <b>얹는 것은 부른 쪽이 한다.</b> 이 창은 「배치 이름」을 그대로 돌려주고 확인에서 전역 재정의만
@@ -24,9 +24,9 @@ uses
 
 type
   /// <summary>편집기 단축키를 명령별로 고치는 대화상자.</summary>
-  TSCEditorKeymapDialog = class(TDialog)
+  TEditorKeymapDialog = class(TDialog)
   private
-    FEditor: TSCEditorKeymapEditor;
+    FEditor: TEditorKeymapEditor;
     FFooter: TDialogFooter;
 
     procedure DoFooterClick(AButton: TDialogButton);
@@ -35,7 +35,7 @@ type
     procedure CreateControls; override;
   public
     /// <summary>안에 든 단축키 표.</summary>
-    property Editor: TSCEditorKeymapEditor read FEditor;
+    property Editor: TEditorKeymapEditor read FEditor;
     /// <summary>아래 단추 줄 — 부르는 쪽이 캡션을 바꾸거나 단추를 덧붙일 때.</summary>
     property Footer: TDialogFooter read FFooter;
 
@@ -67,9 +67,9 @@ const
   CBodyW = 560;
   CBodyH = 410;
 
-{$REGION 'TSCEditorKeymapDialog'}
+{$REGION 'TEditorKeymapDialog'}
 
-procedure TSCEditorKeymapDialog.InitializeNewForm;
+procedure TEditorKeymapDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -86,11 +86,11 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapDialog.CreateControls;
+procedure TEditorKeymapDialog.CreateControls;
 begin
   inherited;
 
-  FEditor := AddControl<TSCEditorKeymapEditor>('kmEditor', '', CPad, CPad, CBodyW, CBodyH);
+  FEditor := AddControl<TEditorKeymapEditor>('kmEditor', '', CPad, CPad, CBodyW, CBodyH);
 
   { 단추 줄. 본문 아래에서 그만큼을 더해 창 높이를 잡는다. }
   FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
@@ -100,7 +100,7 @@ begin
   ClientHeight := Sc(CBodyH + CPad * 2) + FFooter.Height;
 end;
 
-procedure TSCEditorKeymapDialog.DoFooterClick(AButton: TDialogButton);
+procedure TEditorKeymapDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton = dbOK then
   begin
@@ -114,9 +114,9 @@ begin
   ModalResult := mrCancel;
 end;
 
-class function TSCEditorKeymapDialog.Execute(var AKeymapName: string): Boolean;
+class function TEditorKeymapDialog.Execute(var AKeymapName: string): Boolean;
 begin
-  var LDlg := TSCEditorKeymapDialog.CreateNew(nil);
+  var LDlg := TEditorKeymapDialog.CreateNew(nil);
   try
     { 주의: <b>받은 배치를 그대로 쓴다</b> — 고르는 일은 부르는 쪽(설정 창)의 몫이다.
       빈 이름은 <c>SCEditorKeymapApply</c> 가 기본 배치로 읽는다. }

@@ -1,4 +1,4 @@
-unit IdeModuleApi;
+﻿unit IdeModuleApi;
 
 { The open API's first services (ToolsAPI v2, stage 1): modules (the open files: list, save, close), the editor
   (caret, selection, a range's text, insert and replace as one undo step - any open file by its path, the one in
@@ -30,14 +30,14 @@ type
     destructor Destroy; override;
     procedure RegisterCommands;
     { the editor's OnChange / OnCaretChanged (from the shell's handlers): noted for the next events }
-    procedure EditorChanged(AEditor: TSCCodeEditor);
-    procedure EditorCaretMoved(AEditor: TSCCodeEditor);
+    procedure EditorChanged(AEditor: TCodeEditor);
+    procedure EditorCaretMoved(AEditor: TCodeEditor);
     { the shell's tick: the gathered events published }
     procedure Tick;
     { the file's editor (opened when it is not; '' the one in front); raises when there is none }
-    function EditorOf(const APath: string): TSCCodeEditor;
+    function EditorOf(const APath: string): TCodeEditor;
     { the editor's file ('' none) }
-    function PathOf(AEditor: TSCCodeEditor): string;
+    function PathOf(AEditor: TCodeEditor): string;
   end;
 
 implementation
@@ -76,7 +76,7 @@ begin
   inherited;
 end;
 
-function TIdeModuleApi.PathOf(AEditor: TSCCodeEditor): string;
+function TIdeModuleApi.PathOf(AEditor: TCodeEditor): string;
 begin
   Result := '';
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
@@ -87,7 +87,7 @@ begin
   end;
 end;
 
-function TIdeModuleApi.EditorOf(const APath: string): TSCCodeEditor;
+function TIdeModuleApi.EditorOf(const APath: string): TCodeEditor;
 begin
   if APath = '' then
     Result := Shell.ActiveEditor
@@ -101,7 +101,7 @@ begin
     raise Exception.Create(if APath = '' then 'no editor open' else 'no such file: ' + APath);
 end;
 
-procedure TIdeModuleApi.EditorChanged(AEditor: TSCCodeEditor);
+procedure TIdeModuleApi.EditorChanged(AEditor: TCodeEditor);
 begin
   var Path := PathOf(AEditor);
   if (Path = '') or (ChangedFiles.IndexOf(Path) >= 0) then
@@ -111,7 +111,7 @@ begin
     PendingSince := GetTickCount64;
 end;
 
-procedure TIdeModuleApi.EditorCaretMoved(AEditor: TSCCodeEditor);
+procedure TIdeModuleApi.EditorCaretMoved(AEditor: TCodeEditor);
 begin
   var Path := PathOf(AEditor);
   if (Path = '') or (MovedFiles.IndexOf(Path) >= 0) then
@@ -146,7 +146,7 @@ begin
 end;
 
 { a 1-based (line, column) from the arguments as the editor's position (its line 0-based), kept in the text }
-function PositionArg(AEditor: TSCCodeEditor; ACall: TCommandCall; const ALineName, AColumnName: string): TTextEditorTextPosition;
+function PositionArg(AEditor: TCodeEditor; ACall: TCommandCall; const ALineName, AColumnName: string): TTextEditorTextPosition;
 begin
   var Line := EnsureRange(ACall.ArgInt(ALineName, AEditor.TextPosition.Line + 1), 1, Max(1, AEditor.Lines.Count));
   var LineText := if Line <= AEditor.Lines.Count then AEditor.Lines[Line - 1] else '';
@@ -155,7 +155,7 @@ begin
 end;
 
 { the range the arguments name (startLine, startColumn, endLine, endColumn): all four needed }
-procedure RangeArgs(AEditor: TSCCodeEditor; ACall: TCommandCall; out AStart, AEnd: TTextEditorTextPosition);
+procedure RangeArgs(AEditor: TCodeEditor; ACall: TCommandCall; out AStart, AEnd: TTextEditorTextPosition);
 begin
   if not (ACall.HasArg('startLine') and ACall.HasArg('startColumn') and ACall.HasArg('endLine') and
     ACall.HasArg('endColumn')) then
@@ -185,8 +185,8 @@ begin
         var Page := Shell.Tabs.Pages[Index];
         if Page.Hint = '' then
           Continue;
-        var Editor := if (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) then
-          TSCCodeEditor(Page.Controls[0]) else nil;
+        var Editor := if (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) then
+          TCodeEditor(Page.Controls[0]) else nil;
         Modules.Add(JsonObjectOf(['path', Page.Hint, 'kind', if Assigned(Editor) then 'text' else 'other',
           'modified', Assigned(Editor) and Editor.Modified, 'active', SameText(Page.Hint, Active)]));
       end;

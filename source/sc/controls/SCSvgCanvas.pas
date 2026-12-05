@@ -808,7 +808,7 @@ end;
 
 procedure TSvgCanvas.SaveToFile(const APath: string);
 begin
-  TSCAtomicFile.WriteAllText(APath, AsSvg, True);
+  TAtomicFile.WriteAllText(APath, AsSvg, True);
 end;
 
 procedure TSvgCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);

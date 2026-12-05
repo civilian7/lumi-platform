@@ -116,7 +116,7 @@ type
   ///   테마 적용 버튼 그룹. 모드에 따라 독립 액션/단일 토글/다중 토글로 동작합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TButtonGroup = class(TSCCustomControl, ISCAccessible, ISCAccessibleMultiSelect)
+  TButtonGroup = class(TSCCustomControl, ISCAccessible, IAccessibleMultiSelect)
   private
     FCornerRadius: Integer;
     /// <summary>키보드 커서 항목(-1 = 없음). 마우스 호버(FHoverIndex)와 다른 개념이다.</summary>
@@ -177,29 +177,29 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — UIA 그룹 컨테이너(항목은 각자 캡션을 갖지만 개별 UIA 요소로는 미노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
 
-    // ISCAccessibleMultiSelect — SelectionPattern.CanSelectMultiple 실값 반영(다중 토글 모드).
+    // IAccessibleMultiSelect — SelectionPattern.CanSelectMultiple 실값 반영(다중 토글 모드).
     function  UIACanSelectMultiple: Boolean;
   published
     /// <summary>항목 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트. 비우면 항목의 IconName 을 쓴다.</summary>
@@ -985,7 +985,7 @@ begin
     D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(-1, CurrentPPI), LBorder, 0.6);
 end;
 
-function TButtonGroup.UIARole: TSCUIARole;
+function TButtonGroup.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -1004,7 +1004,7 @@ begin
   Result := '';
 end;
 
-function TButtonGroup.UIAPatterns: TSCUIAPatterns;
+function TButtonGroup.UIAPatterns: TUIAPatterns;
 begin
   // 토글 모드(단일/다중)는 선택 컨테이너로 광고. 액션 모드는 선택 개념이 없어 패턴 없음.
   if FMode = bgmActions then
@@ -1027,7 +1027,7 @@ begin
   // 버튼 그룹 자체는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TButtonGroup.UIAToggleState: TSCUIAToggle;
+function TButtonGroup.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1047,9 +1047,9 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TButtonGroup.UIAElements: TSCUIAElements;
+function TButtonGroup.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   // 세그먼트는 각자 컨트롤이 아닌 커스텀 페인트 항목이라 TSegmentedButton 과 동일한
@@ -1060,7 +1060,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -1069,7 +1069,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Name := SCUIACaptionName(LItem.Caption);
       LElement.Value := '';
@@ -1153,9 +1153,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TButtonGroup.UIARange: TSCUIARange;
+function TButtonGroup.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TButtonGroup.UIARangeSetValue(const AValue: Double);

@@ -366,24 +366,24 @@ type
 
     { ISCAccessible — 값은 그림으로만 있어서는 자동화·화면 리더가 읽을 수 없다.
       계열×값을 읽기 전용 데이터 항목으로 내보내 숫자를 그대로 읽게 한다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -861,7 +861,7 @@ end;
   계열×값을 읽기 전용 데이터 항목으로 내보내 숫자를 그대로 읽게 한다.
   Id = 계열 인덱스 * CUIA_SERIES_SPAN + 값 인덱스. Row=계열, Col=값. }
 
-function TMiniChart.UIARole: TSCUIARole;
+function TMiniChart.UIARole: TUIARole;
 begin
   { 값을 격자로 읽을 수 있으니 데이터 표로 보고한다(그림으로 보고하면 읽을 것이 없다). }
   Result := urDataGrid;
@@ -888,7 +888,7 @@ begin
   Result := FCenterText;
 end;
 
-function TMiniChart.UIAPatterns: TSCUIAPatterns;
+function TMiniChart.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -935,7 +935,7 @@ begin
   { 차트 자체는 Invoke 대상이 아니다. }
 end;
 
-function TMiniChart.UIAToggleState: TSCUIAToggle;
+function TMiniChart.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -965,9 +965,9 @@ begin
   { 선택 항목이 아니다. }
 end;
 
-function TMiniChart.UIARange: TSCUIARange;
+function TMiniChart.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TMiniChart.UIARangeSetValue(const AValue: Double);
@@ -990,9 +990,9 @@ begin
   Result := False;
 end;
 
-function TMiniChart.UIAElements: TSCUIAElements;
+function TMiniChart.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   { 프로바이더가 메인 스레드에서 부른다 — 값 복사 스냅샷을 돌려준다. }
   Result := nil;
@@ -1008,7 +1008,7 @@ begin
   var LBotRight := ClientToScreen(Point(Width, Height));
   var LRect := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var S := 0 to FSeries.Count - 1 do
     begin
@@ -1016,7 +1016,7 @@ begin
 
       for var P := 0 to High(LSer.Values) do
       begin
-        var LE := Default(TSCUIAElement);
+        var LE := Default(TUIAElement);
         LE.Id := S * CUIA_SERIES_SPAN + P;
         LE.Role := urDataItem;
 

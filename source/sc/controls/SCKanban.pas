@@ -27,13 +27,13 @@ uses
   Winapi.Windows,  { MulDiv — 96DPI 논리값을 현재 DPI 로 }
   Winapi.Messages,
   Vcl.Controls,
-  SCAnimTypes,     { TSCEaseKind — 집기·안착·되돌아가기의 이징 }
-  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCAnimTypes,     { TEaseKind — 집기·안착·되돌아가기의 이징 }
+  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
   SCEdit,          { TEdit — 카드 제목 인라인 편집기 }
-  SCProperty,      { TSCProperty — 카드 모양 묶음(하위 객체) }
-  SCRichText,      { ISCRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
-  SCPrint,         { ISCPrintable — 인쇄 계약 }
+  SCProperty,      { TProperty — 카드 모양 묶음(하위 객체) }
+  SCRichText,      { IRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
+  SCPrint,         { IPrintable — 인쇄 계약 }
   SCScrollControl,
   SCBase,
   SCUIAProvider,
@@ -54,7 +54,7 @@ type
   ///   <para>여기서 안 되는 모양(그라디언트 카드·아바타·진행 막대)만 OwnerDraw 로 간다.</para>
   ///   <para>주의: <b>값은 96DPI 논리값</b>이다 — 그릴 때 현재 배율로 스케일한다.</para>
   /// </remarks>
-  TKanbanCardStyle = class(TSCProperty)
+  TKanbanCardStyle = class(TProperty)
   private
     FBorderColor: TColor;
     FBorderWidth: Single;
@@ -532,7 +532,7 @@ type
   ///   주의: <b>레인을 비워 두면 레인 머리글도 그리지 않는다</b> — 평범한 보드로 동작한다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TKanban = class(TScrollControl, ISCPrintable, ISCAccessible)
+  TKanban = class(TScrollControl, IPrintable, ISCAccessible)
   private
     FAllowDrag: Boolean;
     FCardGap: Integer;
@@ -734,25 +734,25 @@ type
     function  UIACardOf(AId: Integer): TKanbanCard; virtual;
 
     // ISCAccessible — 열(urGroup) → 레인(urGroup) → 카드(urListItem) 3계층.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -837,16 +837,16 @@ type
     function  MoveCard(ACard: TKanbanCard; AToColumn: TKanbanColumn;
       const AToLane: string = ''; AIndex: Integer = -1): Boolean;
 
-    { ISCPrintable — 열을 가로로 나눠 찍는다. }
+    { IPrintable — 열을 가로로 나눠 찍는다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>총 페이지 수. 열이 없으면 0.</returns>
     /// <remarks>주의: 보드는 <b>가로로만</b> 나눕니다. 세로로도 자르면 한 카드가 두 장에 걸쳐
     ///   반씩 나오는데, 목록과 달리 카드는 반쪽이 읽히지 않습니다.</remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
@@ -1029,7 +1029,7 @@ implementation
 uses
   System.SysUtils,
   System.Math,
-  System.Generics.Collections,   { TList<TSCUIAElement> — UIA 요소를 모을 때만 쓴다 }
+  System.Generics.Collections,   { TList<TUIAElement> — UIA 요소를 모을 때만 쓴다 }
   SCAnimate,       { TAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
   SCTheme,
   SCEvents;
@@ -4038,7 +4038,7 @@ begin
   end;
 end;
 
-function TKanban.UIAElements: TSCUIAElements;
+function TKanban.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -4049,7 +4049,7 @@ begin
 
   var LHeadH := MulDiv(FHeaderHeight, CurrentPPI, 96);
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var C := 0 to FColumns.Count - 1 do
     begin
@@ -4058,7 +4058,7 @@ begin
       var LColLeft := ColumnLeft(C) - ScrollLeft;
       var LColWidth := ColumnWidthOf(C);
 
-      var LColElem := Default(TSCUIAElement);
+      var LColElem := Default(TUIAElement);
       LColElem.Id := (C + 1) * KB_UIA_COL;
       LColElem.Role := urGroup;
       LColElem.Name := LColumn.Caption;
@@ -4108,7 +4108,7 @@ begin
 
         if FLanes.Count > 0 then
         begin
-          var LLaneElem := Default(TSCUIAElement);
+          var LLaneElem := Default(TUIAElement);
           LLaneElem.Id := LColElem.Id + (L + 1) * KB_UIA_LANE;
           LLaneElem.Role := urGroup;
           LLaneElem.Name := FLanes[L].Caption;
@@ -4141,7 +4141,7 @@ begin
         begin
           var LCard := LCards[S];
 
-          var LElem := Default(TSCUIAElement);
+          var LElem := Default(TUIAElement);
           LElem.Id := LColElem.Id + (L + 1) * KB_UIA_LANE + (S + 1);
           LElem.Role := urListItem;
           LElem.Name := UIACardName(LCard);
@@ -4267,15 +4267,15 @@ begin
   Result := NativeInt(FSelected);
 end;
 
-function TKanban.UIAPatterns: TSCUIAPatterns;
+function TKanban.UIAPatterns: TUIAPatterns;
 begin
-  { 루트는 선택 컨테이너 + 스크롤. upScroll 은 베이스(TScrollControl)의 ISCAccessibleScroll 이 처리한다. }
+  { 루트는 선택 컨테이너 + 스크롤. upScroll 은 베이스(TScrollControl)의 IAccessibleScroll 이 처리한다. }
   Result := [upSelection, upScroll];
 end;
 
-function TKanban.UIARange: TSCUIARange;
+function TKanban.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TKanban.UIARangeSetValue(const AValue: Double);
@@ -4288,7 +4288,7 @@ begin
   Result := True;
 end;
 
-function TKanban.UIARole: TSCUIARole;
+function TKanban.UIARole: TUIARole;
 begin
   { 열·레인·카드가 계층을 이루므로 트리로 낸다 — 목록으로 내면 3계층이 평평해진다. }
   Result := urTree;
@@ -4315,7 +4315,7 @@ begin
   Result := '';
 end;
 
-function TKanban.UIAToggleState: TSCUIAToggle;
+function TKanban.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;

@@ -76,24 +76,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — UIA 버튼(본체 클릭 시 Invoke → Click/OnClick 발생).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -427,7 +427,7 @@ begin
   end;
 end;
 
-function TChip.UIARole: TSCUIARole;
+function TChip.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -450,7 +450,7 @@ begin
   Result := '';
 end;
 
-function TChip.UIAPatterns: TSCUIAPatterns;
+function TChip.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -466,7 +466,7 @@ begin
   Click;
 end;
 
-function TChip.UIAToggleState: TSCUIAToggle;
+function TChip.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -486,7 +486,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TChip.UIAElements: TSCUIAElements;
+function TChip.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -521,9 +521,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TChip.UIARange: TSCUIARange;
+function TChip.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TChip.UIARangeSetValue(const AValue: Double);

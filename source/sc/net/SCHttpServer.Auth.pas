@@ -16,26 +16,26 @@ type
   /// <summary>
   ///   자격 증명 검증 콜백
   /// </summary>
-  TSCCredentialValidator = reference to function(
+  TCredentialValidator = reference to function(
     const AUser, APass: string): Boolean;
 
   /// <summary>
   ///   토큰 검증 콜백
   /// </summary>
-  TSCTokenValidator = reference to function(
+  TTokenValidator = reference to function(
     const AToken: string): TSCAuthResult;
 
   /// <summary>
   ///   API Key 소스
   /// </summary>
-  TSCApiKeySource = (aksHeader, aksQuery, aksBoth);
+  TApiKeySource = (aksHeader, aksQuery, aksBoth);
 
   /// <summary>
   ///   Basic Auth 인증
   /// </summary>
-  TSCBasicAuth = class(TInterfacedObject, ISCAuth)
+  TBasicAuth = class(TInterfacedObject, ISCAuth)
   private
-    FValidator: TSCCredentialValidator;
+    FValidator: TCredentialValidator;
     FFixedUser: string;
     FFixedPass: string;
     FUseFixed: Boolean;
@@ -43,7 +43,7 @@ type
     /// <summary>
     ///   콜백 기반 검증
     /// </summary>
-    constructor Create(AValidator: TSCCredentialValidator); overload;
+    constructor Create(AValidator: TCredentialValidator); overload;
     /// <summary>
     ///   고정 자격 증명
     /// </summary>
@@ -55,10 +55,10 @@ type
   /// <summary>
   ///   Bearer Token 인증
   /// </summary>
-  TSCBearerAuth = class(TInterfacedObject, ISCAuth)
+  TBearerAuth = class(TInterfacedObject, ISCAuth)
   private
     FFixedToken: string;
-    FValidator: TSCTokenValidator;
+    FValidator: TTokenValidator;
     FUseFixed: Boolean;
   public
     /// <summary>
@@ -68,7 +68,7 @@ type
     /// <summary>
     ///   콜백 기반 검증
     /// </summary>
-    constructor Create(AValidator: TSCTokenValidator); overload;
+    constructor Create(AValidator: TTokenValidator); overload;
     /// <summary>Bearer 토큰을 검사한다. 고정 토큰 또는 콜백으로 확인한다.</summary>
     function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
   end;
@@ -76,11 +76,11 @@ type
   /// <summary>
   ///   API Key 인증 (헤더 또는 쿼리)
   /// </summary>
-  TSCApiKeyAuth = class(TInterfacedObject, ISCAuth)
+  TApiKeyAuth = class(TInterfacedObject, ISCAuth)
   private
     FKeyName: string;
     FKeyValue: string;
-    FSource: TSCApiKeySource;
+    FSource: TApiKeySource;
   public
     /// <param name="AKeyName">
     ///   헤더명 또는 쿼리 파라미터명 (예: 'X-API-Key')
@@ -89,7 +89,7 @@ type
     ///   기대하는 키 값
     /// </param>
     constructor Create(const AKeyName, AKeyValue: string;
-      ASource: TSCApiKeySource = aksHeader);
+      ASource: TApiKeySource = aksHeader);
     /// <summary>API 키를 헤더 또는 쿼리에서 찾아 기대 값과 비교한다.</summary>
     function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
   end;
@@ -200,17 +200,17 @@ begin
   end;
 end;
 
-{ TSCBasicAuth }
+{ TBasicAuth }
 
-{$REGION 'TSCBasicAuth'}
-constructor TSCBasicAuth.Create(AValidator: TSCCredentialValidator);
+{$REGION 'TBasicAuth'}
+constructor TBasicAuth.Create(AValidator: TCredentialValidator);
 begin
   inherited Create;
   FValidator := AValidator;
   FUseFixed := False;
 end;
 
-constructor TSCBasicAuth.Create(const AUser, APass: string);
+constructor TBasicAuth.Create(const AUser, APass: string);
 begin
   inherited Create;
   FFixedUser := AUser;
@@ -218,7 +218,7 @@ begin
   FUseFixed := True;
 end;
 
-function TSCBasicAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TBasicAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;
@@ -252,26 +252,26 @@ begin
   end;
 end;
 
-{ TSCBearerAuth }
+{ TBearerAuth }
 
 {$ENDREGION}
 
-{$REGION 'TSCBearerAuth'}
-constructor TSCBearerAuth.Create(const AToken: string);
+{$REGION 'TBearerAuth'}
+constructor TBearerAuth.Create(const AToken: string);
 begin
   inherited Create;
   FFixedToken := AToken;
   FUseFixed := True;
 end;
 
-constructor TSCBearerAuth.Create(AValidator: TSCTokenValidator);
+constructor TBearerAuth.Create(AValidator: TTokenValidator);
 begin
   inherited Create;
   FValidator := AValidator;
   FUseFixed := False;
 end;
 
-function TSCBearerAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TBearerAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;
@@ -297,13 +297,13 @@ begin
     Result := FValidator(LToken);
 end;
 
-{ TSCApiKeyAuth }
+{ TApiKeyAuth }
 
 {$ENDREGION}
 
-{$REGION 'TSCApiKeyAuth'}
-constructor TSCApiKeyAuth.Create(const AKeyName, AKeyValue: string;
-  ASource: TSCApiKeySource);
+{$REGION 'TApiKeyAuth'}
+constructor TApiKeyAuth.Create(const AKeyName, AKeyValue: string;
+  ASource: TApiKeySource);
 begin
   inherited Create;
   FKeyName := AKeyName;
@@ -311,7 +311,7 @@ begin
   FSource := ASource;
 end;
 
-function TSCApiKeyAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TApiKeyAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;

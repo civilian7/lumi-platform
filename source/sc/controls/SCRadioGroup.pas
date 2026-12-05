@@ -37,8 +37,8 @@ type
     procedure ActivateItem(AIndex: Integer); override;
     /// <summary>화살표로 옮기는 것이 곧 선택이다(윈도우 라디오 그룹의 관용).</summary>
     procedure FocusItemChanged; override;
-    function  ItemUIARole: TSCUIARole; override;
-    function  ItemUIAPatterns: TSCUIAPatterns; override;
+    function  ItemUIARole: TUIARole; override;
+    function  ItemUIAPatterns: TUIAPatterns; override;
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -89,12 +89,12 @@ begin
   DoItemClick;
 end;
 
-function TRadioGroup.ItemUIARole: TSCUIARole;
+function TRadioGroup.ItemUIARole: TUIARole;
 begin
   Result := urRadioButton;
 end;
 
-function TRadioGroup.ItemUIAPatterns: TSCUIAPatterns;
+function TRadioGroup.ItemUIAPatterns: TUIAPatterns;
 begin
   Result := [upSelectionItem, upInvoke];
 end;

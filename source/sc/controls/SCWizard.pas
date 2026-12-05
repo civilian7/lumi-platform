@@ -130,7 +130,7 @@ type
   ///   여러 단계를 차례로 거치는 마법사 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWizard = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TWizard = class(TSCCustomControl, ISCAccessible, INavigateTarget)
   private
     { 96DPI 기준 논리값 — 쓰는 자리에서 Sc() 로 스케일한다. }
     const CHEADER_H = 64;
@@ -189,24 +189,24 @@ type
     procedure Resize; override;
 
     // ISCAccessible — 마법사 자체는 컨테이너(역할만). 안의 컨트롤이 각자 노출된다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -229,9 +229,9 @@ type
 
     /// <summary>이전 단계로 돌아갑니다. 첫 단계면 아무 일도 하지 않습니다.</summary>
     procedure GoBack;
-    /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 할 수 있는가(INavigateTarget).</summary>
     function  CanNavigate(ACommand: TNavigateCommand): Boolean;
-    /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
+    /// <summary>이동 명령을 수행한다(INavigateTarget).</summary>
     procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>지정한 단계로 바로 갑니다(검증 이벤트는 그대로 발생합니다).</summary>
@@ -1050,7 +1050,7 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TWizard.UIARole: TSCUIARole;
+function TWizard.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -1074,7 +1074,7 @@ begin
   Result := Format('%d / %d', [FActiveIndex + 1, FPages.Count]);
 end;
 
-function TWizard.UIAPatterns: TSCUIAPatterns;
+function TWizard.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1089,7 +1089,7 @@ begin
   { 컨테이너라 실행할 것이 없다. }
 end;
 
-function TWizard.UIAToggleState: TSCUIAToggle;
+function TWizard.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1109,7 +1109,7 @@ begin
   { 읽기 전용이다. }
 end;
 
-function TWizard.UIAElements: TSCUIAElements;
+function TWizard.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1140,9 +1140,9 @@ procedure TWizard.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TWizard.UIARange: TSCUIARange;
+function TWizard.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TWizard.UIARangeSetValue(const AValue: Double);
@@ -1162,7 +1162,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TWizard (ISCNavigateTarget)'}
+{$REGION 'TWizard (INavigateTarget)'}
 function TWizard.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   case ACommand of

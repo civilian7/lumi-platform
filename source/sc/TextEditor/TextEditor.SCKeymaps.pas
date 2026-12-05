@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>고를 수 있는 키맵 하나.</summary>
-  TSCEditorKeymapInfo = record
+  TEditorKeymapInfo = record
     /// <summary>식별자 — 설정에 남는 값이다(예: <c>visualstudio</c>).</summary>
     Name: string;
     /// <summary>설정 화면에 보일 이름.</summary>
@@ -44,10 +44,10 @@ type
     FileName: string;
   end;
 
-  TSCEditorKeymapInfos = TArray<TSCEditorKeymapInfo>;
+  TEditorKeymapInfos = TArray<TEditorKeymapInfo>;
 
   /// <summary>글쇠를 매길 수 있는 명령 하나.</summary>
-  TSCEditorCommandInfo = record
+  TEditorCommandInfo = record
     /// <summary><c>TKeyCommands</c> 의 값.</summary>
     Id: Integer;
     /// <summary>JSON 과 설정에 쓰는 짧은 이름(예: <c>DeleteLine</c>).</summary>
@@ -58,7 +58,7 @@ type
     Category: string;
   end;
 
-  TSCEditorCommandInfos = TArray<TSCEditorCommandInfo>;
+  TEditorCommandInfos = TArray<TEditorCommandInfo>;
 
   /// <summary>앱(셸)이 들고 있는 글쇠 하나 — 충돌 검사에 넘긴다.</summary>
   /// <remarks>
@@ -66,7 +66,7 @@ type
   ///   것이라 글쇠 표에 없고, 그래서 사용자가 배치를 바꿔도 <b>그 자리만 옛 약속</b>으로
   ///   남는다. 앱이 자기 목록을 넘겨 주어야 두 층을 견줄 수 있다.
   /// </remarks>
-  TSCEditorHostKey = record
+  TEditorHostKey = record
     /// <summary>가상 글쇠 코드.</summary>
     Key: Word;
     /// <summary>보조키.</summary>
@@ -75,7 +75,7 @@ type
     Caption: string;
     /// <summary>앱이 <b>가로채는가</b> — 편집기로 넘기지 않는가.</summary>
     /// <remarks>주의: 이 값이 곧 <b>사고의 종류</b>를 가른다: 가로채면 편집기 명령이 <b>죽고</b>,
-    ///   넘기면 메뉴에 적힌 글자가 <b>거짓말</b>이 된다(<see cref="TSCEditorClashKind"/>).</remarks>
+    ///   넘기면 메뉴에 적힌 글자가 <b>거짓말</b>이 된다(<see cref="TEditorClashKind"/>).</remarks>
     Grabs: Boolean;
     /// <summary>이 앱 명령이 <b>편집기의 그 명령을 그대로 비추는</b> 것이면 그 값. 아니면 0.</summary>
     /// <remarks>
@@ -87,10 +87,10 @@ type
     Mirrors: TTextEditorCommand;
   end;
 
-  TSCEditorHostKeys = TArray<TSCEditorHostKey>;
+  TEditorHostKeys = TArray<TEditorHostKey>;
 
   /// <summary>겹쳤을 때 <b>무슨 일이 일어나는가</b>.</summary>
-  TSCEditorClashKind = (
+  TEditorClashKind = (
     /// <summary>앱이 가로채 <b>편집기 명령이 죽는다</b>.</summary>
     /// <remarks>주의: 가장 나쁜 쪽이다. 볼랜드 배치의 <c>Ctrl+S</c>(커서 왼쪽)를 「저장」이
     ///   가져가면 그 배치의 핵심인 다이아몬드가 통째로 무너진다.</remarks>
@@ -102,9 +102,9 @@ type
   );
 
   /// <summary>앱 글쇠와 편집기 배치가 겹친 한 건.</summary>
-  TSCEditorKeyClash = record
+  TEditorKeyClash = record
     /// <summary>무슨 일이 일어나는가.</summary>
-    Kind: TSCEditorClashKind;
+    Kind: TEditorClashKind;
     /// <summary>겹친 글쇠(<c>Ctrl+S</c>).</summary>
     Text: string;
     /// <summary>앱 쪽 이름.</summary>
@@ -117,7 +117,7 @@ type
     EditorCommand: Integer;
   end;
 
-  TSCEditorKeyClashes = TArray<TSCEditorKeyClash>;
+  TEditorKeyClashes = TArray<TEditorKeyClash>;
 
 {$REGION '키맵 파일'}
 /// <summary>키맵 파일을 찾을 폴더. 비우면 다음에 읽을 때 <b>기본 자리에서 다시 찾는다</b>.</summary>
@@ -131,7 +131,7 @@ procedure SCEditorKeymapSetDir(const AValue: string);
 ///   주의: <b>목록이 비지 않게 한다</b> — 설정 화면의 고르는 칸이 통째로 비면 사용자는 기능이
 ///   고장 났다고 읽는다. 파일을 못 찾으면 코드가 가진 기본 배치를 <c>default</c> 로 낸다.
 /// </remarks>
-function  SCEditorKeymapList: TSCEditorKeymapInfos;
+function  SCEditorKeymapList: TEditorKeymapInfos;
 
 /// <summary>그 이름의 키맵이 있는가.</summary>
 function  SCEditorKeymapExists(const AName: string): Boolean;
@@ -160,7 +160,7 @@ function  SCEditorKeymapApply(AKeyCommands: TTextEditorKeyCommands; const AName:
 ///   <c>Ctrl+K, Ctrl+C</c> 가 통째로 죽는다(<see cref="TTextEditorKeyCommands.IsBound"/>).</para>
 /// </remarks>
 function  SCEditorKeymapClashes(AKeyCommands: TTextEditorKeyCommands;
-  const AHostKeys: TSCEditorHostKeys): TSCEditorKeyClashes;
+  const AHostKeys: TEditorHostKeys): TEditorKeyClashes;
 
 /// <summary>이 배치를 <b>고르면</b> 앱 글쇠와 몇 개가 겹치는지.</summary>
 /// <param name="AKeymapName">재 볼 배치 이름.</param>
@@ -174,12 +174,12 @@ function  SCEditorKeymapClashes(AKeyCommands: TTextEditorKeyCommands;
 ///   편집기의 글쇠 표를 <c>uses</c> 하는 것은 그 화면이 알아야 할 것보다 많다.</para>
 /// </remarks>
 function  SCEditorKeymapClashCount(const AKeymapName: string;
-  const AHostKeys: TSCEditorHostKeys): Integer;
+  const AHostKeys: TEditorHostKeys): Integer;
 {$ENDREGION}
 
 {$REGION '명령 사전'}
 /// <summary>글쇠를 매길 수 있는 명령 전부(묶음 → 이름 차례).</summary>
-function  SCEditorCommandCatalog: TSCEditorCommandInfos;
+function  SCEditorCommandCatalog: TEditorCommandInfos;
 
 /// <summary>짧은 이름으로 명령 값을 찾는다. 없으면 <c>-1</c>.</summary>
 function  SCEditorCommandId(const AName: string): Integer;
@@ -377,7 +377,7 @@ uses
   System.Generics.Collections,
   System.UITypes,
   SCJson,          { 프로젝트 표준 JSON — RTL 판은 한글을 \uXXXX 로 부풀린다 }
-  SCJsonHelpers,   { TSCJsonHelper — TryParseObj·PathArr·SafeStr 은 여기 있다 }
+  SCJsonHelpers,   { TJsonHelper — TryParseObj·PathArr·SafeStr 은 여기 있다 }
   SCLang;
 {$ENDREGION}
 
@@ -393,7 +393,7 @@ type
 
   TKeymapFile = class
   public
-    Info: TSCEditorKeymapInfo;
+    Info: TEditorKeymapInfo;
     Inherits: string;
     Bindings: TArray<TKeymapBinding>;
     /// <summary>이 프리셋이 <b>글쇠를 떼어 낸</b> 명령들.</summary>
@@ -808,7 +808,7 @@ end;
 {$ENDREGION}
 
 {$REGION '명령 사전 조회'}
-function SCEditorCommandCatalog: TSCEditorCommandInfos;
+function SCEditorCommandCatalog: TEditorCommandInfos;
 begin
   SetLength(Result, Length(COMMAND_DEFS));
 
@@ -898,7 +898,7 @@ function LoadFile(const APath: string): TKeymapFile;
 begin
   Result := nil;
 
-  var LRoot := TSCJsonHelper.TryParseObj(TFile.ReadAllText(APath, TEncoding.UTF8));
+  var LRoot := TJsonHelper.TryParseObj(TFile.ReadAllText(APath, TEncoding.UTF8));
 
   if not Assigned(LRoot) then
   begin
@@ -1098,7 +1098,7 @@ begin
   GReady := False;
 end;
 
-function SCEditorKeymapList: TSCEditorKeymapInfos;
+function SCEditorKeymapList: TEditorKeymapInfos;
 begin
   EnsureReady;
 
@@ -1234,7 +1234,7 @@ begin
 end;
 
 function SCEditorKeymapClashes(AKeyCommands: TTextEditorKeyCommands;
-  const AHostKeys: TSCEditorHostKeys): TSCEditorKeyClashes;
+  const AHostKeys: TEditorHostKeys): TEditorKeyClashes;
 begin
   Result := nil;
 
@@ -1267,13 +1267,13 @@ begin
     end;
 
     { 주의: <b>같은 일이면 겹친 것이 아니다</b> — 「실행 취소 Ctrl+Z」는 메뉴에도 표에도 있는
-      것이 정상이다(<see cref="TSCEditorHostKey.Mirrors"/>). }
+      것이 정상이다(<see cref="TEditorHostKey.Mirrors"/>). }
     if (LCommand >= 0) and (LHost.Mirrors <> 0) and (LCommand = LHost.Mirrors) then
     begin
       Continue;
     end;
 
-    var LClash: TSCEditorKeyClash;
+    var LClash: TEditorKeyClash;
 
     if LHost.Grabs then
     begin
@@ -1299,7 +1299,7 @@ begin
 end;
 
 function SCEditorKeymapClashCount(const AKeymapName: string;
-  const AHostKeys: TSCEditorHostKeys): Integer;
+  const AHostKeys: TEditorHostKeys): Integer;
 begin
   var LProbe := TTextEditorKeyCommands.Create(nil);
   try

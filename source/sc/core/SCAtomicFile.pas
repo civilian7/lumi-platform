@@ -20,7 +20,7 @@ uses
 
 type
   /// <summary>텍스트와 바이트 배열을 임시 파일에 먼저 쓴 뒤 대상 경로에 원자적으로 저장한다.</summary>
-  TSCAtomicFile = class
+  TAtomicFile = class
   public
     /// <summary>
     ///   TStrings 를 원자적으로 저장 (UTF-8).
@@ -150,9 +150,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCAtomicFile'}
+{$REGION 'TAtomicFile'}
 
-class procedure TSCAtomicFile.SaveStrings(const APath: string; AStrings: TStrings);
+class procedure TAtomicFile.SaveStrings(const APath: string; AStrings: TStrings);
 begin
   if (APath = '') or (AStrings = nil) then
     Exit;
@@ -175,7 +175,7 @@ begin
   ReplaceTarget(LTmp, APath);
 end;
 
-class procedure TSCAtomicFile.WriteAllBytes(const APath: string; const ABytes: TBytes);
+class procedure TAtomicFile.WriteAllBytes(const APath: string; const ABytes: TBytes);
 begin
   if APath = '' then
     Exit;
@@ -198,7 +198,7 @@ begin
   ReplaceTarget(LTmp, APath);
 end;
 
-class procedure TSCAtomicFile.WriteAllText(const APath, AContent: string; AWriteBOM: Boolean);
+class procedure TAtomicFile.WriteAllText(const APath, AContent: string; AWriteBOM: Boolean);
 begin
   if APath = '' then
     Exit;

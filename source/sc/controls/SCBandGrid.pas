@@ -1123,7 +1123,7 @@ end;
 
 function TBandGrid.SaveLayout: string;
 begin
-  var LRoot := TSCJsonHelper.TryParseObj(inherited SaveLayout);
+  var LRoot := TJsonHelper.TryParseObj(inherited SaveLayout);
   if LRoot = nil then
   begin
     LRoot := TJsonObject.Create;
@@ -1164,7 +1164,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(AJson);
+  var LRoot := TJsonHelper.TryParseObj(AJson);
   if LRoot = nil then
   begin
     Exit;

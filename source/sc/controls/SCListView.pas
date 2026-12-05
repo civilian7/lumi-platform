@@ -25,11 +25,11 @@ uses
   SCDirect2D,
   SCGlyphs,
   SCImageList,
-  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
-  SCPrint,         { ISCPrintable — 인쇄 계약 }
+  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
+  SCPrint,         { IPrintable — 인쇄 계약 }
   SCScrollControl,
   SCTheme,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -260,8 +260,8 @@ type
   ///   전환합니다. 아이콘은 ItemIconBitmap 오버라이드로 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TListView = class(TScrollControl, ISCAccessible, ISCAccessibleSelectionState,
-    ISCPrintable, ISCEditTarget, ISCExportTarget)
+  TListView = class(TScrollControl, ISCAccessible, IAccessibleSelectionState,
+    IPrintable, IEditTarget, IExportTarget)
   private
     { 96DPI 기준 논리 크기 상수 }
     { 헤더 높이는 공용 표준을 쓴다(SCBase.SC_HEADER_HEIGHT) — 따로 두면 TGrid 와 나란히
@@ -394,27 +394,27 @@ type
     function  IndexAt(AX, AY: Integer): Integer;
 
     // ISCAccessible — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
-    { ISCAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
-    function  UIASelectedElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
+    { IAccessibleSelectionState — 선택 항목은 스크롤 밖이어도 보고한다. }
+    function  UIASelectedElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -506,7 +506,7 @@ type
     /// </remarks>
     procedure EnsureVisible(AIndex: Integer);
 
-    { ISCPrintable — 보이는 컬럼을 표로 인쇄한다(머리글은 페이지마다 반복). }
+    { IPrintable — 보이는 컬럼을 표로 인쇄한다(머리글은 페이지마다 반복). }
     /// <summary>지면에 맞춰 배치를 계산하고 총 페이지 수를 돌려줍니다.</summary>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>한 페이지를 그립니다.</summary>
@@ -549,9 +549,9 @@ type
     ///   <para>값 안의 구분자·따옴표·줄바꿈은 큰따옴표로 감싸고 따옴표는 두 번 적어 피합니다(RFC 4180).</para>
     /// </remarks>
     procedure ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
-    /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
+    /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;
-    /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
+    /// <summary>파일로 내보낸다(IExportTarget).</summary>
     procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>고른 항목을 탭으로 구분해 클립보드에 넣습니다.</summary>
     /// <remarks>
@@ -560,7 +560,7 @@ type
     /// </remarks>
     procedure CopyToClipboard;
 
-    // ISCEditTarget — 목록은 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
+    // IEditTarget — 목록은 읽기 전용이라 복사·전체 선택만 참을 돌려준다.
     /// <summary>항상 False — 읽기 전용 목록이다.</summary>
     function  CanCut: Boolean;
     /// <summary>고른 항목이 하나 이상이면 True.</summary>
@@ -3358,7 +3358,7 @@ begin
 
   { 주의: TryParseObj 는 깨진 JSON 에 예외 대신 nil 을 준다 — 저장해 둔 레이아웃이
     망가져 있어도 화면은 기본값으로 떠야 한다. }
-  var LRoot := TSCJsonHelper.TryParseObj(AJson);
+  var LRoot := TJsonHelper.TryParseObj(AJson);
   if LRoot = nil then
   begin
     Exit;
@@ -4025,7 +4025,7 @@ begin
   end;
 end;
 
-function TListView.UIARole: TSCUIARole;
+function TListView.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -4050,7 +4050,7 @@ begin
   Result := FSelectedIndex;
 end;
 
-function TListView.UIAPatterns: TSCUIAPatterns;
+function TListView.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -4065,7 +4065,7 @@ begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TListView.UIAToggleState: TSCUIAToggle;
+function TListView.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -4085,14 +4085,14 @@ begin
   // no-op.
 end;
 
-function TListView.UIASelectedElements: TSCUIAElements;
+function TListView.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 항목만 담는다 — 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽힌다. 여기서는 화면 여부와 무관하게 낸다.
     다중 선택이므로 전부 훑되, 담는 것은 선택된 것뿐이라 비용이 작다. }
   Result := nil;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -4105,7 +4105,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.ParentId := -1;
       LElement.Role := urListItem;
@@ -4127,9 +4127,9 @@ begin
   end;
 end;
 
-function TListView.UIAElements: TSCUIAElements;
+function TListView.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LFirst: Integer;
   LLast: Integer;
 begin
@@ -4155,7 +4155,7 @@ begin
     VisibleRange(LFirst, LLast);
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := LFirst to LLast do
     begin
@@ -4168,7 +4168,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := FItems[I].Caption;
@@ -4237,10 +4237,10 @@ begin
   // 리스트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TListView.UIARange: TSCUIARange;
+function TListView.UIARange: TUIARange;
 begin
   // 리스트뷰는 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TListView.UIARangeSetValue(const AValue: Double);
@@ -4309,7 +4309,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TListView (ISCEditTarget)'}
+{$REGION 'TListView (IEditTarget)'}
 function TListView.CanCut: Boolean;
 begin
   Result := False;
@@ -4361,7 +4361,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TListView (ISCExportTarget)'}
+{$REGION 'TListView (IExportTarget)'}
 function TListView.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := AFormat in [exCsv, exHtml];

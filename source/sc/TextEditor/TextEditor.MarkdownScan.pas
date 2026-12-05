@@ -33,12 +33,12 @@ type
     Line: Integer;
   end;
 
-  TSCMdHeadings = TArray<TMdHeading>;
+  TMdHeadings = TArray<TMdHeading>;
 
   /// <summary>접을 수 있는 구간 하나.</summary>
   /// <remarks>주의: 줄 번호는 <b>0부터</b>다 — 편집기의 <c>AddD2DFoldRange</c> 가 그 셈을 쓴다.
   ///   <para>주의: <c>ToLine</c> 은 <b>포함</b>이다. 접으면 <c>FromLine</c> 만 남고 그 아래가 숨는다.</para></remarks>
-  TSCMdFoldRange = record
+  TMdFoldRange = record
     /// <summary>구간의 첫 줄(접어도 이 줄은 보인다).</summary>
     FromLine: Integer;
     /// <summary>구간의 마지막 줄(포함).</summary>
@@ -47,10 +47,10 @@ type
     Level: Integer;
   end;
 
-  TSCMdFoldRanges = TArray<TSCMdFoldRange>;
+  TMdFoldRanges = TArray<TMdFoldRange>;
 
   /// <summary>[SC] 울타리 코드 블록 안에서 그 줄이 맡은 자리.</summary>
-  TSCMdFenceRole = (
+  TMdFenceRole = (
     /// <summary>코드 블록 밖.</summary>
     mfrNone,
     /// <summary>여는 울타리 줄(정보 문자열이 붙을 수 있다).</summary>
@@ -65,7 +65,7 @@ type
   /// <remarks>주의: <b>「본문」 기준이 무엇인지가 이 레코드의 전부다</b> — 코드 블록 안의 글자는
   ///   낱말·글자 수에서 <b>뺀다</b>. 코드는 읽는 글이 아니라서, 넣으면 「읽는 시간」이
   ///   엉뚱하게 부풀고 사람이 셈한 값과 어긋난다.</remarks>
-  TSCMdDocStats = record
+  TMdDocStats = record
     /// <summary>전체 줄 수(빈 줄 포함).</summary>
     Lines: Integer;
     /// <summary>본문 글자 수(공백 포함, 코드 블록 제외).</summary>
@@ -110,7 +110,7 @@ type
 ///   <para>주의: <c>===</c> 는 1단계, <c>---</c> 는 2단계다. 밑줄 바로 위가 <b>비어 있지 않은
 ///   보통 글</b>일 때만이고, ATX 제목·울타리·목록 위에서는 밑줄이 아니다.</para>
 /// </remarks>
-function SCMdScanHeadings(const AText: string): TSCMdHeadings;
+function SCMdScanHeadings(const AText: string): TMdHeadings;
 
 /// <summary>접을 수 있는 구간을 훑는다 — 제목 구역·울타리 코드 블록·표·앞맺음.</summary>
 /// <param name="AText">문서 원문(마크다운).</param>
@@ -126,7 +126,7 @@ function SCMdScanHeadings(const AText: string): TSCMdHeadings;
 ///   <para>주의: 한 줄짜리는 내지 않는다(<c>ToLine &gt; FromLine</c>). 접어도 숨을 것이 없는데 표시만
 ///   생기면 거터가 지저분해진다.</para>
 /// </remarks>
-function SCMdScanFoldRanges(const AText: string): TSCMdFoldRanges;
+function SCMdScanFoldRanges(const AText: string): TMdFoldRanges;
 
 /// <summary>밑줄식(Setext) 제목이 차지한 줄을 <b>줄 번호마다</b> 표시한다.</summary>
 /// <param name="AText">문서 원문(마크다운).</param>
@@ -175,17 +175,17 @@ function SCMdScanFenceLines(const AText: string): TArray<Boolean>;
 /// <returns>줄 수만큼의 배열. <see cref="SCMdScanFenceLines"/> 가 True 인 줄은 <c>mfrNone</c> 이 아니다.</returns>
 /// <remarks>주의: 실시간 미리보기가 울타리 줄을 감추고 블록에 테두리를 두르려면 여는 줄과 닫는 줄을 갈라야
 ///   한다 — 줄 모양만으로는 알 수 없다(<see cref="SCMdIsFenceLine"/>). 닫히지 않은 블록은 닫는 줄이 없다.</remarks>
-function SCMdScanFenceRoles(const AText: string): TArray<TSCMdFenceRole>;
+function SCMdScanFenceRoles(const AText: string): TArray<TMdFenceRole>;
 
 /// <summary>원문을 훑어 문서 정보를 낸다.</summary>
 /// <param name="AText">문서 원문(마크다운).</param>
-function SCMdScanStats(const AText: string): TSCMdDocStats;
+function SCMdScanStats(const AText: string): TMdDocStats;
 
 /// <summary>읽는 데 걸릴 만한 시간(분). <b>0 이면 1분 미만</b>.</summary>
 /// <param name="AStats">앞서 잰 값.</param>
 /// <remarks>주의: 한글은 분당 500자쯤으로 잡는다 — 낱말로 세면 띄어쓰기가 적은 글이 실제보다
 ///   짧게 나온다. 어림값이라 창에도 「약」을 붙여 적는다.</remarks>
-function SCMdReadingMinutes(const AStats: TSCMdDocStats): Integer;
+function SCMdReadingMinutes(const AStats: TMdDocStats): Integer;
 
 implementation
 
@@ -661,7 +661,7 @@ begin
 end;
 
 // [SC] 실시간 미리보기 — SCMdScanFenceLines 와 같은 걸음에 갈래만 더 남긴다.
-function SCMdScanFenceRoles(const AText: string): TArray<TSCMdFenceRole>;
+function SCMdScanFenceRoles(const AText: string): TArray<TMdFenceRole>;
 begin
   var LLines := SplitLines(AText);
 
@@ -703,7 +703,7 @@ begin
 end;
 
 { 구간 하나를 담는다 — 한 줄짜리는 버린다(접어도 숨을 것이 없는데 표시만 생긴다). }
-procedure AddFoldRange(var AList: TSCMdFoldRanges; var ACount: Integer;
+procedure AddFoldRange(var AList: TMdFoldRanges; var ACount: Integer;
   AFrom, ATo, ALevel, AMaxLine: Integer);
 begin
   if (AFrom < 0) or (ATo <= AFrom) or (ATo > AMaxLine) then
@@ -729,11 +729,11 @@ begin
   end;
 end;
 
-function SCMdScanFoldRanges(const AText: string): TSCMdFoldRanges;
+function SCMdScanFoldRanges(const AText: string): TMdFoldRanges;
 var
   LOpenLine: TArray<Integer>;    { 아직 닫히지 않은 제목 구역의 시작 줄 }
   LOpenLevel: TArray<Integer>;   { 그 구역의 수준 }
-  LResult: TSCMdFoldRanges;
+  LResult: TMdFoldRanges;
   LCount: Integer;
 begin
   var LLines := SplitLines(AText);
@@ -931,10 +931,10 @@ begin
   end;
 end;
 
-function SCMdScanHeadings(const AText: string): TSCMdHeadings;
+function SCMdScanHeadings(const AText: string): TMdHeadings;
 begin
   var LLines := SplitLines(AText);
-  var LResult: TSCMdHeadings := nil;
+  var LResult: TMdHeadings := nil;
   var LCount := 0;
 
   SetLength(LResult, Length(LLines));
@@ -986,9 +986,9 @@ begin
   Result := LResult;
 end;
 
-function SCMdScanStats(const AText: string): TSCMdDocStats;
+function SCMdScanStats(const AText: string): TMdDocStats;
 begin
-  Result := Default(TSCMdDocStats);
+  Result := Default(TMdDocStats);
 
   var LLines := SplitLines(AText);
   Result.Lines := Length(LLines);
@@ -1121,7 +1121,7 @@ begin
   end;
 end;
 
-function SCMdReadingMinutes(const AStats: TSCMdDocStats): Integer;
+function SCMdReadingMinutes(const AStats: TMdDocStats): Integer;
 begin
   Result := AStats.CharsNoSpace div READ_CHARS_PER_MIN;
 end;

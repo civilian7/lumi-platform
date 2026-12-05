@@ -28,7 +28,7 @@ uses
   SCRangeControls,  { TSlider · TProgressBar — spkZoom · spkProgress 가 담는 컨트롤 }
   SCSliderDecor,    { TSliderValuePos — svpDrag(끄는 동안에만 값 말풍선) }
   SCLog,   { TLogEntry/TLogLevels — LogFollow 프로퍼티 타입 }
-  SCAsync,          { ISCAliveToken — 예약한 콜백의 UAF 가드 }
+  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCTheme,
   SCDirect2D,
   SCUIAProvider,
@@ -44,7 +44,7 @@ type
   ///   DB 연결·커밋 모드·녹화 등 앱 고유 상태는 포함하지 않는다 — 앱은 TStatusBar 를 상속한 하위
   ///   클래스에서 이 표준 API 위에 자체 로직을 구현한다.
   /// </summary>
-  ISCStatusService = interface
+  IStatusService = interface
     ['{E5F6A7B8-C9D0-1234-EFAB-555555555555}']
     /// <summary>메시지 패널('message')에 텍스트 설정. AForceFlush: UI 메시지 펌프 강제.</summary>
     procedure SetMessage(const AText: string; AForceFlush: Boolean = False);
@@ -136,7 +136,7 @@ type
   ///   상속하고, 상태바 고유 속성(Tab/Active/Dimmed/AutoWidth/ShowSeparator 등)을 추가합니다.
   ///   라벨은 Text 속성으로 다루며 내부적으로 상속 Caption 에 매핑됩니다.
   /// </summary>
-  TStatusPanel = class(TBarItem, ISCBlinkable)
+  TStatusPanel = class(TBarItem, IBlinkable)
   private
     FActionLink: TItemActionLink;
     FActive: Boolean;
@@ -199,7 +199,7 @@ type
     function  GetZoomPercent: Integer;
     procedure SetZoomPercent(AValue: Integer);
     procedure SetText(const AValue: string);
-    { ISCBlinkable }
+    { IBlinkable }
     procedure BlinkTick(AVisible: Boolean);
     function  GetAction: TBasicAction;
     procedure SetAction(AValue: TBasicAction);
@@ -391,16 +391,16 @@ type
 
   /// <summary>
   ///   상태표시줄 컨트롤. 좌/우 정렬 패널, AutoWidth 채움, 사이즈그립, 블링크,
-  ///   키보드 상태 패널, ISCStatusService 를 제공합니다.
+  ///   키보드 상태 패널, IStatusService 를 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TStatusBar = class(TCustomBar, ISCStatusService, ISCAccessible)
+  TStatusBar = class(TCustomBar, IStatusService, ISCAccessible)
   private
     const TIMER_KEYBOARD = 100;
   private
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
-      (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
-    FAlive: ISCAliveToken;
+      (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
+    FAlive: IAliveToken;
     FColors: TStatusBarColors;
     FKeyboardState: Boolean;
     FLeftPadding: Integer;
@@ -463,7 +463,7 @@ type
 
     function  EnsurePanel(const AName: string): TStatusPanel;
 
-    { ISCStatusService (표준 범용) }
+    { IStatusService (표준 범용) }
     procedure ClearMessage(AForceFlush: Boolean = True);
     procedure SetMessage(const AText: string; AForceFlush: Boolean = False);
     procedure SetPanel(const AName, AText: string);
@@ -476,24 +476,24 @@ type
     { 이벤트 디스패처 — 메서드 포인터판 먼저, 익명판 나중에 부른다(SCEvents 규약). }
     procedure DoMessageClick; virtual;
     // ISCAccessible — UIA 상태표시줄(urStatusBar + 패널 urText 항목) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1492,7 +1492,7 @@ begin
   { 주의: TThread.Queue 로 넘기고 그 안에서 <b>FLogFollow 를 다시 확인</b>하는 것으로는 막지
     못한다 — 상태바가 사라졌으면 <b>그 필드를 읽는 것 자체가 해제된 객체 접근</b>이다.
     표식은 참조 카운트로 살아 있으므로 안전하게 물어볼 수 있다. }
-  TSCAsync.PostAlive(FAlive,
+  TAsync.PostAlive(FAlive,
     procedure
     begin
       // 표시부터 내린다 — 이 뒤에 들어온 건은 새 갱신을 넣는다.
@@ -1549,7 +1549,7 @@ end;
 
 constructor TStatusBar.Create(AOwner: TComponent);
 begin
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FLogPendingLock := TObject.Create;
   FLogPending := TStringList.Create;
   inherited Create(AOwner);
@@ -1589,7 +1589,7 @@ begin
   end;
 
   { 1번 — 메시지. AutoWidth 가 「나머지를 다 먹는다」이므로 폼 너비에서 다른 패널을
-    뺀 만큼 차지한다. 이름 'message' 는 ISCStatusService 가 찾는 이름이다. }
+    뺀 만큼 차지한다. 이름 'message' 는 IStatusService 가 찾는 이름이다. }
   { 주의: 글자는 넣지 않는다 — 빈 메시지 패널은 IdleText 를 그려 보이고(DisplayText), 문구를
     넣으면 그 화면 문구가 .dfm 에 실린다. }
   var LMsg := LPanels.Add('message');
@@ -2540,7 +2540,7 @@ begin
   end;
 end;
 
-{ ---- ISCStatusService ---- }
+{ ---- IStatusService ---- }
 
 { 이름으로 패널을 찾거나(없으면) 생성한다 — 범용 SetPanel/SetMessage 의 공통 헬퍼. }
 function TStatusBar.EnsurePanel(const AName: string): TStatusPanel;
@@ -2883,7 +2883,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TStatusBar UIA'}
-function TStatusBar.UIARole: TSCUIARole;
+function TStatusBar.UIARole: TUIARole;
 begin
   Result := urStatusBar;
 end;
@@ -2903,7 +2903,7 @@ begin
   Result := '';
 end;
 
-function TStatusBar.UIAPatterns: TSCUIAPatterns;
+function TStatusBar.UIAPatterns: TUIAPatterns;
 begin
   // 패널은 텍스트 표시만 — 상호작용 패턴 없음.
   Result := [];
@@ -2919,7 +2919,7 @@ begin
   // 상태표시줄 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TStatusBar.UIAToggleState: TSCUIAToggle;
+function TStatusBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2939,9 +2939,9 @@ begin
   // no-op.
 end;
 
-function TStatusBar.UIAElements: TSCUIAElements;
+function TStatusBar.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LPanels: TStatusPanels;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 각 패널을 urText 항목으로 값복사 스냅샷 반환.
@@ -2955,7 +2955,7 @@ begin
   // 최신 패널 Bounds 확보(Paint 전 호출 대비) — Bounds 만 재계산하는 부작용 없는 헬퍼.
   LayoutPanels;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to LPanels.Count - 1 do
     begin
@@ -2968,7 +2968,7 @@ begin
       var LTopLeft := ClientToScreen(LPanel.Bounds.TopLeft);
       var LBotRight := ClientToScreen(LPanel.Bounds.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urText;
       LElement.Name := LPanel.Text;
@@ -3038,10 +3038,10 @@ begin
   // no-op.
 end;
 
-function TStatusBar.UIARange: TSCUIARange;
+function TStatusBar.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TStatusBar.UIARangeSetValue(const AValue: Double);

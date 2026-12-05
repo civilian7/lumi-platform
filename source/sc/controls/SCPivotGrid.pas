@@ -124,7 +124,7 @@ type
   ///   따라가고, 본문만 양방향으로 가상화 렌더링한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPivotGrid = class(TScrollControl, ISCAccessible, ISCViewTarget, ISCExportTarget)
+  TPivotGrid = class(TScrollControl, ISCAccessible, IViewTarget, IExportTarget)
   private
     FChangeListeners: TList<TNotifyEvent>;
     FColWidth: Integer;            // 기본 폭(사용자가 따로 정하지 않은 열)
@@ -247,25 +247,25 @@ type
 
     { ISCAccessible — 루트는 urDataGrid. UIAElements 는 보이는 범위의 행 헤더·열 헤더·셀만
       fragment 로 낸다(전체를 내면 수만 개가 된다). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -288,19 +288,19 @@ type
     ///   전부 복사해 두므로, 내보내는 도중 피벗 구성을 바꿔도 이미 만든 소스는 영향받지 않는다.
     /// </summary>
     /// <returns>행 헤더 1개 + 전체 열 라인 수만큼의 컬럼을 가진 forward-only 소스(스크롤 위치와 무관)</returns>
-    function  CreateExportSource: ISCExportSource;
+    function  CreateExportSource: IExportSource;
 
     /// <summary>
     ///   지금 보이는 피벗 표를 파일로 내보냅니다. 형식은 이름으로 고릅니다.
     /// </summary>
     /// <param name="AFormat">형식 이름 — 'csv'·'tsv'·'html'·'json'·'markdown'·'sql'·'xlsx'.</param>
     /// <param name="AFileName">저장할 파일 경로.</param>
-    /// <exception cref="ESCExportError">등록되지 않은 형식 이름을 주면 발생합니다.</exception>
+    /// <exception cref="EExportError">등록되지 않은 형식 이름을 주면 발생합니다.</exception>
     /// <remarks>
     ///   주의: 값은 <b>이미 서식화된 문자열</b>로 나갑니다(천단위 구분·통화 기호 포함). 받는 쪽에서
     ///   숫자로 다시 계산할 생각이면 서식을 끄고 내보내야 합니다 — 그리드 내보내기와 같은 관례입니다.
     ///   주의: <c>'sql'</c> 은 연결을 모르므로 ANSI 기본값(<c>"</c> 인용, 역슬래시 그대로, BLOB 은 <c>X'..'</c>)으로 낸다.
-    ///   MySQL·MariaDB 로 넣을 파일이면 <c>BackslashEscape</c> 를 켠 옵션으로 <c>TSCDataExport</c> 를 직접 부른다 —
+    ///   MySQL·MariaDB 로 넣을 파일이면 <c>BackslashEscape</c> 를 켠 옵션으로 <c>TDataExport</c> 를 직접 부른다 —
     ///   그대로 넣으면 <c>\</c> 로 끝나는 값이 닫는 따옴표를 먹는다.
     /// </remarks>
     procedure ExportTo(const AFormat, AFileName: string);
@@ -321,13 +321,13 @@ type
     ///   설정만으로는 자동 재계산되지 않는다.
     /// </summary>
     procedure Refresh;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
-    /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
+    /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;
-    /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
+    /// <summary>파일로 내보낸다(IExportTarget).</summary>
     procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>
     ///   <see cref="AddChangeListener"/> 로 등록한 핸들러를 해제한다. 등록돼 있지 않으면
@@ -385,7 +385,7 @@ implementation
 uses
   System.Math,
   SCBar,              { TPopupMenu — 오른쪽 클릭 메뉴 }
-  SCExport.Manager,   { TSCDataExport — 형식 이름으로 내보내기 }
+  SCExport.Manager,   { TDataExport — 형식 이름으로 내보내기 }
   SCLang,
   SCLog;
 {$ENDREGION}
@@ -396,7 +396,7 @@ type
   ///   전부 복사해 둔다 — 엔진을 붙들지 않으므로 내보내는 도중 사용자가 피벗을 바꿔도
   ///   (Refresh 로 재계산해도) 이미 만든 소스는 영향받지 않는다.
   /// </summary>
-  TPivotExportSource = class(TInterfacedObject, ISCExportSource)
+  TPivotExportSource = class(TInterfacedObject, IExportSource)
   private
     FColumnNames: TArray<string>;
     FCursor: Integer;
@@ -405,7 +405,7 @@ type
     constructor Create(AGrid: TPivotGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
-    function  ColumnType(AIndex: Integer): TSCExportColType;
+    function  ColumnType(AIndex: Integer): TExportColType;
     function  IsNull(AIndex: Integer): Boolean;
     function  MoveNext: Boolean;
     procedure Reset;
@@ -868,34 +868,34 @@ begin
   Result := Rect(LClip.Left, LTop, LClip.Right, LTop + FHeaderHeight);
 end;
 
-function TPivotGrid.CreateExportSource: ISCExportSource;
+function TPivotGrid.CreateExportSource: IExportSource;
 begin
   Result := TPivotExportSource.Create(Self);
 end;
 
 procedure TPivotGrid.ExportTo(const AFormat, AFileName: string);
 begin
-  TSCDataExport.ExportFile(CreateExportSource, AFormat, AFileName, TSCExportOptions.Default);
+  TDataExport.ExportFile(CreateExportSource, AFormat, AFileName, TExportOptions.Default);
 end;
 
 procedure TPivotGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
 begin
   { 인용·이스케이프·BOM 은 CSV 라이터가 처리한다 — 여기서 다시 하지 않는다. }
-  var LOpts := TSCExportOptions.Default;
+  var LOpts := TExportOptions.Default;
   LOpts.CsvDelimiter := ADelimiter;
-  TSCDataExport.ExportFile(CreateExportSource, 'csv', AFileName, LOpts);
+  TDataExport.ExportFile(CreateExportSource, 'csv', AFileName, LOpts);
 end;
 
 procedure TPivotGrid.ExportToHtml(const AFileName: string);
 begin
-  TSCDataExport.ExportFile(CreateExportSource, 'html', AFileName, TSCExportOptions.Default);
+  TDataExport.ExportFile(CreateExportSource, 'html', AFileName, TExportOptions.Default);
 end;
 
 procedure TPivotGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
 begin
-  var LOpts := TSCExportOptions.Default;
+  var LOpts := TExportOptions.Default;
   LOpts.Xlsx.SheetName := ASheetName;
-  TSCDataExport.ExportFile(CreateExportSource, 'xlsx', AFileName, LOpts);
+  TDataExport.ExportFile(CreateExportSource, 'xlsx', AFileName, LOpts);
 end;
 
 procedure TPivotGrid.CycleLabelSort(AField: TSCPivotField);
@@ -2387,7 +2387,7 @@ begin
   SetContentSize(TotalColsWidth, FEngine.RowLineCount * FRowHeight);
 end;
 
-function TPivotGrid.UIARole: TSCUIARole;
+function TPivotGrid.UIARole: TUIARole;
 begin
   Result := urDataGrid;
 end;
@@ -2409,10 +2409,10 @@ begin
   Result := (NativeInt(FSelRow) shl 32) or Cardinal(FSelCol);
 end;
 
-function TPivotGrid.UIAPatterns: TSCUIAPatterns;
+function TPivotGrid.UIAPatterns: TUIAPatterns;
 begin
   { upGrid: IGridProvider 로 (행,열) 좌표 탐색을 지원한다.
-    upScroll: TScrollControl 이 이미 ISCAccessibleScroll 을 구현하므로(상속) 프로바이더가
+    upScroll: TScrollControl 이 이미 IAccessibleScroll 을 구현하므로(상속) 프로바이더가
     Scroll 패턴을 부착할 수 있다.
     upSelection: 셀 요소가 upSelectionItem 을 광고하므로 컨테이너도 Selection 을 광고해야
     "선택된 셀 열거" 가 가능하다. }
@@ -2429,7 +2429,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TPivotGrid.UIAToggleState: TSCUIAToggle;
+function TPivotGrid.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2449,7 +2449,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TPivotGrid.UIAElements: TSCUIAElements;
+function TPivotGrid.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -2477,7 +2477,7 @@ begin
   end;
 
   var LMeasureFields := FEngine.Fields.FieldsInArea(pvaValue);
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     { 행 헤더 — 보이는 행 라인만. }
     for var LRow := LFirstRow to LLastRow do
@@ -2486,7 +2486,7 @@ begin
       var LTop := LRowHdrRect.Top + LRow * FRowHeight - ScrollTop;
       var LRect := Rect(LRowHdrRect.Left, LTop, LRowHdrRect.Right, LTop + FRowHeight);
 
-      var LItem := Default(TSCUIAElement);
+      var LItem := Default(TUIAElement);
       LItem.Id := CUIA_PIVOT_ROWHDR + LRow;
       LItem.Role := urHeaderItem;
       LItem.Name := LLine.Node.Caption;
@@ -2517,7 +2517,7 @@ begin
       var LLeft := LColHdrRect.Left + ColContentLeft(LCol) - ScrollLeft;
       var LRect := Rect(LLeft, LColHdrRect.Top, LLeft + ColWidthOf(LCol), LColHdrRect.Bottom);
 
-      var LItem := Default(TSCUIAElement);
+      var LItem := Default(TUIAElement);
       LItem.Id := CUIA_PIVOT_COLHDR + LCol;
       LItem.Role := urHeaderItem;
       LItem.Name := LColNode.Caption;
@@ -2561,7 +2561,7 @@ begin
       begin
         for var LCol := LFirstCol to LLastCol do
         begin
-          var LItem := Default(TSCUIAElement);
+          var LItem := Default(TUIAElement);
           LItem.Id := CUIA_PIVOT_CELL + LRow * CUIA_PIVOT_CELL_STEP + LCol;
           LItem.Role := urDataItem;
           LItem.Name := FormatCellValue(LRow, LCol, LMeasureFields);
@@ -2678,9 +2678,9 @@ begin
   // 체크박스형 요소 없음 — 무동작.
 end;
 
-function TPivotGrid.UIARange: TSCUIARange;
+function TPivotGrid.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPivotGrid.UIARangeSetValue(const AValue: Double);
@@ -2749,7 +2749,7 @@ begin
   Result := FColumnNames[AIndex];
 end;
 
-function TPivotExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TPivotExportSource.ColumnType(AIndex: Integer): TExportColType;
 begin
   { 값은 이미 서식화된 문자열(천단위 구분·통화 기호 등을 포함할 수 있다)이라 숫자로
     재해석하면 안 된다 — 전부 텍스트로 내보낸다(TGridExportSource 와 동일한 관례). }

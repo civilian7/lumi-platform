@@ -269,7 +269,7 @@ type
 
   /// <summary>트리 리스트 컨트롤(TGrid 확장, 트리 첫 컬럼 + 다중 컬럼).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TTreeList = class(TGrid, ISCViewTarget)
+  TTreeList = class(TGrid, IViewTarget)
   strict private
     FAnimateCollapse: Boolean;   // 노드 펼침/접힘 시 reveal 애니메이션 사용 여부(기본 True)
     FAnimBlockRow: Integer;      // 애니 대상 자식 블록의 시작 행(FVisible 인덱스 = 그리드 ARow)
@@ -436,9 +436,9 @@ type
     // ISCAccessible(TGrid) 확장 — UIA 트리 계층 노출. 그리드 셀 스냅샷을 재사용하되 트리 컬럼 셀에
     // 계층 메타(Level/Expandable/Expanded)와 ExpandCollapse 패턴을 보강하고, 확장 동작을 노드 단위로 위임한다.
     /// <summary>트리 리스트의 UIA 역할(트리로 노출).</summary>
-    function  UIARole: TSCUIARole; override;
+    function  UIARole: TUIARole; override;
     /// <summary>그리드 셀 스냅샷에 트리 컬럼의 계층 메타·ExpandCollapse 패턴을 보강한 요소 목록.</summary>
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAElements: TUIAElements; override;
     /// <summary>지정 셀(Id)이 속한 가시 노드를 확장/축소한다.</summary>
     /// <param name="AId">대상 셀 Id(그리드 인코딩: 가시행*컬럼수 + 컬럼).</param>
     /// <param name="AExpand">True=확장, False=축소.</param>
@@ -469,9 +469,9 @@ type
     ///   형제마다 다른 이름으로 부르면 하나를 배워도 다른 것에 못 쓴다 — 양쪽 이름을 다 받는다.
     /// </remarks>
     procedure ExpandAll;
-    /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 할 수 있는가(IViewTarget).</summary>
     function  CanView(ACommand: TViewCommand): Boolean;
-    /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
+    /// <summary>보기 명령을 수행한다(IViewTarget).</summary>
     procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>모든 노드를 접습니다. <see cref="FullCollapse"/> 의 다른 이름입니다.</summary>
     procedure CollapseAll;
@@ -2921,13 +2921,13 @@ begin
   ANode.Cells[ACol] := AText;
 end;
 
-function TTreeList.UIARole: TSCUIARole;
+function TTreeList.UIARole: TUIARole;
 begin
   // 트리 리스트는 계층 트리로 노출한다(그리드 셀은 GridItem/Value 패턴을 그대로 유지).
   Result := urTree;
 end;
 
-function TTreeList.UIAElements: TSCUIAElements;
+function TTreeList.UIAElements: TUIAElements;
 begin
   // 그리드(TGrid) 셀 스냅샷을 그대로 재사용하고, 트리 컬럼 셀에만 계층 메타를 보강한다.
   // ParentId 는 그리드 규약대로 -1(플랫)로 두어 그리드 IGridProvider/셀 네비게이션 무회귀를 보장하고,
@@ -2986,7 +2986,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TTreeList (ISCViewTarget)'}
+{$REGION 'TTreeList (IViewTarget)'}
 function TTreeList.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwExpandAll, vwCollapseAll];

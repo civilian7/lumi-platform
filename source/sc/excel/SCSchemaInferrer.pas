@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   Excel Smart Import — 시트 메타 → DDL 후보 추론.
 ///   컬럼명 정규화, 타입 추론(한국 패턴 포함), PK/FK 자동 제안.
-///   결과 TSCImportPlan 은 검토 다이얼로그가 사용자에게 제시 + 편집.
+///   결과 TImportPlan 은 검토 다이얼로그가 사용자에게 제시 + 편집.
 /// </summary>
 unit SCSchemaInferrer;
 
@@ -22,7 +22,7 @@ type
   /// <summary>
   ///   외래키 정의.
   /// </summary>
-  TSCInferredFK = record
+  TInferredFK = record
     Enabled: Boolean;
     Table: string;       // 참조 테이블 (소스 sheet 의 정규화 이름)
     Column: string;      // 참조 컬럼
@@ -32,7 +32,7 @@ type
   /// <summary>
   ///   한 컬럼의 추론 결과.
   /// </summary>
-  TSCInferredColumn = record
+  TInferredColumn = record
     SourceColumnIndex: Integer;  // Analyzer 의 컬럼 인덱스
     Name: string;                 // DB 식별자 (정규화)
     OriginalHeader: string;       // 사용자에게 traceability
@@ -43,18 +43,18 @@ type
     IsAutoIncrement: Boolean;
     IsUnique: Boolean;
     DetectedPattern: string;      // 'date_ko', 'currency_won', 'email', 'phone_kr', 'biznum'
-    ForeignKey: TSCInferredFK;
+    ForeignKey: TInferredFK;
   end;
 
   /// <summary>
   ///   한 테이블 (= 1 시트) 의 추론.
   /// </summary>
-  TSCInferredTable = record
+  TInferredTable = record
     SourceSheetIndex: Integer;
     Name: string;                  // DB 식별자 (정규화)
     OriginalSheetName: string;
     Comment: string;               // 한글 테이블 설명 (DB 코멘트)
-    Columns: TArray<TSCInferredColumn>;
+    Columns: TArray<TInferredColumn>;
     HeaderRow: Integer;            // 1-based
     RowCount: Integer;             // 데이터 행 수
     Issues: TArray<string>;
@@ -63,37 +63,37 @@ type
   /// <summary>
   ///   전체 가져오기 계획.
   /// </summary>
-  TSCImportPlan = record
-    SourceWorkbook: TSCExcelWorkbookMeta;
+  TImportPlan = record
+    SourceWorkbook: TExcelWorkbookMeta;
     TargetDialect: string;         // 'sqlite' / 'postgresql' / 'mysql' / 'mssql' / 'oracle'
-    Tables: TArray<TSCInferredTable>;
+    Tables: TArray<TInferredTable>;
   end;
 
   /// <summary>엑셀 메타데이터로 DDL 후보 가져오기 계획을 만드는 도우미. 클래스 메서드로만 쓴다.</summary>
-  TSCSchemaInferrer = class
+  TSchemaInferrer = class
   private
     const PK_HINT_NAMES: array[0..6] of string = (
       'id', '번호', 'no', '코드', 'code', 'key', 'pk'
     );
   private
     class function NormalizeIdentifier(const ARaw: string; const AFallback: string): string; static;
-    class function InferColumnType(const AStats: TSCExcelTypeStats; const ASampleValues: TArray<string>; out APattern: string): string; static;
+    class function InferColumnType(const AStats: TExcelTypeStats; const ASampleValues: TArray<string>; out APattern: string): string; static;
     class function DetectKoreanPattern(const ASamples: TArray<string>; out APattern: string): Boolean; static;
-    class procedure CollectSampleValues(const ASheetMeta: TSCExcelSheetMeta; AColIdx: Integer; out ASamples: TArray<string>); static;
-    class procedure InferTable(const ASheetMeta: TSCExcelSheetMeta; out ATable: TSCInferredTable); static;
-    class function PickPKCandidate(const ATable: TSCInferredTable): Integer; static;
-    class procedure InferForeignKeys(var APlan: TSCImportPlan); static;
+    class procedure CollectSampleValues(const ASheetMeta: TExcelSheetMeta; AColIdx: Integer; out ASamples: TArray<string>); static;
+    class procedure InferTable(const ASheetMeta: TExcelSheetMeta; out ATable: TInferredTable); static;
+    class function PickPKCandidate(const ATable: TInferredTable): Integer; static;
+    class procedure InferForeignKeys(var APlan: TImportPlan); static;
   public
     /// <summary>
     ///   메타데이터 → DDL 후보 계획.
     /// </summary>
-    class function Infer(const AMeta: TSCExcelWorkbookMeta; const ATargetDialect: string = 'sqlite'): TSCImportPlan; static;
+    class function Infer(const AMeta: TExcelWorkbookMeta; const ATargetDialect: string = 'sqlite'): TImportPlan; static;
   end;
 
 implementation
 
-{$REGION 'TSCSchemaInferrer'}
-class function TSCSchemaInferrer.NormalizeIdentifier(const ARaw: string;
+{$REGION 'TSchemaInferrer'}
+class function TSchemaInferrer.NormalizeIdentifier(const ARaw: string;
   const AFallback: string): string;
 const
   RESERVED: array[0..14] of string = (
@@ -148,8 +148,8 @@ begin
     end;
 end;
 
-class procedure TSCSchemaInferrer.CollectSampleValues(
-  const ASheetMeta: TSCExcelSheetMeta; AColIdx: Integer;
+class procedure TSchemaInferrer.CollectSampleValues(
+  const ASheetMeta: TExcelSheetMeta; AColIdx: Integer;
   out ASamples: TArray<string>);
 begin
   { Analyzer 가 수집 시점에 통계만 모았고 원본 값은 미저장 — 패턴 검사용 표본은
@@ -157,7 +157,7 @@ begin
   SetLength(ASamples, 0);
 end;
 
-class function TSCSchemaInferrer.DetectKoreanPattern(
+class function TSchemaInferrer.DetectKoreanPattern(
   const ASamples: TArray<string>; out APattern: string): Boolean;
 var
   LDateRe, LWonRe, LEmailRe, LPhoneRe, LBizRe: TRegEx;
@@ -197,8 +197,8 @@ begin
   if LWonMatch >= LThresh then begin APattern := 'currency_won'; Exit(True); end;
 end;
 
-class function TSCSchemaInferrer.InferColumnType(
-  const AStats: TSCExcelTypeStats;
+class function TSchemaInferrer.InferColumnType(
+  const AStats: TExcelTypeStats;
   const ASampleValues: TArray<string>;
   out APattern: string): string;
 var
@@ -257,13 +257,13 @@ begin
   Result := 'TEXT';
 end;
 
-class procedure TSCSchemaInferrer.InferTable(
-  const ASheetMeta: TSCExcelSheetMeta; out ATable: TSCInferredTable);
+class procedure TSchemaInferrer.InferTable(
+  const ASheetMeta: TExcelSheetMeta; out ATable: TInferredTable);
 var
-  LCol: TSCInferredColumn;
+  LCol: TInferredColumn;
   LSamples: TArray<string>;
 begin
-  ATable := Default(TSCInferredTable);
+  ATable := Default(TInferredTable);
   ATable.SourceSheetIndex := ASheetMeta.SheetIndex;
   ATable.OriginalSheetName := ASheetMeta.Name;
   ATable.Name := NormalizeIdentifier(ASheetMeta.Name,
@@ -275,7 +275,7 @@ begin
   SetLength(ATable.Columns, Length(ASheetMeta.Columns));
   for var I := 0 to High(ASheetMeta.Columns) do
   begin
-    LCol := Default(TSCInferredColumn);
+    LCol := Default(TInferredColumn);
     LCol.SourceColumnIndex := ASheetMeta.Columns[I].Index;
     LCol.OriginalHeader := ASheetMeta.Columns[I].HeaderText;
     LCol.Name := NormalizeIdentifier(ASheetMeta.Columns[I].HeaderText,
@@ -310,8 +310,8 @@ begin
   end;
 end;
 
-class function TSCSchemaInferrer.PickPKCandidate(
-  const ATable: TSCInferredTable): Integer;
+class function TSchemaInferrer.PickPKCandidate(
+  const ATable: TInferredTable): Integer;
 var
   LBestScore, LScore: Integer;
   LBestIdx: Integer;
@@ -368,7 +368,7 @@ begin
   Result := LBestIdx;
 end;
 
-class procedure TSCSchemaInferrer.InferForeignKeys(var APlan: TSCImportPlan);
+class procedure TSchemaInferrer.InferForeignKeys(var APlan: TImportPlan);
 begin
   { 시트 A 의 컬럼 X 가 시트 B 의 PK 와:
       1) 정확히 동일 이름 (예: customer_id ↔ customer_id) → confidence 1.0
@@ -451,11 +451,11 @@ begin
     end;
 end;
 
-class function TSCSchemaInferrer.Infer(
-  const AMeta: TSCExcelWorkbookMeta;
-  const ATargetDialect: string): TSCImportPlan;
+class function TSchemaInferrer.Infer(
+  const AMeta: TExcelWorkbookMeta;
+  const ATargetDialect: string): TImportPlan;
 begin
-  Result := Default(TSCImportPlan);
+  Result := Default(TImportPlan);
   Result.SourceWorkbook := AMeta;
   Result.TargetDialect := ATargetDialect;
 

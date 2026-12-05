@@ -76,24 +76,24 @@ type
     procedure CancelPointerTracking; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -138,24 +138,24 @@ type
     procedure CancelPointerTracking; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -203,24 +203,24 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -574,7 +574,7 @@ begin
   end;
 end;
 
-function THueSatField.UIARole: TSCUIARole;
+function THueSatField.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -589,7 +589,7 @@ begin
   Result := SRes(@SColorPickerUIAHueSaturationValueFormat, [FHue, FSat]);
 end;
 
-function THueSatField.UIAPatterns: TSCUIAPatterns;
+function THueSatField.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -603,7 +603,7 @@ procedure THueSatField.UIAInvoke;
 begin
 end;
 
-function THueSatField.UIAToggleState: TSCUIAToggle;
+function THueSatField.UIAToggleState: TUIAToggle;
 begin
   Result := utIndeterminate;
 end;
@@ -621,7 +621,7 @@ procedure THueSatField.UIASetValue(const AValue: string);
 begin
 end;
 
-function THueSatField.UIAElements: TSCUIAElements;
+function THueSatField.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -651,7 +651,7 @@ procedure THueSatField.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function THueSatField.UIARange: TSCUIARange;
+function THueSatField.UIARange: TUIARange;
 begin
   { 2차원이라 하나로는 다 담기지 않는다 — 색상을 값으로 알린다(채도는 UIAValue 에). }
   Result.Value := FHue;
@@ -855,7 +855,7 @@ begin
   end;
 end;
 
-function TLuminanceBar.UIARole: TSCUIARole;
+function TLuminanceBar.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -870,7 +870,7 @@ begin
   Result := IntToStr(FLum);
 end;
 
-function TLuminanceBar.UIAPatterns: TSCUIAPatterns;
+function TLuminanceBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -884,7 +884,7 @@ procedure TLuminanceBar.UIAInvoke;
 begin
 end;
 
-function TLuminanceBar.UIAToggleState: TSCUIAToggle;
+function TLuminanceBar.UIAToggleState: TUIAToggle;
 begin
   Result := utIndeterminate;
 end;
@@ -902,7 +902,7 @@ procedure TLuminanceBar.UIASetValue(const AValue: string);
 begin
 end;
 
-function TLuminanceBar.UIAElements: TSCUIAElements;
+function TLuminanceBar.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -932,7 +932,7 @@ procedure TLuminanceBar.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TLuminanceBar.UIARange: TSCUIARange;
+function TLuminanceBar.UIARange: TUIARange;
 begin
   Result.Value := FLum;
   Result.Min := 0;
@@ -1244,7 +1244,7 @@ begin
   end;
 end;
 
-function TSwatchGrid.UIARole: TSCUIARole;
+function TSwatchGrid.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -1266,7 +1266,7 @@ begin
   Result := Format('#%.2x%.2x%.2x', [GetRValue(LRGB), GetGValue(LRGB), GetBValue(LRGB)]);
 end;
 
-function TSwatchGrid.UIAPatterns: TSCUIAPatterns;
+function TSwatchGrid.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1280,7 +1280,7 @@ procedure TSwatchGrid.UIAInvoke;
 begin
 end;
 
-function TSwatchGrid.UIAToggleState: TSCUIAToggle;
+function TSwatchGrid.UIAToggleState: TUIAToggle;
 begin
   Result := utIndeterminate;
 end;
@@ -1298,7 +1298,7 @@ procedure TSwatchGrid.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSwatchGrid.UIAElements: TSCUIAElements;
+function TSwatchGrid.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1328,9 +1328,9 @@ procedure TSwatchGrid.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSwatchGrid.UIARange: TSCUIARange;
+function TSwatchGrid.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSwatchGrid.UIARangeSetValue(const AValue: Double);

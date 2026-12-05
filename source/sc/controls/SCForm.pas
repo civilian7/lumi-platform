@@ -65,13 +65,13 @@ type
   ///   캡션바/frameless 인프라는 TFramelessForm 이 담당합니다.
   ///   직접 인스턴스화하지 말고 TSCForm 또는 TSCDialog를 사용하세요.
   /// </summary>
-  TSCCustomForm = class(TForm, ILanguage, IThemeObserver, ISCLinkable, ISCStyleScope,
-    ISCUIAAutomationId, ISCCommandScope, ISCDensityScope, ISCVoiceTarget)
+  TSCCustomForm = class(TForm, ILanguage, IThemeObserver, ILinkable, IStyleScope,
+    IUIAAutomationId, ICommandScope, IDensityScope, IVoiceTarget)
   strict private
     // UIA 프로바이더: 인터페이스로 수명(RC) 보유 + 오브젝트 포인터로 Invalidate 접근.
     // 폼은 AutomationId 만 노출하고 나머지 속성/패턴은 OS 기본 창 프로바이더에 위임한다.
-    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
-    FUIAHost: TSCUIAHost;
+    // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
+    FUIAHost: TUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   private
     /// <summary>뜬 직후 포커스를 줄 컨트롤 — 창이 뜨기 전에 지정됐을 때만 들고 있다.</summary>
@@ -91,7 +91,7 @@ type
     FCommands: TCommandManager;
     FZoomPercent: Integer;   { 앱 레벨 확대/축소(100=기본) }
     FDensity: TDensity;
-    FDispatcher: TSCLinkDispatcher;
+    FDispatcher: TLinkDispatcher;
     FEnterMovesFocus: Boolean;
     FErrorCode: Integer;
     FErrorMessage: string;
@@ -100,8 +100,8 @@ type
     FLinkName: string;
     FPanelMain: TPanel;
     FPositionKey: string;
-    FRequest: SCValue.ISCValue;
-    FResponse: SCValue.ISCValue;
+    FRequest: SCValue.IValue;
+    FResponse: SCValue.IValue;
     FScopeSheet: TStyleSheet;
     FScopeStyleGen: Integer;
     FStyleClass: string;
@@ -185,10 +185,10 @@ type
     procedure DoStartUp; virtual;
     procedure DoShow; override;
     /// <summary>
-    ///   ISCLinkable.LinkExecute — 수신한 링크를 등록된 명령 핸들러로 분배합니다.
+    ///   ILinkable.LinkExecute — 수신한 링크를 등록된 명령 핸들러로 분배합니다.
     ///   오버라이드 시 inherited 를 호출하세요.
     /// </summary>
-    procedure LinkExecute(const ALink: ISCLink); virtual;
+    procedure LinkExecute(const ALink: ILink); virtual;
     procedure InitializeNewForm; override;
     /// <summary>
     ///   StyleClass + 상태로 해석된 스타일을 반환합니다. 미설정 필드는 호출부가
@@ -305,7 +305,7 @@ type
     /// <param name="AValue">96DPI 기준 논리값.</param>
     /// <returns>현재 DPI 의 픽셀 값.</returns>
     function  Sc(AValue: Single): Single; overload;
-    /// <summary>ISCDensityScope — 이 폼이 지정한 밀도.</summary>
+    /// <summary>IDensityScope — 이 폼이 지정한 밀도.</summary>
     function  ScopeDensity: TDensity;
 
     /// <summary>
@@ -360,7 +360,7 @@ type
     procedure ToggleTheme;
 
     /// <summary>
-    ///   ISCUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
+    ///   IUIAAutomationId 구현 — UIA 프로바이더가 AutomationId 속성 값으로 조회한다.
     ///   빈 문자열을 반환하면 프로바이더가 컴포넌트 <c>Name</c> 으로 폴백한다.
     /// </summary>
     /// <returns><see cref="AutomationId"/> 프로퍼티 값(미지정이면 빈 문자열).</returns>
@@ -414,7 +414,7 @@ type
     function  ValidateInputs: Boolean;
 
     /// <summary>
-    ///   <c>ISCVoiceTarget</c> — 이 화면을 소리로 설명할 글.
+    ///   <c>IVoiceTarget</c> — 이 화면을 소리로 설명할 글.
     /// </summary>
     /// <returns>캡션과 채울 수 있는 칸들을 이어 붙인 글.</returns>
     /// <remarks>
@@ -426,12 +426,12 @@ type
     function  VoiceDescribe: string; virtual;
 
     /// <summary>
-    ///   <c>ISCVoiceTarget</c> — 받아쓴 글을 이 화면에 반영합니다.
+    ///   <c>IVoiceTarget</c> — 받아쓴 글을 이 화면에 반영합니다.
     /// </summary>
     /// <param name="AText">음성에서 온 글.</param>
     /// <returns>반영했으면 True.</returns>
     /// <remarks>
-    ///   기본 구현은 이 폼에 얹힌 <b>음성 처리기</b>(<c>ISCVoiceTarget</c> 를 구현한 자식
+    ///   기본 구현은 이 폼에 얹힌 <b>음성 처리기</b>(<c>IVoiceTarget</c> 를 구현한 자식
     ///   컴포넌트, 예: <c>TSCFormAgent</c>)를 찾아 넘긴다. 없으면 <c>False</c> 다.
     ///   <para>주의: <b>여기서 <c>TSCFormAgent</c> 를 직접 부르지 않는다.</b> 그것은 <c>FBAgent</c>
     ///   패키지에 있고 이 유닛은 <c>FBControls</c> 다 — 이름으로 알면 <b>의존이 뒤집힌다</b>
@@ -441,13 +441,13 @@ type
 
     /// <summary>
     ///   링크 명령 핸들러를 등록합니다. 다른 폼/데이터모듈이
-    ///   TSCLinkManager.Send(LinkName, ACommand, ...) 로 이 폼을 호출할 수 있습니다.
+    ///   TLinkManager.Send(LinkName, ACommand, ...) 로 이 폼을 호출할 수 있습니다.
     /// </summary>
-    procedure AddCommand(const ACommand: string; const AProc: TSCLinkProc);
+    procedure AddCommand(const ACommand: string; const AProc: TLinkProc);
     /// <summary>
     ///   Request 파라미터를 채운 뒤 모달로 표시합니다. 닫힌 후 Response 를 읽으세요.
     /// </summary>
-    function ShowModalWithParams(const ARequest: SCValue.ISCValue): Integer;
+    function ShowModalWithParams(const ARequest: SCValue.IValue): Integer;
 
     /// <summary>
     ///   폼 캡션바 커스텀 버튼 컬렉션. BuildFramelessUI 이후 캡션바에 자동 주입됩니다.
@@ -474,7 +474,7 @@ type
     /// </remarks>
     property Commands: TCommandManager read FCommands;
 
-    { ISCCommandScope — 이 폼의 명령 스코프를 노출한다. TCommandAction 이 Owner 사슬을
+    { ICommandScope — 이 폼의 명령 스코프를 노출한다. TCommandAction 이 Owner 사슬을
       거슬러 올라가며 이것을 찾아 <b>폼별 명령을 전역보다 먼저</b> 해석한다. }
     /// <summary>명령 액션이 전역 명령보다 이 폼의 명령을 먼저 찾도록 폼 전용 명령 매니저를 반환한다.</summary>
     function CommandScope: TCommandManager;
@@ -493,7 +493,7 @@ type
     /// <remarks>
     ///   주의: 같은 폼을 <b>여러 벌</b> 띄우면 기본 이름이 겹치는데, 레지스트리가 이름 하나에
     ///   여럿을 담으므로 <b>브로드캐스트는 전부에게 갑니다</b>. 다만
-    ///   <c>TSCLinkManager.Send</c> 로 <b>특정 창 하나</b>를 지목하려면 이름이 인스턴스마다
+    ///   <c>TLinkManager.Send</c> 로 <b>특정 창 하나</b>를 지목하려면 이름이 인스턴스마다
     ///   달라야 하므로, 그때 이 값을 창마다 다르게 줍니다(<c>'QuickOrder#2'</c> 같은).
     ///   <para>바꾸면 <b>등록이 갱신됩니다</b> — 옛 이름에서 빠지고 새 이름으로 다시 듭니다.</para>
     /// </remarks>
@@ -503,9 +503,9 @@ type
     /// </summary>
     property PositionKey: string read FPositionKey write FPositionKey;
     /// <summary>이 폼의 요청 파라미터 백(ShowModalWithParams 로 채워짐).</summary>
-    property Request: SCValue.ISCValue read FRequest;
+    property Request: SCValue.IValue read FRequest;
     /// <summary>이 폼의 응답 파라미터 백.</summary>
-    property Response: SCValue.ISCValue read FResponse;
+    property Response: SCValue.IValue read FResponse;
     /// <summary>폼 입력 검증기. 최초 접근 시 생성되며 폼과 함께 해제됩니다.</summary>
     property Validator: TValidator read GetValidator;
 
@@ -643,7 +643,7 @@ type
   ///   (클라이언트 영역 캡션바) 또는 TMainForm 을 조상으로 잡는다 —
   ///   TRibbonCaptionForm 이 같은 이유로 그렇게 한다.
   /// </remarks>
-  TSCForm = class(TSCCustomForm, ISCEmbeddable)
+  TSCForm = class(TSCCustomForm, IEmbeddable)
   private
     /// <summary>임베드 모드 — True 면 OS 캡션/테두리를 끄고 순수 자식 콘텐츠가 된다.</summary>
     FEmbedded: Boolean;
@@ -1295,15 +1295,15 @@ begin
 end;
 
 /// <summary>
-///   UIA 가 창의 루트 프로바이더를 요청하면 <see cref="TSCUIAFormProvider"/> 를 돌려준다.
+///   UIA 가 창의 루트 프로바이더를 요청하면 <see cref="TUIAFormProvider"/> 를 돌려준다.
 ///   그 프로바이더는 AutomationId 만 노출하고 나머지 속성·패턴은 OS 기본 창 프로바이더에
 ///   위임하므로, 캡션·ControlType(Window)·자식 트리는 그대로 유지된다.
 /// </summary>
 procedure TSCCustomForm.WMGetObject(var AMessage: TMessage);
 begin
-  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
-  // 폼은 컨트롤 루트가 아니라 TSCUIAFormProvider 를 쓰므로 클래스를 명시한다.
-  if not FUIAHost.HandleGetObject(Self, AMessage, TSCUIAFormProvider) then
+  // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
+  // 폼은 컨트롤 루트가 아니라 TUIAFormProvider 를 쓰므로 클래스를 명시한다.
+  if not FUIAHost.HandleGetObject(Self, AMessage, TUIAFormProvider) then
   begin
     inherited;
   end;
@@ -1313,13 +1313,13 @@ destructor TSCCustomForm.Destroy;
 begin
   { UIA 프로바이더 무효화 — 폼이 사라진 뒤 UIA 클라이언트가 죽은 폼을 통해 접근하는 것을 막는다.
     프로바이더 객체는 UIA 가 참조를 놓을 때 RC 로 해제된다(여기서 Free 하지 않는다).
-    주의: TSCUIAHost.Release 가 UiaDisconnectProvider(SendMessage 컨텍스트 가드 포함)까지 부른다 —
+    주의: TUIAHost.Release 가 UiaDisconnectProvider(SendMessage 컨텍스트 가드 포함)까지 부른다 —
     다른 유닛들과 같은 길이다. }
   FUIAHost.Release;
 
   { 링크 레지스트리에서 해제 }
   if not (csDesigning in ComponentState) then
-    TSCLinkManager.Unregister(Self);
+    TLinkManager.Unregister(Self);
 
   FreeAndNil(FDispatcher);
 
@@ -1477,7 +1477,7 @@ procedure TSCCustomForm.LoadWindowPosition;
   end;
 
 var
-  LSet: TSCSettings;
+  LSet: TSettings;
   LKeyPrefix: string;
   LL, LT, LW, LH: Integer;
   LHasSaved: Boolean;
@@ -1487,13 +1487,13 @@ begin
     Exit;
   end;
 
-  { 주의: 설정은 <b>스스로 읽히지 않는다</b>. TSCSettings.Instance 는 지연 로드가 없어,
+  { 주의: 설정은 <b>스스로 읽히지 않는다</b>. TSettings.Instance 는 지연 로드가 없어,
     아무도 InitSettings 를 부르지 않으면 FLoaded 가 False 로 남고 Save 가 조용히
     거절된다(저장소 전체에서 부르는 곳이 한 군데도 없었다). 여기서 보장한다 —
     이미 읽혔으면 아무 일도 하지 않는다. }
-  TSCSettings.InitSettings;
+  TSettings.InitSettings;
 
-  LSet := TSCSettings.Instance;
+  LSet := TSettings.Instance;
   { 섹션을 'windows.<key>' 로 사용 — SCYaml 저장 시 키에 '.' 포함되면 스킵되므로
     서브섹션으로 분리. 구 형식(section='windows', key='<key>.left') 자동 마이그레이션. }
   LKeyPrefix := 'windows.' + FPositionKey;
@@ -1545,7 +1545,7 @@ end;
 
 procedure TSCCustomForm.SaveWindowPosition;
 var
-  LSet: TSCSettings;
+  LSet: TSettings;
   LKeyPrefix: string;
   LPlacement: TWindowPlacement;
   LNormalLeft, LNormalTop, LNormalWidth, LNormalHeight: Integer;
@@ -1591,9 +1591,9 @@ begin
 
   { 주의: 먼저 읽어 둔다 — 안 읽은 채로 쓰면 Save 가 거절하고(FLoaded 가 False),
     거절하지 않는다 해도 파일의 <b>다른 섹션이 통째로 날아간다</b>. }
-  TSCSettings.InitSettings;
+  TSettings.InitSettings;
 
-  LSet := TSCSettings.Instance;
+  LSet := TSettings.Instance;
   LKeyPrefix := 'windows.' + FPositionKey;  { 서브섹션 사용 — '.' 이 있는 키는 저장 시 스킵됨 }
   LSet.SetInt(LKeyPrefix, 'left', LNormalLeft);
   LSet.SetInt(LKeyPrefix, 'top', LNormalTop);
@@ -1641,16 +1641,16 @@ begin
   end;
 
   { 링크 통신 초기화 — 명령 디스패처/요청·응답 백 + 전역 레지스트리 등록 }
-  FDispatcher := TSCLinkDispatcher.Create;
+  FDispatcher := TLinkDispatcher.Create;
   FErrorCode := 0;
   FRequest := TSCValue.Create;
   FResponse := TSCValue.Create;
 
   if not (csDesigning in ComponentState) then
-    TSCLinkManager.Register(Self);
+    TLinkManager.Register(Self);
 end;
 
-procedure TSCCustomForm.AddCommand(const ACommand: string; const AProc: TSCLinkProc);
+procedure TSCCustomForm.AddCommand(const ACommand: string; const AProc: TLinkProc);
 begin
   FDispatcher.Add(ACommand, AProc);
 end;
@@ -1751,7 +1751,7 @@ begin
   { 기본: no-op(파생이 override). }
 end;
 
-procedure TSCCustomForm.LinkExecute(const ALink: ISCLink);
+procedure TSCCustomForm.LinkExecute(const ALink: ILink);
 begin
   FDispatcher.Execute(ALink);
 end;
@@ -1920,7 +1920,7 @@ end;
 
 function TSCCustomForm.VoiceApply(const AText: string): Boolean;
 var
-  LTarget: ISCVoiceTarget;
+  LTarget: IVoiceTarget;
 begin
   Result := False;
 
@@ -1935,7 +1935,7 @@ begin
     그것이 정직한 답이다 — 부르는 쪽이 사용자에게 되물을 수 있다. }
   for var I := 0 to ComponentCount - 1 do
   begin
-    if not Supports(Components[I], ISCVoiceTarget, LTarget) then
+    if not Supports(Components[I], IVoiceTarget, LTarget) then
     begin
       Continue;
     end;
@@ -1980,14 +1980,14 @@ begin
   var LWasLinked := not (csDesigning in ComponentState);
   if LWasLinked then
   begin
-    TSCLinkManager.Unregister(Self);
+    TLinkManager.Unregister(Self);
   end;
 
   FLinkName := AValue;
 
   if LWasLinked then
   begin
-    TSCLinkManager.Register(Self);
+    TLinkManager.Register(Self);
   end;
 end;
 
@@ -2143,7 +2143,7 @@ begin
   end;
 end;
 
-function TSCCustomForm.ShowModalWithParams(const ARequest: SCValue.ISCValue): Integer;
+function TSCCustomForm.ShowModalWithParams(const ARequest: SCValue.IValue): Integer;
 begin
   if ARequest <> nil then
     FRequest := ARequest;
@@ -2630,7 +2630,7 @@ begin
     SetTheme(ttDark);
   ODS('[Theme] After SetTheme: IsDark=%s', [BoolToStr(IsDarkTheme, True)]);
 
-  TSCSettings.Instance.SetStr('app', 'theme', System.StrUtils.IfThen(IsDarkTheme, 'dark', 'light'));
+  TSettings.Instance.SetStr('app', 'theme', System.StrUtils.IfThen(IsDarkTheme, 'dark', 'light'));
 end;
 
 procedure TSCCustomForm.HostButtonClick(Sender: TObject; AItem: TCaptionButtonItem);

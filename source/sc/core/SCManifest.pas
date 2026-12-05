@@ -24,7 +24,7 @@ resourcestring
 
 type
   /// <summary>매니페스트 한 항목(서버가 알려준 파일 메타).</summary>
-  TSCFileEntry = record
+  TFileEntry = record
     /// <summary>파일명(베이스 네임).</summary>
     FileName: string;
     /// <summary>매니페스트 루트 기준 상대경로(비교 키).</summary>
@@ -38,7 +38,7 @@ type
   end;
 
   /// <summary>변경 분류.</summary>
-  TSCChangeKind = (
+  TChangeKind = (
     ckNew,         // 매니페스트에 있으나 로컬에 없음 → 다운로드 필요
     ckModified,    // 로컬에 있으나 크기/해시 불일치 → 갱신 필요
     ckUnchanged,   // 동일
@@ -46,19 +46,19 @@ type
   );
 
   /// <summary>파일 변경 분류를 영문 문자열로 변환하는 헬퍼.</summary>
-  TSCChangeKindHelper = record helper for TSCChangeKind
+  TChangeKindHelper = record helper for TChangeKind
     /// <summary>변경 분류에 따라 New, Modified, Unchanged, Deleted 중 하나를 반환하며, 정의되지 않은 값은 '?'로 표시한다.</summary>
     function ToString: string;
   end;
 
   /// <summary>비교 결과 한 항목.</summary>
-  TSCFileChange = record
+  TFileChange = record
     /// <summary>상대경로.</summary>
     RelPath: string;
     /// <summary>분류.</summary>
-    Kind: TSCChangeKind;
+    Kind: TChangeKind;
     /// <summary>매니페스트 항목(ckDeleted 면 비어 있음).</summary>
-    Remote: TSCFileEntry;
+    Remote: TFileEntry;
     /// <summary>로컬 파일 크기(없으면 -1).</summary>
     LocalSize: Int64;
     /// <summary>로컬 MD5(해시를 계산한 경우만 채워짐, 16진).</summary>
@@ -66,7 +66,7 @@ type
   end;
 
   /// <summary>JSON 필드 키 매핑(서버 포맷에 맞게 조정). 기본값은 흔한 영문 키.</summary>
-  TSCManifestKeys = record
+  TManifestKeys = record
     /// <summary>루트가 객체일 때 파일 배열이 담긴 필드명. ''(기본) 이면 루트 자체가 배열.</summary>
     ArrayField: string;
     FileNameKey: string;
@@ -75,17 +75,17 @@ type
     SizeKey: string;
     CompressedSizeKey: string;
     /// <summary>기본 키: name / path / md5 / size / csize, 루트=배열.</summary>
-    class function Default: TSCManifestKeys; static;
+    class function Default: TManifestKeys; static;
   end;
 
   /// <summary>매니페스트 파싱 + 로컬 비교(병렬).</summary>
-  TSCManifest = class
+  TManifest = class
   public
     /// <summary>기본 키로 JSON 매니페스트를 파싱한다.</summary>
-    class function Parse(const AJson: string): TArray<TSCFileEntry>; overload; static;
+    class function Parse(const AJson: string): TArray<TFileEntry>; overload; static;
     /// <summary>지정한 키 매핑으로 JSON 매니페스트를 파싱한다.</summary>
     /// <exception cref="EArgumentException">JSON 구조가 배열/객체가 아니면 발생</exception>
-    class function Parse(const AJson: string; const AKeys: TSCManifestKeys): TArray<TSCFileEntry>; overload; static;
+    class function Parse(const AJson: string; const AKeys: TManifestKeys): TArray<TFileEntry>; overload; static;
 
     /// <summary>
     ///   매니페스트와 로컬 디렉토리를 비교해 전체 분류 결과를 반환한다.
@@ -96,15 +96,15 @@ type
     /// <param name="ADetectDeleted">true 면 매니페스트에 없는 로컬 전용 파일도 ckDeleted 로 보고</param>
     /// <param name="AWorkers">병렬 해시 워커 수(0=코어 수)</param>
     /// <returns>모든 항목의 분류(ckUnchanged 포함). 변경만 원하면 ChangedOnly 사용</returns>
-    class function Compare(const AManifest: TArray<TSCFileEntry>; const ALocalRoot: string;
-      ADetectDeleted: Boolean = False; AWorkers: Integer = 0): TArray<TSCFileChange>; static;
+    class function Compare(const AManifest: TArray<TFileEntry>; const ALocalRoot: string;
+      ADetectDeleted: Boolean = False; AWorkers: Integer = 0): TArray<TFileChange>; static;
 
     /// <summary>JSON 매니페스트와 로컬 디렉토리를 한 번에 비교(기본 키).</summary>
     class function CompareJson(const AJson, ALocalRoot: string;
-      ADetectDeleted: Boolean = False; AWorkers: Integer = 0): TArray<TSCFileChange>; static;
+      ADetectDeleted: Boolean = False; AWorkers: Integer = 0): TArray<TFileChange>; static;
 
     /// <summary>변경된 항목(ckNew/ckModified/ckDeleted)만 추려서 반환한다.</summary>
-    class function ChangedOnly(const AChanges: TArray<TSCFileChange>): TArray<TSCFileChange>; static;
+    class function ChangedOnly(const AChanges: TArray<TFileChange>): TArray<TFileChange>; static;
   end;
 
 implementation
@@ -117,9 +117,9 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCChangeKindHelper'}
+{$REGION 'TChangeKindHelper'}
 
-function TSCChangeKindHelper.ToString: string;
+function TChangeKindHelper.ToString: string;
 begin
   case Self of
     ckNew:
@@ -147,9 +147,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCManifestKeys'}
+{$REGION 'TManifestKeys'}
 
-class function TSCManifestKeys.Default: TSCManifestKeys;
+class function TManifestKeys.Default: TManifestKeys;
 begin
   Result.ArrayField := '';
   Result.FileNameKey := 'name';
@@ -161,7 +161,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCManifest'}
+{$REGION 'TManifest'}
 
 // 상대경로를 로컬 구분자로 정규화(슬래시/역슬래시 혼용 흡수, 선행 구분자 제거).
 function NormalizeRel(const ARel: string): string;
@@ -173,12 +173,12 @@ begin
   end;
 end;
 
-class function TSCManifest.Parse(const AJson: string): TArray<TSCFileEntry>;
+class function TManifest.Parse(const AJson: string): TArray<TFileEntry>;
 begin
-  Result := Parse(AJson, TSCManifestKeys.Default);
+  Result := Parse(AJson, TManifestKeys.Default);
 end;
 
-class function TSCManifest.Parse(const AJson: string; const AKeys: TSCManifestKeys): TArray<TSCFileEntry>;
+class function TManifest.Parse(const AJson: string; const AKeys: TManifestKeys): TArray<TFileEntry>;
 begin
   var LRoot := TJsonObject.Parse(AJson);
   try
@@ -248,10 +248,10 @@ begin
   end;
 end;
 
-class function TSCManifest.Compare(const AManifest: TArray<TSCFileEntry>; const ALocalRoot: string;
-  ADetectDeleted: Boolean; AWorkers: Integer): TArray<TSCFileChange>;
+class function TManifest.Compare(const AManifest: TArray<TFileEntry>; const ALocalRoot: string;
+  ADetectDeleted: Boolean; AWorkers: Integer): TArray<TFileChange>;
 begin
-  var LChanges := TList<TSCFileChange>.Create;
+  var LChanges := TList<TFileChange>.Create;
   try
     // 매니페스트 상대경로 집합(삭제 감지 + 빠른 조회용, Windows 대소문자 무시)
     var LSeen := TDictionary<string, Boolean>.Create;
@@ -267,7 +267,7 @@ begin
 
           var LLocal := TPath.Combine(ALocalRoot, LRel);
 
-          var LChange: TSCFileChange;
+          var LChange: TFileChange;
           LChange.RelPath := AManifest[I].RelPath;
           LChange.Remote := AManifest[I];
           LChange.LocalSize := -1;
@@ -333,7 +333,7 @@ begin
           var LRel := ExtractRelativePath(IncludeTrailingPathDelimiter(LFull), TPath.GetFullPath(LFile));
           if not LSeen.ContainsKey(NormalizeRel(LRel).ToLower) then
           begin
-            var LChange: TSCFileChange;
+            var LChange: TFileChange;
             LChange.RelPath := LRel;
             LChange.Kind := ckDeleted;
             LChange.LocalSize := TFile.GetSize(LFile);
@@ -352,15 +352,15 @@ begin
   end;
 end;
 
-class function TSCManifest.CompareJson(const AJson, ALocalRoot: string;
-  ADetectDeleted: Boolean; AWorkers: Integer): TArray<TSCFileChange>;
+class function TManifest.CompareJson(const AJson, ALocalRoot: string;
+  ADetectDeleted: Boolean; AWorkers: Integer): TArray<TFileChange>;
 begin
   Result := Compare(Parse(AJson), ALocalRoot, ADetectDeleted, AWorkers);
 end;
 
-class function TSCManifest.ChangedOnly(const AChanges: TArray<TSCFileChange>): TArray<TSCFileChange>;
+class function TManifest.ChangedOnly(const AChanges: TArray<TFileChange>): TArray<TFileChange>;
 begin
-  var LList := TList<TSCFileChange>.Create;
+  var LList := TList<TFileChange>.Create;
   try
     for var LChg in AChanges do
     begin

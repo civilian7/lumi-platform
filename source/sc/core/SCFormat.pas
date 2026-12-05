@@ -24,7 +24,7 @@ type
   ///   사람친화 포맷 유틸리티(클래스 메서드 전용). 바이트 크기·기간·천단위·상대시간 및
   ///     .NET String.Format 스타일 합성 포맷을 제공한다. RTL 에 없는 표시용 포맷의 단일 진입점.
   /// </summary>
-  TSCFormat = class
+  TFormat = class
   public
     /// <summary>
     ///   .NET <c>String.Format</c> 스타일 합성 포맷. 자리표시자 <c>{index[,align][:spec]}</c> 를
@@ -60,9 +60,9 @@ type
     /// </remarks>
     /// <example>
     /// <code>
-    /// TSCFormat.Str('{0} 잔액 {1:N0}원 ({2:P1})', ['홍길동', 1234567, 0.1234]); {lint:keep}
+    /// TFormat.Str('{0} 잔액 {1:N0}원 ({2:P1})', ['홍길동', 1234567, 0.1234]); {lint:keep}
     /// // → '홍길동 잔액 1,234,567원 (12.3 %)'
-    /// TSCFormat.Str('[{0,8:N2}] {1:yyyy-MM-dd}', [3.5, Now]);
+    /// TFormat.Str('[{0,8:N2}] {1:yyyy-MM-dd}', [3.5, Now]);
     /// // → '[    3.50] 2026-05-26' {lint:keep}
     /// </code>
     /// </example>
@@ -531,8 +531,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCFormat'}
-class function TSCFormat.Str(const AFormat: string; const AArgs: array of const): string;
+{$REGION 'TFormat'}
+class function TFormat.Str(const AFormat: string; const AArgs: array of const): string;
 var
   LSb: TStringBuilder;
   I: Integer;
@@ -595,7 +595,7 @@ begin
   end;
 end;
 
-class function TSCFormat.Bytes(AValue: Int64; ABinary: Boolean): string;
+class function TFormat.Bytes(AValue: Int64; ABinary: Boolean): string;
 const
   CUnits: array[0..5] of string = ('B', 'KB', 'MB', 'GB', 'TB', 'PB');
 var
@@ -626,7 +626,7 @@ begin
     Result := '-' + Result;
 end;
 
-class function TSCFormat.Duration(AMs: Int64): string;
+class function TFormat.Duration(AMs: Int64): string;
 var
   LNeg: Boolean;
   LMs: Int64;
@@ -679,7 +679,7 @@ begin
     Result := '-' + Result;
 end;
 
-class function TSCFormat.ThousandsSep(AValue: Int64): string;
+class function TFormat.ThousandsSep(AValue: Int64): string;
 var
   LS: string;
   LNeg: Boolean;
@@ -705,7 +705,7 @@ begin
   Result := LS;
 end;
 
-class function TSCFormat.RelativeTime(AWhen: TDateTime; ANow: TDateTime): string;
+class function TFormat.RelativeTime(AWhen: TDateTime; ANow: TDateTime): string;
 var
   LNow: TDateTime;
   LDiffSec: Int64;

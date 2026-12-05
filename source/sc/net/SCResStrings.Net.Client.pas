@@ -23,9 +23,9 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCHttpClientItems: array[0..9] of TSCResStringItem;
-  CSCHttpRestItems: array[0..11] of TSCResStringItem;
-  CSCMcpHttpBridgeItems: array[0..6] of TSCResStringItem;
+  CSCHttpClientItems: array[0..9] of TResStringItem;
+  CSCHttpRestItems: array[0..11] of TResStringItem;
+  CSCMcpHttpBridgeItems: array[0..6] of TResStringItem;
 
 procedure FillTables;
 begin

@@ -29,7 +29,7 @@ type
   ///   대상 객체(들)의 프로퍼티를 RTTI 로 수집해 인스펙터 항목 트리를 공급하는 기본 소스.
   ///   카테고리 분류·집합(set) 전개·기본값 판정을 지원한다.
   /// </summary>
-  TSCRttiInspectorSource = class(TInterfacedObject, ISCInspectorSource)
+  TRttiInspectorSource = class(TInterfacedObject, IInspectorSource)
   private
     FContext: TRttiContext;
     FDefaults: TDictionary<string, string>;      // QualifiedName -> 기본값 문자열
@@ -40,12 +40,12 @@ type
     FPropMaps: TObjectDictionary<TObject, TDictionary<string, TRttiProperty>>;   // 객체 -> (프로퍼티명 소문자 -> RTTI 프로퍼티)
     FSortByCategory: Boolean;
 
-    function  BuildItemFor(AParent: TSCInspectorItem; AInstance: TObject; AProp: TRttiProperty): TSCInspectorItem;
-    procedure BuildSetElements(AItem: TSCInspectorItem);
+    function  BuildItemFor(AParent: TInspectorItem; AInstance: TObject; AProp: TRttiProperty): TInspectorItem;
+    procedure BuildSetElements(AItem: TInspectorItem);
     /// <summary>AInstance 의 표시 대상 프로퍼티(Declared+Inherited, 중복 제거, 가시성 필터).</summary>
     function  CollectProps(AInstance: TObject): TArray<TRttiProperty>;
     /// <summary>AItem 의 값을 AInstance 에서 읽는다(다중 객체용). 실패하면 TValue.Empty.</summary>
-    function  GetValueOn(AItem: TSCInspectorItem; AInstance: TObject): TValue;
+    function  GetValueOn(AItem: TInspectorItem; AInstance: TObject): TValue;
     /// <summary>
     ///   AProp 과 같은 이름·같은 PTypeInfo 의 프로퍼티를 나머지 모든 객체가 갖는지 판정합니다.
     ///   동시에 AWritable 에 모든 객체(기준 포함)에서 쓰기 가능한지도 함께 반환합니다 —
@@ -56,42 +56,42 @@ type
     /// <param name="AWritable">모든 대상 객체에서 이 프로퍼티가 쓰기 가능하면 True.</param>
     function  IsCommonProp(AProp: TRttiProperty; out AWritable: Boolean): Boolean;
     /// <summary>AItem 이 다중 객체 공통 항목(기준 객체 직계 프로퍼티)인지.</summary>
-    function  IsMultiItem(AItem: TSCInspectorItem): Boolean;
+    function  IsMultiItem(AItem: TInspectorItem): Boolean;
     function  IsPropVisible(AInstance: TObject; AProp: TRttiProperty): Boolean;
     /// <summary>AObject 의 표시 대상 프로퍼티 맵(지연 생성·캐시). 매 조회마다 GetType 하지 않기 위함.</summary>
     function  PropMapFor(AObject: TObject): TDictionary<string, TRttiProperty>;
     /// <summary>AItem 의 프로퍼티가 가리키는 객체(클래스형이 아니거나 nil 이면 nil).</summary>
-    function  PropObject(AItem: TSCInspectorItem): TObject;
+    function  PropObject(AItem: TInspectorItem): TObject;
     /// <summary>AItem 에 대응하는 AInstance 의 RTTI 프로퍼티(없으면 nil).</summary>
-    function  PropOn(AItem: TSCInspectorItem; AInstance: TObject): TRttiProperty;
+    function  PropOn(AItem: TInspectorItem; AInstance: TObject): TRttiProperty;
     /// <summary>AItem 의 값을 AInstance 에 쓴다(다중 객체용). 실패는 로그만 남기고 False.</summary>
-    function  SetValueOn(AItem: TSCInspectorItem; AInstance: TObject; const AValue: TValue): Boolean;
+    function  SetValueOn(AItem: TInspectorItem; AInstance: TObject; const AValue: TValue): Boolean;
     /// <summary>AItem 의 값 문자열을 AInstance 기준으로 만든다.</summary>
-    function  ValueTextOn(AItem: TSCInspectorItem; AInstance: TObject): string;
+    function  ValueTextOn(AItem: TInspectorItem; AInstance: TObject): string;
   public
     /// <summary>단일 대상 객체로 소스를 생성합니다. AObject 가 nil 이면 빈 소스로 시작합니다.</summary>
     constructor Create(AObject: TObject);
     destructor Destroy; override;
 
-    { ISCInspectorSource }
-    /// <summary>인스펙터에 부착합니다. AInspector 는 TSCCustomObjectInspector 입니다.</summary>
+    { IInspectorSource }
+    /// <summary>인스펙터에 부착합니다. AInspector 는 TCustomObjectInspector 입니다.</summary>
     procedure Attach(AInspector: TComponent);
     /// <summary>인스펙터에서 분리합니다.</summary>
     procedure Detach;
     /// <summary>최상위 항목을 AItems 에 채웁니다(카테고리 분류/평면 표시는 SortByCategory 에 따름).</summary>
-    procedure BuildRoot(AItems: TSCInspectorItemList);
+    procedure BuildRoot(AItems: TInspectorItemList);
     /// <summary>AItem 의 자식을 지연 생성합니다. 이미 생성됐으면 아무 일도 하지 않습니다.</summary>
-    procedure BuildChildren(AItem: TSCInspectorItem);
+    procedure BuildChildren(AItem: TInspectorItem);
     /// <summary>항목의 현재 값을 읽습니다. 실패하면 TValue.Empty 를 반환합니다.</summary>
-    function  GetValue(AItem: TSCInspectorItem): TValue;
+    function  GetValue(AItem: TInspectorItem): TValue;
     /// <summary>항목에 값을 씁니다. 읽기전용이거나 실패하면 예외 없이 False 를 반환합니다.</summary>
-    function  SetValue(AItem: TSCInspectorItem; const AValue: TValue): Boolean;
+    function  SetValue(AItem: TInspectorItem; const AValue: TValue): Boolean;
     /// <summary>값 셀에 표시할 문자열을 만듭니다.</summary>
-    function  GetValueText(AItem: TSCInspectorItem): string;
+    function  GetValueText(AItem: TInspectorItem): string;
     /// <summary>항목이 읽기전용인지(BuildItemFor 에서 계산해 둔 값).</summary>
-    function  IsReadOnly(AItem: TSCInspectorItem): Boolean;
+    function  IsReadOnly(AItem: TInspectorItem): Boolean;
     /// <summary>항목이 최초 빌드 시점 값(기본값)과 같은지. 비교 불가면 True.</summary>
-    function  IsDefaultValue(AItem: TSCInspectorItem): Boolean;
+    function  IsDefaultValue(AItem: TInspectorItem): Boolean;
 
     /// <summary>등록된 카테고리 매핑을 모두 지웁니다.</summary>
     procedure ClearRegisteredCategories;
@@ -155,8 +155,8 @@ begin
   GDefaultPropertyCategory := ACategory;
 end;
 
-{$REGION 'TSCRttiInspectorSource'}
-constructor TSCRttiInspectorSource.Create(AObject: TObject);
+{$REGION 'TRttiInspectorSource'}
+constructor TRttiInspectorSource.Create(AObject: TObject);
 begin
   inherited Create;
   FContext := TRttiContext.Create;
@@ -171,7 +171,7 @@ begin
   end;
 end;
 
-destructor TSCRttiInspectorSource.Destroy;
+destructor TRttiInspectorSource.Destroy;
 begin
   FreeAndNil(FPropMaps);
   FreeAndNil(FPropCategories);
@@ -181,17 +181,17 @@ begin
   inherited;
 end;
 
-procedure TSCRttiInspectorSource.Attach(AInspector: TComponent);
+procedure TRttiInspectorSource.Attach(AInspector: TComponent);
 begin
   FInspector := AInspector;
 end;
 
-procedure TSCRttiInspectorSource.Detach;
+procedure TRttiInspectorSource.Detach;
 begin
   FInspector := nil;
 end;
 
-procedure TSCRttiInspectorSource.BuildRoot(AItems: TSCInspectorItemList);
+procedure TRttiInspectorSource.BuildRoot(AItems: TInspectorItemList);
 begin
   if FObjects.Count = 0 then
   begin
@@ -199,7 +199,7 @@ begin
   end;
 
   var LInstance := FObjects[0];   // 기준 객체 — 다중이면 나머지는 교집합 검사에만 쓴다
-  var LCats := TDictionary<string, TSCInspectorItem>.Create;
+  var LCats := TDictionary<string, TInspectorItem>.Create;
   try
     for var LProp in CollectProps(LInstance) do
     begin
@@ -210,7 +210,7 @@ begin
         Continue;
       end;
 
-      var LParent: TSCInspectorItem := nil;
+      var LParent: TInspectorItem := nil;
       if FSortByCategory then
       begin
         // 주의: 어트리뷰트가 먼저다 — 선언과 함께 움직이므로 문자열 등록보다 어긋날 여지가 없다.
@@ -237,7 +237,7 @@ begin
         begin
           if not LCats.TryGetValue(LCatName, LParent) then
           begin
-            LParent := TSCInspectorItem.Create(nil);
+            LParent := TInspectorItem.Create(nil);
             LParent.Kind := iikCategory;
             LParent.Name := LCatName;
             LParent.Caption := LCatName;
@@ -272,7 +272,7 @@ begin
   end;
 end;
 
-procedure TSCRttiInspectorSource.BuildChildren(AItem: TSCInspectorItem);
+procedure TRttiInspectorSource.BuildChildren(AItem: TInspectorItem);
 begin
   if AItem.ChildrenBuilt then
   begin
@@ -313,8 +313,8 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.BuildItemFor(AParent: TSCInspectorItem; AInstance: TObject;
-  AProp: TRttiProperty): TSCInspectorItem;
+function TRttiInspectorSource.BuildItemFor(AParent: TInspectorItem; AInstance: TObject;
+  AProp: TRttiProperty): TInspectorItem;
 begin
   if Assigned(AParent) then
   begin
@@ -322,7 +322,7 @@ begin
   end
   else
   begin
-    Result := TSCInspectorItem.Create(nil);   // 호출자(BuildRoot)가 AItems 에 넣어 소유
+    Result := TInspectorItem.Create(nil);   // 호출자(BuildRoot)가 AItems 에 넣어 소유
   end;
 
   Result.Name := AProp.Name;
@@ -380,7 +380,7 @@ begin
   // ReadOnly 의 의미는 "값을 바꿀 수 없다" 뿐이다. 클래스/집합 컨테이너 행이라는 이유로
   // ReadOnly 를 켜면 '...' 버튼(다이얼로그) 경로까지 함께 막힌다(Font/Lines/Picture).
   // 컨테이너 행에 인플레이스 편집기가 열리지 않는 것은 에디터의 GetEditKind = iekNone 이
-  // 이미 보장한다(TSCClassInspectorEditor·TSCFont/Strings/GraphicInspectorEditor).
+  // 이미 보장한다(TClassInspectorEditor·TSCFont/Strings/GraphicInspectorEditor).
   // 쓰기 가능해도 어트리뷰트로 읽기 전용을 강제할 수 있다(파생값, 편집 경로가 없는 값 등).
   Result.ReadOnly := (not AProp.IsWritable) or SCInspectorIsReadOnly(AProp);
 
@@ -403,7 +403,7 @@ end;
 { 집합 요소의 바이트·비트 자리. 주의: 델파이 집합은 0 번 비트가 아니라 <b>(Low div 8) * 8</b> 번 원소부터
   담는다 — set of 8..15 는 1 바이트이고 원소 8 이 0 번 바이트의 0 번 비트다. 서수를 그대로 8 로 나누면 버퍼 밖을
   읽고 쓴다. }
-function SetBitPos(ASetItem: TSCInspectorItem; AOrdinal, ASize: Integer; out AByte, ABit: Integer): Boolean;
+function SetBitPos(ASetItem: TInspectorItem; AOrdinal, ASize: Integer; out AByte, ABit: Integer): Boolean;
 begin
   var LBase := 0;
   var LTypeData := GetTypeData(ASetItem.PropTypeInfo);
@@ -417,7 +417,7 @@ begin
   Result := (AByte >= 0) and (AByte < ASize);
 end;
 
-procedure TSCRttiInspectorSource.BuildSetElements(AItem: TSCInspectorItem);
+procedure TRttiInspectorSource.BuildSetElements(AItem: TInspectorItem);
 begin
   var LTypeData := GetTypeData(AItem.PropTypeInfo);
   if not Assigned(LTypeData) then
@@ -455,7 +455,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.CollectProps(AInstance: TObject): TArray<TRttiProperty>;
+function TRttiInspectorSource.CollectProps(AInstance: TObject): TArray<TRttiProperty>;
 begin
   Result := [];
   if not Assigned(AInstance) then
@@ -532,12 +532,12 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.GetValue(AItem: TSCInspectorItem): TValue;
+function TRttiInspectorSource.GetValue(AItem: TInspectorItem): TValue;
 begin
   Result := GetValueOn(AItem, AItem.Instance);
 end;
 
-function TSCRttiInspectorSource.GetValueOn(AItem: TSCInspectorItem; AInstance: TObject): TValue;
+function TRttiInspectorSource.GetValueOn(AItem: TInspectorItem; AInstance: TObject): TValue;
 begin
   Result := TValue.Empty;
   if not Assigned(AInstance) then
@@ -591,7 +591,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.SetValue(AItem: TSCInspectorItem; const AValue: TValue): Boolean;
+function TRttiInspectorSource.SetValue(AItem: TInspectorItem; const AValue: TValue): Boolean;
 begin
   Result := False;
   if IsReadOnly(AItem) then
@@ -615,7 +615,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.SetValueOn(AItem: TSCInspectorItem; AInstance: TObject;
+function TRttiInspectorSource.SetValueOn(AItem: TInspectorItem; AInstance: TObject;
   const AValue: TValue): Boolean;
 begin
   Result := False;
@@ -684,7 +684,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.GetValueText(AItem: TSCInspectorItem): string;
+function TRttiInspectorSource.GetValueText(AItem: TInspectorItem): string;
 begin
   Result := ValueTextOn(AItem, AItem.Instance);
   if not IsMultiItem(AItem) then
@@ -703,7 +703,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.ValueTextOn(AItem: TSCInspectorItem; AInstance: TObject): string;
+function TRttiInspectorSource.ValueTextOn(AItem: TInspectorItem; AInstance: TObject): string;
 begin
   var LValue := GetValueOn(AItem, AInstance);
   { 주의: <b>IsEmpty 로 가르지 않는다</b> — nil 객체·인터페이스·포인터도 IsEmpty 가 True 라, 값을 안 정한
@@ -756,12 +756,12 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.IsReadOnly(AItem: TSCInspectorItem): Boolean;
+function TRttiInspectorSource.IsReadOnly(AItem: TInspectorItem): Boolean;
 begin
   Result := AItem.ReadOnly;
 end;
 
-function TSCRttiInspectorSource.IsDefaultValue(AItem: TSCInspectorItem): Boolean;
+function TRttiInspectorSource.IsDefaultValue(AItem: TInspectorItem): Boolean;
 begin
   var LDefaultText := '';
   if not FDefaults.TryGetValue(AItem.QualifiedName, LDefaultText) then
@@ -773,17 +773,17 @@ begin
   Result := SameStr(LDefaultText, GetValueText(AItem));
 end;
 
-procedure TSCRttiInspectorSource.ClearRegisteredCategories;
+procedure TRttiInspectorSource.ClearRegisteredCategories;
 begin
   FPropCategories.Clear;
 end;
 
-procedure TSCRttiInspectorSource.RegisterPropertyInCategory(const ACategory, APropertyName: string);
+procedure TRttiInspectorSource.RegisterPropertyInCategory(const ACategory, APropertyName: string);
 begin
   FPropCategories.AddOrSetValue(LowerCase(APropertyName), ACategory);
 end;
 
-procedure TSCRttiInspectorSource.SetObjects(const AObjects: array of TObject);
+procedure TRttiInspectorSource.SetObjects(const AObjects: array of TObject);
 begin
   FObjects.Clear;
   FDefaults.Clear;
@@ -805,7 +805,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.IsCommonProp(AProp: TRttiProperty; out AWritable: Boolean): Boolean;
+function TRttiInspectorSource.IsCommonProp(AProp: TRttiProperty; out AWritable: Boolean): Boolean;
 begin
   Result := True;
   AWritable := AProp.IsWritable;
@@ -833,7 +833,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.IsMultiItem(AItem: TSCInspectorItem): Boolean;
+function TRttiInspectorSource.IsMultiItem(AItem: TInspectorItem): Boolean;
 begin
   Result := False;
   if FObjects.Count < 2 then
@@ -846,7 +846,7 @@ begin
   Result := AItem.Instance = FObjects[0];
 end;
 
-function TSCRttiInspectorSource.IsPropVisible(AInstance: TObject; AProp: TRttiProperty): Boolean;
+function TRttiInspectorSource.IsPropVisible(AInstance: TObject; AProp: TRttiProperty): Boolean;
 begin
   Result := False;
   if not AProp.IsReadable then
@@ -869,7 +869,7 @@ begin
   Result := AProp.Visibility >= FObjectVisibility;
 end;
 
-function TSCRttiInspectorSource.PropMapFor(AObject: TObject): TDictionary<string, TRttiProperty>;
+function TRttiInspectorSource.PropMapFor(AObject: TObject): TDictionary<string, TRttiProperty>;
 begin
   if FPropMaps.TryGetValue(AObject, Result) then
   begin
@@ -890,7 +890,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.PropObject(AItem: TSCInspectorItem): TObject;
+function TRttiInspectorSource.PropObject(AItem: TInspectorItem): TObject;
 begin
   Result := nil;
   if not Assigned(AItem.RttiProp) then
@@ -923,7 +923,7 @@ begin
   end;
 end;
 
-function TSCRttiInspectorSource.PropOn(AItem: TSCInspectorItem; AInstance: TObject): TRttiProperty;
+function TRttiInspectorSource.PropOn(AItem: TInspectorItem; AInstance: TObject): TRttiProperty;
 begin
   Result := nil;
   if not Assigned(AInstance) then

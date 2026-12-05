@@ -22,9 +22,9 @@ uses
   System.UITypes,
   System.Generics.Collections,
   Vcl.Controls,
-  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
-  SCPrint,         { ISCPrintable — 인쇄 계약 }
+  SCPrint,         { IPrintable — 인쇄 계약 }
   SCBase,
   SCScrollControl,
   SCUIAProvider,
@@ -107,7 +107,7 @@ type
   ///   평평한 목록으로 내면 조직도에서 <b>계층이라는 정보 자체가 사라진다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TOrgChart = class(TScrollControl, ISCPrintable, ISCAccessible)
+  TOrgChart = class(TScrollControl, IPrintable, ISCAccessible)
   private
     FBoxHeight: Integer;
     FBoxWidth: Integer;
@@ -180,9 +180,9 @@ type
     /// <summary>모든 상자를 지운다.</summary>
     procedure Clear;
 
-    { ISCPrintable — 도표 전체를 한 장에 맞춰 축소해 그린다. }
+    { IPrintable — 도표 전체를 한 장에 맞춰 축소해 그린다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>도표가 있으면 1, 없으면 0.</returns>
@@ -192,30 +192,30 @@ type
     ///   범위를 줄여 인쇄하십시오. 확대는 하지 않습니다(작은 도표를 늘리면 흉합니다).
     /// </remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 조직 트리(Selection FragmentRoot + 상자 프래그먼트). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1092,7 +1092,7 @@ begin
   Result := Walk(FRoots);
 end;
 
-function TOrgChart.UIARole: TSCUIARole;
+function TOrgChart.UIARole: TUIARole;
 begin
   Result := urTree;
 end;
@@ -1111,7 +1111,7 @@ begin
   Result := '';
 end;
 
-function TOrgChart.UIAPatterns: TSCUIAPatterns;
+function TOrgChart.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -1126,7 +1126,7 @@ begin
   // 트리 루트는 Invoke 대상이 아니다.
 end;
 
-function TOrgChart.UIAToggleState: TSCUIAToggle;
+function TOrgChart.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1146,12 +1146,12 @@ begin
   // no-op.
 end;
 
-function TOrgChart.UIAElements: TSCUIAElements;
+function TOrgChart.UIAElements: TUIAElements;
 var
   LBoxW: Integer;
   LBoxH: Integer;
   LNextId: Integer;
-  LResult: TSCUIAElements;
+  LResult: TUIAElements;
 
   procedure Walk(ANodes: TOrgNodes; AParentId, ALevel: Integer);
   begin
@@ -1166,7 +1166,7 @@ var
       var LTopLeft := ClientToScreen(LRect.TopLeft);
       var LBotRight := ClientToScreen(LRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := LId;
       LElement.Role := urTreeItem;
       LElement.Name := LNode.Caption;
@@ -1259,9 +1259,9 @@ begin
   // 상자는 체크 상태가 없다.
 end;
 
-function TOrgChart.UIARange: TSCUIARange;
+function TOrgChart.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TOrgChart.UIARangeSetValue(const AValue: Double);

@@ -21,7 +21,7 @@ resourcestring
 
 type
   /// <summary>양식 채우기 문맥. 토큰 값 매핑과 DATA 마커 자리에 채울 결과 행을 담는다.</summary>
-  TSCExcelTemplateContext = record
+  TExcelTemplateContext = record
     /// <summary>
     ///   토큰 → 값 매핑. {ROW.col}, {PARAM.name}, {SUM.col} 등.
     /// </summary>
@@ -34,14 +34,14 @@ type
   end;
 
   /// <summary>엑셀 양식 파일의 토큰을 값으로 치환하고, DATA 마커 이후에 결과 행을 채운다.</summary>
-  TSCExcelTemplate = class
+  TExcelTemplate = class
   private
     class function ResolveToken(const AToken: string; const ATokens: TDictionary<string, string>): string; static;
     class function ResolveText(const AText: string; const ATokens: TDictionary<string, string>): string; static;
     /// <summary>
     ///   한 .xlsx 파일의 모든 시트의 모든 셀 순회 → 토큰 치환 → 저장.
     /// </summary>
-    class procedure SubstituteTokensInFile(const AFilePath: string; const AContext: TSCExcelTemplateContext); static;
+    class procedure SubstituteTokensInFile(const AFilePath: string; const AContext: TExcelTemplateContext); static;
   public
     /// <summary>
     ///   양식 .xlsx 의 모든 셀에서 {토큰} 추출. 중복 제거.
@@ -51,7 +51,7 @@ type
     ///   한 행 컨텍스트로 양식의 모든 토큰 치환.
     ///   {DATA} 마커는 별도 처리 — 호출자가 셀 단위 INSERT 위해 위치 검색.
     /// </summary>
-    class function Resolve(const ATemplate: string; const AContext: TSCExcelTemplateContext): string; static;
+    class function Resolve(const ATemplate: string; const AContext: TExcelTemplateContext): string; static;
 
     /// <summary>
     ///   한 행에 해당하는 토큰 사전 빌드 (col=value, TODAY=..., 등).
@@ -59,7 +59,7 @@ type
     class function BuildContext(
       const AColumns: TArray<string>;
       const ARow: TArray<string>;
-      const AParams: TDictionary<string, string>): TSCExcelTemplateContext; static;
+      const AParams: TDictionary<string, string>): TExcelTemplateContext; static;
 
     /// <summary>
     ///   여러 행으로 N장 양식 생성.
@@ -94,8 +94,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCExcelTemplate'}
-class function TSCExcelTemplate.ResolveToken(const AToken: string; const ATokens: TDictionary<string, string>): string;
+{$REGION 'TExcelTemplate'}
+class function TExcelTemplate.ResolveToken(const AToken: string; const ATokens: TDictionary<string, string>): string;
 var
   LValue: string;
   LDot: Integer;
@@ -131,7 +131,7 @@ begin
   end;
 end;
 
-class function TSCExcelTemplate.ResolveText(const AText: string; const ATokens: TDictionary<string, string>): string;
+class function TExcelTemplate.ResolveText(const AText: string; const ATokens: TDictionary<string, string>): string;
 var
   LRegex: TRegEx;
   LMatch: TMatch;
@@ -165,15 +165,15 @@ begin
   end;
 end;
 
-class function TSCExcelTemplate.Resolve(const ATemplate: string; const AContext: TSCExcelTemplateContext): string;
+class function TExcelTemplate.Resolve(const ATemplate: string; const AContext: TExcelTemplateContext): string;
 begin
   Result := ResolveText(ATemplate, AContext.Tokens);
 end;
 
-class function TSCExcelTemplate.BuildContext(
+class function TExcelTemplate.BuildContext(
   const AColumns: TArray<string>;
   const ARow: TArray<string>;
-  const AParams: TDictionary<string, string>): TSCExcelTemplateContext;
+  const AParams: TDictionary<string, string>): TExcelTemplateContext;
 begin
   Result.Tokens := TDictionary<string, string>.Create;
   Result.DataColumns := AColumns;
@@ -194,7 +194,7 @@ begin
       Result.Tokens.AddOrSetValue('PARAM.' + i, AParams[i]);
 end;
 
-class function TSCExcelTemplate.ScanTokens(const AFilePath: string): TArray<string>;
+class function TExcelTemplate.ScanTokens(const AFilePath: string): TArray<string>;
 const
   CMaxBuf = 4096;
 var
@@ -261,7 +261,7 @@ begin
   end;
 end;
 
-class procedure TSCExcelTemplate.SubstituteTokensInFile(const AFilePath: string; const AContext: TSCExcelTemplateContext);
+class procedure TExcelTemplate.SubstituteTokensInFile(const AFilePath: string; const AContext: TExcelTemplateContext);
 const
   CMaxBuf = 4096;
 var
@@ -310,7 +310,7 @@ begin
   end;
 end;
 
-class function TSCExcelTemplate.GenerateMailMerge(
+class function TExcelTemplate.GenerateMailMerge(
   const ATemplatePath: string;
   const AColumns: TArray<string>;
   const ARows: TArray<TArray<string>>;
@@ -320,7 +320,7 @@ begin
   Result := GenerateMailMerge(ATemplatePath, AColumns, ARows, AOutputPattern, AParams, nil);
 end;
 
-class function TSCExcelTemplate.GenerateMailMerge(
+class function TExcelTemplate.GenerateMailMerge(
   const ATemplatePath: string;
   const AColumns: TArray<string>;
   const ARows: TArray<TArray<string>>;
@@ -329,7 +329,7 @@ class function TSCExcelTemplate.GenerateMailMerge(
   const AProgress: TProc<Integer, Integer>): TArray<string>;
 var
   I, LTotal: Integer;
-  LCtx: TSCExcelTemplateContext;
+  LCtx: TExcelTemplateContext;
   LOutPath: string;
   LOutList: TList<string>;
 begin

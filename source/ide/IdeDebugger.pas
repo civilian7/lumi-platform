@@ -27,7 +27,7 @@ type
     CpuList: TListBox;
     { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
       ("file|line", the file in lower case), where it stopped }
-    Debugger: TSCProcess;
+    Debugger: TProcess;
     { the layout before the debug desktop was put on ('' when it was not) }
     DesktopBeforeDebug: string;
     DebugEvents: TThreadList;
@@ -327,10 +327,10 @@ begin
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   FreeAndNil(Debugger);
-  var Options := TSCProcOptions.Create;
+  var Options := TProcOptions.Create;
   Options.TimeoutMs := 0;
   Options.Encoding := peUtf8;
-  Debugger := TSCProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
+  Debugger := TProcess.Create(ExtractFilePath(Lumi) + 'lumidbg.exe', AArguments, Options);
   ThreadList.Items.Clear;
   ThreadNames.Clear;
   ModuleList.Items.Clear;
@@ -1035,7 +1035,7 @@ begin
   end;
   RefreshBreakpointList;
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
       Shell.Tabs.Pages[Index].Controls[0].Invalidate;
 end;
 
@@ -1067,7 +1067,7 @@ begin
   RefreshBreakpointList;
   { the gutter marks }
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
       Shell.Tabs.Pages[Index].Controls[0].Invalidate;
 end;
 
@@ -1075,8 +1075,8 @@ procedure TIdeDebugger.RefreshBreakpointList;
 begin
   { the breakpoints on the editors' scroll bars }
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      Shell.RefreshOverviewMarks(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      Shell.RefreshOverviewMarks(TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
   BreakpointList.Items.BeginUpdate;
   try
     BreakpointList.Items.Clear;

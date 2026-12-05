@@ -260,7 +260,7 @@ begin
 
   // 주의: 파싱 실패는 정상 경로다 — 현장에서 손으로 고치다 깨뜨릴 수 있다. 조용히 삼키면
   // "왜 안 바뀌지"를 아무도 못 찾으므로 반드시 로그를 남기고 기본문으로 떨어진다.
-  var LRoot := TSCJsonHelper.LoadObjectFromFile(AFileName);
+  var LRoot := TJsonHelper.LoadObjectFromFile(AFileName);
   if not Assigned(LRoot) then
   begin
     TSCLog.Instance.Warn(SRes(@SHelpDocReadFailedFormat, [AFileName]), 'HELP');

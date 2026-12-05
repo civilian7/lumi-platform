@@ -44,7 +44,7 @@ type
     FParentIconIndex: Integer;
     FAsyncLoad: Boolean;
     { 이 컨트롤이 아직 살아 있는가 — 워커의 결과가 돌아올 때 읽는다. }
-    FAlive: ISCAliveToken;
+    FAlive: IAliveToken;
     { 요청 일련번호. 늦게 도착한 옛 결과를 버리는 데 쓴다. }
     FLoadGen: Integer;
     FLoading: Boolean;
@@ -284,7 +284,7 @@ begin
   FShowParentItem := False;
   FParentIconIndex := -1;
   FAsyncLoad := True;
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FIconCache := TShellIconCache.Create;
 
   { 컬럼 4개 추가 — 96DPI 기준 논리 픽셀, 렌더 시 MulDiv 로 DPI 스케일 }

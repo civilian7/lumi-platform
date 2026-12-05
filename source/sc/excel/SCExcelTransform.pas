@@ -15,7 +15,7 @@ uses
 
 type
   /// <summary>Excel 적재 시 컬럼 값을 규칙별로 바꾸는 변환기 모음.</summary>
-  TSCExcelTransform = class
+  TExcelTransform = class
   public
     /// <summary>
     ///   단일 규칙 적용. 빈 문자열 ARule 이면 원본 반환.
@@ -48,13 +48,13 @@ uses
   System.DateUtils;
 {$ENDREGION}
 
-{$REGION 'TSCExcelTransform'}
-class function TSCExcelTransform.Trim_(const AValue: string): string;
+{$REGION 'TExcelTransform'}
+class function TExcelTransform.Trim_(const AValue: string): string;
 begin
   Result := Trim(AValue);
 end;
 
-class function TSCExcelTransform.CurrencyStrip(const AValue: string): string;
+class function TExcelTransform.CurrencyStrip(const AValue: string): string;
 var
   LLen: Integer;
   C: Char;
@@ -73,7 +73,7 @@ begin
   SetLength(Result, LLen);
 end;
 
-class function TSCExcelTransform.DateKo(const AValue: string): string;
+class function TExcelTransform.DateKo(const AValue: string): string;
 var
   Y, M, D: Integer;
   LMatch: TMatch;
@@ -91,7 +91,7 @@ begin
   end;
 end;
 
-class function TSCExcelTransform.PhoneKr(const AValue: string): string;
+class function TExcelTransform.PhoneKr(const AValue: string): string;
 var
   LLen: Integer;
   C: Char;
@@ -110,7 +110,7 @@ begin
   SetLength(Result, LLen);
 end;
 
-class function TSCExcelTransform.BizNumFormat(const AValue: string): string;
+class function TExcelTransform.BizNumFormat(const AValue: string): string;
 var
   LDigits: string;
   LLen: Integer;
@@ -134,7 +134,7 @@ begin
     Result := AValue;
 end;
 
-class function TSCExcelTransform.CastInt(const AValue: string): string;
+class function TExcelTransform.CastInt(const AValue: string): string;
 var
   V: Int64;
   LStripped: string;
@@ -160,7 +160,7 @@ begin
     Result := AValue;
 end;
 
-class function TSCExcelTransform.CastFloat(const AValue: string): string;
+class function TExcelTransform.CastFloat(const AValue: string): string;
 var
   V: Double;
   LStripped: string;
@@ -187,7 +187,7 @@ begin
     Result := AValue;
 end;
 
-class function TSCExcelTransform.Apply(const AValue, ARule: string): string;
+class function TExcelTransform.Apply(const AValue, ARule: string): string;
 var
   LRule, LParam: string;
   LBar: Integer;

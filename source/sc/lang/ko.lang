@@ -505,11 +505,11 @@ SCAnimate.SAnimPropFloatNotFound=published 실수 프로퍼티를 찾지 못했�
 SCAnimate.SAnimPropIntNotFound=published 정수 프로퍼티를 찾지 못했습니다: %s.%s
 SCAnimEngine.SAnimEngineFinishException=애니메이션 마무리 중 예외 (%s: %s)
 SCAnimEngine.SAnimEngineInvalidateHookMissing=무효화 훅(GSCAnimInvalidateProc)이 등록되지 않아 대상을 다시 그리지 못합니다
-SCAnimEngine.SAnimEngineMainThreadOnlyAssert=TSCAnimEngine 은 메인 스레드에서만 쓸 수 있습니다 — TThread.Queue 로 넘기세요.
+SCAnimEngine.SAnimEngineMainThreadOnlyAssert=TAnimEngine 은 메인 스레드에서만 쓸 수 있습니다 — TThread.Queue 로 넘기세요.
 SCAnimEngine.SAnimEngineStepException=애니메이션 진행 중 예외 (%s: %s)
-SCArray.SSpanCreateRangeExceeded=TSCSpan.Create 범위 초과: start=%d len=%d arr=%d
-SCArray.SSpanIndexOutOfRange=TSCSpan 인덱스 범위 초과: %d (len=%d)
-SCArray.SSpanSliceRangeExceeded=TSCSpan.Slice 범위 초과: start=%d len=%d span=%d
+SCArray.SSpanCreateRangeExceeded=TSpan.Create 범위 초과: start=%d len=%d arr=%d
+SCArray.SSpanIndexOutOfRange=TSpan 인덱스 범위 초과: %d (len=%d)
+SCArray.SSpanSliceRangeExceeded=TSpan.Slice 범위 초과: start=%d len=%d span=%d
 SCAsync.SAwaitNotAllowedOnMainThread=Await 는 메인 스레드에서 호출할 수 없습니다(UI 프리즈).
 SCAsync.SOperationCancelled=작업이 취소되었습니다.
 SCAtomicFile.SAtomicFileTempDeleteFailed=atomic write 실패 후 temp 삭제 실패: %s (%s: %s)
@@ -584,8 +584,8 @@ SCBroker.SQLite.SSQLiteApiNoOrderBookData=SQLite: 호가 데이터 없음 (marca
 SCBuffer.SByteBufferPositionOutOfRange=ByteBuffer Position 범위 초과: %d (len=%d)
 SCBuffer.SByteBufferReadBoundsExceeded=ByteBuffer 읽기 경계 초과: pos=%d need=%d len=%d
 SCBuffer.SByteBufferSizeLimitExceeded=ByteBuffer 크기 한계 초과: %d
-SCBuffer.SRingBufferCapacityMustBePositive=TSCRingBuffer 용량은 1 이상이어야 함
-SCBuffer.SRingBufferEmpty=TSCRingBuffer 비어있음
+SCBuffer.SRingBufferCapacityMustBePositive=TRingBuffer 용량은 1 이상이어야 함
+SCBuffer.SRingBufferEmpty=TRingBuffer 비어있음
 SCButtonEdit.SButtonEditPasswordSyncAssumptionViolated=비밀번호 평문 동기화: non-● 문자가 비연속(IME/프로그램적 설정) — 가정 위반
 SCButtons.SButtonKindAddDefault=추가
 SCButtons.SButtonKindApplyDefault=적용
@@ -603,7 +603,7 @@ SCButtons.SButtonKindSaveDefault=저장
 SCButtons.SButtonKindSearchDefault=검색
 SCButtons.SButtonKindSettingsDefault=설정
 SCButtons.SButtonKindYesDefault=예
-SCCache.SCacheCapacityMustBeNonNegative=TSCCache: 용량은 0(무제한) 이상이어야 함
+SCCache.SCacheCapacityMustBeNonNegative=TCache: 용량은 0(무제한) 이상이어야 함
 SCColorPicker.SColorPickerUIABrightnessName=명도
 SCColorPicker.SColorPickerUIAHueSaturationName=색상 채도
 SCColorPicker.SColorPickerUIAHueSaturationValueFormat=색상 %d, 채도 %d
@@ -656,8 +656,8 @@ SCCompress.SDllNotAvailable=sc_compress.dll 미탑재
 SCCompress.SDllNotAvailableForDecompress=sc_compress.dll 미탑재 — 해제 불가
 SCCompress.SEmptyBuffer=빈 버퍼
 SCCompress.SInvalidHeaderNotSCZ1=잘못된 헤더(SCZ1 아님)
-SCConcurrent.SBlockingQueueDequeueAfterCompleteEmpty=TSCBlockingQueue: Complete+빈 상태 Dequeue 불가
-SCConcurrent.SBlockingQueueEnqueueAfterComplete=TSCBlockingQueue: Complete 후 Enqueue 불가
+SCConcurrent.SBlockingQueueDequeueAfterCompleteEmpty=TBlockingQueue: Complete+빈 상태 Dequeue 불가
+SCConcurrent.SBlockingQueueEnqueueAfterComplete=TBlockingQueue: Complete 후 Enqueue 불가
 SCConnection.Base.SDialectOutParamsNotSupported=이 방언은 OUT 파라미터(RETURNING/PL-SQL OUT)를 지원하지 않습니다
 SCContextHolder.SContextHolder_01=%s: 컨텍스트가 등록되지 않았습니다.
 SCContextRegistry.SContextRegistry_01=SCContextRegistry: 인터페이스 형식이 아니다
@@ -722,7 +722,7 @@ SCCrypt.SSecretboxDecryptFailedAuthFailed=secretbox 복호 실패(인증 실패)
 SCCrypt.SSecretboxFailed=secretbox 실패
 SCCrypt.SSecretboxKeyNonceSizeRequired=key=32B, nonce=24B 필요
 SCCrypt.SSignFailed=서명 실패
-SCCsv.SCsvColumnNotFound=TSCCsvReader: 컬럼 없음 "%s"
+SCCsv.SCsvColumnNotFound=TCsvReader: 컬럼 없음 "%s"
 SCCurl.SCurlLineBreakInHeader=헤더에 줄바꿈이 들어 있습니다: %s
 SCCurl.SCurlLineBreakInQuote=QUOTE 명령에 줄바꿈이 들어 있습니다
 SCCurl.SCurlMimeAddDataFailed=MIME 데이터 파트 추가 실패: name=%s
@@ -2315,7 +2315,7 @@ SCNavView.SNavViewCollapseCaption=축소
 SCNavView.SNavViewExpandCaption=확장
 SCNavView.SNavViewLayoutJsonReadFailedFormat=내비게이션 배치 JSON 을 읽지 못했습니다: %s
 SCNavView.SNavViewLoadFromJsonRootNotObject=LoadFromJSON: 최상위 JSON 이 객체가 아닙니다.
-SCObjectPool.SObjectPoolFactoryRequired=TSCObjectPool: AFactory 필수
+SCObjectPool.SObjectPoolFactoryRequired=TObjectPool: AFactory 필수
 SCOracle.Connection.SOracleBlobChunkFetchFailed=Oracle BLOB 청크 조회 실패: %s
 SCOracle.Connection.SOracleBlobChunkFetchFailedNoResult=Oracle BLOB 청크 조회 실패: 결과 객체가 없습니다.
 SCOracle.Connection.SOracleCommitFailedNoConnection=Oracle 커밋 실패: 연결이 없습니다.
@@ -2401,7 +2401,7 @@ SCQuickJS.Classes.SQuickJSNewContextFailed=JS_NewContext 실패
 SCQuickJS.Classes.SQuickJSNewRuntimeFailed=JS_NewRuntime 실패
 SCQuickJS.Engine.SQuickJSEngineFileNotFound=스크립트 파일이 없습니다: %s
 SCQuickJS.Engine.SQuickJSEngineInstallFailed=QJS_InstallRuntimeEx 실패 — 요청한 기능을 설치할 수 없습니다
-SCRandom.SRandomNextIntBoundMustBePositive=TSCRandom.NextInt: bound 는 1 이상이어야 함
+SCRandom.SRandomNextIntBoundMustBePositive=TRandom.NextInt: bound 는 1 이상이어야 함
 SCRangeSlider.SRangeSliderHighName=끝
 SCRangeSlider.SRangeSliderLowName=시작
 SCRaTeX.SRaTeXBadArgs=수식이나 옵션을 넘기지 못했습니다.
@@ -3274,8 +3274,8 @@ SCReport.Strings.SZoom=확대/축소
 SCReport.Strings.SZoom2=확대/축소:
 SCReport.Strings.SZoomIn=확대
 SCReport.Strings.SZoomOut=축소
-SCResilience.SCircuitBreakerOpen=TSCCircuitBreaker: Open 상태
-SCResilience.SRetryUnreachable=TSCRetry: 도달 불가
+SCResilience.SCircuitBreakerOpen=TCircuitBreaker: Open 상태
+SCResilience.SRetryUnreachable=TRetry: 도달 불가
 SCScreens.SScreensText1=화면 %s 가 이미 등록돼 있습니다 — 나중 등록이 이깁니다.
 SCScreens.SScreensText2=화면 "%s" 는 등록되지 않았습니다.
 SCScreens.SScreensText3=화면 "%s" 를 열 권한이 없습니다.
@@ -3538,10 +3538,10 @@ SCStyle.SStyleUnknownStateFormat=SCStyle: 알 수 없는 상태 ":%s", skip
 SCStyle.SStyleUnregisteredPresetFormat=SCStyle: 등록되지 않은 프리셋 "%s", 무시
 SCStyle.SStyleUnsupportedFontStyleFormat=SCStyle: 미지원 font-style 값 "%s"
 SCStyle.SStyleUnsupportedFontWeightFormat=SCStyle: 미지원 font-weight 값 "%s"
-SCSyncObjs.SSyncObjsLockNoCopy=TSCLock 은 복사할 수 없습니다 — 잠긴 락이 복제되면 해제가 미정의 동작이 됩니다. 락을 담은 객체를 참조로 전달하십시오.
-SCSyncObjs.SSyncObjsLockNotOwnedAssert=TSCLock.Leave 미보유/교차스레드 해제 — Enter 한 스레드에서만 Leave 해야 한다.
-SCSyncObjs.SSyncObjsLockReadWhileExclusiveAssert=TSCLock.EnterRead 를 배타 보유 중 호출 — SRWLOCK 은 비재귀라 자기 자신에 데드락.
-SCSyncObjs.SSyncObjsLockReentrantAssert=TSCLock.Enter 재진입 — SRWLOCK 은 비재귀라 자기 자신에 데드락. TCriticalSection 을 사용하라.
+SCSyncObjs.SSyncObjsLockNoCopy=TLock 은 복사할 수 없습니다 — 잠긴 락이 복제되면 해제가 미정의 동작이 됩니다. 락을 담은 객체를 참조로 전달하십시오.
+SCSyncObjs.SSyncObjsLockNotOwnedAssert=TLock.Leave 미보유/교차스레드 해제 — Enter 한 스레드에서만 Leave 해야 한다.
+SCSyncObjs.SSyncObjsLockReadWhileExclusiveAssert=TLock.EnterRead 를 배타 보유 중 호출 — SRWLOCK 은 비재귀라 자기 자신에 데드락.
+SCSyncObjs.SSyncObjsLockReentrantAssert=TLock.Enter 재진입 — SRWLOCK 은 비재귀라 자기 자신에 데드락. TCriticalSection 을 사용하라.
 SCTableSizePicker.STableSizePickerSizeFormat=%d × %d 표
 SCTableSizePicker.STableSizePickerTitle=표 크기
 SCTableSizePicker.STableSizePickerUIAName=표 크기 선택

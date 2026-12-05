@@ -44,13 +44,13 @@ uses
 
 type
   /// <summary>드롭다운 내용으로 쓰는 프레임의 베이스.</summary>
-  TDropdownFrame = class(TSCFrame, ISCDropdownContent)
+  TDropdownFrame = class(TSCFrame, IDropdownContent)
   private
-    FHost: ISCDropdownHost;
+    FHost: IDropdownHost;
     FValue: string;
   protected
-    { ISCDropdownContent }
-    procedure SetDropdownHost(const AHost: ISCDropdownHost);
+    { IDropdownContent }
+    procedure SetDropdownHost(const AHost: IDropdownHost);
     /// <summary>
     ///   열리기 직전 호출됩니다. 에디트의 현재 값이 <see cref="Value"/> 에 담깁니다.
     /// </summary>
@@ -76,7 +76,7 @@ type
     procedure Cancel;
 
     /// <summary>지금 이 프레임을 띄운 호스트. 드롭다운 밖이면 <c>nil</c>.</summary>
-    property Host: ISCDropdownHost read FHost;
+    property Host: IDropdownHost read FHost;
   public
     /// <summary>열릴 때 호스트가 건넨 값(에디트의 현재 텍스트).</summary>
     property Value: string read FValue;
@@ -85,7 +85,7 @@ type
 implementation
 
 {$REGION 'TDropdownFrame'}
-procedure TDropdownFrame.SetDropdownHost(const AHost: ISCDropdownHost);
+procedure TDropdownFrame.SetDropdownHost(const AHost: IDropdownHost);
 begin
   FHost := AHost;
 end;

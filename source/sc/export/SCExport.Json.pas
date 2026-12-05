@@ -70,26 +70,26 @@ begin
 end;
 
 type
-  TSCJsonExportFormat = class(TSCExportFormatBase)
+  TJsonExportFormat = class(TExportFormatBase)
   strict private
-    function JsonValue(const ASource: ISCExportSource; AIndex: Integer; const AOptions: TSCExportOptions): string;
+    function JsonValue(const ASource: IExportSource; AIndex: Integer; const AOptions: TExportOptions): string;
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
-function TSCJsonExportFormat.FormatName: string;
+function TJsonExportFormat.FormatName: string;
 begin
   Result := 'json';
 end;
 
-function TSCJsonExportFormat.FileExtension: string;
+function TJsonExportFormat.FileExtension: string;
 begin
   Result := 'json';
 end;
 
-function TSCJsonExportFormat.JsonValue(const ASource: ISCExportSource; AIndex: Integer; const AOptions: TSCExportOptions): string;
+function TJsonExportFormat.JsonValue(const ASource: IExportSource; AIndex: Integer; const AOptions: TExportOptions): string;
 begin
   if ASource.IsNull(AIndex) then
   begin
@@ -129,7 +129,7 @@ begin
   Result := '"' + JsonEscape(LVal) + '"';
 end;
 
-procedure TSCJsonExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TJsonExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LNL := '';
   var LSp := '';
@@ -211,6 +211,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCJsonExportFormat.Create);
+  TDataExport.RegisterFormat(TJsonExportFormat.Create);
 
 end.

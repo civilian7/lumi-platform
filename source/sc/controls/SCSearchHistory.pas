@@ -401,7 +401,7 @@ begin
     end;
 
     // 임시 파일에 쓰고 바꿔 끼운다 — 쓰는 도중 꺼져도 옛 기록이 남는다(폴더도 만든다).
-    TSCAtomicFile.SaveStrings(AFileName, LLines);
+    TAtomicFile.SaveStrings(AFileName, LLines);
   finally
     LLines.Free;
   end;

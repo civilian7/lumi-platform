@@ -39,7 +39,7 @@ uses
 
 type
   /// <summary>셸의 판 자리 빌더 — <see cref="TWorkbench.AddPanel"/> 을 얇게 감싼 문법이다.</summary>
-  ISCShellPanels = interface
+  IShellPanels = interface
     ['{6D90F046-4551-4161-82B4-E16B8D1B66FF}']
     /// <summary>판 하나를 만든다. 처음 불릴 때 워크벤치가 서고, 이후는 <c>TWorkbench.AddPanel</c> 을 부를 뿐이다.</summary>
     /// <param name="AId">판 식별자(저장·명령 이름의 근거). 겹치면 <c>EWorkbenchError</c>.</param>
@@ -51,37 +51,37 @@ type
     /// <summary>배치를 적어 둘 설정 절을 정한다. 기본은 <c>layout</c>, 비우면 저장하지 않는다.</summary>
     /// <param name="AValue">설정 절 이름.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
-    function  SettingsSection(const AValue: string): ISCShellPanels;
+    function  SettingsSection(const AValue: string): IShellPanels;
   end;
 
   /// <summary>캡션바 오른쪽 단추 자리 빌더 — 켜기만 하면 셸이 단추를 만들고 동작까지 잇는다.</summary>
   /// <remarks>주의: 설정(톱니) 단추는 켜지 않아도 늘 선다(<see cref="TMainForm.BuildSettingsButton"/>).</remarks>
-  ISCShellCaption = interface
+  IShellCaption = interface
     ['{0C1E5B7A-6F43-4D2B-9E58-3A7C2D41B9E6}']
     /// <summary>도움말 단추(「?」)를 켭니다 — 설정 단추 왼쪽에 서고, 누르면 <c>THelpMode.Enter</c>(Ctrl+F1 과 같은 도움말 모드)에 들어갑니다.</summary>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
     /// <remarks>동작을 바꾸려면 <see cref="TMainForm.OnCaptionHelp"/> 를 겁니다.</remarks>
-    function  Help: ISCShellCaption;
+    function  Help: IShellCaption;
     /// <summary>「로그인」 단추를 켭니다 — <b>기본 로그인 창</b>(아이디·비밀번호)을 쓰고, 확인은 <paramref name="AAuthenticate"/> 에 맡깁니다.</summary>
     /// <param name="AAuthenticate">아이디·비밀번호를 확인할 손. 주의: 필수 — 기본 창은 확인 없이 아무 이름이나 통과시키지 않는다.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
     /// <remarks>단추는 「?」·톱니 왼쪽에 섭니다. 로그인 상태는 <see cref="TMainForm.Login"/> 으로 읽고 알립니다.</remarks>
-    function  Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption; overload;
+    function  Login(const AAuthenticate: TLoginAuthenticateFunc): IShellCaption; overload;
     /// <summary>「로그인」 단추를 켭니다 — 누르면 등록한 로그인 창 클래스를 띄웁니다.</summary>
     /// <param name="ADialogClass">띄울 창. 로그인 방식(계정 서버·SSO 등)은 그 창이 정한다.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
-    function  Login(ADialogClass: TLoginDialogClass): ISCShellCaption; overload;
+    function  Login(ADialogClass: TLoginDialogClass): IShellCaption; overload;
   end;
 
   /// <summary><see cref="TMainForm.ConfigureShell"/> 이 받는 빌더 — 캡션바 단추 자리와 판 자리.</summary>
-  ISCShellBuilder = interface
+  IShellBuilder = interface
     ['{622647D4-CC95-4F3B-A77A-BDAA8B449DE2}']
     /// <summary>캡션바 오른쪽 단추 자리.</summary>
     /// <returns>단추를 켜는 빌더.</returns>
-    function  Caption: ISCShellCaption;
+    function  Caption: IShellCaption;
     /// <summary>도구 창(판) 등록 자리. 판을 하나라도 더하면 워크벤치가 서고 종전 사이드바 훅은 불리지 않습니다.</summary>
     /// <returns>판을 더하는 빌더.</returns>
-    function  Panels: ISCShellPanels;
+    function  Panels: IShellPanels;
   end;
 
   /// <summary>메뉴바를 어디에 둘지.</summary>
@@ -210,7 +210,7 @@ type
     ///   자리를 잡은 뒤라야 본문이 남은 자리를 온전히 먹는다.</para>
     /// </remarks>
     procedure BuildRightSidebar; virtual;
-    /// <summary>상태바 패널 구성. 하위 클래스가 오버라이드해 (StatusBar as ISCStatusService).SetPanel(...) 로 채운다.</summary>
+    /// <summary>상태바 패널 구성. 하위 클래스가 오버라이드해 (StatusBar as IStatusService).SetPanel(...) 로 채운다.</summary>
     procedure BuildStatusBar; virtual;
     /// <summary>
     ///   본문 <b>아래쪽 판</b>(출력 창·로그 창 같은 것)을 만드는 자리. 기본은 아무것도 만들지 않는다.
@@ -268,7 +268,7 @@ type
     ///   필요한 앱 필드는 그 전에 채워 둔다.
     ///   주의: 빌더는 이 호출 안에서만 유효하다 — 필드에 보관하지 않는다.
     /// </remarks>
-    procedure ConfigureShell(const AShell: ISCShellBuilder); virtual;
+    procedure ConfigureShell(const AShell: IShellBuilder); virtual;
 
     /// <summary>종료 시 사이드바 폭/표시를 SCSettings[layout]에 저장(리뷰 I4).</summary>
     procedure DoClose(var Action: TCloseAction); override;
@@ -356,7 +356,7 @@ uses
 {$ENDREGION}
 
 type
-  TShellPanels = class(TInterfacedObject, ISCShellPanels)
+  TShellPanels = class(TInterfacedObject, IShellPanels)
   private
     // 원시 포인터 — 빌더는 BuildFrame 안에서만 살고 폼이 더 오래 산다. [weak] 은 쓰지 않는다.
     FForm: TMainForm;
@@ -364,28 +364,28 @@ type
   public
     constructor Create(AForm: TMainForm);
     function  Add(const AId, ACaption, AIcon: string; AArea: TWorkbenchArea): TWorkbenchPanel;
-    function  SettingsSection(const AValue: string): ISCShellPanels;
+    function  SettingsSection(const AValue: string): IShellPanels;
   end;
 
-  TShellCaption = class(TInterfacedObject, ISCShellCaption)
+  TShellCaption = class(TInterfacedObject, IShellCaption)
   private
     // 원시 포인터 — TShellPanels 와 같은 까닭.
     FForm: TMainForm;
   public
     constructor Create(AForm: TMainForm);
-    function  Help: ISCShellCaption;
-    function  Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption; overload;
-    function  Login(ADialogClass: TLoginDialogClass): ISCShellCaption; overload;
+    function  Help: IShellCaption;
+    function  Login(const AAuthenticate: TLoginAuthenticateFunc): IShellCaption; overload;
+    function  Login(ADialogClass: TLoginDialogClass): IShellCaption; overload;
   end;
 
-  TShellBuilder = class(TInterfacedObject, ISCShellBuilder)
+  TShellBuilder = class(TInterfacedObject, IShellBuilder)
   private
-    FCaption: ISCShellCaption;
-    FPanels: ISCShellPanels;
+    FCaption: IShellCaption;
+    FPanels: IShellPanels;
   public
     constructor Create(AForm: TMainForm);
-    function  Caption: ISCShellCaption;
-    function  Panels: ISCShellPanels;
+    function  Caption: IShellCaption;
+    function  Panels: IShellPanels;
   end;
 
 {$REGION 'TShellPanels'}
@@ -407,7 +407,7 @@ begin
   Result := FForm.FWorkbench.AddPanel(AId, ACaption, AIcon, AArea);
 end;
 
-function TShellPanels.SettingsSection(const AValue: string): ISCShellPanels;
+function TShellPanels.SettingsSection(const AValue: string): IShellPanels;
 begin
   FSection := AValue;
   if Assigned(FForm.FWorkbench) then
@@ -426,7 +426,7 @@ begin
   FForm := AForm;
 end;
 
-function TShellCaption.Help: ISCShellCaption;
+function TShellCaption.Help: IShellCaption;
 begin
   // 주의: 여기서 단추를 만들지 않는다 — 빌더는 BuildFrame 맨 앞이라 설정 단추가 아직 없고,
   //   먼저 올리면 「?」 가 톱니 오른쪽에 선다. 표시만 해 두고 BuildFrame 이 차례대로 짓는다.
@@ -434,7 +434,7 @@ begin
   Result := Self;
 end;
 
-function TShellCaption.Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption;
+function TShellCaption.Login(const AAuthenticate: TLoginAuthenticateFunc): IShellCaption;
 begin
   // 주의: 확인 손이 없는 기본 창은 여기서 막는다 — 단추를 만드는 BuildFrame 까지 가면 원인 자리가 흐려진다.
   if not Assigned(AAuthenticate) then
@@ -448,7 +448,7 @@ begin
   Result := Self;
 end;
 
-function TShellCaption.Login(ADialogClass: TLoginDialogClass): ISCShellCaption;
+function TShellCaption.Login(ADialogClass: TLoginDialogClass): IShellCaption;
 begin
   if not Assigned(ADialogClass) then
   begin
@@ -470,12 +470,12 @@ begin
   FPanels := TShellPanels.Create(AForm);
 end;
 
-function TShellBuilder.Caption: ISCShellCaption;
+function TShellBuilder.Caption: IShellCaption;
 begin
   Result := FCaption;
 end;
 
-function TShellBuilder.Panels: ISCShellPanels;
+function TShellBuilder.Panels: IShellPanels;
 begin
   Result := FPanels;
 end;
@@ -565,12 +565,12 @@ end;
 
 function TMainForm.ReadLayoutSize(const AKey: string; ADefault96: Integer): Integer;
 begin
-  Result := Sc(TSCSettings.Instance.GetInt('layout', AKey, ADefault96));
+  Result := Sc(TSettings.Instance.GetInt('layout', AKey, ADefault96));
 end;
 
 procedure TMainForm.WriteLayoutSize(const AKey: string; APhysical: Integer);
 begin
-  TSCSettings.Instance.SetInt('layout', AKey, MulDiv(APhysical, 96, CurrentPPI));
+  TSettings.Instance.SetInt('layout', AKey, MulDiv(APhysical, 96, CurrentPPI));
 end;
 
 function TMainForm.CreateStatusBar: TStatusBar;
@@ -619,7 +619,7 @@ begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TMainForm.ConfigureShell(const AShell: ISCShellBuilder);
+procedure TMainForm.ConfigureShell(const AShell: IShellBuilder);
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
@@ -851,7 +851,7 @@ begin
   if not FSkipSidebarLayout then
   begin
     Result.Width := ReadLayoutSize(AWidthKey, ADefaultWidth);
-    Result.Visible := TSCSettings.Instance.GetBool('layout', AVisibleKey, ADefaultVisible);
+    Result.Visible := TSettings.Instance.GetBool('layout', AVisibleKey, ADefaultVisible);
   end
   else
   begin
@@ -897,7 +897,7 @@ begin
   { 주의: <b>96dpi 논리값으로 되돌려 적는다</b> — 읽는 쪽이 <c>Sc</c> 로 올리므로 여기서
     내리지 않으면 배율이 100%가 아닌 화면에서 <b>켤 때마다 폭이 불어난다</b>. }
   WriteLayoutSize(AWidthKey, APanel.Width);
-  TSCSettings.Instance.SetBool('layout', AVisibleKey, APanel.Visible);
+  TSettings.Instance.SetBool('layout', AVisibleKey, APanel.Visible);
 end;
 
 procedure TMainForm.BuildSidebar;

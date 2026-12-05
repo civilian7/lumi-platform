@@ -28,7 +28,7 @@ type
   ///   바탕화면 루트 특수 노드(Linux/휴대기기/네트워크) 표시 여부 그룹 프로퍼티.
   ///   값은 소유 트리의 필드/세터에 위임한다.
   /// </summary>
-  TShellVisibility = class(TSCProperty)
+  TShellVisibility = class(TProperty)
   private
     FTree: TShellTreeView;
 
@@ -69,7 +69,7 @@ type
     FVisibility: TShellVisibility;
     FAsyncLoad: Boolean;
     { 이 컨트롤이 아직 살아 있는가 — 워커의 결과가 돌아올 때 읽는다. }
-    FAlive: ISCAliveToken;
+    FAlive: IAliveToken;
     FEnumerated: TDictionary<string, Boolean>;   // 이미 자식을 읽은 폴더(DoNodeExpand 참조)
     { 요청 일련번호. 늦게 도착한 옛 결과를 버리는 데 쓴다. }
     FLoadGen: Integer;
@@ -241,7 +241,7 @@ constructor TShellTreeView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FAsyncLoad := True;
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   FIconCache := TShellIconCache.Create;
   ShowHeader := False;
 

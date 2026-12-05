@@ -1,10 +1,10 @@
 ﻿/// <summary>
-///   업무 화면 패키지 관리자(<c>TSCPackageManager</c>)를 <c>TFormManager</c> 에 잇는 어댑터 — 열린 폼 수를 인스턴스로 세고,
+///   업무 화면 패키지 관리자(<c>TPackageManager</c>)를 <c>TFormManager</c> 에 잇는 어댑터 — 열린 폼 수를 인스턴스로 세고,
 ///   싣기·내리기를 폼 관리자에 맡긴다.
 /// </summary>
 /// <remarks>
 ///   <para>폼 관리자는 패키지마다 자기가 만든 폼과 점유(<c>Hold</c>)를 추적한다. 실행 중 교체는 그 합을 「열린 인스턴스」로 본다.
-///   워크스페이스가 생기면 <c>ISCPackageInstanceCounter</c> 를 그쪽 구현으로 바꾼다.</para>
+///   워크스페이스가 생기면 <c>IPackageInstanceCounter</c> 를 그쪽 구현으로 바꾼다.</para>
 ///   <para>주의: 싣기를 폼 관리자에 맡기는 까닭 — 같은 패키지를 두 갈래(<c>LoadPackage</c> 직접·폼 관리자)로 실으면 폼 관리자는
 ///   자기가 실은 줄 모르고 다시 싣거나, 폼이 남은 채 내려간다. 한 프로세스에서는 한 싣개만 쓴다.</para>
 /// </remarks>
@@ -22,7 +22,7 @@ uses
 
 type
   /// <summary><c>TFormManager</c> 위의 인스턴스 계수기·싣개.</summary>
-  TSCFormManagerPackageHost = class(TInterfacedObject, ISCPackageInstanceCounter, ISCPackageLoader)
+  TFormManagerPackageHost = class(TInterfacedObject, IPackageInstanceCounter, IPackageLoader)
   strict private
     FManager: TFormManager;
     function  Manager: TFormManager;
@@ -43,7 +43,7 @@ type
     ///   관리자의 싣개·계수기를 이 어댑터로 바꾸고, 폼 관리자의 <c>OnResolvePath</c> 를 설치본 경로(네트워크 없음)로 건다.
     /// </summary>
     /// <remarks>주의: 관리자를 풀기 전에 <c>Uninstall</c> 을 부른다 — 폼 관리자의 경로 훅이 관리자를 가리킨다.</remarks>
-    class procedure Install(APackages: TSCPackageManager; AManager: TFormManager = nil); static;
+    class procedure Install(APackages: TPackageManager; AManager: TFormManager = nil); static;
     /// <summary><c>Install</c> 이 건 경로 훅을 푼다.</summary>
     class procedure Uninstall(AManager: TFormManager = nil); static;
   end;
@@ -58,13 +58,13 @@ uses
   SCLang;
 {$ENDREGION}
 
-constructor TSCFormManagerPackageHost.Create(AManager: TFormManager);
+constructor TFormManagerPackageHost.Create(AManager: TFormManager);
 begin
   inherited Create;
   FManager := AManager;
 end;
 
-function TSCFormManagerPackageHost.Manager: TFormManager;
+function TFormManagerPackageHost.Manager: TFormManager;
 begin
   if FManager <> nil then
     Result := FManager
@@ -72,17 +72,17 @@ begin
     Result := TFormManager.Instance;
 end;
 
-function TSCFormManagerPackageHost.InstanceCount(const APackageId: string): Integer;
+function TFormManagerPackageHost.InstanceCount(const APackageId: string): Integer;
 begin
   Result := Manager.UseCount(APackageId);
 end;
 
-function TSCFormManagerPackageHost.IsLoaded(const APackageId: string): Boolean;
+function TFormManagerPackageHost.IsLoaded(const APackageId: string): Boolean;
 begin
   Result := Manager.IsLoaded(APackageId);
 end;
 
-function TSCFormManagerPackageHost.ModuleOf(const APackageId: string): HMODULE;
+function TFormManagerPackageHost.ModuleOf(const APackageId: string): HMODULE;
 begin
   var LPkg := Manager.Find(APackageId);
   if LPkg = nil then
@@ -91,7 +91,7 @@ begin
     Result := LPkg.Handle;
 end;
 
-function TSCFormManagerPackageHost.Load(const APackageId, AFileName: string; out AError: string): Boolean;
+function TFormManagerPackageHost.Load(const APackageId, AFileName: string; out AError: string): Boolean;
 begin
   AError := '';
   try
@@ -106,7 +106,7 @@ begin
   end;
 end;
 
-function TSCFormManagerPackageHost.Unload(const APackageId: string; out AError: string): Boolean;
+function TFormManagerPackageHost.Unload(const APackageId: string; out AError: string): Boolean;
 begin
   AError := '';
   try
@@ -122,11 +122,11 @@ begin
   end;
 end;
 
-class procedure TSCFormManagerPackageHost.Install(APackages: TSCPackageManager; AManager: TFormManager);
+class procedure TFormManagerPackageHost.Install(APackages: TPackageManager; AManager: TFormManager);
 var
-  LPackages: TSCPackageManager;
+  LPackages: TPackageManager;
 begin
-  var LHost := TSCFormManagerPackageHost.Create(AManager);
+  var LHost := TFormManagerPackageHost.Create(AManager);
   APackages.Loader := LHost;
   APackages.InstanceCounter := LHost;
   var LTarget := AManager;
@@ -140,7 +140,7 @@ begin
     end;
 end;
 
-class procedure TSCFormManagerPackageHost.Uninstall(AManager: TFormManager);
+class procedure TFormManagerPackageHost.Uninstall(AManager: TFormManager);
 begin
   var LTarget := AManager;
   if LTarget = nil then

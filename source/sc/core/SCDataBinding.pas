@@ -14,7 +14,7 @@
 ///
 ///   <para>주의: <b>능력은 선언한다.</b> 소스마다 할 수 있는 일이 다르다(XML 은 읽기전용일 수
 ///   있고, JSON PATCH 는 데이터셋의 상태 머신과 다르다). 컨트롤은
-///   <see cref="ISCFieldBinding.Capabilities"/> 를 보고 <b>없는 기능의 UI 를 비활성</b>시킨다 —
+///   <see cref="IFieldBinding.Capabilities"/> 를 보고 <b>없는 기능의 UI 를 비활성</b>시킨다 —
 ///   런타임에 실패하는 것이 아니라. LiveBinding 이 하지 않아 문제가 됐던 부분이다.</para>
 /// </remarks>
 unit SCDataBinding;
@@ -29,7 +29,7 @@ uses
 
 type
   /// <summary>데이터 소스가 지원하는 기능 하나.</summary>
-  TSCDataCapability = (
+  TDataCapability = (
     /// <summary>레코드 이동(다음/이전/처음/끝).</summary>
     dcNavigate,
     /// <summary>기존 레코드 값 수정.</summary>
@@ -45,7 +45,7 @@ type
   );
 
   /// <summary>데이터 소스가 지원하는 기능 집합.</summary>
-  TSCDataCapabilities = set of TSCDataCapability;
+  TDataCapabilities = set of TDataCapability;
 
   /// <summary>
   ///   소스의 편집 상태 — 컨트롤이 실제로 구분해야 하는 것만.
@@ -56,7 +56,7 @@ type
   ///   옮기는 순간 <c>CheckBrowseMode</c> 가 그것을 조기 확정시켜 <b>스크롤만으로 데이터가
   ///   커밋되는</b> 손상이 난다. 필터·검색 같은 상태는 컨트롤이 구분할 이유가 없어 뺐다.
   /// </remarks>
-  TSCDataState = (
+  TDataState = (
     /// <summary>소스가 없거나 닫혀 있다 — 값을 읽을 수 없다.</summary>
     dstInactive,
     /// <summary>탐색 중(미확정 편집 없음).</summary>
@@ -68,7 +68,7 @@ type
   );
 
   /// <summary>필드의 논리 타입 — 소스 중립. <c>TFieldType</c> 전체를 흉내 내지 않는다.</summary>
-  TSCDataType = (
+  TDataType = (
     dtUnknown,
     dtString,
     dtInteger,
@@ -83,9 +83,9 @@ type
   );
 
   /// <summary>필드 하나의 메타데이터.</summary>
-  TSCFieldInfo = record
+  TFieldInfo = record
     Name: string;
-    DataType: TSCDataType;
+    DataType: TDataType;
     Size: Integer;
     ReadOnly: Boolean;
     /// <summary>화면에 쓸 이름. 비어 있으면 <c>Name</c> 을 쓴다.</summary>
@@ -100,7 +100,7 @@ type
   ///   알아서 통지하는데 JSON 경로는 호출측이 직접 갱신해야 했다. 그 상태로 컨트롤을 더
   ///   옮기면 소스에 따라 "값이 안 바뀌는" 컨트롤이 생긴다.
   /// </remarks>
-  ISCDataObserver = interface
+  IDataObserver = interface
     ['{9E2A5C71-3B48-4D9A-A6E2-7C1F8B4D3E52}']
     /// <summary>현재 레코드나 값이 바뀌었다 — 화면을 다시 읽어야 한다.</summary>
     procedure BindingDataChanged;
@@ -114,14 +114,14 @@ type
   ///   "현재 레코드의 이 필드 값 읽기/쓰기 + 편집 상태" 뿐이라, 계약을 그만큼만 좁혔다.
   ///   넓게 잡으면 구현체마다 쓰지도 않는 메서드를 채워야 한다.
   /// </remarks>
-  ISCFieldBinding = interface
+  IFieldBinding = interface
     ['{4C4C1E4A-9C4D-4C2B-9B4A-2F1D6B8E5A31}']
     /// <summary>바인딩이 실제로 걸렸는지(소스·필드명이 모두 유효한지).</summary>
     function  IsBound: Boolean;
     /// <summary>바인딩된 필드명. 미바인딩이면 빈 문자열.</summary>
     function  FieldName: string;
     /// <summary>필드 메타데이터. 미바인딩이면 기본값.</summary>
-    function  FieldInfo: TSCFieldInfo;
+    function  FieldInfo: TFieldInfo;
 
     /// <summary>화면에 표시할 문자열(서식 적용된 값). 미바인딩이면 빈 문자열.</summary>
     function  GetText: string;
@@ -180,14 +180,14 @@ type
     procedure CommitRecord;
 
     /// <summary>이 바인딩이 속한 소스가 지원하는 기능.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
 
     /// <summary>값·위치 변화를 받을 관측자를 등록한다.</summary>
     /// <param name="AObserver">등록할 관측자. 같은 것을 두 번 넣어도 한 번만 불린다.</param>
-    procedure AddObserver(const AObserver: ISCDataObserver);
+    procedure AddObserver(const AObserver: IDataObserver);
     /// <summary>관측자를 뗀다. 없는 것을 떼도 무해하다.</summary>
     /// <param name="AObserver">뗄 관측자.</param>
-    procedure RemoveObserver(const AObserver: ISCDataObserver);
+    procedure RemoveObserver(const AObserver: IDataObserver);
   end;
 
   /// <summary>
@@ -198,7 +198,7 @@ type
   ///   접근이 수천 번이라 <c>Variant</c> 만 두면 문자열마다 할당이 생긴다(ColumnStore 전환에서
   ///   이미 겪은 비용). 범용 코드는 <c>GetValue</c>, 그리드는 타입별을 쓴다.
   /// </remarks>
-  ISCDataCursor = interface
+  IDataCursor = interface
     ['{7A1B9F3E-2D64-4E8C-8B71-5C9E4A2D6F80}']
     { 메타데이터 }
     /// <summary>이 커서가 인덱스로 제공하는 필드 수.</summary>
@@ -206,7 +206,7 @@ type
     function  FieldCount: Integer;
     /// <summary>인덱스로 필드 메타데이터를 얻는다.</summary>
     /// <param name="AIndex">0-based 필드 인덱스.</param>
-    function  FieldInfo(AIndex: Integer): TSCFieldInfo;
+    function  FieldInfo(AIndex: Integer): TFieldInfo;
     /// <summary>이름으로 필드 인덱스를 찾는다(대소문자 무시). 없으면 -1.</summary>
     /// <param name="AName">찾을 필드명.</param>
     function  IndexOfField(const AName: string): Integer;
@@ -264,7 +264,7 @@ type
     ///   위험한 이동은 <see cref="GetAsStringAt"/> 이 소스별로 알아서 거부한다.
     /// </remarks>
     /// <returns>소스의 현재 편집 상태.</returns>
-    function  State: TSCDataState;
+    function  State: TDataState;
 
     /// <summary>
     ///   임의 행 접근이 이어질 구간의 시작을 알린다. <see cref="EndScan"/> 과 반드시 짝을 이룬다.
@@ -290,7 +290,7 @@ type
     /// <remarks>
     ///   주의: 읽기는 <see cref="GetAsStringAt"/>(할당 없음), 쓰기는 이쪽 — 경로를 하나씩 둔다.
     ///   쓰기를 커서에 직접 넣지 않는 이유는 "값을 쓴다"는 의미론이 두 곳에 생기기 때문이다.
-    ///   여기서는 <see cref="ISCFieldBinding"/> 의 <b>이미 검증된 편집 의미론</b>(편집 시작·
+    ///   여기서는 <see cref="IFieldBinding"/> 의 <b>이미 검증된 편집 의미론</b>(편집 시작·
     ///   능력 확인·커밋)을 그대로 쓴다. 셀마다 객체가 생기지만 <b>쓰기는 뜨거운 경로가 아니다</b>
     ///   — 읽기는 스크롤 한 번에 수천 번, 쓰기는 사용자가 셀 편집을 확정할 때 한 번이다.
     ///
@@ -300,21 +300,21 @@ type
     /// <param name="ARecNo">0-based 레코드 번호.</param>
     /// <param name="AField">0-based 필드 인덱스.</param>
     /// <returns>필드 바인딩. 범위를 벗어나도 객체는 만들어지고 <c>IsBound</c> 가 False 다.</returns>
-    function  BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+    function  BindFieldAt(ARecNo, AField: Integer): IFieldBinding;
 
     /// <summary>이 소스가 지원하는 기능.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
   end;
 
   /// <summary>
-  ///   <c>TNotifyEvent</c> 를 <see cref="ISCDataObserver"/> 로 감싸는 어댑터.
+  ///   <c>TNotifyEvent</c> 를 <see cref="IDataObserver"/> 로 감싸는 어댑터.
   /// </summary>
   /// <remarks>
   ///   managed record 는 인터페이스를 구현할 수 없어서, 링크가 관측자로 등록되려면
   ///   이런 작은 객체가 필요하다. 핸들러는 메서드 포인터라 대상 객체의 참조 카운트를
   ///   올리지 않는다 — 순환 참조가 생기지 않는다.
   /// </remarks>
-  TSCNotifyObserver = class(TInterfacedObject, ISCDataObserver)
+  TNotifyObserver = class(TInterfacedObject, IDataObserver)
   private
     FSender: TObject;
     FHandler: TNotifyEvent;
@@ -329,9 +329,9 @@ type
 
 implementation
 
-{$REGION 'TSCNotifyObserver'}
+{$REGION 'TNotifyObserver'}
 
-constructor TSCNotifyObserver.Create(ASender: TObject; AHandler: TNotifyEvent);
+constructor TNotifyObserver.Create(ASender: TObject; AHandler: TNotifyEvent);
 begin
   inherited Create;
 
@@ -339,7 +339,7 @@ begin
   FHandler := AHandler;
 end;
 
-procedure TSCNotifyObserver.BindingDataChanged;
+procedure TNotifyObserver.BindingDataChanged;
 begin
   if Assigned(FHandler) then
   begin

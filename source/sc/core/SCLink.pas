@@ -1,14 +1,14 @@
 ﻿/// <summary>
 ///   폼/데이터모듈 간 통신(메시징) 코어.
-///   ISCLink(명령 봉투) 를 TSCLinkManager 를 통해 대상(Target)에게 전달하고,
+///   ILink(명령 봉투) 를 TLinkManager 를 통해 대상(Target)에게 전달하고,
 ///   대상은 등록된 명령 핸들러로 Request 를 처리해 Response 를 채웁니다.
 /// </summary>
 /// <remarks>
 /// 개념:
-///   - ISCLink     : Command + Source/Target + Request/Response + Error 를 담은 봉투
-///   - ISCLinkable : 링크를 수신할 수 있는 대상(폼/데이터모듈). LinkName 으로 식별
-///   - TSCLinkManager : 링커블 전역 레지스트리. Execute(특정 대상) / Broadcast(전체·그룹)
-///   - TSCLinkDispatcher : Command -> 핸들러 맵. 링커블이 내부에 보유하고 Execute 위임
+///   - ILink     : Command + Source/Target + Request/Response + Error 를 담은 봉투
+///   - ILinkable : 링크를 수신할 수 있는 대상(폼/데이터모듈). LinkName 으로 식별
+///   - TLinkManager : 링커블 전역 레지스트리. Execute(특정 대상) / Broadcast(전체·그룹)
+///   - TLinkDispatcher : Command -> 핸들러 맵. 링커블이 내부에 보유하고 Execute 위임
 ///
 /// EventBus([[SCEventBus]]) 가 타입 기반 pub/sub 인 것과 달리, Link 는 이름으로 지정한
 /// 대상에게 요청을 보내고 응답을 돌려받는 1:1 요청/응답 + 그룹 브로드캐스트 모델입니다.
@@ -29,7 +29,7 @@ type
   ///   링크(명령 봉투). 송신측이 Command/Target/Request 를 채우고, 수신측이
   ///   Response/ErrorCode/Handled 를 채웁니다.
   /// </summary>
-  ISCLink = interface
+  ILink = interface
     ['{3166B154-4307-46FC-83C9-FADC2D7A28AF}']
     {$REGION 'Getter/Setter'}
     /// <summary>핸들러를 찾는 데 쓰는 대문자 명령 이름을 반환한다.</summary>
@@ -41,9 +41,9 @@ type
     /// <summary>수신측의 명령 처리 여부로 기록된 값을 반환한다.</summary>
     function  GetHandled: Boolean;
     /// <summary>송신측이 채우고 수신측이 읽는 요청 파라미터 객체를 반환한다.</summary>
-    function  GetRequest: ISCValue;
+    function  GetRequest: IValue;
     /// <summary>수신측이 채우고 송신측이 읽는 응답 파라미터 객체를 반환한다.</summary>
-    function  GetResponse: ISCValue;
+    function  GetResponse: IValue;
     /// <summary>브로드캐스트에서 송신자 인스턴스가 주어지지 않았을 때 송신자 제외에 쓰는 이름을 반환한다.</summary>
     function  GetSource: string;
     /// <summary>단일 전달에서 수신 대상을 찾는 데 쓰는 등록 이름을 반환한다.</summary>
@@ -71,9 +71,9 @@ type
     /// <summary>수신측이 명령을 처리했으면 True. 디스패처가 자동 설정.</summary>
     property Handled: Boolean read GetHandled write SetHandled;
     /// <summary>요청 파라미터(송신 → 수신).</summary>
-    property Request: ISCValue read GetRequest;
+    property Request: IValue read GetRequest;
     /// <summary>응답 파라미터(수신 → 송신).</summary>
-    property Response: ISCValue read GetResponse;
+    property Response: IValue read GetResponse;
     /// <summary>송신자 식별 이름(선택).</summary>
     property Source: string read GetSource write SetSource;
     /// <summary>수신 대상 LinkName.</summary>
@@ -83,7 +83,7 @@ type
   /// <summary>
   ///   링크를 수신할 수 있는 대상(폼/데이터모듈 등).
   /// </summary>
-  ISCLinkable = interface
+  ILinkable = interface
     ['{D8557D65-8A91-471E-9A07-1CCAF1D53A8C}']
     {$REGION 'Getter/Setter'}
     /// <summary>그룹 브로드캐스트의 수신 여부를 판단하는 데 쓰는 그룹 이름을 반환한다.</summary>
@@ -95,7 +95,7 @@ type
     {$ENDREGION}
 
     /// <summary>수신한 링크를 처리합니다.</summary>
-    procedure LinkExecute(const ALink: ISCLink);
+    procedure LinkExecute(const ALink: ILink);
 
     /// <summary>브로드캐스트 그룹 이름(선택).</summary>
     property GroupName: string read GetGroupName write SetGroupName;
@@ -104,19 +104,19 @@ type
   end;
 
   /// <summary>명령 핸들러.</summary>
-  TSCLinkProc = reference to procedure(const ALink: ISCLink);
+  TLinkProc = reference to procedure(const ALink: ILink);
 
   /// <summary>
-  ///   ISCLink 기본 구현(참조 카운팅). TSCLink.New 로 생성 권장.
+  ///   ILink 기본 구현(참조 카운팅). TSCLink.New 로 생성 권장.
   /// </summary>
-  TSCLink = class(TInterfacedObject, ISCLink)
+  TSCLink = class(TInterfacedObject, ILink)
   strict private
     FCommand: string;
     FErrorCode: Integer;
     FErrorMessage: string;
     FHandled: Boolean;
-    FRequest: ISCValue;
-    FResponse: ISCValue;
+    FRequest: IValue;
+    FResponse: IValue;
     FSource: string;
     FTarget: string;
 
@@ -125,8 +125,8 @@ type
     function  GetErrorCode: Integer;
     function  GetErrorMessage: string;
     function  GetHandled: Boolean;
-    function  GetRequest: ISCValue;
-    function  GetResponse: ISCValue;
+    function  GetRequest: IValue;
+    function  GetResponse: IValue;
     function  GetSource: string;
     function  GetTarget: string;
     procedure SetCommand(const AValue: string);
@@ -140,22 +140,22 @@ type
     constructor Create(const ACommand: string);
 
     /// <summary>새 링크를 생성합니다.</summary>
-    class function New(const ACommand: string): ISCLink; static;
+    class function New(const ACommand: string): ILink; static;
   end;
 
   /// <summary>
   ///   명령 디스패치 테이블. 링커블(폼/데이터모듈)이 내부에 보유하며,
   ///   AddCommand 로 핸들러를 등록하고 Execute 로 들어온 링크를 분배합니다.
   /// </summary>
-  TSCLinkDispatcher = class
+  TLinkDispatcher = class
   strict private
-    FCommands: TDictionary<string, TSCLinkProc>;
+    FCommands: TDictionary<string, TLinkProc>;
   public
     constructor Create;
     destructor Destroy; override;
 
     /// <summary>명령 핸들러를 등록(또는 교체)합니다.</summary>
-    procedure Add(const ACommand: string; const AProc: TSCLinkProc);
+    procedure Add(const ACommand: string; const AProc: TLinkProc);
     /// <summary>명령 핸들러를 제거합니다.</summary>
     procedure Remove(const ACommand: string);
     /// <summary>해당 명령 핸들러가 있는지 여부.</summary>
@@ -164,23 +164,23 @@ type
     ///   링크의 Command 에 해당하는 핸들러를 호출합니다.
     ///   호출되면 ALink.Handled := True 로 표시하고 True 를 반환합니다.
     /// </summary>
-    function  Execute(const ALink: ISCLink): Boolean;
+    function  Execute(const ALink: ILink): Boolean;
   end;
 
   /// <summary>링크 전달 규칙 위반(깊이 초과·스레드 정책 위반).</summary>
-  ESCLinkError = class(Exception);
+  ELinkError = class(Exception);
 
   /// <summary>메인 스레드가 아닌 곳에서 <c>Execute</c>/<c>Broadcast</c>/<c>Send</c> 를 불렀을 때의 처리.</summary>
-  TSCLinkThreadPolicy = (
+  TLinkThreadPolicy = (
     /// <summary>메인 스레드로 넘겨 실행한다(기본). 호출 스레드는 끝날 때까지 기다린다.</summary>
     ltpSynchronize,
-    /// <summary><c>ESCLinkError</c> 를 낸다.</summary>
+    /// <summary><c>ELinkError</c> 를 낸다.</summary>
     ltpRaise,
     /// <summary>호출 스레드에서 그대로 실행한다. 수신자가 스레드 안전할 때만.</summary>
     ltpCallerThread);
 
   /// <summary>브로드캐스트 수신자 하나가 예외를 냈을 때 알림.</summary>
-  TSCLinkErrorProc = reference to procedure(const ALinkable: ISCLinkable; const ALink: ISCLink;
+  TLinkErrorProc = reference to procedure(const ALinkable: ILinkable; const ALink: ILink;
     const AError: Exception);
 
 const
@@ -208,11 +208,11 @@ type
   ///   </list>
   ///   시험: <c>core/test/TestCore.Link.pas</c>.
   /// </remarks>
-  TSCLinkManager = class sealed
+  TLinkManager = class sealed
   strict private
     type
       TEntry = record
-        Linkable: ISCLinkable;
+        Linkable: ILinkable;
         Key: string;
         Module: HMODULE;
       end;
@@ -220,34 +220,34 @@ type
     ///   이름 하나에 <b>여럿</b>. 같은 폼을 여러 벌 띄우면 이름이 겹치기 때문이다.
     /// </summary>
     /// <remarks>
-    ///   주의: 이름 하나에 링커블 하나(<c>TDictionary&lt;string, ISCLinkable&gt;</c>)로 두면 안 된다.
+    ///   주의: 이름 하나에 링커블 하나(<c>TDictionary&lt;string, ILinkable&gt;</c>)로 두면 안 된다.
     ///   <c>TSCCustomForm.GetLinkName</c> 이 <b>클래스 이름</b>을 돌려주므로 같은 폼을 둘
     ///   띄우면 키가 같고, <c>AddOrSetValue</c> 가 <b>먼저 뜬 창을 밀어낸다</b>. 그러면
     ///   ①나중 창에만 통지가 가고 ②나중 창을 닫으면 <b>살아 있는 첫 창의 등록까지</b>
     ///   사라진다. 사용자에게는 「연동이 되다 말다 한다」로 보인다.
     /// </remarks>
-    class var FItems: TObjectDictionary<string, TList<ISCLinkable>>;
+    class var FItems: TObjectDictionary<string, TList<ILinkable>>;
     /// <summary>인스턴스(객체 주소) → 등록 키·소유 모듈. 해제·재확인·모듈 정리에 쓴다.</summary>
     class var FIndex: TDictionary<Pointer, TEntry>;
-    class var FThreadPolicy: TSCLinkThreadPolicy;
+    class var FThreadPolicy: TLinkThreadPolicy;
     class var FMaxDepth: Integer;
-    class var FOnHandlerError: TSCLinkErrorProc;
+    class var FOnHandlerError: TLinkErrorProc;
 
     class constructor Create;
     class destructor Destroy;
     class function  NormKey(const AName: string): string; static;
-    class function  InstanceKey(const ALinkable: ISCLinkable): Pointer; static;
-    class function  OwnerModule(const ALinkable: ISCLinkable): HMODULE; static;
-    class function  TryGetLive(AKey: Pointer; out ALinkable: ISCLinkable): Boolean; static;
+    class function  InstanceKey(const ALinkable: ILinkable): Pointer; static;
+    class function  OwnerModule(const ALinkable: ILinkable): HMODULE; static;
+    class function  TryGetLive(AKey: Pointer; out ALinkable: ILinkable): Boolean; static;
     class procedure RemoveLocked(AKey: Pointer); static;
     class function  NeedMarshal: Boolean; static;
     class procedure EnterDepth; static;
     class procedure LeaveDepth; static;
-    class procedure ReportHandlerError(const ALinkable: ISCLinkable; const ALink: ISCLink;
+    class procedure ReportHandlerError(const ALinkable: ILinkable; const ALink: ILink;
       const AError: Exception); static;
-    class function  DoExecute(const ALink: ISCLink): Boolean; static;
-    class procedure DoBroadcast(const ALink: ISCLink; const AGroupName: string;
-      const ASender: ISCLinkable); static;
+    class function  DoExecute(const ALink: ILink): Boolean; static;
+    class procedure DoBroadcast(const ALink: ILink; const AGroupName: string;
+      const ASender: ILinkable); static;
   public
     /// <summary>
     ///   링커블을 등록합니다(<c>LinkName</c> 키).
@@ -256,9 +256,9 @@ type
     ///   같은 이름이 이미 있으면 <b>덧붙입니다</b>(교체하지 않습니다). 같은 인스턴스를
     ///   두 번 넣어도 하나만 남으므로 중복 통지는 없습니다.
     /// </remarks>
-    class procedure Register(const ALinkable: ISCLinkable); static;
+    class procedure Register(const ALinkable: ILinkable); static;
     /// <summary>링커블을 등록 해제합니다. <b>그 인스턴스만</b> 빠지고 형제는 남습니다.</summary>
-    class procedure Unregister(const ALinkable: ISCLinkable); static;
+    class procedure Unregister(const ALinkable: ILinkable); static;
     /// <summary>
     ///   <c>LinkName</c> 으로 링커블을 찾습니다(없으면 <c>nil</c>).
     /// </summary>
@@ -267,15 +267,15 @@ type
     ///   대상이 되는 것이 자연스럽습니다.
     ///   특정 창을 지목하려면 인스턴스마다 다른 <c>LinkName</c> 을 주십시오.
     /// </remarks>
-    class function  Find(const ALinkName: string): ISCLinkable; static;
+    class function  Find(const ALinkName: string): ILinkable; static;
     /// <summary>그 이름으로 등록된 <b>모든</b> 링커블. 없으면 빈 배열.</summary>
-    class function  FindAll(const ALinkName: string): TArray<ISCLinkable>; static;
+    class function  FindAll(const ALinkName: string): TArray<ILinkable>; static;
 
     /// <summary>
     ///   ALink.Target 으로 지정된 대상에게 링크를 전달합니다.
     ///   전달되면 True 를 반환합니다.
     /// </summary>
-    class function  Execute(const ALink: ISCLink): Boolean; static;
+    class function  Execute(const ALink: ILink): Boolean; static;
     /// <summary>
     ///   링크를 브로드캐스트합니다. <c>AGroupName</c> 이 비면 전체, 아니면 해당 그룹에만.
     /// </summary>
@@ -290,22 +290,22 @@ type
     ///   <b>같은 이름의 형제 창까지 통째로 빠진다</b> — 주문 창 셋 중 하나에서 보내면
     ///   나머지 둘도 못 받는다. 이름이 인스턴스마다 다르면 문제없다.
     /// </remarks>
-    class procedure Broadcast(const ALink: ISCLink; const AGroupName: string = '';
-      const ASender: ISCLinkable = nil); static;
+    class procedure Broadcast(const ALink: ILink; const AGroupName: string = '';
+      const ASender: ILinkable = nil); static;
 
     /// <summary>
     ///   링크를 만들어 Target 에게 전달하고 그 링크를 반환하는 편의 메서드.
     ///   AConfigure 로 Request 등을 채울 수 있으며, 반환된 링크에서 Response/Error 를 읽습니다.
     /// </summary>
     /// <example>
-    ///   var L := TSCLinkManager.Send('frmOrder', 'GetTotal',
-    ///     procedure(ALink: ISCLink)
+    ///   var L := TLinkManager.Send('frmOrder', 'GetTotal',
+    ///     procedure(ALink: ILink)
     ///     begin
     ///       ALink.Request.I['orderId'] := 42;
     ///     end);
     ///   ShowMessage(L.Response.S['total']);
     /// </example>
-    class function  Send(const ATarget, ACommand: string; const AConfigure: TProc<ISCLink> = nil): ISCLink; static;
+    class function  Send(const ATarget, ACommand: string; const AConfigure: TProc<ILink> = nil): ILink; static;
 
     /// <summary>
     ///   등록된 링커블 <b>인스턴스</b> 수. 같은 이름이 셋이면 3 입니다(이름 수가 아닙니다).
@@ -330,9 +330,9 @@ type
     ///   끝난다. 메인 스레드가 그 작업 스레드를 <c>WaitFor</c> 로 기다리면 RTL 이 처리해 주지만,
     ///   메시지 루프 없는 서비스·콘솔에서 작업 스레드끼리 주고받는다면 <c>ltpCallerThread</c> 로 둡니다.
     /// </remarks>
-    class property ThreadPolicy: TSCLinkThreadPolicy read FThreadPolicy write FThreadPolicy;
+    class property ThreadPolicy: TLinkThreadPolicy read FThreadPolicy write FThreadPolicy;
     /// <summary>
-    ///   <c>Execute</c>/<c>Broadcast</c> 중첩 한도(기본 16). 넘으면 <c>ESCLinkError</c> —
+    ///   <c>Execute</c>/<c>Broadcast</c> 중첩 한도(기본 16). 넘으면 <c>ELinkError</c> —
     ///   브로드캐스트 안에서 넘으면 그 수신자의 오류로 기록되고 순환이 끊깁니다.
     /// </summary>
     class property MaxDepth: Integer read FMaxDepth write FMaxDepth;
@@ -340,7 +340,7 @@ type
     ///   브로드캐스트 수신자의 예외 알림. 비어 있으면 디버그 출력만 합니다.
     ///   예외는 수신자별로 격리되어 나머지 수신자는 계속 받습니다.
     /// </summary>
-    class property OnHandlerError: TSCLinkErrorProc read FOnHandlerError write FOnHandlerError;
+    class property OnHandlerError: TLinkErrorProc read FOnHandlerError write FOnHandlerError;
   end;
 
 implementation
@@ -371,7 +371,7 @@ begin
   FResponse := TSCValue.Create;
 end;
 
-class function TSCLink.New(const ACommand: string): ISCLink;
+class function TSCLink.New(const ACommand: string): ILink;
 begin
   Result := TSCLink.Create(ACommand);
 end;
@@ -396,12 +396,12 @@ begin
   Result := FHandled;
 end;
 
-function TSCLink.GetRequest: ISCValue;
+function TSCLink.GetRequest: IValue;
 begin
   Result := FRequest;
 end;
 
-function TSCLink.GetResponse: ISCValue;
+function TSCLink.GetResponse: IValue;
 begin
   Result := FResponse;
 end;
@@ -447,39 +447,39 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLinkDispatcher'}
-constructor TSCLinkDispatcher.Create;
+{$REGION 'TLinkDispatcher'}
+constructor TLinkDispatcher.Create;
 begin
   inherited Create;
 
-  FCommands := TDictionary<string, TSCLinkProc>.Create;
+  FCommands := TDictionary<string, TLinkProc>.Create;
 end;
 
-destructor TSCLinkDispatcher.Destroy;
+destructor TLinkDispatcher.Destroy;
 begin
   FCommands.Free;
 
   inherited;
 end;
 
-procedure TSCLinkDispatcher.Add(const ACommand: string; const AProc: TSCLinkProc);
+procedure TLinkDispatcher.Add(const ACommand: string; const AProc: TLinkProc);
 begin
   FCommands.AddOrSetValue(ACommand.ToUpper, AProc);
 end;
 
-procedure TSCLinkDispatcher.Remove(const ACommand: string);
+procedure TLinkDispatcher.Remove(const ACommand: string);
 begin
   FCommands.Remove(ACommand.ToUpper);
 end;
 
-function TSCLinkDispatcher.Contains(const ACommand: string): Boolean;
+function TLinkDispatcher.Contains(const ACommand: string): Boolean;
 begin
   Result := FCommands.ContainsKey(ACommand.ToUpper);
 end;
 
-function TSCLinkDispatcher.Execute(const ALink: ISCLink): Boolean;
+function TLinkDispatcher.Execute(const ALink: ILink): Boolean;
 var
-  LProc: TSCLinkProc;
+  LProc: TLinkProc;
 begin
   Result := FCommands.TryGetValue(ALink.Command, LProc);
   if Result then
@@ -490,14 +490,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLinkManager'}
+{$REGION 'TLinkManager'}
 threadvar
   /// <summary>현재 스레드의 Execute/Broadcast 중첩 깊이(L-8).</summary>
   GLinkDepth: Integer;
 
 procedure SCLinkModuleUnload(AInstance: THandle);
 begin
-  TSCLinkManager.PurgeModule(HMODULE(AInstance));
+  TLinkManager.PurgeModule(HMODULE(AInstance));
 end;
 
 procedure SCLinkDebugOut(const AText: string);
@@ -507,17 +507,17 @@ begin
 {$ENDIF}
 end;
 
-class constructor TSCLinkManager.Create;
+class constructor TLinkManager.Create;
 begin
   // doOwnsValues — 목록은 사전이 만들어 주고 사전이 해제한다.
-  FItems := TObjectDictionary<string, TList<ISCLinkable>>.Create([doOwnsValues]);
+  FItems := TObjectDictionary<string, TList<ILinkable>>.Create([doOwnsValues]);
   FIndex := TDictionary<Pointer, TEntry>.Create;
   FThreadPolicy := ltpSynchronize;
   FMaxDepth := 16;
   AddModuleUnloadProc(SCLinkModuleUnload);
 end;
 
-class destructor TSCLinkManager.Destroy;
+class destructor TLinkManager.Destroy;
 begin
   RemoveModuleUnloadProc(SCLinkModuleUnload);
 
@@ -533,12 +533,12 @@ begin
   LItems.Free;
 end;
 
-class function TSCLinkManager.NormKey(const AName: string): string;
+class function TLinkManager.NormKey(const AName: string): string;
 begin
   Result := AName.ToLower;
 end;
 
-class function TSCLinkManager.InstanceKey(const ALinkable: ISCLinkable): Pointer;
+class function TLinkManager.InstanceKey(const ALinkable: ILinkable): Pointer;
 begin
   { 객체 주소를 키로 쓴다. 인터페이스 포인터는 같은 객체라도 어느 클래스 문맥에서
     캐스트했느냐(파생 클래스가 인터페이스를 다시 구현한 경우)에 따라 달라질 수 있다. }
@@ -549,7 +549,7 @@ begin
     Result := Pointer(ALinkable);
 end;
 
-class function TSCLinkManager.OwnerModule(const ALinkable: ISCLinkable): HMODULE;
+class function TLinkManager.OwnerModule(const ALinkable: ILinkable): HMODULE;
 begin
   { 업무 화면은 클래스(VMT)가 업무 BPL 안에 있다 — 인터페이스 구현이 FBControls 에 있더라도
     언로드로 사라지는 것은 VMT 쪽이므로 VMT 주소로 모듈을 정한다. }
@@ -560,9 +560,9 @@ begin
     Result := FindHInstance(PPointer(PPointer(ALinkable)^)^);
 end;
 
-class procedure TSCLinkManager.Register(const ALinkable: ISCLinkable);
+class procedure TLinkManager.Register(const ALinkable: ILinkable);
 var
-  LList: TList<ISCLinkable>;
+  LList: TList<ILinkable>;
   LEntry: TEntry;
 begin
   if (ALinkable = nil) or (FItems = nil) then
@@ -589,7 +589,7 @@ begin
 
     if not FItems.TryGetValue(LKey, LList) then
     begin
-      LList := TList<ISCLinkable>.Create;
+      LList := TList<ILinkable>.Create;
       FItems.Add(LKey, LList);
     end;
     LList.Add(ALinkable);
@@ -603,10 +603,10 @@ begin
   end;
 end;
 
-class procedure TSCLinkManager.RemoveLocked(AKey: Pointer);
+class procedure TLinkManager.RemoveLocked(AKey: Pointer);
 var
   LEntry: TEntry;
-  LList: TList<ISCLinkable>;
+  LList: TList<ILinkable>;
 begin
   { 호출자가 락을 쥐고 있어야 한다. }
   if not FIndex.TryGetValue(AKey, LEntry) then
@@ -635,7 +635,7 @@ begin
   FIndex.Remove(AKey);
 end;
 
-class procedure TSCLinkManager.Unregister(const ALinkable: ISCLinkable);
+class procedure TLinkManager.Unregister(const ALinkable: ILinkable);
 begin
   if (ALinkable = nil) or (FItems = nil) then
   begin
@@ -651,7 +651,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.PurgeModule(AModule: HMODULE): Integer;
+class function TLinkManager.PurgeModule(AModule: HMODULE): Integer;
 var
   LDoomed: TList<Pointer>;
 begin
@@ -691,7 +691,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.TryGetLive(AKey: Pointer; out ALinkable: ISCLinkable): Boolean;
+class function TLinkManager.TryGetLive(AKey: Pointer; out ALinkable: ILinkable): Boolean;
 var
   LEntry: TEntry;
 begin
@@ -713,9 +713,9 @@ begin
   end;
 end;
 
-class function TSCLinkManager.Find(const ALinkName: string): ISCLinkable;
+class function TLinkManager.Find(const ALinkName: string): ILinkable;
 var
-  LList: TList<ISCLinkable>;
+  LList: TList<ILinkable>;
 begin
   Result := nil;
   if FItems = nil then
@@ -735,9 +735,9 @@ begin
   end;
 end;
 
-class function TSCLinkManager.FindAll(const ALinkName: string): TArray<ISCLinkable>;
+class function TLinkManager.FindAll(const ALinkName: string): TArray<ILinkable>;
 var
-  LList: TList<ISCLinkable>;
+  LList: TList<ILinkable>;
 begin
   Result := nil;
   if FItems = nil then
@@ -756,35 +756,35 @@ begin
   end;
 end;
 
-class function TSCLinkManager.NeedMarshal: Boolean;
+class function TLinkManager.NeedMarshal: Boolean;
 begin
   Result := TThread.CurrentThread.ThreadID <> MainThreadID;
   if Result then
   begin
     case FThreadPolicy of
       ltpRaise:
-        raise ESCLinkError.Create(SRes(@SLink_02));
+        raise ELinkError.Create(SRes(@SLink_02));
       ltpCallerThread:
         Result := False;
     end;
   end;
 end;
 
-class procedure TSCLinkManager.EnterDepth;
+class procedure TLinkManager.EnterDepth;
 begin
   if GLinkDepth >= FMaxDepth then
   begin
-    raise ESCLinkError.CreateFmt(SRes(@SLink_03), [FMaxDepth]);
+    raise ELinkError.CreateFmt(SRes(@SLink_03), [FMaxDepth]);
   end;
   Inc(GLinkDepth);
 end;
 
-class procedure TSCLinkManager.LeaveDepth;
+class procedure TLinkManager.LeaveDepth;
 begin
   Dec(GLinkDepth);
 end;
 
-class procedure TSCLinkManager.ReportHandlerError(const ALinkable: ISCLinkable; const ALink: ISCLink;
+class procedure TLinkManager.ReportHandlerError(const ALinkable: ILinkable; const ALink: ILink;
   const AError: Exception);
 begin
   if ALink.ErrorCode = 0 then
@@ -808,7 +808,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.Execute(const ALink: ISCLink): Boolean;
+class function TLinkManager.Execute(const ALink: ILink): Boolean;
 begin
   if NeedMarshal then
   begin
@@ -826,7 +826,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.DoExecute(const ALink: ISCLink): Boolean;
+class function TLinkManager.DoExecute(const ALink: ILink): Boolean;
 begin
   var LTarget := Find(ALink.Target);
   Result := LTarget <> nil;
@@ -841,8 +841,8 @@ begin
   end;
 end;
 
-class procedure TSCLinkManager.Broadcast(const ALink: ISCLink; const AGroupName: string;
-  const ASender: ISCLinkable);
+class procedure TLinkManager.Broadcast(const ALink: ILink; const AGroupName: string;
+  const ASender: ILinkable);
 begin
   if NeedMarshal then
   begin
@@ -858,11 +858,11 @@ begin
   end;
 end;
 
-class procedure TSCLinkManager.DoBroadcast(const ALink: ISCLink; const AGroupName: string;
-  const ASender: ISCLinkable);
+class procedure TLinkManager.DoBroadcast(const ALink: ILink; const AGroupName: string;
+  const ASender: ILinkable);
 var
   LSnapshot: TArray<Pointer>;
-  LLinkable: ISCLinkable;
+  LLinkable: ILinkable;
 begin
   if FItems = nil then
   begin
@@ -943,7 +943,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.Send(const ATarget, ACommand: string; const AConfigure: TProc<ISCLink>): ISCLink;
+class function TLinkManager.Send(const ATarget, ACommand: string; const AConfigure: TProc<ILink>): ILink;
 begin
   Result := TSCLink.New(ACommand);
   Result.Target := ATarget;
@@ -954,7 +954,7 @@ begin
   Execute(Result);
 end;
 
-class function TSCLinkManager.Count: Integer;
+class function TLinkManager.Count: Integer;
 begin
   Result := 0;
   if FItems = nil then
@@ -974,7 +974,7 @@ begin
   end;
 end;
 
-class function TSCLinkManager.NameCount: Integer;
+class function TLinkManager.NameCount: Integer;
 begin
   Result := 0;
   if FItems = nil then

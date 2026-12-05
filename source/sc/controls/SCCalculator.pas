@@ -35,16 +35,16 @@ type
   ///   계산기 판. 폼에 그냥 얹어도 되고, <see cref="TCalcEdit"/> 의 드롭다운으로도 쓰인다.
   /// </summary>
   /// <remarks>
-  ///   주의: <c>ISCDropdownContent</c> 를 구현하므로 드롭다운에 얹으면 <b>열 때 현재 값을 받고
+  ///   주의: <c>IDropdownContent</c> 를 구현하므로 드롭다운에 얹으면 <b>열 때 현재 값을 받고
   ///   스스로 닫는다</b>. 얹지 않고 쓰면 그 계약은 잠자코 있는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TCalculator = class(TPanel, ISCDropdownContent)
+  TCalculator = class(TPanel, IDropdownContent)
   private
     FButtons: TArray<TButton>;
     FDisplay: TLabel;
     FEngine: TCalcEngine;
-    FHost: ISCDropdownHost;
+    FHost: IDropdownHost;
 
     FOnValueChanged: TNotifyEvent;
 
@@ -74,8 +74,8 @@ type
     procedure KeyPress(var Key: Char); override;
     procedure Resize; override;
 
-    {$REGION 'ISCDropdownContent'}
-    procedure SetDropdownHost(const AHost: ISCDropdownHost);
+    {$REGION 'IDropdownContent'}
+    procedure SetDropdownHost(const AHost: IDropdownHost);
     procedure PrepareDropdown(const AValue: string);
     function  DropdownPreferredHeight: Integer;
     {$ENDREGION}
@@ -448,7 +448,7 @@ begin
   end;
 end;
 
-procedure TCalculator.SetDropdownHost(const AHost: ISCDropdownHost);
+procedure TCalculator.SetDropdownHost(const AHost: IDropdownHost);
 begin
   FHost := AHost;
 end;

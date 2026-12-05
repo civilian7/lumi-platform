@@ -93,24 +93,24 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 미확정(indeterminate) 진행 표시 스피너를 UIA ProgressBar 로 노출(값/패턴 없음).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -706,7 +706,7 @@ begin
   end;
 end;
 
-function TSpinner.UIARole: TSCUIARole;
+function TSpinner.UIARole: TUIARole;
 begin
   // 미확정 진행 표시 → ProgressBar(값 없음, indeterminate).
   Result := urProgressBar;
@@ -726,7 +726,7 @@ begin
   Result := '';
 end;
 
-function TSpinner.UIAPatterns: TSCUIAPatterns;
+function TSpinner.UIAPatterns: TUIAPatterns;
 begin
   // 미확정 스피너 — RangeValue 등 값 패턴 없음.
   Result := [];
@@ -742,7 +742,7 @@ begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSpinner.UIAToggleState: TSCUIAToggle;
+function TSpinner.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -762,7 +762,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSpinner.UIAElements: TSCUIAElements;
+function TSpinner.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -797,9 +797,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSpinner.UIARange: TSCUIARange;
+function TSpinner.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSpinner.UIARangeSetValue(const AValue: Double);

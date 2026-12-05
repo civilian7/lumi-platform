@@ -21,7 +21,7 @@ uses
   System.NetEncoding,
   SCJson,
   SCHttp.Client,
-  { 세대 구분(TSCMcpEra)·_meta 예약 키·MCP 오류 코드는 <b>어휘 유닛</b>이 정의한다.
+  { 세대 구분(TMcpEra)·_meta 예약 키·MCP 오류 코드는 <b>어휘 유닛</b>이 정의한다.
     주의: 서버쪽 SCMcp.Protocol 을 uses 하면 안 된다 — 그 유닛과 딸린 서버 유닛들이
       FBNet.Client 에도 암묵 링크돼, 두 패키지를 함께 쓰는 앱이 E2199 로 멈춘다. }
   SCMcp.Types;
@@ -76,7 +76,7 @@ type
   /// <summary>
   ///   전송 비의존 MCP 클라이언트 베이스.
   /// </summary>
-  TSCMcpClientBase = class
+  TMcpClientBase = class
   protected
     FIdSeq: Integer;
     FProtocolVersion: string;
@@ -86,7 +86,7 @@ type
 
     FClientName: string;
     FClientVersion: string;
-    FEra: TSCMcpEra;
+    FEra: TMcpEra;
     FLastResultType: string;
     FSupportsTasks: Boolean;
 
@@ -144,7 +144,7 @@ type
     ///   <para>주의: 세대는 <b>서버의 성질</b>이지 요청의 성질이 아니다. 서버 프로세스(stdio)나
     ///   오리진(HTTP) 단위로 한 번만 판정해 재사용할 것 — 매 요청 탐침은 낭비다.</para>
     /// </remarks>
-    function  DetectEra: TSCMcpEra;
+    function  DetectEra: TMcpEra;
 
     /// <summary>tools/list 를 끝까지 따라가 모은 도구 배열을 돌려준다.</summary>
     function  ListTools: TJsonArray;
@@ -210,7 +210,7 @@ type
     ///   구 서버는 <c>_meta</c> 를 무시하고 <c>initialize</c> 를 기다리다 아무것도 못 한다.
     ///   <see cref="DetectEra"/> 로 판정하거나 명시적으로 설정할 것.
     /// </remarks>
-    property Era: TSCMcpEra read FEra write FEra;
+    property Era: TMcpEra read FEra write FEra;
     /// <summary>요청 <c>_meta</c> 에 실을 클라이언트 이름.</summary>
     property ClientName: string read FClientName write FClientName;
     /// <summary>요청 <c>_meta</c> 에 실을 클라이언트 버전.</summary>
@@ -230,7 +230,7 @@ type
   /// <summary>
   ///   core SCHttp(Streamable HTTP, POST) 전송 MCP 클라이언트.
   /// </summary>
-  TSCMcpClient = class(TSCMcpClientBase)
+  TMcpClient = class(TMcpClientBase)
   private
     FAccessToken: string;
     FAlive: IMCPAliveFlag;
@@ -590,8 +590,8 @@ begin
   Result := False;
 end;
 
-{$REGION 'TSCMcpClientBase'}
-procedure TSCMcpClientBase.StampRequestMeta(AParams: TJsonObject; const ALogLevel: string);
+{$REGION 'TMcpClientBase'}
+procedure TMcpClientBase.StampRequestMeta(AParams: TJsonObject; const ALogLevel: string);
 begin
   if FEra <> meModern then
   begin
@@ -637,12 +637,12 @@ begin
   end;
 end;
 
-function TSCMcpClientBase.Discover: TJsonObject;
+function TMcpClientBase.Discover: TJsonObject;
 begin
   Result := Rpc('server/discover', nil);
 end;
 
-function TSCMcpClientBase.DetectEra: TSCMcpEra;
+function TMcpClientBase.DetectEra: TMcpEra;
 begin
   var LPrev := FEra;
   FEra := meModern;
@@ -690,7 +690,7 @@ begin
   Result := FEra;
 end;
 
-function TSCMcpClientBase.Rpc(const AMethod: string; const AParams: TJsonObject): TJsonObject;
+function TMcpClientBase.Rpc(const AMethod: string; const AParams: TJsonObject): TJsonObject;
 var
   LReq, LResp: TJsonObject;
   LBodyStr: string;
@@ -764,7 +764,7 @@ begin
   end;
 end;
 
-procedure TSCMcpClientBase.NotifyMethod(const AMethod: string; const AParams: TJsonObject);
+procedure TMcpClientBase.NotifyMethod(const AMethod: string; const AParams: TJsonObject);
 var
   LReq: TJsonObject;
 begin
@@ -783,7 +783,7 @@ begin
   end;
 end;
 
-function TSCMcpClientBase.RpcArray(const AMethod, AArrayKey: string): TJsonArray;
+function TMcpClientBase.RpcArray(const AMethod, AArrayKey: string): TJsonArray;
 var
   LRes: TJsonObject;
 begin
@@ -798,7 +798,7 @@ begin
   end;
 end;
 
-function TSCMcpClientBase.RpcArrayPaged(const AMethod, AArrayKey: string): TJsonArray;
+function TMcpClientBase.RpcArrayPaged(const AMethod, AArrayKey: string): TJsonArray;
 const
   MAX_PAGES = 1024;   // 페이지 무한 폭주(악성 서버) 방어.
 var
@@ -855,7 +855,7 @@ begin
   end;
 end;
 
-function TSCMcpClientBase.Initialize(const AClientName, AClientVersion: string): TJsonObject;
+function TMcpClientBase.Initialize(const AClientName, AClientVersion: string): TJsonObject;
 var
   LParams, LInfo: TJsonObject;
 begin
@@ -890,12 +890,12 @@ begin
   NotifyMethod('notifications/initialized', nil);
 end;
 
-function TSCMcpClientBase.ListTools: TJsonArray;
+function TMcpClientBase.ListTools: TJsonArray;
 begin
   Result := RpcArrayPaged('tools/list', 'tools');
 end;
 
-function TSCMcpClientBase.CallTool(const AName: string; const AArgs: TJsonObject;
+function TMcpClientBase.CallTool(const AName: string; const AArgs: TJsonObject;
   const AProgressToken: string): TJsonObject;
 var
   LParams: TJsonObject;
@@ -919,17 +919,17 @@ begin
   Result := Rpc('tools/call', LParams);
 end;
 
-function TSCMcpClientBase.ListResources: TJsonArray;
+function TMcpClientBase.ListResources: TJsonArray;
 begin
   Result := RpcArrayPaged('resources/list', 'resources');
 end;
 
-function TSCMcpClientBase.ListResourceTemplates: TJsonArray;
+function TMcpClientBase.ListResourceTemplates: TJsonArray;
 begin
   Result := RpcArrayPaged('resources/templates/list', 'resourceTemplates');
 end;
 
-function TSCMcpClientBase.ReadResource(const AUri: string): TJsonObject;
+function TMcpClientBase.ReadResource(const AUri: string): TJsonObject;
 var
   LParams: TJsonObject;
 begin
@@ -938,7 +938,7 @@ begin
   Result := Rpc('resources/read', LParams);
 end;
 
-procedure TSCMcpClientBase.SubscribeResource(const AUri: string);
+procedure TMcpClientBase.SubscribeResource(const AUri: string);
 var
   LParams: TJsonObject;
 begin
@@ -947,7 +947,7 @@ begin
   Rpc('resources/subscribe', LParams).Free;
 end;
 
-procedure TSCMcpClientBase.UnsubscribeResource(const AUri: string);
+procedure TMcpClientBase.UnsubscribeResource(const AUri: string);
 var
   LParams: TJsonObject;
 begin
@@ -956,12 +956,12 @@ begin
   Rpc('resources/unsubscribe', LParams).Free;
 end;
 
-function TSCMcpClientBase.ListPrompts: TJsonArray;
+function TMcpClientBase.ListPrompts: TJsonArray;
 begin
   Result := RpcArrayPaged('prompts/list', 'prompts');
 end;
 
-function TSCMcpClientBase.GetPrompt(const AName: string; const AArgs: TJsonObject): TJsonObject;
+function TMcpClientBase.GetPrompt(const AName: string; const AArgs: TJsonObject): TJsonObject;
 var
   LParams: TJsonObject;
 begin
@@ -975,7 +975,7 @@ begin
   Result := Rpc('prompts/get', LParams);
 end;
 
-function TSCMcpClientBase.Complete(const ARef: TJsonObject; const AArgName, AArgValue: string): TJsonObject;
+function TMcpClientBase.Complete(const ARef: TJsonObject; const AArgName, AArgValue: string): TJsonObject;
 var
   LParams, LArg, LRes: TJsonObject;
 begin
@@ -1000,12 +1000,12 @@ begin
   end;
 end;
 
-procedure TSCMcpClientBase.Ping;
+procedure TMcpClientBase.Ping;
 begin
   Rpc('ping', nil).Free;
 end;
 
-procedure TSCMcpClientBase.SetLogLevel(const ALevel: string);
+procedure TMcpClientBase.SetLogLevel(const ALevel: string);
 var
   LParams: TJsonObject;
 begin
@@ -1014,7 +1014,7 @@ begin
   Rpc('logging/setLevel', LParams).Free;
 end;
 
-procedure TSCMcpClientBase.Cancel(const ARequestId, AReason: string);
+procedure TMcpClientBase.Cancel(const ARequestId, AReason: string);
 var
   LParams: TJsonObject;
 begin
@@ -1027,7 +1027,7 @@ begin
   NotifyMethod('notifications/cancelled', LParams);
 end;
 
-function TSCMcpClientBase.DispatchNotificationJson(const AJson: string): Boolean;
+function TMcpClientBase.DispatchNotificationJson(const AJson: string): Boolean;
 var
   LBase: TJsonBaseObject;
   LMsg: TJsonObject;
@@ -1070,7 +1070,7 @@ begin
   end;
 end;
 
-procedure TSCMcpClientBase.HandleServerRequest(const AMsg: TJsonObject);
+procedure TMcpClientBase.HandleServerRequest(const AMsg: TJsonObject);
 var
   LResp, LResult, LParams: TJsonObject;
 begin
@@ -1237,7 +1237,7 @@ begin
   Result := LLast;
 end;
 
-{$REGION 'TSCMcpClient (HTTP)'}
+{$REGION 'TMcpClient (HTTP)'}
 type
   // 생존 플래그 구현. 인터페이스 RC 로 수명 관리 → 클라가 먼저 해제돼도 클로저가 잡고 있는 동안 유효.
   TMCPAliveFlag = class(TInterfacedObject, IMCPAliveFlag)
@@ -1265,7 +1265,7 @@ begin
   FAlive := False;
 end;
 
-constructor TSCMcpClient.Create(const AUrl: string; const AClient: ISCHttpClient);
+constructor TMcpClient.Create(const AUrl: string; const AClient: ISCHttpClient);
 begin
   inherited Create;
   FAlive := TMCPAliveFlag.Create;
@@ -1280,7 +1280,7 @@ begin
   end;
 end;
 
-destructor TSCMcpClient.Destroy;
+destructor TMcpClient.Destroy;
 begin
   // 큐에 남은 SSE 디스패치가 해제된 Self 를 건드리지 못하도록 생존 플래그를 먼저 끈다.
   if Assigned(FAlive) then
@@ -1323,7 +1323,7 @@ begin
   Result := '=?base64?' + TNetEncoding.Base64.EncodeBytesToString(TEncoding.UTF8.GetBytes(AValue)) + '?=';
 end;
 
-procedure TSCMcpClient.ApplyStandardHeaders(const ARequest: ISCHttpClientRequest; const ABodyJson: string);
+procedure TMcpClient.ApplyStandardHeaders(const ARequest: ISCHttpClientRequest; const ABodyJson: string);
 begin
   try
     var LObj := TJsonObject.Parse(ABodyJson) as TJsonObject;
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-function TSCMcpClient.BuildRequest(const AMethod: TSCHttpMethod): ISCHttpClientRequest;
+function TMcpClient.BuildRequest(const AMethod: TSCHttpMethod): ISCHttpClientRequest;
 begin
   Result := FClient.NewRequest
     .Method(AMethod)
@@ -1395,13 +1395,13 @@ begin
   end;
 end;
 
-procedure TSCMcpClient.SetAuthHeader(const AName, AValue: string);
+procedure TMcpClient.SetAuthHeader(const AName, AValue: string);
 begin
   FAuthHeaderName := AName;
   FAuthHeaderValue := AValue;
 end;
 
-function TSCMcpClient.PostBody(const ABodyJson: string; out AStatusCode: Integer): string;
+function TMcpClient.PostBody(const ABodyJson: string; out AStatusCode: Integer): string;
 var
   LReq: ISCHttpClientRequest;
   LResp: ISCHttpClientResponse;
@@ -1462,21 +1462,21 @@ begin
   end;
 end;
 
-function TSCMcpClient.Roundtrip(const ARequestJson: string): string;
+function TMcpClient.Roundtrip(const ARequestJson: string): string;
 var
   LStatus: Integer;
 begin
   Result := PostBody(ARequestJson, LStatus);
 end;
 
-procedure TSCMcpClient.SendNotify(const ANotifyJson: string);
+procedure TMcpClient.SendNotify(const ANotifyJson: string);
 var
   LStatus: Integer;
 begin
   PostBody(ANotifyJson, LStatus);   // 202 기대, 본문 무시
 end;
 
-procedure TSCMcpClient.StartNotifications;
+procedure TMcpClient.StartNotifications;
 var
   LReq: ISCHttpClientRequest;
   LAlive: IMCPAliveFlag;   // 클로저가 캡처하므로 var 블록에 선언(인라인 캡처 금지)
@@ -1517,7 +1517,7 @@ begin
     end);
 end;
 
-procedure TSCMcpClient.StopNotifications;
+procedure TMcpClient.StopNotifications;
 begin
   if not Assigned(FStreamHandle) then
   begin
@@ -1528,7 +1528,7 @@ begin
   FStreamHandle := nil;
 end;
 
-procedure TSCMcpClient.DeleteSession;
+procedure TMcpClient.DeleteSession;
 begin
   // MCP Streamable HTTP: 세션 종료를 서버에 알림(best-effort). 실패는 무시.
   if (FSessionId = '') or (not Assigned(FClient)) then
@@ -1543,7 +1543,7 @@ begin
   end;
 end;
 
-procedure TSCMcpClient.ProcessSseChunk(const AChunk: string);
+procedure TMcpClient.ProcessSseChunk(const AChunk: string);
 begin
   // AChunk 는 SSE raw 텍스트. 하나의 논리 라인이 두 청크에 걸쳐 쪼개질 수 있으므로
   // 직전 호출에서 남은 미완성 라인(FSsePartial)을 앞에 붙인 뒤 개행으로 분할한다.
@@ -1569,7 +1569,7 @@ begin
   end;
 end;
 
-procedure TSCMcpClient.ProcessSseLine(const ALine: string);
+procedure TMcpClient.ProcessSseLine(const ALine: string);
 begin
   if (ALine = '') then
   begin
@@ -1606,7 +1606,7 @@ begin
   // event:/id:/retry: 등 기타 필드는 무시
 end;
 
-function TSCMcpClient.DiscoverProtectedResource: TJsonObject;
+function TMcpClient.DiscoverProtectedResource: TJsonObject;
 begin
   Result := nil;
   // FUrl 에서 origin(scheme://authority) 추출

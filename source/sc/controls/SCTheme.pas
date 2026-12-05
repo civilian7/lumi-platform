@@ -89,7 +89,7 @@ type
     class constructor Create;
     class destructor Destroy;
   private
-    FCacheLock: TSCLock;
+    FCacheLock: TLock;
     FCurrent: TThemeData;
     FCurrentName: string;
     FObservers: TList<IThemeObserver>;
@@ -297,7 +297,7 @@ type
   ///   <c>TSCCustomForm</c> 은 <c>TForm</c> 상속이라 <c>TSCCustomControl</c> 이 아니다 —
   ///   그래서 클래스가 아니라 인터페이스로 묻는다.
   /// </summary>
-  ISCDensityScope = interface
+  IDensityScope = interface
     ['{2F7A9C31-64B8-4E0D-9A5C-7B1E3D8F0A62}']
     /// <summary>이 스코프가 지정한 밀도. <c>cdDefault</c> 면 "지정 안 함".</summary>
     function ScopeDensity: TDensity;
@@ -928,7 +928,7 @@ const
     (Key: 'tooltip.bg'; Fallback: 'bg.card'; Desc: @SThemeTokenTooltipBg),
     (Key: 'tooltip.fg'; Fallback: 'text'; Desc: @SThemeTokenTooltipFg),
     (Key: 'tooltip.border'; Fallback: 'border.strong'; Desc: @SThemeTokenTooltipBorder),
-    { 오브젝트 인스펙터 (TSCObjectInspector — 폴백은 컨트롤의 ThemeColorOr 기본값과 동일하다) }
+    { 오브젝트 인스펙터 (TObjectInspector — 폴백은 컨트롤의 ThemeColorOr 기본값과 동일하다) }
     (Key: 'inspector.bg'; Fallback: 'bg'; Desc: @SThemeTokenInspectorBg),
     (Key: 'inspector.splitter'; Fallback: 'border'; Desc: @SThemeTokenInspectorSplitter),
     (Key: 'inspector.grid'; Fallback: 'border.subtle'; Desc: @SThemeTokenInspectorGrid),
@@ -986,7 +986,7 @@ const
     (Key: 'splitpanel.divider'; Fallback: 'border'; Desc: @SThemeTokenSplitpanelDivider),
     (Key: 'splitpanel.pane.bg'; Fallback: 'bg'; Desc: @SThemeTokenSplitpanelPaneBg),
 
-    { 비교(diff) — TSCDiffViewer. 폴백은 진한 상태색이라 그대로 줄 배경에 쓰지 않는다
+    { 비교(diff) — TDiffViewer. 폴백은 진한 상태색이라 그대로 줄 배경에 쓰지 않는다
       (호출부가 'bg' 와 섞어 옅게 만든다 — SCDiffViewer 참조). }
     (Key: 'diff.added.line'; Fallback: 'status.success'; Desc: @SThemeTokenDiffAddedLine),
     (Key: 'diff.added.text'; Fallback: 'status.success'; Desc: @SThemeTokenDiffAddedText),
@@ -1396,12 +1396,12 @@ begin
   LoadBuiltinThemes;
 
   ScanDirectory(
-    TSCGlobal.GetFullPath('data', 'themes'));
+    TGlobal.GetFullPath('data', 'themes'));
 
   { 기본은 Light — 델파이로 새 앱을 만들면 폼이 Light 이므로, 아무 설정도 하지 않은
     상태에서 SC 컨트롤만 검게 뜨지 않도록 한다. Dark 나 커스텀 테마는 설정 또는
     SetTheme/UseTheme 로 명시 선택한다. }
-  LName := TSCSettings.Instance.GetStr('app', 'theme', 'light');
+  LName := TSettings.Instance.GetStr('app', 'theme', 'light');
 
   { 'dark'/'light' 는 대소문자 무관하게 내장 테마로, 그 외 이름은 등록된 테마
     (data/themes 의 JSON, 코어 팔레트 테마 등)에서 그대로 찾는다.
@@ -2157,8 +2157,8 @@ begin
   var LNode: TControl := AControl;
   while Assigned(LNode) do
   begin
-    var LScope: ISCDensityScope;
-    if Supports(LNode, ISCDensityScope, LScope) and (LScope.ScopeDensity <> cdDefault) then
+    var LScope: IDensityScope;
+    if Supports(LNode, IDensityScope, LScope) and (LScope.ScopeDensity <> cdDefault) then
     begin
       AExplicit := True;
       Result := LScope.ScopeDensity;

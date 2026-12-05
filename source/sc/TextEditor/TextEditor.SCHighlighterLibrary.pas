@@ -16,13 +16,13 @@ uses
 {$ENDREGION}
 
 type
-  TSCHighlighterLibrary = class;
+  THighlighterLibrary = class;
 
   /// <summary>
   ///   단일 하이라이터 정의. Name 으로 조회하고, JSON 에 하이라이터 정의 원문을 담습니다.
   ///   JSON 은 published TStrings 이므로 DFM 에 멀티라인 문자열로 그대로 저장/복원됩니다.
   /// </summary>
-  TSCHighlighterItem = class(TCollectionItem)
+  THighlighterItem = class(TCollectionItem)
   private
     FJSON: TStrings;
     FName: string;
@@ -44,25 +44,25 @@ type
   end;
 
   /// <summary>
-  ///   TSCHighlighterItem 컬렉션. Add(name)/Find(name) 및 타입드 기본 Items[] 를 제공합니다.
+  ///   THighlighterItem 컬렉션. Add(name)/Find(name) 및 타입드 기본 Items[] 를 제공합니다.
   /// </summary>
-  TSCHighlighterItems = class(TOwnedCollection)
+  THighlighterItems = class(TOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCHighlighterItem;
+    function GetItem(AIndex: Integer): THighlighterItem;
   public
-    constructor Create(AOwner: TSCHighlighterLibrary);
+    constructor Create(AOwner: THighlighterLibrary);
 
     /// <summary>새 정의를 추가하고 Name 을 지정합니다.</summary>
     /// <param name="AName">정의 이름</param>
-    /// <returns>추가된 TSCHighlighterItem</returns>
-    function Add(const AName: string = ''): TSCHighlighterItem;
+    /// <returns>추가된 THighlighterItem</returns>
+    function Add(const AName: string = ''): THighlighterItem;
 
     /// <summary>이름으로 정의를 찾습니다(대소문자 무시).</summary>
     /// <param name="AName">찾을 정의 이름</param>
-    /// <returns>일치하는 TSCHighlighterItem. 없으면 nil.</returns>
-    function Find(const AName: string): TSCHighlighterItem;
+    /// <returns>일치하는 THighlighterItem. 없으면 nil.</returns>
+    function Find(const AName: string): THighlighterItem;
 
-    property Items[AIndex: Integer]: TSCHighlighterItem read GetItem; default;
+    property Items[AIndex: Integer]: THighlighterItem read GetItem; default;
   end;
 
   /// <summary>
@@ -70,10 +70,10 @@ type
   ///   외부 .json 파일 배포 없이 하이라이터를 실행 파일/폼에 포함할 때 사용합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCHighlighterLibrary = class(TComponent)
+  THighlighterLibrary = class(TComponent)
   private
-    FItems: TSCHighlighterItems;
-    procedure SetItems(const AValue: TSCHighlighterItems);
+    FItems: THighlighterItems;
+    procedure SetItems(const AValue: THighlighterItems);
     function  IsItemsStored: Boolean;
   public
     constructor Create(AOwner: TComponent); override;
@@ -88,43 +88,43 @@ type
     /// <summary>파일에서 JSON 을 읽어 정의로 추가합니다(디자인/개발 편의용).</summary>
     /// <param name="AName">정의 이름</param>
     /// <param name="AFileName">읽어올 하이라이터 JSON 파일 경로</param>
-    /// <returns>추가된 TSCHighlighterItem</returns>
+    /// <returns>추가된 THighlighterItem</returns>
     /// <exception cref="EFOpenError">파일을 열 수 없는 경우 발생</exception>
-    function AddFromFile(const AName, AFileName: string): TSCHighlighterItem;
+    function AddFromFile(const AName, AFileName: string): THighlighterItem;
 
     /// <summary>원문 JSON 문자열로 정의를 추가합니다.</summary>
     /// <param name="AName">정의 이름</param>
     /// <param name="AJSON">하이라이터 정의 JSON 원문</param>
-    /// <returns>추가된 TSCHighlighterItem</returns>
-    function AddFromJSON(const AName, AJSON: string): TSCHighlighterItem;
+    /// <returns>추가된 THighlighterItem</returns>
+    function AddFromJSON(const AName, AJSON: string): THighlighterItem;
   published
     /// <summary>하이라이터 정의 컬렉션. DFM 스트리밍·컬렉션 에디터를 지원합니다.</summary>
-    property Items: TSCHighlighterItems read FItems write SetItems stored IsItemsStored;
+    property Items: THighlighterItems read FItems write SetItems stored IsItemsStored;
   end;
 
 implementation
 
-{$REGION 'TSCHighlighterItem'}
-constructor TSCHighlighterItem.Create(ACollection: TCollection);
+{$REGION 'THighlighterItem'}
+constructor THighlighterItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
   FJSON := TStringList.Create;
 end;
 
-destructor TSCHighlighterItem.Destroy;
+destructor THighlighterItem.Destroy;
 begin
   FJSON.Free;
 
   inherited;
 end;
 
-procedure TSCHighlighterItem.Assign(ASource: TPersistent);
+procedure THighlighterItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCHighlighterItem then
+  if ASource is THighlighterItem then
   begin
-    FName := TSCHighlighterItem(ASource).FName;
-    FJSON.Assign(TSCHighlighterItem(ASource).FJSON);
+    FName := THighlighterItem(ASource).FName;
+    FJSON.Assign(THighlighterItem(ASource).FJSON);
   end
   else
   begin
@@ -132,7 +132,7 @@ begin
   end;
 end;
 
-function TSCHighlighterItem.GetDisplayName: string;
+function THighlighterItem.GetDisplayName: string;
 begin
   if FName <> '' then
   begin
@@ -144,25 +144,25 @@ begin
   end;
 end;
 
-procedure TSCHighlighterItem.SetJSON(const AValue: TStrings);
+procedure THighlighterItem.SetJSON(const AValue: TStrings);
 begin
   FJSON.Assign(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHighlighterItems'}
-constructor TSCHighlighterItems.Create(AOwner: TSCHighlighterLibrary);
+{$REGION 'THighlighterItems'}
+constructor THighlighterItems.Create(AOwner: THighlighterLibrary);
 begin
-  inherited Create(AOwner, TSCHighlighterItem);
+  inherited Create(AOwner, THighlighterItem);
 end;
 
-function TSCHighlighterItems.Add(const AName: string): TSCHighlighterItem;
+function THighlighterItems.Add(const AName: string): THighlighterItem;
 begin
-  Result := TSCHighlighterItem(inherited Add);
+  Result := THighlighterItem(inherited Add);
   Result.Name := AName;
 end;
 
-function TSCHighlighterItems.Find(const AName: string): TSCHighlighterItem;
+function THighlighterItems.Find(const AName: string): THighlighterItem;
 begin
   Result := nil;
 
@@ -176,45 +176,45 @@ begin
   end;
 end;
 
-function TSCHighlighterItems.GetItem(AIndex: Integer): TSCHighlighterItem;
+function THighlighterItems.GetItem(AIndex: Integer): THighlighterItem;
 begin
-  Result := TSCHighlighterItem(inherited Items[AIndex]);
+  Result := THighlighterItem(inherited Items[AIndex]);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHighlighterLibrary'}
-function TSCHighlighterLibrary.IsItemsStored: Boolean;
+{$REGION 'THighlighterLibrary'}
+function THighlighterLibrary.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCHighlighterLibrary.Create(AOwner: TComponent);
+constructor THighlighterLibrary.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FItems := TSCHighlighterItems.Create(Self);
+  FItems := THighlighterItems.Create(Self);
 end;
 
-destructor TSCHighlighterLibrary.Destroy;
+destructor THighlighterLibrary.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-function TSCHighlighterLibrary.AddFromFile(const AName, AFileName: string): TSCHighlighterItem;
+function THighlighterLibrary.AddFromFile(const AName, AFileName: string): THighlighterItem;
 begin
   Result := FItems.Add(AName);
   Result.JSON.LoadFromFile(AFileName);
 end;
 
-function TSCHighlighterLibrary.AddFromJSON(const AName, AJSON: string): TSCHighlighterItem;
+function THighlighterLibrary.AddFromJSON(const AName, AJSON: string): THighlighterItem;
 begin
   Result := FItems.Add(AName);
   Result.JSON.Text := AJSON;
 end;
 
-function TSCHighlighterLibrary.Apply(const AEditor: TCustomTextEditor; const AName: string): Boolean;
+function THighlighterLibrary.Apply(const AEditor: TCustomTextEditor; const AName: string): Boolean;
 begin
   Result := False;
 
@@ -235,7 +235,7 @@ begin
   Result := True;
 end;
 
-procedure TSCHighlighterLibrary.SetItems(const AValue: TSCHighlighterItems);
+procedure THighlighterLibrary.SetItems(const AValue: THighlighterItems);
 begin
   FItems.Assign(AValue);
 end;

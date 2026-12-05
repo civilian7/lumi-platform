@@ -45,7 +45,7 @@ type
   ///   타일 색 그룹 프로퍼티. 값은 소유 디스플레이의 F필드/사설 세터에 위임한다.
   ///   모두 clNone 이면 각 색은 고정 다크 보드 톤(또는 테마)으로 폴백된다.
   /// </summary>
-  TFlapColors = class(TSCProperty)
+  TFlapColors = class(TProperty)
   private
     FDisp: TFlapDisplay;
     function  GetEdge: TColor;
@@ -82,7 +82,7 @@ type
   ///   타일 치수 그룹 프로퍼티(96DPI 기준 논리 px). 값은 소유 디스플레이의 F필드/사설
   ///   세터에 위임한다.
   /// </summary>
-  TFlapTiles = class(TSCProperty)
+  TFlapTiles = class(TProperty)
   private
     FDisp: TFlapDisplay;
     function  GetGap: Integer;
@@ -180,24 +180,24 @@ type
     destructor  Destroy; override;
 
     // ISCAccessible
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -947,7 +947,7 @@ begin
   end;
 end;
 
-function TFlapDisplay.UIARole: TSCUIARole;
+function TFlapDisplay.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -966,7 +966,7 @@ begin
   Result := EffectiveText;
 end;
 
-function TFlapDisplay.UIAPatterns: TSCUIAPatterns;
+function TFlapDisplay.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -981,7 +981,7 @@ begin
   // 표시 전용 — Invoke 미지원(no-op).
 end;
 
-function TFlapDisplay.UIAToggleState: TSCUIAToggle;
+function TFlapDisplay.UIAToggleState: TUIAToggle;
 begin
   // Toggle 패턴 미지원 — 기본값.
   Result := utOff;
@@ -1003,7 +1003,7 @@ begin
   // 읽기 전용 — Value 설정 미지원(no-op).
 end;
 
-function TFlapDisplay.UIAElements: TSCUIAElements;
+function TFlapDisplay.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1038,9 +1038,9 @@ begin
   // 내부 요소 없음(no-op).
 end;
 
-function TFlapDisplay.UIARange: TSCUIARange;
+function TFlapDisplay.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TFlapDisplay.UIARangeSetValue(const AValue: Double);

@@ -1,7 +1,7 @@
 ﻿{ TextEditor.SCKeymapEditor — 편집기 단축키를 명령별로 고치는 표(재사용 컨트롤).
 
   주의: <b>창이 아니라 컨트롤이다.</b> 설정 창의 한 탭 안에 그대로 들어가도록(Visual Studio·
-  JetBrains 방식) 대화상자에서 떼어 냈다. 대화상자(<c>TSCEditorKeymapDialog</c>)는 이것을 담기만
+  JetBrains 방식) 대화상자에서 떼어 냈다. 대화상자(<c>TEditorKeymapDialog</c>)는 이것을 담기만
   한다.
 
   주의: <b>지금 먹는 글쇠를 <u>실제 표에서</u> 읽는다.</b> 「배치 + 사용자 재정의를 합치면 무엇이
@@ -34,7 +34,7 @@ uses
 type
   /// <summary>편집기 단축키를 명령별로 고치는 표 — 묶음 머리 줄 아래 「명령 | 단축키」 두 열과,
   ///   그 아래 한 줄의 단축키 입력 칸·「단축키 없음」·「이 배치의 기본값으로」 단추.</summary>
-  TSCEditorKeymapEditor = class(TPanel)
+  TEditorKeymapEditor = class(TPanel)
   private
     FBtnClear: TButton;
     FBtnReset: TButton;
@@ -136,9 +136,9 @@ const
   { 묶음 머리 줄을 만드는 숨은 열 — 표의 열은 「명령 | 단축키」 둘뿐이다. }
   COL_GROUP = 2;
 
-{$REGION 'TSCEditorKeymapEditor'}
+{$REGION 'TEditorKeymapEditor'}
 
-constructor TSCEditorKeymapEditor.Create(AOwner: TComponent);
+constructor TEditorKeymapEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -178,7 +178,7 @@ begin
   FConflict.Font.Color := Theme('status.danger');
 end;
 
-destructor TSCEditorKeymapEditor.Destroy;
+destructor TEditorKeymapEditor.Destroy;
 begin
   { 주의: 자식은 inherited 에서 해제된다 — 그때 오는 선택·변경 통지가 이미 해제한 표를 읽지 않게
     먼저 끊는다. }
@@ -199,7 +199,7 @@ begin
   inherited;
 end;
 
-procedure TSCEditorKeymapEditor.ApplyOverridesTo(AKeyCommands: TTextEditorKeyCommands);
+procedure TEditorKeymapEditor.ApplyOverridesTo(AKeyCommands: TTextEditorKeyCommands);
 begin
   if not Assigned(AKeyCommands) then
   begin
@@ -243,7 +243,7 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TEditorKeymapEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -251,7 +251,7 @@ begin
   Relayout;
 end;
 
-procedure TSCEditorKeymapEditor.CommitOverrides;
+procedure TEditorKeymapEditor.CommitOverrides;
 begin
   SCEditorKeymapClearOverrides;
 
@@ -261,14 +261,14 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapEditor.CreateWnd;
+procedure TEditorKeymapEditor.CreateWnd;
 begin
   inherited;
 
   Relayout;
 end;
 
-procedure TSCEditorKeymapEditor.DoCaptureChange(ASender: TObject);
+procedure TEditorKeymapEditor.DoCaptureChange(ASender: TObject);
 begin
   var LId := SelectedId;
 
@@ -303,7 +303,7 @@ begin
   DoChange;
 end;
 
-procedure TSCEditorKeymapEditor.DoChange;
+procedure TEditorKeymapEditor.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -311,7 +311,7 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapEditor.DoClearClick(ASender: TObject);
+procedure TEditorKeymapEditor.DoClearClick(ASender: TObject);
 begin
   var LId := SelectedId;
 
@@ -326,7 +326,7 @@ begin
   DoChange;
 end;
 
-procedure TSCEditorKeymapEditor.DoListSelect(ASender: TObject);
+procedure TEditorKeymapEditor.DoListSelect(ASender: TObject);
 begin
   if FFilling then
   begin
@@ -336,7 +336,7 @@ begin
   SyncCapture;
 end;
 
-procedure TSCEditorKeymapEditor.DoResetClick(ASender: TObject);
+procedure TEditorKeymapEditor.DoResetClick(ASender: TObject);
 begin
   FLocal.Clear;
 
@@ -344,12 +344,12 @@ begin
   DoChange;
 end;
 
-function TSCEditorKeymapEditor.GetOverrides: TArray<TPair<Integer, string>>;
+function TEditorKeymapEditor.GetOverrides: TArray<TPair<Integer, string>>;
 begin
   Result := FLocal.ToArray;
 end;
 
-procedure TSCEditorKeymapEditor.LoadOverrides;
+procedure TEditorKeymapEditor.LoadOverrides;
 begin
   FLocal.Clear;
 
@@ -366,13 +366,13 @@ begin
   Reload;
 end;
 
-procedure TSCEditorKeymapEditor.Rebuild;
+procedure TEditorKeymapEditor.Rebuild;
 begin
   SCEditorKeymapApply(FScratch, FKeymapName, False);
   ApplyOverridesTo(FScratch);
 end;
 
-procedure TSCEditorKeymapEditor.Relayout;
+procedure TEditorKeymapEditor.Relayout;
 begin
   { 주의: 핸들이 생기기 전에는 배치하지 않는다 — <c>TListView</c> 는 크기를 받는 순간 핸들을
     요구해, 부모 창이 아직 없는 생성 직후에 부르면 「has no parent window」 로 죽는다(실측).
@@ -424,7 +424,7 @@ begin
   FConflict.SetBounds(0, LY + LRowH + Sc(CONFLICT_GAP), LW, Sc(CONFLICT_H));
 end;
 
-procedure TSCEditorKeymapEditor.Reload;
+procedure TEditorKeymapEditor.Reload;
 begin
   var LKeepId := SelectedId;
 
@@ -478,14 +478,14 @@ begin
   SyncCapture;
 end;
 
-procedure TSCEditorKeymapEditor.Resize;
+procedure TEditorKeymapEditor.Resize;
 begin
   inherited;
 
   Relayout;
 end;
 
-function TSCEditorKeymapEditor.SelectedId: Integer;
+function TEditorKeymapEditor.SelectedId: Integer;
 begin
   Result := -1;
 
@@ -497,14 +497,14 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapEditor.SetKeymapName(const AValue: string);
+procedure TEditorKeymapEditor.SetKeymapName(const AValue: string);
 begin
   FKeymapName := AValue;
 
   Reload;
 end;
 
-function TSCEditorKeymapEditor.ShortcutOf(AId: Integer): string;
+function TEditorKeymapEditor.ShortcutOf(AId: Integer): string;
 begin
   Result := '';
 
@@ -521,7 +521,7 @@ begin
     LItem.SecondaryKey, LItem.SecondaryShiftState);
 end;
 
-procedure TSCEditorKeymapEditor.SyncCapture;
+procedure TEditorKeymapEditor.SyncCapture;
 begin
   var LId := SelectedId;
 
@@ -544,7 +544,7 @@ begin
   UpdateConflict;
 end;
 
-function TSCEditorKeymapEditor.ConflictText: string;
+function TEditorKeymapEditor.ConflictText: string;
 begin
   Result := '';
 
@@ -578,7 +578,7 @@ begin
   end;
 end;
 
-procedure TSCEditorKeymapEditor.UpdateConflict;
+procedure TEditorKeymapEditor.UpdateConflict;
 begin
   var LText := ConflictText;
   var LWasShown := FConflict.Caption <> '';

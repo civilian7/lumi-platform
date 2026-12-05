@@ -23,7 +23,7 @@ interface
 
 type
   /// <summary>요청 상관관계 컨텍스트. 인스턴스를 만들지 않는다.</summary>
-  TSCLogContext = class
+  TLogContext = class
   public
     /// <summary>이 스레드의 trace·span 을 심는다.</summary>
     /// <param name="ATraceId">W3C trace-id(32 hex). 빈 문자열이면 지운 것과 같다.</param>
@@ -56,37 +56,37 @@ threadvar
   GSpanId: string;
   GRoute: string;
 
-{$REGION 'TSCLogContext'}
+{$REGION 'TLogContext'}
 
-class procedure TSCLogContext.SetRequest(const ATraceId, ASpanId: string);
+class procedure TLogContext.SetRequest(const ATraceId, ASpanId: string);
 begin
   GTraceId := ATraceId;
   GSpanId := ASpanId;
 end;
 
-class procedure TSCLogContext.SetRoute(const ARoute: string);
+class procedure TLogContext.SetRoute(const ARoute: string);
 begin
   GRoute := ARoute;
 end;
 
-class procedure TSCLogContext.Clear;
+class procedure TLogContext.Clear;
 begin
   GTraceId := '';
   GSpanId := '';
   GRoute := '';
 end;
 
-class function TSCLogContext.TraceId: string;
+class function TLogContext.TraceId: string;
 begin
   Result := GTraceId;
 end;
 
-class function TSCLogContext.SpanId: string;
+class function TLogContext.SpanId: string;
 begin
   Result := GSpanId;
 end;
 
-class function TSCLogContext.Route: string;
+class function TLogContext.Route: string;
 begin
   Result := GRoute;
 end;

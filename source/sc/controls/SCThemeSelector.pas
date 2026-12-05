@@ -116,24 +116,24 @@ type
     function  RowAt(AIndex: Integer): TSelectorRow;
 
     // ISCAccessible — UIA 셀렉터 목록(urList + 테마/언어/액션 항목 urListItem). 항목 Invoke/Select=적용.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -664,7 +664,7 @@ begin
   end;
 end;
 
-function TSelectorContent.UIARole: TSCUIARole;
+function TSelectorContent.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -683,7 +683,7 @@ begin
   Result := '';
 end;
 
-function TSelectorContent.UIAPatterns: TSCUIAPatterns;
+function TSelectorContent.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -698,7 +698,7 @@ begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSelectorContent.UIAToggleState: TSCUIAToggle;
+function TSelectorContent.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -718,9 +718,9 @@ begin
   // no-op.
 end;
 
-function TSelectorContent.UIAElements: TSCUIAElements;
+function TSelectorContent.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 구분선을 제외한 테마/언어/액션 행을
   // 값복사 스냅샷으로 반환한다. 현재 적용 중인 테마/언어 행은 Selected 로 표시한다.
@@ -733,7 +733,7 @@ begin
   var LCurTheme := ThemeName;
   var LCurLang := EffectiveLanguage;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FRows.Count - 1 do
     begin
@@ -759,7 +759,7 @@ begin
         LSelected := SameText(LRow.Id, LCurLang);
       end;
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := LRow.Caption;
@@ -818,9 +818,9 @@ begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TSelectorContent.UIARange: TSCUIARange;
+function TSelectorContent.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TSelectorContent.UIARangeSetValue(const AValue: Double);

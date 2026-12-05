@@ -17,7 +17,7 @@ resourcestring
 
 type
   /// <summary>등록 재료를 만들 AI 앱.</summary>
-  TSCMcpClientKind = (
+  TMcpClientKind = (
     mckClaudeCode,
     mckClaudeDesktop,
     mckGeminiCli,
@@ -26,15 +26,15 @@ type
     mckCursor
   );
 
-  /// <summary>TSCMcpClientKind 의 표시 이름(제품 이름이라 번역하지 않는다).</summary>
-  TSCMcpClientKindHelper = record helper for TSCMcpClientKind
+  /// <summary>TMcpClientKind 의 표시 이름(제품 이름이라 번역하지 않는다).</summary>
+  TMcpClientKindHelper = record helper for TMcpClientKind
     /// <summary>제품 이름.</summary>
     /// <returns>예: 'Claude Code'.</returns>
     function ToString: string;
   end;
 
   /// <summary>등록 재료를 만들 때 넣는 값.</summary>
-  TSCMcpRegistrationInput = record
+  TMcpRegistrationInput = record
     /// <summary>다리 exe 전체 경로(Claude Code·Claude Desktop).</summary>
     BridgeExe: string;
     /// <summary>서버 포트.</summary>
@@ -48,9 +48,9 @@ type
   end;
 
   /// <summary>클라이언트 하나에 넣을 등록 — 명령줄이거나 설정 JSON 조각.</summary>
-  TSCMcpClientRegistration = record
+  TMcpClientRegistration = record
     /// <summary>클라이언트.</summary>
-    Kind: TSCMcpClientKind;
+    Kind: TMcpClientKind;
     /// <summary>명령으로 등록하는 클라이언트의 명령 한 줄. 아니면 빈 글.</summary>
     CommandLine: string;
     /// <summary>파일로 등록하는 클라이언트의 압축 JSON 조각. 아니면 빈 글.</summary>
@@ -65,7 +65,7 @@ type
 /// <param name="AKind">클라이언트.</param>
 /// <param name="AInput">서버 이름·포트·토큰·다리 경로.</param>
 /// <returns>등록 재료. 쓰지 않는 칸은 빈 글.</returns>
-function SCMcpBuildRegistration(AKind: TSCMcpClientKind; const AInput: TSCMcpRegistrationInput): TSCMcpClientRegistration;
+function SCMcpBuildRegistration(AKind: TMcpClientKind; const AInput: TMcpRegistrationInput): TMcpClientRegistration;
 
 /// <summary>로컬 MCP 서버 주소.</summary>
 /// <param name="APort">포트.</param>
@@ -97,7 +97,7 @@ begin
   Result := 'Bearer ' + AToken;
 end;
 
-function ClaudeCodeCommand(const AInput: TSCMcpRegistrationInput): string;
+function ClaudeCodeCommand(const AInput: TMcpRegistrationInput): string;
 begin
   Result := Format('claude mcp add --scope user --transport stdio %s -- "%s" --port %d',
     [AInput.ServerId, AInput.BridgeExe, AInput.Port]);
@@ -108,7 +108,7 @@ begin
   end;
 end;
 
-function ClaudeDesktopJson(const AInput: TSCMcpRegistrationInput): string;
+function ClaudeDesktopJson(const AInput: TMcpRegistrationInput): string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -131,7 +131,7 @@ begin
   end;
 end;
 
-function GeminiCommand(const AInput: TSCMcpRegistrationInput): string;
+function GeminiCommand(const AInput: TMcpRegistrationInput): string;
 begin
   var LUrl := SCMcpServerUrl(AInput.Port);
 
@@ -145,7 +145,7 @@ begin
     [BearerValue(AInput.Token), AInput.ServerId, LUrl]);
 end;
 
-function CodexCommand(const AInput: TSCMcpRegistrationInput): string;
+function CodexCommand(const AInput: TMcpRegistrationInput): string;
 begin
   Result := Format('codex mcp add %s --url %s', [AInput.ServerId, SCMcpServerUrl(AInput.Port)]);
 
@@ -156,7 +156,7 @@ begin
   end;
 end;
 
-function VsCodeJson(const AInput: TSCMcpRegistrationInput): string;
+function VsCodeJson(const AInput: TMcpRegistrationInput): string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -175,7 +175,7 @@ begin
   end;
 end;
 
-function CursorJson(const AInput: TSCMcpRegistrationInput): string;
+function CursorJson(const AInput: TMcpRegistrationInput): string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -193,9 +193,9 @@ begin
   end;
 end;
 
-function SCMcpBuildRegistration(AKind: TSCMcpClientKind; const AInput: TSCMcpRegistrationInput): TSCMcpClientRegistration;
+function SCMcpBuildRegistration(AKind: TMcpClientKind; const AInput: TMcpRegistrationInput): TMcpClientRegistration;
 begin
-  Result := Default(TSCMcpClientRegistration);
+  Result := Default(TMcpClientRegistration);
   Result.Kind := AKind;
 
   case AKind of
@@ -256,8 +256,8 @@ begin
   Result := LName + '_MCP_TOKEN';
 end;
 
-{$REGION 'TSCMcpClientKindHelper'}
-function TSCMcpClientKindHelper.ToString: string;
+{$REGION 'TMcpClientKindHelper'}
+function TMcpClientKindHelper.ToString: string;
 begin
   case Self of
     mckClaudeCode:

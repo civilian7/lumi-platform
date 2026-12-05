@@ -1,5 +1,5 @@
 ﻿/// <summary>MCP stdio 전송 서버 — JSON-RPC 2.0 을 stdin(요청)/stdout(응답)으로 주고받는다.
-/// HTTP(TSCMcpServer)와 동일한 프로토콜 코어(TSCMcpProtocol)·레지스트리(TSCMcpToolRegistry)를
+/// HTTP(TMcpServer)와 동일한 프로토콜 코어(TMcpProtocol)·레지스트리(TMcpToolRegistry)를
 /// 재사용하며, 전송만 stdio 로 바꾼 것이다.</summary>
 /// <remarks>
 ///   MCP 표준 2대 전송 중 하나. Claude Code/Cursor/Windsurf 등 다수 클라이언트가 MCP 서버를
@@ -30,23 +30,23 @@ uses
 type
   /// <summary>MCP stdio 서버. 도구/공급자를 등록한 뒤 <c>Run</c> 을 호출하면 stdin 이 닫힐 때까지
   /// 요청을 처리한다.</summary>
-  TSCMcpStdioServer = class
+  TMcpStdioServer = class
   private
-    FProtocol: TSCMcpProtocol;
-    FRegistry: TSCMcpToolRegistry;
+    FProtocol: TMcpProtocol;
+    FRegistry: TMcpToolRegistry;
     FRunning: Boolean;
     FServerName: string;
     FServerVersion: string;
     FStdOut: THandle;
     FWriteLock: TObject;
 
-    function  GetPromptProvider: ISCMcpPromptProvider;
-    function  GetResourceProvider: ISCMcpResourceProvider;
+    function  GetPromptProvider: IMcpPromptProvider;
+    function  GetResourceProvider: IMcpResourceProvider;
     function  GetToolsListChanged: Boolean;
     procedure ProcessLine(const ALine: string; AStdOut: THandle);
     procedure SetToolsListChanged(AValue: Boolean);
-    procedure SetPromptProvider(const AValue: ISCMcpPromptProvider);
-    procedure SetResourceProvider(const AValue: ISCMcpResourceProvider);
+    procedure SetPromptProvider(const AValue: IMcpPromptProvider);
+    procedure SetResourceProvider(const AValue: IMcpResourceProvider);
     procedure SetServerName(const AValue: string);
     procedure SetServerVersion(const AValue: string);
     procedure WriteLineUtf8(AStdOut: THandle; const AText: string);
@@ -60,7 +60,7 @@ type
     /// <summary>이미 생성된 인스턴스를 도구로 등록한다(상태 주입 가능).</summary>
     procedure RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean = False);
     /// <summary>도구를 수동으로 등록한다(이름/설명/스키마/핸들러).</summary>
-    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
     /// <summary>stdin 이 닫힐 때까지 요청을 읽어 처리하고 응답을 stdout 에 쓴다(블로킹).</summary>
     procedure Run;
     /// <summary>다음 stdin 읽기 이후 루프를 종료하도록 요청한다(블로킹 ReadFile 은 즉시 깨우지 못함).</summary>
@@ -81,9 +81,9 @@ type
     procedure NotifyPromptsListChanged;
 
     /// <summary>리소스 공급자(FProtocol 로 위임). 주입하면 resources 능력을 광고·처리한다.</summary>
-    property ResourceProvider: ISCMcpResourceProvider read GetResourceProvider write SetResourceProvider;
+    property ResourceProvider: IMcpResourceProvider read GetResourceProvider write SetResourceProvider;
     /// <summary>프롬프트 공급자(FProtocol 로 위임). 주입하면 prompts 능력을 광고·처리한다.</summary>
-    property PromptProvider: ISCMcpPromptProvider read GetPromptProvider write SetPromptProvider;
+    property PromptProvider: IMcpPromptProvider read GetPromptProvider write SetPromptProvider;
     /// <summary>True 로 두면 initialize 가 tools.listChanged=true 를 광고한다(FProtocol 로 위임).</summary>
     property ToolsListChanged: Boolean read GetToolsListChanged write SetToolsListChanged;
     /// <summary>initialize 응답의 serverInfo.name.</summary>
@@ -100,17 +100,17 @@ uses
   Winapi.Windows;
 {$ENDREGION}
 
-{$REGION 'TSCMcpStdioServer'}
+{$REGION 'TMcpStdioServer'}
 
-constructor TSCMcpStdioServer.Create;
+constructor TMcpStdioServer.Create;
 begin
   inherited Create;
 
   FServerName := 'SCMcpStdioServer';
   FServerVersion := '1.0';
   FWriteLock := TObject.Create;
-  FRegistry := TSCMcpToolRegistry.Create;
-  FProtocol := TSCMcpProtocol.Create(FRegistry, FServerName, FServerVersion);
+  FRegistry := TMcpToolRegistry.Create;
+  FProtocol := TMcpProtocol.Create(FRegistry, FServerName, FServerVersion);
   { stdio 는 단일 스레드 루프 — 메인 스레드 마샬 불필요(콘솔 앱엔 VCL 루프 없음). }
   FProtocol.MarshalToMainThread := False;
   { 서버→클라 알림 채널 — stdout 으로 전달한다(progress/list_changed 등). Run 이 FStdOut 설정.
@@ -125,7 +125,7 @@ begin
     end;
 end;
 
-destructor TSCMcpStdioServer.Destroy;
+destructor TMcpStdioServer.Destroy;
 begin
   FreeAndNil(FProtocol);
   FreeAndNil(FRegistry);
@@ -134,80 +134,80 @@ begin
   inherited;
 end;
 
-function TSCMcpStdioServer.GetPromptProvider: ISCMcpPromptProvider;
+function TMcpStdioServer.GetPromptProvider: IMcpPromptProvider;
 begin
   Result := FProtocol.PromptProvider;
 end;
 
-function TSCMcpStdioServer.GetResourceProvider: ISCMcpResourceProvider;
+function TMcpStdioServer.GetResourceProvider: IMcpResourceProvider;
 begin
   Result := FProtocol.ResourceProvider;
 end;
 
-procedure TSCMcpStdioServer.SetPromptProvider(const AValue: ISCMcpPromptProvider);
+procedure TMcpStdioServer.SetPromptProvider(const AValue: IMcpPromptProvider);
 begin
   FProtocol.PromptProvider := AValue;
 end;
 
-procedure TSCMcpStdioServer.SetResourceProvider(const AValue: ISCMcpResourceProvider);
+procedure TMcpStdioServer.SetResourceProvider(const AValue: IMcpResourceProvider);
 begin
   FProtocol.ResourceProvider := AValue;
 end;
 
-procedure TSCMcpStdioServer.SetServerName(const AValue: string);
+procedure TMcpStdioServer.SetServerName(const AValue: string);
 begin
   FServerName := AValue;
   FProtocol.ServerName := AValue;
 end;
 
-procedure TSCMcpStdioServer.SetServerVersion(const AValue: string);
+procedure TMcpStdioServer.SetServerVersion(const AValue: string);
 begin
   FServerVersion := AValue;
   FProtocol.ServerVersion := AValue;
 end;
 
-function TSCMcpStdioServer.GetToolsListChanged: Boolean;
+function TMcpStdioServer.GetToolsListChanged: Boolean;
 begin
   Result := FProtocol.ToolsListChanged;
 end;
 
-procedure TSCMcpStdioServer.SetToolsListChanged(AValue: Boolean);
+procedure TMcpStdioServer.SetToolsListChanged(AValue: Boolean);
 begin
   FProtocol.ToolsListChanged := AValue;
 end;
 
-procedure TSCMcpStdioServer.NotifyToolsListChanged;
+procedure TMcpStdioServer.NotifyToolsListChanged;
 begin
   FProtocol.NotifyToolsListChanged;
 end;
 
-procedure TSCMcpStdioServer.NotifyResourcesListChanged;
+procedure TMcpStdioServer.NotifyResourcesListChanged;
 begin
   FProtocol.NotifyResourcesListChanged;
 end;
 
-procedure TSCMcpStdioServer.NotifyPromptsListChanged;
+procedure TMcpStdioServer.NotifyPromptsListChanged;
 begin
   FProtocol.NotifyPromptsListChanged;
 end;
 
-procedure TSCMcpStdioServer.RegisterClass(AClass: TClass);
+procedure TMcpStdioServer.RegisterClass(AClass: TClass);
 begin
   FRegistry.RegisterRttiClass(AClass);
 end;
 
-procedure TSCMcpStdioServer.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
+procedure TMcpStdioServer.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
 begin
   FRegistry.RegisterInstance(AInstance, AOwnsInstance);
 end;
 
-procedure TSCMcpStdioServer.RegisterTool(const AName, ADescription, ASchemaJson: string;
-  const AHandler: TSCMcpToolHandler);
+procedure TMcpStdioServer.RegisterTool(const AName, ADescription, ASchemaJson: string;
+  const AHandler: TMcpToolHandler);
 begin
   FRegistry.RegisterTool(AName, ADescription, ASchemaJson, AHandler);
 end;
 
-procedure TSCMcpStdioServer.WriteLineUtf8(AStdOut: THandle; const AText: string);
+procedure TMcpStdioServer.WriteLineUtf8(AStdOut: THandle; const AText: string);
 var
   LBytes: TBytes;
   LTotal: Integer;
@@ -242,7 +242,7 @@ begin
   end;
 end;
 
-class function TSCMcpStdioServer.TakeLines(var AAccum: TBytes; AScanFrom: Integer; AFlush: Boolean): TArray<string>;
+class function TMcpStdioServer.TakeLines(var AAccum: TBytes; AScanFrom: Integer; AFlush: Boolean): TArray<string>;
 
   procedure Emit(AStart, ALen: Integer);
   begin
@@ -278,7 +278,7 @@ begin
   AAccum := Copy(AAccum, LStart, Length(AAccum) - LStart);
 end;
 
-procedure TSCMcpStdioServer.ProcessLine(const ALine: string; AStdOut: THandle);
+procedure TMcpStdioServer.ProcessLine(const ALine: string; AStdOut: THandle);
 var
   LIsNotif: Boolean;
   LResp: string;
@@ -295,7 +295,7 @@ begin
   WriteLineUtf8(AStdOut, LResp);
 end;
 
-procedure TSCMcpStdioServer.Run;
+procedure TMcpStdioServer.Run;
 var
   LStdIn, LStdOut: THandle;
   LBuf: array[0..8191] of Byte;
@@ -340,7 +340,7 @@ begin
   end;
 end;
 
-procedure TSCMcpStdioServer.Stop;
+procedure TMcpStdioServer.Stop;
 begin
   FRunning := False;
 end;

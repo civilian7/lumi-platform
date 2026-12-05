@@ -16,23 +16,23 @@ interface
 
 type
   /// <summary>행 위에 붙는 뷰 존 하나(이미 px 로 계산된 높이).</summary>
-  TSCRowZone = record
+  TRowZone = record
     Row: Integer;
     Height: Integer;
     ZoneIndex: Integer;
   end;
-  TSCRowZones = TArray<TSCRowZone>;
+  TRowZones = TArray<TRowZone>;
 
   /// <summary>스크롤 앵커 — 맨 위 행이 속한 글줄과 그 글줄 안의 줄 바꿈 행 번호.</summary>
   /// <remarks>배치를 다시 지을 때 뷰 행이 아니라 이것으로 되돌아간다. 위쪽이 접히면 뷰 행 번호가 통째로 밀려
   ///   같은 행 번호가 다른 글줄을 가리키기 때문이다.</remarks>
-  TSCScrollAnchor = record
+  TScrollAnchor = record
     TextLine: Integer;   // 1 기반 글줄
     WrapRow: Integer;    // 그 글줄의 첫 행에서 몇 번째 행인가(0 기반)
   end;
 
   /// <summary>뷰 행의 세로 배치. <see cref="Build"/> 로 만든 뒤 조회한다.</summary>
-  TSCRowLayout = record
+  TRowLayout = record
   private
     FRowCount: Integer;
     FLineHeight: Integer;
@@ -40,7 +40,7 @@ type
     FHeights: TArray<Integer>;     // 행별 글자 행 높이. 비었으면 균일(FLineHeight)
     FTops: TArray<Integer>;        // 길이 RowCount+1. [r] = 행 r 의 뷰 존 포함 윗변, [RowCount] = 끝 뷰 존 윗변
     FZoneAbove: TArray<Integer>;   // 길이 RowCount+1. 행 r 위 뷰 존 높이 합
-    FZones: TSCRowZones;           // Row 오름차순, 같은 Row 는 추가 순서(안정 정렬)
+    FZones: TRowZones;           // Row 오름차순, 같은 Row 는 추가 순서(안정 정렬)
     function  ClampRow(const ARow: Integer): Integer;
   public
     /// <summary>배치를 만든다.</summary>
@@ -50,7 +50,7 @@ type
     /// <param name="APastEnd">문서 끝 여백 px</param>
     /// <param name="ARowHeights">행별 글자 행 높이 px. 비우면(기본) 모든 행이 <c>ALineHeight</c> 다.
     ///   배열보다 뒤의 행과 1 미만인 값은 <c>ALineHeight</c> 로 친다.</param>
-    procedure Build(const ARowCount, ALineHeight: Integer; const AZones: TSCRowZones; const APastEnd: Integer;
+    procedure Build(const ARowCount, ALineHeight: Integer; const AZones: TRowZones; const APastEnd: Integer;
       const ARowHeights: TArray<Integer> = nil);
     /// <summary>행별 높이로 지었는가(하나라도 기본 높이와 다른 행이 있는가).</summary>
     function  HasRowHeights: Boolean;
@@ -65,7 +65,7 @@ type
     /// <summary>콘텐츠 Y 가 걸친 행. 뷰 존 안이면 그 칸이 붙은 행, 끝 너머면 마지막 행.</summary>
     function  RowAtY(const AY: Integer): Integer;
     /// <summary>행 r 위 뷰 존들(추가 순서).</summary>
-    function  ZonesAt(const ARow: Integer): TSCRowZones;
+    function  ZonesAt(const ARow: Integer): TRowZones;
     /// <summary>전체 높이 = 행 + 모든 뷰 존 + 문서 끝 여백.</summary>
     function  ContentHeight: Integer;
     function  RowCount: Integer;
@@ -74,7 +74,7 @@ type
     /// <param name="ACache">줄 번호 캐시. [v](1 기반 뷰 행) = 1 기반 글줄, [0] 은 쓰지 않는다. 비어 있으면 행 = 글줄.</param>
     /// <param name="ARow">0 기반 뷰 행.</param>
     /// <returns>글줄과 그 글줄 안의 줄 바꿈 행 번호.</returns>
-    class function AnchorAt(const ACache: array of Integer; const ARow: Integer): TSCScrollAnchor; static;
+    class function AnchorAt(const ACache: array of Integer; const ARow: Integer): TScrollAnchor; static;
     /// <summary>앵커가 놓인 0 기반 뷰 행을 구한다.</summary>
     /// <param name="ACache">줄 번호 캐시(<c>AnchorAt</c> 과 같은 모양). 글줄 번호가 줄지 않는 순서여야 한다.</param>
     /// <param name="ARowCount">뷰 행 수.</param>
@@ -82,7 +82,7 @@ type
     /// <returns>그 글줄의 줄 바꿈 행(줄어 없으면 글줄의 마지막 행). 글줄이 숨었으면 앞의 보이는 글줄의 첫 행,
     ///   문서 끝을 넘었으면 마지막 글줄의 첫 행.</returns>
     class function RowOfAnchor(const ACache: array of Integer; const ARowCount: Integer;
-      const AAnchor: TSCScrollAnchor): Integer; static;
+      const AAnchor: TScrollAnchor): Integer; static;
   end;
 
 implementation
@@ -92,7 +92,7 @@ uses
   System.Math;
 {$ENDREGION}
 
-class function TSCRowLayout.AnchorAt(const ACache: array of Integer; const ARow: Integer): TSCScrollAnchor;
+class function TRowLayout.AnchorAt(const ACache: array of Integer; const ARow: Integer): TScrollAnchor;
 begin
   var LView := Max(ARow, 0) + 1;
   if LView >= Length(ACache) then
@@ -112,7 +112,7 @@ begin
   Result.WrapRow := LView - LFirst;
 end;
 
-procedure TSCRowLayout.Build(const ARowCount, ALineHeight: Integer; const AZones: TSCRowZones; const APastEnd: Integer;
+procedure TRowLayout.Build(const ARowCount, ALineHeight: Integer; const AZones: TRowZones; const APastEnd: Integer;
   const ARowHeights: TArray<Integer>);
 begin
   FRowCount := Max(ARowCount, 0);
@@ -189,12 +189,12 @@ begin
   FTops[FRowCount] := LY;
 end;
 
-function TSCRowLayout.ClampRow(const ARow: Integer): Integer;
+function TRowLayout.ClampRow(const ARow: Integer): Integer;
 begin
   Result := EnsureRange(ARow, 0, FRowCount);
 end;
 
-function TSCRowLayout.ContentHeight: Integer;
+function TRowLayout.ContentHeight: Integer;
 begin
   if Length(FTops) = 0 then
   begin
@@ -204,17 +204,17 @@ begin
   Result := FTops[FRowCount] + FZoneAbove[FRowCount] + FPastEnd;
 end;
 
-function TSCRowLayout.HasRowHeights: Boolean;
+function TRowLayout.HasRowHeights: Boolean;
 begin
   Result := Length(FHeights) > 0;
 end;
 
-function TSCRowLayout.LineHeight: Integer;
+function TRowLayout.LineHeight: Integer;
 begin
   Result := FLineHeight;
 end;
 
-function TSCRowLayout.RowHeight(const ARow: Integer): Integer;
+function TRowLayout.RowHeight(const ARow: Integer): Integer;
 begin
   if (ARow >= 0) and (ARow < Length(FHeights)) then
   begin
@@ -224,7 +224,7 @@ begin
   Result := Max(FLineHeight, 1);
 end;
 
-function TSCRowLayout.RowAtY(const AY: Integer): Integer;
+function TRowLayout.RowAtY(const AY: Integer): Integer;
 begin
   if FRowCount = 0 then
   begin
@@ -250,13 +250,13 @@ begin
   end;
 end;
 
-function TSCRowLayout.RowCount: Integer;
+function TRowLayout.RowCount: Integer;
 begin
   Result := FRowCount;
 end;
 
-class function TSCRowLayout.RowOfAnchor(const ACache: array of Integer; const ARowCount: Integer;
-  const AAnchor: TSCScrollAnchor): Integer;
+class function TRowLayout.RowOfAnchor(const ACache: array of Integer; const ARowCount: Integer;
+  const AAnchor: TScrollAnchor): Integer;
 begin
   if ARowCount <= 0 then
   begin
@@ -318,7 +318,7 @@ begin
   Result := LPrev - 1;
 end;
 
-function TSCRowLayout.RowTextTop(const ARow: Integer): Integer;
+function TRowLayout.RowTextTop(const ARow: Integer): Integer;
 begin
   if Length(FTops) = 0 then
   begin
@@ -329,7 +329,7 @@ begin
   Result := RowTop(LRow) + FZoneAbove[LRow];
 end;
 
-function TSCRowLayout.RowTop(const ARow: Integer): Integer;
+function TRowLayout.RowTop(const ARow: Integer): Integer;
 begin
   if Length(FTops) = 0 then
   begin
@@ -339,7 +339,7 @@ begin
   Result := FTops[ClampRow(ARow)];
 end;
 
-function TSCRowLayout.ZoneHeightAbove(const ARow: Integer): Integer;
+function TRowLayout.ZoneHeightAbove(const ARow: Integer): Integer;
 begin
   if Length(FZoneAbove) = 0 then
   begin
@@ -349,7 +349,7 @@ begin
   Result := FZoneAbove[ClampRow(ARow)];
 end;
 
-function TSCRowLayout.ZonesAt(const ARow: Integer): TSCRowZones;
+function TRowLayout.ZonesAt(const ARow: Integer): TRowZones;
 begin
   // FZones 는 Row 오름차순이다 — 그 행의 첫 칸을 이진 탐색으로 찾고 그 구간만 복사한다.
   //   그리기가 보이는 행마다 부르므로 전체 순회는 뷰 존 수만큼 매 프레임 곱해진다.

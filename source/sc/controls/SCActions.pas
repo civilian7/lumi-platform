@@ -128,7 +128,7 @@ type
   ///   표준 편집(잘라내기·복사·붙여넣기·삭제·전체 선택·실행 취소·다시 실행)을 <see cref="Command"/> 하나로 고르는 액션.
   /// </summary>
   /// <remarks>
-  ///   <see cref="TControlAction.Control"/> 을 비워 두면 <b>지금 포커스를 가진</b> 편집 컨트롤(<c>ISCEditTarget</c> 를 구현한
+  ///   <see cref="TControlAction.Control"/> 을 비워 두면 <b>지금 포커스를 가진</b> 편집 컨트롤(<c>IEditTarget</c> 를 구현한
   ///   편집상자·메모·그리드·목록·트리·뷰어)에 적용된다. 포커스가 컨트롤 안쪽 자식에 있어도 그것을 품은 컨트롤을 찾는다.
   ///   <para>주의: 단축키를 기본으로 걸지 않는다 — 편집 컨트롤이 Ctrl+C·Ctrl+Z 를 자기 <c>KeyDown</c> 에서 이미 처리하므로,
   ///   액션에도 걸면 같은 키를 두 곳이 잡는다.</para>
@@ -177,7 +177,7 @@ type
     function HandlesTarget(Target: TObject): Boolean; override;
   end;
 
-  /// <summary>보기 액션 — 확대·축소·맞춤, 모두 펼치기·접기, 새로 고침. 대상은 <c>ISCViewTarget</c>.</summary>
+  /// <summary>보기 액션 — 확대·축소·맞춤, 모두 펼치기·접기, 새로 고침. 대상은 <c>IViewTarget</c>.</summary>
   TViewAction = class(TTargetAction)
   private
     FCommand: TViewCommand;
@@ -201,7 +201,7 @@ type
     property Command: TViewCommand read FCommand write SetCommand default vwNone;
   end;
 
-  /// <summary>이동 액션 — 처음·이전·다음·마지막, 뒤로·앞으로, 오늘. 대상은 <c>ISCNavigateTarget</c>.</summary>
+  /// <summary>이동 액션 — 처음·이전·다음·마지막, 뒤로·앞으로, 오늘. 대상은 <c>INavigateTarget</c>.</summary>
   TNavigateAction = class(TTargetAction)
   private
     FCommand: TNavigateCommand;
@@ -225,7 +225,7 @@ type
     property Command: TNavigateCommand read FCommand write SetCommand default nvNone;
   end;
 
-  /// <summary>찾기 액션 — 찾기·다음 찾기·이전 찾기·바꾸기. 대상은 <c>ISCFindTarget</c>.</summary>
+  /// <summary>찾기 액션 — 찾기·다음 찾기·이전 찾기·바꾸기. 대상은 <c>IFindTarget</c>.</summary>
   TFindAction = class(TTargetAction)
   private
     FCommand: TFindCommand;
@@ -249,14 +249,14 @@ type
     property Command: TFindCommand read FCommand write SetCommand default fdNone;
   end;
 
-  /// <summary>재생 액션 — 재생·일시 정지·전환·정지. 대상은 <c>ISCMediaTarget</c>(동영상·카메라·화이트보드 기록 재생).</summary>
+  /// <summary>재생 액션 — 재생·일시 정지·전환·정지. 대상은 <c>IMediaTarget</c>(동영상·카메라·화이트보드 기록 재생).</summary>
   TMediaAction = class(TTargetAction)
   private
     FCommand: TMediaCommand;
     FPlayer: TComponent;
     procedure SetCommand(AValue: TMediaCommand);
     procedure SetPlayer(AValue: TComponent);
-    function  MediaTarget(ATarget: TObject; out AMedia: ISCMediaTarget): Boolean;
+    function  MediaTarget(ATarget: TObject; out AMedia: IMediaTarget): Boolean;
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -282,7 +282,7 @@ type
   end;
 
   /// <summary>
-  ///   내보내기 액션 — CSV·엑셀·HTML·PNG·SVG·JSON·마크다운. 대상은 <c>ISCExportTarget</c>.
+  ///   내보내기 액션 — CSV·엑셀·HTML·PNG·SVG·JSON·마크다운. 대상은 <c>IExportTarget</c>.
   /// </summary>
   /// <remarks><see cref="FileName"/> 이 비어 있으면 저장 대화상자로 묻는다.</remarks>
   TExportAction = class(TTargetAction)
@@ -311,7 +311,7 @@ type
     property FileName: string read FFileName write FFileName;
   end;
 
-  /// <summary>내용 액션 — 지우기·회전·뒤집기. 대상은 <c>ISCContentTarget</c>.</summary>
+  /// <summary>내용 액션 — 지우기·회전·뒤집기. 대상은 <c>IContentTarget</c>.</summary>
   TContentAction = class(TTargetAction)
   private
     FCommand: TContentCommand;
@@ -348,7 +348,7 @@ type
   );
 
   /// <summary>
-  ///   인쇄·미리보기·파일로 내보내기 액션. 대상은 <c>ISCPrintable</c> 을 구현한 컨트롤(그리드·목록·트리·간트·칸반·코드 편집기 …).
+  ///   인쇄·미리보기·파일로 내보내기 액션. 대상은 <c>IPrintable</c> 을 구현한 컨트롤(그리드·목록·트리·간트·칸반·코드 편집기 …).
   /// </summary>
   /// <remarks>인쇄 권한·기관 도장은 인쇄 잡이 확정하므로 이 액션으로 내보내도 빠지지 않는다.</remarks>
   TPrintAction = class(TTargetAction)
@@ -783,22 +783,22 @@ end;
 procedure TEditAction.UpdateTarget(Target: TObject);
 begin
   var LControl := EditControl(Target);
-  var LEdit: ISCEditTarget;
-  if not Supports(LControl, ISCEditTarget, LEdit) then
+  var LEdit: IEditTarget;
+  if not Supports(LControl, IEditTarget, LEdit) then
   begin
     Enabled := False;
     Exit;
   end;
 
-  var LUndo: ISCUndoTarget;
+  var LUndo: IUndoTarget;
   case FCommand of
     ecCut: Enabled := LEdit.CanCut;
     ecCopy: Enabled := LEdit.CanCopy;
     ecPaste: Enabled := LEdit.CanPaste;
     ecDelete: Enabled := LEdit.CanDelete;
     ecSelectAll: Enabled := LEdit.CanSelectAll;
-    ecUndo: Enabled := Supports(LControl, ISCUndoTarget, LUndo) and LUndo.CanUndo;
-    ecRedo: Enabled := Supports(LControl, ISCUndoTarget, LUndo) and LUndo.CanRedo;
+    ecUndo: Enabled := Supports(LControl, IUndoTarget, LUndo) and LUndo.CanUndo;
+    ecRedo: Enabled := Supports(LControl, IUndoTarget, LUndo) and LUndo.CanRedo;
   else
     Enabled := False;
   end;
@@ -807,13 +807,13 @@ end;
 procedure TEditAction.ExecuteTarget(Target: TObject);
 begin
   var LControl := EditControl(Target);
-  var LEdit: ISCEditTarget;
-  if not Supports(LControl, ISCEditTarget, LEdit) then
+  var LEdit: IEditTarget;
+  if not Supports(LControl, IEditTarget, LEdit) then
   begin
     Exit;
   end;
 
-  var LUndo: ISCUndoTarget;
+  var LUndo: IUndoTarget;
   case FCommand of
     ecCut: LEdit.EditCut;
     ecCopy: LEdit.EditCopy;
@@ -821,12 +821,12 @@ begin
     ecDelete: LEdit.EditDelete;
     ecSelectAll: LEdit.EditSelectAll;
     ecUndo:
-      if Supports(LControl, ISCUndoTarget, LUndo) then
+      if Supports(LControl, IUndoTarget, LUndo) then
       begin
         LUndo.EditUndo;
       end;
     ecRedo:
-      if Supports(LControl, ISCUndoTarget, LUndo) then
+      if Supports(LControl, IUndoTarget, LUndo) then
       begin
         LUndo.EditRedo;
       end;
@@ -892,7 +892,7 @@ end;
 
 function TViewAction.TargetIID: TGUID;
 begin
-  Result := ISCViewTarget;
+  Result := IViewTarget;
 end;
 
 function TViewAction.HasCommand: Boolean;
@@ -916,14 +916,14 @@ end;
 
 procedure TViewAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCViewTarget;
-  Enabled := Supports(FindTarget(Target), ISCViewTarget, LTarget) and LTarget.CanView(FCommand);
+  var LTarget: IViewTarget;
+  Enabled := Supports(FindTarget(Target), IViewTarget, LTarget) and LTarget.CanView(FCommand);
 end;
 
 procedure TViewAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCViewTarget;
-  if Supports(FindTarget(Target), ISCViewTarget, LTarget) and LTarget.CanView(FCommand) then
+  var LTarget: IViewTarget;
+  if Supports(FindTarget(Target), IViewTarget, LTarget) and LTarget.CanView(FCommand) then
   begin
     LTarget.ExecuteView(FCommand);
   end;
@@ -959,7 +959,7 @@ end;
 
 function TNavigateAction.TargetIID: TGUID;
 begin
-  Result := ISCNavigateTarget;
+  Result := INavigateTarget;
 end;
 
 function TNavigateAction.HasCommand: Boolean;
@@ -983,14 +983,14 @@ end;
 
 procedure TNavigateAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCNavigateTarget;
-  Enabled := Supports(FindTarget(Target), ISCNavigateTarget, LTarget) and LTarget.CanNavigate(FCommand);
+  var LTarget: INavigateTarget;
+  Enabled := Supports(FindTarget(Target), INavigateTarget, LTarget) and LTarget.CanNavigate(FCommand);
 end;
 
 procedure TNavigateAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCNavigateTarget;
-  if Supports(FindTarget(Target), ISCNavigateTarget, LTarget) and LTarget.CanNavigate(FCommand) then
+  var LTarget: INavigateTarget;
+  if Supports(FindTarget(Target), INavigateTarget, LTarget) and LTarget.CanNavigate(FCommand) then
   begin
     LTarget.ExecuteNavigate(FCommand);
   end;
@@ -1023,7 +1023,7 @@ end;
 
 function TFindAction.TargetIID: TGUID;
 begin
-  Result := ISCFindTarget;
+  Result := IFindTarget;
 end;
 
 function TFindAction.HasCommand: Boolean;
@@ -1047,14 +1047,14 @@ end;
 
 procedure TFindAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCFindTarget;
-  Enabled := Supports(FindTarget(Target), ISCFindTarget, LTarget) and LTarget.CanFind(FCommand);
+  var LTarget: IFindTarget;
+  Enabled := Supports(FindTarget(Target), IFindTarget, LTarget) and LTarget.CanFind(FCommand);
 end;
 
 procedure TFindAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCFindTarget;
-  if Supports(FindTarget(Target), ISCFindTarget, LTarget) and LTarget.CanFind(FCommand) then
+  var LTarget: IFindTarget;
+  if Supports(FindTarget(Target), IFindTarget, LTarget) and LTarget.CanFind(FCommand) then
   begin
     LTarget.ExecuteFind(FCommand);
   end;
@@ -1087,7 +1087,7 @@ end;
 
 function TMediaAction.TargetIID: TGUID;
 begin
-  Result := ISCMediaTarget;
+  Result := IMediaTarget;
 end;
 
 function TMediaAction.HasCommand: Boolean;
@@ -1139,31 +1139,31 @@ begin
   end;
 end;
 
-function TMediaAction.MediaTarget(ATarget: TObject; out AMedia: ISCMediaTarget): Boolean;
+function TMediaAction.MediaTarget(ATarget: TObject; out AMedia: IMediaTarget): Boolean;
 begin
   if Assigned(FPlayer) then
   begin
-    Exit(Supports(FPlayer, ISCMediaTarget, AMedia));
+    Exit(Supports(FPlayer, IMediaTarget, AMedia));
   end;
 
-  Result := Supports(FindTarget(ATarget), ISCMediaTarget, AMedia);
+  Result := Supports(FindTarget(ATarget), IMediaTarget, AMedia);
 end;
 
 function TMediaAction.HandlesTarget(Target: TObject): Boolean;
 begin
-  var LTarget: ISCMediaTarget;
+  var LTarget: IMediaTarget;
   Result := HasCommand and MediaTarget(Target, LTarget);
 end;
 
 procedure TMediaAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCMediaTarget;
+  var LTarget: IMediaTarget;
   Enabled := MediaTarget(Target, LTarget) and LTarget.CanMedia(FCommand);
 end;
 
 procedure TMediaAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCMediaTarget;
+  var LTarget: IMediaTarget;
   if MediaTarget(Target, LTarget) and LTarget.CanMedia(FCommand) then
   begin
     LTarget.ExecuteMedia(FCommand);
@@ -1259,7 +1259,7 @@ end;
 
 function TExportAction.TargetIID: TGUID;
 begin
-  Result := ISCExportTarget;
+  Result := IExportTarget;
 end;
 
 function TExportAction.HasCommand: Boolean;
@@ -1283,14 +1283,14 @@ end;
 
 procedure TExportAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCExportTarget;
-  Enabled := Supports(FindTarget(Target), ISCExportTarget, LTarget) and LTarget.CanExport(FCommand);
+  var LTarget: IExportTarget;
+  Enabled := Supports(FindTarget(Target), IExportTarget, LTarget) and LTarget.CanExport(FCommand);
 end;
 
 procedure TExportAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCExportTarget;
-  if not Supports(FindTarget(Target), ISCExportTarget, LTarget) or not LTarget.CanExport(FCommand) then
+  var LTarget: IExportTarget;
+  if not Supports(FindTarget(Target), IExportTarget, LTarget) or not LTarget.CanExport(FCommand) then
   begin
     Exit;
   end;
@@ -1369,7 +1369,7 @@ end;
 
 function TContentAction.TargetIID: TGUID;
 begin
-  Result := ISCContentTarget;
+  Result := IContentTarget;
 end;
 
 function TContentAction.HasCommand: Boolean;
@@ -1393,14 +1393,14 @@ end;
 
 procedure TContentAction.UpdateTarget(Target: TObject);
 begin
-  var LTarget: ISCContentTarget;
-  Enabled := Supports(FindTarget(Target), ISCContentTarget, LTarget) and LTarget.CanContent(FCommand);
+  var LTarget: IContentTarget;
+  Enabled := Supports(FindTarget(Target), IContentTarget, LTarget) and LTarget.CanContent(FCommand);
 end;
 
 procedure TContentAction.ExecuteTarget(Target: TObject);
 begin
-  var LTarget: ISCContentTarget;
-  if not Supports(FindTarget(Target), ISCContentTarget, LTarget) or not LTarget.CanContent(FCommand) then
+  var LTarget: IContentTarget;
+  if not Supports(FindTarget(Target), IContentTarget, LTarget) or not LTarget.CanContent(FCommand) then
   begin
     Exit;
   end;
@@ -1441,7 +1441,7 @@ end;
 
 function TPrintAction.TargetIID: TGUID;
 begin
-  Result := ISCPrintable;
+  Result := IPrintable;
 end;
 
 function TPrintAction.HasCommand: Boolean;
@@ -1486,8 +1486,8 @@ end;
 procedure TPrintAction.ExecuteTarget(Target: TObject);
 begin
   var LControl := FindTarget(Target);
-  var LDoc: ISCPrintable;
-  if not Supports(LControl, ISCPrintable, LDoc) then
+  var LDoc: IPrintable;
+  if not Supports(LControl, IPrintable, LDoc) then
   begin
     Exit;
   end;

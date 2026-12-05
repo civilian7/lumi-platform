@@ -122,7 +122,7 @@ type
 ///   경우)도 해제하므로 누수가 없다.</para>
 /// </remarks>
 procedure SCEnumShellChildrenAsync(const APath: string; AIncludeFiles: Boolean;
-  const AAlive: ISCAliveToken; const AOnDone: TShellEnumDoneProc);
+  const AAlive: IAliveToken; const AOnDone: TShellEnumDoneProc);
 
 /// <summary>
 ///   셸 네임스페이스에서 <b>바로 위 부모</b>의 파싱 이름을 돌려줍니다.
@@ -760,12 +760,12 @@ begin
 end;
 
 procedure SCEnumShellChildrenAsync(const APath: string; AIncludeFiles: Boolean;
-  const AAlive: ISCAliveToken; const AOnDone: TShellEnumDoneProc);
+  const AAlive: IAliveToken; const AOnDone: TShellEnumDoneProc);
 var
   { 워커·메인 양쪽 클로저가 캡처한다 — 인라인 변수는 캡처할 수 없다. }
   LPath: string;
   LIncludeFiles: Boolean;
-  LAlive: ISCAliveToken;
+  LAlive: IAliveToken;
   LDone: TShellEnumDoneProc;
 begin
   if not Assigned(AOnDone) then
@@ -778,7 +778,7 @@ begin
   LAlive := AAlive;
   LDone := AOnDone;
 
-  TSCAsync.Run(
+  TAsync.Run(
     procedure
     var
       LItems: TObjectList<TShellNode>;
@@ -808,7 +808,7 @@ begin
         end;
       end;
 
-      TSCAsync.Post(
+      TAsync.Post(
         procedure
         begin
           { 주의: 표식이 내려갔으면(요청한 컨트롤이 죽었으면) <b>여기서 버린다</b> —

@@ -29,7 +29,7 @@
 /// LOptions.Cancelable := True;
 ///
 /// if TBusy.Run(LOptions,
-///      procedure(const ACtx: ISCBusyContext)
+///      procedure(const ACtx: IBusyContext)
 ///      begin
 ///        for var I := 0 to 99 do
 ///        begin
@@ -53,7 +53,7 @@
 /// 끝날 때까지 계속 돈다.</para>
 ///
 /// <para>주의: <b>워커에서 UI 를 직접 건드리면 안 된다</b> — VCL 은 스레드 안전하지 않다.
-/// 화면 갱신이 필요하면 <see cref="ISCBusyContext"/> 의 메서드를 쓰거나
+/// 화면 갱신이 필요하면 <see cref="IBusyContext"/> 의 메서드를 쓰거나
 /// <c>TThread.Queue</c> 로 메인 스레드에 위임한다.</para>
 /// </remarks>
 unit SCBusy;
@@ -75,7 +75,7 @@ type
   ///   모든 멤버는 워커 스레드에서 호출해도 안전합니다(화면 갱신은 내부적으로
   ///   메인 스레드로 위임합니다).
   /// </summary>
-  ISCBusyContext = interface
+  IBusyContext = interface
     ['{4B8F1C0A-2E6D-4A91-9C3B-7E5D2F1A8B40}']
     /// <summary>사용자가 취소를 눌렀는지 여부(협조적 취소 — 작업이 주기적으로 확인해야 합니다).</summary>
     function Cancelled: Boolean;
@@ -91,7 +91,7 @@ type
   TBusyProc = reference to procedure;
 
   /// <summary>컨텍스트(진행률·취소)를 받는 워커 작업.</summary>
-  TBusyCtxProc = reference to procedure(const ACtx: ISCBusyContext);
+  TBusyCtxProc = reference to procedure(const ACtx: IBusyContext);
 
   /// <summary>작업이 어떻게 끝났는지.</summary>
   TBusyResult = (
@@ -192,13 +192,13 @@ type
   ///   주의: 참조 카운트로 산다 — <c>Run</c> 이 먼저 빠져나가도(앱 종료로 모달이 끊긴 경우) 워커가
   ///   해제된 이벤트를 건드리지 않는다.
   /// </remarks>
-  ISCBusyDoneSignal = interface
+  IBusyDoneSignal = interface
     ['{6B0E8B9C-3E52-4D1B-9F0A-2C7D5E41A8B3}']
     function  Handle: THandle;
     procedure Signal;
   end;
 
-  TBusyDoneSignal = class(TInterfacedObject, ISCBusyDoneSignal)
+  TBusyDoneSignal = class(TInterfacedObject, IBusyDoneSignal)
   private
     FEvent: TEvent;
   public
@@ -268,8 +268,8 @@ type
     property OnCancel: TProc read FOnCancel write FOnCancel;
   end;
 
-  /// <summary>ISCBusyContext 구현. 워커 스레드의 갱신을 Queue 로 메인에 위임한다.</summary>
-  TBusyContext = class(TInterfacedObject, ISCBusyContext)
+  /// <summary>IBusyContext 구현. 워커 스레드의 갱신을 Queue 로 메인에 위임한다.</summary>
+  TBusyContext = class(TInterfacedObject, IBusyContext)
   private
     FCancelFlag: Integer;
     FOverlay: TBusyOverlay;
@@ -339,7 +339,7 @@ end;
 ///   <para>주의: 오버레이 창(<c>AOverlayWnd</c>)으로 온 메시지는 버린다 — 완료 알림(SC_BUSY_DONE)은
 ///   신호를 세운 <b>뒤에</b> 게시되므로, 그것을 봤다면 이미 끝난 것이다.</para>
 /// </remarks>
-function WaitDoneWithoutModal(const ASignal: ISCBusyDoneSignal; const AOverlayWnd: HWND;
+function WaitDoneWithoutModal(const ASignal: IBusyDoneSignal; const AOverlayWnd: HWND;
   const ATimeoutMs: Integer): Boolean;
 type
   TMsgRange = record
@@ -679,7 +679,7 @@ end;
 procedure TBusyContext.SetMessage(const AText: string);
 var
   LText: string;
-  LKeepAlive: ISCBusyContext;
+  LKeepAlive: IBusyContext;
 begin
   LText := AText;
 
@@ -703,7 +703,7 @@ end;
 procedure TBusyContext.SetProgress(APercent: Integer);
 var
   LPercent: Integer;
-  LKeepAlive: ISCBusyContext;
+  LKeepAlive: IBusyContext;
 begin
   LPercent := APercent;
   LKeepAlive := Self;
@@ -733,7 +733,7 @@ begin
   LOptions.Owner := AOwner;
 
   Result := Run(LOptions,
-    procedure(const ACtx: ISCBusyContext)
+    procedure(const ACtx: IBusyContext)
     begin
       LWork();
     end);
@@ -742,12 +742,12 @@ end;
 class function TBusy.Run(const AOptions: TBusyOptions;
   const AWork: TBusyCtxProc): TBusyResult;
 var
-  LCtx: ISCBusyContext;
+  LCtx: IBusyContext;
   LCtxObj: TBusyContext;
-  LDone: ISCBusyDoneSignal;
+  LDone: IBusyDoneSignal;
   LError: TObject;
   LOverlay: TBusyOverlay;
-  LOverlayAlive: ISCAliveToken;
+  LOverlayAlive: IAliveToken;
   LWork: TBusyCtxProc;
 begin
   var LOwner := AOptions.Owner;
@@ -789,7 +789,7 @@ begin
   LDone := TBusyDoneSignal.Create;
   LWork := AWork;
   LOverlay := TBusyOverlay.CreateOverlay(LOwner, AOptions);
-  LOverlayAlive := TSCAsync.NewAliveToken;
+  LOverlayAlive := TAsync.NewAliveToken;
   LCtxObj := TBusyContext.Create(LOverlay);
   LCtx := LCtxObj;   { 인터페이스 참조 — 작업이 끝날 때까지 생존 }
   try

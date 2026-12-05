@@ -27,10 +27,10 @@ uses
   SCEditMenu,
   SCEvents,
   SCInputStyle,
-  SCAsync,          { ISCAliveToken — 예약한 콜백의 UAF 가드 }
+  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCBalloonTip,
   SCTheme,
-  SCEditTarget,     { ISCEditTarget — 바깥에서 표준 편집을 시킬 수 있게 }
+  SCEditTarget,     { IEditTarget — 바깥에서 표준 편집을 시킬 수 있게 }
   SCUIAProvider,
   SCUITypes;
 {$ENDREGION}
@@ -132,7 +132,7 @@ type
   ///   <para>배경·글자색은 <b>테마</b>에서 옵니다. <c>Color</c>/<c>Font</c> 는 Win32 <c>TEdit</c>
   ///   호환으로 노출한 것입니다.</para>
   /// </remarks>
-  TCustomEdit = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCEditTarget, ISCUndoTarget, ISCValidatable)
+  TCustomEdit = class(TSCCustomControl, ISCAccessible, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     type
       TEditUndoRec = record
@@ -141,8 +141,8 @@ type
       end;
   protected
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
-      (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
-    FAlive: ISCAliveToken;
+      (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
+    FAlive: IAliveToken;
     FText: string;
     FCaret: Integer;          // 캐럿 위치(0..Length(FText))
     FSelAnchor: Integer;      // 선택 앵커(-1=없음)
@@ -273,12 +273,12 @@ type
     procedure SetSelLength(AValue: Integer);
     procedure SetLangKey(const AValue: string);
     procedure SetErrorText(const AValue: string);
-    { ISCErrorState — 세터는 이미 있으므로 게터만 더한다. }
+    { IErrorState — 세터는 이미 있으므로 게터만 더한다. }
     function  GetErrorText: string;
   public
     /// <summary>
     ///   선언 규칙(<c>Required</c> → <c>MinLength</c> → <c>Pattern</c>)과 <c>OnValidate</c> 를 차례로
-    ///   평가합니다(<c>ISCValidatable</c>). 오류 표시는 하지 않습니다 — 판정만.
+    ///   평가합니다(<c>IValidatable</c>). 오류 표시는 하지 않습니다 — 판정만.
     /// </summary>
     /// <param name="AError">실패 사유. 항목 이름이 앞에 붙은 완성 문장.</param>
     /// <returns>통과면 True.</returns>
@@ -526,7 +526,7 @@ type
     /// </summary>
     /// <remarks>줄바꿈은 <c>MaxLength</c> 와 함께 잘려 들어갑니다.</remarks>
     procedure PasteFromClipboard;
-    // ISCEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
+    // IEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
     /// <summary>선택된 글자가 있고 <c>ReadOnly</c> 가 아닐 때 참.</summary>
     function  CanCut: Boolean;
     /// <summary>선택된 글자가 있으면 참.</summary>
@@ -560,9 +560,9 @@ type
     function  CanUndo: Boolean;
     /// <summary>Redo 가 가능하면 True.</summary>
     function  CanRedo: Boolean;
-    /// <summary><see cref="Undo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Undo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditUndo;
-    /// <summary><see cref="Redo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Redo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditRedo;
     /// <summary>Undo/Redo 스택을 모두 초기화합니다.</summary>
     procedure ClearUndo;
@@ -573,24 +573,24 @@ type
 
     // ISCAccessible — 에디트 패밀리(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)가 공통
     // 상속한다. virtual 이므로 파생이 역할·값·패턴을 필요시 override 로 특수화할 수 있다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -835,7 +835,7 @@ end;
 
 constructor TCustomEdit.Create(AOwner: TComponent);
 begin
-  FAlive := TSCAsync.NewAliveToken;
+  FAlive := TAsync.NewAliveToken;
   inherited Create(AOwner);
 
   ControlStyle := ControlStyle + [csOpaque];
@@ -869,7 +869,7 @@ destructor TCustomEdit.Destroy;
 begin
   FAlive.Alive := False;
 
-  // 소유 객체를 inherited Destroy 이전에 해제: inherited 중 메시지 디스패치나 TSCAsync
+  // 소유 객체를 inherited Destroy 이전에 해제: inherited 중 메시지 디스패치나 TAsync
   // 콜백이 이미 해제된 스택에 접근하는 use-after-free 방지
   FreeAndNil(FUndoStack);
   FreeAndNil(FRedoStack);
@@ -990,7 +990,7 @@ begin
   if FAutoSelect then
   begin
     { 주의: 키보드(Tab)로 들어온 경우는 이 예약으로 충분하다. }
-    TSCAsync.PostAlive(FAlive,
+    TAsync.PostAlive(FAlive,
       procedure
       begin
         SelectAll;
@@ -1013,7 +1013,7 @@ begin
       마련해 두고 <b>한 호출부에서 빠뜨린</b> 모양이다. 여기는 <b>포커스가 떠나는 길</b>이라
       예약과 실행 사이에 편집기가 사라지는 일이 실제로 일어난다(탭으로 옮기다 대화상자가
       닫히면 해제된 뒤에 이 코드가 돈다). 그때 Focused 를 읽는 순간 AV 다. }
-    TSCAsync.PostAlive(FAlive,
+    TAsync.PostAlive(FAlive,
       procedure
       begin
         if Focused and (FKeyboardMode = ekmFocus) then
@@ -3117,7 +3117,7 @@ begin
   if (AError = '') and (FRule <> '') then
   begin
     var LRuleError: string;
-    if not TSCValidationRules.Check(FRule, FText, LRuleError) then
+    if not TValidationRules.Check(FRule, FText, LRuleError) then
     begin
       AError := WithName(LRuleError);
     end;
@@ -3333,7 +3333,7 @@ begin
 end;
 
 // ISCAccessible — 에디트 패밀리 공통 기본 구현. 파생(TPasswordEdit 등)이 필요시 override.
-function TCustomEdit.UIARole: TSCUIARole;
+function TCustomEdit.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -3360,7 +3360,7 @@ begin
   end;
 end;
 
-function TCustomEdit.UIAPatterns: TSCUIAPatterns;
+function TCustomEdit.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
@@ -3375,7 +3375,7 @@ begin
   // 에디트는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TCustomEdit.UIAToggleState: TSCUIAToggle;
+function TCustomEdit.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3412,7 +3412,7 @@ begin
   DoChange;
 end;
 
-function TCustomEdit.UIAElements: TSCUIAElements;
+function TCustomEdit.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3448,11 +3448,11 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TCustomEdit.UIARange: TSCUIARange;
+function TCustomEdit.UIARange: TUIARange;
 begin
   // 에디트 계열은 RangeValue 패턴 미지원(Value 패턴 사용) — 기본값(전부 0) 반환.
   // 숫자 범위를 갖는 파생(TSpinEdit 등)이 필요 시 override.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCustomEdit.UIARangeSetValue(const AValue: Double);
@@ -3472,7 +3472,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomEdit (ISCEditTarget)'}
+{$REGION 'TCustomEdit (IEditTarget)'}
 function TCustomEdit.CanCut: Boolean;
 begin
   Result := CanCopy and not FReadOnly;

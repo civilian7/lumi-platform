@@ -35,7 +35,7 @@ type
   /// <summary>
   ///   용지 여백 그룹(왼쪽/오른쪽/위/아래). 값의 단위는 눈금자의 <c>Units</c> 를 따릅니다.
   /// </summary>
-  TRulerMargins = class(TSCProperty)
+  TRulerMargins = class(TProperty)
   strict private
     FBottom: Double;
     FLeft: Double;

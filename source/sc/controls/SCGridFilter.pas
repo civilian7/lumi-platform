@@ -105,24 +105,24 @@ type
     procedure LoadValues(ACol: Integer; const AValues: TArray<string>; const AExcluded: TArray<string>);
 
     // ISCAccessible — UIA 체크리스트(urList + 값 항목 urCheckBox). 항목 Toggle=체크 전환.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -174,24 +174,24 @@ type
 
     // ISCAccessible — 푸터 자체는 urPane(버튼 그룹), 버튼 3종은 직접렌더라 UIAElements 로 노출
     // (urButton/[upInvoke]). BtnAtX 히트테스트와 동일한 Id 체계(1=초기화, 2=적용, 3=취소).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -655,7 +655,7 @@ begin
   end;
 end;
 
-function TGridFilterContent.UIARole: TSCUIARole;
+function TGridFilterContent.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -674,7 +674,7 @@ begin
   Result := '';
 end;
 
-function TGridFilterContent.UIAPatterns: TSCUIAPatterns;
+function TGridFilterContent.UIAPatterns: TUIAPatterns;
 begin
   // 체크리스트 컨테이너 — 체크된 항목이 곧 선택으로 노출된다.
   Result := [upSelection];
@@ -690,7 +690,7 @@ begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TGridFilterContent.UIAToggleState: TSCUIAToggle;
+function TGridFilterContent.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -710,9 +710,9 @@ begin
   // no-op.
 end;
 
-function TGridFilterContent.UIAElements: TSCUIAElements;
+function TGridFilterContent.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   // Paint 의 뷰포트 레이아웃(검색바 + "모두 선택" 행 아래에서 시작, FTopItem 스크롤)과
@@ -729,7 +729,7 @@ begin
     수와 무관하게 언제나 뺀다 — 그건 뷰포트가 아니라 <b>논리적 가시성</b>이다. }
   var LEmitAll := SCUIAEmitAll(FItems.Count);
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     var LY := ListTopY;
     var LVisIdx := 0;
@@ -751,7 +751,7 @@ begin
         var LTopLeft := ClientToScreen(LClientRect.TopLeft);
         var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-        var LElement := Default(TSCUIAElement);
+        var LElement := Default(TUIAElement);
         LElement.Id := I;
         LElement.Role := urCheckBox;
         LElement.Name := FItems[I].DisplayText;
@@ -814,9 +814,9 @@ begin
   ToggleItem(AId);
 end;
 
-function TGridFilterContent.UIARange: TSCUIARange;
+function TGridFilterContent.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGridFilterContent.UIARangeSetValue(const AValue: Double);
@@ -1036,7 +1036,7 @@ begin
   LD.DrawLine(0, Sc(FOOTER_H_96) - 1, Width, Sc(FOOTER_H_96) - 1, LBorderColor, 1.0, 1);
 end;
 
-function TGridFilterFooter.UIARole: TSCUIARole;
+function TGridFilterFooter.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -1055,7 +1055,7 @@ begin
   Result := '';
 end;
 
-function TGridFilterFooter.UIAPatterns: TSCUIAPatterns;
+function TGridFilterFooter.UIAPatterns: TUIAPatterns;
 begin
   // 버튼 3종은 UIAElements 로 개별 노출(Invoke) — 루트 자체는 패턴 없음.
   Result := [];
@@ -1071,7 +1071,7 @@ begin
   // 루트(푸터)는 Invoke 대상 아님(no-op) — 버튼은 UIAElementInvoke 경유.
 end;
 
-function TGridFilterFooter.UIAToggleState: TSCUIAToggle;
+function TGridFilterFooter.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1091,7 +1091,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TGridFilterFooter.UIAElements: TSCUIAElements;
+function TGridFilterFooter.UIAElements: TUIAElements;
 begin
   // 버튼 3종을 직접렌더 논리 요소로 노출(Id 는 BtnAtX/BtnRect 와 동일 체계: 1=초기화, 2=적용, 3=취소).
   SetLength(Result, 3);
@@ -1108,7 +1108,7 @@ begin
     var LTopLeft := ClientToScreen(LClientRect.TopLeft);
     var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := I;
     LElement.Role := urButton;
     LElement.Name := LNames[I - 1];
@@ -1170,9 +1170,9 @@ begin
   // 토글 가능한 버튼 없음(no-op).
 end;
 
-function TGridFilterFooter.UIARange: TSCUIARange;
+function TGridFilterFooter.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGridFilterFooter.UIARangeSetValue(const AValue: Double);

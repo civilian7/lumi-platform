@@ -42,7 +42,7 @@ uses
   SCPersistent,
   SCPrint,
   SCProperty,
-  SCEditTarget,     { ISCEditTarget }
+  SCEditTarget,     { IEditTarget }
   SCUIAProvider,
   SCExport.Types;
 {$ENDREGION}
@@ -324,7 +324,7 @@ type
   /// <summary>
   ///   인디케이터 설정. 모드, 번호 표시, 폰트, 너비를 통합 관리합니다.
   /// </summary>
-  TIndicator = class(TSCProperty)
+  TIndicator = class(TProperty)
   private
     FFont: TFont;
     FMode: TIndicatorMode;
@@ -378,7 +378,7 @@ type
   ///   그룹화 표시 옵션 그룹 프로퍼티. 값은 소유 그리드의 필드/세터에 위임한다.
   ///   (group-by-box 밴드·닫기 버튼, 그룹 요약, 고정 그룹 헤더, 스크롤바 그룹 마커)
   /// </summary>
-  TGridGrouping = class(TSCProperty)
+  TGridGrouping = class(TProperty)
   private
     FGrid: TCustomGrid;
     function  GetShowByBox: Boolean;
@@ -799,7 +799,7 @@ type
     FSubTextColumn: Integer;
     FSubTextFontDelta: Integer;
     FLookupList: TStrings;
-    FLookupCursor: ISCDataCursor;
+    FLookupCursor: IDataCursor;
     FLookupDisplayField: string;
     FLookupKeyField: string;
     { 주의: 목록을 이미 확정했는가. Count 로는 "정말 빈 소스"와 "아직 안 읽음"을 가를 수 없어,
@@ -832,7 +832,7 @@ type
     procedure SetSubTextColor(AValue: TColor);
     procedure SetSubTextColumn(AValue: Integer);
     procedure SetSubTextFontDelta(AValue: Integer);
-    procedure SetLookupCursor(const AValue: ISCDataCursor);
+    procedure SetLookupCursor(const AValue: IDataCursor);
     procedure SetLookupDisplayField(const AValue: string);
     procedure SetLookupKeyField(const AValue: string);
     procedure SetPickList(AValue: TStrings);
@@ -891,7 +891,7 @@ type
     ///   주의: 목록은 처음 필요할 때 한 번만 읽는다 — 데이터셋이라면 <b>Open 한 뒤에</b> 물리거나,
     ///   나중에 열었다면 <see cref="TCustomGrid.RefreshLookup"/> 을 불러야 한다.
     /// </remarks>
-    property LookupCursor: ISCDataCursor read FLookupCursor write SetLookupCursor;
+    property LookupCursor: IDataCursor read FLookupCursor write SetLookupCursor;
     /// <summary>저장할 값이 들어 있는 필드명(대소문자 무시).</summary>
     property LookupKeyField: string read FLookupKeyField write SetLookupKeyField;
     /// <summary>화면에 보여줄 값이 들어 있는 필드명. 비우면 키 필드를 쓴다.</summary>
@@ -1132,7 +1132,7 @@ type
   ///   셀 인플레이스 에디터 공통 인터페이스. 종류별 TGrid* 서브클래스가 구현한다.
   ///   구현 객체는 모두 TComponent 계열이라 참조 카운팅에 관여하지 않는다(수명은 Owner=grid).
   /// </summary>
-  ISCGridInplaceEditor = interface
+  IGridInplaceEditor = interface
     ['{5F2A0E10-1C4B-4E7A-9B3D-8C2F6A1D0E11}']
     /// <summary>셀 영역에 맞춰 컨트롤을 배치·초기화·표시·포커스한다.</summary>
     /// <param name="ACellRect">편집기가 덮을 셀 영역(컨트롤 좌표).</param>
@@ -1170,7 +1170,7 @@ type
   ///   알리지 않으면 Enter·Esc·포커스 이탈에서 편집이 닫히지 않는다(다른 셀을 누르는 등
   ///   그리드 자신의 이벤트로는 닫힌다).
   /// </remarks>
-  ISCGridEditorHost = interface
+  IGridEditorHost = interface
     ['{2B9D4C61-7A55-4F0E-8D31-3E6C90A4B712}']
     /// <summary>편집 값을 확정하고 편집기를 닫는다(Enter·포커스 이탈).</summary>
     procedure EditorCommit;
@@ -1179,7 +1179,7 @@ type
   end;
 
   /// <summary>
-  ///   호스트(<see cref="ISCGridEditorHost"/>)를 받아 두는 편집기. <b>선택 구현</b>이다.
+  ///   호스트(<see cref="IGridEditorHost"/>)를 받아 두는 편집기. <b>선택 구현</b>이다.
   /// </summary>
   /// <remarks>
   ///   그리드는 팩토리로 편집기를 만든 직후 <c>Supports</c> 로 이 인터페이스를 물어보고,
@@ -1188,10 +1188,10 @@ type
   ///   <para>주의: 호스트 참조는 <b>약한 뜻</b>으로 쓴다 — 그리드가 편집기의 Owner 라 수명이 항상
   ///   그리드가 더 길다. 그래도 <c>Deactivate</c> 이후 부르지 않도록 주의한다.</para>
   /// </remarks>
-  ISCGridEditorHostAware = interface
+  IGridEditorHostAware = interface
     ['{7C4E1F83-06B2-4A9D-B5E0-1F28D3C6A055}']
     /// <summary>그리드가 자기 자신을 넘긴다. 편집기를 만든 직후 <b>한 번</b> 호출된다.</summary>
-    procedure SetEditorHost(const AHost: ISCGridEditorHost);
+    procedure SetEditorHost(const AHost: IGridEditorHost);
   end;
 
   /// <summary>
@@ -1202,10 +1202,10 @@ type
   /// <returns>새로 만든 편집기.</returns>
   /// <remarks>
   ///   주의: 한 그리드당 **한 번만** 호출되고 결과가 캐시된다 — 셀마다 만들지 않는다.
-  ///   컨트롤은 <c>Visible := False</c> 로 만들고 <see cref="ISCGridInplaceEditor.Activate"/>
+  ///   컨트롤은 <c>Visible := False</c> 로 만들고 <see cref="IGridInplaceEditor.Activate"/>
   ///   에서 보이게 한다.
   /// </remarks>
-  TGridEditorFactory = reference to function(AOwner: TWinControl): ISCGridInplaceEditor;
+  TGridEditorFactory = reference to function(AOwner: TWinControl): IGridInplaceEditor;
 
   /// <summary>
   ///   셀 편집기 등록소 — <see cref="TGridColumn.EditorName"/> 이 여기서 편집기를 찾는다.
@@ -1220,7 +1220,7 @@ type
   ///   <example>
   ///   <code>
   ///   TGridEditors.Register('color',
-  ///     function(AOwner: TWinControl): ISCGridInplaceEditor
+  ///     function(AOwner: TWinControl): IGridInplaceEditor
   ///     begin
   ///       Result := TMyColorCellEditor.Create(AOwner);
   ///     end);
@@ -1481,12 +1481,12 @@ type
   ///   나옵니다.</para>
   ///   <para>대량으로 채울 때는 <see cref="BeginUpdate"/>/<see cref="EndUpdate"/> 로 감싸십시오.</para>
   /// </remarks>
-  TCustomGrid = class(TSCCustomControl, ISCPrintable, ISCGridEditorHost, ISCEditTarget, ISCUndoTarget, ISCExportTarget,
+  TCustomGrid = class(TSCCustomControl, IPrintable, IGridEditorHost, IEditTarget, IUndoTarget, IExportTarget,
     IGridSourceListener)
   private
     { DataSource: a data window (UI.Grids.TGridSource) the cells are read from and written to (virtual mode) }
     FGridSource: TGridSource;
-    { ISCPrintable — PreparePrint 가 계산해 두면 PrintPage 가 페이지마다 다시 쓴다. }
+    { IPrintable — PreparePrint 가 계산해 두면 PrintPage 가 페이지마다 다시 쓴다. }
     FPrintLayoutF: TGridPrintLayoutF;
     FPrintTitle: string;
 
@@ -1545,10 +1545,10 @@ type
     FEditRow: Integer;
     FEditDataRow: Integer;   { 편집 시작 시점의 데이터 행 — 편집 중 정렬/필터가 뷰 매핑을 바꿔도 원래 행에 커밋 }
     FEditSession: Cardinal;  { 편집을 시작할 때마다 오른다 — HideEditor 가 커밋 도중 새 편집이 시작됐는지 알아본다 }
-    FInplaceEditors: array[TEditorKind] of ISCGridInplaceEditor;
+    FInplaceEditors: array[TEditorKind] of IGridInplaceEditor;
     { 이름으로 등록된 사용자 편집기의 <b>이 그리드 전용</b> 인스턴스. 처음 쓰는 순간 팩토리로
       만들어 여기 캐시한다 — 셀마다 만들지 않는다. 키는 소문자(대소문자 무시). }
-    FNamedEditors: TDictionary<string, ISCGridInplaceEditor>;
+    FNamedEditors: TDictionary<string, IGridInplaceEditor>;
     { goIncrementalSearch — 모아 둔 글자와 마지막 입력 시각. 시간이 지나면 버퍼를 버린다. }
     FIncSearch: string;
     FIncSearchTick: Cardinal;
@@ -1562,7 +1562,7 @@ type
     FPanLastY: Integer;
     FPanRestY: Integer;
     FTouchScroll: Boolean;
-    FActiveEditor: ISCGridInplaceEditor;
+    FActiveEditor: IGridInplaceEditor;
     FFooterHeight: Integer;
     FHasActiveFilters: Boolean;
     FHeaderClickCol: Integer;
@@ -2142,9 +2142,9 @@ type
     /// <returns>편집기. 편집기가 없는 종류(체크박스·진행바 등)면 nil.</returns>
     /// <remarks>주의: 등록되지 않은 이름은 <b>조용히 무시</b>하고 기본 경로로 되돌아간다 —
     ///   이름 하나 틀렸다고 셀 편집이 통째로 막히면 원인을 찾기 어렵다.</remarks>
-    function  ResolveInplaceEditor(ACol: Integer): ISCGridInplaceEditor;
+    function  ResolveInplaceEditor(ACol: Integer): IGridInplaceEditor;
 
-    { ISCGridEditorHost — 등록된 사용자 편집기가 편집 종료를 알리는 통로.
+    { IGridEditorHost — 등록된 사용자 편집기가 편집 종료를 알리는 통로.
       기본 편집기 10종은 OnExit/OnKeyDown 배선을 쓰므로 이 경로를 타지 않는다. }
     procedure EditorCommit;
     procedure EditorCancel;
@@ -2333,7 +2333,7 @@ type
     procedure WMIMEChar(var Message: TMessage); message WM_IME_CHAR;
     function  CompositionEditor: TWinControl;
     function  ForwardImeToEditor(var AMessage: TMessage): Boolean;
-    procedure SettleEditorComposition(const AEditor: ISCGridInplaceEditor; AAccept: Boolean);
+    procedure SettleEditorComposition(const AEditor: IGridInplaceEditor; AAccept: Boolean);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     { IGridSourceListener: the source's columns and rows again }
@@ -3047,7 +3047,7 @@ type
     /// <summary>붙여넣은 글을 셀에 둘 값으로 — 룩업 컬럼은 명칭을 코드로 되돌린다.</summary>
     function  PastedToStored(ACol: Integer; const AText: string): string;
     function  EditCellValue(ACol, ADataRow: Integer; const AValue: string): Boolean;
-    // ISCEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
+    // IEditTarget — 툴바·메뉴가 포커스된 컨트롤에 표준 편집을 시킬 때 쓴다.
     /// <summary>복사할 수 있고 편집이 허용될 때 참. 잘라내기는 행 삭제까지 하므로 편집이 막힌 그리드에서는 거짓이다.</summary>
     function  CanCut: Boolean;
     /// <summary>컬럼과 행이 하나라도 있으면 참.</summary>
@@ -3229,9 +3229,9 @@ type
     /// <param name="ASheetName">시트 이름 (기본값: Sheet1)</param>
     /// <exception cref="Exception">sc_xlsx.dll 로드 실패 또는 워크북 생성 실패 시 발생</exception>
     procedure ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
-    /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
+    /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;
-    /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
+    /// <summary>파일로 내보낸다(IExportTarget).</summary>
     procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>xlsx 시트 하나를 읽어 그리드를 <b>통째로 채웁니다</b>(기존 내용은 지워집니다).</summary>
     /// <param name="AFileName">읽을 xlsx 경로.</param>
@@ -3241,10 +3241,10 @@ type
     ///   False 면 컬럼 제목을 <c>A</c>, <c>B</c>, <c>C</c> … 로 붙이고 첫 행부터 데이터로 본다.
     /// </param>
     /// <returns>채운 데이터 행 수.</returns>
-    /// <exception cref="ESCXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
+    /// <exception cref="EXlsxImportError">파일·시트를 열 수 없거나 시트가 한도를 넘을 때.</exception>
     /// <remarks>
     ///   주의: <b>내부 모드(<c>gdmInternal</c>) 전용</b>이다. 가상 모드는 데이터를 앱이 들고 있으므로
-    ///   그리드가 채울 자리가 없다 — 그때는 <c>TSCXlsxImport.ReadSheet</c> 를 앱이 직접 부른다.
+    ///   그리드가 채울 자리가 없다 — 그때는 <c>TXlsxImport.ReadSheet</c> 를 앱이 직접 부른다.
     ///   <para>엑셀의 병합 칸은 <see cref="MergeCells"/> 로 그대로 옮긴다. 정렬·필터·그룹은
     ///   가져오기 전에 풀어 둔다 — 화면 순서와 데이터 순서가 어긋난 채로 채우면
     ///   엉뚱한 자리에 병합이 생긴다.</para>
@@ -3252,13 +3252,13 @@ type
     function  ImportFromXlsx(const AFileName: string; ASheetIndex: Integer = 0;
       AFirstRowIsHeader: Boolean = True): Integer;
     /// <summary>
-    ///   보이는 컬럼·데이터 행을 FBExport 소스(ISCExportSource)로 구성합니다.
-    ///   TSCDataExport 로 임의 포맷(csv/tsv/json/xlsx/...)으로 내보낼 수 있습니다.
+    ///   보이는 컬럼·데이터 행을 FBExport 소스(IExportSource)로 구성합니다.
+    ///   TDataExport 로 임의 포맷(csv/tsv/json/xlsx/...)으로 내보낼 수 있습니다.
     ///   그룹 헤더 행은 제외하며, 셀 값은 표시 텍스트(NULL 은 IsNull 로 판별)입니다.
     ///   소스는 그리드를 직접 순회하는 스트리밍 커서이므로 행을 메모리에 적재하지 않습니다 —
     ///   소스 사용(내보내기 완료) 전에 그리드를 해제하거나 데이터를 변경하지 마십시오.
     /// </summary>
-    function BuildExportSource: ISCExportSource;
+    function BuildExportSource: IExportSource;
     /// <summary>
     ///   기본 프린터로 그리드를 인쇄합니다.
     ///   매 페이지 컬럼 헤더를 반복하고 하단에 페이지 번호를 표시합니다.
@@ -3280,17 +3280,17 @@ type
     /// </remarks>
     procedure PrintPreview(const ATitle: string = '');
 
-    { ISCPrintable — 공용 인쇄 인프라(SCPrint) 계약. D2D 로 종이에 그린다. }
+    { IPrintable — 공용 인쇄 인프라(SCPrint) 계약. D2D 로 종이에 그린다. }
 
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보(96DPI 논리 단위).</param>
     /// <returns>총 페이지 수. 보이는 컬럼이나 행이 없으면 0.</returns>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
 
     /// <summary>
-    ///   계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).
+    ///   계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="ACanvas">그릴 캔버스. 좌표는 96DPI 논리 단위다.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
@@ -4124,9 +4124,9 @@ type
     /// <summary>되돌린 조작을 다시 적용합니다. Ctrl+Y 와 같습니다.</summary>
     /// <returns>다시했으면 True.</returns>
     function Redo: Boolean;
-    /// <summary><see cref="Undo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Undo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditUndo;
-    /// <summary><see cref="Redo"/> 를 부른다(<c>ISCUndoTarget</c>).</summary>
+    /// <summary><see cref="Redo"/> 를 부른다(<c>IUndoTarget</c>).</summary>
     procedure EditRedo;
     /// <summary>실행취소·다시하기 기록을 모두 지웁니다.</summary>
     procedure ClearUndo;
@@ -4233,9 +4233,9 @@ type
   ///   프로퍼티를 디자이너에 노출합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TGrid = class(TCustomGrid, ISCAccessible, ISCAccessibleEditable,
-    ISCAccessibleGrid, ISCAccessibleScroll, ISCAccessibleMultiSelect,
-    ISCAccessibleSelectionEdit, ISCAccessibleFocus, ISCAccessibleSelectionState)
+  TGrid = class(TCustomGrid, ISCAccessible, IAccessibleEditable,
+    IAccessibleGrid, IAccessibleScroll, IAccessibleMultiSelect,
+    IAccessibleSelectionEdit, IAccessibleFocus, IAccessibleSelectionState)
   protected
     /// <summary>지정 셀의 UIA 요소 하나를 만든다.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
@@ -4247,10 +4247,10 @@ type
     ///   <c>UIASelectedElements</c>(스크롤 밖 선택 포함)가 같은 모양을 내야 하는데,
     ///   두 벌이면 한쪽만 고쳐져 자동화가 보는 셀과 화면이 갈라진다.
     /// </remarks>
-    function  BuildCellElement(ACol, AVisualRow: Integer; ASelected: Boolean): TSCUIAElement;
+    function  BuildCellElement(ACol, AVisualRow: Integer; ASelected: Boolean): TUIAElement;
 
-    { ISCAccessibleSelectionState — 선택 셀은 스크롤 밖이어도 보고한다. }
-    function  UIASelectedElements: TSCUIAElements;
+    { IAccessibleSelectionState — 선택 셀은 스크롤 밖이어도 보고한다. }
+    function  UIASelectedElements: TUIAElements;
     /// <summary>UIA 요소 Id → (가시행, 컬럼) 역산. 헤더 요소 Id 는 False. 유효하지 않으면 False.</summary>
     function  UIADecodeId(const AId: Integer; out ARow, ACol: Integer): Boolean;
     /// <summary>UIA 요소 Id 가 컬럼 헤더 아이템이면 컬럼 인덱스를 반환한다(헤더 컨테이너는 False).</summary>
@@ -4264,51 +4264,51 @@ type
     /// <summary>지정 (가시행, 컬럼) 셀이 편집 가능한지(그리드/컬럼 읽기전용·BLOB·그룹행 판정). DB 파생이 확장한다.</summary>
     function  UIACellEditable(const ARow, ACol: Integer): Boolean; virtual;
 
-    // ISCAccessibleEditable — 셀 값 쓰기(ValuePattern.SetValue).
+    // IAccessibleEditable — 셀 값 쓰기(ValuePattern.SetValue).
     procedure UIAElementSetValue(const AId: Integer; const AValue: string);
 
-    // ISCAccessibleMultiSelect / ISCAccessibleSelectionEdit — Selection 패턴(다중 선택).
+    // IAccessibleMultiSelect / IAccessibleSelectionEdit — Selection 패턴(다중 선택).
     function  UIACanSelectMultiple: Boolean;
     function  UIAElementAddToSelection(const AId: Integer): Boolean;
     function  UIAElementRemoveFromSelection(const AId: Integer): Boolean;
 
-    // ISCAccessibleFocus — 셀 단위 키보드 포커스.
+    // IAccessibleFocus — 셀 단위 키보드 포커스.
     procedure UIAElementSetFocus(const AId: Integer);
     /// <summary>선택 집합은 그대로 두고 현재 셀만 지정 Id 의 (가시행, 컬럼)으로 옮긴다.</summary>
     /// <param name="AId">대상 셀 요소 Id.</param>
     procedure UIAMoveCurrentCell(const AId: Integer);
 
-    // ISCAccessibleGrid — IGridProvider 의 총 행/열 수 + 화면 밖 셀 실체화.
+    // IAccessibleGrid — IGridProvider 의 총 행/열 수 + 화면 밖 셀 실체화.
     function  UIAGridRowCount: Integer;
     function  UIAGridColumnCount: Integer;
     procedure UIAGridScrollCellIntoView(const ARow, ACol: Integer);
 
-    // ISCAccessibleScroll — Scroll/ScrollItem 패턴.
-    function  UIAScrollInfo: TSCUIAScrollInfo;
-    procedure UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+    // IAccessibleScroll — Scroll/ScrollItem 패턴.
+    function  UIAScrollInfo: TUIAScrollInfo;
+    procedure UIAScroll(const AHorz, AVert: TUIAScrollAmount);
     procedure UIAScrollToPercent(const AHorzPercent, AVertPercent: Double);
     procedure UIAElementScrollIntoView(const AId: Integer);
 
     // ISCAccessible — UIA 복합(그리드 FragmentRoot + 셀 프래그먼트) 노출.
     // 트리 파생(TTreeList)이 역할·요소 스냅샷·확장 동작을 확장할 수 있도록 일부를 virtual 로 노출한다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -4444,7 +4444,7 @@ type
     TColor 배열과 같다 — 22개 멤버를 손으로 나열하지 않으려는 것이고, 멤버가
     바뀌면 아래 initialization 의 Assert 가 잡는다. }
   TGridColorArray = array[0..SC_GRID_COLOR_COUNT - 1] of TColor;
-  PSCGridColorArray = ^TGridColorArray;
+  PGridColorArray = ^TGridColorArray;
 
 const
   { 셀 버튼 hover 전환용 부분 ID 인코딩 — (열, 행) 두 좌표를 정수 하나로 접는다.
@@ -4536,7 +4536,7 @@ type
   ///   행 값은 MoveNext 시점에 그리드에서 직접 읽는다 — gdmVirtual 대용량에서 O(1) 메모리.
   ///   주의: Export 는 동기 호출이므로 소스 수명 동안 그리드 인스턴스가 살아있음을 전제한다.
   /// </summary>
-  TGridExportSource = class(TInterfacedObject, ISCExportSource)
+  TGridExportSource = class(TInterfacedObject, IExportSource)
   private
     FColNames: TArray<string>;
     FDataRow: Integer;
@@ -4558,7 +4558,7 @@ type
     constructor Create(AGrid: TCustomGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
-    function  ColumnType(AIndex: Integer): TSCExportColType;
+    function  ColumnType(AIndex: Integer): TExportColType;
     function  IsNull(AIndex: Integer): Boolean;
     function  MoveNext: Boolean;
     procedure Reset;
@@ -4611,7 +4611,7 @@ begin
   Result := FColNames[AIndex];
 end;
 
-function TGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TGridExportSource.ColumnType(AIndex: Integer): TExportColType;
 begin
   // 컬럼 타입을 넘겨야 JSON·SQL 이 숫자를 숫자로 쓴다 — 안 넘기면 전부 텍스트라 "id": "1" 이 나온다.
   // 라이터는 값이 정규 숫자 표기일 때만 숫자로 쓰므로('00123'·소계 글자는 글자로 남는다) 넘겨도 안전하다.
@@ -5291,7 +5291,7 @@ begin
   FLookupOwned := False;
 end;
 
-procedure TGridColumn.SetLookupCursor(const AValue: ISCDataCursor);
+procedure TGridColumn.SetLookupCursor(const AValue: IDataCursor);
 begin
   if FLookupCursor = AValue then
   begin
@@ -5759,7 +5759,7 @@ begin
 
   if FNamedEditors = nil then
   begin
-    FNamedEditors := TDictionary<string, ISCGridInplaceEditor>.Create;
+    FNamedEditors := TDictionary<string, IGridInplaceEditor>.Create;
   end
   else
   begin
@@ -5825,7 +5825,7 @@ end;
 destructor TCustomGrid.Destroy;
 begin
   SetGridSource(nil);
-  TSCCrashReport.Breadcrumb('Grid.Destroy begin rows=' + IntToStr(FRows.Count));
+  TCrashReport.Breadcrumb('Grid.Destroy begin rows=' + IntToStr(FRows.Count));
   FOnScrollEnd := nil;
   FreeAndNil(FGrouping);
   FIndicator.Free;
@@ -5868,7 +5868,7 @@ begin
   end;
   { 인터페이스 참조만 끊는다 — 편집기 컨트롤 자체는 Owner(=이 그리드)가 해제한다. }
   FreeAndNil(FNamedEditors);
-  TSCCrashReport.Breadcrumb('Grid.Destroy calling inherited');
+  TCrashReport.Breadcrumb('Grid.Destroy calling inherited');
   inherited;
 end;
 
@@ -9005,7 +9005,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(AJson);
+  var LRoot := TJsonHelper.TryParseObj(AJson);
   if LRoot = nil then
   begin
     Exit;
@@ -10280,7 +10280,7 @@ begin
       end;
 
       { 설정에 따른 커서 이동 }
-      case TSCSettings.Instance.GridEditEnterAction of
+      case TSettings.Instance.GridEditEnterAction of
         eaRight:
         begin
           var LNextCol := DisplayedColFrom(FCol, 1);
@@ -10444,7 +10444,7 @@ begin
   HideEditor(False);
 end;
 
-function TCustomGrid.ResolveInplaceEditor(ACol: Integer): ISCGridInplaceEditor;
+function TCustomGrid.ResolveInplaceEditor(ACol: Integer): IGridInplaceEditor;
 begin
   Result := nil;
   if (ACol < 0) or (ACol >= FColumns.Count) then
@@ -10469,8 +10469,8 @@ begin
 
         { 편집 종료를 알릴 통로를 넘긴다(선택 구현). 구현하지 않은 편집기는 Enter·Esc·
           포커스 이탈로 닫히지 않는다 — 다른 셀 클릭·스크롤 등 그리드 자신의 이벤트로만 닫힌다. }
-        var LAware: ISCGridEditorHostAware;
-        if Supports(Result, ISCGridEditorHostAware, LAware) then
+        var LAware: IGridEditorHostAware;
+        if Supports(Result, IGridEditorHostAware, LAware) then
         begin
           LAware.SetEditorHost(Self);
         end;
@@ -12233,7 +12233,7 @@ begin
   begin
     if FHasColorOverride[I] then
     begin
-      PSCGridColorArray(@FColors)^[I] := PSCGridColorArray(@FColorOverrides)^[I];
+      PGridColorArray(@FColors)^[I] := PGridColorArray(@FColorOverrides)^[I];
     end;
   end;
 end;
@@ -13237,7 +13237,7 @@ begin
 
   { 주의: 줄·탭으로 그냥 자르지 않는다 — 엑셀은 줄바꿈·탭이 든 셀을 큰따옴표로 감싸 내보내므로,
     그렇게 자르면 여러 줄 셀 하나가 여러 행으로 흩어지고 따옴표가 값에 남는다. }
-  var LLines := TSCCsv.ReadAll(LText, TSCCsvOptions.Tsv);
+  var LLines := TCsv.ReadAll(LText, TCsvOptions.Tsv);
 
   { 줄 끝의 빈 줄은 버린다 — 엑셀은 범위 끝에 개행을 하나 더 붙인다. }
   var LLineCount := Length(LLines);
@@ -13570,7 +13570,7 @@ procedure TCustomGrid.CopyToClipboard;
     줄 메모 하나가 다음 행을 덮어쓴다. 같은 규칙으로 쓴다. }
   procedure Put(const ARows: TArray<TArray<string>>; ATrimLast: Boolean);
   begin
-    var LText := TSCCsv.WriteAll(ARows, TSCCsvOptions.Tsv);
+    var LText := TCsv.WriteAll(ARows, TCsvOptions.Tsv);
     if ATrimLast and LText.EndsWith(#13#10) then
     begin
       SetLength(LText, Length(LText) - 2);
@@ -17125,7 +17125,7 @@ begin
   end;
 
   { 주의: 따옴표를 푸는 TSV 로 읽는다 — 줄·탭으로 그냥 자르면 탭·줄바꿈이 든 값이 열과 행을 깨뜨린다. }
-  var LLines := TSCCsv.ReadAll(TEncoding.UTF8.GetString(LBytes, LSkip, Length(LBytes) - LSkip), TSCCsvOptions.Tsv);
+  var LLines := TCsv.ReadAll(TEncoding.UTF8.GetString(LBytes, LSkip, Length(LBytes) - LSkip), TCsvOptions.Tsv);
   if Length(LLines) < 1 then
   begin
     Exit;
@@ -21374,14 +21374,14 @@ begin
     LRows := LRows + [LCells];
   end;
 
-  var LBytes := TEncoding.UTF8.GetBytes(TSCCsv.WriteAll(LRows, TSCCsvOptions.Tsv));
+  var LBytes := TEncoding.UTF8.GetBytes(TCsv.WriteAll(LRows, TCsvOptions.Tsv));
   if Length(LBytes) > 0 then
   begin
     AStream.WriteBuffer(LBytes[0], Length(LBytes));
   end;
 end;
 
-function TCustomGrid.BuildExportSource: ISCExportSource;
+function TCustomGrid.BuildExportSource: IExportSource;
 begin
   { 그리드를 직접 순회하는 라이브 커서 소스 — 전 행을 materialize 하지 않아
     gdmVirtual 대용량에서도 O(1) 메모리. 보이는 컬럼·그룹 헤더 제외 계약은 소스가 유지한다. }
@@ -21391,9 +21391,9 @@ end;
 procedure TCustomGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
 begin
   { FBExport 위임 — 인용/이스케이프/BOM 은 CSV 라이터가 처리 }
-  var LOpts := TSCExportOptions.Default;
+  var LOpts := TExportOptions.Default;
   LOpts.CsvDelimiter := ADelimiter;
-  TSCDataExport.ExportFile(BuildExportSource, 'csv', AFileName, LOpts);
+  TDataExport.ExportFile(BuildExportSource, 'csv', AFileName, LOpts);
 end;
 
 procedure TCustomGrid.ExportToHtml(const AFileName: string; AApplyStyles: Boolean = True);
@@ -21514,9 +21514,9 @@ end;
 procedure TCustomGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
 begin
   { FBExport 위임 — 시트생성·타입셀(왕복 숫자감지)·핸들수명은 xlsx 라이터가 처리 }
-  var LOpts := TSCExportOptions.Default;
+  var LOpts := TExportOptions.Default;
   LOpts.Xlsx.SheetName := ASheetName;
-  TSCDataExport.ExportFile(BuildExportSource, 'xlsx', AFileName, LOpts);
+  TDataExport.ExportFile(BuildExportSource, 'xlsx', AFileName, LOpts);
 end;
 
 function TCustomGrid.ImportFromXlsx(const AFileName: string; ASheetIndex: Integer = 0;
@@ -21529,7 +21529,7 @@ begin
     Exit;
   end;
 
-  var LData := TSCXlsxImport.ReadSheet(AFileName, ASheetIndex);
+  var LData := TXlsxImport.ReadSheet(AFileName, ASheetIndex);
   if (LData.RowCount <= 0) or (LData.ColCount <= 0) then
   begin
     Exit;
@@ -21610,7 +21610,7 @@ begin
     Exit;
   end;
 
-  TPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
+  TPrintPreviewForm.Execute(Self as IPrintable, ATitle);
 end;
 
 function TCustomGrid.PreparePrint(const APage: TPrintPageInfo): Integer;
@@ -22335,10 +22335,10 @@ begin
     오버라이드로 잡으면 이 관용구가 그리드를 테마에서 통째로 떼어 놓는다. }
   for var I := 0 to SC_GRID_COLOR_COUNT - 1 do
   begin
-    if PSCGridColorArray(@AValue)^[I] <> PSCGridColorArray(@FThemeColors)^[I] then
+    if PGridColorArray(@AValue)^[I] <> PGridColorArray(@FThemeColors)^[I] then
     begin
       FHasColorOverride[I] := True;
-      PSCGridColorArray(@FColorOverrides)^[I] := PSCGridColorArray(@AValue)^[I];
+      PGridColorArray(@FColorOverrides)^[I] := PGridColorArray(@AValue)^[I];
     end;
   end;
 
@@ -23562,7 +23562,7 @@ begin
   end;
 end;
 
-procedure TCustomGrid.SettleEditorComposition(const AEditor: ISCGridInplaceEditor; AAccept: Boolean);
+procedure TCustomGrid.SettleEditorComposition(const AEditor: IGridInplaceEditor; AAccept: Boolean);
 begin
   if AEditor = nil then
   begin
@@ -24533,7 +24533,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TGrid'}
-function TGrid.UIARole: TSCUIARole;
+function TGrid.UIARole: TUIARole;
 begin
   Result := urDataGrid;
 end;
@@ -24553,9 +24553,9 @@ begin
   Result := '';
 end;
 
-function TGrid.UIAPatterns: TSCUIAPatterns;
+function TGrid.UIAPatterns: TUIAPatterns;
 begin
-  // upScroll: ISCAccessibleScroll 구현과 짝 — 프로바이더가 둘 다 있을 때만 Scroll 패턴을 부착한다.
+  // upScroll: IAccessibleScroll 구현과 짝 — 프로바이더가 둘 다 있을 때만 Scroll 패턴을 부착한다.
   // upSelection: 셀이 SelectionItem 을 광고하므로 컨테이너(루트)도 Selection 을 광고해야 정합이 맞다
   // (미광고 시 클라이언트가 "선택된 셀 열거"를 아예 못 했다).
   Result := [upGrid, upScroll, upSelection];
@@ -24571,7 +24571,7 @@ begin
   // 그리드 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TGrid.UIAToggleState: TSCUIAToggle;
+function TGrid.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -24591,7 +24591,7 @@ begin
   // no-op.
 end;
 
-function TGrid.UIASelectedElements: TSCUIAElements;
+function TGrid.UIASelectedElements: TUIAElements;
 begin
   { 주의: UIAElements 는 가시 행 범위만 담는다(전체 데이터셋 순회 금지). 선택이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽히므로, 여기서는 선택 목록에서 직접 만든다.
@@ -24605,7 +24605,7 @@ begin
   end;
 
   var LRowCount := GetRowCount;
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     if FSelectionMode <> smRow then
     begin
@@ -24655,7 +24655,7 @@ begin
 end;
 
 function TGrid.BuildCellElement(ACol, AVisualRow: Integer;
-  ASelected: Boolean): TSCUIAElement;
+  ASelected: Boolean): TUIAElement;
 begin
   { 주의: 셀 요소 구성은 여기 한 곳 — UIAElements(가시 범위)와 UIASelectedElements(스크롤 밖
     선택 포함)가 같은 모양을 내야 한다. 두 벌이면 한쪽만 고쳐져 자동화가 보는 셀과
@@ -24677,7 +24677,7 @@ begin
   var LTopLeft := ClientToScreen(LClientRect.TopLeft);
   var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-  Result := Default(TSCUIAElement);
+  Result := Default(TUIAElement);
   Result.Id := LVisualRow * LColCount + LCol;
   Result.Role := urCell;
 
@@ -24700,7 +24700,7 @@ begin
   { 셀 AutomationId — <그리드 이름>.r<보이는 행>.<열 키>. UI 자동화가 「행 n 의 처방번호」로 바로 찾는다.
     행은 GetItem(row, col) 과 같은 보이는(visual) 행이다(정렬·묶음 뒤의 화면 순서). }
   Result.AutomationId := Format('%s.r%d.%s', [UIAGridKey, LVisualRow, UIAColumnKey(LCol)]);
-  // 셀 편집 가능 여부(ValuePattern.SetValue / IsReadOnly 의 근거). 주의: TSCUIAElement.Editable 은
+  // 셀 편집 가능 여부(ValuePattern.SetValue / IsReadOnly 의 근거). 주의: TUIAElement.Editable 은
   // 제로필 False(=읽기전용)가 안전값이므로, 편집 가능한 셀에만 명시적으로 True 를 설정한다.
   Result.Editable := UIACellEditable(LVisualRow, LCol);
 
@@ -24728,9 +24728,9 @@ begin
   Result.Selected := ASelected;
 end;
 
-function TGrid.UIAElements: TSCUIAElements;
+function TGrid.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LSelCellKeys: TDictionary<Int64, Byte>;
   LSelRowSet: TDictionary<Integer, Byte>;
   LColCount: Integer;
@@ -24778,7 +24778,7 @@ begin
     end;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   LSelCellKeys := TDictionary<Int64, Byte>.Create;
   LSelRowSet := TDictionary<Integer, Byte>.Create;
   try
@@ -24795,7 +24795,7 @@ begin
       var LHdrTL := ClientToScreen(Point(IndicatorOffset, LHeadTop));
       var LHdrBR := ClientToScreen(Point(DataRight, LHeadBot));
 
-      var LHeader := Default(TSCUIAElement);
+      var LHeader := Default(TUIAElement);
       LHeader.Id := UIA_HEADER_BASE_ID;
       LHeader.Role := urHeader;
       LHeader.Bounds := TRect.Create(LHdrTL.X, LHdrTL.Y, LHdrBR.X, LHdrBR.Y);
@@ -24823,7 +24823,7 @@ begin
         var LItemTL := ClientToScreen(Point(LColX, LHeadTop));
         var LItemBR := ClientToScreen(Point(LColX + Sc96(FColumns[LCol].Width), LHeadBot));
 
-        var LItem := Default(TSCUIAElement);
+        var LItem := Default(TUIAElement);
         LItem.Id := UIA_HEADER_ITEM_BASE_ID + LCol;
         LItem.Role := urHeaderItem;
 
@@ -25346,9 +25346,9 @@ begin
   MakeCellVisible(LCol, LRow);
 end;
 
-function TGrid.UIAScrollInfo: TSCUIAScrollInfo;
+function TGrid.UIAScrollInfo: TUIAScrollInfo;
 begin
-  Result := Default(TSCUIAScrollInfo);
+  Result := Default(TUIAScrollInfo);
   // -1 = UIA_ScrollPatternNoScroll(해당 축 스크롤 불가). 뷰 크기는 100%(전체가 보임).
   Result.HorizontalScrollPercent := -1;
   Result.VerticalScrollPercent := -1;
@@ -25377,7 +25377,7 @@ begin
   end;
 end;
 
-procedure TGrid.UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+procedure TGrid.UIAScroll(const AHorz, AVert: TUIAScrollAmount);
 begin
   // 수직 — 소증분=1행, 대증분=1페이지.
   case AVert of
@@ -25439,10 +25439,10 @@ begin
   end;
 end;
 
-function TGrid.UIARange: TSCUIARange;
+function TGrid.UIARange: TUIARange;
 begin
   // 그리드는 RangeValue 패턴 미지원(Grid/Selection 패턴 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGrid.UIARangeSetValue(const AValue: Double);
@@ -25462,7 +25462,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomGrid (ISCEditTarget)'}
+{$REGION 'TCustomGrid (IEditTarget)'}
 function TCustomGrid.CanCut: Boolean;
 begin
   { 잘라내기는 지우기까지다 — 편집이 막힌 그리드에서는 복사만 된다. }
@@ -25573,7 +25573,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomGrid (ISCExportTarget)'}
+{$REGION 'TCustomGrid (IExportTarget)'}
 function TCustomGrid.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := (AFormat in [exCsv, exHtml, exXlsx]) and (GetRowCount > 0);

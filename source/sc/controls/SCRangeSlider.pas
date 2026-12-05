@@ -181,24 +181,24 @@ type
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1355,7 +1355,7 @@ begin
   inherited;
 end;
 
-function TRangeSlider.UIARole: TSCUIARole;
+function TRangeSlider.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -1376,7 +1376,7 @@ begin
   Result := ValueText;
 end;
 
-function TRangeSlider.UIAPatterns: TSCUIAPatterns;
+function TRangeSlider.UIAPatterns: TUIAPatterns;
 begin
   { upValue 는 「40 ~ 60」 전체를, upRangeValue 는 마지막으로 만진 핸들을 노출한다.
     주의: 둘 다 광고하는 이유: 값 패턴만으로는 최소·최대·증분을 알 수 없고, 범위 패턴만으로는
@@ -1394,7 +1394,7 @@ begin
   // 범위 슬라이더는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TRangeSlider.UIAToggleState: TSCUIAToggle;
+function TRangeSlider.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1443,13 +1443,13 @@ begin
   HighValue := LHigh;   { Low 가 내려간 뒤 High 를 다시 시도(양쪽 순서 의존을 없앤다) }
 end;
 
-function TRangeSlider.UIAElements: TSCUIAElements;
+function TRangeSlider.UIAElements: TUIAElements;
 
   { 핸들 하나를 요소로. 주의: Enabled 를 반드시 채운다 — 레코드 제로필이 False 라
     빠뜨리면 프래그먼트가 <b>비활성으로 오보고</b>된다(SCUIAProvider 주석의 경고). }
-  function MakeThumb(AId: Integer; const AName: string; AValue: Integer): TSCUIAElement;
+  function MakeThumb(AId: Integer; const AName: string; AValue: Integer): TUIAElement;
   begin
-    Result := Default(TSCUIAElement);
+    Result := Default(TUIAElement);
     Result.Id := AId;
     Result.Role := urSlider;
     Result.Name := AName;
@@ -1519,7 +1519,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TRangeSlider.UIARange: TSCUIARange;
+function TRangeSlider.UIARange: TUIARange;
 begin
   { 주의: 대표값은 <b>마지막으로 만진 핸들</b>이다 — LowValue 로 고정하면 High 를
     조정해도 스크린리더는 Low 를 읽어 「바뀐 것이 없다」고 알린다. 방금 내가 움직인

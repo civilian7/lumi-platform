@@ -21,7 +21,7 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCDeployStoreItems: array[0..1] of TSCResStringItem;
+  CSCDeployStoreItems: array[0..1] of TResStringItem;
 
 procedure FillTables;
 begin

@@ -15,11 +15,11 @@ uses
 {$ENDREGION}
 
 type
-  TSCXmlExportFormat = class(TSCExportFormatBase)
+  TXmlExportFormat = class(TExportFormatBase)
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
 { 주의: XML 1.0 이 허용하지 않는 글자(탭·LF·CR 밖의 제어 문자, U+FFFE/FFFF, 짝 없는 서로게이트)는 U+FFFD 로 바꾼다 —
@@ -72,18 +72,18 @@ begin
   end;
 end;
 
-function TSCXmlExportFormat.FormatName: string;
+function TXmlExportFormat.FormatName: string;
 begin
   Result := 'xml';
 end;
 
-function TSCXmlExportFormat.FileExtension: string;
+function TXmlExportFormat.FileExtension: string;
 begin
   Result := 'xml';
 end;
 
-procedure TSCXmlExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream;
-  const AOptions: TSCExportOptions);
+procedure TXmlExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream;
+  const AOptions: TExportOptions);
 begin
   var LCols := ASource.ColumnCount;
   var LEnc := AOptions.Encoding;
@@ -133,6 +133,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCXmlExportFormat.Create);
+  TDataExport.RegisterFormat(TXmlExportFormat.Create);
 
 end.

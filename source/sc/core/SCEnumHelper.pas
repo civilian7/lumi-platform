@@ -23,7 +23,7 @@ SOFTWARE.
 *****************************************************************************)
 
 // 원본: https://github.com/TommiPrami/Delphi.EnumHelper (Source/Delphi.EnumHelper.pas, 2026-10-02 기준) {lint:keep}
-//   원본과 다른 점 — 이름(TEnumHelper → TSCEnumHelper), 출력 인자는 out, 오타(AIntegrValue) 정정.
+//   원본과 다른 점 — 이름(TEnumHelper → TEnumHelper), 출력 인자는 out, 오타(AIntegrValue) 정정.
 //   동작은 원본과 같다.
 unit SCEnumHelper;
 
@@ -51,13 +51,13 @@ resourcestring
 type
   /// <summary>열거형·집합형을 제네릭으로 다루는 도우미 — 이름↔값, 개수·범위, 다음/이전 값, 집합↔문자열.</summary>
   /// <remarks>
-  ///   쓰는 예: <c>TSCEnumHelper.EnumToString(Align)</c>, <c>TSCEnumHelper.Count&lt;TAlign&gt;</c>,
-  ///   <c>TSCEnumHelper.Names&lt;TAlignment&gt;(True)</c>,
-  ///   <c>TSCEnumHelper.StringToSet&lt;TFontStyles&gt;('fsBold,fsItalic')</c>.
+  ///   쓰는 예: <c>TEnumHelper.EnumToString(Align)</c>, <c>TEnumHelper.Count&lt;TAlign&gt;</c>,
+  ///   <c>TEnumHelper.Names&lt;TAlignment&gt;(True)</c>,
+  ///   <c>TEnumHelper.StringToSet&lt;TFontStyles&gt;('fsBold,fsItalic')</c>.
   ///   주의: 값을 정해 준 열거형(<c>(eA = -1, eB = 5)</c>)은 RTTI 가 없어 지원하지 않는다 — <c>ENotSupportedException</c>.
   ///   주의: 한 열거형의 문자열 변환만 필요하면 이 클래스 대신 그 타입의 <c>record helper</c> 로 <c>ToString</c> 을 둔다(전역 규칙).
   /// </remarks>
-  TSCEnumHelper = class sealed
+  TEnumHelper = class sealed
   strict private
     class procedure CheckEnumType<T>; static;
     class procedure CheckHasTypeInfo<T>; static;
@@ -138,7 +138,7 @@ type
       const AAllowStrippedName: Boolean = False): Boolean; static;
     /// <summary>문자열 → 집합. 실패하면 False 이고 <paramref name="ASet"/> 는 빈 집합.</summary>
     class function  TryStringToSet<TSet>(const ASetString: string; out ASet: TSet): Boolean; static;
-    /// <summary>모든 값(차례대로) — <c>for LAlign in TSCEnumHelper.Values&lt;TAlign&gt; do</c>.</summary>
+    /// <summary>모든 값(차례대로) — <c>for LAlign in TEnumHelper.Values&lt;TAlign&gt; do</c>.</summary>
     class function  Values<T>: TArray<T>; static;
     /// <summary>이름 → 값.</summary>
     /// <exception cref="EArgumentException">그 타입의 값 이름이 아니면 — 이때 <paramref name="AEnumValue"/> 는 그대로다.</exception>
@@ -158,7 +158,7 @@ uses
 
 // 값을 정해 준 열거형((eFirst = -1, eSecond = 5))은 RTTI 가 없어 TypeInfo(T) 가 nil 이다 — 이름도 범위도,
 //   서수의 부호조차 알 수 없다.
-class procedure TSCEnumHelper.CheckHasTypeInfo<T>;
+class procedure TEnumHelper.CheckHasTypeInfo<T>;
 begin
   if not Assigned(TypeInfo(T)) then
   begin
@@ -166,7 +166,7 @@ begin
   end;
 end;
 
-class procedure TSCEnumHelper.CheckEnumType<T>;
+class procedure TEnumHelper.CheckEnumType<T>;
 begin
   CheckHasTypeInfo<T>;
 
@@ -175,7 +175,7 @@ begin
 {$ENDIF}
 end;
 
-class procedure TSCEnumHelper.CheckSetType<TSet>;
+class procedure TEnumHelper.CheckSetType<TSet>;
 begin
   CheckHasTypeInfo<TSet>;
 
@@ -199,21 +199,21 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.Count<T>: Integer;
+class function TEnumHelper.Count<T>: Integer;
 begin
   CheckEnumType<T>;
 
   Result := EnumTypeData<T>.MaxValue - EnumTypeData<T>.MinValue + 1;
 end;
 
-class function TSCEnumHelper.EnumToInt<T>(const AEnumValue: T): Integer;
+class function TEnumHelper.EnumToInt<T>(const AEnumValue: T): Integer;
 begin
   CheckEnumType<T>;
 
   Result := OrdinalOf<T>(AEnumValue);
 end;
 
-class function TSCEnumHelper.EnumToString<T>(const AEnumValue: T; const AStripLowercasePrefix: Boolean): string;
+class function TEnumHelper.EnumToString<T>(const AEnumValue: T; const AStripLowercasePrefix: Boolean): string;
 begin
   CheckEnumType<T>;
 
@@ -225,54 +225,54 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.EnumTypeData<T>: PTypeData;
+class function TEnumHelper.EnumTypeData<T>: PTypeData;
 begin
   Result := GetTypeData(TypeInfo(T));
 end;
 
 // RTTI 가 있는 열거형은 음수가 없다 — 저장된 1·2·4 바이트를 0 으로 늘리면 그대로 서수다.
-class function TSCEnumHelper.FromOrdinal<T>(const AOrdinal: Integer): T;
+class function TEnumHelper.FromOrdinal<T>(const AOrdinal: Integer): T;
 begin
   Move(AOrdinal, Result, SizeOf(T));
 end;
 
-class function TSCEnumHelper.High<T>: T;
+class function TEnumHelper.High<T>: T;
 begin
   CheckEnumType<T>;
 
   Result := FromOrdinal<T>(EnumTypeData<T>.MaxValue);
 end;
 
-class function TSCEnumHelper.High<T>(const AEnumValue: T): T;
+class function TEnumHelper.High<T>(const AEnumValue: T): T;
 begin
   Result := High<T>;
 end;
 
-class function TSCEnumHelper.HighAsInteger<T>: Integer;
+class function TEnumHelper.HighAsInteger<T>: Integer;
 begin
   CheckEnumType<T>;
 
   Result := EnumTypeData<T>.MaxValue;
 end;
 
-class function TSCEnumHelper.HighAsInteger<T>(const AEnumValue: T): Integer;
+class function TEnumHelper.HighAsInteger<T>(const AEnumValue: T): Integer;
 begin
   Result := HighAsInteger<T>;
 end;
 
-class function TSCEnumHelper.IntegerInRange<T>(const AIntegerValue: Integer): Boolean;
+class function TEnumHelper.IntegerInRange<T>(const AIntegerValue: Integer): Boolean;
 begin
   CheckEnumType<T>;
 
   Result := InRange(AIntegerValue, EnumTypeData<T>.MinValue, EnumTypeData<T>.MaxValue);
 end;
 
-class function TSCEnumHelper.IntegerInRange<T>(const AEnumValue: T; const AIntegerValue: Integer): Boolean;
+class function TEnumHelper.IntegerInRange<T>(const AEnumValue: T; const AIntegerValue: Integer): Boolean;
 begin
   Result := IntegerInRange<T>(AIntegerValue);
 end;
 
-class function TSCEnumHelper.IntegerToEnum<T>(const AIntegerValue: Integer): T;
+class function TEnumHelper.IntegerToEnum<T>(const AIntegerValue: Integer): T;
 begin
   if not TryIntegerToEnum<T>(AIntegerValue, Result) then
   begin
@@ -281,36 +281,36 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.IsValid<T>(const AEnumValue: T): Boolean;
+class function TEnumHelper.IsValid<T>(const AEnumValue: T): Boolean;
 begin
   Result := IntegerInRange<T>(OrdinalOf<T>(AEnumValue));
 end;
 
-class function TSCEnumHelper.Low<T>: T;
+class function TEnumHelper.Low<T>: T;
 begin
   CheckEnumType<T>;
 
   Result := FromOrdinal<T>(EnumTypeData<T>.MinValue);
 end;
 
-class function TSCEnumHelper.Low<T>(const AEnumValue: T): T;
+class function TEnumHelper.Low<T>(const AEnumValue: T): T;
 begin
   Result := Low<T>;
 end;
 
-class function TSCEnumHelper.LowAsInteger<T>: Integer;
+class function TEnumHelper.LowAsInteger<T>: Integer;
 begin
   CheckEnumType<T>;
 
   Result := EnumTypeData<T>.MinValue;
 end;
 
-class function TSCEnumHelper.LowAsInteger<T>(const AEnumValue: T): Integer;
+class function TEnumHelper.LowAsInteger<T>(const AEnumValue: T): Integer;
 begin
   Result := LowAsInteger<T>;
 end;
 
-class function TSCEnumHelper.Names<T>(const AStripLowercasePrefix: Boolean): TArray<string>;
+class function TEnumHelper.Names<T>(const AStripLowercasePrefix: Boolean): TArray<string>;
 begin
   CheckEnumType<T>;
 
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.NextValue<T>(const AEnumValue: T): T;
+class function TEnumHelper.NextValue<T>(const AEnumValue: T): T;
 begin
   CheckEnumType<T>;
 
@@ -337,7 +337,7 @@ begin
     EnumTypeData<T>.MaxValue));
 end;
 
-class function TSCEnumHelper.NextValueWrap<T>(const AEnumValue: T): T;
+class function TEnumHelper.NextValueWrap<T>(const AEnumValue: T): T;
 begin
   CheckEnumType<T>;
 
@@ -356,13 +356,13 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.OrdinalOf<T>(const AEnumValue: T): Integer;
+class function TEnumHelper.OrdinalOf<T>(const AEnumValue: T): Integer;
 begin
   Result := 0;
   Move(AEnumValue, Result, SizeOf(AEnumValue));
 end;
 
-class function TSCEnumHelper.PreviousValue<T>(const AEnumValue: T): T;
+class function TEnumHelper.PreviousValue<T>(const AEnumValue: T): T;
 begin
   CheckEnumType<T>;
 
@@ -370,7 +370,7 @@ begin
     EnumTypeData<T>.MaxValue));
 end;
 
-class function TSCEnumHelper.PreviousValueWrap<T>(const AEnumValue: T): T;
+class function TEnumHelper.PreviousValueWrap<T>(const AEnumValue: T): T;
 begin
   CheckEnumType<T>;
 
@@ -388,14 +388,14 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.SetToString<TSet>(const ASet: TSet; const ABrackets: Boolean): string;
+class function TEnumHelper.SetToString<TSet>(const ASet: TSet; const ABrackets: Boolean): string;
 begin
   CheckSetType<TSet>;
 
   Result := System.TypInfo.SetToString(PTypeInfo(TypeInfo(TSet)), @ASet, ABrackets);
 end;
 
-class procedure TSCEnumHelper.StringToEnum<T>(const AEnumString: string; var AEnumValue: T;
+class procedure TEnumHelper.StringToEnum<T>(const AEnumString: string; var AEnumValue: T;
   const AAllowStrippedName: Boolean);
 var
   LOrdinal: Integer;
@@ -411,7 +411,7 @@ begin
   AEnumValue := FromOrdinal<T>(LOrdinal);
 end;
 
-class function TSCEnumHelper.StringToEnumDef<T>(const AEnumString: string; const ADefault: T;
+class function TEnumHelper.StringToEnumDef<T>(const AEnumString: string; const ADefault: T;
   const AAllowStrippedName: Boolean): T;
 begin
   if not TryStringToEnum<T>(AEnumString, Result, AAllowStrippedName) then
@@ -420,7 +420,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.StringToSet<TSet>(const ASetString: string): TSet;
+class function TEnumHelper.StringToSet<TSet>(const ASetString: string): TSet;
 begin
   if not TryStringToSet<TSet>(ASetString, Result) then
   begin
@@ -429,7 +429,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.StripLowercasePrefix(const AName: string): string;
+class function TEnumHelper.StripLowercasePrefix(const AName: string): string;
 begin
   Result := AName;
   var LIndex := 1;
@@ -447,7 +447,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.TryIntegerToEnum<T>(const AIntegerValue: Integer; out AEnumValue: T): Boolean;
+class function TEnumHelper.TryIntegerToEnum<T>(const AIntegerValue: Integer; out AEnumValue: T): Boolean;
 begin
   Result := IntegerInRange<T>(AIntegerValue);
 
@@ -463,7 +463,7 @@ end;
 
 // 전체 이름을 먼저 본다(GetEnumValue — 대소문자 무시, "TTypeName.Name" 도 받음). 접두어를 뗀 이름은 요청할 때만,
 //   그리고 맞는 값이 정확히 하나일 때만 — (abFoo, cdFoo) 에서 "Foo" 는 모호하므로 받지 않는다.
-class function TSCEnumHelper.TryNameToOrdinal<T>(const AEnumString: string; const AAllowStrippedName: Boolean;
+class function TEnumHelper.TryNameToOrdinal<T>(const AEnumString: string; const AAllowStrippedName: Boolean;
   out AOrdinal: Integer): Boolean;
 begin
   var LTypeData := EnumTypeData<T>;
@@ -494,7 +494,7 @@ end;
 
 // System.TypInfo.StringToSet 은 모르는 이름에 EPropertyConvertError 를 내고 부분 범위 밖 이름도 받는다 —
 //   원소를 하나씩 먼저 확인한다.
-class function TSCEnumHelper.TrySetElementsValid<TSet>(const ASetString: string): Boolean;
+class function TEnumHelper.TrySetElementsValid<TSet>(const ASetString: string): Boolean;
 begin
   var LCompType := GetTypeData(TypeInfo(TSet))^.CompType;
   var LCompTypeData := GetTypeData(LCompType);
@@ -518,7 +518,7 @@ begin
   Result := True;
 end;
 
-class function TSCEnumHelper.TryStringToEnum<T>(const AEnumString: string; out AEnumValue: T;
+class function TEnumHelper.TryStringToEnum<T>(const AEnumString: string; out AEnumValue: T;
   const AAllowStrippedName: Boolean): Boolean;
 var
   LOrdinal: Integer;
@@ -537,7 +537,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.TryStringToSet<TSet>(const ASetString: string; out ASet: TSet): Boolean;
+class function TEnumHelper.TryStringToSet<TSet>(const ASetString: string; out ASet: TSet): Boolean;
 begin
   CheckSetType<TSet>;
 
@@ -550,7 +550,7 @@ begin
   end;
 end;
 
-class function TSCEnumHelper.Values<T>: TArray<T>;
+class function TEnumHelper.Values<T>: TArray<T>;
 begin
   CheckEnumType<T>;
 

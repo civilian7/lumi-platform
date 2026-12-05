@@ -17,27 +17,27 @@ uses
 
 type
   /// <summary>규칙 하나의 검증 결과. <c>Valid</c> 가 False 면 <c>Reason</c> 에 위반 사유가 담긴다.</summary>
-  TSCValidationResult = record
+  TValidationResult = record
     Valid: Boolean;
     Reason: string;       { 위반 사유 (한글) }
   end;
 
   /// <summary>Excel 셀 값을 규칙 JSON 기준으로 검증하는 정적 검증기.</summary>
-  TSCExcelValidator = class
+  TExcelValidator = class
   private
-    class function ValidateOne(const AValue, ARule: string; const ARuleObj: TJsonObject): TSCValidationResult; static;
+    class function ValidateOne(const AValue, ARule: string; const ARuleObj: TJsonObject): TValidationResult; static;
   public
     /// <summary>
     ///   한 셀 값을 규칙 JSON 으로 검증.
     ///   규칙 JSON: {"kind":"email"} 또는 {"kind":"regex","pattern":"^\\d+$"} 등.
     ///   빈 문자열 = 통과 (NOT NULL 규칙 따로).
     /// </summary>
-    class function Validate(const AValue, ARuleJson: string): TSCValidationResult; static;
+    class function Validate(const AValue, ARuleJson: string): TValidationResult; static;
 
     /// <summary>
     ///   여러 규칙 체인 (JSON 배열) — 모두 통과해야 valid.
     /// </summary>
-    class function ValidateChain(const AValue, ARulesJson: string): TSCValidationResult; static;
+    class function ValidateChain(const AValue, ARulesJson: string): TValidationResult; static;
 
     { ---- 개별 검증기 ---- }
     /// <summary>이메일 형식인지 정규식으로 본다.</summary>
@@ -64,15 +64,15 @@ uses
   System.DateUtils;
 {$ENDREGION}
 
-{$REGION 'TSCExcelValidator'}
-class function TSCExcelValidator.IsEmail(const AValue: string): Boolean;
+{$REGION 'TExcelValidator'}
+class function TExcelValidator.IsEmail(const AValue: string): Boolean;
 const
   CPattern = '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$';
 begin
   Result := TRegEx.IsMatch(AValue, CPattern);
 end;
 
-class function TSCExcelValidator.IsKoreanPhone(const AValue: string): Boolean;
+class function TExcelValidator.IsKoreanPhone(const AValue: string): Boolean;
 var
   LDigits: string;
   C: Char;
@@ -89,7 +89,7 @@ begin
              LDigits.StartsWith('0'));
 end;
 
-class function TSCExcelValidator.IsKoreanBizNum(const AValue: string): Boolean;
+class function TExcelValidator.IsKoreanBizNum(const AValue: string): Boolean;
 var
   LDigits: string;
   C: Char;
@@ -119,7 +119,7 @@ begin
   Result := LCheck = StrToInt(LDigits[10]);
 end;
 
-class function TSCExcelValidator.IsInRange(const AValue: string;
+class function TExcelValidator.IsInRange(const AValue: string;
   AMin, AMax: Double): Boolean;
 var
   LVal: Double;
@@ -127,7 +127,7 @@ begin
   Result := TryStrToFloat(AValue, LVal) and (LVal >= AMin) and (LVal <= AMax);
 end;
 
-class function TSCExcelValidator.IsInEnum(const AValue: string;
+class function TExcelValidator.IsInEnum(const AValue: string;
   const AAllowed: TArray<string>): Boolean;
 var
   S: string;
@@ -141,7 +141,7 @@ begin
   Result := False;
 end;
 
-class function TSCExcelValidator.MatchesRegex(const AValue, APattern: string): Boolean;
+class function TExcelValidator.MatchesRegex(const AValue, APattern: string): Boolean;
 begin
   try
     Result := TRegEx.IsMatch(AValue, APattern);
@@ -150,7 +150,7 @@ begin
   end;
 end;
 
-class function TSCExcelValidator.IsDateInRange(const AValue, AMinDate,
+class function TExcelValidator.IsDateInRange(const AValue, AMinDate,
   AMaxDate: string): Boolean;
 var
   LVal, LMin, LMax: TDateTime;
@@ -174,8 +174,8 @@ begin
   Result := True;
 end;
 
-class function TSCExcelValidator.ValidateOne(const AValue, ARule: string;
-  const ARuleObj: TJsonObject): TSCValidationResult;
+class function TExcelValidator.ValidateOne(const AValue, ARule: string;
+  const ARuleObj: TJsonObject): TValidationResult;
 var
   LKind: string;
 begin
@@ -282,8 +282,8 @@ begin
   { unique 는 단일 셀에서 검증 불가 (전체 컬럼 필요) — Runner 측에서 처리 }
 end;
 
-class function TSCExcelValidator.Validate(const AValue,
-  ARuleJson: string): TSCValidationResult;
+class function TExcelValidator.Validate(const AValue,
+  ARuleJson: string): TValidationResult;
 var
   LObj: TJsonObject;
 begin
@@ -310,13 +310,13 @@ begin
   end;
 end;
 
-class function TSCExcelValidator.ValidateChain(const AValue,
-  ARulesJson: string): TSCValidationResult;
+class function TExcelValidator.ValidateChain(const AValue,
+  ARulesJson: string): TValidationResult;
 var
   LArr: TJsonArray;
   LRuleObj: TJsonObject;
   I: Integer;
-  LRes: TSCValidationResult;
+  LRes: TValidationResult;
 begin
   Result.Valid := True;
   Result.Reason := '';

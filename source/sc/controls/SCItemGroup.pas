@@ -35,7 +35,7 @@ type
   ///   TRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   ///   테두리(ShowBorder/BorderColor/CornerRadius)는 base 에서 관리합니다.
   /// </summary>
-  TCustomItemGroup = class(TCustomContainer, ISCAccessible, ISCErrorState, ISCValidatable)
+  TCustomItemGroup = class(TCustomContainer, ISCAccessible, IErrorState, IValidatable)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -49,7 +49,7 @@ type
     FRequired: Boolean;
     FOnValidate: TValidateInputEvent;
   private
-    { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
+    { IErrorState · IValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
     function  GetErrorText: string;
     function  ValidateInput(out AError: string): Boolean;
@@ -93,12 +93,12 @@ type
       UIA 요소(urRadioButton + SelectionItem)로 노출해야 스크린 리더가 선택지를 읽을 수 있다.
       주의: 이것이 없으면 TCustomContainer 의 기본 urGroup 으로만 보이고
         <b>항목이 하나도 노출되지 않는다</b>. }
-    function  UIARole: TSCUIARole; override;
+    function  UIARole: TUIARole; override;
     function  UIAName: string; override;
     function  UIAValue: string; override;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns; override;
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAPatterns: TUIAPatterns; override;
+    function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
 
@@ -124,9 +124,9 @@ type
     /// <remarks>기본 구현은 아무것도 하지 않는다(체크 그룹은 이동만 하고 토글은 Space 로).</remarks>
     procedure FocusItemChanged; virtual;
     /// <summary>UIA 에서 항목 하나가 갖는 역할(라디오 버튼 / 체크박스).</summary>
-    function  ItemUIARole: TSCUIARole; virtual; abstract;
+    function  ItemUIARole: TUIARole; virtual; abstract;
     /// <summary>UIA 에서 항목 하나가 광고할 패턴.</summary>
-    function  ItemUIAPatterns: TSCUIAPatterns; virtual; abstract;
+    function  ItemUIAPatterns: TUIAPatterns; virtual; abstract;
 
     /// <summary><c>OnClick</c> 을 발생시킨다(파생의 활성화 처리에서 부른다).</summary>
     procedure DoItemClick; virtual;
@@ -237,12 +237,12 @@ type
     property Items: TItems read FItems write SetItems stored IsItemsStored;
     /// <summary>선택된 항목 인덱스 (기본 -1 = 없음).</summary>
     property ItemIndex: Integer read FItemIndex write SetItemIndex default -1;
-    /// <summary>검증 실패 사유(<c>ISCErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
+    /// <summary>검증 실패 사유(<c>IErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
     property ErrorText: string read FErrorText write SetErrorText;
     /// <summary>True 면 하나를 골라야 합니다 — <c>ItemIndex = -1</c> 이면 저장 시점 검증에 걸립니다.</summary>
     /// <remarks>문구의 항목 이름은 <c>Caption</c>, 없으면 이 컨트롤을 가리키는 <c>TLabel</c> 캡션입니다.</remarks>
     property Required: Boolean read FRequired write FRequired default False;
-    /// <summary>앱 규칙(<c>ISCValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
+    /// <summary>앱 규칙(<c>IValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
     property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     /// <summary>항목 배치 열 수 (기본 1, 최소 1).</summary>
     property Columns: Integer read FColumns write SetColumns default 1;
@@ -492,7 +492,7 @@ begin
 end;
 
 {$REGION 'TCustomItemGroup UIA'}
-function TCustomItemGroup.UIARole: TSCUIARole;
+function TCustomItemGroup.UIARole: TUIARole;
 begin
   { 컨테이너 자체는 그룹 — 선택지는 UIAElements 가 개별 라디오로 노출한다. }
   Result := urGroup;
@@ -521,14 +521,14 @@ begin
   Result := FItemIndex;
 end;
 
-function TCustomItemGroup.UIAPatterns: TSCUIAPatterns;
+function TCustomItemGroup.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TCustomItemGroup.UIAElements: TSCUIAElements;
+function TCustomItemGroup.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FItems.Count = 0 then
@@ -548,7 +548,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -561,7 +561,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := ItemUIARole;
       LElement.Name := SCUIACaptionName(FItems[I].Caption);

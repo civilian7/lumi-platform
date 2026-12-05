@@ -10,7 +10,7 @@ interface
 
 type
   /// <summary>IsLocalPath 가 경로를 받지 않은 까닭. 화면 문구는 부르는 쪽이 고른다.</summary>
-  TSCPathRejectReason = (
+  TPathRejectReason = (
     prNone,
     prUnc,
     prDevice,
@@ -20,7 +20,7 @@ type
   );
 
   /// <summary>경로 판정 함수 모음. 상태가 없고 어느 스레드에서 불러도 된다.</summary>
-  TSCPathGuard = record
+  TPathGuard = record
   public
     /// <summary>로컬 파일로 다뤄도 되는 경로인가 — 드라이브 절대 경로이고, UNC·장치 경로·예약 장치 이름·
     ///   쓸 수 없는 글자·대체 데이터 스트림이 없고, 연결한 네트워크 드라이브 위가 아니어야 한다.</summary>
@@ -28,7 +28,7 @@ type
     /// <param name="AReason">받지 않은 까닭. True 면 prNone.</param>
     /// <returns>로컬 파일로 다뤄도 되면 True.</returns>
     /// <remarks>네트워크 드라이브 판정은 GetDriveType 을 부른다 — 순수 함수가 아니다.</remarks>
-    class function IsLocalPath(const APath: string; out AReason: TSCPathRejectReason): Boolean; static;
+    class function IsLocalPath(const APath: string; out AReason: TPathRejectReason): Boolean; static;
     /// <summary>연결한 네트워크 드라이브(예: Z:) 위의 경로인가.</summary>
     /// <param name="APath">판정할 경로. 드라이브 문자가 없으면 False.</param>
     /// <returns>그 드라이브가 DRIVE_REMOTE 면 True.</returns>
@@ -105,7 +105,7 @@ begin
 end;
 
 // 구분자 둘로 시작하는 경로 — \\?\·\\.\ 는 장치, 나머지는 UNC.
-function UncOrDeviceKind(const APath: string): TSCPathRejectReason;
+function UncOrDeviceKind(const APath: string): TPathRejectReason;
 begin
   if IsDeviceLead(APath) then
   begin
@@ -157,7 +157,7 @@ begin
 end;
 
 // 디스크를 보지 않는 판정 — IsLocalPath 에서 원격 드라이브만 뺀 것.
-function Classify(const APath: string): TSCPathRejectReason;
+function Classify(const APath: string): TPathRejectReason;
 begin
   if APath = '' then
   begin
@@ -269,8 +269,8 @@ begin
   Result := (AFullPath.Length > LBase.Length) and AFullPath.StartsWith(LBase, True);
 end;
 
-{$REGION 'TSCPathGuard'}
-class function TSCPathGuard.IsLocalPath(const APath: string; out AReason: TSCPathRejectReason): Boolean;
+{$REGION 'TPathGuard'}
+class function TPathGuard.IsLocalPath(const APath: string; out AReason: TPathRejectReason): Boolean;
 begin
   AReason := Classify(APath);
 
@@ -289,7 +289,7 @@ begin
   Result := True;
 end;
 
-class function TSCPathGuard.IsRemoteDrive(const APath: string): Boolean;
+class function TPathGuard.IsRemoteDrive(const APath: string): Boolean;
 begin
   if (APath.Length < 2) or not IsDriveLetter(APath.Chars[0]) or (APath.Chars[1] <> ':') then
   begin
@@ -300,13 +300,13 @@ begin
   Result := GetDriveType(PChar(LRoot)) = DRIVE_REMOTE;
 end;
 
-class function TSCPathGuard.IsUncOrDevicePath(const APath: string): Boolean;
+class function TPathGuard.IsUncOrDevicePath(const APath: string): Boolean;
 begin
   var LKind := Classify(APath);
   Result := (LKind = prUnc) or ((LKind = prDevice) and not IsDriveAbsolute(APath));
 end;
 
-class function TSCPathGuard.IsUnder(const APath, AFolder: string): Boolean;
+class function TPathGuard.IsUnder(const APath, AFolder: string): Boolean;
 begin
   Result := False;
 

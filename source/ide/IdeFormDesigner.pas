@@ -16,7 +16,7 @@ uses
 type
   { the form being designed: a platform form with the style sheet its controls are drawn with (SCStyle's scope:
     the IDE's design sheet and the project's app.css), not the IDE's own }
-  TDesignSurface = class(UI.Forms.TForm, ISCStyleScope)
+  TDesignSurface = class(UI.Forms.TForm, IStyleScope)
   private
     FStyleSheet: TStyleSheet;
     FStyleText: string;
@@ -42,7 +42,7 @@ type
     Page: TPageTabSheet;
     Showing: Boolean;
     { View as Text (Alt+F12): the form file in an editor on the tab, instead of the design }
-    TextEditor: TSCCodeEditor;
+    TextEditor: TCodeEditor;
     { undo and redo (Ctrl+Z, Shift+Ctrl+Z; d7studio's way): the form text before each change, the form
       remade from it; SavedText is the text now }
     UndoTexts, RedoTexts: TStringList;
@@ -281,7 +281,7 @@ begin
     { the form as text: an editor over the tab, the design hidden }
     if not Design.Showing then
       Exit;
-    Design.TextEditor := TSCCodeEditor.Create(Shell);
+    Design.TextEditor := TCodeEditor.Create(Shell);
     Design.TextEditor.Parent := Design.Page;
     Design.TextEditor.Align := alClient;
     { coloured as a .form file opened as text is (Highlighters\Lumi Form.json) }

@@ -5,7 +5,7 @@
 (*
   TextEditor.SCDiff — diff 알고리즘 + 행 모델 (순수, UI 무관)
   =========================================================
-  Myers O(ND) 라인 diff → side-by-side 정렬용 행 목록(TSCDiffRow). 인접한 삭제+삽입은
+  Myers O(ND) 라인 diff → side-by-side 정렬용 행 목록(TDiffRow). 인접한 삭제+삽입은
   drkModified 로 묶어 좌/우를 한 행에 배치(나머지는 added/deleted, 그 외 equal).
   문자 단위(인라인)는 공통 prefix/suffix 트림으로 변경 범위 1개씩 산출.
 
@@ -28,36 +28,36 @@ uses
 {$ENDREGION}
 
 type
-  TSCDiffRowKind = (
+  TDiffRowKind = (
     drkEqual,
     drkModified,
     drkAdded,
     drkDeleted
   );
 
-  TSCDiffRow = record
+  TDiffRow = record
     LeftLine: Integer;   // 원본(old) 0-base 줄, -1 = filler
     RightLine: Integer;  // 신규(new) 0-base 줄, -1 = filler
-    Kind: TSCDiffRowKind;
+    Kind: TDiffRowKind;
   end;
-  TSCDiffRows = TArray<TSCDiffRow>;
+  TDiffRows = TArray<TDiffRow>;
 
-  TSCDiffCharRange = record
+  TDiffCharRange = record
     StartCol: Integer;  // 0-base 시작
     Len: Integer;
   end;
-  TSCDiffCharRanges = TArray<TSCDiffCharRange>;
+  TDiffCharRanges = TArray<TDiffCharRange>;
 
-  TSCDiffEditKind = (sekEqual, sekDelete, sekInsert);
+  TDiffEditKind = (sekEqual, sekDelete, sekInsert);
 
-  TSCDiffEdit = record
-    Kind: TSCDiffEditKind;
+  TDiffEdit = record
+    Kind: TDiffEditKind;
     AIndex: Integer; // old 줄 인덱스(삭제/동등), 그 외 -1
     BIndex: Integer; // new 줄 인덱스(삽입/동등), 그 외 -1
   end;
-  TSCDiffEdits = TArray<TSCDiffEdit>;
+  TDiffEdits = TArray<TDiffEdit>;
 
-  TSCDiffHunk = record
+  TDiffHunk = record
     FirstRow: Integer;     // 행 목록 인덱스(포함)
     LastRow: Integer;      // (포함)
     LeftStart: Integer;    // old 0기반 첫 줄. 순수 추가면 「그 뒤에 올 old 줄」
@@ -65,18 +65,18 @@ type
     RightStart: Integer;   // new 0기반 첫 줄. 순수 삭제면 「그 뒤에 올 new 줄」
     RightCount: Integer;
   end;
-  TSCDiffHunks = TArray<TSCDiffHunk>;
+  TDiffHunks = TArray<TDiffHunk>;
 
-  TSCDiffFold = record     // 좌우 같은 길이의 같은 구간 중 접을 부분(0기반, 포함)
+  TDiffFold = record     // 좌우 같은 길이의 같은 구간 중 접을 부분(0기반, 포함)
     LeftFrom: Integer;
     LeftTo: Integer;
     RightFrom: Integer;
     RightTo: Integer;
   end;
-  TSCDiffFolds = TArray<TSCDiffFold>;
+  TDiffFolds = TArray<TDiffFold>;
 
   /// <summary>다른 자리로 옮겨진 줄 덩어리 한 짝 — 왼쪽에서 지워진 줄과 오른쪽에 더해진 줄이 비교용 줄로 똑같다.</summary>
-  TSCDiffMove = record
+  TDiffMove = record
     /// <summary>왼쪽(old) 0 기반 첫 줄.</summary>
     LeftStart: Integer;
     /// <summary>오른쪽(new) 0 기반 첫 줄.</summary>
@@ -88,20 +88,20 @@ type
     /// <summary>오른쪽 덩어리가 든 헌크 — 늘 <c>LeftHunk</c> 와 다르다.</summary>
     RightHunk: Integer;
   end;
-  TSCDiffMoves = TArray<TSCDiffMove>;
+  TDiffMoves = TArray<TDiffMove>;
 
 /// <summary>텍스트를 줄 배열로 분할(#13#10/#13 → #10 정규화).</summary>
 function SplitLines(const AText: string): TArray<string>;
 /// <summary>Myers O(ND) 로 두 줄 배열의 편집 스크립트(순방향 순서) 산출. 공통 앞뒤는 잘라서
 /// 가운데만 비교하고, 그래도 편집 거리가 MYERS_MAX_D 를 넘으면 가운데 전체를 삭제+삽입으로
 /// 돌려준다(유효한 스크립트, 최소는 아님).</summary>
-function MyersDiff(const AOld, ANew: TArray<string>): TSCDiffEdits;
+function MyersDiff(const AOld, ANew: TArray<string>): TDiffEdits;
 /// <summary>편집 스크립트를 side-by-side 정렬 행으로 변환(삭제+삽입 → modified 페어링).</summary>
-function BuildRows(const AEdits: TSCDiffEdits): TSCDiffRows;
+function BuildRows(const AEdits: TDiffEdits): TDiffRows;
 /// <summary>두 줄 배열의 정렬 행을 한 번에 산출(MyersDiff + BuildRowsPaired).</summary>
-function DiffLines(const AOld, ANew: TArray<string>): TSCDiffRows;
+function DiffLines(const AOld, ANew: TArray<string>): TDiffRows;
 /// <summary>두 문자열의 변경 범위(공통 prefix/suffix 트림). 차이 없으면 False.</summary>
-function DiffCharsRanges(const AOld, ANew: string; out AOldRange, ANewRange: TSCDiffCharRange): Boolean;
+function DiffCharsRanges(const AOld, ANew: string; out AOldRange, ANewRange: TDiffCharRange): Boolean;
 /// <summary>공백 정규화 — 좌우 트림 + 내부 공백/탭 런을 단일 공백으로(공백무시 diff 비교용).</summary>
 function NormalizeWhitespace(const ALine: string): string;
 /// <summary>삭제·추가 목록을 닮은 것끼리 순서를 지키며 짝짓는다(유사도 ≥ PAIR_SIMILARITY).
@@ -111,21 +111,21 @@ function NormalizeWhitespace(const ALine: string): string;
 /// <returns>짝지어진 (old 인덱스, new 인덱스) 목록. 원소 순서는 원문 순서를 보존하며 교차 짝은 만들지 않는다.</returns>
 function PairModifiedLines(const AOld, ANew: TArray<string>): TArray<TPoint>;
 /// <summary>편집 스크립트를 side-by-side 정렬 행으로 변환. 수정 짝은 PairModifiedLines 로 정한다(위치 기반 짝짓기 폐기).</summary>
-function BuildRowsPaired(const AEdits: TSCDiffEdits; const AOld, ANew: TArray<string>): TSCDiffRows;
+function BuildRowsPaired(const AEdits: TDiffEdits; const AOld, ANew: TArray<string>): TDiffRows;
 /// <summary>낱말 단위로 바뀐 구간을 찾는다. 절반 넘게 바뀌었거나 두 줄이 같으면 False(구간 비움) — 그런 줄은 줄 배경만 칠한다.</summary>
 /// <param name="AOldRanges">old 쪽 바뀐 낱말 구간(0기반 열, 붙어 있는 낱말은 하나로 합침)</param>
 /// <param name="ANewRanges">new 쪽 바뀐 낱말 구간</param>
 /// <returns>강조할 구간이 있으면 True, 절반 넘게 바뀌었거나 같으면 False</returns>
-function DiffWordRanges(const AOld, ANew: string; out AOldRanges, ANewRanges: TSCDiffCharRanges): Boolean;
+function DiffWordRanges(const AOld, ANew: string; out AOldRanges, ANewRanges: TDiffCharRanges): Boolean;
 /// <summary>정렬 행 목록을 연속된 변경 구간(헌크) 단위로 묶는다. 헌크 사이의 동일 줄은 포함하지 않는다.</summary>
 /// <param name="ARows">BuildRowsPaired 등으로 만든 정렬 행 목록</param>
 /// <returns>변경 구간 목록(행 인덱스·좌우 시작줄·개수)</returns>
-function BuildHunks(const ARows: TSCDiffRows): TSCDiffHunks;
+function BuildHunks(const ARows: TDiffRows): TDiffHunks;
 /// <summary>변경 없는(equal) 구간 중 앞뒤로 AContext 줄만 남기고 접을 수 있는 범위를 찾는다.</summary>
 /// <param name="ARows">BuildRowsPaired 등으로 만든 정렬 행 목록</param>
 /// <param name="AContext">접은 구간 앞뒤로 남길 줄 수</param>
 /// <returns>접을 수 있는 좌우 줄 범위 목록(0기반, 포함). 문맥을 뺀 나머지가 2줄 미만이면 접지 않는다</returns>
-function UnchangedFolds(const ARows: TSCDiffRows; const AContext: Integer): TSCDiffFolds;
+function UnchangedFolds(const ARows: TDiffRows; const AContext: Integer): TDiffFolds;
 /// <summary>한 헌크에서 지워진 줄 덩어리가 <b>다른</b> 헌크에 그대로 더해진 곳(옮겨진 코드)을 찾는다.</summary>
 /// <param name="ARows">BuildRowsPaired 로 만든 정렬 행 목록.</param>
 /// <param name="AHunks">변경으로 세는 헌크 — 여기 든 행의 줄만 후보다(빈 줄 무시로 뺀 헌크는 넘기지 않으면 빠진다).</param>
@@ -139,8 +139,8 @@ function UnchangedFolds(const ARows: TSCDiffRows; const AContext: Integer): TSCD
 ///   MOVE_MAX_CANDIDATES 개, 한 덩어리는 MOVE_MAX_LINES 줄까지다(더 길면 이어지는 짝으로 나뉜다). 한쪽의 변경 줄이
 ///   MOVE_MAX_CHANGED_LINES 를 넘으면(사실상 통째 재작성) 찾지 않는다.
 /// </remarks>
-function DetectMovedBlocks(const ARows: TSCDiffRows; const AHunks: TSCDiffHunks;
-  const AOld, ANew: TArray<string>): TSCDiffMoves;
+function DetectMovedBlocks(const ARows: TDiffRows; const AHunks: TDiffHunks;
+  const AOld, ANew: TArray<string>): TDiffMoves;
 
 const
   PAIR_SIMILARITY = 0.4;     // 이 이상 닮아야 한 줄의 수정으로 본다
@@ -181,7 +181,7 @@ uses
 type
   // 주의: 값 하나 늘 때마다 배열을 통째로 복사(Result := Result + [x])하면 O(n²) 다. 용량을
   // 두 배씩 늘리고 끝에 한 번만 자르는 성장 목록 — 이 유닛의 모든 「모으기」가 이것을 쓴다.
-  TSCGrowList<T> = record
+  TGrowList<T> = record
     Items: TArray<T>;
     Count: Integer;
     procedure Init;
@@ -189,13 +189,13 @@ type
     function Done: TArray<T>;
   end;
 
-procedure TSCGrowList<T>.Init;
+procedure TGrowList<T>.Init;
 begin
   Items := nil;
   Count := 0;
 end;
 
-procedure TSCGrowList<T>.Add(const AItem: T);
+procedure TGrowList<T>.Add(const AItem: T);
 begin
   if Count >= Length(Items) then
   begin
@@ -206,7 +206,7 @@ begin
   Inc(Count);
 end;
 
-function TSCGrowList<T>.Done: TArray<T>;
+function TGrowList<T>.Done: TArray<T>;
 begin
   SetLength(Items, Count);
   Result := Items;
@@ -242,18 +242,18 @@ end;
 
 // 잘라낸 가운데 구간만 도는 O(ND) 본체. d 가 MYERS_MAX_D 를 넘으면 최소 스크립트를
 // 포기하고 가운데 전체를 삭제+삽입으로 돌려준다 — 유효한 편집 스크립트이지만 최소는 아니다.
-function MyersDiffBounded(const AOld, ANew: TArray<string>): TSCDiffEdits;
+function MyersDiffBounded(const AOld, ANew: TArray<string>): TDiffEdits;
 var
   LTrace: TArray<TArray<Integer>>;
 
-  function NewEdit(AKind: TSCDiffEditKind; AAI, ABI: Integer): TSCDiffEdit;
+  function NewEdit(AKind: TDiffEditKind; AAI, ABI: Integer): TDiffEdit;
   begin
     Result.Kind := AKind;
     Result.AIndex := AAI;
     Result.BIndex := ABI;
   end;
 
-  function FullReplace: TSCDiffEdits;
+  function FullReplace: TDiffEdits;
   begin
     SetLength(Result, Length(AOld) + Length(ANew));
     var LN := 0;
@@ -344,7 +344,7 @@ begin
   end;
 
   // 역추적 → 역순 편집(성장 목록) 누적 후 뒤집기
-  var LRev: TSCGrowList<TSCDiffEdit>;
+  var LRev: TGrowList<TDiffEdit>;
   LRev.Init;
   var LX := LN;
   var LY := LM;
@@ -397,7 +397,7 @@ begin
   end;
 end;
 
-function MyersDiff(const AOld, ANew: TArray<string>): TSCDiffEdits;
+function MyersDiff(const AOld, ANew: TArray<string>): TDiffEdits;
 begin
   var LN := Length(AOld);
   var LM := Length(ANew);
@@ -421,10 +421,10 @@ begin
   var LMidNew := Copy(ANew, LPrefix, LM - LPrefix - LSuffix);
   var LMidEdits := MyersDiffBounded(LMidOld, LMidNew);
 
-  var LGrow: TSCGrowList<TSCDiffEdit>;
+  var LGrow: TGrowList<TDiffEdit>;
   LGrow.Init;
 
-  var LEdit: TSCDiffEdit;
+  var LEdit: TDiffEdit;
   for var LI := 0 to LPrefix - 1 do
   begin
     LEdit.Kind := sekEqual;
@@ -461,14 +461,14 @@ begin
   Result := LGrow.Done;
 end;
 
-function BuildRows(const AEdits: TSCDiffEdits): TSCDiffRows;
+function BuildRows(const AEdits: TDiffEdits): TDiffRows;
 var
   LPendDel: TArray<Integer>;
   LPendIns: TArray<Integer>;
 
-  procedure AddRow(ALeft, ARight: Integer; AKind: TSCDiffRowKind);
+  procedure AddRow(ALeft, ARight: Integer; AKind: TDiffRowKind);
   begin
-    var LRow: TSCDiffRow;
+    var LRow: TDiffRow;
     LRow.LeftLine := ALeft;
     LRow.RightLine := ARight;
     LRow.Kind := AKind;
@@ -522,8 +522,8 @@ begin
     Exit(0);
   end;
 
-  var LOldR: TSCDiffCharRange;
-  var LNewR: TSCDiffCharRange;
+  var LOldR: TDiffCharRange;
+  var LNewR: TDiffCharRange;
   if not DiffCharsRanges(AOld, ANew, LOldR, LNewR) then
   begin
     Exit(1);
@@ -572,15 +572,15 @@ begin
   SetLength(Result, LCount);
 end;
 
-function BuildRowsPaired(const AEdits: TSCDiffEdits; const AOld, ANew: TArray<string>): TSCDiffRows;
+function BuildRowsPaired(const AEdits: TDiffEdits; const AOld, ANew: TArray<string>): TDiffRows;
 var
-  LRows: TSCGrowList<TSCDiffRow>;
-  LPendDel: TSCGrowList<Integer>;
-  LPendIns: TSCGrowList<Integer>;
+  LRows: TGrowList<TDiffRow>;
+  LPendDel: TGrowList<Integer>;
+  LPendIns: TGrowList<Integer>;
 
-  procedure AddRow(ALeft, ARight: Integer; AKind: TSCDiffRowKind);
+  procedure AddRow(ALeft, ARight: Integer; AKind: TDiffRowKind);
   begin
-    var LRow: TSCDiffRow;
+    var LRow: TDiffRow;
     LRow.LeftLine := ALeft;
     LRow.RightLine := ARight;
     LRow.Kind := AKind;
@@ -664,12 +664,12 @@ begin
   Result := LRows.Done;
 end;
 
-function DiffLines(const AOld, ANew: TArray<string>): TSCDiffRows;
+function DiffLines(const AOld, ANew: TArray<string>): TDiffRows;
 begin
   Result := BuildRowsPaired(MyersDiff(AOld, ANew), AOld, ANew);
 end;
 
-function DiffCharsRanges(const AOld, ANew: string; out AOldRange, ANewRange: TSCDiffCharRange): Boolean;
+function DiffCharsRanges(const AOld, ANew: string; out AOldRange, ANewRange: TDiffCharRange): Boolean;
 begin
   if AOld = ANew then
   begin
@@ -700,7 +700,7 @@ begin
 end;
 
 type
-  TSCWordToken = record
+  TWordToken = record
     Text: string;
     Start: Integer;   // 0기반 열
   end;
@@ -712,9 +712,9 @@ begin
 end;
 
 // 낱말 = 식별자 덩어리 / 공백 덩어리 / 그 밖의 한 글자(서로게이트 쌍은 한 글자로 친다)
-function Tokenize(const AText: string): TArray<TSCWordToken>;
+function Tokenize(const AText: string): TArray<TWordToken>;
 begin
-  var LTokens: TSCGrowList<TSCWordToken>;
+  var LTokens: TGrowList<TWordToken>;
   LTokens.Init;
   var I := 1;
   while I <= Length(AText) do
@@ -745,7 +745,7 @@ begin
       Inc(I);
     end;
 
-    var LToken: TSCWordToken;
+    var LToken: TWordToken;
     LToken.Text := Copy(AText, LStart, I - LStart);
     LToken.Start := LStart - 1;
     LTokens.Add(LToken);
@@ -754,7 +754,7 @@ begin
   Result := LTokens.Done;
 end;
 
-function TokenTexts(const ATokens: TArray<TSCWordToken>): TArray<string>;
+function TokenTexts(const ATokens: TArray<TWordToken>): TArray<string>;
 begin
   SetLength(Result, Length(ATokens));
   for var I := 0 to High(ATokens) do
@@ -764,7 +764,7 @@ begin
 end;
 
 // 붙어 있는 바뀐 낱말을 한 구간으로 합친다.
-procedure AppendRange(var ARanges: TSCGrowList<TSCDiffCharRange>; const AToken: TSCWordToken);
+procedure AppendRange(var ARanges: TGrowList<TDiffCharRange>; const AToken: TWordToken);
 begin
   if (ARanges.Count > 0) and
     (ARanges.Items[ARanges.Count - 1].StartCol + ARanges.Items[ARanges.Count - 1].Len = AToken.Start) then
@@ -773,14 +773,14 @@ begin
   end
   else
   begin
-    var LRange: TSCDiffCharRange;
+    var LRange: TDiffCharRange;
     LRange.StartCol := AToken.Start;
     LRange.Len := Length(AToken.Text);
     ARanges.Add(LRange);
   end;
 end;
 
-function DiffWordRanges(const AOld, ANew: string; out AOldRanges, ANewRanges: TSCDiffCharRanges): Boolean;
+function DiffWordRanges(const AOld, ANew: string; out AOldRanges, ANewRanges: TDiffCharRanges): Boolean;
 begin
   AOldRanges := nil;
   ANewRanges := nil;
@@ -791,8 +791,8 @@ begin
 
   var LOldTok := Tokenize(AOld);
   var LNewTok := Tokenize(ANew);
-  var LOldGrow: TSCGrowList<TSCDiffCharRange>;
-  var LNewGrow: TSCGrowList<TSCDiffCharRange>;
+  var LOldGrow: TGrowList<TDiffCharRange>;
+  var LNewGrow: TGrowList<TDiffCharRange>;
   LOldGrow.Init;
   LNewGrow.Init;
   var LChanged := 0;
@@ -823,9 +823,9 @@ begin
   Result := True;
 end;
 
-function BuildHunks(const ARows: TSCDiffRows): TSCDiffHunks;
+function BuildHunks(const ARows: TDiffRows): TDiffHunks;
 begin
-  var LHunks: TSCGrowList<TSCDiffHunk>;
+  var LHunks: TGrowList<TDiffHunk>;
   LHunks.Init;
   var LNextLeft := 0;
   var LNextRight := 0;
@@ -840,7 +840,7 @@ begin
       Continue;
     end;
 
-    var LHunk: TSCDiffHunk;
+    var LHunk: TDiffHunk;
     LHunk.FirstRow := I;
     LHunk.LeftStart := LNextLeft;
     LHunk.RightStart := LNextRight;
@@ -870,9 +870,9 @@ begin
   Result := LHunks.Done;
 end;
 
-function UnchangedFolds(const ARows: TSCDiffRows; const AContext: Integer): TSCDiffFolds;
+function UnchangedFolds(const ARows: TDiffRows; const AContext: Integer): TDiffFolds;
 begin
-  var LFolds: TSCGrowList<TSCDiffFold>;
+  var LFolds: TGrowList<TDiffFold>;
   LFolds.Init;
   var I := 0;
   while I <= High(ARows) do
@@ -905,7 +905,7 @@ begin
 
     if LTo - LFrom + 1 >= 2 then   // 한 줄만 숨기는 접기는 오히려 자리를 먹는다
     begin
-      var LFold: TSCDiffFold;
+      var LFold: TDiffFold;
       LFold.LeftFrom := ARows[LFrom].LeftLine;
       LFold.LeftTo := ARows[LTo].LeftLine;
       LFold.RightFrom := ARows[LFrom].RightLine;
@@ -922,8 +922,8 @@ begin
   Result := ALine.Trim = '';
 end;
 
-function DetectMovedBlocks(const ARows: TSCDiffRows; const AHunks: TSCDiffHunks;
-  const AOld, ANew: TArray<string>): TSCDiffMoves;
+function DetectMovedBlocks(const ARows: TDiffRows; const AHunks: TDiffHunks;
+  const AOld, ANew: TArray<string>): TDiffMoves;
 begin
   Result := nil;
   // 줄마다 그 줄이 든 헌크(-1 = 변경 아님). 좌우를 따로 두는 까닭 — 수정 짝 행이라도 한쪽 줄만 옮겨진 것일 수 있다.
@@ -994,7 +994,7 @@ begin
 
     var LUsed: TArray<Boolean>;
     SetLength(LUsed, Length(ANew));
-    var LMoves: TSCGrowList<TSCDiffMove>;
+    var LMoves: TGrowList<TDiffMove>;
     LMoves.Init;
     var I := 0;
     while I <= High(AOld) do
@@ -1075,7 +1075,7 @@ begin
         Continue;
       end;
 
-      var LMove: TSCDiffMove;
+      var LMove: TDiffMove;
       LMove.LeftStart := I;
       LMove.RightStart := LBestStart;
       LMove.Count := LBestCount;

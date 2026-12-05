@@ -8,7 +8,7 @@
 ///   선은 선으로 인쇄된다 — 해상도에 매이지 않고 파일 크기도 작다. A4 300dpi 한 장을
 ///   32bpp 비트맵으로 보내면 약 35MB 인데, 그리드 한 페이지의 명령 목록은 수십 KB 다.
 ///
-///   <para>주의: <b>좌표는 DIP(96DPI 논리 단위)</b>다 — <c>ISCPrintable</c> 계약과 정확히 같다.
+///   <para>주의: <b>좌표는 DIP(96DPI 논리 단위)</b>다 — <c>IPrintable</c> 계약과 정확히 같다.
 ///   <c>AddPage</c> 에 넘기는 페이지 크기도 DIP 이므로 변환이 필요 없다.</para>
 ///
 ///   <para>주의: <b>래스터 폴백이 남아 있는 까닭은 OS 버전이 아니다.</b> 최하 지원이
@@ -91,7 +91,7 @@ type
     /// <param name="APrinterName">프린터 이름. 빈 문자열이면 현재 기본 프린터.</param>
     /// <returns>인쇄한 페이지 수. 0 이면 인쇄하지 않았다(이 경로를 쓸 수 없거나 내용이 없음).</returns>
     /// <exception cref="Exception">인쇄 중 실패는 삼키지 않고 호출자에게 전파합니다.</exception>
-    class function Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+    class function Print(const ADoc: IPrintable; const AOptions: TPrintOptions;
       const APrinterName: string = ''): Integer;
 
     /// <summary>
@@ -101,7 +101,7 @@ type
     /// <param name="AOptions">여백·제목.</param>
     /// <param name="AFileName">저장할 .xps 경로.</param>
     /// <returns>기록한 페이지 수.</returns>
-    class function ExportToXps(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+    class function ExportToXps(const ADoc: IPrintable; const AOptions: TPrintOptions;
       const AFileName: string): Integer;
   end;
 
@@ -183,18 +183,18 @@ function SHCreateStreamOnFileW(pszFile: PWideChar; grfMode: DWORD;
   out ppstm: IStream): HRESULT; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
 
 { 인쇄용 WIC 팩토리 — ID2D1PrintControl 이 폰트·이미지 인코딩에 쓴다. 프로세스 공용
-  팩토리(TSCWic)를 쓴다 — 따로 들고 있으면 종료 순서 함정(SCWic 의 ReleaseFactoryAtExit)을
+  팩토리(TWic)를 쓴다 — 따로 들고 있으면 종료 순서 함정(SCWic 의 ReleaseFactoryAtExit)을
   제각각 다시 밟는다. }
 function PrintWicFactory: IWICImagingFactory;
 begin
-  Result := TSCWic.Factory;
+  Result := TWic.Factory;
   if Result = nil then
   begin
     { S_FALSE(이미 초기화)·RPC_E_CHANGED_MODE(다른 모델) 모두 진행 가능 — 결과를 보지 않는다.
-      주의: TSCWic 은 실패를 기억하므로 초기화 뒤 한 번 풀고 다시 묻는다. }
+      주의: TWic 은 실패를 기억하므로 초기화 뒤 한 번 풀고 다시 묻는다. }
     CoInitializeEx(nil, COINIT_APARTMENTTHREADED);
-    TSCWic.Release;
-    Result := TSCWic.Factory;
+    TWic.Release;
+    Result := TWic.Factory;
   end;
 end;
 
@@ -371,7 +371,7 @@ begin
 end;
 
 { Print/ExportToXps 공통 본체 — 타깃을 어떻게 만드느냐만 다르다. }
-function RunPrintJob(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
+function RunPrintJob(const ADoc: IPrintable; const AOptions: TPrintOptions;
   const APrinterName, AFileName: string): Integer;
 begin
   Result := 0;
@@ -422,7 +422,7 @@ begin
   end;
 
   { 주의: DPI 를 96 으로 고정한다 — 그러면 그리기 좌표가 그대로 DIP 이고, AddPage 에 넘기는
-    페이지 크기와 단위가 일치한다. ISCPrintable 이 96DPI 논리 단위를 쓰기로 한 것이
+    페이지 크기와 단위가 일치한다. IPrintable 이 96DPI 논리 단위를 쓰기로 한 것이
     여기서 그대로 맞아떨어진다. }
   LContext.SetDpi(CLogicalPPI, CLogicalPPI);
 
@@ -500,7 +500,7 @@ begin
   end;
 end;
 
-class function TD2DPrinter.Print(const ADoc: ISCPrintable;
+class function TD2DPrinter.Print(const ADoc: IPrintable;
   const AOptions: TPrintOptions; const APrinterName: string): Integer;
 begin
   var LName := APrinterName;
@@ -527,7 +527,7 @@ begin
   Result := RunPrintJob(ADoc, AOptions, LName, '');
 end;
 
-class function TD2DPrinter.ExportToXps(const ADoc: ISCPrintable;
+class function TD2DPrinter.ExportToXps(const ADoc: IPrintable;
   const AOptions: TPrintOptions; const AFileName: string): Integer;
 begin
   { 파일로 뽑을 때도 프린터 이름은 필요하다 — 드라이버가 인쇄 티켓의 기본값을 준다.
@@ -548,7 +548,7 @@ end;
 {$ENDREGION}
 
 { TPrintJob 에 등록할 백엔드 진입점 — 시그니처를 맞추기 위한 얇은 껍데기다. }
-function VectorPrintBackend(const ADoc: ISCPrintable;
+function VectorPrintBackend(const ADoc: IPrintable;
   const AOptions: TPrintOptions): Integer;
 begin
   Result := TD2DPrinter.Print(ADoc, AOptions);

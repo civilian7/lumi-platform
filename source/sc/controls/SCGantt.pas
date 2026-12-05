@@ -19,9 +19,9 @@ uses
   System.Types,
   System.UITypes,
   Vcl.Controls,
-  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
-  SCPrint,         { ISCPrintable — 인쇄 계약 }
+  SCPrint,         { IPrintable — 인쇄 계약 }
   SCBase,
   SCScrollControl,
   SCUIAProvider,
@@ -106,7 +106,7 @@ type
   ///   말로 옮긴 것이라, 이것이 없으면 낭독기에는 이름만 남고 <b>간트가 아니게 된다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TGantt = class(TScrollControl, ISCPrintable, ISCAccessible)
+  TGantt = class(TScrollControl, IPrintable, ISCAccessible)
   private
     FDayWidth: Integer;
     FRowHeight: Integer;
@@ -180,9 +180,9 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    { ISCPrintable — 작업은 세로로, 기간은 가로로 나눠 찍는다. }
+    { IPrintable — 작업은 세로로, 기간은 가로로 나눠 찍는다. }
     /// <summary>
-    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>ISCPrintable</c>).
+    ///   주어진 지면에 맞춰 인쇄 배치를 계산하고 총 페이지 수를 돌려줍니다(<c>IPrintable</c>).
     /// </summary>
     /// <param name="APage">지면 정보.</param>
     /// <returns>총 페이지 수(작업 페이지 수 × 기간 페이지 수). 작업이 없으면 0.</returns>
@@ -192,30 +192,30 @@ type
     ///   페이지 순서는 "같은 작업 묶음의 기간을 먼저" 입니다(왼쪽에서 오른쪽으로 이어 붙이면 한 줄이 됩니다).
     /// </remarks>
     function  PreparePrint(const APage: TPrintPageInfo): Integer;
-    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
+    /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>IPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 작업 목록(Selection FragmentRoot + 작업 프래그먼트). }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1194,7 +1194,7 @@ end;
 
 {$REGION 'TGantt — ISCAccessible'}
 
-function TGantt.UIARole: TSCUIARole;
+function TGantt.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -1213,7 +1213,7 @@ begin
   Result := '';
 end;
 
-function TGantt.UIAPatterns: TSCUIAPatterns;
+function TGantt.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
@@ -1228,7 +1228,7 @@ begin
   // 목록 루트는 Invoke 대상이 아니다.
 end;
 
-function TGantt.UIAToggleState: TSCUIAToggle;
+function TGantt.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1248,7 +1248,7 @@ begin
   // no-op.
 end;
 
-function TGantt.UIAElements: TSCUIAElements;
+function TGantt.UIAElements: TUIAElements;
 begin
   Result := nil;
   if FTasks.Count = 0 then
@@ -1293,7 +1293,7 @@ begin
     var LTopLeft := ClientToScreen(LRect.TopLeft);
     var LBotRight := ClientToScreen(LRect.BottomRight);
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := I;
     LElement.Role := urListItem;
     LElement.Name := LTask.Caption;
@@ -1367,9 +1367,9 @@ begin
   // 작업은 체크 상태가 없다.
 end;
 
-function TGantt.UIARange: TSCUIARange;
+function TGantt.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGantt.UIARangeSetValue(const AValue: Double);

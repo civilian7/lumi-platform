@@ -53,7 +53,7 @@ type
   TSplitPanel = class;
 
   /// <summary>헤더 스트립 그룹 프로퍼티. 값은 소유 패널의 F필드/사설 세터에 위임한다.</summary>
-  TSplitHeader = class(TSCProperty)
+  TSplitHeader = class(TProperty)
   private
     FPanel: TSplitPanel;
     function  GetCaption: string;
@@ -80,7 +80,7 @@ type
   end;
 
   /// <summary>푸터 스트립 그룹 프로퍼티. 값은 소유 패널의 F필드/사설 세터에 위임한다.</summary>
-  TSplitFooter = class(TSCProperty)
+  TSplitFooter = class(TProperty)
   private
     FPanel: TSplitPanel;
     function  GetCaption: string;
@@ -221,7 +221,7 @@ type
     { ISCAccessible — 헤더/푸터 스트립만 자식 요소로 내보낸다. 역할(urGroup)·읽기전용 등 나머지는
       TCustomContainer 기본 구현 그대로 쓴다. }
     function  UIAName: string; override;
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAElements: TUIAElements; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -1400,7 +1400,7 @@ begin
   end;
 end;
 
-function TSplitPanel.UIAElements: TSCUIAElements;
+function TSplitPanel.UIAElements: TUIAElements;
 begin
   { 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 헤더(있으면)·pane0·pane1 을
     값복사 스냅샷으로 노출한다 — 헤더는 HWND 없는 페인트 스트립이라 OS 가 스스로 발견하지
@@ -1432,7 +1432,7 @@ begin
 
   if FShowHeader and (EffectiveHeaderHeight > 0) then
   begin
-    var LHeader := Default(TSCUIAElement);
+    var LHeader := Default(TUIAElement);
     LHeader.Id := 0;
     LHeader.Role := urText;
     LHeader.Name := FHeaderCaption;
@@ -1450,7 +1450,7 @@ begin
 
   if FShowFooter and (EffectiveFooterHeight > 0) then
   begin
-    var LFooter := Default(TSCUIAElement);
+    var LFooter := Default(TUIAElement);
     LFooter.Id := 1;
     LFooter.Role := urText;
     LFooter.Name := FFooterCaption;

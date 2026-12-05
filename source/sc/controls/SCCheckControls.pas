@@ -32,7 +32,7 @@ type
   ///   테마 적용 체크박스. TSCCustomControl 기반 D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TCheckBox = class(TButtonControl, ISCAccessible, ISCErrorState, ISCValidatable)
+  TCheckBox = class(TButtonControl, ISCAccessible, IErrorState, IValidatable)
   private
     FAllowGrayed: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -48,7 +48,7 @@ type
     FRequired: Boolean;
     FOnValidate: TValidateInputEvent;
   private
-    { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
+    { IErrorState · IValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
     function  GetErrorText: string;
     function  ValidateInput(out AError: string): Boolean;
@@ -93,24 +93,24 @@ type
     procedure ApplyLanguage; override;
 
     // ISCAccessible
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -143,11 +143,11 @@ type
     ///   세 상태를 구분해야 하면 <see cref="State"/> 를 본다.
     /// </remarks>
     property Checked: Boolean read GetChecked write SetChecked default False;
-    /// <summary>검증 실패 사유(<c>ISCErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
+    /// <summary>검증 실패 사유(<c>IErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
     property ErrorText: string read FErrorText write SetErrorText;
     /// <summary>True 면 켜져 있어야 합니다 — 약관 동의처럼 확인이 필요한 항목. 저장 시점 검증에 걸립니다.</summary>
     property Required: Boolean read FRequired write FRequired default False;
-    /// <summary>앱 규칙(<c>ISCValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
+    /// <summary>앱 규칙(<c>IValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
     property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     property Enabled;
     /// <summary>
@@ -230,24 +230,24 @@ type
     procedure ApplyLanguage; override;
 
     // ISCAccessible — UIA 라디오버튼(SelectionItem 항목 자체).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -373,24 +373,24 @@ type
     procedure ApplyLanguage; override;
 
     // ISCAccessible — UIA 그룹 컨테이너(캡션을 Name 으로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -487,25 +487,25 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — UIA 그룹 컨테이너(자식 라디오는 각자 프로바이더로 노출).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -924,7 +924,7 @@ begin
   end;
 end;
 
-function TCheckBox.UIARole: TSCUIARole;
+function TCheckBox.UIARole: TUIARole;
 begin
   Result := urCheckBox;
 end;
@@ -939,7 +939,7 @@ begin
   Result := '';
 end;
 
-function TCheckBox.UIAPatterns: TSCUIAPatterns;
+function TCheckBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [upToggle];
 end;
@@ -954,7 +954,7 @@ begin
   // 체크박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TCheckBox.UIAToggleState: TSCUIAToggle;
+function TCheckBox.UIAToggleState: TUIAToggle;
 begin
   { 부분 선택은 UIA 에도 그대로 전한다 — 스크린리더가 "일부 선택"으로 읽는다. }
   if FState = cbGrayed then
@@ -992,7 +992,7 @@ begin
   // 체크박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TCheckBox.UIAElements: TSCUIAElements;
+function TCheckBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1028,10 +1028,10 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TCheckBox.UIARange: TSCUIARange;
+function TCheckBox.UIARange: TUIARange;
 begin
   // 체크박스는 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCheckBox.UIARangeSetValue(const AValue: Double);
@@ -1334,7 +1334,7 @@ begin
   end;
 end;
 
-function TRadioButton.UIARole: TSCUIARole;
+function TRadioButton.UIARole: TUIARole;
 begin
   Result := urRadioButton;
 end;
@@ -1349,7 +1349,7 @@ begin
   Result := '';
 end;
 
-function TRadioButton.UIAPatterns: TSCUIAPatterns;
+function TRadioButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelectionItem];
 end;
@@ -1364,7 +1364,7 @@ begin
   // 라디오버튼은 SelectionItem 으로 선택한다(Invoke 패턴 미광고).
 end;
 
-function TRadioButton.UIAToggleState: TSCUIAToggle;
+function TRadioButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1384,7 +1384,7 @@ begin
   // Value 패턴 미광고 — no-op.
 end;
 
-function TRadioButton.UIAElements: TSCUIAElements;
+function TRadioButton.UIAElements: TUIAElements;
 begin
   // 단일요소 — 내부 요소 없음.
   Result := nil;
@@ -1425,10 +1425,10 @@ begin
   // 단일요소 — 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TRadioButton.UIARange: TSCUIARange;
+function TRadioButton.UIARange: TUIARange;
 begin
   // 라디오버튼은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TRadioButton.UIARangeSetValue(const AValue: Double);
@@ -1830,7 +1830,7 @@ begin
   RecalcCaptionHeight;
 end;
 
-function TGroupBox.UIARole: TSCUIARole;
+function TGroupBox.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -1853,7 +1853,7 @@ begin
   Result := '';
 end;
 
-function TGroupBox.UIAPatterns: TSCUIAPatterns;
+function TGroupBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -1868,7 +1868,7 @@ begin
   // 그룹박스는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAToggleState: TSCUIAToggle;
+function TGroupBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1888,7 +1888,7 @@ begin
   // 그룹박스는 Value 패턴 미지원 — 무동작.
 end;
 
-function TGroupBox.UIAElements: TSCUIAElements;
+function TGroupBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1923,9 +1923,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TGroupBox.UIARange: TSCUIARange;
+function TGroupBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TGroupBox.UIARangeSetValue(const AValue: Double);
@@ -2107,7 +2107,7 @@ begin
   ArrangeButtons;
 end;
 
-function TRadioButtonGroup.UIARole: TSCUIARole;
+function TRadioButtonGroup.UIARole: TUIARole;
 begin
   Result := urGroup;
 end;
@@ -2127,7 +2127,7 @@ begin
   Result := FItemIndex;
 end;
 
-function TRadioButtonGroup.UIAPatterns: TSCUIAPatterns;
+function TRadioButtonGroup.UIAPatterns: TUIAPatterns;
 begin
   // 그룹 컨테이너 자체는 패턴 없음 — 자식 라디오가 SelectionItem 을 노출한다.
   Result := [];
@@ -2143,7 +2143,7 @@ begin
   // 컨테이너 — Invoke 대상 아님(no-op).
 end;
 
-function TRadioButtonGroup.UIAToggleState: TSCUIAToggle;
+function TRadioButtonGroup.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2163,7 +2163,7 @@ begin
   // no-op.
 end;
 
-function TRadioButtonGroup.UIAElements: TSCUIAElements;
+function TRadioButtonGroup.UIAElements: TUIAElements;
 begin
   // 자식 라디오버튼(TRadioButton)이 각자 프로바이더로 노출되므로 내부 요소 스냅샷 불요.
   Result := nil;
@@ -2200,10 +2200,10 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TRadioButtonGroup.UIARange: TSCUIARange;
+function TRadioButtonGroup.UIARange: TUIARange;
 begin
   // 라디오 그룹은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TRadioButtonGroup.UIARangeSetValue(const AValue: Double);

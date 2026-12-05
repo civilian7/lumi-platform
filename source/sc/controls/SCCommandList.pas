@@ -9,7 +9,7 @@
 ///   항목을 추가하면 그것이 곧 명령이고, 툴바·메뉴는 <c>CommandName</c> 만 적으면 됩니다.</para>
 ///
 ///   <para>주의: <b>등록 대상 스코프</b>는 <see cref="TCommandList.Scope"/> 로 정합니다. 기본은
-///   <c>cskForm</c> — Owner 사슬에서 가장 가까운 <c>ISCCommandScope</c>(보통 <c>TSCForm</c>)를
+///   <c>cskForm</c> — Owner 사슬에서 가장 가까운 <c>ICommandScope</c>(보통 <c>TSCForm</c>)를
 ///   찾아 거기에 넣습니다. 폼이 없으면 전역으로 폴백합니다.</para>
 ///
 ///   <para>주의: <b>수명</b>: 이 컴포넌트가 사라지면 등록했던 명령도 <b>지웁니다</b>. 그러지 않으면
@@ -233,7 +233,7 @@ type
     ///   등록 대상 매니저를 돌려줍니다.
     /// </summary>
     /// <remarks>
-    ///   <c>cskForm</c> 이면 Owner 사슬에서 가장 가까운 <c>ISCCommandScope</c> 를 찾고,
+    ///   <c>cskForm</c> 이면 Owner 사슬에서 가장 가까운 <c>ICommandScope</c> 를 찾고,
     ///   없으면 전역으로 폴백합니다.
     /// </remarks>
     function  TargetManager: TCommandManager;
@@ -828,8 +828,8 @@ begin
   var LOwner: TComponent := Owner;
   while Assigned(LOwner) do
   begin
-    var LScope: ISCCommandScope;
-    if Supports(LOwner, ISCCommandScope, LScope) then
+    var LScope: ICommandScope;
+    if Supports(LOwner, ICommandScope, LScope) then
     begin
       var LMgr := LScope.CommandScope;
       if Assigned(LMgr) then

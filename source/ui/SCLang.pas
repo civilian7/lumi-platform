@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   다국어 지원 모듈. 외부 .lang 파일 기반. 클래스 싱글턴 TSCLang.Instance 로 구성하며,
+///   다국어 지원 모듈. 외부 .lang 파일 기반. 클래스 싱글턴 TLang.Instance 로 구성하며,
 ///   기존 SLang/SLangDef 등 자유함수는 Instance 로 위임하는 얇은 래퍼로 하위호환 유지한다.
 /// </summary>
 unit SCLang;
@@ -25,7 +25,7 @@ type
   ///   <c>resourcestring</c> 하나를 그 주소(<see cref="PResStringRec"/>)와 등록 키 이름으로 짝짓는 항목.
   ///   생성기가 유닛의 <c>resourcestring</c> 블록을 훑어 이 배열을 만들어 <see cref="SCRegisterResStrings"/> 에 넘긴다.
   /// </summary>
-  TSCResStringItem = record
+  TResStringItem = record
     /// <summary><c>@문자열상수</c> 로 얻는 리소스 문자열 주소. 프로세스 내내 고유·불변이라 딕셔너리 키로 쓴다.</summary>
     Res: PResStringRec;
     /// <summary>유닛 내 식별자 이름(예: <c>SFileNotFound</c>). 최종 키는 <c>유닛명.Name</c>.</summary>
@@ -33,9 +33,9 @@ type
   end;
 
   /// <summary>다국어(i18n) 싱글턴. 스레드세이프. Instance 로 접근.</summary>
-  TSCLang = class
+  TLang = class
   strict private
-    class var FInstance: TSCLang;
+    class var FInstance: TLang;
     class constructor Create;
     class destructor Destroy;
   private
@@ -93,7 +93,7 @@ type
     destructor Destroy; override;
 
     /// <summary>전역 싱글턴 인스턴스.</summary>
-    class property Instance: TSCLang read FInstance;
+    class property Instance: TLang read FInstance;
 
     /// <summary>사용 가능한 언어 목록 (코드, 표시이름) 쌍 배열.</summary>
     function  Available: TArray<TPair<string, string>>;
@@ -128,7 +128,7 @@ type
     /// <param name="AUnitName">등록 유닛명(키 접두어). 보통 생성기가 소스 파일명에서 뽑는다.</param>
     /// <param name="AItems">그 유닛의 resourcestring 주소·식별자 쌍 목록.</param>
     /// <remarks>동일 주소를 다시 등록하면 이전 키를 덮어씁니다(재실행에 안전).</remarks>
-    procedure RegisterResStrings(const AUnitName: string; const AItems: array of TSCResStringItem);
+    procedure RegisterResStrings(const AUnitName: string; const AItems: array of TResStringItem);
     /// <summary>
     ///   <see cref="RegisterResStrings"/> 로 등록한 주소들을 표에서 제거합니다. 등록 유닛이
     ///   담긴 BPL 이 언로드될 때(<c>UnloadPackage</c>) 반드시 호출해야 합니다.
@@ -139,7 +139,7 @@ type
     ///   나중에 같은 주소에 매핑된 다른 모듈의 <c>resourcestring</c> 이 엉뚱한 키로 해석됩니다.
     ///   등록되지 않은 항목이 섞여 있어도 무시하므로 중복 호출은 안전합니다.
     /// </remarks>
-    procedure UnregisterResStrings(const AItems: array of TSCResStringItem);
+    procedure UnregisterResStrings(const AItems: array of TResStringItem);
 
     /// <summary>키의 지역화 문자열. 없으면 '[key]'.</summary>
     function  Localize(const AKey: string): string; overload;
@@ -173,7 +173,7 @@ type
     procedure ExportMissingKeys(const AFileName: string);
   end;
 
-{$REGION 'backward-compat free functions (TSCLang.Instance 위임)'}
+{$REGION 'backward-compat free functions (TLang.Instance 위임)'}
 /// <summary>언어 파일과 언어별 폴더에서 찾은 (코드, 표시 이름) 쌍을 코드순으로 반환한다.</summary>
 function AvailableLanguages: TArray<TPair<string, string>>;
 /// <summary>앱 설정의 언어 값을 실제 언어 코드로 푼다.</summary>
@@ -224,24 +224,24 @@ procedure ExportMissingKeys(const AFileName: string);
 
 {$REGION 'resourcestring 브리지 (SRes / SCRegisterResStrings)'}
 /// <summary>
-///   유닛 하나의 <c>resourcestring</c> 등록표를 채운다(<see cref="TSCLang.RegisterResStrings"/> 위임).
+///   유닛 하나의 <c>resourcestring</c> 등록표를 채운다(<see cref="TLang.RegisterResStrings"/> 위임).
 ///   생성기가 각 유닛 초기화부(주로 <c>initialization</c>)에서 호출하도록 만든다.
 /// </summary>
 /// <param name="AUnitName">등록 유닛명. 최종 키 접두어(<c>유닛명.식별자</c>)로 쓰인다.</param>
 /// <param name="AItems">그 유닛의 resourcestring 주소·식별자 쌍 목록.</param>
-procedure SCRegisterResStrings(const AUnitName: string; const AItems: array of TSCResStringItem);
+procedure SCRegisterResStrings(const AUnitName: string; const AItems: array of TResStringItem);
 /// <summary>
-///   등록표에서 해당 주소들을 지운다(<see cref="TSCLang.UnregisterResStrings"/> 위임).
+///   등록표에서 해당 주소들을 지운다(<see cref="TLang.UnregisterResStrings"/> 위임).
 ///   생성기가 각 등록 유닛의 <c>finalization</c> 에서 호출하도록 만든다 — BPL 이 언로드된
 ///   뒤에도 항목이 남아 있으면 같은 주소에 매핑되는 다른 모듈의 문자열이 엉뚱한 키로 해석된다.
 /// </summary>
 /// <param name="AItems">등록 때 넘긴 것과 같은 목록.</param>
-procedure SCUnregisterResStrings(const AItems: array of TSCResStringItem);
+procedure SCUnregisterResStrings(const AItems: array of TResStringItem);
 
 /// <summary>
 ///   <c>resourcestring</c> 을 현재 언어로 해석한다.
 ///   <c>resourcestring</c> 자체는 컴파일 타임 리소스라 런타임에 못 바꾸므로, 주소로 키를 찾아
-///   <see cref="SLang"/> 과 같은 저장소(<see cref="TSCLang"/>)에 묻는 우회가 필요하다
+///   <see cref="SLang"/> 과 같은 저장소(<see cref="TLang"/>)에 묻는 우회가 필요하다
 ///   (DevExpress 의 <c>cxGetResourceString</c> 과 같은 구조). RTL 자신도 <c>LoadResString(@SW10VersionStr)</c>
 ///   처럼 <c>PResStringRec</c> 를 표준으로 쓴다.
 /// </summary>
@@ -287,20 +287,20 @@ begin
   end;
 end;
 
-{$REGION 'TSCLang'}
-class constructor TSCLang.Create;
+{$REGION 'TLang'}
+class constructor TLang.Create;
 begin
-  FInstance := TSCLang.Create;
+  FInstance := TLang.Create;
 end;
 
-class destructor TSCLang.Destroy;
+class destructor TLang.Destroy;
 begin
   { FreeAndNil — 종료 순서상 이 뒤에 Instance 를 만지는 코드가 있을 수 있다
     (등록 유닛의 finalization). nil 로 두면 그쪽에서 Assigned 로 걸러낼 수 있다. }
   FreeAndNil(FInstance);
 end;
 
-constructor TSCLang.Create;
+constructor TLang.Create;
 begin
   inherited Create;
   FLangCode := 'ko';
@@ -318,7 +318,7 @@ begin
   ApplyBuiltinDefaults;
 end;
 
-procedure TSCLang.ApplyBuiltinDefaults;
+procedure TLang.ApplyBuiltinDefaults;
 
   procedure Put(const AKey, AValue: string);
   begin
@@ -349,7 +349,7 @@ begin
   Put('system.font.mono', 'Consolas');
 end;
 
-destructor TSCLang.Destroy;
+destructor TLang.Destroy;
 begin
   { FObservers 는 TDictionary<Integer, TProc> — TProc 는 IInterface 형식 anonymous method.
     RefCount 해제 시 captured object 가 stale 이면 cascade. try/except 로 swallow. }
@@ -391,7 +391,7 @@ begin
   inherited;
 end;
 
-function TSCLang.Available: TArray<TPair<string, string>>;
+function TLang.Available: TArray<TPair<string, string>>;
 
   { 머리(주석·지시자)에서 @lang= 을 찾는다. 첫 키 줄을 만나면 멈춘다 — 수만 줄짜리 파일을 끝까지 읽지 않게. }
   function ReadLangName(const AFile: string): string;
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-procedure TSCLang.EnsureLoaded;
+procedure TLang.EnsureLoaded;
 begin
   // 조회마다 오는 길이다 — 이미 읽었으면 잠금 없이 돌아간다.
   if FAutoLoaded then
@@ -517,7 +517,7 @@ begin
   Change(FLangCode);
 end;
 
-procedure TSCLang.Change(const ALangCode: string);
+procedure TLang.Change(const ALangCode: string);
 begin
   { 명시적으로 언어를 정했으면 자동 로드는 할 일이 없다. 파일이 없어 아래에서 돌아가도
     마찬가지다 — 앱이 고른 언어를 못 읽는 상황에서 기본 언어를 몰래 끼워 넣지 않는다. }
@@ -602,17 +602,17 @@ begin
     LCb();
 end;
 
-function TSCLang.CurrentName: string;
+function TLang.CurrentName: string;
 begin
   Result := FLangName;
 end;
 
-function TSCLang.CurrentCode: string;
+function TLang.CurrentCode: string;
 begin
   Result := FLangCode;
 end;
 
-procedure TSCLang.ExportDefault(const AFileName: string);
+procedure TLang.ExportDefault(const AFileName: string);
 begin
   { FMap 스냅샷은 락 안에서만 뜨고, 파일 IO는 락 밖에서 수행 —
     Change 의 FMap.Clear/스왑과 경합해도 freed 딕셔너리를 순회하지 않도록 보호 }
@@ -653,13 +653,13 @@ begin
   end;
 end;
 
-procedure TSCLang.Init;
+procedure TLang.Init;
 begin
   { 기본값 ko — DPR에서 설정된 언어 코드로 호출 }
   Change('ko');
 end;
 
-function TSCLang.DictJs(const AKeys: array of string): string;
+function TLang.DictJs(const AKeys: array of string): string;
 begin
   var LSB := TStringBuilder.Create(512);
   try
@@ -683,7 +683,7 @@ begin
   end;
 end;
 
-function TSCLang.Map: TDictionary<string, string>;
+function TLang.Map: TDictionary<string, string>;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -693,7 +693,7 @@ begin
   end;
 end;
 
-procedure TSCLang.InvalidateResCacheLocked;
+procedure TLang.InvalidateResCacheLocked;
 begin
   FReadLock.BeginWrite;
   try
@@ -703,7 +703,7 @@ begin
   end;
 end;
 
-procedure TSCLang.LoadFile(const AFileName: string);
+procedure TLang.LoadFile(const AFileName: string);
 begin
   var LRead := TDictionary<string, string>.Create;
   try
@@ -736,7 +736,7 @@ begin
   end;
 end;
 
-class procedure TSCLang.ParseFile(const AFileName: string; AInto: TDictionary<string, string>;
+class procedure TLang.ParseFile(const AFileName: string; AInto: TDictionary<string, string>;
   var ALangName: string);
 begin
   if not FileExists(AFileName) then
@@ -787,7 +787,7 @@ begin
   end;
 end;
 
-procedure TSCLang.RecordMissing(const AKey: string);
+procedure TLang.RecordMissing(const AKey: string);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -800,7 +800,7 @@ begin
   end;
 end;
 
-function TSCLang.RegisterObserver(ACallback: TProc): Integer;
+function TLang.RegisterObserver(ACallback: TProc): Integer;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -812,7 +812,7 @@ begin
   end;
 end;
 
-procedure TSCLang.UnregisterObserver(AId: Integer);
+procedure TLang.UnregisterObserver(AId: Integer);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -823,7 +823,7 @@ begin
   end;
 end;
 
-procedure TSCLang.RegisterResStrings(const AUnitName: string; const AItems: array of TSCResStringItem);
+procedure TLang.RegisterResStrings(const AUnitName: string; const AItems: array of TResStringItem);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -839,7 +839,7 @@ begin
   end;
 end;
 
-procedure TSCLang.UnregisterResStrings(const AItems: array of TSCResStringItem);
+procedure TLang.UnregisterResStrings(const AItems: array of TResStringItem);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -855,7 +855,7 @@ begin
   end;
 end;
 
-function TSCLang.Localize(const AKey: string): string;
+function TLang.Localize(const AKey: string): string;
 begin
   EnsureLoaded;
 
@@ -878,7 +878,7 @@ begin
   end;
 end;
 
-function TSCLang.Localize(const AKey: string; const AArgs: array of const): string;
+function TLang.Localize(const AKey: string; const AArgs: array of const): string;
 begin
   { 번역문에 잘못된/여분의 % 서식지정자가 있으면 Format 이 EConvertError 를 던진다.
     실패 시 서식화 전 원문을 반환해 예외가 UI 로 전파되지 않게 한다. }
@@ -893,7 +893,7 @@ begin
   end;
 end;
 
-function TSCLang.LocalizeDef(const AKey, ADefault: string): string;
+function TLang.LocalizeDef(const AKey, ADefault: string): string;
 begin
   EnsureLoaded;
 
@@ -909,7 +909,7 @@ begin
     Result := ADefault;
 end;
 
-function TSCLang.LocalizeDef(const AKey, ADefault: string; const AArgs: array of const): string;
+function TLang.LocalizeDef(const AKey, ADefault: string; const AArgs: array of const): string;
 begin
   { 번역문에 잘못된/여분의 % 서식지정자가 있으면 Format 이 예외를 던진다.
     실패 시 서식화 전 원문을 반환한다. }
@@ -924,7 +924,7 @@ begin
   end;
 end;
 
-function TSCLang.ResolveResString(ARes: PResStringRec): string;
+function TLang.ResolveResString(ARes: PResStringRec): string;
 begin
   { 0) 같은 주소를 이미 풀어 둔 적이 있으면 그 글자를 바로 준다 — 읽기 잠금 하나와 주소 조회 한 번이다. }
   var LCached: Boolean;
@@ -985,7 +985,7 @@ begin
   end;
 end;
 
-function TSCLang.HasKey(const AKey: string): Boolean;
+function TLang.HasKey(const AKey: string): Boolean;
 begin
   EnsureLoaded;
 
@@ -997,7 +997,7 @@ begin
   end;
 end;
 
-procedure TSCLang.SetTrackMissingKeys(AEnabled: Boolean);
+procedure TLang.SetTrackMissingKeys(AEnabled: Boolean);
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -1014,7 +1014,7 @@ begin
   end;
 end;
 
-function TSCLang.MissingKeys: TArray<string>;
+function TLang.MissingKeys: TArray<string>;
 begin
   System.TMonitor.Enter(FLock);
   try
@@ -1029,7 +1029,7 @@ begin
   TArray.Sort<string>(Result);
 end;
 
-procedure TSCLang.ExportMissingKeys(const AFileName: string);
+procedure TLang.ExportMissingKeys(const AFileName: string);
 begin
   var LKeys := MissingKeys;
   var LSB := TStringBuilder.Create;
@@ -1049,7 +1049,7 @@ end;
 {$REGION 'backward-compat free functions'}
 function AvailableLanguages: TArray<TPair<string, string>>;
 begin
-  Result := TSCLang.Instance.Available;
+  Result := TLang.Instance.Available;
 end;
 
 function SCResolveLanguage(const ASetting: string): string;
@@ -1075,129 +1075,129 @@ end;
 
 procedure ChangeLanguage(const ALangCode: string);
 begin
-  TSCLang.Instance.Change(ALangCode);
+  TLang.Instance.Change(ALangCode);
 end;
 
 function CurrentLang: string;
 begin
-  Result := TSCLang.Instance.CurrentName;
+  Result := TLang.Instance.CurrentName;
 end;
 
 function CurrentLangCode: string;
 begin
-  Result := TSCLang.Instance.CurrentCode;
+  Result := TLang.Instance.CurrentCode;
 end;
 
 procedure ExportDefaultLang(const AFileName: string);
 begin
-  TSCLang.Instance.ExportDefault(AFileName);
+  TLang.Instance.ExportDefault(AFileName);
 end;
 
 procedure InitLang;
 begin
-  TSCLang.Instance.Init;
+  TLang.Instance.Init;
 end;
 
 function LangDictJs(const AKeys: array of string): string;
 begin
-  Result := TSCLang.Instance.DictJs(AKeys);
+  Result := TLang.Instance.DictJs(AKeys);
 end;
 
 function LangMap: TDictionary<string, string>;
 begin
-  Result := TSCLang.Instance.Map;
+  Result := TLang.Instance.Map;
 end;
 
 procedure LoadLangFile(const AFileName: string);
 begin
-  TSCLang.Instance.LoadFile(AFileName);
+  TLang.Instance.LoadFile(AFileName);
 end;
 
 function RegisterLanguageObserver(ACallback: TProc): Integer;
 begin
-  Result := TSCLang.Instance.RegisterObserver(ACallback);
+  Result := TLang.Instance.RegisterObserver(ACallback);
 end;
 
 procedure UnregisterLanguageObserver(AId: Integer);
 begin
-  TSCLang.Instance.UnregisterObserver(AId);
+  TLang.Instance.UnregisterObserver(AId);
 end;
 
 function SLang(const AKey: string): string;
 begin
-  Result := TSCLang.Instance.Localize(AKey);
+  Result := TLang.Instance.Localize(AKey);
 end;
 
 function SLang(const AKey: string; const AArgs: array of const): string;
 begin
-  Result := TSCLang.Instance.Localize(AKey, AArgs);
+  Result := TLang.Instance.Localize(AKey, AArgs);
 end;
 
 function SLangDef(const AKey, ADefault: string): string;
 begin
-  Result := TSCLang.Instance.LocalizeDef(AKey, ADefault);
+  Result := TLang.Instance.LocalizeDef(AKey, ADefault);
 end;
 
 function SLangDef(const AKey, ADefault: string; const AArgs: array of const): string;
 begin
-  Result := TSCLang.Instance.LocalizeDef(AKey, ADefault, AArgs);
+  Result := TLang.Instance.LocalizeDef(AKey, ADefault, AArgs);
 end;
 
 function HasLangKey(const AKey: string): Boolean;
 begin
-  Result := TSCLang.Instance.HasKey(AKey);
+  Result := TLang.Instance.HasKey(AKey);
 end;
 
 procedure SetTrackMissingKeys(AEnabled: Boolean);
 begin
-  TSCLang.Instance.SetTrackMissingKeys(AEnabled);
+  TLang.Instance.SetTrackMissingKeys(AEnabled);
 end;
 
 function MissingLangKeys: TArray<string>;
 begin
-  Result := TSCLang.Instance.MissingKeys;
+  Result := TLang.Instance.MissingKeys;
 end;
 
 procedure ExportMissingKeys(const AFileName: string);
 begin
-  TSCLang.Instance.ExportMissingKeys(AFileName);
+  TLang.Instance.ExportMissingKeys(AFileName);
 end;
 {$ENDREGION}
 
 {$REGION 'resourcestring 브리지 (SRes / SCRegisterResStrings)'}
-procedure SCRegisterResStrings(const AUnitName: string; const AItems: array of TSCResStringItem);
+procedure SCRegisterResStrings(const AUnitName: string; const AItems: array of TResStringItem);
 begin
-  TSCLang.Instance.RegisterResStrings(AUnitName, AItems);
+  TLang.Instance.RegisterResStrings(AUnitName, AItems);
 end;
 
-procedure SCUnregisterResStrings(const AItems: array of TSCResStringItem);
+procedure SCUnregisterResStrings(const AItems: array of TResStringItem);
 begin
   { 등록 유닛의 finalization 에서 불린다. 정적 링크·BPL 어느 쪽이든 SCLang 이 먼저
     초기화되므로 나중에 끝나지만, 종료 순서를 단정하지 않고 확인한다. }
-  if not Assigned(TSCLang.Instance) then
+  if not Assigned(TLang.Instance) then
   begin
     Exit;
   end;
 
-  TSCLang.Instance.UnregisterResStrings(AItems);
+  TLang.Instance.UnregisterResStrings(AItems);
 end;
 
 function SRes(ARes: PResStringRec): string;
 begin
   { 주의: 인스턴스가 없으면(초기화 전에 이르게 불렸거나 class destructor 로 이미 내려간 뒤)
     nil 역참조 대신 컴파일된 원문으로 폴백한다. }
-  if not Assigned(TSCLang.Instance) then
+  if not Assigned(TLang.Instance) then
   begin
     Exit(LoadResString(ARes));
   end;
 
-  Result := TSCLang.Instance.ResolveResString(ARes);
+  Result := TLang.Instance.ResolveResString(ARes);
 end;
 
 function SRes(ARes: PResStringRec; const AArgs: array of const): string;
 begin
   { 주의: 인스턴스가 없으면 컴파일된 원문을 그대로 서식화해 돌려준다(아래와 동일한 이유). }
-  if not Assigned(TSCLang.Instance) then
+  if not Assigned(TLang.Instance) then
   begin
     Exit(Format(LoadResString(ARes), AArgs));
   end;

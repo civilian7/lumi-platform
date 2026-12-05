@@ -1,5 +1,5 @@
 ﻿/// <summary>네이티브 설정 프레임워크 — 선언적 스키마 모델.
-///   앱은 fluent 빌더로 섹션/필드 스키마를 작성하고 ISCSettingsStore 어댑터만 제공한다.
+///   앱은 fluent 빌더로 섹션/필드 스키마를 작성하고 ISettingsStore 어댑터만 제공한다.
 ///   렌더링 컴포넌트(TSettingsForm)는 이 스키마와 저장소에 무관하게 동작 → 전 앱 재사용.
 ///   범용 — 향후 COMPONENT(FBControls) 이관 예정.</summary>
 unit SCSettingsModel;
@@ -91,9 +91,9 @@ type
 
   TSettingsSchema = TArray<TSettingsSection>;
 
-  /// <summary>설정 저장소 추상화 — 앱이 TSCSettings 등으로 어댑터 구현.
+  /// <summary>설정 저장소 추상화 — 앱이 TSettings 등으로 어댑터 구현.
   ///   컴포넌트는 이 인터페이스로만 읽기/쓰기 → 저장소 무관.</summary>
-  ISCSettingsStore = interface
+  ISettingsStore = interface
     ['{6F2A9C41-3B7D-4E58-9A1C-2D8E0F5B4A63}']
     /// <summary>지정한 키의 문자열 값을 읽는다. 키가 없으면 <c>ADefault</c>를 반환한다.</summary>
     function GetValue(const AKey, ADefault: string): string;

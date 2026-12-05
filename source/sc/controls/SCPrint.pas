@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   라이브러리 공용 인쇄 인프라. 컨트롤이 <see cref="ISCPrintable"/> 하나만 구현하면
+///   라이브러리 공용 인쇄 인프라. 컨트롤이 <see cref="IPrintable"/> 하나만 구현하면
 ///   <b>인쇄·미리보기</b>를 함께 얻습니다.
 /// </summary>
 /// <remarks>
@@ -42,7 +42,7 @@ const
   ///   주의: <b>이것이 기본 용지다 — 「가정」이 아니라 <u>이름 있는 기본값</u>이다.</b>
   ///   픽셀 상수(2480×3508)를 구현부에 박으면 그 숫자가 A4 라는 것도 <b>왜 그 값인지도</b>
   ///   밖에서 알 수 없다. 문서가 제 용지를 아는 경우
-  ///   (<see cref="ISCPrintPaper"/>)에는 그쪽이 이긴다.
+  ///   (<see cref="IPrintPaper"/>)에는 그쪽이 이긴다.
   /// </remarks>
   SC_PAPER_A4_WIDTH_MM = 210.0;
   /// <summary>A4 용지 높이(mm).</summary>
@@ -82,7 +82,7 @@ type
   ///   (<see cref="TPrintJob.ResetAuthorization"/> 로 다시 묻는다), 구현체가 원격 서버를
   ///   부른다면 실패·지연을 스스로 다뤄야 한다 — 여기서 예외를 던지면 <b>거부로 처리</b>된다.
   /// </remarks>
-  ISCPrintAuthority = interface
+  IPrintAuthority = interface
     ['{3F5A9C21-7E64-4B08-A1D3-6C90E2B75418}']
     /// <summary>이 출력을 해도 되는지 판정한다.</summary>
     /// <param name="ATitle">문서 제목 — 감사 기록용.</param>
@@ -169,7 +169,7 @@ type
   /// <summary>
   ///   인쇄할 수 있는 것 — 컨트롤이 구현한다.
   /// </summary>
-  ISCPrintable = interface
+  IPrintable = interface
     ['{6C1E3A94-5D72-4F18-9E30-7A5B2C8D4110}']
     /// <summary>
     ///   주어진 지면에 맞춰 배치를 계산하고 <b>총 페이지 수</b>를 돌려준다.
@@ -192,7 +192,7 @@ type
   ///   <b>제 용지를 아는</b> 문서가 함께 구현하는 선택 계약.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="ISCPrintable"/> 만으로는 지면 크기를 부르는 쪽이 정한다 — 그리드·
+  ///   주의: <see cref="IPrintable"/> 만으로는 지면 크기를 부르는 쪽이 정한다 — 그리드·
   ///   목록처럼 <b>아무 종이에나 흘러도 되는</b> 것에는 그게 맞다. 그런데 서식 문서는
   ///   반대다: 용지가 <b>문서의 속성</b>이고 mm 단위로 설계된다. 그것을 부르는 쪽이
   ///   정하게 두면 「A4 로 만든 양식을 A4 로 굽는」 것조차 우연이 된다.
@@ -200,7 +200,7 @@ type
   ///   주의: <b>프린터 인쇄에는 쓰이지 않는다</b> — 종이는 프린터에 든 것이 정한다.
   ///   이 계약은 지면을 <b>우리가 짓는</b> 경로(PDF·이미지 내보내기)의 것이다.
   /// </remarks>
-  ISCPrintPaper = interface
+  IPrintPaper = interface
     ['{2F5A7C31-9B44-4D6E-8A10-6C3D5E9F2B77}']
     /// <summary>이 문서가 원하는 용지 크기(mm).</summary>
     /// <param name="AWidthMM">용지 너비(mm).</param>
@@ -252,7 +252,7 @@ type
   /// </summary>
   /// <remarks>0 을 돌려주면 "아무것도 출력하지 않았다"는 뜻이며, 그때만 다음 백엔드로
   ///   넘어간다. 한 장이라도 나갔으면 되돌릴 수 없으므로 재시도하지 않는다.</remarks>
-  TPrintBackend = function(const ADoc: ISCPrintable;
+  TPrintBackend = function(const ADoc: IPrintable;
     const AOptions: TPrintOptions): Integer;
 
   /// <summary>
@@ -262,7 +262,7 @@ type
   strict private
     class function BuildPageInfo(APxW, APxH, APPI: Integer;
       const AOptions: TPrintOptions): TPrintPageInfo; static;
-    class var FAuthority: ISCPrintAuthority;
+    class var FAuthority: IPrintAuthority;
     /// 주의: 프로세스 단위 캐시 — 미리보기는 배율이 바뀔 때마다 지면 정보를 다시 만든다.
     /// 캐시하지 않으면 확대할 때마다 권한 서버를 부르게 된다.
     class var FGrantChecked: Boolean;
@@ -284,7 +284,7 @@ type
     ///   그만둔다」가 아니다.
     ///   주의: 등록하면 캐시가 지워진다 — 다음 출력에서 새로 묻는다.
     /// </remarks>
-    class procedure RegisterAuthority(const AAuthority: ISCPrintAuthority);
+    class procedure RegisterAuthority(const AAuthority: IPrintAuthority);
 
     /// <summary>이번 프로세스에서 인쇄 권한을 얻었는가(한 번 묻고 기억한다).</summary>
     /// <param name="ATitle">문서 제목 — 구현체에 그대로 넘긴다.</param>
@@ -396,10 +396,10 @@ type
     /// <remarks>
     ///   주의: <b>지면을 우리가 짓는 경로는 전부 이것을 부른다</b>(지금은 PDF 내보내기).
     ///   진입점마다 각자 지면을 지으면 <b>같은 문서가 길에 따라 다른 크기로</b> 나온다.
-    ///   주의: 문서는 <see cref="ISCPrintPaper"/> 를 함께 구현해 용지를 알린다. 구현하지
+    ///   주의: 문서는 <see cref="IPrintPaper"/> 를 함께 구현해 용지를 알린다. 구현하지
     ///   않으면 A4 다.
     /// </remarks>
-    class function  PageInfoForDoc(const ADoc: ISCPrintable;
+    class function  PageInfoForDoc(const ADoc: IPrintable;
       const AOptions: TPrintOptions): TPrintPageInfo;
 
     /// <summary>
@@ -409,7 +409,7 @@ type
     /// <param name="APage">페이지 정보.</param>
     /// <param name="ADC">대상 GDI DC(프린터 DC 또는 화면/비트맵 DC).</param>
     /// <returns>그려서 blit 했으면 True.</returns>
-    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TPrintPageInfo;
+    class function  RenderPageToDC(const ADoc: IPrintable; const APage: TPrintPageInfo;
       ADC: HDC): Boolean; overload;
 
     /// <summary>
@@ -430,7 +430,7 @@ type
     ///   샘플링에서 빠져 <b>글자가 거칠어진다</b>. 화면 크기로 그리면 DirectWrite 가
     ///   그 크기에서 안티에일리어싱하므로 화면 렌더와 같은 선명도가 나온다.
     /// </remarks>
-    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TPrintPageInfo;
+    class function  RenderPageToDC(const ADoc: IPrintable; const APage: TPrintPageInfo;
       ADC: HDC; ARenderPPI: Single): Boolean; overload;
     /// <summary>
     ///   실제로 낼 쪽 번호의 차례 — 범위·매수·한 부씩을 반영한다. 두 인쇄 경로(래스터·벡터)가 같이 쓴다.
@@ -462,14 +462,14 @@ type
     ///   벡터 백엔드(<see cref="RegisterVectorBackend"/>)가 등록돼 있으면 먼저 시도하고,
     ///   그것이 <b>한 장도 못 냈을 때만</b> 래스터 경로로 내려온다.
     /// </remarks>
-    class function  Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
+    class function  Print(const ADoc: IPrintable; const AOptions: TPrintOptions): Integer;
 
     /// <summary>래스터 경로로만 인쇄한다(벡터 백엔드를 건너뛴다).</summary>
     /// <param name="ADoc">인쇄할 문서.</param>
     /// <param name="AOptions">여백·제목.</param>
     /// <returns>인쇄한 페이지 수.</returns>
     /// <remarks>두 경로의 출력을 비교할 때 쓴다.</remarks>
-    class function  PrintRaster(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
+    class function  PrintRaster(const ADoc: IPrintable; const AOptions: TPrintOptions): Integer;
   end;
 
 resourcestring
@@ -679,15 +679,15 @@ begin
   Result := BuildPageInfo(Round(LW / 25.4 * LPPI), Round(LH / 25.4 * LPPI), LPPI, AOptions);
 end;
 
-class function TPrintJob.PageInfoForDoc(const ADoc: ISCPrintable;
+class function TPrintJob.PageInfoForDoc(const ADoc: IPrintable;
   const AOptions: TPrintOptions): TPrintPageInfo;
 var
-  LPaper: ISCPrintPaper;
+  LPaper: IPrintPaper;
   LWidthMM: Single;
   LHeightMM: Single;
 begin
   { 문서가 제 용지를 알면 그것이 이긴다. 모르면 A4. }
-  if Assigned(ADoc) and Supports(ADoc, ISCPrintPaper, LPaper)
+  if Assigned(ADoc) and Supports(ADoc, IPrintPaper, LPaper)
     and LPaper.GetPaperSizeMM(LWidthMM, LHeightMM) then
   begin
     Result := PageInfoFromPaperMM(LWidthMM, LHeightMM, AOptions);
@@ -762,13 +762,13 @@ begin
   Result.ContentRect := RectF(LMargin, LMargin, LLogW - LMargin, LLogH - LMargin);
 end;
 
-class function TPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
+class function TPrintJob.RenderPageToDC(const ADoc: IPrintable;
   const APage: TPrintPageInfo; ADC: HDC): Boolean;
 begin
   Result := RenderPageToDC(ADoc, APage, ADC, APage.PPI);
 end;
 
-class function TPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
+class function TPrintJob.RenderPageToDC(const ADoc: IPrintable;
   const APage: TPrintPageInfo; ADC: HDC; ARenderPPI: Single): Boolean;
 begin
   Result := False;
@@ -828,7 +828,7 @@ end;
 
 {$ENDREGION}
 
-class procedure TPrintJob.RegisterAuthority(const AAuthority: ISCPrintAuthority);
+class procedure TPrintJob.RegisterAuthority(const AAuthority: IPrintAuthority);
 begin
   FAuthority := AAuthority;
 
@@ -979,7 +979,7 @@ begin
   end;
 end;
 
-class function TPrintJob.Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
+class function TPrintJob.Print(const ADoc: IPrintable; const AOptions: TPrintOptions): Integer;
 begin
   Result := 0;
   var LOptions := AOptions;
@@ -1024,7 +1024,7 @@ begin
   Result := PrintRaster(ADoc, LOptions);
 end;
 
-class function TPrintJob.PrintRaster(const ADoc: ISCPrintable;
+class function TPrintJob.PrintRaster(const ADoc: IPrintable;
   const AOptions: TPrintOptions): Integer;
 begin
   Result := 0;

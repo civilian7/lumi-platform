@@ -20,23 +20,23 @@ resourcestring
 
 type
   /// <summary>데이터 내보내기 진입점(클래스 메서드).</summary>
-  TSCDataExport = class
+  TDataExport = class
   strict private
-    class var FFormats: TDictionary<string, ISCExportFormat>;
+    class var FFormats: TDictionary<string, IExportFormat>;
     class var FLock: TCriticalSection;
     class constructor Create;
     class destructor Destroy;
   public
     /// <summary>포맷 라이터 등록(이름 소문자 정규화, 덮어쓰기 허용).</summary>
-    class procedure RegisterFormat(const AFormat: ISCExportFormat);
+    class procedure RegisterFormat(const AFormat: IExportFormat);
     /// <summary>등록된 포맷 이름 목록(UI 드롭다운 등).</summary>
     class function  Formats: TArray<string>;
     /// <summary>포맷 조회(없으면 nil).</summary>
-    class function  FindFormat(const AName: string): ISCExportFormat;
-    /// <summary>지정 포맷으로 파일 내보내기. 미지원이면 ESCExportError.</summary>
-    class procedure ExportFile(const ASource: ISCExportSource; const AFormat, AFileName: string; const AOptions: TSCExportOptions);
-    /// <summary>지정 포맷으로 스트림 내보내기. 미지원이면 ESCExportError.</summary>
-    class procedure ExportStream(const ASource: ISCExportSource; const AFormat: string; AStream: TStream; const AOptions: TSCExportOptions);
+    class function  FindFormat(const AName: string): IExportFormat;
+    /// <summary>지정 포맷으로 파일 내보내기. 미지원이면 EExportError.</summary>
+    class procedure ExportFile(const ASource: IExportSource; const AFormat, AFileName: string; const AOptions: TExportOptions);
+    /// <summary>지정 포맷으로 스트림 내보내기. 미지원이면 EExportError.</summary>
+    class procedure ExportStream(const ASource: IExportSource; const AFormat: string; AStream: TStream; const AOptions: TExportOptions);
   end;
 
 implementation
@@ -46,19 +46,19 @@ uses
   SCLang;
 {$ENDREGION}
 
-class constructor TSCDataExport.Create;
+class constructor TDataExport.Create;
 begin
-  FFormats := TDictionary<string, ISCExportFormat>.Create;
+  FFormats := TDictionary<string, IExportFormat>.Create;
   FLock := TCriticalSection.Create;
 end;
 
-class destructor TSCDataExport.Destroy;
+class destructor TDataExport.Destroy;
 begin
   FFormats.Free;
   FLock.Free;
 end;
 
-class procedure TSCDataExport.RegisterFormat(const AFormat: ISCExportFormat);
+class procedure TDataExport.RegisterFormat(const AFormat: IExportFormat);
 begin
   if not Assigned(AFormat) then
   begin
@@ -73,7 +73,7 @@ begin
   end;
 end;
 
-class function TSCDataExport.Formats: TArray<string>;
+class function TDataExport.Formats: TArray<string>;
 begin
   FLock.Enter;
   try
@@ -83,7 +83,7 @@ begin
   end;
 end;
 
-class function TSCDataExport.FindFormat(const AName: string): ISCExportFormat;
+class function TDataExport.FindFormat(const AName: string): IExportFormat;
 begin
   FLock.Enter;
   try
@@ -96,23 +96,23 @@ begin
   end;
 end;
 
-class procedure TSCDataExport.ExportFile(const ASource: ISCExportSource; const AFormat, AFileName: string; const AOptions: TSCExportOptions);
+class procedure TDataExport.ExportFile(const ASource: IExportSource; const AFormat, AFileName: string; const AOptions: TExportOptions);
 begin
   var LFmt := FindFormat(AFormat);
   if not Assigned(LFmt) then
   begin
-    raise ESCExportError.Create(SRes(@SExportUnsupportedFormat, [AFormat]));
+    raise EExportError.Create(SRes(@SExportUnsupportedFormat, [AFormat]));
   end;
 
   LFmt.WriteFile(ASource, AFileName, AOptions);
 end;
 
-class procedure TSCDataExport.ExportStream(const ASource: ISCExportSource; const AFormat: string; AStream: TStream; const AOptions: TSCExportOptions);
+class procedure TDataExport.ExportStream(const ASource: IExportSource; const AFormat: string; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LFmt := FindFormat(AFormat);
   if not Assigned(LFmt) then
   begin
-    raise ESCExportError.Create(SRes(@SExportUnsupportedFormat, [AFormat]));
+    raise EExportError.Create(SRes(@SExportUnsupportedFormat, [AFormat]));
   end;
 
   LFmt.WriteStream(ASource, AStream, AOptions);

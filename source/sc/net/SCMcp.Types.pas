@@ -66,7 +66,7 @@ const
 
 type
   /// <summary>요청 하나가 어느 세대의 MCP 인지.</summary>
-  TSCMcpEra = (
+  TMcpEra = (
     /// <summary><c>initialize</c> 핸드셰이크 기반(<see cref="MCP_PROTOCOL_LEGACY_LATEST"/> 이하).</summary>
     meLegacy,
     /// <summary>요청별 <c>_meta</c> 기반(<see cref="MCP_PROTOCOL_MODERN"/> 이상).</summary>
@@ -74,7 +74,7 @@ type
   );
 
   /// <summary>캐시 가능한 결과를 공유 중간자(프록시 등)가 캐시해도 되는지.</summary>
-  TSCMcpCacheScope = (
+  TMcpCacheScope = (
     /// <summary>이 클라이언트 전용 — 공유 캐시 금지.</summary>
     csPrivate,
     /// <summary>공유 캐시 허용.</summary>
@@ -82,14 +82,14 @@ type
   );
 
   /// <summary>캐시 범위를 MCP <c>cacheScope</c> 필드의 <c>public</c> 또는 <c>private</c> 문자열로 변환한다.</summary>
-  TSCMcpCacheScopeHelper = record helper for TSCMcpCacheScope
+  TMcpCacheScopeHelper = record helper for TMcpCacheScope
     /// <summary>MCP <c>cacheScope</c> 필드에 실릴 문자열을 반환한다.</summary>
     function ToString: string;
   end;
 
   /// <summary>비동기 작업(Tasks 확장)의 상태.</summary>
   /// <remarks><c>tsCompleted</c>·<c>tsFailed</c>·<c>tsCancelled</c> 는 종료 상태이며 되돌아가지 않는다.</remarks>
-  TSCMcpTaskStatus = (
+  TMcpTaskStatus = (
     tsWorking,
     tsInputRequired,
     tsCompleted,
@@ -98,7 +98,7 @@ type
   );
 
   /// <summary>비동기 작업 상태를 MCP <c>status</c> 문자열로 변환하고 종료 상태인지 판별한다.</summary>
-  TSCMcpTaskStatusHelper = record helper for TSCMcpTaskStatus
+  TMcpTaskStatusHelper = record helper for TMcpTaskStatus
     /// <summary>MCP <c>status</c> 필드에 실릴 문자열.</summary>
     function ToString: string;
     /// <summary>더 이상 변하지 않는 상태인지.</summary>
@@ -107,8 +107,8 @@ type
 
 implementation
 
-{$REGION 'TSCMcpCacheScopeHelper'}
-function TSCMcpCacheScopeHelper.ToString: string;
+{$REGION 'TMcpCacheScopeHelper'}
+function TMcpCacheScopeHelper.ToString: string;
 begin
   case Self of
     csPublic:
@@ -119,8 +119,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMcpTaskStatusHelper'}
-function TSCMcpTaskStatusHelper.ToString: string;
+{$REGION 'TMcpTaskStatusHelper'}
+function TMcpTaskStatusHelper.ToString: string;
 begin
   case Self of
     tsInputRequired:
@@ -136,7 +136,7 @@ begin
   end;
 end;
 
-function TSCMcpTaskStatusHelper.IsTerminal: Boolean;
+function TMcpTaskStatusHelper.IsTerminal: Boolean;
 begin
   Result := Self in [tsCompleted, tsFailed, tsCancelled];
 end;

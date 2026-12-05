@@ -826,25 +826,25 @@ type
     function FindInQuickAccess(AItem: TRibbonItem): TRibbonItem;
 
     { ISCAccessible — 화면 리더·UI 자동화에 탭>그룹>아이템 3계층을 그대로 노출한다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1971,7 +1971,7 @@ begin
     조작할 방법이 없으면 두 경로가 서로 다른 리본을 말하게 된다(KeyDown 참조). }
   TabStop := True;
 
-  { 주의: 리본은 compact 밀도 범위다(ISCDensityScope). 얹은 컨트롤(rikControl)이
+  { 주의: 리본은 compact 밀도 범위다(IDensityScope). 얹은 컨트롤(rikControl)이
     이 범위를 물려받아 24px·9pt 로 줄어든다 — 안 그러면 콤보만 본문 크기(10pt)라
     리본 글자보다 확연히 커 보인다. }
   Density := cdCompact;
@@ -4500,7 +4500,7 @@ begin
   end;
 end;
 
-function TRibbon.UIARole: TSCUIARole;
+function TRibbon.UIARole: TUIARole;
 begin
   { 리본 자체는 명령 표면 — 툴바로 보고한다(Office 도 UIA 에서 ToolBar 로 나온다). }
   Result := urToolBar;
@@ -4536,7 +4536,7 @@ begin
   Result := FActiveTabIndex;
 end;
 
-function TRibbon.UIAPatterns: TSCUIAPatterns;
+function TRibbon.UIAPatterns: TUIAPatterns;
 begin
   { 루트는 컨테이너 — 탭 하나를 고르는 Selection 만 광고한다. }
   Result := [upSelection];
@@ -4552,7 +4552,7 @@ begin
   { 루트는 Invoke 대상이 아니다. }
 end;
 
-function TRibbon.UIAToggleState: TSCUIAToggle;
+function TRibbon.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -4582,9 +4582,9 @@ begin
   { 리본 자체는 선택 항목이 아니다. }
 end;
 
-function TRibbon.UIARange: TSCUIARange;
+function TRibbon.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TRibbon.UIARangeSetValue(const AValue: Double);
@@ -4609,14 +4609,14 @@ begin
   Result := False;
 end;
 
-function TRibbon.UIAElements: TSCUIAElements;
+function TRibbon.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   { 프로바이더가 메인 스레드에서 부른다 — 값 복사 스냅샷을 돌려준다. }
   Result := nil;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     { --- 빠른 실행 도구 모음(루트) --- }
     if FShowQuickAccess then
@@ -4630,7 +4630,7 @@ begin
           Continue;
         end;
 
-        var LE := Default(TSCUIAElement);
+        var LE := Default(TUIAElement);
         LE.Id := CUIA_QAT + I;
         LE.Role := urButton;
         LE.Name := SCUIACaptionName(LQ.DisplayCaption);
@@ -4661,7 +4661,7 @@ begin
         Continue;
       end;
 
-      var LE := Default(TSCUIAElement);
+      var LE := Default(TUIAElement);
       LE.Id := CUIA_TAB + T;
       LE.Role := urTabItem;
       LE.Name := SCUIACaptionName(LTab.Caption);
@@ -4690,7 +4690,7 @@ begin
           Continue;
         end;
 
-        var LGe := Default(TSCUIAElement);
+        var LGe := Default(TUIAElement);
         LGe.Id := CUIA_GROUP + G;
         LGe.Role := urGroup;
         LGe.Name := SCUIACaptionName(LGrp.Caption);
@@ -4731,7 +4731,7 @@ begin
             Continue;
           end;
 
-          var LE := Default(TSCUIAElement);
+          var LE := Default(TUIAElement);
           LE.Id := CUIA_ITEM + G * CUIA_ITEM_SPAN + I;
           LE.Name := SCUIACaptionName(LItem.DisplayCaption);
 

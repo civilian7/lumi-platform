@@ -13,7 +13,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.ExtCtrls,   { TTimer — −/+ 를 누르고 있는 동안의 되풀이 }
-  SCAnimEngine,   // TSCAnimHandle — 값 이동 트랙을 붙잡아 둔다
+  SCAnimEngine,   // TAnimHandle — 값 이동 트랙을 붙잡아 둔다
   SCAnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
   SCBalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
   SCBase,
@@ -60,7 +60,7 @@ type
       주의: Position 자체는 즉시 바뀌므로 읽는 쪽(UIA·앱 코드)은 영향이 없다. }
     FShownFraction: Single;
     FTrackColor: TColor;
-    FValueAnim: TSCAnimHandle;
+    FValueAnim: TAnimHandle;
     FValueAnimMs: Integer;
     FShinePos: Single;      { 0..1 — 샤인 띠의 현재 위치 }
     FShineSpeed: Integer;   { 한 번 훑는 데 걸리는 밀리초 }
@@ -107,24 +107,24 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — 진행바는 UIA RangeValue 패턴만 지원(읽기 전용).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -453,24 +453,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 슬라이더는 UIA RangeValue 패턴(값 조정 가능)을 지원.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -743,24 +743,24 @@ type
     destructor Destroy; override;
 
     // ISCAccessible — 스크롤바는 UIA RangeValue 패턴(값 조정 가능)을 지원.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -894,7 +894,7 @@ begin
       FPosition := FMax;
 
     { 범위가 바뀌면 같은 Position 이라도 진행률이 달라진다 — 흘리지 않고 즉시 맞춘다. }
-    TSCAnimEngine.Cancel(FValueAnim);
+    TAnimEngine.Cancel(FValueAnim);
     FShownFraction := TargetFraction;
     Invalidate;
   end;
@@ -912,7 +912,7 @@ begin
       FPosition := FMin;
 
     { 범위가 바뀌면 같은 Position 이라도 진행률이 달라진다 — 흘리지 않고 즉시 맞춘다. }
-    TSCAnimEngine.Cancel(FValueAnim);
+    TAnimEngine.Cancel(FValueAnim);
     FShownFraction := TargetFraction;
     Invalidate;
   end;
@@ -952,10 +952,10 @@ begin
 
   { 주의: 진행 중이던 값 이동만 끊는다 — 이 컨트롤은 마퀴·샤인에도 타이머를 쓰므로
     대상 전체를 멈추면 그쪽까지 죽는다. }
-  TSCAnimEngine.Cancel(FValueAnim);
+  TAnimEngine.Cancel(FValueAnim);
 
   LSelf := Self;
-  FValueAnim := TSCAnimEngine.Start(Self, FValueAnimMs, ekOutCubic,
+  FValueAnim := TAnimEngine.Start(Self, FValueAnimMs, ekOutCubic,
     procedure(AProgress: Single)
     begin
       LSelf.FShownFraction := SCLerpSingle(LFrom, LTo, AProgress);
@@ -1455,7 +1455,7 @@ begin
   Invalidate;
 end;
 
-function TProgressBar.UIARole: TSCUIARole;
+function TProgressBar.UIARole: TUIARole;
 begin
   Result := urProgressBar;
 end;
@@ -1475,7 +1475,7 @@ begin
   Result := '';
 end;
 
-function TProgressBar.UIAPatterns: TSCUIAPatterns;
+function TProgressBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
@@ -1490,7 +1490,7 @@ begin
   // 진행바는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TProgressBar.UIAToggleState: TSCUIAToggle;
+function TProgressBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1510,7 +1510,7 @@ begin
   // 진행바는 Value 패턴 미지원 — 무동작.
 end;
 
-function TProgressBar.UIAElements: TSCUIAElements;
+function TProgressBar.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1545,7 +1545,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TProgressBar.UIARange: TSCUIARange;
+function TProgressBar.UIARange: TUIARange;
 begin
   // 진행바는 사용자가 값을 바꿀 수 없는 읽기 전용 RangeValue.
   Result.Value := FPosition;
@@ -2854,7 +2854,7 @@ begin
   Invalidate;
 end;
 
-function TSlider.UIARole: TSCUIARole;
+function TSlider.UIARole: TUIARole;
 begin
   Result := urSlider;
 end;
@@ -2874,7 +2874,7 @@ begin
   Result := IntToStr(FPosition);
 end;
 
-function TSlider.UIAPatterns: TSCUIAPatterns;
+function TSlider.UIAPatterns: TUIAPatterns;
 begin
   // 주의: RangeValue 만 노출하면 값을 읽을 수 없는 소비자가 많다. 스크린 리더 일부와
   //  UIA 자동화의 GetValue 경로는 ValuePattern 만 보므로, 같은 값을 양쪽으로 준다.
@@ -2892,7 +2892,7 @@ begin
   // 슬라이더는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSlider.UIAToggleState: TSCUIAToggle;
+function TSlider.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2918,7 +2918,7 @@ begin
   end;
 end;
 
-function TSlider.UIAElements: TSCUIAElements;
+function TSlider.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -2953,7 +2953,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSlider.UIARange: TSCUIARange;
+function TSlider.UIARange: TUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;
@@ -3516,7 +3516,7 @@ begin
   Invalidate;
 end;
 
-function TScrollBar.UIARole: TSCUIARole;
+function TScrollBar.UIARole: TUIARole;
 begin
   Result := urScrollBar;
 end;
@@ -3536,7 +3536,7 @@ begin
   Result := '';
 end;
 
-function TScrollBar.UIAPatterns: TSCUIAPatterns;
+function TScrollBar.UIAPatterns: TUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
@@ -3551,7 +3551,7 @@ begin
   // 스크롤바는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TScrollBar.UIAToggleState: TSCUIAToggle;
+function TScrollBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -3572,7 +3572,7 @@ begin
   // 스크롤바는 (문자열) Value 패턴 미지원 — RangeValue 의 SetValue(Double) 로 값을 바꾼다.
 end;
 
-function TScrollBar.UIAElements: TSCUIAElements;
+function TScrollBar.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -3607,7 +3607,7 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TScrollBar.UIARange: TSCUIARange;
+function TScrollBar.UIARange: TUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;

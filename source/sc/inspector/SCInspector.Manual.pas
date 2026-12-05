@@ -3,7 +3,7 @@
 ///   JSON 스키마 등)을 카테고리/항목으로 채워 편집한다. 구 controls/src/SCObjectInspector.pas
 ///   (문자열 기반 수동 빌드)의 유효한 용례를 새 소스 아키텍처로 흡수한 것이다.
 ///   PropTypeInfo 가 없는 항목은 SCInspector.Editors 의 전역 폴백(RegisterFallbackInspectorEditor)
-///   경유로 이 유닛의 TSCManualInspectorEditor 가 처리한다.
+///   경유로 이 유닛의 TManualInspectorEditor 가 처리한다.
 /// </summary>
 unit SCInspector.Manual;
 
@@ -21,7 +21,7 @@ uses
 
 type
   /// <summary>수동 프로퍼티 항목의 편집 종류.</summary>
-  TSCManualPropKind = (
+  TManualPropKind = (
     mpkString,
     mpkInteger,
     mpkFloat,
@@ -32,13 +32,13 @@ type
   );
 
   /// <summary>
-  ///   수동 항목의 값/옵션 홀더. TSCInspectorItem.Data 슬롯에 매달리지만 노드가 소유하지
-  ///   않으므로(SCInspector.Types 의 Data 프로퍼티 참조) TSCManualInspectorSource 가
+  ///   수동 항목의 값/옵션 홀더. TInspectorItem.Data 슬롯에 매달리지만 노드가 소유하지
+  ///   않으므로(SCInspector.Types 의 Data 프로퍼티 참조) TManualInspectorSource 가
   ///   TObjectList 로 따로 소유·해제한다.
   /// </summary>
-  TSCManualValue = class
+  TManualValue = class
   private
-    FKind: TSCManualPropKind;
+    FKind: TManualPropKind;
     FLabels: TStringList;
     FOptions: TStringList;
     FValue: string;
@@ -47,7 +47,7 @@ type
     destructor Destroy; override;
 
     /// <summary>이 항목의 편집 종류.</summary>
-    property Kind: TSCManualPropKind read FKind write FKind;
+    property Kind: TManualPropKind read FKind write FKind;
     /// <summary>mpkEnum 일 때 Options 와 짝을 이루는 표시 라벨 목록.</summary>
     property Labels: TStringList read FLabels;
     /// <summary>mpkEnum 일 때 선택 가능한 원시 값 목록.</summary>
@@ -60,82 +60,82 @@ type
   ///   Delphi RTTI 가 없는 대상을 카테고리/항목으로 채워 편집하는 소스.
   ///   AddCategory/AddProperty 로 미리 정의 트리를 구성해 두면, BuildRoot 는 매번 이 정의를
   ///   복제해 컨트롤에 넘긴다(정의 트리 자체는 소스가 계속 소유 — Source 재대입·UpdateProperties
-  ///   로 BuildRoot 가 여러 번 불려도 안전하다). 값 홀더(TSCManualValue)는 정의/복제 노드가
+  ///   로 BuildRoot 가 여러 번 불려도 안전하다). 값 홀더(TManualValue)는 정의/복제 노드가
   ///   함께 참조하는 별도 리스트로 소유·해제한다.
   /// </summary>
-  TSCManualInspectorSource = class(TInterfacedObject, ISCInspectorSource)
+  TManualInspectorSource = class(TInterfacedObject, IInspectorSource)
   private
     FInspector: TComponent;
-    FRoots: TSCInspectorItemList;           // 영구 정의 트리(소유) — BuildRoot 는 매번 복제해 넘긴다
-    FValues: TObjectList<TSCManualValue>;   // Data 홀더 소유(노드는 비소유)
+    FRoots: TInspectorItemList;           // 영구 정의 트리(소유) — BuildRoot 는 매번 복제해 넘긴다
+    FValues: TObjectList<TManualValue>;   // Data 홀더 소유(노드는 비소유)
 
-    function  CloneItem(ASource: TSCInspectorItem; AParent: TSCInspectorItem): TSCInspectorItem;
-    function  ValueOf(AItem: TSCInspectorItem): TSCManualValue;
+    function  CloneItem(ASource: TInspectorItem; AParent: TInspectorItem): TInspectorItem;
+    function  ValueOf(AItem: TInspectorItem): TManualValue;
   public
     /// <summary>빈 소스를 생성합니다. AddCategory/AddProperty 로 항목을 채우세요.</summary>
     constructor Create;
     destructor Destroy; override;
 
-    { ISCInspectorSource }
-    /// <summary>인스펙터에 부착합니다. AInspector 는 TSCCustomObjectInspector 입니다.</summary>
+    { IInspectorSource }
+    /// <summary>인스펙터에 부착합니다. AInspector 는 TCustomObjectInspector 입니다.</summary>
     procedure Attach(AInspector: TComponent);
     /// <summary>인스펙터에서 분리합니다.</summary>
     procedure Detach;
     /// <summary>정의 트리를 복제해 AItems 에 채웁니다(자식까지 한 번에 채워짐 — 지연 확장 없음).</summary>
-    procedure BuildRoot(AItems: TSCInspectorItemList);
+    procedure BuildRoot(AItems: TInspectorItemList);
     /// <summary>수동 소스는 하위 전개가 없다(BuildRoot 에서 이미 모든 자식을 채운다) — no-op.</summary>
-    procedure BuildChildren(AItem: TSCInspectorItem);
+    procedure BuildChildren(AItem: TInspectorItem);
     /// <summary>항목의 현재 값을 문자열 TValue 로 반환합니다.</summary>
-    function  GetValue(AItem: TSCInspectorItem): TValue;
+    function  GetValue(AItem: TInspectorItem): TValue;
     /// <summary>항목에 값을 문자열로 저장합니다. 읽기전용이거나 홀더가 없으면 False.</summary>
-    function  SetValue(AItem: TSCInspectorItem; const AValue: TValue): Boolean;
+    function  SetValue(AItem: TInspectorItem; const AValue: TValue): Boolean;
     /// <summary>값 셀 표시 문자열. mpkEnum 은 라벨, mpkBoolean 은 'True'/'False' 로 정규화합니다.</summary>
-    function  GetValueText(AItem: TSCInspectorItem): string;
+    function  GetValueText(AItem: TInspectorItem): string;
     /// <summary>항목이 읽기전용인지(AddProperty 에서 계산해 둔 값).</summary>
-    function  IsReadOnly(AItem: TSCInspectorItem): Boolean;
+    function  IsReadOnly(AItem: TInspectorItem): Boolean;
     /// <summary>수동 항목은 기본값 개념이 없다 — 항상 True(강조 없음).</summary>
-    function  IsDefaultValue(AItem: TSCInspectorItem): Boolean;
+    function  IsDefaultValue(AItem: TInspectorItem): Boolean;
 
     /// <summary>카테고리 항목을 최상위에 추가합니다.</summary>
     /// <param name="AName">카테고리 식별자(QualifiedName 기반, 확장 상태 보존 키).</param>
     /// <param name="ACaption">화면에 표시할 카테고리 이름.</param>
     /// <returns>추가된 카테고리 항목. AddProperty 의 ACategory 인자로 씁니다.</returns>
-    function  AddCategory(const AName, ACaption: string): TSCInspectorItem;
+    function  AddCategory(const AName, ACaption: string): TInspectorItem;
     /// <summary>ACategory 아래에 수동 프로퍼티 항목을 추가합니다.</summary>
     /// <param name="ACategory">AddCategory 로 만든 부모 카테고리.</param>
     /// <param name="AName">프로퍼티 이름(표시 캡션으로도 씁니다).</param>
     /// <param name="AKind">편집 종류. mpkEnum 이면 이어서 SetEnumOptions 를 호출하세요.</param>
     /// <returns>추가된 프로퍼티 항목. SetValueOf/GetValueOf 의 AItem 인자로 씁니다.</returns>
-    function  AddProperty(ACategory: TSCInspectorItem; const AName: string; AKind: TSCManualPropKind): TSCInspectorItem;
+    function  AddProperty(ACategory: TInspectorItem; const AName: string; AKind: TManualPropKind): TInspectorItem;
     /// <summary>AItem 의 현재 값을 문자열로 반환합니다(홀더가 없으면 빈 문자열).</summary>
-    function  GetValueOf(AItem: TSCInspectorItem): string;
+    function  GetValueOf(AItem: TInspectorItem): string;
     /// <summary>AItem 을 mpkEnum 으로 만들고 선택 가능한 값/라벨 목록을 지정합니다.</summary>
     /// <param name="AItem">AddProperty 로 만든 항목.</param>
     /// <param name="AValues">저장될 원시 값 목록.</param>
     /// <param name="ALabels">화면에 표시할 라벨 목록. AValues 보다 짧으면 남은 항목은 값 자체를 라벨로 씁니다.</param>
-    procedure SetEnumOptions(AItem: TSCInspectorItem; const AValues, ALabels: array of string);
+    procedure SetEnumOptions(AItem: TInspectorItem; const AValues, ALabels: array of string);
     /// <summary>AItem 의 값을 문자열로 직접 설정합니다(홀더가 없으면 아무 일도 하지 않습니다).</summary>
-    procedure SetValueOf(AItem: TSCInspectorItem; const AValue: string);
+    procedure SetValueOf(AItem: TInspectorItem; const AValue: string);
   end;
 
   /// <summary>
   ///   PropTypeInfo 가 없는 항목(수동 소스 항목)의 전역 폴백 에디터. AItem.Data 의
-  ///   TSCManualValue.Kind 로 표시/편집 방식을 분기한다. Data 가 TSCManualValue 가 아니면
+  ///   TManualValue.Kind 로 표시/편집 방식을 분기한다. Data 가 TManualValue 가 아니면
   ///   (수동 소스 항목이 아니면) 안전하게 아무 것도 하지 않는다.
   /// </summary>
-  TSCManualInspectorEditor = class(TSCInspectorEditor)
+  TManualInspectorEditor = class(TInspectorEditor)
   private
-    /// <summary>현재 항목의 값 홀더. TSCManualValue 가 아니면 nil.</summary>
-    function  ManualValue: TSCManualValue;
+    /// <summary>현재 항목의 값 홀더. TManualValue 가 아니면 nil.</summary>
+    function  ManualValue: TManualValue;
   public
     /// <summary>불리언 항목의 체크 상태. 불리언이 아니면 False 를 돌려준다.</summary>
     function  Checked: Boolean; override;
     /// <summary>불리언 항목의 체크 값을 뒤집어 저장한다. 불리언이 아니면 False 를 돌려준다.</summary>
     function  ExtraClick: Boolean; override;
     /// <summary>불리언 항목이면 체크박스 속성을 돌려준다.</summary>
-    function  GetAttributes: TSCInspectorEditorAttributes; override;
+    function  GetAttributes: TInspectorEditorAttributes; override;
     /// <summary>열거형은 드롭다운, 불리언·이벤트는 편집 없음(불리언은 체크박스로만), 그 밖은 텍스트 편집을 돌려준다.</summary>
-    function  GetEditKind: TSCInspectorEditKind; override;
+    function  GetEditKind: TInspectorEditKind; override;
     /// <summary>열거형 항목의 선택지를 AList 에 추가한다. 라벨을 텍스트로, 원래 인덱스를 Objects 로 넣는다.</summary>
     procedure GetValues(AList: TStrings); override;
     /// <summary>입력 텍스트를 항목 종류에 맞게 검사한 뒤 값으로 저장한다. 검사에 실패하면 False 를 돌려준다.</summary>
@@ -149,15 +149,15 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCManualValue'}
-constructor TSCManualValue.Create;
+{$REGION 'TManualValue'}
+constructor TManualValue.Create;
 begin
   inherited Create;
   FLabels := TStringList.Create;
   FOptions := TStringList.Create;
 end;
 
-destructor TSCManualValue.Destroy;
+destructor TManualValue.Destroy;
 begin
   FreeAndNil(FOptions);
   FreeAndNil(FLabels);
@@ -165,35 +165,35 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCManualInspectorSource'}
-constructor TSCManualInspectorSource.Create;
+{$REGION 'TManualInspectorSource'}
+constructor TManualInspectorSource.Create;
 begin
   inherited Create;
-  FRoots := TSCInspectorItemList.Create(True);
-  FValues := TObjectList<TSCManualValue>.Create(True);
+  FRoots := TInspectorItemList.Create(True);
+  FValues := TObjectList<TManualValue>.Create(True);
 end;
 
-destructor TSCManualInspectorSource.Destroy;
+destructor TManualInspectorSource.Destroy;
 begin
   // 주의: FValues(홀더)와 FRoots(정의 트리) 는 서로 독립 소유다 — 어느 쪽을 먼저 해제해도
-  //   상대를 건드리지 않는다(Data 는 노드가 소유하지 않으므로 TSCInspectorItem.Destroy 가
+  //   상대를 건드리지 않는다(Data 는 노드가 소유하지 않으므로 TInspectorItem.Destroy 가
   //   FValues 의 홀더를 건드리지 않는다).
   FreeAndNil(FValues);
   FreeAndNil(FRoots);
   inherited;
 end;
 
-procedure TSCManualInspectorSource.Attach(AInspector: TComponent);
+procedure TManualInspectorSource.Attach(AInspector: TComponent);
 begin
   FInspector := AInspector;
 end;
 
-procedure TSCManualInspectorSource.Detach;
+procedure TManualInspectorSource.Detach;
 begin
   FInspector := nil;
 end;
 
-procedure TSCManualInspectorSource.BuildRoot(AItems: TSCInspectorItemList);
+procedure TManualInspectorSource.BuildRoot(AItems: TInspectorItemList);
 begin
   for var LRoot in FRoots do
   begin
@@ -201,13 +201,13 @@ begin
   end;
 end;
 
-procedure TSCManualInspectorSource.BuildChildren(AItem: TSCInspectorItem);
+procedure TManualInspectorSource.BuildChildren(AItem: TInspectorItem);
 begin
   // 수동 소스는 하위 전개가 없다 — BuildRoot(CloneItem) 에서 이미 모든 자식을 채운다.
 end;
 
-function TSCManualInspectorSource.CloneItem(ASource: TSCInspectorItem;
-  AParent: TSCInspectorItem): TSCInspectorItem;
+function TManualInspectorSource.CloneItem(ASource: TInspectorItem;
+  AParent: TInspectorItem): TInspectorItem;
 begin
   if Assigned(AParent) then
   begin
@@ -215,13 +215,13 @@ begin
   end
   else
   begin
-    Result := TSCInspectorItem.Create(nil);   // 호출자(BuildRoot)가 AItems 에 넣어 소유
+    Result := TInspectorItem.Create(nil);   // 호출자(BuildRoot)가 AItems 에 넣어 소유
   end;
 
   Result.Name := ASource.Name;
   Result.Caption := ASource.Caption;
   Result.Kind := ASource.Kind;
-  Result.Data := ASource.Data;   // 값 홀더 공유 — 정의 노드와 복제 노드 모두 같은 TSCManualValue 를 가리킨다
+  Result.Data := ASource.Data;   // 값 홀더 공유 — 정의 노드와 복제 노드 모두 같은 TManualValue 를 가리킨다
   Result.ReadOnly := ASource.ReadOnly;
   Result.Expandable := ASource.Expandable;
   Result.Expanded := ASource.Expanded;
@@ -234,7 +234,7 @@ begin
   end;
 end;
 
-function TSCManualInspectorSource.GetValue(AItem: TSCInspectorItem): TValue;
+function TManualInspectorSource.GetValue(AItem: TInspectorItem): TValue;
 begin
   Result := TValue.Empty;
   var LValue := ValueOf(AItem);
@@ -246,7 +246,7 @@ begin
   Result := TValue.From<string>(LValue.Value);
 end;
 
-function TSCManualInspectorSource.SetValue(AItem: TSCInspectorItem; const AValue: TValue): Boolean;
+function TManualInspectorSource.SetValue(AItem: TInspectorItem; const AValue: TValue): Boolean;
 begin
   Result := False;
   if IsReadOnly(AItem) then
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-function TSCManualInspectorSource.GetValueText(AItem: TSCInspectorItem): string;
+function TManualInspectorSource.GetValueText(AItem: TInspectorItem): string;
 begin
   Result := '';
   var LValue := ValueOf(AItem);
@@ -304,7 +304,7 @@ begin
   end;
 end;
 
-function TSCManualInspectorSource.IsReadOnly(AItem: TSCInspectorItem): Boolean;
+function TManualInspectorSource.IsReadOnly(AItem: TInspectorItem): Boolean;
 begin
   Result := True;
   if not Assigned(AItem) then
@@ -315,14 +315,14 @@ begin
   Result := AItem.ReadOnly;
 end;
 
-function TSCManualInspectorSource.IsDefaultValue(AItem: TSCInspectorItem): Boolean;
+function TManualInspectorSource.IsDefaultValue(AItem: TInspectorItem): Boolean;
 begin
   Result := True;   // 수동 항목은 기본값 개념이 없다 — 항상 기본값 취급(볼드/강조 없음)
 end;
 
-function TSCManualInspectorSource.AddCategory(const AName, ACaption: string): TSCInspectorItem;
+function TManualInspectorSource.AddCategory(const AName, ACaption: string): TInspectorItem;
 begin
-  Result := TSCInspectorItem.Create(nil);
+  Result := TInspectorItem.Create(nil);
   Result.Kind := iikCategory;
   Result.Name := AName;
   Result.Caption := ACaption;
@@ -335,8 +335,8 @@ begin
   FRoots.Add(Result);
 end;
 
-function TSCManualInspectorSource.AddProperty(ACategory: TSCInspectorItem; const AName: string;
-  AKind: TSCManualPropKind): TSCInspectorItem;
+function TManualInspectorSource.AddProperty(ACategory: TInspectorItem; const AName: string;
+  AKind: TManualPropKind): TInspectorItem;
 begin
   Result := ACategory.AddChild;
   Result.Kind := iikProperty;
@@ -347,13 +347,13 @@ begin
   Result.ChildrenBuilt := True;
   Result.ReadOnly := AKind = mpkEvent;   // mpkEvent 는 표시만(편집 불가)
 
-  var LValue := TSCManualValue.Create;
+  var LValue := TManualValue.Create;
   LValue.Kind := AKind;
   FValues.Add(LValue);   // 소유권은 FValues 가 갖는다 — Result.Data 는 비소유 참조
   Result.Data := LValue;
 end;
 
-function TSCManualInspectorSource.GetValueOf(AItem: TSCInspectorItem): string;
+function TManualInspectorSource.GetValueOf(AItem: TInspectorItem): string;
 begin
   Result := '';
   var LValue := ValueOf(AItem);
@@ -365,7 +365,7 @@ begin
   Result := LValue.Value;
 end;
 
-procedure TSCManualInspectorSource.SetEnumOptions(AItem: TSCInspectorItem;
+procedure TManualInspectorSource.SetEnumOptions(AItem: TInspectorItem;
   const AValues, ALabels: array of string);
 begin
   var LValue := ValueOf(AItem);
@@ -392,7 +392,7 @@ begin
   end;
 end;
 
-procedure TSCManualInspectorSource.SetValueOf(AItem: TSCInspectorItem; const AValue: string);
+procedure TManualInspectorSource.SetValueOf(AItem: TInspectorItem; const AValue: string);
 begin
   var LValue := ValueOf(AItem);
   if not Assigned(LValue) then
@@ -403,7 +403,7 @@ begin
   LValue.Value := AValue;
 end;
 
-function TSCManualInspectorSource.ValueOf(AItem: TSCInspectorItem): TSCManualValue;
+function TManualInspectorSource.ValueOf(AItem: TInspectorItem): TManualValue;
 begin
   Result := nil;
   if not Assigned(AItem) then
@@ -411,17 +411,17 @@ begin
     Exit;
   end;
 
-  if not (AItem.Data is TSCManualValue) then
+  if not (AItem.Data is TManualValue) then
   begin
     Exit;
   end;
 
-  Result := TSCManualValue(AItem.Data);
+  Result := TManualValue(AItem.Data);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCManualInspectorEditor'}
-function TSCManualInspectorEditor.Checked: Boolean;
+{$REGION 'TManualInspectorEditor'}
+function TManualInspectorEditor.Checked: Boolean;
 begin
   Result := False;
   var LValue := ManualValue;
@@ -433,7 +433,7 @@ begin
   Result := SameText(LValue.Value, 'True');
 end;
 
-function TSCManualInspectorEditor.ExtraClick: Boolean;
+function TManualInspectorEditor.ExtraClick: Boolean;
 begin
   Result := False;
   var LValue := ManualValue;
@@ -445,7 +445,7 @@ begin
   Result := SetValueRaw(TValue.From<string>(BoolToStr(not Checked, True)));
 end;
 
-function TSCManualInspectorEditor.GetAttributes: TSCInspectorEditorAttributes;
+function TManualInspectorEditor.GetAttributes: TInspectorEditorAttributes;
 begin
   Result := [];
   var LValue := ManualValue;
@@ -460,7 +460,7 @@ begin
   end;
 end;
 
-function TSCManualInspectorEditor.GetEditKind: TSCInspectorEditKind;
+function TManualInspectorEditor.GetEditKind: TInspectorEditKind;
 begin
   Result := iekText;
   var LValue := ManualValue;
@@ -481,7 +481,7 @@ begin
   end;
 end;
 
-procedure TSCManualInspectorEditor.GetValues(AList: TStrings);
+procedure TManualInspectorEditor.GetValues(AList: TStrings);
 begin
   var LValue := ManualValue;
   if not Assigned(LValue) or (LValue.Kind <> mpkEnum) then
@@ -501,7 +501,7 @@ begin
   end;
 end;
 
-function TSCManualInspectorEditor.ManualValue: TSCManualValue;
+function TManualInspectorEditor.ManualValue: TManualValue;
 begin
   Result := nil;
   if not Assigned(Item) then
@@ -509,15 +509,15 @@ begin
     Exit;
   end;
 
-  if not (Item.Data is TSCManualValue) then
+  if not (Item.Data is TManualValue) then
   begin
     Exit;
   end;
 
-  Result := TSCManualValue(Item.Data);
+  Result := TManualValue(Item.Data);
 end;
 
-function TSCManualInspectorEditor.SetValueText(const AText: string): Boolean;
+function TManualInspectorEditor.SetValueText(const AText: string): Boolean;
 begin
   Result := False;
   var LValue := ManualValue;
@@ -573,6 +573,6 @@ end;
 {$ENDREGION}
 
 initialization
-  RegisterFallbackInspectorEditor(TSCManualInspectorEditor);
+  RegisterFallbackInspectorEditor(TManualInspectorEditor);
 
 end.

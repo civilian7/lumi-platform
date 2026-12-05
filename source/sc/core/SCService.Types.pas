@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCService 공용 타입·상수와 <b>순수 규칙 함수</b>. SCM 을 부르지 않으므로
+///   TService 공용 타입·상수와 <b>순수 규칙 함수</b>. SCM 을 부르지 않으므로
 ///   서비스 밖(설치기·GUI·도구)에서도 그대로 쓸 수 있다.
 /// </summary>
 unit SCService.Types;
@@ -36,7 +36,7 @@ type
   ///   아직 어디에도 값으로 저장되지 않으므로, 순서를 옮길 수 있는 마지막 시점에
   ///   자리를 잡아 둔다. 나중에 저장되기 시작하면 뒤에만 추가해야 한다.
   /// </remarks>
-  TSCServiceMode = (
+  TServiceMode = (
     smNone,
     smBackground,
     smService,
@@ -45,7 +45,7 @@ type
   );
 
   /// <summary>SCM 에 등록할 시작 유형.</summary>
-  TSCServiceStartType = (
+  TServiceStartType = (
     sstAuto,
     sstAutoDelayed,
     sstManual,
@@ -53,7 +53,7 @@ type
   );
 
   /// <summary>설치에 필요한 값 묶음.</summary>
-  TSCServiceInstallOptions = record
+  TServiceInstallOptions = record
     Account: string;
     Description: string;
     DisplayName: string;
@@ -62,7 +62,7 @@ type
     Password: string;
     PreShutdownMs: Cardinal;
     RestartDelaysMs: TArray<Cardinal>;
-    StartType: TSCServiceStartType;
+    StartType: TServiceStartType;
   end;
 
 /// <summary>인스턴스 이름이 규칙에 맞는지 검사합니다.</summary>
@@ -99,7 +99,7 @@ function SCComposeServiceName(const ABaseName, AInstance: string): string;
 ///   확인).</para>
 /// </remarks>
 function SCServiceDataDir(const AVendor, AAppName, AInstance: string;
-  AMode: TSCServiceMode): string;
+  AMode: TServiceMode): string;
 
 /// <summary>백그라운드 정지 신호 이벤트의 이름을 만듭니다.</summary>
 /// <param name="AServiceName">인스턴스가 반영된 서비스 이름
@@ -137,7 +137,7 @@ function SCComposeBinaryPath(const AExePath, AInstance, AExtraArgs: string): str
 ///   이름 자체는 <c>System.Types</c> 에서 온다. 「<c>Winapi.Windows</c> 의존을 피하려고」
 ///   그러는 것은 아니다 — 바로 위의 <c>Winapi.WinSvc</c> 가 인터페이스부에서 그것을
 ///   쓰므로 이 유닛은 어차피 그것에 의존한다.</para></remarks>
-function SCServiceStartTypeToNT(AValue: TSCServiceStartType): DWORD;
+function SCServiceStartTypeToNT(AValue: TServiceStartType): DWORD;
 
 /// <summary>서비스 데이터 폴더 트리를 잠근다 — SYSTEM·Administrators 전체 권한, Users 읽기·실행, 상속 끊음.</summary>
 /// <param name="ARoot">잠글 꼭대기(<c>%ProgramData%\회사\앱</c>). 아래 폴더는 상속으로 따른다.</param>
@@ -208,7 +208,7 @@ begin
 end;
 
 function SCServiceDataDir(const AVendor, AAppName, AInstance: string;
-  AMode: TSCServiceMode): string;
+  AMode: TServiceMode): string;
 begin
   var LInstance := AInstance;
 
@@ -252,7 +252,7 @@ begin
   end;
 end;
 
-function SCServiceStartTypeToNT(AValue: TSCServiceStartType): DWORD;
+function SCServiceStartTypeToNT(AValue: TServiceStartType): DWORD;
 begin
   case AValue of
     sstManual:

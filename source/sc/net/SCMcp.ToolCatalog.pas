@@ -1,8 +1,8 @@
 ﻿/// <summary>MCP 도구 정적 카탈로그(라우터) — 도구를 정의하는 유닛이 initialization 에서
-/// 자기 도구를 Add 로 자가등록하고, 서버 호스트가 All 을 열거해 TSCMcpServer 에 배선한다.</summary>
+/// 자기 도구를 Add 로 자가등록하고, 서버 호스트가 All 을 열거해 TMcpServer 에 배선한다.</summary>
 /// <remarks>
 ///   REST 프레임워크의 라우터 self-registration 패턴(cf. SCBroker.Registry)을 차용한 것으로,
-///   TSCMcpServer 위에 MCP 서버를 조립할 때 "호스트가 도구를 이름으로 나열" 하는 대신 각 도구
+///   TMcpServer 위에 MCP 서버를 조립할 때 "호스트가 도구를 이름으로 나열" 하는 대신 각 도구
 ///   유닛이 자가등록하고 호스트는 카탈로그만 열거하게 한다. 서버 바인딩·게이트·감사 래핑 등
 ///   호스트 정책은 호스트가 열거 시 적용하고, 카탈로그는 순수 메타데이터 + 핸들러만 보관한다.
 ///
@@ -32,20 +32,20 @@ resourcestring
 
 type
   /// <summary>카탈로그 도구 1건 — 이름/설명/입력스키마/핸들러 + 시스템(게이트 대상) 여부.</summary>
-  TSCMcpCatalogEntry = record
+  TMcpCatalogEntry = record
     Name: string;
     Description: string;
     SchemaJson: string;
-    Handler: TSCMcpToolHandler;
+    Handler: TMcpToolHandler;
     IsSystem: Boolean;   // True 면 호스트의 권한 게이트 대상(예: allow_system_tools). 판정은 호스트.
-    /// <summary>메인 스레드로 넘기지 않고 요청을 받은 워커 스레드에서 부른다(<c>TSCMcpServer.SetToolRunsOnWorkerThread</c>).</summary>
+    /// <summary>메인 스레드로 넘기지 않고 요청을 받은 워커 스레드에서 부른다(<c>TMcpServer.SetToolRunsOnWorkerThread</c>).</summary>
     OnWorkerThread: Boolean;
   end;
 
   /// <summary>MCP 도구 정적 카탈로그. 도구 유닛이 initialization 에서 Add, 호스트가 All 열거.</summary>
-  TSCMcpToolCatalog = class
+  TMcpToolCatalog = class
   strict private
-    class var FEntries: TList<TSCMcpCatalogEntry>;
+    class var FEntries: TList<TMcpCatalogEntry>;
     class var FNames: TDictionary<string, Boolean>;
     class constructor Create;
     class destructor Destroy;
@@ -57,12 +57,12 @@ type
     /// <param name="AHandler">실행 핸들러(순수 — 서버 미캡처 권장).</param>
     /// <param name="AIsSystem">호스트 권한 게이트 대상이면 True(판정/의미는 호스트가 정의).</param>
     /// <param name="AOnWorkerThread">True 면 워커 스레드에서 부른다 — 결과를 콜백으로 기다리는 도구용.
-    ///   그 핸들러의 약속은 <c>TSCMcpToolRegistry.SetRunsOnWorkerThread</c> 참조.</param>
+    ///   그 핸들러의 약속은 <c>TMcpToolRegistry.SetRunsOnWorkerThread</c> 참조.</param>
     /// <exception cref="Exception">이름이 비었거나 중복이면 발생(등록 실수 조기검출).</exception>
     class procedure Add(const AName, ADesc, ASchemaJson: string;
-      const AHandler: TSCMcpToolHandler; AIsSystem: Boolean = False; AOnWorkerThread: Boolean = False); static;
+      const AHandler: TMcpToolHandler; AIsSystem: Boolean = False; AOnWorkerThread: Boolean = False); static;
     /// <summary>등록된 모든 도구를 등록 순서대로 반환한다.</summary>
-    class function All: TArray<TSCMcpCatalogEntry>; static;
+    class function All: TArray<TMcpCatalogEntry>; static;
     /// <summary>등록된 도구 수.</summary>
     class function Count: Integer; static;
   end;
@@ -74,22 +74,22 @@ uses
   SCLang;
 {$ENDREGION}
 
-class constructor TSCMcpToolCatalog.Create;
+class constructor TMcpToolCatalog.Create;
 begin
-  FEntries := TList<TSCMcpCatalogEntry>.Create;
+  FEntries := TList<TMcpCatalogEntry>.Create;
   FNames := TDictionary<string, Boolean>.Create;
 end;
 
-class destructor TSCMcpToolCatalog.Destroy;
+class destructor TMcpToolCatalog.Destroy;
 begin
   FNames.Free;
   FEntries.Free;
 end;
 
-class procedure TSCMcpToolCatalog.Add(const AName, ADesc, ASchemaJson: string;
-  const AHandler: TSCMcpToolHandler; AIsSystem: Boolean; AOnWorkerThread: Boolean);
+class procedure TMcpToolCatalog.Add(const AName, ADesc, ASchemaJson: string;
+  const AHandler: TMcpToolHandler; AIsSystem: Boolean; AOnWorkerThread: Boolean);
 var
-  LEntry: TSCMcpCatalogEntry;
+  LEntry: TMcpCatalogEntry;
 begin
   if AName = '' then
     raise Exception.Create(SRes(@SToolCatalogAddNameEmpty));
@@ -106,12 +106,12 @@ begin
   FNames.Add(AName, True);
 end;
 
-class function TSCMcpToolCatalog.All: TArray<TSCMcpCatalogEntry>;
+class function TMcpToolCatalog.All: TArray<TMcpCatalogEntry>;
 begin
   Result := FEntries.ToArray;
 end;
 
-class function TSCMcpToolCatalog.Count: Integer;
+class function TMcpToolCatalog.Count: Integer;
 begin
   Result := FEntries.Count;
 end;

@@ -16,19 +16,19 @@ uses
 {$ENDREGION}
 
 type
-  TSCFileWatcherEvent = procedure(Sender: TObject) of object;
+  TFileWatcherEvent = procedure(Sender: TObject) of object;
 
   /// <summary>
   ///   지정 디렉토리의 파일/폴더 변경을 비동기 감시합니다.
   /// </summary>
-  TSCFileWatcher = class
+  TFileWatcher = class
   private
-    FCancelToken: ISCCancellationToken;
+    FCancelToken: ICancellationToken;
     FDirectory: string;
     FTerminateEvent: THandle;
     FThread: TThread;
 
-    FOnChanged: TSCFileWatcherEvent;
+    FOnChanged: TFileWatcherEvent;
   public
     constructor Create(const ADirectory: string);
     destructor Destroy; override;
@@ -45,7 +45,7 @@ type
 
     /// <summary>파일이나 폴더의 변경을 메인 스레드에서 알리는 이벤트입니다.</summary>
     /// <remarks>주의: 감시 중에 핸들러를 바꿔도 Stop 후 Start를 호출해야 새 핸들러가 적용됩니다.</remarks>
-    property OnChanged: TSCFileWatcherEvent read FOnChanged write FOnChanged;
+    property OnChanged: TFileWatcherEvent read FOnChanged write FOnChanged;
   end;
 
 implementation
@@ -60,23 +60,23 @@ const
   MAX_DEFER_MS = 1000;
 
 type
-  TSCFileWatcherThread = class(TThread)
+  TFileWatcherThread = class(TThread)
   private
-    FCancelToken: ISCCancellationToken;
+    FCancelToken: ICancellationToken;
     FDirectory: string;
-    FOwner: TSCFileWatcher;
+    FOwner: TFileWatcher;
     FTerminateEvent: THandle;
 
-    FOnChanged: TSCFileWatcherEvent;
+    FOnChanged: TFileWatcherEvent;
 
     procedure PostChanged;
   protected
     procedure Execute; override;
   end;
 
-{$REGION 'TSCFileWatcherThread'}
+{$REGION 'TFileWatcherThread'}
 
-procedure TSCFileWatcherThread.PostChanged;
+procedure TFileWatcherThread.PostChanged;
 begin
   var LOwner := FOwner;
   var LHandler := FOnChanged;
@@ -84,7 +84,7 @@ begin
     owner 가 해제된 뒤 실행될 수 있다. 토큰을 값으로 캡처해
     실행 시점에 취소 여부를 확인한다. }
   var LToken := FCancelToken;
-  TSCAsync.Post(
+  TAsync.Post(
     procedure
     begin
       if (LToken <> nil) and LToken.IsCancelled then
@@ -95,7 +95,7 @@ begin
     end);
 end;
 
-procedure TSCFileWatcherThread.Execute;
+procedure TFileWatcherThread.Execute;
 var
   LDirHandle: THandle;
   LOverlapped: TOverlapped;
@@ -234,9 +234,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFileWatcher'}
+{$REGION 'TFileWatcher'}
 
-constructor TSCFileWatcher.Create(const ADirectory: string);
+constructor TFileWatcher.Create(const ADirectory: string);
 begin
   inherited Create;
 
@@ -244,7 +244,7 @@ begin
   FTerminateEvent := CreateEvent(nil, True, False, nil);
 end;
 
-destructor TSCFileWatcher.Destroy;
+destructor TFileWatcher.Destroy;
 begin
   Stop;
   if FTerminateEvent <> 0 then
@@ -253,7 +253,7 @@ begin
   inherited;
 end;
 
-procedure TSCFileWatcher.Start;
+procedure TFileWatcher.Start;
 begin
   if FThread <> nil then
     Exit;
@@ -264,9 +264,9 @@ begin
   ResetEvent(FTerminateEvent);
 
   { Start 마다 새 토큰 — 워커가 Post 한 콜백이 owner 해제 후 실행되는 것을 차단 }
-  FCancelToken := TSCAsync.NewCancellationToken;
+  FCancelToken := TAsync.NewCancellationToken;
 
-  var LThread := TSCFileWatcherThread.Create(True);
+  var LThread := TFileWatcherThread.Create(True);
   LThread.FreeOnTerminate := False;
   LThread.FCancelToken := FCancelToken;
   LThread.FDirectory := FDirectory;
@@ -277,7 +277,7 @@ begin
   LThread.Start;
 end;
 
-procedure TSCFileWatcher.Stop;
+procedure TFileWatcher.Stop;
 begin
   if FThread = nil then
     Exit;

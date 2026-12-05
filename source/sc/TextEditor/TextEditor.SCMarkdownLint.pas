@@ -1,4 +1,4 @@
-﻿{ 마크다운 린터 — <c>sc_mdlint.dll</c>(rumdl, MIT) 래퍼이자 <see cref="ISCLinter"/> 구현.
+﻿{ 마크다운 린터 — <c>sc_mdlint.dll</c>(rumdl, MIT) 래퍼이자 <see cref="ILinter"/> 구현.
 
   주의: <b>규칙을 우리가 쓰지 않는다.</b> markdownlint 호환 규칙 85개를 그대로 쓴다. 규칙은 한 번
   쓰고 끝나는 물건이 아니라 상류가 계속 고치는 물건이고, 이름(MD009·MD012 …)이 널리 알려져
@@ -53,7 +53,7 @@ const
 
 type
   /// <summary>마크다운 문서를 검사하는 린터.</summary>
-  TSCMarkdownLinter = class(TInterfacedObject, ISCLinter)
+  TMarkdownLinter = class(TInterfacedObject, ILinter)
   private
     FConfigPath: string;
     FDocFolder: string;
@@ -74,7 +74,7 @@ type
     class function Version: string; static;
 
     function Name: string;
-    function Run(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TSCLintIssue>;
+    function Run(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TLintIssue>;
   end;
 
   /// <summary>마크다운의 구조(mdast)를 읽는다 — <c>sc_mdlint.dll</c> 의 markdown-rs 파서.</summary>
@@ -85,7 +85,7 @@ type
   ///   미리보기와 해석이 갈릴 수 있는 자리다.</para>
   ///   <para>설명서 전체(300KB) 한 번에 약 130ms — 필요할 때 부르는 용도다. 글자를 칠 때마다 돌리지 않는다.</para>
   /// </remarks>
-  TSCMarkdownAst = class sealed
+  TMarkdownAst = class sealed
   public
     /// <summary>글을 mdast JSON 으로 읽는다.</summary>
     /// <param name="AText">읽을 글. 위치는 <b>이 문자열 기준</b>이다.</param>
@@ -153,7 +153,7 @@ const
 
 type
   { 규칙 하나를 사람 말로 옮긴 것. }
-  TSCMdRuleText = record
+  TMdRuleText = record
     Rule: string;
     /// <summary>짧은 이름 — 줄 끝처럼 자리가 없는 곳에 쓴다.</summary>
     Name: PResStringRec;
@@ -179,7 +179,7 @@ const
       기본값이 그 자리를 대신 언어별로 낸다 — <b>이 파일을 고치지 않아도</b> 다국어가 된다.
     주의: 여기 없는 규칙(사용자가 설정으로 켠 것)은 <b>상류 영어 문장을 그대로</b> 낸다 — 번역이
       없다고 문제를 숨기는 것이 가장 나쁘다. }
-  SC_MDLINT_RULE_TEXTS: array[0..10] of TSCMdRuleText = (
+  SC_MDLINT_RULE_TEXTS: array[0..10] of TMdRuleText = (
     (Rule: 'MD009'; Name: @STextEditorMarkdownLintMD009Name;
      Detail: @STextEditorMarkdownLintMD009Detail;
      DetailAlt: @STextEditorMarkdownLintMD009DetailAlt),
@@ -380,9 +380,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCMarkdownLinter'}
+{$REGION 'TMarkdownLinter'}
 
-constructor TSCMarkdownLinter.Create(const ADocFolder: string; const AConfigPath: string);
+constructor TMarkdownLinter.Create(const ADocFolder: string; const AConfigPath: string);
 begin
   inherited Create;
 
@@ -390,12 +390,12 @@ begin
   FConfigPath := AConfigPath;
 end;
 
-class function TSCMarkdownLinter.Available: Boolean;
+class function TMarkdownLinter.Available: Boolean;
 begin
   Result := Version <> '';
 end;
 
-class function TSCMarkdownLinter.Version: string;
+class function TMarkdownLinter.Version: string;
 begin
   Result := '';
 
@@ -411,7 +411,7 @@ begin
   end;
 end;
 
-function TSCMarkdownLinter.Name: string;
+function TMarkdownLinter.Name: string;
 begin
   Result := 'markdown';
 end;
@@ -421,7 +421,7 @@ end;
   주의: <b>규칙을 코드로 넘기지 않고 파일로 넘기는 까닭</b>: rumdl 의 설정 표면이 곧 사용자의
     설정 표면이다. 우리가 중간에 제 형식을 두면 사용자가 적은 <c>.markdownlint.json</c> 이
     먹지 않는다. 기본값도 <b>같은 길</b>로 넣어야 한 가지 경로만 검증하면 된다. }
-function TSCMarkdownLinter.BuildConfig: string;
+function TMarkdownLinter.BuildConfig: string;
 begin
   if FConfigPath <> '' then
   begin
@@ -478,8 +478,8 @@ begin
   end;
 end;
 
-function TSCMarkdownLinter.Run(const ALines: TArray<string>;
-  const ACancelled: TFunc<Boolean>): TArray<TSCLintIssue>;
+function TMarkdownLinter.Run(const ALines: TArray<string>;
+  const ACancelled: TFunc<Boolean>): TArray<TLintIssue>;
 begin
   Result := nil;
 
@@ -534,7 +534,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(LJson);
+  var LRoot := TJsonHelper.TryParseObj(LJson);
 
   if LRoot = nil then
   begin
@@ -568,10 +568,10 @@ begin
         Continue;
       end;
 
-      var LIssue: TSCLintIssue;
+      var LIssue: TLintIssue;
 
       { 주의: 줄·칸 모두 <b>1부터</b>이고 칸은 <b>문자</b> 단위다 — DLL 쪽이 그렇게 낸다
-        (바이트였다면 한글 줄에서 엉뚱한 자리가 강조된다). <c>TSCLintIssue</c> 와 같은 셈이라
+        (바이트였다면 한글 줄에서 엉뚱한 자리가 강조된다). <c>TLintIssue</c> 와 같은 셈이라
         옮겨 담기만 한다. }
       LIssue.Range.StartLine := LItem.Int('line', 1);
       LIssue.Range.StartColumn := LItem.Int('column', 1);
@@ -629,9 +629,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMarkdownAst'}
+{$REGION 'TMarkdownAst'}
 
-class function TSCMarkdownAst.Parse(const AText: string; const AOptionsJson: string): string;
+class function TMarkdownAst.Parse(const AText: string; const AOptionsJson: string): string;
 begin
   Result := '';
 

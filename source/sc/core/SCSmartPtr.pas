@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   스마트포인터/RAII 프리미티브 — Delphi RTL 의 결정적 수명 관리 결핍 보완.
-///     TSCScopeGuard(finally를 값으로) / TSCOwned&lt;T&gt;(unique 소유, 이동의미) /
-///     ISCShared&lt;T&gt;(refcount 공유) / TSCLazy&lt;T&gt;(스레드안전 지연초기화).
+///     TScopeGuard(finally를 값으로) / TOwned&lt;T&gt;(unique 소유, 이동의미) /
+///     IShared&lt;T&gt;(refcount 공유) / TLazy&lt;T&gt;(스레드안전 지연초기화).
 ///     ScopeGuard/Owned/Lazy = Custom Managed Record, Shared = 인터페이스(원자 refcount).
 ///     계약: Owned/ScopeGuard 는 복사 대신 이동(원본 비움). Lazy 는 무소유(지연-계산 전용).
 /// </summary>
@@ -19,18 +19,18 @@ type
   /// <summary>
   ///   스코프 종료 시(루틴 단위) 등록한 익명 프로시저를 실행하는 RAII 가드.
   /// </summary>
-  TSCScopeGuard = record
+  TScopeGuard = record
   private
     FProc: TProc;
   public
-    class operator Assign(var ADest: TSCScopeGuard; const [ref] ASrc: TSCScopeGuard);
-    class operator Finalize(var ADest: TSCScopeGuard);
-    class operator Initialize(out ADest: TSCScopeGuard);
+    class operator Assign(var ADest: TScopeGuard; const [ref] ASrc: TScopeGuard);
+    class operator Finalize(var ADest: TScopeGuard);
+    class operator Initialize(out ADest: TScopeGuard);
 
     /// <summary>
     ///   가드 생성. AProc 는 스코프 종료 시 1회 실행(Dismiss 안 한 경우).
     /// </summary>
-    class function Create(const AProc: TProc): TSCScopeGuard; static;
+    class function Create(const AProc: TProc): TScopeGuard; static;
 
     /// <summary>
     ///   가드 취소 — 종료 시 실행 안 함.
@@ -42,26 +42,26 @@ type
   ///   단일 소유 스마트포인터(unique_ptr). 스코프 종료 시 자동 해제.
   ///     복사는 이동의미(B:=A 시 A 비움). 기본 Free, 선택적 deleter.
   /// </summary>
-  TSCOwned<T: class> = record
+  TOwned<T: class> = record
   private
     FObj: T;
     FDeleter: TProc<T>;
 
     procedure DoDispose;
   public
-    class operator Initialize(out ADest: TSCOwned<T>);
-    class operator Finalize(var ADest: TSCOwned<T>);
-    class operator Assign(var ADest: TSCOwned<T>; const [ref] ASrc: TSCOwned<T>);
-    class operator Implicit(const A: TSCOwned<T>): T;
+    class operator Initialize(out ADest: TOwned<T>);
+    class operator Finalize(var ADest: TOwned<T>);
+    class operator Assign(var ADest: TOwned<T>; const [ref] ASrc: TOwned<T>);
+    class operator Implicit(const A: TOwned<T>): T;
 
     /// <summary>
     ///   객체를 소유하는 Owned 생성(기본 Free).
     /// </summary>
-    class function Create(AObj: T): TSCOwned<T>; overload; static;
+    class function Create(AObj: T): TOwned<T>; overload; static;
     /// <summary>
     ///   객체를 소유하는 Owned 생성(커스텀 deleter).
     /// </summary>
-    class function Create(AObj: T; const ADeleter: TProc<T>): TSCOwned<T>; overload; static;
+    class function Create(AObj: T; const ADeleter: TProc<T>): TOwned<T>; overload; static;
     /// <summary>
     ///   소유권 포기 — 객체 반환 후 내부 비움(해제 안 함, 등록된 deleter 도 함께 파기). 호출자가 이후 책임.
     /// </summary>
@@ -78,7 +78,7 @@ type
   /// <summary>
   ///   공유 소유 스마트포인터(shared_ptr) 인터페이스. 마지막 참조 해제 시 객체 해제.
   /// </summary>
-  ISCShared<T: class> = interface
+  IShared<T: class> = interface
     /// <summary>
     ///   보유 객체.
     /// </summary>
@@ -86,9 +86,9 @@ type
   end;
 
   /// <summary>
-  ///   ISCShared 백킹 구현(원자 refcount 는 TInterfacedObject 제공).
+  ///   IShared 백킹 구현(원자 refcount 는 TInterfacedObject 제공).
   /// </summary>
-  TSCSharedObj<T: class> = class(TInterfacedObject, ISCShared<T>)
+  TSharedObj<T: class> = class(TInterfacedObject, IShared<T>)
   private
     FObj: T;
     FDeleter: TProc<T>;
@@ -101,27 +101,27 @@ type
   end;
 
   /// <summary>
-  ///   ISCShared 팩토리(네임스페이스 전용 레코드 — 인스턴스 없음).
+  ///   IShared 팩토리(네임스페이스 전용 레코드 — 인스턴스 없음).
   /// </summary>
-  TSCShared<T: class> = record
+  TShared<T: class> = record
     /// <summary>
     ///   공유 소유 생성(기본 Free).
     /// </summary>
-    class function Make(AObj: T): ISCShared<T>; overload; static;
+    class function Make(AObj: T): IShared<T>; overload; static;
     /// <summary>
     ///   공유 소유 생성(커스텀 deleter).
     /// </summary>
-    class function Make(AObj: T; const ADeleter: TProc<T>): ISCShared<T>; overload; static;
+    class function Make(AObj: T; const ADeleter: TProc<T>): IShared<T>; overload; static;
   end;
 
   /// <summary>
   ///   스레드안전 지연초기화. 최초 Value 접근 시 factory 를 1회만 실행한다.
-  ///     무소유(class T 를 해제하지 않음) — 소유 지연은 TSCLazy&lt;ISCShared&lt;T&gt;&gt; 조합.
+  ///     무소유(class T 를 해제하지 않음) — 소유 지연은 TLazy&lt;IShared&lt;T&gt;&gt; 조합.
   /// </summary>
   /// <remarks>
   ///   참조/필드로만 보유할 것. 초기화 전 복사 시 각 사본이 factory 를 독립 실행할 수 있다(복사 의미 미정의).
   /// </remarks>
-  TSCLazy<T> = record
+  TLazy<T> = record
   private
     FState: Integer;            // 0 미초기화 / 1 초기화중 / 2 완료
     FValue: T;
@@ -131,7 +131,7 @@ type
     /// <summary>
     ///   지연 객체 생성(아직 factory 미실행).
     /// </summary>
-    class function Create(const AFactory: TFunc<T>): TSCLazy<T>; static;
+    class function Create(const AFactory: TFunc<T>): TLazy<T>; static;
     /// <summary>
     ///   이미 초기화됐는지.
     /// </summary>
@@ -143,19 +143,19 @@ type
 
 implementation
 
-{$REGION 'TSCScopeGuard'}
-class operator TSCScopeGuard.Initialize(out ADest: TSCScopeGuard);
+{$REGION 'TScopeGuard'}
+class operator TScopeGuard.Initialize(out ADest: TScopeGuard);
 begin
   ADest.FProc := nil;
 end;
 
-class operator TSCScopeGuard.Finalize(var ADest: TSCScopeGuard);
+class operator TScopeGuard.Finalize(var ADest: TScopeGuard);
 begin
   if Assigned(ADest.FProc) then
     ADest.FProc();
 end;
 
-class operator TSCScopeGuard.Assign(var ADest: TSCScopeGuard; const [ref] ASrc: TSCScopeGuard);
+class operator TScopeGuard.Assign(var ADest: TScopeGuard; const [ref] ASrc: TScopeGuard);
 begin
   if @ADest = @ASrc then
     Exit;
@@ -169,7 +169,7 @@ begin
   PPointer(@ASrc.FProc)^ := nil;               // Src 비움(Release 없음)
 end;
 
-class function TSCScopeGuard.Create(const AProc: TProc): TSCScopeGuard;
+class function TScopeGuard.Create(const AProc: TProc): TScopeGuard;
 begin
   { 주의: 컴파일러는 대입받을 변수를 Result 로 바로 넘긴다(Assign 연산자를 거치지 않는다) — 가드 변수에 새 가드를
     다시 대입하면서 쥐던 정리를 그대로 덮으면 앞의 정리가 영영 돌지 않았다. 지금 돌리고 바꾼다. }
@@ -178,14 +178,14 @@ begin
   Result.FProc := AProc;
 end;
 
-procedure TSCScopeGuard.Dismiss;
+procedure TScopeGuard.Dismiss;
 begin
   FProc := nil;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCOwned<T>'}
-procedure TSCOwned<T>.DoDispose;
+{$REGION 'TOwned<T>'}
+procedure TOwned<T>.DoDispose;
 begin
   if FObj <> nil then
   begin
@@ -197,18 +197,18 @@ begin
   end;
 end;
 
-class operator TSCOwned<T>.Initialize(out ADest: TSCOwned<T>);
+class operator TOwned<T>.Initialize(out ADest: TOwned<T>);
 begin
   ADest.FObj := nil;
   ADest.FDeleter := nil;
 end;
 
-class operator TSCOwned<T>.Finalize(var ADest: TSCOwned<T>);
+class operator TOwned<T>.Finalize(var ADest: TOwned<T>);
 begin
   ADest.DoDispose;
 end;
 
-class operator TSCOwned<T>.Assign(var ADest: TSCOwned<T>; const [ref] ASrc: TSCOwned<T>);
+class operator TOwned<T>.Assign(var ADest: TOwned<T>; const [ref] ASrc: TOwned<T>);
 begin
   if @ADest = @ASrc then
     Exit;
@@ -222,12 +222,12 @@ begin
   PPointer(@ASrc.FDeleter)^ := nil;                        // Src 비움(Release 없음)
 end;
 
-class operator TSCOwned<T>.Implicit(const A: TSCOwned<T>): T;
+class operator TOwned<T>.Implicit(const A: TOwned<T>): T;
 begin
   Result := A.FObj;
 end;
 
-class function TSCOwned<T>.Create(AObj: T): TSCOwned<T>;
+class function TOwned<T>.Create(AObj: T): TOwned<T>;
 begin
   { 주의: 대입받을 변수가 Result 로 바로 온다(Assign 을 거치지 않는다) — 쥐던 객체를 먼저 놓지 않으면
     X := Create(A); X := Create(B) 에서 A 가 샜다. 같은 객체를 다시 받으면 놓지 않는다. }
@@ -237,7 +237,7 @@ begin
   Result.FDeleter := nil;
 end;
 
-class function TSCOwned<T>.Create(AObj: T; const ADeleter: TProc<T>): TSCOwned<T>;
+class function TOwned<T>.Create(AObj: T; const ADeleter: TProc<T>): TOwned<T>;
 begin
   // 위와 같다.
   if Result.FObj <> AObj then
@@ -246,14 +246,14 @@ begin
   Result.FDeleter := ADeleter;
 end;
 
-function TSCOwned<T>.Release: T;
+function TOwned<T>.Release: T;
 begin
   Result := FObj;
   FObj := nil;
   FDeleter := nil;
 end;
 
-procedure TSCOwned<T>.Reset(AObj: T);
+procedure TOwned<T>.Reset(AObj: T);
 begin
   if AObj = FObj then
     Exit;
@@ -265,8 +265,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSharedObj<T> / TSCShared<T>'}
-constructor TSCSharedObj<T>.Create(AObj: T; const ADeleter: TProc<T>);
+{$REGION 'TSharedObj<T> / TShared<T>'}
+constructor TSharedObj<T>.Create(AObj: T; const ADeleter: TProc<T>);
 begin
   inherited Create;
 
@@ -274,7 +274,7 @@ begin
   FDeleter := ADeleter;
 end;
 
-destructor TSCSharedObj<T>.Destroy;
+destructor TSharedObj<T>.Destroy;
 begin
   if FObj <> nil then
   begin
@@ -288,30 +288,30 @@ begin
   inherited;
 end;
 
-function TSCSharedObj<T>.Value: T;
+function TSharedObj<T>.Value: T;
 begin
   Result := FObj;
 end;
 
-class function TSCShared<T>.Make(AObj: T): ISCShared<T>;
+class function TShared<T>.Make(AObj: T): IShared<T>;
 begin
-  Result := TSCSharedObj<T>.Create(AObj, nil);
+  Result := TSharedObj<T>.Create(AObj, nil);
 end;
 
-class function TSCShared<T>.Make(AObj: T; const ADeleter: TProc<T>): ISCShared<T>;
+class function TShared<T>.Make(AObj: T; const ADeleter: TProc<T>): IShared<T>;
 begin
-  Result := TSCSharedObj<T>.Create(AObj, ADeleter);
+  Result := TSharedObj<T>.Create(AObj, ADeleter);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLazy<T>'}
-class function TSCLazy<T>.Create(const AFactory: TFunc<T>): TSCLazy<T>;
+{$REGION 'TLazy<T>'}
+class function TLazy<T>.Create(const AFactory: TFunc<T>): TLazy<T>;
 begin
   Result.FState := 0;
   Result.FFactory := AFactory;
 end;
 
-function TSCLazy<T>.GetValue: T;
+function TLazy<T>.GetValue: T;
 begin
   while True do
   begin
@@ -353,7 +353,7 @@ begin
   Result := FValue;
 end;
 
-function TSCLazy<T>.HasValue: Boolean;
+function TLazy<T>.HasValue: Boolean;
 begin
   Result := InterlockedCompareExchange(FState, 2, 2) = 2;
 end;

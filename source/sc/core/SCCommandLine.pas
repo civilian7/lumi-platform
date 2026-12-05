@@ -18,7 +18,7 @@
 ///       <c>/x</c> 꼴은 받지 않는다(경로와 헷갈린다).</item>
 ///     <item>응답 파일 <c>@args.txt</c> — 줄·공백으로 나눈 인자를 그 자리에 편다(명령줄 길이 한도·비밀값을 명령줄에 남기지 않기).</item>
 ///     <item>넘길 때는 <see cref="SCBuildCommandLine"/> — 받는 쪽이 같은 규칙으로 되돌린다.</item>
-///     <item>받을 것을 <see cref="TSCCommandLineSpec"/> 로 선언하고 <c>ParseSpec</c> 로 엄격하게 받는다 — 모르는 옵션·빠진 값·
+///     <item>받을 것을 <see cref="TCommandLineSpec"/> 로 선언하고 <c>ParseSpec</c> 로 엄격하게 받는다 — 모르는 옵션·빠진 값·
 ///       빠진 필수 인자는 오류다. <c>--help</c>·<c>-h</c>·<c>-?</c> 는 늘 받고, 도움말은 선언에서 만든다(<c>HelpText</c>).</item>
 ///   </list>
 /// </summary>
@@ -35,7 +35,7 @@ uses
 
 type
   /// <summary>옵션 종류.</summary>
-  TSCCmdOptionKind = (
+  TCmdOptionKind = (
     /// 값 없이 있고 없고만.
     cokFlag,
     /// 값 하나.
@@ -45,63 +45,63 @@ type
   );
 
   /// <summary>선언한 옵션 하나.</summary>
-  TSCCmdOption = record
+  TCmdOption = record
     Name: string;
     Short: Char;
-    Kind: TSCCmdOptionKind;
+    Kind: TCmdOptionKind;
     ValueName: string;
     Description: string;
     Required: Boolean;
   end;
 
   /// <summary>선언한 위치 인자 하나.</summary>
-  TSCCmdPositional = record
+  TCmdPositional = record
     Name: string;
     Description: string;
     Required: Boolean;
   end;
 
-  /// <summary>앱이 받는 인자의 선언 — 엄격한 파싱(<c>TSCCommandLine.ParseSpec</c>)과 도움말이 이것을 쓴다.</summary>
-  /// <remarks>잇따라 부른다: <c>TSCCommandLineSpec.Create.Value('out', 'path', '결과 파일').Flag('verbose', '자세히', 'v')</c>.</remarks>
-  TSCCommandLineSpec = class
+  /// <summary>앱이 받는 인자의 선언 — 엄격한 파싱(<c>TCommandLine.ParseSpec</c>)과 도움말이 이것을 쓴다.</summary>
+  /// <remarks>잇따라 부른다: <c>TCommandLineSpec.Create.Value('out', 'path', '결과 파일').Flag('verbose', '자세히', 'v')</c>.</remarks>
+  TCommandLineSpec = class
   strict private
-    FOptions: TList<TSCCmdOption>;
-    FPositionals: TList<TSCCmdPositional>;
+    FOptions: TList<TCmdOption>;
+    FPositionals: TList<TCmdPositional>;
     FResponseFiles: Boolean;
     FExtraPositionals: Boolean;
-    function Add(const AName, AValueName, ADescription: string; AShort: Char; AKind: TSCCmdOptionKind;
-      ARequired: Boolean): TSCCommandLineSpec;
+    function Add(const AName, AValueName, ADescription: string; AShort: Char; AKind: TCmdOptionKind;
+      ARequired: Boolean): TCommandLineSpec;
   public
     constructor Create;
     destructor Destroy; override;
     /// <summary>플래그(<c>--name</c>).</summary>
-    function Flag(const AName, ADescription: string; AShort: Char = #0): TSCCommandLineSpec;
+    function Flag(const AName, ADescription: string; AShort: Char = #0): TCommandLineSpec;
     /// <summary>값 하나(<c>--name=v</c>·<c>--name v</c>·<c>-s v</c>).</summary>
     function Value(const AName, AValueName, ADescription: string; AShort: Char = #0;
-      ARequired: Boolean = False): TSCCommandLineSpec;
+      ARequired: Boolean = False): TCommandLineSpec;
     /// <summary>값 여럿 — 되풀이해 준다.</summary>
-    function List(const AName, AValueName, ADescription: string; AShort: Char = #0): TSCCommandLineSpec;
+    function List(const AName, AValueName, ADescription: string; AShort: Char = #0): TCommandLineSpec;
     /// <summary>위치 인자(차례대로).</summary>
-    function Positional(const AName, ADescription: string; ARequired: Boolean = False): TSCCommandLineSpec;
+    function Positional(const AName, ADescription: string; ARequired: Boolean = False): TCommandLineSpec;
     /// <summary>선언한 것보다 많은 위치 인자를 받는다(파일 여러 개 등). 기본은 오류.</summary>
-    function ExtraPositionals(AAllow: Boolean = True): TSCCommandLineSpec;
+    function ExtraPositionals(AAllow: Boolean = True): TCommandLineSpec;
     /// <summary><c>@파일</c> 을 응답 파일로 편다. 기본은 끔 — 켜지 않으면 <c>@</c> 로 시작하는 인자는 위치 인자다.</summary>
-    function ResponseFiles(AAllow: Boolean = True): TSCCommandLineSpec;
+    function ResponseFiles(AAllow: Boolean = True): TCommandLineSpec;
     /// <summary>선언에서 만든 도움말.</summary>
     /// <param name="AProgram">사용법 줄에 쓸 이름. 비우면 실행 파일 이름.</param>
     function HelpText(const AProgram: string = ''): string;
-    function TryFind(const AName: string; out AOption: TSCCmdOption): Boolean;
-    function TryFindShort(AShort: Char; out AOption: TSCCmdOption): Boolean;
-    property Options: TList<TSCCmdOption> read FOptions;
-    property Positionals: TList<TSCCmdPositional> read FPositionals;
+    function TryFind(const AName: string; out AOption: TCmdOption): Boolean;
+    function TryFindShort(AShort: Char; out AOption: TCmdOption): Boolean;
+    property Options: TList<TCmdOption> read FOptions;
+    property Positionals: TList<TCmdPositional> read FPositionals;
     property AllowResponseFiles: Boolean read FResponseFiles;
     property AllowExtraPositionals: Boolean read FExtraPositionals;
   end;
 
   /// <summary>커맨드라인 인자를 옵션 값, 플래그, 위치 인자로 나누어 조회할 수 있게 한다.</summary>
-  TSCCommandLine = class
+  TCommandLine = class
   strict private
-    class var FInstance: TSCCommandLine;
+    class var FInstance: TCommandLine;
 
     class constructor Create;
     class destructor Destroy;
@@ -112,7 +112,7 @@ type
 
     FLists: TDictionary<string, TArray<string>>;
     procedure ParseInternal(const AArgs, AValueOptions: TArray<string>);
-    function ParseSpecInternal(const AArgs: TArray<string>; ASpec: TSCCommandLineSpec): TArray<string>;
+    function ParseSpecInternal(const AArgs: TArray<string>; ASpec: TCommandLineSpec): TArray<string>;
   public
     constructor Create;
     destructor Destroy; override;
@@ -150,7 +150,7 @@ type
     function  HasFlag(const AName: string): Boolean;
     /// <summary>
     ///   현재 프로세스의 인자를 파싱하여 싱글톤에 반영.
-    ///   `TSCCommandLine.Parse;` 한 번 호출 후 `Instance` 사용.
+    ///   `TCommandLine.Parse;` 한 번 호출 후 `Instance` 사용.
     /// </summary>
     class procedure Parse; overload; static;
     /// <summary>
@@ -184,7 +184,7 @@ type
     ///   위치 인자·넘치는 위치 인자는 <paramref name="AErrors"/> 로 낸다(사람이 읽는 한 줄씩).
     /// </summary>
     /// <returns>오류가 없으면 True. <c>--help</c> 가 있어도 True — 부르는 쪽이 <c>HasFlag('help')</c> 를 보고 도움말을 낸다.</returns>
-    class function ParseSpec(const AArgs: TArray<string>; ASpec: TSCCommandLineSpec;
+    class function ParseSpec(const AArgs: TArray<string>; ASpec: TCommandLineSpec;
       out AErrors: TArray<string>): Boolean; static;
     /// <summary>값 여럿 옵션(<c>cokList</c>)의 값들. 없으면 빈 배열.</summary>
     function GetValues(const AName: string): TArray<string>;
@@ -206,7 +206,7 @@ type
     function  PositionalCount: Integer;
 
     /// <summary>마지막 <c>Parse</c> 호출의 결과를 담는 공유 객체를 돌려준다.</summary>
-    class property Instance: TSCCommandLine read FInstance;
+    class property Instance: TCommandLine read FInstance;
   end;
 
 /// <summary>인자 하나를 Windows 표준 규칙으로 따옴표 친다 — 받는 쪽(<c>CommandLineToArgvW</c>·C 런타임)이 그대로 되돌린다.</summary>
@@ -298,25 +298,25 @@ begin
   Result := string.Join(' ', LParts);
 end;
 
-{$REGION 'TSCCommandLineSpec'}
-constructor TSCCommandLineSpec.Create;
+{$REGION 'TCommandLineSpec'}
+constructor TCommandLineSpec.Create;
 begin
   inherited;
-  FOptions := TList<TSCCmdOption>.Create;
-  FPositionals := TList<TSCCmdPositional>.Create;
+  FOptions := TList<TCmdOption>.Create;
+  FPositionals := TList<TCmdPositional>.Create;
 end;
 
-destructor TSCCommandLineSpec.Destroy;
+destructor TCommandLineSpec.Destroy;
 begin
   FPositionals.Free;
   FOptions.Free;
   inherited;
 end;
 
-function TSCCommandLineSpec.Add(const AName, AValueName, ADescription: string; AShort: Char; AKind: TSCCmdOptionKind;
-  ARequired: Boolean): TSCCommandLineSpec;
+function TCommandLineSpec.Add(const AName, AValueName, ADescription: string; AShort: Char; AKind: TCmdOptionKind;
+  ARequired: Boolean): TCommandLineSpec;
 begin
-  var O: TSCCmdOption;
+  var O: TCmdOption;
   O.Name := AName.ToLower;
   O.Short := AShort;
   O.Kind := AKind;
@@ -327,25 +327,25 @@ begin
   Result := Self;
 end;
 
-function TSCCommandLineSpec.Flag(const AName, ADescription: string; AShort: Char): TSCCommandLineSpec;
+function TCommandLineSpec.Flag(const AName, ADescription: string; AShort: Char): TCommandLineSpec;
 begin
   Result := Add(AName, '', ADescription, AShort, cokFlag, False);
 end;
 
-function TSCCommandLineSpec.Value(const AName, AValueName, ADescription: string; AShort: Char;
-  ARequired: Boolean): TSCCommandLineSpec;
+function TCommandLineSpec.Value(const AName, AValueName, ADescription: string; AShort: Char;
+  ARequired: Boolean): TCommandLineSpec;
 begin
   Result := Add(AName, AValueName, ADescription, AShort, cokValue, ARequired);
 end;
 
-function TSCCommandLineSpec.List(const AName, AValueName, ADescription: string; AShort: Char): TSCCommandLineSpec;
+function TCommandLineSpec.List(const AName, AValueName, ADescription: string; AShort: Char): TCommandLineSpec;
 begin
   Result := Add(AName, AValueName, ADescription, AShort, cokList, False);
 end;
 
-function TSCCommandLineSpec.Positional(const AName, ADescription: string; ARequired: Boolean): TSCCommandLineSpec;
+function TCommandLineSpec.Positional(const AName, ADescription: string; ARequired: Boolean): TCommandLineSpec;
 begin
-  var P: TSCCmdPositional;
+  var P: TCmdPositional;
   P.Name := AName;
   P.Description := ADescription;
   P.Required := ARequired;
@@ -353,19 +353,19 @@ begin
   Result := Self;
 end;
 
-function TSCCommandLineSpec.ExtraPositionals(AAllow: Boolean): TSCCommandLineSpec;
+function TCommandLineSpec.ExtraPositionals(AAllow: Boolean): TCommandLineSpec;
 begin
   FExtraPositionals := AAllow;
   Result := Self;
 end;
 
-function TSCCommandLineSpec.ResponseFiles(AAllow: Boolean): TSCCommandLineSpec;
+function TCommandLineSpec.ResponseFiles(AAllow: Boolean): TCommandLineSpec;
 begin
   FResponseFiles := AAllow;
   Result := Self;
 end;
 
-function TSCCommandLineSpec.TryFind(const AName: string; out AOption: TSCCmdOption): Boolean;
+function TCommandLineSpec.TryFind(const AName: string; out AOption: TCmdOption): Boolean;
 begin
   for var O in FOptions do
   begin
@@ -379,7 +379,7 @@ begin
   Result := False;
 end;
 
-function TSCCommandLineSpec.TryFindShort(AShort: Char; out AOption: TSCCmdOption): Boolean;
+function TCommandLineSpec.TryFindShort(AShort: Char; out AOption: TCmdOption): Boolean;
 begin
   for var O in FOptions do
   begin
@@ -393,7 +393,7 @@ begin
   Result := False;
 end;
 
-function TSCCommandLineSpec.HelpText(const AProgram: string): string;
+function TCommandLineSpec.HelpText(const AProgram: string): string;
 begin
   var LProgram := AProgram;
   if LProgram = '' then
@@ -477,19 +477,19 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCommandLine'}
+{$REGION 'TCommandLine'}
 
-class constructor TSCCommandLine.Create;
+class constructor TCommandLine.Create;
 begin
-  FInstance := TSCCommandLine.Create;
+  FInstance := TCommandLine.Create;
 end;
 
-class destructor TSCCommandLine.Destroy;
+class destructor TCommandLine.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCCommandLine.Create;
+constructor TCommandLine.Create;
 begin
   inherited;
 
@@ -499,7 +499,7 @@ begin
   FPositional := nil;
 end;
 
-destructor TSCCommandLine.Destroy;
+destructor TCommandLine.Destroy;
 begin
   FFlags.Free;
   FValues.Free;
@@ -508,7 +508,7 @@ begin
   inherited;
 end;
 
-class function TSCCommandLine.SplitArgs(const ACommandLine: string): TArray<string>;
+class function TCommandLine.SplitArgs(const ACommandLine: string): TArray<string>;
 begin
   Result := nil;
   { 주의: 빈 문자열을 주면 CommandLineToArgvW 는 실행 파일 경로를 돌려준다 — 그 전에 끊는다. }
@@ -537,7 +537,7 @@ begin
   end;
 end;
 
-class function TSCCommandLine.ProcessArgs: TArray<string>;
+class function TCommandLine.ProcessArgs: TArray<string>;
 begin
   { 첫 토큰은 실행 파일 — 첫 토큰만 따로 규칙(역슬래시를 특별히 보지 않음)이 있으므로 OS 가 나눈 그대로 버린다. }
   Result := Copy(SplitArgs(GetCommandLine), 1, MaxInt);
@@ -571,23 +571,23 @@ begin
     end;
 
     { 첫 토큰 규칙을 피하려고 앞에 자리 하나를 두고 나눈 뒤 버린다. }
-    var LTokens := TSCCommandLine.SplitArgs('x ' + LText.Replace(#13, ' ').Replace(#10, ' '));
+    var LTokens := TCommandLine.SplitArgs('x ' + LText.Replace(#13, ' ').Replace(#10, ' '));
     Result := Result + ExpandResponseFiles(Copy(LTokens, 1, MaxInt), ADepth + 1, AErrors);
   end;
 end;
 
-class function TSCCommandLine.ParseSpec(const AArgs: TArray<string>; ASpec: TSCCommandLineSpec;
+class function TCommandLine.ParseSpec(const AArgs: TArray<string>; ASpec: TCommandLineSpec;
   out AErrors: TArray<string>): Boolean;
 begin
   AErrors := FInstance.ParseSpecInternal(AArgs, ASpec);
   Result := Length(AErrors) = 0;
 end;
 
-function TSCCommandLine.ParseSpecInternal(const AArgs: TArray<string>; ASpec: TSCCommandLineSpec): TArray<string>;
+function TCommandLine.ParseSpecInternal(const AArgs: TArray<string>; ASpec: TCommandLineSpec): TArray<string>;
 var
   LErrors: TArray<string>;
 
-  procedure Put(const AOption: TSCCmdOption; const AValue: string);
+  procedure Put(const AOption: TCmdOption; const AValue: string);
   begin
     FFlags.AddOrSetValue(AOption.Name, True);
     if AOption.Kind = cokFlag then
@@ -621,7 +621,7 @@ begin
     LArgs := ExpandResponseFiles(AArgs, 0, LErrors);
   end;
 
-  var LHelp := Default(TSCCmdOption);
+  var LHelp := Default(TCmdOption);
   LHelp.Name := 'help';
   LHelp.Short := 'h';
   LHelp.Kind := cokFlag;
@@ -645,7 +645,7 @@ begin
       Continue;
     end;
 
-    var O: TSCCmdOption;
+    var O: TCmdOption;
     if A.StartsWith('--') then
     begin
       var LName := A.Substring(2);
@@ -777,7 +777,7 @@ begin
   Result := LErrors;
 end;
 
-class function TSCCommandLine.FindValue(const AArgs: TArray<string>; const ANames: array of string;
+class function TCommandLine.FindValue(const AArgs: TArray<string>; const ANames: array of string;
   out AValue: string): Boolean;
 begin
   AValue := '';
@@ -814,7 +814,7 @@ begin
   Result := False;
 end;
 
-function TSCCommandLine.GetValues(const AName: string): TArray<string>;
+function TCommandLine.GetValues(const AName: string): TArray<string>;
 begin
   if not FLists.TryGetValue(AName.ToLower, Result) then
   begin
@@ -822,22 +822,22 @@ begin
   end;
 end;
 
-class procedure TSCCommandLine.Parse;
+class procedure TCommandLine.Parse;
 begin
   Parse(ProcessArgs);
 end;
 
-class procedure TSCCommandLine.Parse(const AArgs: TArray<string>);
+class procedure TCommandLine.Parse(const AArgs: TArray<string>);
 begin
   FInstance.ParseInternal(AArgs, nil);
 end;
 
-class procedure TSCCommandLine.Parse(const AArgs, AValueOptions: TArray<string>);
+class procedure TCommandLine.Parse(const AArgs, AValueOptions: TArray<string>);
 begin
   FInstance.ParseInternal(AArgs, AValueOptions);
 end;
 
-procedure TSCCommandLine.ParseInternal(const AArgs, AValueOptions: TArray<string>);
+procedure TCommandLine.ParseInternal(const AArgs, AValueOptions: TArray<string>);
 var
   LPosList: TList<string>;
   LI: Integer;
@@ -932,23 +932,23 @@ begin
   end;
 end;
 
-function TSCCommandLine.HasFlag(const AName: string): Boolean;
+function TCommandLine.HasFlag(const AName: string): Boolean;
 begin
   Result := FFlags.ContainsKey(AName.ToLower);
 end;
 
-function TSCCommandLine.GetValue(const AName: string; const ADefault: string): string;
+function TCommandLine.GetValue(const AName: string; const ADefault: string): string;
 begin
   if not FValues.TryGetValue(AName.ToLower, Result) then
     Result := ADefault;
 end;
 
-function TSCCommandLine.GetValueInt(const AName: string; ADefault: Integer): Integer;
+function TCommandLine.GetValueInt(const AName: string; ADefault: Integer): Integer;
 begin
   Result := StrToIntDef(GetValue(AName), ADefault);
 end;
 
-function TSCCommandLine.GetValueBool(const AName: string; ADefault: Boolean): Boolean;
+function TCommandLine.GetValueBool(const AName: string; ADefault: Boolean): Boolean;
 begin
   var LVal := GetValue(AName).ToLower;
   if LVal = '' then
@@ -963,12 +963,12 @@ begin
     Result := ADefault;
 end;
 
-function TSCCommandLine.PositionalCount: Integer;
+function TCommandLine.PositionalCount: Integer;
 begin
   Result := Length(FPositional);
 end;
 
-function TSCCommandLine.Positional(AIndex: Integer): string;
+function TCommandLine.Positional(AIndex: Integer): string;
 begin
   if (AIndex < 0) or (AIndex >= Length(FPositional)) then
     Result := ''
@@ -976,7 +976,7 @@ begin
     Result := FPositional[AIndex];
 end;
 
-function TSCCommandLine.DumpText: string;
+function TCommandLine.DumpText: string;
 begin
   var LSB := TStringBuilder.Create;
   try

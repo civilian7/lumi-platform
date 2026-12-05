@@ -13,7 +13,7 @@ uses
 
 type
   /// <summary>MCP 서버 인증 방식.</summary>
-  TSCMcpAuthKind = (
+  TMcpAuthKind = (
     akNone,
     akBearer,
     akBasic,
@@ -21,8 +21,8 @@ type
   );
 
   /// <summary>MCP 서버 인증 정보. Kind 에 따라 Token·Username·Header 필드 중 쓰는 것이 다르다.</summary>
-  TSCMcpServerAuth = record
-    Kind: TSCMcpAuthKind;
+  TMcpServerAuth = record
+    Kind: TMcpAuthKind;
     Token: string;       { Bearer / Basic password }
     Username: string;    { Basic 사용자명 }
     HeaderName: string;  { CustomHeader 이름 }
@@ -30,29 +30,29 @@ type
   end;
 
   /// <summary>도구 필터 방식. tfmAll 은 전부 허용, tfmAllow·tfmDeny 는 FilterNames 목록 기준.</summary>
-  TSCMcpToolFilterMode = (tfmAll, tfmAllow, tfmDeny);
+  TMcpToolFilterMode = (tfmAll, tfmAllow, tfmDeny);
 
   /// <summary>등록된 MCP 서버 한 개의 설정.</summary>
-  TSCMcpServerInfo = record
+  TMcpServerInfo = record
     Id: string;
     DisplayName: string;
     Url: string;
     Enabled: Boolean;
-    Auth: TSCMcpServerAuth;
-    FilterMode: TSCMcpToolFilterMode;
+    Auth: TMcpServerAuth;
+    FilterMode: TMcpToolFilterMode;
     FilterNames: TArray<string>;     { allow/deny 리스트 }
     ConfirmTools: TArray<string>;     { 호출 전 사용자 확인 필요 }
   end;
 
   /// <summary>MCP 서버 등록 목록. 여러 스레드에서 접근할 수 있어 내부에서 잠근다.</summary>
-  TSCMcpRegistry = class
+  TMcpRegistry = class
   strict private
-    class var FInstance: TSCMcpRegistry;
+    class var FInstance: TMcpRegistry;
     class constructor Create;
     class destructor Destroy;
   private
     FFilePath: string;
-    FServers: TList<TSCMcpServerInfo>;
+    FServers: TList<TMcpServerInfo>;
     FLoaded: Boolean;
     FLock: TCriticalSection;   // FServers 동시 접근 보호(워커 GetServer/ListServers vs UI SaveServer)
 
@@ -64,22 +64,22 @@ type
     destructor Destroy; override;
 
     /// <summary>프로세스 전체에서 쓰는 단일 인스턴스(클래스 생성자에서 만들고 클래스 소멸자에서 해제한다).</summary>
-    class property Instance: TSCMcpRegistry read FInstance;
+    class property Instance: TMcpRegistry read FInstance;
 
     /// <summary>id 로 서버 정보 조회. 없으면 Result.Id = ''.</summary>
-    function  GetServer(const AId: string): TSCMcpServerInfo;
+    function  GetServer(const AId: string): TMcpServerInfo;
     /// <summary>특정 도구가 필터를 통과하는지 검사 (allow/deny/all).</summary>
-    function  IsToolAllowed(const AInfo: TSCMcpServerInfo; const AToolName: string): Boolean;
+    function  IsToolAllowed(const AInfo: TMcpServerInfo; const AToolName: string): Boolean;
     /// <summary>등록된 서버 목록 (복사본). 수정은 SaveServer/RemoveServer 사용.</summary>
-    function  ListServers: TArray<TSCMcpServerInfo>;
+    function  ListServers: TArray<TMcpServerInfo>;
     /// <summary>특정 도구가 호출 전 확인이 필요한지.</summary>
-    function  NeedsConfirm(const AInfo: TSCMcpServerInfo; const AToolName: string): Boolean;
+    function  NeedsConfirm(const AInfo: TMcpServerInfo; const AToolName: string): Boolean;
     /// <summary>디스크에서 강제 재로드 (외부 편집 후).</summary>
     procedure Reload;
     /// <summary>서버 제거.</summary>
     procedure RemoveServer(const AId: string);
     /// <summary>서버 추가 또는 갱신 (id 일치하면 갱신). 토큰은 자동 DPAPI 암호화.</summary>
-    procedure SaveServer(const AInfo: TSCMcpServerInfo);
+    procedure SaveServer(const AInfo: TMcpServerInfo);
   end;
 
 implementation
@@ -91,70 +91,70 @@ uses
   SCJson;
 
 const
-  AUTH_KIND_NAMES: array [TSCMcpAuthKind] of string = (
+  AUTH_KIND_NAMES: array [TMcpAuthKind] of string = (
     'none', 'bearer', 'basic', 'header');
-  FILTER_MODE_NAMES: array [TSCMcpToolFilterMode] of string = (
+  FILTER_MODE_NAMES: array [TMcpToolFilterMode] of string = (
     'all', 'allow', 'deny');
 
-function ParseAuthKind(const AStr: string): TSCMcpAuthKind;
+function ParseAuthKind(const AStr: string): TMcpAuthKind;
 begin
-  for var i := Low(TSCMcpAuthKind) to High(TSCMcpAuthKind) do
+  for var i := Low(TMcpAuthKind) to High(TMcpAuthKind) do
     if SameText(AUTH_KIND_NAMES[i], AStr) then
       Exit(i);
 
   Result := akNone;
 end;
 
-function ParseFilterMode(const AStr: string): TSCMcpToolFilterMode;
+function ParseFilterMode(const AStr: string): TMcpToolFilterMode;
 begin
-  for var M := Low(TSCMcpToolFilterMode) to High(TSCMcpToolFilterMode) do
+  for var M := Low(TMcpToolFilterMode) to High(TMcpToolFilterMode) do
     if SameText(FILTER_MODE_NAMES[M], AStr) then
       Exit(M);
 
   Result := tfmAll;
 end;
 
-{ TSCMcpRegistry }
+{ TMcpRegistry }
 
-class constructor TSCMcpRegistry.Create;
+class constructor TMcpRegistry.Create;
 begin
-  FInstance := TSCMcpRegistry.Create;
+  FInstance := TMcpRegistry.Create;
 end;
 
-class destructor TSCMcpRegistry.Destroy;
+class destructor TMcpRegistry.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCMcpRegistry.Create;
+constructor TMcpRegistry.Create;
 begin
   inherited;
 
   FLock := TCriticalSection.Create;
-  FServers := TList<TSCMcpServerInfo>.Create;
-  FFilePath := TSCGlobal.GetFullPath('config', 'mcp-servers.json');
+  FServers := TList<TMcpServerInfo>.Create;
+  FFilePath := TGlobal.GetFullPath('config', 'mcp-servers.json');
   FLoaded := False;
 end;
 
-destructor TSCMcpRegistry.Destroy;
+destructor TMcpRegistry.Destroy;
 begin
   FServers.Free;
   FLock.Free;
   inherited;
 end;
 
-procedure TSCMcpRegistry.EnsureLoaded;
+procedure TMcpRegistry.EnsureLoaded;
 begin
   if not FLoaded then
     DoLoad;
 end;
 
-procedure TSCMcpRegistry.DoLoad;
+procedure TMcpRegistry.DoLoad;
 var
   LRoot: TJsonObject;
   LArr: TJsonArray;
   LObj, LAuth, LFilter: TJsonObject;
-  LInfo: TSCMcpServerInfo;
+  LInfo: TMcpServerInfo;
 begin
   FServers.Clear;
   FLoaded := True;
@@ -186,7 +186,7 @@ begin
     for var I := 0 to LArr.Count - 1 do
     begin
       LObj := LArr.O[I];
-      LInfo := Default(TSCMcpServerInfo);
+      LInfo := Default(TMcpServerInfo);
       LInfo.Id := LObj.S['id'];
       LInfo.DisplayName := LObj.S['displayName'];
       LInfo.Url := LObj.S['url'];
@@ -197,7 +197,7 @@ begin
         LAuth := LObj.O['auth'];
         LInfo.Auth.Kind := ParseAuthKind(LAuth.S['type']);
         if LAuth.S['token'] <> '' then
-          LInfo.Auth.Token := TSCCrypt.DecryptAPIKey(LAuth.S['token']);
+          LInfo.Auth.Token := TCrypt.DecryptAPIKey(LAuth.S['token']);
         LInfo.Auth.Username := LAuth.S['username'];
         LInfo.Auth.HeaderName := LAuth.S['headerName'];
         LInfo.Auth.HeaderValue := LAuth.S['headerValue'];
@@ -231,7 +231,7 @@ begin
   end;
 end;
 
-procedure TSCMcpRegistry.DoSave;
+procedure TMcpRegistry.DoSave;
 var
   LRoot: TJsonObject;
   LArr: TJsonArray;
@@ -252,7 +252,7 @@ begin
       LAuth := LObj.O['auth'];
       LAuth.S['type'] := AUTH_KIND_NAMES[LInfo.Auth.Kind];
       if LInfo.Auth.Token <> '' then
-        LAuth.S['token'] := TSCCrypt.EncryptAPIKey(LInfo.Auth.Token);
+        LAuth.S['token'] := TCrypt.EncryptAPIKey(LInfo.Auth.Token);
 
       if LInfo.Auth.Username <> '' then
         LAuth.S['username'] := LInfo.Auth.Username;
@@ -283,7 +283,7 @@ begin
   end;
 end;
 
-function TSCMcpRegistry.ListServers: TArray<TSCMcpServerInfo>;
+function TMcpRegistry.ListServers: TArray<TMcpServerInfo>;
 begin
   FLock.Enter;
   try
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-function TSCMcpRegistry.GetServer(const AId: string): TSCMcpServerInfo;
+function TMcpRegistry.GetServer(const AId: string): TMcpServerInfo;
 begin
   FLock.Enter;
   try
@@ -303,18 +303,18 @@ begin
       if SameText(LInfo.Id, AId) then
         Exit(LInfo);
 
-    Result := Default(TSCMcpServerInfo);
+    Result := Default(TMcpServerInfo);
   finally
     FLock.Leave;
   end;
 end;
 
-procedure TSCMcpRegistry.SaveServer(const AInfo: TSCMcpServerInfo);
+procedure TMcpRegistry.SaveServer(const AInfo: TMcpServerInfo);
 var
   LIdx: Integer;
 begin
   if AInfo.Id = '' then
-    raise Exception.Create('TSCMcpRegistry.SaveServer: Id is required');
+    raise Exception.Create('TMcpRegistry.SaveServer: Id is required');
 
   FLock.Enter;
   try
@@ -339,7 +339,7 @@ begin
   end;
 end;
 
-procedure TSCMcpRegistry.RemoveServer(const AId: string);
+procedure TMcpRegistry.RemoveServer(const AId: string);
 begin
   FLock.Enter;
   try
@@ -356,7 +356,7 @@ begin
   end;
 end;
 
-function TSCMcpRegistry.IsToolAllowed(const AInfo: TSCMcpServerInfo; const AToolName: string): Boolean;
+function TMcpRegistry.IsToolAllowed(const AInfo: TMcpServerInfo; const AToolName: string): Boolean;
 begin
   case AInfo.FilterMode of
     tfmAll:
@@ -380,7 +380,7 @@ begin
   end;
 end;
 
-function TSCMcpRegistry.NeedsConfirm(const AInfo: TSCMcpServerInfo; const AToolName: string): Boolean;
+function TMcpRegistry.NeedsConfirm(const AInfo: TMcpServerInfo; const AToolName: string): Boolean;
 begin
   Result := False;
   for var LName in AInfo.ConfirmTools do
@@ -388,7 +388,7 @@ begin
       Exit(True);
 end;
 
-procedure TSCMcpRegistry.Reload;
+procedure TMcpRegistry.Reload;
 begin
   FLock.Enter;
   try

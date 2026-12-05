@@ -116,7 +116,7 @@ type
     procedure CancelPointerTracking; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     { ISCAccessible — 칸 하나하나를 요소로 낸다. 낭독기에서 「3 × 4 표」를 골라 실행할 수 있다. }
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
@@ -126,15 +126,15 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
     procedure UIAInvoke;
     function  UIAName: string;
-    function  UIAPatterns: TSCUIAPatterns;
-    function  UIARange: TSCUIARange;
+    function  UIAPatterns: TUIAPatterns;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAReadOnly: Boolean;
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIASetValue(const AValue: string);
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAValue: string;
   public
@@ -659,7 +659,7 @@ begin
   Result := SRes(@STableSizePickerSizeFormat, [FHoverRow, FHoverCol]);
 end;
 
-function TTableSizePicker.UIAElements: TSCUIAElements;
+function TTableSizePicker.UIAElements: TUIAElements;
 begin
   SetLength(Result, FShownRows * FShownCols);
 
@@ -672,7 +672,7 @@ begin
       var LTopLeft := ClientToScreen(LRect.TopLeft);
       var LBotRight := ClientToScreen(LRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := LIndex;
       LElement.Role := urListItem;
       LElement.Name := SRes(@STableSizePickerSizeFormat, [LRow, LCol]);
@@ -743,14 +743,14 @@ begin
   end;
 end;
 
-function TTableSizePicker.UIAPatterns: TSCUIAPatterns;
+function TTableSizePicker.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
 
-function TTableSizePicker.UIARange: TSCUIARange;
+function TTableSizePicker.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TTableSizePicker.UIARangeSetValue(const AValue: Double);
@@ -763,7 +763,7 @@ begin
   Result := True;
 end;
 
-function TTableSizePicker.UIARole: TSCUIARole;
+function TTableSizePicker.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -783,7 +783,7 @@ begin
   { no-op. }
 end;
 
-function TTableSizePicker.UIAToggleState: TSCUIAToggle;
+function TTableSizePicker.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;

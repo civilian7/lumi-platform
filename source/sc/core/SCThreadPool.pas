@@ -3,7 +3,7 @@
 ///     작업 항목(Submit) / 타이머(Schedule) / 핸들 대기(RegisterWait) / 겹친 I/O(CreateIo).
 ///     커스텀 풀(min/max 스레드) 또는 프로세스 기본 풀(QueueWork). 외부 의존 없음.
 ///     콜백은 익명 메서드로 전달되며 예외는 풀 스레드에서 격리됨.
-///     주의: ISCPoolTimer/Wait/Io 는 해당 TSCThreadPool 보다 먼저 해제(Free)할 것.
+///     주의: IPoolTimer/Wait/Io 는 해당 TSCThreadPool 보다 먼저 해제(Free)할 것.
 /// </summary>
 unit SCThreadPool;
 
@@ -26,16 +26,16 @@ type
   /// <summary>
   ///   대기 콜백. ASignaled=True(핸들 시그널) / False(타임아웃).
   /// </summary>
-  TSCWaitProc = reference to procedure(ASignaled: Boolean);
+  TWaitProc = reference to procedure(ASignaled: Boolean);
   /// <summary>
   ///   I/O 완료 콜백. AOverlapped=OVERLAPPED*, AIoResult=Win32 오류(0=성공).
   /// </summary>
-  TSCIoProc = reference to procedure(AOverlapped: Pointer; AIoResult: Cardinal; ABytes: NativeUInt);
+  TIoProc = reference to procedure(AOverlapped: Pointer; AIoResult: Cardinal; ABytes: NativeUInt);
 
   /// <summary>
   ///   타이머 핸들. 해제 시 자동 취소.
   /// </summary>
-  ISCPoolTimer = interface
+  IPoolTimer = interface
     ['{4F7B2A10-1C3D-4E55-9A21-7C0E5B9D1A01}']
     /// <summary>타이머를 정지해 새 콜백 예약 중지.</summary>
     /// <remarks>주의: 이미 큐에 들어간 콜백은 취소 후에도 실행될 수 있음.</remarks>
@@ -45,7 +45,7 @@ type
   /// <summary>
   ///   대기 핸들.
   /// </summary>
-  ISCPoolWait = interface
+  IPoolWait = interface
     ['{4F7B2A10-1C3D-4E55-9A21-7C0E5B9D1A02}']
     /// <summary>핸들 시그널 또는 타임아웃 대기 해제.</summary>
     /// <remarks>주의: 이미 큐에 들어간 콜백은 취소 후에도 실행될 수 있음.</remarks>
@@ -55,7 +55,7 @@ type
   /// <summary>
   ///   I/O 바인딩 핸들. 각 겹친 I/O 전에 StartIo 호출 필수.
   /// </summary>
-  ISCPoolIo = interface
+  IPoolIo = interface
     ['{4F7B2A10-1C3D-4E55-9A21-7C0E5B9D1A03}']
     /// <summary>각 겹친 I/O 요청 직전에 스레드 풀에 완료 알림 등록.</summary>
     procedure StartIo;     // 겹친 ReadFile/WriteFile 직전
@@ -87,7 +87,7 @@ type
     /// <summary>
     ///   겹친 I/O 핸들을 풀에 바인딩. 완료 시 AOnComplete 콜백.
     /// </summary>
-    function  CreateIo(AHandle: THandle; const AOnComplete: TSCIoProc): ISCPoolIo;
+    function  CreateIo(AHandle: THandle; const AOnComplete: TIoProc): IPoolIo;
     /// <summary>
     ///   프로세스 기본 풀에 즉시 작업 post(풀 객체 불요).
     /// </summary>
@@ -95,13 +95,13 @@ type
     /// <summary>
     ///   AHandle 시그널(또는 타임아웃) 시 1회 콜백. INFINITE=무한대기.
     /// </summary>
-    function  RegisterWait(AHandle: THandle; const AProc: TSCWaitProc; ATimeoutMs: Cardinal = INFINITE): ISCPoolWait;
+    function  RegisterWait(AHandle: THandle; const AProc: TWaitProc; ATimeoutMs: Cardinal = INFINITE): IPoolWait;
     /// <summary>
     ///   타이머. ADelayMs 후 실행, APeriodMs>0 이면 주기 반복. 반환 핸들로 취소.
     /// </summary>
-    /// <remarks>반환된 ISCPoolTimer 를 반드시 변수에 보관해야 타이머가 유지된다. 결과를 버리면
+    /// <remarks>반환된 IPoolTimer 를 반드시 변수에 보관해야 타이머가 유지된다. 결과를 버리면
     ///   참조카운트가 즉시 0 이 되어 TPoolTimer.Destroy 가 타이머를 곧바로 취소한다.</remarks>
-    function  Schedule(const AWork: TProc; ADelayMs: Cardinal; APeriodMs: Cardinal = 0): ISCPoolTimer;
+    function  Schedule(const AWork: TProc; ADelayMs: Cardinal; APeriodMs: Cardinal = 0): IPoolTimer;
     /// <summary>
     ///   작업 항목을 풀에 post(fire-and-forget). 예외는 격리.
     /// </summary>
@@ -187,7 +187,7 @@ type
   end;
 
   { 타이머/대기/IO — 인터페이스 객체. 콜백 context=Self(raw). 해제 시 콜백 대기 후 Close. }
-  TPoolTimer = class(TInterfacedObject, ISCPoolTimer)
+  TPoolTimer = class(TInterfacedObject, IPoolTimer)
   public
     Handle: Pointer;
     Proc: TProc;
@@ -196,20 +196,20 @@ type
     destructor Destroy; override;
   end;
 
-  TPoolWait = class(TInterfacedObject, ISCPoolWait)
+  TPoolWait = class(TInterfacedObject, IPoolWait)
   public
     Handle: Pointer;     // TP_WAIT
     Target: THandle;     // 대기 핸들
-    Proc: TSCWaitProc;
+    Proc: TWaitProc;
     destructor Destroy; override;
 
     procedure Cancel;
   end;
 
-  TPoolIo = class(TInterfacedObject, ISCPoolIo)
+  TPoolIo = class(TInterfacedObject, IPoolIo)
   public
     Handle: Pointer;     // TP_IO
-    Proc: TSCIoProc;
+    Proc: TIoProc;
     destructor Destroy; override;
 
     procedure StartIo;
@@ -449,7 +449,7 @@ begin
   end;
 end;
 
-function TSCThreadPool.Schedule(const AWork: TProc; ADelayMs, APeriodMs: Cardinal): ISCPoolTimer;
+function TSCThreadPool.Schedule(const AWork: TProc; ADelayMs, APeriodMs: Cardinal): IPoolTimer;
 var
   LT: TPoolTimer;
   LFt: TFileTime;
@@ -466,8 +466,8 @@ begin
   SetThreadpoolTimer(LT.Handle, @LFt, APeriodMs, 0);
 end;
 
-function TSCThreadPool.RegisterWait(AHandle: THandle; const AProc: TSCWaitProc;
-  ATimeoutMs: Cardinal): ISCPoolWait;
+function TSCThreadPool.RegisterWait(AHandle: THandle; const AProc: TWaitProc;
+  ATimeoutMs: Cardinal): IPoolWait;
 var
   LW: TPoolWait;
   LFt: TFileTime;
@@ -491,7 +491,7 @@ begin
   SetThreadpoolWait(LW.Handle, AHandle, LpFt);
 end;
 
-function TSCThreadPool.CreateIo(AHandle: THandle; const AOnComplete: TSCIoProc): ISCPoolIo;
+function TSCThreadPool.CreateIo(AHandle: THandle; const AOnComplete: TIoProc): IPoolIo;
 var
   LIo: TPoolIo;
 begin

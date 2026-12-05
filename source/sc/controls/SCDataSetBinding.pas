@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   <c>TDataSet</c> 을 <see cref="ISCFieldBinding"/> 으로 보이게 하는 어댑터.
+///   <c>TDataSet</c> 을 <see cref="IFieldBinding"/> 으로 보이게 하는 어댑터.
 /// </summary>
 /// <remarks>
 ///   주의: <c>TFieldDataLink</c> 를 <b>버리지 않고 감싼다.</b> 그것이 갖고 있는 통지 배선
@@ -26,14 +26,14 @@ uses
 
 type
   /// <summary>
-  ///   <c>TFieldDataLink</c> 하나를 <see cref="ISCFieldBinding"/> 으로 노출하는 어댑터.
+  ///   <c>TFieldDataLink</c> 하나를 <see cref="IFieldBinding"/> 으로 노출하는 어댑터.
   /// </summary>
   /// <remarks>
   ///   링크의 <b>수명은 소유자(<c>TDbFieldLink</c>)가 관리</b>한다 — 이 어댑터는 참조만
   ///   들고 있고 해제하지 않는다. 인터페이스라 참조 카운팅이 도는데, 링크까지 소유하면
   ///   해제 순서가 두 곳에서 정해져 이중 해제가 난다.
   /// </remarks>
-  TDataSetFieldBinding = class(TInterfacedObject, ISCFieldBinding)
+  TDataSetFieldBinding = class(TInterfacedObject, IFieldBinding)
   private
     FDataLink: TFieldDataLink;
     /// <summary>바인딩된 필드. 미바인딩이면 nil.</summary>
@@ -43,13 +43,13 @@ type
     /// <param name="ADataLink">감쌀 링크. <b>소유하지 않는다.</b></param>
     constructor Create(ADataLink: TFieldDataLink);
 
-    { ISCFieldBinding }
+    { IFieldBinding }
     /// <summary>링크에 연결된 필드가 있으면 True 를 돌려준다.</summary>
     function  IsBound: Boolean;
     /// <summary>링크에 설정된 필드 이름을 돌려준다. 링크가 없으면 빈 문자열.</summary>
     function  FieldName: string;
     /// <summary>연결된 필드의 이름·논리 타입·크기·읽기 전용 여부·표시 이름을 돌려준다. 필드가 없으면 기본값.</summary>
-    function  FieldInfo: TSCFieldInfo;
+    function  FieldInfo: TFieldInfo;
     /// <summary>연결된 필드의 편집용 문자열(<c>Text</c>)을 돌려준다. 필드가 없으면 빈 문자열.</summary>
     function  GetText: string;
     /// <summary>수정할 수 있는 연결 필드에 편집 문자열(<c>Text</c>)을 쓴다.</summary>
@@ -89,18 +89,18 @@ type
     /// <summary>링크의 <c>UpdateRecord</c> 로 컨트롤의 수정값을 반영한다. 검증 예외는 호출측으로 전파한다.</summary>
     procedure CommitRecord;
     /// <summary>이동·편집·삽입·삭제·정렬·필터 기능을 고정 집합으로 돌려준다. 실제 수정 가능 여부는 <see cref="CanModify"/> 로 확인한다.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
     { 주의: 무동작이다. 데이터셋 경로의 통지는 TFieldDataLink.OnDataChange 가 이미 컨트롤로
       직접 보내고 있어, 여기서 또 보내면 한 번의 변화에 화면이 두 번 갱신된다.
       계약을 채우는 것은 호출측(링크)이 소스 종류를 몰라도 되게 하기 위함이다. }
     /// <summary>관찰자 등록 요청을 무시한다. 변경 통지는 링크의 <c>OnDataChange</c> 가 보낸다.</summary>
-    procedure AddObserver(const AObserver: ISCDataObserver);
+    procedure AddObserver(const AObserver: IDataObserver);
     /// <summary>관찰자 해제 요청을 무시한다.</summary>
-    procedure RemoveObserver(const AObserver: ISCDataObserver);
+    procedure RemoveObserver(const AObserver: IDataObserver);
   end;
 
   /// <summary>
-  ///   <c>TDataSet</c> 을 <see cref="ISCDataCursor"/> 로 보이게 하는 어댑터(그리드용).
+  ///   <c>TDataSet</c> 을 <see cref="IDataCursor"/> 로 보이게 하는 어댑터(그리드용).
   /// </summary>
   /// <remarks>
   ///   주의: <b>커서 이동을 최소화한다.</b> 그리드는 페인트마다 보이는 행을 훑으므로, 요청된
@@ -121,7 +121,7 @@ type
   ///   이, "편집 중에는 다른 행으로 옮기지 않는다"는 <c>EnsureRow</c> 가 맡는다. 셋 다 실제
   ///   버그를 고친 흔적이라 어느 하나라도 빠지면 회귀한다.</para>
   /// </remarks>
-  TDataSetCursor = class(TInterfacedObject, ISCDataCursor)
+  TDataSetCursor = class(TInterfacedObject, IDataCursor)
   private
     FDataSet: TDataSet;
     /// <summary>스캔 중첩 깊이. 안쪽 <c>EndScan</c> 이 바깥 스캔을 끝내지 않게 한다.</summary>
@@ -147,11 +147,11 @@ type
     constructor Create(ADataSet: TDataSet);
     destructor Destroy; override;
 
-    { ISCDataCursor }
+    { IDataCursor }
     /// <summary>데이터셋의 필드 개수를 돌려준다. 데이터셋이 없으면 0.</summary>
     function  FieldCount: Integer;
     /// <summary>지정한 필드의 이름·논리 타입·크기·읽기 전용 여부·표시 이름을 돌려준다. 필드가 없으면 기본값.</summary>
-    function  FieldInfo(AIndex: Integer): TSCFieldInfo;
+    function  FieldInfo(AIndex: Integer): TFieldInfo;
     /// <summary>필드 이름을 대소문자 구분 없이 찾아 0-based 인덱스를 돌려준다. 없으면 -1.</summary>
     function  IndexOfField(const AName: string): Integer;
     /// <summary>활성 데이터셋이 보고하는 레코드 수를 돌려준다. 데이터셋이 없거나 비활성이면 0.</summary>
@@ -176,16 +176,16 @@ type
     /// <summary>지정한 0-based 행으로 이동해 필드가 Null 인지 확인한다. 이동할 수 없거나 필드가 없으면 True.</summary>
     function  IsNullAt(ARecNo, AField: Integer): Boolean;
     /// <summary>데이터셋 상태를 비활성·탐색·편집·삽입으로 구분해 돌려준다.</summary>
-    function  State: TSCDataState;
+    function  State: TDataState;
     /// <summary>첫 스캔을 시작할 때 활성 데이터셋의 위치를 저장하고 연결된 컨트롤의 갱신을 막는다.</summary>
     procedure BeginScan;
     /// <summary>가장 바깥쪽 스캔이 끝나면 가능한 경우 저장한 행으로 돌아가고 컨트롤의 갱신을 다시 허용한다.</summary>
     procedure EndScan;
     /// <summary>지정한 0-based 행과 필드 인덱스에 고정된 새 바인딩을 만든다.</summary>
-    function  BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+    function  BindFieldAt(ARecNo, AField: Integer): IFieldBinding;
     /// <summary>이동·편집·삽입·삭제·정렬·필터 기능을 고정 집합으로 돌려준다.</summary>
     /// <remarks>주의: 개별 데이터셋에서 이 기능을 실제로 지원하는지는 검사하지 않는다.</remarks>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
   end;
 
   /// <summary>
@@ -201,7 +201,7 @@ type
   ///   <see cref="CommitRecord"/> 는 <b><c>Post</c> 하지 않는다</b> — 셀 하나를 확정하는 것이
   ///   레코드를 확정하는 것은 아니고, 행 이탈 시점을 정하는 것은 그리드의 몫이다.</para>
   /// </remarks>
-  TDataSetRowBinding = class(TInterfacedObject, ISCFieldBinding)
+  TDataSetRowBinding = class(TInterfacedObject, IFieldBinding)
   private
     FDataSet: TDataSet;
     /// <summary>고정된 0-based 행 번호.</summary>
@@ -226,13 +226,13 @@ type
     /// <param name="AFieldIndex">0-based 필드 인덱스.</param>
     constructor Create(ADataSet: TDataSet; ARecNo, AFieldIndex: Integer);
 
-    { ISCFieldBinding }
+    { IFieldBinding }
     /// <summary>대상 필드와 행이 유효한지 커서 이동 없이 확인한다. 레코드 수 범위 밖이라도 편집·삽입 중인 현재 행은 포함한다.</summary>
     function  IsBound: Boolean;
     /// <summary>커서 이동 없이 대상 필드의 이름을 돌려준다. 필드가 없으면 빈 문자열.</summary>
     function  FieldName: string;
     /// <summary>커서 이동 없이 대상 필드의 이름·논리 타입·크기·읽기 전용 여부·표시 이름을 돌려준다. 필드가 없으면 기본값.</summary>
-    function  FieldInfo: TSCFieldInfo;
+    function  FieldInfo: TFieldInfo;
     /// <summary>대상 행으로 이동해 필드의 편집 문자열(<c>Text</c>)을 읽는다. 이동할 수 없거나 필드가 없으면 빈 문자열.</summary>
     function  GetText: string;
     /// <summary>대상 행을 편집할 수 있으면 필드에 편집 문자열(<c>Text</c>)을 바로 쓴다.</summary>
@@ -273,21 +273,21 @@ type
     /// <remarks>주의: 이 호출은 레코드를 <c>Post</c> 하지 않는다. 레코드 확정은 그리드가 맡는다.</remarks>
     procedure CommitRecord;
     /// <summary>이동·편집·삽입·삭제·정렬·필터 기능을 고정 집합으로 돌려준다. 실제 수정 가능 여부는 <see cref="CanModify"/> 로 확인한다.</summary>
-    function  Capabilities: TSCDataCapabilities;
+    function  Capabilities: TDataCapabilities;
     { 데이터셋 경로의 통지는 그리드가 자기 TDataLink 로 받는다 — 여기서 또 보내면
       한 번의 변화에 두 번 갱신된다(TDataSetFieldBinding 과 같은 사정). }
     /// <summary>관찰자 등록 요청을 무시한다. 그리드는 자체 데이터 링크에서 통지를 받는다.</summary>
-    procedure AddObserver(const AObserver: ISCDataObserver);
+    procedure AddObserver(const AObserver: IDataObserver);
     /// <summary>관찰자 해제 요청을 무시한다.</summary>
-    procedure RemoveObserver(const AObserver: ISCDataObserver);
+    procedure RemoveObserver(const AObserver: IDataObserver);
   end;
 
 /// <summary>
-///   <c>TFieldType</c> 을 소스 중립 <see cref="TSCDataType"/> 으로 옮깁니다.
+///   <c>TFieldType</c> 을 소스 중립 <see cref="TDataType"/> 으로 옮깁니다.
 /// </summary>
 /// <param name="AType">VCL 필드 타입.</param>
 /// <returns>대응하는 논리 타입. 모르는 타입은 <c>dtUnknown</c>.</returns>
-function SCFieldTypeToDataType(AType: TFieldType): TSCDataType;
+function SCFieldTypeToDataType(AType: TFieldType): TDataType;
 
 /// <summary>지금 받는 「데이터셋이 바뀌었다」 통지가 그리드의 읽기 스캔이 끝나며 나간 메아리인가.</summary>
 /// <param name="ADataSet">통지를 보낸 데이터셋.</param>
@@ -331,12 +331,12 @@ implementation
 threadvar
   GScanEchoDataSet: TDataSet;
 
-{ TFieldType → TSCDataType 매핑표. else-if 체인 대신 표로 둔다 — 새 타입을 붙일 때
+{ TFieldType → TDataType 매핑표. else-if 체인 대신 표로 둔다 — 새 타입을 붙일 때
   코드가 아니라 이 표만 늘어난다. }
 type
   TFieldTypeMap = record
     Src: TFieldType;
-    Dst: TSCDataType;
+    Dst: TDataType;
   end;
 
 const
@@ -363,7 +363,7 @@ const
     (Src: ftDateTime;     Dst: dtDateTime)
   );
 
-function SCFieldTypeToDataType(AType: TFieldType): TSCDataType;
+function SCFieldTypeToDataType(AType: TFieldType): TDataType;
 begin
   Result := dtUnknown;
 
@@ -621,7 +621,7 @@ end;
 
 { TDataSetState → 계약의 상태. 컨트롤이 구분해야 하는 셋 외에는 전부 dstBrowse 다 —
   dsFilter·dsSetKey 등은 "미확정 편집이 있는가" 물음에 영향을 주지 않는다. }
-function SCDataSetStateOf(ADataSet: TDataSet): TSCDataState;
+function SCDataSetStateOf(ADataSet: TDataSet): TDataState;
 begin
   if (ADataSet = nil) or not ADataSet.Active then
   begin
@@ -693,9 +693,9 @@ begin
   Result := FDataSet.FieldCount;
 end;
 
-function TDataSetCursor.FieldInfo(AIndex: Integer): TSCFieldInfo;
+function TDataSetCursor.FieldInfo(AIndex: Integer): TFieldInfo;
 begin
-  Result := Default(TSCFieldInfo);
+  Result := Default(TFieldInfo);
 
   var LField := FieldAt(AIndex);
   if LField = nil then
@@ -831,7 +831,7 @@ begin
   Result := IsNull(AField);
 end;
 
-function TDataSetCursor.State: TSCDataState;
+function TDataSetCursor.State: TDataState;
 begin
   Result := SCDataSetStateOf(FDataSet);
 end;
@@ -937,14 +937,14 @@ begin
   FScanSavedRecNo := -1;
 end;
 
-function TDataSetCursor.BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+function TDataSetCursor.BindFieldAt(ARecNo, AField: Integer): IFieldBinding;
 begin
   { 주의: 매번 새로 만든다 — 하나를 캐시해 대상만 갈아 끼우면 호출자가 들고 있던 참조가
     조용히 다른 셀을 가리킨다. 쓰기는 뜨거운 경로가 아니라 이 할당이 문제되지 않는다. }
   Result := TDataSetRowBinding.Create(FDataSet, ARecNo, AField);
 end;
 
-function TDataSetCursor.Capabilities: TSCDataCapabilities;
+function TDataSetCursor.Capabilities: TDataCapabilities;
 begin
   Result := [dcNavigate, dcEdit, dcInsert, dcDelete, dcSort, dcFilter];
 end;
@@ -985,9 +985,9 @@ begin
   Result := FDataLink.FieldName;
 end;
 
-function TDataSetFieldBinding.FieldInfo: TSCFieldInfo;
+function TDataSetFieldBinding.FieldInfo: TFieldInfo;
 begin
-  Result := Default(TSCFieldInfo);
+  Result := Default(TFieldInfo);
 
   var LField := Field;
   if LField = nil then
@@ -1207,16 +1207,16 @@ begin
   end;
 end;
 
-procedure TDataSetFieldBinding.AddObserver(const AObserver: ISCDataObserver);
+procedure TDataSetFieldBinding.AddObserver(const AObserver: IDataObserver);
 begin
   { TFieldDataLink 가 이미 통지한다 — 위 선언부 주석 참조. }
 end;
 
-procedure TDataSetFieldBinding.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TDataSetFieldBinding.RemoveObserver(const AObserver: IDataObserver);
 begin
 end;
 
-function TDataSetFieldBinding.Capabilities: TSCDataCapabilities;
+function TDataSetFieldBinding.Capabilities: TDataCapabilities;
 begin
   { TDataSet 은 전부 할 수 있다고 본다 — 개별 데이터셋의 제약(읽기전용 쿼리 등)은
     CanModify 가 런타임에 답한다. }
@@ -1313,9 +1313,9 @@ begin
   Result := LField.FieldName;
 end;
 
-function TDataSetRowBinding.FieldInfo: TSCFieldInfo;
+function TDataSetRowBinding.FieldInfo: TFieldInfo;
 begin
-  Result := Default(TSCFieldInfo);
+  Result := Default(TFieldInfo);
 
   var LField := FieldObject;
   if LField = nil then
@@ -1522,17 +1522,17 @@ begin
     첫 컬럼 입력만으로 서버에 나간다. }
 end;
 
-function TDataSetRowBinding.Capabilities: TSCDataCapabilities;
+function TDataSetRowBinding.Capabilities: TDataCapabilities;
 begin
   Result := [dcNavigate, dcEdit, dcInsert, dcDelete, dcSort, dcFilter];
 end;
 
-procedure TDataSetRowBinding.AddObserver(const AObserver: ISCDataObserver);
+procedure TDataSetRowBinding.AddObserver(const AObserver: IDataObserver);
 begin
   { 그리드가 자기 TDataLink 로 통지를 받는다 — 위 선언부 주석 참조. }
 end;
 
-procedure TDataSetRowBinding.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TDataSetRowBinding.RemoveObserver(const AObserver: IDataObserver);
 begin
 end;
 

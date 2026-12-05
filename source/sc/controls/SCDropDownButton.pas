@@ -54,24 +54,24 @@ type
     // 팝업으로 표시되는 동안 UIA 트리에 자동 노출된다. 파생 콘텐츠(리스트/다컬럼/트리/체크)가
     // 역할·항목·항목동작을 override 로 세분화한다. 콘텐츠는 이미 열린 팝업 내부이므로 루트
     // 자체의 Expand/Invoke/Value/Range 는 미해당(no-op)이다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -137,24 +137,24 @@ type
     // (TDropDownButton/TListButton/TDropDownTreeViewButton/TDropDownCheckBoxButton)이 상속.
     // 역할/이름/값은 파생이 세분화할 수 있도록 virtual. 드롭다운은 블로킹 모달이므로 열기/닫기는
     // PostMessage(CM_SCUIA_EXPAND) 로 비동기 위임한다.
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -287,7 +287,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 리스트 항목(urListItem)을 노출. Select/Invoke = 항목 선택·확정.
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
   public
@@ -443,8 +443,8 @@ type
 
     // ISCAccessible — 다컬럼 리스트를 urDataGrid 로, 각 행을 urDataItem(셀 연결 이름)으로 노출.
     // 커밋이 행 단위(FCommittedRow)이므로 셀 단위 대신 행 요약 요소로 노출한다.
-    function  UIARole: TSCUIARole; override;
-    function  UIAElements: TSCUIAElements; override;
+    function  UIARole: TUIARole; override;
+    function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
   public
@@ -515,8 +515,8 @@ type
 
     // ISCAccessible — 호스팅된 TTreeView 의 ISCAccessible 로 위임한다(계층/확장/선택 재구현
     // 없이 트리 자체 구현을 재사용). Id 공간은 FTree.UIAElements 와 동일하게 유지된다.
-    function  UIARole: TSCUIARole; override;
-    function  UIAElements: TSCUIAElements; override;
+    function  UIARole: TUIARole; override;
+    function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); override;
@@ -598,7 +598,7 @@ type
 
     // ISCAccessible — 체크 항목(urListItem + Checked)을 노출. Toggle/Invoke = 체크 토글.
     // 체크리스트는 지속 선택 상태가 없어(체크로 표현) Select 는 no-op 이다.
-    function  UIAElements: TSCUIAElements; override;
+    function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementToggle(const AId: Integer); override;
   public
@@ -710,7 +710,7 @@ begin
   inherited;
 end;
 
-function TDropDownContent.UIARole: TSCUIARole;
+function TDropDownContent.UIARole: TUIARole;
 begin
   // 기본 콘텐츠 = 항목 목록형. 파생(다컬럼=urDataGrid / 트리=urTree)이 필요시 override.
   Result := urList;
@@ -726,7 +726,7 @@ begin
   Result := '';
 end;
 
-function TDropDownContent.UIAPatterns: TSCUIAPatterns;
+function TDropDownContent.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -741,7 +741,7 @@ begin
   // 콘텐츠 루트 자체는 Invoke 대상 아님(항목이 Invoke 대상) — no-op.
 end;
 
-function TDropDownContent.UIAToggleState: TSCUIAToggle;
+function TDropDownContent.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -762,7 +762,7 @@ begin
   // Value 패턴 미지원 — no-op.
 end;
 
-function TDropDownContent.UIAElements: TSCUIAElements;
+function TDropDownContent.UIAElements: TUIAElements;
 begin
   // 파생 콘텐츠가 항목(리스트 항목/행/노드/체크 항목)을 노출하도록 override. 베이스는 빈 목록.
   Result := nil;
@@ -798,9 +798,9 @@ begin
   // 파생(체크리스트)이 항목 체크 토글을 override.
 end;
 
-function TDropDownContent.UIARange: TSCUIARange;
+function TDropDownContent.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TDropDownContent.UIARangeSetValue(const AValue: Double);
@@ -1121,7 +1121,7 @@ begin
   end;
 end;
 
-function TCustomDropDownButton.UIARole: TSCUIARole;
+function TCustomDropDownButton.UIARole: TUIARole;
 begin
   // split 버튼 개념(분리된 메인/화살표)이 없는 단일 드롭다운 버튼 → urButton.
   Result := urButton;
@@ -1147,7 +1147,7 @@ begin
   Result := FCaption;
 end;
 
-function TCustomDropDownButton.UIAPatterns: TSCUIAPatterns;
+function TCustomDropDownButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
@@ -1175,7 +1175,7 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(Ord(True)), 0);
 end;
 
-function TCustomDropDownButton.UIAToggleState: TSCUIAToggle;
+function TCustomDropDownButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1196,7 +1196,7 @@ begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TCustomDropDownButton.UIAElements: TSCUIAElements;
+function TCustomDropDownButton.UIAElements: TUIAElements;
 begin
   // 드롭다운 콘텐츠(리스트/트리/체크리스트) 항목의 UIA 노출은 백로그 — 루트 역할 + Expand 만 제공.
   Result := nil;
@@ -1232,9 +1232,9 @@ begin
   // 내부 요소 미노출(no-op).
 end;
 
-function TCustomDropDownButton.UIARange: TSCUIARange;
+function TCustomDropDownButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCustomDropDownButton.UIARangeSetValue(const AValue: Double);
@@ -1688,7 +1688,7 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LOuterBorder, 0.5);
 end;
 
-function TDropDownList.UIAElements: TSCUIAElements;
+function TDropDownList.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -1697,7 +1697,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     var LRowH := RowHeightPx;
     var LTop := MulDiv(4, FCurrentPPI, 96);
@@ -1708,7 +1708,7 @@ begin
       var LTopLeft := ClientToScreen(Point(0, LRowTop));
       var LBotRight := ClientToScreen(Point(Width, LRowTop + LRowH));
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := SCUIACaptionName(FSourceItems[I].Caption);
@@ -2318,12 +2318,12 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LBorderCol, 0.5);
 end;
 
-function TMultiColumnList.UIARole: TSCUIARole;
+function TMultiColumnList.UIARole: TUIARole;
 begin
   Result := urDataGrid;
 end;
 
-function TMultiColumnList.UIAElements: TSCUIAElements;
+function TMultiColumnList.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -2332,7 +2332,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     var LRowH := RowHeightPx;
     var LHeaderH := HeaderHeightPx;
@@ -2362,7 +2362,7 @@ begin
         LName := LName + LRow.Cells[C];
       end;
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := R;
       LElement.Role := urDataItem;
       LElement.Name := LName;
@@ -2544,12 +2544,12 @@ begin
   DoCommit;
 end;
 
-function TTreeDropContent.UIARole: TSCUIARole;
+function TTreeDropContent.UIARole: TUIARole;
 begin
   Result := urTree;
 end;
 
-function TTreeDropContent.UIAElements: TSCUIAElements;
+function TTreeDropContent.UIAElements: TUIAElements;
 var
   LAcc: ISCAccessible;
 begin
@@ -3048,7 +3048,7 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LOuterBorder, 0.5);
 end;
 
-function TCheckDropList.UIAElements: TSCUIAElements;
+function TCheckDropList.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   // 고정 푸터(전체선택/전체해제)는 항목이 아니므로 노출하지 않는다.
@@ -3058,7 +3058,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCUIAElement>.Create;
+  var LList := TList<TUIAElement>.Create;
   try
     var LRowH := RowHeightPx;
     var LTop := MulDiv(4, FCurrentPPI, 96);
@@ -3069,7 +3069,7 @@ begin
       var LTopLeft := ClientToScreen(Point(0, LRowTop));
       var LBotRight := ClientToScreen(Point(Width, LRowTop + LRowH));
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urListItem;
       LElement.Name := SCUIACaptionName(FSourceItems[I].Caption);

@@ -1,9 +1,9 @@
 ﻿unit SCValidator;
 
 // TValidator — 폼 입력을 저장 시점에 일괄 검증.
-//   · 선언 규칙: 컨트롤이 ISCValidatable 로 스스로 판정한다(TSCCustomForm.ValidateInputs 가 모은다).
+//   · 선언 규칙: 컨트롤이 IValidatable 로 스스로 판정한다(TSCCustomForm.ValidateInputs 가 모은다).
 //   · 앱 규칙: Add 로 (조건, 메시지, 컨트롤) 룰을 누적하고 Execute 로 평가한다.
-// 실패한 칸 전부에 오류 테두리(ISCErrorState)를 세우고, 첫 실패 칸을 화면에 드러내
+// 실패한 칸 전부에 오류 테두리(IErrorState)를 세우고, 첫 실패 칸을 화면에 드러내
 // (숨은 탭 펼치기·스크롤) 포커스와 D2D 말풍선(TBalloonTip)을 준다.
 
 interface
@@ -16,7 +16,7 @@ uses
   System.Types,
   Vcl.Controls,
   SCBalloonTip,
-  SCBase;           { ISCErrorState — 오류 표시가 가능한 컨트롤 판정 }
+  SCBase;           { IErrorState — 오류 표시가 가능한 컨트롤 판정 }
 {$ENDREGION}
 
 type
@@ -161,7 +161,7 @@ type
 procedure SCEnsureControlVisible(AControl: TControl);
 
 /// <summary>
-///   <paramref name="ARoot"/> 아래의 입력 컨트롤을 탭 순서로 훑어 <c>ISCValidatable</c> 규칙을 평가하고,
+///   <paramref name="ARoot"/> 아래의 입력 컨트롤을 탭 순서로 훑어 <c>IValidatable</c> 규칙을 평가하고,
 ///   실패를 <paramref name="AValidator"/> 앞에 세운 뒤 <c>Execute</c> 한다.
 /// </summary>
 /// <remarks>
@@ -178,7 +178,7 @@ procedure SCEnsureControlVisible(AControl: TControl);
 function SCValidateInputs(ARoot: TWinControl; AValidator: TValidator): Boolean;
 
 /// <summary>
-///   <paramref name="ARoot"/> 아래의 <c>ISCValidatable</c> 컨트롤을 탭 순서로 판정만 해서 실패 목록을 돌려준다.
+///   <paramref name="ARoot"/> 아래의 <c>IValidatable</c> 컨트롤을 탭 순서로 판정만 해서 실패 목록을 돌려준다.
 ///   화면에는 아무것도 하지 않는다.
 /// </summary>
 /// <remarks>
@@ -227,8 +227,8 @@ begin
 
       { SC 컨테이너(페이지 컨트롤·스크롤 상자)는 인터페이스로 묻는다 — 구체 클래스를 알면
         이 유닛이 Widgets 패키지에 묶인다. }
-      var LHost: ISCRevealHost;
-      if Supports(LParent, ISCRevealHost, LHost) then
+      var LHost: IRevealHost;
+      if Supports(LParent, IRevealHost, LHost) then
       begin
         LHost.RevealChild(LChild);
       end
@@ -255,7 +255,7 @@ begin
 
     { 페이지(탭) 판정도 클래스가 아니라 「부모가 드러낼 수 있는 컨테이너인가」로 한다. }
     var LIsSheet := 
-      (Assigned(LCur.Parent) and Supports(LCur.Parent, ISCRevealHost));
+      (Assigned(LCur.Parent) and Supports(LCur.Parent, IRevealHost));
     if not LCur.Visible and not LIsSheet then
     begin
       Exit;
@@ -285,8 +285,8 @@ begin
     for var I := 0 to LAll.Count - 1 do
     begin
       var LCtrl := TWinControl(LAll[I]);
-      var LTarget: ISCValidatable;
-      if not Supports(LCtrl, ISCValidatable, LTarget) or not SCInputReachable(LCtrl) then
+      var LTarget: IValidatable;
+      if not Supports(LCtrl, IValidatable, LTarget) or not SCInputReachable(LCtrl) then
       begin
         Continue;
       end;
@@ -629,8 +629,8 @@ procedure SCSetControlError(AControl: TWinControl; const AMessage: string);
 begin
   { 주의: 클래스가 아니라 <b>인터페이스</b>로 판정한다. 그래야 메모처럼
     TCustomEdit 계보 밖의 입력 컨트롤도 검증에 걸렸을 때 표시가 난다. }
-  var LTarget: ISCErrorState;
-  if Supports(AControl, ISCErrorState, LTarget) then
+  var LTarget: IErrorState;
+  if Supports(AControl, IErrorState, LTarget) then
   begin
     LTarget.SetErrorText(AMessage);
   end;
@@ -804,7 +804,7 @@ begin
   Result := Add(
     function: Boolean
     begin
-      Result := TSCValidationRules.Check(LRule, InputText(LCtrl), LError);
+      Result := TValidationRules.Check(LRule, InputText(LCtrl), LError);
     end,
     function: string
     begin

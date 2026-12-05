@@ -22,7 +22,7 @@ unit SCIpc.JsonRpc;
     싣지 않으면 표준 클라이언트가 상관을 못 맞춰 그 응답을 버린다.
 
   사용:
-    var LRpc := TSCJsonRpcDispatcher.Create;
+    var LRpc := TJsonRpcDispatcher.Create;
     LRpc.RegisterMethod('status',
       procedure(const AParams, AResult: TJsonObject)
       begin
@@ -70,7 +70,7 @@ type
   ///   누구나 열 수 있어서다. 그러니 여기 담는 글에도 경로·연결 문자열·개인정보를
   ///   싣지 않는다.</para>
   /// </remarks>
-  ESCJsonRpcError = class(Exception)
+  EJsonRpcError = class(Exception)
   strict private
     FCode: Integer;
     FData: string;
@@ -93,12 +93,12 @@ type
   ///   <c>AResult</c> 는 이미 만들어져 있으므로 채우기만 한다 — 해제하지 않는다.
   ///   주의: <b>부르는 스레드는 운반 계층이 정한다</b>. VCL 을 직접 만지지 않는다.
   /// </remarks>
-  TSCJsonRpcMethodProc = reference to procedure(const AParams: TJsonObject;
+  TJsonRpcMethodProc = reference to procedure(const AParams: TJsonObject;
     const AResult: TJsonObject);
 
   /// <summary>등록되지 않은 메서드를 앱이 가로챌 자리.</summary>
   /// <remarks>처리했으면 True 를 돌려준다. False 면 <c>-32601</c> 로 답한다.</remarks>
-  TSCJsonRpcUnknownProc = reference to function(const AMethod: string;
+  TJsonRpcUnknownProc = reference to function(const AMethod: string;
     const AParams: TJsonObject; const AResult: TJsonObject): Boolean;
 
   /// <summary>
@@ -115,17 +115,17 @@ type
   ///   처리기가 오래 걸려도 다른 스레드의 등록을 막지 않는다. 그래서 여러 스레드가
   ///   동시에 <see cref="ProcessMessage"/> 를 불러도 된다.</para>
   /// </remarks>
-  TSCJsonRpcDispatcher = class
+  TJsonRpcDispatcher = class
   strict private
     FLock: TCriticalSection;
-    FMethods: TDictionary<string, TSCJsonRpcMethodProc>;
+    FMethods: TDictionary<string, TJsonRpcMethodProc>;
 
-    FOnUnknownMethod: TSCJsonRpcUnknownProc;
+    FOnUnknownMethod: TJsonRpcUnknownProc;
     function  BuildErrorText(const ARequest: TJsonObject; const ACode: Integer;
       const AMessage: string; const AData: string): string;
-    function  FindMethod(const AName: string; out AProc: TSCJsonRpcMethodProc): Boolean;
-    function  GetOnUnknownMethod: TSCJsonRpcUnknownProc;
-    procedure SetOnUnknownMethod(const AValue: TSCJsonRpcUnknownProc);
+    function  FindMethod(const AName: string; out AProc: TJsonRpcMethodProc): Boolean;
+    function  GetOnUnknownMethod: TJsonRpcUnknownProc;
+    procedure SetOnUnknownMethod(const AValue: TJsonRpcUnknownProc);
     function  InvokeNotification(const AMethod: string; const AParams: TJsonObject): string;
     function  InvokeRequest(const ARequest: TJsonObject; const AMethod: string;
       const AParams: TJsonObject): string;
@@ -141,7 +141,7 @@ type
     /// </returns>
     /// <remarks>
     ///   주의: <b>예외를 내보내지 않습니다</b> — 무엇이 오든 응답(또는 빈 문자열)으로 답합니다.
-    ///   처리기가 던진 예외도 <c>error</c> 로 접힙니다(<see cref="ESCJsonRpcError"/> 는
+    ///   처리기가 던진 예외도 <c>error</c> 로 접힙니다(<see cref="EJsonRpcError"/> 는
     ///   자기 코드로, 그 밖은 <c>-32603</c>). 파이프·소켓은 아무나 보낼 수 있으므로
     ///   <b>깨진 입력이 정상 경로</b>입니다.
     ///   <para>주의: <b>알림은 <c>id</c> 키가 <u>없는</u> 것뿐</b>입니다. <c>{"id":null}</c> 은
@@ -165,7 +165,7 @@ type
     /// <summary>메서드를 등록합니다. 같은 이름이 있으면 덮어씁니다.</summary>
     /// <param name="AName">메서드 이름. 빈 문자열이면 아무 일도 하지 않습니다.</param>
     /// <param name="AProc">처리기. nil 이면 아무 일도 하지 않습니다.</param>
-    procedure RegisterMethod(const AName: string; const AProc: TSCJsonRpcMethodProc);
+    procedure RegisterMethod(const AName: string; const AProc: TJsonRpcMethodProc);
 
     /// <summary>등록을 지웁니다.</summary>
     /// <param name="AName">지울 메서드 이름.</param>
@@ -173,7 +173,7 @@ type
 
     /// <summary>등록되지 않은 메서드를 가로챌 자리. nil 이면 <c>-32601</c> 로 답합니다.</summary>
     /// <remarks>주의: 알림(<c>id</c> 없음)도 여기로 온다 — 그때 <c>AResult</c> 는 버려진다.</remarks>
-    property OnUnknownMethod: TSCJsonRpcUnknownProc read GetOnUnknownMethod write SetOnUnknownMethod;
+    property OnUnknownMethod: TJsonRpcUnknownProc read GetOnUnknownMethod write SetOnUnknownMethod;
   end;
 
 /// <summary>요청의 <c>id</c> 를 <b>형을 보존해</b> 응답으로 옮깁니다.</summary>
@@ -218,9 +218,9 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'ESCJsonRpcError'}
+{$REGION 'EJsonRpcError'}
 
-constructor ESCJsonRpcError.Create(const ACode: Integer; const AMessage: string;
+constructor EJsonRpcError.Create(const ACode: Integer; const AMessage: string;
   const AData: string);
 begin
   inherited Create(AMessage);
@@ -309,17 +309,17 @@ begin
   end;
 end;
 
-{$REGION 'TSCJsonRpcDispatcher'}
+{$REGION 'TJsonRpcDispatcher'}
 
-constructor TSCJsonRpcDispatcher.Create;
+constructor TJsonRpcDispatcher.Create;
 begin
   inherited Create;
 
   FLock := TCriticalSection.Create;
-  FMethods := TDictionary<string, TSCJsonRpcMethodProc>.Create;
+  FMethods := TDictionary<string, TJsonRpcMethodProc>.Create;
 end;
 
-destructor TSCJsonRpcDispatcher.Destroy;
+destructor TJsonRpcDispatcher.Destroy;
 begin
   FreeAndNil(FMethods);
   FreeAndNil(FLock);
@@ -327,7 +327,7 @@ begin
   inherited;
 end;
 
-function TSCJsonRpcDispatcher.BuildErrorText(const ARequest: TJsonObject; const ACode: Integer;
+function TJsonRpcDispatcher.BuildErrorText(const ARequest: TJsonObject; const ACode: Integer;
   const AMessage: string; const AData: string): string;
 begin
   var LResponse := TJsonObject.Create;
@@ -345,7 +345,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.ProcessMessage(const ARequestJson: string): string;
+function TJsonRpcDispatcher.ProcessMessage(const ARequestJson: string): string;
 begin
   Result := '';
   if (Trim(ARequestJson) = '') then
@@ -355,12 +355,12 @@ begin
 
   // 주의: 파싱 실패가 정상 경로다. 손으로 try..except 를 적지 않고 헬퍼를 쓴다 —
   //   TryParseObj 는 실패해도, 객체가 아니어도 nil 이다.
-  var LRequest := TSCJsonHelper.TryParseObj(ARequestJson);
+  var LRequest := TJsonHelper.TryParseObj(ARequestJson);
   if not Assigned(LRequest) then
   begin
     // 객체가 아니었을 뿐인지, 아예 JSON 이 아니었는지를 여기서 가른다.
     // 주의: 배열이면 배치 요청이다 — 지원하지 않으므로 -32600 이다.
-    var LBatch := TSCJsonHelper.TryParseArr(ARequestJson);
+    var LBatch := TJsonHelper.TryParseArr(ARequestJson);
     if Assigned(LBatch) then
     begin
       LBatch.Free;
@@ -408,7 +408,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.FindMethod(const AName: string; out AProc: TSCJsonRpcMethodProc): Boolean;
+function TJsonRpcDispatcher.FindMethod(const AName: string; out AProc: TJsonRpcMethodProc): Boolean;
 begin
   FLock.Enter;
   try
@@ -418,7 +418,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.GetOnUnknownMethod: TSCJsonRpcUnknownProc;
+function TJsonRpcDispatcher.GetOnUnknownMethod: TJsonRpcUnknownProc;
 begin
   // 주의: 인터페이스 참조라 읽기·쓰기가 겹치면 참조 카운트가 어긋난다 — 등록과 같은 잠금 아래에서 다룬다.
   FLock.Enter;
@@ -429,7 +429,7 @@ begin
   end;
 end;
 
-procedure TSCJsonRpcDispatcher.SetOnUnknownMethod(const AValue: TSCJsonRpcUnknownProc);
+procedure TJsonRpcDispatcher.SetOnUnknownMethod(const AValue: TJsonRpcUnknownProc);
 begin
   FLock.Enter;
   try
@@ -439,7 +439,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.HasMethod(const AName: string): Boolean;
+function TJsonRpcDispatcher.HasMethod(const AName: string): Boolean;
 begin
   FLock.Enter;
   try
@@ -449,15 +449,15 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.InvokeNotification(const AMethod: string;
+function TJsonRpcDispatcher.InvokeNotification(const AMethod: string;
   const AParams: TJsonObject): string;
 begin
   // 알림에는 돌려줄 것이 없다 — 처리기를 부르되 결과도 예외도 버린다.
   Result := '';
 
-  var LProc: TSCJsonRpcMethodProc;
+  var LProc: TJsonRpcMethodProc;
   var LFound := FindMethod(AMethod, LProc);
-  var LUnknown: TSCJsonRpcUnknownProc := nil;
+  var LUnknown: TJsonRpcUnknownProc := nil;
   if not LFound then
   begin
     // 등록되지 않은 알림도 요청과 같이 앱이 가로챌 수 있다.
@@ -484,7 +484,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.InvokeRequest(const ARequest: TJsonObject; const AMethod: string;
+function TJsonRpcDispatcher.InvokeRequest(const ARequest: TJsonObject; const AMethod: string;
   const AParams: TJsonObject): string;
 begin
   var LResponse := TJsonObject.Create;
@@ -493,7 +493,7 @@ begin
     SCJsonRpcCopyId(ARequest, LResponse);
 
     try
-      var LProc: TSCJsonRpcMethodProc;
+      var LProc: TJsonRpcMethodProc;
       if FindMethod(AMethod, LProc) then
       begin
         LProc(AParams, LResponse.O['result']);
@@ -504,7 +504,7 @@ begin
 
         // 주의: 타입을 적어 선언한다 — 인라인 추론(`var X := FOnUnknownMethod`)은 이름만 쓴
         //   것을 <b>호출</b>로 읽어 E2035 가 난다(reference to function 이라서다).
-        var LUnknown: TSCJsonRpcUnknownProc := GetOnUnknownMethod();
+        var LUnknown: TJsonRpcUnknownProc := GetOnUnknownMethod();
         if Assigned(LUnknown) then
         begin
           LHandled := LUnknown(AMethod, AParams, LResponse.O['result']);
@@ -519,7 +519,7 @@ begin
     except
       // 주의: 우리 예외는 자기 코드로, 그 밖은 -32603 으로 접는다. 앱이 재정의한 처리에서
       //   난 예외가 여기를 넘어가면 운반 계층의 워커 스레드로 새어 나간다.
-      on E: ESCJsonRpcError do
+      on E: EJsonRpcError do
       begin
         SCJsonRpcSetError(LResponse, E.Code, E.Message, E.Data);
       end;
@@ -547,7 +547,7 @@ begin
   end;
 end;
 
-function TSCJsonRpcDispatcher.MethodNames: TArray<string>;
+function TJsonRpcDispatcher.MethodNames: TArray<string>;
 begin
   FLock.Enter;
   try
@@ -557,7 +557,7 @@ begin
   end;
 end;
 
-procedure TSCJsonRpcDispatcher.RegisterMethod(const AName: string; const AProc: TSCJsonRpcMethodProc);
+procedure TJsonRpcDispatcher.RegisterMethod(const AName: string; const AProc: TJsonRpcMethodProc);
 begin
   if (AName = '') or not Assigned(AProc) then
   begin
@@ -572,7 +572,7 @@ begin
   end;
 end;
 
-procedure TSCJsonRpcDispatcher.UnregisterMethod(const AName: string);
+procedure TJsonRpcDispatcher.UnregisterMethod(const AName: string);
 begin
   FLock.Enter;
   try

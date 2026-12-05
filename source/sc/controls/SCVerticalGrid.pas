@@ -8,7 +8,7 @@
 ///   구현한 선례를 따른다.
 ///
 ///   <para>대신 <b>재사용할 것은 그대로 재사용한다</b> — 인플레이스 편집기 5종
-///   (<c>ISCGridInplaceEditor</c>), D2D 캔버스, 테마 토큰, 스크롤 컨트롤.</para>
+///   (<c>IGridInplaceEditor</c>), D2D 캔버스, 테마 토큰, 스크롤 컨트롤.</para>
 ///
 ///   <para>쓰임은 둘이다. <c>vlsSingleRecord</c> 는 필드가 많아 가로 그리드로 한 화면에 못
 ///   담는 레코드를 세로로 펼치고, <c>vlsMultiRecord</c> 는 적은 수의 레코드를 나란히 놓고
@@ -166,7 +166,7 @@ type
   end;
 
   /// <summary>세로 그리드의 구현 본체.</summary>
-  TCustomVerticalGrid = class(TScrollControl, ISCAccessible, ISCEditTarget, ISCExportTarget)
+  TCustomVerticalGrid = class(TScrollControl, ISCAccessible, IEditTarget, IExportTarget)
   strict private
     /// <summary>
     ///   접혀 있는 범주 이름들.
@@ -178,14 +178,14 @@ type
     FCollapsed: TStringList;
     /// <summary>표시 순서대로 만난 범주 이름들. 음수 표시 줄이 여기를 가리킨다.</summary>
     FCategoryNames: TStringList;
-    FActiveEditor: ISCGridInplaceEditor;
+    FActiveEditor: IGridInplaceEditor;
     FDataMode: TVertDataMode;
     FDefaultRowHeight: Integer;
     /// <summary>편집 중인 레코드 열. 편집 중이 아니면 -1.</summary>
     FEditRecord: Integer;
     /// <summary>편집 중인 행 인덱스. 편집 중이 아니면 -1.</summary>
     FEditRow: Integer;
-    FInplaceEditors: array[TEditorKind] of ISCGridInplaceEditor;
+    FInplaceEditors: array[TEditorKind] of IGridInplaceEditor;
     FHeaderWidth: Integer;
     FLayoutStyle: TVertLayoutStyle;
     FRecordCount: Integer;
@@ -222,7 +222,7 @@ type
     procedure SetRecordIndex(AValue: Integer);
     { 룩업 행 — 저장값(코드)과 화면에 보이는 명칭 사이를 오간다. 대응표에 없으면 받은 글 그대로다. }
     function  LookupDisplayOf(ARow: TVertGridRow; const ACode: string): string;
-    function  LookupCodeOf(ARow: TVertGridRow; const AEditor: ISCGridInplaceEditor; const AText: string): string;
+    function  LookupCodeOf(ARow: TVertGridRow; const AEditor: IGridInplaceEditor; const AText: string): string;
     { 현재 행을 보이는 행 가운데 ADelta 만큼 옮긴다(범주 줄은 건너뛴다). }
     procedure MoveCurrentRow(ADelta: Integer);
     procedure SetRecordWidth(AValue: Integer);
@@ -315,24 +315,24 @@ type
     procedure PaintVisibleRow(AIndex, AY, AHeight: Integer); virtual;
 
     { ISCAccessible — 셀 하나가 요소 하나다. 다른 D2D 컨트롤 ~73종과 같은 규약을 따른다. }
-    function  UIARole: TSCUIARole; virtual;
+    function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
-    function  UIAPatterns: TSCUIAPatterns; virtual;
+    function  UIAPatterns: TUIAPatterns; virtual;
     function  UIAEnabled: Boolean; virtual;
     procedure UIAInvoke; virtual;
-    function  UIAToggleState: TSCUIAToggle; virtual;
+    function  UIAToggleState: TUIAToggle; virtual;
     procedure UIAToggle; virtual;
     function  UIAReadOnly: Boolean; virtual;
     procedure UIASetValue(const AValue: string); virtual;
-    function  UIAElements: TSCUIAElements; virtual;
+    function  UIAElements: TUIAElements; virtual;
     procedure UIAElementInvoke(const AId: Integer); virtual;
     procedure UIAElementSelect(const AId: Integer); virtual;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean); virtual;
     function  UIASelected: Boolean; virtual;
     procedure UIASelectSelf; virtual;
     procedure UIAElementToggle(const AId: Integer); virtual;
-    function  UIARange: TSCUIARange; virtual;
+    function  UIARange: TUIARange; virtual;
     procedure UIARangeSetValue(const AValue: Double); virtual;
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
@@ -389,7 +389,7 @@ type
     ///   <para>표 전체를 담으려면 <see cref="CopyAllToClipboard"/>.</para>
     /// </remarks>
     procedure CopyToClipboard;
-    // ISCEditTarget — 복사만.
+    // IEditTarget — 복사만.
     /// <summary>잘라낼 수 있으면 True.</summary>
     function  CanCut: Boolean;
     /// <summary>복사할 수 있으면 True.</summary>
@@ -410,9 +410,9 @@ type
     procedure EditDelete;
     /// <summary>전체를 선택한다.</summary>
     procedure EditSelectAll;
-    /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
+    /// <summary>이 형식으로 내보낼 수 있는가(IExportTarget).</summary>
     function  CanExport(AFormat: TExportFormat): Boolean;
-    /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
+    /// <summary>파일로 내보낸다(IExportTarget).</summary>
     procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>
     ///   표 전체를 탭 구분 텍스트로 클립보드에 담습니다(엑셀에 그대로 붙습니다).
@@ -434,7 +434,7 @@ type
     ///   내보낸 파일을 보고 무엇을 뽑았는지 바로 알 수 있다.
     ///   <para>형식은 등록된 이름을 쓴다(csv·tsv·html·json·markdown·sql·xlsx).</para>
     ///   주의: <c>'sql'</c> 은 연결을 모르므로 ANSI 기본값(<c>"</c> 인용, 역슬래시 그대로, BLOB 은 <c>X'..'</c>)으로 낸다.
-    ///   MySQL·MariaDB 로 넣을 파일이면 <c>BackslashEscape</c> 를 켠 옵션으로 <c>TSCDataExport</c> 를 직접 부른다 —
+    ///   MySQL·MariaDB 로 넣을 파일이면 <c>BackslashEscape</c> 를 켠 옵션으로 <c>TDataExport</c> 를 직접 부른다 —
     ///   그대로 넣으면 <c>\</c> 로 끝나는 값이 닫는 따옴표를 먹는다.
     /// </remarks>
     /// <param name="AFormat">형식 이름.</param>
@@ -531,10 +531,10 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Clipbrd,          { CopyToClipboard }
-  SCExport.Types,       { ISCExportSource }
-  SCExport.Manager,     { TSCDataExport — 형식 이름으로 내보내기 }
+  SCExport.Types,       { IExportSource }
+  SCExport.Manager,     { TDataExport — 형식 이름으로 내보내기 }
   SCEdit,
-  { 편집기 5종의 구상 타입은 여기서만 필요하다 — interface 는 ISCGridInplaceEditor 만 안다.
+  { 편집기 5종의 구상 타입은 여기서만 필요하다 — interface 는 IGridInplaceEditor 만 안다.
     SCGridEditors 의 interface 가 SCGrid 를 use 하므로 이쪽은 implementation 에 둔다. }
   SCGridEditors;
 {$ENDREGION}
@@ -829,7 +829,7 @@ begin
   Result := (AVisibleIndex + 1) shl 16 or (ARecord and $FFFF);
 end;
 
-function TCustomVerticalGrid.UIARole: TSCUIARole;
+function TCustomVerticalGrid.UIARole: TUIARole;
 begin
   Result := urTable;
 end;
@@ -844,7 +844,7 @@ begin
   Result := '';
 end;
 
-function TCustomVerticalGrid.UIAPatterns: TSCUIAPatterns;
+function TCustomVerticalGrid.UIAPatterns: TUIAPatterns;
 begin
   Result := [upGrid];
 end;
@@ -858,7 +858,7 @@ procedure TCustomVerticalGrid.UIAInvoke;
 begin
 end;
 
-function TCustomVerticalGrid.UIAToggleState: TSCUIAToggle;
+function TCustomVerticalGrid.UIAToggleState: TUIAToggle;
 begin
   Result := utIndeterminate;
 end;
@@ -876,7 +876,7 @@ procedure TCustomVerticalGrid.UIASetValue(const AValue: string);
 begin
 end;
 
-function TCustomVerticalGrid.UIAElements: TSCUIAElements;
+function TCustomVerticalGrid.UIAElements: TUIAElements;
 begin
   Result := nil;
 
@@ -896,7 +896,7 @@ begin
     { 범주 줄은 값이 없는 한 덩어리다 — 접기 상태를 ExpandCollapse 로 노출한다. }
     if IsCategoryRow(I) then
     begin
-      var LCategory := Default(TSCUIAElement);
+      var LCategory := Default(TUIAElement);
       LCategory.Id := CellElementId(I, -1);
       LCategory.Role := urGroup;
       LCategory.Name := CategoryNameAt(I);
@@ -924,7 +924,7 @@ begin
     begin
       var LLeft := RecordLeft(J);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := CellElementId(I, J);
       LElement.Role := urCell;
 
@@ -1002,9 +1002,9 @@ procedure TCustomVerticalGrid.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TCustomVerticalGrid.UIARange: TSCUIARange;
+function TCustomVerticalGrid.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TCustomVerticalGrid.UIARangeSetValue(const AValue: Double);
@@ -1165,7 +1165,7 @@ end;
   주의: 엔진을 붙들지 않으므로 내보내는 도중 사용자가 접거나 레코드를 옮겨도 결과가 흔들리지
   않는다(그리드의 내보내기 소스와 같은 규칙). }
 type
-  TVertGridExportSource = class(TInterfacedObject, ISCExportSource)
+  TVertGridExportSource = class(TInterfacedObject, IExportSource)
   private
     FColNames: TArray<string>;
     FRows: TArray<TArray<string>>;
@@ -1174,7 +1174,7 @@ type
     constructor Create(AGrid: TCustomVerticalGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
-    function  ColumnType(AIndex: Integer): TSCExportColType;
+    function  ColumnType(AIndex: Integer): TExportColType;
     function  MoveNext: Boolean;
     function  Value(AIndex: Integer): string;
     function  IsNull(AIndex: Integer): Boolean;
@@ -1236,7 +1236,7 @@ begin
   end;
 end;
 
-function TVertGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TVertGridExportSource.ColumnType(AIndex: Integer): TExportColType;
 begin
   { 값이 행마다 다른 뜻이라(한 열에 금액·날짜·글자가 섞인다) 타입을 단정하지 않는다. }
   Result := ectText;
@@ -1274,8 +1274,8 @@ end;
 
 procedure TCustomVerticalGrid.ExportTo(const AFormat, AFileName: string);
 begin
-  TSCDataExport.ExportFile(TVertGridExportSource.Create(Self), AFormat, AFileName,
-    TSCExportOptions.Default);
+  TDataExport.ExportFile(TVertGridExportSource.Create(Self), AFormat, AFileName,
+    TExportOptions.Default);
 end;
 
 procedure TCustomVerticalGrid.ExportToCSV(const AFileName: string);
@@ -1441,7 +1441,7 @@ begin
   end;
 end;
 
-function TCustomVerticalGrid.LookupCodeOf(ARow: TVertGridRow; const AEditor: ISCGridInplaceEditor;
+function TCustomVerticalGrid.LookupCodeOf(ARow: TVertGridRow; const AEditor: IGridInplaceEditor;
   const AText: string): string;
 begin
   Result := AText;

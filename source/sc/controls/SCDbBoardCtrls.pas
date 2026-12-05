@@ -48,7 +48,7 @@ type
 
   /// <summary>항목을 다시 만들라는 요청. 커서가 nil 이면 데이터셋이 닫힌 것이라 비우기만 한다.</summary>
   /// <param name="ACursor">스캔 구간이 열린 커서, 또는 nil.</param>
-  TDbBoardBuildEvent = procedure(const ACursor: ISCDataCursor) of object;
+  TDbBoardBuildEvent = procedure(const ACursor: IDataCursor) of object;
 
   /// <summary>현재 레코드의 항목을 고르라는 요청.</summary>
   /// <param name="AId">현재 레코드의 식별 문자열. 레코드가 없으면 빈 문자열.</param>
@@ -160,7 +160,7 @@ type
     /// <param name="ARow">0부터 센 행.</param>
     /// <param name="ARecord">읽은 식별 정보.</param>
     /// <returns>그 행으로 옮겼으면 True. False 면 스캔을 그만둔다.</returns>
-    function  ReadRecord(const ACursor: ISCDataCursor; ARow: Integer; out ARecord: TDbBoardRecord): Boolean;
+    function  ReadRecord(const ACursor: IDataCursor; ARow: Integer; out ARecord: TDbBoardRecord): Boolean;
     /// <summary>항목을 다시 만든다. 편집 중이면 하지 않고, 입력 처리 중이면 미룬다.</summary>
     procedure Rebuild;
     /// <summary>항목이 가리키는 레코드를 적어 둔다.</summary>
@@ -205,7 +205,7 @@ type
     FParentField: string;
     FSubTextField: string;
     function  AllNodes: TArray<TTreeNode>;
-    procedure BuildNodes(const ACursor: ISCDataCursor);
+    procedure BuildNodes(const ACursor: IDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
     procedure SelectId(const AId: string);
@@ -267,7 +267,7 @@ type
     FParentField: string;
     FSubTextField: string;
     function  AllNodes: TArray<TOrgNode>;
-    procedure BuildNodes(const ACursor: ISCDataCursor);
+    procedure BuildNodes(const ACursor: IDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
     procedure SelectId(const AId: string);
@@ -334,7 +334,7 @@ type
     FLaneField: string;
     FStatusField: string;
     FTextField: string;
-    procedure BuildCards(const ACursor: ISCDataCursor);
+    procedure BuildCards(const ACursor: IDataCursor);
     function  ColumnOfStatus(const AStatus: string): TKanbanColumn;
     function  FindCardById(const AId: string): TKanbanCard;
     function  GetDataSource: TDataSource;
@@ -422,7 +422,7 @@ type
     FProgressField: string;
     FProgressPercent: Boolean;
     FStartField: string;
-    procedure BuildTasks(const ACursor: ISCDataCursor);
+    procedure BuildTasks(const ACursor: IDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
     procedure SelectId(const AId: string);
@@ -498,7 +498,7 @@ type
     FPressedStart: TDateTime;
     FResourceField: string;
     FStartField: string;
-    procedure BuildEvents(const ACursor: ISCDataCursor);
+    procedure BuildEvents(const ACursor: IDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
     function  HasEvent(AEvent: TSchedulerEvent): Boolean;
@@ -644,7 +644,7 @@ const
   CRecNoPrefix = '#';
 
 { 현재 행의 표시 글자. 필드가 없으면 빈 문자열. }
-function CursorText(const ACursor: ISCDataCursor; AIndex: Integer): string;
+function CursorText(const ACursor: IDataCursor; AIndex: Integer): string;
 begin
   if AIndex < 0 then
   begin
@@ -655,7 +655,7 @@ begin
 end;
 
 { 현재 행의 저장 값을 글자로. 표시 서식(DisplayFormat·OnGetText)을 거치지 않아야 키·상태 값끼리 견줄 수 있다. }
-function CursorRaw(const ACursor: ISCDataCursor; AIndex: Integer): string;
+function CursorRaw(const ACursor: IDataCursor; AIndex: Integer): string;
 begin
   if AIndex < 0 then
   begin
@@ -665,7 +665,7 @@ begin
   Result := VarToStr(ACursor.GetValue(AIndex));
 end;
 
-function CursorDate(const ACursor: ISCDataCursor; AIndex: Integer; out AValue: TDateTime): Boolean;
+function CursorDate(const ACursor: IDataCursor; AIndex: Integer; out AValue: TDateTime): Boolean;
 begin
   AValue := 0;
   if (AIndex < 0) or ACursor.IsNull(AIndex) then
@@ -688,7 +688,7 @@ begin
   end;
 end;
 
-function CursorFloat(const ACursor: ISCDataCursor; AIndex: Integer; out AValue: Double): Boolean;
+function CursorFloat(const ACursor: IDataCursor; AIndex: Integer; out AValue: Double): Boolean;
 begin
   AValue := 0;
   if (AIndex < 0) or ACursor.IsNull(AIndex) then
@@ -700,7 +700,7 @@ begin
   Result := True;
 end;
 
-function CursorBool(const ACursor: ISCDataCursor; AIndex: Integer): Boolean;
+function CursorBool(const ACursor: IDataCursor; AIndex: Integer): Boolean;
 begin
   if (AIndex < 0) or ACursor.IsNull(AIndex) then
   begin
@@ -732,7 +732,7 @@ type
   { 항목 하나를 만든다. AParent 는 부모 항목(뿌리면 nil), ARow 는 행 배열의 인덱스. }
   TDbHierAddFunc = reference to function(AParent: TObject; ARow: Integer): TObject;
 
-function SCDbReadHierarchy(ABinder: TDbBoardBinder; const ACursor: ISCDataCursor;
+function SCDbReadHierarchy(ABinder: TDbBoardBinder; const ACursor: IDataCursor;
   const AParentField, ACaptionField, ASubTextField: string): TArray<TDbHierRow>;
 begin
   var LParentIdx := ACursor.IndexOfField(AParentField);
@@ -1131,7 +1131,7 @@ begin
   SyncSelection;
 end;
 
-function TDbBoardBinder.ReadRecord(const ACursor: ISCDataCursor; ARow: Integer;
+function TDbBoardBinder.ReadRecord(const ACursor: IDataCursor; ARow: Integer;
   out ARecord: TDbBoardRecord): Boolean;
 begin
   ARecord.Id := '';
@@ -1199,7 +1199,7 @@ begin
       // 전 레코드를 한 번에 보인다 — 나눠 가져오는 데이터셋이면 남은 행을 마저 가져온 뒤에 읽는다.
       SCFetchAllRows(LDs);
 
-      var LCursor: ISCDataCursor := TDataSetCursor.Create(LDs);
+      var LCursor: IDataCursor := TDataSetCursor.Create(LDs);
       if FKeyField <> '' then
       begin
         FKeyIndex := LCursor.IndexOfField(FKeyField);
@@ -1421,7 +1421,7 @@ begin
   end;
 end;
 
-procedure TDbTreeView.BuildNodes(const ACursor: ISCDataCursor);
+procedure TDbTreeView.BuildNodes(const ACursor: IDataCursor);
 begin
   var LExpanded := TDictionary<string, Boolean>.Create;
   try
@@ -1761,7 +1761,7 @@ begin
   end;
 end;
 
-procedure TDbOrgChart.BuildNodes(const ACursor: ISCDataCursor);
+procedure TDbOrgChart.BuildNodes(const ACursor: IDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -1980,7 +1980,7 @@ begin
   inherited;
 end;
 
-procedure TDbKanban.BuildCards(const ACursor: ISCDataCursor);
+procedure TDbKanban.BuildCards(const ACursor: IDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -2313,7 +2313,7 @@ begin
   inherited;
 end;
 
-procedure TDbGantt.BuildTasks(const ACursor: ISCDataCursor);
+procedure TDbGantt.BuildTasks(const ACursor: IDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -2654,7 +2654,7 @@ begin
   inherited;
 end;
 
-procedure TDbScheduler.BuildEvents(const ACursor: ISCDataCursor);
+procedure TDbScheduler.BuildEvents(const ACursor: IDataCursor);
 begin
   FBinder.ClearRecords;
 

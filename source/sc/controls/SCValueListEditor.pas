@@ -135,7 +135,7 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TValueListEditor = class(TSCCustomControl, ISCAccessible, ISCAccessibleEditable)
+  TValueListEditor = class(TSCCustomControl, ISCAccessible, IAccessibleEditable)
   private
     FAutoSelect: Boolean;
     FAutoDetectEditor: Boolean;
@@ -191,7 +191,7 @@ type
     /// </remarks>
     function  CommitValue(ARow: Integer; const AText: string; AFireEvent: Boolean): Boolean;
 
-    { ISCAccessibleEditable — 값 셀(col 1) 쓰기. }
+    { IAccessibleEditable — 값 셀(col 1) 쓰기. }
     procedure UIAElementSetValue(const AId: Integer; const AValue: string);
     /// <summary>지금 보이는 편집기. 없으면 nil.</summary>
     function  ActiveEditor: TWinControl;
@@ -221,24 +221,24 @@ type
     procedure Resize; override;
 
     // ISCAccessible — UIA 키-값 데이터그리드(Grid FragmentRoot + 셀 프래그먼트) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1585,7 +1585,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TValueListEditor UIA'}
-function TValueListEditor.UIARole: TSCUIARole;
+function TValueListEditor.UIARole: TUIARole;
 begin
   // 키-값 2열 그리드로 노출.
   Result := urDataGrid;
@@ -1606,7 +1606,7 @@ begin
   Result := '';
 end;
 
-function TValueListEditor.UIAPatterns: TSCUIAPatterns;
+function TValueListEditor.UIAPatterns: TUIAPatterns;
 begin
   // 행 선택(UIAElementSelect+Selected 필드)이 이미 구현되어 있으므로 upSelection 도 광고.
   Result := [upGrid, upSelection];
@@ -1622,7 +1622,7 @@ begin
   // 그리드 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TValueListEditor.UIAToggleState: TSCUIAToggle;
+function TValueListEditor.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1642,9 +1642,9 @@ begin
   // no-op.
 end;
 
-function TValueListEditor.UIAElements: TSCUIAElements;
+function TValueListEditor.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
   LHeaderH: Integer;
   LScrollW: Integer;
 begin
@@ -1659,7 +1659,7 @@ begin
   LHeaderH := MulDiv(HEADER_H_BASE, CurrentPPI, 96);
   LScrollW := TScrollBarRenderer.BarThickness(CurrentPPI);
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -1671,7 +1671,7 @@ begin
       var LKeyTL := ClientToScreen(LKeyRect.TopLeft);
       var LKeyBR := ClientToScreen(LKeyRect.BottomRight);
 
-      var LKeyCell := Default(TSCUIAElement);
+      var LKeyCell := Default(TUIAElement);
       LKeyCell.Id := I * 2;
       LKeyCell.Role := urCell;
       LKeyCell.Name := LItem.Key;
@@ -1691,14 +1691,14 @@ begin
       var LValTL := ClientToScreen(LValRect.TopLeft);
       var LValBR := ClientToScreen(LValRect.BottomRight);
 
-      var LValCell := Default(TSCUIAElement);
+      var LValCell := Default(TUIAElement);
       LValCell.Id := I * 2 + 1;
       LValCell.Role := urCell;
       LValCell.Name := LItem.Value;
       LValCell.Value := LItem.Value;
       LValCell.Bounds := TRect.Create(LValTL.X, LValTL.Y, LValBR.X, LValBR.Y);
       { 값 셀은 쓰기 가능하다 — 프래그먼트가 Editable=True 인 요소에 한해
-        ISCAccessibleEditable.UIAElementSetValue 로 위임한다(인라인 편집기 커밋과 같은 경로). }
+        IAccessibleEditable.UIAElementSetValue 로 위임한다(인라인 편집기 커밋과 같은 경로). }
       LValCell.Editable := Enabled;
       LValCell.Patterns := [upGridItem, upSelectionItem, upValue];
       LValCell.Row := I;
@@ -1755,10 +1755,10 @@ begin
   // 셀은 체크 토글 개념 없음(no-op).
 end;
 
-function TValueListEditor.UIARange: TSCUIARange;
+function TValueListEditor.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TValueListEditor.UIARangeSetValue(const AValue: Double);

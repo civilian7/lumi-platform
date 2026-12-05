@@ -308,7 +308,7 @@ begin
     Shell.Debugging.RefreshBreakpointList;
     Shell.Debugging.RefreshWatches;
     for var Index := 0 to Shell.Tabs.PageCount - 1 do
-      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
         Shell.Tabs.Pages[Index].Controls[0].Invalidate;
   finally
     LoadingDesktop := False;

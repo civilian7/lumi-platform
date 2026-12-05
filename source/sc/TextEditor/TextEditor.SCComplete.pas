@@ -4,7 +4,7 @@
   이 유닛이 알 바가 아니다. 정하는 것은 <b>주고받는 모양</b>뿐이라, 편집기가 늘 때 후보가
   딸려 오지 않고 후보가 늘 때 편집기를 고치지 않는다. <c>TextEditor.SCLint</c> 와 같은 꼴이다.
 
-  주의: <b>베이스는 <c>TSCCodeEditor.OnComplete</c>(익명 프로시저) 하나다.</b> 이 유닛은 그 위에
+  주의: <b>베이스는 <c>TCodeEditor.OnComplete</c>(익명 프로시저) 하나다.</b> 이 유닛은 그 위에
   얹는 <b>편의 계층</b>이고, 값을 하는 곳이 셋이다:
 
   <b>하나 — 자리를 한 번만 푼다.</b> 「캐럿 <u>앞</u>에 무엇이 적혀 있나」는 모든 완성이 가장
@@ -31,14 +31,14 @@ interface
 {$REGION 'uses'}
 uses
   TextEditor.Types,          { TCompletionProposalParams · TTextEditorCompletionItemKind }
-  TextEditor.SCCodeEditor;   { TSCCodeEditor · TSCCompleteProc }
+  TextEditor.SCCodeEditor;   { TCodeEditor · TCompleteProc }
 {$ENDREGION}
 
 type
   /// <summary>완성이 불린 <b>자리</b> — 캐럿 둘레를 한 번만 풀어 넘긴다.</summary>
   /// <remarks>주의: 줄·칸은 <b>1부터</b> 센다(마커·린트와 같은 셈). 편집기 내부는 0 기준이지만
   ///   그 경계는 <see cref="SCCompletionContextOf"/> 한 곳에서만 넘는다.</remarks>
-  TSCCompletionContext = record
+  TCompletionContext = record
     /// <summary>캐럿이 있는 줄(1부터).</summary>
     Line: Integer;
     /// <summary>캐럿이 있는 칸(1부터).</summary>
@@ -77,7 +77,7 @@ type
   end;
 
   /// <summary>후보 하나.</summary>
-  TSCCompletionItem = record
+  TCompletionItem = record
     /// <summary>고르면 <b>실제로 들어갈 글자</b>.</summary>
     /// <remarks>주의: 목록에 보이는 글자와 같다 — 팝업은 이 값을 그대로 쓴다(둘을 가를 길이 없다).</remarks>
     Text: string;
@@ -100,9 +100,9 @@ type
   ///   적지 않아도 그 뜻이 되고, 옵션을 <b>몰라서</b> 생기는 사고가 없다.
   ///   (<c>TMdFindResultKind</c> 의 <c>frkHit</c> 가 0번이라야 하는 것과 같은 설계다.)
   /// </remarks>
-  TSCCompletionList = record
+  TCompletionList = record
   private
-    FItems: TArray<TSCCompletionItem>;
+    FItems: TArray<TCompletionItem>;
     function GetCount: Integer;
   public
     /// <summary>팝업에게 <b>이름순으로 다시 늘어놓으라</b>고 할 것인가. 기본 <c>False</c>.</summary>
@@ -135,17 +135,17 @@ type
     /// <summary>담긴 후보 수.</summary>
     property Count: Integer read GetCount;
     /// <summary>담긴 후보들.</summary>
-    property Items: TArray<TSCCompletionItem> read FItems;
+    property Items: TArray<TCompletionItem> read FItems;
   end;
 
   /// <summary>한 편집기의 완성 후보 공급자.</summary>
-  ISCCompletionProvider = interface
+  ICompletionProvider = interface
     ['{5F1A9C42-3E87-4B60-9D15-8A2C7E4B0F63}']
     /// <summary>이 공급자의 이름(로그·설정에 쓴다).</summary>
     function Name: string;
     /// <summary>이 자리에서 낼 후보를 짓는다.</summary>
     /// <param name="AEditor">부른 편집기 — 문서·조각글 목록이 필요할 때 읽는다.</param>
-    /// <param name="AContext">캐럿 둘레(<see cref="TSCCompletionContext"/>).</param>
+    /// <param name="AContext">캐럿 둘레(<see cref="TCompletionContext"/>).</param>
     /// <param name="AList">여기에 후보를 담는다.</param>
     /// <returns>
     ///   <b>이 자리를 맡았으면</b> True — 뒤의 공급자는 묻지 않고, 편집기가 덧붙이는 조각·
@@ -157,18 +157,18 @@ type
     ///   닫히고, False 였다면 대신 <b>문서 안의 온갖 낱말</b>이 쏟아진다.
     ///   <para>주의: <b>메인 스레드·동기</b>다 — 파일을 훑거나 망을 타면 글자가 밀린다(유닛 머리말).</para>
     /// </remarks>
-    function Propose(AEditor: TSCCodeEditor; const AContext: TSCCompletionContext;
-      var AList: TSCCompletionList): Boolean;
+    function Propose(AEditor: TCodeEditor; const AContext: TCompletionContext;
+      var AList: TCompletionList): Boolean;
   end;
 
 /// <summary>완성이 불린 자리를 푼다 — 줄·칸·캐럿 앞 글자.</summary>
 /// <param name="AEditor">부른 편집기.</param>
 /// <param name="AParams">팝업이 넘겨준 값(낱말·앞 글자·호출 경로).</param>
-/// <returns>채워진 <see cref="TSCCompletionContext"/>.</returns>
+/// <returns>채워진 <see cref="TCompletionContext"/>.</returns>
 /// <remarks>주의: <b>0 기준 ↔ 1 기준의 경계가 여기 한 줄뿐이다</b> — 이 계산을 소비자마다 두면
 ///   언젠가 한쪽이 한 칸 어긋난다(유닛 머리말).</remarks>
-function SCCompletionContextOf(AEditor: TSCCodeEditor;
-  const AParams: TCompletionProposalParams): TSCCompletionContext;
+function SCCompletionContextOf(AEditor: TCodeEditor;
+  const AParams: TCompletionProposalParams): TCompletionContext;
 
 /// <summary>공급자들을 편집기에 물린다(빈 배열이면 뗀다).</summary>
 /// <param name="AEditor">물릴 편집기.</param>
@@ -178,8 +178,8 @@ function SCCompletionContextOf(AEditor: TSCCodeEditor;
 ///   주의: <b>인터페이스를 클로저가 잡는다</b> — 참조 카운트가 올라가므로 부르는 쪽이 지역
 ///     변수로 만든 공급자를 놓아도 살아 있다.
 /// </remarks>
-procedure SCAttachCompletion(AEditor: TSCCodeEditor;
-  const AProviders: array of ISCCompletionProvider);
+procedure SCAttachCompletion(AEditor: TCodeEditor;
+  const AProviders: array of ICompletionProvider);
 
 implementation
 
@@ -188,13 +188,13 @@ uses
   System.Math;   { Max — 캐럿 앞을 자를 때 음수 길이를 막는다 }
 {$ENDREGION}
 
-{$REGION 'TSCCompletionList'}
+{$REGION 'TCompletionList'}
 
-procedure TSCCompletionList.Add(const AText, ADescription: string;
+procedure TCompletionList.Add(const AText, ADescription: string;
   const AKind: TTextEditorCompletionItemKind; const ADetail: string;
   const ASnippetIndex: Integer);
 begin
-  var LItem: TSCCompletionItem;
+  var LItem: TCompletionItem;
 
   LItem.Text := AText;
   LItem.Description := ADescription;
@@ -205,17 +205,17 @@ begin
   FItems := FItems + [LItem];
 end;
 
-function TSCCompletionList.GetCount: Integer;
+function TCompletionList.GetCount: Integer;
 begin
   Result := Length(FItems);
 end;
 
 {$ENDREGION}
 
-function SCCompletionContextOf(AEditor: TSCCodeEditor;
-  const AParams: TCompletionProposalParams): TSCCompletionContext;
+function SCCompletionContextOf(AEditor: TCodeEditor;
+  const AParams: TCompletionProposalParams): TCompletionContext;
 begin
-  Result := Default(TSCCompletionContext);
+  Result := Default(TCompletionContext);
 
   Result.LastWord := AParams.LastWord;
   Result.Triggered := AParams.Options.Triggered;
@@ -251,8 +251,8 @@ begin
   end;
 end;
 
-procedure SCAttachCompletion(AEditor: TSCCodeEditor;
-  const AProviders: array of ISCCompletionProvider);
+procedure SCAttachCompletion(AEditor: TCodeEditor;
+  const AProviders: array of ICompletionProvider);
 begin
   if not Assigned(AEditor) then
   begin
@@ -267,7 +267,7 @@ begin
   end;
 
   { 주의: 열린 배열은 <b>호출이 끝나면 사라진다</b> — 클로저가 잡을 수 있게 제 배열로 베낀다. }
-  var LList: TArray<ISCCompletionProvider>;
+  var LList: TArray<ICompletionProvider>;
 
   SetLength(LList, Length(AProviders));
 
@@ -280,7 +280,7 @@ begin
     procedure(var AParams: TCompletionProposalParams)
     begin
       var LContext := SCCompletionContextOf(AEditor, AParams);
-      var LResult := Default(TSCCompletionList);
+      var LResult := Default(TCompletionList);
       var LHandled := False;
 
       for var LProvider in LList do
@@ -294,7 +294,7 @@ begin
 
         { 주의: 맡지 않은 공급자가 담아 둔 것은 <b>버린다</b> — 반쯤 채운 목록이 다음 공급자의
           목록에 섞이면 어디서 온 후보인지 아무도 알 수 없다. }
-        LResult := Default(TSCCompletionList);
+        LResult := Default(TCompletionList);
       end;
 
       if not LHandled then

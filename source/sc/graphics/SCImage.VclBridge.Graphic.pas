@@ -1,7 +1,7 @@
 ﻿unit SCImage.VclBridge.Graphic;
 
 (*
-  TSCImageGraphic — TGraphic 서브클래스
+  TImageGraphic — TGraphic 서브클래스
   TPicture.RegisterFileFormat에 등록되어 VCL TImage/TPicture에서
   코드 변경 없이 SCImage 디코딩 사용
 *)
@@ -21,14 +21,14 @@ uses
 
 type
   /// <summary>SCImage 를 <c>TGraphic</c> 으로 감싼다. <c>TPicture</c> 에 파일 형식으로 등록해 VCL 컨트롤이 그대로 쓴다.</summary>
-  TSCImageGraphic = class(TGraphic)
+  TImageGraphic = class(TGraphic)
   strict private
     FBitmap: TBitmap;     // 캔버스 출력용 캐시
     FBitmapValid: Boolean;
-    FImage: ISCImage;
+    FImage: IImage;
 
     procedure EnsureBitmap;
-    function  GetImage: ISCImage;
+    function  GetImage: IImage;
     procedure InvalidateBitmap;
   protected
     procedure Draw(ACanvas: TCanvas; const ARect: TRect); override;
@@ -63,15 +63,15 @@ type
     /// <remarks>주의: 예외 없이 무시된다. 클립보드를 쓰려면 <c>TBitmap</c> 을 쓴다.</remarks>
     procedure SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE); override;
 
-    /// <summary>현재 그림의 <c>ISCImage</c> 핸들. 그림을 읽지 않았으면 nil 이다.</summary>
-    property Image: ISCImage read GetImage;
+    /// <summary>현재 그림의 <c>IImage</c> 핸들. 그림을 읽지 않았으면 nil 이다.</summary>
+    property Image: IImage read GetImage;
   end;
 
 implementation
 
-{ TSCImageGraphic }
+{ TImageGraphic }
 
-constructor TSCImageGraphic.Create;
+constructor TImageGraphic.Create;
 begin
   inherited Create;
 
@@ -80,7 +80,7 @@ begin
   FBitmapValid := False;
 end;
 
-destructor TSCImageGraphic.Destroy;
+destructor TImageGraphic.Destroy;
 begin
   FreeAndNil(FBitmap);
   FImage := nil;
@@ -88,12 +88,12 @@ begin
   inherited;
 end;
 
-procedure TSCImageGraphic.InvalidateBitmap;
+procedure TImageGraphic.InvalidateBitmap;
 begin
   FBitmapValid := False;
 end;
 
-procedure TSCImageGraphic.EnsureBitmap;
+procedure TImageGraphic.EnsureBitmap;
 begin
   if FBitmapValid then
     Exit;
@@ -105,28 +105,28 @@ begin
     Exit;
   end;
 
-  TSCImageBitmapBridge.CopyToBitmap(FImage, FBitmap);
+  TImageBitmapBridge.CopyToBitmap(FImage, FBitmap);
   FBitmapValid := True;
 end;
 
-function TSCImageGraphic.GetImage: ISCImage;
+function TImageGraphic.GetImage: IImage;
 begin
   Result := FImage;
 end;
 
-procedure TSCImageGraphic.Draw(ACanvas: TCanvas; const ARect: TRect);
+procedure TImageGraphic.Draw(ACanvas: TCanvas; const ARect: TRect);
 begin
   EnsureBitmap;
   if (FBitmap.Width > 0) and (FBitmap.Height > 0) then
     ACanvas.StretchDraw(ARect, FBitmap);
 end;
 
-function TSCImageGraphic.GetEmpty: Boolean;
+function TImageGraphic.GetEmpty: Boolean;
 begin
   Result := (FImage = nil) or FImage.IsEmpty;
 end;
 
-function TSCImageGraphic.GetWidth: Integer;
+function TImageGraphic.GetWidth: Integer;
 begin
   if (FImage = nil) or FImage.IsEmpty then
     Result := 0
@@ -134,7 +134,7 @@ begin
     Result := FImage.Width;
 end;
 
-function TSCImageGraphic.GetHeight: Integer;
+function TImageGraphic.GetHeight: Integer;
 begin
   if (FImage = nil) or FImage.IsEmpty then
     Result := 0
@@ -142,26 +142,26 @@ begin
     Result := FImage.Height;
 end;
 
-procedure TSCImageGraphic.SetWidth(Value: Integer);
+procedure TImageGraphic.SetWidth(Value: Integer);
 begin
   // SCImage는 임의 캔버스 크기 변경 미지원 (편집기에서 처리). 무시
 end;
 
-procedure TSCImageGraphic.SetHeight(Value: Integer);
+procedure TImageGraphic.SetHeight(Value: Integer);
 begin
   // 동일
 end;
 
-function TSCImageGraphic.GetTransparent: Boolean;
+function TImageGraphic.GetTransparent: Boolean;
 begin
   Result := (FImage <> nil) and
     (FImage.PixelFormat in [pfRGBA8, pfBGRA8, pfGrayA8]);
 end;
 
-procedure TSCImageGraphic.Assign(Source: TPersistent);
+procedure TImageGraphic.Assign(Source: TPersistent);
 var
   LBmp: TBitmap;
-  LSrcGraphic: TSCImageGraphic;
+  LSrcGraphic: TImageGraphic;
 begin
   if Source = nil then
   begin
@@ -171,9 +171,9 @@ begin
     Exit;
   end;
 
-  if Source is TSCImageGraphic then
+  if Source is TImageGraphic then
   begin
-    LSrcGraphic := TSCImageGraphic(Source);
+    LSrcGraphic := TImageGraphic(Source);
     if LSrcGraphic.FImage <> nil then
       FImage := LSrcGraphic.FImage.Clone
     else
@@ -186,7 +186,7 @@ begin
 
   if Source is TBitmap then
   begin
-    // TBitmap → ISCImage: 임시 BMP로 직렬화 후 디코드
+    // TBitmap → IImage: 임시 BMP로 직렬화 후 디코드
     LBmp := TBitmap(Source);
     if (LBmp.Width = 0) or (LBmp.Height = 0) then
       Exit;
@@ -196,7 +196,7 @@ begin
       LBmp.SaveToStream(LStream);
       LStream.Position := 0;
       FImage := TSCImage.Create;
-      (FImage as ISCImage).LoadFromStream(LStream);
+      (FImage as IImage).LoadFromStream(LStream);
     finally
       LStream.Free;
     end;
@@ -210,7 +210,7 @@ begin
   inherited Assign(Source);
 end;
 
-procedure TSCImageGraphic.AssignTo(Dest: TPersistent);
+procedure TImageGraphic.AssignTo(Dest: TPersistent);
 begin
   if Dest is TBitmap then
   begin
@@ -219,7 +219,7 @@ begin
     Exit;
   end;
 
-  if Dest is TSCImageGraphic then
+  if Dest is TImageGraphic then
   begin
     Dest.Assign(Self);
     Exit;
@@ -228,15 +228,15 @@ begin
   inherited AssignTo(Dest);
 end;
 
-procedure TSCImageGraphic.LoadFromStream(Stream: TStream);
+procedure TImageGraphic.LoadFromStream(Stream: TStream);
 begin
   FImage := TSCImage.Create;
-  (FImage as ISCImage).LoadFromStream(Stream);
+  (FImage as IImage).LoadFromStream(Stream);
   InvalidateBitmap;
   Changed(Self);
 end;
 
-procedure TSCImageGraphic.SaveToStream(Stream: TStream);
+procedure TImageGraphic.SaveToStream(Stream: TStream);
 begin
   if (FImage = nil) or FImage.IsEmpty then
     Exit;
@@ -259,20 +259,20 @@ begin
   end;
 end;
 
-procedure TSCImageGraphic.LoadFromFile(const Filename: string);
+procedure TImageGraphic.LoadFromFile(const Filename: string);
 begin
   FImage := TSCImage.FromFile(Filename);
   InvalidateBitmap;
   Changed(Self);
 end;
 
-procedure TSCImageGraphic.SaveToFile(const Filename: string);
+procedure TImageGraphic.SaveToFile(const Filename: string);
 begin
   if (FImage = nil) or FImage.IsEmpty then
     Exit;
 
   var LExt := LowerCase(ExtractFileExt(Filename));
-  var LFmt: TSCImageFormat;
+  var LFmt: TImageFormat;
   if (LExt = '.jpg') or (LExt = '.jpeg') then
     LFmt := ifJPEG
   else
@@ -290,17 +290,17 @@ begin
   FImage.SaveToFile(Filename, LFmt, 90);
 end;
 
-procedure TSCImageGraphic.LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE);
+procedure TImageGraphic.LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE);
 begin
   // 미구현 (TBitmap 클립보드 사용 권장)
 end;
 
-procedure TSCImageGraphic.SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE);
+procedure TImageGraphic.SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE);
 begin
   // 미구현
 end;
 
-class function TSCImageGraphic.CanLoadFromStream(Stream: TStream): Boolean;
+class function TImageGraphic.CanLoadFromStream(Stream: TStream): Boolean;
 var
   LMagic: array[0..7] of Byte;
   LPos: Int64;

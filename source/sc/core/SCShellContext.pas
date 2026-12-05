@@ -1,11 +1,11 @@
 ﻿/// <summary>
 ///   공유 컨텍스트 — 앱 전체가 함께 보는 「현재 값」(환자·내원·부서 등). 한 곳에서 바꾸면 구독한 화면이
-///   따라간다. 접근은 <c>TSCGlobal.Context</c>(앱 셸이 있으면 셸의 것과 같은 인스턴스).
+///   따라간다. 접근은 <c>TGlobal.Context</c>(앱 셸이 있으면 셸의 것과 같은 인스턴스).
 /// </summary>
 /// <remarks>
 ///   <para><c>SCEventBus</c> 는 일회성 사건, <c>SCContextRegistry</c> 는 서비스(인터페이스) 조회다.
 ///   이 유닛은 <b>값</b>을 들고 있다가 바뀜을 알린다.</para>
-///   <para>값은 평평한 <c>ISCValue</c> 다 — 웹 화면·자동화·BPL 이 같은 값을 주고받는다. 레코드로 다루려면
+///   <para>값은 평평한 <c>IValue</c> 다 — 웹 화면·자동화·BPL 이 같은 값을 주고받는다. 레코드로 다루려면
 ///   <see cref="TSCContext"/> 의 타입 판을 쓴다(JSON 을 거쳐 옮긴다).</para>
 ///   <para>주의: 읽기·구독은 <b>메인 스레드</b>에서 한다. 쓰기(Put·Remove)는 다른 스레드에서 해도 되고,
 ///   그때는 메인 스레드로 넘겨 처리한다.</para>
@@ -19,7 +19,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCJson,    // 주의: SCValue 앞 — SCJson 의 열거값 iscValue 가 ISCValue 를 가리지 않게(뒤에 온 유닛이 이긴다)
+  SCJson,    // 주의: SCValue 앞 — SCJson 의 열거값 IValue 가 IValue 를 가리지 않게(뒤에 온 유닛이 이긴다)
   SCValue,
   SCEventBus,
   SCJsonMapper;
@@ -27,10 +27,10 @@ uses
 
 type
   /// <summary>셸 계약 위반(없는 화면 인스턴스, 선언되지 않은 명령, 권한 없음, 잘못된 범위 등).</summary>
-  ESCShellError = class(Exception);
+  EShellError = class(Exception);
 
   /// <summary>컨텍스트 값의 범위.</summary>
-  TSCContextScope = (
+  TContextScope = (
     /// <summary>로그인 세션 전체. 로그아웃·역할 전환 때 비워진다.</summary>
     csSession,
     /// <summary>작업 창 하나(다중 작업 창). 창이 닫히거나 로그아웃 때 비워진다.</summary>
@@ -40,63 +40,63 @@ type
   ///   컨텍스트 키 선언. 키 이름·범위·개인정보 여부를 <b>프로젝트가</b> 정의한다
   ///   (component 는 환자·내원 같은 도메인 개념을 모른다).
   /// </summary>
-  TSCContextKey = record
+  TContextKey = record
     Name: string;
-    Scope: TSCContextScope;
+    Scope: TContextScope;
     /// <summary>개인정보(환자 식별 등). 로그·감사·AI 도구로 내보낼 때 가린다.</summary>
     Pii: Boolean;
-    class function Create(const AName: string; AScope: TSCContextScope = csSession;
-      APii: Boolean = False): TSCContextKey; static;
+    class function Create(const AName: string; AScope: TContextScope = csSession;
+      APii: Boolean = False): TContextKey; static;
   end;
 
   /// <summary>컨텍스트 변경 통지 내용.</summary>
-  TSCContextChange = record
+  TContextChange = record
     Key: string;
-    Scope: TSCContextScope;
+    Scope: TContextScope;
     /// <summary>작업 창 범위면 그 창 ID, 세션 범위면 0.</summary>
     WindowId: Integer;
-    OldValue: ISCValue;
+    OldValue: IValue;
     /// <summary>지워졌으면 nil.</summary>
-    NewValue: ISCValue;
+    NewValue: IValue;
     Pii: Boolean;
   end;
 
-  TSCContextChangeProc = reference to procedure(const AChange: TSCContextChange);
+  TContextChangeProc = reference to procedure(const AChange: TContextChange);
 
   /// <summary>바꾸기 전 확인. False 면 바꾸지 않는다(저장하지 않은 화면이 환자 전환을 막을 때).</summary>
-  TSCContextGuardFunc = reference to function(const AChange: TSCContextChange): Boolean;
+  TContextGuardFunc = reference to function(const AChange: TContextChange): Boolean;
 
-  /// <summary><see cref="ISCShellContext.Watch"/> 옵션.</summary>
-  TSCContextOption = (
+  /// <summary><see cref="IShellContext.Watch"/> 옵션.</summary>
+  TContextOption = (
     /// <summary>구독할 때 지금 값을 보내지 않는다.</summary>
     coNoReplay,
     /// <summary>
-    ///   주인이 안 보이면 미뤘다가 보일 때(<see cref="ISCShellContext.Resume"/>) 마지막 값만 한 번 보낸다 —
+    ///   주인이 안 보이면 미뤘다가 보일 때(<see cref="IShellContext.Resume"/>) 마지막 값만 한 번 보낸다 —
     ///   탭 뒤에 가려진 화면 열 개가 한꺼번에 다시 읽지 않게.
     /// </summary>
     coWhenVisible);
-  TSCContextOptions = set of TSCContextOption;
+  TContextOptions = set of TContextOption;
 
   /// <summary>
-  ///   셸이 들고 있는 공유 상태(환자·내원·부서 등). 형식이 있는 값(<c>ISCValue</c>), 변경 통지,
+  ///   셸이 들고 있는 공유 상태(환자·내원·부서 등). 형식이 있는 값(<c>IValue</c>), 변경 통지,
   ///   범위(세션·작업 창), 로그아웃 때 자동 초기화.
   /// </summary>
-  ISCShellContext = interface
+  IShellContext = interface
     ['{9E7F92D8-CC91-42AD-BB6C-05BBD4B556CC}']
     /// <summary>값을 돌려준다. 없으면 nil. 작업 창 범위 키면 <c>AWindowId</c> 가 필요하다.</summary>
-    function  Get(const AKey: TSCContextKey; AWindowId: Integer = 0): ISCValue;
+    function  Get(const AKey: TContextKey; AWindowId: Integer = 0): IValue;
     /// <summary>값이 있으면 True. AWindowId 규칙은 Get 과 같다.</summary>
-    function  Has(const AKey: TSCContextKey; AWindowId: Integer = 0): Boolean;
+    function  Has(const AKey: TContextKey; AWindowId: Integer = 0): Boolean;
     /// <summary>값을 둔다. 가드를 거치고, 바뀌었으면 구독자에게 알린다. nil 이면 <c>Remove</c> 와 같다.</summary>
     /// <remarks>막혔는지 알아야 하면 <see cref="TryPut"/>.</remarks>
-    procedure Put(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer = 0);
+    procedure Put(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer = 0);
     /// <summary>값을 지운다. Put 에 nil 을 준 것과 같다.</summary>
-    procedure Remove(const AKey: TSCContextKey; AWindowId: Integer = 0);
+    procedure Remove(const AKey: TContextKey; AWindowId: Integer = 0);
     /// <summary>
     ///   변경 구독. <c>AKeyName</c> 이 비면 모든 키. 토큰을 놓으면(또는 <c>Cancel</c>) 해지된다 —
     ///   화면은 토큰을 필드로 들고 있다가 닫힐 때 놓는다. 폼에 묶으려면 <see cref="Watch"/>.
     /// </summary>
-    function  Subscribe(const AKeyName: string; const AHandler: TSCContextChangeProc): ISCSubscription;
+    function  Subscribe(const AKeyName: string; const AHandler: TContextChangeProc): ISubscription;
     /// <summary>작업 창 하나의 값을 모두 지운다(그 창이 닫힐 때). 지운 키마다 통지한다.</summary>
     procedure ClearWindow(AWindowId: Integer);
     /// <summary>모든 값을 지운다(로그아웃·역할 전환). 가드를 거치지 않고, 지운 키마다 통지한다.</summary>
@@ -108,15 +108,15 @@ type
     ///   <see cref="Put"/> 과 같되 가드가 막으면 False 를 돌려준다. 값이 같으면 알리지 않고 True.
     ///   다른 스레드에서 부르면 메인 스레드로 넘기고 True(결과를 기다리지 않는다).
     /// </summary>
-    function  TryPut(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer = 0): Boolean;
+    function  TryPut(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer = 0): Boolean;
     /// <summary>
     ///   폼에 묶인 구독. <paramref name="AOwner"/> 가 해제되면 저절로 풀린다(토큰을 들고 있지 않아도 된다).
     ///   기본은 지금 값이 있으면 곧바로 한 번 보낸다(<c>OldValue = nil</c>).
     /// </summary>
-    function  Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TSCContextChangeProc;
-      AOptions: TSCContextOptions = []): ISCSubscription;
+    function  Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TContextChangeProc;
+      AOptions: TContextOptions = []): ISubscription;
     /// <summary>바꾸기 전 확인을 건다(키 이름이 비면 모든 키). 주인이 해제되면 저절로 풀린다.</summary>
-    procedure Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TSCContextGuardFunc);
+    procedure Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TContextGuardFunc);
     /// <summary>이 주인이 건 Watch·Guard 를 모두 푼다.</summary>
     procedure Unwatch(AOwner: TComponent);
     /// <summary><c>coWhenVisible</c> 로 미뤄 둔 이 주인의 알림을 지금 값으로 한 번 보낸다. 화면이 보일 때 부른다.</summary>
@@ -124,37 +124,37 @@ type
   end;
 
   /// <summary>구독자가 예외를 냈을 때 알림(로그용). 비어 있으면 디버그 출력만.</summary>
-  TSCShellErrorProc = reference to procedure(const AWhere: string; const AError: Exception);
+  TShellErrorProc = reference to procedure(const AWhere: string; const AError: Exception);
 
   /// <summary>셸 공용 값 저장소. 키와 창 ID 로 값을 나눠 두고, 값이 바뀌면 구독자에게 알린다.</summary>
-  TSCShellContext = class(TInterfacedObject, ISCShellContext)
+  TShellContext = class(TInterfacedObject, IShellContext)
   strict private
     type
       TSlot = record
-        Key: TSCContextKey;
+        Key: TContextKey;
         WindowId: Integer;
-        Value: ISCValue;
+        Value: IValue;
       end;
       TSub = class
         Id: Int64;
         KeyName: string;
-        Handler: TSCContextChangeProc;
+        Handler: TContextChangeProc;
         Active: Boolean;
         Owner: TComponent;
-        Options: TSCContextOptions;
+        Options: TContextOptions;
         Deferred: Boolean;
-        Token: ISCSubscription;   // Watch 는 허브가 토큰을 쥔다 — 받은 쪽이 놓아도 풀리지 않게
+        Token: ISubscription;   // Watch 는 허브가 토큰을 쥔다 — 받은 쪽이 놓아도 풀리지 않게
       end;
       TGuard = record
         KeyName: string;
-        Func: TSCContextGuardFunc;
+        Func: TContextGuardFunc;
         Owner: TComponent;
       end;
       TNotifier = class(TComponent)
       protected
         procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
       public
-        Context: TSCShellContext;
+        Context: TShellContext;
       end;
     var
       FSlots: TDictionary<string, TSlot>;
@@ -163,17 +163,17 @@ type
       FNotifier: TNotifier;
       FNextSubId: Int64;
       FDepth: Integer;
-      FOnError: TSCShellErrorProc;
+      FOnError: TShellErrorProc;
     class function SlotKey(const AKeyName: string; AWindowId: Integer): string; static;
-    class function SameValue(const A, B: ISCValue): Boolean; static;
+    class function SameValue(const A, B: IValue): Boolean; static;
     procedure CheckThread;
-    function  ResolveWindow(const AKey: TSCContextKey; AWindowId: Integer): Integer;
-    procedure Fire(const AChange: TSCContextChange);
-    procedure FireOne(ASub: TSub; const AChange: TSCContextChange);
+    function  ResolveWindow(const AKey: TContextKey; AWindowId: Integer): Integer;
+    procedure Fire(const AChange: TContextChange);
+    procedure FireOne(ASub: TSub; const AChange: TContextChange);
     procedure RemoveSlot(const ASlotKey: string);
-    function  Allowed(const AChange: TSCContextChange): Boolean;
-    function  AddSub(const AKeyName: string; const AHandler: TSCContextChangeProc; AOwner: TComponent;
-      AOptions: TSCContextOptions): TSub;
+    function  Allowed(const AChange: TContextChange): Boolean;
+    function  AddSub(const AKeyName: string; const AHandler: TContextChangeProc; AOwner: TComponent;
+      AOptions: TContextOptions): TSub;
     procedure Replay(ASub: TSub);
     procedure OwnerFreed(AOwner: TComponent);
   public
@@ -181,17 +181,17 @@ type
     destructor Destroy; override;
     /// <summary>구독을 취소한다. 알림 중이면 표시만 해 두고 알림이 끝난 뒤 정리한다.</summary>
     procedure CancelSub(AId: Int64);
-    { ISCShellContext }
+    { IShellContext }
     /// <summary>키의 값을 얻는다. 없으면 nil 을 돌려준다.</summary>
-    function  Get(const AKey: TSCContextKey; AWindowId: Integer = 0): ISCValue;
+    function  Get(const AKey: TContextKey; AWindowId: Integer = 0): IValue;
     /// <summary>키의 값이 있는지 확인한다.</summary>
-    function  Has(const AKey: TSCContextKey; AWindowId: Integer = 0): Boolean;
+    function  Has(const AKey: TContextKey; AWindowId: Integer = 0): Boolean;
     /// <summary>키에 값을 넣는다. 가드를 거치고, AValue 가 nil 이면 Remove 와 같다.</summary>
-    procedure Put(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer = 0);
+    procedure Put(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer = 0);
     /// <summary>키의 값을 지운다. 가드를 거치고, 값이 있었을 때만 구독자에게 알린다.</summary>
-    procedure Remove(const AKey: TSCContextKey; AWindowId: Integer = 0);
+    procedure Remove(const AKey: TContextKey; AWindowId: Integer = 0);
     /// <summary>키 이름의 변경을 구독한다. 반환된 구독을 해제하면 구독이 끝나며, AHandler 가 nil 이면 예외를 낸다.</summary>
-    function  Subscribe(const AKeyName: string; const AHandler: TSCContextChangeProc): ISCSubscription;
+    function  Subscribe(const AKeyName: string; const AHandler: TContextChangeProc): ISubscription;
     /// <summary>창 하나에 속한 값을 모두 지운다. 창 ID 0 은 대상이 아니다.</summary>
     procedure ClearWindow(AWindowId: Integer);
     /// <summary>모든 값을 지운다. 값마다 변경을 알린다.</summary>
@@ -199,27 +199,27 @@ type
     /// <summary>보관 중인 키 이름을 정렬해 돌려준다.</summary>
     function  Keys: TArray<string>;
     /// <summary>값을 넣되 가드가 막으면 False.</summary>
-    function  TryPut(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer = 0): Boolean;
+    function  TryPut(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer = 0): Boolean;
     /// <summary>주인에 묶인 구독.</summary>
-    function  Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TSCContextChangeProc;
-      AOptions: TSCContextOptions = []): ISCSubscription;
+    function  Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TContextChangeProc;
+      AOptions: TContextOptions = []): ISubscription;
     /// <summary>바꾸기 전 확인.</summary>
-    procedure Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TSCContextGuardFunc);
+    procedure Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TContextGuardFunc);
     /// <summary>주인의 Watch·Guard 해제.</summary>
     procedure Unwatch(AOwner: TComponent);
     /// <summary>미뤄 둔 알림 보내기.</summary>
     procedure Resume(AOwner: TComponent);
     /// <summary>구독자가 예외를 냈을 때 불리는 콜백. 비어 있으면 디버그 출력만 한다.</summary>
-    property OnError: TSCShellErrorProc read FOnError write FOnError;
+    property OnError: TShellErrorProc read FOnError write FOnError;
   end;
 
   /// <summary>
-  ///   레코드로 다루는 판 — 값은 JSON 을 거쳐 평평한 <c>ISCValue</c> 로 옮긴다(중첩 필드는 JSON 문자열).
-  ///   대상은 <c>TSCGlobal.Context</c>.
+  ///   레코드로 다루는 판 — 값은 JSON 을 거쳐 평평한 <c>IValue</c> 로 옮긴다(중첩 필드는 JSON 문자열).
+  ///   대상은 <c>TGlobal.Context</c>.
   /// </summary>
   /// <example>
   ///   <code>
-  ///   const KPatient: TSCContextKey = (Name: 'patient'; Scope: csSession; Pii: True);
+  ///   const KPatient: TContextKey = (Name: 'patient'; Scope: csSession; Pii: True);
   ///   TSCContext.Put&lt;TPatient&gt;(KPatient, LPatient);
   ///   TSCContext.Watch&lt;TPatient&gt;(Self, KPatient,
   ///     procedure(const APatient: TPatient; AHasValue: Boolean) begin ... end);
@@ -228,22 +228,22 @@ type
   TSCContext = record
   public
     /// <summary>레코드를 값으로 둔다. 가드가 막으면 False.</summary>
-    class function Put<T>(const AKey: TSCContextKey; const AValue: T; AWindowId: Integer = 0): Boolean; static;
+    class function Put<T>(const AKey: TContextKey; const AValue: T; AWindowId: Integer = 0): Boolean; static;
     /// <summary>지금 값을 레코드로. 없으면 False 와 <c>Default(T)</c>.</summary>
-    class function TryGet<T>(const AKey: TSCContextKey; out AValue: T; AWindowId: Integer = 0): Boolean; static;
+    class function TryGet<T>(const AKey: TContextKey; out AValue: T; AWindowId: Integer = 0): Boolean; static;
     /// <summary>주인에 묶어 레코드로 받는다. 값이 지워지면 <c>AHasValue = False</c> 와 <c>Default(T)</c>.</summary>
-    class function Watch<T>(AOwner: TComponent; const AKey: TSCContextKey;
-      const AProc: TProc<T, Boolean>; AOptions: TSCContextOptions = []): ISCSubscription; static;
+    class function Watch<T>(AOwner: TComponent; const AKey: TContextKey;
+      const AProc: TProc<T, Boolean>; AOptions: TContextOptions = []): ISubscription; static;
     /// <summary>레코드를 평평한 값으로.</summary>
-    class function ToValue<T>(const AValue: T): ISCValue; static;
+    class function ToValue<T>(const AValue: T): IValue; static;
     /// <summary>평평한 값을 레코드로. nil 이면 <c>Default(T)</c>.</summary>
-    class function FromValue<T>(const AValue: ISCValue): T; static;
+    class function FromValue<T>(const AValue: IValue): T; static;
   end;
 
 /// <summary>JSON 객체를 평평한 값으로(중첩 객체·배열은 JSON 문자열로). nil 이면 빈 값.</summary>
-function SCValueFromJson(const AObj: TJsonObject): ISCValue;
+function SCValueFromJson(const AObj: TJsonObject): IValue;
 /// <summary>값을 JSON 객체로. nil 이면 빈 객체. 호출자가 해제한다.</summary>
-function SCValueToJson(const AValue: ISCValue): TJsonObject;
+function SCValueToJson(const AValue: IValue): TJsonObject;
 
 var
   /// <summary>
@@ -272,14 +272,14 @@ const
   MAX_NOTIFY_DEPTH = 16;
 
 type
-  TContextSubscription = class(TInterfacedObject, ISCSubscription)
+  TContextSubscription = class(TInterfacedObject, ISubscription)
   strict private
-    FContext: ISCShellContext;   // 컨텍스트를 살려 둔다 — 토큰이 더 오래 살아도 안전
-    FImpl: TSCShellContext;
+    FContext: IShellContext;   // 컨텍스트를 살려 둔다 — 토큰이 더 오래 살아도 안전
+    FImpl: TShellContext;
     FId: Int64;
     FActive: Boolean;
   public
-    constructor Create(AImpl: TSCShellContext; AId: Int64; AKeepContext: Boolean);
+    constructor Create(AImpl: TShellContext; AId: Int64; AKeepContext: Boolean);
     destructor Destroy; override;
     procedure Cancel;
     function  IsActive: Boolean;
@@ -290,7 +290,7 @@ begin
   Result := TThread.CurrentThread.ThreadID = MainThreadID;
 end;
 
-function SCValueFromJson(const AObj: TJsonObject): ISCValue;
+function SCValueFromJson(const AObj: TJsonObject): IValue;
 begin
   Result := TSCValue.Create;
   if AObj = nil then
@@ -309,7 +309,7 @@ begin
       jdtFloat:
         Result.E[N] := AObj.F[N];
       jdtObject:
-        Result.S[N] := AObj.O[N].ToJSON(True);   // 중첩은 JSON 문자열로 — ISCValue 는 평평하다
+        Result.S[N] := AObj.O[N].ToJSON(True);   // 중첩은 JSON 문자열로 — IValue 는 평평하다
       jdtArray:
         Result.S[N] := AObj.A[N].ToJSON(True);
     else
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-function SCValueToJson(const AValue: ISCValue): TJsonObject;
+function SCValueToJson(const AValue: IValue): TJsonObject;
 begin
   if AValue = nil then
   begin
@@ -330,12 +330,12 @@ begin
   end;
 end;
 
-{$REGION 'TSCContextKey'}
-class function TSCContextKey.Create(const AName: string; AScope: TSCContextScope; APii: Boolean): TSCContextKey;
+{$REGION 'TContextKey'}
+class function TContextKey.Create(const AName: string; AScope: TContextScope; APii: Boolean): TContextKey;
 begin
   if AName.Trim = '' then
   begin
-    raise ESCShellError.Create(SRes(@SShellContextKeyEmpty));
+    raise EShellError.Create(SRes(@SShellContextKeyEmpty));
   end;
 
   Result.Name := AName;
@@ -345,7 +345,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TContextSubscription'}
-constructor TContextSubscription.Create(AImpl: TSCShellContext; AId: Int64; AKeepContext: Boolean);
+constructor TContextSubscription.Create(AImpl: TShellContext; AId: Int64; AKeepContext: Boolean);
 begin
   inherited Create;
   FImpl := AImpl;
@@ -380,8 +380,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellContext.TNotifier'}
-procedure TSCShellContext.TNotifier.Notification(AComponent: TComponent; AOperation: TOperation);
+{$REGION 'TShellContext.TNotifier'}
+procedure TShellContext.TNotifier.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if (AOperation = opRemove) and Assigned(Context) then
@@ -391,8 +391,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellContext'}
-constructor TSCShellContext.Create;
+{$REGION 'TShellContext'}
+constructor TShellContext.Create;
 begin
   inherited Create;
   FSlots := TDictionary<string, TSlot>.Create;
@@ -402,7 +402,7 @@ begin
   FNotifier.Context := Self;
 end;
 
-destructor TSCShellContext.Destroy;
+destructor TShellContext.Destroy;
 begin
   FNotifier.Context := nil;
   FNotifier.Free;
@@ -419,7 +419,7 @@ begin
   inherited;
 end;
 
-class function TSCShellContext.SlotKey(const AKeyName: string; AWindowId: Integer): string;
+class function TShellContext.SlotKey(const AKeyName: string; AWindowId: Integer): string;
 begin
   Result := AKeyName.ToLower;
   if AWindowId <> 0 then
@@ -428,7 +428,7 @@ begin
   end;
 end;
 
-class function TSCShellContext.SameValue(const A, B: ISCValue): Boolean;
+class function TShellContext.SameValue(const A, B: IValue): Boolean;
 begin
   if (A = nil) or (B = nil) then
   begin
@@ -445,15 +445,15 @@ begin
   end;
 end;
 
-procedure TSCShellContext.CheckThread;
+procedure TShellContext.CheckThread;
 begin
   if not IsMainThread then
   begin
-    raise ESCShellError.Create(SRes(@SShellContextThread));
+    raise EShellError.Create(SRes(@SShellContextThread));
   end;
 end;
 
-function TSCShellContext.ResolveWindow(const AKey: TSCContextKey; AWindowId: Integer): Integer;
+function TShellContext.ResolveWindow(const AKey: TContextKey; AWindowId: Integer): Integer;
 begin
   case AKey.Scope of
     csSession:
@@ -461,14 +461,14 @@ begin
   else
     if AWindowId <= 0 then
     begin
-      raise ESCShellError.CreateFmt(SRes(@SShellContextWindowKey), [AKey.Name]);
+      raise EShellError.CreateFmt(SRes(@SShellContextWindowKey), [AKey.Name]);
     end;
 
     Result := AWindowId;
   end;
 end;
 
-function TSCShellContext.Get(const AKey: TSCContextKey; AWindowId: Integer): ISCValue;
+function TShellContext.Get(const AKey: TContextKey; AWindowId: Integer): IValue;
 var
   LSlot: TSlot;
 begin
@@ -483,22 +483,22 @@ begin
   end;
 end;
 
-function TSCShellContext.Has(const AKey: TSCContextKey; AWindowId: Integer): Boolean;
+function TShellContext.Has(const AKey: TContextKey; AWindowId: Integer): Boolean;
 begin
   Result := Get(AKey, AWindowId) <> nil;
 end;
 
-procedure TSCShellContext.Put(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer);
+procedure TShellContext.Put(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer);
 begin
   TryPut(AKey, AValue, AWindowId);
 end;
 
-procedure TSCShellContext.Remove(const AKey: TSCContextKey; AWindowId: Integer);
+procedure TShellContext.Remove(const AKey: TContextKey; AWindowId: Integer);
 begin
   TryPut(AKey, nil, AWindowId);
 end;
 
-function TSCShellContext.Allowed(const AChange: TSCContextChange): Boolean;
+function TShellContext.Allowed(const AChange: TContextChange): Boolean;
 begin
   var LKey := AChange.Key.ToLower;
   for var LGuard in FGuards.ToArray do
@@ -517,10 +517,10 @@ begin
   Result := True;
 end;
 
-function TSCShellContext.TryPut(const AKey: TSCContextKey; const AValue: ISCValue; AWindowId: Integer): Boolean;
+function TShellContext.TryPut(const AKey: TContextKey; const AValue: IValue; AWindowId: Integer): Boolean;
 var
   LSlot: TSlot;
-  LChange: TSCContextChange;
+  LChange: TContextChange;
 begin
   // 다른 스레드의 쓰기는 메인 스레드로 넘긴다(가드는 거기서 돈다 — 확인 창을 띄울 수 있게).
   if not IsMainThread then
@@ -528,7 +528,7 @@ begin
     var LKey := AKey;
     var LValue := AValue;
     var LWindowId := AWindowId;
-    var LSelf: ISCShellContext := Self;
+    var LSelf: IShellContext := Self;
     TThread.Queue(nil,
       procedure
       begin
@@ -577,10 +577,10 @@ begin
   Result := True;
 end;
 
-procedure TSCShellContext.RemoveSlot(const ASlotKey: string);
+procedure TShellContext.RemoveSlot(const ASlotKey: string);
 var
   LSlot: TSlot;
-  LChange: TSCContextChange;
+  LChange: TContextChange;
 begin
   if not FSlots.TryGetValue(ASlotKey, LSlot) then
   begin
@@ -597,7 +597,7 @@ begin
   Fire(LChange);
 end;
 
-procedure TSCShellContext.ClearWindow(AWindowId: Integer);
+procedure TShellContext.ClearWindow(AWindowId: Integer);
 begin
   CheckThread;
   for var LPair in FSlots.ToArray do
@@ -609,7 +609,7 @@ begin
   end;
 end;
 
-procedure TSCShellContext.ClearAll;
+procedure TShellContext.ClearAll;
 begin
   CheckThread;
   for var LPair in FSlots.ToArray do
@@ -618,20 +618,20 @@ begin
   end;
 end;
 
-function TSCShellContext.Keys: TArray<string>;
+function TShellContext.Keys: TArray<string>;
 begin
   CheckThread;
   Result := FSlots.Keys.ToArray;
   TArray.Sort<string>(Result);
 end;
 
-function TSCShellContext.AddSub(const AKeyName: string; const AHandler: TSCContextChangeProc; AOwner: TComponent;
-  AOptions: TSCContextOptions): TSub;
+function TShellContext.AddSub(const AKeyName: string; const AHandler: TContextChangeProc; AOwner: TComponent;
+  AOptions: TContextOptions): TSub;
 begin
   CheckThread;
   if not Assigned(AHandler) then
   begin
-    raise ESCShellError.Create(SRes(@SShellContextHandlerNil));
+    raise EShellError.Create(SRes(@SShellContextHandlerNil));
   end;
 
   Result := TSub.Create;
@@ -645,14 +645,14 @@ begin
   FSubs.Add(Result);
 end;
 
-function TSCShellContext.Subscribe(const AKeyName: string; const AHandler: TSCContextChangeProc): ISCSubscription;
+function TShellContext.Subscribe(const AKeyName: string; const AHandler: TContextChangeProc): ISubscription;
 begin
   var LSub := AddSub(AKeyName, AHandler, nil, [coNoReplay]);
   Result := TContextSubscription.Create(Self, LSub.Id, True);
 end;
 
-function TSCShellContext.Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TSCContextChangeProc;
-  AOptions: TSCContextOptions): ISCSubscription;
+function TShellContext.Watch(AOwner: TComponent; const AKeyName: string; const AHandler: TContextChangeProc;
+  AOptions: TContextOptions): ISubscription;
 begin
   var LSub := AddSub(AKeyName, AHandler, AOwner, AOptions);
   Result := TContextSubscription.Create(Self, LSub.Id, False);
@@ -668,7 +668,7 @@ begin
   end;
 end;
 
-procedure TSCShellContext.Replay(ASub: TSub);
+procedure TShellContext.Replay(ASub: TSub);
 begin
   // 나중에 연 화면도 지금 값을 곧바로 받는다 — 키가 맞는 값마다(작업 창 범위면 창마다) 한 번.
   for var LPair in FSlots.ToArray do
@@ -679,7 +679,7 @@ begin
       Continue;
     end;
 
-    var LChange: TSCContextChange;
+    var LChange: TContextChange;
     LChange.Key := LSlot.Key.Name;
     LChange.Scope := LSlot.Key.Scope;
     LChange.WindowId := LSlot.WindowId;
@@ -690,12 +690,12 @@ begin
   end;
 end;
 
-procedure TSCShellContext.Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TSCContextGuardFunc);
+procedure TShellContext.Guard(AOwner: TComponent; const AKeyName: string; const AFunc: TContextGuardFunc);
 begin
   CheckThread;
   if not Assigned(AFunc) then
   begin
-    raise ESCShellError.Create(SRes(@SShellContextHandlerNil));
+    raise EShellError.Create(SRes(@SShellContextHandlerNil));
   end;
 
   var LGuard: TGuard;
@@ -709,7 +709,7 @@ begin
   end;
 end;
 
-procedure TSCShellContext.Unwatch(AOwner: TComponent);
+procedure TShellContext.Unwatch(AOwner: TComponent);
 begin
   if not Assigned(AOwner) then
   begin
@@ -742,12 +742,12 @@ begin
   end;
 end;
 
-procedure TSCShellContext.OwnerFreed(AOwner: TComponent);
+procedure TShellContext.OwnerFreed(AOwner: TComponent);
 begin
   Unwatch(AOwner);
 end;
 
-procedure TSCShellContext.Resume(AOwner: TComponent);
+procedure TShellContext.Resume(AOwner: TComponent);
 begin
   if not Assigned(AOwner) then
   begin
@@ -764,7 +764,7 @@ begin
   end;
 end;
 
-procedure TSCShellContext.CancelSub(AId: Int64);
+procedure TShellContext.CancelSub(AId: Int64);
 begin
   for var I := FSubs.Count - 1 downto 0 do
   begin
@@ -781,7 +781,7 @@ begin
   end;
 end;
 
-procedure TSCShellContext.FireOne(ASub: TSub; const AChange: TSCContextChange);
+procedure TShellContext.FireOne(ASub: TSub; const AChange: TContextChange);
 begin
   if not ASub.Active then
   begin
@@ -818,11 +818,11 @@ begin
   end;
 end;
 
-procedure TSCShellContext.Fire(const AChange: TSCContextChange);
+procedure TShellContext.Fire(const AChange: TContextChange);
 begin
   if FDepth >= MAX_NOTIFY_DEPTH then
   begin
-    raise ESCShellError.CreateFmt(SRes(@SShellContextDepth), [MAX_NOTIFY_DEPTH, AChange.Key]);
+    raise EShellError.CreateFmt(SRes(@SShellContextDepth), [MAX_NOTIFY_DEPTH, AChange.Key]);
   end;
 
   { 스냅샷 — 통지 중 구독·해지가 일어나도 목록이 흔들리지 않게. 해지된 것은 호출 직전에 다시 본다. }
@@ -857,7 +857,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TSCContext'}
-class function TSCContext.ToValue<T>(const AValue: T): ISCValue;
+class function TSCContext.ToValue<T>(const AValue: T): IValue;
 begin
   var LObj := TSCJsonMapper.ToJson<T>(AValue);
   try
@@ -867,7 +867,7 @@ begin
   end;
 end;
 
-class function TSCContext.FromValue<T>(const AValue: ISCValue): T;
+class function TSCContext.FromValue<T>(const AValue: IValue): T;
 begin
   if AValue = nil then
   begin
@@ -882,24 +882,24 @@ begin
   end;
 end;
 
-class function TSCContext.Put<T>(const AKey: TSCContextKey; const AValue: T; AWindowId: Integer): Boolean;
+class function TSCContext.Put<T>(const AKey: TContextKey; const AValue: T; AWindowId: Integer): Boolean;
 begin
-  Result := TSCGlobal.Context.TryPut(AKey, ToValue<T>(AValue), AWindowId);
+  Result := TGlobal.Context.TryPut(AKey, ToValue<T>(AValue), AWindowId);
 end;
 
-class function TSCContext.TryGet<T>(const AKey: TSCContextKey; out AValue: T; AWindowId: Integer): Boolean;
+class function TSCContext.TryGet<T>(const AKey: TContextKey; out AValue: T; AWindowId: Integer): Boolean;
 begin
-  var LValue := TSCGlobal.Context.Get(AKey, AWindowId);
+  var LValue := TGlobal.Context.Get(AKey, AWindowId);
   Result := LValue <> nil;
   AValue := FromValue<T>(LValue);
 end;
 
-class function TSCContext.Watch<T>(AOwner: TComponent; const AKey: TSCContextKey; const AProc: TProc<T, Boolean>;
-  AOptions: TSCContextOptions): ISCSubscription;
+class function TSCContext.Watch<T>(AOwner: TComponent; const AKey: TContextKey; const AProc: TProc<T, Boolean>;
+  AOptions: TContextOptions): ISubscription;
 begin
   var LProc: TProc<T, Boolean> := AProc;
-  Result := TSCGlobal.Context.Watch(AOwner, AKey.Name,
-    procedure(const AChange: TSCContextChange)
+  Result := TGlobal.Context.Watch(AOwner, AKey.Name,
+    procedure(const AChange: TContextChange)
     begin
       LProc(TSCContext.FromValue<T>(AChange.NewValue), AChange.NewValue <> nil);
     end, AOptions);

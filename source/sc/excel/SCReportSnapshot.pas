@@ -19,9 +19,9 @@ uses
 
 type
   /// <summary>보고서 스냅샷. 템플릿, 쿼리 결과, 매개변수 값과 렌더된 HTML 을 묶어 나중에 그대로 다시 열 수 있게 한다.</summary>
-  TSCReportSnapshot = record
-    Template: TSCReportTemplate;
-    AllResults: TArray<TSCReportQuerySnapshot>;
+  TReportSnapshot = record
+    Template: TReportTemplate;
+    AllResults: TArray<TReportQuerySnapshot>;
     ParamValues: TDictionary<string, string>;
     Html: string;             // 사전 렌더된 HTML (없으면 RenderFrozen 으로 생성 — 추후)
     GeneratedAt: TDateTime;
@@ -30,7 +30,7 @@ type
   end;
 
   /// <summary>보고서 스냅샷을 .rpx(ZIP) 파일로 저장하고 읽는다.</summary>
-  TSCReportSnapshotIO = class
+  TReportSnapshotIO = class
   public
     /// <summary>
     ///   스냅샷을 .rpx (ZIP) 파일로 저장.
@@ -57,15 +57,15 @@ type
     ///   성공 여부
     /// </returns>
     class function SaveToFile(const APath: string;
-      const ATemplate: TSCReportTemplate;
-      const AResult: TSCReportResult;
+      const ATemplate: TReportTemplate;
+      const AResult: TReportResult;
       const AParamValues: TDictionary<string, string>;
       const ADbName, ADbDialect: string): Boolean; static;
 
     /// <summary>
     ///   .rpx 파일에서 스냅샷 로드. ParamValues 는 호출측이 Free.
     /// </summary>
-    class function LoadFromFile(const APath: string; out ASnapshot: TSCReportSnapshot): Boolean; static;
+    class function LoadFromFile(const APath: string; out ASnapshot: TReportSnapshot): Boolean; static;
 
     /// <summary>
     ///   경로 확장자가 .rpx 인지 검사.
@@ -82,15 +82,15 @@ uses
   System.DateUtils;
 {$ENDREGION}
 
-{$REGION 'TSCReportSnapshotIO'}
-class function TSCReportSnapshotIO.IsSnapshotFile(const APath: string): Boolean;
+{$REGION 'TReportSnapshotIO'}
+class function TReportSnapshotIO.IsSnapshotFile(const APath: string): Boolean;
 begin
   Result := SameText(ExtractFileExt(APath), '.rpx');
 end;
 
-class function TSCReportSnapshotIO.SaveToFile(const APath: string;
-  const ATemplate: TSCReportTemplate;
-  const AResult: TSCReportResult;
+class function TReportSnapshotIO.SaveToFile(const APath: string;
+  const ATemplate: TReportTemplate;
+  const AResult: TReportResult;
   const AParamValues: TDictionary<string, string>;
   const ADbName, ADbDialect: string): Boolean;
 var
@@ -221,7 +221,7 @@ var
     end;
   end;
 
-  function BuildDataJson(const ASnap: TSCReportQuerySnapshot): string;
+  function BuildDataJson(const ASnap: TReportQuerySnapshot): string;
   begin
     var LObj := TJsonObject.Create;
     try
@@ -285,8 +285,8 @@ begin
   end;
 end;
 
-class function TSCReportSnapshotIO.LoadFromFile(const APath: string;
-  out ASnapshot: TSCReportSnapshot): Boolean;
+class function TReportSnapshotIO.LoadFromFile(const APath: string;
+  out ASnapshot: TReportSnapshot): Boolean;
 var
   LZip: TZipFile;
 
@@ -441,7 +441,7 @@ var
   procedure ParseDataEntry(const AJson: string);
   var
     LObj: TJsonObject;
-    LSnap: TSCReportQuerySnapshot;
+    LSnap: TReportQuerySnapshot;
   begin
     if AJson = '' then
     begin
@@ -487,7 +487,7 @@ begin
   if ASnapshot.ParamValues <> nil then
     ASnapshot.ParamValues.Free;
 
-  ASnapshot := Default(TSCReportSnapshot);
+  ASnapshot := Default(TReportSnapshot);
   if not TFile.Exists(APath) then
   begin
     Exit;

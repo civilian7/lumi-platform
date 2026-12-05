@@ -20,7 +20,7 @@ uses
 
 type
   /// <summary>엑셀 연결 한 시트 실행의 결과. 읽은·넣은·갱신한·거부한 행 수와 오류 메시지를 담는다.</summary>
-  TSCExcelLinkResult = record
+  TExcelLinkResult = record
     Success: Boolean;
     RowsRead: Integer;
     RowsInserted: Integer;
@@ -31,7 +31,7 @@ type
   end;
 
   /// <summary>엑셀 연결 실행기. 시트 데이터를 DB 테이블에 누적 반영하고, 거부된 행은 격리 테이블에 남긴다.</summary>
-  TSCExcelLinkRunner = class
+  TExcelLinkRunner = class
   private
     class procedure EnsureCumulativeColumns(AProvider: ISCDatabaseProvider; const ATableName: string); static;
     class procedure EnsureQuarantineTable(AProvider: ISCDatabaseProvider; const ATableName: string); static;
@@ -55,18 +55,18 @@ type
     /// <summary>
     ///   한 연결의 한 시트를 동기화. excel_to_existing 모드 전용.
     /// </summary>
-    class function RunSheet(AProvider: ISCDatabaseProvider; const ALink: TSCExcelLink; const ASheet: TSCExcelLinkSheet; const AData: TArray<TArray<string>>): TSCExcelLinkResult; static;
+    class function RunSheet(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AData: TArray<TArray<string>>): TExcelLinkResult; static;
 
     /// <summary>
     ///   Excel 파일을 행 단위 스트리밍 적재. 메모리 = 한 행 + 1000행 트랜잭션 배치.
     ///   100만행+ 데이터에서도 메모리 부담 없음. AProgress(curr) 진행률 콜백.
     /// </summary>
-    class function RunSheetStreaming(AProvider: ISCDatabaseProvider; const ALink: TSCExcelLink; const ASheet: TSCExcelLinkSheet; const AProgress: TProc<Integer>): TSCExcelLinkResult; static;
+    class function RunSheetStreaming(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AProgress: TProc<Integer>): TExcelLinkResult; static;
 
     /// <summary>
     ///   한 연결의 모든 시트 동기화.
     /// </summary>
-    class function Run(AProvider: ISCDatabaseProvider; const ALink: TSCExcelLink; const ASheetData: TDictionary<string, TArray<TArray<string>>>): TSCExcelLinkResult; static;
+    class function Run(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheetData: TDictionary<string, TArray<TArray<string>>>): TExcelLinkResult; static;
   end;
 
 implementation
@@ -82,9 +82,9 @@ uses
   SCExcelTransform;
 {$ENDREGION}
 
-{$REGION 'TSCExcelLinkRunner'}
+{$REGION 'TExcelLinkRunner'}
 
-class function TSCExcelLinkRunner.ReadSheetData(const AFilePath, ASheetName: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
+class function TExcelLinkRunner.ReadSheetData(const AFilePath, ASheetName: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
 var
   LBook: HXlsxBook;
   LSheet: HXlsxSheet;
@@ -139,7 +139,7 @@ begin
     SetLength(AHeaders, LColCount);
     for var C := 0 to LColCount - 1 do
     begin
-      LHdr := TSCExcelAnalyzer.ReadCellAsString(LSheet, AHeaderRow, C + 1);
+      LHdr := TExcelAnalyzer.ReadCellAsString(LSheet, AHeaderRow, C + 1);
       if LHdr = '' then
         LHdr := 'col' + IntToStr(C + 1);
 
@@ -154,7 +154,7 @@ begin
         var LHasContent := False;
         for var C := 0 to LColCount - 1 do
         begin
-          LRow[C] := TSCExcelAnalyzer.ReadCellAsString(LSheet, R, C + 1);
+          LRow[C] := TExcelAnalyzer.ReadCellAsString(LSheet, R, C + 1);
           if LRow[C] <> '' then
             LHasContent := True;
         end;
@@ -171,7 +171,7 @@ begin
   end;
 end;
 
-class function TSCExcelLinkRunner.ReadCsvData(const AFilePath: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
+class function TExcelLinkRunner.ReadCsvData(const AFilePath: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
 var
   LText: string;
   LLines: TArray<string>;
@@ -295,7 +295,7 @@ begin
   end;
 end;
 
-class function TSCExcelLinkRunner.ReadFileData(const AFilePath, ASheetName: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
+class function TExcelLinkRunner.ReadFileData(const AFilePath, ASheetName: string; AHeaderRow: Integer; out AHeaders: TArray<string>): TArray<TArray<string>>;
 var
   LExt: string;
 begin
@@ -306,7 +306,7 @@ begin
     Result := ReadSheetData(AFilePath, ASheetName, AHeaderRow, AHeaders);
 end;
 
-class function TSCExcelLinkRunner.QuoteIdent(AProvider: ISCDatabaseProvider; const AName: string): string;
+class function TExcelLinkRunner.QuoteIdent(AProvider: ISCDatabaseProvider; const AName: string): string;
 begin
   if AProvider <> nil then
     Result := AProvider.Dialect.QuoteIdentifier(AName)
@@ -314,7 +314,7 @@ begin
     Result := '"' + AName + '"';
 end;
 
-class procedure TSCExcelLinkRunner.EnsureCumulativeColumns(AProvider: ISCDatabaseProvider; const ATableName: string);
+class procedure TExcelLinkRunner.EnsureCumulativeColumns(AProvider: ISCDatabaseProvider; const ATableName: string);
 var
   LCols: TArray<TSCNavColumnInfo>;
   LHas: TDictionary<string, Boolean>;
@@ -362,7 +362,7 @@ begin
   end;
 end;
 
-class procedure TSCExcelLinkRunner.EnsureQuarantineTable(AProvider: ISCDatabaseProvider; const ATableName: string);
+class procedure TExcelLinkRunner.EnsureQuarantineTable(AProvider: ISCDatabaseProvider; const ATableName: string);
 var
   LName: string;
   LSQL: string;
@@ -385,16 +385,16 @@ begin
   end;
 end;
 
-class function TSCExcelLinkRunner.RunSheet(AProvider: ISCDatabaseProvider;
-  const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet;
-  const AData: TArray<TArray<string>>): TSCExcelLinkResult;
+class function TExcelLinkRunner.RunSheet(AProvider: ISCDatabaseProvider;
+  const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet;
+  const AData: TArray<TArray<string>>): TExcelLinkResult;
 var
-  LCol: TSCExcelLinkColumn;
+  LCol: TExcelLinkColumn;
   LRow: TArray<string>;
   LValues: TStringBuilder;
   LSQL: string;
-  LValid: TSCValidationResult;
+  LValid: TValidationResult;
   LRowJson: TStringBuilder;
   LImportedAt: string;
   LSourceFile: string;
@@ -406,7 +406,7 @@ var
   LFileName: string;
   LInTransaction: Boolean;
 begin
-  Result := Default(TSCExcelLinkResult);
+  Result := Default(TExcelLinkResult);
   Result.RowsRead := Length(AData);
   LRejected := TList<string>.Create;
   LInTransaction := False;
@@ -463,7 +463,7 @@ begin
       for var J := 0 to Min(High(LRow), High(ASheet.Columns)) do
       begin
         if ASheet.Columns[J].TransformRule <> '' then
-          LRow[J] := TSCExcelTransform.Apply(LRow[J], ASheet.Columns[J].TransformRule);
+          LRow[J] := TExcelTransform.Apply(LRow[J], ASheet.Columns[J].TransformRule);
       end;
 
       { 검증 }
@@ -476,7 +476,7 @@ begin
           if LCol.ValidationRule = '' then
             Continue;
 
-          LValid := TSCExcelValidator.ValidateChain(LRow[J], LCol.ValidationRule);
+          LValid := TExcelValidator.ValidateChain(LRow[J], LCol.ValidationRule);
           if not LValid.Valid then
           begin
             if LReasons.Length > 0 then
@@ -603,10 +603,10 @@ begin
   end;
 end;
 
-class function TSCExcelLinkRunner.RunSheetStreaming(AProvider: ISCDatabaseProvider;
-  const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet;
-  const AProgress: TProc<Integer>): TSCExcelLinkResult;
+class function TExcelLinkRunner.RunSheetStreaming(AProvider: ISCDatabaseProvider;
+  const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet;
+  const AProgress: TProc<Integer>): TExcelLinkResult;
 const
   CBatchSize = 1000;
 var
@@ -623,14 +623,14 @@ var
   LSourceTag: string;
   LHasCumulative: Boolean;
   LHr: Integer;
-  LValid: TSCValidationResult;
+  LValid: TValidationResult;
   LRowValid: Boolean;
   LReasons: TStringBuilder;
   LValues: TStringBuilder;
   LBatchCount: Integer;
-  LCol: TSCExcelLinkColumn;
+  LCol: TExcelLinkColumn;
 begin
-  Result := Default(TSCExcelLinkResult);
+  Result := Default(TExcelLinkResult);
 
   if AProvider = nil then
   begin
@@ -715,7 +715,7 @@ begin
         var LHasContent := False;
         for var C := 0 to LColCount - 1 do
         begin
-          LRow[C] := TSCExcelAnalyzer.ReadCellAsString(LSheet, R, C + 1);
+          LRow[C] := TExcelAnalyzer.ReadCellAsString(LSheet, R, C + 1);
           if LRow[C] <> '' then
             LHasContent := True;
         end;
@@ -726,7 +726,7 @@ begin
         { 변환 }
         for var J := 0 to Min(High(LRow), High(ASheet.Columns)) do
           if ASheet.Columns[J].TransformRule <> '' then
-            LRow[J] := TSCExcelTransform.Apply(LRow[J], ASheet.Columns[J].TransformRule);
+            LRow[J] := TExcelTransform.Apply(LRow[J], ASheet.Columns[J].TransformRule);
 
         { 검증 }
         LRowValid := True;
@@ -738,7 +738,7 @@ begin
             if LCol.ValidationRule = '' then
               Continue;
 
-            LValid := TSCExcelValidator.ValidateChain(LRow[J], LCol.ValidationRule);
+            LValid := TExcelValidator.ValidateChain(LRow[J], LCol.ValidationRule);
             if not LValid.Valid then
             begin
               if LReasons.Length > 0 then
@@ -855,15 +855,15 @@ begin
   end;
 end;
 
-class function TSCExcelLinkRunner.Run(AProvider: ISCDatabaseProvider;
-  const ALink: TSCExcelLink;
-  const ASheetData: TDictionary<string, TArray<TArray<string>>>): TSCExcelLinkResult;
+class function TExcelLinkRunner.Run(AProvider: ISCDatabaseProvider;
+  const ALink: TExcelLink;
+  const ASheetData: TDictionary<string, TArray<TArray<string>>>): TExcelLinkResult;
 var
-  LSheet: TSCExcelLinkSheet;
+  LSheet: TExcelLinkSheet;
   LData: TArray<TArray<string>>;
-  LSubResult: TSCExcelLinkResult;
+  LSubResult: TExcelLinkResult;
 begin
-  Result := Default(TSCExcelLinkResult);
+  Result := Default(TExcelLinkResult);
   Result.Success := True;
 
   for LSheet in ALink.Sheets do

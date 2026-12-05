@@ -14,9 +14,9 @@
     Hello(지문·얼굴·PIN)가 설정돼 있으면 그 단추가 나오고, 없으면 안 나온다.
     비밀번호는 앱이 미리 정해 두고 그 해시만 갖는다.
 
-  주의: <b>비밀번호는 평문으로 갖지 않는다</b> — Argon2id 해시다(<c>TSCCrypt</c>).
+  주의: <b>비밀번호는 평문으로 갖지 않는다</b> — Argon2id 해시다(<c>TCrypt</c>).
     해시조차 파일에 그대로 두지 말고 앱이 DPAPI 로 한 번 더 감싸 두는 편이 낫다
-    (<c>TSCCrypt.ProtectData</c>) — 파일을 빼가도 그 컴퓨터 밖에서는 못 쓴다.
+    (<c>TCrypt.ProtectData</c>) — 파일을 빼가도 그 컴퓨터 밖에서는 못 쓴다.
 
   주의: <b>쓰는 것은 앱이 고른다.</b> <c>IdleSeconds</c> 가 0 이면 유휴를 보지 않는다 —
     그래도 <c>Lock</c> 은 된다(이석 단추만 쓰는 앱).
@@ -226,7 +226,7 @@ type
     /// <remarks>
     ///   주의: <b>평문을 보관하지 않는다</b> — Argon2id 해시만 <see cref="PasswordHash"/> 에
     ///   남는다. 그 값을 앱이 설정에 저장했다가 다음 실행에서 되돌려 놓는다.
-    ///   주의: <b>해시도 그냥 두지 말 것</b> — <c>TSCCrypt.ProtectData</c>(DPAPI)로 한 번 더
+    ///   주의: <b>해시도 그냥 두지 말 것</b> — <c>TCrypt.ProtectData</c>(DPAPI)로 한 번 더
     ///     감싸면 파일을 빼가도 그 컴퓨터 밖에서는 못 쓴다.
     /// </remarks>
     procedure SetPassword(const APlain: string);
@@ -918,7 +918,7 @@ begin
     Exit;
   end;
 
-  if TSCWinCred.VerifyCurrentUser('잠금 해제',
+  if TWinCred.VerifyCurrentUser('잠금 해제',
     '계정 비밀번호 또는 PIN 을 입력하십시오.', Handle) then
   begin
     FOwnerLock.FLastMethod := umAccount;
@@ -939,7 +939,7 @@ begin
     Exit;
   end;
 
-  var LRes := TSCUserConsent.Verify('잠금을 풀려면 본인 확인이 필요합니다.', Handle);
+  var LRes := TUserConsent.Verify('잠금을 풀려면 본인 확인이 필요합니다.', Handle);
 
   if LRes.IsVerified then
   begin
@@ -1057,12 +1057,12 @@ begin
     Include(Result, umPassword);
   end;
 
-  if FUseAccount and TSCWinCred.IsAvailable then
+  if FUseAccount and TWinCred.IsAvailable then
   begin
     Include(Result, umAccount);
   end;
 
-  if FUseHello and TSCUserConsent.IsAvailable then
+  if FUseHello and TUserConsent.IsAvailable then
   begin
     Include(Result, umHello);
   end;
@@ -1077,7 +1077,7 @@ begin
     Exit;
   end;
 
-  FPasswordHash := TSCCrypt.PasswordHash(APlain);
+  FPasswordHash := TCrypt.PasswordHash(APlain);
 end;
 
 procedure TIdleLock.SetPin(const APlain: string);
@@ -1106,7 +1106,7 @@ begin
   FPinDigits := Length(APlain);
   { 주의: 자릿수를 해시 앞에 함께 적는다(「6|<해시>」) — 문서대로 PinHash 만 저장했다가 되돌리면 PinDigits 는 기본값 4 로
     돌아와, 6자리 PIN 이 4자리에서 스스로 제출되어 늘 틀렸다. 덮개는 인증 없이 닫히지 않으므로 그대로면 앱이 갇힌다. }
-  FPinHash := IntToStr(FPinDigits) + '|' + TSCCrypt.PasswordHash(APlain);
+  FPinHash := IntToStr(FPinDigits) + '|' + TCrypt.PasswordHash(APlain);
 end;
 
 procedure TIdleLock.SetPinHash(const AValue: string);
@@ -1137,13 +1137,13 @@ begin
     LHash := Copy(LHash, LBar + 1, MaxInt);
   end;
 
-  Result := TSCCrypt.PasswordVerify(LHash, APlain);
+  Result := TCrypt.PasswordVerify(LHash, APlain);
 end;
 
 function TIdleLock.CheckPassword(const APlain: string): Boolean;
 begin
   Result := (FPasswordHash <> '') and
-    TSCCrypt.PasswordVerify(FPasswordHash, APlain);
+    TCrypt.PasswordVerify(FPasswordHash, APlain);
 end;
 
 function TIdleLock.&Lock: Boolean;

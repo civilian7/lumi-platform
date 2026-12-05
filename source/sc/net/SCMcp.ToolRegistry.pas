@@ -22,10 +22,10 @@ resourcestring
 
 type
   /// <summary>MCP 도구 핸들러. JSON 인자를 받아 결과 문자열을 반환한다.</summary>
-  TSCMcpToolHandler = reference to function(AArgs: TJsonObject): string;
+  TMcpToolHandler = reference to function(AArgs: TJsonObject): string;
 
   /// <summary>목록 조회에 쓰이는 도구 메타 정보.</summary>
-  TSCMcpToolInfo = record
+  TMcpToolInfo = record
     Name: string;
     Description: string;
     InputSchemaJson: string;
@@ -37,14 +37,14 @@ type
   /// <summary>수동 등록 도구(TDictionary 저장)와 RTTI 클래스의 public 메서드를 병합해
   /// 노출하는 MCP 도구 레지스트리. <c>RegisterRttiClass</c> 로 명시 등록된 클래스만
   /// 리플렉션 대상이며, 전역 훅(SCMcpScriptHostGetter)에는 의존하지 않는다.</summary>
-  TSCMcpToolRegistry = class
+  TMcpToolRegistry = class
   private
     type
       /// <summary>수동 등록 도구 1건 — 설명/입력 스키마/핸들러.</summary>
       TManualTool = record
         Description: string;
         SchemaJson: string;
-        Handler: TSCMcpToolHandler;
+        Handler: TMcpToolHandler;
       end;
   private
     FManualTools: TDictionary<string, TManualTool>;
@@ -71,7 +71,7 @@ type
     function  HasTool(const AName: string): Boolean;
     /// <summary>등록된 모든 도구 목록을 반환한다. 수동 등록 도구가 먼저 담기고, RTTI 도구는
     /// 이름이 이미 목록에 있으면(수동 우선) 건너뛴다.</summary>
-    function  ListTools: TArray<TSCMcpToolInfo>;
+    function  ListTools: TArray<TMcpToolInfo>;
     /// <summary>클래스를 RTTI 리플렉션 대상으로 등록한다. 인스턴스를 하나 생성해 보관하며,
     /// 소멸자에서 해제한다. public function/procedure 중 <c>McpHide</c> 어트리뷰트가 없고
     /// <c>Get</c>/<c>Set</c> 접두어·<c>_</c> 로 시작하지 않는 메서드만 노출된다.</summary>
@@ -93,7 +93,7 @@ type
     /// <param name="ADescription">도구 설명</param>
     /// <param name="ASchemaJson">JSON Schema 문자열(inputSchema)</param>
     /// <param name="AHandler">호출 시 실행할 핸들러</param>
-    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
     /// <summary>수동 등록 도구를 뺀다(없으면 False). 서버가 도는 중에도 된다 — 이미 시작된 호출은 끝까지 간다.</summary>
     /// <remarks>주의: 도구 핸들러가 든 패키지를 언로드하기 <b>전에</b> 부른다 — 남겨 두면 호출이 해제된 코드로 간다.</remarks>
     function  UnregisterTool(const AName: string): Boolean;
@@ -109,7 +109,7 @@ type
     ///   기다릴 길이 메시지 펌프뿐이지만, 워커에서 돌면 <b>워커가 기다리고</b> 메인 스레드는 평소대로
     ///   메시지를 돌려 콜백이 제때 온다.
     ///   주의: 그 핸들러는 <b>직렬화되지 않는다</b> — 다른 도구 호출과 동시에 돌 수 있다. UI·앱 상태는
-    ///   <c>TThread.Synchronize</c> 안에서만 만지고, 취소는 <c>TSCMcpContext.Current.IsCancelled</c> 로 본다.
+    ///   <c>TThread.Synchronize</c> 안에서만 만지고, 취소는 <c>TMcpContext.Current.IsCancelled</c> 로 본다.
     ///   주의: <c>OnToolCall</c> 도 그 도구에서는 워커 스레드에서 발생한다.
     ///   주의: 서버가 시작한 뒤에는 바꾸지 않는다(읽기는 여러 워커가 동시에 한다).
     /// </remarks>
@@ -355,9 +355,9 @@ begin
   end;
 end;
 
-{ TSCMcpToolRegistry }
+{ TMcpToolRegistry }
 
-constructor TSCMcpToolRegistry.Create;
+constructor TMcpToolRegistry.Create;
 begin
   inherited Create;
 
@@ -371,7 +371,7 @@ begin
   FWorkerTools := TDictionary<string, Boolean>.Create(TIStringComparer.Ordinal);
 end;
 
-destructor TSCMcpToolRegistry.Destroy;
+destructor TMcpToolRegistry.Destroy;
 begin
   FRttiCtx.Free;
   { 소유 인스턴스만 해제(FOwnedInstances=OwnsObjects). FRttiInstances 는 참조 목록이므로 컨테이너만 해제. }
@@ -384,7 +384,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCMcpToolRegistry.FindRttiMethod(const AName: string; out AInstance: TObject; out AMethod: TRttiMethod): Boolean;
+function TMcpToolRegistry.FindRttiMethod(const AName: string; out AInstance: TObject; out AMethod: TRttiMethod): Boolean;
 begin
   Result := False;
   AInstance := nil;
@@ -415,7 +415,7 @@ begin
   end;
 end;
 
-function TSCMcpToolRegistry.CallTool(const AName: string; AArgs: TJsonObject): string;
+function TMcpToolRegistry.CallTool(const AName: string; AArgs: TJsonObject): string;
 begin
   var LManual: TManualTool;
   var LFound: Boolean;
@@ -458,7 +458,7 @@ begin
   raise EMcpToolNotFound.Create(SRes(@SUnknownTool, [AName]));
 end;
 
-function TSCMcpToolRegistry.HasTool(const AName: string): Boolean;
+function TMcpToolRegistry.HasTool(const AName: string): Boolean;
 begin
   TMonitor.Enter(FLock);
   try
@@ -474,9 +474,9 @@ begin
   Result := FindRttiMethod(AName, LInstance, LMethod);
 end;
 
-function TSCMcpToolRegistry.ListTools: TArray<TSCMcpToolInfo>;
+function TMcpToolRegistry.ListTools: TArray<TMcpToolInfo>;
 begin
-  var LList := TList<TSCMcpToolInfo>.Create;
+  var LList := TList<TMcpToolInfo>.Create;
   try
     { 수동 등록 우선 판정도 대소문자 무시 — FManualTools 와 동일한 비교 규칙(TIStringComparer.Ordinal). }
     var LAddedNames := TDictionary<string, Boolean>.Create(TIStringComparer.Ordinal);
@@ -485,7 +485,7 @@ begin
       try
         for var LPair in FManualTools do
         begin
-          var LInfo: TSCMcpToolInfo;
+          var LInfo: TMcpToolInfo;
           LInfo.Name := LPair.Key;
           LInfo.Description := LPair.Value.Description;
           LInfo.InputSchemaJson := LPair.Value.SchemaJson;
@@ -511,7 +511,7 @@ begin
             Continue;
           end;
 
-          var LInfo: TSCMcpToolInfo;
+          var LInfo: TMcpToolInfo;
           LInfo.Name := LMethod.Name;
           LInfo.Description := GetMethodDescription(LMethod);
           LInfo.InputSchemaJson := BuildInputSchema(LMethod);
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCMcpToolRegistry.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
+procedure TMcpToolRegistry.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
 begin
   if not Assigned(AInstance) then
   begin
@@ -543,14 +543,14 @@ begin
   end;
 end;
 
-procedure TSCMcpToolRegistry.RegisterRttiClass(AClass: TClass);
+procedure TMcpToolRegistry.RegisterRttiClass(AClass: TClass);
 begin
   var LInstance := AClass.Create;
   FRttiInstances.Add(LInstance);
   FOwnedInstances.Add(LInstance);
 end;
 
-procedure TSCMcpToolRegistry.RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+procedure TMcpToolRegistry.RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
 begin
   var LTool: TManualTool;
   LTool.Description := ADescription;
@@ -564,7 +564,7 @@ begin
   end;
 end;
 
-function TSCMcpToolRegistry.UnregisterTool(const AName: string): Boolean;
+function TMcpToolRegistry.UnregisterTool(const AName: string): Boolean;
 begin
   TMonitor.Enter(FLock);
   try
@@ -575,12 +575,12 @@ begin
   end;
 end;
 
-function TSCMcpToolRegistry.RunsOnWorkerThread(const AName: string): Boolean;
+function TMcpToolRegistry.RunsOnWorkerThread(const AName: string): Boolean;
 begin
   Result := FWorkerTools.ContainsKey(AName);
 end;
 
-procedure TSCMcpToolRegistry.SetRunsOnWorkerThread(const AName: string; AValue: Boolean);
+procedure TMcpToolRegistry.SetRunsOnWorkerThread(const AName: string; AValue: Boolean);
 begin
   if AValue then
   begin

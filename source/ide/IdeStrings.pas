@@ -596,7 +596,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..561] of TSCResStringItem = (
+  IdeStringItems: array[0..561] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),

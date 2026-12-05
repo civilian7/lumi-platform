@@ -3,8 +3,8 @@
 /// </summary>
 /// <remarks>
 ///   <c>[[SCXml.Api]]</c> 의 opaque 핸들 API 를 델파이 친화적 클래스/레코드로 감쌈.
-///   <c>TSCXMLDocument</c> — 문서 수명/파싱/직렬화 담당(소유자).
-///   <c>TSCXmlNode</c>     — 경량 레코드(소유권 없음). 탐색/속성/XPath.
+///   <c>TXMLDocument</c> — 문서 수명/파싱/직렬화 담당(소유자).
+///   <c>TXmlNode</c>     — 경량 레코드(소유권 없음). 탐색/속성/XPath.
 /// </remarks>
 unit SCXml;
 
@@ -26,12 +26,12 @@ resourcestring
 
 type
   /// <summary>XML 문서 생성, 로드, 파일 저장 및 노드 변경 실패를 알리는 예외.</summary>
-  ESCXmlError = class(Exception);
+  EXmlError = class(Exception);
 
   /// <summary>
   ///   노드 종류. <c>SCXML_NODE_*</c> 와 일대일.
   /// </summary>
-  TSCXmlNodeKind = (
+  TXmlNodeKind = (
     xnkNull,
     xnkDocument,
     xnkElement,
@@ -45,43 +45,43 @@ type
   /// <summary>
   ///   직렬화 포맷 옵션.
   /// </summary>
-  TSCXmlSaveOption = (
+  TXmlSaveOption = (
     xsoIndent,
     xsoRaw,
     xsoNoDecl
   );
   /// <summary>들여쓰기, 줄바꿈 없는 출력, XML 선언 자동 생성 생략을 조합하는 직렬화 옵션 집합.</summary>
-  TSCXmlSaveOptions = set of TSCXmlSaveOption;
+  TXmlSaveOptions = set of TXmlSaveOption;
 
   /// <summary>
   ///   인코딩.
   /// </summary>
-  TSCXmlEncoding = (xeAuto, xeUtf8, xeUtf16);
+  TXmlEncoding = (xeAuto, xeUtf8, xeUtf16);
 
   /// <summary>
   ///   경량 노드(opaque 핸들 래퍼). 소유권 없음 — 문서 free 시 무효화.
   /// </summary>
-  TSCXmlNode = record
+  TXmlNode = record
   private
     FHandle: HXmlNode;
 
     function  GetAttrCount: Integer;
     function  GetChildCount: Integer;
-    function  GetFirstChild: TSCXmlNode;
+    function  GetFirstChild: TXmlNode;
     function  GetInnerXml: string;
     function  GetIsValid: Boolean;
-    function  GetKind: TSCXmlNodeKind;
-    function  GetLastChild: TSCXmlNode;
+    function  GetKind: TXmlNodeKind;
+    function  GetLastChild: TXmlNode;
     function  GetName: string;
-    function  GetNextSibling: TSCXmlNode;
-    function  GetParent: TSCXmlNode;
-    function  GetPrevSibling: TSCXmlNode;
+    function  GetNextSibling: TXmlNode;
+    function  GetParent: TXmlNode;
+    function  GetPrevSibling: TXmlNode;
     function  GetText: string;
     procedure SetName(const AValue: string);
     procedure SetText(const AValue: string);
   public
     /// <summary>기존 노드 핸들을 소유권 없이 감싼 레코드를 반환.</summary>
-    class function FromHandle(AHandle: HXmlNode): TSCXmlNode; static;
+    class function FromHandle(AHandle: HXmlNode): TXmlNode; static;
 
     /// <summary>
     ///   유효한 노드인지(<c>IsValid</c> 의 짧은 별칭).
@@ -92,7 +92,7 @@ type
     /// <summary>
     ///   이름으로 자식 엘리먼트 찾기.
     /// </summary>
-    function Child(const AName: string): TSCXmlNode;
+    function Child(const AName: string): TXmlNode;
 
     { 속성 read }
     /// <summary>지정한 이름의 속성에 비어 있지 않은 값이 있는지 확인.</summary>
@@ -127,15 +127,15 @@ type
 
     { 트리 수정 }
     /// <summary>자식 목록의 끝에 지정한 이름의 엘리먼트를 추가하고 반환합니다.</summary>
-    function AppendChild(const AName: string): TSCXmlNode;
+    function AppendChild(const AName: string): TXmlNode;
     /// <summary>자식 목록의 처음에 지정한 이름의 엘리먼트를 추가하고 반환합니다.</summary>
-    function PrependChild(const AName: string): TSCXmlNode;
+    function PrependChild(const AName: string): TXmlNode;
     /// <summary>현재 노드의 자식 <c>ASibling</c> 바로 뒤에 새 엘리먼트를 삽입하고 반환합니다.</summary>
-    function InsertAfter(const AName: string; const ASibling: TSCXmlNode): TSCXmlNode;
+    function InsertAfter(const AName: string; const ASibling: TXmlNode): TXmlNode;
     /// <summary>현재 노드의 자식 <c>ASibling</c> 바로 앞에 새 엘리먼트를 삽입하고 반환합니다.</summary>
-    function InsertBefore(const AName: string; const ASibling: TSCXmlNode): TSCXmlNode;
+    function InsertBefore(const AName: string; const ASibling: TXmlNode): TXmlNode;
     /// <summary>지정한 직계 자식과 그 하위 트리를 삭제합니다. 두 핸들 중 하나가 nil 이면 그대로 둡니다.</summary>
-    procedure RemoveChild(const AChild: TSCXmlNode);
+    procedure RemoveChild(const AChild: TXmlNode);
 
     { CDATA / 노드종류 생성 }
     /// <summary>
@@ -144,30 +144,30 @@ type
     /// </summary>
     /// <param name="AText">CDATA 본문</param>
     /// <returns>생성된 CDATA 노드</returns>
-    /// <exception cref="ESCXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
-    function AppendCData(const AText: string): TSCXmlNode;
+    /// <exception cref="EXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
+    function AppendCData(const AText: string): TXmlNode;
 
     /// <summary>
     ///   주석(comment) 자식을 추가하고 본문을 설정합니다.
     /// </summary>
     /// <param name="AText">주석 본문</param>
     /// <returns>생성된 comment 노드</returns>
-    /// <exception cref="ESCXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
-    function AppendComment(const AText: string): TSCXmlNode;
+    /// <exception cref="EXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
+    function AppendComment(const AText: string): TXmlNode;
 
     /// <summary>
     ///   PCDATA(일반 텍스트) 자식을 추가하고 본문을 설정합니다.
     /// </summary>
     /// <param name="AText">텍스트 본문</param>
     /// <returns>생성된 pcdata 노드</returns>
-    /// <exception cref="ESCXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
-    function AppendPCData(const AText: string): TSCXmlNode;
+    /// <exception cref="EXmlError">현재 노드가 null 이거나 생성 실패 시</exception>
+    function AppendPCData(const AText: string): TXmlNode;
 
     /// <summary>
     ///   노드의 raw 값(cdata/pcdata/comment/pi 본문)을 설정합니다. element 의 <c>Text</c> 와 구분됩니다.
     /// </summary>
     /// <param name="AValue">설정할 raw 값</param>
-    /// <exception cref="ESCXmlError">현재 노드가 null 이거나 설정 실패 시</exception>
+    /// <exception cref="EXmlError">현재 노드가 null 이거나 설정 실패 시</exception>
     procedure SetValue(const AValue: string);
 
     /// <summary>
@@ -178,10 +178,10 @@ type
     { XPath (현재 노드를 컨텍스트로) }
     /// <summary>현재 노드에서 XPath 로 찾은 첫 일치 항목을 노드로 반환합니다. 일치 항목이 없거나 평가에 실패하면 null 노드를 반환합니다.</summary>
     /// <remarks>주의: 첫 일치 항목이 속성이면 null 노드를 반환합니다.</remarks>
-    function XPathNode(const AExpr: string): TSCXmlNode;
+    function XPathNode(const AExpr: string): TXmlNode;
     /// <summary>현재 노드에서 XPath 로 찾은 결과를 노드 배열로 반환합니다. 일치 항목이 없거나 평가에 실패하면 빈 배열을 반환합니다.</summary>
     /// <remarks>주의: XPath 결과에 포함된 속성은 배열에서 null 노드로 나타납니다.</remarks>
-    function XPathNodes(const AExpr: string): TArray<TSCXmlNode>;
+    function XPathNodes(const AExpr: string): TArray<TXmlNode>;
     /// <summary>현재 노드에서 XPath 식을 평가해 문자열로 반환합니다. 평가에 실패하면 빈 문자열을 반환합니다.</summary>
     function XPathString(const AExpr: string): string;
     /// <summary>현재 노드에서 XPath 식을 평가해 Double 값으로 반환합니다. 식의 평가에 실패하면 0 을 반환합니다.</summary>
@@ -194,7 +194,7 @@ type
     /// <summary>텍스트 등 모든 종류를 포함한 직계 자식 노드 수.</summary>
     property ChildCount: Integer read GetChildCount;
     /// <summary>자식 목록의 첫 노드. 자식이 없으면 null 노드.</summary>
-    property FirstChild: TSCXmlNode read GetFirstChild;
+    property FirstChild: TXmlNode read GetFirstChild;
     /// <summary>네이티브 API 에 전달할 노드 핸들. 소유권 없음.</summary>
     property Handle: HXmlNode read FHandle;
     /// <summary>직계 자식 노드와 그 하위 트리를 문서 순서로 직렬화한 XML 문자열.</summary>
@@ -203,17 +203,17 @@ type
     /// <remarks>주의: 삭제된 노드나 해제된 문서의 핸들도 True 를 반환할 수 있다.</remarks>
     property IsValid: Boolean read GetIsValid;
     /// <summary>현재 노드의 XML 종류. 핸들이 nil 이면 <c>xnkNull</c>.</summary>
-    property Kind: TSCXmlNodeKind read GetKind;
+    property Kind: TXmlNodeKind read GetKind;
     /// <summary>자식 목록의 마지막 노드. 자식이 없으면 null 노드.</summary>
-    property LastChild: TSCXmlNode read GetLastChild;
+    property LastChild: TXmlNode read GetLastChild;
     /// <summary>엘리먼트명 등 노드에 부여된 이름을 읽거나 변경. 이름이 없는 노드에서 읽으면 빈 문자열.</summary>
     property Name: string read GetName write SetName;
     /// <summary>같은 부모 아래에서 바로 뒤에 있는 노드. 뒤에 노드가 없으면 null 노드.</summary>
-    property NextSibling: TSCXmlNode read GetNextSibling;
+    property NextSibling: TXmlNode read GetNextSibling;
     /// <summary>현재 노드를 직접 포함하는 부모 노드. 부모가 없으면 null 노드.</summary>
-    property Parent: TSCXmlNode read GetParent;
+    property Parent: TXmlNode read GetParent;
     /// <summary>같은 부모 아래에서 바로 앞에 있는 노드. 앞에 노드가 없으면 null 노드.</summary>
-    property PrevSibling: TSCXmlNode read GetPrevSibling;
+    property PrevSibling: TXmlNode read GetPrevSibling;
     /// <summary>PCDATA 또는 CDATA 노드 자체의 텍스트나 첫 직계 텍스트 자식의 값을 읽거나 변경.</summary>
     /// <remarks>엘리먼트에 텍스트 자식이 없을 때 값을 쓰면 PCDATA 자식을 추가한다.</remarks>
     property Text: string read GetText write SetText;
@@ -222,62 +222,62 @@ type
   /// <summary>
   ///   XML 문서 인터페이스. 참조 카운트로 수명 관리.
   /// </summary>
-  ISCXMLDocument = interface
+  IXMLDocument = interface
     ['{8A1F0F2C-3F6E-4E2C-9A1B-7B0F4C1A2D11}']
     /// <summary>최상위 노드들을 담는 문서 노드를 반환.</summary>
-    function  GetDocumentNode: TSCXmlNode;
+    function  GetDocumentNode: TXmlNode;
     /// <summary>네이티브 API 에 전달할 문서 핸들을 반환. 소유권은 문서에 있음.</summary>
     function  GetHandle: HXmlDoc;
     /// <summary>네이티브 문서에 기록된 오류 메시지를 반환. 기록된 메시지가 없으면 빈 문자열.</summary>
     function  GetLastError: string;
     /// <summary>문서 노드 아래 첫 엘리먼트를 반환. 엘리먼트가 없으면 null 노드.</summary>
-    function  GetRoot: TSCXmlNode;
+    function  GetRoot: TXmlNode;
 
     /// <summary>기존 문서를 해제하고 빈 문서를 생성. 기존 문서의 노드 핸들도 무효화.</summary>
     procedure Clear;
     /// <summary>바이트 배열에서 XML 로드. BOM 이 없으면 UTF-8 로 읽고, 배열이 비어 있으면 문서를 초기화.</summary>
     procedure LoadFromBytes(const ABytes: TBytes);
-    /// <summary>지정한 파일에서 XML 로드. 파일 읽기나 파싱 실패 시 <c>ESCXmlError</c>.</summary>
+    /// <summary>지정한 파일에서 XML 로드. 파일 읽기나 파싱 실패 시 <c>EXmlError</c>.</summary>
     procedure LoadFromFile(const AFileName: string);
     /// <summary>스트림의 현재 위치부터 끝까지 XML 로드. 남은 데이터가 없으면 문서를 초기화.</summary>
     procedure LoadFromStream(AStream: TStream);
-    /// <summary>문자열을 파싱해 문서에 로드. 파싱 실패 시 <c>ESCXmlError</c>.</summary>
+    /// <summary>문자열을 파싱해 문서에 로드. 파싱 실패 시 <c>EXmlError</c>.</summary>
     procedure LoadFromString(const AXml: string);
     /// <summary>XML 을 BOM 이 포함된 바이트 배열로 직렬화. <c>xeAuto</c> 는 UTF-8 로 취급.</summary>
-    function  SaveToBytes(AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]): TBytes;
-    /// <summary>지정한 인코딩과 서식으로 XML 파일 저장. 실패 시 <c>ESCXmlError</c>.</summary>
-    procedure SaveToFile(const AFileName: string; AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]);
+    function  SaveToBytes(AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]): TBytes;
+    /// <summary>지정한 인코딩과 서식으로 XML 파일 저장. 실패 시 <c>EXmlError</c>.</summary>
+    procedure SaveToFile(const AFileName: string; AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]);
     /// <summary>스트림의 현재 위치에 BOM 을 포함한 XML 바이트를 기록. <c>xeAuto</c> 는 UTF-8 로 취급.</summary>
-    procedure SaveToStream(AStream: TStream; AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]);
+    procedure SaveToStream(AStream: TStream; AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]);
     /// <summary>지정한 서식으로 문서를 UTF-16 문자열로 직렬화.</summary>
-    function  SaveToString(AOptions: TSCXmlSaveOptions = [xsoIndent]): string;
+    function  SaveToString(AOptions: TXmlSaveOptions = [xsoIndent]): string;
     /// <summary>문서를 지정한 XSD 파일로 검증합니다. 검증을 통과하면 True, 스키마 위반이나 오류가 있으면 False 를 반환합니다.</summary>
     function  ValidateSchema(const AXsdPath: string): Boolean;
     /// <summary>문서를 전달받은 XSD 문자열로 검증합니다. 검증을 통과하면 True, 스키마 위반이나 오류가 있으면 False 를 반환합니다.</summary>
     function  ValidateSchemaText(const AXsdText: string): Boolean;
 
     /// <summary>최상위 노드들을 담는 문서 노드.</summary>
-    property DocumentNode: TSCXmlNode read GetDocumentNode;
+    property DocumentNode: TXmlNode read GetDocumentNode;
     /// <summary>네이티브 API 에 전달할 문서 핸들. 소유권은 문서에 있음.</summary>
     property Handle: HXmlDoc read GetHandle;
     /// <summary>네이티브 문서에 기록된 오류 메시지. 기록된 메시지가 없으면 빈 문자열.</summary>
     property LastError: string read GetLastError;
     /// <summary>문서 노드 아래 첫 엘리먼트. 엘리먼트가 없으면 null 노드.</summary>
-    property Root: TSCXmlNode read GetRoot;
+    property Root: TXmlNode read GetRoot;
   end;
 
   /// <summary>
-  ///   XML 문서. opaque <c>HXmlDoc</c> 소유자. <c>ISCXMLDocument</c> 구현.
+  ///   XML 문서. opaque <c>HXmlDoc</c> 소유자. <c>IXMLDocument</c> 구현.
   /// </summary>
-  TSCXMLDocument = class(TInterfacedObject, ISCXMLDocument)
+  TXMLDocument = class(TInterfacedObject, IXMLDocument)
   strict private
     FHandle: HXmlDoc;
 
-    function FlagsOf(AOptions: TSCXmlSaveOptions): Integer;
-    function GetDocumentNode: TSCXmlNode;
+    function FlagsOf(AOptions: TXmlSaveOptions): Integer;
+    function GetDocumentNode: TXmlNode;
     function GetHandle: HXmlDoc;
     function GetLastError: string;
-    function GetRoot: TSCXmlNode;
+    function GetRoot: TXmlNode;
   public
     constructor Create;
     destructor Destroy; override;
@@ -285,7 +285,7 @@ type
     /// <summary>
     ///   새 문서 인스턴스를 인터페이스로 반환(DI 친화).
     /// </summary>
-    class function New: ISCXMLDocument; static;
+    class function New: IXMLDocument; static;
 
     /// <summary>
     ///   모든 내용을 비우고 새 문서로 초기화.
@@ -296,7 +296,7 @@ type
     /// </summary>
     procedure LoadFromBytes(const ABytes: TBytes);
     /// <summary>
-    ///   파일에서 XML 로드. 실패 시 <c>ESCXmlError</c>.
+    ///   파일에서 XML 로드. 실패 시 <c>EXmlError</c>.
     /// </summary>
     procedure LoadFromFile(const AFileName: string);
     /// <summary>
@@ -304,25 +304,25 @@ type
     /// </summary>
     procedure LoadFromStream(AStream: TStream);
     /// <summary>
-    ///   문자열에서 XML 파싱. 실패 시 <c>ESCXmlError</c>(메시지 = <c>LastError</c>).
+    ///   문자열에서 XML 파싱. 실패 시 <c>EXmlError</c>(메시지 = <c>LastError</c>).
     /// </summary>
     procedure LoadFromString(const AXml: string);
     /// <summary>
     ///   바이트 배열로 직렬화(BOM 포함).
     /// </summary>
-    function SaveToBytes(AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]): TBytes;
+    function SaveToBytes(AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]): TBytes;
     /// <summary>
-    ///   파일로 저장. 실패 시 <c>ESCXmlError</c>.
+    ///   파일로 저장. 실패 시 <c>EXmlError</c>.
     /// </summary>
-    procedure SaveToFile(const AFileName: string; AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]);
+    procedure SaveToFile(const AFileName: string; AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]);
     /// <summary>
     ///   스트림으로 직렬화. <c>AEncoding=xeUtf8/Utf16</c>(BOM 포함), <c>xeAuto</c>는 UTF-8 로 취급.
     /// </summary>
-    procedure SaveToStream(AStream: TStream; AEncoding: TSCXmlEncoding = xeUtf8; AOptions: TSCXmlSaveOptions = [xsoIndent]);
+    procedure SaveToStream(AStream: TStream; AEncoding: TXmlEncoding = xeUtf8; AOptions: TXmlSaveOptions = [xsoIndent]);
     /// <summary>
     ///   문자열로 직렬화(인메모리 UTF-16).
     /// </summary>
-    function SaveToString(AOptions: TSCXmlSaveOptions = [xsoIndent]): string;
+    function SaveToString(AOptions: TXmlSaveOptions = [xsoIndent]): string;
 
     /// <summary>
     ///   문서를 XSD 스키마 파일로 검증합니다(libxml2 백엔드, serialize-then-validate).
@@ -343,13 +343,13 @@ type
     class function Version: string; static;
 
     /// <summary>최상위 노드들을 담는 문서 노드.</summary>
-    property DocumentNode: TSCXmlNode read GetDocumentNode;
+    property DocumentNode: TXmlNode read GetDocumentNode;
     /// <summary>네이티브 API 에 전달할 문서 핸들. 소유권은 문서에 있음.</summary>
     property Handle: HXmlDoc read FHandle;
     /// <summary>네이티브 문서에 기록된 오류 메시지. 기록된 메시지가 없으면 빈 문자열.</summary>
     property LastError: string read GetLastError;
     /// <summary>문서 노드 아래 첫 엘리먼트. 엘리먼트가 없으면 null 노드.</summary>
-    property Root: TSCXmlNode read GetRoot;
+    property Root: TXmlNode read GetRoot;
   end;
 
 implementation
@@ -441,7 +441,7 @@ begin
     Move(LBuf[0], Result[Low(string)], LLen * SizeOf(WideChar));
 end;
 
-function NodeKindOf(AValue: Integer): TSCXmlNodeKind;
+function NodeKindOf(AValue: Integer): TXmlNodeKind;
 begin
   case AValue of
     SCXML_NODE_DOCUMENT:
@@ -465,24 +465,24 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCXmlNode'}
+{$REGION 'TXmlNode'}
 
-class function TSCXmlNode.FromHandle(AHandle: HXmlNode): TSCXmlNode;
+class function TXmlNode.FromHandle(AHandle: HXmlNode): TXmlNode;
 begin
   Result.FHandle := AHandle;
 end;
 
-function TSCXmlNode.IsAssigned: Boolean;
+function TXmlNode.IsAssigned: Boolean;
 begin
   Result := GetIsValid;
 end;
 
-function TSCXmlNode.GetIsValid: Boolean;
+function TXmlNode.GetIsValid: Boolean;
 begin
   Result := (FHandle <> nil) and (SCXML_NodeValid(FHandle) <> 0);
 end;
 
-function TSCXmlNode.GetKind: TSCXmlNodeKind;
+function TXmlNode.GetKind: TXmlNodeKind;
 begin
   if FHandle = nil then
     Exit(xnkNull);
@@ -490,7 +490,7 @@ begin
   Result := NodeKindOf(SCXML_NodeType(FHandle));
 end;
 
-function TSCXmlNode.GetChildCount: Integer;
+function TXmlNode.GetChildCount: Integer;
 begin
   if FHandle = nil then
     Exit(0);
@@ -498,7 +498,7 @@ begin
   Result := SCXML_ChildCount(FHandle);
 end;
 
-function TSCXmlNode.GetAttrCount: Integer;
+function TXmlNode.GetAttrCount: Integer;
 begin
   if FHandle = nil then
     Exit(0);
@@ -506,7 +506,7 @@ begin
   Result := SCXML_AttrCount(FHandle);
 end;
 
-function TSCXmlNode.AttrNameAt(AIndex: Integer): string;
+function TXmlNode.AttrNameAt(AIndex: Integer): string;
 var
   LHandle: HXmlNode;
 begin
@@ -522,7 +522,7 @@ begin
   );
 end;
 
-function TSCXmlNode.GetName: string;
+function TXmlNode.GetName: string;
 var
   LHandle: HXmlNode;
 begin
@@ -538,7 +538,7 @@ begin
   );
 end;
 
-function TSCXmlNode.GetText: string;
+function TXmlNode.GetText: string;
 var
   LHandle: HXmlNode;
 begin
@@ -554,7 +554,7 @@ begin
   );
 end;
 
-function TSCXmlNode.GetInnerXml: string;
+function TXmlNode.GetInnerXml: string;
 var
   LHandle: HXmlNode;
 begin
@@ -570,25 +570,25 @@ begin
   );
 end;
 
-procedure TSCXmlNode.SetName(const AValue: string);
+procedure TXmlNode.SetName(const AValue: string);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetName: null node');
+    raise EXmlError.Create('SetName: null node');
 
   if SCXML_SetNodeName(FHandle, PWideChar(AValue)) <> SCXML_OK then
-    raise ESCXmlError.CreateFmt('SetName(%s) failed', [AValue]);
+    raise EXmlError.CreateFmt('SetName(%s) failed', [AValue]);
 end;
 
-procedure TSCXmlNode.SetText(const AValue: string);
+procedure TXmlNode.SetText(const AValue: string);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetText: null node');
+    raise EXmlError.Create('SetText: null node');
 
   if SCXML_SetNodeText(FHandle, PWideChar(AValue)) <> SCXML_OK then
-    raise ESCXmlError.Create('SetText failed');
+    raise EXmlError.Create('SetText failed');
 end;
 
-function TSCXmlNode.GetParent: TSCXmlNode;
+function TXmlNode.GetParent: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -596,7 +596,7 @@ begin
     Result.FHandle := SCXML_Parent(FHandle);
 end;
 
-function TSCXmlNode.GetFirstChild: TSCXmlNode;
+function TXmlNode.GetFirstChild: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -604,7 +604,7 @@ begin
     Result.FHandle := SCXML_FirstChild(FHandle);
 end;
 
-function TSCXmlNode.GetLastChild: TSCXmlNode;
+function TXmlNode.GetLastChild: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -612,7 +612,7 @@ begin
     Result.FHandle := SCXML_LastChild(FHandle);
 end;
 
-function TSCXmlNode.GetNextSibling: TSCXmlNode;
+function TXmlNode.GetNextSibling: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -620,7 +620,7 @@ begin
     Result.FHandle := SCXML_NextSibling(FHandle);
 end;
 
-function TSCXmlNode.GetPrevSibling: TSCXmlNode;
+function TXmlNode.GetPrevSibling: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -628,7 +628,7 @@ begin
     Result.FHandle := SCXML_PrevSibling(FHandle);
 end;
 
-function TSCXmlNode.Child(const AName: string): TSCXmlNode;
+function TXmlNode.Child(const AName: string): TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -636,7 +636,7 @@ begin
     Result.FHandle := SCXML_Child(FHandle, PWideChar(AName));
 end;
 
-function TSCXmlNode.HasAttr(const AName: string): Boolean;
+function TXmlNode.HasAttr(const AName: string): Boolean;
 var
   LValue: string;
 begin
@@ -655,7 +655,7 @@ begin
     Result := True;
 end;
 
-function TSCXmlNode.GetAttr(const AName, ADefault: string): string;
+function TXmlNode.GetAttr(const AName, ADefault: string): string;
 var
   LHandle: HXmlNode;
   LName: string;
@@ -679,7 +679,7 @@ begin
     Result := LResult;
 end;
 
-function TSCXmlNode.GetAttrInt(const AName: string; ADefault: Int64): Int64;
+function TXmlNode.GetAttrInt(const AName: string; ADefault: Int64): Int64;
 begin
   if FHandle = nil then
   begin
@@ -694,7 +694,7 @@ begin
   Result := SCXML_GetAttrInt(FHandle, PWideChar(AName));
 end;
 
-function TSCXmlNode.GetAttrDouble(const AName: string; ADefault: Double): Double;
+function TXmlNode.GetAttrDouble(const AName: string; ADefault: Double): Double;
 begin
   if FHandle = nil then
     Exit(ADefault);
@@ -705,33 +705,33 @@ begin
   Result := SCXML_GetAttrDouble(FHandle, PWideChar(AName));
 end;
 
-procedure TSCXmlNode.SetAttr(const AName, AValue: string);
+procedure TXmlNode.SetAttr(const AName, AValue: string);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetAttr: null node');
+    raise EXmlError.Create('SetAttr: null node');
 
   if SCXML_SetAttr(FHandle, PWideChar(AName), PWideChar(AValue)) <> SCXML_OK then
-    raise ESCXmlError.CreateFmt('SetAttr(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('SetAttr(%s) failed', [AName]);
 end;
 
-procedure TSCXmlNode.SetAttrInt(const AName: string; AValue: Int64);
+procedure TXmlNode.SetAttrInt(const AName: string; AValue: Int64);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetAttrInt: null node');
+    raise EXmlError.Create('SetAttrInt: null node');
   if SCXML_SetAttrInt(FHandle, PWideChar(AName), AValue) <> SCXML_OK then
-    raise ESCXmlError.CreateFmt('SetAttrInt(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('SetAttrInt(%s) failed', [AName]);
 end;
 
-procedure TSCXmlNode.SetAttrDouble(const AName: string; AValue: Double);
+procedure TXmlNode.SetAttrDouble(const AName: string; AValue: Double);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetAttrDouble: null node');
+    raise EXmlError.Create('SetAttrDouble: null node');
 
   if SCXML_SetAttrDouble(FHandle, PWideChar(AName), AValue) <> SCXML_OK then
-    raise ESCXmlError.CreateFmt('SetAttrDouble(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('SetAttrDouble(%s) failed', [AName]);
 end;
 
-procedure TSCXmlNode.RemoveAttr(const AName: string);
+procedure TXmlNode.RemoveAttr(const AName: string);
 begin
   if FHandle = nil then
     Exit;
@@ -739,100 +739,100 @@ begin
   SCXML_RemoveAttr(FHandle, PWideChar(AName));
 end;
 
-function TSCXmlNode.AppendChild(const AName: string): TSCXmlNode;
+function TXmlNode.AppendChild(const AName: string): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('AppendChild: null parent');
+    raise EXmlError.Create('AppendChild: null parent');
   Result.FHandle := SCXML_AppendChild(FHandle, PWideChar(AName));
   if Result.FHandle = nil then
-    raise ESCXmlError.CreateFmt('AppendChild(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('AppendChild(%s) failed', [AName]);
 end;
 
-function TSCXmlNode.PrependChild(const AName: string): TSCXmlNode;
+function TXmlNode.PrependChild(const AName: string): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('PrependChild: null parent');
+    raise EXmlError.Create('PrependChild: null parent');
 
   Result.FHandle := SCXML_PrependChild(FHandle, PWideChar(AName));
   if Result.FHandle = nil then
-    raise ESCXmlError.CreateFmt('PrependChild(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('PrependChild(%s) failed', [AName]);
 end;
 
-function TSCXmlNode.InsertAfter(const AName: string; const ASibling: TSCXmlNode): TSCXmlNode;
+function TXmlNode.InsertAfter(const AName: string; const ASibling: TXmlNode): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('InsertAfter: null parent');
+    raise EXmlError.Create('InsertAfter: null parent');
 
   Result.FHandle := SCXML_InsertAfter(FHandle, PWideChar(AName), ASibling.FHandle);
   if Result.FHandle = nil then
-    raise ESCXmlError.CreateFmt('InsertAfter(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('InsertAfter(%s) failed', [AName]);
 end;
 
-function TSCXmlNode.InsertBefore(const AName: string; const ASibling: TSCXmlNode): TSCXmlNode;
+function TXmlNode.InsertBefore(const AName: string; const ASibling: TXmlNode): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('InsertBefore: null parent');
+    raise EXmlError.Create('InsertBefore: null parent');
 
   Result.FHandle := SCXML_InsertBefore(FHandle, PWideChar(AName), ASibling.FHandle);
   if Result.FHandle = nil then
-    raise ESCXmlError.CreateFmt('InsertBefore(%s) failed', [AName]);
+    raise EXmlError.CreateFmt('InsertBefore(%s) failed', [AName]);
 end;
 
-procedure TSCXmlNode.RemoveChild(const AChild: TSCXmlNode);
+procedure TXmlNode.RemoveChild(const AChild: TXmlNode);
 begin
   if (FHandle = nil) or (AChild.FHandle = nil) then
     Exit;
 
   if SCXML_RemoveChild(FHandle, AChild.FHandle) <> SCXML_OK then
-    raise ESCXmlError.Create('RemoveChild failed');
+    raise EXmlError.Create('RemoveChild failed');
 end;
 
-function TSCXmlNode.AppendCData(const AText: string): TSCXmlNode;
+function TXmlNode.AppendCData(const AText: string): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('AppendCData: null parent');
+    raise EXmlError.Create('AppendCData: null parent');
 
   Result.FHandle := SCXML_AppendChildKind(FHandle, SCXML_NODE_CDATA);
   if Result.FHandle = nil then
-    raise ESCXmlError.Create('AppendCData failed');
+    raise EXmlError.Create('AppendCData failed');
 
   Result.SetValue(AText);
 end;
 
-function TSCXmlNode.AppendComment(const AText: string): TSCXmlNode;
+function TXmlNode.AppendComment(const AText: string): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('AppendComment: null parent');
+    raise EXmlError.Create('AppendComment: null parent');
 
   Result.FHandle := SCXML_AppendChildKind(FHandle, SCXML_NODE_COMMENT);
   if Result.FHandle = nil then
-    raise ESCXmlError.Create('AppendComment failed');
+    raise EXmlError.Create('AppendComment failed');
 
   Result.SetValue(AText);
 end;
 
-function TSCXmlNode.AppendPCData(const AText: string): TSCXmlNode;
+function TXmlNode.AppendPCData(const AText: string): TXmlNode;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('AppendPCData: null parent');
+    raise EXmlError.Create('AppendPCData: null parent');
 
   Result.FHandle := SCXML_AppendChildKind(FHandle, SCXML_NODE_PCDATA);
   if Result.FHandle = nil then
-    raise ESCXmlError.Create('AppendPCData failed');
+    raise EXmlError.Create('AppendPCData failed');
 
   Result.SetValue(AText);
 end;
 
-procedure TSCXmlNode.SetValue(const AValue: string);
+procedure TXmlNode.SetValue(const AValue: string);
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create('SetValue: null node');
+    raise EXmlError.Create('SetValue: null node');
 
   if SCXML_SetValue(FHandle, PWideChar(AValue)) <> SCXML_OK then
-    raise ESCXmlError.Create('SetValue failed');
+    raise EXmlError.Create('SetValue failed');
 end;
 
-function TSCXmlNode.GetValue: string;
+function TXmlNode.GetValue: string;
 var
   LHandle: HXmlNode;
 begin
@@ -847,7 +847,7 @@ begin
     end);
 end;
 
-function TSCXmlNode.XPathNode(const AExpr: string): TSCXmlNode;
+function TXmlNode.XPathNode(const AExpr: string): TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -855,7 +855,7 @@ begin
     Result.FHandle := SCXML_XPathNode(FHandle, PWideChar(AExpr));
 end;
 
-function TSCXmlNode.XPathNodes(const AExpr: string): TArray<TSCXmlNode>;
+function TXmlNode.XPathNodes(const AExpr: string): TArray<TXmlNode>;
 const
   CMaxCap = 1 shl 22;  // 4M WideChar 가드
 var
@@ -899,7 +899,7 @@ begin
     Exit;
 
   { 네이티브가 준 핸들 배열이다 — 깨져 있으면 빈 목록으로 둔다. }
-  LArr := TSCJsonHelper.TryParseArr(LJson);
+  LArr := TJsonHelper.TryParseArr(LJson);
   if not Assigned(LArr) then
   begin
     Exit;
@@ -917,7 +917,7 @@ begin
   end;
 end;
 
-function TSCXmlNode.XPathString(const AExpr: string): string;
+function TXmlNode.XPathString(const AExpr: string): string;
 var
   LHandle: HXmlNode;
   LExpr: string;
@@ -937,7 +937,7 @@ begin
   );
 end;
 
-function TSCXmlNode.XPathNumber(const AExpr: string): Double;
+function TXmlNode.XPathNumber(const AExpr: string): Double;
 begin
   if FHandle = nil then
     Exit(0);
@@ -945,7 +945,7 @@ begin
   Result := SCXML_XPathNumber(FHandle, PWideChar(AExpr));
 end;
 
-function TSCXmlNode.XPathBool(const AExpr: string): Boolean;
+function TXmlNode.XPathBool(const AExpr: string): Boolean;
 begin
   if FHandle = nil then
     Exit(False);
@@ -955,28 +955,28 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCXMLDocument'}
+{$REGION 'TXMLDocument'}
 
-constructor TSCXMLDocument.Create;
+constructor TXMLDocument.Create;
 begin
   inherited Create;
 
   FHandle := SCXML_Create;
   if FHandle = nil then
-    raise ESCXmlError.Create(SRes(@SXmlCreateFailed));
+    raise EXmlError.Create(SRes(@SXmlCreateFailed));
 end;
 
-class function TSCXMLDocument.New: ISCXMLDocument;
+class function TXMLDocument.New: IXMLDocument;
 begin
-  Result := TSCXMLDocument.Create;
+  Result := TXMLDocument.Create;
 end;
 
-function TSCXMLDocument.GetHandle: HXmlDoc;
+function TXMLDocument.GetHandle: HXmlDoc;
 begin
   Result := FHandle;
 end;
 
-destructor TSCXMLDocument.Destroy;
+destructor TXMLDocument.Destroy;
 begin
   if FHandle <> nil then
   begin
@@ -986,17 +986,17 @@ begin
   inherited;
 end;
 
-procedure TSCXMLDocument.Clear;
+procedure TXMLDocument.Clear;
 begin
   if FHandle <> nil then
     SCXML_Destroy(FHandle);
 
   FHandle := SCXML_Create;
   if FHandle = nil then
-    raise ESCXmlError.Create('Clear: SCXML_Create failed');
+    raise EXmlError.Create('Clear: SCXML_Create failed');
 end;
 
-function TSCXMLDocument.GetLastError: string;
+function TXMLDocument.GetLastError: string;
 var
   LHandle: HXmlDoc;
 begin
@@ -1012,16 +1012,16 @@ begin
   );
 end;
 
-procedure TSCXMLDocument.LoadFromString(const AXml: string);
+procedure TXMLDocument.LoadFromString(const AXml: string);
 var
   LRc: Integer;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create(SRes(@SXmlDocumentHandleMissing));
+    raise EXmlError.Create(SRes(@SXmlDocumentHandleMissing));
 
   LRc := SCXML_ParseString(FHandle, PWideChar(AXml));
   if LRc <> SCXML_OK then
-    raise ESCXmlError.Create(SRes(@SXmlParseFailed, [LRc, GetLastError]));
+    raise EXmlError.Create(SRes(@SXmlParseFailed, [LRc, GetLastError]));
 end;
 
 { BOM 없는 XML 의 인코딩 — XML 1.0 부록 F 의 순서: UTF-16(첫 '<' 의 바이트 모양), 그다음 선언의 encoding.
@@ -1061,7 +1061,7 @@ begin
   end;
 end;
 
-procedure TSCXMLDocument.LoadFromBytes(const ABytes: TBytes);
+procedure TXMLDocument.LoadFromBytes(const ABytes: TBytes);
 begin
   if Length(ABytes) = 0 then
   begin
@@ -1100,7 +1100,7 @@ begin
   end;
 end;
 
-procedure TSCXMLDocument.LoadFromStream(AStream: TStream);
+procedure TXMLDocument.LoadFromStream(AStream: TStream);
 var
   LBytes: TBytes;
   LSize: Int64;
@@ -1117,20 +1117,20 @@ begin
   LoadFromBytes(LBytes);
 end;
 
-procedure TSCXMLDocument.LoadFromFile(const AFileName: string);
+procedure TXMLDocument.LoadFromFile(const AFileName: string);
 var
   LRc: Integer;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create(SRes(@SXmlDocumentHandleMissing));
+    raise EXmlError.Create(SRes(@SXmlDocumentHandleMissing));
 
   LRc := SCXML_LoadFile(FHandle, PWideChar(AFileName));
   if LRc <> SCXML_OK then
-    raise ESCXmlError.Create(SRes(@SXmlFileLoadFailed,
+    raise EXmlError.Create(SRes(@SXmlFileLoadFailed,
       [LRc, AFileName, GetLastError]));
 end;
 
-function TSCXMLDocument.FlagsOf(AOptions: TSCXmlSaveOptions): Integer;
+function TXMLDocument.FlagsOf(AOptions: TXmlSaveOptions): Integer;
 begin
   Result := 0;
 
@@ -1144,9 +1144,9 @@ begin
     Result := Result or SCXML_FORMAT_NO_DECL;
 end;
 
-procedure TSCXMLDocument.SaveToFile(const AFileName: string; AEncoding: TSCXmlEncoding; AOptions: TSCXmlSaveOptions);
+procedure TXMLDocument.SaveToFile(const AFileName: string; AEncoding: TXmlEncoding; AOptions: TXmlSaveOptions);
 const
-  CEnc: array[TSCXmlEncoding] of Integer = (
+  CEnc: array[TXmlEncoding] of Integer = (
     SCXML_ENCODING_AUTO,
     SCXML_ENCODING_UTF8,
     SCXML_ENCODING_UTF16
@@ -1155,14 +1155,14 @@ var
   LRc: Integer;
 begin
   if FHandle = nil then
-    raise ESCXmlError.Create(SRes(@SXmlDocumentHandleMissing));
+    raise EXmlError.Create(SRes(@SXmlDocumentHandleMissing));
 
   LRc := SCXML_SaveFile(FHandle, PWideChar(AFileName), CEnc[AEncoding], FlagsOf(AOptions));
   if LRc <> SCXML_OK then
-    raise ESCXmlError.Create(SRes(@SXmlFileSaveFailed, [LRc, AFileName]));
+    raise EXmlError.Create(SRes(@SXmlFileSaveFailed, [LRc, AFileName]));
 end;
 
-function TSCXMLDocument.SaveToString(AOptions: TSCXmlSaveOptions): string;
+function TXMLDocument.SaveToString(AOptions: TXmlSaveOptions): string;
 var
   LHandle: HXmlDoc;
   LFlags: Integer;
@@ -1177,7 +1177,7 @@ begin
   );
 end;
 
-function TSCXMLDocument.SaveToBytes(AEncoding: TSCXmlEncoding; AOptions: TSCXmlSaveOptions): TBytes;
+function TXMLDocument.SaveToBytes(AEncoding: TXmlEncoding; AOptions: TXmlSaveOptions): TBytes;
 var
   LText: string;
   LEnc: TEncoding;
@@ -1200,7 +1200,7 @@ begin
     Move(LBody[0], Result[Length(LBom)], Length(LBody));
 end;
 
-procedure TSCXMLDocument.SaveToStream(AStream: TStream; AEncoding: TSCXmlEncoding; AOptions: TSCXmlSaveOptions);
+procedure TXMLDocument.SaveToStream(AStream: TStream; AEncoding: TXmlEncoding; AOptions: TXmlSaveOptions);
 var
   LBytes: TBytes;
 begin
@@ -1209,7 +1209,7 @@ begin
     AStream.WriteBuffer(LBytes[0], Length(LBytes));
 end;
 
-function TSCXMLDocument.GetRoot: TSCXmlNode;
+function TXMLDocument.GetRoot: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -1217,7 +1217,7 @@ begin
     Result.FHandle := SCXML_Root(FHandle);
 end;
 
-function TSCXMLDocument.GetDocumentNode: TSCXmlNode;
+function TXMLDocument.GetDocumentNode: TXmlNode;
 begin
   if FHandle = nil then
     Result.FHandle := nil
@@ -1225,7 +1225,7 @@ begin
     Result.FHandle := SCXML_DocumentNode(FHandle);
 end;
 
-function TSCXMLDocument.ValidateSchema(const AXsdPath: string): Boolean;
+function TXMLDocument.ValidateSchema(const AXsdPath: string): Boolean;
 begin
   if FHandle = nil then
     Exit(False);
@@ -1233,7 +1233,7 @@ begin
   Result := SCXML_ValidateSchema(FHandle, PWideChar(AXsdPath)) = SCXML_OK;
 end;
 
-function TSCXMLDocument.ValidateSchemaText(const AXsdText: string): Boolean;
+function TXMLDocument.ValidateSchemaText(const AXsdText: string): Boolean;
 begin
   if FHandle = nil then
     Exit(False);
@@ -1241,7 +1241,7 @@ begin
   Result := SCXML_ValidateSchemaString(FHandle, PWideChar(AXsdText)) = SCXML_OK;
 end;
 
-class function TSCXMLDocument.Version: string;
+class function TXMLDocument.Version: string;
 var
   LVer: Integer;
 begin

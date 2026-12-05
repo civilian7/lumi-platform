@@ -286,7 +286,7 @@ procedure InitDefaultFormatSettings;
 
 type
   /// <summary>날짜/시간 타입 변환·해석에 실패했을 때 발생합니다.</summary>
-  ESCDateError = class(Exception);
+  EDateError = class(Exception);
 
   /// <summary>
   ///   <b>날짜만</b> 담는 값 타입. .NET 의 <c>DateOnly</c> 에 대응합니다.
@@ -298,7 +298,7 @@ type
   ///
   ///   내부 저장은 <b>0001-01-01 을 0 으로 하는 일련번호</b>(.NET <c>DayNumber</c> 와 같은 규약)입니다.
   /// </remarks>
-  TSCDateOnly = record
+  TDateOnly = record
   strict private
     FDayNumber: Integer;
 
@@ -309,23 +309,23 @@ type
     function  GetYear: Word;
   public
     /// <summary>연·월·일로 만듭니다.</summary>
-    /// <exception cref="ESCDateError">없는 날짜인 경우(2월 30일 등)</exception>
-    class function Create(AYear, AMonth, ADay: Word): TSCDateOnly; static;
+    /// <exception cref="EDateError">없는 날짜인 경우(2월 30일 등)</exception>
+    class function Create(AYear, AMonth, ADay: Word): TDateOnly; static;
 
     /// <summary><c>TDateTime</c> 의 <b>날짜 부분만</b> 취합니다. 시각은 버려집니다.</summary>
-    class function FromDateTime(const AValue: TDateTime): TSCDateOnly; static;
+    class function FromDateTime(const AValue: TDateTime): TDateOnly; static;
 
     /// <summary>0001-01-01 부터의 일련번호로 만듭니다.</summary>
-    class function FromDayNumber(ADayNumber: Integer): TSCDateOnly; static;
+    class function FromDayNumber(ADayNumber: Integer): TDateOnly; static;
 
     /// <summary>오늘 날짜.</summary>
-    class function Today: TSCDateOnly; static;
+    class function Today: TDateOnly; static;
 
     /// <summary>담을 수 있는 가장 이른 날짜(0001-01-01).</summary>
-    class function MinValue: TSCDateOnly; static;
+    class function MinValue: TDateOnly; static;
 
     /// <summary>담을 수 있는 가장 늦은 날짜(9999-12-31).</summary>
-    class function MaxValue: TSCDateOnly; static;
+    class function MaxValue: TDateOnly; static;
 
     /// <summary>자정(00:00)을 시각으로 갖는 <c>TDateTime</c> 으로.</summary>
     function  ToDateTime: TDateTime; overload;
@@ -334,25 +334,25 @@ type
     function  ToDateTime(const ATime: TDateTime): TDateTime; overload;
 
     /// <summary>날짜 일련번호에 지정한 일수를 더한 날짜를 돌려줍니다.</summary>
-    function  AddDays(ADays: Integer): TSCDateOnly;
+    function  AddDays(ADays: Integer): TDateOnly;
     /// <summary>지정한 달 수를 더한 날짜를 돌려줍니다. 새 달에 해당 일자가 없으면 말일로 맞춥니다.</summary>
-    function  AddMonths(AMonths: Integer): TSCDateOnly;
+    function  AddMonths(AMonths: Integer): TDateOnly;
     /// <summary>지정한 해 수를 더한 날짜를 돌려줍니다. 새 달에 해당 일자가 없으면 말일로 맞춥니다.</summary>
-    function  AddYears(AYears: Integer): TSCDateOnly;
+    function  AddYears(AYears: Integer): TDateOnly;
 
     /// <summary>두 날짜 사이의 일수(이 날짜 − <paramref name="AOther"/>).</summary>
-    function  DaysUntil(const AOther: TSCDateOnly): Integer;
+    function  DaysUntil(const AOther: TDateOnly): Integer;
 
     /// <summary><c>'yyyy-mm-dd'</c> 형태. 서식을 주면 그대로 따릅니다.</summary>
     /// <remarks>주의: 프로토콜 문자열이면 <c>TFormatSettings.Invariant</c> 를 쓰는 서식을 주십시오.</remarks>
     function  ToString(const AFormat: string = 'yyyy-mm-dd'): string;
 
-    class operator Equal(const A, B: TSCDateOnly): Boolean;
-    class operator NotEqual(const A, B: TSCDateOnly): Boolean;
-    class operator LessThan(const A, B: TSCDateOnly): Boolean;
-    class operator LessThanOrEqual(const A, B: TSCDateOnly): Boolean;
-    class operator GreaterThan(const A, B: TSCDateOnly): Boolean;
-    class operator GreaterThanOrEqual(const A, B: TSCDateOnly): Boolean;
+    class operator Equal(const A, B: TDateOnly): Boolean;
+    class operator NotEqual(const A, B: TDateOnly): Boolean;
+    class operator LessThan(const A, B: TDateOnly): Boolean;
+    class operator LessThanOrEqual(const A, B: TDateOnly): Boolean;
+    class operator GreaterThan(const A, B: TDateOnly): Boolean;
+    class operator GreaterThanOrEqual(const A, B: TDateOnly): Boolean;
 
     /// <summary>0001-01-01 부터의 일련번호.</summary>
     property DayNumber: Integer read FDayNumber;
@@ -378,7 +378,7 @@ type
   ///   내부 저장은 <b>자정부터의 밀리초</b>입니다(0 ~ 86,399,999).
   ///   주의: <c>TDateTime</c> 의 해상도가 밀리초이므로 그에 맞췄습니다.
   /// </remarks>
-  TSCTimeOnly = record
+  TTimeOnly = record
   strict private
     FMilliseconds: Integer;
 
@@ -388,24 +388,24 @@ type
     function  GetSecond: Word;
   public
     /// <summary>시·분·초·밀리초로 만듭니다.</summary>
-    /// <exception cref="ESCDateError">범위를 벗어난 값인 경우</exception>
+    /// <exception cref="EDateError">범위를 벗어난 값인 경우</exception>
     class function Create(AHour, AMinute: Word; ASecond: Word = 0;
-      AMillisecond: Word = 0): TSCTimeOnly; static;
+      AMillisecond: Word = 0): TTimeOnly; static;
 
     /// <summary><c>TDateTime</c> 의 <b>시각 부분만</b> 취합니다. 날짜는 버려집니다.</summary>
-    class function FromDateTime(const AValue: TDateTime): TSCTimeOnly; static;
+    class function FromDateTime(const AValue: TDateTime): TTimeOnly; static;
 
     /// <summary>자정부터의 밀리초로 만듭니다.</summary>
-    class function FromMilliseconds(AValue: Integer): TSCTimeOnly; static;
+    class function FromMilliseconds(AValue: Integer): TTimeOnly; static;
 
     /// <summary>지금 시각.</summary>
-    class function Now: TSCTimeOnly; static;
+    class function Now: TTimeOnly; static;
 
     /// <summary>자정(00:00:00.000).</summary>
-    class function MinValue: TSCTimeOnly; static;
+    class function MinValue: TTimeOnly; static;
 
     /// <summary>하루의 마지막 밀리초(23:59:59.999).</summary>
-    class function MaxValue: TSCTimeOnly; static;
+    class function MaxValue: TTimeOnly; static;
 
     /// <summary>시각만 담은 <c>TDateTime</c> 으로(날짜부는 0).</summary>
     function  ToDateTime: TDateTime;
@@ -414,28 +414,28 @@ type
     ///   시각을 더합니다. <b>하루를 넘으면 되감깁니다</b>(23:00 + 2시간 = 01:00).
     /// </summary>
     /// <remarks>주의: 날짜가 넘어간 사실은 알려 주지 않습니다. 날짜까지 필요하면 <c>TDateTime</c> 을 쓰십시오.</remarks>
-    function  AddHours(AHours: Integer): TSCTimeOnly;
+    function  AddHours(AHours: Integer): TTimeOnly;
     /// <summary>지정한 분 수를 더하고 자정을 넘나들면 하루 안의 시각으로 되감습니다.</summary>
-    function  AddMinutes(AMinutes: Integer): TSCTimeOnly;
+    function  AddMinutes(AMinutes: Integer): TTimeOnly;
     /// <summary>지정한 밀리초 수를 더하고 자정을 넘나들면 하루 안의 시각으로 되감습니다.</summary>
-    function  AddMilliseconds(AMilliseconds: Int64): TSCTimeOnly;
+    function  AddMilliseconds(AMilliseconds: Int64): TTimeOnly;
 
     /// <summary>
     ///   이 시각이 <paramref name="AStart"/> 이상 <paramref name="AEnd"/> 미만인지.
     ///   주의: <paramref name="AEnd"/> 가 <paramref name="AStart"/> 보다 이르면 <b>자정을 걸친</b>
     ///   구간으로 봅니다(야간 근무 시간대 등).
     /// </summary>
-    function  IsBetween(const AStart, AEnd: TSCTimeOnly): Boolean;
+    function  IsBetween(const AStart, AEnd: TTimeOnly): Boolean;
 
     /// <summary><c>'20:30:00'</c> 형태. 서식을 주면 그대로 따릅니다.</summary>
     function  ToString(const AFormat: string = 'hh:nn:ss'): string;
 
-    class operator Equal(const A, B: TSCTimeOnly): Boolean;
-    class operator NotEqual(const A, B: TSCTimeOnly): Boolean;
-    class operator LessThan(const A, B: TSCTimeOnly): Boolean;
-    class operator LessThanOrEqual(const A, B: TSCTimeOnly): Boolean;
-    class operator GreaterThan(const A, B: TSCTimeOnly): Boolean;
-    class operator GreaterThanOrEqual(const A, B: TSCTimeOnly): Boolean;
+    class operator Equal(const A, B: TTimeOnly): Boolean;
+    class operator NotEqual(const A, B: TTimeOnly): Boolean;
+    class operator LessThan(const A, B: TTimeOnly): Boolean;
+    class operator LessThanOrEqual(const A, B: TTimeOnly): Boolean;
+    class operator GreaterThan(const A, B: TTimeOnly): Boolean;
+    class operator GreaterThanOrEqual(const A, B: TTimeOnly): Boolean;
 
     /// <summary>자정부터의 밀리초.</summary>
     property Milliseconds: Integer read FMilliseconds;
@@ -458,7 +458,7 @@ type
   ///   값에 실어 그 모호함을 없앱니다 — 통신·로그처럼 <b>어느 지역에서 만든 값인지</b>가
   ///   중요한 곳에 씁니다.
   /// </remarks>
-  TSCDateTimeOffset = record
+  TDateTimeOffset = record
   strict private
     FLocal: TDateTime;        // 그 오프셋에서의 벽시계 시각
     FOffsetMinutes: SmallInt; // UTC 로부터의 분 단위 오프셋(KST = +540)
@@ -466,26 +466,26 @@ type
     /// <summary>벽시계 시각과 오프셋으로 만듭니다.</summary>
     /// <param name="ALocal">그 오프셋에서 읽히는 시각.</param>
     /// <param name="AOffsetMinutes">UTC 로부터의 분(동쪽이 양수). 한국은 540.</param>
-    /// <exception cref="ESCDateError">오프셋이 ±14시간을 벗어난 경우</exception>
-    class function Create(const ALocal: TDateTime; AOffsetMinutes: Integer): TSCDateTimeOffset; static;
+    /// <exception cref="EDateError">오프셋이 ±14시간을 벗어난 경우</exception>
+    class function Create(const ALocal: TDateTime; AOffsetMinutes: Integer): TDateTimeOffset; static;
 
     /// <summary>UTC 시각으로 만듭니다(오프셋 0).</summary>
-    class function CreateUtc(const AUtc: TDateTime): TSCDateTimeOffset; static;
+    class function CreateUtc(const AUtc: TDateTime): TDateTimeOffset; static;
 
     /// <summary>이 컴퓨터의 현재 시각과 오프셋.</summary>
-    class function Now: TSCDateTimeOffset; static;
+    class function Now: TDateTimeOffset; static;
 
     /// <summary>
     ///   ISO 8601 문자열을 읽습니다(<c>yyyy-mm-ddThh:nn:ss+09:00</c> · <c>...Z</c>).
     /// </summary>
-    /// <exception cref="ESCDateError">해석할 수 없는 문자열인 경우</exception>
-    class function Parse(const AText: string): TSCDateTimeOffset; static;
+    /// <exception cref="EDateError">해석할 수 없는 문자열인 경우</exception>
+    class function Parse(const AText: string): TDateTimeOffset; static;
 
     /// <summary>예외 없이 읽습니다.</summary>
-    class function TryParse(const AText: string; out AValue: TSCDateTimeOffset): Boolean; static;
+    class function TryParse(const AText: string; out AValue: TDateTimeOffset): Boolean; static;
 
     /// <summary>같은 순간을 다른 오프셋으로 다시 표현합니다.</summary>
-    function  ToOffset(AOffsetMinutes: Integer): TSCDateTimeOffset;
+    function  ToOffset(AOffsetMinutes: Integer): TDateTimeOffset;
 
     /// <summary>
     ///   ISO 8601 로. 오프셋이 0 이면 <c>Z</c>, 아니면 <c>+09:00</c> 형태가 붙습니다.
@@ -494,10 +494,10 @@ type
     function  ToString: string;
 
     /// <summary>같은 순간인지 비교합니다(오프셋이 달라도 순간이 같으면 True).</summary>
-    class operator Equal(const A, B: TSCDateTimeOffset): Boolean;
-    class operator NotEqual(const A, B: TSCDateTimeOffset): Boolean;
-    class operator LessThan(const A, B: TSCDateTimeOffset): Boolean;
-    class operator GreaterThan(const A, B: TSCDateTimeOffset): Boolean;
+    class operator Equal(const A, B: TDateTimeOffset): Boolean;
+    class operator NotEqual(const A, B: TDateTimeOffset): Boolean;
+    class operator LessThan(const A, B: TDateTimeOffset): Boolean;
+    class operator GreaterThan(const A, B: TDateTimeOffset): Boolean;
 
     /// <summary>그 오프셋에서 읽히는 벽시계 시각.</summary>
     property LocalDateTime: TDateTime read FLocal;
@@ -508,7 +508,7 @@ type
 
 
   /// <summary>한 시간대의 이름 정보.</summary>
-  TSCTimeZoneNames = record
+  TTimeZoneNames = record
     /// <summary>레지스트리 키 이름. 조회에 쓰는 식별자입니다(예: <c>'Korea Standard Time'</c>).</summary>
     Id: string;
     /// <summary>사람이 읽는 이름(예: <c>'(UTC+09:00) 서울'</c>).</summary>
@@ -541,7 +541,7 @@ type
   public
     /// <summary>ID 로 시간대를 얻습니다.</summary>
     /// <param name="AId">레지스트리 키 이름(예: <c>'Korea Standard Time'</c>).</param>
-    /// <exception cref="ESCDateError">그런 시간대가 없는 경우</exception>
+    /// <exception cref="EDateError">그런 시간대가 없는 경우</exception>
     class function FindById(const AId: string): TSCTimeZone; static;
 
     /// <summary>예외 없이 찾습니다.</summary>
@@ -557,7 +557,7 @@ type
     class function GetSystemTimeZoneIds: TArray<string>; static;
 
     /// <summary>이름 정보를 읽습니다.</summary>
-    function  Names: TSCTimeZoneNames;
+    function  Names: TTimeZoneNames;
 
     /// <summary>
     ///   그 시각에서의 UTC 오프셋(분). 동쪽이 양수입니다(한국은 540).
@@ -578,7 +578,7 @@ type
     function  ToUniversalTime(const ALocal: TDateTime): TDateTime;
 
     /// <summary>이 시간대의 시각을 오프셋을 실은 값으로.</summary>
-    function  ToDateTimeOffset(const ALocal: TDateTime): TSCDateTimeOffset;
+    function  ToDateTimeOffset(const ALocal: TDateTime): TDateTimeOffset;
 
     /// <summary>
     ///   한 시간대의 시각을 다른 시간대로 옮깁니다.
@@ -1450,59 +1450,59 @@ const
 
   MAX_OFFSET_MINUTES = 14 * 60;
 
-{$REGION 'TSCDateOnly'}
+{$REGION 'TDateOnly'}
 
-class function TSCDateOnly.Create(AYear, AMonth, ADay: Word): TSCDateOnly;
+class function TDateOnly.Create(AYear, AMonth, ADay: Word): TDateOnly;
 var
   LValue: TDateTime;
 begin
   if not TryEncodeDate(AYear, AMonth, ADay, LValue) then
   begin
-    raise ESCDateError.Create(SRes(@SNonExistentDate, [AYear, AMonth, ADay]));
+    raise EDateError.Create(SRes(@SNonExistentDate, [AYear, AMonth, ADay]));
   end;
 
   Result := FromDateTime(LValue);
 end;
 
-class function TSCDateOnly.FromDateTime(const AValue: TDateTime): TSCDateOnly;
+class function TDateOnly.FromDateTime(const AValue: TDateTime): TDateOnly;
 begin
   { 주의: Trunc 가 아니라 DateOf 를 쓴다. Trunc 는 0 쪽으로 자르므로 1899-12-30 이전에서
     하루 어긋난다(음수 날짜 함정). }
   Result.FDayNumber := Trunc(DateOf(AValue)) + DAYNUMBER_AT_TDATETIME_ZERO;
 end;
 
-class function TSCDateOnly.FromDayNumber(ADayNumber: Integer): TSCDateOnly;
+class function TDateOnly.FromDayNumber(ADayNumber: Integer): TDateOnly;
 begin
   if (ADayNumber < MIN_DAYNUMBER) or (ADayNumber > MAX_DAYNUMBER) then
   begin
-    raise ESCDateError.Create(SRes(@SSerialNumberOutOfRange,
+    raise EDateError.Create(SRes(@SSerialNumberOutOfRange,
       [ADayNumber, MIN_DAYNUMBER, MAX_DAYNUMBER]));
   end;
 
   Result.FDayNumber := ADayNumber;
 end;
 
-class function TSCDateOnly.Today: TSCDateOnly;
+class function TDateOnly.Today: TDateOnly;
 begin
   Result := FromDateTime(System.SysUtils.Date);
 end;
 
-class function TSCDateOnly.MinValue: TSCDateOnly;
+class function TDateOnly.MinValue: TDateOnly;
 begin
   Result.FDayNumber := MIN_DAYNUMBER;
 end;
 
-class function TSCDateOnly.MaxValue: TSCDateOnly;
+class function TDateOnly.MaxValue: TDateOnly;
 begin
   Result.FDayNumber := MAX_DAYNUMBER;
 end;
 
-function TSCDateOnly.ToDateTime: TDateTime;
+function TDateOnly.ToDateTime: TDateTime;
 begin
   Result := FDayNumber - DAYNUMBER_AT_TDATETIME_ZERO;
 end;
 
-function TSCDateOnly.ToDateTime(const ATime: TDateTime): TDateTime;
+function TDateOnly.ToDateTime(const ATime: TDateTime): TDateTime;
 begin
   { 주의: 날짜부와 시간부를 그냥 더하면 1899-12-30 이전에서 어긋난다. RTL 이 그 처리를 안다. }
   Result := System.DateUtils.DateOf(ToDateTime) + System.DateUtils.TimeOf(ATime);
@@ -1512,103 +1512,103 @@ begin
   end;
 end;
 
-function TSCDateOnly.AddDays(ADays: Integer): TSCDateOnly;
+function TDateOnly.AddDays(ADays: Integer): TDateOnly;
 begin
   Result := FromDayNumber(FDayNumber + ADays);
 end;
 
-function TSCDateOnly.AddMonths(AMonths: Integer): TSCDateOnly;
+function TDateOnly.AddMonths(AMonths: Integer): TDateOnly;
 begin
   { 달마다 길이가 달라 일련번호로는 계산할 수 없다 — RTL 의 IncMonth 가 말일 보정까지 한다. }
   Result := FromDateTime(IncMonth(ToDateTime, AMonths));
 end;
 
-function TSCDateOnly.AddYears(AYears: Integer): TSCDateOnly;
+function TDateOnly.AddYears(AYears: Integer): TDateOnly;
 begin
   Result := FromDateTime(IncYear(ToDateTime, AYears));
 end;
 
-function TSCDateOnly.DaysUntil(const AOther: TSCDateOnly): Integer;
+function TDateOnly.DaysUntil(const AOther: TDateOnly): Integer;
 begin
   Result := FDayNumber - AOther.FDayNumber;
 end;
 
-function TSCDateOnly.GetYear: Word;
+function TDateOnly.GetYear: Word;
 begin
   Result := YearOf(ToDateTime);
 end;
 
-function TSCDateOnly.GetMonth: Word;
+function TDateOnly.GetMonth: Word;
 begin
   Result := MonthOf(ToDateTime);
 end;
 
-function TSCDateOnly.GetDay: Word;
+function TDateOnly.GetDay: Word;
 begin
   Result := DayOf(ToDateTime);
 end;
 
-function TSCDateOnly.GetDayOfWeek: Word;
+function TDateOnly.GetDayOfWeek: Word;
 begin
   Result := System.SysUtils.DayOfWeek(ToDateTime);
 end;
 
-function TSCDateOnly.GetDayOfYear: Word;
+function TDateOnly.GetDayOfYear: Word;
 begin
   Result := DayOfTheYear(ToDateTime);
 end;
 
-function TSCDateOnly.ToString(const AFormat: string): string;
+function TDateOnly.ToString(const AFormat: string): string;
 begin
   Result := FormatDateTime(AFormat, ToDateTime);
 end;
 
-class operator TSCDateOnly.Equal(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.Equal(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber = B.FDayNumber;
 end;
 
-class operator TSCDateOnly.NotEqual(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.NotEqual(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber <> B.FDayNumber;
 end;
 
-class operator TSCDateOnly.LessThan(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.LessThan(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber < B.FDayNumber;
 end;
 
-class operator TSCDateOnly.LessThanOrEqual(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.LessThanOrEqual(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber <= B.FDayNumber;
 end;
 
-class operator TSCDateOnly.GreaterThan(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.GreaterThan(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber > B.FDayNumber;
 end;
 
-class operator TSCDateOnly.GreaterThanOrEqual(const A, B: TSCDateOnly): Boolean;
+class operator TDateOnly.GreaterThanOrEqual(const A, B: TDateOnly): Boolean;
 begin
   Result := A.FDayNumber >= B.FDayNumber;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTimeOnly'}
+{$REGION 'TTimeOnly'}
 
-class function TSCTimeOnly.Create(AHour, AMinute, ASecond, AMillisecond: Word): TSCTimeOnly;
+class function TTimeOnly.Create(AHour, AMinute, ASecond, AMillisecond: Word): TTimeOnly;
 begin
   if (AHour > 23) or (AMinute > 59) or (ASecond > 59) or (AMillisecond > 999) then
   begin
-    raise ESCDateError.Create(SRes(@SNonExistentTime,
+    raise EDateError.Create(SRes(@SNonExistentTime,
       [AHour, AMinute, ASecond, AMillisecond]));
   end;
 
   Result.FMilliseconds := ((AHour * 60 + AMinute) * 60 + ASecond) * 1000 + AMillisecond;
 end;
 
-class function TSCTimeOnly.FromDateTime(const AValue: TDateTime): TSCTimeOnly;
+class function TTimeOnly.FromDateTime(const AValue: TDateTime): TTimeOnly;
 var
   LH, LN, LS, LMs: Word;
 begin
@@ -1616,37 +1616,37 @@ begin
   Result := Create(LH, LN, LS, LMs);
 end;
 
-class function TSCTimeOnly.FromMilliseconds(AValue: Integer): TSCTimeOnly;
+class function TTimeOnly.FromMilliseconds(AValue: Integer): TTimeOnly;
 begin
   if (AValue < 0) or (AValue >= MS_PER_DAY_I) then
   begin
-    raise ESCDateError.Create(SRes(@SMillisecondOutOfDayRange, [AValue]));
+    raise EDateError.Create(SRes(@SMillisecondOutOfDayRange, [AValue]));
   end;
 
   Result.FMilliseconds := AValue;
 end;
 
-class function TSCTimeOnly.Now: TSCTimeOnly;
+class function TTimeOnly.Now: TTimeOnly;
 begin
   Result := FromDateTime(System.SysUtils.Now);
 end;
 
-class function TSCTimeOnly.MinValue: TSCTimeOnly;
+class function TTimeOnly.MinValue: TTimeOnly;
 begin
   Result.FMilliseconds := 0;
 end;
 
-class function TSCTimeOnly.MaxValue: TSCTimeOnly;
+class function TTimeOnly.MaxValue: TTimeOnly;
 begin
   Result.FMilliseconds := MS_PER_DAY_I - 1;
 end;
 
-function TSCTimeOnly.ToDateTime: TDateTime;
+function TTimeOnly.ToDateTime: TDateTime;
 begin
   Result := FMilliseconds / MS_PER_DAY_I;
 end;
 
-function TSCTimeOnly.AddMilliseconds(AMilliseconds: Int64): TSCTimeOnly;
+function TTimeOnly.AddMilliseconds(AMilliseconds: Int64): TTimeOnly;
 begin
   { 하루를 넘으면 되감는다. 음수 나머지가 나오지 않게 한 번 더 더한다. }
   var LValue := (Int64(FMilliseconds) + AMilliseconds) mod MS_PER_DAY_I;
@@ -1658,17 +1658,17 @@ begin
   Result.FMilliseconds := Integer(LValue);
 end;
 
-function TSCTimeOnly.AddHours(AHours: Integer): TSCTimeOnly;
+function TTimeOnly.AddHours(AHours: Integer): TTimeOnly;
 begin
   Result := AddMilliseconds(Int64(AHours) * 3600000);
 end;
 
-function TSCTimeOnly.AddMinutes(AMinutes: Integer): TSCTimeOnly;
+function TTimeOnly.AddMinutes(AMinutes: Integer): TTimeOnly;
 begin
   Result := AddMilliseconds(Int64(AMinutes) * 60000);
 end;
 
-function TSCTimeOnly.IsBetween(const AStart, AEnd: TSCTimeOnly): Boolean;
+function TTimeOnly.IsBetween(const AStart, AEnd: TTimeOnly): Boolean;
 begin
   if AStart.FMilliseconds <= AEnd.FMilliseconds then
   begin
@@ -1679,64 +1679,64 @@ begin
   Result := (FMilliseconds >= AStart.FMilliseconds) or (FMilliseconds < AEnd.FMilliseconds);
 end;
 
-function TSCTimeOnly.GetHour: Word;
+function TTimeOnly.GetHour: Word;
 begin
   Result := FMilliseconds div 3600000;
 end;
 
-function TSCTimeOnly.GetMinute: Word;
+function TTimeOnly.GetMinute: Word;
 begin
   Result := (FMilliseconds div 60000) mod 60;
 end;
 
-function TSCTimeOnly.GetSecond: Word;
+function TTimeOnly.GetSecond: Word;
 begin
   Result := (FMilliseconds div 1000) mod 60;
 end;
 
-function TSCTimeOnly.GetMillisecond: Word;
+function TTimeOnly.GetMillisecond: Word;
 begin
   Result := FMilliseconds mod 1000;
 end;
 
-function TSCTimeOnly.ToString(const AFormat: string): string;
+function TTimeOnly.ToString(const AFormat: string): string;
 begin
   Result := FormatDateTime(AFormat, ToDateTime);
 end;
 
-class operator TSCTimeOnly.Equal(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.Equal(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds = B.FMilliseconds;
 end;
 
-class operator TSCTimeOnly.NotEqual(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.NotEqual(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds <> B.FMilliseconds;
 end;
 
-class operator TSCTimeOnly.LessThan(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.LessThan(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds < B.FMilliseconds;
 end;
 
-class operator TSCTimeOnly.LessThanOrEqual(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.LessThanOrEqual(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds <= B.FMilliseconds;
 end;
 
-class operator TSCTimeOnly.GreaterThan(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.GreaterThan(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds > B.FMilliseconds;
 end;
 
-class operator TSCTimeOnly.GreaterThanOrEqual(const A, B: TSCTimeOnly): Boolean;
+class operator TTimeOnly.GreaterThanOrEqual(const A, B: TTimeOnly): Boolean;
 begin
   Result := A.FMilliseconds >= B.FMilliseconds;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDateTimeOffset'}
+{$REGION 'TDateTimeOffset'}
 
 function SCOffsetToString(AOffsetMinutes: Integer): string;
 begin
@@ -1755,12 +1755,12 @@ begin
   Result := SysUtils.Format('%s%.2d:%.2d', [LSign, AOffsetMinutes div 60, AOffsetMinutes mod 60]);
 end;
 
-class function TSCDateTimeOffset.Create(const ALocal: TDateTime;
-  AOffsetMinutes: Integer): TSCDateTimeOffset;
+class function TDateTimeOffset.Create(const ALocal: TDateTime;
+  AOffsetMinutes: Integer): TDateTimeOffset;
 begin
   if Abs(AOffsetMinutes) > MAX_OFFSET_MINUTES then
   begin
-    raise ESCDateError.Create(SRes(@SOffsetOutOfRange,
+    raise EDateError.Create(SRes(@SOffsetOutOfRange,
       [AOffsetMinutes, MAX_OFFSET_MINUTES]));
   end;
 
@@ -1768,20 +1768,20 @@ begin
   Result.FOffsetMinutes := AOffsetMinutes;
 end;
 
-class function TSCDateTimeOffset.CreateUtc(const AUtc: TDateTime): TSCDateTimeOffset;
+class function TDateTimeOffset.CreateUtc(const AUtc: TDateTime): TDateTimeOffset;
 begin
   Result := Create(AUtc, 0);
 end;
 
-class function TSCDateTimeOffset.Now: TSCDateTimeOffset;
+class function TDateTimeOffset.Now: TDateTimeOffset;
 begin
   var LLocal := System.SysUtils.Now;
   var LOffset := Round(TTimeZone.Local.GetUtcOffset(LLocal).TotalMinutes);
   Result := Create(LLocal, LOffset);
 end;
 
-class function TSCDateTimeOffset.TryParse(const AText: string;
-  out AValue: TSCDateTimeOffset): Boolean;
+class function TDateTimeOffset.TryParse(const AText: string;
+  out AValue: TDateTimeOffset): Boolean;
 var
   LUtc: TDateTime;
 begin
@@ -1863,46 +1863,46 @@ begin
   Result := True;
 end;
 
-class function TSCDateTimeOffset.Parse(const AText: string): TSCDateTimeOffset;
+class function TDateTimeOffset.Parse(const AText: string): TDateTimeOffset;
 begin
   if not TryParse(AText, Result) then
   begin
-    raise ESCDateError.Create(SRes(@SIso8601ParseFailed, [AText]));
+    raise EDateError.Create(SRes(@SIso8601ParseFailed, [AText]));
   end;
 end;
 
-function TSCDateTimeOffset.ToOffset(AOffsetMinutes: Integer): TSCDateTimeOffset;
+function TDateTimeOffset.ToOffset(AOffsetMinutes: Integer): TDateTimeOffset;
 begin
   { 같은 순간을 다른 벽시계로 다시 쓴다 — UTC 를 거쳐 간다. }
   var LUtc := IncMinute(FLocal, -FOffsetMinutes);
   Result := Create(IncMinute(LUtc, AOffsetMinutes), AOffsetMinutes);
 end;
 
-function TSCDateTimeOffset.ToString: string;
+function TDateTimeOffset.ToString: string;
 begin
   Result := FormatDateTime('yyyy-mm-dd"T"hh":"nn":"ss"."zzz', FLocal, TFormatSettings.Invariant) +
     SCOffsetToString(FOffsetMinutes);
 end;
 
-class operator TSCDateTimeOffset.Equal(const A, B: TSCDateTimeOffset): Boolean;
+class operator TDateTimeOffset.Equal(const A, B: TDateTimeOffset): Boolean;
 begin
   { 주의: 같은 '순간'인지 본다 — 오프셋이 달라도 가리키는 시점이 같으면 같다. }
   Result := SameDateTime(IncMinute(A.FLocal, -A.FOffsetMinutes),
     IncMinute(B.FLocal, -B.FOffsetMinutes));
 end;
 
-class operator TSCDateTimeOffset.NotEqual(const A, B: TSCDateTimeOffset): Boolean;
+class operator TDateTimeOffset.NotEqual(const A, B: TDateTimeOffset): Boolean;
 begin
   Result := not (A = B);
 end;
 
-class operator TSCDateTimeOffset.LessThan(const A, B: TSCDateTimeOffset): Boolean;
+class operator TDateTimeOffset.LessThan(const A, B: TDateTimeOffset): Boolean;
 begin
   Result := CompareDateTime(IncMinute(A.FLocal, -A.FOffsetMinutes),
     IncMinute(B.FLocal, -B.FOffsetMinutes)) = LessThanValue;
 end;
 
-class operator TSCDateTimeOffset.GreaterThan(const A, B: TSCDateTimeOffset): Boolean;
+class operator TDateTimeOffset.GreaterThan(const A, B: TDateTimeOffset): Boolean;
 begin
   Result := CompareDateTime(IncMinute(A.FLocal, -A.FOffsetMinutes),
     IncMinute(B.FLocal, -B.FOffsetMinutes)) = GreaterThanValue;
@@ -1946,7 +1946,7 @@ class function TSCTimeZone.FindById(const AId: string): TSCTimeZone;
 begin
   if not TryFindById(AId, Result) then
   begin
-    raise ESCDateError.Create(SRes(@STimeZoneNotFound, [AId]));
+    raise EDateError.Create(SRes(@STimeZoneNotFound, [AId]));
   end;
 end;
 
@@ -1959,7 +1959,7 @@ begin
   FillChar(LDyn, SizeOf(LDyn), 0);
   if GetDynamicTimeZoneInformation(LDyn) = TIME_ZONE_ID_INVALID then
   begin
-    raise ESCDateError.Create(SRes(@SLocalTimeZoneReadFailed));
+    raise EDateError.Create(SRes(@SLocalTimeZoneReadFailed));
   end;
 
   Result.FId := LDyn.TimeZoneKeyName;
@@ -1996,9 +1996,9 @@ begin
   end;
 end;
 
-function TSCTimeZone.Names: TSCTimeZoneNames;
+function TSCTimeZone.Names: TTimeZoneNames;
 begin
-  Result := Default(TSCTimeZoneNames);
+  Result := Default(TTimeZoneNames);
   Result.Id := FId;
 
   var LReg := TRegistry.Create(KEY_READ);
@@ -2035,7 +2035,7 @@ begin
   FillChar(Result, SizeOf(Result), 0);
   if not GetTimeZoneInformationForYear(AYear, @LDyn, Result) then
   begin
-    raise ESCDateError.Create(SRes(@STimeZoneRuleReadFailed, [FId, AYear]));
+    raise EDateError.Create(SRes(@STimeZoneRuleReadFailed, [FId, AYear]));
   end;
 end;
 
@@ -2055,7 +2055,7 @@ begin
 
   if not SystemTimeToTzSpecificLocalTime(@LInfo, LUtcSys, LLocalSys) then
   begin
-    raise ESCDateError.Create(SRes(@SUtcToLocalConversionFailed, [FId]));
+    raise EDateError.Create(SRes(@SUtcToLocalConversionFailed, [FId]));
   end;
 
   Result := SystemTimeToDateTime(LLocalSys);
@@ -2071,7 +2071,7 @@ begin
 
   if not TzSpecificLocalTimeToSystemTime(@LInfo, LLocalSys, LUtcSys) then
   begin
-    raise ESCDateError.Create(SRes(@SLocalToUtcConversionFailed, [FId]));
+    raise EDateError.Create(SRes(@SLocalToUtcConversionFailed, [FId]));
   end;
 
   Result := SystemTimeToDateTime(LUtcSys);
@@ -2105,9 +2105,9 @@ begin
   Result := GetUtcOffsetMinutes(ALocal) <> -(LInfo.Bias + LInfo.StandardBias);
 end;
 
-function TSCTimeZone.ToDateTimeOffset(const ALocal: TDateTime): TSCDateTimeOffset;
+function TSCTimeZone.ToDateTimeOffset(const ALocal: TDateTime): TDateTimeOffset;
 begin
-  Result := TSCDateTimeOffset.Create(ALocal, GetUtcOffsetMinutes(ALocal));
+  Result := TDateTimeOffset.Create(ALocal, GetUtcOffsetMinutes(ALocal));
 end;
 
 class function TSCTimeZone.ConvertTime(const ALocal: TDateTime;

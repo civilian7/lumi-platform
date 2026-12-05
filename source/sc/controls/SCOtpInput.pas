@@ -118,19 +118,19 @@ type
 
     // ISCAccessible — UIA 편집 컨트롤(urEdit + Value 패턴). 코드 문자열을 값으로 읽고 쓴다.
     /// <summary>UIA 역할. OTP 는 키보드 입력을 받는 편집 컨트롤이므로 urEdit.</summary>
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA 이름. Hint 우선, 없으면 컴포넌트 Name 폴백.</summary>
     function  UIAName: string;
     /// <summary>UIA 값. 현재 입력된 인증코드 문자열(마스킹과 무관하게 실제 Text).</summary>
     function  UIAValue: string;
     /// <summary>지원 패턴. Value 패턴만 광고한다.</summary>
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     /// <summary>UIA 활성화 상태(Enabled).</summary>
     function  UIAEnabled: Boolean;
     /// <summary>Invoke 패턴 미광고 — 무동작.</summary>
     procedure UIAInvoke;
     /// <summary>Toggle 패턴 미광고 — 항상 utOff.</summary>
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     /// <summary>Toggle 패턴 미광고 — 무동작.</summary>
     procedure UIAToggle;
     /// <summary>읽기 전용 여부. ReadOnly 이거나 비활성이면 True.</summary>
@@ -139,7 +139,7 @@ type
     /// <param name="AValue">설정할 인증코드 문자열.</param>
     procedure UIASetValue(const AValue: string);
     /// <summary>내부 하위 요소 없음 — 빈 배열.</summary>
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     /// <summary>내부 요소 없음 — 무동작.</summary>
     procedure UIAElementInvoke(const AId: Integer);
     /// <summary>내부 요소 없음 — 무동작.</summary>
@@ -153,7 +153,7 @@ type
     /// <summary>토글 가능한 내부 요소 없음 — 무동작.</summary>
     procedure UIAElementToggle(const AId: Integer);
     /// <summary>RangeValue 패턴 미광고 — 기본값 반환.</summary>
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     /// <summary>RangeValue 패턴 미광고 — 무동작.</summary>
     procedure UIARangeSetValue(const AValue: Double);
     /// <summary>ExpandCollapse 패턴 미광고 — False.</summary>
@@ -902,7 +902,7 @@ begin
   end;
 end;
 
-function TOtpInput.UIAElements: TSCUIAElements;
+function TOtpInput.UIAElements: TUIAElements;
 begin
   // 각 자리 박스는 자체 UIA 요소로 노출하지 않는다(값 하나로 충분).
   Result := nil;
@@ -958,15 +958,15 @@ begin
   end;
 end;
 
-function TOtpInput.UIAPatterns: TSCUIAPatterns;
+function TOtpInput.UIAPatterns: TUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TOtpInput.UIARange: TSCUIARange;
+function TOtpInput.UIARange: TUIARange;
 begin
   // RangeValue 패턴 미광고 — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TOtpInput.UIARangeSetValue(const AValue: Double);
@@ -979,7 +979,7 @@ begin
   Result := FReadOnly or (not Enabled);
 end;
 
-function TOtpInput.UIARole: TSCUIARole;
+function TOtpInput.UIARole: TUIARole;
 begin
   Result := urEdit;
 end;
@@ -1011,7 +1011,7 @@ begin
   // Toggle 패턴 미광고(no-op).
 end;
 
-function TOtpInput.UIAToggleState: TSCUIAToggle;
+function TOtpInput.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;

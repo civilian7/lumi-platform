@@ -23,9 +23,9 @@ uses
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCQuickJSBridgeItems: array[0..9] of TSCResStringItem;
-  CSCQuickJSClassesItems: array[0..6] of TSCResStringItem;
-  CSCQuickJSEngineItems: array[0..1] of TSCResStringItem;
+  CSCQuickJSBridgeItems: array[0..9] of TResStringItem;
+  CSCQuickJSClassesItems: array[0..6] of TResStringItem;
+  CSCQuickJSEngineItems: array[0..1] of TResStringItem;
 
 procedure FillTables;
 begin

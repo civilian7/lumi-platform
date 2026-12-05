@@ -653,24 +653,24 @@ type
     function  ItemAutoWidth(const AItem: TBarItem): Boolean; override;
 
     // ISCAccessible — UIA(툴바: urToolBar + 툴 항목 urButton Invoke) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1592,24 +1592,24 @@ type
     function  WantKeyDlgCode: Word; override;
 
     // ISCAccessible — UIA(메뉴바: urMenuBar + 최상위 항목 urMenuItem Invoke/ExpandCollapse) 노출.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -5929,7 +5929,7 @@ begin
     LHint := ToolItemHint(TToolItem(LItem));
 
     { 간단히 보기 — <hr> 이후 상세 설명을 잘라 제목 + 단축키만 표시 }
-    if SameText(TSCSettings.Instance.GetStr('general', 'tooltipMode', 'detailed'),
+    if SameText(TSettings.Instance.GetStr('general', 'tooltipMode', 'detailed'),
        'simple') then
     begin
       LHrPos := Pos('<hr>', LHint);
@@ -5955,7 +5955,7 @@ end;
 
 {$REGION 'TToolBar UIA'}
 
-function TToolBar.UIARole: TSCUIARole;
+function TToolBar.UIARole: TUIARole;
 begin
   Result := urToolBar;
 end;
@@ -5975,7 +5975,7 @@ begin
   Result := '';
 end;
 
-function TToolBar.UIAPatterns: TSCUIAPatterns;
+function TToolBar.UIAPatterns: TUIAPatterns;
 begin
   // 툴바 루트는 컨테이너 — 자체 패턴 없음(각 툴 항목이 Invoke 를 노출).
   Result := [];
@@ -5991,7 +5991,7 @@ begin
   // 툴바 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TToolBar.UIAToggleState: TSCUIAToggle;
+function TToolBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -6011,9 +6011,9 @@ begin
   // no-op.
 end;
 
-function TToolBar.UIAElements: TSCUIAElements;
+function TToolBar.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -6023,7 +6023,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to LItems.Count - 1 do
     begin
@@ -6046,7 +6046,7 @@ begin
 
       { 이름은 AccessibleName → 캡션 → Hint → Name(식별자) 순.
         주의: Hint 는 HTML 이 섞인 표현 문자열이라 이름으로 삼기엔 부적합하다 — 그래서
-        폴백으로만 쓰고, 태그는 TSCUIAProvider 가 넘길 때 걷는다. }
+        폴백으로만 쓰고, 태그는 TUIAProvider 가 넘길 때 걷는다. }
       var LName := LItem.AccessibleName;
 
       if LName = '' then
@@ -6067,12 +6067,12 @@ begin
       var LTopLeft := ClientToScreen(LItem.Bounds.TopLeft);
       var LBotRight := ClientToScreen(LItem.Bounds.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urButton;
       LElement.Name := LName;
       LElement.Value := '';
-      { 주의: 항목 Name 을 AutomationId 로 낸다 — 컨트롤은 TSCUIAProvider 가 컴포넌트 Name 으로 폴백하지만
+      { 주의: 항목 Name 을 AutomationId 로 낸다 — 컨트롤은 TUIAProvider 가 컴포넌트 Name 으로 폴백하지만
         항목은 컬렉션 항목이라 그 길을 타지 않는다 — 이것이 없으면 앱이 이름을 지어 줘도 자동화가
         지목할 수 없다. 비어 있으면 보고하지 않는다. }
       LElement.AutomationId := LItem.Name;
@@ -6459,9 +6459,9 @@ begin
   Invalidate;
 end;
 
-function TToolBar.UIARange: TSCUIARange;
+function TToolBar.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TToolBar.UIARangeSetValue(const AValue: Double);
@@ -7437,7 +7437,7 @@ end;
 
 {$REGION 'TMenuBar UIA'}
 
-function TMenuBar.UIARole: TSCUIARole;
+function TMenuBar.UIARole: TUIARole;
 begin
   Result := urMenuBar;
 end;
@@ -7457,7 +7457,7 @@ begin
   Result := '';
 end;
 
-function TMenuBar.UIAPatterns: TSCUIAPatterns;
+function TMenuBar.UIAPatterns: TUIAPatterns;
 begin
   // 메뉴바 루트는 컨테이너 — 자체 패턴 없음(각 메뉴 항목이 Invoke/ExpandCollapse 를 노출).
   Result := [];
@@ -7473,7 +7473,7 @@ begin
   // 메뉴바 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TMenuBar.UIAToggleState: TSCUIAToggle;
+function TMenuBar.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -7493,9 +7493,9 @@ begin
   // no-op.
 end;
 
-function TMenuBar.UIAElements: TSCUIAElements;
+function TMenuBar.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -7510,7 +7510,7 @@ begin
     DoItemLayout;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -7523,7 +7523,7 @@ begin
       var LTopLeft := ClientToScreen(LItem.Bounds.TopLeft);
       var LBotRight := ClientToScreen(LItem.Bounds.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urMenuItem;
       LElement.Name := SCUIACaptionName(LItem.Caption);
@@ -7630,9 +7630,9 @@ begin
   // no-op.
 end;
 
-function TMenuBar.UIARange: TSCUIARange;
+function TMenuBar.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TMenuBar.UIARangeSetValue(const AValue: Double);

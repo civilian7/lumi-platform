@@ -39,7 +39,7 @@ type
     procedure GitRefresh;
     function GitRelative(const APath: string): string;
     { the editor's margin: the lines that differ from the last commit (git diff -U0 HEAD; a new file: all) }
-    procedure GitMarkLines(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure GitMarkLines(AEditor: TCodeEditor; const AFileName: string);
     procedure GitShowDiff(AIndex: Integer);
     function GitCommit(const AMessage: string): Boolean;
     { the local branches (the current one marked by GitBranch's start) }
@@ -232,11 +232,11 @@ begin
     Panel.Text := GitBranch;
   { the open units' margins }
   for var Index := 0 to Shell.Tabs.PageCount - 1 do
-    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-      GitMarkLines(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TCodeEditor) then
+      GitMarkLines(TCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
 end;
 
-procedure TIdeGit.GitMarkLines(AEditor: TSCCodeEditor; const AFileName: string);
+procedure TIdeGit.GitMarkLines(AEditor: TCodeEditor; const AFileName: string);
 begin
   if (GitRoot = '') or (AEditor = nil) or not FileExists(AFileName) then
     Exit;

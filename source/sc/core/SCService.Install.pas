@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   서비스 설치·제거와 제어 CLI. <c>TSCService</c> 가 <c>--install</c> 류 인자를
+///   서비스 설치·제거와 제어 CLI. <c>TService</c> 가 <c>--install</c> 류 인자를
 ///   보면 이 유닛이 <c>initialization</c> 에서 등록한 처리기를 부른다.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ type
   /// <summary>서비스 하나의 조회 결과.</summary>
   /// <remarks>주의: <c>DisplayName</c>·<c>BinaryPath</c> 는 <c>Query</c> 가 채우지 않는다 —
   ///   그 둘은 <c>QueryServiceConfig</c> 가 필요해 목록 조회에서만 쓴다.</remarks>
-  TSCServiceListItem = record
+  TServiceListItem = record
     ServiceName: string;
     DisplayName: string;
     BinaryPath: string;
@@ -31,7 +31,7 @@ type
   end;
 
   /// <summary>SCM 에 서비스를 등록·삭제한다.</summary>
-  TSCServiceInstaller = class
+  TServiceInstaller = class
   public
     /// <summary>서비스를 SCM 에 등록하고 데이터 폴더를 만듭니다.</summary>
     /// <param name="AService">이름·표시 이름·데이터 폴더를 가진 서비스 인스턴스.</param>
@@ -40,7 +40,7 @@ type
     ///   설정에 실패했으면 <c>True</c>. 서비스 등록 자체는 성공한 상태입니다.</param>
     /// <returns><c>SC_SVC_OK</c> 또는 <c>SC_SVC_*</c> 오류 코드.</returns>
     /// <remarks>주의: 관리자 권한이 필요하다 — 없으면 <c>SC_SVC_ACCESS_DENIED</c>.</remarks>
-    class function Install(AService: TSCService; const AOptions: TSCServiceInstallOptions;
+    class function Install(AService: TService; const AOptions: TServiceInstallOptions;
       out AConfigIncomplete: Boolean): Integer; static;
 
     /// <summary>서비스를 SCM 에서 지웁니다.</summary>
@@ -51,7 +51,7 @@ type
   end;
 
   /// <summary>등록된 서비스를 시작·정지·조회한다.</summary>
-  TSCServiceControl = class
+  TServiceControl = class
   public
     /// <summary>이 실행 파일로 등록된 서비스를 전부 나열합니다.</summary>
     /// <param name="AExePath">기준이 될 exe 경로 (보통 <c>ParamStr(0)</c>).</param>
@@ -64,13 +64,13 @@ type
     ///   못했거나 열거가 거부돼도 결과는 빈 배열이다. 반드시 <c>AResult</c> 를 먼저
     ///   본다. 이것을 빠뜨려 「권한 없음」이 「등록된 서비스 없음 + 종료 코드 0」으로
     ///   보이던 것이 이 파라미터가 생긴 이유다.</para></remarks>
-    class function List(const AExePath: string; out AResult: Integer): TArray<TSCServiceListItem>; static;
+    class function List(const AExePath: string; out AResult: Integer): TArray<TServiceListItem>; static;
 
     /// <summary>현재 상태와 PID 를 읽습니다.</summary>
     /// <param name="AServiceName">조회할 서비스 이름.</param>
     /// <param name="AItem">결과. 실패해도 <c>ServiceName</c> 은 채워집니다.</param>
     /// <returns><c>SC_SVC_OK</c> 또는 <c>SC_SVC_*</c> 오류 코드.</returns>
-    class function Query(const AServiceName: string; out AItem: TSCServiceListItem): Integer; static;
+    class function Query(const AServiceName: string; out AItem: TServiceListItem): Integer; static;
 
     /// <summary>정지시킨 뒤 다시 시작합니다.</summary>
     /// <param name="AServiceName">대상 서비스 이름.</param>
@@ -101,7 +101,7 @@ type
     ///   프로세스와 같은 세션의 아무 프로세스나 열 수 있다(사양서 15.2절).
     ///   <para>주의: 신호를 준 다음에는 그 이름의 커널 객체가 <b>사라지는 것</b>으로
     ///   정리 완료를 잰다 — 그 이벤트를 연 유일한 핸들은 백그라운드 프로세스
-    ///   자신이고, <c>TSCService.RunBackground</c> 는 <c>InternalStop</c> 을
+    ///   자신이고, <c>TService.RunBackground</c> 는 <c>InternalStop</c> 을
     ///   끝낸 뒤에야 그 핸들을 닫는다(<c>SCService.pas</c> 참조). 그래서 객체가
     ///   없어졌다는 것은 신호만 받은 것이 아니라 정리까지 끝났다는 뜻이다.</para>
     /// </remarks>
@@ -109,7 +109,7 @@ type
   end;
 
   /// <summary>현재 프로세스의 관리자 권한을 확인하고, 필요하면 UAC 로 승격해 다시 띄운다.</summary>
-  TSCServiceElevate = class
+  TServiceElevate = class
   public
     /// <summary>현재 프로세스가 Administrators 그룹 토큰으로 실행 중인지 확인합니다.</summary>
     /// <returns>관리자 권한이면 <c>True</c>. SID 생성·조회에 실패해도 <c>False</c>.</returns>
@@ -252,7 +252,7 @@ begin
   Result := MapWin32Error(Winapi.Windows.GetLastError);
 end;
 
-function ParseStartType(const AText: string; ADefault: TSCServiceStartType): TSCServiceStartType;
+function ParseStartType(const AText: string; ADefault: TServiceStartType): TServiceStartType;
 begin
   var LText := AText.Trim.ToLower;
 
@@ -308,8 +308,8 @@ begin
 
   while Winapi.Windows.GetTickCount64 < LDeadline do
   begin
-    var LItem: TSCServiceListItem;
-    var LCode := TSCServiceControl.Query(AServiceName, LItem);
+    var LItem: TServiceListItem;
+    var LCode := TServiceControl.Query(AServiceName, LItem);
 
     if LCode <> SC_SVC_OK then
     begin
@@ -413,10 +413,10 @@ begin
   end;
 end;
 
-{$REGION 'TSCServiceInstaller'}
+{$REGION 'TServiceInstaller'}
 
-class function TSCServiceInstaller.Install(AService: TSCService;
-  const AOptions: TSCServiceInstallOptions; out AConfigIncomplete: Boolean): Integer;
+class function TServiceInstaller.Install(AService: TService;
+  const AOptions: TServiceInstallOptions; out AConfigIncomplete: Boolean): Integer;
 begin
   AConfigIncomplete := False;
 
@@ -568,7 +568,7 @@ begin
         Result := SC_SVC_OK;
       except
         // 주의: TDirectory.CreateDirectory 는 실패를 예외로 알린다. 그런데 여기는
-        //   CreateService 가 이미 성공한 뒤다 — 예외를 그대로 올리면 TSCService.Run
+        //   CreateService 가 이미 성공한 뒤다 — 예외를 그대로 올리면 TService.Run
         //   에 except 가 없어(try..finally 뿐) 예외가 .dpr 까지 빠져나가, 서비스는
         //   등록된 채 종료 코드도 없이 VCL 예외 대화상자가 뜬다. 코드로 답한다.
         on E: Exception do
@@ -586,7 +586,7 @@ begin
   end;
 end;
 
-class function TSCServiceInstaller.Uninstall(const AServiceName: string): Integer;
+class function TServiceInstaller.Uninstall(const AServiceName: string): Integer;
 begin
   var LMgr := Winapi.WinSvc.OpenSCManager(nil, nil, SC_MANAGER_CONNECT);
 
@@ -598,7 +598,7 @@ begin
   try
     { 주의: 도는 서비스는 먼저 멈춘다 — 그대로 지우면 삭제 「예약」만 되어 서비스가 계속 돌고, 곧이은 --install 이
       「이미 그 상태」로 끝나 재부팅 전까지 아무것도 설치되지 않았다. 이미 멈췄거나 멈추지 못해도 삭제는 시도한다. }
-    TSCServiceControl.Stop(AServiceName);
+    TServiceControl.Stop(AServiceName);
 
     // 주의: 삭제 접근권 상수의 이름은 _DELETE 다(Winapi.Windows.pas:1927). DELETE 는
     //   다른 이름과 겹쳐 밑줄이 붙었다.
@@ -671,10 +671,10 @@ begin
   end;
 end;
 
-{$REGION 'TSCServiceControl'}
+{$REGION 'TServiceControl'}
 
-class function TSCServiceControl.List(const AExePath: string;
-  out AResult: Integer): TArray<TSCServiceListItem>;
+class function TServiceControl.List(const AExePath: string;
+  out AResult: Integer): TArray<TServiceListItem>;
 begin
   Result := nil;
   AResult := SC_SVC_OK;
@@ -771,7 +771,7 @@ begin
           Continue;
         end;
 
-        var LItem: TSCServiceListItem;
+        var LItem: TServiceListItem;
         LItem.ServiceName := LName;
         LItem.DisplayName := string(LEntry.lpDisplayName);
         LItem.BinaryPath := LBinary;
@@ -788,10 +788,10 @@ begin
   end;
 end;
 
-class function TSCServiceControl.Query(const AServiceName: string;
-  out AItem: TSCServiceListItem): Integer;
+class function TServiceControl.Query(const AServiceName: string;
+  out AItem: TServiceListItem): Integer;
 begin
-  AItem := Default(TSCServiceListItem);
+  AItem := Default(TServiceListItem);
   AItem.ServiceName := AServiceName;
 
   var LMgr := Winapi.WinSvc.OpenSCManager(nil, nil, SC_MANAGER_CONNECT);
@@ -833,7 +833,7 @@ begin
   end;
 end;
 
-class function TSCServiceControl.Restart(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
+class function TServiceControl.Restart(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
 begin
   Result := Stop(AServiceName, ATimeoutMs);
 
@@ -846,7 +846,7 @@ begin
   Result := Start(AServiceName, ATimeoutMs);
 end;
 
-class function TSCServiceControl.Start(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
+class function TServiceControl.Start(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
 begin
   var LMgr := Winapi.WinSvc.OpenSCManager(nil, nil, SC_MANAGER_CONNECT);
 
@@ -882,7 +882,7 @@ begin
   Result := WaitForState(AServiceName, SERVICE_RUNNING, ATimeoutMs);
 end;
 
-class function TSCServiceControl.Stop(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
+class function TServiceControl.Stop(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
 begin
   var LMgr := Winapi.WinSvc.OpenSCManager(nil, nil, SC_MANAGER_CONNECT);
 
@@ -919,7 +919,7 @@ begin
   Result := WaitForState(AServiceName, SERVICE_STOPPED, ATimeoutMs);
 end;
 
-class function TSCServiceControl.StopBackground(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
+class function TServiceControl.StopBackground(const AServiceName: string; ATimeoutMs: Cardinal): Integer;
 begin
   var LName := SCBackgroundStopEventName(AServiceName);
   var LEvent := Winapi.Windows.OpenEvent(EVENT_MODIFY_STATE, False, PChar(LName));
@@ -1005,9 +1005,9 @@ begin
   Result := Trim(Copy(ARaw, LIndex, MaxInt));
 end;
 
-{$REGION 'TSCServiceElevate'}
+{$REGION 'TServiceElevate'}
 
-class function TSCServiceElevate.IsElevated: Boolean;
+class function TServiceElevate.IsElevated: Boolean;
 begin
   var LSid: PSID := nil;
 
@@ -1031,7 +1031,7 @@ begin
   end;
 end;
 
-class function TSCServiceElevate.Relaunch(out AExitCode: Integer; out AWin32Error: DWORD): Boolean;
+class function TServiceElevate.Relaunch(out AExitCode: Integer; out AWin32Error: DWORD): Boolean;
 begin
   AExitCode := SC_SVC_ACCESS_DENIED;
   AWin32Error := 0;
@@ -1110,7 +1110,7 @@ const
   // 승격된 자식이 부모에게 문장을 건네는 통로. 인스턴스 데이터 폴더에 둔다.
   SC_ELEVATED_NOTICE_FILE = 'elevated-notice.txt';
 
-function ElevatedNoticePath(AService: TSCService): string;
+function ElevatedNoticePath(AService: TService): string;
 begin
   Result := System.IOUtils.TPath.Combine(AService.DataDir, SC_ELEVATED_NOTICE_FILE);
 end;
@@ -1180,11 +1180,11 @@ end;
 //   사라지므로 부모에게는 종료 코드밖에 남지 않는데, 그것만으로는 「부가 설정이
 //   일부 실패한 설치」와 「온전한 설치」가 구별되지 않는다(양쪽 다 0). 부모가
 //   HandleCommand 의 승격 갈래에서 이 파일을 읽어 자기 콘솔로 옮긴다.
-procedure CommandOut(AService: TSCService; const AText: string);
+procedure CommandOut(AService: TService; const AText: string);
 begin
   AService.WriteOut(AText);
 
-  if not TSCCommandLine.Instance.HasFlag('elevated') then
+  if not TCommandLine.Instance.HasFlag('elevated') then
   begin
     Exit;
   end;
@@ -1215,7 +1215,7 @@ begin
   Result := Copy(AText, 1, AWidth - 1) + '…';
 end;
 
-function HandleCommand(AService: TSCService): Integer;
+function HandleCommand(AService: TService): Integer;
 
   // 주의: 관리자 권한으로 자신을 다시 실행하고, 종료 코드와 자식이 남긴 안내 문장을
   //   그대로 옮겨 반환한다. install/uninstall/start/restart 앞의 공통 관문과
@@ -1232,7 +1232,7 @@ function HandleCommand(AService: TSCService): Integer;
 
     var LLaunchedAt := Now;
 
-    if not TSCServiceElevate.Relaunch(LChildCode, LWin32Error) then
+    if not TServiceElevate.Relaunch(LChildCode, LWin32Error) then
     begin
       // ERROR_CANCELLED 만 「거부」다 — 그 외 번호를 같은 문장으로 뭉개면
       // 셸 연결이 깨졌거나 AppInfo 서비스가 죽은 경우를 오진단하게 된다.
@@ -1274,7 +1274,7 @@ begin
   //   않은 오류를 옛 번호로 설명하면 사람을 엉뚱한 데로 보낸다.
   ClearLastWin32;
 
-  var LCmd := TSCCommandLine.Instance;
+  var LCmd := TCommandLine.Instance;
 
   // 주의: 승격된 자식은 표식을 빈 채로 시작한다. CommandOut 은 덧붙이기만 하고
   //   지우는 것은 부모뿐인데, 표준 사용자인 부모는 관리자 자식이 만든 파일을 지우지
@@ -1296,14 +1296,14 @@ begin
   var LNeedsAdmin := LCmd.HasFlag('install') or LCmd.HasFlag('uninstall')
     or LCmd.HasFlag('start') or LCmd.HasFlag('restart');
 
-  if LNeedsAdmin and not TSCServiceElevate.IsElevated and not LCmd.HasFlag('elevated') then
+  if LNeedsAdmin and not TServiceElevate.IsElevated and not LCmd.HasFlag('elevated') then
   begin
     Exit(RelaunchElevatedAndReport);
   end;
 
   if LCmd.HasFlag('install') then
   begin
-    var LOptions := Default(TSCServiceInstallOptions);
+    var LOptions := Default(TServiceInstallOptions);
     LOptions.Instance := AService.Instance;
     LOptions.DisplayName := LCmd.GetValue('display');
     LOptions.Description := LCmd.GetValue('description', AService.Description);
@@ -1313,7 +1313,7 @@ begin
     LOptions.StartType := ParseStartType(LCmd.GetValue('start-type'), sstAutoDelayed);
 
     var LConfigIncomplete := False;
-    Result := TSCServiceInstaller.Install(AService, LOptions, LConfigIncomplete);
+    Result := TServiceInstaller.Install(AService, LOptions, LConfigIncomplete);
     var LMsg := DescribeResult('설치', AService.ServiceName, Result, LastWin32);
 
     // 등록 자체는 성공했지만 설명·지연 시작·복구 동작·프리셧다운 중 하나가 빠졌다 —
@@ -1330,7 +1330,7 @@ begin
 
   if LCmd.HasFlag('uninstall') then
   begin
-    Result := TSCServiceInstaller.Uninstall(AService.ServiceName);
+    Result := TServiceInstaller.Uninstall(AService.ServiceName);
     CommandOut(AService, DescribeResult('제거', AService.ServiceName, Result, LastWin32));
 
     Exit;
@@ -1338,7 +1338,7 @@ begin
 
   if LCmd.HasFlag('start') then
   begin
-    Result := TSCServiceControl.Start(AService.ServiceName);
+    Result := TServiceControl.Start(AService.ServiceName);
     CommandOut(AService, DescribeResult('시작', AService.ServiceName, Result, LastWin32));
 
     Exit;
@@ -1346,13 +1346,13 @@ begin
 
   if LCmd.HasFlag('stop') then
   begin
-    Result := TSCServiceControl.Stop(AService.ServiceName);
+    Result := TServiceControl.Stop(AService.ServiceName);
 
     // 주의: SCM 에 그런 서비스가 없으면 백그라운드로 도는 것을 찾는다 — 사용자는
     //   동사 하나(--stop)만 기억하면 된다. 어느 경로로 멈췄는지는 문장으로 밝힌다.
     if Result = SC_SVC_NOT_FOUND then
     begin
-      var LBgResult := TSCServiceControl.StopBackground(AService.ServiceName);
+      var LBgResult := TServiceControl.StopBackground(AService.ServiceName);
 
       if LBgResult = SC_SVC_OK then
       begin
@@ -1377,7 +1377,7 @@ begin
     // 주의: --stop 은 사전 승격 대상에서 뺐다(위 LNeedsAdmin 참조) — 백그라운드
     //   정지는 관리자 권한이 필요 없어야 하기 때문이다. 그래서 「진짜 서비스인데
     //   권한이 없다」로 판명된 지금에야 승격을 시도한다.
-    if (Result = SC_SVC_ACCESS_DENIED) and not TSCServiceElevate.IsElevated and not LCmd.HasFlag('elevated') then
+    if (Result = SC_SVC_ACCESS_DENIED) and not TServiceElevate.IsElevated and not LCmd.HasFlag('elevated') then
     begin
       Exit(RelaunchElevatedAndReport);
     end;
@@ -1389,7 +1389,7 @@ begin
 
   if LCmd.HasFlag('restart') then
   begin
-    Result := TSCServiceControl.Restart(AService.ServiceName);
+    Result := TServiceControl.Restart(AService.ServiceName);
     CommandOut(AService, DescribeResult('재시작', AService.ServiceName, Result, LastWin32));
 
     Exit;
@@ -1397,8 +1397,8 @@ begin
 
   if LCmd.HasFlag('status') then
   begin
-    var LItem: TSCServiceListItem;
-    Result := TSCServiceControl.Query(AService.ServiceName, LItem);
+    var LItem: TServiceListItem;
+    Result := TServiceControl.Query(AService.ServiceName, LItem);
 
     if Result = SC_SVC_OK then
     begin
@@ -1416,7 +1416,7 @@ begin
   if LCmd.HasFlag('list') then
   begin
     var LListCode := SC_SVC_OK;
-    var LItems := TSCServiceControl.List(ParamStr(0), LListCode);
+    var LItems := TServiceControl.List(ParamStr(0), LListCode);
 
     // 주의: 빈 배열은 「없다」가 아니다 — SCM 을 열지 못했거나 열거가 거부돼도 빈
     //   배열이 온다. 먼저 코드를 본다. 이것이 없던 동안 --list 는 권한 없음을

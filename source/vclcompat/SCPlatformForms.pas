@@ -1,4 +1,4 @@
-unit SCPlatformForms;
+﻿unit SCPlatformForms;
 
 { What SC's units - written for the VCL - use from Vcl.Forms, on the
   platform's UI.Forms. FPC (MoonCompiler) only; the SC port build aliases
@@ -304,7 +304,7 @@ type
 
   { Delphi's form translucency (a layered window) }
   { inherits the control helper: a helper for TForm would hide it otherwise }
-  TSCFormHelper = class helper(TSCControlHelper) for UI.Forms.TForm
+  TFormHelper = class helper(TControlHelper) for UI.Forms.TForm
   private
     function GetAlphaBlend: Boolean;
     procedure SetAlphaBlend(AValue: Boolean);
@@ -314,7 +314,7 @@ type
     property AlphaBlend: Boolean read GetAlphaBlend write SetAlphaBlend;
     property AlphaBlendValue: Byte read GetAlphaBlendValue write SetAlphaBlendValue;
   end;
-  TSCApplicationHelper = class helper for UI.Forms.TApplication
+  TApplicationHelper = class helper for UI.Forms.TApplication
   private
     function GetVclShortCut: TShortCutEvent;
     procedure SetVclShortCut(AValue: TShortCutEvent);
@@ -1147,7 +1147,7 @@ begin
   FCursors[High(FCursors)].Cursor := ACursor;
   FCursors[High(FCursors)].Handle := AHandle;
 end;
-{ ---- TSCApplicationHelper ---- }
+{ ---- TApplicationHelper ---- }
 
 type
   { turns the platform's shortcut (key, shift) into Delphi's TWMKey }
@@ -1195,12 +1195,12 @@ var
   { the hint window ActivateHint shows }
   AppHintWindow: THintWindow;
 
-function TSCApplicationHelper.Handle: HWND;
+function TApplicationHelper.Handle: HWND;
 begin
   Result := 0;
 end;
 
-procedure TSCApplicationHelper.HandleException(Sender: TObject);
+procedure TApplicationHelper.HandleException(Sender: TObject);
 begin
   if Sender is Exception then
     inherited HandleException(Exception(Sender))
@@ -1208,14 +1208,14 @@ begin
     inherited HandleException(Exception(ExceptObject));
 end;
 
-function TSCApplicationHelper.MainForm: TForm;
+function TApplicationHelper.MainForm: TForm;
 begin
   { Delphi's is a TForm; an SC main form derives from TCustomForm - same layout }
   var Form := PlatformMainForm;
   Result := if Form is TCustomForm then TForm(Form) else nil;
 end;
 
-function TSCApplicationHelper.GetIcon: TIcon;
+function TApplicationHelper.GetIcon: TIcon;
 begin
   if not Assigned(AppIcon) then
   begin
@@ -1225,59 +1225,59 @@ begin
   Result := AppIcon;
 end;
 
-procedure TSCApplicationHelper.SetIcon(AValue: TIcon);
+procedure TApplicationHelper.SetIcon(AValue: TIcon);
 begin
   GetIcon.Assign(AValue);
 end;
 
-function TSCApplicationHelper.GetHint: string;
+function TApplicationHelper.GetHint: string;
 begin
   Result := AppHint;
 end;
 
-procedure TSCApplicationHelper.SetHint(const AValue: string);
+procedure TApplicationHelper.SetHint(const AValue: string);
 begin
   AppHint := AValue;
   if Assigned(AppOnHint) then
     AppOnHint(Self);
 end;
 
-function TSCApplicationHelper.GetOnHint: TNotifyEvent;
+function TApplicationHelper.GetOnHint: TNotifyEvent;
 begin
   Result := AppOnHint;
 end;
 
-procedure TSCApplicationHelper.SetOnHint(AValue: TNotifyEvent);
+procedure TApplicationHelper.SetOnHint(AValue: TNotifyEvent);
 begin
   AppOnHint := AValue;
 end;
 
-function TSCApplicationHelper.GetHintPause: Integer;
+function TApplicationHelper.GetHintPause: Integer;
 begin
   Result := AppHintPause;
 end;
 
-procedure TSCApplicationHelper.SetHintPause(AValue: Integer);
+procedure TApplicationHelper.SetHintPause(AValue: Integer);
 begin
   AppHintPause := AValue;
 end;
 
-function TSCApplicationHelper.GetHintHidePause: Integer;
+function TApplicationHelper.GetHintHidePause: Integer;
 begin
   Result := AppHintHidePause;
 end;
 
-procedure TSCApplicationHelper.SetHintHidePause(AValue: Integer);
+procedure TApplicationHelper.SetHintHidePause(AValue: Integer);
 begin
   AppHintHidePause := AValue;
 end;
 
-function TSCApplicationHelper.GetMainFormOnTaskBar: Boolean;
+function TApplicationHelper.GetMainFormOnTaskBar: Boolean;
 begin
   Result := AppMainFormOnTaskBar;
 end;
 
-procedure TSCApplicationHelper.SetMainFormOnTaskBar(AValue: Boolean);
+procedure TApplicationHelper.SetMainFormOnTaskBar(AValue: Boolean);
 begin
   AppMainFormOnTaskBar := AValue;
 end;
@@ -1310,7 +1310,7 @@ begin
     Result := Control;
 end;
 
-procedure TSCApplicationHelper.ActivateHint(const ACursorPos: TPoint);
+procedure TApplicationHelper.ActivateHint(const ACursorPos: TPoint);
 begin
   var Control := ControlAtScreen(ACursorPos);
   while Assigned(Control) and (Control.Hint = '') do
@@ -1328,20 +1328,20 @@ begin
   AppHintWindow.ActivateHint(Area, Text);
 end;
 
-procedure TSCApplicationHelper.HideHint;
+procedure TApplicationHelper.HideHint;
 begin
   if Assigned(AppHintWindow) then
     AppHintWindow.ReleaseHandle;
 end;
 
-procedure TSCApplicationHelper.Minimize;
+procedure TApplicationHelper.Minimize;
 begin
   var Main := UI.Forms.TForm(PlatformMainForm);
   if Assigned(Main) and (Main.Handle <> 0) then
     ShowWindow(Main.Handle, SW_MINIMIZE);
 end;
 
-procedure TSCApplicationHelper.Restore;
+procedure TApplicationHelper.Restore;
 begin
   var Main := UI.Forms.TForm(PlatformMainForm);
   if Assigned(Main) and (Main.Handle <> 0) then
@@ -1349,25 +1349,25 @@ begin
 end;
 
 { the VCL's work-around for owned top-most windows: nothing to do here }
-procedure TSCApplicationHelper.NormalizeTopMosts;
+procedure TApplicationHelper.NormalizeTopMosts;
 begin
 end;
 
-procedure TSCApplicationHelper.UpdateVisible;
+procedure TApplicationHelper.UpdateVisible;
 begin
 end;
 
-function TSCApplicationHelper.MessageBox(Text, Caption: PChar; Flags: Longint): Integer;
+function TApplicationHelper.MessageBox(Text, Caption: PChar; Flags: Longint): Integer;
 begin
   Result := MessageBoxW(GetActiveWindow, Text, Caption, Flags);
 end;
 
-function TSCApplicationHelper.GetVclShortCut: TShortCutEvent;
+function TApplicationHelper.GetVclShortCut: TShortCutEvent;
 begin
   Result := if Assigned(ShortCutBridge) then ShortCutBridge.Handler else nil;
 end;
 
-procedure TSCApplicationHelper.SetVclShortCut(AValue: TShortCutEvent);
+procedure TApplicationHelper.SetVclShortCut(AValue: TShortCutEvent);
 begin
   if not Assigned(ShortCutBridge) then
   begin
@@ -1378,19 +1378,19 @@ begin
   ShortCutBridge.Handler := AValue;
 end;
 
-procedure TSCApplicationHelper.CancelHint;
+procedure TApplicationHelper.CancelHint;
 begin
   HideHint;
 end;
 
-{ ---- TSCFormHelper ---- }
+{ ---- TFormHelper ---- }
 
-function TSCFormHelper.GetAlphaBlend: Boolean;
+function TFormHelper.GetAlphaBlend: Boolean;
 begin
   Result := (Handle <> 0) and (GetWindowLongW(Handle, GWL_EXSTYLE) and WS_EX_LAYERED <> 0);
 end;
 
-procedure TSCFormHelper.SetAlphaBlend(AValue: Boolean);
+procedure TFormHelper.SetAlphaBlend(AValue: Boolean);
 begin
   if Handle = 0 then
     Exit;
@@ -1404,7 +1404,7 @@ begin
     SetLayeredWindowAttributes(Handle, 0, 255, LWA_ALPHA);
 end;
 
-function TSCFormHelper.GetAlphaBlendValue: Byte;
+function TFormHelper.GetAlphaBlendValue: Byte;
 var
   Key: COLORREF;
   Alpha: Byte;
@@ -1415,7 +1415,7 @@ begin
     Result := Alpha;
 end;
 
-procedure TSCFormHelper.SetAlphaBlendValue(AValue: Byte);
+procedure TFormHelper.SetAlphaBlendValue(AValue: Byte);
 begin
   if not GetAlphaBlend then
     SetAlphaBlend(True);

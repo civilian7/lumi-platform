@@ -23,10 +23,10 @@ uses
 type
   /// <summary>이징 곡선 종류.</summary>
   /// <remarks>
-  ///   주의: 앞의 다섯은 <b>옛 <c>SCAnim.TSCEaseKind</c> 와 이름이 같다</b> — 쓰던 코드가
+  ///   주의: 앞의 다섯은 <b>옛 <c>SCAnim.TEaseKind</c> 와 이름이 같다</b> — 쓰던 코드가
   ///   그대로 컴파일되도록 일부러 맞췄다(값 순서는 달라도 되지만 이름은 유지).
   /// </remarks>
-  TSCEaseKind = (
+  TEaseKind = (
     ekLinear,
     ekOutQuad,
     ekInOutQuad,
@@ -59,7 +59,7 @@ type
   );
 
   /// <summary>이징 곡선의 종류를 표시용 영문 이름으로 변환한다.</summary>
-  TSCEaseKindHelper = record helper for TSCEaseKind
+  TEaseKindHelper = record helper for TEaseKind
     /// <summary>사람이 읽을 이름(디자인타임 목록·로그용).</summary>
     function ToString: string;
   end;
@@ -73,7 +73,7 @@ type
 ///   그 효과의 본질이다). 결과를 좌표·색에 그대로 쓸 때는 호출측이 범위를 감안해야 한다 —
 ///   색은 <see cref="SCLerpColor"/> 가 내부에서 clamp 하므로 안전하다.
 /// </remarks>
-function SCApplyEase(AKind: TSCEaseKind; AT: Single): Single;
+function SCApplyEase(AKind: TEaseKind; AT: Single): Single;
 
 /// <summary>두 값을 선형 보간합니다.</summary>
 /// <param name="AFrom">시작값.</param>
@@ -116,20 +116,20 @@ type
   ///   <see cref="Ease"/> 는 <b>직전 프레임에서 이 프레임까지</b>의 구간에 적용된다 —
   ///   첫 프레임의 Ease 는 앞 구간이 없으므로 쓰이지 않는다.
   /// </remarks>
-  TSCAnimKeyframe = record
+  TAnimKeyframe = record
     /// <summary>전체 시간 중 위치(0..1). 오름차순으로 넣어야 합니다.</summary>
     Time: Single;
     /// <summary>이 시점의 값.</summary>
     Value: Single;
     /// <summary>직전 프레임에서 여기까지의 이징.</summary>
-    Ease: TSCEaseKind;
+    Ease: TEaseKind;
   end;
 
 /// <summary>키프레임 하나를 만듭니다.</summary>
 /// <param name="ATime">전체 시간 중 위치(0..1).</param>
 /// <param name="AValue">이 시점의 값.</param>
 /// <param name="AEase">직전 프레임에서 여기까지의 이징.</param>
-function SCKeyframe(ATime, AValue: Single; AEase: TSCEaseKind = ekLinear): TSCAnimKeyframe;
+function SCKeyframe(ATime, AValue: Single; AEase: TEaseKind = ekLinear): TAnimKeyframe;
 
 /// <summary>
 ///   진행률 <paramref name="AT"/> 에서의 키프레임 값을 구합니다.
@@ -142,7 +142,7 @@ function SCKeyframe(ATime, AValue: Single; AEase: TSCEaseKind = ekLinear): TSCAn
 ///
 ///   범위 밖(첫 프레임 이전·마지막 이후)은 양 끝 값으로 자른다.
 /// </remarks>
-function SCEvalKeyframes(const AFrames: TArray<TSCAnimKeyframe>; AT: Single): Single;
+function SCEvalKeyframes(const AFrames: TArray<TAnimKeyframe>; AT: Single): Single;
 
 implementation
 
@@ -208,7 +208,7 @@ begin
   Result := N1 * LT * LT + 0.984375;
 end;
 
-function SCApplyEase(AKind: TSCEaseKind; AT: Single): Single;
+function SCApplyEase(AKind: TEaseKind; AT: Single): Single;
 begin
   var LT := Clamp01(AT);
 
@@ -409,7 +409,7 @@ begin
   end;
 end;
 
-function TSCEaseKindHelper.ToString: string;
+function TEaseKindHelper.ToString: string;
 begin
   case Self of
     ekLinear:        Result := 'Linear';
@@ -547,14 +547,14 @@ end;
 
 {$REGION '키프레임'}
 
-function SCKeyframe(ATime, AValue: Single; AEase: TSCEaseKind): TSCAnimKeyframe;
+function SCKeyframe(ATime, AValue: Single; AEase: TEaseKind): TAnimKeyframe;
 begin
   Result.Time := ATime;
   Result.Value := AValue;
   Result.Ease := AEase;
 end;
 
-function SCEvalKeyframes(const AFrames: TArray<TSCAnimKeyframe>; AT: Single): Single;
+function SCEvalKeyframes(const AFrames: TArray<TAnimKeyframe>; AT: Single): Single;
 begin
   if Length(AFrames) = 0 then
   begin

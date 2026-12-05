@@ -4,7 +4,7 @@
   유닛」도 이 유닛이 알 바가 아니다. 정하는 것은 <b>주고받는 모양</b>뿐이라, 편집기가 늘 때
   규칙이 딸려 오지 않고 규칙이 늘 때 편집기를 고치지 않는다.
 
-  주의: <b>베이스는 <c>TSCCodeEditor.OnLint</c>(익명 함수) 하나다.</b> 이 유닛은 그 위에 얹는
+  주의: <b>베이스는 <c>TCodeEditor.OnLint</c>(익명 함수) 하나다.</b> 이 유닛은 그 위에 얹는
   <b>편의 계층</b>이다 — 규칙이 여럿이고 이름·설정이 붙기 시작하면 익명 함수 하나로는
   모자라기 때문이다. <b>순서가 중요하다</b>: 편집기가 이 유닛을 알면 유닛 순환이 되므로,
   아는 쪽은 언제나 <b>이쪽</b>이다.
@@ -36,7 +36,7 @@ type
   ///   이것은 <b>검사 결과</b>다 — 결과는 걸러지고 정렬되고 목록에 남지만, 마커는 지금
   ///   보이는 것뿐이다. 하나로 합치면 「규칙 이름」 같은 결과 쪽 사정이 렌더 코드에 스민다.
   /// </remarks>
-  TSCLintIssue = record
+  TLintIssue = record
     /// <summary>문제가 있는 자리. <b>줄·칸 모두 1부터</b>다(마커와 같은 셈).</summary>
     Range: TEditorRange;
     /// <summary>얼마나 나쁜가 — 물결 밑줄 색과 거터 아이콘이 이것을 따른다.</summary>
@@ -53,7 +53,7 @@ type
   end;
 
   /// <summary>한 편집기의 린트 규칙 묶음.</summary>
-  ISCLinter = interface
+  ILinter = interface
     ['{2C7E5A14-9B36-4D8F-A0E1-6F5B4C3D2E19}']
     /// <summary>이 린터의 이름(로그·설정에 쓴다).</summary>
     function Name: string;
@@ -65,12 +65,12 @@ type
     ///   주의: <b>워커 스레드에서 불린다 — VCL 을 만지지 마라</b>(유닛 머리말).
     ///   편집기·폼·전역 상태를 읽지 말고 오로지 <paramref name="ALines"/> 만 본다.
     /// </remarks>
-    function Run(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TSCLintIssue>;
+    function Run(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TLintIssue>;
   end;
 
 /// <summary>린트 결과를 편집기가 그릴 마커로 옮긴다.</summary>
 /// <remarks>주의: 한 곳에만 둔다 — 두 벌이 되면 심각도나 좌표 셈이 언젠가 갈린다.</remarks>
-function SCLintIssuesToMarkers(const AIssues: TArray<TSCLintIssue>): TArray<TEditorMarker>;
+function SCLintIssuesToMarkers(const AIssues: TArray<TLintIssue>): TArray<TEditorMarker>;
 
 /// <summary>린터를 편집기에 물린다(<c>nil</c> 이면 뗀다).</summary>
 /// <param name="AEditor">물릴 편집기.</param>
@@ -79,11 +79,11 @@ function SCLintIssuesToMarkers(const AIssues: TArray<TSCLintIssue>): TArray<TEdi
 ///   주의: <b>편집기는 이 함수를 모른다</b> — 아는 쪽이 늘 이쪽이라야 유닛이 순환하지 않는다
 ///   (유닛 머리말).
 /// </remarks>
-procedure SCAttachLinter(AEditor: TSCCodeEditor; const ALinter: ISCLinter);
+procedure SCAttachLinter(AEditor: TCodeEditor; const ALinter: ILinter);
 
 implementation
 
-function SCLintIssuesToMarkers(const AIssues: TArray<TSCLintIssue>): TArray<TEditorMarker>;
+function SCLintIssuesToMarkers(const AIssues: TArray<TLintIssue>): TArray<TEditorMarker>;
 begin
   SetLength(Result, Length(AIssues));
 
@@ -115,7 +115,7 @@ begin
   end;
 end;
 
-procedure SCAttachLinter(AEditor: TSCCodeEditor; const ALinter: ISCLinter);
+procedure SCAttachLinter(AEditor: TCodeEditor; const ALinter: ILinter);
 begin
   if not Assigned(AEditor) then
   begin
@@ -130,7 +130,7 @@ begin
   end;
 
   { 주의: <b>인터페이스를 클로저가 잡는다</b> — 참조 카운트가 올라가므로 부르는 쪽이 지역 변수로
-    만든 린터를 놓아도 살아 있다. 이것이 <c>ISCLinter</c> 를 클래스가 아니라 인터페이스로 둔
+    만든 린터를 놓아도 살아 있다. 이것이 <c>ILinter</c> 를 클래스가 아니라 인터페이스로 둔
     까닭이다(수명을 부르는 쪽이 지키게 하면 반드시 한 곳을 빠뜨린다). }
   AEditor.OnLint :=
     function(const ALines: TArray<string>; const ACancelled: TFunc<Boolean>): TArray<TEditorMarker>

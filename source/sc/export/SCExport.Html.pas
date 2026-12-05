@@ -1,4 +1,4 @@
-﻿/// <summary>HTML 테이블 내보내기 라이터. 옵션(<c>TSCHtmlExportOptions.Document</c>)으로 스타일 입힌 문서로 감쌀 수 있다.</summary>
+﻿/// <summary>HTML 테이블 내보내기 라이터. 옵션(<c>THtmlExportOptions.Document</c>)으로 스타일 입힌 문서로 감쌀 수 있다.</summary>
 unit SCExport.Html;
 
 interface
@@ -15,11 +15,11 @@ uses
 {$ENDREGION}
 
 type
-  TSCHtmlExportFormat = class(TSCExportFormatBase)
+  THtmlExportFormat = class(TExportFormatBase)
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
 function HtmlEscape(const S: string): string;
@@ -27,17 +27,17 @@ begin
   Result := S.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;');
 end;
 
-function TSCHtmlExportFormat.FormatName: string;
+function THtmlExportFormat.FormatName: string;
 begin
   Result := 'html';
 end;
 
-function TSCHtmlExportFormat.FileExtension: string;
+function THtmlExportFormat.FileExtension: string;
 begin
   Result := 'html';
 end;
 
-procedure TSCHtmlExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure THtmlExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LEnc := AOptions.Encoding;
   if LEnc = nil then
@@ -125,6 +125,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCHtmlExportFormat.Create);
+  TDataExport.RegisterFormat(THtmlExportFormat.Create);
 
 end.

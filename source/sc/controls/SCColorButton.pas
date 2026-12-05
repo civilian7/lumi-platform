@@ -151,25 +151,25 @@ type
     procedure CopyCurrentColor;
 
     // ISCAccessible — UIA 색상 팔레트(urList + 스와치 urListItem). 항목 Invoke/Select=색 선택.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -249,24 +249,24 @@ type
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 색상 스와치 버튼(Value=현재 색 hex, Invoke=팔레트 팝업).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -943,7 +943,7 @@ begin
     LCopyIconSize, LCopyColor);
 end;
 
-function TColorPalette.UIARole: TSCUIARole;
+function TColorPalette.UIARole: TUIARole;
 begin
   Result := urList;
 end;
@@ -968,7 +968,7 @@ begin
   Result := FSelected;
 end;
 
-function TColorPalette.UIAPatterns: TSCUIAPatterns;
+function TColorPalette.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -983,7 +983,7 @@ begin
   // 팔레트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TColorPalette.UIAToggleState: TSCUIAToggle;
+function TColorPalette.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1003,7 +1003,7 @@ begin
   // no-op.
 end;
 
-function TColorPalette.UIAElements: TSCUIAElements;
+function TColorPalette.UIAElements: TUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 색 스와치 그리드를 값복사 스냅샷으로 반환한다.
   SetLength(Result, Length(FColors));
@@ -1013,7 +1013,7 @@ begin
     var LTopLeft := ClientToScreen(SwatchRect(I).TopLeft);
     var LBotRight := ClientToScreen(SwatchRect(I).BottomRight);
 
-    var LElement := Default(TSCUIAElement);
+    var LElement := Default(TUIAElement);
     LElement.Id := I;
     LElement.Role := urListItem;
     LElement.Name := Format('#%.2X%.2X%.2X', [GetRValue(LRgb), GetGValue(LRgb), GetBValue(LRgb)]);
@@ -1067,9 +1067,9 @@ begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TColorPalette.UIARange: TSCUIARange;
+function TColorPalette.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TColorPalette.UIARangeSetValue(const AValue: Double);
@@ -1416,7 +1416,7 @@ begin
       SCControlRadius(-1, FCurrentPPI) + MulDiv(1, FCurrentPPI, 96), Theme('accent'), 1.5);
 end;
 
-function TColorButton.UIARole: TSCUIARole;
+function TColorButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
@@ -1438,7 +1438,7 @@ begin
   Result := GetColorText;
 end;
 
-function TColorButton.UIAPatterns: TSCUIAPatterns;
+function TColorButton.UIAPatterns: TUIAPatterns;
 begin
   // UIAValue 가 현재 색상 hex 를 반환하므로 upValue 도 광고(읽기전용, UIAReadOnly=True).
   Result := [upInvoke, upValue];
@@ -1471,7 +1471,7 @@ begin
   end;
 end;
 
-function TColorButton.UIAToggleState: TSCUIAToggle;
+function TColorButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1491,7 +1491,7 @@ begin
   // upValue 는 읽기전용(UIAReadOnly=True)으로 광고 — 값 변경은 팔레트(Invoke)로만 가능, 무동작.
 end;
 
-function TColorButton.UIAElements: TSCUIAElements;
+function TColorButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1526,9 +1526,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TColorButton.UIARange: TSCUIARange;
+function TColorButton.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TColorButton.UIARangeSetValue(const AValue: Double);

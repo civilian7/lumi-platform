@@ -39,38 +39,38 @@ type
   /// <summary>
   ///   해시 알고리즘.
   /// </summary>
-  TSCHashAlgo = (haMD5, haSHA1, haSHA256, haSHA384, haSHA512);
+  THashAlgo = (haMD5, haSHA1, haSHA256, haSHA384, haSHA512);
 
   /// <summary>
   ///   DPAPI 보호 범위.
   /// </summary>
-  TSCDPAPIScope = (dsUser, dsMachine);
+  TDPAPIScope = (dsUser, dsMachine);
 
   /// <summary>암호화·복호화 실패나 잘못된 암호문·16진수 입력 등을 보고하는 예외.</summary>
-  ESCCryptError = class(Exception);
+  ECryptError = class(Exception);
 
   /// <summary>
   ///   암호 프리미티브(클래스 메서드 전용).
   /// </summary>
-  TSCCrypt = class
+  TCrypt = class
   public
     { ── 해시/HMAC (RTL) ── }
     /// <summary>
     ///   해시 바이트.
     /// </summary>
-    class function  Hash(const AData: TBytes; AAlgo: TSCHashAlgo = haSHA256): TBytes; static;
+    class function  Hash(const AData: TBytes; AAlgo: THashAlgo = haSHA256): TBytes; static;
     /// <summary>
     ///   해시 소문자 hex.
     /// </summary>
-    class function  HashHex(const AData: TBytes; AAlgo: TSCHashAlgo = haSHA256): string; static;
+    class function  HashHex(const AData: TBytes; AAlgo: THashAlgo = haSHA256): string; static;
     /// <summary>
     ///   UTF-8 문자열 해시 hex.
     /// </summary>
-    class function  HashString(const AText: string; AAlgo: TSCHashAlgo = haSHA256): string; static;
+    class function  HashString(const AText: string; AAlgo: THashAlgo = haSHA256): string; static;
     /// <summary>
     ///   HMAC 바이트.
     /// </summary>
-    class function  HMAC(const AData, AKey: TBytes; AAlgo: TSCHashAlgo = haSHA256): TBytes; static;
+    class function  HMAC(const AData, AKey: TBytes; AAlgo: THashAlgo = haSHA256): TBytes; static;
 
     { ── 난수/KDF (CNG) ── }
     /// <summary>
@@ -80,7 +80,7 @@ type
     /// <summary>
     ///   PBKDF2 키 유도(CNG).
     /// </summary>
-    class function  PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: TSCHashAlgo = haSHA256): TBytes; static;
+    class function  PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: THashAlgo = haSHA256): TBytes; static;
 
     { ── 대칭 암호(비번 기반, AES-256-GCM, 인증) ── }
     /// <summary>
@@ -118,7 +118,7 @@ type
     class function  Base64Decode(const AText: string): TBytes; static;
     /// <summary>각 바이트를 두 자리 소문자 16진수로 이어 붙인 문자열.</summary>
     class function  HexEncode(const AData: TBytes): string; static;
-    /// <summary>대소문자 구분 없이 16진수 두 자리씩 바이트로 변환. 홀수 길이 또는 변환 실패 시 ESCCryptError.</summary>
+    /// <summary>대소문자 구분 없이 16진수 두 자리씩 바이트로 변환. 홀수 길이 또는 변환 실패 시 ECryptError.</summary>
     /// <remarks>주의: 16진수 한 자리 뒤에 널 문자(#0)가 오면 한 자리 값으로 변환된다.</remarks>
     class function  HexDecode(const AText: string): TBytes; static;
 
@@ -126,7 +126,7 @@ type
     /// <summary>
     ///   DPAPI 보호.
     /// </summary>
-    class function  ProtectData(const AData: TBytes; AScope: TSCDPAPIScope = dsUser): TBytes; static;
+    class function  ProtectData(const AData: TBytes; AScope: TDPAPIScope = dsUser): TBytes; static;
     /// <summary>
     ///   DPAPI 해제.
     /// </summary>
@@ -138,17 +138,17 @@ type
     /// <param name="AEntropy">추가 엔트로피. 풀 때 같은 값을 줘야 한다.</param>
     /// <param name="AScope">보호 범위. 기본 사용자.</param>
     /// <returns>감싼 바이트.</returns>
-    /// <exception cref="ESCCryptError">CryptProtectData 가 실패한 경우</exception>
+    /// <exception cref="ECryptError">CryptProtectData 가 실패한 경우</exception>
     /// <remarks>같은 사용자의 다른 프로그램이 파일을 읽어도 엔트로피를 모르면 CryptUnprotectData 한 번으로는
     ///   풀리지 않는다 — 막는 것은 「아무 DPAPI 블롭이나 풀어 보는」 범용 도구까지다.</remarks>
-    class function  ProtectDataWithEntropy(const AData, AEntropy: TBytes; AScope: TSCDPAPIScope = dsUser): TBytes; static;
+    class function  ProtectDataWithEntropy(const AData, AEntropy: TBytes; AScope: TDPAPIScope = dsUser): TBytes; static;
     /// <summary>
     ///   ProtectDataWithEntropy 로 감싼 바이트를 푼다.
     /// </summary>
     /// <param name="AData">감싼 바이트.</param>
     /// <param name="AEntropy">감쌀 때 준 엔트로피.</param>
     /// <returns>원래 바이트.</returns>
-    /// <exception cref="ESCCryptError">엔트로피가 다르거나, 다른 사용자·PC 의 블롭이거나, 깨진 경우</exception>
+    /// <exception cref="ECryptError">엔트로피가 다르거나, 다른 사용자·PC 의 블롭이거나, 깨진 경우</exception>
     class function  UnprotectDataWithEntropy(const AData, AEntropy: TBytes): TBytes; static;
 
     { ── 모던(libsodium, sc_crypt.dll — 없으면 미가용) ── }
@@ -273,7 +273,7 @@ function CryptUnprotectData(pDataIn: Pointer; ppszDescr: Pointer; pOptionalEntro
 procedure CheckNT(AStatus: Integer; const AWhat: string);
 begin
   if AStatus <> 0 then
-    raise ESCCryptError.Create(SRes(@SNtStatusFailed, [AWhat, AStatus]));
+    raise ECryptError.Create(SRes(@SNtStatusFailed, [AWhat, AStatus]));
 end;
 {$ENDREGION}
 
@@ -320,7 +320,7 @@ end;
 procedure NeedSodium;
 begin
   if not Assigned(GSodInit) then
-    raise ESCCryptError.Create(SRes(@SLibsodiumNotAvailable));
+    raise ECryptError.Create(SRes(@SLibsodiumNotAvailable));
 end;
 {$ENDREGION}
 
@@ -341,11 +341,11 @@ var
   LInfo: BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO;
 begin
   if Length(AKey) <> 32 then
-    raise ESCCryptError.Create(SRes(@SAes256KeyMustBe32Bytes));
+    raise ECryptError.Create(SRes(@SAes256KeyMustBe32Bytes));
 
   // GCM nonce 는 12바이트 고정 (암호화 경로와 일치)
   if Length(ANonce) <> 12 then
-    raise ESCCryptError.Create(SRes(@SAesGcmNonceMustBe12Bytes));
+    raise ECryptError.Create(SRes(@SAesGcmNonceMustBe12Bytes));
 
   CheckNT(BCryptOpenAlgorithmProvider(hAlg, BCRYPT_AES_ALGORITHM, nil, 0), 'OpenAlg');
   try
@@ -380,7 +380,7 @@ begin
         SetLength(AOut, Length(AIn));
         var LStatus := BCryptDecrypt(hKey, PtrOf(AIn), Length(AIn), @LInfo, nil, 0, PtrOf(AOut), Length(AOut), LResult, 0);
         if LStatus <> 0 then
-          raise ESCCryptError.Create(SRes(@SDecryptFailedWrongPasswordOrTampered));
+          raise ECryptError.Create(SRes(@SDecryptFailedWrongPasswordOrTampered));
 
         SetLength(AOut, LResult);
       end;
@@ -396,11 +396,11 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCrypt'}
+{$REGION 'TCrypt'}
 const
   CMagic: array[0..3] of Byte = (Ord('S'), Ord('C'), Ord('C'), Ord('1'));
 
-class function TSCCrypt.Hash(const AData: TBytes; AAlgo: TSCHashAlgo): TBytes;
+class function TCrypt.Hash(const AData: TBytes; AAlgo: THashAlgo): TBytes;
 var
   LH2: THashSHA2;
   LH1: THashSHA1;
@@ -424,17 +424,17 @@ begin
   end;
 end;
 
-class function TSCCrypt.HashHex(const AData: TBytes; AAlgo: TSCHashAlgo): string;
+class function TCrypt.HashHex(const AData: TBytes; AAlgo: THashAlgo): string;
 begin
   Result := HexEncode(Hash(AData, AAlgo));
 end;
 
-class function TSCCrypt.HashString(const AText: string; AAlgo: TSCHashAlgo): string;
+class function TCrypt.HashString(const AText: string; AAlgo: THashAlgo): string;
 begin
   Result := HashHex(TEncoding.UTF8.GetBytes(AText), AAlgo);
 end;
 
-class function TSCCrypt.HMAC(const AData, AKey: TBytes; AAlgo: TSCHashAlgo): TBytes;
+class function TCrypt.HMAC(const AData, AKey: TBytes; AAlgo: THashAlgo): TBytes;
 begin
   case AAlgo of
     haMD5:    Result := THashMD5.GetHMACAsBytes(AData, AKey);
@@ -446,14 +446,14 @@ begin
   end;
 end;
 
-class function TSCCrypt.RandomBytes(ALen: Integer): TBytes;
+class function TCrypt.RandomBytes(ALen: Integer): TBytes;
 begin
   SetLength(Result, ALen);
   if ALen > 0 then
     CheckNT(BCryptGenRandom(0, @Result[0], ALen, BCRYPT_USE_SYSTEM_PREFERRED_RNG), 'GenRandom');
 end;
 
-class function TSCCrypt.PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: TSCHashAlgo): TBytes;
+class function TCrypt.PBKDF2(const APassword, ASalt: TBytes; AIterations, ADkLen: Integer; AAlgo: THashAlgo): TBytes;
 var
   hAlg: THandle;
   LAlgId: PWideChar;
@@ -474,7 +474,7 @@ begin
   end;
 end;
 
-class function TSCCrypt.Encrypt(const APlain: TBytes; const APassword: string; AIterations: Integer): TBytes;
+class function TCrypt.Encrypt(const APlain: TBytes; const APassword: string; AIterations: Integer): TBytes;
 var
   LSalt, LNonce, LTag, LCipher, LKey: TBytes;
   LPos: Integer;
@@ -503,13 +503,13 @@ begin
   end;
 end;
 
-class function TSCCrypt.Decrypt(const ABlob: TBytes; const APassword: string): TBytes;
+class function TCrypt.Decrypt(const ABlob: TBytes; const APassword: string): TBytes;
 var
   LSalt, LNonce, LTag, LCipher, LKey: TBytes;
   LIt: UInt32;
 begin
   if (Length(ABlob) < 52) or (ABlob[0] <> CMagic[0]) or (ABlob[1] <> CMagic[1]) or (ABlob[2] <> CMagic[2]) or (ABlob[3] <> CMagic[3]) then
-    raise ESCCryptError.Create(SRes(@SInvalidCiphertextHeaderNotSCC1));
+    raise ECryptError.Create(SRes(@SInvalidCiphertextHeaderNotSCC1));
 
   Move(ABlob[4], LIt, 4);
   SetLength(LSalt, 16);  Move(ABlob[8], LSalt[0], 16);
@@ -529,66 +529,66 @@ begin
   end;
 end;
 
-class function TSCCrypt.EncryptString(const AText, APassword: string): TBytes;
+class function TCrypt.EncryptString(const AText, APassword: string): TBytes;
 begin
   Result := Encrypt(TEncoding.UTF8.GetBytes(AText), APassword);
 end;
 
-class function TSCCrypt.DecryptString(const ABlob: TBytes; const APassword: string): string;
+class function TCrypt.DecryptString(const ABlob: TBytes; const APassword: string): string;
 begin
   Result := TEncoding.UTF8.GetString(Decrypt(ABlob, APassword));
 end;
 
-class function TSCCrypt.EncryptGCM(const APlain, AKey, ANonce: TBytes; out ATag: TBytes): TBytes;
+class function TCrypt.EncryptGCM(const APlain, AKey, ANonce: TBytes; out ATag: TBytes): TBytes;
 begin
   GcmCore(True, AKey, ANonce, APlain, Result, ATag);
 end;
 
-class function TSCCrypt.DecryptGCM(const ACipher, AKey, ANonce, ATag: TBytes): TBytes;
+class function TCrypt.DecryptGCM(const ACipher, AKey, ANonce, ATag: TBytes): TBytes;
 var
   LTag: TBytes;
 begin
   // 변조/위조 저항을 위해 전체 길이(16B) 태그만 허용 (절단 태그 거부)
   if Length(ATag) <> 16 then
-    raise ESCCryptError.Create(SRes(@SAesGcmTagMustBe16Bytes));
+    raise ECryptError.Create(SRes(@SAesGcmTagMustBe16Bytes));
 
   LTag := Copy(ATag);
   GcmCore(False, AKey, ANonce, ACipher, Result, LTag);
 end;
 
-class function TSCCrypt.Base64Encode(const AData: TBytes): string;
+class function TCrypt.Base64Encode(const AData: TBytes): string;
 begin
   Result := TBase64.Encode(AData);
 end;
 
-class function TSCCrypt.Base64Decode(const AText: string): TBytes;
+class function TCrypt.Base64Decode(const AText: string): TBytes;
 begin
   Result := TBase64.Decode(AText);
 end;
 
-class function TSCCrypt.HexEncode(const AData: TBytes): string;
+class function TCrypt.HexEncode(const AData: TBytes): string;
 begin
   Result := LowerCase(THash.DigestAsString(AData));
 end;
 
-class function TSCCrypt.HexDecode(const AText: string): TBytes;
+class function TCrypt.HexDecode(const AText: string): TBytes;
 begin
   { 홀수 길이는 조용히 절단하지 않고, 비-hex 문자는 raw EConvertError 대신 명확한 도메인 예외로. }
   if Odd(Length(AText)) then
-    raise ESCCryptError.Create(SRes(@SHexDecodeOddLength));
+    raise ECryptError.Create(SRes(@SHexDecodeOddLength));
 
   SetLength(Result, Length(AText) div 2);
   for var I := 0 to Length(Result) - 1 do
   begin
     var LByte: Integer;
     if not TryStrToInt('$' + Copy(AText, I * 2 + 1, 2), LByte) then
-      raise ESCCryptError.Create(SRes(@SHexDecodeInvalidChar, [I * 2 + 1]));
+      raise ECryptError.Create(SRes(@SHexDecodeInvalidChar, [I * 2 + 1]));
 
     Result[I] := Byte(LByte);
   end;
 end;
 
-class function TSCCrypt.ProtectData(const AData: TBytes; AScope: TSCDPAPIScope): TBytes;
+class function TCrypt.ProtectData(const AData: TBytes; AScope: TDPAPIScope): TBytes;
 var
   LIn, LOut: DATA_BLOB;
   LFlags: DWORD;
@@ -602,7 +602,7 @@ begin
   end;
 
   if not CryptProtectData(@LIn, nil, nil, nil, nil, LFlags, @LOut) then
-    raise ESCCryptError.Create(SRes(@SDpapiProtectFailed));
+    raise ECryptError.Create(SRes(@SDpapiProtectFailed));
 
   try
     SetLength(Result, LOut.cbData);
@@ -613,14 +613,14 @@ begin
   end;
 end;
 
-class function TSCCrypt.UnprotectData(const AData: TBytes): TBytes;
+class function TCrypt.UnprotectData(const AData: TBytes): TBytes;
 var
   LIn, LOut: DATA_BLOB;
 begin
   LIn.cbData := Length(AData);
   LIn.pbData := PtrOf(AData);
   if not CryptUnprotectData(@LIn, nil, nil, nil, nil, CRYPTPROTECT_UI_FORBIDDEN, @LOut) then
-    raise ESCCryptError.Create(SRes(@SDpapiUnprotectFailed));
+    raise ECryptError.Create(SRes(@SDpapiUnprotectFailed));
 
   try
     SetLength(Result, LOut.cbData);
@@ -631,7 +631,7 @@ begin
   end;
 end;
 
-class function TSCCrypt.ProtectDataWithEntropy(const AData, AEntropy: TBytes; AScope: TSCDPAPIScope): TBytes;
+class function TCrypt.ProtectDataWithEntropy(const AData, AEntropy: TBytes; AScope: TDPAPIScope): TBytes;
 begin
   var LIn: DATA_BLOB;
   LIn.cbData := Length(AData);
@@ -652,7 +652,7 @@ begin
 
   if not CryptProtectData(@LIn, nil, @LEntropy, nil, nil, LFlags, @LOut) then
   begin
-    raise ESCCryptError.Create(SRes(@SDpapiProtectFailed));
+    raise ECryptError.Create(SRes(@SDpapiProtectFailed));
   end;
 
   try
@@ -667,7 +667,7 @@ begin
   end;
 end;
 
-class function TSCCrypt.UnprotectDataWithEntropy(const AData, AEntropy: TBytes): TBytes;
+class function TCrypt.UnprotectDataWithEntropy(const AData, AEntropy: TBytes): TBytes;
 begin
   var LIn: DATA_BLOB;
   LIn.cbData := Length(AData);
@@ -681,7 +681,7 @@ begin
 
   if not CryptUnprotectData(@LIn, nil, @LEntropy, nil, nil, CRYPTPROTECT_UI_FORBIDDEN, @LOut) then
   begin
-    raise ESCCryptError.Create(SRes(@SDpapiUnprotectFailed));
+    raise ECryptError.Create(SRes(@SDpapiUnprotectFailed));
   end;
 
   try
@@ -700,13 +700,13 @@ end;
 var
   GDecryptFailed: Boolean = False;
 
-class function TSCCrypt.ConsumeDecryptFailureFlag: Boolean;
+class function TCrypt.ConsumeDecryptFailureFlag: Boolean;
 begin
   Result := GDecryptFailed;
   GDecryptFailed := False;
 end;
 
-class function TSCCrypt.DecryptAPIKey(const AEncrypted: string): string;
+class function TCrypt.DecryptAPIKey(const AEncrypted: string): string;
 begin
   if AEncrypted = '' then
   begin
@@ -721,14 +721,14 @@ begin
     begin
       { Base64 가 아니면 평문 저장된 레거시 값으로 간주하고 그대로 반환. }
       ODS('[Crypto] Base64 decode error: %s — fallback plaintext', [E.Message]);
-      TSCCrashReport.Breadcrumb('[Crypto] dpapi_fallback_plaintext len=' + IntToStr(Length(AEncrypted)));
+      TCrashReport.Breadcrumb('[Crypto] dpapi_fallback_plaintext len=' + IntToStr(Length(AEncrypted)));
       Exit(AEncrypted);
     end;
   end;
 
   if Length(LBytes) = 0 then
   begin
-    TSCCrashReport.Breadcrumb('[Crypto] dpapi_fallback_plaintext empty_bytes');
+    TCrashReport.Breadcrumb('[Crypto] dpapi_fallback_plaintext empty_bytes');
     Exit(AEncrypted);
   end;
 
@@ -740,7 +740,7 @@ begin
       { DPAPI 복호화 실패 — 사용자 프로필/머신 변경 시 모든 키가 동시에 실패.
         플래그를 세워 UI 가 시작 시 1회 안내. 원본 base64 노출 방지. }
       GDecryptFailed := True;
-      TSCCrashReport.Breadcrumb(Format(
+      TCrashReport.Breadcrumb(Format(
         '[Crypto] DPAPI decrypt failed len=%d — user/machine migration?',
         [Length(AEncrypted)]));
       ODS('[Crypto] DPAPI decrypt failed (len=%d) — returning empty', [Length(AEncrypted)]);
@@ -749,7 +749,7 @@ begin
   end;
 end;
 
-class function TSCCrypt.EncryptAPIKey(const AKey: string): string;
+class function TCrypt.EncryptAPIKey(const AKey: string): string;
 begin
   if AKey = '' then
   begin
@@ -759,12 +759,12 @@ begin
   Result := Base64Encode(ProtectData(TEncoding.UTF8.GetBytes(AKey), dsUser));
 end;
 
-class function TSCCrypt.ModernAvailable: Boolean;
+class function TCrypt.ModernAvailable: Boolean;
 begin
   Result := Assigned(GSodInit) and Assigned(GSodPwHashStr) and Assigned(GSodSign);
 end;
 
-class function TSCCrypt.PasswordHash(const APassword: string): string;
+class function TCrypt.PasswordHash(const APassword: string): string;
 var
   LBuf: TBytes;
 begin
@@ -773,7 +773,7 @@ begin
   SetLength(LBuf, 256);
   try
     if GSodPwHashStr(PAnsiChar(LP), PAnsiChar(@LBuf[0]), Length(LBuf)) <> 0 then
-      raise ESCCryptError.Create(SRes(@SArgon2idHashFailed));
+      raise ECryptError.Create(SRes(@SArgon2idHashFailed));
 
     Result := string(PAnsiChar(@LBuf[0]));
   finally
@@ -783,33 +783,33 @@ begin
   end;
 end;
 
-class function TSCCrypt.PasswordVerify(const AHash, APassword: string): Boolean;
+class function TCrypt.PasswordVerify(const AHash, APassword: string): Boolean;
 begin
   NeedSodium;
   Result := GSodPwVerify(PAnsiChar(UTF8Encode(AHash)), PAnsiChar(UTF8Encode(APassword))) = 1;
 end;
 
-class procedure TSCCrypt.SignKeypair(out APublicKey, APrivateKey: TBytes);
+class procedure TCrypt.SignKeypair(out APublicKey, APrivateKey: TBytes);
 begin
   NeedSodium;
   SetLength(APublicKey, 32);
   SetLength(APrivateKey, 64);
   if GSodSignKeypair(@APublicKey[0], @APrivateKey[0]) <> 0 then
-    raise ESCCryptError.Create(SRes(@SEd25519KeyPairGenFailed));
+    raise ECryptError.Create(SRes(@SEd25519KeyPairGenFailed));
 end;
 
-class function TSCCrypt.Sign(const AMsg, APrivateKey: TBytes): TBytes;
+class function TCrypt.Sign(const AMsg, APrivateKey: TBytes): TBytes;
 begin
   NeedSodium;
   if Length(APrivateKey) <> 64 then
-    raise ESCCryptError.Create(SRes(@SEd25519PrivateKeyMustBe64Bytes));
+    raise ECryptError.Create(SRes(@SEd25519PrivateKeyMustBe64Bytes));
 
   SetLength(Result, 64);
   if GSodSign(PtrOf(AMsg), Length(AMsg), @APrivateKey[0], @Result[0]) <> 0 then
-    raise ESCCryptError.Create(SRes(@SSignFailed));
+    raise ECryptError.Create(SRes(@SSignFailed));
 end;
 
-class function TSCCrypt.Verify(const AMsg, ASignature, APublicKey: TBytes): Boolean;
+class function TCrypt.Verify(const AMsg, ASignature, APublicKey: TBytes): Boolean;
 begin
   NeedSodium;
   if (Length(ASignature) <> 64) or (Length(APublicKey) <> 32) then
@@ -817,27 +817,27 @@ begin
   Result := GSodVerify(PtrOf(AMsg), Length(AMsg), @ASignature[0], @APublicKey[0]) = 1;
 end;
 
-class function TSCCrypt.SecretBox(const APlain, AKey32, ANonce24: TBytes): TBytes;
+class function TCrypt.SecretBox(const APlain, AKey32, ANonce24: TBytes): TBytes;
 begin
   NeedSodium;
   if (Length(AKey32) <> 32) or (Length(ANonce24) <> 24) then
-    raise ESCCryptError.Create(SRes(@SSecretboxKeyNonceSizeRequired));
+    raise ECryptError.Create(SRes(@SSecretboxKeyNonceSizeRequired));
 
   SetLength(Result, Length(APlain) + 16);
   if GSodSecretBox(PtrOf(APlain), Length(APlain), @ANonce24[0], @AKey32[0], @Result[0]) <> 0 then
-    raise ESCCryptError.Create(SRes(@SSecretboxFailed));
+    raise ECryptError.Create(SRes(@SSecretboxFailed));
 end;
 
-class function TSCCrypt.SecretBoxOpen(const ABox, AKey32, ANonce24: TBytes): TBytes;
+class function TCrypt.SecretBoxOpen(const ABox, AKey32, ANonce24: TBytes): TBytes;
 begin
   NeedSodium;
   if (Length(AKey32) <> 32) or (Length(ANonce24) <> 24) or (Length(ABox) < 16) then
-    raise ESCCryptError.Create(SRes(@SArgumentError));
+    raise ECryptError.Create(SRes(@SArgumentError));
 
   SetLength(Result, Length(ABox) - 16);
   var LN := GSodBoxOpen(PtrOf(ABox), Length(ABox), @ANonce24[0], @AKey32[0], PtrOf(Result));
   if LN < 0 then
-    raise ESCCryptError.Create(SRes(@SSecretboxDecryptFailedAuthFailed));
+    raise ECryptError.Create(SRes(@SSecretboxDecryptFailedAuthFailed));
 
   SetLength(Result, LN);
 end;

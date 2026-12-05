@@ -48,7 +48,7 @@ type
     FEnabled: Boolean;
     FForm: TSCCustomForm;
     FItem: TCaptionButtonItem;
-    FLive: ISCAliveToken;
+    FLive: IAliveToken;
     FManageUrl: string;
     FPopupFactory: TLoginPopupFactory;
     FSignedIn: Boolean;
@@ -262,7 +262,7 @@ begin
   FForm := AForm;
   FDialogClass := ADialogClass;
   FAuthenticate := AAuthenticate;
-  FLive := TSCAsync.NewAliveToken;
+  FLive := TAsync.NewAliveToken;
   FEnabled := True;
   FVisible := True;
 
@@ -303,7 +303,7 @@ function TLoginCaption.CreateDefaultPopup(const AClose: TProc): TWinControl;
 { 주의: 클로저가 캡처하므로 var 블록이다. }
 var
   LClose: TProc;
-  LLive: ISCAliveToken;
+  LLive: IAliveToken;
   LManageUrl: string;
   LSelf: TLoginCaption;
 
@@ -311,10 +311,10 @@ var
     주의: 닫는 손·표식을 인자로 받는다 — 중첩 루틴 안의 익명 메서드는 바깥 루틴의 지역변수를 캡처하지
       못한다(E2555). 인자를 이 루틴의 지역변수로 옮겨 캡처한다. }
   function AddAction(AParent: TPanel; var AY: Integer; const AName, ACaption: string;
-    AVariant: TButtonVariant; const AProc, ACloseProc: TProc; const AAlive: ISCAliveToken): TButton;
+    AVariant: TButtonVariant; const AProc, ACloseProc: TProc; const AAlive: IAliveToken): TButton;
   var
     LCloseProc: TProc;
-    LAlive: ISCAliveToken;
+    LAlive: IAliveToken;
     LProc: TProc;
   begin
     LProc := AProc;
@@ -326,7 +326,7 @@ var
       procedure(ASender: TObject)
       begin
         LCloseProc();
-        TSCAsync.PostAlive(LAlive,
+        TAsync.PostAlive(LAlive,
           procedure
           begin
             LProc();

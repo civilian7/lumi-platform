@@ -1,4 +1,4 @@
-unit IdeMinimapPreview;
+﻿unit IdeMinimapPreview;
 
 { Delphi's minimap preview: the mouse over an editor's minimap shows the code there in a small window beside it
   (the editor's colours and highlighting, the line under the mouse in its middle, read only, never focused); off
@@ -28,9 +28,9 @@ type
       { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
       ShellForm: Vcl.Forms.TForm;
       Window: TMinimapPreviewWindow;
-      View: TSCCodeEditor;
+      View: TCodeEditor;
       { the editor whose minimap it shows, and the text line in the middle (0-based; -1 none shown) }
-      Host: TSCCodeEditor;
+      Host: TCodeEditor;
       ShownLine: Integer;
       { the last move an editor reported (its point, the minimap's line there): for minimap.preview.state }
       LastMove: TPoint;
@@ -42,7 +42,7 @@ type
     { an editor's OnMouseMove: shown on its minimap, hidden off it }
     procedure EditorMouseMove(ASender: TObject; AShift: TShiftState; X, Y: Integer);
     { the editor's line ALine (0-based) shown beside the minimap, the window's middle at the screen's AY }
-    procedure ShowAt(AEditor: TSCCodeEditor; ALine, AY: Integer);
+    procedure ShowAt(AEditor: TCodeEditor; ALine, AY: Integer);
     procedure Hide;
     { the shell's tick: hidden when the mouse has left the minimap (it may have left the editor too) }
     procedure Check;
@@ -85,10 +85,10 @@ end;
 
 procedure TIdeMinimapPreview.EditorMouseMove(ASender: TObject; AShift: TShiftState; X, Y: Integer);
 begin
-  if not (ASender is TSCCodeEditor) then
+  if not (ASender is TCodeEditor) then
     Exit;
 
-  var Editor := TSCCodeEditor(ASender);
+  var Editor := TCodeEditor(ASender);
   var Line := Editor.MinimapTextLineAt(X, Y);
   LastMove := Point(X, Y);
   LastMoveLine := Line;
@@ -105,7 +105,7 @@ begin
   ShowAt(Editor, Line, Editor.ClientToScreen(Point(X, Y)).Y);
 end;
 
-procedure TIdeMinimapPreview.ShowAt(AEditor: TSCCodeEditor; ALine, AY: Integer);
+procedure TIdeMinimapPreview.ShowAt(AEditor: TCodeEditor; ALine, AY: Integer);
 begin
   if (AEditor = Host) and (ALine = ShownLine) and Showing then
     Exit;
@@ -113,7 +113,7 @@ begin
   if Window = nil then
   begin
     Window := TMinimapPreviewWindow.CreateNew(ShellForm);
-    View := TSCCodeEditor.Create(Window);
+    View := TCodeEditor.Create(Window);
     View.Parent := Window;
     View.Align := alClient;
   end;

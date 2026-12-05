@@ -35,34 +35,34 @@ uses
 
 type
   /// <summary>.dbg 기준 주소로 함수 시작 위치와 함수명을 저장하는 심볼 항목.</summary>
-  TSCMapEntry = record
+  TMapEntry = record
     Addr: UInt64;
     Name: string;
   end;
 
   /// <summary>.dbg 기준 주소에 대응하는 소스 유닛명과 줄 번호를 저장하는 심볼 항목.</summary>
-  TSCLineEntry = record
+  TLineEntry = record
     Addr: UInt64;
     Line: Cardinal;
     UnitName: string;
   end;
 
   /// <summary>모듈 1개의 심볼 테이블(함수/라인) + 재베이스 기준값.</summary>
-  TSCModuleSymbols = record
+  TModuleSymbols = record
     Loaded: Boolean;          // 로드 시도 완료(성공/실패 무관 — 재시도 방지)
     PreferredBase: UInt64;    // .dbg(map2dbg) 고정 규약 기준값(MAP_NOMINAL_PREFERRED_BASE) — 실제 PE ImageBase 아님
     ActualBase: UInt64;       // 런타임 로드 베이스 (= HMODULE)
-    Funcs: TArray<TSCMapEntry>;
-    Lines: TArray<TSCLineEntry>;
+    Funcs: TArray<TMapEntry>;
+    Lines: TArray<TLineEntry>;
   end;
 
   /// <summary>예외와 콜스택을 수집해 심볼로 해석하고 크래시 진단 정보를 기록하는 클래스.</summary>
-  TSCCrashReport = class
+  TCrashReport = class
   private
     class var FCacheLock: TRTLCriticalSection;   // FModuleCache 접근 직렬화(다중스레드 ResolveAddress 대비)
     class var FInitialized: Boolean;
     class var FLogDir: string;
-    class var FModuleCache: TDictionary<HMODULE, TSCModuleSymbols>;
+    class var FModuleCache: TDictionary<HMODULE, TModuleSymbols>;
     class var FShowSystemFrames: Boolean;
     class var FShuttingDown: Boolean;
     class var FStartTick: UInt64;
@@ -73,11 +73,11 @@ type
     class function  ModuleFromAddress(AAddr: UInt64): HMODULE;
     class function  DecodeDbg(const AStream: TStream; ALength: Int64; out ABody: TBytes): Boolean;
     class function  LoadDbgBytes(AModule: HMODULE; out ABytes: TBytes): Boolean;
-    class procedure ParseDbgBytes(const ABytes: TBytes; var ASyms: TSCModuleSymbols);
-    class function  GetModuleSymbols(AModule: HMODULE): TSCModuleSymbols;
+    class procedure ParseDbgBytes(const ABytes: TBytes; var ASyms: TModuleSymbols);
+    class function  GetModuleSymbols(AModule: HMODULE): TModuleSymbols;
     class function  IsKnownFunctionAddr(AAddr: UInt64): Boolean;
     class function  IsTraceableFrame(const AResolved: string): Boolean;
-    class function  ResolveLineIn(const ASyms: TSCModuleSymbols; ARelAddr: UInt64): string;
+    class function  ResolveLineIn(const ASyms: TModuleSymbols; ARelAddr: UInt64): string;
     class procedure SetUseDbgHelp(const AValue: Boolean); static;
   public
     /// <summary>런타임 주소를 dbghelp 심볼, 모듈별 .dbg 순으로 해석해 함수명이나 유닛:라인을 반환한다.</summary>
@@ -96,10 +96,10 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <see cref="InstallStage0"/> <b>이전</b>에 설정해야 합니다 — <c>LoadAPIs</c> 의
-    ///   dbghelp.dll 로드가 Stage0 에서 일어나고, <c>TSCSymbolResolver</c> 는 첫 주소 해석
+    ///   dbghelp.dll 로드가 Stage0 에서 일어나고, <c>TSymbolResolver</c> 는 첫 주소 해석
     ///   시점(리포트 작성 중)에 자가 초기화하므로 그때는 이미 늦습니다.
-    ///   주의: setter 가 <c>TSCSymbolResolver.Enabled</c> 를 함께 동기화합니다 — 크래시
-    ///   리포트의 <c>ResolveAddress</c> 가 PDB 우선 경로로 <c>TSCSymbolResolver.Resolve</c>
+    ///   주의: setter 가 <c>TSymbolResolver.Enabled</c> 를 함께 동기화합니다 — 크래시
+    ///   리포트의 <c>ResolveAddress</c> 가 PDB 우선 경로로 <c>TSymbolResolver.Resolve</c>
     ///   를 부르는데, 그쪽이 <c>EnsureLoaded</c> 로 <b>독립적으로 자가 초기화</b>하기 때문에
     ///   <c>LoadAPIs</c> 쪽만 막아서는 새지 않는다는 보장이 안 됩니다(실측으로 확인된 결함,
     ///   fix round 참조). 이 프로퍼티 하나로 두 로드 경로가 함께 막힙니다.
@@ -303,7 +303,7 @@ type
   /// <returns>
   ///   TModalResult(Integer). mrAbort(=3)이면 프로세스를 종료한다.
   /// </returns>
-  TSCExceptionDialogProc = function(const AExClass, AExMessage, AStackTrace: string): Integer;
+  TExceptionDialogProc = function(const AExClass, AExMessage, AStackTrace: string): Integer;
 
   /// <summary>크래시 리포트가 파일로 쓰인 직후 호출되는 전송 훅. 앱이 전송·업로드를 결정한다.</summary>
   /// <param name="AReportPath">방금 쓴 리포트 파일 경로.</param>
@@ -328,14 +328,14 @@ type
   ///   들어오지 못하고 <b>영원히 기록되지 않는다</b>. 네트워크 I/O 금지와 같은 이유로,
   ///   훅 본문은 그만큼 짧고 실패하지 않는 코드여야 한다.</para>
   /// </remarks>
-  TSCCrashReportProc = reference to procedure(const AReportPath, AReportText: string);
+  TCrashReportProc = reference to procedure(const AReportPath, AReportText: string);
 
 var
   /// <summary>
   ///   예외 다이얼로그 콜백. 미등록(nil)이면 ShowExceptionDialog 가 MessageBox 로 폴백한다.
   ///   (core 가 비주얼 유닛 SCExceptionDialog 를 직접 의존하지 않도록 역전한 지점.)
   /// </summary>
-  SCExceptionDialogProc: TSCExceptionDialogProc = nil;
+  SCExceptionDialogProc: TExceptionDialogProc = nil;
 
   /// <summary>
   ///   보낼 곳이 지정돼 있는지. 예외 다이얼로그가 <b>전송 단추를 보일지</b> 정하는 데 쓴다.
@@ -377,7 +377,7 @@ var
   ///   큐에 넣고 다음 실행에 보내는 것이 안전하다(<c>SCTelemetrySink</c> 의 큐가 그 용도다).
   ///   주의: 훅이 던지는 예외는 삼킨다 — 전송 실패가 리포트 작성을 무너뜨리면 안 된다.
   /// </remarks>
-  GCrashReportProc: TSCCrashReportProc = nil;
+  GCrashReportProc: TCrashReportProc = nil;
 
 const
   /// <summary>크래시 종류 — 세션 기록(SCLiveState 헤더의 CrashType)에 남기는 값.</summary>
@@ -600,11 +600,11 @@ begin
     증명할 수 있어야 하고, 현장에서 dbghelp 를 원인에서 배제할 때도 쓴다.
     미니덤프도 dbghelp 함수라 이때는 .dmp 가 생기지 않는다(WER 폴백은 그대로).
     주의: 이 블록은 MiniDumpWriteDump 로드만 담당한다 — 심볼 해석용 dbghelp 로드는
-    TSCSymbolResolver 가 완전히 독립된 _DbgHelp 핸들로 자기 안에서 한다(SCSymbolResolver.pas
-    의 LoadDbgHelp). 그쪽은 TSCCrashReport.SetUseDbgHelp 가 TSCSymbolResolver.Enabled 를
+    TSymbolResolver 가 완전히 독립된 _DbgHelp 핸들로 자기 안에서 한다(SCSymbolResolver.pas
+    의 LoadDbgHelp). 그쪽은 TCrashReport.SetUseDbgHelp 가 TSymbolResolver.Enabled 를
     동기화해 막는다(Initialize 내부 게이트, C1 수정) — 여기서 막는다고 그쪽도 막히는 게
     아니다, 두 로드 경로가 서로 다른 파일의 서로 다른 코드다. }
-  if TSCCrashReport.FUseDbgHelp then
+  if TCrashReport.FUseDbgHelp then
   begin
     var LDbgHelp := LoadLibrary('dbghelp.dll');
 
@@ -656,7 +656,7 @@ begin
   lstrcpynW(@LInfo.wzApplicationName[0], PWideChar(LAppName), 128);
   lstrcpynW(@LInfo.wzApplicationPath[0], PWideChar(LAppPath), MAX_PATH);
   { 주의: 이름은 <b>실행파일 이름</b>에서 딴다 — 고정 이름을 쓰면 어느 앱이 죽어도 같은 앱으로
-    보고된다. TSCGlobal.Path.AppName 을
+    보고된다. TGlobal.Path.AppName 을
     쓰지 않는 까닭은 크래시 경로라서다 — 종료 중이면 그 싱글턴이 이미 사라졌을 수 있다.
     DataChat.exe 는 옛 동의 키(DataChatCrashReport)를 그대로 얻는다. }
   var LBaseName := ChangeFileExt(LAppName, '');
@@ -744,7 +744,7 @@ end;
 
 { ---- Breadcrumb 링 버퍼 ---- }
 
-class procedure TSCCrashReport.Breadcrumb(const AMsg: string);
+class procedure TCrashReport.Breadcrumb(const AMsg: string);
 var
   LIdx: Integer;
 begin
@@ -783,7 +783,7 @@ end;
 
 { ---- 앱 상태 스냅샷 ---- }
 
-class procedure TSCCrashReport.SetState(const AKey, AValue: string);
+class procedure TCrashReport.SetState(const AKey, AValue: string);
 begin
   { Ring 1 (MMF) }
   if Assigned(GCrashSetStateProc) then
@@ -813,7 +813,7 @@ begin
   end;
 end;
 
-class procedure TSCCrashReport.RemoveState(const AKey: string);
+class procedure TCrashReport.RemoveState(const AKey: string);
 begin
   { Ring 1 (MMF) }
   if Assigned(GCrashRemoveStateProc) then
@@ -851,7 +851,7 @@ end;
 
 { ---- 최근 예외 버퍼 ---- }
 
-class procedure TSCCrashReport.RecordException(E: Exception; const AContext: string);
+class procedure TCrashReport.RecordException(E: Exception; const AContext: string);
 var
   LIdx: Integer;
   LMsg: string;
@@ -874,7 +874,7 @@ var
 
 procedure CollectRecentExceptions(ALines: TList<string>); forward;
 
-class procedure TSCCrashReport.ReportUnhandledException(AExceptObj: TObject; AExceptAddr: Pointer);
+class procedure TCrashReport.ReportUnhandledException(AExceptObj: TObject; AExceptAddr: Pointer);
 var
   LLines: TList<string>;
   LTrace: string;
@@ -975,16 +975,16 @@ function GetModuleFromAddr(AAddr: Pointer; out AName: string; out ABase: UInt64)
 
 { ---- 모듈별 심볼 캐시 ---- }
 
-class procedure TSCCrashReport.InitCache;
+class procedure TCrashReport.InitCache;
 begin
   if FModuleCache = nil then
   begin
     InitializeCriticalSection(FCacheLock);
-    FModuleCache := TDictionary<HMODULE, TSCModuleSymbols>.Create;
+    FModuleCache := TDictionary<HMODULE, TModuleSymbols>.Create;
   end;
 end;
 
-class procedure TSCCrashReport.DoneCache;
+class procedure TCrashReport.DoneCache;
 begin
   FreeAndNil(FModuleCache);
   DeleteCriticalSection(FCacheLock);
@@ -993,7 +993,7 @@ end;
 /// <summary>주소가 속한 모듈의 HMODULE(=베이스 주소)를 식별합니다.</summary>
 /// <param name="AAddr">모듈 소속을 확인할 임의 주소</param>
 /// <returns>식별된 모듈 핸들. 실패 시 0</returns>
-class function TSCCrashReport.ModuleFromAddress(AAddr: UInt64): HMODULE;
+class function TCrashReport.ModuleFromAddress(AAddr: UInt64): HMODULE;
 var
   LModule: HMODULE;
 begin
@@ -1019,7 +1019,7 @@ end;
 ///   심볼 없이 주소로 떨어진다. 손상된 본문은 EZDecompressionError/EReadError 를 내며
 ///   GetModuleSymbols 가 잡는다.
 /// </remarks>
-class function TSCCrashReport.DecodeDbg(const AStream: TStream; ALength: Int64; out ABody: TBytes): Boolean;
+class function TCrashReport.DecodeDbg(const AStream: TStream; ALength: Int64; out ABody: TBytes): Boolean;
 const
   SCDB_VERSION = 3;
   SCDB_HEADER_SIZE = 12;
@@ -1075,7 +1075,7 @@ end;
 /// <param name="AModule">대상 모듈(HMODULE). 파일 경로 조회에 사용</param>
 /// <param name="ABytes">압축을 푼 .dbg 본문(함수 테이블부터). 실패 시 nil</param>
 /// <returns>본문을 확보했으면 True. 판이 다르거나 없으면 False</returns>
-class function TSCCrashReport.LoadDbgBytes(AModule: HMODULE; out ABytes: TBytes): Boolean;
+class function TCrashReport.LoadDbgBytes(AModule: HMODULE; out ABytes: TBytes): Boolean;
 const
   EMB_MAGIC: array[0..7] of AnsiChar = ('S','C','D','B','E','M','B',#0);
 var
@@ -1142,7 +1142,7 @@ end;
 /// <summary>풀린 .dbg 본문(함수 테이블 + 라인 테이블)을 파싱해 모듈 심볼에 채웁니다.</summary>
 /// <param name="ABytes">LoadDbgBytes 가 풀어 준 본문. 머리(매직·판·크기)는 이미 걷혀 있다</param>
 /// <param name="ASyms">파싱 결과를 채울 모듈 심볼 레코드(Funcs/Lines)</param>
-class procedure TSCCrashReport.ParseDbgBytes(const ABytes: TBytes; var ASyms: TSCModuleSymbols);
+class procedure TCrashReport.ParseDbgBytes(const ABytes: TBytes; var ASyms: TModuleSymbols);
 var
   LStream: TBytesStream;
   LCount: Cardinal;
@@ -1214,9 +1214,9 @@ end;
 /// <summary>모듈의 심볼 테이블을 지연 로드하고 캐시합니다. 두 번째 호출부터는 캐시에서 즉시 반환.</summary>
 /// <param name="AModule">대상 모듈(HMODULE)</param>
 /// <returns>해당 모듈의 심볼 테이블(재베이스 기준값 포함)</returns>
-class function TSCCrashReport.GetModuleSymbols(AModule: HMODULE): TSCModuleSymbols;
+class function TCrashReport.GetModuleSymbols(AModule: HMODULE): TModuleSymbols;
 var
-  LSyms: TSCModuleSymbols;
+  LSyms: TModuleSymbols;
   LBytes: TBytes;
   LFound: Boolean;
 begin
@@ -1287,7 +1287,7 @@ end;
 /// </remarks>
 /// <param name="AAddr">검사할 주소.</param>
 /// <returns>알려진 함수 안이거나 판정할 수 없으면 True.</returns>
-class function TSCCrashReport.IsKnownFunctionAddr(AAddr: UInt64): Boolean;
+class function TCrashReport.IsKnownFunctionAddr(AAddr: UInt64): Boolean;
 begin
   Result := True;
 
@@ -1346,7 +1346,7 @@ end;
 /// <param name="ASyms">GetModuleSymbols 로 확보한 모듈 심볼 테이블</param>
 /// <param name="ARelAddr">dbg 주소 기준(PreferredBase 기준)으로 재베이스된 상대 주소</param>
 /// <returns>'유닛명:라인번호' 형식 문자열. 근접 라인 항목이 없으면 빈 문자열</returns>
-class function TSCCrashReport.ResolveLineIn(const ASyms: TSCModuleSymbols; ARelAddr: UInt64): string;
+class function TCrashReport.ResolveLineIn(const ASyms: TModuleSymbols; ARelAddr: UInt64): string;
 var
   LLo, LHi, LMid, LBestIdx: Integer;
 begin
@@ -1380,23 +1380,23 @@ begin
 end;
 
 /// <summary>UseDbgHelp 프로퍼티의 setter. 주의: C1(리뷰) 수정 — LoadAPIs 의 dbghelp.dll 로드
-///   차단만으로는 부족했다. TSCSymbolResolver.Resolve → EnsureLoaded 가 첫 주소 해석
+///   차단만으로는 부족했다. TSymbolResolver.Resolve → EnsureLoaded 가 첫 주소 해석
 ///   시점(크래시 리포트 작성 중)에 자가 초기화하며 그 안에서 독립적으로 dbghelp.dll 을
 ///   로드하므로, 그 클래스의 Enabled 스위치도 여기서 함께 동기화해야 "로드 자체를 막는다"
 ///   계약이 실제로 지켜진다.</summary>
-class procedure TSCCrashReport.SetUseDbgHelp(const AValue: Boolean);
+class procedure TCrashReport.SetUseDbgHelp(const AValue: Boolean);
 begin
   FUseDbgHelp := AValue;
-  TSCSymbolResolver.Enabled := AValue;
+  TSymbolResolver.Enabled := AValue;
 end;
 
 /// <summary>런타임 주소가 속한 모듈을 식별해 유닛:라인을 조회합니다. 하위호환용 — 내부적으로 ResolveLineIn 에 위임.</summary>
 /// <param name="AAddr">해석할 런타임 주소</param>
 /// <returns>'유닛명:라인번호' 형식 문자열. 실패 시 빈 문자열</returns>
-class function TSCCrashReport.ResolveLine(AAddr: UInt64): string;
+class function TCrashReport.ResolveLine(AAddr: UInt64): string;
 var
   LModule: HMODULE;
-  LSyms: TSCModuleSymbols;
+  LSyms: TModuleSymbols;
 begin
   Result := '';
   LModule := ModuleFromAddress(AAddr);
@@ -1410,14 +1410,14 @@ begin
 end;
 
 /// <summary>런타임 주소를 함수명(+오프셋)·유닛:라인·모듈명!오프셋 순으로 해석합니다.
-///   dbghelp/PDB(TSCSymbolResolver)를 우선 시도하고, 실패하면 모듈별 지연로드 .dbg 심볼로 폴백합니다.
+///   dbghelp/PDB(TSymbolResolver)를 우선 시도하고, 실패하면 모듈별 지연로드 .dbg 심볼로 폴백합니다.
 ///   메인 .exe·모든 로드된 .bpl/.dll 을 동일 경로로 처리(다중모듈).</summary>
 /// <param name="AAddr">해석할 런타임 주소</param>
 /// <returns>해석된 사람이 읽을 수 있는 위치 문자열. 완전히 실패하면 '0x' 로 시작하는 원본 주소</returns>
-class function TSCCrashReport.ResolveAddress(AAddr: UInt64): string;
+class function TCrashReport.ResolveAddress(AAddr: UInt64): string;
 var
   LModule: HMODULE;
-  LSyms: TSCModuleSymbols;
+  LSyms: TModuleSymbols;
   LRel: UInt64;
   LLo, LHi, LMid, LBestIdx: Integer;
   LModName: array[0..MAX_PATH] of WideChar;
@@ -1439,10 +1439,10 @@ begin
   // 주의: 서식에 방금 얻은 LDbg 를 그대로 넘긴다 — 인자 없는 FormatAddress 는 안에서 Resolve 를
   //   다시 돌아, 채택된 프레임마다 dbghelp 왕복(SymFromAddrW+SymGetLineFromAddrW64+
   //   SymGetModuleInfoW64, 전부 전역 락 안)이 두 배가 됐다.
-  var LDbg := TSCSymbolResolver.Resolve(AAddr);
-  if TSCSymbolResolver.IsAvailable and LDbg.FnOk and (LDbg.Offset < $10000) then
+  var LDbg := TSymbolResolver.Resolve(AAddr);
+  if TSymbolResolver.IsAvailable and LDbg.FnOk and (LDbg.Offset < $10000) then
   begin
-    Result := TSCSymbolResolver.FormatAddress(AAddr, LDbg);
+    Result := TSymbolResolver.FormatAddress(AAddr, LDbg);
     Exit;
   end;
 
@@ -1541,7 +1541,7 @@ begin
   end;
 end;
 
-class function TSCCrashReport.IsTraceableFrame(const AResolved: string): Boolean;
+class function TCrashReport.IsTraceableFrame(const AResolved: string): Boolean;
 begin
   { 주의: <b>이 판정은 한 곳에만 둔다.</b> 렌더러마다 각자 필터를 적으면 어긋난다 —
     <c>Contains('.dll ')</c>(뒤에 <b>공백</b>)처럼 적힌 필터는 실제 출력인 <c>foo.dll!0x1234</c> 를
@@ -1557,7 +1557,7 @@ begin
     Exit(True);
   end;
 
-  { 서식은 "이름" 또는 "이름 +$오프셋" 이다(ResolveAddress·TSCSymbolResolver.FormatAddress). }
+  { 서식은 "이름" 또는 "이름 +$오프셋" 이다(ResolveAddress·TSymbolResolver.FormatAddress). }
   var LName := AResolved;
   var LSep := LName.IndexOf(' +$');
   if LSep > 0 then
@@ -1598,7 +1598,7 @@ end;
 
 { ---- 스택 워킹(해석·서식) — 수집은 SCStackWalk(x64=RtlVirtualUnwind, x86=EBP 체인+스캔) ---- }
 
-class function TSCCrashReport.WalkStack(AContext: PContext; AMaxFrames: Integer): TArray<string>;
+class function TCrashReport.WalkStack(AContext: PContext; AMaxFrames: Integer): TArray<string>;
 var
   LFrames: TSCStackFrames;
   LList: TList<string>;
@@ -1676,7 +1676,7 @@ end;
 
 { ---- RtlCaptureStackBackTrace 기반 (LogException용 폴백) ---- }
 
-class function TSCCrashReport.CaptureStackTrace(ASkip: Integer; AMaxFrames: Integer): TArray<string>;
+class function TCrashReport.CaptureStackTrace(ASkip: Integer; AMaxFrames: Integer): TArray<string>;
 var
   LFrames: array[0..63] of Pointer;
   LCount: Integer;
@@ -1738,7 +1738,7 @@ begin
   end;
 end;
 
-class procedure TSCCrashReport.WriteReport(const ATitle: string; const ALines: TArray<string>);
+class procedure TCrashReport.WriteReport(const ATitle: string; const ALines: TArray<string>);
 var
   LFile: TextFile;
   LPath: string;
@@ -1828,7 +1828,7 @@ begin
   end;
 end;
 
-class procedure TSCCrashReport.LogException(const AContext: string; E: Exception);
+class procedure TCrashReport.LogException(const AContext: string; E: Exception);
 var
   LLines: TList<string>;
   LStack: TArray<string>;
@@ -2020,7 +2020,7 @@ begin
   ALines.Add(Format('  Processors: %d', [LSysInfo.dwNumberOfProcessors]));
 
   { 앱 실행 시간 }
-  LUptime := (GetTickCount64 - TSCCrashReport.FStartTick) div 1000;
+  LUptime := (GetTickCount64 - TCrashReport.FStartTick) div 1000;
   ALines.Add(Format('  App Uptime: %d:%02d:%02d', [LUptime div 3600, (LUptime div 60) mod 60, LUptime mod 60]));
 
   { GDI / USER 핸들 수 }
@@ -2092,7 +2092,7 @@ begin
       LCodeStr := Format('0x%.8x', [LCode]);
     end;
 
-    ALines.Add(Format('  [%d] %s at %s', [LDepth, LCodeStr, TSCCrashReport.ResolveAddress(UInt64(LAddr))]));
+    ALines.Add(Format('  [%d] %s at %s', [LDepth, LCodeStr, TCrashReport.ResolveAddress(UInt64(LAddr))]));
 
     LRec := LNext;
     Inc(LDepth);
@@ -2181,7 +2181,7 @@ begin
       { EXE 이미지 범위 내 주소만 해석 시도 }
       if (LVal >= LModBase) and (LVal < LModBase + $10000000) then
       begin
-        LResolved := TSCCrashReport.ResolveAddress(LVal);
+        LResolved := TCrashReport.ResolveAddress(LVal);
         ALines.Add(Format('  RSP+$%.3x: %.16x  <- %s', [I * 8, LVal, LResolved]));
       end
       else
@@ -2277,7 +2277,7 @@ begin
 {$ELSE}
               ALines.Add(Format('  --- Thread %d (TID=%d) EIP=0x%.8x ---', [LThreadCount, LEntry.th32ThreadID, LCtx.Eip]));
 {$ENDIF}
-              LStack := TSCCrashReport.WalkStack(@LCtx, 30);
+              LStack := TCrashReport.WalkStack(@LCtx, 30);
               for var S in LStack do
                 ALines.Add('  ' + S);
             end;
@@ -2305,7 +2305,7 @@ begin
   if not Assigned(_MiniDumpWriteDump) then
     Exit;
   { shutdown 단계엔 RTL 손상 가능 — minidump skip. crash_finalize.log 로 충분. }
-  if TSCCrashReport.FShuttingDown then
+  if TCrashReport.FShuttingDown then
   begin
     Exit;
   end;
@@ -2844,7 +2844,7 @@ begin
     WriteRawLine(LFile, 'Stack trace:');
     if LCtx <> nil then
     begin
-      LStack := TSCCrashReport.WalkStack(LCtx, 40);
+      LStack := TCrashReport.WalkStack(LCtx, 40);
       for var I := 0 to High(LStack) do
       begin
         LAnsi := AnsiString(LStack[I]);
@@ -2885,7 +2885,7 @@ begin
 
   { 주의: 파일 쓰기가 성공했을 때만 훅을 부른다 — 위 두 조기 Exit(마커 없음·CreateFileW 실패)를
     거치지 않고 여기까지 왔다는 것 자체가 파일이 쓰였다는 뜻이다. 스택이 거의 소진된
-    상태라 본문 문자열을 새로 조립하지 않고 빈 문자열을 넘긴다(TSCCrashReportProc.remarks
+    상태라 본문 문자열을 새로 조립하지 않고 빈 문자열을 넘긴다(TCrashReportProc.remarks
     참조 — 소비자는 필요하면 AReportPath 를 나중에 읽는다). 훅 예외는 삼킨다 — 이 지점은
     스택 여유가 없어 Format 등 추가 할당이 위험하므로 리터럴 한 줄만 OutputDebugString 한다. }
   if Assigned(GCrashMarkProc) then
@@ -2999,7 +2999,7 @@ begin
     { shutdown 단계엔 즉시 return — RTL 본문 작성 시도가 cascade exception 야기.
       비종결(EXCEPTION_CONTINUE_SEARCH) 조기 반환이므로 재진입 가드를 풀어
       이후의 진짜 미처리 크래시가 누락되지 않게 한다. }
-    if TSCCrashReport.FShuttingDown then
+    if TCrashReport.FShuttingDown then
     begin
       Exit;
     end;
@@ -3012,7 +3012,7 @@ begin
         (Win64 에서 WER 가 그렇게 죽어 리포트가 하나도 남지 않았다). }
       WriteStackOverflowLog(ExceptionInfo, LCode, LAddr);  { 주의: 내부에서 EffectiveContext 로 자체 치환 }
       GFilterReportedAddr := LAddr;
-      WriteMiniDump(LDumpInfoPtr, TSCCrashReport.FLogDir);
+      WriteMiniDump(LDumpInfoPtr, TCrashReport.FLogDir);
       WriteWerReportOnFreshStack(LDumpInfoPtr);      { WER 폴백: OS가 덤프 대체 }
       { 비종결 반환 — 가드를 풀어 이후 다른 스레드의 크래시도 보고되게 한다. }
       Exit(0);
@@ -3089,7 +3089,7 @@ begin
     else
     begin
       { 하드웨어 폴트 전용 — MiniDump 먼저 (최소 의존성으로 풀 상태 저장) }
-      WriteMiniDump(LDumpInfoPtr, TSCCrashReport.FLogDir);
+      WriteMiniDump(LDumpInfoPtr, TCrashReport.FLogDir);
 
       { WER 폴백 — MiniDump 실패(0바이트 파일) 경우에도 OS가 별도 프로세스(WerFault)로
         덤프 생성·로컬 큐에 보관. 병행 호출이므로 MiniDump가 성공해도 오버헤드 미미. }
@@ -3101,7 +3101,7 @@ begin
       try
       { 기본 예외 정보 }
       LLines.Add(Format('Code: %s (0x%.8x)', [LCodeStr, LCode]));
-      LLines.Add(Format('Address: %s', [TSCCrashReport.ResolveAddress(LAddr)]));
+      LLines.Add(Format('Address: %s', [TCrashReport.ResolveAddress(LAddr)]));
       LLines.Add(Format('Thread ID: %d', [GetCurrentThreadId]));
       LLines.Add(Format('Last Win32 Error: %d (0x%.8x)', [LLastError, LLastError]));
 
@@ -3179,7 +3179,7 @@ begin
 {$ELSE}
       LLines.Add('Stack trace (EBP chain + verified scan from crash context):');
 {$ENDIF}
-      LStack := TSCCrashReport.WalkStack(LCtx, 60);
+      LStack := TCrashReport.WalkStack(LCtx, 60);
       if Length(LStack) > 0 then
       begin
         for S in LStack do
@@ -3188,7 +3188,7 @@ begin
       else
       begin
         LLines.Add('  (crash context unavailable, fallback to RtlCaptureStackBackTrace)');
-        LStack := TSCCrashReport.CaptureStackTrace(0, 50);
+        LStack := TCrashReport.CaptureStackTrace(0, 50);
         for S in LStack do
           LLines.Add(S);
       end;
@@ -3256,7 +3256,7 @@ begin
       LLines.Add('Loaded modules:');
       CollectModuleList(LLines);
 
-      TSCCrashReport.WriteReport('CRASH: ' + LCodeStr, LLines.ToArray);
+      TCrashReport.WriteReport('CRASH: ' + LCodeStr, LLines.ToArray);
       GFilterReportedAddr := LAddr;   { 같은 예외가 ExceptProc 으로도 오면 다시 적지 않는다 }
       except
         { 손상된 힙·메모리 고갈로 풀 리포트 생성(TList/Format/수집 루틴) 자체가
@@ -3681,7 +3681,7 @@ begin
         Dec(LAddr);
       end;
 
-      var LResolved := TSCCrashReport.ResolveAddress(LAddr);
+      var LResolved := TCrashReport.ResolveAddress(LAddr);
 
       { 주의: 맨 앞의 <b>raise 기계 장치</b>는 건너뛴다 — Delphi raise 의 첫 줄이 RTL 내부 함수면
         읽는 사람은 둘째 줄부터 봐야 던진 곳을 안다. 이름이 아래 다섯 가운데 하나일 때만, 그리고 아직
@@ -3708,7 +3708,7 @@ begin
       { 추적할 수 없는 시스템 프레임은 <b>말없이</b> 건너뛴다(ShowSystemFrames 참조).
         주의: 몇 개를 생략했는지 적지 않는다 — 읽는 사람이 손댈 수 없는 프레임의 <b>개수</b>도
         쓸모가 없기는 마찬가지다. 스택은 짧을수록 읽힌다. }
-      if (LIdx > 0) and not TSCCrashReport.IsTraceableFrame(LResolved) then
+      if (LIdx > 0) and not TCrashReport.IsTraceableFrame(LResolved) then
       begin
         Continue;
       end;
@@ -3737,7 +3737,7 @@ begin
     FreeMem(AInfo);
 end;
 
-class procedure TSCCrashReport.InstallExceptionStackTrace;
+class procedure TCrashReport.InstallExceptionStackTrace;
 begin
   { FPC's Exception has no stack info slots: StackTraceOf takes the stack
     the VEH captured instead }
@@ -3745,7 +3745,7 @@ end;
 
 { ---- 에러 다이얼로그 ---- }
 
-class procedure TSCCrashReport.ShowExceptionDialog(E: Exception);
+class procedure TCrashReport.ShowExceptionDialog(E: Exception);
 var
   LMsg: string;
   LStack: string;
@@ -4111,7 +4111,7 @@ begin
   CloseHandle(LFile);
 end;
 
-class procedure TSCCrashReport.BeginShutdown;
+class procedure TCrashReport.BeginShutdown;
 var
   LDir: PWideChar;
   I: Integer;
@@ -4143,7 +4143,7 @@ begin
     캡처. RTL 의 정확한 vmtClassName 사용 (VEH RPM 의 -112 추측 무관). }
 end;
 
-class function TSCCrashReport.GetBreadcrumbsText: string;
+class function TCrashReport.GetBreadcrumbsText: string;
 var
   LBuf: TStringBuilder;
   LIdx, LCurrent: Integer;
@@ -4169,7 +4169,7 @@ begin
   end;
 end;
 
-class function TSCCrashReport.GetLastVEHStackTrace(AFilterUserOnly: Boolean): string;
+class function TCrashReport.GetLastVEHStackTrace(AFilterUserOnly: Boolean): string;
 var
   LIdx: Integer;
   LLines: TStringBuilder;
@@ -4238,7 +4238,7 @@ begin
   end;
 end;
 
-class function TSCCrashReport.StackTraceOf(E: Exception): string;
+class function TCrashReport.StackTraceOf(E: Exception): string;
 begin
   if not Assigned(E) then
   begin
@@ -4289,13 +4289,13 @@ var
 procedure EngineExceptProc(AExceptObj: TObject; AExceptAddr: CodePointer; AFrameCount: LongInt;
   AFrames: PCodePointer);
 begin
-  TSCCrashReport.ReportUnhandledException(AExceptObj, AExceptAddr);
+  TCrashReport.ReportUnhandledException(AExceptObj, AExceptAddr);
 
   if GPrevExceptProc <> nil then
     TExceptProc(GPrevExceptProc)(AExceptObj, AExceptAddr, AFrameCount, AFrames);
 end;
 
-class procedure TSCCrashReport.InstallStage0;
+class procedure TCrashReport.InstallStage0;
 var
   LStackGuarantee: ULONG;
 begin
@@ -4330,7 +4330,7 @@ begin
   { 주의: VEH 는 여기(Stage0, SetUnhandledExceptionFilter 직전)에서 건다.
     필터는 Stage0 부터 걸리는데 VEH 가 Stage1 에 있으면 그 사이에 크래시가 날 때
     GVehContext 가 비어 있어 EffectiveContext 폴백이 불가하다. AddVectoredExceptionHandler
-    는 심볼 초기화(TSCSymbolResolver.Initialize)와 무관하므로 여기서 걸어도 안전하다.
+    는 심볼 초기화(TSymbolResolver.Initialize)와 무관하므로 여기서 걸어도 안전하다.
     함수 맨 위 FInitialized 가드가 중복 설치도 막는다(Stage0 은 1회만 실행). }
   AddVectoredExceptionHandler(1, @VEHCaptureContext);
 
@@ -4347,16 +4347,16 @@ begin
   FInitialized := True;
 end;
 
-class procedure TSCCrashReport.InstallStage1;
+class procedure TCrashReport.InstallStage1;
 begin
   if Assigned(GCrashBreadcrumbProc) then
     GCrashBreadcrumbProc('CrashReport S1');
 
   { PDB 우선 로드 (dbghelp invade=True → EXE + DLL 전체). UseDbgHelp=False 여도 여기서
-    조건 분기하지 않는다 — TSCSymbolResolver.Initialize 자신이 Enabled(=FUseDbgHelp 와
+    조건 분기하지 않는다 — TSymbolResolver.Initialize 자신이 Enabled(=FUseDbgHelp 와
     SetUseDbgHelp 로 동기화됨)를 보고 게이트한다(C1 수정 — 호출부 여러 곳에 게이트를
     복제하는 대신 SCSymbolResolver 쪽 한 곳에 둔다). }
-  TSCSymbolResolver.Initialize;
+  TSymbolResolver.Initialize;
 
   { 모듈별 .dbg 심볼은 사전 로드하지 않는다 — GetModuleSymbols 가 크래시
     시점(ResolveAddress 최초 호출)에 모듈 단위로 지연 로드·캐시한다. }
@@ -4365,7 +4365,7 @@ begin
   InstallExceptionStackTrace;
 end;
 
-class procedure TSCCrashReport.InstallStage2;
+class procedure TCrashReport.InstallStage2;
 begin
   if Assigned(GCrashBreadcrumbProc) then
     GCrashBreadcrumbProc('CrashReport S2');
@@ -4376,7 +4376,7 @@ begin
     TSCExceptionRouterVcl.Install) 호출. }
 end;
 
-class procedure TSCCrashReport.Install;
+class procedure TCrashReport.Install;
 begin
   { 기존 호출자 호환 — 3단계를 묶어서 실행.
     실제로는 S2의 Router 설치가 빠지지만, 레거시 경로에서는 이 설치가
@@ -4397,10 +4397,10 @@ initialization
   // 포함) 발화할 수 있다. 삭제하면 finalization 이후 크래시 시 삭제된 CS 진입 UB 가 되므로,
   // OS 가 프로세스 종료 시 회수하는 일회성 누수를 택한다(크래시 핸들러 안전 우선).
 
-  TSCCrashReport.InitCache;
-  TSCCrashReport.UseDbgHelp := True;
+  TCrashReport.InitCache;
+  TCrashReport.UseDbgHelp := True;
 
 finalization
-  TSCCrashReport.DoneCache;
+  TCrashReport.DoneCache;
 
 end.

@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   LINQ 스타일 컬렉션 쿼리(즉시평가/eager — 각 연산이 새 배열 생성, lazy 아님).
 ///     동일타입 변환(Where/Take/Skip/Reverse/Distinct/Sort/Concat)은 TSCEnumerable&lt;T&gt; fluent 메서드,
-///     타입변환(Map)은 TSCEnum 독립 제네릭 클래스 메서드(컴파일 안정).
+///     타입변환(Map)은 TEnum 독립 제네릭 클래스 메서드(컴파일 안정).
 /// </summary>
 unit SCEnumerable;
 
@@ -19,7 +19,7 @@ resourcestring
 
 type
   /// <summary>First에서 조건을 만족하는 원소가 없을 때 발생하는 예외.</summary>
-  ESCEnumError = class(Exception);
+  EEnumError = class(Exception);
 
   /// <summary>
   ///   배열 위의 fluent 쿼리(eager). From 으로 시작, 변환 체인 후 종단 연산.
@@ -42,8 +42,8 @@ type
     function  Count: Integer;
     /// <summary>기본 동등성 비교자로 중복을 판별해 각 값의 첫 원소만 남긴 새 배열.</summary>
     function  Distinct: TSCEnumerable<T>;
-    /// <summary>조건을 만족하는 첫 원소. 해당 원소가 없으면 ESCEnumError 발생.</summary>
-    function  First(const APredicate: TFunc<T, Boolean>): T;           // 없으면 ESCEnumError
+    /// <summary>조건을 만족하는 첫 원소. 해당 원소가 없으면 EEnumError 발생.</summary>
+    function  First(const APredicate: TFunc<T, Boolean>): T;           // 없으면 EEnumError
     /// <summary>조건을 만족하는 첫 원소. 해당 원소가 없으면 Default(T).</summary>
     /// <remarks>주의: 일치하는 원소의 값이 Default(T)일 수 있으므로 반환값만으로는 일치 여부를 구분할 수 없음.</remarks>
     function  FirstOrDefault(const APredicate: TFunc<T, Boolean>): T;  // 없으면 Default(T)
@@ -75,7 +75,7 @@ type
   /// <summary>
   ///   타입 변환/생성 헬퍼(독립 제네릭 클래스 메서드).
   /// </summary>
-  TSCEnum = class
+  TEnum = class
     /// <summary>
     ///   각 원소를 변환한 새 배열.
     /// </summary>
@@ -283,7 +283,7 @@ begin
     if APredicate(LItem) then
       Exit(LItem);
 
-  raise ESCEnumError.Create(SRes(@SEnumerableFirstNoMatchingElement));
+  raise EEnumError.Create(SRes(@SEnumerableFirstNoMatchingElement));
 end;
 
 function TSCEnumerable<T>.FirstOrDefault(const APredicate: TFunc<T, Boolean>): T;
@@ -310,16 +310,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCEnum'}
+{$REGION 'TEnum'}
 
-class function TSCEnum.Map<TSource, TResult>(const ASource: TArray<TSource>; const ASelector: TFunc<TSource, TResult>): TArray<TResult>;
+class function TEnum.Map<TSource, TResult>(const ASource: TArray<TSource>; const ASelector: TFunc<TSource, TResult>): TArray<TResult>;
 begin
   SetLength(Result, System.Length(ASource));
   for var I := 0 to System.Length(ASource) - 1 do
     Result[I] := ASelector(ASource[I]);
 end;
 
-class function TSCEnum.Range(AStart, ACount: Integer): TArray<Integer>;
+class function TEnum.Range(AStart, ACount: Integer): TArray<Integer>;
 begin
   if ACount < 0 then
     ACount := 0;

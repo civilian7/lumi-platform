@@ -22,7 +22,7 @@ type
   /// <summary>
   ///   3-way 비교 결과의 단일 행 분류.
   /// </summary>
-  TSCMergeRowKind = (
+  TMergeRowKind = (
     mrkBaseOnly,        // base 에만 — 양쪽에서 삭제됨, 무시
     mrkExcelAdded,      // Excel 에 추가됨 (DB·base 없음) → INSERT 후보
     mrkDbAdded,         // DB 에 추가됨 (Excel·base 없음) → Excel 추가 후보
@@ -38,17 +38,17 @@ type
   /// <summary>
   ///   한 행의 키-값 모음. 컬럼명 → 문자열 값.
   /// </summary>
-  TSCMergeRow = TDictionary<string, string>;
+  TMergeRow = TDictionary<string, string>;
 
   /// <summary>
   ///   3-way 비교 결과의 행 단위 entry.
   /// </summary>
-  TSCMergeEntry = record
-    Kind: TSCMergeRowKind;
+  TMergeEntry = record
+    Kind: TMergeRowKind;
     PKValue: string;
-    BaseRow: TSCMergeRow;
-    ExcelRow: TSCMergeRow;
-    DbRow: TSCMergeRow;
+    BaseRow: TMergeRow;
+    ExcelRow: TMergeRow;
+    DbRow: TMergeRow;
     /// <summary>
     ///   충돌(mrkBothChanged) 시 사용자 선택. 'excel'/'db'/'manual'/'' (미결).
     /// </summary>
@@ -56,46 +56,46 @@ type
     /// <summary>
     ///   manual 해결 시 사용자가 입력한 컬럼별 값.
     /// </summary>
-    ManualRow: TSCMergeRow;
+    ManualRow: TMergeRow;
   end;
 
   /// <summary>
   ///   한 시트(테이블)의 머지 결과.
   /// </summary>
-  TSCMergeSheet = record
+  TMergeSheet = record
     SheetName: string;
     TableName: string;
     PKColumn: string;
     Columns: TArray<string>;
-    Entries: TArray<TSCMergeEntry>;
+    Entries: TArray<TMergeEntry>;
     Error: string;
   end;
 
   /// <summary>
   ///   3-way 머지 분석 + 적용.
   /// </summary>
-  TSCExcelMerge = class
+  TExcelMerge = class
   public
     /// <summary>
     ///   base/excel/db 행 집합으로 entries 생성. 각 row 는 PKValue → row dict.
     ///   호출자가 사전에 3 측 데이터를 구성 — XLSX 파서/Provider/스냅샷 디코더 분리.
     /// </summary>
-    class function ComputeEntries(const APKColumn: string; const ABase, AExcel, ADb: TObjectDictionary<string, TSCMergeRow>): TArray<TSCMergeEntry>; static;
+    class function ComputeEntries(const APKColumn: string; const ABase, AExcel, ADb: TObjectDictionary<string, TMergeRow>): TArray<TMergeEntry>; static;
     /// <summary>
     ///   충돌 분류 카운트 — UI 요약 표시용.
     /// </summary>
-    class procedure CountByKind(const AEntries: TArray<TSCMergeEntry>; out AInserts, AUpdates, ADeletes, AConflicts: Integer); static;
+    class procedure CountByKind(const AEntries: TArray<TMergeEntry>; out AInserts, AUpdates, ADeletes, AConflicts: Integer); static;
     /// <summary>
     ///   해결된 entries 를 DB 측에 적용 (INSERT/UPDATE/DELETE).
     ///   내부에서 BeginTransaction/Commit 으로 감싼다 — 중간 실패 시 Rollback 후 예외 전파.
     ///   부분 적용이 발생하지 않으므로 호출자는 별도 트랜잭션을 열 필요가 없다.
     /// </summary>
-    class function ApplyToDB(AProvider: ISCDatabaseProvider; const ATableName, APKColumn: string; const AColumns: TArray<string>; const AEntries: TArray<TSCMergeEntry>; out AAffected: Integer): Boolean; static;
+    class function ApplyToDB(AProvider: ISCDatabaseProvider; const ATableName, APKColumn: string; const AColumns: TArray<string>; const AEntries: TArray<TMergeEntry>; out AAffected: Integer): Boolean; static;
 
     /// <summary>
     ///   row 가 동일한지 비교 (모든 컬럼 case-sensitive).
     /// </summary>
-    class function RowsEqual(A, B: TSCMergeRow): Boolean; static;
+    class function RowsEqual(A, B: TMergeRow): Boolean; static;
   end;
 
 implementation
@@ -105,8 +105,8 @@ uses
   System.StrUtils;
 {$ENDREGION}
 
-{$REGION 'TSCExcelMerge'}
-class function TSCExcelMerge.RowsEqual(A, B: TSCMergeRow): Boolean;
+{$REGION 'TExcelMerge'}
+class function TExcelMerge.RowsEqual(A, B: TMergeRow): Boolean;
 var
   LKey: string;
 begin
@@ -141,19 +141,19 @@ begin
   Result := True;
 end;
 
-class function TSCExcelMerge.ComputeEntries(
+class function TExcelMerge.ComputeEntries(
   const APKColumn: string;
-  const ABase, AExcel, ADb: TObjectDictionary<string, TSCMergeRow>):
-  TArray<TSCMergeEntry>;
+  const ABase, AExcel, ADb: TObjectDictionary<string, TMergeRow>):
+  TArray<TMergeEntry>;
 var
   LAllPks: TList<string>;
   LSeen: THashSet<string>;
-  LEntries: TList<TSCMergeEntry>;
-  LE: TSCMergeEntry;
+  LEntries: TList<TMergeEntry>;
+  LE: TMergeEntry;
   LPK: string;
-  LBaseRow: TSCMergeRow;
-  LExcelRow: TSCMergeRow;
-  LDbRow: TSCMergeRow;
+  LBaseRow: TMergeRow;
+  LExcelRow: TMergeRow;
+  LDbRow: TMergeRow;
   LHasBase: Boolean;
   LHasExcel: Boolean;
   LHasDb: Boolean;
@@ -162,7 +162,7 @@ var
 begin
   LAllPks := TList<string>.Create;
   LSeen := THashSet<string>.Create;
-  LEntries := TList<TSCMergeEntry>.Create;
+  LEntries := TList<TMergeEntry>.Create;
   try
     if ABase <> nil then
       for LPK in ABase.Keys do
@@ -191,7 +191,7 @@ begin
       LHasExcel := (AExcel <> nil) and AExcel.TryGetValue(LPK, LExcelRow);
       LHasDb := (ADb <> nil) and ADb.TryGetValue(LPK, LDbRow);
 
-      LE := Default(TSCMergeEntry);
+      LE := Default(TMergeEntry);
       LE.PKValue := LPK;
       if LHasBase then
         LE.BaseRow := LBaseRow;
@@ -268,7 +268,7 @@ begin
   end;
 end;
 
-class procedure TSCExcelMerge.CountByKind(const AEntries: TArray<TSCMergeEntry>; out AInserts, AUpdates, ADeletes, AConflicts: Integer);
+class procedure TExcelMerge.CountByKind(const AEntries: TArray<TMergeEntry>; out AInserts, AUpdates, ADeletes, AConflicts: Integer);
 begin
   AInserts := 0;
   AUpdates := 0;
@@ -289,18 +289,18 @@ begin
   end;
 end;
 
-class function TSCExcelMerge.ApplyToDB(AProvider: ISCDatabaseProvider;
+class function TExcelMerge.ApplyToDB(AProvider: ISCDatabaseProvider;
   const ATableName, APKColumn: string;
   const AColumns: TArray<string>;
-  const AEntries: TArray<TSCMergeEntry>;
+  const AEntries: TArray<TMergeEntry>;
   out AAffected: Integer): Boolean;
 var
   LConn: ISCDatabaseConnection;
   LDialect: ISQLDialect;
   LSB: TStringBuilder;
-  LResolved: TSCMergeRow;
+  LResolved: TMergeRow;
 
-  function DoInsert(ASrc: TSCMergeRow): Boolean;
+  function DoInsert(ASrc: TMergeRow): Boolean;
   var
     LParams: TArray<TSCParamValue>;
   begin
@@ -343,7 +343,7 @@ var
 
   { 주의: SET 에는 해결된 행에 <b>있는</b> 컬럼만 넣는다 — 없는 컬럼을 NULL 로 묶으면 manual 해결(사용자가 고친
     컬럼만 든 행)이나 DB 보다 컬럼이 적은 시트에서 나머지 컬럼이 모두 지워진다. 남는 컬럼이 없으면 문을 내지 않는다. }
-  function DoUpdate(ASrc: TSCMergeRow; const APK: string): Boolean;
+  function DoUpdate(ASrc: TMergeRow; const APK: string): Boolean;
   var
     LParams: TArray<TSCParamValue>;
   begin
@@ -407,7 +407,7 @@ var
     LConn.QueryResult(LSB.ToString, LParams).Free;
   end;
 
-  function ResolveRow(const E: TSCMergeEntry): TSCMergeRow;
+  function ResolveRow(const E: TMergeEntry): TMergeRow;
   begin
     case E.Kind of
       mrkExcelAdded:

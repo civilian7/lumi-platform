@@ -1,9 +1,9 @@
 ﻿/// <summary>
 ///   범용 스레드 안전 오브젝트 풀. 자주 생성/해제되는 객체를 재사용해 할당 오버헤드를 줄인다.
 ///     팩토리(TFunc&lt;T&gt;)로 생성하고 reset 콜백으로 재사용 전 상태를 정리한다.
-///     명시적 Return 과 RAII 핸들(Rent/ISCPooled) 둘 다 제공.
+///     명시적 Return 과 RAII 핸들(Rent/IPooled) 둘 다 제공.
 ///     락은 TRTLCriticalSection(SCThreadPool 일관). 콜백은 전부 락 밖 호출 → 재진입/데드락 회피.
-///     계약: ISCPooled 핸들은 자신을 발급한 풀보다 먼저 해제되어야 한다(풀이 더 오래 살 것).
+///     계약: IPooled 핸들은 자신을 발급한 풀보다 먼저 해제되어야 한다(풀이 더 오래 살 것).
 /// </summary>
 unit SCObjectPool;
 
@@ -16,7 +16,7 @@ uses
 {$ENDREGION}
 
 resourcestring
-  SObjectPoolFactoryRequired = 'TSCObjectPool: AFactory 필수';
+  SObjectPoolFactoryRequired = 'TObjectPool: AFactory 필수';
 
 const
   { in the interface: the generic methods use it, and FPC compiles their
@@ -28,7 +28,7 @@ type
   /// <summary>
   ///   풀에서 빌린 객체의 RAII 핸들. 참조 해제 시 자동으로 풀에 반환된다.
   /// </summary>
-  ISCPooled<T: class> = interface
+  IPooled<T: class> = interface
     /// <summary>
     ///   풀 반환을 포기하고 객체 소유권을 호출자에게 넘긴다(풀에서 영구 이탈).
     ///     Detach 후에도 Item 은 유효하며, 호출자가 해당 객체의 해제를 책임진다.
@@ -41,9 +41,9 @@ type
   end;
 
   /// <summary>
-  ///   ISCPooled 구현. 반환 동작은 생성 시 받은 클로저(풀.Return 캡처)로 수행.
+  ///   IPooled 구현. 반환 동작은 생성 시 받은 클로저(풀.Return 캡처)로 수행.
   /// </summary>
-  TSCPooledHandle<T: class> = class(TInterfacedObject, ISCPooled<T>)
+  TPooledHandle<T: class> = class(TInterfacedObject, IPooled<T>)
   strict private
     FDetached: Boolean;
     FItem: T;
@@ -61,7 +61,7 @@ type
   /// <summary>
   ///   범용 스레드 안전 오브젝트 풀.
   /// </summary>
-  TSCObjectPool<T: class> = class
+  TObjectPool<T: class> = class
   strict private
     FCount: Integer;
     FFactory: TFunc<T>;
@@ -109,7 +109,7 @@ type
     /// <summary>
     ///   RAII 핸들로 빌린다. 핸들 해제 시 자동 Return.
     /// </summary>
-    function  Rent: ISCPooled<T>;
+    function  Rent: IPooled<T>;
     /// <summary>
     ///   객체를 반환한다. 상한 초과면 해제, 아니면 reset 후 보관.
     /// </summary>
@@ -133,9 +133,9 @@ uses
 {$ENDREGION}
 
 
-{$REGION 'TSCPooledHandle<T>'}
+{$REGION 'TPooledHandle<T>'}
 
-constructor TSCPooledHandle<T>.Create(const AReturnProc: TProc<T>; AItem: T);
+constructor TPooledHandle<T>.Create(const AReturnProc: TProc<T>; AItem: T);
 begin
   inherited Create;
 
@@ -143,7 +143,7 @@ begin
   FItem := AItem;
 end;
 
-destructor TSCPooledHandle<T>.Destroy;
+destructor TPooledHandle<T>.Destroy;
 begin
   if (not FDetached) and Assigned(FReturnProc) and (FItem <> nil) then
     FReturnProc(FItem);
@@ -151,21 +151,21 @@ begin
   inherited;
 end;
 
-function TSCPooledHandle<T>.Item: T;
+function TPooledHandle<T>.Item: T;
 begin
   Result := FItem;
 end;
 
-procedure TSCPooledHandle<T>.Detach;
+procedure TPooledHandle<T>.Detach;
 begin
   FDetached := True;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCObjectPool<T>'}
+{$REGION 'TObjectPool<T>'}
 
-constructor TSCObjectPool<T>.Create(const AFactory: TFunc<T>; const AReset: TProc<T>; const AOnDestroy: TProc<T>; AMaxSize: Integer);
+constructor TObjectPool<T>.Create(const AFactory: TFunc<T>; const AReset: TProc<T>; const AOnDestroy: TProc<T>; AMaxSize: Integer);
 begin
   inherited Create;
 
@@ -179,7 +179,7 @@ begin
   InitializeCriticalSection(FLock);
 end;
 
-destructor TSCObjectPool<T>.Destroy;
+destructor TObjectPool<T>.Destroy;
 begin
   Clear;
   DeleteCriticalSection(FLock);
@@ -187,7 +187,7 @@ begin
   inherited;
 end;
 
-procedure TSCObjectPool<T>.DisposeItem(AItem: T);
+procedure TObjectPool<T>.DisposeItem(AItem: T);
 begin
   if AItem = nil then
     Exit;
@@ -198,7 +198,7 @@ begin
     AItem.Free;
 end;
 
-function TSCObjectPool<T>.GetCount: Integer;
+function TObjectPool<T>.GetCount: Integer;
 begin
   EnterCriticalSection(FLock);
   try
@@ -208,7 +208,7 @@ begin
   end;
 end;
 
-function TSCObjectPool<T>.TryStore(AItem: T): Boolean;
+function TObjectPool<T>.TryStore(AItem: T): Boolean;
 begin
   if AItem = nil then
     Exit(False);
@@ -237,7 +237,7 @@ begin
   end;
 end;
 
-function TSCObjectPool<T>.Acquire: T;
+function TObjectPool<T>.Acquire: T;
 begin
   Result := nil;
 
@@ -257,7 +257,7 @@ begin
     Result := FFactory();
 end;
 
-procedure TSCObjectPool<T>.Return(AItem: T);
+procedure TObjectPool<T>.Return(AItem: T);
 begin
   if AItem = nil then
     Exit;
@@ -274,10 +274,10 @@ begin
     DisposeItem(AItem);
 end;
 
-function TSCObjectPool<T>.Rent: ISCPooled<T>;
+function TObjectPool<T>.Rent: IPooled<T>;
 begin
   var LItem := Acquire;
-  Result := TSCPooledHandle<T>.Create(
+  Result := TPooledHandle<T>.Create(
     procedure(AReturned: T)
     begin
       Self.Return(AReturned);
@@ -286,7 +286,7 @@ begin
   );
 end;
 
-procedure TSCObjectPool<T>.Prewarm(ACount: Integer);
+procedure TObjectPool<T>.Prewarm(ACount: Integer);
 begin
   for var I := 1 to ACount do
   begin
@@ -299,7 +299,7 @@ begin
   end;
 end;
 
-procedure TSCObjectPool<T>.Clear;
+procedure TObjectPool<T>.Clear;
 var
   LDrained: TArray<T>;
   LN: Integer;

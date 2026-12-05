@@ -15,11 +15,11 @@ uses
 {$ENDREGION}
 
 type
-  TMarkdownExportFormat = class(TSCExportFormatBase)
+  TMarkdownExportFormat = class(TExportFormatBase)
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
-    procedure WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions); override;
+    procedure WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions); override;
   end;
 
 function MdCell(const S: string): string;
@@ -38,7 +38,7 @@ begin
   Result := 'md';
 end;
 
-procedure TMarkdownExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TMarkdownExportFormat.WriteStream(const ASource: IExportSource; AStream: TStream; const AOptions: TExportOptions);
 begin
   var LCols := ASource.ColumnCount;
   var LSb := TStringBuilder.Create;
@@ -90,6 +90,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TMarkdownExportFormat.Create);
+  TDataExport.RegisterFormat(TMarkdownExportFormat.Create);
 
 end.

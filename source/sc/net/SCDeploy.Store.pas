@@ -34,14 +34,14 @@ type
   EDeployError = class(Exception);
 
   /// <summary>채널 승격 한 항목.</summary>
-  TSCPromoteItem = record
+  TPromoteItem = record
     ComponentId: string;
     Version: string;
-    class function Create(const AId, AVersion: string): TSCPromoteItem; static;
+    class function Create(const AId, AVersion: string): TPromoteItem; static;
   end;
 
   /// <summary>배포 파일 저장소. blob(SHA-256 이름 파일)·릴리스·채널 상태를 루트 폴더 아래에 둔다.</summary>
-  TSCDeployStore = class
+  TDeployStore = class
   strict private
     FRoot: string;
     FLock: TObject;
@@ -51,7 +51,7 @@ type
     procedure SaveChannel(const AChannel: string; ACurrent, APrevious: TDictionary<string, string>);
     procedure Audit(const AAction, AChannel, ADetail, ABy: string);
     procedure CheckConsistency(const AChannel: string; AState: TDictionary<string, string>);
-    procedure CheckScreenClaims(const AComponent: TSCUpdateComponent);
+    procedure CheckScreenClaims(const AComponent: TUpdateComponent);
     function  LatestVersion(const AId: string): string;
     class procedure CheckName(const AKind, AValue: string); static;
   public
@@ -68,14 +68,14 @@ type
     /// <summary>
     ///   릴리스를 게시한다(모든 파일의 blob 이 이미 있어야 한다). 같은 구성요소·버전이 있으면 <c>EDeployError</c>.
     /// </summary>
-    procedure Publish(const AComponent: TSCUpdateComponent; const ABy: string);
+    procedure Publish(const AComponent: TUpdateComponent; const ABy: string);
     /// <summary>구성요소·버전의 게시된 릴리스를 읽는다. 없으면 False.</summary>
-    function  TryGetRelease(const AId, AVersion: string; out AComponent: TSCUpdateComponent): Boolean;
+    function  TryGetRelease(const AId, AVersion: string; out AComponent: TUpdateComponent): Boolean;
 
     /// <summary>
     ///   채널에 묶음을 승격한다. 결과 상태가 이진 호환 규칙을 어기면 아무것도 바꾸지 않고 <c>EDeployError</c>.
     /// </summary>
-    procedure Promote(const AChannel: string; const AItems: array of TSCPromoteItem; const ABy: string);
+    procedure Promote(const AChannel: string; const AItems: array of TPromoteItem; const ABy: string);
     /// <summary>채널을 바로 앞 상태로 되돌린다(그 상태도 규칙을 지켜야 한다). 앞 상태가 없으면 <c>EDeployError</c>.</summary>
     procedure Rollback(const AChannel: string; const ABy: string);
     /// <summary>채널의 구성요소 → 버전.</summary>
@@ -120,7 +120,7 @@ resourcestring
   SDeployStore_10 = '화면 코드 %s 는 이미 %s %s 가 내놓는다 — %s 로 옮기려면 그쪽에서 뺀 판을 먼저 게시한다';
   SDeployStore_11 = '화면 코드 중복(%s): %s 를 %s 와 %s 가 함께 내놓는다';
 
-class function TSCPromoteItem.Create(const AId, AVersion: string): TSCPromoteItem;
+class function TPromoteItem.Create(const AId, AVersion: string): TPromoteItem;
 begin
   Result.ComponentId := AId;
   Result.Version := AVersion;
@@ -139,9 +139,9 @@ begin
     RaiseLastOSError;
 end;
 
-{ TSCDeployStore }
+{ TDeployStore }
 
-constructor TSCDeployStore.Create(const ARoot: string);
+constructor TDeployStore.Create(const ARoot: string);
 begin
   inherited Create;
   FRoot := ARoot;
@@ -150,29 +150,29 @@ begin
     TDirectory.CreateDirectory(TPath.Combine(FRoot, D));
 end;
 
-destructor TSCDeployStore.Destroy;
+destructor TDeployStore.Destroy;
 begin
   FLock.Free;
   inherited;
 end;
 
-class procedure TSCDeployStore.CheckName(const AKind, AValue: string);
+class procedure TDeployStore.CheckName(const AKind, AValue: string);
 begin
   if (AValue = '') or (AValue.IndexOfAny(['\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0) or AValue.Contains('..') then
     raise EDeployError.CreateFmt(SRes(@SDeployStore_01), [AKind, AValue]);
 end;
 
-function TSCDeployStore.BlobPath(const ASha256: string): string;
+function TDeployStore.BlobPath(const ASha256: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(FRoot, 'blobs'), ASha256.ToLower);
 end;
 
-function TSCDeployStore.HasBlob(const ASha256: string): Boolean;
+function TDeployStore.HasBlob(const ASha256: string): Boolean;
 begin
   Result := (Length(ASha256) = 64) and TFile.Exists(BlobPath(ASha256));
 end;
 
-function TSCDeployStore.PutBlob(const AFile: string): string;
+function TDeployStore.PutBlob(const AFile: string): string;
 begin
   Result := THashSHA2.GetHashStringFromFile(AFile, THashSHA2.TSHA2Version.SHA256).ToLower;
   var LDest := BlobPath(Result);
@@ -184,17 +184,17 @@ begin
   end;
 end;
 
-function TSCDeployStore.ReleaseFile(const AId, AVersion: string): string;
+function TDeployStore.ReleaseFile(const AId, AVersion: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(TPath.Combine(FRoot, 'releases'), AId), AVersion + '.json');
 end;
 
-function TSCDeployStore.ChannelFile(const AChannel: string): string;
+function TDeployStore.ChannelFile(const AChannel: string): string;
 begin
   Result := TPath.Combine(TPath.Combine(FRoot, 'channels'), AChannel.ToLower + '.json');
 end;
 
-procedure TSCDeployStore.Audit(const AAction, AChannel, ADetail, ABy: string);
+procedure TDeployStore.Audit(const AAction, AChannel, ADetail, ABy: string);
 begin
   var O := TJsonObject.Create;
   try
@@ -209,7 +209,7 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.Publish(const AComponent: TSCUpdateComponent; const ABy: string);
+procedure TDeployStore.Publish(const AComponent: TUpdateComponent; const ABy: string);
 begin
   CheckName(SRes(@SDeployStore_02), AComponent.Id);
   CheckName(SRes(@SDeployStore_03), AComponent.Version);
@@ -228,7 +228,7 @@ begin
       raise EDeployError.CreateFmt(SRes(@SDeployStoreText1),
         [AComponent.Id, AComponent.Version]);
     CheckScreenClaims(AComponent);
-    var M := TSCUpdateManifest.Create;
+    var M := TUpdateManifest.Create;
     try
       M.Add(AComponent);
       var LRoot := TJsonBaseObject.Parse(M.ToJson) as TJsonObject;
@@ -254,7 +254,7 @@ begin
   end;
 end;
 
-function TSCDeployStore.LatestVersion(const AId: string): string;
+function TDeployStore.LatestVersion(const AId: string): string;
 begin
   Result := '';
   var LDir := TPath.Combine(TPath.Combine(FRoot, 'releases'), AId);
@@ -268,9 +268,9 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.CheckScreenClaims(const AComponent: TSCUpdateComponent);
+procedure TDeployStore.CheckScreenClaims(const AComponent: TUpdateComponent);
 var
-  LOther: TSCUpdateComponent;
+  LOther: TUpdateComponent;
 begin
   if Length(AComponent.Screens) = 0 then
     Exit;
@@ -288,14 +288,14 @@ begin
   end;
 end;
 
-function TSCDeployStore.TryGetRelease(const AId, AVersion: string; out AComponent: TSCUpdateComponent): Boolean;
+function TDeployStore.TryGetRelease(const AId, AVersion: string; out AComponent: TUpdateComponent): Boolean;
 begin
   var LFile := ReleaseFile(AId, AVersion);
   if not TFile.Exists(LFile) then
     Exit(False);
   { 릴리스 파일은 구성요소 객체 하나 — 매니페스트로 감싸 같은 파서로 읽는다(검사도 같이). }
   var LWrap := '{"schema":"sc-manifest/1","components":[' + TFile.ReadAllText(LFile, TEncoding.UTF8) + ']}';
-  var M := TSCUpdateManifest.Parse(LWrap);
+  var M := TUpdateManifest.Parse(LWrap);
   try
     Result := M.TryFind(AId, AComponent);
   finally
@@ -303,7 +303,7 @@ begin
   end;
 end;
 
-function TSCDeployStore.LoadChannel(const AChannel: string; out APrevious: TDictionary<string, string>): TDictionary<string, string>;
+function TDeployStore.LoadChannel(const AChannel: string; out APrevious: TDictionary<string, string>): TDictionary<string, string>;
 begin
   Result := TDictionary<string, string>.Create;
   APrevious := TDictionary<string, string>.Create;
@@ -326,7 +326,7 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.SaveChannel(const AChannel: string; ACurrent, APrevious: TDictionary<string, string>);
+procedure TDeployStore.SaveChannel(const AChannel: string; ACurrent, APrevious: TDictionary<string, string>);
 begin
   var O := TJsonObject.Create;
   try
@@ -345,9 +345,9 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.CheckConsistency(const AChannel: string; AState: TDictionary<string, string>);
+procedure TDeployStore.CheckConsistency(const AChannel: string; AState: TDictionary<string, string>);
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
   var LCore := '';
   AState.TryGetValue('core', LCore);
@@ -379,7 +379,7 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.Promote(const AChannel: string; const AItems: array of TSCPromoteItem; const ABy: string);
+procedure TDeployStore.Promote(const AChannel: string; const AItems: array of TPromoteItem; const ABy: string);
 var
   LPrev: TDictionary<string, string>;
 begin
@@ -413,7 +413,7 @@ begin
   end;
 end;
 
-procedure TSCDeployStore.Rollback(const AChannel: string; const ABy: string);
+procedure TDeployStore.Rollback(const AChannel: string; const ABy: string);
 var
   LPrev: TDictionary<string, string>;
 begin
@@ -435,7 +435,7 @@ begin
   end;
 end;
 
-function TSCDeployStore.ChannelState(const AChannel: string): TArray<TPair<string, string>>;
+function TDeployStore.ChannelState(const AChannel: string): TArray<TPair<string, string>>;
 var
   LPrev: TDictionary<string, string>;
 begin
@@ -448,11 +448,11 @@ begin
   end;
 end;
 
-function TSCDeployStore.BuildManifestJson(const AChannel, ASite: string): string;
+function TDeployStore.BuildManifestJson(const AChannel, ASite: string): string;
 var
-  C: TSCUpdateComponent;
+  C: TUpdateComponent;
 begin
-  var M := TSCUpdateManifest.Create;
+  var M := TUpdateManifest.Create;
   try
     M.Channel := AChannel;
     M.Site := ASite;
@@ -478,10 +478,10 @@ begin
   end;
 end;
 
-function TSCDeployStore.BuildSignedManifest(const AChannel, ASite: string; const APrivateKey: TBytes;
+function TDeployStore.BuildSignedManifest(const AChannel, ASite: string; const APrivateKey: TBytes;
   const AKeyId: string): string;
 begin
-  Result := TSCManifestSigner.Sign(BuildManifestJson(AChannel, ASite), APrivateKey, AKeyId);
+  Result := TManifestSigner.Sign(BuildManifestJson(AChannel, ASite), APrivateKey, AKeyId);
 end;
 
 end.

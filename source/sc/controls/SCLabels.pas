@@ -244,10 +244,10 @@ type
   ///   D2D 텍스트 라벨. HWND 가 없는 그래픽 컨트롤이라 부모 배경이 그대로 비치는 <b>진짜 투명</b>을
   ///   유지한다(창을 주면 부모의 단색만 흉내낼 수 있어 그라디언트·이미지 배경 위에서 깨진다).
   ///   대신 OS 가 스스로 발견하지 못하므로, UIA 에는 부모 SC 컨트롤의 <b>프래그먼트</b>로 노출된다
-  ///   (<c>TSCUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
+  ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLabel = class(TCustomGraphicLabel, ISCAccessible, ISCBlinkable, ISCUIALabelFor)
+  TLabel = class(TCustomGraphicLabel, ISCAccessible, IBlinkable, IUIALabelFor)
   private
     FBlink: Boolean;
     FBlinkHidden: Boolean;
@@ -299,7 +299,7 @@ type
     procedure SetTransparent(AValue: Boolean);
     procedure SetUseHtml(AValue: Boolean);
     procedure SetWordWrap(AValue: Boolean);
-    { ISCBlinkable }
+    { IBlinkable }
     procedure BlinkTick(AVisible: Boolean);
   protected
     procedure DoPaint; override;
@@ -337,7 +337,7 @@ type
     /// </summary>
     destructor Destroy; override;
 
-    { ISCUIALabelFor — <c>FocusControl</c> 로 가리킨 칸의 <b>이름</b>이 되어 준다.
+    { IUIALabelFor — <c>FocusControl</c> 로 가리킨 칸의 <b>이름</b>이 되어 준다.
       주의: 디자이너에서 새로 넣을 것이 없다 — Alt 액셀러레이터 때문에 이미 연결하는 값이다. }
     function  UIALabelTarget: TWinControl;
     function  UIALabelText: string;
@@ -345,26 +345,26 @@ type
     // ISCAccessible — UIA 텍스트(역할 urText, 패턴 없음).
     // 라벨은 조작 대상이 아니라 '읽히는' 요소다. 부모 프로바이더가 이 컨트롤을 프래그먼트로
     // 노출하면서 Name/Value 만 복사해 가므로, 아래 조작 계열 메서드는 전부 무동작이다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — 캡션(없으면 Hint → 컴포넌트 Name).</summary>
     function  UIAName: string;
     /// <summary>UIA Value — 캡션과 동일(읽기 전용).</summary>
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -379,8 +379,8 @@ type
     ///   전부 같은 박자로 위상이 어긋나지 않게 깜빡인다.</para>
     ///   <para>디자인타임(<c>csDesigning</c>)에는 값만 저장될 뿐 매니저에 등록하지 않는다 —
     ///   IDE 폼 디자이너 위에서 계속 깜빡이면 작업에 방해가 된다.</para>
-    ///   <para>주의: 접근성: OS "동작 줄이기" 설정(<see cref="TSCAnimEngine.ReducedMotion"/>) 이 켜져
-    ///   있거나 애니메이션 전역 스위치(<see cref="TSCAnimEngine.GetEnabled"/>)가 꺼져 있으면,
+    ///   <para>주의: 접근성: OS "동작 줄이기" 설정(<see cref="TAnimEngine.ReducedMotion"/>) 이 켜져
+    ///   있거나 애니메이션 전역 스위치(<see cref="TAnimEngine.GetEnabled"/>)가 꺼져 있으면,
     ///   <c>Blink</c> 가 True 여도 실제로는 숨기지 않고 항상 보이는 상태로 둔다 — 초당 여러 번
     ///   깜빡이는 화면은 광과민성 발작을 유발할 수 있다.</para>
     /// </remarks>
@@ -467,7 +467,7 @@ type
   ///   D2D 하이퍼링크 라벨. 클릭 시 URL 열기 또는 OnClick 실행.
   ///   <para>HWND 를 갖는 윈도우드 컨트롤이다(TSCCustomControl 기반) — 그래픽 컨트롤은
   ///   WM_GETOBJECT 를 받을 수 없어 UI Automation 트리에 나타나지 않기 때문이다.
-  ///   <see cref="ISCAccessible"/> 로 버튼(urButton + Invoke)으로 노출한다. TSCUIARole 에
+  ///   <see cref="ISCAccessible"/> 로 버튼(urButton + Invoke)으로 노출한다. TUIARole 에
   ///   하이퍼링크 역할이 없어 urButton 을 사용한다.</para>
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
@@ -487,27 +487,27 @@ type
     constructor Create(AOwner: TComponent); override;
 
     // ISCAccessible — UIA 링크(역할 urButton + Invoke 패턴).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     /// <summary>UIA Name — 캡션(없으면 URL → Hint → 컴포넌트 Name).</summary>
     function  UIAName: string;
     /// <summary>UIA Value — 링크 대상 URL.</summary>
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     /// <summary>UIA Invoke — 실제 클릭 경로(Click)와 동일하게 디스패치한다.</summary>
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1506,7 +1506,7 @@ procedure TLabel.BlinkTick(AVisible: Boolean);
 begin
   { 광과민성 발작 예방 — "동작 줄이기"나 애니메이션 전역 스위치가 꺼져 있으면 매니저가
     틱을 보내도 실제로 숨기지 않고 항상 보이는 상태로 둔다. }
-  if TSCAnimEngine.ReducedMotion or not TSCAnimEngine.GetEnabled then
+  if TAnimEngine.ReducedMotion or not TAnimEngine.GetEnabled then
   begin
     FBlinkHidden := False;
   end
@@ -1518,7 +1518,7 @@ begin
   Invalidate;
 end;
 
-function TLabel.UIARole: TSCUIARole;
+function TLabel.UIARole: TUIARole;
 begin
   Result := urText;
 end;
@@ -1565,7 +1565,7 @@ begin
   Result := FCaption;
 end;
 
-function TLabel.UIAPatterns: TSCUIAPatterns;
+function TLabel.UIAPatterns: TUIAPatterns;
 begin
   // 패턴 없음 — 라벨은 조작 대상이 아니다. 텍스트는 Name/Value 로 읽는다.
   Result := [];
@@ -1581,7 +1581,7 @@ begin
   // 라벨은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TLabel.UIAToggleState: TSCUIAToggle;
+function TLabel.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1601,7 +1601,7 @@ begin
   // 라벨은 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TLabel.UIAElements: TSCUIAElements;
+function TLabel.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -1636,9 +1636,9 @@ begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TLabel.UIARange: TSCUIARange;
+function TLabel.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TLabel.UIARangeSetValue(const AValue: Double);
@@ -1956,9 +1956,9 @@ begin
   Invalidate;
 end;
 
-function TLinkLabel.UIARole: TSCUIARole;
+function TLinkLabel.UIARole: TUIARole;
 begin
-  // TSCUIARole 에 하이퍼링크 역할이 없어 버튼으로 노출한다(클릭 가능 = Invoke).
+  // TUIARole 에 하이퍼링크 역할이 없어 버튼으로 노출한다(클릭 가능 = Invoke).
   Result := urButton;
 end;
 
@@ -1987,7 +1987,7 @@ begin
   Result := FURL;
 end;
 
-function TLinkLabel.UIAPatterns: TSCUIAPatterns;
+function TLinkLabel.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
@@ -2006,7 +2006,7 @@ begin
   end;
 end;
 
-function TLinkLabel.UIAToggleState: TSCUIAToggle;
+function TLinkLabel.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -2026,7 +2026,7 @@ begin
   // 링크는 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TLinkLabel.UIAElements: TSCUIAElements;
+function TLinkLabel.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
@@ -2061,9 +2061,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TLinkLabel.UIARange: TSCUIARange;
+function TLinkLabel.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
   Result.ReadOnly := True;
 end;
 

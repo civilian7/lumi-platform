@@ -128,7 +128,7 @@ type
   /// <summary>
   ///   탭 관련 옵션을 묶어서 관리합니다.
   /// </summary>
-  TTabOptions = class(TSCProperty)
+  TTabOptions = class(TProperty)
   private
     FAlignment: TTabAlignment;
     FBarHeight: Integer;
@@ -247,9 +247,9 @@ type
 
   /// <summary>
   ///   페이지 탭 시트. 기본 컨테이너로, 서브클래스에서 확장합니다.
-  ///   ISCTabDocument 를 기본 구현 — 파생 클래스에서 virtual 메서드 오버라이드로 확장.
+  ///   ITabDocument 를 기본 구현 — 파생 클래스에서 virtual 메서드 오버라이드로 확장.
   /// </summary>
-  TPageTabSheet = class(TSCCustomControl, ISCTabDocument)
+  TPageTabSheet = class(TSCCustomControl, ITabDocument)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -301,7 +301,7 @@ type
     procedure UpdateScrollRange;
     procedure WMSize(var AMsg: TWMSize); message WM_SIZE;
 
-    { ISCTabDocument 기본 구현 — 파생 클래스에서 필요한 것만 오버라이드.
+    { ITabDocument 기본 구현 — 파생 클래스에서 필요한 것만 오버라이드.
       reference counting 은 TComponent 가 처리 (상속된 _AddRef/_Release/QueryInterface 사용). }
     function GetFilePath: string; virtual;
     function GetModified: Boolean; virtual;
@@ -589,7 +589,7 @@ type
   ///   범용 페이지 컨트롤. 탭 관리와 확장 가능한 우측 도구모음을 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPageControl = class(TBorderedControl, ISCAccessible, ISCRevealHost)
+  TPageControl = class(TBorderedControl, ISCAccessible, IRevealHost)
   private
     FActiveTabColor: TColor;
     FActiveTabIndex: Integer;
@@ -921,25 +921,25 @@ type
     ///   보이지도 않는 페이지가 활성이 되고 더 넘어갈 수도 없다.</remarks>
     function  NextSelectableTab(AFrom: Integer; ADelta: Integer): Integer;
     // ISCAccessible — UIA 탭 목록(Selection FragmentRoot + 탭시트 항목 프래그먼트).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -977,7 +977,7 @@ type
     function  WantKeyDlgCode: Word; override;
   public
     /// <summary>
-    ///   <paramref name="AChild"/> 가 든 페이지를 펼친다(<c>ISCRevealHost</c>). 검증기가 숨은 탭 안의
+    ///   <paramref name="AChild"/> 가 든 페이지를 펼친다(<c>IRevealHost</c>). 검증기가 숨은 탭 안의
     ///   실패 칸에 포커스를 주기 전에 부른다.
     /// </summary>
     /// <param name="AChild">이 페이지 컨트롤의 후손 컨트롤.</param>
@@ -1287,7 +1287,7 @@ type
     ///   주의: <b>스크롤과 무관하게 늘 같은 자리</b>입니다. 탭이 밀려도 버튼은 움직이지 않으므로,
     ///   탭이 많아 원하는 것이 화면 밖으로 나가 있을 때 <b>스크롤하지 않고</b> 찾아갈 수 있습니다.
     ///   <para>목록은 탭마다 두 줄로 그립니다 — 제목과, 그 아래 작게 파일 경로. 경로는
-    ///   <see cref="SCTabDocument.ISCTabDocument"/> 의 <c>FilePath</c> 에서 옵니다.
+    ///   <see cref="SCTabDocument.ITabDocument"/> 의 <c>FilePath</c> 에서 옵니다.
     ///   탭 시트가 그 인터페이스를 구현하지 않거나 경로가 비면 <b>제목 한 줄</b>로 나옵니다 —
     ///   그래서 파일과 무관한 페이지 컨트롤에도 그대로 쓸 수 있습니다.</para>
     /// </remarks>
@@ -2338,7 +2338,7 @@ begin
   Modified := False;
 end;
 
-{ ISCTabDocument — reference counting 은 TComponent 기본 사용 }
+{ ITabDocument — reference counting 은 TComponent 기본 사용 }
 
 function TPageTabSheet.GetFilePath: string;
 begin
@@ -2692,7 +2692,7 @@ end;
 
 destructor TPageControl.Destroy;
 begin
-  TSCCrashReport.Breadcrumb('PageControl.Destroy begin tabs=' + IntToStr(FTabs.Count));
+  TCrashReport.Breadcrumb('PageControl.Destroy begin tabs=' + IntToStr(FTabs.Count));
   { 주의: 알림을 먼저 끊는다 — 해제 중 Changed 가 돌면 사라지는 컨트롤을 Realign 하려 든다. }
   FContentPadding.OnChanged := nil;
   FreeAndNil(FContentPadding);
@@ -2738,7 +2738,7 @@ begin
     end;
   end;
 
-  TSCCrashReport.Breadcrumb('PageControl.Destroy calling inherited');
+  TCrashReport.Breadcrumb('PageControl.Destroy calling inherited');
   inherited;
 
   FreeAndNil(FTabs);
@@ -3672,8 +3672,8 @@ begin
 
       { 제목·경로는 문서 인터페이스에서 온다. 구현하지 않은 탭은 캡션 한 줄로 나온다 —
         파일과 무관한 페이지 컨트롤에도 그대로 쓸 수 있어야 한다. }
-      var LDoc: ISCTabDocument;
-      if Supports(LTab, ISCTabDocument, LDoc) then
+      var LDoc: ITabDocument;
+      if Supports(LTab, ITabDocument, LDoc) then
       begin
         if LDoc.Title <> '' then
         begin
@@ -4049,7 +4049,7 @@ begin
     Exit;
   end;
 
-  var LRoot := TSCJsonHelper.TryParseObj(AJson);
+  var LRoot := TJsonHelper.TryParseObj(AJson);
   if LRoot = nil then
   begin
     Exit;
@@ -7731,7 +7731,7 @@ begin
   Result := TabBarRectToClient(UIATabBarRect(AIndex));
 end;
 
-function TPageControl.UIARole: TSCUIARole;
+function TPageControl.UIARole: TUIARole;
 begin
   Result := urTab;
 end;
@@ -7763,7 +7763,7 @@ begin
   Result := FActiveTabIndex;
 end;
 
-function TPageControl.UIAPatterns: TSCUIAPatterns;
+function TPageControl.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -7778,7 +7778,7 @@ begin
   // 페이지 컨트롤 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TPageControl.UIAToggleState: TSCUIAToggle;
+function TPageControl.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -7798,9 +7798,9 @@ begin
   // no-op.
 end;
 
-function TPageControl.UIAElements: TSCUIAElements;
+function TPageControl.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FTabs.Count = 0 then
@@ -7808,7 +7808,7 @@ begin
     Exit;
   end;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FTabs.Count - 1 do
     begin
@@ -7817,7 +7817,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTabItem;
       LElement.Name := FTabs[I].Caption;
@@ -7844,7 +7844,7 @@ begin
         var LBtnTL := ClientToScreen(LBtnClient.TopLeft);
         var LBtnBR := ClientToScreen(LBtnClient.BottomRight);
 
-        var LCloseBtn := Default(TSCUIAElement);
+        var LCloseBtn := Default(TUIAElement);
         LCloseBtn.Id := UIA_CLOSE_ID_BASE + I;
         LCloseBtn.Role := urButton;
         LCloseBtn.Name := SLangDef('tab.close', '닫기');
@@ -7907,10 +7907,10 @@ begin
   // 탭시트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TPageControl.UIARange: TSCUIARange;
+function TPageControl.UIARange: TUIARange;
 begin
   // 페이지 컨트롤은 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TPageControl.UIARangeSetValue(const AValue: Double);

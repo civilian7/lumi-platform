@@ -3,9 +3,9 @@
 ///   1) base 스냅샷 로드 (없으면 nil → 첫 머지로 간주)
 ///   2) 현재 Excel 파일 읽기 → ExcelRows
 ///   3) 현재 DB 테이블 SELECT → DbRows
-///   4) TSCExcelMerge.ComputeEntries 로 3-way 분류
+///   4) TExcelMerge.ComputeEntries 로 3-way 분류
 ///   5) 호출자가 entries 받아 충돌 다이얼로그 표시 + 사용자가 고름
-///   6) Apply: TSCExcelMerge.ApplyToDB (DB 적용) + 새 base 저장
+///   6) Apply: TExcelMerge.ApplyToDB (DB 적용) + 새 base 저장
 ///   Excel 측 write-back 은 Phase 2 (mrkDbAdded/Changed/Deleted 처리). 현재는 DB 변경만 적용.
 /// </summary>
 unit SCExcelTwoWayRunner;
@@ -25,15 +25,15 @@ uses
 
 type
   /// <summary>양방향 동기화 3-way 분석 결과. 시트·테이블 식별자, 추가·갱신·삭제·충돌 건수와 오류를 담는다.</summary>
-  TSCExcelTwoWayAnalysis = record
+  TExcelTwoWayAnalysis = record
     SheetName: string;
     TableName: string;
     PKColumn: string;
     Columns: TArray<string>;
-    Entries: TArray<TSCMergeEntry>;
-    BaseRows: TObjectDictionary<string, TSCMergeRow>;
-    ExcelRows: TObjectDictionary<string, TSCMergeRow>;
-    DbRows: TObjectDictionary<string, TSCMergeRow>;
+    Entries: TArray<TMergeEntry>;
+    BaseRows: TObjectDictionary<string, TMergeRow>;
+    ExcelRows: TObjectDictionary<string, TMergeRow>;
+    DbRows: TObjectDictionary<string, TMergeRow>;
     Inserts, Updates, Deletes, Conflicts: Integer;
     Error: string;
     /// <summary>
@@ -43,15 +43,15 @@ type
   end;
 
   /// <summary>엑셀 시트와 DB 테이블을 3-way 로 비교하는 실행기.</summary>
-  TSCExcelTwoWayRunner = class
+  TExcelTwoWayRunner = class
   public
     /// <summary>
     ///   한 시트의 3-way diff 분석. base/excel/db 행 집합을 동시 보관 — 호출자가
     ///   반환된 BaseRows/ExcelRows/DbRows 를 FreeData 로 해제해야 함.
     /// </summary>
     class function Analyze(AProvider: ISCDatabaseProvider;
-      const ALink: TSCExcelLink;
-      const ASheet: TSCExcelLinkSheet): TSCExcelTwoWayAnalysis; static;
+      const ALink: TExcelLink;
+      const ASheet: TExcelLinkSheet): TExcelTwoWayAnalysis; static;
 
     /// <summary>
     ///   해결된 entries 를 DB 에 적용 + 현재 Excel 행을 새 base 스냅샷으로 저장.
@@ -62,9 +62,9 @@ type
     ///   사용자에게 경고할 수 있도록 노출. DB 적용 자체는 성공한 상태.
     /// </param>
     class function Apply(AProvider: ISCDatabaseProvider;
-      const ALink: TSCExcelLink;
-      const ASheet: TSCExcelLinkSheet;
-      const AAnalysis: TSCExcelTwoWayAnalysis;
+      const ALink: TExcelLink;
+      const ASheet: TExcelLinkSheet;
+      const AAnalysis: TExcelTwoWayAnalysis;
       out AAffected: Integer;
       out AExcelWriteBackFailed: Boolean): Boolean; static;
 
@@ -73,9 +73,9 @@ type
     ///   'db'-resolved BothChanged(update cells). mrkDbDeleted 는 row shift 복잡성으로 skip.
     ///   XLSX 만 지원 (CSV 등은 호출 무시). 호출자가 Excel 저장 후 새 base 스냅샷 갱신 권장.
     /// </summary>
-    class function ApplyToExcel(const ALink: TSCExcelLink;
-      const ASheet: TSCExcelLinkSheet;
-      const AAnalysis: TSCExcelTwoWayAnalysis;
+    class function ApplyToExcel(const ALink: TExcelLink;
+      const ASheet: TExcelLinkSheet;
+      const AAnalysis: TExcelTwoWayAnalysis;
       out AWritten: Integer): Boolean; static;
   end;
 
@@ -89,8 +89,8 @@ uses
   SCXLSX.Api;
 {$ENDREGION}
 
-{$REGION 'TSCExcelTwoWayAnalysis'}
-procedure TSCExcelTwoWayAnalysis.FreeData;
+{$REGION 'TExcelTwoWayAnalysis'}
+procedure TExcelTwoWayAnalysis.FreeData;
 begin
   FreeAndNil(BaseRows);
   FreeAndNil(ExcelRows);
@@ -99,14 +99,14 @@ end;
 
 { helpers }
 
-function ColumnsOf(const ASheet: TSCExcelLinkSheet): TArray<string>;
+function ColumnsOf(const ASheet: TExcelLinkSheet): TArray<string>;
 begin
   SetLength(Result, Length(ASheet.Columns));
   for var I := 0 to High(ASheet.Columns) do
     Result[I] := ASheet.Columns[I].DbColumn;
 end;
 
-function FindPK(const ASheet: TSCExcelLinkSheet): string;
+function FindPK(const ASheet: TExcelLinkSheet): string;
 begin
   Result := '';
   for var LC in ASheet.Columns do
@@ -128,16 +128,16 @@ begin
   Result := -1;
 end;
 
-function ReadExcelAsRows(const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet;
-  const APKColumn: string): TObjectDictionary<string, TSCMergeRow>;
+function ReadExcelAsRows(const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet;
+  const APKColumn: string): TObjectDictionary<string, TMergeRow>;
 var
   LHeaders: TArray<string>;
   LData: TArray<TArray<string>>;
   LHr: Integer;
   LPKHeader: string;
 begin
-  Result := TObjectDictionary<string, TSCMergeRow>.Create([doOwnsValues]);
+  Result := TObjectDictionary<string, TMergeRow>.Create([doOwnsValues]);
   try
     LHr := ASheet.HeaderRow;
     if LHr <= 0 then
@@ -145,7 +145,7 @@ begin
       LHr := 1;
     end;
 
-    LData := TSCExcelLinkRunner.ReadFileData(
+    LData := TExcelLinkRunner.ReadFileData(
       ALink.ExcelPath, ASheet.SheetName, LHr, LHeaders);
 
     { PK 의 Excel 헤더 찾기 (DbColumn → ExcelHeader 매핑). }
@@ -180,7 +180,7 @@ begin
         Continue;
       end;
 
-      var LMR := TSCMergeRow.Create;
+      var LMR := TMergeRow.Create;
       { Excel 헤더 → DbColumn 매핑으로 dict 채움. }
       for var LC in ASheet.Columns do
       begin
@@ -200,7 +200,7 @@ end;
 
 function ReadDbAsRows(AProvider: ISCDatabaseProvider;
   const ATable, APK: string;
-  const AColumns: TArray<string>): TObjectDictionary<string, TSCMergeRow>;
+  const AColumns: TArray<string>): TObjectDictionary<string, TMergeRow>;
 var
   LSB: TStringBuilder;
   LResult: TSCQueryResult;
@@ -210,9 +210,9 @@ var
   LRow: TArray<string>;
   LCachedCols: TArray<TSCResultColumn>;
   LPKVal, LName, LVal: string;
-  LMR: TSCMergeRow;
+  LMR: TMergeRow;
 begin
-  Result := TObjectDictionary<string, TSCMergeRow>.Create([doOwnsValues]);
+  Result := TObjectDictionary<string, TMergeRow>.Create([doOwnsValues]);
   if AProvider = nil then
   begin
     Exit;
@@ -274,7 +274,7 @@ begin
           Continue;
         end;
 
-        LMR := TSCMergeRow.Create;
+        LMR := TMergeRow.Create;
         for LCi := 0 to LColCount - 1 do
         begin
           if LCi > High(LRow) then
@@ -296,19 +296,19 @@ begin
   end;
 end;
 
-{ TSCExcelTwoWayRunner }
+{ TExcelTwoWayRunner }
 
 {$ENDREGION}
 
-{$REGION 'TSCExcelTwoWayRunner'}
-class function TSCExcelTwoWayRunner.Analyze(AProvider: ISCDatabaseProvider;
-  const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet): TSCExcelTwoWayAnalysis;
+{$REGION 'TExcelTwoWayRunner'}
+class function TExcelTwoWayRunner.Analyze(AProvider: ISCDatabaseProvider;
+  const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet): TExcelTwoWayAnalysis;
 var
   LCols: TArray<string>;
   LPK: string;
 begin
-  Result := Default(TSCExcelTwoWayAnalysis);
+  Result := Default(TExcelTwoWayAnalysis);
   Result.SheetName := ASheet.SheetName;
   Result.TableName := ASheet.TableName;
 
@@ -346,16 +346,16 @@ begin
     end;
   end;
 
-  Result.Entries := TSCExcelMerge.ComputeEntries(LPK,
+  Result.Entries := TExcelMerge.ComputeEntries(LPK,
     Result.BaseRows, Result.ExcelRows, Result.DbRows);
-  TSCExcelMerge.CountByKind(Result.Entries,
+  TExcelMerge.CountByKind(Result.Entries,
     Result.Inserts, Result.Updates, Result.Deletes, Result.Conflicts);
 end;
 
-class function TSCExcelTwoWayRunner.Apply(AProvider: ISCDatabaseProvider;
-  const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet;
-  const AAnalysis: TSCExcelTwoWayAnalysis;
+class function TExcelTwoWayRunner.Apply(AProvider: ISCDatabaseProvider;
+  const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet;
+  const AAnalysis: TExcelTwoWayAnalysis;
   out AAffected: Integer;
   out AExcelWriteBackFailed: Boolean): Boolean;
 begin
@@ -369,7 +369,7 @@ begin
 
   { ApplyToDB 는 내부에서 트랜잭션으로 보호 — 중간 실패 시 예외를 전파하며
     base 스냅샷은 저장되지 않으므로 다음 머지가 stale base 로 손상되지 않는다. }
-  Result := TSCExcelMerge.ApplyToDB(AProvider, AAnalysis.TableName,
+  Result := TExcelMerge.ApplyToDB(AProvider, AAnalysis.TableName,
     AAnalysis.PKColumn, AAnalysis.Columns, AAnalysis.Entries, AAffected);
 
   { DB 적용(=commit 확정) 성공하면 Excel 측도 업데이트 (DbAdded/Changed + 'db' resolved). }
@@ -401,9 +401,9 @@ begin
     end;
 end;
 
-class function TSCExcelTwoWayRunner.ApplyToExcel(const ALink: TSCExcelLink;
-  const ASheet: TSCExcelLinkSheet;
-  const AAnalysis: TSCExcelTwoWayAnalysis;
+class function TExcelTwoWayRunner.ApplyToExcel(const ALink: TExcelLink;
+  const ASheet: TExcelLinkSheet;
+  const AAnalysis: TExcelTwoWayAnalysis;
   out AWritten: Integer): Boolean;
 var
   LBook: HXlsxBook;
@@ -416,11 +416,11 @@ var
   LPKToRow: TDictionary<string, Integer>;
   LPKValue: string;
   LBuf: array[0..1023] of WideChar;
-  LResolvedRow: TSCMergeRow;
+  LResolvedRow: TMergeRow;
   LDbColToHeader: TDictionary<string, string>;
   LAppendRow: Integer;
 
-  procedure WriteRow(ARow: Integer; ARowData: TSCMergeRow);
+  procedure WriteRow(ARow: Integer; ARowData: TMergeRow);
   var
     LDb, LHd: string;
     LCi: Integer;

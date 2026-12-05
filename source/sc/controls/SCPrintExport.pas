@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   인쇄할 수 있는 것(<see cref="ISCPrintable"/>)을 <b>파일로 내보내는</b> 공용 통로.
+///   인쇄할 수 있는 것(<see cref="IPrintable"/>)을 <b>파일로 내보내는</b> 공용 통로.
 /// </summary>
 /// <remarks>
 ///   주의: <b>내보내기가 지나야 하는 목을 하나로 만드는 것이 이 유닛의 목적이다.</b>
@@ -34,7 +34,7 @@ type
   /// <summary>한 번의 내보내기에 필요한 모든 것.</summary>
   TPrintExportContext = record
     /// <summary>내보낼 문서.</summary>
-    Doc: ISCPrintable;
+    Doc: IPrintable;
     /// <summary>여백·제목 등 잡 설정.</summary>
     Options: TPrintOptions;
     /// <summary>지면 정보. <b>도장이 이미 확정돼</b> 실려 있다.</summary>
@@ -66,7 +66,7 @@ type
   ///   <see cref="TPrintExport.RegisterFilter"/> 로 스스로 등록한다 — 그러면 그 유닛을
   ///   링크한 앱의 내보내기 목록에 저절로 나타난다.
   /// </remarks>
-  ISCPrintExportFilter = interface
+  IPrintExportFilter = interface
     ['{9B2D4E17-83C6-4A05-B7F1-2E64D0A93C58}']
     /// <summary>메뉴·목록에 보일 이름('이미지 (PNG)').</summary>
     function Caption: string;
@@ -83,11 +83,11 @@ type
   /// <summary>내보내기 필터 등록소이자, 내보내기가 지나는 <b>단 하나의 통로</b>.</summary>
   TPrintExport = class
   strict private
-    class var FFilters: TArray<ISCPrintExportFilter>;
+    class var FFilters: TArray<IPrintExportFilter>;
   public
     /// <summary>필터를 등록합니다. 같은 확장자가 이미 있으면 덮어씁니다.</summary>
     /// <param name="AFilter">등록할 필터. <c>nil</c> 이면 아무 일도 하지 않습니다.</param>
-    class procedure RegisterFilter(const AFilter: ISCPrintExportFilter); static;
+    class procedure RegisterFilter(const AFilter: IPrintExportFilter); static;
 
     /// <summary>등록된 필터 수.</summary>
     /// <returns>필터 개수.</returns>
@@ -96,7 +96,7 @@ type
     /// <summary>인덱스로 필터를 얻습니다.</summary>
     /// <param name="AIndex">0부터의 인덱스.</param>
     /// <returns>필터. 범위를 벗어나면 <c>nil</c>.</returns>
-    class function  Filter(AIndex: Integer): ISCPrintExportFilter; static;
+    class function  Filter(AIndex: Integer): IPrintExportFilter; static;
 
     /// <summary>확장자로 필터를 찾습니다.</summary>
     /// <param name="AExt">확장자('.png' — 점 유무는 가리지 않습니다).</param>
@@ -122,7 +122,7 @@ type
     ///   주의: <b>모든 내보내기는 이 함수를 지나야 한다.</b> 여기서 지면 정보를 지으며
     ///   출력 권한을 묻고 도장을 확정한다 — 필터를 직접 부르면 그 검사를 건너뛴다.
     /// </remarks>
-    class function  Execute(AIndex: Integer; const ADoc: ISCPrintable;
+    class function  Execute(AIndex: Integer; const ADoc: IPrintable;
       const AOptions: TPrintOptions; const AFileName: string;
       ADpi: Integer = 150): Integer; static;
 
@@ -160,7 +160,7 @@ const
 
 type
   /// <summary>페이지를 PNG 로 굽는 기본 필터. 여러 장이면 연번 파일이 된다.</summary>
-  TPrintPngExportFilter = class(TInterfacedObject, ISCPrintExportFilter)
+  TPrintPngExportFilter = class(TInterfacedObject, IPrintExportFilter)
   public
     function Caption: string;
     function Extension: string;
@@ -188,7 +188,7 @@ end;
 
 {$REGION 'TPrintExport'}
 
-class procedure TPrintExport.RegisterFilter(const AFilter: ISCPrintExportFilter);
+class procedure TPrintExport.RegisterFilter(const AFilter: IPrintExportFilter);
 begin
   if not Assigned(AFilter) then
   begin
@@ -211,7 +211,7 @@ begin
   Result := Length(FFilters);
 end;
 
-class function TPrintExport.Filter(AIndex: Integer): ISCPrintExportFilter;
+class function TPrintExport.Filter(AIndex: Integer): IPrintExportFilter;
 begin
   Result := nil;
 
@@ -296,7 +296,7 @@ begin
   end;
 end;
 
-class function TPrintExport.Execute(AIndex: Integer; const ADoc: ISCPrintable;
+class function TPrintExport.Execute(AIndex: Integer; const ADoc: IPrintable;
   const AOptions: TPrintOptions; const AFileName: string; ADpi: Integer): Integer;
 begin
   Result := 0;
@@ -373,7 +373,7 @@ begin
     // 주의: 저장한 것만 센다 — 없는 폴더·읽기 전용·열린 파일이면 파일이 없는데도 쪽수를 돌려 성공으로 안내했다.
     var LSaved := False;
     try
-      LSaved := TSCWic.SaveToFile(LBmp, AContext.PageFileName(I), wfPng);
+      LSaved := TWic.SaveToFile(LBmp, AContext.PageFileName(I), wfPng);
     finally
       LBmp.Free;
     end;

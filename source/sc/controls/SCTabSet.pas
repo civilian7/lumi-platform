@@ -131,25 +131,25 @@ type
     procedure DoExit; override;
 
     // ISCAccessible — UIA 탭 목록(Selection FragmentRoot + 탭 항목 프래그먼트).
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -1204,7 +1204,7 @@ begin
   Result := Rect(LX, 0, LX + FTabWidths[AIndex], ClientHeight);
 end;
 
-function TTabSet.UIARole: TSCUIARole;
+function TTabSet.UIARole: TUIARole;
 begin
   Result := urTab;
 end;
@@ -1229,7 +1229,7 @@ begin
   Result := FTabIndex;
 end;
 
-function TTabSet.UIAPatterns: TSCUIAPatterns;
+function TTabSet.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -1244,7 +1244,7 @@ begin
   // 탭셋 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TTabSet.UIAToggleState: TSCUIAToggle;
+function TTabSet.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -1264,9 +1264,9 @@ begin
   // no-op.
 end;
 
-function TTabSet.UIAElements: TSCUIAElements;
+function TTabSet.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   Result := nil;
   if FItems.Count = 0 then
@@ -1278,7 +1278,7 @@ begin
   // 폭 배열이 비어있을 가능성(초기 표시 전)을 방어하기 위해 재계산한다.
   CalcTabWidths;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     for var I := 0 to FItems.Count - 1 do
     begin
@@ -1286,7 +1286,7 @@ begin
       var LTopLeft := ClientToScreen(LClientRect.TopLeft);
       var LBotRight := ClientToScreen(LClientRect.BottomRight);
 
-      var LElement := Default(TSCUIAElement);
+      var LElement := Default(TUIAElement);
       LElement.Id := I;
       LElement.Role := urTabItem;
       LElement.Name := FItems[I].Caption;
@@ -1351,10 +1351,10 @@ begin
   // 탭 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TTabSet.UIARange: TSCUIARange;
+function TTabSet.UIARange: TUIARange;
 begin
   // 탭셋은 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TTabSet.UIARangeSetValue(const AValue: Double);

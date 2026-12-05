@@ -20,7 +20,7 @@ type
   /// <summary>
   ///   매니페스트 컬럼 정보 — 가져오기 당시 매핑 보존.
   /// </summary>
-  TSCManifestColumn = record
+  TManifestColumn = record
     SourceColumnIndex: Integer;
     Name: string;
     DbType: string;
@@ -30,55 +30,55 @@ type
   /// <summary>
   ///   매니페스트 테이블 (= 시트) 정보.
   /// </summary>
-  TSCManifestTable = record
+  TManifestTable = record
     SheetName: string;
     TableName: string;
     HeaderRow: Integer;
     PKColumn: string;            // 비어있으면 diff 불가 (전체 교체만 가능)
-    Columns: TArray<TSCManifestColumn>;
+    Columns: TArray<TManifestColumn>;
   end;
 
   /// <summary>
   ///   한 워크북의 가져오기 기록.
   /// </summary>
-  TSCManifestEntry = record
+  TManifestEntry = record
     Id: string;                  // GUID
     FilePath: string;
     FileHash: string;            // SHA256 — 변경 감지용 (옵션 — 동기화 시 hash 일치 안하면 diff 진행)
     LastImported: TDateTime;
     TargetDbPath: string;
     TargetDialect: string;
-    Tables: TArray<TSCManifestTable>;
+    Tables: TArray<TManifestTable>;
   end;
 
   /// <summary>엑셀 가져오기 이력 매니페스트. 가져온 파일 경로·해시·대상 DB 별 마지막 가져오기 정보를 설정 폴더의 excel_imports.json 에 보관한다.</summary>
-  TSCExcelImportManifest = class
+  TExcelImportManifest = class
   strict private
-    class var FInstance: TSCExcelImportManifest;
+    class var FInstance: TExcelImportManifest;
     class constructor Create;
     class destructor Destroy;
   private
     FFilePath: string;
-    FEntries: TList<TSCManifestEntry>;
+    FEntries: TList<TManifestEntry>;
     FLoaded: Boolean;
     procedure EnsureLoaded;
     procedure DoLoad;
     procedure DoSave;
-    function ToEntry(const APlan: TSCImportPlan; const ATargetDbPath: string): TSCManifestEntry;
+    function ToEntry(const APlan: TImportPlan; const ATargetDbPath: string): TManifestEntry;
   public
     constructor Create;
     destructor Destroy; override;
     /// <summary>프로세스 전역 단일 인스턴스. 클래스 초기화 때 만들고 종료 때 해제한다.</summary>
-    class property Instance: TSCExcelImportManifest read FInstance;
+    class property Instance: TExcelImportManifest read FInstance;
 
     /// <summary>
     ///   가져오기 성공 후 매니페스트 추가 또는 갱신 (같은 파일경로 + DB).
     /// </summary>
-    procedure SavePlan(const APlan: TSCImportPlan; const ATargetDbPath: string);
+    procedure SavePlan(const APlan: TImportPlan; const ATargetDbPath: string);
     /// <summary>
     ///   파일 경로 + 활성 DB 매칭. 없으면 Result.Id = ''.
     /// </summary>
-    function FindByFile(const AFilePath, ATargetDbPath: string): TSCManifestEntry;
+    function FindByFile(const AFilePath, ATargetDbPath: string): TManifestEntry;
     /// <summary>
     ///   매니페스트 항목 제거.
     /// </summary>
@@ -86,7 +86,7 @@ type
     /// <summary>
     ///   전체 목록 (관리 다이얼로그용).
     /// </summary>
-    function List: TArray<TSCManifestEntry>;
+    function List: TArray<TManifestEntry>;
     /// <summary>
     ///   강제 재로드.
     /// </summary>
@@ -103,47 +103,47 @@ uses
   SCGlobal;
 {$ENDREGION}
 
-{$REGION 'TSCExcelImportManifest'}
-class constructor TSCExcelImportManifest.Create;
+{$REGION 'TExcelImportManifest'}
+class constructor TExcelImportManifest.Create;
 begin
-  FInstance := TSCExcelImportManifest.Create;
+  FInstance := TExcelImportManifest.Create;
 end;
 
-class destructor TSCExcelImportManifest.Destroy;
+class destructor TExcelImportManifest.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCExcelImportManifest.Create;
+constructor TExcelImportManifest.Create;
 begin
   inherited;
 
-  FEntries := TList<TSCManifestEntry>.Create;
-  FFilePath := TSCGlobal.GetFullPath('config', 'excel_imports.json');
+  FEntries := TList<TManifestEntry>.Create;
+  FFilePath := TGlobal.GetFullPath('config', 'excel_imports.json');
   FLoaded := False;
 end;
 
-destructor TSCExcelImportManifest.Destroy;
+destructor TExcelImportManifest.Destroy;
 begin
   FEntries.Free;
 
   inherited;
 end;
 
-procedure TSCExcelImportManifest.EnsureLoaded;
+procedure TExcelImportManifest.EnsureLoaded;
 begin
   if not FLoaded then
     DoLoad;
 end;
 
-procedure TSCExcelImportManifest.DoLoad;
+procedure TExcelImportManifest.DoLoad;
 var
   LRoot: TJsonObject;
   LArr: TJsonArray;
   LObj, LTblObj, LColObj: TJsonObject;
-  LEntry: TSCManifestEntry;
-  LTbl: TSCManifestTable;
-  LCol: TSCManifestColumn;
+  LEntry: TManifestEntry;
+  LTbl: TManifestTable;
+  LCol: TManifestColumn;
   LTblArr, LColArr: TJsonArray;
 begin
   FEntries.Clear;
@@ -165,7 +165,7 @@ begin
     for var I := 0 to LArr.Count - 1 do
     begin
       LObj := LArr.O[I];
-      LEntry := Default(TSCManifestEntry);
+      LEntry := Default(TManifestEntry);
       LEntry.Id := LObj.S['id'];
       LEntry.FilePath := LObj.S['filePath'];
       LEntry.FileHash := LObj.S['fileHash'];
@@ -185,7 +185,7 @@ begin
         for var T := 0 to LTblArr.Count - 1 do
         begin
           LTblObj := LTblArr.O[T];
-          LTbl := Default(TSCManifestTable);
+          LTbl := Default(TManifestTable);
           LTbl.SheetName := LTblObj.S['sheetName'];
           LTbl.TableName := LTblObj.S['tableName'];
           LTbl.HeaderRow := LTblObj.I['headerRow'];
@@ -214,7 +214,7 @@ begin
   end;
 end;
 
-procedure TSCExcelImportManifest.DoSave;
+procedure TExcelImportManifest.DoSave;
 var
   LRoot: TJsonObject;
   LArr, LTblArr, LColArr: TJsonArray;
@@ -264,11 +264,11 @@ begin
   end;
 end;
 
-function TSCExcelImportManifest.ToEntry(const APlan: TSCImportPlan; const ATargetDbPath: string): TSCManifestEntry;
+function TExcelImportManifest.ToEntry(const APlan: TImportPlan; const ATargetDbPath: string): TManifestEntry;
 var
   LBytes: TBytes;
 begin
-  Result := Default(TSCManifestEntry);
+  Result := Default(TManifestEntry);
   Result.Id := TGUID.NewGuid.ToString;
   Result.FilePath := APlan.SourceWorkbook.FilePath;
   Result.LastImported := Now;
@@ -304,9 +304,9 @@ begin
   end;
 end;
 
-procedure TSCExcelImportManifest.SavePlan(const APlan: TSCImportPlan; const ATargetDbPath: string);
+procedure TExcelImportManifest.SavePlan(const APlan: TImportPlan; const ATargetDbPath: string);
 var
-  LNew: TSCManifestEntry;
+  LNew: TManifestEntry;
   LFound: Boolean;
 begin
   EnsureLoaded;
@@ -327,16 +327,16 @@ begin
   DoSave;
 end;
 
-function TSCExcelImportManifest.FindByFile(const AFilePath, ATargetDbPath: string): TSCManifestEntry;
+function TExcelImportManifest.FindByFile(const AFilePath, ATargetDbPath: string): TManifestEntry;
 begin
-  Result := Default(TSCManifestEntry);
+  Result := Default(TManifestEntry);
   EnsureLoaded;
   for var E in FEntries do
     if SameText(E.FilePath, AFilePath) and SameText(E.TargetDbPath, ATargetDbPath) then
       Exit(E);
 end;
 
-procedure TSCExcelImportManifest.RemoveEntry(const AId: string);
+procedure TExcelImportManifest.RemoveEntry(const AId: string);
 begin
   EnsureLoaded;
   for var I := FEntries.Count - 1 downto 0 do
@@ -348,13 +348,13 @@ begin
     end;
 end;
 
-function TSCExcelImportManifest.List: TArray<TSCManifestEntry>;
+function TExcelImportManifest.List: TArray<TManifestEntry>;
 begin
   EnsureLoaded;
   Result := FEntries.ToArray;
 end;
 
-procedure TSCExcelImportManifest.Reload;
+procedure TExcelImportManifest.Reload;
 begin
   FLoaded := False;
   DoLoad;

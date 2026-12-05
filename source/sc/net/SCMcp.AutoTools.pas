@@ -28,7 +28,7 @@ var
 
 type
   /// <summary>자동 노출 대상 네임스페이스 (비차단 호스트만).</summary>
-  TSCMcpAutoTools = class
+  TMcpAutoTools = class
   public
     /// <summary>전체 도구 목록을 JSON 배열 [{name,description,inputSchema}] 로 반환.</summary>
     class function BuildToolList: TJsonArray; static;
@@ -154,14 +154,14 @@ end;
 
 { ---- Namespace 목록 ---- }
 
-class function TSCMcpAutoTools.Namespaces: TArray<string>;
+class function TMcpAutoTools.Namespaces: TArray<string>;
 begin
   Result := Copy(SCMcpAutoNamespaces);
 end;
 
 { ---- 도구 목록 ---- }
 
-class function TSCMcpAutoTools.BuildToolList: TJsonArray;
+class function TMcpAutoTools.BuildToolList: TJsonArray;
 var
   LCtx: TRttiContext;
 begin
@@ -298,7 +298,7 @@ begin
   end;
 end;
 
-class function TSCMcpAutoTools.Dispatch(const AToolName: string; AArgs: TJsonObject): string;
+class function TMcpAutoTools.Dispatch(const AToolName: string; AArgs: TJsonObject): string;
 var
   LCtx: TRttiContext;
   LParts: TArray<string>;

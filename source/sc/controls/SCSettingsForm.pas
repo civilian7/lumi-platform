@@ -1,5 +1,5 @@
 ﻿/// <summary>네이티브 설정 프레임워크 — 렌더링 컴포넌트.
-///   TSettingsSchema(선언적) + ISCSettingsStore(저장소) 를 받아 좌측 카테고리 네비 +
+///   TSettingsSchema(선언적) + ISettingsStore(저장소) 를 받아 좌측 카테고리 네비 +
 ///   섹션별 스크롤 폼 + 필드 위젯을 자동 생성한다. 앱은 스키마/저장소/커스텀 렌더러만 제공.
 ///   범용 — 향후 COMPONENT(FBControls) 이관 예정.</summary>
 unit SCSettingsForm;
@@ -68,24 +68,24 @@ type
     procedure Resize; override;
 
     // ISCAccessible — 설정폼 내부 스크롤 영역(urPane). 자식은 windowed host 로 자동 노출된다.
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -104,9 +104,9 @@ type
 
   /// <summary>커스텀 섹션 빌더 — 앱이 AParent(스크롤박스 콘텐츠) 에 자체 UI 구성.</summary>
   TSettingsCustomBuild = reference to procedure(AParent: TWinControl;
-    const AStore: ISCSettingsStore);
+    const AStore: ISettingsStore);
   /// <summary>커스텀 섹션 저장 — Apply 시 호출 (선택).</summary>
-  TSettingsCustomCollect = reference to procedure(const AStore: ISCSettingsStore);
+  TSettingsCustomCollect = reference to procedure(const AStore: ISettingsStore);
 
   /// <summary>손으로 그리는 섹션이 세로 자리를 쓰는 방식.</summary>
   TSettingsCustomLayout = (
@@ -185,7 +185,7 @@ type
     FLayout: TSettingsLayout;
     FNav: TNavView;
     FSchema: TSettingsSchema;
-    FStore: ISCSettingsStore;
+    FStore: ISettingsStore;
 
     FOnApplied: TProc;
     procedure BuildFooter(AParent: TWinControl);
@@ -235,7 +235,7 @@ type
     function  ContentColumns(AParent: TWinControl): TSettingsColumns;
 
     /// <summary>스키마와 저장소를 연결하고 창의 크기와 제목을 초기화한다. 화면 구성은 <see cref="Execute"/> 에서 한다.</summary>
-    constructor CreateForm(const ASchema: TSettingsSchema; const AStore: ISCSettingsStore); reintroduce;
+    constructor CreateForm(const ASchema: TSettingsSchema; const AStore: ISettingsStore); reintroduce;
     destructor Destroy; override;
 
     /// <summary>커스텀 섹션 렌더러 등록 (CustomRender 키 기준).</summary>
@@ -265,7 +265,7 @@ type
 
     /// <summary>모달 표시. True = 사용자가 적용(OK/Apply) 했음.</summary>
     class function Execute(const ASchema: TSettingsSchema;
-      const AStore: ISCSettingsStore; const AInitialSection: string = '';
+      const AStore: ISettingsStore; const AInitialSection: string = '';
       const ASetup: TProc<TSettingsForm> = nil): Boolean; static;
 
     /// <summary>배치 방식. 기본 <c>slClassic</c>.</summary>
@@ -768,7 +768,7 @@ begin
   end;
 end;
 
-function TVScrollBox.UIARole: TSCUIARole;
+function TVScrollBox.UIARole: TUIARole;
 begin
   Result := urPane;
 end;
@@ -787,7 +787,7 @@ begin
   Result := '';
 end;
 
-function TVScrollBox.UIAPatterns: TSCUIAPatterns;
+function TVScrollBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
@@ -802,7 +802,7 @@ begin
   // 범용 스크롤 영역 — Invoke 패턴 미지원(no-op).
 end;
 
-function TVScrollBox.UIAToggleState: TSCUIAToggle;
+function TVScrollBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -822,7 +822,7 @@ begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TVScrollBox.UIAElements: TSCUIAElements;
+function TVScrollBox.UIAElements: TUIAElements;
 begin
   // 자식은 windowed host(FContent 패널)로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
@@ -858,9 +858,9 @@ begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TVScrollBox.UIARange: TSCUIARange;
+function TVScrollBox.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TVScrollBox.UIARangeSetValue(const AValue: Double);
@@ -892,7 +892,7 @@ end;
 
 { TSettingsForm }
 
-constructor TSettingsForm.CreateForm(const ASchema: TSettingsSchema; const AStore: ISCSettingsStore);
+constructor TSettingsForm.CreateForm(const ASchema: TSettingsSchema; const AStore: ISettingsStore);
 begin
   inherited CreateNew(nil);
 
@@ -967,7 +967,7 @@ begin
 end;
 
 class function TSettingsForm.Execute(const ASchema: TSettingsSchema;
-  const AStore: ISCSettingsStore; const AInitialSection: string;
+  const AStore: ISettingsStore; const AInitialSection: string;
   const ASetup: TProc<TSettingsForm>): Boolean;
 begin
   var LForm := TSettingsForm.CreateForm(ASchema, AStore);

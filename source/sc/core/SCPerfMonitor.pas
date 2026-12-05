@@ -5,7 +5,7 @@
 /// <remarks>
 ///   주의: <b>표본 두 개가 있어야 비율이 나온다.</b> 이 클래스는 직전 호출의 카운터를 들고
 ///   있다가 다음 호출과의 <b>차이</b>로 비율을 계산한다. 그래서 <b>첫 <see
-///   cref="TSCPerfMonitor.Sample"/> 은 기준점만 잡고 비율이 전부 0</b>이다.
+///   cref="TPerfMonitor.Sample"/> 은 기준점만 잡고 비율이 전부 0</b>이다.
 ///   <para>주의: <b>당기는(pull) 방식이다</b> — 스레드를 만들지 않는다. 부르는 쪽이 타이머로
 ///   주기를 정한다. 그래야 UI 갱신 주기와 표본 주기를 따로 놀리지 않고, 스레드 안전성
 ///   문제도 생기지 않는다.</para>
@@ -35,7 +35,7 @@ uses
 
 type
   /// <summary>CPU 부하. 값은 0~100 (%).</summary>
-  TSCCpuLoad = record
+  TCpuLoad = record
     /// <summary>전체 사용률.</summary>
     TotalPercent: Double;
     /// <summary>커널 모드 몫(유휴 제외).</summary>
@@ -49,7 +49,7 @@ type
   end;
 
   /// <summary>메모리 부하.</summary>
-  TSCMemoryLoad = record
+  TMemoryLoad = record
     TotalPhysical: UInt64;
     AvailPhysical: UInt64;
     UsedPhysical: UInt64;
@@ -65,7 +65,7 @@ type
   end;
 
   /// <summary>어댑터 하나의 트래픽.</summary>
-  TSCNetLoad = record
+  TNetLoad = record
     Name: string;
     /// <summary>인터페이스 색인(<c>MIB_IFROW.dwIndex</c>).</summary>
     IfIndex: Cardinal;
@@ -90,13 +90,13 @@ type
     ///   주의: <b>합계에서 빼야 한다.</b> 루프백은 <b>자기 자신과의 통신</b>이라 「네트워크를
     ///   얼마나 쓰는가」와 무관한데, <c>GetIfTable</c> 은 그것도 한 줄로 준다. 넣고 세면
     ///   프로세스 간 통신이 많은 PC 에서 트래픽이 크게 부풀려진다 —
-    ///   <see cref="TSCPerfSample.NetInTotalBytesPerSec"/> 는 이 값을 보고 건너뛴다.
+    ///   <see cref="TPerfSample.NetInTotalBytesPerSec"/> 는 이 값을 보고 건너뛴다.
     /// </remarks>
     IsLoopback: Boolean;
   end;
 
   /// <summary>물리 디스크 하나의 입출력.</summary>
-  TSCDiskLoad = record
+  TDiskLoad = record
     /// <summary><c>\\.\PhysicalDriveN</c> 의 N.</summary>
     Index: Cardinal;
     ReadBytesPerSec: Double;
@@ -110,25 +110,25 @@ type
   end;
 
   /// <summary>프로세스·핸들 총계.</summary>
-  TSCSystemLoad = record
+  TSystemLoad = record
     ProcessCount: Cardinal;
     ThreadCount: Cardinal;
     HandleCount: Cardinal;
   end;
 
   /// <summary>한 번 잰 결과 전체.</summary>
-  TSCPerfSample = record
+  TPerfSample = record
     /// <summary>잰 시각.</summary>
     Timestamp: TDateTime;
     /// <summary>직전 표본과의 간격(ms). 첫 표본은 0.</summary>
     ElapsedMs: Double;
     /// <summary>첫 표본이면 True — 비율이 전부 0 이므로 화면에 그리지 않는다.</summary>
     IsBaseline: Boolean;
-    Cpu: TSCCpuLoad;
-    Memory: TSCMemoryLoad;
-    System: TSCSystemLoad;
-    Net: TArray<TSCNetLoad>;
-    Disks: TArray<TSCDiskLoad>;
+    Cpu: TCpuLoad;
+    Memory: TMemoryLoad;
+    System: TSystemLoad;
+    Net: TArray<TNetLoad>;
+    Disks: TArray<TDiskLoad>;
     /// <summary>초당 받은 바이트 합. <b>루프백은 빠진다</b>.</summary>
     function NetInTotalBytesPerSec: Double;
     /// <summary>초당 보낸 바이트 합. <b>루프백은 빠진다</b>.</summary>
@@ -142,7 +142,7 @@ type
   ///   주의: 어느 메서드도 예외를 내지 않는다 — 못 읽은 부분은 0 이나 빈 배열로 남는다.
   ///   주의: 스레드 안전하지 않다(직전 카운터를 들고 있다). 인스턴스를 스레드마다 따로 만든다.
   /// </remarks>
-  TSCPerfMonitor = class
+  TPerfMonitor = class
   strict private
     FPrevCpu: TBytes;
     FPrevNetIn: TArray<UInt64>;
@@ -157,10 +157,10 @@ type
     FHasPrev: Boolean;
     FIncludeDisks: Boolean;
     FIncludeNet: Boolean;
-    procedure ReadCpu(const AElapsedMs: Double; var ALoad: TSCCpuLoad);
-    procedure ReadDisks(const AElapsedMs: Double; var AList: TArray<TSCDiskLoad>);
-    procedure ReadMemory(var ALoad: TSCMemoryLoad; var ASys: TSCSystemLoad);
-    procedure ReadNet(const AElapsedMs: Double; var AList: TArray<TSCNetLoad>);
+    procedure ReadCpu(const AElapsedMs: Double; var ALoad: TCpuLoad);
+    procedure ReadDisks(const AElapsedMs: Double; var AList: TArray<TDiskLoad>);
+    procedure ReadMemory(var ALoad: TMemoryLoad; var ASys: TSystemLoad);
+    procedure ReadNet(const AElapsedMs: Double; var AList: TArray<TNetLoad>);
   public
     constructor Create;
 
@@ -171,7 +171,7 @@ type
     ///   <para>주의: 부르는 간격이 너무 짧으면(수십 ms) 차이가 잡음에 묻힌다. <b>0.5~2초</b>가
     ///   무난하다.</para>
     /// </remarks>
-    function Sample: TSCPerfSample;
+    function Sample: TPerfSample;
 
     /// <summary>다음 표본에서 기준점을 다시 잡습니다(간격이 크게 벌어진 뒤에 씁니다).</summary>
     procedure Reset;
@@ -314,11 +314,11 @@ begin
   end;
 end;
 
-{$REGION 'TSCPerfSample'}
+{$REGION 'TPerfSample'}
 // 주의: 루프백은 뺀다 — 자기 자신과의 통신이라 「네트워크를 얼마나 쓰는가」와 무관하다.
 //   넣고 세면 프로세스 간 통신이 많은 PC 에서 트래픽이 크게 부풀려진다.
 //   (갤러리 데모를 만들다 드러났다 — 화면에 나온 합계가 실제 회선보다 컸다.)
-function TSCPerfSample.NetInTotalBytesPerSec: Double;
+function TPerfSample.NetInTotalBytesPerSec: Double;
 begin
   Result := 0;
   for var LItem in Net do
@@ -330,7 +330,7 @@ begin
   end;
 end;
 
-function TSCPerfSample.NetOutTotalBytesPerSec: Double;
+function TPerfSample.NetOutTotalBytesPerSec: Double;
 begin
   Result := 0;
   for var LItem in Net do
@@ -343,8 +343,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCPerfMonitor'}
-constructor TSCPerfMonitor.Create;
+{$REGION 'TPerfMonitor'}
+constructor TPerfMonitor.Create;
 begin
   inherited Create;
 
@@ -353,7 +353,7 @@ begin
   FHasPrev := False;
 end;
 
-procedure TSCPerfMonitor.Reset;
+procedure TPerfMonitor.Reset;
 begin
   FHasPrev := False;
   FPrevCpu := nil;
@@ -367,12 +367,12 @@ begin
   FPrevDiskQuery := nil;
 end;
 
-procedure TSCPerfMonitor.ReadCpu(const AElapsedMs: Double; var ALoad: TSCCpuLoad);
+procedure TPerfMonitor.ReadCpu(const AElapsedMs: Double; var ALoad: TCpuLoad);
 var
   LSi: TSystemInfo;
   LReturned: ULONG;
 begin
-  ALoad := Default(TSCCpuLoad);
+  ALoad := Default(TCpuLoad);
 
   GetNativeSystemInfo(LSi);
   var LCount := Integer(LSi.dwNumberOfProcessors);
@@ -438,13 +438,13 @@ begin
   FPrevCpu := LBuf;
 end;
 
-procedure TSCPerfMonitor.ReadMemory(var ALoad: TSCMemoryLoad; var ASys: TSCSystemLoad);
+procedure TPerfMonitor.ReadMemory(var ALoad: TMemoryLoad; var ASys: TSystemLoad);
 var
   LMs: TMemoryStatusEx;
   LPi: TPerformanceInformation_;
 begin
-  ALoad := Default(TSCMemoryLoad);
-  ASys := Default(TSCSystemLoad);
+  ALoad := Default(TMemoryLoad);
+  ASys := Default(TSystemLoad);
 
   FillChar(LMs, SizeOf(LMs), 0);
   LMs.dwLength := SizeOf(LMs);
@@ -481,7 +481,7 @@ begin
   ASys.HandleCount := LPi.HandleCount;
 end;
 
-procedure TSCPerfMonitor.ReadNet(const AElapsedMs: Double; var AList: TArray<TSCNetLoad>);
+procedure TPerfMonitor.ReadNet(const AElapsedMs: Double; var AList: TArray<TNetLoad>);
 var
   LSize: ULONG;
   LBuf: TBytes;
@@ -522,7 +522,7 @@ begin
     LNowIn[I] := LRow.dwInOctets;
     LNowOut[I] := LRow.dwOutOctets;
 
-    var LItem := Default(TSCNetLoad);
+    var LItem := Default(TNetLoad);
     LItem.IfIndex := LRow.dwIndex;
     // dwDescr 은 NUL 로 끝나는 ANSI 다.
     LItem.Name := Trim(string(AnsiString(PAnsiChar(@LRow.bDescr[0]))));
@@ -543,7 +543,7 @@ begin
   FPrevNetOut := LNowOut;
 end;
 
-procedure TSCPerfMonitor.ReadDisks(const AElapsedMs: Double; var AList: TArray<TSCDiskLoad>);
+procedure TPerfMonitor.ReadDisks(const AElapsedMs: Double; var AList: TArray<TDiskLoad>);
 const
   MAX_DRIVES = 16;
 var
@@ -597,7 +597,7 @@ begin
     LNowIdle[I] := LPerf.IdleTime;
     LNowQuery[I] := LPerf.QueryTime;
 
-    var LItem := Default(TSCDiskLoad);
+    var LItem := Default(TDiskLoad);
     LItem.Index := I;
     LItem.QueueDepth := LPerf.QueueDepth;
 
@@ -630,9 +630,9 @@ begin
   FPrevDiskQuery := LNowQuery;
 end;
 
-function TSCPerfMonitor.Sample: TSCPerfSample;
+function TPerfMonitor.Sample: TPerfSample;
 begin
-  Result := Default(TSCPerfSample);
+  Result := Default(TPerfSample);
   Result.Timestamp := Now;
 
   var LTick := GetTickCount64;

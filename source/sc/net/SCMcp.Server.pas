@@ -37,7 +37,7 @@ const
   /// <summary>구독 스트림 기본 수명(밀리초). 0 이하면 무제한.</summary>
   /// <remarks>
   ///   주의: 끊김 감지가 불가능해서 두는 안전판이다 — 자세한 이유는
-  ///   <see cref="TSCMcpServer.SubscriptionTimeoutMs"/> 참조.
+  ///   <see cref="TMcpServer.SubscriptionTimeoutMs"/> 참조.
   /// </remarks>
   SUBSCRIPTION_TIMEOUT_MS_DEFAULT = 30 * 60 * 1000;
 
@@ -48,49 +48,49 @@ type
   /// <summary>인증 전략 훅 — 요청마다 호출되어 허가 여부를 반환한다. False 면 401.
   /// AuthToken 단일 Bearer 대신 다중키/스코프/커스텀 헤더 등 임의 정책을 구현할 수 있다.
   /// 설정 시 AuthToken 검사를 대체한다(우선).</summary>
-  TSCMcpAuthProc = reference to function(const AReq: TSCHttpRequest): Boolean;
+  TMcpAuthProc = reference to function(const AReq: TSCHttpRequest): Boolean;
 
   /// <summary>MCP(Model Context Protocol) 표준 서버. <c>TSCHttpServer</c> 위에 JSON-RPC 2.0
-  /// 프로토콜(<c>TSCMcpProtocol</c>)과 도구 레지스트리(<c>TSCMcpToolRegistry</c>)를 조립해
+  /// 프로토콜(<c>TMcpProtocol</c>)과 도구 레지스트리(<c>TMcpToolRegistry</c>)를 조립해
   /// <c>POST /mcp</c> 단일 엔드포인트로 노출한다.</summary>
   /// <remarks><b>스레딩</b>: MCP 요청은 HTTP <b>워커 스레드</b>(최대 10개)에서 처리되므로, 등록된
   /// 도구 메서드와 <c>OnToolCall</c> 는 메인/UI 스레드가 아닌 워커 스레드에서 — 잠재적으로 동시에 —
   /// 실행된다. VCL/FMX UI 나 스레드 안전하지 않은 상태에 접근한다면 <c>TThread.Synchronize</c> 를
   /// 쓰거나 <c>MarshalToMainThread</c> 를 켜야 한다.</remarks>
-  TSCMcpServer = class
+  TMcpServer = class
   private
     FAllowedHosts: TArray<string>;
     FAuthToken: string;
     FBindAddress: string;
     FSubscriptionTimeoutMs: Integer;
     FHttpServer: TSCHttpServer;
-    FOnAuthorize: TSCMcpAuthProc;
+    FOnAuthorize: TMcpAuthProc;
     FPort: Integer;
-    FProtocol: TSCMcpProtocol;
-    FRegistry: TSCMcpToolRegistry;
+    FProtocol: TMcpProtocol;
+    FRegistry: TMcpToolRegistry;
     FServerName: string;
     FServerVersion: string;
 
     function  GetActive: Boolean;
-    function  GetCompletionProvider: ISCMcpCompletionProvider;
+    function  GetCompletionProvider: IMcpCompletionProvider;
     function  GetLoggingEnabled: Boolean;
     function  GetMarshalToMainThread: Boolean;
-    function  GetOnToolCall: TSCMcpToolCallEvent;
-    function  GetPromptProvider: ISCMcpPromptProvider;
-    function  GetResourceProvider: ISCMcpResourceProvider;
+    function  GetOnToolCall: TMcpToolCallEvent;
+    function  GetPromptProvider: IMcpPromptProvider;
+    function  GetResourceProvider: IMcpResourceProvider;
     procedure HandleMcp(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
     procedure HandleRemovedMethod(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
     function  SubscriptionIdOf(const ABody: string): string;
     function  IsAuthorized(const AReq: TSCHttpRequest): Boolean;
     function  IsLocalhostOrigin(const AOrigin: string): Boolean;
-    procedure SetCompletionProvider(const AValue: ISCMcpCompletionProvider);
+    procedure SetCompletionProvider(const AValue: IMcpCompletionProvider);
     procedure SetLoggingEnabled(AValue: Boolean);
     function  WantsSSE(const ABody: string): Boolean;
     procedure SetMarshalToMainThread(AValue: Boolean);
-    procedure SetOnToolCall(const AValue: TSCMcpToolCallEvent);
+    procedure SetOnToolCall(const AValue: TMcpToolCallEvent);
     procedure SetPort(AValue: Integer);
-    procedure SetPromptProvider(const AValue: ISCMcpPromptProvider);
-    procedure SetResourceProvider(const AValue: ISCMcpResourceProvider);
+    procedure SetPromptProvider(const AValue: IMcpPromptProvider);
+    procedure SetResourceProvider(const AValue: IMcpResourceProvider);
     procedure SetServerName(const AValue: string);
     procedure SetServerVersion(const AValue: string);
   public
@@ -127,15 +127,15 @@ type
     /// <param name="AHandler">호출 시 실행할 핸들러</param>
     /// <remarks>핸들러는 MCP 요청 시 HTTP <b>워커 스레드</b>에서 실행된다(메인/UI 스레드가 아님).
     /// UI/비스레드안전 상태 접근은 <c>TThread.Synchronize</c> 또는 <c>MarshalToMainThread</c> 를 사용한다.</remarks>
-    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+    procedure RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
     /// <summary>수동 등록 도구를 뺀다(서버가 도는 중에도). 주의: 핸들러가 든 패키지를 언로드하기 전에 부른다.</summary>
     function  UnregisterTool(const AName: string): Boolean;
     /// <summary>도구 하나를 메인 스레드로 넘기지 않고 요청을 받은 워커 스레드에서 부르도록 표시한다.</summary>
     /// <param name="AName">도구 이름(대소문자 무시). 등록 전후 어느 쪽이어도 된다.</param>
     /// <param name="AValue">True 면 워커 스레드, False 면 <c>MarshalToMainThread</c> 를 따른다.</param>
     /// <exception cref="ESCMcpError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
-    /// <remarks>쓰임과 약속은 <c>TSCMcpToolRegistry.SetRunsOnWorkerThread</c> 참조 — 그 핸들러는 직렬화되지
-    ///   않으므로 UI·앱 상태는 <c>TThread.Synchronize</c> 안에서만 만지고, <c>TSCMcpContext.Current.IsCancelled</c>
+    /// <remarks>쓰임과 약속은 <c>TMcpToolRegistry.SetRunsOnWorkerThread</c> 참조 — 그 핸들러는 직렬화되지
+    ///   않으므로 UI·앱 상태는 <c>TThread.Synchronize</c> 안에서만 만지고, <c>TMcpContext.Current.IsCancelled</c>
     ///   를 짧은 간격으로 본다(서버가 멈출 때도 True 가 된다).</remarks>
     procedure SetToolRunsOnWorkerThread(const AName: string; AValue: Boolean);
     /// <summary>HTTP 서버를 생성해 <c>/mcp</c> 라우트를 등록하고 리스닝을 시작한다.</summary>
@@ -164,7 +164,7 @@ type
     /// 것을 막는다). 따라서 이 경우에도 <c>Stop</c> 은 반드시 메인 스레드에서 호출해야 한다.</remarks>
     property MarshalToMainThread: Boolean read GetMarshalToMainThread write SetMarshalToMainThread;
     /// <summary>프로토콜 처리기 — 메인 스레드 시간 제한(MainThreadTimeoutMs·OnMainThreadBusy) 같은 세부 설정에 쓴다.</summary>
-    property Protocol: TSCMcpProtocol read FProtocol;
+    property Protocol: TMcpProtocol read FProtocol;
     /// <summary>HTTP 바인드 주소. 기본 '127.0.0.1'(로컬호스트 전용). <c>Start</c> 호출 시
     /// <c>TSCHttpServer.SetBindAddress</c> 로 명시 전달되어 외부 인터페이스 노출을 차단한다.</summary>
     property BindAddress: string read FBindAddress write FBindAddress;
@@ -189,21 +189,21 @@ type
     /// <summary>tools/call 처리 직전에 발생(<c>FProtocol.OnToolCall</c> 로 위임).</summary>
     /// <remarks>핸들러는 HTTP <b>워커 스레드</b>에서 실행된다(메인/UI 스레드가 아님). UI/비스레드안전
     /// 상태 접근은 <c>TThread.Synchronize</c> 또는 <c>MarshalToMainThread</c> 를 사용한다.</remarks>
-    property OnToolCall: TSCMcpToolCallEvent read GetOnToolCall write SetOnToolCall;
+    property OnToolCall: TMcpToolCallEvent read GetOnToolCall write SetOnToolCall;
 
     /// <summary>리소스 공급자(<c>FProtocol.ResourceProvider</c> 로 위임). 주입하면 initialize 가
     /// capabilities.resources 를 광고하고 resources/list·read 를 처리한다. Start 전에 설정한다.</summary>
-    property ResourceProvider: ISCMcpResourceProvider read GetResourceProvider write SetResourceProvider;
+    property ResourceProvider: IMcpResourceProvider read GetResourceProvider write SetResourceProvider;
     /// <summary>프롬프트 공급자(<c>FProtocol.PromptProvider</c> 로 위임). 주입하면 initialize 가
     /// capabilities.prompts 를 광고하고 prompts/list·get 를 처리한다. Start 전에 설정한다.</summary>
-    property PromptProvider: ISCMcpPromptProvider read GetPromptProvider write SetPromptProvider;
+    property PromptProvider: IMcpPromptProvider read GetPromptProvider write SetPromptProvider;
     /// <summary>True 면 logging 능력 광고 + logging/setLevel 처리(FProtocol 로 위임).</summary>
     property LoggingEnabled: Boolean read GetLoggingEnabled write SetLoggingEnabled;
     /// <summary>인자 자동완성 공급자(FProtocol 로 위임). 주입하면 completions 능력 광고 + completion/complete 처리.</summary>
-    property CompletionProvider: ISCMcpCompletionProvider read GetCompletionProvider write SetCompletionProvider;
+    property CompletionProvider: IMcpCompletionProvider read GetCompletionProvider write SetCompletionProvider;
     /// <summary>인증 전략 훅. 설정하면 AuthToken(Bearer) 대신 이 함수로 요청 허가를 판정한다
     /// (다중키/스코프/커스텀 헤더 등). nil(기본)이면 AuthToken 규칙을 쓴다.</summary>
-    property OnAuthorize: TSCMcpAuthProc read FOnAuthorize write FOnAuthorize;
+    property OnAuthorize: TMcpAuthProc read FOnAuthorize write FOnAuthorize;
   end;
 
 /// <summary>기본 허용 Host 이름 — 127.0.0.1 · localhost · [::1].</summary>
@@ -322,9 +322,9 @@ begin
   Result := False;
 end;
 
-{$REGION 'TSCMcpServer'}
+{$REGION 'TMcpServer'}
 
-constructor TSCMcpServer.Create(APort: Integer);
+constructor TMcpServer.Create(APort: Integer);
 begin
   inherited Create;
 
@@ -335,11 +335,11 @@ begin
   FAllowedHosts := SCMcpDefaultAllowedHosts;
   FSubscriptionTimeoutMs := SUBSCRIPTION_TIMEOUT_MS_DEFAULT;
 
-  FRegistry := TSCMcpToolRegistry.Create;
-  FProtocol := TSCMcpProtocol.Create(FRegistry, FServerName, FServerVersion);
+  FRegistry := TMcpToolRegistry.Create;
+  FProtocol := TMcpProtocol.Create(FRegistry, FServerName, FServerVersion);
 end;
 
-destructor TSCMcpServer.Destroy;
+destructor TMcpServer.Destroy;
 begin
   Stop;
   FreeAndNil(FProtocol);
@@ -348,37 +348,37 @@ begin
   inherited;
 end;
 
-function TSCMcpServer.GetActive: Boolean;
+function TMcpServer.GetActive: Boolean;
 begin
   Result := Assigned(FHttpServer);
 end;
 
-function TSCMcpServer.GetMarshalToMainThread: Boolean;
+function TMcpServer.GetMarshalToMainThread: Boolean;
 begin
   Result := FProtocol.MarshalToMainThread;
 end;
 
-function TSCMcpServer.GetOnToolCall: TSCMcpToolCallEvent;
+function TMcpServer.GetOnToolCall: TMcpToolCallEvent;
 begin
   Result := FProtocol.OnToolCall;
 end;
 
-function TSCMcpServer.GetPromptProvider: ISCMcpPromptProvider;
+function TMcpServer.GetPromptProvider: IMcpPromptProvider;
 begin
   Result := FProtocol.PromptProvider;
 end;
 
-function TSCMcpServer.GetResourceProvider: ISCMcpResourceProvider;
+function TMcpServer.GetResourceProvider: IMcpResourceProvider;
 begin
   Result := FProtocol.ResourceProvider;
 end;
 
-procedure TSCMcpServer.SetPromptProvider(const AValue: ISCMcpPromptProvider);
+procedure TMcpServer.SetPromptProvider(const AValue: IMcpPromptProvider);
 begin
   FProtocol.PromptProvider := AValue;
 end;
 
-procedure TSCMcpServer.SetResourceProvider(const AValue: ISCMcpResourceProvider);
+procedure TMcpServer.SetResourceProvider(const AValue: IMcpResourceProvider);
 begin
   FProtocol.ResourceProvider := AValue;
 end;
@@ -386,7 +386,7 @@ end;
 /// <summary>Origin 이 로컬호스트 계열(localhost / 127.0.0.1 / [::1])인지 정확 호스트 매칭으로 판정한다.
 /// StartsWith 만 쓰면 'http://localhost.attacker.com' 이 통과(DNS 리바인딩 우회)하므로, 스킴 뒤 호스트
 /// 토큰이 정확히 일치하고 그 다음 문자가 포트(:)·경로(/)·문자열 끝일 때만 허용한다.</summary>
-function TSCMcpServer.IsLocalhostOrigin(const AOrigin: string): Boolean;
+function TMcpServer.IsLocalhostOrigin(const AOrigin: string): Boolean;
 
   function HostMatches(const AScheme, AHost: string): Boolean;
   begin
@@ -425,27 +425,27 @@ begin
     or HostMatches('https://', '[::1]');
 end;
 
-function TSCMcpServer.GetCompletionProvider: ISCMcpCompletionProvider;
+function TMcpServer.GetCompletionProvider: IMcpCompletionProvider;
 begin
   Result := FProtocol.CompletionProvider;
 end;
 
-procedure TSCMcpServer.SetCompletionProvider(const AValue: ISCMcpCompletionProvider);
+procedure TMcpServer.SetCompletionProvider(const AValue: IMcpCompletionProvider);
 begin
   FProtocol.CompletionProvider := AValue;
 end;
 
-function TSCMcpServer.GetLoggingEnabled: Boolean;
+function TMcpServer.GetLoggingEnabled: Boolean;
 begin
   Result := FProtocol.LoggingEnabled;
 end;
 
-procedure TSCMcpServer.SetLoggingEnabled(AValue: Boolean);
+procedure TMcpServer.SetLoggingEnabled(AValue: Boolean);
 begin
   FProtocol.LoggingEnabled := AValue;
 end;
 
-function TSCMcpServer.IsAuthorized(const AReq: TSCHttpRequest): Boolean;
+function TMcpServer.IsAuthorized(const AReq: TSCHttpRequest): Boolean;
 begin
   { 인증 전략 훅이 있으면 우선(다중키/스코프/커스텀). 없으면 AuthToken(단일 Bearer),
     그것도 없으면 인증 없음(허용). }
@@ -458,14 +458,14 @@ begin
   if FAuthToken <> '' then
   begin
     var LHeader := AReq.Header('Authorization');
-    Result := LHeader.StartsWith('Bearer ', True) and TSCMcpToken.SameToken(LHeader.Substring(7).Trim, FAuthToken);
+    Result := LHeader.StartsWith('Bearer ', True) and TMcpToken.SameToken(LHeader.Substring(7).Trim, FAuthToken);
     Exit;
   end;
 
   Result := True;
 end;
 
-function TSCMcpServer.WantsSSE(const ABody: string): Boolean;
+function TMcpServer.WantsSSE(const ABody: string): Boolean;
 begin
   { SSE(Streamable HTTP)로 응답할지 판정 — tools/call 이고 진행률 토큰을 준 경우에만.
     그 외는 단일 JSON 응답으로 처리해 오버헤드를 피한다. }
@@ -488,7 +488,7 @@ begin
   end;
 end;
 
-function TSCMcpServer.SubscriptionIdOf(const ABody: string): string;
+function TMcpServer.SubscriptionIdOf(const ABody: string): string;
 begin
   { modern subscriptions/listen 이면 그 요청의 id 를(구독 식별자로) 돌려준다. 아니면 빈 문자열. }
   Result := '';
@@ -522,13 +522,13 @@ begin
   end;
 end;
 
-procedure TSCMcpServer.HandleRemovedMethod(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TMcpServer.HandleRemovedMethod(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
 begin
   { GET(구 SSE 스트림)·DELETE(구 세션 종료) — modern 규격에서 사라진 진입점이다. }
   ARes.Send(405, 'text/plain', SRes(@SMcpServer_01));
 end;
 
-procedure TSCMcpServer.HandleMcp(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TMcpServer.HandleMcp(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
 begin
   { 1) Origin 검사 — 비어있지 않고 localhost 계열이 아니면 403(DNS 리바인딩/CSRF 방지). }
   var LOrigin := AReq.Header('Origin');
@@ -663,7 +663,7 @@ begin
   end;
 end;
 
-procedure TSCMcpServer.RegisterClass(AClass: TClass);
+procedure TMcpServer.RegisterClass(AClass: TClass);
 begin
   if Assigned(FHttpServer) then
   begin
@@ -673,7 +673,7 @@ begin
   FRegistry.RegisterRttiClass(AClass);
 end;
 
-procedure TSCMcpServer.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
+procedure TMcpServer.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean);
 begin
   if Assigned(FHttpServer) then
   begin
@@ -683,24 +683,24 @@ begin
   FRegistry.RegisterInstance(AInstance, AOwnsInstance);
 end;
 
-procedure TSCMcpServer.RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TSCMcpToolHandler);
+procedure TMcpServer.RegisterTool(const AName, ADescription, ASchemaJson: string; const AHandler: TMcpToolHandler);
 begin
   { 수동 도구는 서버가 도는 중에도 등록할 수 있다 — 레지스트리가 잠근다(늦게 로드되는 설계 패키지).
     RTTI 클래스·인스턴스·워커 스레드 표시는 여전히 시작 전에만. 클라이언트는 다음 tools/list 에서 본다. }
   FRegistry.RegisterTool(AName, ADescription, ASchemaJson, AHandler);
 end;
 
-function TSCMcpServer.UnregisterTool(const AName: string): Boolean;
+function TMcpServer.UnregisterTool(const AName: string): Boolean;
 begin
   Result := FRegistry.UnregisterTool(AName);
 end;
 
-procedure TSCMcpServer.SetMarshalToMainThread(AValue: Boolean);
+procedure TMcpServer.SetMarshalToMainThread(AValue: Boolean);
 begin
   FProtocol.MarshalToMainThread := AValue;
 end;
 
-procedure TSCMcpServer.SetToolRunsOnWorkerThread(const AName: string; AValue: Boolean);
+procedure TMcpServer.SetToolRunsOnWorkerThread(const AName: string; AValue: Boolean);
 begin
   if Assigned(FHttpServer) then
   begin
@@ -710,31 +710,31 @@ begin
   FRegistry.SetRunsOnWorkerThread(AName, AValue);
 end;
 
-procedure TSCMcpServer.SetOnToolCall(const AValue: TSCMcpToolCallEvent);
+procedure TMcpServer.SetOnToolCall(const AValue: TMcpToolCallEvent);
 begin
   FProtocol.OnToolCall := AValue;
 end;
 
-procedure TSCMcpServer.SetPort(AValue: Integer);
+procedure TMcpServer.SetPort(AValue: Integer);
 begin
   FPort := AValue;
 end;
 
 { ServerName/ServerVersion 은 Create 시점에 FProtocol 생성자로 복사되므로, 이후 변경은
   프로토콜에도 전파해야 initialize 응답에 반영된다 (구현: 필드만 바꾸던 죽은 setter 수정). }
-procedure TSCMcpServer.SetServerName(const AValue: string);
+procedure TMcpServer.SetServerName(const AValue: string);
 begin
   FServerName := AValue;
   FProtocol.ServerName := AValue;
 end;
 
-procedure TSCMcpServer.SetServerVersion(const AValue: string);
+procedure TMcpServer.SetServerVersion(const AValue: string);
 begin
   FServerVersion := AValue;
   FProtocol.ServerVersion := AValue;
 end;
 
-procedure TSCMcpServer.Start;
+procedure TMcpServer.Start;
 begin
   if Assigned(FHttpServer) then
   begin
@@ -762,7 +762,7 @@ begin
   end;
 end;
 
-procedure TSCMcpServer.Stop;
+procedure TMcpServer.Stop;
 { LGracefulOk/LBgDone 는 배경 스레드 클로저가 캡처하므로 인라인이 아니라 var 블록에 둔다. }
 var
   LGracefulOk: Boolean;

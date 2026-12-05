@@ -223,25 +223,25 @@ type
     procedure ApplyTheme; override;
 
     { ISCAccessible — 왼쪽 명령 열을 목록으로, '뒤로'를 단추로 노출한다. }
-    function  UIARole: TSCUIARole;
+    function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
     function  UIASelectionKey: NativeInt; override;
-    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAPatterns: TUIAPatterns;
     function  UIAEnabled: Boolean;
     procedure UIAInvoke;
-    function  UIAToggleState: TSCUIAToggle;
+    function  UIAToggleState: TUIAToggle;
     procedure UIAToggle;
     function  UIAReadOnly: Boolean;
     procedure UIASetValue(const AValue: string);
-    function  UIAElements: TSCUIAElements;
+    function  UIAElements: TUIAElements;
     procedure UIAElementInvoke(const AId: Integer);
     procedure UIAElementSelect(const AId: Integer);
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     function  UIASelected: Boolean;
     procedure UIASelectSelf;
     procedure UIAElementToggle(const AId: Integer);
-    function  UIARange: TSCUIARange;
+    function  UIARange: TUIARange;
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
@@ -868,7 +868,7 @@ end;
   구분선과 자리를 못 받은 항목은 트리에 내지 않는다. 오른쪽 내용 판의 컨트롤은
   자기 프로바이더로 따로 나오므로 여기서 다루지 않는다. }
 
-function TBackstage.UIARole: TSCUIARole;
+function TBackstage.UIARole: TUIARole;
 begin
   { 창을 덮는 명령 화면 — 목록형 메뉴로 보고한다. }
   Result := urMenu;
@@ -903,7 +903,7 @@ begin
   Result := FActiveIndex;
 end;
 
-function TBackstage.UIAPatterns: TSCUIAPatterns;
+function TBackstage.UIAPatterns: TUIAPatterns;
 begin
   Result := [upSelection];
 end;
@@ -918,7 +918,7 @@ begin
   { 루트는 Invoke 대상이 아니다. }
 end;
 
-function TBackstage.UIAToggleState: TSCUIAToggle;
+function TBackstage.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
@@ -948,9 +948,9 @@ begin
   { 백스테이지 자체는 선택 항목이 아니다. }
 end;
 
-function TBackstage.UIARange: TSCUIARange;
+function TBackstage.UIARange: TUIARange;
 begin
-  Result := Default(TSCUIARange);
+  Result := Default(TUIARange);
 end;
 
 procedure TBackstage.UIARangeSetValue(const AValue: Double);
@@ -980,21 +980,21 @@ begin
   Result := False;
 end;
 
-function TBackstage.UIAElements: TSCUIAElements;
+function TBackstage.UIAElements: TUIAElements;
 var
-  LList: TList<TSCUIAElement>;
+  LList: TList<TUIAElement>;
 begin
   { 프로바이더가 메인 스레드에서 부른다 — 값 복사 스냅샷을 돌려준다. }
   Result := nil;
 
-  LList := TList<TSCUIAElement>.Create;
+  LList := TList<TUIAElement>.Create;
   try
     if not FBackRect.IsEmpty then
     begin
       var LBackTL := ClientToScreen(FBackRect.TopLeft);
       var LBackBR := ClientToScreen(FBackRect.BottomRight);
 
-      var LBe := Default(TSCUIAElement);
+      var LBe := Default(TUIAElement);
       LBe.Id := CUIA_BACK;
       LBe.Role := urButton;
       LBe.Name := SCUIACaptionName(FBackCaption);
@@ -1021,7 +1021,7 @@ begin
       var LTopLeft := ClientToScreen(LItem.FBounds.TopLeft);
       var LBotRight := ClientToScreen(LItem.FBounds.BottomRight);
 
-      var LE := Default(TSCUIAElement);
+      var LE := Default(TUIAElement);
       LE.Id := CUIA_ITEM + I;
       LE.Name := SCUIACaptionName(LItem.Caption);
       LE.Bounds := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);

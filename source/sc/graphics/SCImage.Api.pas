@@ -14,7 +14,7 @@ const
 
 type
   /// <summary>네이티브 픽셀 포맷 코드. 주의: 값은 sc_image DLL 과 맞아야 하며 Ord 값이 그대로 전달된다.</summary>
-  TSCNativePixelFormat = (
+  TNativePixelFormat = (
     SCI_FMT_UNKNOWN = 0,
     SCI_FMT_GRAY8   = 1,
     SCI_FMT_GRAYA8  = 2,
@@ -24,7 +24,7 @@ type
     SCI_FMT_BGRA8   = 6);
 
   /// <summary>파일 포맷 코드. SCI_FORMAT_AUTO 는 포맷을 자동 판별한다.</summary>
-  TSCNativeImageFormat = (
+  TNativeImageFormat = (
     SCI_FORMAT_AUTO = 0,
     SCI_FORMAT_JPEG = 1,
     SCI_FORMAT_PNG  = 2,
@@ -32,7 +32,7 @@ type
     SCI_FORMAT_TGA  = 4);
 
   /// <summary>sci_image_get_info 가 채우는 이미지 정보. Reserved 는 DLL 전용 예약 영역이다.</summary>
-  TSCNativeImageInfo = packed record
+  TNativeImageInfo = packed record
     Width: Cardinal;
     Height: Cardinal;
     Stride: Cardinal;
@@ -42,7 +42,7 @@ type
   end;
 
   /// <summary>sci_image_lock 이 채우는 픽셀 정보. Pixels 는 sci_image_unlock 전까지만 유효하다.</summary>
-  TSCNativeLockInfo = packed record
+  TNativeLockInfo = packed record
     Pixels: PByte;
     Stride: Cardinal;
     Width: Cardinal;
@@ -74,45 +74,45 @@ procedure sci_clear_last_error; cdecl;
 { ── 라이프사이클 ── }
 
 /// <summary>새 이미지 핸들을 h 에 만든다. 반환값 0 은 성공.</summary>
-function sci_image_create(out h: TSCImageHandle): Integer; cdecl;
+function sci_image_create(out h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_create' delayed;
 /// <summary>이미지 핸들을 해제한다.</summary>
-function sci_image_destroy(h: TSCImageHandle): Integer; cdecl;
+function sci_image_destroy(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_destroy' delayed;
 /// <summary>src 를 복제해 새 핸들을 dst 에 담는다.</summary>
-function sci_image_clone(src: TSCImageHandle; out dst: TSCImageHandle): Integer; cdecl;
+function sci_image_clone(src: TImageHandle; out dst: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_clone' delayed;
 /// <summary>h 에 지정한 크기와 포맷의 빈 이미지를 만든다.</summary>
-function sci_image_create_blank(h: TSCImageHandle; width, height: Cardinal;
+function sci_image_create_blank(h: TImageHandle; width, height: Cardinal;
   format: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_create_blank' delayed;
 /// <summary>외부 픽셀 버퍼를 h 의 이미지로 지정한다.</summary>
-function sci_image_assign_pixels(h: TSCImageHandle; pixels: PByte;
+function sci_image_assign_pixels(h: TImageHandle; pixels: PByte;
   width, height, stride: Cardinal; format: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_assign_pixels' delayed;
 
 { ── 디코딩 / 인코딩 ── }
 
 /// <summary>UTF-8 경로의 파일을 디코딩해 h 에 담는다.</summary>
-function sci_image_load_from_file(h: TSCImageHandle;
+function sci_image_load_from_file(h: TImageHandle;
   utf8_path: PAnsiChar): Integer; cdecl;
   external SCImageLib name 'sci_image_load_from_file' delayed;
 
 /// <summary>메모리의 인코딩된 데이터 size 바이트를 디코딩해 h 에 담는다.</summary>
-function sci_image_load_from_memory(h: TSCImageHandle;
+function sci_image_load_from_memory(h: TImageHandle;
   data: PByte; size: NativeUInt): Integer; cdecl;
   external SCImageLib name 'sci_image_load_from_memory' delayed;
 
 /// <summary>h 를 UTF-8 경로에 format 으로 저장한다. quality 는 압축 품질.</summary>
-function sci_image_save_to_file(h: TSCImageHandle;
+function sci_image_save_to_file(h: TImageHandle;
   utf8_path: PAnsiChar; format: Integer; quality: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_save_to_file' delayed;
 
 { ── 정보 ── }
 
 /// <summary>h 의 크기·stride·포맷 정보를 info 에 채운다.</summary>
-function sci_image_get_info(h: TSCImageHandle;
-  out info: TSCNativeImageInfo): Integer; cdecl;
+function sci_image_get_info(h: TImageHandle;
+  out info: TNativeImageInfo): Integer; cdecl;
   external SCImageLib name 'sci_image_get_info' delayed;
 
 /// <summary>UTF-8 경로 파일의 포맷 코드를 fmt 에 받는다.</summary>
@@ -123,51 +123,51 @@ function sci_image_get_format_of_file(utf8_path: PAnsiChar;
 { ── 픽셀 접근 ── }
 
 /// <summary>픽셀 직접 접근을 시작하고 info 에 픽셀 정보를 채운다. 끝나면 sci_image_unlock 을 호출한다.</summary>
-function sci_image_lock(h: TSCImageHandle;
-  out info: TSCNativeLockInfo): Integer; cdecl;
+function sci_image_lock(h: TImageHandle;
+  out info: TNativeLockInfo): Integer; cdecl;
   external SCImageLib name 'sci_image_lock' delayed;
 /// <summary>sci_image_lock 으로 잡은 픽셀 접근을 끝낸다.</summary>
-function sci_image_unlock(h: TSCImageHandle): Integer; cdecl;
+function sci_image_unlock(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_unlock' delayed;
 
 { ── 변환 ── }
 
-/// <summary>픽셀 포맷을 target(TSCNativePixelFormat 값)으로 바꾼다.</summary>
-function sci_image_convert_format(h: TSCImageHandle; target: Integer): Integer; cdecl;
+/// <summary>픽셀 포맷을 target(TNativePixelFormat 값)으로 바꾼다.</summary>
+function sci_image_convert_format(h: TImageHandle; target: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_convert_format' delayed;
 
 /// <summary>new_width × new_height 로 리사이즈한다. filter 는 보간 방식 코드.</summary>
-function sci_image_resize(h: TSCImageHandle;
+function sci_image_resize(h: TImageHandle;
   new_width, new_height: Cardinal; filter: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_resize' delayed;
 
 /// <summary>90도 단위로 quarter_turns 번 회전한다.</summary>
-function sci_image_rotate90(h: TSCImageHandle; quarter_turns: Integer): Integer; cdecl;
+function sci_image_rotate90(h: TImageHandle; quarter_turns: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_rotate90' delayed;
 
 /// <summary>horizontal·vertical 이 0 이 아니면 해당 방향으로 뒤집는다.</summary>
-function sci_image_flip(h: TSCImageHandle; horizontal, vertical: Integer): Integer; cdecl;
+function sci_image_flip(h: TImageHandle; horizontal, vertical: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_flip' delayed;
 
 /// <summary>(x, y) 위치부터 width × height 영역만 남긴다.</summary>
-function sci_image_crop(h: TSCImageHandle;
+function sci_image_crop(h: TImageHandle;
   x, y: Integer; width, height: Cardinal): Integer; cdecl;
   external SCImageLib name 'sci_image_crop' delayed;
 
 { ── 기본 필터 ── }
 
 /// <summary>그레이스케일로 바꾼다.</summary>
-function sci_image_to_grayscale(h: TSCImageHandle): Integer; cdecl;
+function sci_image_to_grayscale(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_to_grayscale' delayed;
 /// <summary>색상을 반전한다.</summary>
-function sci_image_invert(h: TSCImageHandle): Integer; cdecl;
+function sci_image_invert(h: TImageHandle): Integer; cdecl;
   external SCImageLib name 'sci_image_invert' delayed;
 /// <summary>밝기를 delta 만큼 조정한다.</summary>
-function sci_image_adjust_brightness(h: TSCImageHandle; delta: Double): Integer; cdecl;
+function sci_image_adjust_brightness(h: TImageHandle; delta: Double): Integer; cdecl;
   external SCImageLib name 'sci_image_adjust_brightness' delayed;
 
 /// <summary>Adam7 인터레이스 PNG 로 UTF-8 경로에 저장한다. compression_level 은 압축 수준.</summary>
-function sci_image_save_png_adam7(h: TSCImageHandle; utf8_path: PAnsiChar;
+function sci_image_save_png_adam7(h: TImageHandle; utf8_path: PAnsiChar;
   compression_level: Integer): Integer; cdecl;
   external SCImageLib name 'sci_image_save_png_adam7' delayed;
 {$WARN SYMBOL_PLATFORM ON}

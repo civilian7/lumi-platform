@@ -13,6 +13,7 @@ ctypes	rtl
 dateutils	rtl-objpas
 db	fcl-db
 dbconst	fcl-db
+memds	fcl-db
 dom	fcl-xml
 dtdmodel	fcl-xml
 dwmapi	winunits-base

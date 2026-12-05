@@ -125,7 +125,8 @@ implementation
 {$REGION 'uses'}
 uses
   { TDataSetCursor — 룩업 소스로 데이터셋을 감싸는 커서. }
-  SCDataSetBinding;
+  SCDataSetBinding,
+  memds;   // TMemDataset - registered with the grid (the form file's Data Access)
 {$ENDREGION}
 
 {$REGION 'TDbGrid'}
@@ -286,5 +287,10 @@ begin
 end;
 
 {$ENDREGION}
+
+initialization
+  { the form file finds them by name (the palette's Data Controls page; the data source and the in-memory dataset
+    they are bound to: Data Access) }
+  RegisterClasses([TDataSource, TMemDataset, TDbGrid]);
 
 end.

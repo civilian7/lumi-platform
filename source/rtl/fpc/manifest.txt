@@ -14,6 +14,7 @@ ctypes	rtl	rtl/inc/ctypes.pp
 dateutils	rtl-objpas	packages/rtl-objpas/src/inc/dateutils.pp packages/rtl-objpas/src/inc/dateutil.inc
 db	fcl-db	packages/fcl-db/src/base/db.pas packages/fcl-db/src/base/dataset.inc packages/fcl-db/src/base/fields.inc packages/fcl-db/src/base/datasource.inc packages/fcl-db/src/base/database.inc packages/fcl-db/src/base/dsparams.inc
 dbconst	fcl-db	packages/fcl-db/src/base/dbconst.pas
+memds	fcl-db	packages/fcl-db/src/memds/memds.pp
 dom	fcl-xml	packages/fcl-xml/src/dom.pp
 dtdmodel	fcl-xml	packages/fcl-xml/src/dtdmodel.pp
 dwmapi	winunits-base	packages/winunits-base/src/dwmapi.pp

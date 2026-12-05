@@ -500,12 +500,16 @@ begin
   end;
 end;
 
+const
+  { 날짜·시각 필드 — FPC 의 db 에는 델파이의 ftTimeStampOffset 이 없다 }
+  DateTimeFieldTypes = [ftDate, ftTime, ftDateTime, ftTimeStamp, ftOraTimeStamp];
+
 { 주의: 날짜를 <b>날짜 필드가 아닌 필드</b>에 두는 DB 도 흔하다 — SQLite 는 날짜를 글자(ISO 8601)나 숫자로 둔다.
   그런 필드에 TField.AsDateTime 을 쓰면 변환 예외가 나 날짜 컨트롤을 묶는 순간 폼이 죽는다. 숫자는 날짜 값으로,
   글자는 ISO 8601 → 지역 형식 순으로 읽고(읽지 못하면 0), 쓸 때는 그 필드의 형에 맞춰 쓴다. }
 function SCFieldAsDateTime(AField: TField): TDateTime;
 begin
-  if AField.DataType in [ftDate, ftTime, ftDateTime, ftTimeStamp, ftTimeStampOffset, ftOraTimeStamp] then
+  if AField.DataType in DateTimeFieldTypes then
   begin
     Exit(AField.AsDateTime);
   end;
@@ -529,7 +533,7 @@ end;
 
 procedure SCFieldSetDateTime(AField: TField; const AValue: TDateTime);
 begin
-  if AField.DataType in [ftDate, ftTime, ftDateTime, ftTimeStamp, ftTimeStampOffset, ftOraTimeStamp] then
+  if AField.DataType in DateTimeFieldTypes then
   begin
     AField.AsDateTime := AValue;
   end

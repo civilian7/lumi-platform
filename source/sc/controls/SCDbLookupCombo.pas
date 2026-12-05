@@ -247,4 +247,8 @@ begin
 end;
 {$ENDREGION}
 
+initialization
+  { the form file finds them by name (the palette's Data Controls page) }
+  RegisterClasses([TDbLookupCombo]);
+
 end.

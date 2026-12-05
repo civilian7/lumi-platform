@@ -17,7 +17,8 @@ uses
   SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, SCMaskEdit,
   SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
-  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList;
+  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
+  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -34,6 +35,9 @@ uses
 {$embedstr MenuBarIcon 'icons\MenuBar.svg'}
 {$embedstr PopupMenuIcon 'icons\PopupMenu.svg'}
 {$embedstr ActionListIcon 'icons\ActionList.svg'}
+{$embedstr DataSourceIcon 'icons\DataSource.svg'}
+{$embedstr RatingIcon 'icons\Rating.svg'}
+{$embedstr MemDataSetIcon 'icons\MemDataSet.svg'}
 {$embedstr MemoIcon 'icons\Memo.svg'}
 {$embedstr ListBoxIcon 'icons\ListBox.svg'}
 {$embedstr ComboBoxIcon 'icons\ComboBox.svg'}
@@ -88,7 +92,14 @@ initialization
     TTreeView, TListView, TStatusBar, TToolBar], 'Win32');
   RegisterFormClasses([TSwitch, TSearchBox], 'Windows 10');
   RegisterFormClasses([TPrintDialog, TTaskDialog], 'Dialogs');
-  RegisterFormClasses([TGrid], 'Data Controls');
+  { Delphi's StringGrid place }
+  RegisterFormClasses([TGrid], 'Additional');
+  RegisterFormClasses([TDataSource, TMemDataset], 'Data Access');
+  { Delphi's order (DBGrid, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox, DBRadioGroup,
+    DBLookupComboBox), then SC's own }
+  RegisterFormClasses([TDbGrid, TDbText, TDbEdit, TDbMemo, TDbImage, TDbListBox, TDbComboBox, TDbCheckBox, TDbRadioGroup,
+    TDbLookupCombo, TDbMaskEdit, TDbButtonEdit, TDbComboEdit, TDbSpinEdit, TDbDateTimePicker, TDbMonthCalendar,
+    TDbSwitch, TDbSlider, TDbRating, TDbColorButton], 'Data Controls');
 
   RegisterFormClassIcon(TLabel, Utf8Text(LabelIcon));
   RegisterFormClassIcon(TEdit, Utf8Text(EditIcon));
@@ -104,6 +115,29 @@ initialization
   RegisterFormClassIcon(TMenuBar, Utf8Text(MenuBarIcon));
   RegisterFormClassIcon(TPopupMenu, Utf8Text(PopupMenuIcon));
   RegisterFormClassIcon(TActionList, Utf8Text(ActionListIcon));
+  RegisterFormClassIcon(TDataSource, Utf8Text(DataSourceIcon));
+  RegisterFormClassIcon(TMemDataset, Utf8Text(MemDataSetIcon));
+  { a data control: its control's picture }
+  RegisterFormClassIcon(TDbGrid, Utf8Text(GridIcon));
+  RegisterFormClassIcon(TDbText, Utf8Text(LabelIcon));
+  RegisterFormClassIcon(TDbEdit, Utf8Text(EditIcon));
+  RegisterFormClassIcon(TDbMemo, Utf8Text(MemoIcon));
+  RegisterFormClassIcon(TDbImage, Utf8Text(ImageIcon));
+  RegisterFormClassIcon(TDbListBox, Utf8Text(ListBoxIcon));
+  RegisterFormClassIcon(TDbComboBox, Utf8Text(ComboBoxIcon));
+  RegisterFormClassIcon(TDbCheckBox, Utf8Text(CheckBoxIcon));
+  RegisterFormClassIcon(TDbRadioGroup, Utf8Text(RadioGroupIcon));
+  RegisterFormClassIcon(TDbLookupCombo, Utf8Text(ComboBoxIcon));
+  RegisterFormClassIcon(TDbMaskEdit, Utf8Text(MaskEditIcon));
+  RegisterFormClassIcon(TDbButtonEdit, Utf8Text(EditIcon));
+  RegisterFormClassIcon(TDbComboEdit, Utf8Text(ComboBoxIcon));
+  RegisterFormClassIcon(TDbSpinEdit, Utf8Text(SpinEditIcon));
+  RegisterFormClassIcon(TDbDateTimePicker, Utf8Text(DateTimePickerIcon));
+  RegisterFormClassIcon(TDbMonthCalendar, Utf8Text(MonthCalendarIcon));
+  RegisterFormClassIcon(TDbSwitch, Utf8Text(SwitchIcon));
+  RegisterFormClassIcon(TDbSlider, Utf8Text(SliderIcon));
+  RegisterFormClassIcon(TDbRating, Utf8Text(RatingIcon));
+  RegisterFormClassIcon(TDbColorButton, Utf8Text(ButtonIcon));
   RegisterFormClassIcon(TMemo, Utf8Text(MemoIcon));
   RegisterFormClassIcon(TListBox, Utf8Text(ListBoxIcon));
   RegisterFormClassIcon(TComboBox, Utf8Text(ComboBoxIcon));

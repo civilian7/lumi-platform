@@ -12,6 +12,7 @@ packages\rtl-objpas\src\win
 packages\rtl-objpas\src\x86_64
 packages\rtl-objpas\src\inc
 packages\fcl-db\src\base
+packages\fcl-db\src\memds
 packages\fcl-xml\src
 packages\hash\src
 packages\fcl-hash\src

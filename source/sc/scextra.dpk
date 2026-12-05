@@ -138,7 +138,6 @@ contains
   TextEditor.UnknownChars,
   TextEditor.Utils,
   TextEditor.WordWrap,
-  Vcl.DBCtrls,
   Vcl.ImgList,
   Vcl.Shell.ShellCtrls,
   Vcl.ToolWin;

@@ -21,7 +21,7 @@ uses
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, TextEditor.SCCodeEditor,
+  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, SCDbCtrls, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -187,7 +187,7 @@ begin
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
     Check('tool palette', PaletteAll.StartsWith('[Standard],TMenuBar,TPopupMenu,TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
-      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox') and
+      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox,TDbListBox,TDbComboBox,TDbCheckBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
     { the list dialogs' filter: part of the name, or a mask }
@@ -3216,6 +3216,40 @@ begin
       for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
       Check('action list: undone', NewDesign.Surface.FindComponent(ListName) = nil, '');
     end;
+    { a data control: its data source a reference in the form file, read again (undo, redo) as the same link }
+    var SourceAdded := ExecuteCommand('designer.add', '{"class":"TDataSource","x":380,"y":16}');
+    var SourceComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+    var DbEditAdded := ExecuteCommand('designer.add', '{"class":"TDbEdit","x":16,"y":240}');
+    var DbEditComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+    { the data source by its name and RTTI: the IDE program does not use Data.DB - its own copy of the unit (not the
+      packages' dbrtl) would make another TDataSource class }
+    if Assigned(SourceComponent) and (SourceComponent.ClassName = 'TDataSource') and (DbEditComponent is TDbEdit) then
+    begin
+      var SourceName := SourceComponent.Name;
+      var DbEditName := DbEditComponent.Name;
+      SetObjectProp(DbEditComponent, 'DataSource', SourceComponent);
+      TDbEdit(DbEditComponent).DataField := 'Name';
+      NewDesign.Designer.Modified;
+      var DataFormText := NewDesign.Designer.Save;
+      var DataDesignFile := NewDesign.FileName;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DataDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.RedoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DataDesignFile) then NewDesign := Open;
+      var ReadEdit := NewDesign.Surface.FindComponent(DbEditName);
+      Check('data controls: a data source linked', DataFormText.Contains('DataSource = ' + SourceName) and
+        DataFormText.Contains('DataField = "Name"') and (ReadEdit is TDbEdit) and
+        (GetObjectProp(ReadEdit, 'DataSource') = NewDesign.Surface.FindComponent(SourceName)), DataFormText.Replace(#10, ' / '));
+      for var Step := 1 to 3 do
+      begin
+        Shell.FormDesigner.UndoDesign(NewDesign);
+        for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, DataDesignFile) then NewDesign := Open;
+      end;
+      Check('data controls: undone', (NewDesign.Surface.FindComponent(SourceName) = nil) and (NewDesign.Surface.FindComponent(DbEditName) = nil), '');
+    end
+    else
+      Check('data controls: a data source linked', False, 'not added: ' + SourceAdded + ' / ' + DbEditAdded + ' / ' +
+        (if Assigned(SourceComponent) then SourceComponent.ClassName else 'nil'));
     { docking: the structure panel moved to the bottom dock and back }
     Shell.MoveDockPanel('structure', Shell.BottomDock);
     var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;

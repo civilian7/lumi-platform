@@ -935,6 +935,11 @@ type
 
 implementation
 
+{$REGION 'uses'}
+uses
+  memds;   // TMemDataset - registered with the controls (the form file's Data Access)
+{$ENDREGION}
+
 {$REGION 'TDbEdit'}
 
 constructor TDbEdit.Create(AOwner: TComponent);
@@ -3260,5 +3265,10 @@ begin
 end;
 
 {$ENDREGION}
+
+initialization
+  { the form file finds them by name (the palette's Data Controls page; the data source and the in-memory dataset
+    they are bound to: Data Access) }
+  RegisterClasses([TDataSource, TMemDataset, TDbEdit, TDbCheckBox, TDbButtonEdit, TDbSpinEdit, TDbText, TDbDateTimePicker, TDbMemo, TDbComboBox, TDbRadioGroup, TDbListBox, TDbImage, TDbSwitch, TDbMonthCalendar, TDbRating, TDbMaskEdit, TDbComboEdit, TDbSlider, TDbColorButton]);
 
 end.

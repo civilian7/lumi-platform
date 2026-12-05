@@ -1116,7 +1116,7 @@ end;
 
 function TLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
 begin
-  { 로직은 SCBase 의 전역 함수에 있다 — 메뉴 부제(TSCMenuItem.SubCaption)도 같은 규칙으로
+  { 로직은 SCBase 의 전역 함수에 있다 — 메뉴 부제(TMenuItem.SubCaption)도 같은 규칙으로
     경로를 줄여야 해서 올렸다. 두 벌을 두면 어느 날 한쪽만 고쳐진다. }
   Result := SCPathEllipsisText(D2D, AText, AMaxWidth);
 end;

@@ -2789,7 +2789,7 @@ type
     /// <summary>
     ///   컨텍스트 메뉴에 <b>열 선택</b> 서브메뉴(컬럼별 체크 항목)를 붙입니다.
     /// </summary>
-    /// <param name="AMenu">항목을 추가할 팝업 메뉴(<c>TSCPopupMenu</c>).</param>
+    /// <param name="AMenu">항목을 추가할 팝업 메뉴(<c>TPopupMenu</c>).</param>
     procedure AddColumnChooserMenu(AMenu: TObject);
     /// <summary>조건식 하나로 셀 텍스트를 판정합니다.</summary>
     function MatchesFilterExpr(const AText, AExpr: string; AColumnType: TColumnType): Boolean;
@@ -15132,7 +15132,7 @@ end;
 
 procedure TCustomGrid.AddColumnChooserMenu(AMenu: TObject);
 begin
-  var LMenu := AMenu as TSCPopupMenu;
+  var LMenu := AMenu as TPopupMenu;
   if not Assigned(LMenu) or (FColumns.Count = 0) then
   begin
     Exit;
@@ -16073,7 +16073,7 @@ end;
 procedure TCustomGrid.ShowGridContextMenu(ALocation: TGridMenuLocation;
   ACol, ARow: Integer; const AScreenPt: TPoint);
 var
-  LMenu: TSCPopupMenu;
+  LMenu: TPopupMenu;
 
   { 푸터 집계함수 항목 — 클로저는 파라미터(ACaption/AFunc) + 외부 파라미터(ACol)만 캡처 }
   procedure AddFooterFunc(const ACaption: string; AFunc: TFooterFunction);
@@ -16126,7 +16126,7 @@ begin
       Exit;
   end;
 
-  LMenu := TSCPopupMenu.Create(nil);
+  LMenu := TPopupMenu.Create(nil);
   try
     { ---- 기본 항목 ---- }
     if FDefaultPopupMenus then

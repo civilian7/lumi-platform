@@ -448,7 +448,7 @@ type
     FActionLink: TItemActionLink;
     FCaption: string;
     FColor: TColor;
-    FDropdownMenu: TSCPopupMenu;
+    FDropdownMenu: TPopupMenu;
     FEnabled: Boolean;
     FHint: string;
     FIconText: string;
@@ -491,7 +491,7 @@ type
     /// <summary>
     ///   <c>tikDropdown</c> 아이템을 눌렀을 때 펼칠 메뉴. 지정하지 않으면 화살표만 그려집니다.
     /// </summary>
-    property DropdownMenu: TSCPopupMenu read FDropdownMenu write FDropdownMenu;
+    property DropdownMenu: TPopupMenu read FDropdownMenu write FDropdownMenu;
     /// <summary>False 면 회색으로 그려지고 눌리지 않습니다.</summary>
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     /// <summary>
@@ -600,7 +600,7 @@ type
     FTabWidthFontStyle: TFontStyles;
     FTabWidthPPI: Integer;
     FInactiveTabColor: TColor;
-    FContextMenu: TSCPopupMenu;
+    FContextMenu: TPopupMenu;
     FContextTabIndex: Integer;
     FDetachBitmap: TBitmap;    // detach 존 미리보기 원본 — 고스트가 D2D 로 얹는다
     FDragDetachMode: Boolean;  // 현재 detach 존(미리보기 고스트) 상태
@@ -644,7 +644,7 @@ type
     FHoverTabList: Boolean;
     FPressTabList: Boolean;
     FTabListGroupSize: Integer;
-    FTabListMenu: TSCPopupMenu;
+    FTabListMenu: TPopupMenu;
 
     { 탭 줄의 <b>남은 자리</b>에 앉힌 컨트롤(앱의 검색 상자 따위). <see cref="HeaderControl"/> 참조. }
     FHeaderControl: TControl;
@@ -666,11 +666,11 @@ type
     FPendingFree: TList<TPageTabSheet>;
     FToolbarItems: TToolbarItems;
     FUpdating: Boolean;
-    FCtxClose: TSCMenuItem;
-    FCtxCloseOthers: TSCMenuItem;
-    FCtxCloseRight: TSCMenuItem;
-    FCtxCloseAll: TSCMenuItem;
-    FCtxPin: TSCMenuItem;
+    FCtxClose: TMenuItem;
+    FCtxCloseOthers: TMenuItem;
+    FCtxCloseRight: TMenuItem;
+    FCtxCloseAll: TMenuItem;
+    FCtxPin: TMenuItem;
 
     FPreviewWindow: TCustomForm;  // 실제 타입은 TTabPreviewWindow(implementation) — 캐스팅해 사용
     FPreviewTabIndex: Integer;    // 현재 미리보기 중인 탭(-1 없음)
@@ -1515,7 +1515,7 @@ type
     /// <summary>탭 우클릭 메뉴. 앱은 여기에 제 항목을 <b>한 번</b> 더합니다.</summary>
     /// <remarks>주의: 켜짐은 항목의 <c>OnUpdate</c> 로 맞춥니다 — 팝업이 뜨기 직전에 불립니다.
     ///   메뉴가 가리키는 탭은 <see cref="ContextTabIndex"/> 입니다.</remarks>
-    property TabMenu: TSCPopupMenu read FContextMenu;
+    property TabMenu: TPopupMenu read FContextMenu;
     /// <summary>탭 우클릭 메뉴가 가리키는 탭 인덱스. 없으면 -1.</summary>
     /// <remarks>주의: 메뉴 항목을 누른 처리 안에서 읽습니다. 그 사이 탭이 빠졌으면 -1 이거나 범위 밖일 수 있으니
     ///   확인하고 씁니다.</remarks>
@@ -2757,7 +2757,7 @@ end;
 
 procedure TPageControl.BuildContextMenu;
 begin
-  FContextMenu := TSCPopupMenu.Create(nil);
+  FContextMenu := TPopupMenu.Create(nil);
   FCtxPin := FContextMenu.AddItem('', ContextPinTab, '', 'pin');
   FContextMenu.AddSeparator;
   FCtxClose := FContextMenu.AddItem(SLangDef('tab.close', '닫기'), ContextCloseTab, '', 'close');
@@ -3618,7 +3618,7 @@ end;
 
 procedure TPageControl.TabListItemClick(ASender: TObject);
 begin
-  if not (ASender is TSCMenuItem) then
+  if not (ASender is TMenuItem) then
   begin
     Exit;
   end;
@@ -3628,14 +3628,14 @@ begin
     주의: <b>여기서 바로 옮기지 않고 미룬다.</b> 지금은 팝업의 추적 루프 안이고, 이 항목은
       FTabListMenu 가 소유한다 — OnTabChange 를 받은 앱이 탭을 닫거나 목록을 다시 열면
       <b>실행 중인 항목이 해제</b>된다. 컨텍스트 메뉴의 닫기 계열도 같은 이유로 미룬다. }
-  PostMessage(Handle, WM_USER + 200, TAB_ACT_ACTIVATE, TSCMenuItem(ASender).Tag);
+  PostMessage(Handle, WM_USER + 200, TAB_ACT_ACTIVATE, TMenuItem(ASender).Tag);
 end;
 
 procedure TPageControl.ShowTabListPopup;
 begin
   if FTabListMenu = nil then
   begin
-    FTabListMenu := TSCPopupMenu.Create(nil);
+    FTabListMenu := TPopupMenu.Create(nil);
   end;
 
   { 주의: 목록은 펼칠 때마다 다시 짓는다 — 탭은 열리고 닫히고 이름이 바뀐다.

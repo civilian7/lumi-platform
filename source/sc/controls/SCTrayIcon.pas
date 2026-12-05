@@ -205,8 +205,8 @@ type
     FIconColor: TColor;
     FIconName: string;
     FMinimizeToTray: Boolean;
-    FPopupMenu: TSCPopupMenu;
-    FOwnMenu: TSCPopupMenu;
+    FPopupMenu: TPopupMenu;
+    FOwnMenu: TPopupMenu;
     FToast: TTrayToastWindow;
     FToastDuration: Integer;
     FToastTimer: TTimer;
@@ -257,15 +257,15 @@ type
     procedure SetIconColor(const AValue: TColor);
     procedure SetIconName(const AValue: string);
     /// <summary>띄울 메뉴 — 밖에서 붙인 것이 있으면 그것, 없으면 제 것.</summary>
-    function  ActiveMenu: TSCPopupMenu;
+    function  ActiveMenu: TPopupMenu;
     /// <summary>제 메뉴를 <b>필요할 때</b> 만든다.</summary>
-    function  OwnMenu: TSCPopupMenu;
+    function  OwnMenu: TPopupMenu;
     /// <summary>팝업을 놓을 자리 — 트레이 아이콘 <b>위</b>.</summary>
     function  ToastRect(AWidth, AHeight: Integer): TRect;
     procedure ToastMouseUp(ASender: TObject; AButton: TMouseButton;
       AShift: TShiftState; AX, AY: Integer);
     procedure ToastTick(ASender: TObject);
-    procedure SetPopupMenu(const AValue: TSCPopupMenu);
+    procedure SetPopupMenu(const AValue: TPopupMenu);
     procedure SetVisible(const AValue: Boolean);
     procedure TrayWndProc(var AMessage: TMessage);
     procedure UnhookHost;
@@ -407,11 +407,11 @@ type
     property OnToastPaint: TTrayToastPaintEvent read FOnToastPaint write FOnToastPaint;
     /// <summary>오른쪽 클릭에서 띄울 <b>제 메뉴</b>. 물으면 만들어진다.</summary>
     /// <remarks>
-    ///   주의: <b>따로 <c>TSCPopupMenu</c> 를 만들 필요가 없다.</b> 여기에 넣으면 트레이가
+    ///   주의: <b>따로 <c>TPopupMenu</c> 를 만들 필요가 없다.</b> 여기에 넣으면 트레이가
     ///   제 안에 메뉴를 만들어 띄운다 — 트레이에 딸린 메뉴를 <b>딴 컴포넌트로</b> 두면
     ///   폼에 이름이 하나 늘고, 그 둘을 이어 주는 줄을 잊으면 <b>오른쪽 클릭이 조용히
     ///   아무 일도 안 한다</b>.
-    ///   <para>주의: <b>새 항목 종류를 만들지 않았다</b> — <c>TSCMenuItem</c> 그대로다.
+    ///   <para>주의: <b>새 항목 종류를 만들지 않았다</b> — <c>TMenuItem</c> 그대로다.
     ///   아이콘·단축키·서브메뉴·<c>Action</c>·<c>OnUpdate</c> 가 다 따라온다.</para>
     ///   <para>주의: <c>PopupMenu</c> 를 지정하면 <b>그쪽이 이긴다</b> — 이미 만들어 둔 메뉴를
     ///   쓰던 코드가 그대로 돈다.</para>
@@ -419,9 +419,9 @@ type
     ///   익명 메서드는 <c>.dfm</c> 에 실리지 않으므로 그런 항목은
     ///   코드로 만든다.</para>
     /// </remarks>
-    property Menu: TSCPopupMenu read OwnMenu;
+    property Menu: TPopupMenu read OwnMenu;
     /// <summary>오른쪽 클릭에서 띄울 메뉴. 지정하면 <see cref="MenuItems"/> 대신 이것을 띄운다.</summary>
-    property PopupMenu: TSCPopupMenu read FPopupMenu write SetPopupMenu;
+    property PopupMenu: TPopupMenu read FPopupMenu write SetPopupMenu;
     /// <summary>시작할 때 알림 영역의 고스트를 한 번 걷어낼지.</summary>
     /// <remarks>주의: <see cref="PurgeGhosts"/> 를 부른다 — 비용은 메시지 몇 개다.</remarks>
     property PurgeGhostsOnStart: Boolean read FPurgeGhostsOnStart write FPurgeGhostsOnStart default True;
@@ -1861,11 +1861,11 @@ begin
   FreeAndNil(FToast);
 end;
 
-function TTrayIcon.OwnMenu: TSCPopupMenu;
+function TTrayIcon.OwnMenu: TPopupMenu;
 begin
   if not Assigned(FOwnMenu) then
   begin
-    FOwnMenu := TSCPopupMenu.Create(Self);
+    FOwnMenu := TPopupMenu.Create(Self);
     FOwnMenu.SetSubComponent(True);
     FOwnMenu.Name := 'Menu';
   end;
@@ -1875,7 +1875,7 @@ end;
 
 { 주의: <b>밖에서 붙인 것이 이긴다</b> — 이미 <c>PopupMenu</c> 로 쓰던 코드가 그대로 돌아야
   한다. 제 메뉴는 <b>항목이 있을 때만</b> 쓴다(빈 메뉴를 띄우면 빈 상자가 뜬다). }
-function TTrayIcon.ActiveMenu: TSCPopupMenu;
+function TTrayIcon.ActiveMenu: TPopupMenu;
 begin
   Result := nil;
 
@@ -1890,7 +1890,7 @@ begin
   end;
 end;
 
-procedure TTrayIcon.SetPopupMenu(const AValue: TSCPopupMenu);
+procedure TTrayIcon.SetPopupMenu(const AValue: TPopupMenu);
 begin
   if FPopupMenu = AValue then
   begin

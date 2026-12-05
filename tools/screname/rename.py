@@ -10,6 +10,9 @@ style sheets, tests, samples, tools. Whole words only, any case (Pascal), the ne
 
   python tools\screname\rename.py            what would change (counts, the map in tools\screname\rename-map.txt)
   python tools\screname\rename.py --apply    change the files
+  python tools\screname\rename.py --only TSCMenuItem,TSCPopupMenu [--apply]
+      just these, even where the new name is taken (decided for them: Vcl.Menus' TMenuItem and TPopupMenu
+      stay a compatibility layer); the map file is left as it is
 """
 import argparse, io, os, re, collections, sys
 
@@ -49,7 +52,9 @@ def declared(folder):
     return names
 
 
-def build_map():
+def build_map(only=None):
+    if only:
+        return {old.lower(): old[0] + old[3:] for old in only}, []
     controls = declared(os.path.join(SRC, 'sc', 'controls'))
     sc_all = declared(os.path.join(SRC, 'sc'))
     taken = collections.defaultdict(set)
@@ -86,15 +91,18 @@ def files():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--apply', action='store_true')
+    ap.add_argument('--only', default='', help='comma-separated old names: just these')
     args = ap.parse_args()
-    mapping, kept = build_map()
-    with io.open(os.path.join(HERE, 'rename-map.txt'), 'w', encoding='utf-8') as out:
-        out.write('# old -> new (tools\\screname\\rename.py)\n')
-        for low in sorted(mapping):
-            out.write('%s\t%s\n' % (low, mapping[low]))
-        out.write('# kept (the new name is taken)\n')
-        for old, new in kept:
-            out.write('# %s\t%s\n' % (old, new))
+    only = [name.strip() for name in args.only.split(',') if name.strip()]
+    mapping, kept = build_map(only)
+    if not only:
+        with io.open(os.path.join(HERE, 'rename-map.txt'), 'w', encoding='utf-8') as out:
+            out.write('# old -> new (tools\\screname\\rename.py)\n')
+            for low in sorted(mapping):
+                out.write('%s\t%s\n' % (low, mapping[low]))
+            out.write('# kept (the new name is taken)\n')
+            for old, new in kept:
+                out.write('# %s\t%s\n' % (old, new))
     word = re.compile(r'\b([TE]SC\w+)\b', re.I)
     changed, hits = 0, 0
     for path in files():

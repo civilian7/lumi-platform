@@ -127,6 +127,7 @@ type
     function CloseQuery: Boolean; virtual;
     { VCL: the form is closing - OnClose decides what happens (Action) }
     procedure DoClose(var Action: TCloseAction); virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     { the window SetTimer and PostMessage take: Handle, or for a form shown inside another (ShowInside, no window
       of its own) a message-only one, its messages to this form's WndProc }
@@ -679,6 +680,13 @@ procedure TCustomForm.Deactivate;
 begin
   if Assigned(FOnDeactivate) then
     FOnDeactivate(Self);
+end;
+
+procedure TCustomForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FPopupMenu) then
+    FPopupMenu := nil;
 end;
 
 procedure TCustomForm.DoClose(var Action: TCloseAction);

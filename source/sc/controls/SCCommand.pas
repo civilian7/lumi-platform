@@ -1084,7 +1084,7 @@ begin
     if (LSibling <> Self) and (LSibling.FGroupIndex = FGroupIndex) then
     begin
       { 주의: 필드에 직접 대입한다 — 세터를 타면 서로를 끄며 재귀한다
-        (TSCMenuItem.SetChecked 이 같은 이유로 같은 방식을 쓴다). }
+        (TMenuItem.SetChecked 이 같은 이유로 같은 방식을 쓴다). }
       LSibling.FChecked := False;
     end;
   end;

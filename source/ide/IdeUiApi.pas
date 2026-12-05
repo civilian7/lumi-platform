@@ -1,4 +1,4 @@
-unit IdeUiApi;
+﻿unit IdeUiApi;
 
 { The open API's fifth stage (ToolsAPI v2): the screen's extension points - a command in a main menu (at its end
   or after another command), in a context menu (the editor's, the form designer's, a panel's: its id), on the tool
@@ -40,7 +40,7 @@ type
     procedure AddMenuItems;
     procedure AddToolButtons;
     { a context menu opening: what it is on, then its plugins' items at its end }
-    procedure AddContextItems(APopup: TSCPopupMenu; const AContext, AItem: string; const AFile: string = '';
+    procedure AddContextItems(APopup: TPopupMenu; const AContext, AItem: string; const AFile: string = '';
       ALine: Integer = 0);
   end;
 
@@ -103,7 +103,7 @@ begin
 end;
 
 { the menu item for a command (its title, key, icon; greyed when it cannot run) }
-function AddCommandItem(AParent: TSCMenuItem; ACommand: TCommand; AIndex: Integer = -1): TSCMenuItem;
+function AddCommandItem(AParent: TMenuItem; ACommand: TCommand; AIndex: Integer = -1): TMenuItem;
 begin
   Result := AParent.AddItem(ACommand.TitleText, MenuClickOf(ACommand.Id), ACommand.Shortcut,
     IconOfCommand(ACommand.Id));
@@ -155,7 +155,7 @@ begin
   end;
 end;
 
-procedure TIdeUiApi.AddContextItems(APopup: TSCPopupMenu; const AContext, AItem, AFile: string; ALine: Integer);
+procedure TIdeUiApi.AddContextItems(APopup: TPopupMenu; const AContext, AItem, AFile: string; ALine: Integer);
 begin
   MenuContext := AContext;
   MenuContextItem := AItem;
@@ -178,7 +178,7 @@ begin
 end;
 
 { a main menu's items as JSON: their command (a submenu: none), title, whether they can run, a submenu's items }
-function MenuItemsDoc(AItem: TSCMenuItem): TJsonArray;
+function MenuItemsDoc(AItem: TMenuItem): TJsonArray;
 begin
   Result := TJsonArray.Create;
   for var Index := 0 to AItem.Items.Count - 1 do

@@ -848,7 +848,7 @@ begin
   begin
     if Mark.Line0 <> ALine then
       Continue;
-    var Popup := TSCPopupMenu.Create(Shell);
+    var Popup := TPopupMenu.Create(Shell);
     var Titles := Mark.Overrides + Mark.Overridden;
     var Places := Mark.OverridePlaces + Mark.OverriddenPlaces;
     for var Index := 0 to High(Titles) do

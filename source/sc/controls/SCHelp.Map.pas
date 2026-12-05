@@ -59,7 +59,7 @@ type
     /// </summary>
     /// <param name="AFileName">저장할 파일 경로.</param>
     /// <remarks>
-    ///   주의: <c>ExportToFile</c> 이 컨트롤 트리만 담는 까닭은 <c>TSCMenuItem</c>·<c>TToolItem</c>
+    ///   주의: <c>ExportToFile</c> 이 컨트롤 트리만 담는 까닭은 <c>TMenuItem</c>·<c>TToolItem</c>
     ///   이 컨트롤이 아니라 <b>컬렉션 항목</b>이라 어느 재귀에도 걸리지 않기 때문이다
     ///   (VCL 의 <c>UpdateActions</c> 가 이 항목들을 갱신하지 못하는 것과 같은 원인).
     ///   설명서의 뼈대는 「메뉴 경로 + 단축키」이므로 그것을 따로 훑는다.

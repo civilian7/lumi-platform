@@ -53,7 +53,7 @@ type
     LastDesign: TDesign;
     { the designer menu shown last: freed when the next one is made (it was made at every right click and only
       went with the IDE) }
-    DesignPopup: TSCPopupMenu;
+    DesignPopup: TPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
     constructor Create(AShell: Vcl.Forms.TForm);
@@ -532,7 +532,7 @@ procedure TIdeFormDesigner.DesignContextMenu(AScreenX, AScreenY: Integer);
 begin
   FreeAndNil(DesignPopup);
   DesignPopupAt := Point(AScreenX, AScreenY);
-  var Popup := TSCPopupMenu.Create(Shell);
+  var Popup := TPopupMenu.Create(Shell);
   DesignPopup := Popup;
   { the selected component's verbs first, as Delphi's }
   if Assigned(ActiveDesign) then

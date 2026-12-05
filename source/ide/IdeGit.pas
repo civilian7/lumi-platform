@@ -59,7 +59,7 @@ type
     procedure GitRefreshClick(ASender: TObject);
     { the status bars' menus: the editor's line (Go to Line | Insert, Overwrite | Encoding > | zoom | wrap, minimap),
       the window's (Copy | Branches >, Pull, Push | Git History, Refresh) }
-    procedure AddBranchMenu(APopup: TSCPopupMenu);
+    procedure AddBranchMenu(APopup: TPopupMenu);
   end;
 
 implementation
@@ -86,7 +86,7 @@ begin
   ShellForm := AShell;
 end;
 
-procedure TIdeGit.AddBranchMenu(APopup: TSCPopupMenu);
+procedure TIdeGit.AddBranchMenu(APopup: TPopupMenu);
 begin
   { Branches >: the local ones (the current checked), New Branch; then Pull, Push }
   var Branching := APopup.AddSubmenu(SRes(@SGitBranches));

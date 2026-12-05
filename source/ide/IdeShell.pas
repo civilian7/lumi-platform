@@ -139,7 +139,7 @@ type
   end;
 
   { a dock panel's own items in its menu (the docking items come after them) }
-  TPanelMenuBuild = reference to procedure(APopup: TSCPopupMenu);
+  TPanelMenuBuild = reference to procedure(APopup: TPopupMenu);
 
   { the IDE's caption bar (UI.Forms' own title bar, the window's top): the caption on the left, the IDE's buttons
     (command search, notifications, language, theme) to the left of the window buttons }
@@ -367,15 +367,15 @@ type
     LeakTree: TTreeView;
     LeakProgram, LeakReport: string;
     { the status bar's last menu }
-    StatusPopup: TSCPopupMenu;
+    StatusPopup: TPopupMenu;
     { the Markdown preview's menu, and the link the mouse was last over (its address, kind, where) }
-    MarkdownPopup: TSCPopupMenu;
+    MarkdownPopup: TPopupMenu;
     MarkdownHoverLink, MarkdownHoverKind: string;
     MarkdownHoverAt: TPoint;
     { the caption bar and its buttons }
     TitleBar: TIdeTitleBar;
     TitleSearch, TitleNotices, TitleLanguage, TitleTheme: TIdeTitleTool;
-    NoticePopup: TSCPopupMenu;
+    NoticePopup: TPopupMenu;
     { what the IDE told (a build's, the tests' end), the newest last: 'hh:nn  text'; how many are not seen yet }
     Notices: TArray<string>;
     UnreadNotices: Integer;
@@ -390,7 +390,7 @@ type
     procedure ApplyColorScheme;
     procedure Notify(const AText: string);
     { the notices, the newest first (one shows the messages), and Clear All }
-    function NoticeMenu: TSCPopupMenu;
+    function NoticeMenu: TPopupMenu;
     procedure NoticesClick(Sender: TObject);
     procedure TitleSearchClick(Sender: TObject);
     procedure LanguageToggleClick(Sender: TObject);
@@ -525,7 +525,7 @@ type
     { Search > Go to Implementation: the declaration of the name at the caret, then its body when it has one }
     procedure GoToImplementation;
     { File > Open Favorite: the favorite projects, made as the menu opens; Properties: add the open one, remove }
-    function FavoriteMenuItem: TSCMenuItem;
+    function FavoriteMenuItem: TMenuItem;
     procedure FavoriteMenuPopup(Sender: TObject);
     procedure FavoritesDialog;
     { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
@@ -575,11 +575,11 @@ type
     procedure ReopenMenuPopup(Sender: TObject);
     { Window: its commands, then the open tabs (numbered, the one in front checked) - made as it opens }
     procedure WindowMenuPopup(Sender: TObject);
-    function WindowMenuItem: TSCMenuItem;
+    function WindowMenuItem: TMenuItem;
     { how many items the Window menu has of its own (the tabs come after them) }
     function WindowOwnItems: Integer;
     { the File > Reopen item of the main menu (nil before the menu is made) }
-    function ReopenMenuItem: TSCMenuItem;
+    function ReopenMenuItem: TMenuItem;
   public
     { Delphi's Find in Files: the lines of the files under AFolder that match AMasks (';'-separated) and
       have AText (ACaseSensitive or not), into the Search Results panel; the count }
@@ -630,13 +630,13 @@ type
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { a menu's items from a layout (DesignMenuLayout's form): command ids (a command it does not have is left
       out; one that cannot run now is grey), '-' a separator, '>Name' a submenu until '<' }
-    procedure AddCommandItems(APopup: TSCPopupMenu; const ALayout: TArray<string>);
+    procedure AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>);
     { the code editor's menu (Delphi's, d7studio's EditorLocalMenu): the debugger's items first while a program
       is debugged }
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
-    function EditorStatusMenu: TSCPopupMenu;
-    function MainStatusMenu: TSCPopupMenu;
+    function EditorStatusMenu: TPopupMenu;
+    function MainStatusMenu: TPopupMenu;
     procedure StatusContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
@@ -690,7 +690,7 @@ type
       const AMethodName: string = '');
     procedure InspectorEventDblClick(ASender: TObject; const AEventName: string);
     procedure InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
-    procedure BuildPaletteMenu(APopup: TSCPopupMenu);
+    procedure BuildPaletteMenu(APopup: TPopupMenu);
     { View > AI Assistant: the claude CLI in the terminal, the IDE its MCP server (lumi mcp --pid) }
     procedure StartAssistant;
     { Component > Install Packages (Delphi's): a package loaded - its units' initialization registers their
@@ -781,9 +781,9 @@ type
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
   public
     { the editor menu shown last (freed with the next) }
-    EditorPopup: TSCPopupMenu;
+    EditorPopup: TPopupMenu;
     { the tab menu's Pages >, filled as it opens }
-    TabPagesItem: TSCMenuItem;
+    TabPagesItem: TMenuItem;
     { View > Minimap / Word Wrap: every editor's }
     EditorsMinimap, EditorsWordWrap: Boolean;
     { View > Large Minimap: the minimap wider, its characters twice the size }
@@ -810,7 +810,7 @@ type
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
     { the panel menu shown last (freed with the next) and the panel it was for: tests read them }
-    PanelPopup: TSCPopupMenu;
+    PanelPopup: TPopupMenu;
     PanelPopupFor: string;
     { the design's components, nested as their parents }
     procedure RefreshStructure;
@@ -1318,7 +1318,7 @@ begin
   Git.GitHistoryList := TListBox.Create(Self);
   Git.GitHistoryList.OnDblClickItem := Git.GitHistoryDblClick;
   NewPanel('gitHistory', Git.GitHistoryList, BottomDock);
-  SetPanelMenu('gitHistory', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('gitHistory', procedure(APopup: TPopupMenu)
     begin
       var At := Git.GitHistoryList.SelectedIndex;
       APopup.AddItem(SRes(@SGitShowCommit), procedure(ASender: TObject) begin Git.GitShowCommit(Git.GitHistoryList.SelectedIndex); end).Enabled :=
@@ -1357,7 +1357,7 @@ begin
   PendingTree.ShowCheckBoxes := True;
   PendingTree.OnNodeDblClick := PendingNodeDblClick;
   NewPanel('refactorings', PendingPanel, BottomDock);
-  SetPanelMenu('refactorings', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('refactorings', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@SRefactorApply), procedure(ASender: TObject) begin ApplyPendingEdits; end).Enabled :=
         Length(PendingEdits) > 0;
@@ -1415,7 +1415,7 @@ begin
   Testing.CoverageLines := TStringList.Create;
   Testing.CoverageLines.Sorted := True;
   { Test Explorer: Run All, Run Failed, Run Selected, Refresh }
-  SetPanelMenu('tests', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('tests', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@STestsRunAll), procedure(ASender: TObject) begin Testing.RunTests(''); end);
       APopup.AddItem(SRes(@STestsRunFailed), procedure(ASender: TObject)
@@ -1480,7 +1480,7 @@ begin
   CodeInsight.HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('hierarchy', CodeInsight.HierarchyTree, BottomDock);
   { the call hierarchy's two ways: callers, callees }
-  SetPanelMenu('hierarchy', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('hierarchy', procedure(APopup: TPopupMenu)
     begin
       if CodeInsight.HierarchyRoutine = '' then
         Exit;
@@ -1519,7 +1519,7 @@ begin
   Runner.ProfileTree.OnNodeDblClick := ClassTreeDblClick;
   Runner.ProfileEvents := TStringList.Create;
   NewPanel('profiler', Runner.ProfileTree, BottomDock);
-  SetPanelMenu('metrics', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('metrics', procedure(APopup: TPopupMenu)
     begin
       var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
         begin
@@ -1540,7 +1540,7 @@ begin
   Palette.OnDrop := FormDesigner.PaletteDrop;
   Palette.OnTemplate := FormDesigner.PaletteTemplate;
   SetListPanelMenus;
-  SetPanelMenu('palette', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('palette', procedure(APopup: TPopupMenu)
     begin
       BuildPaletteMenu(APopup);
     end);
@@ -2783,7 +2783,7 @@ end;
 procedure TIdeShell.ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
 begin
   Handled := True;
-  var Popup := TSCPopupMenu.Create(Self);
+  var Popup := TPopupMenu.Create(Self);
   var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
   for var Bar in ['standard', 'view', 'debug', 'desktop'] do
   begin
@@ -3888,7 +3888,7 @@ begin
         OpenFile(FileName);
 end;
 
-function TIdeShell.ReopenMenuItem: TSCMenuItem;
+function TIdeShell.ReopenMenuItem: TMenuItem;
 begin
   Result := nil;
   if (Menu = nil) or (Menu.Items.Count = 0) then
@@ -3899,7 +3899,7 @@ begin
       Exit(FileMenu.Items[Index]);
 end;
 
-function TIdeShell.FavoriteMenuItem: TSCMenuItem;
+function TIdeShell.FavoriteMenuItem: TMenuItem;
 begin
   Result := nil;
   if (Menu = nil) or (Menu.Items.Count = 0) then
@@ -3962,7 +3962,7 @@ begin
   end;
 end;
 
-function TIdeShell.WindowMenuItem: TSCMenuItem;
+function TIdeShell.WindowMenuItem: TMenuItem;
 begin
   Result := nil;
   for var Index := 0 to Menu.Items.Count - 1 do
@@ -5332,7 +5332,7 @@ begin
   var Page := if (Sender is UI.Controls.TControl) then UI.Controls.TControl(Sender).Parent else nil;
 
   FreeAndNil(MarkdownPopup);
-  MarkdownPopup := TSCPopupMenu.Create(Self);
+  MarkdownPopup := TPopupMenu.Create(Self);
   MarkdownPopup.AddItem(SRes(@SMarkdownOpenLink), procedure(ASender: TObject)
     begin
       MarkdownLinkClick(Sender, Link, Kind, False);
@@ -5467,9 +5467,9 @@ begin
   end;
 end;
 
-procedure TIdeShell.AddCommandItems(APopup: TSCPopupMenu; const ALayout: TArray<string>);
+procedure TIdeShell.AddCommandItems(APopup: TPopupMenu; const ALayout: TArray<string>);
 begin
-  var Parent: TSCMenuItem := nil;
+  var Parent: TMenuItem := nil;
   for var Entry in ALayout do
     if Entry = '-' then
     begin
@@ -5849,9 +5849,9 @@ begin
   end;
 end;
 
-function TIdeShell.EditorStatusMenu: TSCPopupMenu;
+function TIdeShell.EditorStatusMenu: TPopupMenu;
 begin
-  Result := TSCPopupMenu.Create(Self);
+  Result := TPopupMenu.Create(Self);
   var Editor := ActiveEditor;
   AddCommandItems(Result, ['search.goToLine']);
   Result.AddSeparator;
@@ -6022,9 +6022,9 @@ begin
   UpdateTitleBar;
 end;
 
-function TIdeShell.NoticeMenu: TSCPopupMenu;
+function TIdeShell.NoticeMenu: TPopupMenu;
 begin
-  Result := TSCPopupMenu.Create(Self);
+  Result := TPopupMenu.Create(Self);
   if Notices = nil then
   begin
     Result.AddItem(SRes(@SNoticesNone)).Enabled := False;
@@ -6067,9 +6067,9 @@ begin
   Settings.ApplyOptions;
 end;
 
-function TIdeShell.MainStatusMenu: TSCPopupMenu;
+function TIdeShell.MainStatusMenu: TPopupMenu;
 begin
-  Result := TSCPopupMenu.Create(Self);
+  Result := TPopupMenu.Create(Self);
   Result.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
     begin
       UI.Clipboard.Clipboard.AsText := StatusBar.Panels[0].Text;
@@ -6101,7 +6101,7 @@ begin
   if (MousePos.X = -1) and (MousePos.Y = -1) and (Sender is TControl) then
     At := TControl(Sender).ClientToScreen(Point(8, 8));
   FreeAndNil(EditorPopup);
-  EditorPopup := TSCPopupMenu.Create(Self);
+  EditorPopup := TPopupMenu.Create(Self);
   AddCommandItems(EditorPopup, EditorMenuLayout);
   if Assigned(ActiveEditor) then
     UiApi.AddContextItems(EditorPopup, 'editor', ActiveEditor.Lines[ActiveEditor.TextPosition.Line],
@@ -7041,7 +7041,7 @@ begin
   var Open := AOpen;
   var CanClear := AClear;
   var Commands := ACommands;
-  SetPanelMenu(AId, procedure(APopup: TSCPopupMenu)
+  SetPanelMenu(AId, procedure(APopup: TPopupMenu)
     begin
       if Length(Commands) > 0 then
       begin
@@ -7103,7 +7103,7 @@ begin
   var Tree := ATree;
   var Open := AOpen;
   var Commands := ACommands;
-  SetPanelMenu(AId, procedure(APopup: TSCPopupMenu)
+  SetPanelMenu(AId, procedure(APopup: TPopupMenu)
     begin
       var Node := Tree.SelectedNode;
       if Assigned(Open) then
@@ -7133,7 +7133,7 @@ begin
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   { the file explorer's own items, then the tree's (open, copy path, add to the project) }
   var FilesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
-  SetPanelMenu('files', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('files', procedure(APopup: TPopupMenu)
     begin
       var Path := FileNodePath(FileTree.SelectedNode);
       var Folder := if DirectoryExists(Path) then Path else if Path <> '' then ExtractFileDir(Path) else FFolder;
@@ -7221,7 +7221,7 @@ begin
     'edit.sendToBack']);
   { the Object Inspector (d7studio's InspPopup): Arrange > by Category / by Name, Revert to Inherited, Expand,
     Collapse (the selected row), Options }
-  SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('inspector', procedure(APopup: TPopupMenu)
     begin
       { View > (d7studio's): a check per category (the inspector arranged by category has them), All, None }
       var Viewing := APopup.AddSubmenu(SRes(@SMenuViewCategories));
@@ -7270,7 +7270,7 @@ begin
   SetListPanelMenu('errors', MessageArea.Errors, MessageArea.ErrorDblClick, True);
   { the error list's Quick Fix (d7studio's): to the error, then the fixes the caret has there }
   var ErrorsMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
-  SetPanelMenu('errors', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('errors', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@SQuickFix), procedure(ASender: TObject)
         begin
@@ -7283,7 +7283,7 @@ begin
       APopup.AddItem(SRes(@SClearAllMessages), procedure(ASender: TObject) begin MessageArea.ClearAllMessages; end);
     end);
   { Additional Message Info: copy the message, copy them all, clear }
-  SetPanelMenu('messageInfo', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('messageInfo', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
@@ -7303,7 +7303,7 @@ begin
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }
   MacroLibrary.BuildMenu;
-  SetPanelMenu('bookmarks', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('bookmarks', procedure(APopup: TPopupMenu)
     begin
       var At := Bookmarks.SelectedIndex;
       APopup.AddItem(SRes(@SMenuViewSource), procedure(ASender: TObject)
@@ -7340,7 +7340,7 @@ begin
         end).Enabled := At >= 0;
     end);
   { Git changes (d7studio's GitChanges): Show Differences, Open, Copy Path, Commit, Refresh }
-  SetPanelMenu('changes', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('changes', procedure(APopup: TPopupMenu)
     begin
       var At := Git.GitList.SelectedIndex;
       var Known := (At >= 0) and (At <= High(Git.GitPaths));
@@ -7378,7 +7378,7 @@ begin
       APopup.AddItem(SRes(@SGitRefresh), Git.GitRefreshClick);
     end);
   { the terminal: Copy (the selection), Paste, Clear }
-  SetPanelMenu('terminal', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('terminal', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject) begin Terminal.EditCopy; end);
       APopup.AddItem(SRes(@SMenuPaste), procedure(ASender: TObject) begin Terminal.EditPaste; end);
@@ -7386,7 +7386,7 @@ begin
       APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject) begin Terminal.ClearHistory; end);
     end);
   { To-Do List (d7studio's TodoPopup): Open, Add, Edit, Delete, Copy }
-  SetPanelMenu('todo', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('todo', procedure(APopup: TPopupMenu)
     begin
       var At := ToDoList.SelectedIndex;
       APopup.AddItem(SRes(@SMenuOpenItem), procedure(ASender: TObject)
@@ -7422,7 +7422,7 @@ begin
     end);
   SetListPanelMenu('events', Debugging.EventLog, nil, True);
   var EventsMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
-  SetPanelMenu('events', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('events', procedure(APopup: TPopupMenu)
     begin
       APopup.AddItem(SRes(@SEventAddComment), procedure(ASender: TObject)
         begin
@@ -7435,7 +7435,7 @@ begin
     end);
   SetListPanelMenu('modules', Debugging.ModuleList, nil, False);
   var ModulesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
-  SetPanelMenu('modules', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('modules', procedure(APopup: TPopupMenu)
     begin
       { the line: its base, then its path }
       var Chosen := Debugging.ModuleList.SelectedIndex;
@@ -7456,7 +7456,7 @@ begin
   for var MenuIndex := 0 to High(PanelMenuIds) do
     if PanelMenuIds[MenuIndex] = 'callstack' then
       StackMenu := PanelMenuBuilds[MenuIndex];
-  SetPanelMenu('callstack', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('callstack', procedure(APopup: TPopupMenu)
     begin
       var Chosen := Debugging.CallStack.SelectedIndex;
       var HasLine := (Chosen >= 0) and (Chosen <= High(Debugging.CallStackPlaces)) and FileExists(Debugging.CallStackPlaces[Chosen].FileName);
@@ -7475,7 +7475,7 @@ begin
         StackMenu(APopup);
     end);
   { Local Variables: Inspect, Evaluate, the selected one as a watch, Copy }
-  SetPanelMenu('locals', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('locals', procedure(APopup: TPopupMenu)
     begin
       AddCommandItems(APopup, ['run.inspect', 'run.evaluate']);
       APopup.AddSeparator;
@@ -7497,7 +7497,7 @@ begin
         end).Enabled := Assigned(Node);
     end);
   { Watches (d7studio's WatchPopup): Edit Watch, Add Watch, Delete, Delete All, Copy }
-  SetPanelMenu('watches', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('watches', procedure(APopup: TPopupMenu)
     begin
       var At := Debugging.WatchIndexOf(Debugging.Watches.SelectedNode);
       APopup.AddItem(SRes(@SMenuEditWatch), procedure(ASender: TObject)
@@ -7576,7 +7576,7 @@ begin
     end);
   { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,
     Delete All }
-  SetPanelMenu('breakpoints', procedure(APopup: TSCPopupMenu)
+  SetPanelMenu('breakpoints', procedure(APopup: TPopupMenu)
     begin
       var At := Debugging.BreakpointList.SelectedIndex;
       APopup.AddItem(SRes(@SMenuViewSource), procedure(ASender: TObject)
@@ -7663,7 +7663,7 @@ begin
   if Host = nil then
     Exit;
   FreeAndNil(PanelPopup);
-  var Popup := TSCPopupMenu.Create(Self);
+  var Popup := TPopupMenu.Create(Self);
   PanelPopup := Popup;
   PanelPopupFor := APanel.PanelId;
   { the panel's own items first }
@@ -8263,7 +8263,7 @@ begin
   Result := nil;
 end;
 
-procedure TIdeShell.BuildPaletteMenu(APopup: TSCPopupMenu);
+procedure TIdeShell.BuildPaletteMenu(APopup: TPopupMenu);
 begin
   { d7studio's CompPopup: Add to Form (the chosen component, as a double click), Sort > }
   APopup.AddItem(SRes(@SMenuAddToForm), procedure(ASender: TObject)

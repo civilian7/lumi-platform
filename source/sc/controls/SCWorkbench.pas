@@ -217,7 +217,7 @@ type
     FOnLegacyLayout: TWorkbenchLegacyEvent;
     procedure AddCommand(const AName, ACaption: string; const AOnExecute: TProc;
       const AOnUpdate: TCommandUpdateProc);
-    procedure AddCommandItem(AParent: TSCMenuItem; const AName: string);
+    procedure AddCommandItem(AParent: TMenuItem; const AName: string);
     procedure ApplyGroups(const AGroups: TWorkbenchAreaIds);
     function  AreaOf(const AId: string; out AArea: TWorkbenchArea): Boolean;
     /// <summary>AddPanel·AdoptPanel 의 공통 뒷부분 — 도크 패널에 담아 매니저·명령에 등록한다.</summary>
@@ -352,7 +352,7 @@ type
     ///   빈 영역은 호스트가 스스로 접는다(<c>CollapseWhenEmpty</c>). 판의 체크는 <b>화면에 보이는가</b>다.
     /// </remarks>
     /// <param name="AParent">항목을 붙일 메뉴. nil 이면 아무 일도 하지 않는다.</param>
-    procedure BuildPanelMenu(AParent: TSCMenuItem);
+    procedure BuildPanelMenu(AParent: TMenuItem);
     /// <summary>판을 ID 로 찾는다(대소문자 무시).</summary>
     /// <param name="AId">판 ID.</param>
     /// <returns>판. 없으면 nil.</returns>
@@ -833,7 +833,7 @@ begin
   FCommandNames.Add(AName);
 end;
 
-procedure TWorkbench.AddCommandItem(AParent: TSCMenuItem; const AName: string);
+procedure TWorkbench.AddCommandItem(AParent: TMenuItem; const AName: string);
 var
   LManager: TCommandManager;
 begin
@@ -843,7 +843,7 @@ begin
     Exit;
   end;
 
-  // 주의: Command 만 묶으면 눌러도 아무 일이 없다 — TSCMenuItem.DoClick 은 OnClick·AddItem 의 람다만 본다.
+  // 주의: Command 만 묶으면 눌러도 아무 일이 없다 — TMenuItem.DoClick 은 OnClick·AddItem 의 람다만 본다.
   //   클로저는 워크벤치가 아니라 매니저와 이름을 잡는다 — 워크벤치가 먼저 사라져도 메뉴가 안전하다.
   LManager := FCommands;
   var LItem := AParent.AddItem(LCmd.Caption,
@@ -1007,7 +1007,7 @@ begin
   end;
 end;
 
-procedure TWorkbench.BuildPanelMenu(AParent: TSCMenuItem);
+procedure TWorkbench.BuildPanelMenu(AParent: TMenuItem);
 begin
   if not Assigned(AParent) then
   begin

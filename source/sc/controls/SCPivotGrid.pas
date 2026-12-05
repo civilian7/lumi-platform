@@ -384,7 +384,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCBar,              { TSCPopupMenu — 오른쪽 클릭 메뉴 }
+  SCBar,              { TPopupMenu — 오른쪽 클릭 메뉴 }
   SCExport.Manager,   { TSCDataExport — 형식 이름으로 내보내기 }
   SCLang,
   SCLog;
@@ -2059,7 +2059,7 @@ end;
 
 procedure TPivotGrid.ShowPivotContextMenu(AX, AY: Integer; const AScreenPt: TPoint);
 var
-  LMenu: TSCPopupMenu;
+  LMenu: TPopupMenu;
 
   { 정렬 3종. 클로저는 파라미터(AField/AKind)만 캡처한다 —
     주의: 인라인 변수를 캡처하면 컴파일되지 않고, 루프 변수를 캡처하면 슬롯을 공유한다. }
@@ -2163,7 +2163,7 @@ begin
     Exit;
   end;
 
-  LMenu := TSCPopupMenu.Create(nil);
+  LMenu := TPopupMenu.Create(nil);
   try
     var LPt := Point(AX, AY);
 

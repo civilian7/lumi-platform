@@ -156,7 +156,7 @@ type
     FPendingFlushPosted: Boolean;
     /// <summary>다음 FlushPending 에서 다시 그려야 하는지. FLock 으로 보호.</summary>
     FPendingUIUpdate: Boolean;
-    FPopup: TSCPopupMenu;
+    FPopup: TPopupMenu;
     FScrollDragging: Boolean;
     FScrollDragOffset: Integer;
     FScrollHintWnd: TSCHintWindow;
@@ -1944,7 +1944,7 @@ const
   TagClear = 2;
 begin
   { 메시지 뷰 컨텍스트 메뉴 = 복사 + 지우기 만. 북마크/자동스크롤/컬럼 토글 등은 제거. }
-  FPopup := TSCPopupMenu.Create(nil);
+  FPopup := TPopupMenu.Create(nil);
   FPopup.AddItem(SLangDef('log.copy_selected', '선택 복사'),
     procedure(Sender: TObject) begin CopySelected; end, 'Ctrl+C').Tag := TagCopy;
   FPopup.AddItem(SLangDef('log.clear', '지우기'),

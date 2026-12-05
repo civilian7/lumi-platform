@@ -1616,6 +1616,8 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and Assigned(FActionLink) and (AComponent = FActionLink.Action) then
     FreeAndNil(FActionLink);
+  if (Operation = opRemove) and (AComponent = FPopupMenu) then
+    FPopupMenu := nil;
 end;
 
 { ---- TControlActionLink ---- }

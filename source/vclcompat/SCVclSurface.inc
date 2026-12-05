@@ -105,6 +105,7 @@
     { VCL: size to the content (a control that can measures in its override) }
     procedure SetAutoSize(AValue: Boolean); virtual;
     procedure SetBorderWidth(AValue: Integer);
+    procedure SetPopupMenu(AValue: TComponent);
     function GetLeftI: Integer;
     procedure SetLeftI(AValue: Integer);
     function GetTopI: Integer;
@@ -256,8 +257,9 @@
     property Margins: TMargins read FMargins write FMargins;
     property Padding: TPadding read FPadding write FPadding;
     property AlignWithMargins: Boolean read FAlignWithMargins write SetAlignWithMargins default False;
-    { a VCL TPopupMenu; SC shows its own menus (ContextMenu) }
-    property PopupMenu: TComponent read FPopupMenu write FPopupMenu;
+    { the right button's menu, as Delphi's: an SC TPopupMenu (SCBar), shown by SC's controls when their
+      ContextMenu is empty; told when it goes (FreeNotification) }
+    property PopupMenu: TComponent read FPopupMenu write SetPopupMenu;
     property DragCursor: TCursor read FDragCursor write FDragCursor default crDrag;
     property DragKind: TDragKind read FDragKind write FDragKind default dkDrag;
     property DragMode: TDragMode read FDragMode write FDragMode default dmManual;
@@ -906,6 +908,18 @@ begin
     LayoutChildren;
     Invalidate;
   end;
+end;
+
+procedure SC_SURFACE_CLASS.SetPopupMenu(AValue: TComponent);
+begin
+  if FPopupMenu = AValue then
+    Exit;
+
+  if Assigned(FPopupMenu) then
+    FPopupMenu.RemoveFreeNotification(Self);
+  FPopupMenu := AValue;
+  if Assigned(FPopupMenu) then
+    FPopupMenu.FreeNotification(Self);
 end;
 
 procedure SC_SURFACE_CLASS.AlignControls(AControl: UI.Controls.TControl; var Rect: TRect);

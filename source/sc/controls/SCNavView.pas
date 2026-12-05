@@ -333,7 +333,7 @@ type
     FAnimProgress: Single;          // 자식 블록 reveal 진행률(0=완전 접힘, 1=완전 펼침)
     FCompactWidth: Integer;
     FIndent: Integer;
-    FContextMenu: TSCPopupMenu;  // 우클릭 컨텍스트 메뉴(지연 생성, Owner=Self 로 자동 해제)
+    FContextMenu: TPopupMenu;  // 우클릭 컨텍스트 메뉴(지연 생성, Owner=Self 로 자동 해제)
     FDisplayMode: TNavDisplayMode;
     FFlyoutAliveFlag: PBoolean;   // ShowSubFlyout 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FFooterHeight: Integer;       // 하단 고정 Footer 스트립 전체 높이(device px, FVisualFooter 행 높이 합). Rebuild 가 계산
@@ -475,7 +475,7 @@ type
     procedure SetHeader(const AValue: TNavHeader);
     procedure SetShowHeader(const AValue: Boolean);
     procedure SetShowSearch(const AValue: Boolean);
-    /// <summary>우클릭 컨텍스트 메뉴(<see cref="TSCPopupMenu"/> 재사용, <see cref="FContextMenu"/> 로
+    /// <summary>우클릭 컨텍스트 메뉴(<see cref="TPopupMenu"/> 재사용, <see cref="FContextMenu"/> 로
     ///   보유·재구성)를 현재 선택 노드(<see cref="FSelectedKey"/>) 기준으로 구성해 화면 좌표
     ///   (<paramref name="AX"/>, <paramref name="AY"/> 는 클라이언트 좌표 — 내부에서
     ///   <c>ClientToScreen</c> 으로 변환)에 띄운다. 선택 노드가 접기 가능(그룹 헤더이거나 SubItems
@@ -4493,12 +4493,12 @@ var
   LNode: TNavItem;
   LIsGroupHeader: Boolean;
 begin
-  // TSCPopupMenu 인스턴스는 첫 우클릭에서 지연 생성해 Owner=Self 로 소유시킨다 — 컨트롤 소멸 시
+  // TPopupMenu 인스턴스는 첫 우클릭에서 지연 생성해 Owner=Self 로 소유시킨다 — 컨트롤 소멸 시
   // TComponent 소유권으로 자동 해제되므로 별도 FreeAndNil 이 필요 없다. 이후 우클릭마다 Clear 로
   // 항목을 비우고 다시 구성한다(누수·이중 해제 없음).
   if not Assigned(FContextMenu) then
   begin
-    FContextMenu := TSCPopupMenu.Create(Self);
+    FContextMenu := TPopupMenu.Create(Self);
   end;
 
   FContextMenu.Clear;

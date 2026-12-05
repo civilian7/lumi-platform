@@ -727,7 +727,7 @@ procedure BuildIdeMenu(AMenu: TMenuBar);
 begin
   AMenu.Items.Clear;
   { the open menu at each level }
-  var Open: array[0..7] of TSCMenuItem;
+  var Open: array[0..7] of TMenuItem;
   for var Entry in MenuEntries do
   begin
     if Entry.Level = 0 then

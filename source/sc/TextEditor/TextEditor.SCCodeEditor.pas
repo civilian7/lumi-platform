@@ -242,7 +242,7 @@ type
   ///   • 매 표시 시 호출되므로 상태에 따라 동적으로 항목을 구성할 수 있습니다.
   /// </remarks>
   TSCEditorContextMenuEvent = reference to procedure(ASender: TObject;
-    AMenu: TSCPopupMenu; const ACaret: TPoint; var AHandled: Boolean);
+    AMenu: TPopupMenu; const ACaret: TPoint; var AHandled: Boolean);
 
   /// <summary>마우스가 머문 자리에 띄울 말을 묻는다(호버).</summary>
   /// <param name="ASender">편집기.</param>
@@ -423,7 +423,7 @@ type
     FReady: Boolean;
 
     // --- 내장 컨텍스트 메뉴 ---
-    FInternalPopup: TSCPopupMenu;
+    FInternalPopup: TPopupMenu;
     FUseInternalPopupMenu: Boolean;
     FIncludeDefaultItems: Boolean;
 
@@ -478,7 +478,7 @@ type
 
 
     // 내장 컨텍스트 메뉴 — 기본 편집 항목 채우기 + 표시
-    procedure BuildDefaultContextItems(AMenu: TSCPopupMenu);
+    procedure BuildDefaultContextItems(AMenu: TPopupMenu);
     procedure ShowInternalContextMenu(const AScreenX, AScreenY: Integer);
 
     // IInterface (no-ref for VCL component)
@@ -1492,7 +1492,7 @@ end;
 // ---------------------------------------------------------------------------
 // 내장 컨텍스트 메뉴
 // ---------------------------------------------------------------------------
-procedure TSCCodeEditor.BuildDefaultContextItems(AMenu: TSCPopupMenu);
+procedure TSCCodeEditor.BuildDefaultContextItems(AMenu: TPopupMenu);
 begin
   // 각 항목의 활성/비활성은 표시 직전 OnUpdate 훅으로 편집기 상태에서 갱신한다.
   AMenu.AddItem(SLangDef('sceditor.ctx.undo', '실행 취소(&U)'),
@@ -1500,7 +1500,7 @@ begin
     begin
       DoUndo;
     end, 'Ctrl+Z').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := CanUndo;
     end);
@@ -1510,7 +1510,7 @@ begin
     begin
       DoRedo;
     end, 'Ctrl+Y').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := CanRedo;
     end);
@@ -1522,7 +1522,7 @@ begin
     begin
       CutToClipboard;
     end, 'Ctrl+X').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := SelectionAvailable;
     end);
@@ -1532,7 +1532,7 @@ begin
     begin
       CopyToClipboard;
     end, 'Ctrl+C').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := SelectionAvailable;
     end);
@@ -1542,7 +1542,7 @@ begin
     begin
       PasteFromClipboard;
     end, 'Ctrl+V').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := CanPaste;
     end);
@@ -1552,7 +1552,7 @@ begin
     begin
       DeleteSelection;
     end, 'Del').OnUpdate := SCEvent(AMenu,
-    procedure(AItem: TSCMenuItem)
+    procedure(AItem: TMenuItem)
     begin
       AItem.Enabled := SelectionAvailable;
     end);
@@ -1570,7 +1570,7 @@ procedure TSCCodeEditor.ShowInternalContextMenu(const AScreenX, AScreenY: Intege
 begin
   if not Assigned(FInternalPopup) then
   begin
-    FInternalPopup := TSCPopupMenu.Create(Self);
+    FInternalPopup := TPopupMenu.Create(Self);
   end;
 
   // 매 표시 시 재구성 — 기본 항목(옵션) 후 소비자 이벤트로 추가/대체/억제.

@@ -6,7 +6,7 @@
   핵심이고, 나머지(QAT·파일 버튼·컨텍스트 탭·키팁)는 그 위에 얹힌 것이다.
 
   기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSvgIcon,
-  드롭다운은 TSCPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
+  드롭다운은 TPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
   (SCDirect2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
   알려 주고 TSCCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
 unit SCRibbon;
@@ -23,7 +23,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBackstage,     { 파일 단추가 여는 화면 }
-  SCBar,           { TSCPopupMenu — 드롭다운·split 이 여는 메뉴 }
+  SCBar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
   SCBase,
   SCDirect2D,
   SCForm,          { TRibbonForm 의 조상 }
@@ -114,7 +114,7 @@ type
     FControl: TControl;
     FControlWidth: Integer;
     FDescription: string;
-    FDropdownMenu: TSCPopupMenu;
+    FDropdownMenu: TPopupMenu;
     FEnabled: Boolean;
     FHint: string;
     FIconName: string;
@@ -148,7 +148,7 @@ type
     procedure SetCommandName(const AValue: string);
     procedure SetControl(AValue: TControl);
     procedure SetControlWidth(AValue: Integer);
-    procedure SetDropdownMenu(AValue: TSCPopupMenu);
+    procedure SetDropdownMenu(AValue: TPopupMenu);
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
@@ -221,7 +221,7 @@ type
     ///   지정하지 않으면 <see cref="Choices"/> 로 메뉴를 만들고, 그것도 비어 있으면
     ///   리본의 <c>OnItemDropdown</c> 이벤트만 발생한다. 셋 다 없으면 아무 일도 없다.
     /// </remarks>
-    property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
+    property DropdownMenu: TPopupMenu read FDropdownMenu write SetDropdownMenu;
     /// <summary>
     ///   큰 툴팁의 본문. 비우면 제목만 있는 한 줄짜리 툴팁이 뜬다.
     /// </summary>
@@ -687,7 +687,7 @@ type
     /// <param name="AMenu">띄울 메뉴.</param>
     /// <param name="AX">화면 X.</param>
     /// <param name="AY">화면 Y.</param>
-    procedure PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
+    procedure PopupMenuAt(AMenu: TPopupMenu; AX, AY: Integer);
     /// <summary>
     ///   아이템의 드롭다운을 펼친다. <c>DropdownMenu</c> → <c>Choices</c> →
     ///   <c>OnItemDropdown</c> 순으로 찾아 첫 번째로 있는 것을 쓴다.
@@ -1384,7 +1384,7 @@ begin
   Changed(False);
 end;
 
-procedure TRibbonItem.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TRibbonItem.SetDropdownMenu(AValue: TPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin
@@ -3139,7 +3139,7 @@ begin
   end;
 end;
 
-procedure TRibbon.PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
+procedure TRibbon.PopupMenuAt(AMenu: TPopupMenu; AX, AY: Integer);
 begin
   if not Assigned(AMenu) then
   begin
@@ -3421,7 +3421,7 @@ begin
     Exit;
   end;
 
-  var LMenu := TSCPopupMenu.Create(Self);
+  var LMenu := TPopupMenu.Create(Self);
   try
     for var I := 0 to AItem.Choices.Count - 1 do
     begin
@@ -3846,7 +3846,7 @@ procedure TRibbon.ShowQuickAccessMenu;
 begin
   { Office 의 '빠른 실행 도구 모음 사용자 지정' — 올려 둔 명령을 켜고 끄고,
     도구 모음·리본 자체를 감추거나 되살린다. }
-  var LMenu := TSCPopupMenu.Create(Self);
+  var LMenu := TPopupMenu.Create(Self);
   try
     for var I := 0 to FQuickAccess.Count - 1 do
     begin
@@ -3981,8 +3981,8 @@ end;
 procedure TRibbon.ShowGroupDropdown(AGroup: TRibbonGroup);
 begin
   { 접힌 그룹을 누르면 그 안의 아이템을 팝업 메뉴로 보여 준다.
-    주의: 팝업은 이미 있는 TSCPopupMenu 를 쓴다 — 새로 만들 이유가 없다. }
-  var LMenu := TSCPopupMenu.Create(Self);
+    주의: 팝업은 이미 있는 TPopupMenu 를 쓴다 — 새로 만들 이유가 없다. }
+  var LMenu := TPopupMenu.Create(Self);
   try
     for var I := 0 to AGroup.Items.Count - 1 do
     begin
@@ -4878,7 +4878,7 @@ begin
   { 주의: 리본 우클릭 — Office 처럼 QAT 넣기/빼기와 리본 접기를 낸다. }
   var LItem := ItemAt(AMousePos.X, AMousePos.Y);
 
-  var LMenu := TSCPopupMenu.Create(Self);
+  var LMenu := TPopupMenu.Create(Self);
   try
     if Assigned(LItem) and (LItem.Kind <> rikSeparator) and (LItem.Kind <> rikControl) then
     begin

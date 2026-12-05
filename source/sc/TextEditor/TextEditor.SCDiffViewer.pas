@@ -122,7 +122,7 @@ type
   ///   메뉴는 열 때마다 비우고 다시 짓습니다 — 더한 항목은 그 한 번만 삽니다. 주의: 항목의 클릭 핸들러 안에서 이 메뉴를
   ///   비우거나 해제하지 마십시오(메뉴가 닫히며 그 항목을 아직 잡고 있습니다).
   /// </remarks>
-  TSCDiffHunkMenuEvent = procedure(ASender: TObject; AIndex: Integer; AMenu: TSCPopupMenu) of object;
+  TSCDiffHunkMenuEvent = procedure(ASender: TObject; AIndex: Integer; AMenu: TPopupMenu) of object;
 
   /// <summary>두 편집기 사이의 연결 표시 칸. 좌우의 같은 변경 구간을 띠로 잇습니다.</summary>
   /// <remarks>배경을 칠한 뒤 <c>OnPaint</c> 를 부릅니다. 띠는 비교 화면이 그립니다.</remarks>
@@ -217,7 +217,7 @@ type
     FHeader: TPanel;
     FHideUnchanged: Boolean;
     FHotHunk: Integer;
-    FHunkMenu: TSCPopupMenu;
+    FHunkMenu: TPopupMenu;
     FHotMove: Integer;
     FHunks: TSCDiffHunks;
     FIgnore: TBarDropdownItem;
@@ -283,7 +283,7 @@ type
     FTitleLeft: TLabel;
     FTitleRight: TLabel;
     FToolBar: TToolBar;
-    FUnchangedMenu: TSCPopupMenu;
+    FUnchangedMenu: TPopupMenu;
     FWordWrap: Boolean;
     // 마지막으로 편집기에 붙인 줄 맞춤 칸 — 행 수 변화 알림에서 같은 칸이면 다시 걸지 않는다(되먹임 차단).
     FZonePads: TSCDiffPads;
@@ -469,7 +469,7 @@ type
     /// <summary>변경 구간 메뉴에 기본 항목을 다 넣은 뒤 부릅니다 — <c>OnHunkMenu</c> 를 부릅니다.</summary>
     /// <param name="AIndex">메뉴를 연 변경 구간(0 기반).</param>
     /// <param name="AMenu">기본 항목이 든 메뉴.</param>
-    procedure DoHunkMenu(const AIndex: Integer; const AMenu: TSCPopupMenu); virtual;
+    procedure DoHunkMenu(const AIndex: Integer; const AMenu: TPopupMenu); virtual;
     /// <summary>수정본을 다시 비교했음을 알립니다 — <c>OnModifiedChange</c> 를 부릅니다.</summary>
     procedure DoModifiedChange; virtual;
     /// <summary>원본을 다시 비교했음을 알립니다 — <c>OnOriginalChange</c> 를 부릅니다.</summary>
@@ -513,7 +513,7 @@ type
     ///   앞·뒤 구간으로(끝에서는 처음·마지막으로 돌아감) 갑니다. 단축키 글자는 같은 일을 캐럿 기준으로 하는 키를 보여 줄 뿐입니다.</para>
     ///   끝에 <c>OnHunkMenu</c> 를 부릅니다.
     /// </remarks>
-    procedure BuildHunkMenu(const AMenu: TSCPopupMenu; const AIndex: Integer);
+    procedure BuildHunkMenu(const AMenu: TPopupMenu; const AIndex: Integer);
     /// <summary>왼쪽(원본) 전체를 오른쪽(수정본) 글로 바꿉니다 — 모든 변경을 한 번에 왼쪽에 적용합니다.</summary>
     /// <remarks>
     ///   왼쪽에 적용할 수 없으면(<c>ApplyTargets</c> 에 <c>dsLeft</c> 가 없거나, 원본이 읽기 전용인데 <c>OnApplyHunk</c> 도 없으면)
@@ -2008,7 +2008,7 @@ begin
   UpdateHeaderHeight;
 end;
 
-procedure TSCDiffViewer.BuildHunkMenu(const AMenu: TSCPopupMenu; const AIndex: Integer);
+procedure TSCDiffViewer.BuildHunkMenu(const AMenu: TPopupMenu; const AIndex: Integer);
 var
   // 짝 이동 항목의 클릭이 잡는다 — 클로저가 잡는 변수는 인라인으로 둘 수 없다.
   LMoveLine: Integer;
@@ -3031,7 +3031,7 @@ begin
   HideUnchanged := AChecked;
 end;
 
-procedure TSCDiffViewer.DoHunkMenu(const AIndex: Integer; const AMenu: TSCPopupMenu);
+procedure TSCDiffViewer.DoHunkMenu(const AIndex: Integer; const AMenu: TPopupMenu);
 begin
   if Assigned(FOnHunkMenu) then
   begin
@@ -4470,7 +4470,7 @@ procedure TSCDiffViewer.PopupHunkMenu(const AIndex: Integer; const AScreenPoint:
 begin
   if not Assigned(FHunkMenu) then
   begin
-    FHunkMenu := TSCPopupMenu.Create(Self);
+    FHunkMenu := TPopupMenu.Create(Self);
   end;
 
   // 앞 메뉴는 Popup 이 모달로 돈 뒤 이미 닫혔다 — 이 구간의 항목으로 다시 짓는다.
@@ -4484,7 +4484,7 @@ procedure TSCDiffViewer.PopupUnchangedMenu(const ASide: TSCDiffSide; const ALine
 begin
   if not Assigned(FUnchangedMenu) then
   begin
-    FUnchangedMenu := TSCPopupMenu.Create(Self);
+    FUnchangedMenu := TPopupMenu.Create(Self);
   end;
 
   // 앞 메뉴는 Popup 이 모달로 돈 뒤 이미 닫혔다 — 이 줄의 항목으로 다시 짓는다.

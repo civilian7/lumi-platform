@@ -1367,7 +1367,7 @@ begin
     end;
   end;
 
-  var LMenu := TSCPopupMenu.Create(nil);
+  var LMenu := TPopupMenu.Create(nil);
   try
     var LMoveMenu := LMenu.AddSubmenu('영역으로 이동');
 

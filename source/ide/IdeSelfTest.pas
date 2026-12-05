@@ -186,7 +186,7 @@ begin
     Shell.Palette.FoldPage('Standard', True);
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
-    Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
+    Check('tool palette', PaletteAll.StartsWith('[Standard],TMenuBar,TPopupMenu,TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
       PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
@@ -319,7 +319,7 @@ begin
       IntToStr(Length(CommandIds)) + ' commands');
     { Tools > Language > Korean: the Tools menu's first submenu (its items may move; the menu is made again
       on a language change, found again after) }
-    var LanguageMenu := function: TSCMenuItem
+    var LanguageMenu := function: TMenuItem
       begin
         Result := Shell.Menu.Items[8].Items[0];
         for var ToolIndex := Shell.Menu.Items[8].Items.Count - 1 downto 0 do

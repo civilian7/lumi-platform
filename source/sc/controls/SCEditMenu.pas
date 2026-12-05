@@ -69,7 +69,7 @@ uses
 {$ENDREGION}
 
 { 항목 하나를 붙인다. 실행할 명령은 <b>Tag</b> 에 실어 두고 클릭 핸들러는 하나만 쓴다. }
-procedure AddEditCmd(AMenu: TSCPopupMenu; const AClick: TMenuClickEvent;
+procedure AddEditCmd(AMenu: TPopupMenu; const AClick: TMenuClickEvent;
   const AEnabled: TEditMenuCommands; ACommand: TEditMenuCommand;
   const ACaption, AShortcut, AIcon: string);
 begin
@@ -98,13 +98,13 @@ begin
   LClick :=
     procedure(ASender: TObject)
     begin
-      if ASender is TSCMenuItem then
+      if ASender is TMenuItem then
       begin
-        LExec(TEditMenuCommand(Integer(TSCMenuItem(ASender).Tag)));
+        LExec(TEditMenuCommand(Integer(TMenuItem(ASender).Tag)));
       end;
     end;
 
-  var LMenu := TSCPopupMenu.Create(nil);
+  var LMenu := TPopupMenu.Create(nil);
   try
     AddEditCmd(LMenu, LClick, AEnabled, emcUndo, SRes(@SEditMenuUndo), 'Ctrl+Z', 'edit-undo');
     LMenu.AddSeparator;

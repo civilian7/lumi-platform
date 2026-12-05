@@ -65,8 +65,8 @@ SC 클래스 1034개, 이 중 델파이 VCL 에 같은 이름(SC 를 뗀)이 있
 | TCustomGrid | TCustomGrid | Vcl.Grids | SCGrid | 0:  | 47 |
 | TImageCollection | TImageCollection | Vcl.ImageCollection | SCImageList | 5: Images, InterpolationMode, OnChange, OnDraw, OnGetBitmap | 0 |
 | TMaskEdit | TMaskEdit | Vcl.Mask | SCMaskEdit | 6: AutoSize, OnMouseActivate, OnMouseEnter, OnMouseLeave, ParentColor, TextHint | 43 |
-| TSCMenuItem | TMenuItem | Vcl.Menus | SCBar | 0:  | 24 |
-| TSCPopupMenu | TPopupMenu | Vcl.Menus | SCBar | 11: Alignment, AutoHotkeys, AutoLineReduction, AutoPopup, HelpContext, Images, MenuAnimation, OnChange, OnClose, OwnerDraw, TrackButton | 1 |
+| TMenuItem | TMenuItem | Vcl.Menus | SCBar | 0:  | 24 |
+| TPopupMenu | TPopupMenu | Vcl.Menus | SCBar | 11: Alignment, AutoHotkeys, AutoLineReduction, AutoPopup, HelpContext, Images, MenuAnimation, OnChange, OnClose, OwnerDraw, TrackButton | 1 |
 | TGauge | TGauge | Vcl.Samples.Gauges | SCGauge | 9: BackColor, BorderStyle, ForeColor, Kind, MaxValue, MinValue, ParentColor, Progress, ShowText | 76 |
 | TSpinEdit | TSpinEdit | Vcl.Samples.Spin | SCSpinEdit | 5: AutoSize, EditorEnabled, MaxValue, MinValue, ParentColor | 52 |
 | TShellListView | TShellListView | Vcl.Shell.ShellCtrls | SCShellListView | 25: AllocBy, AutoContextMenus, AutoNavigate, AutoRefresh, BorderStyle, Color, ColumnClick, HideSelection, HotTrack, IconOptions, ObjectTypes, OnAddFolder, OnChange, OnChanging, OnColumnClick, OnEditing, OnInsert, ParentColor, ReadOnly, Root, RowSelect, ShellComboBox, ShellTreeView, ShowColumnHeaders, Sorted | 48 |

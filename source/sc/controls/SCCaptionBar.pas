@@ -59,7 +59,7 @@ type
     FAction: TCaptionButtonAction;
     FAlign: TCaptionButtonAlign;
     FCaption: string;
-    FDropdownMenu: TSCPopupMenu;
+    FDropdownMenu: TPopupMenu;
     FAccessibleName: string;
     FAvatarText: string;
     FEnabled: Boolean;
@@ -75,7 +75,7 @@ type
     procedure SetAlign(AValue: TCaptionButtonAlign);
     procedure SetAvatarText(const AValue: string);
     procedure SetCaption(const AValue: string);
-    procedure SetDropdownMenu(AValue: TSCPopupMenu);
+    procedure SetDropdownMenu(AValue: TPopupMenu);
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
@@ -94,10 +94,10 @@ type
     procedure InvokeClick;
     /// <summary>
     ///   드롭다운 팝업 메뉴. 연결하면 Action 무관하게 자동으로 드롭다운(클릭 시 팝업 + ▾ 화살표)으로 동작한다. 런타임 할당 전용.
-    ///   TSCPopupMenu 는 비컴포넌트(TObject)라 자동 nil-on-free(Notification)가 없으므로,
+    ///   TPopupMenu 는 비컴포넌트(TObject)라 자동 nil-on-free(Notification)가 없으므로,
     ///   팝업 메뉴를 Free 할 때 호출 측이 이 프로퍼티를 nil 로 설정할 책임이 있다(dangling 방지).
     /// </summary>
-    property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
+    property DropdownMenu: TPopupMenu read FDropdownMenu write SetDropdownMenu;
   published
     /// <summary>연결할 VCL 액션(caCustom 단추용). 캡션·활성·표시·힌트·아이콘이 액션을 따라가고, 누르면 실행된다.</summary>
     /// <remarks>주의: 이름이 <c>Action</c> 이 아닌 까닭 — 그 이름은 단추 종류(<c>TCaptionButtonAction</c>)가 이미 쓰고 .dfm 에
@@ -113,7 +113,7 @@ type
     ///   렌더할 수 있어 <c>&lt;b&gt;</c>·<c>&lt;br&gt;</c> 같은 태그가 들어갈 수 있다.
     ///   <b>그리는 문자열과 읽히는 이름은 값 자체가 다르다.</b></para>
     ///   <para>주의: <c>Name</c> 이 아닌 이유 — 이 라이브러리의 컬렉션 아이템에서 <c>Name</c> 은
-    ///   <c>Find()</c> 검색용 <b>식별자</b>다(<c>TBarItem</c>·<c>TSCMenuItem</c>).
+    ///   <c>Find()</c> 검색용 <b>식별자</b>다(<c>TBarItem</c>·<c>TMenuItem</c>).
     ///   같은 낱말이 두 뜻을 갖지 않도록 접근성 이름은 이 이름으로 통일한다.</para>
     ///   비어 있으면 <c>Caption</c> → <c>Hint</c>(태그 제거) → <c>IconName</c> 순으로 대신 쓴다.
     /// </remarks>
@@ -230,7 +230,7 @@ type
     FImagesLink: TImageListLink;
     FLastClickPos: TPoint;
     FLastClickTick: Cardinal;
-    FMenuPopup: TSCPopupMenu;
+    FMenuPopup: TPopupMenu;
     FSearchBox: TSearchBox;
     FSearchWidth: Integer;
     FShowTitle: Boolean;
@@ -251,7 +251,7 @@ type
     procedure SetActive(AValue: Boolean);
     procedure SetHostButtons(AValue: TCaptionButtonItems);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetMenuPopup(AValue: TSCPopupMenu);
+    procedure SetMenuPopup(AValue: TPopupMenu);
     procedure SetShowTitle(AValue: Boolean);
     procedure SetTitle(const AValue: string);
     procedure SetTitleAlignment(AValue: TAlignment);
@@ -346,7 +346,7 @@ type
     /// <summary>
     ///   햄버거(메뉴) 버튼에 드롭다운 메뉴 연결 — 클릭 시 버튼 아래 팝업. 런타임 할당.
     /// </summary>
-    property MenuPopup: TSCPopupMenu read FMenuPopup write SetMenuPopup;
+    property MenuPopup: TPopupMenu read FMenuPopup write SetMenuPopup;
     /// <summary>
     ///   검색 박스. 커맨드 팔레트용.
     /// </summary>
@@ -509,7 +509,7 @@ begin
   end;
 end;
 
-procedure TCaptionButtonItem.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TCaptionButtonItem.SetDropdownMenu(AValue: TPopupMenu);
 begin
   if FDropdownMenu <> AValue then
   begin
@@ -1207,7 +1207,7 @@ begin
   Invalidate;
 end;
 
-procedure TCaptionBar.SetMenuPopup(AValue: TSCPopupMenu);
+procedure TCaptionBar.SetMenuPopup(AValue: TPopupMenu);
 begin
   FMenuPopup := AValue;
 

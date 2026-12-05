@@ -528,10 +528,10 @@ type
   [ComponentPlatforms(pfidWindows)]
   TMenuButton = class(TSpeedButton)
   private
-    FDropdownMenu: TSCPopupMenu;
+    FDropdownMenu: TPopupMenu;
     /// <summary>드롭다운이 떠 있는 동안 True. <see cref="UIAExpanded"/> 가 이것을 답한다.</summary>
     FDropdownOpen: Boolean;
-    procedure SetDropdownMenu(AValue: TSCPopupMenu);
+    procedure SetDropdownMenu(AValue: TPopupMenu);
     /// <summary>드롭다운을 띄우고 열린 구간을 표시·통지한다(모든 경로가 여기로 모인다).</summary>
     procedure ShowDropdown;
   protected
@@ -562,7 +562,7 @@ type
     /// <summary>
     ///   누를 때 펼칠 팝업 메뉴. 지정하지 않으면 화살표만 그려지고 아무 일도 하지 않습니다.
     /// </summary>
-    property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
+    property DropdownMenu: TPopupMenu read FDropdownMenu write SetDropdownMenu;
   end;
 
   /// <summary>
@@ -669,13 +669,13 @@ type
   [ComponentPlatforms(pfidWindows)]
   TSplitButton = class(TSpeedButton)
   private
-    FDropdownMenu: TSCPopupMenu;
+    FDropdownMenu: TPopupMenu;
     /// <summary>드롭다운이 떠 있는 동안 True. <see cref="UIAExpanded"/> 가 이것을 답한다.</summary>
     FDropdownOpen: Boolean;
     FHotZone: Integer;  { 0=none, 1=main, 2=dropdown }
 
     function DropdownLeft: Integer;
-    procedure SetDropdownMenu(AValue: TSCPopupMenu);
+    procedure SetDropdownMenu(AValue: TPopupMenu);
     /// <summary>드롭다운을 띄우고 열린 구간을 표시·통지한다(모든 경로가 여기로 모인다).</summary>
     procedure ShowDropdown;
   protected
@@ -710,7 +710,7 @@ type
     ///   오른쪽 화살표 영역을 눌렀을 때 펼칠 보조 메뉴. 왼쪽 본체를 누르면
     ///   <c>OnClick</c> 이 대신 발생합니다.
     /// </summary>
-    property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
+    property DropdownMenu: TPopupMenu read FDropdownMenu write SetDropdownMenu;
   end;
 
   /// <summary>
@@ -1647,7 +1647,7 @@ begin
   Height := 24;
 end;
 
-procedure TMenuButton.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TMenuButton.SetDropdownMenu(AValue: TPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin
@@ -2109,7 +2109,7 @@ begin
   Result := Width - Sc(CSplitDropW);
 end;
 
-procedure TSplitButton.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TSplitButton.SetDropdownMenu(AValue: TPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin

@@ -297,7 +297,7 @@ end;
 procedure TIdeMacros.BuildMenu;
 begin
   List.OnDblClickItem := ListDblClick;
-  Shell.SetPanelMenu('macros', procedure(APopup: TSCPopupMenu)
+  Shell.SetPanelMenu('macros', procedure(APopup: TPopupMenu)
     begin
       var Name := Selected;
       var Editor := Shell.ActiveEditor;

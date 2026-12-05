@@ -26,7 +26,7 @@ uses
 ///   팝업 메뉴를 화면 좌표에 표시합니다.
 /// </summary>
 /// <param name="AMenu">
-///   표시할 메뉴 (TSCPopupMenu)
+///   표시할 메뉴 (TPopupMenu)
 /// </param>
 /// <param name="AX">
 ///   화면 X 좌표
@@ -166,13 +166,13 @@ type
 
     procedure DoLayout;
     /// <summary>컨트롤 자리 한 줄의 높이(물리 px).</summary>
-    function  ControlRowHeight(AItem: TSCMenuItem): Integer;
+    function  ControlRowHeight(AItem: TMenuItem): Integer;
     /// <summary>항목 한 줄의 높이 — 구분선·컨트롤 자리·두 줄 항목을 <b>한 곳에서</b> 가른다.</summary>
     /// <remarks>
     ///   주의: 높이를 재는 <c>CalcMenuHeight</c> 와 자리를 잡는 <c>DoLayout</c> 이 반드시 이것을
     ///   거쳐야 한다 — 분기가 두 벌이면 한쪽만 고쳤을 때 창 높이와 항목 자리가 어긋난다.
     /// </remarks>
-    function  MenuRowHeight(AItem: TSCMenuItem): Integer;
+    function  MenuRowHeight(AItem: TMenuItem): Integer;
     function  HasCaptionItems: Boolean;
     /// <summary>
     ///   컨트롤 자리 항목의 컨트롤을 이 창의 자식으로 붙인다. 붙는 순간 밀도 스코프가
@@ -293,12 +293,12 @@ var
 
 procedure ShowBarPopup(AMenu: TObject; AX, AY: Integer; AZoom: Single);
 var
-  LMenu: TSCPopupMenu;
+  LMenu: TPopupMenu;
 begin
   if AMenu = nil then
     Exit;
 
-  LMenu := TSCPopupMenu(AMenu);
+  LMenu := TPopupMenu(AMenu);
   if LMenu.Items.Count = 0 then
     Exit;
 
@@ -446,7 +446,7 @@ begin
   { 항목별 상태 갱신 훅 — 팝업 표시 직전, 치수 계산 전에 호출해 OnUpdate 가 바꾼
     Enabled/Checked/Caption/Visible 이 이번 표시에 그대로 반영되게 한다.
     주의: 하위까지 내려간다(DoUpdateTree). 이 레벨만 갱신하면 <b>서브메뉴 부모</b>가 틀린다 —
-      부모의 Enabled 는 자식을 집계하는데(TSCMenuItem.GetEnabled) 자식은 아직 만들 때의
+      부모의 Enabled 는 자식을 집계하는데(TMenuItem.GetEnabled) 자식은 아직 만들 때의
       값이라, 처음 연 메뉴에서 비활성이어야 할 것이 활성으로 보이고 마우스로 서브메뉴를
       한 번 열어 봐야 고쳐졌다. }
   for var I := 0 to FItems.Count - 1 do
@@ -745,7 +745,7 @@ end;
 procedure TPopupWindow.DoLayout;
 var
   LY, LH, LTop: Integer;
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
 begin
   LTop := Sc(CBarPopupPadV) + ToolbarHeight;   { CalcMenuHeight 와 같은 여백 }
 
@@ -831,7 +831,7 @@ begin
   end;
 end;
 
-function TPopupWindow.MenuRowHeight(AItem: TSCMenuItem): Integer;
+function TPopupWindow.MenuRowHeight(AItem: TMenuItem): Integer;
 begin
   if AItem.IsSeparator then
   begin
@@ -852,7 +852,7 @@ begin
   end;
 end;
 
-function TPopupWindow.ControlRowHeight(AItem: TSCMenuItem): Integer;
+function TPopupWindow.ControlRowHeight(AItem: TMenuItem): Integer;
 begin
   if AItem.ControlHeight > 0 then
   begin
@@ -1486,7 +1486,7 @@ end;
 
 procedure TPopupWindow.OpenSubmenu(AIndex: Integer);
 var
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
   LPt: TPoint;
   LSub: TPopupWindow;
 begin
@@ -1559,7 +1559,7 @@ end;
 
 procedure TPopupWindow.Paint;
 var
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
 begin
 
   if FD2D = nil then
@@ -1844,7 +1844,7 @@ end;
 procedure TPopupWindow.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 var
   LIndex: Integer;
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
   LOnClick: TMenuClickEvent;
 begin
   inherited;
@@ -1926,7 +1926,7 @@ end;
 procedure TPopupWindow.KeyDown(var AKey: Word; AShift: TShiftState);
 var
   I: Integer;
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
 begin
   inherited;
 

@@ -334,7 +334,7 @@ type
   end;
 
   /// <summary>
-  ///   SC 컨트롤의 <see cref="TSCCustomControl.ContextMenu"/> 에 걸 수 있는 메뉴. <c>TSCPopupMenu</c> 가 구현한다.
+  ///   SC 컨트롤의 <see cref="TSCCustomControl.ContextMenu"/> 에 걸 수 있는 메뉴. <c>TPopupMenu</c> 가 구현한다.
   /// </summary>
   /// <remarks>
   ///   <c>SCBase</c> 가 메뉴 유닛을 끌어오지 않도록 이 작은 계약만 둔다.
@@ -1489,7 +1489,7 @@ type
     property ParentShowHint stored IsSCParentShowHintStored nodefault;
     property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TSCPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
@@ -1774,7 +1774,7 @@ type
     property ParentShowHint;
     property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TSCPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
@@ -4745,6 +4745,12 @@ begin
   begin
     AHandled := SCShowContextMenu(Self, FContextMenu, AMousePos);
   end;
+
+  { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
+  if not AHandled and Supports(PopupMenu, ISCContextMenu) and not (csDesigning in ComponentState) then
+  begin
+    AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
+  end;
 end;
 
 procedure TSCCustomControl.Notification(AComponent: TComponent; AOperation: TOperation);
@@ -5716,6 +5722,12 @@ begin
   if not AHandled and (FContextMenu <> nil) and not (csDesigning in ComponentState) then
   begin
     AHandled := SCShowContextMenu(Self, FContextMenu, AMousePos);
+  end;
+
+  { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
+  if not AHandled and Supports(PopupMenu, ISCContextMenu) and not (csDesigning in ComponentState) then
+  begin
+    AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
   end;
 end;
 

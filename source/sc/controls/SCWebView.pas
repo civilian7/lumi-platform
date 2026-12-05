@@ -25,7 +25,7 @@ uses
   SCBase,
   SCDirect2D,
   SCStyle,
-  SCBar,            { TSCPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
+  SCBar,            { TPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -263,7 +263,7 @@ type
   /// <param name="AHandled">True 로 세우면 메뉴를 띄우지 않는다(호스트가 직접 처리했다).</param>
   /// <remarks>주의: 메뉴가 비어 있으면 띄우지 않는다.</remarks>
   TWebViewContextMenuEvent = procedure(ASender: TObject;
-    const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu;
+    const AInfo: TWebViewContextMenuInfo; AMenu: TPopupMenu;
     var AHandled: Boolean) of object;
 
   /// <summary>웹뷰 하나에 켜고 끌 수 있는 WebView2 설정(<see cref="TWebView.SetSetting"/>).</summary>
@@ -710,7 +710,7 @@ type
     /// <param name="AInfo">연 자리의 정보.</param>
     /// <param name="AMenu">띄울 메뉴(기본 항목이 이미 들어 있을 수 있다).</param>
     /// <returns>호스트가 직접 처리해 메뉴를 띄우지 말아야 하면 True.</returns>
-    function  DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean; virtual;
+    function  DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TPopupMenu): Boolean; virtual;
     /// <summary>문서 제목 변경 이벤트 디스패처.</summary>
     procedure DoDocumentTitleChanged(const ATitle: string); virtual;
     /// <summary>탐색 완료 이벤트 디스패처.</summary>
@@ -1231,7 +1231,7 @@ type
     ///   주의: <b>①~③ 에서 소비되면 <c>OnKeyDown</c> 은 불리지 않는다</b>(<c>IsMenuKey</c> 가
     ///   거기서 <c>Exit</c> 해 <c>TranslateMessage</c>/<c>DispatchMessage</c> 자체가 생략된다).
     ///   둘 다 걸어 두고 양쪽에서 처리하려 들면 <b>한쪽은 죽은 코드</b>가 된다.
-    ///   주의: 그리고 <c>TMenuBar</c>·<c>TSCMenuItem</c> 의 단축키는 <b>이 경로에 없다</b> —
+    ///   주의: 그리고 <c>TMenuBar</c>·<c>TMenuItem</c> 의 단축키는 <b>이 경로에 없다</b> —
     ///   <c>TCollectionItem</c> 파생이라 <c>TCustomForm.IsShortCut</c> 이 보는 VCL
     ///   <c>Menu</c>(<c>TMainMenu</c>)에도, <c>TCustomActionList</c> 에도 걸리지 않는다.
     ///   SC 메뉴로 만든 앱은 항목에 <c>Action</c> 을 물려 <b>ActionList 를 통해</b>
@@ -2872,7 +2872,7 @@ begin
   end;
 end;
 
-procedure WV_AddEditItems(AMenu: TSCPopupMenu; AInfo: PWVContextMenuInfo; AChosen: PInteger);
+procedure WV_AddEditItems(AMenu: TPopupMenu; AInfo: PWVContextMenuInfo; AChosen: PInteger);
 begin
   var LLastGroup := -1;
 
@@ -2937,7 +2937,7 @@ begin
 
   LChosen := WV_MENU_NONE;
 
-  var LMenu := TSCPopupMenu.Create(nil);
+  var LMenu := TPopupMenu.Create(nil);
   try
     if LUseBuiltIn then
     begin
@@ -3942,7 +3942,7 @@ begin
   end;
 end;
 
-function TWebView.DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean;
+function TWebView.DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TPopupMenu): Boolean;
 begin
   Result := False;
 

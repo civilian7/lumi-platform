@@ -56,7 +56,7 @@ const
   /// <summary>팝업 메뉴 구분선 한 줄의 높이.</summary>
   CBarPopupSepH = 7;
   /// <summary>
-  ///   <see cref="TSCMenuItem.SubCaption"/> 이 있는 항목이 <b>덧쓰는</b> 높이.
+  ///   <see cref="TMenuItem.SubCaption"/> 이 있는 항목이 <b>덧쓰는</b> 높이.
   ///   그 항목의 전체 높이는 <c>CBarMenuItemHeight + 이 값</c> 이다.
   /// </summary>
   /// <remarks>
@@ -83,10 +83,10 @@ const
 
 type
   TToolBar = class;
-  TSCPopupMenu = class;
+  TPopupMenu = class;
 
   /// <summary>
-  ///   메뉴 아이템 클릭 이벤트. <c>ASender</c> 로 <b>눌린 아이템</b>(<see cref="TSCMenuItem"/>)이 넘어옵니다.
+  ///   메뉴 아이템 클릭 이벤트. <c>ASender</c> 로 <b>눌린 아이템</b>(<see cref="TMenuItem"/>)이 넘어옵니다.
   /// </summary>
   /// <remarks>
   ///   <c>SCEvents</c> 의 <see cref="TNotifyProc"/> 별칭이다 — <c>AddItem</c>·<c>AddToolItem</c> 이 받는
@@ -949,22 +949,22 @@ type
     property PopupMenu;
   end;
 
-  TSCMenuItem = class;
+  TMenuItem = class;
 
   /// <summary>
-  ///   메뉴 아이템의 상태를 갱신하는 람다 — <c>SCEvent</c> 로 감싸 <c>TSCMenuItem.OnUpdate</c> 에 건다.
+  ///   메뉴 아이템의 상태를 갱신하는 람다 — <c>SCEvent</c> 로 감싸 <c>TMenuItem.OnUpdate</c> 에 건다.
   /// </summary>
   /// <remarks>
   ///   보낸 이를 항목 타입으로 받는다 — <c>OnUpdate</c>(<c>TNotifyEvent</c>)는 항목 자신을 <c>Sender</c> 로 넘긴다.
   /// </remarks>
-  TMenuUpdateEvent = reference to procedure(AItem: TSCMenuItem);
+  TMenuUpdateEvent = reference to procedure(AItem: TMenuItem);
 
   TMenuItems = class;
 
   /// <summary>
   ///   메뉴 아이템. 팝업 메뉴와 메뉴바에서 공용. 자식 아이템을 가질 수 있는 트리 노드.
   /// </summary>
-  TSCMenuItem = class(TCollectionItem)
+  TMenuItem = class(TCollectionItem)
   private
     FAction: TBasicAction;
     FCaption: string;
@@ -1018,7 +1018,7 @@ type
     function GetHint: string;
     function GetIconName: string;
     function GetIsSeparator: Boolean;
-    function GetParent: TSCMenuItem;
+    function GetParent: TMenuItem;
     { 주의: published 게터가 <b>남의 값</b>(Command·LangKey·자식 집계)을 돌려주는 자리들이다 —
       그대로 두면 그 남의 값이 .dfm 에 저장되고, 다시 읽을 때 이 항목 자신의 값으로
       굳어 버린다. 자기 값일 때만 저장하도록 stored 로 가른다. }
@@ -1092,15 +1092,15 @@ type
     /// <summary>
     ///   명령 이름으로 자식 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddCmd(const ACmdName: string): TSCMenuItem;
+    function AddCmd(const ACmdName: string): TMenuItem;
     /// <summary>
     ///   일반 자식 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
+    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TMenuItem;
     /// <summary>
     ///   구분선을 추가합니다.
     /// </summary>
-    function AddSeparator: TSCMenuItem;
+    function AddSeparator: TMenuItem;
     /// <summary>
     ///   메뉴 한 줄을 <b>컨트롤 자리</b>로 추가합니다(예: 글꼴 콤보).
     /// </summary>
@@ -1111,11 +1111,11 @@ type
     ///   썸은 14px + 포커스 링이라 24 미만이면 위아래가 잘린다).
     /// </param>
     /// <returns>추가된 항목.</returns>
-    function AddControl(AControl: TControl; AHeight: Integer = 0): TSCMenuItem;
+    function AddControl(AControl: TControl; AHeight: Integer = 0): TMenuItem;
     /// <summary>
     ///   서브메뉴가 있는 자식 아이템을 추가합니다. 반환된 아이템에 자식을 추가하세요.
     /// </summary>
-    function AddSubmenu(const ACaption: string; const ALangKey: string = ''): TSCMenuItem;
+    function AddSubmenu(const ACaption: string; const ALangKey: string = ''): TMenuItem;
     /// <summary>
     ///   눌렀을 때 실제로 실행될 것이 있는지 — 명령·<c>OnClick</c>·서브메뉴·<c>OnPopup</c> 중 하나.
     /// </summary>
@@ -1130,7 +1130,7 @@ type
     /// <summary>
     ///   이름으로 자손 아이템을 재귀 검색합니다.
     /// </summary>
-    function FindByName(const AName: string): TSCMenuItem;
+    function FindByName(const AName: string): TMenuItem;
     /// <summary>이 항목이 <b>컨트롤 자리</b>인지(Control 이 지정됐는지).</summary>
     function IsControl: Boolean;
     /// <summary>
@@ -1163,7 +1163,7 @@ type
     /// <summary>이 항목이 구분선인지(캡션이 <c>'-'</c> 이면 참).</summary>
     property IsSeparator: Boolean read GetIsSeparator;
     /// <summary>부모 항목. 최상위 항목이면 nil.</summary>
-    property Parent: TSCMenuItem read GetParent;
+    property Parent: TMenuItem read GetParent;
     /// <summary>렌더 상태(호버·눌림 등). 렌더러가 채웁니다(런타임 전용).</summary>
     property State: TBarItemStates read FState write FState;
   published
@@ -1345,7 +1345,7 @@ type
   end;
 
   /// <summary>
-  ///   <see cref="TSCMenuItem"/> 의 컬렉션. 폼 디자이너에서 메뉴를 만들고 편집할 수 있습니다.
+  ///   <see cref="TMenuItem"/> 의 컬렉션. 폼 디자이너에서 메뉴를 만들고 편집할 수 있습니다.
   /// </summary>
   TMenuItems = class(TSCOwnedCollection)
   protected
@@ -1362,19 +1362,19 @@ type
       private
         FCollection: TMenuItems;
         FIndex: Integer;
-        function  GetCurrent: TSCMenuItem;
+        function  GetCurrent: TMenuItem;
       public
         function  MoveNext: Boolean;
         /// <summary>현재 항목.</summary>
-        property Current: TSCMenuItem read GetCurrent;
+        property Current: TMenuItem read GetCurrent;
       end;
   private
-    function  GetItem(AIndex: Integer): TSCMenuItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCMenuItem);
+    function  GetItem(AIndex: Integer): TMenuItem;
+    procedure SetItem(AIndex: Integer; AValue: TMenuItem);
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 항목을 추가합니다.</summary>
-    function  Add: TSCMenuItem;
+    function  Add: TMenuItem;
     /// <summary>지정한 자리에 빈 항목을 끼워 넣습니다.</summary>
     /// <param name="AIndex">끼워 넣을 자리(0부터). 범위를 벗어나면 예외가 납니다.</param>
     /// <returns>새로 만들어진 항목.</returns>
@@ -1382,12 +1382,12 @@ type
     ///   VCL <c>TMenuItem.Insert</c> 에 해당합니다 — 최근 파일 목록처럼 <b>구분선 앞</b>에
     ///   넣어야 하는 자리에 씁니다. 넣을 자리는 <c>기준항목.Index</c> 로 구하십시오.
     /// </remarks>
-    function  Insert(AIndex: Integer): TSCMenuItem;
+    function  Insert(AIndex: Integer): TMenuItem;
     /// <summary>이 컬렉션을 소유한 컴포넌트(메뉴바·팝업 등). 없으면 <c>nil</c>.</summary>
     /// <returns>소유 컴포넌트 또는 <c>nil</c>.</returns>
     /// <remarks>
     ///   주의: <c>TOwnedCollection.GetOwner</c> 는 protected 라 밖에서 못 부른다 —
-    ///   <see cref="TSCMenuItem.Action"/> 이 파괴 알림을 걸려면 소유자가 필요해 열어 둔다.
+    ///   <see cref="TMenuItem.Action"/> 이 파괴 알림을 걸려면 소유자가 필요해 열어 둔다.
     /// </remarks>
     function  OwnerComponent: TComponent;
     /// <summary>
@@ -1400,18 +1400,18 @@ type
     ///   VCL <c>TMenuItem</c> 을 쓰던 코드를 옮길 때는 폼에 같은 이름의 필드를 두고
     ///   <c>.dfm</c> 을 읽은 뒤 이것으로 한 번 묶어 두십시오.
     /// </remarks>
-    function  FindByName(const AName: string): TSCMenuItem;
+    function  FindByName(const AName: string): TMenuItem;
     /// <summary>for-in 순회를 지원합니다.</summary>
     function  GetEnumerator: TEnumerator;
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCMenuItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TMenuItem read GetItem write SetItem; default;
   end;
 
   /// <summary>
   ///   팝업 메뉴 (루트 컨테이너 + 팝업 표시)
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPopupMenu = class(TComponent, ISCContextMenu)
+  TPopupMenu = class(TComponent, ISCContextMenu)
   private
     FItems: TMenuItems;
     FToolbarItems: TMenuItems;
@@ -1432,18 +1432,18 @@ type
     /// <summary>
     ///   명령 이름으로 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddCmd(const ACmdName: string): TSCMenuItem;
+    function AddCmd(const ACmdName: string): TMenuItem;
     /// <summary>
     ///   일반 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
+    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TMenuItem;
     /// <summary>
     ///   구분선을 추가합니다.
     /// </summary>
-    function AddSeparator: TSCMenuItem;
+    function AddSeparator: TMenuItem;
     /// <summary>
     ///   메뉴 한 줄을 <b>컨트롤 자리</b>로 추가합니다(예: 글꼴 콤보).
-    ///   자세한 계약은 <see cref="TSCMenuItem.Control"/> 참조.
+    ///   자세한 계약은 <see cref="TMenuItem.Control"/> 참조.
     /// </summary>
     /// <param name="AControl">그 자리에 놓을 컨트롤. 수명은 원래 Owner 가 갖습니다.</param>
     /// <param name="AHeight">
@@ -1452,11 +1452,11 @@ type
     ///   썸은 14px + 포커스 링이라 24 미만이면 위아래가 잘린다).
     /// </param>
     /// <returns>추가된 항목.</returns>
-    function AddControl(AControl: TControl; AHeight: Integer = 0): TSCMenuItem;
+    function AddControl(AControl: TControl; AHeight: Integer = 0): TMenuItem;
     /// <summary>
     ///   서브메뉴가 있는 아이템을 추가합니다. 반환된 아이템에 자식을 추가하세요.
     /// </summary>
-    function AddSubmenu(const ACaption: string; const ALangKey: string = ''): TSCMenuItem;
+    function AddSubmenu(const ACaption: string; const ALangKey: string = ''): TMenuItem;
     /// <summary>
     ///   메뉴 <b>위쪽 툴바 줄</b>에 아이콘 버튼을 추가합니다(잘라내기·복사·붙여넣기처럼
     ///   자주 쓰는 명령을 한 줄로 모으는 최신 컨텍스트 메뉴 형태).
@@ -1470,11 +1470,11 @@ type
     ///   같은 줄에서 어떤 칸은 크고 어떤 칸은 작으면 줄이 어그러집니다.
     /// </param>
     function AddToolItem(const AIconName, AHint: string; AOnClick: TMenuClickEvent = nil;
-      const ACaption: string = ''): TSCMenuItem;
+      const ACaption: string = ''): TMenuItem;
     /// <summary>
     ///   위쪽 툴바 줄에 <b>세로 구분선</b>을 추가합니다(무리를 가를 때). 클릭 대상이 아닙니다.
     /// </summary>
-    function AddToolSeparator: TSCMenuItem;
+    function AddToolSeparator: TMenuItem;
     /// <summary>
     ///   모든 아이템을 제거합니다(툴바 줄 포함).
     /// </summary>
@@ -1499,7 +1499,7 @@ type
     ///   주의: 메뉴 항목은 컴포넌트가 아니라 컬렉션 항목이라 폼의 필드로 잡히지 않습니다 —
     ///   VCL <c>TPopupMenu</c> 를 쓰던 코드를 옮길 때 이것으로 한 번 묶어 두십시오.
     /// </remarks>
-    function FindByName(const AName: string): TSCMenuItem;
+    function FindByName(const AName: string): TMenuItem;
   published
     /// <summary>
     ///   메뉴 항목. 폼 디자이너의 컬렉션 에디터에서 단계별로 편집할 수 있고
@@ -1623,7 +1623,7 @@ type
     /// <summary>
     ///   메뉴 항목을 추가합니다. 반환된 TSCMenuItem에 자식을 추가하세요.
     /// </summary>
-    function AddMenu(const ACaption: string; const ALangKey: string = ''): TSCMenuItem;
+    function AddMenu(const ACaption: string; const ALangKey: string = ''): TMenuItem;
     /// <summary>
     ///   모든 메뉴를 제거합니다.
     /// </summary>
@@ -1631,7 +1631,7 @@ type
     /// <summary>
     ///   이름으로 메뉴 아이템을 재귀 검색합니다.
     /// </summary>
-    function FindByName(const AName: string): TSCMenuItem;
+    function FindByName(const AName: string): TMenuItem;
     /// <summary>
     ///   키보드 모드로 메뉴바를 활성화합니다. 첫 번째 항목을 선택하고 포커스를 가져옵니다.
     /// </summary>
@@ -1727,7 +1727,7 @@ type
     /// <remarks>메시지 훅이 부른다. 시험이 키를 흉내 내도록 공개한다.</remarks>
     class function Route(const AMsg: TMsg): Boolean; static;
     /// <summary>폼 <paramref name="AForm"/>·포커스 창 <paramref name="AFocus"/> 기준으로 단축키에 걸린 항목. 없으면 nil.</summary>
-    class function FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TSCMenuItem; static;
+    class function FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem; static;
     /// <summary>폼에서 Alt·F10 으로 열 메뉴바. 없으면 nil.</summary>
     class function FindKeyboardBar(AForm: TCustomForm): TMenuBar; static;
     /// <summary>메시지 훅이 지금 걸려 있는지.</summary>
@@ -1817,7 +1817,7 @@ procedure SCAssignMenuAccelerators(AItems: TMenuItems);
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
 function SCEvent(AOwner: TComponent; const AProc: TToolUpdateEvent): TNotifyEvent; overload;
-/// <summary>람다를 <c>TSCMenuItem.OnUpdate</c> 에 걸 <c>TNotifyEvent</c> 로 바꾼다 — 람다는 항목을 타입 그대로 받는다.</summary>
+/// <summary>람다를 <c>TMenuItem.OnUpdate</c> 에 걸 <c>TNotifyEvent</c> 로 바꾼다 — 람다는 항목을 타입 그대로 받는다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 메뉴(팝업·메뉴바)나 폼. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
@@ -1870,7 +1870,7 @@ end;
 procedure TBarUpdateAdapter.Menu(Sender: TObject);
 begin
   var LProc := MenuProc;
-  LProc(Sender as TSCMenuItem);
+  LProc(Sender as TMenuItem);
 end;
 
 function SCEvent(AOwner: TComponent; const AProc: TToolUpdateEvent): TNotifyEvent;
@@ -1921,7 +1921,7 @@ type
 var
   GMenuKeyHook: HHOOK = 0;
   GMenuKeyBars: TList<TMenuBar> = nil;
-  GMenuKeyPopups: TList<TSCPopupMenu> = nil;
+  GMenuKeyPopups: TList<TPopupMenu> = nil;
   { Alt 를 혼자 눌렀는지 — 다른 키·마우스가 끼면 풀린다. }
   GMenuKeyAltArmed: Boolean = False;
 
@@ -1989,7 +1989,7 @@ begin
   MenuKeyUpdateHook;
 end;
 
-procedure MenuKeyAddPopup(APopup: TSCPopupMenu);
+procedure MenuKeyAddPopup(APopup: TPopupMenu);
 begin
   if csDesigning in APopup.ComponentState then
   begin
@@ -1998,14 +1998,14 @@ begin
 
   if GMenuKeyPopups = nil then
   begin
-    GMenuKeyPopups := TList<TSCPopupMenu>.Create;
+    GMenuKeyPopups := TList<TPopupMenu>.Create;
   end;
 
   GMenuKeyPopups.Add(APopup);
   MenuKeyUpdateHook;
 end;
 
-procedure MenuKeyRemovePopup(APopup: TSCPopupMenu);
+procedure MenuKeyRemovePopup(APopup: TPopupMenu);
 begin
   if GMenuKeyPopups <> nil then
   begin
@@ -2039,7 +2039,7 @@ begin
 end;
 
 { 단축키가 걸린 항목을 찾는다 — 보이지 않거나 꺼진 가지는 건너뛴다. }
-function MenuKeyFindIn(AItems: TMenuItems; AShortCut: TShortCut): TSCMenuItem;
+function MenuKeyFindIn(AItems: TMenuItems; AShortCut: TShortCut): TMenuItem;
 begin
   Result := nil;
   for var I := 0 to AItems.Count - 1 do
@@ -2074,7 +2074,7 @@ begin
 end;
 
 { 실행을 미룬 항목이 아직 살아 있는지 — 포인터만 견주고 역참조하지 않는다. }
-function MenuKeyItemAlive(AItems: TMenuItems; AItem: TSCMenuItem): Boolean;
+function MenuKeyItemAlive(AItems: TMenuItems; AItem: TMenuItem): Boolean;
 begin
   for var I := 0 to AItems.Count - 1 do
   begin
@@ -2087,7 +2087,7 @@ begin
   Result := False;
 end;
 
-function MenuKeyAnyItemAlive(AItem: TSCMenuItem): Boolean;
+function MenuKeyAnyItemAlive(AItem: TMenuItem): Boolean;
 begin
   if GMenuKeyBars <> nil then
   begin
@@ -2136,7 +2136,7 @@ begin
   end;
 end;
 
-class function TMenuKeys.FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TSCMenuItem;
+class function TMenuKeys.FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem;
 begin
   Result := nil;
   if (AForm = nil) or (AShortCut = 0) then
@@ -2148,10 +2148,10 @@ begin
   var LCtl: TWinControl := FindControl(AFocus);
   while LCtl <> nil do
   begin
-    if (LCtl is TSCCustomControl) and (TSCCustomControl(LCtl).ContextMenu is TSCPopupMenu)
-      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TSCPopupMenu(TSCCustomControl(LCtl).ContextMenu)) then
+    if (LCtl is TSCCustomControl) and (TSCCustomControl(LCtl).ContextMenu is TPopupMenu)
+      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TPopupMenu(TSCCustomControl(LCtl).ContextMenu)) then
     begin
-      Result := MenuKeyFindIn(TSCPopupMenu(TSCCustomControl(LCtl).ContextMenu).FItems, AShortCut);
+      Result := MenuKeyFindIn(TPopupMenu(TSCCustomControl(LCtl).ContextMenu).FItems, AShortCut);
       if Result <> nil then
       begin
         Exit;
@@ -3560,8 +3560,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMenuItem'}
-procedure TSCMenuItem.SetColor(AValue: TColor);
+{$REGION 'TMenuItem'}
+procedure TMenuItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -3572,7 +3572,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetControlHeight(AValue: Integer);
+procedure TMenuItem.SetControlHeight(AValue: Integer);
 begin
   if FControlHeight <> AValue then
   begin
@@ -3583,7 +3583,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetDefault(AValue: Boolean);
+procedure TMenuItem.SetDefault(AValue: Boolean);
 begin
   if FDefault <> AValue then
   begin
@@ -3595,7 +3595,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetRightAligned(AValue: Boolean);
+procedure TMenuItem.SetRightAligned(AValue: Boolean);
 begin
   if FRightAligned <> AValue then
   begin
@@ -3606,7 +3606,7 @@ begin
   end;
 end;
 
-constructor TSCMenuItem.Create(ACollection: TCollection);
+constructor TMenuItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -3621,7 +3621,7 @@ begin
   FItems := TMenuItems.Create(Self);
 end;
 
-destructor TSCMenuItem.Destroy;
+destructor TMenuItem.Destroy;
 begin
   // 명령이 이 항목보다 오래 살면 해제할 때 죽은 항목을 부른다 — 먼저 해지한다.
   if Assigned(FCommand) then
@@ -3636,7 +3636,7 @@ begin
   inherited;
 end;
 
-function TSCMenuItem.EventOwner: TComponent;
+function TMenuItem.EventOwner: TComponent;
 begin
   if not Assigned(FEventOwner) then
   begin
@@ -3646,7 +3646,7 @@ begin
   Result := FEventOwner;
 end;
 
-procedure TSCMenuItem.HandleCommandFreed(ACommand: TSCCommand);
+procedure TMenuItem.HandleCommandFreed(ACommand: TSCCommand);
 begin
   if FCommand = ACommand then
   begin
@@ -3654,7 +3654,7 @@ begin
   end;
 end;
 
-function TSCMenuItem.ClickHandler: TMenuClickEvent;
+function TMenuItem.ClickHandler: TMenuClickEvent;
 var
   LAction: TBasicAction;   { 클로저가 캡처하므로 var 블록 }
   LEvent: TNotifyEvent;
@@ -3699,27 +3699,27 @@ begin
     end;
 end;
 
-procedure TSCMenuItem.Assign(ASource: TPersistent);
+procedure TMenuItem.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCMenuItem) then
+  if not (ASource is TMenuItem) then
   begin
     inherited;
     Exit;
   end;
 
-  var LSrc := TSCMenuItem(ASource);
+  var LSrc := TMenuItem(ASource);
   SCCopyPublished(Self, LSrc);
 
   { AddItem 이 받은 람다 — published 훑기에 걸리지 않는다. }
   FClickProc := LSrc.FClickProc;
 end;
 
-function TSCMenuItem.IsItemsStored: Boolean;
+function TMenuItem.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCMenuItem.DoClick(ASender: TObject);
+procedure TMenuItem.DoClick(ASender: TObject);
 begin
   { 액션이 걸려 있으면 먼저 실행한다 — VCL 이 이 항목을 액션 클라이언트로 보지 않으므로
     여기서 직접 부르지 않으면 아무 일도 일어나지 않는다. }
@@ -3741,7 +3741,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.DoPopup;
+procedure TMenuItem.DoPopup;
 begin
   { 주의: 자식들의 액션을 여기서 깨운다 — TCustomForm.UpdateActions 는 폼·메인메뉴·컨트롤만
     훑어서 컬렉션 항목인 이 아이템에는 영영 닿지 않는다. 펼쳐지기 직전이 유일하게
@@ -3761,7 +3761,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.DoUpdateTree;
+procedure TMenuItem.DoUpdateTree;
 begin
   { 주의: <b>연결된 액션도 여기서 깨운다.</b> <c>DoPopup</c> 의 <c>Action.Update</c> 는
     <b>최상위 메뉴 항목의 직계 자식</b>에게만 닿는다(TMenuBar 가 펼칠 때 한 번). 그것만으로는
@@ -3785,7 +3785,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.DoUpdate;
+procedure TMenuItem.DoUpdate;
 begin
   if Assigned(FOnUpdate) then
   begin
@@ -3793,7 +3793,7 @@ begin
   end;
 end;
 
-function TSCMenuItem.GetCommand: TSCCommand;
+function TMenuItem.GetCommand: TSCCommand;
 begin
   Result := FCommand;
   if Assigned(Result) then
@@ -3810,7 +3810,7 @@ begin
   Result := TCommandManager.Instance.Get(FCommandName);
 end;
 
-function TSCMenuItem.GetDisplayName: string;
+function TMenuItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -3827,50 +3827,50 @@ begin
   end;
 end;
 
-function TSCMenuItem.GetParent: TSCMenuItem;
+function TMenuItem.GetParent: TMenuItem;
 begin
   { 부모는 이 항목이 담긴 컬렉션의 주인이다 — 별도 필드로 들고 있으면 디자이너가
     만든 항목에서 비어 버린다. }
   Result := nil;
-  if Assigned(Collection) and (Collection.Owner is TSCMenuItem) then
+  if Assigned(Collection) and (Collection.Owner is TMenuItem) then
   begin
-    Result := TSCMenuItem(Collection.Owner);
+    Result := TMenuItem(Collection.Owner);
   end;
 end;
 
-function TSCMenuItem.IsCaptionStored: Boolean;
+function TMenuItem.IsCaptionStored: Boolean;
 begin
   { Command·LangKey 가 붙으면 GetCaption 은 그쪽 값을 돌려준다 — 저장하지 않는다. }
   Result := (GetCommand = nil) and (FLangKey = '') and (FCaption <> '');
 end;
 
-function TSCMenuItem.IsCheckedStored: Boolean;
+function TMenuItem.IsCheckedStored: Boolean;
 begin
   Result := (GetCommand = nil) and FChecked;
 end;
 
-function TSCMenuItem.IsEnabledStored: Boolean;
+function TMenuItem.IsEnabledStored: Boolean;
 begin
   { 자식 집계·명령·죽은항목 자동비활성이 끼면 GetEnabled 는 자기 값이 아니다. }
   Result := (GetCommand = nil) and (FItems.Count = 0) and (not FEnabled);
 end;
 
-function TSCMenuItem.IsHintStored: Boolean;
+function TMenuItem.IsHintStored: Boolean;
 begin
   Result := (GetCommand = nil) and (FHint <> '');
 end;
 
-function TSCMenuItem.IsIconNameStored: Boolean;
+function TMenuItem.IsIconNameStored: Boolean;
 begin
   Result := (GetCommand = nil) and (FIconName <> '');
 end;
 
-function TSCMenuItem.IsShortcutStored: Boolean;
+function TMenuItem.IsShortcutStored: Boolean;
 begin
   Result := (GetCommand = nil) and (FShortcut <> '');
 end;
 
-procedure TSCMenuItem.SetEnabled(AValue: Boolean);
+procedure TMenuItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -3882,7 +3882,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetVisible(AValue: Boolean);
+procedure TMenuItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -3893,7 +3893,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetCaption(const AValue: string);
+procedure TMenuItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -3902,7 +3902,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetSubCaption(const AValue: string);
+procedure TMenuItem.SetSubCaption(const AValue: string);
 begin
   if FSubCaption <> AValue then
   begin
@@ -3911,7 +3911,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetCommand(AValue: TSCCommand);
+procedure TMenuItem.SetCommand(AValue: TSCCommand);
 begin
   if FCommand = AValue then
   begin
@@ -3937,7 +3937,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetIconNameProp(const AValue: string);
+procedure TMenuItem.SetIconNameProp(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -3946,7 +3946,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetItems(AValue: TMenuItems);
+procedure TMenuItem.SetItems(AValue: TMenuItems);
 begin
   FItems.Assign(AValue);
 end;
@@ -3955,7 +3955,7 @@ end;
 
 {$REGION 'TMenuItems'}
 
-function TMenuItems.TEnumerator.GetCurrent: TSCMenuItem;
+function TMenuItems.TEnumerator.GetCurrent: TMenuItem;
 begin
   Result := FCollection[FIndex];
 end;
@@ -3968,10 +3968,10 @@ end;
 
 constructor TMenuItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCMenuItem);
+  inherited Create(AOwner, TMenuItem);
 end;
 
-function TMenuItems.FindByName(const AName: string): TSCMenuItem;
+function TMenuItems.FindByName(const AName: string): TMenuItem;
 begin
   for var I := 0 to Count - 1 do
   begin
@@ -4003,7 +4003,7 @@ procedure TMenuItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
-  { 하위 메뉴는 부모 <c>TSCMenuItem</c> 이 소유하므로 바에 닿을 때까지 거슬러 올라간다. }
+  { 하위 메뉴는 부모 <c>TMenuItem</c> 이 소유하므로 바에 닿을 때까지 거슬러 올라간다. }
   var LOwner: TPersistent := GetOwner;
   while Assigned(LOwner) do
   begin
@@ -4023,9 +4023,9 @@ begin
       Exit;
     end;
 
-    if LOwner is TSCMenuItem then
+    if LOwner is TMenuItem then
     begin
-      LOwner := TSCMenuItem(LOwner).Collection;
+      LOwner := TMenuItem(LOwner).Collection;
       Continue;
     end;
 
@@ -4039,14 +4039,14 @@ begin
   end;
 end;
 
-function TMenuItems.Add: TSCMenuItem;
+function TMenuItems.Add: TMenuItem;
 begin
-  Result := TSCMenuItem(inherited Add);
+  Result := TMenuItem(inherited Add);
 end;
 
-function TMenuItems.Insert(AIndex: Integer): TSCMenuItem;
+function TMenuItems.Insert(AIndex: Integer): TMenuItem;
 begin
-  Result := TSCMenuItem(inherited Insert(AIndex));
+  Result := TMenuItem(inherited Insert(AIndex));
 end;
 
 function TMenuItems.GetEnumerator: TEnumerator;
@@ -4055,19 +4055,19 @@ begin
   Result.FIndex := -1;
 end;
 
-function TMenuItems.GetItem(AIndex: Integer): TSCMenuItem;
+function TMenuItems.GetItem(AIndex: Integer): TMenuItem;
 begin
-  Result := TSCMenuItem(inherited Items[AIndex]);
+  Result := TMenuItem(inherited Items[AIndex]);
 end;
 
-procedure TMenuItems.SetItem(AIndex: Integer; AValue: TSCMenuItem);
+procedure TMenuItems.SetItem(AIndex: Integer; AValue: TMenuItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
-{$REGION 'TSCMenuItem(계속)'}
+{$REGION 'TMenuItem(계속)'}
 
-function TSCMenuItem.AddCmd(const ACmdName: string): TSCMenuItem;
+function TMenuItem.AddCmd(const ACmdName: string): TMenuItem;
 var
   LCmd: TSCCommand;
 begin
@@ -4091,7 +4091,7 @@ begin
     end;
 end;
 
-function TSCMenuItem.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
+function TMenuItem.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -4100,27 +4100,27 @@ begin
   Result.IconName := AIcon;
 end;
 
-function TSCMenuItem.AddSeparator: TSCMenuItem;
+function TMenuItem.AddSeparator: TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := '-';
 end;
 
-function TSCMenuItem.AddControl(AControl: TControl; AHeight: Integer): TSCMenuItem;
+function TMenuItem.AddControl(AControl: TControl; AHeight: Integer): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Control := AControl;
   Result.ControlHeight := AHeight;
 end;
 
-function TSCMenuItem.AddSubmenu(const ACaption: string; const ALangKey: string): TSCMenuItem;
+function TMenuItem.AddSubmenu(const ACaption: string; const ALangKey: string): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
   Result.LangKey := ALangKey;
 end;
 
-function TSCMenuItem.FindByName(const AName: string): TSCMenuItem;
+function TMenuItem.FindByName(const AName: string): TMenuItem;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -4135,7 +4135,7 @@ begin
   Result := nil;
 end;
 
-function TSCMenuItem.HasChildren: Boolean;
+function TMenuItem.HasChildren: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
@@ -4147,7 +4147,7 @@ end;
 
   주의: 형제는 Parent 를 통해 찾는다. 최상위(루트) 항목은 Parent 가 nil 이라 형제를 알 수 없으므로
     루트 레벨 라디오 그룹은 앱이 직접 관리해야 한다(보통 서브메뉴 안에 둔다). }
-function TSCMenuItem.GetChecked: Boolean;
+function TMenuItem.GetChecked: Boolean;
 begin
   { 명령에 묶였으면 명령이 진실의 출처 — 같은 명령을 메뉴와 툴바에 함께 걸어도
     체크 상태가 하나로 유지된다. }
@@ -4164,7 +4164,7 @@ begin
   Result := FChecked;
 end;
 
-procedure TSCMenuItem.SetChecked(AValue: Boolean);
+procedure TMenuItem.SetChecked(AValue: Boolean);
 begin
   { 명령에 묶였으면 명령 쪽을 바꾼다 — 배타(GroupIndex)도 명령이 처리한다. }
   if FCommand <> nil then
@@ -4197,7 +4197,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetAction(AValue: TBasicAction);
+procedure TMenuItem.SetAction(AValue: TBasicAction);
 begin
   if FAction = AValue then
   begin
@@ -4220,7 +4220,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCMenuItem.ActionNotification(AComponent: TComponent);
+procedure TMenuItem.ActionNotification(AComponent: TComponent);
 begin
   if FAction = AComponent then
   begin
@@ -4233,12 +4233,12 @@ begin
   end;
 end;
 
-function TSCMenuItem.GetRadioItem: Boolean;
+function TMenuItem.GetRadioItem: Boolean;
 begin
   Result := FGroupIndex > 0;
 end;
 
-procedure TSCMenuItem.SetRadioItem(AValue: Boolean);
+procedure TMenuItem.SetRadioItem(AValue: Boolean);
 begin
   if AValue then
   begin
@@ -4253,7 +4253,7 @@ begin
   end;
 end;
 
-function TSCMenuItem.GetCaption: string;
+function TMenuItem.GetCaption: string;
 begin
   if FCommand <> nil then
     Exit(FCommand.Caption);
@@ -4275,7 +4275,7 @@ begin
   Result := FCaption;
 end;
 
-function TSCMenuItem.GetEnabled: Boolean;
+function TMenuItem.GetEnabled: Boolean;
 var
   LOwn: Boolean;
 begin
@@ -4326,7 +4326,7 @@ begin
   Result := LOwn;
 end;
 
-function TSCMenuItem.HasExecutableTarget: Boolean;
+function TMenuItem.HasExecutableTarget: Boolean;
 begin
   { 클릭 대상이 아닌 줄 — 실행 수단이 없는 게 정상이다. }
   if GetIsSeparator or Assigned(FControl) then
@@ -4344,7 +4344,7 @@ begin
     (FItems.Count > 0) or Assigned(FOnPopup);
 end;
 
-function TSCMenuItem.GetHint: string;
+function TMenuItem.GetHint: string;
 begin
   if FCommand <> nil then
     Exit(FCommand.Hint);
@@ -4358,7 +4358,7 @@ begin
   Result := FHint;
 end;
 
-function TSCMenuItem.GetShortcut: string;
+function TMenuItem.GetShortcut: string;
 begin
   if FCommand <> nil then
     Exit(FCommand.Shortcut);
@@ -4371,7 +4371,7 @@ begin
   Result := FShortcut;
 end;
 
-function TSCMenuItem.GetIconName: string;
+function TMenuItem.GetIconName: string;
 begin
   if FCommand <> nil then
     Exit(FCommand.IconName);
@@ -4384,21 +4384,21 @@ begin
   end;
 end;
 
-function TSCMenuItem.GetIsSeparator: Boolean;
+function TMenuItem.GetIsSeparator: Boolean;
 begin
   Result := FCaption = '-';
 end;
 
-function TSCMenuItem.IsControl: Boolean;
+function TMenuItem.IsControl: Boolean;
 begin
   Result := Assigned(FControl);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPopupMenu'}
+{$REGION 'TPopupMenu'}
 
-constructor TSCPopupMenu.Create(AOwner: TComponent);
+constructor TPopupMenu.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -4407,7 +4407,7 @@ begin
   MenuKeyAddPopup(Self);
 end;
 
-destructor TSCPopupMenu.Destroy;
+destructor TPopupMenu.Destroy;
 begin
   MenuKeyRemovePopup(Self);
 
@@ -4417,7 +4417,7 @@ begin
   inherited;
 end;
 
-function TSCPopupMenu.AddCmd(const ACmdName: string): TSCMenuItem;
+function TPopupMenu.AddCmd(const ACmdName: string): TMenuItem;
 var
   LCmd: TSCCommand;
 begin
@@ -4441,7 +4441,7 @@ begin
     end;
 end;
 
-function TSCPopupMenu.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
+function TPopupMenu.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -4450,44 +4450,44 @@ begin
   Result.IconName := AIcon;
 end;
 
-function TSCPopupMenu.AddSeparator: TSCMenuItem;
+function TPopupMenu.AddSeparator: TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := '-';
 end;
 
-function TSCPopupMenu.AddControl(AControl: TControl; AHeight: Integer): TSCMenuItem;
+function TPopupMenu.AddControl(AControl: TControl; AHeight: Integer): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Control := AControl;
   Result.ControlHeight := AHeight;
 end;
 
-function TSCPopupMenu.AddSubmenu(const ACaption: string; const ALangKey: string): TSCMenuItem;
+function TPopupMenu.AddSubmenu(const ACaption: string; const ALangKey: string): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
   Result.LangKey := ALangKey;
 end;
 
-procedure TSCPopupMenu.SetItems(AValue: TMenuItems);
+procedure TPopupMenu.SetItems(AValue: TMenuItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCPopupMenu.SetToolbarItems(AValue: TMenuItems);
+procedure TPopupMenu.SetToolbarItems(AValue: TMenuItems);
 begin
   FToolbarItems.Assign(AValue);
 end;
 
-procedure TSCPopupMenu.Clear;
+procedure TPopupMenu.Clear;
 begin
   FToolbarItems.Clear;
   FItems.Clear;
 end;
 
-function TSCPopupMenu.AddToolItem(const AIconName, AHint: string; AOnClick: TMenuClickEvent;
-  const ACaption: string): TSCMenuItem;
+function TPopupMenu.AddToolItem(const AIconName, AHint: string; AOnClick: TMenuClickEvent;
+  const ACaption: string): TMenuItem;
 begin
   Result := FToolbarItems.Add;
   Result.IconName := AIconName;
@@ -4496,13 +4496,13 @@ begin
   Result.FClickProc := AOnClick;
 end;
 
-function TSCPopupMenu.AddToolSeparator: TSCMenuItem;
+function TPopupMenu.AddToolSeparator: TMenuItem;
 begin
   Result := FToolbarItems.Add;
   Result.Caption := '-';
 end;
 
-procedure TSCPopupMenu.DoPopup;
+procedure TPopupMenu.DoPopup;
 begin
   if Assigned(FOnPopup) then
   begin
@@ -4510,7 +4510,7 @@ begin
   end;
 end;
 
-function TSCPopupMenu.FindByName(const AName: string): TSCMenuItem;
+function TPopupMenu.FindByName(const AName: string): TMenuItem;
 begin
   Result := FItems.FindByName(AName);
   if not Assigned(Result) then
@@ -4520,23 +4520,23 @@ begin
   end;
 end;
 
-procedure TSCPopupMenu.Popup(AX, AY: Integer);
+procedure TPopupMenu.Popup(AX, AY: Integer);
 begin
   DoPopup;
   ShowBarPopup(Self, AX, AY);
 end;
 
-function TSCPopupMenu.IsItemsStored: Boolean;
+function TPopupMenu.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-function TSCPopupMenu.IsToolbarItemsStored: Boolean;
+function TPopupMenu.IsToolbarItemsStored: Boolean;
 begin
   Result := FToolbarItems.Count > 0;
 end;
 
-procedure TSCPopupMenu.PopupContext(AControl: TControl; const AScreenPt: TPoint);
+procedure TPopupMenu.PopupContext(AControl: TControl; const AScreenPt: TPoint);
 begin
   Popup(AScreenPt.X, AScreenPt.Y);
 end;
@@ -6532,7 +6532,7 @@ begin
   inherited;
 end;
 
-function TMenuBar.AddMenu(const ACaption: string; const ALangKey: string): TSCMenuItem;
+function TMenuBar.AddMenu(const ACaption: string; const ALangKey: string): TMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -6569,7 +6569,7 @@ begin
   Invalidate;
 end;
 
-function TMenuBar.FindByName(const AName: string): TSCMenuItem;
+function TMenuBar.FindByName(const AName: string): TMenuItem;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -6902,7 +6902,7 @@ end;
 procedure TMenuBar.OpenMenu(AIndex: Integer);
 var
   LPt: TPoint;
-  LItem: TSCMenuItem;
+  LItem: TMenuItem;
   LSavedTrackFunc: function: Boolean;
 begin
   { 재진입 방지 — 이미 메뉴 추적(모달) 중이면 중첩 OpenMenu 가 안쪽 finally 에서
@@ -6976,7 +6976,7 @@ end;
 
 procedure TMenuBar.ApplyLanguage;
 
-  procedure UpdateItem(AItem: TSCMenuItem);
+  procedure UpdateItem(AItem: TMenuItem);
   begin
     if AItem.LangKey <> '' then
       AItem.Caption := SLang(AItem.LangKey);
@@ -8276,7 +8276,7 @@ end;
 
 initialization
   { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
-  RegisterClasses([TToolBar, TMenuBar]);
+  RegisterClasses([TToolBar, TMenuBar, TPopupMenu]);
 
 finalization
   if GMenuKeyHook <> 0 then

@@ -169,7 +169,7 @@ begin
         Fixes := Fixes + [Fix];
   if (Fixes = nil) and (MarkerFixes = nil) then
     Exit;
-  var Popup := TSCPopupMenu.Create(Shell);
+  var Popup := TPopupMenu.Create(Shell);
   for var MarkerFix in MarkerFixes do
   begin
     var Holder := TQuickFixHolder.Create(Popup);

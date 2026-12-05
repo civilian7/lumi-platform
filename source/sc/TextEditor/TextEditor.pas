@@ -16070,10 +16070,10 @@ end;
 
 procedure TCustomTextEditor.DoOnBookmarkPopup(Sender: TObject);
 begin
-  { 주의: Sender 는 TSCMenuItem 이다. VCL TMenuItem 으로 검사하면 조건이 늘 False 가 되어
+  { 주의: Sender 는 TMenuItem 이다. VCL TMenuItem 으로 검사하면 조건이 늘 False 가 되어
     항목을 눌러도 아무 일도 일어나지 않는다(컴파일은 통과한다). }
-  if Sender is TSCMenuItem then
-    DoToggleBookmark(TSCMenuItem(Sender).Tag);
+  if Sender is TMenuItem then
+    DoToggleBookmark(TMenuItem(Sender).Tag);
 end;
 
 procedure TCustomTextEditor.DoOnLeftMarginClick(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
@@ -16096,9 +16096,9 @@ procedure TCustomTextEditor.DoOnLeftMarginClick(AButton: TMouseButton; AShift: T
 
   procedure ShowBookmarkColorsPopup;
   var
-    LPopupMenu: TSCPopupMenu;
+    LPopupMenu: TPopupMenu;
     LBookmarkColors: TTextEditorArrayOfString;
-    LMenuItem: TSCMenuItem;
+    LMenuItem: TMenuItem;
     LPoint: TPoint;
   begin
 
@@ -16109,7 +16109,7 @@ procedure TCustomTextEditor.DoOnLeftMarginClick(AButton: TMouseButton; AShift: T
       하나씩 쌓여 에디터가 살아 있는 동안 계속 늘어난다(옛 코드의 누수). Popup 은 팝업이
       닫힐 때까지 돌아오지 않으므로(ShowBarPopup 이 ShowAt 뒤에 창을 Free 한다) 반환된
       뒤 해제하는 것이 안전하다. }
-    LPopupMenu := TSCPopupMenu.Create(nil);
+    LPopupMenu := TPopupMenu.Create(nil);
     try
       for var LIndex := 0 to Length(LBookmarkColors) - 1 do
       begin

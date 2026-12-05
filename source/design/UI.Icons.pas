@@ -31,6 +31,8 @@ uses
 {$embedstr GridIcon 'icons\Grid.svg'}
 {$embedstr TitleBarIcon 'icons\TitleBar.svg'}
 {$embedstr TimerIcon 'icons\Timer.svg'}
+{$embedstr MenuBarIcon 'icons\MenuBar.svg'}
+{$embedstr PopupMenuIcon 'icons\PopupMenu.svg'}
 {$embedstr MemoIcon 'icons\Memo.svg'}
 {$embedstr ListBoxIcon 'icons\ListBox.svg'}
 {$embedstr ComboBoxIcon 'icons\ComboBox.svg'}
@@ -77,8 +79,8 @@ end;
 initialization
   { the palette's pages, as Delphi's: the standard controls are SC's (the controls package), the picture box,
     the title bar and the timer the platform's (UI.*) }
-  RegisterFormClasses([TLabel, TEdit, TMemo, TButton, TCheckBox, TRadioButton, TListBox, TComboBox, TScrollBar,
-    TGroupBox, TRadioGroup, TPanel], 'Standard');
+  RegisterFormClasses([TMenuBar, TPopupMenu, TLabel, TEdit, TMemo, TButton, TCheckBox, TRadioButton, TListBox,
+    TComboBox, TScrollBar, TGroupBox, TRadioGroup, TPanel], 'Standard');
   RegisterFormClasses([TSpeedButton, TMaskEdit, TImage, TShape, TBevel, TScrollBox, TSplitter, TFlowPanel, TGridPanel,
     TValueListEditor, TLinkLabel, TSpinEdit, TPaintBox], 'Additional');
   RegisterFormClasses([TTabControl, TPageControl, TSlider, TProgressBar, TUpDown, TDateTimePicker, TMonthCalendar,
@@ -98,6 +100,8 @@ initialization
   RegisterFormClassIcon(TGrid, Utf8Text(GridIcon));
   RegisterFormClassIcon(TTitleBar, Utf8Text(TitleBarIcon));
   RegisterFormClassIcon(TTimer, Utf8Text(TimerIcon));
+  RegisterFormClassIcon(TMenuBar, Utf8Text(MenuBarIcon));
+  RegisterFormClassIcon(TPopupMenu, Utf8Text(PopupMenuIcon));
   RegisterFormClassIcon(TMemo, Utf8Text(MemoIcon));
   RegisterFormClassIcon(TListBox, Utf8Text(ListBoxIcon));
   RegisterFormClassIcon(TComboBox, Utf8Text(ComboBoxIcon));

@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   SVG 기반 이미지 리스트. VCL TImageList(래스터)의 SVG 대응 — 항목이 자체 SVG/path 를
-///   보유하고(DFM 저장), ImageIndex 로 조회·렌더한다. 렌더는 TSvgIcon(ThorVG→D2D 비트맵,
+///   보유하고(DFM 저장), ImageIndex 로 조회·렌더한다. 렌더는 TSvgIcon(Direct2D → 비트맵,
 ///   버퍼 캐시)을 재사용한다.
 /// </summary>
 /// <remarks>

@@ -332,7 +332,7 @@ const
 
 type
   /// <summary>
-  ///   단일 SVG 아이콘. 경로 데이터를 ThorVG 로 렌더링합니다.
+  ///   단일 SVG 아이콘. 경로 데이터를 캔버스가 직접 그리고, 완전한 SVG 는 Direct2D 로 그립니다(RenderSvgToBuffer).
   /// </summary>
   TSvgIcon = class
   private
@@ -652,7 +652,6 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils,
-  Vcl.ThorVG,
   System.AtomicFile;
 {$ENDREGION}
 

@@ -38,7 +38,7 @@ begin
     <u>나중에 초기화된 쪽이 이긴다</u>. FBControls 가 FBGraphics 를 requires 하니 지금은
     <c>TSvgGraphic</c> 이 이기고 있지만, 그것은 <b>패키지 의존 순서가 우연히 그런 것</b>이지
     누가 정한 것이 아니었다 — uses 차례가 달라지는 앱에서는 뒤집힐 수 있었다.
-    SVG 는 전용 렌더러(ThorVG)를 가진 <c>TSvgGraphic</c> 이 맡는 것이 맞으므로,
+    SVG 는 전용 렌더러(Direct2D SVG)를 가진 <c>TSvgGraphic</c> 이 맡는 것이 맞으므로,
     <b>지금 동작을 그대로 두되 그것을 명시로</b> 바꾼다. }
 
   System.Classes.RegisterClass(TImageGraphic);

@@ -81,7 +81,6 @@ contains
   Vcl.Styles,
   Vcl.Svg,
   Vcl.Themes,
-  Vcl.ThorVG,
   Vcl.Timers,
   Vcl.UIAProvider,
   Vcl.UIAutomation,

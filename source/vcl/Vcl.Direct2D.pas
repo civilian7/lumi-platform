@@ -1590,9 +1590,7 @@ type
     procedure DrawShadow(const ARect: TRect; ARadius: Integer; ABlur: Single; AOffsetX, AOffsetY: Integer; AColor: TColor; AAlpha: Single = 0.35);
 
     /// <summary>
-    ///   SVG XML 문자열을 ThorVG 로 ASize×ASize 래스터화하여 (AX,AY)에 그립니다.
-    ///   ⚠ 매 호출마다 재래스터화한다 — 아이콘처럼 반복 그리는 경우 결과를 캐시할 것
-    ///   (TSvgIcon 은 ThorVG 버퍼를 캐시함).
+    ///   SVG XML 문자열을 ASize×ASize 로 래스터화하여 (AX,AY)에 그립니다(RenderSvgToBuffer, 크기·문서별 캐시).
     /// </summary>
     procedure DrawSvg(const ASvgXml: string; AX, AY, ASize: Integer; AAlpha: Single = 1.0); overload;
     /// <summary>SVG XML 문자열을 대상 사각형에 맞춰 그립니다(정사각 기준 크기 = 짧은 변).</summary>
@@ -1605,7 +1603,7 @@ type
     /// <summary>
     ///   [Direct2D 네이티브] SVG XML 에서 ID2D1SvgDocument 를 생성한다(GPU 벡터).
     ///   반환 문서를 caller 가 캐시해 DrawSvgImage 로 반복 그리면 GPU 에서 효율적.
-    ///   단 D2D SVG 커버리지가 제한적(고급 필터·일부 CSS 미지원) — 복잡한 SVG 는 DrawSvg(ThorVG) 사용.
+    ///   단 D2D SVG 커버리지가 제한적(text·filter·mask·CSS 미지원 — RenderSvgToBuffer 참고).
     /// </summary>
     /// <returns>ID2D1SvgDocument (IUnknown). 실패 시 nil.</returns>
     function CreateSvgDocumentFromXml(const ASvgXml: string; AWidth, AHeight: Single): IUnknown;
@@ -2134,6 +2132,18 @@ resourcestring
   SD2DHwndCreateRenderTargetFailed = 'HWND 렌더타깃 생성 실패 — 이후 그리기는 무시된다';
   SD2DHwndForeignDcIgnored = '창 렌더타깃 캔버스에 다른 표면의 DC 가 왔다 — 그리지 않는다(TD2DBitmapCanvas 를 쓸 것)';
 
+/// <summary>
+///   SVG 문서를 AWidth×AHeight 픽셀로 그려 32bpp premultiplied BGRA 버퍼로 돌려준다(행 = AWidth 픽셀, 위에서 아래).
+///   문서는 그 크기에 맞춘다(viewBox 를 preserveAspectRatio 대로; viewBox 가 없으면 width·height 를 viewBox 로).
+/// </summary>
+/// <remarks>
+///   Windows 의 Direct2D SVG(ID2D1SvgDocument, Windows 10 1703+)로 그린다 — 외부 DLL 없이 실행 파일만으로 돈다.
+///   주의: D2D SVG 가 읽지 않는 것(text, filter, mask, pattern, marker, style 요소의 CSS)은 그려지지 않는다.
+///   메인 스레드 전용(TD2DBitmapCanvas 와 같다).
+/// </remarks>
+/// <returns>그렸으면 True. 문서를 읽지 못했거나 표면을 만들지 못하면 False.</returns>
+function RenderSvgToBuffer(const ASvgUtf8: AnsiString; AWidth, AHeight: Integer; var ABuffer: TArray<Cardinal>): Boolean;
+
 
 implementation
 
@@ -2154,8 +2164,6 @@ uses
   Vcl.AnimTypes,
   // SCLerpColor — 반투명 컨트롤의 배경 혼합
   // Winapi.ActiveX 는 이제 interface 절 uses 로 이동(CreateBitmapFromWicStream 의 IStream 파라미터).
-  Vcl.ThorVG,
-  // RenderSvgToBuffer — SVG 는 ThorVG 로 통일
   System.Log,
   // TSCLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
   Vcl.Lang,
@@ -7758,7 +7766,7 @@ begin
   LProps.dpiX := 96;
   LProps.dpiY := 96;
 
-  // thorvg ARGB8888: uint32 0xAARRGGBB → LE 메모리 B,G,R,A == D2D B8G8R8A8 premultiplied. stride = width*4.
+  // 버퍼(RenderSvgToBuffer 등): uint32 0xAARRGGBB → LE 메모리 B,G,R,A == D2D B8G8R8A8 premultiplied. stride = width*4.
   if FTarget.CreateBitmap(LSize, ABuffer, AWidth * 4, LProps, Result) <> S_OK then
     Result := nil;
 end;
@@ -8355,7 +8363,7 @@ begin
   var LKey := IntToStr(ASize) + ':' + ASvgXml;
   if not FSvgBitmaps.TryGetValue(LKey, LBitmap) then
   begin
-    // ThorVG 로 ASize×ASize ARGB8888(premul) 래스터화 → 현재 캔버스 RT 로 비트맵 생성.
+    // ASize×ASize premultiplied BGRA 로 그려(RenderSvgToBuffer) 현재 캔버스 RT 의 비트맵으로.
     if not RenderSvgToBuffer(UTF8Encode(ASvgXml), ASize, ASize, LBuffer) then
     begin
       Exit;
@@ -8522,6 +8530,80 @@ begin
   EnsureFactories;
   Result := GD2DFactory;
 end;
+
+{$REGION 'SVG 문서'}
+
+function RenderSvgToBuffer(const ASvgUtf8: AnsiString; AWidth, AHeight: Integer; var ABuffer: TArray<Cardinal>): Boolean;
+begin
+  Result := False;
+  if (ASvgUtf8 = '') or (AWidth <= 0) or (AHeight <= 0) then
+    Exit;
+
+  var Surface := TD2DBitmapCanvas.Create(AWidth, AHeight);
+  try
+    if not Surface.BeginDraw then
+      Exit;
+
+    var Drawn := False;
+    try
+      var Context: ID2D1DeviceContext5;
+      if not Supports(Surface.CurrentTarget, ID2D1DeviceContext5, Context) then
+        Exit;
+
+      var Document := Surface.CreateSvgDocumentFromXml(UTF8ToString(ASvgUtf8), AWidth, AHeight);
+      var SvgDocument: ID2D1SvgDocument;
+      if not Supports(Document, ID2D1SvgDocument, SvgDocument) then
+        Exit;
+
+      { the document fills the surface: no viewBox - its width and height are one; then the root as large as the
+        viewport (100%), the viewBox scaled into it as its preserveAspectRatio says }
+      var Root: ID2D1SvgElement;
+      SvgDocument.GetRoot(Root);
+      if Root <> nil then
+      begin
+        if not Root.IsAttributeSpecified('viewBox') then
+        begin
+          var DocumentWidth, DocumentHeight: D2D1_SVG_LENGTH;
+          if Succeeded(Root.GetAttributeValue('width', D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, @DocumentWidth,
+              SizeOf(DocumentWidth))) and Succeeded(Root.GetAttributeValue('height', D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+              @DocumentHeight, SizeOf(DocumentHeight))) and (DocumentWidth.units = D2D1_SVG_LENGTH_UNITS_NUMBER) and
+            (DocumentHeight.units = D2D1_SVG_LENGTH_UNITS_NUMBER) and (DocumentWidth.value > 0) and
+            (DocumentHeight.value > 0) then
+          begin
+            var Box: D2D1_SVG_VIEWBOX;
+            Box.x := 0;
+            Box.y := 0;
+            Box.width := DocumentWidth.value;
+            Box.height := DocumentHeight.value;
+            Root.SetAttributeValue('viewBox', D2D1_SVG_ATTRIBUTE_POD_TYPE_VIEWBOX, @Box, SizeOf(Box));
+          end;
+        end;
+
+        var Whole: D2D1_SVG_LENGTH;
+        Whole.value := 100;
+        Whole.units := D2D1_SVG_LENGTH_UNITS_PERCENTAGE;
+        Root.SetAttributeValue('width', D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, @Whole, SizeOf(Whole));
+        Root.SetAttributeValue('height', D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, @Whole, SizeOf(Whole));
+      end;
+
+      Surface.CurrentTarget.Clear(D2D1ColorF(0, 0, 0, 0));
+      Context.DrawSvgDocument(SvgDocument);
+      Drawn := True;
+    finally
+      Surface.EndDraw;
+    end;
+
+    if not Drawn then
+      Exit;
+
+    SetLength(ABuffer, AWidth * AHeight);
+    Result := Surface.CopyPixelsTo(PByte(ABuffer), AWidth * 4);
+  finally
+    Surface.Free;
+  end;
+end;
+
+{$ENDREGION}
 
 {$REGION 'SVG 경로'}
 

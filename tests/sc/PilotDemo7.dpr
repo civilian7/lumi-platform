@@ -1,4 +1,4 @@
-﻿program PilotDemo7;
+program PilotDemo7;
 
 { a GUI program, as the IDE: a console one hands its console to the shell,
   which then writes there instead of into the terminal }

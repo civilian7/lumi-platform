@@ -1,4 +1,4 @@
-﻿unit SCPlatformControls;
+unit SCPlatformControls;
 
 { What SC's controls - written for the VCL - need from their base, on the
   platform's windowless UI.Controls. FPC (MoonCompiler) only; the SC port

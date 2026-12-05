@@ -1,4 +1,4 @@
-﻿program lumilsp;
+program lumilsp;
 
 { Language server (LSP 3.17, JSON-RPC over stdin/stdout) for platform
   projects.

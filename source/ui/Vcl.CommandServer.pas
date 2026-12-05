@@ -1,4 +1,4 @@
-﻿unit Vcl.CommandServer;
+unit Vcl.CommandServer;
 
 (* Other programs run an application's commands (UI.Commands): JSON-RPC 2.0,
   one message a line (UTF-8), over

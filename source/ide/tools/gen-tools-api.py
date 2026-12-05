@@ -1,4 +1,4 @@
-﻿r'''gen-tools-api: the IDE's open API from its one source, api\*.json (a file a service) ->
+r'''gen-tools-api: the IDE's open API from its one source, api\*.json (a file a service) ->
 
   Ide.ToolsApi.pas         (source\ToolsAPI) the plugins' interfaces: each service's "interface" block (its name,
                            GUID, the IIdeServices property, its methods in order - a method: [Pascal name,

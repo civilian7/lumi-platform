@@ -1,4 +1,4 @@
-﻿unit UI.Settings;
+unit UI.Settings;
 
 { Where an application keeps its files, and its settings - one rule for every
   application instead of each inventing its own (INI here, the registry

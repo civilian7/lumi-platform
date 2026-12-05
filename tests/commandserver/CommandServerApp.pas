@@ -1,4 +1,4 @@
-﻿program CommandServerApp;
+program CommandServerApp;
 
 { A program whose commands other programs run (Vcl.CommandServer): over a
   named pipe, local HTTP and, with --stdio, its standard input and output.

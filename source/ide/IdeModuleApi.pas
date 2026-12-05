@@ -1,4 +1,4 @@
-﻿unit IdeModuleApi;
+unit IdeModuleApi;
 
 { The open API's first services (ToolsAPI v2, stage 1): modules (the open files: list, save, close), the editor
   (caret, selection, a range's text, insert and replace as one undo step - any open file by its path, the one in

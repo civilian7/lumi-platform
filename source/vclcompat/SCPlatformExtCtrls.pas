@@ -1,4 +1,4 @@
-﻿unit SCPlatformExtCtrls;
+unit SCPlatformExtCtrls;
 
 { What SC's units use from Vcl.ExtCtrls, on the platform (FPC only; the port
   build aliases Vcl.ExtCtrls to this unit): TTimer is the platform's

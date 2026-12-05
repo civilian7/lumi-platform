@@ -1,4 +1,4 @@
-﻿program DesignerApp;
+program DesignerApp;
 
 { DesignerApp <report.txt>: a form open in the designer, driven by window
   messages - select, drag on the grid, resize, keys, add, delete, the

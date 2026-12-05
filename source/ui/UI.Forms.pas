@@ -1,4 +1,4 @@
-﻿unit UI.Forms;
+unit UI.Forms;
 
 { Forms and the application: TForm (a top-level window holding windowless
   controls), TApplication (one per process) and its instance Application.

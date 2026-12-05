@@ -1,4 +1,4 @@
-﻿unit Vcl.IdeServices;
+unit Vcl.IdeServices;
 
 (* The IDE's side of Ide.ToolsApi: the core of IIdeServices (its commands, menus, notifiers) and loading plugins.
   The services themselves (modules, editor, messages, ...) are Vcl.IdeServices.Api, generated from the API's

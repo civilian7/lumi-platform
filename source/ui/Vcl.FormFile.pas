@@ -1,4 +1,4 @@
-﻿unit Vcl.FormFile;
+unit Vcl.FormFile;
 
 (* Declarative form files (.form): UTF-8 text in the platform's own syntax
   (docs\design\form-file-modernization.md), one property per line, blocks in

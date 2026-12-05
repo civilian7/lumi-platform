@@ -1,4 +1,4 @@
-﻿program AppTest;
+program AppTest;
 
 { The application services, driven by run_tests.py: folders, settings
   (layers, attributes, migration, secrets, outside changes), the command

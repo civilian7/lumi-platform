@@ -1,4 +1,4 @@
-﻿unit Vcl.Designer;
+unit Vcl.Designer;
 
 { The form designer: what an IDE puts on a form open in design mode
   (Form.Designer := TFormDesigner.Create(Form, its form file text)).

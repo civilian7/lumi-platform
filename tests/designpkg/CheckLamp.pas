@@ -1,4 +1,4 @@
-﻿unit CheckLamp;
+unit CheckLamp;
 
 { The installed package's component: a lamp, on or off. }
 

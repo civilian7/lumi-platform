@@ -1,4 +1,4 @@
-﻿unit SCPlatformForms;
+unit SCPlatformForms;
 
 { What SC's units - written for the VCL - use from Vcl.Forms, on the
   platform's UI.Forms. FPC (MoonCompiler) only; the SC port build aliases

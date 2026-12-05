@@ -1,4 +1,4 @@
-﻿program PilotDemo11;
+program PilotDemo11;
 
 { Port pilot P11: the IDE designs a form. The application's form file (and
   its base form's) opens in a platform form without the application's class

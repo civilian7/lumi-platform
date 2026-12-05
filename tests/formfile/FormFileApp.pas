@@ -1,4 +1,4 @@
-﻿program FormFileApp;
+program FormFileApp;
 
 { The form file syntax: every value kind loads into the components, and
   malformed text gives its diagnostic code. Prints one line per check. }

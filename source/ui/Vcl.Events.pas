@@ -1,4 +1,4 @@
-﻿unit Vcl.Events;
+unit Vcl.Events;
 
 (* Events: what happened in an application, by name ('module.saved',
   'build.finished', 'debug.paused') with its data as a JSON object. The same

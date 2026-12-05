@@ -1,4 +1,4 @@
-﻿unit BadForm;
+unit BadForm;
 
 interface
 

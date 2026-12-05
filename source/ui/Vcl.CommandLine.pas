@@ -1,4 +1,4 @@
-﻿unit Vcl.CommandLine;
+unit Vcl.CommandLine;
 
 { The command line, one standard way for every application.
 

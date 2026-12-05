@@ -1,4 +1,4 @@
-﻿unit Vcl.Jobs;
+unit Vcl.Jobs;
 
 (* Long work (a build, a test run, a search through files): a job, numbered, that a command starts and returns
   at once ({"job": n}); its progress and its end are events (Vcl.Events):

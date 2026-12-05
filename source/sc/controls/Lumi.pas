@@ -1,4 +1,4 @@
-﻿unit Lumi;
+unit Lumi;
 
 { The platform in one name: `uses Lumi;` (or lumi.json "uses": ["Lumi"],
   which gives it to every unit of a project) brings forms, controls, styles,

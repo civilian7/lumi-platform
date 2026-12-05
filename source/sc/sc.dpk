@@ -1,4 +1,4 @@
-﻿package sc;
+package sc;
 
 { The SC components' base and their VCL compatibility layer (source\vclcompat): what the simplest controls
   (label, panel) need. With controls, what an application links; sceditor and scextra are the IDE's. The units

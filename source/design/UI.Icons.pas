@@ -1,4 +1,4 @@
-﻿unit UI.Icons;
+unit UI.Icons;
 
 { The palette: the pages of the platform's components and their icons. The icons: SVG files in
   source\design\icons (24 units, one colour - currentColor - so a palette draws them in its own),

@@ -31,7 +31,10 @@ KEEP = {'tscform', 'tsccustomform', 'tscformclass', 'tscframe'}
 
 
 def read(path):
-    for enc in ('utf-8-sig', 'utf-8', 'cp949', 'latin-1'):
+    with io.open(path, 'rb') as f:
+        bom = f.read(3) == bytes([0xEF, 0xBB, 0xBF])
+    # utf-8-sig only where the file has a BOM: writing back would add one to every other file
+    for enc in (('utf-8-sig',) if bom else ('utf-8',)) + ('cp949', 'latin-1'):
         try:
             with io.open(path, encoding=enc, newline='') as f:
                 return f.read(), enc

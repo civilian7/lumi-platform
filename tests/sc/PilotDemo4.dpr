@@ -1,4 +1,4 @@
-﻿program PilotDemo4;
+program PilotDemo4;
 
 { Port pilot P4: the IDE's editor. A TCodeEditor fills a VCL-shaped form
   with Object Pascal source and its syntax highlighting (the language file

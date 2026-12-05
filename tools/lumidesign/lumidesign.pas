@@ -1,4 +1,4 @@
-﻿program lumidesign;
+program lumidesign;
 
 (* Design host: what an IDE does with the platform's packages, from the
   command line. Built against the run-time packages (rtl, winapi, ui,

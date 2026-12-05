@@ -1,4 +1,4 @@
-﻿// Vcl.MarkdownViewer bundle resource.
+// Vcl.MarkdownViewer bundle resource.
 // TSCMarkdownViewer loads this via TResourceStream using the name MDVIEW_BUNDLE
 // and serves the archive bytes to WebView2 through SetArchiveMemory.
 // Format is tar+zstd (.tzst) - unpacks ~5x faster than zip.

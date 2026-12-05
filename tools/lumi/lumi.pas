@@ -1,4 +1,4 @@
-﻿program lumi;
+program lumi;
 
 (* Platform build tool. Everything a person or an AI does with a project goes
   through here, from the command line:

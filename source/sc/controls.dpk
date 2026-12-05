@@ -1,4 +1,4 @@
-﻿package controls;
+package controls;
 
 { The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
   sc: the controls an application's forms are made of (see sc.dpk). }

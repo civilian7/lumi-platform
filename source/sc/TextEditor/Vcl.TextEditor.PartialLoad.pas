@@ -1,4 +1,4 @@
-﻿unit Vcl.TextEditor.PartialLoad;
+unit Vcl.TextEditor.PartialLoad;
 
 interface
 

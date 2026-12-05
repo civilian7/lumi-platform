@@ -1,4 +1,4 @@
-﻿unit IdeExtensionApi;
+unit IdeExtensionApi;
 
 { The open API's eighth stage (ToolsAPI v2): what extends the IDE - plugins (a library with IdePluginRegister:
   loaded, unloaded, listed), new item wizards and the object repository, the options (the IDE's by key, the

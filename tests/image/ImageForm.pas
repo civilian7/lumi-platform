@@ -1,4 +1,4 @@
-﻿unit ImageForm;
+unit ImageForm;
 
 interface
 

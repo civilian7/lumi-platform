@@ -1,4 +1,4 @@
-﻿r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
+r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
 
   sc        the base: what the simplest controls (label, panel) need;
   controls  the standard controls and the grid, with what they need beyond the base - what an application links;

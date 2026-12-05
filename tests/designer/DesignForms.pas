@@ -1,4 +1,4 @@
-﻿unit DesignForms;
+unit DesignForms;
 
 interface
 

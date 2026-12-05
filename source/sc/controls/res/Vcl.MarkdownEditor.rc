@@ -1,4 +1,4 @@
-﻿// Vcl.MarkdownEditor bundle resource.
+// Vcl.MarkdownEditor bundle resource.
 // TSCMarkdownEditor (Task 3) loads this via TResourceStream using the name
 // MDEDITOR_BUNDLE and serves the archive bytes to WebView2 through SetArchiveMemory.
 // Format is tar+zstd (.tzst) since 2026-09-11 - unpacks ~5x faster than zip.

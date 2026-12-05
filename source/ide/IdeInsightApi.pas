@@ -1,4 +1,4 @@
-﻿unit IdeInsightApi;
+unit IdeInsightApi;
 
 { The open API's sixth stage (ToolsAPI v2): the editor's extension points - code insight asked at a place
   (completions, the hint, the declaration, the references, the parameter hint, the outline, the file's problems),

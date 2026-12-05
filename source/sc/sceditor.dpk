@@ -1,4 +1,4 @@
-﻿package sceditor;
+package sceditor;
 
 { The SC components the IDE adds (see sc.dpk), first part: never linked by an application. }
 

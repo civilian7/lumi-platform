@@ -1,4 +1,4 @@
-﻿unit CustomerForm;
+unit CustomerForm;
 
 { The customers screen: business rules only. Layout and bindings are in
   CustomerForm.form, its look in CustomerForm.css. }

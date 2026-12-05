@@ -1,4 +1,4 @@
-﻿program PluginHost;
+program PluginHost;
 
 { PluginHost <plugin.dll>: an IDE's side of Ide.ToolsApi, checked - load the plugin, its command (title in the
   language, the IDE's command it calls back, its error), its menu item and message, the services (each method its

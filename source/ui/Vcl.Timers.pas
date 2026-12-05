@@ -1,4 +1,4 @@
-﻿unit Vcl.Timers;
+unit Vcl.Timers;
 
 { TTimer: OnTimer every Interval milliseconds on the thread that enabled it
   (Delphi's Vcl.ExtCtrls.TTimer). Not tied to a window or to the focus: each

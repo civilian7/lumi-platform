@@ -1,4 +1,4 @@
-﻿unit IdeMinimapPreview;
+unit IdeMinimapPreview;
 
 { Delphi's minimap preview: the mouse over an editor's minimap shows the code there in a small window beside it
   (the editor's colours and highlighting, the line under the mouse in its middle, read only, never focused); off

@@ -1,4 +1,4 @@
-﻿unit IdeDesignArea;
+unit IdeDesignArea;
 
 { lumiStudio's design area (Delphi's form designer page): the workspace behind the designed form,
   the form's frame and title bar drawn around it (the form itself is a child window at its own

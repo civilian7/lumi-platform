@@ -1,4 +1,4 @@
-﻿program CustomersApp;
+program CustomersApp;
 
 {$APPTYPE GUI}
 

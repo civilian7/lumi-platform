@@ -1,4 +1,4 @@
-﻿package scextra;
+package scextra;
 
 { The SC components the IDE adds (see sc.dpk), second part: never linked by an application. }
 

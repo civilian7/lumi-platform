@@ -1,4 +1,4 @@
-﻿program ImageApp;
+program ImageApp;
 
 { ImageApp <report.txt>: the form's pictures (from file("...") in its form
   file) are painted - checked at the centres of the picture's pixels; one

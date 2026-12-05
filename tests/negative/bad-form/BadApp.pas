@@ -1,4 +1,4 @@
-﻿program BadApp;
+program BadApp;
 
 {$APPTYPE GUI}
 

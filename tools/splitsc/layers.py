@@ -24,20 +24,24 @@ SOURCE = os.path.join(ROOT, 'source')
 LIB = os.path.join(ROOT, 'lib', 'win64', 'studio')
 BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
 # vcl: the base (2026-12-05: the platform's ui and SC's sc in one, named vcl since, built with one profile - source/vcl/vcl.cfg)
-PACKAGES = ['vcl', 'vclctrls', 'vcldb', 'vcleditor', 'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd',
+PACKAGES = ['vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor', 'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd',
             'vcleditordb', 'vclx']
 # the text editor by what it does (2026-12-06): each package one folder of source\vcl\TextEditor, an application's
 # (above vclctrls, which takes in what they need beyond it); TextEditor\Spell is in none (compiled out:
 # TEXT_EDITOR_SPELL_CHECK is not defined)
 EDITOR_FOLDERS = {'vcleditor': 'Core', 'vcleditorcode': 'Code', 'vcleditordiff': 'Diff', 'vcleditorsql': 'Sql',
                   'vcleditormd': 'Markdown', 'vcleditordb': 'Db'}
+# the grid (Vcl.Grid, the tree list) and what only it uses - filters, change tracking, undo, export to CSV, Excel
+# and the rest (2026-12-06: a fifth of vclctrls' exports): above vclctrls, an application without a grid leaves it
+GRID_ROOTS = ['Vcl.Grid', 'Vcl.TreeList', 'Vcl.GridFilterBuilderDlg']
 # the data-aware controls and the data window (Delphi's vcldb, 2026-12-06): above vclctrls, what they need beyond it
 # with them - an application without data sets does not link them
-# (Vcl.DbBoardCtrls, DbExtraCtrls, DbFieldControls, DbListCtrls, DbMarkdownEditor, DbMoreCtrls, DbValueCtrls - in no
-# package yet - come in when vclctrls has room: the plain controls they are made of would put it over LIMIT while
-# it holds the Excel and export units)
+# (in no package yet: Vcl.DbBoardCtrls uses the pivot grid, whose engine - SCPivotEngine - is not ported yet;
+# Vcl.DbMoreCtrls the barcode, whose Vcl.Barcode.Engine, Options and Types are not either; Vcl.DbMarkdownEditor
+# the markdown editor, on the WebView2 viewer - Vcl.Edge, the IDE's)
 DB_ROOTS = ['Vcl.DataControls', 'Vcl.DataSetBinding', 'Vcl.DBCtrls', 'Vcl.DbFieldLink', 'Vcl.DBGrids', 'Vcl.DbLookupCombo',
-            'Vcl.DbMapping', 'Vcl.DbNavigator', 'Vcl.DataWindow']
+            'Vcl.DbMapping', 'Vcl.DbNavigator', 'Vcl.DbExtraCtrls', 'Vcl.DbFieldControls',
+            'Vcl.DbListCtrls', 'Vcl.DbValueCtrls', 'Vcl.DataWindow']
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
@@ -65,6 +69,8 @@ HEAD = {
   units of the application's packages in one compiler run, then the packages. }""",
     'vclctrls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
   vcl: the controls an application's forms are made of (see vcl.dpk). }""",
+    'vclgrid': """{ The grid (Vcl.Grid) and the tree list, with what only they use: editors, filters and the filter builder,
+  selection, change tracking, undo, style rules, export (CSV, Excel ...). }""",
     'vcldb': """{ The data-aware controls (edits, grids, lookups, navigator, boards ...) and the data window over REST
   (Vcl.DataWindow), with Lumi, the platform in one name: Delphi's vcldb. }""",
     'vcleditordb': """{ The text editor bound to a data set field (TextEditor\\Db: TDBTextEditor). }""",
@@ -205,6 +211,20 @@ def main():
                         name = (w[1] if w[0].lower() == 'export' and len(w) > 1 else w[0]).lower()
                         out.append(aliases.get(name, name))
             return out
+        # what the data-aware controls and the text editor use that is in no package yet (charts, pickers, the
+        # standard actions ...): in one now
+        spell = {f[:-4].lower() for f in os.listdir(os.path.join(SOURCE, 'vcl', 'TextEditor', 'Spell'))}
+        seen, todo = set(), [u.lower() for u in DB_ROOTS] + list(editor_of)
+        while todo:
+            unit = todo.pop()
+            if unit in seen or unit not in files or unit in extras or unit in spell:
+                continue
+            seen.add(unit)
+            # (the library's own: the RTL's are the rtl packages')
+            if os.path.dirname(files[unit]).lower().startswith(os.path.join(SOURCE, 'vcl').lower()):
+                spelling.setdefault(unit, os.path.basename(files[unit])[:-4])
+            todo += source_uses(unit)
+        units = sorted(spelling)
         graph = {u: [d for d in source_uses(u) if d in spelling and d != u] for u in units}
         ppus = {u: ppus.get(u, os.path.join(LIB, u + '.ppu')) for u in units}
     else:
@@ -251,17 +271,24 @@ def main():
     # the text editor's packages are an application's: what they need beyond vcl is vclctrls' (the editor's folders
     # by themselves), the rest - the IDE's - vclx
     editor_units = set(editor_of)
-    controls = closure(BASE_ROOTS + CONTROL_ROOTS + [u for u in passed if u.lower() not in db_names]) - base
-    data_aware = closure(DB_ROOTS) - base - controls - editor_units
+    grid_names = {u.lower() for u in GRID_ROOTS}
+    controls = closure(BASE_ROOTS + CONTROL_ROOTS + [u for u in passed if u.lower() not in db_names | grid_names]) - base
+    grid = closure(GRID_ROOTS) - base - controls - editor_units
+    data_aware = closure(DB_ROOTS) - base - controls - grid - editor_units
     for unit in editor_units:
         controls |= closure([unit]) - base - editor_units - data_aware
     # the plain controls the data-aware ones are made of (rating, range slider, thumbnails, the HTML viewer ...) are
     # vclctrls': vcldb holds the data-aware units and what only they use
     only_data = db_names | {'vcl.griddatabinder', 'lumi'}
-    controls |= {u for u in data_aware if u not in only_data}
-    data_aware -= controls
-    rest = set(units) - base - controls - data_aware - editor_units
-    layout = {'vcl': base, 'vclctrls': controls, 'vcldb': data_aware, 'vclx': rest}
+    # (vclgrid's, those made on the grid: the band grid, the vertical grid ...)
+    plain = {u for u in data_aware if u not in only_data}
+    on_grid = {u for u in plain if closure([u]) & grid}
+    grid |= on_grid
+    controls |= plain - on_grid
+    data_aware -= controls | grid
+    grid -= controls
+    rest = set(units) - base - controls - grid - data_aware - editor_units
+    layout = {'vcl': base, 'vclctrls': controls, 'vclgrid': grid, 'vcldb': data_aware, 'vclx': rest}
     for package in EDITOR_FOLDERS:
         layout[package] = {u for u in editor_units if editor_of[u] == package}
 

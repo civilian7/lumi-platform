@@ -93,7 +93,8 @@ begin
     { 주의: ftSingle·ftExtended 는 System.TypInfo 의 TFloatType 에도 있어 단위 이름으로 한정한다. }
     ftFloat, ftCurrency, ftBCD, ftFMTBcd, Data.DB.ftExtended, Data.DB.ftSingle:
       Result := Info(TDbCalcEdit, 140, 23);
-    ftDate, ftTime, ftDateTime, ftTimeStamp, ftTimeStampOffset:
+    { (the platform's Data.DB has no ftTimeStampOffset) }
+    ftDate, ftTime, ftDateTime, ftTimeStamp:
       Result := Info(TDbDateTimePicker, 140, 23);
     ftMemo, ftWideMemo, ftFmtMemo:
       Result := Info(TDbMemo, 320, 80);

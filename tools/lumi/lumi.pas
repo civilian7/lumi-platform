@@ -55,7 +55,7 @@ const
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
     (an application's too); vcllottie Lottie (sc_thorvg.dll); the IDE adds vclx }
-  PlatformPackages: array[0..13] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vcldb', 'vcleditor',
+  PlatformPackages: array[0..14] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
@@ -1287,7 +1287,7 @@ begin
   end;
 end;
 
-{ The visual library an application links: vcl (the base, with the IDE's ToolsAPI), vclctrls, vcldb (the data-aware
+{ The visual library an application links: vcl (the base, with the IDE's ToolsAPI), vclctrls, vclgrid, vcldb (the data-aware
   controls, Vcl.DataWindow, Lumi), the text editor's and Lottie (source\vcl\*.dpk; tools\splitsc\layers.py lays them
   out), built with the
   library's profile (source\vcl\vcl.cfg) as build-studio builds the IDE's: the contained units in one compiler run,
@@ -1324,8 +1324,9 @@ begin
     [PlatformDir + 'source\system', PlatformDir + 'source\data', PlatformDir + 'source\net',
     PlatformDir + 'source\ToolsAPI'];
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') +
-    PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') + EditorUnits;
+    PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclgrid.dpk') +
+    PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
+    EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1351,6 +1352,9 @@ begin
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vclctrls.dpk', ['-WB148000000'] + Profile, LibDir, LibDir, Paths,
       False);
+  { the grid and the tree list, with what only they use (filters, change tracking, export ...) }
+  if Result then
+    Result := Compile(PlatformDir + 'source\vcl\vclgrid.dpk', ['-WB170000000'] + Profile, LibDir, LibDir, Paths, False);
   { the data-aware controls (Delphi's vcldb) }
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vcldb.dpk', ['-WB130000000'] + Profile, LibDir, LibDir, Paths, False);
@@ -1393,7 +1397,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vcldb, vcleditor*, vcllottie, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1473,6 +1477,7 @@ begin
         FileExists(PlatformDir + 'source\system\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') +
+      PackageUnits(PlatformDir + 'source\vcl\vclgrid.dpk') +
       PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditor.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorcode.dpk') +
       PackageUnits(PlatformDir + 'source\vcl\vcleditordiff.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcleditorsql.dpk') +

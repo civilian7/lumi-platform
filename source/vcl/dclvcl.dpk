@@ -10,6 +10,7 @@ requires
   rtlwin,
   vcl,
   vclctrls,
+  vclgrid,
   vcldb;
 
 contains

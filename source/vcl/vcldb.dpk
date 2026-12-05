@@ -9,7 +9,8 @@ requires
   rtlwin,
   rtl,
   vcl,
-  vclctrls;
+  vclctrls,
+  vclgrid;
 
 contains
   Lumi,
@@ -17,11 +18,15 @@ contains
   Vcl.DataSetBinding,
   Vcl.DataWindow,
   Vcl.DBCtrls,
+  Vcl.DbExtraCtrls,
+  Vcl.DbFieldControls,
   Vcl.DbFieldLink,
   Vcl.DBGrids,
+  Vcl.DbListCtrls,
   Vcl.DbLookupCombo,
   Vcl.DbMapping,
   Vcl.DbNavigator,
+  Vcl.DbValueCtrls,
   Vcl.GridDataBinder;
 
 end.

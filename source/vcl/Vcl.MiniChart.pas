@@ -1508,7 +1508,8 @@ begin
   begin
     for var P := 0 to High(LL.BarRects[B]) do
     begin
-      if LL.BarRects[B][P].Contains(PointF(AX, AY)) then
+      { System.Types': Winapi.Windows' POINTF (a record) hides it }
+      if LL.BarRects[B][P].Contains(System.Types.PointF(AX, AY)) then
       begin
         ASeriesIndex := LL.BarSeries[B];
         APointIndex := P;
@@ -2224,9 +2225,9 @@ begin
 
         var LTopVal := LBaseVal + LSer.Values[P];
 
-        LBase[P] := PointF(LX,
+        LBase[P] := System.Types.PointF(LX,
           AL.Plot.Bottom - (LBaseVal - AL.MinV) / LRange * AL.Plot.Height);
-        LTop[P] := PointF(LX,
+        LTop[P] := System.Types.PointF(LX,
           AL.Plot.Bottom - (LTopVal - AL.MinV) / LRange * AL.Plot.Height);
 
         if LStacked then

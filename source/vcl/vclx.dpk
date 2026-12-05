@@ -8,7 +8,8 @@ requires
   rtlwin,
   rtl,
   vcl,
-  vclctrls;
+  vclctrls,
+  vclgrid;
 
 contains
   System.ArrayUtils,
@@ -74,7 +75,6 @@ contains
   Vcl.Help,
   Vcl.Help.Doc,
   Vcl.Help.Map,
-  Vcl.HtmlViewer,
   Vcl.Image.Bitmap32,
   Vcl.InputDialog,
   Vcl.Inspector,
@@ -90,7 +90,6 @@ contains
   Vcl.ModuleResidents,
   Vcl.NavView,
   Vcl.PaintBox.Script,
-  Vcl.RangeSlider,
   Vcl.RaTeX,
   Vcl.SettingsModel,
   Vcl.Shell,
@@ -101,7 +100,6 @@ contains
   Vcl.TableSizePicker,
   Vcl.Tabs,
   Vcl.Terminal,
-  Vcl.ThumbView,
   Vcl.Workbench,
   Winapi.DwmApi;
 

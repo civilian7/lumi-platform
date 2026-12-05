@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   SC 액션 세트. 기본 다국어 지원 TSCAction/TSCActionList 와 SC 컨트롤 <b>전용 TAction</b> 모음.
+///   SC 컨트롤 <b>전용 TAction</b> 모음(다국어 LangKey 는 기본 액션 SCActionList.TAction 에 있다).
 ///   폼에 액션을 놓고 메뉴·버튼에 연결하기만 하면 코드를 쓰지 않고도 컨트롤의 자주 쓰는 기능이
 ///   동작한다(리뷰 41-42).
 /// </summary>
@@ -24,39 +24,13 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.ActnList,
+  SCActionList,
   Vcl.Controls,
   SCActionTargets,
   SCScrollControl;
 {$ENDREGION}
 
 type
-  /// <summary>
-  ///   TSCAction 베이스. TAction 상속. 향후 테마/다국어 확장 지점.
-  /// </summary>
-  TSCAction = class(TAction)
-  private
-    FLangKey: string;
-    procedure SetLangKey(const AValue: string);
-  public
-    /// <summary>번역 키가 비어 있지 않으면 현재 언어로 액션의 Caption을 갱신한다.</summary>
-    procedure ApplyLanguage;
-    /// <summary>액션의 Caption을 번역할 때 쓰는 키. 값을 지정하면 즉시 반영하며, 빈 키를 지정하면 현재 Caption을 유지한다.</summary>
-    property LangKey: string read FLangKey write SetLangKey;
-  end;
-
-  /// <summary>
-  ///   TSCActionList 베이스. TActionList 상속. 향후 확장 지점.
-  /// </summary>
-  [ComponentPlatforms(pfidWindows)]
-  TSCActionList = class(TActionList)
-  public
-    /// <summary>
-    ///   모든 TSCAction의 언어를 갱신합니다.
-    /// </summary>
-    procedure ApplyLanguage;
-  end;
-
   /// <summary>
   ///   SC 컨트롤을 대상으로 하는 액션의 공통 베이스. 파생은 <see cref="TargetClass"/> 로
   ///   대상 클래스를 정하고 <see cref="ExecuteTarget"/> 만 구현하면 된다.
@@ -560,33 +534,6 @@ begin
     AAction.ImageName := ANewDefault;
   end;
 end;
-{$ENDREGION}
-
-{$REGION 'TSCAction'}
-procedure TSCAction.SetLangKey(const AValue: string);
-begin
-  FLangKey := AValue;
-  ApplyLanguage;
-end;
-
-procedure TSCAction.ApplyLanguage;
-begin
-  if FLangKey <> '' then
-    Caption := SLang(FLangKey);
-end;
-
-{$ENDREGION}
-
-{$REGION 'TSCActionList'}
-procedure TSCActionList.ApplyLanguage;
-begin
-  for var I := 0 to ActionCount - 1 do
-  begin
-    if Actions[I] is TSCAction then
-      TSCAction(Actions[I]).ApplyLanguage;
-  end;
-end;
-
 {$ENDREGION}
 
 {$REGION 'TControlAction'}

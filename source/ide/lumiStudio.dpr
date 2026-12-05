@@ -16,7 +16,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.UITypes, System.RegExpr, Winapi.Windows,
   Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
   UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, UI.IdeServices, UI.Clipboard,
-  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, SCInspector.Editors, SCInspector.Rtti, SCLang, SCBar, SCTerminal,
+  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, SCInspector.Editors, SCInspector.Rtti, SCLang, SCBar, SCActionList, SCTerminal,
   TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.KeyCommands, SCDirect2D, SCStatusBar,
   SCBar.Popup, SCMermaid, LumiPe, SCHttp.Client,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -67,6 +67,7 @@ begin
   RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
   RegisterComponentEditor(SCBar.TPopupMenu, TMenuEditor);
   RegisterComponentEditor(SCBar.TMenuBar, TMenuEditor);
+  RegisterComponentEditor(SCActionList.TActionList, TActionListEditor);
   if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
   begin
     RunSelfTest(Shell);

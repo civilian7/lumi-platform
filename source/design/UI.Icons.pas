@@ -17,7 +17,7 @@ uses
   SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, SCMaskEdit,
   SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
-  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog;
+  SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -33,6 +33,7 @@ uses
 {$embedstr TimerIcon 'icons\Timer.svg'}
 {$embedstr MenuBarIcon 'icons\MenuBar.svg'}
 {$embedstr PopupMenuIcon 'icons\PopupMenu.svg'}
+{$embedstr ActionListIcon 'icons\ActionList.svg'}
 {$embedstr MemoIcon 'icons\Memo.svg'}
 {$embedstr ListBoxIcon 'icons\ListBox.svg'}
 {$embedstr ComboBoxIcon 'icons\ComboBox.svg'}
@@ -80,7 +81,7 @@ initialization
   { the palette's pages, as Delphi's: the standard controls are SC's (the controls package), the picture box,
     the title bar and the timer the platform's (UI.*) }
   RegisterFormClasses([TMenuBar, TPopupMenu, TLabel, TEdit, TMemo, TButton, TCheckBox, TRadioButton, TListBox,
-    TComboBox, TScrollBar, TGroupBox, TRadioGroup, TPanel], 'Standard');
+    TComboBox, TScrollBar, TGroupBox, TRadioGroup, TPanel, TActionList], 'Standard');
   RegisterFormClasses([TSpeedButton, TMaskEdit, TImage, TShape, TBevel, TScrollBox, TSplitter, TFlowPanel, TGridPanel,
     TValueListEditor, TLinkLabel, TSpinEdit, TPaintBox], 'Additional');
   RegisterFormClasses([TTabControl, TPageControl, TSlider, TProgressBar, TUpDown, TDateTimePicker, TMonthCalendar,
@@ -102,6 +103,7 @@ initialization
   RegisterFormClassIcon(TTimer, Utf8Text(TimerIcon));
   RegisterFormClassIcon(TMenuBar, Utf8Text(MenuBarIcon));
   RegisterFormClassIcon(TPopupMenu, Utf8Text(PopupMenuIcon));
+  RegisterFormClassIcon(TActionList, Utf8Text(ActionListIcon));
   RegisterFormClassIcon(TMemo, Utf8Text(MemoIcon));
   RegisterFormClassIcon(TListBox, Utf8Text(ListBoxIcon));
   RegisterFormClassIcon(TComboBox, Utf8Text(ComboBoxIcon));

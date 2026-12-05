@@ -162,12 +162,28 @@ type
     procedure DoMove(ADelta: Integer);
     function  InspectorSetValue(ASender: TObject; AItem: TSCInspectorItem; var AValue: TValue): Boolean;
     procedure RebuildList(ASelectIndex: Integer);
-    function  SelectedItem: TCollectionItem;
+    function  SelectedIndex: Integer;
     procedure SetInspectorTarget(AIndex: Integer);
     procedure UpdateButtons;
   protected
     procedure CreateControls; override;
     procedure InitializeNewForm; override;
+
+    // 항목 원천 — 기본은 컬렉션. 파생(IDE 의 액션 목록 편집기 등)이 다른 목록을 같은 화면으로 편집하려고 재정의한다.
+    /// <summary>항목 수.</summary>
+    function ItemCount: Integer; virtual;
+    /// <summary>AIndex 번째 항목 — 중첩 인스펙터가 보여 준다.</summary>
+    function ItemAt(AIndex: Integer): TPersistent; virtual;
+    /// <summary>목록에 보일 글자.</summary>
+    function ItemText(AIndex: Integer): string; virtual;
+    /// <summary>새 항목을 끝에 만든다. 돌려주는 값은 그 위치(실패하면 예외).</summary>
+    function AddItem: Integer; virtual;
+    /// <summary>AIndex 번째 항목을 없앤다(중첩 인스펙터는 이미 떼어 놓았다).</summary>
+    procedure DeleteItem(AIndex: Integer); virtual;
+    /// <summary>AIndex 번째 항목을 ANewIndex 로 옮긴다.</summary>
+    procedure MoveItem(AIndex, ANewIndex: Integer); virtual;
+    /// <summary>항목 추가·삭제·이동이나 값 변경이 있었는가.</summary>
+    property Modified: Boolean read FModified;
   public
     /// <summary>
     ///   새로 여는 컬렉션 다이얼로그마다 중첩 인스펙터(실제 타입 TSCObjectInspector)를 받아 꾸미는 훅 — 호스트(IDE)가
@@ -796,13 +812,9 @@ end;
 
 procedure TSCInspectorCollectionDialog.DoAdd;
 begin
-  if not Assigned(FCollection) then
-  begin
-    Exit;
-  end;
-
+  var LNewIndex := -1;
   try
-    FCollection.Add;
+    LNewIndex := AddItem;
   except
     on E: Exception do
     begin
@@ -812,8 +824,13 @@ begin
     end;
   end;
 
+  if LNewIndex < 0 then
+  begin
+    Exit;
+  end;
+
   FModified := True;
-  RebuildList(FCollection.Count - 1);
+  RebuildList(LNewIndex);
 end;
 
 procedure TSCInspectorCollectionDialog.DoBtnClick(ASender: TObject);
@@ -846,20 +863,18 @@ end;
 
 procedure TSCInspectorCollectionDialog.DoDelete;
 begin
-  var LItem := SelectedItem;
-  if not Assigned(LItem) then
+  var LIndex := SelectedIndex;
+  if LIndex < 0 then
   begin
     Exit;
   end;
-
-  var LIndex := FList.SelectedIndex;
 
   // 주의: UAF 방지 — 곧 해제될 항목을 중첩 인스펙터가 붙들고 있으면 dangling 이 된다.
   //   반드시 Free 보다 먼저 떼어낸다.
   TSCObjectInspector(FInspector).Component := nil;
 
   try
-    LItem.Free;   // TCollectionItem.Free 가 컬렉션에서 자신을 제거한다(별도 Remove 불필요)
+    DeleteItem(LIndex);
   except
     on E: Exception do
     begin
@@ -887,20 +902,20 @@ end;
 
 procedure TSCInspectorCollectionDialog.DoMove(ADelta: Integer);
 begin
-  var LItem := SelectedItem;
-  if not Assigned(LItem) then
+  var LIndex := SelectedIndex;
+  if LIndex < 0 then
   begin
     Exit;
   end;
 
-  var LNewIndex := LItem.Index + ADelta;
-  if (LNewIndex < 0) or (LNewIndex >= FCollection.Count) then
+  var LNewIndex := LIndex + ADelta;
+  if (LNewIndex < 0) or (LNewIndex >= ItemCount) then
   begin
     Exit;
   end;
 
   try
-    LItem.Index := LNewIndex;   // 순서 변경 — 항목 객체는 그대로다(해제되지 않는다)
+    MoveItem(LIndex, LNewIndex);   // 순서 변경 — 항목 객체는 그대로다(해제되지 않는다)
   except
     on E: Exception do
     begin
@@ -930,12 +945,9 @@ end;
 procedure TSCInspectorCollectionDialog.RebuildList(ASelectIndex: Integer);
 begin
   FList.Clear;
-  if Assigned(FCollection) then
+  for var I := 0 to ItemCount - 1 do
   begin
-    for var I := 0 to FCollection.Count - 1 do
-    begin
-      FList.Add(Format('%d - %s', [I, FCollection.Items[I].DisplayName]));
-    end;
+    FList.Add(ItemText(I));
   end;
 
   var LIndex := ASelectIndex;
@@ -957,29 +969,59 @@ begin
   UpdateButtons;
 end;
 
-function TSCInspectorCollectionDialog.SelectedItem: TCollectionItem;
+function TSCInspectorCollectionDialog.SelectedIndex: Integer;
 begin
-  Result := nil;
-  if not Assigned(FCollection) then
+  Result := FList.SelectedIndex;
+  if (Result < 0) or (Result >= ItemCount) then
   begin
-    Exit;
+    Result := -1;
   end;
+end;
 
-  var LIndex := FList.SelectedIndex;
-  if (LIndex < 0) or (LIndex >= FCollection.Count) then
+function TSCInspectorCollectionDialog.ItemCount: Integer;
+begin
+  Result := 0;
+  if Assigned(FCollection) then
   begin
-    Exit;
+    Result := FCollection.Count;
   end;
+end;
 
-  Result := FCollection.Items[LIndex];
+function TSCInspectorCollectionDialog.ItemAt(AIndex: Integer): TPersistent;
+begin
+  Result := FCollection.Items[AIndex];
+end;
+
+function TSCInspectorCollectionDialog.ItemText(AIndex: Integer): string;
+begin
+  Result := Format('%d - %s', [AIndex, FCollection.Items[AIndex].DisplayName]);
+end;
+
+function TSCInspectorCollectionDialog.AddItem: Integer;
+begin
+  Result := -1;
+  if Assigned(FCollection) then
+  begin
+    Result := FCollection.Add.Index;
+  end;
+end;
+
+procedure TSCInspectorCollectionDialog.DeleteItem(AIndex: Integer);
+begin
+  FCollection.Items[AIndex].Free;   // TCollectionItem.Free 가 컬렉션에서 자신을 제거한다(별도 Remove 불필요)
+end;
+
+procedure TSCInspectorCollectionDialog.MoveItem(AIndex, ANewIndex: Integer);
+begin
+  FCollection.Items[AIndex].Index := ANewIndex;
 end;
 
 procedure TSCInspectorCollectionDialog.SetInspectorTarget(AIndex: Integer);
 begin
   var LTarget: TObject := nil;
-  if Assigned(FCollection) and (AIndex >= 0) and (AIndex < FCollection.Count) then
+  if (AIndex >= 0) and (AIndex < ItemCount) then
   begin
-    LTarget := FCollection.Items[AIndex];
+    LTarget := ItemAt(AIndex);
   end;
 
   // 같은 객체면 SetComponent 가 즉시 Exit 한다(불필요한 트리 재구축 없음).
@@ -988,11 +1030,7 @@ end;
 
 procedure TSCInspectorCollectionDialog.UpdateButtons;
 begin
-  var LCount := 0;
-  if Assigned(FCollection) then
-  begin
-    LCount := FCollection.Count;
-  end;
+  var LCount := ItemCount;
 
   var LIndex := FList.SelectedIndex;
   var LHasSel := (LIndex >= 0) and (LIndex < LCount);

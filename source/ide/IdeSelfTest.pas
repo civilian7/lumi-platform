@@ -21,7 +21,7 @@ uses
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, TextEditor.SCCodeEditor,
+  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -3178,6 +3178,44 @@ begin
       EditedMenu.Free;
     end;
     Check('menu designer: its window', MenuEditorShown, '');
+    { an action list: its editor's verb, its actions inside it in the form file (no tile of their own), an
+      action's OnExecute written as Delphi names it }
+    ExecuteCommand('designer.add', '{"class":"TActionList","x":340,"y":16}');
+    var ListComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+    var ListVerbs := Shell.FormDesigner.DesignVerbs(NewDesign);
+    Check('action list: its editor', (Length(ListVerbs) = 1) and (ListVerbs[0] = SRes(@SVerbActionListEditor)), string.Join(',', ListVerbs));
+    if ListComponent is TActionList then
+    begin
+      var ListName := ListComponent.Name;
+      var Action := SCActionList.TAction.Create(NewDesign.Surface);
+      Action.Name := 'Action1';
+      Action.Caption := 'Open';
+      Action.ActionList := TActionList(ListComponent);
+      NewDesign.Designer.RefreshTiles;
+      Shell.CreateEventHandler(NewDesign, Action, 'OnExecute');
+      var ListFormText := NewDesign.Designer.Save;
+      var ListUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      var ListAt := Pos(ListName + ': TActionList {', ListFormText);
+      var ActionAt := Pos('Action1: TAction {', ListFormText);
+      Check('action list: its actions inside it', (ListAt > 0) and (ActionAt > ListAt) and
+        ListFormText.Contains('OnExecute = Action1Execute') and (NewDesign.Designer.TileOf(Action) = nil) and
+        ListUnit.Contains('procedure TForm1.Action1Execute(Sender: TObject);'), ListFormText.Replace(#10, ' / '));
+      { read again (undo, redo): the action back in its list }
+      var ListDesignFile := NewDesign.FileName;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.RedoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
+      var ReadList := NewDesign.Surface.FindComponent(ListName);
+      var ReadAction := NewDesign.Surface.FindComponent('Action1');
+      Check('action list: read again', (ReadList is TActionList) and (ReadAction is SCActionList.TAction) and
+        (SCActionList.TAction(ReadAction).ActionList = ReadList) and (SCActionList.TAction(ReadAction).Caption = 'Open'), '');
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
+      Check('action list: undone', NewDesign.Surface.FindComponent(ListName) = nil, '');
+    end;
     { docking: the structure panel moved to the bottom dock and back }
     Shell.MoveDockPanel('structure', Shell.BottomDock);
     var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;

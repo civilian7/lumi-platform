@@ -352,7 +352,8 @@ begin
   for var Index := 0 to FForm.ComponentCount - 1 do
   begin
     var Component := FForm.Components[Index];
-    if (Component is TControl) or (Component.Name = '') then
+    { a non-visual component in another (an action in its list) is that one's: no tile of its own }
+    if (Component is TControl) or (Component.Name = '') or Assigned(Component.GetParentComponent) then
       Continue;
     var Tile := TComponentTile.CreateFor(Component);
     Tile.Visible := FShowNonVisual;

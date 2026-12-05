@@ -77,6 +77,15 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
+  { TActionList's editor: Action List Editor... (its first verb, a double click too) - the list's actions on the
+    left (new ones Action1, Action2 ... owned by the form), the chosen one's properties and events on the right }
+  TActionListEditor = class(TComponentEditor)
+  public
+    function GetVerbCount: Integer; override;
+    function GetVerb(AIndex: Integer): string; override;
+    procedure ExecuteVerb(AIndex: Integer); override;
+  end;
+
   { Delphi's navigation bar over a unit's editor: its types on the left, the chosen type's members (its
     methods' bodies first) or the unit's routines on the right; the caret's place shown, a choice jumps }
   TNavBar = class(TComponent)
@@ -980,7 +989,7 @@ uses
   Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer, UI.Events,
   SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
   SCTheme, SCDirect2D, SCInputDialog, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, SCInspector.Dialogs, Insight.Format,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, SCInspector.Dialogs, SCActionList, Insight.Format,
   SCMarkdownViewer,
   SCHttp.Client, TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
@@ -11340,6 +11349,106 @@ begin
     if TSCInspectorCollectionDialog.Execute(Items) then
       Designer.Modified;
   finally
+    TSCInspectorCollectionDialog.OnConfigure := nil;
+  end;
+end;
+
+type
+  { the action list editor's window: the collection editor's, its items a list's actions }
+  TActionListDialog = class(TSCInspectorCollectionDialog)
+  private
+    FList: TCustomActionList;
+  protected
+    function ItemCount: Integer; override;
+    function ItemAt(AIndex: Integer): TPersistent; override;
+    function ItemText(AIndex: Integer): string; override;
+    function AddItem: Integer; override;
+    procedure DeleteItem(AIndex: Integer); override;
+    procedure MoveItem(AIndex, ANewIndex: Integer); override;
+  public
+    constructor CreateForList(AList: TCustomActionList);
+  end;
+
+constructor TActionListDialog.CreateForList(AList: TCustomActionList);
+begin
+  FList := AList;
+  inherited CreateFor(nil);
+  { Delphi's: the form and the list }
+  var Title := AList.Name;
+  if Assigned(AList.Owner) then
+    Title := AList.Owner.Name + '.' + Title;
+  SetTitle(Title);
+end;
+
+function TActionListDialog.ItemCount: Integer;
+begin
+  Result := if Assigned(FList) then FList.ActionCount else 0;
+end;
+
+function TActionListDialog.ItemAt(AIndex: Integer): TPersistent;
+begin
+  Result := FList.Actions[AIndex];
+end;
+
+function TActionListDialog.ItemText(AIndex: Integer): string;
+begin
+  var Action := FList.Actions[AIndex];
+  Result := Action.Name;
+  if (Action is TCustomAction) and (TCustomAction(Action).Caption <> '') then
+    Result := Result + ' - ' + StringReplace(TCustomAction(Action).Caption, '&', '', [rfReplaceAll]);
+end;
+
+function TActionListDialog.AddItem: Integer;
+begin
+  { the form owns it (a field of the form class, as Delphi's), the list holds it }
+  var Owner := FList.Owner;
+  var Number := 1;
+  while Owner.FindComponent('Action' + IntToStr(Number)) <> nil do
+    Inc(Number);
+  var Action := SCActionList.TAction.Create(Owner);
+  Action.Name := 'Action' + IntToStr(Number);
+  Action.ActionList := FList;
+  Result := Action.Index;
+end;
+
+procedure TActionListDialog.DeleteItem(AIndex: Integer);
+begin
+  FList.Actions[AIndex].Free;
+end;
+
+procedure TActionListDialog.MoveItem(AIndex, ANewIndex: Integer);
+begin
+  FList.Actions[AIndex].Index := ANewIndex;
+end;
+
+function TActionListEditor.GetVerbCount: Integer;
+begin
+  Result := 1;
+end;
+
+function TActionListEditor.GetVerb(AIndex: Integer): string;
+begin
+  Result := SRes(@SVerbActionListEditor);
+end;
+
+procedure TActionListEditor.ExecuteVerb(AIndex: Integer);
+begin
+  if not (Component is TCustomActionList) or (Component.Owner = nil) then
+    Exit;
+  { the actions' events as the IDE's inspector has them (Action1Execute) }
+  TSCInspectorCollectionDialog.OnConfigure :=
+    procedure(AInspector: TComponent)
+    begin
+      TSCObjectInspector(AInspector).OnEventDblClick := DesignShell.InspectorEventDblClick;
+      TSCObjectInspector(AInspector).OnGetEditorClass := DesignShell.InspectorEditorClass;
+    end;
+  var Dialog := TActionListDialog.CreateForList(TCustomActionList(Component));
+  try
+    Dialog.ShowModal;
+    if Dialog.Modified then
+      Designer.Modified;
+  finally
+    Dialog.Free;
     TSCInspectorCollectionDialog.OnConfigure := nil;
   end;
 end;

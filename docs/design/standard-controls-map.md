@@ -9,8 +9,8 @@ SC 클래스 1034개, 이 중 델파이 VCL 에 같은 이름(SC 를 뗀)이 있
 | SC 클래스 | 표준 이름 | 델파이 유닛 | SC 유닛 | 빠진 속성·이벤트 | 더 있는 것 |
 |---|---|---|---|---|---|
 | TCustomDropDownButton | TCustomDropDownButton | Vcl.ActnCtrls | SCDropDownButton | 0:  | 56 |
-| TSCAction | TAction | Vcl.ActnList | SCActions | 0:  | 1 |
-| TSCActionList | TActionList | Vcl.ActnList | SCActions | 1: OnStateChange | 0 |
+| TAction | TAction | Vcl.ActnList | SCActionList | 0:  | 1 |
+| TActionList | TActionList | Vcl.ActnList | SCActionList | 1: OnStateChange | 0 |
 | TButtonGroup | TButtonGroup | Vcl.ButtonGroup | SCButtonGroup | 21: BorderStyle, BorderWidth, ButtonHeight, ButtonOptions, ButtonWidth, ItemIndex, OnAfterDrawButton, OnAlignInsertBefore, OnAlignPosition, OnBeforeDrawButton, OnButtonClicked, OnDrawButton, OnDrawIcon, OnHotButton, OnMouseActivate, OnMouseEnter, OnMouseLeave, OnMouseWheel, OnMouseWheelDown, OnMouseWheelUp, OnReorderButton | 26 |
 | TSpeedButton | TSpeedButton | Vcl.Buttons | SCButtons | 17: DisabledImageIndex, DisabledImageName, Flat, HotImageIndex, HotImageName, ImageName, Layout, Margin, NumGlyphs, OnMouseActivate, OnMouseEnter, OnMouseLeave, PressedImageIndex, PressedImageName, SelectedImageIndex, SelectedImageName, Spacing | 34 |
 | TAnimate | TAnimate | Vcl.ComCtrls | SCAnimate | 23: Active, Align, Anchors, AutoSize, BorderWidth, Center, Color, CommonAVI, Constraints, FileName, OnClose, OnOpen, OnStart, OnStop, ParentColor, ParentShowHint, Repetitions, ShowHint, StartFrame, StopFrame, Timers, Transparent, Visible | 0 |

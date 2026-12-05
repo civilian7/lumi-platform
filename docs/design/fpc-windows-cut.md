@@ -27,6 +27,20 @@
 - 인자: 스타일 형은 `Cardinal` 별칭이라 그대로 된다. `out`/`var`/포인터 차이는 함수마다 다르다.
 - 상수·메시지 레코드: `WM_*` 상수와 `TWMSize`·`TMessage` 같은 메시지 레코드는 델파이 `Winapi.Messages` 것.
 
+## 측정(toolspccut\measure.py, 2026-12-05)
+
+FPC Windows 계열이 선언한 이름 23,719 중 Win32.*·다른 RTL·우리 코드 어디에도 없는 것 8,063. 그중 우리 소스가
+쓰는 것 **296개, 4,190회**(보고서 outpccut\missing.json, 이름마다 쓰는 파일):
+
+| 묶음 | 수 | 사용 | 예 | 해법 |
+|---|---|---|---|---|
+| 함수 | 117 | 2,344 | MulDiv(1477)·RGB·GetR/G/BValue·PostMessage·SendMessage·DeleteFile·LoadLibrary·OutputDebugString | 접미사 없는 이름 → W 별칭(생성), 매크로는 Win32.Macros, 빠진 것(MulDiv)은 win32gen.json include 에 |
+| 형 | 100 | 597 | TWMKey·TWMSize·TWMTimer… 메시지 레코드, TLogFont, TContext | 메시지 레코드는 Winapi.Messages 에 델파이 정의대로, T/P 별칭은 생성 |
+| 이름 | 25 | 1,105 | HRESULT·LOGFONT·STARTUPINFO·kernel32/user32 | 메타데이터 이름(LOGFONTW) 별칭, DLL 이름 상수 |
+| 상수 | 54 | 144 | SIZE_T·UINT_PTR·SERVICE_*·SC_MANAGER_* | 해당 namespace 를 include 에 |
+
+측정은 근사다(선언 정규식·이름 겹침). 정확한 목록은 단계 1의 시험 빌드가 준다.
+
 ## 단계
 
 1. **측정**: `Winapi.Windows`·`Winapi.Messages` 를 Win32.* 내보내기로 바꾼 시험판으로 전체를 빌드해 빠진 이름을

@@ -585,7 +585,9 @@ begin
     AFrameIndex := FTotalFrames - 1;
   end;
 
-  if tvg_animation_set_frame(FAnimation, AFrameIndex) <> TVG_RESULT_SUCCESS then
+  { the frame it is on already (the first, just loaded) is not an error: drawn as it is }
+  var FrameSet := tvg_animation_set_frame(FAnimation, AFrameIndex);
+  if (FrameSet <> TVG_RESULT_SUCCESS) and (FrameSet <> TVG_RESULT_INSUFFICIENT_CONDITION) then
   begin
     Exit;
   end;

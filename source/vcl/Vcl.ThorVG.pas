@@ -32,6 +32,8 @@ const
 
   { Tvg_Result }
   TVG_RESULT_SUCCESS = 0;
+  { what tvg_animation_set_frame answers for the frame it is on already }
+  TVG_RESULT_INSUFFICIENT_CONDITION = 2;
 
   { Tvg_Colorspace }
   TVG_COLORSPACE_ABGR8888 = 0;

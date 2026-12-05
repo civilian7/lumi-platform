@@ -18,7 +18,7 @@ uses
   SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
   SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
   SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
-  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator;
+  Data.DB, memds, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, SCMemTable;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}
@@ -95,7 +95,8 @@ initialization
   RegisterFormClasses([TPrintDialog, TTaskDialog], 'Dialogs');
   { Delphi's StringGrid place }
   RegisterFormClasses([TGrid], 'Additional');
-  RegisterFormClasses([TDataSource, TMemDataset], 'Data Access');
+  { the in-memory table: its rows text in the form file (FireDAC's TFDMemTable place) }
+  RegisterFormClasses([TDataSource, TMemTable], 'Data Access');
   { Delphi's order (DBGrid, DBNavigator, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox, DBRadioGroup,
     DBLookupComboBox), then SC's own }
   RegisterFormClasses([TDbGrid, TDbNavigator, TDbText, TDbEdit, TDbMemo, TDbImage, TDbListBox, TDbComboBox, TDbCheckBox, TDbRadioGroup,
@@ -117,7 +118,7 @@ initialization
   RegisterFormClassIcon(TPopupMenu, Utf8Text(PopupMenuIcon));
   RegisterFormClassIcon(TActionList, Utf8Text(ActionListIcon));
   RegisterFormClassIcon(TDataSource, Utf8Text(DataSourceIcon));
-  RegisterFormClassIcon(TMemDataset, Utf8Text(MemDataSetIcon));
+  RegisterFormClassIcon(TMemTable, Utf8Text(MemDataSetIcon));
   { a data control: its control's picture }
   RegisterFormClassIcon(TDbGrid, Utf8Text(GridIcon));
   RegisterFormClassIcon(TDbNavigator, Utf8Text(DbNavigatorIcon));

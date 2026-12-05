@@ -110,12 +110,13 @@ begin
     'drag: selected, moved on the grid, one change', Format('left=%d top=%d changes=%d', [Form.NameEdit.Left,
       Form.NameEdit.Top, Changes]));
   var Moved := Designer.Save;
-  Check(ChangedLines(Saved, Moved) = '[Bounds = (16, 48, 200, 28) -> Bounds = (40, 56, 200, 28)]',
+  { the edit's height is its density's (24, set when the form is read, as SC's Loaded does), not the file's 28 }
+  Check(ChangedLines(Saved, Moved) = '[Bounds = (16, 48, 200, 24) -> Bounds = (40, 56, 200, 24)]',
     'save: moving one control changes one line', ChangedLines(Saved, Moved));
 
   { the bottom-right square resizes }
-  Drag(40 + 200, 56 + 28, 40 + 219, 56 + 28);
-  Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
+  Drag(40 + 200, 56 + 24, 40 + 219, 56 + 24);
+  Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 24) and (Form.NameEdit.Left = 40),
     'resize: the corner square, on the grid', Format('%d x %d', [Form.NameEdit.Width, Form.NameEdit.Height]));
 
   { the Edit menu's others: center in window, size to a value, lock }
@@ -329,8 +330,8 @@ begin
   PlainDesigner.MoveSelected(4, 0);
   var PlainChange := ChangedLines(Saved, PlainDesigner.Save);
   var LabelDeleted := PlainDesigner.DeleteSelected;
-  { the label sizes itself to its caption (AutoSize, as Delphi's): 34 wide, not the file's 120 }
-  Check((PlainChange = '[Bounds = (16, 16, 34, 24) -> Bounds = (20, 16, 34, 24)]') and
+  { the label sizes itself to its caption (AutoSize, as Delphi's): 34 x 15, not the file's 120 x 24 }
+  Check((PlainChange = '[Bounds = (16, 16, 34, 15) -> Bounds = (20, 16, 34, 15)]') and
     PlainDesigner.IsInherited(Plain.FindComponent('OkButton')) and LabelDeleted,
     'design load: the designer edits it, one line', PlainChange);
   PlainDesigner.Free;

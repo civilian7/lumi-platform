@@ -629,6 +629,29 @@ uses
   SCUtils;
 {$ENDREGION}
 
+/// <summary>창 없이 GDI 글자 높이를 잰다(화면 DC) — 창이 생긴 뒤 Canvas.TextHeight 와 같은 값.</summary>
+/// <remarks>
+///   자동 크기 라벨이 창(또는 부모 창)이 생기기 전에도 제 높이를 갖게 한다. 폼 파일에서 읽은 높이가
+///   창이 생길 때까지 남던 것(델파이는 놓는 순간·읽는 순간 맞춘다).
+/// </remarks>
+function ScreenTextHeight(AFont: TFont; const AText: string): Integer;
+begin
+  var LDC := GetDC(0);
+  try
+    var LCanvas := TCanvas.Create;
+    try
+      LCanvas.Handle := LDC;
+      LCanvas.Font.Assign(AFont);
+      Result := LCanvas.TextHeight(AText);
+      LCanvas.Handle := 0;
+    finally
+      LCanvas.Free;
+    end;
+  finally
+    ReleaseDC(0, LDC);
+  end;
+end;
+
 /// <summary>링크 라벨의 상태별 글자색.</summary>
 /// <remarks>
 ///   주의: 상태를 <b>인자로</b> 받는 것이 핵심이다 — 전환 애니메이션이 "이전 상태의 색"을
@@ -741,13 +764,17 @@ begin
 
   Inc(LWidth, AutoSizePadWidth);
 
-  { 높이는 창이 있을 때만 GDI 로 잰다 — 창 없이 Canvas 를 만지면
-    EInvalidOperation('has no parent window') 로 생성 자체가 실패한다. }
-  var LHeight := Height;
+  { 높이는 GDI 로 잰다 — 창이 있으면 그 Canvas, 없으면 화면 DC(창 없이 Canvas 를 만지면
+    EInvalidOperation('has no parent window') 로 생성 자체가 실패한다). }
+  var LHeight: Integer;
   if HandleAllocated then
   begin
     Canvas.Font.Assign(Font);
     LHeight := Canvas.TextHeight(LText);
+  end
+  else
+  begin
+    LHeight := ScreenTextHeight(Font, LText);
   end;
 
   SetBounds(Left, Top, LWidth, LHeight);
@@ -900,32 +927,17 @@ begin
   FAutoSizePending := False;
   Inc(LWidth, AutoSizePadWidth);
 
-  { 높이는 부모 창이 있으면 그 캔버스(GDI)로 잰다 — 없으면 실행 중에는 지금 높이를 유지한다. }
-  var LHeight := Height;
+  { 높이는 부모 창이 있으면 그 캔버스(GDI)로, 없으면 화면 DC 로 잰다 — 같은 값이라 놓은 순간·읽는 순간의
+    높이가 창이 생긴 뒤와 같다. }
+  var LHeight: Integer;
   if (Parent <> nil) and Parent.HandleAllocated then
   begin
     Canvas.Font.Assign(Font);
     LHeight := Canvas.TextHeight(LText);
-  end;
-
-  if (csDesigning in ComponentState) and ((Parent = nil) or not Parent.HandleAllocated) then
+  end
+  else
   begin
-    { 주의: 디자이너에서는 부모 창을 기다리지 않고 화면 DC 로 잰다 — 놓은 순간 잰 높이가 .dfm 에 들어가야
-      다시 열 때(Loaded) 잰 높이와 같다. 실행 중에는 지금처럼 부모 창이 생길 때까지 높이를 둔다. }
-    var LDC := GetDC(0);
-    try
-      var LCanvas := TCanvas.Create;
-      try
-        LCanvas.Handle := LDC;
-        LCanvas.Font.Assign(Font);
-        LHeight := LCanvas.TextHeight(LText);
-        LCanvas.Handle := 0;
-      finally
-        LCanvas.Free;
-      end;
-    finally
-      ReleaseDC(0, LDC);
-    end;
+    LHeight := ScreenTextHeight(Font, LText);
   end;
 
   SetBounds(Left, Top, LWidth, LHeight);

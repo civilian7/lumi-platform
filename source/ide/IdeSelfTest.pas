@@ -21,7 +21,7 @@ uses
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
   UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
   Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, SCDbCtrls, TextEditor.SCCodeEditor,
+  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, SCDbCtrls, SCMemTable, TextEditor.SCCodeEditor,
   TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
   SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -722,7 +722,8 @@ begin
       Design.Designer.MoveSelected(4, 0);
       Shell.SaveAll;
       var SavedForm := TFile.ReadAllText(FormFolder + 'Main.form', TEncoding.UTF8);
-      Check('design save', SavedForm = MainFormText.Replace('(16, 48', '(20, 48'),
+      { the edit's height is its density's (SC's Loaded, as in Delphi), not the file's 28 }
+      Check('design save', SavedForm = MainFormText.Replace('(16, 48, 200, 28', Format('(20, 48, 200, %d', [NameEdit.Height])),
         SavedForm.Replace(#10, ' / '));
       { the structure: the form's components; the palette adds to the design }
       var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
@@ -3285,6 +3286,49 @@ begin
     else
       Check('data controls: a data source linked', False, 'not added: ' + SourceAdded + ' / ' + DbEditAdded + ' / ' +
         (if Assigned(SourceComponent) then SourceComponent.ClassName else 'nil'));
+    { the in-memory table: its field definitions and rows text in the form file, open again with those rows
+      (by RTTI: the IDE program does not use Data.DB, see above) }
+    ExecuteCommand('designer.add', '{"class":"TMemTable","x":420,"y":16}');
+    var TableComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
+    if TableComponent is TMemTable then
+    begin
+      var TableName := TableComponent.Name;
+      var Defs := TCollection(GetObjectProp(TableComponent, 'FieldDefs'));
+      var NameDef := Defs.Add;
+      SetStrProp(NameDef, 'Name', 'Name');
+      SetEnumProp(NameDef, 'DataType', 'ftString');
+      SetOrdProp(NameDef, 'Size', 20);
+      var AgeDef := Defs.Add;
+      SetStrProp(AgeDef, 'Name', 'Age');
+      SetEnumProp(AgeDef, 'DataType', 'ftInteger');
+      TMemTable(TableComponent).Rows.Text := '"Kim, Chulsoo",30' + sLineBreak + 'Lee,41';
+      TMemTable(TableComponent).Active := True;
+      NewDesign.Designer.Modified;
+      var TableFormText := NewDesign.Designer.Save;
+      var TableDesignFile := NewDesign.FileName;
+      Shell.FormDesigner.UndoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, TableDesignFile) then NewDesign := Open;
+      Shell.FormDesigner.RedoDesign(NewDesign);
+      for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, TableDesignFile) then NewDesign := Open;
+      var ReadTable := NewDesign.Surface.FindComponent(TableName);
+      var ReadCount := if ReadTable is TMemTable then TMemTable(ReadTable).RecordCount else -1;
+      var ReadFields := '';
+      if ReadTable is TMemTable then
+        for var FieldIndex := 0 to TMemTable(ReadTable).FieldCount - 1 do
+          ReadFields := ReadFields + TMemTable(ReadTable).Fields[FieldIndex].FieldName + ';';
+      Check('memory table: its rows in the form file', TableFormText.Contains('Kim, Chulsoo') and
+        TableFormText.Contains('ftInteger') and TableFormText.Contains('Name = "Age"') and (ReadTable is TMemTable) and
+        TMemTable(ReadTable).Active and (ReadCount = 2) and (TMemTable(ReadTable).FindField('Age') <> nil),
+        Format('count %d, fields %s / %s', [ReadCount,
+        ReadFields, TableFormText.Replace(#10, ' / ')]));
+      for var Step := 1 to 2 do
+      begin
+        Shell.FormDesigner.UndoDesign(NewDesign);
+        for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, TableDesignFile) then NewDesign := Open;
+      end;
+    end
+    else
+      Check('memory table: its rows in the form file', False, 'not added');
     { docking: the structure panel moved to the bottom dock and back }
     Shell.MoveDockPanel('structure', Shell.BottomDock);
     var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;

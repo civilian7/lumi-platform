@@ -831,6 +831,9 @@ type
     { the base forms' components: name=type, for inherited blocks }
     BaseComponents: TStringList;
     Fixups: array of TFixup;
+    { the components made from the file, in order: csLoading while their properties are read, Loaded at the end
+      (as Delphi's reader: a data set's Active waits for its field definitions, a timer's Enabled for its interval) }
+    Created: array of TComponent;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
     procedure CollectNames(ANode: TObjNode);
     { the new components of ANode's tree: name=type }
@@ -1231,8 +1234,12 @@ begin
       var Field: ^TComponent := Root.FieldAddress(ShortString(Child.Name));
       if Assigned(Field) then
         Field^ := Component;
+      { the parent before csLoading: what Delphi's ReadState does (an action joins its list, which its
+        SetParentComponent skips while loading) }
       if Assigned(AParentInstance) then
         TComponentAccess(Component).SetParentComponent(AParentInstance);
+      TComponentAccess(Component).Loading;
+      Created := Created + [Component];
     end;
     WalkProps(ChildClass, Component, Child.Props);
     WalkChildren(Component, Child);
@@ -1372,10 +1379,16 @@ begin
         Walker.CollectNames(Node);
         if Length(Parser.Diags) = 0 then
         begin
-          Walker.WalkProps(ARootClass, ARoot, Node.Props);
-          Walker.WalkChildren(ARoot, Node);
-          if Walker.Apply and (Length(Parser.Diags) = 0) then
-            Walker.ResolveFixups;
+          try
+            Walker.WalkProps(ARootClass, ARoot, Node.Props);
+            Walker.WalkChildren(ARoot, Node);
+            if Walker.Apply and (Length(Parser.Diags) = 0) then
+              Walker.ResolveFixups;
+          finally
+            { references resolved: now each component finishes (Delphi's order, the file's) }
+            for var Made in Walker.Created do
+              TComponentAccess(Made).Loaded;
+          end;
         end;
         { one name in two places: the form file's components and the class's
           published fields agree (the last form of the chain only: a base form
@@ -1720,7 +1733,8 @@ begin
       begin
         var Info := List^[Index];
         var Name := string(Info^.Name);
-        if SameText(Name, 'Name') then
+        { a component's name is its header (Button1: TButton); a collection item's (a field definition's) is a value }
+        if SameText(Name, 'Name') and (AInstance is TComponent) then
           Continue;
         var InLayout := False;
         for var LayoutName in Layout do

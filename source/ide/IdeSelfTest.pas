@@ -25,7 +25,7 @@ uses
   Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
-  Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, Vcl.Mermaid, Insight.Diagram,
+  Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
@@ -2022,6 +2022,24 @@ begin
         (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and
         (GetClass('TCheckLamp') = nil), InstallFailure + Format(' palette %s removed %s', [BoolToStr(LampOnPalette, True),
         BoolToStr(Removed, True)]));
+      { a package stamped as built against another vcl (LumiAbi): not loaded, the message names vcl; stamped with
+        bin's vcl, it would be }
+      var Stale := TPath.Combine(TPath.GetTempPath, 'lumi-abi-' + IntToStr(GetCurrentProcessId) + '.fpl');
+      TFile.Copy(CheckPackage, Stale, True);
+      var VclAbi: TPackageAbi;
+      var VclStamped := ReadPackageAbi(ExtractFilePath(ParamStr(0)) + 'vcl.fpl', VclAbi);
+      var Abi := Default(TPackageAbi);
+      Abi.Own := '0123456789ABCDEF';
+      Abi.Names := ['vcl'];
+      Abi.Abis := ['0000000000000000'];
+      var StaleWritten := WritePackageAbi(Stale, Abi);
+      var StaleFailure := Shell.InstallDesignPackage(Stale);
+      Abi.Abis := [VclAbi.Own];
+      WritePackageAbi(Stale, Abi);
+      var Matching := MismatchedPackages(Stale, [ExtractFilePath(Stale), ExtractFilePath(ParamStr(0))]);
+      DeleteFile(Stale);
+      Check('install packages: built against another vcl', VclStamped and StaleWritten and StaleFailure.Contains('vcl') and
+        (Length(Shell.InstalledPackages) = 0) and (Matching = ''), StaleFailure + ' / ' + Matching);
     end
     else
       Check('install packages', False, 'no out\designpkg\checkpkg.fpl above ' + ParamStr(0));

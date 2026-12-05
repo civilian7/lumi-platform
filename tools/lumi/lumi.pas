@@ -33,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun;
+  Windows, Winsock2, SysUtils, Classes, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
 
 type
   TDiag = record
@@ -1201,6 +1201,73 @@ begin
   end;
 end;
 
+{ a package source's required packages }
+function PackageRequires(const ADpk: string): TStringArray;
+begin
+  Result := nil;
+  var Requires := False;
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(ADpk);
+    for var Line in Lines do
+    begin
+      var Entry := Trim(Line);
+      if SameText(Entry, 'requires') then
+        Requires := True
+      else if Requires and (Entry <> '') and not Entry.StartsWith('{') and not Entry.StartsWith('//') then
+      begin
+        for var Name in Entry.TrimRight([';']).Split([','], TStringSplitOptions.ExcludeEmpty) do
+          Result := Result + [Trim(Name)];
+        if Entry.EndsWith(';') then
+          Break;
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ the source of a package of the platform's (source\rtl, vcl, testing) }
+function PlatformDpk(const APackage: string): string;
+begin
+  for var Folder in ['rtl', 'vcl', 'testing'] do
+  begin
+    Result := PlatformDir + 'source\' + Folder + '\' + APackage + '.dpk';
+    if FileExists(Result) then
+      Exit;
+  end;
+  Result := '';
+end;
+
+{ the platform's packages stamped with their binary interface (LumiAbi): each one's from its units' ppus, then
+  each one's with the ones of the packages it requires }
+function StampPlatformPackages(const APackages: array of string): Boolean;
+begin
+  Result := True;
+  var Own := TStringList.Create;
+  try
+    for var Package in APackages do
+      Own.Values[Package] := UnitsAbi(PackageUnits(PlatformDpk(Package)), [LibDir, LibDir + 'rtl', LibDir + 'base']);
+    for var Package in APackages do
+    begin
+      var Abi := Default(TPackageAbi);
+      Abi.Own := Own.Values[Package];
+      for var Required in PackageRequires(PlatformDpk(Package)) do
+      begin
+        Abi.Names := Abi.Names + [Required];
+        Abi.Abis := Abi.Abis + [Own.Values[Required]];
+      end;
+      if (Abi.Own = '') or not WritePackageAbi(RedistDir + FplName(Package), Abi) then
+      begin
+        AddDiag(RedistDir + FplName(Package), 0, 0, 'error', 'LUMI0008', 'cannot stamp the package''s interface');
+        Result := False;
+      end;
+    end;
+  finally
+    Own.Free;
+  end;
+end;
+
 { ADir and the folders under it with sources (not language files, resources, syntax definitions, data or tools) }
 function SourceTree(const ADir: string): TStringArray;
 begin
@@ -1442,6 +1509,8 @@ begin
       SlimDebugFile(RedistDir + ChangeFileExt(FplName(P), '.dbg'), Before, After);
     end;
   end;
+  if not StampPlatformPackages(All) then
+    Result := False;
   { every package finds what it imports from the others }
   for P in All do
     if not CheckPackageImports(RedistDir + FplName(P), RedistDir) then
@@ -2185,6 +2254,21 @@ begin
         Compiled := RenameFile(DcuDir + ExtractFileName(OutputExe), OutputExe);
         if not Compiled then
           AddDiag(Main, 0, 0, 'error', 'LUMI0002', 'no ' + DcuDir + ExtractFileName(OutputExe));
+      end;
+      { its binary interface and the one of each package it was built against (bin's): the IDE loads it only on
+        the same ones (LumiAbi) }
+      if Compiled then
+      begin
+        var Abi := Default(TPackageAbi);
+        Abi.Own := UnitsAbi(PackageUnits(Main), [DcuDir]);
+        for var Required in PackageRequires(Main) do
+        begin
+          var RequiredAbi: TPackageAbi;
+          Abi.Names := Abi.Names + [Required];
+          Abi.Abis := Abi.Abis + [if ReadPackageAbi(RuntimeDir + FplName(Required), RequiredAbi) then RequiredAbi.Own else ''];
+        end;
+        if (Abi.Own <> '') and not WritePackageAbi(OutputExe, Abi) then
+          AddDiag(Main, 0, 0, 'warning', 'LUMI0008', 'cannot stamp the package''s interface');
       end;
     end
     else

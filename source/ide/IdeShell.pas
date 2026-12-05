@@ -13,7 +13,7 @@ uses
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
-  LumiPe, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
+  LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
@@ -8725,6 +8725,10 @@ begin
   for var Installed in InstalledPackages do
     if SameText(Installed.FileName, AFileName) then
       Exit;
+  { built against the packages it would load with (their stamped interfaces, LumiAbi): beside it, then the IDE's }
+  var Mismatch := MismatchedPackages(AFileName, [ExtractFilePath(AFileName), ExtractFilePath(ParamStr(0))]);
+  if Mismatch <> '' then
+    Exit(Format(SRes(@SPackageAbiMismatch), [ChangeFileExt(ExtractFileName(AFileName), ''), Mismatch]));
   var Package := Default(TInstalledPackage);
   Package.FileName := AFileName;
   try

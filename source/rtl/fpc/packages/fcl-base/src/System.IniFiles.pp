@@ -47,7 +47,7 @@
  *}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit IniFiles;
+unit System.IniFiles;
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$mode objfpc}

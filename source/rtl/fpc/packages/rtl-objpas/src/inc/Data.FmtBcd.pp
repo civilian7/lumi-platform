@@ -137,7 +137,7 @@
 {$endif}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-UNIT FmtBCD;
+UNIT Data.FmtBcd;
 {$ENDIF}
 
 INTERFACE

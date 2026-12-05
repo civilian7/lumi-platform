@@ -13,34 +13,45 @@ program lumilsp;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Process, fpjson, jsonparser, LumiUses;
+  Windows, SysUtils, Classes, Process, Net.Json, LumiUses;
 
 var
   StdIn, StdOut: THandleStream;
   Published: TStringList;   // file URIs that currently carry diagnostics
   LumiExe: string;
 
-function JStr(O: TJSONObject; const AName: string): string;
-var
-  D: TJSONData;
+function JStr(O: TJsonObject; const AName: string): string;
 begin
   Result := '';
-  if O = nil then Exit;
-  D := O.Find(UTF8Encode(AName));
-  if Assigned(D) and (D.JSONType = jtString) then Result := D.AsUnicodeString;
+  if (O <> nil) and (O.Types[AName] = jdtString) then
+    Result := O.S[AName];
 end;
 
-function JInt(O: TJSONObject; const AName: string; ADefault: Integer): Integer;
-var
-  D: TJSONData;
+function JInt(O: TJsonObject; const AName: string; ADefault: Integer): Integer;
 begin
-  D := O.Find(UTF8Encode(AName));
-  if Assigned(D) and (D.JSONType = jtNumber) then Result := D.AsInteger else Result := ADefault;
+  Result := ADefault;
+  if (O <> nil) and (O.Types[AName] in [jdtInt, jdtLong, jdtULong, jdtFloat]) then
+    Result := O.I[AName];
+end;
+
+{ a member that is an object (an array): nil when it is missing or something else - never made by the asking }
+function JObject(O: TJsonObject; const AName: string): TJsonObject;
+begin
+  Result := nil;
+  if (O <> nil) and (O.Types[AName] = jdtObject) then
+    Result := O.O[AName];
+end;
+
+function JArray(O: TJsonObject; const AName: string): TJsonArray;
+begin
+  Result := nil;
+  if (O <> nil) and (O.Types[AName] = jdtArray) then
+    Result := O.A[AName];
 end;
 
 { ---- framing ---- }
 
-function ReadMessage(out AJson: TJSONObject): Boolean;
+function ReadMessage(out AJson: TJsonObject): Boolean;
 var
   Line: RawByteString;
   C: AnsiChar;
@@ -67,41 +78,43 @@ begin
   SetLength(Body, Len);
   if (Len > 0) and (StdIn.Read(Body[1], Len) <> Len) then
     Exit;
-  AJson := TJSONObject(GetJSON(Body));
+  AJson := ParseJsonObject(UTF8Decode(Body));
+  if AJson = nil then
+    AJson := TJsonObject.Create;
   Result := True;
 end;
 
-procedure Send(AJson: TJSONObject);
+procedure Send(AJson: TJsonObject);
 var
   Body, Head: RawByteString;
 begin
-  Body := AJson.AsJSON;
+  Body := AJson.ToUtf8JSON;
   Head := 'Content-Length: ' + RawByteString(IntToStr(Length(Body))) + #13#10#13#10;
   StdOut.WriteBuffer(Head[1], Length(Head));
   StdOut.WriteBuffer(Body[1], Length(Body));
   AJson.Free;
 end;
 
-procedure Reply(AId: TJSONData; AResult: TJSONData);
-var
-  O: TJSONObject;
+{ the answer to a request (its id, a number or a string, as it came): an object, nil for null }
+procedure Reply(ARequest: TJsonObject; AResult: TJsonObject); overload;
 begin
-  O := TJSONObject.Create;
-  O.Add('jsonrpc', '2.0');
-  O.Add('id', AId.Clone);
-  O.Add('result', AResult);
-  Send(O);
+  var Answer := JsonObjectOf(['jsonrpc', '2.0']);
+  Answer['id'] := ARequest['id'];
+  Answer.O['result'] := AResult;
+  Send(Answer);
 end;
 
-procedure Notify(const AMethod: string; AParams: TJSONObject);
-var
-  O: TJSONObject;
+procedure Reply(ARequest: TJsonObject; AResult: TJsonArray); overload;
 begin
-  O := TJSONObject.Create;
-  O.Add('jsonrpc', '2.0');
-  O.Add('method', TJSONString.Create(UTF8Encode(AMethod)));
-  O.Add('params', AParams);
-  Send(O);
+  var Answer := JsonObjectOf(['jsonrpc', '2.0']);
+  Answer['id'] := ARequest['id'];
+  Answer.A['result'] := AResult;
+  Send(Answer);
+end;
+
+procedure Notify(const AMethod: string; AParams: TJsonObject);
+begin
+  Send(JsonObjectOf(['jsonrpc', '2.0', 'method', AMethod, 'params', AParams]));
 end;
 
 { ---- URIs ---- }
@@ -166,15 +179,15 @@ end;
 
 { ---- diagnostics ---- }
 
-function RunLumi(const ADir: string): TJSONObject;
+function RunLumi(const ADir: string): TJsonObject;
 var
   P: TProcess;
-  Buf: TStringStream;
+  Buf: TBytesStream;
   Chunk: array[0..4095] of Byte;
   N: Integer;
 begin
   P := TProcess.Create(nil);
-  Buf := TStringStream.Create('');
+  Buf := TBytesStream.Create;
   try
     P.Executable := LumiExe;
     P.Parameters.Add('build');
@@ -187,7 +200,9 @@ begin
       if N > 0 then Buf.Write(Chunk, N);
     until (N = 0) and not P.Running;
     P.WaitOnExit;
-    Result := TJSONObject(GetJSON(Buf.DataString));
+    Result := ParseJsonObject(TEncoding.UTF8.GetString(Buf.Bytes, 0, Buf.Size));
+    if Result = nil then
+      Result := TJsonObject.Create;
   finally
     Buf.Free;
     P.Free;
@@ -197,12 +212,12 @@ end;
 procedure PublishFor(const ADocPath: string);
 var
   Dir, Uri: string;
-  R: TJSONObject;
-  Diags: TJSONArray;
+  R: TJsonObject;
+  Diags: TJsonArray;
   ByFile: TStringList;
   I, K, L, C: Integer;
-  D, LspDiag, Range, Start, Stop, Params: TJSONObject;
-  Item: TJSONArray;
+  D, LspDiag: TJsonObject;
+  Item: TJsonArray;
 begin
   Dir := ProjectDirOf(ADocPath);
   if Dir = '' then
@@ -211,51 +226,38 @@ begin
   ByFile := TStringList.Create;
   ByFile.OwnsObjects := True;
   try
-    Diags := R.Get('diagnostics', TJSONArray(nil));
+    Diags := JArray(R, 'diagnostics');
     if Assigned(Diags) then
       for I := 0 to Diags.Count - 1 do
       begin
-        D := Diags.Objects[I];
+        D := Diags.O[I];
         Uri := PathToUri(JStr(D, 'file'));
         K := ByFile.IndexOf(Uri);
         if K < 0 then
-          K := ByFile.AddObject(Uri, TJSONArray.Create);
+          K := ByFile.AddObject(Uri, TJsonArray.Create);
         L := JInt(D, 'line', 1) - 1;
         if L < 0 then L := 0;
         C := JInt(D, 'column', 1) - 1;
         if C < 0 then C := 0;
-        Start := TJSONObject.Create(['line', L, 'character', C]);
-        Stop := TJSONObject.Create(['line', L, 'character', C + 1]);
-        Range := TJSONObject.Create(['start', Start, 'end', Stop]);
-        LspDiag := TJSONObject.Create;
-        LspDiag.Add('range', Range);
-        if JStr(D, 'severity') = 'warning' then LspDiag.Add('severity', 2) else LspDiag.Add('severity', 1);
-        LspDiag.Add('code', TJSONString.Create(UTF8Encode(JStr(D, 'code'))));
-        LspDiag.Add('source', 'lumi');
-        LspDiag.Add('message', TJSONString.Create(UTF8Encode(JStr(D, 'message'))));
+        LspDiag := JsonObjectOf(['range', JsonObjectOf(['start', JsonObjectOf(['line', L, 'character', C]),
+          'end', JsonObjectOf(['line', L, 'character', C + 1])]),
+          'severity', if JStr(D, 'severity') = 'warning' then 2 else 1,
+          'code', JStr(D, 'code'), 'source', 'lumi', 'message', JStr(D, 'message')]);
         { lumi's fix rides along, for the code action }
-        if D.Find('fix') is TJSONObject then
-          LspDiag.Add('data', D.Find('fix').Clone);
-        TJSONArray(ByFile.Objects[K]).Add(LspDiag);
+        if JObject(D, 'fix') <> nil then
+          LspDiag.O['data'] := JObject(D, 'fix').Clone;
+        TJsonArray(ByFile.Objects[K]).Add(LspDiag);
       end;
     { clear files that no longer have diagnostics }
     for I := 0 to Published.Count - 1 do
       if ByFile.IndexOf(Published[I]) < 0 then
-      begin
-        Params := TJSONObject.Create;
-        Params.Add('uri', TJSONString.Create(UTF8Encode(Published[I])));
-        Params.Add('diagnostics', TJSONArray.Create);
-        Notify('textDocument/publishDiagnostics', Params);
-      end;
+        Notify('textDocument/publishDiagnostics', JsonObjectOf(['uri', Published[I], 'diagnostics', TJsonArray.Create]));
     Published.Clear;
     for I := 0 to ByFile.Count - 1 do
     begin
-      Item := TJSONArray(ByFile.Objects[I]);
+      Item := TJsonArray(ByFile.Objects[I]);
       ByFile.Objects[I] := nil;
-      Params := TJSONObject.Create;
-      Params.Add('uri', TJSONString.Create(UTF8Encode(ByFile[I])));
-      Params.Add('diagnostics', Item);
-      Notify('textDocument/publishDiagnostics', Params);
+      Notify('textDocument/publishDiagnostics', JsonObjectOf(['uri', ByFile[I], 'diagnostics', Item]));
       Published.Add(ByFile[I]);
     end;
   finally
@@ -266,38 +268,38 @@ end;
 
 { ---- quick fixes: add a missing unit to uses, remove an unused one ---- }
 
-function PosJson(const AText: string; AOffset: Integer): TJSONObject;
+function PosJson(const AText: string; AOffset: Integer): TJsonObject;
 var
   L, C: Integer;
 begin
   OffsetToPos(AText, AOffset, L, C);
-  Result := TJSONObject.Create(['line', L, 'character', C]);
+  Result := JsonObjectOf(['line', L, 'character', C]);
 end;
 
-function CodeActions(AParams: TJSONObject): TJSONArray;
+function CodeActions(AParams: TJsonObject): TJsonArray;
 var
   Uri, Path, Text, AddU, RemoveU, Title: string;
-  Diags: TJSONArray;
-  D, Fix, Edit, Changes, Action: TJSONObject;
+  Diags: TJsonArray;
+  D, Fix, Edit, Changes: TJsonObject;
   I: Integer;
   E: TTextEdit;
   Ok, Bom: Boolean;
 begin
-  Result := TJSONArray.Create;
-  Uri := JStr(TJSONObject(AParams.FindPath('textDocument')), 'uri');
+  Result := TJsonArray.Create;
+  Uri := JStr(JObject(AParams, 'textDocument'), 'uri');
   Path := UriToPath(Uri);
   if not FileExists(Path) then
     Exit;
   Text := ReadSource(Path, Bom);
-  Diags := TJSONArray(AParams.FindPath('context.diagnostics'));
+  Diags := JArray(JObject(AParams, 'context'), 'diagnostics');
   if not Assigned(Diags) then
     Exit;
   for I := 0 to Diags.Count - 1 do
   begin
-    D := Diags.Objects[I];
-    if not (D.Find('data') is TJSONObject) then
+    D := Diags.O[I];
+    Fix := JObject(D, 'data');
+    if Fix = nil then
       Continue;
-    Fix := TJSONObject(D.Find('data'));
     AddU := JStr(Fix, 'addUses');
     RemoveU := JStr(Fix, 'removeUses');
     if AddU <> '' then
@@ -314,17 +316,12 @@ begin
       Ok := False;
     if not Ok then
       Continue;
-    Edit := TJSONObject.Create(['range', TJSONObject.Create(['start', PosJson(Text, E.Start),
-      'end', PosJson(Text, E.Start + E.Length)]), 'newText', TJSONString.Create(UTF8Encode(E.Text))]);
-    Changes := TJSONObject.Create;
-    Changes.Add(UTF8Encode(Uri), TJSONArray.Create([Edit]));
-    Action := TJSONObject.Create;
-    Action.Add('title', TJSONString.Create(UTF8Encode(Title)));
-    Action.Add('kind', 'quickfix');
-    Action.Add('isPreferred', True);
-    Action.Add('diagnostics', TJSONArray.Create([D.Clone]));
-    Action.Add('edit', TJSONObject.Create(['changes', Changes]));
-    Result.Add(Action);
+    Edit := JsonObjectOf(['range', JsonObjectOf(['start', PosJson(Text, E.Start),
+      'end', PosJson(Text, E.Start + E.Length)]), 'newText', E.Text]);
+    Changes := TJsonObject.Create;
+    Changes.A[Uri] := JsonArrayOf([Edit]);
+    Result.Add(JsonObjectOf(['title', Title, 'kind', 'quickfix', 'isPreferred', True,
+      'diagnostics', JsonArrayOf([D.Clone]), 'edit', JsonObjectOf(['changes', Changes])]));
   end;
 end;
 
@@ -369,7 +366,7 @@ begin
   TDocText(Docs.Objects[Index]).Text := AText;
 end;
 
-function LoadSchema(const ADocPath: string): TJSONObject;
+function LoadSchema(const ADocPath: string): TJsonObject;
 begin
   Result := nil;
   var Dir := ProjectDirOf(ADocPath);
@@ -381,60 +378,52 @@ begin
   var Lines := TStringList.Create;
   try
     Lines.LoadFromFile(SchemaFile, TEncoding.UTF8);
-    var Data := GetJSON(UTF8Encode(Lines.Text));
-    if Data is TJSONObject then
-      Result := TJSONObject(Data)
-    else
-      Data.Free;
+    Result := ParseJsonObject(Lines.Text);
   finally
     Lines.Free;
   end;
 end;
 
-function SchemaClass(ASchema: TJSONObject; const AName: string): TJSONObject;
+function SchemaClass(ASchema: TJsonObject; const AName: string): TJsonObject;
 begin
   Result := nil;
-  var Classes := ASchema.Find('classes');
-  if (AName <> '') and (Classes is TJSONObject) and (TJSONObject(Classes).Find(UTF8Encode(AName)) is TJSONObject) then
-    Result := TJSONObject(TJSONObject(Classes).Find(UTF8Encode(AName)));
+  if AName <> '' then
+    Result := JObject(JObject(ASchema, 'classes'), AName);
 end;
 
-function SchemaProp(ASchema: TJSONObject; const AClassName, AProp: string): TJSONObject;
+function SchemaProp(ASchema: TJsonObject; const AClassName, AProp: string): TJsonObject;
 begin
   Result := nil;
-  var ClassInfo := SchemaClass(ASchema, AClassName);
-  if ClassInfo = nil then
-    Exit;
-  var Props := ClassInfo.Find('props');
-  if Props is TJSONArray then
-    for var Index := 0 to TJSONArray(Props).Count - 1 do
-      if SameText(JStr(TJSONArray(Props).Objects[Index], 'name'), AProp) then
-        Exit(TJSONArray(Props).Objects[Index]);
+  var Props := JArray(SchemaClass(ASchema, AClassName), 'props');
+  if Props <> nil then
+    for var Index := 0 to Props.Count - 1 do
+      if SameText(JStr(Props.O[Index], 'name'), AProp) then
+        Exit(Props.O[Index]);
 end;
 
 { is AClass one of the forms? }
-function IsFormClass(ASchema: TJSONObject; const AClass: string): Boolean;
+function IsFormClass(ASchema: TJsonObject; const AClass: string): Boolean;
 begin
   Result := False;
-  var Forms := ASchema.Find('forms');
-  if Forms is TJSONArray then
-    for var Index := 0 to TJSONArray(Forms).Count - 1 do
-      if SameText(JStr(TJSONArray(Forms).Objects[Index], 'class'), AClass) then
+  var Forms := JArray(ASchema, 'forms');
+  if Forms <> nil then
+    for var Index := 0 to Forms.Count - 1 do
+      if SameText(JStr(Forms.O[Index], 'class'), AClass) then
         Exit(True);
 end;
 
 { the class of a component field of the form class (an inherited block) }
-function FieldClass(ASchema: TJSONObject; const AFormClass, AField: string): string;
+function FieldClass(ASchema: TJsonObject; const AFormClass, AField: string): string;
 begin
   Result := '';
-  var Forms := ASchema.Find('forms');
-  if not (Forms is TJSONArray) then
+  var Forms := JArray(ASchema, 'forms');
+  if Forms = nil then
     Exit;
-  for var Index := 0 to TJSONArray(Forms).Count - 1 do
+  for var Index := 0 to Forms.Count - 1 do
   begin
-    var Form := TJSONArray(Forms).Objects[Index];
-    if SameText(JStr(Form, 'class'), AFormClass) and (Form.Find('fields') is TJSONObject) then
-      Exit(JStr(TJSONObject(Form.Find('fields')), AField));
+    var Form := Forms.O[Index];
+    if SameText(JStr(Form, 'class'), AFormClass) and (JObject(Form, 'fields') <> nil) then
+      Exit(JStr(JObject(Form, 'fields'), AField));
   end;
 end;
 
@@ -446,7 +435,7 @@ end;
 { The classes of the blocks open before the text's end (innermost last; ''
   where not known, '[' for a [ ] list); ARoot gets the form's class.
   Strings and comments are skipped. }
-function OpenBlocks(const AText: string; ASchema: TJSONObject; out ARoot: string): TStringList;
+function OpenBlocks(const AText: string; ASchema: TJsonObject; out ARoot: string): TStringList;
 begin
   Result := TStringList.Create;
   ARoot := '';
@@ -546,10 +535,9 @@ begin
   end;
 end;
 
-function Item(const ALabel: string; AKind: Integer; const ADetail: string): TJSONObject;
+function Item(const ALabel: string; AKind: Integer; const ADetail: string): TJsonObject;
 begin
-  Result := TJSONObject.Create(['label', TJSONString.Create(UTF8Encode(ALabel)), 'kind', AKind,
-    'detail', TJSONString.Create(UTF8Encode(ADetail))]);
+  Result := JsonObjectOf(['label', ALabel, 'kind', AKind, 'detail', ADetail]);
 end;
 
 const
@@ -560,11 +548,11 @@ const
   KindReference = 18;
   KindSnippet = 15;
 
-function Completion(AParams: TJSONObject): TJSONObject;
+function Completion(AParams: TJsonObject): TJsonObject;
 begin
-  var Items := TJSONArray.Create;
-  Result := TJSONObject.Create(['isIncomplete', False, 'items', Items]);
-  var Uri := JStr(TJSONObject(AParams.FindPath('textDocument')), 'uri');
+  var Items := TJsonArray.Create;
+  Result := JsonObjectOf(['isIncomplete', False, 'items', Items]);
+  var Uri := JStr(JObject(AParams, 'textDocument'), 'uri');
   if not SameText(ExtractFileExt(UriToPath(Uri)), '.form') then
     Exit;
   var Schema := LoadSchema(UriToPath(Uri));
@@ -572,8 +560,8 @@ begin
     Exit;
   try
     var Text := DocText(Uri).Replace(#13, '');
-    var LineIndex := JInt(TJSONObject(AParams.FindPath('position')), 'line', 0);
-    var Column := JInt(TJSONObject(AParams.FindPath('position')), 'character', 0);
+    var LineIndex := JInt(JObject(AParams, 'position'), 'line', 0);
+    var Column := JInt(JObject(AParams, 'position'), 'character', 0);
     var Lines := Text.Split([#10]);
     if LineIndex > High(Lines) then
       Exit;
@@ -601,10 +589,10 @@ begin
         var Kind := JStr(Prop, 'kind');
         if (Kind = 'enum') or (Kind = 'set') then
         begin
-          var Values := Prop.Find('values');
-          if Values is TJSONArray then
-            for var Index := 0 to TJSONArray(Values).Count - 1 do
-              Items.Add(Item(TJSONArray(Values).Strings[Index], KindEnumMember, PropName));
+          var Values := JArray(Prop, 'values');
+          if Values <> nil then
+            for var Index := 0 to Values.Count - 1 do
+              Items.Add(Item(Values.S[Index], KindEnumMember, PropName));
         end
         else if Kind = 'boolean' then
         begin
@@ -629,15 +617,15 @@ begin
       else if Colon > 0 then
       begin
         { a new component: Name: | }
-        var Classes := Schema.Find('classes');
-        if Classes is TJSONObject then
-          for var Index := 0 to TJSONObject(Classes).Count - 1 do
-            if (TJSONObject(Classes).Items[Index] is TJSONObject) and
-              TJSONObject(TJSONObject(Classes).Items[Index]).Get('component', False) and
-              { a form is not placed on another form }
-              (IsFormClass(Schema, UTF8Decode(TJSONObject(Classes).Names[Index])) = False) then
-              Items.Add(Item(UTF8Decode(TJSONObject(Classes).Names[Index]), KindClass,
-                JStr(TJSONObject(TJSONObject(Classes).Items[Index]), 'parent')));
+        var Classes := JObject(Schema, 'classes');
+        if Classes <> nil then
+          for var Index := 0 to Classes.Count - 1 do
+          begin
+            var ClassInfo := JObject(Classes, Classes.Names[Index]);
+            { a form is not placed on another form }
+            if (ClassInfo <> nil) and ClassInfo.B['component'] and not IsFormClass(Schema, Classes.Names[Index]) then
+              Items.Add(Item(Classes.Names[Index], KindClass, JStr(ClassInfo, 'parent')));
+          end;
       end
       else if (Current <> '') and (Current <> '[') then
       begin
@@ -645,12 +633,12 @@ begin
         var ClassInfo := SchemaClass(Schema, Current);
         if ClassInfo = nil then
           Exit;
-        var Props := ClassInfo.Find('props');
+        var Props := JArray(ClassInfo, 'props');
         var HasBounds := 0;
-        if Props is TJSONArray then
-          for var Index := 0 to TJSONArray(Props).Count - 1 do
+        if Props <> nil then
+          for var Index := 0 to Props.Count - 1 do
           begin
-            var Prop := TJSONArray(Props).Objects[Index];
+            var Prop := Props.O[Index];
             var PropName := JStr(Prop, 'name');
             if SameText(PropName, 'Name') then
               Continue;
@@ -674,15 +662,14 @@ end;
 { ---- go to definition in form files: an event's handler in the unit, a
   referenced component's declaration in the form file ---- }
 
-function LocationJson(const APath: string; ALine, AColumn: Integer): TJSONObject;
+function LocationJson(const APath: string; ALine, AColumn: Integer): TJsonObject;
 begin
-  var Position := TJSONObject.Create(['line', ALine, 'character', AColumn]);
-  Result := TJSONObject.Create(['uri', TJSONString.Create(UTF8Encode(PathToUri(APath))),
-    'range', TJSONObject.Create(['start', Position, 'end', Position.Clone])]);
+  var Position := JsonObjectOf(['line', ALine, 'character', AColumn]);
+  Result := JsonObjectOf(['uri', PathToUri(APath), 'range', JsonObjectOf(['start', Position, 'end', Position.Clone])]);
 end;
 
 { "procedure TClass.AMethod" in the project's units, for AClass and its ancestors }
-function FindHandler(ASchema: TJSONObject; const AProjectDir, AClass, AMethod: string): TJSONObject;
+function FindHandler(ASchema: TJsonObject; const AProjectDir, AClass, AMethod: string): TJsonObject;
 begin
   Result := nil;
   var Candidates := TStringList.Create;
@@ -725,10 +712,11 @@ begin
   end;
 end;
 
-function Definition(AParams: TJSONObject): TJSONData;
+{ the place (nil: none, null) }
+function Definition(AParams: TJsonObject): TJsonObject;
 begin
-  Result := TJSONNull.Create;
-  var Uri := JStr(TJSONObject(AParams.FindPath('textDocument')), 'uri');
+  Result := nil;
+  var Uri := JStr(JObject(AParams, 'textDocument'), 'uri');
   var Path := UriToPath(Uri);
   if not SameText(ExtractFileExt(Path), '.form') then
     Exit;
@@ -737,7 +725,7 @@ begin
     Exit;
   try
     var Lines := DocText(Uri).Replace(#13, '').Split([#10]);
-    var LineIndex := JInt(TJSONObject(AParams.FindPath('position')), 'line', 0);
+    var LineIndex := JInt(JObject(AParams, 'position'), 'line', 0);
     if LineIndex > High(Lines) then
       Exit;
     { Name = Value: the word after = is what the cursor names }
@@ -761,12 +749,7 @@ begin
         Exit;
       if JStr(Prop, 'kind') = 'event' then
       begin
-        var Found := FindHandler(Schema, ProjectDirOf(Path), Root, Value);
-        if Assigned(Found) then
-        begin
-          Result.Free;
-          Result := Found;
-        end;
+        Result := FindHandler(Schema, ProjectDirOf(Path), Root, Value);
       end
       else if JStr(Prop, 'kind') = 'reference' then
         for var Index := 0 to High(Lines) do
@@ -774,11 +757,7 @@ begin
           var Declaration := TrimLeft(Lines[Index]);
           if Declaration.StartsWith(Value) and (Length(Declaration) > Length(Value)) and
             (Trim(Copy(Declaration, Length(Value) + 1, MaxInt)).StartsWith(':')) then
-          begin
-            Result.Free;
-            Result := LocationJson(Path, Index, Length(Lines[Index]) - Length(Declaration));
-            Exit;
-          end;
+            Exit(LocationJson(Path, Index, Length(Lines[Index]) - Length(Declaration)));
         end;
     finally
       Blocks.Free;
@@ -791,11 +770,11 @@ end;
 { ---- dispatch ---- }
 
 var
-  Msg: TJSONObject;
+  Msg: TJsonObject;
   Method: string;
-  Caps, Sync, Info: TJSONObject;
+  Caps: TJsonObject;
   ShutdownRequested: Boolean;
-  Doc: TJSONObject;
+  Doc: TJsonObject;
 begin
   StdIn := THandleStream.Create(GetStdHandle(STD_INPUT_HANDLE));
   StdOut := THandleStream.Create(GetStdHandle(STD_OUTPUT_HANDLE));
@@ -810,50 +789,49 @@ begin
       if Method = 'initialize' then
       begin
         { full text on change: completion reads the editor's text }
-        Sync := TJSONObject.Create(['openClose', True, 'change', 1, 'save', TJSONObject.Create(['includeText', False])]);
-        Caps := TJSONObject.Create(['textDocumentSync', Sync,
+        Caps := JsonObjectOf([
+          'textDocumentSync', JsonObjectOf(['openClose', True, 'change', 1, 'save', JsonObjectOf(['includeText', False])]),
           'definitionProvider', True,
-          'completionProvider', TJSONObject.Create(['triggerCharacters', TJSONArray.Create([' ', '=', ':', '[', ','])]),
-          'codeActionProvider', TJSONObject.Create(['codeActionKinds', TJSONArray.Create(['quickfix'])])]);
-        Info := TJSONObject.Create(['name', 'lumilsp', 'version', '0.1']);
-        Reply(Msg.Find('id'), TJSONObject.Create(['capabilities', Caps, 'serverInfo', Info]));
+          'completionProvider', JsonObjectOf(['triggerCharacters', JsonArrayOf([' ', '=', ':', '[', ','])]),
+          'codeActionProvider', JsonObjectOf(['codeActionKinds', JsonArrayOf(['quickfix'])])]);
+        Reply(Msg, JsonObjectOf(['capabilities', Caps, 'serverInfo', JsonObjectOf(['name', 'lumilsp', 'version', '0.1'])]));
       end
       else if Method = 'shutdown' then
       begin
         ShutdownRequested := True;
-        Reply(Msg.Find('id'), TJSONNull.Create);
+        Reply(Msg, TJsonObject(nil));
       end
       else if Method = 'exit' then
         Break
       else if (Method = 'textDocument/didOpen') or (Method = 'textDocument/didSave') then
       begin
-        Doc := TJSONObject(Msg.FindPath('params.textDocument'));
-        if Assigned(Doc) and (Doc.Find('text') is TJSONString) then
+        Doc := JObject(JObject(Msg, 'params'), 'textDocument');
+        if Assigned(Doc) and (Doc.Types['text'] = jdtString) then
           SetDocText(JStr(Doc, 'uri'), JStr(Doc, 'text'));
         if Assigned(Doc) then
           PublishFor(UriToPath(JStr(Doc, 'uri')));
       end
       else if Method = 'textDocument/didChange' then
       begin
-        Doc := TJSONObject(Msg.FindPath('params.textDocument'));
-        var Changes := Msg.FindPath('params.contentChanges');
-        if Assigned(Doc) and (Changes is TJSONArray) and (TJSONArray(Changes).Count > 0) then
-          SetDocText(JStr(Doc, 'uri'), JStr(TJSONArray(Changes).Objects[TJSONArray(Changes).Count - 1], 'text'));
+        Doc := JObject(JObject(Msg, 'params'), 'textDocument');
+        var Changes := JArray(JObject(Msg, 'params'), 'contentChanges');
+        if Assigned(Doc) and Assigned(Changes) and (Changes.Count > 0) then
+          SetDocText(JStr(Doc, 'uri'), JStr(Changes.O[Changes.Count - 1], 'text'));
       end
       else if Method = 'textDocument/didClose' then
       begin
-        Doc := TJSONObject(Msg.FindPath('params.textDocument'));
+        Doc := JObject(JObject(Msg, 'params'), 'textDocument');
         if Assigned(Doc) and (Docs.IndexOf(JStr(Doc, 'uri')) >= 0) then
           Docs.Delete(Docs.IndexOf(JStr(Doc, 'uri')));
       end
       else if Method = 'textDocument/definition' then
-        Reply(Msg.Find('id'), Definition(TJSONObject(Msg.Find('params'))))
+        Reply(Msg, Definition(JObject(Msg, 'params')))
       else if Method = 'textDocument/completion' then
-        Reply(Msg.Find('id'), Completion(TJSONObject(Msg.Find('params'))))
+        Reply(Msg, Completion(JObject(Msg, 'params')))
       else if Method = 'textDocument/codeAction' then
-        Reply(Msg.Find('id'), CodeActions(TJSONObject(Msg.Find('params'))))
-      else if Assigned(Msg.Find('id')) then
-        Reply(Msg.Find('id'), TJSONNull.Create);
+        Reply(Msg, CodeActions(JObject(Msg, 'params')))
+      else if Msg.Contains('id') then
+        Reply(Msg, TJsonObject(nil));
     finally
       Msg.Free;
     end;

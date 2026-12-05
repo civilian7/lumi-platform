@@ -7430,7 +7430,7 @@ type
     pSymbolPathNonExist: PWSTR;
   end;
   EXCEPTION_RECORD = record
-    ExceptionCode: NTSTATUS;
+    ExceptionCode: Cardinal;  { NTSTATUS in the metadata }
     ExceptionFlags: Cardinal;
     ExceptionRecord: PEXCEPTION_RECORD;
     ExceptionAddress: Pointer;
@@ -7583,7 +7583,7 @@ type
       1: (PhysicalMemoryBlockBuffer: array[0..699] of Byte;);
   end;
   EXCEPTION_RECORD32 = record
-    ExceptionCode: NTSTATUS;
+    ExceptionCode: Cardinal;  { NTSTATUS in the metadata }
     ExceptionFlags: Cardinal;
     ExceptionRecord: Cardinal;
     ExceptionAddress: Cardinal;
@@ -7646,7 +7646,7 @@ type
       1: (PhysicalMemoryBlockBuffer: array[0..699] of Byte;);
   end;
   EXCEPTION_RECORD64 = record
-    ExceptionCode: NTSTATUS;
+    ExceptionCode: Cardinal;  { NTSTATUS in the metadata }
     ExceptionFlags: Cardinal;
     ExceptionRecord: UInt64;
     ExceptionAddress: UInt64;

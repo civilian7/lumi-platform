@@ -20,7 +20,7 @@
 
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit MaskUtils;
+unit System.MaskUtils;
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$mode objfpc}{$H+}

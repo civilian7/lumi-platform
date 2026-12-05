@@ -18,7 +18,7 @@
     but WITHOUT ANY WARRANTY; without even the implied warranty of
     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. }
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Character;
+unit System.Character;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

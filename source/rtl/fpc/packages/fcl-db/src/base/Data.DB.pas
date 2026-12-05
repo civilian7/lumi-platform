@@ -15,7 +15,7 @@
 
  **********************************************************************}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit DB;
+unit Data.DB;
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$mode objfpc}
@@ -2554,7 +2554,7 @@ implementation
 {$IFDEF FPC_DOTTEDUNITS}
 uses Data.Consts,System.TypInfo;
 {$ELSE FPC_DOTTEDUNITS}
-uses dbconst,typinfo;
+uses DBConsts,typinfo;
 {$ENDIF FPC_DOTTEDUNITS}
 
 { ---------------------------------------------------------------------

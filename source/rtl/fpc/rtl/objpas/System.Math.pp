@@ -52,7 +52,7 @@
 {$ENDIF}
 {$GOTO on}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Math;
+unit System.Math;
 {$ENDIF FPC_DOTTEDUNITS}
 interface
 

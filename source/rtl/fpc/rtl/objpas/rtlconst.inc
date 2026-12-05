@@ -13,7 +13,7 @@
  **********************************************************************}
 {$mode objfpc}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit RtlConsts;
+unit System.RTLConsts;
 {$ENDIF}
 
 interface

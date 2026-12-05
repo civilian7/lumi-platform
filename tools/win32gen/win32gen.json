@@ -102,8 +102,14 @@
   "fieldAliases": { "NOTIFYICONDATAW": { "Wnd": "hWnd" },
     "MULTI_QI": { "IID": "pIID", "Itf": "pItf" },
     "EXCEPINFO": { "Source": "bstrSource", "Description": "bstrDescription", "HelpFile": "bstrHelpFile" } },
-  // POINTER_32 members (the 32-bit interop structures of iphlpapi): 4 bytes, the metadata has a pointer
-  "fieldTypes": { "IP_OPTION_INFORMATION32": { "OptionsData": "Cardinal" }, "ICMP_ECHO_REPLY32": { "Data": "Cardinal" } },
+  // POINTER_32 members (the 32-bit interop structures of iphlpapi): 4 bytes, the metadata has a pointer;
+  // ExceptionCode a DWORD as in the SDK's winnt.h and Delphi (the metadata's NTSTATUS is signed: a comparison with
+  // $E0465043 or $C0000005 would never hold)
+  "fieldTypes": { "IP_OPTION_INFORMATION32": { "OptionsData": "Cardinal" }, "ICMP_ECHO_REPLY32": { "Data": "Cardinal" },
+    "EXCEPTION_RECORD": { "ExceptionCode": "Cardinal" }, "EXCEPTION_RECORD32": { "ExceptionCode": "Cardinal" },
+    "EXCEPTION_RECORD64": { "ExceptionCode": "Cardinal" } },
+  // NTSTATUS constants as Delphi has them (STATUS_*, EXCEPTION_*: DWORD) - they compare with ExceptionCode
+  "constantTypes": { "NTSTATUS": "Cardinal" },
   // DECLSPEC_ALIGN that the metadata leaves out (found by the MSVC size check)
   "align": {
     "SLIST_ENTRY": { "alignment": 16, "padding": "_Padding: Pointer;" },

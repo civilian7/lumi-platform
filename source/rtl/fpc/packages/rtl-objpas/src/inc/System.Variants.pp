@@ -24,7 +24,7 @@
 {$define VARIANTINLINE}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Variants;
+unit System.Variants;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

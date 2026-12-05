@@ -15,7 +15,7 @@
 {$H+}
 {$inline on}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit ComConst;
+unit System.Win.ComConst;
 {$ENDIF FPC_DOTTEDUNITS}
 
   interface

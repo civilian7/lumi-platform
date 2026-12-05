@@ -15,7 +15,7 @@
 
  **********************************************************************}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit SysUtils;
+unit System.SysUtils;
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$MODE objfpc}

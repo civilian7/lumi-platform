@@ -24,7 +24,7 @@
 {$endif}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-Unit varutils;
+Unit System.VarUtils;
 {$ENDIF}
 
 Interface

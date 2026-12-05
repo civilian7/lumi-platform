@@ -26,6 +26,53 @@ SYSTEM_LEVEL = {'system', 'objpas', 'sysinit', 'sysdelay', 'fpintres', 'mormot.c
 # bindings): its copies of FPC's units use those, though the toolchain's ppus (read here) still name these
 REPLACED = {'windows', 'messages', 'activex', 'commctrl', 'commdlg', 'dwmapi', 'multimon', 'ole2', 'shellapi',
             'shlobj', 'tlhelp32', 'uxtheme', 'winspool'}
+# FPC's units under the names Delphi gives them: the copy's file and its unit line carry the platform's name
+# (System.SysUtils), and Delphi's unit scopes (-FNSystem, -FNSystem.Win, -FNData) find a bare SysUtils there -
+# in the platform's code and in FPC's own uses clauses alike. Units Delphi has no counterpart of keep FPC's
+# names (lnfodwrf, fgl, md5, ...): the compiler adds some of them by name (-gl's lnfodwrf).
+RENAMES = {
+    'character': 'System.Character', 'classes': 'System.Classes', 'contnrs': 'System.Contnrs',
+    'dateutils': 'System.DateUtils', 'inifiles': 'System.IniFiles', 'maskutils': 'System.MaskUtils',
+    'math': 'System.Math', 'rtlconsts': 'System.RTLConsts', 'rtti': 'System.Rtti', 'strutils': 'System.StrUtils',
+    'syncobjs': 'System.SyncObjs', 'sysconst': 'System.SysConst', 'sysutils': 'System.SysUtils',
+    'types': 'System.Types', 'typinfo': 'System.TypInfo', 'variants': 'System.Variants',
+    'varutils': 'System.VarUtils', 'comconst': 'System.Win.ComConst', 'comobj': 'System.Win.ComObj',
+    'registry': 'System.Win.Registry', 'db': 'Data.DB', 'dbconst': 'Data.DBConsts', 'fmtbcd': 'Data.FmtBcd'}
+# generics.collections and generics.defaults keep FPC's names: under System.Generics.* the compiler does not take
+# a class for an interface it implements across them (TDictionary<K, V>.Create(TIStringComparer.Ordinal) - see
+# docs\compiler-backlog.md); source\rtl\System.Generics.Collections and .Defaults pass them on (uses export).
+FROM_PLATFORM = {v.lower(): k for k, v in RENAMES.items()}
+LIST_HEADER = '# the toolchain units the platform uses (rtlimport scan): unit<TAB>toolchain package<TAB>platform name'
+
+
+def platform_name(unit):
+    return RENAMES.get(unit, unit)
+
+
+def renamed_copy(rel, unit):
+    """the unit's main file under the platform's name, its unit line too (FPC's copy: the non-dotted branch)"""
+    folder, name = rel.rsplit('/', 1)
+    new_rel = folder + '/' + RENAMES[unit] + os.path.splitext(name)[1]
+    old, new = os.path.join(TARGET, rel), os.path.join(TARGET, new_rel)
+    if os.path.exists(old) and not os.path.exists(new):
+        if subprocess.run(['git', '-C', PLATFORM, 'mv', old, new], capture_output=True).returncode != 0:
+            os.replace(old, new)
+    # the unit line: in the file, or in the file it includes for its body (dateutils.pp: {$I dateutil.inc})
+    candidates = [new]
+    if os.path.exists(new):
+        text = open(new, 'rb').read().decode('utf-8', errors='surrogateescape')
+        candidates += [os.path.join(os.path.dirname(new), name.strip())
+                       for name in re.findall(r'(?i)\{\$I(?:nclude)?\s+([^}]+)\}', text)]
+    for path in candidates:
+        if not os.path.exists(path):
+            continue
+        data = open(path, 'rb').read().decode('utf-8', errors='surrogateescape')
+        data, count = re.subn(r'(?im)^(\s*unit\s+)' + re.escape(unit) + r'(\s*;)', r'\g<1>' + RENAMES[unit] + r'\g<2>',
+                              data, count=1)
+        if count:
+            open(path, 'wb').write(data.encode('utf-8', errors='surrogateescape'))
+            break
+    return new_rel
 
 
 def ppudump(path, flags='-Vhim'):
@@ -73,7 +120,8 @@ def scan():
                     todo += [w.lower() for w in re.findall(r'[\w.]+', m.group(1)) if w.lower() != 'in']
     with ThreadPoolExecutor(16) as pool:
         while todo:
-            batch = [u for u in dict.fromkeys(todo) if u not in seen]
+            batch = [FROM_PLATFORM.get(u, u) for u in dict.fromkeys(todo)]
+            batch = [u for u in dict.fromkeys(batch) if u not in seen]
             todo = []
             # a name the unit scopes complete (-FNSystem: Masks is System.Masks)
             batch = [u if (u in tc or u in mine or 'system.' + u not in tc) else 'system.' + u for u in batch]
@@ -93,9 +141,9 @@ def scan():
     units = sorted(u for u, p in seen.items() if u in tc and u not in own and u not in SYSTEM_LEVEL
                    and u not in REPLACED)
     with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('# the toolchain units the platform uses (rtlimport scan): unit<TAB>toolchain package\n')
+        f.write(LIST_HEADER + '\n')
         for u in units:
-            f.write('%s\t%s\n' % (u, os.path.basename(os.path.dirname(tc[u]))))
+            f.write('%s\t%s\t%s\n' % (u, os.path.basename(os.path.dirname(tc[u])), platform_name(u)))
     print(len(units), 'units ->', LIST)
 
 
@@ -119,7 +167,7 @@ def roots(package):
 
 def import_units():
     tc = toolchain_ppus()
-    units = [l.split('\t') for l in open(LIST, encoding='utf-8').read().splitlines() if l and not l.startswith('#')]
+    units = [l.split('\t')[:2] for l in open(LIST, encoding='utf-8').read().splitlines() if l and not l.startswith('#')]
     # a file already here is the platform's (it may have been changed since: git has its history) and stays;
     # import only adds what is missing. --fresh starts over from the toolchain's sources.
     if '--fresh' in sys.argv and os.path.isdir(TARGET):
@@ -146,6 +194,9 @@ def import_units():
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.copy2(os.path.join(MOON, rel), dst)
                 copied.add(rel)
+        if unit in RENAMES and files:
+            files[0] = renamed_copy(files[0], unit)
+            copied.add(files[0])
         manifest.append('%s\t%s\t%s' % (unit, package, ' '.join(files)))
     with open(os.path.join(TARGET, 'manifest.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(manifest) + '\n')
@@ -163,5 +214,27 @@ def import_units():
         print('  ', p)
 
 
+def rename_units():
+    """the copies already here under the platform's names (RENAMES): their files, manifest.txt, units.txt"""
+    manifest_path = os.path.join(TARGET, 'manifest.txt')
+    lines = open(manifest_path, encoding='utf-8').read().splitlines()
+    for i, line in enumerate(lines):
+        parts = line.split('\t')
+        if line.startswith('#') or len(parts) < 3 or parts[0] not in RENAMES:
+            continue
+        files = parts[2].split(' ')
+        files[0] = renamed_copy(files[0], parts[0])
+        lines[i] = '\t'.join(parts[:2] + [' '.join(files)])
+    with open(manifest_path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    out = [LIST_HEADER]
+    for l in open(LIST, encoding='utf-8').read().splitlines():
+        if l and not l.startswith('#'):
+            u, package = l.split('\t')[:2]
+            out.append('%s\t%s\t%s' % (u, package, platform_name(u)))
+    with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(out) + '\n')
+
+
 if __name__ == '__main__':
-    {'scan': scan, 'import': import_units}[sys.argv[1]]()
+    {'scan': scan, 'import': import_units, 'rename': rename_units}[sys.argv[1]]()

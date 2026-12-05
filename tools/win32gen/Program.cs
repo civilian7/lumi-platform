@@ -216,6 +216,9 @@ sealed class Config
     /// A field's Pascal type where the metadata's is not the C layout: structure -> { field: type }
     /// (a POINTER_32 member of the 32-bit interop structures is 4 bytes; the metadata keeps a pointer)
     public Dictionary<string, Dictionary<string, string>> FieldTypes { get; set; } = new();
+    /// The type a constant of a metadata type is given instead (NTSTATUS -> Cardinal: Delphi's STATUS_* and
+    /// EXCEPTION_* are DWORD, so they compare with a DWORD code); a negative value is written as its bits.
+    public Dictionary<string, string> ConstantTypes { get; set; } = new();
 }
 
 sealed class AlignFix
@@ -1356,10 +1359,17 @@ sealed class Gen
             var dv = f.GetDefaultValue();
             if (!dv.IsNil)
             {
-                var lit = Literal(R.GetConstant(dv), pasType);
+                var constant = R.GetConstant(dv);
+                var lit = Literal(constant, pasType);
                 if (lit != null)
                 {
                     bool typed = ft is NamedTy nt && !nt.Def.IsNil;
+                    if (typed && C.ConstantTypes.TryGetValue(pasType, out var retyped))
+                    {
+                        if (constant.TypeCode == ConstantTypeCode.Int32 && lit.StartsWith("-"))
+                            lit = "$" + unchecked((uint)int.Parse(lit, CultureInfo.InvariantCulture)).ToString("X8");
+                        pasType = retyped;
+                    }
                     text = typed ? $"{pasType}({lit})" : lit;
                 }
             }

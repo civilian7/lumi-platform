@@ -13,7 +13,7 @@
  **********************************************************************}
 {$mode objfpc}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit SysConst;
+unit System.SysConst;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

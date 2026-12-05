@@ -17,7 +17,7 @@
 {$inline on}
 {$modeswitch advancedrecords}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit StrUtils;
+unit System.StrUtils;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

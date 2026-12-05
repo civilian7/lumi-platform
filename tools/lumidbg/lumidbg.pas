@@ -24,7 +24,7 @@
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, fpjson, jsonparser, DwarfLines, DwarfInfo;
+  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, Net.Json, DwarfLines, DwarfInfo;
 
 { kernel32's, not in the Windows unit }
 function QueryFullProcessImageNameW(hProcess: THandle; dwFlags: DWORD; lpExeName: PWideChar;
@@ -131,7 +131,7 @@ procedure Emit(AObject: TJSONObject);
 begin
   EmitLock.Enter;
   try
-    WriteLn(AObject.AsJSON);
+    WriteLn(AObject.ToJSON);
     Flush(Output);
   finally
     EmitLock.Leave;
@@ -147,13 +147,13 @@ begin
   begin
     var Text: AnsiString;
     SetString(Text, PAnsiChar(@Buffer[0]), Read);
-    Emit(TJSONObject.Create(['event', 'output', 'text', UTF8Decode(Text)]));
+    Emit(JsonObjectOf(['event', 'output', 'text', UTF8Decode(Text)]));
   end;
 end;
 
 procedure EmitError(const AText: string);
 begin
-  Emit(TJSONObject.Create(['event', 'error', 'message', AText]));
+  Emit(JsonObjectOf(['event', 'error', 'message', AText]));
 end;
 
 procedure TCommandReader.Execute;
@@ -197,15 +197,9 @@ begin
   end;
   if Text = '' then
     Exit;
-  try
-    var Data := GetJSON(UTF8Encode(Text));
-    if Data is TJSONObject then
-      Result := TJSONObject(Data)
-    else
-      Data.Free;
-  except
+  Result := ParseJsonObject(Text);
+  if Result = nil then
     EmitError('not a command: ' + Text);
-  end;
 end;
 
 { ---- the target's memory and registers ---- }
@@ -364,7 +358,7 @@ procedure SetBreakpoint(const AFile: string; ALine: Integer; const ACondition: s
 begin
   var Actual: Integer;
   var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
-  var Result_ := TJSONObject.Create(['event', 'breakpoint', 'file', AFile, 'line', Actual, 'verified', Length(Addresses) > 0]);
+  var Result_ := JsonObjectOf(['event', 'breakpoint', 'file', AFile, 'line', Actual, 'verified', Length(Addresses) > 0]);
   for var Address in Addresses do
   begin
     var At := UInt64(Int64(Address) + LoadOffset);
@@ -529,7 +523,7 @@ begin
   var FileName: string;
   var Line: Integer;
   LineAtAny(AAddress, FileName, Line);
-  Emit(TJSONObject.Create(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
+  Emit(JsonObjectOf(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
     '$' + IntToHex(AAddress, 16), 'thread', StopThread, 'process', ProcessId]));
   Stopped := True;
 end;
@@ -544,17 +538,17 @@ begin
   var FileName: string;
   var Line: Integer;
   var Known := LineAtAny(AAddress, FileName, Line);
-  Result := TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(APc, 16), 'known', Known,
+  Result := JsonObjectOf(['file', FileName, 'line', Line, 'address', '$' + IntToHex(APc, 16), 'known', Known,
     'routine', RoutineAtAny(AAddress)]);
   var Arguments := FrameArguments(ADepth, AAddress);
   if Assigned(Arguments) then
-    Result.Add('arguments', Arguments);
+    Result.A['arguments'] := Arguments;
   var ModuleName: string;
   var Offset: UInt64;
   if ModuleAt(APc, ModuleName, Offset) then
   begin
-    Result.Add('module', ModuleName);
-    Result.Add('offset', '$' + IntToHex(Offset, 1));
+    Result.S['module'] := ModuleName;
+    Result.S['offset'] := '$' + IntToHex(Offset, 1);
   end;
 end;
 
@@ -588,8 +582,8 @@ begin
       var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
       Frames.Add(StackFrame(Address, Frame.AddrPC.Offset, Depth));
     end;
-    var Event := TJSONObject.Create(['event', 'stack']);
-    Event.Add('frames', Frames);
+    var Event := JsonObjectOf(['event', 'stack']);
+    Event.A['frames'] := Frames;
     Emit(Event);
     Exit;
   end;
@@ -608,8 +602,8 @@ begin
     Address := Return - 1;
     FramePointer := Next;
   end;
-  var Event := TJSONObject.Create(['event', 'stack']);
-  Event.Add('frames', Frames);
+  var Event := JsonObjectOf(['event', 'stack']);
+  Event.A['frames'] := Frames;
   Emit(Event);
 end;
 
@@ -954,12 +948,7 @@ end;
 { a breakpoint command's text as an object (nil: not one) }
 function ParseCommand(const AText: string): TJSONObject;
 begin
-  Result := nil;
-  var Data := GetJSON(UTF8Encode(AText));
-  if Data is TJSONObject then
-    Result := TJSONObject(Data)
-  else
-    Data.Free;
+  Result := ParseJsonObject(AText);
 end;
 
 { a source breakpoint asked for (the command's text), set quietly in the current process }
@@ -969,8 +958,8 @@ begin
   if Command = nil then
     Exit;
   try
-    SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''), Command.Get('passCount', 0),
-      not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''), True);
+    SetBreakpoint(Command.S['file'], Command.I['line'], Command.S['condition'], Command.I['passCount'],
+      not (not Command.Contains('break') or Command.B['break']), Command.S['log'], Command.S['eval'], True);
   finally
     Command.Free;
   end;
@@ -1022,7 +1011,7 @@ begin
       end;
       Breakpoints.Clear;
       DebugActiveProcessStop(State.Id);
-      Emit(TJSONObject.Create(['event', 'process', 'id', State.Id, 'state', 'detached']));
+      Emit(JsonObjectOf(['event', 'process', 'id', State.Id, 'state', 'detached']));
       Processes.Remove(State);
     end;
   LoadState(if Processes.IndexOf(Back) >= 0 then Back else Processes[0]);
@@ -1068,31 +1057,31 @@ procedure EmitCpu;
 begin
   var Context := ThreadContext(ThreadOf(StopThread));
   var Registers := TJSONObject.Create;
-  Registers.Add('rax', IntToHex(Context^.Rax, 16));
-  Registers.Add('rbx', IntToHex(Context^.Rbx, 16));
-  Registers.Add('rcx', IntToHex(Context^.Rcx, 16));
-  Registers.Add('rdx', IntToHex(Context^.Rdx, 16));
-  Registers.Add('rsi', IntToHex(Context^.Rsi, 16));
-  Registers.Add('rdi', IntToHex(Context^.Rdi, 16));
-  Registers.Add('rbp', IntToHex(Context^.Rbp, 16));
-  Registers.Add('rsp', IntToHex(Context^.Rsp, 16));
-  Registers.Add('r8', IntToHex(Context^.R8, 16));
-  Registers.Add('r9', IntToHex(Context^.R9, 16));
-  Registers.Add('r10', IntToHex(Context^.R10, 16));
-  Registers.Add('r11', IntToHex(Context^.R11, 16));
-  Registers.Add('r12', IntToHex(Context^.R12, 16));
-  Registers.Add('r13', IntToHex(Context^.R13, 16));
-  Registers.Add('r14', IntToHex(Context^.R14, 16));
-  Registers.Add('r15', IntToHex(Context^.R15, 16));
-  Registers.Add('rip', IntToHex(Context^.Rip, 16));
-  Registers.Add('eflags', IntToHex(Context^.EFlags, 8));
+  Registers.S['rax'] := IntToHex(Context^.Rax, 16);
+  Registers.S['rbx'] := IntToHex(Context^.Rbx, 16);
+  Registers.S['rcx'] := IntToHex(Context^.Rcx, 16);
+  Registers.S['rdx'] := IntToHex(Context^.Rdx, 16);
+  Registers.S['rsi'] := IntToHex(Context^.Rsi, 16);
+  Registers.S['rdi'] := IntToHex(Context^.Rdi, 16);
+  Registers.S['rbp'] := IntToHex(Context^.Rbp, 16);
+  Registers.S['rsp'] := IntToHex(Context^.Rsp, 16);
+  Registers.S['r8'] := IntToHex(Context^.R8, 16);
+  Registers.S['r9'] := IntToHex(Context^.R9, 16);
+  Registers.S['r10'] := IntToHex(Context^.R10, 16);
+  Registers.S['r11'] := IntToHex(Context^.R11, 16);
+  Registers.S['r12'] := IntToHex(Context^.R12, 16);
+  Registers.S['r13'] := IntToHex(Context^.R13, 16);
+  Registers.S['r14'] := IntToHex(Context^.R14, 16);
+  Registers.S['r15'] := IntToHex(Context^.R15, 16);
+  Registers.S['rip'] := IntToHex(Context^.Rip, 16);
+  Registers.S['eflags'] := IntToHex(Context^.EFlags, 8);
   var Code := '';
   for var Index := 0 to 31 do
     Code := Code + IntToHex(ReadByte(Context^.Rip + UInt64(Index)), 2) + ' ';
   var Stack := TJSONArray.Create;
   for var Index := 0 to 15 do
     Stack.Add(IntToHex(Context^.Rsp + UInt64(Index * 8), 16) + ': ' + IntToHex(ReadQWord(Context^.Rsp + UInt64(Index * 8)), 16));
-  Emit(TJSONObject.Create(['event', 'cpu', 'registers', Registers, 'code', Trim(Code), 'stack', Stack]));
+  Emit(JsonObjectOf(['event', 'cpu', 'registers', Registers, 'code', Trim(Code), 'stack', Stack]));
 end;
 
 { a program frame's arguments, their values (shortened): nil when the frame is not the program's, or its
@@ -1111,7 +1100,7 @@ begin
     Result := TJSONArray.Create;
     for var Item in Variables.Locals(Registers[16], Registers) do
       if Item.IsArgument then
-        Result.Add(TJSONObject.Create(['name', Item.Name, 'value',
+        Result.Add(JsonObjectOf(['name', Item.Name, 'value',
           if Length(Item.Value) > 60 then Copy(Item.Value, 1, 57) + '...' else Item.Value]));
   except
     FreeAndNil(Result);
@@ -1128,10 +1117,10 @@ begin
   begin
     Routine := Variables.RoutineName(Variables.RoutineAt(Registers[16]));
     for var Item in Variables.Locals(Registers[16], Registers) do
-      List.Add(TJSONObject.Create(['name', Item.Name, 'type', Item.TypeName, 'value', Item.Value, 'expandable', Item.Expandable]));
+      List.Add(JsonObjectOf(['name', Item.Name, 'type', Item.TypeName, 'value', Item.Value, 'expandable', Item.Expandable]));
   end;
-  var Event := TJSONObject.Create(['event', 'locals', 'frame', AFrame, 'routine', Routine]);
-  Event.Add('variables', List);
+  var Event := JsonObjectOf(['event', 'locals', 'frame', AFrame, 'routine', Routine]);
+  Event.A['variables'] := List;
   Emit(Event);
 end;
 
@@ -1144,21 +1133,21 @@ begin
   var Items: TArray<TVariable>;
   var Error := 'no frame';
   var Ok := FrameRegisters(AFrame, Registers) and Variables.Members(AExpression, Registers[16], Registers, Items, Error);
-  var Event := TJSONObject.Create(['event', 'members', 'expr', AExpression, 'id', AId, 'ok', Ok]);
+  var Event := JsonObjectOf(['event', 'members', 'expr', AExpression, 'id', AId, 'ok', Ok]);
   var List := TJSONArray.Create;
   for var Item in Items do
-    List.Add(TJSONObject.Create(['name', Item.Name, 'expr', Item.Expression, 'type', Item.TypeName, 'value', Item.Value,
+    List.Add(JsonObjectOf(['name', Item.Name, 'expr', Item.Expression, 'type', Item.TypeName, 'value', Item.Value,
       'expandable', Item.Expandable]));
-  Event.Add('items', List);
+  Event.A['items'] := List;
   if not Ok then
-    Event.Add('error', Error);
+    Event.S['error'] := Error;
   Emit(Event);
 end;
 
 { a breakpoint's actions that are not a stop: its message, its expression's value (the stopped thread's frame) }
 procedure EmitBreakpointLog(const ABreakpoint: TBreakpoint);
 begin
-  var Event := TJSONObject.Create(['event', 'log', 'file', ABreakpoint.File_, 'line', ABreakpoint.Line, 'text', ABreakpoint.LogText]);
+  var Event := JsonObjectOf(['event', 'log', 'file', ABreakpoint.File_, 'line', ABreakpoint.Line, 'text', ABreakpoint.LogText]);
   if ABreakpoint.EvalText <> '' then
   begin
     EnsureVariables;
@@ -1166,9 +1155,9 @@ begin
     var Item: TVariable;
     var Error := 'no frame';
     if FrameRegisters(0, Registers) and Variables.Evaluate(ABreakpoint.EvalText, Registers[16], Registers, Item, Error) then
-      Event.Add('value', ABreakpoint.EvalText + ' = ' + Item.Value)
+      Event.S['value'] := ABreakpoint.EvalText + ' = ' + Item.Value
     else
-      Event.Add('value', ABreakpoint.EvalText + ': ' + Error);
+      Event.S['value'] := ABreakpoint.EvalText + ': ' + Error;
   end;
   Emit(Event);
 end;
@@ -1180,15 +1169,15 @@ begin
   var Item: TVariable;
   var Error := 'no frame';
   var Ok := FrameRegisters(AFrame, Registers) and Variables.Evaluate(AExpression, Registers[16], Registers, Item, Error);
-  var Event := TJSONObject.Create(['event', 'value', 'expr', AExpression, 'id', AId, 'ok', Ok]);
+  var Event := JsonObjectOf(['event', 'value', 'expr', AExpression, 'id', AId, 'ok', Ok]);
   if Ok then
   begin
-    Event.Add('value', Item.Value);
-    Event.Add('type', Item.TypeName);
-    Event.Add('expandable', Item.Expandable);
+    Event.S['value'] := Item.Value;
+    Event.S['type'] := Item.TypeName;
+    Event.B['expandable'] := Item.Expandable;
   end
   else
-    Event.Add('error', Error);
+    Event.S['error'] := Error;
   Emit(Event);
 end;
 
@@ -1246,15 +1235,15 @@ begin
   var Command := NextCommand;
   while Assigned(Command) do
   try
-    var Name := Command.Get('cmd', '');
+    var Name := Command.S['cmd'];
     if Name = 'break' then
     begin
-      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''), Command.Get('passCount', 0),
-        not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''));
+      SetBreakpoint(Command.S['file'], Command.I['line'], Command.S['condition'], Command.I['passCount'],
+        not (not Command.Contains('break') or Command.B['break']), Command.S['log'], Command.S['eval']);
       if FollowChildren then
       begin
-        var Asked := Command.AsJSON;
-        RequestedBreaks.Values[LowerCase(ExtractFileName(Command.Get('file', ''))) + '|' + IntToStr(Command.Get('line', 0))] := Asked;
+        var Asked := Command.ToJSON;
+        RequestedBreaks.Values[LowerCase(ExtractFileName(Command.S['file'])) + '|' + IntToStr(Command.I['line'])] := Asked;
         BreakpointElsewhere(Asked, '', 0);
       end;
     end
@@ -1266,26 +1255,26 @@ begin
         EnsureVariables;
         var Registers: TRegisters;
         var Error := 'no frame';
-        var Frame := Command.Get('frame', 0);
-        if FrameRegisters(Frame, Registers) and Variables.Assign(Command.Get('expr', ''), Command.Get('value', ''), Registers[16], Registers,
+        var Frame := Command.I['frame'];
+        if FrameRegisters(Frame, Registers) and Variables.Assign(Command.S['expr'], Command.S['value'], Registers[16], Registers,
           Error) then
-          EmitValue(Command.Get('expr', ''), Frame, Command.Get('id', ''))
+          EmitValue(Command.S['expr'], Frame, Command.S['id'])
         else
-          Emit(TJSONObject.Create(['event', 'value', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+          Emit(JsonObjectOf(['event', 'value', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
             'error', Error]));
       end;
     end
     else if Name = 'modulebreak' then
     begin
-      var Module := ExtractFileName(Command.Get('name', ''));
+      var Module := ExtractFileName(Command.S['name']);
       var Kept: TArray<string> := nil;
       for var Item in ModuleBreaks do
         if not SameText(Item, Module) then
           Kept := Kept + [Item];
-      if Command.Get('on', True) and (Module <> '') then
+      if (not Command.Contains('on') or Command.B['on']) and (Module <> '') then
         Kept := Kept + [Module];
       ModuleBreaks := Kept;
-      Emit(TJSONObject.Create(['event', 'modulebreak', 'name', Module, 'on', Command.Get('on', True)]));
+      Emit(JsonObjectOf(['event', 'modulebreak', 'name', Module, 'on', (not Command.Contains('on') or Command.B['on'])]));
     end
     else if Name = 'watch' then
     begin
@@ -1294,18 +1283,18 @@ begin
       begin
         EnsureVariables;
         var Registers: TRegisters;
-        var Expression := Command.Get('expr', '');
+        var Expression := Command.S['expr'];
         var Error := 'no frame';
         var At: UInt64;
         var Kind: Integer;
-        var Located := FrameRegisters(Command.Get('frame', 0), Registers) and
+        var Located := FrameRegisters(Command.I['frame'], Registers) and
           Variables.Locate(Expression, Registers[16], Registers, At, Kind, Error);
         var Slot := -1;
         if Located then
           for var Index := 3 downto 0 do
             if (WatchAddresses[Index] = 0) or (WatchAddresses[Index] = At) then
               Slot := Index;
-        if Command.Get('clear', False) then
+        if Command.B['clear'] then
         begin
           for var Index := 0 to 3 do
             if SameText(WatchNames[Index], Expression) then
@@ -1314,17 +1303,17 @@ begin
               WatchNames[Index] := '';
             end;
           ApplyWatchesEverywhere;
-          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'cleared', True]));
+          Emit(JsonObjectOf(['event', 'watch', 'expr', Expression, 'cleared', True]));
         end
         else if Slot < 0 then
-          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'ok', False, 'error', if Located then 'four already' else Error]))
+          Emit(JsonObjectOf(['event', 'watch', 'expr', Expression, 'ok', False, 'error', if Located then 'four already' else Error]))
         else
         begin
           WatchAddresses[Slot] := At;
           WatchSizes[Slot] := Variables.SizeOf_(Kind);
           WatchNames[Slot] := Expression;
           ApplyWatchesEverywhere;
-          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'ok', True, 'address', '$' + IntToHex(At, 16),
+          Emit(JsonObjectOf(['event', 'watch', 'expr', Expression, 'ok', True, 'address', '$' + IntToHex(At, 16),
             'size', WatchSizes[Slot]]));
         end;
       end;
@@ -1360,7 +1349,7 @@ begin
     begin
       if Stopped then
       begin
-        if RunTo(Command.Get('file', ''), Command.Get('line', 0)) then
+        if RunTo(Command.S['file'], Command.I['line']) then
         begin
           Stopped := False;
           StepMode := smNone;
@@ -1373,8 +1362,8 @@ begin
     end
     else if Name = 'clear' then
     begin
-      var Cleared := Command.Get('file', '');
-      var ClearedLine: Integer := Command.Get('line', 0);
+      var Cleared := Command.S['file'];
+      var ClearedLine: Integer := Command.I['line'];
       ClearBreakpoint(Cleared, ClearedLine);
       if FollowChildren then
       begin
@@ -1389,11 +1378,11 @@ begin
     else if Name = 'thread' then
     begin
       { another thread made the current one: the stack, the locals and the values are its }
-      var Wanted := Cardinal(Command.Get('id', Int64(0)));
+      var Wanted := Cardinal(Command.L['id']);
       if Stopped and Threads.ContainsKey(Wanted) then
       begin
         StopThread := Wanted;
-        Emit(TJSONObject.Create(['event', 'current', 'thread', Wanted]));
+        Emit(JsonObjectOf(['event', 'current', 'thread', Wanted]));
       end
       else
         EmitError('no such thread ' + IntToStr(Wanted));
@@ -1423,22 +1412,22 @@ begin
     end
     else if Name = 'locals' then
     begin
-      if Stopped then EmitLocals(Command.Get('frame', 0));
+      if Stopped then EmitLocals(Command.I['frame']);
     end
     else if Name = 'members' then
     begin
       if Stopped then
-        EmitMembers(Command.Get('expr', ''), Command.Get('frame', 0), Command.Get('id', ''))
+        EmitMembers(Command.S['expr'], Command.I['frame'], Command.S['id'])
       else
-        Emit(TJSONObject.Create(['event', 'members', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+        Emit(JsonObjectOf(['event', 'members', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
           'error', 'running']));
     end
     else if Name = 'eval' then
     begin
       if Stopped then
-        EmitValue(Command.Get('expr', ''), Command.Get('frame', 0), Command.Get('id', ''))
+        EmitValue(Command.S['expr'], Command.I['frame'], Command.S['id'])
       else
-        Emit(TJSONObject.Create(['event', 'value', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+        Emit(JsonObjectOf(['event', 'value', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
           'error', 'running']));
     end
     else if Name = 'pause' then
@@ -1479,7 +1468,7 @@ begin
       end;
       DebugActiveProcessStop(ProcessId);
       DetachChildren;
-      Emit(TJSONObject.Create(['event', 'exited', 'code', 0, 'detached', True]));
+      Emit(JsonObjectOf(['event', 'exited', 'code', 0, 'detached', True]));
       Finished := True;
     end
     else if Name = 'stop' then
@@ -1556,9 +1545,9 @@ begin
       finally
         Numbers.Free;
       end;
-      var Event := TJSONObject.Create(['event', 'coverage', 'file', FileName]);
-      Event.Add('lines', All);
-      Event.Add('hit', Ran);
+      var Event := JsonObjectOf(['event', 'coverage', 'file', FileName]);
+      Event.A['lines'] := All;
+      Event.A['hit'] := Ran;
       Emit(Event);
     end;
   finally
@@ -1643,24 +1632,24 @@ begin
     for var Index := Order.Count - 1 downto 0 do
     begin
       var Parts := Order[Index].Split([#9]);
-      var Event := TJSONObject.Create(['event', 'profile', 'kind', Parts[1], 'samples', StrToInt(Parts[0])]);
+      var Event := JsonObjectOf(['event', 'profile', 'kind', Parts[1], 'samples', StrToInt(Parts[0])]);
       if Parts[1] = 'routine' then
       begin
-        Event.Add('name', Parts[2]);
-        Event.Add('file', Parts[3]);
-        Event.Add('line', StrToIntDef(Parts[4], 0));
+        Event.S['name'] := Parts[2];
+        Event.S['file'] := Parts[3];
+        Event.I['line'] := StrToIntDef(Parts[4], 0);
       end
       else
       begin
-        Event.Add('file', Parts[2]);
-        Event.Add('line', StrToIntDef(Parts[3], 0));
+        Event.S['file'] := Parts[2];
+        Event.I['line'] := StrToIntDef(Parts[3], 0);
       end;
       Emit(Event);
       Inc(Shown);
       if Shown >= 400 then
         Break;
     end;
-    Emit(TJSONObject.Create(['event', 'profile', 'kind', 'total', 'samples', ProfileTotal]));
+    Emit(JsonObjectOf(['event', 'profile', 'kind', 'total', 'samples', ProfileTotal]));
   finally
     Order.Free;
     Places.Free;
@@ -1721,23 +1710,23 @@ begin
           if Event.CreateProcessInfo.hFile <> 0 then
             CloseHandle(Event.CreateProcessInfo.hFile);
           if Current = Processes[0] then
-            Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]))
+            Emit(JsonObjectOf(['event', 'started', 'process', ProcessId]))
           else
-            Emit(TJSONObject.Create(['event', 'process', 'id', ProcessId, 'path', ChildPath, 'state', 'created']));
+            Emit(JsonObjectOf(['event', 'process', 'id', ProcessId, 'path', ChildPath, 'state', 'created']));
           { the main thread is in the Threads window too (its own create event does not come) }
-          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
+          Emit(JsonObjectOf(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
           { breakpoints asked for before the start (none yet: they come while it waits at the system break) }
         end;
       CREATE_THREAD_DEBUG_EVENT:
         begin
           Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
           ApplyWatches(Event.CreateThread.hThread);
-          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
+          Emit(JsonObjectOf(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
         end;
       EXIT_THREAD_DEBUG_EVENT:
         begin
           Threads.Remove(Event.dwThreadId);
-          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'exited',
+          Emit(JsonObjectOf(['event', 'thread', 'id', Event.dwThreadId, 'state', 'exited',
             'code', Event.ExitThread.dwExitCode]));
         end;
       LOAD_DLL_DEBUG_EVENT:
@@ -1748,7 +1737,7 @@ begin
             CloseHandle(Event.LoadDll.hFile);
           AddLoaded(UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)), Path);
           LoadModuleLines(Path, UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)));
-          Emit(TJSONObject.Create(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
+          Emit(JsonObjectOf(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
           { a module load breakpoint: stopped on its loading thread (continue resumes it) }
           var Wanted := False;
           for var Item in ModuleBreaks do
@@ -1756,7 +1745,7 @@ begin
           if Wanted then
           begin
             var Context := ThreadContext(ThreadOf(Event.dwThreadId));
-            Emit(TJSONObject.Create(['event', 'modulebreak', 'name', ExtractFileName(Path), 'hit', True]));
+            Emit(JsonObjectOf(['event', 'modulebreak', 'name', ExtractFileName(Path), 'hit', True]));
             EmitStopped('module', Context^.Rip);
             Continue;
           end;
@@ -1773,14 +1762,14 @@ begin
               var Text: UnicodeString;
               SetLength(Text, Size);
               ReadProcessMemory(Process, Info.lpDebugStringData, @Text[1], Size * 2, Done);
-              Emit(TJSONObject.Create(['event', 'output', 'text', string(Text).TrimRight([#0])]));
+              Emit(JsonObjectOf(['event', 'output', 'text', string(Text).TrimRight([#0])]));
             end
             else
             begin
               var Text: AnsiString;
               SetLength(Text, Size);
               ReadProcessMemory(Process, Info.lpDebugStringData, @Text[1], Size, Done);
-              Emit(TJSONObject.Create(['event', 'output', 'text', string(Text).TrimRight([#0])]));
+              Emit(JsonObjectOf(['event', 'output', 'text', string(Text).TrimRight([#0])]));
             end;
           end;
         end;
@@ -1811,7 +1800,7 @@ begin
                 Resume(Event.dwThreadId, DBG_CONTINUE);
                 Continue;
               end;
-              Emit(TJSONObject.Create(['event', 'ready']));
+              Emit(JsonObjectOf(['event', 'ready']));
               Stopped := True;
               Continue;
             end;
@@ -1896,7 +1885,7 @@ begin
               WatchContext^.Dr6 := 0;
               SetContext(ThreadOf(Event.dwThreadId), WatchContext);
               StopThread := Event.dwThreadId;
-              Emit(TJSONObject.Create(['event', 'watch', 'expr', WatchNames[Hit], 'hit', True]));
+              Emit(JsonObjectOf(['event', 'watch', 'expr', WatchNames[Hit], 'hit', True]));
               EmitStopped('watch', Address);
               Continue;
             end;
@@ -1941,14 +1930,14 @@ begin
               var Named := Cardinal(Record_.ExceptionInformation[2]);
               if Named = $FFFFFFFF then
                 Named := Event.dwThreadId;
-              Emit(TJSONObject.Create(['event', 'threadname', 'id', Named, 'name', string(Raw)]));
+              Emit(JsonObjectOf(['event', 'threadname', 'id', Named, 'name', string(Raw)]));
               Resume(Event.dwThreadId, DBG_CONTINUE);
               Continue;
             end;
             { a language exception's class and message (the IDE's notification and its types to ignore) }
             var ClassName_, Message_: string;
             LanguageException(Event.Exception.ExceptionRecord, ClassName_, Message_);
-            Emit(TJSONObject.Create(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
+            Emit(JsonObjectOf(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
               'firstChance', Event.Exception.dwFirstChance <> 0, 'class', ClassName_, 'message', Message_]));
             Status := DBG_EXCEPTION_NOT_HANDLED;
             { measuring: nothing stops it (a test's exception goes to its handler) }
@@ -1964,7 +1953,7 @@ begin
         if Current <> Processes[0] then
         begin
           { a child ended: told, its state gone, the program's the current one again }
-          Emit(TJSONObject.Create(['event', 'process', 'id', ProcessId, 'state', 'exited', 'code',
+          Emit(JsonObjectOf(['event', 'process', 'id', ProcessId, 'state', 'exited', 'code',
             Integer(Event.ExitProcess.dwExitCode)]));
           Resume(Event.dwThreadId, Status);
           var Ended := Current;
@@ -1980,8 +1969,14 @@ begin
             EmitCoverage;
           if Profiling then
             EmitProfile;
-          Emit(TJSONObject.Create(['event', 'exited', 'code', Integer(Event.ExitProcess.dwExitCode)]));
+
+          { told once the process is gone: until the event is continued its handles stay open (the leak report
+            it wrote, its output file - the IDE reads them on this event) }
+          Resume(Event.dwThreadId, Status);
+          WaitForSingleObject(Process, 5000);
+          Emit(JsonObjectOf(['event', 'exited', 'code', Integer(Event.ExitProcess.dwExitCode)]));
           Finished := True;
+          Continue;
         end;
     end;
     Resume(Event.dwThreadId, Status);
@@ -2102,12 +2097,12 @@ begin
       Lines.LineOf(Address, FileName, Line);
       List.Add('$' + IntToHex(Address, 16));
     end;
-    var Event := TJSONObject.Create(['event', 'lines', 'line', Actual]);
-    Event.Add('addresses', List);
+    var Event := JsonObjectOf(['event', 'lines', 'line', Actual]);
+    Event.A['addresses'] := List;
     Emit(Event);
   end
   else
-    Emit(TJSONObject.Create(['event', 'lines', 'rows', Lines.Rows.Count, 'files', Lines.Files.Count,
+    Emit(JsonObjectOf(['event', 'lines', 'rows', Lines.Rows.Count, 'files', Lines.Files.Count,
       'imageBase', '$' + IntToHex(Lines.ImageBase, 16)]));
 end;
 
@@ -2150,13 +2145,13 @@ begin
       if OffsetText.StartsWith('=') and Assigned(Table) then
       begin
         var Address := StrToQWordDef('$' + Copy(OffsetText, 2, MaxInt).Replace('$', ''), 0);
-        var ErrorEvent := TJSONObject.Create(['event', 'where', 'offset', Argument]);
+        var ErrorEvent := JsonObjectOf(['event', 'where', 'offset', Argument]);
         var ErrorFile: string;
         var ErrorLine: Integer;
         if (Address >= Table.ImageBase) and Table.LineOf(Address, ErrorFile, ErrorLine) then
         begin
-          ErrorEvent.Add('file', ErrorFile);
-          ErrorEvent.Add('line', ErrorLine);
+          ErrorEvent.S['file'] := ErrorFile;
+          ErrorEvent.I['line'] := ErrorLine;
         end;
         Emit(ErrorEvent);
         Continue;
@@ -2164,18 +2159,18 @@ begin
       var Offset := StrToInt64Def('$' + OffsetText, -1);
       if (Offset <= 0) or (Table = nil) then
       begin
-        Emit(TJSONObject.Create(['event', 'where', 'offset', Argument]));
+        Emit(JsonObjectOf(['event', 'where', 'offset', Argument]));
         Continue;
       end;
       var FileName: string;
       var Line: Integer;
-      var Event := TJSONObject.Create(['event', 'where', 'offset', Argument]);
+      var Event := JsonObjectOf(['event', 'where', 'offset', Argument]);
       if ModulePath <> '' then
-        Event.Add('module', ModulePath);
+        Event.S['module'] := ModulePath;
       if Table.LineOf(Table.ImageBase + UInt64(Offset) - 1, FileName, Line) then
       begin
-        Event.Add('file', FileName);
-        Event.Add('line', Line);
+        Event.S['file'] := FileName;
+        Event.I['line'] := Line;
       end;
       Emit(Event);
     end;

@@ -17,7 +17,7 @@
 { of Delphi                                                     }
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit TypInfo;
+unit System.TypInfo;
 {$ENDIF FPC_DOTTEDUNITS}
 
   interface

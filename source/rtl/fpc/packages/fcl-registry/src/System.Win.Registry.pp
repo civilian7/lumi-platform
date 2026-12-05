@@ -15,7 +15,7 @@
  **********************************************************************}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-Unit Registry;
+Unit System.Win.Registry;
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$mode objfpc}

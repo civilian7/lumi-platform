@@ -27,7 +27,7 @@
 
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit SyncObjs;
+unit System.SyncObjs;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

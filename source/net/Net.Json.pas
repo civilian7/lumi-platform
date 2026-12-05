@@ -18,6 +18,7 @@ function JsonObjectOf(const APairs: array of const): TJsonObject;
 function JsonArrayOf(const AItems: array of const): TJsonArray;
 { text as a JSON document (object or array); nil when it is empty or not one }
 function ParseJsonObject(const AText: string): TJsonObject;
+function ParseJsonArray(const AText: string): TJsonArray;
 { a value as JSON text: "a string" (escaped), a number, true/false, null }
 function JsonValueText(const AValue: Variant): string;
 
@@ -80,6 +81,7 @@ begin
   case AValue.VType of
     vtInteger: AObject.I[AName] := AValue.VInteger;
     vtInt64: AObject.L[AName] := AValue.VInt64^;
+    vtQWord: AObject.U[AName] := AValue.VQWord^;
     vtBoolean: AObject.B[AName] := AValue.VBoolean;
     vtExtended: AObject.F[AName] := AValue.VExtended^;
     vtCurrency: AObject.F[AName] := AValue.VCurrency^;
@@ -108,6 +110,7 @@ begin
   case AValue.VType of
     vtInteger: AArray.Add(AValue.VInteger);
     vtInt64: AArray.Add(AValue.VInt64^);
+    vtQWord: AArray.Add(AValue.VQWord^);
     vtBoolean: AArray.Add(AValue.VBoolean);
     vtExtended: AArray.Add(Double(AValue.VExtended^));
     vtCurrency: AArray.Add(Double(AValue.VCurrency^));
@@ -166,6 +169,23 @@ begin
     var Parsed := TJsonBaseObject.Parse(AText);
     if Parsed is TJsonObject then
       Result := TJsonObject(Parsed)
+    else
+      Parsed.Free;
+  except
+    on EJsonException do
+      Result := nil;
+  end;
+end;
+
+function ParseJsonArray(const AText: string): TJsonArray;
+begin
+  Result := nil;
+  if Trim(AText) = '' then
+    Exit;
+  try
+    var Parsed := TJsonBaseObject.Parse(AText);
+    if Parsed is TJsonArray then
+      Result := TJsonArray(Parsed)
     else
       Parsed.Free;
   except

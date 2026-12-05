@@ -16,7 +16,7 @@
 
  **********************************************************************}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit DateUtils;
+unit System.DateUtils;
 {$ENDIF}
 
 interface

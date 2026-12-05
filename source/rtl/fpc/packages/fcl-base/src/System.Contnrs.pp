@@ -18,7 +18,7 @@
 {$IFOPT R+}{$DEFINE RangeChecking}{$ENDIF}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Contnrs;
+unit System.Contnrs;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

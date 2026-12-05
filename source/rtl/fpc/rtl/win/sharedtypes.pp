@@ -140,9 +140,13 @@ function IsRectEmpty(const Rect : TRect) : Boolean;
 implementation
 
 { the memory leak report: started by the first unit the RTL rests on (a package's unit starts only when one uses
-  it), so before the rest of the RTL, and ended after it }
+  it), so before the rest of the RTL, and ended after it. Not in the platform's own tools (build-tools.ps1 builds
+  their RTL with LUMI_TOOLS): they run with the environment the IDE set for the program it starts (LUMI_LEAKS),
+  and lumidbg would write the program's report itself. }
+{$IFNDEF LUMI_TOOLS}
 uses
   leaktrack;
+{$ENDIF}
 
 function IsRectEmpty(const Rect : TRect) : Boolean;
 begin

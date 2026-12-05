@@ -24,28 +24,31 @@ requires
   rtlwin;
 
 contains
-  sysutils,
+  System.SysUtils,
   { line information (-gl): a stack's addresses as file and line for the error window }
   exeinfo,
   lnfodwrf,
-  classes,
-  types,
-  typinfo,
-  rtti,
+  System.Classes,
+  System.Types,
+  System.TypInfo,
+  System.Rtti,
   generics.strings,
   generics.memoryexpanders,
   generics.helpers,
   generics.hashes,
   generics.defaults,
   generics.collections,
-  math,
-  syncobjs,
+  { FPC's generic units under Delphi's names (uses export) }
+  System.Generics.Defaults,
+  System.Generics.Collections,
+  System.Math,
+  System.SyncObjs,
   system.threading,
-  contnrs,
+  System.Contnrs,
   widestrutils,
   { FPC's widestrutils under Delphi's name, with the PWideChar routines it lacks }
   System.WideStrUtils,
-  variants,
+  System.Variants,
   { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) }
   SCEncoding,
   SCJson,

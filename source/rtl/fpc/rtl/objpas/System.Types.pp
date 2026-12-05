@@ -13,7 +13,7 @@
  **********************************************************************}
 {$MODE OBJFPC}
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Types;
+unit System.Types;
 {$ENDIF FPC_DOTTEDUNITS}
 
   interface

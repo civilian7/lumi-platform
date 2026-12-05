@@ -15,7 +15,7 @@
  **********************************************************************}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit DBConst;
+unit Data.DBConsts;
 {$ENDIF FPC_DOTTEDUNITS}
 
 Interface

@@ -33,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Process, fpjson, jsonparser, fphttpclient, LumiUses, LumiPe, LumiDproj;
+  Windows, Winsock2, SysUtils, Classes, Process, Net.Json, LumiUses, LumiPe, LumiDproj;
 
 type
   TDiag = record
@@ -63,7 +63,7 @@ var
   PackageSuffix: string;
   PlatformDir, ToolchainDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir, RuntimeDir: string;
   Diags: array of TDiag;
-  Checks: TJSONArray;
+  Checks: TJsonArray;
   JsonOut, FixMode: Boolean;
   { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
     stdout, before the report) - an IDE's Compiling window reads them }
@@ -125,28 +125,45 @@ begin
   if B then Result := T else Result := F;
 end;
 
-function JStr(O: TJSONObject; const AName: string): string;
-var
-  D: TJSONData;
+function JStr(O: TJsonObject; const AName: string): string;
 begin
-  D := O.Find(UTF8Encode(AName));
-  if Assigned(D) and (D.JSONType = jtString) then Result := D.AsUnicodeString else Result := '';
+  Result := if (O <> nil) and (O.Types[AName] = jdtString) then O.S[AName] else '';
 end;
 
-function JInt(O: TJSONObject; const AName: string): Integer;
-var
-  D: TJSONData;
+function JInt(O: TJsonObject; const AName: string): Integer;
 begin
-  D := O.Find(UTF8Encode(AName));
-  if Assigned(D) and (D.JSONType = jtNumber) then Result := D.AsInteger else Result := 0;
+  Result := if (O <> nil) and (O.Types[AName] in [jdtInt, jdtLong, jdtULong, jdtFloat]) then O.I[AName] else 0;
 end;
 
-function JBool(O: TJSONObject; const AName: string): Boolean;
-var
-  D: TJSONData;
+function JBool(O: TJsonObject; const AName: string): Boolean;
 begin
-  D := O.Find(UTF8Encode(AName));
-  Result := Assigned(D) and (D.JSONType = jtBoolean) and D.AsBoolean;
+  Result := (O <> nil) and (O.Types[AName] = jdtBool) and O.B[AName];
+end;
+
+{ a member as JSON text (an id as it came, a result as it is): 'null' when it is missing or null }
+function JText(O: TJsonObject; const AName: string): string;
+begin
+  case O.Types[AName] of
+    jdtObject: Exit(O.O[AName].ToJSON);
+    jdtArray: Exit(O.A[AName].ToJSON);
+    jdtNone: Exit('null');
+  end;
+  { a scalar: its text inside an array of one, without the brackets }
+  var Holder := TJsonArray.Create;
+  try
+    case O.Types[AName] of
+      jdtString: Holder.Add(O.S[AName]);
+      jdtInt, jdtLong: Holder.Add(O.L[AName]);
+      jdtULong: Holder.Add(O.U[AName]);
+      jdtBool: Holder.Add(O.B[AName]);
+    else
+      Holder.Add(O.F[AName]);
+    end;
+    var Text := Holder.ToJSON;
+    Result := Copy(Text, 2, Length(Text) - 2);
+  finally
+    Holder.Free;
+  end;
 end;
 
 function ErrorCount: Integer;
@@ -246,6 +263,10 @@ end;
   units above it are the platform's (source\rtl\fpc, tools\rtlimport), built by lumi lib into lib\win64. }
 const
   SystemLevelUnits: array[0..4] of string = ('system', 'objpas', 'sysinit', 'sysdelay', 'fpintres');
+  { the toolchain's native objects the RTL links ($L and $linklib directives), under its units folder }
+  NativeObjects: array[0..9] of string = ('rtl\moonzlib_adler32.o', 'rtl\moonzlib_crc32.o', 'rtl\moonzlib_deflate.o',
+    'rtl\moonzlib_inffast.o', 'rtl\moonzlib_inflate.o', 'rtl\moonzlib_inftrees.o', 'rtl\moonzlib_trees.o',
+    'rtl\moonzlib_zutil.o', 'libpcre\libmoonpcre2.a', 'libpcre\libmoonpcre_os.a');
 
 { The compiler configuration of every platform build: the toolchain's moon-base.cfg (defines, the pinned
   memory manager) without its unit paths - they would put the toolchain's own sysutils, classes, ... beside
@@ -270,9 +291,8 @@ begin
         Cfg.Add(Line);
     Cfg.Add('-Fu' + LibDir + 'base');
     Cfg.Add('-Fl' + LibDir + 'base');
+    Cfg.Add('-Fo' + LibDir + 'base');
     Cfg.Add('-Fu' + LibDir + 'fpc');
-    Cfg.Add('-Fo' + ToolchainUnits + 'rtl');
-    Cfg.Add('-Fl' + ToolchainUnits + 'libpcre');
     Cfg.SaveToFile(LibDir + 'base.cfg');
     { a program built from sources without packages (build-studio's pilots): the toolchain's product
       configuration (fpc.cfg: Delphi mode, unit aliases, ...) on the platform's base instead of moon-base,
@@ -283,16 +303,11 @@ begin
     for var Line in Lines do
       if Line.Trim.StartsWith('#INCLUDE') and (Pos('moon-', Line) > 0) then
         Cfg.Add('#INCLUDE ' + LibDir + 'base.cfg')
-      { nor its aliases of Delphi's Winapi.* names to FPC's Windows units: the platform's own Winapi.* (on the
-        generated Win32.* bindings, lib\win64\fpc) are those units }
+      { nor its unit aliases (Delphi's names to FPC's: the platform's units carry Delphi's names) and scopes
+        (platform.cfg has Delphi's) }
       else if not Line.Trim.StartsWith('-Fu') and not Line.Trim.StartsWith('-Fl')
-        and not Line.Trim.StartsWith('-UaWinapi.', True) then
-      begin
+        and not Line.Trim.StartsWith('-Ua') and not Line.Trim.StartsWith('-FN') then
         Cfg.Add(Line);
-        { Delphi's unit scope Winapi beside System: Windows is Winapi.Windows (FPC's windows unit is gone) }
-        if Line.Trim = '-FNSystem' then
-          Cfg.Add('-FNWinapi');
-      end;
     Cfg.SaveToFile(LibDir + 'static.cfg');
   finally
     Lines.Free;
@@ -314,6 +329,10 @@ begin
     if FileExists(ToolchainUnits + 'rtl\libimp' + U + '.a') then
       CopyFile(PChar(ToolchainUnits + 'rtl\libimp' + U + '.a'), PChar(BaseDir + 'libimp' + U + '.a'), False);
   end;
+  { and the native code the RTL links (zlib's objects for System.ZLib, PCRE2's libraries for the regular
+    expressions): builds then name lib\win64\base only, no folder of the toolchain's units }
+  for var Native in NativeObjects do
+    CopyFile(PChar(ToolchainUnits + Native), PChar(BaseDir + ExtractFileName(Native)), False);
   WriteBaseCfg;
   var FpcDir := PlatformDir + 'source\rtl\fpc\';
   var Units := TStringList.Create;
@@ -330,9 +349,13 @@ begin
     Driver.Add('');
     Driver.Add('uses');
     var Names: TArray<string> := nil;
+    { the platform's name of each (units.txt's third column: System.SysUtils for FPC's sysutils) }
     for var Line in Units do
       if (Trim(Line) <> '') and not Line.StartsWith('#') then
-        Names := Names + ['  ' + Line.Split([#9])[0]];
+      begin
+        var Columns := Line.Split([#9]);
+        Names := Names + ['  ' + (if Length(Columns) > 2 then Trim(Columns[2]) else Trim(Columns[0]))];
+      end;
     { and every Windows API binding (the windows package holds them all), in the same run }
     var Win32Units := TStringList.Create;
     try
@@ -365,8 +388,10 @@ begin
       itself (build-studio's static pilots) takes the RTL from there, not the platform's other ppus }
     var OutDir := LibDir + 'fpc\';
     ForceDirectories(OutDir);
-    var Args: TArray<string> := ['-n', '@' + FpcDir + 'fpc.cfg', '-Fu' + BaseDir, '-Fo' + ToolchainUnits + 'rtl',
-      '-Fl' + ToolchainUnits + 'libpcre', '-FU' + OutDir, '-FE' + OutDir, '-vq'];
+    { Delphi's unit scopes, as platform.cfg: FPC's own uses clauses name sysutils, windows, registry, which are
+      System.SysUtils, Winapi.Windows, System.Win.Registry here }
+    var Args: TArray<string> := ['-n', '@' + FpcDir + 'fpc.cfg', '-Fu' + BaseDir, '-Fo' + BaseDir, '-Fl' + BaseDir,
+      '-FNWinapi', '-FNSystem.Win', '-FNSystem', '-FNData', '-FU' + OutDir, '-FE' + OutDir, '-vq'];
     for var P in Paths do
       if Trim(P) <> '' then
         Args := Args + ['-Fu' + FpcDir + Trim(P), '-Fi' + FpcDir + Trim(P)];
@@ -1103,23 +1128,33 @@ begin
 end;
 
 { the RTL units in rtl.dpk that programs use by name (not windows, messages: the Win32.* bindings are those),
-  from the toolchain's sources, under the names the platform's code writes }
+  from the platform's copies of FPC's sources (source\rtl\fpc: System.SysUtils.pp, ...), under the names the
+  platform's code writes }
 procedure IndexRtl(AOut: TStrings);
 const
   Names: array[0..11] of string = ('SysUtils', 'Classes', 'Types', 'TypInfo', 'Rtti', 'Generics.Defaults',
     'Generics.Collections', 'Math', 'SyncObjs', 'System.Threading', 'Contnrs', 'Variants');
 begin
-  var Root := IncludeTrailingPathDelimiter(ExpandFileName(IncludeTrailingPathDelimiter(ToolchainDir) + '..'));
-  var Dirs: TArray<string> := [Root + 'rtl\win64', Root + 'rtl\win', Root + 'rtl\objpas', Root + 'rtl\objpas\classes',
-    Root + 'rtl\objpas\sysutils', Root + 'rtl\inc', Root + 'rtl\x86_64', Root + 'packages\rtl-generics\src',
-    Root + 'packages\rtl-objpas\src\inc', Root + 'packages\fcl-base\src', Root + 'rtl\objpas\common'];
+  var Root := PlatformDir + 'source\rtl\fpc\';
+  var Dirs: TArray<string> := nil;
+  var Paths := TStringList.Create;
+  try
+    Paths.LoadFromFile(Root + 'paths.txt');
+    for var Folder in Paths do
+      if Trim(Folder) <> '' then
+        Dirs := Dirs + [Root + Trim(Folder)];
+  finally
+    Paths.Free;
+  end;
   for var UnitName in Names do
   begin
+    { the file carries the unit's full name (Delphi's: System.SysUtils) }
+    var FullName := if UnitName.StartsWith('System.', True) then UnitName else 'System.' + UnitName;
     var Source := '';
     for var Dir in Dirs do
       for var Ext in ['.pp', '.pas'] do
-        if (Source = '') and FileExists(IncludeTrailingPathDelimiter(Dir) + LowerCase(UnitName) + Ext) then
-          Source := IncludeTrailingPathDelimiter(Dir) + LowerCase(UnitName) + Ext;
+        if (Source = '') and FileExists(IncludeTrailingPathDelimiter(Dir) + FullName + Ext) then
+          Source := IncludeTrailingPathDelimiter(Dir) + FullName + Ext;
     if Source = '' then
       Continue;
     var Found := TStringList.Create;
@@ -1534,103 +1569,101 @@ end;
 { ---- project ---- }
 
 var
-  Project: TJSONObject;
+  Project: TJsonObject;
+
+{ a member that is an array of strings, as strings (none when it is missing or something else) }
+function JStrings(O: TJsonObject; const AName: string): TStringArray;
+begin
+  Result := nil;
+  if (O <> nil) and (O.Types[AName] = jdtArray) then
+    for var Index := 0 to O.A[AName].Count - 1 do
+      Result := Result + [O.A[AName].S[Index]];
+end;
+
+{ a member's Boolean, number: ADefault when it is missing }
+function JFlag(O: TJsonObject; const AName: string; ADefault: Boolean): Boolean;
+begin
+  Result := if O.Types[AName] = jdtBool then O.B[AName] else ADefault;
+end;
+
+function JNumber(O: TJsonObject; const AName: string; ADefault: Integer): Integer;
+begin
+  Result := if O.Types[AName] in [jdtInt, jdtLong, jdtULong, jdtFloat] then O.I[AName] else ADefault;
+end;
 
 function ProjectPaths: TStringArray;
-var
-  A: TJSONArray;
-  I: Integer;
 begin
   Result := [ProjectDir];
   { lumi lib: no project (the SC units' compiler messages come here too) }
   if not Assigned(Project) then
     Exit;
-  A := Project.Get('paths', TJSONArray(nil));
-  if Assigned(A) then
-    for I := 0 to A.Count - 1 do
-      Result := Result + [ExpandFileName(ProjectDir + UTF8Decode(A.Strings[I]))];
+  for var Path in JStrings(Project, 'paths') do
+    Result := Result + [ExpandFileName(ProjectDir + Path)];
 end;
 
 procedure LoadProject;
-var
-  S: TStringList;
-  A: TJSONArray;
-  I: Integer;
 begin
   if not FileExists(ProjectDir + 'lumi.json') then
     raise Exception.Create('no lumi.json in ' + ProjectDir);
-  S := TStringList.Create;
+  var S := TStringList.Create;
   try
     S.LoadFromFile(ProjectDir + 'lumi.json', TEncoding.UTF8);
-    Project := TJSONObject(GetJSON(UTF8Encode(S.Text)));
+    Project := ParseJsonObject(S.Text);
   finally
     S.Free;
   end;
+  if Project = nil then
+    raise Exception.Create('lumi.json in ' + ProjectDir + ' is not a JSON object');
   { the build configuration's keys over the project's }
   BuiltConfig := ConfigName;
   if BuiltConfig = '' then
-    BuiltConfig := UTF8Decode(Project.Get('configuration', ''));
-  var Configs := Project.Get('configurations', TJSONObject(nil));
+    BuiltConfig := JStr(Project, 'configuration');
+  var Configs := if Project.Types['configurations'] = jdtObject then Project.O['configurations'] else nil;
   if (BuiltConfig <> '') and Assigned(Configs) then
   begin
-    var Config := Configs.Get(UTF8Encode(BuiltConfig), TJSONObject(nil));
-    if Config = nil then
+    if Configs.Types[BuiltConfig] <> jdtObject then
       raise Exception.Create('no build configuration "' + BuiltConfig + '" in lumi.json');
-    for I := 0 to Config.Count - 1 do
+    var Config := Configs.O[BuiltConfig];
+    for var I := 0 to Config.Count - 1 do
     begin
-      var At := Project.IndexOfName(Config.Names[I]);
+      var Key := Config.Names[I];
       { the configuration's defines are added to the project's (Delphi's); every other key replaces }
-      if (Config.Names[I] = 'defines') and (At >= 0) and (Project.Items[At] is TJSONArray) and
-        (Config.Items[I] is TJSONArray) then
+      if (Key = 'defines') and (Project.Types[Key] = jdtArray) and (Config.Types[Key] = jdtArray) then
       begin
-        var Own := TJSONArray(Project.Items[At]);
-        var Added := TJSONArray(Config.Items[I]);
-        for var Item := 0 to Added.Count - 1 do
-          Own.Add(Added.Strings[Item]);
+        for var Define in JStrings(Config, Key) do
+          Project.A[Key].Add(Define);
         Continue;
       end;
-      if At >= 0 then
-        Project.Delete(At);
-      Project.Add(Config.Names[I], Config.Items[I].Clone);
+      Project.Remove(Key);
+      case Config.Types[Key] of
+        jdtArray: Project.A[Key] := Config.A[Key].Clone;
+        jdtObject: Project.O[Key] := Config.O[Key].Clone;
+      else
+        Project[Key] := Config[Key];
+      end;
     end;
   end
   else if ConfigName <> '' then
     raise Exception.Create('no build configurations in lumi.json (--config=' + ConfigName + ')');
-  UnitScopes := nil;
-  A := Project.Get('unitScopes', TJSONArray(nil));
-  if Assigned(A) then
-    for I := 0 to A.Count - 1 do
-      UnitScopes := UnitScopes + [UTF8Decode(A.Strings[I])];
-  ProjectUses := nil;
-  A := Project.Get('uses', TJSONArray(nil));
-  if Assigned(A) then
-    for I := 0 to A.Count - 1 do
-      ProjectUses := ProjectUses + [UTF8Decode(A.Strings[I])];
-  ProjectDefines := nil;
-  A := Project.Get('defines', TJSONArray(nil));
-  if Assigned(A) then
-    for I := 0 to A.Count - 1 do
-      ProjectDefines := ProjectDefines + [UTF8Decode(A.Strings[I])];
-  ProjectOptimize := Project.Get('optimize', False);
-  ProjectDebugInfo := Project.Get('debugInfo', False);
-  ProjectOptimization := Project.Get('optimization', if ProjectOptimize then 2 else 0);
+  UnitScopes := JStrings(Project, 'unitScopes');
+  ProjectUses := JStrings(Project, 'uses');
+  ProjectDefines := JStrings(Project, 'defines');
+  ProjectOptimize := JFlag(Project, 'optimize', False);
+  ProjectDebugInfo := JFlag(Project, 'debugInfo', False);
+  ProjectOptimization := JNumber(Project, 'optimization', if ProjectOptimize then 2 else 0);
   if (ProjectOptimization < 0) or (ProjectOptimization > 4) then
     ProjectOptimization := 0;
-  ProjectRangeChecks := Project.Get('rangeChecks', False);
-  ProjectOverflowChecks := Project.Get('overflowChecks', False);
-  ProjectIOChecks := Project.Get('ioChecks', False);
-  ProjectStackChecks := Project.Get('stackChecks', False);
-  ProjectAssertions := Project.Get('assertions', False);
-  ProjectHideHints := Project.Get('hideHints', False);
-  ProjectHideWarnings := Project.Get('hideWarnings', False);
-  ProjectDisabledMessages := nil;
-  A := Project.Get('disabledMessages', TJSONArray(nil));
-  if Assigned(A) then
-    for I := 0 to A.Count - 1 do
-      ProjectDisabledMessages := ProjectDisabledMessages + [UTF8Decode(A.Strings[I])];
-  ProjectMapFile := Project.Get('mapFile', False);
-  ProjectStripSymbols := Project.Get('stripSymbols', False);
-  ProjectStackSize := Project.Get('stackSize', 0);
+  ProjectRangeChecks := JFlag(Project, 'rangeChecks', False);
+  ProjectOverflowChecks := JFlag(Project, 'overflowChecks', False);
+  ProjectIOChecks := JFlag(Project, 'ioChecks', False);
+  ProjectStackChecks := JFlag(Project, 'stackChecks', False);
+  ProjectAssertions := JFlag(Project, 'assertions', False);
+  ProjectHideHints := JFlag(Project, 'hideHints', False);
+  ProjectHideWarnings := JFlag(Project, 'hideWarnings', False);
+  ProjectDisabledMessages := JStrings(Project, 'disabledMessages');
+  ProjectMapFile := JFlag(Project, 'mapFile', False);
+  ProjectStripSymbols := JFlag(Project, 'stripSymbols', False);
+  ProjectStackSize := JNumber(Project, 'stackSize', 0);
 end;
 
 { The library's symbol index plus the project's own units (marked *). }
@@ -1938,9 +1971,9 @@ end;
 function FormCheck: Boolean;
 var
   Report, Output: string;
-  Data: TJSONData;
+  Data: TJsonArray;
   I: Integer;
-  O: TJSONObject;
+  O: TJsonObject;
   S: TStringList;
 begin
   Report := OutDir + 'formcheck.json';
@@ -1954,14 +1987,19 @@ begin
   S := TStringList.Create;
   try
     S.LoadFromFile(Report, TEncoding.UTF8);
-    Data := GetJSON(UTF8Encode(S.Text));
+    Data := ParseJsonArray(S.Text);
   finally
     S.Free;
   end;
+  if Data = nil then
+  begin
+    AddDiag(OutputExe, 0, 0, 'error', 'LUMI0003', 'form check report is not a JSON array: ' + Report);
+    Exit(False);
+  end;
   try
-    for I := 0 to TJSONArray(Data).Count - 1 do
+    for I := 0 to Data.Count - 1 do
     begin
-      O := TJSONArray(Data).Objects[I];
+      O := Data.O[I];
       AddDiag(ProjectDir + JStr(O, 'file'), JInt(O, 'line'), JInt(O, 'column'), 'error',
         JStr(O, 'code'), JStr(O, 'message'));
       { an unknown component class: the unit that declares it, added to the
@@ -1980,12 +2018,13 @@ begin
           Diags[High(Diags)].FixFile := FormUnit;
         end;
       end;
-      if O.Find('fix') is TJSONObject then
+      if O.Types['fix'] = jdtObject then
       begin
-        Diags[High(Diags)].FixField := JStr(TJSONObject(O.Find('fix')), 'addField');
-        Diags[High(Diags)].FixType := JStr(TJSONObject(O.Find('fix')), 'type');
-        Diags[High(Diags)].FixUnit := JStr(TJSONObject(O.Find('fix')), 'unit');
-        Diags[High(Diags)].FixClass := JStr(TJSONObject(O.Find('fix')), 'class');
+        var Fix := O.O['fix'];
+        Diags[High(Diags)].FixField := JStr(Fix, 'addField');
+        Diags[High(Diags)].FixType := JStr(Fix, 'type');
+        Diags[High(Diags)].FixUnit := JStr(Fix, 'unit');
+        Diags[High(Diags)].FixClass := JStr(Fix, 'class');
       end;
     end;
   finally
@@ -2000,17 +2039,19 @@ end;
 function PrepareResources(const APaths: array of string): Boolean;
 begin
   Result := True;
-  var List := Project.Get('resources', TJSONArray(nil));
-  if (List = nil) or (List.Count = 0) then
+  if Project.Types['resources'] <> jdtArray then
+    Exit;
+  var List := Project.A['resources'];
+  if List.Count = 0 then
     Exit;
   var Script := TStringList.Create;
   try
     for var Index := 0 to List.Count - 1 do
     begin
-      var Item := List.Objects[Index];
-      var FileName := ExpandFileName(ProjectDir + UTF8Decode(Item.Get('file', '')));
-      var Name := UpperCase(UTF8Decode(Item.Get('name', '')));
-      var Kind := UpperCase(UTF8Decode(Item.Get('type', 'RCDATA')));
+      var Item := List.O[Index];
+      var FileName := ExpandFileName(ProjectDir + JStr(Item, 'file'));
+      var Name := UpperCase(JStr(Item, 'name'));
+      var Kind := UpperCase(if Item.Types['type'] = jdtString then Item.S['type'] else 'RCDATA');
       if not FileExists(FileName) then
       begin
         AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resource file not found: ' + FileName);
@@ -2184,29 +2225,52 @@ begin
     Result := ErrorCount = 0;
 end;
 
-function ServerReady(APort: Integer; ATimeoutMs: Cardinal): Boolean;
-var
-  Start: QWord;
-  Client: TFPHTTPClient;
+{ GET /health on the local port answered with 200: a plain HTTP/1.0 request on a socket }
+function HealthAnswered(APort: Integer): Boolean;
 begin
-  Start := GetTickCount64;
-  Client := TFPHTTPClient.Create(nil);
+  Result := False;
+  var Connection := socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if Connection = INVALID_SOCKET then
+    Exit;
   try
-    Client.ConnectTimeout := 1000;
+    var Address := Default(SOCKADDR_IN);
+    Address.sin_family := AF_INET;
+    Address.sin_port := htons(Word(APort));
+    Address.sin_addr.S_addr := htonl($7F000001);
+    if connect(Connection, PSOCKADDR(@Address), SizeOf(Address)) <> 0 then
+      Exit;
+    var Request: RawByteString := 'GET /health HTTP/1.0'#13#10'Host: 127.0.0.1'#13#10#13#10;
+    if send(Connection, PAnsiChar(Request), Length(Request), 0) <> Length(Request) then
+      Exit;
+
+    { the status line: "HTTP/1.1 200 OK" }
+    var Answer: array[0..31] of AnsiChar;
+    var Count := recv(Connection, @Answer[0], SizeOf(Answer), 0);
+    var StatusLine: RawByteString;
+    SetString(StatusLine, PAnsiChar(@Answer[0]), if Count > 0 then Count else 0);
+    Result := (Pos(' 200', string(StatusLine)) = 9);
+  finally
+    closesocket(Connection);
+  end;
+end;
+
+function ServerReady(APort: Integer; ATimeoutMs: Cardinal): Boolean;
+begin
+  var Sockets: WSADATA;
+  if WSAStartup($0202, Sockets) <> 0 then
+    Exit(False);
+  try
+    var Start := GetTickCount64;
     repeat
-      try
-        Client.Get('http://127.0.0.1:' + IntToStr(APort) + '/health');
-        if Client.ResponseStatusCode = 200 then
-          Exit(True);
-      except
-        { not listening yet }
-      end;
+      if HealthAnswered(APort) then
+        Exit(True);
+      { not listening yet }
       Sleep(50);
     until GetTickCount64 - Start > ATimeoutMs;
+    Result := False;
   finally
-    Client.Free;
+    WSACleanup;
   end;
-  Result := False;
 end;
 
 function FreePort: Integer;
@@ -2219,9 +2283,8 @@ var
   ServerSrc, ServerExe, Report, Output, P: string;
   Server: TProcess;
   Port, I: Integer;
-  Data: TJSONData;
   S: TStringList;
-  O: TJSONObject;
+  O: TJsonObject;
 begin
   Result := Build;
   if not Result then
@@ -2274,14 +2337,18 @@ begin
   S := TStringList.Create;
   try
     S.LoadFromFile(Report, TEncoding.UTF8);
-    Data := GetJSON(UTF8Encode(S.Text));
+    Checks := ParseJsonArray(S.Text);
   finally
     S.Free;
   end;
-  Checks := TJSONArray(Data);
+  if Checks = nil then
+  begin
+    AddDiag(OutputExe, 0, 0, 'error', 'LUMI0004', 'self-test report is not a JSON array: ' + Report);
+    Exit(False);
+  end;
   for I := 0 to Checks.Count - 1 do
   begin
-    O := Checks.Objects[I];
+    O := Checks.O[I];
     if not JBool(O, 'pass') then
     begin
       Result := False;
@@ -2296,50 +2363,35 @@ end;
 
 procedure Report(const ACommand: string; AOk: Boolean);
 var
-  O: TJSONObject;
-  A: TJSONArray;
+  O: TJsonObject;
+  A: TJsonArray;
   D: TDiag;
-  E: TJSONObject;
+  E: TJsonObject;
   I: Integer;
 begin
   if JsonOut then
   begin
-    O := TJSONObject.Create;
+    O := JsonObjectOf(['ok', AOk, 'command', ACommand, 'output', OutputExe]);
     try
-      O.Add('ok', AOk);
-      O.Add('command', ACommand);
-      O.Add('output', TJSONString.Create(UTF8Encode(OutputExe)));
-      A := TJSONArray.Create;
+      A := O.A['diagnostics'];
       for D in Diags do
       begin
-        E := TJSONObject.Create;
-        E.Add('file', TJSONString.Create(UTF8Encode(D.FileName)));
-        E.Add('line', D.Line);
-        E.Add('column', D.Col);
-        E.Add('severity', TJSONString.Create(UTF8Encode(D.Severity)));
-        E.Add('code', TJSONString.Create(UTF8Encode(D.Code)));
-        E.Add('message', TJSONString.Create(UTF8Encode(D.Message)));
+        E := JsonObjectOf(['file', D.FileName, 'line', D.Line, 'column', D.Col, 'severity', D.Severity, 'code', D.Code,
+          'message', D.Message]);
         if D.FixAddUses <> '' then
-          E.Add('fix', TJSONObject.Create(['addUses', TJSONString.Create(UTF8Encode(D.FixAddUses))]))
+          E.O['fix'] := JsonObjectOf(['addUses', D.FixAddUses])
         else if D.FixRemoveUses <> '' then
-          E.Add('fix', TJSONObject.Create(['removeUses', TJSONString.Create(UTF8Encode(D.FixRemoveUses))]))
+          E.O['fix'] := JsonObjectOf(['removeUses', D.FixRemoveUses])
         else if D.FixField <> '' then
-          E.Add('fix', TJSONObject.Create(['addField', TJSONString.Create(UTF8Encode(D.FixField)),
-            'type', TJSONString.Create(UTF8Encode(D.FixType)), 'unit', TJSONString.Create(UTF8Encode(D.FixUnit)),
-            'class', TJSONString.Create(UTF8Encode(D.FixClass))]));
+          E.O['fix'] := JsonObjectOf(['addField', D.FixField, 'type', D.FixType, 'unit', D.FixUnit, 'class', D.FixClass]);
         A.Add(E);
       end;
-      O.Add('diagnostics', A);
       if Applied.Count > 0 then
-      begin
-        A := TJSONArray.Create;
         for I := 0 to Applied.Count - 1 do
-          A.Add(TJSONString.Create(UTF8Encode(Applied[I])));
-        O.Add('applied', A);
-      end;
+          O.A['applied'].Add(Applied[I]);
       if Assigned(Checks) then
-        O.Add('checks', Checks.Clone);
-      WriteLn(UTF8Decode(O.AsJSON));
+        O.A['checks'] := Checks.Clone;
+      WriteLn(O.ToJSON);
     finally
       O.Free;
     end;
@@ -2393,11 +2445,11 @@ begin
         if not Running or (Search.Time < Newest) then
           Continue;
         Lines.LoadFromFile(Dir + Search.Name, TEncoding.UTF8);
-        var Info := GetJSON(UTF8Encode(Lines.Text));
+        var Info := ParseJsonObject(Lines.Text);
         try
-          if Info is TJSONObject then
+          if Info <> nil then
           begin
-            APipe := JStr(TJSONObject(Info), 'pipe');
+            APipe := JStr(Info, 'pipe');
             Newest := Search.Time;
             Result := APipe <> '';
           end;
@@ -2443,7 +2495,7 @@ end;
 { name=value arguments as a JSON object }
 function ArgsObject(const APairs: TStringList): string;
 begin
-  var Obj := TJSONObject.Create;
+  var Obj := TJsonObject.Create;
   try
     for var Index := 0 to APairs.Count - 1 do
     begin
@@ -2452,15 +2504,15 @@ begin
       var Number: Double;
       var Whole: Int64;
       if TryStrToInt64(Value, Whole) then
-        Obj.Add(UTF8Encode(Name), TJSONInt64Number.Create(Whole))
+        Obj.L[Name] := Whole
       else if SameText(Value, 'true') or SameText(Value, 'false') then
-        Obj.Add(UTF8Encode(Name), SameText(Value, 'true'))
+        Obj.B[Name] := SameText(Value, 'true')
       else if TryStrToFloat(Value, Number, DefaultFormatSettings) and (Pos(',', Value) = 0) then
-        Obj.Add(UTF8Encode(Name), TJSONFloatNumber.Create(Number))
+        Obj.F[Name] := Number
       else
-        Obj.Add(UTF8Encode(Name), TJSONString.Create(UTF8Encode(Value)));
+        Obj.S[Name] := Value;
     end;
-    Result := UTF8Decode(Obj.AsJSON);
+    Result := Obj.ToJSON;
   finally
     Obj.Free;
   end;
@@ -2499,7 +2551,7 @@ var
   Pid: Cardinal;
   Line: RawByteString;
   Answer: RawByteString;
-  Message: TJSONData;
+  Message: TJsonObject;
   I: Integer;
 begin
   Kind := 'ide';
@@ -2527,18 +2579,13 @@ begin
     SetCodePage(Line, CP_UTF8, False);
     if Trim(Line) = '' then
       Continue;
-    Message := nil;
-    try
-      Message := GetJSON(Line);
-    except
-      Message := nil;
-    end;
+    Message := ParseJsonObject(UTF8Decode(Line));
     try
       { a notification: no answer }
-      if not (Message is TJSONObject) or not Assigned(TJSONObject(Message).Find('id')) then
+      if (Message = nil) or not Message.Contains('id') then
         Continue;
-      var Id := TJSONObject(Message).Find('id').AsJSON;
-      var Method := JStr(TJSONObject(Message), 'method');
+      var Id := JText(Message, 'id');
+      var Method := JStr(Message, 'method');
       if InstancePipe(Kind, Pipe, Pid) and PipeRequest(Pipe, Line + #10, Answer) then
       begin
         SetCodePage(Answer, CP_UTF8, False);
@@ -2569,7 +2616,7 @@ var
   Kind, Action, Target, Args, Pipe: string;
   Pairs: TStringList;
   Request, Answer: RawByteString;
-  Data: TJSONData;
+  Data: TJsonObject;
   I: Integer;
 begin
   Kind := 'ide';
@@ -2616,15 +2663,15 @@ begin
     WriteLn(ErrOutput, 'no answer from ', Pipe);
     Halt(1);
   end;
-  Data := GetJSON(Answer);
+  Data := ParseJsonObject(UTF8Decode(Answer));
   try
-    if (Data is TJSONObject) and Assigned(TJSONObject(Data).Find('error')) then
+    if (Data <> nil) and (Data.Types['error'] = jdtObject) then
     begin
-      WriteLn(ErrOutput, JStr(TJSONObject(TJSONObject(Data).Find('error')), 'message'));
+      WriteLn(ErrOutput, JStr(Data.O['error'], 'message'));
       Halt(1);
     end;
-    if (Data is TJSONObject) and Assigned(TJSONObject(Data).Find('result')) then
-      WriteLn(UTF8Decode(TJSONObject(Data).Find('result').AsJSON))
+    if Data <> nil then
+      WriteLn(JText(Data, 'result'))
     else
       WriteLn('null');
   finally

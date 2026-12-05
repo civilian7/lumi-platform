@@ -78,8 +78,37 @@ paths.txt·rtlwin.dpk 정리). lib 어디에도 그 ppu 가 없고, 남은 참�
 - 흰 화면 문제(파일럿 colors=1, ImageApp 픽셀 #FFFFFF)는 이번 변경 전 커밋(231ae1b)에서도 똑같이 나서 이 작업과
   무관하다 — 따로 조사.
 
-남은 것: `System.Win.Registry`·`System.Win.ComObj` 의 델파이 이름(지금은 별칭으로 FPC registry·comobj),
-winunits-base 의 comobj·comconst 를 플랫폼 자체 구현으로 바꿀지.
+남은 것: winunits-base 의 comobj·comconst 를 플랫폼 자체 구현으로 바꿀지.
+
+## FPC 를 바라보지 않게 (2026-12-05, 이어서)
+
+사용자 "fpc를 바라보지 않도록 모두 조치해" — 우리 코드·설정, RTL 유닛 이름, 도구, 툴체인 경로 넷 다.
+
+- **우리 코드**: IFDEF FPC 갈래 정리(SC·net 23파일), IDE 의 TProcess·RegExpr 를 TSCProcess·TRegEx 로.
+- **RTL 유닛은 델파이 이름**: `tools\rtlimport\rtlimport.py` 의 RENAMES 가 복사본의 파일과 `unit` 줄을 바꾼다
+  (sysutils → System.SysUtils, classes → System.Classes, registry → System.Win.Registry, comobj → System.Win.ComObj,
+  db → Data.DB ... 23개). `units.txt` 셋째 열이 플랫폼 이름. `platform.cfg` 는 델파이 기본 범위
+  `-FNWinapi -FNSystem.Win -FNSystem -FNData` 만 두고 `-Ua` 별칭은 하나도 없다 — `uses SysUtils` 도
+  `uses System.SysUtils` 도 같은 유닛. 델파이에 짝이 없는 FPC 유닛(fgl·md5·lnfodwrf 등)은 이름 그대로.
+- **예외 — generics**: generics.collections·generics.defaults 는 FPC 이름 그대로 두고
+  `source\rtl\System.Generics.Collections`·`.Defaults` 가 `uses export` 로 넘긴다. 점 이름으로 바꾸면
+  `TDictionary<K, V>.Create(TIStringComparer.Ordinal)` 의 오버로드 고르기가 깨지는 컴파일러 결함
+  (`E:\ide\docs\compiler-backlog.md`).
+- **컴파일러 수정 2건**(MoonCompiler platform 브랜치): `sync` 가 Classes 를 `SYSTEM.CLASSES` 로도 찾음(pexpr),
+  짧은 이름이 -FN 범위를 붙여 패키지 안 유닛이면 그 이름으로 등록(fppu registerunit — 아니면 `uses SysUtils`
+  프로그램이 rtl 패키지 대신 System.SysUtils.o 를 정적으로 끌어와 RESSTR 기호가 비었다).
+- **도구도 플랫폼 RTL 위로**: `build-tools.ps1` 이 lumi 보다 먼저 같은 입력(System 급 유닛·네이티브 오브젝트만
+  툴체인에서, 나머지는 source\rtl\fpc·win32·winapi)으로 stage-0 RTL 을 `out\tools\rtl` 에 빌드하고, 도구는
+  그 위에서 컴파일된다(`-dLUMI_TOOLS`: leaktrack 이 빠짐 — IDE 가 프로그램에 준 LUMI_LEAKS 를 lumidbg 가
+  물려받아 보고서를 쥐고 있었다). lumi·lumilsp·lumidbg 의 JSON 은 fpjson 대신 Net.Json, lumi 의 /health
+  확인은 fphttpclient 대신 Winsock.
+- **Win32 바인딩**: NTSTATUS 가 부호 있는 정수라 `ExceptionCode = $E0465043` 이 늘 거짓이었다.
+  win32gen `fieldTypes`(EXCEPTION_RECORD*.ExceptionCode: Cardinal)·`constantTypes`(NTSTATUS 상수 → Cardinal)
+  로 델파이(DWORD)와 같게.
+- **lumidbg**: 프로그램의 끝을 OS 에 돌려준 뒤(핸들이 닫힌 뒤) `exited` 를 알린다.
+- **툴체인에서 오는 것(컴파일러 계약)**: ppcx64, moon-base.cfg, System 급 ppu(system·objpas·sysinit·sysdelay·
+  fpintres), 네이티브 오브젝트(moonzlib_*.o·libmoonpcre*.a), fpcres, 툴체인 fpc.cfg 에서 -Ua·-FN 을 뺀 static.cfg.
+  도구가 아직 FPC 이름으로 쓰는 RTL 유닛: Process(TProcess), DOM·XMLRead.
 
 ## 위험
 

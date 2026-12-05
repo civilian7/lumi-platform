@@ -11,10 +11,10 @@ requires
   rtl;
 
 contains
-  db,
-  dbconst,
-  fmtbcd,
-  maskutils,
+  Data.DB,
+  Data.DBConsts,
+  Data.FmtBcd,
+  System.MaskUtils,
   memds,
   Data.SqlTimSt;
 

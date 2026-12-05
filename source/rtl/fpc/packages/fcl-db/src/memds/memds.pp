@@ -196,7 +196,7 @@ uses
   Data.Consts, System.Variants, Data.FMTBcd;
 {$ELSE FPC_DOTTEDUNITS}
 uses
-  DBConst, Variants, FmtBCD;
+  DBConsts, Variants, FmtBCD;
 {$ENDIF FPC_DOTTEDUNITS}
 
 ResourceString

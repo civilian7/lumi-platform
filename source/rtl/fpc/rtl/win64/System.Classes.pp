@@ -36,7 +36,7 @@
 { $define Win16Res}
 
 {$IFNDEF FPC_DOTTEDUNITS}
-unit Classes;
+unit System.Classes;
 {$ENDIF FPC_DOTTEDUNITS}
 
 interface

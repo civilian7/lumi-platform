@@ -15,7 +15,7 @@ requires
   dbrtl;
 
 contains
-  comobj,
+  System.Win.ComObj,
   SCActionList,
   SCAnimEngine,
   SCAnimTypes,

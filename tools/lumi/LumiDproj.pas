@@ -10,7 +10,7 @@ unit LumiDproj;
 interface
 
 uses
-  SysUtils, Classes, DOM, XMLRead, fpjson;
+  SysUtils, Classes, DOM, XMLRead, Net.Json;
 
 { the .dproj's settings as lumi.json text; AWarnings: what was not carried over (macros, other configurations) }
 function DprojToLumiJson(const ADproj: string; out AWarnings: TStringArray): string;
@@ -107,31 +107,19 @@ begin
       Paths.Insert(0, '.');
     for var Item in Skipped do
       AWarnings := AWarnings + ['MSBuild macro left out: ' + Item];
-    var Json := TJSONObject.Create(['main', Main]);
+    var Json := JsonObjectOf(['main', Main]);
     try
-      var List := TJSONArray.Create;
       for var Item in Paths do
-        List.Add(Item);
-      Json.Add('paths', List);
-      if Defines.Count > 0 then
-      begin
-        List := TJSONArray.Create;
-        for var Item in Defines do
-          List.Add(Item);
-        Json.Add('defines', List);
-      end;
-      if Scopes.Count > 0 then
-      begin
-        List := TJSONArray.Create;
-        for var Item in Scopes do
-          List.Add(Item);
-        Json.Add('unitScopes', List);
-      end;
+        Json.A['paths'].Add(Item);
+      for var Item in Defines do
+        Json.A['defines'].Add(Item);
+      for var Item in Scopes do
+        Json.A['unitScopes'].Add(Item);
       if Optimize then
-        Json.Add('optimize', True);
+        Json.B['optimize'] := True;
       if DebugInfo then
-        Json.Add('debugInfo', True);
-      Result := Json.FormatJSON;
+        Json.B['debugInfo'] := True;
+      Result := Json.ToJSON(False);
     finally
       Json.Free;
     end;

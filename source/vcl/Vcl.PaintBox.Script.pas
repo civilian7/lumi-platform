@@ -12,8 +12,8 @@ uses
   System.Classes,
   System.UITypes,
   Vcl.Direct2D,
-  SCPaintBox,
-  SCColor;
+  Vcl.PaintBox,
+  Vcl.Color;
 {$ENDREGION}
 
 resourcestring
@@ -100,11 +100,11 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
-  SCLog,
+  System.Log,
   System.Script.QuickJS.Api,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}
 

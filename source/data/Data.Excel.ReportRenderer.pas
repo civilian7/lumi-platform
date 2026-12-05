@@ -66,8 +66,8 @@ uses
   System.StrUtils,
   System.Math,
   System.Generics.Defaults,
-  SCJson,
-  SCLog;
+  System.JsonDataObjects,
+  System.Log;
 {$ENDREGION}
 
 type

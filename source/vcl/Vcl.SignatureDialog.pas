@@ -15,9 +15,9 @@ interface
 uses
   System.Classes,
   Vcl.Controls,
-  SCButtons,
+  Vcl.Buttons,
   Vcl.DialogFooter,
-  SCForm,            // TDialog — 자체 대화상자의 바탕
+  Vcl.Form,            // TDialog — 자체 대화상자의 바탕
   Vcl.SignaturePad,
   Vcl.Themes;           // cdCompact — 대화상자 밀도
 {$ENDREGION}

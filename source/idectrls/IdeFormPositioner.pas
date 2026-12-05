@@ -8,18 +8,18 @@ unit IdeFormPositioner;
 interface
 
 uses
-  SysUtils, Classes, Types, Math, Winapi.Windows, UI.Styles, UI.Graphics, UI.Controls, UI.Forms;
+  SysUtils, Classes, Types, Math, Winapi.Windows, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.Base.Forms;
 
 type
-  TFormPositioner = class(UI.Controls.TControl)
+  TFormPositioner = class(Vcl.Base.Controls.TControl)
   private
-    FForm: UI.Forms.TForm;
+    FForm: Vcl.Base.Forms.TForm;
     FDragging: Boolean;
     FGrabX, FGrabY: Single;
     FOnChanged: TNotifyEvent;
-    procedure SetForm(AValue: UI.Forms.TForm);
+    procedure SetForm(AValue: Vcl.Base.Forms.TForm);
   protected
-    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
@@ -31,7 +31,7 @@ type
     function FormRect: TRectF;
     { the form's window put at the screen place ALeft, ATop (its designed place from now) }
     procedure MoveFormTo(ALeft, ATop: Integer);
-    property Form: UI.Forms.TForm read FForm write SetForm;
+    property Form: Vcl.Base.Forms.TForm read FForm write SetForm;
     { the form's place changed (the IDE marks the design modified) }
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
@@ -41,7 +41,7 @@ implementation
 const
   PositionerMargin = 8;
 
-procedure TFormPositioner.SetForm(AValue: UI.Forms.TForm);
+procedure TFormPositioner.SetForm(AValue: Vcl.Base.Forms.TForm);
 begin
   FForm := AValue;
   Invalidate;
@@ -106,7 +106,7 @@ begin
     FOnChanged(Self);
 end;
 
-procedure TFormPositioner.Paint(ACanvas: UI.Graphics.TCanvas);
+procedure TFormPositioner.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
 const
   Background: TStyleColor = (Rgb: $FFFFFF; A: 1);
   Screen_: TStyleColor = (Rgb: $E8E8E8; A: 1);

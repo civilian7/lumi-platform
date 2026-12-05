@@ -21,10 +21,10 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  SCForm,
-  SCLabels,
-  SCMemo,
-  SCButtons,
+  Vcl.Form,
+  Vcl.Labels,
+  Vcl.Memo,
+  Vcl.Buttons,
   System.Async,
   Net.UpdateCheck;
 {$ENDREGION}
@@ -92,8 +92,8 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.DialogFooter,
-  SCUtils,
-  SCEvents;
+  System.Utils,
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 const

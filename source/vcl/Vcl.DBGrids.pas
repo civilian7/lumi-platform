@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   Data.DB,
   Vcl.BandGrid,
-  SCGrid,
+  Vcl.Grid,
   Vcl.GridDataBinder,
   System.Variants,
   System.Generics.Collections,
@@ -383,11 +383,11 @@ uses
   { TDataSetCursor — 룩업 소스로 데이터셋을 감싸는 커서. }
   Vcl.DataSetBinding,
   Data.MemDS,
-  SCGlyphs,
+  Vcl.Glyphs,
   // cgsChecked — 노드 체크 상태 판정(TCheckGlyphState)
   Vcl.Lang,
-  SCLog,
-  SCDbMapping;
+  System.Log,
+  Vcl.DbMapping;
 {$ENDREGION}
 
 { ---- SCDbBandGrid ---- }

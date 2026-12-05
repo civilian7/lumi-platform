@@ -1,13 +1,13 @@
 program CommandsApp;
 
-{ UI.Commands: register, run with JSON arguments, results, titles in the
+{ Vcl.Commands: register, run with JSON arguments, results, titles in the
   current language, shortcuts, enabled, owners, listeners, the list as JSON.
   One line per check, "ok" or "FAIL". }
 
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Variants, Net.Json, UI.Commands;
+  SysUtils, Variants, Net.Json, Vcl.Commands;
 
 var
   Failed, Changes: Integer;

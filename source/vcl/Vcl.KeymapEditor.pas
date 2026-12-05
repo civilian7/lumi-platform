@@ -25,17 +25,17 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Forms,
-  SCButtons,
-  SCCommand,
-  SCEdit,
-  SCForm,
+  Vcl.Buttons,
+  Vcl.Command,
+  Vcl.Edit,
+  Vcl.Form,
   Vcl.KeyCaptureEdit,
-  SCLabels,
+  Vcl.Labels,
   Vcl.Lang,
-  SCListView,
-  SCPanel,
+  Vcl.ListView,
+  Vcl.Panel,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type

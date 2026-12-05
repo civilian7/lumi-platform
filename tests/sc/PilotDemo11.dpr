@@ -11,8 +11,8 @@ program PilotDemo11;
 
 uses
   SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  UI.Forms, UI.Controls, UI.StdCtrls, Vcl.FormFile, Vcl.Designer,
-  SCBase, SCEdit, Vcl.Inspector, Vcl.Inspector.Types;
+  Vcl.Base.Forms, Vcl.Base.Controls, Vcl.Base.StdCtrls, Vcl.FormFile, Vcl.Designer,
+  Vcl.ControlBase, Vcl.Edit, Vcl.Inspector, Vcl.Inspector.Types;
 
 const
   BaseText =
@@ -98,7 +98,7 @@ begin
   Ide.Inspector.Align := alClient;
 
   { the application's form, opened without its class }
-  var Surface := UI.Forms.TForm.Create(nil);
+  var Surface := Vcl.Base.Forms.TForm.Create(nil);
   var Designed := TDesignedForm.Create(Surface, FormText, 'DesignForm.form', [BaseText]);
   Check(Length(Designed.Diagnostics) = 0, 'open: the form file and its base',
     if Length(Designed.Diagnostics) > 0 then Designed.Diagnostics[0].ToText else Designed.FormClassName);
@@ -134,14 +134,14 @@ begin
     'inherited: selected in the inspector, not deleted', '');
 
   { a new component, then deleted: the inspector lets go }
-  var Added := Ide.Designer.AddControl(SCEdit.TEdit, nil, 16, 60);
+  var Added := Ide.Designer.AddControl(Vcl.Edit.TEdit, nil, 16, 60);
   Check(Ide.Inspector.Component = Added, 'add: the inspector shows the new component', Added.Name);
   Ide.Designer.DeleteSelected;
   Application.ProcessMessages;
   Check(Ide.Inspector.Component = nil, 'delete: the inspector lets go', '');
 
   { the screenshot while the inspector shows a design window's control }
-  Ide.Designer.AddControl(SCEdit.TEdit, nil, 16, 100);
+  Ide.Designer.AddControl(Vcl.Edit.TEdit, nil, 16, 100);
   Application.ProcessMessages;
   if ParamCount >= 1 then
     Ide.SaveScreenshot(ParamStr(1));

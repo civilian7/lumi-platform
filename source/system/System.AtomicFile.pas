@@ -53,7 +53,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  SCLog,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

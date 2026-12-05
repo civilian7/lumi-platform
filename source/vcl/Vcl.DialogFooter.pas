@@ -30,11 +30,11 @@ uses
   System.SysUtils,
   System.Classes,
   Winapi.Messages,   { CM_CONTROLLISTCHANGE — 자식이 붙고 떨어질 때 다시 배치 }
-  SCButtons,
+  Vcl.Buttons,
   Vcl.Direct2D,
-  SCPanel,
+  Vcl.Panel,
   Vcl.Themes,
-  Vcl.Controls;   { last: TAnchors is UI.Controls' (System.UITypes has one too) }
+  Vcl.Controls;   { last: TAnchors is Vcl.Base.Controls' (System.UITypes has one too) }
 {$ENDREGION}
 
 type
@@ -283,13 +283,13 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   System.CommonStrings,
-  SCForm,
+  Vcl.Form,
   Vcl.Lang,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TDialogButtonClick 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 TDialogButtonClick 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TDialogButtonClickAdapter = class(TComponent)
   public
     Proc: TDialogButtonClickProc;

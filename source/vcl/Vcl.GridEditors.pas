@@ -1,10 +1,10 @@
 ﻿unit Vcl.GridEditors;
 
 // TGrid 의 셀 인플레이스 편집기 모음.
-// SCGrid.pas 비대화 완화를 위해 분리 — 편집기는 IGridInplaceEditor 로만 그리드와 결합하므로
+// Vcl.Grid.pas 비대화 완화를 위해 분리 — 편집기는 IGridInplaceEditor 로만 그리드와 결합하므로
 // 순수 추출이 가능하다(그리드는 구상 타입을 implementation 에서만 생성).
-// 순환 참조: 본 유닛 interface 가 SCGrid(TGridColumn/IGridInplaceEditor)를 use 하고,
-// SCGrid 는 implementation 에서 본 유닛을 use 한다(합법적 Delphi 순환).
+// 순환 참조: 본 유닛 interface 가 Vcl.Grid(TGridColumn/IGridInplaceEditor)를 use 하고,
+// Vcl.Grid 는 implementation 에서 본 유닛을 use 한다(합법적 Delphi 순환).
 
 interface
 
@@ -13,13 +13,13 @@ uses
   System.Types,
   System.Classes,
   Vcl.Controls,
-  SCBase,
-  SCComboBox,
-  SCDateTimePicker,
+  Vcl.ControlBase,
+  Vcl.ComboBox,
+  Vcl.DateTimePicker,
   Vcl.Mask,
-  SCMemo,
+  Vcl.Memo,
   Vcl.Samples.Spin,
-  SCGrid;
+  Vcl.Grid;
 {$ENDREGION}
 
 type

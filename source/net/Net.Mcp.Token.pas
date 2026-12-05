@@ -85,7 +85,7 @@ uses
   System.Crypt,
   System.Global,
   Vcl.Lang,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

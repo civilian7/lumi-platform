@@ -151,7 +151,7 @@ uses
   System.Math,
   System.IOUtils,
   Vcl.Wic,
-  SCLog,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

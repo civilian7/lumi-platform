@@ -6,8 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Dock.Host,
-  Insight.Format, SCBar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.Dock.Host,
+  Insight.Format, Vcl.Bar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeDelphiSettings;
@@ -71,10 +71,10 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices,
-  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, Vcl.Samples.Spin, SCLabels, Vcl.Lang, Vcl.Themes, SCTreeView, SCMemo,
-  SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, Vcl.TextEditor.FindDialog, SCBase, Vcl.Dock.Types,
-  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
+  System.IOUtils, System.Math, System.TypInfo, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices,
+  Vcl.Clipboard, System.JsonDataObjects, Net.Json, Vcl.TabStyleRenderer, Vcl.RadioGroup, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Vcl.Lang, Vcl.Themes, Vcl.TreeView, Vcl.Memo,
+  Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.ControlBase, Vcl.Dock.Types,
+  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,
   IdeOptions;
@@ -247,7 +247,7 @@ end;
 
 procedure TFormatPage.ImportClick(Sender: TObject);
 begin
-  var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
     FileDialog.Filter := 'Formatter (*.json)|*.json';
     if not FileDialog.Execute(Window) then
@@ -270,7 +270,7 @@ end;
 
 procedure TFormatPage.ExportClick(Sender: TObject);
 begin
-  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  var SaveDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
   try
     SaveDialog.DefaultExt := 'json';
     SaveDialog.Filter := 'Formatter (*.json)|*.json';
@@ -424,7 +424,7 @@ end;
 procedure TIdeSettings.LoadOptions;
 begin
   Shell.Options := TIdeOptions.Defaults;
-  if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
+  if not Vcl.Base.Forms.Application.Unattended and FileExists(OptionsFile) then
     Shell.Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
   { the language chosen last time }
   if (Shell.Options.Language <> '') and (Shell.Options.Language <> CurrentLangCode) then
@@ -450,7 +450,7 @@ end;
 
 procedure TIdeSettings.SaveOptions;
 begin
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   ForceDirectories(ExtractFilePath(OptionsFile));
   TFile.WriteAllText(OptionsFile, Shell.Options.ToJson, TEncoding.UTF8);

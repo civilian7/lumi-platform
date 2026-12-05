@@ -16,7 +16,7 @@ unit Vcl.Designer;
     only what differs, deterministic, the original's comments kept): move one
     control and one line changes
   - the controls get no input in design mode: their event handlers do not
-    run (UI.Controls routes it to the designer)
+    run (Vcl.Base.Controls routes it to the designer)
 
   Colors are the designer's own marks, not the application's CSS. }
 
@@ -24,7 +24,7 @@ interface
 
 uses
   SysUtils, Classes, Math, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, Vcl.FormFile, UI.Commands, UI.Clipboard, UI.Forms;
+  Win32.Graphics.Gdi, Win32.Macros, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.FormFile, Vcl.Commands, Vcl.Clipboard, Vcl.Base.Forms;
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);

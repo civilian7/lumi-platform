@@ -12,14 +12,14 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   Vcl.Graphics,
-  SCLog,
+  System.Log,
   Vcl.TextEditor,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.Utils,
   Vcl.TextEditor.SQL,
   Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SqlContext,
-  SCHintWindow;
+  Vcl.HintWindow;
 {$ENDREGION}
 
 resourcestring

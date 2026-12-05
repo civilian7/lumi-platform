@@ -238,7 +238,7 @@ uses
   Winapi.Windows,
   System.IOUtils,
   System.TypInfo,
-  SCDllLoader,
+  System.DllLoader,
   Vcl.Lang;
 {$ENDREGION}
 

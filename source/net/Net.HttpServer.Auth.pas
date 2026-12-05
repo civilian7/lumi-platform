@@ -9,7 +9,7 @@ interface
 uses
   System.SysUtils,
   System.NetEncoding,
-  SCHttpServer;
+  Net.HttpServer;
 {$ENDREGION}
 
 type
@@ -119,7 +119,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 { Helpers }

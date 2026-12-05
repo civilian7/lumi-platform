@@ -18,7 +18,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  UI.Commands;
+  Vcl.Commands;
 {$ENDREGION}
 
 type

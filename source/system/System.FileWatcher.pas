@@ -52,7 +52,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 const

@@ -8,7 +8,7 @@ unit IdeDesignArea;
 interface
 
 uses
-  SysUtils, Classes, Math, Winapi.Windows, UI.Styles, UI.Graphics, UI.Controls, UI.Forms, Vcl.Designer;
+  SysUtils, Classes, Math, Winapi.Windows, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Designer;
 
 const
   { the frame's distance from the area's corner, and the title bar's height }
@@ -18,9 +18,9 @@ const
 type
   { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
     around it (the form itself is the surface window, at its own size) }
-  TDesignBackdrop = class(UI.Controls.TControl)
+  TDesignBackdrop = class(Vcl.Base.Controls.TControl)
   public
-    Surface: UI.Forms.TForm;
+    Surface: Vcl.Base.Forms.TForm;
     Designer: TFormDesigner;
     { the form's size handle being dragged: 0 none, 1 right edge, 2 bottom edge, 3 the corner }
     Sizing: Integer;
@@ -42,7 +42,7 @@ type
     function ShownWidth: Single;
     function ShownHeight: Single;
   protected
-    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
@@ -189,7 +189,7 @@ begin
   Changed;
 end;
 
-procedure TDesignBackdrop.Paint(ACanvas: UI.Graphics.TCanvas);
+procedure TDesignBackdrop.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
 const
   Workspace: TStyleColor = (Rgb: $FFFFFF; A: 1);
   Frame: TStyleColor = (Rgb: $8A8A8A; A: 1);

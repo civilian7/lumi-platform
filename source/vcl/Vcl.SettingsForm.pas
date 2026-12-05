@@ -15,13 +15,13 @@ uses
   System.Generics.Collections,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCForm,
+  Vcl.Form,
   Vcl.NavView,
-  SCSettingsModel,
-  SCUIAProvider,
-  SCScrollBarRenderer;
+  Vcl.SettingsModel,
+  Vcl.UIAProvider,
+  Vcl.ScrollBarRenderer;
 {$ENDREGION}
 
 type
@@ -287,27 +287,27 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Forms,
-  SCColorButton,
-  SCComboBox,
-  SCLabels,
+  Vcl.ColorButton,
+  Vcl.ComboBox,
+  Vcl.Labels,
   Vcl.ButtonEdit,   { TDirectoryEdit — skFolder }
-  SCEdit,
-  SCButtons,
-  SCCheckControls,
-  SCGroupTitleRenderer,   { gtsDivider — 캡션 + 상단선만 }
+  Vcl.Edit,
+  Vcl.Buttons,
+  Vcl.CheckControls,
+  Vcl.GroupTitleRenderer,   { gtsDivider — 캡션 + 상단선만 }
   Vcl.DialogFooter,
   Vcl.HtmlText,        { HtmlTextHasMarkup · HtmlTextToPlain — 안내문의 <b> 를 살린다 }
-  SCHintWindow,      { SCHintText — 항목 툴팁(제목 + 설명) }
+  Vcl.HintWindow,      { SCHintText — 항목 툴팁(제목 + 설명) }
   Vcl.Items,
   Vcl.KeyCaptureEdit,
   Vcl.Lang,
-  SCPanel,
+  Vcl.Panel,
   Vcl.Samples.Spin,
-  SCStyle,
+  Vcl.Style,
   Vcl.WinXCtrls,
   Vcl.Themes,
-  SCColor,
-  SCEvents;
+  Vcl.Color,
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 const
@@ -1281,7 +1281,7 @@ begin
         LRadio.Items.Add(O.Caption);
 
       { 캡션 띠 절반(≈12) + 위아래 안쪽 여백 + 항목 줄. 주의: 그룹 상자가 위쪽 여백을 통째로
-        비우던 것을 고쳤으므로(SCCheckControls.AdjustClientRect) 여기 상수도 함께 줄인다 —
+        비우던 것을 고쳤으므로(Vcl.CheckControls.AdjustClientRect) 여기 상수도 함께 줄인다 —
         그대로 두면 항목 아래에 빈 띠가 남는다. }
       var LRH := LM.RadioPad + Length(AField.Options) * LM.RadioItem;
       LRadio.SetBounds(LLeft, AY, LContentW, LRH);

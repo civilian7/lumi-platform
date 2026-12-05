@@ -11,7 +11,7 @@ uses
   Winapi.Windows,
 
   System.DateUtilsExt,
-  SCUtils;
+  System.Utils;
 
 type
   // TFastFileStream 제거: 표준 System.Classes.TBufferedFileStream 사용 (버퍼링 파일 스트림)

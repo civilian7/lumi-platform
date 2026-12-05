@@ -60,7 +60,7 @@ instead, so the function keeps its name (`STRETCHBLT_` next to `StretchBlt`,
 ## Namespaces that refer to each other
 
 Some namespaces' types refer to each other (`UI.WindowsAndMessaging`,
-`UI.Shell`, `UI.Controls`, `System.Com`, `System.Ole`, ...), which Pascal units
+`UI.Shell`, `Vcl.Base.Controls`, `System.Com`, `System.Ole`, ...), which Pascal units
 cannot do. Their type declarations go to one shared unit, `Win32.Core.Shell`;
 each namespace unit keeps its constants and functions and re-exports its types
 as aliases of the shared ones (`MSG = Win32.Core.Shell.MSG`). Code keeps using

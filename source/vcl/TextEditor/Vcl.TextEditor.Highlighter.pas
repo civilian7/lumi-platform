@@ -170,7 +170,7 @@ type
 implementation
 
 uses
-  System.Types, SCLog, Vcl.TextEditor, Vcl.TextEditor.Highlighter.Import.JSON, Vcl.TextEditor.Language, Vcl.TextEditor.Utils;
+  System.Types, System.Log, Vcl.TextEditor, Vcl.TextEditor.Highlighter.Import.JSON, Vcl.TextEditor.Language, Vcl.TextEditor.Utils;
 
 { TTextEditorHighlighter }
 

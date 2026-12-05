@@ -19,11 +19,11 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -203,11 +203,11 @@ uses
   Vcl.Forms,   { Screen — 팝업이 화면 밖으로 나가지 않게 되돌린다 }
   Vcl.PopupControl,
   Vcl.Lang,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TTableSizePickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 TTableSizePickEvent 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TTableSizePickAdapter = class(TComponent)
   public
     Proc: TTableSizePickProc;
@@ -880,7 +880,7 @@ begin
       LPopup.ShowAt(Max(LWork.Left, LX), Max(LWork.Top, LY));
     finally
       { 팝업을 해제하기 <b>전에</b> 콘텐츠를 떼어 낸다 — 바깥 클릭으로 폼이 파괴될 때
-        D2D 핸들을 쥔 자식의 해제 순서가 꼬여 AV 가 난다(SCColorButton 과 같은 규약). }
+        D2D 핸들을 쥔 자식의 해제 순서가 꼬여 AV 가 난다(Vcl.ColorButton 과 같은 규약). }
       LPicker.Parent := nil;
       LPicker.OnPick := nil;
       LPicker.OnResized := nil;

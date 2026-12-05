@@ -27,7 +27,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -37,12 +37,12 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.AnimTypes,
-  SCBase,
-  SCButtons,
+  Vcl.ControlBase,
+  Vcl.Buttons,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -289,9 +289,9 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCAnimate,
+  Vcl.Animate,
   Vcl.Lang,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 

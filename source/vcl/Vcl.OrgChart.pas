@@ -22,13 +22,13 @@ uses
   System.UITypes,
   System.Generics.Collections,
   Vcl.Controls,
-  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
+  Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
-  SCBase,
+  Vcl.ControlBase,
   Vcl.ScrollControl,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 접근성 계약 }
 {$ENDREGION}
 
 type

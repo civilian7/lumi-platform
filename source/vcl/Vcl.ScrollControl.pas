@@ -16,14 +16,14 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   System.UITypes,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCHintWindow,
-  SCProperty,
-  SCScrollBarRenderer,
+  Vcl.HintWindow,
+  Vcl.PropertyTypes,
+  Vcl.ScrollBarRenderer,
   Vcl.ScrollController,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -456,7 +456,7 @@ implementation
 uses
   System.Math,
   Vcl.Forms,    // Screen — 힌트 최대 폭 계산
-  SCStyle,      // SCResolveColor — 시트 우선, 테마 폴백
+  Vcl.Style,      // SCResolveColor — 시트 우선, 테마 폴백
   Vcl.Themes;      // Theme() — 스크롤바 스트립 배경색
 {$ENDREGION}
 

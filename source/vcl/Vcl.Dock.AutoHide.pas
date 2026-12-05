@@ -29,13 +29,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
-  SCPanel,
+  Vcl.ControlBase,
+  Vcl.Panel,
   Vcl.Direct2D,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Dock.Types,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -120,7 +120,7 @@ implementation
 uses
   System.Math,
   Winapi.D2D1,
-  SCTabStyleRenderer;
+  Vcl.TabStyleRenderer;
 {$ENDREGION}
 
 const

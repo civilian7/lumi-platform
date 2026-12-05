@@ -4,7 +4,7 @@
 /// <remarks>
 ///   주의: 모델은 그리드를 <b>모른다</b> — 셀 값과 컬럼 타입을 콜백으로 받는다. 그래야 세로
 ///   그리드·트리리스트처럼 "행 = 레코드" 축을 쓰지 않는 컨트롤도 같은 트리를 쓸 수 있고,
-///   SCGrid 와의 순환 참조도 생기지 않는다.
+///   Vcl.Grid 와의 순환 참조도 생기지 않는다.
 /// </remarks>
 unit Vcl.GridFilterBuilder;
 
@@ -249,9 +249,9 @@ uses
   System.Math,
   System.StrUtils,
   Vcl.GridChangeTracker,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 {$REGION 'TFilterNode'}

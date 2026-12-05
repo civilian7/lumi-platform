@@ -153,10 +153,10 @@ implementation
 {$REGION 'uses'}
 uses
   System.Global,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang,
-  SCLog,
-  SCUtils;
+  System.Log,
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'TSettings'}
@@ -247,7 +247,7 @@ begin
   if not FLoaded then
   begin
     try
-      SCLog.TSCLog.Instance.Warn(
+      System.Log.TSCLog.Instance.Warn(
         '[Settings.Save] called before Load — skipped to avoid truncation');
     except
     end;

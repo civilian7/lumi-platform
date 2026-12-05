@@ -25,7 +25,7 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Forms,
-  SCPageControl;
+  Vcl.PageControl;
 {$ENDREGION}
 
 type

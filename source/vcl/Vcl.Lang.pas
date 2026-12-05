@@ -262,7 +262,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCEncoding;
+  System.EncodingDetect;
 {$ENDREGION}
 
 { 언어 파일 폴더(<c>data\lang</c>).

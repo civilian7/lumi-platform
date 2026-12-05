@@ -32,8 +32,8 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCPanel,
-  SCPageControl,
+  Vcl.Panel,
+  Vcl.PageControl,
   Vcl.Dock.TabControl,
   Vcl.Dock.Panel;
 {$ENDREGION}

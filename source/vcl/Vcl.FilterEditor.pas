@@ -18,11 +18,11 @@ uses
   System.Types,
   System.UITypes,
   Vcl.Controls,
-  SCColor,
+  Vcl.Color,
   Vcl.Direct2D,
   Vcl.GridFilterBuilder,
   Vcl.ScrollControl,
-  SCUIAProvider;   { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider;   { ISCAccessible — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -159,11 +159,11 @@ uses
   Winapi.Windows,
   Vcl.GridFilterBuilderDlg,
   Vcl.Themes,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TFilterColumnKindEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 TFilterColumnKindEvent 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TFilterColumnKindAdapter = class(TComponent)
   public
     Proc: TFilterGetColumnKindProc;

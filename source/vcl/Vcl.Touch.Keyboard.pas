@@ -17,12 +17,12 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.ExtCtrls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCProperty,
-  SCUIAProvider,
+  Vcl.PropertyTypes,
+  Vcl.UIAProvider,
   System.Hangul,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -459,16 +459,16 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCEdit,
+  Vcl.Edit,
   System.Math,
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.MMSystem,
   Vcl.Forms,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.Themes,
-  SCStyle,
-  SCForm;
+  Vcl.Style,
+  Vcl.Form;
 {$ENDREGION}
 
 const

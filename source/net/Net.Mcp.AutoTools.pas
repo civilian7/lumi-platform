@@ -10,7 +10,7 @@ uses
   System.SysUtils,
   System.Rtti,
   System.TypInfo,
-  SCJson;
+  System.JsonDataObjects;
 
 resourcestring
   SScriptHostGetterNotSet = 'SCMcpScriptHostGetter 훅이 설정되지 않았습니다';

@@ -13,18 +13,18 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCItemAction,
+  Vcl.ItemAction,
   Vcl.ActnList,
   System.Classes,
   System.Types,
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -298,8 +298,8 @@ uses
   System.Math,
   System.Generics.Collections,
   Winapi.Windows,
-  SCCanvas,
-  SCCommand,
+  Vcl.Canvas,
+  Vcl.Command,
   Vcl.Svg,
   Vcl.Themes;
 {$ENDREGION}

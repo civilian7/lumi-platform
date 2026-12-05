@@ -16,10 +16,10 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 { 96DPI 기준 상자 기본 치수 — published 프로퍼티의 default 절이 참조하므로 interface 에 둔다.
@@ -183,7 +183,7 @@ type
     /// Digits 길이로 잘린다. 변경 시 OnChange, 전체가 채워지면 OnComplete 발생.</summary>
     /// <remarks>
     ///   주의: 이 프로퍼티는 <c>TControl.Text</c> 를 <b>가린다</b> — 까닭과 대가는
-    ///   <see cref="SCEdit.TCustomEdit.Text"/> 와 같다(한 자리씩 <c>Delete</c>/
+    ///   <see cref="Vcl.Edit.TCustomEdit.Text"/> 와 같다(한 자리씩 <c>Delete</c>/
     ///   제자리 대입으로 고치는 편집 경로라 창 글자로 돌리면 입력 중 상태가 덮인다).
     ///   SC 컨트롤에서 <c>Text</c>/<c>Caption</c> 을 가리는 것은 이 둘뿐이다.
     /// </remarks>
@@ -202,9 +202,9 @@ uses
   System.SysUtils,
   System.Math,
   Vcl.Clipbrd,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
-  SCUIAutomation;   { UIA_ValueValuePropertyId }
+  Vcl.UIAutomation;   { UIA_ValueValuePropertyId }
 {$ENDREGION}
 
 const

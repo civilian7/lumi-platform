@@ -128,7 +128,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SyncObjs,
-  SCDllLoader;
+  System.DllLoader;
 {$ENDREGION}
 
 // tvg_paint_unref 는 내부 구현 전용 — 소비자는 tvg_paint_del 만 사용할 것
@@ -293,7 +293,7 @@ begin
 end;
 
 initialization
-  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(SCDllLoader.InstallFallbackAt).
+  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
   GEngineLock := TCriticalSection.Create;
 

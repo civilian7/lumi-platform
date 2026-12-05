@@ -373,7 +373,7 @@ begin
     except
       on E: Exception do
       begin
-        // 로거를 끌어오면 SCLog 의존이 생기므로 여기서는 파일명을 끄고 재시도를 막는다.
+        // 로거를 끌어오면 System.Log 의존이 생기므로 여기서는 파일명을 끄고 재시도를 막는다.
         // (권한 없는 경로를 지정한 경우 매 입력마다 예외가 나는 것을 방지)
         FFileName := '';
       end;

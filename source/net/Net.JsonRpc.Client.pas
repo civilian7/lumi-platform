@@ -16,7 +16,7 @@
 ///   것은 <b>정상적인 왕복</b>이라 예외가 아니다(<see cref="IJsonRpcResponse.IsError"/> 로
 ///   본다). 연결이 끊기거나 시간이 다한 것만 예외다. 둘을 뭉치면 「서버가 -32601 로
 ///   답했다」와 「서버가 죽었다」를 호출자가 구별하지 못한다.</para>
-///   <para>주의: JSON 은 <b><c>SCJson</c></b> 이다. RTL <c>System.JSON</c> 은 비 ASCII 를 전부
+///   <para>주의: JSON 은 <b><c>System.JsonDataObjects</c></b> 이다. RTL <c>System.JSON</c> 은 비 ASCII 를 전부
 ///   <c>\uXXXX</c> 로 부풀려 한글 한 글자가 여섯 자가 된다.</para>
 ///   <para>주의: <b>비동기 완료는 워커 스레드에서 온다.</b> 기본값
 ///   (<see cref="TJsonRpcClient.MarshalCallbacks"/> = True)은 콜백을 메인 스레드로
@@ -74,7 +74,7 @@ uses
   System.Classes,
   System.SyncObjs,
   System.Generics.Collections,
-  SCJson,
+  System.JsonDataObjects,
   System.Async;
 {$ENDREGION}
 
@@ -687,7 +687,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.JsonHelpers,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

@@ -128,8 +128,8 @@ uses
   System.Generics.Defaults,
   System.StrUtils,
   System.SysUtils,
-  SCLog,
-  SCUtils;
+  System.Log,
+  System.Utils;
 {$ENDREGION}
 
 var

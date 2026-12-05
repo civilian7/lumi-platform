@@ -6,17 +6,17 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.FormFile, Vcl.Designer,
-  SCPageControl, SCBar, SCStyle, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.FormFile, Vcl.Designer,
+  Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeDesignArea;
 {$ENDREGION}
 
 type
-  { the form being designed: a platform form with the style sheet its controls are drawn with (SCStyle's scope:
+  { the form being designed: a platform form with the style sheet its controls are drawn with (Vcl.Style's scope:
     the IDE's design sheet and the project's app.css), not the IDE's own }
-  TDesignSurface = class(UI.Forms.TForm, IStyleScope)
+  TDesignSurface = class(Vcl.Base.Forms.TForm, IStyleScope)
   private
     FStyleSheet: TStyleSheet;
     FStyleText: string;
@@ -25,7 +25,7 @@ type
     destructor Destroy; override;
     function ScopeStyleSheet: TStyleSheet;
     function ScopeStyleGen: Integer;
-    { the sheet in SCStyle's syntax ('' none); its controls drawn again }
+    { the sheet in Vcl.Style's syntax ('' none); its controls drawn again }
     procedure SetStyleText(const AText: string);
     property StyleText: string read FStyleText;
   end;
@@ -102,7 +102,7 @@ type
     { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
       window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
     procedure ApplyAlign(AAcross, ADown: Integer);
-    procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+    procedure ApplyTabOrder(const AOrder: TArray<Vcl.Base.Controls.TControl>);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
     procedure PlaceDesigns;
@@ -157,8 +157,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.TypInfo, UI.Styles, UI.ExtCtrls, Vcl.IdeServices, SCButtons, Vcl.Lang,
-  SCListBox, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, Vcl.Lang,
+  Vcl.ListBox, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -397,7 +397,7 @@ begin
   end;
 end;
 
-procedure TIdeFormDesigner.ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+procedure TIdeFormDesigner.ApplyTabOrder(const AOrder: TArray<Vcl.Base.Controls.TControl>);
 begin
   for var Index := 0 to High(AOrder) do
     AOrder[Index].TabOrder := Index;
@@ -476,7 +476,7 @@ begin
   if Design = nil then
     Exit;
   { the tab stops of the selected container, else of the form }
-  var Container: UI.Controls.TControl := Design.Surface;
+  var Container: Vcl.Base.Controls.TControl := Design.Surface;
   if Assigned(Design.Designer.Selected) and Design.Designer.Selected.AcceptsControls then
     Container := Design.Designer.Selected;
   var Order := Shell.TabStops(Container);
@@ -740,7 +740,7 @@ begin
       FStyleSheet := TStyleSheet.Create;
     FStyleSheet.Parse(AText);
   end;
-  { a new generation: SCStyle's cache keeps each scope's styles apart by it }
+  { a new generation: Vcl.Style's cache keeps each scope's styles apart by it }
   FStyleGen := NextScopeStyleGen;
   Invalidate;
 end;
@@ -926,9 +926,9 @@ begin
   var Classes: TArray<TClass>;
   for var ComponentClass in RegisteredFormClasses do
     { controls and the non-visual components (TTimer: a tile on the form), not forms }
-    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) and
+    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(Vcl.Base.Forms.TForm) and
       { a bare frame is an empty panel: a frame is placed by its own class }
-      (ComponentClass <> UI.ExtCtrls.TFrame) and not ComponentClass.InheritsFrom(UI.ExtCtrls.TDataModule) then
+      (ComponentClass <> Vcl.Base.ExtCtrls.TFrame) and not ComponentClass.InheritsFrom(Vcl.Base.ExtCtrls.TDataModule) then
       Classes := Classes + [TClass(ComponentClass)];
   Shell.Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
@@ -939,11 +939,11 @@ begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
     Exit;
   { a data module holds non-visual components only (Delphi's) }
-  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
+  if LastDesign.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
     Exit;
   LastDesign.Designer.PlaceClass := nil;
-  if AClass.InheritsFrom(UI.Controls.TControl) then
-    LastDesign.Designer.AddControl(UI.Controls.TControlClass(AClass), nil, 16, 16)
+  if AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
+    LastDesign.Designer.AddControl(Vcl.Base.Controls.TControlClass(AClass), nil, 16, 16)
   else
     LastDesign.Designer.AddComponent(TComponentClass(AClass), 16, 16);
 end;
@@ -1174,13 +1174,13 @@ begin
       Break;
     end;
   end;
-  if (Design = nil) or (Design.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl)) then
+  if (Design = nil) or (Design.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl)) then
     Exit;
   Design.Designer.PlaceClass := nil;
-  if AClass.InheritsFrom(UI.Controls.TControl) then
+  if AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
   begin
     { the innermost control there that takes children (a panel, a group box), else the form }
-    var Into: UI.Controls.TControl := nil;
+    var Into: Vcl.Base.Controls.TControl := nil;
     var Under := Design.Surface.ControlAt(X, Y);
     while Assigned(Under) and (Under <> Design.Surface) do
     begin
@@ -1200,7 +1200,7 @@ begin
       TopAt := TopAt - Walk.Top;
       Walk := Walk.Parent;
     end;
-    Design.Designer.AddControl(UI.Controls.TControlClass(AClass), Into, LeftAt, TopAt);
+    Design.Designer.AddControl(Vcl.Base.Controls.TControlClass(AClass), Into, LeftAt, TopAt);
   end
   else
     Design.Designer.AddComponent(TComponentClass(AClass), X, Y);
@@ -1217,7 +1217,7 @@ procedure TIdeFormDesigner.PalettePick(ASender: TObject; AClass: TClass);
 begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
     Exit;
-  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
+  if LastDesign.IsDataModule and AClass.InheritsFrom(Vcl.Base.Controls.TControl) then
     Exit;
   { a control, or a non-visual component (a tile on the form) }
   LastDesign.Designer.PlaceClass := TComponentClass(AClass);
@@ -1259,7 +1259,7 @@ begin
   Shell.WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.Forms', 'Vcl.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.Forms', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +

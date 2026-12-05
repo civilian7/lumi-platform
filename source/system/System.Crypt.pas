@@ -209,12 +209,12 @@ implementation
 uses
   Winapi.Windows,
   System.Hash,
-  SCBase64,
+  System.Base64,
   System.CrashReport,
-  SCDllLoader,
+  System.DllLoader,
   System.HashExt,
   Vcl.Lang,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'CNG (bcrypt.dll) 바인딩'}

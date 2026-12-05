@@ -9,7 +9,7 @@
 ///   전송 실패로 접으면 <c>error.code</c> 가 통째로 사라진다 — 호출자는 「왜 실패했는지」를
 ///   영영 알 수 없게 된다.</para>
 ///   <para>주의: <b>동기 전송은 <c>sc_http.dll</c> 의 전역 잠금으로 직렬화된다</b>
-///   (<c>[[SCHttp.Client]]</c> 의 <c>EnterDllScope</c>). 그래서 비동기 호출을 여럿 띄워도
+///   (<c>[[Net.Http.Fluent]]</c> 의 <c>EnterDllScope</c>). 그래서 비동기 호출을 여럿 띄워도
 ///   실제로 겹쳐 나가지는 않는다 — 겹치기를 기대하고 설계하지 말 것.</para>
 ///   <para>주의: <b>비동기 콜백 경로(<c>SendAsync</c>·<c>SendConcurrent</c>)를 쓰지 않는다.</b>
 ///   그 경로의 콜백은 메인 스레드 큐로 마샬링되는데, 워커가 그 결과를 기다리는 동안
@@ -38,7 +38,7 @@ interface
 uses
   System.SysUtils,
   System.SyncObjs,
-  SCHttp.Client,
+  Net.Http.Fluent,
   Net.JsonRpc.Client;
 {$ENDREGION}
 

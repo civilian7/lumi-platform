@@ -16,11 +16,11 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -174,8 +174,8 @@ uses
   Winapi.Windows,
   Vcl.HtmlText,   // 본문 HTML 렌더 — 힌트 윈도우와 같은 엔진
   Vcl.Lang,
-  SCRichText,   // 엔진 렌더러 계약(등록돼 있으면 litehtml, 없으면 위 span 렌더)
-  SCStyle,
+  Vcl.RichText,   // 엔진 렌더러 계약(등록돼 있으면 litehtml, 없으면 위 span 렌더)
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -471,7 +471,7 @@ procedure TInfoBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY:
 begin
   if AButton = mbLeft then
   begin
-    { 주의: 액션·닫기에서 곧바로 Exit 하므로 inherited 의 포커스 진입(SCBase.MouseDown)이
+    { 주의: 액션·닫기에서 곧바로 Exit 하므로 inherited 의 포커스 진입(Vcl.ControlBase.MouseDown)이
       불리지 않는다 — 같은 조건을 여기서 직접 맞춘다. }
     if TabStop and not Focused and CanFocus then
     begin
@@ -537,7 +537,7 @@ begin
       "<" 가 들어간 평범한 문장(예: "a < b")까지 파서로 보내면 텍스트가 사라진다. }
   if HtmlTextHasMarkup(FText) then
   begin
-    { 주의: 계약 하나만 부른다. 앱이 FBHtml 을 쓰면 litehtml 이, 아니면 SCRichText 가 자기
+    { 주의: 계약 하나만 부른다. 앱이 FBHtml 을 쓰면 litehtml 이, 아니면 Vcl.RichText 가 자기
       초기화에서 등록한 경량 span 엔진이 그린다 — <b>부르는 쪽은 어느 쪽인지 모른다</b>.
       (FBHtml 이 FBControls 를 requires 하므로 여기서 엔진을 직접 부르면 순환이다.)
       주의: span 엔진을 <b>직접 부르는 폴백</b>을 따로 두지 않는다 — 기본 구현과 같은 일을 하는

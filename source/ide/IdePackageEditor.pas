@@ -46,8 +46,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Vcl.Controls, UI.Forms, UI.Commands, UI.Dialogs, Net.Json, Vcl.Lang, SCPanel, SCButtons, SCListBox,
-  SCInputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, Vcl.Controls, Vcl.Base.Forms, Vcl.Commands, Vcl.Base.Dialogs, Net.Json, Vcl.Lang, Vcl.Panel, Vcl.Buttons, Vcl.ListBox,
+  Vcl.InputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -272,7 +272,7 @@ begin
   var FileName := PackageFile;
   if FileName = '' then
   begin
-    UI.Dialogs.ShowMessageBox(SRes(@SPackageEditorNone));
+    Vcl.Base.Dialogs.ShowMessageBox(SRes(@SPackageEditorNone));
     Exit;
   end;
 
@@ -320,7 +320,7 @@ begin
 
     AddButton(@SPackageEditorAddUnit, procedure
       begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
         try
           FileDialog.Filter := 'Units (*.pas)|*.pas';
           if FileDialog.Execute(Dialog.Handle) then

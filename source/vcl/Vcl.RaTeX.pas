@@ -104,8 +104,8 @@ uses
   System.SyncObjs,
   Winapi.Windows,
   Vcl.Graphics,
-  SCDllLoader,
-  SCJson,
+  System.DllLoader,
+  System.JsonDataObjects,
   Vcl.Lang;
 {$ENDREGION}
 

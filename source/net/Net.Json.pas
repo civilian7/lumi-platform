@@ -12,7 +12,7 @@ unit Net.Json;
 interface
 
 uses
-  export SCJson;
+  export System.JsonDataObjects;
 
 function JsonObjectOf(const APairs: array of const): TJsonObject;
 function JsonArrayOf(const AItems: array of const): TJsonArray;

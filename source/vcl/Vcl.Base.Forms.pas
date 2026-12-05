@@ -1,0 +1,3222 @@
+unit Vcl.Base.Forms;
+
+{ Forms and the application: TForm (a top-level window holding windowless
+  controls), TApplication (one per process) and its instance Application.
+
+  A form's layout comes from its declarative form file (.form, see
+  Vcl.FormFile), applied when the form is created; the form class holds the
+  business rules only. }
+
+interface
+
+uses
+  SysUtils, Classes, Types, Generics.Collections, Win32.Foundation, Win32.UI.WindowsAndMessaging, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls,
+  Vcl.Settings;
+
+const
+  { the largest dialog ShowModal shows inside the window by itself (ModalInside = miAuto), in the form's units }
+  SmallDialogWidth = 480;
+  SmallDialogHeight = 320;
+
+type
+  TModalInside = (miAuto, miInside, miWindow);
+  TTitleBar = class;
+  TCaptionButton = class;
+
+  { the window frame: none (a popup), fixed, sizeable, a dialog's, a tool window's }
+  TFormBorderStyle = (bsNone, bsSingle, bsSizeable, bsDialog, bsToolWindow, bsSizeToolWin);
+  TFormStyle = (fsNormal, fsStayOnTop);
+  { where the window first appears (Delphi's Position): where Windows puts it, the designed place (DesignedLeft,
+    DesignedTop - the IDE's form positioner), the middle of the screen }
+  TFormStartPosition = (spDefault, spDesigned, spScreenCenter);
+
+  { the window a form is about to create: its styles (WS_, WS_EX_) and its
+    owner (a top-level window's owner keeps it above that one, out of the taskbar) }
+  TWindowParams = record
+    Style: Cardinal;
+    ExStyle: Cardinal;
+    Owner: HWND;
+  end;
+
+  { closing it may go on (CanClose, True when called) }
+  TCloseQueryEvent = procedure(Sender: TObject; var CanClose: Boolean) of object;
+
+  TForm = class(TWinControl)
+  private
+    FBorderStyle: TFormBorderStyle;
+    FParentWindow: HWND;
+    FFormStyle: TFormStyle;
+    FModalResult: Integer;
+    FModal: Boolean;
+    procedure SetBorderStyle(AValue: TFormBorderStyle);
+    procedure SetFormStyle(AValue: TFormStyle);
+  private
+    FOwnerThread: TThreadID;
+    FNcHot, FNcPressed: TCaptionButton;
+    FCaption: string;
+    FOnCreate: TNotifyEvent;
+    FOnShow: TNotifyEvent;
+    FOnClose: TNotifyEvent;
+    FOnCloseQuery: TCloseQueryEvent;
+    FOnDestroy, FOnHide, FOnActivate, FOnDeactivate: TNotifyEvent;
+    FClosed: Boolean;
+    { shown inside another window (ShowInside): on its overlay layer, no window of its own }
+    FInsideHost: TWinControl;
+    FModalInside: TModalInside;
+    FStartPosition: TFormStartPosition;
+    FDesignedLeft, FDesignedTop: Integer;
+    FRememberState, FStateTried, FRestoreMaximized: Boolean;
+    function ShowModalInside(AHost: TWinControl): Integer;
+    { OnCloseQuery's answer (True without a handler) }
+    function CloseAllowed: Boolean;
+    procedure SetNcHot(AButton: TCaptionButton);
+    procedure SetNcPressed(AButton: TCaptionButton);
+    function NcButton(AHit: WPARAM): TCaptionButton;
+    function FrameThickness: Integer;
+    function GetCaption: string;
+    procedure SetCaption(const AValue: string);
+    procedure CreateHandle;
+  protected
+    function WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT; override;
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure DoCreate; virtual;
+    { the window's styles and owner, from BorderStyle and FormStyle; override
+      to change them (Delphi's CreateParams) }
+    procedure CreateWindowParams(var AParams: TWindowParams); virtual;
+    { the window exists now (Handle) - not shown yet }
+    procedure HandleCreated; virtual;
+    { Left, Top, Width or Height set on a form with a window: the window moves
+      (not unattended: that keeps it out of the mouse's reach) or takes the
+      client size }
+    procedure BoundsChanged(AMoved, AResized: Boolean); override;
+    { the form was shown (OnShow) / hidden }
+    procedure DoShow; virtual;
+    procedure DoHide; virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+
+  public
+    { a window to live in (VCL's ParentWindow; a state, not published): called
+      before the window is made, the form is a child window of it - no frame,
+      Left and Top in its client area (an IDE's designer in an editor tab) }
+    procedure EmbedIn(AWindow: HWND);
+    function EmbeddedIn: HWND;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure AfterConstruction; override;
+    procedure Show;
+    procedure Hide;
+    procedure Close;
+    { Shown inside AHost - drawn on its overlay layer at ALeft, ATop (AHost's units), the mouse and keys through
+      AHost - instead of in a window of its own: a menu, a drop-down, a dialog as GPUI shows them, so the
+      activation stays where it is (no flicker, no focus taken). False when it already has a window. Hide
+      (or Close) takes it off. }
+    function ShowInside(AHost: TWinControl; ALeft, ATop: Single): Boolean;
+    function ShownInside: Boolean;
+    { Where ShowModal shows it: miAuto - a small dialog (BorderStyle bsDialog, at most SmallDialogWidth x
+      SmallDialogHeight) inside the active window, as a web app's or GPUI's (no window of its own: nothing to lose
+      behind other windows, no activation moving), a larger one or another form in a window of its own (a settings
+      dialog the user moves beside the IDE); miInside, miWindow - always that. }
+    property ModalInside: TModalInside read FModalInside write FModalInside;
+    { the window ShowModal would show it inside (ModalInside, its size, the active window's room), or nil }
+    function ModalHost: TWinControl;
+    { Esc on a modal form: mrCancel (after its controls: a cancel button takes it first) }
+    function DialogKey(AKey: Word): Boolean; override;
+    { show it and wait - the application's other windows disabled - until
+      ModalResult is set or the form closes (then mrCancel); the form is hidden
+      again, not freed }
+    function ShowModal: Integer; virtual;
+    { a non-zero value ends ShowModal with it (mrOk ... = IDOK ...) }
+    property ModalResult: Integer read FModalResult write FModalResult;
+    property Modal: Boolean read FModal;
+    { Paint synchronously into a 32-bit BMP file (for tests and documentation). }
+    procedure SaveScreenshot(const AFileName: string);
+    { The form's own title bar (a TTitleBar child), or nil: then Windows draws one. }
+    function TitleBar: TTitleBar;
+    { The window's place (position, size, maximized, at its DPI) in
+      Application.Paths.Data\state.json under StateKey. RememberState does it
+      on its own: restored before the first Show, saved on close. }
+    function StateKey: string; virtual;
+    { the window exists (it is not shown) }
+    procedure HandleNeeded;
+    procedure SaveState;
+    function RestoreState: Boolean;
+    property Closed: Boolean read FClosed;
+  published
+    property Caption: string read GetCaption write SetCaption;
+    property RememberState: Boolean read FRememberState write FRememberState default False;
+    property BorderStyle: TFormBorderStyle read FBorderStyle write SetBorderStyle default bsSizeable;
+    property FormStyle: TFormStyle read FFormStyle write SetFormStyle default fsNormal;
+    property StartPosition: TFormStartPosition read FStartPosition write FStartPosition default spDefault;
+    { the screen place (pixels) for spDesigned }
+    property DesignedLeft: Integer read FDesignedLeft write FDesignedLeft default 0;
+    property DesignedTop: Integer read FDesignedTop write FDesignedTop default 0;
+    property OnCreate: TNotifyEvent read FOnCreate write FOnCreate;
+    property OnShow: TNotifyEvent read FOnShow write FOnShow;
+    property OnClose: TNotifyEvent read FOnClose write FOnClose;
+    property OnCloseQuery: TCloseQueryEvent read FOnCloseQuery write FOnCloseQuery;
+    property OnDestroy: TNotifyEvent read FOnDestroy write FOnDestroy;
+    property OnHide: TNotifyEvent read FOnHide write FOnHide;
+    { the window became the active one (OnDeactivate: another window did) }
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+  end;
+  TFormClass = class of TForm;
+
+  TCaptionButtonKind = (cbMinimize, cbMaximize, cbClose);
+
+  { A window button of a TTitleBar: a control like any other - CSS
+    (CaptionButton, .minimize .maximize .close, :hover :active), a UI
+    Automation button - drawn with the system's icon font. Windows sees it as
+    the minimize, maximize (snap layouts on Windows 11) or close button. }
+  TCaptionButton = class(TControl)
+  private
+    FKind: TCaptionButtonKind;
+    FHot, FPressed: Boolean;
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+  public
+    constructor CreateKind(AOwner: TComponent; AKind: TCaptionButtonKind);
+    function StyleStates: TStyleStates; override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    function AutomationCanInvoke: Boolean; override;
+    procedure AutomationInvoke; override;
+    { minimize; maximize or restore; close }
+    procedure Perform;
+    property Kind: TCaptionButtonKind read FKind;
+  end;
+
+  { The form's title bar, drawn by the form: put one on a form (Align top) and
+    the form's client area takes the whole window. Controls placed in it sit
+    in the caption area (a search box, tabs); where there is none, the bar
+    drags the window, a double click maximizes, a right click opens the system
+    menu. CSS: TitleBar (height, background), TitleBar::caption (the form's
+    caption), CaptionButton. }
+  TTitleBar = class(TControl)
+  private
+    FButtons: array[TCaptionButtonKind] of TCaptionButton;
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure LayoutChildren; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    { what Windows should do at a point of the bar (DIP, bar coordinates):
+      HTCAPTION, HTCLIENT (a control that takes input), HTMINBUTTON,
+      HTMAXBUTTON, HTCLOSE }
+    function HitTest(X, Y: Single): LRESULT;
+    function Button(AKind: TCaptionButtonKind): TCaptionButton;
+  end;
+
+  { A button placed on a title bar (a search, a tool, a menu of the application's own): a caption, pressed with the
+    mouse or Enter and Space. How it looks is CSS, type selector TitleBarButton (with :hover, :active, classes). }
+  TTitleBarButton = class(TControl)
+  private
+    FCaption: string;
+    FHot, FPressed: Boolean;
+    function GetCaption: string;
+    procedure SetCaption(const AValue: string);
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseLeave; override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure FocusChanged(AFocused: Boolean); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function StyleStates: TStyleStates; override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    function AutomationCanInvoke: Boolean; override;
+    procedure AutomationInvoke; override;
+  published
+    property Caption: string read GetCaption write SetCaption;
+  end;
+
+  TExceptionEvent = procedure(Sender: TObject; E: Exception) of object;
+  { another start of the application handed over its command line }
+  TInstanceEvent = procedure(Sender: TObject; const AArgs: TStringArray; const ADirectory: string) of object;
+  { work that needs administrator rights: runs in an elevated copy of the
+    application, gets the arguments RunElevated was given, returns an exit code }
+  TElevatedTask = reference to function(const AArgs: TStringArray): Integer;
+  EElevationCancelled = class(Exception);
+  EElevatedTaskError = class(Exception);
+
+  { The application host: one per process, see Application. }
+  { Every message the application loop takes, before it is dispatched: Handled
+    := True keeps it from its window (Delphi's Application.OnMessage). }
+  TMessageEvent = procedure(var Msg: MSG; var Handled: Boolean) of object;
+  { The queue is empty: Done := False to be called again at once (Delphi's OnIdle). }
+  TIdleEvent = procedure(Sender: TObject; var Done: Boolean) of object;
+  { A key went down (with or without Ctrl, Alt, Shift) before the focused
+    control sees it: Handled := True takes it - a command's or menu's shortcut
+    (Delphi's OnShortCut). Runs after OnMessage. }
+  TShortCutEvent = procedure(AKey: Word; AShift: TShiftState; var AHandled: Boolean) of object;
+
+  { The application's events for any number of listeners (Delphi's
+    TApplicationEvents): each instance gets them, in creation order, after
+    Application's own. A Handled stops the message or key from going further. }
+  TApplicationEvents = class(TComponent)
+  private
+    FOnMessage: TMessageEvent;
+    FOnIdle: TIdleEvent;
+    FOnException: TExceptionEvent;
+    FOnActivate: TNotifyEvent;
+    FOnDeactivate: TNotifyEvent;
+    FOnShortCut: TShortCutEvent;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+  published
+    property OnMessage: TMessageEvent read FOnMessage write FOnMessage;
+    property OnIdle: TIdleEvent read FOnIdle write FOnIdle;
+    property OnException: TExceptionEvent read FOnException write FOnException;
+    { the application became the active one / another application did }
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    property OnShortCut: TShortCutEvent read FOnShortCut write FOnShortCut;
+  end;
+
+  TApplication = class(TComponent)
+  private
+    FOnShortCut: TShortCutEvent;
+    FOnActivate: TNotifyEvent;
+    FOnDeactivate: TNotifyEvent;
+    FActive: Boolean;
+    { WM_ACTIVATEAPP reached the main form }
+    procedure ActiveChanged(AActive: Boolean);
+    { a key down through OnShortCut; True: taken }
+    function IsShortCut(const M: MSG): Boolean;
+  private
+    FOnMessage: TMessageEvent;
+    FOnIdle: TIdleEvent;
+    FMainForm: TForm;
+    FTerminated: Boolean;
+    FOnException: TExceptionEvent;
+    FLastError: string;
+    FUnattended: Boolean;
+    FIgnoredInput: Integer;
+    FInitialized: Boolean;
+    FTitle, FCompany, FAppId: string;
+    FPaths: TAppPaths;
+    FSettingsStores: TObjectList<TSettingsStore>;
+    FSecrets: TSecrets;
+    FMaxInstances: Integer;
+    FInstanceMutex: HANDLE;
+    FInstanceWindow: HWND;
+    FOnSecondInstance: TInstanceEvent;
+    FOnColorSchemeChanged: TNotifyEvent;
+    FTasks: TStringList;
+    function GetColorScheme: TColorScheme;
+    procedure SetColorScheme(AValue: TColorScheme);
+    procedure WakeMain(Sender: TObject);
+    procedure SetUnattended(AValue: Boolean);
+    function GetTitle: string;
+    procedure SetTitle(const AValue: string);
+    procedure SetCompany(const AValue: string);
+    function GetAppId: string;
+    procedure SetAppId(const AValue: string);
+    function GetPaths: TAppPaths;
+    function GetSecrets: TSecrets;
+    procedure SetMaxInstances(AValue: Integer);
+    procedure CheckIdentityFree;
+    procedure EnforceInstances;
+    function AcquireInstance: Boolean;
+    procedure HandOver;
+    function RunElevatedRequest: Boolean;
+    function RunTask(const AName: string; const AArgs: TStringArray): Integer;
+    { one message through OnMessage, translation and dispatch; False: WM_QUIT }
+    function HandleOne(var M: MSG): Boolean;
+    procedure Idle;
+  public
+    destructor Destroy; override;
+    { Before Initialize: Title, Company, AppUserModelID, MaxInstances and the
+      elevated tasks. }
+    procedure Initialize;
+    procedure CreateForm(AClass: TFormClass; out AReference);
+    procedure Run;
+    procedure Terminate;
+    { Pump messages until AUntil returns True or ATimeoutMs passes. Returns AUntil's result. }
+    function PumpUntil(const AUntil: TFunc<Boolean>; ATimeoutMs: Cardinal): Boolean;
+    procedure ProcessMessages;
+    procedure HandleException(E: Exception);
+    { the form whose closing ends Run: CreateForm's first, or one set with SetMainForm (a form made with CreateNew) }
+    property MainForm: TForm read FMainForm;
+    procedure SetMainForm(AForm: TForm);
+    property Terminated: Boolean read FTerminated;
+    property LastError: string read FLastError;
+    { see TMessageEvent, TIdleEvent }
+    property OnMessage: TMessageEvent read FOnMessage write FOnMessage;
+    property OnIdle: TIdleEvent read FOnIdle write FOnIdle;
+    { Handle one message, or be idle (and wait) when there is none }
+    procedure HandleMessage;
+    property OnException: TExceptionEvent read FOnException write FOnException;
+    property OnShortCut: TShortCutEvent read FOnShortCut write FOnShortCut;
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    { the application is the active one (one of its windows has the focus) }
+    property Active: Boolean read FActive;
+    { Unattended runs (self-tests, tools): forms never take the foreground and
+      sit outside the visible desktop, so they neither steal the user's focus
+      nor receive the user's keyboard and mouse; input that still arrives from
+      a device (or SendInput) is dropped and counted in IgnoredInput. Input a
+      program posts to the window (PostMessage) is processed as usual. Set it
+      before the first form is shown. }
+    property Unattended: Boolean read FUnattended write SetUnattended;
+    property IgnoredInput: Integer read FIgnoredInput;
+
+    { --- identity and files --- }
+    { the application's name (default: the executable's) and its publisher;
+      they name its folders (Paths) }
+    property Title: string read GetTitle write SetTitle;
+    property Company: string read FCompany write SetCompany;
+    { Windows' identity of the application (taskbar grouping, notifications):
+      default Company.Title without spaces }
+    property AppUserModelID: string read GetAppId write SetAppId;
+    property Paths: TAppPaths read GetPaths;
+    { Settings are any object: its published properties, read and written
+      by RTTI ([Persistent('key')], [Transient], [Secret]; see Vcl.Settings).
+      LoadSettings reads the layers into ATarget (its current values are the
+      defaults) and keeps watching the user's file; SaveSettings writes what
+      the user changed. The application does not own ATarget. }
+    function LoadSettings(ATarget: TObject; const AMigration: TSettingsMigration = nil): TSettingsStore;
+    procedure SaveSettings(ATarget: TObject);
+    function SettingsOf(ATarget: TObject): TSettingsStore;
+    { a settings file another instance or an editor changed: read again
+      (the forms call it when the application becomes active) }
+    procedure CheckSettingsChanged;
+    { passwords and tokens: the Windows Credential Manager }
+    property Secrets: TSecrets read GetSecrets;
+
+    { --- command line --- }
+    { Fill AOptions from the command line (Vcl.CommandLine: GNU syntax,
+      options declared as published properties with attributes). False when
+      the application should end: --help was asked for (the help is printed,
+      exit code 0) or the command line is wrong (the errors and a hint are
+      printed, exit code 2). Printing goes to the console the application
+      was started from, if any. Tool runs (--selftest, --formcheck) keep the
+      defaults. }
+    function ParseCommandLine(AOptions: TObject): Boolean;
+
+    { --- instances --- }
+    { how many copies may run at once in this Windows session: 0 any number,
+      1 a single one, N up to N. A start beyond it hands its command line to a
+      running copy (OnSecondInstance there, then that copy comes to the front)
+      and ends. Tool runs (--formcheck, --selftest) do not count. }
+    property MaxInstances: Integer read FMaxInstances write SetMaxInstances;
+
+    { --- light and dark --- }
+    { csSystem follows Windows (Settings > Personalization > Colors), csLight
+      and csDark force one. CSS picks with light-dark(a, b) and
+      @media (prefers-color-scheme: dark); every form is drawn again and its
+      frame follows. }
+    property ColorScheme: TColorScheme read GetColorScheme write SetColorScheme;
+    { the scheme in effect changed: set, or Windows' setting changed under csSystem }
+    property OnColorSchemeChanged: TNotifyEvent read FOnColorSchemeChanged write FOnColorSchemeChanged;
+    { redraw every form with the current styles (after SetAppStyleText, ...) }
+    procedure RestyleForms;
+    property OnSecondInstance: TInstanceEvent read FOnSecondInstance write FOnSecondInstance;
+
+    { --- administrator rights --- }
+    function IsElevated: Boolean;
+    { Register before Initialize: an elevated copy of the application starts
+      with the task's name and runs only that task. }
+    procedure RegisterElevatedTask(const AName: string; const ATask: TElevatedTask);
+    { Run a registered task with administrator rights: Windows asks the user
+      (UAC), an elevated copy of the application runs the task, and its result
+      comes back; the UI keeps painting meanwhile. Already elevated: runs here.
+      EElevationCancelled when the user says no, EElevatedTaskError with the
+      task's message when it raised. }
+    function RunElevated(const AName: string; const AArgs: array of string): Integer;
+  end;
+
+const
+  WM_UI_CALL = WM_APP + 2;
+  { TThread.Synchronize / Queue and the unleashed `sync` statement need the
+    main thread to call CheckSynchronize; this message wakes it up. }
+  WM_UI_SYNC = WM_APP + 3;
+
+var
+  Application: TApplication;
+
+{ The form AControl is drawn into, or nil. }
+function GetParentForm(AControl: TControl): TForm;
+
+{ The platform form whose window AWnd is (this program's, this thread's), or nil. }
+function FormOfWindow(AWnd: HWND): TForm;
+
+{ The topmost of this thread's visible platform forms whose client area holds AScreenRect (screen pixels)
+  whole, or nil: where something can be shown inside (an overlay). Not by the mouse's place: a window out of
+  the mouse's reach (an unattended run) counts too. }
+function FormAtRect(const AScreenRect: TRect): TForm;
+
+{ A visible child window of AHost's window (an embedded form: the IDE's designer) over AScreenRect (screen
+  pixels): something drawn on AHost's overlay layer there would be under it - show it in a window instead. }
+function ChildWindowOver(AHost: TWinControl; const AScreenRect: TRect): Boolean;
+
+{ Run AProc on the UI thread of the main form; returns immediately. }
+procedure Queue(const AProc: TProc);
+
+{ An exception told plainly: what went wrong (by its class, in the user's words), then its message }
+function ErrorCause(E: TObject; AAddress: Pointer = nil): string;
+{ A code address as "File.pas line N (Routine)", from the program's line information; '' without it }
+function ErrorPlace(AAddress: CodePointer): string;
+{ A code address without line information: its module and the nearest routine the module exports below it -
+  "ui100.fpl: UI.CONTROLS$_$TCONTROL_$__$$_GETLEFT$$SINGLE + $12" (a package exports all of them); '' when
+  that is not found }
+function ErrorSymbol(AAddress: CodePointer): string;
+{ The error window (not Delphi's bare address box): the cause, where it happened, the call stack under
+  Details, a Copy button. AFatal: only Close (the program ends); else Continue or Quit. True: continue }
+function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer; AFrames: PCodePointer;
+  AFatal: Boolean): Boolean;
+
+{ Unattended runs: what happened to the foreground (for self-test reports). }
+function UnattendedDiagnostics: string;
+
+type
+  { True while a window of the program's own (a menu or a drop-down) has the foreground for the moment }
+  TPopupOpenQuery = function: Boolean;
+
+{ A component library's popups: while one is open a form keeps its active look - the popup takes the
+  foreground, and the frame turning inactive and back on every menu was a flicker }
+procedure RegisterPopupOpenQuery(AQuery: TPopupOpenQuery);
+
+implementation
+
+uses
+  Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, Vcl.CommandLine,
+  Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, Vcl.FormFile,
+  Vcl.Automation,  { linked with every form: answers UI Automation clients }
+  Win32.UI.Controls, Win32.System.Diagnostics.Debug, Vcl.Clipboard;
+
+resourcestring
+  SErrorTitle = '오류';
+  SErrorWhere = '위치: %s';
+  SErrorNoPlace = '위치: 줄 정보가 없는 코드 (%s)';
+  SErrorDetails = '자세히';
+  SErrorContinue = '계속';
+  SErrorQuit = '프로그램 끝내기';
+  SErrorClose = '닫기';
+  SErrorCopy = '복사';
+  SErrorNilObject = '만들지 않았거나(nil) 이미 해제한 객체를 썼습니다.';
+  SErrorBadMemory = '해제된 메모리나 잘못된 주소를 읽거나 썼습니다.';
+  SErrorDoubleFree = '이미 해제한 객체를 다시 해제했습니다.';
+  SErrorBadCast = '객체를 맞지 않는 클래스로 바꾸려 했습니다(as).';
+  SErrorConvert = '글자를 숫자나 날짜로 바꾸지 못했습니다.';
+  SErrorIndex = '목록의 범위 밖 위치를 썼습니다.';
+  SErrorRange = '값이 형의 범위를 벗어났습니다.';
+  SErrorOverflow = '정수 계산이 넘쳤습니다.';
+  SErrorDivide = '0으로 나눴습니다.';
+  SErrorStack = '재귀가 끝나지 않아 스택이 넘쳤습니다.';
+  SErrorMemory = '메모리가 부족합니다.';
+  SErrorAbstract = '구현되지 않은 추상 메서드를 불렀습니다.';
+  SErrorFile = '파일을 열거나 만들거나 쓰지 못했습니다.';
+  SErrorWindows = 'Windows 호출이 실패했습니다.';
+  SErrorOther = '처리하지 못한 예외가 났습니다.';
+
+var
+  { the TApplicationEvents alive, in creation order }
+  ApplicationEventsList: TList<TApplicationEvents>;
+
+{ a copy to walk: a handler may create or free TApplicationEvents }
+function ApplicationEventsSnapshot: TArray<TApplicationEvents>;
+begin
+  Result := if Assigned(ApplicationEventsList) then ApplicationEventsList.ToArray else nil;
+end;
+{ Input a device produced (keyboard, mouse, pen, SendInput) - not a message a
+  program posted to the window. }
+function FromDevice: Boolean;
+var
+  S: INPUT_MESSAGE_SOURCE;
+begin
+  Result := GetCurrentInputMessageSource(S) and (S.originId <> IMO_UNAVAILABLE);
+end;
+
+function IsInputMessage(AMsg: Cardinal): Boolean;
+begin
+  Result := ((AMsg >= WM_KEYFIRST) and (AMsg <= WM_KEYLAST)) or ((AMsg >= WM_MOUSEFIRST) and (AMsg <= WM_MOUSELAST)) or
+    (AMsg = WM_IME_CHAR);
+end;
+
+{ Unattended: device input is dropped where it leaves the queue - before
+  TranslateMessage could turn a key into a WM_CHAR that no longer looks like
+  device input. }
+function DropDeviceInput(AMsg: Cardinal): Boolean;
+begin
+  Result := Assigned(Application) and Application.Unattended and IsInputMessage(AMsg) and FromDevice;
+  if Result then
+    Inc(Application.FIgnoredInput);
+end;
+
+const
+  FormWindowClass = 'UIForm';
+  { the platform's own timers on a form's window: ids no other code picks -
+    a component library's timer 1 on the same window (SC's menu popup: its
+    submenu delay) would take the caret's ticks for its own }
+  CaretTimerId = $4C550001;
+
+type
+  TQueuedProc = class
+    Proc: TProc;
+  end;
+
+type
+  PNcCalcSize = ^NCCALCSIZE_PARAMS;
+
+const
+  GiveBackTimerId = $4C550002;
+
+var
+  GClassRegistered: Boolean;
+  GUserForeground: HWND;
+  GGiveBacks, GGiveBackFailures: Integer;
+
+{ the window frame in the scheme in effect (see light and dark below) }
+procedure ApplyFrameScheme(AWnd: HWND); forward;
+
+{ CSS system colors from Windows: the user's accent color, and the system
+  colors (they follow high-contrast themes). }
+procedure WindowsSystemColor(const AName: string; var ARgb: Cardinal);
+
+  function FromColorRef(C: Cardinal): Cardinal;
+  begin
+    Result := (C and $FF) shl 16 or (C and $FF00) or ((C shr 16) and $FF);
+  end;
+
+var
+  V, Size: Cardinal;
+  R, G, B: Cardinal;
+begin
+  if (AName = 'accentcolor') or (AName = 'accentcolortext') then
+  begin
+    Size := SizeOf(V);
+    { $AABBGGRR }
+    if RegGetValueW(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\DWM', 'AccentColor', RRF_RT_REG_DWORD, nil,
+      @V, @Size) = 0 then
+    begin
+      R := V and $FF; G := (V shr 8) and $FF; B := (V shr 16) and $FF;
+      if AName = 'accentcolor' then
+        ARgb := R shl 16 or G shl 8 or B
+      else if (R * 299 + G * 587 + B * 114) div 1000 > 140 then   { text on the accent: dark or light }
+        ARgb := $000000
+      else
+        ARgb := $FFFFFF;
+    end;
+  end
+  else if (AName = 'canvas') or (AName = 'field') then ARgb := FromColorRef(GetSysColor(COLOR_WINDOW))
+  else if (AName = 'canvastext') or (AName = 'fieldtext') then ARgb := FromColorRef(GetSysColor(COLOR_WINDOWTEXT))
+  else if AName = 'buttonface' then ARgb := FromColorRef(GetSysColor(COLOR_BTNFACE))
+  else if AName = 'buttontext' then ARgb := FromColorRef(GetSysColor(COLOR_BTNTEXT))
+  else if AName = 'buttonborder' then ARgb := FromColorRef(GetSysColor(COLOR_WINDOWFRAME))
+  else if AName = 'highlight' then ARgb := FromColorRef(GetSysColor(COLOR_HIGHLIGHT))
+  else if AName = 'highlighttext' then ARgb := FromColorRef(GetSysColor(COLOR_HIGHLIGHTTEXT))
+  else if AName = 'graytext' then ARgb := FromColorRef(GetSysColor(COLOR_GRAYTEXT))
+  else if AName = 'linktext' then ARgb := FromColorRef(GetSysColor(COLOR_HOTLIGHT));
+end;
+
+{ Hand the foreground to the user's window. Windows may refuse a plain
+  SetForegroundWindow (foreground lock); sharing the input state with that
+  window's thread for the call is the documented way around it. }
+function GiveForegroundBack: Boolean;
+var
+  Mine, Theirs: Cardinal;
+  Ours: HWND;
+begin
+  Mine := GetCurrentThreadId;
+  Result := False;
+  { the user's window, if it is still there }
+  if IsWindow(GUserForeground) and IsWindowVisible(GUserForeground) then
+  begin
+    Result := SetForegroundWindow(GUserForeground);
+    if Result then
+      Exit;
+    Theirs := GetWindowThreadProcessId(GUserForeground, nil);
+    if (Theirs <> 0) and (Theirs <> Mine) and AttachThreadInput(Mine, Theirs, True) then
+    try
+      Result := SetForegroundWindow(GUserForeground);
+    finally
+      AttachThreadInput(Mine, Theirs, False);
+    end;
+    if Result then
+      Exit;
+  end;
+  { refused, or that window is gone: hiding the foreground window makes
+    Windows activate another one; then it shows again, not activated }
+  Ours := GetForegroundWindow;
+  if GetWindowThreadProcessId(Ours, nil) <> Mine then
+    Exit(True);
+  ShowWindow(Ours, SW_HIDE);
+  ShowWindow(Ours, SW_SHOWNOACTIVATE);
+  Result := GetForegroundWindow <> Ours;
+end;
+
+var
+  GPopupOpenQueries: array of TPopupOpenQuery;
+
+procedure RegisterPopupOpenQuery(AQuery: TPopupOpenQuery);
+begin
+  GPopupOpenQueries := GPopupOpenQueries + [AQuery];
+end;
+
+function PopupOpen: Boolean;
+begin
+  for var Query in GPopupOpenQueries do
+    if Query() then
+      Exit(True);
+  Result := False;
+end;
+
+function UnattendedDiagnostics: string;
+begin
+  Result := Format('foreground given back %d times (refused %d)', [GGiveBacks, GGiveBackFailures]);
+end;
+
+type
+  TChildWindowSearch = record
+    Rect: TRect;
+    Found: Boolean;
+  end;
+  PChildWindowSearch = ^TChildWindowSearch;
+
+function FindChildWindowOver(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Search := PChildWindowSearch(AParam);
+  var WindowRect, Common: TRect;
+  if IsWindowVisible(AWindow) and GetWindowRect(AWindow, WindowRect) and
+    IntersectRect(Common, WindowRect, Search^.Rect) then
+    Search^.Found := True;
+  Result := not Search^.Found;
+end;
+
+function ChildWindowOver(AHost: TWinControl; const AScreenRect: TRect): Boolean;
+begin
+  Result := False;
+  if not Assigned(AHost) or (AHost.Handle = 0) then
+    Exit;
+  var Search: TChildWindowSearch;
+  Search.Rect := AScreenRect;
+  Search.Found := False;
+  EnumChildWindows(AHost.Handle, @FindChildWindowOver, LPARAM(@Search));
+  Result := Search.Found;
+end;
+
+type
+  TFormAtRectSearch = record
+    Rect: TRect;
+    Found: TForm;
+  end;
+  PFormAtRectSearch = ^TFormAtRectSearch;
+
+{ EnumThreadWindows goes from the top of the z-order down: the first that holds the rectangle }
+function FindFormAtRect(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Search := PFormAtRectSearch(AParam);
+  Result := True;
+  if not IsWindowVisible(AWindow) then
+    Exit;
+  var Form := FormOfWindow(AWindow);
+  var Client: TRect;
+  if not Assigned(Form) or not GetClientRect(AWindow, Client) then
+    Exit;
+  var Origin := Default(TPoint);
+  ClientToScreen(AWindow, Origin);
+  Client.Offset(Origin.X, Origin.Y);
+  if (Search^.Rect.Left >= Client.Left) and (Search^.Rect.Top >= Client.Top) and
+    (Search^.Rect.Right <= Client.Right) and (Search^.Rect.Bottom <= Client.Bottom) then
+  begin
+    Search^.Found := Form;
+    Result := False;
+  end;
+end;
+
+function FormAtRect(const AScreenRect: TRect): TForm;
+begin
+  var Search: TFormAtRectSearch;
+  Search.Rect := AScreenRect;
+  Search.Found := nil;
+  EnumThreadWindows(GetCurrentThreadId, @FindFormAtRect, LPARAM(@Search));
+  Result := Search.Found;
+end;
+
+function FormOfWindow(AWnd: HWND): TForm;
+begin
+  Result := nil;
+  if (AWnd = 0) or (GetWindowThreadProcessId(AWnd, nil) <> GetCurrentThreadId) then
+    Exit;
+  var ClassName: array[0..63] of WideChar;
+  if (GetClassNameW(AWnd, @ClassName[0], Length(ClassName)) = 0) or (UnicodeString(PWideChar(@ClassName[0])) <> FormWindowClass) then
+    Exit;
+  Result := TForm(GetWindowLongPtrW(AWnd, GWLP_USERDATA));
+end;
+
+function GetParentForm(AControl: TControl): TForm;
+var
+  W: TWinControl;
+begin
+  Result := nil;
+  if not Assigned(AControl) then
+    Exit;
+  W := AControl.WindowControl;
+  if W is TForm then
+    Result := TForm(W);
+end;
+
+var
+  { the first top-level form window: Queue's window when the application has no main form (a form
+    made with CreateNew, not Application.CreateForm - an IDE shell) }
+  GFirstFormWindow: HWND;
+
+procedure Queue(const AProc: TProc);
+var
+  Q: TQueuedProc;
+begin
+  Q := TQueuedProc.Create;
+  Q.Proc := AProc;
+  var Target: HWND := 0;
+  if Assigned(Application) and Assigned(Application.MainForm) then
+    Target := Application.MainForm.Handle;
+  if Target = 0 then
+    Target := GFirstFormWindow;
+  if (Target = 0) or not PostMessageW(Target, WM_UI_CALL, 0, LPARAM(Q)) then
+  begin
+    Q.Free;
+    raise Exception.Create('Queue: no main form window to run on');
+  end;
+end;
+
+function FormWndProc(AWnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+var
+  F: TForm;
+  Handled: Boolean;
+begin
+  if AMsg = WM_NCCREATE then
+    SetWindowLongPtrW(AWnd, GWLP_USERDATA, NativeInt(PCREATESTRUCTW(ALParam)^.lpCreateParams));
+  F := TForm(GetWindowLongPtrW(AWnd, GWLP_USERDATA));
+  if Assigned(F) then
+  begin
+    try
+      Result := F.WndProc(AMsg, AWParam, ALParam, Handled);
+    except
+      on E: Exception do
+      begin
+        if Assigned(Application) then Application.HandleException(E);
+        Handled := False;
+      end;
+    end;
+    if Handled then
+      Exit;
+  end;
+  Result := DefWindowProcW(AWnd, AMsg, AWParam, ALParam);
+end;
+
+{ TForm }
+
+constructor TForm.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FBorderStyle := bsSizeable;
+  SetBounds(0, 0, 640, 420);
+end;
+
+procedure TForm.AfterConstruction;
+begin
+  inherited AfterConstruction;
+  { The declarative part of the form: its .form file, if one is registered
+    for this class. Code in the constructor runs first, the file overrides. }
+  LoadRegisteredForm(Self);
+  DoCreate;
+end;
+
+destructor TForm.Destroy;
+begin
+  if Assigned(FOnDestroy) then
+    FOnDestroy(Self);
+  if FHandle <> 0 then
+  begin
+    SetWindowLongPtrW(FHandle, GWLP_USERDATA, 0);
+    if GFirstFormWindow = FHandle then
+      GFirstFormWindow := 0;
+    DestroyWindow(FHandle);
+    FHandle := 0;
+  end;
+  inherited Destroy;
+end;
+
+procedure TForm.DoCreate;
+begin
+  if Assigned(FOnCreate) then
+    FOnCreate(Self);
+end;
+
+function TForm.GetCaption: string;
+begin
+  UILock; try Result := FCaption; finally UIUnlock; end;
+end;
+
+procedure TForm.SetCaption(const AValue: string);
+begin
+  UILock; try FCaption := AValue; finally UIUnlock; end;
+  if FHandle <> 0 then
+    Queue(procedure begin SetWindowTextW(FHandle, PWideChar(UnicodeString(GetCaption))); end);
+end;
+
+procedure TForm.CreateHandle;
+var
+  WC: WNDCLASSEXW;
+  R: TRect;
+  S: Single;
+  ExStyle: WINDOW_EX_STYLE;
+begin
+  D2DFactory;
+  if not GClassRegistered then
+  begin
+    FillChar(WC, SizeOf(WC), 0);
+    WC.cbSize := SizeOf(WC);
+    WC.style := CS_DBLCLKS;
+    { qualified: inside TForm, WNDPROC would be the method WndProc }
+    WC.lpfnWndProc := Win32.UI.WindowsAndMessaging.WNDPROC(@FormWndProc);
+    WC.hInstance := HInstance;
+    WC.hCursor := LoadCursorW(0, IDC_ARROW);
+    { the program's icon (Delphi's MAINICON): the title bar's and the taskbar's; none - Windows' own }
+    WC.hIcon := LoadIconW(HInstance, 'MAINICON');
+    WC.hIconSm := HICON(LoadImageW(HInstance, 'MAINICON', IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+      GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
+    WC.lpszClassName := FormWindowClass;
+    if RegisterClassExW(WC) = 0 then
+      RaiseLastOSError;
+    GClassRegistered := True;
+  end;
+  FOwnerThread := GetCurrentThreadId;
+  var Params := Default(TWindowParams);
+  CreateWindowParams(Params);
+  ExStyle := WINDOW_EX_STYLE(Params.ExStyle);
+  if Assigned(Application) and Application.Unattended then
+    ExStyle := ExStyle or WS_EX_NOACTIVATE;
+  { the size asked for: a popup window gets WM_SIZE while it is created, with
+    the creation's 100 x 100, which would overwrite it }
+  var WantedWidth := Width;
+  var WantedHeight := Height;
+  FHandle := CreateWindowExW(ExStyle, FormWindowClass, PWideChar(UnicodeString(FCaption)),
+    WINDOW_STYLE(Params.Style), Integer(CW_USEDEFAULT), Integer(CW_USEDEFAULT), 100, 100, Params.Owner, 0,
+    HInstance, Pointer(Self));
+  if FHandle = 0 then
+    RaiseLastOSError;
+  if (FParentWindow = 0) and (GFirstFormWindow = 0) then
+    GFirstFormWindow := FHandle;
+  FDpi := GetDpiForWindow(FHandle);
+  if FDpi = 0 then FDpi := 96;
+  S := Scale;
+  R := Rect(0, 0, Round(WantedWidth * S), Round(WantedHeight * S));
+  AdjustWindowRectEx(R, WINDOW_STYLE(Params.Style), False, WINDOW_EX_STYLE(Params.ExStyle));
+  { an own title bar: the client area starts at the top of the window }
+  if Assigned(TitleBar) then
+  begin
+    R.Top := 0;
+    SetWindowPos(FHandle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
+  SetWindowPos(FHandle, 0, 0, 0, R.Right - R.Left, R.Bottom - R.Top, SWP_NOMOVE or SWP_NOZORDER);
+  { a place set before the window existed (a popup at the item it opens from):
+    Left and Top are screen pixels, as a VCL form's; 0, 0 leaves it to Windows }
+  if (Left <> 0) or (Top <> 0) then
+    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  { the start position the form asks for (a top-level window) }
+  else if (FParentWindow = 0) and (FStartPosition = spDesigned) then
+    SetWindowPos(FHandle, 0, FDesignedLeft, FDesignedTop, 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  else if (FParentWindow = 0) and (FStartPosition = spScreenCenter) then
+  begin
+    var Area: TRect;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, @Area, 0);
+    SetWindowPos(FHandle, 0, Area.Left + (Area.Width - (R.Right - R.Left)) div 2,
+      Area.Top + (Area.Height - (R.Bottom - R.Top)) div 2, 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
+  { unattended: left of the whole virtual desktop, out of the mouse's reach }
+  if Assigned(Application) and Application.Unattended and (FParentWindow = 0) then
+    SetWindowPos(FHandle, 0, GetSystemMetrics(SM_XVIRTUALSCREEN) - (R.Right - R.Left) - 200,
+      GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  ApplyFrameScheme(FHandle);
+  SetTimer(FHandle, CaretTimerId, 530, nil);
+  HandleCreated;
+end;
+
+procedure TForm.HandleCreated;
+begin
+end;
+
+procedure TForm.EmbedIn(AWindow: HWND);
+begin
+  FParentWindow := AWindow;
+end;
+
+function TForm.EmbeddedIn: HWND;
+begin
+  Result := FParentWindow;
+end;
+
+procedure TForm.BoundsChanged(AMoved, AResized: Boolean);
+begin
+  if FHandle = 0 then
+    Exit;
+  if AResized then
+  begin
+    { the client area in DIPs, the window around it }
+    var Client: TRect;
+    GetClientRect(FHandle, Client);
+    var S := Scale;
+    var WantedWidth := Round(Width * S);
+    var WantedHeight := Round(Height * S);
+    if (Client.Right <> WantedWidth) or (Client.Bottom <> WantedHeight) then
+    begin
+      var Window: TRect;
+      GetWindowRect(FHandle, Window);
+      SetWindowPos(FHandle, 0, 0, 0, Window.Right - Window.Left + WantedWidth - Client.Right,
+        Window.Bottom - Window.Top + WantedHeight - Client.Bottom, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+    end;
+  end;
+  if AMoved and (FParentWindow <> 0) then
+    { a child window: Left and Top in the parent's client area }
+    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  else if AMoved and not (Assigned(Application) and Application.Unattended) then
+  begin
+    var WindowRect: TRect;
+    if not (GetWindowRect(FHandle, WindowRect) and (WindowRect.Left = Round(Left)) and (WindowRect.Top = Round(Top))) then
+      SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
+end;
+
+procedure TForm.DoShow;
+begin
+  if Assigned(FOnShow) then
+    FOnShow(Self);
+end;
+
+procedure TForm.DoHide;
+begin
+  if Assigned(FOnHide) then
+    FOnHide(Self);
+end;
+
+function TForm.CloseAllowed: Boolean;
+begin
+  Result := True;
+  if Assigned(FOnCloseQuery) then
+    FOnCloseQuery(Self, Result);
+end;
+
+procedure TForm.Show;
+var
+  H: Single;
+begin
+  { the title bar's height is CSS: the height of TitleBar }
+  if Assigned(TitleBar) then
+  begin
+    H := TitleBar.ComputedStyle.Height;
+    if H > 0 then
+      TitleBar.Height := H;
+  end;
+  FClosed := False;
+  if FHandle = 0 then
+    CreateHandle;
+  LayoutChildren;
+  if FRememberState and not FStateTried and not (Assigned(Application) and Application.Unattended) then
+  begin
+    FStateTried := True;
+    RestoreState;
+  end;
+  if Assigned(Application) and Application.Unattended then
+  begin
+    { the user's window: where the foreground goes back to }
+    if GUserForeground = 0 then
+      GUserForeground := GetForegroundWindow;
+    ShowWindow(FHandle, SW_SHOWNOACTIVATE);
+    SetTimer(FHandle, GiveBackTimerId, 50, nil);
+  end
+  else if FRestoreMaximized then
+    ShowWindow(FHandle, SW_SHOWMAXIMIZED)
+  else
+    ShowWindow(FHandle, SW_SHOW);
+  FRestoreMaximized := False;
+  UpdateWindow(FHandle);
+  if not Assigned(FocusedControl) then
+    FocusNext(False);
+  DoShow;
+end;
+
+procedure TForm.CreateWindowParams(var AParams: TWindowParams);
+begin
+  AParams.Style := case FBorderStyle of
+    bsNone: WS_POPUP;
+    bsSingle: WS_OVERLAPPEDWINDOW and not (WS_THICKFRAME or WS_MAXIMIZEBOX);
+    bsDialog: WS_POPUP or WS_CAPTION or WS_SYSMENU;
+    bsToolWindow: WS_POPUP or WS_CAPTION or WS_SYSMENU;
+    bsSizeToolWin: WS_POPUP or WS_CAPTION or WS_SYSMENU or WS_THICKFRAME;
+    else WS_OVERLAPPEDWINDOW;
+  { child windows (an embedded form, a designer's host) are not painted over when the form repaints }
+  AParams.Style := AParams.Style or WS_CLIPCHILDREN;
+  AParams.ExStyle := case FBorderStyle of
+    bsDialog: WS_EX_DLGMODALFRAME;
+    bsToolWindow, bsSizeToolWin: WS_EX_TOOLWINDOW;
+    else 0;
+  if FFormStyle = fsStayOnTop then
+    AParams.ExStyle := AParams.ExStyle or WS_EX_TOPMOST;
+  if FParentWindow <> 0 then
+  begin
+    AParams.Style := WS_CHILD or WS_CLIPSIBLINGS or WS_CLIPCHILDREN;
+    AParams.ExStyle := 0;
+    AParams.Owner := FParentWindow;
+    Exit;
+  end;
+  { a dialog, tool window or popup belongs to the main form }
+  if (FBorderStyle in [bsNone, bsDialog, bsToolWindow, bsSizeToolWin]) and Assigned(Application) and
+    Assigned(Application.MainForm) and (Application.MainForm <> Self) then
+    AParams.Owner := Application.MainForm.Handle;
+end;
+
+procedure TForm.SetBorderStyle(AValue: TFormBorderStyle);
+begin
+  if FBorderStyle = AValue then
+    Exit;
+  FBorderStyle := AValue;
+  if FHandle <> 0 then
+  begin
+    var Params := Default(TWindowParams);
+    CreateWindowParams(Params);
+    var Visible := IsWindowVisible(FHandle);
+    SetWindowLongPtrW(FHandle, GWL_STYLE, NativeInt(Params.Style or (if Visible then WS_VISIBLE else 0)));
+    SetWindowLongPtrW(FHandle, GWL_EXSTYLE, NativeInt(Params.ExStyle));
+    SetWindowPos(FHandle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
+end;
+
+procedure TForm.SetFormStyle(AValue: TFormStyle);
+begin
+  if FFormStyle = AValue then
+    Exit;
+  FFormStyle := AValue;
+  if FHandle <> 0 then
+    SetWindowPos(FHandle, if AValue = fsStayOnTop then HWND_TOPMOST else HWND_NOTOPMOST, 0, 0, 0, 0,
+      SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+end;
+
+function TForm.ShowInside(AHost: TWinControl; ALeft, ATop: Single): Boolean;
+begin
+  Result := False;
+  if (FHandle <> 0) or not Assigned(AHost) or (AHost = Self) then
+    Exit;
+  FClosed := False;
+  if FInsideHost <> AHost then
+  begin
+    if Assigned(FInsideHost) then
+      FInsideHost.RemoveOverlay(Self);
+    FInsideHost := AHost;
+    AHost.FreeNotification(Self);
+  end;
+  SetBounds(ALeft, ATop, Width, Height);
+  { shown (a window's Show sets it; drawing skips a hidden control) }
+  Visible := True;
+  AHost.AddOverlay(Self, True);
+  LayoutChildren;
+  DoShow;
+  Result := True;
+end;
+
+procedure TForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FInsideHost) then
+    FInsideHost := nil;
+end;
+
+function TForm.ShownInside: Boolean;
+begin
+  Result := Assigned(FInsideHost) and FInsideHost.IsOverlay(Self);
+end;
+
+procedure TForm.Hide;
+begin
+  if Assigned(FInsideHost) then
+  begin
+    var WasShown := FInsideHost.IsOverlay(Self);
+    FInsideHost.RemoveOverlay(Self);
+    FInsideHost := nil;
+    if WasShown then
+      DoHide;
+    Exit;
+  end;
+  if (FHandle <> 0) and IsWindowVisible(FHandle) then
+  begin
+    ShowWindow(FHandle, SW_HIDE);
+    DoHide;
+  end;
+end;
+
+type
+  TModalWindows = record
+    Form: HWND;
+    Disabled: TList<HWND>;
+  end;
+  PModalWindows = ^TModalWindows;
+
+{ the thread's other visible, enabled top-level windows: disabled while modal }
+function CollectModalWindow(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Windows := PModalWindows(AParam);
+  if (AWindow <> Windows^.Form) and IsWindowVisible(AWindow) and IsWindowEnabled(AWindow) then
+    Windows^.Disabled.Add(AWindow);
+  Result := True;
+end;
+
+{ ---- a dialog inside the window ---- }
+
+const
+  ModalCaptionHeight = 32;
+
+type
+  { the window behind a dialog shown inside it: dimmed, and the mouse stops here }
+  TModalScrim = class(TControl)
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+  end;
+
+  { the dialog's frame inside the window: its caption (dragged to move it, x to cancel) and border; the form is
+    its child under the caption }
+  TModalFrame = class(TControl)
+  private
+    FForm: TForm;
+    FDragging: Boolean;
+    FDragX, FDragY: Single;
+    function OnClose(X, Y: Single): Boolean;
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+  end;
+
+procedure TModalScrim.Paint(ACanvas: TCanvas);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, StyleColorOf(0, if DarkScheme then 0.35 else 0.18));
+end;
+
+function TModalFrame.OnClose(X, Y: Single): Boolean;
+begin
+  Result := (Y < ModalCaptionHeight) and (X >= Width - 44);
+end;
+
+procedure TModalFrame.Paint(ACanvas: TCanvas);
+begin
+  var Style := FForm.ComputedStyle;
+  { a solid caption (the form's own background may be see-through: the dimmed window would show) }
+  ACanvas.FillRect(0, 0, Width, Height, StyleColorOf(if DarkScheme then $2B2B2B else $FFFFFF));
+  ACanvas.FillRect(0, ModalCaptionHeight, Width, 1, StyleColorOf(Style.Color.Rgb, 0.12));
+  ACanvas.FrameRect(0, 0, Width, Height, StyleColorOf(Style.Color.Rgb, 0.3));
+  var Text := Style;
+  Text.TextAlign := txStart;
+  Text.FontSize := 12;
+  ACanvas.DrawText(FForm.Caption, 12, 0, Width - 60, ModalCaptionHeight, Text);
+  var Glyph := Text;
+  Glyph.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
+  Glyph.FontSize := 10;
+  Glyph.TextAlign := txCenter;
+  ACanvas.DrawText(#$E8BB, Width - 44, 0, 44, ModalCaptionHeight, Glyph);
+end;
+
+procedure TModalFrame.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  if Y >= ModalCaptionHeight then
+    Exit;
+  if OnClose(X, Y) then
+  begin
+    FForm.ModalResult := IDCANCEL;
+    Exit;
+  end;
+  FDragging := True;
+  FDragX := X;
+  FDragY := Y;
+end;
+
+procedure TModalFrame.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not FDragging or not Assigned(Parent) then
+    Exit;
+  { inside the window: the caption stays where it can be taken again }
+  var NewLeft := Left + X - FDragX;
+  var NewTop := Top + Y - FDragY;
+  if NewLeft > Parent.Width - Width then
+    NewLeft := Parent.Width - Width;
+  if NewTop > Parent.Height - ModalCaptionHeight then
+    NewTop := Parent.Height - ModalCaptionHeight;
+  if NewLeft < 0 then
+    NewLeft := 0;
+  if NewTop < 0 then
+    NewTop := 0;
+  SetBounds(NewLeft, NewTop, Width, Height);
+end;
+
+procedure TModalFrame.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  FDragging := False;
+end;
+
+function TForm.ModalHost: TWinControl;
+begin
+  Result := nil;
+  if (FHandle <> 0) or (FModalInside = miWindow) then
+    Exit;
+  if (FModalInside = miAuto) and ((FBorderStyle <> bsDialog) or (Width > SmallDialogWidth) or
+    (Height > SmallDialogHeight)) then
+    Exit;
+  var Host: TWinControl := FormOfWindow(GetActiveWindow);
+  if not Assigned(Host) and Assigned(Application) then
+    Host := Application.MainForm;
+  if not Assigned(Host) or (Host = Self) or (Host.Handle = 0) or not IsWindowVisible(Host.Handle) or
+    IsIconic(Host.Handle) then
+    Exit;
+  { room for it, its caption and a margin }
+  var Client: TRect;
+  if not GetClientRect(Host.Handle, Client) then
+    Exit;
+  var Scale := Host.Scale;
+  if (Client.Width / Scale < Width + 40) or (Client.Height / Scale < Height + ModalCaptionHeight + 40) then
+    Exit;
+  Result := Host;
+end;
+
+function TForm.DialogKey(AKey: Word): Boolean;
+begin
+  Result := False;
+  if FModal and (AKey = VK_ESCAPE) then
+  begin
+    FModalResult := IDCANCEL;
+    Result := True;
+  end;
+end;
+
+function TForm.ShowModalInside(AHost: TWinControl): Integer;
+begin
+  var Client: TRect;
+  GetClientRect(AHost.Handle, Client);
+  var HostWidth := Client.Width / AHost.Scale;
+  var HostHeight := Client.Height / AHost.Scale;
+  var Scrim := TModalScrim.Create(nil);
+  var Frame := TModalFrame.Create(nil);
+  Frame.FForm := Self;
+  Scrim.SetBounds(0, 0, HostWidth, HostHeight);
+  Frame.SetBounds(Round((HostWidth - Width - 2) / 2), Round((HostHeight - Height - ModalCaptionHeight - 2) / 2),
+    Width + 2, Height + ModalCaptionHeight + 2);
+  var FocusBefore := AHost.FocusedControl;
+  var ScopeBefore := AHost.ModalScope;
+  AHost.AddOverlay(Scrim, True);
+  AHost.AddOverlay(Frame, True);
+  { the form inside its frame: no window of its own (drawn, its input and focus through AHost) }
+  Parent := Frame;
+  SetBounds(1, ModalCaptionHeight + 1, Width, Height);
+  { shown (a window's Show sets it; drawing skips a hidden control) }
+  var WasVisible := Visible;
+  Visible := True;
+  AHost.ModalScope := Frame;
+  FModal := True;
+  FModalResult := 0;
+  FClosed := False;
+  try
+    LayoutChildren;
+    DoShow;
+    AHost.FocusNext(False);
+    while (FModalResult = 0) and not FClosed and Assigned(Application) and not Application.Terminated do
+      Application.HandleMessage;
+  finally
+    FModal := False;
+    AHost.ModalScope := ScopeBefore;
+    AHost.RemoveOverlay(Frame);
+    AHost.RemoveOverlay(Scrim);
+    Visible := WasVisible;
+    Parent := nil;
+    Frame.Free;
+    Scrim.Free;
+    DoHide;
+    if Assigned(FocusBefore) and not (csDestroying in FocusBefore.ComponentState) and FocusBefore.CanFocus then
+      FocusBefore.SetFocus;
+  end;
+  if Assigned(Application) and Application.Terminated then
+    PostQuitMessage(0);
+  if FModalResult = 0 then
+    FModalResult := IDCANCEL;
+  Result := FModalResult;
+end;
+
+function TForm.ShowModal: Integer;
+var
+  Windows: TModalWindows;
+begin
+  if FModal then
+    raise EInvalidOperation.Create('The form is already modal');
+  { a small dialog: inside the active window }
+  var Host := ModalHost;
+  if Assigned(Host) then
+    Exit(ShowModalInside(Host));
+  HandleNeeded;
+  var ActiveBefore := GetActiveWindow;
+  Windows.Form := FHandle;
+  Windows.Disabled := TList<HWND>.Create;
+  try
+    EnumThreadWindows(GetCurrentThreadId, @CollectModalWindow, LPARAM(@Windows));
+    for var Window in Windows.Disabled do
+      EnableWindow(Window, False);
+    FModal := True;
+    FModalResult := 0;
+    try
+      Show;
+      while (FModalResult = 0) and not FClosed and Assigned(Application) and not Application.Terminated do
+        Application.HandleMessage;
+    finally
+      FModal := False;
+      { enabled again before this one hides: Windows activates the next window }
+      for var Window in Windows.Disabled do
+        EnableWindow(Window, True);
+      Hide;
+      if (ActiveBefore <> 0) and IsWindowVisible(ActiveBefore) then
+        SetActiveWindow(ActiveBefore);
+    end;
+  finally
+    Windows.Disabled.Free;
+  end;
+  { a WM_QUIT the loop took belongs to the outer loop }
+  if Assigned(Application) and Application.Terminated then
+    PostQuitMessage(0);
+  if FModalResult = 0 then
+    FModalResult := IDCANCEL;
+  Result := FModalResult;
+end;
+
+procedure TForm.Close;
+begin
+  { modal inside a window: its loop ends }
+  if (FModal and (FHandle = 0)) or Assigned(FInsideHost) then
+    if not CloseAllowed then
+      Exit;
+  if FModal and (FHandle = 0) then
+  begin
+    FClosed := True;
+    Exit;
+  end;
+  { inside another window: no WM_CLOSE to go through }
+  if Assigned(FInsideHost) then
+  begin
+    FClosed := True;
+    Hide;
+    Exit;
+  end;
+  if FHandle <> 0 then
+    PostMessageW(FHandle, WM_CLOSE, 0, 0);
+end;
+
+procedure TForm.Paint(ACanvas: TCanvas);
+begin
+  ACanvas.PaintBox(0, 0, Width, Height, ComputedStyle);
+end;
+
+function TForm.WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT;
+var
+  Q: TQueuedProc;
+  Top: Integer;
+  P: TPoint;
+  X, Y: Single;
+  TB: TTitleBar;
+  B: TCaptionButton;
+  Track: TRACKMOUSEEVENT_;
+begin
+  AHandled := True;
+  Result := 0;
+  { input sent straight to the window, past the message loop }
+  if DropDeviceInput(AMsg) then
+    Exit;
+  { unattended: never keep the foreground. A no-activate window can still be
+    made the foreground (an automation client focusing an element does it)
+    without any activation message, so a timer watches and gives it back. }
+  if Assigned(Application) and Application.Unattended then
+    case AMsg of
+      WM_MOUSEACTIVATE:
+        Exit(MA_NOACTIVATE);
+      WM_TIMER:
+        if AWParam = GiveBackTimerId then
+        begin
+          if (GUserForeground <> 0) and (GetWindowThreadProcessId(GetForegroundWindow, nil) = GetCurrentThreadId) then
+            if GiveForegroundBack then Inc(GGiveBacks) else Inc(GGiveBackFailures);
+          Exit;
+        end;
+    end;
+  { an own title bar: the non-client messages }
+  if Assigned(TitleBar) then
+    case AMsg of
+      WM_NCCALCSIZE:
+        if AWParam <> 0 then
+        begin
+          { Windows' frame on three sides; the top belongs to the client area }
+          Top := PNcCalcSize(ALParam)^.rgrc[0].Top;
+          Result := DefWindowProcW(FHandle, AMsg, AWParam, ALParam);
+          PNcCalcSize(ALParam)^.rgrc[0].Top := Top;
+          { maximized, the window reaches past the screen by its frame }
+          if IsZoomed(FHandle) then
+            Inc(PNcCalcSize(ALParam)^.rgrc[0].Top, FrameThickness);
+          Exit;
+        end;
+      WM_NCHITTEST:
+        begin
+          Result := DefWindowProcW(FHandle, AMsg, AWParam, ALParam);
+          if Result <> HTCLIENT then
+            Exit;
+          P := Point(GET_X_LPARAM(ALParam), GET_Y_LPARAM(ALParam));
+          ScreenToClient(FHandle, P);
+          { the resize band along the top, which has no frame of its own }
+          if not IsZoomed(FHandle) and (P.Y < FrameThickness) then
+            Exit(HTTOP);
+          TB := TitleBar;
+          X := P.X / Scale;
+          Y := P.Y / Scale;
+          if (Y >= TB.Top) and (Y < TB.Top + TB.Height) and (X >= TB.Left) and (X < TB.Left + TB.Width) then
+            Result := TB.HitTest(X - TB.Left, Y - TB.Top);
+          Exit;
+        end;
+      WM_NCMOUSEMOVE:
+        begin
+          SetNcHot(NcButton(AWParam));
+          if Assigned(FNcHot) then
+          begin
+            Track := Default(TRACKMOUSEEVENT_);
+            Track.cbSize := SizeOf(Track);
+            Track.dwFlags := TME_LEAVE or TME_NONCLIENT;
+            Track.hwndTrack := FHandle;
+            TrackMouseEvent(Track);
+            Exit;
+          end;
+          AHandled := False;
+          Exit;
+        end;
+      WM_NCMOUSELEAVE:
+        begin
+          SetNcHot(nil);
+          SetNcPressed(nil);
+          AHandled := False;
+          Exit;
+        end;
+      WM_NCLBUTTONDOWN, WM_NCLBUTTONDBLCLK:
+        if Assigned(NcButton(AWParam)) then
+        begin
+          { the buttons are ours: not Windows' classic ones }
+          SetNcPressed(NcButton(AWParam));
+          Exit;
+        end;
+      WM_NCLBUTTONUP:
+        if Assigned(NcButton(AWParam)) then
+        begin
+          B := NcButton(AWParam);
+          if B = FNcPressed then
+          begin
+            SetNcPressed(nil);
+            B.Perform;
+          end;
+          Exit;
+        end;
+      WM_MOUSEMOVE:
+        SetNcHot(nil);
+    end;
+  case AMsg of
+    WM_NCACTIVATE:
+      { a popup of the program's taking the foreground: the frame stays as it is (drawn active). Otherwise the
+        default (the else below): a branch here that did nothing left the window's activation undone - every
+        click on it was taken by the activation (the IDE got no mouse press at all) }
+      if (AWParam = 0) and PopupOpen then
+        Exit(DefWindowProcW(FHandle, WM_NCACTIVATE, 1, 0))
+      else
+        Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
+    WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED:
+      begin
+        { the accent, a system color or the app theme may have changed }
+        var WasDark := DarkScheme;
+        StylesChanged;
+        ApplyFrameScheme(FHandle);
+        RequestPaint;
+        if (DarkScheme <> WasDark) and Assigned(Application) and Assigned(Application.FOnColorSchemeChanged) then
+          Application.FOnColorSchemeChanged(Application);
+        AHandled := False;
+      end;
+    WM_UI_CALL:
+      begin
+        Q := TQueuedProc(ALParam);
+        try
+          Q.Proc();
+        finally
+          Q.Free;
+        end;
+      end;
+    WM_ACTIVATEAPP:
+      begin
+        { back to the application: settings another instance or an editor changed }
+        if (AWParam <> 0) and Assigned(Application) then
+          Application.CheckSettingsChanged;
+        { every top-level window gets it: the main form (or the only one) reports it }
+        if Assigned(Application) and ((Application.MainForm = nil) or (Application.MainForm = Self)) then
+          Application.ActiveChanged(AWParam <> 0);
+        Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
+      end;
+    WM_ACTIVATE:
+      begin
+        if (LoWord(AWParam) <> WA_INACTIVE) and Assigned(FOnActivate) then
+          FOnActivate(Self)
+        else if (LoWord(AWParam) = WA_INACTIVE) and Assigned(FOnDeactivate) then
+          FOnDeactivate(Self);
+        Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
+      end;
+    WM_CLOSE:
+      begin
+        { OnCloseQuery may keep it open }
+        if not CloseAllowed then
+          Exit(0);
+        if FRememberState and not (Assigned(Application) and Application.Unattended) then
+          SaveState;
+        FClosed := True;
+        if Assigned(FOnClose) then FOnClose(Self);
+        ShowWindow(FHandle, SW_HIDE);
+        if Assigned(Application) and (Application.MainForm = Self) then
+          PostQuitMessage(0);
+      end;
+  else
+    Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
+  end;
+end;
+
+{ ---- the own title bar ---- }
+
+function TForm.TitleBar: TTitleBar;
+var
+  I: Integer;
+begin
+  for I := 0 to ChildCount - 1 do
+    if Children[I] is TTitleBar then
+      Exit(TTitleBar(Children[I]));
+  Result := nil;
+end;
+
+{ resize frame plus padding, in device pixels at the window's DPI }
+function TForm.FrameThickness: Integer;
+begin
+  Result := GetSystemMetricsForDpi(SM_CYFRAME, FDpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, FDpi);
+end;
+
+function TForm.NcButton(AHit: WPARAM): TCaptionButton;
+begin
+  Result := nil;
+  if not Assigned(TitleBar) then
+    Exit;
+  case AHit of
+    HTMINBUTTON: Result := TitleBar.Button(cbMinimize);
+    HTMAXBUTTON: Result := TitleBar.Button(cbMaximize);
+    HTCLOSE: Result := TitleBar.Button(cbClose);
+  end;
+end;
+
+procedure TForm.SetNcHot(AButton: TCaptionButton);
+begin
+  if FNcHot = AButton then
+    Exit;
+  if Assigned(FNcHot) then
+  begin
+    FNcHot.FHot := False;
+    FNcHot.Changed;
+  end;
+  FNcHot := AButton;
+  if Assigned(FNcHot) then
+  begin
+    FNcHot.FHot := True;
+    FNcHot.Changed;
+  end;
+end;
+
+procedure TForm.SetNcPressed(AButton: TCaptionButton);
+begin
+  if FNcPressed = AButton then
+    Exit;
+  if Assigned(FNcPressed) then
+  begin
+    FNcPressed.FPressed := False;
+    FNcPressed.Changed;
+  end;
+  FNcPressed := AButton;
+  if Assigned(FNcPressed) then
+  begin
+    FNcPressed.FPressed := True;
+    FNcPressed.Changed;
+  end;
+end;
+
+{ TCaptionButton }
+
+const
+  { Segoe Fluent Icons / Segoe MDL2 Assets }
+  GlyphMinimize = #$E921;
+  GlyphMaximize = #$E922;
+  GlyphRestore = #$E923;
+  GlyphClose = #$E8BB;
+  CaptionButtonWidth = 46;
+
+constructor TCaptionButton.CreateKind(AOwner: TComponent; AKind: TCaptionButtonKind);
+const
+  Names: array[TCaptionButtonKind] of string = ('MinimizeButton', 'MaximizeButton', 'CloseButton');
+  StyleClasses: array[TCaptionButtonKind] of string = ('minimize', 'maximize', 'close');
+begin
+  inherited Create(AOwner);
+  FKind := AKind;
+  Name := Names[AKind];
+  StyleClass := StyleClasses[AKind];
+  Width := CaptionButtonWidth;
+end;
+
+function TCaptionButton.StyleStates: TStyleStates;
+begin
+  Result := inherited StyleStates;
+  if FHot then Include(Result, ssHover);
+  if FPressed then Include(Result, ssActive);
+end;
+
+function Zoomed(AControl: TControl): Boolean;
+var
+  F: TForm;
+begin
+  F := GetParentForm(AControl);
+  Result := Assigned(F) and (F.Handle <> 0) and IsZoomed(F.Handle);
+end;
+
+procedure TCaptionButton.Paint(ACanvas: TCanvas);
+var
+  S: TStyle;
+  G: string;
+begin
+  S := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, S);
+  case FKind of
+    cbMinimize: G := GlyphMinimize;
+    cbMaximize: if Zoomed(Self) then G := GlyphRestore else G := GlyphMaximize;
+  else
+    G := GlyphClose;
+  end;
+  ACanvas.DrawText(G, 0, 0, Width, Height, S);
+end;
+
+procedure TCaptionButton.Perform;
+var
+  F: TForm;
+  Cmd: WPARAM;
+begin
+  F := GetParentForm(Self);
+  if not Assigned(F) or (F.Handle = 0) then
+    Exit;
+  case FKind of
+    cbMinimize: Cmd := SC_MINIMIZE;
+    cbMaximize: if IsZoomed(F.Handle) then Cmd := SC_RESTORE else Cmd := SC_MAXIMIZE;
+  else
+    Cmd := SC_CLOSE;
+  end;
+  PostMessageW(F.Handle, WM_SYSCOMMAND, Cmd, 0);
+end;
+
+function TCaptionButton.AutomationKind: TAutomationKind; begin Result := akButton; end;
+function TCaptionButton.AutomationCanInvoke: Boolean; begin Result := True; end;
+procedure TCaptionButton.AutomationInvoke; begin Perform; end;
+
+function TCaptionButton.AutomationName: string;
+begin
+  case FKind of
+    cbMinimize: Result := '최소화';
+    cbMaximize: if Zoomed(Self) then Result := '이전 크기로 복원' else Result := '최대화';
+  else
+    Result := '닫기';
+  end;
+end;
+
+{ TTitleBar }
+
+constructor TTitleBar.Create(AOwner: TComponent);
+var
+  K: TCaptionButtonKind;
+begin
+  inherited Create(AOwner);
+  Align := alTop;
+  Height := 32;
+  for K := Low(K) to High(K) do
+  begin
+    FButtons[K] := TCaptionButton.CreateKind(Self, K);
+    FButtons[K].Parent := Self;
+  end;
+end;
+
+function TTitleBar.Button(AKind: TCaptionButtonKind): TCaptionButton;
+begin
+  Result := FButtons[AKind];
+end;
+
+procedure TTitleBar.LayoutChildren;
+var
+  K: TCaptionButtonKind;
+  X: Single;
+begin
+  inherited LayoutChildren;
+  { the window buttons on the right, full height (not yet made while the
+    constructor sets the bar's size) }
+  if FButtons[cbClose] = nil then
+    Exit;
+  X := Width;
+  for K := High(K) downto Low(K) do
+  begin
+    X := X - FButtons[K].Width;
+    FButtons[K].SetBounds(X, 0, FButtons[K].Width, Height);
+  end;
+end;
+
+procedure TTitleBar.Paint(ACanvas: TCanvas);
+var
+  S, C: TStyle;
+  F: TForm;
+  W: Single;
+begin
+  S := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, S);
+  F := GetParentForm(Self);
+  if not Assigned(F) then
+    Exit;
+  C := ComputedStyle('caption');
+  W := Width - 3 * CaptionButtonWidth - 2 * C.Padding;
+  if W > 0 then
+    ACanvas.DrawText(F.Caption, C.Padding, 0, W, Height, C);
+end;
+
+function TTitleBar.HitTest(X, Y: Single): LRESULT;
+var
+  C: TControl;
+begin
+  C := ControlAt(X, Y);
+  if C is TCaptionButton then
+    case TCaptionButton(C).Kind of
+      cbMinimize: Exit(HTMINBUTTON);
+      cbMaximize: Exit(HTMAXBUTTON);
+    else
+      Exit(HTCLOSE);
+    end;
+  { a control that takes input (an edit, a button) gets the mouse; the bar
+    itself and labels drag the window }
+  if (C <> Self) and Assigned(C) and C.Enabled and C.TabStop then
+    Result := HTCLIENT
+  else
+    Result := HTCAPTION;
+end;
+
+function TTitleBar.AutomationKind: TAutomationKind; begin Result := akTitleBar; end;
+
+function TTitleBar.AutomationName: string;
+var
+  F: TForm;
+begin
+  F := GetParentForm(Self);
+  if Assigned(F) then Result := F.Caption else Result := '';
+end;
+
+{ every pixel of a 32-bit picture the same colour (a capture that caught nothing) }
+function BitmapIsOneColour(APixels: PCardinal; ACount: Integer): Boolean;
+begin
+  Result := True;
+  if (APixels = nil) or (ACount <= 1) then
+    Exit;
+  var First := APixels^;
+  for var Index := 1 to ACount - 1 do
+    if PCardinal(PByte(APixels) + Index * SizeOf(Cardinal))^ <> First then
+      Exit(False);
+end;
+
+procedure TForm.SaveScreenshot(const AFileName: string);
+var
+  Stage: string;
+  Module: HMODULE;
+  ModName: array[0..260] of WideChar;
+  R: TRect;
+  W, H: Integer;
+  DC, MemDC: HDC;
+  Bmp, OldBmp: HBITMAP;
+  BI: BITMAPINFO;
+  Bits: Pointer;
+  FH: BITMAPFILEHEADER;
+  S: TFileStream;
+  Size: Integer;
+begin
+  Stage := 'render';
+  try
+  Render;
+  Stage := 'dib';
+  GetClientRect(FHandle, R);
+  W := R.Right;
+  H := R.Bottom;
+  FillChar(BI, SizeOf(BI), 0);
+  BI.bmiHeader.biSize := SizeOf(BI.bmiHeader);
+  BI.bmiHeader.biWidth := W;
+  BI.bmiHeader.biHeight := H;
+  BI.bmiHeader.biPlanes := 1;
+  BI.bmiHeader.biBitCount := 32;
+  DC := GetDC(FHandle);
+  MemDC := CreateCompatibleDC(DC);
+  Bmp := CreateDIBSection(DC, BI, DIB_RGB_COLORS, Bits, 0, 0);
+  OldBmp := SelectObject(MemDC, Bmp);
+  try
+    { PW_CLIENTONLY or PW_RENDERFULLCONTENT: captures Direct2D content }
+    Stage := 'print';
+    { Child windows (controls with a window of their own: the SC controls) present their drawing a little later
+      (posted paints, timers), and PrintWindow reads the composed surface: taken too early it showed the form's
+      own background only - one colour (the IDE on packages, never under a debugger: a race). So: everything
+      redrawn now, composed, captured; and while the picture is still a single colour, what is pending is
+      handled and it is taken again, for up to about two seconds. }
+    var Printed := False;
+    for var Attempt := 1 to 40 do
+    begin
+      RedrawWindow(FHandle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN);
+      DwmFlush;
+      Printed := PrintWindow(FHandle, MemDC, PW_CLIENTONLY or PW_RENDERFULLCONTENT);
+      if not Printed or (W * H = 0) or not BitmapIsOneColour(PCardinal(Bits), W * H) then
+        Break;
+      var Pending: MSG;
+      while PeekMessageW(Pending, 0, 0, 0, PM_REMOVE) do
+      begin
+        TranslateMessage(Pending);
+        DispatchMessageW(Pending);
+      end;
+      Sleep(50);
+    end;
+    { what a debugger sees when the picture stays blank (lumidbg's output events) }
+    if BitmapIsOneColour(PCardinal(Bits), W * H) then
+      OutputDebugStringW(PWideChar(UnicodeString(Format('Vcl.Base.Forms: screenshot of %s is one colour (%dx%d printed=%s)',
+        [ClassName, W, H, BoolToStr(Printed, True)]))));
+    Stage := 'write';
+    Size := W * H * 4;
+    FillChar(FH, SizeOf(FH), 0);
+    FH.bfType := $4D42;
+    FH.bfOffBits := SizeOf(FH) + SizeOf(BI.bmiHeader);
+    FH.bfSize := FH.bfOffBits + DWORD(Size);
+    S := TFileStream.Create(AFileName, fmCreate);
+    try
+      S.WriteBuffer(FH, SizeOf(FH));
+      S.WriteBuffer(BI.bmiHeader, SizeOf(BI.bmiHeader));
+      S.WriteBuffer(Bits^, Size);
+    finally
+      S.Free;
+    end;
+  finally
+    SelectObject(MemDC, OldBmp);
+    DeleteObject(Bmp);
+    DeleteDC(MemDC);
+    ReleaseDC(FHandle, DC);
+  end;
+  except
+    on E: Exception do
+      begin
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS or GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PWideChar(ExceptAddr), Module);
+        GetModuleFileNameW(Module, ModName, 260);
+        raise Exception.CreateFmt('SaveScreenshot (%s): %s at %p in %s (base %p)',
+          [Stage, E.Message, ExceptAddr, string(UnicodeString(PWideChar(@ModName[0]))), Pointer(Module)]);
+      end;
+  end;
+end;
+
+{ TApplication }
+
+procedure TApplication.Initialize;
+begin
+  { an elevated copy started for one task: run it and end }
+  if RunElevatedRequest then
+    Halt(ExitCode);
+  SetCurrentProcessExplicitAppUserModelID(PWideChar(UnicodeString(AppUserModelID)));
+  FInitialized := True;
+  EnforceInstances;
+  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  D2DFactory;
+  DWriteFactory;
+end;
+
+procedure TApplication.CreateForm(AClass: TFormClass; out AReference);
+var
+  F: TForm;
+begin
+  F := AClass.Create(Self);
+  TForm(AReference) := F;
+  if FMainForm = nil then
+    FMainForm := F;
+end;
+
+procedure TApplication.SetMainForm(AForm: TForm);
+begin
+  FMainForm := AForm;
+end;
+
+procedure TApplication.Run;
+begin
+  if Assigned(FMainForm) then
+    FMainForm.Show;
+  while not FTerminated do
+    HandleMessage;
+  FTerminated := True;
+end;
+
+function TApplication.HandleOne(var M: MSG): Boolean;
+begin
+  Result := M.message <> WM_QUIT;
+  if not Result then
+    Exit;
+  if (M.hwnd = 0) and (M.message = WM_UI_SYNC) then
+  begin
+    CheckSynchronize;
+    Exit;
+  end;
+  if DropDeviceInput(M.message) then
+    Exit;
+  var Handled := False;
+  if Assigned(FOnMessage) then
+    FOnMessage(M, Handled);
+  for var Events in ApplicationEventsSnapshot do
+    if not Handled and Assigned(Events.FOnMessage) then
+      Events.FOnMessage(M, Handled);
+  if Handled then
+    Exit;
+  if ((M.message = WM_KEYDOWN) or (M.message = WM_SYSKEYDOWN)) and IsShortCut(M) then
+    Exit;
+  TranslateMessage(M);
+  DispatchMessageW(M);
+end;
+
+procedure TApplication.Idle;
+begin
+  var Done := True;
+  if Assigned(FOnIdle) then
+    FOnIdle(Self, Done);
+  for var Events in ApplicationEventsSnapshot do
+    if Assigned(Events.FOnIdle) then
+      Events.FOnIdle(Self, Done);
+  if Done and not FTerminated then
+    WaitMessage;
+end;
+
+procedure TApplication.HandleMessage;
+var
+  M: MSG;
+begin
+  if PeekMessageW(M, 0, 0, 0, PM_REMOVE) then
+  begin
+    if not HandleOne(M) then
+      FTerminated := True;
+  end
+  else
+    Idle;
+end;
+
+procedure TApplication.Terminate;
+begin
+  FTerminated := True;
+  PostQuitMessage(0);
+end;
+
+procedure TApplication.ProcessMessages;
+var
+  M: MSG;
+begin
+  while PeekMessageW(M, 0, 0, 0, PM_REMOVE) do
+    if not HandleOne(M) then
+    begin
+      FTerminated := True;
+      Exit;
+    end;
+  CheckSynchronize;
+end;
+
+function TApplication.PumpUntil(const AUntil: TFunc<Boolean>; ATimeoutMs: Cardinal): Boolean;
+var
+  Start: QWord;
+begin
+  Start := GetTickCount64;
+  repeat
+    ProcessMessages;
+    if AUntil() then
+      Exit(True);
+    MsgWaitForMultipleObjects(0, nil, False, 10, QS_ALLINPUT);
+  until GetTickCount64 - Start > ATimeoutMs;
+  Result := AUntil();
+end;
+
+procedure TApplication.WakeMain(Sender: TObject);
+begin
+  PostThreadMessageW(MainThreadID, WM_UI_SYNC, 0, 0);
+end;
+
+{ Unattended: an exception nobody handled ends the process with a message
+  on standard error and exit code 217 - no dialog waits for a user. }
+procedure UnattendedUnhandled(Obj: TObject; Addr: CodePointer; FrameCount: LongInt; Frame: PCodePointer);
+var
+  I: Integer;
+  Msg: string;
+begin
+  if Obj is Exception then
+    Msg := string(Exception(Obj).ClassName) + ': ' + Exception(Obj).Message
+  else
+    Msg := 'unhandled exception';
+  try
+    WriteLn(ErrOutput, 'An unhandled exception occurred at $', HexStr(Addr), ': ', Msg);
+    for I := 0 to FrameCount - 1 do
+      WriteLn(ErrOutput, '  $', HexStr(Frame[I]));
+    Flush(ErrOutput);
+  except
+  end;
+  { a GUI program's ErrOutput goes nowhere: the same in %TEMP%\lumi-unattended-error.txt (with lines when it has them) }
+  try
+    var Report := TStringList.Create;
+    try
+      Report.Add(Msg);
+      Report.Add(BackTraceStrFunc(Addr));
+      for I := 0 to FrameCount - 1 do
+        Report.Add(BackTraceStrFunc(Frame[I]));
+      Report.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'lumi-unattended-error.txt');
+    finally
+      Report.Free;
+    end;
+  except
+  end;
+  Halt(217);
+end;
+
+
+function ErrorCause(E: TObject; AAddress: Pointer): string;
+begin
+  if not (E is Exception) then
+    Exit(SErrorOther);
+  var Message := Exception(E).Message;
+  if E is EAccessViolation then
+  begin
+    { the address it touched: near nil is a nil object's field }
+    var Touched: NativeUInt := 0;
+    var At := Pos(' at address ', Message);
+    if At = 0 then
+      At := Pos('address $', Message);
+    if Assigned(AAddress) then
+      Touched := NativeUInt(AAddress);
+    Result := if (Touched < $10000) then SErrorNilObject else SErrorBadMemory;
+  end
+  else if E is EInvalidPointer then Result := SErrorDoubleFree
+  else if E is EInvalidCast then Result := SErrorBadCast
+  else if E is EConvertError then Result := SErrorConvert
+  else if (E is EListError) or (E is EArgumentOutOfRangeException) then Result := SErrorIndex
+  else if E is ERangeError then Result := SErrorRange
+  else if E is EIntOverflow then Result := SErrorOverflow
+  else if (E is EDivByZero) or (E is EZeroDivide) then Result := SErrorDivide
+  else if E is EStackOverflow then Result := SErrorStack
+  else if E is EOutOfMemory then Result := SErrorMemory
+  else if E is EAbstractError then Result := SErrorAbstract
+  else if (E is EInOutError) or (E is EFileNotFoundException) or (E is EStreamError) then Result := SErrorFile
+  else if E is EOSError then Result := SErrorWindows
+  else
+    Result := '';
+  if Result = '' then
+    Result := Message
+  else if Message <> '' then
+    Result := Result + sLineBreak + sLineBreak + string(E.ClassName) + ': ' + Message;
+end;
+
+{ FPC's back trace line: "  $0000... Routine,  line 12 of source/x/File.pas" }
+function ErrorSymbol(AAddress: CodePointer): string;
+begin
+  Result := '';
+  var Module: HMODULE := 0;
+  if (AAddress = nil) or not GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS or
+    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PWSTR(AAddress), Module) or (Module = 0) then
+    Exit;
+  var Base := PByte(Module);
+  var Wanted := NativeUInt(AAddress) - NativeUInt(Module);
+  var NameBuffer: array[0..MAX_PATH] of WideChar;
+  NameBuffer[0] := #0;
+  GetModuleFileNameW(Module, @NameBuffer[0], MAX_PATH);
+  var ModuleName := ExtractFileName(string(PWideChar(@NameBuffer[0])));
+  Result := ModuleName + Format(' +$%x', [Wanted]);
+  try
+    { the PE export table (a 64-bit image: its data directories 112 bytes into the optional header) }
+    var NtHeaders := Base + PInteger(Base + $3C)^;
+    if PCardinal(NtHeaders)^ <> $00004550 then
+      Exit;
+    var Optional := NtHeaders + 24;
+    if PWord(Optional)^ <> $20B then
+      Exit;
+    var ExportRva := PCardinal(Optional + 112)^;
+    var ExportSize := PCardinal(Optional + 116)^;
+    if (ExportRva = 0) or (ExportSize = 0) then
+      Exit;
+    var Directory := Base + ExportRva;
+    var NameCount := PCardinal(Directory + 24)^;
+    var Functions := Base + PCardinal(Directory + 28)^;
+    var Names := Base + PCardinal(Directory + 32)^;
+    var Ordinals := Base + PCardinal(Directory + 36)^;
+    var BestRva: Cardinal := 0;
+    var BestName := '';
+    for var Index := 0 to Integer(NameCount) - 1 do
+    begin
+      var Ordinal := PWord(Ordinals + 2 * Index)^;
+      var FunctionRva := PCardinal(Functions + 4 * Ordinal)^;
+      { a forwarded export points into the export table: no code }
+      if (FunctionRva >= ExportRva) and (FunctionRva < ExportRva + ExportSize) then
+        Continue;
+      if (FunctionRva <= Wanted) and (FunctionRva > BestRva) then
+      begin
+        BestRva := FunctionRva;
+        BestName := string(PAnsiChar(Base + PCardinal(Names + 4 * Index)^));
+      end;
+    end;
+    if BestName <> '' then
+      Result := Format('%s: %s + $%x', [ModuleName, BestName, Wanted - BestRva]);
+  except
+    { a module read wrongly: its name and offset are still something }
+  end;
+end;
+
+function ErrorPlace(AAddress: CodePointer): string;
+begin
+  Result := '';
+  if AAddress = nil then
+    Exit;
+  { FPC writes "Routine,  line N of File" (two spaces): one is enough to look for }
+  var Line := Trim(string(BackTraceStrFunc(AAddress)));
+  while Pos('  ', Line) > 0 do
+    Line := Line.Replace('  ', ' ');
+  var LineAt := Pos(', line ', Line);
+  var OfAt := Pos(' of ', Line);
+  if (LineAt = 0) or (OfAt < LineAt) then
+    Exit;
+  var Routine := Trim(Copy(Line, 1, LineAt - 1));
+  if Routine.StartsWith('$') and (Pos(' ', Routine) > 0) then
+    Routine := Trim(Copy(Routine, Pos(' ', Routine) + 1, MaxInt));
+  var LineNumber := Trim(Copy(Line, LineAt + Length(', line '), OfAt - LineAt - Length(', line ')));
+  var FileName := ExtractFileName(Trim(Copy(Line, OfAt + 4, MaxInt)).Replace('/', '\'));
+  Result := Format('%s %s줄 (%s)', [FileName, LineNumber, Routine]);
+end;
+
+type
+  TTaskDialogIndirectProc = function(constref AConfig: TASKDIALOGCONFIG; AButton: PInteger; ARadio: PInteger;
+    AVerify: PBOOL): HRESULT; stdcall;
+
+const
+  ErrorCopyButton = 100;
+  ErrorContinueButton = 101;
+  ErrorQuitButton = 102;
+
+var
+  GErrorReportText: string;
+
+type
+  { kernel32's activation context: Common Controls 6 (the task dialog) for a program without that manifest }
+  TActCtxW = record
+    cbSize: Cardinal;
+    dwFlags: Cardinal;
+    lpSource: PWideChar;
+    wProcessorArchitecture: Word;
+    wLangId: Word;
+    lpAssemblyDirectory: PWideChar;
+    lpResourceName: PWideChar;
+    lpApplicationName: PWideChar;
+    hModule: HMODULE;
+  end;
+
+function CreateActCtxW(constref AActCtx: TActCtxW): THandle; stdcall; external 'kernel32.dll';
+function ActivateActCtx(AActCtx: THandle; out ACookie: NativeUInt): BOOL; stdcall; external 'kernel32.dll';
+function DeactivateActCtx(AFlags: Cardinal; ACookie: NativeUInt): BOOL; stdcall; external 'kernel32.dll';
+procedure ReleaseActCtx(AActCtx: THandle); stdcall; external 'kernel32.dll';
+function GetSystemDirectoryW(ABuffer: PWideChar; ASize: Cardinal): Cardinal; stdcall; external 'kernel32.dll';
+
+{ shell32's manifest (resource 124) asks for Common Controls 6: under it comctl32 is the one with the task
+  dialog }
+function CommonControls6Context: THandle;
+begin
+  var SystemDir: array[0..MAX_PATH] of WideChar;
+  GetSystemDirectoryW(@SystemDir[0], MAX_PATH);
+  var Source := UnicodeString(PWideChar(@SystemDir[0])) + '\shell32.dll';
+  var Context := Default(TActCtxW);
+  Context.cbSize := SizeOf(Context);
+  Context.dwFlags := $8 or $4;   { ACTCTX_FLAG_RESOURCE_NAME_VALID, ACTCTX_FLAG_ASSEMBLY_DIRECTORY_VALID }
+  Context.lpSource := PWideChar(Source);
+  Context.lpAssemblyDirectory := @SystemDir[0];
+  Context.lpResourceName := PWideChar(124);
+  Result := CreateActCtxW(Context);
+end;
+
+var
+  { the call stack the error window shows, in a box of its own that scrolls (a task dialog's own text grows
+    with it, past the screen) }
+  GErrorFramesText: UnicodeString;
+  GErrorFramesBox: HWND;
+  GErrorFramesFont: HFONT;
+
+{ the call stack's box below the task dialog's own content: the window made taller by its height }
+procedure AddErrorFramesBox(ADialog: HWND);
+begin
+  var Dpi := GetDpiForWindow(ADialog);
+  if Dpi = 0 then
+    Dpi := 96;
+  var Margin := 12 * Integer(Dpi) div 96;
+  var BoxHeight := 220 * Integer(Dpi) div 96;
+  var Client: TRect;
+  GetClientRect(ADialog, Client);
+  var Outer: TRect;
+  GetWindowRect(ADialog, Outer);
+  SetWindowPos(ADialog, 0, 0, 0, Outer.Right - Outer.Left, Outer.Bottom - Outer.Top + BoxHeight + Margin,
+    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+  if GErrorFramesBox = 0 then
+  begin
+    GErrorFramesBox := CreateWindowExW(WS_EX_CLIENTEDGE, 'EDIT', PWideChar(GErrorFramesText),
+      WINDOW_STYLE(Cardinal(WS_CHILD) or Cardinal(WS_VISIBLE) or Cardinal(WS_VSCROLL) or Cardinal(WS_HSCROLL) or
+      ES_MULTILINE or ES_READONLY or ES_AUTOHSCROLL), Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
+      ADialog, 0, HInstance, nil);
+    var Metrics := Default(NONCLIENTMETRICSW);
+    Metrics.cbSize := SizeOf(Metrics);
+    if SystemParametersInfoForDpi(Cardinal(SPI_GETNONCLIENTMETRICS), SizeOf(Metrics), @Metrics, 0, Dpi) then
+    begin
+      GErrorFramesFont := CreateFontIndirectW(Metrics.lfMessageFont);
+      SendMessageW(GErrorFramesBox, WM_SETFONT, WPARAM(GErrorFramesFont), 1);
+    end;
+  end
+  else
+  begin
+    SetWindowPos(GErrorFramesBox, 0, Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
+      SWP_NOZORDER or SWP_NOACTIVATE);
+    ShowWindow(GErrorFramesBox, SW_SHOW);
+  end;
+end;
+
+function ErrorDialogCallback(AHwnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; ARefData: NativeInt): HRESULT; stdcall;
+begin
+  Result := S_OK;
+  { the call stack's box: there while the details are open (the dialog sizes itself again on the toggle) }
+  if AMsg = Cardinal(TDN_CREATED) then
+    AddErrorFramesBox(AHwnd)
+  else if AMsg = Cardinal(TDN_EXPANDO_BUTTON_CLICKED) then
+  begin
+    if AWParam <> 0 then
+      AddErrorFramesBox(AHwnd)
+    else if GErrorFramesBox <> 0 then
+      ShowWindow(GErrorFramesBox, SW_HIDE);
+  end
+  else if AMsg = Cardinal(TDN_DESTROYED) then
+  begin
+    GErrorFramesBox := 0;
+    if GErrorFramesFont <> 0 then
+      DeleteObject(GErrorFramesFont);
+    GErrorFramesFont := 0;
+  end;
+  if (AMsg = Cardinal(TDN_BUTTON_CLICKED)) and (AWParam = ErrorCopyButton) then
+  begin
+    try
+      Clipboard.AsText := GErrorReportText;
+    except
+    end;
+    { the window stays }
+    Result := S_FALSE;
+  end;
+end;
+
+function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer; AFrames: PCodePointer;
+  AFatal: Boolean): Boolean;
+begin
+  Result := not AFatal;
+  var Cause := ErrorCause(E, nil);
+  if E is EAccessViolation then
+  begin
+    { the address it touched is in the message: "Access violation ... address $0000000000000010" }
+    var Text := Exception(E).Message;
+    var Dollar := LastDelimiter('$', Text);
+    var Touched: Int64 := -1;
+    if (Dollar > 0) and TryStrToInt64('$' + Copy(Text, Dollar + 1, 16), Touched) and (Touched >= $10000) then
+      Cause := ErrorCause(E, Pointer(NativeUInt(Touched)))
+    else
+      Cause := ErrorCause(E, nil);
+  end;
+  { where: the first frame with line information, the raising one first }
+  var Place := ErrorPlace(AAddress);
+  var Frames := TStringList.Create;
+  try
+    { each frame: its file and line when the module has them, else the routine its module exports there }
+    var FrameText := function(AFrame: CodePointer): string
+      begin
+        Result := ErrorPlace(AFrame);
+        if Result = '' then
+          Result := ErrorSymbol(AFrame);
+        if Result = '' then
+          Result := Trim(string(BackTraceStrFunc(AFrame)));
+      end;
+    Frames.Add(FrameText(AAddress));
+    for var Index := 0 to AFrameCount - 1 do
+    begin
+      var Frame := AFrames[Index];
+      Frames.Add(FrameText(Frame));
+      if Place = '' then
+        Place := ErrorPlace(Frame);
+    end;
+    if Place = '' then
+      Place := ErrorSymbol(AAddress);
+    var Where := if Place <> '' then Format(SErrorWhere, [Place]) else
+      Format(SErrorNoPlace, [ExtractFileName(ParamStr(0)) + ' $' + HexStr(AAddress)]);
+    var Kind := if E is Exception then string(E.ClassName) + ': ' + Exception(E).Message else string(E.ClassName);
+    GErrorReportText := Cause + sLineBreak + Where + sLineBreak + sLineBreak + Kind + sLineBreak +
+      Frames.Text + sLineBreak + ParamStr(0) + sLineBreak + DateTimeToStr(Now);
+    { kept too: %LOCALAPPDATA%\Lumi\<program>\errors.log, the newest at the end (the last 200 KB) - what a
+      user can send, what the window showed }
+    try
+      var LogFolder := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi' + PathDelim +
+        ChangeFileExt(ExtractFileName(ParamStr(0)), '') + PathDelim;
+      ForceDirectories(LogFolder);
+      var Log := TStringList.Create;
+      try
+        if FileExists(LogFolder + 'errors.log') then
+          Log.LoadFromFile(LogFolder + 'errors.log', TEncoding.UTF8);
+        while (Log.Count > 0) and (Length(Log.Text) > 200000) do
+          Log.Delete(0);
+        Log.Add('---- ' + DateTimeToStr(Now));
+        Log.Add(GErrorReportText);
+        Log.SaveToFile(LogFolder + 'errors.log', TEncoding.UTF8);
+      finally
+        Log.Free;
+      end;
+    except
+      { the log is a help, never a second error }
+    end;
+    var ActCtx := CommonControls6Context;
+    var Cookie: NativeUInt := 0;
+    var Activated := (ActCtx <> THandle(-1)) and ActivateActCtx(ActCtx, Cookie);
+    var Library_ := LoadLibraryW('comctl32.dll');
+    var Indirect: TTaskDialogIndirectProc := nil;
+    if Library_ <> 0 then
+      Indirect := TTaskDialogIndirectProc(GetProcAddress(Library_, 'TaskDialogIndirect'));
+    try
+    var Title := ExtractFileName(ChangeFileExt(ParamStr(0), '')) + ' - ' + SErrorTitle;
+    if not Assigned(Indirect) then
+    begin
+      { no task dialog (comctl32 v5): a plain box with the same text }
+      MessageBoxW(0, PWideChar(UnicodeString(GErrorReportText)), PWideChar(UnicodeString(Title)), MB_ICONERROR or MB_OK);
+      Exit;
+    end;
+    var Buttons: array[0..2] of TASKDIALOG_BUTTON;
+    var Count := 0;
+    var TextCopy := UnicodeString(SErrorCopy);
+    var TextContinue := UnicodeString(SErrorContinue);
+    var TextQuit := UnicodeString(if AFatal then SErrorClose else SErrorQuit);
+    if not AFatal then
+    begin
+      Buttons[Count].nButtonID := ErrorContinueButton;
+      Buttons[Count].pszButtonText := PWideChar(TextContinue);
+      Inc(Count);
+    end;
+    Buttons[Count].nButtonID := ErrorQuitButton;
+    Buttons[Count].pszButtonText := PWideChar(TextQuit);
+    Inc(Count);
+    Buttons[Count].nButtonID := ErrorCopyButton;
+    Buttons[Count].pszButtonText := PWideChar(TextCopy);
+    Inc(Count);
+    var WideTitle := UnicodeString(Title);
+    var WideCause := UnicodeString(Cause);
+    var WideWhere := UnicodeString(Where);
+    { the exception in the details' text, its call stack in the box below (scrolls) }
+    var WideDetails := UnicodeString(Kind);
+    GErrorFramesText := UnicodeString(Frames.Text.TrimRight);
+    GErrorFramesBox := 0;
+    var WideExpand := UnicodeString(SErrorDetails);
+    var Config := Default(TASKDIALOGCONFIG);
+    Config.cbSize := SizeOf(Config);
+    Config.hwndParent := GetActiveWindow;
+    { the call stack shown at once (the user: when such an error comes, the call stack has to be seen) }
+    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT or
+      TDF_EXPANDED_BY_DEFAULT;
+    Config.pszWindowTitle := PWideChar(WideTitle);
+    Config.Anonymous1.pszMainIcon := TD_ERROR_ICON;
+    Config.pszMainInstruction := PWideChar(WideCause);
+    Config.pszContent := PWideChar(WideWhere);
+    Config.cButtons := Count;
+    Config.pButtons := @Buttons[0];
+    Config.nDefaultButton := if AFatal then ErrorQuitButton else ErrorContinueButton;
+    Config.pszExpandedInformation := PWideChar(WideDetails);
+    Config.pszCollapsedControlText := PWideChar(WideExpand);
+    Config.pfCallback := ErrorDialogCallback;
+    var Pressed := 0;
+    if Indirect(Config, @Pressed, nil, nil) >= 0 then
+      Result := not AFatal and (Pressed <> ErrorQuitButton);
+    finally
+      if Activated then
+        DeactivateActCtx(0, Cookie);
+      if ActCtx <> THandle(-1) then
+        ReleaseActCtx(ActCtx);
+    end;
+  finally
+    Frames.Free;
+  end;
+end;
+
+{ an exception nothing caught (outside the message loop): the error window, then the end }
+procedure FriendlyUnhandled(Obj: TObject; Addr: CodePointer; FrameCount: LongInt; Frame: PCodePointer);
+begin
+  try
+    ShowErrorReport(Obj, Addr, FrameCount, Frame, True);
+  except
+  end;
+  Halt(217);
+end;
+
+procedure TApplication.SetUnattended(AValue: Boolean);
+begin
+  FUnattended := AValue;
+  { a test reads colours right after a change: no transitions }
+  Vcl.Base.Controls.ReduceMotion := AValue;
+  if AValue then
+    ExceptProc := UnattendedUnhandled;
+end;
+
+procedure TApplication.HandleException(E: Exception);
+var
+  Module: HMODULE;
+  ModName: array[0..260] of WideChar;
+begin
+  { where it happened, so that a tool can map it to a symbol }
+  ModName[0] := #0;
+  if GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS or GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PWideChar(ExceptAddr), Module) then
+    GetModuleFileNameW(Module, ModName, 260)
+  else
+    Module := 0;
+  FLastError := Format('%s: %s at %p in %s (base %p)', [string(E.ClassName), E.Message, ExceptAddr,
+    ExtractFileName(string(UnicodeString(PWideChar(@ModName[0])))), Pointer(Module)]);
+  var Handled := Assigned(FOnException);
+  if Assigned(FOnException) then
+    FOnException(Self, E);
+  for var Events in ApplicationEventsSnapshot do
+    if Assigned(Events.FOnException) then
+    begin
+      Handled := True;
+      Events.FOnException(Self, E);
+    end;
+  { nobody listens: the error window, as Delphi's Application.ShowException - but saying what and where }
+  if not Handled and not FUnattended then
+    if not ShowErrorReport(E, ExceptAddr, ExceptFrameCount, ExceptFrames, False) then
+      Halt(1);
+end;
+
+procedure TApplication.ActiveChanged(AActive: Boolean);
+begin
+  if FActive = AActive then
+    Exit;
+  FActive := AActive;
+  var Event := if AActive then FOnActivate else FOnDeactivate;
+  if Assigned(Event) then
+    Event(Self);
+  for var Events in ApplicationEventsSnapshot do
+  begin
+    Event := if AActive then Events.FOnActivate else Events.FOnDeactivate;
+    if Assigned(Event) then
+      Event(Self);
+  end;
+end;
+
+function TApplication.IsShortCut(const M: MSG): Boolean;
+begin
+  var Shift: TShiftState := [];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then
+    Include(Shift, ssCtrl);
+  if GetKeyState(VK_MENU) < 0 then
+    Include(Shift, ssAlt);
+  var Key := Word(M.wParam);
+  Result := False;
+  if Assigned(FOnShortCut) then
+    FOnShortCut(Key, Shift, Result);
+  for var Events in ApplicationEventsSnapshot do
+    if not Result and Assigned(Events.FOnShortCut) then
+      Events.FOnShortCut(Key, Shift, Result);
+end;
+
+{ ---- TApplicationEvents ---- }
+
+constructor TApplicationEvents.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  if not Assigned(ApplicationEventsList) then
+    ApplicationEventsList := TList<TApplicationEvents>.Create;
+  ApplicationEventsList.Add(Self);
+end;
+
+destructor TApplicationEvents.Destroy;
+begin
+  if Assigned(ApplicationEventsList) then
+    ApplicationEventsList.Remove(Self);
+  inherited Destroy;
+end;
+
+{ ---- light and dark ---- }
+
+{ Windows' app theme: Settings > Personalization > Colors > app mode }
+function WindowsAppsDark: Boolean;
+var
+  Value, Size: Cardinal;
+begin
+  Size := SizeOf(Value);
+  Result := (RegGetValueW(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
+    'AppsUseLightTheme', RRF_RT_REG_DWORD, nil, @Value, @Size) = 0) and (Value = 0);
+end;
+
+{ the frame Windows draws (border, shadow, the caption of a form without a
+  title bar of its own) in the scheme in effect }
+procedure ApplyFrameScheme(AWnd: HWND);
+var
+  Dark: BOOL;
+begin
+  Dark := DarkScheme;
+  DwmSetWindowAttribute(AWnd, Cardinal(DWMWA_USE_IMMERSIVE_DARK_MODE), @Dark, SizeOf(Dark));
+end;
+
+function TApplication.GetColorScheme: TColorScheme;
+begin
+  Result := Vcl.Styles.ColorScheme;
+end;
+
+procedure TApplication.SetColorScheme(AValue: TColorScheme);
+begin
+  var WasDark := DarkScheme;
+  Vcl.Styles.SetColorScheme(AValue);
+  RestyleForms;
+  if (DarkScheme <> WasDark) and Assigned(FOnColorSchemeChanged) then
+    FOnColorSchemeChanged(Self);
+end;
+
+procedure TApplication.RestyleForms;
+begin
+  StylesChanged;
+  for var Index := 0 to ComponentCount - 1 do
+    if Components[Index] is TForm then
+    begin
+      var Form := TForm(Components[Index]);
+      if Form.Handle <> 0 then
+      begin
+        ApplyFrameScheme(Form.Handle);
+        Form.RequestPaint;
+      end;
+    end;
+end;
+
+destructor TApplication.Destroy;
+begin
+  FSettingsStores.Free;
+  FreeAndNil(FSecrets);
+  FreeAndNil(FPaths);
+  FreeAndNil(FTasks);
+  if FInstanceWindow <> 0 then
+    DestroyWindow(FInstanceWindow);
+  if FInstanceMutex <> 0 then
+  begin
+    ReleaseMutex(FInstanceMutex);
+    CloseHandle(FInstanceMutex);
+  end;
+  inherited Destroy;
+end;
+
+{ ---- identity, folders, settings ---- }
+
+{ letters, digits, '.' and '-' only (AppUserModelID, mutex names, variables) }
+function Plain(const AText: string; AKeepDots: Boolean): string;
+begin
+  Result := '';
+  for var Ch in AText do
+    if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '-']) or (AKeepDots and (Ch = '.')) then
+      Result += Ch;
+end;
+
+procedure TApplication.CheckIdentityFree;
+begin
+  if Assigned(FSettingsStores) or Assigned(FPaths) then
+    raise EInvalidOperation.Create('Application: set Title and Company before Paths and Settings are used');
+end;
+
+function TApplication.GetTitle: string;
+begin
+  if FTitle = '' then
+    FTitle := ChangeFileExt(ExtractFileName(ParamStr(0)), '');
+  Result := FTitle;
+end;
+
+procedure TApplication.SetTitle(const AValue: string);
+begin
+  CheckIdentityFree;
+  FTitle := AValue;
+end;
+
+procedure TApplication.SetCompany(const AValue: string);
+begin
+  CheckIdentityFree;
+  FCompany := AValue;
+end;
+
+function TApplication.GetAppId: string;
+begin
+  if FAppId <> '' then
+    Exit(FAppId);
+  if Plain(FCompany, False) <> '' then
+    Result := Plain(FCompany, False) + '.' + Plain(Title, False)
+  else
+    Result := Plain(Title, False);
+end;
+
+procedure TApplication.SetAppId(const AValue: string);
+begin
+  FAppId := Plain(AValue, True);
+end;
+
+function TApplication.GetPaths: TAppPaths;
+begin
+  if not Assigned(FPaths) then
+    FPaths := TAppPaths.Create(FCompany, Title);
+  Result := FPaths;
+end;
+
+function TApplication.GetSecrets: TSecrets;
+begin
+  if not Assigned(FSecrets) then
+    FSecrets := TSecrets.Create(AppUserModelID);
+  Result := FSecrets;
+end;
+
+function TApplication.SettingsOf(ATarget: TObject): TSettingsStore;
+begin
+  if Assigned(FSettingsStores) then
+    for var Store in FSettingsStores do
+      if Store.Target = ATarget then
+        Exit(Store);
+  Result := nil;
+end;
+
+function TApplication.LoadSettings(ATarget: TObject; const AMigration: TSettingsMigration): TSettingsStore;
+begin
+  Result := SettingsOf(ATarget);
+  if not Assigned(Result) then
+  begin
+    if not Assigned(FSettingsStores) then
+      FSettingsStores := TObjectList<TSettingsStore>.Create;
+    Result := TSettingsStore.Create(ATarget, Paths, Secrets, UpperCase(Plain(Title, False)), AMigration);
+    FSettingsStores.Add(Result);
+  end;
+  Result.Reload;
+end;
+
+procedure TApplication.SaveSettings(ATarget: TObject);
+begin
+  var Store := SettingsOf(ATarget);
+  if not Assigned(Store) then
+    raise EInvalidOperation.Create($'Application.SaveSettings: {ATarget.ClassName} was not loaded with LoadSettings');
+  Store.Save;
+end;
+
+procedure TApplication.CheckSettingsChanged;
+begin
+  if Assigned(FSettingsStores) then
+    for var Store in FSettingsStores do
+      Store.CheckForChanges;
+end;
+
+{ ---- instances ---- }
+
+const
+  InstanceWindowClass = 'LumiInstance';
+  InstanceMagic = $494D554C;  { 'LUMI' }
+
+{ A later start handed over its command line: the current directory, then
+  the arguments, separated by #0. }
+function InstanceWndProc(AWnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+var
+  Message: UnicodeString;
+begin
+  var CopyData: ^COPYDATASTRUCT := Pointer(ALParam);
+  if (AMsg <> WM_COPYDATA) or (CopyData = nil) or (CopyData^.dwData <> InstanceMagic) then
+    Exit(DefWindowProcW(AWnd, AMsg, AWParam, ALParam));
+  SetString(Message, PWideChar(CopyData^.lpData), CopyData^.cbData div 2);
+  { the other start may end now; the handler runs after }
+  ReplyMessage(1);
+  var Args := string(Message).Split([#0]);
+  var Directory := if Length(Args) > 0 then Args[0] else '';
+  if Length(Args) > 0 then
+    System.Delete(Args, 0, 1);
+  if Assigned(Application.FOnSecondInstance) then
+    Application.FOnSecondInstance(Application, Args, Directory);
+  var MainForm := Application.FMainForm;
+  if Assigned(MainForm) and (MainForm.Handle <> 0) and not Application.FUnattended then
+  begin
+    if IsIconic(MainForm.Handle) then
+      ShowWindow(MainForm.Handle, SW_RESTORE);
+    SetForegroundWindow(MainForm.Handle);
+  end;
+  Result := 1;
+end;
+
+{ runs of the application that are tools, not the application }
+function ToolRun: Boolean;
+begin
+  for var Arg in CommandLineArgs do
+    if (Arg = '--formcheck') or (Arg = '--selftest') then
+      Exit(True);
+  Result := False;
+end;
+
+procedure TApplication.SetMaxInstances(AValue: Integer);
+begin
+  FMaxInstances := if AValue < 0 then 0 else AValue;
+  if FInitialized then
+    EnforceInstances;
+end;
+
+procedure TApplication.EnforceInstances;
+begin
+  if (FMaxInstances = 0) or (FInstanceMutex <> 0) or ToolRun then
+    Exit;
+  if not AcquireInstance then
+  begin
+    HandOver;
+    Halt(0);
+  end;
+end;
+
+{ One named mutex per allowed copy: a copy owns the first free one. A copy
+  that ends, even by crashing, frees its mutex with its process. }
+function TApplication.AcquireInstance: Boolean;
+var
+  WindowClass: WNDCLASSEXW;
+begin
+  for var Slot := 1 to FMaxInstances do
+  begin
+    var Mutex := CreateMutexW(nil, True, PWideChar(UnicodeString($'Local\lumi.instance.{AppUserModelID}.{Slot}')));
+    if Mutex = 0 then
+      Continue;
+    if GetLastError = ERROR_ALREADY_EXISTS then
+    begin
+      CloseHandle(Mutex);
+      Continue;
+    end;
+    FInstanceMutex := Mutex;
+    { where later starts find this copy }
+    FillChar(WindowClass, SizeOf(WindowClass), 0);
+    WindowClass.cbSize := SizeOf(WindowClass);
+    WindowClass.lpfnWndProc := Win32.UI.WindowsAndMessaging.WNDPROC(@InstanceWndProc);
+    WindowClass.hInstance := HInstance;
+    WindowClass.lpszClassName := InstanceWindowClass;
+    RegisterClassExW(WindowClass);
+    FInstanceWindow := CreateWindowExW(0, InstanceWindowClass, PWideChar(UnicodeString(AppUserModelID)), 0,
+      0, 0, 0, 0, HWND_MESSAGE, 0, HInstance, nil);
+    Exit(True);
+  end;
+  Result := False;
+end;
+
+procedure TApplication.HandOver;
+var
+  CopyData: COPYDATASTRUCT;
+  ProcessId: Cardinal;
+begin
+  var Running := FindWindowExW(HWND_MESSAGE, 0, InstanceWindowClass, PWideChar(UnicodeString(AppUserModelID)));
+  if Running = 0 then
+    Exit;
+  var Message := UnicodeString(GetCurrentDir);
+  for var Arg in CommandLineArgs do
+    Message += #0 + UnicodeString(Arg);
+  { the running copy may take the foreground: the user started us }
+  ProcessId := 0;
+  GetWindowThreadProcessId(Running, @ProcessId);
+  AllowSetForegroundWindow(ProcessId);
+  CopyData.dwData := InstanceMagic;
+  CopyData.cbData := Length(Message) * 2;
+  CopyData.lpData := PWideChar(Message);
+  SendMessageTimeoutW(Running, WM_COPYDATA, 0, LPARAM(@CopyData), SMTO_ABORTIFHUNG, 5000, nil);
+end;
+
+{ ---- command line ---- }
+
+{ Text for whoever started the application: its standard output or error
+  when they are redirected (a tool, a script), else the console it was
+  started from. A GUI application has no console of its own. }
+procedure WriteToStartingConsole(const AText: string; AError: Boolean);
+begin
+  var Output := GetStdHandle(if AError then STD_ERROR_HANDLE else STD_OUTPUT_HANDLE);
+  if (Output = 0) or (Output = INVALID_HANDLE_VALUE) then
+  begin
+    if not AttachConsole(ATTACH_PARENT_PROCESS) then
+      Exit;
+    Output := CreateFileW('CONOUT$', Cardinal(GENERIC_WRITE), FILE_SHARE_WRITE, nil, OPEN_EXISTING, 0, 0);
+    if Output = INVALID_HANDLE_VALUE then
+      Exit;
+    SetConsoleOutputCP(CP_UTF8);
+  end;
+  var Bytes := TEncoding.UTF8.GetBytes(AText);
+  if Length(Bytes) > 0 then
+    WriteFile(Output, @Bytes[0], Length(Bytes), nil, nil);
+end;
+
+function TApplication.ParseCommandLine(AOptions: TObject): Boolean;
+begin
+  if ToolRun then
+    Exit(True);
+  var Errors := autofree TStringList.Create;
+  var ProgramName := ExtractFileName(ParamStr(0));
+  case ParseOptions(AOptions, CommandLineArgs, Errors) of
+    poOk:
+      Exit(True);
+    poHelp:
+      begin
+        WriteToStartingConsole(OptionsHelp(AOptions, ProgramName), False);
+        ExitCode := 0;
+      end;
+    poErrors:
+      begin
+        var Text := '';
+        for var Line in Errors do
+          Text += $'{ProgramName}: {Line}' + LineEnding;
+        Text += $'Try "{ProgramName} --help".' + LineEnding;
+        WriteToStartingConsole(Text, True);
+        ExitCode := 2;
+      end;
+  end;
+  Result := False;
+end;
+
+{ ---- administrator rights ---- }
+
+type
+  TElevatedTaskHolder = class
+    Task: TElevatedTask;
+  end;
+
+function TApplication.IsElevated: Boolean;
+var
+  Elevation: TOKEN_ELEVATION;
+begin
+  Result := False;
+  if OpenProcessToken(GetCurrentProcess, TOKEN_QUERY, var Token) then
+  begin
+    defer CloseHandle(Token);
+    if GetTokenInformation(Token, TokenElevation, @Elevation, SizeOf(Elevation), _) then
+      Result := Elevation.TokenIsElevated <> 0;
+  end;
+end;
+
+procedure TApplication.RegisterElevatedTask(const AName: string; const ATask: TElevatedTask);
+begin
+  if not Assigned(FTasks) then
+  begin
+    FTasks := TStringList.Create;
+    FTasks.OwnsObjects := True;
+    FTasks.CaseSensitive := False;
+  end;
+  var Holder := TElevatedTaskHolder.Create;
+  Holder.Task := ATask;
+  FTasks.AddObject(AName, Holder);
+end;
+
+function TApplication.RunTask(const AName: string; const AArgs: TStringArray): Integer;
+begin
+  var Index := if Assigned(FTasks) then FTasks.IndexOf(AName) else -1;
+  if Index < 0 then
+    raise EElevatedTaskError.Create($'no elevated task "{AName}" is registered');
+  Result := TElevatedTaskHolder(FTasks.Objects[Index]).Task(AArgs);
+end;
+
+{ The elevated copy: --lumi-elevated <file>. The file holds the task's name
+  and arguments (UTF-8, separated by #0); the task's error message goes back
+  in the same file, its result is the exit code. }
+function TApplication.RunElevatedRequest: Boolean;
+begin
+  var Args := CommandLineArgs;
+  Result := (Length(Args) >= 2) and (Args[0] = '--lumi-elevated');
+  if not Result then
+    Exit;
+  var RequestFile := Args[1];
+  var ErrorMessage := '';
+  try
+    if not ReadUtf8File(RequestFile, var Request) then
+      raise EElevatedTaskError.Create('the request file is missing');
+    var TaskArgs := Request.Split([#0]);
+    if Length(TaskArgs) = 0 then
+      raise EElevatedTaskError.Create('the request names no task');
+    var TaskName := TaskArgs[0];
+    System.Delete(TaskArgs, 0, 1);
+    ExitCode := RunTask(TaskName, TaskArgs);
+  except
+    on E: Exception do
+    begin
+      ErrorMessage := E.Message;
+      ExitCode := 1;
+    end;
+  end;
+  try
+    WriteFileAtomic(RequestFile, ErrorMessage);
+  except
+  end;
+end;
+
+function TApplication.RunElevated(const AName: string; const AArgs: array of string): Integer;
+var
+  Info: SHELLEXECUTEINFOW;
+begin
+  var TaskArgs: TStringArray := nil;
+  for var Arg in AArgs do
+    TaskArgs += [Arg];
+  if IsElevated then
+    Exit(RunTask(AName, TaskArgs));
+  var RequestFile := IncludeTrailingPathDelimiter(GetTempDir) + $'lumi-elevated-{GetCurrentProcessId}-{TGUID.NewGuid.ToString(True)}.txt';
+  var Request := AName;
+  for var Arg in TaskArgs do
+    Request += #0 + Arg;
+  WriteFileAtomic(RequestFile, Request);
+  var ExeName := UnicodeString(ParamStr(0));
+  var Parameters := UnicodeString($'--lumi-elevated "{RequestFile}"');
+  var Directory := UnicodeString(GetCurrentDir);
+  FillChar(Info, SizeOf(Info), 0);
+  Info.cbSize := SizeOf(Info);
+  Info.fMask := SEE_MASK_NOCLOSEPROCESS or SEE_MASK_NOASYNC;
+  if Assigned(FMainForm) then
+    Info.hwnd := FMainForm.Handle;
+  Info.lpVerb := 'runas';
+  Info.lpFile := PWideChar(ExeName);
+  Info.lpParameters := PWideChar(Parameters);
+  Info.lpDirectory := PWideChar(Directory);
+  Info.nShow := Integer(SW_HIDE);
+  if not ShellExecuteExW(Info) then
+  begin
+    var LastError := GetLastError;
+    DeleteFile(RequestFile);
+    if LastError = ERROR_CANCELLED then
+      raise EElevationCancelled.Create($'"{AName}" needs administrator rights, and they were not given');
+    RaiseLastOSError(Cardinal(LastError));
+  end;
+  var Process := Info.hProcess;
+  begin
+    defer CloseHandle(Process);
+    { the UI keeps painting while the elevated copy works }
+    PumpUntil(function: Boolean begin Result := WaitForSingleObject(Process, 0) = WAIT_OBJECT_0; end, INFINITE);
+    var ProcessExitCode: Cardinal := 1;
+    GetExitCodeProcess(Process, ProcessExitCode);
+    Result := Integer(ProcessExitCode);
+  end;
+  ReadUtf8File(RequestFile, var ErrorMessage);
+  DeleteFile(RequestFile);
+  if ErrorMessage <> '' then
+    raise EElevatedTaskError.Create(ErrorMessage);
+end;
+
+{ ---- remembered window state ---- }
+
+function TForm.StateKey: string;
+begin
+  Result := string(ClassName);
+end;
+
+procedure TForm.HandleNeeded;
+begin
+  if FHandle = 0 then
+    CreateHandle;
+end;
+
+procedure TForm.SaveState;
+var
+  Placement: WINDOWPLACEMENT;
+  State: TWindowState;
+begin
+  if (FHandle = 0) or not Assigned(Application) then
+    Exit;
+  FillChar(Placement, SizeOf(Placement), 0);
+  Placement.length := SizeOf(Placement);
+  if not GetWindowPlacement(FHandle, Placement) then
+    Exit;
+  with Placement.rcNormalPosition do
+  begin
+    State.Left := Left;
+    State.Top := Top;
+    State.Width := Right - Left;
+    State.Height := Bottom - Top;
+  end;
+  State.Dpi := GetDpiForWindow(FHandle);
+  if State.Dpi = 0 then
+    State.Dpi := 96;
+  State.Maximized := (Placement.showCmd = Cardinal(SW_SHOWMAXIMIZED)) or
+    ((Placement.showCmd = Cardinal(SW_SHOWMINIMIZED)) and ((Placement.flags and WPF_RESTORETOMAXIMIZED) <> 0));
+  try
+    WriteWindowState(Application.Paths, StateKey, State);
+  except
+    { a read-only profile: the window simply opens where Windows puts it }
+  end;
+end;
+
+function TForm.RestoreState: Boolean;
+var
+  Placement: WINDOWPLACEMENT;
+begin
+  Result := False;
+  if not Assigned(Application) or not ReadWindowState(Application.Paths, StateKey, var State) then
+    Exit;
+  var Bounds := Rect(State.Left, State.Top, State.Left + State.Width, State.Top + State.Height);
+  { the monitor it was on is gone: Windows places the window }
+  var Monitor := MonitorFromRect(Bounds, MONITOR_DEFAULTTONULL);
+  if Monitor = 0 then
+    Exit;
+  if FHandle = 0 then
+    CreateHandle;
+  { saved at another DPI: the same size in that monitor's pixels }
+  if (GetDpiForMonitor(Monitor, MDT_EFFECTIVE_DPI, var MonitorDpi, _) >= 0) and (Integer(MonitorDpi) <> State.Dpi) then
+  begin
+    Bounds.Right := Bounds.Left + Round(State.Width * MonitorDpi / State.Dpi);
+    Bounds.Bottom := Bounds.Top + Round(State.Height * MonitorDpi / State.Dpi);
+  end;
+  { twice: moving onto a monitor of another DPI rescales the window once }
+  for var Pass := 1 to 2 do
+  begin
+    FillChar(Placement, SizeOf(Placement), 0);
+    Placement.length := SizeOf(Placement);
+    GetWindowPlacement(FHandle, Placement);
+    Placement.flags := 0;
+    Placement.rcNormalPosition := Bounds;
+    Placement.showCmd := if not IsWindowVisible(FHandle) then Cardinal(SW_HIDE)
+      else if State.Maximized then Cardinal(SW_SHOWMAXIMIZED) else Cardinal(SW_SHOWNORMAL);
+    SetWindowPlacement(FHandle, Placement);
+  end;
+  FRestoreMaximized := State.Maximized and not IsWindowVisible(FHandle);
+  Result := True;
+end;
+function TForm.AutomationKind: TAutomationKind; begin Result := akWindow; end;
+function TForm.AutomationName: string; begin Result := Caption; end;
+
+{ TTitleBarButton }
+
+constructor TTitleBarButton.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TabStop := True;
+  SetBounds(0, 0, 88, 30);
+end;
+
+function TTitleBarButton.GetCaption: string;
+begin
+  UILock;
+  try
+    Result := FCaption;
+  finally
+    UIUnlock;
+  end;
+end;
+
+procedure TTitleBarButton.SetCaption(const AValue: string);
+begin
+  UILock;
+  try
+    FCaption := AValue;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TTitleBarButton.StyleStates: TStyleStates;
+begin
+  Result := inherited StyleStates;
+  if FHot then
+    Include(Result, ssHover);
+  if FPressed then
+    Include(Result, ssActive);
+end;
+
+function TTitleBarButton.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
+
+procedure TTitleBarButton.Paint(ACanvas: TCanvas);
+begin
+  var Style := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, Style);
+  ACanvas.DrawText(FCaption, Style.Padding, 0, Width - 2 * Style.Padding, Height, Style);
+end;
+
+procedure TTitleBarButton.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  FPressed := True;
+  Changed;
+end;
+
+procedure TTitleBarButton.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  var Inside := (X >= 0) and (Y >= 0) and (X < Width) and (Y < Height);
+  FPressed := False;
+  Changed;
+  if Inside then
+    Click;
+end;
+
+procedure TTitleBarButton.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not FHot then
+  begin
+    FHot := True;
+    Changed;
+  end;
+end;
+
+procedure TTitleBarButton.MouseLeave;
+begin
+  FHot := False;
+  Changed;
+end;
+
+procedure TTitleBarButton.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  if AKey in [VK_RETURN, VK_SPACE] then
+    Click;
+end;
+
+procedure TTitleBarButton.FocusChanged(AFocused: Boolean);
+begin
+  Changed;
+end;
+
+function TTitleBarButton.AutomationKind: TAutomationKind; begin Result := akButton; end;
+function TTitleBarButton.AutomationName: string; begin Result := Caption; end;
+function TTitleBarButton.AutomationCanInvoke: Boolean; begin Result := True; end;
+
+procedure TTitleBarButton.AutomationInvoke;
+begin
+  Click;
+end;
+
+var
+  GComApartment: Boolean;
+
+initialization
+  RegisterFormClasses([TTitleBar, TTitleBarButton], 'Win32');
+  { the UI thread is a COM single-threaded apartment: UI Automation, the shell
+    dialogs, drag and drop and the clipboard's data objects need one }
+  SystemColorHook := WindowsSystemColor;
+  SystemDarkHook := WindowsAppsDark;
+  GComApartment := CoInitializeEx(nil, Cardinal(COINIT_APARTMENTTHREADED) or Cardinal(COINIT_DISABLE_OLE1DDE)) >= 0;
+  Application := TApplication.Create(nil);
+  WakeMainThread := Application.WakeMain;
+  { an exception nothing caught: the error window (SetUnattended puts its own back) }
+  ExceptProc := FriendlyUnhandled;
+
+finalization
+  WakeMainThread := nil;
+
+  FreeAndNil(Application);
+  FreeAndNil(ApplicationEventsList);
+  AutomationShutdown;
+  ReleaseImaging;
+  if GComApartment then
+    CoUninitialize;
+
+end.

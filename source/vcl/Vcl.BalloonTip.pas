@@ -19,9 +19,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  SCColor,
+  Vcl.Color,
   Vcl.GhostWindow,
-  SCUITypes;
+  Vcl.UITypes;
 {$ENDREGION}
 
 type
@@ -122,7 +122,7 @@ implementation
 uses
   Winapi.D2D1,
   Vcl.Direct2D,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
@@ -329,7 +329,7 @@ begin
   LArrowH := FStyle.ArrowSize;
   LCorner := FStyle.CornerRadius;
 
-  { 색 폴백 처리 — 타입 단위 캐스케이드 조회(SCGlyphs 와 동일 관용구). Show 마다 1회만
+  { 색 폴백 처리 — 타입 단위 캐스케이드 조회(Vcl.Glyphs 와 동일 관용구). Show 마다 1회만
     호출되므로(항목 루프 아님) 부담이 없다. Style 프로퍼티(사용자 지정)가 최우선이고,
     미지정(clNone)일 때만 캐스케이드 → 기존 리터럴 순으로 폴백한다. }
   var LBalloonStyle := TStyleManager.Instance.Resolve(TBalloonTip, '', ssNormal, nil, 0, '');

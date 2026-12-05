@@ -13,12 +13,12 @@ uses
   System.SysUtils,
   Vcl.Controls,
   Vcl.Forms,
-  SCComboBox,
+  Vcl.ComboBox,
   Vcl.DialogFooter,
-  SCEdit,
-  SCForm,
-  SCLabels,
-  SCPanel,
+  Vcl.Edit,
+  Vcl.Form,
+  Vcl.Labels,
+  Vcl.Panel,
   SCPivotTypes;
 {$ENDREGION}
 
@@ -79,7 +79,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCEvents;   { SLang — UI 캡션 지역화(A 경로) }
+  Vcl.ControlEvents;   { SLang — UI 캡션 지역화(A 경로) }
 {$ENDREGION}
 
 {$R *.dfm}
@@ -115,7 +115,7 @@ begin
   inherited Create(AOwner);
 
   { 콘텐츠 여백은 .dfm 의 FPnlContent 가 직접 관리 — 기본 ContentPadding 과 이중으로
-    겹치지 않도록 0으로 비운다(SCInputBox/Vcl.CronBuilderDialog 와 같은 관례). }
+    겹치지 않도록 0으로 비운다(Vcl.InputBox/Vcl.CronBuilderDialog 와 같은 관례). }
   ContentPadding := 0;
   FPnlContent.Parent := ContentPanel;
 

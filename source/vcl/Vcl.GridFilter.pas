@@ -17,13 +17,13 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Forms,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Lang,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.PopupControl,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -233,7 +233,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 const

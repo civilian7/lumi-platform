@@ -477,7 +477,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.TlHelp32,
-  SCLog,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

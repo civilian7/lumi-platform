@@ -34,7 +34,7 @@
 ///   검사되고</b>(JS 의 else 한 줄 쓰기마다 빌드가 멈춘다), 반대로
 ///   어긋난 뒤쪽은 <b>검사에서 통째로 빠진다</b> — 후자가 더 나쁘다. 그 틈으로 파스칼 문법
 ///   (<c>else begin … end;</c>)이 섞여 들면 폴리필 뭉치가 통째로 죽는데 설치 실패는 조용하다 —
-///   그래서 뭉치마다 예외를 SCLog 에 남긴다. 고친 뒤에는 뭉치를 꺼내 <c>node --check</c> 로 확인하는 것이 가장 싸다.
+///   그래서 뭉치마다 예외를 System.Log 에 남긴다. 고친 뒤에는 뭉치를 꺼내 <c>node --check</c> 로 확인하는 것이 가장 싸다.
 ///
 ///   QJS_InstallRuntime 으로 설치된 원시 fetch/process.env/console 위에 덧씌우므로
 ///   반드시 그 다음에 InstallPolyfills 를 호출해야 한다.
@@ -53,7 +53,7 @@ uses
 /// </summary>
 /// <remarks>
 ///   뭉치(core/events/url/fetch/console) 단위로 평가하며, 한 뭉치가 실패해도 나머지는
-///   계속 설치한다. 실패는 SCLog 에 'Script' 태그로 남는다.
+///   계속 설치한다. 실패는 System.Log 에 'Script' 태그로 남는다.
 /// </remarks>
 /// <param name="ACtx">
 ///   대상 QuickJS 컨텍스트
@@ -76,7 +76,7 @@ procedure InstallPolyfills(ACtx: PJSContext);
 procedure InstallConsoleFormatting(ACtx: PJSContext);
 
 /// <summary>
-///   JS 뭉치 하나를 이 컨텍스트에서 평가한다. 실패하면 예외 메시지를 SCLog 에
+///   JS 뭉치 하나를 이 컨텍스트에서 평가한다. 실패하면 예외 메시지를 System.Log 에
 ///   'Script' 태그로 남기고 False 를 돌려준다(예외를 던지지 않는다).
 /// </summary>
 /// <remarks>
@@ -97,8 +97,8 @@ implementation
 uses
   System.SysUtils,
   Winapi.Windows,
-  SCLog,
-  SCUtils;
+  System.Log,
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'JS 폴리필 원문'}

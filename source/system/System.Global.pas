@@ -258,7 +258,7 @@ implementation
 uses
   System.CrashHooks,
   Vcl.Lang,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'TGlobal.TSCPath'}
@@ -651,7 +651,7 @@ begin
       설정이 없는 것보다 나쁜, <b>아예 뜨지 않는</b> 앱이 된다. }
     on Exception do
     begin
-      { 삼키는 까닭은 위에 적었다. 로그는 여기서 남기지 않는다 — core 는 SCLog 에 기대지 않는다. }
+      { 삼키는 까닭은 위에 적었다. 로그는 여기서 남기지 않는다 — core 는 System.Log 에 기대지 않는다. }
     end;
   end;
 end;

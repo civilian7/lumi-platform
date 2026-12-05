@@ -1,0 +1,102 @@
+﻿/// <summary>
+///   SC 프레임 베이스 클래스. VCL TFrame 기반 — IDE 디자이너로 시각 설계 가능하며,
+///   테마/언어에 자동 연동됩니다.
+/// </summary>
+/// <remarks>
+///   File > New > Other 의 "SC Frame" 위저드가 이 클래스를 상속하는 프레임을 생성합니다.
+///   프레임에 올린 SC 컨트롤은 전역 테마를 자동 추종하고, 프레임 자체 배경/폰트도
+///   테마 변경 시 갱신됩니다.
+/// </remarks>
+unit Vcl.Frame;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  Vcl.Controls,
+  Vcl.Forms,
+  Winapi.Windows,
+  Vcl.ControlBase,
+  Vcl.Themes;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   모든 SC 프레임의 베이스 클래스. TFrame 기반(.dfm 쌍을 가지는 디자인 가능 모듈).
+  /// </summary>
+  TSCFrame = class(TFrame, ILanguage, IThemeObserver)
+  private
+    procedure ApplyFrameTheme;
+  protected
+    procedure CreateParams(var AParams: TCreateParams); override;
+    /// <summary>언어 변경 시 호출. 서브클래스에서 텍스트 갱신.</summary>
+    procedure ApplyLanguage; virtual;
+    /// <summary>IThemeObserver — 테마 변경 시 호출.</summary>
+    procedure ThemeChanged; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>현재 테마를 프레임에 적용합니다.</summary>
+    procedure ApplyTheme; virtual;
+  end;
+
+  /// <summary>TSCFrame 또는 그 하위 클래스를 참조하는 클래스 참조 타입입니다.</summary>
+  TFrameClass = class of TSCFrame;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  Vcl.Lang;
+{$ENDREGION}
+
+{$REGION 'TSCFrame'}
+constructor TSCFrame.Create(AOwner: TComponent);
+begin
+  inherited;
+  Font.Name := SLang('system.font');
+  Font.Size := 9;
+  ApplyFrameTheme;
+  RegisterThemeObserver(Self);
+end;
+
+destructor TSCFrame.Destroy;
+begin
+  UnregisterThemeObserver(Self);
+  inherited;
+end;
+
+procedure TSCFrame.ApplyFrameTheme;
+begin
+  Color := Theme('bg');
+  Font.Color := Theme('text');
+end;
+
+procedure TSCFrame.ApplyLanguage;
+begin
+  { 서브클래스에서 오버라이드 }
+end;
+
+procedure TSCFrame.ApplyTheme;
+begin
+  ApplyFrameTheme;
+end;
+
+procedure TSCFrame.CreateParams(var AParams: TCreateParams);
+begin
+  inherited;
+  { Tab 키로 자식 컨트롤 순회 가능하도록 }
+  AParams.ExStyle := AParams.ExStyle or WS_EX_CONTROLPARENT;
+end;
+
+procedure TSCFrame.ThemeChanged;
+begin
+  ApplyFrameTheme;
+  Invalidate;
+end;
+{$ENDREGION}
+
+end.

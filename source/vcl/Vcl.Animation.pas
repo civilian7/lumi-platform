@@ -2,7 +2,7 @@
 ///   <b>디자이너에 놓는</b> 애니메이션 컴포넌트.
 /// </summary>
 /// <remarks>
-///   <para>코드로 부를 때는 <c>SCAnimate</c> 가 더 간단하다. 이 유닛은 폼 디자이너에서
+///   <para>코드로 부를 때는 <c>Vcl.Animate</c> 가 더 간단하다. 이 유닛은 폼 디자이너에서
 ///   대상과 프로퍼티를 지정해 두고 <c>Start</c> 만 부르고 싶을 때 쓴다.</para>
 ///
 ///   <para>주의: <b>FMX 처럼 컨트롤의 자식으로 붙이지 않는다.</b> VCL 의 컴포넌트 소유 관계는
@@ -26,7 +26,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.UITypes,
-  SCColor,
+  Vcl.Color,
   Vcl.AnimTypes,
   Vcl.AnimEngine;
 {$ENDREGION}
@@ -165,7 +165,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCAnimate;
+  Vcl.Animate;
 {$ENDREGION}
 
 {$REGION 'TCustomAnimation'}

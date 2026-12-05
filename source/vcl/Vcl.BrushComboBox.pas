@@ -4,7 +4,7 @@
 /// <remarks>
 ///   칠을 고르는 칸에 '가로줄 무늬'라고 써 두면 고르는 사람이 글자를 읽고 머릿속에서
 ///   무늬를 그려야 한다. 이 콤보는 항목 자리에 <b>그 무늬를 실제로 칠한 견본</b>을 그린다.
-///   <para>바탕은 <see cref="SCComboBox.TComboBox"/> 의 <c>OwnerDraw</c> +
+///   <para>바탕은 <see cref="Vcl.ComboBox.TComboBox"/> 의 <c>OwnerDraw</c> +
 ///   <c>DrawComboItem</c> 훅이다. 닫힌 칸과 드롭다운 목록에 같은 그리기 코드가 쓰이므로,
 ///   펼쳤을 때와 닫았을 때가 달라 보이지 않는다 — <see cref="Vcl.LineCombos"/> 의 두 콤보와
 ///   같은 짜임이다.</para>
@@ -20,10 +20,10 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  SCColor,
-  SCComboBox,
+  Vcl.Color,
+  Vcl.ComboBox,
   Vcl.Direct2D,
-  SCUITypes;
+  Vcl.UITypes;
 {$ENDREGION}
 
 type

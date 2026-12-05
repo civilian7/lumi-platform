@@ -2,7 +2,7 @@
 ///   D2D 회전 노브 — 슬라이더와 같은 값 어휘를 원형 다이얼로 표현하는 입력 컨트롤.
 /// </summary>
 /// <remarks>
-///   값·이벤트는 <c>TSlider</c>(<c>SCRangeControls</c>)와 같다 — <c>Min</c>/<c>Max</c>/
+///   값·이벤트는 <c>TSlider</c>(<c>Vcl.RangeControls</c>)와 같다 — <c>Min</c>/<c>Max</c>/
 ///   <c>Position</c>(Integer) · <c>OnChange</c> · 화살표는 범위의 1/20.
 ///   <para>계기판 <c>TGauge</c>(<c>Vcl.Gauge</c>)와 각도 어휘(<c>StartAngle</c>·
 ///   <c>SweepAngle</c>)는 겹치지만 그쪽은 <b>읽기 전용 표시기</b>다 — 파생하지 않는다.</para>
@@ -18,12 +18,12 @@ uses
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCColor,
-  SCBase,
+  Vcl.Color,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCUIAutomation,
-  SCUITypes;
+  Vcl.UIAProvider,
+  Vcl.UIAutomation,
+  Vcl.UITypes;
 {$ENDREGION}
 
 type
@@ -385,7 +385,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}
 

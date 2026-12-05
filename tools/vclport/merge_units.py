@@ -115,7 +115,23 @@ def uses_name(item):
     if not w:
         return ''
     name = (w[1] if w[0].lower() == 'export' and len(w) > 1 else w[0]).lower()
-    return re.sub(r'^(winapi|system\.win|system|data)\.(?=[^.]+$)', '', name)
+    if '.' in name:
+        return name
+    # a bare name: the unit the default namespaces find, in their order (Winapi.WinRT and System.Win.WinRT are two)
+    for space in ('winapi.', 'system.win.', 'system.', 'data.'):
+        if space + name in unit_names():
+            return space + name
+    return name
+
+
+_UNITS = set()
+
+
+def unit_names():
+    if not _UNITS:
+        _UNITS.update(p.stem.lower() for p in plan.SOURCE.rglob('*.pas'))
+        _UNITS.update(p.stem.lower() for p in plan.SOURCE.rglob('*.pp'))
+    return _UNITS
 
 
 def order(members, parts):

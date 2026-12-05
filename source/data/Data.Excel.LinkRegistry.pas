@@ -165,10 +165,10 @@ uses
   System.Hash,
   System.DateUtils,
   System.Global,
-  SCLog,
+  System.Log,
   SCSQLite3.Query,
   SCQueryResult,
-  SCJson;
+  System.JsonDataObjects;
 {$ENDREGION}
 
 { ---- 헬퍼 ---- }

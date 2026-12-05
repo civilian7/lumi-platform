@@ -19,7 +19,7 @@ uses
   System.Classes,
   Vcl.Direct2D,
   Vcl.BalloonTip,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type

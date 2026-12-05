@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Controls, UI.Forms, SCPageControl, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.PageControl, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -35,7 +35,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, UI.Commands, Net.Json, Vcl.Lang, SCJson,
+  System.IOUtils, System.Math, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Vcl.Commands, Net.Json, Vcl.Lang, System.JsonDataObjects,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

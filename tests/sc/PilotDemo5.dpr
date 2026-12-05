@@ -10,7 +10,7 @@
 
 uses
   SysUtils, Classes, Rtti, Vcl.Forms, Vcl.Controls,
-  SCBase, SCButtons, Vcl.Inspector, Vcl.Inspector.Types;
+  Vcl.ControlBase, Vcl.Buttons, Vcl.Inspector, Vcl.Inspector.Types;
 
 type
   { VisibleItems is protected: reached through a descendant here }

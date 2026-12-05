@@ -14,11 +14,11 @@ uses
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 표시 글자 갱신 훅 }
   Vcl.Controls,
   Vcl.ExtCtrls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCProperty,
-  SCUIAProvider,
-  SCColor;
+  Vcl.PropertyTypes,
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -256,7 +256,7 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.D2D1,
-  SCUIAutomation;   { UIA_ValueValuePropertyId }
+  Vcl.UIAutomation;   { UIA_ValueValuePropertyId }
 
 {$ENDREGION}
 

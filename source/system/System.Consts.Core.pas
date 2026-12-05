@@ -19,7 +19,7 @@ uses
   System.ArrayUtils,
   System.Async,
   System.AtomicFile,
-  SCBase64,
+  System.Base64,
   System.Buffer,
   System.Cache,
   System.CommonStrings,
@@ -34,8 +34,8 @@ uses
   System.EventBus,
   System.Format,
   System.Global,
-  SCJsonMapper,
-  SCLog,
+  System.JsonMapper,
+  System.Log,
   System.ObjectPool,
   System.Process,
   System.Random,
@@ -46,7 +46,7 @@ uses
   System.SyncObjsExt,
   System.Template,
   System.ThreadPoolExt,
-  SCUtils,
+  System.Utils,
   System.Uuid,
   System.Xml,
   System.Yaml;
@@ -285,7 +285,7 @@ begin
   SCRegisterResStrings('System.ArrayUtils', CSCArrayItems);
   SCRegisterResStrings('System.Async', CSCAsyncItems);
   SCRegisterResStrings('System.AtomicFile', CSCAtomicFileItems);
-  SCRegisterResStrings('SCBase64', CSCBase64Items);
+  SCRegisterResStrings('System.Base64', CSCBase64Items);
   SCRegisterResStrings('System.Buffer', CSCBufferItems);
   SCRegisterResStrings('System.Cache', CSCCacheItems);
   SCRegisterResStrings('System.CommonStrings', CSCCommonStringsItems);
@@ -300,8 +300,8 @@ begin
   SCRegisterResStrings('System.EventBus', CSCEventBusItems);
   SCRegisterResStrings('System.Format', CSCFormatItems);
   SCRegisterResStrings('System.Global', CSCGlobalItems);
-  SCRegisterResStrings('SCJsonMapper', CSCJsonMapperItems);
-  SCRegisterResStrings('SCLog', CSCLogItems);
+  SCRegisterResStrings('System.JsonMapper', CSCJsonMapperItems);
+  SCRegisterResStrings('System.Log', CSCLogItems);
   SCRegisterResStrings('System.ObjectPool', CSCObjectPoolItems);
   SCRegisterResStrings('System.Process', CSCProcessItems);
   SCRegisterResStrings('System.Random', CSCRandomItems);
@@ -312,7 +312,7 @@ begin
   SCRegisterResStrings('System.SyncObjsExt', CSCSyncObjsItems);
   SCRegisterResStrings('System.Template', CSCTemplateItems);
   SCRegisterResStrings('System.ThreadPoolExt', CSCThreadPoolItems);
-  SCRegisterResStrings('SCUtils', CSCUtilsItems);
+  SCRegisterResStrings('System.Utils', CSCUtilsItems);
   SCRegisterResStrings('System.Uuid', CSCUuidItems);
   SCRegisterResStrings('System.Xml', CSCXmlItems);
   SCRegisterResStrings('System.Yaml', CSCYamlItems);

@@ -16,14 +16,14 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Items,
   Vcl.Svg,
-  SCTabStyleRenderer,
+  Vcl.TabStyleRenderer,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 const
@@ -194,7 +194,7 @@ type
     ///   콘텐츠와 맞닿는 변(<c>tbpBottom</c> 이면 위쪽, <c>tbpTop</c> 이면 아래쪽)에 가로선을
     ///   긋되 <b>활성 탭 구간은 끊어</b> 활성 탭이 콘텐츠로 이어지게 한다.
     ///   <para>주의: <b>이 선이 없으면 활성 탭이 허공에 뜬다.</b> 렌더러는 이미 활성 탭을
-    ///   「콘텐츠와 맞닿는 변을 연 채」 삼면만 그리므로(<c>SCTabStyleRenderer</c>), 그 열린 변이
+    ///   「콘텐츠와 맞닿는 변을 연 채」 삼면만 그리므로(<c>Vcl.TabStyleRenderer</c>), 그 열린 변이
     ///   이어질 선은 여기서 긋는다 — <c>TPageControl.TabOptions.BaseLine</c> 의 짝이다.</para>
     ///   <para><c>tsLine</c> 은 이 선이 스타일의 본질이라 이 옵션과 무관하게 항상 그린다.
     ///   배경으로 활성을 나타내는 <c>tsFlat</c>·<c>tsUnderline</c> 에는 그리지 않는다.</para>
@@ -212,7 +212,7 @@ type
     property ShowFocusRect: Boolean read FShowFocusRect
       write SetShowFocusRect default False;
     /// <summary>
-    ///   탭 모양. <c>SCPageControl</c> 과 <b>같은 스타일 집합</b>을 쓴다(리뷰 225).
+    ///   탭 모양. <c>Vcl.PageControl</c> 과 <b>같은 스타일 집합</b>을 쓴다(리뷰 225).
     ///   기본은 <c>tsCompact</c> — 이 컨트롤은 페이지를 갖지 않는 탭 띠라 공간 절약형이
     ///   용도에 맞는다(리뷰 233).
     /// </summary>
@@ -287,7 +287,7 @@ implementation
 
 uses
   Vcl.Forms,   { Application.CancelHint — 탭 사이를 옮길 때 힌트를 새로 띄운다 }
-  SCStyle;
+  Vcl.Style;
 
 const
   CNavBtnWidth = 18;
@@ -897,7 +897,7 @@ begin
 
       var LRect := Rect(Max(LTabLeft, LContentLeft), 0, Min(LTabRight, LContentRight), ClientHeight);
 
-      { 주의: 배경 모양은 SCTabStyleRenderer 가 단일 출처다 — SCPageControl 과 같은 스타일 집합을
+      { 주의: 배경 모양은 Vcl.TabStyleRenderer 가 단일 출처다 — Vcl.PageControl 과 같은 스타일 집합을
         쓴다. }
       var LOverlay := HotPartStyle('tab', I, I = FTabIndex);
 

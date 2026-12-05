@@ -3,7 +3,7 @@
 ///   의존하지 않습니다.
 /// </summary>
 /// <remarks>
-///   <para>엔진(<c>Vcl.AnimEngine</c>)과 헬퍼(<c>SCAnimate</c>)가 공용한다. 계산만 있으므로
+///   <para>엔진(<c>Vcl.AnimEngine</c>)과 헬퍼(<c>Vcl.Animate</c>)가 공용한다. 계산만 있으므로
 ///   테스트하기 쉽고, 애니메이션을 쓰지 않는 코드가 실수로 타이머를 끌고 들어가지 않는다.</para>
 ///
 ///   <para>주의: <b>이징 이름은 관례를 따른다</b> — <c>In</c> 은 느리게 시작, <c>Out</c> 은 느리게 끝,

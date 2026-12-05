@@ -18,15 +18,15 @@ uses
   Vcl.Forms,
   Winapi.Windows,
   Winapi.Messages,
-  SCBase,
-  SCCommand,
+  Vcl.ControlBase,
+  Vcl.Command,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.WinXCtrls,
   Vcl.Svg,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -148,8 +148,8 @@ uses
   System.Math,
   System.Types,
   Vcl.Lang,
-  SCStyle,
-  SCUtils;
+  Vcl.Style,
+  System.Utils;
 {$ENDREGION}
 
 const

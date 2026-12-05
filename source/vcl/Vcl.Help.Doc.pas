@@ -187,9 +187,9 @@ uses
   System.Generics.Defaults,
   System.IOUtils,
   Vcl.Controls,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
-  SCLog,
+  System.Log,
   Vcl.Help,
   Vcl.Help.Map,
   Vcl.Lang;

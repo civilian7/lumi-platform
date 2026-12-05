@@ -117,7 +117,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'Windows Thread Pool API (kernel32)'}

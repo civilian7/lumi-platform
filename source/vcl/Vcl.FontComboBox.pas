@@ -12,8 +12,8 @@ uses
   Winapi.Messages,
   Vcl.Forms,
   Vcl.Graphics,
-  SCListBox,
-  SCComboBox,
+  Vcl.ListBox,
+  Vcl.ComboBox,
   Vcl.FontTypes;
 {$ENDREGION}
 

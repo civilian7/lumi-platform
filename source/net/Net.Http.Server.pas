@@ -5,7 +5,7 @@ unit Net.Http.Server;
 interface
 
 uses
-  export SCHttpServer;
+  export Net.HttpServer;
 
 implementation
 

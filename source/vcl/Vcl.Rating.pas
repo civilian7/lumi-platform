@@ -14,11 +14,11 @@ uses
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -167,9 +167,9 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg,
-  SCUIAutomation;   { UIA_RangeValueValuePropertyId }
+  Vcl.UIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
 const

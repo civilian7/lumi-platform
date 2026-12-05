@@ -232,7 +232,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDllLoader;
+  System.DllLoader;
 {$ENDREGION}
 
 var

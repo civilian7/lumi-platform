@@ -148,7 +148,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Script.QuickJS.Bridge,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 /// <summary>

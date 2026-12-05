@@ -147,7 +147,7 @@ type
   ///   주의: <c>TInterfacedObject</c> 파생이라 <b>인터페이스 변수로만</b> 보유하십시오
   ///   (객체 참조와 섞으면 조기·이중 해제가 납니다). 인스턴스를 만드는 정상 경로는
   ///   <c>Create</c> 가 아니라 <c>FromXxx</c>/<c>CreateBlank</c> 클래스 함수입니다.
-  ///   <para>주의: <b>같은 이름의 컨트롤이 따로 있습니다</b> — <c>controls/src/SCImageBox.pas</c> 의
+  ///   <para>주의: <b>같은 이름의 컨트롤이 따로 있습니다</b> — <c>controls/src/Vcl.ImageBox.pas</c> 의
   ///   <c>TSCImage</c>(팔레트에 등록된 <b>화면 컨트롤</b>). 이쪽은 화면에 놓는 것이 아니라
   ///   이미지 <b>데이터</b>입니다. 두 유닛을 함께 <c>uses</c> 하면 뒤에 적은 쪽이 이깁니다 —
   ///   섞어 쓸 일이 있으면 <c>Vcl.Image.TSCImage</c> 처럼 유닛으로 한정하십시오.

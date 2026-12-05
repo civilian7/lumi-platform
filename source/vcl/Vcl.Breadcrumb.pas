@@ -13,11 +13,11 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -233,8 +233,8 @@ uses
   System.Generics.Collections,
   System.StrUtils,
   Winapi.Windows,
-  SCColor,
-  SCStyle,
+  Vcl.Color,
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 

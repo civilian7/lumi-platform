@@ -3,7 +3,7 @@ program BadApp;
 {$APPTYPE GUI}
 
 uses
-  UI.Forms, Vcl.FormFile, BadForm;
+  Vcl.Base.Forms, Vcl.FormFile, BadForm;
 
 begin
   Application.Initialize;

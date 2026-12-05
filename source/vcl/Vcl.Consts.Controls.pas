@@ -15,27 +15,27 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCAnimate,
-  SCBar,
-  SCBarBase,
-  SCBase,
+  Vcl.Animate,
+  Vcl.Bar,
+  Vcl.BarBase,
+  Vcl.ControlBase,
   Vcl.ButtonEdit,
-  SCButtons,
+  Vcl.Buttons,
   Vcl.ColorPicker,
-  SCCommand,
+  Vcl.Command,
   Vcl.Direct2D,
-  SCDateTimePicker,
+  Vcl.DateTimePicker,
   Vcl.DialogFooter,
-  SCEditMenu,
-  SCFontDialog,
-  SCForm,
+  Vcl.EditMenu,
+  Vcl.FontDialog,
+  Vcl.Form,
   Vcl.GhostWindow,
   Vcl.Help.Doc,
-  SCImageBox,
-  SCLabels,
+  Vcl.ImageBox,
+  Vcl.Labels,
   Vcl.Manual,
   Vcl.Mermaid,
-  SCMonthCalendar,
+  Vcl.MonthCalendar,
   Vcl.Printers,
   Vcl.PrintExport,
   Vcl.PrintPreview,
@@ -44,8 +44,8 @@ uses
   Vcl.SearchSuggest,
   Vcl.ShellLogin.Caption,
   Vcl.ShellLogin,
-  SCStatusBar,
-  SCStyle,
+  Vcl.StatusBar,
+  Vcl.Style,
   Vcl.TableSizePicker,
   Vcl.Themes;
 {$ENDREGION}
@@ -442,29 +442,29 @@ end;
 procedure Register;
 begin
   FillTables;
-  SCRegisterResStrings('SCAnimate', CSCAnimateItems);
-  SCRegisterResStrings('SCBar', CSCBarItems);
-  SCRegisterResStrings('SCBarBase', CSCBarBaseItems);
-  SCRegisterResStrings('SCBase', CSCBaseItems);
+  SCRegisterResStrings('Vcl.Animate', CSCAnimateItems);
+  SCRegisterResStrings('Vcl.Bar', CSCBarItems);
+  SCRegisterResStrings('Vcl.BarBase', CSCBarBaseItems);
+  SCRegisterResStrings('Vcl.ControlBase', CSCBaseItems);
   SCRegisterResStrings('Vcl.ButtonEdit', CSCButtonEditItems);
-  SCRegisterResStrings('SCButtons', CSCButtonsItems);
+  SCRegisterResStrings('Vcl.Buttons', CSCButtonsItems);
   SCRegisterResStrings('Vcl.ColorPicker', CSCColorPickerItems);
-  SCRegisterResStrings('SCCommand', CSCCommandItems);
+  SCRegisterResStrings('Vcl.Command', CSCCommandItems);
   SCRegisterResStrings('Vcl.Direct2D', CSCD2DBitmapItems);
   SCRegisterResStrings('Vcl.Direct2D', CSCD2DHwndItems);
-  SCRegisterResStrings('SCDateTimePicker', CSCDateTimePickerItems);
+  SCRegisterResStrings('Vcl.DateTimePicker', CSCDateTimePickerItems);
   SCRegisterResStrings('Vcl.DialogFooter', CSCDialogFooterItems);
   SCRegisterResStrings('Vcl.Direct2D', CSCDirect2DItems);
-  SCRegisterResStrings('SCEditMenu', CSCEditMenuItems);
-  SCRegisterResStrings('SCFontDialog', CSCFontDialogItems);
-  SCRegisterResStrings('SCForm', CSCFormItems);
+  SCRegisterResStrings('Vcl.EditMenu', CSCEditMenuItems);
+  SCRegisterResStrings('Vcl.FontDialog', CSCFontDialogItems);
+  SCRegisterResStrings('Vcl.Form', CSCFormItems);
   SCRegisterResStrings('Vcl.GhostWindow', CSCGhostWindowItems);
   SCRegisterResStrings('Vcl.Help.Doc', CSCHelpDocItems);
-  SCRegisterResStrings('SCImageBox', CSCImageBoxItems);
-  SCRegisterResStrings('SCLabels', CSCLabelsItems);
+  SCRegisterResStrings('Vcl.ImageBox', CSCImageBoxItems);
+  SCRegisterResStrings('Vcl.Labels', CSCLabelsItems);
   SCRegisterResStrings('Vcl.Manual', CSCManualItems);
   SCRegisterResStrings('Vcl.Mermaid', CSCMermaidItems);
-  SCRegisterResStrings('SCMonthCalendar', CSCMonthCalendarItems);
+  SCRegisterResStrings('Vcl.MonthCalendar', CSCMonthCalendarItems);
   SCRegisterResStrings('Vcl.Printers', CSCPrintItems);
   SCRegisterResStrings('Vcl.PrintExport', CSCPrintExportItems);
   SCRegisterResStrings('Vcl.PrintPreview', CSCPrintPreviewItems);
@@ -473,8 +473,8 @@ begin
   SCRegisterResStrings('Vcl.SearchSuggest', CSCSearchSuggestItems);
   SCRegisterResStrings('Vcl.ShellLogin.Caption', CSCShellLoginCaptionItems);
   SCRegisterResStrings('Vcl.ShellLogin', CSCShellLoginItems);
-  SCRegisterResStrings('SCStatusBar', CSCStatusBarItems);
-  SCRegisterResStrings('SCStyle', CSCStyleItems);
+  SCRegisterResStrings('Vcl.StatusBar', CSCStatusBarItems);
+  SCRegisterResStrings('Vcl.Style', CSCStyleItems);
   SCRegisterResStrings('Vcl.TableSizePicker', CSCTableSizePickerItems);
   SCRegisterResStrings('Vcl.Themes', CSCThemeItems);
 end;

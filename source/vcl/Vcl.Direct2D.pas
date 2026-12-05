@@ -31,7 +31,7 @@ uses
   Winapi.Windows,
   Vcl.Graphics,
   Vcl.PixelBuffer,
-  SCCanvas;
+  Vcl.Canvas;
 {$ENDREGION}
 
 { ---- SCD2DMissing ---- }
@@ -59,7 +59,7 @@ const
   SC_NOWRAP_WIDTH = 1000000;
 
   // 선 두께 3단계. 두께로 강약을 만들지 않는다 — 강약은 알파의 역할이다.
-  // 주의: SCBase 가 아니라 여기 둔다 — SCBase 가 Vcl.Direct2D 를 uses 하므로 SCBase 에 두면
+  // 주의: Vcl.ControlBase 가 아니라 여기 둔다 — Vcl.ControlBase 가 Vcl.Direct2D 를 uses 하므로 Vcl.ControlBase 에 두면
   //   두께를 넘기는 자리(Vcl.Direct2D 자신 포함)에서 닿을 수 없다.
   //   두께를 넘기는 모든 자리는 이미 Vcl.Direct2D 를 uses 한다(D2D 로 그리므로).
   SC_STROKE_THIN: Single = 1.0;
@@ -1038,7 +1038,7 @@ type
     ///   주의: <b>세로 가운데를 맞추려면 이 값을 물어야 한다.</b> 캡은 <c>DrawKbdCap</c> 안에서
     ///   96DPI 상수를 <c>ScPx</c> 로 올려 그리는데, 부르는 쪽이 그 상수를 자기 파일에
     ///   다시 적어 두면 <b>배율을 안 올린 값</b>과 견주게 되어 고DPI 에서 캡이 위로
-    ///   치우친다(<c>SCBar</c> 의 메뉴 단축키가 그 상태였다).
+    ///   치우친다(<c>Vcl.Bar</c> 의 메뉴 단축키가 그 상태였다).
     /// </remarks>
     function KbdCapHeight: Integer;
     /// <summary>앱 줌 배율(1.0=없음). <see cref="ScPx"/> 에만 곱해진다.</summary>
@@ -1820,7 +1820,7 @@ var
   /// <remarks>
   ///   <para>주의: Windows 관례 — <b>Alt 를 누르기 전에는 밑줄을 숨긴다</b>(keyboard cues).
   ///   시작값은 <c>SPI_GETKEYBOARDCUES</c> 로 시스템 설정을 따르고, 그 뒤에는 폼이
-  ///   <c>WM_UPDATEUISTATE</c> 를 받아 갱신한다(<c>SCForm</c>).</para>
+  ///   <c>WM_UPDATEUISTATE</c> 를 받아 갱신한다(<c>Vcl.Form</c>).</para>
   ///
   ///   <para>이 값이 바뀌면 텍스트 레이아웃 캐시 키도 함께 바뀌도록
   ///   <c>DrawText</c>/<c>DrawTextRect</c> 가 밑줄 위치를 -1 로 낮춘다.</para>
@@ -2156,7 +2156,7 @@ uses
   // Winapi.ActiveX 는 이제 interface 절 uses 로 이동(CreateBitmapFromWicStream 의 IStream 파라미터).
   Vcl.ThorVG,
   // RenderSvgToBuffer — SVG 는 ThorVG 로 통일
-  SCLog,
+  System.Log,
   // TSCLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
   Vcl.Lang,
   Vcl.Wic;

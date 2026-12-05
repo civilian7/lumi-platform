@@ -17,9 +17,9 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.PopupControl;
 {$ENDREGION}
 
@@ -221,10 +221,10 @@ implementation
 uses
   Vcl.Forms,
   Vcl.Svg,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Lang,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 {$REGION 'TSelectorContent'}

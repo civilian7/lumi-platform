@@ -252,7 +252,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Classes,
-  SCUtils,
+  System.Utils,
   Vcl.Lang;
 {$ENDREGION}
 

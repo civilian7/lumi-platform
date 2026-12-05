@@ -12,7 +12,7 @@ program AppTest;
 
 uses
   SysUtils, Classes, Types, TypInfo, Win32.UI.WindowsAndMessaging,
-  UI.Settings, Vcl.CommandLine, UI.Forms;
+  Vcl.Settings, Vcl.CommandLine, Vcl.Base.Forms;
 
 type
   TTestMode = (tmFast, tmThorough);

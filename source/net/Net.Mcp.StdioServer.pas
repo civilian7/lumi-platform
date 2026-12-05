@@ -22,7 +22,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  SCJson,
+  System.JsonDataObjects,
   Net.Mcp.Protocol,
   Net.Mcp.ToolRegistry;
 {$ENDREGION}

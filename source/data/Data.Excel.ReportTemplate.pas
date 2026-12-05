@@ -11,7 +11,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCJson;
+  System.JsonDataObjects;
 {$ENDREGION}
 
 type
@@ -188,7 +188,7 @@ uses
   System.IOUtils,
   System.StrUtils,
   System.Global,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 {$REGION 'TReportCatalog'}

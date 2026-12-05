@@ -7,8 +7,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCEditTarget,
-  SCActionTargets,
+  Vcl.EditTarget,
+  Vcl.ActionTargets,
   Winapi.Windows,
   Winapi.Messages,
   Winapi.Imm,
@@ -20,10 +20,10 @@ uses
   Vcl.ExtCtrls,
   Vcl.Graphics,
   Vcl.Forms,
-  SCIme,
+  Vcl.Ime,
   Vcl.Shell,
   Vcl.Shell.Painter,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 resourcestring
@@ -78,7 +78,7 @@ type
   TSCTerminal = class(TCustomControl, ISCAccessible, IFindTarget, IEditTarget)
   strict private
     // UIA 루트 프로바이더 — TSCTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
-    // TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl 과 동일한
+    // TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl 과 동일한
     // WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
     FUIAHost: TUIAHost;
@@ -599,12 +599,12 @@ uses
   System.AnsiStrings,
   Vcl.Clipbrd,
   Vcl.StdCtrls,
-  SCButtons,
-  SCEdit,
-  SCPanel,
-  SCLog,
+  Vcl.Buttons,
+  Vcl.Edit,
+  Vcl.Panel,
+  System.Log,
   Vcl.Lang,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 {$REGION 'TFormWheelHook'}
@@ -1165,7 +1165,7 @@ begin
         var LUri := HyperlinkUri(LHl);
         if IsSafeHyperlink(LUri) then
         begin
-          SCUtils.SCShellExecute(LUri);
+          System.Utils.SCShellExecute(LUri);
           Exit;
         end;
       end;
@@ -3573,7 +3573,7 @@ initialization
     같은 블록을 동시에 받아 힙이 깨진다. 증상은 원인에서 멀리 떨어져 나온다
     (SysGetMem 안의 AV · CheckSynchronize 의 EInvalidPointer · VMT 가 0 인 갓 만든 객체).
     이 유닛이 링크됐다는 것은 그 콜백을 쓸 수 있다는 뜻이므로 여기서 세운다
-    (SCHttp.Client·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
+    (Net.Http.Fluent·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 
   GFormWheelHooks := TObjectDictionary<TCustomForm, TFormWheelHook>.Create([doOwnsValues]);

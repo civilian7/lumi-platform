@@ -9,7 +9,7 @@ uses
   System.SysUtils,
   System.Generics.Collections,
   System.Generics.Defaults,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type

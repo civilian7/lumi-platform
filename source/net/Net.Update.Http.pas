@@ -50,7 +50,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.NetEncoding,
-  SCHttp.Client,
+  Net.Http.Fluent,
   Vcl.Lang;
 {$ENDREGION}
 

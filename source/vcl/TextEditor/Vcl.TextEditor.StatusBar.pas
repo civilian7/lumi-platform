@@ -22,9 +22,9 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.ExtCtrls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.MacroRecorder,
@@ -279,7 +279,7 @@ uses
   System.TypInfo,
   System.UITypes,
   Vcl.Forms,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg,
   Vcl.Themes;
 {$ENDREGION}

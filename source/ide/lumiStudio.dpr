@@ -14,11 +14,11 @@
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows,
-  Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
-  UI.ExtCtrls, UI.Icons, UI.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, UI.Clipboard,
-  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, SCBar, SCActionList, Vcl.Terminal,
-  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, SCStatusBar,
-  SCBar.Popup, Vcl.Mermaid, LumiPe, SCHttp.Client,
+  Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls,
+  Vcl.Base.ExtCtrls, Vcl.Icons, Vcl.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, Vcl.Clipboard,
+  Vcl.ControlBase, System.JsonDataObjects, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, Vcl.Bar, Vcl.ActionList, Vcl.Terminal,
+  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Vcl.StatusBar,
+  Vcl.Bar.Popup, Vcl.Mermaid, LumiPe, Net.Http.Fluent,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
@@ -36,7 +36,7 @@ begin
   Application.Initialize;
   Shell := TIdeShell.CreateNew(Application);
   { closing the IDE ends the program (CreateNew does not make it the main form) }
-  UI.Forms.Application.SetMainForm(Shell);
+  Vcl.Base.Forms.Application.SetMainForm(Shell);
   { the language: the system's UI language (the options' choice replaces it when they are read) }
   ChangeLanguage(SystemLanguageCode);
   { the IDE's own style sheet (data\ide.css): its look - flat, one way for every part }
@@ -64,10 +64,10 @@ begin
   end;
   Shell.Build;
   { the IDE's component editors (Delphi's design packages register theirs) }
-  RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
-  RegisterComponentEditor(SCBar.TPopupMenu, TMenuEditor);
-  RegisterComponentEditor(SCBar.TMenuBar, TMenuEditor);
-  RegisterComponentEditor(SCActionList.TActionList, TActionListEditor);
+  RegisterComponentEditor(Vcl.Base.StdCtrls.TImage, TImageEditor);
+  RegisterComponentEditor(Vcl.Bar.TPopupMenu, TMenuEditor);
+  RegisterComponentEditor(Vcl.Bar.TMenuBar, TMenuEditor);
+  RegisterComponentEditor(Vcl.ActionList.TActionList, TActionListEditor);
   if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
   begin
     RunSelfTest(Shell);

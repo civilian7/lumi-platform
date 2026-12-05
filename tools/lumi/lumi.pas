@@ -78,7 +78,7 @@ var
   { "NAME<TAB>Unit" lines, sorted: which unit declares a name }
   Symbols: TStringList;
   Applied: TStringList;
-  { lumi.json "unitScopes": uses UI.Forms as Forms (-FN) }
+  { lumi.json "unitScopes": uses Vcl.Base.Forms as Forms (-FN) }
   UnitScopes: TStringArray;
   { lumi.json "uses": units every unit of the project uses (--project-uses) }
   ProjectUses: TStringArray;
@@ -1313,16 +1313,17 @@ begin
   { (and the platform's own units beside rtl.dpk) }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do
     if Result and not FileExists(LibDir + 'rtl\' + U + '.ppu') then
-      for var Dir in [NetDir, RtlDir] do
+      { (the platform's System.* beside them: source\system holds the visual library's too) }
+      for var Dir in [NetDir, PlatformDir + 'source\system', RtlDir] do
         if FileExists(Dir + '\' + U + '.pas') then
         begin
           Result := Compile(Dir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
-            [NetDir, RtlDir, LibDir], False);
+            [NetDir, PlatformDir + 'source\system', RtlDir, LibDir], False);
           Break;
         end;
   if Result then
     Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Xg', '@' + NetDir + '\net.cfg'],
-      LibDir, LibDir, [LibDir, NetDir, RtlDir], False);
+      LibDir, LibDir, [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
     Result := Compile(RtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
@@ -1338,9 +1339,9 @@ begin
     Result := Compile(TestingDir + '\testing.dpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
   { design time: registration for the IDE's palette }
   if Result then
-    Result := Compile(DesignDir + '\UI.Icons.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
+    Result := Compile(DesignDir + '\Vcl.Icons.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
   if Result then
-    Result := Compile(DesignDir + '\UI.Reg.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
+    Result := Compile(DesignDir + '\Vcl.Reg.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
   if Result then
     Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
   if not Result then
@@ -1370,7 +1371,8 @@ begin
       PlatformDir + 'source\system'];
     var NetUnits: TStringArray := nil;
     for var RtlUnit in PackageUnits(PlatformDir + 'source\rtl\rtl.dpk') do
-      if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') then
+      if FileExists(PlatformDir + 'source\net\' + RtlUnit + '.pas') or
+        FileExists(PlatformDir + 'source\system\' + RtlUnit + '.pas') then
         NetUnits := NetUnits + [RtlUnit];
     for var ScUnit in PackageUnits(PlatformDir + 'source\vcl\ui.dpk') + PackageUnits(PlatformDir + 'source\data\data.dpk') +
       PackageUnits(PlatformDir + 'source\vcl\controls.dpk') + NetUnits do

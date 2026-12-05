@@ -1111,7 +1111,7 @@ function JS_NewCFunction(ctx: PJSContext; func: TJSCFunction; name: PAnsiChar; l
 implementation
 
 uses
-  SCDllLoader;
+  System.DllLoader;
 
 // C 코드 포팅: unsigned 정수 연산의 의도적 wrapping이 필요하므로 overflow 검사 비활성화
 {$OVERFLOWCHECKS OFF}
@@ -1415,7 +1415,7 @@ begin
 end;
 
 initialization
-  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(SCDllLoader.InstallFallbackAt).
+  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
 
 finalization

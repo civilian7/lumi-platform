@@ -84,8 +84,8 @@ uses
   System.DateUtils,
   System.Types,
   Winapi.Windows,
-  SCCalendarOptions,
-  SCMonthCalendar,
+  Vcl.CalendarOptions,
+  Vcl.MonthCalendar,
   Vcl.PopupControl;
 {$ENDREGION}
 
@@ -178,7 +178,7 @@ begin
       end;
     finally
       { 팝업 해제 전에 콘텐츠를 분리한다 — 붙인 채로 해제하면 D2D 핸들을 가진 자식의
-        해제 순서가 꼬여 AV 가 난다(SCColorButton·SCDateTimePicker 와 같은 관용구). }
+        해제 순서가 꼬여 AV 가 난다(Vcl.ColorButton·Vcl.DateTimePicker 와 같은 관용구). }
       LCal.Parent := nil;
       LPopup.Free;
     end;

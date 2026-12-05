@@ -12,7 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
@@ -22,12 +22,12 @@ uses
   Winapi.ActiveX,   { IDropTarget·RegisterDragDrop — 미리보기 위 드롭을 호스트가 받는 길 }
   Vcl.Controls,
   Vcl.ExtCtrls,     { TTimer — 첫 문서 신호가 안 올 때의 상한 }
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCStyle,
-  SCBar,            { TPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
-  SCUIAProvider,
-  SCColor;
+  Vcl.Style,
+  Vcl.Bar,            { TPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 const
@@ -1374,12 +1374,12 @@ uses
     <c>E2003 Undeclared identifier: 'Enter'</c> 로 터진다. 그래서 잠금은
     <c>System.TMonitor</c> 로 한정해 적는다. }
   Vcl.Forms,         { Application.Terminated — 앱이 끝나는 중인지 }
-  SCLog,             { 프로세스가 죽었다는 것은 <b>어디엔가는 남아야</b> 한다 }
+  System.Log,             { 프로세스가 죽었다는 것은 <b>어디엔가는 남아야</b> 한다 }
   Vcl.Themes,
-  SCTaskDialog,      { 페이지의 alert·confirm 을 SC 대화상자로 }
-  SCInputDialog,     { 페이지의 prompt 를 SC 입력 창으로 }
+  Vcl.TaskDialog,      { 페이지의 alert·confirm 을 SC 대화상자로 }
+  Vcl.InputDialog,     { 페이지의 prompt 를 SC 입력 창으로 }
   Vcl.Lang,
-  SCDllLoader;
+  System.DllLoader;
 {$ENDREGION}
 
 const
@@ -4393,7 +4393,7 @@ begin
     Exit;
   end;
 
-  { 주의: IfThen 을 쓰지 않는다 — SCUtils 의 동명 레코드가 RTL 함수를 가려 타입 캐스트로 파싱될
+  { 주의: IfThen 을 쓰지 않는다 — System.Utils 의 동명 레코드가 RTL 함수를 가려 타입 캐스트로 파싱될
     수 있다(전역 지침의 함정). 분기가 한 줄이라 if 문이 더 짧기도 하다. }
   var LOrientation := 0;
 
@@ -5190,7 +5190,7 @@ end;
 {$ENDREGION}
 
 initialization
-  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(SCDllLoader.InstallFallbackAt).
+  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
   GLiveLock := TObject.Create;
   GLiveViews := TList<Pointer>.Create;

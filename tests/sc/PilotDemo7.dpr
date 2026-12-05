@@ -15,7 +15,7 @@ program PilotDemo7;
 
 uses
   SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls,
-  SCBase, Vcl.Terminal;
+  Vcl.ControlBase, Vcl.Terminal;
 
 type
   TPilot = class(TForm)

@@ -1,14 +1,14 @@
 program NetJson;
 
 { SC's JSON and HTTP on the platform - what replaces mORMot in client programs:
-  - SCJson: parse, read, build, write back (Korean text, numbers, nesting, escapes);
-  - SCHttpServer (sc_httpserver.dll) on 127.0.0.1 with GET and POST routes;
-  - SCHttp.Client (sc_http.dll) calling them: the status, the body, JSON both ways.
+  - System.JsonDataObjects: parse, read, build, write back (Korean text, numbers, nesting, escapes);
+  - Net.HttpServer (sc_httpserver.dll) on 127.0.0.1 with GET and POST routes;
+  - Net.Http.Fluent (sc_http.dll) calling them: the status, the body, JSON both ways.
   Prints one ok/FAIL line per check (tests\sc\run_pilots.ps1). }
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Winapi.Windows, SCJson, SCHttpServer, SCHttp.Client;
+  SysUtils, Classes, Winapi.Windows, System.JsonDataObjects, Net.HttpServer, Net.Http.Fluent;
 
 var
   Failures: Integer = 0;

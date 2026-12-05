@@ -179,7 +179,7 @@ uses
   Winapi.Windows,
   System.IOUtils,
   System.Hash,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang;
 {$ENDREGION}
 

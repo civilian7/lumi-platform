@@ -7,7 +7,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCItemAction,
+  Vcl.ItemAction,
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
@@ -17,15 +17,15 @@ uses
   Vcl.Graphics,
   Winapi.Messages,
   Winapi.Windows,
-  SCBar,
-  SCBase,
-  SCCaptionButton,
+  Vcl.Bar,
+  Vcl.ControlBase,
+  Vcl.CaptionButton,
   Vcl.Direct2D,
   Vcl.ImgList,
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   Vcl.WinXCtrls,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -196,7 +196,7 @@ type
     ///   호스트 버튼들을 D2D 캔버스에 렌더합니다(상태배경+아이콘+캡션+드롭다운 화살표).
     ///   <paramref name="AEnabledFg"/>/<paramref name="ADisabledFg"/> 가 <c>clDefault</c> 이면
     ///   기존처럼 <c>Theme('text')</c>/<c>Theme('text.disabled')</c> 리터럴을 쓴다 — 인스턴스가
-    ///   없는 정적 메서드라 캐스케이드는 호출측이 해석해 넘겨야 한다(SCTabStyleRenderer 와 동일 구조).
+    ///   없는 정적 메서드라 캐스케이드는 호출측이 해석해 넘겨야 한다(Vcl.TabStyleRenderer 와 동일 구조).
     /// </summary>
     class procedure DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TSCImageList = nil;
       AEnabledFg: TColor = clDefault; ADisabledFg: TColor = clDefault); static;
@@ -402,7 +402,7 @@ uses
   Vcl.HtmlText,   { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
   Vcl.Lang,
   Vcl.Svg,
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 type

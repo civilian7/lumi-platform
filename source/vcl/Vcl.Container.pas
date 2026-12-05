@@ -15,32 +15,32 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Svg,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 { 가장자리 열거 멤버 재노출 — Vcl.Container 만 uses 하는 소비처가 [beTop] 을 그대로 쓰도록.
   주의: const 블록은 type 절 <b>앞</b>에 둔다 — type 절 중간에 넣으면 forward 선언이 깨진다. }
 const
-  beTop    = SCBase.beTop;
-  beBottom = SCBase.beBottom;
-  beLeft   = SCBase.beLeft;
-  beRight  = SCBase.beRight;
+  beTop    = Vcl.ControlBase.beTop;
+  beBottom = Vcl.ControlBase.beBottom;
+  beLeft   = Vcl.ControlBase.beLeft;
+  beRight  = Vcl.ControlBase.beRight;
 
 type
   /// <summary>
   ///   컨테이너 테두리 가장자리
   /// </summary>
-  { 주의: 가장자리 타입은 SCBase(TBorderedControl)에 있다 — 컨테이너가 아닌
+  { 주의: 가장자리 타입은 Vcl.ControlBase(TBorderedControl)에 있다 — 컨테이너가 아닌
     컨트롤(툴바 등)도 "상하좌우 중 원하는 곳만"이 필요하기 때문이다.
     Vcl.Container 만 uses 하는 소비처도 [beTop] 같은 set 리터럴을 쓸 수 있도록
     타입과 열거 멤버를 여기서 재노출한다. }
-  TBorderEdge = SCBase.TBorderEdge;
-  TBorderEdges = SCBase.TBorderEdges;
+  TBorderEdge = Vcl.ControlBase.TBorderEdge;
+  TBorderEdges = Vcl.ControlBase.TBorderEdges;
 
   /// <summary>
   ///   모든 SC 컨테이너 컨트롤의 공통 base 클래스.
@@ -194,8 +194,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCGlyphs,   // 펼치기/접기 글리프의 단일 출처
-  SCStyle;
+  Vcl.Glyphs,   // 펼치기/접기 글리프의 단일 출처
+  Vcl.Style;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }
@@ -272,7 +272,7 @@ end;
 
 procedure TCustomContainer.DrawContainerFrame(AD2D: TD2DCanvas);
 begin
-  { 스타일 시트 해석 — SCPanel.Paint와 동일한 패턴 }
+  { 스타일 시트 해석 — Vcl.Panel.Paint와 동일한 패턴 }
   var LStyle := ResolvedStyle(ssNormal);
 
   { 배경 — transparent 스타일이면 채우지 않음(미설정이면 Color 폴백 = 회귀 0) }
@@ -651,7 +651,7 @@ end;
 procedure DrawExpandToggle(AD2D: TD2DCanvas; const ARect: TRect;
   AExpanded, AHover: Boolean; ACurrentPPI: Integer; AColor: TColor);
 begin
-  { 주의: 모양은 SCGlyphs 가 단일 출처다 — 여기서 직접 그리지 않는다.
+  { 주의: 모양은 Vcl.Glyphs 가 단일 출처다 — 여기서 직접 그리지 않는다.
     이 함수를 쓰는 모든 컨트롤이 TGlyphs.DefaultExpandGlyph(전역 정책)를 자동으로 따른다
     (리뷰 19-20: 컴포넌트마다 적용하지 않고 전역 설정으로 한 번에). }
   TGlyphs.DrawExpand(AD2D, ARect, AExpanded, AHover, ACurrentPPI, egkDefault, AColor);

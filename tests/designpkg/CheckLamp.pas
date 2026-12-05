@@ -5,7 +5,7 @@ unit CheckLamp;
 interface
 
 uses
-  Classes, UI.Controls, UI.Graphics, UI.Styles;
+  Classes, Vcl.Base.Controls, Vcl.Base.Graphics, Vcl.Styles;
 
 type
   TCheckLamp = class(TControl)

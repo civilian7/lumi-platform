@@ -26,19 +26,19 @@ BIN = r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64'
 PACKAGES = ['ui', 'controls', 'sceditor', 'scextra']
 LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
-BASE_ROOTS = ['SCLabels', 'SCPanel',
+BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
               # what the platform's ui package held: forms, the windowless controls, styles, the IDE's open API
-              'Vcl.Lang', 'UI.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'UI.Settings', 'Vcl.FormFile', 'UI.Graphics',
-              'UI.Controls', 'Vcl.Timers', 'UI.Clipboard', 'UI.Dialogs', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls',
-              'UI.ExtCtrls', 'UI.Grids', 'Vcl.Designer', 'UI.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
+              'Vcl.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.Base.Graphics',
+              'Vcl.Base.Controls', 'Vcl.Timers', 'Vcl.Clipboard', 'Vcl.Base.Dialogs', 'Vcl.Base.Forms', 'Vcl.Automation', 'Vcl.Base.StdCtrls',
+              'Vcl.Base.ExtCtrls', 'Vcl.Grids', 'Vcl.Designer', 'Vcl.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
               'Ide.ToolsApi', 'Vcl.IdeServices', 'Vcl.IdeServices.Api']
-CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
-                 'SCPageControl', 'SCTreeView', 'Vcl.Samples.Spin', 'SCStatusBar', 'SCScrollBox', 'Vcl.Mask',
-                 'SCDateTimePicker', 'SCImageBox', 'SCGrid',
+CONTROL_ROOTS = ['Vcl.Buttons', 'Vcl.Edit', 'Vcl.Memo', 'Vcl.ListBox', 'Vcl.ComboBox', 'Vcl.CheckControls', 'Vcl.RadioGroup',
+                 'Vcl.PageControl', 'Vcl.TreeView', 'Vcl.Samples.Spin', 'Vcl.StatusBar', 'Vcl.ScrollBox', 'Vcl.Mask',
+                 'Vcl.DateTimePicker', 'Vcl.ImageBox', 'Vcl.Grid',
                  # the rest of Delphi's palette pages (Additional, Win32, Windows 10, Dialogs)
-                 'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
-                 'SCGridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
-                 'SCMonthCalendar', 'SCBar', 'Vcl.WinXCtrls', 'SCPrintDialog', 'SCTaskDialog']
+                 'Vcl.Splitter', 'Vcl.ListView', 'Vcl.Shape', 'Vcl.Bevel', 'Vcl.UpDown', 'Vcl.TabControl', 'Vcl.FlowPanel',
+                 'Vcl.GridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'Vcl.PaintBox', 'Vcl.TrayIcon', 'Vcl.RangeControls',
+                 'Vcl.MonthCalendar', 'Vcl.Bar', 'Vcl.WinXCtrls', 'Vcl.PrintDialog', 'Vcl.TaskDialog']
 # not SC's but above it: the platform in one name (source\vcl\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)
 EXTRA = {'controls': (['Lumi'], ['data'])}
@@ -202,8 +202,8 @@ def main():
     lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
     passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
               if w.split() and w.split()[-1].lower() in spelling]
-    # ... and what the design package (dclui: source/vcl/UI.Reg, UI.Icons, built with the library on controls) uses
-    for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['UI.Reg.pas', 'UI.Icons.pas'])]:
+    # ... and what the design package (dclui: source/vcl/Vcl.Reg, Vcl.Icons, built with the library on controls) uses
+    for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['Vcl.Reg.pas', 'Vcl.Icons.pas'])]:
         for f in names:
             if f.lower().endswith('.pas'):
                 text = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ',

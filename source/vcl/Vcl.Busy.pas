@@ -170,15 +170,15 @@ uses
   Vcl.Controls,
   Vcl.ExtCtrls,
   System.Async,
-  SCBase,
-  SCButtons,
-  SCForm,
-  SCLabels,
+  Vcl.ControlBase,
+  Vcl.Buttons,
+  Vcl.Form,
+  Vcl.Labels,
   Vcl.Lang,
-  SCRangeControls,
+  Vcl.RangeControls,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 const

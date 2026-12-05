@@ -23,9 +23,9 @@ uses
   System.Classes,
   Vcl.ButtonEdit,
   Vcl.DialogFooter,
-  SCEdit,
-  SCForm,
-  SCLabels;
+  Vcl.Edit,
+  Vcl.Form,
+  Vcl.Labels;
 {$ENDREGION}
 
 type
@@ -181,7 +181,7 @@ procedure TPasswordLoginDialog.DoStartUp;
 begin
   inherited;
 
-  { 주의: DoShow 는 이르다 — 창이 화면에 서기 전이라 포커스가 먹지 않는다(SCInputDialog 와 같은 까닭). }
+  { 주의: DoShow 는 이르다 — 창이 화면에 서기 전이라 포커스가 먹지 않는다(Vcl.InputDialog 와 같은 까닭). }
   if FEdtUserId.CanFocus then
   begin
     FEdtUserId.SetFocus;

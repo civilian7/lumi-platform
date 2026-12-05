@@ -24,14 +24,14 @@ uses
   Winapi.Wincodec,
   Winapi.D2D1,
   Vcl.Controls,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.AnimTypes,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.SlideFx,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -197,8 +197,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Win.ComObj,
-  SCAnimate,
-  SCStyle,
+  Vcl.Animate,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Wic;
 {$ENDREGION}

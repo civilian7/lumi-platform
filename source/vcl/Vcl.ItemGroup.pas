@@ -20,13 +20,13 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Graphics,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Container,
   Vcl.Items,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.Direct2D,
-  SCGlyphs,
-  SCGroupTitleRenderer;
+  Vcl.Glyphs,
+  Vcl.GroupTitleRenderer;
 {$ENDREGION}
 
 type
@@ -255,10 +255,10 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Lang,           { SLangDef — 검증 기본 문구 }
-  SCLabels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
+  Vcl.Labels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}
 
 /// <summary>글꼴이 새로 만든 <c>TFont</c> 와 같은지 — 제목 글꼴의 <c>.dfm</c> 저장 판정.</summary>

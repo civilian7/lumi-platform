@@ -18,13 +18,13 @@ implementation
 {$REGION 'uses'}
 uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
-  SCStyle,
+  Vcl.Style,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
-  UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
-  Net.Json, Vcl.MarkdownViewer, SCTreeView, SCListBox, SCPageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, SCBar, SCActionList, SCDbCtrls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
-  Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
+  Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
+  Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
+  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, Vcl.Mermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -85,7 +85,7 @@ begin
     $'{Length(Shell.Router.Ids)} routed, unregistered: {Unregistered}');
   { a test run: nothing of the user's is read or written (options, recent projects, the session), no window
     waits for them, the mouse and keys stay theirs }
-  UI.Forms.Application.Unattended := True;
+  Vcl.Base.Forms.Application.Unattended := True;
   Shell.Options := TIdeOptions.Defaults;
   { what the run makes (a project it builds, scratch folders) goes beside its result file: the test
     runner's folder in the project's out, not the system's temporary folder }
@@ -169,8 +169,8 @@ begin
     if Assigned(Splitter) then
     begin
       var SplitX, SplitY: Single;
-      UI.Controls.TControl(Splitter).WindowOrigin(SplitX, SplitY);
-      var Hit := UI.Controls.TControl(Shell).ControlAt(SplitX + Splitter.Width / 2, SplitY + Splitter.Height / 2);
+      Vcl.Base.Controls.TControl(Splitter).WindowOrigin(SplitX, SplitY);
+      var Hit := Vcl.Base.Controls.TControl(Shell).ControlAt(SplitX + Splitter.Width / 2, SplitY + Splitter.Height / 2);
       SplitHit := if Assigned(Hit) then Hit.ClassName else 'nil';
       TSplitterAccess(Splitter).DoSplitDrag(-40);
       Application.ProcessMessages;
@@ -188,7 +188,7 @@ begin
     Shell.Palette.FoldPage('Standard', True);
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
-    Check('tool palette', PaletteAll.StartsWith('[Standard],TMenuBar,TPopupMenu,TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(SCButtons.TButton)) > 0) and
+    Check('tool palette', PaletteAll.StartsWith('[Standard],TMenuBar,TPopupMenu,TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(Vcl.Buttons.TButton)) > 0) and
       PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox,TDbListBox,TDbComboBox,TDbCheckBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
@@ -254,7 +254,7 @@ begin
       does not move (the frame flickered between menus) }
     var MenuInside := False;
     var MenuOpened := False;
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         MenuOpened := HasActivePopup;
         MenuInside := ActivePopupsShownInside;
@@ -271,18 +271,18 @@ begin
     { a small dialog inside the IDE window (a dimmed window behind it, no window of its own), Esc cancels it and
       Enter takes its default button; a large one gets a window of its own (out: dialog.bmp) }
     var DialogInside := False;
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
-        DialogInside := Assigned(UI.Controls.TWinControl(Shell).ModalScope);
+        DialogInside := Assigned(Vcl.Base.Controls.TWinControl(Shell).ModalScope);
         Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dialog.bmp');
         SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
       end);
     var DialogAnswer := 'typed';
     var Cancelled := not SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
     var EnterFocus := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
-        var FocusedNow := UI.Controls.TWinControl(Shell).FocusedControl;
+        var FocusedNow := Vcl.Base.Controls.TWinControl(Shell).FocusedControl;
         if Assigned(FocusedNow) then
           EnterFocus := FocusedNow.ClassName + ' ' + FocusedNow.Name;
         SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 0);
@@ -295,7 +295,7 @@ begin
     LargeDialog.Free;
     SmallDialog.Free;
     Check('small dialog inside the window', DialogInside and Cancelled and Accepted and LargeInWindow and SmallInside and
-      not Assigned(UI.Controls.TWinControl(Shell).ModalScope),
+      not Assigned(Vcl.Base.Controls.TWinControl(Shell).ModalScope),
       Format('inside=%s esc=%s enter=%s large in a window=%s small inside=%s', [BoolToStr(DialogInside, True),
         BoolToStr(Cancelled, True), BoolToStr(Accepted, True), BoolToStr(LargeInWindow, True), BoolToStr(SmallInside, True)]) +
         ' focus at enter: ' + EnterFocus);
@@ -303,15 +303,15 @@ begin
     var HintWindow := TSCHintWindow.Create(nil);
     try
       var HintArea := HintWindow.CalcHintRect(300, 'Hint inside the window', nil);
-      var HintAt := UI.Controls.TControl(Shell).PixelsToScreen(Point(400, 300));
+      var HintAt := Vcl.Base.Controls.TControl(Shell).PixelsToScreen(Point(400, 300));
       HintArea.Offset(HintAt.X, HintAt.Y);
       HintWindow.ActivateHint(HintArea, 'Hint inside the window');
       Pump;
-      var HintInside := UI.Controls.TWinControl(Shell).IsOverlay(HintWindow);
+      var HintInside := Vcl.Base.Controls.TWinControl(Shell).IsOverlay(HintWindow);
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'hint.bmp');
       HintWindow.ReleaseHandle;
       Pump;
-      Check('hint inside the window', HintInside and not UI.Controls.TWinControl(Shell).IsOverlay(HintWindow),
+      Check('hint inside the window', HintInside and not Vcl.Base.Controls.TWinControl(Shell).IsOverlay(HintWindow),
         'inside=' + BoolToStr(HintInside, True));
     finally
       HintWindow.Free;
@@ -598,8 +598,8 @@ begin
       Pump;
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design-zoom.bmp');
       var OX, OY: Single;
-      UI.Controls.TControl(Design.Surface).WindowOrigin(OX, OY);
-      var Found := UI.Controls.TControl(Shell).ControlAt(OX + (Zoomed.Left + Zoomed.Width / 2) * 2,
+      Vcl.Base.Controls.TControl(Design.Surface).WindowOrigin(OX, OY);
+      var Found := Vcl.Base.Controls.TControl(Shell).ControlAt(OX + (Zoomed.Left + Zoomed.Width / 2) * 2,
         OY + (Zoomed.Top + Zoomed.Height / 2) * 2);
       Check('designer zoom', (Found = Zoomed) and (Design.Backdrop.ShownWidth = Design.Surface.Width * 2),
         'found ' + (if Assigned(Found) then Found.ClassName + ' ' + Found.Name else 'nothing') + ', wanted ' + Zoomed.Name);
@@ -623,9 +623,9 @@ begin
     { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
       that draws it) }
     Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and Design.Backdrop.Visible and
-      not UI.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.FormDesigner.ActiveDesign = Design),
+      not Vcl.Base.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.FormDesigner.ActiveDesign = Design),
       if Assigned(Design) then Format('backdrop visible=%s own window=%s page active=%s',
-        [BoolToStr(Design.Backdrop.Visible, True), BoolToStr(UI.Controls.TWinControl(Design.Surface).OwnsWindow, True),
+        [BoolToStr(Design.Backdrop.Visible, True), BoolToStr(Vcl.Base.Controls.TWinControl(Design.Surface).OwnsWindow, True),
         BoolToStr(Shell.Tabs.ActivePage = Design.Page, True)])
       else 'no design');
     Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
@@ -637,7 +637,7 @@ begin
       Shell.Inspector.Component.ClassName else 'nil'));
     if Assigned(Design) then
     begin
-      var NameEdit := UI.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
+      var NameEdit := Vcl.Base.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
       Design.Designer.Select(NameEdit);
       Check('design inspector', Shell.Inspector.Component = NameEdit, 'the inspector follows the selection');
       { a value typed in the inspector: Backspace (WM_CHAR #8) takes the letter before the caret, Del the one after
@@ -652,20 +652,20 @@ begin
       begin
         ValueInspector.BeginEdit(HintItem);
         Pump;
-        var ValueBox := UI.Controls.TWinControl(Shell).FocusedControl;
-        if ValueBox is SCEdit.TCustomEdit then
+        var ValueBox := Vcl.Base.Controls.TWinControl(Shell).FocusedControl;
+        if ValueBox is Vcl.Edit.TCustomEdit then
         begin
-          SCEdit.TCustomEdit(ValueBox).Text := 'abc';
-          SCEdit.TCustomEdit(ValueBox).SelStart := 3;
+          Vcl.Edit.TCustomEdit(ValueBox).Text := 'abc';
+          Vcl.Edit.TCustomEdit(ValueBox).SelStart := 3;
           SendMessage(Shell.Handle, WM_KEYDOWN, VK_BACK, 1);
           SendMessage(Shell.Handle, WM_CHAR, 8, 1);
           SendMessage(Shell.Handle, WM_KEYUP, VK_BACK, 1);
-          SCEdit.TCustomEdit(ValueBox).SelStart := 0;
+          Vcl.Edit.TCustomEdit(ValueBox).SelStart := 0;
           { posted: through the message loop, where the menu bar takes a shortcut before any control }
           PostMessage(Shell.Handle, WM_KEYDOWN, VK_DELETE, 1);
           PostMessage(Shell.Handle, WM_KEYUP, VK_DELETE, 1);
           Pump;
-          TypedValue := SCEdit.TCustomEdit(ValueBox).Text;
+          TypedValue := Vcl.Edit.TCustomEdit(ValueBox).Text;
         end
         else
           TypedValue := 'focus: ' + (if Assigned(ValueBox) then ValueBox.ClassName else 'nothing');
@@ -731,7 +731,7 @@ begin
       var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
       Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
       var ButtonIndex := 0;
-      Shell.FormDesigner.PalettePlace(Shell.Palette, SCButtons.TButton);
+      Shell.FormDesigner.PalettePlace(Shell.Palette, Vcl.Buttons.TButton);
       Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
         (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
       Design.Designer.DeleteSelected;
@@ -877,9 +877,9 @@ begin
     Check('palette: non-visual components', Pos('TTimer', string.Join(',', Shell.Palette.VisibleNames)) > 0,
       string.Join(',', Shell.Palette.VisibleNames));
     { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
-    Shell.Palette.Used(SCLabels.TLabel);
-    Shell.Palette.Used(SCButtons.TButton);
-    Shell.Palette.Used(SCButtons.TButton);
+    Shell.Palette.Used(Vcl.Labels.TLabel);
+    Shell.Palette.Used(Vcl.Buttons.TButton);
+    Shell.Palette.Used(Vcl.Buttons.TButton);
     Shell.Palette.Sort := psMostUsed;
     var ByUse := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.Sort := psPalette;
@@ -998,7 +998,7 @@ begin
     var PackageTab := Shell.OpenFile(EditedPackage);
     Pump;
     var WindowLists := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         { the dialog: a form the shell owns (ModalDialog), titled after the package; any other modal one closed too
           (a message box would stop the self-check) }
@@ -1710,7 +1710,7 @@ begin
     if Assigned(ModuleDesign) then
     begin
       var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
-      Shell.FormDesigner.PalettePlace(nil, SCButtons.TButton);
+      Shell.FormDesigner.PalettePlace(nil, Vcl.Buttons.TButton);
       var AfterButton := ModuleDesign.Surface.ComponentCount;
       Shell.FormDesigner.PalettePlace(nil, Vcl.Timers.TTimer);
       ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
@@ -1723,7 +1723,7 @@ begin
     Shell.ProjectArea.BuildProject('check');
     var PaletteHasModule := False;
     for var PaletteClass in Shell.Palette.AllClasses do
-      PaletteHasModule := PaletteHasModule or PaletteClass.InheritsFrom(UI.ExtCtrls.TDataModule);
+      PaletteHasModule := PaletteHasModule or PaletteClass.InheritsFrom(Vcl.Base.ExtCtrls.TDataModule);
     Check('new data module', ModuleIsData and ModuleUnitText.Contains('= class(TDataModule)') and
       (ModuleComponents = 0) and ModuleTimer and Shell.LastBuildOk and not PaletteHasModule,
       Format('design %s, button %d, timer %s, built %s', [BoolToStr(Assigned(ModuleDesign), True), ModuleComponents,
@@ -1848,7 +1848,7 @@ begin
     ExecuteCommand('options.addPage', '{"id":"selfTest","title":"Self Test","fields":[{"key":"name","title":"Name"},' +
       '{"key":"on","title":"On","type":"boolean"}]}');
     var PluginPageSeen := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         for var ComponentIndex := Shell.ComponentCount - 1 downto 0 do
           if (Shell.Components[ComponentIndex] is Vcl.Forms.TForm) and
@@ -2086,8 +2086,8 @@ begin
       then placed back on the form as a paste; the test's own folder, removed after }
     Shell.TemplatesFolder := TPath.Combine(ExtractFilePath(MainFile), 'templates-check');
     var ButtonControl := NewDesign.Surface.FindComponent('Button1');
-    if ButtonControl is UI.Controls.TControl then
-      NewDesign.Designer.Select(UI.Controls.TControl(ButtonControl));
+    if ButtonControl is Vcl.Base.Controls.TControl then
+      NewDesign.Designer.Select(Vcl.Base.Controls.TControl(ButtonControl));
     var TemplateMade := Shell.FormDesigner.CreateComponentTemplate(NewDesign, 'CheckTemplate');
     var TemplateText := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form')) then
       TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form'), TEncoding.UTF8) else '';
@@ -2116,7 +2116,7 @@ begin
       the inspector's event column: a typed handler name goes into the code and the form file }
     Shell.Tabs.ActivePage := NewDesign.Page;
     Shell.FormDesigner.PlaceDesigns;
-    Shell.FormDesigner.PalettePick(Shell.Palette, SCEdit.TEdit);
+    Shell.FormDesigner.PalettePick(Shell.Palette, Vcl.Edit.TEdit);
     { at 120, 200 on the form: the IDE's window gets the click (the form has no window) }
     var ClickPoint := NewDesign.Surface.PixelsToScreen(Point(120, 200));
     Winapi.Windows.ScreenToClient(Shell.Handle, ClickPoint);
@@ -2128,7 +2128,7 @@ begin
       IDE's window gets the press, the designer the point) }
     var MenuOpenedAt := Default(TRect);
     var DesignMenuOpened := False;
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         DesignMenuOpened := HasActivePopup;
         MenuOpenedAt := ActivePopupScreenRect;
@@ -2151,7 +2151,7 @@ begin
     var PanelMenuSeen: TArray<string> := nil;
     for var MenuPanelId in ['palette', 'errors', 'terminal', 'changes'] do
     begin
-      UI.Forms.Queue(procedure
+      Vcl.Base.Forms.Queue(procedure
         begin
           if HasActivePopup and Assigned(Shell.PanelPopup) then
             PanelMenuSeen := PanelMenuSeen + [Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption + '|' +
@@ -2209,7 +2209,7 @@ begin
     { a panel menu left open by the loop above would be the active one when this one is looked at }
     CloseAllBarPopups;
     Pump;
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         if HasActivePopup and Assigned(Shell.EditorPopup) then
         begin
@@ -2308,7 +2308,7 @@ begin
       ForceDirectories(PackageRoot);
       var PackageFolder := Shell.NewPackageIn(PackageRoot);
       var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + '.dpk');
-      var ComponentFile := Shell.NewComponentUnit(SCButtons.TButton, 'TMyLamp', 'Samples', PackageFolder);
+      var ComponentFile := Shell.NewComponentUnit(Vcl.Buttons.TButton, 'TMyLamp', 'Samples', PackageFolder);
       var ComponentAdded := Shell.AddUnitToPackage(PackageFile, ComponentFile);
       var PackageAddedTwice := Shell.AddUnitToPackage(PackageFile, ComponentFile);
       ForceDirectories(TPath.Combine(PackageRoot, 'shared'));
@@ -2598,7 +2598,7 @@ begin
     var PlaceInProgram := ErrorPlace(@TIdeShell.ZoomActive);
     { an address inside the ui package: its RTTI's property reader (a routine's address taken here would be the
       program's import stub) }
-    var UiCode := CodePointer(GetPropInfo(UI.Controls.TControl, 'Left')^.GetProc);
+    var UiCode := CodePointer(GetPropInfo(Vcl.Base.Controls.TControl, 'Left')^.GetProc);
     var PlaceInUi := ErrorSymbol(UiCode);
     Check('error report: lines in the call stack', PlaceInProgram.StartsWith('IdeShell.pas') and
       PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
@@ -2650,7 +2650,7 @@ begin
     end;
     FreeAndNil(Shell.PanelPopup);
     Shell.PanelPopupFor := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         if HasActivePopup and Assigned(Shell.PanelPopup) then
         begin
@@ -2677,7 +2677,7 @@ begin
     FreeAndNil(Shell.PanelPopup);
     Shell.PanelPopupFor := '';
     var InspectorMenuFor := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         if HasActivePopup and Assigned(Shell.PanelPopup) then
           InspectorMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
@@ -2707,7 +2707,7 @@ begin
     Check('inspector View: categories', (Length(InspectorCategories) > 0) and CategoryHidden,
       string.Join(', ', InspectorCategories));
     var PaletteMenuFor := '';
-    UI.Forms.Queue(procedure
+    Vcl.Base.Forms.Queue(procedure
       begin
         if HasActivePopup and Assigned(Shell.PanelPopup) then
           PaletteMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
@@ -2721,14 +2721,14 @@ begin
     SendMessage(Shell.Handle, WM_RBUTTONUP, 0, PaletteParam);
     Pump;
     { Favorites: a page of its own, first; Jump to Category }
-    Shell.Palette.SetFavorite(SCButtons.TButton, True);
+    Shell.Palette.SetFavorite(Vcl.Buttons.TButton, True);
     var FavoritePages := Shell.Palette.PageNames;
     var FavoriteRows := string.Join(' ', Shell.Palette.VisibleNames);
-    Shell.Palette.SetFavorite(SCButtons.TButton, False);
+    Shell.Palette.SetFavorite(Vcl.Buttons.TButton, False);
     Shell.Palette.JumpToPage('Additional');
     Check('palette: favorites and jump to category', (Length(FavoritePages) > 1) and
       (FavoritePages[0] = TIdeToolPalette.FavoritesPage) and FavoriteRows.StartsWith('[Favorites] TButton') and
-      not Shell.Palette.IsFavorite(SCButtons.TButton), FavoriteRows);
+      not Shell.Palette.IsFavorite(Vcl.Buttons.TButton), FavoriteRows);
     { Configure Palette: a box per component; a component hidden goes off the palette }
     var PaletteDialog := Shell.ConfigurePalette(False);
     var ConfigureRows := 0;
@@ -2736,9 +2736,9 @@ begin
       if PaletteDialog.Components[Index] is TListBox then
         ConfigureRows := TListBox(PaletteDialog.Components[Index]).Items.Count;
     PaletteDialog.Free;
-    Shell.Palette.SetHidden(SCButtons.TButton, True);
+    Shell.Palette.SetHidden(Vcl.Buttons.TButton, True);
     var HiddenRows := string.Join(' ', Shell.Palette.VisibleNames);
-    Shell.Palette.SetHidden(SCButtons.TButton, False);
+    Shell.Palette.SetHidden(Vcl.Buttons.TButton, False);
     Check('palette: configure (hide a component)', (ConfigureRows = Length(Shell.Palette.AllClasses)) and
       not HiddenRows.Contains('TButton') and string.Join(' ', Shell.Palette.VisibleNames).Contains('TButton'),
       Format('%d rows; %s', [ConfigureRows, HiddenRows]));
@@ -2905,13 +2905,13 @@ begin
       (PanelMenuSeen[1] = 'errors|' + SRes(@SQuickFix) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
     { the inspector's double click on a listed value: the next one (Align: alNone -> alTop) }
     Shell.Inspector.Component := Placed;
-    var PlacedBounds := RectF(UI.Controls.TControl(Placed).Left, UI.Controls.TControl(Placed).Top,
-      UI.Controls.TControl(Placed).Width, UI.Controls.TControl(Placed).Height);
+    var PlacedBounds := RectF(Vcl.Base.Controls.TControl(Placed).Left, Vcl.Base.Controls.TControl(Placed).Top,
+      Vcl.Base.Controls.TControl(Placed).Width, Vcl.Base.Controls.TControl(Placed).Height);
     var AlignRow := Shell.Inspector.VisibleItem('Align');
     var Cycled := Assigned(AlignRow) and Shell.Inspector.CycleValue(AlignRow);
-    var CycledTo := UI.Controls.TControl(Placed).Align;
-    UI.Controls.TControl(Placed).Align := alNone;
-    UI.Controls.TControl(Placed).SetBounds(PlacedBounds.Left, PlacedBounds.Top, PlacedBounds.Right, PlacedBounds.Bottom);
+    var CycledTo := Vcl.Base.Controls.TControl(Placed).Align;
+    Vcl.Base.Controls.TControl(Placed).Align := alNone;
+    Vcl.Base.Controls.TControl(Placed).SetBounds(PlacedBounds.Left, PlacedBounds.Top, PlacedBounds.Right, PlacedBounds.Bottom);
     Check('inspector: double click cycles a value', Cycled and (CycledTo = alTop),
       Format('row %s, cycled %s, to %d', [BoolToStr(Assigned(AlignRow), True), BoolToStr(Cycled, True), Ord(CycledTo)]));
     { dragged from the palette and let go on the form: placed there }
@@ -2920,18 +2920,18 @@ begin
     Shell.FormDesigner.PlaceDesigns;
     var DropButtonsBefore := 0;
     for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
-      if NewDesign.Surface.Components[Index] is SCButtons.TButton then
+      if NewDesign.Surface.Components[Index] is Vcl.Buttons.TButton then
         Inc(DropButtonsBefore);
-    Shell.FormDesigner.PaletteDrop(Shell.Palette, SCButtons.TButton, NewDesign.Surface.PixelsToScreen(
+    Shell.FormDesigner.PaletteDrop(Shell.Palette, Vcl.Buttons.TButton, NewDesign.Surface.PixelsToScreen(
       Point(Round(200 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom), Round(300 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom))));
     var DropBack := NewDesign.Surface.ScreenToPixels(NewDesign.Surface.PixelsToScreen(Point(400, 600)));
-    var Dropped: UI.Controls.TControl := nil;
+    var Dropped: Vcl.Base.Controls.TControl := nil;
     var DropButtonsAfter := 0;
     for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
-      if NewDesign.Surface.Components[Index] is SCButtons.TButton then
+      if NewDesign.Surface.Components[Index] is Vcl.Buttons.TButton then
       begin
         Inc(DropButtonsAfter);
-        Dropped := UI.Controls.TControl(NewDesign.Surface.Components[Index]);
+        Dropped := Vcl.Base.Controls.TControl(NewDesign.Surface.Components[Index]);
       end;
     Check('palette: drag onto the form', (DropButtonsAfter = DropButtonsBefore + 1) and Assigned(Dropped) and
       (Abs(Dropped.Left - 200) <= 4) and (Abs(Dropped.Top - 300) <= 4), Format('showing %s, back %d,%d, scale %g zoom %g; ',
@@ -2943,8 +2943,8 @@ begin
       NewDesign.Designer.Select(Dropped);
       ExecuteCommand('edit.delete');
     end;
-    Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
-      (SCEdit.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+    Check('palette: click to place', Assigned(Placed) and (Vcl.Base.Controls.TControl(Placed).Left = 120) and
+      (Vcl.Edit.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
     { the events every control has (Delphi's), and each one's handler written with its own parameters }
     var EventCount := 0;
     var EventList: PPropList := nil;
@@ -3013,12 +3013,12 @@ begin
     Shell.FormDesigner.PlaceDesigns;
     Shell.SaveAll;
     { several selected: the inspector holds them all }
-    var FirstEdit := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+    var FirstEdit := NewDesign.Surface.FindComponent('Edit1') as Vcl.Base.Controls.TControl;
     NewDesign.Showing := True;
     Shell.FormDesigner.PlaceDesigns;
     NewDesign.Designer.Select(FirstEdit);
     ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":300}');
-    var EditC := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+    var EditC := NewDesign.Surface.FindComponent('Edit2') as Vcl.Base.Controls.TControl;
     NewDesign.Designer.Select(FirstEdit);
     NewDesign.Designer.ToggleSelection(EditC);
     Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
@@ -3147,9 +3147,9 @@ begin
     { a menu item's OnClick (the menu designer's event double click): the menu's name and the caption name the
       handler, the form file keeps it under the item's path }
     var MenuComponent := NewDesign.Designer.ComponentOf(NewDesign.Designer.Selected);
-    if MenuComponent is SCBar.TPopupMenu then
+    if MenuComponent is Vcl.Bar.TPopupMenu then
     begin
-      var DesignedMenu := SCBar.TPopupMenu(MenuComponent);
+      var DesignedMenu := Vcl.Bar.TPopupMenu(MenuComponent);
       var MenuName := DesignedMenu.Name;
       DesignedMenu.AddItem('Open');
       Shell.CreateEventHandler(NewDesign, DesignedMenu.Items[0], 'OnClick');
@@ -3183,7 +3183,7 @@ begin
     end;
     { the menu designer's window: the top level's items on the left, the chosen one's properties on the right (an
       item's Items: the level under it) - shown modeless here (out: menueditor.bmp) }
-    var EditedMenu := SCBar.TPopupMenu.Create(nil);
+    var EditedMenu := Vcl.Bar.TPopupMenu.Create(nil);
     var MenuEditorShown := False;
     try
       EditedMenu.AddItem('Open', nil, 'Ctrl+O');
@@ -3248,7 +3248,7 @@ begin
     if ListComponent is TActionList then
     begin
       var ListName := ListComponent.Name;
-      var Action := SCActionList.TAction.Create(NewDesign.Surface);
+      var Action := Vcl.ActionList.TAction.Create(NewDesign.Surface);
       Action.Name := 'Action1';
       Action.Caption := 'Open';
       Action.ActionList := TActionList(ListComponent);
@@ -3269,8 +3269,8 @@ begin
       for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
       var ReadList := NewDesign.Surface.FindComponent(ListName);
       var ReadAction := NewDesign.Surface.FindComponent('Action1');
-      Check('action list: read again', (ReadList is TActionList) and (ReadAction is SCActionList.TAction) and
-        (SCActionList.TAction(ReadAction).ActionList = ReadList) and (SCActionList.TAction(ReadAction).Caption = 'Open'), '');
+      Check('action list: read again', (ReadList is TActionList) and (ReadAction is Vcl.ActionList.TAction) and
+        (Vcl.ActionList.TAction(ReadAction).ActionList = ReadList) and (Vcl.ActionList.TAction(ReadAction).Caption = 'Open'), '');
       Shell.FormDesigner.UndoDesign(NewDesign);
       for var Open in Shell.FormDesigner.Designs do if SameText(Open.FileName, ListDesignFile) then NewDesign := Open;
       Shell.FormDesigner.UndoDesign(NewDesign);
@@ -3414,13 +3414,13 @@ begin
       var HasHint := Shell.CodeInsight.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
       Check('parameter hint', HasHint and (HintArgument = 2) and
         (HintMarked = 'Paint(AShape: TObject; **const AColor, AWidth: Integer**)'), HintMarked);
-      { find unit: TJsonObject is the library's SCJson; added to the implementation's uses once }
+      { find unit: TJsonObject is the library's System.JsonDataObjects; added to the implementation's uses once }
       CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak + '  SysUtils;' + sLineBreak +
         'implementation' + sLineBreak + 'uses' + sLineBreak + '  Classes;' + sLineBreak + 'end.';
       var JsonUnits := string.Join(',', Shell.CodeInsight.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
-      var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
-      var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
-      { completion: TJsonArray chosen (one unit, SCJson - used now) adds nothing more; a member after a dot never }
+      var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'System.JsonDataObjects');
+      var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'System.JsonDataObjects');
+      { completion: TJsonArray chosen (one unit, System.JsonDataObjects - used now) adds nothing more; a member after a dot never }
       CompletionEditor.Text := CompletionEditor.Text.Replace('end.', 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  TJsonArray' +
         sLineBreak + 'end;' + sLineBreak + 'end.');
       CompletionEditor.TextPosition := GetPosition(Length('  TJsonArray') + 1, 10);
@@ -3428,10 +3428,10 @@ begin
       CompletionEditor.Lines[10] := '  TButton';
       CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
       var ButtonUnit := Shell.CodeInsight.CompletionUsesUnit(CompletionEditor, 'TButton');
-      Check('completion adds the unit', (ButtonUnit = 'SCButtons') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  SCButtons;'),
+      Check('completion adds the unit', (ButtonUnit = 'Vcl.Buttons') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  System.JsonDataObjects,' + sLineBreak + '  Vcl.Buttons;'),
         ButtonUnit + ' / ' + string.Join(',', Shell.CodeInsight.UnitsDeclaring(CompletionEditor, 'TButton')));
-      Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
-        (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  SCJson') and
+      Check('find unit', JsonUnits.Contains('System.JsonDataObjects') and AddedOnce and not AddedTwice and (AutoAdded = '') and
+        (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  System.JsonDataObjects') and
         (CompletionEditor.Lines[3] = '  SysUtils;'), JsonUnits + ' / ' + CompletionEditor.Lines[6] + ' / ' + CompletionEditor.Lines[7]);
       { declaration tip over Radius (the find-declaration text again) }
       CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
@@ -3465,7 +3465,7 @@ begin
       var ListOpened := False;
       var ListInside := False;
       var ListPlace := '';
-      UI.Forms.Queue(procedure
+      Vcl.Base.Forms.Queue(procedure
         begin
           ListOpened := HasActivePopupControl;
           ListPlace := PopupControlsPlaces;
@@ -4243,15 +4243,15 @@ begin
     { the Align and Tab Order dialogs' choices applied: two edits' lefts, the tab order reversed }
     NewDesign.Showing := True;
     Shell.FormDesigner.PlaceDesigns;
-    var EditA := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+    var EditA := NewDesign.Surface.FindComponent('Edit1') as Vcl.Base.Controls.TControl;
     ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":260}');
-    var EditB := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+    var EditB := NewDesign.Surface.FindComponent('Edit2') as Vcl.Base.Controls.TControl;
     NewDesign.Designer.Select(EditA);
     NewDesign.Designer.ToggleSelection(EditB);
     Shell.FormDesigner.ApplyAlign(1, 0);
     var Aligned := Assigned(EditA) and Assigned(EditB) and (EditA.Left = EditB.Left);
     var Stops := Shell.TabStops(NewDesign.Surface);
-    var Reversed: TArray<UI.Controls.TControl> := nil;
+    var Reversed: TArray<Vcl.Base.Controls.TControl> := nil;
     for var Index := High(Stops) downto 0 do
       Reversed := Reversed + [Stops[Index]];
     Shell.FormDesigner.ApplyTabOrder(Reversed);

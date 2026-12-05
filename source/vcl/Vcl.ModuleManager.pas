@@ -10,7 +10,7 @@
 ///   ②를 빠뜨려도 본 매니저가 Destroy 시 방어적으로 UnregisterClass 를 호출하지만,
 ///   모듈 작성자는 두 훅을 항상 짝으로 작성해야 합니다.
 ///
-///   폼은 TSCCustomForm([[SCForm]]) 계열이면 ShowModal 시 Request/Response 파라미터([[System.Value]])를
+///   폼은 TSCCustomForm([[Vcl.Form]]) 계열이면 ShowModal 시 Request/Response 파라미터([[System.Value]])를
 ///   주고받을 수 있습니다.
 ///
 ///   본 매니저는 VCL 메인 스레드 전용입니다(워커 스레드에서 호출 금지). 패키지 언로드는
@@ -29,7 +29,7 @@ uses
   System.Generics.Collections,
   System.IOUtils,
   Vcl.Forms,
-  SCForm,
+  Vcl.Form,
   System.Value;
 {$ENDREGION}
 

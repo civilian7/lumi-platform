@@ -22,7 +22,7 @@ uses
   Winapi.D2D1,
   System.Async,
   Vcl.Shell.ShellCtrls,
-  SCTreeView;
+  Vcl.TreeView;
 {$ENDREGION}
 
 type
@@ -120,7 +120,7 @@ type
     /// <remarks>
     ///   주의: <see cref="DoNodeClick"/> 을 쓰지 않는다 — 그것은 왼쪽 클릭에서만 불리고 <b>선택이
     ///   그대로여도</b> 매번 불려, 이미 고른 노드를 다시 눌러도 <see cref="OnChange"/> 가 헛
-    ///   발생했다. 방향키 이동도 잡지 못했다(SCTreeView.pas 의 MouseDown/KeyDown 두 호출부를
+    ///   발생했다. 방향키 이동도 잡지 못했다(Vcl.TreeView.pas 의 MouseDown/KeyDown 두 호출부를
     ///   비교해 확인함). <c>DoNodeSelect</c> 가 이 둘을 한 곳에서 바르게 잡는다.
     /// </remarks>
     procedure DoNodeSelect(ANode: TTreeNode); override;

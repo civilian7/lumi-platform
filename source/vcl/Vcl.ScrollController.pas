@@ -14,7 +14,7 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Direct2D,
-  SCScrollBarRenderer,
+  Vcl.ScrollBarRenderer,
   Vcl.Themes;
 {$ENDREGION}
 
@@ -109,10 +109,10 @@ type
     sbvBoth
   );
 
-  /// <summary>스크롤바 렌더 메트릭 — 실제 정의는 <see cref="SCScrollBarRenderer"/> 로 이동했다.
+  /// <summary>스크롤바 렌더 메트릭 — 실제 정의는 <see cref="Vcl.ScrollBarRenderer"/> 로 이동했다.
   ///   기존 참조(TextEditor 등 외부 컨트롤 포함)가 깨지지 않도록 별칭으로 남긴다.
-  ///   새 코드는 <c>SCScrollBarRenderer.TScrollBarMetrics</c> 를 직접 쓰는 편이 낫다.</summary>
-  TScrollBarMetrics = SCScrollBarRenderer.TScrollBarMetrics;
+  ///   새 코드는 <c>Vcl.ScrollBarRenderer.TScrollBarMetrics</c> 를 직접 쓰는 편이 낫다.</summary>
+  TScrollBarMetrics = Vcl.ScrollBarRenderer.TScrollBarMetrics;
 
   /// <summary>윈도우 없는 스크롤 컨트롤러. owner 로부터 뷰포트 크기를 주입받고, 마우스/휠/페인트를
   ///   위임받아 처리한다. 자체 핸들이 없으며 owner.Invalidate/MouseCapture 만 사용한다.</summary>
@@ -1098,7 +1098,7 @@ end;
 
 procedure TScrollController.Paint(AD2D: TD2DCanvas);
 begin
-  { Windows 11 표준 2단계 — 모든 SC 컨트롤이 이 규칙 하나를 공유한다(SCGrid 포함).
+  { Windows 11 표준 2단계 — 모든 SC 컨트롤이 이 규칙 하나를 공유한다(Vcl.Grid 포함).
       0) 숨김  : 마우스가 컨트롤 밖 + 포커스 없음
       1) 얇은 바: 컨트롤 위 호버 또는 포커스  → 썸만 가늘게(트랙·화살표 없음)
       2) 굵은 바: 스크롤바 띠 위 호버/드래그  → 트랙 + 굵은 썸 + 화살표

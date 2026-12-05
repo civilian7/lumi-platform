@@ -9,7 +9,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  Vcl.Controls, SCBase, Vcl.Direct2D;
+  Vcl.Controls, Vcl.ControlBase, Vcl.Direct2D;
 
 type
   TIdeSplash = class(TSCCustomControl)

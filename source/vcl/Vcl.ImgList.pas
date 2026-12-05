@@ -64,9 +64,9 @@ uses
   System.Generics.Collections,
   Vcl.Controls,
   Vcl.Direct2D,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Svg,
-  SCColor,
+  Vcl.Color,
   Winapi.Windows,
   Winapi.CommCtrl,
   Vcl.Graphics;

@@ -29,13 +29,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCColor,
-  SCBase,
+  Vcl.Color,
+  Vcl.ControlBase,
   Vcl.Container,
   Vcl.Direct2D,
   Vcl.Dock.Types,
   Vcl.Themes,
-  SCUITypes;
+  Vcl.UITypes;
 {$ENDREGION}
 
 type
@@ -330,7 +330,7 @@ const
   { 주의: 공용 표준(SC_PANEL_HEADER_HEIGHT=40)을 따르지 않는다 — 그 값은 검색창(28px)을
     담는 헤더(NavView·ContentPanel) 기준이고, 도크 캡션은 제목 글자와 핀/닫기 글리프뿐이라
     40 이면 띠가 과하게 두껍다.
-    주의: 문서 탭 줄(SCPageControl 의 TAB_BAR_H=30)과 같게 둔다 — 옆에 나란히 서므로 2px 만
+    주의: 문서 탭 줄(Vcl.PageControl 의 TAB_BAR_H=30)과 같게 둔다 — 옆에 나란히 서므로 2px 만
     달라도 아랫선이 어긋나 보인다. 한쪽을 바꾸면 다른 쪽도 바꾼다. }
   SC_DOCK_CAPTION_HEIGHT = 30;
   /// <summary>캡션 버튼 한 변(96DPI 논리값).</summary>
@@ -358,7 +358,7 @@ implementation
 uses
   Vcl.Forms,
   Vcl.Graphics,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg,
   Vcl.Dock.Site;
 {$ENDREGION}

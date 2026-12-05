@@ -150,13 +150,13 @@ uses
   System.RegularExpressions,
   System.StrUtils,
   Winapi.Windows,
-  SCHttp.Client,
-  UI.Forms,
-  SCHttp.Api,
-  SCJson,
+  Net.Http.Fluent,
+  Vcl.Base.Forms,
+  Net.Http.Api,
+  System.JsonDataObjects,
   System.Global,
   System.JsonHelpers,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 const
@@ -879,7 +879,7 @@ begin
   end;
   { Inno Setup silent flags. /CLOSEAPPLICATIONS 가 자식 DataChat 종료를 처리.
     /RESTARTAPPLICATIONS 로 설치 후 재실행. }
-  if not SCUtils.SCShellExecute(AInstallerPath, LExec,
+  if not System.Utils.SCShellExecute(AInstallerPath, LExec,
     '/SILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS') then
   begin
     AErrorMsg := Format('ShellExecute failed (code=%d)', [LExec.Code]);

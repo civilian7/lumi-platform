@@ -16,9 +16,9 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
-  SCCommand,
-  SCBar,
-  SCGrid,
+  Vcl.Command,
+  Vcl.Bar,
+  Vcl.Grid,
   Vcl.GridCommands;
 {$ENDREGION}
 

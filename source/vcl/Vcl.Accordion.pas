@@ -27,14 +27,14 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.AnimTypes,
-  SCAnimate,
-  SCBase,
+  Vcl.Animate,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Container,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -416,7 +416,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -444,7 +444,7 @@ end;
 
 { 96DPI 기준 기본값 상수 — FHeaderHeight/FItemHeight/FItemIndent 초기화용 }
 const
-  CDefaultHeaderH = SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(SCBase)
+  CDefaultHeaderH = SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.ControlBase)
   CDefaultItemH   = 28;
   CDefaultIndent  = 24;
 

@@ -31,13 +31,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 밴드 헤더를 떠날 때 호버를 지운다 }
   Vcl.Controls,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
   System.Generics.Collections,
-  SCGlyphs,
-  SCBase,
-  SCGrid,
-  SCColor;
+  Vcl.Glyphs,
+  Vcl.ControlBase,
+  Vcl.Grid,
+  Vcl.Color;
 {$ENDREGION}
 
 const

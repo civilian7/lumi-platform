@@ -2,7 +2,7 @@
 ///   WIC 로 디코딩해 D2D 로 그리는 가벼운 이미지 표시 컨트롤.
 /// </summary>
 /// <remarks>
-///   주의: <c>TSCImage</c>(SCImageBox) 대신 쓴다 — 그쪽은 <c>sc_image.dll</c>(8.8MB, 코덱 십여 개 정적 포함)로
+///   주의: <c>TSCImage</c>(Vcl.ImageBox) 대신 쓴다 — 그쪽은 <c>sc_image.dll</c>(8.8MB, 코덱 십여 개 정적 포함)로
 ///   디코딩하는데, BLOB 미리보기·로고처럼 <b>한 장을 보여 주기만</b> 하는 자리에는 과하다. Windows 기본 WIC 가
 ///   PNG·JPEG·GIF·BMP·TIFF·ICO 를, 이미지 확장이 깔려 있으면 WebP·HEIF 까지 디코딩한다.
 ///   그리드 셀의 BLOB 미리보기도 같은 WIC 경로다. 그리드 BLOB 보기 창(Vcl.GridBlobViewer)도 이것을 쓴다 —
@@ -17,7 +17,7 @@ uses
   System.SysUtils,
   System.Classes,
   Winapi.D2D1,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D;
 {$ENDREGION}
 

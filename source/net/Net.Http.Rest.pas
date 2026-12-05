@@ -1,13 +1,13 @@
 ﻿/// <summary>
 ///   범용 REST 클라이언트 — base URL + 인증 전략 + 토큰 자동 갱신.
-///     <c>SCHttp.Client</c> 위에 얹은 thin layer. 대부분 REST API 호출 패턴 한 단위로 처리.
+///     <c>Net.Http.Fluent</c> 위에 얹은 thin layer. 대부분 REST API 호출 패턴 한 단위로 처리.
 /// </summary>
 /// <remarks>
 ///   <list type="bullet">
 ///     <item>Base URL + path 결합, default header, 인증 전략 자동 적용</item>
 ///     <item>단축 verb sync (Get/Post/...) + async</item>
 ///     <item>인증 전략(<c>TRestAuthProc</c>): Bearer/ApiKey/Basic 정적 + OAuth2 자동갱신 + 사용자 정의 (HMAC 등)</item>
-///     <item>JSON 양방향 매핑 (<c>SCJsonMapper</c>) — <c>PostJsonObject</c>/<c>PostJson&lt;T&gt;</c></item>
+///     <item>JSON 양방향 매핑 (<c>System.JsonMapper</c>) — <c>PostJsonObject</c>/<c>PostJson&lt;T&gt;</c></item>
 ///   </list>
 /// </remarks>
 unit Net.Http.Rest;
@@ -23,8 +23,8 @@ uses
   System.NetEncoding,
   System.Diagnostics,
   Winapi.Windows,
-  SCJson,
-  SCHttp.Client;
+  System.JsonDataObjects,
+  Net.Http.Fluent;
 {$ENDREGION}
 
 resourcestring

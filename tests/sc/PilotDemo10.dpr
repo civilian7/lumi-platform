@@ -9,8 +9,8 @@
                            form in the dark scheme into the file and quits }
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Forms, UI.StdCtrls, SCButtons, UI.Controls, Vcl.Graphics,
-  SCBase, SCBevel, Vcl.Themes, SCStyle;
+  SysUtils, Classes, Vcl.Styles, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Buttons, Vcl.Base.Controls, Vcl.Graphics,
+  Vcl.ControlBase, Vcl.Bevel, Vcl.Themes, Vcl.Style;
 
 type
   TCounter = class(TInterfacedObject, IThemeObserver)
@@ -93,14 +93,14 @@ begin
   StylesChanged;
   Check(Counter.Count = 0, 'no change: no notification', IntToStr(Counter.Count));
 
-  { SC controls styled in the application's CSS: SCStyle gets the rules, the
+  { SC controls styled in the application's CSS: Vcl.Style gets the rules, the
     platform's variables and light-dark() resolved, again when the scheme changes }
   SetColorScheme(csLight);
   SetAppStyleText(':root { --chip: light-dark(#eeeeee, #111111); --accent: #c42b1c; }' + LineEnding +
     'Bevel { background-color: var(--chip); }' + LineEnding +
     'Bevel.hot:hover { border-color: color-mix(in srgb, var(--accent) 50%, black); }' + LineEnding, 'pilot.css');
   var LightBg := TStyleManager.Instance.Resolve(TBevel, '', ssNormal).Bg;
-  var HotBorder := TStyleManager.Instance.Resolve(TBevel, 'hot', SCStyle.ssHover).BorderColor;
+  var HotBorder := TStyleManager.Instance.Resolve(TBevel, 'hot', Vcl.Style.ssHover).BorderColor;
   SetColorScheme(csDark);
   var DarkBg := TStyleManager.Instance.Resolve(TBevel, '', ssNormal).Bg;
   Check((LightBg = TColor($EEEEEE)) and (DarkBg = TColor($111111)), 'SC rules in app CSS: light-dark() per scheme',

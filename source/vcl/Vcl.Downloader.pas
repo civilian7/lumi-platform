@@ -68,7 +68,7 @@ uses
   System.Classes,
   System.Hash,
   System.IOUtils,
-  SCHttp.Client;
+  Net.Http.Fluent;
 {$ENDREGION}
 
 // 주의: <b>RTL 의 System.Net.HttpClient 를 쓰지 않는다</b> — 우리 SCHttp 로 받는다.

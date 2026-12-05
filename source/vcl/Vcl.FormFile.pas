@@ -36,7 +36,7 @@ unit Vcl.FormFile;
 interface
 
 uses
-  SysUtils, Classes, TypInfo, UI.Styles;
+  SysUtils, Classes, TypInfo, Vcl.Styles;
 
 type
   TFormDiagnostic = record
@@ -149,7 +149,7 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 implementation
 
 uses
-  UI.Graphics, Win32.System.Memory;
+  Vcl.Base.Graphics, Win32.System.Memory;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }
@@ -492,7 +492,7 @@ begin
   if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) or (Ord(Ch) > 127) then
   begin
     Token.Kind := tkName;
-    { a path or a qualified type: Margins.Left, SCGrid.TGrid }
+    { a path or a qualified type: Margins.Left, Vcl.Grid.TGrid }
     while (Position <= Length(Source)) and (CharInSet(Source[Position], ['A'..'Z', 'a'..'z', '0'..'9', '_']) or
       (Ord(Source[Position]) > 127) or ((Source[Position] = '.') and (Position < Length(Source)) and
       CharInSet(Source[Position + 1], ['A'..'Z', 'a'..'z', '_']))) do
@@ -2282,7 +2282,7 @@ begin
   Result := Walk(ARootClass, nil, AText, AFileName);
 end;
 
-{ ---- style sheets (UI.Styles), checked with the forms ---- }
+{ ---- style sheets (Vcl.Styles), checked with the forms ---- }
 
 { A type selector names a control class: a registered class or form class,
   or one of their ancestors (Button, Form, Control). }

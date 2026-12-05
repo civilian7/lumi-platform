@@ -23,11 +23,11 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.ButtonEdit,
-  SCButtons,
+  Vcl.Buttons,
   Vcl.Direct2D,       // 주의: Vcl.CalcEngine 앞 — TClipKind 의 ck* 멤버가 TCalcKey 의 ck* 를 가린다
   Vcl.CalcEngine,
-  SCLabels,
-  SCPanel;
+  Vcl.Labels,
+  Vcl.Panel;
 {$ENDREGION}
 
 type

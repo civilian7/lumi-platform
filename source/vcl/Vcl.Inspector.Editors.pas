@@ -372,8 +372,8 @@ uses
   Vcl.Controls,
   Vcl.Menus,
   Vcl.Dialogs,
-  SCDialogService,
-  SCDialogs,
+  Vcl.DialogService,
+  Vcl.CommonDialogs,
   Vcl.Inspector.Dialogs;
 {$ENDREGION}
 

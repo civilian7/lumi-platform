@@ -12,7 +12,7 @@
 
 uses
   SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls, Vcl.Clipbrd,
-  SCBase, SCEdit, SCLabels;
+  Vcl.ControlBase, Vcl.Edit, Vcl.Labels;
 
 type
   TPilot = class(TForm)

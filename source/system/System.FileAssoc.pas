@@ -168,7 +168,7 @@ uses
   System.Classes,
   System.Win.Registry,
   System.IOUtils,
-  SCLog,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

@@ -21,14 +21,14 @@ uses
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Graphics,
-  SCBar,
-  SCBase,
+  Vcl.Bar,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCLabels,
-  SCPaintBox,
-  SCPanel,
-  SCSplitter,
-  SCUIAProvider,
+  Vcl.Labels,
+  Vcl.PaintBox,
+  Vcl.Panel,
+  Vcl.Splitter,
+  Vcl.UIAProvider,
   Vcl.TextEditor,
   Vcl.TextEditor.Diff,
   Vcl.TextEditor.Types;
@@ -921,9 +921,9 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Clipbrd,
-  SCCanvas,
-  SCColor,
-  SCHintWindow,
+  Vcl.Canvas,
+  Vcl.Color,
+  Vcl.HintWindow,
   Vcl.Lang,
   Vcl.Svg,
   Vcl.Themes,
@@ -3202,11 +3202,11 @@ begin
     begin
       if LLeftSide then
       begin
-        ABackgroundColor := SCColor.SCBlendColor(Theme('bg'), Theme('diff.removed.text'), TEXT_TINT);
+        ABackgroundColor := Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.removed.text'), TEXT_TINT);
       end
       else
       begin
-        ABackgroundColor := SCColor.SCBlendColor(Theme('bg'), Theme('diff.added.text'), TEXT_TINT);
+        ABackgroundColor := Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.added.text'), TEXT_TINT);
       end;
 
       Break;
@@ -3920,7 +3920,7 @@ begin
   Result := clNone;
   if MoveAt(ASide, ALine) >= 0 then
   begin
-    Exit(SCColor.SCBlendColor(Theme('bg'), Theme('diff.moved'), LINE_TINT));
+    Exit(Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.moved'), LINE_TINT));
   end;
 
   if ASide = dsLeft then
@@ -3946,11 +3946,11 @@ begin
   // 토큰의 기본값은 진한 상태색이다 — 배경에 옅게 섞어야 글자가 읽힌다.
   if ALeftSide then
   begin
-    Result := SCColor.SCBlendColor(Theme('bg'), Theme('diff.removed.line'), LINE_TINT);
+    Result := Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.removed.line'), LINE_TINT);
   end
   else
   begin
-    Result := SCColor.SCBlendColor(Theme('bg'), Theme('diff.added.line'), LINE_TINT);
+    Result := Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.added.line'), LINE_TINT);
   end;
 end;
 
@@ -4316,7 +4316,7 @@ begin
   ACanvas.LineTo(LWidth, LRightBottom);
   ACanvas.BezierTo(LMid, LRightBottom, LMid, LLeftBottom, 0, LLeftBottom);
   ACanvas.ClosePath;
-  ACanvas.FillPath(TSCColor.FromColor(SCColor.SCBlendColor(Theme('bg'), Theme(LKey), LTint)));
+  ACanvas.FillPath(TSCColor.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), LTint)));
 
   var LStroke := Sc(1);
   if ACurrent then
@@ -4325,7 +4325,7 @@ begin
   end;
 
   // 패스 버퍼는 BeginPath 까지 남는다 — 같은 패스에 테두리를 긋는다.
-  ACanvas.StrokePath(TSCColor.FromColor(SCColor.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
+  ACanvas.StrokePath(TSCColor.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
 end;
 
 procedure TDiffViewer.PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
@@ -4360,7 +4360,7 @@ begin
 
   var LWidth := FConnector.ClientWidth;
   var LBar := Max(Sc(MOVE_BAR_WIDTH), 1);
-  var LBarColor := SCColor.SCBlendColor(Theme('bg'), Theme('diff.moved'), 0.7);
+  var LBarColor := Vcl.Color.SCBlendColor(Theme('bg'), Theme('diff.moved'), 0.7);
   var LHeight := FConnector.ClientHeight;
   for var I := 0 to High(FMoves) do
   begin

@@ -32,8 +32,8 @@
 interface
 
 uses
-  SCEditTarget,
-  SCActionTargets,
+  Vcl.EditTarget,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
@@ -46,8 +46,8 @@ uses
   Vcl.Graphics,
   Vcl.Menus,
   System.Async,          { IAliveToken — 워커 콜백이 죽은 편집기를 만지지 않게 }
-  SCBar,
-  SCUIAProvider,
+  Vcl.Bar,
+  Vcl.UIAProvider,
   Vcl.TextEditor,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.Lines,
@@ -1147,16 +1147,16 @@ implementation
 uses
   System.Math,      { Max · Min — 마지막 편집 자리를 문서 범위 안으로 가둔다 }
   Vcl.Forms,        { Screen.Fonts — 글꼴이 깔려 있나 }
-  SCColor,          { SCBlendColor — 변경 표시 띠 색을 누그러뜨린다 }
+  Vcl.Color,          { SCBlendColor — 변경 표시 띠 색을 누그러뜨린다 }
   System.Global,         { TGlobal.GetFullPath — data\editor\… }
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   System.Settings,       { editor.fontFamily — 파생 셋이 각자 읽던 자리 }
   Vcl.Themes,
   Vcl.TextEditor.Highlighter.Colors,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 // ---------------------------------------------------------------------------
@@ -3411,7 +3411,7 @@ begin
   end;
 
   { 주의: <b>줄 높이를 따라 키운다 — <c>CurrentPPI</c> 만으로는 모자란다.</b> 앱의 글자 확대는
-    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(SCBase 의 그 주석).
+    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(Vcl.ControlBase 의 그 주석).
     DPI 만 보면 크게 키운 글자 사이에 <b>점만 옛 크기로</b> 남아 티끌이 된다. }
   var LD := Max(MulDiv(DOT_D_96, CurrentPPI, 96), ARect.Height div 3);
   var LX := ARect.Left + MulDiv(DOT_X_96, CurrentPPI, 96);

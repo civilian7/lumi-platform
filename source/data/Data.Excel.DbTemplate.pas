@@ -11,7 +11,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
-  SCJson,
+  System.JsonDataObjects,
   Data.Excel.SchemaInferrer;
 {$ENDREGION}
 
@@ -158,8 +158,8 @@ uses
   System.StrUtils,
   System.Generics.Defaults,
   System.Global,
-  SCLog,
-  SCUtils;
+  System.Log,
+  System.Utils;
 {$ENDREGION}
 
 { TDbCatalog }

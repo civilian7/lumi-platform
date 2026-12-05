@@ -7,7 +7,7 @@ program ImageApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Forms, Vcl.FormFile, ImageForm;
+  SysUtils, Classes, Vcl.Styles, Vcl.Base.Forms, Vcl.FormFile, ImageForm;
 
 { the color ($RRGGBB) at form coordinate X, Y of a screenshot }
 function PixelAt(AForm: TForm; X, Y: Single; const AFile: string): Cardinal;

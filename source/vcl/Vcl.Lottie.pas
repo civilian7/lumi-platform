@@ -17,9 +17,9 @@ uses
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -294,7 +294,7 @@ uses
   System.IOUtils,
   Winapi.Windows,
   Vcl.Graphics,   // TCanvas(Canvas.Handle=D2D BindDC용 HDC), TFont
-  SCLog,          // 공통 로거(파일 읽기 실패 등 경고)
+  System.Log,          // 공통 로거(파일 읽기 실패 등 경고)
   Vcl.ThorVG,       // ThorVG 바인딩(tvg_*) + 공유 엔진 lifecycle
   System.Compress;     // .lottie(zip) 해제 — TArchiveReader(System.Zip/zlib 대체)
 {$ENDREGION}

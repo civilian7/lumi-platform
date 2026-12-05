@@ -1,7 +1,7 @@
 unit Vcl.Dialogs;
 
 { Delphi's Vcl.Dialogs names SC uses, for MoonCompiler (FPC), on the
-  platform's dialogs (UI.Dialogs):
+  platform's dialogs (Vcl.Base.Dialogs):
   - MessageDlg / ShowMessage (the result is the button's mrXxx = IDXXX);
   - TOpenDialog / TSaveDialog with the old of* options;
   - TFileOpenDialog / TFileSaveDialog with FileTypes, DefaultFolder,
@@ -10,7 +10,7 @@ unit Vcl.Dialogs;
 interface
 
 uses
-  Winapi.Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, SCPlatformForms, export UI.Dialogs;
+  Winapi.Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, Vcl.Forms, export Vcl.Base.Dialogs;
 
 type
   TMsgDlgType = System.UITypes.TMsgDlgType;
@@ -50,14 +50,14 @@ type
     ofNoDereferenceLinks, ofEnableIncludeNotify, ofEnableSizing, ofDontAddToRecent, ofForceShowHidden);
   TOpenOptions = set of TOpenOption;
 
-  TFileDialogOption = UI.Dialogs.TFileDialogOption;
-  TFileDialogOptions = UI.Dialogs.TFileDialogOptions;
+  TFileDialogOption = Vcl.Base.Dialogs.TFileDialogOption;
+  TFileDialogOptions = Vcl.Base.Dialogs.TFileDialogOptions;
 
   { the old dialogs: of* options mapped onto the shell dialog's. As in the
     VCL, Execute is DoExecute(@GetOpenFileName or @GetSaveFileName), which
     calls the virtual TaskModalDialog; that shows the shell's open or save
     dialog, by the function it was given. }
-  TOpenDialog = class(UI.Dialogs.TFileDialog)
+  TOpenDialog = class(Vcl.Base.Dialogs.TFileDialog)
   private
     FOpenOptions: TOpenOptions;
     FSaving: Boolean;
@@ -102,7 +102,7 @@ type
 
   { the Vista dialogs: FileTypes is the filter, DefaultFolder the start folder;
     TCustomFileDialog is the open or the save one }
-  TCustomFileDialog = class(UI.Dialogs.TFileDialog)
+  TCustomFileDialog = class(Vcl.Base.Dialogs.TFileDialog)
   private
     FFileTypes: TFileTypeItems;
     procedure SetFileTypes(AValue: TFileTypeItems);

@@ -11,8 +11,8 @@
 
 uses
   SysUtils, Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  SCBase, SCTreeView, SCListBox, SCComboBox, SCCheckControls, SCPageControl, SCGrid,
-  SCRangeControls, SCMemo, Vcl.Samples.Spin, SCStatusBar;
+  Vcl.ControlBase, Vcl.TreeView, Vcl.ListBox, Vcl.ComboBox, Vcl.CheckControls, Vcl.PageControl, Vcl.Grid,
+  Vcl.RangeControls, Vcl.Memo, Vcl.Samples.Spin, Vcl.StatusBar;
 
 type
   TPilot = class(TForm)

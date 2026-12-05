@@ -14,9 +14,9 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Forms,
-  SCBase,   // SCFadeInPopup* — 등장 페이드는 라이브러리 전체가 같은 규칙을 쓴다
+  Vcl.ControlBase,   // SCFadeInPopup* — 등장 페이드는 라이브러리 전체가 같은 규칙을 쓴다
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -26,8 +26,8 @@ type
   TPopupControl = class(TCustomForm, ISCAccessible)
   strict private
     // UIA 루트 프로바이더 — TPopupControl 은 TSCCustomControl 이 아닌 TCustomForm 직접
-    // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl /
-    // SCBar.Popup(TPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
+    // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl /
+    // Vcl.Bar.Popup(TPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
     // 호스팅하는 콘텐츠 컨트롤(자체 HWND)은 자식 윈도우로 UIA 트리에 자동 노출되므로,
     // 이 루트는 팝업 창 자체를 urPane 으로 최소 노출한다(자식 요소는 콘텐츠가 담당).
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
@@ -396,11 +396,11 @@ begin
   Result := False;
   if HandleAllocated then
     Exit;
-  var LHost: UI.Controls.TWinControl := nil;
+  var LHost: Vcl.Base.Controls.TWinControl := nil;
   if Assigned(FOpener) then
     LHost := FOpener.WindowControl
   else
-    LHost := UI.Forms.FormOfWindow(GetForegroundWindow);
+    LHost := Vcl.Base.Forms.FormOfWindow(GetForegroundWindow);
   if (LHost = nil) or (LHost = Self) or (LHost.Handle = 0) then
     Exit;
   var LClient: TRect;
@@ -421,7 +421,7 @@ begin
   if AY < LClient.Top then
     AY := LClient.Top;
   { 그 자리에 자식 창(IDE 의 디자이너)이 있으면 그 아래에 가린다 — 제 창으로 }
-  if UI.Forms.ChildWindowOver(LHost, Rect(AX, AY, AX + Width, AY + Height)) then
+  if Vcl.Base.Forms.ChildWindowOver(LHost, Rect(AX, AY, AX + Width, AY + Height)) then
     Exit;
   var LScale := LHost.Scale;
   Result := ShowInside(LHost, (AX - LOrigin.X) / LScale, (AY - LOrigin.Y) / LScale);

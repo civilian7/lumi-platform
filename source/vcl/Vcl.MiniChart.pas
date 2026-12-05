@@ -20,10 +20,10 @@ uses
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -516,7 +516,7 @@ uses
   System.Math,
   System.Generics.Collections,
   Winapi.Windows,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.Themes;
 {$ENDREGION}
 

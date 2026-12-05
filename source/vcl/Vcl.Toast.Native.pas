@@ -102,7 +102,7 @@ uses
   Winapi.CommonTypes,
   Winapi.DataRT,
   Winapi.UI.Notifications,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

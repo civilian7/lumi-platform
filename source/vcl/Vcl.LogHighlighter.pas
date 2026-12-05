@@ -13,7 +13,7 @@ uses
   System.UITypes,
   System.RegularExpressions,
   System.Generics.Defaults,
-  SCBase,
+  Vcl.ControlBase,
   System.Generics.Collections;
 {$ENDREGION}
 

@@ -8,7 +8,7 @@ program CommandServerApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, UI.Forms, UI.Commands, Vcl.CommandServer;
+  SysUtils, Classes, Vcl.Base.Forms, Vcl.Commands, Vcl.CommandServer;
 
 var
   Form: TForm;

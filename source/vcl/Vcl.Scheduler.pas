@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   TScheduler — 일정을 얹어 보는 대형 캘린더(월 뷰 · 주 뷰 · 일 뷰).
-///   <see cref="SCMonthCalendar.TMonthCalendar"/> 는 날짜를 <b>고르는</b> 컨트롤이고,
+///   <see cref="Vcl.MonthCalendar.TMonthCalendar"/> 는 날짜를 <b>고르는</b> 컨트롤이고,
 ///   이쪽은 기간 안의 일정을 <b>펼쳐 보는</b> 컨트롤입니다.
 /// </summary>
 unit Vcl.Scheduler;
@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -20,11 +20,11 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
-  SCCalendarOptions,
+  Vcl.ControlBase,
+  Vcl.CalendarOptions,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -657,9 +657,9 @@ uses
   Vcl.Forms,         { Application.CancelHint — 옆 일정으로 옮길 때 힌트 재표시 }
   Vcl.Lang,            { SLangDef — '하루 종일' 힌트 문구 }
   System.Lunar,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg,             { SvgIcons — 좁은 칸에서 글자 대신 그리는 시계 아이콘 }
-  SCUIAutomation,   { UIA_ValueValuePropertyId }
+  Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Themes;
 {$ENDREGION}
 
@@ -1922,7 +1922,7 @@ begin
     해제된 객체를 가리킨다. }
   FOccurrences.Clear;
 
-  { 본체 배경 — 미지정 시 기존 Theme('bg') = 회귀 0(3파 SCGrid/Vcl.LogViewer 와 같은 관용구). }
+  { 본체 배경 — 미지정 시 기존 Theme('bg') = 회귀 0(3파 Vcl.Grid/Vcl.LogViewer 와 같은 관용구). }
   var LStyle := ResolvedStyle(ssNormal);
   var LBgCol: TColor;
   if SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then

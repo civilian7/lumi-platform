@@ -13,7 +13,7 @@ requires
   controls;
 
 contains
-  UI.Icons,
-  UI.Reg;
+  Vcl.Icons,
+  Vcl.Reg;
 
 end.

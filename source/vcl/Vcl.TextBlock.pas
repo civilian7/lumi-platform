@@ -14,7 +14,7 @@ uses
   System.Classes,
   System.Types,
   Vcl.Graphics,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.Direct2D;
 {$ENDREGION}
 
@@ -233,7 +233,7 @@ implementation
 uses
   System.UITypes,
   System.Math,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

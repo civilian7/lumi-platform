@@ -1,20 +1,20 @@
 unit Vcl.AppEvnts;
 
 { Delphi's Vcl.AppEvnts for MoonCompiler (FPC): the platform's
-  TApplicationEvents (UI.Forms), with OnShortCut in Delphi's form - the key
+  TApplicationEvents (Vcl.Base.Forms), with OnShortCut in Delphi's form - the key
   message as a TWMKey. }
 
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, Classes, Win32.UI.WindowsAndMessaging, UI.Forms, SCPlatformForms;
+  Winapi.Windows, Winapi.Messages, Classes, Win32.UI.WindowsAndMessaging, Vcl.Base.Forms, Vcl.Forms;
 
 type
-  TShortCutEvent = SCPlatformForms.TShortCutEvent;
+  TShortCutEvent = Vcl.Forms.TShortCutEvent;
   { Delphi's: the message as Winapi.Windows.TMsg }
   TMessageEvent = procedure(var Msg: TMsg; var Handled: Boolean) of object;
 
-  TApplicationEvents = class(UI.Forms.TApplicationEvents)
+  TApplicationEvents = class(Vcl.Base.Forms.TApplicationEvents)
   private
     FOnVclShortCut: TShortCutEvent;
     FOnVclMessage: TMessageEvent;

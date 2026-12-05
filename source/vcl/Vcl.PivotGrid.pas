@@ -13,7 +13,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Generics.Collections,
@@ -22,14 +22,14 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Forms,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Data.Export.Types,
   SCPivotEngine,
   SCPivotTypes,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 const
@@ -384,10 +384,10 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCBar,              { TPopupMenu — 오른쪽 클릭 메뉴 }
+  Vcl.Bar,              { TPopupMenu — 오른쪽 클릭 메뉴 }
   Data.Export.Manager,   { TDataExport — 형식 이름으로 내보내기 }
   Vcl.Lang,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 type

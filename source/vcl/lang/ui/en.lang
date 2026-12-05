@@ -639,10 +639,10 @@ btn.close=&Close
 busy.cancel=Cancel
 busy.cancelling=Cancelling...
 
-# Calendar(SCMonthCalendar)
+# Calendar(Vcl.MonthCalendar)
 calendar.today=Today
 
-# Caption bar buttons(SCCaptionButton)
+# Caption bar buttons(Vcl.CaptionButton)
 caption.close=Close
 caption.maximize=Maximize
 caption.menu=Menu
@@ -653,7 +653,7 @@ caption.theme=Change Theme
 # Command palette(Vcl.TitleBarCtrls)
 cmd.command_palette=Command Palette (F11)
 
-# Color dialog(SCColorDialog)
+# Color dialog(Vcl.ColorDialog)
 color.dialog.title=Color
 color.basic=&Basic colors:
 color.custom=Cus&tom colors:
@@ -665,11 +665,11 @@ color.green=&Green:
 color.blue=Bl&ue:
 color.add=&Add to Custom Colors
 
-# File dialogs(SCDialogService·Vcl.ButtonEdit)
+# File dialogs(Vcl.DialogService·Vcl.ButtonEdit)
 dialog.filter.all=All Files
 dialog.select_folder=Select Folder
 
-# Font dialog(SCFontDialog)
+# Font dialog(Vcl.FontDialog)
 font.dialog.title=Font
 font.name=&Font:
 font.style=Font st&yle:
@@ -682,7 +682,7 @@ font.preview=Sample
 font.style.bolditalic=Bold Italic
 font.style.regular=Regular
 
-# Grid(SCGrid·Vcl.GridFilter·Vcl.GridFilterBuilder·Vcl.GridFilterBuilderDlg)
+# Grid(Vcl.Grid·Vcl.GridFilter·Vcl.GridFilterBuilder·Vcl.GridFilterBuilderDlg)
 grid.edit.invalid=The value is not valid.
 grid.empty=No data to display.
 grid.loading=Loading...
@@ -709,17 +709,17 @@ grid.filterop.isnotempty=Is Not Empty
 grid.filterop.notcontains=Does Not Contain
 grid.filterop.startswith=Starts With
 
-# Input validation(SCEdit·SCMemo·SCCheckControls)
+# Input validation(Vcl.Edit·Vcl.Memo·Vcl.CheckControls)
 input.check=Confirmation is required.
 input.minlength=Enter at least %d characters.
 input.pattern=The format is not valid.
 input.pattern.invalid=The validation pattern is invalid (%s)
 input.required=This field is required.
 
-# List box(SCListBox)
+# List box(Vcl.ListBox)
 listbox.confirm.delete=Delete "%s"?
 
-# Print dialog(SCPrintDialog)
+# Print dialog(Vcl.PrintDialog)
 print.dialog.title=Print
 print.button.props=Properties
 print.field.name=Name
@@ -767,7 +767,7 @@ print.preview.zoomslider=Zoom
 print.preview.thumbs=Thumbnails
 print.preview.twopage=Two Pages
 
-# Printer setup dialog(SCPrinterSetupDialog)
+# Printer setup dialog(Vcl.PrinterSetupDialog)
 printer.dialog.title=Printer Setup
 printer.field.printer=Printer
 printer.field.paper=Paper
@@ -796,14 +796,14 @@ sceditor.ctx.paste=&Paste
 sceditor.ctx.delete=&Delete
 sceditor.ctx.selectall=Select &All
 
-# Settings dialog(Vcl.SettingsForm·SCForm)
+# Settings dialog(Vcl.SettingsForm·Vcl.Form)
 settings.title=Settings
 settings.editor.keymap.press=Press a key combination...
 
-# Status bar(SCStatusBar)
+# Status bar(Vcl.StatusBar)
 statusbar.idle=Ready...
 
-# Tab context menu(SCPageControl)
+# Tab context menu(Vcl.PageControl)
 tab.close=Close
 tab.close_all=Close All
 tab.close_others=Close Other Tabs
@@ -811,7 +811,7 @@ tab.close_right=Close Tabs to the Right
 tab.pin=Pin
 tab.unpin=Unpin
 
-# Tree view(SCTreeView)
+# Tree view(Vcl.TreeView)
 treeview.collapse_all=Collapse All
 treeview.expand_all=Expand All
 
@@ -844,7 +844,7 @@ ai.cmd.clear=Clear the conversation
 ai.cmd.history=Open saved conversations
 ai.cmd.settings=Open AI provider and model settings
 
-# Data navigator(SCDbNavigator)
+# Data navigator(Vcl.DbNavigator)
 nav.first=First record
 nav.prior=Prior record
 nav.next=Next record

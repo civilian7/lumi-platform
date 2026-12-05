@@ -13,11 +13,11 @@ uses
   Vcl.Forms,
   Winapi.Windows,
   Vcl.ButtonEdit,
-  SCLabels,
-  SCButtons,
-  SCForm,
+  Vcl.Labels,
+  Vcl.Buttons,
+  Vcl.Form,
   Vcl.Lang,
-  SCPanel;
+  Vcl.Panel;
 {$ENDREGION}
 
 type
@@ -77,7 +77,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCMessageDialog;
+  Vcl.MessageDialog;
 {$ENDREGION}
 
 const

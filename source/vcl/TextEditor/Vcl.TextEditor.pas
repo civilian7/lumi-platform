@@ -27,7 +27,7 @@ uses
   Vcl.TextEditor.CodeFolding.Ranges, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Colors, Vcl.TextEditor.CompletionProposal,
   Vcl.TextEditor.CompletionProposal.PopupWindow, Vcl.TextEditor.CompletionProposal.Snippets, Vcl.TextEditor.Consts, Vcl.TextEditor.Fonts, Vcl.TextEditor.Glyph,
   Vcl.Printers,        { IPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
-  SCCanvas,       { TCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
+  Vcl.Canvas,       { TCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
   Vcl.TextEditor.Highlighter, Vcl.TextEditor.Highlighter.Attributes, Vcl.TextEditor.HighlightLine,
   Vcl.TextEditor.KeyboardHandler, Vcl.TextEditor.KeyCommands, Vcl.TextEditor.LeftMargin, Vcl.TextEditor.Lines, Vcl.TextEditor.MacroRecorder, Vcl.TextEditor.Marks,
   Vcl.TextEditor.D2DRenderer, Vcl.TextEditor.MatchingPairs, Vcl.TextEditor.Minimap, Vcl.TextEditor.PaintHelper, Vcl.TextEditor.PartialLoad, Vcl.TextEditor.Replace, Vcl.TextEditor.RightMargin,
@@ -36,11 +36,11 @@ uses
   Vcl.TextEditor.UnknownChars, Vcl.TextEditor.Utils, Vcl.TextEditor.WordWrap,
   Vcl.TextEditor.RowLayout,   { SC: 픽셀 스크롤 — 행 배치 층(줄 ↔ 픽셀) }
   Vcl.TextEditor.WrapRows,    { SC: 줄 바꿈 — 끊김 계산과 행 구간 표 }
-  SCBase,
-  SCScrollBarRenderer,
+  Vcl.ControlBase,
+  Vcl.ScrollBarRenderer,
   Vcl.ScrollController,
   System.AtomicFile,
-  SCHintWindow
+  Vcl.HintWindow
 {$IFDEF TEXT_EDITOR_SPELL_CHECK}
   , Vcl.TextEditor.SpellCheck
 {$ENDIF}
@@ -2410,10 +2410,10 @@ implementation
 {$R Vcl.TextEditor.res}
 
 uses
-  Winapi.Imm, Winapi.ShellAPI, SCIme, System.Character, System.Generics.Defaults, System.RegularExpressions, System.Types, Vcl.Clipbrd,
-  Vcl.ImgList, Vcl.Menus, Vcl.ToolWin, SCBar, Vcl.TextEditor.Encoding, Vcl.TextEditor.Export.HTML, Vcl.TextEditor.Highlighter.Rules, Vcl.TextEditor.Language,
+  Winapi.Imm, Winapi.ShellAPI, Vcl.Ime, System.Character, System.Generics.Defaults, System.RegularExpressions, System.Types, Vcl.Clipbrd,
+  Vcl.ImgList, Vcl.Menus, Vcl.ToolWin, Vcl.Bar, Vcl.TextEditor.Encoding, Vcl.TextEditor.Export.HTML, Vcl.TextEditor.Highlighter.Rules, Vcl.TextEditor.Language,
   Vcl.TextEditor.LeftMargin.Border, Vcl.TextEditor.LeftMargin.LineNumbers, Vcl.TextEditor.Search.Map, Vcl.TextEditor.Search.Normal,
-  Vcl.TextEditor.Search.RegularExpressions, Vcl.TextEditor.Search.WildCard, Vcl.TextEditor.Undo.Item, SCUtils,
+  Vcl.TextEditor.Search.RegularExpressions, Vcl.TextEditor.Search.WildCard, Vcl.TextEditor.Undo.Item, System.Utils,
   Vcl.Themes,         { [SC] 분할 상자 색 — 클래스의 Theme 프로퍼티와 이름이 같아 Vcl.Themes.Theme 로 부른다 }
   Vcl.PrintPreview   { TPrintPreviewForm — 미리보기·인쇄·PDF 내보내기를 다 갖고 있다 }
 {$IFDEF ALPHASKINS}
@@ -11273,7 +11273,7 @@ end;
 procedure TCustomTextEditor.OpenLink(const AURI: string);
 begin
   // 동사를 빈 문자열로 — 대상의 기본 동사를 쓴다(예전 nil 인자와 같다).
-  SCUtils.SCShellExecute(AURI, '', '', '');
+  System.Utils.SCShellExecute(AURI, '', '', '');
 end;
 
 procedure TCustomTextEditor.ValidateMultiCarets;
@@ -13682,7 +13682,7 @@ begin
   PaintD2DSplitBoxes;
 
   // 주의: 우하단 코너도 <b>칠하지 않는다</b>(2026-09-04). 렌더러가 호버 시 트랙 배경을
-  //   그리지 않기로 바뀌었으므로(SCScrollBarRenderer.Paint 주석 참조), 코너만 남기면
+  //   그리지 않기로 바뀌었으므로(Vcl.ScrollBarRenderer.Paint 주석 참조), 코너만 남기면
   //   <b>두 바 사이에 회색 사각형 하나만</b> 떠 있게 된다 — 이 줄이 원래 「트랙과 같은
   //   조건으로 묶는다」였던 이유가 그것이고, 그 조건이 이제 「안 칠함」이다.
 end;
@@ -28311,7 +28311,7 @@ begin
       부르는 자리라 입력 컨텍스트가 계속 샜다. 같은 파일의 다른 자리(GetImeCompositionString·
       CompleteImeComposition 등)는 전부 try..finally 로 풀고 있어 여기만 빠진 것이다.
       겸사겸사 후보창 위치도 함께 잡는다 — 조합창만 잡으면 일본어·중국어에서 후보 목록이
-      입력 지점을 덮는다(SCIme.pas 의 주의: 참조). }
+      입력 지점을 덮는다(Vcl.Ime.pas 의 주의: 참조). }
     SCImeSetCompositionPos(Handle, LCaretPoint, CaretRowHeight, LRect);
 
     if (FLast.ViewPosition.Row = LViewPosition.Row) and (FLast.ViewPosition.Column = LViewPosition.Column) then

@@ -103,7 +103,7 @@ uses
   System.IOUtils,
   System.Hash,
   System.DateUtils,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang;
 {$ENDREGION}
 

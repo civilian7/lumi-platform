@@ -17,10 +17,10 @@ uses
   Vcl.Forms,
   Winapi.Messages,
   Winapi.Windows,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 const
@@ -162,7 +162,7 @@ type
 implementation
 
 uses
-  SCStyle;
+  Vcl.Style;
 
 {$REGION 'TEdgeHit'}
 

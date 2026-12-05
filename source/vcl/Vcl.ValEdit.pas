@@ -21,15 +21,15 @@ uses
   Vcl.StdCtrls,
   Winapi.Windows,
   Winapi.Messages,
-  SCBase,
-  SCComboBox,   { 인플레이스 콤보 }
-  SCEdit,
+  Vcl.ControlBase,
+  Vcl.ComboBox,   { 인플레이스 콤보 }
+  Vcl.Edit,
   Vcl.Samples.Spin,    { 인플레이스 스핀 }
   Vcl.Direct2D,
-  SCScrollBarRenderer,
+  Vcl.ScrollBarRenderer,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -293,7 +293,7 @@ type
     /// </summary>
     /// <remarks>
     ///   내부 편집기(<see cref="TEdit"/>/<see cref="TComboBox"/>/<see cref="TSpinEdit"/>)
-    ///   가 공통으로 갖는 <c>AutoSelect</c>(포커스 진입 시 SelectAll, <c>SCEdit.pas</c> 선례)에
+    ///   가 공통으로 갖는 <c>AutoSelect</c>(포커스 진입 시 SelectAll, <c>Vcl.Edit.pas</c> 선례)에
     ///   그대로 위임한다 — 별도 렌더링·히트테스트를 새로 만들지 않는다.
     /// </remarks>
     property AutoSelect: Boolean read FAutoSelect write SetAutoSelect default True;
@@ -376,9 +376,9 @@ implementation
 uses
   System.Math,
   Vcl.Lang,
-  SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
-  SCStyle,
-  SCUtils;
+  Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
+  Vcl.Style,
+  System.Utils;
 {$ENDREGION}
 
 
@@ -807,7 +807,7 @@ begin
   end;
 
   FAutoSelect := AValue;
-  { 주의: 내부 편집기가 이미 SelectAll 동작을 갖고 있으므로(SCEdit.pas AutoSelect) 그대로 위임한다.
+  { 주의: 내부 편집기가 이미 SelectAll 동작을 갖고 있으므로(Vcl.Edit.pas AutoSelect) 그대로 위임한다.
     아직 만들어지지 않은 콤보/스핀 편집기는 EnsureEditors 생성 시점에 FAutoSelect 값을 읽는다. }
   FEditControl.AutoSelect := AValue;
   if Assigned(FComboControl) then
@@ -1780,7 +1780,7 @@ end;
 {$ENDREGION}
 
 initialization
-  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - Vcl.Labels 의 주석 참고. }
   RegisterClasses([TValueListEditor]);
 
 end.

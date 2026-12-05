@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -98,8 +98,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, SCListBox, SCEdit, SCLabels, Insight.Lexer, Insight.Outline, Vcl.Lang,
-  SCInputDialog, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, System.Math, System.UITypes, Vcl.ListBox, Vcl.Edit, Vcl.Labels, Insight.Lexer, Insight.Outline, Vcl.Lang,
+  Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -123,7 +123,7 @@ function TIdeRefactor.ConfirmRefactoring(AEditor: TCodeEditor; const ABefore: st
 begin
   Result := True;
   { unattended (a test, a script through the open API): no dialog }
-  if Assigned(UI.Forms.Application) and UI.Forms.Application.Unattended then
+  if Assigned(Vcl.Base.Forms.Application) and Vcl.Base.Forms.Application.Unattended then
     Exit;
   var Dialog := Shell.ModalDialog(SRes(@SRefactorPreview), 640, 400);
   try
@@ -512,7 +512,7 @@ begin
     Shell.Log(SRes(@SDeclarationNotFound));
     Exit;
   end;
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   { the new name over the places it changes (Delphi's refactoring preview) }
   var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRefactorRename)), 560, 420);
@@ -1819,7 +1819,7 @@ begin
   { the type, guessed, to change (an inline var from "Name :=" asks nothing) }
   var IsAssignment := not AField and Trim(Copy(TrimLeft(LineText), Length(Name) + 1, MaxInt)).StartsWith(':=') and
     SameText(Copy(TrimLeft(LineText), 1, Length(Name)), Name);
-  if not IsAssignment and not UI.Forms.Application.Unattended then
+  if not IsAssignment and not Vcl.Base.Forms.Application.Unattended then
   begin
     var Dialog := Shell.ModalDialog(PlainCaption(SRes(if AField then @SCmdRefactorDeclareField else @SCmdRefactorDeclareVariable)), 420, 170);
     try

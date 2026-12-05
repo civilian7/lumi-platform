@@ -291,11 +291,11 @@ implementation
 uses
   System.Math,
   Winapi.ShellAPI,
-  SCBase,
-  SCStyle,
+  Vcl.ControlBase,
+  Vcl.Style,
   Vcl.Svg,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 { 전부 96DPI 기준 논리값 — 표시할 때 모니터 배율로 환산한다(TToastWindow.Sc). }

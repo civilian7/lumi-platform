@@ -14,12 +14,12 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -255,7 +255,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.D2D1,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 

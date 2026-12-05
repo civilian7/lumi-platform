@@ -13,14 +13,14 @@ uses
   System.Types,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 컨트롤을 떠날 때 호버를 지운다 }
   Vcl.Controls,
-  SCColor,
+  Vcl.Color,
   Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.SliderDecor,   { 장식 어휘(제목·현재값·±버튼·눈금) — TSlider 와 공유 }
   Vcl.Themes,
-  SCUIAProvider,
-  SCUIAutomation;   { UIA_RangeValueValuePropertyId · UIA_ValueValuePropertyId }
+  Vcl.UIAProvider,
+  Vcl.UIAutomation;   { UIA_RangeValueValuePropertyId · UIA_ValueValuePropertyId }
 {$ENDREGION}
 
 resourcestring
@@ -306,7 +306,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  SCStyle,
+  Vcl.Style,
   Vcl.Lang;
 {$ENDREGION}
 
@@ -1446,7 +1446,7 @@ end;
 function TRangeSlider.UIAElements: TUIAElements;
 
   { 핸들 하나를 요소로. 주의: Enabled 를 반드시 채운다 — 레코드 제로필이 False 라
-    빠뜨리면 프래그먼트가 <b>비활성으로 오보고</b>된다(SCUIAProvider 주석의 경고). }
+    빠뜨리면 프래그먼트가 <b>비활성으로 오보고</b>된다(Vcl.UIAProvider 주석의 경고). }
   function MakeThumb(AId: Integer; const AName: string; AValue: Integer): TUIAElement;
   begin
     Result := Default(TUIAElement);

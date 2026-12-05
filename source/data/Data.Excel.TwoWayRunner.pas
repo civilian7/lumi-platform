@@ -85,7 +85,7 @@ implementation
 uses
   Data.Excel.LinkRunner,
   Data.Excel.Snapshot,
-  SCLog,
+  System.Log,
   SCXLSX.Api;
 {$ENDREGION}
 

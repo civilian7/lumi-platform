@@ -16,11 +16,11 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCProperty,     { TProperty — Tick 그룹 프로퍼티 }
-  SCBase,
+  Vcl.PropertyTypes,     { TProperty — Tick 그룹 프로퍼티 }
+  Vcl.ControlBase,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 { 96DPI 기준 눈금 기본 길이 — published 프로퍼티의 default 절이 참조하므로 interface 에 둔다.

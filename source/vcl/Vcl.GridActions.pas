@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   주의: <c>Vcl.StdActns</c> 에서 떼어낸 것이다 — 거기 있으면 기본 액션을 쓰려는 것만으로
-///   <c>SCGrid</c>(12,000 줄)가 딸려 온다. 액션은 컨트롤을 <b>거들</b> 뿐이므로 컨트롤과
+///   <c>Vcl.Grid</c>(12,000 줄)가 딸려 온다. 액션은 컨트롤을 <b>거들</b> 뿐이므로 컨트롤과
 ///   같은 패키지에 두는 것이 맞다.
 /// </remarks>
 unit Vcl.GridActions;
@@ -15,8 +15,8 @@ uses
   System.Classes,
   Vcl.Controls,
   Vcl.StdActns,
-  SCCommand,
-  SCGrid;
+  Vcl.Command,
+  Vcl.Grid;
 {$ENDREGION}
 
 type

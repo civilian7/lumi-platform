@@ -74,7 +74,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Win32.Foundation, Win32.System.LibraryLoader, Variants, SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices.Api;
+  Win32.Foundation, Win32.System.LibraryLoader, Variants, System.JsonDataObjects, Net.Json, Vcl.Commands, Vcl.Events, Vcl.IdeServices.Api;
 {$ENDREGION}
 
 var
@@ -185,13 +185,13 @@ procedure TCommandServices.RegisterCommand(const AId, ATitleEn, ATitleKo, ACateg
 begin
   if AHandler = nil then
     raise ECommandError.Create('a command needs a handler');
-  UI.Commands.RegisterCommand(string(AId), TitleOf(string(ATitleEn), string(ATitleKo)), HandlerOf(AHandler),
+  Vcl.Commands.RegisterCommand(string(AId), TitleOf(string(ATitleEn), string(ATitleKo)), HandlerOf(AHandler),
     string(ACategory), string(AShortcut), '', string(ASchema), GLoadingOwner);
 end;
 
 procedure TCommandServices.UnregisterCommand(const AId: WideString);
 begin
-  UI.Commands.UnregisterCommand(string(AId));
+  Vcl.Commands.UnregisterCommand(string(AId));
 end;
 
 function TCommandServices.Execute(const AId, AArgsJson: WideString): WideString;
@@ -201,7 +201,7 @@ end;
 
 function TCommandServices.CommandsJson: WideString;
 begin
-  Result := WideString(UI.Commands.CommandsJson);
+  Result := WideString(Vcl.Commands.CommandsJson);
 end;
 
 function TVisualizerServices.RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer;

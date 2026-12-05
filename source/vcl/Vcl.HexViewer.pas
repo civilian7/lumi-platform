@@ -15,13 +15,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCEditTarget,     { IEditTarget }
-  SCUIAProvider,
-  SCColor;
+  Vcl.EditTarget,     { IEditTarget }
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -171,7 +171,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Clipbrd,
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 const

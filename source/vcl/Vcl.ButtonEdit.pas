@@ -12,7 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCItemAction,
+  Vcl.ItemAction,
   Vcl.ActnList,
   System.SysUtils,
   System.Classes,
@@ -27,20 +27,20 @@ uses
   Vcl.Controls,
   Vcl.Dialogs,
   Vcl.StdCtrls,
-  SCBase,
-  SCEdit,
-  SCDialogs,
+  Vcl.ControlBase,
+  Vcl.Edit,
+  Vcl.CommonDialogs,
   Vcl.Direct2D,
-  SCStyle,
+  Vcl.Style,
   Vcl.Lang,
   Vcl.PopupControl,
   Vcl.Svg,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 const
-  // UIA ExpandCollapse 패턴의 비동기 오픈/클로즈 트리거 메시지(SCComboBox 의 CM_SCUIA_EXPAND 와 동일 목적,
+  // UIA ExpandCollapse 패턴의 비동기 오픈/클로즈 트리거 메시지(Vcl.ComboBox 의 CM_SCUIA_EXPAND 와 동일 목적,
   // 다른 클래스 소속이라 번호를 달리 둔다).
   // UIAExpandSelf 가 블로킹 드롭다운(ShowDropdown → ShowAt 의 자체 메시지 루프)을 직접 호출하면
   // RunMain(TThread.Synchronize) 안에서 UIA 스레드가 팝업이 닫힐 때까지 hang 된다. PostMessage 로
@@ -580,9 +580,9 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Forms,
-  SCButtonRender,   { SCDrawDropChevronAt — 드롭다운 꺾쇠 공용 글리프 }
+  Vcl.ButtonRender,   { SCDrawDropChevronAt — 드롭다운 꺾쇠 공용 글리프 }
   Vcl.HtmlText,       { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
-  SCSelectDirectory;
+  Vcl.SelectDirectory;
 {$ENDREGION}
 
 const
@@ -1502,7 +1502,7 @@ begin
     var LArrowColor: TColor;
     SCResolveColor(ResolvedPartStyle('button', LArrowState).Fg, LArrowDefault, LArrowColor);
 
-    { 드롭다운 표시 — 공용 꺾쇠 글리프(SCButtonRender). 삼각형을 직접 찍지 않는다. }
+    { 드롭다운 표시 — 공용 꺾쇠 글리프(Vcl.ButtonRender). 삼각형을 직접 찍지 않는다. }
     SCDrawDropChevronAt(AD2D, LCX, LCY, LArrowColor, CurrentPPI);
   end
   else
@@ -1694,7 +1694,7 @@ procedure TFileEdit.DoButtonClick(Sender: TObject);
 begin
   { 주의: TOpenDialog/TSaveDialog 가 아니라 TFileOpenDialog/TFileSaveDialog 를 직접 쓴다.
     TOpenDialog 는 조건이 어긋나면 조용히 <b>구형(Windows 3.x 형태)</b> 다이얼로그로
-    폴백하는데, 실제로 그렇게 떴다. 폴더 선택(SCSelectDirectory)은 처음부터
+    폴백하는데, 실제로 그렇게 떴다. 폴더 선택(Vcl.SelectDirectory)은 처음부터
     TFileOpenDialog 를 써서 문제가 없었으므로 같은 방식으로 맞춘다. }
   var LDlg: TCustomFileDialog;
   if FSaveMode then

@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.UITypes,
   System.SysUtils,
   System.Classes,
@@ -17,21 +17,21 @@ uses
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
-  SCProperty,
+  Vcl.PropertyTypes,
   Vcl.AnimTypes,
-  SCAnimate,
+  Vcl.Animate,
   Vcl.AnimEngine,   // TAnimHandle — 스크롤 전환 트랙을 붙잡아 둔다
-  SCBar,
-  SCCanvas,
+  Vcl.Bar,
+  Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.ImgList,
-  SCJson,
-  SCScrollBarRenderer,
+  System.JsonDataObjects,
+  Vcl.ScrollBarRenderer,
   Vcl.ScrollControl,
   Vcl.WinXCtrls,
-  SCUIAProvider,
-  SCBase,
-  SCColor,
+  Vcl.UIAProvider,
+  Vcl.ControlBase,
+  Vcl.Color,
   Vcl.Themes;          { TDensity — Density 의 기본값(cdCompact) }
 {$ENDREGION}
 
@@ -899,14 +899,14 @@ type
     /// </summary>
     /// <param name="AJson">파싱할 JSON 문자열.</param>
     /// <exception cref="ENavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
-    /// <exception cref="Exception">JSON 파싱에 실패하면 SCJson 이 던지는 예외가 그대로 전파된다.</exception>
+    /// <exception cref="Exception">JSON 파싱에 실패하면 System.JsonDataObjects 이 던지는 예외가 그대로 전파된다.</exception>
     procedure LoadFromJSON(const AJson: string); overload;
     /// <summary>스트림에서 JSON 을 읽어 <see cref="LoadFromJSON"/>(string) 과 동일하게 처리한다(UTF-8,
     ///   BOM 유무 자동 판별). 원자적 교체·<see cref="Rebuild"/>·오류 처리 등 나머지 동작은 문자열
     ///   오버로드와 같다.</summary>
     /// <param name="AStream">JSON 을 읽을 스트림. 스트림의 수명은 호출자가 관리한다.</param>
     /// <exception cref="ENavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
-    /// <exception cref="Exception">JSON 파싱에 실패하면 SCJson 이 던지는 예외가 그대로 전파된다.</exception>
+    /// <exception cref="Exception">JSON 파싱에 실패하면 System.JsonDataObjects 이 던지는 예외가 그대로 전파된다.</exception>
     procedure LoadFromJSON(const AStream: TStream); overload;
     /// <summary>이미 파싱된 <see cref="TJsonObject"/> 를 그대로 사용해 <see cref="LoadFromJSON"/>(string)
     ///   과 동일하게 처리한다. 전달한 객체의 수명은 호출자가 관리하며(이 메서드는 Free 하지 않는다),
@@ -1071,14 +1071,14 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   Vcl.Container,
-  SCGlyphs,
-  SCLog,            { LoadLayout — 손상된 배치 JSON 을 삼키지 않고 남긴다 }
+  Vcl.Glyphs,
+  System.Log,            { LoadLayout — 손상된 배치 JSON 을 삼키지 않고 남긴다 }
   Vcl.PopupControl,
-  SCStyle,
+  Vcl.Style,
   Vcl.Svg,
-  SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
+  Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   Vcl.Lang,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 const
@@ -1106,7 +1106,7 @@ const
   NAV_BADGE_GAP = 6;             // 배지와 라벨/서브 화살표 간 간격 (96DPI 기준 px)
   NAV_MIN_FONT_SIZE = 7;         // 그룹 헤더/배지 축소 폰트의 최소 크기 (pt)
   NAV_SEP_INSET = 12;            // 구분선 좌우 인셋 (96DPI 기준 px)
-  NAV_HEADER_HEIGHT = SC_PANEL_HEADER_HEIGHT;   // 상단 헤더 높이 — 패널 제목 헤더 공용 표준(SCBase)
+  NAV_HEADER_HEIGHT = SC_PANEL_HEADER_HEIGHT;   // 상단 헤더 높이 — 패널 제목 헤더 공용 표준(Vcl.ControlBase)
   NAV_HEADER_BTN_ICON_SIZE = 18; // 헤더 햄버거 버튼 아이콘 크기 (96DPI 기준 px)
   NAV_SEARCH_MARGIN = 6;         // 헤더 내 검색창(자식 TSearchBox) 여백(햄버거·헤더 우측과의 간격) (96DPI 기준 px)
   NAV_SEARCH_HEIGHT = 28;        // 헤더 내 검색창(자식 TSearchBox) 높이 (96DPI 기준 px)
@@ -2047,7 +2047,7 @@ begin
     end);
   FSearchBox.OnSearchKeyDown := DoSearchBoxKeyDown;
   // Placeholder/PlaceholderKey 는 지정하지 않는다 — TSearchBox 생성자 기본값(PlaceholderKey=
-  // 'nav.filter_hint')이 이미 SCTreeView 의 동일 목적 검색창과 같은 문구·언어 전환을 제공한다.
+  // 'nav.filter_hint')이 이미 Vcl.TreeView 의 동일 목적 검색창과 같은 문구·언어 전환을 제공한다.
 
   LayoutSearchBox;
 end;
@@ -2653,7 +2653,7 @@ end;
 
 function TNavView.SaveLayout: string;
 begin
-  { 주의: JSON 은 이 유닛이 이미 쓰는 SCJson 으로 다룬다 — System.JSON 을 함께 uses 하면
+  { 주의: JSON 은 이 유닛이 이미 쓰는 System.JsonDataObjects 으로 다룬다 — System.JSON 을 함께 uses 하면
     TJsonObject 라는 <b>같은 이름</b>이 둘이 되어 나중에 적은 쪽이 앞의 것을 가린다. }
   var LRoot := TJsonObject.Create;
   try
@@ -3030,7 +3030,7 @@ begin
   begin
     try
       { 주의: 배율까지 함께 세운다 — BeginD2DPaint 를 거치지 않아 글꼴만 세우면 캔버스 PPI 가
-        만든 순간의 값에 굳는다(SCTreeView.Paint 의 같은 줄). }
+        만든 순간의 값에 굳는다(Vcl.TreeView.Paint 의 같은 줄). }
       PrepareCanvasFont;
 
       // 배경 — 라운드 테두리를 쓰면 배경도 라운드로 채운다. 사각으로 채우면 반지름
@@ -3246,7 +3246,7 @@ begin
 
       // 테두리 — 모든 레이어 위에 마지막으로 그린다(행/스크롤바가 덮지 않도록).
       // Border.Visible 기본값이 False 라 켜지 않으면 기존과 동일하다.
-      // (기본 인자 ssNormal — SCStyle 을 interface uses 에 끌어들이지 않기 위해 인자 생략)
+      // (기본 인자 ssNormal — Vcl.Style 을 interface uses 에 끌어들이지 않기 위해 인자 생략)
       DrawBorder;
     finally
       D2D.EndDraw;
@@ -4783,7 +4783,7 @@ begin
     Exit;
   end;
 
-  // WPARAM(TimerID) 은 8바이트 순서형이라 case 대신 if/else 체인으로 비교한다(SCBar.Popup.pas 와 동일 관례).
+  // WPARAM(TimerID) 은 8바이트 순서형이라 case 대신 if/else 체인으로 비교한다(Vcl.Bar.Popup.pas 와 동일 관례).
   if AMsg.TimerID = NAV_TIMER_HOLD_UP then
   begin
     ScrollTop := ScrollTop - MulDiv(NAV_SCROLL_HOLD_STEP, CurrentPPI, 96);

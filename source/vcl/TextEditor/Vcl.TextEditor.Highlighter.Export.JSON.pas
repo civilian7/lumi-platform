@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, Vcl.TextEditor, SCJson, Vcl.TextEditor.JsonHelper;
+  System.Classes, Vcl.TextEditor, System.JsonDataObjects, Vcl.TextEditor.JsonHelper;
 
 type
   TTextEditorHighlighterExportJSON = class(TObject)

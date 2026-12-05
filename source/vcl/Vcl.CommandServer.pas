@@ -1,6 +1,6 @@
 unit Vcl.CommandServer;
 
-(* Other programs run an application's commands (UI.Commands): JSON-RPC 2.0,
+(* Other programs run an application's commands (Vcl.Commands): JSON-RPC 2.0,
   one message a line (UTF-8), over
 
   - a named pipe, \\.\pipe\<name> (StartCommandPipe): a running IDE, for AI
@@ -13,7 +13,7 @@ unit Vcl.CommandServer;
     message as the body.
 
   Methods:
-    ide/commands                       -> the commands (UI.Commands.CommandsJson)
+    ide/commands                       -> the commands (Vcl.Commands.CommandsJson)
     ide/call {command, args}           -> what the command gives
     ide/events {since, events, timeout} -> the events (Vcl.Events) after the number since that match the
                                           patterns events ('module.*,build.finished'; all when none), waiting
@@ -69,7 +69,7 @@ function CommandInstanceFile(const AKind: string): string;
 implementation
 
 uses
-  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands,
+  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, Vcl.Commands,
   Vcl.Events, Vcl.Jobs, System.Math;
 
 type

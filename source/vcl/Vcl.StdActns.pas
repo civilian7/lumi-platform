@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   SC 컨트롤 <b>전용 TAction</b> 모음(다국어 LangKey 는 기본 액션 SCActionList.TAction 에 있다).
+///   SC 컨트롤 <b>전용 TAction</b> 모음(다국어 LangKey 는 기본 액션 Vcl.ActionList.TAction 에 있다).
 ///   폼에 액션을 놓고 메뉴·버튼에 연결하기만 하면 코드를 쓰지 않고도 컨트롤의 자주 쓰는 기능이
 ///   동작한다(리뷰 41-42).
 /// </summary>
@@ -27,12 +27,12 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  SCActionList,
+  Vcl.ActionList,
   Vcl.Controls,
-  SCActionTargets,
+  Vcl.ActionTargets,
   Vcl.ScrollControl,
   System.SysUtils,
-  SCCommand;
+  Vcl.Command;
 {$ENDREGION}
 
 { ---- SCActions ---- }
@@ -387,7 +387,7 @@ type
   end;
 
   { 그리드 액션은 Vcl.GridActions 에 둔다 — 여기 두면 기본 액션을 쓰려는 것만으로
-    SCGrid 전체가 딸려 온다. }
+    Vcl.Grid 전체가 딸려 온다. }
 
 /// <summary>버튼·메뉴 항목·툴바 항목 등 <c>Action</c> 속성이 있는 쪽에 액션을 잇는다.</summary>
 /// <remarks>컨트롤·<c>TMenuItem</c> 은 바로, 그 밖(SC 툴바·메뉴 항목 등)은 RTTI 로 <c>Action</c> 속성을 찾아 쓴다.</remarks>
@@ -451,11 +451,11 @@ uses
   Vcl.Menus,
   // TextToShortCut
   Vcl.Dialogs,
-  SCDialogs,
-  SCEditTarget,
+  Vcl.CommonDialogs,
+  Vcl.EditTarget,
   Vcl.Printers,
   Vcl.PrintPreview,
-  SCTaskDialog,
+  Vcl.TaskDialog,
   Vcl.Lang,
   Winapi.Windows,
   Vcl.Clipbrd;

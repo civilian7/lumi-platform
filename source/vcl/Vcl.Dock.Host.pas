@@ -33,7 +33,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCPanel,
+  Vcl.Panel,
   Vcl.Dock.Types,
   Vcl.Dock.Splitter,
   Vcl.Dock.Manager;

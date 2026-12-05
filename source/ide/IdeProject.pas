@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TreeView,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -119,8 +119,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, UI.Dialogs, Vcl.Timers, Net.Json, SCButtons, SCLabels,
-  Vcl.Lang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
+  System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Net.Json, Vcl.Buttons, Vcl.Labels,
+  Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}
 
@@ -797,7 +797,7 @@ begin
     Add.SetBounds(12, 292, 96, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
         try
           FileDialog.InitialDir := Shell.FFolder;
           if FileDialog.Execute(Dialog.Handle) then
@@ -1108,7 +1108,7 @@ begin
   EmitEvent('build.starting', ['project', Shell.FFolder, 'command', ACommand]);
   var Report := '';
   var Folder := Shell.FFolder;
-  if UI.Forms.Application.Unattended or not Shell.Options.ShowBuildProgress then
+  if Vcl.Base.Forms.Application.Unattended or not Shell.Options.ShowBuildProgress then
     RunToEnd(Lumi, if Shell.BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report)
   else
   begin
@@ -1215,7 +1215,7 @@ begin
             Report := Collected.ToString;
             Collected.Free;
           end;
-          UI.Forms.Queue(
+          Vcl.Base.Forms.Queue(
             procedure
             begin
               { the result first, then the window says it }
@@ -1261,7 +1261,7 @@ begin
     begin
       Project.CancelRunningBuild;
     end);
-  UI.Forms.Queue(procedure
+  Vcl.Base.Forms.Queue(procedure
     begin
       Project.BuildJob := Job;
       Project.BuildCancelled := False;
@@ -1360,7 +1360,7 @@ begin
   Result := '';
   if Shell.FFolder <> '' then
     Exit(ExtractFileDir(ExcludeTrailingPathDelimiter(Shell.FFolder)));
-  var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
     FolderDialog.Options := [fdoPickFolders];
     if FolderDialog.Execute(Shell.Handle) then

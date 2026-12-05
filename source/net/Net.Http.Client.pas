@@ -5,7 +5,7 @@ unit Net.Http.Client;
 interface
 
 uses
-  export SCHttp.Client;
+  export Net.Http.Fluent;
 
 implementation
 

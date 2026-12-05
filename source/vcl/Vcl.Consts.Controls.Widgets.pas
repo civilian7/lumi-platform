@@ -15,23 +15,23 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCBarContainer,
-  SCBarCustomize,
+  Vcl.BarContainer,
+  Vcl.BarCustomize,
   Vcl.Dock.Layout,
   Vcl.Dock.Manager,
   Vcl.Downloader,
-  SCFormContainer,
-  SCMainForm,
+  Vcl.FormContainer,
+  Vcl.MainForm,
   Vcl.MarkdownViewer,
   Vcl.ModuleManager,
   Vcl.NavView,
-  SCPaintBox,
+  Vcl.PaintBox,
   Vcl.PaintBox.Script,
   Vcl.RangeSlider,
-  SCSettingsModel,
+  Vcl.SettingsModel,
   Vcl.Shell.ShellCtrls,
   Vcl.ThumbView,
-  SCTreeView,
+  Vcl.TreeView,
   Vcl.Edge,
   Vcl.Workbench;
 {$ENDREGION}
@@ -172,23 +172,23 @@ end;
 procedure Register;
 begin
   FillTables;
-  SCRegisterResStrings('SCBarContainer', CSCBarContainerItems);
-  SCRegisterResStrings('SCBarCustomize', CSCBarCustomizeItems);
+  SCRegisterResStrings('Vcl.BarContainer', CSCBarContainerItems);
+  SCRegisterResStrings('Vcl.BarCustomize', CSCBarCustomizeItems);
   SCRegisterResStrings('Vcl.Dock.Layout', CSCDockLayoutItems);
   SCRegisterResStrings('Vcl.Dock.Manager', CSCDockManagerItems);
   SCRegisterResStrings('Vcl.Downloader', CSCDownloaderItems);
-  SCRegisterResStrings('SCFormContainer', CSCFormContainerItems);
-  SCRegisterResStrings('SCMainForm', CSCMainFormItems);
+  SCRegisterResStrings('Vcl.FormContainer', CSCFormContainerItems);
+  SCRegisterResStrings('Vcl.MainForm', CSCMainFormItems);
   SCRegisterResStrings('Vcl.MarkdownViewer', CSCMarkdownViewerItems);
   SCRegisterResStrings('Vcl.ModuleManager', CSCModuleManagerItems);
   SCRegisterResStrings('Vcl.NavView', CSCNavViewItems);
-  SCRegisterResStrings('SCPaintBox', CSCPaintBoxItems);
+  SCRegisterResStrings('Vcl.PaintBox', CSCPaintBoxItems);
   SCRegisterResStrings('Vcl.PaintBox.Script', CSCPaintBoxScriptItems);
   SCRegisterResStrings('Vcl.RangeSlider', CSCRangeSliderItems);
-  SCRegisterResStrings('SCSettingsModel', CSCSettingsModelItems);
+  SCRegisterResStrings('Vcl.SettingsModel', CSCSettingsModelItems);
   SCRegisterResStrings('Vcl.Shell.ShellCtrls', CSCShellCoreItems);
   SCRegisterResStrings('Vcl.ThumbView', CSCThumbViewItems);
-  SCRegisterResStrings('SCTreeView', CSCTreeViewItems);
+  SCRegisterResStrings('Vcl.TreeView', CSCTreeViewItems);
   SCRegisterResStrings('Vcl.Edge', CSCWebViewItems);
   SCRegisterResStrings('Vcl.Workbench', CSCWorkbenchItems);
 end;

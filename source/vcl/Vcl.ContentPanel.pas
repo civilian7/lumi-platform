@@ -21,15 +21,15 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCProperty,
+  Vcl.PropertyTypes,
   Vcl.AnimTypes,
-  SCAnimate,
+  Vcl.Animate,
   Vcl.Container,
-  SCGlyphs,       { TExpandGlyphKind — 접기 버튼 글리프 종류 }
+  Vcl.Glyphs,       { TExpandGlyphKind — 접기 버튼 글리프 종류 }
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -632,11 +632,11 @@ implementation
 uses
   System.Math,
   Vcl.Forms,       { Application.CancelHint — 힌트 재표시 }
-  SCBase,          { SC_PANEL_HEADER_HEIGHT — 패널 제목 헤더 공용 표준 }
+  Vcl.ControlBase,          { SC_PANEL_HEADER_HEIGHT — 패널 제목 헤더 공용 표준 }
   Vcl.HtmlText,      { HtmlTextParse — UIA 로 내보낼 평문 추출(렌더가 아니다) }
   Vcl.Lang,
-  SCRichText,      { 조각 렌더 계약 — 설명 글을 재고 그린다 }
-  SCStyle,
+  Vcl.RichText,      { 조각 렌더 계약 — 설명 글을 재고 그린다 }
+  Vcl.Style,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -998,7 +998,7 @@ begin
 
   { 본문 섹션만 windowed 자식으로 생성한다. 헤더는 windowed 자식을 두지 않고
     TContentPanel.Paint→PaintHeader 가 직접 그린다(Vcl.Accordion.Paint 와 동일한 패턴) —
-    TSCCustomControl.CreateParams(SCBase.pas)가 모든 SC 컨트롤에 WS_CLIPCHILDREN 을 부여하므로,
+    TSCCustomControl.CreateParams(Vcl.ControlBase.pas)가 모든 SC 컨트롤에 WS_CLIPCHILDREN 을 부여하므로,
     헤더 스트립에 windowed 자식이 있으면 부모가 그 영역에 그리는 내용이 클리핑되어 보이지 않는다.
     AdjustClientRect 로 헤더 높이만큼 상단을 예약해 FContent(alClient)가 그 아래를 채우게 한다. }
   FContent := TContentBodySection.Create(Self);
@@ -1040,7 +1040,7 @@ end;
 
 procedure TContentPanel.AdjustClientRect(var Rect: TRect);
 begin
-  inherited AdjustClientRect(Rect);   // 베이스(TBorderedControl.AdjustClientRect, SCBase:1435)의 보더 인셋
+  inherited AdjustClientRect(Rect);   // 베이스(TBorderedControl.AdjustClientRect, Vcl.ControlBase:1435)의 보더 인셋
 
   Inc(Rect.Top, FCalcHeaderHeight);    // 헤더 스트립 예약 → 아래 영역만 자식(FContent)에 배분
 

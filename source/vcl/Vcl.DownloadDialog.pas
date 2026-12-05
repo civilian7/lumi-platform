@@ -17,7 +17,7 @@ uses
   Vcl.Forms,
   Winapi.Messages,
   Winapi.Windows,
-  SCForm;
+  Vcl.Form;
 {$ENDREGION}
 
 type
@@ -67,17 +67,17 @@ implementation
 uses
   System.Types,
   System.Threading,
-  SCLabels,
-  SCButtons,
-  SCPanel,
+  Vcl.Labels,
+  Vcl.Buttons,
+  Vcl.Panel,
   Vcl.Lang,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes,
   Vcl.Direct2D,
-  SCUtils,
+  System.Utils,
   Vcl.Downloader,
-  SCColor,
-  SCEvents;
+  Vcl.Color,
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 {$REGION 'TDownloadDialog'}

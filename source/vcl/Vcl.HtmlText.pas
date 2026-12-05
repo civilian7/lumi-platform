@@ -20,7 +20,7 @@ uses
   Winapi.D2D1,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -95,7 +95,7 @@ function HtmlTextCalcSizeD2D(const ASpans: TArray<THtmlSpan>; const AFont: strin
 { ---- kbd 키 캡 ----
   주의: 여기에 kbd 전용 껍데기를 두지 않는다. 캡을 재고 그리려면 캔버스에 직접 물어라
     (TD2DCanvas.MeasureKbdCap·DrawKbdCap, 세로 가운데는 AD2D.KbdCapHeight).
-    배경색 계산은 SCColor 의 TColor.SubtleContrast 다. }
+    배경색 계산은 Vcl.Color 의 TColor.SubtleContrast 다. }
 
 { ============================================================================
   블록 문서 엔진 — 단순 마크다운 문서 수준의 HTML 렌더링
@@ -266,7 +266,7 @@ type
   /// </summary>
   /// <remarks>
   ///   주의: <c>TD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
-  ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>SCBar</c> 의 메뉴 렌더)를 쓰는
+  ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>Vcl.Bar</c> 의 메뉴 렌더)를 쓰는
   ///   유닛에서 이쪽을 같이 부르면 나중에 uses 된 쪽이 이기고 진 쪽 메서드가 아예 안 보인다
   ///   (<c>E2003 Undeclared identifier</c>). 정적 클래스라 그 제약이 없다.
   /// </remarks>

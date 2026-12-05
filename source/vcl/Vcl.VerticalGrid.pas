@@ -20,8 +20,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCEditTarget,
-  SCActionTargets,
+  Vcl.EditTarget,
+  Vcl.ActionTargets,
   System.Types,
   System.Classes,
   System.SysUtils,
@@ -29,14 +29,14 @@ uses
   System.UITypes,
   Winapi.Windows,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCGlyphs,
+  Vcl.Glyphs,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCUIAProvider,
-  SCGrid,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Grid,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -533,9 +533,9 @@ uses
   Vcl.Clipbrd,          { CopyToClipboard }
   Data.Export.Types,       { IExportSource }
   Data.Export.Manager,     { TDataExport — 형식 이름으로 내보내기 }
-  SCEdit,
+  Vcl.Edit,
   { 편집기 5종의 구상 타입은 여기서만 필요하다 — interface 는 IGridInplaceEditor 만 안다.
-    Vcl.GridEditors 의 interface 가 SCGrid 를 use 하므로 이쪽은 implementation 에 둔다. }
+    Vcl.GridEditors 의 interface 가 Vcl.Grid 를 use 하므로 이쪽은 implementation 에 둔다. }
   Vcl.GridEditors;
 {$ENDREGION}
 
@@ -798,7 +798,7 @@ begin
 
   { 주의: 기본값이 sbvVertical 이라 그냥 두면 <b>가로 스크롤바가 아예 그려지지 않는다</b>.
     세로 그리드는 레코드가 늘수록 가로로 번지는 것이 본질이라 양축을 모두 켠다
-    (Vcl.HexViewer·SCListView 와 같은 처리). 실제 표시 여부는 내용이 뷰포트를 넘는지로
+    (Vcl.HexViewer·Vcl.ListView 와 같은 처리). 실제 표시 여부는 내용이 뷰포트를 넘는지로
     컨트롤러가 판단하므로, 단일 모드에서 가로바가 헛되이 나오지는 않는다. }
   ScrollBarVisible := sbvBoth;
 

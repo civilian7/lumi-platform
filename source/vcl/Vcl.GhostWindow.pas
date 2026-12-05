@@ -6,7 +6,7 @@
 ///   <para>주의: <b>왜 따로 있나 — 저장소에 반쪽짜리가 두 갈래 있었다.</b> 레이어드 고스트를
 ///   쓰는 자리가 열 곳인데 방식이 갈려 있었고, <b>어느 쪽도 둘 다 갖지 못했다</b>:</para>
 ///
-///   <para>ⓐ D2D 로 그리고 DIB 로 받는 쪽(<c>SCPageControl</c>·<c>SCBarContainer</c>) —
+///   <para>ⓐ D2D 로 그리고 DIB 로 받는 쪽(<c>Vcl.PageControl</c>·<c>Vcl.BarContainer</c>) —
 ///   <c>ID2D1DCRenderTarget.BindDC</c> 로 DIB 에 그리면 <b>넷째 바이트가 알파로 남지 않는다</b>.
 ///   그래서 <c>AlphaFormat := 0</c> 으로 물러나 상수 알파만 썼고, 고스트가 통째로
 ///   <b>사각형</b>이 됐다 — 둥근 모서리도 그림자도 경계에서 각지게 잘렸다.</para>
@@ -127,8 +127,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCCanvas,
-  SCLog,
+  Vcl.Canvas,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

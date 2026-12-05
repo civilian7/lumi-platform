@@ -1,6 +1,6 @@
 unit Vcl.Rtti;
 
-{ What the units that read objects by RTTI share (UI.Settings,
+{ What the units that read objects by RTTI share (Vcl.Settings,
   Vcl.CommandLine): attributes, string properties as Unicode. }
 
 interface

@@ -9,5 +9,5 @@ uses
   Lumi, BundleUnit;
 
 begin
-  WriteLn(Describe, ' ', UI.Forms.TForm.ClassName);
+  WriteLn(Describe, ' ', Vcl.Base.Forms.TForm.ClassName);
 end.

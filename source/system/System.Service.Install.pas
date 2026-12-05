@@ -157,7 +157,7 @@ uses
   Winapi.WinSvc,
   Winapi.ShellAPI,
   System.CommandLine,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

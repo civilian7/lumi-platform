@@ -31,8 +31,8 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
   System.NetEncoding,
-  SCJson,
-  SCLog,
+  System.JsonDataObjects,
+  System.Log,
   Net.Mcp.Types,
   Net.Mcp.ToolRegistry;
 {$ENDREGION}
@@ -1055,7 +1055,7 @@ end;
 /// <summary>수동 등록(RegisterTool) 스키마 문자열을 파싱한다. RTTI 로 생성한 스키마는 항상
 /// 유효하지만 수동 등록 스키마는 사용자가 임의 문자열을 넘길 수 있어 파싱에 실패할 수 있다 —
 /// 한 도구의 스키마가 깨졌다고 tools/list 전체가 500 으로 죽지 않도록 실패 시 최소 유효
-/// 스키마(type=object)로 대체한다. 침묵 폴백이 아니라 SCLog 로 경고를 남긴다.</summary>
+/// 스키마(type=object)로 대체한다. 침묵 폴백이 아니라 System.Log 로 경고를 남긴다.</summary>
 /// <param name="AToolName">로깅 맥락에 쓰일 도구 이름</param>
 /// <param name="ASchemaJson">파싱할 inputSchema JSON 문자열</param>
 function ParseSchemaOrFallback(const AToolName, ASchemaJson: string): TJsonObject;

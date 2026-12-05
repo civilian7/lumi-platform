@@ -20,21 +20,21 @@ uses
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.StdCtrls,
-  SCBase,
-  SCEdit,
+  Vcl.ControlBase,
+  Vcl.Edit,
   Vcl.Direct2D,
-  SCStyle,
+  Vcl.Style,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   Vcl.SearchHistory,
   Vcl.SearchSuggest,
   Vcl.Svg,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor,
+  Vcl.UIAProvider,
+  Vcl.Color,
   System.Math,
   Winapi.D2D1,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.ActnList,
   Vcl.AnimEngine;
 {$ENDREGION}
@@ -136,7 +136,7 @@ type
   protected
     /// <summary>탭으로 들어오면 편집 모드를 열고 내부 편집칸에 포커스를 넘긴다.</summary>
     procedure DoEnter; override;
-    { 이벤트 디스패처 — 메서드 포인터판 먼저, 익명판 나중에 부른다(SCEvents 규약). }
+    { 이벤트 디스패처 — 메서드 포인터판 먼저, 익명판 나중에 부른다(Vcl.ControlEvents 규약). }
     procedure DoActivate; virtual;
     procedure DoDeactivate; virtual;
     procedure DoGetSuggestions(const APrefix: string; AItems: TStrings); virtual;
@@ -716,9 +716,9 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCEvents,
+  Vcl.ControlEvents,
   { SCEventCheckOwner }
-  SCUIAutomation,
+  Vcl.UIAutomation,
   Vcl.AnimTypes;
 {$ENDREGION}
 
@@ -729,7 +729,7 @@ uses
 type
   TControlAccess = class(TControl);
 
-  { 람다 하나를 쥐고 검색 상자의 이벤트로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 검색 상자의 이벤트로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TSearchEventAdapter = class(TComponent)
   public
     TextProc: TSearchTextProc;
@@ -1235,7 +1235,7 @@ begin
 
   { 주의: 여기서 난 예외는 반드시 잡아 로그로 남긴다.
     이 경로는 OnChange 안에서 도는데, 그 OnChange 가 UIA SetValue 로 촉발되면 예외가
-    COM 경계(SCUIAProvider)에서 조용히 흡수된다 — 드롭다운이 안 뜨는데 아무 데도 기록이
+    COM 경계(Vcl.UIAProvider)에서 조용히 흡수된다 — 드롭다운이 안 뜨는데 아무 데도 기록이
     남지 않아 원인을 찾을 수 없다. 자동완성 실패로 타이핑을 막아서도 안 되므로 삼키되,
     로그는 남긴다. }
   try
@@ -3348,12 +3348,12 @@ end;
 initialization
   { Vcl.WinXCtrls }
 
-  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - Vcl.Labels 의 주석 참고. }
   RegisterClasses([TSearchBox]);
 
   { Vcl.WinXCtrls }
 
-  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - SCLabels 의 주석 참고. }
+  { 폼 파일에서 클래스 이름으로 찾도록(GetClass) 등록한다 - Vcl.Labels 의 주석 참고. }
   RegisterClasses([TSwitch]);
 
 

@@ -132,7 +132,7 @@ uses
   System.Generics.Defaults,
   System.StrUtils,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   System.Inspector.Attributes;
 {$ENDREGION}
 

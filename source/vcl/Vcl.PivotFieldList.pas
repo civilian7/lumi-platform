@@ -16,16 +16,16 @@ uses
   System.Types,
   Winapi.Windows,
   Vcl.Controls,
-  SCBar,
-  SCBase,
-  SCButtons,
-  SCListBox,
+  Vcl.Bar,
+  Vcl.ControlBase,
+  Vcl.Buttons,
+  Vcl.ListBox,
   SCPivotEngine,
   Vcl.PivotGrid,
   System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCPivotTypes,
   Vcl.WinXCtrls,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 const
@@ -283,11 +283,11 @@ implementation
 uses
   Vcl.Lang,
   Vcl.Forms,
-  SCLabels,
-  SCPanel,
+  Vcl.Labels,
+  Vcl.Panel,
   Vcl.PivotValueDlg,
   Vcl.Themes,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 {$REGION 'TPivotAreaBox'}

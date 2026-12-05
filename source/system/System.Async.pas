@@ -446,9 +446,9 @@ uses
   System.SyncObjs,
   System.Global,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   System.ThreadPoolExt,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 type

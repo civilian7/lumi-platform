@@ -23,7 +23,7 @@ uses
   Vcl.Controls,
   System.Async,
   Vcl.TitleBarCtrls,
-  SCForm,
+  Vcl.Form,
   Vcl.ShellLogin;
 {$ENDREGION}
 
@@ -157,18 +157,18 @@ uses
   System.Character,
   System.UITypes,
   Vcl.Graphics,
-  SCBase,
-  SCButtons,
-  SCButtonTypes,     { bvSubtle }
+  Vcl.ControlBase,
+  Vcl.Buttons,
+  Vcl.ButtonTypes,     { bvSubtle }
   Vcl.Direct2D,
-  SCHintWindow,      { SCHintText }
-  SCLabels,
-  SCPanel,
+  Vcl.HintWindow,      { SCHintText }
+  Vcl.Labels,
+  Vcl.Panel,
   Vcl.PopupControl,
   Vcl.Themes,
-  SCUtils,           { SCShellExecute }
+  System.Utils,           { SCShellExecute }
   Vcl.Lang,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 { 아바타 머리글자 — 이름의 첫 글자. 주의: UTF-16 한 단위가 아니라 한 글자다 — 확장 한자·이모지로 시작하면 서로게이트
@@ -278,7 +278,7 @@ begin
   FLive.Alive := False;
 
   { 주의: 항목이 이 객체의 메서드(OnClick)를 쥐고 있다 — 걷는다. 폼이 파괴 중이어도 된다: 폼은 캡션
-    항목 컬렉션을 소유 컴포넌트보다 <b>뒤에</b> 풀고(SCForm 소멸자), 캡션바는 제 소멸자에서 컬렉션의
+    항목 컬렉션을 소유 컴포넌트보다 <b>뒤에</b> 풀고(Vcl.Form 소멸자), 캡션바는 제 소멸자에서 컬렉션의
     변경 통지를 끊는다(Vcl.TitleBarCtrls 소멸자) — 어느 차례로 풀려도 해제된 것을 부르지 않는다. }
   if Assigned(FItem) then
   begin

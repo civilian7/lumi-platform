@@ -41,8 +41,8 @@ uses
   Net.Json,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
-  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, Vcl.FormFile,
-  SCButtons;
+  Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.FormFile,
+  Vcl.Buttons;
 
 type
   { the REGPROCS export of a package (doc\DYNAMIC_PACKAGES.md) }
@@ -453,7 +453,7 @@ begin
       for var FileName in FileArguments do
       begin
         var Text := ReadUtf8(FileName);
-        var Surface := UI.Forms.TForm.Create(nil);
+        var Surface := Vcl.Base.Forms.TForm.Create(nil);
         try
           var Designed := TDesignedForm.Create(Surface, Text, FileName, BaseFormTexts(FileName, Text));
           try
@@ -492,7 +492,7 @@ begin
     for var FileName in FileArguments do
     begin
       var Text := ReadUtf8(FileName);
-      var Surface := UI.Forms.TForm.Create(nil);
+      var Surface := Vcl.Base.Forms.TForm.Create(nil);
       try
         var Designed := TDesignedForm.Create(Surface, Text, FileName, BaseFormTexts(FileName, Text));
         try

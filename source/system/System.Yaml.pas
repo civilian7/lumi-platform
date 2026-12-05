@@ -284,8 +284,8 @@ implementation
 uses
   System.Math,
   System.Character,
-  SCUtils,
-  SCLog,
+  System.Utils,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

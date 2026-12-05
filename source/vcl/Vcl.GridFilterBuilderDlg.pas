@@ -2,11 +2,11 @@
 ///   필터 조건 트리를 편집하는 모달 다이얼로그.
 /// </summary>
 /// <remarks>
-///   주의: 모델(<see cref="Vcl.GridFilterBuilder"/>)과 별도 유닛이다 — <c>SCGrid.pas</c> 가
+///   주의: 모델(<see cref="Vcl.GridFilterBuilder"/>)과 별도 유닛이다 — <c>Vcl.Grid.pas</c> 가
 ///   <c>FilterTree</c> 프로퍼티 때문에 <c>Vcl.GridFilterBuilder</c> 를 interface 에서 참조하는데,
 ///   이 다이얼로그는 트리 표시에 <c>TTreeList</c>(<c>Vcl.TreeList</c> 유닛, 내부적으로
-///   <c>SCGrid</c> 를 참조)가 필요하다. 두 다이얼로그 유닛을 하나로 합치면
-///   <c>SCGrid → Vcl.GridFilterBuilder → Vcl.TreeList → SCGrid</c> 순환 참조(F2047)가 난다.
+///   <c>Vcl.Grid</c> 를 참조)가 필요하다. 두 다이얼로그 유닛을 하나로 합치면
+///   <c>Vcl.Grid → Vcl.GridFilterBuilder → Vcl.TreeList → Vcl.Grid</c> 순환 참조(F2047)가 난다.
 /// </remarks>
 unit Vcl.GridFilterBuilderDlg;
 
@@ -18,14 +18,14 @@ uses
   System.SysUtils,
   Vcl.Controls,
   Vcl.Forms,
-  SCButtons,
-  SCComboBox,
+  Vcl.Buttons,
+  Vcl.ComboBox,
   Vcl.DialogFooter,
-  SCEdit,
-  SCForm,
+  Vcl.Edit,
+  Vcl.Form,
   Vcl.GridFilterBuilder,
-  SCLabels,
-  SCPanel,
+  Vcl.Labels,
+  Vcl.Panel,
   Vcl.TreeList;
 {$ENDREGION}
 
@@ -124,9 +124,9 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  SCGrid,      // goSorting — TTreeList 이 재공개한 Options 의 원 타입
+  Vcl.Grid,      // goSorting — TTreeList 이 재공개한 Options 의 원 타입
   Vcl.Lang,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 {$R *.dfm}

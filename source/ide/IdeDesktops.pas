@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -59,7 +59,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Net.Json, Vcl.Dock.Manager, SCJson, SCListBox, SCComboBox, Vcl.Lang,
+  System.IOUtils, System.Math, Net.Json, Vcl.Dock.Manager, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, Vcl.Lang,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -148,7 +148,7 @@ end;
 
 procedure TIdeDesktops.SaveDesktop(const AName: string);
 begin
-  if UI.Forms.Application.Unattended or (Trim(AName) = '') then
+  if Vcl.Base.Forms.Application.Unattended or (Trim(AName) = '') then
     Exit;
   ForceDirectories(DesktopFolder);
   TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
@@ -327,7 +327,7 @@ end;
 
 procedure TIdeDesktops.SaveProjectDesktop;
 begin
-  if LoadingDesktop or UI.Forms.Application.Unattended or (Shell.FFolder = '') then
+  if LoadingDesktop or Vcl.Base.Forms.Application.Unattended or (Shell.FFolder = '') then
     Exit;
   try
     ForceDirectories(ExtractFilePath(ProjectDesktopFile));
@@ -339,7 +339,7 @@ end;
 
 procedure TIdeDesktops.LoadProjectDesktop;
 begin
-  if UI.Forms.Application.Unattended or (Shell.FFolder = '') then
+  if Vcl.Base.Forms.Application.Unattended or (Shell.FFolder = '') then
     Exit;
   if FileExists(ProjectDesktopFile) then
     ApplyDesktopJson(TFile.ReadAllText(ProjectDesktopFile, TEncoding.UTF8))

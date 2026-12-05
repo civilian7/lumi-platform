@@ -39,7 +39,7 @@ interface
 uses
   System.Classes,
   Vcl.ButtonEdit,
-  SCFrame;
+  Vcl.Frame;
 {$ENDREGION}
 
 type

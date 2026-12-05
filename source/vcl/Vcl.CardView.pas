@@ -21,12 +21,12 @@ uses
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
   Vcl.Controls,
-  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
+  Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -202,11 +202,11 @@ uses
   System.SysUtils,
   System.Math,
   Vcl.Themes,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TCardGetValueEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 TCardGetValueEvent 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TCardGetValueAdapter = class(TComponent)
   public
     Proc: TCardGetValueProc;

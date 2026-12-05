@@ -34,7 +34,7 @@ function SlideFxNames: TArray<string>;
 implementation
 
 uses
-  SCDllLoader;
+  System.DllLoader;
 
 function SlideFxNames: TArray<string>;
 begin
@@ -60,7 +60,7 @@ begin
 end;
 
 initialization
-  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(SCDllLoader.InstallFallbackAt).
+  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
 
 finalization

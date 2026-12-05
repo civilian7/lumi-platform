@@ -85,10 +85,10 @@ uses
   System.Actions,
   Vcl.ActnList,
   Vcl.Menus,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
-  SCBar,
-  SCUIAProvider;
+  Vcl.Bar,
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 function SCHelpAutoKey(AControl: TControl): string;

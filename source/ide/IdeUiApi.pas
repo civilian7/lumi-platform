@@ -12,7 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, SCBar;
+  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Bar;
 {$ENDREGION}
 
 type
@@ -48,7 +48,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Controls, SCJson, Net.Json, SCListBox, SCTreeView, Vcl.Dock.Panel, Vcl.Dock.Host, SCStatusBar, UI.Commands,
+  Vcl.Controls, System.JsonDataObjects, Net.Json, Vcl.ListBox, Vcl.TreeView, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.StatusBar, Vcl.Commands,
   Vcl.Events, IdeMenus, IdeShell;
 {$ENDREGION}
 

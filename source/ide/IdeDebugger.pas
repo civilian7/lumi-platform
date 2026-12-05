@@ -6,8 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Timers,
-  Net.Json, SCJson, System.Process, SCTreeView, SCListBox, SCPanel, Vcl.Tabs, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.Timers,
+  Net.Json, System.JsonDataObjects, System.Process, Vcl.TreeView, Vcl.ListBox, Vcl.Panel, Vcl.Tabs, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll,
   Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -161,8 +161,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, Win32.System.Threading, Vcl.Events, SCMemo, SCEdit, Vcl.Samples.Spin, SCLabels, SCCheckControls, Vcl.Lang,
-  SCInputDialog, IdeShell, IdeStrings, IdeMenus;
+  System.UITypes, Win32.System.Threading, Vcl.Events, Vcl.Memo, Vcl.Edit, Vcl.Samples.Spin, Vcl.Labels, Vcl.CheckControls, Vcl.Lang,
+  Vcl.InputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 { the placeholder child: a node that has members shows its expander before they are read }
@@ -766,7 +766,7 @@ end;
 procedure TIdeDebugger.WatchTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
 begin
   { the rows rebuilt once the tab is chosen }
-  UI.Forms.Queue(procedure begin RefreshWatches; end);
+  Vcl.Base.Forms.Queue(procedure begin RefreshWatches; end);
 end;
 
 procedure TIdeDebugger.MoveWatchToGroup(const AExpression, AGroup: string);

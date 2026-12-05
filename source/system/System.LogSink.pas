@@ -30,7 +30,7 @@ uses
   System.Classes,
   System.SyncObjs,
 
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const
@@ -153,7 +153,7 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
 
-  SCJson,
+  System.JsonDataObjects,
   System.LogContext;
 {$ENDREGION}
 
@@ -596,7 +596,7 @@ begin
   // 주의: <b>필드 매핑은 이 한 곳에만 둔다</b>(설계 §4.4). 나중에 OTLP 로 옮길 때 이 표만 본다.
   //   OTel Logs Data Model 을 짧은 키로: Timestamp→ts · SeverityText→lvl · Body→msg ·
   //   TraceId→trace_id · SpanId→span_id.
-  // 주의: <b>SCJson 을 쓴다.</b> RTL System.JSON 은 비ASCII 를 전부 \uXXXX 로 바꿔 한글 한
+  // 주의: <b>System.JsonDataObjects 을 쓴다.</b> RTL System.JSON 은 비ASCII 를 전부 \uXXXX 로 바꿔 한글 한
   //   글자가 여섯 자가 된다 — 파일이 부풀고 사람이 못 읽는다.
   var LDoc := TJsonObject.Create;
   try
@@ -634,7 +634,7 @@ end;
 
 procedure TLogSink.HandleEntry(const AEntry: TLogEntry);
 begin
-  // 주의: <b>최상단을 통째로 감싼다.</b> SCLog 의 구독자 호출부에는 except 가 없어서,
+  // 주의: <b>최상단을 통째로 감싼다.</b> System.Log 의 구독자 호출부에는 except 가 없어서,
   //   여기서 예외가 새면 Log 을 부른 업무 코드로 올라가고 뒤의 구독자도 건너뛴다.
   // 주의: <b>방어가 두 겹인 것은 일부러다</b>(여기와 <c>WriteNow</c>). 되돌림 시험 결과
   //   <b>한 겹만 빼면 테스트가 잡지 못하고</b> 두 겹을 다 빼야

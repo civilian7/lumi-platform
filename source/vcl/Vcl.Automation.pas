@@ -1,0 +1,677 @@
+unit Vcl.Automation;
+
+{ UI Automation (UIA) for the windowless controls: screen readers, test and
+  RPA tools see every control of a form as an element, by its component name
+  (AutomationId = the name in the .form file), its kind and its caption, and
+  can press buttons (Invoke) and set and read edits (Value).
+
+  Windows 10+ UIA only: no MSAA (IAccessible) bridge - UIA serves MSAA clients
+  itself.
+
+  The form's window answers WM_GETOBJECT with the root element; each control
+  gets an element when a client first reaches it (TControl.AutomationProvider).
+  What an element reports comes from the control's Automation* methods, so a
+  new component describes itself by overriding them.
+
+  Threads: UIA calls arrive on UIA's own threads. Reads hold UILock (the
+  control cannot go away meanwhile) and call no UIA function while holding it;
+  actions (Invoke, SetValue, SetFocus) are queued to the UI thread. Once a
+  control is destroyed its element answers ElementGone. }
+
+interface
+
+var
+  { diagnostics: WM_GETOBJECT seen, root elements handed out, the last lParam }
+  AutomationRequests, AutomationRootsServed, AutomationFocusCalls: Integer;
+  AutomationLastObjectId: NativeInt;
+
+{ Before the UI thread leaves its COM apartment: UIA drops every element. }
+procedure AutomationShutdown;
+
+implementation
+
+uses
+  SysUtils, Classes, Types, Win32.Foundation, Win32.System.Com, Win32.System.Ole, Win32.System.Variant,
+  Win32.Graphics.Gdi, Win32.UI.WindowsAndMessaging, Win32.UI.Accessibility, Vcl.Base.Controls, Vcl.Base.Forms;
+
+const
+  UIA_E_ELEMENTNOTENABLED = HRESULT($80040200);
+  ElementGone = HRESULT($80040201);   { UIA_E_ELEMENTNOTAVAILABLE }
+  FrameworkName = 'Lumi';
+
+type
+  TElement = class;
+
+  { the element object behind a control's AutomationProvider }
+  IElement = interface
+    ['{6B1E0F2A-3C4D-4E5F-9A8B-7C6D5E4F3A21}']
+    function Element: TElement;
+  end;
+
+  TElement = class(TInterfacedObject, IElement, IRawElementProviderSimple, IRawElementProviderFragment)
+  protected
+    FControl: TControl;   // nil once the control is gone; read and cleared under UILock
+    FId: Integer;
+    function Alive(out AControl: TControl): Boolean;
+  public
+    constructor Create(AControl: TControl);
+    function Element: TElement;
+    { IRawElementProviderSimple }
+    function get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
+    function GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
+    function GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT_): HRESULT; stdcall;
+    function get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall; virtual;
+    { IRawElementProviderFragment }
+    function Navigate(aDirection: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+    function GetRuntimeId(pRetVal: PPSAFEARRAY): HRESULT; stdcall; virtual;
+    function get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
+    function GetEmbeddedFragmentRoots(pRetVal: PPSAFEARRAY): HRESULT; stdcall;
+    function SetFocus: HRESULT; stdcall;
+    function get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
+  end;
+
+  { The form: the window's element, hit testing and focus. }
+  TRootElement = class(TElement, IRawElementProviderFragmentRoot)
+  public
+    { the window's own provider: UIA merges it with this element }
+    function get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall; override;
+    { a fragment root takes the window's runtime id }
+    function GetRuntimeId(pRetVal: PPSAFEARRAY): HRESULT; stdcall; override;
+    function ElementProviderFromPoint(x: Double; y: Double; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+    function GetFocus(out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+  end;
+
+  TInvokePattern = class(TInterfacedObject, IInvokeProvider)
+    FElement: TElement;
+    FKeep: IInterface;
+    constructor Create(AElement: TElement);
+    function Invoke: HRESULT; stdcall;
+  end;
+
+  TValuePattern = class(TInterfacedObject, IValueProvider)
+    FElement: TElement;
+    FKeep: IInterface;
+    constructor Create(AElement: TElement);
+    function SetValue(aVal: PWSTR): HRESULT; stdcall;
+    function get_Value(out pRetVal: BSTR): HRESULT; stdcall;
+    function get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
+  end;
+
+var
+  GNextId: Integer;
+
+{ ---- VARIANT, by its x64 layout: vt at 0, the value at 8 ---- }
+
+procedure VarClear(out V: VARIANT_);
+begin
+  FillChar(V, SizeOf(V), 0);
+end;
+
+procedure VarStr(out V: VARIANT_; const S: string);
+begin
+  VarClear(V);
+  PWord(@V)^ := Word(VT_BSTR);
+  PPointer(PByte(@V) + 8)^ := SysAllocString(PWideChar(UnicodeString(S)));
+end;
+
+procedure VarInt(out V: VARIANT_; I: Integer);
+begin
+  VarClear(V);
+  PWord(@V)^ := Word(VT_I4);
+  PInteger(PByte(@V) + 8)^ := I;
+end;
+
+procedure VarBool(out V: VARIANT_; B: Boolean);
+begin
+  VarClear(V);
+  PWord(@V)^ := Word(VT_BOOL);
+  if B then PSmallInt(PByte(@V) + 8)^ := -1 else PSmallInt(PByte(@V) + 8)^ := 0;
+end;
+
+{ ---- elements ---- }
+
+function TopWindow(AControl: TControl): TWinControl;
+begin
+  while Assigned(AControl.Parent) do
+    AControl := AControl.Parent;
+  if AControl is TWinControl then Result := TWinControl(AControl) else Result := nil;
+end;
+
+{ The element of a control, made on first use. Caller holds UILock. }
+function ElementOf(AControl: TControl): TElement;
+begin
+  if not Assigned(AControl.AutomationProvider) then
+  begin
+    if (AControl is TWinControl) and not Assigned(AControl.Parent) then
+      AControl.AutomationProvider := TRootElement.Create(AControl) as IRawElementProviderSimple
+    else
+      AControl.AutomationProvider := TElement.Create(AControl) as IRawElementProviderSimple;
+  end;
+  Result := (AControl.AutomationProvider as IElement).Element;
+end;
+
+function Fragment(AControl: TControl): IRawElementProviderFragment;
+begin
+  if Assigned(AControl) then
+    Result := ElementOf(AControl) as IRawElementProviderFragment
+  else
+    Result := nil;
+end;
+
+function ControlTypeOf(AKind: TAutomationKind): Integer;
+begin
+  case AKind of
+    akPane: Result := UIA_PaneControlTypeId;
+    akText: Result := UIA_TextControlTypeId;
+    akButton: Result := UIA_ButtonControlTypeId;
+    akEdit: Result := UIA_EditControlTypeId;
+    akDataGrid: Result := UIA_DataGridControlTypeId;
+    akWindow: Result := UIA_WindowControlTypeId;
+    akTitleBar: Result := UIA_TitleBarControlTypeId;
+  else
+    Result := UIA_CustomControlTypeId;
+  end;
+end;
+
+constructor TElement.Create(AControl: TControl);
+begin
+  inherited Create;
+  FControl := AControl;
+  FId := AtomicIncrement(GNextId);
+end;
+
+function TElement.Element: TElement;
+begin
+  Result := Self;
+end;
+
+function TElement.Alive(out AControl: TControl): Boolean;
+begin
+  AControl := FControl;
+  Result := Assigned(AControl);
+end;
+
+function TElement.get_ProviderOptions(out pRetVal: ProviderOptions): HRESULT; stdcall;
+begin
+  { calls arrive on the UI thread (its COM apartment), as with WPF and WinForms }
+  pRetVal := ProviderOptions(Cardinal(ProviderOptions_ServerSideProvider) or Cardinal(ProviderOptions_UseComThreading));
+  Result := S_OK;
+end;
+
+function TElement.GetPatternProvider(patternId: UIA_PATTERN_ID; out pRetVal: IUnknown): HRESULT; stdcall;
+var
+  C: TControl;
+  V: string;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    if (patternId = UIA_InvokePatternId) and C.AutomationCanInvoke then
+      pRetVal := TInvokePattern.Create(Self) as IInvokeProvider
+    else if (patternId = UIA_ValuePatternId) and C.AutomationValue(V) then
+      pRetVal := TValuePattern.Create(Self) as IValueProvider;
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+function TElement.GetPropertyValue(propertyId: UIA_PROPERTY_ID; out pRetVal: VARIANT_): HRESULT; stdcall;
+var
+  C: TControl;
+begin
+  VarClear(pRetVal);
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    case propertyId of
+      UIA_ControlTypePropertyId: VarInt(pRetVal, ControlTypeOf(C.AutomationKind));
+      UIA_NamePropertyId: if C.AutomationName <> '' then VarStr(pRetVal, C.AutomationName);
+      UIA_AutomationIdPropertyId: if C.Name <> '' then VarStr(pRetVal, C.Name);
+      UIA_ClassNamePropertyId: VarStr(pRetVal, string(C.ClassName));
+      UIA_FrameworkIdPropertyId: VarStr(pRetVal, FrameworkName);
+      UIA_HelpTextPropertyId: if C.Hint <> '' then VarStr(pRetVal, C.Hint);
+      UIA_IsEnabledPropertyId: VarBool(pRetVal, C.Enabled);
+      UIA_IsKeyboardFocusablePropertyId: VarBool(pRetVal, C.CanFocus);
+      UIA_HasKeyboardFocusPropertyId: VarBool(pRetVal, C.Focused);
+      UIA_IsOffscreenPropertyId: VarBool(pRetVal, not C.Visible);
+    end;
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+function TElement.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+begin
+  Pointer(pRetVal) := nil;
+  Result := S_OK;
+end;
+
+function TElement.Navigate(aDirection: NavigateDirection; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+
+  function VisibleChild(AParent: TControl; AFirst: Boolean): TControl;
+  var
+    I: Integer;
+  begin
+    Result := nil;
+    if AFirst then
+    begin
+      for I := 0 to AParent.ChildCount - 1 do
+        if AParent.Children[I].Visible then Exit(AParent.Children[I]);
+    end
+    else
+      for I := AParent.ChildCount - 1 downto 0 do
+        if AParent.Children[I].Visible then Exit(AParent.Children[I]);
+  end;
+
+  function Sibling(C: TControl; AStep: Integer): TControl;
+  var
+    P: TControl;
+    I: Integer;
+  begin
+    Result := nil;
+    P := C.Parent;
+    if not Assigned(P) then
+      Exit;
+    I := 0;
+    while (I < P.ChildCount) and (P.Children[I] <> C) do Inc(I);
+    Inc(I, AStep);
+    while (I >= 0) and (I < P.ChildCount) do
+    begin
+      if P.Children[I].Visible then Exit(P.Children[I]);
+      Inc(I, AStep);
+    end;
+  end;
+
+var
+  C, T: TControl;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    T := nil;
+    case aDirection of
+      NavigateDirection_Parent: T := C.Parent;
+      NavigateDirection_NextSibling: T := Sibling(C, 1);
+      NavigateDirection_PreviousSibling: T := Sibling(C, -1);
+      NavigateDirection_FirstChild: T := VisibleChild(C, True);
+      NavigateDirection_LastChild: T := VisibleChild(C, False);
+    end;
+    pRetVal := Fragment(T);
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+function TElement.GetRuntimeId(pRetVal: PPSAFEARRAY): HRESULT; stdcall;
+var
+  A: PSAFEARRAY;
+  I, V: Integer;
+begin
+  pRetVal^ := nil;
+  A := SafeArrayCreateVector(VT_I4, 0, 2);
+  if A = nil then
+    Exit(E_OUTOFMEMORY);
+  I := 0; V := UiaAppendRuntimeId;
+  SafeArrayPutElement(A^, @I, @V);
+  I := 1; V := FId;
+  SafeArrayPutElement(A^, @I, @V);
+  pRetVal^ := A;
+  Result := S_OK;
+end;
+
+function TElement.get_BoundingRectangle(out pRetVal: UiaRect): HRESULT; stdcall;
+var
+  C: TControl;
+  W: TWinControl;
+  X, Y, S: Single;
+  P: TPoint;
+  H: HWND;
+begin
+  FillChar(pRetVal, SizeOf(pRetVal), 0);
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    W := TopWindow(C);
+    if not Assigned(W) or (W.Handle = 0) then
+      Exit(S_OK);
+    C.WindowOrigin(X, Y);
+    S := W.Scale;
+    H := W.Handle;
+    pRetVal.width := C.Width * S;
+    pRetVal.height := C.Height * S;
+  finally
+    UIUnlock;
+  end;
+  P := Point(0, 0);
+  ClientToScreen(H, P);
+  pRetVal.left := P.X + X * S;
+  pRetVal.top := P.Y + Y * S;
+  Result := S_OK;
+end;
+
+function TElement.GetEmbeddedFragmentRoots(pRetVal: PPSAFEARRAY): HRESULT; stdcall;
+begin
+  pRetVal^ := nil;
+  Result := S_OK;
+end;
+
+function TElement.SetFocus: HRESULT; stdcall;
+var
+  Keep: IInterface;
+  E: TElement;
+begin
+  AtomicIncrement(AutomationFocusCalls);
+  Keep := Self as IRawElementProviderSimple;
+  E := Self;
+  Queue(procedure
+    begin
+      UILock;
+      try
+        if Assigned(E.FControl) and E.FControl.CanFocus then
+          E.FControl.SetFocus;
+      finally
+        UIUnlock;
+      end;
+      Keep := nil;
+    end);
+  Result := S_OK;
+end;
+
+function TElement.get_FragmentRoot(out pRetVal: IRawElementProviderFragmentRoot): HRESULT; stdcall;
+var
+  C: TControl;
+  W: TWinControl;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    W := TopWindow(C);
+    if Assigned(W) then
+      pRetVal := ElementOf(W) as IRawElementProviderFragmentRoot;
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+{ ---- the form ---- }
+
+function TRootElement.get_HostRawElementProvider(out pRetVal: IRawElementProviderSimple): HRESULT; stdcall;
+var
+  C: TControl;
+  H: HWND;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    H := TWinControl(C).Handle;
+  finally
+    UIUnlock;
+  end;
+  Result := UiaHostProviderFromHwnd(H, pRetVal);
+end;
+
+function TRootElement.GetRuntimeId(pRetVal: PPSAFEARRAY): HRESULT; stdcall;
+begin
+  pRetVal^ := nil;
+  Result := S_OK;
+end;
+
+function TRootElement.ElementProviderFromPoint(x: Double; y: Double; out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+var
+  C: TControl;
+  W: TWinControl;
+  P: TPoint;
+  H: HWND;
+  S: Single;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    W := TWinControl(C);
+    H := W.Handle;
+    S := W.Scale;
+  finally
+    UIUnlock;
+  end;
+  P := Point(Round(x), Round(y));
+  ScreenToClient(H, P);
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    pRetVal := Fragment(C.ControlAt(P.X / S, P.Y / S));
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+function TRootElement.GetFocus(out pRetVal: IRawElementProviderFragment): HRESULT; stdcall;
+var
+  C: TControl;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not Alive(C) then
+      Exit(ElementGone);
+    pRetVal := Fragment(TWinControl(C).FocusedControl);
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+{ ---- patterns ---- }
+
+constructor TInvokePattern.Create(AElement: TElement);
+begin
+  inherited Create;
+  FElement := AElement;
+  FKeep := AElement as IRawElementProviderSimple;
+end;
+
+function TInvokePattern.Invoke: HRESULT; stdcall;
+var
+  C: TControl;
+  E: TElement;
+  Keep: IInterface;
+begin
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    if not C.Enabled then
+      Exit(UIA_E_ELEMENTNOTENABLED);
+  finally
+    UIUnlock;
+  end;
+  { asynchronous, as UIA expects: the client is not blocked by the handler }
+  E := FElement;
+  Keep := FKeep;
+  Queue(procedure
+    begin
+      if Assigned(E.FControl) and E.FControl.Enabled then
+      begin
+        if UiaClientsAreListening then
+          UiaRaiseAutomationEvent(Keep as IRawElementProviderSimple, UIA_Invoke_InvokedEventId);
+        E.FControl.AutomationInvoke;
+      end;
+      Keep := nil;
+    end);
+  Result := S_OK;
+end;
+
+constructor TValuePattern.Create(AElement: TElement);
+begin
+  inherited Create;
+  FElement := AElement;
+  FKeep := AElement as IRawElementProviderSimple;
+end;
+
+function TValuePattern.SetValue(aVal: PWSTR): HRESULT; stdcall;
+var
+  C: TControl;
+  E: TElement;
+  Keep: IInterface;
+  S: string;
+begin
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    if not C.Enabled then
+      Exit(UIA_E_ELEMENTNOTENABLED);
+    if C.AutomationReadOnly then
+      Exit(E_ACCESSDENIED);
+  finally
+    UIUnlock;
+  end;
+  S := string(UnicodeString(aVal));
+  E := FElement;
+  Keep := FKeep;
+  Queue(procedure
+    begin
+      if Assigned(E.FControl) then
+        E.FControl.SetAutomationValue(S);
+      Keep := nil;
+    end);
+  Result := S_OK;
+end;
+
+function TValuePattern.get_Value(out pRetVal: BSTR): HRESULT; stdcall;
+var
+  C: TControl;
+  V: string;
+begin
+  Pointer(pRetVal) := nil;
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    C.AutomationValue(V);
+  finally
+    UIUnlock;
+  end;
+  pRetVal := SysAllocString(PWideChar(UnicodeString(V)));
+  Result := S_OK;
+end;
+
+function TValuePattern.get_IsReadOnly(out pRetVal: BOOL): HRESULT; stdcall;
+var
+  C: TControl;
+begin
+  UILock;
+  try
+    if not FElement.Alive(C) then
+      Exit(ElementGone);
+    pRetVal := C.AutomationReadOnly;
+  finally
+    UIUnlock;
+  end;
+  Result := S_OK;
+end;
+
+procedure AutomationShutdown;
+begin
+  AutomationGetObject := nil;
+  AutomationNotify := nil;
+  UiaDisconnectAllProviders;
+end;
+
+{ ---- hooks ---- }
+
+function AnswerGetObject(AWindow: TWinControl; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean;
+var
+  Root: IRawElementProviderSimple;
+begin
+  AResult := 0;
+  AtomicIncrement(AutomationRequests);
+  AutomationLastObjectId := ALParam;
+  Result := Int32(ALParam) = Int32(UiaRootObjectId);
+  if not Result then
+    Exit;
+  UILock;
+  try
+    Root := ElementOf(AWindow) as IRawElementProviderSimple;
+  finally
+    UIUnlock;
+  end;
+  AResult := UiaReturnRawElementProvider(AWindow.Handle, AWParam, ALParam, Root);
+  AtomicIncrement(AutomationRootsServed);
+end;
+
+procedure Notify(AControl: TControl; AWhat: Integer);
+var
+  P: IRawElementProviderSimple;
+  E: TElement;
+  Old, New: VARIANT_;
+  V: string;
+begin
+  case AWhat of
+    anGone:
+      begin
+        { the caller (TControl.Destroy) holds UILock: cut the link now, tell UIA later }
+        if not Assigned(AControl.AutomationProvider) then
+          Exit;
+        P := AControl.AutomationProvider as IRawElementProviderSimple;
+        E := (P as IElement).Element;
+        E.FControl := nil;
+        if GetCurrentThreadId = MainThreadID then
+          UiaDisconnectProvider(P)
+        else
+          try
+            Queue(procedure begin UiaDisconnectProvider(P); P := nil; end);
+          except
+            { no window left to run it on: the process is ending }
+          end;
+      end;
+    anFocus:
+      if UiaClientsAreListening then
+      begin
+        UILock;
+        try
+          P := ElementOf(AControl) as IRawElementProviderSimple;
+        finally
+          UIUnlock;
+        end;
+        UiaRaiseAutomationEvent(P, UIA_AutomationFocusChangedEventId);
+      end;
+    anValue:
+      if UiaClientsAreListening and Assigned(AControl.AutomationProvider) then
+      begin
+        P := AControl.AutomationProvider as IRawElementProviderSimple;
+        AControl.AutomationValue(V);
+        VarClear(Old);
+        VarStr(New, V);
+        UiaRaiseAutomationPropertyChangedEvent(P, UIA_ValueValuePropertyId, Old, New);
+        SysFreeString(PPointer(PByte(@New) + 8)^);
+      end;
+  end;
+end;
+
+initialization
+  AutomationGetObject := AnswerGetObject;
+  AutomationNotify := Notify;
+
+finalization
+  AutomationGetObject := nil;
+  AutomationNotify := nil;
+
+end.

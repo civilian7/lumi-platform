@@ -16,11 +16,11 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCEdit,
-  SCUIAProvider,
-  SCColor;
+  Vcl.Edit,
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -231,8 +231,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCStyle,
-  SCUIAutomation,   { UIA_ValueValuePropertyId }
+  Vcl.Style,
+  Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Themes;
 {$ENDREGION}
 
@@ -760,7 +760,7 @@ begin
     end;
 
     { × — 호버 시에만 진하게. 늘 진하면 알약보다 지우기 버튼이 먼저 눈에 띈다.
-      글리프 통합 규칙 3 — 손으로 그린 X 대신 공용 D2D.DrawClose 사용(Vcl.Dock.Panel/SCGrid 와
+      글리프 통합 규칙 3 — 손으로 그린 X 대신 공용 D2D.DrawClose 사용(Vcl.Dock.Panel/Vcl.Grid 와
       동일 헬퍼).
       주의: 크기는 팔 길이를 먼저 스케일한 뒤 2배 한다. MulDiv(6, PPI, 96) 로 구하면 DrawClose 가
       내부에서 다시 div 2 를 해 이중 반올림이 생긴다 — 150%(PPI 144)에서 팔이 5 가 아니라 4 가

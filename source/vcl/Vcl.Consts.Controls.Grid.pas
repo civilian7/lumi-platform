@@ -15,7 +15,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCGrid,
+  Vcl.Grid,
   Vcl.GridCommands,
   Vcl.GridFilterBuilder,
   Vcl.TreeList;
@@ -91,7 +91,7 @@ end;
 procedure Register;
 begin
   FillTables;
-  SCRegisterResStrings('SCGrid', CSCGridItems);
+  SCRegisterResStrings('Vcl.Grid', CSCGridItems);
   SCRegisterResStrings('Vcl.GridCommands', CSCGridCommandsItems);
   SCRegisterResStrings('Vcl.GridFilterBuilder', CSCGridFilterBuilderItems);
   SCRegisterResStrings('Vcl.TreeList', CSCTreeListItems);

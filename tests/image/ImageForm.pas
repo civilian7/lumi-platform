@@ -3,7 +3,7 @@ unit ImageForm;
 interface
 
 uses
-  Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, Vcl.FormFile;
+  Classes, Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.FormFile;
 
 type
   TImageForm = class(TForm)

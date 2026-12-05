@@ -15,12 +15,12 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCButtons,
-  SCListBox,
-  SCUIAProvider,
-  SCColor;
+  Vcl.Buttons,
+  Vcl.ListBox,
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -211,8 +211,8 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCStyle,
-  SCUIAutomation,   { UIA_ValueValuePropertyId }
+  Vcl.Style,
+  Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Themes;
 {$ENDREGION}
 

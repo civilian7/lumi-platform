@@ -8,12 +8,12 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
-  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
-  UI.Forms, UI.StdCtrls, UI.ExtCtrls, Vcl.Designer, Vcl.Timers, Net.Json, SCJson, SCTreeView, SCMemo, SCListBox,
-  SCPageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, SCPanel, SCComboBox, SCEdit, Insight.Outline, Vcl.Tabs,
-  Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, SCBar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
-  Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, SCStatusBar, SCImageBox,
-  LumiPe, SCRadioGroup, SCActionTargets, SCCheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
+  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, Vcl.Base.Graphics,
+  Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, Net.Json, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
+  Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
+  Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
+  LumiPe, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
@@ -67,7 +67,7 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
-  { TPopupMenu's and TMenuBar's editor (SCBar): the items, in the collection editor - the left list the items
+  { TPopupMenu's and TMenuBar's editor (Vcl.Bar): the items, in the collection editor - the left list the items
     of one level, the right their properties, an item's Items the level under it (Delphi's Menu Designer, its
     first verb: a double click too) }
   TMenuEditor = class(TComponentEditor)
@@ -133,11 +133,11 @@ type
   end;
 
   { the self-test's frame and a form it is placed on: the frame's own file read where it is placed }
-  TCheckFrame = class(UI.ExtCtrls.TFrame)
+  TCheckFrame = class(Vcl.Base.ExtCtrls.TFrame)
   published
-    FrameEdit: SCEdit.TEdit;
+    FrameEdit: Vcl.Edit.TEdit;
   end;
-  TCheckFrameHost = class(UI.Forms.TForm)
+  TCheckFrameHost = class(Vcl.Base.Forms.TForm)
   published
     PlacedFrame: TCheckFrame;
   end;
@@ -160,22 +160,22 @@ type
   { a dock panel's own items in its menu (the docking items come after them) }
   TPanelMenuBuild = reference to procedure(APopup: TPopupMenu);
 
-  { the IDE's caption bar (UI.Forms' own title bar, the window's top): the caption on the left, the IDE's buttons
+  { the IDE's caption bar (Vcl.Base.Forms' own title bar, the window's top): the caption on the left, the IDE's buttons
     (command search, notifications, language, theme) to the left of the window buttons }
-  TIdeTitleBar = class(UI.Forms.TTitleBar)
+  TIdeTitleBar = class(Vcl.Base.Forms.TTitleBar)
   protected
     procedure LayoutChildren; override;
-    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
   public
     { left to right }
-    Tools: TArray<UI.Controls.TControl>;
+    Tools: TArray<Vcl.Base.Controls.TControl>;
   end;
 
   { a button of the caption bar (the platform's, styled by CSS: Button.title-tool in data\ide.css): an icon of
     Segoe Fluent Icons, a text, or the text with the icon after it }
-  TIdeTitleTool = class(UI.Forms.TTitleBarButton)
+  TIdeTitleTool = class(Vcl.Base.Forms.TTitleBarButton)
   protected
-    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+    procedure Paint(ACanvas: Vcl.Base.Graphics.TCanvas); override;
   public
     Glyph: string;
   end;
@@ -684,7 +684,7 @@ type
     { the Size dialog's: 0 no change, 1 shrink to smallest, 2 grow to largest, 3 the value }
     procedure ApplySize(AWidthHow: Integer; AWidth: Single; AHeightHow: Integer; AHeight: Single);
     { the tab stops of a container in their tab order, and that order set }
-    function TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
+    function TabStops(AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
@@ -981,7 +981,7 @@ function SourceLanguageOf(const AFileName: string): Integer;
 function SplitArguments(const AText: string): TArray<string>;
 function VersionNewer(const ATag, ACurrent: string): Boolean;
 procedure SplashStep(ASplash: TIdeSplash; const AText: string);
-function FindDockSplitter(AParent: UI.Controls.TControl): TDockSplitter;
+function FindDockSplitter(AParent: Vcl.Base.Controls.TControl): TDockSplitter;
 { AText in AList, case ignored }
 function IsListed(const AText: string; const AList: TArray<string>): Boolean;
 procedure DelphiOverOptions(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>; var AOptions: TIdeOptions);
@@ -991,15 +991,15 @@ implementation
 
 {$REGION 'uses'}
 uses
-  { first: its names (TStyleSheet ...) do not hide UI.Styles' }
-  SCStyle,
+  { first: its names (TStyleSheet ...) do not hide Vcl.Styles' }
+  Vcl.Style,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
-  Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
-  SCTabStyleRenderer, SCBase, Vcl.Dock.Types, SCButtons, Vcl.Samples.Spin, SCLabels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
-  Vcl.Themes, Vcl.Direct2D, SCInputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
-  Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, SCActionList, Insight.Format,
+  Win32.UI.Shell, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipboard, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
+  Vcl.TabStyleRenderer, Vcl.ControlBase, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
+  Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
+  Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, System.Process,
-  SCHttp.Client, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
+  Net.Http.Fluent, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
 
@@ -1133,8 +1133,8 @@ begin
   if (Design = nil) or (Index < 0) or (Index > High(InstanceNames)) then
     Exit;
   var Component := if Index = 0 then TComponent(Design.Surface) else Design.Surface.FindComponent(InstanceNames[Index]);
-  if Component is UI.Controls.TControl then
-    Design.Designer.Select(UI.Controls.TControl(Component));
+  if Component is Vcl.Base.Controls.TControl then
+    Design.Designer.Select(Vcl.Base.Controls.TControl(Component));
 end;
 
 procedure TIdeShell.EditorAreaResized(Sender: TObject);
@@ -1423,7 +1423,7 @@ begin
       APopup.AddItem(SRes(@SGitCopyHash), procedure(ASender: TObject)
         begin
           if (Git.GitHistoryList.SelectedIndex >= 0) and (Git.GitHistoryList.SelectedIndex <= High(Git.GitHistoryHashes)) then
-            UI.Clipboard.Clipboard.AsText := Git.GitHistoryHashes[Git.GitHistoryList.SelectedIndex];
+            Vcl.Clipboard.Clipboard.AsText := Git.GitHistoryHashes[Git.GitHistoryList.SelectedIndex];
         end).Enabled := At >= 0;
       APopup.AddSeparator;
       var ForFile := APopup.AddItem(SRes(@SGitFileHistory), procedure(ASender: TObject)
@@ -1650,7 +1650,7 @@ begin
   DefaultProjectFolder := ExtractFilePath(RecentFile) + 'defaultproject';
   AutoRecoverFolder := ExtractFilePath(RecentFile) + 'autorecover';
   { a test run starts without the user's templates (as without their options) }
-  if not UI.Forms.Application.Unattended then
+  if not Vcl.Base.Forms.Application.Unattended then
   begin
     FormDesigner.LoadComponentTemplates;
     LoadTemplateLibraries;
@@ -1705,7 +1705,7 @@ begin
   RegisterLanguageObserver(ApplyLanguage);
   { files dragged in from Explorer (WM_DROPFILES): onto the project manager added to the project, elsewhere opened }
   Win32.UI.Shell.DragAcceptFiles(Handle, True);
-  UI.Forms.Application.OnMessage := ApplicationMessage;
+  Vcl.Base.Forms.Application.OnMessage := ApplicationMessage;
 end;
 
 { a menu item's click that hands AValue to AAction: made in a call of its own, so items made in a loop each keep
@@ -1982,7 +1982,7 @@ end;
 function ForegroundOwner: string;
 begin
   var Front := GetForegroundWindow;
-  if Front = UI.Forms.Application.MainForm.Handle then
+  if Front = Vcl.Base.Forms.Application.MainForm.Handle then
     Exit('main');
   var Process: DWORD := 0;
   GetWindowThreadProcessId(Front, @Process);
@@ -1994,8 +1994,8 @@ begin
   if Result = 'SC.ControlMessageWindow' then
   begin
     var Owner := TObject(GetWindowLongPtrW(Front, GWLP_USERDATA));
-    if Owner is UI.Controls.TControl then
-      Result := Result + ' of ' + Owner.ClassName + ' ' + UI.Controls.TControl(Owner).Name;
+    if Owner is Vcl.Base.Controls.TControl then
+      Result := Result + ' of ' + Owner.ClassName + ' ' + Vcl.Base.Controls.TControl(Owner).Name;
   end;
 end;
 
@@ -2013,10 +2013,10 @@ begin
         Files.Add(Open.FileName);
       var Active := if Assigned(Tabs.ActivePage) then Tabs.ActivePage.Hint else '';
       { the control with the keyboard focus (its class and name): where typing goes }
-      var Focused := UI.Controls.TWinControl(Self).FocusedControl;
+      var Focused := Vcl.Base.Controls.TWinControl(Self).FocusedControl;
       ACall.ResultDoc := JsonObjectOf(['folder', FFolder, 'files', Files, 'active', Active, 'language', CurrentLangCode,
         'lastBuildOk', LastBuildOk, 'focused', if Assigned(Focused) then string(Focused.ClassName) + ' ' + Focused.Name
-        else '', 'focusedText', if Focused is SCEdit.TCustomEdit then SCEdit.TCustomEdit(Focused).Text else '',
+        else '', 'focusedText', if Focused is Vcl.Edit.TCustomEdit then Vcl.Edit.TCustomEdit(Focused).Text else '',
         'foreground', ForegroundOwner]);
     end, 'ide', '', '', '', Self);
   RegisterCommand('ide.openFolder', function: string begin Result := 'Open folder'; end,
@@ -2382,8 +2382,8 @@ begin
         if SameText(Nodes[Index].Text, Wanted) then
         begin
           var Row := Access.NodeRowRect(Index);
-          var Scale := UI.Controls.TControl(Tree).WindowControl.Scale;
-          var TopLeft := UI.Controls.TControl(Tree).PixelsToScreen(Point(Round(Row.Left * Scale), Round(Row.Top * Scale)));
+          var Scale := Vcl.Base.Controls.TControl(Tree).WindowControl.Scale;
+          var TopLeft := Vcl.Base.Controls.TControl(Tree).PixelsToScreen(Point(Round(Row.Left * Scale), Round(Row.Top * Scale)));
           ACall.ResultDoc := JsonObjectOf(['x', TopLeft.X, 'y', TopLeft.Y, 'width', Round(Row.Width * Scale),
             'height', Round(Row.Height * Scale), 'selected', Tree.SelectedNode = Nodes[Index]]);
           Exit;
@@ -2400,8 +2400,8 @@ begin
         begin
           Access.EnsureVisible(Index);
           var Cell := Access.ValueRect(Index);
-          var Scale := UI.Controls.TControl(Inspector).WindowControl.Scale;
-          var TopLeft := UI.Controls.TControl(Inspector).PixelsToScreen(Point(Round(Cell.Left * Scale),
+          var Scale := Vcl.Base.Controls.TControl(Inspector).WindowControl.Scale;
+          var TopLeft := Vcl.Base.Controls.TControl(Inspector).PixelsToScreen(Point(Round(Cell.Left * Scale),
             Round(Cell.Top * Scale)));
           ACall.ResultDoc := JsonObjectOf(['x', TopLeft.X, 'y', TopLeft.Y, 'width', Round(Cell.Width * Scale),
             'height', Round(Cell.Height * Scale)]);
@@ -2416,9 +2416,9 @@ begin
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
       var Component := Design.Surface.FindComponent(ACall.ArgText('name'));
-      if not (Component is UI.Controls.TControl) then
+      if not (Component is Vcl.Base.Controls.TControl) then
         raise Exception.CreateFmt('no control %s', [ACall.ArgText('name')]);
-      Design.Designer.Select(UI.Controls.TControl(Component));
+      Design.Designer.Select(Vcl.Base.Controls.TControl(Component));
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
     procedure(ACall: TCommandCall)
@@ -2429,8 +2429,8 @@ begin
       var ComponentClass := GetClass(ACall.ArgText('class'));
       if not Assigned(ComponentClass) or not ComponentClass.InheritsFrom(TComponent) then
         raise Exception.CreateFmt('no component class %s', [ACall.ArgText('class')]);
-      if ComponentClass.InheritsFrom(UI.Controls.TControl) then
-        ACall.Result := Design.Designer.AddControl(UI.Controls.TControlClass(ComponentClass), nil, ACall.ArgInt('x', 16),
+      if ComponentClass.InheritsFrom(Vcl.Base.Controls.TControl) then
+        ACall.Result := Design.Designer.AddControl(Vcl.Base.Controls.TControlClass(ComponentClass), nil, ACall.ArgInt('x', 16),
           ACall.ArgInt('y', 16)).Name
       else
         { a non-visual one: its tile there }
@@ -2587,7 +2587,7 @@ procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
   Runner.WatchProgram;
   { Autorecover: the unsaved edits kept every few minutes (not in a test run: the user's folder) }
-  if Options.AutoRecover and not UI.Forms.Application.Unattended then
+  if Options.AutoRecover and not Vcl.Base.Forms.Application.Unattended then
   begin
     if NextRecoverSave = 0 then
       NextRecoverSave := GetTickCount64 + UInt64(Max(1, Options.AutoRecoverMinutes)) * 60000
@@ -3044,7 +3044,7 @@ begin
   { the project group (Delphi's .groupproj) }
   Router.Route('project.group.add', procedure
     begin
-      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       try
         FolderDialog.Options := FolderDialog.Options + [fdoPickFolders];
         if FolderDialog.Execute(Handle) then
@@ -3056,7 +3056,7 @@ begin
 
   Router.Route('project.group.open', procedure
     begin
-      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       try
         FileDialog.Filter := 'Project group (*.lumigroup)|*.lumigroup';
         if FileDialog.Execute(Handle) then
@@ -3084,7 +3084,7 @@ begin
 
   Router.Route('project.add', procedure
     begin
-      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       try
         FileDialog.Options := FileDialog.Options + [fdoAllowMultiSelect];
         if FileDialog.Execute(Handle) then
@@ -3181,13 +3181,13 @@ begin
         var Response := TSCHttpClient.New.Get(IdeReleasesUrl);
         if not Response.IsSuccess then
         begin
-          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
+          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
           Exit;
         end;
         var Release := ParseJsonObject(Response.Body);
         if Release = nil then
         begin
-          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
+          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
           Exit;
         end;
         try
@@ -3196,7 +3196,7 @@ begin
           if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
           begin
             { asked first: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE closes), a zip's folder opens }
-            if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
+            if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
               [mbnYes, mbnNo]) <> IDYES then
               Exit;
             var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
@@ -3212,12 +3212,12 @@ begin
             if (Status < 200) or (Status >= 300) then
             begin
               SysUtils.DeleteFile(Target);
-              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
+              Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
               Exit;
             end;
             if LowerCase(ExtractFileExt(Target)) = '.exe' then
             begin
-              if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
+              if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
               begin
                 ShellExecuteW(0, 'open', PWideChar(UnicodeString(Target)), nil, nil, SW_SHOWNORMAL);
                 Close;
@@ -3225,20 +3225,20 @@ begin
             end
             else
             begin
-              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
+              Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
               ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Target + '"')), nil, SW_SHOWNORMAL);
             end;
           end
           else if VersionNewer(Tag, IdeVersion) then
-            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
+            Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
           else
-            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
+            Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
         finally
           Release.Free;
         end;
       except
         on E: Exception do
-          UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+          Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
       end;
     end);
 
@@ -3288,7 +3288,7 @@ begin
         Parent := ExtractFileDir(FFolder)
       else
       begin
-        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
         try
           FolderDialog.Options := [fdoPickFolders];
           if FolderDialog.Execute(Handle) then
@@ -3350,7 +3350,7 @@ begin
           Exit;
         Package := Packages[Chosen];
       end;
-      var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       try
         FileDialog.Filter := 'Pascal (*.pas)|*.pas';
         if FileDialog.Execute(Handle) and AddUnitToPackage(Package, FileDialog.FileName) then
@@ -3372,14 +3372,14 @@ begin
 
   Router.Route('file.saveProjectAs', procedure
     begin
-      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       try
         FolderDialog.Options := [fdoPickFolders];
         if FolderDialog.Execute(Handle) then
         begin
           var Failure := ProjectArea.SaveProjectAs(FolderDialog.FileName);
           if Failure <> '' then
-            UI.Dialogs.ShowMessageBox(Failure, mkError);
+            Vcl.Base.Dialogs.ShowMessageBox(Failure, mkError);
         end;
       finally
         FolderDialog.Free;
@@ -3395,7 +3395,7 @@ begin
       if not LastBuildOk or (LastOutput = '') then
         Exit;
       var Needed := ProjectArea.DeploymentFiles(LastOutput);
-      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       var Target := '';
       try
         FolderDialog.Options := [fdoPickFolders];
@@ -3459,7 +3459,7 @@ begin
       var Url := '';
       if not SCInputQuery(PlainCaption(SRes(@SCmdFileOpenFromVersionControl)), SRes(@SPromptCloneUrl), Url) or (Trim(Url) = '') then
         Exit;
-      var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+      var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
       var Parent := '';
       try
         FolderDialog.Options := [fdoPickFolders];
@@ -3478,12 +3478,12 @@ begin
         begin
           var Folder := '';
           var Failure := Shell.Git.CloneRepository(Url, Parent, Folder);
-          UI.Forms.Queue(procedure
+          Vcl.Base.Forms.Queue(procedure
             begin
               if Failure <> '' then
               begin
                 Shell.Log(Failure);
-                UI.Dialogs.ShowMessageBox(Failure, mkError);
+                Vcl.Base.Dialogs.ShowMessageBox(Failure, mkError);
               end
               else
                 Shell.OpenFolder(Folder);
@@ -3969,7 +3969,7 @@ end;
 procedure TIdeShell.DropFiles(const AFiles: TArray<string>; const AScreenPoint: TPoint);
 begin
   var OnTree := Tree.ScreenToPixels(AScreenPoint);
-  var TreeScale := UI.Controls.TControl(Tree).WindowControl.Scale;
+  var TreeScale := Vcl.Base.Controls.TControl(Tree).WindowControl.Scale;
   if (FFolder <> '') and (OnTree.X >= 0) and (OnTree.Y >= 0) and (OnTree.X < Round(Tree.Width * TreeScale)) and
     (OnTree.Y < Round(Tree.Height * TreeScale)) and Tree.Visible then
     ProjectArea.AddFilesToProject(AFiles)
@@ -4122,7 +4122,7 @@ end;
 
 procedure TIdeShell.ChooseFile;
 begin
-  var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
     FileDialog.InitialDir := FFolder;
     if FileDialog.Execute(Handle) then
@@ -4172,7 +4172,7 @@ begin
   var Sources := SearchFiles('*.pas;*.dpr;*.dpk;*.inc', AFolder);
   if Sources = nil then
     Exit;
-  if AAsk and (UI.Dialogs.ShowMessageBox(SRes(@SFormatProjectConfirm, [Length(Sources)]), mkConfirmation,
+  if AAsk and (Vcl.Base.Dialogs.ShowMessageBox(SRes(@SFormatProjectConfirm, [Length(Sources)]), mkConfirmation,
     [mbnYes, mbnNo]) <> IDYES) then
     Exit;
   for var FileName in Sources do
@@ -4350,7 +4350,7 @@ end;
 procedure TIdeShell.LoadExternalTools;
 begin
   ExternalTools := nil;
-  if UI.Forms.Application.Unattended or not FileExists(ToolsFile) then
+  if Vcl.Base.Forms.Application.Unattended or not FileExists(ToolsFile) then
     Exit;
   var Root := TJsonObject.Parse(TFile.ReadAllText(ToolsFile, TEncoding.UTF8)) as TJsonObject;
   try
@@ -4371,7 +4371,7 @@ end;
 
 procedure TIdeShell.SaveExternalTools;
 begin
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   var List := TJsonArray.Create;
   for var Tool in ExternalTools do
@@ -4669,7 +4669,7 @@ begin
   var Path := ExcludeTrailingPathDelimiter(FileNodePath(FileTree.SelectedNode));
   if (Path = '') or SameText(Path, ExcludeTrailingPathDelimiter(FFolder)) or not (FileExists(Path) or DirectoryExists(Path)) then
     Exit;
-  if UI.Dialogs.ShowMessageBox(Format(SRes(@SFilesDeleteAsk), [ExtractFileName(Path)]), mkConfirmation, [mbnYes, mbnNo]) <> IDYES then
+  if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SFilesDeleteAsk), [ExtractFileName(Path)]), mkConfirmation, [mbnYes, mbnNo]) <> IDYES then
     Exit;
   { to the Recycle Bin (the name twice zero-ended) }
   var From := Path + #0#0;
@@ -4998,7 +4998,7 @@ end;
 
 procedure TIdeShell.ChooseFolder;
 begin
-  var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
     FolderDialog.Options := [fdoPickFolders];
     FolderDialog.InitialDir := FFolder;
@@ -5047,7 +5047,7 @@ end;
 
 procedure TIdeShell.SaveSession;
 begin
-  if UI.Forms.Application.Unattended or (FFolder = '') then
+  if Vcl.Base.Forms.Application.Unattended or (FFolder = '') then
     Exit;
   var Lines: TArray<string> := [FFolder];
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -5061,7 +5061,7 @@ function TIdeShell.RestoreSession: Boolean;
 begin
   Result := False;
   var SessionFile := ExtractFilePath(RecentFile) + 'session.txt';
-  if UI.Forms.Application.Unattended or not FileExists(SessionFile) then
+  if Vcl.Base.Forms.Application.Unattended or not FileExists(SessionFile) then
     Exit;
   var Lines := TFile.ReadAllLines(SessionFile, TEncoding.UTF8);
   if (Length(Lines) = 0) or not DirectoryExists(Lines[0]) then
@@ -5087,7 +5087,7 @@ end;
 procedure TIdeShell.AddRecent(const AFolder: string);
 begin
   { a test run leaves the user's list alone }
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   var List: TArray<string> := [AFolder];
   for var Folder in ProjectArea.RecentProjects do
@@ -5126,7 +5126,7 @@ begin
   if ASplash = nil then
     Exit;
   ASplash.Status := AText;
-  UI.Forms.Application.ProcessMessages;
+  Vcl.Base.Forms.Application.ProcessMessages;
 end;
 
 procedure TIdeShell.OpenFolder(const AFolder: string);
@@ -5229,7 +5229,7 @@ begin
 end;
 
 { the first visible split inside a dock that moves up and down (between two stacked panels) }
-function FindDockSplitter(AParent: UI.Controls.TControl): TDockSplitter;
+function FindDockSplitter(AParent: Vcl.Base.Controls.TControl): TDockSplitter;
 begin
   Result := nil;
   for var Index := 0 to AParent.ChildCount - 1 do
@@ -5321,7 +5321,7 @@ begin
   end;
 end;
 
-function TIdeShell.TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
+function TIdeShell.TabStops(AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
 begin
   Result := nil;
   for var Index := 0 to AParent.ChildCount - 1 do
@@ -5389,8 +5389,8 @@ procedure TIdeShell.MarkdownLinkClick(ASender: TObject; const AHref, AKind: stri
 begin
   { the document: the preview's page's file }
   var FromFile := '';
-  if (ASender is UI.Controls.TControl) and Assigned(UI.Controls.TControl(ASender).Parent) then
-    FromFile := UI.Controls.TControl(ASender).Parent.Hint;
+  if (ASender is Vcl.Base.Controls.TControl) and Assigned(Vcl.Base.Controls.TControl(ASender).Parent) then
+    FromFile := Vcl.Base.Controls.TControl(ASender).Parent.Hint;
   var Target := MarkdownLinkFile(AHref, AKind, FromFile);
   if Target = '' then
   begin
@@ -5421,7 +5421,7 @@ procedure TIdeShell.MarkdownContextMenu(Sender: TObject);
 begin
   var Link := MarkdownMenuLink;
   var Kind := MarkdownHoverKind;
-  var Page := if (Sender is UI.Controls.TControl) then UI.Controls.TControl(Sender).Parent else nil;
+  var Page := if (Sender is Vcl.Base.Controls.TControl) then Vcl.Base.Controls.TControl(Sender).Parent else nil;
 
   FreeAndNil(MarkdownPopup);
   MarkdownPopup := TPopupMenu.Create(Self);
@@ -5431,7 +5431,7 @@ begin
     end).Enabled := Link <> '';
   MarkdownPopup.AddItem(SRes(@SMarkdownCopyLink), procedure(ASender: TObject)
     begin
-      UI.Clipboard.Clipboard.AsText := Link;
+      Vcl.Clipboard.Clipboard.AsText := Link;
     end).Enabled := Link <> '';
   MarkdownPopup.AddSeparator;
   MarkdownPopup.AddItem(SRes(@SMarkdownShowCode), procedure(ASender: TObject)
@@ -5987,11 +5987,11 @@ begin
   end;
 end;
 
-procedure TIdeTitleBar.Paint(ACanvas: UI.Graphics.TCanvas);
+procedure TIdeTitleBar.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
 begin
   var BarStyle := ComputedStyle;
   ACanvas.PaintBox(0, 0, Width, Height, BarStyle);
-  var Form := UI.Forms.GetParentForm(Self);
+  var Form := Vcl.Base.Forms.GetParentForm(Self);
   if Form = nil then
     Exit;
   { the caption up to the tools }
@@ -6002,7 +6002,7 @@ begin
     ACanvas.DrawText(Form.Caption, CaptionStyle.Padding, 0, TextWidth, Height, CaptionStyle);
 end;
 
-procedure TIdeTitleTool.Paint(ACanvas: UI.Graphics.TCanvas);
+procedure TIdeTitleTool.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
 const
   GlyphWidth = 16;
 begin
@@ -6067,8 +6067,8 @@ end;
 procedure TIdeShell.ApplyColorScheme;
 begin
   var Scheme := if Options.Theme = 'dark' then csDark else csLight;
-  if UI.Forms.Application.ColorScheme <> Scheme then
-    UI.Forms.Application.ColorScheme := Scheme;
+  if Vcl.Base.Forms.Application.ColorScheme <> Scheme then
+    Vcl.Base.Forms.Application.ColorScheme := Scheme;
   if (Options.Theme = 'dark') <> Vcl.Themes.IsDarkTheme then
     Vcl.Themes.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
 end;
@@ -6164,7 +6164,7 @@ begin
   Result := TPopupMenu.Create(Self);
   Result.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
     begin
-      UI.Clipboard.Clipboard.AsText := StatusBar.Panels[0].Text;
+      Vcl.Clipboard.Clipboard.AsText := StatusBar.Panels[0].Text;
     end).Enabled := StatusBar.Panels[0].Text <> '';
   if Git.GitRoot = '' then
     Exit;
@@ -6738,7 +6738,7 @@ end;
 procedure TIdeShell.OfferRecovery;
 begin
   { no one to ask (an unattended run): the kept edits stay for the next start }
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   var RecoverFile := TPath.Combine(AutoRecoverFolder, 'recover.json');
   if not FileExists(RecoverFile) then
@@ -7002,7 +7002,7 @@ procedure TIdeShell.HighlightFocusedPanel;
 begin
   { the panel holding the focused control (the IDE's own focus: its controls have no windows - Win32's focus is
     the IDE's window) }
-  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
+  var Focused := Vcl.Base.Controls.TWinControl(Self).FocusedControl;
   for var Host in [LeftDock, RightDock, BottomDock] do
     for var Index := 0 to Host.Docking.PanelCount - 1 do
     begin
@@ -7013,7 +7013,7 @@ begin
         var Inside := Focused;
         while Assigned(Inside) and not Has do
         begin
-          Has := Inside = UI.Controls.TControl(Panel);
+          Has := Inside = Vcl.Base.Controls.TControl(Panel);
           Inside := Inside.Parent;
         end;
       end;
@@ -7147,21 +7147,21 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if List.SelectedIndex >= 0 then
-            UI.Clipboard.Clipboard.AsText := List.Items[List.SelectedIndex].Caption;
+            Vcl.Clipboard.Clipboard.AsText := List.Items[List.SelectedIndex].Caption;
         end).Enabled := List.SelectedIndex >= 0;
       APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
         begin
           var Lines: TArray<string> := nil;
           for var Index := 0 to List.Items.Count - 1 do
             Lines := Lines + [List.Items[Index].Caption];
-          UI.Clipboard.Clipboard.AsText := string.Join(sLineBreak, Lines);
+          Vcl.Clipboard.Clipboard.AsText := string.Join(sLineBreak, Lines);
         end).Enabled := List.Items.Count > 0;
       if CanClear then
       begin
         { Save Messages (d7studio's): the lines into a text file }
         APopup.AddItem(SRes(@SMenuSaveList), procedure(ASender: TObject)
           begin
-            var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+            var SaveDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
             try
               SaveDialog.DefaultExt := 'txt';
               SaveDialog.Filter := 'Text (*.txt)|*.txt';
@@ -7202,7 +7202,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
         begin
           if Assigned(Tree.SelectedNode) then
-            UI.Clipboard.Clipboard.AsText := Tree.SelectedNode.Hint;
+            Vcl.Clipboard.Clipboard.AsText := Tree.SelectedNode.Hint;
         end).Enabled := Assigned(Node) and (Node.Hint <> '');
       if Length(Commands) > 0 then
       begin
@@ -7271,7 +7271,7 @@ begin
       else
         APopup.AddItem(SRes(@SFilesPin), procedure(ASender: TObject)
           begin
-            var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+            var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
             try
               FolderDialog.Options := [fdoPickFolders];
               if FolderDialog.Execute(Handle) then
@@ -7374,11 +7374,11 @@ begin
     begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
-          UI.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(True);
+          Vcl.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(True);
         end).Enabled := Assigned(MessageArea.MessageInfoTree) and Assigned(MessageArea.MessageInfoTree.SelectedNode);
       APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
         begin
-          UI.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(False);
+          Vcl.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(False);
         end);
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
@@ -7423,7 +7423,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Bookmarks.SelectedIndex >= 0 then
-            UI.Clipboard.Clipboard.AsText := Bookmarks.Items[Bookmarks.SelectedIndex].Caption;
+            Vcl.Clipboard.Clipboard.AsText := Bookmarks.Items[Bookmarks.SelectedIndex].Caption;
         end).Enabled := At >= 0;
     end);
   { Git changes (d7studio's GitChanges): Show Differences, Open, Copy Path, Commit, Refresh }
@@ -7444,7 +7444,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
         begin
           if (Git.GitList.SelectedIndex >= 0) and (Git.GitList.SelectedIndex <= High(Git.GitPaths)) then
-            UI.Clipboard.Clipboard.AsText := Git.GitPaths[Git.GitList.SelectedIndex];
+            Vcl.Clipboard.Clipboard.AsText := Git.GitPaths[Git.GitList.SelectedIndex];
         end).Enabled := Known;
       APopup.AddSeparator;
       { the boxes: what the commit takes (Git's stage) }
@@ -7504,7 +7504,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if ToDoList.SelectedIndex >= 0 then
-            UI.Clipboard.Clipboard.AsText := ToDoList.Items[ToDoList.SelectedIndex].Caption;
+            Vcl.Clipboard.Clipboard.AsText := ToDoList.Items[ToDoList.SelectedIndex].Caption;
         end).Enabled := At >= 0;
     end);
   SetListPanelMenu('events', Debugging.EventLog, nil, True);
@@ -7580,7 +7580,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.LocalVariables.SelectedNode) then
-            UI.Clipboard.Clipboard.AsText := Debugging.LocalVariables.SelectedNode.Text;
+            Vcl.Clipboard.Clipboard.AsText := Debugging.LocalVariables.SelectedNode.Text;
         end).Enabled := Assigned(Node);
     end);
   { Watches (d7studio's WatchPopup): Edit Watch, Add Watch, Delete, Delete All, Copy }
@@ -7647,18 +7647,18 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            UI.Clipboard.Clipboard.AsText := Debugging.Watches.SelectedNode.Text;
+            Vcl.Clipboard.Clipboard.AsText := Debugging.Watches.SelectedNode.Text;
         end).Enabled := Assigned(Debugging.Watches.SelectedNode);
       { the line is 'name = value': its two halves }
       APopup.AddItem(SRes(@SWatchCopyName), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            UI.Clipboard.Clipboard.AsText := WatchLineName(Debugging.Watches.SelectedNode.Text);
+            Vcl.Clipboard.Clipboard.AsText := WatchLineName(Debugging.Watches.SelectedNode.Text);
         end).Enabled := Assigned(Debugging.Watches.SelectedNode);
       APopup.AddItem(SRes(@SWatchCopyValue), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            UI.Clipboard.Clipboard.AsText := WatchLineValue(Debugging.Watches.SelectedNode.Text);
+            Vcl.Clipboard.Clipboard.AsText := WatchLineValue(Debugging.Watches.SelectedNode.Text);
         end).Enabled := Assigned(Debugging.Watches.SelectedNode) and Debugging.Watches.SelectedNode.Text.Contains(' = ');
     end);
   { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,
@@ -7839,7 +7839,7 @@ end;
 
 procedure TIdeShell.RefreshStructure;
 
-  procedure AddChildren(ANode: TTreeNode; AParent: UI.Controls.TControl);
+  procedure AddChildren(ANode: TTreeNode; AParent: Vcl.Base.Controls.TControl);
   begin
     for var Index := 0 to AParent.ChildCount - 1 do
     begin
@@ -8236,8 +8236,8 @@ begin
   if (FormDesigner.LastDesign = nil) or (Node = nil) or (Node.Hint = '') then
     Exit;
   var Component := FormDesigner.LastDesign.Surface.FindComponent(Node.Hint);
-  if Component is UI.Controls.TControl then
-    FormDesigner.LastDesign.Designer.Select(UI.Controls.TControl(Component));
+  if Component is Vcl.Base.Controls.TControl then
+    FormDesigner.LastDesign.Designer.Select(Vcl.Base.Controls.TControl(Component));
 end;
 
 { where a form class's published section takes a field (before its first method) and a method
@@ -8311,9 +8311,9 @@ begin
   if AItem.Kind = iikEvent then
     AClass := TDesignEventEditor
   { the platform's CSS: a class from the project's sheet, the control's own declarations }
-  else if (AItem.Instance is UI.Controls.TControl) and SameText(AItem.Name, 'StyleClass') then
+  else if (AItem.Instance is Vcl.Base.Controls.TControl) and SameText(AItem.Name, 'StyleClass') then
     AClass := TStyleClassEditor
-  else if (AItem.Instance is UI.Controls.TControl) and SameText(AItem.Name, 'Style') then
+  else if (AItem.Instance is Vcl.Base.Controls.TControl) and SameText(AItem.Name, 'Style') then
     AClass := TStyleTextEditor;
 end;
 
@@ -8595,7 +8595,7 @@ end;
 
 procedure TIdeShell.SaveNewMenuItems;
 begin
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   ForceDirectories(ExtractFilePath(RecentFile));
   TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'new-menu.txt', NewMenuItems, TEncoding.UTF8);
@@ -8642,7 +8642,7 @@ begin
     Add.SetBounds(12, 320, 96, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
-        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
         try
           FolderDialog.Options := [fdoPickFolders];
           if FolderDialog.Execute(Dialog.Handle) and not IsListed(FolderDialog.FileName, Folders) then
@@ -8837,7 +8837,7 @@ begin
     Add.SetBounds(444, 12, 100, 28);
     Add.OnClick := ToolButtonHandler(procedure
       begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
         try
           FileDialog.Filter := 'lumi packages (*.fpl)|*.fpl';
           if FileDialog.Execute(Handle) then
@@ -8881,7 +8881,7 @@ begin
       Enabled := Enabled + [List.Items[Index].Checked];
     var Failures := ApplyPackageList(Paths, Enabled);
     if Failures <> '' then
-      UI.Dialogs.ShowMessageBox(Failures.TrimRight);
+      Vcl.Base.Dialogs.ShowMessageBox(Failures.TrimRight);
   finally
     Dialog.Free;
   end;
@@ -9225,7 +9225,7 @@ begin
   var Design := FormDesigner.DesignOnPage(Page);
   var Editor := ActiveEditor;
   var Changed := (Assigned(Design) and Design.Modified) or (Assigned(Editor) and Editor.Modified);
-  if Changed and not UI.Forms.Application.Unattended then
+  if Changed and not Vcl.Base.Forms.Application.Unattended then
     case MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SAskSave, [ExtractFileName(Page.Hint)]))),
       PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNOCANCEL or MB_ICONQUESTION) of
       IDYES: SaveActive;
@@ -9279,7 +9279,7 @@ begin
   var Editor := ActiveEditor;
   if Editor = nil then
     Exit;
-  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  var SaveDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
   try
     SaveDialog.InitialDir := ExtractFilePath(Tabs.ActivePage.Hint);
     SaveDialog.FileName := ExtractFileName(Tabs.ActivePage.Hint);
@@ -9474,7 +9474,7 @@ begin
     Parent := ExtractFileDir(ExcludeTrailingPathDelimiter(FFolder))
   else
   begin
-    var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+    var FolderDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
     try
       FolderDialog.Options := [fdoPickFolders];
       if FolderDialog.Execute(Handle) then
@@ -9494,7 +9494,7 @@ begin
   TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), ProjectArea.NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
   WriteSourceFile(TPath.Combine(Folder, Name + '.dpr'),
     'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE GUI}' + sLineBreak + sLineBreak +
-    'uses' + sLineBreak + '  UI.Forms;' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  Vcl.Base.Forms;' + sLineBreak + sLineBreak +
     'begin' + sLineBreak + '  Application.Initialize;' + sLineBreak + '  Application.Run;' + sLineBreak + 'end.' + sLineBreak);
   if FFolder <> '' then
     ProjectArea.AddProjectToGroup(Folder);
@@ -9530,7 +9530,7 @@ begin
   WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.ExtCtrls', 'Vcl.FormFile']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
@@ -9553,7 +9553,7 @@ begin
   WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.ExtCtrls', 'Vcl.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'Vcl.Base.ExtCtrls', 'Vcl.FormFile', 'Vcl.Labels', 'Vcl.Edit', 'Vcl.Buttons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
@@ -10760,7 +10760,7 @@ begin
       Options.Background := '#FFFFFF';
       Options.Scale := Scale;
       var Image := TMermaid.Render(Source, Options);
-      UI.Forms.Queue(procedure
+      Vcl.Base.Forms.Queue(procedure
         begin
           { a newer drawing asked for meanwhile: this one is old }
           if Shell.DiagramSource <> Source then
@@ -10968,7 +10968,7 @@ begin
         on E: Exception do
           Shown := E.Message;
       end;
-      UI.Forms.Queue(procedure
+      Vcl.Base.Forms.Queue(procedure
         begin
           Shell.DataRows.Text := Shown;
         end);
@@ -11317,11 +11317,11 @@ end;
 
 procedure TImageEditor.ExecuteVerb(AIndex: Integer);
 begin
-  var Dialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  var Dialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
   try
     if not Dialog.Execute(0) then
       Exit;
-    UI.StdCtrls.TImage(Component).Picture.LoadFromFile(Dialog.FileName);
+    Vcl.Base.StdCtrls.TImage(Component).Picture.LoadFromFile(Dialog.FileName);
     Designer.Modified;
   finally
     Dialog.Free;
@@ -11427,8 +11427,8 @@ end;
 procedure TMenuEditor.ExecuteVerb(AIndex: Integer);
 begin
   var Items: TMenuItems := nil;
-  if Component is SCBar.TPopupMenu then
-    Items := SCBar.TPopupMenu(Component).Items
+  if Component is Vcl.Bar.TPopupMenu then
+    Items := Vcl.Bar.TPopupMenu(Component).Items
   else if Component is TMenuBar then
     Items := TMenuBar(Component).Items;
   if Items = nil then
@@ -11493,7 +11493,7 @@ begin
   var Number := 1;
   while Owner.FindComponent('Action' + IntToStr(Number)) <> nil do
     Inc(Number);
-  var Action := SCActionList.TAction.Create(Owner);
+  var Action := Vcl.ActionList.TAction.Create(Owner);
   Action.Name := 'Action' + IntToStr(Number);
   Action.ActionList := FList;
   Result := Action.Index;
@@ -11877,7 +11877,7 @@ begin
   { the palette's components }
   for var ComponentClass in RegisteredFormClasses do
     { controls and the non-visual components (TTimer: a tile on the form), not forms }
-    if Shown('components') and ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    if Shown('components') and ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(Vcl.Base.Forms.TForm) then
     begin
       Entry.Text := ComponentClass.ClassName + '  - ' + SRes(@SInsightComponent);
       Entry.Kind := ikComponent;
@@ -11980,7 +11980,7 @@ function TIdeShell.CodeTemplates: TArray<TCodeTemplate>;
 begin
   Result := nil;
   ReadFrom(ExtractFilePath(ParamStr(0)) + 'data\templates.json');
-  if not UI.Forms.Application.Unattended then
+  if not Vcl.Base.Forms.Application.Unattended then
     ReadFrom(ExtractFilePath(RecentFile) + 'templates.json');
 end;
 
@@ -12043,7 +12043,7 @@ begin
       Exit;
     end;
   { a test run never waits on the list }
-  if UI.Forms.Application.Unattended then
+  if Vcl.Base.Forms.Application.Unattended then
     Exit;
   var Texts: TArray<string> := nil;
   for var Template in Templates do
@@ -12687,8 +12687,8 @@ end;
 
 function TIdeShell.TextBoxFocused: Boolean;
 begin
-  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
-  Result := (Focused is SCEdit.TCustomEdit) or (Focused is SCMemo.TMemo) or (Focused is TSCTerminal);
+  var Focused := Vcl.Base.Controls.TWinControl(Self).FocusedControl;
+  Result := (Focused is Vcl.Edit.TCustomEdit) or (Focused is Vcl.Memo.TMemo) or (Focused is TSCTerminal);
 end;
 
 procedure TIdeShell.ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
@@ -12707,7 +12707,7 @@ begin
     shortcut before any control - Del deleted the component selected on the form, Ctrl+A selected them all) }
   if TextBoxFocused and IsTextEditingKey(Text) then
   begin
-    UI.Controls.TWinControl(Self).FocusedControl.Perform(WM_KEYDOWN, Msg.CharCode, Msg.KeyData);
+    Vcl.Base.Controls.TWinControl(Self).FocusedControl.Perform(WM_KEYDOWN, Msg.CharCode, Msg.KeyData);
     Handled := True;
     Exit;
   end;

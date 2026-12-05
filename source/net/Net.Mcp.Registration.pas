@@ -82,7 +82,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang;
 {$ENDREGION}
 

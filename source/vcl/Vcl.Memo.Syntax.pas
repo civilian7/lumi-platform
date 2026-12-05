@@ -20,7 +20,7 @@ interface
 uses
   System.Classes,
   System.UITypes,
-  SCMemo;
+  Vcl.Memo;
 {$ENDREGION}
 
 type

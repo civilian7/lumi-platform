@@ -146,7 +146,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 {$REGION 'TManualValue'}

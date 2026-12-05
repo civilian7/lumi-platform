@@ -4,7 +4,7 @@
 /// <remarks>
 ///   선을 고르는 칸에 '파선'이라고 써 두면 고르는 사람이 글자를 읽고 머릿속에서 선을 그려야
 ///   한다. 이 둘은 항목 자리에 <b>그 선을 실제로 그린다</b>.
-///   <para>바탕은 <see cref="SCComboBox.TComboBox"/> 의 <c>OwnerDraw</c> + <c>DrawComboItem</c>
+///   <para>바탕은 <see cref="Vcl.ComboBox.TComboBox"/> 의 <c>OwnerDraw</c> + <c>DrawComboItem</c>
 ///   훅이다. 닫힌 칸과 드롭다운 목록에 같은 그리기 코드가 쓰이므로, 펼쳤을 때와 닫았을 때가
 ///   달라 보이지 않는다.</para>
 ///   <para>주의: 값과 <c>ItemIndex</c> 를 <b>따로 들지 않는다</b>. 값은 언제나 현재 인덱스에서
@@ -20,11 +20,11 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  SCColor,
-  SCComboBox,
-  SCCanvas,
+  Vcl.Color,
+  Vcl.ComboBox,
+  Vcl.Canvas,
   Vcl.Direct2D,
-  SCUITypes;
+  Vcl.UITypes;
 {$ENDREGION}
 
 type

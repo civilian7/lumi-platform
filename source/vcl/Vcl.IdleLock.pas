@@ -37,9 +37,9 @@ uses
   Vcl.ExtCtrls,
   Vcl.Graphics,
   Vcl.ButtonEdit,
-  SCButtons,
+  Vcl.Buttons,
   Vcl.Direct2D,
-  SCLabels,
+  Vcl.Labels,
   Vcl.OtpInput;
 {$ENDREGION}
 
@@ -295,7 +295,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Crypt,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   System.UserConsent,
   System.WinCred;
 {$ENDREGION}

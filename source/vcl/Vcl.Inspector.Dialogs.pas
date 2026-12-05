@@ -17,11 +17,11 @@ uses
   System.Rtti,
   Winapi.Messages,
   Vcl.Graphics,
-  SCButtons,
-  SCForm,
-  SCListBox,
-  SCMemo,
-  SCPanel,
+  Vcl.Buttons,
+  Vcl.Form,
+  Vcl.ListBox,
+  Vcl.Memo,
+  Vcl.Panel,
   Vcl.WicImageView,
   Vcl.Inspector.Types;
 {$ENDREGION}
@@ -222,12 +222,12 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Dialogs,
-  SCDialogs,
+  Vcl.CommonDialogs,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   Vcl.Themes,
   Vcl.Inspector,
-  SCEvents;   // 주의: implementation 전용 — 중첩 인스펙터(순환 참조 방지)
+  Vcl.ControlEvents;   // 주의: implementation 전용 — 중첩 인스펙터(순환 참조 방지)
 {$ENDREGION}
 
 const
@@ -479,7 +479,7 @@ begin
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
 
-  // 주의: TSCImage(SCImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
+  // 주의: TSCImage(Vcl.ImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
   //   앱이 그림 미리보기 하나 때문에 그 DLL 을 안고 갔다.
   FImage := TWicImageView.Create(Self);
   FImage.Parent := FPanelBody;
@@ -786,7 +786,7 @@ begin
     end);
   // 주의: TListBox.KeyDown 은 화살표(VK_UP/VK_DOWN 등) 이동 시 FSelectedIndex 만 바꾸고
   //   OnSelect 를 발화하지 않는다(마우스 클릭·VK_RETURN 경로에서만 발화) — 공용 컨트롤이라
-  //   여기서 발화 여부를 바꾸면 다른 소비자(SCComboBox/SCBar/SCDbCtrls 등, OnSelect 에서
+  //   여기서 발화 여부를 바꾸면 다른 소비자(Vcl.ComboBox/Vcl.Bar/Vcl.DataControls 등, OnSelect 에서
   //   팝업 닫기·DB 기록 등을 수행)가 키 반복마다 그 동작을 타는 회귀가 생긴다. 따라서 베이스는
   //   그대로 두고, 이 다이얼로그에서만 OnKeyUp 후처리로 중첩 인스펙터/버튼 상태를 동기화한다.
   FList.OnKeyUp := DoListKeyUp;

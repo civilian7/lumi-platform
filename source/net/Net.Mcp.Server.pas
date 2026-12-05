@@ -1,4 +1,4 @@
-﻿/// <summary>MCP(Model Context Protocol) 표준 서버 — HTTP 전송(SCHttpServer)에 프로토콜 코어
+﻿/// <summary>MCP(Model Context Protocol) 표준 서버 — HTTP 전송(Net.HttpServer)에 프로토콜 코어
 /// (SCMcpProtocol)와 도구 레지스트리(SCMcpToolRegistry)를 조립해 단일 클래스로 제공한다.</summary>
 /// <remarks>
 ///   Transport: Streamable HTTP (POST /mcp → JSON-RPC 2.0), sc_httpserver.dll 기반.
@@ -16,9 +16,9 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  SCJson,
-  SCLog,
-  SCHttpServer,
+  System.JsonDataObjects,
+  System.Log,
+  Net.HttpServer,
   Net.Mcp.Types,
   Net.Mcp.Protocol,
   Net.Mcp.ToolRegistry;

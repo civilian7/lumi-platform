@@ -33,7 +33,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  SCJson,
+  System.JsonDataObjects,
   System.Ipc.Pipe,
   System.Ipc.JsonRpc,
   System.Service;
@@ -156,7 +156,7 @@ type
     /// <param name="ALevel">수준 표시(<c>info</c>·<c>warn</c>·<c>error</c> 따위).</param>
     /// <remarks>
     ///   주의: 알림이라 <b>응답이 없다</b> — 아무도 안 붙어 있으면 조용히 사라진다.
-    ///   그것이 정상이다(로그의 원본은 <c>SCLog</c> 이고 이것은 곁가지다).
+    ///   그것이 정상이다(로그의 원본은 <c>System.Log</c> 이고 이것은 곁가지다).
     /// </remarks>
     procedure Log(const AText: string; const ALevel: string = 'info');
 
@@ -263,7 +263,7 @@ uses
   System.DateUtils,
   System.SyncObjs,
   Winapi.Windows,
-  SCLog,
+  System.Log,
   System.Service.Types;
 {$ENDREGION}
 

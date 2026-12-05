@@ -1,23 +1,23 @@
 unit Vcl.Clipbrd;
 
 { Delphi's Vcl.Clipbrd for MoonCompiler (FPC): the platform's clipboard
-  (UI.Clipboard) plus pictures - a TBitmap goes on the clipboard as a DIB
+  (Vcl.Clipboard) plus pictures - a TBitmap goes on the clipboard as a DIB
   (Clipboard.Assign(Bitmap)) and comes back from one (Bitmap.Assign(Clipboard)). }
 
 interface
 
 uses
-  Winapi.Windows, SysUtils, Classes, Vcl.Graphics, UI.Clipboard;
+  Winapi.Windows, SysUtils, Classes, Vcl.Graphics, Vcl.Clipboard;
 
 const
-  CF_TEXT = UI.Clipboard.CF_TEXT;
-  CF_BITMAP = UI.Clipboard.CF_BITMAP;
-  CF_DIB = UI.Clipboard.CF_DIB;
-  CF_UNICODETEXT = UI.Clipboard.CF_UNICODETEXT;
+  CF_TEXT = Vcl.Clipboard.CF_TEXT;
+  CF_BITMAP = Vcl.Clipboard.CF_BITMAP;
+  CF_DIB = Vcl.Clipboard.CF_DIB;
+  CF_UNICODETEXT = Vcl.Clipboard.CF_UNICODETEXT;
   CF_LOCALE = 16;
 
 type
-  TClipboard = class(UI.Clipboard.TClipboard)
+  TClipboard = class(Vcl.Clipboard.TClipboard)
   protected
     procedure AssignTo(Dest: TPersistent); override;
   public

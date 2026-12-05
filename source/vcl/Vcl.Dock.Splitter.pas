@@ -31,7 +31,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Forms,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.ResizeGrip,
@@ -135,7 +135,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 {$REGION 'TDockSplitter'}

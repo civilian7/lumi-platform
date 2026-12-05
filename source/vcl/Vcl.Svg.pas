@@ -34,9 +34,9 @@ uses
   System.Generics.Defaults,
   Winapi.Windows,
   Winapi.D2D1,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.Direct2D,
-  SCColor,
+  Vcl.Color,
   System.ZLib,
   System.NetEncoding,
   Vcl.Graphics;

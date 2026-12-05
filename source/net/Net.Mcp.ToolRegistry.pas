@@ -11,7 +11,7 @@ uses
   System.Generics.Defaults,
   System.Rtti,
   System.TypInfo,
-  SCJson,
+  System.JsonDataObjects,
   Net.Mcp.Attributes;
 {$ENDREGION}
 

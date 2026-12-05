@@ -25,7 +25,7 @@ uses
   System.Variants,
   System.NetEncoding,
   System.DataBinding,
-  SCJson;
+  System.JsonDataObjects;
 {$ENDREGION}
 
 type

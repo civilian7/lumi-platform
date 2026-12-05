@@ -113,7 +113,7 @@ implementation
 uses
   System.IOUtils,
   System.Generics.Collections,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang;
 {$ENDREGION}
 

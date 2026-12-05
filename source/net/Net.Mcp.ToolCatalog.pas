@@ -22,7 +22,7 @@ interface
 uses
   System.SysUtils,
   System.Generics.Collections,
-  SCJson,
+  System.JsonDataObjects,
   Net.Mcp.ToolRegistry;
 {$ENDREGION}
 

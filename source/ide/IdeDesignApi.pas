@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.TypInfo, System.Variants, UI.Controls, Vcl.Designer, SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices,
+  System.TypInfo, System.Variants, Vcl.Base.Controls, Vcl.Designer, System.JsonDataObjects, Net.Json, Vcl.Commands, Vcl.Events, Vcl.IdeServices,
   IdeShell, IdeFormDesigner;
 {$ENDREGION}
 
@@ -108,12 +108,12 @@ begin
     end;
 
   { what the designer selects for a component: a control itself, a non-visual one's tile }
-  var ControlFor := function(ADesign: TDesign; AComponent: TComponent): UI.Controls.TControl
+  var ControlFor := function(ADesign: TDesign; AComponent: TComponent): Vcl.Base.Controls.TControl
     begin
-      if AComponent is UI.Controls.TControl then
-        Result := UI.Controls.TControl(AComponent)
+      if AComponent is Vcl.Base.Controls.TControl then
+        Result := Vcl.Base.Controls.TControl(AComponent)
       else
-        Result := UI.Controls.TControl(ADesign.Designer.TileOf(AComponent));
+        Result := Vcl.Base.Controls.TControl(ADesign.Designer.TileOf(AComponent));
       if Result = nil then
         raise Exception.CreateFmt('%s cannot be selected', [AComponent.Name]);
     end;
@@ -164,10 +164,10 @@ begin
       begin
         var Component := Design.Surface.Components[Index];
         var Item := JsonObjectOf(['name', Component.Name, 'class', string(Component.ClassName),
-          'inherited', Design.Designer.IsInherited(Component), 'visual', Component is UI.Controls.TControl]);
-        if Component is UI.Controls.TControl then
+          'inherited', Design.Designer.IsInherited(Component), 'visual', Component is Vcl.Base.Controls.TControl]);
+        if Component is Vcl.Base.Controls.TControl then
         begin
-          var Control := UI.Controls.TControl(Component);
+          var Control := Vcl.Base.Controls.TControl(Component);
           Item.S['parent'] := if Assigned(Control.Parent) and (Control.Parent <> Design.Surface) then
             Control.Parent.Name else '';
           Item.I['left'] := Round(Control.Left);
@@ -189,17 +189,17 @@ begin
       if not Assigned(ComponentClass) or not ComponentClass.InheritsFrom(TComponent) then
         raise Exception.CreateFmt('no component class %s', [ACall.ArgText('class')]);
       var Added: TComponent;
-      if ComponentClass.InheritsFrom(UI.Controls.TControl) then
+      if ComponentClass.InheritsFrom(Vcl.Base.Controls.TControl) then
       begin
-        var Parent: UI.Controls.TControl := nil;
+        var Parent: Vcl.Base.Controls.TControl := nil;
         if ACall.ArgText('parent') <> '' then
         begin
           var Named := ComponentFor(Design, ACall.ArgText('parent'));
-          if not (Named is UI.Controls.TControl) then
+          if not (Named is Vcl.Base.Controls.TControl) then
             raise Exception.CreateFmt('%s cannot hold controls', [ACall.ArgText('parent')]);
-          Parent := UI.Controls.TControl(Named);
+          Parent := Vcl.Base.Controls.TControl(Named);
         end;
-        Added := Design.Designer.AddControl(UI.Controls.TControlClass(ComponentClass), Parent, ACall.ArgInt('x', 16),
+        Added := Design.Designer.AddControl(Vcl.Base.Controls.TControlClass(ComponentClass), Parent, ACall.ArgInt('x', 16),
           ACall.ArgInt('y', 16));
       end
       else
@@ -239,9 +239,9 @@ begin
     begin
       var Design := DesignFor(ACall);
       var Component := ComponentFor(Design, ACall.ArgText('name'));
-      if not (Component is UI.Controls.TControl) then
+      if not (Component is Vcl.Base.Controls.TControl) then
         raise Exception.CreateFmt('%s is not a control', [ACall.ArgText('name')]);
-      var Control := UI.Controls.TControl(Component);
+      var Control := Vcl.Base.Controls.TControl(Component);
       Control.SetBounds(ACall.ArgInt('left', Round(Control.Left)), ACall.ArgInt('top', Round(Control.Top)),
         ACall.ArgInt('width', Round(Control.Width)), ACall.ArgInt('height', Round(Control.Height)));
       Changed(Design);
@@ -392,13 +392,13 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Design := DesignFor(ACall);
-      var Order: TArray<UI.Controls.TControl> := nil;
+      var Order: TArray<Vcl.Base.Controls.TControl> := nil;
       for var Name in NamesOf(ACall, 'names') do
       begin
         var Component := ComponentFor(Design, Name);
-        if not (Component is UI.Controls.TControl) then
+        if not (Component is Vcl.Base.Controls.TControl) then
           raise Exception.CreateFmt('%s is not a control', [Name]);
-        Order := Order + [UI.Controls.TControl(Component)];
+        Order := Order + [Vcl.Base.Controls.TControl(Component)];
       end;
       for var Index := 0 to High(Order) do
         Order[Index].TabOrder := Index;

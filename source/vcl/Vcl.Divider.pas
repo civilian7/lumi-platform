@@ -13,11 +13,11 @@ uses
   System.Types,
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
   Vcl.Controls,
-  SCColor,
-  SCProperty,     { TProperty — Line 그룹 프로퍼티 }
-  SCBase,
+  Vcl.Color,
+  Vcl.PropertyTypes,     { TProperty — Line 그룹 프로퍼티 }
+  Vcl.ControlBase,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -127,7 +127,7 @@ type
 
     // ISCAccessible — 구분선은 조작 대상이 아니라 <b>영역 경계</b>다. 캡션이 있으면 그것이
     // 곧 섹션 제목이라 스크린 리더가 읽어야 한다. 패턴은 없다(그래픽 자식은 Id 위임 경로가
-    // 없어 패턴을 광고하면 죽은 패턴이 된다 — SCUIAProvider.AppendGraphicChildren 주석 참조).
+    // 없어 패턴을 광고하면 죽은 패턴이 된다 — Vcl.UIAProvider.AppendGraphicChildren 주석 참조).
     /// <summary>UIA 역할 — 캡션이 있으면 텍스트, 없으면 장식용 그룹.</summary>
     function  UIARole: TUIARole;
     /// <summary>UIA Name — 캡션(없으면 Hint → 컴포넌트 Name).</summary>
@@ -190,7 +190,7 @@ uses
   Winapi.Windows,
   Vcl.Forms,
   Vcl.Direct2D,
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 { 96DPI 기준 논리 상수 }

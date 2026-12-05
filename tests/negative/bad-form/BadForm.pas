@@ -3,7 +3,7 @@ unit BadForm;
 interface
 
 uses
-  Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCButtons, SCGrid, UI.Grids, Vcl.FormFile, Data.Window;
+  Classes, Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Buttons, Vcl.Grid, Vcl.Grids, Vcl.FormFile, Data.Window;
 
 type
   TBadForm = class(TForm)

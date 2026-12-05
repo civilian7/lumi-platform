@@ -17,16 +17,16 @@ uses
   Winapi.Messages,
   Vcl.ActnList,   { TCustomAction — ActionChange 재정의 }
   Vcl.Controls,
-  SCBase,
-  SCButtons,
-  SCButtonTypes,
+  Vcl.ControlBase,
+  Vcl.Buttons,
+  Vcl.ButtonTypes,
   Vcl.ImgList,
-  SCStyle,
+  Vcl.Style,
   Vcl.Direct2D,
-  SCTreeView,
-  SCUIAProvider,
-  SCEvents,   { TNotifyProc — 메뉴 줄의 클릭 }
-  SCColor;
+  Vcl.TreeView,
+  Vcl.UIAProvider,
+  Vcl.ControlEvents,   { TNotifyProc — 메뉴 줄의 클릭 }
+  Vcl.Color;
 {$ENDREGION}
 
 const
@@ -652,15 +652,15 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCButtonRender,
-  SCScrollBarRenderer,
+  Vcl.ButtonRender,
+  Vcl.ScrollBarRenderer,
   Vcl.Themes,
   Vcl.PopupControl,
-  SCBar,            { TMenuItems — 하위 메뉴·구분선이 있으면 메뉴로 연다(TDropDownButton.ShowAsMenu) }
-  SCBar.Popup,      { ShowBarPopupItems }
-  SCUIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
+  Vcl.Bar,            { TMenuItems — 하위 메뉴·구분선이 있으면 메뉴로 연다(TDropDownButton.ShowAsMenu) }
+  Vcl.Bar.Popup,      { ShowBarPopupItems }
+  Vcl.UIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
   Vcl.Svg,
-  SCUtils;
+  System.Utils;
 {$ENDREGION}
 
 const
@@ -1811,7 +1811,7 @@ end;
 
 procedure TDropDownButton.ShowAsMenu;
 
-  { 항목 나무를 메뉴 나무로 옮긴다 — 메뉴 엔진(SCBar.Popup)이 하위 메뉴·구분선·체크·비활성을 이미 그린다. }
+  { 항목 나무를 메뉴 나무로 옮긴다 — 메뉴 엔진(Vcl.Bar.Popup)이 하위 메뉴·구분선·체크·비활성을 이미 그린다. }
   procedure Mirror(ASource: TDropDownItems; ATarget: TMenuItems; AHandlers: TComponent);
   begin
     for var I := 0 to ASource.Count - 1 do

@@ -26,13 +26,13 @@ uses
   Winapi.ShellAPI,
   Vcl.Controls,
   Vcl.Forms,
-  SCForm;
+  Vcl.Form;
 {$ENDREGION}
 
 const
   /// <summary>셸이 AppBar 알림(ABN_*)을 실어 보내는 콜백 메시지.</summary>
   /// <remarks>
-  ///   주의: <c>SCForm</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
+  ///   주의: <c>Vcl.Form</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
   ///   AppBar 폼은 <c>TFramelessForm</c> 파생이라 두 메시지를 <b>같은 창</b>이 받는다.
   /// </remarks>
   SC_WM_APPBAR = WM_APP + 2;
@@ -408,7 +408,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const

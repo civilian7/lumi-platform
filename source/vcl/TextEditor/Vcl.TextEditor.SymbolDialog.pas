@@ -25,14 +25,14 @@ uses
   System.UITypes,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCForm,
-  SCPanel,
-  SCEdit,
-  SCButtons,
-  SCListBox,
-  SCRangeControls,
+  Vcl.Form,
+  Vcl.Panel,
+  Vcl.Edit,
+  Vcl.Buttons,
+  Vcl.ListBox,
+  Vcl.RangeControls,
   Vcl.DialogFooter,
   Vcl.TextEditor.Symbols;
 {$ENDREGION}
@@ -181,7 +181,7 @@ uses
   Winapi.Windows,
   Vcl.Forms,       { Application.CancelHint - 칸을 옮길 때 말풍선을 새로 띄운다 }
   Vcl.Graphics,
-  SCHintWindow,    { SCHintText - 제목 + 설명 두 줄 }
+  Vcl.HintWindow,    { SCHintText - 제목 + 설명 두 줄 }
   Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}
@@ -199,7 +199,7 @@ const
   CBarW = 14;
   CRowH = 30;
 
-  { 주의: 글자 크기는 pt 다 — DPI 를 곱하지 않는다(SCBase 의 ZoomFactor 설명 참조). }
+  { 주의: 글자 크기는 pt 다 — DPI 를 곱하지 않는다(Vcl.ControlBase 의 ZoomFactor 설명 참조). }
   CGlyphPt = 17.0;
 
   { 갈래 목록의 앞 두 줄 — 데이터의 갈래가 아니라 <b>보는 방식</b>이다. }

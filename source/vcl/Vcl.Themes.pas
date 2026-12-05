@@ -6,7 +6,7 @@ unit Vcl.Themes;
 { merged (tools\vclport\merge_units.py): SCTheme, SCPlatformTheme }
 { SC's theme follows the platform's style sheets.
 
-  On the platform the application's CSS is where colors are decided (UI.Styles):
+  On the platform the application's CSS is where colors are decided (Vcl.Styles):
   light or dark (prefers-color-scheme, light-dark()), Windows' accent color
   (AccentColor), the application's own variables. SC draws with its own
   tokens (Vcl.Themes: 'bg', 'text', 'accent', ...). This unit keeps the two the
@@ -18,11 +18,11 @@ unit Vcl.Themes;
   - any SC token can be set from CSS: --sc-<token, dots as dashes>
     (--sc-tab-active: #fafafa);
   - SC controls are styled in the application's CSS too: a rule for an SC type
-    (a rule for SCButton:hover with var(--accent), say) goes to SCStyle's
+    (a rule for SCButton:hover with var(--accent), say) goes to Vcl.Style's
     application sheet, with the platform's variables, light-dark(), color-mix()
-    and AccentColor resolved (UI.Styles.ForeignStyleText);
+    and AccentColor resolved (Vcl.Styles.ForeignStyleText);
   - again whenever the styles change (a sheet, the scheme, Windows' theme or
-    accent color): UI.Styles' style listener.
+    accent color): Vcl.Styles' style listener.
 
   SCFollowPlatformTheme := False leaves the SC theme to the application. }
 
@@ -87,7 +87,7 @@ type
     /// </summary>
     Metrics: TDictionary<string, string>;
     /// <summary>
-    ///   이 테마가 함께 쓰는 <b>모양 프리셋 이름</b>(SCStyle 에 등록된 이름). 비어 있으면
+    ///   이 테마가 함께 쓰는 <b>모양 프리셋 이름</b>(Vcl.Style 에 등록된 이름). 비어 있으면
     ///   모양 규칙 없이 색·metric 만 적용한다.
     /// </summary>
     /// <remarks>
@@ -461,15 +461,15 @@ procedure ScanThemeDirectory(const ADir: string);
 /// </remarks>
 /// <param name="AName">새 테마 이름(선택 목록에 이 이름이 보인다).</param>
 /// <param name="ABaseName">색·metric 을 복제해 올 기존 테마 이름.</param>
-/// <param name="APresetName">SCStyle 에 등록된 프리셋 이름.</param>
+/// <param name="APresetName">Vcl.Style 에 등록된 프리셋 이름.</param>
 procedure RegisterThemeVariant(const AName, ABaseName, APresetName: string);
 
 /// <summary>
-///   테마가 지목한 모양 프리셋을 실제로 적용하는 훅. `SCStyle` 이 자기 초기화에서 꽂는다.
+///   테마가 지목한 모양 프리셋을 실제로 적용하는 훅. `Vcl.Style` 이 자기 초기화에서 꽂는다.
 /// </summary>
 /// <remarks>
-///   주의: <c>SCStyle</c> 이 <c>Vcl.Themes</c> 을 uses 하므로 그 반대 방향 호출은 순환이다.
-///   그래서 테마는 "이 프리셋을 적용해 달라"는 신호만 보내고, 실제 적용은 SCStyle 이 꽂아 둔
+///   주의: <c>Vcl.Style</c> 이 <c>Vcl.Themes</c> 을 uses 하므로 그 반대 방향 호출은 순환이다.
+///   그래서 테마는 "이 프리셋을 적용해 달라"는 신호만 보내고, 실제 적용은 Vcl.Style 이 꽂아 둔
 ///   이 프로시저가 한다(인포바-HTML 렌더러와 같은 후기 바인딩 관용구).
 ///   빈 문자열이 오면 "프리셋 해제" 를 뜻한다.
 /// </remarks>
@@ -674,16 +674,16 @@ implementation
 uses
   System.IOUtils,
   System.Generics.Defaults,
-  SCColor,
-  SCEncoding,
+  Vcl.Color,
+  System.EncodingDetect,
   System.Global,
-  SCJson,
+  System.JsonDataObjects,
   Vcl.Lang,
   Vcl.Palette,
   System.Settings,
-  SCUtils,
-  UI.Styles,
-  SCStyle,
+  System.Utils,
+  Vcl.Styles,
+  Vcl.Style,
   Vcl.Direct2D;
 {$ENDREGION}
 
@@ -1554,7 +1554,7 @@ begin
 
       { 주의: 캐시를 직접 비우지 않고 NotifyChanged 를 부른다. 여기서 현재 팔레트가
         통째로 바뀌는데, 직접 비우면 (a) 옵저버가 ThemeChanged 를 못 받고
-        (b) 팔레트 세대가 안 올라 SCStyle 의 해석 캐시가 옛 색을 계속 돌려준다.
+        (b) 팔레트 세대가 안 올라 Vcl.Style 의 해석 캐시가 옛 색을 계속 돌려준다.
         NotifyChanged 가 세대 증가와 캐시 비우기를 함께 한다. }
       NotifyChanged;
     end;
@@ -1621,7 +1621,7 @@ procedure TThemeManager.NotifyChanged;
 var
   LFormHandles: TArray<HWND>;
 begin
-  { 팔레트 세대 증가 — SCStyle 의 해석 캐시가 이 값을 키에 넣어 무효화한다.
+  { 팔레트 세대 증가 — Vcl.Style 의 해석 캐시가 이 값을 키에 넣어 무효화한다.
     ThemeGeneration() 은 이 세대를 읽기만 한다. }
   Inc(GThemeGen);
 
@@ -1805,7 +1805,7 @@ begin
       AData.Colors.AddOrSetValue(LKey, WebHexToTColor(LColors.S[LKey]));
     end;
 
-    { preset 섹션 — 옵셔널. 이 테마가 함께 쓸 모양 프리셋 이름(SCStyle 등록명). }
+    { preset 섹션 — 옵셔널. 이 테마가 함께 쓸 모양 프리셋 이름(Vcl.Style 등록명). }
     if LObj.Contains('preset') then
     begin
       AData.StylePreset := LObj.S['preset'];
@@ -1847,7 +1847,7 @@ begin
   var LBase: TThemeData;
   if not FThemes.TryGetValue(ABaseName, LBase) then
   begin
-    { SCLog 를 끌어오면 core→controls 의존이 생긴다 — 디버그 출력으로 남긴다. }
+    { System.Log 를 끌어오면 core→controls 의존이 생긴다 — 디버그 출력으로 남긴다. }
     ODS(SRes(@SThemeVariantRegisterFailedFormat, [ABaseName]));
     Exit;
   end;
@@ -1990,11 +1990,11 @@ begin
   Result := TThemeManager.Instance.ThemeColorOf(AThemeName, AKey, ADefault);
 end;
 
-// 구현은 SCColor 에 있다. 부르던 코드가 깨지지 않게 여기서 다시 열어 둘 뿐이다 —
-// 주의: 새 코드는 SCColor 를 직접 uses 한다. 그리고 유닛 한정이 없으면 자기를 불러 스택이 터진다.
+// 구현은 Vcl.Color 에 있다. 부르던 코드가 깨지지 않게 여기서 다시 열어 둘 뿐이다 —
+// 주의: 새 코드는 Vcl.Color 를 직접 uses 한다. 그리고 유닛 한정이 없으면 자기를 불러 스택이 터진다.
 function SCBlendColor(AFrom, ATo: TColor; AT: Single): TColor;
 begin
-  Result := SCColor.SCBlendColor(AFrom, ATo, AT);
+  Result := Vcl.Color.SCBlendColor(AFrom, ATo, AT);
 end;
 
 
@@ -2367,12 +2367,12 @@ end;
 
 function TColorToWebHex(AColor: TColor): string;
 begin
-  Result := SCColor.TColorToWebHex(AColor);
+  Result := Vcl.Color.TColorToWebHex(AColor);
 end;
 
 function WebHexToTColor(const AHex: string): TColor;
 begin
-  Result := SCColor.WebHexToTColor(AHex);
+  Result := Vcl.Color.WebHexToTColor(AHex);
 end;
 
 function ThemeCssJs: string;
@@ -2385,7 +2385,7 @@ end;
 
 
 { SCStyleTypeNames: generated from SC's sources (tools\screname\styletypes.py) }
-{$I SCStyleTypes.inc}
+{$I Vcl.StyleTypes.inc}
 
 type
   TTokenSource = record
@@ -2425,7 +2425,7 @@ const
 
 var
   GLastApplied: string;
-  { the SC rules last given to SCStyle (none: SCStyle's sheet is left alone) }
+  { the SC rules last given to Vcl.Style (none: Vcl.Style's sheet is left alone) }
   GLastRules: string;
 
 { $RRGGBB (CSS) to a VCL TColor ($00BBGGRR) }
@@ -2520,7 +2520,7 @@ begin
 initialization
   { Vcl.Themes }
 
-  { SC types in the application's CSS are SCStyle's: the build check leaves them to it }
+  { SC types in the application's CSS are Vcl.Style's: the build check leaves them to it }
   RegisterForeignStyleTypes('SC');
   { and by name: with 'SC' dropped from most names (TBevel) a prefix no longer tells them apart }
   RegisterForeignStyleTypeNames('SC', SCStyleTypeNames);

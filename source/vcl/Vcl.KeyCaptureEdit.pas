@@ -1,6 +1,6 @@
 ﻿/// <summary>단축키 캡처 입력 컨트롤 — 클릭/포커스 시 캡처 모드로 진입하여 다음 키 조합을
 ///   가로채 "Ctrl+Shift+Alt+Key" 형식 문자열로 표시한다. ESC=취소, Backspace=지우기.
-///   기존 키맵(SCCommand/Keymaps) 문자열 포맷과 호환. 설정 다이얼로그 키바인딩 탭 등에서 사용.
+///   기존 키맵(Vcl.Command/Keymaps) 문자열 포맷과 호환. 설정 다이얼로그 키바인딩 탭 등에서 사용.
 ///   범용 컨트롤 — 향후 COMPONENT(FBControls) 로 이관 예정.</summary>
 unit Vcl.KeyCaptureEdit;
 
@@ -13,10 +13,10 @@ uses
   Winapi.Messages,
   Winapi.Windows,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -242,9 +242,9 @@ implementation
 uses
   System.SysUtils,
   Vcl.Forms,   { KeyDataToShiftState }
-  SCStyle,
-  SCUIAutomation,
-  SCColor;   { UIA_ValueValuePropertyId }
+  Vcl.Style,
+  Vcl.UIAutomation,
+  Vcl.Color;   { UIA_ValueValuePropertyId }
 {$ENDREGION}
 
 const
@@ -897,7 +897,7 @@ begin
   var LStyle := BlendedStyle(LState);
   { backdrop — 둥근 모서리 바깥 호스트 배경. 주의: 본체(main) Bg 규칙을 일부러 두지 않았다 —
     아래 box 배경(같은 LStyle.Bg 필드)과 의미가 달라, 규칙을 걸면 여기가 box 색으로
-    오염된다(SCStyleDefaults.pas 상단 주석과 같은 함정). box 는 대신 부분(::box) 으로
+    오염된다(Vcl.StyleDefaults.pas 상단 주석과 같은 함정). box 는 대신 부분(::box) 으로
     분리했다. 여기는 항상 미설정 폴백(Theme('bg') = 회귀 0)만 탄다. }
   var LBgCol: TColor;
   if SCResolveColor(LStyle.Bg, Theme('bg'), LBgCol) then

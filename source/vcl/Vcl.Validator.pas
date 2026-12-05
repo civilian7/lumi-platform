@@ -16,7 +16,7 @@ uses
   System.Types,
   Vcl.Controls,
   Vcl.BalloonTip,
-  SCBase;           { IErrorState — 오류 표시가 가능한 컨트롤 판정 }
+  Vcl.ControlBase;           { IErrorState — 오류 표시가 가능한 컨트롤 판정 }
 {$ENDREGION}
 
 type
@@ -198,9 +198,9 @@ uses
     { nothing of it is used }
   System.Hangul,
   Vcl.Lang,
-  SCLabels,
+  Vcl.Labels,
   System.ValidationRules,
-  SCMessageDialog;
+  Vcl.MessageDialog;
 {$ENDREGION}
 
 procedure SCEnsureControlVisible(AControl: TControl);

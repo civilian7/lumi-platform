@@ -75,7 +75,7 @@ implementation
 uses
   System.DateUtils,
   System.Math,
-  SCLog,
+  System.Log,
   SCXLSX.Api,
   Data.Excel.Analyzer,
   Data.Excel.Validator,

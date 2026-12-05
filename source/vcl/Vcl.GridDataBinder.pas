@@ -25,7 +25,7 @@ uses
   Data.DB,
   System.Async,
   System.DataBinding,
-  SCGrid;
+  Vcl.Grid;
 {$ENDREGION}
 
 type
@@ -194,8 +194,8 @@ implementation
 uses
   Vcl.Lang,
   Vcl.DataSetBinding,
-  SCDbMapping,
-  SCLog;
+  Vcl.DbMapping,
+  System.Log;
 {$ENDREGION}
 
 {$REGION 'TGridBinderDataLink'}
@@ -247,7 +247,7 @@ end;
 
 {$REGION 'field mapping'}
 
-// 필드 타입 → 컬럼 타입/에디터 종류. 규칙 자체는 SCDbMapping 이 갖고 있다
+// 필드 타입 → 컬럼 타입/에디터 종류. 규칙 자체는 Vcl.DbMapping 이 갖고 있다
 // (세로 그리드와 공유 — 한쪽만 고쳐 두 화면이 갈리는 것을 막는다).
 procedure MapFieldToColumn(const AField: TField; const AColumn: TGridColumn);
 begin

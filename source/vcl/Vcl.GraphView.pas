@@ -15,16 +15,16 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.Classes,
   System.Types,
   Winapi.Messages,
   Vcl.Controls,
   Vcl.ExtCtrls,
   Vcl.Graphics,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.GraphLayout;
 {$ENDREGION}
 

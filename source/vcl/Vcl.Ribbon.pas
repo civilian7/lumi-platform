@@ -15,7 +15,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCItemAction,
+  Vcl.ItemAction,
   Vcl.ActnList,
   System.Classes,
   System.Types,
@@ -23,14 +23,14 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Backstage,     { 파일 단추가 여는 화면 }
-  SCBar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
-  SCBase,
+  Vcl.Bar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCForm,          { TRibbonForm 의 조상 }
+  Vcl.Form,          { TRibbonForm 의 조상 }
   Vcl.ImgList,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.Themes,         { TDensity — 리본의 기본 밀도 }
-  SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -990,9 +990,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Vcl.Forms,
-  SCCanvas,
+  Vcl.Canvas,
   Vcl.TitleBarCtrls,    { 병합형 폼이 QAT 를 얹는 캡션 호스트 버튼 }
-  SCCommand,
+  Vcl.Command,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -1001,7 +1001,7 @@ var
   { 주의: 잠시 펼쳐 떠 있는 리본. 마우스 훅이 '어느 리본을 접어야 하는지' 알려면 필요하다.
     떠 있을 수 있는 리본은 한 번에 하나뿐이라 단일 변수로 충분하다. }
   GFloatingRibbon: TRibbon = nil;
-  { 훅은 떠 있는 동안에만 건다 — 상시 훅은 비용이 크다(SCHintWindow 와 같은 판단). }
+  { 훅은 떠 있는 동안에만 건다 — 상시 훅은 비용이 크다(Vcl.HintWindow 와 같은 판단). }
   GRibbonMouseHook: HHOOK = 0;
 
 const
@@ -3094,7 +3094,7 @@ begin
 end;
 
 { 떠 있는 리본 바깥을 눌렀는지 감시한다. WH_MOUSE 는 <b>스레드 로컬</b> 훅이라
-  이 앱의 UI 스레드에만 걸린다(SCHintWindow 와 같은 관용구). }
+  이 앱의 UI 스레드에만 걸린다(Vcl.HintWindow 와 같은 관용구). }
 function RibbonMouseHookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
 begin
   if (ACode >= 0) and Assigned(GFloatingRibbon) then

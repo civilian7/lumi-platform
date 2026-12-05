@@ -31,7 +31,7 @@ uses
   Vcl.Direct2D,
   Vcl.GhostWindow,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type

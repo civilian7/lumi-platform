@@ -25,9 +25,9 @@ interface
 uses
   System.Classes,
   Vcl.Controls,
-  SCPanel,
-  SCBar,
-  SCTreeView;
+  Vcl.Panel,
+  Vcl.Bar,
+  Vcl.TreeView;
 {$ENDREGION}
 
 type

@@ -42,7 +42,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCHttp.Client,
+  Net.Http.Fluent,
   System.Script.QuickJS.Api;
 {$ENDREGION}
 

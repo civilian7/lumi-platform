@@ -3,7 +3,7 @@ program CustomersApp;
 {$APPTYPE GUI}
 
 uses
-  UI.Styles, UI.Forms, Vcl.FormFile, CustomerForm, CustomerSelfTest;
+  Vcl.Styles, Vcl.Base.Forms, Vcl.FormFile, CustomerForm, CustomerSelfTest;
 
 { the application's look: every form gets it }
 {$embedstr AppStyle 'app.css'}

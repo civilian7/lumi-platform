@@ -222,7 +222,7 @@ type
 implementation
 
 uses
-  System.Character, System.Math, SCEncoding, Vcl.TextEditor.Encoding, Vcl.TextEditor.Language;
+  System.Character, System.Math, System.EncodingDetect, Vcl.TextEditor.Encoding, Vcl.TextEditor.Language;
 
 { TTextEditorLines }
 
@@ -1569,8 +1569,8 @@ begin
 
     AStream.ReadBuffer(LBuffer, Length(LBuffer));
     try
-      { 인코딩 판정은 SCEncoding 단일 구현을 쓴다 — 예전엔 TextEditor 자체 휴리스틱과
-        SCUtils/SCEncoding 이 각각 달라 같은 파일을 다르게 판정할 수 있었다.
+      { 인코딩 판정은 System.EncodingDetect 단일 구현을 쓴다 — 예전엔 TextEditor 자체 휴리스틱과
+        System.Utils/System.EncodingDetect 이 각각 달라 같은 파일을 다르게 판정할 수 있었다.
         스트림 앞부분만 읽으므로 절단 허용(True) 이 필수 — 그렇지 않으면 버퍼 경계가
         한글 3바이트 문자를 가를 때 UTF-8 파일이 ANSI 로 오판된다. }
       if TSCEncoding.HasBom(LBuffer, LBomEncoding) then

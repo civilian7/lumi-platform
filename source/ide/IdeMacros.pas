@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, UI.Forms, SCListBox;
+  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Base.Forms, Vcl.ListBox;
 {$ENDREGION}
 
 type
@@ -48,7 +48,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.StrUtils, UI.Commands, UI.Dialogs, Net.Json, Vcl.Lang, SCBar, SCInputDialog, Vcl.TextEditor.CodeEditor,
+  System.IOUtils, System.StrUtils, Vcl.Commands, Vcl.Base.Dialogs, Net.Json, Vcl.Lang, Vcl.Bar, Vcl.InputDialog, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.Types, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -335,7 +335,7 @@ begin
 
       APopup.AddItem(SRes(@SMacroLibraryImport), procedure(ASender: TObject)
         begin
-          var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+          var FileDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
           try
             FileDialog.Filter := 'Macro (*.tmac)|*.tmac';
             if FileDialog.Execute(Shell.Handle) then
@@ -346,7 +346,7 @@ begin
         end);
       APopup.AddItem(SRes(@SMacroLibraryExport), procedure(ASender: TObject)
         begin
-          var FileDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+          var FileDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
           try
             FileDialog.Filter := 'Macro (*.tmac)|*.tmac';
             FileDialog.FileName := Name + '.tmac';

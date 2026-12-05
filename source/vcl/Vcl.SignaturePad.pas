@@ -10,8 +10,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
-  SCEditTarget,
+  Vcl.ActionTargets,
+  Vcl.EditTarget,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -20,11 +20,11 @@ uses
   Winapi.Messages,
   Vcl.Graphics,
   Vcl.Controls,
-  SCBase,
-  SCCanvas,
+  Vcl.ControlBase,
+  Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -277,7 +277,7 @@ implementation
 uses
   Vcl.Lang,
   Vcl.SignatureDialog,   { 확대 단추가 여는 큰 서명 창 — 구현부 참조라 순환이 되지 않는다 }
-  SCStyle;
+  Vcl.Style;
 {$ENDREGION}
 
 const

@@ -648,10 +648,10 @@ btn.close=닫기(&C)
 busy.cancel=취소
 busy.cancelling=취소하는 중...
 
-# 달력(SCMonthCalendar)
+# 달력(Vcl.MonthCalendar)
 calendar.today=오늘
 
-# 캡션바 단추(SCCaptionButton)
+# 캡션바 단추(Vcl.CaptionButton)
 caption.close=닫기
 caption.maximize=최대화
 caption.menu=메뉴
@@ -662,7 +662,7 @@ caption.theme=테마 변경
 # 명령 팔레트(Vcl.TitleBarCtrls)
 cmd.command_palette=명령 팔레트 (F11)
 
-# 색 대화상자(SCColorDialog)
+# 색 대화상자(Vcl.ColorDialog)
 color.dialog.title=색
 color.basic=기본 색(&B):
 color.custom=사용자 지정 색(&C):
@@ -674,11 +674,11 @@ color.green=녹색(&G):
 color.blue=파랑(&U):
 color.add=사용자 지정 색에 추가(&A)
 
-# 파일 대화상자(SCDialogService·Vcl.ButtonEdit)
+# 파일 대화상자(Vcl.DialogService·Vcl.ButtonEdit)
 dialog.filter.all=모든 파일
 dialog.select_folder=폴더 선택
 
-# 글꼴 대화상자(SCFontDialog)
+# 글꼴 대화상자(Vcl.FontDialog)
 font.dialog.title=글꼴
 font.name=글꼴(&F):
 font.style=글꼴 스타일(&Y):
@@ -691,7 +691,7 @@ font.preview=보기
 font.style.bolditalic=굵은 기울임꼴
 font.style.regular=보통
 
-# 그리드(SCGrid·Vcl.GridFilter·Vcl.GridFilterBuilder·Vcl.GridFilterBuilderDlg)
+# 그리드(Vcl.Grid·Vcl.GridFilter·Vcl.GridFilterBuilder·Vcl.GridFilterBuilderDlg)
 grid.edit.invalid=값이 올바르지 않습니다
 grid.empty=표시할 데이터가 없습니다
 grid.loading=불러오는 중...
@@ -718,17 +718,17 @@ grid.filterop.isnotempty=비어 있지 않음
 grid.filterop.notcontains=포함 안 함
 grid.filterop.startswith=시작
 
-# 입력 검증(SCEdit·SCMemo·SCCheckControls)
+# 입력 검증(Vcl.Edit·Vcl.Memo·Vcl.CheckControls)
 input.check=확인이 필요합니다.
 input.minlength=%d자 이상 입력하십시오.
 input.pattern=형식이 맞지 않습니다.
 input.pattern.invalid=검증 식이 잘못됐습니다 (%s)
 input.required=필수 입력 항목입니다.
 
-# 목록 상자(SCListBox)
+# 목록 상자(Vcl.ListBox)
 listbox.confirm.delete="%s" 항목을 삭제할까요?
 
-# 인쇄 대화상자(SCPrintDialog)
+# 인쇄 대화상자(Vcl.PrintDialog)
 print.dialog.title=인쇄
 print.button.props=속성
 print.field.name=이름
@@ -776,7 +776,7 @@ print.preview.zoomslider=배율
 print.preview.thumbs=축소판
 print.preview.twopage=두 장 보기
 
-# 프린터 설정 대화상자(SCPrinterSetupDialog)
+# 프린터 설정 대화상자(Vcl.PrinterSetupDialog)
 printer.dialog.title=프린터 설정
 printer.field.printer=프린터
 printer.field.paper=용지
@@ -805,14 +805,14 @@ sceditor.ctx.paste=붙여넣기(&P)
 sceditor.ctx.delete=삭제(&D)
 sceditor.ctx.selectall=모두 선택(&A)
 
-# 환경설정(Vcl.SettingsForm·SCForm)
+# 환경설정(Vcl.SettingsForm·Vcl.Form)
 settings.title=환경설정
 settings.editor.keymap.press=키 조합을 입력하세요...
 
-# 상태 표시줄(SCStatusBar)
+# 상태 표시줄(Vcl.StatusBar)
 statusbar.idle=준비...
 
-# 탭 컨텍스트 메뉴(SCPageControl)
+# 탭 컨텍스트 메뉴(Vcl.PageControl)
 tab.close=닫기
 tab.close_all=모두 닫기
 tab.close_others=다른 탭 닫기
@@ -820,7 +820,7 @@ tab.close_right=오른쪽 탭 닫기
 tab.pin=고정
 tab.unpin=고정 해제
 
-# 트리뷰(SCTreeView)
+# 트리뷰(Vcl.TreeView)
 treeview.collapse_all=모두 축소
 treeview.expand_all=모두 확장
 
@@ -853,7 +853,7 @@ ai.cmd.clear=대화 내용을 지웁니다
 ai.cmd.history=저장된 대화 목록을 엽니다
 ai.cmd.settings=AI 공급자·모델 설정을 엽니다
 
-# 데이터 내비게이터(SCDbNavigator)
+# 데이터 내비게이터(Vcl.DbNavigator)
 nav.first=처음
 nav.prior=이전
 nav.next=다음

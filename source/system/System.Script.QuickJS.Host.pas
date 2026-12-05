@@ -4,11 +4,11 @@
 ///   호스트(Delphi 앱) 통합 API 를 JS 전역 <c>host</c> 객체로 설치한다.
 /// </summary>
 /// <remarks>
-///   sc_quickjs.dll(C)은 변경하지 않는다. 순수 RTL/Winapi/SCLog 만 사용하여
+///   sc_quickjs.dll(C)은 변경하지 않는다. 순수 RTL/Winapi/System.Log 만 사용하여
 ///   VCL 의존 없이 동작한다(FBScript 패키지는 rtl + FBCore 만 require).
 ///   제공:
 ///   <code>
-///     host.log.info('msg'); host.log.error('err');  // SCLog TLog.Instance 로 기록
+///     host.log.info('msg'); host.log.error('err');  // System.Log TLog.Instance 로 기록
 ///     host.clipboard.writeText('x'); host.clipboard.readText();
 ///     host.store.set('k','v'); host.store.get('k'); host.store.has('k'); host.store.delete('k');
 ///     host.alert('message'); const yes = host.confirm('ok?');
@@ -36,7 +36,7 @@ uses
   System.SysUtils,
   System.Generics.Collections,
   Winapi.Windows,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 var
@@ -150,7 +150,7 @@ begin
 end;
 
 // ---------------------------------------------------------------------------
-//  host.log.* (magic = 레벨) → SCLog
+//  host.log.* (magic = 레벨) → System.Log
 // ---------------------------------------------------------------------------
 
 function HostLog(ctx: PJSContext; this_val: JSValueConst; argc: Integer;

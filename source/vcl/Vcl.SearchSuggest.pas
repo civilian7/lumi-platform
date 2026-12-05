@@ -23,8 +23,8 @@ uses
   Vcl.Controls,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor,
+  Vcl.UIAProvider,
+  Vcl.Color,
   Vcl.Direct2D;
 {$ENDREGION}
 
@@ -161,8 +161,8 @@ uses
   System.Math,
   System.Generics.Collections,
   Vcl.Forms,
-  SCStyle,
-  SCLog,
+  Vcl.Style,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

@@ -26,7 +26,7 @@ uses
   System.Classes,
   Vcl.Controls,
   Vcl.ContentPanel,
-  SCGridPanel;
+  Vcl.GridPanel;
 {$ENDREGION}
 
 type

@@ -202,8 +202,8 @@ uses
   System.IOUtils,
   Winapi.Windows,
   Winapi.Winsock2,   { 루프백 연결 거부 확인 — LoopbackRefused }
-  SCHttp.Client,
-  SCJson,
+  Net.Http.Fluent,
+  System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.Lang,
   Net.Mcp.Token;

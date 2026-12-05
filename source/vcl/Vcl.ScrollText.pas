@@ -12,10 +12,10 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.AnimEngine,   { TAnimHandle }
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 const
@@ -219,7 +219,7 @@ uses
   System.Math,
   Winapi.Windows,   { MulDiv }
   Vcl.AnimTypes,      { ekLinear }
-  SCStyle,          { SCResolveColor }
+  Vcl.Style,          { SCResolveColor }
   Vcl.Themes;          { Theme }
 {$ENDREGION}
 

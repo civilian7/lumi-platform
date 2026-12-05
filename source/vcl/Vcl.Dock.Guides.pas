@@ -33,7 +33,7 @@ uses
   Vcl.GhostWindow,
   Vcl.Themes,
   Vcl.Dock.Types,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 type

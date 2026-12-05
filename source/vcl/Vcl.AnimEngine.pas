@@ -259,7 +259,7 @@ type
   ///   <para>같은 기능이 <c>TSCCustomControl</c> 에도 들어 있지만, 이 클래스는 상속 계층과
   ///   무관하다 — 팝업 <b>창</b>(TCustomForm 파생)처럼 그 컨트롤을 상속하지 않는 곳에서 쓴다.</para>
   ///
-  ///   <para>"hot 인 부분 없음"은 -1 로 나타낸다(SCBase 의 <c>SCNoPart</c> 와 같은 값).</para>
+  ///   <para>"hot 인 부분 없음"은 -1 로 나타낸다(Vcl.ControlBase 의 <c>SCNoPart</c> 와 같은 값).</para>
   /// </remarks>
   TPartTransition = class
   public
@@ -299,7 +299,7 @@ type
 
 var
   /// <summary>
-  ///   프레임 끝 무효화 훅. 기본은 nil — 컨트롤 계층(<c>controls/src/SCBase.pas</c> 의
+  ///   프레임 끝 무효화 훅. 기본은 nil — 컨트롤 계층(<c>controls/src/Vcl.ControlBase.pas</c> 의
   ///   <c>initialization</c>)이 <c>TControl.Invalidate</c> 구현을 걸어 준다.
   /// </summary>
   /// <remarks>
@@ -321,7 +321,7 @@ uses
   System.Diagnostics,
   Winapi.Windows,
   Winapi.Messages,
-  SCLog,
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 

@@ -6,8 +6,8 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Timers,
-  Net.Json, SCJson, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.Timers,
+  Net.Json, System.JsonDataObjects, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeTypes;
@@ -55,9 +55,9 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
-  UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
-  SCBar, SCBase, Vcl.Dock.Types, SCButtons, SCLabels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
-  SCHttp.Client, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
+  Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipboard, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
+  Vcl.Bar, Vcl.ControlBase, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
+  Net.Http.Fluent, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
@@ -572,7 +572,7 @@ begin
       except
         Report := '';
       end;
-      UI.Forms.Queue(
+      Vcl.Base.Forms.Queue(
         procedure
         begin
           InsightRunning := False;

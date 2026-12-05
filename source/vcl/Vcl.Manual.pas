@@ -169,9 +169,9 @@ uses
   Winapi.ShellAPI,
   System.CommandLine,
   System.Global,
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
-  SCLog,
+  System.Log,
   Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}

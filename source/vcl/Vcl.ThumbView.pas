@@ -19,11 +19,11 @@ uses
   Winapi.D2D1,
   Vcl.Controls,
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드(공용) }
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ScrollControl,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -595,11 +595,11 @@ uses
   Winapi.Windows,
   Vcl.Image,
   Vcl.Image.Types,
-  SCImageBox,
-  SCStyle,
+  Vcl.ImageBox,
+  Vcl.Style,
   Vcl.Themes,
-  SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
-  SCLog,
+  Vcl.UIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
+  System.Log,
   Vcl.Lang;
 {$ENDREGION}
 
@@ -696,7 +696,7 @@ begin
 end;
 
 { IImage 를 BGRA8 premultiplied 버퍼로 추출한다(AFitW/H>0 이면 맞춤 리사이즈).
-  코어 이미지 타입은 Vcl.Image.TSCImage 로 한정(SCImageBox.TSCImage 컨트롤과 동명 충돌 방지). }
+  코어 이미지 타입은 Vcl.Image.TSCImage 로 한정(Vcl.ImageBox.TSCImage 컨트롤과 동명 충돌 방지). }
 function ThumbExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer): Boolean;
 begin
@@ -1451,7 +1451,7 @@ begin
     LHandler(Self, AIndex);
   end;
 
-  { 내장 이미지 뷰어(SCImageBox 의 TImageOverlay 재사용). }
+  { 내장 이미지 뷰어(Vcl.ImageBox 의 TImageOverlay 재사용). }
   if FViewerOnDblClick then
   begin
     OpenViewer(AIndex);

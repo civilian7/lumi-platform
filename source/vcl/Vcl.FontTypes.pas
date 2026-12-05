@@ -1,7 +1,7 @@
 ﻿unit Vcl.FontTypes;
 
 // 폰트 서식 컨트롤 공용 열거형·이벤트 시그니처.
-// SCBar 와 신규 폰트 컨트롤(Vcl.FontComboBox/Vcl.FontStyleGroup)이 공유한다.
+// Vcl.Bar 와 신규 폰트 컨트롤(Vcl.FontComboBox/Vcl.FontStyleGroup)이 공유한다.
 
 interface
 

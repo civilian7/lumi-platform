@@ -14,12 +14,12 @@ uses
   System.Classes,
   System.Types,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -99,8 +99,8 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Dialogs,
-  SCDialogService,
-  SCStyle;
+  Vcl.DialogService,
+  Vcl.Style;
 {$ENDREGION}
 
 {$REGION 'TThemeViewer'}

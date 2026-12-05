@@ -24,11 +24,11 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -210,9 +210,9 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCGlyphs,
-  SCStyle,
-  SCUIAutomation;   { UIA_RangeValueValuePropertyId }
+  Vcl.Glyphs,
+  Vcl.Style,
+  Vcl.UIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
 {$REGION 'TStepper'}

@@ -1,13 +1,13 @@
 program StylesApp;
 
-{ UI.Styles from code: the states a control reports (:checked, :selected),
+{ Vcl.Styles from code: the states a control reports (:checked, :selected),
   custom properties read by code (StyleVariable), the style listener. One line
   per check, "ok" or "FAIL"; exit code 1 when one fails. }
 
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Controls;
+  SysUtils, Classes, Vcl.Styles, Vcl.Base.Controls;
 
 type
   { a control that is :checked when On }

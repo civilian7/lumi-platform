@@ -88,7 +88,7 @@ uses
   System.IOUtils,
   System.Crypt,
   System.Global,
-  SCJson;
+  System.JsonDataObjects;
 
 const
   AUTH_KIND_NAMES: array [TMcpAuthKind] of string = (

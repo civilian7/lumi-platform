@@ -6,7 +6,7 @@
 ///   주의: <c>TEventLog</c> 의 모든 public 메서드는 예외를 <b>절대</b> 밖으로
 ///   내보내지 않는다. 이 클래스를 부르는 자리는 서비스 시작·정지 경로다 —
 ///   「알리기」에 실패했다고 서비스 자체가 죽으면 본말이 뒤집힌다. 실패는
-///   삼키되, 가능하면 <c>SCLog</c> 로 대신 남긴다(생성자·<c>Write</c> 모두).
+///   삼키되, 가능하면 <c>System.Log</c> 로 대신 남긴다(생성자·<c>Write</c> 모두).
 ///   <para>주의: <c>RegisterEventSource</c> 는 레지스트리에 소스가 등록돼 있지
 ///   않아도 <b>성공</b>한다 — 그때는 이벤트 뷰어가 항목에 「메시지를 찾을 수
 ///   없습니다」를 덧붙일 뿐이다. 그래서 이 유닛은 등록 여부를 확인하지
@@ -71,7 +71,7 @@ type
     /// <remarks>
     ///   주의: 실패해도 예외를 던지지 않습니다 — <c>FHandle</c> 이 0 으로 남고,
     ///   이후 <c>Write</c> 호출은 조용히 아무 일도 하지 않습니다. 등록 자체가
-    ///   실패했다는 사실만 <c>SCLog</c> 에 경고로 남깁니다(가능하면).
+    ///   실패했다는 사실만 <c>System.Log</c> 에 경고로 남깁니다(가능하면).
     /// </remarks>
     constructor Create(const ASource: string);
 
@@ -86,7 +86,7 @@ type
     ///   주의: <b>여기서 예외가 새면 안 된다.</b> 부르는 자리가 시작·정지 경로라,
     ///   알리기에 실패하는 것 때문에 서비스가 죽으면 본말이 뒤집힌다. 소스를
     ///   열지 못한 채면(<c>FHandle = 0</c>) 곧바로 돌아간다 — 이벤트 로그는
-    ///   파일 로그(<c>SCLog</c>)를 <b>대체하지 않으므로</b>, 통로 하나가
+    ///   파일 로그(<c>System.Log</c>)를 <b>대체하지 않으므로</b>, 통로 하나가
     ///   죽어도 사건 자체의 기록은 사라지지 않는다.
     /// </remarks>
     procedure Write(AEvent: TServiceLifecycleEvent; const AText: string);
@@ -96,7 +96,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 {$REGION 'TEventLog'}
@@ -115,7 +115,7 @@ begin
         TSCLog.Instance.Warn(Format('이벤트 로그 소스 등록 실패: %s (오류=%d)',
           [FSource, Winapi.Windows.GetLastError]), 'Service.EventLog');
       except
-        // 주의: 로깅 그 자체가 던질 수 있다 — SCLog 의 구독자 디스패치(SCLog.pas)는
+        // 주의: 로깅 그 자체가 던질 수 있다 — System.Log 의 구독자 디스패치(System.Log.pas)는
         //   try..finally 뿐 except 가 없어, 구독자(예: System.LogSink)가 예외를 내면
         //   Warn/Error 밖으로 그대로 샌다. 여기서는 이미 「알리기」에 실패한 뒤다 —
         //   그 알림의 알림까지 실패해도 상태는 달라지지 않으니, 삼키는 것이 맞다.
@@ -208,7 +208,7 @@ begin
         TSCLog.Instance.Warn(Format('이벤트 로그 기록 실패: 소스=%s ID=%d (오류=%d)',
           [FSource, LEventID, Winapi.Windows.GetLastError]), 'Service.EventLog');
       except
-        // 주의: Create 의 같은 자리와 같은 이유 — SCLog 구독자 디스패치에 except 가 없어
+        // 주의: Create 의 같은 자리와 같은 이유 — System.Log 구독자 디스패치에 except 가 없어
         //   Warn 이 그대로 던질 수 있다. 이미 실패를 알리는 중이니 그 알림이 다시
         //   실패해도 바뀌는 것이 없다 — 삼키는 것이 이 클래스의 계약이다.
       end;

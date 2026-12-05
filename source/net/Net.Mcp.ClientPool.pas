@@ -11,7 +11,7 @@ interface
 uses
   System.SyncObjs,
   System.Generics.Collections,
-  SCJson,
+  System.JsonDataObjects,
   Net.Mcp.Registry;
 {$ENDREGION}
 
@@ -78,9 +78,9 @@ implementation
 uses
   System.SysUtils,
   System.DateUtils,
-  SCBase64,
+  System.Base64,
   Net.Http.Mcp,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 { 서버 정의의 인증 설정을 MCP 클라이언트에 적용 (Bearer/Basic/Custom 헤더). }

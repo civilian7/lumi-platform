@@ -26,7 +26,7 @@ uses
   System.Types,
   System.UITypes,
   Vcl.Controls,
-  SCProperty,
+  Vcl.PropertyTypes,
   Vcl.Themes,
   Vcl.Ruler;
 {$ENDREGION}

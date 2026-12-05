@@ -2,7 +2,7 @@
 ///   D2D 물결 진행바 — 채워진 부분의 경계가 사인파로 출렁이는 진행 표시 컨트롤.
 /// </summary>
 /// <remarks>
-///   막대·캡슐·분절·링은 <c>TProgressBar</c>(<c>SCRangeControls</c>)에 있다. 파형 전용
+///   막대·캡슐·분절·링은 <c>TProgressBar</c>(<c>Vcl.RangeControls</c>)에 있다. 파형 전용
 ///   프로퍼티가 10여 개라 그쪽 <c>Kind</c> 에 얹으면 다른 모양에서 전부 죽은 프로퍼티가
 ///   되므로 별도 컨트롤로 둔다.
 /// </remarks>
@@ -18,11 +18,11 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Graphics,
-  SCCanvas,        { TSCColor — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
-  SCBase,
+  Vcl.Canvas,        { TSCColor — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCUIAutomation;
+  Vcl.UIAProvider,
+  Vcl.UIAutomation;
 {$ENDREGION}
 
 type
@@ -258,7 +258,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}
 

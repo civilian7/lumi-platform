@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView, SCHintWindow,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
   Insight.Outline, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -124,7 +124,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.IOUtils, UI.Dialogs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, SCBar, IdeShell,
+  System.Math, System.IOUtils, Vcl.Base.Dialogs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
   IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
@@ -436,7 +436,7 @@ procedure TIdeCodeInsight.ExportMetrics;
 begin
   if Length(MetricsRows) <= 1 then
     Exit;
-  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  var SaveDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
   try
     SaveDialog.DefaultExt := 'csv';
     SaveDialog.Filter := 'CSV (*.csv)|*.csv';

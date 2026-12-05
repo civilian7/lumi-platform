@@ -25,12 +25,12 @@ uses
   Winapi.Windows,   { MulDiv · VK_* }
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCEvents,
-  SCUIAProvider,
-  SCUIAutomation,
-  SCColor;
+  Vcl.ControlEvents,
+  Vcl.UIAProvider,
+  Vcl.UIAutomation,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -242,8 +242,8 @@ uses
   System.SysUtils,
   System.Math,
   Vcl.Themes,
-  SCStyle,
-  SCCanvas;   { SCDashStroke — 포커스 점선 }
+  Vcl.Style,
+  Vcl.Canvas;   { SCDashStroke — 포커스 점선 }
 {$ENDREGION}
 
 const

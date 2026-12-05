@@ -19,12 +19,12 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
-  SCCanvas,
+  Vcl.ControlBase,
+  Vcl.Canvas,
   Vcl.Direct2D,
-  SCGlyphs,
-  SCUIAProvider,
-  SCColor;
+  Vcl.Glyphs,
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 const

@@ -27,7 +27,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.IOUtils,
-  SCHttpServer;
+  Net.HttpServer;
 {$ENDREGION}
 
 type

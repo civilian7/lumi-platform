@@ -23,11 +23,11 @@ uses
   Vcl.Graphics,
   Vcl.Barcode.Types,
   Vcl.Barcode.Options,
-  SCBase,
-  SCCanvas,
+  Vcl.ControlBase,
+  Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.Printers,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 const
@@ -411,9 +411,9 @@ uses
   Vcl.Barcode.Engine,
   Vcl.BitmapRaster,   { SCRasterizeGraphic — 옮길 수 없는 GDI 가 모여 있는 자리 }
   Vcl.Lang,
-  SCLog,
-  SCStyle,
-  SCUIAutomation,   { UIA_ValueValuePropertyId }
+  System.Log,
+  Vcl.Style,
+  Vcl.UIAutomation,   { UIA_ValueValuePropertyId }
   Vcl.Themes;
 {$ENDREGION}
 

@@ -1,8 +1,8 @@
 ﻿unit Vcl.GridChangeTracker;
 
 // TGrid 의 편집 변경 추적기.
-// SCGrid.pas 비대화 완화를 위해 분리 — 그리드를 전혀 참조하지 않는 자기완결 클래스라
-// 단방향 분리(SCGrid interface → 본 유닛)로 순환 참조가 없다.
+// Vcl.Grid.pas 비대화 완화를 위해 분리 — 그리드를 전혀 참조하지 않는 자기완결 클래스라
+// 단방향 분리(Vcl.Grid interface → 본 유닛)로 순환 참조가 없다.
 
 interface
 

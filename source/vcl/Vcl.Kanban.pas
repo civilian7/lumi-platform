@@ -28,16 +28,16 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.AnimTypes,     { TEaseKind — 집기·안착·되돌아가기의 이징 }
-  SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
+  Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
-  SCEdit,          { TEdit — 카드 제목 인라인 편집기 }
-  SCProperty,      { TProperty — 카드 모양 묶음(하위 객체) }
-  SCRichText,      { IRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
+  Vcl.Edit,          { TEdit — 카드 제목 인라인 편집기 }
+  Vcl.PropertyTypes,      { TProperty — 카드 모양 묶음(하위 객체) }
+  Vcl.RichText,      { IRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
-  SCBase,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 열·레인·카드 3계층을 UIA 트리로 }
+  Vcl.ControlBase,
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 열·레인·카드 3계층을 UIA 트리로 }
 {$ENDREGION}
 
 type
@@ -1030,13 +1030,13 @@ uses
   System.SysUtils,
   System.Math,
   System.Generics.Collections,   { TList<TUIAElement> — UIA 요소를 모을 때만 쓴다 }
-  SCAnimate,       { TAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
+  Vcl.Animate,       { TAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
   Vcl.Themes,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TKanbanGetHtmlEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 TKanbanGetHtmlEvent 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   TKanbanGetHtmlAdapter = class(TComponent)
   public
     Proc: TKanbanGetHtmlProc;
@@ -2429,7 +2429,7 @@ begin
       Exit;
     end;
 
-    { 주의: 여기 오지 않는다 — SCRichText 가 자기 초기화에서 경량 span 엔진을 <b>기본</b>으로
+    { 주의: 여기 오지 않는다 — Vcl.RichText 가 자기 초기화에서 경량 span 엔진을 <b>기본</b>으로
       등록하므로 SCRichTextRenderer 는 nil 이 아니다. 그래도 와야 한다면
       아래 Caption/Text 경로가 글자를 그린다.
       주의: 여기에 태그를 손으로 걷어내는 폴백을 두지 않는다 — HTML 파서를 또 하나 만드는 셈이다. }
@@ -3560,7 +3560,7 @@ begin
             begin
               { 주의: 두께는 3단계(SC_STROKE_THIN/THICK/THICKER) 중에서 고른다 — 1.2 같은
                 임의값을 쓰지 않는다. 강약은 두께가 아니라 알파(LGlyphAlpha)의 몫이다.
-                같은 역할의 닫기 글리프(SCGrid 칩 ×, SCDock 패널 ×)도 THIN 을 쓴다. }
+                같은 역할의 닫기 글리프(Vcl.Grid 칩 ×, SCDock 패널 ×)도 THIN 을 쓴다. }
               D2D.DrawClose(LBCX, LBCY, MulDiv(5, CurrentPPI, 96), LGlyph, LGlyphAlpha, SC_STROKE_THIN);
             end
             else

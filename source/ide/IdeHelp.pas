@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.MarkdownViewer, SCPanel,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.MarkdownViewer, Vcl.Panel,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -30,7 +30,7 @@ type
       program, its build, the packages it loaded - to read or copy }
     procedure AboutDialog;
     { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
-      (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, UI.Forms) as bugreport.txt beside it, opened in the editor;
+      (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, Vcl.Base.Forms) as bugreport.txt beside it, opened in the editor;
       the file's name }
     function CreateBugReport: string;
     function BugReportText: string;
@@ -57,7 +57,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, Win32.UI.Shell, UI.Clipboard, Vcl.IdeServices, SCMemo, SCButtons, Vcl.Lang, IdeShell,
+  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipboard, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, Vcl.Lang, IdeShell,
   IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -190,7 +190,7 @@ begin
     CopyButton.SetBounds(12, 8, 96, 28);
     CopyButton.OnClick := ToolButtonHandler(procedure
       begin
-        UI.Clipboard.Clipboard.AsText := AboutText;
+        Vcl.Clipboard.Clipboard.AsText := AboutText;
       end);
     var Ok := TButton.Create(Dialog);
     Ok.Parent := Bar;

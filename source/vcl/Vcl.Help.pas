@@ -263,7 +263,7 @@ begin
   inherited;
 
   { 주의: 활성화하지 않는다 — 편집칸에 커서를 둔 채 Ctrl+F1 으로 열어도 그 칸이 포커스를
-    잃으면 안 된다. 옛 THintWindow.ActivateHint 도 SWP_NOACTIVATE 였다(SCHintWindow.pas).
+    잃으면 안 된다. 옛 THintWindow.ActivateHint 도 SWP_NOACTIVATE 였다(Vcl.HintWindow.pas).
     알트탭·작업표시줄에도 나타나지 않는다 — 클릭 한 번에 나타났다 사라지는 보조 창이다. }
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
 end;

@@ -34,16 +34,16 @@ uses
   Vcl.Graphics,
   Vcl.Forms,
   Vcl.ExtCtrls,
-  SCBase,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
-  SCBar,
-  SCForm,
+  Vcl.ControlBase,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
+  Vcl.Bar,
+  Vcl.Form,
   Vcl.Direct2D,       { TD2DCanvas — 종이 그림자를 직접 그린다 }
   Vcl.Printers,
-  SCPanel,
-  SCRangeControls,  { TSlider — 상태바의 배율 막대 }
-  SCScrollBox,
-  SCStatusBar,
-  SCUIAProvider;    { ISCAccessible — 접근성 계약 }
+  Vcl.Panel,
+  Vcl.RangeControls,  { TSlider — 상태바의 배율 막대 }
+  Vcl.ScrollBox,
+  Vcl.StatusBar,
+  Vcl.UIAProvider;    { ISCAccessible — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -437,10 +437,10 @@ uses
   System.Math,
   Vcl.Dialogs,      { ofOverwritePrompt — TOpenOption 값은 여기 있다 }
   Vcl.BitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
-  SCDialogs,        { TSCSaveDialog — 내보낼 경로를 받는다 }
+  Vcl.CommonDialogs,        { TSCSaveDialog — 내보낼 경로를 받는다 }
   Vcl.PrintExport,    { 내보내기가 지나는 단 하나의 통로 }
-  SCTaskDialog,     { SCShowWarning }
-  SCLog,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
+  Vcl.TaskDialog,     { SCShowWarning }
+  System.Log,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
   Vcl.Themes,          { SCBlendColor — 레일 바탕을 본문보다 어둡게 섞는다 }
   Vcl.Lang;
 {$ENDREGION}

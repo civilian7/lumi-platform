@@ -15,7 +15,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCHttp.Client,
+  Net.Http.Fluent,
   Net.Http.Rest,
   Net.Mcp.HttpBridge;
 {$ENDREGION}
@@ -63,7 +63,7 @@ end;
 procedure Register;
 begin
   FillTables;
-  SCRegisterResStrings('SCHttp.Client', CSCHttpClientItems);
+  SCRegisterResStrings('Net.Http.Fluent', CSCHttpClientItems);
   SCRegisterResStrings('Net.Http.Rest', CSCHttpRestItems);
   SCRegisterResStrings('Net.Mcp.HttpBridge', CSCMcpHttpBridgeItems);
 end;

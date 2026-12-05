@@ -34,11 +34,11 @@ uses
   System.Types,
   System.UITypes,
   Vcl.Controls,
-  SCColorButton,
-  SCComboBox,
+  Vcl.ColorButton,
+  Vcl.ComboBox,
   Vcl.FontComboBox,
-  SCGrid,
-  SCColor;
+  Vcl.Grid,
+  Vcl.Color;
 {$ENDREGION}
 
 type

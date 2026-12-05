@@ -25,9 +25,9 @@ uses
   Vcl.Direct2D,
   System.UITypes,
   Vcl.Controls,
-  SCListView,
-  SCProperty,
-  SCTreeView,
+  Vcl.ListView,
+  Vcl.PropertyTypes,
+  Vcl.TreeView,
   Vcl.ButtonEdit;
 {$ENDREGION}
 
@@ -688,10 +688,10 @@ implementation
 uses
   System.IOUtils,
   System.Generics.Defaults,
-  SCLog,
-  SCUtils,
+  System.Log,
+  System.Utils,
   Vcl.Lang,
-  SCBase,
+  Vcl.ControlBase,
   System.StrUtils;
 {$ENDREGION}
 
@@ -1433,7 +1433,7 @@ end;
 function SCShellExecuteItem(const APath: string): Boolean;
 begin
   // 빈 대상·가상 폴더 방어와 「32 이하는 오류」 판정은 전부 SCShellExecute 안에 있다.
-  Result := SCUtils.SCShellExecute(APath);
+  Result := System.Utils.SCShellExecute(APath);
 end;
 
 function SCShowShellContextMenu(AOwner: HWND; const APath: string; AX, AY: Integer): Boolean;

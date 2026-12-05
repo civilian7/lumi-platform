@@ -11,7 +11,7 @@
 
 uses
   SysUtils, Classes, Types, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  SCBase, SCLabels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
+  Vcl.ControlBase, Vcl.Labels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
   Vcl.TextEditor.CodeEditor;
 
 type

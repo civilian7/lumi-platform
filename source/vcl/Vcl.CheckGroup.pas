@@ -23,7 +23,7 @@ uses
   Vcl.Controls,
   Vcl.ItemGroup,
   Vcl.Items,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -137,7 +137,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCGlyphs;
+  Vcl.Glyphs;
 {$ENDREGION}
 
 {$REGION 'TCheckItem'}

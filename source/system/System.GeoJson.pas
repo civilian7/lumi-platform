@@ -130,7 +130,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
   System.Math;
 {$ENDREGION}

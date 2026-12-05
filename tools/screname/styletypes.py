@@ -1,5 +1,5 @@
 r"""The type names the application's style sheets can give SC's controls (Bevel { ... } for TBevel): every class
-declared in source\sc whose ancestry reaches a control base. Written to source\sc\controls\SCStyleTypes.inc,
+declared in source\sc whose ancestry reaches a control base. Written to source\sc\controls\Vcl.StyleTypes.inc,
 which SCPlatformTheme registers with UI.Styles (RegisterForeignStyleTypeNames): the rules for these types go to
 SC's style engine. With 'SC' dropped from the names a prefix no longer tells them apart.
 
@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 import inventory
 
 ROOT = inventory.ROOT
-OUT = os.path.join(ROOT, 'source', 'sc', 'controls', 'SCStyleTypes.inc')
+OUT = os.path.join(ROOT, 'source', 'sc', 'controls', 'Vcl.StyleTypes.inc')
 BASES = {'tcontrol', 'twincontrol', 'tcustomcontrol', 'tgraphiccontrol', 'thintwindow', 'tcustomform', 'tform'}
 
 

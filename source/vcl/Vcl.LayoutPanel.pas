@@ -23,9 +23,9 @@ uses
   System.Types,
   Vcl.Controls,
   Vcl.Graphics,
-  SCBase,          { TSCCustomControl — 덮개(오버레이)의 베이스 }
+  Vcl.ControlBase,          { TSCCustomControl — 덮개(오버레이)의 베이스 }
   Vcl.Direct2D,
-  SCGridPanel;
+  Vcl.GridPanel;
 {$ENDREGION}
 
 type
@@ -114,10 +114,10 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.WinSpool,   { PrintWindow }
-  SCJson,
+  System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.Themes,
-  SCColor;
+  Vcl.Color;
 {$ENDREGION}
 
 {$REGION 'TLayoutOverlay'}

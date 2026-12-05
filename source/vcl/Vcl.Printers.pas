@@ -22,7 +22,7 @@ uses
   Vcl.Graphics,
   System.Types,
   { TColor — 워터마크 색 }
-  SCCanvas,
+  Vcl.Canvas,
   Winapi.ActiveX,
   Winapi.D2D1,
   Winapi.Wincodec,
@@ -644,14 +644,14 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCLog,
-  SCPrintDialog,
+  System.Log,
+  Vcl.PrintDialog,
   { SCPrintConfirmPrinter — 인쇄 직전에 어느 프린터로 보낼지 묻는다 }
   Vcl.Lang,
   Winapi.DXGI,
   Winapi.D3DCommon,
   Vcl.Wic,
-  SCDllLoader;
+  System.DllLoader;
 {$ENDREGION}
 
 { ---- SCPrint ---- }
@@ -2062,7 +2062,7 @@ end;
 initialization
   { Vcl.Printers }
 
-  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(SCDllLoader.InstallFallbackAt).
+  // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
   { 주의: 방향을 뒤집어 등록한다 — Vcl.Printers 가 이 유닛을 uses 하면 순환이 된다.
     이 유닛이 링크되기만 하면 라이브러리 전체의 인쇄가 벡터 우선이 된다. }

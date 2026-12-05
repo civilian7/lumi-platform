@@ -40,7 +40,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp, IdeMenus;
+  System.JsonDataObjects, Net.Json, Vcl.Commands, Vcl.Events, Vcl.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp, IdeMenus;
 {$ENDREGION}
 
 type

@@ -22,7 +22,7 @@ uses
   System.Classes,
   System.SysUtils,
   Vcl.Controls,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
@@ -125,7 +125,7 @@ implementation
 uses
   Winapi.Windows,
   System.Rtti,
-  SCBase;
+  Vcl.ControlBase;
 {$ENDREGION}
 
 type

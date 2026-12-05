@@ -18,8 +18,8 @@ uses
   System.Classes,
   System.SysUtils,
   Vcl.Controls,
-  SCBase,
-  SCSplitter,
+  Vcl.ControlBase,
+  Vcl.Splitter,
   Vcl.TextEditor,
   Vcl.TextEditor.SharedEditors;
 {$ENDREGION}

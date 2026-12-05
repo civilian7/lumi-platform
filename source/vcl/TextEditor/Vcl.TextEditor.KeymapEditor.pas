@@ -21,11 +21,11 @@ uses
   System.Classes,
   System.Generics.Collections,
   Vcl.Controls,
-  SCEvents,
-  SCPanel,
-  SCLabels,
-  SCButtons,
-  SCListView,
+  Vcl.ControlEvents,
+  Vcl.Panel,
+  Vcl.Labels,
+  Vcl.Buttons,
+  Vcl.ListView,
   Vcl.KeyCaptureEdit,
   Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.Keymaps;
@@ -119,7 +119,7 @@ uses
   Winapi.Windows,
   Vcl.Themes,
   Vcl.Lang,
-  SCScrollBarRenderer;
+  Vcl.ScrollBarRenderer;
 {$ENDREGION}
 
 const

@@ -21,14 +21,14 @@ uses
   System.Types,
   Winapi.Windows,
   Vcl.Controls,
-  SCBase,
-  SCProperty,
+  Vcl.ControlBase,
+  Vcl.PropertyTypes,
   Vcl.Container,
-  SCPanel,
-  SCSplitter,
+  Vcl.Panel,
+  Vcl.Splitter,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -71,7 +71,7 @@ type
   published
     /// <summary>헤더 스트립 표시 여부(기본 False).</summary>
     property Show: Boolean read GetShow write SetShow default False;
-    /// <summary>헤더 스트립 높이(96DPI 논리 px). 기본값은 패널 제목 헤더 공용 표준(SCBase).</summary>
+    /// <summary>헤더 스트립 높이(96DPI 논리 px). 기본값은 패널 제목 헤더 공용 표준(Vcl.ControlBase).</summary>
     property Height: Integer read GetHeight write SetHeight default SC_PANEL_HEADER_HEIGHT;
     /// <summary>헤더 캡션 텍스트. CaptionKey 가 지정되면 언어 전환 시 덮어써집니다.</summary>
     property Caption: string read GetCaption write SetCaption;
@@ -276,7 +276,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  SCStyle,
+  Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}
 
@@ -424,7 +424,7 @@ begin
   FMinPaneSize := 40;
   FBarHotZone := 8;
   FShowHeader := False;
-  FHeaderHeight := SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(SCBase)
+  FHeaderHeight := SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.ControlBase)
   FShowFooter := False;
   FFooterHeight := 24;
   FSubdivideFirst := False;

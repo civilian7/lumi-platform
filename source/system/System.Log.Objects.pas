@@ -18,7 +18,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 type
@@ -50,8 +50,8 @@ implementation
 {$REGION 'uses'}
 uses
   System.TypInfo,
-  SCJson,
-  SCJsonMapper;
+  System.JsonDataObjects,
+  System.JsonMapper;
 {$ENDREGION}
 
 function ComponentToDfm(AComponent: TComponent): string;

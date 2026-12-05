@@ -3,14 +3,14 @@
 {       COMPONENT core library                                                  }
 {                                                                              }
 {       MCP(Model Context Protocol) 클라이언트 — core SCHttp 기반 전송          }
-{       (JSON 은 SCJson, 타입/헬퍼는 JSON-RPC 2.0 + MCP)                        }
+{       (JSON 은 System.JsonDataObjects, 타입/헬퍼는 JSON-RPC 2.0 + MCP)                        }
 {                                                                              }
 {******************************************************************************}
 unit Net.Http.Mcp;
 
 {
   MCP 메시지는 JSON-RPC 2.0(UTF-8). 본 유닛은 메시지 생성 헬퍼와 MCP 콘텐츠 빌더,
-  에러 코드/예외를 제공한다. JSON 객체/배열은 SCJson(TJsonObject/TJsonArray).
+  에러 코드/예외를 제공한다. JSON 객체/배열은 System.JsonDataObjects(TJsonObject/TJsonArray).
 }
 
 interface
@@ -19,8 +19,8 @@ interface
 uses
   System.SysUtils,
   System.NetEncoding,
-  SCJson,
-  SCHttp.Client,
+  System.JsonDataObjects,
+  Net.Http.Fluent,
   { 세대 구분(TMcpEra)·_meta 예약 키·MCP 오류 코드는 <b>어휘 유닛</b>이 정의한다.
     주의: 서버쪽 Net.Mcp.Protocol 을 uses 하면 안 된다 — 그 유닛과 딸린 서버 유닛들이
       FBNet.Client 에도 암묵 링크돼, 두 패키지를 함께 쓰는 앱이 E2199 로 멈춘다. }

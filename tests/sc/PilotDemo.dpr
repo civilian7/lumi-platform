@@ -8,8 +8,8 @@
   PilotDemo <file.bmp> shows it, paints it into the file and quits }
 
 uses
-  SysUtils, Classes, UI.Forms, UI.StdCtrls, SCButtons, UI.Controls, Vcl.Graphics,
-  SCBase, SCBevel, SCShape;
+  SysUtils, Classes, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Buttons, Vcl.Base.Controls, Vcl.Graphics,
+  Vcl.ControlBase, Vcl.Bevel, Vcl.Shape;
 
 var
   Form: TForm;

@@ -4,8 +4,8 @@ interface
 
 {$REGION 'USES'}
 uses
-  SCActionTargets,
-  SCEditTarget,
+  Vcl.ActionTargets,
+  Vcl.EditTarget,
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
@@ -26,18 +26,18 @@ uses
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드 }
   Vcl.Direct2D,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   Vcl.LogHighlighter,
-  SCProperty,
-  SCBar,
-  SCBase,
-  SCHintWindow,
-  SCScrollBarRenderer,
-  SCSplitter,
+  Vcl.PropertyTypes,
+  Vcl.Bar,
+  Vcl.ControlBase,
+  Vcl.HintWindow,
+  Vcl.ScrollBarRenderer,
+  Vcl.Splitter,
   Vcl.TextViewer,
   Vcl.Themes,
-  SCUIAProvider,
-  SCColor;
+  Vcl.UIAProvider,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -558,8 +558,8 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.StdCtrls,
-  SCStyle,
-  SCUtils;
+  Vcl.Style,
+  System.Utils;
 {$ENDREGION}
 
 type
@@ -2610,7 +2610,7 @@ begin
   LIdx := IndexAtY(AY);
 
   { 주의: 링크가 선택보다 우선한다 — 같은 행을 공유하므로 링크를 누르려다 선택만 바뀌면 곤란하다
-    (삭제 버튼이 선택보다 우선하는 SCListBox 와 같은 규칙). }
+    (삭제 버튼이 선택보다 우선하는 Vcl.ListBox 와 같은 규칙). }
   if LIdx >= 0 then
   begin
     var LLinkText: string;
@@ -2790,7 +2790,7 @@ begin
 
   FLock.Enter;
   try
-    { 헤더 — SCGrid 헤더와 동일한 스타일 }
+    { 헤더 — Vcl.Grid 헤더와 동일한 스타일 }
     if FShowHeader then
     begin
       var LHdrBg: TColor := $333333;

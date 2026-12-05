@@ -27,7 +27,7 @@ uses
   Vcl.Direct2D,   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
   Vcl.Graphics,
   Vcl.ExtCtrls,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.TextEditor,
   Vcl.TextEditor.PaintHelper;
 {$ENDREGION}

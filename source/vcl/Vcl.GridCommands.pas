@@ -17,8 +17,8 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  SCCommand,
-  SCGrid;
+  Vcl.Command,
+  Vcl.Grid;
 {$ENDREGION}
 
 resourcestring
@@ -200,8 +200,8 @@ implementation
 uses
   System.IOUtils,
   Vcl.Lang,
-  SCTaskDialog,
-  SCDialogs;
+  Vcl.TaskDialog,
+  Vcl.CommonDialogs;
 {$ENDREGION}
 
 const
@@ -283,7 +283,7 @@ end;
 destructor TGridCommandSet.Destroy;
 begin
   { 주의: 등록한 명령을 매니저에서 걷어낸다 — 남겨 두면 다음 세트가 같은 이름으로 Add 할 때
-    매니저가 "중복"이라며 옛 명령을 돌려주고(SCCommand.pas TCommandManager.Add), 그
+    매니저가 "중복"이라며 옛 명령을 돌려주고(Vcl.Command.pas TCommandManager.Add), 그
     실행 클로저는 이미 해제된 이 객체를 붙들고 있어 두 번째 Grid 지정부터 엉뚱한
     그리드를 건드리거나 죽는다. }
   for var LKind := Low(TGridCommandKind) to High(TGridCommandKind) do
@@ -342,7 +342,7 @@ begin
     function: Boolean
     begin
       { 주의: gdmInternal 로 제한하지 않는다 — PasteFromClipboard 는 가상 모드에서도
-        SetCell 을 거쳐 OnSetCellText 로 값을 넘긴다(SCGrid.pas SetCell). 앱이 그
+        SetCell 을 거쳐 OnSetCellText 로 값을 넘긴다(Vcl.Grid.pas SetCell). 앱이 그
         이벤트를 안 달았으면 조용히 아무 셀도 안 바뀔 뿐, 막을 이유가 아니다. }
       Result := Assigned(FGrid) and not (goReadOnly in FGrid.Options);
     end;
@@ -386,7 +386,7 @@ begin
     function: Boolean
     begin
       { 주의: 가상 모드(gdmVirtual)에서는 AddRow 가 -1 만 돌려주고 아무 일도 안 한다
-        (SCGrid.pas AddRow) — 눌러도 반응 없는 버튼을 활성으로 두지 않는다. }
+        (Vcl.Grid.pas AddRow) — 눌러도 반응 없는 버튼을 활성으로 두지 않는다. }
       Result := Assigned(FGrid) and not (goReadOnly in FGrid.Options) and (FGrid.DataMode = gdmInternal);
     end;
 

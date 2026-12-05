@@ -33,8 +33,8 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.Forms,
-  SCBase,
-  SCPanel;
+  Vcl.ControlBase,
+  Vcl.Panel;
 {$ENDREGION}
 
 type

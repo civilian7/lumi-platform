@@ -37,8 +37,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.TypInfo, System.Generics.Collections, SCJson, Net.Json, Vcl.TextEditor.Utils, Insight.Outline,
-  UI.Forms, UI.Commands, Vcl.IdeServices, IdeShell;
+  System.Math, System.TypInfo, System.Generics.Collections, System.JsonDataObjects, Net.Json, Vcl.TextEditor.Utils, Insight.Outline,
+  Vcl.Base.Forms, Vcl.Commands, Vcl.IdeServices, IdeShell;
 {$ENDREGION}
 
 type
@@ -420,8 +420,8 @@ begin
       var Before := Editor.Text;
       var Refactor := Shell.Refactoring;
       { no dialog for it: the API is the one asking }
-      var WasUnattended := UI.Forms.Application.Unattended;
-      UI.Forms.Application.Unattended := True;
+      var WasUnattended := Vcl.Base.Forms.Application.Unattended;
+      Vcl.Base.Forms.Application.Unattended := True;
       var Done := False;
       try
         if Kind = 'declareVariable' then Done := Refactor.DeclareVariable(Editor, Name, TypeName)
@@ -447,7 +447,7 @@ begin
           Done := Editor.Text <> Before;
         end;
       finally
-        UI.Forms.Application.Unattended := WasUnattended;
+        Vcl.Base.Forms.Application.Unattended := WasUnattended;
       end;
       var After := Editor.Text;
       var Changes := TJsonArray.Create;

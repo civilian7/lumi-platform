@@ -21,7 +21,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  SCLog;
+  System.Log;
 {$ENDREGION}
 
 const
@@ -105,7 +105,7 @@ uses
   System.Generics.Collections,
   System.Math,
   Winapi.Winsock2,
-  SCJson,
+  System.JsonDataObjects,
   System.Ipc.Pipe;
 {$ENDREGION}
 

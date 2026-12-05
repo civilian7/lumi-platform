@@ -24,13 +24,13 @@ uses
   System.Classes,
   Vcl.Controls,
   Vcl.Forms,
-  SCButtons,
-  SCCheckControls,
-  SCComboBox,
+  Vcl.Buttons,
+  Vcl.CheckControls,
+  Vcl.ComboBox,
   Vcl.DialogFooter,
-  SCEdit,
-  SCForm,
-  SCLabels,
+  Vcl.Edit,
+  Vcl.Form,
+  Vcl.Labels,
   Vcl.TextEditor.Find;
 {$ENDREGION}
 

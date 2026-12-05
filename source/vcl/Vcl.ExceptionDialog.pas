@@ -21,12 +21,12 @@ uses
   Vcl.Clipbrd,
   Vcl.Forms,
   Winapi.Windows,
-  SCButtons,
-  SCLabels,
+  Vcl.Buttons,
+  Vcl.Labels,
   Vcl.DialogFooter,
-  SCForm,
-  SCMemo,
-  SCPanel;
+  Vcl.Form,
+  Vcl.Memo,
+  Vcl.Panel;
 {$ENDREGION}
 
 type
@@ -111,7 +111,7 @@ type
     ///   콜스택에서 <b>앱 자신의 프레임만</b> 남긴다. 프레임워크·RTL 프레임은 접는다.
     /// </summary>
     /// <remarks>
-    ///   주의: 원인은 거의 언제나 <b>앱 코드</b>에 있다. 단추를 누른 경로(<c>SCButtons</c>·
+    ///   주의: 원인은 거의 언제나 <b>앱 코드</b>에 있다. 단추를 누른 경로(<c>Vcl.Buttons</c>·
     ///   <c>Vcl.Controls</c>)와 raise 기계(<c>System.@InternalRaiseAtExcept</c>)는 어느
     ///   예외에나 똑같이 붙어 정작 봐야 할 줄을 밀어낸다 — 9줄 중 4줄이 그것이었다.
     ///   주의: <b>가장 안쪽 프레임은 남긴다</b>. 오류가 컴포넌트 안에서 났다면 그 줄이 답이다.
@@ -183,13 +183,13 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCColor,
+  Vcl.Color,
   System.CrashReport,
   Vcl.Direct2D,
   Vcl.Lang,
-  SCLog,
+  System.Log,
   Vcl.Themes,
-  SCEvents;
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 const
@@ -349,7 +349,7 @@ end;
 function TExceptionDialog.FilterAppFrames(const AStack: string): string;
 const
   { 프레임워크·RTL 유닛의 이름 앞머리. 주의: <c>SC</c> 는 이 저장소의 컴포넌트 규약이다
-    (SCButtons·SCForm·SCGrid …). 앱 유닛이 우연히 이 앞머리를 쓰면 접히지만,
+    (Vcl.Buttons·Vcl.Form·Vcl.Grid …). 앱 유닛이 우연히 이 앞머리를 쓰면 접히지만,
     「복사」가 원본을 주므로 잃는 것은 없다. }
   FRAMEWORK_PREFIXES: array[0..7] of string = (
     'System.', 'Vcl.', 'Winapi.', 'Data.', 'Xml.', 'Soap.', 'Web.', 'Vcl.TextEditor.'
@@ -374,7 +374,7 @@ const
       end;
     end;
 
-    { SC 컴포넌트 — 'SC' + 대문자로 시작하는 유닛(SCButtons·SCForm …). }
+    { SC 컴포넌트 — 'SC' + 대문자로 시작하는 유닛(Vcl.Buttons·Vcl.Form …). }
     Result := (LSym.Length > 2) and LSym.StartsWith('SC') and
               CharInSet(LSym[Low(string) + 2], ['A'..'Z']);
   end;

@@ -21,10 +21,10 @@ uses
   Winapi.D2D1,
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
   Vcl.Controls,
-  SCBase,
+  Vcl.ControlBase,
   Vcl.Direct2D,
-  SCUIAProvider,
-  SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.UIAProvider,
+  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -476,10 +476,10 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.AnimTypes,
-  SCAnimate,
-  SCCanvas,
+  Vcl.Animate,
+  Vcl.Canvas,
   Vcl.Themes,
-  SCUIAutomation;   { UIA_RangeValueValuePropertyId }
+  Vcl.UIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
 const

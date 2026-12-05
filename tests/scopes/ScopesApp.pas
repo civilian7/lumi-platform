@@ -1,7 +1,7 @@
 program ScopesApp;
 
 { lumi.json "unitScopes": ["UI", "Data"] - short unit names resolve to the
-  platform's (Forms is UI.Forms, Window is Data.Window). }
+  platform's (Forms is Vcl.Base.Forms, Window is Data.Window). }
 
 uses
   Forms, StdCtrls, Styles, Window;

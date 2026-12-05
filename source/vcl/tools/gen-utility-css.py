@@ -2,12 +2,12 @@
 
     python -I source/vcl/tools/gen-utility-css.py
 
-writes source/vcl/SCStyleUtility.inc: the sheet as a Pascal constant, SCStyle's utility layer (over the
+writes source/vcl/Vcl.StyleUtility.inc: the sheet as a Pascal constant, Vcl.Style's utility layer (over the
 preset, under the application's sheet - an application rule still wins). Every application has the classes:
 StyleClass := 'bg-blue-600 text-white rounded-lg font-semibold' on a control.
 
-Only what SCStyle draws: background, color, border color and width, corner radius, font family, size, weight and
-style. Not padding (SCStyle reads it but does not draw it yet), not layout (flex, gap: FlowPanel and GridPanel have
+Only what Vcl.Style draws: background, color, border color and width, corner radius, font family, size, weight and
+style. Not padding (Vcl.Style reads it but does not draw it yet), not layout (flex, gap: FlowPanel and GridPanel have
 properties), not state variants (hover:bg-x - a class name has no colon here).
 """
 from pathlib import Path
@@ -51,7 +51,7 @@ TEXT = [('xs', 12), ('sm', 14), ('base', 16), ('lg', 18), ('xl', 20), ('2xl', 24
         ('5xl', 48), ('6xl', 60), ('7xl', 72), ('8xl', 96), ('9xl', 128)]
 FONT = [('font-sans', 'font-family: "Segoe UI"'), ('font-mono', 'font-family: "Cascadia Mono"'),
         ('font-serif', 'font-family: "Georgia"'),
-        # SCStyle draws regular and bold only: semibold and up are bold
+        # Vcl.Style draws regular and bold only: semibold and up are bold
         ('font-semibold', 'font-weight: bold'), ('font-bold', 'font-weight: bold'),
         ('font-extrabold', 'font-weight: bold'), ('font-black', 'font-weight: bold'), ('italic', 'font-style: italic')]
 
@@ -80,7 +80,7 @@ def main():
     for index, line in enumerate(lines):
         end = ';' if index == len(lines) - 1 else ' +'
         inc.append("    '%s' + sLineBreak%s" % (line.replace("'", "''"), end))
-    (CONTROLS / 'SCStyleUtility.inc').write_text('\n'.join(inc) + '\n', encoding='utf-8', newline='\n')
+    (CONTROLS / 'Vcl.StyleUtility.inc').write_text('\n'.join(inc) + '\n', encoding='utf-8', newline='\n')
     print('utility classes: %d rules' % len(lines))
 
 

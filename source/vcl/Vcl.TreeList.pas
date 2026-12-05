@@ -8,7 +8,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCActionTargets,
+  Vcl.ActionTargets,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -18,13 +18,13 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Vcl.AnimTypes,
-  SCAnimate,
+  Vcl.Animate,
   Vcl.Direct2D,
-  SCGlyphs,      // TCheckGlyphState — 노드 CheckState 프로퍼티 타입 + 체크박스 글리프 SSOT
-  Vcl.ImgList,   // Images/ImageIndex 연동 — SCTreeView·Vcl.Breadcrumb 와 같은 규칙
-  SCUIAProvider,
-  SCGrid,
-  SCColor;
+  Vcl.Glyphs,      // TCheckGlyphState — 노드 CheckState 프로퍼티 타입 + 체크박스 글리프 SSOT
+  Vcl.ImgList,   // Images/ImageIndex 연동 — Vcl.TreeView·Vcl.Breadcrumb 와 같은 규칙
+  Vcl.UIAProvider,
+  Vcl.Grid,
+  Vcl.Color;
 {$ENDREGION}
 
 resourcestring
@@ -617,7 +617,7 @@ type
     ///   노드 아이콘을 공급할 이미지 리스트. 지정하면 노드의
     ///   <see cref="TTreeListNode.ImageIndex"/> 로 아이콘을 찾고, 없거나 -1 이면
     ///   <see cref="TTreeListNode.ImageName"/>(전역 SVG 레지스트리)로 폴백한다.
-    ///   판정은 공용 <c>SCItemIcon</c> 규칙이라 SCTreeView·Vcl.Breadcrumb 와 동작이 같다.
+    ///   판정은 공용 <c>SCItemIcon</c> 규칙이라 Vcl.TreeView·Vcl.Breadcrumb 와 동작이 같다.
     /// </summary>
     property Images: TSCImageList read GetImages write SetImages;
     /// <summary>
@@ -671,9 +671,9 @@ uses
   System.StrUtils,
   System.Generics.Defaults,
   Vcl.Container,
-  SCJson,     // JSON 저장/불러오기
+  System.JsonDataObjects,     // JSON 저장/불러오기
   Vcl.Lang,
-  SCLog,
+  System.Log,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -682,7 +682,7 @@ const
   TL_ARROW_BOX_96 = 16;   // 확장/축소 토글 히트박스·원 지름 한 변(96DPI 논리 px, DrawExpandToggle 공유)
   TL_ICON_96 = 16;        // 아이콘 한 변(96DPI 논리 px)
   TL_TEXT_GAP_96 = 4;     // 아이콘/화살표와 텍스트 간격(96DPI 논리 px)
-  TL_CHECK_96 = 14;       // 체크박스 한 변(96DPI 논리 px) — SCTreeView/SCListBox 와 같은 크기
+  TL_CHECK_96 = 14;       // 체크박스 한 변(96DPI 논리 px) — Vcl.TreeView/Vcl.ListBox 와 같은 크기
   TL_ANIM_DURATION_MS = 200;  // reveal 애니메이션 지속시간(ms, TreeView/NavView 와 동일)
 
 {$REGION 'TTreeListNode'}
@@ -1336,7 +1336,7 @@ end;
 
 function TTreeList.ArrowRect(ARow: Integer): TRect;
 begin
-  var LCell := GetCellBoundingRect(FTreeColumn, ARow);   // CellRect 는 SCGrid.pas 유닛-private 라 외부 접근 불가 — protected 동의어 사용
+  var LCell := GetCellBoundingRect(FTreeColumn, ARow);   // CellRect 는 Vcl.Grid.pas 유닛-private 라 외부 접근 불가 — protected 동의어 사용
   var LNode := VisibleNode(ARow);
   var LLevel := 0;
   if LNode <> nil then
@@ -1644,10 +1644,10 @@ begin
     TGlyphs.DrawCheckBox(AD2D, CheckBoxRect(ARow), LNode.CheckState, False, Enabled, CurrentPPI);
   end;
 
-  // 아이콘(ImageName 지정 시) — SCTreeView.pas 와 동일하게 SvgIcons(전역 레지스트리)로 그린다
+  // 아이콘(ImageName 지정 시) — Vcl.TreeView.pas 와 동일하게 SvgIcons(전역 레지스트리)로 그린다
   var LTextLeft := ARect.Left + LIndent + CheckBoxSpace;
   { 공용 규칙 SCItemIcon(Images, ImageIndex, IconName) — Images/ImageIndex 우선, 없으면
-    ImageName(전역 SVG 레지스트리) 폴백. SCTreeView·Vcl.Breadcrumb 와 동작이 같다. }
+    ImageName(전역 SVG 레지스트리) 폴백. Vcl.TreeView·Vcl.Breadcrumb 와 동작이 같다. }
   var LIcon := SCItemIcon(FImagesLink.Images, LNode.ImageIndex, LNode.ImageName);
   if LIcon <> nil then
   begin
@@ -1950,7 +1950,7 @@ end;
 
 function TTreeList.GetTreeTextColor: TColor;
 begin
-  // 그리드가 일반 셀 텍스트에 쓰는 것과 동일한 테마 색 사용(SCGrid.pas PaintCell 참조)
+  // 그리드가 일반 셀 텍스트에 쓰는 것과 동일한 테마 색 사용(Vcl.Grid.pas PaintCell 참조)
   Result := Colors.FontColor;
 end;
 

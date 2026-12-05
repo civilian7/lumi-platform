@@ -20,13 +20,13 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.ButtonEdit,
-  SCComboBox,
+  Vcl.ComboBox,
   Vcl.Direct2D,
-  SCEdit,
-  SCHintWindow,
-  SCListBox,
+  Vcl.Edit,
+  Vcl.HintWindow,
+  Vcl.ListBox,
   Vcl.ScrollControl,
-  SCUIAProvider,
+  Vcl.UIAProvider,
   Vcl.Inspector.Types,
   Vcl.Inspector.Editors;
 {$ENDREGION}
@@ -666,7 +666,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCLog,
+  System.Log,
   Vcl.Themes,
   Vcl.Inspector.Rtti,
   Vcl.Lang;
@@ -1356,7 +1356,7 @@ begin
   end;
 
   { 글자색은 <b>여기서</b> 정해 넘긴다 — 에디터마다 제각기 테마를 읽으면 같은 목록 안에서
-    색이 갈린다. 목록의 선택 표시는 바탕색으로 하므로(SCListBox 관례) 글자색은 상태와
+    색이 갈린다. 목록의 선택 표시는 바탕색으로 하므로(Vcl.ListBox 관례) 글자색은 상태와
     무관하게 같다. 배경·선택 강조는 콤보가 이미 칠한 뒤에 들어온다. }
   var LColor := ThemeColorOr('inspector.value', Theme('text'));
 
@@ -1758,7 +1758,7 @@ begin
     FCombo.Visible := False;
     FCombo.Standalone := False;         // 셀을 꽉 채우는 인플레이스 편집기 — 테두리 없음
     FCombo.ShowClearButton := False;
-    FCombo.AutoFilter := False;         // 기존 값으로 자동 필터되면 전체 목록을 볼 수 없다(SCGrid 동일)
+    FCombo.AutoFilter := False;         // 기존 값으로 자동 필터되면 전체 목록을 볼 수 없다(Vcl.Grid 동일)
     FCombo.Style := cbsDropDown;        // 합쳐진 콤보의 기본은 고르기 전용 — 여기는 입력을 받는다
     FCombo.OnExit := EditorExit;
     FCombo.OnKeyDown := EditorKeyDown;

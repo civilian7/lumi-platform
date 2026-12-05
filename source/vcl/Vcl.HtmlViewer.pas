@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  SCEditTarget,
+  Vcl.EditTarget,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -22,7 +22,7 @@ uses
   Vcl.HtmlText,
   Vcl.ScrollControl,
   Vcl.Themes,
-  SCUIAProvider;
+  Vcl.UIAProvider;
 {$ENDREGION}
 
 type
@@ -288,15 +288,15 @@ uses
   Vcl.Clipbrd,
   Vcl.Forms,
   Vcl.Graphics,
-  SCColor,
+  Vcl.Color,
   Vcl.Lang,
-  SCStyle,
-  SCUtils,
-  SCEvents;
+  Vcl.Style,
+  System.Utils,
+  Vcl.ControlEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 THtmlLinkClickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  { 람다 하나를 쥐고 THtmlLinkClickEvent 로 내놓는 어댑터 — Vcl.ControlEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
   THtmlLinkClickAdapter = class(TComponent)
   public
     Proc: THtmlLinkClickProc;
@@ -401,7 +401,7 @@ begin
   // 주의: 기본 프로그램에 맡긴다 — 어느 브라우저를 쓸지는 컴포넌트가 정할 일이 아니다.
   //   실패해도 <b>조용히 넘어간다</b>: 링크 하나가 안 열리는 것과 문서를 읽던 흐름이
   //   오류 상자로 끊기는 것 중 뒤가 더 나쁘다.
-  SCUtils.SCShellExecute(AHref);
+  System.Utils.SCShellExecute(AHref);
 end;
 
 procedure THtmlViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState;

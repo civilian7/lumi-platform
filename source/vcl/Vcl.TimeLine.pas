@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   D2D 기반 타임라인 컨트롤 TTimeLine. 수직 이벤트 타임라인(3 스타일)과 대량 데이터
 ///   가상 렌더(수십만~백만 아이템)를 제공합니다. 스크롤 인프라(오버레이 스크롤바 + PPI 인식)는
-///   TScrollControl 베이스가, 균일행 가상화·index↔Y 매핑은 SCListBox 패턴을 따릅니다.
+///   TScrollControl 베이스가, 균일행 가상화·index↔Y 매핑은 Vcl.ListBox 패턴을 따릅니다.
 ///   <para>Phase 1 범위: 수직(toVertical) + 이벤트(tmEvent) 모드만 완전 렌더합니다.
 ///   Orientation/Mode 프로퍼티는 API 로 노출하되, 비-수직·비-이벤트 조합은 수직 이벤트 렌더로
 ///   폴백합니다(수평·시간축·간트는 Phase 2~4 예약).</para>
@@ -20,13 +20,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  SCBase,
-  SCCanvas,
+  Vcl.ControlBase,
+  Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.ScrollControl,
-  SCUIAProvider,
-  SCJson,
-  SCColor;
+  Vcl.UIAProvider,
+  System.JsonDataObjects,
+  Vcl.Color;
 {$ENDREGION}
 
 type
@@ -492,7 +492,7 @@ implementation
 uses
   System.Math,
   Vcl.Themes,
-  SCStyle,
+  Vcl.Style,
   Vcl.ImgList,
   Vcl.Svg;
 {$ENDREGION}

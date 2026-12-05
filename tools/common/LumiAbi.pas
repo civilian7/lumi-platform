@@ -4,12 +4,15 @@ unit LumiAbi;
   the IDE tells a package built against other packages than the ones it would load before it loads it, instead of
   a crash or a missing entry point.
 
-  The stamp is an RCDATA resource LUMIABI in the .fpl, lines of text:
+  The stamp is at the end of the .fpl, after everything the loader reads (an overlay: the text, its length in four
+  bytes, 'LUMIABI1'), lines of text:
     abi=<the package's own: its units' interface and indirect checksums (the ppus' headers), hashed>
     <required package>=<that package's abi when this one was built>
   lumi writes it after it builds a package (the platform's in lumi lib, a project's in lumi build); the IDE reads
-  it with the file opened as data (nothing of it runs) and compares each required package's with the abi of the
-  one beside it. }
+  it from the file (nothing of it runs) and compares each required package's with the abi of the one beside it.
+  Not a resource: UpdateResource rewrites the image without the COFF symbol and string tables, and the long section
+  names (.gnu_debuglink: the package's .dbg) are in the string table. A signed package has its certificate at the
+  end: the stamp goes before it is signed. }
 
 interface
 
@@ -38,23 +41,7 @@ function MismatchedPackages(const AFpl: string; const ADirs: array of string): s
 implementation
 
 const
-  ResourceName = 'LUMIABI';
-  RT_RCDATA = PWideChar(10);
-  LOAD_LIBRARY_AS_DATAFILE = 2;
-  LOAD_LIBRARY_AS_IMAGE_RESOURCE = $20;
-
-function LoadLibraryExW(AFileName: PWideChar; AFile: THandle; AFlags: Cardinal): THandle; stdcall;
-  external 'kernel32.dll';
-function FreeLibrary(AModule: THandle): LongBool; stdcall; external 'kernel32.dll';
-function FindResourceW(AModule: THandle; AName, AType: PWideChar): THandle; stdcall; external 'kernel32.dll';
-function LoadResource(AModule, AResource: THandle): THandle; stdcall; external 'kernel32.dll';
-function LockResource(AData: THandle): Pointer; stdcall; external 'kernel32.dll';
-function SizeofResource(AModule, AResource: THandle): Cardinal; stdcall; external 'kernel32.dll';
-function BeginUpdateResourceW(AFileName: PWideChar; ADeleteExisting: LongBool): THandle; stdcall;
-  external 'kernel32.dll';
-function UpdateResourceW(AUpdate: THandle; AType, AName: PWideChar; ALanguage: Word; AData: Pointer;
-  ASize: Cardinal): LongBool; stdcall; external 'kernel32.dll';
-function EndUpdateResourceW(AUpdate: THandle; ADiscard: LongBool): LongBool; stdcall; external 'kernel32.dll';
+  Magic: array[0..7] of AnsiChar = 'LUMIABI1';
 
 { FNV-1a, 64 bits }
 function Hash(const AText: string): UInt64;
@@ -98,59 +85,105 @@ begin
   Result := IntToHex(Hash(Text), 16);
 end;
 
+{ where the stamp ends: the file's end, or - signed - where its certificate starts (the security directory, the
+  fifth of the 64-bit optional header's data directories: a file offset) }
+function StampEnd(AStream: TStream): Int64;
+begin
+  Result := AStream.Size;
+  var Header: Cardinal := 0;
+  AStream.Position := $3C;
+  if AStream.Read(Header, 4) <> 4 then
+    Exit;
+  var Security: array[0..1] of Cardinal;
+  AStream.Position := Header + 24 + 112 + 4 * 8;
+  if (AStream.Read(Security, 8) = 8) and (Security[0] <> 0) and (Security[1] <> 0) then
+    Result := Security[0];
+end;
+
+{ the stamp's text and where it starts (its first byte); False without one }
+function FindStamp(AStream: TStream; out AText: string; out AStart: Int64): Boolean;
+begin
+  Result := False;
+  AText := '';
+  var Last := StampEnd(AStream);
+  AStart := Last;
+  if Last < 12 then
+    Exit;
+  var Size: Cardinal;
+  var Mark: array[0..7] of AnsiChar;
+  AStream.Position := Last - 12;
+  if (AStream.Read(Size, 4) <> 4) or (AStream.Read(Mark, 8) <> 8) or not CompareMem(@Mark, @Magic, 8) or
+    (Int64(Size) > Last - 12) then
+    Exit;
+  var Bytes: TBytes;
+  SetLength(Bytes, Size);
+  AStream.Position := Last - 12 - Size;
+  if (Size > 0) and (AStream.Read(Bytes[0], Size) <> Integer(Size)) then
+    Exit;
+  AText := TEncoding.UTF8.GetString(Bytes);
+  AStart := Last - 12 - Size;
+  Result := True;
+end;
+
 function ReadPackageAbi(const AFpl: string; out AAbi: TPackageAbi): Boolean;
 begin
   Result := False;
   AAbi := Default(TPackageAbi);
-  var Module := LoadLibraryExW(PWideChar(AFpl), 0, LOAD_LIBRARY_AS_DATAFILE or LOAD_LIBRARY_AS_IMAGE_RESOURCE);
-  if Module = 0 then
+  if not FileExists(AFpl) then
     Exit;
+  var Text: string;
+  var Start: Int64;
+  var Stream := TFileStream.Create(AFpl, fmOpenRead or fmShareDenyNone);
   try
-    var Resource := FindResourceW(Module, ResourceName, RT_RCDATA);
-    if Resource = 0 then
+    if not FindStamp(Stream, Text, Start) then
       Exit;
-    var Size := SizeofResource(Module, Resource);
-    var Data := LockResource(LoadResource(Module, Resource));
-    if (Data = nil) or (Size = 0) then
-      Exit;
-    var Bytes: TBytes;
-    SetLength(Bytes, Size);
-    Move(Data^, Bytes[0], Size);
-    for var Line in TEncoding.UTF8.GetString(Bytes).Split([#13#10, #10], TStringSplitOptions.ExcludeEmpty) do
-    begin
-      var Name := Trim(Copy(Line, 1, Pos('=', Line) - 1));
-      var Value := Trim(Copy(Line, Pos('=', Line) + 1, MaxInt));
-      if Name = '' then
-        Continue;
-      if SameText(Name, 'abi') then
-        AAbi.Own := Value
-      else
-      begin
-        AAbi.Names := AAbi.Names + [Name];
-        AAbi.Abis := AAbi.Abis + [Value];
-      end;
-    end;
-    Result := AAbi.Own <> '';
   finally
-    FreeLibrary(Module);
+    Stream.Free;
   end;
+  for var Line in Text.Split([#13#10, #10], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    var Name := Trim(Copy(Line, 1, Pos('=', Line) - 1));
+    var Value := Trim(Copy(Line, Pos('=', Line) + 1, MaxInt));
+    if Name = '' then
+      Continue;
+    if SameText(Name, 'abi') then
+      AAbi.Own := Value
+    else
+    begin
+      AAbi.Names := AAbi.Names + [Name];
+      AAbi.Abis := AAbi.Abis + [Value];
+    end;
+  end;
+  Result := AAbi.Own <> '';
 end;
 
 function WritePackageAbi(const AFpl: string; const AAbi: TPackageAbi): Boolean;
 begin
+  Result := False;
   var Text := 'abi=' + AAbi.Own + #13#10;
   for var Index := 0 to High(AAbi.Names) do
     Text := Text + AAbi.Names[Index] + '=' + AAbi.Abis[Index] + #13#10;
   var Bytes := TEncoding.UTF8.GetBytes(Text);
-  var Update := BeginUpdateResourceW(PWideChar(AFpl), False);
-  if Update = 0 then
-    Exit(False);
-  if not UpdateResourceW(Update, RT_RCDATA, ResourceName, 0, @Bytes[0], Length(Bytes)) then
-  begin
-    EndUpdateResourceW(Update, True);
-    Exit(False);
+  var Stream := TFileStream.Create(AFpl, fmOpenReadWrite or fmShareDenyWrite);
+  try
+    { a signed package: its certificate would no longer match }
+    if StampEnd(Stream) <> Stream.Size then
+      Exit;
+    var OldText: string;
+    var Start: Int64;
+    if not FindStamp(Stream, OldText, Start) then
+      Start := Stream.Size;
+    Stream.Size := Start;
+    Stream.Position := Start;
+    var Size: Cardinal := Length(Bytes);
+    if Size > 0 then
+      Stream.WriteBuffer(Bytes[0], Size);
+    Stream.WriteBuffer(Size, 4);
+    Stream.WriteBuffer(Magic, 8);
+    Result := True;
+  finally
+    Stream.Free;
   end;
-  Result := EndUpdateResourceW(Update, False);
 end;
 
 function MismatchedPackages(const AFpl: string; const ADirs: array of string): string;

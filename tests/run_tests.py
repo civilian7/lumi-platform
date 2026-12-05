@@ -105,7 +105,7 @@ shutil.rmtree(work, ignore_errors=True)
 
 # 2e. unit scopes: "unitScopes": ["Vcl", "Data"] lets uses say Forms, Window
 code, result = lumi('build', ROOT / 'tests' / 'scopes')
-check(code == 0 and result.get('ok'), 'unit scopes: uses Forms, StdCtrls, Styles, Window',
+check(code == 0 and result.get('ok'), 'unit scopes: uses Forms, StdCtrls, Styles, DataWindow',
       str([d['message'] for d in result.get('diagnostics', [])]))
 
 # 2e'. one name for the platform: unit Lumi re-exports it ("uses export"),

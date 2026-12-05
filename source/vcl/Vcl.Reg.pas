@@ -12,7 +12,7 @@ procedure Register;
 implementation
 
 uses
-  Classes, Vcl.Base.Forms, Vcl.Labels, Vcl.Edit, Vcl.Buttons, Vcl.Grid, Data.Window;
+  Classes, Vcl.Base.Forms, Vcl.Labels, Vcl.Edit, Vcl.Buttons, Vcl.Grid, Vcl.DataWindow;
 
 procedure Register;
 begin

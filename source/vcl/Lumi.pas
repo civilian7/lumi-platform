@@ -31,7 +31,7 @@ uses export
   Vcl.FormFile,
   Vcl.Settings,
   Vcl.CommandLine,
-  Data.Window;
+  Vcl.DataWindow;
 
 implementation
 

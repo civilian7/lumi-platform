@@ -87,7 +87,7 @@ New-Item -ItemType Directory -Force -Path $DesignOut | Out-Null
 # toolchain, the RTL above it the platform's own)
 $designArgs = @('-n', "@$(Join-Path $Lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
   "@$(Join-Path $Lib 'packages.cfg')", "-Fi$(Join-Path $Root 'source')", "-Fu$Lib",
-  '-FPrtlwin', '-FPrtl', '-FPvcl', '-FPdata', '-FPvclctrls', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
+  '-FPrtlwin', '-FPrtl', '-FPvcl', '-FPvclctrls', '-FPvcldb', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
   (Join-Path $Root 'tools\lumidesign\lumidesign.pas'))
 $log = & (Join-Path $Bin 'ppcx64.exe') @designArgs 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {

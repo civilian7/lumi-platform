@@ -1,4 +1,4 @@
-unit Data.Window;
+unit Vcl.DataWindow;
 
 { Data window: the central object of a business screen.
 

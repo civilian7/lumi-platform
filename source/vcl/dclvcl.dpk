@@ -9,8 +9,8 @@ requires
   rtl,
   rtlwin,
   vcl,
-  data,
-  vclctrls;
+  vclctrls,
+  vcldb;
 
 contains
   Vcl.Icons,

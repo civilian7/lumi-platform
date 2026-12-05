@@ -7,7 +7,7 @@ interface
 
 uses
   SysUtils, Classes, Vcl.Styles, Vcl.Base.Controls, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Labels, Vcl.Buttons, Vcl.Edit, Vcl.Grid, Vcl.Grids, Vcl.FormFile,
-  Data.Window;
+  Vcl.DataWindow;
 
 type
   TCustomerForm = class(TForm)

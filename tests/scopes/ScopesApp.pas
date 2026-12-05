@@ -1,10 +1,10 @@
 program ScopesApp;
 
 { lumi.json "unitScopes": ["Vcl", "Data"] - short unit names resolve to the
-  platform's (Forms is Vcl.Forms, Window is Data.Window). }
+  platform's (Forms is Vcl.Forms, DataWindow is Vcl.DataWindow). }
 
 uses
-  Forms, StdCtrls, Styles, Window;
+  Forms, StdCtrls, Styles, DataWindow;
 
 var
   B: TImage;

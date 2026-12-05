@@ -1,0 +1,17 @@
+package vcleditordb;
+
+{ The text editor bound to a data set field (TextEditor\Db: TDBTextEditor). }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vcldb,
+  vcleditor;
+
+contains
+  Vcl.TextEditor.DB;
+
+end.

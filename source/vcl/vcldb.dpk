@@ -1,0 +1,27 @@
+package vcldb;
+
+{ The data-aware controls (edits, grids, lookups, navigator, boards ...) and the data window over REST
+  (Vcl.DataWindow), with Lumi, the platform in one name: Delphi's vcldb. }
+
+{$I package.inc}
+
+requires
+  rtlwin,
+  rtl,
+  vcl,
+  vclctrls;
+
+contains
+  Lumi,
+  Vcl.DataControls,
+  Vcl.DataSetBinding,
+  Vcl.DataWindow,
+  Vcl.DBCtrls,
+  Vcl.DbFieldLink,
+  Vcl.DBGrids,
+  Vcl.DbLookupCombo,
+  Vcl.DbMapping,
+  Vcl.DbNavigator,
+  Vcl.GridDataBinder;
+
+end.

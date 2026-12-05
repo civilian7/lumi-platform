@@ -994,7 +994,7 @@ uses
   { first: its names (TStyleSheet ...) do not hide Vcl.Styles' }
   Vcl.Style,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
-  Win32.UI.Shell, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipboard, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
+  Win32.UI.Shell, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
   Vcl.TabStyleRenderer, Vcl.ControlBase, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
@@ -1423,7 +1423,7 @@ begin
       APopup.AddItem(SRes(@SGitCopyHash), procedure(ASender: TObject)
         begin
           if (Git.GitHistoryList.SelectedIndex >= 0) and (Git.GitHistoryList.SelectedIndex <= High(Git.GitHistoryHashes)) then
-            Vcl.Clipboard.Clipboard.AsText := Git.GitHistoryHashes[Git.GitHistoryList.SelectedIndex];
+            Vcl.Clipbrd.Clipboard.AsText := Git.GitHistoryHashes[Git.GitHistoryList.SelectedIndex];
         end).Enabled := At >= 0;
       APopup.AddSeparator;
       var ForFile := APopup.AddItem(SRes(@SGitFileHistory), procedure(ASender: TObject)
@@ -5431,7 +5431,7 @@ begin
     end).Enabled := Link <> '';
   MarkdownPopup.AddItem(SRes(@SMarkdownCopyLink), procedure(ASender: TObject)
     begin
-      Vcl.Clipboard.Clipboard.AsText := Link;
+      Vcl.Clipbrd.Clipboard.AsText := Link;
     end).Enabled := Link <> '';
   MarkdownPopup.AddSeparator;
   MarkdownPopup.AddItem(SRes(@SMarkdownShowCode), procedure(ASender: TObject)
@@ -6164,7 +6164,7 @@ begin
   Result := TPopupMenu.Create(Self);
   Result.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
     begin
-      Vcl.Clipboard.Clipboard.AsText := StatusBar.Panels[0].Text;
+      Vcl.Clipbrd.Clipboard.AsText := StatusBar.Panels[0].Text;
     end).Enabled := StatusBar.Panels[0].Text <> '';
   if Git.GitRoot = '' then
     Exit;
@@ -7147,14 +7147,14 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if List.SelectedIndex >= 0 then
-            Vcl.Clipboard.Clipboard.AsText := List.Items[List.SelectedIndex].Caption;
+            Vcl.Clipbrd.Clipboard.AsText := List.Items[List.SelectedIndex].Caption;
         end).Enabled := List.SelectedIndex >= 0;
       APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
         begin
           var Lines: TArray<string> := nil;
           for var Index := 0 to List.Items.Count - 1 do
             Lines := Lines + [List.Items[Index].Caption];
-          Vcl.Clipboard.Clipboard.AsText := string.Join(sLineBreak, Lines);
+          Vcl.Clipbrd.Clipboard.AsText := string.Join(sLineBreak, Lines);
         end).Enabled := List.Items.Count > 0;
       if CanClear then
       begin
@@ -7202,7 +7202,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
         begin
           if Assigned(Tree.SelectedNode) then
-            Vcl.Clipboard.Clipboard.AsText := Tree.SelectedNode.Hint;
+            Vcl.Clipbrd.Clipboard.AsText := Tree.SelectedNode.Hint;
         end).Enabled := Assigned(Node) and (Node.Hint <> '');
       if Length(Commands) > 0 then
       begin
@@ -7374,11 +7374,11 @@ begin
     begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
-          Vcl.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(True);
+          Vcl.Clipbrd.Clipboard.AsText := MessageArea.MessageInfoText(True);
         end).Enabled := Assigned(MessageArea.MessageInfoTree) and Assigned(MessageArea.MessageInfoTree.SelectedNode);
       APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
         begin
-          Vcl.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(False);
+          Vcl.Clipbrd.Clipboard.AsText := MessageArea.MessageInfoText(False);
         end);
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
@@ -7423,7 +7423,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Bookmarks.SelectedIndex >= 0 then
-            Vcl.Clipboard.Clipboard.AsText := Bookmarks.Items[Bookmarks.SelectedIndex].Caption;
+            Vcl.Clipbrd.Clipboard.AsText := Bookmarks.Items[Bookmarks.SelectedIndex].Caption;
         end).Enabled := At >= 0;
     end);
   { Git changes (d7studio's GitChanges): Show Differences, Open, Copy Path, Commit, Refresh }
@@ -7444,7 +7444,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
         begin
           if (Git.GitList.SelectedIndex >= 0) and (Git.GitList.SelectedIndex <= High(Git.GitPaths)) then
-            Vcl.Clipboard.Clipboard.AsText := Git.GitPaths[Git.GitList.SelectedIndex];
+            Vcl.Clipbrd.Clipboard.AsText := Git.GitPaths[Git.GitList.SelectedIndex];
         end).Enabled := Known;
       APopup.AddSeparator;
       { the boxes: what the commit takes (Git's stage) }
@@ -7504,7 +7504,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if ToDoList.SelectedIndex >= 0 then
-            Vcl.Clipboard.Clipboard.AsText := ToDoList.Items[ToDoList.SelectedIndex].Caption;
+            Vcl.Clipbrd.Clipboard.AsText := ToDoList.Items[ToDoList.SelectedIndex].Caption;
         end).Enabled := At >= 0;
     end);
   SetListPanelMenu('events', Debugging.EventLog, nil, True);
@@ -7580,7 +7580,7 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.LocalVariables.SelectedNode) then
-            Vcl.Clipboard.Clipboard.AsText := Debugging.LocalVariables.SelectedNode.Text;
+            Vcl.Clipbrd.Clipboard.AsText := Debugging.LocalVariables.SelectedNode.Text;
         end).Enabled := Assigned(Node);
     end);
   { Watches (d7studio's WatchPopup): Edit Watch, Add Watch, Delete, Delete All, Copy }
@@ -7647,18 +7647,18 @@ begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            Vcl.Clipboard.Clipboard.AsText := Debugging.Watches.SelectedNode.Text;
+            Vcl.Clipbrd.Clipboard.AsText := Debugging.Watches.SelectedNode.Text;
         end).Enabled := Assigned(Debugging.Watches.SelectedNode);
       { the line is 'name = value': its two halves }
       APopup.AddItem(SRes(@SWatchCopyName), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            Vcl.Clipboard.Clipboard.AsText := WatchLineName(Debugging.Watches.SelectedNode.Text);
+            Vcl.Clipbrd.Clipboard.AsText := WatchLineName(Debugging.Watches.SelectedNode.Text);
         end).Enabled := Assigned(Debugging.Watches.SelectedNode);
       APopup.AddItem(SRes(@SWatchCopyValue), procedure(ASender: TObject)
         begin
           if Assigned(Debugging.Watches.SelectedNode) then
-            Vcl.Clipboard.Clipboard.AsText := WatchLineValue(Debugging.Watches.SelectedNode.Text);
+            Vcl.Clipbrd.Clipboard.AsText := WatchLineValue(Debugging.Watches.SelectedNode.Text);
         end).Enabled := Assigned(Debugging.Watches.SelectedNode) and Debugging.Watches.SelectedNode.Text.Contains(' = ');
     end);
   { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,

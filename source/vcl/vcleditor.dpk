@@ -1,6 +1,6 @@
 package vcleditor;
 
-{ The components the IDE adds (see ui.dpk), second part (mostly the code editor): never linked by an application. }
+{ The code editor (Vcl.TextEditor.*) and what is built on it. }
 
 {$I package.inc}
 
@@ -12,22 +12,6 @@ requires
   vclx;
 
 contains
-  Vcl.Consts.Controls.Widgets,
-  Vcl.Consts.Graphics,
-  Vcl.Consts.Inspector,
-  Vcl.Image.Bitmap32,
-  Vcl.Inspector,
-  Vcl.Inspector.Dialogs,
-  Vcl.Inspector.Editors,
-  Vcl.Inspector.Rtti,
-  Vcl.Inspector.Types,
-  Vcl.PaintBox.Script,
-  Vcl.RangeSlider,
-  Vcl.Shell,
-  Vcl.Shell.Painter,
-  Vcl.Shell.ShellCtrls,
-  Vcl.Tabs,
-  Vcl.Terminal,
   Vcl.TextEditor,
   Vcl.TextEditor.ActiveLine,
   Vcl.TextEditor.Border,
@@ -121,8 +105,6 @@ contains
   Vcl.TextEditor.UnknownChars,
   Vcl.TextEditor.Utils,
   Vcl.TextEditor.WordWrap,
-  Vcl.TextEditor.WrapRows,
-  Vcl.ThumbView,
-  Vcl.ToolWin;
+  Vcl.TextEditor.WrapRows;
 
 end.

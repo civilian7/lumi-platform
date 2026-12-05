@@ -46,6 +46,16 @@ def packages():
 
 
 units, result = plan.plan()
+if '--only' in sys.argv:
+    only = set(sys.argv[sys.argv.index('--only') + 1].split(','))
+    kept = {}
+    for t, ms in result.items():
+        if t in only:
+            kept[t] = ms
+        else:
+            for m in ms:
+                kept[m] = [m]
+    result = kept
 target = {}
 for t, ms in result.items():
     for m in ms:

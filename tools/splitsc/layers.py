@@ -2,7 +2,8 @@ r"""Lay the SC units out in run-time packages by what needs them (docs\design\st
 
   sc        the base: what the simplest controls (label, panel) need;
   controls  the standard controls and the grid, with what they need beyond the base - what an application links;
-  vclx, vcleditor  the rest (the code editor, the inspector, viewers ...): the IDE's, never an application's.
+  vclx      the rest but the code editor (docking, the inspector, viewers ...): the IDE's, never an application's;
+  vcleditor the code editor (Vcl.TextEditor.*) and what is built on it.
 
 Each package requires only the ones before it, and stays under the PE export limit (65535; the compiler rejects
 more, error 09226). The units and their uses come from the ppus of a packages build (lib\win64\studio, made by
@@ -29,12 +30,12 @@ LIMIT = 58000
 BASE_ROOTS = ['Vcl.Labels', 'Vcl.Panel',
               # what the platform's ui package held: forms, the windowless controls, styles, the IDE's open API
               'Vcl.Lang', 'Vcl.Styles', 'Vcl.Rtti', 'Vcl.CommandLine', 'Vcl.Settings', 'Vcl.FormFile', 'Vcl.Base.Graphics',
-              'Vcl.Base.Controls', 'Vcl.Timers', 'Vcl.Clipboard', 'Vcl.Base.Dialogs', 'Vcl.Base.Forms', 'Vcl.Automation', 'Vcl.Base.StdCtrls',
+              'Vcl.Base.Controls', 'Vcl.Timers', 'Vcl.Clipbrd', 'Vcl.Base.Dialogs', 'Vcl.Base.Forms', 'Vcl.Automation', 'Vcl.Base.StdCtrls',
               'Vcl.Base.ExtCtrls', 'Vcl.Grids', 'Vcl.Designer', 'Vcl.Commands', 'Vcl.Events', 'Vcl.Jobs', 'Vcl.CommandServer',
               'Ide.ToolsApi', 'Vcl.IdeServices', 'Vcl.IdeServices.Api']
 CONTROL_ROOTS = ['Vcl.Buttons', 'Vcl.Edit', 'Vcl.Memo', 'Vcl.ListBox', 'Vcl.ComboBox', 'Vcl.CheckControls', 'Vcl.RadioGroup',
                  'Vcl.PageControl', 'Vcl.TreeView', 'Vcl.Samples.Spin', 'Vcl.StatusBar', 'Vcl.ScrollBox', 'Vcl.Mask',
-                 'Vcl.DateTimePicker', 'Vcl.ImageBox', 'Vcl.Grid',
+                 'Vcl.DateTimePicker', 'Vcl.ImageBox', 'Vcl.Grids',
                  # the rest of Delphi's palette pages (Additional, Win32, Windows 10, Dialogs)
                  'Vcl.Splitter', 'Vcl.ListView', 'Vcl.Shape', 'Vcl.Bevel', 'Vcl.UpDown', 'Vcl.TabControl', 'Vcl.FlowPanel',
                  'Vcl.GridPanel', 'Vcl.ValEdit', 'Vcl.WinXCtrls', 'Vcl.PaintBox', 'Vcl.TrayIcon', 'Vcl.RangeControls',
@@ -51,8 +52,8 @@ HEAD = {
   units of ui, data and controls in one compiler run, then the packages. }""",
     'controls': """{ The standard controls (buttons, edits, lists, trees, pages, the grid ...) and what they need beyond
   ui: the controls an application's forms are made of (see ui.dpk). }""",
-    'vclx': """{ The components the IDE adds (see ui.dpk), first part: never linked by an application. }""",
-    'vcleditor': """{ The components the IDE adds (see ui.dpk), second part (mostly the code editor): never linked by an application. }""",
+    'vclx': """{ The components the IDE adds (see ui.dpk) but the code editor: docking, the inspector, viewers ... }""",
+    'vcleditor': """{ The code editor (Vcl.TextEditor.*) and what is built on it. }""",
 }
 
 
@@ -212,14 +213,20 @@ def main():
                            for w in m.group(1).split(',') if w.split() and w.split()[-1].lower() in spelling]
     controls = closure(BASE_ROOTS + CONTROL_ROOTS + passed) - base
     rest = set(units) - base - controls
-    # the rest in two, dependencies first, about half each
-    half = sum(size[u] for u in rest) / 2
-    editor, extra, running = [], [], 0
-    for component in components(rest, graph):
-        target = editor if running < half else extra
-        target += component
-        running += sum(size[u] for u in component)
-    layout = {'ui': base, 'controls': controls, 'vclx': set(editor), 'vcleditor': set(extra)}
+    # the rest by what it is: the code editor (Vcl.TextEditor.*) and every unit that uses it in vcleditor, the
+    # others in vclx (2026-12-05: was two halves by size, the packages' names said nothing of what they held)
+    users = {u: set() for u in rest}
+    for u in rest:
+        for d in graph[u]:
+            if d in users:
+                users[d].add(u)
+    editor, todo = set(), [u for u in rest if u.startswith('vcl.texteditor')]
+    while todo:
+        unit = todo.pop()
+        if unit not in editor:
+            editor.add(unit)
+            todo += users[unit]
+    layout = {'ui': base, 'controls': controls, 'vclx': rest - editor, 'vcleditor': editor}
 
     owner = {u: p for p, members in layout.items() for u in members}
     plan = {}

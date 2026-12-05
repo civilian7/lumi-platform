@@ -57,7 +57,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipboard, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, Vcl.Lang, IdeShell,
+  System.IOUtils, System.UITypes, Win32.UI.Shell, Vcl.Clipbrd, Vcl.IdeServices, Vcl.Memo, Vcl.Buttons, Vcl.Lang, IdeShell,
   IdeSplash, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -190,7 +190,7 @@ begin
     CopyButton.SetBounds(12, 8, 96, 28);
     CopyButton.OnClick := ToolButtonHandler(procedure
       begin
-        Vcl.Clipboard.Clipboard.AsText := AboutText;
+        Vcl.Clipbrd.Clipboard.AsText := AboutText;
       end);
     var Ok := TButton.Create(Dialog);
     Ok.Parent := Bar;

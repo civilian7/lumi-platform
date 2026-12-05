@@ -15,7 +15,7 @@
 uses
   System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows,
   Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls,
-  Vcl.Base.ExtCtrls, Vcl.Icons, Vcl.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, Vcl.Clipboard,
+  Vcl.Base.ExtCtrls, Vcl.Icons, Vcl.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, Vcl.Clipbrd,
   Vcl.ControlBase, System.JsonDataObjects, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, Vcl.Bar, Vcl.ActionList, Vcl.Terminal,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Vcl.StatusBar,
   Vcl.Bar.Popup, Vcl.Mermaid, LumiPe, Net.Http.Fluent,

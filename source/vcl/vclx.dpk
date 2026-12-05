@@ -1,6 +1,6 @@
 package vclx;
 
-{ The components the IDE adds (see ui.dpk), first part: never linked by an application. }
+{ The components the IDE adds (see ui.dpk) but the code editor: docking, the inspector, viewers ... }
 
 {$I package.inc}
 
@@ -11,15 +11,6 @@ requires
   controls;
 
 contains
-  Vcl.BarContainer,
-  Vcl.BarCustomize,
-  Vcl.ColorDialog,
-  Vcl.DialogService,
-  Vcl.FontDialog,
-  Vcl.FormContainer,
-  Vcl.InputDialog,
-  Vcl.MainForm,
-  Vcl.SettingsModel,
   System.ArrayUtils,
   System.Buffer,
   System.Cache,
@@ -53,9 +44,16 @@ contains
   System.Xml,
   System.Xml.Api,
   Vcl.AppEvnts,
+  Vcl.BarContainer,
+  Vcl.BarCustomize,
+  Vcl.ColorDialog,
   Vcl.ColorPicker,
   Vcl.Consts.Controls,
   Vcl.Consts.Controls.Grid,
+  Vcl.Consts.Controls.Widgets,
+  Vcl.Consts.Graphics,
+  Vcl.Consts.Inspector,
+  Vcl.DialogService,
   Vcl.Dock.AutoHide,
   Vcl.Dock.DragGhost,
   Vcl.Dock.Float,
@@ -70,21 +68,41 @@ contains
   Vcl.Dock.Types,
   Vcl.Downloader,
   Vcl.Edge,
+  Vcl.FontDialog,
+  Vcl.FormContainer,
   Vcl.GridCommands,
   Vcl.Help,
   Vcl.Help.Doc,
   Vcl.Help.Map,
   Vcl.HtmlViewer,
+  Vcl.Image.Bitmap32,
+  Vcl.InputDialog,
+  Vcl.Inspector,
+  Vcl.Inspector.Dialogs,
+  Vcl.Inspector.Editors,
+  Vcl.Inspector.Rtti,
+  Vcl.Inspector.Types,
+  Vcl.MainForm,
   Vcl.Manual,
   Vcl.MarkdownViewer,
   Vcl.Mermaid,
   Vcl.ModuleManager,
   Vcl.ModuleResidents,
   Vcl.NavView,
+  Vcl.PaintBox.Script,
+  Vcl.RangeSlider,
   Vcl.RaTeX,
+  Vcl.SettingsModel,
+  Vcl.Shell,
+  Vcl.Shell.Painter,
+  Vcl.Shell.ShellCtrls,
   Vcl.ShellLogin,
   Vcl.ShellLogin.Caption,
   Vcl.TableSizePicker,
+  Vcl.Tabs,
+  Vcl.Terminal,
+  Vcl.ThumbView,
+  Vcl.ToolWin,
   Vcl.Workbench,
   Winapi.DwmApi;
 

@@ -18,7 +18,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  SCPersistent;
+  System.Persistent;
 {$ENDREGION}
 
 type

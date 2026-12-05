@@ -17,7 +17,7 @@ uses
   System.Classes,
   System.Types,
   Vcl.Controls,
-  SCItemGroup,
+  Vcl.ItemGroup,
   SCUIAProvider;
 {$ENDREGION}
 

@@ -489,7 +489,7 @@ uses
   SCD2DBitmap,
   SCLog,
   SCPrintDialog,    { SCPrintConfirmPrinter — 인쇄 직전에 어느 프린터로 보낼지 묻는다 }
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 const

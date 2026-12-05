@@ -1,4 +1,4 @@
-program DesignerApp;
+﻿program DesignerApp;
 
 { DesignerApp <report.txt>: a form open in the designer, driven by window
   messages - select, drag on the grid, resize, keys, add, delete, the
@@ -9,7 +9,7 @@ program DesignerApp;
 
 uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCCheckControls, SCPanel, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, DesignForms;
+  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCCheckControls, SCPanel, UI.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, DesignForms;
 
 var
   Report: TStringList;
@@ -244,7 +244,7 @@ begin
   Check((Abs(Zoomed - 1.1) < 0.001) and (Form.Width = WidthBefore) and (Abs(ZoomedPixels - Round(WidthBefore * Form.Scale * 1.1)) <= 2),
     'zoom: Ctrl+wheel', Format('zoom %g, width %g, pixels %d', [Zoomed, Form.Width, ZoomedPixels]));
   { a non-visual component: a tile; copied and pasted - Timer2, its tile a grid step lower right; both gone again }
-  var Timer := Designer.AddComponent(UI.Timers.TTimer, 300, 200);
+  var Timer := Designer.AddComponent(Vcl.Timers.TTimer, 300, 200);
   var TimerCopy := Designer.SelectionText;
   var TimerPasted := Designer.PasteText(TimerCopy);
   var Timer2 := Form.FindComponent('Timer2');

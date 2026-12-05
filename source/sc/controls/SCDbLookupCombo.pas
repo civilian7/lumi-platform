@@ -76,7 +76,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDataSetBinding;
+  Vcl.DataSetBinding;
 {$ENDREGION}
 
 {$REGION 'TLookupListLink'}

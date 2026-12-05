@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Winapi.Messages,
   Winapi.Windows,
-  SCSyncObjs;
+  System.SyncObjsExt;
 {$ENDREGION}
 
 type
@@ -638,11 +638,11 @@ uses
   System.Generics.Defaults,
   SCColor,
   SCEncoding,
-  SCGlobal,
+  System.Global,
   SCJson,
-  SCLang,
-  SCPalette,
-  SCSettings,
+  Vcl.Lang,
+  Vcl.Palette,
+  System.Settings,
   SCUtils;
 {$ENDREGION}
 

@@ -1,4 +1,4 @@
-program lumidesign;
+﻿program lumidesign;
 
 (* Design host: what an IDE does with the platform's packages, from the
   command line. Built against the run-time packages (rtl, winapi, ui,
@@ -41,7 +41,7 @@ uses
   Net.Json,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
-  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile,
+  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, Vcl.FormFile,
   SCButtons;
 
 type

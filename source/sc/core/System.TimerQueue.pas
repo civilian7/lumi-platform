@@ -1,0 +1,408 @@
+﻿/// <summary>
+///   Win32 TimerQueue 기반 경량 타이머. 싱글턴, 선언만으로 사용.
+/// </summary>
+/// <remarks>
+///   콜백은 Win32 스레드풀 스레드에서 실행됩니다.
+///   VCL 접근이 필요하면 콜백 내에서 TThread.Queue를 사용하세요.
+///
+///   주의: <b>이 유닛은 로드되는 순간 <c>System.IsMultiThread</c> 를 켠다.</b> 그 스레드풀
+///   스레드는 <c>BeginThread</c> 를 거치지 않아 RTL 이 그 플래그를 세워 주지 않는데,
+///   콜백 본문은 델파이 힙을 만진다. 플래그가 꺼져 있으면 FastMM 이 잠금을 건너뛰어
+///   메인 스레드와 같은 블록을 동시에 내어 준다 — 힙이 깨진다. 쓰는 쪽이 할 일은 없다.
+///
+///   var LTimer := TTimerQueue.New(1000,
+///     procedure begin TThread.Queue(nil, procedure begin DoUIWork; end); end);
+///   ...
+///   TTimerQueue.Remove(LTimer);
+/// </remarks>
+unit System.TimerQueue;
+
+interface
+
+{$IFDEF MSWINDOWS}
+
+{$REGION 'uses'}
+uses
+  Winapi.Windows,
+  System.Classes,
+  System.SysUtils,
+  System.SyncObjs,
+  System.Generics.Collections;
+{$ENDREGION}
+
+type
+  TTimerProc = reference to procedure;
+  TTimerMethod = procedure of object;
+
+  PTimer = ^TSCTimer;
+  /// <summary>개별 타이머의 Win32 핸들, 고유 식별자, 반복 간격 및 콜백을 보관하는 레코드.</summary>
+  TSCTimer = record
+    Handle: THandle;
+    Id: Int64;            { 고유 식별자 — 주소 재사용(ABA) 시 잘못된 타이머 제거 방지 }
+    Interval: Cardinal;
+    Proc: TTimerProc;
+    Method: TTimerMethod;
+  end;
+
+  /// <summary>
+  ///   Win32 TimerQueue 래퍼. class 메서드로 즉시 사용.
+  /// </summary>
+  TTimerQueue = class
+  strict private
+    type
+      TTimerList = class(TList<PTimer>)
+      protected
+        procedure Notify(const Item: PTimer; Action: TCollectionNotification); override;
+      end;
+
+    class var
+      FHandle: THandle;
+      FLock: TCriticalSection;
+      FTimers: TTimerList;
+      FNextId: Int64;
+
+    class constructor Create;
+    class destructor Destroy;
+
+    class function DoNew(ATimer: PTimer; ADueTime: Cardinal): PTimer;
+  public
+    { 내부용(일회성 auto-remove) — 주소+Id 일치 시에만 제거(ABA 방어). }
+    /// <summary>등록된 타이머의 주소와 식별자가 모두 일치할 때만 제거 (일회성 타이머 자동 정리용).</summary>
+    /// <remarks>타이머 핸들이 아직 설정되지 않았으면 메인 스레드에서 제거를 재시도.</remarks>
+    class procedure RemoveIfId(ATimer: PTimer; AId: Int64);
+    /// <summary>
+    ///   반복 타이머 생성 (anonymous method).
+    /// </summary>
+    /// <param name="AInterval">
+    ///   반복 간격 (ms)
+    /// </param>
+    /// <param name="ADueTime">
+    ///   첫 실행까지 대기 (ms, 0이면 즉시)
+    /// </param>
+    class function New(AInterval: Cardinal; AProc: TTimerProc; ADueTime: Cardinal = 0): PTimer; overload;
+
+    /// <summary>
+    ///   반복 타이머 생성 (of object method).
+    /// </summary>
+    class function New(AInterval: Cardinal; AMethod: TTimerMethod; ADueTime: Cardinal = 0): PTimer; overload;
+
+    /// <summary>
+    ///   일회성 타이머 (ADelay ms 후 1회 실행).
+    /// </summary>
+    class function Once(ADelay: Cardinal; AProc: TTimerProc): PTimer;
+
+    /// <summary>
+    ///   타이머 제거. 실행 중인 콜백 완료까지 대기.
+    /// </summary>
+    class procedure Remove(var ATimer: PTimer);
+
+    /// <summary>
+    ///   타이머 간격 변경.
+    /// </summary>
+    class procedure SetInterval(ATimer: PTimer; AInterval: Cardinal);
+
+    /// <summary>모든 타이머가 공유하는 Win32 타이머 큐의 핸들.</summary>
+    class property Handle: THandle read FHandle;
+  end;
+
+{$ENDIF}
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Async,
+  SCUtils;
+{$ENDREGION}
+
+{$IFDEF MSWINDOWS}
+
+{ ---- Win32 콜백 (스레드풀 스레드에서 호출) ---- }
+
+procedure TimerCallback(ATimer: PTimer; ATimerOrWaitFired: ByteBool); stdcall;
+begin
+  if not Assigned(ATimer) then
+    Exit;
+
+  try
+    if Assigned(ATimer.Proc) then
+      ATimer.Proc()
+    else
+    if Assigned(ATimer.Method) then
+      ATimer.Method();
+  except
+    on E: Exception do
+      ODS('[TimerQueue] timer proc error: %s', [E.Message]);
+  end;
+
+  { 일회성(Interval=0) 타이머는 fire 후 자동 정리 — 그렇지 않으면 PTimer 와
+    캡처된 클로저가 프로세스 수명만큼 누수된다. 콜백 스레드에서 직접 Remove 하면
+    DeleteTimerQueueTimer(INVALID_HANDLE_VALUE) 가 자기 콜백 완료를 기다려
+    데드락이므로, 메인 스레드로 마샬링해 제거한다. }
+  if ATimer.Interval = 0 then
+  begin
+    var LTimer := ATimer;
+    var LId := ATimer.Id;   { post 시점 Id 캡처 — 실행 시 주소 재사용(ABA)이면 Id 불일치로 스킵 }
+    TAsync.Post(
+      procedure
+      begin
+        TTimerQueue.RemoveIfId(LTimer, LId);
+      end);
+  end;
+end;
+
+{$REGION 'TTimerQueue'}
+
+procedure TTimerQueue.TTimerList.Notify(const Item: PTimer; Action: TCollectionNotification);
+begin
+  inherited;
+
+  if (Action = cnRemoved) and Assigned(Item) then
+  begin
+    Item.Proc := nil;
+    Item.Method := nil;
+    Dispose(Item);
+  end;
+end;
+
+class constructor TTimerQueue.Create;
+begin
+  FHandle := CreateTimerQueue;
+  FTimers := TTimerList.Create;
+  FLock := TCriticalSection.Create;
+end;
+
+class destructor TTimerQueue.Destroy;
+begin
+  { INVALID_HANDLE_VALUE: 모든 콜백 완료까지 블로킹 대기 → 댕글링 방지 }
+  if FHandle <> 0 then
+    DeleteTimerQueueEx(FHandle, INVALID_HANDLE_VALUE);
+
+  FHandle := 0;
+
+  FreeAndNil(FTimers);
+  FreeAndNil(FLock);
+end;
+
+class function TTimerQueue.DoNew(ATimer: PTimer; ADueTime: Cardinal): PTimer;
+begin
+  if not Assigned(ATimer) then
+    Exit(nil);
+
+  ATimer.Id := TInterlocked.Increment(FNextId);   { ABA 방어용 고유 식별자 }
+
+  { 타이머 생성 전에 먼저 등록한다 — 0-due 일회성 타이머는 CreateTimerQueueTimer 반환 전/직후
+    콜백이 발화해 auto-remove(RemoveIfId)를 큐잉하는데, 그때 아직 미등록이면 Contains=False 로
+    회수 실패 → PTimer·OS 타이머 누수(Q-2). 생성 실패 시 되돌린다. }
+  FLock.Enter;
+  try
+    FTimers.Add(ATimer);
+  finally
+    FLock.Leave;
+  end;
+
+  if CreateTimerQueueTimer(ATimer.Handle, FHandle, @TimerCallback, ATimer, ADueTime, ATimer.Interval, 0) then
+  begin
+    Result := ATimer;
+  end
+  else
+  begin
+    FLock.Enter;
+    try
+      FTimers.Extract(ATimer);   { cnExtracted — Notify 의 Dispose 회피(아래서 직접 해제) }
+    finally
+      FLock.Leave;
+    end;
+    Dispose(ATimer);
+    Result := nil;
+  end;
+end;
+
+class function TTimerQueue.New(AInterval: Cardinal; AProc: TTimerProc; ADueTime: Cardinal): PTimer;
+var
+  LTimer: PTimer;
+begin
+  System.New(LTimer);
+  LTimer.Handle := 0;
+  LTimer.Interval := AInterval;
+  LTimer.Proc := AProc;
+  LTimer.Method := nil;
+  Result := DoNew(LTimer, ADueTime);
+end;
+
+class function TTimerQueue.New(AInterval: Cardinal; AMethod: TTimerMethod; ADueTime: Cardinal): PTimer;
+var
+  LTimer: PTimer;
+begin
+  System.New(LTimer);
+  LTimer.Handle := 0;
+  LTimer.Interval := AInterval;
+  LTimer.Proc := nil;
+  LTimer.Method := AMethod;
+  Result := DoNew(LTimer, ADueTime);
+end;
+
+class function TTimerQueue.Once(ADelay: Cardinal; AProc: TTimerProc): PTimer;
+var
+  LTimer: PTimer;
+begin
+  System.New(LTimer);
+  LTimer.Handle := 0;
+  LTimer.Interval := 0; { Period=0: 일회성 }
+  LTimer.Proc := AProc;
+  LTimer.Method := nil;
+  Result := DoNew(LTimer, ADelay);
+end;
+
+class procedure TTimerQueue.Remove(var ATimer: PTimer);
+var
+  LHandle: THandle;
+  LFound: Boolean;
+begin
+  // LFound=False 면 아래에서 조기 Exit 하므로 이 초기값은 실제로 사용되지 않음(W1036 억제).
+  LHandle := 0;
+
+  if not Assigned(ATimer) then
+    Exit;
+
+  { 종료 후 방어 — 클래스 소멸자가 FLock/FTimers 를 해제한 뒤 지연 실행되는 posted Remove 가
+    nil 역참조하지 않게(Q-3). }
+  if FLock = nil then
+    Exit;
+
+  { 멱등성 보장 — 일회성 타이머의 자동 제거(TimerCallback)와 호출자의 명시적
+    Remove 가 같은 PTimer 를 두고 경합할 수 있다. 락 안에서 FTimers 에 아직
+    존재하는지 확인하고, 존재할 때만(레코드가 살아있음이 보장될 때만) Handle 을
+    읽는다 — 해제된 레코드 역참조를 차단. }
+  { 단일 승자 claim — 락 안에서 Extract 로 리스트에서 즉시 뺀다(Extract 는 cnExtracted 라 Dispose
+    안 됨). 두 번째 remover(일회성 auto-remove 등)는 Contains=False 를 보고 물러난다. 이로써
+    긴 블로킹 DeleteTimerQueueTimer 대기 창에서 같은 핸들을 이중 삭제하는 문제를 닫는다. }
+  FLock.Enter;
+  try
+    LFound := FTimers.Contains(ATimer);
+    if LFound then
+    begin
+      LHandle := ATimer.Handle;
+      FTimers.Extract(ATimer);
+    end;
+  finally
+    FLock.Leave;
+  end;
+
+  if not LFound then
+  begin
+    ATimer := nil;
+    Exit;
+  end;
+
+  { 콜백 완료 대기는 Lock 밖에서 — Lock 안 블로킹 시 콜백 내 재진입으로 데드락. }
+  DeleteTimerQueueTimer(FHandle, LHandle, INVALID_HANDLE_VALUE);
+
+  ATimer.Proc := nil;
+  ATimer.Method := nil;
+  Dispose(ATimer);   { Extract 로 뺐으므로 여기서 직접 해제 }
+  ATimer := nil;
+end;
+
+class procedure TTimerQueue.RemoveIfId(ATimer: PTimer; AId: Int64);
+begin
+  { 일회성 auto-remove 전용 — 주소가 재사용됐을 수 있어(ABA), 리스트에 있고 Id 가 일치할 때만
+    제거한다. Id 불일치면 다른(재사용된) 타이머이므로 건드리지 않는다. }
+  if not Assigned(ATimer) then
+    Exit;
+
+  var LHandle: THandle := 0;
+  var LMatch := False;
+  var LPending := False;
+  if FLock = nil then
+    Exit;
+
+  FLock.Enter;
+  try
+    if FTimers.Contains(ATimer) and (ATimer.Id = AId) then
+    begin
+      { 0-due 일회성 타이머 선등록 창(T1): CreateTimerQueueTimer 가 out-param(Handle)을 기록하기
+        전에 콜백이 발화해 이 auto-remove 가 앞질러 도착할 수 있다. Handle=0 이면 아직 생성 중이므로
+        여기서 Extract/Dispose 하면, 곧이어 API 가 해제된 레코드에 Handle 을 기록해 힙이 손상된다.
+        제거를 보류하고 재큐잉해, 등록 스레드가 Handle 을 기록한 뒤 정상 회수하도록 물러난다. }
+      if ATimer.Handle = 0 then
+      begin
+        LPending := True;
+      end
+      else
+      begin
+        LHandle := ATimer.Handle;
+        FTimers.Extract(ATimer);
+        LMatch := True;
+      end;
+    end;
+  finally
+    FLock.Leave;
+  end;
+
+  if LPending then
+  begin
+    { Handle 기록 후 재시도 — 생성 성공 시 Handle<>0, 생성 실패 시 등록 스레드가 이미 Extract 하여
+      Contains=False 로 물러나므로(무한 재큐잉 없음) 회수는 유한하다. }
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        TTimerQueue.RemoveIfId(ATimer, AId);
+      end);
+    Exit;
+  end;
+
+  if not LMatch then
+    Exit;
+
+  DeleteTimerQueueTimer(FHandle, LHandle, INVALID_HANDLE_VALUE);
+  ATimer.Proc := nil;
+  ATimer.Method := nil;
+  Dispose(ATimer);
+end;
+
+class procedure TTimerQueue.SetInterval(ATimer: PTimer; AInterval: Cardinal);
+begin
+  if not Assigned(ATimer) then
+    Exit;
+
+  { 종료 후 방어 — 클래스 소멸자가 FLock/FTimers 를 해제한 뒤 지연 호출되면 nil 역참조가 되므로,
+    Remove/RemoveIfId 와 동일한 가드를 둔다(비대칭 제거). }
+  if FLock = nil then
+    Exit;
+
+  FLock.Enter;
+  try
+    { Remove 와 동일하게 FTimers 에 아직 존재할 때만 Handle 을 역참조 — 다른 스레드가 이미
+      Remove/Dispose 한 dangling PTimer 를 역참조하는 UAF 를 방지. }
+    if FTimers.Contains(ATimer) then
+    begin
+      ChangeTimerQueueTimer(FHandle, ATimer.Handle, 0, AInterval);
+      ATimer.Interval := AInterval;
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+{$ENDIF}
+
+{$ENDREGION}
+
+{$IFDEF MSWINDOWS}
+initialization
+  { 주의: TimerCallback 은 <b>Win32 스레드풀 스레드</b>에서 온다(CreateTimerQueueTimer 가
+    그렇게 부른다). 그 스레드는 BeginThread/TThread 를 거치지 않으므로 RTL 이
+    IsMultiThread 를 세워 주지 않는다 — 그런데 콜백은 앱이 건 클로저/메서드를 그 스레드에서
+    그대로 부르고, 일회성 타이머는 TAsync.Post 에 넘길 <b>익명 메서드 캡처 레코드</b>를
+    델파이 힙에서 할당한다.
+    IsMultiThread 가 False 면 FastMM 이 잠금을 통째로 건너뛰므로, 메인 스레드와 이 스레드가
+    같은 블록을 동시에 받아 힙이 깨진다. 증상은 원인에서 멀리 떨어져 나온다
+    (SysGetMem 안의 AV · CheckSynchronize 의 EInvalidPointer · VMT 가 0 인 갓 만든 객체).
+    주의: 타이머 하나만 쓰려고 이 유닛을 들이는 앱은 스스로 스레드를 만들지 않아 플래그가
+    <b>꺼진 채</b>일 가능성이 가장 높다 — 그래서 여기서 세운다
+    (SCHttp.Client·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
+  System.IsMultiThread := True;
+{$ENDIF}
+
+end.

@@ -6,12 +6,12 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
-  Net.Json, SCJson, SCProcess, SCTreeView, SCListBox, SCPanel, SCTabSet, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll,
-  TextEditor.Types, TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Timers,
+  Net.Json, SCJson, System.Process, SCTreeView, SCListBox, SCPanel, Vcl.Tabs, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll,
+  Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes;
+  System.Consts.Core, IdeTypes;
 {$ENDREGION}
 
 type
@@ -31,7 +31,7 @@ type
     { the layout before the debug desktop was put on ('' when it was not) }
     DesktopBeforeDebug: string;
     DebugEvents: TThreadList;
-    DebugTimer: UI.Timers.TTimer;
+    DebugTimer: Vcl.Timers.TTimer;
     DebugBreakpoints: TStringList;
     DebugPaused: Boolean;
     { the call stack's frame chosen (0 the innermost): locals, watches and evaluation are its (Delphi) }
@@ -161,7 +161,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.UITypes, Win32.System.Threading, UI.Events, SCMemo, SCEdit, SCSpinEdit, SCLabels, SCCheckControls, SCLang,
+  System.UITypes, Win32.System.Threading, Vcl.Events, SCMemo, SCEdit, Vcl.Samples.Spin, SCLabels, SCCheckControls, Vcl.Lang,
   SCInputDialog, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 

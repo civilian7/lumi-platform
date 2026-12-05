@@ -2,8 +2,8 @@
 
 { Port pilot P11: the IDE designs a form. The application's form file (and
   its base form's) opens in a platform form without the application's class
-  (UI.FormFile.TDesignedForm), the platform's designer edits it
-  (UI.Designer), the IDE's object inspector (SC) follows the selection and
+  (Vcl.FormFile.TDesignedForm), the platform's designer edits it
+  (Vcl.Designer), the IDE's object inspector (SC) follows the selection and
   edits the selected component; the saved text changes by the lines edited.
 
   PilotDemo11 <file.bmp>   one line per check ("ok" / "FAIL"), paints the
@@ -11,8 +11,8 @@
 
 uses
   SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  UI.Forms, UI.Controls, UI.StdCtrls, UI.FormFile, UI.Designer,
-  SCBase, SCEdit, SCInspector, SCInspector.Types;
+  UI.Forms, UI.Controls, UI.StdCtrls, Vcl.FormFile, Vcl.Designer,
+  SCBase, SCEdit, Vcl.Inspector, Vcl.Inspector.Types;
 
 const
   BaseText =

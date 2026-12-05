@@ -1,4 +1,4 @@
-program AppTest;
+﻿program AppTest;
 
 { The application services, driven by run_tests.py: folders, settings
   (layers, attributes, migration, secrets, outside changes), the command
@@ -12,7 +12,7 @@ program AppTest;
 
 uses
   SysUtils, Classes, Types, TypInfo, Win32.UI.WindowsAndMessaging,
-  UI.Settings, UI.CommandLine, UI.Forms;
+  UI.Settings, Vcl.CommandLine, UI.Forms;
 
 type
   TTestMode = (tmFast, tmThorough);

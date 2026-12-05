@@ -18,13 +18,13 @@ uses
   Vcl.Controls,
   Data.DB,
   SCGrid,
-  SCGridDataBinder;
+  Vcl.GridDataBinder;
 {$ENDREGION}
 
 type
-  /// <summary>data-aware 그리드 동작 옵션. 정의는 <c>SCGridDataBinder</c> 에 있다.</summary>
-  TDbGridOption = SCGridDataBinder.TDbGridOption;
-  TDbGridOptions = SCGridDataBinder.TDbGridOptions;
+  /// <summary>data-aware 그리드 동작 옵션. 정의는 <c>Vcl.GridDataBinder</c> 에 있다.</summary>
+  TDbGridOption = Vcl.GridDataBinder.TDbGridOption;
+  TDbGridOptions = Vcl.GridDataBinder.TDbGridOptions;
 
   /// <summary>TDataSource 바인딩 data-aware 그리드.</summary>
   /// <remarks>
@@ -125,7 +125,7 @@ implementation
 {$REGION 'uses'}
 uses
   { TDataSetCursor — 룩업 소스로 데이터셋을 감싸는 커서. }
-  SCDataSetBinding,
+  Vcl.DataSetBinding,
   Data.MemDS;   // TMemDataset - registered with the grid (the form file's Data Access)
 {$ENDREGION}
 

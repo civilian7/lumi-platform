@@ -1,4 +1,4 @@
-program ImageApp;
+﻿program ImageApp;
 
 { ImageApp <report.txt>: the form's pictures (from file("...") in its form
   file) are painted - checked at the centres of the picture's pixels; one
@@ -7,7 +7,7 @@ program ImageApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Forms, UI.FormFile, ImageForm;
+  SysUtils, Classes, UI.Styles, UI.Forms, Vcl.FormFile, ImageForm;
 
 { the color ($RRGGBB) at form coordinate X, Y of a screenshot }
 function PixelAt(AForm: TForm; X, Y: Single; const AFile: string): Cardinal;

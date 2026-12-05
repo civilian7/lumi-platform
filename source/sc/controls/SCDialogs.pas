@@ -415,7 +415,7 @@ end;
   IFileDialog 는 셸 COM 객체라 매니페스트와 무관하게 최신 창을 준다.
   (같은 이유로 TFileEdit·SCSelectDirectory 도 이미 이 방식을 쓴다.) }
 { VCL 형식 필터('설명|마스크|...')를 IFileDialog 의 FileTypes 로 옮긴다.
-  주의: SCButtonEdit 에 같은 함수가 있지만 그 유닛은 interface 에서 이 유닛을 쓰므로
+  주의: Vcl.ButtonEdit 에 같은 함수가 있지만 그 유닛은 interface 에서 이 유닛을 쓰므로
   여기서 불러 쓰면 순환이 된다(E2003). 짧은 함수라 이쪽에 따로 둔다. }
 procedure ApplyFilterToFileDialog(ADialog: TCustomFileDialog; const AFilter: string);
 begin

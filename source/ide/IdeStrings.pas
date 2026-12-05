@@ -587,7 +587,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, Winapi.Windows, SCLang;
+  System.SysUtils, Winapi.Windows, Vcl.Lang;
 {$ENDREGION}
 
 function SystemLanguageCode: string;

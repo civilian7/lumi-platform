@@ -23,12 +23,12 @@ uses
   Vcl.Controls,
   Data.DB,
   SCTreeView,
-  SCOrgChart,
-  SCKanban,
-  SCGantt,
-  SCScheduler,
-  SCPivotGrid,
-  SCDataBinding;
+  Vcl.OrgChart,
+  Vcl.Kanban,
+  Vcl.Gantt,
+  Vcl.Scheduler,
+  Vcl.PivotGrid,
+  System.DataBinding;
 {$ENDREGION}
 
 type
@@ -632,9 +632,9 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDataSetBinding,
+  Vcl.DataSetBinding,
   SCPivotTypes,
-  SCPivotDataSetSource;
+  Vcl.PivotDataSetSource;
 {$ENDREGION}
 
 {$REGION 'cursor helpers'}

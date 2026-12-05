@@ -1321,7 +1321,7 @@ function SetJsonThreadAutoConvertDoubleStringFormatSettings(ThreadFormatSettings
 /// <param name="AResult">성공하면 변환한 값</param>
 /// <returns>자동 변환이 <c>EConvertError</c> 를 내지 않을 문자열이면 True</returns>
 /// <remarks>
-///   형이 갈리는 값을 읽는 쪽(<c>SCJsonHelpers</c> 의 <c>SafeInt</c> 등)이 게터의 예외를 잡는 대신 미리 판정하는 데 쓴다.
+///   형이 갈리는 값을 읽는 쪽(<c>System.JsonHelpers</c> 의 <c>SafeInt</c> 등)이 게터의 예외를 잡는 대신 미리 판정하는 데 쓴다.
 /// </remarks>
 function JsonTryConvertStrToFloat(const AValue: string; out AResult: Double): Boolean;
 

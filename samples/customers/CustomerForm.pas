@@ -1,4 +1,4 @@
-unit CustomerForm;
+﻿unit CustomerForm;
 
 { The customers screen: business rules only. Layout and bindings are in
   CustomerForm.form, its look in CustomerForm.css. }
@@ -6,7 +6,7 @@ unit CustomerForm;
 interface
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCGrid, UI.Grids, UI.FormFile,
+  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, SCGrid, UI.Grids, Vcl.FormFile,
   Data.Window;
 
 type

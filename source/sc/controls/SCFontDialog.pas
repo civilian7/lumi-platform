@@ -30,7 +30,7 @@ uses
   SCListBox,
   SCCheckControls,
   SCColorButton,
-  SCDialogFooter;
+  Vcl.DialogFooter;
 {$ENDREGION}
 
 type
@@ -94,7 +94,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.Forms,
-  SCLang,
+  Vcl.Lang,
   SCTheme,
   SCEvents;
 {$ENDREGION}

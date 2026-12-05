@@ -6,11 +6,11 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.Controls, UI.Forms, TextEditor.SCCodeEditor,
-  TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core;
+  System.Consts.Core;
 {$ENDREGION}
 
 type
@@ -59,7 +59,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Net.Json, SCDock.Manager, SCJson, SCListBox, SCComboBox, SCLang,
+  System.IOUtils, System.Math, Net.Json, Vcl.Dock.Manager, SCJson, SCListBox, SCComboBox, Vcl.Lang,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -127,7 +127,7 @@ end;
 
 function TIdeDesktops.DesktopText: string;
 begin
-  Result := SCDock.Manager.TDockManager.SaveLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking]);
+  Result := Vcl.Dock.Manager.TDockManager.SaveLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking]);
 end;
 
 procedure TIdeDesktops.ApplyDesktop(const AText: string);
@@ -135,7 +135,7 @@ begin
   if AText = '' then
     Exit;
   try
-    SCDock.Manager.TDockManager.LoadLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking], AText);
+    Vcl.Dock.Manager.TDockManager.LoadLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking], AText);
   except
     { a desktop from another version: the one there is stays }
   end;

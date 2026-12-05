@@ -1,10 +1,10 @@
-unit UI.Forms;
+﻿unit UI.Forms;
 
 { Forms and the application: TForm (a top-level window holding windowless
   controls), TApplication (one per process) and its instance Application.
 
   A form's layout comes from its declarative form file (.form, see
-  UI.FormFile), applied when the form is created; the form class holds the
+  Vcl.FormFile), applied when the form is created; the form class holds the
   business rules only. }
 
 interface
@@ -395,7 +395,7 @@ type
     property Secrets: TSecrets read GetSecrets;
 
     { --- command line --- }
-    { Fill AOptions from the command line (UI.CommandLine: GNU syntax,
+    { Fill AOptions from the command line (Vcl.CommandLine: GNU syntax,
       options declared as published properties with attributes). False when
       the application should end: --help was asked for (the help is printed,
       exit code 0) or the command line is wrong (the errors and a hint are
@@ -490,8 +490,8 @@ procedure RegisterPopupOpenQuery(AQuery: TPopupOpenQuery);
 implementation
 
 uses
-  Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, UI.CommandLine,
-  Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, UI.FormFile,
+  Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, Vcl.CommandLine,
+  Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, Vcl.FormFile,
   UI.Automation,  { linked with every form: answers UI Automation clients }
   Win32.UI.Controls, Win32.System.Diagnostics.Debug, UI.Clipboard;
 

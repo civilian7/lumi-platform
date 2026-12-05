@@ -1,9 +1,9 @@
-program CustomersApp;
+﻿program CustomersApp;
 
 {$APPTYPE GUI}
 
 uses
-  UI.Styles, UI.Forms, UI.FormFile, CustomerForm, CustomerSelfTest;
+  UI.Styles, UI.Forms, Vcl.FormFile, CustomerForm, CustomerSelfTest;
 
 { the application's look: every form gets it }
 {$embedstr AppStyle 'app.css'}

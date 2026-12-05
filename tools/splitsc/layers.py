@@ -1,4 +1,4 @@
-r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
+﻿r"""Lay the SC units out in run-time packages by what needs them (docs\design\standard-controls.md):
 
   sc        the base: what the simplest controls (label, panel) need;
   controls  the standard controls and the grid, with what they need beyond the base - what an application links;
@@ -25,11 +25,11 @@ LIMIT = 58000
 # what the simplest controls are, and what an application's palette holds
 BASE_ROOTS = ['SCLabels', 'SCPanel']
 CONTROL_ROOTS = ['SCButtons', 'SCEdit', 'SCMemo', 'SCListBox', 'SCComboBox', 'SCCheckControls', 'SCRadioGroup',
-                 'SCPageControl', 'SCTreeView', 'SCSpinEdit', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
+                 'SCPageControl', 'SCTreeView', 'Vcl.Samples.Spin', 'SCStatusBar', 'SCScrollBox', 'SCMaskEdit',
                  'SCDateTimePicker', 'SCImageBox', 'SCGrid',
                  # the rest of Delphi's palette pages (Additional, Win32, Windows 10, Dialogs)
                  'SCSplitter', 'SCListView', 'SCShape', 'SCBevel', 'SCUpDown', 'SCTabControl', 'SCFlowPanel',
-                 'SCGridPanel', 'SCValueListEditor', 'SCSwitch', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
+                 'SCGridPanel', 'Vcl.ValEdit', 'SCSwitch', 'SCPaintBox', 'SCTrayIcon', 'SCRangeControls',
                  'SCMonthCalendar', 'SCBar', 'SCSearchBox', 'SCPrintDialog', 'SCTaskDialog']
 # not SC's but above it: the platform in one name (source\sc\controls\Lumi.pas, `uses Lumi`), which passes the standard
 # controls on - in controls, which then requires data (Lumi passes Data.Window on too)

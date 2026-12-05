@@ -11,7 +11,7 @@
 interface
 
 uses
-  SysUtils, Classes, SCLang, SCBar, UI.Commands;
+  SysUtils, Classes, Vcl.Lang, SCBar, UI.Commands;
 
 resourcestring
   SCmdFile = '파일(&F)';

@@ -1,0 +1,539 @@
+﻿unit Vcl.IdeServices;
+
+(* The IDE's side of Ide.ToolsApi: the core of IIdeServices (its commands, menus, notifiers) and loading plugins.
+  The services themselves (modules, editor, messages, ...) are Vcl.IdeServices.Api, generated from the API's
+  definitions: each method is an IDE command.
+
+  The host (the IDE) sets what only it knows - how to add a menu item, its language - and calls LoadIdePlugin for
+  each plugin. A plugin built for another IdeApiVersion is not loaded. A plugin's commands and notifiers are owned
+  by its module: UnloadIdePlugin takes them away with it. *)
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils, System.Classes, Ide.ToolsApi;
+{$ENDREGION}
+
+type
+  TCurrentLanguage = reference to function: string;
+
+var
+  { set by the host }
+  IdeLanguage: TCurrentLanguage;
+
+{ The services the IDE hands its plugins (one for the process). }
+function IdeServices: IIdeServices;
+{ Load a plugin (a library exporting IdePluginRegister and IdePluginApiVersion) and let it register. Raises when
+  it is not one, or one for another API version. Returns its module handle. }
+function LoadIdePlugin(const AFileName: string): THandle;
+{ Its IdePluginUnregister, its commands and notifiers taken away, the library freed. }
+procedure UnloadIdePlugin(AModule: THandle);
+
+type
+  TLoadedIdePlugin = record
+    FileName: string;
+    Module: THandle;
+  end;
+
+{ The plugins loaded, in the order they came. }
+function LoadedIdePlugins: TArray<TLoadedIdePlugin>;
+
+{ for Vcl.IdeServices.Api: the core services, the language, notifiers as event listeners }
+function CoreCommandServices: ICommandServices;
+function CoreVisualizerServices: IVisualizerServices;
+function CoreInsightProviderServices: IInsightProviderServices;
+function CoreDesignProviderServices: IDesignProviderServices;
+function CurrentLanguage: string;
+function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
+procedure RemoveIdeNotifier(AId: Integer);
+
+{ the host's: a plugin's visualizer for the type shows the value (False: none has one, or it said '') }
+function PluginVisualizedValue(const ATypeName, AValue: string; out AShown: string): Boolean;
+
+{ the host's: the code insight providers for the file's extension asked - each answer as it came (JSON text);
+  late (over 200 ms) and empty ones left out }
+function PluginCompletions(const APath: string; ALine, AColumn: Integer; const ALineText: string): TArray<string>;
+function PluginHover(const APath: string; ALine, AColumn: Integer; const AWord: string): TArray<string>;
+function PluginDiagnostics(const APath, AText: string): TArray<string>;
+{ a provider for the file's extension is there }
+function HasInsightProvider(const APath: string): Boolean;
+
+type
+  { a plugin's verb for a component: its text, and what runs it }
+  TPluginVerb = record
+    Text: string;
+    Provider, Index: Integer;
+  end;
+
+{ the host's: the plugins' verbs for a component (AClassChain: its class name, its ancestors' after) }
+function PluginVerbs(const AClassChain: TArray<string>; const AComponentName: string): TArray<TPluginVerb>;
+procedure RunPluginVerb(const AVerb: TPluginVerb; const AClassName, AComponentName: string);
+
+implementation
+
+{$REGION 'uses'}
+uses
+  Win32.Foundation, Win32.System.LibraryLoader, Variants, SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices.Api;
+{$ENDREGION}
+
+var
+  GLoadingOwner: Pointer;
+
+type
+  TCommandServices = class(TInterfacedObject, ICommandServices)
+    procedure RegisterCommand(const AId, ATitleEn, ATitleKo, ACategory, AShortcut, ASchema: WideString;
+      const AHandler: ICommandHandler); safecall;
+    procedure UnregisterCommand(const AId: WideString); safecall;
+    function Execute(const AId, AArgsJson: WideString): WideString; safecall;
+    function CommandsJson: WideString; safecall;
+  end;
+
+  TVisualizerServices = class(TInterfacedObject, IVisualizerServices)
+    function RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer; safecall;
+    procedure UnregisterVisualizer(AId: Integer); safecall;
+  end;
+
+  TVisualizerEntry = record
+    Id: Integer;
+    TypeNames: string;
+    Visualizer: IDebugVisualizer;
+    Owner: Pointer;
+  end;
+
+  TInsightProviderServices = class(TInterfacedObject, IInsightProviderServices)
+    function RegisterProvider(const AExtensions: WideString; const AProvider: ICodeInsightProvider): Integer; safecall;
+    procedure UnregisterProvider(AId: Integer); safecall;
+  end;
+
+  TInsightProviderEntry = record
+    Id: Integer;
+    Extensions: string;
+    Provider: ICodeInsightProvider;
+    Owner: Pointer;
+  end;
+
+  TInsightAsk = reference to function(const AProvider: ICodeInsightProvider): WideString;
+
+  TDesignProviderServices = class(TInterfacedObject, IDesignProviderServices)
+    function RegisterVerbProvider(const AClassNames: WideString; const AProvider: IComponentVerbProvider): Integer; safecall;
+    procedure UnregisterVerbProvider(AId: Integer); safecall;
+  end;
+
+  TVerbProviderEntry = record
+    Id: Integer;
+    ClassNames: string;
+    Provider: IComponentVerbProvider;
+    Owner: Pointer;
+  end;
+
+var
+  GVisualizers: TArray<TVisualizerEntry>;
+  GNextVisualizer: Integer;
+  GInsightProviders: TArray<TInsightProviderEntry>;
+  GNextInsightProvider: Integer;
+  GLoadedPlugins: TArray<TLoadedIdePlugin>;
+  GVerbProviders: TArray<TVerbProviderEntry>;
+  GNextVerbProvider: Integer;
+
+function CurrentLanguage: string;
+begin
+  Result := if Assigned(IdeLanguage) then IdeLanguage() else 'en';
+end;
+
+{ the closures are made in functions of their own (a closure made in a loop
+  or a method shares that frame's variables) }
+function TitleOf(const AEnglish, AKorean: string): TCommandText;
+begin
+  Result := function: string
+    begin
+      Result := if (CurrentLanguage = 'ko') and (AKorean <> '') then AKorean else AEnglish;
+    end;
+end;
+
+function HandlerOf(const AHandler: ICommandHandler): TCommandHandler;
+begin
+  Result := procedure(ACall: TCommandCall)
+    begin
+      var ArgsJson := if Assigned(ACall.Args) then ACall.Args.ToJSON(True) else '';
+      var Answer := Trim(string(AHandler.Execute(WideString(ArgsJson))));
+      if Answer = '' then
+        Exit;
+      { the plugin's answer as the call's result: a document as one, a value as one }
+      var Wrapper := ParseJsonObject('{"v":' + Answer + '}');
+      if Wrapper = nil then
+        raise ECommandError.Create('the plugin answered no JSON: ' + Answer);
+      try
+        case Wrapper.Types['v'] of
+          jdtObject: ACall.ResultDoc := Wrapper.O['v'].Clone;
+          jdtArray: ACall.ResultDoc := Wrapper.A['v'].Clone;
+          jdtInt, jdtLong, jdtULong: ACall.Result := Wrapper.L['v'];
+          jdtFloat: ACall.Result := Wrapper.F['v'];
+          jdtBool: ACall.Result := Wrapper.B['v'];
+          jdtString: ACall.Result := Wrapper.S['v'];
+        else
+          ACall.Result := Null;
+        end;
+      finally
+        Wrapper.Free;
+      end;
+    end;
+end;
+
+procedure TCommandServices.RegisterCommand(const AId, ATitleEn, ATitleKo, ACategory, AShortcut, ASchema: WideString;
+  const AHandler: ICommandHandler);
+begin
+  if AHandler = nil then
+    raise ECommandError.Create('a command needs a handler');
+  UI.Commands.RegisterCommand(string(AId), TitleOf(string(ATitleEn), string(ATitleKo)), HandlerOf(AHandler),
+    string(ACategory), string(AShortcut), '', string(ASchema), GLoadingOwner);
+end;
+
+procedure TCommandServices.UnregisterCommand(const AId: WideString);
+begin
+  UI.Commands.UnregisterCommand(string(AId));
+end;
+
+function TCommandServices.Execute(const AId, AArgsJson: WideString): WideString;
+begin
+  Result := WideString(ExecuteCommand(string(AId), string(AArgsJson)));
+end;
+
+function TCommandServices.CommandsJson: WideString;
+begin
+  Result := WideString(UI.Commands.CommandsJson);
+end;
+
+function TVisualizerServices.RegisterVisualizer(const ATypeNames: WideString; const AVisualizer: IDebugVisualizer): Integer;
+begin
+  if AVisualizer = nil then
+    raise ECommandError.Create('a visualizer is needed');
+  Inc(GNextVisualizer);
+  var Entry: TVisualizerEntry;
+  Entry.Id := GNextVisualizer;
+  Entry.TypeNames := ',' + LowerCase(string(ATypeNames).Replace(' ', '')) + ',';
+  Entry.Visualizer := AVisualizer;
+  Entry.Owner := GLoadingOwner;
+  GVisualizers := GVisualizers + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TVisualizerServices.UnregisterVisualizer(AId: Integer);
+begin
+  for var Index := High(GVisualizers) downto 0 do
+    if GVisualizers[Index].Id = AId then
+      Delete(GVisualizers, Index, 1);
+end;
+
+function PluginVisualizedValue(const ATypeName, AValue: string; out AShown: string): Boolean;
+begin
+  AShown := '';
+  var Wanted := ',' + LowerCase(ATypeName) + ',';
+  for var Entry in GVisualizers do
+    if (ATypeName <> '') and (Pos(Wanted, Entry.TypeNames) > 0) then
+      try
+        AShown := string(Entry.Visualizer.Display(WideString(ATypeName), WideString(AValue)));
+        if AShown <> '' then
+          Exit(True);
+      except
+        { a visualizer's failure: the debugger's own text }
+      end;
+  Result := False;
+end;
+
+function TInsightProviderServices.RegisterProvider(const AExtensions: WideString;
+  const AProvider: ICodeInsightProvider): Integer;
+begin
+  if AProvider = nil then
+    raise ECommandError.Create('a provider is needed');
+  Inc(GNextInsightProvider);
+  var Entry: TInsightProviderEntry;
+  Entry.Id := GNextInsightProvider;
+  Entry.Extensions := ',' + LowerCase(string(AExtensions).Replace(' ', '')) + ',';
+  Entry.Provider := AProvider;
+  Entry.Owner := GLoadingOwner;
+  GInsightProviders := GInsightProviders + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TInsightProviderServices.UnregisterProvider(AId: Integer);
+begin
+  for var Index := High(GInsightProviders) downto 0 do
+    if GInsightProviders[Index].Id = AId then
+      Delete(GInsightProviders, Index, 1);
+end;
+
+function HasInsightProvider(const APath: string): Boolean;
+begin
+  var Wanted := ',' + LowerCase(ExtractFileExt(APath)) + ',';
+  Result := False;
+  for var Entry in GInsightProviders do
+    if Pos(Wanted, Entry.Extensions) > 0 then
+      Exit(True);
+end;
+
+{ each provider for the file asked in turn: a failing one is taken away (and said so), a late answer dropped }
+function AskInsightProviders(const APath: string; const AAsk: TInsightAsk): TArray<string>;
+const
+  InsightTimeLimit = 200;
+begin
+  Result := nil;
+  var Wanted := ',' + LowerCase(ExtractFileExt(APath)) + ',';
+  if Wanted = ',,' then
+    Exit;
+  for var Entry in Copy(GInsightProviders) do
+  begin
+    if Pos(Wanted, Entry.Extensions) = 0 then
+      Continue;
+    var Started := GetTickCount64;
+    try
+      var Answer := Trim(string(AAsk(Entry.Provider)));
+      if (GetTickCount64 - Started <= InsightTimeLimit) and (Answer <> '') and (Answer <> '[]') then
+        Result := Result + [Answer];
+    except
+      on E: Exception do
+      begin
+        CoreInsightProviderServices.UnregisterProvider(Entry.Id);
+        var Data := JsonObjectOf(['extensions', Entry.Extensions.Trim([',']), 'message', E.Message]);
+        try
+          PublishEvent('plugin.providerFailed', Data.ToJSON(True));
+        finally
+          Data.Free;
+        end;
+      end;
+    end;
+  end;
+end;
+
+function PluginCompletions(const APath: string; ALine, AColumn: Integer; const ALineText: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var LineText := WideString(ALineText);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Completions(Path, ALine, AColumn, LineText);
+    end);
+end;
+
+function PluginHover(const APath: string; ALine, AColumn: Integer; const AWord: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var Word := WideString(AWord);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Hover(Path, ALine, AColumn, Word);
+    end);
+end;
+
+function PluginDiagnostics(const APath, AText: string): TArray<string>;
+begin
+  var Path := WideString(APath);
+  var Text := WideString(AText);
+  Result := AskInsightProviders(APath, function(const AProvider: ICodeInsightProvider): WideString
+    begin
+      Result := AProvider.Diagnostics(Path, Text);
+    end);
+end;
+
+function TDesignProviderServices.RegisterVerbProvider(const AClassNames: WideString;
+  const AProvider: IComponentVerbProvider): Integer;
+begin
+  if AProvider = nil then
+    raise ECommandError.Create('a provider is needed');
+  Inc(GNextVerbProvider);
+  var Entry: TVerbProviderEntry;
+  Entry.Id := GNextVerbProvider;
+  Entry.ClassNames := ',' + LowerCase(string(AClassNames).Replace(' ', '')) + ',';
+  Entry.Provider := AProvider;
+  Entry.Owner := GLoadingOwner;
+  GVerbProviders := GVerbProviders + [Entry];
+  Result := Entry.Id;
+end;
+
+procedure TDesignProviderServices.UnregisterVerbProvider(AId: Integer);
+begin
+  for var Index := High(GVerbProviders) downto 0 do
+    if GVerbProviders[Index].Id = AId then
+      Delete(GVerbProviders, Index, 1);
+end;
+
+function PluginVerbs(const AClassChain: TArray<string>; const AComponentName: string): TArray<TPluginVerb>;
+begin
+  Result := nil;
+  if Length(AClassChain) = 0 then
+    Exit;
+  for var Entry in Copy(GVerbProviders) do
+  begin
+    var Matches := False;
+    for var ClassName in AClassChain do
+      Matches := Matches or (Pos(',' + LowerCase(ClassName) + ',', Entry.ClassNames) > 0);
+    if not Matches then
+      Continue;
+    try
+      var Holder := ParseJsonObject('{"a":' + string(Entry.Provider.Verbs(WideString(AClassChain[0]),
+        WideString(AComponentName))) + '}');
+      if Holder = nil then
+        Continue;
+      try
+        if Holder.Types['a'] = jdtArray then
+          for var Index := 0 to Holder.A['a'].Count - 1 do
+          begin
+            var Verb: TPluginVerb;
+            Verb.Text := Holder.A['a'].S[Index];
+            Verb.Provider := Entry.Id;
+            Verb.Index := Index;
+            Result := Result + [Verb];
+          end;
+      finally
+        Holder.Free;
+      end;
+    except
+      { a provider's failure: its verbs left out }
+    end;
+  end;
+end;
+
+procedure RunPluginVerb(const AVerb: TPluginVerb; const AClassName, AComponentName: string);
+begin
+  for var Entry in Copy(GVerbProviders) do
+    if Entry.Id = AVerb.Provider then
+      Entry.Provider.ExecuteVerb(WideString(AClassName), WideString(AComponentName), AVerb.Index);
+end;
+
+var
+  GServices: IIdeServices;
+  GCommands: ICommandServices;
+  GVisualizerServices: IVisualizerServices;
+  GInsightProviderServices: IInsightProviderServices;
+  GDesignProviderServices: IDesignProviderServices;
+
+function CoreDesignProviderServices: IDesignProviderServices;
+begin
+  if GDesignProviderServices = nil then
+    GDesignProviderServices := TDesignProviderServices.Create;
+  Result := GDesignProviderServices;
+end;
+
+function CoreInsightProviderServices: IInsightProviderServices;
+begin
+  if GInsightProviderServices = nil then
+    GInsightProviderServices := TInsightProviderServices.Create;
+  Result := GInsightProviderServices;
+end;
+
+function CoreVisualizerServices: IVisualizerServices;
+begin
+  if GVisualizerServices = nil then
+    GVisualizerServices := TVisualizerServices.Create;
+  Result := GVisualizerServices;
+end;
+
+function CoreCommandServices: ICommandServices;
+begin
+  if GCommands = nil then
+    GCommands := TCommandServices.Create;
+  Result := GCommands;
+end;
+
+
+{ the listener made in a function of its own (it holds the notifier) }
+function NotifierListener(const ANotifier: IIdeNotifier): TEventListener;
+begin
+  Result := procedure(const AName, ADataJson: string)
+    begin
+      ANotifier.Event(WideString(AName), WideString(ADataJson));
+    end;
+end;
+
+function AddIdeNotifier(const ANotifier: IIdeNotifier; const AEvents: string): Integer;
+begin
+  if ANotifier = nil then
+    raise ECommandError.Create('a notifier is needed');
+  Result := AddEventListener(AEvents, NotifierListener(ANotifier), GLoadingOwner);
+end;
+
+procedure RemoveIdeNotifier(AId: Integer);
+begin
+  RemoveEventListener(AId);
+end;
+
+function IdeServices: IIdeServices;
+begin
+  if GServices = nil then
+    GServices := NewIdeServices;
+  Result := GServices;
+end;
+
+function LoadIdePlugin(const AFileName: string): THandle;
+begin
+  Result := LoadLibraryW(PWideChar(UnicodeString(AFileName)));
+  if Result = 0 then
+    raise Exception.CreateFmt('%s: not loaded (%s)', [ExtractFileName(AFileName), SysErrorMessage(GetLastError)]);
+
+  var Register := TIdePluginRegister(GetProcAddress(Result, IdePluginRegisterName));
+  var ApiVersion := TIdePluginApiVersion(GetProcAddress(Result, IdePluginApiVersionName));
+  var Refusal := '';
+  if not Assigned(Register) then
+    Refusal := Format('not an IDE plugin (no %s)', [IdePluginRegisterName])
+  else if not Assigned(ApiVersion) then
+    Refusal := Format('no %s: built for an older API (this IDE''s is %d)', [IdePluginApiVersionName, IdeApiVersion])
+  else if ApiVersion() <> IdeApiVersion then
+    Refusal := Format('built for API %d, this IDE''s is %d', [ApiVersion(), IdeApiVersion]);
+  if Refusal <> '' then
+  begin
+    FreeLibrary(Result);
+    raise Exception.CreateFmt('%s: %s', [ExtractFileName(AFileName), Refusal]);
+  end;
+
+  GLoadingOwner := Pointer(Result);
+  try
+    Register(IdeServices);
+  finally
+    GLoadingOwner := nil;
+  end;
+  var Loaded: TLoadedIdePlugin;
+  Loaded.FileName := ExpandFileName(AFileName);
+  Loaded.Module := Result;
+  GLoadedPlugins := GLoadedPlugins + [Loaded];
+end;
+
+function LoadedIdePlugins: TArray<TLoadedIdePlugin>;
+begin
+  Result := Copy(GLoadedPlugins);
+end;
+
+procedure UnloadIdePlugin(AModule: THandle);
+begin
+  var Unregister := TIdePluginUnregister(GetProcAddress(AModule, IdePluginUnregisterName));
+  if Assigned(Unregister) then
+    Unregister();
+  { its commands and notifiers (their code lives in the library) go first }
+  UnregisterCommands(Pointer(AModule));
+  RemoveEventListeners(Pointer(AModule));
+  for var Index := High(GVisualizers) downto 0 do
+    if GVisualizers[Index].Owner = Pointer(AModule) then
+      Delete(GVisualizers, Index, 1);
+  for var Index := High(GInsightProviders) downto 0 do
+    if GInsightProviders[Index].Owner = Pointer(AModule) then
+      Delete(GInsightProviders, Index, 1);
+  for var Index := High(GVerbProviders) downto 0 do
+    if GVerbProviders[Index].Owner = Pointer(AModule) then
+      Delete(GVerbProviders, Index, 1);
+  for var Index := High(GLoadedPlugins) downto 0 do
+    if GLoadedPlugins[Index].Module = AModule then
+      Delete(GLoadedPlugins, Index, 1);
+  FreeLibrary(AModule);
+end;
+
+finalization
+  GServices := nil;
+  GCommands := nil;
+  GVisualizerServices := nil;
+  GVisualizers := nil;
+  GInsightProviderServices := nil;
+  GInsightProviders := nil;
+  GLoadedPlugins := nil;
+  GDesignProviderServices := nil;
+  GVerbProviders := nil;
+
+end.

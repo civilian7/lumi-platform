@@ -14,7 +14,7 @@ interface
 uses
   System.SysUtils,
   Data.DB,
-  SCDataBinding,
+  System.DataBinding,
   SCGrid;
 {$ENDREGION}
 

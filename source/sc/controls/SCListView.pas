@@ -27,7 +27,7 @@ uses
   SCImageList,
   SCCanvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCPrint,         { IPrintable — 인쇄 계약 }
-  SCScrollControl,
+  Vcl.ScrollControl,
   SCTheme,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
@@ -782,7 +782,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCJson,
-  SCJsonHelpers,
+  System.JsonHelpers,
   SCStyle;
 {$ENDREGION}
 

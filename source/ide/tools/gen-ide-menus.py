@@ -346,7 +346,7 @@ HEADER = r"""unit IdeMenus;
 interface
 
 uses
-  SysUtils, Classes, SCLang, SCBar, UI.Commands;
+  SysUtils, Classes, Vcl.Lang, SCBar, UI.Commands;
 
 """
 

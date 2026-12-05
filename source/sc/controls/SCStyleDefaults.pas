@@ -42,7 +42,7 @@ begin
   // 넣으면 화면이 바뀐다 — 실제 컨트롤을 하나씩 읽어 확인했다:
   // - Bg 는 위험하다: 버튼(TButton/TIconButton)은 상태별 variant 색(LColors.Bg/BtnBgColor)을
   //   쓰고, 컨테이너(TPanel/TContentPanel/TPageControl)는 Color 프로퍼티(사용자가 커스텀할 수 있다)로
-  //   폴백하며, 다수 컨트롤(SCGrid·SCListBox·SCLogViewer·SCTreeView 등)은 기본값이
+  //   폴백하며, 다수 컨트롤(SCGrid·SCListBox·Vcl.LogViewer·SCTreeView 등)은 기본값이
   //   SC_STYLE_TRANSPARENT(의도적으로 안 그림)다. 게다가 같은 LStyle.Bg 필드를 한 Paint 안에서
   //   "본체 배경"과 "상태색 오버레이"처럼 서로 다른 의미로 두 번 읽는 컨트롤이 흔하다
   //   (TSwitch: 전체 박스=Theme('bg'), 트랙 pill=상태색 / TIconButton: 기본 배경=Theme('bg'),
@@ -104,15 +104,15 @@ begin
     }
 
     /* ─────────────────────────────────────────────────────────────────────
-       Task 5 — 전환 1파(에디터 계열): SCEdit·SCComboBox·SCSpinEdit·SCSearchBox·
-       SCButtonEdit·SCDateTimePicker·SCKeyCaptureEdit. 값 대응표 전체는
+       Task 5 — 전환 1파(에디터 계열): SCEdit·SCComboBox·Vcl.Samples.Spin·SCSearchBox·
+       Vcl.ButtonEdit·SCDateTimePicker·Vcl.KeyCaptureEdit. 값 대응표 전체는
        .superpowers/sdd/2026-07-28-lookandfeel/task-5-report.md 참조.
        ★이 블록을 쓰기 전 SCStyle.pas 의 ParseDeclarations 가 'bg'/'fg' 속성명을
        인식하지 못하는 결함을 먼저 고쳤다(별칭 'background'/'color' 만 있었음) —
        안 고쳤으면 위 블록들(TRating 등)의 bg 규칙도 지금까지 전부 무시되고
        있었을 것이다(경고 로그만 남기고 조용히 skip). */
 
-    /* TCustomEdit 부분(part) — SCEdit/SCSpinEdit/SCButtonEdit 이 상속해서 쓴다.
+    /* TCustomEdit 부분(part) — SCEdit/Vcl.Samples.Spin/Vcl.ButtonEdit 이 상속해서 쓴다.
        본체 Bg/BorderColor 는 여기서 다루지 않는다 — SCResolveInputVisual 이 상태
        (hover/focus)×Required 2차원 규칙으로 결정하므로 캐스케이드 단일 필드로
        옮기면 필수 입력 표시가 사라진다(SCEdit.pas 참조). */
@@ -252,7 +252,7 @@ begin
 
     /* ─────────────────────────────────────────────────────────────────────
        Task 6 — 전환 2파(버튼·선택): SCButtons·SCButtonTypes·SCButtonRender·
-       SCCheckControls·SCColorButton·SCDropDownButton. 값 대응표 전체는
+       SCCheckControls·SCColorButton·Vcl.DropDownButton. 값 대응표 전체는
        .superpowers/sdd/2026-07-28-lookandfeel/task-6-report.md 참조.
        ★SCButtonTypes.SCButtonColors(variant×상태 2차원 색 로직)는 옮기지 않았다 —
        TButton/TDropDownButton(TCustomDropDownButton)이 이미 Task4 에서
@@ -353,7 +353,7 @@ begin
       border-color: token(border);
     }
 
-    /* SCDropDownButton — 팝업 콘텐츠 4종(TDropDownList/TMultiColumnList/
+    /* Vcl.DropDownButton — 팝업 콘텐츠 4종(TDropDownList/TMultiColumnList/
        TTreeDropContent/TCheckDropList). 전부 TSCCustomControl 파생이라
        (TCustomForm 아님) 캐스케이드가 닿는다 — SCComboBox 팝업과 다르다.
        menu.* 토큰은 네 타입이 오늘도 동일하게 쓰던 값이라 셀렉터를 묶었다. */
@@ -376,7 +376,7 @@ begin
 
     /* ─────────────────────────────────────────────────────────────────────
        Task 7 — 전환 3파(목록·그리드): SCListBox·SCCheckListBox·SCListView·
-       SCTreeView·SCGridFilter·SCValueListEditor·SCGrid. 값 대응표 전체는
+       SCTreeView·Vcl.GridFilter·Vcl.ValEdit·SCGrid. 값 대응표 전체는
        .superpowers/sdd/2026-07-28-lookandfeel/task-7-report.md 참조.
        ★SCGrid.FColors(ThemeColorOr 로 채워지는 published Colors 레코드, 44곳)는
        옮기지 않았다 — SCComboBox(wave1)와 같은 사용자 escape hatch 이고, ThemeColorOr
@@ -531,8 +531,8 @@ begin
     }
 
     /* ─────────────────────────────────────────────────────────────────────
-       Task 8 — 전환 4파(컨테이너·네비): SCPanel·SCContentPanel·SCSplitPanel·
-       SCNavView·SCPageControl·SCTabControl·SCTabStyleRenderer·SCBar. 값
+       Task 8 — 전환 4파(컨테이너·네비): SCPanel·Vcl.ContentPanel·Vcl.SplitPanel·
+       Vcl.NavView·SCPageControl·SCTabControl·SCTabStyleRenderer·SCBar. 값
        대응표 전체는 .superpowers/sdd/2026-07-28-lookandfeel/task-8-report.md
        참조. */
 
@@ -698,7 +698,7 @@ end;
 function SCWin11PresetCss: string;
 begin
   // 주의: 대상은 전부 "ResolvedStyle(...).Radius 를 SCControlRadius 경유로 정확히 한 번만
-  // 읽는다"(SCEdit.pas/SCComboBox.pas/SCSearchBox.pas/SCKeyCaptureEdit.pas/
+  // 읽는다"(SCEdit.pas/SCComboBox.pas/SCSearchBox.pas/Vcl.KeyCaptureEdit.pas/
   // SCButtons.pas의 TSpeedButton·TIconButton/SCColorButton.pas/SCDateTimePicker.pas).
   // border-radius 값(4px)은 SCControlRadius 내부 폴백(radius.md, 기본 4)과 같아
   // 이 프리셋을 적용해도 이 타입들의 화면은 달라지지 않는다 — 값을 "명시적으로 고정"할

@@ -489,8 +489,8 @@ uses
   Winapi.Windows,
   SCButtonTypes,
   SCCanvas,
-  SCGlobal,
-  SCLang,
+  System.Global,
+  Vcl.Lang,
   SCStyle,
   SCSvg,
   SCTheme,
@@ -510,7 +510,7 @@ const
   CGAP          = 8;
   { 버튼 밴드 높이 — 버튼(CBTN_H=30) 위아래로 CGAP(8) 만큼만 남긴다(30 + 8*2).
     그보다 크면 버튼 아래와 테두리 사이 여백이 너무 커 보인다. 주의: 이 파일은 TDialogFooter(공용
-    버튼 패널, SCDialogFooter.pas)를 쓰지 않고 자체 밴드를 그리므로 이 상수는
+    버튼 패널, Vcl.DialogFooter.pas)를 쓰지 않고 자체 밴드를 그리므로 이 상수는
     SCTaskDialog 에만 영향을 주고 다른 다이얼로그(SCInputBox 등)에는 번지지 않는다.
     FPanelNote(푸터 텍스트 밴드, 617행)는 이 값을 초기 배치용으로만 쓰고 실제 높이는
     측정된 텍스트 높이로 다시 계산되므로(1082행) 함께 영향받지 않는다. }
@@ -1303,7 +1303,7 @@ begin
 
       tdbClose:
         begin
-          { 주의: 한국어 Windows 관례는 닫기(C) 다 — SCDialogFooter 와 같은 이유 }
+          { 주의: 한국어 Windows 관례는 닫기(C) 다 — Vcl.DialogFooter 와 같은 이유 }
           LCaption := SLangDef('common.close', '닫기(&C)');
           LResult := mrClose;
         end;

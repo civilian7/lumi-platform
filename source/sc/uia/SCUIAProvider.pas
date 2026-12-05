@@ -984,7 +984,7 @@ type
 ///   이름은 <b>평문</b>이어야 한다. 힌트는 <c>TSCHintWindow</c> 가 HTML 로 렌더할 수 있어
 ///   <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 가 들어 있을 수 있고, 그대로
 ///   넘기면 화면 리더가 태그까지 읽는다.
-///   <para>주의: 이 유닛이 <c>SCHtmlText</c>(FBControls)를 직접 부르지 않는 이유는 <b>패키지
+///   <para>주의: 이 유닛이 <c>Vcl.HtmlText</c>(FBControls)를 직접 부르지 않는 이유는 <b>패키지
 ///   방향</b> 때문이다 — FBUIA 는 FBControls 보다 아래에 있어야 멀티미디어·시리얼처럼
 ///   컨트롤 라이브러리를 쓰지 않는 패키지도 UIA 를 얹을 수 있다. 배선은 FBControls 의
 ///   <c>SCBase</c> initialization 이 한다(그 패키지를 쓰면 반드시 링크되는 유닛).</para>
@@ -1058,7 +1058,7 @@ uses
   System.Variants,
   System.Generics.Collections,
   SCLog,
-  SCLang,
+  Vcl.Lang,
   SCUtils;
 {$ENDREGION}
 
@@ -1080,7 +1080,7 @@ end;
 
 var
   { 표현용 태그 제거기. SCBase(FBControls) 의 initialization 이 등록한다 —
-    이 유닛은 SCHtmlText 를 직접 알지 않는다(SCUIASetPlainTextFunc 의 remarks 참조). }
+    이 유닛은 Vcl.HtmlText 를 직접 알지 않는다(SCUIASetPlainTextFunc 의 remarks 참조). }
   GPlainTextFunc: TUIAPlainTextFunc = nil;
 
 function SCCanTakeFocus(AControl: TWinControl): Boolean;

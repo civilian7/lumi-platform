@@ -7,10 +7,10 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCTreeView,
-  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes;
+  System.Consts.Core, IdeTypes;
 {$ENDREGION}
 
 type
@@ -61,7 +61,7 @@ type
     { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
       units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
     function DeploymentFiles(const AProgram: string): TArray<string>;
-    { Project > Languages (Delphi's resource DLLs, here SCLang's language files): the resource strings of the
+    { Project > Languages (Delphi's resource DLLs, here Vcl.Lang's language files): the resource strings of the
       project's units' interfaces; the languages in data\lang\<code>; adding one writes its file (each string
       with the text compiled in, for the translator) and ProjectLanguages.pas, which registers the strings
       (the main file uses it); updating adds the strings new since, keeping what is translated }
@@ -105,7 +105,7 @@ type
     function ProjectSources: TArray<TSourceText>;
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
-    { the build as a job (UI.Jobs, ide.build wait=false): started on the UI thread's next turn, its number now }
+    { the build as a job (Vcl.Jobs, ide.build wait=false): started on the UI thread's next turn, its number now }
     function StartBuildJob(const ACommand: string = 'build'): Integer;
     { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
     function CancelRunningBuild: Boolean;
@@ -119,8 +119,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.UITypes, UI.Dialogs, UI.Timers, Net.Json, SCButtons, SCLabels,
-  SCLang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, UI.Jobs, SCProcess, IdeShell, IdeStrings,
+  System.IOUtils, System.Math, System.UITypes, UI.Dialogs, Vcl.Timers, Net.Json, SCButtons, SCLabels,
+  Vcl.Lang, SCJson, SCListBox, SCPageControl, SCPanel, SCCheckControls, SCRangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}
 
@@ -136,7 +136,7 @@ type
     { how far: the units compiled against the project's own (its .pas files and the program) }
     Progress: TProgressBar;
     ExpectedUnits: Integer;
-    Timer: UI.Timers.TTimer;
+    Timer: Vcl.Timers.TTimer;
     Incoming: TThreadList;
     ProcessId: Cardinal;
     Started: TDateTime;
@@ -1176,7 +1176,7 @@ begin
       Watch.Button.SetBounds(Dialog.ClientWidth - 100, 10, 84, 28);
       Watch.Button.OnClick := Watch.ButtonClick;
       Dialog.ActiveControl := Watch.Button;
-      Watch.Timer := UI.Timers.TTimer.Create(Dialog);
+      Watch.Timer := Vcl.Timers.TTimer.Create(Dialog);
       Watch.Timer.Interval := 100;
       Watch.Timer.OnTimer := Watch.Tick;
       Watch.Timer.Enabled := True;
@@ -1338,7 +1338,7 @@ begin
     'output', Shell.LastOutput]);
 end;
 
-{ the project's program (lumi.json "main"): AUnitName in its uses, UI.FormFile too,
+{ the project's program (lumi.json "main"): AUnitName in its uses, Vcl.FormFile too,
   and the form check at the start of its block (the build runs the program with
   --formcheck: it checks its forms and does nothing else) }
 function TIdeProject.ProjectMainFile: string;
@@ -1604,7 +1604,7 @@ begin
       Known.Free;
     end;
   end;
-  { ProjectLanguages.pas: the strings registered by unit (SCLang finds them by Unit.Name in the files) }
+  { ProjectLanguages.pas: the strings registered by unit (Vcl.Lang finds them by Unit.Name in the files) }
   var Units: TArray<string> := nil;
   for var Item in Strings do
     if not IsListed(Item.UnitName, Units) then
@@ -1614,7 +1614,7 @@ begin
     Code.Add('unit ProjectLanguages;');
     Code.Add('');
     Code.Add('{ Made by lumiStudio (Project > Languages, Update Language Files makes it again): the project''s resource');
-    Code.Add('  strings registered with SCLang, which reads them from data\lang\<code>\*.lang beside the program.');
+    Code.Add('  strings registered with Vcl.Lang, which reads them from data\lang\<code>\*.lang beside the program.');
     Code.Add('  SRes(@SName) is a string in the language chosen: TLang.Instance.Change(SCResolveLanguage(''auto'')). }');
     Code.Add('');
     Code.Add('interface');
@@ -1622,7 +1622,7 @@ begin
     Code.Add('implementation');
     Code.Add('');
     Code.Add('uses');
-    Code.Add('  ' + string.Join(', ', ['SCLang'] + Units) + ';');
+    Code.Add('  ' + string.Join(', ', ['Vcl.Lang'] + Units) + ';');
     for var UnitName in Units do
     begin
       var Entries: TArray<string> := nil;

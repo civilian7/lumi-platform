@@ -1,4 +1,4 @@
-unit CheckLamp;
+﻿unit CheckLamp;
 
 { The installed package's component: a lamp, on or off. }
 
@@ -30,7 +30,7 @@ var
 implementation
 
 uses
-  UI.FormFile;
+  Vcl.FormFile;
 
 constructor TCheckLamp.Create(AOwner: TComponent);
 begin

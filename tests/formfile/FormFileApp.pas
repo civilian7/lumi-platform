@@ -1,10 +1,10 @@
-program FormFileApp;
+﻿program FormFileApp;
 
 { The form file syntax: every value kind loads into the components, and
   malformed text gives its diagnostic code. Prints one line per check. }
 
 uses
-  SysUtils, Classes, UI.Graphics, UI.FormFile;
+  SysUtils, Classes, UI.Graphics, Vcl.FormFile;
 
 type
   TTestMode = (tmSlow, tmFast);

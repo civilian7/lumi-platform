@@ -113,12 +113,18 @@ def target_of(name, path):
     rel = path.relative_to(SOURCE).parts
     if name == 'Lumi':
         return 'Lumi'
+    # SC off every part (TextEditor.SCFind -> Vcl.TextEditor.Find)
+    stem = '.'.join(part[2:] if re.match(r'^SC[A-Z]', part) else part for part in name.split('.'))
     if name.startswith('TextEditor'):
-        return 'Vcl.' + name
-    stem = name[2:] if name.startswith('SC') else name
+        return 'Vcl.' + stem
     stem = re.sub(r'^ResStrings\.', 'Consts.', stem)
     if rel[0] == 'sc' and rel[1] in NON_VISUAL:
-        return NON_VISUAL[rel[1]] + '.' + stem
+        space = NON_VISUAL[rel[1]]
+        # no part twice: SCExport.Csv -> Data.Export.Csv, SCExcelMerge -> Data.Excel.Merge, Net.Consts.Client
+        last = space.split('.')[-1]
+        stem = re.sub(r'(^|\.)' + last + r'\.?(?=[A-Z])', r'\1', stem) if stem != last else stem
+        stem = re.sub(r'^Consts\.' + last + '$', 'Consts', stem)
+        return space + '.' + stem
     if rel[0] == 'ui':
         return 'Vcl.' + name[3:]
     return 'Vcl.' + stem

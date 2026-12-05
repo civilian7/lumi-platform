@@ -83,7 +83,7 @@ implementation
 uses
   Vcl.Controls,
   SCMessageDialog,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 const

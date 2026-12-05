@@ -12,8 +12,8 @@ uses
   System.SysUtils,
   Vcl.DBCtrls,
   Data.DB,
-  SCDataBinding,
-  SCDataSetBinding;
+  System.DataBinding,
+  Vcl.DataSetBinding;
 {$ENDREGION}
 
 type

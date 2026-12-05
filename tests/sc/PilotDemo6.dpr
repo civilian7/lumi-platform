@@ -11,8 +11,8 @@
 
 uses
   SysUtils, Classes, Types, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  SCBase, SCLabels, SCDock.Types, SCDock.Layout, SCDock.Panel, SCDock.Host, SCInspector,
-  TextEditor.SCCodeEditor;
+  SCBase, SCLabels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
+  Vcl.TextEditor.CodeEditor;
 
 type
   TPilot = class(TForm)

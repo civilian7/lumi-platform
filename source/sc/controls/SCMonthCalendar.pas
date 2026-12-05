@@ -444,7 +444,7 @@ type
     ///   — 매 칸에 <c>'8.15'</c> 를 다 쓰면 숫자가 두 벌이라 읽기 어렵습니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 변환 범위(<c>SCLunar</c>: 음력 1881~2050년)를 벗어난 날짜는 <b>음력 없이</b>
+    ///   주의: 변환 범위(<c>System.Lunar</c>: 음력 1881~2050년)를 벗어난 날짜는 <b>음력 없이</b>
     ///   양력만 표시됩니다. 칸마다 예외를 띄우는 것보다 조용히 비우는 편이 낫습니다.
     /// </remarks>
     property ShowLunar: Boolean read FShowLunar write SetShowLunar default False;
@@ -544,8 +544,8 @@ implementation
 uses
   System.Math,
   System.StrUtils,
-  SCLang,        { SLangDef — "오늘" 스트립 문구 다국어 }
-  SCLunar,
+  Vcl.Lang,        { SLangDef — "오늘" 스트립 문구 다국어 }
+  System.Lunar,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
   SCStyle;
 {$ENDREGION}
@@ -1650,7 +1650,7 @@ begin
   end;
 
   { 그리드와 분리하는 구분선 — 스트립 위쪽에 한 줄. "오늘" 스트립은 하단 고정 밴드라
-    ::footer(3파 SCContentPanel/SCSplitPanel 재사용) 개념과 정확히 일치한다. }
+    ::footer(3파 Vcl.ContentPanel/Vcl.SplitPanel 재사용) 개념과 정확히 일치한다. }
   var LFooterBorder: TColor;
   var LFooterFg: TColor;
   SCResolveColor(ResolvedPartStyle('footer', ssNormal).BorderColor, Theme('border'), LFooterBorder);

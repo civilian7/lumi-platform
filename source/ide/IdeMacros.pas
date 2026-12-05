@@ -48,8 +48,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.StrUtils, UI.Commands, UI.Dialogs, Net.Json, SCLang, SCBar, SCInputDialog, TextEditor.SCCodeEditor,
-  TextEditor.Types, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, System.StrUtils, UI.Commands, UI.Dialogs, Net.Json, Vcl.Lang, SCBar, SCInputDialog, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.Types, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type

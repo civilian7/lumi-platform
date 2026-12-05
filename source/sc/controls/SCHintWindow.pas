@@ -22,9 +22,9 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   SCDirect2D,        { TD2DCanvas — DrawContent 훅의 인자 타입이라 인터페이스부에 있어야 한다 }
-  SCGhostWindow,     { 레이어드 표면 — per-pixel alpha 로 매끈한 모서리와 그림자 }
-  SCHtmlText,        { HtmlTextHasMarkup — 「진짜 태그가 있나」 관문 }
-  SCLang,
+  Vcl.GhostWindow,     { 레이어드 표면 — per-pixel alpha 로 매끈한 모서리와 그림자 }
+  Vcl.HtmlText,        { HtmlTextHasMarkup — 「진짜 태그가 있나」 관문 }
+  Vcl.Lang,
   SCRichText,        { 조각 렌더 계약 — 재기·그리기 }
   SCTheme,
   SCColor;
@@ -266,7 +266,7 @@ function SCHintText(const ATitle, ABody: string; AWrapWidth: Integer = 60): stri
 ///   이름의 일부처럼 읽혀 제목이 길어지고, 여러 항목을 훑을 때 키가 어디부터인지 눈으로
 ///   가려내야 한다. 자판 모양은 그 자체로 「이건 키다」를 말하므로 읽지 않아도 구별된다.
 ///   주의: <c>&lt;kbd&gt;</c> 렌더링은 <c>'+'</c> 로 나눠 조각마다 캡을 그린다
-///   (<c>SCHtmlText</c> 의 <c>THtmlSpan.Kbd</c>) — 그래서 <c>'Ctrl+Alt+1'</c> 은 캡 셋이 된다.
+///   (<c>Vcl.HtmlText</c> 의 <c>THtmlSpan.Kbd</c>) — 그래서 <c>'Ctrl+Alt+1'</c> 은 캡 셋이 된다.
 /// </remarks>
 function SCHintText(const ATitle, ABody, AShortcut: string; AWrapWidth: Integer = 60): string; overload;
 
@@ -497,7 +497,7 @@ begin
   Result := Result + '<hr dotted>';
 
   { 주의: 구분선 <b>바로 뒤</b>에는 <br> 을 넣지 않는다 — HRule 스팬이 스스로 한 줄을 차지하고
-    다음 스팬을 새 줄에서 시작시킨다(SCHtmlText 의 FlushLine·CalcSpansSize). 넣으면 설명이
+    다음 스팬을 새 줄에서 시작시킨다(Vcl.HtmlText 의 FlushLine·CalcSpansSize). 넣으면 설명이
     한 줄 아래로 더 밀려 툴팁 가운데가 텅 빈다. }
   var LFirst := True;
 

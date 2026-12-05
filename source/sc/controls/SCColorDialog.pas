@@ -26,8 +26,8 @@ uses
   SCLabels,
   SCEdit,
   SCButtons,
-  SCColorPicker,
-  SCDialogFooter;
+  Vcl.ColorPicker,
+  Vcl.DialogFooter;
 {$ENDREGION}
 
 type
@@ -108,7 +108,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  SCLang,
+  Vcl.Lang,
   SCTheme,
   SCColor;
 {$ENDREGION}

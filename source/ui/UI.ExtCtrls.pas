@@ -1,4 +1,4 @@
-unit UI.ExtCtrls;
+﻿unit UI.ExtCtrls;
 
 { Frame and Data Module (Delphi's Vcl.Forms ones): classes of their own with a .form file. The panel is the
   standard one (SCPanel's TPanel, in the controls package). }
@@ -39,7 +39,7 @@ type
 implementation
 
 uses
-  UI.FormFile;
+  Vcl.FormFile;
 
 function TFrame.AcceptsControls: Boolean;
 begin

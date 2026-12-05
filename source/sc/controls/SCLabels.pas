@@ -620,9 +620,9 @@ uses
   Vcl.Graphics,
   Vcl.Menus,
   SCLog,
-  SCAnimEngine,
-  SCCommonStrings,
-  SCLang,
+  Vcl.AnimEngine,
+  System.CommonStrings,
+  Vcl.Lang,
   SCRichText,        { 조각 렌더 계약 — FBHtml 이 있으면 litehtml, 없으면 경량 span }
   SCStyle,
   SCTheme,

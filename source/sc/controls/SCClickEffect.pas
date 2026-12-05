@@ -16,7 +16,7 @@ uses
   Winapi.Messages,
   Vcl.Forms,
   SCDirect2D,
-  SCGhostWindow,
+  Vcl.GhostWindow,
   SCColor;
 {$ENDREGION}
 

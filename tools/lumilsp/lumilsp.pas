@@ -1,4 +1,4 @@
-program lumilsp;
+﻿program lumilsp;
 
 { Language server (LSP 3.17, JSON-RPC over stdin/stdout) for platform
   projects.
@@ -306,7 +306,7 @@ end;
 
 { ---- completion in form files ----
   What a form file can say comes from the program itself: the build's form
-  check writes out\formschema.json (UI.FormFile.FormSchemaJson) - the forms,
+  check writes out\formschema.json (Vcl.FormFile.FormSchemaJson) - the forms,
   their component fields, and every class with its published properties.
   The block the cursor is in is found by reading the text before it. }
 

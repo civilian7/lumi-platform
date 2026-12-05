@@ -6,11 +6,11 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, SCDock.Host,
-  Insight.Format, SCBar, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Dock.Host,
+  Insight.Format, SCBar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeDelphiSettings;
+  System.Consts.Core, IdeDelphiSettings;
 {$ENDREGION}
 
 type
@@ -71,12 +71,12 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices,
-  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCLang, SCTheme, SCTreeView, SCMemo,
-  SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, TextEditor.SCFindDialog, SCBase, SCDock.Types,
-  SCInspector.Rtti, TextEditor.KeyCommands, SCDirect2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
-  SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,
+  System.IOUtils, System.Math, System.TypInfo, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices,
+  UI.Clipboard, SCJson, Net.Json, SCTabStyleRenderer, SCRadioGroup, SCButtons, Vcl.Samples.Spin, SCLabels, Vcl.Lang, SCTheme, SCTreeView, SCMemo,
+  SCListBox, SCPageControl, SCPanel, SCComboBox, SCEdit, SCCheckControls, Vcl.TextEditor.FindDialog, SCBase, Vcl.Dock.Types,
+  Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, SCDirect2D, Insight.Syntax, Insight.Inspections, SCHttp.Client,
+  System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,
   IdeOptions;
 {$ENDREGION}
 

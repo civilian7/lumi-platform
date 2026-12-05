@@ -20,7 +20,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Vcl.Controls,
-  SCButtonEdit,
+  Vcl.ButtonEdit,
   SCDirect2D,
   SCImageList,
   SCListBox,

@@ -335,7 +335,7 @@ uses
   SCStyle,
   SCSvg,
   SCUIAutomation,   { UIA_ValueValuePropertyId }
-  SCPopupControl;
+  Vcl.PopupControl;
 {$ENDREGION}
 
 const
@@ -1187,7 +1187,7 @@ destructor TColorButton.Destroy;
 begin
   { ShowPalette 모달 루프(ShowAt) 도중 소비자가 OnChange 에서 이 버튼을 담은 아이템을
     제거해 본체가 파괴되면, 스택의 생존 플래그를 꺼서 DoClick 복귀 후 freed Self
-    (FOnClick 등) 를 만지지 않도록 한다. SCButtonEdit 의 TDropdownEdit 패턴과 동일. }
+    (FOnClick 등) 를 만지지 않도록 한다. Vcl.ButtonEdit 의 TDropdownEdit 패턴과 동일. }
   if FAliveFlag <> nil then
   begin
     FAliveFlag^ := False;

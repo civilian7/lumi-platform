@@ -1147,7 +1147,7 @@ end;
 function BCryptGenRandom(hAlgorithm: THandle; pbBuffer: PByte; cbBuffer, dwFlags: Cardinal): Integer; stdcall;
   external 'bcrypt.dll';
 
-// 주의: SCCrypt.TCrypt.RandomBytes 와 같은 OS CSPRNG 를 직접 부른다. 난수 한 줄 때문에 SCCrypt 를 물면
+// 주의: System.Crypt.TCrypt.RandomBytes 와 같은 OS CSPRNG 를 직접 부른다. 난수 한 줄 때문에 System.Crypt 를 물면
 //   SCUtils 를 쓰는 모든 앱에 암호 유닛(해시·Base64·libsodium 로더)이 따라온다.
 function SecureRandomBytes(ALen: Integer): TBytes;
 const

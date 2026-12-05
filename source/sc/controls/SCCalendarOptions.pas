@@ -131,7 +131,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 음력 공휴일(설날·추석)은 해마다 양력 날짜가 달라 반복으로 적을 수 없습니다.
-    ///   <c>SCLunar</c> 로 계산해 연도별 줄을 채우십시오.
+    ///   <c>System.Lunar</c> 로 계산해 연도별 줄을 채우십시오.
     /// </remarks>
     property Holidays: TStrings read GetHolidays write SetHolidays;
 
@@ -180,7 +180,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  SCHoliday;
+  System.Holiday;
 {$ENDREGION}
 
 {$REGION 'TCalendarWeekOptions'}

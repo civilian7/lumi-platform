@@ -27,11 +27,11 @@ uses
   SCBase,
   SCCanvas,
   SCComboBox,
-  SCDataBinding,
+  System.DataBinding,
   SCDateTimePicker,
   SCDirect2D,
-  SCGridChangeTracker,
-  SCGridFilterBuilder,
+  Vcl.GridChangeTracker,
+  Vcl.GridFilterBuilder,
   SCGridSelection,
   SCGridStyleRules,
   SCGridUndo,
@@ -39,12 +39,12 @@ uses
   SCScrollBarRenderer,
   SCMaskEdit,
   SCMemo,
-  SCPersistent,
+  System.Persistent,
   SCPrint,
   SCProperty,
   SCEditTarget,     { IEditTarget }
   SCUIAProvider,
-  SCExport.Types;
+  Data.Export.Types;
 {$ENDREGION}
 
 resourcestring
@@ -3275,7 +3275,7 @@ type
     /// </summary>
     /// <param name="ATitle">페이지 상단 제목. 빈 문자열이면 생략됩니다.</param>
     /// <remarks>
-    ///   공용 미리보기 창(<c>SCPrintPreview</c>)을 쓴다 — 미리보기와 인쇄가 같은
+    ///   공용 미리보기 창(<c>Vcl.PrintPreview</c>)을 쓴다 — 미리보기와 인쇄가 같은
     ///   <see cref="PrintPage"/> 를 거치므로 화면과 종이가 어긋나지 않는다.
     /// </remarks>
     procedure PrintPreview(const ATitle: string = '');
@@ -4407,36 +4407,36 @@ uses
 
   System.StrUtils,
   SCJson,
-  SCJsonHelpers,
+  System.JsonHelpers,
   Vcl.Printers,
   SCBar,
-  SCCrashReport,
-  SCCsv,         { 붙여넣기 — 따옴표로 감싼 탭 구분 값 }
+  System.CrashReport,
+  System.Csv,         { 붙여넣기 — 따옴표로 감싼 탭 구분 값 }
   SCEdit,
   SCGlyphs,
-  SCGridBlobViewer,
+  Vcl.GridBlobViewer,
   SCIme,
   Winapi.Imm,
-  SCGridEditors,
-  SCGridFilter,
-  SCGridFilterBuilderDlg,
-  SCPrintPreview,
-  SCLang,
+  Vcl.GridEditors,
+  Vcl.GridFilter,
+  Vcl.GridFilterBuilderDlg,
+  Vcl.PrintPreview,
+  Vcl.Lang,
   SCListBox,
   SCLog,         { 필터·찾기 진단 로그 }
-  SCPopupControl,
-  SCSettings,
+  Vcl.PopupControl,
+  System.Settings,
   SCStyle,
   SCTheme,
   SCUtils,
-  SCExport.Manager,
+  Data.Export.Manager,
   { 공개 ExportToCSV/ExportToXlsx 가 보장하는 포맷의 강제 링크 —
     아래 유닛은 initialization 자가등록만 하므로, 명시 참조가 없으면
     정적 링크(스마트 링킹)에서 탈락해 런타임 '미등록 포맷' 오류가 난다. }
-  SCExport.Csv,
+  Data.Export.Csv,
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
-  SCExport.Xlsx,
-  SCImport.Xlsx;
+  Data.Export.Xlsx,
+  Data.Excel.Import.Xlsx;
 {$ENDREGION}
 
 type

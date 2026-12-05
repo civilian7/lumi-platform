@@ -1,0 +1,1791 @@
+﻿unit Vcl.Designer;
+
+{ The form designer: what an IDE puts on a form open in design mode
+  (Form.Designer := TFormDesigner.Create(Form, its form file text)).
+
+  - a click selects the component under it (the one the form owns: a
+    control's inner parts select the control); a drag moves it, the square
+    at its bottom right resizes it, both on a grid (Grid, 4 by default)
+  - the arrow keys move the selection by one unit (Shift: resize), Delete
+    removes it
+  - AddControl puts a new component on the form, named after its class
+    (Button1, Button2, ...)
+  - a component the form's base forms (or its constructor) make is
+    inherited: it is marked, and it cannot be deleted
+  - Save gives the form file as the platform writes it (Vcl.FormFile:
+    only what differs, deterministic, the original's comments kept): move one
+    control and one line changes
+  - the controls get no input in design mode: their event handlers do not
+    run (UI.Controls routes it to the designer)
+
+  Colors are the designer's own marks, not the application's CSS. }
+
+interface
+
+uses
+  SysUtils, Classes, Math, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
+  Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, Vcl.FormFile, UI.Commands, UI.Clipboard, UI.Forms;
+
+type
+  TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
+  { the wheel over the designed form: its host scrolls (Shift: across) }
+  TDesignWheelEvent = procedure(ADelta: Integer; AShift: Boolean) of object;
+  { the right button let go on the form: the host's menu at that screen point }
+  TDesignContextEvent = procedure(AScreenX, AScreenY: Integer) of object;
+  { Edit | Align: to the first selected one (Delphi) }
+  TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms,
+    { Delphi's Align dialog's others: equal gaps between them, the middle of the parent }
+    daSpaceAcross, daSpaceDown, daCenterInWindowAcross, daCenterInWindowDown);
+  { Edit | Size: the selection's widths or heights to the smallest or the largest }
+  TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
+
+  TFormDesigner = class;
+
+  { Delphi's TComponentEditor: a designed component's verbs (the top of the designer's menu) and what a
+    double click does (Edit: the first verb) }
+  TComponentEditor = class
+  private
+    FComponent: TComponent;
+    FDesigner: TFormDesigner;
+  public
+    constructor Create(AComponent: TComponent; ADesigner: TFormDesigner); virtual;
+    function GetVerbCount: Integer; virtual;
+    function GetVerb(AIndex: Integer): string; virtual;
+    procedure ExecuteVerb(AIndex: Integer); virtual;
+    procedure Edit; virtual;
+    property Component: TComponent read FComponent;
+    property Designer: TFormDesigner read FDesigner;
+  end;
+  TComponentEditorClass = class of TComponentEditor;
+
+  { a non-visual component on the design surface (Delphi's 28 x 28 icon): the designer's own control, never in
+    the form file; where it is goes to the component's DesignInfo (low word left, high word top, as Delphi) }
+  TComponentTile = class(TControl)
+  private
+    FComponent: TComponent;
+  public
+    constructor CreateFor(AComponent: TComponent);
+    procedure Paint(ACanvas: TCanvas); override;
+    property Component: TComponent read FComponent;
+  end;
+
+  TFormDesigner = class(TDesigner)
+  private
+    FForm: TWinControl;
+    FOriginal: string;
+    FSelected: TControl;
+    FDrag: TDesignDrag;
+    FDragMoved: Boolean;
+    FDragX, FDragY: Single;
+    FPlaceX, FPlaceY: Single;
+    { the size handle being dragged: 0 top-left, then clockwise to 7 left }
+    FHandle: Integer;
+    FGridVisible: Boolean;
+    FSnapLines: Boolean;
+    FLocked: Boolean;
+    { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
+    FGuides: TArray<Single>;
+    { the text baseline line that holds now (x1, y, x2, y): Delphi's other colour }
+    FBaselineGuide: TArray<Single>;
+    FOnWheel: TDesignWheelEvent;
+    FOnContextMenu: TDesignContextEvent;
+    FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
+    FInherited: TStringList;
+    FGrid: Single;
+    FOnChange: TNotifyEvent;
+    FDesigned: TDesignedForm;
+    FOnSelect: TNotifyEvent;
+    FOnDefaultAction: TNotifyEvent;
+    FPlaceClass: TComponentClass;
+    FTiles: TList;
+    FShowNonVisual: Boolean;
+    { the selection beyond FSelected (Shift+click, a band): moved and deleted with it }
+    FExtra: TList;
+    FExtraStarts: TArray<Single>;
+    procedure SetShowNonVisual(AValue: Boolean);
+    function GetSelectionCount: Integer;
+    function GetSelection(AIndex: Integer): TControl;
+    { a drag given up (Esc): everything where it started }
+    procedure CancelDrag;
+    { the innermost container (or the form) at X, Y, the selection and what is inside it left out }
+    function ContainerAt(X, Y: Single): TControl;
+    { a moved selection dropped over another container: into it, where it was on the screen }
+    procedure Reparent(ATarget: TControl);
+    { the edges of the control at ALeft, ATop (in its parent) within SnapDistance of a sibling's edge go
+      onto it (Delphi's snap lines); AMoveX/AMoveY: which edges may move (a resize moves one) }
+    procedure SnapToSiblings(AControl: TControl; var ALeft, ATop, AWidth, AHeight: Single; AMoveLeft, AMoveTop,
+      AMoveRight, AMoveBottom: Boolean);
+    function Snap(AValue: Single): Single;
+    { the component the form owns that holds AControl (the form itself at last) }
+    function DesignedControl(AControl: TControl): TControl;
+    function OnHandle(X, Y: Single): Boolean;
+    { the size handle at X, Y (-1: none): 0 top-left, 1 top, 2 top-right, 3 right, 4 bottom-right,
+      5 bottom, 6 bottom-left, 7 left }
+    function HandleAt(X, Y: Single): Integer;
+    procedure HandlePoint(AIndex: Integer; out X, Y: Single);
+    procedure NotifyChange;
+  public
+    { AOriginal: the form file text the form was loaded from (its comments are kept) }
+    constructor Create(AForm: TWinControl; const AOriginal: string = '');
+    { a form a design host opened without its class (Vcl.FormFile.TDesignedForm:
+      an IDE): its inherited components and its Save }
+    constructor CreateDesigned(ADesigned: TDesignedForm);
+    destructor Destroy; override;
+    function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; override;
+    procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); override;
+    { Delphi's design grid: dots on the form and in its containers }
+    procedure PaintBackground(AControl: TControl; ACanvas: TCanvas); override;
+    procedure Modified; override;
+    procedure Select(AControl: TControl);
+    { Shift+click: in or out of the selection (the form itself never joins one) }
+    procedure ToggleSelection(AControl: TControl);
+    function IsSelected(AControl: TControl): Boolean;
+    property SelectionCount: Integer read GetSelectionCount;
+    property Selection[AIndex: Integer]: TControl read GetSelection;
+    { a new component of AClass on AParent (the form when nil), at X, Y }
+    function AddControl(AClass: TControlClass; AParent: TControl; X, Y: Single): TControl;
+    { a non-visual component (owned by the form, named as Delphi: Timer1) and its tile at X, Y; the tile selected }
+    function AddComponent(AClass: TComponentClass; X, Y: Single): TComponent;
+    { the component a selected control stands for: a tile's component, else the control itself }
+    function ComponentOf(AControl: TControl): TComponent;
+    { the tiles again for the form's non-visual components (after its text was loaded anew) }
+    procedure RefreshTiles;
+    function TileOf(AComponent: TComponent): TComponentTile;
+    { the form's non-visual components in the order they are created (and written), and that order changed
+      (Delphi's Creation Order) }
+    function NonVisualComponents: TArray<TComponent>;
+    procedure SetCreationOrder(const AOrder: TArray<TComponent>);
+    { False when nothing is selected or it is inherited }
+    function DeleteSelected: Boolean;
+    function IsInherited(AComponent: TComponent): Boolean;
+    procedure MoveSelected(ADeltaX, ADeltaY: Single);
+    { a key in the design window, as Delphi: an arrow selects the neighbour that way, Ctrl+arrow moves
+      one pixel, Shift+arrow sizes, Ctrl+Shift+arrow moves a grid step; Esc selects the parent, Tab
+      the next component (Shift+Tab the one before), Delete deletes; anything else is a shortcut }
+    procedure KeyDown(AKey: Word; AShift, ACtrl, AAlt: Boolean);
+    { the nearest component beside the selection in a direction, on the same parent }
+    procedure SelectNeighbour(ADeltaX, ADeltaY: Integer);
+    procedure SelectNext(AForward: Boolean);
+    procedure AlignSelection(AHow: TDesignAlign);
+    procedure SizeSelection(AHow: TDesignSize);
+    { the selection's width and height set (0: unchanged; Delphi's Size dialog's "Width:"/"Height:") }
+    procedure SizeSelectionTo(AWidth, AHeight: Single);
+    { the selection's - else the form's controls' - places and sizes by APercent (Delphi's Scale) }
+    procedure ScaleSelection(APercent: Integer);
+    { mirrored left to right inside their parents: the form's controls (AAll) or the selected ones }
+    procedure FlipChildren(AAll: Boolean);
+    { Edit | Align to Grid, Bring to Front, Send to Back: the whole selection }
+    procedure AlignSelectionToGrid;
+    procedure BringSelectionToFront;
+    procedure SendSelectionToBack;
+    procedure ResizeSelected(ADeltaX, ADeltaY: Single);
+    { the form file now }
+    function Save: string;
+    { Delphi's clipboard, as form text: the selection (with what is inside it) as a form file whose
+      components are the copied ones; '' when nothing (or the form) is selected }
+    function SelectionText: string;
+    procedure CopySelection;
+    procedure CutSelection;
+    { components from form text (SelectionText's, from any form): into the selected container, else the
+      form; names made unique, placed a little lower right when the spot is taken; False: not form text
+      (nothing changes) }
+    function PasteText(const AText: string): Boolean;
+    procedure PasteSelection;
+    property Form: TWinControl read FForm;
+    property Selected: TControl read FSelected;
+    property Grid: Single read FGrid write FGrid;
+    { the grid's dots shown (Delphi: Display grid) }
+    property GridVisible: Boolean read FGridVisible write FGridVisible;
+    { Delphi's snap lines: edges meet siblings' edges while moving or sizing (on by default) }
+    property SnapLines: Boolean read FSnapLines write FSnapLines;
+    { Delphi's Lock Controls: nothing moves or changes size by the mouse or the keys }
+    property Locked: Boolean read FLocked write FLocked;
+    { the non-visual components' tiles shown (Delphi's Hide Non-Visual Components when off) }
+    property ShowNonVisual: Boolean read FShowNonVisual write SetShowNonVisual;
+    property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
+    { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
+    property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
+    { the form changed (moved, resized, added, deleted) }
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { the selection changed (an object inspector follows it) }
+    property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
+    { a double click on a component: the host's default action (Delphi: its default event's handler) }
+    property OnDefaultAction: TNotifyEvent read FOnDefaultAction write FOnDefaultAction;
+    { a class picked in a palette: the next click on the form places one there (and clears it) }
+    { the palette's class to place on the next click: a control, or a non-visual component (a tile) }
+    property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
+  end;
+
+{ the editor for AClass and its descendants (a later, closer registration wins) }
+procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
+{ the editor of the closest registered class, or nil; the caller frees it }
+function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
+
+implementation
+
+const
+  SelectionColor: TStyleColor = (Rgb: $0067C0; A: 1);
+  InheritedColor: TStyleColor = (Rgb: $8A63D2; A: 1);
+  HandleColor: TStyleColor = (Rgb: $000000; A: 1);
+  MultiColor: TStyleColor = (Rgb: $808080; A: 1);
+  GridColor: TStyleColor = (Rgb: $000000; A: 0.45);
+  TipBack: TStyleColor = (Rgb: $202020; A: 0.9);
+  GuideColor: TStyleColor = (Rgb: $0067C0; A: 1);
+  BaselineColor: TStyleColor = (Rgb: $C000C0; A: 1);
+  TipText: TStyleColor = (Rgb: $FFFFFF; A: 1);
+  HandleSize = 6;
+  { MK_SHIFT in a mouse message's wParam }
+  ShiftKeyFlag = $0004;
+
+constructor TFormDesigner.Create(AForm: TWinControl; const AOriginal: string);
+begin
+  inherited Create;
+  FForm := AForm;
+  FOriginal := AOriginal;
+  FGrid := 4;
+  FExtra := TList.Create;
+  FGridVisible := True;
+  FSnapLines := True;
+  FInherited := TStringList.Create;
+  FInherited.CaseSensitive := False;
+  FInherited.Sorted := True;
+  for var Name in BaseFormComponentNames(AForm.ClassType) do
+    FInherited.Add(Name);
+  FTiles := TList.Create;
+  FShowNonVisual := True;
+  RefreshTiles;
+end;
+
+constructor TFormDesigner.CreateDesigned(ADesigned: TDesignedForm);
+begin
+  inherited Create;
+  FForm := ADesigned.Root as TWinControl;
+  FDesigned := ADesigned;
+  FGrid := 4;
+  FExtra := TList.Create;
+  FGridVisible := True;
+  FSnapLines := True;
+  FInherited := TStringList.Create;
+  FInherited.CaseSensitive := False;
+  FInherited.Sorted := True;
+  for var Name in ADesigned.InheritedNames do
+    FInherited.Add(Name);
+  FTiles := TList.Create;
+  FShowNonVisual := True;
+  RefreshTiles;
+end;
+
+destructor TFormDesigner.Destroy;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+    TObject(FTiles[Index]).Free;
+  FTiles.Free;
+  FInherited.Free;
+  FExtra.Free;
+  inherited Destroy;
+end;
+
+function TFormDesigner.Snap(AValue: Single): Single;
+begin
+  Result := if FGrid > 0 then Round(AValue / FGrid) * FGrid else AValue;
+end;
+
+const
+  TileSize = 28;
+  TileBack: TStyleColor = (Rgb: $FFFFFF; A: 1);
+  TileBorder: TStyleColor = (Rgb: $8A8A8A; A: 1);
+  TileText: TStyleColor = (Rgb: $404040; A: 1);
+
+constructor TComponentTile.CreateFor(AComponent: TComponent);
+begin
+  inherited Create(nil);
+  FComponent := AComponent;
+  var Place := AComponent.DesignInfo;
+  SetBounds(Place and $FFFF, (Place shr 16) and $FFFF, TileSize, TileSize);
+end;
+
+procedure TComponentTile.Paint(ACanvas: TCanvas);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, TileBack, 3);
+  ACanvas.FrameRect(0, 0, Width, Height, TileBorder, 1, 3);
+  { its class in short (TTimer: Ti), the palette's picture is the IDE's }
+  var Short := FComponent.ClassName;
+  if Short.StartsWith('T') then
+    Short := Short.Substring(1);
+  Short := Copy(Short, 1, 2);
+  var Style := Default(TStyle);
+  Style.Color := TileText;
+  Style.FontFamily := 'Segoe UI';
+  Style.FontSize := 11;
+  Style.FontWeight := 600;
+  Style.TextAlign := txCenter;
+  ACanvas.DrawText(Short, 0, 0, Width, Height, Style);
+end;
+
+procedure TFormDesigner.SetShowNonVisual(AValue: Boolean);
+begin
+  FShowNonVisual := AValue;
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    Tile.Visible := AValue;
+    { a hidden one is not left selected }
+    if not AValue and IsSelected(Tile) then
+      Select(nil);
+  end;
+  FForm.RequestPaint;
+end;
+
+function TFormDesigner.TileOf(AComponent: TComponent): TComponentTile;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+    if TComponentTile(FTiles[Index]).Component = AComponent then
+      Exit(TComponentTile(FTiles[Index]));
+  Result := nil;
+end;
+
+procedure TFormDesigner.RefreshTiles;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+    TObject(FTiles[Index]).Free;
+  FTiles.Clear;
+  for var Index := 0 to FForm.ComponentCount - 1 do
+  begin
+    var Component := FForm.Components[Index];
+    { a non-visual component in another (an action in its list) is that one's: no tile of its own }
+    if (Component is TControl) or (Component.Name = '') or Assigned(Component.GetParentComponent) then
+      Continue;
+    var Tile := TComponentTile.CreateFor(Component);
+    Tile.Visible := FShowNonVisual;
+    Tile.Parent := FForm;
+    FTiles.Add(Tile);
+  end;
+end;
+
+function TFormDesigner.NonVisualComponents: TArray<TComponent>;
+begin
+  Result := nil;
+  for var Index := 0 to FForm.ComponentCount - 1 do
+    if not (FForm.Components[Index] is TControl) and (FForm.Components[Index].Name <> '') then
+      Result := Result + [FForm.Components[Index]];
+end;
+
+procedure TFormDesigner.SetCreationOrder(const AOrder: TArray<TComponent>);
+begin
+  { out and in again, one after the other: they come last in this order (the controls keep theirs) }
+  for var Component in AOrder do
+    if Component.Owner = FForm then
+    begin
+      FForm.RemoveComponent(Component);
+      FForm.InsertComponent(Component);
+    end;
+  NotifyChange;
+end;
+
+function TFormDesigner.ComponentOf(AControl: TControl): TComponent;
+begin
+  Result := if AControl is TComponentTile then TComponentTile(AControl).Component else AControl;
+end;
+
+function TFormDesigner.AddComponent(AClass: TComponentClass; X, Y: Single): TComponent;
+begin
+  var Base := AClass.ClassName;
+  if Base.StartsWith('T') then
+    Base := Base.Substring(1);
+  var Number := 1;
+  while FForm.FindComponent(Base + IntToStr(Number)) <> nil do
+    Inc(Number);
+  Result := AClass.Create(FForm);
+  Result.Name := Base + IntToStr(Number);
+  var Left := Max(0, Round(Snap(X)));
+  var Top := Max(0, Round(Snap(Y)));
+  Result.DesignInfo := LongInt((Top shl 16) or (Left and $FFFF));
+  var Tile := TComponentTile.CreateFor(Result);
+  Tile.Parent := FForm;
+  FTiles.Add(Tile);
+  Select(Tile);
+  NotifyChange;
+end;
+
+function TFormDesigner.DesignedControl(AControl: TControl): TControl;
+begin
+  Result := AControl;
+  while Assigned(Result) and (Result <> FForm) and (Result.Owner <> FForm) and not (Result is TComponentTile) do
+    Result := Result.Parent;
+  if Result = nil then
+    Result := FForm;
+end;
+
+function TFormDesigner.IsInherited(AComponent: TComponent): Boolean;
+begin
+  if AComponent is TComponentTile then
+    AComponent := TComponentTile(AComponent).Component;
+  Result := (AComponent <> nil) and (AComponent.Name <> '') and (FInherited.IndexOf(AComponent.Name) >= 0);
+end;
+
+procedure TFormDesigner.HandlePoint(AIndex: Integer; out X, Y: Single);
+begin
+  var Left, Top: Single;
+  FSelected.FormOrigin(Left, Top);
+  X := case AIndex of 0, 6, 7: Left; 1, 5: Left + FSelected.Width / 2; else Left + FSelected.Width;
+  Y := case AIndex of 0, 1, 2: Top; 3, 7: Top + FSelected.Height / 2; else Top + FSelected.Height;
+end;
+
+function TFormDesigner.HandleAt(X, Y: Single): Integer;
+begin
+  Result := -1;
+  { handles only on one selected component (Delphi: several show corner marks, no handles) }
+  if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
+    Exit;
+  for var Index := 0 to 7 do
+  begin
+    var HandleX, HandleY: Single;
+    HandlePoint(Index, HandleX, HandleY);
+    if (Abs(X - HandleX) <= HandleSize / 2 + 1) and (Abs(Y - HandleY) <= HandleSize / 2 + 1) then
+      Exit(Index);
+  end;
+end;
+
+function TFormDesigner.OnHandle(X, Y: Single): Boolean;
+begin
+  Result := HandleAt(X, Y) >= 0;
+end;
+
+procedure TFormDesigner.SelectNeighbour(ADeltaX, ADeltaY: Integer);
+begin
+  if (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  var CenterX := FSelected.Left + FSelected.Width / 2;
+  var CenterY := FSelected.Top + FSelected.Height / 2;
+  var Best: TControl := nil;
+  var BestScore := 0.0;
+  var Parent := FSelected.Parent;
+  if Parent = nil then
+    Exit;
+  for var Index := 0 to Parent.ChildCount - 1 do
+  begin
+    var Candidate := Parent.Children[Index];
+    if (Candidate = FSelected) or (Candidate.Owner <> FForm) then
+      Continue;
+    var OffsetX := Candidate.Left + Candidate.Width / 2 - CenterX;
+    var OffsetY := Candidate.Top + Candidate.Height / 2 - CenterY;
+    { only the ones that way; the straighter, the nearer }
+    var Along := OffsetX * ADeltaX + OffsetY * ADeltaY;
+    if Along <= 0 then
+      Continue;
+    var Across := Abs(OffsetX * ADeltaY) + Abs(OffsetY * ADeltaX);
+    var Score := Along + 2 * Across;
+    if (Best = nil) or (Score < BestScore) then
+    begin
+      Best := Candidate;
+      BestScore := Score;
+    end;
+  end;
+  if Assigned(Best) then
+    Select(Best);
+end;
+
+procedure TFormDesigner.SelectNext(AForward: Boolean);
+begin
+  { the form's components in their order (the creation order) }
+  var Controls := TList.Create;
+  try
+    for var Index := 0 to FForm.ComponentCount - 1 do
+      if FForm.Components[Index] is TControl then
+        Controls.Add(FForm.Components[Index]);
+    if Controls.Count = 0 then
+      Exit;
+    var At := Controls.IndexOf(FSelected);
+    if At < 0 then
+      At := if AForward then -1 else Controls.Count
+    ;
+    At := if AForward then (At + 1) mod Controls.Count else (At - 1 + Controls.Count) mod Controls.Count;
+    Select(TControl(Controls[At]));
+  finally
+    Controls.Free;
+  end;
+end;
+
+function TFormDesigner.ContainerAt(X, Y: Single): TControl;
+
+  function InSelection(AControl: TControl): Boolean;
+  begin
+    Result := False;
+    var Walk := AControl;
+    while Assigned(Walk) and (Walk <> FForm) do
+    begin
+      if IsSelected(Walk) then
+        Exit(True);
+      Walk := Walk.Parent;
+    end;
+  end;
+
+  function Search(AParent: TControl; AX, AY: Single): TControl;
+  begin
+    Result := nil;
+    { the last child is drawn on top: look from the top }
+    for var Index := AParent.ChildCount - 1 downto 0 do
+    begin
+      var Child := AParent.Children[Index];
+      if not Child.Visible or InSelection(Child) or (Child.Owner <> FForm) then
+        Continue;
+      if (AX >= Child.Left) and (AY >= Child.Top) and (AX < Child.Left + Child.Width) and (AY < Child.Top + Child.Height) then
+      begin
+        Result := Search(Child, AX - Child.Left, AY - Child.Top);
+        if (Result = nil) and Child.AcceptsControls then
+          Result := Child;
+        if Assigned(Result) then
+          Exit;
+      end;
+    end;
+  end;
+
+begin
+  Result := Search(FForm, X, Y);
+  if Result = nil then
+    Result := FForm;
+end;
+
+procedure TFormDesigner.Reparent(ATarget: TControl);
+begin
+  if (ATarget = nil) or (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  var TargetLeft, TargetTop: Single;
+  if ATarget = FForm then
+  begin
+    TargetLeft := 0;
+    TargetTop := 0;
+  end
+  else
+    ATarget.FormOrigin(TargetLeft, TargetTop);
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    if (Control.Parent = ATarget) or IsInherited(Control) then
+      Continue;
+    var Left, Top: Single;
+    Control.FormOrigin(Left, Top);
+    Control.Parent := ATarget;
+    Control.SetBounds(Snap(Left - TargetLeft), Snap(Top - TargetTop), Control.Width, Control.Height);
+  end;
+end;
+
+const
+  SnapDistance = 5;
+  { Delphi's snap spacing: between siblings and in from the parent's edges }
+  SnapSpacing = 8;
+
+procedure TFormDesigner.SnapToSiblings(AControl: TControl; var ALeft, ATop, AWidth, AHeight: Single; AMoveLeft,
+  AMoveTop, AMoveRight, AMoveBottom: Boolean);
+begin
+  FGuides := nil;
+  FBaselineGuide := nil;
+  var Parent := AControl.Parent;
+  if not FSnapLines or (Parent = nil) then
+    Exit;
+  { a move lines its text up on a sibling's (Delphi's baseline snap) }
+  var OwnBaseline := if AMoveTop and AMoveBottom then AControl.TextBaseline else -1;
+  var OnBaseline := False;
+  { the nearest sibling's text line: it wins over the edges when it is within reach }
+  var BaselineDelta: Single := SnapDistance + 1;
+  var BaselineGuideY: Single := 0;
+  var BaselineSibling: TControl := nil;
+  var BestX: Single := SnapDistance + 1;
+  var BestY: Single := SnapDistance + 1;
+  var GuideX: Single := 0;
+  var GuideY: Single := 0;
+  var Sibling: TControl := nil;
+  var SiblingX, SiblingY: TControl;
+  SiblingX := nil;
+  SiblingY := nil;
+  for var Index := 0 to Parent.ChildCount - 1 do
+  begin
+    Sibling := Parent.Children[Index];
+    if (Sibling = AControl) or IsSelected(Sibling) or not Sibling.Visible then
+      Continue;
+    for var Theirs in [Sibling.Left, Sibling.Left + Sibling.Width] do
+    begin
+      if AMoveLeft and (Abs(Theirs - ALeft) < Abs(BestX)) then
+      begin
+        BestX := Theirs - ALeft;
+        GuideX := Theirs;
+        SiblingX := Sibling;
+      end;
+      if AMoveRight and (Abs(Theirs - (ALeft + AWidth)) < Abs(BestX)) then
+      begin
+        BestX := Theirs - (ALeft + AWidth);
+        GuideX := Theirs;
+        SiblingX := Sibling;
+      end;
+    end;
+    for var Theirs in [Sibling.Top, Sibling.Top + Sibling.Height] do
+    begin
+      if AMoveTop and (Abs(Theirs - ATop) < Abs(BestY)) then
+      begin
+        BestY := Theirs - ATop;
+        GuideY := Theirs;
+        SiblingY := Sibling;
+      end;
+      if AMoveBottom and (Abs(Theirs - (ATop + AHeight)) < Abs(BestY)) then
+      begin
+        BestY := Theirs - (ATop + AHeight);
+        GuideY := Theirs;
+        SiblingY := Sibling;
+      end;
+    end;
+    if OwnBaseline >= 0 then
+    begin
+      var Theirs := Sibling.TextBaseline;
+      if (Theirs >= 0) and (Abs(Sibling.Top + Theirs - (ATop + OwnBaseline)) < Abs(BaselineDelta)) then
+      begin
+        BaselineDelta := Sibling.Top + Theirs - (ATop + OwnBaseline);
+        BaselineGuideY := Sibling.Top + Theirs;
+        BaselineSibling := Sibling;
+      end;
+    end;
+    { Delphi's spacing lines: SnapSpacing apart from a sibling, beside it or under it }
+    if AMoveLeft and (Abs(Sibling.Left + Sibling.Width + SnapSpacing - ALeft) < Abs(BestX)) then
+    begin
+      BestX := Sibling.Left + Sibling.Width + SnapSpacing - ALeft;
+      GuideX := Sibling.Left + Sibling.Width + SnapSpacing;
+      SiblingX := Sibling;
+    end;
+    if AMoveRight and (Abs(Sibling.Left - SnapSpacing - (ALeft + AWidth)) < Abs(BestX)) then
+    begin
+      BestX := Sibling.Left - SnapSpacing - (ALeft + AWidth);
+      GuideX := Sibling.Left - SnapSpacing;
+      SiblingX := Sibling;
+    end;
+    if AMoveTop and (Abs(Sibling.Top + Sibling.Height + SnapSpacing - ATop) < Abs(BestY)) then
+    begin
+      BestY := Sibling.Top + Sibling.Height + SnapSpacing - ATop;
+      GuideY := Sibling.Top + Sibling.Height + SnapSpacing;
+      SiblingY := Sibling;
+    end;
+    if AMoveBottom and (Abs(Sibling.Top - SnapSpacing - (ATop + AHeight)) < Abs(BestY)) then
+    begin
+      BestY := Sibling.Top - SnapSpacing - (ATop + AHeight);
+      GuideY := Sibling.Top - SnapSpacing;
+      SiblingY := Sibling;
+    end;
+  end;
+  { and the parent's margins: SnapSpacing in from its edges }
+  var Margins: array[0..1] of Single;
+  Margins[0] := SnapSpacing;
+  Margins[1] := Parent.Width - SnapSpacing;
+  if AMoveLeft and (Abs(Margins[0] - ALeft) < Abs(BestX)) then
+  begin
+    BestX := Margins[0] - ALeft;
+    GuideX := Margins[0];
+    SiblingX := nil;
+  end;
+  if AMoveRight and (Abs(Margins[1] - (ALeft + AWidth)) < Abs(BestX)) then
+  begin
+    BestX := Margins[1] - (ALeft + AWidth);
+    GuideX := Margins[1];
+    SiblingX := nil;
+  end;
+  Margins[1] := Parent.Height - SnapSpacing;
+  if AMoveTop and (Abs(Margins[0] - ATop) < Abs(BestY)) then
+  begin
+    BestY := Margins[0] - ATop;
+    GuideY := Margins[0];
+    SiblingY := nil;
+  end;
+  if AMoveBottom and (Abs(Margins[1] - (ATop + AHeight)) < Abs(BestY)) then
+  begin
+    BestY := Margins[1] - (ATop + AHeight);
+    GuideY := Margins[1];
+    SiblingY := nil;
+  end;
+  if Abs(BaselineDelta) <= SnapDistance then
+  begin
+    BestY := BaselineDelta;
+    GuideY := BaselineGuideY;
+    SiblingY := BaselineSibling;
+    OnBaseline := True;
+  end;
+  var OriginX: Single := 0;
+  var OriginY: Single := 0;
+  if Parent <> FForm then
+    Parent.FormOrigin(OriginX, OriginY);
+  if Abs(BestX) <= SnapDistance then
+  begin
+    { a move shifts the control, a resize moves the one edge }
+    if AMoveLeft and AMoveRight then
+      ALeft := ALeft + BestX
+    else if AMoveLeft then
+    begin
+      ALeft := ALeft + BestX;
+      AWidth := AWidth - BestX;
+    end
+    else
+      AWidth := AWidth + BestX;
+    var Top := if Assigned(SiblingX) then Min(ATop, SiblingX.Top) else ATop;
+    var Bottom := if Assigned(SiblingX) then Max(ATop + AHeight, SiblingX.Top + SiblingX.Height) else ATop + AHeight;
+    FGuides := FGuides + [OriginX + GuideX, OriginY + Top, OriginX + GuideX, OriginY + Bottom];
+  end;
+  if Abs(BestY) <= SnapDistance then
+  begin
+    if AMoveTop and AMoveBottom then
+      ATop := ATop + BestY
+    else if AMoveTop then
+    begin
+      ATop := ATop + BestY;
+      AHeight := AHeight - BestY;
+    end
+    else
+      AHeight := AHeight + BestY;
+    var Left := if Assigned(SiblingY) then Min(ALeft, SiblingY.Left) else ALeft;
+    var Right := if Assigned(SiblingY) then Max(ALeft + AWidth, SiblingY.Left + SiblingY.Width) else ALeft + AWidth;
+    if OnBaseline then
+      FBaselineGuide := [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY]
+    else
+      FGuides := FGuides + [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY];
+  end;
+end;
+
+procedure TFormDesigner.CancelDrag;
+begin
+  if FDrag in [ddMove, ddResize] then
+  begin
+    FSelected.SetBounds(FStartLeft, FStartTop, FStartWidth, FStartHeight);
+    for var Index := 0 to FExtra.Count - 1 do
+      if Index * 2 + 1 < Length(FExtraStarts) then
+      begin
+        var Other := TControl(FExtra[Index]);
+        Other.SetBounds(FExtraStarts[Index * 2], FExtraStarts[Index * 2 + 1], Other.Width, Other.Height);
+      end;
+  end;
+  if FDrag = ddPlace then
+    FPlaceClass := nil;
+  FDrag := ddNone;
+  FDragMoved := False;
+  FGuides := nil;
+  FBaselineGuide := nil;
+  ReleaseCapture;
+  FForm.RequestPaint;
+end;
+
+procedure TFormDesigner.KeyDown(AKey: Word; AShift, ACtrl, AAlt: Boolean);
+begin
+  var DeltaX := case AKey of VK_LEFT: -1; VK_RIGHT: 1; else 0;
+  var DeltaY := case AKey of VK_UP: -1; VK_DOWN: 1; else 0;
+  if (DeltaX <> 0) or (DeltaY <> 0) then
+  begin
+    if FLocked and (ACtrl or AShift) then
+      Exit
+    else if ACtrl and AShift then
+      MoveSelected(DeltaX * FGrid, DeltaY * FGrid)
+    else if ACtrl then
+      MoveSelected(DeltaX, DeltaY)
+    else if AShift then
+      ResizeSelected(DeltaX, DeltaY)
+    else
+      SelectNeighbour(DeltaX, DeltaY);
+    Exit;
+  end;
+  case AKey of
+    VK_ESCAPE:
+      if FDrag <> ddNone then
+        CancelDrag
+      else if Assigned(FSelected) and (FSelected <> FForm) then
+        Select(DesignedControl(FSelected.Parent));
+    VK_TAB: SelectNext(not AShift);
+    VK_DELETE: DeleteSelected;
+    Ord('C'): if ACtrl and not AShift then CopySelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+    Ord('X'): if ACtrl and not AShift then CutSelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+    Ord('V'): if ACtrl and not AShift then PasteSelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+  else
+    { the application's (the IDE's) commands work in the design window too }
+    RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+  end;
+end;
+
+procedure TFormDesigner.NotifyChange;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    Tile.Component.DesignInfo := LongInt((Max(0, Round(Tile.Top)) shl 16) or (Max(0, Round(Tile.Left)) and $FFFF));
+  end;
+  FForm.RequestPaint;
+  if Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+procedure TFormDesigner.Modified;
+begin
+  NotifyChange;
+end;
+
+function TFormDesigner.GetSelectionCount: Integer;
+begin
+  Result := if (FSelected = nil) or (FSelected = FForm) then 0 else 1 + FExtra.Count;
+end;
+
+function TFormDesigner.GetSelection(AIndex: Integer): TControl;
+begin
+  Result := if AIndex = 0 then FSelected else TControl(FExtra[AIndex - 1]);
+end;
+
+function TFormDesigner.IsSelected(AControl: TControl): Boolean;
+begin
+  Result := Assigned(AControl) and ((AControl = FSelected) or (FExtra.IndexOf(AControl) >= 0));
+end;
+
+procedure TFormDesigner.ToggleSelection(AControl: TControl);
+begin
+  if (AControl = nil) or (AControl = FForm) then
+    Exit;
+  if (FSelected = nil) or (FSelected = FForm) then
+    Select(AControl)
+  else if AControl = FSelected then
+  begin
+    { the first one out: the next becomes the one an inspector shows }
+    if FExtra.Count = 0 then
+      Select(FForm)
+    else
+    begin
+      FSelected := TControl(FExtra[0]);
+      FExtra.Delete(0);
+      FForm.RequestPaint;
+      if Assigned(FOnSelect) then
+        FOnSelect(Self);
+    end;
+  end
+  else if FExtra.IndexOf(AControl) >= 0 then
+  begin
+    FExtra.Remove(AControl);
+    FForm.RequestPaint;
+    { an object inspector shows what the selection has in common }
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
+  end
+  else
+  begin
+    FExtra.Add(AControl);
+    FForm.RequestPaint;
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
+  end;
+end;
+
+procedure TFormDesigner.Select(AControl: TControl);
+begin
+  FExtra.Clear;
+  var Changed := FSelected <> AControl;
+  FSelected := AControl;
+  FForm.RequestPaint;
+  if Changed and Assigned(FOnSelect) then
+    FOnSelect(Self);
+end;
+
+function TFormDesigner.IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean;
+begin
+  Result := True;
+  var X := GET_X_LPARAM(ALParam) / AForm.Scale;
+  var Y := GET_Y_LPARAM(ALParam) / AForm.Scale;
+  case AMsg of
+    WM_LBUTTONDOWN:
+      if Assigned(FPlaceClass) then
+      begin
+        { the palette's class: a click places it there at its own size, a drag gives it the
+          dragged rectangle (Delphi) }
+        FDrag := ddPlace;
+        FDragX := X;
+        FDragY := Y;
+        FPlaceX := X;
+        FPlaceY := Y;
+        if AForm.Handle <> 0 then
+          SetCapture(AForm.Handle);
+      end
+      else
+      begin
+        var Hit := DesignedControl(AForm.ControlAt(X, Y));
+        FHandle := if FLocked then -1 else HandleAt(X, Y);
+        if FHandle >= 0 then
+          FDrag := ddResize
+        else if (AWParam and ShiftKeyFlag) <> 0 then
+        begin
+          ToggleSelection(Hit);
+          FDrag := ddNone;
+        end
+        else if Hit = FForm then
+        begin
+          { the empty form: a band selects what it touches }
+          Select(FForm);
+          FDrag := ddBand;
+          FDragX := X;
+          FDragY := Y;
+          FPlaceX := X;
+          FPlaceY := Y;
+          if AForm.Handle <> 0 then
+            SetCapture(AForm.Handle);
+        end
+        else
+        begin
+          { on a selected one, the whole selection moves }
+          if not IsSelected(Hit) then
+            Select(Hit);
+          FDrag := if FLocked then ddNone else ddMove;
+        end;
+        if FDrag in [ddMove, ddResize] then
+        begin
+          SetLength(FExtraStarts, FExtra.Count * 2);
+          for var Index := 0 to FExtra.Count - 1 do
+          begin
+            FExtraStarts[Index * 2] := TControl(FExtra[Index]).Left;
+            FExtraStarts[Index * 2 + 1] := TControl(FExtra[Index]).Top;
+          end;
+          FDragX := X;
+          FDragY := Y;
+          FStartLeft := FSelected.Left;
+          FStartTop := FSelected.Top;
+          FStartWidth := FSelected.Width;
+          FStartHeight := FSelected.Height;
+          FDragMoved := False;
+          if AForm.Handle <> 0 then
+            SetCapture(AForm.Handle);
+        end;
+      end;
+    WM_LBUTTONDBLCLK:
+      begin
+        Select(DesignedControl(AForm.ControlAt(X, Y)));
+        FDrag := ddNone;
+        if Assigned(FSelected) and Assigned(FOnDefaultAction) then
+          FOnDefaultAction(Self);
+      end;
+    WM_SETCURSOR:
+      begin
+        { placing: a cross; over the selection's size handle: the size arrows }
+        var Point: TPoint;
+        GetCursorPos(Point);
+        { the form's own pixels: through it, for a form drawn inside another window too }
+        Point := AForm.ScreenToPixels(Point);
+        if Assigned(FPlaceClass) or (FDrag = ddPlace) then
+          SetCursor(LoadCursorW(0, PWideChar(IDC_CROSS)))
+        else if (FDrag = ddResize) or OnHandle(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
+        begin
+          var Handle := if FDrag = ddResize then FHandle else HandleAt(Point.X / AForm.Scale, Point.Y / AForm.Scale);
+          var Shape := case Handle of 0, 4: IDC_SIZENWSE; 2, 6: IDC_SIZENESW; 1, 5: IDC_SIZENS; else IDC_SIZEWE;
+          SetCursor(LoadCursorW(0, PWideChar(Shape)));
+        end
+        else
+          { anywhere else the arrow, as Delphi's designer: not the controls' own (an edit's I-beam) }
+          SetCursor(LoadCursorW(0, PWideChar(IDC_ARROW)));
+      end;
+    WM_MOUSEMOVE:
+      if FDrag in [ddPlace, ddBand] then
+      begin
+        FPlaceX := X;
+        FPlaceY := Y;
+        AForm.RequestPaint;
+      end
+      else if (FDrag <> ddNone) and Assigned(FSelected) then
+      begin
+        var DeltaX := X - FDragX;
+        var DeltaY := Y - FDragY;
+        if FDrag = ddMove then
+        begin
+          var MoveLeft: Single := Snap(FStartLeft + DeltaX);
+          var MoveTop: Single := Snap(FStartTop + DeltaY);
+          var MoveWidth: Single := FStartWidth;
+          var MoveHeight: Single := FStartHeight;
+          SnapToSiblings(FSelected, MoveLeft, MoveTop, MoveWidth, MoveHeight, True, True, True, True);
+          FSelected.SetBounds(MoveLeft, MoveTop, FStartWidth, FStartHeight);
+          { the others by the same distance as the first one went }
+          for var Index := 0 to FExtra.Count - 1 do
+            if Index * 2 + 1 < Length(FExtraStarts) then
+            begin
+              var Other := TControl(FExtra[Index]);
+              Other.SetBounds(FExtraStarts[Index * 2] + FSelected.Left - FStartLeft,
+                FExtraStarts[Index * 2 + 1] + FSelected.Top - FStartTop, Other.Width, Other.Height);
+            end;
+        end
+        else
+        begin
+          { the dragged handle's edges follow the mouse, on the grid; the others stay }
+          var NewLeft := FStartLeft;
+          var NewTop := FStartTop;
+          var NewRight := FStartLeft + FStartWidth;
+          var NewBottom := FStartTop + FStartHeight;
+          if FHandle in [0, 6, 7] then
+            NewLeft := Snap(FStartLeft + DeltaX);
+          if FHandle in [2, 3, 4] then
+            NewRight := Snap(NewRight + DeltaX);
+          if FHandle in [0, 1, 2] then
+            NewTop := Snap(FStartTop + DeltaY);
+          if FHandle in [4, 5, 6] then
+            NewBottom := Snap(NewBottom + DeltaY);
+          if NewRight - NewLeft < FGrid then
+            if FHandle in [0, 6, 7] then NewLeft := NewRight - FGrid else NewRight := NewLeft + FGrid;
+          if NewBottom - NewTop < FGrid then
+            if FHandle in [0, 1, 2] then NewTop := NewBottom - FGrid else NewBottom := NewTop + FGrid;
+          var SizeWidth: Single := NewRight - NewLeft;
+          var SizeHeight: Single := NewBottom - NewTop;
+          SnapToSiblings(FSelected, NewLeft, NewTop, SizeWidth, SizeHeight, FHandle in [0, 6, 7], FHandle in [0, 1, 2],
+            FHandle in [2, 3, 4], FHandle in [4, 5, 6]);
+          FSelected.SetBounds(NewLeft, NewTop, SizeWidth, SizeHeight);
+        end;
+        if (FSelected.Width < FGrid) or (FSelected.Height < FGrid) then
+          FSelected.SetBounds(FSelected.Left, FSelected.Top, if FSelected.Width < FGrid then FGrid else FSelected.Width,
+            if FSelected.Height < FGrid then FGrid else FSelected.Height);
+        FDragMoved := FDragMoved or (FSelected.Left <> FStartLeft) or (FSelected.Top <> FStartTop) or
+          (FSelected.Width <> FStartWidth) or (FSelected.Height <> FStartHeight);
+        AForm.RequestPaint;
+      end;
+    WM_LBUTTONUP:
+      if FDrag = ddPlace then
+      begin
+        FDrag := ddNone;
+        ReleaseCapture;
+        var Placed := FPlaceClass;
+        FPlaceClass := nil;
+        var Left := if X < FDragX then X else FDragX;
+        var Top := if Y < FDragY then Y else FDragY;
+        { into the container under the click (a panel, a group box), else the form - its own coordinates }
+        var Container := DesignedControl(AForm.ControlAt(FDragX, FDragY));
+        while Assigned(Container) and (Container <> FForm) and not Container.AcceptsControls do
+          Container := DesignedControl(Container.Parent);
+        var Into: TControl := nil;
+        if Assigned(Container) and (Container <> FForm) then
+        begin
+          var OriginX, OriginY: Single;
+          Container.FormOrigin(OriginX, OriginY);
+          Left := Left - OriginX;
+          Top := Top - OriginY;
+          Into := Container;
+        end;
+        if not Placed.InheritsFrom(TControl) then
+        begin
+          { a non-visual component: a tile where it was clicked, on the form }
+          AddComponent(Placed, if X < FDragX then X else FDragX, if Y < FDragY then Y else FDragY);
+          Exit;
+        end;
+        var Added := AddControl(TControlClass(Placed), Into, Left, Top);
+        if (Abs(X - FDragX) >= FGrid) and (Abs(Y - FDragY) >= FGrid) then
+        begin
+          Added.SetBounds(Added.Left, Added.Top, Snap(Abs(X - FDragX)), Snap(Abs(Y - FDragY)));
+          NotifyChange;
+        end;
+      end
+      else if FDrag = ddBand then
+      begin
+        FDrag := ddNone;
+        ReleaseCapture;
+        { the form's own controls the band touches }
+        var BandLeft := if X < FDragX then X else FDragX;
+        var BandTop := if Y < FDragY then Y else FDragY;
+        var BandRight := if X > FDragX then X else FDragX;
+        var BandBottom := if Y > FDragY then Y else FDragY;
+        for var Index := 0 to FForm.ChildCount - 1 do
+        begin
+          var Child := FForm.Children[Index];
+          if (Child.Owner = FForm) and (Child.Left < BandRight) and (Child.Left + Child.Width > BandLeft) and
+            (Child.Top < BandBottom) and (Child.Top + Child.Height > BandTop) then
+            ToggleSelection(Child);
+        end;
+        AForm.RequestPaint;
+      end
+      else if FDrag <> ddNone then
+      begin
+        var WasMove := FDrag = ddMove;
+        FDrag := ddNone;
+        FGuides := nil;
+        FBaselineGuide := nil;
+        AForm.RequestPaint;
+        ReleaseCapture;
+        { dropped over another container (Delphi): the selection goes into it }
+        if WasMove and FDragMoved then
+        begin
+          var Target := ContainerAt(X, Y);
+          if Target <> FSelected.Parent then
+            Reparent(Target);
+        end;
+        if FDragMoved then
+          NotifyChange;
+      end;
+    WM_SYSKEYDOWN:
+      { Alt+key: a shortcut }
+      RunKeyShortcut(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, True);
+    WM_RBUTTONDOWN:
+      begin
+        var Hit := DesignedControl(AForm.ControlAt(X, Y));
+        if not IsSelected(Hit) then
+          Select(Hit);
+      end;
+    WM_RBUTTONUP:
+      if Assigned(FOnContextMenu) then
+      begin
+        var Point: TPoint;
+        Point.X := GET_X_LPARAM(ALParam);
+        Point.Y := GET_Y_LPARAM(ALParam);
+        Point := AForm.PixelsToScreen(Point);
+        FOnContextMenu(Point.X, Point.Y);
+      end;
+    WM_MOUSEWHEEL:
+      if (LoWord(AWParam) and $0008) <> 0 then
+        { Ctrl+wheel: the design zoomed, a tenth a notch }
+        FForm.Zoom := FForm.Zoom * (if SmallInt(HiWord(AWParam)) > 0 then 1.1 else 1 / 1.1)
+      else if Assigned(FOnWheel) then
+        FOnWheel(SmallInt(HiWord(AWParam)), (LoWord(AWParam) and ShiftKeyFlag) <> 0);
+    WM_KEYDOWN:
+      KeyDown(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);
+  end;
+end;
+
+procedure TFormDesigner.MoveSelected(ADeltaX, ADeltaY: Single);
+begin
+  if (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Control.Left + ADeltaX, Control.Top + ADeltaY, Control.Width, Control.Height);
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.AlignSelection(AHow: TDesignAlign);
+begin
+  if AHow in [daCenterInWindowAcross, daCenterInWindowDown] then
+  begin
+    { each in the middle of its parent }
+    for var Index := 0 to SelectionCount - 1 do
+    begin
+      var Control := Selection[Index];
+      if Control.Parent = nil then
+        Continue;
+      if AHow = daCenterInWindowAcross then
+        Control.SetBounds((Control.Parent.Width - Control.Width) / 2, Control.Top, Control.Width, Control.Height)
+      else
+        Control.SetBounds(Control.Left, (Control.Parent.Height - Control.Height) / 2, Control.Width, Control.Height);
+    end;
+    if SelectionCount > 0 then
+      NotifyChange;
+    Exit;
+  end;
+  if AHow in [daSpaceAcross, daSpaceDown] then
+  begin
+    { the first and the last stay, the gaps between them all the same }
+    if SelectionCount < 3 then
+      Exit;
+    var Ordered := TList.Create;
+    try
+      for var Index := 0 to SelectionCount - 1 do
+        Ordered.Add(Selection[Index]);
+      { by where they start, across or down }
+      for var Outer := 1 to Ordered.Count - 1 do
+        for var Inner := Outer downto 1 do
+        begin
+          var Before := TControl(Ordered[Inner - 1]);
+          var After := TControl(Ordered[Inner]);
+          if (if AHow = daSpaceAcross then Before.Left <= After.Left else Before.Top <= After.Top) then
+            Break;
+          Ordered.Exchange(Inner - 1, Inner);
+        end;
+      var Total: Single := 0;
+      for var Index := 0 to Ordered.Count - 1 do
+        Total := Total + (if AHow = daSpaceAcross then TControl(Ordered[Index]).Width else TControl(Ordered[Index]).Height);
+      var First := TControl(Ordered[0]);
+      var Last := TControl(Ordered[Ordered.Count - 1]);
+      var Span := if AHow = daSpaceAcross then Last.Left + Last.Width - First.Left else Last.Top + Last.Height - First.Top;
+      var Gap := (Span - Total) / (Ordered.Count - 1);
+      var At := if AHow = daSpaceAcross then First.Left else First.Top;
+      for var Index := 0 to Ordered.Count - 1 do
+      begin
+        var Control := TControl(Ordered[Index]);
+        if AHow = daSpaceAcross then
+        begin
+          Control.SetBounds(At, Control.Top, Control.Width, Control.Height);
+          At := At + Control.Width + Gap;
+        end
+        else
+        begin
+          Control.SetBounds(Control.Left, At, Control.Width, Control.Height);
+          At := At + Control.Height + Gap;
+        end;
+      end;
+    finally
+      Ordered.Free;
+    end;
+    NotifyChange;
+    Exit;
+  end;
+  if SelectionCount < 2 then
+    Exit;
+  for var Index := 1 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    var Left := Control.Left;
+    var Top := Control.Top;
+    case AHow of
+      daLefts: Left := FSelected.Left;
+      daCenters: Left := FSelected.Left + (FSelected.Width - Control.Width) / 2;
+      daRights: Left := FSelected.Left + FSelected.Width - Control.Width;
+      daTops: Top := FSelected.Top;
+      daMiddles: Top := FSelected.Top + (FSelected.Height - Control.Height) / 2;
+      daBottoms: Top := FSelected.Top + FSelected.Height - Control.Height;
+    end;
+    Control.SetBounds(Left, Top, Control.Width, Control.Height);
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.SizeSelectionTo(AWidth, AHeight: Single);
+begin
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Control.Left, Control.Top, if AWidth > 0 then AWidth else Control.Width,
+      if AHeight > 0 then AHeight else Control.Height);
+  end;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.ScaleSelection(APercent: Integer);
+begin
+  if APercent <= 0 then
+    Exit;
+  var Targets := TList.Create;
+  try
+    if SelectionCount > 0 then
+      for var Index := 0 to SelectionCount - 1 do
+        Targets.Add(Selection[Index])
+    else
+      for var Index := 0 to FForm.ComponentCount - 1 do
+        if (FForm.Components[Index] is TControl) and not IsInherited(FForm.Components[Index]) then
+          Targets.Add(FForm.Components[Index]);
+    for var Index := 0 to Targets.Count - 1 do
+    begin
+      var Control := TControl(Targets[Index]);
+      Control.SetBounds(Round(Control.Left * APercent / 100), Round(Control.Top * APercent / 100),
+        Round(Control.Width * APercent / 100), Round(Control.Height * APercent / 100));
+    end;
+  finally
+    Targets.Free;
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.FlipChildren(AAll: Boolean);
+begin
+  for var Index := 0 to FForm.ComponentCount - 1 do
+    if (FForm.Components[Index] is TControl) and not IsInherited(FForm.Components[Index]) then
+    begin
+      var Control := TControl(FForm.Components[Index]);
+      if Assigned(Control.Parent) and (AAll or IsSelected(Control)) then
+        Control.SetBounds(Control.Parent.Width - Control.Left - Control.Width, Control.Top, Control.Width, Control.Height);
+    end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.SizeSelection(AHow: TDesignSize);
+begin
+  if SelectionCount < 2 then
+    Exit;
+  var Target := if AHow in [dsWidthSmallest, dsWidthLargest] then FSelected.Width else FSelected.Height;
+  for var Index := 1 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    var Value := if AHow in [dsWidthSmallest, dsWidthLargest] then Control.Width else Control.Height;
+    if ((AHow in [dsWidthSmallest, dsHeightSmallest]) and (Value < Target)) or
+      ((AHow in [dsWidthLargest, dsHeightLargest]) and (Value > Target)) then
+      Target := Value;
+  end;
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    if AHow in [dsWidthSmallest, dsWidthLargest] then
+      Control.SetBounds(Control.Left, Control.Top, Target, Control.Height)
+    else
+      Control.SetBounds(Control.Left, Control.Top, Control.Width, Target);
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.AlignSelectionToGrid;
+begin
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Snap(Control.Left), Snap(Control.Top), Control.Width, Control.Height);
+  end;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.BringSelectionToFront;
+begin
+  for var Index := 0 to SelectionCount - 1 do
+    Selection[Index].BringToFront;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.SendSelectionToBack;
+begin
+  for var Index := SelectionCount - 1 downto 0 do
+    Selection[Index].SendToBack;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.ResizeSelected(ADeltaX, ADeltaY: Single);
+begin
+  if (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  var NewWidth := FSelected.Width + ADeltaX;
+  var NewHeight := FSelected.Height + ADeltaY;
+  if (NewWidth < 1) or (NewHeight < 1) then
+    Exit;
+  FSelected.SetBounds(FSelected.Left, FSelected.Top, NewWidth, NewHeight);
+  NotifyChange;
+end;
+
+function TFormDesigner.AddControl(AClass: TControlClass; AParent: TControl; X, Y: Single): TControl;
+begin
+  { Button1, Button2, ...: the first free number }
+  var Base := AClass.ClassName;
+  if Base.StartsWith('T') then
+    Base := Base.Substring(1);
+  var Number := 1;
+  while FForm.FindComponent(Base + IntToStr(Number)) <> nil do
+    Inc(Number);
+  Result := AClass.Create(FForm);
+  Result.Name := Base + IntToStr(Number);
+  { as Delphi: a new control's Caption (or Text) is its name - an empty label draws nothing }
+  for var TextProperty in ['Caption', 'Text'] do
+  begin
+    var Info := GetPropInfo(Result, TextProperty);
+    if Assigned(Info) and (Info^.PropType^.Kind in [tkUString, tkAString, tkLString, tkWString]) and
+      (GetStrProp(Result, Info) = '') then
+    begin
+      SetStrProp(Result, Info, Result.Name);
+      Break;
+    end;
+  end;
+  Result.Parent := if Assigned(AParent) then AParent else FForm;
+  Result.SetBounds(Snap(X), Snap(Y), Result.Width, Result.Height);
+  Select(Result);
+  NotifyChange;
+end;
+
+function TFormDesigner.DeleteSelected: Boolean;
+begin
+  if (FSelected = nil) or (FSelected = FForm) then
+    Exit(False);
+  { an inherited component in the selection or inside it stays: then nothing goes }
+  var Doomed := TList.Create;
+  try
+    var Pending := TList.Create;
+    try
+      for var Index := 0 to SelectionCount - 1 do
+        Pending.Add(Selection[Index]);
+      while Pending.Count > 0 do
+      begin
+        var Current := TControl(Pending[Pending.Count - 1]);
+        Pending.Delete(Pending.Count - 1);
+        if (Current is TComponentTile) and (Doomed.IndexOf(Current) < 0) then
+        begin
+          if IsInherited(Current) then
+            Exit(False);
+          Doomed.Add(Current);
+          Continue;
+        end;
+        if (Current.Owner = FForm) and (Doomed.IndexOf(Current) < 0) then
+        begin
+          if IsInherited(Current) then
+            Exit(False);
+          Doomed.Add(Current);
+        end;
+        for var Index := 0 to Current.ChildCount - 1 do
+          Pending.Add(Current.Children[Index]);
+      end;
+    finally
+      Pending.Free;
+    end;
+    { nothing selected before it goes: an inspector lets go of it }
+    Select(nil);
+    { the innermost first: a parent never outlives the children it frees }
+    for var Index := Doomed.Count - 1 downto 0 do
+      if TObject(Doomed[Index]) is TComponentTile then
+      begin
+        var Tile := TComponentTile(Doomed[Index]);
+        FTiles.Remove(Tile);
+        Tile.Component.Free;
+        Tile.Free;
+      end
+      else
+        TControl(Doomed[Index]).Free;
+  finally
+    Doomed.Free;
+  end;
+  NotifyChange;
+  Result := True;
+end;
+
+{ the block of a component in form text: its line ("Name: Class {") to the brace that closes it, braces in
+  quoted text not counted; '' when it is not there }
+function ComponentBlock(const AText, AName: string): string;
+begin
+  Result := '';
+  var Lines := AText.Split([#10]);
+  for var Index := 0 to High(Lines) do
+  begin
+    var Line := Lines[Index].TrimRight([#13]);
+    var Trimmed := Line.Trim;
+    if not (Trimmed.StartsWith(AName + ':') and Trimmed.EndsWith('{')) then
+      Continue;
+    var Depth := 0;
+    for var Stop := Index to High(Lines) do
+    begin
+      var Quoted := False;
+      for var Ch in Lines[Stop] do
+        if Ch = '"' then
+          Quoted := not Quoted
+        else if not Quoted and (Ch = '{') then
+          Inc(Depth)
+        else if not Quoted and (Ch = '}') then
+          Dec(Depth);
+      Result := Result + Lines[Stop].TrimRight([#13]) + #10;
+      if Depth = 0 then
+        Exit;
+    end;
+    Exit('');
+  end;
+end;
+
+function TFormDesigner.SelectionText: string;
+begin
+  Result := '';
+  if SelectionCount = 0 then
+    Exit;
+  var Whole := Save;
+  var Blocks := '';
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    { a component inside another selected one comes with it }
+    var Control := Selection[Index];
+    var Inside := False;
+    var Walk := Control.Parent;
+    while Assigned(Walk) and (Walk <> FForm) do
+    begin
+      if IsSelected(Walk) then
+        Inside := True;
+      Walk := Walk.Parent;
+    end;
+    if not Inside then
+      Blocks := Blocks + ComponentBlock(Whole, ComponentOf(Control).Name);
+  end;
+  if Blocks <> '' then
+    Result := 'format 1' + #10#10 + 'form Clipboard: TForm {' + #10 + Blocks + '}' + #10;
+end;
+
+procedure TFormDesigner.CopySelection;
+begin
+  var Text := SelectionText;
+  if Text <> '' then
+    Clipboard.AsText := Text;
+end;
+
+procedure TFormDesigner.CutSelection;
+begin
+  var Text := SelectionText;
+  if Text = '' then
+    Exit;
+  Clipboard.AsText := Text;
+  DeleteSelected;
+end;
+
+procedure TFormDesigner.PasteSelection;
+begin
+  PasteText(Clipboard.AsText);
+end;
+
+function TFormDesigner.PasteText(const AText: string): Boolean;
+begin
+  Result := False;
+  if not AText.TrimLeft.StartsWith('format ') then
+    Exit;
+  { the text made in a form of its own, its events kept apart (a design load) }
+  var Holder := TForm.Create(nil);
+  try
+    var Loaded := TDesignedForm.Create(Holder, AText, 'clipboard.form', []);
+    try
+      if Length(Loaded.Diagnostics) > 0 then
+        Exit;
+      { where: the selected container, else the form }
+      var Target: TControl := FForm;
+      if Assigned(FSelected) and (FSelected <> FForm) then
+        Target := if FSelected.AcceptsControls then FSelected else DesignedControl(FSelected.Parent);
+      if (Target = nil) or not Target.AcceptsControls then
+        Target := FForm;
+      var Pasted := TList.Create;
+      var NonVisual := TList.Create;
+      try
+        { every component over to the form, with a name of its own there }
+        for var Index := Holder.ComponentCount - 1 downto 0 do
+        begin
+          var Component := Holder.Components[Index];
+          var OldName := Component.Name;
+          Holder.RemoveComponent(Component);
+          if FForm.FindComponent(OldName) <> nil then
+          begin
+            var Base := OldName;
+            while (Length(Base) > 1) and CharInSet(Base[Length(Base)], ['0'..'9']) do
+              SetLength(Base, Length(Base) - 1);
+            var Number := 1;
+            while FForm.FindComponent(Base + IntToStr(Number)) <> nil do
+              Inc(Number);
+            Component.Name := Base + IntToStr(Number);
+          end;
+          FForm.InsertComponent(Component);
+          { its handlers, under its name now }
+          if Assigned(FDesigned) then
+            for var EventIndex := 0 to Loaded.Events.Count - 1 do
+              if Loaded.Events.Names[EventIndex].StartsWith(OldName + '.') then
+                FDesigned.Events.Values[Component.Name + Copy(Loaded.Events.Names[EventIndex], Length(OldName) + 1, MaxInt)] :=
+                  Loaded.Events.ValueFromIndex[EventIndex];
+          if (Component is TControl) and (TControl(Component).Parent = Holder) then
+            Pasted.Insert(0, Component)
+          else if not (Component is TControl) then
+            NonVisual.Insert(0, Component);
+        end;
+        { the copied ones into the target, a grid step lower right when that spot is taken }
+        for var Index := 0 to Pasted.Count - 1 do
+        begin
+          var Control := TControl(Pasted[Index]);
+          var Left := Control.Left;
+          var Top := Control.Top;
+          var Taken := True;
+          while Taken do
+          begin
+            Taken := False;
+            for var Child := 0 to Target.ChildCount - 1 do
+              if (Target.Children[Child].Left = Left) and (Target.Children[Child].Top = Top) then
+                Taken := True;
+            if Taken then
+            begin
+              Left := Left + 2 * FGrid;
+              Top := Top + 2 * FGrid;
+            end;
+          end;
+          Control.Parent := Target;
+          Control.SetBounds(Left, Top, Control.Width, Control.Height);
+        end;
+        { the non-visual ones: their tiles, a grid step lower right when that spot is taken }
+        for var Index := 0 to NonVisual.Count - 1 do
+        begin
+          var Component := TComponent(NonVisual[Index]);
+          var Left := Component.DesignInfo and $FFFF;
+          var Top := (Component.DesignInfo shr 16) and $FFFF;
+          var Taken := True;
+          while Taken do
+          begin
+            Taken := False;
+            for var TileIndex := 0 to FTiles.Count - 1 do
+              if (Round(TComponentTile(FTiles[TileIndex]).Left) = Left) and (Round(TComponentTile(FTiles[TileIndex]).Top) = Top) then
+                Taken := True;
+            if Taken then
+            begin
+              Left := Left + 2 * Round(FGrid);
+              Top := Top + 2 * Round(FGrid);
+            end;
+          end;
+          Component.DesignInfo := LongInt((Top shl 16) or (Left and $FFFF));
+          var Tile := TComponentTile.CreateFor(Component);
+          Tile.Parent := FForm;
+          FTiles.Add(Tile);
+          Pasted.Add(Tile);
+        end;
+        if Pasted.Count > 0 then
+        begin
+          Select(TControl(Pasted[0]));
+          for var Index := 1 to Pasted.Count - 1 do
+            ToggleSelection(TControl(Pasted[Index]));
+        end;
+        Result := Pasted.Count > 0;
+      finally
+        NonVisual.Free;
+        Pasted.Free;
+      end;
+    finally
+      Loaded.Free;
+    end;
+  finally
+    Holder.Free;
+  end;
+  if Result then
+    NotifyChange;
+end;
+
+function TFormDesigner.Save: string;
+begin
+  Result := if Assigned(FDesigned) then FDesigned.Save else SaveFormFile(FForm, FOriginal);
+end;
+
+procedure TFormDesigner.PaintBackground(AControl: TControl; ACanvas: TCanvas);
+begin
+  { the grid is the form's: a panel or a group box paints its own background over it (Delphi) }
+  if not FGridVisible or (FGrid <= 0) or (AControl <> FForm) then
+    Exit;
+  { a dot every 8 units at least (a 4-unit snap shows every other one), as Delphi's 8 }
+  var Step := FGrid;
+  while Step < 8 do
+    Step := Step + FGrid;
+  ACanvas.FillDots(0, 0, AControl.Width, AControl.Height, Round(Step), GridColor);
+end;
+
+procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
+begin
+  { several selected: grey marks at each one's corners (Delphi) }
+  if FExtra.Count > 0 then
+    for var Index := 0 to SelectionCount - 1 do
+    begin
+      var Other := Selection[Index];
+      var OtherLeft, OtherTop: Single;
+      Other.FormOrigin(OtherLeft, OtherTop);
+      for var Corner := 0 to 3 do
+        ACanvas.FillRect(OtherLeft + (if Corner in [1, 2] then Other.Width else 0) - HandleSize / 2,
+          OtherTop + (if Corner in [2, 3] then Other.Height else 0) - HandleSize / 2, HandleSize, HandleSize, MultiColor);
+    end;
+  { placing by a drag: the rectangle it will get; a band: what it selects }
+  if FDrag in [ddPlace, ddBand] then
+  begin
+    var Left := if FPlaceX < FDragX then FPlaceX else FDragX;
+    var Top := if FPlaceY < FDragY then FPlaceY else FDragY;
+    ACanvas.FrameRect(Left, Top, Abs(FPlaceX - FDragX), Abs(FPlaceY - FDragY), SelectionColor);
+  end;
+  { the inherited components, marked }
+  for var Index := 0 to FForm.ComponentCount - 1 do
+    if (FForm.Components[Index] is TControl) and IsInherited(FForm.Components[Index]) and
+      (FForm.Components[Index] <> FSelected) then
+    begin
+      var Control := TControl(FForm.Components[Index]);
+      var Left, Top: Single;
+      Control.FormOrigin(Left, Top);
+      ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
+    end;
+  { the non-visual components' names under their tiles (Delphi's captions) }
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    if not Tile.Visible then
+      Continue;
+    var NameStyle := Default(TStyle);
+    NameStyle.Color := TileText;
+    NameStyle.FontFamily := 'Segoe UI';
+    NameStyle.FontSize := 11;
+    NameStyle.FontWeight := 400;
+    NameStyle.TextAlign := txCenter;
+    ACanvas.DrawText(Tile.Component.Name, Tile.Left - 40, Tile.Top + Tile.Height, Tile.Width + 80, 16, NameStyle);
+  end;
+  { the snap lines that hold now }
+  var GuideIndex := 0;
+  while GuideIndex + 3 <= High(FGuides) do
+  begin
+    var X1 := FGuides[GuideIndex];
+    var Y1 := FGuides[GuideIndex + 1];
+    var X2 := FGuides[GuideIndex + 2];
+    var Y2 := FGuides[GuideIndex + 3];
+    ACanvas.FillRect(Min(X1, X2), Min(Y1, Y2), Max(Abs(X2 - X1), 1), Max(Abs(Y2 - Y1), 1), GuideColor);
+    Inc(GuideIndex, 4);
+  end;
+  if Length(FBaselineGuide) = 4 then
+    ACanvas.FillRect(Min(FBaselineGuide[0], FBaselineGuide[2]), FBaselineGuide[1], Max(Abs(FBaselineGuide[2] - FBaselineGuide[0]), 1), 1,
+      BaselineColor);
+  { while moving or sizing: the new bounds beside the selection (Delphi's hint) }
+  if (FDrag in [ddMove, ddResize]) and FDragMoved and Assigned(FSelected) then
+  begin
+    var TipLeft, TipTop: Single;
+    FSelected.FormOrigin(TipLeft, TipTop);
+    var Tip := if FDrag = ddMove then Format('%g, %g', [FSelected.Left, FSelected.Top])
+      else Format('%g × %g', [FSelected.Width, FSelected.Height]);
+    var TipStyle := Default(TStyle);
+    TipStyle.Color := TipText;
+    TipStyle.FontFamily := 'Segoe UI';
+    TipStyle.FontSize := 11;
+    TipStyle.TextAlign := txCenter;
+    var TipWidth := ACanvas.TextWidth(Tip, TipStyle) + 12;
+    var TipY := TipTop + FSelected.Height + 8;
+    ACanvas.FillRect(TipLeft, TipY, TipWidth, 20, TipBack, 3);
+    ACanvas.DrawText(Tip, TipLeft, TipY, TipWidth, 20, TipStyle);
+  end;
+  if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
+    Exit;
+  { one selected: eight size handles (Delphi), an inherited one's in its colour }
+  var Color := if IsInherited(FSelected) then InheritedColor else HandleColor;
+  for var Index := 0 to 7 do
+  begin
+    var HandleX, HandleY: Single;
+    HandlePoint(Index, HandleX, HandleY);
+    ACanvas.FillRect(HandleX - HandleSize / 2, HandleY - HandleSize / 2, HandleSize, HandleSize, Color);
+  end;
+end;
+
+type
+  TEditorEntry = record
+    ComponentClass: TComponentClass;
+    EditorClass: TComponentEditorClass;
+  end;
+
+var
+  GComponentEditors: array of TEditorEntry;
+
+constructor TComponentEditor.Create(AComponent: TComponent; ADesigner: TFormDesigner);
+begin
+  inherited Create;
+  FComponent := AComponent;
+  FDesigner := ADesigner;
+end;
+
+function TComponentEditor.GetVerbCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TComponentEditor.GetVerb(AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+procedure TComponentEditor.ExecuteVerb(AIndex: Integer);
+begin
+end;
+
+procedure TComponentEditor.Edit;
+begin
+  if GetVerbCount > 0 then
+    ExecuteVerb(0);
+end;
+
+procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
+begin
+  var Entry: TEditorEntry;
+  Entry.ComponentClass := AClass;
+  Entry.EditorClass := AEditor;
+  GComponentEditors := GComponentEditors + [Entry];
+end;
+
+function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
+begin
+  Result := nil;
+  if AComponent = nil then
+    Exit;
+  var Best: TComponentEditorClass := nil;
+  var BestClass: TClass := nil;
+  for var Entry in GComponentEditors do
+    if AComponent.InheritsFrom(Entry.ComponentClass) and
+      ((BestClass = nil) or Entry.ComponentClass.InheritsFrom(BestClass)) then
+    begin
+      Best := Entry.EditorClass;
+      BestClass := Entry.ComponentClass;
+    end;
+  if Assigned(Best) then
+    Result := Best.Create(AComponent, ADesigner);
+end;
+
+end.

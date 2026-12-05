@@ -18,15 +18,15 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
   SCJson,
-  SCJsonHelpers,
+  System.JsonHelpers,
   Winapi.Windows,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 컨테이너를 떠날 때 그립 호버를 지운다 }
   Vcl.Controls,
   Vcl.Graphics,
-  SCContainer,
+  Vcl.Container,
   SCLog,
   SCDirect2D,
-  SCGhostWindow,
+  Vcl.GhostWindow,
   SCTheme,
   SCBase,
   SCBar;
@@ -365,7 +365,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 {$REGION 'TBarBand'}

@@ -5,14 +5,14 @@
   languages (a highlighter for extensions), the keys, refactorings run or previewed - commands (api\insight.json,
   language.json, keyboard.json, refactor.json), the plugins' ICodeInsightServices, ILanguageServices,
   IKeyboardServices and IRefactorServices on them. A plugin that answers code insight for its files registers an
-  ICodeInsightProvider (UI.IdeServices, Ide.ToolsApi's InsightProviders): what it gives is in the editor and in these
+  ICodeInsightProvider (Vcl.IdeServices, Ide.ToolsApi's InsightProviders): what it gives is in the editor and in these
   commands' answers. Lines and columns count from 1. }
 
 interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, TextEditor.SCCodeEditor, TextEditor.Types, IdeTypes;
+  System.SysUtils, System.Classes, Vcl.Forms, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.Types, IdeTypes;
 {$ENDREGION}
 
 type
@@ -37,8 +37,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.TypInfo, System.Generics.Collections, SCJson, Net.Json, TextEditor.Utils, Insight.Outline,
-  UI.Forms, UI.Commands, UI.IdeServices, IdeShell;
+  System.Math, System.TypInfo, System.Generics.Collections, SCJson, Net.Json, Vcl.TextEditor.Utils, Insight.Outline,
+  UI.Forms, UI.Commands, Vcl.IdeServices, IdeShell;
 {$ENDREGION}
 
 type

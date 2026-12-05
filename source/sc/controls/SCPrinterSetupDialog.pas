@@ -16,7 +16,7 @@ uses
   SCEdit,
   SCCheckControls,
   SCComboBox,
-  SCDialogFooter;
+  Vcl.DialogFooter;
 
 type
   /// <summary>전체 페이지 또는 시작·끝 페이지로 지정한 구간.</summary>
@@ -86,8 +86,8 @@ implementation
 
 uses
   Vcl.Forms,
-  SCSettings,
-  SCLang,
+  System.Settings,
+  Vcl.Lang,
   SCTheme;
 
 { TSCPrinterDefaults }

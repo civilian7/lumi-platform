@@ -75,7 +75,7 @@ implementation
 uses
   Winapi.DxgiFormat,
   SCLog,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 {$REGION 'TD2DHwndCanvas'}

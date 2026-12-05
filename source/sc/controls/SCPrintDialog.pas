@@ -26,7 +26,7 @@ uses
   SCButtons,
   SCCheckControls,
   SCComboBox,
-  SCDialogFooter,
+  Vcl.DialogFooter,
   SCEdit,
   SCForm,       // TDialog — 자체 대화상자의 바탕
   SCLabels,
@@ -136,7 +136,7 @@ uses
   Winapi.Windows,
   Winapi.WinSpool,
   Vcl.Forms,
-  SCLang,
+  Vcl.Lang,
   SCPrinterSetupDialog;
 {$ENDREGION}
 

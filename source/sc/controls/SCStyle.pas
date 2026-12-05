@@ -469,7 +469,7 @@ uses
   SCLog,
   SCStyleDefaults,
   SCTheme,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 { SCUtilitySheet: generated (source/sc/tools/gen-utility-css.py) }

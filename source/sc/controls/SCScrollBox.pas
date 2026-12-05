@@ -19,9 +19,9 @@ uses
   Vcl.Forms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
   SCBase,
   SCDirect2D,
-  SCLang,
+  Vcl.Lang,
   SCProperty,
-  SCScrollControl,
+  Vcl.ScrollControl,
   SCTheme,
   SCUIAProvider,
   SCColor;

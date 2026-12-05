@@ -1,6 +1,6 @@
-program CommandServerApp;
+﻿program CommandServerApp;
 
-{ A program whose commands other programs run (UI.CommandServer): over a
+{ A program whose commands other programs run (Vcl.CommandServer): over a
   named pipe, local HTTP and, with --stdio, its standard input and output.
   It says where it is in %LOCALAPPDATA%\Lumi\test\<pid>.json and runs until
   its command test.quit. }
@@ -8,7 +8,7 @@ program CommandServerApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, UI.Forms, UI.Commands, UI.CommandServer;
+  SysUtils, Classes, UI.Forms, UI.Commands, Vcl.CommandServer;
 
 var
   Form: TForm;

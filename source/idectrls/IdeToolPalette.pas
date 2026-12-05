@@ -17,7 +17,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  System.Generics.Collections, Vcl.Controls, SCBase, SCDirect2D, SCScrollControl, SCTheme, SCSvg;
+  System.Generics.Collections, Vcl.Controls, SCBase, SCDirect2D, Vcl.ScrollControl, SCTheme, SCSvg;
 
 type
   TIdePaletteSort = (psPalette, psName, psRecent, psMostUsed);

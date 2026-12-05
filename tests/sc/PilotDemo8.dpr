@@ -12,7 +12,7 @@
 uses
   SysUtils, Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls,
   SCBase, SCTreeView, SCListBox, SCComboBox, SCCheckControls, SCPageControl, SCGrid,
-  SCRangeControls, SCMemo, SCSpinEdit, SCStatusBar;
+  SCRangeControls, SCMemo, Vcl.Samples.Spin, SCStatusBar;
 
 type
   TPilot = class(TForm)

@@ -23,19 +23,19 @@ uses
   Winapi.Windows,
   SCBar,
   SCBase,
-  SCCaptionBar,
-  SCEmbeddable,
+  Vcl.TitleBarCtrls,
+  System.Embeddable,
   SCCommand,
   SCDirect2D,
-  SCLang,
-  SCLink,
+  Vcl.Lang,
+  System.Link,
   SCPanel,
   SCUIAProvider,
   SCStyle,
   SCTheme,
-  SCValidator,
-  SCValue,
-  SCVoice,
+  Vcl.Validator,
+  System.Value,
+  System.Voice,
   SCColor;
 {$ENDREGION}
 
@@ -100,8 +100,8 @@ type
     FLinkName: string;
     FPanelMain: TPanel;
     FPositionKey: string;
-    FRequest: SCValue.IValue;
-    FResponse: SCValue.IValue;
+    FRequest: System.Value.IValue;
+    FResponse: System.Value.IValue;
     FScopeSheet: TStyleSheet;
     FScopeStyleGen: Integer;
     FStyleClass: string;
@@ -246,7 +246,7 @@ type
     ///   화면 X 가 음수</b>라 멀쩡한 자리가 「자리 없음」으로 걸려 <b>팝업이 아예 열리지
     ///   않는다</b>. 위쪽에 둔 모니터의 음수 Y 도 같은 함정이다.
     ///   주의: <b>public 이다</b> — 캡션 항목에 메뉴 대신 <b>자기 팝업</b>을 띄우는 쪽
-    ///   (예: <c>SCShellLogin.Caption</c> 의 아바타 카드 팝업)도 폼이 메뉴를 띄우는 <b>바로 그
+    ///   (예: <c>Vcl.ShellLogin.Caption</c> 의 아바타 카드 팝업)도 폼이 메뉴를 띄우는 <b>바로 그
     ///   자리</b>를 써야 둘이 어긋나지 않는다.
     /// </remarks>
     function  TryCaptionButtonScreenPos(AItem: TCaptionButtonItem; out APos: TPoint): Boolean; virtual;
@@ -447,7 +447,7 @@ type
     /// <summary>
     ///   Request 파라미터를 채운 뒤 모달로 표시합니다. 닫힌 후 Response 를 읽으세요.
     /// </summary>
-    function ShowModalWithParams(const ARequest: SCValue.IValue): Integer;
+    function ShowModalWithParams(const ARequest: System.Value.IValue): Integer;
 
     /// <summary>
     ///   폼 캡션바 커스텀 버튼 컬렉션. BuildFramelessUI 이후 캡션바에 자동 주입됩니다.
@@ -503,9 +503,9 @@ type
     /// </summary>
     property PositionKey: string read FPositionKey write FPositionKey;
     /// <summary>이 폼의 요청 파라미터 백(ShowModalWithParams 로 채워짐).</summary>
-    property Request: SCValue.IValue read FRequest;
+    property Request: System.Value.IValue read FRequest;
     /// <summary>이 폼의 응답 파라미터 백.</summary>
-    property Response: SCValue.IValue read FResponse;
+    property Response: System.Value.IValue read FResponse;
     /// <summary>폼 입력 검증기. 최초 접근 시 생성되며 폼과 함께 해제됩니다.</summary>
     property Validator: TValidator read GetValidator;
 
@@ -877,21 +877,21 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDialogFooter,
-  SCTopMostGuard,    { 「항상 위」 창 밑에 모달이 깔려 앱이 멈추는 것을 막는다 — SC 폼을 쓰는 앱이면 따로 켜지 않아도 돈다 }
+  Vcl.DialogFooter,
+  Vcl.TopMostGuard,    { 「항상 위」 창 밑에 모달이 깔려 앱이 멈추는 것을 막는다 — SC 폼을 쓰는 앱이면 따로 켜지 않아도 돈다 }
   Winapi.MultiMon,   { MonitorFromRect·GetMonitorInfo — 모니터를 뺀 뒤 창을 데려온다(EnsureOnScreen) }
   System.IOUtils,
   System.Math,
   System.StrUtils,
   System.TypInfo,   { GetTypeData(TypeInfo(T)) — AddControl<T> 가 T 의 클래스를 얻는다 }
   SCBar.Popup,
-  SCCommonStrings,
-  SCGlobal,
+  System.CommonStrings,
+  System.Global,
   SCJson,
   SCLog,
-  SCPopupControl,
-  SCSettings,
-  SCThemeSelector,
+  Vcl.PopupControl,
+  System.Settings,
+  Vcl.ThemeSelector,
   SCUtils;
 {$ENDREGION}
 
@@ -1494,7 +1494,7 @@ begin
   TSettings.InitSettings;
 
   LSet := TSettings.Instance;
-  { 섹션을 'windows.<key>' 로 사용 — SCYaml 저장 시 키에 '.' 포함되면 스킵되므로
+  { 섹션을 'windows.<key>' 로 사용 — System.Yaml 저장 시 키에 '.' 포함되면 스킵되므로
     서브섹션으로 분리. 구 형식(section='windows', key='<key>.left') 자동 마이그레이션. }
   LKeyPrefix := 'windows.' + FPositionKey;
   LW := LSet.GetInt(LKeyPrefix, 'width', 0);
@@ -2143,7 +2143,7 @@ begin
   end;
 end;
 
-function TSCCustomForm.ShowModalWithParams(const ARequest: SCValue.IValue): Integer;
+function TSCCustomForm.ShowModalWithParams(const ARequest: System.Value.IValue): Integer;
 begin
   if ARequest <> nil then
     FRequest := ARequest;

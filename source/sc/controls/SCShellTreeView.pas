@@ -14,7 +14,7 @@ uses
   System.Generics.Collections,
   Winapi.D2D1,
   Vcl.Controls,
-  SCAsync,
+  System.Async,
   SCProperty,
   SCShellCore,
   SCShellListView,

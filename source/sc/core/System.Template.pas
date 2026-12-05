@@ -1,0 +1,1382 @@
+﻿/// <summary>
+///   Mustache 계열 HTML 템플릿 엔진. 데이터는 SCJson 의 <c>TJsonObject</c> 다.
+/// </summary>
+/// <remarks>
+///   <para>
+///     문법 — 두 갈래를 <b>함께</b> 받는다:
+///       {{name}}              변수(HTML 이스케이프)
+///       {{{name}}} · {{&amp; name}}  변수(원본 그대로)
+///       {{a.b.c}}             점 표기(중첩 객체)
+///       {{.}} · {{@index}}    반복 중 현재 스칼라 · 순번
+///       {{@lang_key}}         언어 파일 값(SLang, 이스케이프 없음)
+///       {{! 주석 }}           무시
+///       {{> partial}}         부분 템플릿(등록한 것, 없으면 ViewsDir 의 파일)
+///     Mustache 섹션:
+///       {{#name}}…{{/name}}   배열이면 반복 · 객체면 그 안으로 · 참값이면 한 번
+///       {{^name}}…{{/name}}   거짓·빈 배열·없음일 때
+///     Handlebars 식 지시어:
+///       {{#if name}}…{{else}}…{{/if}} · {{#unless name}}…{{/unless}} · {{#each list}}…{{/each}}
+///       {{#if !name}}          부정
+///   </para>
+///   <para>
+///     주의: <b>템플릿 엔진은 이것 하나다</b> — 같은 이름의 엔진을 두 벌 두지 않는다.
+///     문법과 API 는 Handlebars 식 지시어·SetVar API 와 Mustache 섹션·레이아웃·뷰 폴더·컴파일 캐시의
+///     합집합이고, 뼈대는 한 번 트리로 컴파일하는 방식이다.
+///     HTTP 전송 편의(<c>RenderTo(ISCHttpResponse)</c> 류)는 두지 않는다:
+///     렌더한 글을 응답의 <c>Send</c> 에 넘기면 같다.
+///   </para>
+///   <para>
+///     주의: <b><c>if</c>·<c>unless</c>·<c>each</c>·<c>else</c> 는 예약어다.</b> <c>{{#each}}</c> 처럼
+///     뒤에 인자가 없으면 그 이름의 Mustache 섹션으로 읽지만, <c>{{else}}</c> 는 열린
+///     <c>if</c>/<c>unless</c> 안에서는 언제나 갈림이다.
+///   </para>
+///   <para>
+///     주의: <b>너그럽게 읽는다.</b> 닫히지 않은 블록은 끝에서 닫고, 짝이 없는 닫는 태그는 무시한다 —
+///     디자이너에서 쓰는 중인 템플릿이 예외로 터지지 않게 하려는 것이다(옛 core 의 동작).
+///   </para>
+///   <para>
+///     스레드: <c>CacheEnabled = True</c>(기본)면 파일 템플릿을 한 번 컴파일해 락 안에서 나눠 쓴다.
+///     <c>False</c>(개발용 핫리로드)는 파일이 바뀌면 다시 컴파일해 옛 트리를 버리므로 동시 렌더에 맞지 않는다.
+///     <c>SetVar</c> 류 데이터 API 는 스레드 안전하지 않다.
+///   </para>
+/// </remarks>
+unit System.Template;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.SyncObjs,
+  System.Generics.Collections,
+  SCJson;
+{$ENDREGION}
+
+resourcestring
+  STemplateRenderRecursionDepthExceeded = '템플릿 렌더링 재귀 깊이 초과(%d): 순환 partial 의심';
+  STemplateSetDataFromJsonRootNotObject = 'SetDataFromJson: JSON 루트가 객체가 아닙니다';
+  STemplateFileNotFound = '템플릿 파일이 없습니다: %s';
+
+type
+  /// <summary>레거시 호환: 변수 딕셔너리 타입.</summary>
+  TTemplateVars = TDictionary<string, string>;
+
+  /// <summary>컴파일된 템플릿 노드의 종류(내부용).</summary>
+  TTemplateNodeKind = (
+    tnkText,
+    tnkVar,
+    tnkRawVar,
+    tnkSection,
+    tnkInverted,
+    tnkIf,
+    tnkUnless,
+    tnkEach,
+    tnkPartial
+  );
+
+  /// <summary>컴파일된 템플릿 노드(내부용). 블록은 자식 목록을 갖는다.</summary>
+  TTemplateNode = class
+  private
+    FChildren: TObjectList<TTemplateNode>;
+    FCloseName: string;
+    FElseChildren: TObjectList<TTemplateNode>;
+    FInElse: Boolean;
+    FKind: TTemplateNodeKind;
+    FText: string;
+  public
+    constructor Create(const AKind: TTemplateNodeKind; const AText: string);
+    destructor Destroy; override;
+  end;
+
+  /// <summary>컴파일된 템플릿(최상위 노드 목록, 노드를 소유한다).</summary>
+  TTemplateProgram = TObjectList<TTemplateNode>;
+
+  /// <summary>Mustache 계열 HTML 템플릿 엔진(데이터 = SCJson <c>TJsonObject</c>).</summary>
+  TTemplate = class
+  private
+    { 이름 → 컴파일한 프로그램. 주의: 값을 소유하지만 사전이 해제하게 두지 않는다 — 다른 스레드가 렌더 중인 프로그램을
+      바꿔 끼우거나 비울 수 있어서다. 바뀐 것은 Retire 로 넘긴다. }
+    FCache: TDictionary<string, TTemplateProgram>;
+    { 렌더 중에 캐시에서 빠진 프로그램 — 진행 중인 렌더가 모두 끝나면 해제한다. }
+    FRetired: TObjectList<TTemplateProgram>;
+    { 진행 중인 렌더 수(FLock 안에서만 바꾼다). }
+    FActiveRenders: Integer;
+    FCacheEnabled: Boolean;
+    FData: TJsonObject;
+    FExt: string;
+    FLock: TCriticalSection;
+    FOwnsData: Boolean;
+    FPartials: TDictionary<string, string>;
+    FStamps: TDictionary<string, TDateTime>;
+    FTrimStandalone: Boolean;
+    FViewsDir: string;
+    function  Compile(const ASource: string): TTemplateProgram;
+    function  IsTruthyName(const AStack: TList<TJsonObject>; const AName: string): Boolean;
+    function  LoadProgram(const AName: string): TTemplateProgram;
+    procedure Retire(const AProgram: TTemplateProgram);
+    function  RenderLayoutLocked(const ALayout, APage: string; const AData: TJsonObject): string;
+    procedure EnterRender;
+    procedure LeaveRender;
+    function  Lookup(const AStack: TList<TJsonObject>; const AIndex: TList<Integer>; const AName: string): string;
+    function  PartialProgram(const AName: string): TTemplateProgram;
+    function  RenderProgram(const AProgram: TTemplateProgram; const AData: TJsonObject): string;
+    function  ResolvePath(const AName: string): string;
+    procedure RenderNodes(const ANodes: TTemplateProgram; const AStack: TList<TJsonObject>;
+      const AIndex: TList<Integer>; const ASB: TStringBuilder; const ADepth: Integer);
+  public
+    /// <summary>빈 데이터로 만든다(엔진이 데이터를 소유한다).</summary>
+    constructor Create; overload;
+    /// <summary>외부 JSON 객체를 데이터로 쓴다.</summary>
+    /// <param name="AData">데이터 객체.</param>
+    /// <param name="AOwnsData">True 면 엔진이 해제될 때 함께 해제한다.</param>
+    constructor Create(AData: TJsonObject; AOwnsData: Boolean = False); overload;
+    destructor Destroy; override;
+
+    /// <summary>컴파일 캐시(파일·등록 파셜)를 비운다. 개발 중 강제로 다시 읽을 때 쓴다.</summary>
+    procedure ClearCache;
+
+    /// <summary>부분 템플릿을 등록한다. <c>{{> AName}}</c> 으로 부른다. 같은 이름이면 바꾼다.</summary>
+    /// <param name="AName">파셜 이름.</param>
+    /// <param name="ATemplate">템플릿 글.</param>
+    procedure RegisterPartial(const AName, ATemplate: string);
+
+    /// <summary>파일(UTF-8)을 읽어 부분 템플릿으로 등록한다.</summary>
+    /// <param name="AName">파셜 이름.</param>
+    /// <param name="AFilePath">템플릿 파일 경로.</param>
+    procedure RegisterPartialFromFile(const AName, AFilePath: string);
+
+    /// <summary>템플릿 글을 엔진의 <c>Data</c> 로 렌더한다.</summary>
+    /// <param name="ATemplate">템플릿 글.</param>
+    /// <returns>렌더한 글.</returns>
+    /// <exception cref="Exception">중첩·파셜 깊이가 상한을 넘은 경우(순환 파셜).</exception>
+    function  Render(const ATemplate: string): string; overload;
+
+    /// <summary>템플릿 글을 주어진 데이터로 렌더한다. 엔진의 <c>Data</c> 는 쓰지 않는다.</summary>
+    /// <param name="ATemplate">템플릿 글. 매번 컴파일한다(캐시하지 않는다).</param>
+    /// <param name="AData">데이터. <c>nil</c> 이면 빈 데이터.</param>
+    /// <returns>렌더한 글.</returns>
+    /// <exception cref="Exception">중첩·파셜 깊이가 상한을 넘은 경우.</exception>
+    function  Render(const ATemplate: string; const AData: TJsonObject): string; overload;
+
+    /// <summary>템플릿 파일(전체 경로)을 엔진의 <c>Data</c> 로 렌더한다. 캐시하지 않는다.</summary>
+    /// <param name="AFilePath">파일 경로. <c>ViewsDir</c>·<c>Ext</c> 를 쓰지 않는다.</param>
+    /// <returns>렌더한 글. 파일이 없으면 <c>&lt;!-- Template not found: … --&gt;</c>.</returns>
+    /// <remarks>주의: 인자가 둘인 판과 <b>뜻이 다르다</b> — 이쪽은 경로, 그쪽은 뷰 폴더 안의 이름이다.</remarks>
+    function  RenderFile(const AFilePath: string): string; overload;
+
+    /// <summary>뷰 폴더의 템플릿을 주어진 데이터로 렌더한다(컴파일 결과를 캐시한다).</summary>
+    /// <param name="AName">이름. 확장자가 없으면 <c>Ext</c> 를 붙이고 <c>ViewsDir</c> 아래에서 찾는다.</param>
+    /// <param name="AData">데이터. <c>nil</c> 이면 빈 데이터.</param>
+    /// <returns>렌더한 글.</returns>
+    /// <exception cref="Exception">파일이 없거나 깊이 상한을 넘은 경우.</exception>
+    function  RenderFile(const AName: string; const AData: TJsonObject): string; overload;
+
+    /// <summary>
+    ///   <c>AName</c> 을 렌더해 레이아웃 <c>ALayout</c> 의 <c>{{{body}}}</c> 자리에 넣는다.
+    ///   레이아웃은 <c>AData</c> 의 값도 함께 본다.
+    /// </summary>
+    /// <param name="ALayout">레이아웃 뷰 이름.</param>
+    /// <param name="AName">본문 뷰 이름.</param>
+    /// <param name="AData">데이터(<c>nil</c> 허용).</param>
+    /// <returns>렌더한 글.</returns>
+    /// <exception cref="Exception">파일이 없거나 깊이 상한을 넘은 경우.</exception>
+    function  RenderFileWithLayout(const ALayout, AName: string; const AData: TJsonObject): string;
+
+    /// <summary>EML(이메일) 파일로 저장한다(평문 파트는 태그를 걷어 만든다).</summary>
+    class procedure SaveToEml(const APath, AHtmlBody: string; const AFrom, ATo, ASubject: string;
+      const ACc: string = ''); static;
+    /// <summary>HTML 파일로 저장한다(UTF-8).</summary>
+    class procedure SaveToHtml(const APath, AHtml: string); static;
+    /// <summary>MHT(MIME HTML Archive) 파일로 저장한다.</summary>
+    class procedure SaveToMht(const APath, AHtml: string; const ASubject: string = ''); static;
+
+    /// <summary>문자열 배열 값을 넣는다.</summary>
+    procedure SetArray(const AKey: string; const AValues: array of string);
+    /// <summary>참/거짓 값을 넣는다.</summary>
+    procedure SetBool(const AKey: string; AValue: Boolean);
+    /// <summary>JSON 글로 데이터를 통째로 바꾼다(엔진이 새 데이터를 소유한다).</summary>
+    /// <exception cref="Exception">루트가 객체가 아닌 경우.</exception>
+    procedure SetDataFromJson(const AJson: string);
+    /// <summary>정수 값을 넣는다.</summary>
+    procedure SetInt(const AKey: string; AValue: Int64);
+    /// <summary>레거시 호환: 딕셔너리 배열을 객체 배열로 넣는다.</summary>
+    procedure SetList(const AKey: string; const AItems: TArray<TTemplateVars>);
+    /// <summary>문자열 값을 넣는다.</summary>
+    procedure SetVar(const AKey, AValue: string);
+    /// <summary>여러 문자열 값을 한 번에 넣는다(<c>[키1, 값1, 키2, 값2, …]</c>).</summary>
+    procedure SetVars(const APairs: array of string);
+
+    /// <summary>True(기본)면 파일 템플릿의 컴파일 결과를 영구히 캐시한다. False 면 파일 시각이 바뀔 때 다시 컴파일한다.</summary>
+    property CacheEnabled: Boolean read FCacheEnabled write FCacheEnabled;
+    /// <summary>엔진이 가진 데이터(<c>Render(글)</c>·<c>RenderFile(경로)</c> 가 쓴다).</summary>
+    property Data: TJsonObject read FData;
+    /// <summary>뷰 파일 확장자(기본 <c>.html</c>). 이름에 확장자가 없을 때 붙인다.</summary>
+    property Ext: string read FExt write FExt;
+    /// <summary>
+    ///   True(기본)면 블록 태그(<c>{{#}} {{/}} {{^}} {{!}} {{>}} {{else}}</c>)가 한 줄을 혼자 차지할 때
+    ///   그 줄의 앞뒤 공백과 줄바꿈을 걷는다(Mustache standalone). 반복·주석이 빈 줄을 남기지 않는다.
+    /// </summary>
+    property TrimStandalone: Boolean read FTrimStandalone write FTrimStandalone;
+    /// <summary>뷰·파일 파셜·레이아웃을 찾는 폴더. 비어 있으면 파일 파셜을 찾지 않는다.</summary>
+    property ViewsDir: string read FViewsDir write FViewsDir;
+  end;
+
+/// <summary>레거시 호환: 단일 항목용 딕셔너리를 만든다(호출한 쪽이 해제한다).</summary>
+function TemplateItem(const APairs: array of string): TTemplateVars;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils,
+  System.RegularExpressions,
+  System.NetEncoding,
+  System.DateUtils,
+  System.TimeSpan,
+  Vcl.Lang;
+{$ENDREGION}
+
+const
+  // 블록 중첩·파셜 체인을 합친 깊이 상한 — 순환 파셜이 스택을 터뜨리지 않게 한다.
+  MAX_RENDER_DEPTH = 50;
+
+function EscapeHtml(const AText: string): string;
+begin
+  Result := AText.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;')
+    .Replace('"', '&quot;').Replace('''', '&#39;');
+end;
+
+function TemplateItem(const APairs: array of string): TTemplateVars;
+begin
+  Result := TTemplateVars.Create;
+
+  var I := 0;
+  while I < Length(APairs) - 1 do
+  begin
+    Result.AddOrSetValue(APairs[I], APairs[I + 1]);
+    Inc(I, 2);
+  end;
+end;
+
+{$REGION 'TTemplateNode'}
+constructor TTemplateNode.Create(const AKind: TTemplateNodeKind; const AText: string);
+begin
+  inherited Create;
+
+  FKind := AKind;
+  FText := AText;
+  if AKind in [tnkSection, tnkInverted, tnkIf, tnkUnless, tnkEach] then
+  begin
+    FChildren := TObjectList<TTemplateNode>.Create(True);
+  end;
+end;
+
+destructor TTemplateNode.Destroy;
+begin
+  FreeAndNil(FElseChildren);
+  FreeAndNil(FChildren);
+
+  inherited Destroy;
+end;
+{$ENDREGION}
+
+{$REGION 'TTemplate'}
+constructor TTemplate.Create;
+begin
+  Create(TJsonObject.Create, True);
+end;
+
+constructor TTemplate.Create(AData: TJsonObject; AOwnsData: Boolean);
+begin
+  inherited Create;
+
+  FData := AData;
+  FOwnsData := AOwnsData;
+  FLock := TCriticalSection.Create;
+  FCache := TDictionary<string, TTemplateProgram>.Create;
+  FRetired := TObjectList<TTemplateProgram>.Create(True);
+  FStamps := TDictionary<string, TDateTime>.Create;
+  FPartials := TDictionary<string, string>.Create;
+  FExt := '.html';
+  FCacheEnabled := True;
+  FTrimStandalone := True;
+end;
+
+destructor TTemplate.Destroy;
+begin
+  if Assigned(FCache) then
+  begin
+    for var LProgram in FCache.Values do
+    begin
+      LProgram.Free;
+    end;
+  end;
+
+  FreeAndNil(FCache);
+  FreeAndNil(FRetired);
+  FreeAndNil(FStamps);
+  FreeAndNil(FPartials);
+  FreeAndNil(FLock);
+  if FOwnsData then
+  begin
+    FreeAndNil(FData);
+  end;
+
+  inherited Destroy;
+end;
+
+procedure TTemplate.ClearCache;
+begin
+  FLock.Enter;
+  try
+    for var LProgram in FCache.Values do
+    begin
+      Retire(LProgram);
+    end;
+
+    FCache.Clear;
+    FStamps.Clear;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TTemplate.Compile(const ASource: string): TTemplateProgram;
+begin
+  Result := TTemplateProgram.Create(True);
+  var LOpen := TList<TTemplateNode>.Create;
+  try
+    try
+      var LCur: TObjectList<TTemplateNode> := Result;
+      var LSrc := ASource;
+      if FTrimStandalone then
+      begin
+        LSrc := TRegEx.Replace(LSrc, '(?m)^[ \t]*(\{\{(?:[#^/!>][^}]*|\s*else\s*)\}\})[ \t]*\r?\n', '$1');
+      end;
+
+      var LLen := Length(LSrc);
+      var LPos := 1;
+      while LPos <= LLen do
+      begin
+        var LTagOpen := Pos('{{', LSrc, LPos);
+        if LTagOpen = 0 then
+        begin
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LPos, LLen - LPos + 1)));
+          Break;
+        end;
+
+        if LTagOpen > LPos then
+        begin
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LPos, LTagOpen - LPos)));
+        end;
+
+        // {{{ 원본 }}}
+        if (LTagOpen + 2 <= LLen) and (LSrc[LTagOpen + 2] = '{') then
+        begin
+          var LRawClose := Pos('}}}', LSrc, LTagOpen + 3);
+          if LRawClose > 0 then
+          begin
+            LCur.Add(TTemplateNode.Create(tnkRawVar, Trim(Copy(LSrc, LTagOpen + 3, LRawClose - LTagOpen - 3))));
+            LPos := LRawClose + 3;
+            Continue;
+          end;
+        end;
+
+        var LTagClose := Pos('}}', LSrc, LTagOpen + 2);
+        if LTagClose = 0 then
+        begin
+          LCur.Add(TTemplateNode.Create(tnkText, Copy(LSrc, LTagOpen, LLen - LTagOpen + 1)));
+          Break;
+        end;
+
+        var LInner := Trim(Copy(LSrc, LTagOpen + 2, LTagClose - LTagOpen - 2));
+        LPos := LTagClose + 2;
+        if LInner = '' then
+        begin
+          Continue;
+        end;
+
+        case LInner[1] of
+          '!':
+            begin
+              // 주석
+            end;
+
+          '&':
+            LCur.Add(TTemplateNode.Create(tnkRawVar, Trim(LInner.Substring(1))));
+
+          '>':
+            LCur.Add(TTemplateNode.Create(tnkPartial, Trim(LInner.Substring(1))));
+
+          '#', '^':
+            begin
+              var LBody := Trim(LInner.Substring(1));
+              var LNode: TTemplateNode;
+              var LSpace := LBody.IndexOf(' ');
+              var LWord := '';
+              if LSpace > 0 then
+              begin
+                LWord := LBody.Substring(0, LSpace);
+              end;
+
+              // 주의: 지시어는 <b>인자가 있을 때만</b>이다 — {{#each}} 혼자면 이름이 each 인 섹션이다.
+              if (LInner[1] = '#') and ((LWord = 'if') or (LWord = 'unless') or (LWord = 'each')) then
+              begin
+                var LArg := Trim(LBody.Substring(LSpace + 1));
+                if LWord = 'if' then
+                begin
+                  LNode := TTemplateNode.Create(tnkIf, LArg);
+                end
+                else
+                if LWord = 'unless' then
+                begin
+                  LNode := TTemplateNode.Create(tnkUnless, LArg);
+                end
+                else
+                begin
+                  LNode := TTemplateNode.Create(tnkEach, LArg);
+                end;
+
+                LNode.FCloseName := LWord;
+              end
+              else
+              if LInner[1] = '#' then
+              begin
+                LNode := TTemplateNode.Create(tnkSection, LBody);
+                LNode.FCloseName := LBody;
+              end
+              else
+              begin
+                LNode := TTemplateNode.Create(tnkInverted, LBody);
+                LNode.FCloseName := LBody;
+              end;
+
+              LCur.Add(LNode);
+              LOpen.Add(LNode);
+              LCur := LNode.FChildren;
+            end;
+
+          '/':
+            begin
+              // 주의: 짝이 맞을 때만 닫는다. 안 맞는 닫는 태그는 버린다(너그럽게 — 옛 core 의 동작).
+              var LName := Trim(LInner.Substring(1));
+              if (LOpen.Count > 0) and (LOpen[LOpen.Count - 1].FCloseName = LName) then
+              begin
+                LOpen.Delete(LOpen.Count - 1);
+                if LOpen.Count = 0 then
+                begin
+                  LCur := Result;
+                end
+                else
+                begin
+                  var LTop := LOpen[LOpen.Count - 1];
+                  if LTop.FInElse then
+                  begin
+                    LCur := LTop.FElseChildren;
+                  end
+                  else
+                  begin
+                    LCur := LTop.FChildren;
+                  end;
+                end;
+              end;
+            end;
+        else
+          begin
+            var LTop: TTemplateNode := nil;
+            if LOpen.Count > 0 then
+            begin
+              LTop := LOpen[LOpen.Count - 1];
+            end;
+
+            if (LInner = 'else') and Assigned(LTop) and (LTop.FKind in [tnkIf, tnkUnless]) and not LTop.FInElse then
+            begin
+              LTop.FInElse := True;
+              LTop.FElseChildren := TObjectList<TTemplateNode>.Create(True);
+              LCur := LTop.FElseChildren;
+            end
+            else
+            begin
+              LCur.Add(TTemplateNode.Create(tnkVar, LInner));
+            end;
+          end;
+        end;
+      end;
+    except
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    LOpen.Free;
+  end;
+end;
+
+function TTemplate.IsTruthyName(const AStack: TList<TJsonObject>; const AName: string): Boolean;
+begin
+  // !key 부정 — 앞의 '!' 를 반복으로 소비한다('!!!!…x' 가 재귀로 스택을 먹지 않게).
+  var LName := AName;
+  var LNegate := False;
+  while LName.StartsWith('!') do
+  begin
+    LNegate := not LNegate;
+    LName := LName.Substring(1);
+  end;
+
+  if LName = '.' then
+  begin
+    var LTop := AStack[AStack.Count - 1];
+    Result := LTop.Contains('.') and (LTop.S['.'] <> '');
+  end
+  else
+  begin
+    Result := False;
+    var LOwner: TJsonObject := nil;
+    var LKey := '';
+    var LParts := LName.Split(['.']);
+    for var I := AStack.Count - 1 downto 0 do
+    begin
+      if AStack[I].Contains(LParts[0]) then
+      begin
+        LOwner := AStack[I];
+        Break;
+      end;
+    end;
+
+    if Assigned(LOwner) then
+    begin
+      var LOk := True;
+      for var J := 0 to High(LParts) - 1 do
+      begin
+        if LOwner.Types[LParts[J]] <> jdtObject then
+        begin
+          LOk := False;
+          Break;
+        end;
+
+        LOwner := LOwner.O[LParts[J]];
+      end;
+
+      if LOk then
+      begin
+        LKey := LParts[High(LParts)];
+        case LOwner.Types[LKey] of
+          jdtString:
+            Result := LOwner.S[LKey] <> '';
+          jdtInt, jdtLong, jdtULong:
+            Result := LOwner.L[LKey] <> 0;
+          jdtFloat:
+            Result := LOwner.F[LKey] <> 0;
+          jdtBool:
+            Result := LOwner.B[LKey];
+          jdtArray:
+            Result := LOwner.A[LKey].Count > 0;
+          jdtObject:
+            Result := True;
+        else
+          Result := False;
+        end;
+      end;
+    end;
+  end;
+
+  if LNegate then
+  begin
+    Result := not Result;
+  end;
+end;
+
+function TTemplate.LoadProgram(const AName: string): TTemplateProgram;
+begin
+  FLock.Enter;
+  try
+    if FCacheEnabled and FCache.TryGetValue(AName, Result) then
+    begin
+      Exit;
+    end;
+
+    var LPath := ResolvePath(AName);
+    if not TFile.Exists(LPath) then
+    begin
+      raise Exception.Create(SRes(@STemplateFileNotFound, [LPath]));
+    end;
+
+    var LStamp := TFile.GetLastWriteTime(LPath);
+    var LCached: TDateTime;
+    if FCache.TryGetValue(AName, Result) and FStamps.TryGetValue(AName, LCached) and (LCached = LStamp) then
+    begin
+      Exit;
+    end;
+
+    var LOld: TTemplateProgram;
+    if FCache.TryGetValue(AName, LOld) then
+    begin
+      Retire(LOld);
+    end;
+
+    Result := Compile(TFile.ReadAllText(LPath, TEncoding.UTF8));
+    FCache.AddOrSetValue(AName, Result);
+    FStamps.AddOrSetValue(AName, LStamp);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TTemplate.Lookup(const AStack: TList<TJsonObject>; const AIndex: TList<Integer>;
+  const AName: string): string;
+begin
+  Result := '';
+
+  if AName = '.' then
+  begin
+    var LTop := AStack[AStack.Count - 1];
+    if LTop.Contains('.') then
+    begin
+      Result := LTop.S['.'];
+    end;
+
+    Exit;
+  end;
+
+  if AName = '@index' then
+  begin
+    if AIndex.Count > 0 then
+    begin
+      Result := IntToStr(AIndex[AIndex.Count - 1]);
+    end
+    else
+    begin
+      Result := '0';
+    end;
+
+    Exit;
+  end;
+
+  if AName.StartsWith('@') then
+  begin
+    Result := SLang(AName.Substring(1));
+    Exit;
+  end;
+
+  var LParts := AName.Split(['.']);
+  var LOwner: TJsonObject := nil;
+  for var I := AStack.Count - 1 downto 0 do
+  begin
+    if AStack[I].Contains(Trim(LParts[0])) then
+    begin
+      LOwner := AStack[I];
+      Break;
+    end;
+  end;
+
+  if not Assigned(LOwner) then
+  begin
+    Exit;
+  end;
+
+  for var J := 0 to High(LParts) - 1 do
+  begin
+    var LPart := Trim(LParts[J]);
+    if LOwner.Types[LPart] <> jdtObject then
+    begin
+      Exit;
+    end;
+
+    LOwner := LOwner.O[LPart];
+  end;
+
+  var LKey := Trim(LParts[High(LParts)]);
+  case LOwner.Types[LKey] of
+    jdtInt, jdtLong:
+      Result := IntToStr(LOwner.L[LKey]);
+    jdtFloat:
+      // 주의: 옛 core 의 모양을 지킨다 — 소수 넷째 자리까지, 뒤의 0 은 버린다.
+      // 로캘과 무관하게 점 소수로 쓴다 — 쉼표 로캘에서 3.14 가 「3,14」 로 찍혔다.
+      Result := FormatFloat('0.####', LOwner.F[LKey], TFormatSettings.Invariant);
+    jdtBool:
+      // 주의: 거짓은 빈 글이다(옛 core). 'false' 가 화면에 찍히지 않게 한다.
+      if LOwner.B[LKey] then
+      begin
+        Result := 'true';
+      end;
+    jdtNone:
+      Result := '';
+  else
+    Result := LOwner.S[LKey];
+  end;
+end;
+
+function TTemplate.PartialProgram(const AName: string): TTemplateProgram;
+begin
+  Result := nil;
+  FLock.Enter;
+  try
+    var LSource: string;
+    if FPartials.TryGetValue(AName, LSource) then
+    begin
+      var LKey := '@' + AName;
+      if not FCache.TryGetValue(LKey, Result) then
+      begin
+        Result := Compile(LSource);
+        FCache.AddOrSetValue(LKey, Result);
+      end;
+
+      Exit;
+    end;
+  finally
+    FLock.Leave;
+  end;
+
+  // 주의: 뷰 폴더가 있을 때만 파일을 찾는다. 없는데 이름으로 파일을 찾으면 작업 폴더의 엉뚱한
+  //   파일을 집을 수 있다 — 옛 core 는 등록한 파셜만 썼고, 없으면 빈 글이었다.
+  if FViewsDir <> '' then
+  begin
+    Result := LoadProgram(AName);
+  end;
+end;
+
+procedure TTemplate.RegisterPartial(const AName, ATemplate: string);
+begin
+  FLock.Enter;
+  try
+    FPartials.AddOrSetValue(AName, ATemplate);
+    var LOld: TTemplateProgram;
+    if FCache.TryGetValue('@' + AName, LOld) then
+    begin
+      FCache.Remove('@' + AName);
+      Retire(LOld);
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TTemplate.RegisterPartialFromFile(const AName, AFilePath: string);
+begin
+  RegisterPartial(AName, TFile.ReadAllText(AFilePath, TEncoding.UTF8));
+end;
+
+function TTemplate.Render(const ATemplate: string): string;
+begin
+  Result := Render(ATemplate, FData);
+end;
+
+function TTemplate.Render(const ATemplate: string; const AData: TJsonObject): string;
+begin
+  var LProgram := Compile(ATemplate);
+  EnterRender;
+  try
+    Result := RenderProgram(LProgram, AData);
+  finally
+    LeaveRender;
+    LProgram.Free;
+  end;
+end;
+
+procedure TTemplate.Retire(const AProgram: TTemplateProgram);
+begin
+  // FLock 안에서 부른다.
+  if FActiveRenders > 0 then
+  begin
+    FRetired.Add(AProgram);
+  end
+  else
+  begin
+    AProgram.Free;
+  end;
+end;
+
+{ 렌더 구간 — 이 안에서 캐시가 바뀌어도 쓰고 있는 프로그램이 해제되지 않는다.
+  주의: 캐시에서 프로그램을 꺼내는 일(LoadProgram·파셜)도 구간 안에서 해야 한다 — 꺼낸 뒤 들어가면 그 사이에 바뀐다. }
+procedure TTemplate.EnterRender;
+begin
+  FLock.Enter;
+  try
+    Inc(FActiveRenders);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TTemplate.LeaveRender;
+begin
+  FLock.Enter;
+  try
+    Dec(FActiveRenders);
+    if FActiveRenders = 0 then
+    begin
+      FRetired.Clear;
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TTemplate.RenderFile(const AFilePath: string): string;
+begin
+  if not TFile.Exists(AFilePath) then
+  begin
+    Exit('<!-- Template not found: ' + AFilePath + ' -->');
+  end;
+
+  Result := Render(TFile.ReadAllText(AFilePath, TEncoding.UTF8));
+end;
+
+function TTemplate.RenderFile(const AName: string; const AData: TJsonObject): string;
+begin
+  // 캐시가 소유한다 — 여기서 해제하지 않는다.
+  EnterRender;
+  try
+    Result := RenderProgram(LoadProgram(AName), AData);
+  finally
+    LeaveRender;
+  end;
+end;
+
+function TTemplate.RenderFileWithLayout(const ALayout, AName: string; const AData: TJsonObject): string;
+begin
+  EnterRender;
+  try
+    Result := RenderLayoutLocked(ALayout, RenderFile(AName, AData), AData);
+  finally
+    LeaveRender;
+  end;
+end;
+
+function TTemplate.RenderLayoutLocked(const ALayout, APage: string; const AData: TJsonObject): string;
+begin
+  var LPage := APage;
+  var LProgram := LoadProgram(ALayout);
+  var LStack := TList<TJsonObject>.Create;
+  var LIndex := TList<Integer>.Create;
+  var LSB := TStringBuilder.Create;
+  var LBody := TJsonObject.Create;
+  try
+    LBody.S['body'] := LPage;
+    if Assigned(AData) then
+    begin
+      LStack.Add(AData);
+    end;
+
+    // body 를 맨 위 프레임에 둔다 — 레이아웃은 {{{body}}} 로 원본 그대로 찍는다.
+    LStack.Add(LBody);
+    RenderNodes(LProgram, LStack, LIndex, LSB, 0);
+    Result := LSB.ToString;
+  finally
+    LBody.Free;
+    LSB.Free;
+    LIndex.Free;
+    LStack.Free;
+  end;
+end;
+
+procedure TTemplate.RenderNodes(const ANodes: TTemplateProgram; const AStack: TList<TJsonObject>;
+  const AIndex: TList<Integer>; const ASB: TStringBuilder; const ADepth: Integer);
+
+  procedure RenderChild(const AChildren: TObjectList<TTemplateNode>);
+  begin
+    if Assigned(AChildren) then
+    begin
+      RenderNodes(AChildren, AStack, AIndex, ASB, ADepth + 1);
+    end;
+  end;
+
+  procedure RenderInFrame(const AFrame: TJsonObject; const AChildren: TObjectList<TTemplateNode>);
+  begin
+    AStack.Add(AFrame);
+    try
+      RenderChild(AChildren);
+    finally
+      AStack.Delete(AStack.Count - 1);
+    end;
+  end;
+
+  // 배열을 돈다. 객체는 그 안으로, 스칼라는 '.' 프레임으로 싼다.
+  // 주의: AScalarArrays: each 는 배열 원소도 빈 스칼라로 한 번 돈다(옛 core), 섹션은 건너뛴다(옛 net).
+  procedure RenderArray(const AArray: TJsonArray; const AChildren: TObjectList<TTemplateNode>;
+    const AScalarArrays: Boolean);
+  begin
+    for var I := 0 to AArray.Count - 1 do
+    begin
+      if (AArray.Types[I] = jdtArray) and not AScalarArrays then
+      begin
+        Continue;
+      end;
+
+      AIndex.Add(I);
+      try
+        if AArray.Types[I] = jdtObject then
+        begin
+          RenderInFrame(AArray.O[I], AChildren);
+        end
+        else
+        begin
+          var LFrame := TJsonObject.Create;
+          try
+            if AArray.Types[I] <> jdtArray then
+            begin
+              LFrame.S['.'] := AArray.S[I];
+            end
+            else
+            begin
+              LFrame.S['.'] := '';
+            end;
+
+            RenderInFrame(LFrame, AChildren);
+          finally
+            LFrame.Free;
+          end;
+        end;
+      finally
+        AIndex.Delete(AIndex.Count - 1);
+      end;
+    end;
+  end;
+
+  function Resolve(const AName: string; out AOwner: TJsonObject; out AKey: string): Boolean;
+  begin
+    Result := False;
+    AOwner := nil;
+    AKey := '';
+    var LParts := AName.Split(['.']);
+    for var I := AStack.Count - 1 downto 0 do
+    begin
+      if AStack[I].Contains(LParts[0]) then
+      begin
+        AOwner := AStack[I];
+        Break;
+      end;
+    end;
+
+    if not Assigned(AOwner) then
+    begin
+      Exit;
+    end;
+
+    for var J := 0 to High(LParts) - 1 do
+    begin
+      if AOwner.Types[LParts[J]] <> jdtObject then
+      begin
+        Exit;
+      end;
+
+      AOwner := AOwner.O[LParts[J]];
+    end;
+
+    AKey := LParts[High(LParts)];
+    Result := True;
+  end;
+
+begin
+  if ADepth > MAX_RENDER_DEPTH then
+  begin
+    raise Exception.Create(SRes(@STemplateRenderRecursionDepthExceeded, [MAX_RENDER_DEPTH]));
+  end;
+
+  for var LNode in ANodes do
+  begin
+    case LNode.FKind of
+      tnkText:
+        ASB.Append(LNode.FText);
+
+      tnkVar:
+        // 주의: @lang_key 는 이스케이프하지 않는다(언어 파일에 마크업을 둘 수 있게 — 옛 core).
+        if LNode.FText.StartsWith('@') and (LNode.FText <> '@index') then
+        begin
+          ASB.Append(Lookup(AStack, AIndex, LNode.FText));
+        end
+        else
+        begin
+          ASB.Append(EscapeHtml(Lookup(AStack, AIndex, LNode.FText)));
+        end;
+
+      tnkRawVar:
+        ASB.Append(Lookup(AStack, AIndex, LNode.FText));
+
+      tnkSection:
+        begin
+          var LOwner: TJsonObject;
+          var LKey: string;
+          if Resolve(LNode.FText, LOwner, LKey) then
+          begin
+            case LOwner.Types[LKey] of
+              jdtArray:
+                RenderArray(LOwner.A[LKey], LNode.FChildren, False);
+              jdtObject:
+                RenderInFrame(LOwner.O[LKey], LNode.FChildren);
+            else
+              if IsTruthyName(AStack, LNode.FText) then
+              begin
+                RenderChild(LNode.FChildren);
+              end;
+            end;
+          end;
+        end;
+
+      tnkInverted:
+        if not IsTruthyName(AStack, LNode.FText) then
+        begin
+          RenderChild(LNode.FChildren);
+        end;
+
+      tnkIf:
+        if IsTruthyName(AStack, LNode.FText) then
+        begin
+          RenderChild(LNode.FChildren);
+        end
+        else
+        begin
+          RenderChild(LNode.FElseChildren);
+        end;
+
+      tnkUnless:
+        if not IsTruthyName(AStack, LNode.FText) then
+        begin
+          RenderChild(LNode.FChildren);
+        end
+        else
+        begin
+          RenderChild(LNode.FElseChildren);
+        end;
+
+      tnkEach:
+        begin
+          var LOwner: TJsonObject;
+          var LKey: string;
+          if Resolve(LNode.FText, LOwner, LKey) and (LOwner.Types[LKey] = jdtArray) then
+          begin
+            RenderArray(LOwner.A[LKey], LNode.FChildren, True);
+          end;
+        end;
+
+      tnkPartial:
+        begin
+          var LProgram := PartialProgram(LNode.FText);
+          if Assigned(LProgram) then
+          begin
+            RenderNodes(LProgram, AStack, AIndex, ASB, ADepth + 1);
+          end;
+        end;
+    end;
+  end;
+end;
+
+function TTemplate.RenderProgram(const AProgram: TTemplateProgram; const AData: TJsonObject): string;
+begin
+  var LStack := TList<TJsonObject>.Create;
+  var LIndex := TList<Integer>.Create;
+  var LSB := TStringBuilder.Create;
+  var LEmpty: TJsonObject := nil;
+  try
+    if Assigned(AData) then
+    begin
+      LStack.Add(AData);
+    end
+    else
+    begin
+      LEmpty := TJsonObject.Create;
+      LStack.Add(LEmpty);
+    end;
+
+    RenderNodes(AProgram, LStack, LIndex, LSB, 0);
+    Result := LSB.ToString;
+  finally
+    LEmpty.Free;
+    LSB.Free;
+    LIndex.Free;
+    LStack.Free;
+  end;
+end;
+
+function TTemplate.ResolvePath(const AName: string): string;
+begin
+  var LFile := AName;
+  if ExtractFileExt(LFile) = '' then
+  begin
+    LFile := LFile + FExt;
+  end;
+
+  if FViewsDir <> '' then
+  begin
+    Result := TPath.Combine(FViewsDir, LFile);
+  end
+  else
+  begin
+    Result := LFile;
+  end;
+end;
+
+{ 메일 헤더 값 — ASCII 가 아니면 RFC 2047 인코딩(=?UTF-8?B?…?=)으로 싼다.
+  주의: 그대로 쓰면 한글 제목이 메일 프로그램에서 깨지고, ASCII 로 저장하는 MHT 에서는 「???」 가 됐다. }
+function MailHeaderText(const AText: string): string;
+begin
+  for var C in AText do
+  begin
+    if Ord(C) > 127 then
+    begin
+      Exit('=?UTF-8?B?' + TNetEncoding.Base64String.Encode(UTF8Encode(AText)) + '?=');
+    end;
+  end;
+
+  Result := AText;
+end;
+
+{ RFC 5322 날짜 — 영어 요일·달 이름과 실제 UTC 오프셋.
+  주의: 로캘 서식(ddd·mmm)이면 한국어 Windows 에서 「화, 24 11월」 이 되어 날짜로 읽히지 않았고, 현지 시각에 +0000 을
+  붙여 9시간 어긋났다. }
+function MailDateText(const AWhen: TDateTime): string;
+const
+  DAYS: array[1..7] of string = ('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+  MONTHS: array[1..12] of string = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct',
+    'Nov', 'Dec');
+begin
+  var LOffset := Round(TTimeZone.Local.GetUtcOffset(AWhen).TotalMinutes);
+  var LSign := '+';
+  if LOffset < 0 then
+  begin
+    LSign := '-';
+    LOffset := -LOffset;
+  end;
+
+  Result := Format('%s, %.2d %s %.4d %s %s%.2d%.2d', [DAYS[DayOfWeek(AWhen)], DayOf(AWhen), MONTHS[MonthOf(AWhen)],
+    YearOf(AWhen), FormatDateTime('hh:nn:ss', AWhen), LSign, LOffset div 60, LOffset mod 60]);
+end;
+
+class procedure TTemplate.SaveToEml(const APath, AHtmlBody: string; const AFrom, ATo, ASubject, ACc: string);
+begin
+  var LBoundary := '----=_Part_' + FormatDateTime('yyyymmddhhnnsszzz', Now);
+
+  var LSb := TStringBuilder.Create;
+  try
+    LSb.AppendFormat('From: %s', [AFrom]);
+    LSb.AppendLine;
+    LSb.AppendFormat('To: %s', [ATo]);
+    LSb.AppendLine;
+    if ACc <> '' then
+    begin
+      LSb.AppendFormat('Cc: %s', [ACc]);
+      LSb.AppendLine;
+    end;
+
+    LSb.AppendFormat('Subject: %s', [MailHeaderText(ASubject)]);
+    LSb.AppendLine;
+    LSb.AppendLine('MIME-Version: 1.0');
+    LSb.AppendFormat('Content-Type: multipart/alternative; boundary="%s"', [LBoundary]);
+    LSb.AppendLine;
+    LSb.AppendFormat('Date: %s', [MailDateText(Now)]);
+    LSb.AppendLine;
+    LSb.AppendLine;
+
+    // 평문 파트(간이 태그 제거)
+    LSb.AppendFormat('--%s', [LBoundary]);
+    LSb.AppendLine;
+    LSb.AppendLine('Content-Type: text/plain; charset="utf-8"');
+    LSb.AppendLine('Content-Transfer-Encoding: 8bit');
+    LSb.AppendLine;
+
+    var LPlain := AHtmlBody;
+    var LTagPos := Pos('<', LPlain);
+    while LTagPos > 0 do
+    begin
+      var LTagEnd := Pos('>', LPlain, LTagPos);
+      if LTagEnd = 0 then
+      begin
+        Break;
+      end;
+
+      Delete(LPlain, LTagPos, LTagEnd - LTagPos + 1);
+      LTagPos := Pos('<', LPlain);
+    end;
+
+    LPlain := LPlain.Replace('&amp;', '&').Replace('&lt;', '<')
+      .Replace('&gt;', '>').Replace('&quot;', '"').Replace('&#39;', '''');
+    LSb.AppendLine(LPlain);
+    LSb.AppendLine;
+
+    // HTML 파트
+    LSb.AppendFormat('--%s', [LBoundary]);
+    LSb.AppendLine;
+    LSb.AppendLine('Content-Type: text/html; charset="utf-8"');
+    LSb.AppendLine('Content-Transfer-Encoding: 8bit');
+    LSb.AppendLine;
+    LSb.AppendLine(AHtmlBody);
+    LSb.AppendLine;
+
+    LSb.AppendFormat('--%s--', [LBoundary]);
+    LSb.AppendLine;
+
+    TFile.WriteAllText(APath, LSb.ToString, TEncoding.UTF8);
+  finally
+    LSb.Free;
+  end;
+end;
+
+class procedure TTemplate.SaveToHtml(const APath, AHtml: string);
+begin
+  TFile.WriteAllText(APath, AHtml, TEncoding.UTF8);
+end;
+
+class procedure TTemplate.SaveToMht(const APath, AHtml, ASubject: string);
+begin
+  var LBoundary := '----=_NextPart_' + FormatDateTime('yyyymmddhhnnsszzz', Now);
+  var LLocation := 'file:///' + APath.Replace('\', '/');
+
+  var LSb := TStringBuilder.Create;
+  try
+    LSb.AppendLine('MIME-Version: 1.0');
+    LSb.AppendFormat('Content-Type: multipart/related; boundary="%s"', [LBoundary]);
+    LSb.AppendLine;
+    if ASubject <> '' then
+    begin
+      LSb.AppendFormat('Subject: %s', [MailHeaderText(ASubject)]);
+      LSb.AppendLine;
+    end;
+
+    LSb.AppendLine;
+    LSb.AppendFormat('--%s', [LBoundary]);
+    LSb.AppendLine;
+    LSb.AppendLine('Content-Type: text/html; charset="utf-8"');
+    LSb.AppendLine('Content-Transfer-Encoding: quoted-printable');
+    LSb.AppendFormat('Content-Location: %s', [LLocation]);
+    LSb.AppendLine;
+    LSb.AppendLine;
+
+    // Quoted-printable 인코딩
+    var LBytes := TEncoding.UTF8.GetBytes(AHtml);
+    var LLine := '';
+    for var LIdx := 0 to Length(LBytes) - 1 do
+    begin
+      var LB := LBytes[LIdx];
+      if (LB >= 33) and (LB <= 126) and (LB <> Ord('=')) then
+      begin
+        LLine := LLine + Chr(LB);
+      end
+      else
+      if (LB = 32) or (LB = 9) then
+      begin
+        LLine := LLine + Chr(LB);
+      end
+      else
+      if LB = 13 then
+      begin
+        Continue;
+      end
+      else
+      if LB = 10 then
+      begin
+        LSb.AppendLine(LLine);
+        LLine := '';
+        Continue;
+      end
+      else
+      begin
+        LLine := LLine + Format('=%2.2X', [LB]);
+      end;
+
+      if Length(LLine) > 72 then
+      begin
+        // 주의: QP '=XX' 삼중자가 72자 소프트 개행에 갈리지 않게 자르는 자리를 앞당긴다
+        //   (인코더가 만드는 '=' 는 언제나 '=XX' 의 시작이다).
+        var LCut := 72;
+        if LLine[LCut] = '=' then
+        begin
+          Dec(LCut);
+        end
+        else
+        if LLine[LCut - 1] = '=' then
+        begin
+          Dec(LCut, 2);
+        end;
+
+        LSb.Append(Copy(LLine, 1, LCut));
+        LSb.AppendLine('=');
+        LLine := Copy(LLine, LCut + 1, Length(LLine));
+      end;
+    end;
+
+    if LLine <> '' then
+    begin
+      LSb.AppendLine(LLine);
+    end;
+
+    LSb.AppendLine;
+    LSb.AppendFormat('--%s--', [LBoundary]);
+    LSb.AppendLine;
+
+    TFile.WriteAllText(APath, LSb.ToString, TEncoding.ASCII);
+  finally
+    LSb.Free;
+  end;
+end;
+
+procedure TTemplate.SetArray(const AKey: string; const AValues: array of string);
+begin
+  var LArr := FData.A[AKey];
+  LArr.Clear;
+  for var LVal in AValues do
+  begin
+    LArr.Add(LVal);
+  end;
+end;
+
+procedure TTemplate.SetBool(const AKey: string; AValue: Boolean);
+begin
+  FData.B[AKey] := AValue;
+end;
+
+procedure TTemplate.SetDataFromJson(const AJson: string);
+begin
+  // 주의: 기반형으로 파싱한 뒤 타입을 본다 — 루트가 배열이면 'as TJsonObject' 가 EInvalidCast 를 던지며
+  //   파싱한 객체를 누수시킨다.
+  var LParsed := TJsonBaseObject.Parse(AJson);
+  if not (LParsed is TJsonObject) then
+  begin
+    LParsed.Free;
+    raise Exception.Create(SRes(@STemplateSetDataFromJsonRootNotObject));
+  end;
+
+  if FOwnsData then
+  begin
+    FData.Free;
+  end;
+
+  FData := TJsonObject(LParsed);
+  FOwnsData := True;
+end;
+
+procedure TTemplate.SetInt(const AKey: string; AValue: Int64);
+begin
+  FData.L[AKey] := AValue;
+end;
+
+procedure TTemplate.SetList(const AKey: string; const AItems: TArray<TTemplateVars>);
+begin
+  var LArr := FData.A[AKey];
+  LArr.Clear;
+  for var LItem in AItems do
+  begin
+    var LObj := LArr.AddObject;
+    for var LPair in LItem do
+    begin
+      LObj.S[LPair.Key] := LPair.Value;
+    end;
+  end;
+end;
+
+procedure TTemplate.SetVar(const AKey, AValue: string);
+begin
+  FData.S[AKey] := AValue;
+end;
+
+procedure TTemplate.SetVars(const APairs: array of string);
+begin
+  var I := 0;
+  while I < Length(APairs) - 1 do
+  begin
+    FData.S[APairs[I]] := APairs[I + 1];
+    Inc(I, 2);
+  end;
+end;
+{$ENDREGION}
+
+end.

@@ -131,7 +131,7 @@ procedure SCRegisterDefaultRichTextRenderer(const ARenderer: IRichTextRenderer);
 ///   쓸 렌더러. 엔진이 등록돼 있으면 그것, 아니면 <b>내장 경량 span 엔진</b>입니다.
 /// </summary>
 /// <remarks>
-///   주의: <b>사실상 nil 이 아니다.</b> 기본 구현(<c>SCHtmlText</c> 의 span 엔진)이 깔려
+///   주의: <b>사실상 nil 이 아니다.</b> 기본 구현(<c>Vcl.HtmlText</c> 의 span 엔진)이 깔려
 ///   있어, FBHtml 을 안 쓰는 앱에서도 굵게·색이 사라지지 않는다.
 ///   <para>주의: 그래도 <b>nil 검사는 남긴다</b> — 정적 링크 앱이 이 유닛을 통째로 걷어내는
 ///   경우가 이론상 남아 있다.</para>
@@ -155,17 +155,17 @@ implementation
 uses
   System.SysUtils,
   System.Generics.Collections,
-  SCHtmlText;
+  Vcl.HtmlText;
 {$ENDREGION}
 
 type
   /// <summary>
-  ///   <c>SCHtmlText</c> 의 경량 span 엔진으로 조각을 재고 그리는 <b>기본</b> 렌더러.
+  ///   <c>Vcl.HtmlText</c> 의 경량 span 엔진으로 조각을 재고 그리는 <b>기본</b> 렌더러.
   /// </summary>
   /// <remarks>
   ///   주의: <b>왜 계약과 같은 유닛에 있나</b> — 링크를 보장하려는 것이다. 따로 유닛을 두면
   ///   정적 링크 앱이 그 유닛을 <b>이름으로 부르지 않아</b> 링커가 걷어내고, 그러면
-  ///   기본 구현이 조용히 사라진다(<c>SCExceptionDialog.Html</c> 이 그 함정을 적고 있다).
+  ///   기본 구현이 조용히 사라진다(<c>Vcl.ExceptionDialog.Html</c> 이 그 함정을 적고 있다).
   ///   계약 안에 두면 <b>계약을 쓰는 것 자체가</b> 기본 구현을 끌고 온다.
   ///   <para>주의: 엔진(<c>FBHtml</c>)이 있으면 그쪽이 이긴다 — 이것은 <b>바닥</b>이다.</para>
   /// </remarks>
@@ -269,7 +269,7 @@ begin
     Exit;
   end;
 
-  { DrawSpans 가 ARect.Width 로 스스로 접는다(SCHtmlText:905) — 여기서 또 접지 않는다. }
+  { DrawSpans 가 ARect.Width 로 스스로 접는다(Vcl.HtmlText:905) — 여기서 또 접지 않는다. }
   THtmlRenderer.DrawSpans(AD2D, ParseCached(AHtml, AStyle.DefaultColor), ARect,
     AStyle.FontName, AStyle.FontSize, AStyle.MonoFontName);
 end;

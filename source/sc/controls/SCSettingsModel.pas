@@ -193,7 +193,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 { TSettingField }

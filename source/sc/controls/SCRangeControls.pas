@@ -13,15 +13,15 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.ExtCtrls,   { TTimer — −/+ 를 누르고 있는 동안의 되풀이 }
-  SCAnimEngine,   // TAnimHandle — 값 이동 트랙을 붙잡아 둔다
-  SCAnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
-  SCBalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
+  Vcl.AnimEngine,   // TAnimHandle — 값 이동 트랙을 붙잡아 둔다
+  Vcl.AnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
+  Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
   SCBase,
   SCDirect2D,
   SCHintWindow,
   SCScrollBarRenderer,
-  SCScrollController,
-  SCSliderDecor,   { 슬라이더 장식 어휘 — TRangeSlider 와 공유 }
+  Vcl.ScrollController,
+  Vcl.SliderDecor,   { 슬라이더 장식 어휘 — TRangeSlider 와 공유 }
   SCUIAProvider,
   SCUIAutomation,
   SCColor;
@@ -294,7 +294,7 @@ type
     FTrackColor: TColor;
     FTrackHeight: Integer;    // 96DPI 논리 px
 
-    { 장식(제목·현재값·±버튼·눈금) — TRangeSlider 와 같은 어휘. SCSliderDecor 가 렌더한다. }
+    { 장식(제목·현재값·±버튼·눈금) — TRangeSlider 와 같은 어휘. Vcl.SliderDecor 가 렌더한다. }
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
     FCaptionPos: TSliderCaptionPos;

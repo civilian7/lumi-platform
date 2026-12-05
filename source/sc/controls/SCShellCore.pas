@@ -15,7 +15,7 @@ uses
   Winapi.ActiveX,
   Winapi.CommCtrl,
   Vcl.Shell.ShellCtrls,
-  SCAsync,
+  System.Async,
   SCDirect2D;
 {$ENDREGION}
 
@@ -214,7 +214,7 @@ uses
   System.Generics.Defaults,
   SCLog,
   SCUtils,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 function SystemImageList(ALarge: Boolean): HIMAGELIST;

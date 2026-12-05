@@ -128,8 +128,8 @@ implementation
 uses
   System.IOUtils,
   Vcl.Clipbrd,
-  SCWic,
-  SCLang,
+  Vcl.Wic,
+  Vcl.Lang,
   SCStyle,
   SCTheme;
 {$ENDREGION}

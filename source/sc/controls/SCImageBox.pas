@@ -438,14 +438,14 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLang,
+  Vcl.Lang,
   System.Math,
   Vcl.Forms,
   Vcl.Clipbrd,
   Vcl.Dialogs,
   SCDialogs,
-  SCImage,
-  SCImage.Types,
+  Vcl.Image,
+  Vcl.Image.Types,
   SCHttp.Client,
   SCLog,
   SCStyle,
@@ -470,7 +470,7 @@ end;
 
 { FBGraphics 코어(IImage)로 이미지를 디코드해 BGRA8 버퍼로 추출. AFitW/H>0 이면 맞춤 리사이즈.
   APremultiply=True 면 D2D 렌더용 premultiplied, False 면 straight alpha 원본 그대로 반환.
-  코어 TSCImage 는 유닛 한정(SCImage.TSCImage) — 본 유닛의 TSCImage(컨트롤)와 구분. }
+  코어 TSCImage 는 유닛 한정(Vcl.Image.TSCImage) — 본 유닛의 TSCImage(컨트롤)와 구분. }
 function ExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer; APremultiply: Boolean = True): Boolean;
 begin
@@ -573,7 +573,7 @@ begin
 
   try
     // straight alpha 로 보관 — ExportToFile/CopyToClipboard 가 원본 픽셀을 그대로 쓴다
-    if ExtractBgra(SCImage.TSCImage.FromBytes(FData), 0, 0, FBgra, FImgW, FImgH, False) then
+    if ExtractBgra(Vcl.Image.TSCImage.FromBytes(FData), 0, 0, FBgra, FImgW, FImgH, False) then
     begin
       FInfoText := Format('%s  %dx%d  %s',
         [DetectFileType(FData), FImgW, FImgH, FormatHumanBytes(Length(FData))]);
@@ -1013,7 +1013,7 @@ begin
   var LStream := TMemoryStream.Create;
   try
     try
-      var LImg := SCImage.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
+      var LImg := Vcl.Image.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
       LImg.SaveToStream(LStream, ifPNG);
 
       LStream.Position := 0;
@@ -1521,7 +1521,7 @@ begin
 
   { FBGraphics 코어: BGRA 버퍼 → IImage → 확장자 형식(ifAuto)으로 인코딩 }
   try
-    var LImg := SCImage.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
+    var LImg := Vcl.Image.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
     LImg.SaveToFile(AFileName, ifAuto, AQuality);
     Result := True;
   except
@@ -1934,7 +1934,7 @@ begin
   try
     if LSource.Kind = okFile then
     begin
-      LImg := SCImage.TSCImage.FromFile(LSource.Path);
+      LImg := Vcl.Image.TSCImage.FromFile(LSource.Path);
     end
     else
     begin
@@ -1949,7 +1949,7 @@ begin
         Exit;
       end;
 
-      LImg := SCImage.TSCImage.FromBytes(LFetchData);
+      LImg := Vcl.Image.TSCImage.FromBytes(LFetchData);
     end;
 
     if (LImg = nil) or LImg.IsEmpty then

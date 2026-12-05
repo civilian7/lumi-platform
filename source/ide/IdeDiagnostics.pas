@@ -6,11 +6,11 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.Timers,
-  Net.Json, SCJson, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.Timers,
+  Net.Json, SCJson, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeTypes;
+  System.Consts.Core, IdeTypes;
 {$ENDREGION}
 
 type
@@ -19,7 +19,7 @@ type
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.Forms.TForm;
     { Error Insight: the check after typing stops, one at a time; the errors it found }
-    InsightTimer: UI.Timers.TTimer;
+    InsightTimer: Vcl.Timers.TTimer;
     InsightRunning: Boolean;
     InsightErrors: Integer;
     { the last check's diagnostics (lumi check, a build) with the folder they name files in and where that
@@ -55,10 +55,10 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
-  UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, SCLang, Insight.Syntax, Insight.Inspections, Insight.Outline,
-  SCBar, SCBase, SCDock.Types, SCButtons, SCLabels, SCInspector.Rtti, SCTheme, TextEditor.KeyCommands, SCDirect2D,
-  SCHttp.Client, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
+  UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
+  SCBar, SCBase, Vcl.Dock.Types, SCButtons, SCLabels, Vcl.Inspector.Rtti, SCTheme, Vcl.TextEditor.KeyCommands, SCDirect2D,
+  SCHttp.Client, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
 type

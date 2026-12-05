@@ -13,7 +13,7 @@ uses
   System.Generics.Collections,
   Winapi.D2D1,
   Vcl.Controls,
-  SCAsync,
+  System.Async,
   SCShellCore,
   SCListView;
 {$ENDREGION}
@@ -230,7 +230,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCBase,
-  SCLang,
+  Vcl.Lang,
   System.SysUtils,
   System.StrUtils,
   System.IOUtils,

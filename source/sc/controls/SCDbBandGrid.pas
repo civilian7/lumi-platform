@@ -18,9 +18,9 @@ uses
   Winapi.Windows,
   Vcl.Controls,
   Data.DB,
-  SCBandGrid,
+  Vcl.BandGrid,
   SCGrid,
-  SCGridDataBinder;
+  Vcl.GridDataBinder;
 {$ENDREGION}
 
 type

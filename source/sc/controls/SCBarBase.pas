@@ -687,7 +687,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCStyle,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 {$REGION 'SCCopyPublished'}

@@ -9,14 +9,14 @@ interface
 uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
   Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.Controls, UI.Graphics,
-  UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Designer, UI.Timers, Net.Json, SCJson, SCTreeView, SCMemo, SCListBox,
-  SCPageControl, SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, Insight.Outline, SCTabSet,
-  SCInspector, SCInspector.Editors, SCInspector.Types, SCBar, SCTerminal, TextEditor.SCCodeEditor,
-  TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, SCStatusBar, SCImageBox,
-  LumiPe, SCRadioGroup, SCActionTargets, SCCheckControls, Insight.Docs, Insight.Diagram, SCMermaid,
+  UI.Forms, UI.StdCtrls, UI.ExtCtrls, Vcl.Designer, Vcl.Timers, Net.Json, SCJson, SCTreeView, SCMemo, SCListBox,
+  SCPageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, SCPanel, SCComboBox, SCEdit, Insight.Outline, Vcl.Tabs,
+  Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, SCBar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, SCStatusBar, SCImageBox,
+  LumiPe, SCRadioGroup, SCActionTargets, SCCheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
@@ -360,7 +360,7 @@ type
     Palette: TIdeToolPalette;
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
     StatusBar: TStatusBar;
-    StatusTimer: UI.Timers.TTimer;
+    StatusTimer: Vcl.Timers.TTimer;
     { the user overrides' earlier values (NAME=value) while a started program inherits them }
     SavedEnvironment: TArray<string>;
     NavBars: TArray<TNavBar>;
@@ -566,7 +566,7 @@ type
     procedure UpdateStatus(Sender: TObject);
     { a development tool's tabs: flat and low (SC's default is a business application's) }
     procedure ApplyTabLook(AParent: TWinControl);
-    { the IDE's open API: commands with arguments, for other programs (UI.CommandServer) }
+    { the IDE's open API: commands with arguments, for other programs (Vcl.CommandServer) }
     procedure RegisterApiCommands;
     { editor.bookmark.toggle.N / goto.N, and editor.encoding.* - one call each, so each closure has its own value }
     procedure RegisterBookmarkCommands(ANumber: Integer);
@@ -930,7 +930,7 @@ function ConstParameterList(const AHeader: string): string;
 function IsTypeOrDescendant(const AContext: TCodeContext; const ATypeName, AOwner: string): Boolean;
 function ChainBefore(const ALine: string; AStop: Integer): string;
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
-{ an IDE event (UI.Events) with its data as name, value pairs: EmitEvent('module.saved', ['path', FileName]) }
+{ an IDE event (Vcl.Events) with its data as name, value pairs: EmitEvent('module.saved', ['path', FileName]) }
 procedure EmitEvent(const AName: string; const APairs: array of const);
 function ClickWith(const AValue: string; const AAction: TProc<string>): TMenuClickEvent;
 function JsonQuote(const AText: string): string;
@@ -994,12 +994,12 @@ uses
   { first: its names (TStyleSheet ...) do not hide UI.Styles' }
   SCStyle,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
-  Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, UI.IdeServices, UI.Clipboard, UI.FormFile, UI.CommandServer, UI.Events,
-  SCTabStyleRenderer, SCBase, SCDock.Types, SCButtons, SCSpinEdit, SCLabels, Insight.Lexer, SCInspector.Rtti, SCLang,
-  SCTheme, SCDirect2D, SCInputDialog, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector, SCInspector.Dialogs, SCActionList, Insight.Format,
-  SCMarkdownViewer, SCProcess,
-  SCHttp.Client, TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, TextEditor.CodeFolding.Ranges, IdeStrings,
+  Win32.UI.Shell, UI.Dialogs, UI.Commands, UI.Styles, Vcl.IdeServices, UI.Clipboard, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
+  SCTabStyleRenderer, SCBase, Vcl.Dock.Types, SCButtons, Vcl.Samples.Spin, SCLabels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
+  SCTheme, SCDirect2D, SCInputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
+  Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, SCActionList, Insight.Format,
+  Vcl.MarkdownViewer, System.Process,
+  SCHttp.Client, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
 
@@ -1228,11 +1228,11 @@ begin
   GitBranchPanel.MinWidth := 120;
   StatusBar.OnContextPopup := StatusContextPopup;
   CodeInsight.Outlines := TOutlineCache.Create;
-  Diagnostics.InsightTimer := UI.Timers.TTimer.Create(Self);
+  Diagnostics.InsightTimer := Vcl.Timers.TTimer.Create(Self);
   Diagnostics.InsightTimer.Interval := 1500;
   Diagnostics.InsightTimer.Enabled := False;
   Diagnostics.InsightTimer.OnTimer := Diagnostics.InsightTick;
-  StatusTimer := UI.Timers.TTimer.Create(Self);
+  StatusTimer := Vcl.Timers.TTimer.Create(Self);
   StatusTimer.Interval := 200;
   StatusTimer.OnTimer := UpdateStatus;
 
@@ -1563,7 +1563,7 @@ begin
   Debugging.DebugBreakpoints := TStringList.Create;
   Debugging.DebugBreakpoints.CaseSensitive := False;
   Debugging.DebugEvents := TThreadList.Create;
-  Debugging.DebugTimer := UI.Timers.TTimer.Create(Self);
+  Debugging.DebugTimer := Vcl.Timers.TTimer.Create(Self);
   Debugging.DebugTimer.Interval := 50;
   Debugging.DebugTimer.OnTimer := Debugging.DebugTick;
   Debugging.DebugTimer.Enabled := True;
@@ -9379,8 +9379,8 @@ begin
     Lines.LoadFromFile(MainFile, TEncoding.UTF8);
     var Text := LowerCase(Lines.Text);
     var Needed: TArray<string> := [AUnitName];
-    if not Text.Contains('ui.formfile') then
-      Needed := ['UI.FormFile'] + Needed;
+    if not Text.Contains('vcl.formfile') then
+      Needed := ['Vcl.FormFile'] + Needed;
     { the uses clause after "program X;" - or a new one }
     var UsesLine := -1;
     var ProgramLine := -1;
@@ -9530,7 +9530,7 @@ begin
   WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.ExtCtrls', 'Vcl.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
@@ -9553,7 +9553,7 @@ begin
   WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.ExtCtrls', 'Vcl.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +

@@ -17,7 +17,7 @@ uses
   Vcl.Controls,
   Data.DB,
   SCGrid,
-  SCTreeList;
+  Vcl.TreeList;
 {$ENDREGION}
 
 type
@@ -141,9 +141,9 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDataSetBinding,
+  Vcl.DataSetBinding,
   SCGlyphs,   // cgsChecked — 노드 체크 상태 판정(TCheckGlyphState)
-  SCLang,
+  Vcl.Lang,
   SCLog;
 {$ENDREGION}
 

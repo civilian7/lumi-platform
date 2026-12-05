@@ -11,7 +11,7 @@
 
 uses
   SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls,
-  TextEditor.SCCodeEditor;
+  Vcl.TextEditor.CodeEditor;
 
 const
   Source =

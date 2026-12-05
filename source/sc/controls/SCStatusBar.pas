@@ -22,13 +22,13 @@ uses
   SCBase,
   SCBarBase,
   SCBlink,
-  SCLang,  { SLangDef — 대기 문구는 번역 대상 }
+  Vcl.Lang,  { SLangDef — 대기 문구는 번역 대상 }
   SCButtons,        { TButton — spkZoom 의 「100%」 단추 }
   SCPanel,          { TPanel — spkZoom 이 컨트롤 둘을 담는 판 }
   SCRangeControls,  { TSlider · TProgressBar — spkZoom · spkProgress 가 담는 컨트롤 }
-  SCSliderDecor,    { TSliderValuePos — svpDrag(끄는 동안에만 값 말풍선) }
+  Vcl.SliderDecor,    { TSliderValuePos — svpDrag(끄는 동안에만 값 말풍선) }
   SCLog,   { TLogEntry/TLogLevels — LogFollow 프로퍼티 타입 }
-  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
+  System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
   SCTheme,
   SCDirect2D,
   SCUIAProvider,

@@ -15,14 +15,14 @@
 uses
   System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows,
   Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.Controls, UI.Commands, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls,
-  UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer, UI.IdeServices, UI.Clipboard,
-  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, SCInspector.Editors, SCInspector.Rtti, SCLang, SCBar, SCActionList, SCTerminal,
-  TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.KeyCommands, SCDirect2D, SCStatusBar,
-  SCBar.Popup, SCMermaid, LumiPe, SCHttp.Client,
+  UI.ExtCtrls, UI.Icons, UI.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, UI.Clipboard,
+  SCBase, SCJson, SCButtons, SCLabels, SCHintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, SCBar, SCActionList, Vcl.Terminal,
+  Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, SCDirect2D, SCStatusBar,
+  SCBar.Popup, Vcl.Mermaid, LumiPe, SCHttp.Client,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls, SCResStrings.Controls.Widgets,
-  SCResStrings.Controls.Grid, SCResStrings.Inspector, IdeSplash, IdeStrings, IdeApiDefs, IdeMenus, IdeShell, IdeSelfTest;
+  System.Consts.Core, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
+  Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeSplash, IdeStrings, IdeApiDefs, IdeMenus, IdeShell, IdeSelfTest;
 {$ENDREGION}
 
 var

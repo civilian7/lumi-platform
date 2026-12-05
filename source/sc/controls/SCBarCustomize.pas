@@ -26,7 +26,7 @@ uses
   SCBarContainer,
   SCButtons,
   SCForm,
-  SCHtmlText,       { HtmlTextToPlain — 힌트는 마크업이라 그대로 낼 수 없다 }
+  Vcl.HtmlText,       { HtmlTextToPlain — 힌트는 마크업이라 그대로 낼 수 없다 }
   SCListBox,
   SCTheme;          { cdCompact — 밀도 }
 {$ENDREGION}
@@ -85,11 +85,11 @@ uses
   System.SysUtils,
   System.UITypes,
   Vcl.Forms,
-  SCCommonStrings,
-  SCDialogFooter,
+  System.CommonStrings,
+  Vcl.DialogFooter,
   SCLabels,
   SCPanel,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 const

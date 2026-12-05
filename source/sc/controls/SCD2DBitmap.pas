@@ -143,9 +143,9 @@ implementation
 uses
   System.IOUtils,
   Winapi.DxgiFormat,
-  SCLang,
+  Vcl.Lang,
   SCLog,
-  SCWic;
+  Vcl.Wic;
 {$ENDREGION}
 
 { 파일 기반 IStream 생성 (PNG 내보내기용). WIC 의 InitializeFromFilename 은 파일이 없을 때

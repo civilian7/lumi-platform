@@ -1,4 +1,4 @@
-unit IdeExtensionApi;
+﻿unit IdeExtensionApi;
 
 { The open API's eighth stage (ToolsAPI v2): what extends the IDE - plugins (a library with IdePluginRegister:
   loaded, unloaded, listed), new item wizards and the object repository, the options (the IDE's by key, the
@@ -40,7 +40,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCJson, Net.Json, UI.Commands, UI.Events, UI.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp, IdeMenus;
+  SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices, IdeShell, IdeOptions, IdeSettings, IdeHelp, IdeMenus;
 {$ENDREGION}
 
 type

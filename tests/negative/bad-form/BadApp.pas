@@ -1,9 +1,9 @@
-program BadApp;
+﻿program BadApp;
 
 {$APPTYPE GUI}
 
 uses
-  UI.Forms, UI.FormFile, BadForm;
+  UI.Forms, Vcl.FormFile, BadForm;
 
 begin
   Application.Initialize;

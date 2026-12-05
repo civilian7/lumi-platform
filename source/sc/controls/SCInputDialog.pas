@@ -16,8 +16,8 @@ uses
   SCLabels,
   SCEdit,
   SCMemo,
-  SCScrollController,
-  SCDialogFooter,
+  Vcl.ScrollController,
+  Vcl.DialogFooter,
   SCForm,
   SCPanel,
   SCTheme;
@@ -224,9 +224,9 @@ begin
     그 줄어든 만큼 <b>컨트롤 높이에서</b> 빼 간다 — 메모가 짧아지고 아래에 빈 띠가
     남는다.
     주의: 확인/취소를 직접 놓지 않는다. 폭·자리·기본 버튼 지정·탭 순서·밀도 대응은 모두
-    <see cref="SCDialogFooter.TDialogFooter"/> 의 몫이다 — 손으로 놓으면 밀도가 바뀌거나
+    <see cref="Vcl.DialogFooter.TDialogFooter"/> 의 몫이다 — 손으로 놓으면 밀도가 바뀌거나
     번역이 길어질 때 이 창만 어긋난다.
-    소유자가 TWinControl 이면 생성자가 Parent 까지 잡는다(SCDialogFooter 규약). }
+    소유자가 TWinControl 이면 생성자가 Parent 까지 잡는다(Vcl.DialogFooter 규약). }
   FFooter := TDialogFooter.Create(ContentPanel, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 

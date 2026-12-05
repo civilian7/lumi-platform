@@ -630,12 +630,12 @@ report.obQueries=Queries
 # Stage 2 Task 1 — closure A-path keys missing from the translation file.
 # ----------------------------------------------------------------------
 
-# Common dialog buttons(SCSettingsForm)
+# Common dialog buttons(Vcl.SettingsForm)
 btn.ok=&OK
 btn.cancel=&Cancel
 btn.close=&Close
 
-# Busy indicator(SCBusy)
+# Busy indicator(Vcl.Busy)
 busy.cancel=Cancel
 busy.cancelling=Cancelling...
 
@@ -650,7 +650,7 @@ caption.minimize=Minimize
 caption.restore=Restore Down
 caption.theme=Change Theme
 
-# Command palette(SCCaptionBar)
+# Command palette(Vcl.TitleBarCtrls)
 cmd.command_palette=Command Palette (F11)
 
 # Color dialog(SCColorDialog)
@@ -665,7 +665,7 @@ color.green=&Green:
 color.blue=Bl&ue:
 color.add=&Add to Custom Colors
 
-# File dialogs(SCDialogService·SCButtonEdit)
+# File dialogs(SCDialogService·Vcl.ButtonEdit)
 dialog.filter.all=All Files
 dialog.select_folder=Select Folder
 
@@ -682,7 +682,7 @@ font.preview=Sample
 font.style.bolditalic=Bold Italic
 font.style.regular=Regular
 
-# Grid(SCGrid·SCGridFilter·SCGridFilterBuilder·SCGridFilterBuilderDlg)
+# Grid(SCGrid·Vcl.GridFilter·Vcl.GridFilterBuilder·Vcl.GridFilterBuilderDlg)
 grid.edit.invalid=The value is not valid.
 grid.empty=No data to display.
 grid.loading=Loading...
@@ -747,7 +747,7 @@ print.status.paperjam=Paper jam
 print.status.paused=Paused
 print.status.ready=Ready (%d document(s) waiting)
 
-# Print preview(SCPrintPreview)
+# Print preview(Vcl.PrintPreview)
 print.preview.caption=Print Preview
 print.preview.close=Close
 print.preview.print=Print
@@ -796,7 +796,7 @@ sceditor.ctx.paste=&Paste
 sceditor.ctx.delete=&Delete
 sceditor.ctx.selectall=Select &All
 
-# Settings dialog(SCSettingsForm·SCForm)
+# Settings dialog(Vcl.SettingsForm·SCForm)
 settings.title=Settings
 settings.editor.keymap.press=Press a key combination...
 
@@ -815,7 +815,7 @@ tab.unpin=Unpin
 treeview.collapse_all=Collapse All
 treeview.expand_all=Expand All
 
-# Common UI(SCButtonEdit)
+# Common UI(Vcl.ButtonEdit)
 ui.expand=Expand
 
 # AI chat (SCAIChat) - an app may override these keys in its own language file

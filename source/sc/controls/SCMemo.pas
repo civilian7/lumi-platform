@@ -26,7 +26,7 @@ uses
   SCIme,
   SCDirect2D,
   SCEditMenu,
-  SCScrollControl,
+  Vcl.ScrollControl,
   SCStyle,          { TSCStyleState — ImeHighlightColor 의 인자 }
   SCTheme,
   SCEditTarget,     { IEditTarget }
@@ -231,7 +231,7 @@ type
     ///    갈아 끼우면 <b>편집·선택·캐럿·IME 는 그대로</b> 두고 색만 더할 수 있습니다.
     ///   주의: <b>선택 배경·캐럿은 이 메서드 밖에서</b> 그립니다 — 파생은 글자만 신경 쓰면 됩니다.
     ///   주의: 기본 구현은 한 색으로 그립니다.
-    ///   <para>바로 쓸 수 있는 파생은 <c>SCMemo.Syntax</c> 의 <c>TSyntaxMemo</c> 입니다.</para>
+    ///   <para>바로 쓸 수 있는 파생은 <c>Vcl.Memo.Syntax</c> 의 <c>TSyntaxMemo</c> 입니다.</para>
     /// </remarks>
     procedure DrawRowText(const AText: string; AX, AY: Integer; AColor: TColor;
       ALine, AStartCol: Integer); virtual;
@@ -639,7 +639,7 @@ implementation
 uses
   System.Math,
   Vcl.Clipbrd,
-  SCLang,           { SLangDef — 검증 기본 문구 }
+  Vcl.Lang,           { SLangDef — 검증 기본 문구 }
   SCLabels;         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
 {$ENDREGION}
 

@@ -22,7 +22,7 @@ uses
   SCDirect2D,
   SCButtons,
   SCGroupTitleRenderer,
-  SCItems,
+  Vcl.Items,
   SCUIAProvider,
   SCUIAutomation;
 {$ENDREGION}
@@ -541,7 +541,7 @@ uses
   Winapi.Windows,
   SCButtonTypes,   { Vcl.Graphics 는 interface 절로 올라갔다(헤더 글꼴 프로퍼티) }
   SCGlyphs,
-  SCLang,
+  Vcl.Lang,
   SCStyle,
   SCTheme;
 {$ENDREGION}

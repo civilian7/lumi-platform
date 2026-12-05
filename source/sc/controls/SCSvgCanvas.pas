@@ -182,7 +182,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCAtomicFile;
+  System.AtomicFile;
 {$ENDREGION}
 
 {$REGION 'TSvgCanvas'}

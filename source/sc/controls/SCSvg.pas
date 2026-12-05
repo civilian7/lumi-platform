@@ -151,7 +151,7 @@ implementation
 uses
   System.IOUtils,
   SCD2DBitmap,
-  SCThorVG;
+  Vcl.ThorVG;
 {$ENDREGION}
 
 function SvgIcons: TSvgIconRegistryClass;

@@ -21,15 +21,15 @@ uses
   SCStyle,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
-  UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, UI.CommandServer,
-  Net.Json, SCMarkdownViewer, SCTreeView, SCListBox, SCPageControl, SCDock.Panel, SCDock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
-  Insight.Format, Insight.Metrics, SCInspector, SCInspector.Types, SCInspector.Dialogs, SCLang, SCTheme, SCBar, SCActionList, SCDbCtrls, SCMemTable, TextEditor.SCCodeEditor,
-  TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
-  SCPopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, SCMermaid, Insight.Diagram,
+  UI.Commands, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
+  Net.Json, Vcl.MarkdownViewer, SCTreeView, SCListBox, SCPageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, SCEdit, SCButtons, SCLabels, SCHintWindow,
+  Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, SCTheme, SCBar, SCActionList, SCDbCtrls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
+  Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, SCInputDialog, SCBar.Popup,
+  Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, Vcl.Mermaid, Insight.Diagram,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  UI.Events, IdePackageEditor, IdeApiDefs;
+  System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  Vcl.Events, IdePackageEditor, IdeApiDefs;
 {$ENDREGION}
 
 type
@@ -1712,7 +1712,7 @@ begin
       var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
       Shell.FormDesigner.PalettePlace(nil, SCButtons.TButton);
       var AfterButton := ModuleDesign.Surface.ComponentCount;
-      Shell.FormDesigner.PalettePlace(nil, UI.Timers.TTimer);
+      Shell.FormDesigner.PalettePlace(nil, Vcl.Timers.TTimer);
       ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
       ModuleComponents := AfterButton - ComponentsBefore;
       Shell.FormDesigner.SaveDesign(ModuleDesign);

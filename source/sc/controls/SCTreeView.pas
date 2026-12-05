@@ -19,7 +19,7 @@ uses
   Winapi.D2D1,
   Winapi.Messages,
   Winapi.Windows,
-  SCAnimTypes,
+  Vcl.AnimTypes,
   SCAnimate,
   SCBase,
   SCButtons,
@@ -29,7 +29,7 @@ uses
   SCImageList,
   SCCanvas,      { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   SCPrint,       { IPrintable — 인쇄 계약 }
-  SCScrollControl,
+  Vcl.ScrollControl,
   SCSearchBox,
   SCTheme,
   SCEditTarget,     { IEditTarget }
@@ -721,15 +721,15 @@ type
     property NodeHeight: Integer read FNodeHeight write SetNodeHeight default 0;
     /// <summary>
     ///   펼치기/접기 토글의 모양. 기본 <c>egkRoundRectSign</c>(모서리가 둥근 사각 안에
-    ///   [+]/[−] — 전통적 트리 스타일)이다. <c>egkCircleChevron</c> 을 주면 다른 컨트롤(SCNavView/
-    ///   SCTreeList 등)과 같은 원형 chevron 으로, <c>egkDefault</c> 를 주면 전역 설정
+    ///   [+]/[−] — 전통적 트리 스타일)이다. <c>egkCircleChevron</c> 을 주면 다른 컨트롤(Vcl.NavView/
+    ///   Vcl.TreeList 등)과 같은 원형 chevron 으로, <c>egkDefault</c> 를 주면 전역 설정
     ///   (<see cref="TGlyphs.DefaultExpandGlyph"/>)을 따른다.
     /// </summary>
     /// <remarks>
     ///   주의: 렌더는 <see cref="TGlyphs.DrawExpand"/>(글리프 SSOT)에 그대로 위임한다 — 새
     ///   드로잉 코드를 만들지 않는다. 다른 컨트롤은 여전히 <c>DrawExpandToggle</c>
     ///   래퍼(egkDefault 고정)를 쓰므로 이 기본값 변경은 <b>SCTreeView 에만</b> 적용되고
-    ///   SCNavView/SCTreeList/SCContentPanel 에는 번지지 않는다.
+    ///   Vcl.NavView/Vcl.TreeList/Vcl.ContentPanel 에는 번지지 않는다.
     /// </remarks>
     property ExpandGlyphKind: TExpandGlyphKind read FExpandGlyphKind write SetExpandGlyphKind default egkRoundRectSign;
     /// <summary>
@@ -1166,7 +1166,7 @@ uses
   System.Math,
   System.IOUtils,
   SCJson,     // JSON 저장/불러오기 — vendored JsonDataObjects 래퍼
-  SCLang,     // SLangDef — 헤더 버튼 힌트
+  Vcl.Lang,     // SLangDef — 헤더 버튼 힌트
   SCStyle,
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   SCSvg,
@@ -4394,7 +4394,7 @@ begin
   PaintNodeLines(AD2D, ANode, AIndex, AY, AH, LX, FPaintAccessoryFg);
 
   { 확장/축소 토글 — 글리프 SSOT(TGlyphs.DrawExpand)에 직접 위임한다. 다른 컨트롤이 쓰는
-    DrawExpandToggle 래퍼(SCContainer.pas)는 Kind 를 egkDefault 로 고정하므로, 트리뷰만의
+    DrawExpandToggle 래퍼(Vcl.Container.pas)는 Kind 를 egkDefault 로 고정하므로, 트리뷰만의
     기본 모양(ExpandGlyphKind, 기본 egkRoundRectSign)을 적용하려면 래퍼를 거치지 않고
     직접 호출해야 한다. 원/사각 모두 ARect 의 짧은 변에 맞춰 그리므로 배치식은 같다. }
   if IsExpandable(ANode) then
@@ -4729,7 +4729,7 @@ begin
 
       { 주의: 선택 배경은 accent(브랜드 색)가 아니라 <c>selection</c> 토큰이다 — 탐색기·목록이
         쓰는 그 옅은 파랑(라이트 #ADD6FF)이고, 검은 글자가 그 위에서 읽힌다.
-        accent 를 옅게 깔면 색이 진해 글자가 묻히고, 다른 뷰어(SCHexViewer 등)와도 어긋났다. }
+        accent 를 옅게 깔면 색이 진해 글자가 묻히고, 다른 뷰어(Vcl.HexViewer 등)와도 어긋났다. }
       var LSelStyle := ResolvedPartStyle('item', ssSelected);
       SCResolveColor(LSelStyle.Bg, Theme('selection'), FPaintSelBg);
 

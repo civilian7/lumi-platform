@@ -16,10 +16,10 @@ uses
   Winapi.D2D1,      // ID2D1Bitmap — 앱 아이콘 캐시
   Winapi.Messages,
   Winapi.Windows,
-  SCAnimTypes,
+  Vcl.AnimTypes,
   SCBase,
   SCDirect2D,
-  SCLang,
+  Vcl.Lang,
   SCTheme,
   SCSvg,
   SCUIAProvider,

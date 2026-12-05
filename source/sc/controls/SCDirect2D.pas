@@ -18,7 +18,7 @@ uses
   Winapi.DxgiFormat,
   Winapi.Wincodec,
   Vcl.Graphics,
-  SCPixelBuffer,
+  Vcl.PixelBuffer,
   SCCanvas,       // TCanvasBase — 이 캔버스가 구현하는 백엔드 중립 추상 계층
   SCD2DMissing;   // ID2D1DeviceContext 등 — DeviceContext 메서드가 interface 절에서 반환 타입으로 사용
 {$ENDREGION}
@@ -1956,11 +1956,11 @@ uses
   System.IOUtils,
   System.NetEncoding,   // TNetEncoding.Base64 — data: URI 페이로드 디코드
   System.Win.ComObj,
-  SCAnimTypes,    // SCLerpColor — 반투명 컨트롤의 배경 혼합
+  Vcl.AnimTypes,    // SCLerpColor — 반투명 컨트롤의 배경 혼합
   // Winapi.ActiveX 는 이제 interface 절 uses 로 이동(CreateBitmapFromWicStream 의 IStream 파라미터).
-  SCThorVG,        // RenderSvgToBuffer — SVG 는 ThorVG 로 통일
+  Vcl.ThorVG,        // RenderSvgToBuffer — SVG 는 ThorVG 로 통일
   SCLog,           // TSCLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 var
@@ -2009,7 +2009,7 @@ end;
 {$REGION 'TD2DCanvas'}
 class procedure TD2DCanvas.EnsureFactories;
 begin
-  { 주의: 워커에서도 불린다(SCMermaid 의 글자 재기) — 지역에 만들고 비어 있을 때만 원자적으로 걸어, 둘이 동시에 만들어도
+  { 주의: 워커에서도 불린다(Vcl.Mermaid 의 글자 재기) — 지역에 만들고 비어 있을 때만 원자적으로 걸어, 둘이 동시에 만들어도
     하나만 남고 나머지는 지역 변수와 함께 풀린다. 그대로 대입하면 둘 다 nil 을 보고 대입해 하나가 새거나 참조 수가 어긋났다. }
   if GD2DFactory = nil then
   begin

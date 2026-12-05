@@ -1,4 +1,4 @@
-unit IdeDesignApi;
+﻿unit IdeDesignApi;
 
 { The open API's seventh stage (ToolsAPI v2): the form designer - a form opened, its components (a tree by
   parent), added, deleted, moved and sized, their properties read and written, the selection, event handlers made
@@ -26,7 +26,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.TypInfo, System.Variants, UI.Controls, UI.Designer, SCJson, Net.Json, UI.Commands, UI.Events, UI.IdeServices,
+  System.TypInfo, System.Variants, UI.Controls, Vcl.Designer, SCJson, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices,
   IdeShell, IdeFormDesigner;
 {$ENDREGION}
 

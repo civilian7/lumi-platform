@@ -1,4 +1,4 @@
-unit IdeDesignArea;
+﻿unit IdeDesignArea;
 
 { lumiStudio's design area (Delphi's form designer page): the workspace behind the designed form,
   the form's frame and title bar drawn around it (the form itself is a child window at its own
@@ -8,7 +8,7 @@ unit IdeDesignArea;
 interface
 
 uses
-  SysUtils, Classes, Math, Winapi.Windows, UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.Designer;
+  SysUtils, Classes, Math, Winapi.Windows, UI.Styles, UI.Graphics, UI.Controls, UI.Forms, Vcl.Designer;
 
 const
   { the frame's distance from the area's corner, and the title bar's height }

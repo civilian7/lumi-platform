@@ -22,15 +22,15 @@ uses
   Vcl.Forms,
   SCBase,
   SCBarBase,
-  SCFontTypes,
+  Vcl.FontTypes,
   SCButtonRender,
   SCButtonTypes,
   SCCommand,
   SCDirect2D,
   SCEvents,
   SCListBox,
-  SCPopupControl,
-  SCSettings,
+  Vcl.PopupControl,
+  System.Settings,
   SCStyle,
   SCSvg,
   SCTheme,
@@ -484,7 +484,7 @@ type
   end;
 
   // 기존 5개 서브클래스 — DataChat 등 외부 코드 호환을 위한 별칭(모두 TToolItem)
-  // 주의: 구 별칭 TDropDownButton 은 SCButtons/SCDropDownButton 의 동명 타입과
+  // 주의: 구 별칭 TDropDownButton 은 SCButtons/Vcl.DropDownButton 의 동명 타입과
   // 충돌(Delphi 식별자는 대소문자 무시)해 TBarDropdownItem 으로 개명했다.
   TToolButton = TToolItem;
   TBarDropdownItem = TToolItem;
@@ -1752,7 +1752,7 @@ type
   /// </summary>
   /// <remarks>
   ///   주의: <c>TD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
-  ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>SCHtmlText</c> 의 HTML 렌더)를 쓰는
+  ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>Vcl.HtmlText</c> 의 HTML 렌더)를 쓰는
   ///   유닛에서 이쪽을 같이 부르면 나중에 uses 된 쪽이 이기고 진 쪽 메서드가 아예 안 보인다
   ///   (<c>E2003 Undeclared identifier</c>). 정적 클래스라 그 제약이 없다.
   ///
@@ -1840,10 +1840,10 @@ uses
   SCBar.Popup,
   SCColor,
   SCColorButton,
-  SCFontComboBox,
-  SCFontStyleGroup,
-  SCHtmlText,   { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
-  SCLang,
+  Vcl.FontComboBox,
+  Vcl.FontStyleGroup,
+  Vcl.HtmlText,   { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
+  Vcl.Lang,
   SCLog,
   SCUtils;
 {$ENDREGION}

@@ -17,7 +17,7 @@ uses
   Vcl.ActnList,   { TCustomAction — ActionChange 재정의 }
   Vcl.Controls,
   SCColor,
-  SCAnimEngine,   { TAnimHandle — 썸이 미끄러지는 트랙을 붙잡아 둔다 }
+  Vcl.AnimEngine,   { TAnimHandle — 썸이 미끄러지는 트랙을 붙잡아 둔다 }
   SCBase,
   SCDirect2D,
   SCStyle,        { TSCStyleState — ResolveColors 인자 }
@@ -268,7 +268,7 @@ implementation
 uses
   Winapi.Windows,
   System.Math,
-  SCAnimTypes,      { ekOutCubic · SCLerpSingle/SCLerpColor — 썸 이동과 트랙 색 전환 }
+  Vcl.AnimTypes,      { ekOutCubic · SCLerpSingle/SCLerpColor — 썸 이동과 트랙 색 전환 }
   SCSvg,            { SvgIcons — 썸·트랙 아이콘을 이름으로 그린다 }
   SCUIAutomation;   { UIA_*PropertyId · ExpandCollapseState_* }
 {$ENDREGION}

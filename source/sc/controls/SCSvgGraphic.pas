@@ -61,7 +61,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCThorVG;
+  Vcl.ThorVG;
 {$ENDREGION}
 
 { 문자열에서 정수 부분을 파싱(공백/부호/소수 허용, 첫 숫자군만). }

@@ -1,0 +1,1453 @@
+﻿{ TextEditor.SCKeymaps — 편집기 글쇠 배치(키맵)의 사전과 적용.
+
+  주의: <b>배치는 <c>Keymaps\*.json</c> 에 있다.</b> 코드에 박아 두면 글쇠 하나를 옮길 때마다
+  <b>패키지를 다시 빌드</b>해야 하고, 「이 IDE 는 무엇이 다른가」를 사람이 훑어볼 수도 없다.
+  강조 정의(<c>Highlighters\*.json</c>)·기호 사전(<c>Symbols\Symbols.json</c>)과 같은 까닭이다.
+
+  주의: <b>손이 기억하는 것을 바꾸지 않는다.</b> 편집기의 글쇠는 사용자가 십 년을 눌러 온 것이라,
+  「우리가 고른 배치」를 강요하면 그것만으로 이 편집기를 쓰지 않을 이유가 된다. 그래서 이름난
+  셋을 그대로 옮겨 담는다 — 볼랜드(WordStar) · 비주얼 스튜디오 · 젯브레인.
+
+  주의: <b>프리셋 파일은 <u>차이만</u> 적는다</b>(<c>inherit</c>). 아흔 몇 줄을 네 벌로 두면 사람이
+  비교할 수 없고, 기본을 고칠 때 세 벌이 조용히 뒤처진다. 「이 IDE 에서 다른 것」만 적으면
+  파일 자체가 그 IDE 의 설명이 된다.
+
+  주의: <b>이 유닛은 화면을 모른다.</b> 목록과 적용만 준다 — 고치는 창(TextEditor.SCKeymapDialog)도
+  앱의 설정 화면도 여기서 같은 목록을 읽는다.
+
+  주의: <b>사용자가 고친 것을 스스로 저장하지 않는다.</b> 컴포넌트가 특정 앱의 설정 저장소를 알면
+  그 앱 바깥에서는 쓸 수 없다(TextEditor.SCSymbols 와 같은 원칙). 앱이 <see cref="SCEditorKeymapOverrideText"/>
+  를 읽어다 제 설정에 넣고, 다음에 띄울 때 돌려준다. }
+unit Vcl.TextEditor.Keymaps;
+
+{$I Vcl.TextEditor.Defines.inc}
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,            { TShiftState }
+  Vcl.TextEditor.KeyCommands;
+{$ENDREGION}
+
+type
+  /// <summary>고를 수 있는 키맵 하나.</summary>
+  TEditorKeymapInfo = record
+    /// <summary>식별자 — 설정에 남는 값이다(예: <c>visualstudio</c>).</summary>
+    Name: string;
+    /// <summary>설정 화면에 보일 이름.</summary>
+    DisplayName: string;
+    /// <summary>한 줄 설명. 없으면 빈 문자열.</summary>
+    Description: string;
+    /// <summary>읽어 온 파일의 전체 경로.</summary>
+    FileName: string;
+  end;
+
+  TEditorKeymapInfos = TArray<TEditorKeymapInfo>;
+
+  /// <summary>글쇠를 매길 수 있는 명령 하나.</summary>
+  TEditorCommandInfo = record
+    /// <summary><c>TKeyCommands</c> 의 값.</summary>
+    Id: Integer;
+    /// <summary>JSON 과 설정에 쓰는 짧은 이름(예: <c>DeleteLine</c>).</summary>
+    Name: string;
+    /// <summary>사람에게 보일 이름.</summary>
+    Caption: string;
+    /// <summary>묶음 이름(이동·선택·편집 …).</summary>
+    Category: string;
+  end;
+
+  TEditorCommandInfos = TArray<TEditorCommandInfo>;
+
+  /// <summary>앱(셸)이 들고 있는 글쇠 하나 — 충돌 검사에 넘긴다.</summary>
+  /// <remarks>
+  ///   주의: <b>편집기 바깥의 글쇠는 편집기가 모른다.</b> 메뉴의 「저장 Ctrl+S」는 폼이 잡는
+  ///   것이라 글쇠 표에 없고, 그래서 사용자가 배치를 바꿔도 <b>그 자리만 옛 약속</b>으로
+  ///   남는다. 앱이 자기 목록을 넘겨 주어야 두 층을 견줄 수 있다.
+  /// </remarks>
+  TEditorHostKey = record
+    /// <summary>가상 글쇠 코드.</summary>
+    Key: Word;
+    /// <summary>보조키.</summary>
+    Shift: TShiftState;
+    /// <summary>사람에게 보일 앱 명령 이름(「저장」·「찾기」).</summary>
+    Caption: string;
+    /// <summary>앱이 <b>가로채는가</b> — 편집기로 넘기지 않는가.</summary>
+    /// <remarks>주의: 이 값이 곧 <b>사고의 종류</b>를 가른다: 가로채면 편집기 명령이 <b>죽고</b>,
+    ///   넘기면 메뉴에 적힌 글자가 <b>거짓말</b>이 된다(<see cref="TEditorClashKind"/>).</remarks>
+    Grabs: Boolean;
+    /// <summary>이 앱 명령이 <b>편집기의 그 명령을 그대로 비추는</b> 것이면 그 값. 아니면 0.</summary>
+    /// <remarks>
+    ///   주의: <b>이 칸이 없으면 검사가 거짓 경보로 뒤덮인다.</b> 「실행 취소 Ctrl+Z」는 메뉴에도
+    ///   있고 편집기 표에도 있는데, 그 둘이 <b>같은 일</b>이라 겹치는 것이 정상이다. 앱이
+    ///   그렇다고 말해 주지 않으면 기본 배치에서만도 예닐곱 건이 경보로 뜨고, 그러면
+    ///   아무도 이 목록을 보지 않는다.
+    /// </remarks>
+    Mirrors: TTextEditorCommand;
+  end;
+
+  TEditorHostKeys = TArray<TEditorHostKey>;
+
+  /// <summary>겹쳤을 때 <b>무슨 일이 일어나는가</b>.</summary>
+  TEditorClashKind = (
+    /// <summary>앱이 가로채 <b>편집기 명령이 죽는다</b>.</summary>
+    /// <remarks>주의: 가장 나쁜 쪽이다. 볼랜드 배치의 <c>Ctrl+S</c>(커서 왼쪽)를 「저장」이
+    ///   가져가면 그 배치의 핵심인 다이아몬드가 통째로 무너진다.</remarks>
+    eckShadowed,
+    /// <summary>앱은 넘기는데 <b>메뉴에 적은 글자가 거짓말</b>이 된다.</summary>
+    /// <remarks>주의: 메뉴는 「다시 실행 Ctrl+Y」라고 적는데 편집기는 줄을 지운다 — 눌러 보기
+    ///   전에는 알 수 없고, 눌러 보면 글이 사라진다.</remarks>
+    eckMislabeled
+  );
+
+  /// <summary>앱 글쇠와 편집기 배치가 겹친 한 건.</summary>
+  TEditorKeyClash = record
+    /// <summary>무슨 일이 일어나는가.</summary>
+    Kind: TEditorClashKind;
+    /// <summary>겹친 글쇠(<c>Ctrl+S</c>).</summary>
+    Text: string;
+    /// <summary>앱 쪽 이름.</summary>
+    HostCaption: string;
+    /// <summary>편집기 쪽 이름. 사전에 없으면 빈 문자열.</summary>
+    EditorCaption: string;
+    /// <summary>편집기 쪽 명령 값. 두 벌 조합의 <b>첫 벌</b>이면 <c>-1</c>.</summary>
+    /// <remarks>주의: <c>Ctrl+K, Ctrl+C</c> 의 <c>Ctrl+K</c> 는 그 자체로 명령이 아니지만,
+    ///   앱이 가로채면 <b>두 벌 조합 전부</b>가 죽는다 — 그래서 빼놓지 않고 낸다.</remarks>
+    EditorCommand: Integer;
+  end;
+
+  TEditorKeyClashes = TArray<TEditorKeyClash>;
+
+{$REGION '키맵 파일'}
+/// <summary>키맵 파일을 찾을 폴더. 비우면 다음에 읽을 때 <b>기본 자리에서 다시 찾는다</b>.</summary>
+/// <remarks>기본은 ①<c>&lt;exe&gt;\Keymaps</c> ②<c>&lt;exe&gt;\..\..\Keymaps</c> 순이다.</remarks>
+function  SCEditorKeymapDir: string;
+
+procedure SCEditorKeymapSetDir(const AValue: string);
+
+/// <summary>읽어 낸 키맵 전부. 파일이 없으면 <b>내장 기본 하나</b>만 나온다.</summary>
+/// <remarks>
+///   주의: <b>목록이 비지 않게 한다</b> — 설정 화면의 고르는 칸이 통째로 비면 사용자는 기능이
+///   고장 났다고 읽는다. 파일을 못 찾으면 코드가 가진 기본 배치를 <c>default</c> 로 낸다.
+/// </remarks>
+function  SCEditorKeymapList: TEditorKeymapInfos;
+
+/// <summary>그 이름의 키맵이 있는가.</summary>
+function  SCEditorKeymapExists(const AName: string): Boolean;
+
+/// <summary>키맵을 글쇠 표에 <b>통째로</b> 얹는다(기존 항목은 지워진다).</summary>
+/// <param name="AKeyCommands">얹을 대상. <c>nil</c> 이면 아무 일도 하지 않는다.</param>
+/// <param name="AName">키맵 이름. 없는 이름이거나 비면 <c>default</c>.</param>
+/// <param name="AApplyOverrides">사용자가 고친 것(<see cref="SCEditorKeymapSetOverride"/>)을 마지막에 덮을지.</param>
+/// <returns>이름을 찾아 그대로 얹었으면 True. 내장 기본으로 떨어졌으면 False.</returns>
+function  SCEditorKeymapApply(AKeyCommands: TTextEditorKeyCommands; const AName: string;
+  AApplyOverrides: Boolean = True): Boolean;
+
+/// <summary>앱이 든 글쇠가 <b>지금 얹힌 배치</b>와 겹치는지 본다.</summary>
+/// <param name="AKeyCommands">지금 얹힌 글쇠 표. <c>nil</c> 이면 빈 배열.</param>
+/// <param name="AHostKeys">앱이 잡거나 메뉴에 적어 둔 글쇠들.</param>
+/// <returns>겹친 것들. 없으면 빈 배열.</returns>
+/// <remarks>
+///   주의: <b>배치를 바꾼 <u>직후</u>에 물어야 한다.</b> 앱의 단축키 표는 대개 <b>기본 배치를
+///   한 번 훑어</b> 손으로 매긴 것이라, 그때는 겹치지 않았다 — 사용자가 다른 배치를 고르는
+///   순간 그 조사 결과가 낡는데 <b>아무 신호도 없다</b>. 실측(2026-09-15, LumiMD 64개):
+///   기본 0건 · 비주얼 스튜디오 2건 · 젯브레인 2건 · <b>볼랜드 17건</b>.
+///   <para>주의: <b>막지 않고 <u>알린다</u>.</b> 겹치는 것 자체는 사용자가 감수할 수 있는 일이고
+///   (그 글쇠를 안 쓰면 그만이다), 무엇을 포기할지는 앱이 정할 일이 아니다. 라이브러리는
+///   「이 배치를 고르면 이 열일곱이 안 듣습니다」까지만 말한다.</para>
+///   <para>주의: 두 벌 조합의 <b>첫 벌</b>도 센다 — 앱이 <c>Ctrl+K</c> 를 가로채면
+///   <c>Ctrl+K, Ctrl+C</c> 가 통째로 죽는다(<see cref="TTextEditorKeyCommands.IsBound"/>).</para>
+/// </remarks>
+function  SCEditorKeymapClashes(AKeyCommands: TTextEditorKeyCommands;
+  const AHostKeys: TEditorHostKeys): TEditorKeyClashes;
+
+/// <summary>이 배치를 <b>고르면</b> 앱 글쇠와 몇 개가 겹치는지.</summary>
+/// <param name="AKeymapName">재 볼 배치 이름.</param>
+/// <param name="AHostKeys">앱이 든 글쇠들.</param>
+/// <returns>겹칠 개수. 0 이면 안심해도 된다.</returns>
+/// <remarks>
+///   주의: <b>고르기 <u>전에</u> 물을 수 있어야 한다.</b> 설정 화면이 「볼랜드 — 17개와 겹침」을
+///   보여 주려면 그 배치를 <b>실제로 얹어 보지 않고</b> 재야 한다 — 얹으면 고르지도 않은
+///   배치가 열려 있는 편집기에 걸린다. 그래서 임시 표를 안에서 만들어 쓰고 버린다.
+///   <para>주의: 부르는 쪽이 <c>TTextEditorKeyCommands</c> 를 알 필요가 없다 — 설정 화면이
+///   편집기의 글쇠 표를 <c>uses</c> 하는 것은 그 화면이 알아야 할 것보다 많다.</para>
+/// </remarks>
+function  SCEditorKeymapClashCount(const AKeymapName: string;
+  const AHostKeys: TEditorHostKeys): Integer;
+{$ENDREGION}
+
+{$REGION '명령 사전'}
+/// <summary>글쇠를 매길 수 있는 명령 전부(묶음 → 이름 차례).</summary>
+function  SCEditorCommandCatalog: TEditorCommandInfos;
+
+/// <summary>짧은 이름으로 명령 값을 찾는다. 없으면 <c>-1</c>.</summary>
+function  SCEditorCommandId(const AName: string): Integer;
+
+/// <summary>명령 값의 짧은 이름. 사전에 없으면 빈 문자열.</summary>
+function  SCEditorCommandName(AId: Integer): string;
+
+/// <summary>명령 값의 사람이 읽을 이름. 사전에 없으면 빈 문자열.</summary>
+function  SCEditorCommandCaption(AId: Integer): string;
+{$ENDREGION}
+
+{$REGION '단축키 글자'}
+/// <summary>단축키 글자를 글쇠와 보조키로 푼다.</summary>
+/// <remarks>
+///   주의: <b>RTL 의 <c>TextToShortCut</c> 을 쓰지 않는다.</b> 그것은 <c>Ctrl</c>·<c>Shift</c> 를
+///   <b>로케일 자원 문자열</b>로 읽어, 독일어 윈도우에서는 <c>Strg+</c> 라야 통한다 — 자료
+///   파일이 읽는 사람의 윈도우 언어에 따라 달리 해석되면 그것은 자료 파일이 아니다.
+///   <para>주의: 두 벌 조합은 <c>'Ctrl+K, Ctrl+C'</c> 처럼 <b>쉼표+빈칸</b>으로 가른다. 첫 벌만
+///   필요하면 <paramref name="ASecondKey"/> 가 0 으로 온다.</para>
+/// </remarks>
+/// <param name="AText">예: <c>Ctrl+Shift+L</c> · <c>Alt+Up</c> · <c>Ctrl+K, Ctrl+C</c>.</param>
+/// <returns>풀었으면 True. 모르는 글쇠 이름이면 False 이고 출력값은 뜻이 없다.</returns>
+function  SCEditorParseShortcut(const AText: string; out AKey: Word; out AShift: TShiftState;
+  out ASecondKey: Word; out ASecondShift: TShiftState): Boolean;
+
+/// <summary>글쇠와 보조키를 <see cref="SCEditorParseShortcut"/> 이 다시 읽을 수 있는 글자로.</summary>
+/// <remarks>글쇠가 0 이면 빈 문자열이다.</remarks>
+function  SCEditorShortcutText(AKey: Word; AShift: TShiftState;
+  ASecondKey: Word = 0; ASecondShift: TShiftState = []): string;
+{$ENDREGION}
+
+{$REGION '사용자 재정의'}
+const
+  /// <summary>「단축키를 떼어 낸다」는 뜻의 재정의 값. 재정의를 <b>지우는 것</b>(빈 글자)과 다르다.</summary>
+  /// <remarks>
+  ///   주의: <b>지우기와 떼어 내기는 다른 일이다.</b> 지우면 배치가 준 글쇠가 <b>되살아나고</b>,
+  ///   이 값은 그 글쇠를 <b>없는 채로</b> 둔다. 둘을 한 값으로 다루면 「단축키 없음」을 고를
+  ///   방법이 사라진다.
+  ///   주의: <c>TCommandManager.SetUserShortcut</c> 이 쓰는 말과 같게 맞춘다.
+  /// </remarks>
+  KEYMAP_NONE = 'none';
+
+/// <summary>한 명령의 글쇠를 사용자가 정한 것으로 바꾼다.</summary>
+/// <remarks>
+///   주의: <b>파일은 <u>기본값</u>이고 이것은 <u>덮개</u>다.</b> 파일을 고쳐 두면 기본이 무엇이었는지
+///   잃어 「기본으로 되돌리기」를 할 수 없다.
+///   <para>주의: <b>겹치는 것을 막지 않는다</b> — 막으면 「A 를 B 로, B 를 A 로」 맞바꾸기가 중간
+///   단계에서 걸린다. 겹치면 먼저 찾은 것이 돌고, 그 사실은 고치는 창이 붉은 글씨로 알린다.</para>
+/// </remarks>
+/// <param name="AId">명령 값.</param>
+/// <param name="AText">
+///   새 단축키 글자. <b>비면 재정의를 지운다</b>(배치의 기본으로 돌아간다).
+///   주의: <b>「단축키 없음」은 <c>'none'</c> 이다</b> — 지우는 것과 다르다. 지우면 배치가 준 글쇠가
+///   되살아나고, <c>'none'</c> 은 그 글쇠를 <b>떼어 낸 채로</b> 둔다.
+/// </param>
+/// <returns>글자를 풀었으면 True. 못 풀면 아무것도 바꾸지 않고 False.</returns>
+function  SCEditorKeymapSetOverride(AId: Integer; const AText: string): Boolean;
+
+/// <summary>그 명령에 사용자가 정한 글쇠가 있으면 그 글자. 없으면 빈 문자열.</summary>
+function  SCEditorKeymapOverride(AId: Integer): string;
+
+/// <summary>사용자가 고친 것을 <b>전부</b> 지운다.</summary>
+procedure SCEditorKeymapClearOverrides;
+
+/// <summary>사용자가 고친 것을 <b>한 문자열로</b> 꺼내고 되돌린다 — 앱이 제 설정에 저장하는 통로.</summary>
+/// <remarks>모양은 <c>이름=단축키</c> 를 줄바꿈으로 이은 것이다.</remarks>
+function  SCEditorKeymapOverrideText: string;
+
+procedure SCEditorKeymapSetOverrideText(const AValue: string);
+{$ENDREGION}
+
+resourcestring
+  STextEditorKeymapsDisplayName = '기본';
+  STextEditorKeymapsInfoDescription = '이 편집기의 기본 단축키 배치입니다.';
+  { TCommandDef.Category — 명령 묶음 이름(이동·선택·…). }
+  STextEditorKeymapsCatMove = '이동';
+  STextEditorKeymapsCatSelect = '선택';
+  STextEditorKeymapsCatScroll = '스크롤';
+  STextEditorKeymapsCatEdit = '편집';
+  STextEditorKeymapsCatDelete = '삭제';
+  STextEditorKeymapsCatIndent = '들여쓰기';
+  STextEditorKeymapsCatClip = '클립보드';
+  STextEditorKeymapsCatCase = '대소문자';
+  STextEditorKeymapsCatMark = '북마크';
+  STextEditorKeymapsCatFind = '찾기';
+  STextEditorKeymapsCatFold = '접기';
+  STextEditorKeymapsCatMode = '모드';
+  { TCommandDef.Caption — 사람에게 보일 명령 이름. Name(설정 키) 은 그대로 둔다. }
+  STextEditorKeymapsCmdLeft = '왼쪽으로';
+  STextEditorKeymapsCmdRight = '오른쪽으로';
+  STextEditorKeymapsCmdUp = '위로';
+  STextEditorKeymapsCmdDown = '아래로';
+  STextEditorKeymapsCmdWordLeft = '한 낱말 왼쪽';
+  STextEditorKeymapsCmdWordRight = '한 낱말 오른쪽';
+  STextEditorKeymapsCmdLineBegin = '줄 처음';
+  STextEditorKeymapsCmdLineEnd = '줄 끝';
+  STextEditorKeymapsCmdPageUp = '한 화면 위';
+  STextEditorKeymapsCmdPageDown = '한 화면 아래';
+  STextEditorKeymapsCmdPageTop = '화면 맨 위';
+  STextEditorKeymapsCmdPageBottom = '화면 맨 아래';
+  STextEditorKeymapsCmdEditorTop = '문서 처음';
+  STextEditorKeymapsCmdEditorBottom = '문서 끝';
+  STextEditorKeymapsCmdGoToMatchingPair = '짝이 되는 괄호로';
+  STextEditorKeymapsCmdSelectionLeft = '왼쪽으로 선택';
+  STextEditorKeymapsCmdSelectionRight = '오른쪽으로 선택';
+  STextEditorKeymapsCmdSelectionUp = '위로 선택';
+  STextEditorKeymapsCmdSelectionDown = '아래로 선택';
+  STextEditorKeymapsCmdSelectionWordLeft = '한 낱말 왼쪽 선택';
+  STextEditorKeymapsCmdSelectionWordRight = '한 낱말 오른쪽 선택';
+  STextEditorKeymapsCmdSelectionLineBegin = '줄 처음까지 선택';
+  STextEditorKeymapsCmdSelectionLineEnd = '줄 끝까지 선택';
+  STextEditorKeymapsCmdSelectionPageUp = '한 화면 위까지 선택';
+  STextEditorKeymapsCmdSelectionPageDown = '한 화면 아래까지 선택';
+  STextEditorKeymapsCmdSelectionPageTop = '화면 맨 위까지 선택';
+  STextEditorKeymapsCmdSelectionPageBottom = '화면 맨 아래까지 선택';
+  STextEditorKeymapsCmdSelectionEditorTop = '문서 처음까지 선택';
+  STextEditorKeymapsCmdSelectionEditorBottom = '문서 끝까지 선택';
+  STextEditorKeymapsCmdSelectionWord = '낱말 선택';
+  STextEditorKeymapsCmdSelectAll = '모두 선택';
+  STextEditorKeymapsCmdScrollUp = '한 줄 위로 스크롤';
+  STextEditorKeymapsCmdScrollDown = '한 줄 아래로 스크롤';
+  STextEditorKeymapsCmdScrollLeft = '왼쪽으로 스크롤';
+  STextEditorKeymapsCmdScrollRight = '오른쪽으로 스크롤';
+  STextEditorKeymapsCmdToggleMode = '끼워넣기/덮어쓰기 뒤집기';
+  STextEditorKeymapsCmdInsertMode = '끼워넣기 모드';
+  STextEditorKeymapsCmdOverwriteMode = '덮어쓰기 모드';
+  STextEditorKeymapsCmdBackspace = '앞 글자 지우기';
+  STextEditorKeymapsCmdDeleteChar = '뒤 글자 지우기';
+  STextEditorKeymapsCmdDeleteWord = '낱말 지우기';
+  STextEditorKeymapsCmdDeleteWordBackward = '앞 낱말 지우기';
+  STextEditorKeymapsCmdDeleteWordForward = '뒤 낱말 지우기';
+  STextEditorKeymapsCmdDeleteBeginningOfLine = '줄 처음까지 지우기';
+  STextEditorKeymapsCmdDeleteEndOfLine = '줄 끝까지 지우기';
+  STextEditorKeymapsCmdDeleteLine = '줄 지우기';
+  STextEditorKeymapsCmdDeleteWhitespaceBackward = '앞쪽 공백 지우기';
+  STextEditorKeymapsCmdDeleteWhitespaceForward = '뒤쪽 공백 지우기';
+  STextEditorKeymapsCmdClear = '모두 지우기';
+  STextEditorKeymapsCmdLineBreak = '줄 바꾸기';
+  STextEditorKeymapsCmdInsertLine = '빈 줄 삽입';
+  STextEditorKeymapsCmdMoveLinesUp = '줄 위로 이동';
+  STextEditorKeymapsCmdMoveLinesDown = '줄 아래로 이동';
+  STextEditorKeymapsCmdLineComment = '줄 주석 뒤집기';
+  STextEditorKeymapsCmdBlockComment = '블록 주석 뒤집기';
+  STextEditorKeymapsCmdTab = '탭';
+  STextEditorKeymapsCmdShiftTab = '거꾸로 탭';
+  STextEditorKeymapsCmdBlockIndent = '블록 들여쓰기';
+  STextEditorKeymapsCmdBlockUnindent = '블록 내어쓰기';
+  STextEditorKeymapsCmdUndo = '되돌리기';
+  STextEditorKeymapsCmdRedo = '다시 실행';
+  STextEditorKeymapsCmdCut = '잘라내기';
+  STextEditorKeymapsCmdCopy = '복사';
+  STextEditorKeymapsCmdPaste = '붙여넣기';
+  STextEditorKeymapsCmdUpperCase = '대문자로';
+  STextEditorKeymapsCmdLowerCase = '소문자로';
+  STextEditorKeymapsCmdAlternatingCase = '대소문자 뒤집기';
+  STextEditorKeymapsCmdSentenceCase = '문장 첫 글자만 대문자';
+  STextEditorKeymapsCmdTitleCase = '낱말 첫 글자를 대문자';
+  STextEditorKeymapsCmdUpperCaseBlock = '블록을 대문자로';
+  STextEditorKeymapsCmdLowerCaseBlock = '블록을 소문자로';
+  STextEditorKeymapsCmdAlternatingCaseBlock = '블록 대소문자 뒤집기';
+  STextEditorKeymapsCmdToggleBookmark = '북마크 뒤집기';
+  STextEditorKeymapsCmdGoToNextBookmark = '다음 북마크';
+  STextEditorKeymapsCmdGoToPreviousBookmark = '이전 북마크';
+  STextEditorKeymapsCmdSearchNext = '다음 찾기';
+  STextEditorKeymapsCmdSearchPrevious = '이전 찾기';
+  STextEditorKeymapsCmdFoldingCollapseLine = '이 자리 접기';
+  STextEditorKeymapsCmdFoldingExpandLine = '이 자리 펴기';
+  STextEditorKeymapsCmdFoldingGoToNext = '다음 접힘으로';
+  STextEditorKeymapsCmdFoldingGoToPrevious = '이전 접힘으로';
+  STextEditorKeymapsCmdSetBookmark1 = '북마크 1 지정';
+  STextEditorKeymapsCmdSetBookmark2 = '북마크 2 지정';
+  STextEditorKeymapsCmdSetBookmark3 = '북마크 3 지정';
+  STextEditorKeymapsCmdSetBookmark4 = '북마크 4 지정';
+  STextEditorKeymapsCmdSetBookmark5 = '북마크 5 지정';
+  STextEditorKeymapsCmdSetBookmark6 = '북마크 6 지정';
+  STextEditorKeymapsCmdSetBookmark7 = '북마크 7 지정';
+  STextEditorKeymapsCmdSetBookmark8 = '북마크 8 지정';
+  STextEditorKeymapsCmdSetBookmark9 = '북마크 9 지정';
+  STextEditorKeymapsCmdGoToBookmark1 = '북마크 1 로';
+  STextEditorKeymapsCmdGoToBookmark2 = '북마크 2 로';
+  STextEditorKeymapsCmdGoToBookmark3 = '북마크 3 로';
+  STextEditorKeymapsCmdGoToBookmark4 = '북마크 4 로';
+  STextEditorKeymapsCmdGoToBookmark5 = '북마크 5 로';
+  STextEditorKeymapsCmdGoToBookmark6 = '북마크 6 로';
+  STextEditorKeymapsCmdGoToBookmark7 = '북마크 7 로';
+  STextEditorKeymapsCmdGoToBookmark8 = '북마크 8 로';
+  STextEditorKeymapsCmdGoToBookmark9 = '북마크 9 로';
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.StrUtils,
+  System.IOUtils,
+  System.Generics.Collections,
+  System.UITypes,
+  SCJson,          { 프로젝트 표준 JSON — RTL 판은 한글을 \uXXXX 로 부풀린다 }
+  System.JsonHelpers,   { TJsonHelper — TryParseObj·PathArr·SafeStr 은 여기 있다 }
+  Vcl.Lang;
+{$ENDREGION}
+
+type
+  { 파일에서 읽은 항목 하나. 글쇠를 푼 결과까지 담아 둔다 — 얹을 때마다 다시 풀지 않는다. }
+  TKeymapBinding = record
+    CommandId: Integer;
+    Key: Word;
+    Shift: TShiftState;
+    SecondKey: Word;
+    SecondShift: TShiftState;
+  end;
+
+  TKeymapFile = class
+  public
+    Info: TEditorKeymapInfo;
+    Inherits: string;
+    Bindings: TArray<TKeymapBinding>;
+    /// <summary>이 프리셋이 <b>글쇠를 떼어 낸</b> 명령들.</summary>
+    Unbind: TArray<Integer>;
+  end;
+
+const
+  KEYMAP_DIR_NAME = 'Keymaps';
+  DEFAULT_KEYMAP  = 'default';
+
+  { 사용자 재정의를 한 문자열로 이을 때 쓰는 구분자. }
+  OVERRIDE_SEP = #10;
+
+var
+  GDir: string = '';
+  GFiles: TObjectList<TKeymapFile> = nil;
+  GReady: Boolean = False;
+
+  { 명령 값 → 사용자가 정한 단축키 글자. }
+  GOverrides: TDictionary<Integer, string> = nil;
+
+{$REGION '명령 사전'}
+type
+  TCommandDef = record
+    Id: Integer;
+    Name: string;
+    Caption: PResStringRec;
+    Category: PResStringRec;
+  end;
+
+const
+  { 주의: <b>이름은 <c>TKeyCommands</c> 의 필드 이름 그대로다.</b> 다른 이름을 지으면 JSON 을 읽는
+    사람이 <b>두 벌</b>을 외워야 하고, 코드를 훑어 찾을 수도 없다.
+    주의: <b>모든 명령을 싣지는 않는다</b> — <c>Char</c>·<c>Text</c>·<c>ImeStr</c> 처럼 <b>글쇠에
+    매길 수 없는</b>(입력 자체인) 것은 빼 두었다. 목록에 있으면 사용자가 매길 수 있다고 읽는다. }
+  COMMAND_DEFS: array[0..98] of TCommandDef = (
+    { 이동 }
+    (Id: TKeyCommands.Left;                     Name: 'Left';                     Caption: @STextEditorKeymapsCmdLeft; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.Right;                    Name: 'Right';                    Caption: @STextEditorKeymapsCmdRight; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.Up;                       Name: 'Up';                       Caption: @STextEditorKeymapsCmdUp; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.Down;                     Name: 'Down';                     Caption: @STextEditorKeymapsCmdDown; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.WordLeft;                 Name: 'WordLeft';                 Caption: @STextEditorKeymapsCmdWordLeft; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.WordRight;                Name: 'WordRight';                Caption: @STextEditorKeymapsCmdWordRight; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.LineBegin;                Name: 'LineBegin';                Caption: @STextEditorKeymapsCmdLineBegin; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.LineEnd;                  Name: 'LineEnd';                  Caption: @STextEditorKeymapsCmdLineEnd; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.PageUp;                   Name: 'PageUp';                   Caption: @STextEditorKeymapsCmdPageUp; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.PageDown;                 Name: 'PageDown';                 Caption: @STextEditorKeymapsCmdPageDown; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.PageTop;                  Name: 'PageTop';                  Caption: @STextEditorKeymapsCmdPageTop; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.PageBottom;               Name: 'PageBottom';               Caption: @STextEditorKeymapsCmdPageBottom; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.EditorTop;                Name: 'EditorTop';                Caption: @STextEditorKeymapsCmdEditorTop; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.EditorBottom;             Name: 'EditorBottom';             Caption: @STextEditorKeymapsCmdEditorBottom; Category: @STextEditorKeymapsCatMove),
+    (Id: TKeyCommands.GoToMatchingPair;         Name: 'GoToMatchingPair';         Caption: @STextEditorKeymapsCmdGoToMatchingPair; Category: @STextEditorKeymapsCatMove),
+    { 선택 }
+    (Id: TKeyCommands.SelectionLeft;            Name: 'SelectionLeft';            Caption: @STextEditorKeymapsCmdSelectionLeft; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionRight;           Name: 'SelectionRight';           Caption: @STextEditorKeymapsCmdSelectionRight; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionUp;              Name: 'SelectionUp';              Caption: @STextEditorKeymapsCmdSelectionUp; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionDown;            Name: 'SelectionDown';            Caption: @STextEditorKeymapsCmdSelectionDown; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionWordLeft;        Name: 'SelectionWordLeft';        Caption: @STextEditorKeymapsCmdSelectionWordLeft; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionWordRight;       Name: 'SelectionWordRight';       Caption: @STextEditorKeymapsCmdSelectionWordRight; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionLineBegin;       Name: 'SelectionLineBegin';       Caption: @STextEditorKeymapsCmdSelectionLineBegin; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionLineEnd;         Name: 'SelectionLineEnd';         Caption: @STextEditorKeymapsCmdSelectionLineEnd; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionPageUp;          Name: 'SelectionPageUp';          Caption: @STextEditorKeymapsCmdSelectionPageUp; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionPageDown;        Name: 'SelectionPageDown';        Caption: @STextEditorKeymapsCmdSelectionPageDown; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionPageTop;         Name: 'SelectionPageTop';         Caption: @STextEditorKeymapsCmdSelectionPageTop; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionPageBottom;      Name: 'SelectionPageBottom';      Caption: @STextEditorKeymapsCmdSelectionPageBottom; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionEditorTop;       Name: 'SelectionEditorTop';       Caption: @STextEditorKeymapsCmdSelectionEditorTop; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionEditorBottom;    Name: 'SelectionEditorBottom';    Caption: @STextEditorKeymapsCmdSelectionEditorBottom; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectionWord;            Name: 'SelectionWord';            Caption: @STextEditorKeymapsCmdSelectionWord; Category: @STextEditorKeymapsCatSelect),
+    (Id: TKeyCommands.SelectAll;                Name: 'SelectAll';                Caption: @STextEditorKeymapsCmdSelectAll; Category: @STextEditorKeymapsCatSelect),
+    { 스크롤 }
+    (Id: TKeyCommands.ScrollUp;                 Name: 'ScrollUp';                 Caption: @STextEditorKeymapsCmdScrollUp; Category: @STextEditorKeymapsCatScroll),
+    (Id: TKeyCommands.ScrollDown;               Name: 'ScrollDown';               Caption: @STextEditorKeymapsCmdScrollDown; Category: @STextEditorKeymapsCatScroll),
+    (Id: TKeyCommands.ScrollLeft;               Name: 'ScrollLeft';               Caption: @STextEditorKeymapsCmdScrollLeft; Category: @STextEditorKeymapsCatScroll),
+    (Id: TKeyCommands.ScrollRight;              Name: 'ScrollRight';              Caption: @STextEditorKeymapsCmdScrollRight; Category: @STextEditorKeymapsCatScroll),
+    { 모드 }
+    (Id: TKeyCommands.ToggleMode;               Name: 'ToggleMode';               Caption: @STextEditorKeymapsCmdToggleMode; Category: @STextEditorKeymapsCatMode),
+    (Id: TKeyCommands.InsertMode;               Name: 'InsertMode';               Caption: @STextEditorKeymapsCmdInsertMode; Category: @STextEditorKeymapsCatMode),
+    (Id: TKeyCommands.OverwriteMode;            Name: 'OverwriteMode';            Caption: @STextEditorKeymapsCmdOverwriteMode; Category: @STextEditorKeymapsCatMode),
+    { 삭제 }
+    (Id: TKeyCommands.Backspace;                Name: 'Backspace';                Caption: @STextEditorKeymapsCmdBackspace; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteChar;               Name: 'DeleteChar';               Caption: @STextEditorKeymapsCmdDeleteChar; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteWord;               Name: 'DeleteWord';               Caption: @STextEditorKeymapsCmdDeleteWord; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteWordBackward;       Name: 'DeleteWordBackward';       Caption: @STextEditorKeymapsCmdDeleteWordBackward; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteWordForward;        Name: 'DeleteWordForward';        Caption: @STextEditorKeymapsCmdDeleteWordForward; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteBeginningOfLine;    Name: 'DeleteBeginningOfLine';    Caption: @STextEditorKeymapsCmdDeleteBeginningOfLine; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteEndOfLine;          Name: 'DeleteEndOfLine';          Caption: @STextEditorKeymapsCmdDeleteEndOfLine; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteLine;               Name: 'DeleteLine';               Caption: @STextEditorKeymapsCmdDeleteLine; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteWhitespaceBackward; Name: 'DeleteWhitespaceBackward'; Caption: @STextEditorKeymapsCmdDeleteWhitespaceBackward; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.DeleteWhitespaceForward;  Name: 'DeleteWhitespaceForward';  Caption: @STextEditorKeymapsCmdDeleteWhitespaceForward; Category: @STextEditorKeymapsCatDelete),
+    (Id: TKeyCommands.Clear;                    Name: 'Clear';                    Caption: @STextEditorKeymapsCmdClear; Category: @STextEditorKeymapsCatDelete),
+    { 편집 }
+    (Id: TKeyCommands.LineBreak;                Name: 'LineBreak';                Caption: @STextEditorKeymapsCmdLineBreak; Category: @STextEditorKeymapsCatEdit),
+    (Id: TKeyCommands.InsertLine;               Name: 'InsertLine';               Caption: @STextEditorKeymapsCmdInsertLine; Category: @STextEditorKeymapsCatEdit),
+    (Id: TKeyCommands.MoveLinesUp;              Name: 'MoveLinesUp';              Caption: @STextEditorKeymapsCmdMoveLinesUp; Category: @STextEditorKeymapsCatEdit),
+    (Id: TKeyCommands.MoveLinesDown;            Name: 'MoveLinesDown';            Caption: @STextEditorKeymapsCmdMoveLinesDown; Category: @STextEditorKeymapsCatEdit),
+    (Id: TKeyCommands.LineComment;              Name: 'LineComment';              Caption: @STextEditorKeymapsCmdLineComment; Category: @STextEditorKeymapsCatEdit),
+    (Id: TKeyCommands.BlockComment;             Name: 'BlockComment';             Caption: @STextEditorKeymapsCmdBlockComment; Category: @STextEditorKeymapsCatEdit),
+    { 들여쓰기 }
+    (Id: TKeyCommands.Tab;                      Name: 'Tab';                      Caption: @STextEditorKeymapsCmdTab; Category: @STextEditorKeymapsCatIndent),
+    (Id: TKeyCommands.ShiftTab;                 Name: 'ShiftTab';                 Caption: @STextEditorKeymapsCmdShiftTab; Category: @STextEditorKeymapsCatIndent),
+    (Id: TKeyCommands.BlockIndent;              Name: 'BlockIndent';              Caption: @STextEditorKeymapsCmdBlockIndent; Category: @STextEditorKeymapsCatIndent),
+    (Id: TKeyCommands.BlockUnindent;            Name: 'BlockUnindent';            Caption: @STextEditorKeymapsCmdBlockUnindent; Category: @STextEditorKeymapsCatIndent),
+    { 클립보드 }
+    (Id: TKeyCommands.Undo;                     Name: 'Undo';                     Caption: @STextEditorKeymapsCmdUndo; Category: @STextEditorKeymapsCatClip),
+    (Id: TKeyCommands.Redo;                     Name: 'Redo';                     Caption: @STextEditorKeymapsCmdRedo; Category: @STextEditorKeymapsCatClip),
+    (Id: TKeyCommands.Cut;                      Name: 'Cut';                      Caption: @STextEditorKeymapsCmdCut; Category: @STextEditorKeymapsCatClip),
+    (Id: TKeyCommands.Copy;                     Name: 'Copy';                     Caption: @STextEditorKeymapsCmdCopy; Category: @STextEditorKeymapsCatClip),
+    (Id: TKeyCommands.Paste;                    Name: 'Paste';                    Caption: @STextEditorKeymapsCmdPaste; Category: @STextEditorKeymapsCatClip),
+    { 대소문자 }
+    (Id: TKeyCommands.UpperCase;                Name: 'UpperCase';                Caption: @STextEditorKeymapsCmdUpperCase; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.LowerCase;                Name: 'LowerCase';                Caption: @STextEditorKeymapsCmdLowerCase; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.AlternatingCase;          Name: 'AlternatingCase';          Caption: @STextEditorKeymapsCmdAlternatingCase; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.SentenceCase;             Name: 'SentenceCase';             Caption: @STextEditorKeymapsCmdSentenceCase; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.TitleCase;                Name: 'TitleCase';                Caption: @STextEditorKeymapsCmdTitleCase; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.UpperCaseBlock;           Name: 'UpperCaseBlock';           Caption: @STextEditorKeymapsCmdUpperCaseBlock; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.LowerCaseBlock;           Name: 'LowerCaseBlock';           Caption: @STextEditorKeymapsCmdLowerCaseBlock; Category: @STextEditorKeymapsCatCase),
+    (Id: TKeyCommands.AlternatingCaseBlock;     Name: 'AlternatingCaseBlock';     Caption: @STextEditorKeymapsCmdAlternatingCaseBlock; Category: @STextEditorKeymapsCatCase),
+    { 북마크 — 슬롯 1~9 는 <b>한 줄로</b> 낸다. 아홉을 풀어 적으면 사전이 뜻보다 길어진다. }
+    (Id: TKeyCommands.ToggleBookmark;           Name: 'ToggleBookmark';           Caption: @STextEditorKeymapsCmdToggleBookmark; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToNextBookmark;         Name: 'GoToNextBookmark';         Caption: @STextEditorKeymapsCmdGoToNextBookmark; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToPreviousBookmark;     Name: 'GoToPreviousBookmark';     Caption: @STextEditorKeymapsCmdGoToPreviousBookmark; Category: @STextEditorKeymapsCatMark),
+    { 찾기 }
+    (Id: TKeyCommands.SearchNext;               Name: 'SearchNext';               Caption: @STextEditorKeymapsCmdSearchNext; Category: @STextEditorKeymapsCatFind),
+    (Id: TKeyCommands.SearchPrevious;           Name: 'SearchPrevious';           Caption: @STextEditorKeymapsCmdSearchPrevious; Category: @STextEditorKeymapsCatFind),
+    { 접기 }
+    (Id: TKeyCommands.FoldingCollapseLine;      Name: 'FoldingCollapseLine';      Caption: @STextEditorKeymapsCmdFoldingCollapseLine; Category: @STextEditorKeymapsCatFold),
+    (Id: TKeyCommands.FoldingExpandLine;        Name: 'FoldingExpandLine';        Caption: @STextEditorKeymapsCmdFoldingExpandLine; Category: @STextEditorKeymapsCatFold),
+    (Id: TKeyCommands.FoldingGoToNext;          Name: 'FoldingGoToNext';          Caption: @STextEditorKeymapsCmdFoldingGoToNext; Category: @STextEditorKeymapsCatFold),
+    (Id: TKeyCommands.FoldingGoToPrevious;      Name: 'FoldingGoToPrevious';      Caption: @STextEditorKeymapsCmdFoldingGoToPrevious; Category: @STextEditorKeymapsCatFold),
+    { 주의: <b>번호 붙은 슬롯 열여덟을 <u>전부</u> 싣는다.</b> 셋만 싣고 말면 「비주얼 스튜디오로
+      바꿨는데 Ctrl+4~9 는 여전히 북마크로 간다」가 된다 — 프리셋이 떼어 낼 수 없는 글쇠가
+      남기 때문이다. 사전에 없는 명령은 <b>아무도 건드릴 수 없다</b>. }
+    (Id: TKeyCommands.SetBookmark1;             Name: 'SetBookmark1';             Caption: @STextEditorKeymapsCmdSetBookmark1; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark2;             Name: 'SetBookmark2';             Caption: @STextEditorKeymapsCmdSetBookmark2; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark3;             Name: 'SetBookmark3';             Caption: @STextEditorKeymapsCmdSetBookmark3; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark4;             Name: 'SetBookmark4';             Caption: @STextEditorKeymapsCmdSetBookmark4; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark5;             Name: 'SetBookmark5';             Caption: @STextEditorKeymapsCmdSetBookmark5; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark6;             Name: 'SetBookmark6';             Caption: @STextEditorKeymapsCmdSetBookmark6; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark7;             Name: 'SetBookmark7';             Caption: @STextEditorKeymapsCmdSetBookmark7; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark8;             Name: 'SetBookmark8';             Caption: @STextEditorKeymapsCmdSetBookmark8; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.SetBookmark9;             Name: 'SetBookmark9';             Caption: @STextEditorKeymapsCmdSetBookmark9; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark1;            Name: 'GoToBookmark1';            Caption: @STextEditorKeymapsCmdGoToBookmark1; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark2;            Name: 'GoToBookmark2';            Caption: @STextEditorKeymapsCmdGoToBookmark2; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark3;            Name: 'GoToBookmark3';            Caption: @STextEditorKeymapsCmdGoToBookmark3; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark4;            Name: 'GoToBookmark4';            Caption: @STextEditorKeymapsCmdGoToBookmark4; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark5;            Name: 'GoToBookmark5';            Caption: @STextEditorKeymapsCmdGoToBookmark5; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark6;            Name: 'GoToBookmark6';            Caption: @STextEditorKeymapsCmdGoToBookmark6; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark7;            Name: 'GoToBookmark7';            Caption: @STextEditorKeymapsCmdGoToBookmark7; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark8;            Name: 'GoToBookmark8';            Caption: @STextEditorKeymapsCmdGoToBookmark8; Category: @STextEditorKeymapsCatMark),
+    (Id: TKeyCommands.GoToBookmark9;            Name: 'GoToBookmark9';            Caption: @STextEditorKeymapsCmdGoToBookmark9; Category: @STextEditorKeymapsCatMark)
+  );
+{$ENDREGION}
+
+{$REGION '단축키 글자'}
+type
+  TKeyNameDef = record
+    Key: Word;
+    Name: string;
+  end;
+
+const
+  { 주의: <b>이름은 <c>TKeyCaptureEdit</c> 이 만드는 것과 <u>같아야</u> 한다.</b> 고치는 창이
+      그 컨트롤로 글쇠를 잡아 글자를 만드는데, 여기서 다른 철자를 쓰면 <b>방금 잡은 글쇠를
+      다시 못 읽는다</b> — 「고쳤는데 빈칸」이 된다.
+    주의: <b>한 글쇠에 이름이 여럿이면 <u>앞의 것</u>으로 내보낸다</b>. 뒤엣것은 읽기 전용 별칭이라,
+      손으로 적은 파일에 <c>PgUp</c> 이라고 써 있어도 읽힌다.
+    주의: <c>Num</c> 붙은 것은 숫자판이다 — 젯브레인의 접기(<c>Ctrl+NumPad -</c>)가 그것을 쓴다. }
+  KEY_NAMES: array[0..42] of TKeyNameDef = (
+    (Key: vkLeft;     Name: 'Left'),
+    (Key: vkRight;    Name: 'Right'),
+    (Key: vkUp;       Name: 'Up'),
+    (Key: vkDown;     Name: 'Down'),
+    (Key: vkHome;     Name: 'Home'),
+    (Key: vkEnd;      Name: 'End'),
+    (Key: vkPrior;    Name: 'PageUp'),
+    (Key: vkNext;     Name: 'PageDown'),
+    (Key: vkPrior;    Name: 'PgUp'),
+    (Key: vkNext;     Name: 'PgDn'),
+    (Key: vkInsert;   Name: 'Ins'),
+    (Key: vkDelete;   Name: 'Del'),
+    (Key: vkBack;     Name: 'Backspace'),
+    (Key: vkReturn;   Name: 'Enter'),
+    (Key: vkTab;      Name: 'Tab'),
+    (Key: vkEscape;   Name: 'Esc'),
+    (Key: vkSpace;    Name: 'Space'),
+    (Key: vkF1;       Name: 'F1'),
+    (Key: vkF2;       Name: 'F2'),
+    (Key: vkF3;       Name: 'F3'),
+    (Key: vkF4;       Name: 'F4'),
+    (Key: vkF5;       Name: 'F5'),
+    (Key: vkF6;       Name: 'F6'),
+    (Key: vkF7;       Name: 'F7'),
+    (Key: vkF8;       Name: 'F8'),
+    (Key: vkF9;       Name: 'F9'),
+    (Key: vkF10;      Name: 'F10'),
+    (Key: vkF11;      Name: 'F11'),
+    (Key: vkF12;      Name: 'F12'),
+    (Key: vkAdd;      Name: 'Num+'),
+    (Key: vkSubtract; Name: 'Num-'),
+    (Key: vkMultiply; Name: 'Num*'),
+    (Key: vkDivide;   Name: 'Num/'),
+    (Key: vkSemicolon; Name: ';'),
+    (Key: vkSlash;     Name: '/'),
+    (Key: vkTilde;     Name: '`'),
+    (Key: vkLeftBracket;  Name: '['),
+    (Key: vkBackslash;    Name: '\'),
+    (Key: vkRightBracket; Name: ']'),
+    (Key: vkQuote;        Name: ''''),
+    (Key: vkComma;        Name: ','),
+    (Key: vkPeriod;       Name: '.'),
+    (Key: vkEqual;        Name: '=')
+  );
+
+  { 주의: <c>-</c> 는 <c>vkMinus</c> 다. 위 표에 넣으면 <c>Num-</c> 와 이름이 비슷해 헷갈리므로
+    따로 둔다 — 실제로는 <c>ParseKeyName</c> 이 함께 본다. }
+
+function ParseKeyName(const AName: string; out AKey: Word): Boolean;
+begin
+  AKey := 0;
+
+  var LName := AName.Trim;
+
+  if LName = '' then
+  begin
+    Exit(False);
+  end;
+
+  for var I := Low(KEY_NAMES) to High(KEY_NAMES) do
+  begin
+    if SameText(KEY_NAMES[I].Name, LName) then
+    begin
+      AKey := KEY_NAMES[I].Key;
+
+      Exit(True);
+    end;
+  end;
+
+  if LName = '-' then
+  begin
+    AKey := vkMinus;
+
+    Exit(True);
+  end;
+
+  { 한 글자짜리 글쇠 — 영문자와 숫자. }
+  if LName.Length = 1 then
+  begin
+    var LCh := UpCase(LName[1]);
+
+    if CharInSet(LCh, ['A'..'Z', '0'..'9']) then
+    begin
+      AKey := Ord(LCh);
+
+      Exit(True);
+    end;
+  end;
+
+  Result := False;
+end;
+
+function KeyName(AKey: Word): string;
+begin
+  for var I := Low(KEY_NAMES) to High(KEY_NAMES) do
+  begin
+    if KEY_NAMES[I].Key = AKey then
+    begin
+      Exit(KEY_NAMES[I].Name);
+    end;
+  end;
+
+  if AKey = vkMinus then
+  begin
+    Exit('-');
+  end;
+
+  if ((AKey >= Ord('A')) and (AKey <= Ord('Z'))) or ((AKey >= Ord('0')) and (AKey <= Ord('9'))) then
+  begin
+    Exit(Char(AKey));
+  end;
+
+  Result := '';
+end;
+
+{ 한 벌('Ctrl+Shift+L')을 푼다.
+  주의: <b>앞에서부터 보조키 접두어를 떼어 낸다</b> — <c>'+'</c> 로 쪼개면 <c>Ctrl+=</c> 나
+    <c>Ctrl+Num+</c> 에서 무너진다(빈 조각이 생긴다). }
+function ParseOne(const AText: string; out AKey: Word; out AShift: TShiftState): Boolean;
+begin
+  AKey := 0;
+  AShift := [];
+
+  var LRest := AText.Trim;
+
+  var LGoOn := True;
+
+  while LGoOn and (LRest.Length > 5) do
+  begin
+    LGoOn := False;
+
+    if StartsText('Ctrl+', LRest) then
+    begin
+      Include(AShift, ssCtrl);
+      LRest := LRest.Substring(5);
+      LGoOn := True;
+    end
+    else
+    if StartsText('Shift+', LRest) then
+    begin
+      Include(AShift, ssShift);
+      LRest := LRest.Substring(6);
+      LGoOn := True;
+    end
+    else
+    if StartsText('Alt+', LRest) then
+    begin
+      Include(AShift, ssAlt);
+      LRest := LRest.Substring(4);
+      LGoOn := True;
+    end;
+  end;
+
+  { 위 반복은 남은 길이가 5 이하면 멈춘다 — 'Alt+A'(5자) 같은 짧은 것을 여기서 마저 본다. }
+  if StartsText('Alt+', LRest) and (LRest.Length > 4) then
+  begin
+    Include(AShift, ssAlt);
+    LRest := LRest.Substring(4);
+  end;
+
+  Result := ParseKeyName(LRest, AKey);
+end;
+
+function SCEditorParseShortcut(const AText: string; out AKey: Word; out AShift: TShiftState;
+  out ASecondKey: Word; out ASecondShift: TShiftState): Boolean;
+begin
+  AKey := 0;
+  AShift := [];
+  ASecondKey := 0;
+  ASecondShift := [];
+
+  var LText := AText.Trim;
+
+  if LText = '' then
+  begin
+    Exit(False);
+  end;
+
+  { 두 벌 조합 — 쉼표 <b>다음에 빈칸</b>이 오는 자리에서만 가른다. 그래야 쉼표 자체를
+    글쇠로 쓰는 'Ctrl+,, Ctrl+.' 도 제대로 갈린다. }
+  var LSep := LText.IndexOf(', ');
+
+  if LSep > 0 then
+  begin
+    if not ParseOne(LText.Substring(0, LSep), AKey, AShift) then
+    begin
+      Exit(False);
+    end;
+
+    Result := ParseOne(LText.Substring(LSep + 2), ASecondKey, ASecondShift);
+
+    Exit;
+  end;
+
+  Result := ParseOne(LText, AKey, AShift);
+end;
+
+function OneText(AKey: Word; AShift: TShiftState): string;
+begin
+  Result := '';
+
+  var LName := KeyName(AKey);
+
+  if LName = '' then
+  begin
+    Exit;
+  end;
+
+  { 주의: 차례를 고정한다 — Ctrl · Shift · Alt. 같은 조합이 파일마다 다른 글자로 적히면
+    사람이 비교할 수 없고, 겹침 검사도 글자 비교로는 못 한다. }
+  if ssCtrl in AShift then
+  begin
+    Result := Result + 'Ctrl+';
+  end;
+
+  if ssShift in AShift then
+  begin
+    Result := Result + 'Shift+';
+  end;
+
+  if ssAlt in AShift then
+  begin
+    Result := Result + 'Alt+';
+  end;
+
+  Result := Result + LName;
+end;
+
+function SCEditorShortcutText(AKey: Word; AShift: TShiftState;
+  ASecondKey: Word; ASecondShift: TShiftState): string;
+begin
+  Result := OneText(AKey, AShift);
+
+  if (Result <> '') and (ASecondKey <> 0) then
+  begin
+    var LSecond := OneText(ASecondKey, ASecondShift);
+
+    if LSecond <> '' then
+    begin
+      Result := Result + ', ' + LSecond;
+    end;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION '명령 사전 조회'}
+function SCEditorCommandCatalog: TEditorCommandInfos;
+begin
+  SetLength(Result, Length(COMMAND_DEFS));
+
+  for var I := Low(COMMAND_DEFS) to High(COMMAND_DEFS) do
+  begin
+    Result[I].Id := COMMAND_DEFS[I].Id;
+    Result[I].Name := COMMAND_DEFS[I].Name;
+    Result[I].Caption := SRes(COMMAND_DEFS[I].Caption);
+    Result[I].Category := SRes(COMMAND_DEFS[I].Category);
+  end;
+end;
+
+function SCEditorCommandId(const AName: string): Integer;
+begin
+  for var I := Low(COMMAND_DEFS) to High(COMMAND_DEFS) do
+  begin
+    if SameText(COMMAND_DEFS[I].Name, AName) then
+    begin
+      Exit(COMMAND_DEFS[I].Id);
+    end;
+  end;
+
+  Result := -1;
+end;
+
+function SCEditorCommandName(AId: Integer): string;
+begin
+  for var I := Low(COMMAND_DEFS) to High(COMMAND_DEFS) do
+  begin
+    if COMMAND_DEFS[I].Id = AId then
+    begin
+      Exit(COMMAND_DEFS[I].Name);
+    end;
+  end;
+
+  Result := '';
+end;
+
+function SCEditorCommandCaption(AId: Integer): string;
+begin
+  for var I := Low(COMMAND_DEFS) to High(COMMAND_DEFS) do
+  begin
+    if COMMAND_DEFS[I].Id = AId then
+    begin
+      Exit(SRes(COMMAND_DEFS[I].Caption));
+    end;
+  end;
+
+  Result := '';
+end;
+{$ENDREGION}
+
+{$REGION '파일 읽기'}
+function LocateDir: string;
+
+  function Probe(const APath: string): string;
+  begin
+    Result := '';
+
+    if (APath <> '') and TDirectory.Exists(APath) then
+    begin
+      Result := APath;
+    end;
+  end;
+
+begin
+  var LExeDir := ExtractFilePath(ParamStr(0));
+
+  Result := Probe(TPath.Combine(LExeDir, KEYMAP_DIR_NAME));
+
+  { 소스 트리에서 곧바로 돌릴 때의 자리 — 배포 전 시험에서만 쓰인다. }
+  if Result = '' then
+  begin
+    Result := Probe(TPath.Combine(LExeDir, '..\..\' + KEYMAP_DIR_NAME));
+  end;
+
+  if Result = '' then
+  begin
+    { 못 찾았어도 <b>어디를 봤는지</b>는 남긴다. }
+    Result := TPath.Combine(LExeDir, KEYMAP_DIR_NAME);
+  end;
+end;
+
+{ 한 파일을 읽는다. 못 읽으면 nil — 자료 파일은 손으로 고치는 것이라 하나가 깨졌다고
+  나머지까지 못 쓰게 하지 않는다. }
+function LoadFile(const APath: string): TKeymapFile;
+begin
+  Result := nil;
+
+  var LRoot := TJsonHelper.TryParseObj(TFile.ReadAllText(APath, TEncoding.UTF8));
+
+  if not Assigned(LRoot) then
+  begin
+    Exit;
+  end;
+
+  try
+    var LName := LRoot.Str('name', '');
+
+    if LName = '' then
+    begin
+      { 이름이 없으면 파일 이름을 쓴다 — 새 프리셋을 넣는 쪽이 한 줄이라도 덜 적게 한다. }
+      LName := TPath.GetFileNameWithoutExtension(APath);
+    end;
+
+    Result := TKeymapFile.Create;
+    Result.Info.Name := LName;
+    Result.Info.DisplayName := LRoot.Str('displayName', LName);
+    Result.Info.Description := LRoot.Str('description', '');
+    Result.Info.FileName := APath;
+    Result.Inherits := LRoot.Str('inherit', '');
+
+    var LList := TList<TKeymapBinding>.Create;
+    var LOff := TList<Integer>.Create;
+    try
+      var LArr := LRoot.PathArr('bindings');
+
+      if Assigned(LArr) then
+      begin
+        for var I := 0 to LArr.Count - 1 do
+        begin
+          var LItem := LArr.O[I];
+
+          var LCmdId := SCEditorCommandId(LItem.Str('command', ''));
+
+          if LCmdId < 0 then
+          begin
+            Continue;
+          end;
+
+          { 주의: <b><c>keys</c> 는 그 명령이 답하는 <u>글쇠 전부</u>다.</b> 하나만 적으면 그 하나로
+            바뀌고, 배열로 적으면 그 목록이 통째로 그 명령의 글쇠가 된다.
+            주의: <b>배열이 필요한 까닭</b>: 볼랜드는 <c>Ctrl+S</c> 를 왼쪽으로 쓰면서 <b>화살표도
+            그대로</b> 둔다. 「바꾸기」만 있으면 그런 배치를 적을 수 없고, 「더하기」만 있으면
+            거꾸로 <c>Ctrl+C</c> 를 복사에서 떼어 낼 수 없다 — 목록으로 적으면 둘 다 된다. }
+          var LKeyList: TArray<string> := nil;
+
+          var LArr2 := LItem.PathArr('keys');
+
+          if Assigned(LArr2) then
+          begin
+            for var K := 0 to LArr2.Count - 1 do
+            begin
+              LKeyList := LKeyList + [LArr2.S[K]];
+            end;
+          end
+          else
+          begin
+            LKeyList := [LItem.Str('keys', '')];
+          end;
+
+          { 주의: <b>먼저 떼어 낸다</b> — 목록이 비었으면 그것이 곧 「글쇠 없음」이고, 비지 않았어도
+            <b>옛 글쇠는 목록에 없는 한 사라져야</b> 한다. }
+          LOff.Add(LCmdId);
+
+          for var LKeys in LKeyList do
+          begin
+            if LKeys.Trim = '' then
+            begin
+              Continue;
+            end;
+
+            var LBind: TKeymapBinding;
+            LBind.CommandId := LCmdId;
+
+            if not SCEditorParseShortcut(LKeys, LBind.Key, LBind.Shift,
+              LBind.SecondKey, LBind.SecondShift) then
+            begin
+              Continue;
+            end;
+
+            LList.Add(LBind);
+          end;
+        end;
+      end;
+
+      Result.Bindings := LList.ToArray;
+      Result.Unbind := LOff.ToArray;
+    finally
+      LOff.Free;
+      LList.Free;
+    end;
+  finally
+    LRoot.Free;
+  end;
+end;
+
+{ 코드가 가진 기본 배치를 <c>default</c> 라는 이름으로 짓는다 — 파일이 없어도 목록이 비지 않게.
+  주의: <b>글쇠는 여기 적지 않는다</b>: <c>TTextEditorKeyCommands.ResetDefaults</c> 가 이미 갖고 있고,
+  두 벌로 두면 언젠가 갈린다. 이것은 <b>이름표</b>일 뿐이다. }
+function MakeBuiltinDefault: TKeymapFile;
+begin
+  Result := TKeymapFile.Create;
+  Result.Info.Name := DEFAULT_KEYMAP;
+  Result.Info.DisplayName := SRes(@STextEditorKeymapsDisplayName);
+  Result.Info.Description := SRes(@STextEditorKeymapsInfoDescription);
+end;
+
+procedure LoadAll;
+begin
+  if Assigned(GFiles) then
+  begin
+    GFiles.Clear;
+  end
+  else
+  begin
+    GFiles := TObjectList<TKeymapFile>.Create(True);
+  end;
+
+  if GDir = '' then
+  begin
+    GDir := LocateDir;
+  end;
+
+  if TDirectory.Exists(GDir) then
+  begin
+    for var LPath in TDirectory.GetFiles(GDir, '*.json') do
+    begin
+      var LFile := LoadFile(LPath);
+
+      if Assigned(LFile) then
+      begin
+        GFiles.Add(LFile);
+      end;
+    end;
+  end;
+
+  { 파일에 <c>default</c> 가 없으면 내장 이름표를 세운다. }
+  var LHasDefault := False;
+
+  for var LFile in GFiles do
+  begin
+    if SameText(LFile.Info.Name, DEFAULT_KEYMAP) then
+    begin
+      LHasDefault := True;
+
+      Break;
+    end;
+  end;
+
+  if not LHasDefault then
+  begin
+    GFiles.Insert(0, MakeBuiltinDefault);
+  end;
+
+  GReady := True;
+end;
+
+procedure EnsureReady;
+begin
+  if not GReady then
+  begin
+    LoadAll;
+  end;
+end;
+
+function FindFile(const AName: string): TKeymapFile;
+begin
+  EnsureReady;
+
+  Result := nil;
+
+  for var LFile in GFiles do
+  begin
+    if SameText(LFile.Info.Name, AName) then
+    begin
+      Exit(LFile);
+    end;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION '공개 — 키맵'}
+function SCEditorKeymapDir: string;
+begin
+  if GDir = '' then
+  begin
+    GDir := LocateDir;
+  end;
+
+  Result := GDir;
+end;
+
+procedure SCEditorKeymapSetDir(const AValue: string);
+begin
+  GDir := AValue;
+  GReady := False;
+end;
+
+function SCEditorKeymapList: TEditorKeymapInfos;
+begin
+  EnsureReady;
+
+  SetLength(Result, GFiles.Count);
+
+  for var I := 0 to GFiles.Count - 1 do
+  begin
+    Result[I] := GFiles[I].Info;
+  end;
+end;
+
+function SCEditorKeymapExists(const AName: string): Boolean;
+begin
+  Result := Assigned(FindFile(AName));
+end;
+
+{ 한 프리셋의 항목을 <b>물려받은 것부터</b> 표에 얹는다. 물림이 도는 것(A→B→A)을 막으려고
+  깊이를 센다 — 자료 파일이라 그런 실수가 실제로 들어온다. }
+procedure ApplyFile(AKeyCommands: TTextEditorKeyCommands; AFile: TKeymapFile; ADepth: Integer);
+begin
+  if not Assigned(AFile) or (ADepth > 8) then
+  begin
+    Exit;
+  end;
+
+  if AFile.Inherits <> '' then
+  begin
+    ApplyFile(AKeyCommands, FindFile(AFile.Inherits), ADepth + 1);
+  end;
+
+  { 떼어 낼 것을 먼저 지운다 — 뒤에 지우면 이 프리셋이 방금 얹은 것까지 함께 날아간다. }
+  for var LId in AFile.Unbind do
+  begin
+    var LIndex := AKeyCommands.FindCommand(LId);
+
+    while LIndex >= 0 do
+    begin
+      AKeyCommands.Delete(LIndex);
+
+      LIndex := AKeyCommands.FindCommand(LId);
+    end;
+  end;
+
+  { 주의: 옛 글쇠는 위의 <c>Unbind</c> 가 이미 떼어 냈다(읽을 때 명령마다 한 번 넣어 둔다) —
+    여기서 또 떼면 <b>한 명령에 글쇠 둘</b>인 항목의 뒤엣것이 앞엣것을 지운다. }
+  for var LBind in AFile.Bindings do
+  begin
+    var LItem := AKeyCommands.NewItem;
+    LItem.Command := LBind.CommandId;
+    LItem.Key := LBind.Key;
+    LItem.ShiftState := LBind.Shift;
+    LItem.SecondaryKey := LBind.SecondKey;
+    LItem.SecondaryShiftState := LBind.SecondShift;
+  end;
+end;
+
+procedure ApplyOverrides(AKeyCommands: TTextEditorKeyCommands);
+begin
+  if not Assigned(GOverrides) or (GOverrides.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  for var LPair in GOverrides do
+  begin
+    var LKey: Word := 0;
+    var LShift: TShiftState := [];
+    var LKey2: Word := 0;
+    var LShift2: TShiftState := [];
+
+    { <c>'none'</c> 은 <b>떼어 내라</b>는 뜻이다 — 글자를 풀지 않고 지우기만 한다. }
+    var LOff := SameText(LPair.Value, KEYMAP_NONE);
+
+    if not LOff and not SCEditorParseShortcut(LPair.Value, LKey, LShift, LKey2, LShift2) then
+    begin
+      Continue;
+    end;
+
+    var LIndex := AKeyCommands.FindCommand(LPair.Key);
+
+    while LIndex >= 0 do
+    begin
+      AKeyCommands.Delete(LIndex);
+
+      LIndex := AKeyCommands.FindCommand(LPair.Key);
+    end;
+
+    if LOff then
+    begin
+      Continue;
+    end;
+
+    var LItem := AKeyCommands.NewItem;
+    LItem.Command := LPair.Key;
+    LItem.Key := LKey;
+    LItem.ShiftState := LShift;
+    LItem.SecondaryKey := LKey2;
+    LItem.SecondaryShiftState := LShift2;
+  end;
+end;
+
+function SCEditorKeymapApply(AKeyCommands: TTextEditorKeyCommands; const AName: string;
+  AApplyOverrides: Boolean): Boolean;
+begin
+  Result := False;
+
+  if not Assigned(AKeyCommands) then
+  begin
+    Exit;
+  end;
+
+  var LName := AName;
+
+  if LName = '' then
+  begin
+    LName := DEFAULT_KEYMAP;
+  end;
+
+  var LFile := FindFile(LName);
+
+  Result := Assigned(LFile);
+
+  { 주의: <b>늘 기본 배치에서 시작한다.</b> 프리셋은 <b>차이만</b> 적으므로, 표가 비어 있으면
+    적지 않은 명령이 통째로 글쇠를 잃는다(방향키까지 죽는다). }
+  AKeyCommands.ResetDefaults;
+
+  ApplyFile(AKeyCommands, LFile, 0);
+
+  if AApplyOverrides then
+  begin
+    ApplyOverrides(AKeyCommands);
+  end;
+end;
+
+function SCEditorKeymapClashes(AKeyCommands: TTextEditorKeyCommands;
+  const AHostKeys: TEditorHostKeys): TEditorKeyClashes;
+begin
+  Result := nil;
+
+  if not Assigned(AKeyCommands) then
+  begin
+    Exit;
+  end;
+
+  for var LHost in AHostKeys do
+  begin
+    if LHost.Key = 0 then
+    begin
+      Continue;
+    end;
+
+    { 주의: <c>IsBound</c> 라야 한다 — <c>FindKeyCode</c> 는 <c>SecondaryKey = 0</c> 인 항목만 보므로
+      <c>Ctrl+K, Ctrl+C</c> 의 <c>Ctrl+K</c> 를 「모르는 글쇠」라고 답한다(그쪽 주석 참조). }
+    if not AKeyCommands.IsBound(LHost.Key, LHost.Shift) then
+    begin
+      Continue;
+    end;
+
+    { 한 벌짜리면 어느 명령인지까지 말할 수 있다. 두 벌의 첫 벌이면 <c>-1</c> 이다. }
+    var LCommand := -1;
+    var LAt := AKeyCommands.FindKeyCode(LHost.Key, LHost.Shift);
+
+    if LAt >= 0 then
+    begin
+      LCommand := AKeyCommands[LAt].Command;
+    end;
+
+    { 주의: <b>같은 일이면 겹친 것이 아니다</b> — 「실행 취소 Ctrl+Z」는 메뉴에도 표에도 있는
+      것이 정상이다(<see cref="TEditorHostKey.Mirrors"/>). }
+    if (LCommand >= 0) and (LHost.Mirrors <> 0) and (LCommand = LHost.Mirrors) then
+    begin
+      Continue;
+    end;
+
+    var LClash: TEditorKeyClash;
+
+    if LHost.Grabs then
+    begin
+      LClash.Kind := eckShadowed;
+    end
+    else
+    begin
+      LClash.Kind := eckMislabeled;
+    end;
+
+    LClash.Text := SCEditorShortcutText(LHost.Key, LHost.Shift);
+    LClash.HostCaption := LHost.Caption;
+    LClash.EditorCommand := LCommand;
+    LClash.EditorCaption := '';
+
+    if LCommand >= 0 then
+    begin
+      LClash.EditorCaption := SCEditorCommandCaption(LCommand);
+    end;
+
+    Result := Result + [LClash];
+  end;
+end;
+
+function SCEditorKeymapClashCount(const AKeymapName: string;
+  const AHostKeys: TEditorHostKeys): Integer;
+begin
+  var LProbe := TTextEditorKeyCommands.Create(nil);
+  try
+    SCEditorKeymapApply(LProbe, AKeymapName);
+
+    Result := Length(SCEditorKeymapClashes(LProbe, AHostKeys));
+  finally
+    LProbe.Free;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION '공개 — 사용자 재정의'}
+procedure EnsureOverrides;
+begin
+  if not Assigned(GOverrides) then
+  begin
+    GOverrides := TDictionary<Integer, string>.Create;
+  end;
+end;
+
+function SCEditorKeymapSetOverride(AId: Integer; const AText: string): Boolean;
+begin
+  EnsureOverrides;
+
+  if AText.Trim = '' then
+  begin
+    GOverrides.Remove(AId);
+
+    Exit(True);
+  end;
+
+  if SameText(AText.Trim, KEYMAP_NONE) then
+  begin
+    GOverrides.AddOrSetValue(AId, KEYMAP_NONE);
+
+    Exit(True);
+  end;
+
+  var LKey: Word;
+  var LShift: TShiftState;
+  var LKey2: Word;
+  var LShift2: TShiftState;
+
+  Result := SCEditorParseShortcut(AText, LKey, LShift, LKey2, LShift2);
+
+  if Result then
+  begin
+    { 들어온 글자를 그대로 담지 않고 <b>다시 지어</b> 담는다 — 'ctrl+l' 과 'Ctrl+L' 이
+      설정 파일에 섞이면 사람이 볼 때 서로 다른 값으로 읽힌다. }
+    GOverrides.AddOrSetValue(AId, SCEditorShortcutText(LKey, LShift, LKey2, LShift2));
+  end;
+end;
+
+function SCEditorKeymapOverride(AId: Integer): string;
+begin
+  Result := '';
+
+  if Assigned(GOverrides) then
+  begin
+    GOverrides.TryGetValue(AId, Result);
+  end;
+end;
+
+procedure SCEditorKeymapClearOverrides;
+begin
+  if Assigned(GOverrides) then
+  begin
+    GOverrides.Clear;
+  end;
+end;
+
+function SCEditorKeymapOverrideText: string;
+begin
+  Result := '';
+
+  if not Assigned(GOverrides) or (GOverrides.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  var LBuilder := TStringBuilder.Create;
+  try
+    for var LPair in GOverrides do
+    begin
+      var LName := SCEditorCommandName(LPair.Key);
+
+      if LName = '' then
+      begin
+        Continue;
+      end;
+
+      if LBuilder.Length > 0 then
+      begin
+        LBuilder.Append(OVERRIDE_SEP);
+      end;
+
+      LBuilder.Append(LName).Append('=').Append(LPair.Value);
+    end;
+
+    Result := LBuilder.ToString;
+  finally
+    LBuilder.Free;
+  end;
+end;
+
+procedure SCEditorKeymapSetOverrideText(const AValue: string);
+begin
+  EnsureOverrides;
+  GOverrides.Clear;
+
+  if AValue = '' then
+  begin
+    Exit;
+  end;
+
+  for var LLine in AValue.Split([OVERRIDE_SEP, #13]) do
+  begin
+    var LText := LLine.Trim;
+
+    if LText = '' then
+    begin
+      Continue;
+    end;
+
+    var LEq := LText.IndexOf('=');
+
+    if LEq <= 0 then
+    begin
+      Continue;
+    end;
+
+    var LId := SCEditorCommandId(LText.Substring(0, LEq));
+
+    if LId < 0 then
+    begin
+      Continue;
+    end;
+
+    SCEditorKeymapSetOverride(LId, LText.Substring(LEq + 1));
+  end;
+end;
+{$ENDREGION}
+
+initialization
+
+finalization
+  GFiles.Free;
+  GOverrides.Free;
+
+end.

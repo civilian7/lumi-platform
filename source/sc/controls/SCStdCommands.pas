@@ -11,7 +11,7 @@
 ///   <para>주의: <b>단축키는 등록하지 않는다</b>(<c>ARegisterHotkey=False</c>). 편집 컨트롤은
 ///   Ctrl+C·Ctrl+V 를 자기 <c>KeyDown</c> 에서 이미 처리하므로, 전역 단축키를 걸면 같은
 ///   키가 두 곳에서 잡혀 어느 쪽이 먹을지 등록 순서에 달리게 된다. 이 명령들은
-///   <b>툴바·메뉴에 올리기 위한 것</b>이다. (<c>SCGridCommands</c> 도 같은 이유로 그렇게 한다.)</para>
+///   <b>툴바·메뉴에 올리기 위한 것</b>이다. (<c>Vcl.GridCommands</c> 도 같은 이유로 그렇게 한다.)</para>
 ///
 ///   <para>사용: 앱 기동 시 <c>TStdCommands.Install;</c> 한 줄.</para>
 /// </remarks>
@@ -53,7 +53,7 @@ uses
   Winapi.Windows,
   Vcl.Clipbrd,
   SCEditTarget,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 resourcestring

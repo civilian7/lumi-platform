@@ -16,7 +16,7 @@ uses
   Vcl.Controls,
   SCColor,
   SCBase,
-  SCContainer,
+  Vcl.Container,
   SCDirect2D,
   SCTheme,
   SCUITypes;      { Theme() — 칸 경계선·글자색의 기본값을 토큰으로 묻는다 }

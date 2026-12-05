@@ -11,7 +11,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, TextEditor.SCCodeEditor;
+  System.SysUtils, System.Classes, Vcl.Forms, Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 
 type
@@ -44,7 +44,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, Vcl.Controls, UI.Commands, UI.Events, Net.Json, TextEditor.Types, TextEditor.Utils, SCPageControl,
+  System.Math, Vcl.Controls, UI.Commands, Vcl.Events, Net.Json, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, SCPageControl,
   IdeTypes, IdeShell;
 {$ENDREGION}
 

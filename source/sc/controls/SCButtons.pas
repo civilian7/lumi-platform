@@ -18,7 +18,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.Forms,
-  SCAnimTypes,      { SCLerpSingle — 상태 전환에서 오버레이 세기를 섞는다 }
+  Vcl.AnimTypes,      { SCLerpSingle — 상태 전환에서 오버레이 세기를 섞는다 }
   SCBase,
   SCDirect2D,
   SCBar,
@@ -520,7 +520,7 @@ type
   ///   메뉴 버튼. 포커스 없음. 클릭 시 팝업 메뉴 표시.
   /// </summary>
   /// <remarks>
-  ///   구 이름은 TDropDownButton 이었으나, SCDropDownButton 유닛의
+  ///   구 이름은 TDropDownButton 이었으나, Vcl.DropDownButton 유닛의
   ///   TDropDownButton(대소문자만 다른 동일 식별자) 및 SCBar 의 동명 별칭과
   ///   충돌해 개명했다. Delphi 식별자는 대소문자를 구분하지 않으므로 셋이
   ///   같은 이름으로 취급되어, uses 순서에 따라 다른 클래스로 해석됐다.
@@ -1101,7 +1101,7 @@ function SCUniformButtonWidth(const AButtons: array of TButton;
   AMinWidth: Integer = 0): Integer;
 
 resourcestring
-  { 주의: lang\ui\ko.lang 의 공유 키 'btn.ok'/'btn.cancel' 값(SCSettingsForm 기본값에서 옴)과
+  { 주의: lang\ui\ko.lang 의 공유 키 'btn.ok'/'btn.cancel' 값(Vcl.SettingsForm 기본값에서 옴)과
     맞춘다 — 여기 컴파일 기본값은 그 키가 없을 때만 쓰이는 폴백이라, 값이 갈리면
     lang 파일 유무에 따라 캡션의 단축키 표시가 달라진다. }
   SButtonKindOkDefault = '확인(&O)';
@@ -1130,9 +1130,9 @@ uses
   SCColor,
   SCTheme,
   SCUIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
-  SCLang,
+  Vcl.Lang,
   SCForm,
-  SCValidator;
+  Vcl.Validator;
 {$ENDREGION}
 
 var

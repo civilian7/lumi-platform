@@ -15,7 +15,7 @@
 ///   end;
 ///   </code>
 ///   TMainForm.Create 자체는 BuildFrame 을 호출하지 않는다(가상 메서드 조기 디스패치 방지).
-///   창 위치는 PositionKey='main' 으로, 사이드바 폭/표시는 DoClose 에서 SCSettings[layout]에
+///   창 위치는 PositionKey='main' 으로, 사이드바 폭/표시는 DoClose 에서 System.Settings[layout]에
 ///   저장된다.
 /// </remarks>
 
@@ -29,12 +29,12 @@ uses
   Vcl.Forms,
   SCForm,
   SCBar,
-  SCCaptionBar,
-  SCShellLogin,
-  SCShellLogin.Caption,
+  Vcl.TitleBarCtrls,
+  Vcl.ShellLogin,
+  Vcl.ShellLogin.Caption,
   SCStatusBar,
   SCPanel,
-  SCWorkbench;
+  Vcl.Workbench;
 {$ENDREGION}
 
 type
@@ -270,7 +270,7 @@ type
     /// </remarks>
     procedure ConfigureShell(const AShell: IShellBuilder); virtual;
 
-    /// <summary>종료 시 사이드바 폭/표시를 SCSettings[layout]에 저장(리뷰 I4).</summary>
+    /// <summary>종료 시 사이드바 폭/표시를 System.Settings[layout]에 저장(리뷰 I4).</summary>
     procedure DoClose(var Action: TCloseAction); override;
     /// <summary>창 테두리 여백을 맞춘다 — 툴바·상태바의 좌·우·아래 여백도 콘텐츠 패널과 같게 둔다.</summary>
     /// <remarks>주의: 툴바·상태바는 폼 직계 자식이라 콘텐츠 패널의 여백을 따라오지 않는다. 따로 1px 를 박아 두면
@@ -347,12 +347,12 @@ uses
   System.Generics.Defaults,
   Winapi.Windows,   { MulDiv — 사이드바 폭을 96dpi 논리값으로 되돌린다 }
   Vcl.Menus,        { ShortCutToText — 도움말 단추 툴팁 }
-  SCHelp,
+  Vcl.Help,
   SCHintWindow,     { SCHintText }
-  SCResizeGrip,
-  SCSettings,
-  SCCommonStrings,
-  SCLang;
+  Vcl.ResizeGrip,
+  System.Settings,
+  System.CommonStrings,
+  Vcl.Lang;
 {$ENDREGION}
 
 type

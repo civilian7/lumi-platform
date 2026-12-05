@@ -27,7 +27,7 @@ uses
   SCActionList,
   Vcl.Controls,
   SCActionTargets,
-  SCScrollControl;
+  Vcl.ScrollControl;
 {$ENDREGION}
 
 type
@@ -378,7 +378,7 @@ type
     property Title: string read FTitle write FTitle;
   end;
 
-  { 그리드 액션은 SCGridActions 에 둔다 — 여기 두면 기본 액션을 쓰려는 것만으로
+  { 그리드 액션은 Vcl.GridActions 에 둔다 — 여기 두면 기본 액션을 쓰려는 것만으로
     SCGrid 전체가 딸려 온다. }
 
 /// <summary>버튼·메뉴 항목·툴바 항목 등 <c>Action</c> 속성이 있는 쪽에 액션을 잇는다.</summary>
@@ -421,9 +421,9 @@ uses
   SCDialogs,
   SCEditTarget,
   SCPrint,
-  SCPrintPreview,
+  Vcl.PrintPreview,
   SCTaskDialog,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 type

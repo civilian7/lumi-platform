@@ -15,7 +15,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   Vcl.Forms,
-  SCAnimEngine,   // TAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
+  Vcl.AnimEngine,   // TAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
   SCProperty,
   SCCanvas,
   SCDirect2D,
@@ -1818,7 +1818,7 @@ type
     ///   WS_CLIPCHILDREN 이라 부모가 그 위를 다시 그리지 못한다. 그렇다고 자식을 반지름만큼
     ///   물리면 <b>네 변 전체</b>에 부모 배경 띠가 생겨 테두리 안쪽에 선이 하나 더 있는 것처럼
     ///   보인다(실제로 그렇게 만들어 놓고 한 번 헛돌았다). 영역으로 자르면 자식은 제자리에
-    ///   두고 모서리만 없앨 수 있다 — SCToast·SCHintWindow 가 쓰는 방식과 같다.
+    ///   두고 모서리만 없앨 수 있다 — Vcl.Toast·SCHintWindow 가 쓰는 방식과 같다.
     /// </remarks>
     procedure UpdateRoundRegion;
     /// <summary>
@@ -2351,14 +2351,14 @@ uses
   System.Character,   { 서로게이트 페어·결합 문자 판정 — SCPrevTextPos/SCNextTextPos }
   System.TypInfo,     { GetTypeData(TypeInfo(T)) — AddControl<T> 가 T 의 클래스를 얻는다 }
   System.Variants,    { VarSameValue — UIA 계측이 옛 값과 새 값을 견준다 }
-  SCAnimTypes,
+  Vcl.AnimTypes,
   Winapi.D2D1,   { TD2D1Matrix3x2F — 공유 프레임의 원점 변환 }
   SCColor,      { TColorHelper.AdjustBrightness — SCDrawKbdShortcut 이 캡 배경을 뽑는다 }
-  SCCrashReport,
+  System.CrashReport,
   SCD2DHwnd,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
-  SCGlobal,
-  SCHtmlText,   { HtmlTextToPlain — 아래 initialization 이 UIA 태그 제거기로 등록한다 }
-  SCLang,
+  System.Global,
+  Vcl.HtmlText,   { HtmlTextToPlain — 아래 initialization 이 UIA 태그 제거기로 등록한다 }
+  Vcl.Lang,
   SCUIAutomation;   { UIA_*PropertyId — 변경 통지에 쓰는 속성 Id }
 {$ENDREGION}
 
@@ -6474,10 +6474,10 @@ end;
 {$ENDREGION}
 
 initialization
-  { 주의: SCAnimEngine(core, FBCore)은 vcl370 을 non-delay 로 끌고 들어오지 않으려고 TControl 을
+  { 주의: Vcl.AnimEngine(core, FBCore)은 vcl370 을 non-delay 로 끌고 들어오지 않으려고 TControl 을
     직접 참조하지 않는다 — 프레임 끝 무효화는 GSCAnimInvalidateProc 훅을 통해서만 일어난다.
     이 유닛(SCBase)이 그 기본 구현을 등록한다. 등록 위치로 SCBase 를 고른 근거:
-    SCAnimate·SCAnimation·SCBar.Popup·SCLabels·SCNavView·SCRangeControls·SCScrollText 는
+    SCAnimate·Vcl.Animation·SCBar.Popup·SCLabels·Vcl.NavView·SCRangeControls·Vcl.ScrollText 는
     전부 FBControls.dpk 안에서 SCBase 와 함께 패키지화되며(런타임 패키지는 로드 시 자신이
     포함한 모든 유닛의 initialization 을 링크 순서대로 실행한다), SCDirect2D 는 오히려
     SCBase 가 uses 하는 쪽이라 SCBase 보다 먼저 링크된다. 즉 "SC 컨트롤을 쓰면" FBControls
@@ -6491,7 +6491,7 @@ initialization
       end;
     end;
 
-  { 주의: 같은 이유의 두 번째 훅 — SCUIAProvider(FBUIA)는 SCHtmlText 를 알지 않는다.
+  { 주의: 같은 이유의 두 번째 훅 — SCUIAProvider(FBUIA)는 Vcl.HtmlText 를 알지 않는다.
     FBUIA 가 FBControls 아래에 있어야 멀티미디어·시리얼처럼 컨트롤 라이브러리를 쓰지
     않는 패키지도 UIA 를 얹을 수 있기 때문이다. 태그 제거기는 여기서 꽂는다 —
     위 GSCAnimInvalidateProc 와 같은 근거로 SCBase 가 등록 위치다. }

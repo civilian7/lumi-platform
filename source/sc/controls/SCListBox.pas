@@ -24,7 +24,7 @@ uses
   SCGlyphs,          { TCheckGlyphState — 머리글 전체선택 상자의 3-상태 }
   SCPrint,           { IPrintable — 인쇄 계약 }
   SCImageList,
-  SCScrollControl,
+  Vcl.ScrollControl,
   SCSvg,
   SCTheme,
   SCUIAProvider,
@@ -1062,7 +1062,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCRichText,        { 조각 렌더 계약 — 항목 설명을 HTML 로 그린다 }
-  SCLang,            { SLangDef — 확인 문구, SLang — 고정폭 글꼴 이름 }
+  Vcl.Lang,            { SLangDef — 확인 문구, SLang — 고정폭 글꼴 이름 }
   SCMessageDialog,   { TMessageDialog.Confirm — 삭제 확인 }
   SCUIAutomation,   { UIA_SelectionItem_ElementSelectedEventId }
   SCStyle;
@@ -2666,7 +2666,7 @@ begin
   end;
 
   { 주의: <br> 만 센다 — HTML 에서 줄을 나누는 것은 그 태그뿐이고, 날 개행은 공백이 된다
-    (SCHtmlText 의 규칙). 그래서 높이 계산과 실제 렌더가 같은 셈을 쓴다. }
+    (Vcl.HtmlText 의 규칙). 그래서 높이 계산과 실제 렌더가 같은 셈을 쓴다. }
   { 받는 꼴은 <br> · <br/> · <br /> (대소문자 무관) 셋이다. ToLower+Replace 두 번은
     그릴 때마다 보이는 항목 수만큼 문자열을 셋씩 새로 만들어서, 제자리에서 훑는다. }
   Result := 1;

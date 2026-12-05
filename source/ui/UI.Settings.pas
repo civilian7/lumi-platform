@@ -1,4 +1,4 @@
-unit UI.Settings;
+﻿unit UI.Settings;
 
 { Where an application keeps its files, and its settings - one rule for every
   application instead of each inventing its own (INI here, the registry
@@ -196,7 +196,7 @@ procedure WriteFileAtomic(const AFileName, AText: string);
 implementation
 
 uses
-  Variants, UI.Rtti, UI.CommandLine, Net.Json,
+  Variants, Vcl.Rtti, Vcl.CommandLine, Net.Json,
   Win32.Foundation, Win32.UI.Shell, Win32.System.Com, Win32.Storage.FileSystem, Win32.Security.Credentials;
 
 constructor PersistentAttribute.Create(const AName: string; AVersion: Integer);

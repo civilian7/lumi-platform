@@ -1,6 +1,6 @@
-/// <summary>
+﻿/// <summary>
 ///   sc_http.dll import — WinHTTP 기반 HTTP/SSE/WebSocket 클라이언트.
-///     raw stdcall API. OO 래퍼는 <c>[[SCHttp.Client]]</c>, REST 추상화는 <c>[[SCHttp.Rest]]</c>.
+///     raw stdcall API. OO 래퍼는 <c>[[SCHttp.Client]]</c>, REST 추상화는 <c>[[Net.Http.Rest]]</c>.
 /// </summary>
 unit SCHttp.Api;
 

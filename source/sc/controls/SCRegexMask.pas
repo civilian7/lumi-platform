@@ -103,7 +103,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Character,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 resourcestring

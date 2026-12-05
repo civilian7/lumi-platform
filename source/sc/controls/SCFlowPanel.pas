@@ -14,7 +14,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCBase,
-  SCContainer,
+  Vcl.Container,
   SCDirect2D,
   SCColor;
 {$ENDREGION}

@@ -14,7 +14,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  SCButtonEdit,
+  Vcl.ButtonEdit,
   SCTreeView,
   SCShellTreeView;
 {$ENDREGION}

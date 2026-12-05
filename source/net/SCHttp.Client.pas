@@ -3193,7 +3193,7 @@ initialization
     EInvalidPointer · VMT 가 0 인 갓 만든 객체(TMethodImplementation.Create 에서
     「nil-0x20 읽기」) — 어느 것도 실제 가해자를 가리키지 않는다.
     이 유닛이 링크됐다는 것은 그 콜백을 쓸 수 있다는 뜻이므로 여기서 세운다
-    (SCUia.Events·SCThreadPool 이 같은 까닭으로 같은 일을 한다). }
+    (SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 
   GDllLock := TCriticalSection.Create;
@@ -3211,7 +3211,7 @@ finalization
   { 리스트는 락 안에서 nil 로 교체 후 해제 — DLL 워커 콜백(StreamCb/WSCbEx)이 락 안에서 G*Ctxs 를
     재-읽고 nil 검사하므로 안전. 락 객체(G*Lock/GDllLock)는 의도적으로 leak 한다: detached DLL
     워커가 `GStreamLock=nil?` 검사와 `.Enter` 사이에 있을 수 있어, CS 를 해제하면 삭제된 CS 진입
-    UB 가 된다(프로세스 종료 시 OS 가 회수 — SCCrashReport 와 동일 원칙). }
+    UB 가 된다(프로세스 종료 시 OS 가 회수 — System.CrashReport 와 동일 원칙). }
   if GStreamLock <> nil then
   begin
     GStreamLock.Enter;

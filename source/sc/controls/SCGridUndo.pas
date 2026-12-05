@@ -152,7 +152,7 @@ type
 implementation
 
 uses
-  SCGridChangeTracker;
+  Vcl.GridChangeTracker;
 
 /// 조작 하나(묶음이면 안쪽 걸음까지)의 열 번호와 행 스냅숏의 칸 순서를 옮긴다.
 function GreaterOf(A, B: Integer): Integer;

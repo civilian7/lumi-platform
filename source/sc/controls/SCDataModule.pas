@@ -10,7 +10,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  SCLink;
+  System.Link;
 {$ENDREGION}
 
 type

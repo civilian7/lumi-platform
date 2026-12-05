@@ -1,4 +1,4 @@
-unit UI.StdCtrls;
+﻿unit UI.StdCtrls;
 
 { The picture box (Delphi's TImage) on the windowless foundation: a picture fitted or stretched in its box,
   whose look is CSS (type selector Image). The other standard controls - label, button, edit, check box,
@@ -33,7 +33,7 @@ type
 implementation
 
 uses
-  UI.FormFile;
+  Vcl.FormFile;
 
 { TImage }
 

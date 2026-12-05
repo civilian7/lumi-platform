@@ -14,8 +14,8 @@ uses
   System.SysUtils,
   Vcl.Controls,
   Data.DB,
-  SCMarkdownEditor,
-  SCDataBinding,
+  Vcl.MarkdownEditor,
+  System.DataBinding,
   SCDbFieldLink;
 {$ENDREGION}
 

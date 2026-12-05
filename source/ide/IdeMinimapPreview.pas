@@ -8,7 +8,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.Forms, Vcl.Controls, TextEditor.SCCodeEditor;
+  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 
 type
@@ -55,7 +55,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, UI.Forms, UI.Commands, Net.Json, TextEditor.Types, IdeShell;
+  System.Math, UI.Forms, UI.Commands, Net.Json, Vcl.TextEditor.Types, IdeShell;
 {$ENDREGION}
 
 procedure TMinimapPreviewWindow.CreateParams(var AParams: TCreateParams);

@@ -1,4 +1,4 @@
-program PluginHost;
+﻿program PluginHost;
 
 { PluginHost <plugin.dll>: an IDE's side of Ide.ToolsApi, checked - load the plugin, its command (title in the
   language, the IDE's command it calls back, its error), its menu item and message, the services (each method its
@@ -8,7 +8,7 @@ program PluginHost;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, Net.Json, UI.Commands, UI.Events, UI.IdeServices;
+  SysUtils, Classes, Net.Json, UI.Commands, Vcl.Events, Vcl.IdeServices;
 
 var
   Failed: Integer;

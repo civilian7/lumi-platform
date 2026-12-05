@@ -17,7 +17,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Forms,
-  SCAnimEngine,   // TPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
+  Vcl.AnimEngine,   // TPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
   SCTheme,
   SCColor;        // IDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
 {$ENDREGION}
@@ -95,8 +95,8 @@ uses
   SCBarBase,
   SCBase,        // SCStateTransitionMs — 전환 시간은 라이브러리 전체가 같은 값을 쓴다
   SCDirect2D,
-  SCLang,
-  SCPopupControl,   // HasActivePopupControl — 호스팅한 컨트롤이 연 드롭다운을 알아본다
+  Vcl.Lang,
+  Vcl.PopupControl,   // HasActivePopupControl — 호스팅한 컨트롤이 연 드롭다운을 알아본다
   SCStyle,
   SCSvg,
   SCUIAProvider,
@@ -126,7 +126,7 @@ type
   strict private
     // UIA 루트 프로바이더 — TPopupWindow 는 TSCCustomControl 이 아닌 TCustomForm 직접
     // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl /
-    // SCTerminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
+    // Vcl.Terminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
     FUIAHost: TUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;

@@ -116,7 +116,7 @@ uses
   SCCanvas,
   SCDirect2D,
   SCLog,
-  SCWic,
+  Vcl.Wic,
   SCDllLoader;
 {$ENDREGION}
 
@@ -183,7 +183,7 @@ function SHCreateStreamOnFileW(pszFile: PWideChar; grfMode: DWORD;
   out ppstm: IStream): HRESULT; stdcall; external 'shlwapi.dll' name 'SHCreateStreamOnFileW';
 
 { 인쇄용 WIC 팩토리 — ID2D1PrintControl 이 폰트·이미지 인코딩에 쓴다. 프로세스 공용
-  팩토리(TWic)를 쓴다 — 따로 들고 있으면 종료 순서 함정(SCWic 의 ReleaseFactoryAtExit)을
+  팩토리(TWic)를 쓴다 — 따로 들고 있으면 종료 순서 함정(Vcl.Wic 의 ReleaseFactoryAtExit)을
   제각각 다시 밟는다. }
 function PrintWicFactory: IWICImagingFactory;
 begin

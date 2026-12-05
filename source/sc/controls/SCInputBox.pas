@@ -52,9 +52,9 @@ implementation
 uses
   SCLabels,
   SCEdit,
-  SCDialogFooter,
+  Vcl.DialogFooter,
   SCForm,
-  SCLang,
+  Vcl.Lang,
   SCPanel,
   SCTheme,
   SCEvents;

@@ -14,7 +14,7 @@ uses
   Vcl.Controls,
   SCBase,
   SCDirect2D,
-  SCItems,
+  Vcl.Items,
   SCTabStyleRenderer,
   SCUIAProvider;
 {$ENDREGION}

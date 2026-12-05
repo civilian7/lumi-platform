@@ -1,0 +1,337 @@
+﻿unit Vcl.Image.Bridge.Graphic;
+
+(*
+  TImageGraphic — TGraphic 서브클래스
+  TPicture.RegisterFileFormat에 등록되어 VCL TImage/TPicture에서
+  코드 변경 없이 Vcl.Image 디코딩 사용
+*)
+
+interface
+
+uses
+  System.Classes,
+  System.SysUtils,
+  System.Types,
+
+  Winapi.Windows,
+  Vcl.Graphics,
+  Vcl.Image,
+  Vcl.Image.Types,
+  Vcl.Image.Bridge;
+
+type
+  /// <summary>Vcl.Image 를 <c>TGraphic</c> 으로 감싼다. <c>TPicture</c> 에 파일 형식으로 등록해 VCL 컨트롤이 그대로 쓴다.</summary>
+  TImageGraphic = class(TGraphic)
+  strict private
+    FBitmap: TBitmap;     // 캔버스 출력용 캐시
+    FBitmapValid: Boolean;
+    FImage: IImage;
+
+    procedure EnsureBitmap;
+    function  GetImage: IImage;
+    procedure InvalidateBitmap;
+  protected
+    procedure Draw(ACanvas: TCanvas; const ARect: TRect); override;
+    function  GetEmpty: Boolean; override;
+    function  GetHeight: Integer; override;
+    function  GetWidth: Integer; override;
+    function  GetTransparent: Boolean; override;
+    procedure SetHeight(Value: Integer); override;
+    procedure SetWidth(Value: Integer); override;
+  public
+    constructor Create; override;
+    destructor Destroy; override;
+
+    /// <summary>스트림 머리 바이트로 JPEG·PNG·BMP·GIF 인지 본다. 스트림 위치는 그대로 둔다.</summary>
+    class function CanLoadFromStream(Stream: TStream): Boolean; override;
+
+    procedure Assign(Source: TPersistent); override;
+    procedure AssignTo(Dest: TPersistent); override;
+    /// <summary>스트림에서 Vcl.Image 를 읽어 그림을 바꾼다.</summary>
+    procedure LoadFromStream(Stream: TStream); override;
+    /// <summary>그림을 PNG 로 인코딩해 스트림에 쓴다. 빈 그림이면 아무것도 쓰지 않는다.</summary>
+    /// <remarks>주의: Vcl.Image 에 스트림 인코더가 없어 TEMP 폴더의 임시 PNG 를 거쳐 복사한다. 형식은 항상 PNG 다.</remarks>
+    procedure SaveToStream(Stream: TStream); override;
+    /// <summary>파일을 Vcl.Image 로 열어 그림을 바꾼다.</summary>
+    procedure LoadFromFile(const Filename: string); override;
+    /// <summary>확장자로 형식을 고른다(jpg·png·bmp·tga). 그 밖의 확장자는 자동 판별에 맡긴다. 빈 그림이면 아무것도 쓰지 않는다.</summary>
+    procedure SaveToFile(const Filename: string); override;
+    /// <summary>클립보드 읽기는 지원하지 않는다. 호출해도 아무 일도 하지 않는다.</summary>
+    /// <remarks>주의: 예외 없이 무시된다. 클립보드를 쓰려면 <c>TBitmap</c> 을 쓴다.</remarks>
+    procedure LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE); override;
+    /// <summary>클립보드 쓰기는 지원하지 않는다. 호출해도 아무 일도 하지 않는다.</summary>
+    /// <remarks>주의: 예외 없이 무시된다. 클립보드를 쓰려면 <c>TBitmap</c> 을 쓴다.</remarks>
+    procedure SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE); override;
+
+    /// <summary>현재 그림의 <c>IImage</c> 핸들. 그림을 읽지 않았으면 nil 이다.</summary>
+    property Image: IImage read GetImage;
+  end;
+
+implementation
+
+{ TImageGraphic }
+
+constructor TImageGraphic.Create;
+begin
+  inherited Create;
+
+  FBitmap := TBitmap.Create;
+  FBitmap.PixelFormat := pf32bit;
+  FBitmapValid := False;
+end;
+
+destructor TImageGraphic.Destroy;
+begin
+  FreeAndNil(FBitmap);
+  FImage := nil;
+
+  inherited;
+end;
+
+procedure TImageGraphic.InvalidateBitmap;
+begin
+  FBitmapValid := False;
+end;
+
+procedure TImageGraphic.EnsureBitmap;
+begin
+  if FBitmapValid then
+    Exit;
+
+  if (FImage = nil) or FImage.IsEmpty then
+  begin
+    FBitmap.SetSize(0, 0);
+    FBitmapValid := True;
+    Exit;
+  end;
+
+  TImageBitmapBridge.CopyToBitmap(FImage, FBitmap);
+  FBitmapValid := True;
+end;
+
+function TImageGraphic.GetImage: IImage;
+begin
+  Result := FImage;
+end;
+
+procedure TImageGraphic.Draw(ACanvas: TCanvas; const ARect: TRect);
+begin
+  EnsureBitmap;
+  if (FBitmap.Width > 0) and (FBitmap.Height > 0) then
+    ACanvas.StretchDraw(ARect, FBitmap);
+end;
+
+function TImageGraphic.GetEmpty: Boolean;
+begin
+  Result := (FImage = nil) or FImage.IsEmpty;
+end;
+
+function TImageGraphic.GetWidth: Integer;
+begin
+  if (FImage = nil) or FImage.IsEmpty then
+    Result := 0
+  else
+    Result := FImage.Width;
+end;
+
+function TImageGraphic.GetHeight: Integer;
+begin
+  if (FImage = nil) or FImage.IsEmpty then
+    Result := 0
+  else
+    Result := FImage.Height;
+end;
+
+procedure TImageGraphic.SetWidth(Value: Integer);
+begin
+  // SCImage는 임의 캔버스 크기 변경 미지원 (편집기에서 처리). 무시
+end;
+
+procedure TImageGraphic.SetHeight(Value: Integer);
+begin
+  // 동일
+end;
+
+function TImageGraphic.GetTransparent: Boolean;
+begin
+  Result := (FImage <> nil) and
+    (FImage.PixelFormat in [pfRGBA8, pfBGRA8, pfGrayA8]);
+end;
+
+procedure TImageGraphic.Assign(Source: TPersistent);
+var
+  LBmp: TBitmap;
+  LSrcGraphic: TImageGraphic;
+begin
+  if Source = nil then
+  begin
+    FImage := nil;
+    InvalidateBitmap;
+    Changed(Self);
+    Exit;
+  end;
+
+  if Source is TImageGraphic then
+  begin
+    LSrcGraphic := TImageGraphic(Source);
+    if LSrcGraphic.FImage <> nil then
+      FImage := LSrcGraphic.FImage.Clone
+    else
+      FImage := nil;
+
+    InvalidateBitmap;
+    Changed(Self);
+    Exit;
+  end;
+
+  if Source is TBitmap then
+  begin
+    // TBitmap → IImage: 임시 BMP로 직렬화 후 디코드
+    LBmp := TBitmap(Source);
+    if (LBmp.Width = 0) or (LBmp.Height = 0) then
+      Exit;
+
+    var LStream := TMemoryStream.Create;
+    try
+      LBmp.SaveToStream(LStream);
+      LStream.Position := 0;
+      FImage := TSCImage.Create;
+      (FImage as IImage).LoadFromStream(LStream);
+    finally
+      LStream.Free;
+    end;
+
+    InvalidateBitmap;
+    Changed(Self);
+
+    Exit;
+  end;
+
+  inherited Assign(Source);
+end;
+
+procedure TImageGraphic.AssignTo(Dest: TPersistent);
+begin
+  if Dest is TBitmap then
+  begin
+    EnsureBitmap;
+    TBitmap(Dest).Assign(FBitmap);
+    Exit;
+  end;
+
+  if Dest is TImageGraphic then
+  begin
+    Dest.Assign(Self);
+    Exit;
+  end;
+
+  inherited AssignTo(Dest);
+end;
+
+procedure TImageGraphic.LoadFromStream(Stream: TStream);
+begin
+  FImage := TSCImage.Create;
+  (FImage as IImage).LoadFromStream(Stream);
+  InvalidateBitmap;
+  Changed(Self);
+end;
+
+procedure TImageGraphic.SaveToStream(Stream: TStream);
+begin
+  if (FImage = nil) or FImage.IsEmpty then
+    Exit;
+
+  // SCImage는 스트림 인코딩이 아직 없으므로 임시 파일 경유
+  var LTempFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'scimage_' + IntToStr(GetTickCount) + '.png';
+  try
+    var LFmt := ifPNG;
+    FImage.SaveToFile(LTempFile, LFmt, 90);
+
+    var LFs := TFileStream.Create(LTempFile, fmOpenRead);
+    try
+      Stream.CopyFrom(LFs, LFs.Size);
+    finally
+      LFs.Free;
+    end;
+  finally
+    if FileExists(LTempFile) then
+      System.SysUtils.DeleteFile(LTempFile);
+  end;
+end;
+
+procedure TImageGraphic.LoadFromFile(const Filename: string);
+begin
+  FImage := TSCImage.FromFile(Filename);
+  InvalidateBitmap;
+  Changed(Self);
+end;
+
+procedure TImageGraphic.SaveToFile(const Filename: string);
+begin
+  if (FImage = nil) or FImage.IsEmpty then
+    Exit;
+
+  var LExt := LowerCase(ExtractFileExt(Filename));
+  var LFmt: TImageFormat;
+  if (LExt = '.jpg') or (LExt = '.jpeg') then
+    LFmt := ifJPEG
+  else
+  if LExt = '.png' then
+    LFmt := ifPNG
+  else
+  if LExt = '.bmp' then
+    LFmt := ifBMP
+  else
+  if LExt = '.tga' then
+    LFmt := ifTGA
+  else
+    LFmt := ifAuto;
+
+  FImage.SaveToFile(Filename, LFmt, 90);
+end;
+
+procedure TImageGraphic.LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE);
+begin
+  // 미구현 (TBitmap 클립보드 사용 권장)
+end;
+
+procedure TImageGraphic.SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE);
+begin
+  // 미구현
+end;
+
+class function TImageGraphic.CanLoadFromStream(Stream: TStream): Boolean;
+var
+  LMagic: array[0..7] of Byte;
+  LPos: Int64;
+  LRead: Integer;
+begin
+  Result := False;
+
+  LPos := Stream.Position;
+  try
+    LRead := Stream.Read(LMagic, SizeOf(LMagic));
+    if LRead < 4 then
+      Exit;
+
+    // JPEG: FF D8 FF
+    if (LMagic[0] = $FF) and (LMagic[1] = $D8) and (LMagic[2] = $FF) then
+      Exit(True);
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (LMagic[0] = $89) and (LMagic[1] = $50) and (LMagic[2] = $4E) and (LMagic[3] = $47) then
+      Exit(True);
+
+    // BMP: 42 4D
+    if (LMagic[0] = $42) and (LMagic[1] = $4D) then
+      Exit(True);
+
+    // GIF: GIF8
+    if (LMagic[0] = $47) and (LMagic[1] = $49) and (LMagic[2] = $46) and (LMagic[3] = $38) then
+      Exit(True);
+  finally
+    Stream.Position := LPos;
+  end;
+end;
+
+end.

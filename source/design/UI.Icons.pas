@@ -1,8 +1,8 @@
-unit UI.Icons;
+﻿unit UI.Icons;
 
 { The palette: the pages of the platform's components and their icons. The icons: SVG files in
   source\design\icons (24 units, one colour - currentColor - so a palette draws them in its own),
-  compiled in and registered with the component classes (UI.FormFile.RegisterFormClassIcon). Delphi
+  compiled in and registered with the component classes (Vcl.FormFile.RegisterFormClassIcon). Delphi
   keeps such pictures as small bitmaps in .dcr files; these are vectors and stay sharp at any size and
   DPI. Design-time, like the .dcr: in the design package dclui and in the IDE. }
 
@@ -13,12 +13,12 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  UI.FormFile, UI.Forms, UI.StdCtrls, UI.Timers,
+  Vcl.FormFile, UI.Forms, UI.StdCtrls, Vcl.Timers,
   SCLabels, SCEdit, SCMemo, SCButtons, SCCheckControls, SCListBox, SCComboBox, SCRadioGroup, SCPanel, SCMaskEdit,
-  SCScrollBox, SCSpinEdit, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
-  SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, SCValueListEditor, SCPaintBox, SCTabControl, SCUpDown,
+  SCScrollBox, Vcl.Samples.Spin, SCPageControl, SCTreeView, SCDateTimePicker, SCStatusBar, SCGrid, SCRangeControls,
+  SCShape, SCBevel, SCSplitter, SCFlowPanel, SCGridPanel, Vcl.ValEdit, SCPaintBox, SCTabControl, SCUpDown,
   SCMonthCalendar, SCListView, SCBar, SCSwitch, SCSearchBox, SCPrintDialog, SCTaskDialog, SCActionList,
-  Data.DB, Data.MemDS, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, SCMemTable;
+  Data.DB, Data.MemDS, SCDbCtrls, SCDbGrid, SCDbLookupCombo, SCDbNavigator, Vcl.MemTable;
 {$ENDREGION}
 
 {$embedstr LabelIcon 'icons\Label.svg'}

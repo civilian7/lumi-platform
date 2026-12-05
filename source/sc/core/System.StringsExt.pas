@@ -1,0 +1,496 @@
+﻿/// <summary>
+///   문자열 알고리즘(순수 Delphi).
+///     편집거리(Levenshtein/Damerau/Hamming)·유사도(Jaro-Winkler/비율)·자연정렬·
+///     고속 분할/토큰화·공통 접두/접미·최장공통부분수열. RTL 에 없는 텍스트 처리 보강.
+/// </summary>
+unit System.StringsExt;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils;
+{$ENDREGION}
+
+resourcestring
+  SHammingLengthMismatch = 'Hamming: 두 문자열 길이가 달라야 합니다(같아야 함).';
+
+type
+  /// <summary>
+  ///   문자열 알고리즘(클래스 메서드 전용).
+  /// </summary>
+  TSCStrings = class
+  private
+    class function Norm(const S: string; AIgnoreCase: Boolean): string; static;
+  public
+    // ===== 편집거리 =====
+    /// <summary>
+    ///   Levenshtein 편집거리(삽입/삭제/치환).
+    /// </summary>
+    class function Levenshtein(const A, B: string; AIgnoreCase: Boolean = False): Integer; static;
+    /// <summary>
+    ///   Damerau-Levenshtein(인접 전치 추가).
+    /// </summary>
+    class function DamerauLevenshtein(const A, B: string; AIgnoreCase: Boolean = False): Integer; static;
+    /// <summary>
+    ///   해밍거리(같은 길이 필수, 다른 위치 수).
+    /// </summary>
+    class function Hamming(const A, B: string): Integer; static;
+
+    // ===== 유사도 (0..1) =====
+    /// <summary>
+    ///   Levenshtein 기반 유사도 = 1 - dist/maxlen.
+    /// </summary>
+    class function Similarity(const A, B: string; AIgnoreCase: Boolean = False): Double; static;
+    /// <summary>
+    ///   Jaro 유사도.
+    /// </summary>
+    class function Jaro(const A, B: string; AIgnoreCase: Boolean = False): Double; static;
+    /// <summary>
+    ///   Jaro-Winkler 유사도(공통 접두 가중).
+    /// </summary>
+    class function JaroWinkler(const A, B: string; AIgnoreCase: Boolean = False): Double; static;
+
+    // ===== 정렬 / 분할 =====
+    /// <summary>
+    ///   자연정렬 비교('a2' &lt; 'a10'). 숫자 구간을 수치로 비교. -1/0/1.
+    /// </summary>
+    class function NaturalCompare(const A, B: string; AIgnoreCase: Boolean = False): Integer; static;
+    /// <summary>
+    ///   고속 단일문자 구분 분할(빈 토큰 유지).
+    /// </summary>
+    class function Split(const S: string; ADelim: Char): TArray<string>; static;
+    /// <summary>
+    ///   문자 집합 구분 토큰화(연속 구분자 병합, 빈 토큰 제거).
+    /// </summary>
+    class function Tokenize(const S: string; const ADelims: TSysCharSet): TArray<string>; static;
+
+    // ===== 공통 =====
+    /// <summary>
+    ///   공통 접두 길이.
+    /// </summary>
+    class function CommonPrefixLen(const A, B: string): Integer; static;
+    /// <summary>
+    ///   공통 접미 길이.
+    /// </summary>
+    class function CommonSuffixLen(const A, B: string): Integer; static;
+    /// <summary>
+    ///   최장공통부분수열(LCS) 길이.
+    /// </summary>
+    class function LcsLength(const A, B: string): Integer; static;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  System.Character,
+  System.Generics.Collections,
+  Vcl.Lang;
+{$ENDREGION}
+
+class function TSCStrings.Norm(const S: string; AIgnoreCase: Boolean): string;
+begin
+  if AIgnoreCase then
+    Result := S.ToLower
+  else
+    Result := S;
+end;
+
+class function TSCStrings.Levenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
+var
+  LSa: string;
+  LSb: string;
+  LPrev: TArray<Integer>;
+  LCurr: TArray<Integer>;
+  LTmp: TArray<Integer>;
+  LCost: Integer;
+begin
+  LSa := Norm(A, AIgnoreCase);
+  LSb := Norm(B, AIgnoreCase);
+  if LSa = '' then
+    Exit(Length(LSb));
+
+  if LSb = '' then
+    Exit(Length(LSa));
+
+  SetLength(LPrev, Length(LSb) + 1);
+  SetLength(LCurr, Length(LSb) + 1);
+  for var J := 0 to Length(LSb) do
+    LPrev[J] := J;
+
+  for var I := 1 to Length(LSa) do
+  begin
+    LCurr[0] := I;
+    for var J := 1 to Length(LSb) do
+    begin
+      if LSa[I] = LSb[J] then
+        LCost := 0
+      else
+        LCost := 1;
+
+      LCurr[J] := Min(Min(LCurr[J - 1] + 1, LPrev[J] + 1), LPrev[J - 1] + LCost);
+    end;
+
+    LTmp := LPrev;
+    LPrev := LCurr;
+    LCurr := LTmp;
+  end;
+
+  Result := LPrev[Length(LSb)];
+end;
+
+class function TSCStrings.DamerauLevenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
+var
+  LSa: string;
+  LSb: string;
+  LD: array of array of Integer;
+  LCost: Integer;
+  LLa: Integer;
+  LLb: Integer;
+begin
+  LSa := Norm(A, AIgnoreCase);
+  LSb := Norm(B, AIgnoreCase);
+  LLa := Length(LSa);
+  LLb := Length(LSb);
+  if LLa = 0 then
+    Exit(LLb);
+  if LLb = 0 then
+    Exit(LLa);
+
+  SetLength(LD, LLa + 1, LLb + 1);
+  for var I := 0 to LLa do
+    LD[I, 0] := I;
+
+  for var J := 0 to LLb do
+    LD[0, J] := J;
+
+  for var I := 1 to LLa do
+    for var J := 1 to LLb do
+    begin
+      if LSa[I] = LSb[J] then
+        LCost := 0
+      else
+        LCost := 1;
+
+      LD[I, J] := Min(Min(LD[I - 1, J] + 1, LD[I, J - 1] + 1), LD[I - 1, J - 1] + LCost);
+      if (I > 1) and (J > 1) and (LSa[I] = LSb[J - 1]) and (LSa[I - 1] = LSb[J]) then
+        LD[I, J] := Min(LD[I, J], LD[I - 2, J - 2] + 1);
+    end;
+
+  Result := LD[LLa, LLb];
+end;
+
+class function TSCStrings.Hamming(const A, B: string): Integer;
+begin
+  if Length(A) <> Length(B) then
+    raise Exception.Create(SRes(@SHammingLengthMismatch));
+
+  Result := 0;
+  for var I := 1 to Length(A) do
+    if A[I] <> B[I] then
+      Inc(Result);
+end;
+
+class function TSCStrings.Similarity(const A, B: string; AIgnoreCase: Boolean): Double;
+begin
+  var LMax := Max(Length(A), Length(B));
+  if LMax = 0 then
+    Exit(1);
+
+  Result := 1 - Levenshtein(A, B, AIgnoreCase) / LMax;
+end;
+
+class function TSCStrings.Jaro(const A, B: string; AIgnoreCase: Boolean): Double;
+var
+  LSa: string;
+  LSb: string;
+  LLa: Integer;
+  LLb: Integer;
+  LMatchDist: Integer;
+  LAMatch: array of Boolean;
+  LBMatch: array of Boolean;
+  LMatches: Integer;
+  LTranspositions: Integer;
+  LLo: Integer;
+  LHi: Integer;
+  LK: Integer;
+begin
+  LSa := Norm(A, AIgnoreCase);
+  LSb := Norm(B, AIgnoreCase);
+  LLa := Length(LSa);
+  LLb := Length(LSb);
+  if (LLa = 0) and (LLb = 0) then
+    Exit(1);
+
+  if (LLa = 0) or (LLb = 0) then
+    Exit(0);
+
+  LMatchDist := Max(LLa, LLb) div 2 - 1;
+  if LMatchDist < 0 then
+    LMatchDist := 0;
+
+  SetLength(LAMatch, LLa);
+  SetLength(LBMatch, LLb);
+  LMatches := 0;
+  for var I := 1 to LLa do
+  begin
+    LLo := Max(1, I - LMatchDist);
+    LHi := Min(LLb, I + LMatchDist);
+    for var J := LLo to LHi do
+    begin
+      if (not LBMatch[J - 1]) and (LSa[I] = LSb[J]) then
+      begin
+        LAMatch[I - 1] := True;
+        LBMatch[J - 1] := True;
+        Inc(LMatches);
+        Break;
+      end;
+    end;
+  end;
+
+  if LMatches = 0 then
+    Exit(0);
+
+  LTranspositions := 0;
+  LK := 1;
+  for var I := 1 to LLa do
+  begin
+    if LAMatch[I - 1] then
+    begin
+      while not LBMatch[LK - 1] do
+        Inc(LK);
+
+      if LSa[I] <> LSb[LK] then
+        Inc(LTranspositions);
+
+      Inc(LK);
+    end;
+  end;
+
+  LTranspositions := LTranspositions div 2;
+  Result := (LMatches / LLa + LMatches / LLb + (LMatches - LTranspositions) / LMatches) / 3;
+end;
+
+class function TSCStrings.JaroWinkler(const A, B: string; AIgnoreCase: Boolean): Double;
+const
+  Scaling = 0.1;
+var
+  LJaro: Double;
+  LPrefix: Integer;
+  LMax: Integer;
+  LSa: string;
+  LSb: string;
+begin
+  LJaro := Jaro(A, B, AIgnoreCase);
+  LSa := Norm(A, AIgnoreCase);
+  LSb := Norm(B, AIgnoreCase);
+
+  LMax := Min(4, Min(Length(LSa), Length(LSb)));
+  LPrefix := 0;
+  for var I := 1 to LMax do
+  begin
+    if LSa[I] = LSb[I] then
+      Inc(LPrefix)
+    else
+      Break;
+  end;
+
+  Result := LJaro + LPrefix * Scaling * (1 - LJaro);
+end;
+
+class function TSCStrings.NaturalCompare(const A, B: string; AIgnoreCase: Boolean): Integer;
+var
+  LSa: string;
+  LSb: string;
+  LIa: Integer;
+  LIb: Integer;
+  LLa: Integer;
+  LLb: Integer;
+
+  function ChunkIsDigit(const S: string; AIdx: Integer): Boolean;
+  begin
+    Result := (AIdx <= Length(S)) and CharInSet(S[AIdx], ['0'..'9']);
+  end;
+
+var
+  LNumA: string;
+  LNumB: string;
+  LValA: UInt64;
+  LValB: UInt64;
+begin
+  LSa := Norm(A, AIgnoreCase);
+  LSb := Norm(B, AIgnoreCase);
+  LLa := Length(LSa);
+  LLb := Length(LSb);
+  LIa := 1;
+  LIb := 1;
+
+  while (LIa <= LLa) and (LIb <= LLb) do
+  begin
+    if ChunkIsDigit(LSa, LIa) and ChunkIsDigit(LSb, LIb) then
+    begin
+      LNumA := '';
+      while ChunkIsDigit(LSa, LIa) do
+      begin
+        LNumA := LNumA + LSa[LIa];
+        Inc(LIa);
+      end;
+
+      LNumB := '';
+      while ChunkIsDigit(LSb, LIb) do
+      begin
+        LNumB := LNumB + LSb[LIb];
+        Inc(LIb);
+      end;
+
+      // 앞자리 0 무시 후 길이→값 비교(오버플로 안전)
+      LNumA := LNumA.TrimLeft(['0']);
+      LNumB := LNumB.TrimLeft(['0']);
+      if Length(LNumA) <> Length(LNumB) then
+        Exit(CompareValue(Length(LNumA), Length(LNumB)));
+
+      LValA := 0;
+      LValB := 0;
+      if (LNumA <> '') and TryStrToUInt64(LNumA, LValA) and TryStrToUInt64(LNumB, LValB) then
+      begin
+        if LValA <> LValB then
+          Exit(CompareValue(LValA, LValB));
+      end
+      else
+      if LNumA <> LNumB then
+        Exit(CompareStr(LNumA, LNumB));
+    end
+    else
+    begin
+      if LSa[LIa] <> LSb[LIb] then
+        Exit(CompareValue(Ord(LSa[LIa]), Ord(LSb[LIb])));
+
+      Inc(LIa);
+      Inc(LIb);
+    end;
+  end;
+
+  Result := CompareValue(LLa - LIa, LLb - LIb);
+
+  { 주의: 자연 순서로 같아도 글이 다르면 0 을 돌려주지 않는다 — 「a01」·「a1」 이 같다고 하면 중복을 버리는 정렬
+    목록이 하나를 지우고, 정렬 결과도 그때그때 달라졌다. 마지막에 원문으로 가른다. }
+  if Result = 0 then
+    Result := CompareStr(LSa, LSb);
+end;
+
+class function TSCStrings.Split(const S: string; ADelim: Char): TArray<string>;
+begin
+  var LList := TList<string>.Create;
+  try
+    var LStart := 1;
+    for var I := 1 to Length(S) do
+    begin
+      if S[I] = ADelim then
+      begin
+        LList.Add(Copy(S, LStart, I - LStart));
+        LStart := I + 1;
+      end;
+    end;
+
+    LList.Add(Copy(S, LStart, Length(S) - LStart + 1));
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+class function TSCStrings.Tokenize(const S: string; const ADelims: TSysCharSet): TArray<string>;
+begin
+  var LList := TList<string>.Create;
+  try
+    var LInTok := False;
+    var LStart := 1;
+
+    for var I := 1 to Length(S) do
+    begin
+      if CharInSet(S[I], ADelims) then
+      begin
+        if LInTok then
+        begin
+          LList.Add(Copy(S, LStart, I - LStart));
+          LInTok := False;
+        end;
+      end
+      else
+      if not LInTok then
+      begin
+        LStart := I;
+        LInTok := True;
+      end;
+    end;
+
+    if LInTok then
+      LList.Add(Copy(S, LStart, Length(S) - LStart + 1));
+
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+class function TSCStrings.CommonPrefixLen(const A, B: string): Integer;
+begin
+  var LMax := Min(Length(A), Length(B));
+
+  Result := 0;
+  for var I := 1 to LMax do
+  begin
+    if A[I] <> B[I] then
+      Break;
+
+    Inc(Result);
+  end;
+end;
+
+class function TSCStrings.CommonSuffixLen(const A, B: string): Integer;
+begin
+  var LMax := Min(Length(A), Length(B));
+  Result := 0;
+  for var I := 0 to LMax - 1 do
+  begin
+    if A[Length(A) - I] <> B[Length(B) - I] then
+      Break;
+
+    Inc(Result);
+  end;
+end;
+
+class function TSCStrings.LcsLength(const A, B: string): Integer;
+var
+  LPrev: TArray<Integer>;
+  LCurr: TArray<Integer>;
+  LTmp: TArray<Integer>;
+begin
+  if (A = '') or (B = '') then
+    Exit(0);
+
+  SetLength(LPrev, Length(B) + 1);
+  SetLength(LCurr, Length(B) + 1);
+  for var I := 1 to Length(A) do
+  begin
+    for var J := 1 to Length(B) do
+    begin
+      if A[I] = B[J] then
+        LCurr[J] := LPrev[J - 1] + 1
+      else
+        LCurr[J] := Max(LPrev[J], LCurr[J - 1]);
+    end;
+
+    LTmp := LPrev;
+    LPrev := LCurr;
+    LCurr := LTmp;
+    for var J := 0 to Length(B) do
+      LCurr[J] := 0;
+  end;
+
+  Result := LPrev[Length(B)];
+end;
+
+end.

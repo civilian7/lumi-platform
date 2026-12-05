@@ -20,9 +20,9 @@ uses
   System.SysUtils,
   Vcl.Controls,
   Data.DB,
-  SCDataBinding,
+  System.DataBinding,
   SCGrid,
-  SCVerticalGrid;
+  Vcl.VerticalGrid;
 {$ENDREGION}
 
 type
@@ -103,7 +103,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCDataSetBinding,
+  Vcl.DataSetBinding,
   SCDbMapping,
   SCLog;
 {$ENDREGION}

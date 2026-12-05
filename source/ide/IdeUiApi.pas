@@ -48,8 +48,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Controls, SCJson, Net.Json, SCListBox, SCTreeView, SCDock.Panel, SCDock.Host, SCStatusBar, UI.Commands,
-  UI.Events, IdeMenus, IdeShell;
+  Vcl.Controls, SCJson, Net.Json, SCListBox, SCTreeView, Vcl.Dock.Panel, Vcl.Dock.Host, SCStatusBar, UI.Commands,
+  Vcl.Events, IdeMenus, IdeShell;
 {$ENDREGION}
 
 type

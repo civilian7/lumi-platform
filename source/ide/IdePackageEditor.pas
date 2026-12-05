@@ -46,8 +46,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, Vcl.Controls, UI.Forms, UI.Commands, UI.Dialogs, Net.Json, SCLang, SCPanel, SCButtons, SCListBox,
-  SCInputDialog, TextEditor.SCCodeEditor, IdeShell, IdeStrings, IdeMenus;
+  System.IOUtils, Vcl.Controls, UI.Forms, UI.Commands, UI.Dialogs, Net.Json, Vcl.Lang, SCPanel, SCButtons, SCListBox,
+  SCInputDialog, Vcl.TextEditor.CodeEditor, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type

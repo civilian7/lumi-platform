@@ -25,11 +25,11 @@ uses
   Vcl.Controls,
   Data.DB,
   SCListView,
-  SCCardView,
-  SCThumbView,
-  SCTimeLine,
-  SCMiniChart,
-  SCDataBinding;
+  Vcl.CardView,
+  Vcl.ThumbView,
+  Vcl.TimeLine,
+  Vcl.MiniChart,
+  System.DataBinding;
 {$ENDREGION}
 
 type
@@ -441,7 +441,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  SCDataSetBinding;
+  Vcl.DataSetBinding;
 {$ENDREGION}
 
 const

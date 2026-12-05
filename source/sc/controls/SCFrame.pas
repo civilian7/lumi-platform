@@ -50,7 +50,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 {$REGION 'TSCFrame'}

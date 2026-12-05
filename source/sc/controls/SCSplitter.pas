@@ -18,9 +18,9 @@ uses
   Winapi.Messages,
   SCBase,
   SCDirect2D,
-  SCGhostWindow,
+  Vcl.GhostWindow,
   SCProperty,
-  SCResizeGrip,
+  Vcl.ResizeGrip,
   SCTheme,
   SCUIAProvider,
   SCColor;
@@ -555,7 +555,7 @@ begin
     end;
   end;
 
-  // 주의: MinSize·MaxSize 는 <b>화면 px</b> 다(SCMainForm·SCSplitPanel 이 Sc 로 올린 값을 넣는다) —
+  // 주의: MinSize·MaxSize 는 <b>화면 px</b> 다(SCMainForm·Vcl.SplitPanel 이 Sc 로 올린 값을 넣는다) —
   //   그래서 끄는 크기와 그대로 비교하고, 대신 배율이 바뀔 때 Constraints 처럼 함께 옮긴다.
   //   안 옮기면 기본 80 과 .dfm 값이 고배율에서 96DPI 크기에 머문다.
   FMinSize := MulDiv(FMinSize, M, D);

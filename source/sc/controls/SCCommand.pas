@@ -17,11 +17,11 @@ uses
   Vcl.Controls,      { KeyDataToShiftState }
   Vcl.Forms,
   Vcl.Menus,
-  SCAsync,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }
+  System.Async,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }
   SCEvents,  { TNotifyProc — 호출자를 받는 실행 본문 }
-  SCLang,
-  SCLink,
-  SCValue,   { IValue — 파라미터 있는 명령 }
+  Vcl.Lang,
+  System.Link,
+  System.Value,   { IValue — 파라미터 있는 명령 }
   SCLog;
 {$ENDREGION}
 
@@ -677,7 +677,7 @@ function SCCmd(AManager: TCommandManager; const AName: string): TCommandBuilder;
 ///   <b>같은 명령</b>을 타게 만든다(설계서 3-6).
 /// </summary>
 /// <remarks>
-///   주의: 다리를 <c>SCLink</c>(core) 가 아니라 여기(controls)에 두는 이유는 <b>의존 방향</b> 때문이다.
+///   주의: 다리를 <c>System.Link</c>(core) 가 아니라 여기(controls)에 두는 이유는 <b>의존 방향</b> 때문이다.
 ///   controls → core 는 이미 있지만 그 반대는 만들 수 없다. 그래서 core 의 디스패처에
 ///   controls 의 명령을 꽂아 주는 함수를 controls 쪽에 둔다.
 ///   <para>실행 결과는 <c>ALink.Handled</c> 로 알린다 — 명령이 없으면 False 로 남아
@@ -714,8 +714,8 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCKeymap,
-  SCSettings;
+  Vcl.Keymap,
+  System.Settings;
 {$ENDREGION}
 
 procedure SCMapLinkToCommand(ADispatcher: TLinkDispatcher;
@@ -1626,7 +1626,7 @@ begin
     Exit;
   end;
 
-  var LSettings := SCSettings.TSettings.Instance;
+  var LSettings := System.Settings.TSettings.Instance;
 
   if AShortcut = '' then
   begin
@@ -1663,7 +1663,7 @@ end;
 
 procedure TCommandManager.ResetUserShortcuts(const AKeymapName: string);
 begin
-  var LSettings := SCSettings.TSettings.Instance;
+  var LSettings := System.Settings.TSettings.Instance;
 
   for var LPair in FItems do
   begin
@@ -1683,7 +1683,7 @@ end;
 
 function TCommandManager.IsUserShortcut(const AName: string): Boolean;
 begin
-  Result := SCSettings.TSettings.Instance.GetStr('keybindings', AName, '') <> '';
+  Result := System.Settings.TSettings.Instance.GetStr('keybindings', AName, '') <> '';
 end;
 
 function TCommandManager.RegisterSecondary(const AName: string): Integer;
@@ -1805,7 +1805,7 @@ begin
     { keybindings 섹션에서 사용자 정의 덮어쓰기 }
     for var LPair in FItems do
     begin
-      var LCustom := SCSettings.TSettings.Instance.GetStr('keybindings', LPair.Key, '');
+      var LCustom := System.Settings.TSettings.Instance.GetStr('keybindings', LPair.Key, '');
       if LCustom <> '' then
         ApplyEntry(LPair.Key, LCustom);
     end;

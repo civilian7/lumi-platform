@@ -1,4 +1,4 @@
-program lumi;
+﻿program lumi;
 
 (* Platform build tool. Everything a person or an AI does with a project goes
   through here, from the command line:
@@ -1860,7 +1860,7 @@ begin
 end;
 
 { The files a form file names with file("...") go beside the program, at the
-  same path below it: UI.FormFile reads them from there, and the form check
+  same path below it: Vcl.FormFile reads them from there, and the form check
   reports the ones that are missing (LUMI1013). The project's language files too. }
 procedure CopyFormFiles;
 var
@@ -1902,7 +1902,7 @@ begin
     L.Free;
   end;
   { the language files (data\lang\<code>\*.lang, the IDE's Project > Languages) beside the program, where
-    SCLang reads them }
+    Vcl.Lang reads them }
   var LangDir := ProjectDir + 'data\lang\';
   if DirectoryExists(LangDir) then
   begin
@@ -2357,7 +2357,7 @@ begin
   end;
 end;
 
-{ ---- lumi ide: a running IDE's commands (UI.CommandServer) ----
+{ ---- lumi ide: a running IDE's commands (Vcl.CommandServer) ----
 
   lumi ide commands [--kind K]            the commands, as JSON
   lumi ide call <command> [name=value ...|JSON] [--kind K]
@@ -2496,7 +2496,7 @@ end;
 
 { lumi mcp [--pid N] [--kind K]: an MCP server on standard input and output (one JSON-RPC message a line) for an
   agent such as the claude CLI (claude mcp add lumi -- lumi mcp). Each request goes to the running IDE's pipe,
-  which answers MCP itself (UI.CommandServer); a notification goes nowhere. No IDE running: initialize and ping
+  which answers MCP itself (Vcl.CommandServer); a notification goes nowhere. No IDE running: initialize and ping
   are answered here, the tools are none, a tool call an error. }
 procedure McpCommand;
 var

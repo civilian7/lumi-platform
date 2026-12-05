@@ -6,11 +6,11 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, UI.FormFile, UI.Designer,
-  SCPageControl, SCBar, SCStyle, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, LumiPe,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, UI.Forms, Vcl.FormFile, Vcl.Designer,
+  SCPageControl, SCBar, SCStyle, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  SCResStrings.Core, IdeDesignArea;
+  System.Consts.Core, IdeDesignArea;
 {$ENDREGION}
 
 type
@@ -144,7 +144,7 @@ type
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
     procedure SyncFormFields(ADesign: TDesign);
-    { the component classes a form file can use (UI.FormFile's registry) }
+    { the component classes a form file can use (Vcl.FormFile's registry) }
     procedure FillPalette;
     { the palette: Enter or a double click adds the class to the form (Delphi) }
     procedure PalettePlace(ASender: TObject; AClass: TClass);
@@ -157,7 +157,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.UITypes, System.TypInfo, UI.Styles, UI.ExtCtrls, UI.IdeServices, SCButtons, SCLang,
+  System.IOUtils, System.UITypes, System.TypInfo, UI.Styles, UI.ExtCtrls, Vcl.IdeServices, SCButtons, Vcl.Lang,
   SCListBox, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -1259,7 +1259,7 @@ begin
   Shell.WriteSourceFile(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    UsesClause(['Classes', 'UI.Forms', 'UI.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.Forms', 'Vcl.FormFile', 'SCLabels', 'SCEdit', 'SCButtons']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +

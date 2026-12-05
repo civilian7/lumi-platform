@@ -1,9 +1,9 @@
-unit DesignForms;
+﻿unit DesignForms;
 
 interface
 
 uses
-  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, UI.FormFile;
+  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, SCLabels, SCButtons, SCEdit, Vcl.FormFile;
 
 type
   TBaseDesignForm = class(TForm)

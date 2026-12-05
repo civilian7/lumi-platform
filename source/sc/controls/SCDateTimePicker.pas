@@ -20,8 +20,8 @@ uses
   SCBase,
   SCDirect2D,
   SCTheme,
-  SCPopupControl,
-  SCScrollController,   // TScrollRepeater — 스핀 버튼 연속 눌림
+  Vcl.PopupControl,
+  Vcl.ScrollController,   // TScrollRepeater — 스핀 버튼 연속 눌림
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -318,12 +318,12 @@ uses
   SCStyle,          { SCPickFloat — 테두리 두께 해석(FrameInset) }
   SCUIAutomation,   { UIA_ValueValuePropertyId }
   SCMonthCalendar,
-  SCLang;
+  Vcl.Lang;
 {$ENDREGION}
 
 type
   { SelectNext 는 protected 다 — 폼 이동을 우리가 대신하려면 이 통로가 필요하다.
-    (같은 저장소의 SCSearchBox·SCCaptionBar 도 같은 방식으로 부모 속성에 닿는다.) }
+    (같은 저장소의 SCSearchBox·Vcl.TitleBarCtrls 도 같은 방식으로 부모 속성에 닿는다.) }
   TWinControlAccess = class(TWinControl);
 
 {$REGION 'TDateTimePicker'}
@@ -368,7 +368,7 @@ begin
   FTypeBuf     := '';
   FCalPopup    := nil;
 
-  { 스핀 버튼 연속 눌림 — 스크롤바 화살표·SCSpinEdit 과 같은 리피터를 재사용한다. }
+  { 스핀 버튼 연속 눌림 — 스크롤바 화살표·Vcl.Samples.Spin 과 같은 리피터를 재사용한다. }
   FRepeater    := TScrollRepeater.Create(Self);
   FRepeater.OnRepeat := DoSpinRepeat;
   TabStop      := True;
@@ -1510,7 +1510,7 @@ begin
   if LPart in [1, 2] then
   begin
     { 상반부 = +1(↑), 하반부 = -1(↓). 누른 즉시 1회 반영하고 누르고 있는 동안 반복한다.
-      주의: 스크롤바 화살표·SCSpinEdit 과 같은 TScrollRepeater 를 재사용해 조작감을 맞춘다. }
+      주의: 스크롤바 화살표·Vcl.Samples.Spin 과 같은 TScrollRepeater 를 재사용해 조작감을 맞춘다. }
     FTypeBuf := '';
     if LPart = 1 then
     begin
@@ -2104,7 +2104,7 @@ begin
     Exit;
   end;
 
-  // 주의: 블로킹 금지: ToggleDropdown → ShowAt 은 SCPopupControl 의 자체 메시지 루프로 팝업이 닫힐 때까지
+  // 주의: 블로킹 금지: ToggleDropdown → ShowAt 은 Vcl.PopupControl 의 자체 메시지 루프로 팝업이 닫힐 때까지
   // 반환하지 않는다. UIAExpandSelf 는 RunMain(TThread.Synchronize) 안에서 실행되므로 여기서 직접
   // 열면 UIA 스레드가 hang 된다. PostMessage 로 메인 스레드에 위임하고 즉시 반환한다.
   if not HandleAllocated then

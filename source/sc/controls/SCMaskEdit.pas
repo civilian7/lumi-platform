@@ -126,7 +126,7 @@ uses
   System.SysUtils,
   System.Math,
   System.Character,
-  SCLang,
+  Vcl.Lang,
   System.Generics.Collections,
   Winapi.Windows;
 {$ENDREGION}

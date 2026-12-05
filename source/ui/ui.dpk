@@ -1,6 +1,6 @@
-package ui;
+﻿package ui;
 
-{ UI foundation: windowless controls, forms, form files; SCLang - screen text in language files
+{ UI foundation: windowless controls, forms, form files; Vcl.Lang - screen text in language files
   (data\lang\<code>\*.lang), an application's resource strings and the IDE's. }
 {$RUNONLY}
 {$I package.inc}
@@ -10,15 +10,15 @@ requires
   rtlwin;
 
 contains
-  SCLang,
+  Vcl.Lang,
   UI.Styles,
-  UI.Rtti,
-  UI.CommandLine,
+  Vcl.Rtti,
+  Vcl.CommandLine,
   UI.Settings,
-  UI.FormFile,
+  Vcl.FormFile,
   UI.Graphics,
   UI.Controls,
-  UI.Timers,
+  Vcl.Timers,
   UI.Clipboard,
   UI.Dialogs,
   UI.Forms,
@@ -26,13 +26,13 @@ contains
   UI.StdCtrls,
   UI.ExtCtrls,
   UI.Grids,
-  UI.Designer,
+  Vcl.Designer,
   UI.Commands,
-  UI.Events,
-  UI.Jobs,
-  UI.CommandServer,
+  Vcl.Events,
+  Vcl.Jobs,
+  Vcl.CommandServer,
   Ide.ToolsApi,
-  UI.IdeServices,
-  UI.IdeServices.Api;
+  Vcl.IdeServices,
+  Vcl.IdeServices.Api;
 
 end.

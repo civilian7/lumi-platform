@@ -29,10 +29,10 @@ uses
   SCBar,
   SCBar.Popup,
   SCDirect2D,
-  SCGhostWindow,
+  Vcl.GhostWindow,
   SCImageList,
   SCPanel,
-  SCScrollController,
+  Vcl.ScrollController,
   SCTabDocument,
   SCTheme,
   SCUIAProvider;
@@ -1589,11 +1589,11 @@ implementation
 uses
   System.IOUtils,
   SCJson,
-  SCJsonHelpers,
-  SCBitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
+  System.JsonHelpers,
+  Vcl.BitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
   SCButtonRender,   { SCDrawDropChevronAt — 드롭다운 꺾쇠 공용 글리프 }
-  SCCrashReport,
-  SCLang,
+  System.CrashReport,
+  Vcl.Lang,
   SCLog,
   SCStyle,
   SCSvg,
@@ -2970,7 +2970,7 @@ end;
 
 { 주의: 탭 줄 좌표 ↔ 클라이언트 변환과 얹는 변환은 TTabStyleRenderer 가 단일 출처다 — TTabControl 도
   같은 것을 쓴다. 왼쪽 띠를 순수 −90도 회전이 아니라 전치로 얹는 까닭(첫 탭이 위에 서야 한다)도 거기 있다.
-  자동 숨김 띠(SCDock.AutoHide)는 탭 위치를 거꾸로 세어 같은 결과를 얻는데, 여기서는 스크롤·끌기·멀티라인까지
+  자동 숨김 띠(Vcl.Dock.AutoHide)는 탭 위치를 거꾸로 세어 같은 결과를 얻는데, 여기서는 스크롤·끌기·멀티라인까지
   탭 줄 좌표를 그대로 써야 해서 위치를 뒤집지 않고 변환 쪽에서 맞춘다. }
 function TPageControl.IsVerticalTabBar: Boolean;
 begin
@@ -6856,7 +6856,7 @@ begin
     Exit;
   end;
 
-  { 주의: 세로 띠는 <b>위쪽 탭 줄을 그대로 그리고 변환으로 돌려 얹는다</b>(자동 숨김 띠 SCDock.AutoHide 와
+  { 주의: 세로 띠는 <b>위쪽 탭 줄을 그대로 그리고 변환으로 돌려 얹는다</b>(자동 숨김 띠 Vcl.Dock.AutoHide 와
     같은 방식). 탭 모양·어깨·반 픽셀 보정·스크롤 단추·도구 항목·기준선·콘텐츠 테두리까지 위쪽과 한 벌의
     코드다 — 세로용으로 따로 그리면 위쪽을 고칠 때마다 세로만 어긋난다. 배치·판정도 같은 탭 줄 좌표를
     쓰므로(ClientToTabBar) 보이는 곳과 눌리는 곳이 갈리지 않는다.

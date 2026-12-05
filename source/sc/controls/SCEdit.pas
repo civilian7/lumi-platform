@@ -27,8 +27,8 @@ uses
   SCEditMenu,
   SCEvents,
   SCInputStyle,
-  SCAsync,          { IAliveToken — 예약한 콜백의 UAF 가드 }
-  SCBalloonTip,
+  System.Async,          { IAliveToken — 예약한 콜백의 UAF 가드 }
+  Vcl.BalloonTip,
   SCTheme,
   SCEditTarget,     { IEditTarget — 바깥에서 표준 편집을 시킬 수 있게 }
   SCUIAProvider,
@@ -41,7 +41,7 @@ type
   ///   주의: 키보드 컴포넌트의 타입(레이아웃·언어 열거형)을 쓰지 않고 원시 값만 담는다.
   ///   그 타입들은 상위 패키지(FBControls.Widgets)에 있어서, 여기서 참조하면 하위
   ///   패키지가 상위를 끌어와 <b>패키지 계층이 뒤집힌다</b>(실제로 그렇게 만들었다가
-  ///   "FBControls already contains unit 'SCHangul'" 로 빌드가 깨졌다).
+  ///   "FBControls already contains unit 'System.Hangul'" 로 빌드가 깨졌다).
   /// </remarks>
   TVirtualKeyboardOptions = record
     /// <summary>입력 가능한 최대 문자 수. 0 이면 무제한.</summary>
@@ -172,7 +172,7 @@ type
     FMinLength: Integer;      // 0=제한 없음. 비어 있지 않을 때만 본다
     FPattern: string;         // 정규식. 비어 있지 않을 때만 본다
     FPatternError: string;    // Pattern 위반 사유. 비우면 기본 문구
-    FRule: string;            // 이름 붙은 규칙(SCValidationRules). 비어 있지 않을 때만 본다
+    FRule: string;            // 이름 붙은 규칙(System.ValidationRules). 비어 있지 않을 때만 본다
     FOnValidate: TValidateInputEvent;
     FStandalone: Boolean;     // 독립 사용 시 외곽선 그림
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
@@ -805,10 +805,10 @@ uses
   Vcl.Forms,
   Vcl.Clipbrd,
   SCStyle,
-  SCLang,
+  Vcl.Lang,
   SCSvg,
   SCLabels,         { TLabel.CaptionFor — 검증 문구의 항목 이름 }
-  SCValidationRules,
+  System.ValidationRules,
   SCUIAutomation;   { UIA_ValueValuePropertyId — 값 변경 통지 }
 {$ENDREGION}
 

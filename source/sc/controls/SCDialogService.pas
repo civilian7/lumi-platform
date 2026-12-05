@@ -98,7 +98,7 @@ uses
   System.Classes,
   System.SysUtils,
   Vcl.Dialogs,
-  SCLang,
+  Vcl.Lang,
   SCColorDialog,
   SCFontDialog,
   SCDialogs;

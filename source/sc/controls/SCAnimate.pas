@@ -2,7 +2,7 @@
 ///   애니메이션 <b>코드 헬퍼</b> — 한 줄로 프로퍼티를 움직입니다.
 /// </summary>
 /// <remarks>
-///   <para>엔진(<c>SCAnimEngine</c>)이 시간을 굴리고, 이 유닛이 "무엇을 어떻게 바꿀지"를 맡는다.
+///   <para>엔진(<c>Vcl.AnimEngine</c>)이 시간을 굴리고, 이 유닛이 "무엇을 어떻게 바꿀지"를 맡는다.
 ///   대상 프로퍼티는 이름으로 지정하며 <c>published</c> 여야 한다(RTTI 로 찾는다).</para>
 ///
 ///   <code>
@@ -33,8 +33,8 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  SCAnimTypes,
-  SCAnimEngine;
+  Vcl.AnimTypes,
+  Vcl.AnimEngine;
 {$ENDREGION}
 
 resourcestring
@@ -175,7 +175,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCLang,
+  Vcl.Lang,
   System.TypInfo,
   System.Generics.Collections;
 {$ENDREGION}

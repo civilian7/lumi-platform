@@ -11,6 +11,10 @@ unit System.Internal.LeakTrack;
      {"kind":"block","name":"","count":3,"bytes":96,"stack":[...]}
      {"kind":"done","count":6,"bytes":216}
 
+   While it runs, the IDE's Heap Snapshots ask for the same lines of what is allocated then (nothing taken out of
+   the table): the event Local\lumi-heap-<pid> set, the lines written to <LUMI_LEAKS>.heap, the event
+   Local\lumi-heap-done-<pid> set - by a thread of the system's own, waiting for it.
+
    It is the first unit of the rtlwin package: it starts right after System and ends right before it, so what the
    rtl and ui packages free in their finalization is not reported. Without the variable it does nothing. It uses
    System alone (and kernel32): nothing here allocates from the heap it watches. *)
@@ -406,62 +410,109 @@ begin
   Put(']');
 end;
 
-procedure Report;
-var
-  Kind, Name, OtherKind, OtherName: ShortString;
-  IsString, OtherString: Boolean;
+{ the live blocks grouped by what they are (a group a kind and name): each block classified once, the groups in a
+  table of their own (outside the heap), its lines written to AName; under TableLock (the snapshot's thread and the
+  end's report share the line buffer) }
+type
+  PGroup = ^TGroup;
+  TGroup = record
+    Used, IsString: Boolean;
+    Kind: string[8];
+    Name: ShortString;
+    Count, Bytes: QWord;
+    Sample: TEntry;
+  end;
+  TGroups = array[0..0] of TGroup;
+  PGroups = ^TGroups;
+
+const
+  GroupCapacity = 8192;
+
+function GroupHash(const AKind, AName: ShortString): PtrUInt;
 begin
-  OutFile := CreateFileW(@ReportName[0], GENERIC_WRITE, 0, nil, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-  if (OutFile = 0) or (OutFile = THandle(-1)) then
+  Result := 5381;
+  for var Index := 1 to Length(AKind) do
+    Result := Result * 33 + Ord(AKind[Index]);
+  for var Index := 1 to Length(AName) do
+    Result := Result * 33 + Ord(AName[Index]);
+  Result := Result and (GroupCapacity - 1);
+end;
+
+procedure WriteGroups(AName: PWideChar);
+var
+  Kind, Name: ShortString;
+  IsString: Boolean;
+begin
+  var Groups := PGroups(VirtualAlloc(nil, GroupCapacity * SizeOf(TGroup), MEM_COMMIT or MEM_RESERVE, PAGE_READWRITE));
+  if Groups = nil then
     Exit;
-  var TotalCount: QWord := 0;
-  var TotalBytes: QWord := 0;
-  { a group a line: the first block of a kind and name not reported yet, with every one like it }
+  OutFile := CreateFileW(AName, GENERIC_WRITE, 0, nil, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (OutFile = 0) or (OutFile = THandle(-1)) then
+  begin
+    VirtualFree(Groups, 0, MEM_RELEASE);
+    Exit;
+  end;
+  var Used := 0;
   for var Index := 0 to Capacity - 1 do
   begin
     if (Table^[Index].Block = nil) or Table^[Index].Library_ then
       Continue;
     Classify(Table^[Index], Kind, Name, IsString);
-    var GroupCount: QWord := 0;
-    var GroupBytes: QWord := 0;
-    var Sample := Table^[Index];
-    for var Other := Index to Capacity - 1 do
-      if (Table^[Other].Block <> nil) and not Table^[Other].Library_ then
-      begin
-        Classify(Table^[Other], OtherKind, OtherName, OtherString);
-        if (OtherKind = Kind) and (OtherName = Name) then
-        begin
-          Inc(GroupCount);
-          Inc(GroupBytes, Table^[Other].Size);
-          { reported: out of the table (not freed - the program is ending) }
-          if Other <> Index then
-            Table^[Other].Block := nil;
-        end;
-      end;
-    Inc(TotalCount, GroupCount);
-    Inc(TotalBytes, GroupBytes);
-    Put('{"kind":"');
-    Put(Kind);
-    Put('","name":"');
-    Put(Name);
-    Put('","count":');
-    PutNumber(GroupCount);
-    Put(',"bytes":');
-    PutNumber(GroupBytes);
-    if IsString then
+    var At := GroupHash(Kind, Name);
+    var Probes := 0;
+    while Groups^[At].Used and ((Groups^[At].Kind <> Kind) or (Groups^[At].Name <> Name)) and (Probes < GroupCapacity) do
     begin
-      var Length_ := PSizeInt(PByte(Sample.Block) + 8)^;
+      At := (At + 1) and (GroupCapacity - 1);
+      Inc(Probes);
+    end;
+    { the table full (more kinds than it holds): the block not grouped }
+    if Probes >= GroupCapacity then
+      Continue;
+    var Group: PGroup := @Groups^[At];
+    if not Group^.Used then
+    begin
+      Group^.Used := True;
+      Group^.Kind := Kind;
+      Group^.Name := Name;
+      Group^.IsString := IsString;
+      Group^.Sample := Table^[Index];
+      Inc(Used);
+    end;
+    Inc(Group^.Count);
+    Inc(Group^.Bytes, Table^[Index].Size);
+  end;
+  var TotalCount: QWord := 0;
+  var TotalBytes: QWord := 0;
+  for var At := 0 to GroupCapacity - 1 do
+  begin
+    var Group: PGroup := @Groups^[At];
+    if not Group^.Used then
+      Continue;
+    Inc(TotalCount, Group^.Count);
+    Inc(TotalBytes, Group^.Bytes);
+    Put('{"kind":"');
+    Put(Group^.Kind);
+    Put('","name":"');
+    Put(Group^.Name);
+    Put('","count":');
+    PutNumber(Group^.Count);
+    Put(',"bytes":');
+    PutNumber(Group^.Bytes);
+    if Group^.IsString then
+    begin
+      var Sample := Group^.Sample.Block;
+      var Length_ := PSizeInt(PByte(Sample) + 8)^;
       if Length_ > 60 then
         Length_ := 60;
       Put(',"sample":');
-      if PWord(PByte(Sample.Block) + 2)^ = 2 then
-        PutWide(PWideChar(PByte(Sample.Block) + StringHeader), Length_)
+      if PWord(PByte(Sample) + 2)^ = 2 then
+        PutWide(PWideChar(PByte(Sample) + StringHeader), Length_)
       else
       begin
         Put('"');
         for var CharIndex := 0 to Length_ - 1 do
         begin
-          var Ch := PAnsiChar(PByte(Sample.Block) + StringHeader)[CharIndex];
+          var Ch := PAnsiChar(PByte(Sample) + StringHeader)[CharIndex];
           if (Ch = '"') or (Ch = '\') or (Ch < ' ') then
             Put(' ')
           else
@@ -470,10 +521,9 @@ begin
         Put('"');
       end;
     end;
-    PutStack(Sample);
+    PutStack(Group^.Sample);
     Put('}');
     EndLine;
-    Table^[Index].Block := nil;
   end;
   Put('{"kind":"done","count":');
   PutNumber(TotalCount);
@@ -482,6 +532,88 @@ begin
   Put('}');
   EndLine;
   CloseHandle(OutFile);
+  VirtualFree(Groups, 0, MEM_RELEASE);
+end;
+
+{ ---- heap snapshots: the IDE's request while the program runs ---- }
+
+function CreateEventW(AAttributes: Pointer; AManualReset, AInitialState: LongBool; AName: PWideChar): THandle; stdcall;
+  external Kernel;
+function SetEvent(AEvent: THandle): LongBool; stdcall; external Kernel;
+function WaitForSingleObject(AHandle: THandle; AMilliseconds: DWord): DWord; stdcall; external Kernel;
+function CreateThread(AAttributes: Pointer; AStackSize: PtrUInt; AStart: Pointer; AParameter: Pointer; AFlags: DWord;
+  AThreadId: PDWord): THandle; stdcall; external Kernel;
+function GetCurrentProcessId: DWord; stdcall; external Kernel;
+
+var
+  { Local\lumi-heap-<pid> asks, Local\lumi-heap-done-<pid> answers; the snapshot is <LUMI_LEAKS>.heap }
+  SnapshotName: array[0..1100] of WideChar;
+  RequestEvent, DoneEvent: THandle;
+
+{ AText then the process id after it, into ABuffer (ended by #0) }
+procedure NameWithProcess(var ABuffer: array of WideChar; const AText: ShortString);
+var
+  Digits: array[0..15] of WideChar;
+begin
+  var At := 0;
+  for var Index := 1 to Length(AText) do
+  begin
+    ABuffer[At] := WideChar(AText[Index]);
+    Inc(At);
+  end;
+  var Id := GetCurrentProcessId;
+  var Count := 0;
+  repeat
+    Digits[Count] := WideChar(Ord('0') + Id mod 10);
+    Id := Id div 10;
+    Inc(Count);
+  until Id = 0;
+  while Count > 0 do
+  begin
+    Dec(Count);
+    ABuffer[At] := Digits[Count];
+    Inc(At);
+  end;
+  ABuffer[At] := #0;
+end;
+
+{ the snapshots' thread (the system's own: nothing of the RTL's, nothing allocated): a snapshot each request }
+function WatchSnapshots(AParameter: Pointer): DWord; stdcall;
+begin
+  while WaitForSingleObject(RequestEvent, $FFFFFFFF) = 0 do
+  begin
+    EnterCriticalSection(TableLock);
+    if Active then
+      WriteGroups(@SnapshotName[0]);
+    LeaveCriticalSection(TableLock);
+    SetEvent(DoneEvent);
+  end;
+  Result := 0;
+end;
+
+procedure StartSnapshots;
+var
+  EventName: array[0..63] of WideChar;
+begin
+  var Length_ := 0;
+  while ReportName[Length_] <> #0 do
+    Inc(Length_);
+  if Length_ + 6 > High(SnapshotName) then
+    Exit;
+  for var Index := 0 to Length_ - 1 do
+    SnapshotName[Index] := ReportName[Index];
+  SnapshotName[Length_] := '.';
+  SnapshotName[Length_ + 1] := 'h';
+  SnapshotName[Length_ + 2] := 'e';
+  SnapshotName[Length_ + 3] := 'a';
+  SnapshotName[Length_ + 4] := 'p';
+  SnapshotName[Length_ + 5] := #0;
+  NameWithProcess(EventName, 'Local\lumi-heap-');
+  RequestEvent := CreateEventW(nil, False, False, @EventName[0]);
+  NameWithProcess(EventName, 'Local\lumi-heap-done-');
+  DoneEvent := CreateEventW(nil, False, False, @EventName[0]);
+  if (RequestEvent <> 0) and (DoneEvent <> 0) then
+    CloseHandle(CreateThread(nil, 64 * 1024, @WatchSnapshots, nil, 0, nil));
 end;
 
 var
@@ -508,6 +640,7 @@ initialization
       Tracking.ReAllocMem := @TrackReAllocMem;
       SetMemoryManager(Tracking);
       Active := True;
+      StartSnapshots;
     end;
   end;
 
@@ -516,7 +649,9 @@ finalization
   begin
     { what is still allocated now is the program's leaks: the old manager again, then the report }
     SetMemoryManager(Old);
+    EnterCriticalSection(TableLock);
     Active := False;
-    Report;
+    WriteGroups(@ReportName[0]);
+    LeaveCriticalSection(TableLock);
   end;
 end.

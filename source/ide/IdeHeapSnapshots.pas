@@ -1,0 +1,342 @@
+unit IdeHeapSnapshots;
+
+{ d7studio's Heap Snapshots (View > Debug Windows > Heap Snapshots): what the running program has allocated - by
+  class, strings and other memory - taken while it runs, each one compared with the one before it, saved and opened
+  again (.lumiheap: the lines as the program wrote them). The program's side is System.Internal.LeakTrack (a run from
+  the IDE with the leak report on): asked by an event, it writes its live blocks' groups to <LUMI_LEAKS>.heap. }
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils, System.Classes, System.Math, System.Generics.Collections, System.Generics.Defaults, Winapi.Windows,
+  Vcl.WinControls,
+  Vcl.Controls, Vcl.Panel, Vcl.Buttons, Vcl.ComboBox, Vcl.TreeView;
+{$ENDREGION}
+
+type
+  THeapGroup = record
+    Kind, Name, Sample: string;
+    Count, Bytes: Int64;
+    Stack: TArray<string>;
+    { kind and name: the same group in another snapshot }
+    function Key: string;
+  end;
+
+  THeapSnapshot = record
+    Title: string;
+    { the lines as the program wrote them (what Save writes) }
+    Text: string;
+    Groups: TArray<THeapGroup>;
+    Count, Bytes: Int64;
+  end;
+
+  { a snapshot's lines: its groups (the largest first) and its totals }
+function ParseHeapSnapshot(const AText, ATitle: string): THeapSnapshot;
+
+type
+  THeapSnapshots = class(TComponent)
+  private
+    FList: TComboBox;
+    FShowing: Boolean;
+    procedure ListChanged(Sender: TObject);
+  public
+    Panel: TPanel;
+    Tree: TTreeView;
+    Snapshots: TArray<THeapSnapshot>;
+    { the program to ask (Diagnostic Tools' process) and its leak report's file (the snapshot is it and .heap); a
+      message to log when there is none }
+    ProcessId: TFunc<Cardinal>;
+    ReportFile: TFunc<string>;
+    OnMessage: TProc<string>;
+    constructor Create(AOwner: TComponent); override;
+    { the program asked for its allocations now; False (and a message) when it is not running or does not answer }
+    function Take: Boolean;
+    procedure Add(const ASnapshot: THeapSnapshot);
+    { snapshot AIndex in the tree: its groups with what changed since the one before it }
+    procedure Show(AIndex: Integer);
+    procedure Clear;
+    procedure SaveTo(const AFileName: string);
+    procedure OpenFrom(const AFileName: string);
+    procedure SaveDialog;
+    procedure OpenDialog;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils, Net.Json, System.JsonDataObjects, Vcl.Base.Dialogs, Vcl.Lang, IdeStrings;
+{$ENDREGION}
+
+{ a change with its sign: +3, -2 }
+function Signed(AValue: Int64): string;
+begin
+  Result := if AValue > 0 then '+' + IntToStr(AValue) else IntToStr(AValue);
+end;
+
+function THeapGroup.Key: string;
+begin
+  Result := Kind + '|' + Name;
+end;
+
+function ParseHeapSnapshot(const AText, ATitle: string): THeapSnapshot;
+begin
+  Result := Default(THeapSnapshot);
+  Result.Title := ATitle;
+  Result.Text := AText;
+  for var Line in AText.Replace(#13, '').Split([#10], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    var Item := ParseJsonObject(Line);
+    if Item = nil then
+      Continue;
+    try
+      if Item.S['kind'] = 'done' then
+      begin
+        Result.Count := Item.L['count'];
+        Result.Bytes := Item.L['bytes'];
+        Continue;
+      end;
+      var Group := Default(THeapGroup);
+      Group.Kind := Item.S['kind'];
+      Group.Name := Item.S['name'];
+      Group.Sample := Item.S['sample'];
+      Group.Count := Item.L['count'];
+      Group.Bytes := Item.L['bytes'];
+      if Item.Contains('stack') then
+        for var Index := 0 to Item.A['stack'].Count - 1 do
+          Group.Stack := Group.Stack + [Item.A['stack'].S[Index]];
+      Result.Groups := Result.Groups + [Group];
+    finally
+      Item.Free;
+    end;
+  end;
+  { the largest first }
+  TArray.Sort<THeapGroup>(Result.Groups, TComparer<THeapGroup>.Construct(
+    function(const A, B: THeapGroup): Integer
+    begin
+      Result := CompareValue(B.Bytes, A.Bytes);
+    end));
+end;
+
+type
+  { a button's click that runs a procedure (owned by the button) }
+  THeapButtonHolder = class(TComponent)
+  public
+    Action: TProc;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure THeapButtonHolder.Click(Sender: TObject);
+begin
+  if Assigned(Action) then
+    Action();
+end;
+
+{ THeapSnapshots }
+
+constructor THeapSnapshots.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Panel := TPanel.Create(Self);
+  var Bar := TPanel.Create(Self);
+  Bar.Parent := Panel;
+  Bar.Align := alTop;
+  Bar.Height := 34;
+  var Left := 4;
+  var Snapshots_ := Self;
+  var AddButton := procedure(const ACaption: string; const AAction: TProc)
+    begin
+      var Button := TButton.Create(Snapshots_);
+      Button.Parent := Bar;
+      Button.Caption := ACaption;
+      Button.SetBounds(Left, 3, 120, 28);
+      var Holder := THeapButtonHolder.Create(Button);
+      Holder.Action := AAction;
+      Button.OnClick := Holder.Click;
+      Inc(Left, 126);
+    end;
+  AddButton(SRes(@SHeapTake), procedure begin Take; end);
+  AddButton(SRes(@SHeapSave), procedure begin SaveDialog; end);
+  AddButton(SRes(@SHeapOpen), procedure begin OpenDialog; end);
+  AddButton(SRes(@SHeapClear), procedure begin Clear; end);
+  FList := TComboBox.Create(Self);
+  FList.Parent := Bar;
+  FList.SetBounds(Left + 8, 3, 320, 28);
+  FList.OnChange := ListChanged;
+  Tree := TTreeView.Create(Self);
+  Tree.Parent := Panel;
+  Tree.Align := alClient;
+end;
+
+procedure THeapSnapshots.ListChanged(Sender: TObject);
+begin
+  if not FShowing and (FList.ItemIndex >= 0) then
+    Show(FList.ItemIndex);
+end;
+
+function THeapSnapshots.Take: Boolean;
+begin
+  Result := False;
+  var Say := procedure(const AText: string)
+    begin
+      if Assigned(OnMessage) then
+        OnMessage(AText);
+    end;
+  var Id: Cardinal := if Assigned(ProcessId) then ProcessId() else 0;
+  var Report := if Assigned(ReportFile) then ReportFile() else '';
+  if (Id = 0) or (Report = '') then
+  begin
+    Say(SRes(@SHeapNoProgram));
+    Exit;
+  end;
+  var Request := OpenEvent(EVENT_MODIFY_STATE, False, PChar('Local\lumi-heap-' + IntToStr(Id)));
+  var Done := OpenEvent(SYNCHRONIZE, False, PChar('Local\lumi-heap-done-' + IntToStr(Id)));
+  try
+    if (Request = 0) or (Done = 0) then
+    begin
+      Say(SRes(@SHeapNoProgram));
+      Exit;
+    end;
+    var SnapshotFile := Report + '.heap';
+    SysUtils.DeleteFile(SnapshotFile);
+    SetEvent(Request);
+    if (WaitForSingleObject(Done, 15000) <> WAIT_OBJECT_0) or not FileExists(SnapshotFile) then
+    begin
+      Say(SRes(@SHeapNoAnswer));
+      Exit;
+    end;
+    var Text := TFile.ReadAllText(SnapshotFile, TEncoding.UTF8);
+    SysUtils.DeleteFile(SnapshotFile);
+    Add(ParseHeapSnapshot(Text, SRes(@SHeapTitle, [Length(Snapshots) + 1, FormatDateTime('hh:nn:ss', Now)])));
+    Result := True;
+  finally
+    if Request <> 0 then
+      CloseHandle(Request);
+    if Done <> 0 then
+      CloseHandle(Done);
+  end;
+end;
+
+procedure THeapSnapshots.Add(const ASnapshot: THeapSnapshot);
+begin
+  Snapshots := Snapshots + [ASnapshot];
+  FList.Items.Add(Format('%s  (%d, %.1f KB)', [ASnapshot.Title, ASnapshot.Count, ASnapshot.Bytes / 1024]));
+  Show(High(Snapshots));
+end;
+
+procedure THeapSnapshots.Show(AIndex: Integer);
+begin
+  Tree.RootNodes.Clear;
+  if (AIndex < 0) or (AIndex > High(Snapshots)) then
+  begin
+    Tree.Invalidate;
+    Exit;
+  end;
+  FShowing := True;
+  try
+    FList.ItemIndex := AIndex;
+  finally
+    FShowing := False;
+  end;
+  var Snapshot := Snapshots[AIndex];
+  { the one before it: each group's change since (a group gone shown at none) }
+  var Before := TDictionary<string, THeapGroup>.Create;
+  try
+    if AIndex > 0 then
+      for var Group in Snapshots[AIndex - 1].Groups do
+        Before.AddOrSetValue(Group.Key, Group);
+    var Shown := Snapshot.Groups;
+    if AIndex > 0 then
+    begin
+      var Current := TDictionary<string, Boolean>.Create;
+      try
+        for var Group in Snapshot.Groups do
+          Current.AddOrSetValue(Group.Key, True);
+        for var Gone in Snapshots[AIndex - 1].Groups do
+          if not Current.ContainsKey(Gone.Key) then
+          begin
+            var Freed := Gone;
+            Freed.Count := 0;
+            Freed.Bytes := 0;
+            Freed.Sample := '';
+            Shown := Shown + [Freed];
+          end;
+      finally
+        Current.Free;
+      end;
+    end;
+    for var Group in Shown do
+    begin
+      var Name := if Group.Kind = 'block' then SRes(@SLeakBlock) else Group.Name;
+      var Text := SRes(@SHeapGroup, [Name, Group.Count, Group.Bytes]);
+      var Previous: THeapGroup;
+      if (AIndex > 0) and Before.TryGetValue(Group.Key, Previous) then
+      begin
+        if (Previous.Count <> Group.Count) or (Previous.Bytes <> Group.Bytes) then
+          Text := Text + '   ' + SRes(@SHeapChange, [Signed(Group.Count - Previous.Count), Signed(Group.Bytes - Previous.Bytes)]);
+      end
+      else if AIndex > 0 then
+        Text := Text + '   ' + SRes(@SHeapNew);
+      var Node := TTreeNode(Tree.RootNodes.Add);
+      Node.Text := Text;
+      if Group.Sample <> '' then
+        Node.SubText := '''' + Group.Sample + '''';
+      for var Frame in Group.Stack do
+        Node.AddChild(Frame);
+    end;
+  finally
+    Before.Free;
+  end;
+  Tree.Invalidate;
+end;
+
+procedure THeapSnapshots.Clear;
+begin
+  Snapshots := nil;
+  FList.Items.Clear;
+  Tree.RootNodes.Clear;
+  Tree.Invalidate;
+end;
+
+procedure THeapSnapshots.SaveTo(const AFileName: string);
+begin
+  var Index := FList.ItemIndex;
+  if (Index < 0) or (Index > High(Snapshots)) then
+    Exit;
+  TFile.WriteAllText(AFileName, Snapshots[Index].Text, TEncoding.UTF8);
+end;
+
+procedure THeapSnapshots.OpenFrom(const AFileName: string);
+begin
+  Add(ParseHeapSnapshot(TFile.ReadAllText(AFileName, TEncoding.UTF8), ExtractFileName(AFileName)));
+end;
+
+procedure THeapSnapshots.SaveDialog;
+begin
+  if FList.ItemIndex < 0 then
+    Exit;
+  var Dialog := TFileSaveDialog.Create(nil);
+  try
+    Dialog.DefaultExt := 'lumiheap';
+    Dialog.Filter := 'Heap snapshots (*.lumiheap)|*.lumiheap';
+    if Dialog.Execute(0) then
+      SaveTo(Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure THeapSnapshots.OpenDialog;
+begin
+  var Dialog := TFileOpenDialog.Create(nil);
+  try
+    Dialog.Filter := 'Heap snapshots (*.lumiheap)|*.lumiheap';
+    if Dialog.Execute(0) then
+      OpenFrom(Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+end.

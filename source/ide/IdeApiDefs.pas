@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..549] of TApiMethod = (
+  Methods: array[0..550] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -624,6 +624,7 @@ const
     (Id: 'view.debug.cpu'; Schema: ''),
     (Id: 'view.debug.diagnosticTools'; Schema: ''),
     (Id: 'view.debug.eventLog'; Schema: ''),
+    (Id: 'view.debug.heapSnapshots'; Schema: ''),
     (Id: 'view.debug.localVariables'; Schema: ''),
     (Id: 'view.debug.memoryLeaks'; Schema: ''),
     (Id: 'view.debug.modules'; Schema: ''),

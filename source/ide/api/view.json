@@ -45,6 +45,9 @@
     "view.debug.callStack": {
       "description": "Call Stack"
     },
+    "view.debug.heapSnapshots": {
+      "description": "Heap Snapshots: what the running program has allocated (by class, strings and other memory), taken while it runs - each compared with the one before it, saved and opened as .lumiheap files. Needs the project's memory leak report on (the program's tracker answers)"
+    },
     "view.debug.diagnosticTools": {
       "description": "Diagnostic Tools: the program the IDE runs (Run, Run Without Debugging) sampled twice a second - memory and CPU graphs, its events (started, exceptions, ended), its threads, handles, GDI and USER objects and I/O; pause, clear, copy and CSV export"
     },

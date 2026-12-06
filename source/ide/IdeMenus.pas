@@ -120,6 +120,7 @@ resourcestring
   SCmdViewDebugMemoryLeaks = '메모리 누수(&K)';
   SCmdViewDebugCpu = 'CPU 창(&P)';
   SCmdViewDebugDiagnosticTools = '진단 도구(&D)';
+  SCmdViewDebugHeapSnapshots = '힙 스냅샷(&H)';
   SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
@@ -291,7 +292,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..317] of TMenuEntry = (
+  MenuEntries: array[0..318] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -421,6 +422,7 @@ const
     (Level: 2; Id: 'view.debug.memoryLeaks'; Title: @SCmdViewDebugMemoryLeaks; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.debug.cpu'; Title: @SCmdViewDebugCpu; Shortcut: 'Ctrl+Alt+C'; IsMenu: False),
     (Level: 2; Id: 'view.debug.diagnosticTools'; Title: @SCmdViewDebugDiagnosticTools; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.debug.heapSnapshots'; Title: @SCmdViewDebugHeapSnapshots; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.toggleFormUnit'; Title: @SCmdViewToggleFormUnit; Shortcut: 'F12'; IsMenu: False),
     (Level: 1; Id: 'view.units'; Title: @SCmdViewUnits; Shortcut: 'Ctrl+F12'; IsMenu: False),
@@ -812,7 +814,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..259] of TResStringItem = (
+  IdeMenuItems: array[0..260] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -919,6 +921,7 @@ const
     (Res: @SCmdViewDebugMemoryLeaks; Name: 'SCmdViewDebugMemoryLeaks'),
     (Res: @SCmdViewDebugCpu; Name: 'SCmdViewDebugCpu'),
     (Res: @SCmdViewDebugDiagnosticTools; Name: 'SCmdViewDebugDiagnosticTools'),
+    (Res: @SCmdViewDebugHeapSnapshots; Name: 'SCmdViewDebugHeapSnapshots'),
     (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),

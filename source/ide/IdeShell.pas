@@ -16,7 +16,7 @@ uses
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
@@ -347,6 +347,8 @@ type
     FoundAt: TArray<TDiagnostic>;
     { Diagnostic Tools: the running program's memory, CPU, counters and events }
     DiagTools: TDiagTools;
+    { Heap Snapshots: the running program's allocations, compared }
+    HeapSnapshots: THeapSnapshots;
     { Find in Forms: the component of each of FoundAt (a double click opens the form with it selected) }
     FoundComponents: TArray<string>;
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
@@ -1656,6 +1658,20 @@ begin
   NewPanel('profiler', Runner.ProfileTree, BottomDock);
   DiagTools := TDiagTools.Create(Self);
   NewPanel('diagnostics', DiagTools.Panel, BottomDock);
+  HeapSnapshots := THeapSnapshots.Create(Self);
+  HeapSnapshots.ProcessId := function: Cardinal
+    begin
+      Result := if DiagTools.Sampler.Attached then DiagTools.Sampler.ProcessId else 0;
+    end;
+  HeapSnapshots.ReportFile := function: string
+    begin
+      Result := LeakReport;
+    end;
+  HeapSnapshots.OnMessage := procedure(AText: string)
+    begin
+      Log(AText);
+    end;
+  NewPanel('heapSnapshots', HeapSnapshots.Panel, BottomDock);
   SetPanelMenu('metrics', procedure(APopup: TPopupMenu)
     begin
       var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
@@ -1750,6 +1766,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
   BottomDock.Docking.DockPanel('output', daCenter, 'profiler');
   BottomDock.Docking.DockPanel('output', daCenter, 'diagnostics');
+  BottomDock.Docking.DockPanel('output', daCenter, 'heapSnapshots');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   BottomDock.Docking.DockPanel('output', daCenter, 'help');
@@ -2763,6 +2780,7 @@ begin
     else if Panel.PanelId = 'metrics' then Panel.Title := PlainCaption(SRes(@SCmdViewCodeMetrics))
     else if Panel.PanelId = 'profiler' then Panel.Title := SRes(@SPanelProfiler)
     else if Panel.PanelId = 'diagnostics' then Panel.Title := SRes(@SPanelDiagnostics)
+    else if Panel.PanelId = 'heapSnapshots' then Panel.Title := SRes(@SPanelHeapSnapshots)
     else if Panel.PanelId = 'dependencies' then Panel.Title := PlainCaption(SRes(@SCmdViewUnitDependencies))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
@@ -3061,6 +3079,7 @@ begin
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
   { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
   Router.Route('view.debug.diagnosticTools', procedure begin ShowDockPanel('diagnostics'); end);
+  Router.Route('view.debug.heapSnapshots', procedure begin ShowDockPanel('heapSnapshots'); end);
   Router.Route('view.debug.cpu', procedure
     begin
       ShowBottomPanel('cpu');

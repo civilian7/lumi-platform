@@ -706,6 +706,7 @@ Arguments: `name: type`, `?` when optional.
 | `view.debug.cpu` | CPU Windows |  |  |
 | `view.debug.diagnosticTools` | Diagnostic Tools: the program the IDE runs (Run, Run Without Debugging) sampled twice a second - memory and CPU graphs, its events (started, exceptions, ended), its threads, handles, GDI and USER objects and I/O; pause, clear, copy and CSV export |  |  |
 | `view.debug.eventLog` | Event Log |  |  |
+| `view.debug.heapSnapshots` | Heap Snapshots: what the running program has allocated (by class, strings and other memory), taken while it runs - each compared with the one before it, saved and opened as .lumiheap files. Needs the project's memory leak report on (the program's tracker answers) |  |  |
 | `view.debug.localVariables` | Local Variables |  |  |
 | `view.debug.memoryLeaks` | Memory Leaks |  |  |
 | `view.debug.modules` | Modules |  |  |

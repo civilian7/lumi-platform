@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, System.ExceptionReport, System.Process;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, System.ExceptionReport, System.Process;
 {$ENDREGION}
 
 type
@@ -1668,6 +1668,28 @@ begin
       DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
       not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
       DetailsText);
+    { Heap Snapshots: two snapshots' lines compared (a class grown, one new, one gone), saved and opened again; a
+      snapshot asked of no program says so }
+    var Heap := Shell.HeapSnapshots;
+    Heap.Clear;
+    Heap.Add(ParseHeapSnapshot('{"kind":"class","name":"TList","count":2,"bytes":80,"stack":["P.exe+10"]}' + #10 +
+      '{"kind":"class","name":"TGone","count":1,"bytes":16}' + #10 + '{"kind":"done","count":3,"bytes":96}' + #10, 'one'));
+    Heap.Add(ParseHeapSnapshot('{"kind":"class","name":"TList","count":5,"bytes":200,"stack":["P.exe+10"]}' + #10 +
+      '{"kind":"string","name":"UnicodeString","count":1,"bytes":40,"sample":"abc"}' + #10 +
+      '{"kind":"done","count":6,"bytes":240}' + #10, 'two'));
+    var HeapLines := '';
+    for var Index := 0 to Heap.Tree.RootNodes.Count - 1 do
+      HeapLines := HeapLines + TTreeNode(Heap.Tree.RootNodes[Index]).Text + '|';
+    var HeapFile := TPath.Combine(ExtractFilePath(MainFile), 'test.lumiheap');
+    Heap.SaveTo(HeapFile);
+    Heap.OpenFrom(HeapFile);
+    var HeapReopened := (Length(Heap.Snapshots) = 3) and (Heap.Snapshots[2].Count = 6) and (Length(Heap.Snapshots[2].Groups) = 2);
+    TFile.Delete(HeapFile);
+    Heap.Clear;
+    var HeapNone := Heap.Take;
+    Check('heap snapshots', HeapLines.StartsWith(SRes(@SHeapGroup, ['TList', 5, 200]) + '   ' + SRes(@SHeapChange, ['+3', '+120'])) and
+      HeapLines.Contains(SRes(@SHeapGroup, ['TGone', 0, 0]) + '   ' + SRes(@SHeapChange, ['-1', '-16'])) and HeapLines.Contains(SRes(@SHeapNew)) and HeapReopened and
+      not HeapNone, HeapLines);
     { Diagnostic Tools: a process sampled (memory, threads, handles, CSV), an event, a program's end with its exit code,
       Clear }
     var Diag := Shell.DiagTools;

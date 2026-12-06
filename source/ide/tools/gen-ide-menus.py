@@ -143,6 +143,7 @@ view|보기(&V)|&View|
     view.debug.memoryLeaks|메모리 누수(&K)|Memory Lea&ks|
     view.debug.cpu|CPU 창(&P)|CPU Windows|Ctrl+Alt+C
     view.debug.diagnosticTools|진단 도구(&D)|&Diagnostic Tools|
+    view.debug.heapSnapshots|힙 스냅샷(&H)|&Heap Snapshots|
   -
   view.toggleFormUnit|폼/유닛 전환(&G)|To&ggle Form/Unit|F12
   view.units|유닛(&U)...|&Units...|Ctrl+F12

@@ -426,6 +426,17 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SPanelHeapSnapshots = '힙 스냅샷';
+  SHeapTake = '스냅샷 찍기';
+  SHeapSave = '저장...';
+  SHeapOpen = '열기...';
+  SHeapClear = '지우기';
+  SHeapTitle = '스냅샷 %d (%s)';
+  SHeapGroup = '%s: %d개, %d바이트';
+  SHeapChange = '(%s개, %s바이트)';
+  SHeapNew = '(새로 생김)';
+  SHeapNoProgram = '힙 스냅샷: 실행 중인 프로그램이 없거나 메모리 누수 보고가 꺼져 있습니다';
+  SHeapNoAnswer = '힙 스냅샷: 프로그램이 답하지 않습니다';
   SStructSave = '저장';
   SStructDelete = '삭제';
   SStructImport = '가져오기...';
@@ -662,7 +673,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..627] of TResStringItem = (
+  IdeStringItems: array[0..638] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1075,6 +1086,17 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SPanelHeapSnapshots; Name: 'SPanelHeapSnapshots'),
+    (Res: @SHeapTake; Name: 'SHeapTake'),
+    (Res: @SHeapSave; Name: 'SHeapSave'),
+    (Res: @SHeapOpen; Name: 'SHeapOpen'),
+    (Res: @SHeapClear; Name: 'SHeapClear'),
+    (Res: @SHeapTitle; Name: 'SHeapTitle'),
+    (Res: @SHeapGroup; Name: 'SHeapGroup'),
+    (Res: @SHeapChange; Name: 'SHeapChange'),
+    (Res: @SHeapNew; Name: 'SHeapNew'),
+    (Res: @SHeapNoProgram; Name: 'SHeapNoProgram'),
+    (Res: @SHeapNoAnswer; Name: 'SHeapNoAnswer'),
     (Res: @SStructSave; Name: 'SStructSave'),
     (Res: @SStructDelete; Name: 'SStructDelete'),
     (Res: @SStructImport; Name: 'SStructImport'),

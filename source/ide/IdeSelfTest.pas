@@ -1733,6 +1733,27 @@ begin
     var HeapReopened := (Length(Heap.Snapshots) = 3) and (Heap.Snapshots[2].Count = 6) and (Length(Heap.Snapshots[2].Groups) = 2);
     TFile.Delete(HeapFile);
     Heap.Clear;
+    { by line: one class from two places - summed by kind, two groups by line, each its place (the stub's) }
+    var KeptResolve := Heap.ResolveFrames;
+    Heap.ResolveFrames := function(AFrames: TArray<string>): TArray<string>
+      begin
+        SetLength(Result, Length(AFrames));
+        for var Index := 0 to High(AFrames) do
+          Result[Index] := 'C:\p\Unit' + AFrames[Index].Substring(AFrames[Index].Length - 1) + '.pas|' + IntToStr(10 + Index);
+      end;
+    Heap.Add(ParseHeapSnapshot('{"kind":"class","name":"TList","count":2,"bytes":80,"stack":["P.exe+11"]}' + #10 +
+      '{"kind":"class","name":"TList","count":3,"bytes":120,"stack":["P.exe+12"]}' + #10 + '{"kind":"done","count":5,"bytes":200}', 'sites'));
+    var HeapByKind := Heap.Tree.RootNodes.Count;
+    var HeapKindText := if HeapByKind > 0 then TTreeNode(Heap.Tree.RootNodes[0]).Text else '';
+    Heap.SetByLine(True);
+    var HeapByLine := Heap.Tree.RootNodes.Count;
+    var HeapSiteHint := if HeapByLine > 0 then TTreeNode(Heap.Tree.RootNodes[0]).Hint else '';
+    Heap.SetByLine(False);
+    Heap.ResolveFrames := KeptResolve;
+    Heap.Clear;
+    Check('heap snapshots: by line', (HeapByKind = 1) and (HeapKindText = SRes(@SHeapGroup, ['TList', 5, 200])) and
+      (HeapByLine = 2) and HeapSiteHint.StartsWith('C:\p\Unit') and HeapSiteHint.Contains('|'),
+      Format('%d %s %d %s', [HeapByKind, HeapKindText, HeapByLine, HeapSiteHint]));
     var HeapNone := Heap.Take;
     Check('heap snapshots', HeapLines.StartsWith(SRes(@SHeapGroup, ['TList', 5, 200]) + '   ' + SRes(@SHeapChange, ['+3', '+120'])) and
       HeapLines.Contains(SRes(@SHeapGroup, ['TGone', 0, 0]) + '   ' + SRes(@SHeapChange, ['-1', '-16'])) and HeapLines.Contains(SRes(@SHeapNew)) and HeapReopened and

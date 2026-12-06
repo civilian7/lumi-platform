@@ -11,8 +11,8 @@ unit System.Internal.LeakTrack;
      {"kind":"block","name":"","count":3,"bytes":96,"stack":[...]}
      {"kind":"done","count":6,"bytes":216}
 
-   While it runs, the IDE's Heap Snapshots ask for the same lines of what is allocated then (nothing taken out of
-   the table): the event Local\lumi-heap-<pid> set, the lines written to <LUMI_LEAKS>.heap, the event
+   While it runs, the IDE's Heap Snapshots ask for the same lines of what is allocated then, a group a kind, name and
+   allocating stack (nothing taken out of the table): the event Local\lumi-heap-<pid> set, the lines written to <LUMI_LEAKS>.heap, the event
    Local\lumi-heap-done-<pid> set - by a thread of the system's own, waiting for it.
 
    It is the first unit of the rtlwin package: it starts right after System and ends right before it, so what the
@@ -421,6 +421,8 @@ type
     Name: ShortString;
     Count, Bytes: QWord;
     Sample: TEntry;
+    { by allocation site (a snapshot's): the hash of the stack that made the blocks }
+    Site: PtrUInt;
   end;
   TGroups = array[0..0] of TGroup;
   PGroups = ^TGroups;
@@ -438,7 +440,15 @@ begin
   Result := Result and (GroupCapacity - 1);
 end;
 
-procedure WriteGroups(AName: PWideChar);
+{ the return addresses of a block's stack as one number (the same stack, the same site) }
+function StackHash(const AEntry: TEntry): PtrUInt;
+begin
+  Result := PtrUInt($CBF29CE484222325);
+  for var Depth := 0 to StackDepth - 1 do
+    Result := (Result xor PtrUInt(AEntry.Stack[Depth])) * PtrUInt($100000001B3);
+end;
+
+procedure WriteGroups(AName: PWideChar; ABySite: Boolean);
 var
   Kind, Name: ShortString;
   IsString: Boolean;
@@ -458,9 +468,11 @@ begin
     if (Table^[Index].Block = nil) or Table^[Index].Library_ then
       Continue;
     Classify(Table^[Index], Kind, Name, IsString);
-    var At := GroupHash(Kind, Name);
+    var Site: PtrUInt := if ABySite then StackHash(Table^[Index]) else 0;
+    var At := (GroupHash(Kind, Name) + Site) and (GroupCapacity - 1);
     var Probes := 0;
-    while Groups^[At].Used and ((Groups^[At].Kind <> Kind) or (Groups^[At].Name <> Name)) and (Probes < GroupCapacity) do
+    while Groups^[At].Used and ((Groups^[At].Kind <> Kind) or (Groups^[At].Name <> Name) or (Groups^[At].Site <> Site)) and
+      (Probes < GroupCapacity) do
     begin
       At := (At + 1) and (GroupCapacity - 1);
       Inc(Probes);
@@ -476,6 +488,7 @@ begin
       Group^.Name := Name;
       Group^.IsString := IsString;
       Group^.Sample := Table^[Index];
+      Group^.Site := Site;
       Inc(Used);
     end;
     Inc(Group^.Count);
@@ -584,7 +597,7 @@ begin
   begin
     EnterCriticalSection(TableLock);
     if Active then
-      WriteGroups(@SnapshotName[0]);
+      WriteGroups(@SnapshotName[0], True);
     LeaveCriticalSection(TableLock);
     SetEvent(DoneEvent);
   end;
@@ -651,7 +664,7 @@ finalization
     SetMemoryManager(Old);
     EnterCriticalSection(TableLock);
     Active := False;
-    WriteGroups(@ReportName[0]);
+    WriteGroups(@ReportName[0], False);
     LeaveCriticalSection(TableLock);
   end;
 end.

@@ -577,6 +577,9 @@ type
       while it starts, read when it ended, into Memory Leaks (each kind of block, the lines that made it) }
     procedure StartLeakReport(const AProgram: string);
     procedure ShowLeaks;
+    { a program's stack frames (Program.exe+offset, a package's name+offset) as file|line from their debug
+      information (lumidbg where), '' where none }
+    function WhereFrames(const AProgram: string; const AFrames: TArray<string>): TArray<string>;
     procedure LeakNodeDblClick(ANode: TTreeNode);
     procedure UpdateStatus(Sender: TObject);
     { a development tool's tabs: flat and low (SC's default is a business application's) }
@@ -1684,6 +1687,16 @@ begin
     begin
       Log(AText);
     end;
+  HeapSnapshots.ResolveFrames := function(AFrames: TArray<string>): TArray<string>
+    begin
+      Result := WhereFrames(LeakProgram, AFrames);
+    end;
+  HeapSnapshots.ProjectFolder := function: string
+    begin
+      Result := FFolder;
+    end;
+  { a group's or a frame's place opened, as the Memory Leaks view's }
+  HeapSnapshots.Tree.OnNodeDblClick := LeakNodeDblClick;
   NewPanel('heapSnapshots', HeapSnapshots.Panel, BottomDock);
   SetPanelMenu('metrics', procedure(APopup: TPopupMenu)
     begin
@@ -13284,6 +13297,58 @@ begin
       Exit(Candidate);
 end;
 
+function TIdeShell.WhereFrames(const AProgram: string; const AFrames: TArray<string>): TArray<string>;
+begin
+  SetLength(Result, Length(AFrames));
+  var ProgramName := ExtractFileName(AProgram);
+  { the program's frames by their offset, a package's as they are (lumidbg reads the package's .dbg) }
+  var Asked: TArray<string> := nil;
+  for var Frame in AFrames do
+    if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
+      Asked := Asked + [Copy(Frame, Length(ProgramName) + 2, MaxInt)]
+    else if Frame.ToLower.Contains('.fpl+') then
+      Asked := Asked + [Frame];
+  if (Length(Asked) = 0) or not FileExists(AProgram) then
+    Exit;
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Answer := '';
+  RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', AProgram] + Asked, Answer);
+  var Found := TStringList.Create;
+  try
+    for var Line in Answer.Split([#10]) do
+    begin
+      var Event := ParseJsonObject(Trim(Line));
+      if Event = nil then
+        Continue;
+      try
+        if Event.Contains('file') and Event.Contains('module') then
+          Found.Values[UpperCase(Event.S['offset'])] := PackageSourceFile(Event.S['module'], Event.S['file']) + '|' +
+            IntToStr(Event.I['line'])
+        else if Event.Contains('file') then
+        begin
+          var FileName := ExpandFileName(ExtractFilePath(AProgram) + Event.S['file']);
+          if not FileExists(FileName) and (FFolder <> '') then
+            FileName := TPath.Combine(FFolder, ExtractFileName(Event.S['file']));
+          Found.Values[UpperCase(Event.S['offset'])] := FileName + '|' + IntToStr(Event.I['line']);
+        end;
+      finally
+        Event.Free;
+      end;
+    end;
+    for var Index := 0 to High(AFrames) do
+    begin
+      var Frame := AFrames[Index];
+      if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
+        Frame := Copy(Frame, Length(ProgramName) + 2, MaxInt);
+      Result[Index] := Found.Values[UpperCase(Frame)];
+    end;
+  finally
+    Found.Free;
+  end;
+end;
+
 procedure TIdeShell.ShowLeaks;
 begin
   if (LeakReport = '') or not FileExists(LeakReport) then
@@ -13295,8 +13360,7 @@ begin
     Report.LoadFromFile(LeakReport, TEncoding.UTF8);
     SysUtils.DeleteFile(LeakReport);
     var Done: TJsonObject := nil;
-    var ProgramName := ExtractFileName(LeakProgram);
-    var Offsets: TArray<string> := nil;
+    var Frames: TArray<string> := nil;
     for var Line in Report do
     begin
       var Item := ParseJsonObject(Line);
@@ -13307,44 +13371,13 @@ begin
         Done := Item
       else
         for var Index := 0 to Item.A['stack'].Count - 1 do
-        begin
-          var Frame := Item.A['stack'].S[Index];
-          if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
-            Offsets := Offsets + [Copy(Frame, Length(ProgramName) + 2, MaxInt)]
-          { a package's: as it is (lumidbg reads the package's .dbg) }
-          else if Frame.ToLower.Contains('.fpl+') then
-            Offsets := Offsets + [Frame];
-        end;
+          Frames := Frames + [Item.A['stack'].S[Index]];
     end;
-    { the program's return addresses: their lines, from its debug information (lumidbg where) }
-    if Length(Offsets) > 0 then
-    begin
-      var Lumi := GetEnvironmentVariable('LUMI');
-      if Lumi = '' then
-        Lumi := 'E:\ide\platform\bin\lumi.exe';
-      var Answer := '';
-      RunToEnd(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', LeakProgram] + Offsets, Answer);
-      for var Line in Answer.Split([#10]) do
-      begin
-        var Event := ParseJsonObject(Trim(Line));
-        if Event = nil then
-          Continue;
-        try
-          if Event.Contains('file') and Event.Contains('module') then
-            Where.Values[UpperCase(Event.S['offset'])] := PackageSourceFile(Event.S['module'], Event.S['file']) + '|' +
-              IntToStr(Event.I['line'])
-          else if Event.Contains('file') then
-          begin
-            var FileName := ExpandFileName(ExtractFilePath(LeakProgram) + Event.S['file']);
-            if not FileExists(FileName) and (FFolder <> '') then
-              FileName := TPath.Combine(FFolder, ExtractFileName(Event.S['file']));
-            Where.Values[UpperCase(Event.S['offset'])] := FileName + '|' + IntToStr(Event.I['line']);
-          end;
-        finally
-          Event.Free;
-        end;
-      end;
-    end;
+    { the return addresses: their lines, from the debug information }
+    var Places := WhereFrames(LeakProgram, Frames);
+    for var Index := 0 to High(Frames) do
+      if Places[Index] <> '' then
+        Where.Values[UpperCase(Frames[Index])] := Places[Index];
     LeakTree.RootNodes.Clear;
     for var Item in Groups do
     begin
@@ -13361,11 +13394,7 @@ begin
       for var Index := 0 to Item.A['stack'].Count - 1 do
       begin
         var Frame := Item.A['stack'].S[Index];
-        var Place := '';
-        if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
-          Place := Where.Values[UpperCase(Copy(Frame, Length(ProgramName) + 2, MaxInt))]
-        else
-          Place := Where.Values[UpperCase(Frame)];
+        var Place := Where.Values[UpperCase(Frame)];
         var FrameNode := Group.AddChild(Frame);
         if Place <> '' then
         begin

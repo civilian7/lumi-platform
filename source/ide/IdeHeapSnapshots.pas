@@ -19,8 +19,8 @@ type
     Kind, Name, Sample: string;
     Count, Bytes: Int64;
     Stack: TArray<string>;
-    { kind and name: the same group in another snapshot }
-    function Key: string;
+    { the same group in another snapshot: kind and name, and its allocating stack when by line }
+    function Key(ABySite: Boolean): string;
   end;
 
   THeapSnapshot = record
@@ -39,7 +39,14 @@ type
   private
     FList: TComboBox;
     FShowing: Boolean;
+    FByLineButton: TButton;
+    { each stack frame's file|line ('' none), asked once }
+    FPlaces: TDictionary<string, string>;
     procedure ListChanged(Sender: TObject);
+    procedure ResolvePlaces(const AGroups: TArray<THeapGroup>);
+    { by line: the first of a group's frames in the project's sources (else the first with a line), file|line }
+    function SiteOf(const AGroup: THeapGroup): string;
+    function PlaceText(const APlace: string): string;
   public
     Panel: TPanel;
     Tree: TTreeView;
@@ -49,7 +56,14 @@ type
     ProcessId: TFunc<Cardinal>;
     ReportFile: TFunc<string>;
     OnMessage: TProc<string>;
+    { the frames' places (file|line, '' none) and the project's folder (a group's line is its sources') }
+    ResolveFrames: TFunc<TArray<string>, TArray<string>>;
+    ProjectFolder: TFunc<string>;
+    { the groups by the line that allocated them (the stack's first line in the project), else by kind and name }
+    ByLine: Boolean;
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure SetByLine(AValue: Boolean);
     { the program asked for its allocations now; False (and a message) when it is not running or does not answer }
     function Take: Boolean;
     procedure Add(const ASnapshot: THeapSnapshot);
@@ -75,9 +89,43 @@ begin
   Result := if AValue > 0 then '+' + IntToStr(AValue) else IntToStr(AValue);
 end;
 
-function THeapGroup.Key: string;
+function THeapGroup.Key(ABySite: Boolean): string;
 begin
   Result := Kind + '|' + Name;
+  if ABySite then
+    Result := Result + '|' + string.Join(',', Stack);
+end;
+
+function HeapGroupsBy(const AGroups: TArray<THeapGroup>; ABySite: Boolean): TArray<THeapGroup>;
+begin
+  { the program's groups are by kind, name and allocating stack: by kind and name, those of one summed }
+  if ABySite then
+    Exit(AGroups);
+  Result := nil;
+  var At := TDictionary<string, Integer>.Create;
+  try
+    for var Group in AGroups do
+    begin
+      var Index: Integer;
+      if At.TryGetValue(Group.Key(False), Index) then
+      begin
+        Inc(Result[Index].Count, Group.Count);
+        Inc(Result[Index].Bytes, Group.Bytes);
+      end
+      else
+      begin
+        At.Add(Group.Key(False), Length(Result));
+        Result := Result + [Group];
+      end;
+    end;
+  finally
+    At.Free;
+  end;
+  TArray.Sort<THeapGroup>(Result, TComparer<THeapGroup>.Construct(
+    function(const A, B: THeapGroup): Integer
+    begin
+      Result := CompareValue(B.Bytes, A.Bytes);
+    end));
 end;
 
 function ParseHeapSnapshot(const AText, ATitle: string): THeapSnapshot;
@@ -160,6 +208,9 @@ begin
   AddButton(SRes(@SHeapSave), procedure begin SaveDialog; end);
   AddButton(SRes(@SHeapOpen), procedure begin OpenDialog; end);
   AddButton(SRes(@SHeapClear), procedure begin Clear; end);
+  AddButton(SRes(@SHeapByLine), procedure begin SetByLine(not ByLine); end);
+  FByLineButton := TButton(Bar.Controls[Bar.ControlCount - 1]);
+  FPlaces := TDictionary<string, string>.Create;
   FList := TComboBox.Create(Self);
   FList.Parent := Bar;
   FList.SetBounds(Left + 8, 3, 320, 28);
@@ -167,6 +218,12 @@ begin
   Tree := TTreeView.Create(Self);
   Tree.Parent := Panel;
   Tree.Align := alClient;
+end;
+
+destructor THeapSnapshots.Destroy;
+begin
+  inherited;
+  FPlaces.Free;
 end;
 
 procedure THeapSnapshots.ListChanged(Sender: TObject);
@@ -239,61 +296,122 @@ begin
   finally
     FShowing := False;
   end;
-  var Snapshot := Snapshots[AIndex];
+  var Groups := HeapGroupsBy(Snapshots[AIndex].Groups, ByLine);
+  var Previous: TArray<THeapGroup> := nil;
+  if AIndex > 0 then
+    Previous := HeapGroupsBy(Snapshots[AIndex - 1].Groups, ByLine);
   { the one before it: each group's change since (a group gone shown at none) }
   var Before := TDictionary<string, THeapGroup>.Create;
+  var Current := TDictionary<string, Boolean>.Create;
   try
-    if AIndex > 0 then
-      for var Group in Snapshots[AIndex - 1].Groups do
-        Before.AddOrSetValue(Group.Key, Group);
-    var Shown := Snapshot.Groups;
-    if AIndex > 0 then
-    begin
-      var Current := TDictionary<string, Boolean>.Create;
-      try
-        for var Group in Snapshot.Groups do
-          Current.AddOrSetValue(Group.Key, True);
-        for var Gone in Snapshots[AIndex - 1].Groups do
-          if not Current.ContainsKey(Gone.Key) then
-          begin
-            var Freed := Gone;
-            Freed.Count := 0;
-            Freed.Bytes := 0;
-            Freed.Sample := '';
-            Shown := Shown + [Freed];
-          end;
-      finally
-        Current.Free;
+    for var Group in Previous do
+      Before.AddOrSetValue(Group.Key(ByLine), Group);
+    var Shown := Groups;
+    for var Group in Groups do
+      Current.AddOrSetValue(Group.Key(ByLine), True);
+    for var Gone in Previous do
+      if not Current.ContainsKey(Gone.Key(ByLine)) then
+      begin
+        var Freed := Gone;
+        Freed.Count := 0;
+        Freed.Bytes := 0;
+        Freed.Sample := '';
+        Shown := Shown + [Freed];
       end;
-    end;
+    ResolvePlaces(Shown);
     for var Group in Shown do
     begin
       var Name := if Group.Kind = 'block' then SRes(@SLeakBlock) else Group.Name;
       var Text := SRes(@SHeapGroup, [Name, Group.Count, Group.Bytes]);
-      var Previous: THeapGroup;
-      if (AIndex > 0) and Before.TryGetValue(Group.Key, Previous) then
+      var Earlier: THeapGroup;
+      if (AIndex > 0) and Before.TryGetValue(Group.Key(ByLine), Earlier) then
       begin
-        if (Previous.Count <> Group.Count) or (Previous.Bytes <> Group.Bytes) then
-          Text := Text + '   ' + SRes(@SHeapChange, [Signed(Group.Count - Previous.Count), Signed(Group.Bytes - Previous.Bytes)]);
+        if (Earlier.Count <> Group.Count) or (Earlier.Bytes <> Group.Bytes) then
+          Text := Text + '   ' + SRes(@SHeapChange, [Signed(Group.Count - Earlier.Count), Signed(Group.Bytes - Earlier.Bytes)]);
       end
       else if AIndex > 0 then
         Text := Text + '   ' + SRes(@SHeapNew);
       var Node := TTreeNode(Tree.RootNodes.Add);
+      { by line: the line that made the blocks after it (double click opens it) }
+      var Site := if ByLine then SiteOf(Group) else '';
+      if Site <> '' then
+      begin
+        Text := Text + '   ' + PlaceText(Site);
+        Node.Hint := Site;
+      end;
       Node.Text := Text;
       if Group.Sample <> '' then
         Node.SubText := '''' + Group.Sample + '''';
       for var Frame in Group.Stack do
-        Node.AddChild(Frame);
+      begin
+        var Place := '';
+        FPlaces.TryGetValue(Frame, Place);
+        var FrameNode := Node.AddChild(if Place <> '' then PlaceText(Place) else Frame);
+        FrameNode.Hint := Place;
+        if Place <> '' then
+          FrameNode.SubText := Frame;
+      end;
     end;
   finally
+    Current.Free;
     Before.Free;
   end;
   Tree.Invalidate;
 end;
 
+procedure THeapSnapshots.ResolvePlaces(const AGroups: TArray<THeapGroup>);
+begin
+  var Asked: TArray<string> := nil;
+  for var Group in AGroups do
+    for var Frame in Group.Stack do
+      if not FPlaces.ContainsKey(Frame) then
+      begin
+        FPlaces.Add(Frame, '');
+        Asked := Asked + [Frame];
+      end;
+  if (Length(Asked) = 0) or not Assigned(ResolveFrames) then
+    Exit;
+  var Places := ResolveFrames(Asked);
+  for var Index := 0 to Min(High(Asked), High(Places)) do
+    FPlaces[Asked[Index]] := Places[Index];
+end;
+
+function THeapSnapshots.SiteOf(const AGroup: THeapGroup): string;
+begin
+  Result := '';
+  var Folder := if Assigned(ProjectFolder) then ProjectFolder() else '';
+  if Folder <> '' then
+    Folder := IncludeTrailingPathDelimiter(ExpandFileName(Folder));
+  { the first frame in the project's own sources; else the first with a line }
+  for var Frame in AGroup.Stack do
+  begin
+    var Place := '';
+    if not FPlaces.TryGetValue(Frame, Place) or (Place = '') then
+      Continue;
+    if Result = '' then
+      Result := Place;
+    if (Folder <> '') and SameText(Copy(ExpandFileName(Place.Split(['|'])[0]), 1, Length(Folder)), Folder) then
+      Exit(Place);
+  end;
+end;
+
+function THeapSnapshots.PlaceText(const APlace: string): string;
+begin
+  var Parts := APlace.Split(['|']);
+  Result := if Length(Parts) = 2 then ExtractFileName(Parts[0]) + '(' + Parts[1] + ')' else APlace;
+end;
+
+procedure THeapSnapshots.SetByLine(AValue: Boolean);
+begin
+  ByLine := AValue;
+  FByLineButton.Caption := SRes(if ByLine then @SHeapByKind else @SHeapByLine);
+  Show(FList.ItemIndex);
+end;
+
 procedure THeapSnapshots.Clear;
 begin
   Snapshots := nil;
+  FPlaces.Clear;
   FList.Items.Clear;
   Tree.RootNodes.Clear;
   Tree.Invalidate;

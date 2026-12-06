@@ -426,6 +426,8 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SHeapByLine = '할당한 줄별';
+  SHeapByKind = '종류별';
   SPackageCloseForms = '%s 패키지를 디자인 중인 폼이 쓰고 있습니다. 그 폼들을 닫고 패키지를 내릴까요?' + sLineBreak + '' + sLineBreak + '%s';
   SPanelHeapSnapshots = '힙 스냅샷';
   SHeapTake = '스냅샷 찍기';
@@ -674,7 +676,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..639] of TResStringItem = (
+  IdeStringItems: array[0..641] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1087,6 +1089,8 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SHeapByLine; Name: 'SHeapByLine'),
+    (Res: @SHeapByKind; Name: 'SHeapByKind'),
     (Res: @SPackageCloseForms; Name: 'SPackageCloseForms'),
     (Res: @SPanelHeapSnapshots; Name: 'SPanelHeapSnapshots'),
     (Res: @SHeapTake; Name: 'SHeapTake'),

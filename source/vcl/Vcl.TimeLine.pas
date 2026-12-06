@@ -127,7 +127,7 @@ type
     /// <summary>선택 아이콘 이름(Vcl.Svg 레지스트리 키). 빈 문자열이면 색 점만 그립니다.</summary>
     IconName: string;
     /// <summary>마커/막대 색. Value=0(기본)이면 테마 accent 로 해석합니다.</summary>
-    Color: TSCColor;
+    Color: TColorArgb;
     /// <summary>
     ///   이 아이템의 마커 도형. <c>tisDefault</c>(기본)면 컨트롤의 <c>MarkerShape</c> 를 씁니다.
     /// </summary>
@@ -411,7 +411,7 @@ type
     /// <param name="AColor">마커 색. Value=0 이면 테마 accent.</param>
     /// <param name="AIconName">아이콘 이름(선택).</param>
     /// <returns>추가된 아이템의 인덱스.</returns>
-    function AddPoint(const ATime: TDateTime; const ATitle, ADescription: string; const AColor: TSCColor; const AIconName: string = ''): Integer; overload;
+    function AddPoint(const ATime: TDateTime; const ATitle, ADescription: string; const AColor: TColorArgb; const AIconName: string = ''): Integer; overload;
     /// <summary>기간(range) 아이템을 추가합니다.</summary>
     /// <param name="AStartTime">시작 시각.</param>
     /// <param name="AEndTime">끝 시각.</param>
@@ -556,7 +556,7 @@ begin
   Result.IconName := FIconName;
   if FColor <> clNone then
   begin
-    Result.Color := TSCColor.FromColor(FColor);
+    Result.Color := TColorArgb.FromColor(FColor);
   end;
 
   Result.Shape := FShape;
@@ -827,7 +827,7 @@ begin
   Result := Add(LItem);
 end;
 
-function TTimeLine.AddPoint(const ATime: TDateTime; const ATitle, ADescription: string; const AColor: TSCColor; const AIconName: string): Integer;
+function TTimeLine.AddPoint(const ATime: TDateTime; const ATitle, ADescription: string; const AColor: TColorArgb; const AIconName: string): Integer;
 begin
   var LItem := Default(TTimelineItem);
   LItem.Kind := tikPoint;

@@ -672,14 +672,6 @@ type
     property TabStop;
   end;
 
-  /// <summary>스크롤바의 방향.</summary>
-  TSCScrollBarKind = (
-    /// <summary>가로.</summary>
-    sbkHorizontal,
-    /// <summary>세로.</summary>
-    sbkVertical
-  );
-
   /// <summary>
   ///   D2D 스크롤바. 독립 컨트롤로 다른 컴포넌트에 배치하여 재사용.
   /// </summary>
@@ -693,7 +685,7 @@ type
     FHintWnd: TSCHintWindow;
     FHotArrow: TScrollBarPart;
     FHoverThumb: Boolean;
-    FKind: TSCScrollBarKind;
+    FKind: TScrollBarKind;
     FLargeChange: Integer;
     FMarks: TScrollMarks;
     FMax: Integer;
@@ -724,7 +716,7 @@ type
     /// <summary>공용 렌더러(TScrollBarRenderer)에 넘길 상태 스냅샷.
     ///   Min/Max/Position/PageSize 를 ContentSize/ViewSize/Offset 으로 환산한다.</summary>
     function  BarState: TScrollBarState;
-    procedure SetKind(AValue: TSCScrollBarKind);
+    procedure SetKind(AValue: TScrollBarKind);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
     procedure SetPageSize(AValue: Integer);
@@ -790,7 +782,7 @@ type
       public 에 둔다. 나머지는 단순 타입/of object 이벤트라 올릴 수 있다.
       Position 은 Min/Max/PageSize 로 클램프되므로 선언(=스트리밍) 순서가 뒤여야 한다. }
     /// <summary>가로·세로 방향.</summary>
-    property Kind: TSCScrollBarKind read FKind write SetKind default sbkVertical;
+    property Kind: TScrollBarKind read FKind write SetKind default sbVertical;
     /// <summary>트랙 빈 곳 클릭 시 이동량. 0(기본)이면 <c>PageSize</c> 를 씁니다.</summary>
     property LargeChange: Integer read FLargeChange write FLargeChange default 0;
   public
@@ -3002,7 +2994,7 @@ begin
     스크롤바를 조작할 수 없다. 자매인 TSlider 와 규약을 맞춘다. }
   TabStop := True;
 
-  FKind := sbkVertical;
+  FKind := sbVertical;
   { 폭도 공용 렌더러의 메트릭을 따른다 — 값을 박으면 다른 컨트롤의 스크롤바와
     달라 나란히 놓을 때 눈에 띈다.
     주의: 얇은 폭(BarThickness)이 아니라 확장 폭이다 — 독립 컨트롤은 제 영역 밖으로 넓어져
@@ -3032,7 +3024,7 @@ end;
 
 function TScrollBar.ScrollInfo: TScrollEventInfo;
 begin
-  Result.Vertical := FKind = sbkVertical;
+  Result.Vertical := FKind = sbVertical;
   Result.Cause := FCause;
   Result.Offset := FPosition;
   Result.MaxOffset := FMax;
@@ -3087,7 +3079,7 @@ begin
 
   { 세로바는 왼쪽에, 가로바는 위쪽에 붙인다 — 스크롤바와 커서를 가리지 않는 쪽. }
   var LAnchor: TPoint;
-  if FKind = sbkVertical then
+  if FKind = sbVertical then
   begin
     LAnchor := Point(-LRect.Width - MulDiv(SCROLLBAR_HINT_GAP, FCurrentPPI, 96),
       (LThumb.Top + LThumb.Bottom) div 2 - LRect.Height div 2);
@@ -3197,7 +3189,7 @@ begin
   FRepeatPart := sbpNone;
 end;
 
-procedure TScrollBar.SetKind(AValue: TSCScrollBarKind);
+procedure TScrollBar.SetKind(AValue: TScrollBarKind);
 begin
   if FKind <> AValue then
   begin
@@ -3262,7 +3254,7 @@ end;
 
 function TScrollBar.GetTrackLength: Integer;
 begin
-  if FKind = sbkVertical then
+  if FKind = sbVertical then
     Result := Height
   else
     Result := Width;
@@ -3283,7 +3275,7 @@ function TScrollBar.BarState: TScrollBarState;
 begin
   Result := Default(TScrollBarState);
 
-  if FKind = sbkVertical then
+  if FKind = sbVertical then
   begin
     Result.Orientation := sboVertical;
   end
@@ -3375,7 +3367,7 @@ begin
       begin
         FDragging := True;
 
-        if FKind = sbkVertical then
+        if FKind = sbVertical then
         begin
           FDragStartPos := AY;
         end
@@ -3427,7 +3419,7 @@ begin
     LTrack := GetTrackLength;
     LThumb := GetThumbLength;
 
-    if FKind = sbkVertical then
+    if FKind = sbVertical then
       LDelta := AY - FDragStartPos
     else
       LDelta := AX - FDragStartPos;

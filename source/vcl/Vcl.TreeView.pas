@@ -4924,7 +4924,7 @@ begin
       end;
     end;
 
-    ACanvas.DrawText(LText, LX, LY, TSCColor.FromColor(clBlack));
+    ACanvas.DrawText(LText, LX, LY, TColorArgb.FromColor(clBlack));
 
     LY := LY + PRINT_ROW_H;
   end;

@@ -3153,13 +3153,13 @@ begin
   for var C := 0 to FColumns.Count - 1 do
   begin
     var LW := FColumns[C].Width * LScale;
-    ACanvas.DrawText(FColumns[C].Caption, LX + PRINT_PAD, LY, TSCColor.FromColor(clBlack));
+    ACanvas.DrawText(FColumns[C].Caption, LX + PRINT_PAD, LY, TColorArgb.FromColor(clBlack));
     LX := LX + LW;
   end;
 
   LY := LY + PRINT_ROW_H;
   ACanvas.DrawLine(APage.ContentRect.Left, LY - 2, APage.ContentRect.Right, LY - 2,
-    TSCColor.FromColor(clBlack), 0.7);
+    TColorArgb.FromColor(clBlack), 0.7);
 
   { 본문 — 이 페이지가 맡은 구간만. }
   var LFirst := (APage.PageIndex - 1) * FPrintRowsPerPage;
@@ -3179,7 +3179,7 @@ begin
       if (R >= 0) and (R <= High(FRows)) then
       begin
         ACanvas.DrawText(FRows[R].GroupText, APage.ContentRect.Left + PRINT_PAD, LY,
-          TSCColor.FromColor(clBlack));
+          TColorArgb.FromColor(clBlack));
       end;
 
       LY := LY + PRINT_ROW_H;
@@ -3192,7 +3192,7 @@ begin
     begin
       var LW := FColumns[C].Width * LScale;
       ACanvas.DrawText(SCListViewCellText(FItems[LItemIdx], C), LX + PRINT_PAD, LY,
-        TSCColor.FromColor(clBlack));
+        TColorArgb.FromColor(clBlack));
       LX := LX + LW;
     end;
 

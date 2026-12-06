@@ -222,38 +222,31 @@ type
   /// </summary>
   TBorderEdges = set of TBorderEdge;
 
-  /// <summary>보더 선 스타일(dot/dash 는 향후 D2D 스트로크 지원 시).</summary>
-  TBorderLineStyle = (
-    blsSolid,
-    blsDot,
-    blsDash
-  );
-
   /// <summary>
   ///   보더 렌더 스타일(모드). Shape(사각/라운드)·Width·Color·CornerRadius 와 직교 조합된다.
-  ///   예: Style=sbsDashed + Shape=bscRounded → 라운드 파선. sbsUnderline/sbsAccentBar 는 Shape 무시.
+  ///   예: Style=blsDashed + Shape=bscRounded → 라운드 파선. blsUnderline/blsAccentBar 는 Shape 무시.
   /// </summary>
-  TSCBorderStyle = (
-    sbsNone,         // 테두리 없음
-    sbsSolid,        // 실선(기본)
-    sbsDashed,       // 파선
-    sbsDotted,       // 점선
-    sbsDouble,       // 이중선
-    sbsGroove,       // 홈(음각 3D — light/dark 엣지 쌍)
-    sbsInset,        // 안쪽 음각
-    sbsUnderline,    // 하단 밑줄만
-    sbsFocusAccent,  // 포커스/활성 상태에서 강조색·굵게, 그 외 일반 실선
-    sbsShadow,       // 드롭 섀도 + 테두리
-    sbsAccentBar     // 좌측 세로 강조 막대(카드식)
+  TBorderLineStyle = (
+    blsNone,         // 테두리 없음
+    blsSolid,        // 실선(기본)
+    blsDashed,       // 파선
+    blsDotted,       // 점선
+    blsDouble,       // 이중선
+    blsGroove,       // 홈(음각 3D — light/dark 엣지 쌍)
+    blsInset,        // 안쪽 음각
+    blsUnderline,    // 하단 밑줄만
+    blsFocusAccent,  // 포커스/활성 상태에서 강조색·굵게, 그 외 일반 실선
+    blsShadow,       // 드롭 섀도 + 테두리
+    blsAccentBar     // 좌측 세로 강조 막대(카드식)
   );
 
-  /// <summary>TSCBorderStyle ↔ 문자열 변환 헬퍼.</summary>
-  TBorderStyleHelper = record helper for TSCBorderStyle
-    /// <summary>enum 값을 소문자 식별자 문자열로 변환합니다(예: sbsDashed → 'dashed').</summary>
+  /// <summary>TBorderLineStyle ↔ 문자열 변환 헬퍼.</summary>
+  TBorderStyleHelper = record helper for TBorderLineStyle
+    /// <summary>enum 값을 소문자 식별자 문자열로 변환합니다(예: blsDashed → 'dashed').</summary>
     function ToString: string;
-    /// <summary>문자열을 enum 값으로 파싱합니다. 매칭되지 않으면 sbsSolid 를 반환합니다.</summary>
+    /// <summary>문자열을 enum 값으로 파싱합니다. 매칭되지 않으면 blsSolid 를 반환합니다.</summary>
     /// <param name="AStr">파싱할 문자열(대소문자 무시).</param>
-    class function FromString(const AStr: string): TSCBorderStyle; static;
+    class function FromString(const AStr: string): TBorderLineStyle; static;
   end;
 
   /// <summary>
@@ -268,17 +261,16 @@ type
     FDefColor: TColor;
     FDefCornerRadius: Integer;
     FDefShape: TBorderShape;
-    FDefStyle: TSCBorderStyle;
+    FDefStyle: TBorderLineStyle;
     FDefVisible: Boolean;
     FDefWidth: Integer;
     FShape: TBorderShape;
-    FStyle: TSCBorderStyle;
+    FStyle: TBorderLineStyle;
     FVisible: Boolean;
     FWidth: Integer;
 
     FOnChange: TNotifyEvent;
 
-    function  GetLineStyle: TBorderLineStyle;
     function  IsColorStored: Boolean;
     function  IsCornerRadiusStored: Boolean;
     function  IsShapeStored: Boolean;
@@ -287,9 +279,8 @@ type
     function  IsWidthStored: Boolean;
     procedure SetColor(const AValue: TColor);
     procedure SetCornerRadius(const AValue: Integer);
-    procedure SetLineStyle(const AValue: TBorderLineStyle);
     procedure SetShape(const AValue: TBorderShape);
-    procedure SetStyle(const AValue: TSCBorderStyle);
+    procedure SetStyle(const AValue: TBorderLineStyle);
     procedure SetVisible(const AValue: Boolean);
     procedure SetWidth(const AValue: Integer);
   protected
@@ -316,15 +307,10 @@ type
     /// <summary>모양(사각/라운드).</summary>
     property Shape: TBorderShape read FShape write SetShape stored IsShapeStored;
     /// <summary>
-    ///   보더 렌더 스타일. Shape/Width/Color/CornerRadius 와 직교 조합된다(기본 sbsSolid).
-    ///   sbsSolid 는 기존 실선 렌더와 픽셀 동일하다. 세터는 OnChange 를 발화한다.
+    ///   보더 렌더 스타일. Shape/Width/Color/CornerRadius 와 직교 조합된다(기본 blsSolid).
+    ///   blsSolid 는 기존 실선 렌더와 픽셀 동일하다. 세터는 OnChange 를 발화한다.
     /// </summary>
-    property Style: TSCBorderStyle read FStyle write SetStyle stored IsStyleStored;
-    /// <summary>
-    ///   [Deprecated] Style 로 대체됨. 하위호환용으로 유지되며 Style 과 동기화된다
-    ///   (blsDot↔sbsDotted, blsDash↔sbsDashed, 그 외 blsSolid). 저장은 Style 로 단일화된다.
-    /// </summary>
-    property LineStyle: TBorderLineStyle read GetLineStyle write SetLineStyle stored False;
+    property Style: TBorderLineStyle read FStyle write SetStyle stored IsStyleStored;
     /// <summary>굵기(96DPI 논리값, 기본 1).</summary>
     property Width: Integer read FWidth write SetWidth stored IsWidthStored;
     /// <summary>색(clNone 이면 Theme('border') 폴백).</summary>
@@ -931,7 +917,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 테두리 색.</param>
     /// <param name="ADefWidth">스타일 미설정 시 사용할 기본 두께.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TSCBorderStyle = sbsSolid);
+    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
     /// <summary>
     ///   스타일 배경(색/모서리)으로 박스를 채웁니다. 색이 투명이면 채우지 않습니다.
     ///   미설정 색/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -1666,7 +1652,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 테두리 색.</param>
     /// <param name="ADefWidth">스타일 미설정 시 사용할 기본 두께.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TSCBorderStyle = sbsSolid);
+    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
     /// <summary>
     ///   스타일 배경(색/모서리)으로 박스를 채웁니다. 색이 투명이면 채우지 않습니다.
     ///   미설정 색/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -1871,7 +1857,7 @@ type
     procedure DrawBorderEdges;
     /// <summary>이 컨트롤에 <b>지금 보이는 테두리가 있는가</b>.</summary>
     /// <remarks>
-    ///   <see cref="Border"/> 가 켜져 있고 <c>sbsNone</c> 이 아니거나,
+    ///   <see cref="Border"/> 가 켜져 있고 <c>blsNone</c> 이 아니거나,
     ///   <see cref="BorderEdges"/> 로 한 변이라도 긋고 있으면 참입니다.
     ///   <para>주의: <see cref="DrawFocusBorder"/> 의 판단 근거입니다. 하위가 자기 사정으로
     ///    달리 판단해야 하면 재정의하십시오.</para>
@@ -1988,14 +1974,14 @@ const
 /// </summary>
 /// <param name="AD2D">렌더 대상 D2D 캔버스. nil 이면 아무 동작도 하지 않습니다.</param>
 /// <param name="ARect">테두리를 그릴 사각 영역.</param>
-/// <param name="ABorderStyle">보더 렌더 스타일(sbsNone 은 그리지 않음).</param>
+/// <param name="ABorderStyle">보더 렌더 스타일(blsNone 은 그리지 않음).</param>
 /// <param name="AColor">이미 해석·폴백 처리된 테두리 색.</param>
 /// <param name="AWidth">테두리 두께(px, DPI 스케일 완료).</param>
 /// <param name="ARadius">모서리 반경(px, DPI 스케일 완료). 0 이면 각진 사각형.</param>
 /// <param name="APPI">현재 DPI. 논리 메트릭(파선 간격·이중선 간격·악센트바 폭 등) 스케일에 사용.</param>
-/// <param name="AFocused">포커스/활성 상태 여부. sbsFocusAccent 판정에 사용.</param>
+/// <param name="AFocused">포커스/활성 상태 여부. blsFocusAccent 판정에 사용.</param>
 /// <param name="AAlpha">테두리 외곽선 알파(0.0~1.0). 기본 1.0. 카드 기본 외형은 0.5 로 그린다.</param>
-procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
+procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TBorderLineStyle;
   AColor: TColor; AWidth: Single; ARadius: Integer; APPI: Integer; AFocused: Boolean; AAlpha: Single = 1.0);
 
 /// <summary>
@@ -2591,97 +2577,97 @@ end;
 function TBorderStyleHelper.ToString: string;
 begin
   case Self of
-    sbsNone:
+    blsNone:
       Result := 'none';
-    sbsSolid:
+    blsSolid:
       Result := 'solid';
-    sbsDashed:
+    blsDashed:
       Result := 'dashed';
-    sbsDotted:
+    blsDotted:
       Result := 'dotted';
-    sbsDouble:
+    blsDouble:
       Result := 'double';
-    sbsGroove:
+    blsGroove:
       Result := 'groove';
-    sbsInset:
+    blsInset:
       Result := 'inset';
-    sbsUnderline:
+    blsUnderline:
       Result := 'underline';
-    sbsFocusAccent:
+    blsFocusAccent:
       Result := 'focusaccent';
-    sbsShadow:
+    blsShadow:
       Result := 'shadow';
-    sbsAccentBar:
+    blsAccentBar:
       Result := 'accentbar';
   else
     Result := 'solid';
   end;
 end;
 
-class function TBorderStyleHelper.FromString(const AStr: string): TSCBorderStyle;
+class function TBorderStyleHelper.FromString(const AStr: string): TBorderLineStyle;
 begin
   var LKey := LowerCase(Trim(AStr));
 
   if LKey = 'none' then
   begin
-    Result := sbsNone;
+    Result := blsNone;
   end
   else
   if LKey = 'dashed' then
   begin
-    Result := sbsDashed;
+    Result := blsDashed;
   end
   else
   if LKey = 'dotted' then
   begin
-    Result := sbsDotted;
+    Result := blsDotted;
   end
   else
   if LKey = 'double' then
   begin
-    Result := sbsDouble;
+    Result := blsDouble;
   end
   else
   if LKey = 'groove' then
   begin
-    Result := sbsGroove;
+    Result := blsGroove;
   end
   else
   if LKey = 'inset' then
   begin
-    Result := sbsInset;
+    Result := blsInset;
   end
   else
   if LKey = 'underline' then
   begin
-    Result := sbsUnderline;
+    Result := blsUnderline;
   end
   else
   if LKey = 'focusaccent' then
   begin
-    Result := sbsFocusAccent;
+    Result := blsFocusAccent;
   end
   else
   if LKey = 'shadow' then
   begin
-    Result := sbsShadow;
+    Result := blsShadow;
   end
   else
   if LKey = 'accentbar' then
   begin
-    Result := sbsAccentBar;
+    Result := blsAccentBar;
   end
   else
   begin
-    Result := sbsSolid;   // 미매칭 → 기본 실선
+    Result := blsSolid;   // 미매칭 → 기본 실선
   end;
 end;
 {$ENDREGION}
 
 { 보더 스타일별 D2D 렌더 — TSCCustomControl/TSCGraphicControl 의 두 StyleDrawBorder 가 공유한다.
   AColor/AWidth/ARadius 는 이미 해석·DPI 스케일된 값이며, 논리 메트릭(dash 간격·이중선 간격·
-  악센트바 폭·섀도 오프셋 등)만 여기서 APPI 로 스케일한다. AFocused 는 sbsFocusAccent 판정용. }
-procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
+  악센트바 폭·섀도 오프셋 등)만 여기서 APPI 로 스케일한다. AFocused 는 blsFocusAccent 판정용. }
+procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TBorderLineStyle;
   AColor: TColor; AWidth: Single; ARadius: Integer; APPI: Integer; AFocused: Boolean; AAlpha: Single = 1.0);
 
   function LScale(AValue: Integer): Integer;
@@ -2706,12 +2692,12 @@ begin
   end;
 
   case ABorderStyle of
-    sbsNone:
+    blsNone:
       begin
         // 그리지 않음
       end;
 
-    sbsSolid:
+    blsSolid:
       begin
         if ARadius > 0 then
         begin
@@ -2723,7 +2709,7 @@ begin
         end;
       end;
 
-    sbsDashed:
+    blsDashed:
       begin
         var LStroke := SCDashStroke([3, 3]);
         if ARadius > 0 then
@@ -2736,7 +2722,7 @@ begin
         end;
       end;
 
-    sbsDotted:
+    blsDotted:
       begin
         var LStroke := SCDashStroke([1, 2]);
         LStroke.StartCap := csRound;   // 둥근 캡 → 점 느낌
@@ -2751,7 +2737,7 @@ begin
         end;
       end;
 
-    sbsDouble:
+    blsDouble:
       begin
         var LGap := LScale(2);
         if LGap < 1 then
@@ -2789,7 +2775,7 @@ begin
         end;
       end;
 
-    sbsGroove:
+    blsGroove:
       begin
         { 융기(ridge) 느낌 — 상/좌 밝게, 하/우 어둡게. Shape/Radius 는 무시하고 4변으로.
           주의: Bottom·Right 는 <b>배타 경계</b>다. 그 좌표에 선을 그으면 클라이언트 밖이라
@@ -2804,7 +2790,7 @@ begin
         AD2D.DrawLine(LR, ARect.Top, LR, LB, LDark, AAlpha, AWidth);
       end;
 
-    sbsInset:
+    blsInset:
       begin
         // 눌린(sunken) 느낌 — 상/좌 어둡게, 하/우 밝게(groove 반전). Shape/Radius 무시.
         var LLight := LShade(AColor, 40);
@@ -2817,7 +2803,7 @@ begin
         AD2D.DrawLine(LR, ARect.Top, LR, LB, LLight, AAlpha, AWidth);
       end;
 
-    sbsUnderline:
+    blsUnderline:
       begin
         { 하단 밑줄만 — Shape/CornerRadius 무시.
           주의: Bottom 이 아니라 Bottom-1 이다. 배타 경계에 그으면 보이지 않는다. }
@@ -2825,7 +2811,7 @@ begin
           AColor, AAlpha, AWidth);
       end;
 
-    sbsFocusAccent:
+    blsFocusAccent:
       begin
         var LColor := AColor;
         var LWidth := AWidth;
@@ -2845,7 +2831,7 @@ begin
         end;
       end;
 
-    sbsShadow:
+    blsShadow:
       begin
         var LShadowOff := LScale(2);
         var LBlur := LShadowOff * 1.5;
@@ -2872,7 +2858,7 @@ begin
         end;
       end;
 
-    sbsAccentBar:
+    blsAccentBar:
       begin
         // 좌측 세로 강조 막대 — Shape 무시. 나머지 테두리는 얇게.
         var LBarW := LScale(3);
@@ -5012,7 +4998,7 @@ begin
     fsItalic in LFontStyle);
 end;
 
-procedure TSCCustomControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TSCBorderStyle);
+procedure TSCCustomControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
 begin
   var LColor: TColor;
 
@@ -5025,7 +5011,7 @@ begin
   var LRadius := SCPickInt(AStyle.Radius, ADefRadius);
 
   { 기본 실선은 기존 경로를 그대로 태워 픽셀 동일성을 보장한다(회귀 방지). }
-  if ABorderStyle = sbsSolid then
+  if ABorderStyle = blsSolid then
   begin
     if LRadius > 0 then
     begin
@@ -5672,7 +5658,7 @@ begin
     fsItalic in LFontStyle);
 end;
 
-procedure TSCGraphicControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TSCBorderStyle);
+procedure TSCGraphicControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
 begin
   var LColor: TColor;
 
@@ -5685,7 +5671,7 @@ begin
   var LRadius := SCPickInt(AStyle.Radius, ADefRadius);
 
   { 기본 실선은 기존 경로를 그대로 태워 픽셀 동일성을 보장한다(회귀 방지). }
-  if ABorderStyle = sbsSolid then
+  if ABorderStyle = blsSolid then
   begin
     if LRadius > 0 then
     begin
@@ -5907,8 +5893,8 @@ begin
   FDefCornerRadius := 0;
   FShape := bscRectangle;
   FDefShape := bscRectangle;
-  FStyle := sbsSolid;
-  FDefStyle := sbsSolid;
+  FStyle := blsSolid;
+  FDefStyle := blsSolid;
   FVisible := False;
   FDefVisible := False;
   FWidth := 1;
@@ -5955,19 +5941,6 @@ begin
   FDefColor := AColor;
   FCornerRadius := ACornerRadius;
   FDefCornerRadius := ACornerRadius;
-end;
-
-function TBorder.GetLineStyle: TBorderLineStyle;
-begin
-  { 하위호환 — Style 에서 역산. dashed/dotted 만 대응, 그 외는 solid. }
-  case FStyle of
-    sbsDotted:
-      Result := blsDot;
-    sbsDashed:
-      Result := blsDash;
-  else
-    Result := blsSolid;
-  end;
 end;
 
 function TBorder.IsColorStored: Boolean;
@@ -6024,27 +5997,6 @@ begin
   end;
 end;
 
-procedure TBorder.SetLineStyle(const AValue: TBorderLineStyle);
-begin
-  { 하위호환 — LineStyle 설정을 Style 로 매핑(구 dfm 자연 마이그레이션).
-    blsSolid 는 현재 Style 이 파선/점선일 때만 sbsSolid 로 되돌리고, 그 외 스타일은 보존한다. }
-  var LNew := FStyle;
-
-  case AValue of
-    blsDot:
-      LNew := sbsDotted;
-    blsDash:
-      LNew := sbsDashed;
-    blsSolid:
-      if FStyle in [sbsDashed, sbsDotted] then
-      begin
-        LNew := sbsSolid;
-      end;
-  end;
-
-  SetStyle(LNew);
-end;
-
 procedure TBorder.SetShape(const AValue: TBorderShape);
 begin
   if FShape <> AValue then
@@ -6054,7 +6006,7 @@ begin
   end;
 end;
 
-procedure TBorder.SetStyle(const AValue: TSCBorderStyle);
+procedure TBorder.SetStyle(const AValue: TBorderLineStyle);
 begin
   if FStyle <> AValue then
   begin
@@ -6391,7 +6343,7 @@ begin
     Exit(True);
   end;
 
-  Result := Assigned(FBorder) and FBorder.Visible and (FBorder.Style <> sbsNone);
+  Result := Assigned(FBorder) and FBorder.Visible and (FBorder.Style <> blsNone);
 end;
 
 procedure TBorderedControl.DrawFocusBorder(const ARect: TRect; AColor: TColor; AAlpha: Single);

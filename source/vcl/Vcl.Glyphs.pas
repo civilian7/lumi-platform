@@ -144,7 +144,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Canvas,   { TSCColor — HSL 로 체크 채움의 채도를 낮춘다 }
+  Vcl.Canvas,   { TColorArgb — HSL 로 체크 채움의 채도를 낮춘다 }
   Vcl.Style;
 {$ENDREGION}
 
@@ -265,9 +265,9 @@ begin
     var LH: Single;
     var LS: Single;
     var LL: Single;
-    var LFillArgb := TSCColor.FromColor(LFill);
+    var LFillArgb := TColorArgb.FromColor(LFill);
     LFillArgb.ToHSL(LH, LS, LL);
-    LFill := TSCColor.FromHSL(LH, LS * CHECKBOX_FILL_SATURATION, LL).ToColor;
+    LFill := TColorArgb.FromHSL(LH, LS * CHECKBOX_FILL_SATURATION, LL).ToColor;
   end;
 
   AD2D.FillRoundRect(LBox, LRadius, LFill);

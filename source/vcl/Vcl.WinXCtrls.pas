@@ -63,7 +63,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TSearchBox = class(TSCCustomControl, IAccessibleControl)
   private
-    FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
+    FBorderStyle: TBorderLineStyle;  // 외곽선 스타일(기본 blsSolid)
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
     FFillOnFocusOnly: Boolean;     // True=포커스일 때만 배경 채움(기본 True)
@@ -121,7 +121,7 @@ type
     function  HistoryFooterText: string;
     procedure LayoutEdit;
     function  SuggestView: TSuggestView;
-    procedure SetBorderStyle(const AValue: TSCBorderStyle);
+    procedure SetBorderStyle(const AValue: TBorderLineStyle);
     procedure SetFillOnFocusOnly(const AValue: Boolean);
     procedure SetBackColor(const AValue: TColor);
     procedure SetIconAtRight(const AValue: Boolean);
@@ -300,10 +300,10 @@ type
     /// <summary>검색어가 바뀔 때마다 발생합니다.</summary>
     property OnTextChanged: TSearchTextEvent read FOnTextChanged write FOnTextChanged;
     /// <summary>
-    ///   외곽선 스타일(기본 sbsSolid). 비편집·검색어 없음 상태에서만 그려집니다.
-    ///   sbsSolid 에서는 기존 실선 외곽선(alpha 0.25)과 픽셀 동일하게 렌더링됩니다.
+    ///   외곽선 스타일(기본 blsSolid). 비편집·검색어 없음 상태에서만 그려집니다.
+    ///   blsSolid 에서는 기존 실선 외곽선(alpha 0.25)과 픽셀 동일하게 렌더링됩니다.
     /// </summary>
-    property BorderStyle: TSCBorderStyle read FBorderStyle write SetBorderStyle default sbsSolid;
+    property BorderStyle: TBorderLineStyle read FBorderStyle write SetBorderStyle default blsSolid;
     /// <summary>
     ///   True(기본)면 <b>포커스를 가졌을 때만</b> 박스 배경을 채우고, 그 외에는 호스트
     ///   배경이 그대로 비쳐 보입니다(외곽선만 표시). 툴바·내비게이션 헤더처럼 배경색이
@@ -313,7 +313,7 @@ type
     property FillOnFocusOnly: Boolean read FFillOnFocusOnly write SetFillOnFocusOnly default True;
     /// <summary>
     ///   상자 색. <c>clNone</c>(기본)이면 테마(<c>bg.secondary</c>). 정하면 채움·입력칸·바깥 배경을 모두 이 색으로 칠한다 —
-    ///   배경색이 있는 헤더에 얹어 편집 중에도 다른 색 상자로 튀지 않게 할 때(<c>BorderStyle = sbsNone</c> 과 함께).
+    ///   배경색이 있는 헤더에 얹어 편집 중에도 다른 색 상자로 튀지 않게 할 때(<c>BorderStyle = blsNone</c> 과 함께).
     /// </summary>
     property BackColor: TColor read FBackColor write SetBackColor default clNone;
     /// <summary>
@@ -858,7 +858,7 @@ begin
     않는다</b>. 본체가 탭을 받아 DoEnter 에서 편집을 여는 것이 키보드의 유일한 진입로다. }
   TabStop := True;
   FEditing := False;
-  FBorderStyle := sbsSolid;
+  FBorderStyle := blsSolid;
   FFillOnFocusOnly := True;
   FBackColor := clNone;
   FEscClears := True;
@@ -1701,7 +1701,7 @@ begin
     LayoutEdit;
 end;
 
-procedure TSearchBox.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TSearchBox.SetBorderStyle(const AValue: TBorderLineStyle);
 begin
   if FBorderStyle <> AValue then
   begin

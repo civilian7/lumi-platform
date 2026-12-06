@@ -22187,8 +22187,8 @@ begin
 
   var LLeft := APage.ContentRect.Left;
   var LRight := APage.ContentRect.Right;
-  var LInk := TSCColor.FromColor(TColors.Black);
-  var LFaint := TSCColor.FromColor(TColors.Gray);
+  var LInk := TColorArgb.FromColor(TColors.Black);
+  var LFaint := TColorArgb.FromColor(TColors.Gray);
 
   var LY := APage.ContentRect.Top;
 
@@ -22235,7 +22235,7 @@ begin
     if FLeftMargin.LineNumbers.Visible then
     begin
       { 오른쪽 맞춤 — 자릿수가 달라도 끝이 가지런하다. }
-      ACanvas.DrawText((LIndex + 1).ToString, LTextX - 4, LY, LFaint, staRight);
+      ACanvas.DrawText((LIndex + 1).ToString, LTextX - 4, LY, LFaint, taRightJustify);
     end;
 
     ACanvas.DrawText(FLines.ExpandedStrings[LIndex], LTextX, LY, LInk);
@@ -22254,7 +22254,7 @@ begin
   var LFootY := APage.ContentRect.Bottom - PRINT_FOOTER_H + 4;
 
   ACanvas.DrawText(Format('%d / %d', [APage.PageIndex, APage.PageCount]),
-    (LLeft + LRight) / 2, LFootY, LFaint, staCenter);
+    (LLeft + LRight) / 2, LFootY, LFaint, taCenter);
 end;
 
 function TCustomTextEditor.Print(const ATitle: string): Integer;

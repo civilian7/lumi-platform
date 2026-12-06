@@ -505,7 +505,7 @@ begin
     var LTop := APage.ContentRect.Top + LRow * (FCardHeight + FGap);
     var LRect := TRectF.Create(LLeft, LTop, LLeft + FCardWidth, LTop + FCardHeight);
 
-    ACanvas.StrokeRect(LRect, TSCColor.FromColor(clGray), 0.5);
+    ACanvas.StrokeRect(LRect, TColorArgb.FromColor(clGray), 0.5);
 
     var LY := LTop + PRINT_PAD;
 
@@ -514,7 +514,7 @@ begin
     begin
       ACanvas.SetFont(Font.Name, PRINT_TITLE_PT, True);
       ACanvas.DrawText(ValueOf(LIndex, FTitleField), LLeft + PRINT_PAD, LY,
-        TSCColor.FromColor(clBlack));
+        TColorArgb.FromColor(clBlack));
       LY := LY + PRINT_LINE_H + 2;
     end;
 
@@ -532,7 +532,7 @@ begin
       end;
 
       ACanvas.DrawText(Format('%s: %s', [FFields[F], ValueOf(LIndex, F)]),
-        LLeft + PRINT_PAD, LY, TSCColor.FromColor(clBlack));
+        LLeft + PRINT_PAD, LY, TColorArgb.FromColor(clBlack));
       LY := LY + PRINT_LINE_H;
     end;
   end;

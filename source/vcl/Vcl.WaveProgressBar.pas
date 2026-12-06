@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   Vcl.Graphics,
-  Vcl.Canvas,        { TSCColor — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
+  Vcl.Canvas,        { TColorArgb — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
   Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
@@ -76,7 +76,7 @@ type
     const FRAME_INTERVAL = 16;   // 약 60fps
 
     /// <summary>파형 경계를 훑어 채움 다각형 하나를 그린다.</summary>
-    procedure DrawWave(const ARect: TRect; AFraction, APhase: Single; const AColor: TSCColor);
+    procedure DrawWave(const ARect: TRect; AFraction, APhase: Single; const AColor: TColorArgb);
     function  Fraction: Single;
     function  PercentText: string;
     /// <summary>파형이 흐르는 축의 좌표 <paramref name="AT"/> 에서 경계가 밀리는 양(px).</summary>
@@ -320,7 +320,7 @@ begin
 end;
 
 procedure TWaveProgressBar.DrawWave(const ARect: TRect; AFraction, APhase: Single;
-  const AColor: TSCColor);
+  const AColor: TColorArgb);
 begin
   if (ARect.Width <= 0) or (ARect.Height <= 0) then
   begin
@@ -501,12 +501,12 @@ begin
     if FWaveAlpha2 > 0 then
     begin
       DrawWave(LRect, LFraction, FWavePhase2 - FPhase,
-        TSCColor.FromColor(LWave2).WithAlpha(FWaveAlpha2));
+        TColorArgb.FromColor(LWave2).WithAlpha(FWaveAlpha2));
     end;
 
     if FWaveAlpha > 0 then
     begin
-      DrawWave(LRect, LFraction, FPhase, TSCColor.FromColor(LWave).WithAlpha(FWaveAlpha));
+      DrawWave(LRect, LFraction, FPhase, TColorArgb.FromColor(LWave).WithAlpha(FWaveAlpha));
     end;
   finally
     D2D.PopClip;

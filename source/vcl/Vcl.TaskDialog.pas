@@ -1155,7 +1155,7 @@ begin
   if FInstruction <> '' then
   begin
     var LColor := Theme('accent');
-    if TSCColor.FromColor(LColor).ContrastRatio(TSCColor.FromColor(Theme('bg'))) < CMIN_CONTRAST then
+    if TColorArgb.FromColor(LColor).ContrastRatio(TColorArgb.FromColor(Theme('bg'))) < CMIN_CONTRAST then
     begin
       LColor := Theme('text');
     end;

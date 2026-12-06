@@ -1873,7 +1873,7 @@ begin
     if LItem.IsSeparator then
     begin
       ACanvas.DrawLine(APage.ContentRect.Left, LY + PRINT_ROW_H / 2,
-        APage.ContentRect.Right, LY + PRINT_ROW_H / 2, TSCColor.FromColor(clGray), 0.5);
+        APage.ContentRect.Right, LY + PRINT_ROW_H / 2, TColorArgb.FromColor(clGray), 0.5);
     end
     else
     begin
@@ -1890,7 +1890,7 @@ begin
         end;
       end;
 
-      ACanvas.DrawText(LText, APage.ContentRect.Left, LY, TSCColor.FromColor(clBlack));
+      ACanvas.DrawText(LText, APage.ContentRect.Left, LY, TColorArgb.FromColor(clBlack));
     end;
 
     LY := LY + PRINT_ROW_H;

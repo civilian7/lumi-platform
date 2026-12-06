@@ -72,9 +72,9 @@ type
     FGS1Syntax: TSCBarcodeGS1Syntax;
     FLogo: TPicture;
     FLogoAutoErrorLevel: Boolean;
-    FLogoPadColor: TSCColor;
+    FLogoPadColor: TColorArgb;
     FLogoPadding: Single;
-    FLogoRgba: TArray<TSCColor>;
+    FLogoRgba: TArray<TColorArgb>;
     FLogoRgbaH: Integer;
     FLogoRgbaValid: Boolean;
     FLogoRgbaW: Integer;
@@ -103,7 +103,7 @@ type
     function  GetLogoCoverageExceeded: Boolean;
     function  GetContrastRatio: Single;
     function  GetContrastTooLow: Boolean;
-    function  GetLogoRgba: TArray<TSCColor>;
+    function  GetLogoRgba: TArray<TColorArgb>;
     function  HasLogo: Boolean;
     procedure LogoChanged(ASender: TObject);
     procedure SettingsChanged(ASender: TObject);
@@ -483,7 +483,7 @@ begin
   FLogoSize := 0.22;
   FLogoPadding := 0.02;
   { 여백은 밝은 쪽이어야 한다 — 리더는 밝기 대비로 모듈을 읽는다. }
-  FLogoPadColor := TSCColor.FromColor(clWhite);
+  FLogoPadColor := TColorArgb.FromColor(clWhite);
 
   { 디자이너에 빈 사각형만 놓이면 무엇인지 알 수 없다 — 표본 데이터를 준다. }
   if csDesigning in ComponentState then
@@ -776,7 +776,7 @@ begin
 end;
 
 { TPicture 를 DrawPixels 가 받는 RGBA 배열로 옮긴다. 한 번 만들어 두고 로고가 바뀔 때만 다시 만든다. }
-function TBarcode.GetLogoRgba: TArray<TSCColor>;
+function TBarcode.GetLogoRgba: TArray<TColorArgb>;
 begin
   if FLogoRgbaValid then
   begin
@@ -823,7 +823,7 @@ begin
       begin
         { 주의: 알파를 강제로 채운다. pf32bit 비트맵의 네 번째 바이트는 VCL 이 그리는 경로에서
           0 으로 남는 일이 흔한데, DrawPixels 는 그걸 "완전 투명"으로 읽어 로고가 사라진다. }
-        FLogoRgba[Y * FLogoRgbaW + X] := TSCColor((LLine^ and $00FFFFFF) or $FF000000);
+        FLogoRgba[Y * FLogoRgbaW + X] := TColorArgb((LLine^ and $00FFFFFF) or $FF000000);
         Inc(LLine);
       end;
     end;
@@ -942,7 +942,7 @@ begin
       D2D.AntialiasMode := LSavedAA;
       D2D.SetFont(Font.Name, 8);
       D2D.DrawText(LMsg, Width / 2, Height / 2 - 8,
-        TSCColor.FromColor(Theme('text.secondary')), staCenter);
+        TColorArgb.FromColor(Theme('text.secondary')), taCenter);
     end;
   finally
     D2D.AntialiasMode := LSavedAA;
@@ -1145,7 +1145,7 @@ begin
   LOffsetX := LOffsetX + LKX0;
   LOffsetY := LOffsetY + LKY0;
 
-  var LBar := TSCColor.FromColor(FBarColor);
+  var LBar := TColorArgb.FromColor(FBarColor);
 
   for var I := 0 to High(LGeo.Rects) do
   begin
@@ -1290,10 +1290,10 @@ begin
 
       ACanvas.SetFont(LFont, LSize, FText.Bold, FText.Italic);
 
-      var LAlign := staCenter;
+      var LAlign := taCenter;
       case LT.Align of
-        1: LAlign := staLeft;
-        2: LAlign := staRight;
+        1: LAlign := taLeftJustify;
+        2: LAlign := taRightJustify;
       end;
 
       { zint 의 Y 는 베이스라인, 캔버스의 Y 는 상단이다 — 글자 높이만큼 올린다.

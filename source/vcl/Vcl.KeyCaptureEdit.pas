@@ -72,7 +72,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TKeyCaptureEdit = class(TSCCustomControl, IAccessibleControl)
   private
-    FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
+    FBorderStyle: TBorderLineStyle;  // 외곽선 스타일(기본 blsSolid)
     { 지우기 단추의 자리. 주의: <b>그릴 때 정해 놓고 누를 때 쓴다</b> — 폭이 밀도·DPI·배지
       유무에 따라 달라져, 누르는 쪽에서 다시 계산하면 두 곳이 어긋난다. }
     FClearRect: TRect;
@@ -105,7 +105,7 @@ type
     function  CaptureFirst(var AMsg: TWMKeyDown): Boolean;
     function  BuildShortcut(AKey: Word; AShift: TShiftState): string;
     procedure DoChange;
-    procedure SetBorderStyle(const AValue: TSCBorderStyle);
+    procedure SetBorderStyle(const AValue: TBorderLineStyle);
     procedure SetEmptyText(const AValue: string);
     procedure SetRejectedKeys(AValue: TRejectedKeys);
     { 생성자 값이면 .dfm 에 쓰지 않는다 — 글은 화면 문구, 목록은 Tab·Shift+Tab 기본값이다. }
@@ -171,11 +171,11 @@ type
     /// </remarks>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     /// <summary>
-    ///   외곽선 스타일(기본 sbsSolid). sbsSolid 에서는 기존 외곽선(평시 alpha 0.8 / 캡처 중 alpha 1.0,
-    ///   width 1.0)과 픽셀 동일하게 렌더링되며, sbsUnderline/sbsFocusAccent 등으로 지정하면
+    ///   외곽선 스타일(기본 blsSolid). blsSolid 에서는 기존 외곽선(평시 alpha 0.8 / 캡처 중 alpha 1.0,
+    ///   width 1.0)과 픽셀 동일하게 렌더링되며, blsUnderline/blsFocusAccent 등으로 지정하면
     ///   공유 렌더러가 해당 스타일로 처리합니다.
     /// </summary>
-    property BorderStyle: TSCBorderStyle read FBorderStyle write SetBorderStyle default sbsSolid;
+    property BorderStyle: TBorderLineStyle read FBorderStyle write SetBorderStyle default blsSolid;
 
     /// <summary>
     ///   단축키의 등록 상태를 <b>오른쪽 빈자리</b>에 배지로 표시합니다.
@@ -357,7 +357,7 @@ constructor TKeyCaptureEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBorderStyle := sbsSolid;
+  FBorderStyle := blsSolid;
   FPromptText := 'Press a key combination...';
   { 주의: 기본 글은 영어다 — 이 컨트롤은 라이브러리라 한국어를 전제할 수 없다.
     쓰는 앱이 <c>RegisteredText</c>/<c>UnregisteredText</c> 로 갈아 끼운다. }
@@ -521,7 +521,7 @@ begin
     FOnChange(Self);
 end;
 
-procedure TKeyCaptureEdit.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TKeyCaptureEdit.SetBorderStyle(const AValue: TBorderLineStyle);
 begin
   if FBorderStyle <> AValue then
   begin

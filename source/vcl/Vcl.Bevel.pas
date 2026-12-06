@@ -13,6 +13,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
+  Vcl.ExtCtrls,
   Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
@@ -34,28 +35,20 @@ type
   );
 
   /// <summary>
-  ///   베벨 스타일 (음각/양각).
-  /// </summary>
-  TSCBevelStyle = (
-    bvsLowered,
-    bvsRaised
-  );
-
-  /// <summary>
   ///   테마 지원 음각/양각 구분선 컨트롤. VCL TBevel 대응.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
   TBevel = class(TSCCustomControl, IAccessibleControl)
   private
-    FLineStyle: TSCBorderStyle;
+    FLineStyle: TBorderLineStyle;
     FLineWidth: Integer;
     FShape: TBevelKind;
-    FStyle: TSCBevelStyle;
+    FStyle: TBevelStyle;
 
-    procedure SetLineStyle(AValue: TSCBorderStyle);
+    procedure SetLineStyle(AValue: TBorderLineStyle);
     procedure SetLineWidth(AValue: Integer);
     procedure SetShape(AValue: TBevelKind);
-    procedure SetStyle(AValue: TSCBevelStyle);
+    procedure SetStyle(AValue: TBevelStyle);
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
@@ -96,7 +89,7 @@ type
     /// </remarks>
     property LineWidth: Integer read FLineWidth write SetLineWidth default 1;
     /// <summary>
-    ///   선 모양. <c>sbsSolid</c>(기본) 외에 파선·점선 등 <see cref="TSCBorderStyle"/> 11종을
+    ///   선 모양. <c>blsSolid</c>(기본) 외에 파선·점선 등 <see cref="TBorderLineStyle"/> 11종을
     ///   쓸 수 있습니다.
     /// </summary>
     /// <remarks>
@@ -105,7 +98,7 @@ type
     ///   렌더는 공용 <c>SCRenderBorderStyle</c> 을 거치므로 다른 컨트롤의 테두리와 모양이
     ///   어긋나지 않는다.
     /// </remarks>
-    property LineStyle: TSCBorderStyle read FLineStyle write SetLineStyle default sbsSolid;
+    property LineStyle: TBorderLineStyle read FLineStyle write SetLineStyle default blsSolid;
 
     property Align;
     property AlignWithMargins;
@@ -124,8 +117,8 @@ type
     property OnMouseUp;
     /// <summary>베벨 형태 (기본 bkBox).</summary>
     property Shape: TBevelKind read FShape write SetShape default bkBox;
-    /// <summary>베벨 스타일 — bvsLowered: 음각, bvsRaised: 양각.</summary>
-    property Style: TSCBevelStyle read FStyle write SetStyle default bvsLowered;
+    /// <summary>베벨 스타일 — bsLowered: 음각, bsRaised: 양각.</summary>
+    property Style: TBevelStyle read FStyle write SetStyle default bsLowered;
   end;
 
 implementation
@@ -139,7 +132,7 @@ uses
 
 {$REGION 'TBevel'}
 
-procedure TBevel.SetLineStyle(AValue: TSCBorderStyle);
+procedure TBevel.SetLineStyle(AValue: TBorderLineStyle);
 begin
   if FLineStyle <> AValue then
   begin
@@ -167,8 +160,8 @@ begin
   inherited;
 
   FShape := bkBox;
-  FStyle := bvsLowered;
-  FLineStyle := sbsSolid;
+  FStyle := bsLowered;
+  FLineStyle := blsSolid;
   FLineWidth := 1;   { 기본값 1px — 고전 TBevel 과 같은 외형 }
 
   Width  := 50;
@@ -195,7 +188,7 @@ begin
   var LTopLeft: TColor;
   var LBotRight: TColor;
 
-  if FStyle = bvsLowered then
+  if FStyle = bsLowered then
   begin
     LTopLeft  := LShadow;
     LBotRight := LHigh;
@@ -269,7 +262,7 @@ begin
   end;
 end;
 
-procedure TBevel.SetStyle(AValue: TSCBevelStyle);
+procedure TBevel.SetStyle(AValue: TBevelStyle);
 begin
   if FStyle <> AValue then
   begin

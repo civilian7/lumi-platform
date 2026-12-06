@@ -4316,7 +4316,7 @@ begin
   ACanvas.LineTo(LWidth, LRightBottom);
   ACanvas.BezierTo(LMid, LRightBottom, LMid, LLeftBottom, 0, LLeftBottom);
   ACanvas.ClosePath;
-  ACanvas.FillPath(TSCColor.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), LTint)));
+  ACanvas.FillPath(TColorArgb.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), LTint)));
 
   var LStroke := Sc(1);
   if ACurrent then
@@ -4325,7 +4325,7 @@ begin
   end;
 
   // 패스 버퍼는 BeginPath 까지 남는다 — 같은 패스에 테두리를 긋는다.
-  ACanvas.StrokePath(TSCColor.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
+  ACanvas.StrokePath(TColorArgb.FromColor(Vcl.Color.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
 end;
 
 procedure TDiffViewer.PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
@@ -4393,7 +4393,7 @@ begin
     ACanvas.LineTo(LWidth, LRightBottom);
     ACanvas.BezierTo(LMid, LRightBottom, LMid, LLeftBottom, 0, LLeftBottom);
     ACanvas.ClosePath;
-    ACanvas.StrokePathDashed(TSCColor.FromColor(LBarColor), Sc(1.5), False);
+    ACanvas.StrokePathDashed(TColorArgb.FromColor(LBarColor), Sc(1.5), False);
   end;
 end;
 

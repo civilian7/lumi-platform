@@ -342,7 +342,7 @@ begin
 
   try
     { 주의: 투명으로 비우고 시작한다 — 이전 프레임이 남으면 반투명 합성에서 겹쳐 보인다. }
-    FCanvas.Clear(TSCColor.Transparent);
+    FCanvas.Clear(TColorArgb.Transparent);
     ADrawProc(FCanvas);
   finally
     FCanvas.EndDraw;

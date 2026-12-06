@@ -449,7 +449,7 @@ type
   TScrollBarStyle = (
     sbsAuto,
     sbsAlways,
-    sbsNone,
+    blsNone,
     sbsOverlay
   );
 
@@ -7021,7 +7021,7 @@ end;
 function TCustomGrid.DataRight: Integer;
 begin
   { sbsOverlay 는 콘텐츠 위에 떠서 그려지므로 너비를 차지하지 않는다. }
-  if FVScrollBarStyle in [sbsNone, sbsOverlay] then
+  if FVScrollBarStyle in [blsNone, sbsOverlay] then
     Result := ClientWidth
   else
   if (FVScrollBarStyle = sbsAuto) and (GetRowCount <= FVisibleRowCount) then
@@ -7173,8 +7173,8 @@ end;
 
 function TCustomGrid.GetEffectiveHScrollHeight: Integer;
 begin
-  { sbsNone/sbsOverlay 는 높이를 차지하지 않는다(오버레이는 콘텐츠 위에 표시). }
-  if FHScrollBarStyle in [sbsNone, sbsOverlay] then
+  { blsNone/sbsOverlay 는 높이를 차지하지 않는다(오버레이는 콘텐츠 위에 표시). }
+  if FHScrollBarStyle in [blsNone, sbsOverlay] then
     Exit(0);
 
   if FHScrollBarStyle = sbsAuto then
@@ -21045,8 +21045,8 @@ begin
       Exit;
   end;
 
-  { sbsNone: 스크롤바 숨김 }
-  if FHScrollBarStyle = sbsNone then
+  { blsNone: 스크롤바 숨김 }
+  if FHScrollBarStyle = blsNone then
     Exit;
 
   { sbsAuto: 스크롤 불필요 시 빈 띠만 }
@@ -21113,8 +21113,8 @@ begin
     end;
 
     { 수직 스크롤바는 헤더 아래(ContentTop)부터 시작 — 그룹박스/헤더 영역은 덮지 않음 }
-    { sbsNone: 스크롤바 영역 숨김 }
-    if FVScrollBarStyle = sbsNone then
+    { blsNone: 스크롤바 영역 숨김 }
+    if FVScrollBarStyle = blsNone then
     begin
       LD.FillRect(Rect(LDR, ContentTop, ClientWidth, LNavY), FColors.Background);
       Exit;
@@ -21686,14 +21686,14 @@ procedure TCustomGrid.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInf
   { 셀 하나 — 테두리를 긋고, 글자는 칸 안으로 잘라서 정렬해 찍는다.
     TCanvasBase.DrawText 에는 사각형·생략부호가 없으므로 클립으로 넘침을 막는다. }
   procedure DrawCell(const ARect: TRectF; const AText: string; AAlign: TAlignment;
-    const AFill: TSCColor; AFilled: Boolean);
+    const AFill: TColorArgb; AFilled: Boolean);
   begin
     if AFilled then
     begin
       ACanvas.FillRect(ARect, AFill);
     end;
 
-    ACanvas.StrokeRect(ARect, TSCColor.FromARGB($FF, $80, $80, $80), 1);
+    ACanvas.StrokeRect(ARect, TColorArgb.FromARGB($FF, $80, $80, $80), 1);
 
     if AText = '' then
     begin
@@ -21711,24 +21711,24 @@ procedure TCustomGrid.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInf
     var LY := ARect.Top + (ARect.Height - LSize.cy) / 2;
 
     var LX := LTextR.Left;
-    var LAlign := staLeft;
+    var LAlign := taLeftJustify;
     case AAlign of
       taRightJustify:
         begin
           LX := LTextR.Right;
-          LAlign := staRight;
+          LAlign := taRightJustify;
         end;
 
       taCenter:
         begin
           LX := (LTextR.Left + LTextR.Right) / 2;
-          LAlign := staCenter;
+          LAlign := taCenter;
         end;
     end;
 
     ACanvas.PushClip(LTextR);
     try
-      ACanvas.DrawText(AText, LX, LY, TSCColor.FromARGB($FF, 0, 0, 0), LAlign);
+      ACanvas.DrawText(AText, LX, LY, TColorArgb.FromARGB($FF, 0, 0, 0), LAlign);
     finally
       ACanvas.PopClip;
     end;
@@ -21749,7 +21749,7 @@ begin
     ACanvas.SetFont(Font.Name, LFontSize * 1.2, True);
     var LSize := ACanvas.MeasureText(FPrintTitle);
     ACanvas.DrawText(FPrintTitle, FPrintLayoutF.Content.Left,
-      LY + (FPrintLayoutF.TitleH - LSize.cy) / 2, TSCColor.FromARGB($FF, 0, 0, 0));
+      LY + (FPrintLayoutF.TitleH - LSize.cy) / 2, TColorArgb.FromARGB($FF, 0, 0, 0));
     LY := LY + FPrintLayoutF.TitleH;
   end;
 
@@ -21760,7 +21760,7 @@ begin
   begin
     DrawCell(RectF(LX, LY, LX + FPrintLayoutF.ColWidths[I], LY + FPrintLayoutF.HeaderH),
       FColumns[FPrintLayoutF.VisCols[I]].Title, taLeftJustify,
-      TSCColor.FromARGB($FF, $D8, $D8, $D8), True);
+      TColorArgb.FromARGB($FF, $D8, $D8, $D8), True);
     LX := LX + FPrintLayoutF.ColWidths[I];
   end;
 
@@ -21805,7 +21805,7 @@ begin
       end;
 
       DrawCell(RectF(LX, LY, LX + FPrintLayoutF.ColWidths[I], LY + FPrintLayoutF.RowH),
-        LText, LColumn.Alignment, TSCColor.FromARGB(0, 0, 0, 0), False);
+        LText, LColumn.Alignment, TColorArgb.FromARGB(0, 0, 0, 0), False);
       LX := LX + FPrintLayoutF.ColWidths[I];
     end;
 
@@ -21818,7 +21818,7 @@ begin
   ACanvas.DrawText(LPageText, FPrintLayoutF.Content.Right,
     FPrintLayoutF.Content.Bottom - FPrintLayoutF.FooterH +
       (FPrintLayoutF.FooterH - LFooterSize.cy) / 2,
-    TSCColor.FromARGB($FF, 0, 0, 0), staRight);
+    TColorArgb.FromARGB($FF, 0, 0, 0), taRightJustify);
 end;
 
 procedure TCustomGrid.Print(const ATitle: string = '');
@@ -22650,7 +22650,7 @@ begin
 
   if LAutoCol >= 0 then
   begin
-    { 주의: <see cref="DataRight"/> 를 쓴다 — <c>sbsOverlay</c>·<c>sbsNone</c> 에서는
+    { 주의: <see cref="DataRight"/> 를 쓴다 — <c>sbsOverlay</c>·<c>blsNone</c> 에서는
       스크롤바가 자리를 차지하지 않는다. AutoWidth 쪽만 고치고 여기를 두면 총폭이
       스크롤바 폭만큼 작게 나와, 그 값을 쓰는 <b>가로 스크롤 한계</b>가 어긋난다.
       「같은 것을 두 곳에서 셈하면 갈라진다」의 나머지 한 곳이 여기였다. }
@@ -22748,7 +22748,7 @@ begin
       end;
 
       { 주의: <b>DataRight 를 쓴다.</b> <c>ClientWidth - VScrollW</c> 를 직접 셈하면 안 된다 —
-        <see cref="DataRight"/> 는 <c>sbsNone</c>·<c>sbsOverlay</c>·자리를 안 쓰는 <c>sbsAuto</c> 를
+        <see cref="DataRight"/> 는 <c>blsNone</c>·<c>sbsOverlay</c>·자리를 안 쓰는 <c>sbsAuto</c> 를
         제대로 가려낸다. 두 계산이 어긋나면 <b>오버레이 스크롤바에서도 오른쪽에 빈 띠</b>가 남는다.
         주의: 같은 것을 두 곳에서 셈하면 언젠가 반드시 갈라진다 — 근거를 하나로 모은다. }
       var LAvailW := DataRight - IndicatorOffset;

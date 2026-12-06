@@ -292,7 +292,7 @@ begin
   FPreview.Parent := LBody;
   FPreview.SetBounds(LStyleX, LEffectY, Sc(CStyleW + CGap + CSizeW), Sc(78));
   FPreview.Border.Visible := True;
-  FPreview.Border.Style := sbsSolid;
+  FPreview.Border.Style := blsSolid;
 
   { 주의: 미리보기는 라벨을 얹지 않고 <b>직접 그린다</b>. 라벨은 글자색을 테마에서 가져오고
     (Font.Color 를 보지 않는다) 밑줄·취소선도 그릴 수 없다 — 고른 글꼴을 있는 그대로

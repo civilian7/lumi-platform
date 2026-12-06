@@ -820,14 +820,14 @@ procedure TOrgChart.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo)
     var LH := MulDiv(FBoxHeight, CurrentPPI, 96) * FPrintScale;
     var LRect := TRectF.Create(LX, LY, LX + LW, LY + LH);
 
-    ACanvas.StrokeRect(LRect, TSCColor.FromColor(clBlack), 0.5);
+    ACanvas.StrokeRect(LRect, TColorArgb.FromColor(clBlack), 0.5);
     ACanvas.DrawText(ANode.Caption, LX + 4 * FPrintScale, LY + 4 * FPrintScale,
-      TSCColor.FromColor(clBlack));
+      TColorArgb.FromColor(clBlack));
 
     if ANode.SubText <> '' then
     begin
       ACanvas.DrawText(ANode.SubText, LX + 4 * FPrintScale, LY + LH / 2,
-        TSCColor.FromColor(clGray));
+        TColorArgb.FromColor(clGray));
     end;
 
     for var I := 0 to ANode.Children.Count - 1 do
@@ -838,7 +838,7 @@ procedure TOrgChart.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo)
       ACanvas.DrawLine(LX + LW / 2, LY + LH,
         APage.ContentRect.Left + LChild.FBoxX * FPrintScale + LW / 2,
         APage.ContentRect.Top + LChild.FBoxY * FPrintScale,
-        TSCColor.FromColor(clGray), 0.4);
+        TColorArgb.FromColor(clGray), 0.4);
 
       DrawNode(LChild);
     end;

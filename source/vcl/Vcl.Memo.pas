@@ -119,8 +119,8 @@ type
     FRequired: Boolean;       // 필수 입력 — ValidateInput 이 빈 값을 잡는다
     FOnValidate: TValidateInputEvent;
     FReadOnly: Boolean;
-    FImeMode: TSCImeMode;
-    /// imeDisabled 로 떼어낸 입력 컨텍스트(복원용)
+    FImeMode: TImeMode;
+    /// imDisable 로 떼어낸 입력 컨텍스트(복원용)
     FImeSavedContext: HIMC;
     FWantTabs: Boolean;
     FLineSpacing: Integer;
@@ -154,7 +154,7 @@ type
     function  GetText: string;
     procedure SetText(const AValue: string);
     procedure SetLines(const AValue: TStrings);
-    procedure SetImeMode(AValue: TSCImeMode);
+    procedure SetImeMode(AValue: TImeMode);
     procedure SetPlaceholder(const AValue: string);
     procedure SetLineSpacing(AValue: Integer);
     procedure SetWordWrap(AValue: Boolean);
@@ -543,10 +543,10 @@ type
     /// <summary>읽기 전용 여부. True 면 키보드 입력을 무시합니다(Task 3 편집 구현).</summary>
     property ReadOnly: Boolean read FReadOnly write SetReadOnly default False;
     /// <summary>
-    ///   포커스를 받을 때 맞출 입력기 상태. 기본 <c>imeDefault</c>(건드리지 않음).
+    ///   포커스를 받을 때 맞출 입력기 상태. 기본 <c>imDontCare</c>(건드리지 않음).
     /// </summary>
-    /// <remarks>여러 줄 입력이라 대개 <c>imeDefault</c> 나 <c>imeNative</c> 가 맞습니다.</remarks>
-    property ImeMode: TSCImeMode read FImeMode write SetImeMode default imeDefault;
+    /// <remarks>여러 줄 입력이라 대개 <c>imDontCare</c> 나 <c>imOpen</c> 가 맞습니다.</remarks>
+    property ImeMode: TImeMode read FImeMode write SetImeMode default imDontCare;
     /// <summary>
     ///   글이 <b>비었을 때</b> 대신 보일 안내 문구. 비우면(기본) 아무것도 그리지 않는다.
     /// </summary>
@@ -3072,7 +3072,7 @@ end;
 
 procedure TMemo.ApplyImeMode;
 begin
-  if not HandleAllocated or (FImeMode = imeDefault) then
+  if not HandleAllocated or (FImeMode = imDontCare) then
   begin
     Exit;
   end;
@@ -3080,7 +3080,7 @@ begin
   SCImeApply(Handle, FImeMode, FImeSavedContext);
 end;
 
-procedure TMemo.SetImeMode(AValue: TSCImeMode);
+procedure TMemo.SetImeMode(AValue: TImeMode);
 begin
   if FImeMode = AValue then
   begin

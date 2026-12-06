@@ -676,7 +676,7 @@ begin
   LGridBox.Border.Visible := True;
 
   FBar := LGridBox.AddControl<TScrollBar>('sbSymbols', '', alRight);
-  FBar.Kind := sbkVertical;
+  FBar.Kind := sbVertical;
   FBar.Width := Sc(CBarW);
   FBar.OnChange := DoBarChange;
 

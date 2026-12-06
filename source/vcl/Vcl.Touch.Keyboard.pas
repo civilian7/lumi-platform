@@ -1402,7 +1402,7 @@ begin
         LIntensity := 0.40;
         // 키 중심 X 위치를 색상환에 매핑하고 위상(FLedPhase)만큼 흘려 무지개가 이동하게 한다
         var LHue := LCenterX / Max(1, ClientWidth) * 360 + FLedPhase;
-        LColor := TSCColor.FromHSV(LHue, 0.9, 1.0).ToColor;
+        LColor := TColorArgb.FromHSV(LHue, 0.9, 1.0).ToColor;
       end;
   end;
 

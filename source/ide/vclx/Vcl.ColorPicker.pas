@@ -558,7 +558,7 @@ begin
     var LBottom := SCHLSToColor(LHLS);
 
     D2D.FillRectGradient(RectF(X, 0, X + 1, ClientHeight),
-      TSCColor.FromColor(LTop), TSCColor.FromColor(LBottom), True);
+      TColorArgb.FromColor(LTop), TColorArgb.FromColor(LBottom), True);
   end;
 
   { 십자선 — 밝은 데서도 어두운 데서도 보이게 흰 원 + 검은 테두리 }
@@ -834,9 +834,9 @@ begin
   var LPure := SCHLSToColor(LHLS);
 
   D2D.FillRectGradient(RectF(LBar.Left, LBar.Top, LBar.Right, LMid),
-    TSCColor.FromColor(clWhite), TSCColor.FromColor(LPure), True);
+    TColorArgb.FromColor(clWhite), TColorArgb.FromColor(LPure), True);
   D2D.FillRectGradient(RectF(LBar.Left, LMid, LBar.Right, LBar.Bottom),
-    TSCColor.FromColor(LPure), TSCColor.FromColor(clBlack), True);
+    TColorArgb.FromColor(LPure), TColorArgb.FromColor(clBlack), True);
   D2D.DrawRect(LBar, Theme('border'), 1.0, 1.0);
 
   { 화살표 — 오른쪽에서 현재 명도를 가리킨다 }

@@ -6,7 +6,9 @@
 ///   <para><b>왜 "한글 모드" 라고 부르지 않는가.</b> Windows 의 <c>IME_CMODE_NATIVE</c> 는
 ///   활성 입력기의 <b>모국어 모드</b>다 — 한국어 IME 에서는 한글, 일본어에서는 히라가나,
 ///   중국어에서는 중문이다. 그래서 열거형에 언어를 박아 두면(<c>imHanguel</c> 류)
-///   다른 로케일의 Windows 에서 뜻이 달라진다. 여기서는 <c>imeNative</c> 로 부른다.</para>
+///   다른 로케일의 Windows 에서 뜻이 달라진다. 그래서 델파이의 <c>TImeMode</c> 를 받되
+///   언어 이름이 붙은 값(<c>imHira</c>·<c>imHanguel</c> ...)과 <c>imOpen</c> 은 모두 활성 입력기의
+///   <b>모국어 모드</b>로, <c>imClose</c>·<c>imSAlpha</c>·<c>imAlpha</c> 는 영문 모드로 다룬다.</para>
 ///
 ///   <para><b>IME 가 없는 환경이 정상 경로다.</b> 미국식 영문 Windows 처럼 입력기가 없으면
 ///   <c>ImmGetContext</c> 가 0 을 돌려준다 — 실패가 아니라 "할 일이 없다" 는 뜻이므로
@@ -20,31 +22,14 @@ interface
 uses
   System.Types,
   Winapi.Windows,
-  Winapi.Imm;
+  Winapi.Imm,
+  Vcl.Controls;
 {$ENDREGION}
 
 type
-  /// <summary>편집 컨트롤이 포커스를 받을 때 맞출 입력기 상태.</summary>
-  TSCImeMode = (
-    /// <summary>건드리지 않는다(기본). 사용자가 마지막에 쓰던 상태를 그대로 유지.</summary>
-    imeDefault,
-    /// <summary>
-    ///   입력기를 <b>비활성</b>으로 만든다. 아이디·이메일·숫자처럼 조합 문자가 들어올
-    ///   여지가 없는 칸에 쓴다. 입력기 종류·설치 여부와 무관하게 동작한다.
-    /// </summary>
-    imeDisabled,
-    /// <summary>영문(반각) 모드. 입력기는 살아 있어 사용자가 직접 전환할 수 있다.</summary>
-    imeAlpha,
-    /// <summary>
-    ///   네이티브 모드(한글·히라가나·중문). <b>CJK 입력기가 활성일 때만</b> 적용되고,
-    ///   그 밖의 레이아웃에서는 아무 일도 하지 않는다.
-    /// </summary>
-    imeNative
-  );
-
   /// <summary>입력기 모드의 열거형 이름을 문자열로 읽을 수 있게 한다.</summary>
-  TImeModeHelper = record helper for TSCImeMode
-    /// <summary>입력기 모드의 열거형 이름을 반환한다. 정의되지 않은 값은 <c>imeDefault</c>로 반환한다.</summary>
+  TImeModeHelper = record helper for TImeMode
+    /// <summary>입력기 모드의 열거형 이름을 반환한다.</summary>
     function ToString: string;
   end;
 
@@ -64,14 +49,14 @@ function SCImeIsCjkLayout: Boolean;
 /// <param name="AHandle">대상 창 핸들. 0 이면 아무 일도 하지 않습니다.</param>
 /// <param name="AMode">적용할 모드.</param>
 /// <param name="ASavedContext">
-///   <c>imeDisabled</c> 로 떼어낸 입력 컨텍스트를 보관할 변수. 복원에 필요합니다.
+///   <c>imDisable</c> 로 떼어낸 입력 컨텍스트를 보관할 변수. 복원에 필요합니다.
 /// </param>
 /// <remarks>
-///   주의: <c>imeDisabled</c> 는 컨텍스트를 <b>떼어내는</b> 것이라 반드시
+///   주의: <c>imDisable</c> 는 컨텍스트를 <b>떼어내는</b> 것이라 반드시
 ///   <see cref="SCImeRestore"/> 로 되돌려야 한다 — 안 그러면 그 창이 다시 쓰일 때
 ///   입력기가 영영 죽어 있다.
 /// </remarks>
-procedure SCImeApply(AHandle: HWND; AMode: TSCImeMode; var ASavedContext: HIMC);
+procedure SCImeApply(AHandle: HWND; AMode: TImeMode; var ASavedContext: HIMC);
 
 /// <summary>
 ///   <see cref="SCImeApply"/> 가 떼어낸 입력 컨텍스트를 되돌립니다.
@@ -149,7 +134,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Controls;
+  System.TypInfo;
 {$ENDREGION}
 
 { the window the input method works with: a control without a window of its own takes its keys through the one
@@ -165,24 +150,7 @@ end;
 
 function TImeModeHelper.ToString: string;
 begin
-  case Self of
-    imeDisabled:
-      begin
-        Result := 'imeDisabled';
-      end;
-
-    imeAlpha:
-      begin
-        Result := 'imeAlpha';
-      end;
-
-    imeNative:
-      begin
-        Result := 'imeNative';
-      end;
-  else
-    Result := 'imeDefault';
-  end;
+  Result := GetEnumName(TypeInfo(TImeMode), Ord(Self));
 end;
 
 {$ENDREGION}
@@ -249,7 +217,7 @@ begin
   end;
 end;
 
-procedure SCImeApply(AHandle: HWND; AMode: TSCImeMode; var ASavedContext: HIMC);
+procedure SCImeApply(AHandle: HWND; AMode: TImeMode; var ASavedContext: HIMC);
 begin
   AHandle := ImeWindow(AHandle);
   if AHandle = 0 then
@@ -257,15 +225,15 @@ begin
     Exit;
   end;
 
-  { 모드가 imeDisabled 가 아니면 먼저 떼어낸 컨텍스트를 되돌린다 —
+  { 모드가 imDisable 가 아니면 먼저 떼어낸 컨텍스트를 되돌린다 —
     Disabled 였다가 다른 모드로 바뀌는 경우가 있다. }
-  if (AMode <> imeDisabled) and (ASavedContext <> 0) then
+  if (AMode <> imDisable) and (ASavedContext <> 0) then
   begin
     SCImeRestore(AHandle, ASavedContext);
   end;
 
   case AMode of
-    imeDisabled:
+    imDisable:
       begin
         { 이미 떼어낸 상태면 두 번 떼지 않는다(원본을 0 으로 덮어써 복원 불능이 된다). }
         if ASavedContext = 0 then
@@ -274,12 +242,12 @@ begin
         end;
       end;
 
-    imeAlpha:
+    imClose, imSAlpha, imAlpha:
       begin
         SetNativeBit(AHandle, False);
       end;
 
-    imeNative:
+    imOpen, imHira, imSKata, imKata, imChinese, imSHanguel, imHanguel:
       begin
         { 주의: CJK 입력기일 때만. 그 밖에서는 요구를 무시하는 것이 옳다. }
         if SCImeIsCjkLayout then

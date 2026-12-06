@@ -175,7 +175,7 @@ type
     FRule: string;            // 이름 붙은 규칙(System.ValidationRules). 비어 있지 않을 때만 본다
     FOnValidate: TValidateInputEvent;
     FStandalone: Boolean;     // 독립 사용 시 외곽선 그림
-    FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
+    FBorderStyle: TBorderLineStyle;  // 외곽선 스타일(기본 blsSolid)
     FMouseSel: Boolean;       // 마우스 드래그 선택 중
     FImeComp: string;         // 조합 중 문자열(GCS_COMPSTR)
     FLangKey: string;         // 다국어 키(설정 시 Placeholder 를 SLang 으로 채움)
@@ -201,8 +201,8 @@ type
     FAlignment: TAlignment;
     FAutoSelect: Boolean;
     FAutoSelPending: Boolean;   // 포커스를 준 클릭이 끝나면 전체 선택(AutoSelect)
-    FImeMode: TSCImeMode;
-    /// imeDisabled 로 떼어낸 입력 컨텍스트(복원용). 0 이면 떼어낸 것이 없다.
+    FImeMode: TImeMode;
+    /// imDisable 로 떼어낸 입력 컨텍스트(복원용). 0 이면 떼어낸 것이 없다.
     FImeSavedContext: HIMC;
     FHideSelection: Boolean;
 
@@ -288,7 +288,7 @@ type
     /// <summary>검증 문구 앞에 붙일 항목 이름을 정한다. 라벨 → Placeholder → Name 순.</summary>
     function  ValidationDisplayName: string;
     procedure SetStandalone(AValue: Boolean);
-    procedure SetBorderStyle(const AValue: TSCBorderStyle);
+    procedure SetBorderStyle(const AValue: TBorderLineStyle);
     procedure SetLeftMargin(AValue: Integer);
     procedure SetRightMargin(AValue: Integer);
     procedure SetAlignment(AValue: TAlignment);
@@ -439,7 +439,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>현재 <see cref="ImeMode"/> 를 창에 적용한다(포커스 진입·레이아웃 변경 시).</summary>
     procedure ApplyImeMode;
-    procedure SetImeMode(AValue: TSCImeMode);
+    procedure SetImeMode(AValue: TImeMode);
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure KeyPress(var Key: Char); override;
   public
@@ -704,24 +704,24 @@ type
     property AutoSelect: Boolean read FAutoSelect write FAutoSelect default False;
 
     /// <summary>
-    ///   포커스를 받을 때 맞출 입력기 상태. 기본 <c>imeDefault</c>(건드리지 않음).
+    ///   포커스를 받을 때 맞출 입력기 상태. 기본 <c>imDontCare</c>(건드리지 않음).
     /// </summary>
     /// <remarks>
-    ///   아이디·이메일처럼 조합 문자가 들어올 일이 없는 칸은 <c>imeDisabled</c>,
-    ///   이름·주소처럼 모국어 입력이 자연스러운 칸은 <c>imeNative</c> 로 둡니다.
+    ///   아이디·이메일처럼 조합 문자가 들어올 일이 없는 칸은 <c>imDisable</c>,
+    ///   이름·주소처럼 모국어 입력이 자연스러운 칸은 <c>imOpen</c> 로 둡니다.
     ///
-    ///   주의: <c>imeNative</c> 는 <b>CJK 입력기가 활성일 때만</b> 적용됩니다 — 영문 Windows 에서는
+    ///   주의: <c>imOpen</c> 는 <b>CJK 입력기가 활성일 때만</b> 적용됩니다 — 영문 Windows 에서는
     ///   아무 일도 하지 않습니다(<see cref="Vcl.Ime"/> 참조).
     /// </remarks>
-    property ImeMode: TSCImeMode read FImeMode write SetImeMode default imeDefault;
+    property ImeMode: TImeMode read FImeMode write SetImeMode default imDontCare;
     /// <summary>True(기본)이면 포커스 없을 때 선택 영역을 숨깁니다.</summary>
     property HideSelection: Boolean read FHideSelection write FHideSelection default True;
     /// <summary>
-    ///   외곽선 스타일(기본 sbsSolid). Standalone=True 일 때만 그려집니다.
-    ///   sbsSolid 에서는 기존 실선 외곽선과 픽셀 동일하게 렌더링되며,
-    ///   sbsUnderline/sbsFocusAccent 등으로 지정하면 공유 렌더러가 해당 스타일로 처리합니다.
+    ///   외곽선 스타일(기본 blsSolid). Standalone=True 일 때만 그려집니다.
+    ///   blsSolid 에서는 기존 실선 외곽선과 픽셀 동일하게 렌더링되며,
+    ///   blsUnderline/blsFocusAccent 등으로 지정하면 공유 렌더러가 해당 스타일로 처리합니다.
     /// </summary>
-    property BorderStyle: TSCBorderStyle read FBorderStyle write SetBorderStyle default sbsSolid;
+    property BorderStyle: TBorderLineStyle read FBorderStyle write SetBorderStyle default blsSolid;
     /// <summary>지우기(X) 버튼 표시 여부. True(기본)이고 텍스트가 있으며 ReadOnly/Disabled 가 아닐 때
     /// 우측(파생 컨트롤의 자체 버튼 왼쪽)에 X 를 렌더링하고 클릭 시 텍스트를 지웁니다.</summary>
     property ShowClearButton: Boolean read FShowClearButton write SetShowClearButton default True;
@@ -849,7 +849,7 @@ begin
   Font.Size := CEditFontSize;
   BaseFontSize := Font.Size;   // 조상이 씨앗한 9 를 10 으로 갱신
   FStandalone := True;
-  FBorderStyle := sbsSolid;
+  FBorderStyle := blsSolid;
   FMaxLength := 0;
   FPasswordChar := #0;
   FUndoStack := TList<TEditUndoRec>.Create;
@@ -2511,7 +2511,7 @@ end;
 {$REGION 'IME'}
 procedure TCustomEdit.ApplyImeMode;
 begin
-  if not HandleAllocated or (FImeMode = imeDefault) then
+  if not HandleAllocated or (FImeMode = imDontCare) then
   begin
     Exit;
   end;
@@ -2519,7 +2519,7 @@ begin
   SCImeApply(Handle, FImeMode, FImeSavedContext);
 end;
 
-procedure TCustomEdit.SetImeMode(AValue: TSCImeMode);
+procedure TCustomEdit.SetImeMode(AValue: TImeMode);
 begin
   if FImeMode = AValue then
   begin
@@ -3149,7 +3149,7 @@ begin
   end;
 end;
 
-procedure TCustomEdit.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TCustomEdit.SetBorderStyle(const AValue: TBorderLineStyle);
 begin
   if FBorderStyle <> AValue then
   begin

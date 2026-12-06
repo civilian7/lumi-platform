@@ -714,7 +714,7 @@ begin
   var LY := APage.ContentRect.Top;
 
   { 머리글 — 이 페이지가 맡은 기간의 시작·끝 날짜. }
-  ACanvas.DrawText('작업', APage.ContentRect.Left + PRINT_PAD, LY, TSCColor.FromColor(clBlack));
+  ACanvas.DrawText('작업', APage.ContentRect.Left + PRINT_PAD, LY, TColorArgb.FromColor(clBlack));
 
   var LLastDay := LFirstDay + FPrintDaysPerPage - 1;
   if LLastDay > LDays - 1 then
@@ -725,11 +725,11 @@ begin
   ACanvas.DrawText(Format('%s ~ %s',
     [FormatDateTime('yyyy-mm-dd', LBase),
      FormatDateTime('yyyy-mm-dd', Trunc(RangeStart) + LLastDay)]),
-    LChartLeft + PRINT_PAD, LY, TSCColor.FromColor(clBlack));
+    LChartLeft + PRINT_PAD, LY, TColorArgb.FromColor(clBlack));
 
   LY := LY + PRINT_ROW_H;
   ACanvas.DrawLine(APage.ContentRect.Left, LY - 2, APage.ContentRect.Right, LY - 2,
-    TSCColor.FromColor(clBlack), 0.7);
+    TColorArgb.FromColor(clBlack), 0.7);
 
   var LFirst := LRowPage * FPrintRowsPerPage;
   var LLast := LFirst + FPrintRowsPerPage - 1;
@@ -744,7 +744,7 @@ begin
 
     { 이름 칸은 페이지마다 반복한다 — 두 번째 장부터 어느 막대인지 알 수 없으면 표가 아니다. }
     ACanvas.DrawText(LTask.Caption, APage.ContentRect.Left + PRINT_PAD, LY,
-      TSCColor.FromColor(clBlack));
+      TColorArgb.FromColor(clBlack));
 
     { 막대 — 이 페이지가 맡은 기간과 겹치는 부분만. }
     var LStartDay := Trunc(LTask.Start) - Trunc(RangeStart);
@@ -768,7 +768,7 @@ begin
       var LX2 := LChartLeft + (LTo - LFirstDay + 1) * PRINT_DAY_W;
       var LBar := TRectF.Create(LX1, LY + 2, LX2, LY + PRINT_ROW_H - 3);
 
-      ACanvas.StrokeRect(LBar, TSCColor.FromColor(clBlack), 0.5);
+      ACanvas.StrokeRect(LBar, TColorArgb.FromColor(clBlack), 0.5);
 
       { 진행률은 채움이 아니라 <b>안쪽 막대</b>로 그린다 — 흑백 인쇄에서 회색 채움은
         옆 막대와 구분되지 않는다. }
@@ -776,7 +776,7 @@ begin
       begin
         var LDone := TRectF.Create(LX1 + 1, LY + 5,
           LX1 + 1 + (LX2 - LX1 - 2) * LTask.Progress, LY + PRINT_ROW_H - 6);
-        ACanvas.FillRect(LDone, TSCColor.FromColor(clGray));
+        ACanvas.FillRect(LDone, TColorArgb.FromColor(clGray));
       end;
     end;
 

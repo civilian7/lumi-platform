@@ -6,7 +6,7 @@
 ///   주의: <b>색 관련 신규 유틸은 여기에 추가한다.</b> 다른 유닛에 <c>TColor</c> 의 record helper 를
 ///   또 선언하면, 둘을 함께 <c>uses</c> 하는 코드가 깨진다(helper 는 한 타입에 스코프상 하나).
 ///   <para>폰트·펜·브러시 타입은 <c>Vcl.UITypes</c>, D2D 캔버스의 색 타입은 <c>Vcl.Canvas</c> 의
-///   <c>TSCColor</c> 다.</para>
+///   <c>TColorArgb</c> 다.</para>
 /// </remarks>
 unit Vcl.Color;
 

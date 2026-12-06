@@ -444,14 +444,14 @@ type
     function GetBrush(AColor: TColor; AAlpha: Single = 1.0): ID2D1SolidColorBrush;
     { ARGB 색으로 브러시를 얻는다 — 내부적으로 (TColor, 알파)로 풀어 GetBrush 에 위임하므로
       기존 브러시 캐시를 그대로 공유한다(ARGB 경로 전용 캐시를 따로 두지 않는다). }
-    function GetBrushArgb(const AColor: TSCColor): ID2D1SolidColorBrush;
+    function GetBrushArgb(const AColor: TColorArgb): ID2D1SolidColorBrush;
     { 현재 명령 버퍼로 지오메트리 1개를 생성·완결해 반환(실패 시 nil).
       주의: 반환값은 호출자 지역에서만 보유할 것 — 필드로 캐시 금지(위 FPathCmds 주석 참조). }
     function BuildPathGeometry: ID2D1PathGeometry;
     procedure PushPathCmd(const ACmd: TPathCmd);
     { 2색 그라디언트 스크래치(FGradient2Stops)를 ARGB 두 색으로 채운다 — FillRectGradient/
       FillPathGradient/StrokePathGradient 가 공유하는 준비 단계. }
-    procedure SetGradient2Stops(const AColor1, AColor2: TSCColor);
+    procedure SetGradient2Stops(const AColor1, AColor2: TColorArgb);
     { AStroke 에 대응하는 ID2D1StrokeStyle 을 캐시에서 찾거나 생성한다. 실패 시 nil
       (호출부는 nil 을 그대로 D2D DrawXxx 의 strokeStyle 인자로 넘기면 기본 실선으로 그려진다). }
     function GetStrokeStyle(const AStroke: TStrokeStyle): ID2D1StrokeStyle;
@@ -1247,30 +1247,30 @@ type
       소수 좌표를 계산해 오는 호출자가 반 픽셀 밀리면 안 되므로). }
     /// <summary>렌더 타깃을 지정한 ARGB 색으로 지운다.</summary>
     /// <remarks>주의: <c>GlobalAlpha</c>가 1보다 작아도 <c>FadeBaseColor</c>를 지정해야 배경색을 섞어 페이드를 반영한다.</remarks>
-    procedure Clear(const AColor: TSCColor); overload; override;
+    procedure Clear(const AColor: TColorArgb); overload; override;
     /// <summary>실수 좌표로 지정한 사각형의 내부를 ARGB 색으로 채운다.</summary>
-    procedure FillRect(const ARect: TRectF; const AColor: TSCColor); overload; override;
+    procedure FillRect(const ARect: TRectF; const AColor: TColorArgb); overload; override;
     /// <summary>실수 좌표 사각형의 경계를 획의 중심으로 삼아 지정한 두께로 테두리를 그린다.</summary>
-    procedure StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single); override;
+    procedure StrokeRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single); override;
     /// <summary>반 픽셀 보정 없이 지정한 두 실수 좌표를 잇는 선을 그린다.</summary>
-    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single); overload; override;
+    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TColorArgb; AWidth: Single); overload; override;
     /// <summary>실수 좌표의 중심점과 반지름으로 정한 원의 내부를 ARGB 색으로 채운다.</summary>
-    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor); overload; override;
+    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TColorArgb); overload; override;
     /// <summary><see cref="StrokeRect"/>와 같이 실수 좌표 사각형의 경계를 획의 중심으로 삼아 테두리를 그린다.</summary>
-    procedure DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single = 1.0); overload; override;
+    procedure DrawRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single = 1.0); overload; override;
     /// <summary>실수 좌표 사각형의 네 모서리에 같은 반경을 적용하고 내부를 ARGB 색으로 채운다.</summary>
-    procedure FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor); overload; override;
+    procedure FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb); overload; override;
     /// <summary>지정한 실수 좌표와 모서리 반경으로 둥근 경로를 만들고 그 경로에 획을 가운데 맞춰 그린다.</summary>
-    procedure DrawRoundRectOutline(const ARect: TRectF; ARadius: Single; const AColor: TSCColor;
+    procedure DrawRoundRectOutline(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb;
       AWidth: Single = 1.0); overload; override;
     /// <summary>실수 좌표 사각형에 내접하는 타원의 내부를 ARGB 색으로 채운다.</summary>
-    procedure FillEllipse(const ARect: TRectF; const AColor: TSCColor); overload; override;
+    procedure FillEllipse(const ARect: TRectF; const AColor: TColorArgb); overload; override;
     /// <summary>실수 좌표 사각형에 내접하는 타원의 경계를 획의 중심으로 삼아 그린다.</summary>
-    procedure DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single = 1.0); overload; override;
+    procedure DrawEllipse(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single = 1.0); overload; override;
     /// <summary>사각형을 두 ARGB 색의 선형 그라디언트로 채운다. 세로는 위에서 아래로, 가로는 왼쪽에서 오른쪽으로 진행한다.</summary>
-    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor; AVertical: Boolean = True); override;
+    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TColorArgb; AVertical: Boolean = True); override;
     /// <summary>현재 경로를 <c>ABounds</c>에서 계산한 가로 또는 세로 축을 따라 두 색의 선형 그라디언트로 채운다.</summary>
-    procedure FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean = True); override;
+    procedure FillPathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean = True); override;
     /// <summary>쌓인 경로 명령을 비워 새 경로를 기록할 준비를 한다.</summary>
     procedure BeginPath; override;
     /// <summary>지정한 좌표에서 새 하위 경로를 시작한다. 진행 중인 하위 경로는 열린 채로 끝난다.</summary>
@@ -1285,16 +1285,16 @@ type
     /// <summary>진행 중인 하위 경로의 끝점을 시작점에 이어 닫는다.</summary>
     procedure ClosePath; override;
     /// <summary>기록된 경로의 내부를 지정한 ARGB 색으로 채운다. 경로 명령은 버퍼에 남는다.</summary>
-    procedure FillPath(const AColor: TSCColor); override;
+    procedure FillPath(const AColor: TColorArgb); override;
     /// <summary>기록된 경로를 따라 지정한 ARGB 색과 두께로 실선을 그린다.</summary>
-    procedure StrokePath(const AColor: TSCColor; AWidth: Single); override;
+    procedure StrokePath(const AColor: TColorArgb; AWidth: Single); override;
     /// <summary>현재 경로에 지정한 두께로 획을 그리고 <c>ABounds</c>에서 계산한 가로 또는 세로 축을 따라 두 색을 보간한다.</summary>
-    procedure StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean; AWidth: Single); override;
+    procedure StrokePathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean; AWidth: Single); override;
     /// <summary>현재 경로를 고정 패턴으로 그린다. <c>ADotted</c>가 True면 점선, False면 파선이다.</summary>
-    procedure StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean); override;
+    procedure StrokePathDashed(const AColor: TColorArgb; AWidth: Single; ADotted: Boolean); override;
     /// <summary>버퍼된 패스를 임의 스트로크 스타일(대시 배열·캡·조인)로 그립니다.
     /// StrokePathDashed 의 2종 고정 패턴으로 부족한 자리(리포트 프레임 등)용.</summary>
-    procedure StrokePathEx(const AColor: TSCColor; AWidth: Single; const AStroke: TStrokeStyle); override;
+    procedure StrokePathEx(const AColor: TColorArgb; AWidth: Single; const AStroke: TStrokeStyle); override;
     /// <summary>버퍼된 패스(BeginPath..ClosePath)를 그리지 않고 지오메트리로 돌려줍니다 —
     /// PushLayerGeometry(임의 도형 클립)·FillGeometry 등에 쓴다. 패스 버퍼는 소모되지 않는다.</summary>
     function  PathGeometry: ID2D1PathGeometry;
@@ -1306,7 +1306,7 @@ type
     function  MeasureCharWidths(const AText: string): TArray<Single>; override;
     /// <summary>지정한 좌표를 기준으로 텍스트를 가로 정렬해 그리고, 회전 각도(도)가 있으면 그 좌표를 반올림한 점을 중심으로 회전한다.</summary>
     /// <remarks><c>&amp;</c>는 액셀러레이터 표시로 해석하지 않고 문자로 그린다.</remarks>
-    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor; AAlign: TSCTextAlign = staLeft; AAngle: Single = 0); overload; override;
+    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TColorArgb; AAlign: TAlignment = taLeftJustify; AAngle: Single = 0); overload; override;
     /// <summary>실수 좌표의 축정렬 사각형으로 그리기 영역을 제한한다. <see cref="PopClip"/>으로 해제한다.</summary>
     procedure PushClip(const ARect: TRectF); overload; override;
     /// <summary>입력 화소를 알파가 미리 곱해진 BGRA32로 복사해 등록하고 이미지 핸들을 반환한다.</summary>
@@ -1323,7 +1323,7 @@ type
     procedure ReleaseImage(AImage: TCanvasImage); override;
     /// <summary>화소 배열을 가로·세로 격자 크기로 읽어 지정한 사각형에 맞춰 그린다.</summary>
     /// <remarks>주의: 반투명 화소는 RGB에 알파를 미리 곱한 값이어야 한다.</remarks>
-    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean); override;
+    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TColorArgb>; AGridW, AGridH: Integer; ASmooth: Boolean); override;
 
     /// <summary>
     ///   ID2D1PathGeometry를 채우기 색상으로 그립니다.
@@ -1686,7 +1686,7 @@ type
     TColorRun = record
       Start: Integer;
       Length: Integer;
-      Color: TSCColor;
+      Color: TColorArgb;
     end;
   private
     FColorRuns: TArray<TColorRun>;
@@ -1706,7 +1706,7 @@ type
     constructor Create(const AText, AFamily: string; ASizePt: Single;
       AWeight: Integer = 400; AItalic: Boolean = False; const ALocale: string = 'ko-KR');
     /// <summary>레이아웃을 캔버스에 그립니다. 런 색(SetRunColor)은 이 시점에 적용됩니다.</summary>
-    procedure DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor); overload;
+    procedure DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TColorArgb); overload;
     /// <summary>
     ///   백엔드 중립 판 — <b>어느 캔버스에나</b> 그립니다(PDF·SVG 포함).
     /// </summary>
@@ -1719,7 +1719,7 @@ type
     ///   IDWrite 레이아웃 안에만 있고 계약에는 「글자를 그린다」밖에 없습니다.
     ///   HTML 태그가 섞인 메모를 이 경로로 내보내면 서식 없이 글자만 나옵니다.</para>
     /// </remarks>
-    procedure DrawTo(ACanvas: TCanvasBase; AX, AY: Single; const AColor: TSCColor); overload;
+    procedure DrawTo(ACanvas: TCanvasBase; AX, AY: Single; const AColor: TColorArgb); overload;
     /// <summary>점 → 문자 위치(0-based). AInside=글자 위 여부, ATrailing=뒤쪽 절반 여부.</summary>
     function  HitTestPoint(AX, AY: Single; out AInside, ATrailing: Boolean): Integer;
     /// <summary>문자 위치 → 좌표. 반환값은 그 줄의 높이(px).</summary>
@@ -1741,7 +1741,7 @@ type
     /// <summary>RTL(오른쪽→왼쪽) 읽기 방향.</summary>
     procedure SetRTL(AValue: Boolean);
     /// <summary>범위 색 지정. 실제 적용은 DrawTo 시점(브러시가 캔버스 소유라서).</summary>
-    procedure SetRunColor(AStart, ALength: Integer; const AColor: TSCColor);
+    procedure SetRunColor(AStart, ALength: Integer; const AColor: TColorArgb);
     /// <summary>범위 폰트 교체(HTML 태그의 굵게/기울임/크기 런).</summary>
     procedure SetRunFont(AStart, ALength: Integer; const AFamily: string;
       ASizePt: Single; AWeight: Integer; AItalic: Boolean);
@@ -3384,14 +3384,14 @@ end;
 
 { ---- 백엔드 중립 API (TCanvasBase 구현) ---- }
 
-function TD2DCanvas.GetBrushArgb(const AColor: TSCColor): ID2D1SolidColorBrush;
+function TD2DCanvas.GetBrushArgb(const AColor: TColorArgb): ID2D1SolidColorBrush;
 begin
   { ARGB 를 (TColor, 알파)로 풀어 기존 GetBrush 에 위임 — 브러시 캐시를 정수 경로와
     공유하기 위해서다. 알파는 255 단계 ↔ Single 왕복이라 값이 변하지 않는다. }
   Result := GetBrush(AColor.ToColor, AColor.AlphaF);
 end;
 
-procedure TD2DCanvas.Clear(const AColor: TSCColor);
+procedure TD2DCanvas.Clear(const AColor: TColorArgb);
 begin
   if FTarget = nil then
   begin
@@ -3413,7 +3413,7 @@ begin
   FTarget.Clear(D2DColor(AColor.ToColor, AColor.AlphaF));
 end;
 
-procedure TD2DCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
+procedure TD2DCanvas.FillRect(const ARect: TRectF; const AColor: TColorArgb);
 begin
   var LBrush := GetBrushArgb(AColor);
   { 다른 프리미티브와 동일하게 FTarget nil 검사 — 중첩 device-loss 로
@@ -3424,7 +3424,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.StrokeRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget <> nil) and (LBrush <> nil) then
@@ -3433,7 +3433,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TColorArgb; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget <> nil) and (LBrush <> nil) then
@@ -3444,7 +3444,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
+procedure TD2DCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TColorArgb);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3460,12 +3460,12 @@ begin
   FTarget.FillEllipse(LE, LBrush);
 end;
 
-procedure TD2DCanvas.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 begin
   StrokeRect(ARect, AColor, AWidth);
 end;
 
-procedure TD2DCanvas.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
+procedure TD2DCanvas.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb);
 var
   LRR: TD2D1RoundedRect;
 begin
@@ -3484,7 +3484,7 @@ begin
 end;
 
 procedure TD2DCanvas.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
-  const AColor: TSCColor; AWidth: Single);
+  const AColor: TColorArgb; AWidth: Single);
 var
   LRR: TD2D1RoundedRect;
 begin
@@ -3503,7 +3503,7 @@ begin
   FTarget.DrawRoundedRectangle(LRR, LBrush, AWidth);
 end;
 
-procedure TD2DCanvas.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
+procedure TD2DCanvas.FillEllipse(const ARect: TRectF; const AColor: TColorArgb);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3519,7 +3519,7 @@ begin
   FTarget.FillEllipse(LE, LBrush);
 end;
 
-procedure TD2DCanvas.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawEllipse(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3535,7 +3535,7 @@ begin
   FTarget.DrawEllipse(LE, LBrush, AWidth);
 end;
 
-procedure TD2DCanvas.SetGradient2Stops(const AColor1, AColor2: TSCColor);
+procedure TD2DCanvas.SetGradient2Stops(const AColor1, AColor2: TColorArgb);
 begin
   { M-2 와 동일 — 생성자에서 길이 2로 확정된 스크래치에 원소만 덮어써 할당을 없앤다. }
   FGradient2Stops[0].Color := AColor1.ToColor;
@@ -3546,7 +3546,7 @@ begin
   FGradient2Stops[1].Offset := 1.0;
 end;
 
-procedure TD2DCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor;
+procedure TD2DCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TColorArgb;
   AVertical: Boolean);
 begin
   SetGradient2Stops(AColor1, AColor2);
@@ -3573,7 +3573,7 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TD2DCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+procedure TD2DCanvas.FillPathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF;
   AVertical: Boolean);
 begin
   if FTarget = nil then
@@ -3816,7 +3816,7 @@ begin
   LSink.Close;
 end;
 
-procedure TD2DCanvas.FillPath(const AColor: TSCColor);
+procedure TD2DCanvas.FillPath(const AColor: TColorArgb);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3831,7 +3831,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.StrokePath(const AColor: TColorArgb; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3846,7 +3846,7 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+procedure TD2DCanvas.StrokePathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF;
   AVertical: Boolean; AWidth: Single);
 begin
   if FTarget = nil then
@@ -3882,7 +3882,7 @@ begin
   FTarget.DrawGeometry(LGeometry, LBrush, AWidth);
 end;
 
-procedure TD2DCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
+procedure TD2DCanvas.StrokePathDashed(const AColor: TColorArgb; AWidth: Single; ADotted: Boolean);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3916,7 +3916,7 @@ begin
   Result := BuildPathGeometry;
 end;
 
-procedure TD2DCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+procedure TD2DCanvas.StrokePathEx(const AColor: TColorArgb; AWidth: Single;
   const AStroke: TStrokeStyle);
 begin
   var LBrush := GetBrushArgb(AColor);
@@ -3988,8 +3988,8 @@ begin
   end;
 end;
 
-procedure TD2DCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor;
-  AAlign: TSCTextAlign; AAngle: Single);
+procedure TD2DCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TColorArgb;
+  AAlign: TAlignment; AAngle: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -4006,12 +4006,12 @@ begin
   end;
 
   var LX := AX;
-  if AAlign <> staLeft then
+  if AAlign <> taLeftJustify then
   begin
     var LMetrics: TDwriteTextMetrics;
     if Succeeded(LLayout.GetMetrics(LMetrics)) then
     begin
-      if AAlign = staCenter then
+      if AAlign = taCenter then
       begin
         LX := AX - LMetrics.width * 0.5;
       end
@@ -4216,7 +4216,7 @@ begin
   FTarget.DrawBitmap(LSlot.Bitmap, @LDest, AOpacity, LMode, nil);
 end;
 
-procedure TD2DCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>;
+procedure TD2DCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TColorArgb>;
   AGridW, AGridH: Integer; ASmooth: Boolean);
 begin
   if (FTarget = nil) or (AGridW <= 0) or (AGridH <= 0)
@@ -4225,7 +4225,7 @@ begin
     Exit;
   end;
 
-  { TSCColor($AARRGGBB) DWORD 는 little-endian 메모리에서 BGRA 바이트 순 = B8G8R8A8 그대로.
+  { TColorArgb($AARRGGBB) DWORD 는 little-endian 메모리에서 BGRA 바이트 순 = B8G8R8A8 그대로.
     주의: 반투명 입력은 premultiplied 전제(불투명이면 무관). }
   var LProps: TD2D1BitmapProperties;
   LProps.pixelFormat := D2D1PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
@@ -4234,7 +4234,7 @@ begin
 
   var LBitmap: ID2D1Bitmap := nil;
   if not Succeeded(FTarget.CreateBitmap(D2D1SizeU(AGridW, AGridH), @ARgba[0],
-    AGridW * SizeOf(TSCColor), LProps, LBitmap)) then
+    AGridW * SizeOf(TColorArgb), LProps, LBitmap)) then
   begin
     Exit;
   end;
@@ -5573,7 +5573,7 @@ begin
   end;
 
   ClosePath;
-  FillPath(TSCColor.FromColor(AColor).WithAlphaF(AAlpha));
+  FillPath(TColorArgb.FromColor(AColor).WithAlphaF(AAlpha));
 end;
 
 procedure TD2DCanvas.DrawAsterisk(ACX, ACY, ARadius: Integer; AColor: TColor;
@@ -9706,7 +9706,7 @@ begin
   FLayout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
 end;
 
-procedure TD2DTextLayout.DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor);
+procedure TD2DTextLayout.DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TColorArgb);
 begin
   if (FLayout = nil) or (ACanvas = nil) or (ACanvas.FTarget = nil) then
   begin
@@ -9734,7 +9734,7 @@ begin
 end;
 
 procedure TD2DTextLayout.DrawTo(ACanvas: TCanvasBase; AX, AY: Single;
-  const AColor: TSCColor);
+  const AColor: TColorArgb);
 begin
   if (FLayout = nil) or (ACanvas = nil) then
   begin
@@ -10006,7 +10006,7 @@ begin
   end;
 end;
 
-procedure TD2DTextLayout.SetRunColor(AStart, ALength: Integer; const AColor: TSCColor);
+procedure TD2DTextLayout.SetRunColor(AStart, ALength: Integer; const AColor: TColorArgb);
 begin
   var LRun: TColorRun;
   LRun.Start := AStart;
@@ -10215,7 +10215,7 @@ begin
   var LPixel: Cardinal := 0;
   if Succeeded(FWicBitmap.CopyPixels(@LRect, SizeOf(Cardinal), SizeOf(Cardinal), @LPixel)) then
   begin
-    { 32bppPBGRA DWORD = AARRGGBB (little-endian) — TSCColor 와 같은 표현이다. }
+    { 32bppPBGRA DWORD = AARRGGBB (little-endian) — TColorArgb 와 같은 표현이다. }
     Result := LPixel;
   end;
 end;

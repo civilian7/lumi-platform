@@ -22,7 +22,7 @@ type
   ///   <c>clRed</c> 같은 VCL 색이 ARGB 로 오독된다(색이 뒤집히고 알파가 0 이 되는데 컴파일은
   ///   통과한다). record 는 그 변환 경로를 막아 <see cref="SCToArgb"/> 를 거치도록 강제한다.</para>
   /// </summary>
-  TSCColor = record
+  TColorArgb = record
     /// <summary>패킹된 <c>$AARRGGBB</c> 원시 값.</summary>
     Value: Cardinal;
 
@@ -32,45 +32,45 @@ type
     ///   시스템 색(<c>clWindow</c> 등)은 <c>ColorToRGB</c> 로 실제 RGB 로 해석한 뒤 R/B 를 스왑한다.</summary>
     /// <param name="AColor">VCL 색(시스템 색 포함).</param>
     /// <returns>alpha=255 인 ARGB 색.</returns>
-    class function FromColor(AColor: TColor): TSCColor; static;
+    class function FromColor(AColor: TColor): TColorArgb; static;
     /// <summary>R/G/B(각 0~255)로 불투명(alpha=255) 색을 만든다.</summary>
-    class function FromRGB(AR, AG, AB: Byte): TSCColor; static;
+    class function FromRGB(AR, AG, AB: Byte): TColorArgb; static;
     /// <summary>R/G/B/A(각 0~255)로 색을 만든다.</summary>
-    class function FromRGBA(AR, AG, AB, AA: Byte): TSCColor; static;
+    class function FromRGBA(AR, AG, AB, AA: Byte): TColorArgb; static;
     /// <summary>A/R/G/B(각 0~255)로 색을 만든다. 성분을 직접 패킹하는 기본 생성자.</summary>
-    class function FromARGB(AA, AR, AG, AB: Byte): TSCColor; static;
+    class function FromARGB(AA, AR, AG, AB: Byte): TColorArgb; static;
     /// <summary>이미 <c>$AARRGGBB</c> 로 패킹된 원시 값을 그대로 감싼다.</summary>
-    class function FromValue(AValue: Cardinal): TSCColor; static;
+    class function FromValue(AValue: Cardinal): TColorArgb; static;
     /// <summary>HSV 색공간에서 색을 만든다.</summary>
     /// <param name="AH">색상(Hue) 0~360. 범위를 벗어나면 360 주기로 감싼다.</param>
     /// <param name="ASat">채도(Saturation) 0~1. 범위를 벗어나면 클램프.</param>
     /// <param name="AV">명도(Value) 0~1. 범위를 벗어나면 클램프.</param>
     /// <param name="AAlpha">알파 0~255(기본 255).</param>
-    class function FromHSV(AH, ASat, AV: Single; AAlpha: Byte = 255): TSCColor; static;
+    class function FromHSV(AH, ASat, AV: Single; AAlpha: Byte = 255): TColorArgb; static;
     /// <summary>HSL 색공간에서 색을 만든다.</summary>
     /// <param name="AH">색상(Hue) 0~360. 범위를 벗어나면 360 주기로 감싼다.</param>
     /// <param name="ASat">채도(Saturation) 0~1.</param>
     /// <param name="AL">밝기(Lightness) 0~1.</param>
     /// <param name="AAlpha">알파 0~255(기본 255).</param>
-    class function FromHSL(AH, ASat, AL: Single; AAlpha: Byte = 255): TSCColor; static;
+    class function FromHSL(AH, ASat, AL: Single; AAlpha: Byte = 255): TColorArgb; static;
     /// <summary>16진 색 문자열을 파싱한다. <c>#RGB</c> / <c>#RRGGBB</c> / <c>#AARRGGBB</c> 및
     ///   <c>#</c> 없는 <c>RRGGBB</c> 형태를 허용한다. 3·6자리는 불투명(alpha=255)으로 해석한다.</summary>
     /// <param name="AHex">색 문자열(선행 <c>#</c> 선택).</param>
     /// <returns>파싱한 색. <b>형식이 잘못되면 완전 투명(<c>Value=0</c>)</b>을 반환한다(예외를 던지지 않는다).</returns>
-    class function FromHex(const AHex: string): TSCColor; static;
+    class function FromHex(const AHex: string): TColorArgb; static;
     /// <summary>회색조 색을 만든다(R=G=B=<c>AGray</c>).</summary>
     /// <param name="AGray">회색 값 0~255.</param>
     /// <param name="AAlpha">알파 0~255(기본 255).</param>
-    class function FromGray(AGray: Byte; AAlpha: Byte = 255): TSCColor; static;
+    class function FromGray(AGray: Byte; AAlpha: Byte = 255): TColorArgb; static;
 
     { ---- 상수 ---- }
 
     /// <summary>완전 투명(<c>Value=0</c>).</summary>
-    class function Transparent: TSCColor; static;
+    class function Transparent: TColorArgb; static;
     /// <summary>불투명 흰색(<c>$FFFFFFFF</c>).</summary>
-    class function White: TSCColor; static;
+    class function White: TColorArgb; static;
     /// <summary>불투명 검정(<c>$FF000000</c>).</summary>
-    class function Black: TSCColor; static;
+    class function Black: TColorArgb; static;
 
     { ---- 성분 ---- }
 
@@ -109,49 +109,49 @@ type
     /// <param name="AL">밝기 0~1.</param>
     procedure ToHSL(out AH, ASat, AL: Single);
 
-    { ---- 조작 (TSCColor 반환) ---- }
+    { ---- 조작 (TColorArgb 반환) ---- }
 
     /// <summary>알파만 <c>AAlpha</c>(0~255)로 교체한 색.</summary>
-    function  WithAlpha(AAlpha: Byte): TSCColor;
+    function  WithAlpha(AAlpha: Byte): TColorArgb;
     /// <summary>알파만 <c>AAlpha</c>(0.0~1.0)로 교체한 색.</summary>
-    function  WithAlphaF(AAlpha: Single): TSCColor;
+    function  WithAlphaF(AAlpha: Single): TColorArgb;
     /// <summary>불투명도(0.0~1.0)를 지정한 색. <see cref="WithAlphaF"/> 와 동일.</summary>
-    function  WithOpacity(AOpacity: Single): TSCColor;
+    function  WithOpacity(AOpacity: Single): TColorArgb;
     /// <summary>빨강 성분만 교체한 색.</summary>
-    function  WithRed(AValue: Byte): TSCColor;
+    function  WithRed(AValue: Byte): TColorArgb;
     /// <summary>초록 성분만 교체한 색.</summary>
-    function  WithGreen(AValue: Byte): TSCColor;
+    function  WithGreen(AValue: Byte): TColorArgb;
     /// <summary>파랑 성분만 교체한 색.</summary>
-    function  WithBlue(AValue: Byte): TSCColor;
+    function  WithBlue(AValue: Byte): TColorArgb;
     /// <summary>HSL 밝기를 <c>AAmount</c>(0~1)만큼 올린 색(색상·채도·알파 유지).</summary>
-    function  Lighten(AAmount: Single): TSCColor;
+    function  Lighten(AAmount: Single): TColorArgb;
     /// <summary>HSL 밝기를 <c>AAmount</c>(0~1)만큼 내린 색(색상·채도·알파 유지).</summary>
-    function  Darken(AAmount: Single): TSCColor;
+    function  Darken(AAmount: Single): TColorArgb;
     /// <summary>HSL 채도를 <c>AAmount</c>(0~1)만큼 올린 색.</summary>
-    function  Saturate(AAmount: Single): TSCColor;
+    function  Saturate(AAmount: Single): TColorArgb;
     /// <summary>HSL 채도를 <c>AAmount</c>(0~1)만큼 내린 색.</summary>
-    function  Desaturate(AAmount: Single): TSCColor;
+    function  Desaturate(AAmount: Single): TColorArgb;
     /// <summary>휘도 기반 회색조로 변환한 색(알파 유지).</summary>
-    function  Grayscale: TSCColor;
+    function  Grayscale: TColorArgb;
     /// <summary>RGB 를 반전한 색(알파 유지).</summary>
-    function  Invert: TSCColor;
+    function  Invert: TColorArgb;
     /// <summary>RGB 에 알파를 곱한 프리멀티플라이드 색(알파 값은 유지).</summary>
-    function  Premultiply: TSCColor;
+    function  Premultiply: TColorArgb;
 
     { ---- 혼합 ---- }
 
     /// <summary>다른 색과 선형 보간한다(모든 성분·알파).</summary>
     /// <param name="AOther">대상 색.</param>
     /// <param name="AT">보간 계수 0~1. 0 이면 자신, 1 이면 <c>AOther</c>.</param>
-    function  Blend(const AOther: TSCColor; AT: Single): TSCColor;
+    function  Blend(const AOther: TColorArgb; AT: Single): TColorArgb;
     /// <summary><see cref="Blend"/> 의 별칭.</summary>
-    function  Mix(const AOther: TSCColor; AT: Single): TSCColor;
+    function  Mix(const AOther: TColorArgb; AT: Single): TColorArgb;
     /// <summary><c>AOver</c> 를 자신 위에 source-over 합성한다(알파 기반).</summary>
     /// <param name="AOver">위에 얹을 색.</param>
-    function  AlphaBlend(const AOver: TSCColor): TSCColor;
+    function  AlphaBlend(const AOver: TColorArgb): TColorArgb;
     /// <summary>자신을 <c>ABg</c> 위에 source-over 합성한다.</summary>
     /// <param name="ABg">바탕 색.</param>
-    function  Over(const ABg: TSCColor): TSCColor;
+    function  Over(const ABg: TColorArgb): TColorArgb;
 
     { ---- 분석 ---- }
 
@@ -162,193 +162,186 @@ type
     /// <summary>밝은 색인지(<see cref="IsDark"/> 의 반대).</summary>
     function  IsLight: Boolean;
     /// <summary>다른 색과의 WCAG 명암비 <c>(L1+0.05)/(L2+0.05)</c>(1.0~21.0).</summary>
-    function  ContrastRatio(const AOther: TSCColor): Single;
+    function  ContrastRatio(const AOther: TColorArgb): Single;
     /// <summary>다른 색과 값이 같은지.</summary>
-    function  Equals(const AOther: TSCColor): Boolean;
+    function  Equals(const AOther: TColorArgb): Boolean;
 
-    class operator Equal(const ALeft, ARight: TSCColor): Boolean;
-    class operator NotEqual(const ALeft, ARight: TSCColor): Boolean;
+    class operator Equal(const ALeft, ARight: TColorArgb): Boolean;
+    class operator NotEqual(const ALeft, ARight: TColorArgb): Boolean;
   end;
 
 const
   /// <summary>완전 투명(색 없음, <c>Value=0</c>). 델파이 <c>clNone</c>/<c>clDefault</c> 대응 편의 상수.</summary>
-  sclNone: TSCColor = (Value: $00000000);         // 투명(색 없음)
-  /// <summary>완전 투명(<c>Value=0</c>). <c>sclNone</c> 과 동일 값.</summary>
-  sclTransparent: TSCColor = (Value: $00000000);  // 투명
+  argbNone: TColorArgb = (Value: $00000000);         // 투명(색 없음)
+  /// <summary>완전 투명(<c>Value=0</c>). <c>argbNone</c> 과 동일 값.</summary>
+  argbTransparent: TColorArgb = (Value: $00000000);  // 투명
     { ---- 기본 16색 (델파이 clXxx → sclXxx) ---- }
-    sclBlack: TSCColor = (Value: $FF000000);   // 델파이 clBlack (#000000)
-    sclMaroon: TSCColor = (Value: $FF800000);   // 델파이 clMaroon (#800000)
-    sclGreen: TSCColor = (Value: $FF008000);   // 델파이 clGreen (#008000)
-    sclOlive: TSCColor = (Value: $FF808000);   // 델파이 clOlive (#808000)
-    sclNavy: TSCColor = (Value: $FF000080);   // 델파이 clNavy (#000080)
-    sclPurple: TSCColor = (Value: $FF800080);   // 델파이 clPurple (#800080)
-    sclTeal: TSCColor = (Value: $FF008080);   // 델파이 clTeal (#008080)
-    sclGray: TSCColor = (Value: $FF808080);   // 델파이 clGray (#808080)
-    sclSilver: TSCColor = (Value: $FFC0C0C0);   // 델파이 clSilver (#C0C0C0)
-    sclRed: TSCColor = (Value: $FFFF0000);   // 델파이 clRed (#FF0000)
-    sclLime: TSCColor = (Value: $FF00FF00);   // 델파이 clLime (#00FF00)
-    sclYellow: TSCColor = (Value: $FFFFFF00);   // 델파이 clYellow (#FFFF00)
-    sclBlue: TSCColor = (Value: $FF0000FF);   // 델파이 clBlue (#0000FF)
-    sclFuchsia: TSCColor = (Value: $FFFF00FF);   // 델파이 clFuchsia (#FF00FF)
-    sclAqua: TSCColor = (Value: $FF00FFFF);   // 델파이 clAqua (#00FFFF)
-    sclWhite: TSCColor = (Value: $FFFFFFFF);   // 델파이 clWhite (#FFFFFF)
+    argbBlack: TColorArgb = (Value: $FF000000);   // 델파이 clBlack (#000000)
+    argbMaroon: TColorArgb = (Value: $FF800000);   // 델파이 clMaroon (#800000)
+    argbGreen: TColorArgb = (Value: $FF008000);   // 델파이 clGreen (#008000)
+    argbOlive: TColorArgb = (Value: $FF808000);   // 델파이 clOlive (#808000)
+    argbNavy: TColorArgb = (Value: $FF000080);   // 델파이 clNavy (#000080)
+    argbPurple: TColorArgb = (Value: $FF800080);   // 델파이 clPurple (#800080)
+    argbTeal: TColorArgb = (Value: $FF008080);   // 델파이 clTeal (#008080)
+    argbGray: TColorArgb = (Value: $FF808080);   // 델파이 clGray (#808080)
+    argbSilver: TColorArgb = (Value: $FFC0C0C0);   // 델파이 clSilver (#C0C0C0)
+    argbRed: TColorArgb = (Value: $FFFF0000);   // 델파이 clRed (#FF0000)
+    argbLime: TColorArgb = (Value: $FF00FF00);   // 델파이 clLime (#00FF00)
+    argbYellow: TColorArgb = (Value: $FFFFFF00);   // 델파이 clYellow (#FFFF00)
+    argbBlue: TColorArgb = (Value: $FF0000FF);   // 델파이 clBlue (#0000FF)
+    argbFuchsia: TColorArgb = (Value: $FFFF00FF);   // 델파이 clFuchsia (#FF00FF)
+    argbAqua: TColorArgb = (Value: $FF00FFFF);   // 델파이 clAqua (#00FFFF)
+    argbWhite: TColorArgb = (Value: $FFFFFFFF);   // 델파이 clWhite (#FFFFFF)
 
     { ---- 편의색 ---- }
-    sclMoneyGreen: TSCColor = (Value: $FFC0DCC0);   // 델파이 clMoneyGreen (#C0DCC0)
-    sclSkyBlue: TSCColor = (Value: $FFA6CAF0);   // 델파이 clSkyBlue (#A6CAF0)
-    sclCream: TSCColor = (Value: $FFFFFBF0);   // 델파이 clCream (#FFFBF0)
-    sclMedGray: TSCColor = (Value: $FFA0A0A0);   // 델파이 clMedGray (#A0A0A0)
+    argbMoneyGreen: TColorArgb = (Value: $FFC0DCC0);   // 델파이 clMoneyGreen (#C0DCC0)
+    argbSkyBlue: TColorArgb = (Value: $FFA6CAF0);   // 델파이 clSkyBlue (#A6CAF0)
+    argbCream: TColorArgb = (Value: $FFFFFBF0);   // 델파이 clCream (#FFFBF0)
+    argbMedGray: TColorArgb = (Value: $FFA0A0A0);   // 델파이 clMedGray (#A0A0A0)
 
     { ---- 웹 컬러 (델파이 clWebXxx → sclWebXxx) ---- }
-    sclWebSnow: TSCColor = (Value: $FFFFFAFA);   // 델파이 clWebSnow (#FFFAFA)
-    sclWebFloralWhite: TSCColor = (Value: $FFFFFAF0);   // 델파이 clWebFloralWhite (#FFFAF0)
-    sclWebLavenderBlush: TSCColor = (Value: $FFFFF0F5);   // 델파이 clWebLavenderBlush (#FFF0F5)
-    sclWebOldLace: TSCColor = (Value: $FFFDF5E6);   // 델파이 clWebOldLace (#FDF5E6)
-    sclWebIvory: TSCColor = (Value: $FFFFFFF0);   // 델파이 clWebIvory (#FFFFF0)
-    sclWebCornSilk: TSCColor = (Value: $FFFFF8DC);   // 델파이 clWebCornSilk (#FFF8DC)
-    sclWebBeige: TSCColor = (Value: $FFF5F5DC);   // 델파이 clWebBeige (#F5F5DC)
-    sclWebAntiqueWhite: TSCColor = (Value: $FFFAEBD7);   // 델파이 clWebAntiqueWhite (#FAEBD7)
-    sclWebWheat: TSCColor = (Value: $FFF5DEB3);   // 델파이 clWebWheat (#F5DEB3)
-    sclWebAliceBlue: TSCColor = (Value: $FFF0F8FF);   // 델파이 clWebAliceBlue (#F0F8FF)
-    sclWebGhostWhite: TSCColor = (Value: $FFF8F8FF);   // 델파이 clWebGhostWhite (#F8F8FF)
-    sclWebLavender: TSCColor = (Value: $FFE6E6FA);   // 델파이 clWebLavender (#E6E6FA)
-    sclWebSeashell: TSCColor = (Value: $FFFFF5EE);   // 델파이 clWebSeashell (#FFF5EE)
-    sclWebLightYellow: TSCColor = (Value: $FFFFFFE0);   // 델파이 clWebLightYellow (#FFFFE0)
-    sclWebPapayaWhip: TSCColor = (Value: $FFFFEFD5);   // 델파이 clWebPapayaWhip (#FFEFD5)
-    sclWebNavajoWhite: TSCColor = (Value: $FFFFDEAD);   // 델파이 clWebNavajoWhite (#FFDEAD)
-    sclWebMoccasin: TSCColor = (Value: $FFFFE4B5);   // 델파이 clWebMoccasin (#FFE4B5)
-    sclWebBurlywood: TSCColor = (Value: $FFDEB887);   // 델파이 clWebBurlywood (#DEB887)
-    sclWebAzure: TSCColor = (Value: $FFF0FFFF);   // 델파이 clWebAzure (#F0FFFF)
-    sclWebMintcream: TSCColor = (Value: $FFF5FFFA);   // 델파이 clWebMintcream (#F5FFFA)
-    sclWebHoneydew: TSCColor = (Value: $FFF0FFF0);   // 델파이 clWebHoneydew (#F0FFF0)
-    sclWebLinen: TSCColor = (Value: $FFFAF0E6);   // 델파이 clWebLinen (#FAF0E6)
-    sclWebLemonChiffon: TSCColor = (Value: $FFFFFACD);   // 델파이 clWebLemonChiffon (#FFFACD)
-    sclWebBlanchedAlmond: TSCColor = (Value: $FFFFEBCD);   // 델파이 clWebBlanchedAlmond (#FFEBCD)
-    sclWebBisque: TSCColor = (Value: $FFFFE4C4);   // 델파이 clWebBisque (#FFE4C4)
-    sclWebPeachPuff: TSCColor = (Value: $FFFFDAB9);   // 델파이 clWebPeachPuff (#FFDAB9)
-    sclWebTan: TSCColor = (Value: $FFD2B48C);   // 델파이 clWebTan (#D2B48C)
-    sclWebYellow: TSCColor = (Value: $FFFFFF00);   // 델파이 clWebYellow (#FFFF00)
-    sclWebDarkOrange: TSCColor = (Value: $FFFF8C00);   // 델파이 clWebDarkOrange (#FF8C00)
-    sclWebRed: TSCColor = (Value: $FFFF0000);   // 델파이 clWebRed (#FF0000)
-    sclWebDarkRed: TSCColor = (Value: $FF8B0000);   // 델파이 clWebDarkRed (#8B0000)
-    sclWebMaroon: TSCColor = (Value: $FF800000);   // 델파이 clWebMaroon (#800000)
-    sclWebIndianRed: TSCColor = (Value: $FFCD5C5C);   // 델파이 clWebIndianRed (#CD5C5C)
-    sclWebSalmon: TSCColor = (Value: $FFFA8072);   // 델파이 clWebSalmon (#FA8072)
-    sclWebCoral: TSCColor = (Value: $FFFF7F50);   // 델파이 clWebCoral (#FF7F50)
-    sclWebGold: TSCColor = (Value: $FFFFD700);   // 델파이 clWebGold (#FFD700)
-    sclWebTomato: TSCColor = (Value: $FFFF6347);   // 델파이 clWebTomato (#FF6347)
-    sclWebCrimson: TSCColor = (Value: $FFDC143C);   // 델파이 clWebCrimson (#DC143C)
-    sclWebBrown: TSCColor = (Value: $FFA52A2A);   // 델파이 clWebBrown (#A52A2A)
-    sclWebChocolate: TSCColor = (Value: $FFD2691E);   // 델파이 clWebChocolate (#D2691E)
-    sclWebSandyBrown: TSCColor = (Value: $FFF4A460);   // 델파이 clWebSandyBrown (#F4A460)
-    sclWebLightSalmon: TSCColor = (Value: $FFFFA07A);   // 델파이 clWebLightSalmon (#FFA07A)
-    sclWebLightCoral: TSCColor = (Value: $FFF08080);   // 델파이 clWebLightCoral (#F08080)
-    sclWebOrange: TSCColor = (Value: $FFFFA500);   // 델파이 clWebOrange (#FFA500)
-    sclWebOrangeRed: TSCColor = (Value: $FFFF4500);   // 델파이 clWebOrangeRed (#FF4500)
-    sclWebFirebrick: TSCColor = (Value: $FFB22222);   // 델파이 clWebFirebrick (#B22222)
-    sclWebSaddleBrown: TSCColor = (Value: $FF8B4513);   // 델파이 clWebSaddleBrown (#8B4513)
-    sclWebSienna: TSCColor = (Value: $FFA0522D);   // 델파이 clWebSienna (#A0522D)
-    sclWebPeru: TSCColor = (Value: $FFCD853F);   // 델파이 clWebPeru (#CD853F)
-    sclWebDarkSalmon: TSCColor = (Value: $FFE9967A);   // 델파이 clWebDarkSalmon (#E9967A)
-    sclWebRosyBrown: TSCColor = (Value: $FFBC8F8F);   // 델파이 clWebRosyBrown (#BC8F8F)
-    sclWebPaleGoldenrod: TSCColor = (Value: $FFEEE8AA);   // 델파이 clWebPaleGoldenrod (#EEE8AA)
-    sclWebLightGoldenrodYellow: TSCColor = (Value: $FFFAFAD2);   // 델파이 clWebLightGoldenrodYellow (#FAFAD2)
-    sclWebOlive: TSCColor = (Value: $FF808000);   // 델파이 clWebOlive (#808000)
-    sclWebForestGreen: TSCColor = (Value: $FF228B22);   // 델파이 clWebForestGreen (#228B22)
-    sclWebGreenYellow: TSCColor = (Value: $FFADFF2F);   // 델파이 clWebGreenYellow (#ADFF2F)
-    sclWebChartreuse: TSCColor = (Value: $FF7FFF00);   // 델파이 clWebChartreuse (#7FFF00)
-    sclWebLightGreen: TSCColor = (Value: $FF90EE90);   // 델파이 clWebLightGreen (#90EE90)
-    sclWebAquamarine: TSCColor = (Value: $FF7FFFD4);   // 델파이 clWebAquamarine (#7FFFD4)
-    sclWebSeaGreen: TSCColor = (Value: $FF2E8B57);   // 델파이 clWebSeaGreen (#2E8B57)
-    sclWebGoldenRod: TSCColor = (Value: $FFDAA520);   // 델파이 clWebGoldenRod (#DAA520)
-    sclWebKhaki: TSCColor = (Value: $FFF0E68C);   // 델파이 clWebKhaki (#F0E68C)
-    sclWebOliveDrab: TSCColor = (Value: $FF6B8E23);   // 델파이 clWebOliveDrab (#6B8E23)
-    sclWebGreen: TSCColor = (Value: $FF008000);   // 델파이 clWebGreen (#008000)
-    sclWebYellowGreen: TSCColor = (Value: $FF9ACD32);   // 델파이 clWebYellowGreen (#9ACD32)
-    sclWebLawnGreen: TSCColor = (Value: $FF7CFC00);   // 델파이 clWebLawnGreen (#7CFC00)
-    sclWebPaleGreen: TSCColor = (Value: $FF98FB98);   // 델파이 clWebPaleGreen (#98FB98)
-    sclWebMediumAquamarine: TSCColor = (Value: $FF66CDAA);   // 델파이 clWebMediumAquamarine (#66CDAA)
-    sclWebMediumSeaGreen: TSCColor = (Value: $FF3CB371);   // 델파이 clWebMediumSeaGreen (#3CB371)
-    sclWebDarkGoldenRod: TSCColor = (Value: $FFB8860B);   // 델파이 clWebDarkGoldenRod (#B8860B)
-    sclWebDarkKhaki: TSCColor = (Value: $FFBDB76B);   // 델파이 clWebDarkKhaki (#BDB76B)
-    sclWebDarkOliveGreen: TSCColor = (Value: $FF556B2F);   // 델파이 clWebDarkOliveGreen (#556B2F)
-    sclWebDarkgreen: TSCColor = (Value: $FF006400);   // 델파이 clWebDarkgreen (#006400)
-    sclWebLimeGreen: TSCColor = (Value: $FF32CD32);   // 델파이 clWebLimeGreen (#32CD32)
-    sclWebLime: TSCColor = (Value: $FF00FF00);   // 델파이 clWebLime (#00FF00)
-    sclWebSpringGreen: TSCColor = (Value: $FF00FF7F);   // 델파이 clWebSpringGreen (#00FF7F)
-    sclWebMediumSpringGreen: TSCColor = (Value: $FF00FA9A);   // 델파이 clWebMediumSpringGreen (#00FA9A)
-    sclWebDarkSeaGreen: TSCColor = (Value: $FF8FBC8F);   // 델파이 clWebDarkSeaGreen (#8FBC8F)
-    sclWebLightSeaGreen: TSCColor = (Value: $FF20B2AA);   // 델파이 clWebLightSeaGreen (#20B2AA)
-    sclWebPaleTurquoise: TSCColor = (Value: $FFAFEEEE);   // 델파이 clWebPaleTurquoise (#AFEEEE)
-    sclWebLightCyan: TSCColor = (Value: $FFE0FFFF);   // 델파이 clWebLightCyan (#E0FFFF)
-    sclWebLightBlue: TSCColor = (Value: $FFADD8E6);   // 델파이 clWebLightBlue (#ADD8E6)
-    sclWebLightSkyBlue: TSCColor = (Value: $FF87CEFA);   // 델파이 clWebLightSkyBlue (#87CEFA)
-    sclWebCornFlowerBlue: TSCColor = (Value: $FF6495ED);   // 델파이 clWebCornFlowerBlue (#6495ED)
-    sclWebDarkBlue: TSCColor = (Value: $FF00008B);   // 델파이 clWebDarkBlue (#00008B)
-    sclWebIndigo: TSCColor = (Value: $FF4B0082);   // 델파이 clWebIndigo (#4B0082)
-    sclWebMediumTurquoise: TSCColor = (Value: $FF48D1CC);   // 델파이 clWebMediumTurquoise (#48D1CC)
-    sclWebTurquoise: TSCColor = (Value: $FF40E0D0);   // 델파이 clWebTurquoise (#40E0D0)
-    sclWebCyan: TSCColor = (Value: $FF00FFFF);   // 델파이 clWebCyan (#00FFFF)
-    sclWebAqua: TSCColor = (Value: $FF00FFFF);   // 델파이 clWebAqua (#00FFFF)
-    sclWebPowderBlue: TSCColor = (Value: $FFB0E0E6);   // 델파이 clWebPowderBlue (#B0E0E6)
-    sclWebSkyBlue: TSCColor = (Value: $FF87CEEB);   // 델파이 clWebSkyBlue (#87CEEB)
-    sclWebRoyalBlue: TSCColor = (Value: $FF4169E1);   // 델파이 clWebRoyalBlue (#4169E1)
-    sclWebMediumBlue: TSCColor = (Value: $FF0000CD);   // 델파이 clWebMediumBlue (#0000CD)
-    sclWebMidnightBlue: TSCColor = (Value: $FF191970);   // 델파이 clWebMidnightBlue (#191970)
-    sclWebDarkTurquoise: TSCColor = (Value: $FF00CED1);   // 델파이 clWebDarkTurquoise (#00CED1)
-    sclWebCadetBlue: TSCColor = (Value: $FF5F9EA0);   // 델파이 clWebCadetBlue (#5F9EA0)
-    sclWebDarkCyan: TSCColor = (Value: $FF008B8B);   // 델파이 clWebDarkCyan (#008B8B)
-    sclWebTeal: TSCColor = (Value: $FF008080);   // 델파이 clWebTeal (#008080)
-    sclWebDeepskyBlue: TSCColor = (Value: $FF00BFFF);   // 델파이 clWebDeepskyBlue (#00BFFF)
-    sclWebDodgerBlue: TSCColor = (Value: $FF1E90FF);   // 델파이 clWebDodgerBlue (#1E90FF)
-    sclWebBlue: TSCColor = (Value: $FF0000FF);   // 델파이 clWebBlue (#0000FF)
-    sclWebNavy: TSCColor = (Value: $FF000080);   // 델파이 clWebNavy (#000080)
-    sclWebDarkViolet: TSCColor = (Value: $FF9400D3);   // 델파이 clWebDarkViolet (#9400D3)
-    sclWebDarkOrchid: TSCColor = (Value: $FF9932CC);   // 델파이 clWebDarkOrchid (#9932CC)
-    sclWebMagenta: TSCColor = (Value: $FFFF00FF);   // 델파이 clWebMagenta (#FF00FF)
-    sclWebFuchsia: TSCColor = (Value: $FFFF00FF);   // 델파이 clWebFuchsia (#FF00FF)
-    sclWebDarkMagenta: TSCColor = (Value: $FF8B008B);   // 델파이 clWebDarkMagenta (#8B008B)
-    sclWebMediumVioletRed: TSCColor = (Value: $FFC71585);   // 델파이 clWebMediumVioletRed (#C71585)
-    sclWebPaleVioletRed: TSCColor = (Value: $FFDB7093);   // 델파이 clWebPaleVioletRed (#DB7093)
-    sclWebBlueViolet: TSCColor = (Value: $FF8A2BE2);   // 델파이 clWebBlueViolet (#8A2BE2)
-    sclWebMediumOrchid: TSCColor = (Value: $FFBA55D3);   // 델파이 clWebMediumOrchid (#BA55D3)
-    sclWebMediumPurple: TSCColor = (Value: $FF9370DB);   // 델파이 clWebMediumPurple (#9370DB)
-    sclWebPurple: TSCColor = (Value: $FF800080);   // 델파이 clWebPurple (#800080)
-    sclWebDeepPink: TSCColor = (Value: $FFFF1493);   // 델파이 clWebDeepPink (#FF1493)
-    sclWebLightPink: TSCColor = (Value: $FFFFB6C1);   // 델파이 clWebLightPink (#FFB6C1)
-    sclWebViolet: TSCColor = (Value: $FFEE82EE);   // 델파이 clWebViolet (#EE82EE)
-    sclWebOrchid: TSCColor = (Value: $FFDA70D6);   // 델파이 clWebOrchid (#DA70D6)
-    sclWebPlum: TSCColor = (Value: $FFDDA0DD);   // 델파이 clWebPlum (#DDA0DD)
-    sclWebThistle: TSCColor = (Value: $FFD8BFD8);   // 델파이 clWebThistle (#D8BFD8)
-    sclWebHotPink: TSCColor = (Value: $FFFF69B4);   // 델파이 clWebHotPink (#FF69B4)
-    sclWebPink: TSCColor = (Value: $FFFFC0CB);   // 델파이 clWebPink (#FFC0CB)
-    sclWebLightSteelBlue: TSCColor = (Value: $FFB0C4DE);   // 델파이 clWebLightSteelBlue (#B0C4DE)
-    sclWebMediumSlateBlue: TSCColor = (Value: $FF7B68EE);   // 델파이 clWebMediumSlateBlue (#7B68EE)
-    sclWebLightSlateGray: TSCColor = (Value: $FF778899);   // 델파이 clWebLightSlateGray (#778899)
-    sclWebWhite: TSCColor = (Value: $FFFFFFFF);   // 델파이 clWebWhite (#FFFFFF)
-    sclWebLightgrey: TSCColor = (Value: $FFD3D3D3);   // 델파이 clWebLightgrey (#D3D3D3)
-    sclWebGray: TSCColor = (Value: $FF808080);   // 델파이 clWebGray (#808080)
-    sclWebSteelBlue: TSCColor = (Value: $FF4682B4);   // 델파이 clWebSteelBlue (#4682B4)
-    sclWebSlateBlue: TSCColor = (Value: $FF6A5ACD);   // 델파이 clWebSlateBlue (#6A5ACD)
-    sclWebSlateGray: TSCColor = (Value: $FF708090);   // 델파이 clWebSlateGray (#708090)
-    sclWebWhiteSmoke: TSCColor = (Value: $FFF5F5F5);   // 델파이 clWebWhiteSmoke (#F5F5F5)
-    sclWebSilver: TSCColor = (Value: $FFC0C0C0);   // 델파이 clWebSilver (#C0C0C0)
-    sclWebDimGray: TSCColor = (Value: $FF696969);   // 델파이 clWebDimGray (#696969)
-    sclWebMistyRose: TSCColor = (Value: $FFFFE4E1);   // 델파이 clWebMistyRose (#FFE4E1)
-    sclWebDarkSlateBlue: TSCColor = (Value: $FF483D8B);   // 델파이 clWebDarkSlateBlue (#483D8B)
-    sclWebDarkSlategray: TSCColor = (Value: $FF2F4F4F);   // 델파이 clWebDarkSlategray (#2F4F4F)
-    sclWebGainsboro: TSCColor = (Value: $FFDCDCDC);   // 델파이 clWebGainsboro (#DCDCDC)
-    sclWebDarkGray: TSCColor = (Value: $FFA9A9A9);   // 델파이 clWebDarkGray (#A9A9A9)
-    sclWebBlack: TSCColor = (Value: $FF000000);   // 델파이 clWebBlack (#000000)
+    argbWebSnow: TColorArgb = (Value: $FFFFFAFA);   // 델파이 clWebSnow (#FFFAFA)
+    argbWebFloralWhite: TColorArgb = (Value: $FFFFFAF0);   // 델파이 clWebFloralWhite (#FFFAF0)
+    argbWebLavenderBlush: TColorArgb = (Value: $FFFFF0F5);   // 델파이 clWebLavenderBlush (#FFF0F5)
+    argbWebOldLace: TColorArgb = (Value: $FFFDF5E6);   // 델파이 clWebOldLace (#FDF5E6)
+    argbWebIvory: TColorArgb = (Value: $FFFFFFF0);   // 델파이 clWebIvory (#FFFFF0)
+    argbWebCornSilk: TColorArgb = (Value: $FFFFF8DC);   // 델파이 clWebCornSilk (#FFF8DC)
+    argbWebBeige: TColorArgb = (Value: $FFF5F5DC);   // 델파이 clWebBeige (#F5F5DC)
+    argbWebAntiqueWhite: TColorArgb = (Value: $FFFAEBD7);   // 델파이 clWebAntiqueWhite (#FAEBD7)
+    argbWebWheat: TColorArgb = (Value: $FFF5DEB3);   // 델파이 clWebWheat (#F5DEB3)
+    argbWebAliceBlue: TColorArgb = (Value: $FFF0F8FF);   // 델파이 clWebAliceBlue (#F0F8FF)
+    argbWebGhostWhite: TColorArgb = (Value: $FFF8F8FF);   // 델파이 clWebGhostWhite (#F8F8FF)
+    argbWebLavender: TColorArgb = (Value: $FFE6E6FA);   // 델파이 clWebLavender (#E6E6FA)
+    argbWebSeashell: TColorArgb = (Value: $FFFFF5EE);   // 델파이 clWebSeashell (#FFF5EE)
+    argbWebLightYellow: TColorArgb = (Value: $FFFFFFE0);   // 델파이 clWebLightYellow (#FFFFE0)
+    argbWebPapayaWhip: TColorArgb = (Value: $FFFFEFD5);   // 델파이 clWebPapayaWhip (#FFEFD5)
+    argbWebNavajoWhite: TColorArgb = (Value: $FFFFDEAD);   // 델파이 clWebNavajoWhite (#FFDEAD)
+    argbWebMoccasin: TColorArgb = (Value: $FFFFE4B5);   // 델파이 clWebMoccasin (#FFE4B5)
+    argbWebBurlywood: TColorArgb = (Value: $FFDEB887);   // 델파이 clWebBurlywood (#DEB887)
+    argbWebAzure: TColorArgb = (Value: $FFF0FFFF);   // 델파이 clWebAzure (#F0FFFF)
+    argbWebMintcream: TColorArgb = (Value: $FFF5FFFA);   // 델파이 clWebMintcream (#F5FFFA)
+    argbWebHoneydew: TColorArgb = (Value: $FFF0FFF0);   // 델파이 clWebHoneydew (#F0FFF0)
+    argbWebLinen: TColorArgb = (Value: $FFFAF0E6);   // 델파이 clWebLinen (#FAF0E6)
+    argbWebLemonChiffon: TColorArgb = (Value: $FFFFFACD);   // 델파이 clWebLemonChiffon (#FFFACD)
+    argbWebBlanchedAlmond: TColorArgb = (Value: $FFFFEBCD);   // 델파이 clWebBlanchedAlmond (#FFEBCD)
+    argbWebBisque: TColorArgb = (Value: $FFFFE4C4);   // 델파이 clWebBisque (#FFE4C4)
+    argbWebPeachPuff: TColorArgb = (Value: $FFFFDAB9);   // 델파이 clWebPeachPuff (#FFDAB9)
+    argbWebTan: TColorArgb = (Value: $FFD2B48C);   // 델파이 clWebTan (#D2B48C)
+    argbWebYellow: TColorArgb = (Value: $FFFFFF00);   // 델파이 clWebYellow (#FFFF00)
+    argbWebDarkOrange: TColorArgb = (Value: $FFFF8C00);   // 델파이 clWebDarkOrange (#FF8C00)
+    argbWebRed: TColorArgb = (Value: $FFFF0000);   // 델파이 clWebRed (#FF0000)
+    argbWebDarkRed: TColorArgb = (Value: $FF8B0000);   // 델파이 clWebDarkRed (#8B0000)
+    argbWebMaroon: TColorArgb = (Value: $FF800000);   // 델파이 clWebMaroon (#800000)
+    argbWebIndianRed: TColorArgb = (Value: $FFCD5C5C);   // 델파이 clWebIndianRed (#CD5C5C)
+    argbWebSalmon: TColorArgb = (Value: $FFFA8072);   // 델파이 clWebSalmon (#FA8072)
+    argbWebCoral: TColorArgb = (Value: $FFFF7F50);   // 델파이 clWebCoral (#FF7F50)
+    argbWebGold: TColorArgb = (Value: $FFFFD700);   // 델파이 clWebGold (#FFD700)
+    argbWebTomato: TColorArgb = (Value: $FFFF6347);   // 델파이 clWebTomato (#FF6347)
+    argbWebCrimson: TColorArgb = (Value: $FFDC143C);   // 델파이 clWebCrimson (#DC143C)
+    argbWebBrown: TColorArgb = (Value: $FFA52A2A);   // 델파이 clWebBrown (#A52A2A)
+    argbWebChocolate: TColorArgb = (Value: $FFD2691E);   // 델파이 clWebChocolate (#D2691E)
+    argbWebSandyBrown: TColorArgb = (Value: $FFF4A460);   // 델파이 clWebSandyBrown (#F4A460)
+    argbWebLightSalmon: TColorArgb = (Value: $FFFFA07A);   // 델파이 clWebLightSalmon (#FFA07A)
+    argbWebLightCoral: TColorArgb = (Value: $FFF08080);   // 델파이 clWebLightCoral (#F08080)
+    argbWebOrange: TColorArgb = (Value: $FFFFA500);   // 델파이 clWebOrange (#FFA500)
+    argbWebOrangeRed: TColorArgb = (Value: $FFFF4500);   // 델파이 clWebOrangeRed (#FF4500)
+    argbWebFirebrick: TColorArgb = (Value: $FFB22222);   // 델파이 clWebFirebrick (#B22222)
+    argbWebSaddleBrown: TColorArgb = (Value: $FF8B4513);   // 델파이 clWebSaddleBrown (#8B4513)
+    argbWebSienna: TColorArgb = (Value: $FFA0522D);   // 델파이 clWebSienna (#A0522D)
+    argbWebPeru: TColorArgb = (Value: $FFCD853F);   // 델파이 clWebPeru (#CD853F)
+    argbWebDarkSalmon: TColorArgb = (Value: $FFE9967A);   // 델파이 clWebDarkSalmon (#E9967A)
+    argbWebRosyBrown: TColorArgb = (Value: $FFBC8F8F);   // 델파이 clWebRosyBrown (#BC8F8F)
+    argbWebPaleGoldenrod: TColorArgb = (Value: $FFEEE8AA);   // 델파이 clWebPaleGoldenrod (#EEE8AA)
+    argbWebLightGoldenrodYellow: TColorArgb = (Value: $FFFAFAD2);   // 델파이 clWebLightGoldenrodYellow (#FAFAD2)
+    argbWebOlive: TColorArgb = (Value: $FF808000);   // 델파이 clWebOlive (#808000)
+    argbWebForestGreen: TColorArgb = (Value: $FF228B22);   // 델파이 clWebForestGreen (#228B22)
+    argbWebGreenYellow: TColorArgb = (Value: $FFADFF2F);   // 델파이 clWebGreenYellow (#ADFF2F)
+    argbWebChartreuse: TColorArgb = (Value: $FF7FFF00);   // 델파이 clWebChartreuse (#7FFF00)
+    argbWebLightGreen: TColorArgb = (Value: $FF90EE90);   // 델파이 clWebLightGreen (#90EE90)
+    argbWebAquamarine: TColorArgb = (Value: $FF7FFFD4);   // 델파이 clWebAquamarine (#7FFFD4)
+    argbWebSeaGreen: TColorArgb = (Value: $FF2E8B57);   // 델파이 clWebSeaGreen (#2E8B57)
+    argbWebGoldenRod: TColorArgb = (Value: $FFDAA520);   // 델파이 clWebGoldenRod (#DAA520)
+    argbWebKhaki: TColorArgb = (Value: $FFF0E68C);   // 델파이 clWebKhaki (#F0E68C)
+    argbWebOliveDrab: TColorArgb = (Value: $FF6B8E23);   // 델파이 clWebOliveDrab (#6B8E23)
+    argbWebGreen: TColorArgb = (Value: $FF008000);   // 델파이 clWebGreen (#008000)
+    argbWebYellowGreen: TColorArgb = (Value: $FF9ACD32);   // 델파이 clWebYellowGreen (#9ACD32)
+    argbWebLawnGreen: TColorArgb = (Value: $FF7CFC00);   // 델파이 clWebLawnGreen (#7CFC00)
+    argbWebPaleGreen: TColorArgb = (Value: $FF98FB98);   // 델파이 clWebPaleGreen (#98FB98)
+    argbWebMediumAquamarine: TColorArgb = (Value: $FF66CDAA);   // 델파이 clWebMediumAquamarine (#66CDAA)
+    argbWebMediumSeaGreen: TColorArgb = (Value: $FF3CB371);   // 델파이 clWebMediumSeaGreen (#3CB371)
+    argbWebDarkGoldenRod: TColorArgb = (Value: $FFB8860B);   // 델파이 clWebDarkGoldenRod (#B8860B)
+    argbWebDarkKhaki: TColorArgb = (Value: $FFBDB76B);   // 델파이 clWebDarkKhaki (#BDB76B)
+    argbWebDarkOliveGreen: TColorArgb = (Value: $FF556B2F);   // 델파이 clWebDarkOliveGreen (#556B2F)
+    argbWebDarkgreen: TColorArgb = (Value: $FF006400);   // 델파이 clWebDarkgreen (#006400)
+    argbWebLimeGreen: TColorArgb = (Value: $FF32CD32);   // 델파이 clWebLimeGreen (#32CD32)
+    argbWebLime: TColorArgb = (Value: $FF00FF00);   // 델파이 clWebLime (#00FF00)
+    argbWebSpringGreen: TColorArgb = (Value: $FF00FF7F);   // 델파이 clWebSpringGreen (#00FF7F)
+    argbWebMediumSpringGreen: TColorArgb = (Value: $FF00FA9A);   // 델파이 clWebMediumSpringGreen (#00FA9A)
+    argbWebDarkSeaGreen: TColorArgb = (Value: $FF8FBC8F);   // 델파이 clWebDarkSeaGreen (#8FBC8F)
+    argbWebLightSeaGreen: TColorArgb = (Value: $FF20B2AA);   // 델파이 clWebLightSeaGreen (#20B2AA)
+    argbWebPaleTurquoise: TColorArgb = (Value: $FFAFEEEE);   // 델파이 clWebPaleTurquoise (#AFEEEE)
+    argbWebLightCyan: TColorArgb = (Value: $FFE0FFFF);   // 델파이 clWebLightCyan (#E0FFFF)
+    argbWebLightBlue: TColorArgb = (Value: $FFADD8E6);   // 델파이 clWebLightBlue (#ADD8E6)
+    argbWebLightSkyBlue: TColorArgb = (Value: $FF87CEFA);   // 델파이 clWebLightSkyBlue (#87CEFA)
+    argbWebCornFlowerBlue: TColorArgb = (Value: $FF6495ED);   // 델파이 clWebCornFlowerBlue (#6495ED)
+    argbWebDarkBlue: TColorArgb = (Value: $FF00008B);   // 델파이 clWebDarkBlue (#00008B)
+    argbWebIndigo: TColorArgb = (Value: $FF4B0082);   // 델파이 clWebIndigo (#4B0082)
+    argbWebMediumTurquoise: TColorArgb = (Value: $FF48D1CC);   // 델파이 clWebMediumTurquoise (#48D1CC)
+    argbWebTurquoise: TColorArgb = (Value: $FF40E0D0);   // 델파이 clWebTurquoise (#40E0D0)
+    argbWebCyan: TColorArgb = (Value: $FF00FFFF);   // 델파이 clWebCyan (#00FFFF)
+    argbWebAqua: TColorArgb = (Value: $FF00FFFF);   // 델파이 clWebAqua (#00FFFF)
+    argbWebPowderBlue: TColorArgb = (Value: $FFB0E0E6);   // 델파이 clWebPowderBlue (#B0E0E6)
+    argbWebSkyBlue: TColorArgb = (Value: $FF87CEEB);   // 델파이 clWebSkyBlue (#87CEEB)
+    argbWebRoyalBlue: TColorArgb = (Value: $FF4169E1);   // 델파이 clWebRoyalBlue (#4169E1)
+    argbWebMediumBlue: TColorArgb = (Value: $FF0000CD);   // 델파이 clWebMediumBlue (#0000CD)
+    argbWebMidnightBlue: TColorArgb = (Value: $FF191970);   // 델파이 clWebMidnightBlue (#191970)
+    argbWebDarkTurquoise: TColorArgb = (Value: $FF00CED1);   // 델파이 clWebDarkTurquoise (#00CED1)
+    argbWebCadetBlue: TColorArgb = (Value: $FF5F9EA0);   // 델파이 clWebCadetBlue (#5F9EA0)
+    argbWebDarkCyan: TColorArgb = (Value: $FF008B8B);   // 델파이 clWebDarkCyan (#008B8B)
+    argbWebTeal: TColorArgb = (Value: $FF008080);   // 델파이 clWebTeal (#008080)
+    argbWebDeepskyBlue: TColorArgb = (Value: $FF00BFFF);   // 델파이 clWebDeepskyBlue (#00BFFF)
+    argbWebDodgerBlue: TColorArgb = (Value: $FF1E90FF);   // 델파이 clWebDodgerBlue (#1E90FF)
+    argbWebBlue: TColorArgb = (Value: $FF0000FF);   // 델파이 clWebBlue (#0000FF)
+    argbWebNavy: TColorArgb = (Value: $FF000080);   // 델파이 clWebNavy (#000080)
+    argbWebDarkViolet: TColorArgb = (Value: $FF9400D3);   // 델파이 clWebDarkViolet (#9400D3)
+    argbWebDarkOrchid: TColorArgb = (Value: $FF9932CC);   // 델파이 clWebDarkOrchid (#9932CC)
+    argbWebMagenta: TColorArgb = (Value: $FFFF00FF);   // 델파이 clWebMagenta (#FF00FF)
+    argbWebFuchsia: TColorArgb = (Value: $FFFF00FF);   // 델파이 clWebFuchsia (#FF00FF)
+    argbWebDarkMagenta: TColorArgb = (Value: $FF8B008B);   // 델파이 clWebDarkMagenta (#8B008B)
+    argbWebMediumVioletRed: TColorArgb = (Value: $FFC71585);   // 델파이 clWebMediumVioletRed (#C71585)
+    argbWebPaleVioletRed: TColorArgb = (Value: $FFDB7093);   // 델파이 clWebPaleVioletRed (#DB7093)
+    argbWebBlueViolet: TColorArgb = (Value: $FF8A2BE2);   // 델파이 clWebBlueViolet (#8A2BE2)
+    argbWebMediumOrchid: TColorArgb = (Value: $FFBA55D3);   // 델파이 clWebMediumOrchid (#BA55D3)
+    argbWebMediumPurple: TColorArgb = (Value: $FF9370DB);   // 델파이 clWebMediumPurple (#9370DB)
+    argbWebPurple: TColorArgb = (Value: $FF800080);   // 델파이 clWebPurple (#800080)
+    argbWebDeepPink: TColorArgb = (Value: $FFFF1493);   // 델파이 clWebDeepPink (#FF1493)
+    argbWebLightPink: TColorArgb = (Value: $FFFFB6C1);   // 델파이 clWebLightPink (#FFB6C1)
+    argbWebViolet: TColorArgb = (Value: $FFEE82EE);   // 델파이 clWebViolet (#EE82EE)
+    argbWebOrchid: TColorArgb = (Value: $FFDA70D6);   // 델파이 clWebOrchid (#DA70D6)
+    argbWebPlum: TColorArgb = (Value: $FFDDA0DD);   // 델파이 clWebPlum (#DDA0DD)
+    argbWebThistle: TColorArgb = (Value: $FFD8BFD8);   // 델파이 clWebThistle (#D8BFD8)
+    argbWebHotPink: TColorArgb = (Value: $FFFF69B4);   // 델파이 clWebHotPink (#FF69B4)
+    argbWebPink: TColorArgb = (Value: $FFFFC0CB);   // 델파이 clWebPink (#FFC0CB)
+    argbWebLightSteelBlue: TColorArgb = (Value: $FFB0C4DE);   // 델파이 clWebLightSteelBlue (#B0C4DE)
+    argbWebMediumSlateBlue: TColorArgb = (Value: $FF7B68EE);   // 델파이 clWebMediumSlateBlue (#7B68EE)
+    argbWebLightSlateGray: TColorArgb = (Value: $FF778899);   // 델파이 clWebLightSlateGray (#778899)
+    argbWebWhite: TColorArgb = (Value: $FFFFFFFF);   // 델파이 clWebWhite (#FFFFFF)
+    argbWebLightgrey: TColorArgb = (Value: $FFD3D3D3);   // 델파이 clWebLightgrey (#D3D3D3)
+    argbWebGray: TColorArgb = (Value: $FF808080);   // 델파이 clWebGray (#808080)
+    argbWebSteelBlue: TColorArgb = (Value: $FF4682B4);   // 델파이 clWebSteelBlue (#4682B4)
+    argbWebSlateBlue: TColorArgb = (Value: $FF6A5ACD);   // 델파이 clWebSlateBlue (#6A5ACD)
+    argbWebSlateGray: TColorArgb = (Value: $FF708090);   // 델파이 clWebSlateGray (#708090)
+    argbWebWhiteSmoke: TColorArgb = (Value: $FFF5F5F5);   // 델파이 clWebWhiteSmoke (#F5F5F5)
+    argbWebSilver: TColorArgb = (Value: $FFC0C0C0);   // 델파이 clWebSilver (#C0C0C0)
+    argbWebDimGray: TColorArgb = (Value: $FF696969);   // 델파이 clWebDimGray (#696969)
+    argbWebMistyRose: TColorArgb = (Value: $FFFFE4E1);   // 델파이 clWebMistyRose (#FFE4E1)
+    argbWebDarkSlateBlue: TColorArgb = (Value: $FF483D8B);   // 델파이 clWebDarkSlateBlue (#483D8B)
+    argbWebDarkSlategray: TColorArgb = (Value: $FF2F4F4F);   // 델파이 clWebDarkSlategray (#2F4F4F)
+    argbWebGainsboro: TColorArgb = (Value: $FFDCDCDC);   // 델파이 clWebGainsboro (#DCDCDC)
+    argbWebDarkGray: TColorArgb = (Value: $FFA9A9A9);   // 델파이 clWebDarkGray (#A9A9A9)
+    argbWebBlack: TColorArgb = (Value: $FF000000);   // 델파이 clWebBlack (#000000)
 
 type
-  /// <summary>텍스트 가로 정렬 기준점.</summary>
-  TSCTextAlign = (
-    staLeft,
-    staCenter,
-    staRight
-  );
-
   /// <summary>텍스트 세로 정렬 기준점.</summary>
   /// <remarks>
   ///   주의: <b>이것이 있어야 <c>Vcl.StdCtrls</c> 가 끌려 들어오지 않는다</b>.
@@ -358,7 +351,7 @@ type
   ///   닿게 된다.
   ///   주의: <b>이름이 <c>TD2DTextLayout</c> 이 아닌 까닭</b>: 그 이름은 <c>Vcl.Direct2D</c> 가
   ///   DirectWrite 레이아웃 <b>객체</b>에 이미 쓰고 있다. 두 유닛을 함께 uses 하는 곳이
-  ///   많아 충돌한다. 그래서 <c>TSCTextAlign</c>(가로)과 <b>짝</b>이 되는 이름을 골랐다.
+  ///   많아 충돌한다. 그래서 가로 정렬 <c>TAlignment</c> 과 <b>짝</b>이 되는 이름을 골랐다.
   /// </remarks>
   TVertAlign = (
     svaTop,
@@ -532,7 +525,7 @@ type
   ///   그림이 그럴듯해 보여서 눈으로 잘 안 걸린다.
   /// </remarks>
   TCanvasPixelFormat = (
-    /// <summary>B,G,R,A 4바이트 — 윈도 <c>pf32bit</c> 와 <c>TSCColor</c> 배열이 이 순서다.</summary>
+    /// <summary>B,G,R,A 4바이트 — 윈도 <c>pf32bit</c> 와 <c>TColorArgb</c> 배열이 이 순서다.</summary>
     /// <remarks>알파는 <b>곱하지 않은</b> 것으로 본다.</remarks>
     scpfBgra32,
     /// <summary>B,G,R,A 4바이트인데 색이 <b>이미 알파로 곱해진</b> 것(PBGRA).</summary>
@@ -564,17 +557,6 @@ type
   );
 
   TCanvasBase = class;
-
-  /// <summary>글꼴에 얹는 꾸밈.</summary>
-  TSCFontStyle = (
-    sfsBold,
-    sfsItalic,
-    sfsUnderline,
-    sfsStrikeOut
-  );
-
-  /// <summary>굵게·기울임·밑줄·취소선을 함께 지정할 수 있는 집합.</summary>
-  TSCFontStyles = set of TSCFontStyle;
 
   { ---- 상주 그리기 상태 ----
 
@@ -637,10 +619,10 @@ type
     FUnderline: Boolean;
     function  GetName: string;
     function  GetSize: Single;
-    function  GetStyle: TSCFontStyles;
+    function  GetStyle: TFontStyles;
     procedure SetName(const AValue: string);
     procedure SetSize(const AValue: Single);
-    procedure SetStyle(const AValue: TSCFontStyles);
+    procedure SetStyle(const AValue: TFontStyles);
   public
     constructor Create(const ACanvas: TCanvasBase);
 
@@ -660,7 +642,7 @@ type
     ///   <b>밑줄이 따라온다</b>. 네 가지를 한 번에 정하려면 <c>SetFont</c> 가 아니라
     ///   <b>이 프로퍼티</b>에 대입한다.</para>
     /// </remarks>
-    property Style: TSCFontStyles read GetStyle write SetStyle;
+    property Style: TFontStyles read GetStyle write SetStyle;
   end;
 
   /// <summary><see cref="TCanvasBase.PushState"/> 가 담아 두는 상주 그리기 상태 한 벌.</summary>
@@ -670,7 +652,7 @@ type
     FontColor: TColor;
     FontName: string;
     FontSize: Single;
-    FontStyle: TSCFontStyles;
+    FontStyle: TFontStyles;
     PenColor: TColor;
     PenPos: TPoint;
     PenStroke: TStrokeStyle;
@@ -791,23 +773,23 @@ type
     /// <summary>그리기 종료. 미해제 클립은 구현이 방어적으로 정리한다.</summary>
     procedure EndDraw; virtual; abstract;
     /// <summary>전체 표면을 지정 색으로 채운다.</summary>
-    procedure Clear(const AColor: TSCColor); overload; virtual; abstract;
+    procedure Clear(const AColor: TColorArgb); overload; virtual; abstract;
 
     /// <summary>단색 사각형 채우기.</summary>
-    procedure FillRect(const ARect: TRectF; const AColor: TSCColor); overload; virtual; abstract;
+    procedure FillRect(const ARect: TRectF; const AColor: TColorArgb); overload; virtual; abstract;
     /// <summary>사각형 테두리만 그리기(채움 없음).</summary>
-    procedure StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single); virtual; abstract;
+    procedure StrokeRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single); virtual; abstract;
     /// <summary>직선 세그먼트.</summary>
-    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single); overload; virtual; abstract;
+    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TColorArgb; AWidth: Single); overload; virtual; abstract;
     /// <summary>단색 원 채우기.</summary>
-    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor); overload; virtual; abstract;
+    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TColorArgb); overload; virtual; abstract;
 
     /// <summary>사각형을 2색 선형 그라디언트로 채운다.</summary>
-    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor;
+    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TColorArgb;
       AVertical: Boolean = True); virtual; abstract;
     /// <summary>현재 경로를 2색 선형 그라디언트로 채운다.</summary>
     /// <param name="ABounds">그라디언트 축을 정하는 기준 사각형.</param>
-    procedure FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+    procedure FillPathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF;
       AVertical: Boolean = True); virtual; abstract;
 
     /// <summary>새 경로 시작(이전 경로 버퍼를 비운다).</summary>
@@ -823,15 +805,15 @@ type
     /// <summary>현재 서브패스를 닫는다.</summary>
     procedure ClosePath; virtual; abstract;
     /// <summary>현재 경로를 단색으로 채운다.</summary>
-    procedure FillPath(const AColor: TSCColor); virtual; abstract;
+    procedure FillPath(const AColor: TColorArgb); virtual; abstract;
     /// <summary>현재 경로를 단색으로 스트로크한다.</summary>
-    procedure StrokePath(const AColor: TSCColor; AWidth: Single); virtual; abstract;
+    procedure StrokePath(const AColor: TColorArgb; AWidth: Single); virtual; abstract;
     /// <summary>현재 경로를 2색 선형 그라디언트로 스트로크한다.</summary>
-    procedure StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+    procedure StrokePathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF;
       AVertical: Boolean; AWidth: Single); virtual; abstract;
     /// <summary>현재 경로를 파선/점선으로 스트로크한다.</summary>
     /// <param name="ADotted">True 면 점선, False 면 파선.</param>
-    procedure StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean); virtual; abstract;
+    procedure StrokePathDashed(const AColor: TColorArgb; AWidth: Single; ADotted: Boolean); virtual; abstract;
 
     { ---- 경로 조합 (위의 원시 기능으로 만든 구상 메서드 — 백엔드마다 구현하지 않는다) ---- }
 
@@ -877,8 +859,8 @@ type
     function  MeasureText(const AText: string): TSizeF; virtual; abstract;
     /// <summary>텍스트를 그린다. <c>AY</c> 는 <b>상단(top) 기준</b>이며 베이스라인이 아니다.</summary>
     /// <param name="AAngle">회전각(도). 0 이면 회전 없음.</param>
-    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor;
-      AAlign: TSCTextAlign = staLeft; AAngle: Single = 0); overload; virtual; abstract;
+    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TColorArgb;
+      AAlign: TAlignment = taLeftJustify; AAngle: Single = 0); overload; virtual; abstract;
 
     /// <summary>사각형 클립을 스택에 push.</summary>
     procedure PushClip(const ARect: TRectF); overload; virtual; abstract;
@@ -959,7 +941,7 @@ type
     ///   주의: 셀 하나가 곧 색인 격자(열지도·범례)에는 이쪽이 맞다 — SVG 백엔드가 셀마다
     ///   사각형을 내므로 사진에 쓰면 도형이 수백만 개가 된다.
     /// </remarks>
-    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>;
+    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TColorArgb>;
       AGridW, AGridH: Integer; ASmooth: Boolean); virtual; abstract;
 
     /// <summary>
@@ -1005,7 +987,7 @@ type
 
       주의: <b>왜 이식 가능한 계약에 VCL 색·좌표가 섞여 있나</b> — 리포트 엔진의 그리기
       코드가 <c>TD2DCanvas</c> 의 이 형태를 <b>211곳</b>에서 부른다. 그 계약을
-      <c>TCanvasBase</c> 로 넓히려면 둘 중 하나다: 호출부 211곳을 <c>TSCColor</c>·
+      <c>TCanvasBase</c> 로 넓히려면 둘 중 하나다: 호출부 211곳을 <c>TColorArgb</c>·
       <c>TRectF</c> 로 손수 옮기거나, 이 계층을 여기 두거나.
       앞쪽은 그리기 코드에서 색·좌표를 211번 바꾸는 일이라 <b>그럴듯하지만 다른 그림</b>이
       나올 자리가 211개 생긴다 — 그것을 기계로 잡을 방법이 없다.
@@ -1030,7 +1012,7 @@ type
     /// <param name="ARect">획의 중심선이 지나는 사각형.</param>
     /// <param name="AColor">선 색(알파 포함).</param>
     /// <param name="AWidth">선 굵기(디바이스 독립 픽셀).</param>
-    procedure DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single = 1.0); overload; virtual;
+    procedure DrawRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single = 1.0); overload; virtual;
     /// <summary>가로선.</summary>
     procedure DrawHLine(AX1, AX2, AY: Integer; AColor: TColor; AAlpha: Single = 1.0;
       AWidth: Single = 1.0); virtual;
@@ -1052,19 +1034,19 @@ type
     /// <param name="ARect">채울 사각형.</param>
     /// <param name="ARadius">모서리 반지름. 높이의 절반이면 알약 모양이 된다.</param>
     /// <param name="AColor">채울 색(알파 포함).</param>
-    procedure FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor); overload; virtual;
+    procedure FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb); overload; virtual;
     /// <summary>모서리가 둥근 사각형 테두리 — 실수 좌표판.</summary>
     /// <remarks>좌표를 <b>주어진 그대로</b> 쓴다(정수판의 반 획 인셋이 없다).</remarks>
     /// <param name="ARect">획의 중심선이 지나는 사각형.</param>
     /// <param name="ARadius">모서리 반지름.</param>
     /// <param name="AColor">선 색(알파 포함).</param>
     /// <param name="AWidth">선 굵기.</param>
-    procedure DrawRoundRectOutline(const ARect: TRectF; ARadius: Single; const AColor: TSCColor;
+    procedure DrawRoundRectOutline(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb;
       AWidth: Single = 1.0); overload; virtual;
     /// <summary>타원 채우기 — 실수 좌표판.</summary>
     /// <param name="ARect">타원에 외접하는 사각형.</param>
     /// <param name="AColor">채울 색(알파 포함).</param>
-    procedure FillEllipse(const ARect: TRectF; const AColor: TSCColor); overload; virtual;
+    procedure FillEllipse(const ARect: TRectF; const AColor: TColorArgb); overload; virtual;
     /// <summary>두 색 사이의 선형 그라디언트로 사각형 채우기.</summary>
     procedure FillGradientRect(const ARect: TRect; AFrom, ATo: TColor;
       AVertical: Boolean = True; AAlpha: Single = 1.0); overload; virtual;
@@ -1171,7 +1153,7 @@ type
     ///   (D2D·PDF·SVG 는 모두 그렇게 했다). 근사로 두는 자리가 생기면 <b>그 백엔드에서만</b>
     ///   선 모양이 달라지므로, 새 백엔드를 붙일 때 반드시 확인할 것.
     /// </remarks>
-    procedure StrokePathEx(const AColor: TSCColor; AWidth: Single;
+    procedure StrokePathEx(const AColor: TColorArgb; AWidth: Single;
       const AStroke: TStrokeStyle); virtual;
 
     /// <summary>선(VCL 색·정수 좌표).</summary>
@@ -1197,7 +1179,7 @@ type
     /// <param name="ARect">획의 중심선이 지나는 타원의 외접 사각형.</param>
     /// <param name="AColor">선 색(알파 포함).</param>
     /// <param name="AWidth">선 굵기.</param>
-    procedure DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single = 1.0); overload; virtual;
+    procedure DrawEllipse(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single = 1.0); overload; virtual;
     /// <summary><see cref="Brush"/> 로만 채운다(두르지 않는다).</summary>
     /// <remarks>색 인자가 없는 판은 <b>상주 상태</b>를 읽는다. <c>Brush.Visible</c> 이 False 면 아무것도 하지 않는다.</remarks>
     /// <param name="ARect">대상 사각형.</param>
@@ -1288,14 +1270,14 @@ function SCDashStroke(const ADashes: array of Single): TStrokeStyle;
 /// <param name="AColor">VCL 색(시스템 색 포함).</param>
 /// <param name="AAlpha">불투명도 0.0~1.0. 범위를 벗어나면 클램프한다.</param>
 /// <returns>ARGB 패킹 색.</returns>
-function SCToArgb(AColor: TColor; AAlpha: Single = 1.0): TSCColor;
+function SCToArgb(AColor: TColor; AAlpha: Single = 1.0): TColorArgb;
 
 /// <summary>이미 <c>$AARRGGBB</c> 로 패킹된 원시 값을 그대로 감싼다.
 ///   <b>VCL <c>TColor</c> 를 넘기면 안 된다</b> — 바이트 순서가 달라 색이 뒤집힌다.
 ///   <c>TColor</c> 에서 만들 때는 반드시 <see cref="SCToArgb"/> 를 쓸 것.</summary>
 /// <param name="AValue">ARGB 순으로 이미 패킹된 32비트 값.</param>
-/// <returns>같은 값을 담은 <c>TSCColor</c>.</returns>
-function SCArgb(AValue: Cardinal): TSCColor;
+/// <returns>같은 값을 담은 <c>TColorArgb</c>.</returns>
+function SCArgb(AValue: Cardinal): TColorArgb;
 
 /// <summary>ARGB 패킹 색에서 VCL <c>TColor</c> 와 알파를 되돌린다.
 ///   손실 방향이므로 <b>캔버스 경계에서는 쓰지 말고</b>, 기존 VCL API 와
@@ -1303,7 +1285,7 @@ function SCArgb(AValue: Cardinal): TSCColor;
 /// <param name="AArgb">ARGB 패킹 색.</param>
 /// <param name="AAlpha">추출된 불투명도 0.0~1.0.</param>
 /// <returns>알파를 제거한 VCL 색.</returns>
-function SCFromArgb(AArgb: TSCColor; out AAlpha: Single): TColor;
+function SCFromArgb(AArgb: TColorArgb; out AAlpha: Single): TColor;
 
 implementation
 
@@ -1321,7 +1303,7 @@ const
   // WCAG 상 흑/백과의 대비가 같아지는 상대 휘도 분기점 sqrt(1.05*0.05)-0.05 ≈ 0.179.
   LUMINANCE_DARK_PIVOT = 0.179;
 
-{$REGION 'TSCColor helpers'}
+{$REGION 'TColorArgb helpers'}
 // 0.0~1.0 로 클램프한다.
 function ClampF01(const AValue: Single): Single;
 begin
@@ -1416,36 +1398,36 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCColor'}
-class function TSCColor.FromColor(AColor: TColor): TSCColor;
+{$REGION 'TColorArgb'}
+class function TColorArgb.FromColor(AColor: TColor): TColorArgb;
 begin
   // 시스템 색(clWindow 등)은 상위 바이트가 인덱스라 ColorToRGB 로 실제 RGB 로 해석한다.
   var LRgb := Cardinal(ColorToRGB(AColor));
-  Result := TSCColor.FromARGB(255, LRgb and $FF, (LRgb shr 8) and $FF, (LRgb shr 16) and $FF);
+  Result := TColorArgb.FromARGB(255, LRgb and $FF, (LRgb shr 8) and $FF, (LRgb shr 16) and $FF);
 end;
 
-class function TSCColor.FromRGB(AR, AG, AB: Byte): TSCColor;
+class function TColorArgb.FromRGB(AR, AG, AB: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(255, AR, AG, AB);
+  Result := TColorArgb.FromARGB(255, AR, AG, AB);
 end;
 
-class function TSCColor.FromRGBA(AR, AG, AB, AA: Byte): TSCColor;
+class function TColorArgb.FromRGBA(AR, AG, AB, AA: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(AA, AR, AG, AB);
+  Result := TColorArgb.FromARGB(AA, AR, AG, AB);
 end;
 
-class function TSCColor.FromARGB(AA, AR, AG, AB: Byte): TSCColor;
+class function TColorArgb.FromARGB(AA, AR, AG, AB: Byte): TColorArgb;
 begin
   Result.Value := (Cardinal(AA) shl 24) or (Cardinal(AR) shl 16) or
     (Cardinal(AG) shl 8) or Cardinal(AB);
 end;
 
-class function TSCColor.FromValue(AValue: Cardinal): TSCColor;
+class function TColorArgb.FromValue(AValue: Cardinal): TColorArgb;
 begin
   Result.Value := AValue;
 end;
 
-class function TSCColor.FromHSV(AH, ASat, AV: Single; AAlpha: Byte): TSCColor;
+class function TColorArgb.FromHSV(AH, ASat, AV: Single; AAlpha: Byte): TColorArgb;
 begin
   var LH := AH - Floor(AH / 360.0) * 360.0;   // 0~360 으로 감싼다.
   var LS := ClampF01(ASat);
@@ -1492,13 +1474,13 @@ begin
     end;
   end;
 
-  Result := TSCColor.FromARGB(AAlpha,
+  Result := TColorArgb.FromARGB(AAlpha,
     ClampByte(Round((LR + LM) * 255.0)),
     ClampByte(Round((LG + LM) * 255.0)),
     ClampByte(Round((LB + LM) * 255.0)));
 end;
 
-class function TSCColor.FromHSL(AH, ASat, AL: Single; AAlpha: Byte): TSCColor;
+class function TColorArgb.FromHSL(AH, ASat, AL: Single; AAlpha: Byte): TColorArgb;
 begin
   var LH := AH - Floor(AH / 360.0) * 360.0;
   var LS := ClampF01(ASat);
@@ -1545,13 +1527,13 @@ begin
     end;
   end;
 
-  Result := TSCColor.FromARGB(AAlpha,
+  Result := TColorArgb.FromARGB(AAlpha,
     ClampByte(Round((LR + LM) * 255.0)),
     ClampByte(Round((LG + LM) * 255.0)),
     ClampByte(Round((LB + LM) * 255.0)));
 end;
 
-class function TSCColor.FromHex(const AHex: string): TSCColor;
+class function TColorArgb.FromHex(const AHex: string): TColorArgb;
 begin
   var LHex := AHex.Trim;
   if LHex.StartsWith('#') then
@@ -1602,72 +1584,72 @@ begin
   end;
 end;
 
-class function TSCColor.FromGray(AGray: Byte; AAlpha: Byte): TSCColor;
+class function TColorArgb.FromGray(AGray: Byte; AAlpha: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(AAlpha, AGray, AGray, AGray);
+  Result := TColorArgb.FromARGB(AAlpha, AGray, AGray, AGray);
 end;
 
-class function TSCColor.Transparent: TSCColor;
+class function TColorArgb.Transparent: TColorArgb;
 begin
   Result.Value := $00000000;
 end;
 
-class function TSCColor.White: TSCColor;
+class function TColorArgb.White: TColorArgb;
 begin
   Result.Value := $FFFFFFFF;
 end;
 
-class function TSCColor.Black: TSCColor;
+class function TColorArgb.Black: TColorArgb;
 begin
   Result.Value := $FF000000;
 end;
 
-function TSCColor.A: Byte;
+function TColorArgb.A: Byte;
 begin
   Result := (Value shr 24) and $FF;
 end;
 
-function TSCColor.R: Byte;
+function TColorArgb.R: Byte;
 begin
   Result := (Value shr 16) and $FF;
 end;
 
-function TSCColor.G: Byte;
+function TColorArgb.G: Byte;
 begin
   Result := (Value shr 8) and $FF;
 end;
 
-function TSCColor.B: Byte;
+function TColorArgb.B: Byte;
 begin
   Result := Value and $FF;
 end;
 
-function TSCColor.AlphaF: Single;
+function TColorArgb.AlphaF: Single;
 begin
   Result := A / 255;
 end;
 
-function TSCColor.RedF: Single;
+function TColorArgb.RedF: Single;
 begin
   Result := R / 255;
 end;
 
-function TSCColor.GreenF: Single;
+function TColorArgb.GreenF: Single;
 begin
   Result := G / 255;
 end;
 
-function TSCColor.BlueF: Single;
+function TColorArgb.BlueF: Single;
 begin
   Result := B / 255;
 end;
 
-function TSCColor.ToColor: TColor;
+function TColorArgb.ToColor: TColor;
 begin
   Result := TColor(R or (G shl 8) or (B shl 16));   // ARGB → BGR
 end;
 
-function TSCColor.ToHex(AWithAlpha: Boolean): string;
+function TColorArgb.ToHex(AWithAlpha: Boolean): string;
 begin
   if AWithAlpha then
   begin
@@ -1679,7 +1661,7 @@ begin
   end;
 end;
 
-procedure TSCColor.ToHSV(out AH, ASat, AV: Single);
+procedure TColorArgb.ToHSV(out AH, ASat, AV: Single);
 begin
   var LR := RedF;
   var LG := GreenF;
@@ -1702,7 +1684,7 @@ begin
   AH := HueFromRGB(LR, LG, LB, LMax, LDelta);
 end;
 
-procedure TSCColor.ToHSL(out AH, ASat, AL: Single);
+procedure TColorArgb.ToHSL(out AH, ASat, AL: Single);
 begin
   var LR := RedF;
   var LG := GreenF;
@@ -1725,108 +1707,108 @@ begin
   AH := HueFromRGB(LR, LG, LB, LMax, LDelta);
 end;
 
-function TSCColor.WithAlpha(AAlpha: Byte): TSCColor;
+function TColorArgb.WithAlpha(AAlpha: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(AAlpha, R, G, B);
+  Result := TColorArgb.FromARGB(AAlpha, R, G, B);
 end;
 
-function TSCColor.WithAlphaF(AAlpha: Single): TSCColor;
+function TColorArgb.WithAlphaF(AAlpha: Single): TColorArgb;
 begin
   Result := WithAlpha(ClampByte(Round(ClampF01(AAlpha) * 255.0)));
 end;
 
-function TSCColor.WithOpacity(AOpacity: Single): TSCColor;
+function TColorArgb.WithOpacity(AOpacity: Single): TColorArgb;
 begin
   Result := WithAlphaF(AOpacity);
 end;
 
-function TSCColor.WithRed(AValue: Byte): TSCColor;
+function TColorArgb.WithRed(AValue: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(A, AValue, G, B);
+  Result := TColorArgb.FromARGB(A, AValue, G, B);
 end;
 
-function TSCColor.WithGreen(AValue: Byte): TSCColor;
+function TColorArgb.WithGreen(AValue: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(A, R, AValue, B);
+  Result := TColorArgb.FromARGB(A, R, AValue, B);
 end;
 
-function TSCColor.WithBlue(AValue: Byte): TSCColor;
+function TColorArgb.WithBlue(AValue: Byte): TColorArgb;
 begin
-  Result := TSCColor.FromARGB(A, R, G, AValue);
+  Result := TColorArgb.FromARGB(A, R, G, AValue);
 end;
 
-function TSCColor.Lighten(AAmount: Single): TSCColor;
-begin
-  var LH: Single;
-  var LS: Single;
-  var LL: Single;
-  ToHSL(LH, LS, LL);
-  Result := TSCColor.FromHSL(LH, LS, ClampF01(LL + AAmount), A);
-end;
-
-function TSCColor.Darken(AAmount: Single): TSCColor;
+function TColorArgb.Lighten(AAmount: Single): TColorArgb;
 begin
   var LH: Single;
   var LS: Single;
   var LL: Single;
   ToHSL(LH, LS, LL);
-  Result := TSCColor.FromHSL(LH, LS, ClampF01(LL - AAmount), A);
+  Result := TColorArgb.FromHSL(LH, LS, ClampF01(LL + AAmount), A);
 end;
 
-function TSCColor.Saturate(AAmount: Single): TSCColor;
+function TColorArgb.Darken(AAmount: Single): TColorArgb;
 begin
   var LH: Single;
   var LS: Single;
   var LL: Single;
   ToHSL(LH, LS, LL);
-  Result := TSCColor.FromHSL(LH, ClampF01(LS + AAmount), LL, A);
+  Result := TColorArgb.FromHSL(LH, LS, ClampF01(LL - AAmount), A);
 end;
 
-function TSCColor.Desaturate(AAmount: Single): TSCColor;
+function TColorArgb.Saturate(AAmount: Single): TColorArgb;
 begin
   var LH: Single;
   var LS: Single;
   var LL: Single;
   ToHSL(LH, LS, LL);
-  Result := TSCColor.FromHSL(LH, ClampF01(LS - AAmount), LL, A);
+  Result := TColorArgb.FromHSL(LH, ClampF01(LS + AAmount), LL, A);
 end;
 
-function TSCColor.Grayscale: TSCColor;
+function TColorArgb.Desaturate(AAmount: Single): TColorArgb;
+begin
+  var LH: Single;
+  var LS: Single;
+  var LL: Single;
+  ToHSL(LH, LS, LL);
+  Result := TColorArgb.FromHSL(LH, ClampF01(LS - AAmount), LL, A);
+end;
+
+function TColorArgb.Grayscale: TColorArgb;
 begin
   var LGray := ClampByte(Round(0.2126 * R + 0.7152 * G + 0.0722 * B));
-  Result := TSCColor.FromARGB(A, LGray, LGray, LGray);
+  Result := TColorArgb.FromARGB(A, LGray, LGray, LGray);
 end;
 
-function TSCColor.Invert: TSCColor;
+function TColorArgb.Invert: TColorArgb;
 begin
-  Result := TSCColor.FromARGB(A, 255 - R, 255 - G, 255 - B);
+  Result := TColorArgb.FromARGB(A, 255 - R, 255 - G, 255 - B);
 end;
 
-function TSCColor.Premultiply: TSCColor;
+function TColorArgb.Premultiply: TColorArgb;
 begin
   var LA := AlphaF;
-  Result := TSCColor.FromARGB(A,
+  Result := TColorArgb.FromARGB(A,
     ClampByte(Round(R * LA)),
     ClampByte(Round(G * LA)),
     ClampByte(Round(B * LA)));
 end;
 
-function TSCColor.Blend(const AOther: TSCColor; AT: Single): TSCColor;
+function TColorArgb.Blend(const AOther: TColorArgb; AT: Single): TColorArgb;
 begin
   var LT := ClampF01(AT);
-  Result := TSCColor.FromARGB(
+  Result := TColorArgb.FromARGB(
     ClampByte(Round(A + (AOther.A - A) * LT)),
     ClampByte(Round(R + (AOther.R - R) * LT)),
     ClampByte(Round(G + (AOther.G - G) * LT)),
     ClampByte(Round(B + (AOther.B - B) * LT)));
 end;
 
-function TSCColor.Mix(const AOther: TSCColor; AT: Single): TSCColor;
+function TColorArgb.Mix(const AOther: TColorArgb; AT: Single): TColorArgb;
 begin
   Result := Blend(AOther, AT);
 end;
 
-function TSCColor.AlphaBlend(const AOver: TSCColor): TSCColor;
+function TColorArgb.AlphaBlend(const AOver: TColorArgb): TColorArgb;
 begin
   var LoA := AOver.AlphaF;
   var LsA := AlphaF;
@@ -1837,36 +1819,36 @@ begin
     Exit;
   end;
 
-  Result := TSCColor.FromARGB(
+  Result := TColorArgb.FromARGB(
     ClampByte(Round(LoutA * 255.0)),
     ClampByte(Round((AOver.R * LoA + R * LsA * (1.0 - LoA)) / LoutA)),
     ClampByte(Round((AOver.G * LoA + G * LsA * (1.0 - LoA)) / LoutA)),
     ClampByte(Round((AOver.B * LoA + B * LsA * (1.0 - LoA)) / LoutA)));
 end;
 
-function TSCColor.Over(const ABg: TSCColor): TSCColor;
+function TColorArgb.Over(const ABg: TColorArgb): TColorArgb;
 begin
   Result := ABg.AlphaBlend(Self);
 end;
 
-function TSCColor.Luminance: Single;
+function TColorArgb.Luminance: Single;
 begin
   Result := 0.2126 * SrgbToLinear(RedF) +
     0.7152 * SrgbToLinear(GreenF) +
     0.0722 * SrgbToLinear(BlueF);
 end;
 
-function TSCColor.IsDark: Boolean;
+function TColorArgb.IsDark: Boolean;
 begin
   Result := Luminance < LUMINANCE_DARK_PIVOT;
 end;
 
-function TSCColor.IsLight: Boolean;
+function TColorArgb.IsLight: Boolean;
 begin
   Result := not IsDark;
 end;
 
-function TSCColor.ContrastRatio(const AOther: TSCColor): Single;
+function TColorArgb.ContrastRatio(const AOther: TColorArgb): Single;
 begin
   var L1 := Luminance;
   var L2 := AOther.Luminance;
@@ -1880,17 +1862,17 @@ begin
   Result := (L1 + 0.05) / (L2 + 0.05);
 end;
 
-function TSCColor.Equals(const AOther: TSCColor): Boolean;
+function TColorArgb.Equals(const AOther: TColorArgb): Boolean;
 begin
   Result := Value = AOther.Value;
 end;
 
-class operator TSCColor.Equal(const ALeft, ARight: TSCColor): Boolean;
+class operator TColorArgb.Equal(const ALeft, ARight: TColorArgb): Boolean;
 begin
   Result := ALeft.Value = ARight.Value;
 end;
 
-class operator TSCColor.NotEqual(const ALeft, ARight: TSCColor): Boolean;
+class operator TColorArgb.NotEqual(const ALeft, ARight: TColorArgb): Boolean;
 begin
   Result := ALeft.Value <> ARight.Value;
 end;
@@ -2240,11 +2222,11 @@ begin
 end;
 
 { 정지점 배열의 처음·끝 색을 뽑는다. 비었으면 검정 두 개. }
-procedure EdgeStops(const AStops: TArray<TGradientStop>; out AFrom, ATo: TSCColor);
+procedure EdgeStops(const AStops: TArray<TGradientStop>; out AFrom, ATo: TColorArgb);
 begin
   if Length(AStops) = 0 then
   begin
-    AFrom := TSCColor.FromColor(clBlack);
+    AFrom := TColorArgb.FromColor(clBlack);
     ATo := AFrom;
 
     Exit;
@@ -2257,8 +2239,8 @@ end;
 procedure TCanvasBase.FillGradientRectPoints(const ARect: TRect;
   const AStops: TArray<TGradientStop>; const AStart, AEnd: TPoint);
 begin
-  var LFrom: TSCColor;
-  var LTo: TSCColor;
+  var LFrom: TColorArgb;
+  var LTo: TColorArgb;
   EdgeStops(AStops, LFrom, LTo);
 
   { 주의: 축이 세로에 가까운지 가로에 가까운지로만 나눈다 — 계약의 그라디언트가 그 둘뿐이다.
@@ -2280,8 +2262,8 @@ procedure TCanvasBase.FillRadialGradientEx(const ARect: TRect;
   const AStops: TArray<TGradientStop>; const ACenter: TPoint;
   ARadiusX, ARadiusY: Single);
 begin
-  var LFrom: TSCColor;
-  var LTo: TSCColor;
+  var LFrom: TColorArgb;
+  var LTo: TColorArgb;
   EdgeStops(AStops, LFrom, LTo);
 
   { 계약에 방사형이 없다 — 세로 선형으로 근사한다(선언부 주의: 참조). }
@@ -2398,7 +2380,7 @@ begin
   Result := False;
 end;
 
-procedure TCanvasBase.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+procedure TCanvasBase.StrokePathEx(const AColor: TColorArgb; AWidth: Single;
   const AStroke: TStrokeStyle);
 begin
   if Length(AStroke.DashPattern) = 0 then
@@ -2476,31 +2458,31 @@ begin
   FillPath(SCToArgb(AColor, AAlpha));
 end;
 
-procedure TCanvasBase.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TCanvasBase.DrawRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 begin
   StrokeRect(ARect, AColor, AWidth);
 end;
 
-procedure TCanvasBase.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
+procedure TCanvasBase.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TColorArgb);
 begin
   SCPathRoundRect(Self, ARect, ARadius);
   FillPath(AColor);
 end;
 
 procedure TCanvasBase.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
-  const AColor: TSCColor; AWidth: Single);
+  const AColor: TColorArgb; AWidth: Single);
 begin
   SCPathRoundRect(Self, ARect, ARadius);
   StrokePath(AColor, AWidth);
 end;
 
-procedure TCanvasBase.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
+procedure TCanvasBase.FillEllipse(const ARect: TRectF; const AColor: TColorArgb);
 begin
   SCPathEllipse(Self, ARect);
   FillPath(AColor);
 end;
 
-procedure TCanvasBase.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TCanvasBase.DrawEllipse(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 begin
   SCPathEllipse(Self, ARect);
   StrokePath(AColor, AWidth);
@@ -2832,9 +2814,9 @@ begin
   if LState.FontName <> '' then
   begin
     SetFont(LState.FontName, LState.FontSize,
-      sfsBold in LState.FontStyle, sfsItalic in LState.FontStyle);
-    FFont.FUnderline := sfsUnderline in LState.FontStyle;
-    FFont.FStrikeOut := sfsStrikeOut in LState.FontStyle;
+      fsBold in LState.FontStyle, fsItalic in LState.FontStyle);
+    FFont.FUnderline := fsUnderline in LState.FontStyle;
+    FFont.FStrikeOut := fsStrikeOut in LState.FontStyle;
   end;
 end;
 
@@ -2973,7 +2955,7 @@ begin
   DrawText(AText, AX, AY, FFont.Color);
 
   var LStyle := FFont.Style;
-  if (LStyle * [sfsUnderline, sfsStrikeOut]) = [] then
+  if (LStyle * [fsUnderline, fsStrikeOut]) = [] then
   begin
     Exit;
   end;
@@ -2984,13 +2966,13 @@ begin
   var LWidth := Ceil(MeasureText(AText).cx);
   var LBaseline := AY + LMetrics.Ascent;
 
-  if sfsUnderline in LStyle then
+  if fsUnderline in LStyle then
   begin
     var LY := Round(LBaseline + LMetrics.UnderlinePosition);
     DrawHLine(AX, AX + LWidth, LY, FFont.Color, 1.0, Max(1, LMetrics.UnderlineThickness));
   end;
 
-  if sfsStrikeOut in LStyle then
+  if fsStrikeOut in LStyle then
   begin
     var LY := Round(LBaseline - LMetrics.StrikethroughPosition);
     DrawHLine(AX, AX + LWidth, LY, FFont.Color, 1.0, Max(1, LMetrics.StrikethroughThickness));
@@ -3045,28 +3027,28 @@ begin
   Result := FCanvas.FontSize;
 end;
 
-function TCanvasFont.GetStyle: TSCFontStyles;
+function TCanvasFont.GetStyle: TFontStyles;
 begin
   Result := [];
 
   if FCanvas.FontBold then
   begin
-    Include(Result, sfsBold);
+    Include(Result, fsBold);
   end;
 
   if FCanvas.FontItalic then
   begin
-    Include(Result, sfsItalic);
+    Include(Result, fsItalic);
   end;
 
   if FUnderline then
   begin
-    Include(Result, sfsUnderline);
+    Include(Result, fsUnderline);
   end;
 
   if FStrikeOut then
   begin
-    Include(Result, sfsStrikeOut);
+    Include(Result, fsStrikeOut);
   end;
 end;
 
@@ -3080,11 +3062,11 @@ begin
   FCanvas.SetFont(GetName, AValue, FCanvas.FontBold, FCanvas.FontItalic);
 end;
 
-procedure TCanvasFont.SetStyle(const AValue: TSCFontStyles);
+procedure TCanvasFont.SetStyle(const AValue: TFontStyles);
 begin
-  FUnderline := sfsUnderline in AValue;
-  FStrikeOut := sfsStrikeOut in AValue;
-  FCanvas.SetFont(GetName, GetSize, sfsBold in AValue, sfsItalic in AValue);
+  FUnderline := fsUnderline in AValue;
+  FStrikeOut := fsStrikeOut in AValue;
+  FCanvas.SetFont(GetName, GetSize, fsBold in AValue, fsItalic in AValue);
 end;
 {$ENDREGION}
 
@@ -3157,12 +3139,12 @@ begin
 end;
 {$ENDREGION}
 
-function SCArgb(AValue: Cardinal): TSCColor;
+function SCArgb(AValue: Cardinal): TColorArgb;
 begin
   Result.Value := AValue;
 end;
 
-function SCToArgb(AColor: TColor; AAlpha: Single): TSCColor;
+function SCToArgb(AColor: TColor; AAlpha: Single): TColorArgb;
 begin
   // 시스템 색(clBtnFace 등)은 상위 바이트가 팔레트 인덱스라 그대로 쓰면 안 된다.
   var LRgb := Cardinal(ColorToRGB(AColor));
@@ -3176,7 +3158,7 @@ begin
   Result.Value := (LA shl 24) or (LR shl 16) or (LG shl 8) or LB;
 end;
 
-function SCFromArgb(AArgb: TSCColor; out AAlpha: Single): TColor;
+function SCFromArgb(AArgb: TColorArgb; out AAlpha: Single): TColor;
 begin
   AAlpha := AArgb.AlphaF;
   Result := AArgb.ToColor;

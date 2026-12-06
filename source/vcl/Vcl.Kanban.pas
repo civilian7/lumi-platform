@@ -3672,12 +3672,12 @@ begin
   for var C := LFirst to LLast do
   begin
     var LX := APage.ContentRect.Left + (C - LFirst) * PRINT_COL_W;
-    ACanvas.DrawText(FColumns[C].Caption, LX + PRINT_PAD, LY, TSCColor.FromColor(clBlack));
+    ACanvas.DrawText(FColumns[C].Caption, LX + PRINT_PAD, LY, TColorArgb.FromColor(clBlack));
   end;
 
   LY := LY + PRINT_ROW_H;
   ACanvas.DrawLine(APage.ContentRect.Left, LY - 2, APage.ContentRect.Right, LY - 2,
-    TSCColor.FromColor(clBlack), 0.7);
+    TColorArgb.FromColor(clBlack), 0.7);
 
   { 레인마다 — 레인 이름을 한 줄 적고 그 아래에 카드 제목을 나열한다.
     주의: 종이에서는 카드를 상자로 그리지 않고 <b>목록</b>으로 편다 — 화면 배치를 그대로 옮기면
@@ -3692,7 +3692,7 @@ begin
       end;
 
       ACanvas.DrawText(FLanes[L].Caption, APage.ContentRect.Left, LY,
-        TSCColor.FromColor(clGray));
+        TColorArgb.FromColor(clGray));
       LY := LY + PRINT_ROW_H;
     end;
 
@@ -3719,7 +3719,7 @@ begin
 
         var LX := APage.ContentRect.Left + (C - LFirst) * PRINT_COL_W;
         ACanvas.DrawText(LCards[LRow].Caption, LX + PRINT_PAD, LY,
-          TSCColor.FromColor(clBlack));
+          TColorArgb.FromColor(clBlack));
       end;
 
       if LMore then

@@ -395,7 +395,7 @@ begin
       end;
     end;
 
-    var LColor := TSCColor.FromColor(FFontColor);
+    var LColor := TColorArgb.FromColor(FFontColor);
     if LRot = 0 then
     begin
       FLayout.DrawTo(ACanvas, ARect.Left, ARect.Top + LOffsetY, LColor);
@@ -529,7 +529,7 @@ begin
 
     if LRun.HasColor then
     begin
-      FLayout.SetRunColor(LRun.Start, LRun.Length, TSCColor.FromColor(LRun.Color));
+      FLayout.SetRunColor(LRun.Start, LRun.Length, TColorArgb.FromColor(LRun.Color));
     end;
   end;
 

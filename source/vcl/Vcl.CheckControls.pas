@@ -443,7 +443,7 @@ type
     /// <summary>
     ///   테두리 서술자 — 표시 여부·모양(사각/둥근)·모서리 반지름·굵기·색·선 종류(실선/파선/점선/
     ///   이중선/홈/그림자 …). 다른 SC 컨트롤의 <c>Border</c> 와 같은 <see cref="TBorder"/> 다.
-    ///   <c>TitleStyle = gtsNone</c> + <c>Border.Style = sbsDashed</c> + <c>Border.Shape = bscRounded</c>
+    ///   <c>TitleStyle = gtsNone</c> + <c>Border.Style = blsDashed</c> + <c>Border.Shape = bscRounded</c>
     ///   이면 제목 없는 둥근 점선 상자가 된다. <c>gtsEmbedded</c> 에서는 캡션이 윗선을 끊는 자리가
     ///   유지되고, <c>gtsDivider</c> 에서는 테두리를 그리지 않는다(<c>Visible</c> 과 무관).
     ///   색이 <c>clNone</c>(기본)이면 스타일시트·테마 <c>border</c> 를 따른다.
@@ -838,7 +838,7 @@ begin
       { 주의: 기본(실선 1px)이면 가는 점선 초점 사각으로 그린다 — 키보드로 옮겨 다닐 때 "여기"임을 알리는
         표식이지 테두리가 아니다. 실선은 입력칸 테두리와 같은 무게라 눈에 띄지 않는다.
         앱이 FocusBorder.Style 을 바꿨으면 그대로 따른다. }
-      if (FFocusBorder.Style = sbsSolid) and (FFocusBorder.Width <= 1) then
+      if (FFocusBorder.Style = blsSolid) and (FFocusBorder.Width <= 1) then
       begin
         D2D.DrawFocusRect(LFocusRect, LFbCol, 0.85);
       end
@@ -1294,7 +1294,7 @@ begin
 
     var LFocusRect := Rect(LCircle + LGap - 2, 1, Width - 1, Height - 1);
     { 기본(실선 1px)이면 가는 점선 초점 사각 — 체크박스와 같은 규칙(그쪽 주석 참조). }
-    if (FFocusBorder.Style = sbsSolid) and (FFocusBorder.Width <= 1) then
+    if (FFocusBorder.Style = blsSolid) and (FFocusBorder.Width <= 1) then
     begin
       D2D.DrawFocusRect(LFocusRect, LFbCol, 0.85);
     end

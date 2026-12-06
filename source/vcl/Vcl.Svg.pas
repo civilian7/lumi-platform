@@ -481,12 +481,12 @@ type
     { 현재 경로를 d 속성 문자열로. 비어 있으면 빈 문자열(호출부가 그리기를 건너뛴다). }
     function  PathData: string;
     { ARGB → SVG 색/불투명도를 담은 스타일. 채움용/스트로크용을 구분해서 만든다. }
-    function  FillStyle(const AColor: TSCColor): TSvgStyle;
-    function  StrokeStyle(const AColor: TSCColor; AWidth: Single;
+    function  FillStyle(const AColor: TColorArgb): TSvgStyle;
+    function  StrokeStyle(const AColor: TColorArgb; AWidth: Single;
       const ADashArray: string = ''): TSvgStyle;
-    function  ColorText(const AColor: TSCColor): string;
+    function  ColorText(const AColor: TColorArgb): string;
     { 2색 선형 그라디언트를 defs 에 등록하고 'url(#id)' 를 돌려준다. }
-    function  GradientRef(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+    function  GradientRef(const AColor1, AColor2: TColorArgb; const ABounds: TRectF;
       AVertical: Boolean): string;
     { PathArc 한 조각을 d 버퍼에 덧붙인다. }
     procedure AppendArc(ACx, ACy, AR, AStart, ASweep: Single);
@@ -505,21 +505,21 @@ type
     procedure EndDraw; override;
     /// <summary>문서 크기의 사각형을 지정 색으로 덧그린다.</summary>
     /// <remarks>주의: 이미 누적된 도형은 버퍼에 남는다.</remarks>
-    procedure Clear(const AColor: TSCColor); override;
+    procedure Clear(const AColor: TColorArgb); override;
 
     /// <summary>지정한 사각형 내부를 색과 알파를 적용해 채운다.</summary>
-    procedure FillRect(const ARect: TRectF; const AColor: TSCColor); override;
+    procedure FillRect(const ARect: TRectF; const AColor: TColorArgb); override;
     /// <summary>사각형의 테두리만 지정한 색과 굵기로 그린다.</summary>
-    procedure StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single); override;
+    procedure StrokeRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single); override;
     /// <summary>두 좌표를 지정한 색과 굵기의 선분으로 잇는다.</summary>
-    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single); override;
+    procedure DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TColorArgb; AWidth: Single); override;
     /// <summary>중심과 반지름으로 정한 원의 내부를 지정 색으로 채운다.</summary>
-    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor); override;
+    procedure FillCircle(ACX, ACY, AR: Single; const AColor: TColorArgb); override;
     /// <summary>사각형을 두 색의 선형 그라디언트로 채우고, 사각형의 경계 좌표에서 그라디언트 축을 정한다.</summary>
     /// <param name="AVertical">True 면 위에서 아래로, False 면 왼쪽에서 오른쪽으로 축을 잡는다.</param>
-    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor; AVertical: Boolean = True); override;
+    procedure FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TColorArgb; AVertical: Boolean = True); override;
     /// <summary>현재 경로를 두 색의 선형 그라디언트로 채운다. 그라디언트 축의 좌표는 <c>ABounds</c> 에서 구한다.</summary>
-    procedure FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean = True); override;
+    procedure FillPathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean = True); override;
     /// <summary>누적한 경로 명령을 비워 새 경로를 시작한다.</summary>
     procedure BeginPath; override;
     /// <summary>선을 긋지 않고 지정 좌표에서 새 서브패스를 시작한다.</summary>
@@ -534,14 +534,14 @@ type
     /// <summary>현재 서브패스의 끝점과 시작점을 이어 닫는다.</summary>
     procedure ClosePath; override;
     /// <summary>현재 경로가 비어 있지 않으면 지정 색으로 내부를 채운다. 경로는 버퍼에 남는다.</summary>
-    procedure FillPath(const AColor: TSCColor); override;
+    procedure FillPath(const AColor: TColorArgb); override;
     /// <summary>현재 경로의 선만 지정한 색과 굵기의 실선으로 그린다.</summary>
-    procedure StrokePath(const AColor: TSCColor; AWidth: Single); override;
+    procedure StrokePath(const AColor: TColorArgb; AWidth: Single); override;
     /// <summary>현재 경로의 선을 두 색의 선형 그라디언트로 그린다. 그라디언트 축의 좌표는 <c>ABounds</c> 에서 구한다.</summary>
-    procedure StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean; AWidth: Single); override;
+    procedure StrokePathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean; AWidth: Single); override;
     /// <summary>현재 경로에 고정 길이의 점선 또는 파선을 그린다.</summary>
     /// <param name="ADotted">True 면 1·3, False 면 6·4의 선·간격을 SVG 사용자 단위로 적용한다.</param>
-    procedure StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean); override;
+    procedure StrokePathDashed(const AColor: TColorArgb; AWidth: Single; ADotted: Boolean); override;
     /// <summary>이후 텍스트 출력과 측정에 쓸 글꼴 이름, 크기(pt), 굵게·기울임 설정을 저장한다.</summary>
     procedure SetFont(const AFamily: string; ASize: Single; ABold: Boolean = False; AItalic: Boolean = False); override;
 
@@ -562,7 +562,7 @@ type
     function  MeasureText(const AText: string): TSizeF; override;
     /// <summary>현재 글꼴로 텍스트를 그린다. <c>AX</c> 는 가로 정렬 기준, <c>AY</c> 는 텍스트 상단이다.</summary>
     /// <param name="AAngle">정렬 기준점 <c>(AX, AY)</c> 을 중심으로 시계 방향으로 회전할 각도(도 단위).</param>
-    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor; AAlign: TSCTextAlign = staLeft; AAngle: Single = 0); override;
+    procedure DrawText(const AText: string; AX, AY: Single; const AColor: TColorArgb; AAlign: TAlignment = taLeftJustify; AAngle: Single = 0); override;
     /// <summary>이후 그리기를 지정 사각형으로 제한하는 SVG 그룹을 연다.</summary>
     procedure PushClip(const ARect: TRectF); override;
     /// <summary>이후 그리기를 현재 경로로 제한하는 SVG 그룹을 연다.</summary>
@@ -572,7 +572,7 @@ type
     procedure PopClip; override;
     /// <summary>현재 경로에 선 굵기의 배수로 지정한 대시 패턴을 적용한다. 패턴이 비어 있으면 실선으로 그린다.</summary>
     /// <remarks>주의: 대시 오프셋, 선 끝과 이음새 모양, 마이터 한계는 적용하지 않는다.</remarks>
-    procedure StrokePathEx(const AColor: TSCColor; AWidth: Single;
+    procedure StrokePathEx(const AColor: TColorArgb; AWidth: Single;
       const AStroke: TStrokeStyle); override;
     /// <summary>이후 그리기에 지정한 아핀 변환을 적용하는 SVG 그룹을 연다.</summary>
     /// <remarks>주의: 클립과 변환은 같은 그룹 스택을 쓰므로 연 순서의 역순으로 닫는다.</remarks>
@@ -590,7 +590,7 @@ type
       AOpacity: Single = 1.0; ASmooth: Boolean = True); override;
     /// <summary>대상 사각형을 격자로 나누고 행 우선으로 받은 각 픽셀을 사각형으로 그린다.</summary>
     /// <remarks><c>ASmooth</c> 는 적용하지 않는다. 격자 크기가 양수가 아니거나 색 배열이 셀 수보다 짧으면 그리지 않는다.</remarks>
-    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean); override;
+    procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TColorArgb>; AGridW, AGridH: Integer; ASmooth: Boolean); override;
 
     /// <summary>누적된 마크업을 하나의 <c>&lt;svg&gt;</c> 문서 문자열로 조립해 반환한다.</summary>
     function  AsSvg: string;
@@ -1524,7 +1524,7 @@ begin
     end;
 
     try
-      LCanvas.Clear(TSCColor.Transparent);
+      LCanvas.Clear(TColorArgb.Transparent);
       LCanvas.DrawSvgPathGeometry(LGeometry, TRectF.Create(0, 0, ASize, ASize),
         FViewBoxW, FViewBoxH, FStrokeWidth, ColorToRGB(AColor), 1.0);
     finally
@@ -3050,7 +3050,7 @@ begin
     .Append(' ');
 end;
 
-procedure TSvgCanvas.Clear(const AColor: TSCColor);
+procedure TSvgCanvas.Clear(const AColor: TColorArgb);
 begin
   FillRect(RectF(0, 0, FWidth, FHeight), AColor);
 end;
@@ -3060,12 +3060,12 @@ begin
   FPath.Append('Z ');
 end;
 
-function TSvgCanvas.ColorText(const AColor: TSCColor): string;
+function TSvgCanvas.ColorText(const AColor: TColorArgb): string;
 begin
   Result := Format('rgb(%d,%d,%d)', [AColor.R, AColor.G, AColor.B]);
 end;
 
-procedure TSvgCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TColorArgb; AWidth: Single);
 begin
   FBuilder.AddLine(AX1, AY1, AX2, AY2, StrokeStyle(AColor, AWidth));
 end;
@@ -3313,7 +3313,7 @@ begin
     [ARect.Width, ARect.Height, ARect.Left, ARect.Top, LRender, LOpacity, LId, LId], TFormatSettings.Invariant));
 end;
 
-procedure TSvgCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean);
+procedure TSvgCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TColorArgb>; AGridW, AGridH: Integer; ASmooth: Boolean);
 begin
   if (AGridW <= 0) or (AGridH <= 0) or (Length(ARgba) < AGridW * AGridH) then
   begin
@@ -3334,9 +3334,9 @@ begin
   end;
 end;
 
-procedure TSvgCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor; AAlign: TSCTextAlign; AAngle: Single);
+procedure TSvgCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TColorArgb; AAlign: TAlignment; AAngle: Single);
 const
-  ANCHORS: array[TSCTextAlign] of TSvgTextAnchor = (taStart, taMiddle, taEnd);
+  ANCHORS: array[TAlignment] of TSvgTextAnchor = (taStart, taEnd, taMiddle);
 begin
   var LWeight := fwNormal;
   if FFontBold then
@@ -3373,12 +3373,12 @@ begin
   end;
 end;
 
-procedure TSvgCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
+procedure TSvgCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TColorArgb);
 begin
   FBuilder.AddCircle(ACX, ACY, AR, FillStyle(AColor));
 end;
 
-procedure TSvgCanvas.FillPath(const AColor: TSCColor);
+procedure TSvgCanvas.FillPath(const AColor: TColorArgb);
 begin
   var LData := PathData;
   if LData = '' then
@@ -3389,7 +3389,7 @@ begin
   FBuilder.AddPath(LData, FillStyle(AColor));
 end;
 
-procedure TSvgCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean);
+procedure TSvgCanvas.FillPathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean);
 begin
   var LData := PathData;
   if LData = '' then
@@ -3402,19 +3402,19 @@ begin
   FBuilder.AddPath(LData, LStyle);
 end;
 
-procedure TSvgCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
+procedure TSvgCanvas.FillRect(const ARect: TRectF; const AColor: TColorArgb);
 begin
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height, FillStyle(AColor));
 end;
 
-procedure TSvgCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor; AVertical: Boolean);
+procedure TSvgCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TColorArgb; AVertical: Boolean);
 begin
   var LStyle := TSvgStyle.Default;
   LStyle.Fill := GradientRef(AColor1, AColor2, ARect, AVertical);
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height, LStyle);
 end;
 
-function TSvgCanvas.FillStyle(const AColor: TSCColor): TSvgStyle;
+function TSvgCanvas.FillStyle(const AColor: TColorArgb): TSvgStyle;
 begin
   Result := TSvgStyle.Default;
   Result.Fill := ColorText(AColor);
@@ -3428,7 +3428,7 @@ begin
   Result := FFontSize * 96 / 72;
 end;
 
-function TSvgCanvas.GradientRef(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean): string;
+function TSvgCanvas.GradientRef(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean): string;
 begin
   var LX1 := ABounds.Left;
   var LY1 := ABounds.Top;
@@ -3587,7 +3587,7 @@ begin
   Result := FFontItalic;
 end;
 
-procedure TSvgCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.StrokePath(const AColor: TColorArgb; AWidth: Single);
 begin
   var LData := PathData;
   if LData = '' then
@@ -3598,7 +3598,7 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth));
 end;
 
-procedure TSvgCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
+procedure TSvgCanvas.StrokePathDashed(const AColor: TColorArgb; AWidth: Single; ADotted: Boolean);
 begin
   var LData := PathData;
   if LData = '' then
@@ -3615,7 +3615,7 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth, LDashes));
 end;
 
-procedure TSvgCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+procedure TSvgCanvas.StrokePathEx(const AColor: TColorArgb; AWidth: Single;
   const AStroke: TStrokeStyle);
 begin
   var LData := PathData;
@@ -3646,7 +3646,7 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth, LDashes));
 end;
 
-procedure TSvgCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean; AWidth: Single);
+procedure TSvgCanvas.StrokePathGradient(const AColor1, AColor2: TColorArgb; const ABounds: TRectF; AVertical: Boolean; AWidth: Single);
 begin
   var LData := PathData;
   if LData = '' then
@@ -3661,13 +3661,13 @@ begin
   FBuilder.AddPath(LData, LStyle);
 end;
 
-procedure TSvgCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.StrokeRect(const ARect: TRectF; const AColor: TColorArgb; AWidth: Single);
 begin
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height,
     StrokeStyle(AColor, AWidth));
 end;
 
-function TSvgCanvas.StrokeStyle(const AColor: TSCColor; AWidth: Single; const ADashArray: string): TSvgStyle;
+function TSvgCanvas.StrokeStyle(const AColor: TColorArgb; AWidth: Single; const ADashArray: string): TSvgStyle;
 begin
   Result := TSvgStyle.Default;
   Result.Fill := 'none';

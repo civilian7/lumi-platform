@@ -1117,7 +1117,7 @@ begin
   var LCenter := ARect.CenterPoint;
 
   ACanvas.DrawText(Text, LCenter.X + LHalfH * Sin(LRad), LCenter.Y - LHalfH * Cos(LRad),
-    SCToArgb(Color, Min(Max(Opacity, 0), 1)), staCenter, Angle);
+    SCToArgb(Color, Min(Max(Opacity, 0), 1)), taCenter, Angle);
 end;
 
 {$ENDREGION}
@@ -1344,7 +1344,7 @@ begin
 
     try
       { 종이는 흰색에서 시작한다. 투명으로 두면 프린터 DC 에 blit 할 때 배경이 검게 나온다. }
-      LCanvas.Clear(TSCColor.FromARGB($FF, $FF, $FF, $FF));
+      LCanvas.Clear(TColorArgb.FromARGB($FF, $FF, $FF, $FF));
       ADoc.PrintPage(LCanvas, APage);
 
       { 주의: 문서를 그린 <b>뒤</b>에 얹는다 — 먼저 그리면 본문에 덮여 보이지 않는다.
@@ -1963,7 +1963,7 @@ begin
       begin
         try
           { 종이는 흰색에서 시작한다 — 배경을 칠하지 않으면 뷰어마다 다르게 보인다. }
-          LCanvas.Clear(TSCColor.FromARGB($FF, $FF, $FF, $FF));
+          LCanvas.Clear(TColorArgb.FromARGB($FF, $FF, $FF, $FF));
 
           LPage.PageIndex := I;
           ADoc.PrintPage(LCanvas, LPage);

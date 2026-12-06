@@ -739,6 +739,11 @@ begin
     NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
     NonVisualBox.Checked := Shell.Options.ShowNonVisual;
     NonVisualBox.SetBounds(16, 134, 300, 24);
+    var PaletteBarBox := TCheckBox.Create(Dialog);
+    PaletteBarBox.Parent := Holder.Pages[0];
+    PaletteBarBox.Caption := SRes(@SOptionsPaletteBar);
+    PaletteBarBox.Checked := Shell.Options.PaletteBar;
+    PaletteBarBox.SetBounds(330, 134, 240, 24);
     var DesignSheetLabel := TLabel.Create(Dialog);
     DesignSheetLabel.Parent := Holder.Pages[0];
     DesignSheetLabel.Caption := SRes(@SOptionsDesignStyleSheet);
@@ -1361,6 +1366,7 @@ begin
     Shell.Options.ShowGrid := ShowGrid.Checked;
     Shell.Options.SnapLines := Snap.Checked;
     Shell.Options.ShowNonVisual := NonVisualBox.Checked;
+    Shell.Options.PaletteBar := PaletteBarBox.Checked;
     Shell.Options.DesignStyleSheet := Trim(DesignSheetBox.Text);
     for var Index := 0 to High(PluginBoxes) do
     begin

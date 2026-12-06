@@ -10,7 +10,7 @@ uses
   Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeDesignArea;
+  System.Consts.Core, IdeDesignArea, IdeToolPalette, IdePaletteBar;
 {$ENDREGION}
 
 type
@@ -51,6 +51,8 @@ type
       around the surface (the form at its own size). A control, not a window: the form is drawn by the IDE's
       window, so menus, lists and hints drop over it (GPUI's way) }
     Backdrop: TDesignBackdrop;
+    { d7studio's palette bar above it (Options.PaletteBar) }
+    PaletteBar: TIdePaletteBar;
     { a data module's design: no controls on it (its unit's class is a TDataModule) }
     IsDataModule: Boolean;
     { the form file's time when it was read or written: a later one is a change made outside the designer }
@@ -106,6 +108,12 @@ type
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
     procedure PlaceDesigns;
+    { the palette bars' events: the bar's design the one added to }
+    function DesignOfBar(ABar: TObject): TDesign;
+    procedure BarPick(ASender: TObject; AClass: TClass);
+    procedure BarPlace(ASender: TObject; AClass: TClass);
+    procedure BarPages(ASender: TObject; AX, AY: Integer);
+    procedure BarMenu(ASender: TObject; AX, AY: Integer);
     { the design's style sheet: Tools > Options' design style sheet with the project's app.css over it, for the
       SC controls on the form (the IDE's own look stays) }
     procedure ApplyDesignStyles(ADesign: TDesign);
@@ -158,7 +166,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.UITypes, System.TypInfo, Vcl.Styles, Vcl.Base.ExtCtrls, Vcl.IdeServices, Vcl.Buttons, Vcl.Lang,
-  Vcl.ListBox, IdeShell, IdeStrings, IdeMenus;
+  Vcl.ListBox, Vcl.Commands, IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
 type
@@ -230,6 +238,7 @@ begin
   Designed.Free;
   Surface.Free;
   Backdrop.Free;
+  PaletteBar.Free;
   TextEditor.Free;
   UndoTexts.Free;
   RedoTexts.Free;
@@ -656,6 +665,15 @@ begin
   Backdrop.Visible := False;
   Backdrop.Parent := Page;
   Result.Surface.Parent := Backdrop;
+  Result.PaletteBar := TIdePaletteBar.Create(nil);
+  Result.PaletteBar.Visible := False;
+  Result.PaletteBar.Parent := Page;
+  Result.PaletteBar.Palette := Shell.Palette;
+  Result.PaletteBar.OnPick := BarPick;
+  Result.PaletteBar.OnPlace := BarPlace;
+  Result.PaletteBar.OnDrop := PaletteDrop;
+  Result.PaletteBar.OnMenu := BarMenu;
+  Result.PaletteBar.OnPages := BarPages;
   { the sheet before the form's controls are made: they are drawn with it from the start }
   ApplyDesignStyles(Result);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
@@ -780,11 +798,26 @@ begin
     if (Open.Page <> Shell.Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
     begin
       Open.Backdrop.Visible := False;
+      if Assigned(Open.PaletteBar) then
+        Open.PaletteBar.Visible := False;
       Continue;
     end;
-    { over the whole tab, in front of its code }
-    Open.Backdrop.SetBounds(0, 0, Open.Page.Width, Open.Page.Height);
+    { over the whole tab, in front of its code; the palette bar along its top }
+    var BarHeight := 0;
+    if Assigned(Open.PaletteBar) then
+    begin
+      Open.PaletteBar.Visible := Shell.Options.PaletteBar;
+      if Shell.Options.PaletteBar then
+      begin
+        BarHeight := Open.PaletteBar.BarHeight;
+        Open.PaletteBar.SetBounds(0, 0, Open.Page.Width, BarHeight);
+        Open.PaletteBar.Refresh;
+      end;
+    end;
+    Open.Backdrop.SetBounds(0, BarHeight, Open.Page.Width, Open.Page.Height - BarHeight);
     Open.Backdrop.BringToFront;
+    if Assigned(Open.PaletteBar) and Open.PaletteBar.Visible then
+      Open.PaletteBar.BringToFront;
     Open.Backdrop.Visible := True;
     Open.Backdrop.PlaceSurface;
   end;
@@ -1239,6 +1272,98 @@ begin
     Shell.ShowPanelMenu(Panel, Point(AX, AY));
 end;
 
+function TIdeFormDesigner.DesignOfBar(ABar: TObject): TDesign;
+begin
+  Result := nil;
+  for var Open in Designs do
+    if Open.PaletteBar = ABar then
+      Exit(Open);
+end;
+
+procedure TIdeFormDesigner.BarPick(ASender: TObject; AClass: TClass);
+begin
+  var Design := DesignOfBar(ASender);
+  if Assigned(Design) then
+    LastDesign := Design;
+  PalettePick(ASender, AClass);
+end;
+
+procedure TIdeFormDesigner.BarPlace(ASender: TObject; AClass: TClass);
+begin
+  var Design := DesignOfBar(ASender);
+  if Assigned(Design) then
+    LastDesign := Design;
+  PalettePlace(ASender, AClass);
+end;
+
+{ the categories of a palette bar: a menu item that shows one (a function: each item its own name) }
+function BarPageItem(AMenu: TMenuItem; ABar: TIdePaletteBar; const APage: string): TMenuItem;
+begin
+  Result := AMenu.AddItem((if APage = ABar.Page then #$2713 + ' ' else '    ') + APage, procedure(ASender: TObject)
+    begin
+      ABar.Page := APage;
+    end);
+end;
+
+function BarPopupPageItem(APopup: TPopupMenu; ABar: TIdePaletteBar; const APage: string): TMenuItem;
+begin
+  Result := APopup.AddItem((if APage = ABar.Page then #$2713 + ' ' else '    ') + APage, procedure(ASender: TObject)
+    begin
+      ABar.Page := APage;
+    end);
+end;
+
+procedure TIdeFormDesigner.BarPages(ASender: TObject; AX, AY: Integer);
+begin
+  var Bar := TIdePaletteBar(ASender);
+  Bar.Refresh;
+  FreeAndNil(DesignPopup);
+  DesignPopup := TPopupMenu.Create(Shell);
+  for var PageName in Bar.Palette.PageNames do
+    if PageName <> TIdeToolPalette.TemplatesPage then
+      BarPopupPageItem(DesignPopup, Bar, PageName);
+  DesignPopup.Popup(AX, AY);
+end;
+
+procedure TIdeFormDesigner.BarMenu(ASender: TObject; AX, AY: Integer);
+begin
+  var Bar := TIdePaletteBar(ASender);
+  var Clicked := Bar.ItemAtClient(Bar.ScreenToClient(Point(AX, AY)).X, Bar.ScreenToClient(Point(AX, AY)).Y);
+  FreeAndNil(DesignPopup);
+  DesignPopup := TPopupMenu.Create(Shell);
+  var Popup := DesignPopup;
+  var Shell_ := Shell;
+  if Assigned(Clicked) then
+  begin
+    Popup.AddItem(SRes(@SMenuAddToForm), procedure(AItem: TObject)
+      begin
+        Shell_.Palette.Used(Clicked);
+        BarPlace(Bar, Clicked);
+      end);
+    Popup.AddItem(SRes(if Shell.Palette.IsFavorite(Clicked) then @SMenuRemoveFavorite else @SMenuAddFavorite),
+      procedure(AItem: TObject)
+      begin
+        Shell_.Palette.SetFavorite(Clicked, not Shell_.Palette.IsFavorite(Clicked));
+        PlaceDesigns;
+      end);
+    Popup.AddSeparator;
+  end;
+  var Jump := Popup.AddSubmenu(SRes(@SMenuJumpToCategory));
+  for var PageName in Bar.Palette.PageNames do
+    if PageName <> TIdeToolPalette.TemplatesPage then
+      BarPageItem(Jump, Bar, PageName);
+  Popup.AddItem(SRes(@SMenuHidePaletteBar), procedure(AItem: TObject)
+    begin
+      Shell_.Options.PaletteBar := False;
+      Shell_.Settings.SaveOptions;
+      PlaceDesigns;
+    end);
+  Popup.AddSeparator;
+  Popup.AddItem(SRes(@SMenuConfigurePalette), procedure(AItem: TObject) begin Shell_.ConfigurePalette; end);
+  Popup.AddItem(PlainCaption(SRes(@SCmdToolsOptions)), procedure(AItem: TObject) begin ExecuteCommand('tools.options'); end);
+  Popup.Popup(AX, AY);
+end;
+
 procedure TIdeFormDesigner.PalettePick(ASender: TObject; AClass: TClass);
 begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
@@ -1255,6 +1380,9 @@ begin
   for var Open in Designs do
     if Open.Designer = Sender then
     begin
+      { the component the bar picked is on the form now }
+      if Assigned(Open.PaletteBar) and (Open.Designer.PlaceClass = nil) then
+        Open.PaletteBar.ClearPick;
       Open.Modified := True;
       LastDesign := Open;
       { the text before this change, to undo (a hundred steps) }

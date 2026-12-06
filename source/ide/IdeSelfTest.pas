@@ -747,6 +747,29 @@ begin
       Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
         (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
       Design.Designer.DeleteSelected;
+      { the palette bar above the form: the category's components, the backdrop under it, a double click's add; a
+        favourite makes the Favorites category; hidden with the option }
+      var Bar := Design.PaletteBar;
+      var BarShown := Bar.Visible and (Bar.Height = Bar.BarHeight) and (Design.Backdrop.Top = Bar.Height);
+      var BarItems := string.Join(',', Bar.ItemNames);
+      Shell.FormDesigner.BarPlace(Bar, Vcl.Buttons.TButton);
+      var BarAdded := Design.Surface.FindComponent('Button1') <> nil;
+      Design.Designer.DeleteSelected;
+      Shell.Palette.SetFavorite(Vcl.Buttons.TButton, True);
+      Bar.Page := TIdeToolPalette.FavoritesPage;
+      var BarFavorites := string.Join(',', Bar.ItemNames);
+      Shell.Palette.SetFavorite(Vcl.Buttons.TButton, False);
+      Bar.Refresh;
+      var BarAfterFavorite := Bar.Page;
+      Shell.Options.PaletteBar := False;
+      Shell.FormDesigner.PlaceDesigns;
+      var BarHidden := not Bar.Visible and (Design.Backdrop.Top = 0);
+      Shell.Options.PaletteBar := True;
+      Shell.FormDesigner.PlaceDesigns;
+      Check('palette bar', BarShown and BarItems.StartsWith('TMenuBar,TPopupMenu,TLabel,TEdit') and BarAdded and
+        (BarFavorites = 'TButton') and (BarAfterFavorite = 'Standard') and BarHidden,
+        Format('shown %s items %s added %s favorites %s after %s hidden %s', [BoolToStr(BarShown, True), BarItems,
+        BoolToStr(BarAdded, True), BarFavorites, BarAfterFavorite, BoolToStr(BarHidden, True)]));
     end;
 
     { the terminal panel: a shell in the project folder (when sc_shell.dll is found: beside the IDE or on

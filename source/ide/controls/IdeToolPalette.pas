@@ -79,7 +79,6 @@ type
     procedure SetFavoritesText(const AValue: string);
     function GetHiddenText: string;
     procedure SetHiddenText(const AValue: string);
-    function IconFor(AClass: TClass): TSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
     function RowHeight: Integer;
@@ -119,6 +118,11 @@ type
     procedure FoldPage(const APage: string; AFolded: Boolean);
     { the pages (categories) in palette order, Favorites first when it has any }
     function PageNames: TArray<string>;
+    { a page's components in palette order (the Favorites page: the favourites), the hidden ones left out (the palette
+      bar shows them) }
+    function PageClasses(const APage: string): TArray<TClass>;
+    { a component's icon (nil: none - a letter tile) }
+    function IconFor(AClass: TClass): TSvgIcon;
     { Delphi's Jump to Category: the page unfolded, its row chosen and shown }
     procedure JumpToPage(const APage: string);
     function IsFavorite(AClass: TClass): Boolean;
@@ -538,6 +542,23 @@ begin
     FSelected := 0;
   SetContentSize(ClientWidth, FilterHeight + Length(FRows) * RowHeight);
   Invalidate;
+end;
+
+function TIdeToolPalette.PageClasses(const APage: string): TArray<TClass>;
+begin
+  Result := nil;
+  for var ItemClass in FClasses do
+  begin
+    if FHidden.IndexOf(ItemClass.ClassName) >= 0 then
+      Continue;
+    if APage = FavoritesPage then
+    begin
+      if FFavorites.IndexOf(ItemClass.ClassName) >= 0 then
+        Result := Result + [ItemClass];
+    end
+    else if FPages.IndexOf(#1 + ItemClass.ClassName + #1 + APage) >= 0 then
+      Result := Result + [ItemClass];
+  end;
 end;
 
 function TIdeToolPalette.PageNames: TArray<string>;

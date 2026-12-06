@@ -8707,6 +8707,8 @@ begin
     procedure(ASender: TObject)
     begin
       Palette.SetFavorite(Chosen, not Palette.IsFavorite(Chosen));
+      { the palette bars show the favourites too }
+      FormDesigner.PlaceDesigns;
     end).Enabled := Assigned(Chosen);
   APopup.AddSeparator;
   var Sorting := APopup.AddSubmenu(SRes(@SPaletteSort));

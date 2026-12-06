@@ -332,7 +332,8 @@ const
     40 이면 띠가 과하게 두껍다.
     주의: 문서 탭 줄(Vcl.PageControl 의 TAB_BAR_H=30)과 같게 둔다 — 옆에 나란히 서므로 2px 만
     달라도 아랫선이 어긋나 보인다. 한쪽을 바꾸면 다른 쪽도 바꾼다. }
-  SC_DOCK_CAPTION_HEIGHT = 30;
+  { the title strip: the 18-pixel buttons with 3 above and below (2026-12-07: 30 was too tall) }
+  SC_DOCK_CAPTION_HEIGHT = 24;
   /// <summary>캡션 버튼 한 변(96DPI 논리값).</summary>
   SC_DOCK_BUTTON_SIZE = 18;
 
@@ -1181,11 +1182,6 @@ procedure TDockPanel.DoPaintD2D(ACanvas: TD2DCanvas);
     begin
       LColorDefault := Theme('text');
     end;
-    { the active caption's accent: white glyphs }
-    if FActiveCaption and (FCaptionColor = clNone) then
-    begin
-      LColorDefault := TColor($FFFFFF);
-    end;
 
     var LColor: TColor;
     SCResolveColor(LBtnStyle.Fg, LColorDefault, LColor);
@@ -1219,15 +1215,22 @@ begin
   var LHeaderStyle := ResolvedPartStyle('header', ssNormal);
 
   var LCapBg := SCPickColor(LHeaderStyle.Bg, FCaptionColor);
-  var LCapBgAlpha: Single := 1.0;
+  var LActiveTint := False;
   if LCapBg = clNone then
   begin
     { 주의: 캡션 기본색은 dock.caption.bg 다 — tab.active(라이트에서 흰색)는 콘텐츠(흰 바탕)와
       같은 색이라 제목 띠가 사라져 패널 경계가 읽히지 않는다. }
-    LCapBg := if FActiveCaption then Theme('accent') else Theme('dock.caption.bg');
+    LCapBg := Theme('dock.caption.bg');
+    { the active panel: the accent laid thinly over the strip, its text and buttons as they are (2026-12-07: a
+      solid accent stood out too much) }
+    LActiveTint := FActiveCaption;
   end;
 
-  D2D.FillRect(LCap, LCapBg, LCapBgAlpha);
+  D2D.FillRect(LCap, LCapBg, 1.0);
+  if LActiveTint then
+  begin
+    D2D.FillRect(LCap, Theme('accent'), 0.16);
+  end;
 
   var LSepStyle := ResolvedPartStyle('separator', ssNormal);
   var LCapLine := SCPickColor(LSepStyle.BorderColor, FCaptionDividerColor);
@@ -1244,7 +1247,7 @@ begin
   var LCapFg := SCPickColor(LHeaderStyle.Fg, FCaptionFontColor);
   if LCapFg = clNone then
   begin
-    LCapFg := if FActiveCaption and (LCapBg = Theme('accent')) then TColor($FFFFFF) else Theme('text');
+    LCapFg := Theme('text');
   end;
 
   var LTitleLeft := LCap.Left + Scaled(8);

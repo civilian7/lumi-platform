@@ -2386,7 +2386,8 @@ begin
       SendMessageW(GErrorFramesBox, LVM_INSERTCOLUMNW, Column, LPARAM(@Info));
     end;
 
-    { a frame ErrorPlace wrote: "File N줄 (Routine)"; else (a symbol, an address) the whole text as the file's }
+    { a frame ErrorPlace wrote: "File N줄 (Routine)"; a module's: "MODULE.DLL: Symbol + $N" or "module.exe +$N" - the
+      module in the file's column, the rest in the routine's (user: in the file's column it was cut off) }
     var Row := 0;
     for var Line in string(GErrorFramesText).Split([sLineBreak]) do
     begin
@@ -2408,6 +2409,22 @@ begin
           Parts[0] := UnicodeString(Copy(Head, 1, LastSpace - 1));
           Parts[1] := UnicodeString(Copy(Number, 1, Digits));
           Parts[2] := UnicodeString(Copy(Line, Open + 2, Length(Line) - Open - 2));
+        end;
+      end;
+      if Parts[1] = '' then
+      begin
+        var Text := Trim(Line);
+        var Colon := Pos(': ', Text);
+        var Offset := Pos(' +$', Text);
+        if Colon > 0 then
+        begin
+          Parts[0] := UnicodeString(Copy(Text, 1, Colon - 1));
+          Parts[2] := UnicodeString(Trim(Copy(Text, Colon + 2, MaxInt)));
+        end
+        else if Offset > 0 then
+        begin
+          Parts[0] := UnicodeString(Copy(Text, 1, Offset - 1));
+          Parts[2] := UnicodeString(Trim(Copy(Text, Offset + 1, MaxInt)));
         end;
       end;
       var Item := Default(LVITEMW);

@@ -144,6 +144,8 @@ type
     property BaseClassName: string read FBaseClassName;
     { Component.Event=Handler, as the files say }
     property Events: TStringList read FEvents;
+    { the same, as the base forms alone say (an inherited form's handlers that are its ancestors') }
+    property BaseEvents: TStringList read FBaseEvents;
     { the components the base forms make }
     property InheritedNames: TArray<string> read FInheritedNames;
     property Diagnostics: TFormDiagnostics read FDiagnostics;

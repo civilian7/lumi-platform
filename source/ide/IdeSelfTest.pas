@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, System.ExceptionReport, System.Process;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.ExceptionReport, System.Process;
 {$ENDREGION}
 
 type
@@ -1668,6 +1668,48 @@ begin
       DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
       not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
       DetailsText);
+    { visual form inheritance: an event whose handler is the ancestor form's, double clicked - the form's own handler
+      of that name, beginning with inherited; }
+    var VfiFolder := TPath.Combine(ExtractFilePath(MainFile), 'vfi-check');
+    ForceDirectories(VfiFolder);
+    var VfiStage := 'files';
+    try
+      TFile.WriteAllText(TPath.Combine(VfiFolder, 'VfiBase.form'), 'format 1' + #10#10 + 'form VfiBase: TVfiBaseForm {' + #10 +
+        '  OkButton: TButton {' + #10 + '    Bounds = (16, 16, 96, 32)' + #10 + '    OnClick = OkButtonClick' + #10 + '  }' + #10 +
+        '}' + #10, TEncoding.UTF8);
+      TFile.WriteAllText(TPath.Combine(VfiFolder, 'VfiChild.form'), 'format 1' + #10#10 +
+        'form VfiChild: TVfiChildForm extends TVfiBaseForm {' + #10 + '}' + #10, TEncoding.UTF8);
+      TFile.WriteAllText(TPath.Combine(VfiFolder, 'VfiChild.pas'), 'unit VfiChild;' + #10#10 + 'interface' + #10#10 +
+        'uses' + #10 + '  VfiBase;' + #10#10 + 'type' + #10 + '  TVfiChildForm = class(TVfiBaseForm)' + #10 + '  private' + #10 +
+        '  public' + #10 + '  end;' + #10#10 + 'implementation' + #10#10 + 'end.' + #10, TEncoding.UTF8);
+      VfiStage := 'open';
+      Shell.OpenFile(TPath.Combine(VfiFolder, 'VfiChild.form'));
+      Pump;
+      var VfiDesign: TDesign := nil;
+      for var Open in Shell.FormDesigner.Designs do
+        if SameText(ExtractFileName(Open.FileName), 'VfiChild.form') then
+          VfiDesign := Open;
+      var VfiButton := if Assigned(VfiDesign) then VfiDesign.Designed.Root.FindComponent('OkButton') else nil;
+      VfiStage := 'handler';
+      if Assigned(VfiButton) then
+        Shell.CreateEventHandler(VfiDesign, VfiButton, 'OnClick');
+      var VfiUnit := Shell.UnitText(TPath.Combine(VfiFolder, 'VfiChild.pas')).Replace(#13, '');
+      var VfiSaved := if Assigned(VfiDesign) then VfiDesign.Designer.Save else '';
+      Check('visual form inheritance: the ancestor''s handler', Assigned(VfiButton) and
+        VfiUnit.Contains('procedure TVfiChildForm.OkButtonClick(Sender: TObject);' + #10 + 'begin' + #10 + '  inherited;' + #10 +
+        #10 + 'end;') and not VfiSaved.Contains('OnClick'), VfiUnit.Replace(#10, ' / '));
+      VfiStage := 'close';
+      { the unit's tab (the design on it) and any other of the folder's }
+      for var Index := Shell.Tabs.PageCount - 1 downto 0 do
+        if (Index < Shell.Tabs.PageCount) and Shell.Tabs.Pages[Index].Hint.Contains('vfi-check') then
+        begin
+          Shell.Tabs.ActivePage := Shell.Tabs.Pages[Index];
+          Shell.CloseActive;
+        end;
+    except
+      on E: Exception do
+        Check('visual form inheritance: the ancestor''s handler', False, VfiStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { Heap Snapshots: two snapshots' lines compared (a class grown, one new, one gone), saved and opened again; a
       snapshot asked of no program says so }
     var Heap := Shell.HeapSnapshots;

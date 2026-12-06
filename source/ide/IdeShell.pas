@@ -9715,6 +9715,9 @@ begin
   var UnitFile := ChangeFileExt(Design.FileName, '.pas');
   if not FileExists(UnitFile) then
     Exit;
+  { the ancestor form's handler (visual form inheritance): the form's own one of that name, calling it first - as
+    Delphi 7 writes it }
+  var FromAncestor := SameText(Design.Designed.BaseEvents.Values[Key], MethodName);
   { the event's own parameters (OnKeyDown: var Key: Word; Shift: TShiftState), as Delphi writes them }
   var Params := EventParamText(AInstance, EventName);
   if Params = '' then
@@ -9750,6 +9753,8 @@ begin
       Lines.Insert(InsertAt + 2, '');
       Lines.Insert(InsertAt + 3, 'end;');
       Lines.Insert(InsertAt + 4, '');
+      if FromAncestor then
+        Lines.Insert(InsertAt + 2, '  inherited;');
       BodyLine := InsertAt;
     end;
     { the unit open first (it reads the file), then the new code into its text }
@@ -9767,7 +9772,7 @@ begin
   var Editor := EditorForFile(UnitFile);
   if Assigned(Editor) then
   begin
-    Editor.TextPosition := GetPosition(2, BodyLine + 2);
+    Editor.TextPosition := GetPosition(2, BodyLine + (if FromAncestor then 3 else 2));
     Editor.SetFocus;
   end;
 end;

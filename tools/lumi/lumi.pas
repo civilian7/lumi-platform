@@ -65,6 +65,11 @@ var
   Diags: array of TDiag;
   Checks: TJsonArray;
   JsonOut, FixMode: Boolean;
+  { lumi tests: line coverage (lumidbg cover), the results for build servers (JUnit, Cobertura); a test failed }
+  CoverageMode, TestsFailed: Boolean;
+  JUnitFile, CoberturaFile: string;
+  { the messages' form without --json: lumi's, msbuild, github (Actions' workflow commands) or delphi }
+  MessageFormat: string;
   { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
     stdout, before the report) - an IDE's Compiling window reads them }
   ProgressMode: Boolean;
@@ -2607,6 +2612,251 @@ begin
 end;
 
 
+{ a message in the form --format asks: MSBuild's (Visual Studio, Azure), GitHub Actions' workflow command (an
+  annotation on the line), Delphi's ([dcc64 Error] File.pas(12): ...) or lumi's own }
+function DiagText(const D: TDiag): string;
+begin
+  var Severity := LowerCase(D.Severity);
+  if MessageFormat = 'msbuild' then
+    Result := Format('%s(%d,%d): %s %s: %s', [D.FileName, D.Line, D.Col, Severity, D.Code, D.Message])
+  else if MessageFormat = 'github' then
+  begin
+    var Kind := if Severity = 'error' then 'error' else if Severity = 'warning' then 'warning' else 'notice';
+    { a workflow command's data: %, CR and LF escaped }
+    var Text := D.Message.Replace('%', '%25').Replace(#13, '%0D').Replace(#10, '%0A');
+    Result := Format('::%s file=%s,line=%d,col=%d,title=%s::%s', [Kind, D.FileName.Replace('\', '/'), if D.Line > 1 then D.Line else 1,
+      if D.Col > 1 then D.Col else 1, D.Code, Text]);
+  end
+  else if MessageFormat = 'delphi' then
+  begin
+    var Kind := if Severity = 'error' then 'Error' else if Severity = 'warning' then 'Warning' else 'Hint';
+    Result := Format('[lumi %s] %s(%d): %s %s', [Kind, D.FileName, D.Line, D.Code, D.Message]);
+  end
+  else
+    Result := Format('%s(%d,%d) %s %s: %s', [D.FileName, D.Line, D.Col, D.Severity, D.Code, D.Message]);
+end;
+
+procedure WriteUtf8(const AFile, AText: string);
+begin
+  var Lines := TStringList.Create;
+  try
+    Lines.Text := AText;
+    Lines.WriteBOM := False;
+    Lines.SaveToFile(AFile, TEncoding.UTF8);
+  finally
+    Lines.Free;
+  end;
+end;
+
+function XmlText(const AText: string): string;
+begin
+  Result := AText.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;');
+end;
+
+{ ---- lumi tests: the test project's unit tests (LumiTests), for the command line and build servers ----
+
+  lumi tests [test project dir] [--coverage] [--junit=file] [--cobertura=file] [--format=...] [--json]
+  The test project's program (uses LumiTests) built and run; each failed test a message at its line; --coverage runs
+  it under lumidbg cover (the project's folder and its search paths measured). Exit code: 0 passed, 1 the build
+  failed, 3 a test failed. }
+function UnitTests: Boolean;
+var
+  Output: string;
+begin
+  Result := Build;
+  if not Result then
+    Exit;
+  var Lines: TArray<string> := nil;
+  var Covered: TArray<TJsonObject> := nil;
+  if CoverageMode then
+  begin
+    var Folders: TArray<string> := [ExcludeTrailingPathDelimiter(ProjectDir)];
+    for var Path in JStrings(Project, 'paths') do
+    begin
+      var Folder := ExcludeTrailingPathDelimiter(ExpandFileName(ProjectDir + Path));
+      if DirectoryExists(Folder) and not (#1 + string.Join(#1, Folders).ToLower + #1).Contains(#1 + Folder.ToLower + #1) then
+        Folders := Folders + [Folder];
+    end;
+    Say('  tests under lumidbg cover');
+    RunTool(RuntimeDir + 'lumidbg.exe', ['cover', string.Join(';', Folders), OutputExe], ProjectDir, Output);
+    var Ran := '';
+    for var Line in Output.Split([#10]) do
+    begin
+      var Event := ParseJsonObject(Trim(Line));
+      if Event = nil then
+        Continue;
+      if Event.S['event'] = 'output' then
+      begin
+        Ran := Ran + Event.S['text'];
+        Event.Free;
+      end
+      else if Event.S['event'] = 'coverage' then
+        Covered := Covered + [Event]
+      else
+        Event.Free;
+    end;
+    Output := Ran;
+  end
+  else
+  begin
+    Say('  tests');
+    RunTool(OutputExe, [], ProjectDir, Output);
+  end;
+  for var Line in Output.Split([#10]) do
+    if Trim(Line).StartsWith('{') then
+      Lines := Lines + [Trim(Line)];
+  { the results: a message each failed test, JUnit's XML by class }
+  var Run := 0;
+  var Failed := 0;
+  var Errors := 0;
+  var Skipped := 0;
+  var Suites := TStringList.Create;
+  var Cases := TStringList.Create;
+  try
+    for var Line in Lines do
+    begin
+      var Event := ParseJsonObject(Line);
+      if Event = nil then
+        Continue;
+      try
+        if Event.S['event'] <> 'test' then
+          Continue;
+        Inc(Run);
+        var Status := Event.S['status'];
+        var Suite := Event.S['unit'] + '.' + Event.S['class'];
+        if Suites.IndexOf(Suite) < 0 then
+          Suites.Add(Suite);
+        var Seconds := Event.I['ms'] / 1000;
+        var Item := Format('<testcase classname="%s" name="%s" time="%s">', [XmlText(Suite), XmlText(Event.S['method']),
+          FloatToStrF(Seconds, ffFixed, 15, 3, TFormatSettings.Invariant)]);
+        var UnitFile := ProjectDir + Event.S['unit'] + '.pas';
+        if not FileExists(UnitFile) then
+          UnitFile := ProjectDir;
+        if (Status = 'fail') or (Status = 'error') then
+        begin
+          if Status = 'fail' then
+            Inc(Failed)
+          else
+            Inc(Errors);
+          Item := Item + Format('<%s message="%s"/>', [if Status = 'fail' then 'failure' else 'error', XmlText(Event.S['message'])]);
+          { the line the test program gives, else the test method's own }
+          var FailLine := Event.I['line'];
+          if (FailLine = 0) and FileExists(UnitFile) then
+          begin
+            var Source := TStringList.Create;
+            try
+              Source.LoadFromFile(UnitFile);
+              var Wanted := LowerCase('procedure ' + Event.S['class'] + '.' + Event.S['method']);
+              for var Index := 0 to Source.Count - 1 do
+                if LowerCase(Trim(Source[Index])).StartsWith(Wanted) then
+                begin
+                  FailLine := Index + 1;
+                  Break;
+                end;
+            finally
+              Source.Free;
+            end;
+          end;
+          AddDiag(UnitFile, FailLine, 0, 'error', 'LUMI0012', Format('%s.%s %s: %s', [Event.S['class'], Event.S['method'],
+            if Status = 'fail' then 'failed' else 'raised', Event.S['message']]));
+        end
+        else if Status = 'ignored' then
+        begin
+          Inc(Skipped);
+          Item := Item + '<skipped/>';
+        end;
+        Cases.Add(Suite + #9 + Item + '</testcase>');
+      finally
+        Event.Free;
+      end;
+    end;
+    Say(Format('  tests: %d run, %d failed, %d errors, %d ignored', [Run, Failed, Errors, Skipped]));
+    if Run = 0 then
+      AddDiag(OutputExe, 0, 0, 'error', 'LUMI0012', 'no tests ran (is this a test project? its program uses LumiTests)');
+    TestsFailed := (Failed + Errors > 0) or (Run = 0);
+    if JUnitFile <> '' then
+    begin
+      var Xml := TStringBuilder.Create;
+      try
+        Xml.Append('<?xml version="1.0" encoding="UTF-8"?>').Append(#10);
+        Xml.AppendFormat('<testsuites tests="%d" failures="%d" errors="%d" skipped="%d">', [Run, Failed, Errors, Skipped]).Append(#10);
+        for var Suite in Suites do
+        begin
+          Xml.AppendFormat('  <testsuite name="%s">', [XmlText(Suite)]).Append(#10);
+          for var Entry in Cases do
+            if Entry.StartsWith(Suite + #9) then
+              Xml.Append('    ').Append(Copy(Entry, Length(Suite) + 2, MaxInt)).Append(#10);
+          Xml.Append('  </testsuite>').Append(#10);
+        end;
+        Xml.Append('</testsuites>').Append(#10);
+        ForceDirectories(ExtractFilePath(ExpandFileName(JUnitFile)));
+        WriteUtf8(ExpandFileName(JUnitFile), Xml.ToString);
+      finally
+        Xml.Free;
+      end;
+    end;
+    { Cobertura's XML: each measured file a class, its lines with code and how often they ran (0 or 1) }
+    if (CoberturaFile <> '') and CoverageMode then
+    begin
+      var Valid := 0;
+      var Hit := 0;
+      var Classes := TStringBuilder.Create;
+      var Xml := TStringBuilder.Create;
+      try
+        for var Event in Covered do
+        begin
+          var RanLines := ',';
+          for var Index := 0 to Event.A['hit'].Count - 1 do
+            RanLines := RanLines + IntToStr(Event.A['hit'].I[Index]) + ',';
+          var FileValid := Event.A['lines'].Count;
+          var FileHit := 0;
+          var LineXml := TStringBuilder.Create;
+          try
+            for var Index := 0 to FileValid - 1 do
+            begin
+              var Number := Event.A['lines'].I[Index];
+              var Hits := if RanLines.Contains(',' + IntToStr(Number) + ',') then 1 else 0;
+              Inc(FileHit, Hits);
+              LineXml.AppendFormat('          <line number="%d" hits="%d"/>', [Number, Hits]).Append(#10);
+            end;
+            Inc(Valid, FileValid);
+            Inc(Hit, FileHit);
+            var Rate := if FileValid > 0 then FileHit / FileValid else 1.0;
+            var FileName := ExtractRelativePath(ProjectDir, Event.S['file']).Replace('\', '/');
+            Classes.AppendFormat('      <class name="%s" filename="%s" line-rate="%s">', [XmlText(ChangeFileExt(ExtractFileName(FileName), '')),
+              XmlText(FileName), FloatToStrF(Rate, ffFixed, 15, 4, TFormatSettings.Invariant)]).Append(#10);
+            Classes.Append('        <lines>').Append(#10).Append(LineXml.ToString).Append('        </lines>').Append(#10);
+            Classes.Append('      </class>').Append(#10);
+          finally
+            LineXml.Free;
+          end;
+        end;
+        var Total := if Valid > 0 then Hit / Valid else 1.0;
+        var RateText := FloatToStrF(Total, ffFixed, 15, 4, TFormatSettings.Invariant);
+        Xml.Append('<?xml version="1.0" encoding="UTF-8"?>').Append(#10);
+        Xml.AppendFormat('<coverage line-rate="%s" branch-rate="0" lines-covered="%d" lines-valid="%d" version="lumi" timestamp="%d">',
+          [RateText, Hit, Valid, Round((Now - UnixDateDelta) * MSecsPerDay)]).Append(#10);
+        Xml.AppendFormat('  <sources><source>%s</source></sources>', [XmlText(ExcludeTrailingPathDelimiter(ProjectDir))]).Append(#10);
+        Xml.AppendFormat('  <packages><package name="%s" line-rate="%s"><classes>', [XmlText(ExtractFileName(ExcludeTrailingPathDelimiter(ProjectDir))),
+          RateText]).Append(#10);
+        Xml.Append(Classes.ToString);
+        Xml.Append('  </classes></package></packages>').Append(#10).Append('</coverage>').Append(#10);
+        ForceDirectories(ExtractFilePath(ExpandFileName(CoberturaFile)));
+        WriteUtf8(ExpandFileName(CoberturaFile), Xml.ToString);
+        Say(Format('  coverage: %d of %d lines (%s)', [Hit, Valid, FormatFloat('0.0', Total * 100) + '%']));
+      finally
+        Classes.Free;
+        Xml.Free;
+      end;
+    end;
+  finally
+    for var Event in Covered do
+      Event.Free;
+    Suites.Free;
+    Cases.Free;
+  end;
+end;
+
 procedure Report(const ACommand: string; AOk: Boolean);
 var
   O: TJsonObject;
@@ -2647,7 +2897,7 @@ begin
   else
   begin
     for D in Diags do
-      WriteLn(Format('%s(%d,%d) %s %s: %s', [D.FileName, D.Line, D.Col, D.Severity, D.Code, D.Message]));
+      WriteLn(DiagText(D));
     WriteLn(IfThen(AOk, ACommand + ': ok', ACommand + ': FAILED'));
   end;
 end;
@@ -2988,6 +3238,14 @@ begin
     Arg := ParamStr(I);
     if Arg = '--json' then JsonOut := True
     else if Arg = '--fix' then FixMode := True
+    else if Arg = '--coverage' then
+    begin
+      CoverageMode := True;
+      DebugBuild := True;
+    end
+    else if Arg.StartsWith('--junit=') then JUnitFile := Copy(Arg, Length('--junit=') + 1, MaxInt)
+    else if Arg.StartsWith('--cobertura=') then CoberturaFile := Copy(Arg, Length('--cobertura=') + 1, MaxInt)
+    else if Arg.StartsWith('--format=') then MessageFormat := LowerCase(Copy(Arg, Length('--format=') + 1, MaxInt))
     else if Arg = '--progress' then ProgressMode := True
     else if Arg = '--debug' then DebugBuild := True
     else if Arg.StartsWith('--config=') then ConfigName := Copy(Arg, Length('--config=') + 1, MaxInt)
@@ -3058,9 +3316,11 @@ begin
     Report(Command, Ok and (ErrorCount = 0));
     if Ok and (ErrorCount = 0) then Halt(0) else Halt(1);
   end;
-  if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test')) then
+  if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test') or
+    (Command = 'tests')) then
   begin
-    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] | lumi ide commands|call ... | ' +
+    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] [--format=msbuild|github|delphi] | ' +
+      'lumi tests [test project dir] [--coverage] [--junit=file] [--cobertura=file] | lumi ide commands|call ... | ' +
       'lumi form schema|check|fmt ...');
     Halt(2);
   end;
@@ -3068,6 +3328,10 @@ begin
     LoadProject;
     if DebugBuild then
       ProjectDebugInfo := True;
+    { units with line information apart: a debug build (coverage, the debugger) never takes a release build's
+      units, which have none }
+    if ProjectDebugInfo then
+      DcuDir := OutDir + 'dcu-debug\';
     LoadSymbols;
     { --fix: apply the reported uses fixes and build again, a few rounds }
     Round := 0;
@@ -3076,6 +3340,8 @@ begin
       Diags := nil;
       if Command = 'test' then
         Ok := Test
+      else if Command = 'tests' then
+        Ok := UnitTests
       else
         Ok := Build;
     until not FixMode or (Round >= 3) or (ApplyFixes = 0);
@@ -3089,5 +3355,7 @@ begin
     end;
   end;
   Report(Command, Ok and (ErrorCount = 0));
+  { a build server tells a failed test from a failed build }
+  if Ok and TestsFailed then Halt(3);
   if Ok and (ErrorCount = 0) then Halt(0) else Halt(1);
 end.

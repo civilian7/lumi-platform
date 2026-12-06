@@ -352,7 +352,8 @@ const
     (Id: 'insight.references'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"none: the editor in front"},"l' +
       'ine":{"type":"integer","description":"from 1; none: the caret''s"},"column":{"type":"integer","descri' +
       'ption":"from 1"}}}'),
-    (Id: 'inspector.valueRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}'),
+    (Id: 'inspector.valueRect'; Schema: '{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string","description":"prope' +
+      'rties or events: the inspector turned to that page first (none: as it is)"}},"required":["name"]}'),
     (Id: 'keyboard.bindings'; Schema: ''),
     (Id: 'keyboard.commandFor'; Schema: '{"type":"object","properties":{"key":{"type":"string","description":"Ctrl+Shift+S"}},"required":["ke' +
       'y"]}'),

@@ -2581,6 +2581,12 @@ begin
     begin
       var Access := TInspectorAccess(Inspector);
       var Wanted := ACall.ArgText('name');
+      if SameText(ACall.ArgText('page'), 'events') then
+        Inspector.ActivePage := ipEvents
+      else if SameText(ACall.ArgText('page'), 'properties') then
+        Inspector.ActivePage := ipProperties;
+      { the page's rows now, not at its next paint }
+      Access.RebuildVisible;
       for var Index := 0 to Access.VisibleItems.Count - 1 do
         if SameText(Access.VisibleItems[Index].Caption, Wanted) then
         begin
@@ -10022,7 +10028,8 @@ begin
       end;
       Lines.Insert(InsertAt, 'procedure ' + FormClass + '.' + MethodName + Params + ';');
       Lines.Insert(InsertAt + 1, 'begin');
-      Lines.Insert(InsertAt + 2, '');
+      { the body's indent: the caret goes there (an empty line put it at the first column) }
+      Lines.Insert(InsertAt + 2, '  ');
       Lines.Insert(InsertAt + 3, 'end;');
       Lines.Insert(InsertAt + 4, '');
       if FromAncestor then
@@ -10044,7 +10051,7 @@ begin
   var Editor := EditorForFile(UnitFile);
   if Assigned(Editor) then
   begin
-    Editor.TextPosition := GetPosition(2, BodyLine + (if FromAncestor then 3 else 2));
+    Editor.TextPosition := GetPosition(3, BodyLine + (if FromAncestor then 3 else 2));
     Editor.SetFocus;
   end;
 end;

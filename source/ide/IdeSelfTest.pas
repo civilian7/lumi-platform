@@ -1867,7 +1867,7 @@ begin
       var VfiSaved := if Assigned(VfiDesign) then VfiDesign.Designer.Save else '';
       Check('visual form inheritance: the ancestor''s handler', Assigned(VfiButton) and
         VfiUnit.Contains('procedure TVfiChildForm.OkButtonClick(Sender: TObject);' + #10 + 'begin' + #10 + '  inherited;' + #10 +
-        #10 + 'end;') and not VfiSaved.Contains('OnClick'), VfiUnit.Replace(#10, ' / '));
+        '  ' + #10 + 'end;') and not VfiSaved.Contains('OnClick'), VfiUnit.Replace(#10, ' / '));
       VfiStage := 'close';
       { the unit's tab (the design on it) and any other of the folder's }
       for var Index := Shell.Tabs.PageCount - 1 downto 0 do

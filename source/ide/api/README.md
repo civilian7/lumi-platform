@@ -83,7 +83,7 @@ Arguments: `name: type`, `?` when optional.
 | `designer.state` | Designer state |  |  |
 | `designer.verbs` | A component's verbs: its own (a component editor's), then the plugins' | path: string?, component: string? | component: string?, verbs: array? |
 | `designer.viewAsText` | View as Text |  |  |
-| `inspector.valueRect` | Inspector value cell | name: string |  |
+| `inspector.valueRect` | Inspector value cell | name: string, page: string? |  |
 
 ## desktop
 

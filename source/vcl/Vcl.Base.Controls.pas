@@ -2009,6 +2009,9 @@ begin
     WM_LBUTTONDBLCLK:
       begin
         C := Target(MouseX, MouseY, LX, LY);
+        if InputTracing then
+          InputTrace('double ' + ClassName + ' target ' + C.ClassName + '(' + C.Name + ') enabled=' +
+            BoolToStr(C.FEnabled, True) + ' at ' + FloatToStr(LX) + ',' + FloatToStr(LY));
         if C.FEnabled then
         begin
           if C.CanFocus then C.SetFocus;

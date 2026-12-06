@@ -195,6 +195,9 @@ type
     procedure DoSearchChange(ASender: TObject);
     procedure EditButtonClick(ASender: TObject);
     procedure EditorExit(ASender: TObject);
+    { a double-click on the open value: an event's handler made, as on the row (the first click opened the editor,
+      so the second went to it and no handler was made) }
+    procedure EditorDblClick(ASender: TObject);
     procedure EditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     function  EnsureComboEditor: TInspectorComboEdit;
     function  EnsureSearchEdit: TEdit;
@@ -1622,6 +1625,22 @@ begin
   end;
 end;
 
+procedure TCustomObjectInspector.EditorDblClick(ASender: TObject);
+begin
+  if not Assigned(FSelected) or (FActivePage <> ipEvents) or (FSelected.Kind <> iikEvent) then
+  begin
+    Exit;
+  end;
+
+  { the editor closed unchanged first: leaving it would write its text back over the handler being made }
+  var LEventName := FSelected.Name;
+  CancelEdit;
+  if Assigned(FOnEventDblClick) then
+  begin
+    FOnEventDblClick(Self, LEventName);
+  end;
+end;
+
 procedure TCustomObjectInspector.EditorExit(ASender: TObject);
 begin
   // 셋업 중의 포커스 이동은 커밋이 아니다.
@@ -1765,6 +1784,7 @@ begin
     FCombo.Style := cbsDropDown;        // 합쳐진 콤보의 기본은 고르기 전용 — 여기는 입력을 받는다
     FCombo.OnExit := EditorExit;
     FCombo.OnKeyDown := EditorKeyDown;
+    FCombo.OnDblClick := EditorDblClick;
   end;
 
   Result := FCombo;

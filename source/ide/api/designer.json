@@ -118,6 +118,10 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "page": {
+            "type": "string",
+            "description": "properties or events: the inspector turned to that page first (none: as it is)"
           }
         },
         "required": [

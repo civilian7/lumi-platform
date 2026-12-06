@@ -27,6 +27,8 @@ type
     ZenKeptState: TWindowState;
     { the project's breakpoints and watches being read back: not written meanwhile }
     LoadingDesktop: Boolean;
+    { the saved desktop the layout is ('' the default layout; the title bar's box names it) }
+    Current: string;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
     { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
     procedure ToggleZen;
@@ -40,6 +42,7 @@ type
     procedure DeleteDesktopsDialog;
     procedure SaveDesktop(const AName: string);
     function LoadDesktop(const AName: string): Boolean;
+    procedure SetCurrent(const AName: string);
     { View > Desktops > Set Startup Desktop }
     procedure StartupDesktopDialog;
     { Delphi's Set Debug Desktop: which saved desktop a debug session is in (and Debug Layout puts back); <None>:
@@ -152,6 +155,7 @@ begin
     Exit;
   ForceDirectories(DesktopFolder);
   TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
+  SetCurrent(AName);
 end;
 
 function TIdeDesktops.SavedDesktops: TArray<string>;
@@ -178,6 +182,8 @@ procedure TIdeDesktops.DeleteDesktop(const AName: string);
 begin
   if (Trim(AName) <> '') and not SameText(Trim(AName), 'Last') then
     SysUtils.DeleteFile(DesktopFolder + Trim(AName) + '.json');
+  if SameText(Trim(AName), Current) then
+    SetCurrent('');
 end;
 
 procedure TIdeDesktops.DeleteDesktopsDialog;
@@ -208,7 +214,17 @@ begin
   var FileName := DesktopFolder + Trim(AName) + '.json';
   Result := FileExists(FileName);
   if Result then
+  begin
     ApplyDesktop(TFile.ReadAllText(FileName, TEncoding.UTF8));
+    { Last (the IDE's own, as it was closed) names no desktop }
+    SetCurrent(if SameText(Trim(AName), 'Last') then Current else AName);
+  end;
+end;
+
+procedure TIdeDesktops.SetCurrent(const AName: string);
+begin
+  Current := Trim(AName);
+  Shell.UpdateTitleBar;
 end;
 
 function TIdeDesktops.DesktopJson: string;

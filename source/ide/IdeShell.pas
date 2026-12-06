@@ -406,8 +406,8 @@ type
     MarkdownHoverAt: TPoint;
     { the caption bar and its buttons }
     TitleBar: TIdeTitleBar;
-    TitleSearch, TitleNotices, TitleLanguage, TitleTheme: TIdeTitleTool;
-    NoticePopup: TPopupMenu;
+    TitleDesktop, TitleSearch, TitleNotices, TitleLanguage, TitleTheme: TIdeTitleTool;
+    NoticePopup, DesktopPopup: TPopupMenu;
     { what the IDE told (a build's, the tests' end), the newest last: 'hh:nn  text'; how many are not seen yet }
     Notices: TArray<string>;
     UnreadNotices: Integer;
@@ -424,6 +424,8 @@ type
     { the notices, the newest first (one shows the messages), and Clear All }
     function NoticeMenu: TPopupMenu;
     procedure NoticesClick(Sender: TObject);
+    { the title bar's desktop box: the saved desktops and View > Desktops' commands }
+    procedure DesktopsClick(Sender: TObject);
     procedure TitleSearchClick(Sender: TObject);
     procedure LanguageToggleClick(Sender: TObject);
     procedure ThemeToggleClick(Sender: TObject);
@@ -3690,7 +3692,11 @@ begin
   Router.Route('view.debug.memoryLeaks', procedure begin ShowBottomPanel('leaks'); end);
   Router.Route('view.gitHistory', procedure begin Git.RefreshGitHistory; ShowBottomPanel('gitHistory'); end);
   Router.Route('view.toDoList', procedure begin RefreshToDo; ShowBottomPanel('todo'); end);
-  Router.Route('view.desktops.default', procedure begin Desktops.ApplyDesktop(Desktops.DefaultDesktop); end);
+  Router.Route('view.desktops.default', procedure
+    begin
+      Desktops.ApplyDesktop(Desktops.DefaultDesktop);
+      Desktops.SetCurrent('');
+    end);
 
   Router.Route('view.desktops.debug', procedure
   begin
@@ -6169,8 +6175,11 @@ begin
   TitleBar := TIdeTitleBar.Create(Self);
   TitleBar.Name := 'TitleBar';
   TitleBar.Parent := Self;
+  { Delphi's desktop box before the search: the layout's name, its menu on a click }
+  TitleDesktop := ToolButton(170, #$E70D, DesktopsClick);
+  TitleDesktop.Name := 'TitleDesktop';
   { IDE Insight (Ctrl+.) as a search box }
-  { Segoe Fluent Icons: Search, Ringer, (the theme's in UpdateTitleBar) }
+  { Segoe Fluent Icons: ChevronDown, Search, Ringer, (the theme's in UpdateTitleBar) }
   TitleSearch := ToolButton(200, #$E721, TitleSearchClick);
   TitleSearch.Name := 'TitleSearch';
   TitleSearch.StyleClass := 'title-tool title-search';
@@ -6213,6 +6222,8 @@ begin
   { its buttons' colours too (the variables they use) }
   TitleBar.Style := 'background-color: ' + Back + '; color: ' + Fore + '; --face: ' + Back + '; --text: ' + Fore +
     '; --border: ' + Css(Vcl.Themes.Theme('border'));
+  TitleDesktop.Caption := if Assigned(Desktops) and (Desktops.Current <> '') then Desktops.Current else PlainCaption(SRes(@SCmdViewDesktopsDefault));
+  TitleDesktop.Hint := PlainCaption(SRes(@SCmdViewDesktops));
   TitleSearch.Caption := SRes(@STitleSearch) + '   Ctrl+.';
   TitleSearch.Hint := PlainCaption(SRes(@SInsightTitle)) + ' (Ctrl+.)';
   TitleNotices.Hint := SRes(@SNotices);
@@ -6263,6 +6274,33 @@ begin
   UpdateTitleBar;
   var At := TitleNotices.ClientToScreen(Point(0, Round(TitleNotices.Height)));
   NoticePopup.Popup(At.X, At.Y);
+end;
+
+{ a saved desktop's item: it loaded (made here, not in the loop: each its own name) }
+function DesktopChoice(AShell: TIdeShell; const AName: string): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject)
+    begin
+      AShell.Desktops.LoadDesktop(AName);
+    end;
+end;
+
+procedure TIdeShell.DesktopsClick(Sender: TObject);
+begin
+  FreeAndNil(DesktopPopup);
+  DesktopPopup := TPopupMenu.Create(Self);
+  { the saved ones, the one in use checked }
+  for var Name in Desktops.SavedDesktops do
+  begin
+    var Item := DesktopPopup.AddItem(Name, DesktopChoice(Self, Name));
+    Item.Checked := SameText(Name, Desktops.Current);
+  end;
+  if Length(Desktops.SavedDesktops) > 0 then
+    DesktopPopup.AddSeparator;
+  AddCommandItems(DesktopPopup, ['view.desktops.default', 'view.desktops.debug', '-', 'view.desktops.save',
+    'view.desktops.delete', '-', 'view.desktops.startup', 'view.desktops.setDebug']);
+  var At := TitleDesktop.ClientToScreen(Point(0, Round(TitleDesktop.Height)));
+  DesktopPopup.Popup(At.X, At.Y);
 end;
 
 procedure TIdeShell.TitleSearchClick(Sender: TObject);

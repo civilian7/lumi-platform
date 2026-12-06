@@ -387,7 +387,12 @@ begin
     Shell.Options.DebugDesktop := KeptDebugDesktop;
     Check('desktops: a debug session in the debug desktop', DebugEntered and DebugLeft and NoneStays,
       BoolToStr(DebugEntered, True) + ' ' + BoolToStr(DebugLeft, True) + ' ' + BoolToStr(NoneStays, True));
+    { the title bar's desktop box: the desktop loaded, the default layout once it is deleted }
+    Shell.Desktops.LoadDesktop(DeskName);
+    var DeskTitled := Shell.TitleDesktop.Caption = DeskName;
     Shell.Desktops.DeleteDesktop(DeskName);
+    Check('desktops: the title bar''s box', DeskTitled and (Shell.TitleDesktop.Caption = PlainCaption(SRes(@SCmdViewDesktopsDefault))),
+      Shell.TitleDesktop.Caption);
     Shell.BuildMenu;
     Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.Desktops.SavedDesktops) and
       not FileExists(Shell.Desktops.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
@@ -2918,11 +2923,12 @@ begin
     { the caption bar: the window's top, its buttons before the window buttons; a notice counted, then seen; the
       theme button changes the theme (and back) }
     var CaptionBar := Shell.TitleBar;
-    var BarOrder := Assigned(CaptionBar) and (CaptionBar.Top = 0) and (Shell.TitleSearch.Left < Shell.TitleNotices.Left) and
+    var BarOrder := Assigned(CaptionBar) and (CaptionBar.Top = 0) and (Shell.TitleDesktop.Left < Shell.TitleSearch.Left) and
+      (Shell.TitleSearch.Left < Shell.TitleNotices.Left) and
       (Shell.TitleNotices.Left < Shell.TitleLanguage.Left) and (Shell.TitleLanguage.Left < Shell.TitleTheme.Left) and
       (Shell.TitleTheme.Left + Shell.TitleTheme.Width <= CaptionBar.Button(cbMinimize).Left);
     var BarHits := Assigned(CaptionBar) and (CaptionBar.HitTest(Shell.TitleSearch.Left + 10, 16) = HTCLIENT) and
-      (CaptionBar.HitTest(Shell.TitleSearch.Left - 20, 16) = HTCAPTION);
+      (CaptionBar.HitTest(Shell.TitleDesktop.Left + 10, 16) = HTCLIENT) and (CaptionBar.HitTest(Shell.TitleDesktop.Left - 20, 16) = HTCAPTION);
     Shell.Notices := nil;
     Shell.UnreadNotices := 0;
     Shell.Notify('self-test');

@@ -186,6 +186,7 @@ type
     FUIAValueLast: string;
     FRightMargin: Integer;    // 텍스트 우측 추가 여백(96DPI 논리값)
     FShowClearButton: Boolean;
+    FSearchIcon: Boolean;
     FSpecialKeys: TEditSpecialKeys;   // 폼에 뺏기지 않고 직접 처리할 키(Enter·Esc)
     FTrim: TEditTrim;        // 포커스를 잃을 때 앞뒤 공백을 어디까지 뗄지
     FAutoPopupMenu: Boolean;   // PopupMenu 미지정 시 표준 편집 메뉴를 띄울지
@@ -293,6 +294,7 @@ type
     procedure SetRightMargin(AValue: Integer);
     procedure SetAlignment(AValue: TAlignment);
     procedure SetShowClearButton(AValue: Boolean);
+    procedure SetSearchIcon(AValue: Boolean);
     procedure SetKeyboardMode(AValue: TEditKeyboardMode);
     procedure HideRequiredWarning;
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
@@ -503,6 +505,8 @@ type
     ///   다시 계산하면 밀도·DPI·버튼 유무가 바뀔 때 조용히 어긋난다.
     /// </remarks>
     function ContentRect: TRect;
+    { where the search icon is drawn (empty when SearchIcon is off) }
+    function SearchIconRect: TRect;
     /// <summary>GetEditContentRect 의 테스트용 공개 래퍼.</summary>
     function TestContentRect: TRect;
     /// <summary>TextLeft 의 테스트용 공개 래퍼.</summary>
@@ -725,6 +729,8 @@ type
     /// <summary>지우기(X) 버튼 표시 여부. True(기본)이고 텍스트가 있으며 ReadOnly/Disabled 가 아닐 때
     /// 우측(파생 컨트롤의 자체 버튼 왼쪽)에 X 를 렌더링하고 클릭 시 텍스트를 지웁니다.</summary>
     property ShowClearButton: Boolean read FShowClearButton write SetShowClearButton default True;
+    /// <summary>a search field's magnifier at the left, the text after it (default False)</summary>
+    property SearchIcon: Boolean read FSearchIcon write SetSearchIcon default False;
     /// <summary>
     ///   폼에 넘기지 않고 <b>에디트가 직접 처리할</b> 특수 키. 기본은 빈 집합(VCL 기본 동작).
     /// </summary>
@@ -823,6 +829,8 @@ end;
 
 const
   CClearBtnW = 18;   // ShowClearButton 우측 X 버튼 폭(px)
+  { the search icon's size (96 DPI pixels) }
+  CSearchIconSize = 14;
   { 에디트가 태어나는 글자 크기(pt) — .dfm 으로 읽은 에디트가 쓰는 크기이기도 하다(ApplyDensity 참조). }
   CEditFontSize = 10;
 
@@ -1130,6 +1138,12 @@ begin
   { 주의: LeftMargin·RightMargin 은 .dfm 에 저장되는 96DPI 논리값이다 — VCL 이 올려 주지 않으므로 여기서 올린다. }
   Result := Rect(LPad + MulDiv(FLeftMargin, CurrentPPI, 96), 0,
     Width - LPad - MulDiv(FRightMargin, CurrentPPI, 96) - RightReservedWidth, Height);
+
+  { the search icon's room at the left: the text starts after it }
+  if FSearchIcon then
+  begin
+    Result.Left := SearchIconRect.Right + MulDiv(6, CurrentPPI, 96) + MulDiv(FLeftMargin, CurrentPPI, 96);
+  end;
 
   // 지우기 버튼이 차지한 쪽에서 콘텐츠 영역을 줄인다(버튼 위로 텍스트가 흐르지 않도록).
   if CanShowClearButton then
@@ -2378,6 +2392,13 @@ begin
 
   D2D.PopClip;
 
+  { the search icon, in the secondary text color }
+  if FSearchIcon and SvgIcons.Contains('search') then
+  begin
+    var LIconRect := SearchIconRect;
+    SvgIcons.Draw('search', D2D, LIconRect.Left, LIconRect.Top, LIconRect.Width, Theme('text.secondary'));
+  end;
+
   { X 지우기 버튼 렌더 — 반투명 원 배경 + X 글리프. 마우스 hover 시 배경이 진해진다. }
   if CanShowClearButton then
   begin
@@ -3185,6 +3206,34 @@ begin
     FAlignment := AValue;
     Invalidate;
   end;
+end;
+
+procedure TCustomEdit.SetSearchIcon(AValue: Boolean);
+begin
+  if FSearchIcon <> AValue then
+  begin
+    FSearchIcon := AValue;
+    Invalidate;
+  end;
+end;
+
+function TCustomEdit.SearchIconRect: TRect;
+begin
+  Result := TRect.Empty;
+  if not FSearchIcon then
+  begin
+    Exit;
+  end;
+
+  var LPad := SCControlPadding(SCDensityToSize(ResolvedDensity), CurrentPPI);
+  if not FStandalone then
+  begin
+    LPad := MulDiv(4, CurrentPPI, 96);
+  end;
+
+  var LSize := MulDiv(CSearchIconSize, CurrentPPI, 96);
+  var LTop := (Height - LSize) div 2;
+  Result := Rect(LPad, LTop, LPad + LSize, LTop + LSize);
 end;
 
 procedure TCustomEdit.SetShowClearButton(AValue: Boolean);

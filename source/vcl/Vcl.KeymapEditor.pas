@@ -154,6 +154,7 @@ begin
   FSearch.SetBounds(Sc(MARGIN), Sc(MARGIN), Sc(DLG_W) - Sc(MARGIN) * 2, Sc(26));
   FSearch.Anchors := [akLeft, akTop, akRight];
   FSearch.TextHint := SRes(@SKeymapSearchHint);
+  FSearch.SearchIcon := True;
   FSearch.OnChange := DoSearchChange;
 
   FList := TListView.Create(Self);

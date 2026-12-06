@@ -39,6 +39,8 @@ type
     { ASourceName: the path the bytes came from (what a form file writes back) }
     procedure LoadFromBytes(const AData: TBytes; const ASourceName: string = '');
     procedure LoadFromFile(const AFileName: string);
+    { a Windows icon's picture (its alpha kept); the icon stays the caller's }
+    procedure LoadFromIcon(AIcon: THandle);
     procedure Clear;
     function Empty: Boolean;
     { the picture's size in pixels (0 when empty; raises when the bytes are not a picture) }
@@ -263,7 +265,28 @@ end;
 
 function TPicture.Empty: Boolean;
 begin
-  Result := Length(FData) = 0;
+  Result := (Length(FData) = 0) and (FSource = nil);
+end;
+
+procedure TPicture.LoadFromIcon(AIcon: THandle);
+begin
+  FData := nil;
+  FSourceName := '';
+  Changed;
+  if AIcon = 0 then
+    Exit;
+  var Factory := WICFactory;
+  var IconBitmap: IWICBitmap;
+  var Converter: IWICFormatConverter;
+  if Failed(Factory.CreateBitmapFromHICON(AIcon, IconBitmap)) or Failed(Factory.CreateFormatConverter(Converter)) or
+    Failed(Converter.Initialize(IconBitmap, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nil, 0,
+      WICBitmapPaletteTypeMedianCut)) then
+    Exit;
+  var PixelWidth, PixelHeight: Cardinal;
+  Converter.GetSize(PixelWidth, PixelHeight);
+  FWidth := PixelWidth;
+  FHeight := PixelHeight;
+  FSource := Converter;
 end;
 
 { TCanvas }

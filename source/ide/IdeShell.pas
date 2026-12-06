@@ -1415,6 +1415,9 @@ begin
   Instances := TComboBox.Create(Self);
   Instances.Parent := InspectorHost;
   Instances.Align := alTop;
+  { inset: flush with the panel's edges its border doubled the title strip's line and the dock's side }
+  Instances.AlignWithMargins := True;
+  Instances.Margins.SetBounds(3, 3, 3, 0);
   Instances.OnChange := InstancesChange;
   { the property categories Delphi's inspector has (its View > and arranged by category), the rest Miscellaneous }
   for var Entry in ['Action=OnClick,OnDblClick,Action,ModalResult,Default,Cancel',
@@ -1707,7 +1710,9 @@ begin
   FileFilter.Align := alTop;
   { a gap under a filter box: its border and the list's side by side read as one thick line }
   FileFilter.AlignWithMargins := True;
-  FileFilter.Margins.SetBounds(0, 0, 0, 3);
+  { inset all round: flush with the panel's edges its border doubled the panel's lines }
+  FileFilter.Margins.SetBounds(3, 3, 3, 3);
+  FileFilter.SearchIcon := True;
   FileFilter.OnChange := FileFilterChange;
   FileTree := TTreeView.Create(FilesPanel);
   FileTree.Parent := FilesPanel;
@@ -1791,7 +1796,8 @@ begin
   PaletteFilter.Parent := PalettePanel;
   PaletteFilter.Align := alTop;
   PaletteFilter.AlignWithMargins := True;
-  PaletteFilter.Margins.SetBounds(0, 0, 0, 3);
+  PaletteFilter.Margins.SetBounds(3, 3, 3, 3);
+  PaletteFilter.SearchIcon := True;
   { Enter places the chosen component, Esc empties the search: the list's, not the dialog's }
   PaletteFilter.SpecialKeys := [eskReturn, eskEscape];
   PaletteFilter.OnChange := PaletteFilterChange;
@@ -6270,12 +6276,13 @@ begin
   var Form := Vcl.Base.Forms.GetParentForm(Self);
   if Form = nil then
     Exit;
-  { the caption up to the tools }
+  { the program's icon, then the caption up to the tools }
+  var CaptionLeft := PaintIcon(ACanvas);
   var CaptionStyle := ComputedStyle('caption');
   var Right := if Length(Tools) > 0 then Tools[0].Left else Button(cbMinimize).Left;
-  var TextWidth := Right - 2 * CaptionStyle.Padding;
+  var TextWidth := Right - CaptionLeft - CaptionStyle.Padding;
   if TextWidth > 0 then
-    ACanvas.DrawText(Form.Caption, CaptionStyle.Padding, 0, TextWidth, Height, CaptionStyle);
+    ACanvas.DrawText(Form.Caption, CaptionLeft, 0, TextWidth, Height, CaptionStyle);
 end;
 
 procedure TIdeTitleTool.Paint(ACanvas: Vcl.Base.Graphics.TCanvas);
@@ -12752,6 +12759,7 @@ begin
     Choice.Filter.Parent := Choice.Dialog;
     Choice.Filter.Align := alTop;
     Choice.Filter.AlignWithMargins := True;
+    Choice.Filter.SearchIcon := True;
     Choice.Filter.Margins.SetBounds(0, 0, 0, 3);
     Choice.Filter.OnChange := Choice.FilterChange;
     Choice.List := TListBox.Create(Choice.Dialog);

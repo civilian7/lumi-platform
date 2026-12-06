@@ -1779,6 +1779,7 @@ begin
     { [platform] no placeholder text in the search box (the user's rule: no made-up hint lines) }
     FSearch.TextHint := '';
     FSearch.ShowClearButton := True;
+    FSearch.SearchIcon := True;
     FSearch.Visible := False;
     FSearch.OnChange := DoSearchChange;
   end;
@@ -2855,7 +2856,9 @@ begin
     Exit;
   end;
 
-  FSearch.BoundsRect := Rect(0, Scaled96(SEARCH_GAP_96), ClientWidth, SearchHeight - Scaled96(SEARCH_GAP_96));
+  { inset at the sides too: a box flush with the inspector's edge doubles the panel's border line there }
+  FSearch.BoundsRect := Rect(Scaled96(SEARCH_GAP_96), Scaled96(SEARCH_GAP_96), ClientWidth - Scaled96(SEARCH_GAP_96),
+    SearchHeight - Scaled96(SEARCH_GAP_96));
 end;
 
 procedure TCustomObjectInspector.RebuildFromSource;

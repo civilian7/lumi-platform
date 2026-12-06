@@ -197,11 +197,21 @@ type
   TTitleBar = class(TControl)
   private
     FButtons: array[TCaptionButtonKind] of TCaptionButton;
+    FShowIcon: Boolean;
+    FIcon: TPicture;
+    FIconDpi: Cardinal;
   protected
     procedure Paint(ACanvas: TCanvas); override;
     procedure LayoutChildren; override;
+    { the program's icon (MAINICON) at the bar's start, as Windows' title bars have it: where the caption starts }
+    function PaintIcon(ACanvas: TCanvas): Single;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { the program's icon before the caption (default True; none when the program has no MAINICON) }
+    property ShowIcon: Boolean read FShowIcon write FShowIcon;
+    { the icon's place (DIP, bar coordinates): a click there opens the window's menu, as on Windows' own }
+    function IconRect: TRectF;
     function AutomationKind: TAutomationKind; override;
     function AutomationName: string; override;
     { what Windows should do at a point of the bar (DIP, bar coordinates):
@@ -1750,6 +1760,7 @@ begin
   inherited Create(AOwner);
   Align := alTop;
   Height := 32;
+  FShowIcon := True;
   for K := Low(K) to High(K) do
   begin
     FButtons[K] := TCaptionButton.CreateKind(Self, K);
@@ -1780,6 +1791,54 @@ begin
   end;
 end;
 
+const
+  TitleIconSize = 16;
+
+destructor TTitleBar.Destroy;
+begin
+  FIcon.Free;
+  inherited;
+end;
+
+function TTitleBar.IconRect: TRectF;
+begin
+  if not FShowIcon or (FIcon = nil) or FIcon.Empty then
+    Exit(TRectF.Create(0, 0, 0, 0));
+  var Left := ComputedStyle('caption').Padding;
+  var Top := (Height - TitleIconSize) / 2;
+  Result := TRectF.Create(Left, Top, Left + TitleIconSize, Top + TitleIconSize);
+end;
+
+function TTitleBar.PaintIcon(ACanvas: TCanvas): Single;
+begin
+  Result := ComputedStyle('caption').Padding;
+  if not FShowIcon then
+    Exit;
+  { loaded at the window's DPI (16 DIP sharp at 125 %, 150 % ...), again when it moves to another }
+  var W := WindowControl;
+  var Dpi: Cardinal := 96;
+  if Assigned(W) and (W.Handle <> 0) then
+    Dpi := GetDpiForWindow(W.Handle);
+  if Dpi = 0 then
+    Dpi := 96;
+  if (FIcon = nil) or (FIconDpi <> Dpi) then
+  begin
+    if FIcon = nil then
+      FIcon := TPicture.Create;
+    FIconDpi := Dpi;
+    var Pixels := Integer(TitleIconSize * Dpi div 96);
+    var Icon := HICON(LoadImageW(HInstance, 'MAINICON', IMAGE_ICON, Pixels, Pixels, 0));
+    FIcon.LoadFromIcon(Icon);
+    if Icon <> 0 then
+      DestroyIcon(Icon);
+  end;
+  if FIcon.Empty then
+    Exit;
+  var Place := IconRect;
+  ACanvas.DrawPicture(FIcon, Place.Left, Place.Top, TitleIconSize, TitleIconSize);
+  Result := Place.Right + 8;
+end;
+
 procedure TTitleBar.Paint(ACanvas: TCanvas);
 var
   S, C: TStyle;
@@ -1791,16 +1850,21 @@ begin
   F := GetParentForm(Self);
   if not Assigned(F) then
     Exit;
+  var CaptionLeft := PaintIcon(ACanvas);
   C := ComputedStyle('caption');
-  W := Width - 3 * CaptionButtonWidth - 2 * C.Padding;
+  W := Width - 3 * CaptionButtonWidth - CaptionLeft - C.Padding;
   if W > 0 then
-    ACanvas.DrawText(F.Caption, C.Padding, 0, W, Height, C);
+    ACanvas.DrawText(F.Caption, CaptionLeft, 0, W, Height, C);
 end;
 
 function TTitleBar.HitTest(X, Y: Single): LRESULT;
 var
   C: TControl;
 begin
+  { the icon: the window's menu (a double click closes), as on Windows' own title bars }
+  var Place := IconRect;
+  if (Place.Right > Place.Left) and (X < Place.Right + 4) then
+    Exit(HTSYSMENU);
   C := ControlAt(X, Y);
   if C is TCaptionButton then
     case TCaptionButton(C).Kind of

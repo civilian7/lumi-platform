@@ -387,6 +387,19 @@ begin
     Shell.Options.DebugDesktop := KeptDebugDesktop;
     Check('desktops: a debug session in the debug desktop', DebugEntered and DebugLeft and NoneStays,
       BoolToStr(DebugEntered, True) + ' ' + BoolToStr(DebugLeft, True) + ' ' + BoolToStr(NoneStays, True));
+    { the title bar: the program's icon before the caption, a click there the window's menu (Windows' own) }
+    Shell.TitleBar.Repaint;
+    Pump;
+    var TitleIcon := Shell.TitleBar.IconRect;
+    Check('title bar: the program''s icon', (TitleIcon.Right > TitleIcon.Left) and
+      (Shell.TitleBar.HitTest((TitleIcon.Left + TitleIcon.Right) / 2, (TitleIcon.Top + TitleIcon.Bottom) / 2) = HTSYSMENU),
+      Format('%g,%g %g,%g', [TitleIcon.Left, TitleIcon.Top, TitleIcon.Right, TitleIcon.Bottom]));
+    { search boxes: the magnifier, the text after it; the inspector's object list inset from the panel's edges }
+    Check('search boxes: the search icon', Shell.PaletteFilter.SearchIcon and Shell.FileFilter.SearchIcon and
+      (Shell.PaletteFilter.ContentRect.Left > Shell.PaletteFilter.SearchIconRect.Right) and
+      (Shell.Instances.Left > 0) and (Shell.Instances.Left + Shell.Instances.Width < Shell.InspectorHost.ClientWidth),
+      Format('text at %d, icon to %d; list %d..%d of %d', [Shell.PaletteFilter.ContentRect.Left, Shell.PaletteFilter.SearchIconRect.Right,
+      Shell.Instances.Left, Shell.Instances.Left + Shell.Instances.Width, Shell.InspectorHost.ClientWidth]));
     { the title bar's desktop box: the desktop loaded, the default layout once it is deleted }
     Shell.Desktops.LoadDesktop(DeskName);
     var DeskTitled := Shell.TitleDesktop.Caption = DeskName;

@@ -1,5 +1,4 @@
-﻿{ 이 파일은 gen-resstrings.ps1 이 생성합니다. 직접 고치지 마세요. }
-unit Vcl.Consts.Graphics;
+﻿unit Vcl.Consts.Graphics;
 
 interface
 
@@ -15,34 +14,36 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  Vcl.Image.Bitmap32,
   Vcl.Image;
 {$ENDREGION}
 
 { filled by FillTables: a resourcestring of a unit in another package is in another module, whose
   address a typed constant cannot hold }
 var
-  CSCImageBitmap32Items: array[0..1] of TResStringItem;
-  CSCImageItems: array[0..1] of TResStringItem;
+  CSCImageItems: array[0..9] of TResStringItem;
 
 procedure FillTables;
 begin
-  CSCImageBitmap32Items[0].Res := @SBitmap32LoadFromFileFailed; CSCImageBitmap32Items[0].Name := 'SBitmap32LoadFromFileFailed';
-  CSCImageBitmap32Items[1].Res := @SBitmap32SaveToFileFailed; CSCImageBitmap32Items[1].Name := 'SBitmap32SaveToFileFailed';
   CSCImageItems[0].Res := @SImageCreateBlankUnknownFormat; CSCImageItems[0].Name := 'SImageCreateBlankUnknownFormat';
   CSCImageItems[1].Res := @SImageFromPixelsUnknownFormat; CSCImageItems[1].Name := 'SImageFromPixelsUnknownFormat';
+  CSCImageItems[2].Res := @SImageNoWic; CSCImageItems[2].Name := 'SImageNoWic';
+  CSCImageItems[3].Res := @SImageDecodeFailed; CSCImageItems[3].Name := 'SImageDecodeFailed';
+  CSCImageItems[4].Res := @SImageEncodeFailed; CSCImageItems[4].Name := 'SImageEncodeFailed';
+  CSCImageItems[5].Res := @SImageFormatNotSupported; CSCImageItems[5].Name := 'SImageFormatNotSupported';
+  CSCImageItems[6].Res := @SImageEmpty; CSCImageItems[6].Name := 'SImageEmpty';
+  CSCImageItems[7].Res := @SImageLocked; CSCImageItems[7].Name := 'SImageLocked';
+  CSCImageItems[8].Res := @SImageBadSize; CSCImageItems[8].Name := 'SImageBadSize';
+  CSCImageItems[9].Res := @SImageBadRect; CSCImageItems[9].Name := 'SImageBadRect';
 end;
 
 procedure Register;
 begin
   FillTables;
-  SCRegisterResStrings('Vcl.Image.Bitmap32', CSCImageBitmap32Items);
   SCRegisterResStrings('Vcl.Image', CSCImageItems);
 end;
 
 procedure Unregister;
 begin
-  SCUnregisterResStrings(CSCImageBitmap32Items);
   SCUnregisterResStrings(CSCImageItems);
 end;
 

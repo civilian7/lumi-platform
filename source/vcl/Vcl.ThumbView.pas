@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   디렉토리·데이터베이스 등에서 이미지를 가져와 크기 지정 가능한 <b>썸네일 그리드</b>로
-///   보여주는 D2D 커스텀 컨트롤. 균일 셀 가상화로 대량 항목을 빠르게 렌더하고, sc_image 로
+///   보여주는 D2D 커스텀 컨트롤. 균일 셀 가상화로 대량 항목을 빠르게 렌더하고, WIC(Vcl.Image)로
 ///   비동기 디코딩한 뒤 2단계 캐시(장치 독립 BGRA 버퍼 + 지연 생성 ID2D1Bitmap)에 담습니다.
 ///   스크롤/스크롤바/키보드/DPI/UIA/테마 인프라는 <c>TScrollControl</c> 베이스가 제공합니다.
 /// </summary>
@@ -593,6 +593,7 @@ uses
   System.SyncObjs,
   System.IOUtils,
   Winapi.Windows,
+  Winapi.ActiveX,
   Vcl.Image,
   Vcl.Image.Types,
   Vcl.ImageBox,
@@ -1108,20 +1109,27 @@ end;
 
 procedure TThumbLoadThread.Execute;
 begin
-  while not Terminated do
-  begin
-    var LReq := Default(TThumbRequest);
-    if not FQueue.Pop(LReq) then
+  { the decoder is WIC's, a COM object: this thread in the multithreaded apartment }
+  var ComReady := Succeeded(CoInitializeEx(nil, COINIT_MULTITHREADED));
+  try
+    while not Terminated do
     begin
-      Break;   // 종료 신호
-    end;
+      var LReq := Default(TThumbRequest);
+      if not FQueue.Pop(LReq) then
+      begin
+        Break;   // 종료 신호
+      end;
 
-    if Terminated then
-    begin
-      Break;
-    end;
+      if Terminated then
+      begin
+        Break;
+      end;
 
-    ProcessRequest(LReq);
+      ProcessRequest(LReq);
+    end;
+  finally
+    if ComReady then
+      CoUninitialize;
   end;
 end;
 

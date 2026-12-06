@@ -26,6 +26,7 @@ uses
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
+  Vcl.Image, Vcl.Image.Types,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
@@ -2043,6 +2044,53 @@ begin
     end
     else
       Check('install packages', False, 'no out\designpkg\checkpkg.fpl above ' + ParamStr(0));
+    { the image data (Vcl.Image, on WIC since sc_image.dll went): a 4x3 picture through PNG (exact) and JPEG (its
+      size), then resized, turned and cut }
+    begin
+      var ImageFailure := '';
+      try
+        var Picture := Vcl.Image.TSCImage.CreateBlank(4, 3, pfBGRA8);
+        var Locked := Picture.&Lock;
+        PCardinal(Locked.Pixels)^ := $FF0000FF;   { the first pixel opaque red (B G R A in memory: FF 00 00 FF) }
+        PCardinal(Locked.Pixels + Locked.Stride + 4)^ := $8000FF00;   { (1, 1) half-transparent green }
+        Picture.Unlock;
+        var Png := TMemoryStream.Create;
+        try
+          Picture.SaveToStream(Png, ifPNG);
+          Png.Position := 0;
+          var Back := Vcl.Image.TSCImage.FromStream(Png);
+          var BackPixels := Back.&Lock;
+          if (Back.Width <> 4) or (Back.Height <> 3) or (PCardinal(BackPixels.Pixels)^ <> $FF0000FF) or
+            (PCardinal(BackPixels.Pixels + BackPixels.Stride + 4)^ <> $8000FF00) then
+            ImageFailure := ImageFailure + ' png';
+          Back.Unlock;
+        finally
+          Png.Free;
+        end;
+        var Jpeg := TMemoryStream.Create;
+        try
+          Picture.SaveToStream(Jpeg, ifJPEG, 80);
+          Jpeg.Position := 0;
+          var JpegBack := Vcl.Image.TSCImage.FromStream(Jpeg);
+          if (JpegBack.Width <> 4) or (JpegBack.Height <> 3) then
+            ImageFailure := ImageFailure + ' jpeg';
+        finally
+          Jpeg.Free;
+        end;
+        Picture.Resize(8, 6);
+        Picture.Rotate90;
+        if (Picture.Width <> 6) or (Picture.Height <> 8) then
+          ImageFailure := ImageFailure + Format(' turned %dx%d', [Picture.Width, Picture.Height]);
+        Picture.Crop(1, 2, 3, 4);
+        Picture.ConvertTo(pfGray8);
+        if (Picture.Width <> 3) or (Picture.Height <> 4) or (Picture.Info.Stride <> 3) then
+          ImageFailure := ImageFailure + ' cut';
+      except
+        on Error: Exception do
+          ImageFailure := ImageFailure + ' ' + Error.ClassName + ': ' + Error.Message;
+      end;
+      Check('image data on WIC', ImageFailure = '', ImageFailure);
+    end;
     { MCP (lumi mcp passes these through the pipe): initialize, the tools (the own ones and commands/call), a
       tool and call run, a notification without an answer, an unknown tool a -32602 }
     var McpInit := ParseJsonObject(HandleCommandRequest(

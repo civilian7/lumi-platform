@@ -67,7 +67,6 @@ contains
   Vcl.HintWindow,
   Vcl.HtmlViewer,
   Vcl.Image,
-  Vcl.Image.Api,
   Vcl.Image.Types,
   Vcl.ImageBox,
   Vcl.Ime,

@@ -2,15 +2,17 @@
 
 interface
 
+{$REGION 'uses'}
 uses
   System.Classes, System.SysUtils,
   Winapi.Windows,
-  Vcl.Image.Types, Vcl.Image.Api;
+  Vcl.Image.Types;
+{$ENDREGION}
 
 type
   /// <summary>
   ///   비트맵 한 장을 읽고·바꾸고·저장하는 인터페이스. 구현은 <see cref="TSCImage"/> 이며
-  ///   실제 픽셀 작업은 네이티브 <c>sc_image.dll</c> 이 수행합니다.
+  ///   읽기·쓰기·크기 바꾸기는 윈도우 이미징 컴포넌트(WIC), 나머지 픽셀 작업은 이 유닛이 합니다.
   /// </summary>
   /// <remarks>
   ///   인터페이스이므로 수명은 참조 카운트가 관리합니다 — 직접 <c>Free</c> 하지 마십시오.
@@ -135,13 +137,15 @@ type
     /// <summary>크기·형식·채널 수 등을 한 번에 담은 정보 레코드.</summary>
     property Info: TSCImageInfo read GetInfo;
     /// <summary>
-    ///   네이티브 이미지 핸들. <c>sc_image</c> API 를 직접 부를 때만 쓰십시오.
+    ///   네이티브 이미지 핸들. 픽셀은 이 객체가 들고 있으므로 늘 <c>nil</c> 입니다(<c>sc_image.dll</c>
+    ///   을 쓰던 때의 것).
     /// </summary>
     property Handle: TImageHandle read GetHandle;
   end;
 
   /// <summary>
-  ///   <see cref="IImage"/> 의 기본 구현. 네이티브 <c>sc_image.dll</c> 을 감쌉니다.
+  ///   <see cref="IImage"/> 의 기본 구현. 픽셀을 메모리에 들고, 읽기·쓰기(JPEG·PNG·BMP·TIFF·GIF, 코덱이
+  ///   있으면 WebP·HEIF·AVIF·JPEG XL)와 크기 바꾸기는 WIC 로 합니다. DLL 이 필요 없습니다.
   /// </summary>
   /// <remarks>
   ///   주의: <c>TInterfacedObject</c> 파생이라 <b>인터페이스 변수로만</b> 보유하십시오
@@ -155,11 +159,16 @@ type
   /// </remarks>
   TSCImage = class(TInterfacedObject, IImage)
   strict private
-    FHandle: TImageHandle;
-    procedure Check(AStatus: Integer); inline;
-    function  ToUtf8(const AStr: string): RawByteString;
-    function  NativeFormatToImageFormat(AFmt: Integer): TSCPixelFormat;
-    function  ImageFormatToNative(AFmt: TImageFormat): Integer;
+    FWidth, FHeight: Integer;
+    FFormat: TSCPixelFormat;
+    { rows of FWidth * BytesPerPixel, no padding }
+    FPixels: TBytes;
+    FLocked: Boolean;
+    function Stride: Integer;
+    procedure CheckUnlocked;
+    procedure CheckNotEmpty;
+    procedure Encode(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
+    procedure Assign(AWidth, AHeight: Integer; AFormat: TSCPixelFormat; const APixels: TBytes);
   public
     constructor Create;
     destructor Destroy; override;
@@ -195,8 +204,8 @@ type
     /// <returns>새 이미지. 원본 버퍼와 메모리를 공유하지 <b>않으므로</b> 호출 후 버퍼를 놓아 줘도 됩니다.</returns>
     /// <exception cref="EImageError">인자가 서로 맞지 않거나 메모리가 부족한 경우.</exception>
     class function FromPixels(AData: PByte; AWidth, AHeight: Integer; AStride: Integer; AFormat: TSCPixelFormat): IImage; static;
-    /// <summary>연결된 네이티브 <c>sc_image</c> 라이브러리의 버전 문자열.</summary>
-    /// <returns>예: <c>"1.2.0"</c>. DLL 을 못 찾으면 예외가 납니다.</returns>
+    /// <summary>이미지를 다루는 바탕의 이름.</summary>
+    /// <returns><c>"WIC"</c>.</returns>
     class function VersionString: string; static;
 
     /// <summary><see cref="IImage.Width"/> 참조.</summary>
@@ -250,355 +259,666 @@ type
 resourcestring
   SImageCreateBlankUnknownFormat = 'CreateBlank: 알 수 없는 픽셀 포맷';
   SImageFromPixelsUnknownFormat = 'FromPixels: 알 수 없는 픽셀 포맷';
+  SImageNoWic = 'WIC 를 쓸 수 없습니다';
+  SImageDecodeFailed = '이미지를 읽지 못했습니다';
+  SImageEncodeFailed = '이미지를 저장하지 못했습니다';
+  SImageFormatNotSupported = '이 형식으로는 저장할 수 없습니다';
+  SImageEmpty = '이미지가 비어 있습니다';
+  SImageLocked = '이미지가 잠겨 있습니다';
+  SImageBadSize = '크기가 0 이하입니다';
+  SImageBadRect = '잘라낼 영역이 이미지 밖입니다';
 
 implementation
 
+{$REGION 'uses'}
 uses
-  Vcl.Lang;
+  System.Math,
+  Winapi.ActiveX,
+  Winapi.Wincodec,
+  Vcl.Lang,
+  Vcl.Wic;
+{$ENDREGION}
 
-{ TSCImage }
+{$REGION 'pixels'}
 
-constructor TSCImage.Create;
+function BytesPerPixel(AFormat: TSCPixelFormat): Integer;
 begin
-  inherited Create;
-
-  Check(sci_image_create(FHandle));
-end;
-
-destructor TSCImage.Destroy;
-begin
-  if FHandle <> nil then
-    sci_image_destroy(FHandle);
-
-  inherited;
-end;
-
-procedure TSCImage.Check(AStatus: Integer);
-var
-  LMsg: PAnsiChar;
-  LMsgStr: string;
-begin
-  if AStatus = 0 then
-    Exit;
-
-  LMsg := sci_get_last_error_message;
-  if LMsg <> nil then
-    LMsgStr := string(UTF8String(LMsg))
-  else
-    LMsgStr := Format('Vcl.Image error %d', [AStatus]);
-
-  raise EImageError.Create(AStatus, LMsgStr);
-end;
-
-function TSCImage.ToUtf8(const AStr: string): RawByteString;
-begin
-  Result := UTF8Encode(AStr);
-end;
-
-function TSCImage.NativeFormatToImageFormat(AFmt: Integer): TSCPixelFormat;
-begin
-  case AFmt of
-    1: Result := pfGray8;
-    2: Result := pfGrayA8;
-    3: Result := pfRGB8;
-    4: Result := pfRGBA8;
-    5: Result := pfBGR8;
-    6: Result := pfBGRA8;
-  else
-    Result := pfUnknown;
-  end;
-end;
-
-function TSCImage.ImageFormatToNative(AFmt: TImageFormat): Integer;
-begin
-  case AFmt of
-    ifJPEG: Result := 1;
-    ifPNG:  Result := 2;
-    ifBMP:  Result := 3;
-    ifTGA:  Result := 4;
-    ifWebP: Result := 5;
-    ifTIFF: Result := 6;
-    ifAVIF: Result := 7;
-    ifJXL:  Result := 10;
-    ifPSD:  Result := 11;
-    ifGIF:  Result := 12;
-    ifHDR:  Result := 13;
-    ifPNM:  Result := 14;
+  case AFormat of
+    pfGray8:
+      Result := 1;
+    pfGrayA8:
+      Result := 2;
+    pfRGB8, pfBGR8:
+      Result := 3;
+    pfRGBA8, pfBGRA8:
+      Result := 4;
   else
     Result := 0;
   end;
 end;
 
-function TSCImage.GetWidth: Integer;
-var
-  LInfo: TNativeImageInfo;
+procedure Fail(const AMessage: string);
 begin
-  Check(sci_image_get_info(FHandle, LInfo));
-  Result := Integer(LInfo.Width);
+  raise EImageError.Create(-1, AMessage);
+end;
+
+{ ITU-R BT.601 }
+function Luminance(ARed, AGreen, ABlue: Integer): Byte; inline;
+begin
+  Result := (ARed * 299 + AGreen * 587 + ABlue * 114 + 500) div 1000;
+end;
+
+procedure ReadPixel(AFormat: TSCPixelFormat; APixel: PByte; out ARed, AGreen, ABlue, AAlpha: Byte);
+begin
+  AAlpha := 255;
+  case AFormat of
+    pfGray8:
+      begin
+        ARed := APixel[0];
+        AGreen := ARed;
+        ABlue := ARed;
+      end;
+    pfGrayA8:
+      begin
+        ARed := APixel[0];
+        AGreen := ARed;
+        ABlue := ARed;
+        AAlpha := APixel[1];
+      end;
+    pfRGB8, pfRGBA8:
+      begin
+        ARed := APixel[0];
+        AGreen := APixel[1];
+        ABlue := APixel[2];
+        if AFormat = pfRGBA8 then
+          AAlpha := APixel[3];
+      end;
+  else
+    begin
+      ABlue := APixel[0];
+      AGreen := APixel[1];
+      ARed := APixel[2];
+      if AFormat = pfBGRA8 then
+        AAlpha := APixel[3];
+    end;
+  end;
+end;
+
+procedure WritePixel(AFormat: TSCPixelFormat; APixel: PByte; ARed, AGreen, ABlue, AAlpha: Byte);
+begin
+  case AFormat of
+    pfGray8:
+      APixel[0] := Luminance(ARed, AGreen, ABlue);
+    pfGrayA8:
+      begin
+        APixel[0] := Luminance(ARed, AGreen, ABlue);
+        APixel[1] := AAlpha;
+      end;
+    pfRGB8, pfRGBA8:
+      begin
+        APixel[0] := ARed;
+        APixel[1] := AGreen;
+        APixel[2] := ABlue;
+        if AFormat = pfRGBA8 then
+          APixel[3] := AAlpha;
+      end;
+  else
+    begin
+      APixel[0] := ABlue;
+      APixel[1] := AGreen;
+      APixel[2] := ARed;
+      if AFormat = pfBGRA8 then
+        APixel[3] := AAlpha;
+    end;
+  end;
+end;
+
+{ APixels (AWidth x AHeight in AFrom) in AInto }
+function Converted(const APixels: TBytes; AWidth, AHeight: Integer; AFrom, AInto: TSCPixelFormat): TBytes;
+begin
+  if AFrom = AInto then
+    Exit(Copy(APixels));
+  var FromSize := BytesPerPixel(AFrom);
+  var IntoSize := BytesPerPixel(AInto);
+  SetLength(Result, AWidth * AHeight * IntoSize);
+  for var Index := 0 to AWidth * AHeight - 1 do
+  begin
+    var Red, Green, Blue, Alpha: Byte;
+    ReadPixel(AFrom, @APixels[Index * FromSize], Red, Green, Blue, Alpha);
+    WritePixel(AInto, @Result[Index * IntoSize], Red, Green, Blue, Alpha);
+  end;
+end;
+
+{$ENDREGION}
+
+{$REGION 'WIC'}
+
+function Factory: IWICImagingFactory;
+begin
+  Result := TWic.Factory;
+  if Result = nil then
+    Fail(SRes(@SImageNoWic));
+end;
+
+{ the first frame of ADecoder as 8-bit straight BGRA rows }
+procedure DecodeFrame(const ADecoder: IWICBitmapDecoder; out AWidth, AHeight: Integer; out APixels: TBytes);
+begin
+  var Frame: IWICBitmapFrameDecode;
+  var Converter: IWICFormatConverter;
+  if (ADecoder = nil) or (ADecoder.GetFrame(0, Frame) <> S_OK) or
+    (Factory.CreateFormatConverter(Converter) <> S_OK) or
+    (Converter.Initialize(Frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nil, 0.0,
+      WICBitmapPaletteTypeCustom) <> S_OK) then
+    Fail(SRes(@SImageDecodeFailed));
+  var FrameWidth, FrameHeight: Cardinal;
+  if (Converter.GetSize(FrameWidth, FrameHeight) <> S_OK) or (FrameWidth = 0) or (FrameHeight = 0) then
+    Fail(SRes(@SImageDecodeFailed));
+  AWidth := FrameWidth;
+  AHeight := FrameHeight;
+  SetLength(APixels, AWidth * AHeight * 4);
+  if Converter.CopyPixels(nil, AWidth * 4, Length(APixels), @APixels[0]) <> S_OK then
+    Fail(SRes(@SImageDecodeFailed));
+end;
+
+{ the pixels (8-bit straight BGRA) as a WIC bitmap: a copy, the WIC bitmap owns it }
+function WicBitmap(AWidth, AHeight: Integer; const APixels: TBytes): IWICBitmap;
+begin
+  if Factory.CreateBitmapFromMemory(AWidth, AHeight, GUID_WICPixelFormat32bppBGRA, AWidth * 4, Length(APixels),
+    @APixels[0], Result) <> S_OK then
+    Fail(SRes(@SImageEncodeFailed));
+end;
+
+{ the container WIC writes AFormat in; False for the formats WIC has no encoder for }
+function ContainerOf(AFormat: TImageFormat; out AContainer: TGUID): Boolean;
+begin
+  Result := True;
+  case AFormat of
+    ifJPEG:
+      AContainer := GUID_ContainerFormatJpeg;
+    ifPNG:
+      AContainer := GUID_ContainerFormatPng;
+    ifBMP:
+      AContainer := GUID_ContainerFormatBmp;
+    ifTIFF:
+      AContainer := GUID_ContainerFormatTiff;
+    ifGIF:
+      AContainer := GUID_ContainerFormatGif;
+    ifWebP:
+      AContainer := GUID_ContainerFormatWebp;
+    ifHEIF:
+      AContainer := GUID_ContainerFormatHeif;
+    ifJXL:
+      AContainer := GUID_ContainerFormatJpegXL;
+  else
+    Result := False;
+  end;
+end;
+
+function FormatOfFileName(const AFileName: string): TImageFormat;
+begin
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  if (Extension = '.jpg') or (Extension = '.jpeg') or (Extension = '.jpe') then
+    Result := ifJPEG
+  else if (Extension = '.bmp') or (Extension = '.dib') then
+    Result := ifBMP
+  else if (Extension = '.tif') or (Extension = '.tiff') then
+    Result := ifTIFF
+  else if Extension = '.gif' then
+    Result := ifGIF
+  else if Extension = '.webp' then
+    Result := ifWebP
+  else if (Extension = '.heic') or (Extension = '.heif') then
+    Result := ifHEIF
+  else if Extension = '.avif' then
+    Result := ifAVIF
+  else if Extension = '.jxl' then
+    Result := ifJXL
+  else
+    Result := ifPNG;
+end;
+
+function IsIndexed(const AFormat: TGUID): Boolean;
+begin
+  Result := IsEqualGUID(AFormat, GUID_WICPixelFormat1bppIndexed) or IsEqualGUID(AFormat, GUID_WICPixelFormat2bppIndexed) or
+    IsEqualGUID(AFormat, GUID_WICPixelFormat4bppIndexed) or IsEqualGUID(AFormat, GUID_WICPixelFormat8bppIndexed);
+end;
+
+{$ENDREGION}
+
+{ TSCImage }
+
+{$REGION 'TSCImage'}
+
+constructor TSCImage.Create;
+begin
+  inherited Create;
+  FFormat := pfBGRA8;
+end;
+
+destructor TSCImage.Destroy;
+begin
+  FPixels := nil;
+  inherited;
+end;
+
+function TSCImage.Stride: Integer;
+begin
+  Result := FWidth * BytesPerPixel(FFormat);
+end;
+
+procedure TSCImage.CheckUnlocked;
+begin
+  if FLocked then
+    Fail(SRes(@SImageLocked));
+end;
+
+procedure TSCImage.CheckNotEmpty;
+begin
+  CheckUnlocked;
+  if GetIsEmpty then
+    Fail(SRes(@SImageEmpty));
+end;
+
+procedure TSCImage.Assign(AWidth, AHeight: Integer; AFormat: TSCPixelFormat; const APixels: TBytes);
+begin
+  FWidth := AWidth;
+  FHeight := AHeight;
+  FFormat := AFormat;
+  FPixels := APixels;
+end;
+
+function TSCImage.GetWidth: Integer;
+begin
+  Result := FWidth;
 end;
 
 function TSCImage.GetHeight: Integer;
-var
-  LInfo: TNativeImageInfo;
 begin
-  Check(sci_image_get_info(FHandle, LInfo));
-  Result := Integer(LInfo.Height);
+  Result := FHeight;
 end;
 
 function TSCImage.GetPixelFormat: TSCPixelFormat;
-var
-  LInfo: TNativeImageInfo;
 begin
-  Check(sci_image_get_info(FHandle, LInfo));
-  Result := NativeFormatToImageFormat(LInfo.Format);
+  Result := FFormat;
 end;
 
 function TSCImage.GetIsEmpty: Boolean;
-var LInfo: TNativeImageInfo;
 begin
-  if sci_image_get_info(FHandle, LInfo) <> 0 then
-  begin
-    Exit(True);
-  end;
-
-  Result := (LInfo.Width = 0) or (LInfo.Height = 0);
+  Result := (FWidth <= 0) or (FHeight <= 0);
 end;
 
 function TSCImage.GetInfo: TSCImageInfo;
-var
-  LNative: TNativeImageInfo;
 begin
-  Check(sci_image_get_info(FHandle, LNative));
-  Result.Width := LNative.Width;
-  Result.Height := LNative.Height;
-  Result.Stride := LNative.Stride;
-  Result.Format := NativeFormatToImageFormat(LNative.Format);
-  Result.Premultiplied := LNative.Premultiplied <> 0;
+  Result.Width := FWidth;
+  Result.Height := FHeight;
+  Result.Stride := Stride;
+  Result.Format := FFormat;
+  Result.Premultiplied := False;
 end;
 
 function TSCImage.GetHandle: TImageHandle;
 begin
-  Result := FHandle;
+  Result := nil;
 end;
 
 procedure TSCImage.LoadFromFile(const AFileName: string);
-var
-  LUtf8: RawByteString;
 begin
-  LUtf8 := ToUtf8(AFileName);
-  Check(sci_image_load_from_file(FHandle, PAnsiChar(LUtf8)));
+  CheckUnlocked;
+  var Decoder: IWICBitmapDecoder;
+  if Factory.CreateDecoderFromFilename(PWideChar(AFileName), GUID_NULL, GENERIC_READ, WICDecodeMetadataCacheOnLoad,
+    Decoder) <> S_OK then
+    Fail(SRes(@SImageDecodeFailed) + ': ' + AFileName);
+  var Width, Height: Integer;
+  var Pixels: TBytes;
+  DecodeFrame(Decoder, Width, Height, Pixels);
+  Assign(Width, Height, pfBGRA8, Pixels);
 end;
 
 procedure TSCImage.LoadFromStream(AStream: TStream);
-var
-  LBytes: TBytes;
-  LSize: Int64;
 begin
-  LSize := AStream.Size - AStream.Position;
-  if LSize <= 0 then
-    raise EImageError.Create(-1, 'empty stream');
-
-  SetLength(LBytes, LSize);
-  AStream.ReadBuffer(LBytes[0], LSize);
-  LoadFromBytes(LBytes);
+  CheckUnlocked;
+  { the stream is the caller's (soReference) }
+  var Adapter := TStreamAdapter.Create(AStream, soReference) as IStream;
+  var Decoder: IWICBitmapDecoder;
+  if Factory.CreateDecoderFromStream(Adapter, GUID_NULL, WICDecodeMetadataCacheOnLoad, Decoder) <> S_OK then
+    Fail(SRes(@SImageDecodeFailed));
+  var Width, Height: Integer;
+  var Pixels: TBytes;
+  DecodeFrame(Decoder, Width, Height, Pixels);
+  Assign(Width, Height, pfBGRA8, Pixels);
 end;
 
 procedure TSCImage.LoadFromBytes(const ABytes: TBytes);
 begin
   if Length(ABytes) = 0 then
-    raise EImageError.Create(-1, 'empty bytes');
+    Fail(SRes(@SImageDecodeFailed));
+  var Stream := TBytesStream.Create(ABytes);
+  try
+    LoadFromStream(Stream);
+  finally
+    Stream.Free;
+  end;
+end;
 
-  Check(sci_image_load_from_memory(FHandle, @ABytes[0], NativeUInt(Length(ABytes))));
+procedure TSCImage.Encode(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
+begin
+  CheckNotEmpty;
+  var Container: TGUID;
+  if not ContainerOf(AFormat, Container) then
+    Fail(SRes(@SImageFormatNotSupported));
+  var Wic := Factory;
+  var Encoder: IWICBitmapEncoder;
+  if Wic.CreateEncoder(Container, GUID_NULL, Encoder) <> S_OK then
+    Fail(SRes(@SImageFormatNotSupported));
+  var Adapter := TStreamAdapter.Create(AStream, soReference) as IStream;
+  var Frame: IWICBitmapFrameEncode;
+  var Options: IPropertyBag2;
+  if (Encoder.Initialize(Adapter, WICBitmapEncoderNoCache) <> S_OK) or
+    (Encoder.CreateNewFrame(Frame, Options) <> S_OK) then
+    Fail(SRes(@SImageEncodeFailed));
+  { the quality before the frame's Initialize: after it, it is ignored }
+  if (AFormat in [ifJPEG, ifHEIF, ifWebP, ifJXL]) and (Options <> nil) then
+  begin
+    var Name: TPropBag2;
+    FillChar(Name, SizeOf(Name), 0);
+    Name.dwType := 1;   { PROPBAG2_TYPE_DATA }
+    Name.vt := VT_R4;
+    Name.pstrName := PWideChar('ImageQuality');
+    var Value: OleVariant := Single(EnsureRange(AQuality, 0, 100)) / 100;
+    Options.Write(1, @Name, @Value);
+  end;
+  var Bgra := Converted(FPixels, FWidth, FHeight, FFormat, pfBGRA8);
+  var Source := WicBitmap(FWidth, FHeight, Bgra);
+  var PixelFormat := GUID_WICPixelFormat32bppBGRA;
+  if (Frame.Initialize(Options) <> S_OK) or (Frame.SetSize(FWidth, FHeight) <> S_OK) or
+    (Frame.SetPixelFormat(PixelFormat) <> S_OK) then
+    Fail(SRes(@SImageEncodeFailed));
+  { the encoder takes the nearest it has (JPEG 24 bits, GIF 8-bit indexed): converted to it }
+  var Written: HRESULT;
+  if IsEqualGUID(PixelFormat, GUID_WICPixelFormat32bppBGRA) then
+    Written := Frame.WritePixels(FHeight, FWidth * 4, Length(Bgra), @Bgra[0])
+  else
+  begin
+    var Palette: IWICPalette := nil;
+    var Converter: IWICFormatConverter;
+    if IsIndexed(PixelFormat) and ((Wic.CreatePalette(Palette) <> S_OK) or
+      (Palette.InitializeFromBitmap(Source, 256, True) <> S_OK) or (Frame.SetPalette(Palette) <> S_OK)) then
+      Fail(SRes(@SImageEncodeFailed));
+    if (Wic.CreateFormatConverter(Converter) <> S_OK) or (Converter.Initialize(Source, PixelFormat,
+      WICBitmapDitherTypeNone, Palette, 0, WICBitmapPaletteTypeCustom) <> S_OK) then
+      Fail(SRes(@SImageEncodeFailed));
+    Written := Frame.WriteSource(Converter, nil);
+  end;
+  if (Written <> S_OK) or (Frame.Commit <> S_OK) or (Encoder.Commit <> S_OK) then
+    Fail(SRes(@SImageEncodeFailed));
 end;
 
 procedure TSCImage.SaveToFile(const AFileName: string; AFormat: TImageFormat; AQuality: Integer);
-var
-  LUtf8: RawByteString;
 begin
-  LUtf8 := ToUtf8(AFileName);
-  Check(sci_image_save_to_file(FHandle, PAnsiChar(LUtf8), ImageFormatToNative(AFormat), AQuality));
+  CheckNotEmpty;
+  var Format := if AFormat = ifAuto then FormatOfFileName(AFileName) else AFormat;
+  { in memory first: a failed encode leaves no half-written file }
+  var Encoded := TMemoryStream.Create;
+  try
+    Encode(Encoded, Format, AQuality);
+    Encoded.SaveToFile(AFileName);
+  finally
+    Encoded.Free;
+  end;
+end;
+
+procedure TSCImage.SaveToStream(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
+begin
+  Encode(AStream, if AFormat = ifAuto then ifPNG else AFormat, AQuality);
 end;
 
 procedure TSCImage.ConvertTo(AFormat: TSCPixelFormat);
 begin
-  Check(sci_image_convert_format(FHandle, Ord(AFormat)));
+  CheckUnlocked;
+  if BytesPerPixel(AFormat) = 0 then
+    Fail(SRes(@SImageFromPixelsUnknownFormat));
+  FPixels := Converted(FPixels, FWidth, FHeight, FFormat, AFormat);
+  FFormat := AFormat;
 end;
 
 procedure TSCImage.Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter);
 begin
-  Check(sci_image_resize(FHandle, Cardinal(ANewWidth), Cardinal(ANewHeight), Ord(AFilter)));
+  CheckNotEmpty;
+  if (ANewWidth <= 0) or (ANewHeight <= 0) then
+    Fail(SRes(@SImageBadSize));
+  if (ANewWidth = FWidth) and (ANewHeight = FHeight) then
+    Exit;
+  var Mode: WICBitmapInterpolationMode;
+  case AFilter of
+    rfNearest:
+      Mode := WICBitmapInterpolationModeNearestNeighbor;
+    rfBilinear, rfTriangle:
+      Mode := WICBitmapInterpolationModeLinear;
+    rfBox:
+      Mode := WICBitmapInterpolationModeFant;
+  else
+    { the cubic and windowed-sinc kernels (Lanczos, Mitchell ...): WIC's best }
+    Mode := WICBitmapInterpolationModeHighQualityCubic;
+  end;
+  var Original := FFormat;
+  var Scaler: IWICBitmapScaler;
+  if (Factory.CreateBitmapScaler(Scaler) <> S_OK) or (Scaler.Initialize(WicBitmap(FWidth, FHeight,
+    Converted(FPixels, FWidth, FHeight, FFormat, pfBGRA8)), ANewWidth, ANewHeight, Mode) <> S_OK) then
+    Fail(SRes(@SImageBadSize));
+  var Scaled: TBytes;
+  SetLength(Scaled, ANewWidth * ANewHeight * 4);
+  if Scaler.CopyPixels(nil, ANewWidth * 4, Length(Scaled), @Scaled[0]) <> S_OK then
+    Fail(SRes(@SImageBadSize));
+  Assign(ANewWidth, ANewHeight, pfBGRA8, Scaled);
+  ConvertTo(Original);
 end;
 
 procedure TSCImage.Rotate90(AQuarterTurns: Integer);
 begin
-  Check(sci_image_rotate90(FHandle, AQuarterTurns));
+  CheckUnlocked;
+  var Turns := ((AQuarterTurns mod 4) + 4) mod 4;
+  if (Turns = 0) or GetIsEmpty then
+    Exit;
+  var Size := BytesPerPixel(FFormat);
+  var NewWidth := if Odd(Turns) then FHeight else FWidth;
+  var NewHeight := if Odd(Turns) then FWidth else FHeight;
+  var Rotated: TBytes;
+  SetLength(Rotated, Length(FPixels));
+  for var Y := 0 to FHeight - 1 do
+    for var X := 0 to FWidth - 1 do
+    begin
+      { clockwise: (X, Y) to (H-1-Y, X); twice, (W-1-X, H-1-Y); three times, (Y, W-1-X) }
+      var ToX, ToY: Integer;
+      case Turns of
+        1:
+          begin
+            ToX := FHeight - 1 - Y;
+            ToY := X;
+          end;
+        2:
+          begin
+            ToX := FWidth - 1 - X;
+            ToY := FHeight - 1 - Y;
+          end;
+      else
+        begin
+          ToX := Y;
+          ToY := FWidth - 1 - X;
+        end;
+      end;
+      Move(FPixels[(Y * FWidth + X) * Size], Rotated[(ToY * NewWidth + ToX) * Size], Size);
+    end;
+  Assign(NewWidth, NewHeight, FFormat, Rotated);
 end;
 
 procedure TSCImage.FlipHorizontal;
 begin
-  Check(sci_image_flip(FHandle, 1, 0));
+  CheckUnlocked;
+  var Size := BytesPerPixel(FFormat);
+  var Pixel: array[0..3] of Byte;
+  for var Y := 0 to FHeight - 1 do
+    for var X := 0 to FWidth div 2 - 1 do
+    begin
+      var Left := (Y * FWidth + X) * Size;
+      var Right := (Y * FWidth + FWidth - 1 - X) * Size;
+      Move(FPixels[Left], Pixel, Size);
+      Move(FPixels[Right], FPixels[Left], Size);
+      Move(Pixel, FPixels[Right], Size);
+    end;
 end;
 
 procedure TSCImage.FlipVertical;
 begin
-  Check(sci_image_flip(FHandle, 0, 1));
+  CheckUnlocked;
+  var RowSize := Stride;
+  var Row: TBytes;
+  SetLength(Row, RowSize);
+  for var Y := 0 to FHeight div 2 - 1 do
+  begin
+    var Top := Y * RowSize;
+    var Bottom := (FHeight - 1 - Y) * RowSize;
+    Move(FPixels[Top], Row[0], RowSize);
+    Move(FPixels[Bottom], FPixels[Top], RowSize);
+    Move(Row[0], FPixels[Bottom], RowSize);
+  end;
 end;
 
 procedure TSCImage.Crop(AX, AY: Integer; AWidth, AHeight: Cardinal);
 begin
-  Check(sci_image_crop(FHandle, AX, AY, AWidth, AHeight));
+  CheckNotEmpty;
+  if (AX < 0) or (AY < 0) or (AWidth = 0) or (AHeight = 0) or (Int64(AX) + AWidth > FWidth) or
+    (Int64(AY) + AHeight > FHeight) then
+    Fail(SRes(@SImageBadRect));
+  var Size := BytesPerPixel(FFormat);
+  var Cropped: TBytes;
+  SetLength(Cropped, Integer(AWidth) * Integer(AHeight) * Size);
+  for var Y := 0 to Integer(AHeight) - 1 do
+    Move(FPixels[((AY + Y) * FWidth + AX) * Size], Cropped[Y * Integer(AWidth) * Size], Integer(AWidth) * Size);
+  Assign(AWidth, AHeight, FFormat, Cropped);
 end;
 
 procedure TSCImage.ToGrayscale;
 begin
-  Check(sci_image_to_grayscale(FHandle));
+  CheckUnlocked;
+  if FFormat in [pfGray8, pfGrayA8] then
+    Exit;
+  var Size := BytesPerPixel(FFormat);
+  for var Index := 0 to FWidth * FHeight - 1 do
+  begin
+    var Red, Green, Blue, Alpha: Byte;
+    ReadPixel(FFormat, @FPixels[Index * Size], Red, Green, Blue, Alpha);
+    var Gray := Luminance(Red, Green, Blue);
+    WritePixel(FFormat, @FPixels[Index * Size], Gray, Gray, Gray, Alpha);
+  end;
 end;
 
 procedure TSCImage.Invert;
 begin
-  Check(sci_image_invert(FHandle));
+  CheckUnlocked;
+  var Size := BytesPerPixel(FFormat);
+  for var Index := 0 to FWidth * FHeight - 1 do
+  begin
+    var Red, Green, Blue, Alpha: Byte;
+    ReadPixel(FFormat, @FPixels[Index * Size], Red, Green, Blue, Alpha);
+    WritePixel(FFormat, @FPixels[Index * Size], 255 - Red, 255 - Green, 255 - Blue, Alpha);
+  end;
 end;
 
 procedure TSCImage.AdjustBrightness(ADelta: Double);
 begin
-  Check(sci_image_adjust_brightness(FHandle, ADelta));
+  CheckUnlocked;
+  var Delta := Round(EnsureRange(ADelta, -1.0, 1.0) * 255);
+  if Delta = 0 then
+    Exit;
+  var Size := BytesPerPixel(FFormat);
+  for var Index := 0 to FWidth * FHeight - 1 do
+  begin
+    var Red, Green, Blue, Alpha: Byte;
+    ReadPixel(FFormat, @FPixels[Index * Size], Red, Green, Blue, Alpha);
+    WritePixel(FFormat, @FPixels[Index * Size], EnsureRange(Red + Delta, 0, 255), EnsureRange(Green + Delta, 0, 255),
+      EnsureRange(Blue + Delta, 0, 255), Alpha);
+  end;
 end;
 
 function TSCImage.&Lock: TLockInfo;
-var
-  LNative: TNativeLockInfo;
 begin
-  Check(sci_image_lock(FHandle, LNative));
-  Result.Pixels := LNative.Pixels;
-  Result.Stride := LNative.Stride;
-  Result.Width := LNative.Width;
-  Result.Height := LNative.Height;
-  Result.Format := NativeFormatToImageFormat(LNative.Format);
+  CheckNotEmpty;
+  FLocked := True;
+  Result.Pixels := @FPixels[0];
+  Result.Stride := Stride;
+  Result.Width := FWidth;
+  Result.Height := FHeight;
+  Result.Format := FFormat;
 end;
 
 procedure TSCImage.Unlock;
 begin
-  Check(sci_image_unlock(FHandle));
+  FLocked := False;
 end;
 
 function TSCImage.Clone: IImage;
-var
-  LNew: TSCImage;
-  LNewHandle: TImageHandle;
 begin
-  Check(sci_image_clone(FHandle, LNewHandle));
-  LNew := TSCImage.Create;
-  // Replace the auto-created handle with the cloned one
-  sci_image_destroy(LNew.FHandle);
-  LNew.FHandle := LNewHandle;
-  Result := LNew;
-end;
-
-procedure TSCImage.SaveToStream(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
-var
-  LTempFile: string;
-  LFs: TFileStream;
-begin
-  // 임시 파일을 거쳐 인코딩 — native가 메모리 인코드 미지원
-  LTempFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP'))
-             + 'sc_' + IntToStr(GetTickCount) + '_' + IntToStr(NativeUInt(Self)) + '.tmp';
-  try
-    SaveToFile(LTempFile, AFormat, AQuality);
-    LFs := TFileStream.Create(LTempFile, fmOpenRead);
-    try
-      AStream.CopyFrom(LFs, 0);
-    finally
-      LFs.Free;
-    end;
-  finally
-    if FileExists(LTempFile) then
-      System.SysUtils.DeleteFile(LTempFile);
-  end;
+  var Copied := TSCImage.Create;
+  Result := Copied;
+  Copied.Assign(FWidth, FHeight, FFormat, Copy(FPixels));
 end;
 
 class function TSCImage.FromFile(const AFileName: string): IImage;
-var
-  LImg: TSCImage;
 begin
-  LImg := TSCImage.Create;
-  Result := LImg;
-  LImg.LoadFromFile(AFileName);
+  var Image := TSCImage.Create;
+  Result := Image;
+  Image.LoadFromFile(AFileName);
 end;
 
 class function TSCImage.FromStream(AStream: TStream): IImage;
-var
-  LImg: TSCImage;
 begin
-  LImg := TSCImage.Create;
-  Result := LImg;
-  LImg.LoadFromStream(AStream);
+  var Image := TSCImage.Create;
+  Result := Image;
+  Image.LoadFromStream(AStream);
 end;
 
 class function TSCImage.FromBytes(const ABytes: TBytes): IImage;
-var LImg: TSCImage;
 begin
-  LImg := TSCImage.Create;
-  Result := LImg;
-  LImg.LoadFromBytes(ABytes);
+  var Image := TSCImage.Create;
+  Result := Image;
+  Image.LoadFromBytes(ABytes);
 end;
 
 class function TSCImage.CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat): IImage;
-var
-  LImg: TSCImage;
-  LFmtNative: Integer;
 begin
-  LImg := TSCImage.Create;
-  Result := LImg;
-  case AFormat of
-    pfGray8:
-      LFmtNative := 1;
-    pfGrayA8:
-      LFmtNative := 2;
-    pfRGB8:
-      LFmtNative := 3;
-    pfRGBA8:
-      LFmtNative := 4;
-    pfBGR8:
-      LFmtNative := 5;
-    pfBGRA8:
-      LFmtNative := 6;
-  else
-    raise EImageError.Create(-1, SRes(@SImageCreateBlankUnknownFormat));
-  end;
-
-  LImg.Check(sci_image_create_blank(LImg.FHandle, Cardinal(AWidth), Cardinal(AHeight), LFmtNative));
+  if BytesPerPixel(AFormat) = 0 then
+    Fail(SRes(@SImageCreateBlankUnknownFormat));
+  if (AWidth <= 0) or (AHeight <= 0) then
+    Fail(SRes(@SImageBadSize));
+  var Image := TSCImage.Create;
+  Result := Image;
+  var Pixels: TBytes;
+  SetLength(Pixels, AWidth * AHeight * BytesPerPixel(AFormat));
+  FillChar(Pixels[0], Length(Pixels), 0);
+  Image.Assign(AWidth, AHeight, AFormat, Pixels);
 end;
 
 class function TSCImage.FromPixels(AData: PByte; AWidth, AHeight, AStride: Integer; AFormat: TSCPixelFormat): IImage;
-var
-  LImg: TSCImage;
-  LFmtNative: Integer;
 begin
-  case AFormat of
-    pfGray8:
-      LFmtNative := 1;
-    pfGrayA8:
-      LFmtNative := 2;
-    pfRGB8:
-      LFmtNative := 3;
-    pfRGBA8:
-      LFmtNative := 4;
-    pfBGR8:
-      LFmtNative := 5;
-    pfBGRA8:
-      LFmtNative := 6;
-  else
-    raise EImageError.Create(-1, SRes(@SImageFromPixelsUnknownFormat));
-  end;
-
-  LImg := TSCImage.Create;
-  Result := LImg;
-  LImg.Check(sci_image_assign_pixels(LImg.FHandle, AData, Cardinal(AWidth), Cardinal(AHeight), Cardinal(AStride), LFmtNative));
+  var Size := BytesPerPixel(AFormat);
+  if Size = 0 then
+    Fail(SRes(@SImageFromPixelsUnknownFormat));
+  if (AData = nil) or (AWidth <= 0) or (AHeight <= 0) or (AStride < AWidth * Size) then
+    Fail(SRes(@SImageBadSize));
+  var Image := TSCImage.Create;
+  Result := Image;
+  var Pixels: TBytes;
+  SetLength(Pixels, AWidth * AHeight * Size);
+  for var Y := 0 to AHeight - 1 do
+    Move((AData + NativeInt(Y) * AStride)^, Pixels[Y * AWidth * Size], AWidth * Size);
+  Image.Assign(AWidth, AHeight, AFormat, Pixels);
 end;
 
 class function TSCImage.VersionString: string;
 begin
-  Result := string(UTF8String(sci_version_string));
+  Result := 'WIC';
 end;
+
+{$ENDREGION}
 
 end.

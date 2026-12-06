@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   D2D 이미지 표시 컨트롤. sc_image.dll 로 디코드(PNG/JPG/GIF/BMP/WebP/AVIF/JXL/HEIF/TIFF/SVG…)해
+///   D2D 이미지 표시 컨트롤. WIC(Vcl.Image)로 디코드(PNG/JPG/GIF/BMP/TIFF, 코덱이 있으면 WebP/AVIF/JXL/HEIF)해
 ///   ID2D1Bitmap 으로 렌더한다. 표시 모드(Stretch/Proportional/Center/Zoom) · 마우스휠 확대/축소 ·
 ///   스크롤(팬) · 클립보드 복사/붙여넣기 · 인터넷 로드 · 다른 포맷 저장을 지원한다.
 /// </summary>
@@ -207,7 +207,7 @@ type
     procedure SaveToFile(const AFileName: string);
     /// <summary>원본 바이트를 그대로 스트림에 씁니다.</summary>
     procedure SaveToStream(const AStream: TStream);
-    /// <summary>확장자 형식으로 재인코딩해 저장(PNG/JPG/WebP/AVIF/TIFF…). sc_image.dll 인코더 사용.</summary>
+    /// <summary>확장자 형식으로 재인코딩해 저장(PNG/JPG/BMP/TIFF/GIF, 코덱이 있으면 HEIF 등). WIC 인코더 사용.</summary>
     /// <returns>성공 시 True.</returns>
     function  ExportToFile(const AFileName: string; AQuality: Integer = 90): Boolean;
 

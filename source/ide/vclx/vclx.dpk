@@ -75,7 +75,6 @@ contains
   Vcl.Help,
   Vcl.Help.Doc,
   Vcl.Help.Map,
-  Vcl.Image.Bitmap32,
   Vcl.InputDialog,
   Vcl.Inspector,
   Vcl.Inspector.Dialogs,

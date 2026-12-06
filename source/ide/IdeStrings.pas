@@ -426,6 +426,13 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SStructSave = '저장';
+  SStructDelete = '삭제';
+  SStructImport = '가져오기...';
+  SStructExport = '내보내기...';
+  SStructAsInspection = '코드 검사로 쓰기';
+  SStructInspectionMessage = '패턴과 일치: %s';
+  SStructInspectionFix = '바꾸기: %s';
   SStructPattern = '패턴';
   SStructReplacement = '바꿀 코드';
   SStructSaved = '저장한 패턴';
@@ -655,7 +662,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..620] of TResStringItem = (
+  IdeStringItems: array[0..627] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1068,6 +1075,13 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SStructSave; Name: 'SStructSave'),
+    (Res: @SStructDelete; Name: 'SStructDelete'),
+    (Res: @SStructImport; Name: 'SStructImport'),
+    (Res: @SStructExport; Name: 'SStructExport'),
+    (Res: @SStructAsInspection; Name: 'SStructAsInspection'),
+    (Res: @SStructInspectionMessage; Name: 'SStructInspectionMessage'),
+    (Res: @SStructInspectionFix; Name: 'SStructInspectionFix'),
     (Res: @SStructPattern; Name: 'SStructPattern'),
     (Res: @SStructReplacement; Name: 'SStructReplacement'),
     (Res: @SStructSaved; Name: 'SStructSaved'),

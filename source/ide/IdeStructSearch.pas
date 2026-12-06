@@ -10,7 +10,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.RegularExpressions, Insight.Lexer, IdeFormSearch;
+  System.SysUtils, System.Classes, System.Math, System.RegularExpressions, Insight.Lexer, IdeFormSearch;
 {$ENDREGION}
 
 type
@@ -57,11 +57,31 @@ type
     function Replacement(const AMatch: TStructMatch; const ATemplate: string): string;
   end;
 
+  { a saved pattern: its replacement, and whether it is a code inspection (a warning at each match in the editor, its
+    replacement the quick fix) }
+  TStructSaved = record
+    Pattern, Replacement: string;
+    Inspection: Boolean;
+  end;
+
+{ the saved patterns as JSON (the options' and a .lumipatterns file's text): an array of objects with "pattern",
+  "replacement" and "inspection" }
+function StructSavedToJson(const ASaved: TArray<TStructSaved>): string;
+{ the patterns of such a text (none when it is not one) }
+function StructSavedFromJson(const AText: string): TArray<TStructSaved>;
+{ the line and column (from 1) of an offset (from 0) of a text whose lines end with one #10 }
+procedure StructPlaceOf(const AText: string; AOffset: Integer; out ALine, AColumn: Integer);
+
 { the edits of a file's replacements: the lines the matches cover changed in ABuffer }
 procedure StructReplaceInFile(ABuffer: TFormEditBuffer; const AFileName: string; APattern: TStructPattern;
   const ATemplate: string);
 
 implementation
+
+{$REGION 'uses'}
+uses
+  Net.Json, System.JsonDataObjects;
+{$ENDREGION}
 
 const
   PlaceholderExpression = '\$([A-Za-z_]\w*)(?::(ident|stmt|stmts|expr))?\$';
@@ -314,6 +334,61 @@ begin
     Done := Placeholder.Index + Placeholder.Length;
   end;
   Result := Result + Copy(ATemplate, Done, MaxInt);
+end;
+
+function StructSavedToJson(const ASaved: TArray<TStructSaved>): string;
+begin
+  var List := TJsonArray.Create;
+  try
+    for var Saved in ASaved do
+      List.Add(JsonObjectOf(['pattern', Saved.Pattern, 'replacement', Saved.Replacement, 'inspection', Saved.Inspection]));
+    Result := List.ToJSON(False);
+  finally
+    List.Free;
+  end;
+end;
+
+function StructSavedFromJson(const AText: string): TArray<TStructSaved>;
+begin
+  Result := nil;
+  if Trim(AText) = '' then
+    Exit;
+  var List: TJsonArray := nil;
+  try
+    List := ParseJsonArray(AText);
+  except
+    Exit;
+  end;
+  if List = nil then
+    Exit;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item := List.O[Index];
+      if (Item = nil) or (Trim(Item.S['pattern']) = '') then
+        Continue;
+      var Saved := Default(TStructSaved);
+      Saved.Pattern := Item.S['pattern'];
+      Saved.Replacement := Item.S['replacement'];
+      Saved.Inspection := Item.B['inspection'];
+      Result := Result + [Saved];
+    end;
+  finally
+    List.Free;
+  end;
+end;
+
+procedure StructPlaceOf(const AText: string; AOffset: Integer; out ALine, AColumn: Integer);
+begin
+  ALine := 1;
+  var LineStart := 0;
+  for var Index := 1 to Min(AOffset, Length(AText)) do
+    if AText[Index] = #10 then
+    begin
+      Inc(ALine);
+      LineStart := Index;
+    end;
+  AColumn := AOffset - LineStart + 1;
 end;
 
 procedure StructReplaceInFile(ABuffer: TFormEditBuffer; const AFileName: string; APattern: TStructPattern;

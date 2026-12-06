@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell, System.ExceptionReport, System.Process;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, System.ExceptionReport, System.Process;
 {$ENDREGION}
 
 type
@@ -1720,11 +1720,31 @@ begin
       var StructNew := if Length(Shell.PendingEdits) > 0 then Shell.PendingEdits[0].NewText else '';
       Shell.DiscardPendingEdits;
       var StructKept := TFile.ReadAllText(StructFile).Contains('LIST := { gone } nil;');
+      StructStage := 'inspection';
+      var StructSaved := Default(TStructSaved);
+      StructSaved.Pattern := '$X$.Free; $X$ := nil;';
+      StructSaved.Replacement := 'FreeAndNil($X$);';
+      StructSaved.Inspection := True;
+      var StructOptions := Shell.Options.StructPatterns;
+      Shell.Options.StructPatterns := StructSavedToJson([StructSaved]);
+      var StructRoundTrip := StructSavedFromJson(Shell.Options.StructPatterns);
+      var StructEditor := TCodeEditor.Create(nil);
+      var StructMarks: TArray<TEditorMarker> := nil;
+      try
+        StructEditor.Text := TFile.ReadAllText(StructFile);
+        StructMarks := Shell.Diagnostics.PatternMarkers(StructEditor, StructFile);
+      finally
+        StructEditor.Free;
+        Shell.Options.StructPatterns := StructOptions;
+      end;
+      var StructInspected := (Length(StructMarks) = 1) and (StructMarks[0].Range.StartLine = 5) and
+        (StructMarks[0].Range.StartColumn = 3) and (StructMarks[0].Range.EndLine = 6) and (Length(StructMarks[0].Fixes) = 1) and
+        (StructMarks[0].Fixes[0].NewText = 'FreeAndNil(List);') and (Length(StructRoundTrip) = 1) and StructRoundTrip[0].Inspection;
       TFile.Delete(StructFile);
       Check('structural search', (StructFound = 1) and (StructFirst = 5) and (StructBlock = 1) and (StructBad <= 0) and
-        (StructLines = 2) and (StructNew = '  FreeAndNil(List);') and StructKept,
-        Format('found %d at %d block %d bad %d lines %d new %s', [StructFound, StructFirst, StructBlock, StructBad, StructLines,
-        StructNew]));
+        (StructLines = 2) and (StructNew = '  FreeAndNil(List);') and StructKept and StructInspected,
+        Format('found %d at %d block %d bad %d lines %d new %s inspected %s', [StructFound, StructFirst, StructBlock, StructBad,
+        StructLines, StructNew, BoolToStr(StructInspected, True)]));
     except
       on E: Exception do
         Check('structural search', False, StructStage + ': ' + E.ClassName + ': ' + E.Message);

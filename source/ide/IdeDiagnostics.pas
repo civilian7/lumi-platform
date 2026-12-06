@@ -10,7 +10,7 @@ uses
   Net.Json, System.JsonDataObjects, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, System.Generics.Collections, IdeTypes, IdeSpell;
+  System.Consts.Core, System.Generics.Collections, IdeTypes, IdeSpell, IdeStructSearch;
 {$ENDREGION}
 
 type
@@ -24,6 +24,9 @@ type
   private
     FSpell: TSpellChecker;
     FSpellMarks: TDictionary<string, TSpellMarks>;
+    { the inspections' marks of each file, and the saved patterns they were found with }
+    FPatternMarks: TDictionary<string, TSpellMarks>;
+    FPatternsFound: string;
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
@@ -42,6 +45,9 @@ type
     function Spell: TSpellChecker;
     { an editor's misspelled words as blue wavy marks: the suggestions, Add to Dictionary and Ignore their fixes }
     function SpellingMarkers(AEditor: TCodeEditor; const AFileName: string): TArray<TEditorMarker>;
+    { Your Inspections: a warning at each match of a saved structural pattern marked an inspection, its replacement
+      the quick fix (a Pascal source) }
+    function PatternMarkers(AEditor: TCodeEditor; const AFileName: string): TArray<TEditorMarker>;
     { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
       amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
       copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
@@ -110,12 +116,14 @@ begin
   inherited Create;
   ShellForm := AShell;
   FSpellMarks := TDictionary<string, TSpellMarks>.Create;
+  FPatternMarks := TDictionary<string, TSpellMarks>.Create;
 end;
 
 destructor TIdeDiagnostics.Destroy;
 begin
   FSpell.Free;
   FSpellMarks.Free;
+  FPatternMarks.Free;
   inherited;
 end;
 
@@ -171,6 +179,63 @@ begin
   Known.Text := Text;
   Known.Markers := Result;
   FSpellMarks.AddOrSetValue(LowerCase(AFileName), Known);
+end;
+
+function TIdeDiagnostics.PatternMarkers(AEditor: TCodeEditor; const AFileName: string): TArray<TEditorMarker>;
+begin
+  Result := nil;
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  if (Extension <> '.pas') and (Extension <> '.dpr') and (Extension <> '.dpk') then
+    Exit;
+  if FPatternsFound <> Shell.Options.StructPatterns then
+  begin
+    FPatternMarks.Clear;
+    FPatternsFound := Shell.Options.StructPatterns;
+  end;
+  var Text := AEditor.Text.Replace(#13, '');
+  var Known: TSpellMarks;
+  if FPatternMarks.TryGetValue(LowerCase(AFileName), Known) and (Known.Text = Text) then
+    Exit(Known.Markers);
+  for var Saved in StructSavedFromJson(Shell.Options.StructPatterns) do
+  begin
+    if not Saved.Inspection then
+      Continue;
+    var Pattern: TStructPattern := nil;
+    try
+      Pattern := TStructPattern.Create(Saved.Pattern);
+    except
+      on EStructPattern do
+        Continue;
+    end;
+    try
+      for var Found in Pattern.Find(Text) do
+      begin
+        var Marker := Default(TEditorMarker);
+        var EndLine, EndColumn: Integer;
+        StructPlaceOf(Text, Found.EndOffset, EndLine, EndColumn);
+        Marker.Range.StartLine := Found.Line;
+        Marker.Range.StartColumn := Found.Column;
+        Marker.Range.EndLine := EndLine;
+        Marker.Range.EndColumn := EndColumn;
+        Marker.Message := SRes(@SStructInspectionMessage, [Saved.Pattern]);
+        Marker.Severity := esWarning;
+        if Saved.Replacement <> '' then
+        begin
+          var Fix := Default(TEditorMarkerFix);
+          Fix.NewText := Pattern.Replacement(Found, Saved.Replacement);
+          Fix.Title := SRes(@SStructInspectionFix, [Fix.NewText]);
+          Fix.Range := Marker.Range;
+          Marker.Fixes := [Fix];
+        end;
+        Result := Result + [Marker];
+      end;
+    finally
+      Pattern.Free;
+    end;
+  end;
+  Known.Text := Text;
+  Known.Markers := Result;
+  FPatternMarks.AddOrSetValue(LowerCase(AFileName), Known);
 end;
 
 function TIdeDiagnostics.DiagnosticsDoc: TJsonArray;
@@ -412,7 +477,7 @@ begin
       Marker.Fixes := DiagnosticFixes(Editor, Diagnostic, Line0, Max(0, Diagnostic.Column - 1), Sole);
       Markers := Markers + [Marker];
     end;
-    Markers := Markers + SpellingMarkers(Editor, Page.Hint);
+    Markers := Markers + SpellingMarkers(Editor, Page.Hint) + PatternMarkers(Editor, Page.Hint);
     Editor.SetMarkers(Markers);
   end;
 end;

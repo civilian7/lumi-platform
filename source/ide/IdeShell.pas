@@ -6849,7 +6849,7 @@ const
 procedure TIdeShell.StructuralSearchDialog(AReplace: Boolean);
 begin
   var Caption := PlainCaption(SRes(if AReplace then @SCmdSearchStructuralReplace else @SCmdSearchStructuralSearch));
-  var Dialog := ModalDialog(Caption, 560, if AReplace then 330 else 270);
+  var Dialog := ModalDialog(Caption, 560, if AReplace then 430 else 370);
   try
     var Top := 12;
     var LabelAt := procedure(const ACaption: string)
@@ -6860,12 +6860,22 @@ begin
         Caption_.SetBounds(12, Top, 532, 20);
       end;
     LabelAt(SRes(@SStructSaved));
+    { the list: none, the ready-made patterns, then the user's (Options.StructPatterns) }
+    var UserPatterns := StructSavedFromJson(Options.StructPatterns);
     var Saved := TComboBox.Create(Dialog);
     Saved.Parent := Dialog;
-    Saved.Items.Add('');
-    for var Index := 0 to High(StructExamples) do
-      Saved.Items.Add(StructExamples[Index, 0] + '  =>  ' + StructExamples[Index, 1]);
-    Saved.ItemIndex := 0;
+    var FillSaved := procedure
+      begin
+        Saved.Items.Clear;
+        Saved.Items.Add('');
+        for var Index := 0 to High(StructExamples) do
+          Saved.Items.Add(StructExamples[Index, 0] + '  =>  ' + StructExamples[Index, 1]);
+        for var User in UserPatterns do
+          Saved.Items.Add((if User.Inspection then '[!] ' else '') + User.Pattern +
+            (if User.Replacement <> '' then '  =>  ' + User.Replacement else ''));
+        Saved.ItemIndex := 0;
+      end;
+    FillSaved();
     Saved.SetBounds(12, Top + 22, 532, 28);
     Inc(Top, 58);
     LabelAt(SRes(@SStructPattern));
@@ -6882,15 +6892,115 @@ begin
       WithBox.SetBounds(12, Top + 22, 532, 28);
       Inc(Top, 58);
     end;
+    var AsInspection := TCheckBox.Create(Dialog);
+    AsInspection.Parent := Dialog;
+    AsInspection.Caption := SRes(@SStructAsInspection);
+    AsInspection.SetBounds(12, Top, 532, 24);
+    Inc(Top, 32);
     Saved.OnChange := ToolButtonHandler(procedure
       begin
         var Index := Saved.ItemIndex - 1;
-        if (Index < 0) or (Index > High(StructExamples)) then
+        if Index < 0 then
           Exit;
-        PatternBox.Text := StructExamples[Index, 0];
+        if Index <= High(StructExamples) then
+        begin
+          PatternBox.Text := StructExamples[Index, 0];
+          if Assigned(WithBox) then
+            WithBox.Text := StructExamples[Index, 1];
+          AsInspection.Checked := False;
+          Exit;
+        end;
+        Dec(Index, Length(StructExamples));
+        if Index > High(UserPatterns) then
+          Exit;
+        PatternBox.Text := UserPatterns[Index].Pattern;
         if Assigned(WithBox) then
-          WithBox.Text := StructExamples[Index, 1];
+          WithBox.Text := UserPatterns[Index].Replacement;
+        AsInspection.Checked := UserPatterns[Index].Inspection;
       end);
+    var KeepPatterns := procedure
+      begin
+        Options.StructPatterns := StructSavedToJson(UserPatterns);
+        Settings.SaveOptions;
+        Diagnostics.ShowDiagnostics;
+      end;
+    var ButtonLeft := 12;
+    var PatternButton := procedure(const ACaption: string; const AAction: TProc)
+      begin
+        var Button := TButton.Create(Dialog);
+        Button.Parent := Dialog;
+        Button.Caption := ACaption;
+        Button.SetBounds(ButtonLeft, Top, 124, 28);
+        Button.OnClick := ToolButtonHandler(AAction);
+        Inc(ButtonLeft, 136);
+      end;
+    { save: the pattern (its replacement, whether an inspection) in place of a saved one with the same pattern }
+    PatternButton(SRes(@SStructSave), procedure
+      begin
+        var Pattern := Trim(PatternBox.Text);
+        if Pattern = '' then
+          Exit;
+        var Item := Default(TStructSaved);
+        Item.Pattern := Pattern;
+        Item.Replacement := if Assigned(WithBox) then WithBox.Text else '';
+        Item.Inspection := AsInspection.Checked;
+        var Placed := False;
+        for var Index := 0 to High(UserPatterns) do
+          if UserPatterns[Index].Pattern = Pattern then
+          begin
+            if not Assigned(WithBox) then
+              Item.Replacement := UserPatterns[Index].Replacement;
+            UserPatterns[Index] := Item;
+            Placed := True;
+          end;
+        if not Placed then
+          UserPatterns := UserPatterns + [Item];
+        KeepPatterns();
+        FillSaved();
+      end);
+    PatternButton(SRes(@SStructDelete), procedure
+      begin
+        var Index := Saved.ItemIndex - 1 - Length(StructExamples);
+        if (Index < 0) or (Index > High(UserPatterns)) then
+          Exit;
+        Delete(UserPatterns, Index, 1);
+        KeepPatterns();
+        FillSaved();
+      end);
+    PatternButton(SRes(@SStructImport), procedure
+      begin
+        var OpenDialog := Vcl.Base.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          OpenDialog.Filter := 'Patterns (*.lumipatterns)|*.lumipatterns';
+          if not OpenDialog.Execute(Dialog.Handle) then
+            Exit;
+          for var Item in StructSavedFromJson(TFile.ReadAllText(OpenDialog.FileName, TEncoding.UTF8)) do
+          begin
+            var Known := False;
+            for var Have in UserPatterns do
+              Known := Known or (Have.Pattern = Item.Pattern);
+            if not Known then
+              UserPatterns := UserPatterns + [Item];
+          end;
+          KeepPatterns();
+          FillSaved();
+        finally
+          OpenDialog.Free;
+        end;
+      end);
+    PatternButton(SRes(@SStructExport), procedure
+      begin
+        var SaveDialog := Vcl.Base.Dialogs.TFileSaveDialog.Create(nil);
+        try
+          SaveDialog.DefaultExt := 'lumipatterns';
+          SaveDialog.Filter := 'Patterns (*.lumipatterns)|*.lumipatterns';
+          if SaveDialog.Execute(Dialog.Handle) then
+            TFile.WriteAllText(SaveDialog.FileName, StructSavedToJson(UserPatterns), TEncoding.UTF8);
+        finally
+          SaveDialog.Free;
+        end;
+      end);
+    Inc(Top, 42);
     LabelAt(SRes(@SFormFindScope));
     var Scope := TComboBox.Create(Dialog);
     Scope.Parent := Dialog;

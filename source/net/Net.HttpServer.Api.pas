@@ -22,7 +22,7 @@ type
   /// <summary>
   ///   HTTP 요청 콜백 (워커 스레드에서 호출)
   /// </summary>
-  TSCHSRequestCallback = procedure(
+  THSRequestCallback = procedure(
     AReqId: Integer;
     AMethod: PWideChar;
     APath: PWideChar;
@@ -37,7 +37,7 @@ type
   /// <summary>
   ///   SSE 연결 콜백
   /// </summary>
-  TSCHSSSEConnectCallback = procedure(
+  THSSSEConnectCallback = procedure(
     AConnId: Integer;
     APath: PWideChar;
     APathParams: PWideChar;
@@ -49,7 +49,7 @@ type
   /// <summary>
   ///   SSE 연결 해제 콜백
   /// </summary>
-  TSCHSSSEDisconnectCallback = procedure(
+  THSSSEDisconnectCallback = procedure(
     AConnId: Integer;
     AUserData: Pointer
   ); stdcall;
@@ -57,7 +57,7 @@ type
   /// <summary>
   ///   WebSocket 콜백 (msgType: 0=open, 1=text, 2=binary, 3=close)
   /// </summary>
-  TSCHSWSCallback = procedure(
+  THSWSCallback = procedure(
     AConnId: Integer;
     AData: PWideChar;
     ADataLen: Integer;
@@ -152,20 +152,20 @@ procedure SCHS_SetCompression(AHandle: Integer; AMinSize: Integer); stdcall;
 ///   라우트 ID (>0) 또는 0 (실패)
 /// </returns>
 function SCHS_Route(AHandle: Integer; AMethod, APattern: PWideChar;
-  ACallback: TSCHSRequestCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THSRequestCallback; AUserData: Pointer): Integer; stdcall;
 
 /// <summary>
 ///   SSE 라우트 등록
 /// </summary>
 function SCHS_RouteSSE(AHandle: Integer; APattern: PWideChar;
-  AOnConnect: TSCHSSSEConnectCallback; AOnDisconnect: TSCHSSSEDisconnectCallback;
+  AOnConnect: THSSSEConnectCallback; AOnDisconnect: THSSSEDisconnectCallback;
   AUserData: Pointer): Integer; stdcall;
 
 /// <summary>
 ///   WebSocket 라우트 등록
 /// </summary>
 function SCHS_RouteWS(AHandle: Integer; APattern: PWideChar;
-  ACallback: TSCHSWSCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THSWSCallback; AUserData: Pointer): Integer; stdcall;
 
 { ---------- Server Control ---------- }
 
@@ -276,7 +276,7 @@ function SCHS_WSGetRemotePort(AConnId: Integer): Integer; stdcall;
 ///   <para>HTTP 쪽에서 상대를 아는 유일한 통로다(IP 허용·차단 목록에 쓴다).</para>
 ///   <para>주의: <b>낡은 DLL 에는 이 함수가 없다.</b> <c>delayed</c> 임포트 실패는 SEH 라
 ///   <c>try..except</c> 를 그냥 통과해 프로세스를 죽인다 — 부르는 쪽이
-///   <c>GetProcAddress</c> 로 <b>먼저 확인</b>한다(<c>TSCHttpRequest.RemoteAddr</c> 가
+///   <c>GetProcAddress</c> 로 <b>먼저 확인</b>한다(<c>THttpRequest.RemoteAddr</c> 가
 ///   그렇게 한다).</para>
 /// </remarks>
 function SCHS_GetRemoteAddr(AReqId: Integer): PWideChar; stdcall;
@@ -309,278 +309,278 @@ begin
 end;
 
 type
-  TSCHS_GetRequestBodyProc = function(AReqId: Integer; ABuf: Pointer; ACap: Integer): Integer; stdcall;
+  THS_GetRequestBodyProc = function(AReqId: Integer; ABuf: Pointer; ACap: Integer): Integer; stdcall;
 
 function SCHS_GetRequestBody(AReqId: Integer; ABuf: Pointer; ACap: Integer): Integer; stdcall;
 begin
-  Result := TSCHS_GetRequestBodyProc(Bound(SCHttpServerDll, 'SCHS_GetRequestBody'))(AReqId, ABuf, ACap);
+  Result := THS_GetRequestBodyProc(Bound(SCHttpServerDll, 'SCHS_GetRequestBody'))(AReqId, ABuf, ACap);
 end;
 
 type
-  TSCHS_CreateProc = function: Integer; stdcall;
+  THS_CreateProc = function: Integer; stdcall;
 
 function SCHS_Create: Integer; stdcall;
 begin
-  Result := TSCHS_CreateProc(Bound(SCHttpServerDll, 'SCHS_Create'))();
+  Result := THS_CreateProc(Bound(SCHttpServerDll, 'SCHS_Create'))();
 end;
 
 type
-  TSCHS_DestroyProc = procedure(AHandle: Integer); stdcall;
+  THS_DestroyProc = procedure(AHandle: Integer); stdcall;
 
 procedure SCHS_Destroy(AHandle: Integer); stdcall;
 begin
-  TSCHS_DestroyProc(Bound(SCHttpServerDll, 'SCHS_Destroy'))(AHandle);
+  THS_DestroyProc(Bound(SCHttpServerDll, 'SCHS_Destroy'))(AHandle);
 end;
 
 type
-  TSCHS_SetPortProc = procedure(AHandle: Integer; APort: Integer); stdcall;
+  THS_SetPortProc = procedure(AHandle: Integer; APort: Integer); stdcall;
 
 procedure SCHS_SetPort(AHandle: Integer; APort: Integer); stdcall;
 begin
-  TSCHS_SetPortProc(Bound(SCHttpServerDll, 'SCHS_SetPort'))(AHandle, APort);
+  THS_SetPortProc(Bound(SCHttpServerDll, 'SCHS_SetPort'))(AHandle, APort);
 end;
 
 type
-  TSCHS_SetBindAddressProc = procedure(AHandle: Integer; AAddress: PWideChar); stdcall;
+  THS_SetBindAddressProc = procedure(AHandle: Integer; AAddress: PWideChar); stdcall;
 
 procedure SCHS_SetBindAddress(AHandle: Integer; AAddress: PWideChar); stdcall;
 begin
-  TSCHS_SetBindAddressProc(Bound(SCHttpServerDll, 'SCHS_SetBindAddress'))(AHandle, AAddress);
+  THS_SetBindAddressProc(Bound(SCHttpServerDll, 'SCHS_SetBindAddress'))(AHandle, AAddress);
 end;
 
 type
-  TSCHS_SetTLSProc = procedure(AHandle: Integer; ACertPath, AKeyPath: PWideChar); stdcall;
+  THS_SetTLSProc = procedure(AHandle: Integer; ACertPath, AKeyPath: PWideChar); stdcall;
 
 procedure SCHS_SetTLS(AHandle: Integer; ACertPath, AKeyPath: PWideChar); stdcall;
 begin
-  TSCHS_SetTLSProc(Bound(SCHttpServerDll, 'SCHS_SetTLS'))(AHandle, ACertPath, AKeyPath);
+  THS_SetTLSProc(Bound(SCHttpServerDll, 'SCHS_SetTLS'))(AHandle, ACertPath, AKeyPath);
 end;
 
 type
-  TSCHS_SetStaticDirProc = procedure(AHandle: Integer; AUrlPrefix, ALocalPath: PWideChar); stdcall;
+  THS_SetStaticDirProc = procedure(AHandle: Integer; AUrlPrefix, ALocalPath: PWideChar); stdcall;
 
 procedure SCHS_SetStaticDir(AHandle: Integer; AUrlPrefix, ALocalPath: PWideChar); stdcall;
 begin
-  TSCHS_SetStaticDirProc(Bound(SCHttpServerDll, 'SCHS_SetStaticDir'))(AHandle, AUrlPrefix, ALocalPath);
+  THS_SetStaticDirProc(Bound(SCHttpServerDll, 'SCHS_SetStaticDir'))(AHandle, AUrlPrefix, ALocalPath);
 end;
 
 type
-  TSCHS_SetTimeoutProc = procedure(AHandle: Integer; AMilliseconds: Integer); stdcall;
+  THS_SetTimeoutProc = procedure(AHandle: Integer; AMilliseconds: Integer); stdcall;
 
 procedure SCHS_SetTimeout(AHandle: Integer; AMilliseconds: Integer); stdcall;
 begin
-  TSCHS_SetTimeoutProc(Bound(SCHttpServerDll, 'SCHS_SetTimeout'))(AHandle, AMilliseconds);
+  THS_SetTimeoutProc(Bound(SCHttpServerDll, 'SCHS_SetTimeout'))(AHandle, AMilliseconds);
 end;
 
 type
-  TSCHS_SetThreadsProc = procedure(AHandle: Integer; ACount: Integer); stdcall;
+  THS_SetThreadsProc = procedure(AHandle: Integer; ACount: Integer); stdcall;
 
 procedure SCHS_SetThreads(AHandle: Integer; ACount: Integer); stdcall;
 begin
-  TSCHS_SetThreadsProc(Bound(SCHttpServerDll, 'SCHS_SetThreads'))(AHandle, ACount);
+  THS_SetThreadsProc(Bound(SCHttpServerDll, 'SCHS_SetThreads'))(AHandle, ACount);
 end;
 
 type
-  TSCHS_SetCORSProc = procedure(AHandle: Integer; AAllowOrigin: PWideChar); stdcall;
+  THS_SetCORSProc = procedure(AHandle: Integer; AAllowOrigin: PWideChar); stdcall;
 
 procedure SCHS_SetCORS(AHandle: Integer; AAllowOrigin: PWideChar); stdcall;
 begin
-  TSCHS_SetCORSProc(Bound(SCHttpServerDll, 'SCHS_SetCORS'))(AHandle, AAllowOrigin);
+  THS_SetCORSProc(Bound(SCHttpServerDll, 'SCHS_SetCORS'))(AHandle, AAllowOrigin);
 end;
 
 type
-  TSCHS_SetCompressionProc = procedure(AHandle: Integer; AMinSize: Integer); stdcall;
+  THS_SetCompressionProc = procedure(AHandle: Integer; AMinSize: Integer); stdcall;
 
 procedure SCHS_SetCompression(AHandle: Integer; AMinSize: Integer); stdcall;
 begin
-  TSCHS_SetCompressionProc(Bound(SCHttpServerDll, 'SCHS_SetCompression'))(AHandle, AMinSize);
+  THS_SetCompressionProc(Bound(SCHttpServerDll, 'SCHS_SetCompression'))(AHandle, AMinSize);
 end;
 
 type
-  TSCHS_RouteProc = function(AHandle: Integer; AMethod, APattern: PWideChar;
-  ACallback: TSCHSRequestCallback; AUserData: Pointer): Integer; stdcall;
+  THS_RouteProc = function(AHandle: Integer; AMethod, APattern: PWideChar;
+  ACallback: THSRequestCallback; AUserData: Pointer): Integer; stdcall;
 
 function SCHS_Route(AHandle: Integer; AMethod, APattern: PWideChar;
-  ACallback: TSCHSRequestCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THSRequestCallback; AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHS_RouteProc(Bound(SCHttpServerDll, 'SCHS_Route'))(AHandle, AMethod, APattern, ACallback, AUserData);
+  Result := THS_RouteProc(Bound(SCHttpServerDll, 'SCHS_Route'))(AHandle, AMethod, APattern, ACallback, AUserData);
 end;
 
 type
-  TSCHS_RouteSSEProc = function(AHandle: Integer; APattern: PWideChar;
-  AOnConnect: TSCHSSSEConnectCallback; AOnDisconnect: TSCHSSSEDisconnectCallback;
+  THS_RouteSSEProc = function(AHandle: Integer; APattern: PWideChar;
+  AOnConnect: THSSSEConnectCallback; AOnDisconnect: THSSSEDisconnectCallback;
   AUserData: Pointer): Integer; stdcall;
 
 function SCHS_RouteSSE(AHandle: Integer; APattern: PWideChar;
-  AOnConnect: TSCHSSSEConnectCallback; AOnDisconnect: TSCHSSSEDisconnectCallback;
+  AOnConnect: THSSSEConnectCallback; AOnDisconnect: THSSSEDisconnectCallback;
   AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHS_RouteSSEProc(Bound(SCHttpServerDll, 'SCHS_RouteSSE'))(AHandle, APattern, AOnConnect, AOnDisconnect, AUserData);
+  Result := THS_RouteSSEProc(Bound(SCHttpServerDll, 'SCHS_RouteSSE'))(AHandle, APattern, AOnConnect, AOnDisconnect, AUserData);
 end;
 
 type
-  TSCHS_RouteWSProc = function(AHandle: Integer; APattern: PWideChar;
-  ACallback: TSCHSWSCallback; AUserData: Pointer): Integer; stdcall;
+  THS_RouteWSProc = function(AHandle: Integer; APattern: PWideChar;
+  ACallback: THSWSCallback; AUserData: Pointer): Integer; stdcall;
 
 function SCHS_RouteWS(AHandle: Integer; APattern: PWideChar;
-  ACallback: TSCHSWSCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THSWSCallback; AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHS_RouteWSProc(Bound(SCHttpServerDll, 'SCHS_RouteWS'))(AHandle, APattern, ACallback, AUserData);
+  Result := THS_RouteWSProc(Bound(SCHttpServerDll, 'SCHS_RouteWS'))(AHandle, APattern, ACallback, AUserData);
 end;
 
 type
-  TSCHS_StartProc = function(AHandle: Integer): Integer; stdcall;
+  THS_StartProc = function(AHandle: Integer): Integer; stdcall;
 
 function SCHS_Start(AHandle: Integer): Integer; stdcall;
 begin
-  Result := TSCHS_StartProc(Bound(SCHttpServerDll, 'SCHS_Start'))(AHandle);
+  Result := THS_StartProc(Bound(SCHttpServerDll, 'SCHS_Start'))(AHandle);
 end;
 
 type
-  TSCHS_StopProc = procedure(AHandle: Integer); stdcall;
+  THS_StopProc = procedure(AHandle: Integer); stdcall;
 
 procedure SCHS_Stop(AHandle: Integer); stdcall;
 begin
-  TSCHS_StopProc(Bound(SCHttpServerDll, 'SCHS_Stop'))(AHandle);
+  THS_StopProc(Bound(SCHttpServerDll, 'SCHS_Stop'))(AHandle);
 end;
 
 type
-  TSCHS_StopGracefulProc = function(AHandle: Integer; ATimeoutMs: Integer): Integer; stdcall;
+  THS_StopGracefulProc = function(AHandle: Integer; ATimeoutMs: Integer): Integer; stdcall;
 
 function SCHS_StopGraceful(AHandle: Integer; ATimeoutMs: Integer): Integer; stdcall;
 begin
-  Result := TSCHS_StopGracefulProc(Bound(SCHttpServerDll, 'SCHS_StopGraceful'))(AHandle, ATimeoutMs);
+  Result := THS_StopGracefulProc(Bound(SCHttpServerDll, 'SCHS_StopGraceful'))(AHandle, ATimeoutMs);
 end;
 
 type
-  TSCHS_IsRunningProc = function(AHandle: Integer): Integer; stdcall;
+  THS_IsRunningProc = function(AHandle: Integer): Integer; stdcall;
 
 function SCHS_IsRunning(AHandle: Integer): Integer; stdcall;
 begin
-  Result := TSCHS_IsRunningProc(Bound(SCHttpServerDll, 'SCHS_IsRunning'))(AHandle);
+  Result := THS_IsRunningProc(Bound(SCHttpServerDll, 'SCHS_IsRunning'))(AHandle);
 end;
 
 type
-  TSCHS_GetLastErrorProc = function(AHandle: Integer): PWideChar; stdcall;
+  THS_GetLastErrorProc = function(AHandle: Integer): PWideChar; stdcall;
 
 function SCHS_GetLastError(AHandle: Integer): PWideChar; stdcall;
 begin
-  Result := TSCHS_GetLastErrorProc(Bound(SCHttpServerDll, 'SCHS_GetLastError'))(AHandle);
+  Result := THS_GetLastErrorProc(Bound(SCHttpServerDll, 'SCHS_GetLastError'))(AHandle);
 end;
 
 type
-  TSCHS_RespondProc = procedure(AReqId: Integer; AStatusCode: Integer;
+  THS_RespondProc = procedure(AReqId: Integer; AStatusCode: Integer;
   AContentType, AHeaders, ABody: PWideChar); stdcall;
 
 procedure SCHS_Respond(AReqId: Integer; AStatusCode: Integer;
   AContentType, AHeaders, ABody: PWideChar); stdcall;
 begin
-  TSCHS_RespondProc(Bound(SCHttpServerDll, 'SCHS_Respond'))(AReqId, AStatusCode, AContentType, AHeaders, ABody);
+  THS_RespondProc(Bound(SCHttpServerDll, 'SCHS_Respond'))(AReqId, AStatusCode, AContentType, AHeaders, ABody);
 end;
 
 type
-  TSCHS_RespondBinaryProc = procedure(AReqId: Integer; AStatusCode: Integer;
+  THS_RespondBinaryProc = procedure(AReqId: Integer; AStatusCode: Integer;
   AContentType, AHeaders: PWideChar; AData: Pointer; ADataLen: Integer); stdcall;
 
 procedure SCHS_RespondBinary(AReqId: Integer; AStatusCode: Integer;
   AContentType, AHeaders: PWideChar; AData: Pointer; ADataLen: Integer); stdcall;
 begin
-  TSCHS_RespondBinaryProc(Bound(SCHttpServerDll, 'SCHS_RespondBinary'))(AReqId, AStatusCode, AContentType, AHeaders, AData, ADataLen);
+  THS_RespondBinaryProc(Bound(SCHttpServerDll, 'SCHS_RespondBinary'))(AReqId, AStatusCode, AContentType, AHeaders, AData, ADataLen);
 end;
 
 type
-  TSCHS_RespondSSEStartProc = procedure(AReqId: Integer; AHeaders: PWideChar); stdcall;
+  THS_RespondSSEStartProc = procedure(AReqId: Integer; AHeaders: PWideChar); stdcall;
 
 procedure SCHS_RespondSSEStart(AReqId: Integer; AHeaders: PWideChar); stdcall;
 begin
-  TSCHS_RespondSSEStartProc(Bound(SCHttpServerDll, 'SCHS_RespondSSEStart'))(AReqId, AHeaders);
+  THS_RespondSSEStartProc(Bound(SCHttpServerDll, 'SCHS_RespondSSEStart'))(AReqId, AHeaders);
 end;
 
 type
-  TSCHS_RespondSSESendProc = procedure(AReqId: Integer; AEvent, AData, AId: PWideChar); stdcall;
+  THS_RespondSSESendProc = procedure(AReqId: Integer; AEvent, AData, AId: PWideChar); stdcall;
 
 procedure SCHS_RespondSSESend(AReqId: Integer; AEvent, AData, AId: PWideChar); stdcall;
 begin
-  TSCHS_RespondSSESendProc(Bound(SCHttpServerDll, 'SCHS_RespondSSESend'))(AReqId, AEvent, AData, AId);
+  THS_RespondSSESendProc(Bound(SCHttpServerDll, 'SCHS_RespondSSESend'))(AReqId, AEvent, AData, AId);
 end;
 
 type
-  TSCHS_RespondSSEEndProc = procedure(AReqId: Integer); stdcall;
+  THS_RespondSSEEndProc = procedure(AReqId: Integer); stdcall;
 
 procedure SCHS_RespondSSEEnd(AReqId: Integer); stdcall;
 begin
-  TSCHS_RespondSSEEndProc(Bound(SCHttpServerDll, 'SCHS_RespondSSEEnd'))(AReqId);
+  THS_RespondSSEEndProc(Bound(SCHttpServerDll, 'SCHS_RespondSSEEnd'))(AReqId);
 end;
 
 type
-  TSCHS_SSESendProc = procedure(AConnId: Integer; AEvent, AData: PWideChar); stdcall;
+  THS_SSESendProc = procedure(AConnId: Integer; AEvent, AData: PWideChar); stdcall;
 
 procedure SCHS_SSESend(AConnId: Integer; AEvent, AData: PWideChar); stdcall;
 begin
-  TSCHS_SSESendProc(Bound(SCHttpServerDll, 'SCHS_SSESend'))(AConnId, AEvent, AData);
+  THS_SSESendProc(Bound(SCHttpServerDll, 'SCHS_SSESend'))(AConnId, AEvent, AData);
 end;
 
 type
-  TSCHS_SSESendExProc = procedure(AConnId: Integer; AEvent, AData, AId: PWideChar); stdcall;
+  THS_SSESendExProc = procedure(AConnId: Integer; AEvent, AData, AId: PWideChar); stdcall;
 
 procedure SCHS_SSESendEx(AConnId: Integer; AEvent, AData, AId: PWideChar); stdcall;
 begin
-  TSCHS_SSESendExProc(Bound(SCHttpServerDll, 'SCHS_SSESendEx'))(AConnId, AEvent, AData, AId);
+  THS_SSESendExProc(Bound(SCHttpServerDll, 'SCHS_SSESendEx'))(AConnId, AEvent, AData, AId);
 end;
 
 type
-  TSCHS_SSECloseProc = procedure(AConnId: Integer); stdcall;
+  THS_SSECloseProc = procedure(AConnId: Integer); stdcall;
 
 procedure SCHS_SSEClose(AConnId: Integer); stdcall;
 begin
-  TSCHS_SSECloseProc(Bound(SCHttpServerDll, 'SCHS_SSEClose'))(AConnId);
+  THS_SSECloseProc(Bound(SCHttpServerDll, 'SCHS_SSEClose'))(AConnId);
 end;
 
 type
-  TSCHS_WSSendProc = procedure(AConnId: Integer; AMessage: PWideChar); stdcall;
+  THS_WSSendProc = procedure(AConnId: Integer; AMessage: PWideChar); stdcall;
 
 procedure SCHS_WSSend(AConnId: Integer; AMessage: PWideChar); stdcall;
 begin
-  TSCHS_WSSendProc(Bound(SCHttpServerDll, 'SCHS_WSSend'))(AConnId, AMessage);
+  THS_WSSendProc(Bound(SCHttpServerDll, 'SCHS_WSSend'))(AConnId, AMessage);
 end;
 
 type
-  TSCHS_WSSendBinaryProc = procedure(AConnId: Integer; AData: Pointer; ADataLen: Integer); stdcall;
+  THS_WSSendBinaryProc = procedure(AConnId: Integer; AData: Pointer; ADataLen: Integer); stdcall;
 
 procedure SCHS_WSSendBinary(AConnId: Integer; AData: Pointer; ADataLen: Integer); stdcall;
 begin
-  TSCHS_WSSendBinaryProc(Bound(SCHttpServerDll, 'SCHS_WSSendBinary'))(AConnId, AData, ADataLen);
+  THS_WSSendBinaryProc(Bound(SCHttpServerDll, 'SCHS_WSSendBinary'))(AConnId, AData, ADataLen);
 end;
 
 type
-  TSCHS_WSCloseProc = procedure(AConnId: Integer); stdcall;
+  THS_WSCloseProc = procedure(AConnId: Integer); stdcall;
 
 procedure SCHS_WSClose(AConnId: Integer); stdcall;
 begin
-  TSCHS_WSCloseProc(Bound(SCHttpServerDll, 'SCHS_WSClose'))(AConnId);
+  THS_WSCloseProc(Bound(SCHttpServerDll, 'SCHS_WSClose'))(AConnId);
 end;
 
 type
-  TSCHS_WSGetRemoteAddrProc = function(AConnId: Integer): PWideChar; stdcall;
+  THS_WSGetRemoteAddrProc = function(AConnId: Integer): PWideChar; stdcall;
 
 function SCHS_WSGetRemoteAddr(AConnId: Integer): PWideChar; stdcall;
 begin
-  Result := TSCHS_WSGetRemoteAddrProc(Bound(SCHttpServerDll, 'SCHS_WSGetRemoteAddr'))(AConnId);
+  Result := THS_WSGetRemoteAddrProc(Bound(SCHttpServerDll, 'SCHS_WSGetRemoteAddr'))(AConnId);
 end;
 
 type
-  TSCHS_WSGetRemotePortProc = function(AConnId: Integer): Integer; stdcall;
+  THS_WSGetRemotePortProc = function(AConnId: Integer): Integer; stdcall;
 
 function SCHS_WSGetRemotePort(AConnId: Integer): Integer; stdcall;
 begin
-  Result := TSCHS_WSGetRemotePortProc(Bound(SCHttpServerDll, 'SCHS_WSGetRemotePort'))(AConnId);
+  Result := THS_WSGetRemotePortProc(Bound(SCHttpServerDll, 'SCHS_WSGetRemotePort'))(AConnId);
 end;
 
 type
-  TSCHS_GetRemoteAddrProc = function(AReqId: Integer): PWideChar; stdcall;
+  THS_GetRemoteAddrProc = function(AReqId: Integer): PWideChar; stdcall;
 
 function SCHS_GetRemoteAddr(AReqId: Integer): PWideChar; stdcall;
 begin
-  Result := TSCHS_GetRemoteAddrProc(Bound(SCHttpServerDll, 'SCHS_GetRemoteAddr'))(AReqId);
+  Result := THS_GetRemoteAddrProc(Bound(SCHttpServerDll, 'SCHS_GetRemoteAddr'))(AReqId);
 end;
 end.

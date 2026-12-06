@@ -301,7 +301,7 @@ var
 
 procedure LoadSodium;
 begin
-  var LDll := TSCDllLoader.Load(SC7CryptDll);
+  var LDll := TDllLoader.Load(SC7CryptDll);
   if LDll = 0 then
     Exit;
 

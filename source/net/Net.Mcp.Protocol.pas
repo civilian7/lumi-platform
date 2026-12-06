@@ -1065,7 +1065,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format(SRes(@SMcpProtocol_07),
+      TLog.Instance.Warn(Format(SRes(@SMcpProtocol_07),
         [AToolName, E.ClassName, E.Message]), 'MCP');
       Result := TJsonObject.Create;
       Result.S['type'] := 'object';
@@ -1560,14 +1560,14 @@ begin
         begin
           LResultText := SRes(@SMcpProtocol_10) + LName;
           LIsError := True;
-          TSCLog.Instance.Error(Format(SRes(@SMcpProtocol_11),
+          TLog.Instance.Error(Format(SRes(@SMcpProtocol_11),
             [LName, E.ClassName, E.Message]), 'MCP');
         end;
         on E: Exception do
         begin
           LResultText := E.Message;
           LIsError := True;
-          TSCLog.Instance.Error(Format(SRes(@SMcpProtocol_12),
+          TLog.Instance.Error(Format(SRes(@SMcpProtocol_12),
             [LName, E.ClassName, E.Message]), 'MCP');
         end;
       end;
@@ -1592,7 +1592,7 @@ begin
         그것들을 읽지 않고 이 메시지로만 응답을 만든다. }
       on E: EMcpMainThreadTimeout do
       begin
-        TSCLog.Instance.Warn(Format(SRes(@SMcpProtocol_13), [LName, E.Message]), 'MCP');
+        TLog.Instance.Warn(Format(SRes(@SMcpProtocol_13), [LName, E.Message]), 'MCP');
         Exit(BuildToolResultEnvelope(AId, E.Message, True));
       end;
     end;

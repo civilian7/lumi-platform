@@ -301,7 +301,7 @@ begin
     Exit(True);
 
   if ADllPath = '' then
-    GModule := TSCDllLoader.Load(RATA_DLL)
+    GModule := TDllLoader.Load(RATA_DLL)
   else
   begin
     LPath := ADllPath;

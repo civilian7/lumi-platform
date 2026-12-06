@@ -1,13 +1,13 @@
 ﻿unit System.LogSink;
 
-/// <summary><c>TSCLog</c> 의 줄을 JSONL 로 내보내는 비동기 싱크.</summary>
+/// <summary><c>TLog</c> 의 줄을 JSONL 로 내보내는 비동기 싱크.</summary>
 /// <remarks>
-///   <para>주의: <b>내장 파일 저장을 끄고 그 자리에 얹는다.</b> <c>TSCLog</c> 의 내장 파일 핸들러는 줄마다
+///   <para>주의: <b>내장 파일 저장을 끄고 그 자리에 얹는다.</b> <c>TLog</c> 의 내장 파일 핸들러는 줄마다
 ///   곧바로 OS 에 넘긴다(죽기 직전 줄을 지키려는 것이다) — HTTP 워커가 많으면 줄마다 드는 쓰기 호출과
 ///   파일 잠금이 처리량 상한이 된다. 이 싱크는 큐에 모아 한 번에 쓴다. 붙는 동안 <c>FileEnabled</c> 를
 ///   끄고, 떼면 원래 값으로 되돌린다.</para>
 ///
-///   <para>주의: <b>이 클래스는 절대 예외를 내보내지 않는다.</b> <c>TSCLog</c> 이 구독자의 예외를 삼키기는
+///   <para>주의: <b>이 클래스는 절대 예외를 내보내지 않는다.</b> <c>TLog</c> 이 구독자의 예외를 삼키기는
 ///   하지만 디버그 출력으로만 남는다 — 여기서 던지면 그 줄은 <b>아무 흔적 없이</b> 사라진다.
 ///   유실은 세어서 다음 줄에 남기는 것이 이 클래스의 방식이다.</para>
 ///
@@ -86,7 +86,7 @@ type
     { 표준 출력 한 줄을 한 번에 쓴다 — 오류 줄(호출 스레드)과 큐(쓰기 스레드)가 동시에 Writeln 한다. }
     FStdoutLock: TCriticalSection;
     FPrevFileEnabled: Boolean;
-    { Attach 로 TSCLog 에 붙어 있는지 — 해제할 때 떼어 낸다. }
+    { Attach 로 TLog 에 붙어 있는지 — 해제할 때 떼어 낸다. }
     FAttached: Boolean;
     FQueueLock: TCriticalSection;
     FStdoutBroken: Boolean;
@@ -112,18 +112,18 @@ type
     procedure WriteNow(const ALine: string);
     procedure WriteToStdout(const ALine: string);
   public
-    /// <summary>싱크를 만든다. 아직 <c>TSCLog</c> 에 붙지 않는다.</summary>
+    /// <summary>싱크를 만든다. 아직 <c>TLog</c> 에 붙지 않는다.</summary>
     /// <param name="AConfig">설정.</param>
     constructor Create(const AConfig: TLogSinkConfig);
     destructor Destroy; override;
 
-    /// <summary><c>TSCLog</c> 의 파일 쓰기를 끄고 이 싱크를 구독자로 건다.</summary>
+    /// <summary><c>TLog</c> 의 파일 쓰기를 끄고 이 싱크를 구독자로 건다.</summary>
     /// <remarks>
-    ///   주의: <b>액세스 싱크는 이것을 부르지 않는다</b> — 액세스 줄은 <c>TSCLog</c> 을 거치지
+    ///   주의: <b>액세스 싱크는 이것을 부르지 않는다</b> — 액세스 줄은 <c>TLog</c> 을 거치지
     ///   않고 <see cref="WriteRaw"/> 로 직접 들어온다.
     /// </remarks>
     procedure Attach;
-    /// <summary>구독을 풀고 <c>TSCLog</c> 의 파일 쓰기를 원래대로 되돌린다.</summary>
+    /// <summary>구독을 풀고 <c>TLog</c> 의 파일 쓰기를 원래대로 되돌린다.</summary>
     procedure Detach;
 
     /// <summary>이미 만들어진 JSON 한 줄을 넣는다.</summary>
@@ -254,7 +254,7 @@ end;
 
 destructor TLogSink.Destroy;
 begin
-  { 주의: 붙어 있으면 먼저 뗀다 — 그대로 해제하면 TSCLog 가 해제된 구독자를 불렀다. }
+  { 주의: 붙어 있으면 먼저 뗀다 — 그대로 해제하면 TLog 가 해제된 구독자를 불렀다. }
   Detach;
 
   if Assigned(FWriter) then
@@ -295,9 +295,9 @@ end;
 procedure TLogSink.Attach;
 begin
   // 주의: 되돌리기 위해 원래 값을 기억한다. 다른 앱이 파일 쓰기를 쓰고 있을 수 있다.
-  FPrevFileEnabled := TSCLog.Instance.FileEnabled;
-  TSCLog.Instance.FileEnabled := False;
-  TSCLog.Instance.Subscribe(HandleEntry);
+  FPrevFileEnabled := TLog.Instance.FileEnabled;
+  TLog.Instance.FileEnabled := False;
+  TLog.Instance.Subscribe(HandleEntry);
   FAttached := True;
 end;
 
@@ -307,8 +307,8 @@ begin
     Exit;
 
   FAttached := False;
-  TSCLog.Instance.Unsubscribe(HandleEntry);
-  TSCLog.Instance.FileEnabled := FPrevFileEnabled;
+  TLog.Instance.Unsubscribe(HandleEntry);
+  TLog.Instance.FileEnabled := FPrevFileEnabled;
 end;
 
 function TLogSink.Count: Integer;

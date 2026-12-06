@@ -287,7 +287,7 @@ begin
             JS_FreeValue(LCtx, LExc);
           end;
 
-          TSCLog.Instance.Warn(Format('스크립트 페인트박스 실행 실패: %s', [FLastError]), 'PaintBox');
+          TLog.Instance.Warn(Format('스크립트 페인트박스 실행 실패: %s', [FLastError]), 'PaintBox');
           Exit;
         end;
 

@@ -911,7 +911,7 @@ begin
         { 주의: 삼키는 까닭: 여기는 그리기·범위 훑기 한가운데다. 올려 보내면 그리기가 매번 깨진다.
           정의를 처음부터 다 읽던 때는 이 실패가 SetLanguage 에서 났고 앱이 「강조 없이」로 견뎠다 —
           지금은 그 언어의 코드 블록만 강조 없이 남는다. }
-        TSCLog.Instance.Error(Format(STextEditorErrorInHighlighterImport, [E.ClassName + ': ' + E.Message]), 'Editor');
+        TLog.Instance.Error(Format(STextEditorErrorInHighlighterImport, [E.ClassName + ': ' + E.Message]), 'Editor');
       end;
     end;
   finally

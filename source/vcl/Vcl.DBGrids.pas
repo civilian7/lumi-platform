@@ -1155,7 +1155,7 @@ begin
   var LLevelFld := LDs.FindField(FLevelField);
   if LLevelFld = nil then
   begin
-    TSCLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FLevelField]), 'TreeList');
+    TLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FLevelField]), 'TreeList');
     Nodes.Clear;
     Exit;
   end;
@@ -1231,7 +1231,7 @@ begin
   var LKeyFld := LDs.FindField(FKeyField);
   if LKeyFld = nil then
   begin
-    TSCLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FKeyField]), 'TreeList');
+    TLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FKeyField]), 'TreeList');
     Nodes.Clear;
     Exit;
   end;
@@ -1239,7 +1239,7 @@ begin
   var LParFld := LDs.FindField(FParentField);
   if LParFld = nil then
   begin
-    TSCLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FParentField]), 'TreeList');
+    TLog.Instance.Warn(Format('트리 구축: 필드 %s 를 찾을 수 없음', [FParentField]), 'TreeList');
     Nodes.Clear;
     Exit;
   end;
@@ -1370,7 +1370,7 @@ begin
           end;
 
           AddNodeWithValues(nil, LValues[I], LRecNos[I], True, LNodeKeys[I]);
-          TSCLog.Instance.Warn(Format('트리 구축: 부모 미해결 레코드 RecNo=%d 를 루트로 폴백', [LRecNos[I]]), 'TreeList');
+          TLog.Instance.Warn(Format('트리 구축: 부모 미해결 레코드 RecNo=%d 를 루트로 폴백', [LRecNos[I]]), 'TreeList');
         end;
       finally
         EndUpdate;
@@ -1980,7 +1980,7 @@ begin
   if not LBinding.BeginEdit then
   begin
     { 계산·조회 필드나 읽기전용 소스 — 조용히 삼키면 "입력이 사라지는" 것으로 보인다. }
-    TSCLog.Instance.Warn(System.SysUtils.Format('셀을 편집할 수 없어 입력을 버렸다: %s (레코드 %d)',
+    TLog.Instance.Warn(System.SysUtils.Format('셀을 편집할 수 없어 입력을 버렸다: %s (레코드 %d)',
       [LRow.DataField, LTarget]), 'DBVGRID');
 
     Exit;
@@ -1995,7 +1995,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(System.SysUtils.Format('셀 편집 반영 실패: %s = "%s" (%s: %s)',
+      TLog.Instance.Error(System.SysUtils.Format('셀 편집 반영 실패: %s = "%s" (%s: %s)',
         [LRow.DataField, AText, E.ClassName, E.Message]), 'DBVGRID');
       raise;
     end;

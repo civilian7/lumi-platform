@@ -247,7 +247,7 @@ begin
   if not FLoaded then
   begin
     try
-      System.Log.TSCLog.Instance.Warn(
+      System.Log.TLog.Instance.Warn(
         '[Settings.Save] called before Load — skipped to avoid truncation');
     except
     end;

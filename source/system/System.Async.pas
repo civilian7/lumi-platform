@@ -852,7 +852,7 @@ begin
   var LMsg := Format('[%s] %s: %s', [AContext, E.ClassName, E.Message]);
   ODS('[ASYNC] %s', [LMsg]);
   try
-    TSCLog.Instance.Error(LMsg, 'ASYNC');
+    TLog.Instance.Error(LMsg, 'ASYNC');
   except
     { 로그 실패 시 무시 — ODS는 이미 출력됨 }
   end;

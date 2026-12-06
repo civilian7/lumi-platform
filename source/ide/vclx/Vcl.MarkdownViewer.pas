@@ -668,7 +668,7 @@ begin
     on E: Exception do
     begin
       { 리소스가 없으면 그 기능만 없는 것처럼 물러난다 — 부르는 쪽이 빈 배열을 보고 판단한다. }
-      TSCLog.Instance.Warn(SRes(@SMarkdownViewerBundleReadFailedFormat, [E.Message]),
+      TLog.Instance.Warn(SRes(@SMarkdownViewerBundleReadFailedFormat, [E.Message]),
         'MarkdownViewer');
 
       Result := nil;
@@ -844,7 +844,7 @@ begin
   begin
     FNoRuntime := True;
 
-    TSCLog.Instance.Warn(SRes(@SMarkdownViewerNoWebView2Runtime), 'MarkdownViewer');
+    TLog.Instance.Warn(SRes(@SMarkdownViewerNoWebView2Runtime), 'MarkdownViewer');
 
     Exit;
   end;
@@ -886,7 +886,7 @@ begin
   end;
 
   { 알릴 곳이 없어도 <b>어딘가에는 남긴다</b> — 조용히 사라지면 무엇이 일어났는지 알 길이 없다. }
-  TSCLog.Instance.Info(AText, 'MarkdownViewer');
+  TLog.Instance.Info(AText, 'MarkdownViewer');
 end;
 
 procedure TMarkdownViewer.DoReady;
@@ -894,7 +894,7 @@ begin
   { 주의: <b>성공도 남긴다.</b> 실패만 찍어 두면 「실패 기록이 없다」가 <b>잘 됐다</b>인지
     <b>여기까지 오지도 못했다</b>인지 가르지 못한다(미리보기가 빈 채인데 로그도
     비어 있는 경우). 한 줄이 그 갈림을 없앤다. }
-  TSCLog.Instance.Debug(SRes(@SMarkdownViewerPageReady), 'MarkdownViewer');
+  TLog.Instance.Debug(SRes(@SMarkdownViewerPageReady), 'MarkdownViewer');
 
   if Assigned(FOnReady) then
   begin
@@ -907,14 +907,14 @@ procedure TMarkdownViewer.HandleNavigationCompleted(ASender: TObject; ASuccess: 
 begin
   if ASuccess then
   begin
-    TSCLog.Instance.Debug(SRes(@SMarkdownViewerBundleProbeSucceeded), 'MarkdownViewer');
+    TLog.Instance.Debug(SRes(@SMarkdownViewerBundleProbeSucceeded), 'MarkdownViewer');
 
     Exit;
   end;
 
   { 주의: 탐색이 실패하면 <c>ready</c> 가 영영 오지 않는다 — 그 사실을 남긴다. 화면에는 빈 판이
     보일 뿐이라 로그가 없으면 「왜 아무것도 안 나오는지」를 알 길이 없다. }
-  TSCLog.Instance.Error(SRes(@SMarkdownViewerBundleProbeFailedFormat, [AStatusCode]), 'MarkdownViewer');
+  TLog.Instance.Error(SRes(@SMarkdownViewerBundleProbeFailedFormat, [AStatusCode]), 'MarkdownViewer');
 end;
 
 procedure TMarkdownViewer.HandleWebMessage(ASender: TObject; const AJson: string);
@@ -928,7 +928,7 @@ begin
 
   if not Assigned(LObj) then
   begin
-    TSCLog.Instance.Warn(SRes(@SMarkdownViewerMessageParseFailedIgnored), 'MarkdownViewer');
+    TLog.Instance.Warn(SRes(@SMarkdownViewerMessageParseFailedIgnored), 'MarkdownViewer');
 
     Exit;
   end;
@@ -960,7 +960,7 @@ begin
       여기 남은 주소 한 줄이면 곧바로 갈린다. }
     if LType = 'imageFailed' then
     begin
-      TSCLog.Instance.Warn(SRes(@SMarkdownViewerDrawImageFailedFormat, [LObj.Str('src'), FDocumentFolder]), 'MarkdownViewer');
+      TLog.Instance.Warn(SRes(@SMarkdownViewerDrawImageFailedFormat, [LObj.Str('src'), FDocumentFolder]), 'MarkdownViewer');
 
       Exit;
     end;
@@ -986,7 +986,7 @@ begin
 
       if LError <> '' then
       begin
-        TSCLog.Instance.Error(SRes(@SMarkdownViewerPageRenderFailedFormat, [LError]),
+        TLog.Instance.Error(SRes(@SMarkdownViewerPageRenderFailedFormat, [LError]),
           'MarkdownViewer');
 
         DoNotice(SRes(@SMarkdownViewerRenderFailedNoticeFormat, [LError]));
@@ -1007,7 +1007,7 @@ begin
         LHeadCount := LList.Count;
       end;
 
-      TSCLog.Instance.Debug(SRes(@SMarkdownViewerRenderDoneFormat, [FRevision, LHeadCount, Length(FMarkdown)]), 'MarkdownViewer');
+      TLog.Instance.Debug(SRes(@SMarkdownViewerRenderDoneFormat, [FRevision, LHeadCount, Length(FMarkdown)]), 'MarkdownViewer');
 
       if Assigned(LList) then
       begin
@@ -1108,7 +1108,7 @@ begin
           on E: Exception do
           begin
             { 주의: 삼키지 않고 남긴다 — 그림이 조용히 안 붙으면 「복사가 안 된다」로만 겪힌다. }
-            TSCLog.Instance.Warn(SRes(@SMarkdownViewerImageBase64DecodeFailedFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
+            TLog.Instance.Warn(SRes(@SMarkdownViewerImageBase64DecodeFailedFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
           end;
         end;
       end;
@@ -1207,7 +1207,7 @@ begin
    except
      on E: Exception do
      begin
-       TSCLog.Instance.Error(SRes(@SMarkdownViewerMessageHandlerExceptionFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
+       TLog.Instance.Error(SRes(@SMarkdownViewerMessageHandlerExceptionFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
      end;
    end;
   finally
@@ -1240,7 +1240,7 @@ begin
     else
     begin
       { 주의: 조용히 리소스로 떨어지지 않는다 — 오타를 냈을 때 「왜 옛 번들이 뜨는지」 알 길이 없다. }
-      TSCLog.Instance.Warn(SRes(@SMarkdownViewerBundleDirIndexNotFoundFormat, [LIndexPath]), 'MarkdownViewer');
+      TLog.Instance.Warn(SRes(@SMarkdownViewerBundleDirIndexNotFoundFormat, [LIndexPath]), 'MarkdownViewer');
     end;
   end;
 
@@ -1263,7 +1263,7 @@ begin
           false 면 m_archive 를 reset 한다) 이 두 줄 사이가 유일한 갈림이다.
           주의: 뷰어가 <b>탭마다</b> 만들어지므로 이 줄의 <b>개수</b>가 곧 웹뷰 수다 — 뒤쪽
             탭부터 실패하는 모양이면 자원 고갈이 드러난다. }
-        TSCLog.Instance.Debug(SRes(@SMarkdownViewerBundleLoadBytesFormat, [LStream.Size]), 'MarkdownViewer');
+        TLog.Instance.Debug(SRes(@SMarkdownViewerBundleLoadBytesFormat, [LStream.Size]), 'MarkdownViewer');
 
         { DLL 이 버퍼를 내부 복사하므로 곧바로 해제해도 된다(Vcl.Edge.SetArchiveMemory 설명). }
         FWebView.SetArchiveMemory(LBytes);
@@ -1273,7 +1273,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Error(SRes(@SMarkdownViewerBundleResourceReadFailedFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
+        TLog.Instance.Error(SRes(@SMarkdownViewerBundleResourceReadFailedFormat, [E.ClassName, E.Message]), 'MarkdownViewer');
 
         { 주의: 여기서 그냥 나가면 <b>덮개만 남은 빈 판</b>이 되고, 8초 뒤 상한이 걷으면 그 밑에서
           크로미움 오류 페이지가 나온다. 우리 화면으로 말한다. }
@@ -1396,7 +1396,7 @@ begin
 
   { 그림이 안 보일 때 <b>가장 먼저 봐야 할 두 값</b>이다 — 기준이 비어 있으면 상대 경로
     그림은 번들 쪽을 가리켜 전부 깨진다. }
-  TSCLog.Instance.Debug(SRes(@SMarkdownViewerImageBaseFormat, [FDocumentFolder, LBase]), 'MarkdownViewer');
+  TLog.Instance.Debug(SRes(@SMarkdownViewerImageBaseFormat, [FDocumentFolder, LBase]), 'MarkdownViewer');
 
   var LMsg := TJsonObject.Create;
   LMsg.S['type'] := 'setAssetsBase';
@@ -1457,7 +1457,7 @@ begin
         Exit;
       end;
 
-      TSCLog.Instance.Warn(SRes(@SMarkdownViewerReadyTimeoutFormat, [MDVIEW_COVER_TIMEOUT_MS]),
+      TLog.Instance.Warn(SRes(@SMarkdownViewerReadyTimeoutFormat, [MDVIEW_COVER_TIMEOUT_MS]),
         'MarkdownViewer');
 
       { 주의: 걷지 않고 우리 화면으로 말한다 — 웹뷰를 드러내면 크로미움 오류 페이지가 우리 내부

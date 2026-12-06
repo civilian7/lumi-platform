@@ -1173,7 +1173,7 @@ begin
         「AV 가 난다」는 사실만 알 뿐 <b>어느 컨트롤인지 알 길이 없다</b>.
         <c>E.StackTrace</c> 는 크래시 리포터가 채우며, 미설치 앱에서는 빈 문자열이라
         클래스명·메시지만 남는다. }
-      TSCLog.Instance.Error(SRes(@SUIAProviderCallbackException, [E.ClassName, E.Message, sLineBreak, E.StackTrace]), 'UIA');
+      TLog.Instance.Error(SRes(@SUIAProviderCallbackException, [E.ClassName, E.Message, sLineBreak, E.StackTrace]), 'UIA');
       Result := False;
     end;
   end;

@@ -378,7 +378,7 @@ begin
       on E: Exception do
       begin
         // 대상이 되쓰기를 거부할 수 있다(읽기 전용 목록 등). 에디터 계약상 예외를 밖으로 던지지 않는다.
-        TSCLog.Instance.Error(Format('문자열 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        TLog.Instance.Error(Format('문자열 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
         Result := False;
       end;
     end;
@@ -494,7 +494,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(Format('그래픽 복사 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        TLog.Instance.Warn(Format('그래픽 복사 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
       end;
     end;
   end;
@@ -551,7 +551,7 @@ begin
       on E: Exception do
       begin
         // 지원하지 않는 포맷·손상 파일 — 다이얼로그를 닫지 않고 기존 이미지를 유지한다.
-        TSCLog.Instance.Error(Format('이미지 불러오기 실패: %s (%s: %s)',
+        TLog.Instance.Error(Format('이미지 불러오기 실패: %s (%s: %s)',
           [LDialog.FileName, E.ClassName, E.Message]), 'Inspector');
       end;
     end;
@@ -584,7 +584,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Error(Format('이미지 저장 실패: %s (%s: %s)',
+        TLog.Instance.Error(Format('이미지 저장 실패: %s (%s: %s)',
           [LDialog.FileName, E.ClassName, E.Message]), 'Inspector');
       end;
     end;
@@ -611,7 +611,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(Format('미리보기 생성 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        TLog.Instance.Warn(Format('미리보기 생성 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
         FImage.LoadFromBytes(nil);
       end;
     end;
@@ -657,7 +657,7 @@ begin
       on E: Exception do
       begin
         // 포맷 변환 불가(예: PNG → TIcon)·지우기 불가 등. 에디터 계약상 예외를 밖으로 던지지 않는다.
-        TSCLog.Instance.Error(Format('그래픽 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        TLog.Instance.Error(Format('그래픽 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
         Result := False;
       end;
     end;
@@ -836,7 +836,7 @@ begin
     on E: Exception do
     begin
       // 항목 생성이 대상 컴포넌트에서 거부될 수 있다(최대 개수 제한 등). 예외를 밖으로 던지지 않는다.
-      TSCLog.Instance.Error(Format('컬렉션 항목 추가 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      TLog.Instance.Error(Format('컬렉션 항목 추가 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
       Exit;
     end;
   end;
@@ -903,7 +903,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(Format('컬렉션 항목 삭제 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      TLog.Instance.Error(Format('컬렉션 항목 삭제 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
     end;
   end;
 
@@ -944,7 +944,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(Format('컬렉션 항목 이동 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      TLog.Instance.Error(Format('컬렉션 항목 이동 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
       Exit;
     end;
   end;

@@ -165,7 +165,7 @@ end;
 procedure TSCStopWatch.Emit(const AText: string);
 begin
   ODS(AText);
-  TSCLog.Instance.Debug(AText, System.StrUtils.IfThen(FTag <> '', FTag, 'PERF'));
+  TLog.Instance.Debug(AText, System.StrUtils.IfThen(FTag <> '', FTag, 'PERF'));
 end;
 
 class function TSCStopWatch.Start: TSCStopWatch;

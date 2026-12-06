@@ -179,7 +179,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(Format('MCP %s tools/list failed: %s',
+        TLog.Instance.Warn(Format('MCP %s tools/list failed: %s',
           [AServerId, E.Message]), 'MCP');
         Exit;
       end;

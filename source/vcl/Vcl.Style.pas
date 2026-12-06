@@ -629,7 +629,7 @@ begin
     if LAlpha < 1 then
     begin
       // 부분 알파 미지원 — 색은 사용하되 경고
-      TSCLog.Instance.Warn(
+      TLog.Instance.Warn(
         SRes(@SStylePartAlphaUnsupportedFormat, [AValue]), 'Vcl.Style');
     end;
   end;
@@ -1168,7 +1168,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SStyleUnknownBackgroundFormat, [LVal]), 'Vcl.Style');
+          TLog.Instance.Warn(SRes(@SStyleUnknownBackgroundFormat, [LVal]), 'Vcl.Style');
         end;
       end;
     end
@@ -1193,7 +1193,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SStyleUnknownColorFormat, [LVal]), 'Vcl.Style');
+          TLog.Instance.Warn(SRes(@SStyleUnknownColorFormat, [LVal]), 'Vcl.Style');
         end;
       end;
     end
@@ -1218,7 +1218,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SStyleUnknownBorderColorFormat, [LVal]), 'Vcl.Style');
+          TLog.Instance.Warn(SRes(@SStyleUnknownBorderColorFormat, [LVal]), 'Vcl.Style');
         end;
       end;
     end
@@ -1233,7 +1233,7 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownBorderWidthFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownBorderWidthFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1247,7 +1247,7 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownBorderRadiusFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownBorderRadiusFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1266,7 +1266,7 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownFontSizeFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownFontSizeFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1279,7 +1279,7 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnsupportedFontWeightFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnsupportedFontWeightFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1292,7 +1292,7 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnsupportedFontStyleFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnsupportedFontStyleFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1307,11 +1307,11 @@ begin
         AStyle.PadRight  := LInt;
         AStyle.PadBottom := LInt;
         // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TSCLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownPaddingFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownPaddingFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1323,11 +1323,11 @@ begin
       begin
         AStyle.PadLeft := LInt;
         // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TSCLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownPaddingLeftFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownPaddingLeftFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1339,11 +1339,11 @@ begin
       begin
         AStyle.PadTop := LInt;
         // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TSCLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownPaddingTopFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownPaddingTopFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1355,11 +1355,11 @@ begin
       begin
         AStyle.PadRight := LInt;
         // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TSCLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownPaddingRightFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownPaddingRightFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
@@ -1371,16 +1371,16 @@ begin
       begin
         AStyle.PadBottom := LInt;
         // 1차 범위 미적용: 값은 향후 호환을 위해 저장하되 렌더에는 미반영
-        TSCLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStylePaddingNotRenderedYet), 'Vcl.Style');
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SStyleUnknownPaddingBottomFormat, [LVal]), 'Vcl.Style');
+        TLog.Instance.Warn(SRes(@SStyleUnknownPaddingBottomFormat, [LVal]), 'Vcl.Style');
       end;
     end
     else
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleUnknownPropertyFormat, [LProp]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleUnknownPropertyFormat, [LProp]), 'Vcl.Style');
     end;
   end;
 end;
@@ -1400,14 +1400,14 @@ begin
   // 공백 포함 시 복합 셀렉터 — 미지원
   if LTrimmed.Contains(' ') then
   begin
-    TSCLog.Instance.Warn(SRes(@SStyleCompoundSelectorUnsupportedFormat, [LTrimmed]), 'Vcl.Style');
+    TLog.Instance.Warn(SRes(@SStyleCompoundSelectorUnsupportedFormat, [LTrimmed]), 'Vcl.Style');
     Exit;
   end;
 
   // `>` `+` `~` 결합자 — 미지원
   if LTrimmed.Contains('>') or LTrimmed.Contains('+') or LTrimmed.Contains('~') then
   begin
-    TSCLog.Instance.Warn(SRes(@SStyleCombinatorSelectorUnsupportedFormat, [LTrimmed]), 'Vcl.Style');
+    TLog.Instance.Warn(SRes(@SStyleCombinatorSelectorUnsupportedFormat, [LTrimmed]), 'Vcl.Style');
     Exit;
   end;
 
@@ -1434,7 +1434,7 @@ begin
 
     if LPartName = '' then
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleEmptyPartNameFormat, [ASel]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleEmptyPartNameFormat, [ASel]), 'Vcl.Style');
       Exit;
     end;
 
@@ -1444,7 +1444,7 @@ begin
     // 진짜 원인(이중 '::')을 여기서 먼저 짚어 준다.
     if LTrimmed.Contains('::') then
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleDuplicatePartSeparatorFormat, [ASel]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleDuplicatePartSeparatorFormat, [ASel]), 'Vcl.Style');
       Exit;
     end;
 
@@ -1462,7 +1462,7 @@ begin
 
     if not LPartOk then
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleInvalidPartNameFormat, [LPartName]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleInvalidPartNameFormat, [LPartName]), 'Vcl.Style');
       Exit;
     end;
   end;
@@ -1517,7 +1517,7 @@ begin
   end
   else
   begin
-    TSCLog.Instance.Warn(SRes(@SStyleUnknownStateFormat, [LStateStr]), 'Vcl.Style');
+    TLog.Instance.Warn(SRes(@SStyleUnknownStateFormat, [LStateStr]), 'Vcl.Style');
     Exit;
   end;
 
@@ -1560,7 +1560,7 @@ begin
 
     if not LTypeOk then
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleInvalidTypeNameFormat, [LTypeName]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleInvalidTypeNameFormat, [LTypeName]), 'Vcl.Style');
       Exit;
     end;
   end;
@@ -1581,7 +1581,7 @@ begin
 
     if not LClassOk then
     begin
-      TSCLog.Instance.Warn(SRes(@SStyleInvalidClassNameFormat, [LStyleClass]), 'Vcl.Style');
+      TLog.Instance.Warn(SRes(@SStyleInvalidClassNameFormat, [LStyleClass]), 'Vcl.Style');
       Exit;
     end;
   end;
@@ -1791,7 +1791,7 @@ begin
 
   if not Instance.FPresets.TryGetValue(AName, LEntry) then
   begin
-    TSCLog.Instance.Warn(SRes(@SStyleUnregisteredPresetFormat, [AName]), 'Vcl.Style');
+    TLog.Instance.Warn(SRes(@SStyleUnregisteredPresetFormat, [AName]), 'Vcl.Style');
     Exit;
   end;
 

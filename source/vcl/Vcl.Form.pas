@@ -2458,7 +2458,7 @@ begin
 
     if GetWindowRect(Handle, LRect) and FitRectToScreen(LRect, LCaptionH, LMinGrab) then
     begin
-      TSCLog.Instance.Info(Format('Moved window back on screen: %s -> %d,%d', [ClassName, LRect.Left, LRect.Top]), 'FORM');
+      TLog.Instance.Info(Format('Moved window back on screen: %s -> %d,%d', [ClassName, LRect.Left, LRect.Top]), 'FORM');
       SetBounds(LRect.Left, LRect.Top, LRect.Width, LRect.Height);
     end;
 
@@ -2497,7 +2497,7 @@ begin
     LPlace.showCmd := SW_SHOWMINNOACTIVE;
   end;
 
-  TSCLog.Instance.Info(Format('Moved restore position back on screen: %s', [ClassName]), 'FORM');
+  TLog.Instance.Info(Format('Moved restore position back on screen: %s', [ClassName]), 'FORM');
   SetWindowPlacement(Handle, @LPlace);
 end;
 
@@ -3091,7 +3091,7 @@ begin
   if (not FCaptionButtonsWarned) and (CaptionButtons <> nil) and (CaptionButtons.Count > 0) then
   begin
     FCaptionButtonsWarned := True;
-    TSCLog.Instance.Warn(SRes(@SFormCaptionButtonsUnsupportedFormat, [Name]), 'Form');
+    TLog.Instance.Warn(SRes(@SFormCaptionButtonsUnsupportedFormat, [Name]), 'Form');
   end;
 end;
 

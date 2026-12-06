@@ -2,7 +2,7 @@
 /// (SCMcpProtocol)와 도구 레지스트리(SCMcpToolRegistry)를 조립해 단일 클래스로 제공한다.</summary>
 /// <remarks>
 ///   Transport: Streamable HTTP (POST /mcp → JSON-RPC 2.0), sc_httpserver.dll 기반.
-///   바인딩: <c>Start</c> 에서 <c>TSCHttpServer.SetBindAddress(BindAddress)</c> 를 명시 호출해
+///   바인딩: <c>Start</c> 에서 <c>THttpServer.SetBindAddress(BindAddress)</c> 를 명시 호출해
 ///   '127.0.0.1'(기본값, <c>BindAddress</c> 프로퍼티)로 고정 바인딩한다(DLL 기본값에 암묵 의존하지 않음).
 ///   보안: Origin 헤더가 localhost 계열(IPv6 루프백 [::1] 포함)이 아니면 403,
 ///   Host 헤더 이름이 AllowedHosts 에 없으면 403(DNS 리바인딩),
@@ -48,9 +48,9 @@ type
   /// <summary>인증 전략 훅 — 요청마다 호출되어 허가 여부를 반환한다. False 면 401.
   /// AuthToken 단일 Bearer 대신 다중키/스코프/커스텀 헤더 등 임의 정책을 구현할 수 있다.
   /// 설정 시 AuthToken 검사를 대체한다(우선).</summary>
-  TMcpAuthProc = reference to function(const AReq: TSCHttpRequest): Boolean;
+  TMcpAuthProc = reference to function(const AReq: THttpRequest): Boolean;
 
-  /// <summary>MCP(Model Context Protocol) 표준 서버. <c>TSCHttpServer</c> 위에 JSON-RPC 2.0
+  /// <summary>MCP(Model Context Protocol) 표준 서버. <c>THttpServer</c> 위에 JSON-RPC 2.0
   /// 프로토콜(<c>TMcpProtocol</c>)과 도구 레지스트리(<c>TMcpToolRegistry</c>)를 조립해
   /// <c>POST /mcp</c> 단일 엔드포인트로 노출한다.</summary>
   /// <remarks><b>스레딩</b>: MCP 요청은 HTTP <b>워커 스레드</b>(최대 10개)에서 처리되므로, 등록된
@@ -63,7 +63,7 @@ type
     FAuthToken: string;
     FBindAddress: string;
     FSubscriptionTimeoutMs: Integer;
-    FHttpServer: TSCHttpServer;
+    FHttpServer: THttpServer;
     FOnAuthorize: TMcpAuthProc;
     FPort: Integer;
     FProtocol: TMcpProtocol;
@@ -78,10 +78,10 @@ type
     function  GetOnToolCall: TMcpToolCallEvent;
     function  GetPromptProvider: IMcpPromptProvider;
     function  GetResourceProvider: IMcpResourceProvider;
-    procedure HandleMcp(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
-    procedure HandleRemovedMethod(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+    procedure HandleMcp(const AReq: THttpRequest; var ARes: THttpResponse);
+    procedure HandleRemovedMethod(const AReq: THttpRequest; var ARes: THttpResponse);
     function  SubscriptionIdOf(const ABody: string): string;
-    function  IsAuthorized(const AReq: TSCHttpRequest): Boolean;
+    function  IsAuthorized(const AReq: THttpRequest): Boolean;
     function  IsLocalhostOrigin(const AOrigin: string): Boolean;
     procedure SetCompletionProvider(const AValue: IMcpCompletionProvider);
     procedure SetLoggingEnabled(AValue: Boolean);
@@ -166,7 +166,7 @@ type
     /// <summary>프로토콜 처리기 — 메인 스레드 시간 제한(MainThreadTimeoutMs·OnMainThreadBusy) 같은 세부 설정에 쓴다.</summary>
     property Protocol: TMcpProtocol read FProtocol;
     /// <summary>HTTP 바인드 주소. 기본 '127.0.0.1'(로컬호스트 전용). <c>Start</c> 호출 시
-    /// <c>TSCHttpServer.SetBindAddress</c> 로 명시 전달되어 외부 인터페이스 노출을 차단한다.</summary>
+    /// <c>THttpServer.SetBindAddress</c> 로 명시 전달되어 외부 인터페이스 노출을 차단한다.</summary>
     property BindAddress: string read FBindAddress write FBindAddress;
     /// <summary>HTTP 리스닝 포트. <c>Start</c> 이후 변경해도 재시작 전까지 반영되지 않는다.</summary>
     property Port: Integer read FPort write SetPort;
@@ -445,7 +445,7 @@ begin
   FProtocol.LoggingEnabled := AValue;
 end;
 
-function TMcpServer.IsAuthorized(const AReq: TSCHttpRequest): Boolean;
+function TMcpServer.IsAuthorized(const AReq: THttpRequest): Boolean;
 begin
   { 인증 전략 훅이 있으면 우선(다중키/스코프/커스텀). 없으면 AuthToken(단일 Bearer),
     그것도 없으면 인증 없음(허용). }
@@ -522,13 +522,13 @@ begin
   end;
 end;
 
-procedure TMcpServer.HandleRemovedMethod(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TMcpServer.HandleRemovedMethod(const AReq: THttpRequest; var ARes: THttpResponse);
 begin
   { GET(구 SSE 스트림)·DELETE(구 세션 종료) — modern 규격에서 사라진 진입점이다. }
   ARes.Send(405, 'text/plain', SRes(@SMcpServer_01));
 end;
 
-procedure TMcpServer.HandleMcp(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TMcpServer.HandleMcp(const AReq: THttpRequest; var ARes: THttpResponse);
 begin
   { 1) Origin 검사 — 비어있지 않고 localhost 계열이 아니면 403(DNS 리바인딩/CSRF 방지). }
   var LOrigin := AReq.Header('Origin');
@@ -617,7 +617,7 @@ begin
     per-request sink 은 스레드-로컬로 격리되어 동시 요청과 충돌하지 않는다. }
   if WantsSSE(AReq.Body) then
   begin
-    { 클로저는 var 파라미터(ARes)를 캡처하지 못한다. TSCHttpResponse 는 요청 id 기반이라
+    { 클로저는 var 파라미터(ARes)를 캡처하지 못한다. THttpResponse 는 요청 id 기반이라
       로컬 복사본도 같은 SSE 스트림을 가리킨다 — 복사본을 캡처한다. }
     var LRes := ARes;
     { 역방향 프록시(nginx 등)가 SSE 를 버퍼링하면 진행률이 뭉쳐 있다가 한꺼번에 나온다 —
@@ -744,7 +744,7 @@ begin
   // 지난 Stop 이 세운 것을 내린다 — 다시 켠 서버의 요청이 처음부터 취소로 보이면 안 된다.
   FProtocol.Stopping := False;
 
-  FHttpServer := TSCHttpServer.Create(FPort);
+  FHttpServer := THttpServer.Create(FPort);
   FHttpServer.SetBindAddress(FBindAddress);
   FHttpServer.Post('/mcp', HandleMcp);
 
@@ -782,7 +782,7 @@ begin
   begin
     if not FHttpServer.StopGraceful(5000) then
     begin
-      TSCLog.Instance.Warn(SRes(@SMcpServer_02), 'MCP');
+      TLog.Instance.Warn(SRes(@SMcpServer_02), 'MCP');
       FHttpServer.Stop;
     end;
 
@@ -820,14 +820,14 @@ begin
     if not LBgDone then
     begin
       { 병리적: 네이티브 그레이스풀이 자체 타임아웃(5초)을 넘겨 멈춤 — 하드 정지로 강제 반환시킨다. }
-      TSCLog.Instance.Warn(SRes(@SMcpServer_03), 'MCP');
+      TLog.Instance.Warn(SRes(@SMcpServer_03), 'MCP');
       FHttpServer.Stop;
     end
     else
     if not LGracefulOk then
     begin
       { 배경 스레드는 반환했으나 드레인이 타임아웃(False) — 비마셜 경로와 동일하게 하드 정지로 전환. }
-      TSCLog.Instance.Warn(SRes(@SMcpServer_04), 'MCP');
+      TLog.Instance.Warn(SRes(@SMcpServer_04), 'MCP');
       FHttpServer.Stop;
     end;
 

@@ -62,18 +62,18 @@ end;
 
 var
   Store: TStore;
-  Http: TSCHttpServer;
+  Http: THttpServer;
   Port: Integer;
 begin
   Port := StrToIntDef(ParamStr(1), 8080);
   Store := TStore.Create;
-  Http := TSCHttpServer.Create(Port);
+  Http := THttpServer.Create(Port);
   try
-    Http.Get('/health', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Http.Get('/health', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         ARes.Json(200, '{"status":"ok"}');
       end);
-    Http.Get('/customers', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Http.Get('/customers', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         Store.Guard.Enter;
         try
@@ -82,7 +82,7 @@ begin
           Store.Guard.Leave;
         end;
       end);
-    Http.Put('/customers/:id', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Http.Put('/customers/:id', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         var Id := StrToInt64Def(AReq.Params.Get('id'), -1);
         var Body := ParseJsonObject(AReq.Body);
@@ -107,7 +107,7 @@ begin
           Store.Guard.Leave;
         end;
       end);
-    Http.Post('/customers', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Http.Post('/customers', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         var Body := ParseJsonObject(AReq.Body);
         if Body = nil then

@@ -147,7 +147,7 @@ end;
 type
   { UTF-32 — 주의: Windows 는 네이티브 코드에 코드 페이지 12000/12001 을 주지 않는다(.NET 전용). 그래서
     TEncoding.GetEncoding(12000) 이 예외라 직접 옮긴다. 잘못된 코드 포인트·홀로 선 서러게이트는 U+FFFD 로 바꾼다. }
-  TSCUtf32Encoding = class(TEncoding)
+  TUtf32Encoding = class(TEncoding)
   strict private
     FBigEndian: Boolean;
     function ReadCode(ABytes: PByte): Cardinal;
@@ -174,18 +174,18 @@ begin
     (Ord(AChars[AIndex + 1]) >= $DC00) and (Ord(AChars[AIndex + 1]) <= $DFFF);
 end;
 
-constructor TSCUtf32Encoding.Create(ABigEndian: Boolean);
+constructor TUtf32Encoding.Create(ABigEndian: Boolean);
 begin
   inherited Create;
   FBigEndian := ABigEndian;
 end;
 
-function TSCUtf32Encoding.Clone: TEncoding;
+function TUtf32Encoding.Clone: TEncoding;
 begin
-  Result := TSCUtf32Encoding.Create(FBigEndian);
+  Result := TUtf32Encoding.Create(FBigEndian);
 end;
 
-function TSCUtf32Encoding.ReadCode(ABytes: PByte): Cardinal;
+function TUtf32Encoding.ReadCode(ABytes: PByte): Cardinal;
 begin
   if FBigEndian then
     Result := (Cardinal(ABytes[0]) shl 24) or (Cardinal(ABytes[1]) shl 16) or (Cardinal(ABytes[2]) shl 8) or ABytes[3]
@@ -196,7 +196,7 @@ begin
     Result := $FFFD;
 end;
 
-procedure TSCUtf32Encoding.WriteCode(ABytes: PByte; ACode: Cardinal);
+procedure TUtf32Encoding.WriteCode(ABytes: PByte; ACode: Cardinal);
 begin
   if FBigEndian then
   begin
@@ -214,7 +214,7 @@ begin
   end;
 end;
 
-function TSCUtf32Encoding.GetByteCount(Chars: PChar; CharCount: Integer): Integer;
+function TUtf32Encoding.GetByteCount(Chars: PChar; CharCount: Integer): Integer;
 begin
   Result := 0;
   var I := 0;
@@ -228,7 +228,7 @@ begin
   end;
 end;
 
-function TSCUtf32Encoding.GetBytes(Chars: PChar; CharCount: Integer; Bytes: PByte; ByteCount: Integer): Integer;
+function TUtf32Encoding.GetBytes(Chars: PChar; CharCount: Integer; Bytes: PByte; ByteCount: Integer): Integer;
 begin
   Result := 0;
   var I := 0;
@@ -250,7 +250,7 @@ begin
   end;
 end;
 
-function TSCUtf32Encoding.GetCharCount(Bytes: PByte; ByteCount: Integer): Integer;
+function TUtf32Encoding.GetCharCount(Bytes: PByte; ByteCount: Integer): Integer;
 begin
   Result := 0;
   var I := 0;
@@ -265,7 +265,7 @@ begin
   end;
 end;
 
-function TSCUtf32Encoding.GetChars(Bytes: PByte; ByteCount: Integer; Chars: PChar; CharCount: Integer): Integer;
+function TUtf32Encoding.GetChars(Bytes: PByte; ByteCount: Integer; Chars: PChar; CharCount: Integer): Integer;
 begin
   Result := 0;
   var I := 0;
@@ -295,7 +295,7 @@ begin
   end;
 end;
 
-function TSCUtf32Encoding.GetCodePage: Cardinal;
+function TUtf32Encoding.GetCodePage: Cardinal;
 begin
   if FBigEndian then
     Result := 12001
@@ -303,7 +303,7 @@ begin
     Result := 12000;
 end;
 
-function TSCUtf32Encoding.GetEncodingName: string;
+function TUtf32Encoding.GetEncodingName: string;
 begin
   if FBigEndian then
     Result := 'UTF-32BE'
@@ -311,17 +311,17 @@ begin
     Result := 'UTF-32LE';
 end;
 
-function TSCUtf32Encoding.GetMaxByteCount(CharCount: Integer): Integer;
+function TUtf32Encoding.GetMaxByteCount(CharCount: Integer): Integer;
 begin
   Result := (CharCount + 1) * 4;
 end;
 
-function TSCUtf32Encoding.GetMaxCharCount(ByteCount: Integer): Integer;
+function TUtf32Encoding.GetMaxCharCount(ByteCount: Integer): Integer;
 begin
   Result := (ByteCount div 4 + 1) * 2;
 end;
 
-function TSCUtf32Encoding.GetPreamble: TBytes;
+function TUtf32Encoding.GetPreamble: TBytes;
 begin
   if FBigEndian then
     Result := [0, 0, $FE, $FF]
@@ -435,8 +435,8 @@ end;
 {$ENDREGION}
 
 initialization
-  GUtf32LE := TSCUtf32Encoding.Create(False);
-  GUtf32BE := TSCUtf32Encoding.Create(True);
+  GUtf32LE := TUtf32Encoding.Create(False);
+  GUtf32BE := TUtf32Encoding.Create(True);
 
 finalization
   GUtf32LE.Free;

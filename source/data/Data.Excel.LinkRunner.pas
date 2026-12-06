@@ -837,7 +837,7 @@ begin
           begin
             { 주의: 롤백까지 실패하면 커넥션이 트랜잭션에 갇힌 채 풀로 돌아갈 수 있다 —
               다음 사용자에게 엉뚱한 증상으로 나타나므로 반드시 남긴다. }
-            TSCLog.Instance.Error(Format('롤백 실패 — 커넥션 상태가 불확실합니다 (%s: %s)',
+            TLog.Instance.Error(Format('롤백 실패 — 커넥션 상태가 불확실합니다 (%s: %s)',
               [ERollback.ClassName, ERollback.Message]), 'Excel');
           end;
         end;

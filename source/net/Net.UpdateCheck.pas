@@ -183,7 +183,7 @@ begin
   Result := '';
 
   try
-    var LClient := TSCHttpClient.New;
+    var LClient := THttpClient.New;
     LClient.SetUserAgent('Net.UpdateCheck');
     LClient.SetTimeouts(CONNECT_TIMEOUT_MS, 0, RECV_TIMEOUT_MS);
 
@@ -708,7 +708,7 @@ begin
   end;
 
   try
-    var LClient := TSCHttpClient.New;
+    var LClient := THttpClient.New;
     LClient.SetUserAgent('Net.UpdateCheck');
     LClient.SetTimeouts(CONNECT_TIMEOUT_MS, 0, RECV_TIMEOUT_MS);
 
@@ -868,7 +868,7 @@ end;
 class function TUpdateCheck.LaunchInstallerAndExit(
   const AInstallerPath: string; out AErrorMsg: string): Boolean;
 var
-  LExec: TSCShellExecuteResult;
+  LExec: TShellExecuteResult;
 begin
   Result := False;
   AErrorMsg := '';

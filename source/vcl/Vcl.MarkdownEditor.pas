@@ -1476,7 +1476,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(Format('마크다운 편집기: 끌어다 놓은 파일의 base64 를 풀지 못했다: %s (%s: %s)',
+        TLog.Instance.Warn(Format('마크다운 편집기: 끌어다 놓은 파일의 base64 를 풀지 못했다: %s (%s: %s)',
           [Result[I].Name, E.ClassName, E.Message]), 'MarkdownEditor');
       end;
     end;
@@ -1873,7 +1873,7 @@ begin
 
   if not SCMdIsOpenableUrl(AUrl) then
   begin
-    TSCLog.Instance.Warn(Format('열 수 없는 링크를 걸렀습니다: %s', [AUrl]), 'MDEDIT');
+    TLog.Instance.Warn(Format('열 수 없는 링크를 걸렀습니다: %s', [AUrl]), 'MDEDIT');
 
     Exit;
   end;
@@ -2027,7 +2027,7 @@ begin
 
   if not ASuccess then
   begin
-    TSCLog.Instance.Warn(Format('마크다운 편집기: 탐색 실패(상태 코드 %d)', [AStatusCode]), 'MarkdownEditor');
+    TLog.Instance.Warn(Format('마크다운 편집기: 탐색 실패(상태 코드 %d)', [AStatusCode]), 'MarkdownEditor');
 
     Exit;
   end;
@@ -2036,7 +2036,7 @@ begin
   // 마지막 소스로 판단한다.
   if not IsAllowedUri(FLastSourceUri) then
   begin
-    TSCLog.Instance.Warn(Format('마크다운 편집기: 번들 밖 URL 로 탐색이 끝나 되돌린다: %s',
+    TLog.Instance.Warn(Format('마크다운 편집기: 번들 밖 URL 로 탐색이 끝나 되돌린다: %s',
       [FLastSourceUri]), 'MarkdownEditor');
     RedirectToBundle;
   end;
@@ -2054,7 +2054,7 @@ begin
   if not IsAllowedUri(AUri) then
   begin
     // 설계 §11 — 붙여넣은 링크를 눌러 편집기가 웹 페이지로 바뀌면 안 된다.
-    TSCLog.Instance.Warn(Format('마크다운 편집기: 번들 밖 URL 로 이동을 시도해 되돌린다: %s',
+    TLog.Instance.Warn(Format('마크다운 편집기: 번들 밖 URL 로 이동을 시도해 되돌린다: %s',
       [AUri]), 'MarkdownEditor');
     RedirectToBundle;
   end;
@@ -2071,7 +2071,7 @@ begin
 
   if not Assigned(LObj) then
   begin
-    TSCLog.Instance.Warn('마크다운 편집기: 메시지 파싱 실패(잘못된 JSON) — 무시한다', 'MarkdownEditor');
+    TLog.Instance.Warn('마크다운 편집기: 메시지 파싱 실패(잘못된 JSON) — 무시한다', 'MarkdownEditor');
 
     Exit;
   end;
@@ -2090,7 +2090,7 @@ begin
 
       if Assigned(LTimings) then
       begin
-        TSCLog.Instance.Debug('마크다운 편집기 기동 구간: ' + LTimings.ToJSON, 'MarkdownEditor');
+        TLog.Instance.Debug('마크다운 편집기 기동 구간: ' + LTimings.ToJSON, 'MarkdownEditor');
       end;
 
       PushTheme;
@@ -2138,7 +2138,7 @@ begin
       //   그것을 그대로 받아 두면 다음 복사가 「지난 선택」을 클립보드에 넣는다.
       if not FInClipboardRequest then
       begin
-        TSCLog.Instance.Warn('마크다운 편집기: 요청하지 않은 clipboardText 가 도착해 버린다 ' +
+        TLog.Instance.Warn('마크다운 편집기: 요청하지 않은 clipboardText 가 도착해 버린다 ' +
           '— 동기 왕복이 끝난 뒤 늦게 온 응답으로 보인다', 'MarkdownEditor');
 
         Exit;
@@ -2277,7 +2277,7 @@ begin
       except
         on E: Exception do
         begin
-          TSCLog.Instance.Warn(Format('이미지 복사: base64 를 풀지 못했습니다 (%s: %s)',
+          TLog.Instance.Warn(Format('이미지 복사: base64 를 풀지 못했습니다 (%s: %s)',
             [E.ClassName, E.Message]), 'MDEditor');
 
           Exit;
@@ -2439,7 +2439,7 @@ begin
     begin
       FLegacyBundleWarned := True;
 
-      TSCLog.Instance.Warn('마크다운 편집기: 페이지 메시지에 docToken 이 없다 — 낡은 번들로 보고 ' +
+      TLog.Instance.Warn('마크다운 편집기: 페이지 메시지에 docToken 이 없다 — 낡은 번들로 보고 ' +
         '그대로 받아들인다(재빌드 권장). 이 경고는 번들마다 한 번만 남긴다', 'MarkdownEditor');
     end;
 
@@ -2448,7 +2448,7 @@ begin
 
   if AToken <> FDocToken then
   begin
-    TSCLog.Instance.Warn(Format('마크다운 편집기: 지난 문서의 %s 를 버린다(받은 토큰=%d, 현재 토큰=%d)',
+    TLog.Instance.Warn(Format('마크다운 편집기: 지난 문서의 %s 를 버린다(받은 토큰=%d, 현재 토큰=%d)',
       [AWhat, AToken, FDocToken]), 'MarkdownEditor');
 
     Result := False;
@@ -2505,7 +2505,7 @@ begin
     begin
       // BundleDir 을 지정했는데 index.html 이 없다 — 조용히 리소스로 떨어지면 오타를
       // 냈을 때 "왜 옛 번들이 뜨는지" 알 길이 없다.
-      TSCLog.Instance.Warn(Format('마크다운 편집기: BundleDir 에서 index.html 을 찾지 못해 ' +
+      TLog.Instance.Warn(Format('마크다운 편집기: BundleDir 에서 index.html 을 찾지 못해 ' +
         '패키지 리소스로 대체한다: %s', [LIndexPath]), 'MarkdownEditor');
     end;
 
@@ -2528,7 +2528,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Error(Format('마크다운 편집기: 번들 리소스를 읽지 못했다: %s: %s',
+        TLog.Instance.Error(Format('마크다운 편집기: 번들 리소스를 읽지 못했다: %s: %s',
           [E.ClassName, E.Message]), 'MarkdownEditor');
 
         Exit;
@@ -2649,7 +2649,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('마크다운 편집기: 클립보드를 읽지 못했다: %s: %s',
+      TLog.Instance.Warn(Format('마크다운 편집기: 클립보드를 읽지 못했다: %s: %s',
         [E.ClassName, E.Message]), 'MarkdownEditor');
 
       Exit;
@@ -3159,7 +3159,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('마크다운 편집기: 클립보드에 넣지 못했다: %s: %s',
+      TLog.Instance.Warn(Format('마크다운 편집기: 클립보드에 넣지 못했다: %s: %s',
         [E.ClassName, E.Message]), 'MarkdownEditor');
 
       Exit;

@@ -878,7 +878,7 @@ begin
       { 식별자가 없는 밴드는 담지 않는다 — 되돌릴 때 어느 밴드인지 가릴 수 없다. }
       if LBand.Key = '' then
       begin
-        TSCLog.Instance.Warn(SRes(@SBarContainerToolbarNoNameExcludedFormat, [LBand.Caption]), 'Bar');
+        TLog.Instance.Warn(SRes(@SBarContainerToolbarNoNameExcludedFormat, [LBand.Caption]), 'Bar');
 
         Continue;
       end;

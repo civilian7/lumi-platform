@@ -58,15 +58,15 @@ type
   /// </remarks>
   TJsonRpcHttpTransport = class(TInterfacedObject, IJsonRpcTransport)
   strict private
-    FClient: ISCHttpClient;
+    FClient: IHttpClient;
     FConnectTimeoutMs: Integer;
-    FHeaders: TSCHttpHeaders;
+    FHeaders: THttpHeaders;
     FLock: TCriticalSection;
     FSendTimeoutMs: Integer;
     FUrl: string;
 
     FOnInbound: TJsonRpcInboundProc;
-    function  Execute(const AMessageJson: string; const ATimeoutMs: Integer): ISCHttpClientResponse;
+    function  Execute(const AMessageJson: string; const ATimeoutMs: Integer): IHttpClientResponse;
     function  GetEndpoint: string;
     function  GetIsDuplex: Boolean;
     procedure Close;
@@ -85,7 +85,7 @@ type
     ///   주의: <b>넘겨받은 클라이언트의 제한 시간을 고쳐 쓴다.</b> 남과 나눠 쓰는 클라이언트를
     ///   넘기면 그쪽 설정이 바뀌니, 설정이 다른 곳과 섞이면 곤란할 때는 nil 을 준다.
     /// </remarks>
-    constructor Create(const AUrl: string; const AClient: ISCHttpClient = nil);
+    constructor Create(const AUrl: string; const AClient: IHttpClient = nil);
     destructor  Destroy; override;
 
     /// <summary>요청마다 실을 헤더를 지웁니다.</summary>
@@ -135,7 +135,7 @@ end;
 
 {$REGION 'TJsonRpcHttpTransport'}
 
-constructor TJsonRpcHttpTransport.Create(const AUrl: string; const AClient: ISCHttpClient);
+constructor TJsonRpcHttpTransport.Create(const AUrl: string; const AClient: IHttpClient);
 begin
   inherited Create;
 
@@ -145,7 +145,7 @@ begin
   end;
 
   FConnectTimeoutMs := SC_JSONRPC_HTTP_CONNECT_TIMEOUT;
-  FHeaders := TSCHttpHeaders.Create;
+  FHeaders := THttpHeaders.Create;
   FLock := TCriticalSection.Create;
   FSendTimeoutMs := SC_JSONRPC_HTTP_SEND_TIMEOUT;
   FUrl := AUrl;
@@ -156,7 +156,7 @@ begin
   end
   else
   begin
-    FClient := TSCHttpClient.New;
+    FClient := THttpClient.New;
   end;
 end;
 
@@ -186,7 +186,7 @@ begin
 end;
 
 function TJsonRpcHttpTransport.Execute(const AMessageJson: string;
-  const ATimeoutMs: Integer): ISCHttpClientResponse;
+  const ATimeoutMs: Integer): IHttpClientResponse;
 begin
   var LRecv := ATimeoutMs;
   if (LRecv <= 0) then
@@ -307,7 +307,7 @@ procedure TJsonRpcHttpTransport.SetBearer(const AToken: string);
 begin
   if (AToken = '') then
   begin
-    // 값이 빈 헤더는 Execute 가 싣지 않는다 — 떼는 길이다(TSCHttpHeaders 에 Remove 가 없다).
+    // 값이 빈 헤더는 Execute 가 싣지 않는다 — 떼는 길이다(THttpHeaders 에 Remove 가 없다).
     SetHeader('Authorization', '');
 
     Exit;

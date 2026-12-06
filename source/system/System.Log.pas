@@ -52,12 +52,12 @@ type
 
   /// <summary>로그 줄을 받아 어딘가(파일·IPC·UDP 등)로 내보내는 출력 핸들러.</summary>
   /// <remarks>
-  ///   <para>주의: <b>세 메서드 모두 여러 스레드에서 동시에 불린다.</b> <c>TSCLog</c> 은 잠금을 쥐지 않은 채
+  ///   <para>주의: <b>세 메서드 모두 여러 스레드에서 동시에 불린다.</b> <c>TLog</c> 은 잠금을 쥐지 않은 채
   ///   로그를 남긴 스레드에서 바로 부른다 — 직렬화가 필요하면 핸들러가 제 잠금을 가진다. 그래야 느린 출력
   ///   하나가 다른 출력과 로그를 남기는 스레드 전체를 붙잡지 않는다.</para>
-  ///   <para>주의: <b><c>Write</c> 안에서 <c>TSCLog</c> 로 기록하지 않는다</b> — 같은 핸들러로 다시 들어온다.</para>
+  ///   <para>주의: <b><c>Write</c> 안에서 <c>TLog</c> 로 기록하지 않는다</b> — 같은 핸들러로 다시 들어온다.</para>
   /// </remarks>
-  ISCLogHandler = interface
+  ILogHandler = interface
     ['{553A82F5-1F9D-4898-BFE8-6EACA82CD34A}']
     /// <summary>쥐고 있는 자원(파일 핸들·소켓)을 닫습니다. 닫은 뒤 <c>Write</c> 가 오면 다시 열어도 됩니다.</summary>
     procedure Close;
@@ -75,7 +75,7 @@ type
   ///   <para>줄을 만들고 UTF-8 로 바꾸는 일은 잠금 밖에서 하고, 잠금 안에서는 쓰기 한 번만 한다.</para>
   ///   <para>파일은 붙여 쓰기 전용으로 연다 — 여러 프로세스가 같은 파일에 써도 줄이 서로를 덮지 않는다.</para>
   /// </remarks>
-  TSCLogFileHandler = class(TInterfacedObject, ISCLogHandler)
+  TLogFileHandler = class(TInterfacedObject, ILogHandler)
   private
     FCurrentDate: TDate;
     FFailedDate: TDate;     { 이 날짜의 파일은 열지 못했다 — 줄마다 다시 열어 보지 않는다 }
@@ -128,12 +128,12 @@ type
   /// </summary>
   /// <remarks>
   ///   <para>매니저는 스스로 아무 데도 쓰지 않는다 — 레벨로 거르고, 붙어 있는 핸들러(<c>AddHandler</c>)와
-  ///   구독자(<c>Subscribe</c>)에게 넘기는 것이 전부다. 파일 저장도 내장 핸들러(<c>TSCLogFileHandler</c>) 하나이고,
+  ///   구독자(<c>Subscribe</c>)에게 넘기는 것이 전부다. 파일 저장도 내장 핸들러(<c>TLogFileHandler</c>) 하나이고,
   ///   <c>LogDir</c>·<c>FileEnabled</c>·<c>RetentionDays</c> 는 그 핸들러로 가는 통로다.</para>
   /// </remarks>
-  TSCLog = class
+  TLog = class
   strict private
-    class var FInstance: TSCLog;
+    class var FInstance: TLog;
 
     class constructor Create;
     class destructor Destroy;
@@ -147,15 +147,15 @@ type
     { 뗀 핸들러 — Barrier 이하 순번의 디스패치가 모두 끝날 때까지 참조를 쥐고 있는다. }
     TLogRetired = record
       Barrier: Int64;
-      Handler: ISCLogHandler;
+      Handler: ILogHandler;
     end;
   private
     FActiveDispatch: TList<TLogDispatch>;   { 진행 중 디스패치 목록(FLock 보호) — Unsubscribe/Destroy 배리어용 }
     FDispatchSeq: Int64;     { 디스패치마다 부여하는 단조 증가 순번(FLock 보호) }
     FFileEnabled: Boolean;
-    FFileHandler: TSCLogFileHandler;
-    FFileHandlerRef: ISCLogHandler;         { FFileHandler 를 살려 두는 참조 }
-    FHandlers: TArray<ISCLogHandler>;
+    FFileHandler: TLogFileHandler;
+    FFileHandlerRef: ILogHandler;         { FFileHandler 를 살려 두는 참조 }
+    FHandlers: TArray<ILogHandler>;
     FRetired: TArray<TLogRetired>;          { 뗐지만 아직 불리는 중일 수 있는 핸들러(FLock 보호) }
     FSubscribers: TArray<TLogEntryEvent>;
     FHasTargets: Boolean;    { 핸들러나 구독자가 하나라도 있는가. 잠금 없이 읽어 빈 호출을 일찍 끝낸다 }
@@ -169,7 +169,7 @@ type
     function  GetRetentionDays: Integer;
     function  HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
     procedure RemoveActiveDispatch(ASeq: Int64);
-    procedure ReleaseRetiredLocked(var AFreed: TArray<ISCLogHandler>);
+    procedure ReleaseRetiredLocked(var AFreed: TArray<ILogHandler>);
     procedure SetFileEnabled(AValue: Boolean);
     procedure SetLogDir(const AValue: string);
     procedure SetRetentionDays(AValue: Integer);
@@ -180,7 +180,7 @@ type
 
     /// <summary>출력 핸들러를 붙입니다. 이미 붙어 있으면 아무 일도 하지 않습니다.</summary>
     /// <param name="AHandler">붙일 핸들러. 매니저가 참조를 쥐고 있는 동안 살아 있습니다.</param>
-    procedure AddHandler(const AHandler: ISCLogHandler);
+    procedure AddHandler(const AHandler: ILogHandler);
 
     /// <summary>
     ///   구독자에게 클리어 알림을 보냅니다.
@@ -248,7 +248,7 @@ type
     /// <summary>출력 핸들러를 뗍니다. 돌아온 뒤에는 그 핸들러가 더 불리지 않습니다.</summary>
     /// <remarks>핸들러를 닫지는 않습니다 — 닫을지는 뗀 쪽이 정합니다.</remarks>
     /// <param name="AHandler">뗄 핸들러.</param>
-    procedure RemoveHandler(const AHandler: ISCLogHandler);
+    procedure RemoveHandler(const AHandler: ILogHandler);
 
     /// <summary>
     ///   로그 이벤트를 구독합니다.
@@ -273,7 +273,7 @@ type
     procedure Warn(const AText: string; const ATag: string = '');
 
     /// <summary>클래스 생성자가 만든 공유 로그 매니저를 반환합니다.</summary>
-    class property Instance: TSCLog read FInstance;
+    class property Instance: TLog read FInstance;
 
     /// <summary>
     ///   현재 로그 파일의 전체 경로를 반환합니다.
@@ -376,8 +376,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogFileHandler'}
-constructor TSCLogFileHandler.Create(const ALogDir: string; ARetentionDays: Integer);
+{$REGION 'TLogFileHandler'}
+constructor TLogFileHandler.Create(const ALogDir: string; ARetentionDays: Integer);
 begin
   inherited Create;
 
@@ -388,7 +388,7 @@ begin
   FRetentionDays := ARetentionDays;
 end;
 
-destructor TSCLogFileHandler.Destroy;
+destructor TLogFileHandler.Destroy;
 begin
   CloseLocked;
   FLock.Free;
@@ -396,7 +396,7 @@ begin
   inherited;
 end;
 
-class function TSCLogFileHandler.BuildLine(const AEntry: TLogEntry): string;
+class function TLogFileHandler.BuildLine(const AEntry: TLogEntry): string;
 const
   // 다섯 칸에 왼쪽 맞춤 — 줄의 꼴은 「[yyyy-mm-dd hh:nn:ss.zzz] LEVEL [태그] 내용」이다.
   LEVEL_TEXT: array[TLogLevel] of string = ('TRACE', 'DEBUG', 'INFO ', 'WARN ', 'ERROR', 'FATAL');
@@ -475,7 +475,7 @@ begin
   P[1] := #10;
 end;
 
-procedure TSCLogFileHandler.Close;
+procedure TLogFileHandler.Close;
 begin
   FLock.Enter;
   try
@@ -487,7 +487,7 @@ begin
   end;
 end;
 
-procedure TSCLogFileHandler.CloseLocked;
+procedure TLogFileHandler.CloseLocked;
 begin
   if FHandle <> INVALID_HANDLE_VALUE then
   begin
@@ -496,7 +496,7 @@ begin
   end;
 end;
 
-procedure TSCLogFileHandler.Flush;
+procedure TLogFileHandler.Flush;
 begin
   FLock.Enter;
   try
@@ -507,7 +507,7 @@ begin
   end;
 end;
 
-function TSCLogFileHandler.GetCurrentFileName: string;
+function TLogFileHandler.GetCurrentFileName: string;
 begin
   FLock.Enter;
   try
@@ -520,7 +520,7 @@ begin
   end;
 end;
 
-function TSCLogFileHandler.GetLogDir: string;
+function TLogFileHandler.GetLogDir: string;
 begin
   FLock.Enter;
   try
@@ -530,7 +530,7 @@ begin
   end;
 end;
 
-procedure TSCLogFileHandler.OpenLocked(ADate: TDate);
+procedure TLogFileHandler.OpenLocked(ADate: TDate);
 const
   UTF8_BOM: array[0..2] of Byte = ($EF, $BB, $BF);
 begin
@@ -568,7 +568,7 @@ begin
   StartPurgeLocked;
 end;
 
-class function TSCLogFileHandler.PurgeDir(const ADir: string; ADays: Integer): Integer;
+class function TLogFileHandler.PurgeDir(const ADir: string; ADays: Integer): Integer;
 begin
   Result := 0;
   if (ADays <= 0) or (ADir = '') or not TDirectory.Exists(ADir) then
@@ -609,12 +609,12 @@ begin
   end;
 end;
 
-function TSCLogFileHandler.PurgeOldLogs: Integer;
+function TLogFileHandler.PurgeOldLogs: Integer;
 begin
   Result := PurgeDir(LogDir, FRetentionDays);
 end;
 
-procedure TSCLogFileHandler.SetLogDir(const AValue: string);
+procedure TLogFileHandler.SetLogDir(const AValue: string);
 begin
   FLock.Enter;
   try
@@ -631,7 +631,7 @@ begin
   end;
 end;
 
-procedure TSCLogFileHandler.StartPurgeLocked;
+procedure TLogFileHandler.StartPurgeLocked;
 begin
   // 날짜가 넘어갈 때마다 오므로 동시에 하나만 돈다 — 그러지 않으면 정리 스레드가 쌓인다.
   if (FRetentionDays <= 0) or (TInterlocked.CompareExchange(FPurgeRunning, 1, 0) <> 0) then
@@ -640,7 +640,7 @@ begin
   var LDir := FLogDir;
   var LDays := FRetentionDays;
   // 정리가 도는 동안 핸들러가 사라지지 않게 참조를 쥔다.
-  var LKeep: ISCLogHandler := Self;
+  var LKeep: ILogHandler := Self;
   try
     TThread.CreateAnonymousThread(
       procedure
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-procedure TSCLogFileHandler.Write(const AEntry: TLogEntry);
+procedure TLogFileHandler.Write(const AEntry: TLogEntry);
 var
   LStack: array[0..1535] of Byte;
   LHeap: TBytes;
@@ -712,16 +712,16 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLog'}
-class constructor TSCLog.Create;
+{$REGION 'TLog'}
+class constructor TLog.Create;
 begin
-  FInstance := TSCLog.Create;
+  FInstance := TLog.Create;
 end;
 
-class destructor TSCLog.Destroy;
+class destructor TLog.Destroy;
 begin
   { 싱글톤을 의도적으로 해제하지 않는다 — finalization 시점에 워커 스레드가
-    TSCLog.Log 안에서 FLock 을 잡고 있거나 대기 중이면, FLock.Free 가
+    TLog.Log 안에서 FLock 을 잡고 있거나 대기 중이면, FLock.Free 가
     use-after-free/힙 손상을 일으킨다. 핸들러만 닫고 객체와 FLock 은
     프로세스 종료 시 OS 가 회수하게 둔다. FInstance 는 nil 로 만들지 않으므로
     종료 후 ODS/Instance 호출도 계속 안전하다. }
@@ -731,21 +731,21 @@ begin
   end;
 end;
 
-constructor TSCLog.Create;
+constructor TLog.Create;
 begin
   inherited;
 
   FLock := TCriticalSection.Create;
   FActiveDispatch := TList<TLogDispatch>.Create;
-  FFileHandler := TSCLogFileHandler.Create;
+  FFileHandler := TLogFileHandler.Create;
   FFileHandlerRef := FFileHandler;
   FLevel := llTrace;
   FFileEnabled := False;
 end;
 
-destructor TSCLog.Destroy;
+destructor TLog.Destroy;
 begin
-  var LHandlers: TArray<ISCLogHandler>;
+  var LHandlers: TArray<ILogHandler>;
   var LBarrier: Int64;
   FLock.Enter;
   try
@@ -780,7 +780,7 @@ begin
   inherited;
 end;
 
-procedure TSCLog.AddHandler(const AHandler: ISCLogHandler);
+procedure TLog.AddHandler(const AHandler: ILogHandler);
 begin
   if AHandler = nil then
     Exit;
@@ -800,7 +800,7 @@ begin
   end;
 end;
 
-procedure TSCLog.Clear;
+procedure TLog.Clear;
 begin
   var LEntry: TLogEntry;
   LEntry.Timestamp := Now;
@@ -812,9 +812,9 @@ begin
   Deliver(LEntry, False);
 end;
 
-procedure TSCLog.CloseHandlers;
+procedure TLog.CloseHandlers;
 begin
-  var LHandlers: TArray<ISCLogHandler>;
+  var LHandlers: TArray<ILogHandler>;
   FLock.Enter;
   try
     LHandlers := FHandlers;
@@ -832,12 +832,12 @@ begin
   end;
 end;
 
-procedure TSCLog.Debug(const AText: string; const ATag: string);
+procedure TLog.Debug(const AText: string; const ATag: string);
 begin
   Log(AText, llDebug, ATag);
 end;
 
-procedure TSCLog.Deliver(const AEntry: TLogEntry; AToHandlers: Boolean);
+procedure TLog.Deliver(const AEntry: TLogEntry; AToHandlers: Boolean);
 const
   STACK_TARGETS = 8;
 type
@@ -907,13 +907,13 @@ begin
     //      실패를 던질 수 있다고 생각하지 않으므로 엉뚱한 자리에서 터진다.
     //   ② 던진 것 「뒤」의 받는 쪽들이 통째로 건너뛰어진다. 파일·UI 는
     //      멀쩡한데 감사 기록만 조용히 비는 식이 된다.
-    // 주의: 여기서 TSCLog 로 기록할 수 없다 — 그 길이 다시 이 디스패치로 들어온다.
+    // 주의: 여기서 TLog 로 기록할 수 없다 — 그 길이 다시 이 디스패치로 들어온다.
     //   그래서 ODS(OutputDebugString, DEBUG 전용)로만 남기고 삼킨다.
     // 핸들러(파일 등)가 구독자(화면)보다 먼저다 — 구독자가 오래 걸려도 줄은 이미 남아 있다.
     for var I := 0 to LHandlerCount - 1 do
     begin
       try
-        ISCLogHandler(LHandlers[I]).Write(AEntry);
+        ILogHandler(LHandlers[I]).Write(AEntry);
       except
         on E: Exception do
         begin
@@ -939,19 +939,19 @@ begin
   end;
 end;
 
-procedure TSCLog.Error(const AText: string; const ATag: string);
+procedure TLog.Error(const AText: string; const ATag: string);
 begin
   Log(AText, llError, ATag);
 end;
 
-procedure TSCLog.Fatal(const AText: string; const ATag: string);
+procedure TLog.Fatal(const AText: string; const ATag: string);
 begin
   Log(AText, llFatal, ATag);
 end;
 
-procedure TSCLog.Flush;
+procedure TLog.Flush;
 begin
-  var LHandlers: TArray<ISCLogHandler>;
+  var LHandlers: TArray<ILogHandler>;
   FLock.Enter;
   try
     LHandlers := FHandlers;
@@ -972,27 +972,27 @@ begin
   end;
 end;
 
-function TSCLog.GetCurrentFileName: string;
+function TLog.GetCurrentFileName: string;
 begin
   Result := FFileHandler.CurrentFileName;
 end;
 
-function TSCLog.GetLogDir: string;
+function TLog.GetLogDir: string;
 begin
   Result := FFileHandler.LogDir;
 end;
 
-function TSCLog.GetRetentionDays: Integer;
+function TLog.GetRetentionDays: Integer;
 begin
   Result := FFileHandler.RetentionDays;
 end;
 
-procedure TSCLog.Info(const AText: string; const ATag: string);
+procedure TLog.Info(const AText: string; const ATag: string);
 begin
   Log(AText, llInfo, ATag);
 end;
 
-procedure TSCLog.Log(const AText: string; ALevel: TLogLevel; const ATag: string);
+procedure TLog.Log(const AText: string; ALevel: TLogLevel; const ATag: string);
 begin
   // 받는 쪽이 없으면 시각도 읽지 않는다. 잠금 없이 읽으므로 막 붙은 핸들러는 한 줄쯤 놓칠 수 있다.
   if (ALevel < FLevel) or not FHasTargets then
@@ -1007,12 +1007,12 @@ begin
   Deliver(LEntry, True);
 end;
 
-function TSCLog.Enabled(ALevel: TLogLevel): Boolean;
+function TLog.Enabled(ALevel: TLogLevel): Boolean;
 begin
   Result := (ALevel >= FLevel) and FHasTargets;
 end;
 
-procedure TSCLog.LogBytes(const AText: string; const ABytes: TBytes; ALevel: TLogLevel; const ATag: string);
+procedure TLog.LogBytes(const AText: string; const ABytes: TBytes; ALevel: TLogLevel; const ATag: string);
 begin
   // 받는 쪽이 없으면 인코딩하지 않는다.
   if (ALevel < FLevel) or not FHasTargets then
@@ -1026,7 +1026,7 @@ begin
   end;
 end;
 
-procedure TSCLog.LogDetail(const AText, ADetail: string; ALevel: TLogLevel; const ATag, ADetailType: string);
+procedure TLog.LogDetail(const AText, ADetail: string; ALevel: TLogLevel; const ATag, ADetailType: string);
 begin
   if (ALevel < FLevel) or not FHasTargets then
     Exit;
@@ -1042,7 +1042,7 @@ begin
   Deliver(LEntry, True);
 end;
 
-procedure TSCLog.Log(const AFmt: string; const AArgs: array of const; ALevel: TLogLevel; const ATag: string);
+procedure TLog.Log(const AFmt: string; const AArgs: array of const; ALevel: TLogLevel; const ATag: string);
 begin
   // 버려질 줄은 서식화하지 않는다.
   if (ALevel < FLevel) or not FHasTargets then
@@ -1051,19 +1051,19 @@ begin
   Log(Format(AFmt, AArgs), ALevel, ATag);
 end;
 
-function TSCLog.PurgeOldLogs: Integer;
+function TLog.PurgeOldLogs: Integer;
 begin
   Result := FFileHandler.PurgeOldLogs;
 end;
 
-procedure TSCLog.RemoveHandler(const AHandler: ISCLogHandler);
+procedure TLog.RemoveHandler(const AHandler: ILogHandler);
 begin
   var LBarrier: Int64;
   FLock.Enter;
   try
     LBarrier := FDispatchSeq;
 
-    var LNext: TArray<ISCLogHandler>;
+    var LNext: TArray<ILogHandler>;
     for var I := 0 to High(FHandlers) do
     begin
       if FHandlers[I] <> AHandler then
@@ -1086,7 +1086,7 @@ begin
   // 떼기 전에 스냅샷된 디스패치가 이 핸들러를 아직 부르는 중일 수 있다 — 끝나기를 기다린다(Unsubscribe 와 같다).
   WaitDispatchBelow(LBarrier);
 
-  var LFreed: TArray<ISCLogHandler>;
+  var LFreed: TArray<ILogHandler>;
   FLock.Enter;
   try
     ReleaseRetiredLocked(LFreed);
@@ -1095,7 +1095,7 @@ begin
   end;
 end;
 
-procedure TSCLog.SetFileEnabled(AValue: Boolean);
+procedure TLog.SetFileEnabled(AValue: Boolean);
 begin
   FLock.Enter;
   try
@@ -1118,7 +1118,7 @@ begin
   end;
 end;
 
-procedure TSCLog.SetLogDir(const AValue: string);
+procedure TLog.SetLogDir(const AValue: string);
 begin
   FFileHandler.LogDir := AValue;
 
@@ -1126,12 +1126,12 @@ begin
     FileEnabled := True;
 end;
 
-procedure TSCLog.SetRetentionDays(AValue: Integer);
+procedure TLog.SetRetentionDays(AValue: Integer);
 begin
   FFileHandler.RetentionDays := AValue;
 end;
 
-procedure TSCLog.Subscribe(AHandler: TLogEntryEvent);
+procedure TLog.Subscribe(AHandler: TLogEntryEvent);
 begin
   if not Assigned(AHandler) then
     Exit;
@@ -1152,12 +1152,12 @@ begin
   end;
 end;
 
-procedure TSCLog.Trace(const AText: string; const ATag: string);
+procedure TLog.Trace(const AText: string; const ATag: string);
 begin
   Log(AText, llTrace, ATag);
 end;
 
-procedure TSCLog.Unsubscribe(AHandler: TLogEntryEvent);
+procedure TLog.Unsubscribe(AHandler: TLogEntryEvent);
 begin
   var LBarrier: Int64;
   FLock.Enter;
@@ -1186,7 +1186,7 @@ begin
   WaitDispatchBelow(LBarrier);
 end;
 
-function TSCLog.HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
+function TLog.HasDispatchAtOrBelow(ABarrier: Int64): Boolean;
 begin
   { 배리어 이하 순번의 '타 스레드' 디스패치가 아직 활성인지(FLock 보호). 자기 스레드 항목은 제외 —
     콜백 안에서의 Unsubscribe(재진입) 시 자기 자신을 기다리는 데드락 방지. }
@@ -1207,12 +1207,12 @@ begin
   end;
 end;
 
-procedure TSCLog.RemoveActiveDispatch(ASeq: Int64);
+procedure TLog.RemoveActiveDispatch(ASeq: Int64);
 begin
   { 자기 디스패치 순번을 활성 목록에서 제거(FLock 보호) — Deliver 의 finally 에서 호출. }
   // 주의: 풀려난 핸들러는 락을 놓은 뒤에 놓는다 — 마지막 참조면 여기서 소멸자가 돌고, 그것을 락 안에서 돌리면
-  //   소멸자가 TSCLog 를 건드릴 때 얽힌다.
-  var LFreed: TArray<ISCLogHandler>;
+  //   소멸자가 TLog 를 건드릴 때 얽힌다.
+  var LFreed: TArray<ILogHandler>;
   FLock.Enter;
   try
     for var LIndex := FActiveDispatch.Count - 1 downto 0 do
@@ -1231,7 +1231,7 @@ begin
   end;
 end;
 
-procedure TSCLog.ReleaseRetiredLocked(var AFreed: TArray<ISCLogHandler>);
+procedure TLog.ReleaseRetiredLocked(var AFreed: TArray<ILogHandler>);
 begin
   // 뗀 핸들러 가운데, 그것을 부르고 있을 수 있는 디스패치(배리어 이하 순번)가 하나도 남지 않은 것을 풀어 준다.
   if FRetired = nil then
@@ -1255,7 +1255,7 @@ begin
   FRetired := LKeep;
 end;
 
-procedure TSCLog.WaitDispatchBelow(ABarrier: Int64);
+procedure TLog.WaitDispatchBelow(ABarrier: Int64);
 begin
   { 배리어 이하 in-flight 디스패치가 모두 끝날 때까지 폴링(상한 2초). 통상 0회 대기.
     자기 스레드 항목은 HasDispatchAtOrBelow 가 제외하므로, 콜백 안에서의 Unsubscribe(재진입)도
@@ -1273,7 +1273,7 @@ begin
   end;
 end;
 
-procedure TSCLog.Warn(const AText: string; const ATag: string);
+procedure TLog.Warn(const AText: string; const ATag: string);
 begin
   Log(AText, llWarning, ATag);
 end;

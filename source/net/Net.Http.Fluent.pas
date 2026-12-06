@@ -4,12 +4,12 @@
 /// <remarks>
 ///   <c>[[Net.Http.Api]]</c> 의 opaque stdcall API 를 델파이 친화적 인터페이스로 감쌈.
 ///   <list type="bullet">
-///     <item><c>ISCHttpClient</c> — 인스턴스별 옵션 + 단축 verb + 빌더 진입</item>
-///     <item><c>ISCHttpClientRequest</c> — fluent 빌더 + Send/SendAsync</item>
-///     <item><c>ISCHttpClientResponse</c> — 상태코드/본문(str/bytes)/헤더/SaveToFile</item>
-///     <item><c>ISCHttpStreamHandle</c> — SSE 스트리밍 핸들(Cancel)</item>
-///     <item><c>ISCHttpWebSocket</c> — WebSocket 연결</item>
-///     <item><c>TSCHttpHeaders</c> — 대소문자 무시 헤더 컨테이너</item>
+///     <item><c>IHttpClient</c> — 인스턴스별 옵션 + 단축 verb + 빌더 진입</item>
+///     <item><c>IHttpClientRequest</c> — fluent 빌더 + Send/SendAsync</item>
+///     <item><c>IHttpClientResponse</c> — 상태코드/본문(str/bytes)/헤더/SaveToFile</item>
+///     <item><c>IHttpStreamHandle</c> — SSE 스트리밍 핸들(Cancel)</item>
+///     <item><c>IHttpWebSocket</c> — WebSocket 연결</item>
+///     <item><c>THttpHeaders</c> — 대소문자 무시 헤더 컨테이너</item>
 ///   </list>
 ///   <para>인스턴스 격리: sc_http.dll 의 글로벌 옵션(UserAgent/Proxy/Timeout/Cookie/Options)을
 ///   매 요청 직전 클라이언트별 값으로 재적용. 동일 프로세스에서 서로 다른 옵션의 클라이언트
@@ -53,12 +53,12 @@ resourcestring
 
 type
   /// <summary>SCHttp 호출 실패를 알리는 예외.</summary>
-  ESCHttpError = class(Exception);
+  EHttpError = class(Exception);
 
   /// <summary>
   ///   HTTP 메서드.
   /// </summary>
-  TSCHttpMethod = (
+  THttpMethod = (
     hmGet,
     hmPost,
     hmPut,
@@ -68,7 +68,7 @@ type
   );
 
   /// <summary>HTTP 메서드를 문자열(GET, POST 등)로 바꾼다.</summary>
-  TSCHttpMethodHelper = record helper for TSCHttpMethod
+  THttpMethodHelper = record helper for THttpMethod
   public
     /// <summary>HTTP 메서드 이름(GET, POST, PUT, PATCH, DELETE, HEAD)을 돌려준다.</summary>
     function  ToString: string;
@@ -77,12 +77,12 @@ type
   /// <summary>
   ///   다운로드 진행률 콜백. AReceived/ATotal 바이트.
   /// </summary>
-  TSCHttpProgress = reference to procedure(AReceived, ATotal: Int64);
+  THttpProgress = reference to procedure(AReceived, ATotal: Int64);
 
   /// <summary>
   ///   SSE 스트림 라인 콜백. ADone=True 시 종료(에러 가능).
   /// </summary>
-  TSCHttpStreamProc = reference to procedure(const AChunk: string; ADone: Boolean; const AError: string);
+  THttpStreamProc = reference to procedure(const AChunk: string; ADone: Boolean; const AError: string);
 
   /// <summary>
   ///   WebSocket 메시지 종류.
@@ -93,7 +93,7 @@ type
   ///   오류는 여전히 <c>wsmClose</c> + <c>AError</c> 로 <b>한 번</b> 알린다.
   ///   주의: 값을 <b>뒤에</b> 붙였다 — 앞에 끼우면 저장된 서수를 쓰는 코드가 조용히 어긋난다.
   /// </remarks>
-  TSCHttpWSMsgType = (
+  THttpWSMsgType = (
     wsmText,
     wsmBinary,
     wsmClose,
@@ -109,14 +109,14 @@ type
   ///   이진 페이로드를 UTF-8 로 디코드하면 0x80~0xFF 가 U+FFFD 로 무너진다
   ///   (낡은 sc_http.dll 은 그렇게 올려 보낸다).
   /// </remarks>
-  TSCHttpWSProc = reference to procedure(AMsgType: TSCHttpWSMsgType; const AText: string; const ABytes: TBytes; const AError: string);
+  THttpWSProc = reference to procedure(AMsgType: THttpWSMsgType; const AText: string; const ABytes: TBytes; const AError: string);
 
   /// <summary>
   ///   WebSocket 이벤트 한 건. <c>ConnectWebSocketEx</c> 의 콜백 인자.
   /// </summary>
-  TSCHttpWSEvent = record
+  THttpWSEvent = record
     /// <summary>이벤트 종류.</summary>
-    MsgType: TSCHttpWSMsgType;
+    MsgType: THttpWSMsgType;
     /// <summary><c>wsmText</c> 의 본문.</summary>
     Text: string;
     /// <summary><c>wsmBinary</c> 의 원본 바이트.</summary>
@@ -141,12 +141,12 @@ type
   /// <summary>
   ///   WebSocket 이벤트 콜백(확장판). 연결 하나당 <c>wsmClose</c> 가 정확히 한 번, 맨 마지막에 온다.
   /// </summary>
-  TSCHttpWSProcEx = reference to procedure(const AEvent: TSCHttpWSEvent);
+  THttpWSProcEx = reference to procedure(const AEvent: THttpWSEvent);
 
   /// <summary>
   ///   HTTP 헤더 컨테이너. 이름 대소문자 무시, 입력 순서 보존.
   /// </summary>
-  TSCHttpHeaders = class
+  THttpHeaders = class
   strict private
     FDict: TDictionary<string, string>;
     FOrigName: TDictionary<string, string>;
@@ -180,7 +180,7 @@ type
   /// <summary>
   ///   HTTP 응답.
   /// </summary>
-  ISCHttpClientResponse = interface
+  IHttpClientResponse = interface
     ['{B7C20D31-1F6B-4E8A-8A52-9D2C1E7F8A11}']
     /// <summary>본문을 문자열로 돌려준다.</summary>
     function GetBody: string;
@@ -189,7 +189,7 @@ type
     /// <summary>응답 헤더 값. 없으면 빈 문자열.</summary>
     function GetHeader(const AName: string): string;
     /// <summary>응답 헤더 전체.</summary>
-    function GetHeaders: TSCHttpHeaders;
+    function GetHeaders: THttpHeaders;
     /// <summary>상태 코드가 2xx 이면 True.</summary>
     function GetIsSuccess: Boolean;
     /// <summary>HTTP 상태 코드.</summary>
@@ -230,13 +230,13 @@ type
     /// </summary>
     property BodyBytes: TBytes read GetBodyBytes;
     /// <summary>응답 헤더.</summary>
-    property Headers: TSCHttpHeaders read GetHeaders;
+    property Headers: THttpHeaders read GetHeaders;
   end;
 
   /// <summary>
   ///   SSE 스트림 핸들. <c>Cancel</c> 로 도중 종료.
   /// </summary>
-  ISCHttpStreamHandle = interface
+  IHttpStreamHandle = interface
     ['{E1F32A53-5C8E-4B1D-9F84-3E1F4F1ECBDA}']
     /// <summary>스트림을 도중에 끊는다. 이미 끝났으면 아무 일도 하지 않는다.</summary>
     procedure Cancel;
@@ -254,7 +254,7 @@ type
   /// <summary>
   ///   WebSocket 연결.
   /// </summary>
-  ISCHttpWebSocket = interface
+  IHttpWebSocket = interface
     ['{F2A41B64-6D9F-4C2E-AF95-4F2E5F2DBCEB}']
     /// <summary>연결 번호.</summary>
     function GetConnectionId: Integer;
@@ -301,54 +301,54 @@ type
   /// <summary>
   ///   HTTP 요청(fluent 빌더).
   /// </summary>
-  ISCHttpClientRequest = interface
+  IHttpClientRequest = interface
     ['{C9D31F42-3A7C-4F9B-AE63-1E8C2F8D9B22}']
     /// <summary>HTTP 메서드를 정한다.</summary>
-    function Method(AValue: TSCHttpMethod): ISCHttpClientRequest;
+    function Method(AValue: THttpMethod): IHttpClientRequest;
     /// <summary>요청 URL을 정한다.</summary>
-    function Url(const AValue: string): ISCHttpClientRequest;
+    function Url(const AValue: string): IHttpClientRequest;
     /// <summary>헤더 하나를 설정한다. 같은 이름이 있으면 값을 바꾼다.</summary>
-    function Header(const AName, AValue: string): ISCHttpClientRequest;
+    function Header(const AName, AValue: string): IHttpClientRequest;
     /// <summary>
     ///   'Name: Value'#13#10... 형식의 raw 헤더 문자열을 일괄 적용(기존 헤더를 교체). 빈 문자열은 무시.
     /// </summary>
-    function Headers(const ARaw: string): ISCHttpClientRequest;
+    function Headers(const ARaw: string): IHttpClientRequest;
     /// <summary>Content-Type 헤더를 정한다.</summary>
-    function ContentType(const AValue: string): ISCHttpClientRequest;
+    function ContentType(const AValue: string): IHttpClientRequest;
     /// <summary>Accept 헤더를 정한다.</summary>
-    function Accept(const AValue: string): ISCHttpClientRequest;
+    function Accept(const AValue: string): IHttpClientRequest;
     /// <summary>Authorization 헤더에 Bearer 토큰을 설정한다.</summary>
-    function Bearer(const AToken: string): ISCHttpClientRequest;
+    function Bearer(const AToken: string): IHttpClientRequest;
     /// <summary>Basic 인증 헤더를 설정한다.</summary>
-    function BasicAuth(const AUser, APass: string): ISCHttpClientRequest;
+    function BasicAuth(const AUser, APass: string): IHttpClientRequest;
     /// <summary>문자열 본문을 정한다.</summary>
-    function Body(const AValue: string): ISCHttpClientRequest;
+    function Body(const AValue: string): IHttpClientRequest;
     /// <summary>
     ///   바이너리 본문(스트림 전체를 메모리에 적재 후 전송).
     /// </summary>
-    function BodyStream(AStream: TStream): ISCHttpClientRequest;
+    function BodyStream(AStream: TStream): IHttpClientRequest;
     /// <summary>
     ///   바이너리 본문(TBytes).
     /// </summary>
-    function BodyBytes(const ABytes: TBytes): ISCHttpClientRequest;
+    function BodyBytes(const ABytes: TBytes): IHttpClientRequest;
     /// <summary>JSON 문자열을 본문으로 정한다. Content-Type 이 없으면 application/json 으로 맞춘다.</summary>
-    function Json(const AValue: string): ISCHttpClientRequest;
+    function Json(const AValue: string): IHttpClientRequest;
     /// <summary>
     ///   TJsonObject 를 직렬화하여 body 로 설정. Content-Type=application/json 자동.
     ///     객체 소유권은 호출자(반환 후 Free 가능).
     /// </summary>
-    function JsonObject(const AObj: TJsonObject): ISCHttpClientRequest;
+    function JsonObject(const AObj: TJsonObject): IHttpClientRequest;
     /// <summary>
     ///   TJsonArray 를 직렬화하여 body 로 설정.
     /// </summary>
-    function JsonArray(const AArr: TJsonArray): ISCHttpClientRequest;
+    function JsonArray(const AArr: TJsonArray): IHttpClientRequest;
     /// <summary>이 요청만 인증서 검증을 끈다.</summary>
-    function IgnoreSsl: ISCHttpClientRequest;
+    function IgnoreSsl: IHttpClientRequest;
     /// <summary>이 요청만 리디렉션을 따라가지 않는다.</summary>
-    function NoRedirect: ISCHttpClientRequest;
+    function NoRedirect: IHttpClientRequest;
 
     /// <summary>동기 전송하고 응답을 돌려준다.</summary>
-    function Send: ISCHttpClientResponse;
+    function Send: IHttpClientResponse;
     /// <summary>
     ///   동기 전송이지만 <c>GDllLock</c> 을 kickoff(SendAsync)에서만 짧게 잡는다.
     ///     실제 전송은 DLL 워커 스레드가 fresh 연결로 수행하므로 긴 요청(LLM 등)이
@@ -356,13 +356,13 @@ type
     ///     <b>메인(VCL) 스레드에서 호출 금지</b> — 콜백이 메인 큐로 마샬링되므로 메인에서
     ///     블록하면 큐가 펌프되지 않아 교착한다(워커 스레드에서만 호출).
     /// </summary>
-    function SendConcurrent: ISCHttpClientResponse;
+    function SendConcurrent: IHttpClientResponse;
     /// <summary>비동기 전송. 응답은 ACallback 으로 받는다.</summary>
-    procedure SendAsync(const ACallback: TProc<ISCHttpClientResponse>);
+    procedure SendAsync(const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   SSE 스트리밍 시작. 라인이 올 때마다 ACallback 호출. 핸들로 Cancel 가능.
     /// </summary>
-    function SendStream(const ACallback: TSCHttpStreamProc): ISCHttpStreamHandle;
+    function SendStream(const ACallback: THttpStreamProc): IHttpStreamHandle;
 
     /// <summary>
     ///   현재까지 빌드된 헤더를 <c>'Name: Value'#13#10...</c> 포맷으로 반환.
@@ -378,10 +378,10 @@ type
   /// <summary>
   ///   HTTP 클라이언트. 인스턴스별 옵션 + 단축 verb + 빌더 진입.
   /// </summary>
-  ISCHttpClient = interface
+  IHttpClient = interface
     ['{D4E52A53-4B8D-4A0C-BF74-2F9D3E9EAC33}']
     /// <summary>이 클라이언트의 옵션을 물려받은 새 요청 빌더를 만든다.</summary>
-    function NewRequest: ISCHttpClientRequest;
+    function NewRequest: IHttpClientRequest;
 
     /// <summary>
     ///   GET 응답 body 를 AStream 에 직접 write — wrapper 측 buffer copy 0.
@@ -394,20 +394,20 @@ type
     ///   GetTo + 진행률 콜백. AProgress 는 청크 수신마다 수신 스레드(호출 스레드)에서 동기 호출.
     ///     total 은 알 수 없으면(HEAD 실패 등) -1.
     /// </summary>
-    function GetTo(const AUrl: string; AStream: TStream; const AProgress: TSCHttpProgress): Integer; overload;
+    function GetTo(const AUrl: string; AStream: TStream; const AProgress: THttpProgress): Integer; overload;
 
     /// <summary>GET 요청을 보내고 응답을 돌려준다.</summary>
-    function Get(const AUrl: string): ISCHttpClientResponse;
+    function Get(const AUrl: string): IHttpClientResponse;
     /// <summary>POST 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function Post(const AUrl, ABody: string): ISCHttpClientResponse;
+    function Post(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>PUT 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function Put(const AUrl, ABody: string): ISCHttpClientResponse;
+    function Put(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>PATCH 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function Patch(const AUrl, ABody: string): ISCHttpClientResponse;
+    function Patch(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>DELETE 요청을 보내고 응답을 돌려준다.</summary>
-    function Delete(const AUrl: string): ISCHttpClientResponse;
+    function Delete(const AUrl: string): IHttpClientResponse;
     /// <summary>HEAD 요청을 보낸다. 본문 없이 응답 헤더만 필요할 때 쓴다.</summary>
-    function Head(const AUrl: string): ISCHttpClientResponse;
+    function Head(const AUrl: string): IHttpClientResponse;
 
     /// <summary>
     ///   동기 파일 다운로드(진행률 없음). 성공 시 True.
@@ -424,11 +424,11 @@ type
     ///   동기 파일 다운로드 + 진행률 콜백. AProgress 는 청크 수신마다 호출 스레드에서 동기 호출.
     ///     완료까지 블록. 성공 시 True.
     /// </summary>
-    function Download(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress): Boolean; overload;
+    function Download(const AUrl, ADestPath: string; const AProgress: THttpProgress): Boolean; overload;
     /// <summary>
     ///   비동기 파일 다운로드 + 진행률 콜백. 완료 콜백은 메인 스레드.
     /// </summary>
-    procedure Download(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>; const AHeaders: string = ''); overload;
+    procedure Download(const AUrl, ADestPath: string; const AProgress: THttpProgress; const AComplete: TProc<Boolean>; const AHeaders: string = ''); overload;
 
     /// <summary>
     ///   Range 이어받기 다운로드. <c>&lt;ADestPath&gt;.part</c>(임시)와
@@ -447,7 +447,7 @@ type
     ///   응답하면(Range 무시 또는 원격 리소스 변경) 오염된 <c>.part</c> 를 폐기하고 전체를 처음부터
     ///   재다운로드한다(재귀 1회). meta 가 없거나 손상/불일치이면 처음부터 새로 받는다.
     /// </remarks>
-    function DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress = nil): Boolean; overload;
+    function DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress = nil): Boolean; overload;
 
     /// <summary>
     ///   취소할 수 있는 이어받기 다운로드. <c>ACancel^ &lt;&gt; 0</c> 이 되면 다음 청크에서 멈춘다.
@@ -463,7 +463,7 @@ type
     ///   주의: 취소와 실패를 <b>반환값으로 구분하지 않는다</b>. 구분이 필요하면 호출자가 자기
     ///   플래그를 다시 보면 된다 — 어차피 취소를 건 쪽이 그 플래그의 주인이다.
     /// </remarks>
-    function DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress;
+    function DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress;
       ACancel: PInteger): Boolean; overload;
 
     /// <summary>
@@ -474,7 +474,7 @@ type
     ///   핸드셰이크 완료(<c>wsmOpen</c>)·닫기 코드·서브프로토콜이 필요하면
     ///   <c>ConnectWebSocketEx</c> 를 쓴다.
     /// </remarks>
-    function ConnectWebSocket(const AUrl: string; const AOnMessage: TSCHttpWSProc): ISCHttpWebSocket;
+    function ConnectWebSocket(const AUrl: string; const AOnMessage: THttpWSProc): IHttpWebSocket;
 
     /// <summary>
     ///   WebSocket 연결(확장판). 콜백은 메인 스레드.
@@ -482,9 +482,9 @@ type
     /// <param name="AUrl">ws:// 또는 wss:// URL.</param>
     /// <param name="AOnEvent">이벤트 콜백. 연결마다 <c>wsmClose</c> 가 정확히 한 번, 맨 마지막에 온다.</param>
     /// <param name="AProtocols">쉼표로 이은 서브프로토콜 제안 목록(선택).</param>
-    /// <exception cref="ESCHttpError">URL 이 비었거나 콜백이 nil 인 경우.</exception>
-    function ConnectWebSocketEx(const AUrl: string; const AOnEvent: TSCHttpWSProcEx;
-      const AProtocols: string = ''): ISCHttpWebSocket;
+    /// <exception cref="EHttpError">URL 이 비었거나 콜백이 nil 인 경우.</exception>
+    function ConnectWebSocketEx(const AUrl: string; const AOnEvent: THttpWSProcEx;
+      const AProtocols: string = ''): IHttpWebSocket;
 
     /// <summary>User-Agent 를 정한다.</summary>
     procedure SetUserAgent(const AValue: string);
@@ -505,7 +505,7 @@ type
   end;
 
   /// <summary>앱 전체 기본 프록시를 어떻게 정할지.</summary>
-  TSCHttpProxyMode = (
+  THttpProxyMode = (
     /// <summary>Windows 의 프록시 설정을 따른다(자동 구성 스크립트 PAC/WPAD 포함). 기본값.</summary>
     hpmSystem,
     /// <summary>프록시를 쓰지 않는다 — 시스템에 설정이 있어도.</summary>
@@ -518,8 +518,8 @@ type
   ///   주의: 계정을 비워 두면 프록시가 인증을 요구할 때(407) <b>로그인한 Windows 계정</b>으로 답한다
   ///   (Negotiate/NTLM). 사내 프록시의 대부분이 그것이라 보통은 비워 둔다.
   /// </remarks>
-  TSCHttpProxySettings = record
-    Mode: TSCHttpProxyMode;
+  THttpProxySettings = record
+    Mode: THttpProxyMode;
     /// <summary>hpmManual 의 주소 — <c>host:port</c> 또는 <c>http://host:port</c>.</summary>
     Address: string;
     /// <summary>hpmManual 에서 프록시를 거치지 않을 주소, <c>;</c> 로 구분(<c>&lt;local&gt;;*.corp.example</c>).</summary>
@@ -532,7 +532,7 @@ type
   /// <summary>
   ///   인스턴스별 옵션 스냅샷(매 요청 직전 글로벌 DLL 상태에 재적용).
   /// </summary>
-  TSCHttpClientOptions = record
+  THttpClientOptions = record
     UserAgent: string;
     /// <summary>True 면 이 클라이언트가 SetProxy/SetProxyAuth 로 직접 정했다 — 앱 기본 프록시를 따르지 않는다.</summary>
     ProxyExplicit: Boolean;
@@ -550,58 +550,58 @@ type
   /// <summary>
   ///   HTTP 클라이언트 구현.
   /// </summary>
-  TSCHttpClient = class(TInterfacedObject, ISCHttpClient)
+  THttpClient = class(TInterfacedObject, IHttpClient)
   strict private
-    FOpts: TSCHttpClientOptions;
+    FOpts: THttpClientOptions;
   private
     function HeadContentLength(const AUrl: string): Int64;
-    function Opts: TSCHttpClientOptions;
+    function Opts: THttpClientOptions;
     // 반환 True = 유효한 재개 메타(url 일치). 그 외 False(손상/불일치 → 전체 재다운로드).
     function ReadMeta(const AMetaPath, AUrl: string; out AEtag, ALastMod: string; out ATotal: Int64): Boolean;
     function StreamToTarget(const AUrl, AExtraHeaders: string; ATarget: TStream;
-      ABaseOffset, AKnownTotal: Int64; const AProgress: TSCHttpProgress; ACancel: PInteger;
+      ABaseOffset, AKnownTotal: Int64; const AProgress: THttpProgress; ACancel: PInteger;
       out ARespHeaders: string): Integer;
     procedure WriteMeta(const AMetaPath, AUrl, AEtag, ALastMod: string; ATotal: Int64);
   public
     constructor Create;
     /// <summary>새 클라이언트 인스턴스를 만들어 인터페이스로 돌려준다.</summary>
-    class function New: ISCHttpClient; static;
+    class function New: IHttpClient; static;
 
     /// <summary>이 클라이언트의 옵션을 물려받은 새 요청 빌더를 만든다.</summary>
-    function  NewRequest: ISCHttpClientRequest;
+    function  NewRequest: IHttpClientRequest;
     /// <summary>AUrl 응답 본문을 AStream 에 바로 기록한다.</summary>
     function  GetTo(const AUrl: string; AStream: TStream): Integer; overload;
     /// <summary>진행률 콜백을 받으며 AUrl 응답 본문을 AStream 에 기록한다.</summary>
-    function  GetTo(const AUrl: string; AStream: TStream; const AProgress: TSCHttpProgress): Integer; overload;
+    function  GetTo(const AUrl: string; AStream: TStream; const AProgress: THttpProgress): Integer; overload;
     /// <summary>GET 요청을 보내고 응답을 돌려준다.</summary>
-    function  Get(const AUrl: string): ISCHttpClientResponse;
+    function  Get(const AUrl: string): IHttpClientResponse;
     /// <summary>POST 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function  Post(const AUrl, ABody: string): ISCHttpClientResponse;
+    function  Post(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>PUT 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function  Put(const AUrl, ABody: string): ISCHttpClientResponse;
+    function  Put(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>PATCH 요청(본문 ABody)을 보내고 응답을 돌려준다.</summary>
-    function  Patch(const AUrl, ABody: string): ISCHttpClientResponse;
+    function  Patch(const AUrl, ABody: string): IHttpClientResponse;
     /// <summary>DELETE 요청을 보내고 응답을 돌려준다.</summary>
-    function  Delete(const AUrl: string): ISCHttpClientResponse;
+    function  Delete(const AUrl: string): IHttpClientResponse;
     /// <summary>HEAD 요청을 보낸다. 본문 없이 응답 헤더만 필요할 때 쓴다.</summary>
-    function  Head(const AUrl: string): ISCHttpClientResponse;
+    function  Head(const AUrl: string): IHttpClientResponse;
     /// <summary>동기 파일 다운로드. 성공 시 True.</summary>
     function  Download(const AUrl, ADestPath: string; const AHeaders: string = ''): Boolean; overload;
     function  DownloadStatus(const AUrl, ADestPath: string; const AHeaders: string = ''): Integer;
     /// <summary>진행률 콜백을 받는 동기 파일 다운로드. 성공 시 True.</summary>
-    function  Download(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress): Boolean; overload;
+    function  Download(const AUrl, ADestPath: string; const AProgress: THttpProgress): Boolean; overload;
     /// <summary>비동기 파일 다운로드. 완료 콜백 AComplete 은 메인 스레드에서 성공 여부를 받는다.</summary>
-    procedure Download(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>; const AHeaders: string = ''); overload;
+    procedure Download(const AUrl, ADestPath: string; const AProgress: THttpProgress; const AComplete: TProc<Boolean>; const AHeaders: string = ''); overload;
     /// <summary>Range 로 이어받는 파일 다운로드. 사이드카 meta 가 맞으면 .part 에서 재개한다.</summary>
-    function  DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress = nil): Boolean; overload;
+    function  DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress = nil): Boolean; overload;
     /// <summary>ACancel^ 이 0 이 아니면 다음 청크에서 멈추는 이어받기 다운로드.</summary>
-    function  DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress;
+    function  DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress;
       ACancel: PInteger): Boolean; overload;
     /// <summary>WebSocket 에 연결한다. 콜백은 메인 스레드에서 받는다.</summary>
-    function  ConnectWebSocket(const AUrl: string; const AOnMessage: TSCHttpWSProc): ISCHttpWebSocket;
+    function  ConnectWebSocket(const AUrl: string; const AOnMessage: THttpWSProc): IHttpWebSocket;
     /// <summary>확장 콜백으로 WebSocket 에 연결한다.</summary>
-    function  ConnectWebSocketEx(const AUrl: string; const AOnEvent: TSCHttpWSProcEx;
-      const AProtocols: string = ''): ISCHttpWebSocket;
+    function  ConnectWebSocketEx(const AUrl: string; const AOnEvent: THttpWSProcEx;
+      const AProtocols: string = ''): IHttpWebSocket;
     /// <summary>User-Agent 를 정한다.</summary>
     procedure SetUserAgent(const AValue: string);
     /// <summary>연결·전송·수신 타임아웃(밀리초)을 정한다. 0 은 바꾸지 않는다.</summary>
@@ -625,10 +625,10 @@ type
 ///   AI 공급자처럼 오래 사는 클라이언트가 재시작 없이 따라온다.
 ///   <para>주의: <c>SetProxy</c>/<c>SetProxyAuth</c> 를 직접 부른 클라이언트는 이 값을 따르지 않는다.</para>
 /// </remarks>
-procedure SCHttpSetDefaultProxy(const ASettings: TSCHttpProxySettings);
+procedure SCHttpSetDefaultProxy(const ASettings: THttpProxySettings);
 
 /// <summary>현재 앱 전체 기본 프록시.</summary>
-function SCHttpDefaultProxy: TSCHttpProxySettings;
+function SCHttpDefaultProxy: THttpProxySettings;
 
 implementation
 
@@ -643,13 +643,13 @@ uses
 
 var
   GDllLock: TCriticalSection;
-  GLastApplied: TSCHttpClientOptions;
+  GLastApplied: THttpClientOptions;
   GHasLastApplied: Boolean;
   { 앱 전체 기본 프록시. 주의: 잠금 순서는 GDllLock → GProxyLock 하나뿐이다(SCHttpSetDefaultProxy 는 GProxyLock 만 쥔다). }
   GProxyLock: TCriticalSection;
-  GDefaultProxy: TSCHttpProxySettings;
+  GDefaultProxy: THttpProxySettings;
 
-procedure SCHttpSetDefaultProxy(const ASettings: TSCHttpProxySettings);
+procedure SCHttpSetDefaultProxy(const ASettings: THttpProxySettings);
 begin
   GProxyLock.Enter;
   try
@@ -659,7 +659,7 @@ begin
   end;
 end;
 
-function SCHttpDefaultProxy: TSCHttpProxySettings;
+function SCHttpDefaultProxy: THttpProxySettings;
 begin
   GProxyLock.Enter;
   try
@@ -671,7 +671,7 @@ end;
 
 /// <summary>직접 정하지 않은 클라이언트의 프록시 칸을 앱 기본값으로 채운다.</summary>
 /// <remarks>DLL 의 약속: <c>''</c> = 시스템 설정, <c>'direct'</c> = 프록시 없이, 그 밖 = 그 주소.</remarks>
-procedure ApplyDefaultProxy(var AOpts: TSCHttpClientOptions);
+procedure ApplyDefaultProxy(var AOpts: THttpClientOptions);
 begin
   if AOpts.ProxyExplicit then
   begin
@@ -704,9 +704,9 @@ begin
   Result := LowerCase(AName);
 end;
 
-{ TSCHttpMethodHelper }
+{ THttpMethodHelper }
 
-function TSCHttpMethodHelper.ToString: string;
+function THttpMethodHelper.ToString: string;
 begin
   case Self of
   hmGet:
@@ -737,7 +737,7 @@ const
   DEFAULT_SEND_MS    = 30000;
   DEFAULT_RECV_MS    = 60000;
 
-procedure SyncDllOptions(const AOpts: TSCHttpClientOptions);
+procedure SyncDllOptions(const AOpts: THttpClientOptions);
 begin
   if not GHasLastApplied or (GLastApplied.UserAgent <> AOpts.UserAgent) then
     SCHTTP_SetUserAgent(PWideChar(AOpts.UserAgent));
@@ -794,7 +794,7 @@ end;
 ///   요청 직전 진입: lock + 본 클라이언트 옵션 적용 + per-call flags OR.
 ///     호출자는 try/finally 에서 ExitDllScope 호출.
 /// </summary>
-procedure EnterDllScope(const AOpts: TSCHttpClientOptions; APerCallFlags: Integer);
+procedure EnterDllScope(const AOpts: THttpClientOptions; APerCallFlags: Integer);
 begin
   GDllLock.Enter;
   var LFinal := AOpts;
@@ -808,9 +808,9 @@ begin
   GDllLock.Leave;
 end;
 
-{$REGION 'TSCHttpHeaders'}
+{$REGION 'THttpHeaders'}
 
-constructor TSCHttpHeaders.Create;
+constructor THttpHeaders.Create;
 begin
   inherited Create;
 
@@ -819,7 +819,7 @@ begin
   FOrder := TStringList.Create;
 end;
 
-destructor TSCHttpHeaders.Destroy;
+destructor THttpHeaders.Destroy;
 begin
   FOrder.Free;
   FOrigName.Free;
@@ -828,14 +828,14 @@ begin
   inherited;
 end;
 
-procedure TSCHttpHeaders.Clear;
+procedure THttpHeaders.Clear;
 begin
   FDict.Clear;
   FOrigName.Clear;
   FOrder.Clear;
 end;
 
-procedure TSCHttpHeaders.SetValue(const AName, AValue: string);
+procedure THttpHeaders.SetValue(const AName, AValue: string);
 begin
   var LKey := NormName(AName);
   if not FDict.ContainsKey(LKey) then
@@ -847,7 +847,7 @@ begin
   FDict.AddOrSetValue(LKey, AValue);
 end;
 
-procedure TSCHttpHeaders.Add(const AName, AValue: string);
+procedure THttpHeaders.Add(const AName, AValue: string);
 begin
   var LKey := NormName(AName);
   var LExist: string;
@@ -861,30 +861,30 @@ begin
   end;
 end;
 
-function TSCHttpHeaders.GetValue(const AName, ADefault: string): string;
+function THttpHeaders.GetValue(const AName, ADefault: string): string;
 begin
   if not FDict.TryGetValue(NormName(AName), Result) then
     Result := ADefault;
 end;
 
-function TSCHttpHeaders.Contains(const AName: string): Boolean;
+function THttpHeaders.Contains(const AName: string): Boolean;
 begin
   Result := FDict.ContainsKey(NormName(AName));
 end;
 
-function TSCHttpHeaders.Count: Integer;
+function THttpHeaders.Count: Integer;
 begin
   Result := FOrder.Count;
 end;
 
-function TSCHttpHeaders.Names: TArray<string>;
+function THttpHeaders.Names: TArray<string>;
 begin
   SetLength(Result, FOrder.Count);
   for var I := 0 to FOrder.Count - 1 do
     Result[I] := FOrigName[FOrder[I]];
 end;
 
-function TSCHttpHeaders.ToDllString: string;
+function THttpHeaders.ToDllString: string;
 begin
   if FOrder.Count = 0 then
     Exit('');
@@ -905,7 +905,7 @@ begin
   end;
 end;
 
-procedure TSCHttpHeaders.ParseFrom(const ARaw: string);
+procedure THttpHeaders.ParseFrom(const ARaw: string);
 begin
   Clear;
   if ARaw = '' then
@@ -930,24 +930,24 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHttpClientResponse'}
+{$REGION 'THttpClientResponse'}
 type
   /// <summary>
   ///   응답 객체. 헤더는 lazy 파싱(접근 시점에 dictionary 생성).
   /// </summary>
-  TSCHttpClientResponse = class(TInterfacedObject, ISCHttpClientResponse)
+  THttpClientResponse = class(TInterfacedObject, IHttpClientResponse)
   strict private
     FStatusCode: Integer;
     FBody: string;
     FRawHeaders: string;
-    FHeaders: TSCHttpHeaders;        // lazy
+    FHeaders: THttpHeaders;        // lazy
     FBytes: TBytes;
     FFromBytes: Boolean;             // True: FBytes 가 source-of-truth, FBody 는 lazy
     FBodyCached: Boolean;
     function GetBody: string;
     function GetBodyBytes: TBytes;
     function GetHeader(const AName: string): string;
-    function GetHeaders: TSCHttpHeaders;
+    function GetHeaders: THttpHeaders;
     function GetIsSuccess: Boolean;
     function GetStatusCode: Integer;
   public
@@ -971,29 +971,29 @@ type
   /// <summary>
   ///   응답 body 를 T 타입으로 역직렬화 (<c>System.JsonMapper</c> 사용).
   ///     인터페이스 generic 제약 우회를 위한 utility class.
-  ///     사용: <c>var LUser := TSCHttpResponse.MapTo&lt;TUser&gt;(LResp);</c>
+  ///     사용: <c>var LUser := THttpResponse.MapTo&lt;TUser&gt;(LResp);</c>
   ///     클래스 인스턴스는 호출자가 Free.
   /// </summary>
-  TSCHttpResponse = class
-    class function MapTo<T>(const AResp: ISCHttpClientResponse): T; static;
+  THttpResponse = class
+    class function MapTo<T>(const AResp: IHttpClientResponse): T; static;
   end;
 
   /// <summary>
   ///   요청 body 에 T(레코드/클래스) 를 JSON 직렬화하여 설정.
   ///     <c>System.JsonMapper</c> 사용. Content-Type=application/json 자동.
-  ///     체이닝: <c>TSCHttpRequest.Json&lt;TOrder&gt;(R.Method(hmPost).Url(u), LOrder).Send;</c>
+  ///     체이닝: <c>THttpRequest.Json&lt;TOrder&gt;(R.Method(hmPost).Url(u), LOrder).Send;</c>
   /// </summary>
-  TSCHttpRequest = class
-    class function Json<T>(const AReq: ISCHttpClientRequest; const AValue: T): ISCHttpClientRequest; static;
+  THttpRequest = class
+    class function Json<T>(const AReq: IHttpClientRequest; const AValue: T): IHttpClientRequest; static;
   end;
 
   /// <summary>
   ///   이름이 부여된 요청 — batch named 호출에 사용.
   /// </summary>
-  TSCNamedRequest = record
+  TNamedRequest = record
     Name: string;
-    Request: ISCHttpClientRequest;
-    class function Of_(const AName: string; const AReq: ISCHttpClientRequest): TSCNamedRequest; static;
+    Request: IHttpClientRequest;
+    class function Of_(const AName: string; const AReq: IHttpClientRequest): TNamedRequest; static;
   end;
 
   /// <summary>
@@ -1001,19 +1001,19 @@ type
   ///     콜백은 메인 VCL 스레드에서 실행 (UI 갱신 안전).
   ///     각 요청이 독립적으로 실행되므로 RTT 가 큰 호출 N개의 총 시간 ≈ max(RTT) (sequential 시 sum).
   /// </summary>
-  TSCHttpBatch = class
+  THttpBatch = class
     /// <summary>
     ///   인덱스 기반 — 결과 배열 순서 = 요청 배열 순서.
     /// </summary>
-    class procedure WhenAll(const ARequests: TArray<ISCHttpClientRequest>; const ACallback: TProc<TArray<ISCHttpClientResponse>>); static;
+    class procedure WhenAll(const ARequests: TArray<IHttpClientRequest>; const ACallback: TProc<TArray<IHttpClientResponse>>); static;
     /// <summary>
     ///   이름 기반 — 결과 dict 로 접근.
     ///     <c>dict</c>는 콜백 종료 시 자동 free (호출자 free 불요).
     /// </summary>
-    class procedure WhenAllNamed(const ARequests: TArray<TSCNamedRequest>; const ACallback: TProc<TDictionary<string, ISCHttpClientResponse>>); static;
+    class procedure WhenAllNamed(const ARequests: TArray<TNamedRequest>; const ACallback: TProc<TDictionary<string, IHttpClientResponse>>); static;
   end;
 
-constructor TSCHttpClientResponse.CreateFromString(AStatusCode: Integer; const ABody, ARawHeaders: string);
+constructor THttpClientResponse.CreateFromString(AStatusCode: Integer; const ABody, ARawHeaders: string);
 begin
   inherited Create;
 
@@ -1023,7 +1023,7 @@ begin
   FRawHeaders := ARawHeaders;
 end;
 
-constructor TSCHttpClientResponse.CreateFromBytes(AStatusCode: Integer; const ABytes: TBytes; const ARawHeaders: string);
+constructor THttpClientResponse.CreateFromBytes(AStatusCode: Integer; const ABytes: TBytes; const ARawHeaders: string);
 begin
   inherited Create;
 
@@ -1033,14 +1033,14 @@ begin
   FRawHeaders := ARawHeaders;
 end;
 
-destructor TSCHttpClientResponse.Destroy;
+destructor THttpClientResponse.Destroy;
 begin
   FHeaders.Free;
 
   inherited;
 end;
 
-function TSCHttpClientResponse.GetBody: string;
+function THttpClientResponse.GetBody: string;
 begin
   if not FBodyCached then
   begin
@@ -1053,7 +1053,7 @@ begin
   Result := FBody;
 end;
 
-function TSCHttpClientResponse.GetBodyBytes: TBytes;
+function THttpClientResponse.GetBodyBytes: TBytes;
 begin
   if (not FFromBytes) and (Length(FBytes) = 0) and (FBody <> '') then
     FBytes := TEncoding.UTF8.GetBytes(FBody);
@@ -1061,16 +1061,16 @@ begin
   Result := FBytes;
 end;
 
-function TSCHttpClientResponse.GetHeader(const AName: string): string;
+function THttpClientResponse.GetHeader(const AName: string): string;
 begin
   Result := GetHeaders.GetValue(AName);
 end;
 
-function TSCHttpClientResponse.GetHeaders: TSCHttpHeaders;
+function THttpClientResponse.GetHeaders: THttpHeaders;
 begin
   if FHeaders = nil then
   begin
-    FHeaders := TSCHttpHeaders.Create;
+    FHeaders := THttpHeaders.Create;
     if FRawHeaders <> '' then
       FHeaders.ParseFrom(FRawHeaders);
   end;
@@ -1078,29 +1078,29 @@ begin
   Result := FHeaders;
 end;
 
-function TSCHttpClientResponse.GetIsSuccess: Boolean;
+function THttpClientResponse.GetIsSuccess: Boolean;
 begin
   Result := (FStatusCode >= 200) and (FStatusCode < 300);
 end;
 
-function TSCHttpClientResponse.GetStatusCode: Integer;
+function THttpClientResponse.GetStatusCode: Integer;
 begin
   Result := FStatusCode;
 end;
 
-procedure TSCHttpClientResponse.SaveToFile(const AFileName: string);
+procedure THttpClientResponse.SaveToFile(const AFileName: string);
 begin
   TFile.WriteAllBytes(AFileName, GetBodyBytes);
 end;
 
-procedure TSCHttpClientResponse.SaveToStream(AStream: TStream);
+procedure THttpClientResponse.SaveToStream(AStream: TStream);
 begin
   var LBytes := GetBodyBytes;
   if Length(LBytes) > 0 then
     AStream.WriteBuffer(LBytes[0], Length(LBytes));
 end;
 
-function TSCHttpClientResponse.AsJson: TJsonBaseObject;
+function THttpClientResponse.AsJson: TJsonBaseObject;
 begin
   Result := nil;
   try
@@ -1121,7 +1121,7 @@ begin
   end;
 end;
 
-function TSCHttpClientResponse.AsJsonObject: TJsonObject;
+function THttpClientResponse.AsJsonObject: TJsonObject;
 begin
   var LValue := AsJson;
   if LValue is TJsonObject then
@@ -1133,7 +1133,7 @@ begin
   end;
 end;
 
-function TSCHttpClientResponse.AsJsonArray: TJsonArray;
+function THttpClientResponse.AsJsonArray: TJsonArray;
 begin
   var LValue := AsJson;
   if LValue is TJsonArray then
@@ -1145,22 +1145,22 @@ begin
   end;
 end;
 
-class function TSCHttpResponse.MapTo<T>(const AResp: ISCHttpClientResponse): T;
+class function THttpResponse.MapTo<T>(const AResp: IHttpClientResponse): T;
 begin
-  Result := System.JsonMapper.TSCJsonMapper.FromJson<T>(AResp.Body);
+  Result := System.JsonMapper.TJsonMapper.FromJson<T>(AResp.Body);
 end;
 
-class function TSCHttpRequest.Json<T>(const AReq: ISCHttpClientRequest; const AValue: T): ISCHttpClientRequest;
+class function THttpRequest.Json<T>(const AReq: IHttpClientRequest; const AValue: T): IHttpClientRequest;
 begin
   if AReq = nil then
-    raise ESCHttpError.Create('TSCHttpRequest.Json: nil request');
+    raise EHttpError.Create('THttpRequest.Json: nil request');
 
-  Result := AReq.Json(System.JsonMapper.TSCJsonMapper.ToJsonString<T>(AValue));
+  Result := AReq.Json(System.JsonMapper.TJsonMapper.ToJsonString<T>(AValue));
 end;
 
-{$REGION 'TSCNamedRequest / TSCHttpBatch'}
+{$REGION 'TNamedRequest / THttpBatch'}
 
-class function TSCNamedRequest.Of_(const AName: string; const AReq: ISCHttpClientRequest): TSCNamedRequest;
+class function TNamedRequest.Of_(const AName: string; const AReq: IHttpClientRequest): TNamedRequest;
 begin
   Result.Name := AName;
   Result.Request := AReq;
@@ -1171,7 +1171,7 @@ end;
 type
   IBatchIdxState = interface
     ['{D8E1F2A3-4B5C-4D6E-9F70-1A2B3C4D5E61}']
-    procedure SetResult(AIdx: Integer; const AResp: ISCHttpClientResponse);
+    procedure SetResult(AIdx: Integer; const AResp: IHttpClientResponse);
   end;
 
   TBatchIdxState = class(TInterfacedObject, IBatchIdxState)
@@ -1179,19 +1179,19 @@ type
     FCount: Integer;
     FDone: Integer;
     FLock: TCriticalSection;
-    FResults: TArray<ISCHttpClientResponse>;
+    FResults: TArray<IHttpClientResponse>;
 
-    FCallback: TProc<TArray<ISCHttpClientResponse>>;
+    FCallback: TProc<TArray<IHttpClientResponse>>;
   public
-    constructor Create(ACount: Integer; const ACallback: TProc<TArray<ISCHttpClientResponse>>);
+    constructor Create(ACount: Integer; const ACallback: TProc<TArray<IHttpClientResponse>>);
     destructor Destroy; override;
 
-    procedure SetResult(AIdx: Integer; const AResp: ISCHttpClientResponse);
+    procedure SetResult(AIdx: Integer; const AResp: IHttpClientResponse);
   end;
 
   IBatchNamedState = interface
     ['{E9F2A3B4-5C6D-4E7F-A081-2B3C4D5E6F72}']
-    procedure SetResult(const AName: string; const AResp: ISCHttpClientResponse);
+    procedure SetResult(const AName: string; const AResp: IHttpClientResponse);
   end;
 
   TBatchNamedState = class(TInterfacedObject, IBatchNamedState)
@@ -1199,17 +1199,17 @@ type
     FCount: Integer;
     FDone: Integer;
     FLock: TCriticalSection;
-    FResults: TDictionary<string, ISCHttpClientResponse>;
+    FResults: TDictionary<string, IHttpClientResponse>;
 
-    FCallback: TProc<TDictionary<string, ISCHttpClientResponse>>;
+    FCallback: TProc<TDictionary<string, IHttpClientResponse>>;
   public
-    constructor Create(ACount: Integer; const ACallback: TProc<TDictionary<string, ISCHttpClientResponse>>);
+    constructor Create(ACount: Integer; const ACallback: TProc<TDictionary<string, IHttpClientResponse>>);
     destructor Destroy; override;
 
-    procedure SetResult(const AName: string; const AResp: ISCHttpClientResponse);
+    procedure SetResult(const AName: string; const AResp: IHttpClientResponse);
   end;
 
-constructor TBatchIdxState.Create(ACount: Integer; const ACallback: TProc<TArray<ISCHttpClientResponse>>);
+constructor TBatchIdxState.Create(ACount: Integer; const ACallback: TProc<TArray<IHttpClientResponse>>);
 begin
   inherited Create;
 
@@ -1226,7 +1226,7 @@ begin
   inherited;
 end;
 
-procedure TBatchIdxState.SetResult(AIdx: Integer; const AResp: ISCHttpClientResponse);
+procedure TBatchIdxState.SetResult(AIdx: Integer; const AResp: IHttpClientResponse);
 var
   LDone: Boolean;
 begin
@@ -1244,14 +1244,14 @@ begin
     FCallback(FResults);
 end;
 
-constructor TBatchNamedState.Create(ACount: Integer; const ACallback: TProc<TDictionary<string, ISCHttpClientResponse>>);
+constructor TBatchNamedState.Create(ACount: Integer; const ACallback: TProc<TDictionary<string, IHttpClientResponse>>);
 begin
   inherited Create;
 
   FLock := TCriticalSection.Create;
   FCount := ACount;
   FCallback := ACallback;
-  FResults := TDictionary<string, ISCHttpClientResponse>.Create;
+  FResults := TDictionary<string, IHttpClientResponse>.Create;
 end;
 
 destructor TBatchNamedState.Destroy;
@@ -1262,7 +1262,7 @@ begin
   inherited;
 end;
 
-procedure TBatchNamedState.SetResult(const AName: string; const AResp: ISCHttpClientResponse);
+procedure TBatchNamedState.SetResult(const AName: string; const AResp: IHttpClientResponse);
 begin
   var LDone: Boolean;
 
@@ -1279,12 +1279,12 @@ begin
     FCallback(FResults);
 end;
 
-class procedure TSCHttpBatch.WhenAll(const ARequests: TArray<ISCHttpClientRequest>; const ACallback: TProc<TArray<ISCHttpClientResponse>>);
+class procedure THttpBatch.WhenAll(const ARequests: TArray<IHttpClientRequest>; const ACallback: TProc<TArray<IHttpClientResponse>>);
 var
   LState: IBatchIdxState;
 begin
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SWhenAllCallbackNil);
+    raise EHttpError.Create(SWhenAllCallbackNil);
 
   if Length(ARequests) = 0 then
   begin
@@ -1296,7 +1296,7 @@ begin
     카운트가 안 맞아 완료 콜백이 영영 발화하지 않는다(대기 상태 누수). }
   for var I := 0 to High(ARequests) do
     if ARequests[I] = nil then
-      raise ESCHttpError.Create(Format(SWhenAllRequestNil, [I]));
+      raise EHttpError.Create(Format(SWhenAllRequestNil, [I]));
 
   LState := TBatchIdxState.Create(Length(ARequests), ACallback);
   for var I := 0 to High(ARequests) do
@@ -1304,23 +1304,23 @@ begin
     var LIdx := I;  // for var 캡처용 local
     var LReq := ARequests[I];
     LReq.SendAsync(
-      procedure(AResp: ISCHttpClientResponse)
+      procedure(AResp: IHttpClientResponse)
       begin
         LState.SetResult(LIdx, AResp);
       end);
   end;
 end;
 
-class procedure TSCHttpBatch.WhenAllNamed(const ARequests: TArray<TSCNamedRequest>; const ACallback: TProc<TDictionary<string, ISCHttpClientResponse>>);
+class procedure THttpBatch.WhenAllNamed(const ARequests: TArray<TNamedRequest>; const ACallback: TProc<TDictionary<string, IHttpClientResponse>>);
 var
   LState: IBatchNamedState;
 begin
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SWhenAllNamedCallbackNil);
+    raise EHttpError.Create(SWhenAllNamedCallbackNil);
 
   if Length(ARequests) = 0 then
   begin
-    var LEmpty := TDictionary<string, ISCHttpClientResponse>.Create;
+    var LEmpty := TDictionary<string, IHttpClientResponse>.Create;
     try
       ACallback(LEmpty);
     finally
@@ -1336,10 +1336,10 @@ begin
     var LName := ARequests[I].Name;
     var LReq := ARequests[I].Request;
     if LReq = nil then
-      raise ESCHttpError.Create(Format(SWhenAllNamedRequestNil, [LName]));
+      raise EHttpError.Create(Format(SWhenAllNamedRequestNil, [LName]));
 
     LReq.SendAsync(
-      procedure(AResp: ISCHttpClientResponse)
+      procedure(AResp: IHttpClientResponse)
       begin
         LState.SetResult(LName, AResp);
       end);
@@ -1348,97 +1348,97 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpClientRequest'}
+{$REGION 'THttpClientRequest'}
 type
-  TSCHttpClientRequest = class(TInterfacedObject, ISCHttpClientRequest)
+  THttpClientRequest = class(TInterfacedObject, IHttpClientRequest)
   strict private
     FBody: string;
     FBodyBytes: TBytes;
     FHasBinaryBody: Boolean;
-    FHeaders: TSCHttpHeaders;
-    FMethod: TSCHttpMethod;
-    FOwner: TSCHttpClient;
-    FOwnerRef: ISCHttpClient;   // 소유 클라이언트를 참조카운트로 pin — 요청이 클라이언트보다 오래 살아도 FOwner.Opts UAF 방지
+    FHeaders: THttpHeaders;
+    FMethod: THttpMethod;
+    FOwner: THttpClient;
+    FOwnerRef: IHttpClient;   // 소유 클라이언트를 참조카운트로 pin — 요청이 클라이언트보다 오래 살아도 FOwner.Opts UAF 방지
     FPerCallFlags: Integer;
     FUrl: string;
 
     function BuildHeaders: string;
     procedure RequireUrl(const AOp: string);
   public
-    constructor Create(AOwner: TSCHttpClient);
+    constructor Create(AOwner: THttpClient);
     destructor Destroy; override;
 
-    function  Accept(const AValue: string): ISCHttpClientRequest;
-    function  BasicAuth(const AUser, APass: string): ISCHttpClientRequest;
-    function  Bearer(const AToken: string): ISCHttpClientRequest;
-    function  Body(const AValue: string): ISCHttpClientRequest;
-    function  BodyBytes(const ABytes: TBytes): ISCHttpClientRequest;
-    function  BodyStream(AStream: TStream): ISCHttpClientRequest;
-    function  ContentType(const AValue: string): ISCHttpClientRequest;
+    function  Accept(const AValue: string): IHttpClientRequest;
+    function  BasicAuth(const AUser, APass: string): IHttpClientRequest;
+    function  Bearer(const AToken: string): IHttpClientRequest;
+    function  Body(const AValue: string): IHttpClientRequest;
+    function  BodyBytes(const ABytes: TBytes): IHttpClientRequest;
+    function  BodyStream(AStream: TStream): IHttpClientRequest;
+    function  ContentType(const AValue: string): IHttpClientRequest;
     function  GetHeadersString: string;
     function  GetUrl: string;
-    function  Method(AValue: TSCHttpMethod): ISCHttpClientRequest;
-    function  Header(const AName, AValue: string): ISCHttpClientRequest;
-    function  Headers(const ARaw: string): ISCHttpClientRequest;
-    function  IgnoreSsl: ISCHttpClientRequest;
-    function  Json(const AValue: string): ISCHttpClientRequest;
-    function  JsonArray(const AArr: TJsonArray): ISCHttpClientRequest;
-    function  JsonObject(const AObj: TJsonObject): ISCHttpClientRequest;
-    function  NoRedirect: ISCHttpClientRequest;
-    function  Url(const AValue: string): ISCHttpClientRequest;
-    function  Send: ISCHttpClientResponse;
-    procedure SendAsync(const ACallback: TProc<ISCHttpClientResponse>);
-    function  SendConcurrent: ISCHttpClientResponse;
-    function  SendStream(const ACallback: TSCHttpStreamProc): ISCHttpStreamHandle;
+    function  Method(AValue: THttpMethod): IHttpClientRequest;
+    function  Header(const AName, AValue: string): IHttpClientRequest;
+    function  Headers(const ARaw: string): IHttpClientRequest;
+    function  IgnoreSsl: IHttpClientRequest;
+    function  Json(const AValue: string): IHttpClientRequest;
+    function  JsonArray(const AArr: TJsonArray): IHttpClientRequest;
+    function  JsonObject(const AObj: TJsonObject): IHttpClientRequest;
+    function  NoRedirect: IHttpClientRequest;
+    function  Url(const AValue: string): IHttpClientRequest;
+    function  Send: IHttpClientResponse;
+    procedure SendAsync(const ACallback: TProc<IHttpClientResponse>);
+    function  SendConcurrent: IHttpClientResponse;
+    function  SendStream(const ACallback: THttpStreamProc): IHttpStreamHandle;
   end;
 
-constructor TSCHttpClientRequest.Create(AOwner: TSCHttpClient);
+constructor THttpClientRequest.Create(AOwner: THttpClient);
 begin
   inherited Create;
 
   FOwner := AOwner;
   FOwnerRef := AOwner;   // 참조카운트 pin — deferred/저장된 요청이 클라이언트 해제 후 Send 해도 FOwner 유효
   FMethod := hmGet;
-  FHeaders := TSCHttpHeaders.Create;
+  FHeaders := THttpHeaders.Create;
 end;
 
-destructor TSCHttpClientRequest.Destroy;
+destructor THttpClientRequest.Destroy;
 begin
   FHeaders.Free;
 
   inherited;
 end;
 
-procedure TSCHttpClientRequest.RequireUrl(const AOp: string);
+procedure THttpClientRequest.RequireUrl(const AOp: string);
 begin
   if FUrl = '' then
-    raise ESCHttpError.Create(Format(SUrlEmpty, [AOp]));
+    raise EHttpError.Create(Format(SUrlEmpty, [AOp]));
 end;
 
-function TSCHttpClientRequest.BuildHeaders: string;
+function THttpClientRequest.BuildHeaders: string;
 begin
   Result := FHeaders.ToDllString;
 end;
 
-function TSCHttpClientRequest.Method(AValue: TSCHttpMethod): ISCHttpClientRequest;
+function THttpClientRequest.Method(AValue: THttpMethod): IHttpClientRequest;
 begin
   FMethod := AValue;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.Url(const AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.Url(const AValue: string): IHttpClientRequest;
 begin
   FUrl := AValue;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.Header(const AName, AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.Header(const AName, AValue: string): IHttpClientRequest;
 begin
   FHeaders.SetValue(AName, AValue);
   Result := Self;
 end;
 
-function TSCHttpClientRequest.Headers(const ARaw: string): ISCHttpClientRequest;
+function THttpClientRequest.Headers(const ARaw: string): IHttpClientRequest;
 begin
   if (ARaw <> '') then
   begin
@@ -1448,45 +1448,45 @@ begin
   Result := Self;
 end;
 
-function TSCHttpClientRequest.ContentType(const AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.ContentType(const AValue: string): IHttpClientRequest;
 begin
   Result := Header('Content-Type', AValue);
 end;
 
-function TSCHttpClientRequest.Accept(const AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.Accept(const AValue: string): IHttpClientRequest;
 begin
   Result := Header('Accept', AValue);
 end;
 
-function TSCHttpClientRequest.Bearer(const AToken: string): ISCHttpClientRequest;
+function THttpClientRequest.Bearer(const AToken: string): IHttpClientRequest;
 begin
   Result := Header('Authorization', 'Bearer ' + AToken);
 end;
 
-function TSCHttpClientRequest.BasicAuth(const AUser, APass: string): ISCHttpClientRequest;
+function THttpClientRequest.BasicAuth(const AUser, APass: string): IHttpClientRequest;
 begin
   var LRaw := TEncoding.UTF8.GetBytes(AUser + ':' + APass);
   Result := Header('Authorization', 'Basic ' + TBase64.Encode(LRaw));
 end;
 
-function TSCHttpClientRequest.Body(const AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.Body(const AValue: string): IHttpClientRequest;
 begin
   FBody := AValue;
   FHasBinaryBody := False;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.BodyBytes(const ABytes: TBytes): ISCHttpClientRequest;
+function THttpClientRequest.BodyBytes(const ABytes: TBytes): IHttpClientRequest;
 begin
   FBodyBytes := ABytes;
   FHasBinaryBody := True;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.BodyStream(AStream: TStream): ISCHttpClientRequest;
+function THttpClientRequest.BodyStream(AStream: TStream): IHttpClientRequest;
 begin
   if AStream = nil then
-    raise ESCHttpError.Create('BodyStream: nil stream');
+    raise EHttpError.Create('BodyStream: nil stream');
 
   var LSize := AStream.Size - AStream.Position;
   SetLength(FBodyBytes, LSize);
@@ -1497,7 +1497,7 @@ begin
   Result := Self;
 end;
 
-function TSCHttpClientRequest.Json(const AValue: string): ISCHttpClientRequest;
+function THttpClientRequest.Json(const AValue: string): IHttpClientRequest;
 begin
   FBody := AValue;
   FHasBinaryBody := False;
@@ -1507,45 +1507,45 @@ begin
   Result := Self;
 end;
 
-function TSCHttpClientRequest.JsonObject(const AObj: TJsonObject): ISCHttpClientRequest;
+function THttpClientRequest.JsonObject(const AObj: TJsonObject): IHttpClientRequest;
 begin
   if AObj = nil then
-    raise ESCHttpError.Create('JsonObject: nil');
+    raise EHttpError.Create('JsonObject: nil');
 
   Result := Json(AObj.ToJSON);
 end;
 
-function TSCHttpClientRequest.JsonArray(const AArr: TJsonArray): ISCHttpClientRequest;
+function THttpClientRequest.JsonArray(const AArr: TJsonArray): IHttpClientRequest;
 begin
   if AArr = nil then
-    raise ESCHttpError.Create('JsonArray: nil');
+    raise EHttpError.Create('JsonArray: nil');
 
   Result := Json(AArr.ToJSON);
 end;
 
-function TSCHttpClientRequest.GetHeadersString: string;
+function THttpClientRequest.GetHeadersString: string;
 begin
   Result := FHeaders.ToDllString;
 end;
 
-function TSCHttpClientRequest.GetUrl: string;
+function THttpClientRequest.GetUrl: string;
 begin
   Result := FUrl;
 end;
 
-function TSCHttpClientRequest.IgnoreSsl: ISCHttpClientRequest;
+function THttpClientRequest.IgnoreSsl: IHttpClientRequest;
 begin
   FPerCallFlags := FPerCallFlags or SCHTTP_OPT_IGNORE_SSL;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.NoRedirect: ISCHttpClientRequest;
+function THttpClientRequest.NoRedirect: IHttpClientRequest;
 begin
   FPerCallFlags := FPerCallFlags or SCHTTP_OPT_NO_REDIRECT;
   Result := Self;
 end;
 
-function TSCHttpClientRequest.Send: ISCHttpClientResponse;
+function THttpClientRequest.Send: IHttpClientResponse;
 begin
   RequireUrl('Send');
 
@@ -1590,7 +1590,7 @@ begin
       SCHTTP_Free(LOutHeaders);
   end;
 
-  Result := TSCHttpClientResponse.CreateFromString(LStatus, LBody, LHeaders);
+  Result := THttpClientResponse.CreateFromString(LStatus, LBody, LHeaders);
 end;
 
 { ── SendConcurrent: SendAsync + 참조카운트 대기 컨텍스트 ──
@@ -1600,20 +1600,20 @@ end;
 type
   ISyncWaitCtx = interface
     ['{7B2E4C61-9A3D-4F82-B5E1-0C7D6A2F14E8}']
-    procedure Complete(const AResp: ISCHttpClientResponse);
-    function  WaitResult(ATimeoutMs: Cardinal): ISCHttpClientResponse;
+    procedure Complete(const AResp: IHttpClientResponse);
+    function  WaitResult(ATimeoutMs: Cardinal): IHttpClientResponse;
   end;
 
   TSyncWaitCtx = class(TInterfacedObject, ISyncWaitCtx)
   strict private
     FEvent: TEvent;
-    FResponse: ISCHttpClientResponse;
+    FResponse: IHttpClientResponse;
   public
     constructor Create;
     destructor Destroy; override;
 
-    procedure Complete(const AResp: ISCHttpClientResponse);
-    function  WaitResult(ATimeoutMs: Cardinal): ISCHttpClientResponse;
+    procedure Complete(const AResp: IHttpClientResponse);
+    function  WaitResult(ATimeoutMs: Cardinal): IHttpClientResponse;
   end;
 
 constructor TSyncWaitCtx.Create;
@@ -1631,7 +1631,7 @@ begin
   inherited;
 end;
 
-procedure TSyncWaitCtx.Complete(const AResp: ISCHttpClientResponse);
+procedure TSyncWaitCtx.Complete(const AResp: IHttpClientResponse);
 begin
   // 콜백 스레드에서 호출 — 필드 대입(인터페이스 ref+1) + 이벤트 시그널만(스레드 안전).
   // 메인 마샬링 금지: 호출자(워커)가 WaitResult 로 블록 중일 수 있어 마샬링 시 교착 위험.
@@ -1639,7 +1639,7 @@ begin
   FEvent.SetEvent;
 end;
 
-function TSyncWaitCtx.WaitResult(ATimeoutMs: Cardinal): ISCHttpClientResponse;
+function TSyncWaitCtx.WaitResult(ATimeoutMs: Cardinal): IHttpClientResponse;
 begin
   // FResponse 는 시그널 이후에만 읽는다(SetEvent→WaitFor happens-before 로 안전).
   if FEvent.WaitFor(ATimeoutMs) = wrSignaled then
@@ -1648,7 +1648,7 @@ begin
     Result := nil;
 end;
 
-function TSCHttpClientRequest.SendConcurrent: ISCHttpClientResponse;
+function THttpClientRequest.SendConcurrent: IHttpClientResponse;
 var
   LCtx: ISyncWaitCtx;   // 클로저가 캡처 → 반드시 var 블록 지역변수(인라인 캡처 금지)
 begin
@@ -1667,7 +1667,7 @@ begin
   { 콜백이 LCtx 를 참조카운트로 붙잡는다 — 이 메서드가 백스톱으로 먼저 반환해도 콜백이
     발화할 때까지 ctx(및 FEvent)가 살아있음이 보장된다. }
   SendAsync(
-    procedure(AResp: ISCHttpClientResponse)
+    procedure(AResp: IHttpClientResponse)
     begin
       LCtx.Complete(AResp);
     end);
@@ -1677,35 +1677,35 @@ begin
   begin
     // 병리적 백스톱 타임아웃 — 수동 해제 없음. 늦은 콜백의 클로저 ref 가 사라질 때
     // 참조카운트 ctx 가 해제되며, 그 콜백은 살아있는 이벤트를 안전하게 건드린다.
-    Result := TSCHttpClientResponse.CreateFromString(0, 'SendConcurrent timeout', '');
+    Result := THttpClientResponse.CreateFromString(0, 'SendConcurrent timeout', '');
   end;
 end;
 
 { ── 비동기 콜백 인프라 ── }
 type
   TAsyncCtx = class
-    Callback: TProc<ISCHttpClientResponse>;
+    Callback: TProc<IHttpClientResponse>;
   end;
 
   TStreamCtx = class
-    Callback: TSCHttpStreamProc;
-    Handle: Pointer;  // TSCHttpStreamHandle 약참조 (handle.FDone 갱신용)
+    Callback: THttpStreamProc;
+    Handle: Pointer;  // THttpStreamHandle 약참조 (handle.FDone 갱신용)
     Serial: Int64;    // 고유 식별자 — 해제 후 주소 재사용(ABA) 시 늦은 클로저의 오작동 차단
   end;
 
   TDownloadCtx = class
-    Progress: TSCHttpProgress;
+    Progress: THttpProgress;
     Complete: TProc<Boolean>;
   end;
 
   TWSCtx = class
-    CallbackEx: TSCHttpWSProcEx;
-    WS: Pointer;  // TSCHttpWebSocket 약참조 (상태 갱신용)
+    CallbackEx: THttpWSProcEx;
+    WS: Pointer;  // THttpWebSocket 약참조 (상태 갱신용)
     Serial: Int64;    // 고유 식별자 — 해제 후 주소 재사용(ABA) 시 늦은 close 클로저의 오작동 차단
   end;
   TWSCtxList = TList<TWSCtx>;
 
-  TSCHttpStreamHandle = class(TInterfacedObject, ISCHttpStreamHandle)
+  THttpStreamHandle = class(TInterfacedObject, IHttpStreamHandle)
   strict private
     FDone: Boolean;
     FReqId: Integer;
@@ -1724,7 +1724,7 @@ type
     property Done: Boolean read FDone write FDone;
   end;
 
-  TSCHttpWebSocket = class(TInterfacedObject, ISCHttpWebSocket)
+  THttpWebSocket = class(TInterfacedObject, IHttpWebSocket)
   strict private
     FConnected: Boolean;
     FConnId: Integer;
@@ -1880,7 +1880,7 @@ var
   LBody: string;
   LHeaders: string;
   LStatus: Integer;
-  LCb: TProc<ISCHttpClientResponse>;
+  LCb: TProc<IHttpClientResponse>;
 begin
   LCtx := TAsyncCtx(AUserData);
   if LCtx = nil then
@@ -1911,7 +1911,7 @@ begin
     procedure
     begin
       try
-        var R: ISCHttpClientResponse := TSCHttpClientResponse.CreateFromString(LStatus, LBody, LHeaders);
+        var R: IHttpClientResponse := THttpClientResponse.CreateFromString(LStatus, LBody, LHeaders);
         if Assigned(LCb) then
           LCb(R);
       finally
@@ -1920,11 +1920,11 @@ begin
     end);
 end;
 
-procedure TSCHttpClientRequest.SendAsync(const ACallback: TProc<ISCHttpClientResponse>);
+procedure THttpClientRequest.SendAsync(const ACallback: TProc<IHttpClientResponse>);
 begin
   RequireUrl('SendAsync');
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SSendAsyncCallbackNil);
+    raise EHttpError.Create(SSendAsyncCallbackNil);
 
   var LCtx := TAsyncCtx.Create;
   LCtx.Callback := ACallback;
@@ -1950,7 +1950,7 @@ begin
       procedure
       begin
         if Assigned(LCb) then
-          LCb(TSCHttpClientResponse.CreateFromString(0, 'Failed to start HTTP request', ''));
+          LCb(THttpClientResponse.CreateFromString(0, 'Failed to start HTTP request', ''));
       end);
   end;
 end;
@@ -1961,7 +1961,7 @@ var
   LChunk: string;
   LError: string;
   LDone: Boolean;
-  LCb: TSCHttpStreamProc;
+  LCb: THttpStreamProc;
   LSerial: Int64;
 begin
   LCtx := TStreamCtx(AUserData);
@@ -2017,7 +2017,7 @@ begin
               // IndexOf + Serial 일치 — 주소 재사용(ABA)된 다른 ctx 를 잘못 건드리지 않게.
               if (GStreamCtxs <> nil) and (GStreamCtxs.IndexOf(LCtx) >= 0) and (LCtx.Serial = LSerial) then
               begin
-                var LH := TSCHttpStreamHandle(LCtx.Handle);
+                var LH := THttpStreamHandle(LCtx.Handle);
                 if LH <> nil then
                 begin
                   LH.Done := True;
@@ -2049,13 +2049,13 @@ begin
   );
 end;
 
-function TSCHttpClientRequest.SendStream(const ACallback: TSCHttpStreamProc): ISCHttpStreamHandle;
+function THttpClientRequest.SendStream(const ACallback: THttpStreamProc): IHttpStreamHandle;
 begin
   RequireUrl('SendStream');
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SSendStreamCallbackNil);
+    raise EHttpError.Create(SSendStreamCallbackNil);
 
-  var LHandle := TSCHttpStreamHandle.Create(0);
+  var LHandle := THttpStreamHandle.Create(0);
   var LCtx := TStreamCtx.Create;
   LCtx.Callback := ACallback;
   LCtx.Handle := LHandle;
@@ -2102,16 +2102,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpStreamHandle'}
+{$REGION 'THttpStreamHandle'}
 
-constructor TSCHttpStreamHandle.Create(AReqId: Integer);
+constructor THttpStreamHandle.Create(AReqId: Integer);
 begin
   inherited Create;
 
   FReqId := AReqId;
 end;
 
-destructor TSCHttpStreamHandle.Destroy;
+destructor THttpStreamHandle.Destroy;
 begin
   // ctx 의 핸들 약참조를 끊는다 — 스트림이 아직 진행 중일 때 호출자가 인터페이스를 놓아 이 핸들이
   // 해제되면, 늦은 StreamCb 큐 클로저가 이미 해제된 핸들에 Done 을 기록하는 UAF 가 발생한다.
@@ -2133,42 +2133,42 @@ begin
   inherited;
 end;
 
-procedure TSCHttpStreamHandle.SetCtx(ACtx: Pointer);
+procedure THttpStreamHandle.SetCtx(ACtx: Pointer);
 begin
   FCtx := ACtx;
 end;
 
-function TSCHttpStreamHandle.GetIsDone: Boolean;
+function THttpStreamHandle.GetIsDone: Boolean;
 begin
   Result := FDone;
 end;
 
-function TSCHttpStreamHandle.GetRequestId: Integer;
+function THttpStreamHandle.GetRequestId: Integer;
 begin
   Result := FReqId;
 end;
 
-procedure TSCHttpStreamHandle.Cancel;
+procedure THttpStreamHandle.Cancel;
 begin
   if (not FDone) and (FReqId > 0) then
     SCHTTP_Cancel(FReqId);
 end;
 
-procedure TSCHttpStreamHandle.SetRequestId(AValue: Integer);
+procedure THttpStreamHandle.SetRequestId(AValue: Integer);
 begin
   FReqId := AValue;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpWebSocket'}
+{$REGION 'THttpWebSocket'}
 
-constructor TSCHttpWebSocket.Create;
+constructor THttpWebSocket.Create;
 begin
   inherited Create;
 end;
 
-destructor TSCHttpWebSocket.Destroy;
+destructor THttpWebSocket.Destroy;
 begin
   // DLL 측 연결을 먼저 닫아 추가 콜백 유입을 막는다(Close 로 이미 닫혔으면 생략).
   if FConnected and (FConnId > 0) then
@@ -2197,49 +2197,49 @@ begin
   inherited;
 end;
 
-procedure TSCHttpWebSocket.SetConnectionId(AValue: Integer);
+procedure THttpWebSocket.SetConnectionId(AValue: Integer);
 begin
   FConnId := AValue;
   FConnected := AValue > 0;
 end;
 
-procedure TSCHttpWebSocket.SetCtx(ACtx: Pointer);
+procedure THttpWebSocket.SetCtx(ACtx: Pointer);
 begin
   FCtx := ACtx;
 end;
 
-function TSCHttpWebSocket.GetConnectionId: Integer;
+function THttpWebSocket.GetConnectionId: Integer;
 begin
   Result := FConnId;
 end;
 
-function TSCHttpWebSocket.GetIsConnected: Boolean;
+function THttpWebSocket.GetIsConnected: Boolean;
 begin
   Result := FConnected;
 end;
 
-function TSCHttpWebSocket.GetProtocol: string;
+function THttpWebSocket.GetProtocol: string;
 begin
   Result := FProtocol;
 end;
 
-function TSCHttpWebSocket.Send(const AText: string): Boolean;
+function THttpWebSocket.Send(const AText: string): Boolean;
 begin
   Result := FConnected and (SCHTTP_WSSend(FConnId, PWideChar(AText)) = 1);
 end;
 
-function TSCHttpWebSocket.SendBinary(const ABytes: TBytes): Boolean;
+function THttpWebSocket.SendBinary(const ABytes: TBytes): Boolean;
 begin
   Result := FConnected and (Length(ABytes) > 0) and
     (SCHTTP_WSSendBinary(FConnId, Pointer(ABytes), Length(ABytes)) = 1);
 end;
 
-procedure TSCHttpWebSocket.Close;
+procedure THttpWebSocket.Close;
 begin
   CloseWith(0, '');
 end;
 
-procedure TSCHttpWebSocket.CloseWith(ACode: Integer; const AReason: string);
+procedure THttpWebSocket.CloseWith(ACode: Integer; const AReason: string);
 begin
   if not FConnected then
   begin
@@ -2257,28 +2257,28 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpClient'}
+{$REGION 'THttpClient'}
 
-constructor TSCHttpClient.Create;
+constructor THttpClient.Create;
 begin
   inherited Create;
 
   FOpts.Cookies := False;
 end;
 
-class function TSCHttpClient.New: ISCHttpClient;
+class function THttpClient.New: IHttpClient;
 begin
-  Result := TSCHttpClient.Create;
+  Result := THttpClient.Create;
 end;
 
-function TSCHttpClient.Opts: TSCHttpClientOptions;
+function THttpClient.Opts: THttpClientOptions;
 begin
   Result := FOpts;
 end;
 
-function TSCHttpClient.NewRequest: ISCHttpClientRequest;
+function THttpClient.NewRequest: IHttpClientRequest;
 begin
-  Result := TSCHttpClientRequest.Create(Self);
+  Result := THttpClientRequest.Create(Self);
 end;
 
 { stdcall chunk 콜백 — TStream 에 직접 write. userData = TStream pointer. }
@@ -2295,10 +2295,10 @@ begin
   end;
 end;
 
-function TSCHttpClient.GetTo(const AUrl: string; AStream: TStream): Integer;
+function THttpClient.GetTo(const AUrl: string; AStream: TStream): Integer;
 begin
   if AStream = nil then
-    raise ESCHttpError.Create('GetTo: nil stream');
+    raise EHttpError.Create('GetTo: nil stream');
 
   var LOutHeaders: PWideChar := nil;
   EnterDllScope(FOpts, 0);
@@ -2324,7 +2324,7 @@ type
     BaseOffset: Int64;
     Total: Int64;
     Received: Int64;
-    Progress: TSCHttpProgress;
+    Progress: THttpProgress;
     // 취소 플래그(선택). ^ <> 0 이면 다음 청크에서 전송을 중단한다.
     // 주의: 진행률 콜백으로는 중단을 알릴 수 없다(반환값이 없다) — 그래서 별도 플래그다.
     Cancel: PInteger;
@@ -2371,7 +2371,7 @@ begin
   end;
 end;
 
-function TSCHttpClient.HeadContentLength(const AUrl: string): Int64;
+function THttpClient.HeadContentLength(const AUrl: string): Int64;
 begin
   Result := -1;
   try
@@ -2386,8 +2386,8 @@ begin
   end;
 end;
 
-function TSCHttpClient.StreamToTarget(const AUrl, AExtraHeaders: string; ATarget: TStream;
-  ABaseOffset, AKnownTotal: Int64; const AProgress: TSCHttpProgress; ACancel: PInteger;
+function THttpClient.StreamToTarget(const AUrl, AExtraHeaders: string; ATarget: TStream;
+  ABaseOffset, AKnownTotal: Int64; const AProgress: THttpProgress; ACancel: PInteger;
   out ARespHeaders: string): Integer;
 begin
   ARespHeaders := '';
@@ -2447,20 +2447,20 @@ begin
   end;
 end;
 
-function TSCHttpClient.GetTo(const AUrl: string; AStream: TStream; const AProgress: TSCHttpProgress): Integer;
+function THttpClient.GetTo(const AUrl: string; AStream: TStream; const AProgress: THttpProgress): Integer;
 begin
   if not Assigned(AStream) then
   begin
-    raise ESCHttpError.Create('GetTo: nil stream');
+    raise EHttpError.Create('GetTo: nil stream');
   end;
 
   var LHdrs: string;
   Result := StreamToTarget(AUrl, '', AStream, 0, -1, AProgress, nil, LHdrs);
 end;
 
-{ 단축 verb fast-path — TSCHttpClientRequest / TSCHttpHeaders 객체 할당 없이
+{ 단축 verb fast-path — THttpClientRequest / THttpHeaders 객체 할당 없이
   DLL 을 직접 호출. 핫패스(예: GET 반복) 에서 오버헤드 최소화. }
-function SendSyncFast(const AOpts: TSCHttpClientOptions; const AMethod, AUrl, ABody: string): ISCHttpClientResponse;
+function SendSyncFast(const AOpts: THttpClientOptions; const AMethod, AUrl, ABody: string): IHttpClientResponse;
 begin
   // body 를 UTF-8 로 변환 (string ABody 는 보통 JSON/text)
   var LBodyBytes: TBytes;
@@ -2502,46 +2502,46 @@ begin
       SCHTTP_Free(LOutHeaders);
   end;
 
-  Result := TSCHttpClientResponse.CreateFromBytes(LStatus, LBytes, LHeadersRet);
+  Result := THttpClientResponse.CreateFromBytes(LStatus, LBytes, LHeadersRet);
 end;
 
-function TSCHttpClient.Get(const AUrl: string): ISCHttpClientResponse;
+function THttpClient.Get(const AUrl: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'GET', AUrl, '');
 end;
 
-function TSCHttpClient.Post(const AUrl, ABody: string): ISCHttpClientResponse;
+function THttpClient.Post(const AUrl, ABody: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'POST', AUrl, ABody);
 end;
 
-function TSCHttpClient.Put(const AUrl, ABody: string): ISCHttpClientResponse;
+function THttpClient.Put(const AUrl, ABody: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'PUT', AUrl, ABody);
 end;
 
-function TSCHttpClient.Patch(const AUrl, ABody: string): ISCHttpClientResponse;
+function THttpClient.Patch(const AUrl, ABody: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'PATCH', AUrl, ABody);
 end;
 
-function TSCHttpClient.Delete(const AUrl: string): ISCHttpClientResponse;
+function THttpClient.Delete(const AUrl: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'DELETE', AUrl, '');
 end;
 
-function TSCHttpClient.Head(const AUrl: string): ISCHttpClientResponse;
+function THttpClient.Head(const AUrl: string): IHttpClientResponse;
 begin
   Result := SendSyncFast(FOpts, 'HEAD', AUrl, '');
 end;
 
-function TSCHttpClient.Download(const AUrl, ADestPath: string; const AHeaders: string): Boolean;
+function THttpClient.Download(const AUrl, ADestPath: string; const AHeaders: string): Boolean;
 begin
   var LStatus := DownloadStatus(AUrl, ADestPath, AHeaders);
   Result := (LStatus >= 200) and (LStatus < 300);
 end;
 
-function TSCHttpClient.DownloadStatus(const AUrl, ADestPath: string; const AHeaders: string): Integer;
+function THttpClient.DownloadStatus(const AUrl, ADestPath: string; const AHeaders: string): Integer;
 begin
   var LHdrPtr: PWideChar := nil;
   if AHeaders <> '' then
@@ -2555,7 +2555,7 @@ begin
   end;
 end;
 
-function TSCHttpClient.Download(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress): Boolean;
+function THttpClient.Download(const AUrl, ADestPath: string; const AProgress: THttpProgress): Boolean;
 begin
   var LFs := TFileStream.Create(ADestPath, fmCreate);
   try
@@ -2570,7 +2570,7 @@ end;
 procedure DownloadProgressCb(AReceived, ATotal: Int64; AUserData: Pointer); stdcall;
 var
   LCtx: TDownloadCtx;
-  LCb: TSCHttpProgress;
+  LCb: THttpProgress;
   LRecv: Int64;
   LTot: Int64;
 begin
@@ -2615,8 +2615,8 @@ begin
     end);
 end;
 
-procedure TSCHttpClient.Download(const AUrl, ADestPath: string;
-  const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>;
+procedure THttpClient.Download(const AUrl, ADestPath: string;
+  const AProgress: THttpProgress; const AComplete: TProc<Boolean>;
   const AHeaders: string);
 begin
   var LCtx := TDownloadCtx.Create;
@@ -2662,7 +2662,7 @@ begin
   end;
 end;
 
-procedure TSCHttpClient.WriteMeta(const AMetaPath, AUrl, AEtag, ALastMod: string; ATotal: Int64);
+procedure THttpClient.WriteMeta(const AMetaPath, AUrl, AEtag, ALastMod: string; ATotal: Int64);
 begin
   var LObj := TJsonObject.Create;
   try
@@ -2676,7 +2676,7 @@ begin
   end;
 end;
 
-function TSCHttpClient.ReadMeta(const AMetaPath, AUrl: string; out AEtag, ALastMod: string; out ATotal: Int64): Boolean;
+function THttpClient.ReadMeta(const AMetaPath, AUrl: string; out AEtag, ALastMod: string; out ATotal: Int64): Boolean;
 begin
   Result := False;
   AEtag := '';
@@ -2706,12 +2706,12 @@ begin
   end;
 end;
 
-function TSCHttpClient.DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress): Boolean;
+function THttpClient.DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress): Boolean;
 begin
   Result := DownloadResumable(AUrl, ADestPath, AProgress, nil);
 end;
 
-function TSCHttpClient.DownloadResumable(const AUrl, ADestPath: string; const AProgress: TSCHttpProgress;
+function THttpClient.DownloadResumable(const AUrl, ADestPath: string; const AProgress: THttpProgress;
   ACancel: PInteger): Boolean;
 begin
   Result := False;
@@ -2787,7 +2787,7 @@ begin
       IfThen(LMetaTotal > 0, LMetaTotal, -1), AProgress, ACancel, LRespHeaders);
 
     var LTotal: Int64 := -1;   // 응답에서 파생된 전체크기 — 메타 기록 + 완결성 검증(Fix B) 공용
-    var LHdr := TSCHttpHeaders.Create;
+    var LHdr := THttpHeaders.Create;
     try
       LHdr.ParseFrom(LRespHeaders);
 
@@ -2877,7 +2877,7 @@ begin
         on E: Exception do
         begin
           // rename 실패 — 사이드카(.part/.meta)는 삭제하지 않고 보존해 다음 호출에서 재시도 가능하게 둔다.
-          TSCLog.Instance.Error(Format(SHttpClientDownloadRenameFailed, [ADestPath, E.ClassName, E.Message]), 'HTTP');
+          TLog.Instance.Error(Format(SHttpClientDownloadRenameFailed, [ADestPath, E.ClassName, E.Message]), 'HTTP');
           Result := False;
         end;
       end;
@@ -2894,8 +2894,8 @@ procedure WSCbEx(AEvt: Integer; AData: Pointer; ADataLen: Integer; ACode: Intege
   AText: PWideChar; AUserData: Pointer); stdcall;
 var
   LCtx: TWSCtx;
-  LCb: TSCHttpWSProcEx;
-  LEvent: TSCHttpWSEvent;
+  LCb: THttpWSProcEx;
+  LEvent: THttpWSEvent;
   LSerial: Int64;
   LText: string;
 begin
@@ -2904,7 +2904,7 @@ begin
     Exit;
 
   // 종료(finalization)/조기 해제 경합 방어: DLL 워커 스레드가 늦게 호출할 때 LCtx 가 이미
-  // 해제됐거나 TSCHttpWebSocket.Destroy 가 중립화했을 수 있다. 등록 여부 확인 + 필드 읽기를
+  // 해제됐거나 THttpWebSocket.Destroy 가 중립화했을 수 있다. 등록 여부 확인 + 필드 읽기를
   // 같은 락 안에서 수행해 제거/해제와 상호배제한다(락이 read-fields 와 free 를 직렬화).
   var LLock := GWSLock;
   if LLock = nil then
@@ -2925,7 +2925,7 @@ begin
   if AText <> nil then
     LText := string(AText);
 
-  LEvent := Default(TSCHttpWSEvent);
+  LEvent := Default(THttpWSEvent);
   LEvent.Code := ACode;
 
   case AEvt of
@@ -2971,7 +2971,7 @@ begin
           try
             if (GWSCtxs <> nil) and (GWSCtxs.IndexOf(LCtx) >= 0) and (LCtx.Serial = LSerial) then
             begin
-              var LWO := TSCHttpWebSocket(LCtx.WS);
+              var LWO := THttpWebSocket(LCtx.WS);
               if LWO <> nil then
               begin
                 LWO.Protocol := LEvent.Protocol;
@@ -2996,7 +2996,7 @@ begin
             // IndexOf + Serial 일치 검사 — 주소가 재사용된(ABA) 다른 ctx 를 잘못 건드리지 않게.
             if (GWSCtxs <> nil) and (GWSCtxs.IndexOf(LCtx) >= 0) and (LCtx.Serial = LSerial) then
             begin
-              var LW := TSCHttpWebSocket(LCtx.WS);
+              var LW := THttpWebSocket(LCtx.WS);
               if LW <> nil then
               begin
                 LW.Connected := False;
@@ -3030,20 +3030,20 @@ begin
     end);
 end;
 
-function TSCHttpClient.ConnectWebSocket(const AUrl: string; const AOnMessage: TSCHttpWSProc): ISCHttpWebSocket;
+function THttpClient.ConnectWebSocket(const AUrl: string; const AOnMessage: THttpWSProc): IHttpWebSocket;
 var
   { 주의: 클로저가 캡처하므로 인라인 변수로 둘 수 없다(E2008/E2250). }
   LErrored: Boolean;
 begin
   if not Assigned(AOnMessage) then
-    raise ESCHttpError.Create(SConnectWebSocketCallbackNil);
+    raise EHttpError.Create(SConnectWebSocketCallbackNil);
 
   LErrored := False;
 
   // 옛 계약으로 되내린다 — open 은 버리고, 오류는 wsmClose + AError 로 <한 번만> 알린다.
   // 이 매핑이 없으면 옛 소비자가 끊김 통지를 두 번 받아 재연결을 두 번 건다.
   Result := ConnectWebSocketEx(AUrl,
-    procedure(const AEvent: TSCHttpWSEvent)
+    procedure(const AEvent: THttpWSEvent)
     begin
       case AEvent.MsgType of
         wsmText:
@@ -3062,19 +3062,19 @@ begin
     end);
 end;
 
-function TSCHttpClient.ConnectWebSocketEx(const AUrl: string; const AOnEvent: TSCHttpWSProcEx;
-  const AProtocols: string): ISCHttpWebSocket;
+function THttpClient.ConnectWebSocketEx(const AUrl: string; const AOnEvent: THttpWSProcEx;
+  const AProtocols: string): IHttpWebSocket;
 var
   { 아래 실패 통지 클로저가 캡처 — var 블록에 둔다. }
-  LFailEvent: TSCHttpWSEvent;
+  LFailEvent: THttpWSEvent;
 begin
   if AUrl = '' then
-    raise ESCHttpError.Create(SConnectWebSocketUrlEmpty);
+    raise EHttpError.Create(SConnectWebSocketUrlEmpty);
 
   if not Assigned(AOnEvent) then
-    raise ESCHttpError.Create(SConnectWebSocketCallbackNil);
+    raise EHttpError.Create(SConnectWebSocketCallbackNil);
 
-  var LWS := TSCHttpWebSocket.Create;
+  var LWS := THttpWebSocket.Create;
   var LCtx := TWSCtx.Create;
   LCtx.CallbackEx := AOnEvent;
   LCtx.WS := LWS;
@@ -3105,7 +3105,7 @@ begin
       LCtx.Free;
     end;
 
-    LFailEvent := Default(TSCHttpWSEvent);
+    LFailEvent := Default(THttpWSEvent);
     LFailEvent.MsgType := wsmError;
     LFailEvent.Error := 'Failed to connect WebSocket';
 
@@ -3118,7 +3118,7 @@ begin
       begin
         AOnEvent(LFailEvent);
 
-        var LClose := Default(TSCHttpWSEvent);
+        var LClose := Default(THttpWSEvent);
         LClose.MsgType := wsmClose;
         LClose.Code := 1006;   // 닫기 프레임을 주고받지 못한 비정상 종료
         AOnEvent(LClose);
@@ -3128,12 +3128,12 @@ begin
   Result := LWS;
 end;
 
-procedure TSCHttpClient.SetUserAgent(const AValue: string);
+procedure THttpClient.SetUserAgent(const AValue: string);
 begin
   FOpts.UserAgent := AValue;
 end;
 
-procedure TSCHttpClient.SetTimeouts(AConnectMs, ASendMs, ARecvMs: Integer);
+procedure THttpClient.SetTimeouts(AConnectMs, ASendMs, ARecvMs: Integer);
 begin
   if AConnectMs > 0 then
     FOpts.ConnectMs := AConnectMs;
@@ -3145,25 +3145,25 @@ begin
     FOpts.RecvMs := ARecvMs;
 end;
 
-procedure TSCHttpClient.SetProxy(const AUrl: string);
+procedure THttpClient.SetProxy(const AUrl: string);
 begin
   FOpts.ProxyExplicit := True;
   FOpts.Proxy := AUrl;
 end;
 
-procedure TSCHttpClient.SetProxyAuth(const AUser, APass: string);
+procedure THttpClient.SetProxyAuth(const AUser, APass: string);
 begin
   FOpts.ProxyExplicit := True;
   FOpts.ProxyUser := AUser;
   FOpts.ProxyPass := APass;
 end;
 
-procedure TSCHttpClient.EnableCookies(AEnable: Boolean);
+procedure THttpClient.EnableCookies(AEnable: Boolean);
 begin
   FOpts.Cookies := AEnable;
 end;
 
-procedure TSCHttpClient.SetIgnoreSsl(AValue: Boolean);
+procedure THttpClient.SetIgnoreSsl(AValue: Boolean);
 begin
   if AValue then
     FOpts.OptionFlags := FOpts.OptionFlags or SCHTTP_OPT_IGNORE_SSL
@@ -3171,7 +3171,7 @@ begin
     FOpts.OptionFlags := FOpts.OptionFlags and not SCHTTP_OPT_IGNORE_SSL;
 end;
 
-procedure TSCHttpClient.SetNoRedirect(AValue: Boolean);
+procedure THttpClient.SetNoRedirect(AValue: Boolean);
 begin
   if AValue then
     FOpts.OptionFlags := FOpts.OptionFlags or SCHTTP_OPT_NO_REDIRECT

@@ -4076,7 +4076,7 @@ begin
   begin
     { 주의: 조용히 nil 을 돌려주면 메뉴에 항목이 통째로 빠진 채로 끝난다 — 이름 오타를
       알아챌 단서가 없었다. }
-    TSCLog.Instance.Warn(SRes(@SBarCommandNotFoundMenuItemSkippedFormat, [ACmdName]), 'BAR');
+    TLog.Instance.Warn(SRes(@SBarCommandNotFoundMenuItemSkippedFormat, [ACmdName]), 'BAR');
 
     Exit(nil);
   end;
@@ -4426,7 +4426,7 @@ begin
   begin
     { 주의: 조용히 nil 을 돌려주면 메뉴에 항목이 통째로 빠진 채로 끝난다 — 이름 오타를
       알아챌 단서가 없었다. }
-    TSCLog.Instance.Warn(SRes(@SBarCommandNotFoundMenuItemSkippedFormat, [ACmdName]), 'BAR');
+    TLog.Instance.Warn(SRes(@SBarCommandNotFoundMenuItemSkippedFormat, [ACmdName]), 'BAR');
 
     Exit(nil);
   end;

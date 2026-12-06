@@ -859,7 +859,7 @@ end;
 {$REGION 'TSCContext'}
 class function TSCContext.ToValue<T>(const AValue: T): IValue;
 begin
-  var LObj := TSCJsonMapper.ToJson<T>(AValue);
+  var LObj := TJsonMapper.ToJson<T>(AValue);
   try
     Result := SCValueFromJson(LObj);
   finally
@@ -876,7 +876,7 @@ begin
 
   var LObj := SCValueToJson(AValue);
   try
-    Result := TSCJsonMapper.FromJson<T>(LObj);
+    Result := TJsonMapper.FromJson<T>(LObj);
   finally
     LObj.Free;
   end;

@@ -345,7 +345,7 @@ implementation
 
 constructor TSCValue.Create;
 begin
-  FItems := TSCStringMap<TValue>.Create;
+  FItems := TStringMap<TValue>.Create;
 end;
 
 destructor TSCValue.Destroy;
@@ -671,7 +671,7 @@ constructor TValues.Create;
 begin
   inherited;
 
-  Fitems := TSCStringMap<TSCValue>.Create([doOwnsValues]);
+  Fitems := TStringMap<TSCValue>.Create([doOwnsValues]);
 end;
 
 destructor TValues.Destroy;

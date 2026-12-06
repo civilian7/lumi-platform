@@ -714,7 +714,7 @@ begin
         on E: Exception do
         begin
           { 주의: 삭제 실패는 Result=False 로만 드러나 "지워진 것처럼" 보이기 쉽다. }
-          TSCLog.Instance.Error(Format('사용자 템플릿 삭제 실패: %s (%s: %s)',
+          TLog.Instance.Error(Format('사용자 템플릿 삭제 실패: %s (%s: %s)',
             [T.SourceFile, E.ClassName, E.Message]), 'Excel');
         end;
       end;

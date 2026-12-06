@@ -1,7 +1,7 @@
 ﻿unit System.Script.QuickJS.WebSocket;
 
 /// <summary>
-///   SCHttp WebSocket(ISCHttpWebSocket)을 JS 의 표준 <c>WebSocket</c> 으로 노출한다.
+///   SCHttp WebSocket(IHttpWebSocket)을 JS 의 표준 <c>WebSocket</c> 으로 노출한다.
 /// </summary>
 /// <remarks>
 ///   두 겹이다. 아래는 sc_http.dll 의 WebSocket 을 Bridge(RTTI 클래스 노출) + Events(JS
@@ -82,19 +82,19 @@ type
   {$M+} // published 프로퍼티 RTTI 를 명시적으로 활성화 — QuickJS 브리지가 GetProperties 로 열거
   TJSWebSocket = class
   private
-    FClient: ISCHttpClient;
+    FClient: IHttpClient;
     FProtocol: string;
     FSerial: Int64;
     FReadyState: Integer;
     FUrl: string;
-    FWebSocket: ISCHttpWebSocket;
+    FWebSocket: IHttpWebSocket;
 
     FOnClose: TWSCloseEvent;
     FOnError: TWSErrorEvent;
     FOnMessage: TWSMessageEvent;
     FOnOpen: TWSOpenEvent;
 
-    procedure HandleEvent(const AEvent: TSCHttpWSEvent);
+    procedure HandleEvent(const AEvent: THttpWSEvent);
   public
     /// <summary>지정 URL(ws:// 또는 wss://)로 WebSocket 연결을 시작합니다.</summary>
     /// <param name="AUrl">접속 URL</param>
@@ -461,9 +461,9 @@ begin
 
   LSelf := Self;
   var LSerial := FSerial;
-  FClient := TSCHttpClient.New;
+  FClient := THttpClient.New;
   FWebSocket := FClient.ConnectWebSocketEx(AUrl,
-    procedure(const AEvent: TSCHttpWSEvent)
+    procedure(const AEvent: THttpWSEvent)
     begin
       { 콜백은 SCHttp 가 메인 스레드로 마샬링해 나중에 실행한다 — 그 사이 인스턴스가
         해제됐을 수 있으므로 생존 목록으로 가드한다. }
@@ -503,7 +503,7 @@ begin
     FWebSocket.CloseWith(ACode, AReason);
 end;
 
-procedure TJSWebSocket.HandleEvent(const AEvent: TSCHttpWSEvent);
+procedure TJSWebSocket.HandleEvent(const AEvent: THttpWSEvent);
 begin
   case AEvent.MsgType of
     wsmOpen:

@@ -38,7 +38,7 @@ type
   ///   우리 코드가 한 줄도 돌기 전에 로더가 해석하므로, 실패하면 BPL 자체가 뜨지 않는다.
   ///   네이티브 DLL 을 무는 <c>external</c> 은 <b>반드시 <c>delayed</c></b> 로 선언할 것.
   /// </remarks>
-  TSCDllLoader = class
+  TDllLoader = class
   strict private
     class destructor Destroy;
   public
@@ -86,7 +86,7 @@ type
     /// <remarks>
     ///   주의: 훅 자리는 <b>모듈마다 따로</b> 있다 — SysInit 은 패키지에 들지 않고 모듈마다 링크되므로, FBCore 가 건 훅은
     ///   FBCore 자신의 지연 임포트에만 듣는다. 런타임 패키지로 빌드한 앱·IDE 에서 다른 BPL 의 지연 임포트도 폴백을 받으려면
-    ///   그 유닛이 자기 자리를 넘겨 건다: <c>TSCDllLoader.InstallFallbackAt(pfnDliFailureHook)</c>(initialization).
+    ///   그 유닛이 자기 자리를 넘겨 건다: <c>TDllLoader.InstallFallbackAt(pfnDliFailureHook)</c>(initialization).
     ///   같은 자리를 여러 유닛이 걸면 횟수를 센다. 다른 훅이 이미 걸린 자리는 건드리지 않는다.
     /// </remarks>
     /// <param name="ASlot">호출한 모듈의 <c>pfnDliFailureHook</c>(SysInit) — 훅 변수의 주소다.</param>
@@ -248,7 +248,7 @@ begin
       var LHandle := GetModuleHandle(PChar(LDll));
       if LHandle = 0 then
       begin
-        var LPath := TSCDllLoader.ResolvePath(LDll);
+        var LPath := TDllLoader.ResolvePath(LDll);
         if LPath <> '' then
         begin
           // 주의: 절대 경로로 읽을 때 그 DLL 의 의존(libmariadb.dll 등)은 그 폴더에서 먼저 찾게 한다 — 기본 검색은 PATH 의
@@ -273,13 +273,13 @@ begin
   end;
 end;
 
-{$REGION 'TSCDllLoader'}
-class destructor TSCDllLoader.Destroy;
+{$REGION 'TDllLoader'}
+class destructor TDllLoader.Destroy;
 begin
   UninstallFallback;
 end;
 
-class function TSCDllLoader.Ensure(const ADllName: string; out AError: string): Boolean;
+class function TDllLoader.Ensure(const ADllName: string; out AError: string): Boolean;
 begin
   AError := '';
 
@@ -308,7 +308,7 @@ begin
   Result := True;
 end;
 
-class procedure TSCDllLoader.InstallFallback;
+class procedure TDllLoader.InstallFallback;
 begin
   if GInstalled then
   begin
@@ -328,7 +328,7 @@ begin
     SetDllDirectory(PChar(LEnvDir));
 end;
 
-class function TSCDllLoader.Load(const ADllName: string): HMODULE;
+class function TDllLoader.Load(const ADllName: string): HMODULE;
 begin
   Result := LoadLibrary(PChar(ADllName));
   if (Result <> 0) or (ADllName = '') then
@@ -347,7 +347,7 @@ begin
   Result := LoadLibraryEx(PChar(LPath), 0, LOAD_WITH_ALTERED_SEARCH_PATH);
 end;
 
-class function TSCDllLoader.ResolvePath(const ADllName: string): string;
+class function TDllLoader.ResolvePath(const ADllName: string): string;
 begin
   Result := '';
 
@@ -376,7 +376,7 @@ begin
   end;
 end;
 
-class procedure TSCDllLoader.InstallFallbackAt(ASlot: Pointer);
+class procedure TDllLoader.InstallFallbackAt(ASlot: Pointer);
 begin
   if (ASlot = nil) or (ASlot = pfnDliFailureHook) then
   begin
@@ -409,7 +409,7 @@ begin
   end;
 end;
 
-class procedure TSCDllLoader.UninstallFallbackAt(ASlot: Pointer);
+class procedure TDllLoader.UninstallFallbackAt(ASlot: Pointer);
 begin
   EnterCriticalSection(GSlotLock);
   try
@@ -439,7 +439,7 @@ begin
   end;
 end;
 
-class procedure TSCDllLoader.UninstallFallback;
+class procedure TDllLoader.UninstallFallback;
 begin
   if not GInstalled then
   begin
@@ -454,10 +454,10 @@ end;
 
 initialization
   InitializeCriticalSection(GSlotLock);
-  TSCDllLoader.InstallFallback;
+  TDllLoader.InstallFallback;
 
 finalization
-  TSCDllLoader.UninstallFallback;
+  TDllLoader.UninstallFallback;
   DeleteCriticalSection(GSlotLock);
 
 end.

@@ -847,7 +847,7 @@ var
   LAppArgs: string;
   LErr: THandle;
   LExe: string;
-  LHttp: ISCHttpClient;
+  LHttp: IHttpClient;
   LPort: Integer;
   LPrefix: string;
   LTokenFile: string;
@@ -869,7 +869,7 @@ begin
     SCMcpBridgeParseArgs(LArgs, AConfig.DefaultPort, LPort, LTokenFile);
 
     LUrl := Format('http://127.0.0.1:%d/mcp', [LPort]);
-    LHttp := TSCHttpClient.New;
+    LHttp := THttpClient.New;
     LHttp.SetTimeouts(MCP_BRIDGE_CONNECT_MS, MCP_BRIDGE_IO_MS, MCP_BRIDGE_IO_MS);
 
     LExe := AConfig.AppExe;

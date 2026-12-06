@@ -1672,7 +1672,7 @@ begin
 
   if FSession <> nil then
   begin
-    TSCLog.Instance.Info(Format('ScrollbackLines 를 %d 로 변경 — 현재 세션에는 적용되지 않고 다음 Start 부터 반영된다.',
+    TLog.Instance.Info(Format('ScrollbackLines 를 %d 로 변경 — 현재 세션에는 적용되지 않고 다음 Start 부터 반영된다.',
       [AValue]), 'Terminal');
   end;
 end;
@@ -2819,7 +2819,7 @@ begin
     begin
       // 클립보드는 다른 앱이 잠그면 실패한다(OpenClipboard 경합) — 흔하고 무해하므로 삼킨다.
       // 다만 조용히 넘기지 않고 남긴다: 사용자가 "복사가 안 된다"고 할 때 근거가 필요하다.
-      TSCLog.Instance.Warn(
+      TLog.Instance.Warn(
         Format('클립보드 복사 실패: %s: %s', [E.ClassName, E.Message]), 'Terminal');
     end;
   end;

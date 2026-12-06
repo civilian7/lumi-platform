@@ -236,15 +236,15 @@ type
     FAlive: IMCPAliveFlag;
     FAuthHeaderName: string;
     FAuthHeaderValue: string;
-    FClient: ISCHttpClient;
+    FClient: IHttpClient;
     FSessionId: string;
     FSseData: string;
     FSseHasData: Boolean;
     FSsePartial: string;
-    FStreamHandle: ISCHttpStreamHandle;
+    FStreamHandle: IHttpStreamHandle;
     FUrl: string;
-    procedure ApplyStandardHeaders(const ARequest: ISCHttpClientRequest; const ABodyJson: string);
-    function  BuildRequest(const AMethod: TSCHttpMethod): ISCHttpClientRequest;
+    procedure ApplyStandardHeaders(const ARequest: IHttpClientRequest; const ABodyJson: string);
+    function  BuildRequest(const AMethod: THttpMethod): IHttpClientRequest;
     function  PostBody(const ABodyJson: string; out AStatusCode: Integer): string;
     procedure DeleteSession;
     procedure ProcessSseChunk(const AChunk: string);
@@ -256,7 +256,7 @@ type
     /// <summary>
     ///   AUrl=MCP 엔드포인트(예 http://host/mcp). AClient nil 이면 내부 생성.
     /// </summary>
-    constructor Create(const AUrl: string; const AClient: ISCHttpClient = nil);
+    constructor Create(const AUrl: string; const AClient: IHttpClient = nil);
     destructor Destroy; override;
 
     /// <summary>
@@ -286,7 +286,7 @@ type
     /// </summary>
     property AccessToken: string read FAccessToken write FAccessToken;
     /// <summary>현재 사용 중인 HTTP 클라이언트.</summary>
-    property HttpClient: ISCHttpClient read FClient;
+    property HttpClient: IHttpClient read FClient;
     /// <summary>서버가 발급한 MCP 세션 ID(응답 헤더에서 갱신).</summary>
     property SessionId: string read FSessionId;
     /// <summary>MCP 엔드포인트 URL.</summary>
@@ -1265,7 +1265,7 @@ begin
   FAlive := False;
 end;
 
-constructor TMcpClient.Create(const AUrl: string; const AClient: ISCHttpClient);
+constructor TMcpClient.Create(const AUrl: string; const AClient: IHttpClient);
 begin
   inherited Create;
   FAlive := TMCPAliveFlag.Create;
@@ -1276,7 +1276,7 @@ begin
   end
   else
   begin
-    FClient := TSCHttpClient.New;
+    FClient := THttpClient.New;
   end;
 end;
 
@@ -1323,7 +1323,7 @@ begin
   Result := '=?base64?' + TNetEncoding.Base64.EncodeBytesToString(TEncoding.UTF8.GetBytes(AValue)) + '?=';
 end;
 
-procedure TMcpClient.ApplyStandardHeaders(const ARequest: ISCHttpClientRequest; const ABodyJson: string);
+procedure TMcpClient.ApplyStandardHeaders(const ARequest: IHttpClientRequest; const ABodyJson: string);
 begin
   try
     var LObj := TJsonObject.Parse(ABodyJson) as TJsonObject;
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-function TMcpClient.BuildRequest(const AMethod: TSCHttpMethod): ISCHttpClientRequest;
+function TMcpClient.BuildRequest(const AMethod: THttpMethod): IHttpClientRequest;
 begin
   Result := FClient.NewRequest
     .Method(AMethod)
@@ -1403,8 +1403,8 @@ end;
 
 function TMcpClient.PostBody(const ABodyJson: string; out AStatusCode: Integer): string;
 var
-  LReq: ISCHttpClientRequest;
-  LResp: ISCHttpClientResponse;
+  LReq: IHttpClientRequest;
+  LResp: IHttpClientResponse;
   LSid: string;
 begin
   Result := '';
@@ -1478,7 +1478,7 @@ end;
 
 procedure TMcpClient.StartNotifications;
 var
-  LReq: ISCHttpClientRequest;
+  LReq: IHttpClientRequest;
   LAlive: IMCPAliveFlag;   // 클로저가 캡처하므로 var 블록에 선언(인라인 캡처 금지)
 begin
   if Assigned(FStreamHandle) and (not FStreamHandle.IsDone) then

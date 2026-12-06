@@ -357,7 +357,7 @@ begin
     on E: Exception do
     begin
       // 순위를 돕는 기록일 뿐이다 — 못 읽으면 빈 기록으로 시작하고 다음 저장이 덮어쓴다.
-      TSCLog.Instance.Warn(Format(STextEditorSQLEditorUsageLoadFailed, [AFileName, E.ClassName, E.Message]), 'Editor');
+      TLog.Instance.Warn(Format(STextEditorSQLEditorUsageLoadFailed, [AFileName, E.ClassName, E.Message]), 'Editor');
       Exit;
     end;
   end;
@@ -1129,7 +1129,7 @@ begin
 
   var LKey := Format('%d|%d|%d|%s', [LPosition.Line, LCallPos, LArgIndex, LName]);
   if LKey <> FSignatureKey then
-    TSCLog.Instance.Log('signature %s arg=%d', [LInfo.Signature, LArgIndex], llDebug, 'SQL');
+    TLog.Instance.Log('signature %s arg=%d', [LInfo.Signature, LArgIndex], llDebug, 'SQL');
 
   // 포커스가 없으면(다른 창이 앞) 띄우지 않는다 — 힌트 창이 남의 창 위에 남는다.
   if not Focused then
@@ -2469,7 +2469,7 @@ begin
   // 문자열·주석 안, 별칭을 짓는 자리 — Ctrl+Space 로 불러도 낼 것이 없다.
   if LContext.Place = scpNone then
   begin
-    TSCLog.Instance.Log('completion ctx=NONE word=%s', [LContext.CurrentWord], llDebug, 'SQL');
+    TLog.Instance.Log('completion ctx=NONE word=%s', [LContext.CurrentWord], llDebug, 'SQL');
     Exit;
   end;
 
@@ -2522,7 +2522,7 @@ begin
   for var I := 0 to System.Math.Min(AParams.Items.Count, 6) - 1 do
     LHead := LHead + AParams.Items[I].Keyword + ' | ';
 
-  TSCLog.Instance.Log('completion ctx=%d word=%s qual=%s items=%d head=%s',
+  TLog.Instance.Log('completion ctx=%d word=%s qual=%s items=%d head=%s',
     [Ord(LContext.Place), LContext.CurrentWord, LContext.Qualifier, AParams.Items.Count, LHead], llDebug, 'SQL');
 end;
 

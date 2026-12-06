@@ -412,7 +412,7 @@ begin
     end;
 
     try
-      TSCLog.Instance.Warn(Format('제어 채널(%s)을 처리기 스레드에서 해제했습니다 — ' +
+      TLog.Instance.Warn(Format('제어 채널(%s)을 처리기 스레드에서 해제했습니다 — ' +
         '파이프 서버와 디스패처를 흘립니다.', [FServiceName]), 'SVC');
     except
       // 기록마저 실패하면 할 수 있는 것이 없다.
@@ -543,7 +543,7 @@ begin
   try
     TInterlocked.Increment(FErrorCount);
     try
-      TSCLog.Instance.Warn(Format('제어 채널 오류 [%s] %s (오류 %d)',
+      TLog.Instance.Warn(Format('제어 채널 오류 [%s] %s (오류 %d)',
         [AContext, AText, AErrorCode]), 'SVC');
     except
       // 기록에 실패해도 워커 스레드로 예외를 올리지 않는다.
@@ -575,7 +575,7 @@ begin
       begin
         TInterlocked.Increment(FErrorCount);
         try
-          TSCLog.Instance.Error(Format('제어 채널 요청 처리 중 예외: %s: %s',
+          TLog.Instance.Error(Format('제어 채널 요청 처리 중 예외: %s: %s',
             [E.ClassName, E.Message]), 'SVC');
         except
           // 기록마저 실패하면 할 수 있는 것이 없다.
@@ -689,7 +689,7 @@ end;
 procedure TServiceControlChannel.Start;
 begin
   FPipe.Start;
-  TSCLog.Instance.Info(Format('제어 채널을 열었습니다: %s', [FPipe.FullName]), 'SVC');
+  TLog.Instance.Info(Format('제어 채널을 열었습니다: %s', [FPipe.FullName]), 'SVC');
 end;
 
 procedure TServiceControlChannel.Stop;

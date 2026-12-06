@@ -165,7 +165,7 @@ begin
       if not GDllChecked then
       begin
         // 프로브 성공 시 핸들은 유지한다(FreeLibrary 금지) — delay-load 가 동일 모듈을 재사용.
-        GDllAvailable := TSCDllLoader.Load(SCThorVGDll) <> 0;
+        GDllAvailable := TDllLoader.Load(SCThorVGDll) <> 0;
         GDllChecked := True;
       end;
     finally
@@ -296,11 +296,11 @@ end;
 
 initialization
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
-  TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.InstallFallbackAt(pfnDliFailureHook);
   GEngineLock := TCriticalSection.Create;
 
 finalization
-  TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
   if GEngineStarted then
   begin
     try

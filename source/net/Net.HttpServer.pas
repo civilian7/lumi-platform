@@ -17,7 +17,7 @@ uses
 
 type
   /// <summary>문자열 키·값 사전. 키가 없으면 기본값을 돌려주는 Get 을 더한다.</summary>
-  TSCStringMap = class(TDictionary<string, string>)
+  TStringMap = class(TDictionary<string, string>)
   public
     /// <summary>키의 값을 돌려준다. 키가 없으면 ADefault 를 돌려준다.</summary>
     function Get(const AKey: string; const ADefault: string = ''): string;
@@ -26,12 +26,12 @@ type
   /// <summary>
   ///   업로드된 파일
   /// </summary>
-  TSCUploadedFile = record
+  TUploadedFile = record
     FieldName: string;
     FileName: string;
     ContentType: string;
     /// <summary>
-    ///   파일 내용. 주의: <b>글자에만 쓸 수 있다</b> — 바이너리는 <see cref="TSCUploadedBinFile"/> 로.
+    ///   파일 내용. 주의: <b>글자에만 쓸 수 있다</b> — 바이너리는 <see cref="TUploadedBinFile"/> 로.
     /// </summary>
     Data: string;
     Size: Integer;
@@ -42,11 +42,11 @@ type
   /// </summary>
   /// <remarks>
   ///   주의: <b>사진·zip 처럼 글자가 아닌 것은 반드시 이쪽을 쓴다.</b>
-  ///   <see cref="TSCUploadedFile"/> 의 <c>Data: string</c> 은 네이티브가 UTF-8 로 디코드한
+  ///   <see cref="TUploadedFile"/> 의 <c>Data: string</c> 은 네이티브가 UTF-8 로 디코드한
   ///   결과라, 유효한 UTF-8 이 아닌 바이트열이 U+FFFD 로 뭉개진 뒤다 — 되돌릴 수 없다.
   ///   텍스트만 올리는 동안에는 멀쩡해 보여서 더 위험하다.
   /// </remarks>
-  TSCUploadedBinFile = record
+  TUploadedBinFile = record
     FieldName: string;
     FileName: string;
     ContentType: string;
@@ -56,7 +56,7 @@ type
   /// <summary>
   ///   HTTP 요청
   /// </summary>
-  TSCHttpRequest = record
+  THttpRequest = record
     ReqId: Integer;
     Method: string;
     Path: string;
@@ -64,8 +64,8 @@ type
     Headers: string;
     Body: string;
     BodyLen: Integer;
-    Params: TSCStringMap;
-    Items: TSCStringMap;   // 미들웨어 간 데이터 전달용
+    Params: TStringMap;
+    Items: TStringMap;   // 미들웨어 간 데이터 전달용
     Claims: TObject;
     UserId: string;
     /// <summary>
@@ -100,7 +100,7 @@ type
     /// <summary>
     ///   multipart/form-data 파일 파싱
     /// </summary>
-    function ParseFiles: TArray<TSCUploadedFile>;
+    function ParseFiles: TArray<TUploadedFile>;
     /// <summary>
     ///   요청 본문을 <b>바이트 그대로</b> 가져온다. 없으면 빈 배열.
     /// </summary>
@@ -117,7 +117,7 @@ type
     ///   주의: <see cref="ParseFiles"/> 와 달리 <see cref="BodyBytes"/> 위에서 판다.
     ///   사진·zip 을 받는 자리는 반드시 이쪽이다.
     /// </remarks>
-    function ParseFilesBin: TArray<TSCUploadedBinFile>;
+    function ParseFilesBin: TArray<TUploadedBinFile>;
     /// <summary>
     ///   JSON 바디 파싱 (호출자가 Free)
     /// </summary>
@@ -127,14 +127,14 @@ type
   /// <summary>
   ///   쿠키 옵션
   /// </summary>
-  TSCCookieOption = (coHttpOnly, coSecure, coSameSiteStrict, coSameSiteLax, coSameSiteNone);
+  TCookieOption = (coHttpOnly, coSecure, coSameSiteStrict, coSameSiteLax, coSameSiteNone);
   /// <summary>쿠키 옵션의 집합.</summary>
-  TSCCookieOptions = set of TSCCookieOption;
+  TCookieOptions = set of TCookieOption;
 
   /// <summary>
   ///   HTTP 응답
   /// </summary>
-  TSCHttpResponse = record
+  THttpResponse = record
   private
     FReqId: Integer;
     FHeadersSent: Boolean;
@@ -190,7 +190,7 @@ type
     ///   초 단위 수명 (-1이면 세션 쿠키)
     /// </param>
     procedure SetCookie(const AName, AValue: string;
-      AOptions: TSCCookieOptions = []; AMaxAge: Integer = -1;
+      AOptions: TCookieOptions = []; AMaxAge: Integer = -1;
       const APath: string = '/');
     /// <summary>
     ///   전송된 응답 상태 코드 (미들웨어 로깅용)
@@ -201,7 +201,7 @@ type
   /// <summary>
   ///   SSE 연결
   /// </summary>
-  TSCSSEConnection = record
+  TSSEConnection = record
   private
     FConnId: Integer;
   public
@@ -224,12 +224,12 @@ type
   /// <summary>
   ///   WebSocket 메시지 타입
   /// </summary>
-  TSCWSMessageType = (wmOpen, wmText, wmBinary, wmClose);
+  TWSMessageType = (wmOpen, wmText, wmBinary, wmClose);
 
   /// <summary>
   ///   WebSocket 연결
   /// </summary>
-  TSCWSConnection = record
+  TWSConnection = record
   private
     FConnId: Integer;
     function  GetRemoteAddr: string;
@@ -266,46 +266,46 @@ type
   /// <summary>
   ///   HTTP 라우트 핸들러
   /// </summary>
-  TSCHttpRouteHandler = reference to procedure(
-    const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+  THttpRouteHandler = reference to procedure(
+    const AReq: THttpRequest; var ARes: THttpResponse);
 
   /// <summary>
   ///   SSE 연결 핸들러
   /// </summary>
-  TSCSSEConnectHandler = reference to procedure(const AConn: TSCSSEConnection);
+  TSSEConnectHandler = reference to procedure(const AConn: TSSEConnection);
 
   /// <summary>
   ///   SSE 연결 해제 핸들러
   /// </summary>
-  TSCSSEDisconnectHandler = reference to procedure(AConnId: Integer);
+  TSSEDisconnectHandler = reference to procedure(AConnId: Integer);
 
   /// <summary>
   ///   WebSocket 핸들러
   /// </summary>
-  TSCWSHandler = reference to procedure(const AConn: TSCWSConnection;
-    AMsgType: TSCWSMessageType; const AData: string);
+  TWSHandler = reference to procedure(const AConn: TWSConnection;
+    AMsgType: TWSMessageType; const AData: string);
 
   /// <summary>
   ///   미들웨어 Next 프로시저
   /// </summary>
-  TSCNextProc = reference to procedure;
+  TNextProc = reference to procedure;
 
   /// <summary>
   ///   미들웨어
   /// </summary>
-  TSCMiddleware = reference to procedure(
-    const AReq: TSCHttpRequest; var ARes: TSCHttpResponse; ANext: TSCNextProc);
+  TMiddleware = reference to procedure(
+    const AReq: THttpRequest; var ARes: THttpResponse; ANext: TNextProc);
 
   /// <summary>
   ///   글로벌 에러 핸들러
   /// </summary>
-  TSCErrorHandler = reference to procedure(
-    const AReq: TSCHttpRequest; var ARes: TSCHttpResponse; AError: Exception);
+  TErrorHandler = reference to procedure(
+    const AReq: THttpRequest; var ARes: THttpResponse; AError: Exception);
 
   /// <summary>
   ///   인증 결과
   /// </summary>
-  TSCAuthResult = record
+  TAuthResult = record
     Authenticated: Boolean;
     UserId: string;
     ErrorMessage: string;
@@ -315,75 +315,75 @@ type
   /// <summary>
   ///   인증 인터페이스
   /// </summary>
-  ISCAuth = interface
+  IAuth = interface
     ['{A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D}']
     /// <summary>요청의 인증을 검사한다. Authenticated 가 False 면 401 로 거부하고 ErrorMessage 를 응답에 싣는다.</summary>
-    function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+    function Authenticate(const AReq: THttpRequest): TAuthResult;
   end;
 
   // Forward
-  TSCRouteGroup = class;
+  TRouteGroup = class;
 
   /// <summary>
   ///   라우트 컨텍스트 (람다 참조 보관)
   /// </summary>
-  TSCRouteContext = class
-    Server: TObject; // TSCHttpServer back-reference
-    Handler: TSCHttpRouteHandler;
-    Auth: ISCAuth;
-    constructor Create(AServer: TObject; AHandler: TSCHttpRouteHandler; AAuth: ISCAuth = nil);
+  TRouteContext = class
+    Server: TObject; // THttpServer back-reference
+    Handler: THttpRouteHandler;
+    Auth: IAuth;
+    constructor Create(AServer: TObject; AHandler: THttpRouteHandler; AAuth: IAuth = nil);
   end;
 
   /// <summary>SSE 라우트의 연결·해제 핸들러를 보관한다 (람다 참조 보관용).</summary>
-  TSCSSERouteContext = class
-    OnConnect: TSCSSEConnectHandler;
-    OnDisconnect: TSCSSEDisconnectHandler;
-    constructor Create(AOnConnect: TSCSSEConnectHandler;
-      AOnDisconnect: TSCSSEDisconnectHandler);
+  TSSERouteContext = class
+    OnConnect: TSSEConnectHandler;
+    OnDisconnect: TSSEDisconnectHandler;
+    constructor Create(AOnConnect: TSSEConnectHandler;
+      AOnDisconnect: TSSEDisconnectHandler);
   end;
 
   /// <summary>WebSocket 라우트의 핸들러를 보관한다 (람다 참조 보관용).</summary>
-  TSCWSRouteContext = class
-    Handler: TSCWSHandler;
-    constructor Create(AHandler: TSCWSHandler);
+  TWSRouteContext = class
+    Handler: TWSHandler;
+    constructor Create(AHandler: TWSHandler);
   end;
 
   /// <summary>
   ///   라우트 그룹 등록 콜백
   /// </summary>
-  TSCGroupSetup = reference to procedure(const AGroup: TSCRouteGroup);
+  TGroupSetup = reference to procedure(const AGroup: TRouteGroup);
 
   /// <summary>
   ///   라우트 그룹
   /// </summary>
-  TSCRouteGroup = class
+  TRouteGroup = class
   private
-    FServer: TObject; // TSCHttpServer (forward ref)
+    FServer: TObject; // THttpServer (forward ref)
     FPrefix: string;
-    FAuth: ISCAuth;
+    FAuth: IAuth;
   public
-    constructor Create(AServer: TObject; const APrefix: string; AAuth: ISCAuth);
+    constructor Create(AServer: TObject; const APrefix: string; AAuth: IAuth);
     /// <summary>그룹 접두어를 붙인 경로로 등록한다. 그룹의 인증도 함께 건다.</summary>
-    procedure Route(const AMethod, APattern: string; AHandler: TSCHttpRouteHandler);
+    procedure Route(const AMethod, APattern: string; AHandler: THttpRouteHandler);
   end;
 
   /// <summary>
   ///   HTTP 서버
   /// </summary>
-  TSCHttpServer = class
+  THttpServer = class
   private
     FHandle: Integer;
     FPort: Integer;
     FContexts: TObjectList<TObject>;
-    FMiddlewares: TList<TSCMiddleware>;
-    FGlobalAuth: ISCAuth;
+    FMiddlewares: TList<TMiddleware>;
+    FGlobalAuth: IAuth;
     FExcludePaths: TList<string>;
-    FOnError: TSCErrorHandler;
+    FOnError: TErrorHandler;
 
     function IsExcluded(const APath: string): Boolean;
     procedure DispatchHTTP(AReqId: Integer; const AMethod, APath,
       APathParams, AQuery, AHeaders, ABody: string; ABodyLen: Integer;
-      AContext: TSCRouteContext);
+      AContext: TRouteContext);
   public
     constructor Create(APort: Integer = 8080);
     destructor Destroy; override;
@@ -409,43 +409,43 @@ type
     { Router — HTTP }
     /// <summary>메서드·패턴에 핸들러를 등록한다. AAuth 가 nil 이면 전역 인증(UseAuth)을 따른다.</summary>
     procedure Route(const AMethod, APattern: string;
-      AHandler: TSCHttpRouteHandler; AAuth: ISCAuth = nil);
+      AHandler: THttpRouteHandler; AAuth: IAuth = nil);
     /// <summary>
     ///   GET 단축
     /// </summary>
-    procedure Get(const APattern: string; AHandler: TSCHttpRouteHandler);
+    procedure Get(const APattern: string; AHandler: THttpRouteHandler);
     /// <summary>
     ///   POST 단축
     /// </summary>
-    procedure Post(const APattern: string; AHandler: TSCHttpRouteHandler);
+    procedure Post(const APattern: string; AHandler: THttpRouteHandler);
     /// <summary>
     ///   PUT 단축
     /// </summary>
-    procedure Put(const APattern: string; AHandler: TSCHttpRouteHandler);
+    procedure Put(const APattern: string; AHandler: THttpRouteHandler);
     /// <summary>
     ///   Delete 단축
     /// </summary>
-    procedure Delete(const APattern: string; AHandler: TSCHttpRouteHandler);
+    procedure Delete(const APattern: string; AHandler: THttpRouteHandler);
 
     { Router — SSE }
     /// <summary>SSE 경로를 등록한다. 연결·해제 때 각각의 핸들러가 호출된다.</summary>
     procedure RouteSSE(const APattern: string;
-      AOnConnect: TSCSSEConnectHandler;
-      AOnDisconnect: TSCSSEDisconnectHandler = nil);
+      AOnConnect: TSSEConnectHandler;
+      AOnDisconnect: TSSEDisconnectHandler = nil);
 
     { Router — WebSocket }
     /// <summary>WebSocket 경로를 등록한다. 메시지 종류마다 핸들러가 호출된다.</summary>
-    procedure RouteWS(const APattern: string; AHandler: TSCWSHandler);
+    procedure RouteWS(const APattern: string; AHandler: TWSHandler);
 
     { Router — Group }
     /// <summary>라우트 그룹을 구성한다. ASetup 안에서 등록한 라우트는 APrefix 접두어와 AAuth 인증을 갖는다.</summary>
-    procedure Group(const APrefix: string; AAuth: ISCAuth; ASetup: TSCGroupSetup);
+    procedure Group(const APrefix: string; AAuth: IAuth; ASetup: TGroupSetup);
 
     { Middleware }
     /// <summary>미들웨어를 추가한다. 등록 순서대로 실행된다.</summary>
-    procedure UseMiddleware(AMiddleware: TSCMiddleware);
+    procedure UseMiddleware(AMiddleware: TMiddleware);
     /// <summary>전역 인증을 지정한다. 라우트에 자체 인증이 없고 제외 경로가 아니면 이 인증을 쓴다.</summary>
-    procedure UseAuth(AAuth: ISCAuth);
+    procedure UseAuth(AAuth: IAuth);
     /// <summary>
     ///   서버 소유 객체 등록. 서버 해제 시 자동 Free.
     /// </summary>
@@ -469,7 +469,7 @@ type
 
     { Error Handler }
     /// <summary>라우트 핸들러가 예외를 던지면 호출된다. 없으면 500 응답을 보낸다.</summary>
-    property OnError: TSCErrorHandler read FOnError write FOnError;
+    property OnError: TErrorHandler read FOnError write FOnError;
     /// <summary>생성할 때 지정한 포트 번호.</summary>
     property Port: Integer read FPort;
     /// <summary>SCHS_* 함수에 넘기는 내부 서버 핸들.</summary>
@@ -485,21 +485,21 @@ uses
   System.Utils;
 {$ENDREGION}
 
-{ TSCStringMap }
+{ TStringMap }
 
-{$REGION 'TSCStringMap'}
-function TSCStringMap.Get(const AKey: string; const ADefault: string): string;
+{$REGION 'TStringMap'}
+function TStringMap.Get(const AKey: string; const ADefault: string): string;
 begin
   if not TryGetValue(AKey, Result) then
     Result := ADefault;
 end;
 
-{ TSCHttpRequest helpers }
+{ THttpRequest helpers }
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpRequest'}
-function TSCHttpRequest.Header(const AName: string): string;
+{$REGION 'THttpRequest'}
+function THttpRequest.Header(const AName: string): string;
 begin
   Result := '';
   var LLines := Headers.Split([#13#10]);
@@ -535,7 +535,7 @@ begin
     var LLib := GetModuleHandle(SCHttpServerDll);
     if LLib = 0 then
     begin
-      LLib := TSCDllLoader.Load(SCHttpServerDll);
+      LLib := TDllLoader.Load(SCHttpServerDll);
     end;
 
     if (LLib <> 0) and Assigned(GetProcAddress(LLib, 'SCHS_GetRequestBody')) then
@@ -558,7 +558,7 @@ begin
     var LLib := GetModuleHandle(SCHttpServerDll);
     if LLib = 0 then
     begin
-      LLib := TSCDllLoader.Load(SCHttpServerDll);
+      LLib := TDllLoader.Load(SCHttpServerDll);
     end;
 
     if (LLib <> 0) and Assigned(GetProcAddress(LLib, 'SCHS_GetRemoteAddr')) then
@@ -574,7 +574,7 @@ begin
   Result := GRemoteAddrProbe = 1;
 end;
 
-function TSCHttpRequest.RemoteAddr: string;
+function THttpRequest.RemoteAddr: string;
 begin
   Result := '';
 
@@ -593,7 +593,7 @@ begin
   Result := string(LText);
 end;
 
-function TSCHttpRequest.Cookie(const AName: string): string;
+function THttpRequest.Cookie(const AName: string): string;
 begin
   Result := '';
   var LCookieHeader := Header('Cookie');
@@ -612,7 +612,7 @@ begin
   end;
 end;
 
-function TSCHttpRequest.QueryParam(const AName: string): string;
+function THttpRequest.QueryParam(const AName: string): string;
 begin
   Result := '';
   if Query = '' then
@@ -629,12 +629,12 @@ begin
   end;
 end;
 
-function TSCHttpRequest.ContentType: string;
+function THttpRequest.ContentType: string;
 begin
   Result := Header('Content-Type');
 end;
 
-function TSCHttpRequest.BodyAsJson: TJsonObject;
+function THttpRequest.BodyAsJson: TJsonObject;
 begin
   if Body.Trim = '' then
     Result := TJsonObject.Create
@@ -642,7 +642,7 @@ begin
     Result := TJsonObject.Parse(Body) as TJsonObject;
 end;
 
-function TSCHttpRequest.BodyBytes: TBytes;
+function THttpRequest.BodyBytes: TBytes;
 begin
   Result := nil;
 
@@ -816,7 +816,7 @@ begin
   end;
 end;
 
-function TSCHttpRequest.ParseFilesBin: TArray<TSCUploadedBinFile>;
+function THttpRequest.ParseFilesBin: TArray<TUploadedBinFile>;
 begin
   Result := [];
 
@@ -881,7 +881,7 @@ begin
 
       if LDisp.Contains('filename=') then
       begin
-        var LFile := Default(TSCUploadedBinFile);
+        var LFile := Default(TUploadedBinFile);
 
         LFile.FieldName := SCDispositionParam(LDisp, 'name');
         LFile.FileName := SCDispositionParam(LDisp, 'filename');
@@ -907,12 +907,12 @@ begin
   end;
 end;
 
-function TSCHttpRequest.ParseFiles: TArray<TSCUploadedFile>;
+function THttpRequest.ParseFiles: TArray<TUploadedFile>;
 var
   LCT, LBoundary, LDisp, LHeaders, LData: string;
   LParts: TArray<string>;
   LBoundaryPos, LSep, LNamePos, LFilePos, LEndPos, I: Integer;
-  LFile: TSCUploadedFile;
+  LFile: TUploadedFile;
 begin
   Result := [];
   LCT := ContentType;
@@ -946,7 +946,7 @@ begin
     if LData.EndsWith(#13#10) then
       LData := LData.Substring(0, LData.Length - 2);
 
-    LFile := Default(TSCUploadedFile);
+    LFile := Default(TUploadedFile);
     LDisp := '';
     for var LLine in LHeaders.Split([#13#10]) do
     begin
@@ -984,12 +984,12 @@ begin
   end;
 end;
 
-{ TSCHttpResponse }
+{ THttpResponse }
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpResponse'}
-function TSCHttpResponse.BuildHeaders: PWideChar;
+{$REGION 'THttpResponse'}
+function THttpResponse.BuildHeaders: PWideChar;
 begin
   if FCustomHeaders = '' then
     Result := nil
@@ -997,13 +997,13 @@ begin
     Result := PWideChar(FCustomHeaders);
 end;
 
-procedure TSCHttpResponse.SetHeader(const AName, AValue: string);
+procedure THttpResponse.SetHeader(const AName, AValue: string);
 begin
   FCustomHeaders := FCustomHeaders + AName + ': ' + AValue + #13#10;
 end;
 
-procedure TSCHttpResponse.SetCookie(const AName, AValue: string;
-  AOptions: TSCCookieOptions; AMaxAge: Integer; const APath: string);
+procedure THttpResponse.SetCookie(const AName, AValue: string;
+  AOptions: TCookieOptions; AMaxAge: Integer; const APath: string);
 begin
   var LCookie := AName + '=' + AValue;
   if APath <> '' then
@@ -1025,7 +1025,7 @@ begin
   FCustomHeaders := FCustomHeaders + 'Set-Cookie: ' + LCookie + #13#10;
 end;
 
-procedure TSCHttpResponse.Send(AStatus: Integer; const AContentType, ABody: string);
+procedure THttpResponse.Send(AStatus: Integer; const AContentType, ABody: string);
 begin
   if FHeadersSent then
   begin
@@ -1037,12 +1037,12 @@ begin
   SCHS_Respond(FReqId, AStatus, PWideChar(AContentType), BuildHeaders, PWideChar(ABody));
 end;
 
-procedure TSCHttpResponse.Json(AStatus: Integer; const AJson: string);
+procedure THttpResponse.Json(AStatus: Integer; const AJson: string);
 begin
   Send(AStatus, 'application/json', AJson);
 end;
 
-procedure TSCHttpResponse.Json(AStatus: Integer; AObj: TJsonObject);
+procedure THttpResponse.Json(AStatus: Integer; AObj: TJsonObject);
 begin
   try
     Send(AStatus, 'application/json', AObj.ToJSON);
@@ -1051,7 +1051,7 @@ begin
   end;
 end;
 
-procedure TSCHttpResponse.StartSSE;
+procedure THttpResponse.StartSSE;
 begin
   if FHeadersSent then
   begin
@@ -1063,23 +1063,23 @@ begin
   SCHS_RespondSSEStart(FReqId, BuildHeaders);
 end;
 
-procedure TSCHttpResponse.SendSSE(const AEvent, AData: string; const AId: string);
+procedure THttpResponse.SendSSE(const AEvent, AData: string; const AId: string);
 begin
   SCHS_RespondSSESend(FReqId, PWideChar(AEvent), PWideChar(AData),
     PWideChar(AId));
 end;
 
-procedure TSCHttpResponse.EndSSE;
+procedure THttpResponse.EndSSE;
 begin
   SCHS_RespondSSEEnd(FReqId);
 end;
 
-procedure TSCHttpResponse.NoContent;
+procedure THttpResponse.NoContent;
 begin
   Send(204, 'text/plain', '');
 end;
 
-procedure TSCHttpResponse.Redirect(AStatus: Integer; const AUrl: string);
+procedure THttpResponse.Redirect(AStatus: Integer; const AUrl: string);
 begin
   if FHeadersSent then
   begin
@@ -1092,7 +1092,7 @@ begin
   SCHS_Respond(FReqId, AStatus, PWideChar('text/plain'), BuildHeaders, nil);
 end;
 
-procedure TSCHttpResponse.SendBinary(AStatus: Integer; const AContentType: string;
+procedure THttpResponse.SendBinary(AStatus: Integer; const AContentType: string;
   AData: Pointer; ALen: Integer);
 begin
   if FHeadersSent then
@@ -1105,47 +1105,47 @@ begin
   SCHS_RespondBinary(FReqId, AStatus, PWideChar(AContentType), BuildHeaders, AData, ALen);
 end;
 
-{ TSCSSEConnection }
+{ TSSEConnection }
 
 {$ENDREGION}
 
-{$REGION 'TSCSSEConnection'}
-procedure TSCSSEConnection.Send(const AEvent, AData: string);
+{$REGION 'TSSEConnection'}
+procedure TSSEConnection.Send(const AEvent, AData: string);
 begin
   SCHS_SSESend(FConnId, PWideChar(AEvent), PWideChar(AData));
 end;
 
-procedure TSCSSEConnection.Send(const AEvent, AData, AId: string);
+procedure TSSEConnection.Send(const AEvent, AData, AId: string);
 begin
   SCHS_SSESendEx(FConnId, PWideChar(AEvent), PWideChar(AData), PWideChar(AId));
 end;
 
-procedure TSCSSEConnection.Close;
+procedure TSSEConnection.Close;
 begin
   SCHS_SSEClose(FConnId);
 end;
 
-{ TSCWSConnection }
+{ TWSConnection }
 
 {$ENDREGION}
 
-{$REGION 'TSCWSConnection'}
-procedure TSCWSConnection.Send(const AMessage: string);
+{$REGION 'TWSConnection'}
+procedure TWSConnection.Send(const AMessage: string);
 begin
   SCHS_WSSend(FConnId, PWideChar(AMessage));
 end;
 
-procedure TSCWSConnection.SendBinary(AData: Pointer; ALen: Integer);
+procedure TWSConnection.SendBinary(AData: Pointer; ALen: Integer);
 begin
   SCHS_WSSendBinary(FConnId, AData, ALen);
 end;
 
-procedure TSCWSConnection.Close;
+procedure TWSConnection.Close;
 begin
   SCHS_WSClose(FConnId);
 end;
 
-function TSCWSConnection.GetRemoteAddr: string;
+function TWSConnection.GetRemoteAddr: string;
 begin
   { 주의: DLL 이 준 포인터는 <b>연결이 살아 있는 동안만</b> 유효하다 — 여기서 곧바로
     복사한다. 보관해 두면 연결이 끊긴 뒤 죽은 메모리를 읽는다. }
@@ -1158,17 +1158,17 @@ begin
   Result := string(LText);
 end;
 
-function TSCWSConnection.GetRemotePort: Integer;
+function TWSConnection.GetRemotePort: Integer;
 begin
   Result := SCHS_WSGetRemotePort(FConnId);
 end;
 
-{ TSCRouteContext }
+{ TRouteContext }
 
 {$ENDREGION}
 
-{$REGION 'TSCRouteContext'}
-constructor TSCRouteContext.Create(AServer: TObject; AHandler: TSCHttpRouteHandler; AAuth: ISCAuth);
+{$REGION 'TRouteContext'}
+constructor TRouteContext.Create(AServer: TObject; AHandler: THttpRouteHandler; AAuth: IAuth);
 begin
   inherited Create;
   Server := AServer;
@@ -1176,36 +1176,36 @@ begin
   Auth := AAuth;
 end;
 
-{ TSCSSERouteContext }
+{ TSSERouteContext }
 
 {$ENDREGION}
 
-{$REGION 'TSCSSERouteContext'}
-constructor TSCSSERouteContext.Create(AOnConnect: TSCSSEConnectHandler;
-  AOnDisconnect: TSCSSEDisconnectHandler);
+{$REGION 'TSSERouteContext'}
+constructor TSSERouteContext.Create(AOnConnect: TSSEConnectHandler;
+  AOnDisconnect: TSSEDisconnectHandler);
 begin
   inherited Create;
   OnConnect := AOnConnect;
   OnDisconnect := AOnDisconnect;
 end;
 
-{ TSCWSRouteContext }
+{ TWSRouteContext }
 
 {$ENDREGION}
 
-{$REGION 'TSCWSRouteContext'}
-constructor TSCWSRouteContext.Create(AHandler: TSCWSHandler);
+{$REGION 'TWSRouteContext'}
+constructor TWSRouteContext.Create(AHandler: TWSHandler);
 begin
   inherited Create;
   Handler := AHandler;
 end;
 
-{ TSCRouteGroup }
+{ TRouteGroup }
 
 {$ENDREGION}
 
-{$REGION 'TSCRouteGroup'}
-constructor TSCRouteGroup.Create(AServer: TObject; const APrefix: string; AAuth: ISCAuth);
+{$REGION 'TRouteGroup'}
+constructor TRouteGroup.Create(AServer: TObject; const APrefix: string; AAuth: IAuth);
 begin
   inherited Create;
   FServer := AServer;
@@ -1213,10 +1213,10 @@ begin
   FAuth := AAuth;
 end;
 
-procedure TSCRouteGroup.Route(const AMethod, APattern: string;
-  AHandler: TSCHttpRouteHandler);
+procedure TRouteGroup.Route(const AMethod, APattern: string;
+  AHandler: THttpRouteHandler);
 begin
-  TSCHttpServer(FServer).Route(AMethod, FPrefix + APattern, AHandler, FAuth);
+  THttpServer(FServer).Route(AMethod, FPrefix + APattern, AHandler, FAuth);
 end;
 
 { Helper: Build JSON error response with proper escaping }
@@ -1229,11 +1229,11 @@ Result := BuildJson(
     LObj.S['error'] := AMessage;
   end);
 end;
-{ Helper: Parse "key=value\r\n" pairs into TSCStringMap }
+{ Helper: Parse "key=value\r\n" pairs into TStringMap }
 
-function ParseParams(const AParams: string): TSCStringMap;
+function ParseParams(const AParams: string): TStringMap;
 begin
-  Result := TSCStringMap.Create;
+  Result := TStringMap.Create;
   if AParams = '' then
   begin
     Exit;
@@ -1259,12 +1259,12 @@ procedure StdcallHTTPCallback(AReqId: Integer; AMethod, APath, APathParams,
   AQuery, AHeaders, ABody: PWideChar; ABodyLen: Integer;
   AUserData: Pointer); stdcall;
 begin
-  var LCtx := TSCRouteContext(AUserData);
+  var LCtx := TRouteContext(AUserData);
 
   // Delegate to server's DispatchHTTP (middleware + auth chain)
   if Assigned(LCtx.Server) then
   begin
-    TSCHttpServer(LCtx.Server).DispatchHTTP(AReqId,
+    THttpServer(LCtx.Server).DispatchHTTP(AReqId,
       string(AMethod), string(APath), string(APathParams),
       string(AQuery), string(AHeaders), string(ABody), ABodyLen, LCtx);
   end;
@@ -1273,8 +1273,8 @@ end;
 procedure StdcallSSEConnectCallback(AConnId: Integer; APath, APathParams,
   AQuery, AHeaders: PWideChar; AUserData: Pointer); stdcall;
 begin
-  var LCtx := TSCSSERouteContext(AUserData);
-  var LConn: TSCSSEConnection;
+  var LCtx := TSSERouteContext(AUserData);
+  var LConn: TSSEConnection;
   LConn.FConnId := AConnId;
 
   if Assigned(LCtx.OnConnect) then
@@ -1284,7 +1284,7 @@ end;
 procedure StdcallSSEDisconnectCallback(AConnId: Integer;
   AUserData: Pointer); stdcall;
 begin
-  var LCtx := TSCSSERouteContext(AUserData);
+  var LCtx := TSSERouteContext(AUserData);
   if Assigned(LCtx.OnDisconnect) then
     LCtx.OnDisconnect(AConnId);
 end;
@@ -1292,11 +1292,11 @@ end;
 procedure StdcallWSCallback(AConnId: Integer; AData: PWideChar;
   ADataLen: Integer; AMsgType: Integer; AUserData: Pointer); stdcall;
 begin
-  var LCtx := TSCWSRouteContext(AUserData);
-  var LConn: TSCWSConnection;
+  var LCtx := TWSRouteContext(AUserData);
+  var LConn: TWSConnection;
   LConn.FConnId := AConnId;
 
-  var LMsgType: TSCWSMessageType;
+  var LMsgType: TWSMessageType;
   case AMsgType of
     0: LMsgType := wmOpen;
     1: LMsgType := wmText;
@@ -1317,23 +1317,23 @@ begin
   LCtx.Handler(LConn, LMsgType, LData);
 end;
 
-{ TSCHttpServer }
+{ THttpServer }
 
 {$ENDREGION}
 
-{$REGION 'TSCHttpServer'}
-constructor TSCHttpServer.Create(APort: Integer);
+{$REGION 'THttpServer'}
+constructor THttpServer.Create(APort: Integer);
 begin
   inherited Create;
   FPort := APort;
   FContexts := TObjectList<TObject>.Create(True);
-  FMiddlewares := TList<TSCMiddleware>.Create;
+  FMiddlewares := TList<TMiddleware>.Create;
   FExcludePaths := TList<string>.Create;
   FHandle := SCHS_Create;
   SCHS_SetPort(FHandle, FPort);
 end;
 
-destructor TSCHttpServer.Destroy;
+destructor THttpServer.Destroy;
 begin
   if IsRunning then
     Stop;
@@ -1344,62 +1344,62 @@ begin
   inherited;
 end;
 
-procedure TSCHttpServer.SetTLS(const ACertPath, AKeyPath: string);
+procedure THttpServer.SetTLS(const ACertPath, AKeyPath: string);
 begin
   SCHS_SetTLS(FHandle, PWideChar(ACertPath), PWideChar(AKeyPath));
 end;
 
-procedure TSCHttpServer.SetStaticDir(const AUrlPrefix, ALocalPath: string);
+procedure THttpServer.SetStaticDir(const AUrlPrefix, ALocalPath: string);
 begin
   SCHS_SetStaticDir(FHandle, PWideChar(AUrlPrefix), PWideChar(ALocalPath));
 end;
 
-procedure TSCHttpServer.SetTimeout(AMilliseconds: Integer);
+procedure THttpServer.SetTimeout(AMilliseconds: Integer);
 begin
   SCHS_SetTimeout(FHandle, AMilliseconds);
 end;
 
-procedure TSCHttpServer.SetThreads(ACount: Integer);
+procedure THttpServer.SetThreads(ACount: Integer);
 begin
   SCHS_SetThreads(FHandle, ACount);
 end;
 
-procedure TSCHttpServer.SetCORS(const AAllowOrigin: string);
+procedure THttpServer.SetCORS(const AAllowOrigin: string);
 begin
   Net.HttpServer.Api.SCHS_SetCORS(FHandle, PWideChar(AAllowOrigin));
 end;
 
-procedure TSCHttpServer.SetBindAddress(const AAddress: string);
+procedure THttpServer.SetBindAddress(const AAddress: string);
 begin
   SCHS_SetBindAddress(FHandle, PWideChar(AAddress));
 end;
 
-procedure TSCHttpServer.SetCompression(AMinSize: Integer);
+procedure THttpServer.SetCompression(AMinSize: Integer);
 begin
   SCHS_SetCompression(FHandle, AMinSize);
 end;
 
-procedure TSCHttpServer.Get(const APattern: string; AHandler: TSCHttpRouteHandler);
+procedure THttpServer.Get(const APattern: string; AHandler: THttpRouteHandler);
 begin
   Route('GET', APattern, AHandler);
 end;
 
-procedure TSCHttpServer.Post(const APattern: string; AHandler: TSCHttpRouteHandler);
+procedure THttpServer.Post(const APattern: string; AHandler: THttpRouteHandler);
 begin
   Route('POST', APattern, AHandler);
 end;
 
-procedure TSCHttpServer.Put(const APattern: string; AHandler: TSCHttpRouteHandler);
+procedure THttpServer.Put(const APattern: string; AHandler: THttpRouteHandler);
 begin
   Route('PUT', APattern, AHandler);
 end;
 
-procedure TSCHttpServer.Delete(const APattern: string; AHandler: TSCHttpRouteHandler);
+procedure THttpServer.Delete(const APattern: string; AHandler: THttpRouteHandler);
 begin
   Route('DELETE', APattern, AHandler);
 end;
 
-function TSCHttpServer.IsExcluded(const APath: string): Boolean;
+function THttpServer.IsExcluded(const APath: string): Boolean;
 begin
   for var LPattern in FExcludePaths do
   begin
@@ -1415,11 +1415,11 @@ begin
   Result := False;
 end;
 
-procedure TSCHttpServer.DispatchHTTP(AReqId: Integer; const AMethod, APath,
+procedure THttpServer.DispatchHTTP(AReqId: Integer; const AMethod, APath,
   APathParams, AQuery, AHeaders, ABody: string; ABodyLen: Integer;
-  AContext: TSCRouteContext);
+  AContext: TRouteContext);
 begin
-  var LReq: TSCHttpRequest;
+  var LReq: THttpRequest;
   LReq.ReqId := AReqId;
   LReq.Method := AMethod;
   LReq.Path := APath;
@@ -1428,11 +1428,11 @@ begin
   LReq.Body := ABody;
   LReq.BodyLen := ABodyLen;
   LReq.Params := ParseParams(APathParams);
-  LReq.Items := TSCStringMap.Create;
+  LReq.Items := TStringMap.Create;
   LReq.Claims := nil;
   LReq.UserId := '';
 
-  var LRes: TSCHttpResponse;
+  var LRes: THttpResponse;
   LRes.FReqId := AReqId;
   LRes.FHeadersSent := False;
   LRes.FCustomHeaders := '';
@@ -1440,7 +1440,7 @@ begin
   try
     try
       // Auth (route-specific or global)
-      var LAuth: ISCAuth := AContext.Auth;
+      var LAuth: IAuth := AContext.Auth;
       if (LAuth = nil) and Assigned(FGlobalAuth) and not IsExcluded(APath) then
         LAuth := FGlobalAuth;
 
@@ -1460,7 +1460,7 @@ begin
       if FMiddlewares.Count > 0 then
       begin
         var LIndex := 0;
-        var LNext: TSCNextProc;
+        var LNext: TNextProc;
         LNext := procedure
         begin
           Inc(LIndex);
@@ -1489,36 +1489,36 @@ begin
   end;
 end;
 
-procedure TSCHttpServer.Route(const AMethod, APattern: string;
-  AHandler: TSCHttpRouteHandler; AAuth: ISCAuth);
+procedure THttpServer.Route(const AMethod, APattern: string;
+  AHandler: THttpRouteHandler; AAuth: IAuth);
 begin
-  var LCtx := TSCRouteContext.Create(Self, AHandler, AAuth);
+  var LCtx := TRouteContext.Create(Self, AHandler, AAuth);
   FContexts.Add(LCtx);
   SCHS_Route(FHandle, PWideChar(AMethod), PWideChar(APattern),
     @StdcallHTTPCallback, Pointer(LCtx));
 end;
 
-procedure TSCHttpServer.RouteSSE(const APattern: string;
-  AOnConnect: TSCSSEConnectHandler; AOnDisconnect: TSCSSEDisconnectHandler);
+procedure THttpServer.RouteSSE(const APattern: string;
+  AOnConnect: TSSEConnectHandler; AOnDisconnect: TSSEDisconnectHandler);
 begin
-  var LCtx := TSCSSERouteContext.Create(AOnConnect, AOnDisconnect);
+  var LCtx := TSSERouteContext.Create(AOnConnect, AOnDisconnect);
   FContexts.Add(LCtx);
   SCHS_RouteSSE(FHandle, PWideChar(APattern),
     @StdcallSSEConnectCallback, @StdcallSSEDisconnectCallback, Pointer(LCtx));
 end;
 
-procedure TSCHttpServer.RouteWS(const APattern: string; AHandler: TSCWSHandler);
+procedure THttpServer.RouteWS(const APattern: string; AHandler: TWSHandler);
 begin
-  var LCtx := TSCWSRouteContext.Create(AHandler);
+  var LCtx := TWSRouteContext.Create(AHandler);
   FContexts.Add(LCtx);
   SCHS_RouteWS(FHandle, PWideChar(APattern),
     @StdcallWSCallback, Pointer(LCtx));
 end;
 
-procedure TSCHttpServer.Group(const APrefix: string; AAuth: ISCAuth;
-  ASetup: TSCGroupSetup);
+procedure THttpServer.Group(const APrefix: string; AAuth: IAuth;
+  ASetup: TGroupSetup);
 begin
-  var LGroup := TSCRouteGroup.Create(Self, APrefix, AAuth);
+  var LGroup := TRouteGroup.Create(Self, APrefix, AAuth);
   try
     ASetup(LGroup);
   finally
@@ -1526,48 +1526,48 @@ begin
   end;
 end;
 
-procedure TSCHttpServer.UseMiddleware(AMiddleware: TSCMiddleware);
+procedure THttpServer.UseMiddleware(AMiddleware: TMiddleware);
 begin
   FMiddlewares.Add(AMiddleware);
 end;
 
-procedure TSCHttpServer.OwnObject(AObj: TObject);
+procedure THttpServer.OwnObject(AObj: TObject);
 begin
   if AObj <> nil then
     FContexts.Add(AObj);
 end;
 
-procedure TSCHttpServer.UseAuth(AAuth: ISCAuth);
+procedure THttpServer.UseAuth(AAuth: IAuth);
 begin
   FGlobalAuth := AAuth;
 end;
 
-procedure TSCHttpServer.ExcludePath(const APattern: string);
+procedure THttpServer.ExcludePath(const APattern: string);
 begin
   FExcludePaths.Add(APattern);
 end;
 
-function TSCHttpServer.Start: Boolean;
+function THttpServer.Start: Boolean;
 begin
   Result := SCHS_Start(FHandle) = 1;
 end;
 
-procedure TSCHttpServer.Stop;
+procedure THttpServer.Stop;
 begin
   SCHS_Stop(FHandle);
 end;
 
-function TSCHttpServer.StopGraceful(ATimeoutMs: Integer): Boolean;
+function THttpServer.StopGraceful(ATimeoutMs: Integer): Boolean;
 begin
   Result := SCHS_StopGraceful(FHandle, ATimeoutMs) = 1;
 end;
 
-function TSCHttpServer.IsRunning: Boolean;
+function THttpServer.IsRunning: Boolean;
 begin
   Result := SCHS_IsRunning(FHandle) = 1;
 end;
 
-function TSCHttpServer.GetLastError: string;
+function THttpServer.GetLastError: string;
 begin
   var LErr := SCHS_GetLastError(FHandle);
   if LErr <> nil then

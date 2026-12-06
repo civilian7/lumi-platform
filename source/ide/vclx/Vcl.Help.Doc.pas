@@ -263,7 +263,7 @@ begin
   var LRoot := TJsonHelper.LoadObjectFromFile(AFileName);
   if not Assigned(LRoot) then
   begin
-    TSCLog.Instance.Warn(SRes(@SHelpDocReadFailedFormat, [AFileName]), 'HELP');
+    TLog.Instance.Warn(SRes(@SHelpDocReadFailedFormat, [AFileName]), 'HELP');
     Exit;
   end;
 
@@ -271,7 +271,7 @@ begin
     var LEntries := LRoot.PathObj('entries');
     if not Assigned(LEntries) then
     begin
-      TSCLog.Instance.Warn(SRes(@SHelpDocNoEntriesFormat, [AFileName]), 'HELP');
+      TLog.Instance.Warn(SRes(@SHelpDocNoEntriesFormat, [AFileName]), 'HELP');
       Exit;
     end;
 
@@ -279,7 +279,7 @@ begin
     begin
       if LPair.Value.Typ <> jdtObject then
       begin
-        TSCLog.Instance.Warn(SRes(@SHelpDocEntryNotObjectFormat, [LPair.Name]), 'HELP');
+        TLog.Instance.Warn(SRes(@SHelpDocEntryNotObjectFormat, [LPair.Name]), 'HELP');
         Continue;
       end;
 
@@ -307,7 +307,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(
+          TLog.Instance.Warn(
             SRes(@SHelpDocEntryTextNotStringFormat, [LPair.Name]), 'HELP');
         end;
       end;
@@ -320,7 +320,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(
+          TLog.Instance.Warn(
             SRes(@SHelpDocEntrySeeNotStringFormat, [LPair.Name]), 'HELP');
         end;
       end;
@@ -333,7 +333,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(
+          TLog.Instance.Warn(
             SRes(@SHelpDocEntryUpdatedNotStringFormat, [LPair.Name]), 'HELP');
         end;
       end;
@@ -352,7 +352,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SHelpDocEntryUnknownStateFormat, [LPair.Name, LStateStr]), 'HELP');
+          TLog.Instance.Warn(SRes(@SHelpDocEntryUnknownStateFormat, [LPair.Name, LStateStr]), 'HELP');
         end;
       end;
 
@@ -370,7 +370,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SHelpDocEntryUnknownSourceFormat, [LPair.Name, LSourceStr]), 'HELP');
+          TLog.Instance.Warn(SRes(@SHelpDocEntryUnknownSourceFormat, [LPair.Name, LSourceStr]), 'HELP');
         end;
       end;
 

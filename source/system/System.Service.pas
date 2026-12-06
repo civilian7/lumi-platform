@@ -295,7 +295,7 @@ begin
       Winapi.Messages.WM_QUERYENDSESSION:
       begin
         try
-          TSCLog.Instance.Warn('시스템 종료 요청을 받았습니다 — 정리 후 종료합니다.', 'SVC');
+          TLog.Instance.Warn('시스템 종료 요청을 받았습니다 — 정리 후 종료합니다.', 'SVC');
         except
           // 로깅 실패로 종료 응답을 막지 않는다.
         end;
@@ -351,7 +351,7 @@ begin
       // 주의: 창 프로시저 밖으로 예외를 내보내지 않는다 — Windows 가 부르는 콜백이다
       //   (ServiceHandlerEx 의 같은 이유와 같은 처방).
       try
-        TSCLog.Instance.Error(Format('세션 메시지 처리 중 예외: %s: %s',
+        TLog.Instance.Error(Format('세션 메시지 처리 중 예외: %s: %s',
           [E.ClassName, E.Message]), 'SVC');
       except
         // 기록마저 실패하면 할 수 있는 것이 없다.
@@ -452,7 +452,7 @@ begin
         //   구독자가 던지면 그 예외가 여기로 올라온다. 그러면 예외를 막으려던
         //   자리가 예외를 내보내는 자리가 된다.
         try
-          TSCLog.Instance.Error(Format('제어 %d 처리 중 예외: %s: %s',
+          TLog.Instance.Error(Format('제어 %d 처리 중 예외: %s: %s',
             [ACtrl, E.ClassName, E.Message]), 'SVC');
         except
           // 기록에마저 실패하면 할 수 있는 것이 없다 — 콜백 밖으로는 내보내지 않는다.
@@ -498,7 +498,7 @@ begin
       //   경고가 남지 않는다.
       try
         LService.AdoptServiceName(LFromScm);
-        TSCLog.Instance.Warn(Format('서비스 이름이 어긋납니다 — SCM "%s", 커맨드라인 "%s". ' +
+        TLog.Instance.Warn(Format('서비스 이름이 어긋납니다 — SCM "%s", 커맨드라인 "%s". ' +
           'SCM 을 따릅니다.', [LFromScm, LOldName]), 'SVC');
       except
         on E: Exception do
@@ -526,7 +526,7 @@ begin
 
   if LService.FStatusHandle = 0 then
   begin
-    TSCLog.Instance.Error(Format('제어 핸들러를 등록하지 못했습니다 (오류 %d).',
+    TLog.Instance.Error(Format('제어 핸들러를 등록하지 못했습니다 (오류 %d).',
       [Winapi.Windows.GetLastError]), 'SVC');
 
     Exit;
@@ -538,7 +538,7 @@ begin
   begin
     // 주의: 보고를 먼저 한다 — 로그가 던지더라도 SCM 은 이미 답을 받은 뒤여야 한다.
     LService.ReportStatus(SERVICE_STOPPED, ERROR_PROCESS_ABORTED);
-    TSCLog.Instance.Error('서비스 이름을 SCM 이 준 것으로 바꾸지 못해 시작을 중단합니다.', 'SVC');
+    TLog.Instance.Error('서비스 이름을 SCM 이 준 것으로 바꾸지 못해 시작을 중단합니다.', 'SVC');
 
     Exit;
   end;
@@ -647,7 +647,7 @@ begin
 
     if System.SyncObjs.TInterlocked.CompareExchange(LService.FWorkerFailed, 0, 0) <> 0 then
     begin
-      TSCLog.Instance.Error('워커가 처리되지 않은 예외로 끝나 서비스를 정지합니다.', 'SVC');
+      TLog.Instance.Error('워커가 처리되지 않은 예외로 끝나 서비스를 정지합니다.', 'SVC');
       System.ExitCode := SC_SVC_FAIL;
 
       // 주의: 정상 정지로 보고하면 SCM 은 이것을 「운영자가 세운 서비스」와 구별하지
@@ -810,7 +810,7 @@ begin
     on E: Exception do
     begin
       LDataDirOk := False;
-      TSCLog.Instance.Error(Format('데이터 폴더를 만들지 못했습니다: %s (%s: %s)',
+      TLog.Instance.Error(Format('데이터 폴더를 만들지 못했습니다: %s (%s: %s)',
         [FDataDir, E.ClassName, E.Message]), 'SVC');
     end;
   end;
@@ -824,7 +824,7 @@ begin
     if not SCSecureServiceDataTree(ExtractFileDir(ExtractFileDir(FDataDir)), FDataDir, LError) then
     begin
       LDataDirOk := False;
-      TSCLog.Instance.Error(LError, 'SVC');
+      TLog.Instance.Error(LError, 'SVC');
     end;
   end;
 
@@ -834,7 +834,7 @@ begin
   //   진단 문장까지 함께 사라진다. 기본 경로에라도 남는 편이 낫다.
   if LDataDirOk and (FMode in [smService, smConsole, smBackground]) then
   begin
-    TSCLog.Instance.LogDir := TPath.Combine(FDataDir, 'logs');
+    TLog.Instance.LogDir := TPath.Combine(FDataDir, 'logs');
   end;
 end;
 
@@ -880,7 +880,7 @@ begin
 
   if Winapi.Windows.RegisterClass(LClass) = 0 then
   begin
-    TSCLog.Instance.Warn(Format('세션 메시지 창 클래스를 등록하지 못했습니다 (오류 %d).',
+    TLog.Instance.Warn(Format('세션 메시지 창 클래스를 등록하지 못했습니다 (오류 %d).',
       [Winapi.Windows.GetLastError]), 'SVC');
 
     Exit;
@@ -895,7 +895,7 @@ begin
 
   if FSessionWnd = 0 then
   begin
-    TSCLog.Instance.Warn(Format('세션 메시지 창을 만들지 못했습니다 (오류 %d).',
+    TLog.Instance.Warn(Format('세션 메시지 창을 만들지 못했습니다 (오류 %d).',
       [Winapi.Windows.GetLastError]), 'SVC');
 
     Winapi.Windows.UnregisterClass(SC_SESSION_WNDCLASS, HInstance);
@@ -961,7 +961,7 @@ procedure TService.DoException(AException: Exception);
 begin
   var LText := Format('처리되지 않은 예외: %s: %s', [AException.ClassName, AException.Message]);
 
-  TSCLog.Instance.Error(LText, 'SVC');
+  TLog.Instance.Error(LText, 'SVC');
 
   // 주의: 서비스 모드에서만 연다 — FEventLog 는 ServiceMainProc 이 서비스 이름을
   //   확정한 뒤에만 만들고, 콘솔·GUI 모드에서는 계속 nil 로 남는다. 이 자리가
@@ -1287,7 +1287,7 @@ begin
           end
           else
           begin
-            TSCLog.Instance.Error(Format('서비스 디스패처를 시작하지 못했습니다 (오류 %d).',
+            TLog.Instance.Error(Format('서비스 디스패처를 시작하지 못했습니다 (오류 %d).',
               [LErr]), 'SVC');
           end;
 
@@ -1336,7 +1336,7 @@ begin
   if LExisting <> 0 then
   begin
     Winapi.Windows.CloseHandle(LExisting);
-    TSCLog.Instance.Warn(Format('이미 백그라운드로 돌고 있습니다: %s', [FServiceName]), 'SVC');
+    TLog.Instance.Warn(Format('이미 백그라운드로 돌고 있습니다: %s', [FServiceName]), 'SVC');
     System.ExitCode := SC_SVC_ALREADY;
 
     Exit;
@@ -1347,7 +1347,7 @@ begin
 
   if FBackgroundStop = 0 then
   begin
-    TSCLog.Instance.Error(Format('정지 신호 이벤트를 만들지 못했습니다 (오류 %d).',
+    TLog.Instance.Error(Format('정지 신호 이벤트를 만들지 못했습니다 (오류 %d).',
       [LCreateErr]), 'SVC');
     System.ExitCode := SC_SVC_FAIL;
 
@@ -1364,7 +1364,7 @@ begin
   begin
     Winapi.Windows.CloseHandle(FBackgroundStop);
     FBackgroundStop := 0;
-    TSCLog.Instance.Warn(Format('이미 백그라운드로 돌고 있습니다: %s', [FServiceName]), 'SVC');
+    TLog.Instance.Warn(Format('이미 백그라운드로 돌고 있습니다: %s', [FServiceName]), 'SVC');
     System.ExitCode := SC_SVC_ALREADY;
 
     Exit;
@@ -1375,7 +1375,7 @@ begin
 
     try
       InternalStart;
-      TSCLog.Instance.Info(Format('백그라운드 시작: %s', [FServiceName]), 'SVC');
+      TLog.Instance.Info(Format('백그라운드 시작: %s', [FServiceName]), 'SVC');
       PumpUntilStop;
     except
       on E: Exception do
@@ -1391,11 +1391,11 @@ begin
 
     if System.SyncObjs.TInterlocked.CompareExchange(FWorkerFailed, 0, 0) <> 0 then
     begin
-      TSCLog.Instance.Warn('워커가 처리되지 않은 예외로 끝났습니다.', 'SVC');
+      TLog.Instance.Warn('워커가 처리되지 않은 예외로 끝났습니다.', 'SVC');
       System.ExitCode := SC_SVC_FAIL;
     end;
 
-    TSCLog.Instance.Info(Format('백그라운드 정지: %s', [FServiceName]), 'SVC');
+    TLog.Instance.Info(Format('백그라운드 정지: %s', [FServiceName]), 'SVC');
     DestroySessionWindow;
   finally
     // 주의: 이 이벤트를 만든 스레드(여기, 메인 스레드)가 닫는다. 닫는 순간 이름 있는
@@ -1510,7 +1510,7 @@ begin
 
   if LResult = WAIT_TIMEOUT then
   begin
-    TSCLog.Instance.Warn(Format('워커가 %d ms 안에 끝나지 않았습니다 — 조인을 포기합니다.',
+    TLog.Instance.Warn(Format('워커가 %d ms 안에 끝나지 않았습니다 — 조인을 포기합니다.',
       [FStopTimeoutMs]), 'SVC');
     LWorker.FreeOnTerminate := True;
 
@@ -1631,7 +1631,7 @@ begin
     end;
   end;
 
-  TSCLog.Instance.Info(AText, 'SVC');
+  TLog.Instance.Info(AText, 'SVC');
 end;
 
 {$ENDREGION}
@@ -1641,8 +1641,8 @@ initialization
     만든 또 다른 스레드</b>에서, ConsoleCtrlHandler 는 <b>OS 가 그때 끼워 넣는 스레드</b>에서
     돈다. 셋 다 BeginThread/TThread 를 거치지 않으므로 RTL 이 IsMultiThread 를 세워 주지
     않는다 — 그런데 그 경로는 델파이 힙을 마음껏 만진다: ServiceMainProc 은 SCM 이 준 이름을
-    string 으로 받고 AdoptServiceName·TEventLog.Create·TSCLog·Format 을 거쳐 DoStart(앱의
-    기동 전체)를 그 스레드에서 돌리고, ServiceHandlerEx 는 Format + TSCLog 로 기록하며
+    string 으로 받고 AdoptServiceName·TEventLog.Create·TLog·Format 을 거쳐 DoStart(앱의
+    기동 전체)를 그 스레드에서 돌리고, ServiceHandlerEx 는 Format + TLog 로 기록하며
     DoPause·DoSessionChange 같은 앱 재정의 자리를 부른다.
     IsMultiThread 가 False 면 FastMM 이 잠금을 통째로 건너뛰므로, 이 두 SCM 스레드가 같은
     블록을 동시에 받아 힙이 깨진다. 증상은 원인에서 멀리 떨어져 나온다(SysGetMem 안의 AV ·

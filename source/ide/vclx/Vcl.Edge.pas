@@ -954,7 +954,7 @@ type
     ///   이 값으로 아무 결정도 내릴 수 없다.</para>
     ///   <para>주의: <c>sc_webview.dll</c> 의 ABI 판 번호가 이 바인딩(200)과 다르면 역시 False 다 —
     ///   이름이 같고 인자가 다른 DLL 로 웹뷰를 만들면 스택이 조용히 틀어진다. 그때는 판 번호를
-    ///   로그(<c>TSCLog</c>, 태그 <c>WebView</c>)에 한 번 남긴다.</para>
+    ///   로그(<c>TLog</c>, 태그 <c>WebView</c>)에 한 번 남긴다.</para>
     ///   <para>주의: 즉 False 는 <b>런타임 미설치 또는 sc_webview.dll 판 불일치</b>(또는 DLL 미배포)다 —
     ///   앱이 이 값만 보고 「WebView2 런타임을 설치하라」고 안내하지 말 것. 판이 어긋난 PC 에서 런타임을
     ///   다시 깔아도 고쳐지지 않는다.</para>
@@ -1731,7 +1731,7 @@ begin
     end
     else
     begin
-      TSCLog.Instance.Error(SRes(@SWebViewAbiMismatchFormat, [LVersion, WV_ABI_VERSION]), 'WebView');
+      TLog.Instance.Error(SRes(@SWebViewAbiMismatchFormat, [LVersion, WV_ABI_VERSION]), 'WebView');
     end;
   end;
 
@@ -2291,7 +2291,7 @@ begin
         on E: Exception do
         begin
           // 치우기는 <b>덤</b>이다 — 못 지워도 웹뷰는 그대로 뜬다(다음에 다시 시도한다).
-          TSCLog.Instance.Warn(SRes(@SWebViewCleanupFailedFormat, [LDir, E.Message]), 'WebView');
+          TLog.Instance.Warn(SRes(@SWebViewCleanupFailedFormat, [LDir, E.Message]), 'WebView');
         end;
       end;
     end;
@@ -2477,7 +2477,7 @@ begin
 
   { 주의: <b>듣는 이가 없어도 로그는 남긴다.</b> 이 신호를 아무도 안 받으면 화면이 말없이 죽고,
     쓰는 사람에게는 「미리보기가 안 된다」로만 보인다 — 그때 붙잡을 단서가 이 한 줄뿐이다. }
-  TSCLog.Instance.Error(SRes(@SWebViewProcessDiedFormat, [AKind]), 'WebView');
+  TLog.Instance.Error(SRes(@SWebViewProcessDiedFormat, [AKind]), 'WebView');
 
   if Assigned(LSelf.FOnProcessFailed) then
   begin
@@ -3075,7 +3075,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(E.Message, 'WebView');
+      TLog.Instance.Error(E.Message, 'WebView');
     end;
   end;
 
@@ -3100,7 +3100,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(E.Message, 'WebView');
+      TLog.Instance.Error(E.Message, 'WebView');
     end;
   end;
 
@@ -3144,7 +3144,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(E.Message, 'WebView');
+      TLog.Instance.Error(E.Message, 'WebView');
     end;
   end;
 
@@ -3170,7 +3170,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(E.Message, 'WebView');
+      TLog.Instance.Error(E.Message, 'WebView');
     end;
   end;
 end;
@@ -3710,7 +3710,7 @@ begin
   //   많아야 한 번), 다음에 같은 자리에서 터지면 이 한 줄이 유일한 단서다.
   if csDestroying in ComponentState then
   begin
-    TSCLog.Instance.Warn(SRes(@SWebViewReadyNotificationDiscardedDuringDispose), 'WebView');
+    TLog.Instance.Warn(SRes(@SWebViewReadyNotificationDiscardedDuringDispose), 'WebView');
 
     Exit;
   end;
@@ -3820,7 +3820,7 @@ end;
 procedure TWebView.RevealTimerTick(ASender: TObject);
 begin
   // 주의: 신호가 끝내 안 오는 페이지(스크립트 차단·오류)도 영영 숨어 있지는 않게 한다.
-  TSCLog.Instance.Debug(SRes(@SWebViewRevealTimedOut), 'WebView');
+  TLog.Instance.Debug(SRes(@SWebViewRevealTimedOut), 'WebView');
   RevealWebView;
 end;
 
@@ -4688,7 +4688,7 @@ begin
     on E: Exception do
     begin
       // DLL 이 없거나 이 export 가 없는 옛 DLL 이다 — 웹뷰 자체가 못 뜨거나 옛 동작(끔)으로 뜬다.
-      TSCLog.Instance.Warn(SRes(@SWebViewCrossOriginSettingFailedFormat, [E.ClassName, E.Message]), 'WebView');
+      TLog.Instance.Warn(SRes(@SWebViewCrossOriginSettingFailedFormat, [E.ClassName, E.Message]), 'WebView');
       Result := False;
     end;
   end;
@@ -5191,12 +5191,12 @@ end;
 
 initialization
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
-  TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.InstallFallbackAt(pfnDliFailureHook);
   GLiveLock := TObject.Create;
   GLiveViews := TList<Pointer>.Create;
 
 finalization
-  TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
   // 주의: 명부를 먼저 비운다 — 이 뒤에 오는 콜백은 「살아 있지 않다」로 판별돼 나간다.
   FreeAndNil(GLiveViews);
   FreeAndNil(GLiveLock);

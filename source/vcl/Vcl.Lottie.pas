@@ -399,7 +399,7 @@ begin
     on E: Exception do
     begin
       // 잠금/권한 등 읽기 실패가 CreateWnd/Resize 로 전파되지 않도록 흡수(리사이즈 예외 루프 방지)
-      TSCLog.Instance.Warn(Format('Lottie 파일 읽기 실패: %s (%s: %s)', [APath, E.ClassName, E.Message]), 'Lottie');
+      TLog.Instance.Warn(Format('Lottie 파일 읽기 실패: %s (%s: %s)', [APath, E.ClassName, E.Message]), 'Lottie');
       Exit;
     end;
   end;
@@ -417,7 +417,7 @@ begin
       on E: Exception do
       begin
         // 손상 아카이브 — 로드 실패(nil)로 처리하고 호출자에게 예외를 올리지 않는다
-        TSCLog.Instance.Warn(Format('.lottie 아카이브 해제 실패: %s (%s: %s)', [APath, E.ClassName, E.Message]), 'Lottie');
+        TLog.Instance.Warn(Format('.lottie 아카이브 해제 실패: %s (%s: %s)', [APath, E.ClassName, E.Message]), 'Lottie');
         Result := nil;
       end;
     end;

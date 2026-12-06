@@ -243,10 +243,6 @@ type
     property OnMouseUp;
   end;
 
-  /// <summary>
-  ///   구 이름. 새 코드는 <see cref="TFlapDisplay"/> 를 쓰세요.
-  /// </summary>
-  TSCFlapView = TFlapDisplay deprecated 'TFlapDisplay 로 개명됐습니다';
 
 implementation
 
@@ -1154,10 +1150,5 @@ begin
   FDisp.SetTileWidth(AValue);
 end;
 {$ENDREGION}
-
-initialization
-  { 옛 이름으로 저장된 .dfm 도 그대로 읽히게 한다 — 클래스명이 스트림에 문자열로
-    박히므로 별칭을 등록하지 않으면 EClassNotFound 로 폼이 뜨지 않는다. }
-  RegisterClassAlias(TFlapDisplay, 'TSCFlapView');
 
 end.

@@ -137,7 +137,7 @@ begin
     지운 뒤</b>가 된다. 스테이징 경로로 받고, 검증을 통과한 것만 목적지로 옮긴다. }
   var LStage := ADestPath + '.dl';
 
-  var LClient := TSCHttpClient.New;
+  var LClient := THttpClient.New;
   LClient.SetUserAgent('Vcl.Downloader');
   LClient.SetTimeouts(15000, 0, 60000);
 

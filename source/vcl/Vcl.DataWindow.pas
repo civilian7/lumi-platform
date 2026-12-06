@@ -288,7 +288,7 @@ end;
 function TDataWindow.Http(const AMethod, AUrl: string; const ABody: string;
   const AExpected: array of Integer): string;
 begin
-  var Client: ISCHttpClient := TSCHttpClient.Create;
+  var Client: IHttpClient := THttpClient.Create;
   var Request := Client.NewRequest.Url(AUrl).Accept('application/json');
   if AMethod = 'POST' then
     Request.Method(hmPost)

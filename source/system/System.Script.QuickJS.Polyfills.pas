@@ -3293,7 +3293,7 @@ begin
 
     LMessage := Format('폴리필 설치 실패: %s — %s', [AName, LMessage]);
     ODS('[Polyfills] %s', [LMessage]);
-    TSCLog.Instance.Error(LMessage, 'Script');
+    TLog.Instance.Error(LMessage, 'Script');
   finally
     JS_FreeValue(ACtx, LRaw);
   end;

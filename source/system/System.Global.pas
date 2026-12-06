@@ -329,7 +329,7 @@ end;
 
 constructor TGlobal.TSCPath.Create;
 begin
-  FItems := TSCStringMap<string>.Create;
+  FItems := TStringMap<string>.Create;
   FRoot := ExtractFilePath(ParamStr(0));
 end;
 

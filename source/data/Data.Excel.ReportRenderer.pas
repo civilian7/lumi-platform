@@ -847,7 +847,7 @@ begin
       (강등 동작 자체는 유지 — 빈 보고서보다 일반 보고서가 낫다.) }
     if ATemplate.MasterDetail and
        ((Length(AMdEntries) <> ARows.Count) or (ARows.Count = 0)) then
-      TSCLog.Instance.Warn(Format(
+      TLog.Instance.Warn(Format(
         '마스터-디테일 강등: detail entry %d개 vs master 행 %d개 불일치 — 일반 보고서로 출력',
         [Length(AMdEntries), ARows.Count]), 'Report.MasterDetail');
 

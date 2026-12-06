@@ -9575,7 +9575,7 @@ begin
       FFilteredMap.Add(I);
   end;
 
-  TSCLog.Instance.Debug(SRes(@SGridFilterRebuildFormat, [FFilterExprs.Count, LTotalRows, FFilteredMap.Count]), 'GRID');
+  TLog.Instance.Debug(SRes(@SGridFilterRebuildFormat, [FFilterExprs.Count, LTotalRows, FFilteredMap.Count]), 'GRID');
 
   { 커서/스크롤 클램프는 GetRowCount 기준 — grouped 모드에서 FRow 는 FDisplayRows 인덱스(그룹 헤더
     포함)라 FFilteredMap.Count 로 클램프하면 커서가 부당하게 위로 당겨진다(M5). }
@@ -9779,7 +9779,7 @@ begin
       조용히 무시하므로, 로그 없이 ApplyFilters 까지 하면 "성공한 척"이 된다. }
     if LNew.Kind <> fnkGroup then
     begin
-      TSCLog.Instance.Warn(SRes(@SGridFilterTreeRootNotGroup), 'GRID');
+      TLog.Instance.Warn(SRes(@SGridFilterTreeRootNotGroup), 'GRID');
 
       Exit;
     end;
@@ -10102,7 +10102,7 @@ begin
 
   if LKey < 0 then
   begin
-    TSCLog.Instance.Warn(SRes(@SGridLookupKeyFieldNotFoundFormat, [AColumn.LookupKeyField, AColumn.Index]), 'GRID');
+    TLog.Instance.Warn(SRes(@SGridLookupKeyFieldNotFoundFormat, [AColumn.LookupKeyField, AColumn.Index]), 'GRID');
 
     Exit;
   end;
@@ -10115,7 +10115,7 @@ begin
 
     if LDisp < 0 then
     begin
-      TSCLog.Instance.Warn(SRes(@SGridLookupDisplayFieldFallbackFormat, [AColumn.LookupDisplayField]), 'GRID');
+      TLog.Instance.Warn(SRes(@SGridLookupDisplayFieldFallbackFormat, [AColumn.LookupDisplayField]), 'GRID');
       LDisp := LKey;
     end;
   end;
@@ -10147,7 +10147,7 @@ begin
         begin
           if I >= MAX_LOOKUP_ROWS then
           begin
-            TSCLog.Instance.Warn(SRes(@SGridLookupListTruncatedFormat, [MAX_LOOKUP_ROWS, AColumn.Index]), 'GRID');
+            TLog.Instance.Warn(SRes(@SGridLookupListTruncatedFormat, [MAX_LOOKUP_ROWS, AColumn.Index]), 'GRID');
 
             LCapped := True;
             Break;
@@ -10180,12 +10180,12 @@ begin
           소스에 중복 코드가 있어 목록이 줄어든 정상 상황을 오탐하지 않기 위해서다. }
         if AColumn.LookupList.Count = 0 then
         begin
-          TSCLog.Instance.Warn(SRes(@SGridLookupListEmptyFormat, [AColumn.Index, AColumn.LookupKeyField]), 'GRID');
+          TLog.Instance.Warn(SRes(@SGridLookupListEmptyFormat, [AColumn.Index, AColumn.LookupKeyField]), 'GRID');
         end
         else
         if (not LCapped) and (LCount > 0) and (I < LCount) then
         begin
-          TSCLog.Instance.Warn(SRes(@SGridLookupListStoppedFormat, [LCount, I, AColumn.Index]), 'GRID');
+          TLog.Instance.Warn(SRes(@SGridLookupListStoppedFormat, [LCount, I, AColumn.Index]), 'GRID');
         end;
       finally
         AColumn.LookupList.EndUpdate;
@@ -13332,7 +13332,7 @@ begin
             end
             else
             begin
-              TSCLog.Instance.Warn(SRes(@SGridPasteOverflowDroppedFormat, [LMissing]), 'Grid');
+              TLog.Instance.Warn(SRes(@SGridPasteOverflowDroppedFormat, [LMissing]), 'Grid');
             end;
 
             { 행을 만들 수 없는 모드면 앱이 원해도 늘릴 수 없다. }
@@ -13389,7 +13389,7 @@ begin
     Invalidate;
   end;
 
-  TSCLog.Instance.Debug(SRes(@SGridPasteCellsChangedFormat, [Result]), 'GRID');
+  TLog.Instance.Debug(SRes(@SGridPasteCellsChangedFormat, [Result]), 'GRID');
 end;
 
 function TCustomGrid.CellTransferText(ACol, ADataRow: Integer): string;
@@ -15420,7 +15420,7 @@ begin
   var LText := Trim(TEdit(FFilterEdit).TextWithComposition);
   var LCol := FFilterEditCol;
 
-  TSCLog.Instance.Debug(SRes(@SGridFilterCommitFormat, [LCol, BoolToStr(AAccept, True), LText]), 'GRID');
+  TLog.Instance.Debug(SRes(@SGridFilterCommitFormat, [LCol, BoolToStr(AAccept, True), LText]), 'GRID');
 
   TEdit(FFilterEdit).Visible := False;
   FFilterEditCol := -1;
@@ -15488,7 +15488,7 @@ begin
     FFilterExprs.AddOrSetValue(FFilterEditCol, LText);
   end;
 
-  TSCLog.Instance.Debug(SRes(@SGridFilterInputFormat, [FFilterEditCol, LText]), 'GRID');
+  TLog.Instance.Debug(SRes(@SGridFilterInputFormat, [FFilterEditCol, LText]), 'GRID');
 
   { 주의: 입력란은 닫지 않는다 — 계속 타이핑하는 중이다. }
   ApplyFilters;

@@ -1629,7 +1629,7 @@ begin
       { 주의: 조용히 삼키지 않는다 — 이름 오타·미등록·스코프 밖이면 클릭이 아무 일도 하지
         않는다 — 로그가 없으면 "버튼이 죽었다"로만 보인다. 클릭 시점에만
         남기므로(렌더 경로 아님) 오탐도 로그 폭주도 없다. }
-      TSCLog.Instance.Warn(SRes(@SBarBaseCommandNotFoundClickIgnoredFormat, [AItem.CommandName, AItem.Name]), 'BAR');
+      TLog.Instance.Warn(SRes(@SBarBaseCommandNotFoundClickIgnoredFormat, [AItem.CommandName, AItem.Name]), 'BAR');
     end;
 
     Exit;

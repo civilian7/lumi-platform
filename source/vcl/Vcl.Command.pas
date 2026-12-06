@@ -1167,14 +1167,14 @@ begin
       { 주의: 실패 경로에서도 확인한다 — 오류 로그는 남기되 해제된 객체의 이름을 읽지 않는다. }
       if not LAlive.Alive then
       begin
-        TSCLog.Instance.Error(SRes(@SCommandAsyncOnDisposedFailedFormat, [AError.ClassName, AError.Message]), 'CMD');
+        TLog.Instance.Error(SRes(@SCommandAsyncOnDisposedFailedFormat, [AError.ClassName, AError.Message]), 'CMD');
         Exit;
       end;
 
       LSelf.FRunning := False;
       LSelf.FCancelToken := nil;
 
-      TSCLog.Instance.Error(SRes(@SCommandExecuteFailedFormat, [LSelf.FName, AError.ClassName, AError.Message]), 'CMD');
+      TLog.Instance.Error(SRes(@SCommandExecuteFailedFormat, [LSelf.FName, AError.ClassName, AError.Message]), 'CMD');
 
       if Assigned(LSelf.FOnAsyncDone) then
       begin
@@ -1551,7 +1551,7 @@ begin
     진단 정보를 남기고 계속 진행한다. }
   if FItems.TryGetValue(AName, Result) then
   begin
-    TSCLog.Instance.Warn(SRes(@SCommandAddDuplicateIgnoredFormat, [AName]), 'CMD');
+    TLog.Instance.Warn(SRes(@SCommandAddDuplicateIgnoredFormat, [AName]), 'CMD');
     Exit;
   end;
 
@@ -1585,7 +1585,7 @@ begin
       앱이 정할 일이다. }
     if Assigned(LOwner) then
     begin
-      TSCLog.Instance.Warn(SRes(@SCommandShortcutConflictFormat, [AShortcut, LOwner.Name, AName]), 'CMD');
+      TLog.Instance.Warn(SRes(@SCommandShortcutConflictFormat, [AShortcut, LOwner.Name, AName]), 'CMD');
     end;
 
     LCmd.FShim := TActionShim.Create(ShimOwner, FActionList, TextToShortCut(AShortcut), LCmd);
@@ -1708,7 +1708,7 @@ begin
     if LShort = 0 then
     begin
       { 해석할 수 없는 표기는 조용히 넘기지 않는다 — 오타는 눌러 봐야 드러난다. }
-      TSCLog.Instance.Warn(SRes(@SCommandSecondaryShortcutUnresolvedFormat, [LTrimmed, AName]), 'CMD');
+      TLog.Instance.Warn(SRes(@SCommandSecondaryShortcutUnresolvedFormat, [LTrimmed, AName]), 'CMD');
       Continue;
     end;
 

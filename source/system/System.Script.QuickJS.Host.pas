@@ -163,12 +163,12 @@ begin
     Exit(JS_EXCEPTION);
 
   case magic of
-    0: TSCLog.Instance.Trace(LText, 'JS');
-    1: TSCLog.Instance.Debug(LText, 'JS');
-    2: TSCLog.Instance.Info(LText, 'JS');
-    3: TSCLog.Instance.Warn(LText, 'JS');
-    4: TSCLog.Instance.Error(LText, 'JS');
-    5: TSCLog.Instance.Fatal(LText, 'JS');
+    0: TLog.Instance.Trace(LText, 'JS');
+    1: TLog.Instance.Debug(LText, 'JS');
+    2: TLog.Instance.Info(LText, 'JS');
+    3: TLog.Instance.Warn(LText, 'JS');
+    4: TLog.Instance.Error(LText, 'JS');
+    5: TLog.Instance.Fatal(LText, 'JS');
   end;
 
   Result := JS_UNDEFINED;

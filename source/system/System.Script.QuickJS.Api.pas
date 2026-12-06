@@ -864,9 +864,9 @@ function QJS_AbortFetches(ACtx: PJSContext): Integer; stdcall; external QJS_LIB 
 ///   <code>
 ///   var LVer, LDll: array[0..63] of Char;
 ///   if QJS_GetIntlStatus(@LVer[0], Length(LVer), @LDll[0], Length(LDll)) = 0 then
-///     TSCLog.Instance.Warn('ICU 가 없어 Intl 이 내장 폴백으로 돕니다', 'QuickJS')
+///     TLog.Instance.Warn('ICU 가 없어 Intl 이 내장 폴백으로 돕니다', 'QuickJS')
 ///   else
-///     TSCLog.Instance.Info(Format('Intl: ICU %s (%s)', [LVer, LDll]), 'QuickJS');
+///     TLog.Instance.Info(Format('Intl: ICU %s (%s)', [LVer, LDll]), 'QuickJS');
 ///   </code>
 /// </example>
 function QJS_GetIntlStatus(AVersion: PWideChar; AVersionCap: Integer;
@@ -1416,9 +1416,9 @@ end;
 
 initialization
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
-  TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.InstallFallbackAt(pfnDliFailureHook);
 
 finalization
-  TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
 
 end.

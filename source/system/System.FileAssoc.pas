@@ -385,7 +385,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(SRes(@SFileAssocChangeFailed, [ASpec.Extension, E.ClassName, E.Message]), LOG_TAG);
+      TLog.Instance.Error(SRes(@SFileAssocChangeFailed, [ASpec.Extension, E.ClassName, E.Message]), LOG_TAG);
 
       Result := False;
     end;
@@ -579,7 +579,7 @@ begin
     on E: Exception do
     begin
       // 주의: 설정 창이 닫히는 흐름 안이다 — 올리면 다른 설정까지 반영되지 않은 것처럼 보인다(TFileAssoc.Apply 와 같은 까닭).
-      TSCLog.Instance.Error(SRes(@SFileAssocUrlProtocolChangeFailed, [ASpec.Scheme, E.ClassName, E.Message]), LOG_TAG);
+      TLog.Instance.Error(SRes(@SFileAssocUrlProtocolChangeFailed, [ASpec.Scheme, E.ClassName, E.Message]), LOG_TAG);
       Result := False;
     end;
   end;

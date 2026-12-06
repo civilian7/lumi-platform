@@ -266,10 +266,6 @@ type
     property OnLinkClick: THtmlLinkClickEvent read FOnLinkClick write FOnLinkClick;
   end;
 
-  /// <summary>
-  ///   구 이름. 새 코드는 <see cref="THtmlViewer"/> 를 쓰세요.
-  /// </summary>
-  TSCHtmlView = THtmlViewer deprecated 'THtmlViewer 로 개명됐습니다';
 
 /// <summary>람다를 <see cref="THtmlLinkClickEvent"/>(<c>OnLinkClick</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 뷰어 자신. 주인이 해제될 때 람다도 풀린다.</param>
@@ -1220,10 +1216,5 @@ begin
   SelectAll;
 end;
 {$ENDREGION}
-
-initialization
-  { 옛 이름으로 저장된 .dfm 도 그대로 읽히게 한다 — 클래스명이 스트림에 문자열로
-    박히므로 별칭을 등록하지 않으면 EClassNotFound 로 폼이 뜨지 않는다. }
-  RegisterClassAlias(THtmlViewer, 'TSCHtmlView');
 
 end.

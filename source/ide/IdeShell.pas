@@ -3178,7 +3178,7 @@ begin
   Router.Route('help.checkUpdates', procedure
     begin
       try
-        var Response := TSCHttpClient.New.Get(IdeReleasesUrl);
+        var Response := THttpClient.New.Get(IdeReleasesUrl);
         if not Response.IsSuccess then
         begin
           Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
@@ -3205,7 +3205,7 @@ begin
             var Stream := TFileStream.Create(Target, fmCreate);
             var Status := 0;
             try
-              Status := TSCHttpClient.New.GetTo(AssetUrl, Stream);
+              Status := THttpClient.New.GetTo(AssetUrl, Stream);
             finally
               Stream.Free;
             end;
@@ -10956,7 +10956,7 @@ begin
     begin
       var Shown := '';
       try
-        var Client := TSCHttpClient.New;
+        var Client := THttpClient.New;
         Client.SetTimeouts(5000, 10000, 30000);
         var Response := Client.NewRequest.Method(hmGet).Url(AUrl).Send;
         Shown := Format('HTTP %d', [Response.StatusCode]) + sLineBreak;

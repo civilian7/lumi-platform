@@ -984,7 +984,7 @@ begin
     on E: Exception do
     begin
       // 디코드 실패는 플레이스홀더로 남긴다(실패 캐시 → 재요청 차단). 원인만 기록.
-      TSCLog.Instance.Warn(SRes(@SThumbViewDecodeFailedFormat, [ARequest.Key, E.ClassName, E.Message]), 'ThumbView');
+      TLog.Instance.Warn(SRes(@SThumbViewDecodeFailedFormat, [ARequest.Key, E.ClassName, E.Message]), 'ThumbView');
       Result.Buffer := Default(TThumbBuffer);
       Result.Buffer.Failed := True;
     end;
@@ -1924,7 +1924,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@SThumbViewDirScanFailedFormat, [APath, E.ClassName, E.Message]), 'ThumbView');
+      TLog.Instance.Warn(SRes(@SThumbViewDirScanFailedFormat, [APath, E.ClassName, E.Message]), 'ThumbView');
     end;
   end;
 

@@ -907,7 +907,7 @@ begin
       if not LBinding.BeginEdit then
       begin
         { 계산·조회 필드나 읽기전용 소스 — 조용히 삼키면 "입력이 사라지는" 것으로 보인다. }
-        TSCLog.Instance.Warn(Format('셀을 편집할 수 없어 입력을 버렸다: %s (행 %d)',
+        TLog.Instance.Warn(Format('셀을 편집할 수 없어 입력을 버렸다: %s (행 %d)',
           [LCol.DataField, ARow]), 'DBGRID');
 
         Exit;
@@ -921,7 +921,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Error(Format('셀 편집 반영 실패: %s = "%s" (%s: %s)',
+        TLog.Instance.Error(Format('셀 편집 반영 실패: %s = "%s" (%s: %s)',
           [LCol.DataField, AText, E.ClassName, E.Message]), 'DBGRID');
 
         raise;

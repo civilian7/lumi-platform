@@ -112,7 +112,7 @@ begin
     if FHandle = 0 then
     begin
       try
-        TSCLog.Instance.Warn(Format('이벤트 로그 소스 등록 실패: %s (오류=%d)',
+        TLog.Instance.Warn(Format('이벤트 로그 소스 등록 실패: %s (오류=%d)',
           [FSource, Winapi.Windows.GetLastError]), 'Service.EventLog');
       except
         // 주의: 로깅 그 자체가 던질 수 있다 — System.Log 의 구독자 디스패치(System.Log.pas)는
@@ -129,7 +129,7 @@ begin
       FHandle := 0;
 
       try
-        TSCLog.Instance.Error(Format('이벤트 로그 소스 등록 중 예외: %s (%s: %s)',
+        TLog.Instance.Error(Format('이벤트 로그 소스 등록 중 예외: %s (%s: %s)',
           [FSource, E.ClassName, E.Message]), 'Service.EventLog');
       except
         // 위와 같은 이유로 삼킨다.
@@ -205,7 +205,7 @@ begin
     if not Winapi.Windows.ReportEvent(FHandle, LType, 0, LEventID, nil, 1, 0, @LStrings, nil) then
     begin
       try
-        TSCLog.Instance.Warn(Format('이벤트 로그 기록 실패: 소스=%s ID=%d (오류=%d)',
+        TLog.Instance.Warn(Format('이벤트 로그 기록 실패: 소스=%s ID=%d (오류=%d)',
           [FSource, LEventID, Winapi.Windows.GetLastError]), 'Service.EventLog');
       except
         // 주의: Create 의 같은 자리와 같은 이유 — System.Log 구독자 디스패치에 except 가 없어
@@ -218,7 +218,7 @@ begin
     begin
       // 이벤트 로그 기록 실패를 삼킨다 — 여기가 예외를 내보내면 시작·정지 경로가 끊긴다.
       try
-        TSCLog.Instance.Error(Format('이벤트 로그 기록 중 예외: 소스=%s 사건=%d (%s: %s)',
+        TLog.Instance.Error(Format('이벤트 로그 기록 중 예외: 소스=%s 사건=%d (%s: %s)',
           [FSource, Ord(AEvent), E.ClassName, E.Message]), 'Service.EventLog');
       except
         // 위와 같은 이유로 삼킨다.

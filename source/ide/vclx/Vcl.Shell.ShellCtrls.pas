@@ -1349,7 +1349,7 @@ begin
           begin
             { 주의: 실패해도 <b>빈 목록으로 완료를 알린다</b> — 알리지 않으면 요청한 컨트롤이
               「적재 중」에 붙박여 다음 요청까지 함께 막힌다. }
-            TSCLog.Instance.Error(SRes(@SShellCoreEnumFailedFormat, [LPath, E.ClassName, E.Message]), 'Shell');
+            TLog.Instance.Error(SRes(@SShellCoreEnumFailedFormat, [LPath, E.ClassName, E.Message]), 'Shell');
             LItems := TObjectList<TShellNode>.Create(True);
           end;
         end;

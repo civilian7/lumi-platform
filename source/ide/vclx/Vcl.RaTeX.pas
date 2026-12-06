@@ -114,7 +114,7 @@ const
 
 { 엔진 DLL 을 현재 폴더를 보지 않고 읽는다.
   주의: 이름만 넘긴 LoadLibrary 는 PATH 보다 현재 폴더를 먼저 본다 — 문서를 연 폴더에 같은 이름의 DLL 이 있으면 그것을
-  읽었다. 앱 폴더·System32 를 먼저 보고, 없으면 FB_DLL·PATH 의 절대 경로(TSCDllLoader.ResolvePath)로 읽는다. }
+  읽었다. 앱 폴더·System32 를 먼저 보고, 없으면 FB_DLL·PATH 의 절대 경로(TDllLoader.ResolvePath)로 읽는다. }
 function LoadEngineDll(const AName: string): HMODULE;
 begin
   Result := LoadLibraryEx(PChar(AName), 0, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -123,7 +123,7 @@ begin
     Exit;
   end;
 
-  var LPath := TSCDllLoader.ResolvePath(AName);
+  var LPath := TDllLoader.ResolvePath(AName);
   if LPath <> '' then
   begin
     Result := LoadLibraryEx(PChar(LPath), 0, LOAD_WITH_ALTERED_SEARCH_PATH);

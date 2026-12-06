@@ -1025,7 +1025,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(
+        TLog.Instance.Warn(
           SRes(@SImageBoxReencodeFailedFormat, [E.ClassName, E.Message]), 'ImageBox');
         FData := nil;
       end;
@@ -1455,7 +1455,7 @@ function TSCImage.LoadFromURL(const AUrl: string; ATimeoutMs: Integer): Boolean;
 begin
   Result := False;
   try
-    var LClient := TSCHttpClient.New;
+    var LClient := THttpClient.New;
     LClient.SetTimeouts(ATimeoutMs, ATimeoutMs, ATimeoutMs);   // 연결/전송/수신 동일 타임아웃 적용
     var LResp := LClient.Get(AUrl);
     if not Assigned(LResp) or (LResp.StatusCode < 200) or (LResp.StatusCode >= 300) then
@@ -1466,14 +1466,14 @@ begin
         LStatus := LResp.StatusCode;
       end;
 
-      TSCLog.Instance.Warn(SRes(@SImageBoxUrlLoadHttpFailedFormat, [AUrl, LStatus]), 'ImageBox');
+      TLog.Instance.Warn(SRes(@SImageBoxUrlLoadHttpFailedFormat, [AUrl, LStatus]), 'ImageBox');
       Exit;
     end;
 
     var LBytes := LResp.BodyBytes;
     if Length(LBytes) = 0 then
     begin
-      TSCLog.Instance.Warn(SRes(@SImageBoxUrlLoadEmptyBodyFormat, [AUrl]), 'ImageBox');
+      TLog.Instance.Warn(SRes(@SImageBoxUrlLoadEmptyBodyFormat, [AUrl]), 'ImageBox');
       Exit;
     end;
 
@@ -1483,7 +1483,7 @@ begin
     on E: Exception do
     begin
       // 실패를 반환값으로 통보하므로 예외는 로깅 후 흡수(호출자는 False 로 판별)
-      TSCLog.Instance.Warn(SRes(@SImageBoxUrlLoadFailedFormat, [AUrl, E.ClassName, E.Message]), 'ImageBox');
+      TLog.Instance.Warn(SRes(@SImageBoxUrlLoadFailedFormat, [AUrl, E.ClassName, E.Message]), 'ImageBox');
     end;
   end;
 end;
@@ -1555,7 +1555,7 @@ begin
       on E: Exception do
       begin
         // 클립보드는 타 프로세스가 점유 중일 수 있음 — 실패는 로깅 후 조용히 리턴
-        TSCLog.Instance.Warn(SRes(@SImageBoxClipboardCopyFailedFormat, [E.ClassName, E.Message]), 'ImageBox');
+        TLog.Instance.Warn(SRes(@SImageBoxClipboardCopyFailedFormat, [E.ClassName, E.Message]), 'ImageBox');
       end;
     end;
   finally
@@ -1584,7 +1584,7 @@ begin
       on E: Exception do
       begin
         // 클립보드 형식 변환 실패/타 프로세스 점유 — 로깅 후 조용히 리턴
-        TSCLog.Instance.Warn(SRes(@SImageBoxClipboardPasteFailedFormat, [E.ClassName, E.Message]), 'ImageBox');
+        TLog.Instance.Warn(SRes(@SImageBoxClipboardPasteFailedFormat, [E.ClassName, E.Message]), 'ImageBox');
         Exit;
       end;
     end;

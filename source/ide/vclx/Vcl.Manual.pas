@@ -225,7 +225,7 @@ begin
 
       if not Assigned(GFormAnchors) then
       begin
-        TSCLog.Instance.Warn(SRes(@SManualAnchorMapReadFailedFormat, [LPath]), 'MANUAL');
+        TLog.Instance.Warn(SRes(@SManualAnchorMapReadFailedFormat, [LPath]), 'MANUAL');
       end;
     end;
   end;
@@ -545,7 +545,7 @@ begin
       Exit;
     end;
 
-    TSCLog.Instance.Warn(SRes(@SManualViewerLaunchFailedFormat, [LExe]), 'MANUAL');
+    TLog.Instance.Warn(SRes(@SManualViewerLaunchFailedFormat, [LExe]), 'MANUAL');
   end;
 
   { ③퇴로 — 기본 브라우저로 그 문서를 연다.
@@ -569,11 +569,11 @@ begin
 
   if not TFile.Exists(LPath) then
   begin
-    TSCLog.Instance.Warn(SRes(@SManualNotInstalledFormat, [LPath]), 'MANUAL');
+    TLog.Instance.Warn(SRes(@SManualNotInstalledFormat, [LPath]), 'MANUAL');
     Exit;
   end;
 
-  TSCLog.Instance.Info(SRes(@SManualNoViewerOpenBrowser), 'MANUAL');
+  TLog.Instance.Info(SRes(@SManualNoViewerOpenBrowser), 'MANUAL');
   Winapi.ShellAPI.ShellExecute(0, 'open', PChar(LPath), nil, nil, SW_SHOWNORMAL);
 end;
 
@@ -581,7 +581,7 @@ class procedure TManual.Show(const AAnchor: string);
 begin
   { 주의: 여는 순간을 남긴다 — 「F1 을 눌렀는데 아무 일도 안 난다」를 신고받았을 때
     여기까지 왔는지 아닌지가 갈림길이고, 그것만 알아도 범위가 절반으로 준다. }
-  TSCLog.Instance.Debug(SRes(@SManualOpenFormat, [AAnchor, BaseDir, Lang]), 'MANUAL');
+  TLog.Instance.Debug(SRes(@SManualOpenFormat, [AAnchor, BaseDir, Lang]), 'MANUAL');
 
   var LRequest := Default(TManualRequest);
 
@@ -603,7 +603,7 @@ end;
 
 class procedure TManual.ShowKeyword(const AKeyword: string);
 begin
-  TSCLog.Instance.Debug(SRes(@SManualFindFormat, [AKeyword]), 'MANUAL');
+  TLog.Instance.Debug(SRes(@SManualFindFormat, [AKeyword]), 'MANUAL');
 
   var LRequest := Default(TManualRequest);
 

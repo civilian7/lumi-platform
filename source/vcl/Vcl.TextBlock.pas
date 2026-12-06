@@ -452,7 +452,7 @@ begin
   begin
     if FPlainText <> '' then
     begin
-      TSCLog.Instance.Warn(Format('TTextBlock: 레이아웃 생성 실패(%s %.1fpt, %d자)',
+      TLog.Instance.Warn(Format('TTextBlock: 레이아웃 생성 실패(%s %.1fpt, %d자)',
         [FFontName, FFontSizePt, Length(FPlainText)]), 'D2D');
     end;
 

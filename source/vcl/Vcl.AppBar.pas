@@ -722,7 +722,7 @@ begin
   end
   else
   begin
-    TSCLog.Instance.Warn('AppBar 등록에 실패했습니다(ABM_NEW). 막대가 작업영역을 확보하지 못합니다.', LOG_TAG);
+    TLog.Instance.Warn('AppBar 등록에 실패했습니다(ABM_NEW). 막대가 작업영역을 확보하지 못합니다.', LOG_TAG);
   end;
 end;
 
@@ -976,7 +976,7 @@ begin
     //   상태로 두지 않는다 — 되돌리고 알린다.
     FAutoHide := False;
     FAutoHideRegistered := False;
-    TSCLog.Instance.Warn(Format('자동 숨김 등록이 거부되었습니다(%s 가장자리는 이미 사용 중).',
+    TLog.Instance.Warn(Format('자동 숨김 등록이 거부되었습니다(%s 가장자리는 이미 사용 중).',
       [FEdge.ToString]), LOG_TAG);
     DoAutoHideRejected;
     Exit;
@@ -1163,7 +1163,7 @@ begin
         Exit;
       end;
 
-      TSCLog.Instance.Warn('아이콘 뒤로 붙였으나 창이 보이지 않아 되돌립니다.', LOG_TAG);
+      TLog.Instance.Warn('아이콘 뒤로 붙였으나 창이 보이지 않아 되돌립니다.', LOG_TAG);
       DetachFromDesktop(LScreenRect);
       DoLayerFallback('아이콘 뒤에 붙였지만 창이 보이지 않았습니다.');
       Exit;
@@ -1171,7 +1171,7 @@ begin
 
     // 주의: 비공식 기법이라 Windows 판에 따라 벽지용 WorkerW 가 아예 없다. 조용히 넘어가지 않는다.
     DetachFromDesktop(LScreenRect);
-    TSCLog.Instance.Warn('바탕화면 WorkerW 를 찾지 못해 「항상 맨 뒤」로 되돌립니다.', LOG_TAG);
+    TLog.Instance.Warn('바탕화면 WorkerW 를 찾지 못해 「항상 맨 뒤」로 되돌립니다.', LOG_TAG);
     DoLayerFallback('바탕화면 WorkerW 를 찾지 못했습니다(Windows 판에 따라 없을 수 있습니다).');
     Exit;
   end;

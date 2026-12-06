@@ -239,15 +239,15 @@ procedure ODS(const AFmt: string; const AArgs: array of const); overload;
 
 type
   /// <summary>셸 「열기」 요청의 결과 구분.</summary>
-  TSCShellExecuteStatus = (
+  TShellExecuteStatus = (
     sesOK,
     sesEmptyTarget,
     sesVirtualFolder,
     sesFailed
   );
 
-  /// <summary><c>TSCShellExecuteStatus</c> 를 사람이 읽을 문구로 바꿉니다.</summary>
-  TSCShellExecuteStatusHelper = record helper for TSCShellExecuteStatus
+  /// <summary><c>TShellExecuteStatus</c> 를 사람이 읽을 문구로 바꿉니다.</summary>
+  TShellExecuteStatusHelper = record helper for TShellExecuteStatus
     /// <summary>상태를 설명하는 한 줄 문구를 반환합니다.</summary>
     /// <returns>UI·로그에 그대로 실을 수 있는 문장.</returns>
     function ToString: string;
@@ -257,9 +257,9 @@ type
   ///   <c>SCShellExecute</c> 의 상세 결과. 성공 여부뿐 아니라 <b>왜 실패했는지</b>와
   ///   셸이 돌려준 원시 코드를 함께 담습니다.
   /// </summary>
-  TSCShellExecuteResult = record
+  TShellExecuteResult = record
     /// <summary>결과 구분.</summary>
-    Status: TSCShellExecuteStatus;
+    Status: TShellExecuteStatus;
     /// <summary>
     ///   <c>ShellExecute</c> 가 돌려준 원시 값. 셸을 부르기도 전에 걸러진 경우(빈 대상·가상 폴더)는 0.
     /// </summary>
@@ -304,7 +304,7 @@ function SCShellExecute(const ATarget: string; const AParams: string = '';
 /// <param name="AShowCmd">창 표시 방식(<c>SW_*</c>).</param>
 /// <param name="AOwner">오류 상자의 소유 창.</param>
 /// <returns>열기에 성공했으면 True.</returns>
-function SCShellExecute(const ATarget: string; out AResult: TSCShellExecuteResult;
+function SCShellExecute(const ATarget: string; out AResult: TShellExecuteResult;
   const AParams: string = ''; const ADirectory: string = ''; const AVerb: string = 'open';
   AShowCmd: Integer = SW_SHOWNORMAL; AOwner: HWND = 0): Boolean; overload;
 
@@ -757,8 +757,8 @@ begin
   var LTag, LBody: string;
   ExtractTag(AMsg, LTag, LBody);
   try
-    if TSCLog.Instance <> nil then
-      TSCLog.Instance.Debug(LBody, LTag);
+    if TLog.Instance <> nil then
+      TLog.Instance.Debug(LBody, LTag);
   except
     { 로그 기록 실패는 무시 — 진단용이므로 원본 흐름 방해 금지 }
   end;
@@ -773,7 +773,7 @@ begin
   {$ENDIF}
 end;
 
-function TSCShellExecuteStatusHelper.ToString: string;
+function TShellExecuteStatusHelper.ToString: string;
 begin
   case Self of
     sesOK:
@@ -795,12 +795,12 @@ begin
   end;
 end;
 
-function TSCShellExecuteResult.IsOK: Boolean;
+function TShellExecuteResult.IsOK: Boolean;
 begin
   Result := Status = sesOK;
 end;
 
-function TSCShellExecuteResult.ToString: string;
+function TShellExecuteResult.ToString: string;
 begin
   Result := Status.ToString;
   if Status = sesFailed then
@@ -813,12 +813,12 @@ function SCShellExecute(const ATarget: string; const AParams: string;
   const ADirectory: string; const AVerb: string;
   AShowCmd: Integer; AOwner: HWND): Boolean;
 var
-  LResult: TSCShellExecuteResult;
+  LResult: TShellExecuteResult;
 begin
   Result := SCShellExecute(ATarget, LResult, AParams, ADirectory, AVerb, AShowCmd, AOwner);
 end;
 
-function SCShellExecute(const ATarget: string; out AResult: TSCShellExecuteResult;
+function SCShellExecute(const ATarget: string; out AResult: TShellExecuteResult;
   const AParams: string; const ADirectory: string; const AVerb: string;
   AShowCmd: Integer; AOwner: HWND): Boolean;
 

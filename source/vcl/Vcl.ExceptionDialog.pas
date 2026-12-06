@@ -955,7 +955,7 @@ begin
     // 라우터는 E.StackTrace 만 로그에 남기므로, 채워 넣은 스택은 여기서 따로 남겨야 로그에 남는다.
     if LFullStack <> '' then
     begin
-      TSCLog.Instance.Error('StackTrace: ' + LFullStack, 'EXC');
+      TLog.Instance.Error('StackTrace: ' + LFullStack, 'EXC');
     end;
   end;
 

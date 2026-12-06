@@ -1337,7 +1337,7 @@ begin
   try
     if not LCanvas.BeginDraw then
     begin
-      TSCLog.Instance.Warn(SRes(@SPrintPageRenderFailedBeginDrawRejected), 'PRINT');
+      TLog.Instance.Warn(SRes(@SPrintPageRenderFailedBeginDrawRejected), 'PRINT');
 
       Exit;
     end;
@@ -1411,7 +1411,7 @@ begin
     등록하므로, 그 밖의 모든 경우가 여기로 떨어진다. }
   if not Assigned(FAuthority) then
   begin
-    TSCLog.Instance.Info(SRes(@SPrintNoPermissionProviderUnverified), 'PRINT');
+    TLog.Instance.Info(SRes(@SPrintNoPermissionProviderUnverified), 'PRINT');
     Result := False;
 
     Exit;
@@ -1423,7 +1423,7 @@ begin
 
     if not FGrantResult then
     begin
-      TSCLog.Instance.Warn(SRes(@SPrintPermissionDeniedFormat, [LGrant.Reason]), 'PRINT');
+      TLog.Instance.Warn(SRes(@SPrintPermissionDeniedFormat, [LGrant.Reason]), 'PRINT');
     end;
   except
     on E: Exception do
@@ -1431,7 +1431,7 @@ begin
       { 주의: 권한 서버가 죽었을 때 통과시키지 않는다 — 그것이 곧 우회 수단이 된다.
         예외는 삼키되(인쇄 자체는 계속된다) 반드시 남긴다. }
       FGrantResult := False;
-      TSCLog.Instance.Error(SRes(@SPrintPermissionQueryFailedFormat, [E.ClassName, E.Message]), 'PRINT');
+      TLog.Instance.Error(SRes(@SPrintPermissionQueryFailedFormat, [E.ClassName, E.Message]), 'PRINT');
     end;
   end;
 
@@ -1449,7 +1449,7 @@ begin
 
   if not FPolicyWatermark.IsEmpty then
   begin
-    TSCLog.Instance.Info(SRes(@SPrintPolicyWatermarkSetFormat, [FPolicyWatermark.Text]), 'PRINT');
+    TLog.Instance.Info(SRes(@SPrintPolicyWatermarkSetFormat, [FPolicyWatermark.Text]), 'PRINT');
   end;
 end;
 
@@ -1478,7 +1478,7 @@ begin
     조용히 넘기지 않는다(왜 '초안' 이 안 찍혔는지 추적할 수 있어야 한다). }
   if not AOptions.Watermark.IsEmpty then
   begin
-    TSCLog.Instance.Warn(SRes(@SPrintPolicyWatermarkOverridesJobFormat, [FPolicyWatermark.Text, AOptions.Watermark.Text]), 'PRINT');
+    TLog.Instance.Warn(SRes(@SPrintPolicyWatermarkOverridesJobFormat, [FPolicyWatermark.Text, AOptions.Watermark.Text]), 'PRINT');
   end;
 
   Result := FPolicyWatermark;
@@ -1785,7 +1785,7 @@ begin
 
   if LD3D = nil then
   begin
-    TSCLog.Instance.Warn('D3D11 디바이스 생성 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
+    TLog.Instance.Warn('D3D11 디바이스 생성 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
 
     Exit;
   end;
@@ -1793,7 +1793,7 @@ begin
   var LDxgi: IDXGIDevice;
   if not Supports(LD3D, IDXGIDevice, LDxgi) then
   begin
-    TSCLog.Instance.Warn('IDXGIDevice 질의 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
+    TLog.Instance.Warn('IDXGIDevice 질의 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
 
     Exit;
   end;
@@ -1802,14 +1802,14 @@ begin
   var LFactory1: ID2D1Factory1;
   if not Supports(TD2DCanvas.D2DFactory, ID2D1Factory1, LFactory1) then
   begin
-    TSCLog.Instance.Warn('ID2D1Factory1 질의 실패 — D2D 1.1 미지원 환경', 'PRINT');
+    TLog.Instance.Warn('ID2D1Factory1 질의 실패 — D2D 1.1 미지원 환경', 'PRINT');
 
     Exit;
   end;
 
   if not Succeeded(LFactory1.CreateDevice(LDxgi, Result)) then
   begin
-    TSCLog.Instance.Warn('ID2D1Device 생성 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
+    TLog.Instance.Warn('ID2D1Device 생성 실패 — 벡터 인쇄를 쓸 수 없다', 'PRINT');
     Result := nil;
   end;
 end;
@@ -1829,7 +1829,7 @@ begin
       <u>언제나 등록돼 있다</u> — 여기까지 왔다면 까닭은 다른 데 있다(세션 0 서비스,
       WDDM 없는 원격 세션, 스풀러 정지 등). 메시지에 OS 버전을 적으면 읽는 사람을
       엉뚱한 곳으로 보낸다. }
-    TSCLog.Instance.Warn('IPrintDocumentPackageTargetFactory 를 만들지 못했습니다 — 벡터(XPS) 인쇄를 건너뜁니다.', 'PRINT');
+    TLog.Instance.Warn('IPrintDocumentPackageTargetFactory 를 만들지 못했습니다 — 벡터(XPS) 인쇄를 건너뜁니다.', 'PRINT');
 
     Exit;
   end;
@@ -1840,7 +1840,7 @@ begin
     if not Succeeded(SHCreateStreamOnFileW(PWideChar(AFileName),
       STGM_CREATE or STGM_WRITE or STGM_SHARE_EXCLUSIVE, LOutStream)) then
     begin
-      TSCLog.Instance.Error(Format('XPS 출력 파일을 열 수 없다: %s', [AFileName]), 'PRINT');
+      TLog.Instance.Error(Format('XPS 출력 파일을 열 수 없다: %s', [AFileName]), 'PRINT');
 
       Exit;
     end;
@@ -1852,7 +1852,7 @@ begin
 
   if not Result then
   begin
-    TSCLog.Instance.Error(Format('인쇄 패키지 타깃 생성 실패 (프린터: %s)', [APrinterName]), 'PRINT');
+    TLog.Instance.Error(Format('인쇄 패키지 타깃 생성 실패 (프린터: %s)', [APrinterName]), 'PRINT');
   end;
 end;
 
@@ -1912,7 +1912,7 @@ begin
   if not Succeeded(LDevice.CreatePrintControl(PrintWicFactory, LTarget,
     @LProps, LPrintControl)) then
   begin
-    TSCLog.Instance.Error('ID2D1PrintControl 생성 실패', 'PRINT');
+    TLog.Instance.Error('ID2D1PrintControl 생성 실패', 'PRINT');
 
     Exit;
   end;
@@ -1920,7 +1920,7 @@ begin
   var LContext: ID2D1DeviceContext;
   if not Succeeded(LDevice.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, LContext)) then
   begin
-    TSCLog.Instance.Error('인쇄용 ID2D1DeviceContext 생성 실패', 'PRINT');
+    TLog.Instance.Error('인쇄용 ID2D1DeviceContext 생성 실패', 'PRINT');
 
     Exit;
   end;
@@ -1952,7 +1952,7 @@ begin
       var LCommands: ID2D1CommandList;
       if not Succeeded(LContext.CreateCommandList(LCommands)) then
       begin
-        TSCLog.Instance.Error(Format('%d 페이지 커맨드 리스트 생성 실패', [I]), 'PRINT');
+        TLog.Instance.Error(Format('%d 페이지 커맨드 리스트 생성 실패', [I]), 'PRINT');
 
         Break;
       end;
@@ -1987,7 +1987,7 @@ begin
 
       if not Succeeded(LPrintControl.AddPage(LCommands, LSize, nil)) then
       begin
-        TSCLog.Instance.Error(Format('%d 페이지 추가 실패', [I]), 'PRINT');
+        TLog.Instance.Error(Format('%d 페이지 추가 실패', [I]), 'PRINT');
 
         Break;
       end;
@@ -2000,7 +2000,7 @@ begin
 
   if not Succeeded(LPrintControl.Close) then
   begin
-    TSCLog.Instance.Error('인쇄 패키지 마무리(Close) 실패 — 출력이 불완전할 수 있다', 'PRINT');
+    TLog.Instance.Error('인쇄 패키지 마무리(Close) 실패 — 출력이 불완전할 수 있다', 'PRINT');
   end;
 end;
 
@@ -2023,7 +2023,7 @@ begin
 
   if LName = '' then
   begin
-    TSCLog.Instance.Warn('기본 프린터를 찾을 수 없다 — 벡터 인쇄를 건너뛴다', 'PRINT');
+    TLog.Instance.Warn('기본 프린터를 찾을 수 없다 — 벡터 인쇄를 건너뛴다', 'PRINT');
 
     Exit(0);
   end;
@@ -2063,7 +2063,7 @@ initialization
   { Vcl.Printers }
 
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
-  TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.InstallFallbackAt(pfnDliFailureHook);
   { 주의: 방향을 뒤집어 등록한다 — Vcl.Printers 가 이 유닛을 uses 하면 순환이 된다.
     이 유닛이 링크되기만 하면 라이브러리 전체의 인쇄가 벡터 우선이 된다. }
   TPrintJob.RegisterVectorBackend(VectorPrintBackend);
@@ -2072,7 +2072,7 @@ initialization
 finalization
   { Vcl.Printers }
 
-  TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
   TPrintJob.RegisterVectorBackend(nil);
 
   { Vcl.Printers }

@@ -2702,7 +2702,7 @@ begin
       begin
         // 읽기 실패를 삼키면 호출자가 "빈 파일"과 "손상/읽기불가"를 구분할 수 없으므로
         // 릴리스에서도 보이도록 로깅 후 예외를 다시 던진다.
-        TSCLog.Instance.Error(SRes(@SYamlReadFileFailed, [AFileName, E.ClassName, E.Message]), 'Yaml');
+        TLog.Instance.Error(SRes(@SYamlReadFileFailed, [AFileName, E.ClassName, E.Message]), 'Yaml');
         raise;
       end;
     end;

@@ -1451,7 +1451,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(Format('완료 콜백에서 예외: %s: %s', [E.ClassName, E.Message]), LOG_TAG);
+      TLog.Instance.Error(Format('완료 콜백에서 예외: %s: %s', [E.ClassName, E.Message]), LOG_TAG);
     end;
   end;
 end;
@@ -1660,7 +1660,7 @@ begin
         var LId := TJsonRpcId.ReadFrom(LNode);
         if LId.IsNone then
         begin
-          TSCLog.Instance.Warn('배치 응답에 id 가 없는 항목이 있어 버립니다.', LOG_TAG);
+          TLog.Instance.Warn('배치 응답에 id 가 없는 항목이 있어 버립니다.', LOG_TAG);
 
           Continue;
         end;

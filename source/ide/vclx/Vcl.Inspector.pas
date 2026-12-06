@@ -1257,7 +1257,7 @@ begin
   begin
     // 주의: 조용히 원복만 하면 사용자는 "입력이 씹혔나?" 하고 같은 값을 반복 입력하게 된다.
     //   재진입 위험이 있는 모달 대신 힌트 버블(비모달, 일정 시간 후 자동 소멸)로 알린다.
-    TSCLog.Instance.Warn(Format('값 변환 실패: %s = "%s"', [LItem.QualifiedName, LText]), 'Inspector');
+    TLog.Instance.Warn(Format('값 변환 실패: %s = "%s"', [LItem.QualifiedName, LText]), 'Inspector');
     ShowEditError(LItem, Format('"%s" 값을 적용할 수 없습니다.', [LText]));
     Invalidate;
     Exit;

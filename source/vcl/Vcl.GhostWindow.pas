@@ -216,7 +216,7 @@ begin
   if (FDib = 0) or (LBits = nil) then
   begin
     FDib := 0;
-    TSCLog.Instance.Warn(SRes(@SGhostWindowCreateDIBFailed), 'UI');
+    TLog.Instance.Warn(SRes(@SGhostWindowCreateDIBFailed), 'UI');
     Result := False;
     Exit;
   end;
@@ -226,7 +226,7 @@ begin
   begin
     DeleteObject(FDib);
     FDib := 0;
-    TSCLog.Instance.Warn(SRes(@SGhostWindowCreateDCFailed), 'UI');
+    TLog.Instance.Warn(SRes(@SGhostWindowCreateDCFailed), 'UI');
     Result := False;
     Exit;
   end;
@@ -275,7 +275,7 @@ begin
   Result := FWnd <> 0;
   if not Result then
   begin
-    TSCLog.Instance.Warn(SRes(@SGhostWindowCreateWindowFailed), 'UI');
+    TLog.Instance.Warn(SRes(@SGhostWindowCreateWindowFailed), 'UI');
   end;
 end;
 

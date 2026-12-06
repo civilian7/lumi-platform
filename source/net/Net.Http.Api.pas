@@ -24,12 +24,12 @@ type
   /// <summary>
   ///   HTTP 응답 콜백 (DLL 워커 스레드에서 호출됨, 응답 완료 시 1회)
   /// </summary>
-  TSCHTTPResponseCallback = procedure(AStatusCode: Integer; ABody: PWideChar; ABodyLen: Integer; AHeaders: PWideChar; AError: PWideChar; AUserData: Pointer); stdcall;
+  THTTPResponseCallback = procedure(AStatusCode: Integer; ABody: PWideChar; ABodyLen: Integer; AHeaders: PWideChar; AError: PWideChar; AUserData: Pointer); stdcall;
 
 /// <summary>
 ///   비동기 HTTP 요청 (GET/POST/PUT/PATCH/DELETE)
 /// </summary>
-function SCHTTP_Request(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+function SCHTTP_Request(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 
 /// <summary>
 ///   타임아웃 설정 (0=연결, 1=전송, 2=수신, 밀리초)
@@ -62,7 +62,7 @@ type
   /// <summary>
   ///   다운로드 진행률 콜백
   /// </summary>
-  TSCHTTPProgressCallback = procedure(
+  THTTPProgressCallback = procedure(
     ABytesReceived: Int64;
     ATotalBytes: Int64;
     AUserData: Pointer
@@ -71,7 +71,7 @@ type
   /// <summary>
   ///   다운로드 완료 콜백
   /// </summary>
-  TSCHTTPDownloadCallback = procedure(
+  THTTPDownloadCallback = procedure(
     AStatusCode: Integer;
     AFilePath: PWideChar;
     AError: PWideChar;
@@ -85,8 +85,8 @@ function SCHTTP_Download(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ADestPath: PWideChar;
-  ACallback: TSCHTTPDownloadCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPDownloadCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 {$ENDREGION}
@@ -137,7 +137,7 @@ type
   ///   응답 body chunk 콜백. AData=nil/ALen=0 은 끝 마커.
   ///     반환 0=계속, 비0=중단.
   /// </summary>
-  TSCHTTPBodyChunkCallback = function(AData: Pointer; ALen: Integer;
+  THTTPBodyChunkCallback = function(AData: Pointer; ALen: Integer;
     AUserData: Pointer): Integer; stdcall;
 
 /// <summary>
@@ -151,7 +151,7 @@ function SCHTTP_RequestSyncStream(
   AHeaders: PWideChar;
   ABody: Pointer;
   ABodyLen: Integer;
-  AChunkCb: TSCHTTPBodyChunkCallback;
+  AChunkCb: THTTPBodyChunkCallback;
   AUserData: Pointer;
   AOutHeaders: PPWideChar
 ): Integer; stdcall;
@@ -162,7 +162,7 @@ type
   /// <summary>
   ///   바이너리 응답 콜백
   /// </summary>
-  TSCHTTPBinaryCallback = procedure(
+  THTTPBinaryCallback = procedure(
     AStatusCode: Integer;
     AData: Pointer;
     ADataLen: Integer;
@@ -179,7 +179,7 @@ function SCHTTP_RequestBinary(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPBinaryCallback;
+  ACallback: THTTPBinaryCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 {$ENDREGION}
@@ -203,8 +203,8 @@ function SCHTTP_Upload(
   AFields: PWideChar;
   AFilePart: PWideChar;
   AFilePath: PWideChar;
-  ACallback: TSCHTTPResponseCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPResponseCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -234,7 +234,7 @@ type
   /// <summary>
   ///   SSE 스트리밍 콜백 (줄 단위, DLL 워커 스레드에서 호출됨)
   /// </summary>
-  TSCHTTPStreamCallback = procedure(
+  THTTPStreamCallback = procedure(
     AChunk: PWideChar;
     ADone: Integer;
     AError: PWideChar;
@@ -249,7 +249,7 @@ function SCHTTP_RequestStream(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -260,7 +260,7 @@ function SCHTTP_PostStream(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 {$ENDREGION}
@@ -275,9 +275,9 @@ type
   /// </param>
   /// <remarks>
   ///   주의: 구형 계약이다 — <c>AMsgType=1</c>(binary) 도 UTF-8 로 디코드된 UTF-16 으로 오므로
-  ///   0x80~0xFF 바이트가 U+FFFD 로 무너진다. 새 코드는 <c>TSCHTTPWSCallbackEx</c> 를 쓴다.
+  ///   0x80~0xFF 바이트가 U+FFFD 로 무너진다. 새 코드는 <c>THTTPWSCallbackEx</c> 를 쓴다.
   /// </remarks>
-  TSCHTTPWSCallback = procedure(
+  THTTPWSCallback = procedure(
     AData: PWideChar;
     ADataLen: Integer;
     AMsgType: Integer;
@@ -306,7 +306,7 @@ type
   /// </param>
   /// <param name="AText">OPEN=서브프로토콜, CLOSE=사유, ERROR=메시지</param>
   /// <param name="AUserData">호출자 컨텍스트</param>
-  TSCHTTPWSCallbackEx = procedure(
+  THTTPWSCallbackEx = procedure(
     AEvt: Integer;
     AData: Pointer;
     ADataLen: Integer;
@@ -321,7 +321,7 @@ type
 function SCHTTP_WSConnect(
   AUrl: PWideChar;
   AHeaders: PWideChar;
-  ACallback: TSCHTTPWSCallback;
+  ACallback: THTTPWSCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -333,7 +333,7 @@ function SCHTTP_WSConnectEx(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   AProtocols: PWideChar;
-  ACallback: TSCHTTPWSCallbackEx;
+  ACallback: THTTPWSCallbackEx;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -396,7 +396,7 @@ procedure SCHTTP_FormAddField(AForm: HSCFormData; AName, AValue: PWideChar); std
 function SCHTTP_FormEncode(AForm: HSCFormData): PWideChar; stdcall;
 /// <summary>폼 데이터를 POST 로 비동기 전송한다. 응답은 ACallback 으로 받는다.</summary>
 function SCHTTP_FormPost(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 /// <summary>폼 데이터를 POST 로 보내고 응답까지 블로킹한다.</summary>
 function SCHTTP_FormPostSync(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
@@ -419,7 +419,7 @@ procedure SCHTTP_MultipartAddBuffer(AMP: HSCMultipart; AName, AFileName: PWideCh
   AData: Pointer; ADataLen: Integer; AContentType: PWideChar); stdcall;
 /// <summary>multipart 를 POST 로 비동기 전송한다. 응답은 ACallback, 진행률은 AProgressCb 로 받는다.</summary>
 function SCHTTP_MultipartSend(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPResponseCallback; AProgressCb: THTTPProgressCallback;
   AUserData: Pointer): Integer; stdcall;
 /// <summary>multipart 를 POST 로 보내고 응답까지 블로킹한다.</summary>
 function SCHTTP_MultipartSendSync(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
@@ -452,7 +452,7 @@ procedure SCHTTP_SetProxyBypass(ABypass: PWideChar); stdcall;
 /// <summary>비동기 binary 요청. 본문과 응답 모두 raw bytes 이며 UTF-16 변환을 하지 않는다.</summary>
 function SCHTTP_RequestBinaryBody(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 /// <summary>동기 binary 요청. 본문과 응답 모두 raw bytes 이며 응답까지 블로킹한다.</summary>
 function SCHTTP_RequestBinaryBodySync(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
@@ -497,52 +497,52 @@ begin
 end;
 
 type
-  TSCHTTP_RequestProc = function(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  THTTP_RequestProc = function(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 
-function SCHTTP_Request(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+function SCHTTP_Request(AMethod: PWideChar; AUrl: PWideChar; AHeaders: PWideChar; ABody: PWideChar; ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestProc(Bound(SCHttpDll, 'SCHTTP_Request'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
+  Result := THTTP_RequestProc(Bound(SCHttpDll, 'SCHTTP_Request'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_SetTimeoutProc = procedure(AType: Integer; AMilliseconds: Integer); stdcall;
+  THTTP_SetTimeoutProc = procedure(AType: Integer; AMilliseconds: Integer); stdcall;
 
 procedure SCHTTP_SetTimeout(AType: Integer; AMilliseconds: Integer); stdcall;
 begin
-  TSCHTTP_SetTimeoutProc(Bound(SCHttpDll, 'SCHTTP_SetTimeout'))(AType, AMilliseconds);
+  THTTP_SetTimeoutProc(Bound(SCHttpDll, 'SCHTTP_SetTimeout'))(AType, AMilliseconds);
 end;
 
 type
-  TSCHTTP_CancelProc = procedure(ARequestId: Integer); stdcall;
+  THTTP_CancelProc = procedure(ARequestId: Integer); stdcall;
 
 procedure SCHTTP_Cancel(ARequestId: Integer); stdcall;
 begin
-  TSCHTTP_CancelProc(Bound(SCHttpDll, 'SCHTTP_Cancel'))(ARequestId);
+  THTTP_CancelProc(Bound(SCHttpDll, 'SCHTTP_Cancel'))(ARequestId);
 end;
 
 type
-  TSCHTTP_SetOptionsProc = procedure(AFlags: Integer); stdcall;
+  THTTP_SetOptionsProc = procedure(AFlags: Integer); stdcall;
 
 procedure SCHTTP_SetOptions(AFlags: Integer); stdcall;
 begin
-  TSCHTTP_SetOptionsProc(Bound(SCHttpDll, 'SCHTTP_SetOptions'))(AFlags);
+  THTTP_SetOptionsProc(Bound(SCHttpDll, 'SCHTTP_SetOptions'))(AFlags);
 end;
 
 type
-  TSCHTTP_SetUserAgentProc = procedure(AUserAgent: PWideChar); stdcall;
+  THTTP_SetUserAgentProc = procedure(AUserAgent: PWideChar); stdcall;
 
 procedure SCHTTP_SetUserAgent(AUserAgent: PWideChar); stdcall;
 begin
-  TSCHTTP_SetUserAgentProc(Bound(SCHttpDll, 'SCHTTP_SetUserAgent'))(AUserAgent);
+  THTTP_SetUserAgentProc(Bound(SCHttpDll, 'SCHTTP_SetUserAgent'))(AUserAgent);
 end;
 
 type
-  TSCHTTP_DownloadProc = function(
+  THTTP_DownloadProc = function(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ADestPath: PWideChar;
-  ACallback: TSCHTTPDownloadCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPDownloadCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -550,16 +550,16 @@ function SCHTTP_Download(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ADestPath: PWideChar;
-  ACallback: TSCHTTPDownloadCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPDownloadCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_DownloadProc(Bound(SCHttpDll, 'SCHTTP_Download'))(AUrl, AHeaders, ADestPath, ACallback, AProgressCb, AUserData);
+  Result := THTTP_DownloadProc(Bound(SCHttpDll, 'SCHTTP_Download'))(AUrl, AHeaders, ADestPath, ACallback, AProgressCb, AUserData);
 end;
 
 type
-  TSCHTTP_RequestSyncProc = function(
+  THTTP_RequestSyncProc = function(
   AMethod: PWideChar;
   AUrl: PWideChar;
   AHeaders: PWideChar;
@@ -579,19 +579,19 @@ function SCHTTP_RequestSync(
   AOutHeaders: PPWideChar
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestSyncProc(Bound(SCHttpDll, 'SCHTTP_RequestSync'))(AMethod, AUrl, AHeaders, ABody, AOutBody, AOutBodyLen, AOutHeaders);
+  Result := THTTP_RequestSyncProc(Bound(SCHttpDll, 'SCHTTP_RequestSync'))(AMethod, AUrl, AHeaders, ABody, AOutBody, AOutBodyLen, AOutHeaders);
 end;
 
 type
-  TSCHTTP_FreeProc = procedure(APtr: Pointer); stdcall;
+  THTTP_FreeProc = procedure(APtr: Pointer); stdcall;
 
 procedure SCHTTP_Free(APtr: Pointer); stdcall;
 begin
-  TSCHTTP_FreeProc(Bound(SCHttpDll, 'SCHTTP_Free'))(APtr);
+  THTTP_FreeProc(Bound(SCHttpDll, 'SCHTTP_Free'))(APtr);
 end;
 
 type
-  TSCHTTP_RequestSyncBinaryProc = function(
+  THTTP_RequestSyncBinaryProc = function(
   AMethod: PWideChar;
   AUrl: PWideChar;
   AHeaders: PWideChar;
@@ -613,17 +613,17 @@ function SCHTTP_RequestSyncBinary(
   AOutHeaders: PPWideChar
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestSyncBinaryProc(Bound(SCHttpDll, 'SCHTTP_RequestSyncBinary'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AOutBody, AOutBodyLen, AOutHeaders);
+  Result := THTTP_RequestSyncBinaryProc(Bound(SCHttpDll, 'SCHTTP_RequestSyncBinary'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AOutBody, AOutBodyLen, AOutHeaders);
 end;
 
 type
-  TSCHTTP_RequestSyncStreamProc = function(
+  THTTP_RequestSyncStreamProc = function(
   AMethod: PWideChar;
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: Pointer;
   ABodyLen: Integer;
-  AChunkCb: TSCHTTPBodyChunkCallback;
+  AChunkCb: THTTPBodyChunkCallback;
   AUserData: Pointer;
   AOutHeaders: PPWideChar
 ): Integer; stdcall;
@@ -634,21 +634,21 @@ function SCHTTP_RequestSyncStream(
   AHeaders: PWideChar;
   ABody: Pointer;
   ABodyLen: Integer;
-  AChunkCb: TSCHTTPBodyChunkCallback;
+  AChunkCb: THTTPBodyChunkCallback;
   AUserData: Pointer;
   AOutHeaders: PPWideChar
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestSyncStreamProc(Bound(SCHttpDll, 'SCHTTP_RequestSyncStream'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AChunkCb, AUserData, AOutHeaders);
+  Result := THTTP_RequestSyncStreamProc(Bound(SCHttpDll, 'SCHTTP_RequestSyncStream'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AChunkCb, AUserData, AOutHeaders);
 end;
 
 type
-  TSCHTTP_RequestBinaryProc = function(
+  THTTP_RequestBinaryProc = function(
   AMethod: PWideChar;
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPBinaryCallback;
+  ACallback: THTTPBinaryCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -657,22 +657,22 @@ function SCHTTP_RequestBinary(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPBinaryCallback;
+  ACallback: THTTPBinaryCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestBinaryProc(Bound(SCHttpDll, 'SCHTTP_RequestBinary'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
+  Result := THTTP_RequestBinaryProc(Bound(SCHttpDll, 'SCHTTP_RequestBinary'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_UploadProc = function(
+  THTTP_UploadProc = function(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   AFields: PWideChar;
   AFilePart: PWideChar;
   AFilePath: PWideChar;
-  ACallback: TSCHTTPResponseCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPResponseCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -682,37 +682,37 @@ function SCHTTP_Upload(
   AFields: PWideChar;
   AFilePart: PWideChar;
   AFilePath: PWideChar;
-  ACallback: TSCHTTPResponseCallback;
-  AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPResponseCallback;
+  AProgressCb: THTTPProgressCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_UploadProc(Bound(SCHttpDll, 'SCHTTP_Upload'))(AUrl, AHeaders, AFields, AFilePart, AFilePath, ACallback, AProgressCb, AUserData);
+  Result := THTTP_UploadProc(Bound(SCHttpDll, 'SCHTTP_Upload'))(AUrl, AHeaders, AFields, AFilePart, AFilePath, ACallback, AProgressCb, AUserData);
 end;
 
 type
-  TSCHTTP_InitProc = procedure; stdcall;
+  THTTP_InitProc = procedure; stdcall;
 
 procedure SCHTTP_Init; stdcall;
 begin
-  TSCHTTP_InitProc(Bound(SCHttpDll, 'SCHTTP_Init'))();
+  THTTP_InitProc(Bound(SCHttpDll, 'SCHTTP_Init'))();
 end;
 
 type
-  TSCHTTP_CleanupProc = procedure; stdcall;
+  THTTP_CleanupProc = procedure; stdcall;
 
 procedure SCHTTP_Cleanup; stdcall;
 begin
-  TSCHTTP_CleanupProc(Bound(SCHttpDll, 'SCHTTP_Cleanup'))();
+  THTTP_CleanupProc(Bound(SCHttpDll, 'SCHTTP_Cleanup'))();
 end;
 
 type
-  TSCHTTP_RequestStreamProc = function(
+  THTTP_RequestStreamProc = function(
   AMethod: PWideChar;
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -721,19 +721,19 @@ function SCHTTP_RequestStream(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestStreamProc(Bound(SCHttpDll, 'SCHTTP_RequestStream'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
+  Result := THTTP_RequestStreamProc(Bound(SCHttpDll, 'SCHTTP_RequestStream'))(AMethod, AUrl, AHeaders, ABody, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_PostStreamProc = function(
+  THTTP_PostStreamProc = function(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -741,37 +741,37 @@ function SCHTTP_PostStream(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   ABody: PWideChar;
-  ACallback: TSCHTTPStreamCallback;
+  ACallback: THTTPStreamCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_PostStreamProc(Bound(SCHttpDll, 'SCHTTP_PostStream'))(AUrl, AHeaders, ABody, ACallback, AUserData);
+  Result := THTTP_PostStreamProc(Bound(SCHttpDll, 'SCHTTP_PostStream'))(AUrl, AHeaders, ABody, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_WSConnectProc = function(
+  THTTP_WSConnectProc = function(
   AUrl: PWideChar;
   AHeaders: PWideChar;
-  ACallback: TSCHTTPWSCallback;
+  ACallback: THTTPWSCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 
 function SCHTTP_WSConnect(
   AUrl: PWideChar;
   AHeaders: PWideChar;
-  ACallback: TSCHTTPWSCallback;
+  ACallback: THTTPWSCallback;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_WSConnectProc(Bound(SCHttpDll, 'SCHTTP_WSConnect'))(AUrl, AHeaders, ACallback, AUserData);
+  Result := THTTP_WSConnectProc(Bound(SCHttpDll, 'SCHTTP_WSConnect'))(AUrl, AHeaders, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_WSConnectExProc = function(
+  THTTP_WSConnectExProc = function(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   AProtocols: PWideChar;
-  ACallback: TSCHTTPWSCallbackEx;
+  ACallback: THTTPWSCallbackEx;
   AUserData: Pointer
 ): Integer; stdcall;
 
@@ -779,15 +779,15 @@ function SCHTTP_WSConnectEx(
   AUrl: PWideChar;
   AHeaders: PWideChar;
   AProtocols: PWideChar;
-  ACallback: TSCHTTPWSCallbackEx;
+  ACallback: THTTPWSCallbackEx;
   AUserData: Pointer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_WSConnectExProc(Bound(SCHttpDll, 'SCHTTP_WSConnectEx'))(AUrl, AHeaders, AProtocols, ACallback, AUserData);
+  Result := THTTP_WSConnectExProc(Bound(SCHttpDll, 'SCHTTP_WSConnectEx'))(AUrl, AHeaders, AProtocols, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_WSSendProc = function(
+  THTTP_WSSendProc = function(
   AConnectionId: Integer;
   AMessage: PWideChar
 ): Integer; stdcall;
@@ -797,11 +797,11 @@ function SCHTTP_WSSend(
   AMessage: PWideChar
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_WSSendProc(Bound(SCHttpDll, 'SCHTTP_WSSend'))(AConnectionId, AMessage);
+  Result := THTTP_WSSendProc(Bound(SCHttpDll, 'SCHTTP_WSSend'))(AConnectionId, AMessage);
 end;
 
 type
-  TSCHTTP_WSSendBinaryProc = function(
+  THTTP_WSSendBinaryProc = function(
   AConnectionId: Integer;
   AData: Pointer;
   ADataLen: Integer
@@ -813,227 +813,227 @@ function SCHTTP_WSSendBinary(
   ADataLen: Integer
 ): Integer; stdcall;
 begin
-  Result := TSCHTTP_WSSendBinaryProc(Bound(SCHttpDll, 'SCHTTP_WSSendBinary'))(AConnectionId, AData, ADataLen);
+  Result := THTTP_WSSendBinaryProc(Bound(SCHttpDll, 'SCHTTP_WSSendBinary'))(AConnectionId, AData, ADataLen);
 end;
 
 type
-  TSCHTTP_WSCloseProc = procedure(AConnectionId: Integer); stdcall;
+  THTTP_WSCloseProc = procedure(AConnectionId: Integer); stdcall;
 
 procedure SCHTTP_WSClose(AConnectionId: Integer); stdcall;
 begin
-  TSCHTTP_WSCloseProc(Bound(SCHttpDll, 'SCHTTP_WSClose'))(AConnectionId);
+  THTTP_WSCloseProc(Bound(SCHttpDll, 'SCHTTP_WSClose'))(AConnectionId);
 end;
 
 type
-  TSCHTTP_WSCloseExProc = procedure(AConnectionId: Integer; ACode: Integer; AReason: PWideChar); stdcall;
+  THTTP_WSCloseExProc = procedure(AConnectionId: Integer; ACode: Integer; AReason: PWideChar); stdcall;
 
 procedure SCHTTP_WSCloseEx(AConnectionId: Integer; ACode: Integer; AReason: PWideChar); stdcall;
 begin
-  TSCHTTP_WSCloseExProc(Bound(SCHttpDll, 'SCHTTP_WSCloseEx'))(AConnectionId, ACode, AReason);
+  THTTP_WSCloseExProc(Bound(SCHttpDll, 'SCHTTP_WSCloseEx'))(AConnectionId, ACode, AReason);
 end;
 
 type
-  TSCHTTP_UrlEncodeProc = function(AValue: PWideChar): PWideChar; stdcall;
+  THTTP_UrlEncodeProc = function(AValue: PWideChar): PWideChar; stdcall;
 
 function SCHTTP_UrlEncode(AValue: PWideChar): PWideChar; stdcall;
 begin
-  Result := TSCHTTP_UrlEncodeProc(Bound(SCHttpDll, 'SCHTTP_UrlEncode'))(AValue);
+  Result := THTTP_UrlEncodeProc(Bound(SCHttpDll, 'SCHTTP_UrlEncode'))(AValue);
 end;
 
 type
-  TSCHTTP_UrlDecodeProc = function(AValue: PWideChar): PWideChar; stdcall;
+  THTTP_UrlDecodeProc = function(AValue: PWideChar): PWideChar; stdcall;
 
 function SCHTTP_UrlDecode(AValue: PWideChar): PWideChar; stdcall;
 begin
-  Result := TSCHTTP_UrlDecodeProc(Bound(SCHttpDll, 'SCHTTP_UrlDecode'))(AValue);
+  Result := THTTP_UrlDecodeProc(Bound(SCHttpDll, 'SCHTTP_UrlDecode'))(AValue);
 end;
 
 type
-  TSCHTTP_FormCreateProc = function: HSCFormData; stdcall;
+  THTTP_FormCreateProc = function: HSCFormData; stdcall;
 
 function SCHTTP_FormCreate: HSCFormData; stdcall;
 begin
-  Result := TSCHTTP_FormCreateProc(Bound(SCHttpDll, 'SCHTTP_FormCreate'))();
+  Result := THTTP_FormCreateProc(Bound(SCHttpDll, 'SCHTTP_FormCreate'))();
 end;
 
 type
-  TSCHTTP_FormAddFieldProc = procedure(AForm: HSCFormData; AName, AValue: PWideChar); stdcall;
+  THTTP_FormAddFieldProc = procedure(AForm: HSCFormData; AName, AValue: PWideChar); stdcall;
 
 procedure SCHTTP_FormAddField(AForm: HSCFormData; AName, AValue: PWideChar); stdcall;
 begin
-  TSCHTTP_FormAddFieldProc(Bound(SCHttpDll, 'SCHTTP_FormAddField'))(AForm, AName, AValue);
+  THTTP_FormAddFieldProc(Bound(SCHttpDll, 'SCHTTP_FormAddField'))(AForm, AName, AValue);
 end;
 
 type
-  TSCHTTP_FormEncodeProc = function(AForm: HSCFormData): PWideChar; stdcall;
+  THTTP_FormEncodeProc = function(AForm: HSCFormData): PWideChar; stdcall;
 
 function SCHTTP_FormEncode(AForm: HSCFormData): PWideChar; stdcall;
 begin
-  Result := TSCHTTP_FormEncodeProc(Bound(SCHttpDll, 'SCHTTP_FormEncode'))(AForm);
+  Result := THTTP_FormEncodeProc(Bound(SCHttpDll, 'SCHTTP_FormEncode'))(AForm);
 end;
 
 type
-  TSCHTTP_FormPostProc = function(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  THTTP_FormPostProc = function(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 
 function SCHTTP_FormPost(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHTTP_FormPostProc(Bound(SCHttpDll, 'SCHTTP_FormPost'))(AForm, AUrl, AHeaders, ACallback, AUserData);
+  Result := THTTP_FormPostProc(Bound(SCHttpDll, 'SCHTTP_FormPost'))(AForm, AUrl, AHeaders, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_FormPostSyncProc = function(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
+  THTTP_FormPostSyncProc = function(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 
 function SCHTTP_FormPostSync(AForm: HSCFormData; AUrl, AHeaders: PWideChar;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 begin
-  Result := TSCHTTP_FormPostSyncProc(Bound(SCHttpDll, 'SCHTTP_FormPostSync'))(AForm, AUrl, AHeaders, AOutBody, AOutBodyLen, AOutHeaders);
+  Result := THTTP_FormPostSyncProc(Bound(SCHttpDll, 'SCHTTP_FormPostSync'))(AForm, AUrl, AHeaders, AOutBody, AOutBodyLen, AOutHeaders);
 end;
 
 type
-  TSCHTTP_FormFreeProc = procedure(AForm: HSCFormData); stdcall;
+  THTTP_FormFreeProc = procedure(AForm: HSCFormData); stdcall;
 
 procedure SCHTTP_FormFree(AForm: HSCFormData); stdcall;
 begin
-  TSCHTTP_FormFreeProc(Bound(SCHttpDll, 'SCHTTP_FormFree'))(AForm);
+  THTTP_FormFreeProc(Bound(SCHttpDll, 'SCHTTP_FormFree'))(AForm);
 end;
 
 type
-  TSCHTTP_MultipartCreateProc = function: HSCMultipart; stdcall;
+  THTTP_MultipartCreateProc = function: HSCMultipart; stdcall;
 
 function SCHTTP_MultipartCreate: HSCMultipart; stdcall;
 begin
-  Result := TSCHTTP_MultipartCreateProc(Bound(SCHttpDll, 'SCHTTP_MultipartCreate'))();
+  Result := THTTP_MultipartCreateProc(Bound(SCHttpDll, 'SCHTTP_MultipartCreate'))();
 end;
 
 type
-  TSCHTTP_MultipartAddFieldProc = procedure(AMP: HSCMultipart; AName, AValue: PWideChar); stdcall;
+  THTTP_MultipartAddFieldProc = procedure(AMP: HSCMultipart; AName, AValue: PWideChar); stdcall;
 
 procedure SCHTTP_MultipartAddField(AMP: HSCMultipart; AName, AValue: PWideChar); stdcall;
 begin
-  TSCHTTP_MultipartAddFieldProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddField'))(AMP, AName, AValue);
+  THTTP_MultipartAddFieldProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddField'))(AMP, AName, AValue);
 end;
 
 type
-  TSCHTTP_MultipartAddFileProc = procedure(AMP: HSCMultipart; AName, AFilePath, AContentType: PWideChar); stdcall;
+  THTTP_MultipartAddFileProc = procedure(AMP: HSCMultipart; AName, AFilePath, AContentType: PWideChar); stdcall;
 
 procedure SCHTTP_MultipartAddFile(AMP: HSCMultipart; AName, AFilePath, AContentType: PWideChar); stdcall;
 begin
-  TSCHTTP_MultipartAddFileProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddFile'))(AMP, AName, AFilePath, AContentType);
+  THTTP_MultipartAddFileProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddFile'))(AMP, AName, AFilePath, AContentType);
 end;
 
 type
-  TSCHTTP_MultipartAddBufferProc = procedure(AMP: HSCMultipart; AName, AFileName: PWideChar;
+  THTTP_MultipartAddBufferProc = procedure(AMP: HSCMultipart; AName, AFileName: PWideChar;
   AData: Pointer; ADataLen: Integer; AContentType: PWideChar); stdcall;
 
 procedure SCHTTP_MultipartAddBuffer(AMP: HSCMultipart; AName, AFileName: PWideChar;
   AData: Pointer; ADataLen: Integer; AContentType: PWideChar); stdcall;
 begin
-  TSCHTTP_MultipartAddBufferProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddBuffer'))(AMP, AName, AFileName, AData, ADataLen, AContentType);
+  THTTP_MultipartAddBufferProc(Bound(SCHttpDll, 'SCHTTP_MultipartAddBuffer'))(AMP, AName, AFileName, AData, ADataLen, AContentType);
 end;
 
 type
-  TSCHTTP_MultipartSendProc = function(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AProgressCb: TSCHTTPProgressCallback;
+  THTTP_MultipartSendProc = function(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
+  ACallback: THTTPResponseCallback; AProgressCb: THTTPProgressCallback;
   AUserData: Pointer): Integer; stdcall;
 
 function SCHTTP_MultipartSend(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
-  ACallback: TSCHTTPResponseCallback; AProgressCb: TSCHTTPProgressCallback;
+  ACallback: THTTPResponseCallback; AProgressCb: THTTPProgressCallback;
   AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHTTP_MultipartSendProc(Bound(SCHttpDll, 'SCHTTP_MultipartSend'))(AMP, AUrl, AHeaders, ACallback, AProgressCb, AUserData);
+  Result := THTTP_MultipartSendProc(Bound(SCHttpDll, 'SCHTTP_MultipartSend'))(AMP, AUrl, AHeaders, ACallback, AProgressCb, AUserData);
 end;
 
 type
-  TSCHTTP_MultipartSendSyncProc = function(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
+  THTTP_MultipartSendSyncProc = function(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 
 function SCHTTP_MultipartSendSync(AMP: HSCMultipart; AUrl, AHeaders: PWideChar;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 begin
-  Result := TSCHTTP_MultipartSendSyncProc(Bound(SCHttpDll, 'SCHTTP_MultipartSendSync'))(AMP, AUrl, AHeaders, AOutBody, AOutBodyLen, AOutHeaders);
+  Result := THTTP_MultipartSendSyncProc(Bound(SCHttpDll, 'SCHTTP_MultipartSendSync'))(AMP, AUrl, AHeaders, AOutBody, AOutBodyLen, AOutHeaders);
 end;
 
 type
-  TSCHTTP_MultipartFreeProc = procedure(AMP: HSCMultipart); stdcall;
+  THTTP_MultipartFreeProc = procedure(AMP: HSCMultipart); stdcall;
 
 procedure SCHTTP_MultipartFree(AMP: HSCMultipart); stdcall;
 begin
-  TSCHTTP_MultipartFreeProc(Bound(SCHttpDll, 'SCHTTP_MultipartFree'))(AMP);
+  THTTP_MultipartFreeProc(Bound(SCHttpDll, 'SCHTTP_MultipartFree'))(AMP);
 end;
 
 type
-  TSCHTTP_EnableCookiesProc = procedure(AEnable: Integer); stdcall;
+  THTTP_EnableCookiesProc = procedure(AEnable: Integer); stdcall;
 
 procedure SCHTTP_EnableCookies(AEnable: Integer); stdcall;
 begin
-  TSCHTTP_EnableCookiesProc(Bound(SCHttpDll, 'SCHTTP_EnableCookies'))(AEnable);
+  THTTP_EnableCookiesProc(Bound(SCHttpDll, 'SCHTTP_EnableCookies'))(AEnable);
 end;
 
 type
-  TSCHTTP_SetCookieProc = procedure(ADomain, ACookie: PWideChar); stdcall;
+  THTTP_SetCookieProc = procedure(ADomain, ACookie: PWideChar); stdcall;
 
 procedure SCHTTP_SetCookie(ADomain, ACookie: PWideChar); stdcall;
 begin
-  TSCHTTP_SetCookieProc(Bound(SCHttpDll, 'SCHTTP_SetCookie'))(ADomain, ACookie);
+  THTTP_SetCookieProc(Bound(SCHttpDll, 'SCHTTP_SetCookie'))(ADomain, ACookie);
 end;
 
 type
-  TSCHTTP_GetCookiesProc = function(ADomain: PWideChar): PWideChar; stdcall;
+  THTTP_GetCookiesProc = function(ADomain: PWideChar): PWideChar; stdcall;
 
 function SCHTTP_GetCookies(ADomain: PWideChar): PWideChar; stdcall;
 begin
-  Result := TSCHTTP_GetCookiesProc(Bound(SCHttpDll, 'SCHTTP_GetCookies'))(ADomain);
+  Result := THTTP_GetCookiesProc(Bound(SCHttpDll, 'SCHTTP_GetCookies'))(ADomain);
 end;
 
 type
-  TSCHTTP_ClearCookiesProc = procedure; stdcall;
+  THTTP_ClearCookiesProc = procedure; stdcall;
 
 procedure SCHTTP_ClearCookies; stdcall;
 begin
-  TSCHTTP_ClearCookiesProc(Bound(SCHttpDll, 'SCHTTP_ClearCookies'))();
+  THTTP_ClearCookiesProc(Bound(SCHttpDll, 'SCHTTP_ClearCookies'))();
 end;
 
 type
-  TSCHTTP_SetProxyProc = procedure(AProxyUrl: PWideChar); stdcall;
+  THTTP_SetProxyProc = procedure(AProxyUrl: PWideChar); stdcall;
 
 procedure SCHTTP_SetProxy(AProxyUrl: PWideChar); stdcall;
 begin
-  TSCHTTP_SetProxyProc(Bound(SCHttpDll, 'SCHTTP_SetProxy'))(AProxyUrl);
+  THTTP_SetProxyProc(Bound(SCHttpDll, 'SCHTTP_SetProxy'))(AProxyUrl);
 end;
 
 type
-  TSCHTTP_SetProxyAuthProc = procedure(AUser, APass: PWideChar); stdcall;
+  THTTP_SetProxyAuthProc = procedure(AUser, APass: PWideChar); stdcall;
 
 procedure SCHTTP_SetProxyAuth(AUser, APass: PWideChar); stdcall;
 begin
-  TSCHTTP_SetProxyAuthProc(Bound(SCHttpDll, 'SCHTTP_SetProxyAuth'))(AUser, APass);
+  THTTP_SetProxyAuthProc(Bound(SCHttpDll, 'SCHTTP_SetProxyAuth'))(AUser, APass);
 end;
 
 type
-  TSCHTTP_SetProxyBypassProc = procedure(ABypass: PWideChar); stdcall;
+  THTTP_SetProxyBypassProc = procedure(ABypass: PWideChar); stdcall;
 
 procedure SCHTTP_SetProxyBypass(ABypass: PWideChar); stdcall;
 begin
-  TSCHTTP_SetProxyBypassProc(Bound(SCHttpDll, 'SCHTTP_SetProxyBypass'))(ABypass);
+  THTTP_SetProxyBypassProc(Bound(SCHttpDll, 'SCHTTP_SetProxyBypass'))(ABypass);
 end;
 
 type
-  TSCHTTP_RequestBinaryBodyProc = function(AMethod, AUrl, AHeaders: PWideChar;
+  THTTP_RequestBinaryBodyProc = function(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 
 function SCHTTP_RequestBinaryBody(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
-  ACallback: TSCHTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
+  ACallback: THTTPResponseCallback; AUserData: Pointer): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestBinaryBodyProc(Bound(SCHttpDll, 'SCHTTP_RequestBinaryBody'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, ACallback, AUserData);
+  Result := THTTP_RequestBinaryBodyProc(Bound(SCHttpDll, 'SCHTTP_RequestBinaryBody'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, ACallback, AUserData);
 end;
 
 type
-  TSCHTTP_RequestBinaryBodySyncProc = function(AMethod, AUrl, AHeaders: PWideChar;
+  THTTP_RequestBinaryBodySyncProc = function(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 
@@ -1041,22 +1041,22 @@ function SCHTTP_RequestBinaryBodySync(AMethod, AUrl, AHeaders: PWideChar;
   ABody: Pointer; ABodyLen: Integer;
   AOutBody: PPWideChar; AOutBodyLen: PInteger; AOutHeaders: PPWideChar): Integer; stdcall;
 begin
-  Result := TSCHTTP_RequestBinaryBodySyncProc(Bound(SCHttpDll, 'SCHTTP_RequestBinaryBodySync'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AOutBody, AOutBodyLen, AOutHeaders);
+  Result := THTTP_RequestBinaryBodySyncProc(Bound(SCHttpDll, 'SCHTTP_RequestBinaryBodySync'))(AMethod, AUrl, AHeaders, ABody, ABodyLen, AOutBody, AOutBodyLen, AOutHeaders);
 end;
 
 type
-  TSCHTTP_DownloadSyncProc = function(AUrl, AHeaders, ADestPath: PWideChar): Integer; stdcall;
+  THTTP_DownloadSyncProc = function(AUrl, AHeaders, ADestPath: PWideChar): Integer; stdcall;
 
 function SCHTTP_DownloadSync(AUrl, AHeaders, ADestPath: PWideChar): Integer; stdcall;
 begin
-  Result := TSCHTTP_DownloadSyncProc(Bound(SCHttpDll, 'SCHTTP_DownloadSync'))(AUrl, AHeaders, ADestPath);
+  Result := THTTP_DownloadSyncProc(Bound(SCHttpDll, 'SCHTTP_DownloadSync'))(AUrl, AHeaders, ADestPath);
 end;
 
 type
-  TSCHTTP_GetHeaderProc = function(AHeaders, AName: PWideChar): PWideChar; stdcall;
+  THTTP_GetHeaderProc = function(AHeaders, AName: PWideChar): PWideChar; stdcall;
 
 function SCHTTP_GetHeader(AHeaders, AName: PWideChar): PWideChar; stdcall;
 begin
-  Result := TSCHTTP_GetHeaderProc(Bound(SCHttpDll, 'SCHTTP_GetHeader'))(AHeaders, AName);
+  Result := THTTP_GetHeaderProc(Bound(SCHttpDll, 'SCHTTP_GetHeader'))(AHeaders, AName);
 end;
 end.

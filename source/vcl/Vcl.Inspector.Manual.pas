@@ -266,7 +266,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('수동 항목 값 설정 실패: %s (%s: %s)',
+      TLog.Instance.Warn(Format('수동 항목 값 설정 실패: %s (%s: %s)',
         [AItem.QualifiedName, E.ClassName, E.Message]), 'Inspector');
       Result := False;   // 예외를 밖으로 던지지 않는다(포커스 전환 중 상태 꼬임 방지)
     end;

@@ -2165,7 +2165,7 @@ uses
   // SCLerpColor — 반투명 컨트롤의 배경 혼합
   // Winapi.ActiveX 는 이제 interface 절 uses 로 이동(CreateBitmapFromWicStream 의 IStream 파라미터).
   System.Log,
-  // TSCLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
+  // TLog.Instance — 오프스크린/픽셀 리드백 실패 로깅
   Vcl.Lang,
   Vcl.Wic;
 {$ENDREGION}
@@ -2610,7 +2610,7 @@ begin
   // 그림자를 그리면 여기서 걸린다. 조용히 깨지는 대신 명시적으로 실패시킨다.
   if FOffscreenTarget <> nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBeginOffscreenNested), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBeginOffscreenNested), 'D2D');
     Exit;
   end;
 
@@ -2619,7 +2619,7 @@ begin
     D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, FOffscreenTarget)) then
   begin
     FOffscreenTarget := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateCompatibleRenderTargetFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateCompatibleRenderTargetFailed), 'D2D');
     Exit;
   end;
 
@@ -2718,13 +2718,13 @@ begin
     else
     begin
       Result := nil;
-      TSCLog.Instance.Warn(SRes(@SDirect2DEndOffscreenEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DEndOffscreenEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
     end;
   except
     on E: Exception do
     begin
       Result := nil;
-      TSCLog.Instance.Error(SRes(@SDirect2DEndOffscreenFailedFormat, [E.ClassName, E.Message]), 'D2D');
+      TLog.Instance.Error(SRes(@SDirect2DEndOffscreenFailedFormat, [E.ClassName, E.Message]), 'D2D');
     end;
   end;
 
@@ -2831,7 +2831,7 @@ begin
   LDC := DeviceContext;
   if LDC = nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferQIFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferQIFailed), 'D2D');
     Exit;
   end;
 
@@ -2856,7 +2856,7 @@ begin
 
   if not Succeeded(LDC.CreateBitmap(LSize, nil, 0, @LProps, LReadable)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferCreateBitmapFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferCreateBitmapFailed), 'D2D');
     Exit;
   end;
 
@@ -2870,13 +2870,13 @@ begin
   LSrcRect.bottom := AHeight;
   if not Succeeded(LReadable.CopyFromBitmap(LDestPoint, ABitmap, LSrcRect)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferCopyFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferCopyFailed), 'D2D');
     Exit;
   end;
 
   if not Succeeded(LReadable.Map(D2D1_MAP_OPTIONS_READ, LMapped)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferMapFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBitmapToBufferMapFailed), 'D2D');
     Exit;
   end;
 
@@ -3025,7 +3025,7 @@ begin
     Length(AStroke.DashPattern), Result)) then
   begin
     Result := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateStrokeStyleFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateStrokeStyleFailed), 'D2D');
     Exit;
   end;
 
@@ -3162,7 +3162,7 @@ begin
     조용히 오프스크린으로 그려진다. }
   if FOffscreenTarget <> nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBindDCOffscreenOpenIgnored), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBindDCOffscreenOpenIgnored), 'D2D');
     Result := False;
     Exit;
   end;
@@ -3213,7 +3213,7 @@ begin
     여기서도 막아야 한다. }
   if FOffscreenTarget <> nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DBeginDrawOffscreenOpenIgnored), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DBeginDrawOffscreenOpenIgnored), 'D2D');
     Result := False;
     Exit;
   end;
@@ -3275,7 +3275,7 @@ begin
     조기 종료시키고, 화면 타깃은 결코 EndDraw 되지 않는다. }
   if FOffscreenTarget <> nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DEndDrawOffscreenOpenIgnored), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DEndDrawOffscreenOpenIgnored), 'D2D');
     Exit;
   end;
 
@@ -3292,7 +3292,7 @@ begin
     { 미해제 변환도 되감는다 — 남으면 다음 프레임이 회전/이동된 상태로 시작한다. }
     if FTransformStack.Count > 0 then
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DEndDrawUnreleasedTransformFormat, [FTransformStack.Count]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DEndDrawUnreleasedTransformFormat, [FTransformStack.Count]), 'D2D');
 
       while FTransformStack.Count > 0 do
       begin
@@ -3342,7 +3342,7 @@ begin
     if (LHR <> S_OK) and (LHR <> HRESULT($8899000C)) and not GD2DEndDrawFailLogged then
     begin
       GD2DEndDrawFailLogged := True;
-      TSCLog.Instance.Warn(SRes(@SDirect2DEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
     end;
 
     if LHR = HRESULT($8899000C) {D2DERR_RECREATE_TARGET} then
@@ -4346,7 +4346,7 @@ begin
   begin
     { 스톱이 2개 미만이면 D2D 그라디언트 자체가 성립하지 않는다 — 조용히 nil 을 돌려주면
       호출자는 진단 없이 그리기가 사라지는 것만 본다(Important I-1). }
-    TSCLog.Instance.Warn(SRes(@SDirect2DMakeStopCollectionTooFewStops), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DMakeStopCollectionTooFewStops), 'D2D');
     Exit;
   end;
 
@@ -4361,7 +4361,7 @@ begin
     D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, Result)) then
   begin
     Result := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateGradientStopCollectionFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateGradientStopCollectionFailed), 'D2D');
   end;
 end;
 
@@ -4395,7 +4395,7 @@ begin
   if not Succeeded(FTarget.CreateLinearGradientBrush(LProps, nil, LColl, Result)) then
   begin
     Result := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateLinearGradientBrushFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateLinearGradientBrushFailed), 'D2D');
     Exit;
   end;
 
@@ -4446,7 +4446,7 @@ begin
   if not Succeeded(FTarget.CreateRadialGradientBrush(LProps, nil, LColl, Result)) then
   begin
     Result := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateRadialGradientBrushFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateRadialGradientBrushFailed), 'D2D');
     Exit;
   end;
 
@@ -6776,7 +6776,7 @@ begin
 
   if GDWriteFactory = nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DNoDWriteFactoryFontMetricsZero), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DNoDWriteFactoryFontMetricsZero), 'D2D');
     Exit;
   end;
 
@@ -6789,7 +6789,7 @@ begin
   var LColl: IDWriteFontCollection;
   if not Succeeded(GDWriteFactory.GetSystemFontCollection(LColl, False)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DSystemFontCollectionFailedFontMetricsZero), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DSystemFontCollectionFailedFontMetricsZero), 'D2D');
     Exit;
   end;
 
@@ -6798,14 +6798,14 @@ begin
   if not Succeeded(LColl.FindFamilyName(PWideChar(FFontFamily), LIndex, LExists)) or not LExists then
   begin
     { 폰트를 못 찾으면 인덱스 0(시스템 첫 패밀리)으로 폴백한다 — 0 을 반환하는 것보다 낫다. }
-    TSCLog.Instance.Warn(SRes(@SDirect2DFontFamilyNotFoundFallbackFormat, [FFontFamily]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DFontFamilyNotFoundFallbackFormat, [FFontFamily]), 'D2D');
     LIndex := 0;
   end;
 
   var LFamily: IDWriteFontFamily;
   if not Succeeded(LColl.GetFontFamily(LIndex, LFamily)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DFontFamilyLookupFailedFormat, [LIndex]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DFontFamilyLookupFailedFormat, [LIndex]), 'D2D');
     Exit;
   end;
 
@@ -6825,14 +6825,14 @@ begin
   var LFont: IDWriteFont;
   if not Succeeded(LFamily.GetFirstMatchingFont(LWeight, DWRITE_FONT_STRETCH_NORMAL, LStyle, LFont)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DNoMatchingFontFormat, [FFontFamily, BoolToStr(FFontBold, True), BoolToStr(FFontItalic, True)]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DNoMatchingFontFormat, [FFontFamily, BoolToStr(FFontBold, True), BoolToStr(FFontItalic, True)]), 'D2D');
     Exit;
   end;
 
   var LFace: IDWriteFontFace;
   if not Succeeded(LFont.CreateFontFace(LFace)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateFontFaceFailedFormat, [FFontFamily]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateFontFaceFailedFormat, [FFontFamily]), 'D2D');
     Exit;
   end;
 
@@ -6879,7 +6879,7 @@ begin
   var LFormat := GetTextFormat;
   if LFormat = nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateTextFormatFailedForHitTest), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateTextFormatFailedForHitTest), 'D2D');
     Exit;
   end;
 
@@ -6894,7 +6894,7 @@ begin
   if not Succeeded(GDWriteFactory.CreateTextLayout(PWideChar(AText), Length(AText),
     LFormat, AMaxWidth, 100000, Result)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateTextLayoutFailedFormat, [AMaxWidth]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateTextLayoutFailedFormat, [AMaxWidth]), 'D2D');
     Result := nil;
     Exit;
   end;
@@ -6919,7 +6919,7 @@ begin
   var LHM: DWRITE_HIT_TEST_METRICS;
   if not Succeeded(LLayout.HitTestPoint(AX, AY, LTrailing, LInside, LHM)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DHitTestPointFailedFormat, [AX, AY]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DHitTestPointFailedFormat, [AX, AY]), 'D2D');
     Exit;
   end;
 
@@ -6950,7 +6950,7 @@ begin
   var LHM: DWRITE_HIT_TEST_METRICS;
   if not Succeeded(LLayout.HitTestTextPosition(AIndex, ATrailing, LX, LY, LHM)) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DHitTestTextPositionFailedFormat, [AIndex]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DHitTestTextPositionFailedFormat, [AIndex]), 'D2D');
     Exit;
   end;
 
@@ -7051,7 +7051,7 @@ begin
   var LProbeHR := LLayout.HitTestTextRange(LStart0, ALength, 0, 0, LMetrics[0], 1, LNeeded);
   if not Succeeded(LProbeHR) and (LProbeHR <> E_NOT_SUFFICIENT_BUFFER) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DHitTestTextRangeProbeFailedFormat, [Cardinal(LProbeHR)]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DHitTestTextRangeProbeFailedFormat, [Cardinal(LProbeHR)]), 'D2D');
   end;
 
   if LNeeded = 0 then
@@ -7064,7 +7064,7 @@ begin
   var LHR := LLayout.HitTestTextRange(LStart0, ALength, 0, 0, LMetrics[0], LNeeded, LCount);
   if not Succeeded(LHR) then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DHitTestTextRangeFailedFormat, [Cardinal(LHR)]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DHitTestTextRangeFailedFormat, [Cardinal(LHR)]), 'D2D');
     Exit;
   end;
 
@@ -7114,7 +7114,7 @@ begin
   if not Succeeded(GD2DFactory.CreateRoundedRectangleGeometry(LRR, LGeom)) then
   begin
     { 지오메트리를 못 만들면 클립 없이 그리는 것보다 축정렬 클립이 낫다. }
-    TSCLog.Instance.Warn(SRes(@SDirect2DCreateRoundedRectGeometryFailedFallback), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DCreateRoundedRectGeometryFailedFallback), 'D2D');
     PushClip(ARect);
     Exit;
   end;
@@ -7181,7 +7181,7 @@ begin
   begin
     if not Succeeded(FTarget.CreateLayer(nil, LLayer)) then
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DCreateLayerFailedSkip), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DCreateLayerFailedSkip), 'D2D');
       { 주의: PopClip 과 짝을 맞추기 위해 ckNone 을 push — Important 항 참조.
         이대로 두면 이 호출의 PopClip 이 바깥 스택 항목을 대신 pop 해 감싸고 있던
         클립/레이어가 한 문장 일찍 풀린다(조용한 렌더링 오염). }
@@ -7505,7 +7505,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DOpenImageFileFailedFormat, [APath, E.ClassName, E.Message]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DOpenImageFileFailedFormat, [APath, E.ClassName, E.Message]), 'D2D');
       Exit;
     end;
   end;
@@ -7552,7 +7552,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DStreamSeekFailedFormat, [E.ClassName, E.Message]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DStreamSeekFailedFormat, [E.ClassName, E.Message]), 'D2D');
       Exit;
     end;
   end;
@@ -7576,7 +7576,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DResourceNotFoundFormat, [AResName, E.ClassName, E.Message]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DResourceNotFoundFormat, [AResName, E.ClassName, E.Message]), 'D2D');
       Exit;
     end;
   end;
@@ -7621,7 +7621,7 @@ begin
     begin
       { 주의: M-1: 유닛의 다른 실패 경로(BeginOffscreen/EndOffscreen/BitmapToBuffer 등)는 모두
         실패 시 로그를 남긴다 — 이 경로만 조용히 빠져나가던 것을 맞춘다. }
-      TSCLog.Instance.Warn(SRes(@SDirect2DFillRectBitmapCreateBrushFailed), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DFillRectBitmapCreateBrushFailed), 'D2D');
       Exit;
     end;
 
@@ -7681,7 +7681,7 @@ begin
 
     if not Succeeded(FTarget.CreateBitmapBrush(ABitmap, @LProps, @LBrushProps, LBrush)) then
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DFillRectBitmapTiledCreateBrushFailed), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DFillRectBitmapTiledCreateBrushFailed), 'D2D');
       Exit;
     end;
 
@@ -8248,7 +8248,7 @@ begin
       프레임마다 채운다 — DrawShadowFallback 이 쓰는 것과 같은 1회성 플래그로 묶는다(Important I-3). }
     if not FShadowFallbackLogged then
     begin
-      TSCLog.Instance.Warn(SRes(@SDirect2DBuildShadowBitmapEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
+      TLog.Instance.Warn(SRes(@SDirect2DBuildShadowBitmapEndDrawFailedFormat, [Cardinal(LHR)]), 'D2D');
       FShadowFallbackLogged := True;
     end;
 
@@ -8269,7 +8269,7 @@ begin
     남겨 어느 캔버스인지 가를 수 있게 한다. }
   if not FShadowFallbackLogged then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DShadowBitmapBakeFailedFormat, [ClassName]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DShadowBitmapBakeFailedFormat, [ClassName]), 'D2D');
     FShadowFallbackLogged := True;
   end;
 
@@ -9688,7 +9688,7 @@ begin
     ASizePt * 96 / 72, PWideChar(ALocale), LFormat);
   if LFormat = nil then
   begin
-    TSCLog.Instance.Warn(SRes(@SDirect2DTextLayoutCreateFormatFailedFormat, [AFamily, ASizePt]), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DTextLayoutCreateFormatFailedFormat, [AFamily, ASizePt]), 'D2D');
 
     Exit;
   end;
@@ -9698,7 +9698,7 @@ begin
     Length(FText), LFormat, SC_NOWRAP_WIDTH, SC_NOWRAP_WIDTH, FLayout)) then
   begin
     FLayout := nil;
-    TSCLog.Instance.Warn(SRes(@SDirect2DTextLayoutCreateLayoutFailed), 'D2D');
+    TLog.Instance.Warn(SRes(@SDirect2DTextLayoutCreateLayoutFailed), 'D2D');
 
     Exit;
   end;
@@ -10177,7 +10177,7 @@ begin
   var LTarget: ID2D1RenderTarget := nil;
   if not Succeeded(D2DFactory.CreateWicBitmapRenderTarget(FWicBitmap, LProps, LTarget)) then
   begin
-    TSCLog.Instance.Error(SRes(@SD2DBitmapCreateWicRenderTargetFailed), 'D2D');
+    TLog.Instance.Error(SRes(@SD2DBitmapCreateWicRenderTargetFailed), 'D2D');
     Exit;
   end;
 
@@ -10436,7 +10436,7 @@ begin
   if not Succeeded(D2DFactory.CreateHwndRenderTarget(LProps, LHwndProps, FHwndTarget)) then
   begin
     FHwndTarget := nil;
-    TSCLog.Instance.Error(SRes(@SD2DHwndCreateRenderTargetFailed), 'D2D');
+    TLog.Instance.Error(SRes(@SD2DHwndCreateRenderTargetFailed), 'D2D');
     Exit;
   end;
 
@@ -10474,7 +10474,7 @@ function TD2DHwndCanvas.BeginDraw(ADC: HDC; const ARect: TRect): Boolean;
 begin
   if (ADC <> 0) and (WindowFromDC(ADC) <> FWnd) then
   begin
-    TSCLog.Instance.Warn(SRes(@SD2DHwndForeignDcIgnored), 'D2D');
+    TLog.Instance.Warn(SRes(@SD2DHwndForeignDcIgnored), 'D2D');
     Exit(False);
   end;
 

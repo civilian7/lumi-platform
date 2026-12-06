@@ -530,7 +530,7 @@ begin
         //   예외 원문을 그대로 실으면 그 전부가 아무에게나 간다.
         //   상세는 로그로만 남긴다(로그는 관리자만 읽는다).
         try
-          TSCLog.Instance.Error(Format('JSON-RPC 처리기 예외 [%s]: %s: %s',
+          TLog.Instance.Error(Format('JSON-RPC 처리기 예외 [%s]: %s: %s',
             [AMethod, E.ClassName, E.Message]), 'IPC');
         except
           // 기록마저 실패해도 응답은 내보낸다 — 여기서 올리면 운반 계층으로 샌다.

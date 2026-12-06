@@ -816,7 +816,7 @@ begin
       except
         on E: Exception do
         begin
-          TSCLog.Instance.Error(SRes(@SPrintPreviewExpandHookFailedFormat, [E.ClassName, E.Message]), 'Print');
+          TLog.Instance.Error(SRes(@SPrintPreviewExpandHookFailedFormat, [E.ClassName, E.Message]), 'Print');
         end;
       end;
     end;
@@ -1607,7 +1607,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(E.ClassName + ': ' + E.Message, 'PRINT');
+      TLog.Instance.Warn(E.ClassName + ': ' + E.Message, 'PRINT');
       SCShowError(E.Message, '', Self);
 
       Exit;

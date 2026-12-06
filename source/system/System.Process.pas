@@ -975,7 +975,7 @@ begin
   end
   else
   begin
-    TSCLog.Instance.Warn(SRes(@SProcessCreateJobObjectFailed, [GetLastError]), LOG_TAG);
+    TLog.Instance.Warn(SRes(@SProcessCreateJobObjectFailed, [GetLastError]), LOG_TAG);
   end;
 
   var LEnvBlock: TArray<Char> := nil;
@@ -1069,7 +1069,7 @@ begin
         end
         else
         begin
-          TSCLog.Instance.Warn(SRes(@SProcessUpdateAttrHandleListFailed, [GetLastError]), LOG_TAG);
+          TLog.Instance.Warn(SRes(@SProcessUpdateAttrHandleListFailed, [GetLastError]), LOG_TAG);
           DeleteProcThreadAttributeListEx(LAttr);
           FreeMem(LAttr);
           LAttr := nil;
@@ -1077,14 +1077,14 @@ begin
       end
       else
       begin
-        TSCLog.Instance.Warn(SRes(@SProcessInitAttrListFailed, [GetLastError]), LOG_TAG);
+        TLog.Instance.Warn(SRes(@SProcessInitAttrListFailed, [GetLastError]), LOG_TAG);
         FreeMem(LAttr);
         LAttr := nil;
       end;
     end
     else
     begin
-      TSCLog.Instance.Warn(SRes(@SProcessInitAttrListNoSize), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessInitAttrListNoSize), LOG_TAG);
     end;
   end;
 
@@ -1129,7 +1129,7 @@ begin
       // 주의: 삼키지 않는다 — 부모가 breakaway 제한 job 안이면 자식은 job 밖에서 돈다.
       //   그때는 종료가 TerminateProcess 폴백이 되어 손자가 남는다. 「트리째 죽는 줄 알았는데
       //   아니었다」가 가장 나쁘므로 반드시 드러낸다.
-      TSCLog.Instance.Warn(SRes(@SProcessAssignJobObjectFailed, [GetLastError, LPI.dwProcessId]), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessAssignJobObjectFailed, [GetLastError, LPI.dwProcessId]), LOG_TAG);
     end;
   end;
 
@@ -1138,7 +1138,7 @@ begin
   if ResumeThread(LPI.hThread) = DWORD(-1) then
   begin
     ASpawn.ErrorText := SRes(@SProcessResumeThreadFailed, [SysErrorMessage(GetLastError)]);
-    TSCLog.Instance.Warn(SRes(@SProcessResumeThreadRecover, [ASpawn.ErrorText, LPI.dwProcessId]), LOG_TAG);
+    TLog.Instance.Warn(SRes(@SProcessResumeThreadRecover, [ASpawn.ErrorText, LPI.dwProcessId]), LOG_TAG);
 
     TerminateProcess(LPI.hProcess, 1);
     CloseHandle(LPI.hThread);
@@ -1453,7 +1453,7 @@ begin
         Inc(LFails);
         if LFails >= 50 then
         begin
-          TSCLog.Instance.Warn(SRes(@SProcessOutputReadFailedRepeatedly, [LFails, LErr]), LOG_TAG);
+          TLog.Instance.Warn(SRes(@SProcessOutputReadFailedRepeatedly, [LFails, LErr]), LOG_TAG);
           Break;
         end;
 
@@ -1676,7 +1676,7 @@ begin
   try
     if not LGot then
     begin
-      TSCLog.Instance.Warn(SRes(@SProcessStdinLockTimeout, [FPid, FCmdLine]), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessStdinLockTimeout, [FPid, FCmdLine]), LOG_TAG);
     end;
 
     CloseIfOpen(FInWrite);
@@ -1733,7 +1733,7 @@ begin
   //   버리지 않고 한 줄로 끊어 내보낸다(경계에서 글자 하나가 깨질 수 있어 로그로 드러낸다).
   if (FMaxBuffer > 0) and (FOutLen >= FMaxBuffer) then
   begin
-    TSCLog.Instance.Warn(SRes(@SProcessOutputLineTooLong, [FPid, FOutLen, FMaxBuffer]), LOG_TAG);
+    TLog.Instance.Warn(SRes(@SProcessOutputLineTooLong, [FPid, FOutLen, FMaxBuffer]), LOG_TAG);
 
     FLines.Enqueue(DecodeChildOutput(FOutBuf, 0, FOutLen, FOptions.Encoding));
     FOutLen := 0;
@@ -1764,7 +1764,7 @@ begin
       if not FErrTrimmed then
       begin
         FErrTrimmed := True;
-        TSCLog.Instance.Warn(SRes(@SProcessStderrOverflowTruncated, [FPid, FMaxBuffer, FCmdLine]), LOG_TAG);
+        TLog.Instance.Warn(SRes(@SProcessStderrOverflowTruncated, [FPid, FMaxBuffer, FCmdLine]), LOG_TAG);
       end;
     end;
   finally
@@ -1908,7 +1908,7 @@ begin
     begin
       // 주의: 조용히 넘어가면 안 된다 — 자식의 stdin 이 막히지 않아 자격 증명을 묻는 도구가
       //   제한 시간이 다 찰 때까지 기다린다. 「왜 느린가」의 단서가 아무 데도 안 남는다.
-      TSCLog.Instance.Warn(SRes(@SProcessOpenNulFailedStdin, [GetLastError, CmdLineLogLabel(ACmdLine)]), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessOpenNulFailedStdin, [GetLastError, CmdLineLogLabel(ACmdLine)]), LOG_TAG);
     end;
   end;
 
@@ -2075,7 +2075,7 @@ begin
         else
         begin
           // 띄우기는 성공했으니 SpawnFailed 는 세우지 않는다 — 종료 코드만 못 읽은 것이다.
-          TSCLog.Instance.Warn(SRes(@SProcessGetExitCodeFailed,
+          TLog.Instance.Warn(SRes(@SProcessGetExitCodeFailed,
             [GetLastError, LSpawn.Pid, CmdLineLogLabel(ACmdLine)]), LOG_TAG);
           Result.ExitCode := SC_PROC_SPAWN_FAILED;
         end;
@@ -2142,7 +2142,7 @@ begin
   var LSnap := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if LSnap = INVALID_HANDLE_VALUE then
   begin
-    TSCLog.Instance.Warn(SRes(@SProcessSnapshotFailed, [GetLastError]), LOG_TAG);
+    TLog.Instance.Warn(SRes(@SProcessSnapshotFailed, [GetLastError]), LOG_TAG);
     Exit;
   end;
 
@@ -2462,7 +2462,7 @@ begin
       // 주의: 늦게 온 응답이 다음 요청의 답 자리에 끼어들면 그때부터 모든 답이 한 칸씩 밀린다.
       //   조용히 틀린 값을 주는 고장이라 찾을 수가 없다 — 버리는 것이 유일하게 안전한 처리다.
       FBroken := True;
-      TSCLog.Instance.Warn(SRes(@SProcessUnresponsiveKilled, [FPid, LTimeout, FCmdLine]), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessUnresponsiveKilled, [FPid, LTimeout, FCmdLine]), LOG_TAG);
       Terminate;
       Exit(False);
     end;
@@ -2547,14 +2547,14 @@ begin
       // 주의: 조용히 넘어가면 안 된다 — Redirect 가 False 로 남아 자식이 <b>우리 콘솔의 표준입력을
       //   그대로 물려받는다</b>. 사양 §5.5 가 막으려던 바로 그 상태이고, 자격 증명을 묻는 도구가
       //   영원히 기다린다. 증상은 「아무 일도 안 일어난다」뿐이라 원인을 찾을 단서가 없다.
-      TSCLog.Instance.Warn(SRes(@SProcessOpenNulFailedConsole, [GetLastError, LSpawn.CmdLine]), LOG_TAG);
+      TLog.Instance.Warn(SRes(@SProcessOpenNulFailedConsole, [GetLastError, LSpawn.CmdLine]), LOG_TAG);
     end;
   end;
 
   try
     if not SpawnProcess(LSpawn) then
     begin
-      TSCLog.Instance.Warn(Format('%s — %s', [LSpawn.ErrorText, LSpawn.CmdLine]), LOG_TAG);
+      TLog.Instance.Warn(Format('%s — %s', [LSpawn.ErrorText, LSpawn.CmdLine]), LOG_TAG);
       Exit;
     end;
   finally

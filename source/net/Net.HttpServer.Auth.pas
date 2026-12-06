@@ -23,7 +23,7 @@ type
   ///   토큰 검증 콜백
   /// </summary>
   TTokenValidator = reference to function(
-    const AToken: string): TSCAuthResult;
+    const AToken: string): TAuthResult;
 
   /// <summary>
   ///   API Key 소스
@@ -33,7 +33,7 @@ type
   /// <summary>
   ///   Basic Auth 인증
   /// </summary>
-  TBasicAuth = class(TInterfacedObject, ISCAuth)
+  TBasicAuth = class(TInterfacedObject, IAuth)
   private
     FValidator: TCredentialValidator;
     FFixedUser: string;
@@ -49,13 +49,13 @@ type
     /// </summary>
     constructor Create(const AUser, APass: string); overload;
     /// <summary>Basic 자격 증명을 검사한다. 고정 계정 또는 콜백으로 확인한다.</summary>
-    function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+    function Authenticate(const AReq: THttpRequest): TAuthResult;
   end;
 
   /// <summary>
   ///   Bearer Token 인증
   /// </summary>
-  TBearerAuth = class(TInterfacedObject, ISCAuth)
+  TBearerAuth = class(TInterfacedObject, IAuth)
   private
     FFixedToken: string;
     FValidator: TTokenValidator;
@@ -70,13 +70,13 @@ type
     /// </summary>
     constructor Create(AValidator: TTokenValidator); overload;
     /// <summary>Bearer 토큰을 검사한다. 고정 토큰 또는 콜백으로 확인한다.</summary>
-    function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+    function Authenticate(const AReq: THttpRequest): TAuthResult;
   end;
 
   /// <summary>
   ///   API Key 인증 (헤더 또는 쿼리)
   /// </summary>
-  TApiKeyAuth = class(TInterfacedObject, ISCAuth)
+  TApiKeyAuth = class(TInterfacedObject, IAuth)
   private
     FKeyName: string;
     FKeyValue: string;
@@ -91,7 +91,7 @@ type
     constructor Create(const AKeyName, AKeyValue: string;
       ASource: TApiKeySource = aksHeader);
     /// <summary>API 키를 헤더 또는 쿼리에서 찾아 기대 값과 비교한다.</summary>
-    function Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+    function Authenticate(const AReq: THttpRequest): TAuthResult;
   end;
 
 /// <summary>
@@ -218,7 +218,7 @@ begin
   FUseFixed := True;
 end;
 
-function TBasicAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TBasicAuth.Authenticate(const AReq: THttpRequest): TAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;
@@ -271,7 +271,7 @@ begin
   FUseFixed := False;
 end;
 
-function TBearerAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TBearerAuth.Authenticate(const AReq: THttpRequest): TAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;
@@ -311,7 +311,7 @@ begin
   FSource := ASource;
 end;
 
-function TApiKeyAuth.Authenticate(const AReq: TSCHttpRequest): TSCAuthResult;
+function TApiKeyAuth.Authenticate(const AReq: THttpRequest): TAuthResult;
 begin
   Result.Authenticated := False;
   Result.Claims := nil;

@@ -54,14 +54,14 @@ begin
 
   { HTTP: a server on a free local port, a client calling it }
   var Port := 48900 + GetCurrentProcessId mod 500;
-  var Server := TSCHttpServer.Create(Port);
+  var Server := THttpServer.Create(Port);
   try
     Server.SetBindAddress('127.0.0.1');
-    Server.Get('/hello', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Server.Get('/hello', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         ARes.Json(200, '{"greeting":"안녕"}');
       end);
-    Server.Post('/echo', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Server.Post('/echo', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         var Body := TJsonObject.Parse(AReq.Body) as TJsonObject;
         try
@@ -75,7 +75,7 @@ begin
     Check(Started, 'http server: started', 'port ' + IntToStr(Port) + ' ' + Server.GetLastError);
     if Started then
     begin
-      var Client: ISCHttpClient := TSCHttpClient.Create;
+      var Client: IHttpClient := THttpClient.Create;
       var Hello := Client.Get(Format('http://127.0.0.1:%d/hello', [Port]));
       var HelloJson := TJsonObject.Parse(Hello.Body) as TJsonObject;
       try

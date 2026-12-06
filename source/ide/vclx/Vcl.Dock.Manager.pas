@@ -1841,7 +1841,7 @@ begin
 
     LRescued := True;
     { 로그는 남긴다 — 안전망이 실제로 도는 경로가 있으면 그 자체가 결함 신호다. }
-    TSCLog.Instance.Warn('도크: 고아 패널을 되살렸습니다 — ' + LPanel.PanelId, 'Dock');
+    TLog.Instance.Warn('도크: 고아 패널을 되살렸습니다 — ' + LPanel.PanelId, 'Dock');
   end;
 
   if not LRescued then

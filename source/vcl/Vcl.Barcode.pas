@@ -882,7 +882,7 @@ begin
 
     if (not FGeometry.IsValid) and (FData <> '') then
     begin
-      TSCLog.Instance.Warn(Format('바코드 인코딩 실패 [%s] "%s": %s',
+      TLog.Instance.Warn(Format('바코드 인코딩 실패 [%s] "%s": %s',
         [SCBarcodeName(FSymbology), FData, FGeometry.ErrorText]), 'Barcode');
     end;
 
@@ -1049,7 +1049,7 @@ begin
     if not FTooSmallLogged then
     begin
       FTooSmallLogged := True;
-      TSCLog.Instance.Warn(Format(SRes(@SBarcodeTooSmall),
+      TLog.Instance.Warn(Format(SRes(@SBarcodeTooSmall),
         [Round(LAvailW), LGeo.Width, SCBarcodeName(FSymbology)]), 'Barcode');
     end;
 

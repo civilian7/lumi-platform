@@ -300,7 +300,7 @@ var
 procedure LoadNative;
 begin
   // 압축·아카이브 모두 같은 sc_compress.dll — LoadLibrary 1회
-  var LDll := TSCDllLoader.Load(SCCompressDll);
+  var LDll := TDllLoader.Load(SCCompressDll);
   if LDll = 0 then
     Exit;
 

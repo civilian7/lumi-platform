@@ -1409,7 +1409,7 @@ end;
 
 procedure TWorkbench.FallBackToDefault(const AReason: string);
 begin
-  TSCLog.Instance.Warn(SRes(@SWorkbenchLayoutLoadFailed, [AReason]), SC_WB_LOG_TAG);
+  TLog.Instance.Warn(SRes(@SWorkbenchLayoutLoadFailed, [AReason]), SC_WB_LOG_TAG);
   ResetLayout;
 end;
 

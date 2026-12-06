@@ -384,7 +384,7 @@ begin
         { 부분 실패: Excel write-back 만 실패 — DB 적용은 commit 확정.
           호출자가 사용자에게 경고할 수 있도록 상태를 노출한다. }
         AExcelWriteBackFailed := True;
-        TSCLog.Instance.Warn('Excel write-back failed: ' + E.Message, 'ExcelMerge');
+        TLog.Instance.Warn('Excel write-back failed: ' + E.Message, 'ExcelMerge');
       end;
     end;
   end;
@@ -397,7 +397,7 @@ begin
         AAnalysis.PKColumn, AAnalysis.Columns, AAnalysis.ExcelRows);
     except
       on E: Exception do
-        TSCLog.Instance.Warn('Base snapshot save failed: ' + E.Message, 'ExcelMerge');
+        TLog.Instance.Warn('Base snapshot save failed: ' + E.Message, 'ExcelMerge');
     end;
 end;
 

@@ -100,7 +100,7 @@ begin
     TFile.Delete(APath);
   except
     on E: Exception do
-      TSCLog.Instance.Warn(SRes(@SAtomicFileTempDeleteFailed, [APath, E.ClassName, E.Message]), 'IO');
+      TLog.Instance.Warn(SRes(@SAtomicFileTempDeleteFailed, [APath, E.ClassName, E.Message]), 'IO');
   end;
 end;
 

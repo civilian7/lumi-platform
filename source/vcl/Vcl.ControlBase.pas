@@ -2053,7 +2053,7 @@ procedure SCApplyLanguage(AParent: TWinControl);
 ///   표준 VCL 컨트롤이나 타입을 모르는 <c>TWinControl</c> 참조에 쓴다.</para>
 ///   <code>
 ///   if not SCSetFocus(FEdit) then
-///     TSCLog.Instance.Debug('편집기가 아직 보이지 않아 포커스를 건너뛴다', 'UI');
+///     TLog.Instance.Debug('편집기가 아직 보이지 않아 포커스를 건너뛴다', 'UI');
 ///   </code>
 /// </remarks>
 function SCSetFocus(AControl: TWinControl): Boolean;

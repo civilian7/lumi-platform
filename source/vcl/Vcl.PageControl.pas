@@ -4739,7 +4739,7 @@ begin
       Exit;
   end;
 
-  TSCLog.Instance.Info('Tab closed, index=' + IntToStr(AIndex), 'TAB');
+  TLog.Instance.Info('Tab closed, index=' + IntToStr(AIndex), 'TAB');
   if Assigned(FOnTabClose) then
     FOnTabClose(Self, AIndex);
 

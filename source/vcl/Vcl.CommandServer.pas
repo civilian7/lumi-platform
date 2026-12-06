@@ -127,7 +127,7 @@ var
   GPipeName, GInstanceFile: string;
   GHttpPort: Word;
   GStopping: Boolean;
-  GHttpServer: TSCHttpServer;
+  GHttpServer: THttpServer;
 
 function JsonText(const AValue: Variant): string;
 begin
@@ -670,9 +670,9 @@ begin
   var Last := if APort = 0 then 48799 else APort;
   for var Port := First to Last do
   begin
-    var Server := TSCHttpServer.Create(Port);
+    var Server := THttpServer.Create(Port);
     Server.SetBindAddress('127.0.0.1');
-    Server.Post('/rpc', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+    Server.Post('/rpc', procedure(const AReq: THttpRequest; var ARes: THttpResponse)
       begin
         var Reply := HandleCommandRequest(AReq.Body);
         ARes.Json(if Reply = '' then 202 else 200, Reply);

@@ -18,9 +18,9 @@ unit System.JsonMapper;
 
   사용:
     type TUser = record Id: Integer; Name: string; Tags: TArray<string>; end;
-    var LJson := TSCJsonMapper.ToJson<TUser>(LUser);     // TJsonObject(호출자 Free)
-    var LStr  := TSCJsonMapper.ToJsonString<TUser>(LUser);
-    var LU    := TSCJsonMapper.FromJson<TUser>(LJson);   // 또는 FromJson<TUser>(jsonStr)
+    var LJson := TJsonMapper.ToJson<TUser>(LUser);     // TJsonObject(호출자 Free)
+    var LStr  := TJsonMapper.ToJsonString<TUser>(LUser);
+    var LU    := TJsonMapper.FromJson<TUser>(LJson);   // 또는 FromJson<TUser>(jsonStr)
 
   주의: 클래스 매핑은 매개변수 없는 생성자를 사용한다. 역직렬화로 생성된 중첩 클래스
         인스턴스의 소유권은 호출자(또는 부모 객체의 소멸자)에게 있다.
@@ -69,12 +69,12 @@ type
   JsonRequiredAttribute = class(TCustomAttribute);
 
   /// <summary>직렬화 깊이 제한 초과, 역직렬화 대상 타입 오류, 최상위 JSON 객체 형식 오류 또는 필수 필드 누락 시 발생하는 예외.</summary>
-  ESCJsonMap = class(Exception);
+  EJsonMap = class(Exception);
 
   /// <summary>
   ///   RTTI 기반 JSON 자동 매퍼(데이터=System.JsonDataObjects TJsonObject).
   /// </summary>
-  TSCJsonMapper = class
+  TJsonMapper = class
   strict private
     class var FCtx: TRttiContext;
     class constructor Create;
@@ -134,19 +134,19 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonMapper — lifecycle/util'}
+{$REGION 'TJsonMapper — lifecycle/util'}
 
-class constructor TSCJsonMapper.Create;
+class constructor TJsonMapper.Create;
 begin
   FCtx := TRttiContext.Create;
 end;
 
-class destructor TSCJsonMapper.Destroy;
+class destructor TJsonMapper.Destroy;
 begin
   FCtx.Free;
 end;
 
-class function TSCJsonMapper.JsonKey(const AField: TRttiField): string;
+class function TJsonMapper.JsonKey(const AField: TRttiField): string;
 begin
   for var LAttr in AField.GetAttributes do
     if (LAttr is JsonNameAttribute) then
@@ -155,7 +155,7 @@ begin
   Result := AField.Name;
 end;
 
-class function TSCJsonMapper.IsIgnored(const AField: TRttiField): Boolean;
+class function TJsonMapper.IsIgnored(const AField: TRttiField): Boolean;
 begin
   for var LAttr in AField.GetAttributes do
     if (LAttr is JsonIgnoreAttribute) then
@@ -164,7 +164,7 @@ begin
   Result := False;
 end;
 
-class function TSCJsonMapper.IsRequired(const AField: TRttiField): Boolean;
+class function TJsonMapper.IsRequired(const AField: TRttiField): Boolean;
 begin
   for var LAttr in AField.GetAttributes do
     if (LAttr is JsonRequiredAttribute) then
@@ -173,16 +173,16 @@ begin
   Result := False;
 end;
 
-class function TSCJsonMapper.IsDateTimeType(const ATypeInfo: PTypeInfo): Boolean;
+class function TJsonMapper.IsDateTimeType(const ATypeInfo: PTypeInfo): Boolean;
 begin
   Result := (ATypeInfo = TypeInfo(TDateTime)) or (ATypeInfo = TypeInfo(TDate)) or (ATypeInfo = TypeInfo(TTime));
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonMapper — serialize'}
+{$REGION 'TJsonMapper — serialize'}
 
-class procedure TSCJsonMapper.PutToObject(const AObj: TJsonObject; const AKey: string; const AValue: TValue);
+class procedure TJsonMapper.PutToObject(const AObj: TJsonObject; const AKey: string; const AValue: TValue);
 begin
   case AValue.Kind of
   tkInteger:
@@ -215,7 +215,7 @@ begin
   end;
 end;
 
-class procedure TSCJsonMapper.PutToArray(const AArr: TJsonArray; const AValue: TValue);
+class procedure TJsonMapper.PutToArray(const AArr: TJsonArray; const AValue: TValue);
 begin
   case AValue.Kind of
   tkInteger:
@@ -251,14 +251,14 @@ const
 threadvar
   GSerializeDepth: Integer;   // 현재 스레드의 직렬화 재귀 깊이(스레드별이라 락 불필요)
 
-class procedure TSCJsonMapper.SerializeInto(const ATarget: TJsonObject; const AValue: TValue);
+class procedure TJsonMapper.SerializeInto(const ATarget: TJsonObject; const AValue: TValue);
 var
   LInst: Pointer;
 begin
   Inc(GSerializeDepth);
   try
     if GSerializeDepth > MAX_SERIALIZE_DEPTH then
-      raise ESCJsonMap.Create(Format(SJsonSerializeRecursionDepthExceeded, [MAX_SERIALIZE_DEPTH]));
+      raise EJsonMap.Create(Format(SJsonSerializeRecursionDepthExceeded, [MAX_SERIALIZE_DEPTH]));
 
     var LType := FCtx.GetType(AValue.TypeInfo);
     if (AValue.Kind = tkClass) then
@@ -280,8 +280,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonMapper — deserialize'}
-class function TSCJsonMapper.ReadValue(const ATypeInfo: PTypeInfo; const AVal: TJsonDataValueHelper): TValue;
+{$REGION 'TJsonMapper — deserialize'}
+class function TJsonMapper.ReadValue(const ATypeInfo: PTypeInfo; const AVal: TJsonDataValueHelper): TValue;
 var
   LOrd: Integer;
 begin
@@ -335,7 +335,7 @@ begin
   end;
 end;
 
-class function TSCJsonMapper.ReadArray(const ATypeInfo: PTypeInfo; const AArr: TJsonArray): TValue;
+class function TJsonMapper.ReadArray(const ATypeInfo: PTypeInfo; const AArr: TJsonArray): TValue;
 var
   LElemType: PTypeInfo;
   LElems: TArray<TValue>;
@@ -363,7 +363,7 @@ begin
   Result := TValue.FromArray(ATypeInfo, LElems);
 end;
 
-class procedure TSCJsonMapper.FreeCreated(const AValue: TValue);
+class procedure TJsonMapper.FreeCreated(const AValue: TValue);
 begin
   case AValue.Kind of
     tkClass:
@@ -376,7 +376,7 @@ begin
   end;
 end;
 
-class procedure TSCJsonMapper.SetFields(const ARttiType: TRttiType; const AInstance: Pointer; const AJson: TJsonObject);
+class procedure TJsonMapper.SetFields(const ARttiType: TRttiType; const AInstance: Pointer; const AJson: TJsonObject);
 var
   // 부분 역직렬화 중 클래스-타입 필드에 생성·대입한 자식 인스턴스 추적.
   // 이후 필드에서 예외가 나면 부모 소멸자는 이 자식들을 해제하지 않으므로(누수),
@@ -397,7 +397,7 @@ begin
       begin
         if IsRequired(LField) then
         begin
-          raise ESCJsonMap.Create(Format(SJsonRequiredFieldMissing, [LKey]));
+          raise EJsonMap.Create(Format(SJsonRequiredFieldMissing, [LKey]));
         end;
 
         Continue;
@@ -437,13 +437,13 @@ begin
   end;
 end;
 
-class function TSCJsonMapper.DeserializeRecord(const ATypeInfo: PTypeInfo; const AJson: TJsonObject): TValue;
+class function TJsonMapper.DeserializeRecord(const ATypeInfo: PTypeInfo; const AJson: TJsonObject): TValue;
 begin
   TValue.Make(nil, ATypeInfo, Result);
   SetFields(FCtx.GetType(ATypeInfo), Result.GetReferenceToRawData, AJson);
 end;
 
-class function TSCJsonMapper.DeserializeClass(const ATypeInfo: PTypeInfo; const AJson: TJsonObject): TValue;
+class function TJsonMapper.DeserializeClass(const ATypeInfo: PTypeInfo; const AJson: TJsonObject): TValue;
 var
   LType: TRttiType;
   LObj: TObject;
@@ -480,9 +480,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCJsonMapper — public'}
+{$REGION 'TJsonMapper — public'}
 
-class function TSCJsonMapper.ObjectToJson(AObject: TObject): TJsonObject;
+class function TJsonMapper.ObjectToJson(AObject: TObject): TJsonObject;
 var
   LValue: TValue;
 begin
@@ -501,7 +501,7 @@ begin
   end;
 end;
 
-class function TSCJsonMapper.ToJson<T>(const AValue: T): TJsonObject;
+class function TJsonMapper.ToJson<T>(const AValue: T): TJsonObject;
 begin
   Result := TJsonObject.Create;
   try
@@ -512,7 +512,7 @@ begin
   end;
 end;
 
-class function TSCJsonMapper.ToJsonString<T>(const AValue: T; const APretty: Boolean): string;
+class function TJsonMapper.ToJsonString<T>(const AValue: T; const APretty: Boolean): string;
 begin
   var LObj := ToJson<T>(AValue);
   try
@@ -522,7 +522,7 @@ begin
   end;
 end;
 
-class function TSCJsonMapper.FromJson<T>(const AJson: TJsonObject): T;
+class function TJsonMapper.FromJson<T>(const AJson: TJsonObject): T;
 var
   LValue: TValue;
 begin
@@ -532,18 +532,18 @@ begin
   tkClass:
     LValue := DeserializeClass(TypeInfo(T), AJson);
   else
-    raise ESCJsonMap.Create(SFromJsonTMustBeRecordOrClass);
+    raise EJsonMap.Create(SFromJsonTMustBeRecordOrClass);
   end;
 
   Result := LValue.AsType<T>;
 end;
 
-class function TSCJsonMapper.FromJson<T>(const AJsonStr: string): T;
+class function TJsonMapper.FromJson<T>(const AJsonStr: string): T;
 begin
   var LBase := TJsonObject.Parse(AJsonStr);
   try
     if not (LBase is TJsonObject) then
-      raise ESCJsonMap.Create(SFromJsonRootNotObject);
+      raise EJsonMap.Create(SFromJsonRootNotObject);
 
     Result := FromJson<T>(TJsonObject(LBase));
   finally

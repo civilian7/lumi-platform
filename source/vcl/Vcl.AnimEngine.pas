@@ -49,7 +49,7 @@ type
   ///   주의: 엔진(core, FBCore)은 <c>TComponent</c> 만 알 뿐 Vcl 을 모른다 — "다시 그리기"가
   ///   실제로 무엇을 뜻하는지(<c>TControl.Invalidate</c> 등)는 컨트롤 계층이 이 훅으로
   ///   주입한다(<see cref="GSCAnimInvalidateProc"/>). 훅이 없으면 무효화 요청은 조용히
-  ///   무시된다 — 그 상황은 최초 1회만 <c>TSCLog</c> 로 경고한다.
+  ///   무시된다 — 그 상황은 최초 1회만 <c>TLog</c> 로 경고한다.
   /// </remarks>
   TAnimInvalidateProc = reference to procedure(const AComponent: TComponent);
 
@@ -798,7 +798,7 @@ begin
       except
         on E: Exception do
         begin
-          TSCLog.Instance.Error(SRes(@SAnimEngineFinishException, [E.ClassName, E.Message]), 'Anim');
+          TLog.Instance.Error(SRes(@SAnimEngineFinishException, [E.ClassName, E.Message]), 'Anim');
         end;
       end;
     end;
@@ -966,7 +966,7 @@ begin
           on E: Exception do
           begin
             { 한 애니메이션의 사고가 나머지를 멈추면 안 된다. }
-            TSCLog.Instance.Error(SRes(@SAnimEngineStepException, [E.ClassName, E.Message]), 'Anim');
+            TLog.Instance.Error(SRes(@SAnimEngineStepException, [E.ClassName, E.Message]), 'Anim');
             LTrack.FCancelled := True;
           end;
         end;
@@ -995,7 +995,7 @@ begin
           if not GAnimInvalidateHookWarned then
           begin
             GAnimInvalidateHookWarned := True;
-            TSCLog.Instance.Warn(
+            TLog.Instance.Warn(
               SRes(@SAnimEngineInvalidateHookMissing), 'Anim');
           end;
         end;

@@ -446,7 +446,7 @@ type
     function  IsInGripArea(AX, AY: Integer): Boolean;
     procedure LayoutPanels;
     procedure LayoutPanelControls;
-    /// <summary>TSCLog 구독 핸들러. <b>워커 스레드에서 불릴 수 있다</b>.</summary>
+    /// <summary>TLog 구독 핸들러. <b>워커 스레드에서 불릴 수 있다</b>.</summary>
     procedure HandleLogEntry(const AEntry: TLogEntry);
     procedure SetLogFollow(AValue: Boolean);
     procedure SetMessageHistoryMax(AValue: Integer);
@@ -525,7 +525,7 @@ type
     /// <remarks>
     ///   주의: 메시지 패널이 없어도 <b>히스토리에는 남습니다</b>. 화면에 자리가 없다고 기록까지
     ///   잃으면, 나중에 "그때 무슨 메시지가 떴었나"를 볼 수 없습니다.
-    ///   주의: <see cref="LogMessages"/> 가 True 면 <c>TSCLog</c> 로도 보냅니다.
+    ///   주의: <see cref="LogMessages"/> 가 True 면 <c>TLog</c> 로도 보냅니다.
     /// </remarks>
     /// <param name="ABlink">True 면 메시지가 지워질 때까지 <b>깜빡입니다</b>. 기본 False.
     ///   <para>주의: <b>아껴 씁니다.</b> 움직이는 것은 눈을 끌지만 그만큼 읽기를 방해하고, 모든
@@ -592,13 +592,13 @@ type
 
 
     /// <summary>
-    ///   True 면 <see cref="ShowMessage"/> 가 <c>TSCLog</c> 로도 기록합니다(태그 'Status').
+    ///   True 면 <see cref="ShowMessage"/> 가 <c>TLog</c> 로도 기록합니다(태그 'Status').
     ///   성격에 따라 Info/Warn/Error 레벨을 고릅니다. 기본 False.
     /// </summary>
     property LogMessages: Boolean read FLogMessages write FLogMessages default False;
 
     /// <summary>
-    ///   True 면 <c>TSCLog</c> 를 구독해 <b>들어오는 로그를 메시지 패널에 표시</b>합니다.
+    ///   True 면 <c>TLog</c> 를 구독해 <b>들어오는 로그를 메시지 패널에 표시</b>합니다.
     ///   기본 False.
     /// </summary>
     /// <remarks>
@@ -1539,11 +1539,11 @@ begin
 
   if FLogFollow then
   begin
-    TSCLog.Instance.Subscribe(HandleLogEntry);
+    TLog.Instance.Subscribe(HandleLogEntry);
   end
   else
   begin
-    TSCLog.Instance.Unsubscribe(HandleLogEntry);
+    TLog.Instance.Unsubscribe(HandleLogEntry);
   end;
 end;
 
@@ -1862,7 +1862,7 @@ begin
   if FLogFollow then
   begin
     FLogFollow := False;
-    TSCLog.Instance.Unsubscribe(HandleLogEntry);
+    TLog.Instance.Unsubscribe(HandleLogEntry);
   end;
 
   // 파괴 전 블링크 매니저에 등록된 패널을 해제한다 — 안 하면 500ms 블링크 틱이 이미 해제된
@@ -2781,11 +2781,11 @@ begin
   begin
     case AKind of
       smkWarning:
-        TSCLog.Instance.Warn(AText, 'Status');
+        TLog.Instance.Warn(AText, 'Status');
       smkError:
-        TSCLog.Instance.Error(AText, 'Status');
+        TLog.Instance.Error(AText, 'Status');
     else
-      TSCLog.Instance.Info(AText, 'Status');
+      TLog.Instance.Info(AText, 'Status');
     end;
   end;
 

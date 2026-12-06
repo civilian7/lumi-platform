@@ -1739,7 +1739,7 @@ begin
   begin
     { 주의: 못 찾은 것은 오류가 아니다 — 그 언어만 색 없이 나오고 본체는 그대로 산다.
       대신 로그에 남긴다: 조용히 빠지면 「왜 저 코드만 색이 없지」를 한참 뒤진다. }
-    TSCLog.Instance.Warn(SRes(@STextEditorCodeEditorIncludedHighlighterNotFound, [AName]), 'Editor');
+    TLog.Instance.Warn(SRes(@STextEditorCodeEditorIncludedHighlighterNotFound, [AName]), 'Editor');
 
     Exit;
   end;
@@ -2146,7 +2146,7 @@ begin
     { 주의: 찾지 못하면 <b>강조 없이</b> 열린다 — 예외를 던지지 않는다(문서 자체는 멀쩡하므로).
       대신 로그에 남긴다. 예전에는 이 실패가 아무 흔적도 남기지 않아, 배포한 앱에서
       강조가 통째로 빠진 것을 아무도 알아채지 못했다. }
-    TSCLog.Instance.Warn(
+    TLog.Instance.Warn(
       SRes(@STextEditorCodeEditorHighlighterNotFound, [ALangId]), 'Editor');
 
     Exit;
@@ -2618,7 +2618,7 @@ begin
   begin
     var LSafe := FirstInstalled;
 
-    TSCLog.Instance.Warn(
+    TLog.Instance.Warn(
       SRes(@STextEditorCodeEditorFontNotMonospaceFormat, [LWanted, LSafe]), 'Editor');
 
     Fonts.Text.Name := LSafe;
@@ -2642,7 +2642,7 @@ begin
 
   if not TFile.Exists(LPath) then
   begin
-    TSCLog.Instance.Warn(SRes(@STextEditorCodeEditorHighlighterFileMissing, [LPath]), 'Editor');
+    TLog.Instance.Warn(SRes(@STextEditorCodeEditorHighlighterFileMissing, [LPath]), 'Editor');
 
     Exit;
   end;
@@ -2675,7 +2675,7 @@ begin
     begin
       Result := False;
 
-      TSCLog.Instance.Warn(SRes(@STextEditorCodeEditorHighlighterReadFailed, [LPath, E.ClassName, E.Message]), 'Editor');
+      TLog.Instance.Warn(SRes(@STextEditorCodeEditorHighlighterReadFailed, [LPath, E.ClassName, E.Message]), 'Editor');
     end;
   end;
 end;

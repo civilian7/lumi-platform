@@ -406,7 +406,7 @@ begin
       앱이 안 뜨는 것 중에서는 앞쪽이 낫다. }
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintDllCallFailed, [SC_MDLINT_DLL, E.Message]), 'MarkdownLint');
+      TLog.Instance.Warn(SRes(@STextEditorMarkdownLintDllCallFailed, [SC_MDLINT_DLL, E.Message]), 'MarkdownLint');
     end;
   end;
 end;
@@ -468,7 +468,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintDefaultConfigWriteFailed, [E.Message]),
+        TLog.Instance.Warn(SRes(@STextEditorMarkdownLintDefaultConfigWriteFailed, [E.Message]),
           'MarkdownLint');
         Result := '';   // 설정 없이 돈다 — 상류 기본값(전부 켬)이 된다
       end;
@@ -515,7 +515,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintCallFailed, [E.Message]),
+      TLog.Instance.Warn(SRes(@STextEditorMarkdownLintCallFailed, [E.Message]),
         'MarkdownLint');
       Exit;
     end;
@@ -538,14 +538,14 @@ begin
 
   if LRoot = nil then
   begin
-    TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintResultNotJson), 'MarkdownLint');
+    TLog.Instance.Warn(SRes(@STextEditorMarkdownLintResultNotJson), 'MarkdownLint');
     Exit;
   end;
 
   try
     if not LRoot.Bool('ok', False) then
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintLintFailed, [LCode, LRoot.Str('error', SRes(@STextEditorMarkdownLintNoReason))]), 'MarkdownLint');
+      TLog.Instance.Warn(SRes(@STextEditorMarkdownLintLintFailed, [LCode, LRoot.Str('error', SRes(@STextEditorMarkdownLintNoReason))]), 'MarkdownLint');
       Exit;
     end;
 
@@ -646,7 +646,7 @@ begin
       것은 기능 하나가 쉬는 일이지 앱이 멈출 일이 아니다. 부르는 쪽은 빈 문자열로 안다. }
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorMarkdownLintDllCallFailed, [SC_MDLINT_DLL, E.Message]), 'MarkdownAst');
+      TLog.Instance.Warn(SRes(@STextEditorMarkdownLintDllCallFailed, [SC_MDLINT_DLL, E.Message]), 'MarkdownAst');
       Exit;
     end;
   end;
@@ -659,9 +659,9 @@ end;
 
 initialization
   // 이 모듈(BPL)의 지연 임포트도 DLL 폴백을 받게 한다 — 훅 자리는 모듈마다 따로다(System.DllLoader.InstallFallbackAt).
-  TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.InstallFallbackAt(pfnDliFailureHook);
 
 finalization
-  TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
+  TDllLoader.UninstallFallbackAt(pfnDliFailureHook);
 
 end.

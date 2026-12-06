@@ -2549,7 +2549,7 @@ begin
     begin
       if not FUiaCellLimitLogged then
       begin
-        TSCLog.Instance.Warn(Format(
+        TLog.Instance.Warn(Format(
           '피벗 그리드 행 라인 수(%d)가 UIA 셀 Id 안전 상한(%d)을 초과해 셀 접근성 요소를 생략합니다.',
           [FEngine.RowLineCount, CUIA_PIVOT_MAX_ROWLINE]), 'PIVOT');
         FUiaCellLimitLogged := True;

@@ -570,7 +570,7 @@ begin
         begin
           { 주의: 삭제 실패는 Result=False 로만 드러나 "지워진 것처럼" 보이기 쉽다 —
             파일이 잠겨 있었는지 권한 문제인지 알 수 있게 남긴다. }
-          TSCLog.Instance.Error(Format('사용자 템플릿 삭제 실패: %s (%s: %s)',
+          TLog.Instance.Error(Format('사용자 템플릿 삭제 실패: %s (%s: %s)',
             [LPath, E.ClassName, E.Message]), 'Excel');
         end;
       end;
@@ -658,7 +658,7 @@ begin
     begin
       { 주의: 내보내기 실패가 Result=False 로만 드러난다 — 대상 경로 권한인지 원본 문제인지
         구분할 수 있게 남긴다. }
-      TSCLog.Instance.Error(Format('템플릿 내보내기 실패: %s -> %s (%s: %s)',
+      TLog.Instance.Error(Format('템플릿 내보내기 실패: %s -> %s (%s: %s)',
         [AId, ADestPath, E.ClassName, E.Message]), 'Excel');
     end;
   end;

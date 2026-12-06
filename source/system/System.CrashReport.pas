@@ -2406,7 +2406,7 @@ begin
   end;
 end;
 
-{ shutdown 시 RTL 의존 코드(Format/TList/TSCLog)로 풀 log 작성이 실패해도 의미있는
+{ shutdown 시 RTL 의존 코드(Format/TList/TLog)로 풀 log 작성이 실패해도 의미있는
   정보를 남기는 raw dumper. CrashHandler 가 marker 직후 호출. Win32 API 만 사용. }
 procedure WriteCrashRawDump(ExceptionInfo: PExceptionPointers);
 var

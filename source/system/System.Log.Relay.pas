@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   로그 중계 — 이 프로세스의 로그(<c>TSCLog</c>)를 이름 있는 파이프로 로그뷰어 앱에 실시간으로 보낸다.
+///   로그 중계 — 이 프로세스의 로그(<c>TLog</c>)를 이름 있는 파이프로 로그뷰어 앱에 실시간으로 보낸다.
 /// </summary>
 /// <remarks>
 ///   <para>앱은 <c>.dpr</c> 에서 한 줄로 켠다: <c>TLogRelay.Install;</c>. 뷰어는 <c>SCLogRelayPipeName</c> 으로
@@ -70,10 +70,10 @@ type
   /// <summary>로그 중계를 켜고 끈다.</summary>
   TLogRelay = class
   strict private
-    class var FHandler: ISCLogHandler;
+    class var FHandler: ILogHandler;
   public
     /// <summary>
-    ///   켠다 — <c>TSCLog.Instance</c> 에 중계 핸들러를 단다. 두 번째부터는 아무 일도 하지 않는다.
+    ///   켠다 — <c>TLog.Instance</c> 에 중계 핸들러를 단다. 두 번째부터는 아무 일도 하지 않는다.
     /// </summary>
     /// <param name="AAppName">뷰어에 보일 앱 이름. 비면 실행 파일 이름.</param>
     /// <param name="APipeName">보낼 파이프 이름(접두어 없이). 비면 <see cref="SCLogRelayPipeName"/> — 시험이 바꾼다.</param>
@@ -326,8 +326,8 @@ begin
 end;
 
 type
-  { 큐에 넣고 뒤 스레드가 보낸다. Write 는 여러 스레드에서 동시에 온다(ISCLogHandler 계약). }
-  TLogRelayHandler = class(TInterfacedObject, ISCLogHandler)
+  { 큐에 넣고 뒤 스레드가 보낸다. Write 는 여러 스레드에서 동시에 온다(ILogHandler 계약). }
+  TLogRelayHandler = class(TInterfacedObject, ILogHandler)
   strict private
     FLock: TCriticalSection;
     { 고정 크기 원형 버퍼 — 넘치면 가장 오래된 칸을 덮는다(O(1)). 목록 앞을 지우는 방식은 넘친 뒤 로그마다 큐 전체를 당긴다. }
@@ -677,7 +677,7 @@ begin
   end;
 
   FHandler := TLogRelayHandler.Create(LName, LOptions);
-  TSCLog.Instance.AddHandler(FHandler);
+  TLog.Instance.AddHandler(FHandler);
 end;
 
 class procedure TLogRelay.Uninstall;
@@ -687,7 +687,7 @@ begin
     Exit;
   end;
 
-  TSCLog.Instance.RemoveHandler(FHandler);
+  TLog.Instance.RemoveHandler(FHandler);
   (FHandler as TLogRelayHandler).Stop(1000);
   FHandler := nil;
 end;

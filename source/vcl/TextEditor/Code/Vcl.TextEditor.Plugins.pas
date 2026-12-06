@@ -261,16 +261,16 @@ begin
 
     if ALevel >= 3 then
     begin
-      TSCLog.Instance.Error(LText, LTag);
+      TLog.Instance.Error(LText, LTag);
     end
     else
     if ALevel = 2 then
     begin
-      TSCLog.Instance.Warn(LText, LTag);
+      TLog.Instance.Warn(LText, LTag);
     end
     else
     begin
-      TSCLog.Instance.Debug(LText, LTag);
+      TLog.Instance.Debug(LText, LTag);
     end;
   except
     // 플러그인 경계 — 예외를 넘기지 않는다. 로그를 못 남긴 것뿐이다.
@@ -398,7 +398,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Warn(SRes(@STextEditorPluginsShutdownFailed, [FId, E.Message]), '플러그 인');
+        TLog.Instance.Warn(SRes(@STextEditorPluginsShutdownFailed, [FId, E.Message]), '플러그 인');
       end;
     end;
   end;
@@ -562,7 +562,7 @@ begin
       except
         on E: Exception do
         begin
-          TSCLog.Instance.Warn(SRes(@STextEditorPluginsFreeBufferFailed,
+          TLog.Instance.Warn(SRes(@STextEditorPluginsFreeBufferFailed,
             [FId, E.Message]), '플러그 인');
         end;
       end;
@@ -646,7 +646,7 @@ begin
   FItems.Add(APlugin);
   SortByPriority;
 
-  TSCLog.Instance.Debug(SRes(@STextEditorPluginsRegistered,
+  TLog.Instance.Debug(SRes(@STextEditorPluginsRegistered,
     [APlugin.Id, APlugin.Name, APlugin.Version, APlugin.Priority]), '플러그 인');
 end;
 
@@ -729,7 +729,7 @@ begin
   if LModule = 0 then
   begin
     { 비트수가 다른 DLL 이 흔하다 — 오류가 아니라 「우리 것이 아니다」다. }
-    TSCLog.Instance.Warn(SRes(@STextEditorPluginsLoadFailed,
+    TLog.Instance.Warn(SRes(@STextEditorPluginsLoadFailed,
       [GetLastError, AFileName]), '플러그 인');
 
     Exit;
@@ -741,7 +741,7 @@ begin
 
     if not Assigned(LAbiFunc) then
     begin
-      TSCLog.Instance.Debug(SRes(@STextEditorPluginsNotAPlugin,
+      TLog.Instance.Debug(SRes(@STextEditorPluginsNotAPlugin,
         [AFileName]), '플러그 인');
 
       Exit;
@@ -751,7 +751,7 @@ begin
 
     if LAbi <> SC_EDITOR_PLUGIN_ABI then
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorPluginsAbiMismatch,
+      TLog.Instance.Warn(SRes(@STextEditorPluginsAbiMismatch,
         [LAbi, SC_EDITOR_PLUGIN_ABI, AFileName]), '플러그 인');
 
       Exit;
@@ -759,7 +759,7 @@ begin
 
     if not Assigned(GetProcAddress(LModule, 'sc_editor_plugin_info')) then
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorPluginsInfoFuncMissing, [AFileName]), '플러그 인');
+      TLog.Instance.Warn(SRes(@STextEditorPluginsInfoFuncMissing, [AFileName]), '플러그 인');
 
       Exit;
     end;
@@ -776,7 +776,7 @@ begin
 
       if LStatus <> SC_OK then
       begin
-        TSCLog.Instance.Warn(SRes(@STextEditorPluginsInitFailed,
+        TLog.Instance.Warn(SRes(@STextEditorPluginsInitFailed,
           [StatusText(LStatus), AFileName]), '플러그 인');
 
         Exit;
@@ -794,7 +794,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorPluginsLoadException,
+      TLog.Instance.Warn(SRes(@STextEditorPluginsLoadException,
         [E.Message, AFileName]), '플러그 인');
     end;
   end;
@@ -862,7 +862,7 @@ begin
     { 주의: <b>물러선 것과 실패한 것을 가른다</b> — 실패는 로그에 남아야 고칠 수 있다. }
     if LError <> '' then
     begin
-      TSCLog.Instance.Warn(SRes(@STextEditorPluginsTransformFailed,
+      TLog.Instance.Warn(SRes(@STextEditorPluginsTransformFailed,
         [LItem.Id, LError]), '플러그 인');
     end;
   end;

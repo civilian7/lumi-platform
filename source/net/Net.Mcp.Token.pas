@@ -209,7 +209,7 @@ begin
 
       if LState = fsUndecodable then
       begin
-        TSCLog.Instance.Warn(SRes(@SMcpTokenUnreadable, [AFileName]), 'MCP');
+        TLog.Instance.Warn(SRes(@SMcpTokenUnreadable, [AFileName]), 'MCP');
       end;
 
       Result := NewToken;

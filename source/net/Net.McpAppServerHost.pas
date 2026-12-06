@@ -291,7 +291,7 @@ begin
     // 로그에는 경로만 싣는다(토큰 값은 어디에도 싣지 않는다).
     on E: Exception do
     begin
-      TSCLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
+      TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
       raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
     end;
   end;
@@ -370,7 +370,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
+      TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
       raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
     end;
   end;
@@ -391,7 +391,7 @@ begin
     except
       on E: Exception do
       begin
-        TSCLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [FSettingsSection, E.ClassName, E.Message]), 'MCP');
+        TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [FSettingsSection, E.ClassName, E.Message]), 'MCP');
         raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
       end;
     end;
@@ -487,7 +487,7 @@ begin
   var LAuto := RegisterAutoTools;
 
   // 도구가 조용히 빠지면(uses 매니페스트에서 유닛 누락 등) 개수로라도 드러나게 남긴다.
-  TSCLog.Instance.Info(Format('MCP 도구 등록: 카탈로그 %d개, 자동 %d개, 게이트 제외 %d개 (allow_system_tools=%s)',
+  TLog.Instance.Info(Format('MCP 도구 등록: 카탈로그 %d개, 자동 %d개, 게이트 제외 %d개 (allow_system_tools=%s)',
     [LRegistered, LAuto, LSkipped, BoolToStr(FAllowSystemTools, True)]), 'MCP');
 end;
 

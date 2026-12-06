@@ -380,7 +380,7 @@ begin
       on E: Exception do
       begin
         AWin32Error := DWORD(LReg.LastError);
-        TSCLog.Instance.Warn(Format('이벤트 로그 소스 값 쓰기 실패: %s: %s',
+        TLog.Instance.Warn(Format('이벤트 로그 소스 값 쓰기 실패: %s: %s',
           [E.ClassName, E.Message]), 'SVC');
         Result := False;
       end;
@@ -480,7 +480,7 @@ begin
 
       if not Winapi.WinSvc.ChangeServiceConfig2(LSvc, SERVICE_CONFIG_DESCRIPTION, @LDesc) then
       begin
-        TSCLog.Instance.Warn(Format('서비스 설명 설정 실패 (Win32 오류 %d)',
+        TLog.Instance.Warn(Format('서비스 설명 설정 실패 (Win32 오류 %d)',
           [Winapi.Windows.GetLastError]), 'SVC');
         AConfigIncomplete := True;
       end;
@@ -492,7 +492,7 @@ begin
 
         if not Winapi.WinSvc.ChangeServiceConfig2(LSvc, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, @LDelayed) then
         begin
-          TSCLog.Instance.Warn(Format('지연 자동 시작 설정 실패 (Win32 오류 %d)',
+          TLog.Instance.Warn(Format('지연 자동 시작 설정 실패 (Win32 오류 %d)',
             [Winapi.Windows.GetLastError]), 'SVC');
           AConfigIncomplete := True;
         end;
@@ -517,7 +517,7 @@ begin
 
         if not Winapi.WinSvc.ChangeServiceConfig2(LSvc, SERVICE_CONFIG_FAILURE_ACTIONS, @LFailure) then
         begin
-          TSCLog.Instance.Warn(Format('복구 동작 설정 실패 (Win32 오류 %d)',
+          TLog.Instance.Warn(Format('복구 동작 설정 실패 (Win32 오류 %d)',
             [Winapi.Windows.GetLastError]), 'SVC');
           AConfigIncomplete := True;
         end;
@@ -531,7 +531,7 @@ begin
 
         if not Winapi.WinSvc.ChangeServiceConfig2(LSvc, SERVICE_CONFIG_FAILURE_ACTIONS_FLAG, @LFlag) then
         begin
-          TSCLog.Instance.Warn(Format('복구 동작 플래그 설정 실패 (Win32 오류 %d)',
+          TLog.Instance.Warn(Format('복구 동작 플래그 설정 실패 (Win32 오류 %d)',
             [Winapi.Windows.GetLastError]), 'SVC');
           AConfigIncomplete := True;
         end;
@@ -544,7 +544,7 @@ begin
 
         if not Winapi.WinSvc.ChangeServiceConfig2(LSvc, SERVICE_CONFIG_PRESHUTDOWN_INFO, @LPre) then
         begin
-          TSCLog.Instance.Warn(Format('프리셧다운 타임아웃 설정 실패 (Win32 오류 %d)',
+          TLog.Instance.Warn(Format('프리셧다운 타임아웃 설정 실패 (Win32 오류 %d)',
             [Winapi.Windows.GetLastError]), 'SVC');
           AConfigIncomplete := True;
         end;
@@ -558,7 +558,7 @@ begin
 
       if not RegisterEventLogSource(AService.ServiceName, LEventLogWin32) then
       begin
-        TSCLog.Instance.Warn(Format('이벤트 로그 소스 등록 실패 (Win32 오류 %d)',
+        TLog.Instance.Warn(Format('이벤트 로그 소스 등록 실패 (Win32 오류 %d)',
           [LEventLogWin32]), 'SVC');
         AConfigIncomplete := True;
       end;
@@ -573,7 +573,7 @@ begin
         //   등록된 채 종료 코드도 없이 VCL 예외 대화상자가 뜬다. 코드로 답한다.
         on E: Exception do
         begin
-          TSCLog.Instance.Error(Format('데이터 폴더를 만들지 못했습니다: %s (%s: %s)',
+          TLog.Instance.Error(Format('데이터 폴더를 만들지 못했습니다: %s (%s: %s)',
             [AService.DataDir, E.ClassName, E.Message]), 'SVC');
           Result := SC_SVC_FAIL;
         end;
@@ -622,7 +622,7 @@ begin
 
       if not UnregisterEventLogSource(AServiceName, LEventLogWin32) then
       begin
-        TSCLog.Instance.Warn(Format('이벤트 로그 소스 제거 실패 (Win32 오류 %d)',
+        TLog.Instance.Warn(Format('이벤트 로그 소스 제거 실패 (Win32 오류 %d)',
           [LEventLogWin32]), 'SVC');
       end;
 
@@ -717,7 +717,7 @@ begin
 
         if LErr <> ERROR_MORE_DATA then
         begin
-          TSCLog.Instance.Warn(Format('서비스 목록 크기 조회 실패 (Win32 오류 %d)', [LErr]), 'SVC');
+          TLog.Instance.Warn(Format('서비스 목록 크기 조회 실패 (Win32 오류 %d)', [LErr]), 'SVC');
 
           // 주의: 로그는 명령 모드에서 운영자가 보는 콘솔이 아니다 — 코드로도 알린다.
           //   MapWin32Error 를 쓰는 것은 위 Warn 이 이미 GetLastError 를 덮었기 때문이다.
@@ -744,7 +744,7 @@ begin
 
         if LErr <> ERROR_MORE_DATA then
         begin
-          TSCLog.Instance.Warn(Format('서비스 목록 조회 실패 (Win32 오류 %d)', [LErr]), 'SVC');
+          TLog.Instance.Warn(Format('서비스 목록 조회 실패 (Win32 오류 %d)', [LErr]), 'SVC');
           AResult := MapWin32Error(LErr);
 
           Exit;
@@ -1127,7 +1127,7 @@ begin
     // (표준 사용자인 부모가 관리자 자식이 만든 파일을 못 지우는 경우가 여기다.)
     on E: Exception do
     begin
-      TSCLog.Instance.Debug(Format('승격 표식을 지우지 못했습니다: %s: %s',
+      TLog.Instance.Debug(Format('승격 표식을 지우지 못했습니다: %s: %s',
         [E.ClassName, E.Message]), 'SVC');
     end;
   end;
@@ -1168,7 +1168,7 @@ begin
     //   표식을 못 읽는 것은 명령의 실패가 아니다 — 안내가 없어질 뿐이라 여기서 끊는다.
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('승격 표식을 읽지 못했습니다: %s (%s: %s)',
+      TLog.Instance.Warn(Format('승격 표식을 읽지 못했습니다: %s (%s: %s)',
         [APath, E.ClassName, E.Message]), 'SVC');
     end;
   end;
@@ -1196,7 +1196,7 @@ begin
     // 표식은 편의일 뿐이다 — 못 남겨도 명령 자체는 계속한다(종료 코드는 그대로 간다).
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('승격 표식을 남기지 못했습니다: %s: %s',
+      TLog.Instance.Warn(Format('승격 표식을 남기지 못했습니다: %s: %s',
         [E.ClassName, E.Message]), 'SVC');
     end;
   end;

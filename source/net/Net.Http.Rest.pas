@@ -50,7 +50,7 @@ type
   /// <summary>
   ///   매 요청 직전 호출되어 request 에 인증 헤더 등을 추가.
   /// </summary>
-  TRestAuthProc = reference to procedure(ARequest: ISCHttpClientRequest);
+  TRestAuthProc = reference to procedure(ARequest: IHttpClientRequest);
 
   /// <summary>
   ///   로깅 훅 — 요청 직전/응답 직후 통지 (audit/debug).
@@ -114,55 +114,55 @@ type
     ///   NewRequest 가 사용할 default HTTP 메서드. 기본 GET.
     ///     "모든 호출이 POST" 형 RPC-style API(키움/KIS/일부 금융 등)에서 <c>hmPost</c> 권장.
     /// </summary>
-    procedure SetDefaultMethod(AValue: TSCHttpMethod);
+    procedure SetDefaultMethod(AValue: THttpMethod);
 
     /// <summary>
     ///   base URL + path 결합 + default header + 인증 적용된 빌더 반환.
     ///     호출자가 추가 .Header(), .Body() 등 chain 후 .Send/SendAsync.
     /// </summary>
-    function NewRequest(const APath: string): ISCHttpClientRequest;
+    function NewRequest(const APath: string): IHttpClientRequest;
 
     { ─ 단축 verb (sync) ─ }
     /// <summary>
     ///   GET 요청. 재시도 정책을 적용한다.
     /// </summary>
-    function Get(const APath: string): ISCHttpClientResponse;
+    function Get(const APath: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function Post(const APath, ABody: string): ISCHttpClientResponse;
+    function Post(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PUT 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function Put(const APath, ABody: string): ISCHttpClientResponse;
+    function Put(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PATCH 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function Patch(const APath, ABody: string): ISCHttpClientResponse;
+    function Patch(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   DELETE 요청 (본문 없음). 재시도 정책을 적용한다.
     /// </summary>
-    function Delete(const APath: string): ISCHttpClientResponse;
+    function Delete(const APath: string): IHttpClientResponse;
 
     { ─ JSON 편의 (sync) ─ }
     /// <summary>
     ///   POST 요청. ABody 를 application/json 으로 보낸다.
     /// </summary>
-    function PostJson(const APath, ABody: string): ISCHttpClientResponse;
+    function PostJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PUT 요청. ABody 를 application/json 으로 보낸다.
     /// </summary>
-    function PutJson(const APath, ABody: string): ISCHttpClientResponse;
+    function PutJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청. AObj 를 JSON 으로 직렬화해 보낸다.
     /// </summary>
-    function PostJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+    function PostJsonObject(const APath: string; const AObj: TJsonObject): IHttpClientResponse;
 
     { ─ form-urlencoded (로그인/legacy API) ─ }
     /// <summary>
     ///   application/x-www-form-urlencoded POST. 값은 URL-encode 자동.
     /// </summary>
-    function PostForm(const APath: string; const AFields: TArray<TFormPair>): ISCHttpClientResponse;
+    function PostForm(const APath: string; const AFields: TArray<TFormPair>): IHttpClientResponse;
 
     { ─ 파일 다운로드 (인증/default header 자동 적용) ─ }
     /// <summary>
@@ -174,42 +174,42 @@ type
     ///     AProgress(받음 bytes, 전체 bytes) — 전체 미상 시 -1.
     ///     AComplete(성공) — 다운로드 완료 후 1회.
     /// </summary>
-    procedure Download(const APath, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>); overload;
+    procedure Download(const APath, ADestPath: string; const AProgress: THttpProgress; const AComplete: TProc<Boolean>); overload;
 
     { ─ POST-only RPC API 단축 (default method 무관, 항상 POST) ─ }
     /// <summary>
     ///   POST 요청 단축. method 명시 없이 항상 POST. body 는 raw text.
     /// </summary>
-    function Call(const APath, ABody: string): ISCHttpClientResponse;
+    function Call(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST + JSON 자동 (Content-Type 헤더 포함).
     /// </summary>
-    function CallJson(const APath, ABody: string): ISCHttpClientResponse;
+    function CallJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST + TJsonObject 직렬화.
     /// </summary>
-    function CallJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+    function CallJsonObject(const APath: string; const AObj: TJsonObject): IHttpClientResponse;
     /// <summary>
     ///   POST + JSON 비동기.
     /// </summary>
-    procedure CallJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure CallJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
 
     { ─ 비동기 (메인 스레드 콜백) ─ }
     /// <summary>
     ///   GET 비동기 요청. 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure GetAsync(const APath: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure GetAsync(const APath: string; const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   POST 비동기 요청 (raw text). 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure PostAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure PostAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   POST 비동기 요청 (application/json). 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure PostJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure PostJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
   end;
 
   /// <summary>
@@ -219,13 +219,13 @@ type
   strict private
     FAuth: TRestAuthProc;
     FBaseUrl: string;
-    FDefaultMethod: TSCHttpMethod;
-    FDefaults: TSCHttpHeaders;
-    FHttp: ISCHttpClient;
+    FDefaultMethod: THttpMethod;
+    FDefaults: THttpHeaders;
+    FHttp: IHttpClient;
     FLogger: TRestLogProc;
     FRetry: TRestRetryProc;
 
-    function SendWithRetry(const ABuilder: TFunc<ISCHttpClientRequest>; const AMethod, AUrl: string): ISCHttpClientResponse;
+    function SendWithRetry(const ABuilder: TFunc<IHttpClientRequest>; const AMethod, AUrl: string): IHttpClientResponse;
   public
     constructor Create(const ABaseUrl: string);
     destructor Destroy; override;
@@ -273,48 +273,48 @@ type
     /// <summary>
     ///   기본 HTTP 메서드 지정. NewRequest 와 그 결과 빌더의 기본값이 된다.
     /// </summary>
-    procedure SetDefaultMethod(AValue: TSCHttpMethod);
+    procedure SetDefaultMethod(AValue: THttpMethod);
 
     /// <summary>
     ///   base URL + path 결합, default header, 인증을 적용한 빌더를 만든다. 메서드는 SetDefaultMethod 값.
     /// </summary>
-    function  NewRequest(const APath: string): ISCHttpClientRequest;
+    function  NewRequest(const APath: string): IHttpClientRequest;
     /// <summary>
     ///   GET 요청. 재시도 정책을 적용한다.
     /// </summary>
-    function  Get(const APath: string): ISCHttpClientResponse;
+    function  Get(const APath: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  Post(const APath, ABody: string): ISCHttpClientResponse;
+    function  Post(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PUT 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  Put(const APath, ABody: string): ISCHttpClientResponse;
+    function  Put(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PATCH 요청. ABody 를 raw text 로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  Patch(const APath, ABody: string): ISCHttpClientResponse;
+    function  Patch(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   DELETE 요청 (본문 없음). 재시도 정책을 적용한다.
     /// </summary>
-    function  Delete(const APath: string): ISCHttpClientResponse;
+    function  Delete(const APath: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청. ABody 를 application/json 으로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  PostJson(const APath, ABody: string): ISCHttpClientResponse;
+    function  PostJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   PUT 요청. ABody 를 application/json 으로 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  PutJson(const APath, ABody: string): ISCHttpClientResponse;
+    function  PutJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청. AObj 를 JSON 으로 직렬화해 보낸다. 재시도 정책을 적용한다.
     /// </summary>
-    function  PostJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+    function  PostJsonObject(const APath: string; const AObj: TJsonObject): IHttpClientResponse;
     /// <summary>
     ///   application/x-www-form-urlencoded POST. 필드 이름·값은 URL 인코딩된다. 재시도 정책을 적용한다.
     /// </summary>
-    function  PostForm(const APath: string; const AFields: TArray<TFormPair>): ISCHttpClientResponse;
+    function  PostForm(const APath: string; const AFields: TArray<TFormPair>): IHttpClientResponse;
     /// <summary>
     ///   동기 파일 다운로드. NewRequest 가 만든 URL·헤더를 그대로 넘긴다. 성공 시 True.
     ///     주의: 재시도 정책은 적용되지 않는다.
@@ -324,39 +324,39 @@ type
     ///   비동기 파일 다운로드. 진행률·완료 콜백은 메인 스레드에서 호출된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure Download(const APath, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>); overload;
+    procedure Download(const APath, ADestPath: string; const AProgress: THttpProgress; const AComplete: TProc<Boolean>); overload;
     /// <summary>
     ///   POST 요청 (raw text). 메서드는 항상 POST 이며 SetDefaultMethod 와 무관하다. 재시도 정책을 적용한다.
     /// </summary>
-    function  Call(const APath, ABody: string): ISCHttpClientResponse;
+    function  Call(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청 (application/json). 메서드는 항상 POST 이다. 재시도 정책을 적용한다.
     /// </summary>
-    function  CallJson(const APath, ABody: string): ISCHttpClientResponse;
+    function  CallJson(const APath, ABody: string): IHttpClientResponse;
     /// <summary>
     ///   POST 요청 (TJsonObject 직렬화). 메서드는 항상 POST 이다. 재시도 정책을 적용한다.
     /// </summary>
-    function  CallJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+    function  CallJsonObject(const APath: string; const AObj: TJsonObject): IHttpClientResponse;
     /// <summary>
     ///   GET 비동기 요청. 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure GetAsync(const APath: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure GetAsync(const APath: string; const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   POST 비동기 요청 (raw text). 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure PostAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure PostAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   POST 비동기 요청 (application/json). 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure PostJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure PostJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
     /// <summary>
     ///   POST 비동기 요청 (application/json, 메서드 항상 POST). 응답은 ACallback 으로 메인 스레드에서 전달된다.
     ///     주의: 재시도 정책은 적용되지 않는다.
     /// </summary>
-    procedure CallJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+    procedure CallJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
   end;
 
 /// <summary>
@@ -540,9 +540,9 @@ end;
 constructor TRestClient.Create(const ABaseUrl: string);
 begin
   inherited Create;
-  FHttp := TSCHttpClient.New;
+  FHttp := THttpClient.New;
   FBaseUrl := ABaseUrl;
-  FDefaults := TSCHttpHeaders.Create;
+  FDefaults := THttpHeaders.Create;
   FRetry := DefaultRetryPolicy();
   FDefaultMethod := hmGet;
 end;
@@ -593,14 +593,14 @@ begin
   FRetry := AProc;
 end;
 
-procedure TRestClient.SetDefaultMethod(AValue: TSCHttpMethod);
+procedure TRestClient.SetDefaultMethod(AValue: THttpMethod);
 begin
   FDefaultMethod := AValue;
 end;
 
-// 로그 + retry 적용 sync 전송. 빌더 함수가 매 시도마다 새 ISCHttpClientRequest 반환.
+// 로그 + retry 적용 sync 전송. 빌더 함수가 매 시도마다 새 IHttpClientRequest 반환.
 // (인터페이스 ref 가 재사용되면 안 됨 — Send 후 한 번만 사용 가정)
-function TRestClient.SendWithRetry(const ABuilder: TFunc<ISCHttpClientRequest>; const AMethod, AUrl: string): ISCHttpClientResponse;
+function TRestClient.SendWithRetry(const ABuilder: TFunc<IHttpClientRequest>; const AMethod, AUrl: string): IHttpClientResponse;
 begin
   if Assigned(FLogger) then
     FLogger('req', AMethod, AUrl, 0, 0);
@@ -628,7 +628,7 @@ begin
   end;
 end;
 
-function TRestClient.NewRequest(const APath: string): ISCHttpClientRequest;
+function TRestClient.NewRequest(const APath: string): IHttpClientRequest;
 begin
   // base + path 결합 — 슬래시 한 번만
   var LUrl: string;
@@ -654,70 +654,70 @@ begin
     FAuth(Result);
 end;
 
-function TRestClient.Get(const APath: string): ISCHttpClientResponse;
+function TRestClient.Get(const APath: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmGet);
     end,
     'GET', APath);
 end;
 
-function TRestClient.Post(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Post(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).Body(ABody);
     end,
     'POST', APath);
 end;
 
-function TRestClient.Put(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Put(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPut).Body(ABody);
     end,
     'PUT', APath);
 end;
 
-function TRestClient.Patch(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Patch(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPatch).Body(ABody);
     end,
     'PATCH', APath);
 end;
 
-function TRestClient.Delete(const APath: string): ISCHttpClientResponse;
+function TRestClient.Delete(const APath: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmDelete);
     end,
     'DELETE', APath);
 end;
 
-function TRestClient.PostJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.PostJson(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).Json(ABody);
     end,
     'POST', APath);
 end;
 
-function TRestClient.PutJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.PutJson(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPut).Json(ABody);
     end,
@@ -725,10 +725,10 @@ begin
 end;
 
 function TRestClient.PostJsonObject(const APath: string;
-  const AObj: TJsonObject): ISCHttpClientResponse;
+  const AObj: TJsonObject): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).JsonObject(AObj);
     end,
@@ -736,7 +736,7 @@ begin
 end;
 
 function TRestClient.PostForm(const APath: string;
-  const AFields: TArray<TFormPair>): ISCHttpClientResponse;
+  const AFields: TArray<TFormPair>): IHttpClientResponse;
 begin
   // application/x-www-form-urlencoded — URL-encode 자동
   var LBody := TStringBuilder.Create;
@@ -752,7 +752,7 @@ begin
 
     var LBodyStr := LBody.ToString;
     Result := SendWithRetry(
-      function: ISCHttpClientRequest
+      function: IHttpClientRequest
       begin
         Result := NewRequest(APath).Method(hmPost)
           .ContentType('application/x-www-form-urlencoded')
@@ -772,61 +772,61 @@ begin
   Result := FHttp.Download(LReq.GetUrl, ADestPath, LReq.GetHeadersString);
 end;
 
-procedure TRestClient.Download(const APath, ADestPath: string; const AProgress: TSCHttpProgress; const AComplete: TProc<Boolean>);
+procedure TRestClient.Download(const APath, ADestPath: string; const AProgress: THttpProgress; const AComplete: TProc<Boolean>);
 begin
   var LReq := NewRequest(APath);
   FHttp.Download(LReq.GetUrl, ADestPath, AProgress, AComplete,
     LReq.GetHeadersString);
 end;
 
-function TRestClient.Call(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.Call(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).Body(ABody);
     end,
     'POST', APath);
 end;
 
-function TRestClient.CallJson(const APath, ABody: string): ISCHttpClientResponse;
+function TRestClient.CallJson(const APath, ABody: string): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).Json(ABody);
     end,
     'POST', APath);
 end;
 
-function TRestClient.CallJsonObject(const APath: string; const AObj: TJsonObject): ISCHttpClientResponse;
+function TRestClient.CallJsonObject(const APath: string; const AObj: TJsonObject): IHttpClientResponse;
 begin
   Result := SendWithRetry(
-    function: ISCHttpClientRequest
+    function: IHttpClientRequest
     begin
       Result := NewRequest(APath).Method(hmPost).JsonObject(AObj);
     end,
     'POST', APath);
 end;
 
-procedure TRestClient.CallJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.CallJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Json(ABody).SendAsync(ACallback);
 end;
 
-// PostFile (multipart) 는 ISCHttpClientResponse factory 노출 필요 — 다음 사이클로 보류.
+// PostFile (multipart) 는 IHttpClientResponse factory 노출 필요 — 다음 사이클로 보류.
 
-procedure TRestClient.GetAsync(const APath: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.GetAsync(const APath: string; const ACallback: TProc<IHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmGet).SendAsync(ACallback);
 end;
 
-procedure TRestClient.PostAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.PostAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Body(ABody).SendAsync(ACallback);
 end;
 
-procedure TRestClient.PostJsonAsync(const APath, ABody: string; const ACallback: TProc<ISCHttpClientResponse>);
+procedure TRestClient.PostJsonAsync(const APath, ABody: string; const ACallback: TProc<IHttpClientResponse>);
 begin
   NewRequest(APath).Method(hmPost).Json(ABody).SendAsync(ACallback);
 end;
@@ -838,7 +838,7 @@ end;
 function RestBearer(const AToken: string): TRestAuthProc;
 begin
   Result :=
-    procedure(R: ISCHttpClientRequest)
+    procedure(R: IHttpClientRequest)
     begin
       R.Header('Authorization', 'Bearer ' + AToken);
     end;
@@ -847,7 +847,7 @@ end;
 function RestBearerDynamic(const ATokenGetter: TFunc<string>): TRestAuthProc;
 begin
   Result :=
-    procedure(R: ISCHttpClientRequest)
+    procedure(R: IHttpClientRequest)
     begin
       R.Header('Authorization', 'Bearer ' + ATokenGetter());
     end;
@@ -856,7 +856,7 @@ end;
 function RestApiKey(const AHeaderName, AKey: string): TRestAuthProc;
 begin
   Result :=
-    procedure(R: ISCHttpClientRequest)
+    procedure(R: IHttpClientRequest)
     begin
       R.Header(AHeaderName, AKey);
     end;
@@ -865,7 +865,7 @@ end;
 function RestBasic(const AUser, APass: string): TRestAuthProc;
 begin
   Result :=
-    procedure(R: ISCHttpClientRequest)
+    procedure(R: IHttpClientRequest)
     begin
       R.BasicAuth(AUser, APass);
     end;
@@ -954,7 +954,7 @@ end;
 function BuildAuthFromState(const AState: ITokenState; const AHeaderName, APrefix: string): TRestAuthProc;
 begin
   Result :=
-    procedure(R: ISCHttpClientRequest)
+    procedure(R: IHttpClientRequest)
     begin
       R.Header(AHeaderName, APrefix + AState.GetToken);
     end;
@@ -1007,7 +1007,7 @@ begin
       if AScope <> '' then
         LForm := LForm + '&scope=' + TNetEncoding.URL.Encode(AScope);
 
-      var LResp := TSCHttpClient.New.NewRequest
+      var LResp := THttpClient.New.NewRequest
         .Method(hmPost).Url(ATokenUrl)
         .ContentType('application/x-www-form-urlencoded')
         .Body(LForm).Send;
@@ -1054,7 +1054,7 @@ begin
       if AClientSecret <> '' then
         LForm := LForm + '&client_secret=' + TNetEncoding.URL.Encode(AClientSecret);
 
-      var LResp := TSCHttpClient.New.NewRequest
+      var LResp := THttpClient.New.NewRequest
         .Method(hmPost).Url(ATokenUrl)
         .ContentType('application/x-www-form-urlencoded')
         .Body(LForm).Send;
@@ -1103,7 +1103,7 @@ begin
     procedure(out AToken: string; out AExpiresInSec: Integer)
     begin
       var LBody := FillTemplate(ABodyTemplate, AUsername, APassword);
-      var LResp := TSCHttpClient.New.NewRequest
+      var LResp := THttpClient.New.NewRequest
         .Method(hmPost).Url(ALoginUrl)
         .Json(LBody).Send;
 
@@ -1169,7 +1169,7 @@ begin
     procedure(out AToken: string; out AExpiresInSec: Integer)
     begin
       var LBody := FillTemplate(ABodyTemplate, AUsername, APassword);
-      var LResp := TSCHttpClient.New.NewRequest
+      var LResp := THttpClient.New.NewRequest
         .Method(hmPost)
         .Url(ALoginUrl)
         .Json(LBody)
@@ -1203,7 +1203,7 @@ begin
     procedure(out AToken: string; out AExpiresInSec: Integer)
     begin
       var LBody := FillTemplate(ABodyTemplate, AUsername, APassword);
-      var LResp := TSCHttpClient.New.NewRequest
+      var LResp := THttpClient.New.NewRequest
         .Method(hmPost)
         .Url(ALoginUrl)
         .Json(LBody)

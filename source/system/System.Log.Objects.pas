@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   델파이 객체·레코드를 로그 상세로 남긴다 — <c>TSCLog.Instance.LogObject(메시지, 객체)</c>, <c>LogValue&lt;T&gt;(메시지, 값)</c>.
+///   델파이 객체·레코드를 로그 상세로 남긴다 — <c>TLog.Instance.LogObject(메시지, 객체)</c>, <c>LogValue&lt;T&gt;(메시지, 값)</c>.
 /// </summary>
 /// <remarks>
 ///   <para>컴포넌트(<c>TComponent</c>)는 DFM 텍스트(형식 <c>dfm</c>)로 — 자식 컴포넌트와 published 속성을 그대로 볼 수 있다.
@@ -8,7 +8,7 @@
 ///   <para>주의: 객체 상태는 <b>부른 스레드에서</b> 읽는다 — 다른 스레드가 고치는 중인 객체는 넘기지 않는다.</para>
 ///   <para>주의: 받는 쪽이 없거나(<c>Enabled</c>) 레벨이 낮으면 직렬화하지 않는다. 직렬화가 실패하면(순환 참조·지원하지 않는 형)
 ///   클래스 이름과 <c>ToString</c> 만 남긴다 — 로그 때문에 예외가 나지 않는다.</para>
-///   <para>주의: 클래스 헬퍼다 — 같은 범위에서 <c>TSCLog</c> 의 다른 헬퍼와 함께 쓸 수 없다.</para>
+///   <para>주의: 클래스 헬퍼다 — 같은 범위에서 <c>TLog</c> 의 다른 헬퍼와 함께 쓸 수 없다.</para>
 /// </remarks>
 unit System.Log.Objects;
 
@@ -22,8 +22,8 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>객체·레코드를 상세로 남기는 <c>TSCLog</c> 확장.</summary>
-  TLogObjectHelper = class helper for TSCLog
+  /// <summary>객체·레코드를 상세로 남기는 <c>TLog</c> 확장.</summary>
+  TLogObjectHelper = class helper for TLog
   public
     /// <summary>객체를 상세로 남긴다 — 컴포넌트는 DFM, 그 밖은 필드 JSON.</summary>
     /// <param name="AText">한 줄 메시지.</param>
@@ -87,7 +87,7 @@ begin
       Exit(ComponentToDfm(TComponent(AObject)));
     end;
 
-    var LJson := TSCJsonMapper.ObjectToJson(AObject);
+    var LJson := TJsonMapper.ObjectToJson(AObject);
     try
       LJson.S['$class'] := AObject.ClassName;
       ADetailType := 'json';
@@ -128,7 +128,7 @@ begin
   var LDetail := '';
   var LType := 'json';
   try
-    var LJson := TSCJsonMapper.ToJson<T>(AValue);
+    var LJson := TJsonMapper.ToJson<T>(AValue);
     try
       LJson.S['$type'] := string(PTypeInfo(TypeInfo(T)).Name);
       LDetail := LJson.ToJSON(True);

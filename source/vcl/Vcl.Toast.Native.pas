@@ -152,7 +152,7 @@ begin
     실패해도 치명적이지 않다 — 아래 CanShow 가 어차피 상태를 다시 확인한다. }
   if Failed(SetCurrentProcessExplicitAppUserModelID(PWideChar(AId))) then
   begin
-    TSCLog.Instance.Warn(Format('AUMID 설정 실패: %s', [AId]), 'Toast');
+    TLog.Instance.Warn(Format('AUMID 설정 실패: %s', [AId]), 'Toast');
   end;
 end;
 
@@ -218,7 +218,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('시스템 토스트 확인 실패 (%s: %s)',
+      TLog.Instance.Warn(Format('시스템 토스트 확인 실패 (%s: %s)',
         [E.ClassName, E.Message]), 'Toast');
       Result := strUnsupported;
     end;
@@ -325,7 +325,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('시스템 토스트 표시 실패 (%s: %s)',
+      TLog.Instance.Warn(Format('시스템 토스트 표시 실패 (%s: %s)',
         [E.ClassName, E.Message]), 'Toast');
       Result := strFailed;
     end;

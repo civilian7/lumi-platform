@@ -317,7 +317,7 @@ begin
 
   if LContext.PageCount <= 0 then
   begin
-    TSCLog.Instance.Info(SRes(@SPrintExportNoPages), 'PRINT');
+    TLog.Instance.Info(SRes(@SPrintExportNoPages), 'PRINT');
 
     Exit;
   end;
@@ -336,7 +336,7 @@ begin
   LContext.Dpi := Max(1, ADpi);
 
   Result := LFilter.Execute(LContext);
-  TSCLog.Instance.Info(SRes(@SPrintExportDoneFormat, [LFilter.Caption, Result, LContext.Dpi]), 'PRINT');
+  TLog.Instance.Info(SRes(@SPrintExportDoneFormat, [LFilter.Caption, Result, LContext.Dpi]), 'PRINT');
 end;
 
 {$ENDREGION}

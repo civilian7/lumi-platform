@@ -537,7 +537,7 @@ begin
   ShowWindow(Handle, SW_SHOWNOACTIVATE);
   Invalidate;
 
-  TSCLog.Instance.Debug(SRes(@SSearchSuggestPopupShowDebugFormat, [FItems.Count, LPt.X, LPt.Y + MulDiv(2, FAnchorPPI, 96), LW, LH, FAnchorPPI]), 'Suggest');
+  TLog.Instance.Debug(SRes(@SSearchSuggestPopupShowDebugFormat, [FItems.Count, LPt.X, LPt.Y + MulDiv(2, FAnchorPPI, 96), LW, LH, FAnchorPPI]), 'Suggest');
 end;
 
 procedure TSuggestView.UpdateContentSize;

@@ -58,16 +58,20 @@ def declared(folder):
 def build_map(only=None):
     if only:
         return {old.lower(): old[0] + old[3:] for old in only}, []
-    # 2026-12-05 (docs\design\vcl-unification.md): every type of sc, ui and vclcompat, T/E/I/P
+    # 2026-12-06: every type of the platform's source (the folders now: vcl, system, net, data, ide, ToolsAPI ...),
+    # T/E/I/P, but the Windows bindings' (source\rtl\win32: SCACTION ... are the SDK's names)
     controls = collections.defaultdict(set)
-    for part in ('sc', 'ui', 'vclcompat'):
-        for k, v in declared(os.path.join(SRC, part)).items():
-            controls[k] |= v
-    sc_all = controls
     taken = collections.defaultdict(set)
-    for part in ('rtl', 'data', 'net', 'design', 'ToolsAPI', 'ide', 'testing'):
-        for k, v in declared(os.path.join(SRC, part)).items():
-            taken[k] |= v
+    bindings = os.path.normcase(os.path.join(SRC, 'rtl', 'win32'))
+    for base, dirs, names in os.walk(SRC):
+        dirs[:] = [d for d in dirs if d.lower() not in ('lang', 'highlighters', 'res')]
+        in_bindings = os.path.normcase(base).startswith(bindings)
+        for f in names:
+            if f.lower().endswith(('.pas', '.pp', '.inc')):
+                text, _ = read(os.path.join(base, f))
+                for m in DECL.finditer(text or ''):
+                    (taken if in_bindings else controls)[m.group(1).lower()].add(m.group(1))
+    sc_all = controls
     mapping, kept = {}, []
     for low, spellings in sorted(controls.items()):
         # the prefix as spelled: TSCFoo or TScFoo (TScMermaid...) - not TScrollBar, TScheduler or an enum's tsCard

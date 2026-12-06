@@ -1240,7 +1240,7 @@ begin
     로그는 남긴다. }
   try
     var LItems := CollectSuggestions(LText);
-    TSCLog.Instance.Debug(SRes(@SSearchBoxAutoCompleteDebugFormat, [LText, Length(LItems), FSuggestions.Count, FHistoryId]), 'SearchBox');
+    TLog.Instance.Debug(SRes(@SSearchBoxAutoCompleteDebugFormat, [LText, Length(LItems), FSuggestions.Count, FHistoryId]), 'SearchBox');
 
     if Length(LItems) = 0 then
     begin
@@ -1256,7 +1256,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Error(SRes(@SSearchBoxAutoCompleteShowFailedFormat, [E.ClassName, E.Message]), 'SearchBox');
+      TLog.Instance.Error(SRes(@SSearchBoxAutoCompleteShowFailedFormat, [E.ClassName, E.Message]), 'SearchBox');
       HideSuggest;
     end;
   end;

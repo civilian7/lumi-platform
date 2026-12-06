@@ -850,7 +850,7 @@ begin
 
       if not Assigned(LRoot) then
       begin
-        TSCLog.Instance.Warn(SRes(@SGridFilterBuilderTreeNotObject), 'GRID');
+        TLog.Instance.Warn(SRes(@SGridFilterBuilderTreeNotObject), 'GRID');
 
         Exit;
       end;
@@ -859,14 +859,14 @@ begin
 
       if not Assigned(Result) then
       begin
-        TSCLog.Instance.Warn(SRes(@SGridFilterBuilderTreeNoKind), 'GRID');
+        TLog.Instance.Warn(SRes(@SGridFilterBuilderTreeNoKind), 'GRID');
       end;
     except
       on E: Exception do
       begin
         { 주의: 만들다 만 트리를 버린다 — 여기서 놓치면 누수다. }
         FreeAndNil(Result);
-        TSCLog.Instance.Warn(SRes(@SGridFilterBuilderTreeParseFailedFormat, [E.Message, E.ClassName]), 'GRID');
+        TLog.Instance.Warn(SRes(@SGridFilterBuilderTreeParseFailedFormat, [E.Message, E.ClassName]), 'GRID');
       end;
     end;
   finally

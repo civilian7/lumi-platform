@@ -459,7 +459,7 @@ type
     /// <param name="AStream">쓸 스트림.</param>
     procedure SaveToStream(AStream: TStream);
     /// <summary>
-    ///   전역 로거(<c>TSCLog.Instance</c>)를 구독해 들어오는 로그를 여기에 자동으로 표시합니다.
+    ///   전역 로거(<c>TLog.Instance</c>)를 구독해 들어오는 로그를 여기에 자동으로 표시합니다.
     /// </summary>
     /// <remarks>
     ///   주의: 폼을 닫기 전에 <see cref="UnsubscribeFromLog"/> 를 부르십시오 — 구독을 남긴 채
@@ -1503,7 +1503,7 @@ begin
 
   if not FSubscribed then
   begin
-    TSCLog.Instance.Subscribe(HandleLogEntry);
+    TLog.Instance.Subscribe(HandleLogEntry);
     FSubscribed := True;
   end;
 end;
@@ -1512,7 +1512,7 @@ procedure TLogViewer.UnsubscribeFromLog;
 begin
   if FSubscribed then
   begin
-    TSCLog.Instance.Unsubscribe(HandleLogEntry);
+    TLog.Instance.Unsubscribe(HandleLogEntry);
     FSubscribed := False;
   end;
 end;

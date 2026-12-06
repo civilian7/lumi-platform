@@ -2686,7 +2686,7 @@ begin
     on E: EJsonException do
     begin
       { 설정 파일이 손상됐을 뿐이다 — 배치만 못 되돌리고 나머지는 그대로 쓴다. }
-      TSCLog.Instance.Warn(SRes(@SNavViewLayoutJsonReadFailedFormat, [E.Message]), 'UI');
+      TLog.Instance.Warn(SRes(@SNavViewLayoutJsonReadFailedFormat, [E.Message]), 'UI');
 
       Exit;
     end;

@@ -58,7 +58,7 @@ type
     FOffered: TStringList;
     FPort: Integer;
     FReceiveFolder: string;
-    FServer: TSCHttpServer;
+    FServer: THttpServer;
     /// <summary><c>.dfm</c> 에서 읽은 <c>Active</c> — 다른 값이 다 읽힌 뒤 <c>Loaded</c> 에서 연다.</summary>
     FStreamedActive: Boolean;
     FTitle: string;
@@ -72,9 +72,9 @@ type
     function  Root: string;
     function  SafeFileName(const AName: string): string;
     function  UniquePath(const AName: string): string;
-    procedure HandleDownload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
-    procedure HandleIndex(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
-    procedure HandleUpload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+    procedure HandleDownload(const AReq: THttpRequest; var ARes: THttpResponse);
+    procedure HandleIndex(const AReq: THttpRequest; var ARes: THttpResponse);
+    procedure HandleUpload(const AReq: THttpRequest; var ARes: THttpResponse);
     procedure Log(const AText: string);
     procedure SetActive(AValue: Boolean);
   protected
@@ -413,12 +413,12 @@ f.addEventListener('submit',function(e){
   Result := Result.Replace('@LIST@', LList, [rfReplaceAll]);
 end;
 
-procedure TFileShareServer.HandleIndex(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleIndex(const AReq: THttpRequest; var ARes: THttpResponse);
 begin
   ARes.Send(200, 'text/html; charset=utf-8', BuildPage);
 end;
 
-procedure TFileShareServer.HandleUpload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleUpload(const AReq: THttpRequest; var ARes: THttpResponse);
 begin
   { 주의: ParseFilesBin 이다 — 문자열 판(ParseFiles)은 UTF-8 디코드를 거쳐 사진·zip 을 깨뜨린다. }
   var LFiles := AReq.ParseFilesBin;
@@ -482,7 +482,7 @@ begin
   ARes.Send(200, 'text/plain; charset=utf-8', Format('%d개 받았습니다', [LSaved]));
 end;
 
-procedure TFileShareServer.HandleDownload(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse);
+procedure TFileShareServer.HandleDownload(const AReq: THttpRequest; var ARes: THttpResponse);
 begin
   var LIndex := StrToIntDef(AReq.QueryParam('i'), -1);
 
@@ -615,7 +615,7 @@ begin
   FToken := LowerCase(TGuid.NewGuid.ToString.Replace('{', '').Replace('}', '').Replace('-', ''));
   FToken := FToken.Substring(0, 12);
 
-  FServer := TSCHttpServer.Create(FPort);
+  FServer := THttpServer.Create(FPort);
   try
     FServer.SetBindAddress(FAddress);
 

@@ -584,7 +584,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('값 읽기 실패: %s (%s: %s)',
+      TLog.Instance.Warn(Format('값 읽기 실패: %s (%s: %s)',
         [AItem.QualifiedName, E.ClassName, E.Message]), 'Inspector');
       Result := TValue.Empty;
     end;
@@ -677,7 +677,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('값 설정 실패: %s.%s (%s: %s)',
+      TLog.Instance.Warn(Format('값 설정 실패: %s.%s (%s: %s)',
         [AInstance.ClassName, AItem.QualifiedName, E.ClassName, E.Message]), 'Inspector');
       Result := False;   // 예외를 밖으로 던지지 않는다(포커스 전환 중 상태 꼬임 방지)
     end;
@@ -749,7 +749,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('값 문자열 변환 실패: %s (%s: %s)',
+      TLog.Instance.Warn(Format('값 문자열 변환 실패: %s (%s: %s)',
         [AItem.QualifiedName, E.ClassName, E.Message]), 'Inspector');
       Result := SRes(@SInspectorValueUnreadable);
     end;
@@ -917,7 +917,7 @@ begin
   except
     on E: Exception do
     begin
-      TSCLog.Instance.Warn(Format('프로퍼티 값 읽기 실패: %s (%s: %s)',
+      TLog.Instance.Warn(Format('프로퍼티 값 읽기 실패: %s (%s: %s)',
         [AItem.QualifiedName, E.ClassName, E.Message]), 'Inspector');
     end;
   end;

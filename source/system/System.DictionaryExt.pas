@@ -136,7 +136,7 @@ type
     function  ToArray: TArray<TPair<K, V>>; override;
   end;
 
-  TSCStringMap<V> = class(TMap<string, V>)
+  TStringMap<V> = class(TMap<string, V>)
   protected
     {$REGION 'Getter/Setter'}
     /// <summary>저장된 모든 키를 반환합니다.</summary>
@@ -163,7 +163,7 @@ type
     procedure Remove(const AKey: string; const AProc: TProc<string> = nil); override;
   end;
 
-  TSafeStringMap<V> = class(TSCStringMap<V>, ILockable)
+  TSafeStringMap<V> = class(TStringMap<V>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -725,47 +725,47 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCStringMap<V>'}
+{$REGION 'TStringMap<V>'}
 
-procedure TSCStringMap<V>.Add(const AKey: string; const AValue: V; const AProc: TProc<string, V> = nil);
+procedure TStringMap<V>.Add(const AKey: string; const AValue: V; const AProc: TProc<string, V> = nil);
 begin
   inherited Add(AKey.ToUpper(), AValue, AProc);
 end;
 
-function TSCStringMap<V>.Get(const AKey: string; out AValue: V): Boolean;
+function TStringMap<V>.Get(const AKey: string; out AValue: V): Boolean;
 begin
   Result := inherited Get(Akey.ToUpper(), AValue);
 end;
 
-function TSCStringMap<V>.Exists(const AKey: string): Boolean;
+function TStringMap<V>.Exists(const AKey: string): Boolean;
 begin
   Result := FItems.ContainsKey(AKey.ToUpper());
 end;
 
-procedure TSCStringMap<V>.ForEach(const AProc: TProc<TPair<string, V>>);
+procedure TStringMap<V>.ForEach(const AProc: TProc<TPair<string, V>>);
 begin
   for var LPair in FItems do
     AProc(LPair);
 end;
 
-function TSCStringMap<V>.Get(const AKey: string): V;
+function TStringMap<V>.Get(const AKey: string): V;
 begin
   // 키는 대문자로 정규화되어 저장되므로 조회 시에도 대문자로 변환한다
   Result := inherited Get(AKey.ToUpper());
 end;
 
-function TSCStringMap<V>.GetKeys: TArray<string>;
+function TStringMap<V>.GetKeys: TArray<string>;
 begin
   Result := inherited Getkeys;
 end;
 
-class function TSCStringMap<V>.New(const AOwnsObjects: TDictionaryOwnerships;
+class function TStringMap<V>.New(const AOwnsObjects: TDictionaryOwnerships;
   ACapacity: Integer): IMap<string, V>;
 begin
-  Result := TSCStringMap<V>.Create(AOwnsObjects, ACapacity);
+  Result := TStringMap<V>.Create(AOwnsObjects, ACapacity);
 end;
 
-procedure TSCStringMap<V>.Remove(const AKey: string; const AProc: TProc<string> = nil);
+procedure TStringMap<V>.Remove(const AKey: string; const AProc: TProc<string> = nil);
 begin
   inherited Remove(AKey.ToUpper(), AProc);
 end;

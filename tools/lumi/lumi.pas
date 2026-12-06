@@ -2932,6 +2932,42 @@ var
   I, Round: Integer;
   Ok: Boolean;
   ToolOutput: string;
+
+{ the IDE's Tools > Options > Environment Variables (its options.json): set here as the IDE sets them, so a build
+  event or a path naming one finds it - in the IDE's builds (lumi started by it) and on the command line }
+procedure ApplyEnvironmentOverrides;
+begin
+  var OptionsFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\options.json';
+  if not FileExists(OptionsFile) then
+    Exit;
+  var Text := TStringList.Create;
+  try
+    try
+      Text.LoadFromFile(OptionsFile, TEncoding.UTF8);
+      var Options := ParseJsonObject(Text.Text);
+      if Options = nil then
+        Exit;
+      try
+        if not Options.Contains('environmentOverrides') then
+          Exit;
+        for var Line in Options.S['environmentOverrides'].Split([#13, #10], TStringSplitOptions.ExcludeEmpty) do
+        begin
+          var At := Pos('=', Line);
+          if At < 2 then
+            Continue;
+          SetEnvironmentVariable(PChar(Trim(Copy(Line, 1, At - 1))), PChar(Copy(Line, At + 1, MaxInt)));
+        end;
+      finally
+        Options.Free;
+      end;
+    except
+      { options the IDE could not have written: none applied }
+    end;
+  finally
+    Text.Free;
+  end;
+end;
+
 begin
   SetConsoleOutputCP(CP_UTF8);
   SetTextCodePage(Output, CP_UTF8);
@@ -2968,6 +3004,7 @@ begin
   { a program built here runs on bin's packages and native libraries: nothing is copied beside it (that is
     for a distribution). bin first on the path of every program lumi starts }
   SetEnvironmentVariable('PATH', PChar(RuntimeDir + ';' + GetEnvironmentVariable('PATH')));
+  ApplyEnvironmentOverrides;
   OutDir := ProjectDir + 'out\';
   DcuDir := OutDir + 'dcu\';
   if Command = 'import' then

@@ -33,6 +33,9 @@ type
     { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
     procedure ToggleZen;
     function DesktopText: string;
+    { d7studio's layout (View > Desktops > Inspector Layout): the tool palette a tab beside the object inspector, the
+      right side's views hidden at the right edge; made from the default one, the layout there is kept }
+    function InspectorDesktop: string;
     procedure ApplyDesktop(const AText: string);
     function DesktopFolder: string;
     { the saved desktops (View > Desktops lists them, commands view.desktops.item.1 .. 20; not Last, the one the IDE
@@ -62,7 +65,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.IOUtils, System.Math, Net.Json, Vcl.Dock.Manager, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, Vcl.Lang,
+  System.IOUtils, System.Math, Net.Json, Vcl.Dock.Manager, Vcl.Dock.Types, System.JsonDataObjects, Vcl.ListBox, Vcl.ComboBox, Vcl.Lang,
   IdeShell, IdeStrings, IdeMenus;
 {$ENDREGION}
 
@@ -131,6 +134,33 @@ end;
 function TIdeDesktops.DesktopText: string;
 begin
   Result := Vcl.Dock.Manager.TDockManager.SaveLayouts([Shell.LeftDock.Docking, Shell.RightDock.Docking, Shell.BottomDock.Docking]);
+end;
+
+function TIdeDesktops.InspectorDesktop: string;
+begin
+  var Kept := DesktopText;
+  try
+    ApplyDesktop(DefaultDesktop);
+    var Left := Shell.LeftDock.Docking;
+    var Right := Shell.RightDock.Docking;
+    Right.MovePanelTo('palette', Left, 'inspector', daCenter);
+    Right.MovePanelTo('positioner', Left, 'inspector', daCenter);
+    Left.ShowPanel('inspector');
+    { the inspector more of the left: the structure over it smaller }
+    var Structure := Left.Layout.FindLeafOf('structure');
+    if Assigned(Structure) then
+      Structure.Size := TDockSize.Pixel(150);
+    Left.Relayout;
+    var Ids: TArray<string> := nil;
+    for var Index := 0 to Right.PanelCount - 1 do
+      Ids := Ids + [Right.Panels[Index].PanelId];
+    for var Id in Ids do
+      if not Right.IsHidden(Id) and not Right.IsFloating(Id) then
+        Right.AutoHideTo(Id, daRight);
+    Result := DesktopText;
+  finally
+    ApplyDesktop(Kept);
+  end;
 end;
 
 procedure TIdeDesktops.ApplyDesktop(const AText: string);

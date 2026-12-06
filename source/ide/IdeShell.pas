@@ -578,6 +578,10 @@ type
     { the memory leak report of a program the IDE runs: the RTL's (leaktrack) when LUMI_LEAKS names a file - set
       while it starts, read when it ended, into Memory Leaks (each kind of block, the lines that made it) }
     procedure StartLeakReport(const AProgram: string);
+    { the Code and Design tabs, in the order the options say (d7studio's Design first, or Delphi's Code first) }
+    procedure ArrangeViewTabs;
+    function DesignTabIndex: Integer;
+    function CodeTabIndex: Integer;
     procedure ShowLeaks;
     { a program's stack frames (Program.exe+offset, a package's name+offset) as file|line from their debug
       information (lumidbg where), '' where none }
@@ -1196,21 +1200,55 @@ begin
   FormDesigner.PlaceDesigns;
 end;
 
+function TIdeShell.DesignTabIndex: Integer;
+begin
+  Result := if Options.DesignTabFirst then 0 else 1;
+end;
+
+function TIdeShell.CodeTabIndex: Integer;
+begin
+  Result := 1 - DesignTabIndex;
+end;
+
+procedure TIdeShell.ArrangeViewTabs;
+begin
+  var DesignShown := Assigned(FormDesigner) and Assigned(Tabs) and (Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing);
+  SyncingViewTabs := True;
+  try
+    ViewTabs.Items.Clear;
+    if Options.DesignTabFirst then
+    begin
+      ViewTabs.Items.Add(SRes(@SViewDesign));
+      ViewTabs.Items.Add(SRes(@SViewCode));
+    end
+    else
+    begin
+      ViewTabs.Items.Add(SRes(@SViewCode));
+      ViewTabs.Items.Add(SRes(@SViewDesign));
+    end;
+    ViewTabs.TabIndex := if DesignShown then DesignTabIndex else CodeTabIndex;
+  finally
+    SyncingViewTabs := False;
+  end;
+  ViewTabs.Invalidate;
+end;
+
 procedure TIdeShell.ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
 begin
   if SyncingViewTabs then
     Exit;
-  case ANewIndex of
-    { Code, Design: the unit and its form (F12) }
-    0: if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then FormDesigner.ToggleFormUnit;
-    1:
-      if (FormDesigner.ActiveDesign = nil) and not FormDesigner.FormTextShowing then
-      begin
-        AAllow := Assigned(FormDesigner.DesignOnPage(Tabs.ActivePage)) or
-          (Assigned(Tabs.ActivePage) and FileExists(ChangeFileExt(Tabs.ActivePage.Hint, '.form')));
-        if AAllow then
-          FormDesigner.ToggleFormUnit;
-      end;
+  { Code, Design: the unit and its form (F12) }
+  if ANewIndex = CodeTabIndex then
+  begin
+    if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then
+      FormDesigner.ToggleFormUnit;
+  end
+  else if (FormDesigner.ActiveDesign = nil) and not FormDesigner.FormTextShowing then
+  begin
+    AAllow := Assigned(FormDesigner.DesignOnPage(Tabs.ActivePage)) or
+      (Assigned(Tabs.ActivePage) and FileExists(ChangeFileExt(Tabs.ActivePage.Hint, '.form')));
+    if AAllow then
+      FormDesigner.ToggleFormUnit;
   end;
 end;
 
@@ -1302,6 +1340,9 @@ begin
   RightDock.DockEdge := deRight;
   RightDock.Align := alRight;
   RightDock.Width := 240;
+  { all its views hidden at the edge (the inspector layout) or closed: only the edge's tabs left }
+  LeftDock.CollapseWhenEmpty := True;
+  RightDock.CollapseWhenEmpty := True;
   EditorArea := TPanel.Create(Self);
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
@@ -1342,9 +1383,7 @@ begin
   var ZoomPanel := EditorStatus.Panels.Add('zoom');
   ZoomPanel.MinWidth := 50;
   ViewTabs.Position := tbpBottom;
-  ViewTabs.Items.Add(SRes(@SViewCode));
-  ViewTabs.Items.Add(SRes(@SViewDesign));
-  ViewTabs.TabIndex := 0;
+  ArrangeViewTabs;
   ViewTabs.OnChange := ViewTabChange;
 
   Tree := TTreeView.Create(Self);
@@ -1818,6 +1857,11 @@ begin
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
+  { Delphi's in front: the structure, the messages }
+  LeftDock.Docking.ShowPanel('structure');
+  BottomDock.Docking.ShowPanel('output');
+  { Default Layout's (and the inspector layout's start): the layout as made here, before a desktop is put back }
+  Desktops.DefaultDesktop := Desktops.DesktopText;
   ApplyTabLook(Self);
   ApplyLanguage;
   RegisterLanguageObserver(ApplyLanguage);
@@ -2770,7 +2814,7 @@ begin
       Page.Modified := Dirty;
   end;
   { Code or Design, as the tab in front }
-  var ViewIndex := if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then 1 else 0;
+  var ViewIndex := if Assigned(FormDesigner.ActiveDesign) or FormDesigner.FormTextShowing then DesignTabIndex else CodeTabIndex;
   if ViewTabs.TabIndex <> ViewIndex then
   begin
     SyncingViewTabs := True;
@@ -3729,6 +3773,12 @@ begin
       Desktops.SetCurrent('');
     end);
 
+  Router.Route('view.desktops.inspector', procedure
+    begin
+      Desktops.ApplyDesktop(Desktops.InspectorDesktop);
+      Desktops.SetCurrent('');
+      TitleDesktop.Caption := PlainCaption(SRes(@SCmdViewDesktopsInspector));
+    end);
   Router.Route('view.desktops.debug', procedure
   begin
     { the debug desktop (Set Debug Desktop's, else the one named Debug), else the debugger's panels shown }

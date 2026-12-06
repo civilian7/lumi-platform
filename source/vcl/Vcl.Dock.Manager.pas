@@ -525,6 +525,9 @@ type
     /// </summary>
     /// <param name="APanelId">보일 판 ID. 등록되지 않았으면 아무 일도 하지 않는다.</param>
     procedure ShowPanel(const APanelId: string);
+    /// <summary>패널 하나를 다른 매니저의 패널 옆(AArea, daCenter 면 탭)으로 옮긴다 — 프로그램이 짜는
+    ///   배치용(끌어다 놓기는 TransferPanelTo).</summary>
+    procedure MovePanelTo(const APanelId: string; ATarget: TDockManager; const ATargetPanelId: string; AArea: TDockArea);
     /// <summary>
     ///   판을 지정한 화면 사각형의 떠 있는 창으로 띄운다. 도킹돼 있으면 마지막 자리를
     ///   기억한 뒤 트리에서 빼고, 자동 숨김이면 가장자리에서 거둔다.
@@ -2949,6 +2952,22 @@ begin
     FHost.ClientToScreen(FHost.ClientRect.TopLeft),
     FHost.ClientToScreen(FHost.ClientRect.BottomRight));
   Result := LHostScreen.Contains(AScreenPos);
+end;
+
+procedure TDockManager.MovePanelTo(const APanelId: string; ATarget: TDockManager; const ATargetPanelId: string;
+  AArea: TDockArea);
+begin
+  var LPanel := FindPanel(APanelId);
+  if (ATarget = nil) or (ATarget = Self) or not Assigned(LPanel) or not Assigned(ATarget.FLayout.FindLeafOf(ATargetPanelId)) then
+  begin
+    Exit;
+  end;
+
+  ForgetPanel(APanelId);
+  ATarget.RegisterPanel(LPanel);
+  ATarget.DockPanel(ATargetPanelId, AArea, APanelId);
+  Relayout;
+  DoLayoutChanged;
 end;
 
 procedure TDockManager.TransferPanelTo(const APanelId: string; ATarget: TDockManager;

@@ -174,6 +174,7 @@ view|보기(&V)|&View|
   view.desktops|데스크톱(&K)|Des&ktops|
     view.desktops.default|기본 레이아웃(&D)|&Default Layout|
     view.desktops.debug|디버그 레이아웃(&B)|De&bug Layout|
+    view.desktops.inspector|인스펙터 레이아웃(&I)|&Inspector Layout|
     view.desktops.save|데스크톱 저장(&S)...|&Save Desktop...|
     view.desktops.delete|데스크톱 삭제(&L)...|De&lete Desktop...|
     view.desktops.startup|시작 데스크톱 설정(&T)...|Set S&tartup Desktop...|

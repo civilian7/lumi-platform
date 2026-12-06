@@ -715,6 +715,7 @@ Arguments: `name: type`, `?` when optional.
 | `view.desktops.debug` | Debug Layout |  |  |
 | `view.desktops.default` | Default Layout |  |  |
 | `view.desktops.delete` | Delete Desktop |  |  |
+| `view.desktops.inspector` | Inspector Layout: the tool palette a tab beside the object inspector, the right side's views hidden at the right edge (d7studio's default layout) |  |  |
 | `view.desktops.item.1` |  |  |  |
 | `view.desktops.item.10` |  |  |  |
 | `view.desktops.item.11` |  |  |  |

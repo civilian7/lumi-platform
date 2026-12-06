@@ -146,6 +146,7 @@ resourcestring
   SCmdViewDesktops = '데스크톱(&K)';
   SCmdViewDesktopsDefault = '기본 레이아웃(&D)';
   SCmdViewDesktopsDebug = '디버그 레이아웃(&B)';
+  SCmdViewDesktopsInspector = '인스펙터 레이아웃(&I)';
   SCmdViewDesktopsSave = '데스크톱 저장(&S)...';
   SCmdViewDesktopsDelete = '데스크톱 삭제(&L)...';
   SCmdViewDesktopsStartup = '시작 데스크톱 설정(&T)...';
@@ -292,7 +293,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..318] of TMenuEntry = (
+  MenuEntries: array[0..319] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -453,6 +454,7 @@ const
     (Level: 1; Id: 'view.desktops'; Title: @SCmdViewDesktops; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.desktops.default'; Title: @SCmdViewDesktopsDefault; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.debug'; Title: @SCmdViewDesktopsDebug; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.desktops.inspector'; Title: @SCmdViewDesktopsInspector; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.save'; Title: @SCmdViewDesktopsSave; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.startup'; Title: @SCmdViewDesktopsStartup; Shortcut: ''; IsMenu: False),
@@ -814,7 +816,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..260] of TResStringItem = (
+  IdeMenuItems: array[0..261] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -947,6 +949,7 @@ const
     (Res: @SCmdViewDesktops; Name: 'SCmdViewDesktops'),
     (Res: @SCmdViewDesktopsDefault; Name: 'SCmdViewDesktopsDefault'),
     (Res: @SCmdViewDesktopsDebug; Name: 'SCmdViewDesktopsDebug'),
+    (Res: @SCmdViewDesktopsInspector; Name: 'SCmdViewDesktopsInspector'),
     (Res: @SCmdViewDesktopsSave; Name: 'SCmdViewDesktopsSave'),
     (Res: @SCmdViewDesktopsDelete; Name: 'SCmdViewDesktopsDelete'),
     (Res: @SCmdViewDesktopsStartup; Name: 'SCmdViewDesktopsStartup'),

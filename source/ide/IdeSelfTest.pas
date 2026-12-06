@@ -1266,6 +1266,28 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { Design before Code (the option): the tabs in that order, the one shown still the code's }
+    Shell.Options.DesignTabFirst := True;
+    Shell.ArrangeViewTabs;
+    var DesignFirstText := Shell.ViewTabs.Items[0].Caption;
+    var DesignFirstShown := Shell.ViewTabs.TabIndex;
+    Shell.Options.DesignTabFirst := False;
+    Shell.ArrangeViewTabs;
+    Check('view: the design tab first', (DesignFirstText = SRes(@SViewDesign)) and (DesignFirstShown = 1) and
+      (Shell.ViewTabs.Items[0].Caption = SRes(@SViewCode)) and (Shell.ViewTabs.TabIndex = 0), Format('%s %d', [DesignFirstText, DesignFirstShown]));
+    { the inspector layout (View > Desktops): the palette beside the inspector, the right side hidden; Default Layout
+      puts Delphi's back }
+    ExecuteCommand('view.desktops.inspector');
+    var InspectorPalette := Assigned(Shell.LeftDock.Docking.FindPanel('palette')) and
+      Assigned(Shell.LeftDock.Docking.Layout.FindLeafOf('palette')) and
+      (Shell.LeftDock.Docking.Layout.FindLeafOf('palette') = Shell.LeftDock.Docking.Layout.FindLeafOf('inspector'));
+    var InspectorHidden := Shell.RightDock.Docking.IsHidden('project');
+    ExecuteCommand('view.desktops.default');
+    Check('desktops: the inspector layout', InspectorPalette and InspectorHidden and
+      Assigned(Shell.RightDock.Docking.FindPanel('palette')) and not Shell.RightDock.Docking.IsHidden('project'),
+      Format('%s %s palette right %s project hidden %s', [BoolToStr(InspectorPalette, True), BoolToStr(InspectorHidden, True),
+      BoolToStr(Assigned(Shell.RightDock.Docking.FindPanel('palette')), True),
+      BoolToStr(Shell.RightDock.Docking.IsHidden('project'), True)]));
     { auto-hide: two tab groups hidden to one edge - each group's tabs together, a gap between the groups (a host of
       its own, the IDE's layout untouched) }
     var StripHost := TDockHost.Create(nil);
@@ -4786,9 +4808,9 @@ begin
       AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
     { F12 from the form's text: the code, then the text again (user: the code could not be reached) }
     ExecuteCommand('view.toggleFormUnit');
-    var CodeReached := not Shell.FormDesigner.FormTextShowing and (Shell.FormDesigner.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = 0);
+    var CodeReached := not Shell.FormDesigner.FormTextShowing and (Shell.FormDesigner.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = Shell.CodeTabIndex);
     ExecuteCommand('view.toggleFormUnit');
-    var TextAgain := Shell.FormDesigner.FormTextShowing and (Shell.ViewTabs.TabIndex = 1) and Assigned(AsText) and
+    var TextAgain := Shell.FormDesigner.FormTextShowing and (Shell.ViewTabs.TabIndex = Shell.DesignTabIndex) and Assigned(AsText) and
       (Pos('Caption = "Edited"', AsText.Text) > 0);
     Check('view as text: F12 to the code and back', CodeReached and TextAgain,
       BoolToStr(CodeReached, True) + ' ' + BoolToStr(TextAgain, True));

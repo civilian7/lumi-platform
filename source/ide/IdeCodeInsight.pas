@@ -44,6 +44,8 @@ type
     UnitFiles: TDictionary<string, string>;
     UnitOutlines: TObjectDictionary<string, TOutline>;
     UnitOutlineTimes: TDictionary<string, Integer>;
+    { those files' lines (for the comments over declarations): file (lower case) + '|' + its time -> lines }
+    UnitLineCache: TDictionary<string, TArray<string>>;
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     { View > Code Lens: the reference counts over the routines }
@@ -60,11 +62,17 @@ type
     { the code insight's outlines the editor's text can see: its own, the other open units', the project's
       units' (from disk) - each parsed again only when changed }
     function KnownOutlines(AEditor: TCodeEditor): TArray<TOutline>;
-    { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
+    { Delphi's member completion after "X.": the members of X's type and its ancestors,
+      "Name|kind and signature|description" (the description: the summary of the comment over it) }
     function MemberCompletions(AEditor: TCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
     { a unit's outline by its name: the open text when it is open, else its file (the project's or the platform's);
       nil when no file is found }
     function UnitOutline(const AUnitName: string): TOutline;
+    { a unit's lines by its name: the open text when it is open, else its file; nil when no file is found }
+    function UnitLines(const AUnitName: string): TArray<string>;
+    { what the comment over ANode (in AOutline's unit) says first, on one line and cut: its XML summary, else the
+      comment's text; '' none (the completion list's description column) }
+    function DeclarationSummary(AOutline: TOutline; ANode: TOutlineNode): string;
     { ATypeName in AStart's outlines, else in the units they use and those use (breadth first): the platform's
       classes too (TDataWindow and its ancestors); nil when not found }
     function FindTypeDeep(const ATypeName: string; const AStart: TArray<TOutline>; out AIn: TOutline): TOutlineNode;
@@ -135,7 +143,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, System.IOUtils, Vcl.Base.Dialogs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
+  System.Math, System.IOUtils, System.RegularExpressions, Vcl.Base.Dialogs, Insight.XmlDoc, Insight.Docs, Vcl.FormFile, Insight.Lexer, Insight.Metrics, Vcl.Lang, Vcl.Bar, IdeShell,
   IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}
 
@@ -986,6 +994,64 @@ begin
   UnitOutlineTimes.AddOrSetValue(Key, Age);
 end;
 
+function TIdeCodeInsight.UnitLines(const AUnitName: string): TArray<string>;
+begin
+  Result := nil;
+  { the table of unit files (made by the first UnitOutline) }
+  if UnitFiles = nil then
+    UnitOutline(AUnitName);
+  var FileName: string;
+  if (UnitFiles = nil) or not UnitFiles.TryGetValue(LowerCase(AUnitName), FileName) then
+    Exit;
+
+  var Open := Shell.EditorForFile(FileName);
+  if Assigned(Open) then
+    Exit(Open.Text.Replace(#13#10, #10).Split([#10]));
+
+  if UnitLineCache = nil then
+    UnitLineCache := TDictionary<string, TArray<string>>.Create;
+  var Key := LowerCase(FileName) + '|' + IntToStr(FileAge(FileName));
+  if UnitLineCache.TryGetValue(Key, Result) then
+    Exit;
+  try
+    Result := TFile.ReadAllText(FileName, TEncoding.UTF8).Replace(#13#10, #10).Split([#10]);
+  except
+    Exit(nil);
+  end;
+  UnitLineCache.AddOrSetValue(Key, Result);
+end;
+
+function TIdeCodeInsight.DeclarationSummary(AOutline: TOutline; ANode: TOutlineNode): string;
+const
+  Longest = 70;
+begin
+  Result := '';
+  if (AOutline = nil) or (ANode = nil) then
+    Exit;
+  var Lines := UnitLines(AOutline.UnitName);
+  if (ANode.Line < 1) or (ANode.Line > Length(Lines)) then
+    Exit;
+
+  { an XML doc comment: its summary; else the comment as it is written }
+  var First, Count: Integer;
+  if FindXmlDocBlock(Lines, ANode.Line - 1, First, Count) then
+    Result := ParseXmlDoc(Copy(Lines, First, Count)).Summary
+  else
+    Result := DeclarationComment(Lines, ANode.Line);
+
+  { its first paragraph on one line, the markup's text only (<c>X</c>, <see cref="X"/> -> X) }
+  Result := Result.Replace(#13#10, #10);
+  var Gap := Pos(#10#10, Result);
+  if Gap > 0 then
+    Result := Copy(Result, 1, Gap - 1);
+  Result := TRegEx.Replace(Result, '<see\s+cref="([^"]*)"\s*/>', '$1');
+  Result := TRegEx.Replace(Result, '<[^>]*>', '');
+  Result := Result.Replace('&lt;', '<').Replace('&gt;', '>').Replace('&amp;', '&');
+  Result := Trim(TRegEx.Replace(Result, '\s+', ' '));
+  if Length(Result) > Longest then
+    Result := TrimRight(Copy(Result, 1, Longest - 3)) + '...';
+end;
+
 function TIdeCodeInsight.FindTypeDeep(const ATypeName: string; const AStart: TArray<TOutline>;
   out AIn: TOutline): TOutlineNode;
 begin
@@ -1053,9 +1119,25 @@ begin
         if not (Member.Kind in [okField, okMethod, okProperty, okEnumValue, okConst]) or (Seen.IndexOf(Member.Name) >= 0) then
           Continue;
         Seen.Add(Member.Name);
-        var Kind := if Member.Kind = okField then 'var' else if Member.Kind = okMethod then 'method' else
-          if Member.Kind = okProperty then 'property' else if Member.Kind = okEnumValue then 'value' else 'const';
-        Result := Result + [Member.Name + '|' + Kind + ' ' + Member.Detail];
+        { as Delphi's list: what it is and its signature, then what its comment says }
+        var Signature := '';
+        case Member.Kind of
+          okMethod:
+            Signature := (if Member.Detail.Contains('):') or Member.Detail.StartsWith(':') then 'function' else 'procedure') +
+              (if Member.Detail.StartsWith(':') then Member.Detail else if Member.Detail <> '' then ' ' + Member.Detail else '');
+          okProperty:
+            Signature := 'property: ' + Member.Detail;
+          okField:
+            Signature := 'var: ' + Member.Detail;
+          okEnumValue:
+            Signature := 'value';
+        else
+          Signature := 'const' + (if Member.Detail <> '' then ': ' + Member.Detail else '');
+        end;
+        { a long signature cut: the column takes the longest one's width, the description after it }
+        if Length(Signature) > 48 then
+          Signature := TrimRight(Copy(Signature, 1, 45)) + '...';
+        Result := Result + [Member.Name + '|' + Signature + '|' + DeclarationSummary(FoundIn, Member)];
       end;
       { class(TBase, ...) }
       TypeName := '';
@@ -1838,7 +1920,7 @@ end;
 
 procedure TIdeCodeInsight.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
 
-  procedure AddItem(const AKeyword, ADescription: string);
+  procedure AddItem(const AKeyword, ADescription: string; const ADetail: string = '');
   begin
     for var Index := 0 to AParams.Items.Count - 1 do
       if SameText(AParams.Items[Index].Keyword, AKeyword) then
@@ -1848,6 +1930,7 @@ procedure TIdeCodeInsight.CompletionExecute(const ASender: TObject; var AParams:
     Item.SnippetIndex := -1;
     Item.Keyword := AKeyword;
     Item.Description := ADescription;
+    Item.Detail := ADetail;
     AParams.Items.Add(Item);
   end;
 
@@ -1875,8 +1958,13 @@ begin
           AParams.Options.ParseItemsFromText := False;
           AParams.Options.AddHighlighterKeywords := False;
           AParams.Items.Clear;
+          { the signature and the description in their columns (user 2026-12-07: descriptions in the completion) }
+          AParams.Options.ShowDescription := True;
           for var Member in Members do
-            AddItem(Member.Split(['|'])[0], Member.Split(['|'])[1]);
+          begin
+            var Parts := Member.Split(['|']);
+            AddItem(Parts[0], Parts[1], if Length(Parts) > 2 then Parts[2] else '');
+          end;
           Exit;
         end;
       end;
@@ -1889,19 +1977,19 @@ begin
   { the components a form can use }
   for var ComponentClass in RegisteredFormClasses do
     AddItem(ComponentClass.ClassName, 'class');
-  { the known units' types, routines, variables and constants (the code insight's outlines) }
+  { the known units' types, routines, variables and constants (the code insight's outlines), with what their
+    comments say }
+  AParams.Options.ShowDescription := True;
   if Assigned(Editor) then
     for var Outline in KnownOutlines(Editor) do
     begin
       for var TypeNode in Outline.Types do
-        AddItem(TypeNode.Name, Outline.UnitName);
+        AddItem(TypeNode.Name, Outline.UnitName, DeclarationSummary(Outline, TypeNode));
       for var Index := 0 to Outline.Root.Count - 1 do
       begin
         var Node := Outline.Root[Index];
-        if (Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0) then
-          AddItem(Node.Name, Outline.UnitName)
-        else if Node.Kind in [okVar, okConst] then
-          AddItem(Node.Name, Outline.UnitName);
+        if ((Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0)) or (Node.Kind in [okVar, okConst]) then
+          AddItem(Node.Name, Outline.UnitName, DeclarationSummary(Outline, Node));
       end;
     end;
   { the plugins' providers for the file (ICodeInsightProvider) }

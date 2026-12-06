@@ -475,6 +475,84 @@
           }
         }
       }
+    },
+    "editor.xmlDoc": {
+      "description": "The XML doc comment of a declaration: its parts",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "a line (from 1) of the declaration, its /// lines or its body (none: the caret's)"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the declaration ('' none)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "the declaration's line (from 1)"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "description": "{name, text} for each parameter, the declaration's order"
+          },
+          "returns": {
+            "type": "string"
+          },
+          "hasResult": {
+            "type": "boolean"
+          },
+          "remarks": {
+            "type": "string"
+          },
+          "others": {
+            "type": "string",
+            "description": "the other tags as written"
+          }
+        }
+      }
+    },
+    "editor.setXmlDoc": {
+      "description": "Write a declaration's XML doc comment (undoable); the parts not given stay",
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file ('' or none: the one in front; one not open is opened)"
+          },
+          "line": {
+            "type": "integer",
+            "description": "a line (from 1) of the declaration, its /// lines or its body (none: the caret's)"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "description": "parameter name -> its text"
+          },
+          "returns": {
+            "type": "string"
+          },
+          "remarks": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "events": {

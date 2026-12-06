@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..551] of TApiMethod = (
+  Methods: array[0..556] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -128,6 +128,7 @@ const
     (Id: 'edit.surround.while'; Schema: ''),
     (Id: 'edit.tabOrder'; Schema: ''),
     (Id: 'edit.undo'; Schema: ''),
+    (Id: 'edit.xmlDoc'; Schema: ''),
     (Id: 'editor.addToDo'; Schema: '{"type":"object","properties":{"text":{"type":"string"}}}'),
     (Id: 'editor.back'; Schema: ''),
     (Id: 'editor.bookmark.goto.0'; Schema: ''),
@@ -203,6 +204,11 @@ const
       'e":"integer","description":"1-based"}}}'),
     (Id: 'editor.setText'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"},"text":{"type":"string"}},"required":["text"]}'),
+    (Id: 'editor.setXmlDoc'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"a line (from 1) of the d' +
+      'eclaration, its /// lines or its body (none: the caret''s)"},"summary":{"type":"string"},"params":{"t' +
+      'ype":"object","description":"parameter name -> its text"},"returns":{"type":"string"},"remarks":{"ty' +
+      'pe":"string"}}}'),
     (Id: 'editor.sortLines'; Schema: ''),
     (Id: 'editor.text'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
       'in front; one not open is opened)"}}}'),
@@ -212,6 +218,9 @@ const
     (Id: 'editor.toggleFold'; Schema: ''),
     (Id: 'editor.unfoldAll'; Schema: ''),
     (Id: 'editor.unfoldCurrent'; Schema: ''),
+    (Id: 'editor.xmlDoc'; Schema: '{"type":"object","properties":{"path":{"type":"string","description":"the file ('''' or none: the one ' +
+      'in front; one not open is opened)"},"line":{"type":"integer","description":"a line (from 1) of the d' +
+      'eclaration, its /// lines or its body (none: the caret''s)"}}}'),
     (Id: 'file.close'; Schema: ''),
     (Id: 'file.closeAll'; Schema: ''),
     (Id: 'file.exit'; Schema: ''),
@@ -691,6 +700,9 @@ const
     (Id: 'view.units'; Schema: ''),
     (Id: 'view.welcomePage'; Schema: ''),
     (Id: 'view.wordWrap'; Schema: ''),
+    (Id: 'view.xmlDoc'; Schema: ''),
+    (Id: 'view.xmlDocField'; Schema: '{"type":"object","properties":{"field":{"type":"string","description":"summary, returns, remarks or ' +
+      'a parameter''s name"}}}'),
     (Id: 'view.zenMode'; Schema: ''),
     (Id: 'view.zoomFit'; Schema: ''),
     (Id: 'view.zoomIn'; Schema: ''),

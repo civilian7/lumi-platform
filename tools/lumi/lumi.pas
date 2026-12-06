@@ -33,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, Winsock2, SysUtils, Classes, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
+  Windows, Winsock2, SysUtils, Classes, Win32.UI.Shell, Win32.Foundation, Net.Json, LumiUses, LumiPe, LumiDproj, LumiRun, LumiAbi;
 
 type
   TDiag = record
@@ -3121,24 +3121,37 @@ var
   I: Integer;
 begin
   Kind := 'ide';
-  Action := LowerCase(ParamStr(2));
+  { the arguments as Windows splits them (\" a quote): the RTL's ParamStr drops the quotes inside an argument,
+    and a JSON argument is all quotes }
+  var Count := 0;
+  var Parts := CommandLineToArgvW(GetCommandLineW, Count);
+  var Words: TArray<string> := nil;
+  for var Index := 0 to Count - 1 do
+    Words := Words + [string(PPWSTR(PByte(Parts) + Index * SizeOf(Pointer))^)];
+  LocalFree(HLOCAL(Parts));
+  var ArgCount := High(Words);
+  var Arg := function(AIndex: Integer): string
+    begin
+      Result := if AIndex <= High(Words) then Words[AIndex] else '';
+    end;
+  Action := LowerCase(Arg(2));
   Target := '';
   Args := '';
   Pairs := TStringList.Create;
   I := 3;
-  while I <= ParamCount do
+  while I <= ArgCount do
   begin
-    if ParamStr(I) = '--kind' then
+    if Arg(I) = '--kind' then
     begin
-      Kind := ParamStr(I + 1);
+      Kind := Arg(I + 1);
       Inc(I);
     end
     else if Target = '' then
-      Target := ParamStr(I)
-    else if ParamStr(I).StartsWith('{') then
-      Args := ParamStr(I)
-    else if Pos('=', ParamStr(I)) > 1 then
-      Pairs.Add(ParamStr(I));
+      Target := Arg(I)
+    else if Arg(I).StartsWith('{') then
+      Args := Arg(I)
+    else if Pos('=', Arg(I)) > 1 then
+      Pairs.Add(Arg(I));
     Inc(I);
   end;
   if not ((Action = 'commands') or ((Action = 'call') and (Target <> ''))) then

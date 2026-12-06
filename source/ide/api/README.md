@@ -133,6 +133,7 @@ Arguments: `name: type`, `?` when optional.
 | `edit.surround.while` | Surround with while |  |  |
 | `edit.tabOrder` | Tab Order |  |  |
 | `edit.undo` | Undo |  |  |
+| `edit.xmlDoc` | XML Documentation Comment: the /// comment over the declaration at the caret made (or given the parameters it lacks), its view shown |  |  |
 | `macros.delete` | Delete a macro | name: string |  |
 | `macros.export` | Export a macro file | name: string, path: string |  |
 | `macros.import` | Import a macro file | path: string |  |
@@ -204,6 +205,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.selection` | Selection | path: string? | path: string?, startLine: integer?, startColumn: integer?, endLine: integer?, endColumn: integer?, text: string? |
 | `editor.setCaret` | Move the caret | path: string?, line: integer?, column: integer? | path: string?, line: integer?, column: integer? |
 | `editor.setText` | Set editor text | path: string?, text: string |  |
+| `editor.setXmlDoc` | Write a declaration's XML doc comment (undoable); the parts not given stay | path: string?, line: integer?, summary: string?, params: object?, returns: string?, remarks: string? |  |
 | `editor.sortLines` | Sort Lines |  |  |
 | `editor.text` | Editor text | path: string? | path: string?, text: string?, modified: boolean?, line: integer?, column: integer? |
 | `editor.toggleCase` | Toggle Case |  |  |
@@ -212,6 +214,7 @@ Arguments: `name: type`, `?` when optional.
 | `editor.toggleFold` | Toggle Fold |  |  |
 | `editor.unfoldAll` | Unfold All |  |  |
 | `editor.unfoldCurrent` | Unfold Current Block |  |  |
+| `editor.xmlDoc` | The XML doc comment of a declaration: its parts | path: string?, line: integer? | name: string?, line: integer?, summary: string?, params: array?, returns: string?, hasResult: boolean?, remarks: string?, others: string? |
 
 | Event | Data |
 |---|---|
@@ -772,6 +775,8 @@ Arguments: `name: type`, `?` when optional.
 | `view.units` | Units |  |  |
 | `view.welcomePage` | Welcome Page |  |  |
 | `view.wordWrap` | Word Wrap |  |  |
+| `view.xmlDoc` | XML Documentation view |  |  |
+| `view.xmlDocField` | A field of the XML Documentation view on the screen | field: string? | x: integer?, y: integer?, width: integer?, height: integer? |
 | `view.zenMode` | Zen Mode |  |  |
 | `view.zoomFit` | Zoom to Fit |  |  |
 | `view.zoomIn` | Zoom In |  |  |

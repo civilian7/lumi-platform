@@ -2057,7 +2057,13 @@ begin
   if Handled then
     Exit;
   if ((M.message = WM_KEYDOWN) or (M.message = WM_SYSKEYDOWN)) and IsShortCut(M) then
+  begin
+    if Vcl.Base.Controls.InputTracing then
+      Vcl.Base.Controls.InputTrace('shortcut ' + IntToStr(M.wParam) + ' taken by the application');
     Exit;
+  end;
+  if (M.message = WM_SYSKEYDOWN) and Vcl.Base.Controls.InputTracing then
+    Vcl.Base.Controls.InputTrace('syskey ' + IntToStr(M.wParam));
   TranslateMessage(M);
   DispatchMessageW(M);
 end;

@@ -50,6 +50,7 @@ resourcestring
   SCmdEditDelete = '삭제(&D)';
   SCmdEditSelectAll = '모두 선택(&L)';
   SCmdEditFormatSource = '소스 서식 정리(&M)';
+  SCmdEditXmlDoc = 'XML 문서 주석(&X)';
   SCmdEditAlignToGrid = '격자에 맞추기(&G)';
   SCmdEditAlign = '정렬(&I)...';
   SCmdEditSize = '크기(&S)...';
@@ -98,6 +99,7 @@ resourcestring
   SCmdViewModelView = '모델 뷰';
   SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewCodeMetrics = '코드 지표(&M)';
+  SCmdViewXmlDoc = 'XML 문서(&X)';
   SCmdViewLists = '목록(&L)';
   SCmdViewToDoList = '할 일 목록(&D)';
   SCmdViewBookmarks = '책갈피(&K)';
@@ -293,7 +295,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..319] of TMenuEntry = (
+  MenuEntries: array[0..321] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -338,6 +340,7 @@ const
     (Level: 1; Id: 'edit.selectAll'; Title: @SCmdEditSelectAll; Shortcut: 'Ctrl+A'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.formatSource'; Title: @SCmdEditFormatSource; Shortcut: 'Ctrl+D'; IsMenu: False),
+    (Level: 1; Id: 'edit.xmlDoc'; Title: @SCmdEditXmlDoc; Shortcut: 'Ctrl+Alt+D'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.alignToGrid'; Title: @SCmdEditAlignToGrid; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.align'; Title: @SCmdEditAlign; Shortcut: ''; IsMenu: False),
@@ -399,6 +402,7 @@ const
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.xmlDoc'; Title: @SCmdViewXmlDoc; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.lists'; Title: @SCmdViewLists; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
@@ -816,7 +820,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..261] of TResStringItem = (
+  IdeMenuItems: array[0..263] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -853,6 +857,7 @@ const
     (Res: @SCmdEditDelete; Name: 'SCmdEditDelete'),
     (Res: @SCmdEditSelectAll; Name: 'SCmdEditSelectAll'),
     (Res: @SCmdEditFormatSource; Name: 'SCmdEditFormatSource'),
+    (Res: @SCmdEditXmlDoc; Name: 'SCmdEditXmlDoc'),
     (Res: @SCmdEditAlignToGrid; Name: 'SCmdEditAlignToGrid'),
     (Res: @SCmdEditAlign; Name: 'SCmdEditAlign'),
     (Res: @SCmdEditSize; Name: 'SCmdEditSize'),
@@ -901,6 +906,7 @@ const
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),
     (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
+    (Res: @SCmdViewXmlDoc; Name: 'SCmdViewXmlDoc'),
     (Res: @SCmdViewLists; Name: 'SCmdViewLists'),
     (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
     (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),

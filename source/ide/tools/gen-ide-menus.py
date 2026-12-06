@@ -58,6 +58,7 @@ edit|편집(&E)|&Edit|
   edit.selectAll|모두 선택(&L)|Se&lect All|Ctrl+A
   -
   edit.formatSource|소스 서식 정리(&M)|For&mat Source|Ctrl+D
+  edit.xmlDoc|XML 문서 주석(&X)|&XML Documentation Comment|Ctrl+Alt+D
   -
   edit.alignToGrid|격자에 맞추기(&G)|Align to &Grid|
   edit.align|정렬(&I)...|Al&ign...|
@@ -119,6 +120,7 @@ view|보기(&V)|&View|
     -
     view.unitDependencies|유닛 의존(&U)|&Unit Dependencies|
     view.codeMetrics|코드 지표(&M)|Code &Metrics|
+    view.xmlDoc|XML 문서(&X)|&XML Documentation|
   view.lists|목록(&L)|&Lists|
     view.toDoList|할 일 목록(&D)|To-&Do List|
     view.bookmarks|책갈피(&K)|Boo&kmarks|

@@ -13,11 +13,11 @@ uses
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.SharedEditors, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.StatusBar, Vcl.ImageBox,
-  LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
+  LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.XmlDoc, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeHeapSnapshots, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
+  IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight, IdeXmlDoc,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
 {$ENDREGION}
@@ -221,6 +221,8 @@ type
     Diagnostics: TIdeDiagnostics;
     { code insight: completion, declarations (go to, tips), parameter hints, symbols and units, class and block completion, code lens, override marks, references, metrics, name kinds, call and type hierarchy }
     CodeInsight: TIdeCodeInsight;
+    { XML doc comments: /// frames, Edit > XML Documentation Comment, the XML Documentation view }
+    XmlDoc: TIdeXmlDoc;
     { the refactorings (Delphi's Refactor menu): rename, declare, extract method / constant / resource string / interface / superclass, introduce and inline variables, change parameters, move, pull up and push down, safe delete, clean uses, complete case, remove with, their preview }
     Refactoring: TIdeRefactor;
     { help: the help panel (F1 on a word, the platform's documents), About, Create Bug Report }
@@ -1292,6 +1294,7 @@ begin
   Settings := TIdeSettings.Create(Self);
   Diagnostics := TIdeDiagnostics.Create(Self);
   CodeInsight := TIdeCodeInsight.Create(Self);
+  XmlDoc := TIdeXmlDoc.Create(Self);
   Refactoring := TIdeRefactor.Create(Self);
   HelpArea := TIdeHelp.Create(Self);
   MessageArea := TIdeMessages.Create(Self);
@@ -1680,6 +1683,7 @@ begin
   ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
+  NewPanel('xmlDoc', XmlDoc.View, RightDock);
   CodeInsight.HierarchyTree := TTreeView.Create(Self);
   CodeInsight.HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('hierarchy', CodeInsight.HierarchyTree, BottomDock);
@@ -1849,6 +1853,9 @@ begin
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
   RightDock.Docking.DockPanel('project', daCenter, 'dataExplorer');
   RightDock.Docking.DockPanel('project', daCenter, 'tests');
+  RightDock.Docking.DockPanel('project', daCenter, 'xmlDoc');
+  { the project manager in front of its group (the tab docked last would be) }
+  RightDock.Docking.ShowPanel('project');
   RightDock.Docking.DockPanel('palette', daCenter, 'positioner');
   { the palette stays in front (the positioner is a tab behind it) }
   RightDock.Docking.ShowPanel('palette');
@@ -2239,6 +2246,89 @@ begin
       { as typing: not saved (Autorecover keeps it), Error Insight checks it after the pause }
       Editor.Modified := True;
       EditorChanged(Editor);
+    end, 'editor', '', '', '', Self);
+  { a declaration's XML doc comment: its parts, written back }
+  RegisterCommand('editor.xmlDoc', function: string begin Result := 'The XML doc comment of a declaration'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := ActiveEditor;
+      if ACall.HasArg('path') then
+        Editor := OpenFile(ACall.ArgText('path'));
+      if Editor = nil then
+        raise Exception.Create('no editor open');
+      var Line := ACall.ArgInt('line', Editor.TextPosition.Line + 1) - 1;
+      var Outline := ParseOutline(Editor.Text);
+      try
+        var Node := XmlDoc.DeclarationAt(Outline, Line);
+        var Answer := TJsonObject.Create;
+        if Assigned(Node) then
+        begin
+          var Doc := XmlDoc.ReadDoc(Editor, Node);
+          var Names: TArray<string>;
+          var HasResult: Boolean;
+          XmlDoc.DeclarationParts(Node, Names, HasResult);
+          Doc := FitXmlDoc(Doc, Names);
+          Answer.S['name'] := Node.Name;
+          Answer.I['line'] := Node.Line;
+          Answer.S['summary'] := Doc.Summary;
+          var Params := Answer.A['params'];
+          for var Param in Doc.Params do
+            Params.Add(JsonObjectOf(['name', Param.Name, 'text', Param.Text]));
+          Answer.S['returns'] := Doc.Returns;
+          Answer.B['hasResult'] := HasResult;
+          Answer.S['remarks'] := Doc.Remarks;
+          Answer.S['others'] := Doc.Others;
+        end
+        else
+          Answer.S['name'] := '';
+        ACall.ResultDoc := Answer;
+      finally
+        Outline.Free;
+      end;
+    end, 'editor', '', '', '', Self);
+  RegisterCommand('view.xmlDocField', function: string begin Result := 'A field of the XML Documentation view on the screen'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Field := XmlDoc.FieldScreenRect(ACall.ArgText('field', 'summary'));
+      ACall.ResultDoc := JsonObjectOf(['x', Field.Left, 'y', Field.Top, 'width', Field.Width, 'height', Field.Height]);
+    end, 'view', '', '', '', Self);
+  RegisterCommand('editor.setXmlDoc', function: string begin Result := 'Write a declaration''s XML doc comment'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := ActiveEditor;
+      if ACall.HasArg('path') then
+        Editor := OpenFile(ACall.ArgText('path'));
+      if Editor = nil then
+        raise Exception.Create('no editor open');
+      var Line := ACall.ArgInt('line', Editor.TextPosition.Line + 1) - 1;
+      var Outline := ParseOutline(Editor.Text);
+      try
+        var Node := XmlDoc.DeclarationAt(Outline, Line);
+        if Node = nil then
+          raise Exception.CreateFmt('no declaration at line %d', [Line + 1]);
+        var Names: TArray<string>;
+        var HasResult: Boolean;
+        XmlDoc.DeclarationParts(Node, Names, HasResult);
+        var Doc := FitXmlDoc(XmlDoc.ReadDoc(Editor, Node), Names);
+        if ACall.HasArg('summary') then
+          Doc.Summary := ACall.ArgText('summary');
+        if ACall.HasArg('returns') then
+          Doc.Returns := ACall.ArgText('returns');
+        if ACall.HasArg('remarks') then
+          Doc.Remarks := ACall.ArgText('remarks');
+        if ACall.Args.Contains('params') then
+        begin
+          var Given := ACall.Args.O['params'];
+          for var Index := 0 to Given.Count - 1 do
+            for var At := 0 to High(Doc.Params) do
+              if SameText(Doc.Params[At].Name, Given.Names[Index]) then
+                Doc.Params[At].Text := Given.S[Given.Names[Index]];
+        end;
+        XmlDoc.WriteDoc(Editor, Node, Doc);
+      finally
+        Outline.Free;
+      end;
+      XmlDoc.Refresh(Editor);
     end, 'editor', '', '', '', Self);
   { the debugger through the open API (as F5 / F9 do it) }
   RegisterCommand('debug.toggleBreakpoint', function: string begin Result := 'Toggle a breakpoint'; end,
@@ -2892,6 +2982,7 @@ begin
     else if Panel.PanelId = 'messageInfo' then Panel.Title := PlainCaption(SRes(@SCmdViewMessageInfo))
     else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
+    else if Panel.PanelId = 'xmlDoc' then Panel.Title := PlainCaption(SRes(@SCmdViewXmlDoc))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
     else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
@@ -3777,6 +3868,19 @@ begin
       ShowBottomPanel('hierarchy');
     end);
 
+  Router.Route('view.xmlDoc', procedure
+  begin
+    ShowDockPanel('xmlDoc');
+    XmlDoc.Refresh(ActiveEditor);
+  end);
+  Router.Route('edit.xmlDoc', procedure
+  begin
+    if XmlDoc.DocumentAtCaret(ActiveEditor) then
+    begin
+      ShowDockPanel('xmlDoc');
+      XmlDoc.Refresh(ActiveEditor);
+    end;
+  end);
   Router.Route('view.classExplorer', procedure
   begin
     RefreshClassExplorer;
@@ -6033,6 +6137,7 @@ begin
   begin
     RefreshNameSpots(TCodeEditor(ASender));
     ModuleApi.EditorCaretMoved(TCodeEditor(ASender));
+    XmlDoc.CaretMoved(TCodeEditor(ASender));
   end;
 end;
 
@@ -13069,6 +13174,9 @@ begin
     ClosePeek;
   if (Key = VK_RETURN) and (Shift = []) then
     CodeInsight.CompleteBlockEnd(Editor);
+  { "///" over a declaration: the XML doc comment's frame }
+  if ((Key = VK_OEM_2) or (Key = VK_DIVIDE)) and (Shift = []) then
+    XmlDoc.ExpandTripleSlash(Editor);
   { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
   if Key = VK_ESCAPE then
     CodeInsight.HideParameterHint
@@ -13685,6 +13793,11 @@ begin
   var Text := ShortcutText(Key, Shift * [ssShift, ssCtrl, ssAlt]);
   if TextBoxFocused and IsTextEditingKey(Text) then
     Exit;
+  if Vcl.Base.Controls.InputTracing and (Text <> '') then
+  begin
+    var Command := CommandForShortcut(Text);
+    Vcl.Base.Controls.InputTrace('shortcut ' + Text + ' -> ' + (if Assigned(Command) then Command.Name else 'none'));
+  end;
   if (Text <> '') and RunShortcut(Text) then
     Key := 0;
 end;

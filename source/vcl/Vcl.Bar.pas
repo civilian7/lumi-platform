@@ -2253,7 +2253,9 @@ begin
 
   var LShift := GetKeyState(VK_SHIFT) < 0;
   var LCtrl := GetKeyState(VK_CONTROL) < 0;
-  var LAlt := (AMsg.message = WM_SYSKEYDOWN) and ((AMsg.lParam and (1 shl 29)) <> 0);
+  { 주의: Ctrl 과 함께 누른 Alt 는 WM_SYSKEYDOWN 이 아니라 WM_KEYDOWN 으로 온다 — 메시지 종류만 보면 Ctrl+Alt+D 가
+    Ctrl+D(소스 서식 정리)로 읽혀 엉뚱한 명령이 돌았다(2026-12-07). 키 상태로도 본다. }
+  var LAlt := ((AMsg.message = WM_SYSKEYDOWN) and ((AMsg.lParam and (1 shl 29)) <> 0)) or (GetKeyState(VK_MENU) < 0);
 
   if (LVk = VK_F10) and not LShift and not LCtrl then
   begin

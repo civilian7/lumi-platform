@@ -245,6 +245,9 @@
           }
         }
       }
+    },
+    "edit.xmlDoc": {
+      "description": "XML Documentation Comment: the /// comment over the declaration at the caret made (or given the parameters it lacks), its view shown"
     }
   }
 }

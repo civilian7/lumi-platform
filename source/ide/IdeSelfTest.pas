@@ -25,7 +25,7 @@ uses
   Net.Json, Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
-  Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
+  Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.XmlDoc, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
   Vcl.Image, Vcl.Image.Types,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -2903,6 +2903,27 @@ begin
     Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
       (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
       Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+    { XML doc comments (Insight.XmlDoc): the block over a declaration read into its parts, written back the same, the
+      parameters from a signature }
+    var DocFirst, DocCount: Integer;
+    var DocFound := FindXmlDocBlock(DocLines, 7, DocFirst, DocCount);
+    var DocParts := ParseXmlDoc(Copy(DocLines, DocFirst, DocCount));
+    Check('xml doc: read', DocFound and (DocFirst = 5) and (DocCount = 2) and (DocParts.Summary = 'The count.') and
+      (DocParts.ParamText('A') = 'the first'), Format('%d %d [%s] [%s]', [DocFirst, DocCount, DocParts.Summary, DocParts.ParamText('A')]));
+    var DocWritten := string.Join('|', FormatXmlDoc(DocParts, '  ', True));
+    Check('xml doc: written', DocWritten = '  /// <summary>|  ///   The count.|  /// </summary>|  /// <param name="A">the first</param>|' +
+      '  /// <returns></returns>', DocWritten);
+    var SigNames: TArray<string>;
+    var SigResult: Boolean;
+    SignatureParts('(const A: string; var [Ref] B, C: Integer; D: TProc<string, Integer> = nil): Boolean', SigNames, SigResult);
+    var SigProcNames: TArray<string>;
+    var SigProcResult: Boolean;
+    SignatureParts('', SigProcNames, SigProcResult);
+    Check('xml doc: signature', (string.Join(',', SigNames) = 'A,B,C,D') and SigResult and (Length(SigProcNames) = 0) and not SigProcResult,
+      string.Join(',', SigNames));
+    var Fitted := FitXmlDoc(DocParts, ['B', 'A']);
+    Check('xml doc: fitted keeps what was written', (Length(Fitted.Params) = 2) and (Fitted.Params[0].Name = 'B') and
+      (Fitted.Params[1].Text = 'the first'), IntToStr(Length(Fitted.Params)));
     { File > New > Package, Component > New Component, Install Component: a package made, a component unit made
       and put into it, a unit from elsewhere added (Name in 'path'), the package built by lumi into its .fpl }
     try
@@ -4041,8 +4062,8 @@ begin
       var OfCall := string.Join(',', Shell.CodeInsight.MemberCompletions(CompletionEditor, 'Main.Parent(1).Owner', 3));
       Check('member completion: chains', OfChain.Contains('Draw|') and not OfChain.Contains('Radius|') and
         OfCall.Contains('Color|'), OfChain + ' / ' + OfCall);
-      Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
-        OfVar.Contains('Color|var Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
+      Check('member completion', OfVar.Contains('Radius|property: Integer') and OfVar.Contains('Draw|procedure') and
+        OfVar.Contains('Color|var: Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
         OfInline.Contains('Radius|'), OfVar + ' / ' + OfParam + ' / ' + OfInline);
       { find declaration: Ring.Radius -> the property's line in TCircle }
       { (two lines more since the chain check: Ring.Radius is on line 19) }

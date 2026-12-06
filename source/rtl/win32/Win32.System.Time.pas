@@ -5,6 +5,7 @@ unit Win32.System.Time;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

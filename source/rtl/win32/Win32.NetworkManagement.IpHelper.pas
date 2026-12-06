@@ -5,6 +5,7 @@ unit Win32.NetworkManagement.IpHelper;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

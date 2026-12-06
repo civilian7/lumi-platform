@@ -5,6 +5,7 @@ unit Win32.System.Services;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

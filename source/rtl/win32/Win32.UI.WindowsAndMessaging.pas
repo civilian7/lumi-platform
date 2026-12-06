@@ -5,6 +5,7 @@ unit Win32.UI.WindowsAndMessaging;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

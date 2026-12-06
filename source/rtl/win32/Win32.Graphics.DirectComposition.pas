@@ -5,6 +5,7 @@ unit Win32.Graphics.DirectComposition;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

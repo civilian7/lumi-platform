@@ -5,6 +5,7 @@ unit Win32.UI.Input.Touch;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

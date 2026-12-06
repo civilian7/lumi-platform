@@ -5,6 +5,7 @@ unit Win32.Data.Xml.MsXml;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

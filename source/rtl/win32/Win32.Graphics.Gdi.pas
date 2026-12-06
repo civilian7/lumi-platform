@@ -5,6 +5,7 @@ unit Win32.Graphics.Gdi;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

@@ -5,6 +5,7 @@ unit Win32.UI.Shell.PropertiesSystem;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

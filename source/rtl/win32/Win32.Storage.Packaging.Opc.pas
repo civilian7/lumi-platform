@@ -5,6 +5,7 @@ unit Win32.Storage.Packaging.Opc;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

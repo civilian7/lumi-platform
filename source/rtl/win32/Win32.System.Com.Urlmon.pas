@@ -5,6 +5,7 @@ unit Win32.System.Com.Urlmon;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

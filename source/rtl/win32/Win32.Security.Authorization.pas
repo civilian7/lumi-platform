@@ -5,6 +5,7 @@ unit Win32.Security.Authorization;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

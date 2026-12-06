@@ -5,6 +5,7 @@ unit Win32.Devices.Communication;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

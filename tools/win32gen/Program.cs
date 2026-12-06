@@ -1734,6 +1734,9 @@ sealed class Gen
             // platform's unleashed profile, so they say their own mode
             sb.AppendLine("{$mode objfpc}{$H+}");
             sb.AppendLine("{$modeswitch advancedrecords}");
+            // records, pointers, enums: no RTTI of their own (thousands, all exported from the rtlwin package) - a unit that
+            // needs one (TypeInfo, a record holding one) writes a private copy
+            sb.AppendLine("{$LAZYRTTI ON}");
             sb.AppendLine();
             sb.AppendLine("interface");
             sb.AppendLine();

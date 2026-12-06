@@ -5,6 +5,7 @@ unit Win32.Media.Multimedia;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

@@ -5,6 +5,7 @@ unit Win32.Graphics.Direct3D11;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

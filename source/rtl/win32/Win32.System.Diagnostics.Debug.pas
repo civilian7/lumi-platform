@@ -5,6 +5,7 @@ unit Win32.System.Diagnostics.Debug;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

@@ -5,6 +5,7 @@ unit Win32.NetworkManagement.WNet;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

@@ -5,6 +5,7 @@ unit Win32.Security.WinTrust;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

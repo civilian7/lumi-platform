@@ -5,6 +5,7 @@ unit Win32.Storage.Xps;
 
 {$mode objfpc}{$H+}
 {$modeswitch advancedrecords}
+{$LAZYRTTI ON}
 
 interface
 

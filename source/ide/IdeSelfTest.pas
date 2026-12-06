@@ -2027,8 +2027,10 @@ begin
         bin's vcl, it would be }
       var Stale := TPath.Combine(TPath.GetTempPath, 'lumi-abi-' + IntToStr(GetCurrentProcessId) + '.fpl');
       TFile.Copy(CheckPackage, Stale, True);
+      { bin's vcl: beside the exe, or on PATH (a pilot's exe is built elsewhere and loads bin's packages) }
+      var VclPath := FileSearch('vcl.fpl', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'), []);
       var VclAbi: TPackageAbi;
-      var VclStamped := ReadPackageAbi(ExtractFilePath(ParamStr(0)) + 'vcl.fpl', VclAbi);
+      var VclStamped := (VclPath <> '') and ReadPackageAbi(VclPath, VclAbi);
       var Abi := Default(TPackageAbi);
       Abi.Own := '0123456789ABCDEF';
       Abi.Names := ['vcl'];
@@ -2037,7 +2039,7 @@ begin
       var StaleFailure := Shell.InstallDesignPackage(Stale);
       Abi.Abis := [VclAbi.Own];
       WritePackageAbi(Stale, Abi);
-      var Matching := MismatchedPackages(Stale, [ExtractFilePath(Stale), ExtractFilePath(ParamStr(0))]);
+      var Matching := MismatchedPackages(Stale, [ExtractFilePath(Stale), ExtractFilePath(VclPath)]);
       DeleteFile(Stale);
       Check('install packages: built against another vcl', VclStamped and StaleWritten and StaleFailure.Contains('vcl') and
         (Length(Shell.InstalledPackages) = 0) and (Matching = ''), StaleFailure + ' / ' + Matching);

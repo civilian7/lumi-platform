@@ -12,11 +12,11 @@ uses
   Vcl.Controls, Vcl.Bevel, Vcl.Shape;
 
 var
-  Form: TWinForm;
+  Form: TForm;
 
 procedure Build;
 begin
-  Form := TWinForm.Create(Application);
+  Form := TForm.Create(Application);
   Form.Caption := 'SC port pilot';
   Form.SetBounds(100, 100, 420, 260);
 

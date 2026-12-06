@@ -411,6 +411,7 @@ IdeStrings.SProjectPageCompiler=Compiler
 IdeStrings.SProjectPageHints=Hints and Warnings
 IdeStrings.SProjectPageLinker=Linking
 IdeStrings.SProjectPageRun=Run
+IdeStrings.SProjectReportExceptions=Report unhandled exceptions
 IdeStrings.SOptionsPaletteBar=Show &palette bar
 IdeStrings.SMenuHidePaletteBar=&Hide Palette Bar
 IdeStrings.SSpellUnknown=Unknown word: %s

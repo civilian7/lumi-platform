@@ -493,7 +493,7 @@ uses
   Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, Vcl.CommandLine,
   Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, Vcl.FormFile,
   Vcl.Automation,  { linked with every form: answers UI Automation clients }
-  Win32.UI.Controls, Win32.System.Diagnostics.Debug, Vcl.Clipbrd;
+  Win32.UI.Controls, Win32.System.Diagnostics.Debug, Vcl.Clipbrd, System.ExceptionReport;
 
 resourcestring
   SErrorTitle = '오류';
@@ -2503,7 +2503,10 @@ begin
       Handled := True;
       Events.FOnException(Self, E);
     end;
-  { nobody listens: the error window, as Delphi's Application.ShowException - but saying what and where }
+  { nobody listens: the exception report (the project's option), then the error window, as Delphi's
+    Application.ShowException - but saying what and where }
+  if not Handled then
+    WriteExceptionReport(E, ExceptAddr, ExceptFrameCount, ExceptFrames);
   if not Handled and not FUnattended then
     if not ShowErrorReport(E, ExceptAddr, ExceptFrameCount, ExceptFrames, False) then
       Halt(1);

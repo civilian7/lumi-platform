@@ -110,7 +110,8 @@ type
     Shown: Integer;
     Defines, Messages: TEdit;
     Level: TComboBox;
-    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox: TCheckBox;
+    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox,
+      ReportBox: TCheckBox;
     StackSize: TSpinEdit;
     PreBuild, PostBuild: TMemo;
     procedure Fill(const ADetails: TProjectDetails);
@@ -134,6 +135,7 @@ begin
   MapBox.Checked := ADetails.MapFile;
   StripBox.Checked := ADetails.StripSymbols;
   RuntimeBox.Checked := ADetails.RuntimePackages;
+  ReportBox.Checked := ADetails.ReportExceptions;
   StackSize.Value := ADetails.StackSize div 1024;
   PreBuild.Text := ADetails.PreBuild.Replace(#10, sLineBreak);
   PostBuild.Text := ADetails.PostBuild.Replace(#10, sLineBreak);
@@ -155,6 +157,7 @@ begin
   Result.MapFile := MapBox.Checked;
   Result.StripSymbols := StripBox.Checked;
   Result.RuntimePackages := RuntimeBox.Checked;
+  Result.ReportExceptions := ReportBox.Checked;
   Result.StackSize := Round(StackSize.Value) * 1024;
   Result.PreBuild := Trim(PreBuild.Text.Replace(#13, ''));
   Result.PostBuild := Trim(PostBuild.Text.Replace(#13, ''));
@@ -1521,6 +1524,7 @@ begin
     StackSizeBox.Value := Details.StackSize div 1024;
     StackSizeBox.SetBounds(16, 102, 160, 28);
     var RuntimeBox := BoxOn(Holder.Pages[3], SRes(@SProjectRuntimePackages), Details.RuntimePackages, 16, 146);
+    var ReportBox := BoxOn(Holder.Pages[3], SRes(@SProjectReportExceptions), Details.ReportExceptions, 16, 174);
     { Run }
     var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), Shell.LeakReportWanted(AFolder), 16, 12);
     { Build Events: the commands before and after the build (lumi build runs them, cmd in the project's folder) }
@@ -1554,6 +1558,7 @@ begin
     State.MapBox := MapBox;
     State.StripBox := StripBox;
     State.RuntimeBox := RuntimeBox;
+    State.ReportBox := ReportBox;
     State.StackSize := StackSizeBox;
     State.PreBuild := PreBuildBox;
     State.PostBuild := PostBuildBox;

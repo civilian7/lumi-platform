@@ -7089,7 +7089,7 @@ begin
   Result := (A.Defines = B.Defines) and (A.DebugInfo = B.DebugInfo) and (A.Optimization = B.Optimization) and
     (A.RangeChecks = B.RangeChecks) and (A.OverflowChecks = B.OverflowChecks) and (A.IOChecks = B.IOChecks) and
     (A.StackChecks = B.StackChecks) and (A.Assertions = B.Assertions) and (A.HideHints = B.HideHints) and
-    (A.HideWarnings = B.HideWarnings) and (A.DisabledMessages = B.DisabledMessages) and (A.MapFile = B.MapFile) and
+    (A.HideWarnings = B.HideWarnings) and (A.DisabledMessages = B.DisabledMessages) and (A.MapFile = B.MapFile) and (A.ReportExceptions = B.ReportExceptions) and
     (A.StripSymbols = B.StripSymbols) and (A.StackSize = B.StackSize) and
     (A.RuntimePackages = B.RuntimePackages) and (A.PreBuild = B.PreBuild) and (A.PostBuild = B.PostBuild);
 end;

@@ -426,6 +426,7 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SProjectReportExceptions = '처리하지 않은 예외 보고';
   SOptionsPaletteBar = '팔레트 막대 보이기(&B)';
   SMenuHidePaletteBar = '팔레트 막대 숨기기(&H)';
   SSpellUnknown = '사전에 없는 단어: %s';
@@ -638,7 +639,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..603] of TResStringItem = (
+  IdeStringItems: array[0..604] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1051,6 +1052,7 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SProjectReportExceptions; Name: 'SProjectReportExceptions'),
     (Res: @SOptionsPaletteBar; Name: 'SOptionsPaletteBar'),
     (Res: @SMenuHidePaletteBar; Name: 'SMenuHidePaletteBar'),
     (Res: @SSpellUnknown; Name: 'SSpellUnknown'),

@@ -85,6 +85,8 @@ var
   { lumi.json's compiler options: "defines" (-d), "optimize" (-O2), "debugInfo" (-gw) }
   ProjectDefines: TStringArray;
   ProjectOptimize, ProjectDebugInfo: Boolean;
+  { "reportExceptions": System.ExceptionReport.Enable in the program, its line information kept (the report's places) }
+  ProjectReportExceptions: Boolean;
   { Delphi's Project Options in lumi.json: "optimization" 0..4 (-O1..-O4; else "optimize" is -O2), the run-time
     checks "rangeChecks" (-Cr), "overflowChecks" (-Co), "ioChecks" (-Ci), "stackChecks" (-Ct), "assertions" (-Sa);
     "hideHints", "hideWarnings" (left out of the report), "disabledMessages" (-vm: their numbers); the linker's
@@ -610,10 +612,10 @@ begin
       { --progress: "Compiling <unit>" and the closing "N lines compiled" }
       if ProgressMode then
         Args.Add('-vi');
-      if ProjectDebugInfo then
+      if ProjectDebugInfo or ProjectReportExceptions then
       begin
         Args.Add('-gw');
-        { line information: a stack's addresses as file and line (the error window shows them) }
+        { line information: a stack's addresses as file and line (the error window and the exception report show them) }
         Args.Add('-gl');
       end;
       Args.Add('-Fu' + LibDir);
@@ -1762,6 +1764,9 @@ begin
   ProjectDefines := JStrings(Project, 'defines');
   ProjectOptimize := JFlag(Project, 'optimize', False);
   ProjectDebugInfo := JFlag(Project, 'debugInfo', False);
+  ProjectReportExceptions := JFlag(Project, 'reportExceptions', False);
+  if ProjectReportExceptions then
+    ProjectUses := ProjectUses + ['System.ExceptionReport.Enable'];
   ProjectOptimization := JNumber(Project, 'optimization', if ProjectOptimize then 2 else 0);
   if (ProjectOptimization < 0) or (ProjectOptimization > 4) then
     ProjectOptimization := 0;

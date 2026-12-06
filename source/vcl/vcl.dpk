@@ -23,6 +23,8 @@ contains
   System.CrashReport,
   System.DictionaryExt,
   System.EventBus,
+  System.ExceptionReport,
+  System.ExceptionReport.Enable,
   System.Global,
   System.Settings,
   System.ShellContext,

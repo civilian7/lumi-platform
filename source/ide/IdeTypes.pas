@@ -58,6 +58,8 @@ type
     { the message numbers, ';' between them }
     DisabledMessages: string;
     MapFile, StripSymbols, RuntimePackages: Boolean;
+    { d7studio's exception report: <program>.crash.txt on an unhandled exception (System.ExceptionReport) }
+    ReportExceptions: Boolean;
     StackSize: Integer;
     { the build events (lumi.json "preBuild", "postBuild"): the commands, one a line (#10 between them) }
     PreBuild, PostBuild: string;

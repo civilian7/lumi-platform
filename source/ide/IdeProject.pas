@@ -931,6 +931,7 @@ begin
     end;
     Result.MapFile := Flag('mapFile');
     Result.StripSymbols := Flag('stripSymbols');
+    Result.ReportExceptions := Flag('reportExceptions');
     Result.RuntimePackages := Flag('runtimePackages');
     Result.StackSize := if Has('stackSize') then Max(0, Doc('stackSize').I['stackSize']) else 0;
     var Commands := function(const AName: string): string
@@ -1282,6 +1283,7 @@ begin
     SetList('disabledMessages', ADetails.DisabledMessages);
     SetFlag('mapFile', ADetails.MapFile);
     SetFlag('stripSymbols', ADetails.StripSymbols);
+    SetFlag('reportExceptions', ADetails.ReportExceptions);
     SetFlag('runtimePackages', ADetails.RuntimePackages);
     SetNumber('stackSize', ADetails.StackSize);
     { the build events: a command a line (a command has spaces: not SetList's) }

@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell, System.ExceptionReport;
 {$ENDREGION}
 
 type
@@ -1649,6 +1649,7 @@ begin
     WantedDetails.HideHints := True;
     WantedDetails.DisabledMessages := '5025;5027';
     WantedDetails.MapFile := True;
+    WantedDetails.ReportExceptions := True;
     WantedDetails.StackSize := 2097152;
     Shell.ProjectArea.WriteProjectDetails(DetailsFolder, WantedDetails);
     var DetailsText := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8).Replace(' ', '')
@@ -1662,10 +1663,23 @@ begin
     Check('project options: compiler, hints, linker', (OldStyle.Optimization = 2) and
       DetailsText.Contains('"optimization":3') and DetailsText.Contains('"rangeChecks":true') and
       DetailsText.Contains('"disabledMessages":["5025","5027"]') and DetailsText.Contains('"stackSize":2097152') and
+      DetailsText.Contains('"reportExceptions":true') and DetailsBack.ReportExceptions and
       not DetailsText.Contains('overflowChecks') and (DetailsBack.Optimization = 3) and DetailsBack.IOChecks and
       DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
       not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
       DetailsText);
+    { the exception report's text: the exception and where, the raising thread's frames, the other threads, the modules
+      and the system }
+    var ReportText := '';
+    try
+      raise EConvertError.Create('report check');
+    except
+      on E: Exception do
+        ReportText := ExceptionReportText(E, ExceptAddr, ExceptFrameCount, ExceptFrames);
+    end;
+    Check('exception report', ReportText.Contains('Exception: EConvertError') and ReportText.Contains('Message: report check') and
+      ReportText.Contains('IdeSelfTest') and ReportText.Contains('(raised the exception):') and ReportText.Contains('Modules:') and
+      ReportText.Contains('lumiStudio.exe') and ReportText.Contains('System:'), ReportText.Replace(sLineBreak, ' | '));
     { build configurations (Delphi's Debug and Release): made from the project's, each one's keys over it, the active
       one set; a configuration's false written (it overrides the project's true) }
     var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');

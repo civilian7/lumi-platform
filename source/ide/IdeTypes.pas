@@ -59,6 +59,8 @@ type
     DisabledMessages: string;
     MapFile, StripSymbols, RuntimePackages: Boolean;
     StackSize: Integer;
+    { the build events (lumi.json "preBuild", "postBuild"): the commands, one a line (#10 between them) }
+    PreBuild, PostBuild: string;
   end;
 
   { a code template (Delphi's live templates, Ctrl+J): its keyword, what it is, its text ('|' the caret) }

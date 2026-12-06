@@ -112,6 +112,7 @@ type
     Level: TComboBox;
     DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox, RuntimeBox: TCheckBox;
     StackSize: TSpinEdit;
+    PreBuild, PostBuild: TMemo;
     procedure Fill(const ADetails: TProjectDetails);
     function Harvest: TProjectDetails;
     procedure ConfigChange(Sender: TObject);
@@ -134,6 +135,8 @@ begin
   StripBox.Checked := ADetails.StripSymbols;
   RuntimeBox.Checked := ADetails.RuntimePackages;
   StackSize.Value := ADetails.StackSize div 1024;
+  PreBuild.Text := ADetails.PreBuild.Replace(#10, sLineBreak);
+  PostBuild.Text := ADetails.PostBuild.Replace(#10, sLineBreak);
 end;
 
 function TProjectOptionsState.Harvest: TProjectDetails;
@@ -153,6 +156,8 @@ begin
   Result.StripSymbols := StripBox.Checked;
   Result.RuntimePackages := RuntimeBox.Checked;
   Result.StackSize := Round(StackSize.Value) * 1024;
+  Result.PreBuild := Trim(PreBuild.Text.Replace(#13, ''));
+  Result.PostBuild := Trim(PostBuild.Text.Replace(#13, ''));
 end;
 
 procedure TProjectOptionsState.ConfigChange(Sender: TObject);
@@ -1389,7 +1394,7 @@ begin
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 170;
     var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
-      SRes(@SProjectPageLinker), SRes(@SProjectPageRun)];
+      SRes(@SProjectPageLinker), SRes(@SProjectPageRun), SRes(@SProjectPageBuildEvents)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -1496,6 +1501,23 @@ begin
     var RuntimeBox := BoxOn(Holder.Pages[3], SRes(@SProjectRuntimePackages), Details.RuntimePackages, 16, 146);
     { Run }
     var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), Shell.LeakReportWanted(AFolder), 16, 12);
+    { Build Events: the commands before and after the build (lumi build runs them, cmd in the project's folder) }
+    var CommandsOn := function(ATop: Integer; const ACaption, AText: string): TMemo
+      begin
+        LabelOn(Holder.Pages[5], ACaption, ATop);
+        Result := TMemo.Create(Dialog);
+        Result.Parent := Holder.Pages[5];
+        Result.Text := AText.Replace(#10, sLineBreak);
+        Result.SetBounds(16, ATop + 22, 460, 100);
+      end;
+    var PreBuildBox := CommandsOn(12, SRes(@SProjectPreBuild), Details.PreBuild);
+    var PostBuildBox := CommandsOn(140, SRes(@SProjectPostBuild), Details.PostBuild);
+    var Macros := TLabel.Create(Dialog);
+    Macros.Parent := Holder.Pages[5];
+    Macros.WordWrap := True;
+    Macros.Caption := SRes(@SProjectBuildMacros) + ': $(OUTPUTPATH) $(OUTPUTDIR) $(OUTPUTNAME) $(OUTPUTFILENAME) ' +
+      '$(OUTPUTEXT) $(PROJECTPATH) $(PROJECTDIR) $(PROJECTNAME) $(PROJECTFILENAME) $(PROJECTEXT) $(CONFIG) $(PLATFORM)';
+    Macros.SetBounds(16, 270, 460, 44);
     State.Defines := Defines;
     State.Messages := MessagesBox;
     State.Level := Level;
@@ -1511,6 +1533,8 @@ begin
     State.StripBox := StripBox;
     State.RuntimeBox := RuntimeBox;
     State.StackSize := StackSizeBox;
+    State.PreBuild := PreBuildBox;
+    State.PostBuild := PostBuildBox;
     { the active configuration's values first (Delphi's) }
     var ActiveName := Shell.ProjectArea.ActiveConfiguration(AFolder);
     State.Shown := 0;

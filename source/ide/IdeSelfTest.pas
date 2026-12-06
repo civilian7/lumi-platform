@@ -1647,14 +1647,16 @@ begin
       one set; a configuration's false written (it overrides the project's true) }
     var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');
     ForceDirectories(ConfigFolder);
-    TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"] }',
-      TEncoding.UTF8);
+    TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"], ' +
+      '"preBuild": ["echo \"a b\" > x.txt"] }', TEncoding.UTF8);
     Shell.ProjectArea.SetActiveConfiguration(ConfigFolder, 'Release');
     var MadeConfigs := string.Join(',', Shell.ProjectArea.ProjectConfigurations(ConfigFolder));
     var ReleaseDetails := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Release');
     var DebugDetails := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Debug');
     var NoRange := ReleaseDetails;
     NoRange.RangeChecks := False;
+    { Project > Options > Build Events: a command a line, a configuration's own }
+    NoRange.PostBuild := 'copy "$(OUTPUTPATH)" deploy' + #10 + 'echo done';
     Shell.ProjectArea.WriteProjectDetails(ConfigFolder, NoRange, 'Release');
     var ReleaseAfter := Shell.ProjectArea.ReadProjectDetails(ConfigFolder, 'Release');
     var BaseAfter := Shell.ProjectArea.ReadProjectDetails(ConfigFolder);
@@ -1663,8 +1665,10 @@ begin
     Check('build configurations', (MadeConfigs = 'Debug,Release') and (ActiveAfter = 'Release') and
       (ReleaseDetails.Optimization = 2) and not ReleaseDetails.DebugInfo and ReleaseDetails.RangeChecks and
       (ReleaseDetails.Defines = 'RELEASE') and DebugDetails.DebugInfo and (DebugDetails.Optimization = 0) and
-      DebugDetails.Assertions and not ReleaseAfter.RangeChecks and BaseAfter.RangeChecks and (BaseAfter.Defines = 'BASE'),
-      MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines);
+      DebugDetails.Assertions and not ReleaseAfter.RangeChecks and BaseAfter.RangeChecks and (BaseAfter.Defines = 'BASE') and
+      (BaseAfter.PreBuild = 'echo "a b" > x.txt') and (ReleaseAfter.PreBuild = BaseAfter.PreBuild) and
+      (ReleaseAfter.PostBuild = 'copy "$(OUTPUTPATH)" deploy' + #10 + 'echo done') and (BaseAfter.PostBuild = ''),
+      MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines + ' [' + ReleaseAfter.PreBuild + '|' + ReleaseAfter.PostBuild + ']');
     { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
     var KeptDefaultFolder := Shell.DefaultProjectFolder;
     Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');

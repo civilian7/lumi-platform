@@ -103,6 +103,8 @@ var
     over the project's; the one built: --config=<name>, else lumi.json "configuration" ('' none: the project's keys) }
   ConfigName: string;
   BuiltConfig: string;
+  { the build events' output lines (lumi.json "preBuild" / "postBuild"), for the report: the IDE's Messages }
+  EventOutput: TStringArray;
 
 procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
 var
@@ -2202,6 +2204,121 @@ begin
   ProjectUses := ProjectUses + ['LumiResources'];
 end;
 
+{ ---- build events ---- }
+
+const
+  { the macros of the build events' commands, RAD Studio's names, in any case }
+  BuildMacroNames: array[0..11] of string = ('OUTPUTPATH', 'OUTPUTDIR', 'OUTPUTNAME', 'OUTPUTFILENAME', 'OUTPUTEXT',
+    'PROJECTPATH', 'PROJECTDIR', 'PROJECTNAME', 'PROJECTFILENAME', 'PROJECTEXT', 'CONFIG', 'PLATFORM');
+
+{ ACommand with the build's macros: $(OUTPUTPATH) the module the build writes, $(OUTPUTDIR) its folder (with its
+  backslash), $(OUTPUTNAME) its name, $(OUTPUTFILENAME) with its extension, $(OUTPUTEXT) the extension (with its
+  dot); the same of the project's main file ($(PROJECTPATH) ...); $(CONFIG) the build configuration, $(PLATFORM)
+  Win64 - then an environment variable's value ($(PATH)); an unknown name stays as it is }
+function ExpandBuildMacros(const ACommand, AMain: string): string;
+begin
+  Result := '';
+  var At := 1;
+  while At <= Length(ACommand) do
+  begin
+    var Close := Pos(')', ACommand, At + 2);
+    if (ACommand[At] = '$') and (At < Length(ACommand)) and (ACommand[At + 1] = '(') and (Close > 0) then
+    begin
+      var Name := UpperCase(Copy(ACommand, At + 2, Close - At - 2));
+      var Value := '';
+      var Known := True;
+      if Name = 'OUTPUTPATH' then Value := OutputExe
+      else if Name = 'OUTPUTDIR' then Value := ExtractFilePath(OutputExe)
+      else if Name = 'OUTPUTNAME' then Value := ChangeFileExt(ExtractFileName(OutputExe), '')
+      else if Name = 'OUTPUTFILENAME' then Value := ExtractFileName(OutputExe)
+      else if Name = 'OUTPUTEXT' then Value := ExtractFileExt(OutputExe)
+      else if Name = 'PROJECTPATH' then Value := AMain
+      else if Name = 'PROJECTDIR' then Value := ExtractFilePath(AMain)
+      else if Name = 'PROJECTNAME' then Value := ChangeFileExt(ExtractFileName(AMain), '')
+      else if Name = 'PROJECTFILENAME' then Value := ExtractFileName(AMain)
+      else if Name = 'PROJECTEXT' then Value := ExtractFileExt(AMain)
+      else if Name = 'CONFIG' then Value := BuiltConfig
+      else if Name = 'PLATFORM' then Value := 'Win64'
+      else if (Name <> '') and (GetEnvironmentVariable(Name) <> '') then Value := GetEnvironmentVariable(Name)
+      else Known := False;
+      if Known then
+      begin
+        Result := Result + Value;
+        At := Close + 1;
+        Continue;
+      end;
+    end;
+    Result := Result + ACommand[At];
+    Inc(At);
+  end;
+end;
+
+{ lumi.json's AKey ("preBuild" or "postBuild", a build configuration's over the project's): each command in the
+  project's folder through cmd, its output to the build's progress and the report; one that fails (exit code not
+  0) fails the build, the ones after it not run }
+function RunBuildEvents(const AKey, AMain: string): Boolean;
+begin
+  Result := True;
+  var Commands := JStrings(Project, AKey);
+  if Length(Commands) = 0 then
+    Exit;
+  var Shell := GetEnvironmentVariable('ComSpec');
+  if Shell = '' then
+    Shell := 'cmd.exe';
+  ForceDirectories(DcuDir);
+  var Batch := DcuDir + 'lumi_' + LowerCase(AKey) + '.cmd';
+  for var Command in Commands do
+  begin
+    if Trim(Command) = '' then
+      Continue;
+    var Expanded := ExpandBuildMacros(Command, AMain);
+    Say('  ' + AKey + ': ' + Expanded);
+    EventOutput := EventOutput + ['[' + AKey + '] ' + Expanded];
+    { a batch file of its own: cmd reads its line as typed, quotes and all (a command line's quoting rules are
+      not cmd's); UTF-8, as the code page it runs in }
+    var Lines := TStringList.Create;
+    try
+      Lines.Add('@echo off');
+      Lines.Add('chcp 65001 >nul');
+      Lines.Add(Expanded);
+      Lines.WriteBOM := False;
+      Lines.SaveToFile(Batch, TEncoding.UTF8);
+    finally
+      Lines.Free;
+    end;
+    var Output: string;
+    var ExitCode := 0;
+    var Streaming := StreamCompiler;
+    StreamCompiler := ProgressMode;
+    try
+      try
+        ExitCode := RunTool(Shell, ['/d', '/c', Batch], ProjectDir, Output);
+      except
+        on E: Exception do
+        begin
+          Output := E.Message;
+          ExitCode := -1;
+        end;
+      end;
+    finally
+      StreamCompiler := Streaming;
+    end;
+    for var Line in Output.Split([#10]) do
+      if Trim(Line) <> '' then
+      begin
+        EventOutput := EventOutput + [TrimRight(Line)];
+        if not ProgressMode then
+          Say('    ' + TrimRight(Line));
+      end;
+    if ExitCode <> 0 then
+    begin
+      AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0020', AKey + ' command failed (exit code ' +
+        IntToStr(ExitCode) + '): ' + Expanded);
+      Exit(False);
+    end;
+  end;
+end;
+
 function Build: Boolean;
 var
   Main, P: string;
@@ -2237,6 +2354,9 @@ begin
   { its file: name.fpl (with package.inc's LIBSUFFIX if it has one) }
   if IsPackage then
     OutputExe := OutDir + FplName(ChangeFileExt(ExtractFileName(Main), ''));
+  { the pre-build events (not for a syntax check) }
+  if not SyntaxOnly and not RunBuildEvents('preBuild', Main) then
+    Exit(False);
   PrepareDcu(ProjectPaths);
   if not PrepareResources(ProjectPaths) then
     Exit(False);
@@ -2349,6 +2469,9 @@ begin
   end
   else
     Result := ErrorCount = 0;
+  { the post-build events, after a build that succeeded }
+  if Result then
+    Result := RunBuildEvents('postBuild', Main);
 end;
 
 { GET /health on the local port answered with 200: a plain HTTP/1.0 request on a socket }
@@ -2509,6 +2632,8 @@ begin
           O.A['applied'].Add(Applied[I]);
       if Assigned(Checks) then
         O.A['checks'] := Checks.Clone;
+      for var EventLine in EventOutput do
+        O.A['buildEvents'].Add(EventLine);
       WriteLn(O.ToJSON);
     finally
       O.Free;

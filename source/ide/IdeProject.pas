@@ -921,6 +921,17 @@ begin
     Result.StripSymbols := Flag('stripSymbols');
     Result.RuntimePackages := Flag('runtimePackages');
     Result.StackSize := if Has('stackSize') then Max(0, Doc('stackSize').I['stackSize']) else 0;
+    var Commands := function(const AName: string): string
+      begin
+        Result := '';
+        if not Has(AName) or (Doc(AName).Types[AName] <> jdtArray) then
+          Exit;
+        var Items := Doc(AName).A[AName];
+        for var Index := 0 to Items.Count - 1 do
+          Result := Result + (if Index > 0 then #10 else '') + Items.S[Index];
+      end;
+    Result.PreBuild := Commands('preBuild');
+    Result.PostBuild := Commands('postBuild');
   finally
     Root.Free;
   end;
@@ -1055,6 +1066,24 @@ begin
     SetFlag('stripSymbols', ADetails.StripSymbols);
     SetFlag('runtimePackages', ADetails.RuntimePackages);
     SetNumber('stackSize', ADetails.StackSize);
+    { the build events: a command a line (a command has spaces: not SetList's) }
+    var SetCommands := procedure(const AName, AText: string)
+      begin
+        var Items := AText.Replace(#13, '').Split([#10], TStringSplitOptions.ExcludeEmpty);
+        if (Length(Items) = 0) and not Explicit then
+        begin
+          if Doc.Contains(AName) then
+            Doc.Remove(AName);
+          Exit;
+        end;
+        var List := Doc.A[AName];
+        List.Clear;
+        for var Item in Items do
+          if Trim(Item) <> '' then
+            List.Add(Trim(Item));
+      end;
+    SetCommands('preBuild', ADetails.PreBuild);
+    SetCommands('postBuild', ADetails.PostBuild);
     TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
   finally
     Root.Free;
@@ -1309,6 +1338,10 @@ begin
   try
     Shell.LastBuildOk := Root.B['ok'];
     Shell.LastOutput := Root.S['output'];
+    { the build events' commands and output (Delphi's Messages: Output) }
+    if Root.Types['buildEvents'] = jdtArray then
+      for var Index := 0 to Root.A['buildEvents'].Count - 1 do
+        Shell.Log(Root.A['buildEvents'].S[Index]);
     var List := Root.A['diagnostics'];
     for var Index := 0 to List.Count - 1 do
     begin

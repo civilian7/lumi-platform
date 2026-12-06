@@ -426,6 +426,10 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SProjectPageBuildEvents = '빌드 이벤트';
+  SProjectPreBuild = '빌드 전 명령';
+  SProjectPostBuild = '빌드 후 명령';
+  SProjectBuildMacros = '매크로';
   SProjectOptimizationLevel = '최적화 수준';
   SProjectOptimizationOff = '끔';
   SProjectRuntimeChecks = '런타임 오류';
@@ -598,7 +602,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..563] of TResStringItem = (
+  IdeStringItems: array[0..567] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1011,6 +1015,10 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SProjectPageBuildEvents; Name: 'SProjectPageBuildEvents'),
+    (Res: @SProjectPreBuild; Name: 'SProjectPreBuild'),
+    (Res: @SProjectPostBuild; Name: 'SProjectPostBuild'),
+    (Res: @SProjectBuildMacros; Name: 'SProjectBuildMacros'),
     (Res: @SProjectOptimizationLevel; Name: 'SProjectOptimizationLevel'),
     (Res: @SProjectOptimizationOff; Name: 'SProjectOptimizationOff'),
     (Res: @SProjectRuntimeChecks; Name: 'SProjectRuntimeChecks'),

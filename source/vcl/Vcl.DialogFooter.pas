@@ -86,6 +86,8 @@ type
 
     /// <summary>좌우 여백을 정한다 — 지정값 > 호스트 본문 > 밀도 기본값 순.</summary>
     function  ResolveSideMargin(ADefault: Integer): Integer;
+    /// <summary>본문 컨트롤이 실제로 들여쓴 폭(이 푸터 좌표, 픽셀). 못 재면 -1.</summary>
+    function  MeasuredContentInset: Integer;
     procedure SetSideMargin(AValue: Integer);
     procedure AssignTabOrder;
     /// <summary>배치가 끝난 뒤 실제 <c>Left</c> 순서로 탭 순서를 다시 매긴다.</summary>
@@ -377,6 +379,15 @@ begin
 
   Result := ADefault;
 
+  { 주의: <b>본문이 실제로 놓인 자리를 먼저 잰다.</b> 대화상자 대부분은 <c>ContentPadding</c> 이 아니라 본문 안에서 제 상수로
+    들여쓴다(글꼴 16, 예외·입력·설정 …). 아래의 짐작(ContentPadding·밀도 상수)만 쓰면 단추가 본문보다 바깥으로 나가
+    오른쪽 여백이 본문보다 좁아 보였다. }
+  var LMeasured := MeasuredContentInset;
+  if LMeasured > 0 then
+  begin
+    Exit(LMeasured);
+  end;
+
   var LForm := GetParentForm(Self);
   if not (LForm is TDialog) then
   begin
@@ -416,6 +427,55 @@ begin
   if (LWanted > 0) and (LWanted < ClientWidth div 3) then
   begin
     Result := LWanted;
+  end;
+end;
+
+function TDialogFooter.MeasuredContentInset: Integer;
+var
+  LSelfLeft: Integer;
+  LBorder: Integer;
+  LBest: Integer;
+
+  { 보이는 컨트롤마다 왼쪽 끝을 재어 가장 작은 들여쓰기를 고른다. 창 끝에 붙은 것(정렬된 본문 판, 머리 띠)과 테두리만큼만 들어간
+    것은 여백이 아니므로 건너뛴다. }
+  procedure Walk(AParent: Vcl.Base.Controls.TControl);
+  begin
+    for var I := 0 to AParent.ControlCount - 1 do
+    begin
+      var LChild := AParent.Controls[I];
+      if (LChild = Self) or not LChild.Visible then
+      begin
+        Continue;
+      end;
+
+      var LInset := AParent.ClientToScreen(Point(LChild.Left, LChild.Top)).X - LSelfLeft;
+      if (LInset > LBorder) and ((LBest < 0) or (LInset < LBest)) then
+      begin
+        LBest := LInset;
+      end;
+
+      Walk(LChild);
+    end;
+  end;
+
+begin
+  Result := -1;
+
+  var LForm := GetParentForm(Self);
+  if not Assigned(LForm) then
+  begin
+    Exit;
+  end;
+
+  LSelfLeft := ClientToScreen(Point(0, 0)).X;
+  LBorder := MulDiv(4, CurrentPPI, 96);
+  LBest := -1;
+  Walk(LForm);
+
+  { 터무니없이 큰 값은 배치가 아직 안 잡힌 것이다 }
+  if (LBest > 0) and (LBest < ClientWidth div 3) then
+  begin
+    Result := LBest;
   end;
 end;
 

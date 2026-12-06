@@ -1573,10 +1573,10 @@ begin
         System.Utils/System.EncodingDetect 이 각각 달라 같은 파일을 다르게 판정할 수 있었다.
         스트림 앞부분만 읽으므로 절단 허용(True) 이 필수 — 그렇지 않으면 버퍼 경계가
         한글 3바이트 문자를 가를 때 UTF-8 파일이 ANSI 로 오판된다. }
-      if TSCEncoding.HasBom(LBuffer, LBomEncoding) then
+      if TEncodingDetector.HasBom(LBuffer, LBomEncoding) then
         Result := LBomEncoding
       else
-      if TSCEncoding.IsValidUtf8(LBuffer, True) then
+      if TEncodingDetector.IsValidUtf8(LBuffer, True) then
         Result := Vcl.TextEditor.Encoding.TEncoding.UTF8WithoutBOM
       else
         System.SysUtils.TEncoding.GetBufferEncoding(LBuffer, Result);

@@ -36,7 +36,7 @@ uses
 
 type
   /// <summary>인쇄할 범위.</summary>
-  TSCPrintRange = (
+  TPrintDialogRange = (
     /// <summary>문서 전체.</summary>
     prAllPages,
     /// <summary>지정한 페이지 구간(<c>PageFrom</c>~<c>PageTo</c>).</summary>
@@ -54,7 +54,7 @@ type
     /// <summary>고른 프린터 이름.</summary>
     PrinterName: string;
     /// <summary>인쇄 범위.</summary>
-    Range: TSCPrintRange;
+    Range: TPrintDialogRange;
     /// <summary>시작 페이지(<c>Range = prPageRange</c> 일 때만).</summary>
     PageFrom: Integer;
     /// <summary>끝 페이지(<c>Range = prPageRange</c> 일 때만).</summary>

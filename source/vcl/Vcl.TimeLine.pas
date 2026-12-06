@@ -275,7 +275,7 @@ type
   ///   공급합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTimeLine = class(TScrollControl, ISCAccessible)
+  TTimeLine = class(TScrollControl, IAccessibleControl)
   private
     { 96DPI 기준 논리 상수 — Create/Paint 에서 현재 PPI 로 스케일 }
     const CRowHeightLogical = 64;
@@ -348,7 +348,7 @@ type
     procedure PaintRow(AIndex: Integer; ATop: Integer);
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
   protected
-    // ISCAccessible — UIA 리스트(가시 아이템을 ListItem 프래그먼트로 노출).
+    // IAccessibleControl — UIA 리스트(가시 아이템을 ListItem 프래그먼트로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

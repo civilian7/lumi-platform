@@ -4,7 +4,7 @@ program PilotDemo7;
   which then writes there instead of into the terminal }
 {$APPTYPE GUI}
 
-{ Port pilot P7: the IDE's terminal. A TSCTerminal starts cmd.exe through
+{ Port pilot P7: the IDE's terminal. A TTerminal starts cmd.exe through
   sc_shell.dll (ConPTY + alacritty, beside the program), the command prints
   and exits with a code of its own; the terminal reports the start, the exit
   and the code.
@@ -20,7 +20,7 @@ uses
 type
   TPilot = class(TForm)
   public
-    Terminal: TSCTerminal;
+    Terminal: TTerminal;
     Started: Boolean;
     Exited: Boolean;
     ExitedWith: Integer;
@@ -45,7 +45,7 @@ begin
   Caption := 'SC port pilot 7';
   SetBounds(80, 80, 720, 360);
 
-  Terminal := TSCTerminal.Create(Self);
+  Terminal := TTerminal.Create(Self);
   Terminal.Parent := Self;
   Terminal.Align := alClient;
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');

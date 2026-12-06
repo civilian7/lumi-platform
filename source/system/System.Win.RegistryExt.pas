@@ -76,7 +76,7 @@ type
   ///   구조적으로 생기지 않는다.
   ///   <para>주의: 스레드 안전하지 않다. 인스턴스를 스레드마다 따로 만든다.</para>
   /// </remarks>
-  TSCRegistry = class
+  TRegistryExt = class
   strict private
     FAccess: DWORD;
     FAutoExpand: Boolean;
@@ -309,8 +309,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRegistry'}
-constructor TSCRegistry.Create(const AAccess: DWORD; const AView: TRegistryView);
+{$REGION 'TRegistryExt'}
+constructor TRegistryExt.Create(const AAccess: DWORD; const AView: TRegistryView);
 begin
   inherited Create;
 
@@ -322,14 +322,14 @@ begin
   FLastError := ERROR_SUCCESS;
 end;
 
-destructor TSCRegistry.Destroy;
+destructor TRegistryExt.Destroy;
 begin
   Close;
 
   inherited Destroy;
 end;
 
-function TSCRegistry.BuildAccess(const AExtra: DWORD): DWORD;
+function TRegistryExt.BuildAccess(const AExtra: DWORD): DWORD;
 begin
   Result := FAccess or AExtra;
 
@@ -341,7 +341,7 @@ begin
   end;
 end;
 
-procedure TSCRegistry.Close;
+procedure TRegistryExt.Close;
 begin
   if FCurrentKey <> 0 then
   begin
@@ -352,7 +352,7 @@ begin
   FCurrentPath := '';
 end;
 
-function TSCRegistry.CoerceToFloat(const AKind: TRegValueKind; const AData: TBytes;
+function TRegistryExt.CoerceToFloat(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: Double): Boolean;
 var
   LInt: Int64;
@@ -395,7 +395,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.CoerceToInt64(const AKind: TRegValueKind; const AData: TBytes;
+function TRegistryExt.CoerceToInt64(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: Int64): Boolean;
 var
   LText: string;
@@ -462,7 +462,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.CoerceToString(const AKind: TRegValueKind; const AData: TBytes;
+function TRegistryExt.CoerceToString(const AKind: TRegValueKind; const AData: TBytes;
   out AValue: string): Boolean;
 var
   LInt: Int64;
@@ -515,7 +515,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.DeleteKeyTree(const APath: string): Boolean;
+function TRegistryExt.DeleteKeyTree(const APath: string): Boolean;
 begin
   if FCurrentKey = 0 then
   begin
@@ -532,7 +532,7 @@ begin
   end;
 end;
 
-function TSCRegistry.DeleteValue(const AName: string): Boolean;
+function TRegistryExt.DeleteValue(const AName: string): Boolean;
 begin
   if FCurrentKey = 0 then
   begin
@@ -549,7 +549,7 @@ begin
   end;
 end;
 
-function TSCRegistry.DoOpen(const APath: string; const AAccess: DWORD;
+function TRegistryExt.DoOpen(const APath: string; const AAccess: DWORD;
   const ACreate: Boolean): Boolean;
 var
   LKey: HKEY;
@@ -578,7 +578,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ExpandIfNeeded(const AKind: TRegValueKind; const AText: string): string;
+function TRegistryExt.ExpandIfNeeded(const AKind: TRegValueKind; const AText: string): string;
 begin
   Result := AText;
 
@@ -605,7 +605,7 @@ begin
   SetLength(Result, LGot - 1);
 end;
 
-function TSCRegistry.GetKeyNames: TArray<string>;
+function TRegistryExt.GetKeyNames: TArray<string>;
 var
   LName: array[0..SC_REG_MAX_NAME] of Char;
   LLen: DWORD;
@@ -636,7 +636,7 @@ begin
   end;
 end;
 
-function TSCRegistry.GetValueKind(const AName: string): TRegValueKind;
+function TRegistryExt.GetValueKind(const AName: string): TRegValueKind;
 var
   LType: DWORD;
 begin
@@ -655,7 +655,7 @@ begin
   end;
 end;
 
-function TSCRegistry.GetValueNames: TArray<string>;
+function TRegistryExt.GetValueNames: TArray<string>;
 var
   LName: array[0..SC_REG_MAX_NAME] of Char;
   LLen: DWORD;
@@ -686,7 +686,7 @@ begin
   end;
 end;
 
-function TSCRegistry.KeyExists(const APath: string): Boolean;
+function TRegistryExt.KeyExists(const APath: string): Boolean;
 var
   LKey: HKEY;
 begin
@@ -701,7 +701,7 @@ begin
   end;
 end;
 
-function TSCRegistry.KindOf(const ARegType: DWORD): TRegValueKind;
+function TRegistryExt.KindOf(const ARegType: DWORD): TRegValueKind;
 begin
   case ARegType of
     REG_SZ:        Result := rvkString;
@@ -716,7 +716,7 @@ begin
   end;
 end;
 
-function TSCRegistry.LastErrorText: string;
+function TRegistryExt.LastErrorText: string;
 begin
   if FLastError = ERROR_SUCCESS then
   begin
@@ -726,24 +726,24 @@ begin
   Result := SRes(@SRegistryLastErrorFormat, [SysErrorMessage(FLastError), FLastError]);
 end;
 
-function TSCRegistry.OpenRead(const APath: string): Boolean;
+function TRegistryExt.OpenRead(const APath: string): Boolean;
 begin
   // 주의: 읽기 경로에서는 <b>절대 만들지 않는다</b>. RTL 의 OpenKey(…, True) 를 읽는 자리에
   //   써서 빈 키가 생기는 사고가 이 구조에서는 날 수 없다.
   Result := DoOpen(APath, BuildAccess(0) and not KEY_WRITE, False);
 end;
 
-function TSCRegistry.OpenWrite(const APath: string; const ACreate: Boolean): Boolean;
+function TRegistryExt.OpenWrite(const APath: string; const ACreate: Boolean): Boolean;
 begin
   Result := DoOpen(APath, BuildAccess(KEY_WRITE), ACreate);
 end;
 
-function TSCRegistry.Opened: Boolean;
+function TRegistryExt.Opened: Boolean;
 begin
   Result := FCurrentKey <> 0;
 end;
 
-function TSCRegistry.ReadBinary(const AName: string): TBytes;
+function TRegistryExt.ReadBinary(const AName: string): TBytes;
 var
   LKind: TRegValueKind;
 begin
@@ -753,7 +753,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadBool(const AName: string; const ADefault: Boolean): Boolean;
+function TRegistryExt.ReadBool(const AName: string; const ADefault: Boolean): Boolean;
 begin
   if not TryReadBool(AName, Result) then
   begin
@@ -761,7 +761,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadFloat(const AName: string; const ADefault: Double): Double;
+function TRegistryExt.ReadFloat(const AName: string; const ADefault: Double): Double;
 var
   LKind: TRegValueKind;
   LData: TBytes;
@@ -780,7 +780,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadInt64(const AName: string; const ADefault: Int64): Int64;
+function TRegistryExt.ReadInt64(const AName: string; const ADefault: Int64): Int64;
 begin
   if not TryReadInt64(AName, Result) then
   begin
@@ -788,7 +788,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadInteger(const AName: string; const ADefault: Integer): Integer;
+function TRegistryExt.ReadInteger(const AName: string; const ADefault: Integer): Integer;
 begin
   if not TryReadInteger(AName, Result) then
   begin
@@ -796,7 +796,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadMultiString(const AName: string): TArray<string>;
+function TRegistryExt.ReadMultiString(const AName: string): TArray<string>;
 var
   LKind: TRegValueKind;
   LData: TBytes;
@@ -839,7 +839,7 @@ begin
   end;
 end;
 
-function TSCRegistry.ReadString(const AName: string; const ADefault: string): string;
+function TRegistryExt.ReadString(const AName: string; const ADefault: string): string;
 begin
   if not TryReadString(AName, Result) then
   begin
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-function TSCRegistry.TryGetRaw(const AName: string; out AKind: TRegValueKind;
+function TRegistryExt.TryGetRaw(const AName: string; out AKind: TRegValueKind;
   out AData: TBytes): Boolean;
 var
   LType: DWORD;
@@ -914,7 +914,7 @@ begin
   Result := True;
 end;
 
-function TSCRegistry.TryReadBool(const AName: string; out AValue: Boolean): Boolean;
+function TRegistryExt.TryReadBool(const AName: string; out AValue: Boolean): Boolean;
 var
   LKind: TRegValueKind;
   LData: TBytes;
@@ -953,7 +953,7 @@ begin
   Result := False;
 end;
 
-function TSCRegistry.TryReadInt64(const AName: string; out AValue: Int64): Boolean;
+function TRegistryExt.TryReadInt64(const AName: string; out AValue: Int64): Boolean;
 var
   LKind: TRegValueKind;
   LData: TBytes;
@@ -968,7 +968,7 @@ begin
   Result := CoerceToInt64(LKind, LData, AValue);
 end;
 
-function TSCRegistry.TryReadInteger(const AName: string; out AValue: Integer): Boolean;
+function TRegistryExt.TryReadInteger(const AName: string; out AValue: Integer): Boolean;
 var
   LWide: Int64;
 begin
@@ -996,7 +996,7 @@ begin
   Result := True;
 end;
 
-function TSCRegistry.TryReadString(const AName: string; out AValue: string): Boolean;
+function TRegistryExt.TryReadString(const AName: string; out AValue: string): Boolean;
 var
   LKind: TRegValueKind;
   LData: TBytes;
@@ -1017,7 +1017,7 @@ begin
   Result := True;
 end;
 
-function TSCRegistry.ValueExists(const AName: string): Boolean;
+function TRegistryExt.ValueExists(const AName: string): Boolean;
 begin
   if FCurrentKey = 0 then
   begin
@@ -1029,7 +1029,7 @@ begin
   Result := FLastError = ERROR_SUCCESS;
 end;
 
-function TSCRegistry.WriteBinary(const AName: string; const AData: TBytes): Boolean;
+function TRegistryExt.WriteBinary(const AName: string; const AData: TBytes): Boolean;
 begin
   if Length(AData) = 0 then
   begin
@@ -1040,37 +1040,37 @@ begin
   Result := WriteRaw(AName, REG_BINARY, @AData[0], Length(AData));
 end;
 
-function TSCRegistry.WriteBool(const AName: string; const AValue: Boolean): Boolean;
+function TRegistryExt.WriteBool(const AName: string; const AValue: Boolean): Boolean;
 begin
   var LDword: Cardinal := Ord(AValue);
   Result := WriteRaw(AName, REG_DWORD, @LDword, SizeOf(LDword));
 end;
 
-function TSCRegistry.WriteExpandString(const AName: string; const AValue: string): Boolean;
+function TRegistryExt.WriteExpandString(const AName: string; const AValue: string): Boolean;
 begin
   Result := WriteRaw(AName, REG_EXPAND_SZ, PChar(AValue),
     (Length(AValue) + 1) * SizeOf(Char));
 end;
 
-function TSCRegistry.WriteFloat(const AName: string; const AValue: Double): Boolean;
+function TRegistryExt.WriteFloat(const AName: string; const AValue: Double): Boolean;
 begin
   var LFmt := TFormatSettings.Invariant;
   Result := WriteString(AName, FloatToStr(AValue, LFmt));
 end;
 
-function TSCRegistry.WriteInt64(const AName: string; const AValue: Int64): Boolean;
+function TRegistryExt.WriteInt64(const AName: string; const AValue: Int64): Boolean;
 begin
   var LValue := AValue;
   Result := WriteRaw(AName, REG_QWORD, @LValue, SizeOf(LValue));
 end;
 
-function TSCRegistry.WriteInteger(const AName: string; const AValue: Integer): Boolean;
+function TRegistryExt.WriteInteger(const AName: string; const AValue: Integer): Boolean;
 begin
   var LDword: Cardinal := Cardinal(AValue);
   Result := WriteRaw(AName, REG_DWORD, @LDword, SizeOf(LDword));
 end;
 
-function TSCRegistry.WriteMultiString(const AName: string;
+function TRegistryExt.WriteMultiString(const AName: string;
   const AValues: TArray<string>): Boolean;
 begin
   // MULTI_SZ 는 조각마다 NUL 로 끝나고, 마지막에 NUL 이 하나 더 붙는다.
@@ -1089,7 +1089,7 @@ begin
   Result := WriteRaw(AName, REG_MULTI_SZ, PChar(LBuf), Length(LBuf) * SizeOf(Char));
 end;
 
-function TSCRegistry.WriteRaw(const AName: string; const ARegType: DWORD;
+function TRegistryExt.WriteRaw(const AName: string; const ARegType: DWORD;
   const AData: Pointer; const ASize: DWORD): Boolean;
 begin
   if FCurrentKey = 0 then
@@ -1102,7 +1102,7 @@ begin
   Result := FLastError = ERROR_SUCCESS;
 end;
 
-function TSCRegistry.WriteString(const AName: string; const AValue: string): Boolean;
+function TRegistryExt.WriteString(const AName: string; const AValue: string): Boolean;
 begin
   Result := WriteRaw(AName, REG_SZ, PChar(AValue), (Length(AValue) + 1) * SizeOf(Char));
 end;

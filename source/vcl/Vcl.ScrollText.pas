@@ -71,7 +71,7 @@ type
   ///   즉시 계산하면 nil 역참조로 죽는다 — 그래서 "표시만" 하고 계산은 미룬다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TScrollText = class(TSCCustomControl, ISCAccessible)
+  TScrollText = class(TSCCustomControl, IAccessibleControl)
   private
     FActive: Boolean;
     FAnimHandle: TAnimHandle;
@@ -141,7 +141,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — UIA 텍스트(역할 urText, 패턴 없음).
+    // IAccessibleControl — UIA 텍스트(역할 urText, 패턴 없음).
     // 라벨과 같은 계약이다 — 조작 대상이 아니라 '읽히는' 요소라 아래 조작 계열 메서드는
     // 전부 무동작이다. UIAName/UIAValue 는 스크롤 위치와 무관하게 전체 텍스트를 돌려준다.
     function  UIARole: TUIARole;

@@ -34,7 +34,7 @@ type
   ///   <see cref="AllowHalf"/> 를 켜면 0.5 단위로 입력할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRating = class(TSCCustomControl, ISCAccessible)
+  TRating = class(TSCCustomControl, IAccessibleControl)
   private
     FActiveColor: TColor;
     FAllowHalf: Boolean;
@@ -83,7 +83,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — 별점을 UIA RangeValue 패턴(0..Count)으로 노출한다.
+    // IAccessibleControl — 별점을 UIA RangeValue 패턴(0..Count)으로 노출한다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

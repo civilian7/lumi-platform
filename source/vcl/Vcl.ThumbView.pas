@@ -119,7 +119,7 @@ type
   ///   받아 균일 셀 가상화로 렌더합니다. 단일/다중 선택·호버·키보드 탐색을 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TThumbView = class(TScrollControl, ISCAccessible, IAccessibleMultiSelect,
+  TThumbView = class(TScrollControl, IAccessibleControl, IAccessibleMultiSelect,
     IAccessibleSelectionState)
   private type
     /// <summary>LRU 사슬의 마디 — 캐시 키 하나. 앞(<c>Prev</c>)이 더 오래 쓰지 않은 쪽이다.</summary>
@@ -282,7 +282,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
   protected
-    // ISCAccessible — UIA 리스트(Selection 컨테이너 + 가시 항목 프래그먼트) 노출.
+    // IAccessibleControl — UIA 리스트(Selection 컨테이너 + 가시 항목 프래그먼트) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -697,7 +697,7 @@ begin
 end;
 
 { IImage 를 BGRA8 premultiplied 버퍼로 추출한다(AFitW/H>0 이면 맞춤 리사이즈).
-  코어 이미지 타입은 Vcl.Image.TSCImage 로 한정(Vcl.ImageBox.TSCImage 컨트롤과 동명 충돌 방지). }
+  이미지 데이터는 Vcl.Image.TImageData. }
 function ThumbExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer): Boolean;
 begin
@@ -939,7 +939,7 @@ begin
       var LEmbedded: TBytes;
       if (Length(LHead) > 0) and SCExtractJpegThumbnail(LHead, LEmbedded) then
       begin
-        LImg := Vcl.Image.TSCImage.FromBytes(LEmbedded);
+        LImg := Vcl.Image.TImageData.FromBytes(LEmbedded);
       end;
 
       if ((LImg = nil) or LImg.IsEmpty) and (ARequest.Mode = tnmEmbeddedOnly) then
@@ -953,7 +953,7 @@ begin
     begin
       if ARequest.IsFile then
       begin
-        LImg := Vcl.Image.TSCImage.FromFile(ARequest.Path);
+        LImg := Vcl.Image.TImageData.FromFile(ARequest.Path);
       end
       else
       begin
@@ -962,7 +962,7 @@ begin
           Exit;
         end;
 
-        LImg := Vcl.Image.TSCImage.FromBytes(ARequest.Data);
+        LImg := Vcl.Image.TImageData.FromBytes(ARequest.Data);
       end;
     end;
 

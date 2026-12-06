@@ -54,7 +54,7 @@ type
 ///     5   = blinking bar, 6 = steady bar
 /// </summary>
 /// <remarks>
-///   백버퍼 렌더(TRataPainter.DrawEvent)와 화면 오버레이(TSCTerminal.Paint 의 blink-off 지우기)가
+///   백버퍼 렌더(TRataPainter.DrawEvent)와 화면 오버레이(TTerminal.Paint 의 blink-off 지우기)가
 ///   <b>같은 사각형</b>을 써야 한다. 두 곳에 복붙돼 있던 탓에 매핑이 어긋난 채로 남아 있었다.
 /// </remarks>
 /// <param name="AStyle">DECSCUSR 스타일 코드(렌더 이벤트의 CursorStyle).</param>
@@ -466,7 +466,7 @@ begin
     FD2D.EndDraw;
   end;
 
-  // 주의: 커서는 여기(백버퍼)서 그리지 않는다 — TSCTerminal.Paint 가 화면에 직접 얹는다.
+  // 주의: 커서는 여기(백버퍼)서 그리지 않는다 — TTerminal.Paint 가 화면에 직접 얹는다.
   //   백버퍼에 그려 두면 깜빡임을 "한 번 더 invert 해서 지우는" 식으로만 구현할 수 있어
   //   커서 색을 지정할 수 없다(색을 칠하면 원래 픽셀로 되돌릴 방법이 없다).
   //   Paint 시점에 그리면 blink-off 사이클엔 아예 안 그리면 되고, 색도 자유롭게 쓸 수 있다.

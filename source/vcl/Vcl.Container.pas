@@ -46,7 +46,7 @@ type
   ///   모든 SC 컨테이너 컨트롤의 공통 base 클래스.
   ///   둥근 모서리·선택적 테두리·DPI 스케일을 표준화합니다.
   /// </summary>
-  TCustomContainer = class(TBorderedControl, ISCAccessible)
+  TCustomContainer = class(TBorderedControl, IAccessibleControl)
   private
     procedure ReadBorderColor(Reader: TReader);
     procedure ReadCornerRadius(Reader: TReader);
@@ -78,7 +78,7 @@ type
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 컨테이너 공통 기본 구현(urGroup). 캡션 프로퍼티를 가진 서브클래스는
+    // IAccessibleControl — 컨테이너 공통 기본 구현(urGroup). 캡션 프로퍼티를 가진 서브클래스는
     // UIAName 을(를) override 하여 실제 캡션 소스를 노출한다(예: TPanel.Caption).
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
@@ -123,7 +123,7 @@ type
   ///   컨테이너 안의 섹션(헤더/본문/푸터 등) 공통 base.
   ///   배경색 해결 + csAcceptsControls를 표준화합니다.
   /// </summary>
-  TContainerSection = class(TSCCustomControl, ISCAccessible)
+  TContainerSection = class(TSCCustomControl, IAccessibleControl)
   private
     FBgColor: TColor;
 
@@ -136,7 +136,7 @@ type
     function  FallbackBg: TColor; virtual;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 섹션 공통 기본 구현(urGroup). 캡션을 가진 서브클래스(예: TAccordionSection)는
+    // IAccessibleControl — 섹션 공통 기본 구현(urGroup). 캡션을 가진 서브클래스(예: TAccordionSection)는
     // UIAName/UIAPatterns/UIAExpanded/UIAExpandSelf 를 override 하여 실제 상태를 노출한다.
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;

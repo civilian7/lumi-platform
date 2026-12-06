@@ -75,9 +75,9 @@ type
   ///   나타나지만 자동화로 터미널 <b>출력을 검증할 수는 없다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTerminal = class(TCustomControl, ISCAccessible, IFindTarget, IEditTarget)
+  TTerminal = class(TCustomControl, IAccessibleControl, IFindTarget, IEditTarget)
   strict private
-    // UIA 루트 프로바이더 — TSCTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
+    // UIA 루트 프로바이더 — TTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
     // TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl 과 동일한
     // WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
@@ -273,7 +273,7 @@ type
       "스크롤이 안 되는" 것으로 보인다(한 번 클릭하면 그때부터 동작).
 
       컨트롤은 자기에게 배달되지 않은 메시지를 볼 수 없으므로 가로채기 자체는 불가피하다. 다만
-      그 코드가 앱(폼)에 노출되면 TSCTerminal 을 쓰는 사람마다 라우팅을 직접 짜야 하므로,
+      그 코드가 앱(폼)에 노출되면 TTerminal 을 쓰는 사람마다 라우팅을 직접 짜야 하므로,
       부모 폼의 WindowProc 을 가로채 컨트롤 안에 숨긴다. 앱 코드는 0줄이다.
 
       주의: 훅은 '폼당 하나'다(TFormWheelHook). 터미널마다 체인 훅을 걸면 소멸 순서가 LIFO 가
@@ -318,7 +318,7 @@ type
     /// </remarks>
     procedure SetFocus; override;
 
-    // ISCAccessible — 터미널 화면(urDocument). 화면 텍스트를 읽는 rata API 가 없어
+    // IAccessibleControl — 터미널 화면(urDocument). 화면 텍스트를 읽는 rata API 가 없어
     // Value 패턴은 노출하지 못한다(역할 + 이름만 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
@@ -588,8 +588,6 @@ type
     property OnBell: TNotifyEvent read FOnBell write FOnBell;
   end;
 
-  TTerminal = TSCTerminal;
-
 implementation
 
 {$REGION 'uses'}
@@ -623,7 +621,7 @@ type
   strict private
     FForm: TCustomForm;
     FOldWndProc: TWndMethod;
-    FTerminals: TList<TSCTerminal>;
+    FTerminals: TList<TTerminal>;
     procedure FormWndProc(var AMessage: TMessage);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -631,8 +629,8 @@ type
     constructor Create(AForm: TCustomForm); reintroduce;
     destructor Destroy; override;
 
-    procedure AddTerminal(ATerminal: TSCTerminal);
-    procedure RemoveTerminal(ATerminal: TSCTerminal);
+    procedure AddTerminal(ATerminal: TTerminal);
+    procedure RemoveTerminal(ATerminal: TTerminal);
     function  TerminalCount: Integer;
   end;
 
@@ -644,7 +642,7 @@ constructor TFormWheelHook.Create(AForm: TCustomForm);
 begin
   inherited Create(nil);
 
-  FTerminals := TList<TSCTerminal>.Create;
+  FTerminals := TList<TTerminal>.Create;
   FForm := AForm;
   FForm.FreeNotification(Self);   // 폼이 먼저 죽으면 알림을 받는다.
 
@@ -676,7 +674,7 @@ begin
   end;
 end;
 
-procedure TFormWheelHook.AddTerminal(ATerminal: TSCTerminal);
+procedure TFormWheelHook.AddTerminal(ATerminal: TTerminal);
 begin
   if FTerminals.IndexOf(ATerminal) < 0 then
   begin
@@ -684,7 +682,7 @@ begin
   end;
 end;
 
-procedure TFormWheelHook.RemoveTerminal(ATerminal: TSCTerminal);
+procedure TFormWheelHook.RemoveTerminal(ATerminal: TTerminal);
 begin
   FTerminals.Remove(ATerminal);
 end;
@@ -718,11 +716,11 @@ end;
 
 procedure RataRenderProc(AUser: Pointer; const AEvent: PRataRenderEvent); cdecl;
 var
-  LCtrl: TSCTerminal;
+  LCtrl: TTerminal;
 begin
   if AUser = nil then
     Exit;
-  LCtrl := TSCTerminal(AUser);
+  LCtrl := TTerminal(AUser);
   LCtrl.StoreRenderEvent(AEvent);
   if LCtrl.FHwndForCallbacks <> 0 then
     PostMessage(LCtrl.FHwndForCallbacks, WM_RATA_RENDER, 0, 0);
@@ -730,35 +728,35 @@ end;
 
 procedure RataExitProc(AUser: Pointer; AExitCode: Integer); cdecl;
 var
-  LCtrl: TSCTerminal;
+  LCtrl: TTerminal;
 begin
   if AUser = nil then
     Exit;
-  LCtrl := TSCTerminal(AUser);
+  LCtrl := TTerminal(AUser);
   if LCtrl.FHwndForCallbacks <> 0 then
     PostMessage(LCtrl.FHwndForCallbacks, WM_RATA_EXIT, 0, AExitCode);
 end;
 
 procedure RataBellProc(AUser: Pointer); cdecl;
 var
-  LCtrl: TSCTerminal;
+  LCtrl: TTerminal;
 begin
   if AUser = nil then
     Exit;
-  LCtrl := TSCTerminal(AUser);
+  LCtrl := TTerminal(AUser);
   if LCtrl.FHwndForCallbacks <> 0 then
     PostMessage(LCtrl.FHwndForCallbacks, WM_RATA_BELL, 0, 0);
 end;
 
 procedure RataTitleProc(AUser: Pointer; AUtf8: PByte; ALen: NativeUInt); cdecl;
 var
-  LCtrl: TSCTerminal;
+  LCtrl: TTerminal;
   LBuf: TBytes;
   LTitle: string;
 begin
   if (AUser = nil) or (AUtf8 = nil) or (ALen = 0) then
     Exit;
-  LCtrl := TSCTerminal(AUser);
+  LCtrl := TTerminal(AUser);
   SetLength(LBuf, ALen);
   Move(AUtf8^, LBuf[0], ALen);
   LTitle := TEncoding.UTF8.GetString(LBuf);
@@ -776,7 +774,7 @@ end;
 
 procedure RataClipboardProc(AUser: Pointer; AUtf8: PByte; ALen: NativeUInt); cdecl;
 var
-  LCtrl: TSCTerminal;
+  LCtrl: TTerminal;
   LBuf: TBytes;
   LText: string;
 begin
@@ -786,7 +784,7 @@ begin
     WM_RATA_CLIP 으로 메인 스레드에 위임해 거기서 Clipboard 에 접근한다(Title 콜백과 동일 마샬링). }
   if (AUser = nil) or (AUtf8 = nil) or (ALen = 0) then
     Exit;
-  LCtrl := TSCTerminal(AUser);
+  LCtrl := TTerminal(AUser);
   SetLength(LBuf, ALen);
   Move(AUtf8^, LBuf[0], ALen);
   LText := TEncoding.UTF8.GetString(LBuf);
@@ -802,15 +800,15 @@ begin
     PostMessage(LCtrl.FHwndForCallbacks, WM_RATA_CLIP, 0, 0);
 end;
 
-{ TSCTerminal }
+{ TTerminal }
 
-{$REGION 'TSCTerminal'}
-function TSCTerminal.IsTerminalFontStored: Boolean;
+{$REGION 'TTerminal'}
+function TTerminal.IsTerminalFontStored: Boolean;
 begin
   Result := (csAncestor in ComponentState) or not (ParentFont or (SameText(Font.Name, 'Consolas') and (Font.Size = 10) and (Font.Style = []) and (Font.Color = $CCCCCC) and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = fpFixed) and (Font.Orientation = 0) and (Font.Quality = fqDefault)));
 end;
 
-constructor TSCTerminal.Create(AOwner: TComponent);
+constructor TTerminal.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   ControlStyle := ControlStyle + [csAcceptsControls, csOpaque, csCaptureMouse,
@@ -854,7 +852,7 @@ begin
   Font.Pitch := fpFixed;
 end;
 
-destructor TSCTerminal.Destroy;
+destructor TTerminal.Destroy;
 begin
   UnhookParentForm;   // 주의: 폼 WindowProc 체인에서 먼저 뗀다 — 남겨 두면 해제된 Self 로 호출된다.
 
@@ -893,7 +891,7 @@ begin
   FreeAndNil(FPainter);
 end;
 
-procedure TSCTerminal.SetFocus;
+procedure TTerminal.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -903,14 +901,14 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCTerminal.CreateParams(var AParams: TCreateParams);
+procedure TTerminal.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
   AParams.Style := AParams.Style or WS_CLIPCHILDREN;
   AParams.WindowClass.style := AParams.WindowClass.style or CS_OWNDC;
 end;
 
-procedure TSCTerminal.CreateWnd;
+procedure TTerminal.CreateWnd;
 begin
   inherited;
   FHwndForCallbacks := Handle;   // 콜백이 읽을 스냅샷(게터는 UI 스레드에서만 호출한다).
@@ -924,7 +922,7 @@ begin
   ApplyBlinkState;
 end;
 
-procedure TSCTerminal.HookParentForm;
+procedure TTerminal.HookParentForm;
 var
   LHook: TFormWheelHook;
 begin
@@ -952,7 +950,7 @@ begin
   LForm.FreeNotification(Self);   // 폼이 먼저 죽으면 FHookedForm 을 끊는다.
 end;
 
-procedure TSCTerminal.UnhookParentForm;
+procedure TTerminal.UnhookParentForm;
 var
   LHook: TFormWheelHook;
 begin
@@ -975,7 +973,7 @@ begin
   FHookedForm := nil;
 end;
 
-procedure TSCTerminal.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TTerminal.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -987,7 +985,7 @@ begin
   end;
 end;
 
-function TSCTerminal.RouteHoverWheel(var AMessage: TMessage): Boolean;
+function TTerminal.RouteHoverWheel(var AMessage: TMessage): Boolean;
 begin
   Result := False;
 
@@ -1014,7 +1012,7 @@ begin
   Result := True;
 end;
 
-procedure TSCTerminal.DestroyWindowHandle;
+procedure TTerminal.DestroyWindowHandle;
 begin
   // 세션 수명은 HWND 와 독립이다. RecreateWnd/조상 핸들 재생성(폼 BorderStyle 변경·도킹 등)에서도
   // 이 메서드가 호출되므로, 여기서 Stop 하면 속성 변경만으로 PTY 세션과 자식 프로세스가 죽는다.
@@ -1026,7 +1024,7 @@ begin
   inherited;
 end;
 
-procedure TSCTerminal.Loaded;
+procedure TTerminal.Loaded;
 begin
   inherited;
 
@@ -1043,7 +1041,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.SetActive(AValue: Boolean);
+procedure TTerminal.SetActive(AValue: Boolean);
 begin
   if AValue = FActive then
   begin
@@ -1070,30 +1068,30 @@ begin
   end;
 end;
 
-procedure TSCTerminal.SetEnvironment(AValue: TStrings);
+procedure TTerminal.SetEnvironment(AValue: TStrings);
 begin
   FEnvironment.Assign(AValue);
 end;
 
-procedure TSCTerminal.UpdateCellSize;
+procedure TTerminal.UpdateCellSize;
 begin
   FPainter.SetFont(Font);
   ApplyResize;
 end;
 
-function TSCTerminal.CalcCols: Integer;
+function TTerminal.CalcCols: Integer;
 const
   CScrollBarW = 12;  { 스크롤바 영역 — 텍스트 영역에서 제외 }
 begin
   Result := Max(1, (ClientWidth - MulDiv(CScrollBarW, CurrentPPI, 96)) div FPainter.CellW);
 end;
 
-function TSCTerminal.CalcRows: Integer;
+function TTerminal.CalcRows: Integer;
 begin
   Result := Max(1, ClientHeight div FPainter.CellH);
 end;
 
-procedure TSCTerminal.ApplyResize;
+procedure TTerminal.ApplyResize;
 var
   LCols: Integer;
   LRows: Integer;
@@ -1107,31 +1105,31 @@ begin
     rata_session_resize(FSession, LCols, LRows);
 end;
 
-procedure TSCTerminal.CMFontChanged(var AMessage: TMessage);
+procedure TTerminal.CMFontChanged(var AMessage: TMessage);
 begin
   inherited;
   UpdateCellSize;
   Invalidate;
 end;
 
-procedure TSCTerminal.WMSize(var AMessage: TWMSize);
+procedure TTerminal.WMSize(var AMessage: TWMSize);
 begin
   inherited;
   ApplyResize;
 end;
 
-procedure TSCTerminal.WMEraseBkgnd(var AMessage: TWMEraseBkgnd);
+procedure TTerminal.WMEraseBkgnd(var AMessage: TWMEraseBkgnd);
 begin
   AMessage.Result := 1;
 end;
 
-procedure TSCTerminal.WMSetFocus(var AMessage: TWMSetFocus);
+procedure TTerminal.WMSetFocus(var AMessage: TWMSetFocus);
 begin
   inherited;
   // 향후: 커서 깜빡임 타이머 / 포커스 표시
 end;
 
-procedure TSCTerminal.WMGetObject(var AMessage: TMessage);
+procedure TTerminal.WMGetObject(var AMessage: TMessage);
 begin
   // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
@@ -1140,7 +1138,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TTerminal.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 var
   LSBR: TRect;
@@ -1269,7 +1267,7 @@ begin
 end;
 
 { 휠을 스스로 받는다 — 선언부 주석 참조. }
-procedure TSCTerminal.WMMouseWheel(var AMessage: TWMMouseWheel);
+procedure TTerminal.WMMouseWheel(var AMessage: TWMMouseWheel);
 begin
   if DoMouseWheel(KeysToShiftState(AMessage.Keys), AMessage.WheelDelta,
     SmallPointToPoint(AMessage.Pos)) then
@@ -1282,12 +1280,12 @@ begin
   inherited;
 end;
 
-procedure TSCTerminal.WMPaint(var AMessage: TWMPaint);
+procedure TTerminal.WMPaint(var AMessage: TWMPaint);
 begin
   Paint;
 end;
 
-procedure TSCTerminal.Paint;
+procedure TTerminal.Paint;
 var
   LPS: TPaintStruct;
   LDC: HDC;
@@ -1458,12 +1456,12 @@ begin
   end;
 end;
 
-function TSCTerminal.PaintsWithGdi: Boolean;
+function TTerminal.PaintsWithGdi: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCTerminal.StoreRenderEvent(const AEvent: PRataRenderEvent);
+procedure TTerminal.StoreRenderEvent(const AEvent: PRataRenderEvent);
 var
   LCellsBytes: NativeUInt;
   LRectsBytes: NativeUInt;
@@ -1503,7 +1501,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.ConsumePendingEvent(out AEvent: TRataRenderEvent;
+procedure TTerminal.ConsumePendingEvent(out AEvent: TRataRenderEvent;
   out ACells: TBytes; out AHasEvent: Boolean);
 begin
   AHasEvent := False;
@@ -1538,7 +1536,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.HandleRenderMessage;
+procedure TTerminal.HandleRenderMessage;
 var
   LEvent: TRataRenderEvent;
   LBuf: TBytes;
@@ -1573,7 +1571,7 @@ begin
   Invalidate;
 end;
 
-function TSCTerminal.HyperlinkAt(ACol, ARow: Integer): UInt32;
+function TTerminal.HyperlinkAt(ACol, ARow: Integer): UInt32;
 var
   LIdx: Integer;
 begin
@@ -1597,7 +1595,7 @@ begin
   Result := FLastCells[LIdx].HyperlinkId;
 end;
 
-procedure TSCTerminal.SetCursorBlink(AValue: TRataCursorBlink);
+procedure TTerminal.SetCursorBlink(AValue: TRataCursorBlink);
 begin
   if FCursorBlink = AValue then
   begin
@@ -1609,7 +1607,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTerminal.SetCursorBlinkInterval(AValue: Integer);
+procedure TTerminal.SetCursorBlinkInterval(AValue: Integer);
 begin
   if AValue < 50 then
   begin
@@ -1625,7 +1623,7 @@ begin
   FBlinkTimer.Interval := AValue;
 end;
 
-procedure TSCTerminal.SetCursorColor(AValue: TColor);
+procedure TTerminal.SetCursorColor(AValue: TColor);
 begin
   if FCursorColor = AValue then
   begin
@@ -1636,7 +1634,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTerminal.SetCursorStyle(AValue: TRataCursorStyle);
+procedure TTerminal.SetCursorStyle(AValue: TRataCursorStyle);
 begin
   if FCursorStyle = AValue then
   begin
@@ -1648,7 +1646,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTerminal.SetScrollbackLines(AValue: Integer);
+procedure TTerminal.SetScrollbackLines(AValue: Integer);
 begin
   // 스크롤백 크기는 세션 생성 시점에 엔진으로 넘어간다 — 실행 중 변경은 다음 Start 부터.
   // 종전에는 필드에 직접 쓰게 두어, 실행 중 대입이 아무 일도 하지 않는데도 아무 흔적이
@@ -1677,7 +1675,7 @@ begin
   end;
 end;
 
-function TSCTerminal.EffectiveCursorStyle: Byte;
+function TTerminal.EffectiveCursorStyle: Byte;
 begin
   // DECSCUSR: 0/1=blink block, 2=steady block, 3=blink underline, 4=steady underline,
   //           5=blink bar, 6=steady bar.
@@ -1690,7 +1688,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.ApplyBlinkState;
+procedure TTerminal.ApplyBlinkState;
 begin
   FBlinkVisible := True;
 
@@ -1712,7 +1710,7 @@ begin
   end;
 end;
 
-function TSCTerminal.IsSafeHyperlink(const AUri: string): Boolean;
+function TTerminal.IsSafeHyperlink(const AUri: string): Boolean;
 const
   // 화이트리스트. 여기에 없는 스킴(file/UNC/프로토콜 핸들러)은 열지 않는다.
   SAFE_SCHEMES: array[0..2] of string = ('http://', 'https://', 'mailto:');
@@ -1742,13 +1740,13 @@ begin
   end;
 end;
 
-function TSCTerminal.ShouldDrawCursor: Boolean;
+function TTerminal.ShouldDrawCursor: Boolean;
 begin
   Result := FLastCursorVisible
     and (not FBlinkTimer.Enabled or FBlinkVisible);
 end;
 
-procedure TSCTerminal.DrawCursor(ADC: HDC);
+procedure TTerminal.DrawCursor(ADC: HDC);
 begin
   if (FPainter = nil) or not ShouldDrawCursor then
   begin
@@ -1773,7 +1771,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.DoBlinkTick(ASender: TObject);
+procedure TTerminal.DoBlinkTick(ASender: TObject);
 begin
   FBlinkVisible := not FBlinkVisible;
 
@@ -1791,18 +1789,18 @@ begin
   Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
-procedure TSCTerminal.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TTerminal.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   AMessage.Result := DLGC_WANTALLKEYS or DLGC_WANTARROWS or
     DLGC_WANTCHARS or DLGC_WANTTAB;
 end;
 
-procedure TSCTerminal.WMRataRender(var AMessage: TMessage);
+procedure TTerminal.WMRataRender(var AMessage: TMessage);
 begin
   HandleRenderMessage;
 end;
 
-procedure TSCTerminal.WMRataExit(var AMessage: TMessage);
+procedure TTerminal.WMRataExit(var AMessage: TMessage);
 begin
   FActive := False;
   FExitCode := AMessage.LParam;
@@ -1810,7 +1808,7 @@ begin
     FOnExit(Self, FExitCode);
 end;
 
-procedure TSCTerminal.WMRataTitle(var AMessage: TMessage);
+procedure TTerminal.WMRataTitle(var AMessage: TMessage);
 begin
   EnterCriticalSection(FTitleLock);
   try
@@ -1822,13 +1820,13 @@ begin
     FOnTitleChange(Self, FTitle);
 end;
 
-procedure TSCTerminal.WMRataBell(var AMessage: TMessage);
+procedure TTerminal.WMRataBell(var AMessage: TMessage);
 begin
   if Assigned(FOnBell) then
     FOnBell(Self);
 end;
 
-procedure TSCTerminal.WMRataClipboard(var AMessage: TMessage);
+procedure TTerminal.WMRataClipboard(var AMessage: TMessage);
 var
   LText: string;
 begin
@@ -1852,7 +1850,7 @@ end;
 
 { ---- 입력 ---- }
 
-procedure TSCTerminal.WMKeyDown(var AMessage: TWMKeyDown);
+procedure TTerminal.WMKeyDown(var AMessage: TWMKeyDown);
 var
   LMods: UInt32;
 begin
@@ -1988,7 +1986,7 @@ begin
   inherited;
 end;
 
-procedure TSCTerminal.WMSysKeyDown(var AMessage: TWMKeyDown);
+procedure TTerminal.WMSysKeyDown(var AMessage: TWMKeyDown);
 begin
   // Alt 조합은 터미널에서 Meta 키로 쓰이므로 대부분 WMKeyDown 으로 넘겨 PTY 로 보낸다.
   // 다만 시스템 창 명령키는 OS 에게 돌려줘야 한다 — 그러지 않으면 터미널이 포커스를 쥔
@@ -2005,7 +2003,7 @@ begin
   WMKeyDown(AMessage);
 end;
 
-procedure TSCTerminal.WMChar(var AMessage: TWMChar);
+procedure TTerminal.WMChar(var AMessage: TWMChar);
 begin
   if FReadOnly or (FSession = nil) then
     Exit;
@@ -2071,7 +2069,7 @@ begin
   SendText(LCh);
 end;
 
-procedure TSCTerminal.WMImeChar(var AMessage: TMessage);
+procedure TTerminal.WMImeChar(var AMessage: TMessage);
 begin
   // 확정 문자열은 WMImeComposition 에서 GCS_RESULTSTR 로 직접 읽는다. 중복 입력을 막으려고
   // WM_IME_CHAR 는 삼킨다. 이 메시지는 핸들러가 GCS_RESULTSTR 를 걷어내지 않을 때
@@ -2079,7 +2077,7 @@ begin
   AMessage.Result := 0;
 end;
 
-procedure TSCTerminal.UpdateImeWindow;
+procedure TTerminal.UpdateImeWindow;
 begin
   if FPainter = nil then
     Exit;
@@ -2124,7 +2122,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.DoExit;
+procedure TTerminal.DoExit;
 begin
   { 주의: <b>떠나기 전에 조합을 확정한다.</b> 입력기는 창이 포커스를 잃어도 조합을 알아서
     끝내 주지 않는다 — 조합 중이던 글자는 셸에 닿지 못한 채 <b>사라진다</b>.
@@ -2138,20 +2136,20 @@ begin
   inherited;
 end;
 
-procedure TSCTerminal.WMImeStartComposition(var AMessage: TMessage);
+procedure TTerminal.WMImeStartComposition(var AMessage: TMessage);
 begin
   FComposing := True;
   UpdateImeWindow;
   inherited;
 end;
 
-procedure TSCTerminal.WMImeEndComposition(var AMessage: TMessage);
+procedure TTerminal.WMImeEndComposition(var AMessage: TMessage);
 begin
   FComposing := False;
   inherited;
 end;
 
-procedure TSCTerminal.WMImeComposition(var AMessage: TMessage);
+procedure TTerminal.WMImeComposition(var AMessage: TMessage);
 var
   LText: string;
 begin
@@ -2188,7 +2186,7 @@ end;
 
 { ---- Operations ---- }
 
-procedure TSCTerminal.Start;
+procedure TTerminal.Start;
 var
   LOpts: TRataSpawnOptions;
   LShellPath: UTF8String;
@@ -2279,7 +2277,7 @@ begin
     FOnStarted(Self);
 end;
 
-procedure TSCTerminal.Stop(ATimeoutMs: Cardinal);
+procedure TTerminal.Stop(ATimeoutMs: Cardinal);
 begin
   if FSession = nil then
   begin
@@ -2300,13 +2298,13 @@ begin
   FActive := False;
 end;
 
-procedure TSCTerminal.Restart;
+procedure TTerminal.Restart;
 begin
   Stop;
   Start;
 end;
 
-procedure TSCTerminal.SendText(const AText: string);
+procedure TTerminal.SendText(const AText: string);
 var
   LBytes: UTF8String;
   LWrapped: string;
@@ -2333,14 +2331,14 @@ begin
   rata_session_send_text(FSession, PByte(@LBytes[1]), Length(LBytes));
 end;
 
-procedure TSCTerminal.SendKey(AVk, AMods: Word);
+procedure TTerminal.SendKey(AVk, AMods: Word);
 begin
   if FSession = nil then
     Exit;
   rata_session_send_key(FSession, AVk, AMods);
 end;
 
-function TSCTerminal.GetCols: Integer;
+function TTerminal.GetCols: Integer;
 var
   LC: UInt16;
   LR: UInt16;
@@ -2351,7 +2349,7 @@ begin
   Result := LC;
 end;
 
-function TSCTerminal.GetRows: Integer;
+function TTerminal.GetRows: Integer;
 var
   LC: UInt16;
   LR: UInt16;
@@ -2362,26 +2360,26 @@ begin
   Result := LR;
 end;
 
-function TSCTerminal.IsAlive: Boolean;
+function TTerminal.IsAlive: Boolean;
 begin
   Result := (FSession <> nil)
     and Assigned(rata_session_is_alive)
     and (rata_session_is_alive(FSession) <> 0);
 end;
 
-function TSCTerminal.ScrollPosition: Cardinal;
+function TTerminal.ScrollPosition: Cardinal;
 begin
   UpdateScrollInfo;   // 세션이 진실의 원천 — 캐시된 값이 낡았을 수 있다.
   Result := FScrollOffset;
 end;
 
-function TSCTerminal.ScrollHistoryLines: Cardinal;
+function TTerminal.ScrollHistoryLines: Cardinal;
 begin
   UpdateScrollInfo;
   Result := FScrollMax;
 end;
 
-procedure TSCTerminal.Scroll(ALines: Integer);
+procedure TTerminal.Scroll(ALines: Integer);
 begin
   if (FSession <> nil) and Assigned(rata_session_scroll) then
   begin
@@ -2390,7 +2388,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.ScrollToTop;
+procedure TTerminal.ScrollToTop;
 begin
   if (FSession <> nil) and Assigned(rata_session_scroll_to_top) then
   begin
@@ -2399,7 +2397,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.ScrollToBottom;
+procedure TTerminal.ScrollToBottom;
 begin
   if (FSession <> nil) and Assigned(rata_session_scroll_to_bottom) then
   begin
@@ -2408,7 +2406,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.ClearHistory;
+procedure TTerminal.ClearHistory;
 begin
   if (FSession <> nil) and Assigned(rata_session_clear_history) then
   begin
@@ -2418,7 +2416,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.SoftReset;
+procedure TTerminal.SoftReset;
 begin
   if (FSession <> nil) and Assigned(rata_session_reset) then
   begin
@@ -2427,33 +2425,33 @@ begin
   end;
 end;
 
-function TSCTerminal.ChildPid: UInt32;
+function TTerminal.ChildPid: UInt32;
 begin
   if (FSession = nil) or not Assigned(rata_session_get_child_pid) then
     Exit(0);
   Result := rata_session_get_child_pid(FSession);
 end;
 
-function TSCTerminal.CurrentExitCode: Integer;
+function TTerminal.CurrentExitCode: Integer;
 begin
   if (FSession = nil) or not Assigned(rata_session_get_exit_code) then
     Exit(0);
   Result := rata_session_get_exit_code(FSession);
 end;
 
-function TSCTerminal.ModeFlags: UInt32;
+function TTerminal.ModeFlags: UInt32;
 begin
   if (FSession = nil) or not Assigned(rata_session_get_mode_flags) then
     Exit(0);
   Result := rata_session_get_mode_flags(FSession);
 end;
 
-function TSCTerminal.AltActive: Boolean;
+function TTerminal.AltActive: Boolean;
 begin
   Result := (ModeFlags and RATA_MODE_ALT_SCREEN) <> 0;
 end;
 
-function TSCTerminal.CurrentCwd: string;
+function TTerminal.CurrentCwd: string;
 var
   LBuf: TBytes;
   LLen: NativeUInt;
@@ -2476,7 +2474,7 @@ begin
     Result := TEncoding.UTF8.GetString(LBuf, 0, LLen);
 end;
 
-function TSCTerminal.HyperlinkUri(AId: UInt32): string;
+function TTerminal.HyperlinkUri(AId: UInt32): string;
 var
   LBuf: TBytes;
   LLen: NativeUInt;
@@ -2496,25 +2494,25 @@ begin
     Result := TEncoding.UTF8.GetString(LBuf, 0, LLen);
 end;
 
-procedure TSCTerminal.ToggleViMode;
+procedure TTerminal.ToggleViMode;
 begin
   if (FSession <> nil) and Assigned(rata_session_toggle_vi_mode) then
     rata_session_toggle_vi_mode(FSession);
 end;
 
-function TSCTerminal.ViModeActive: Boolean;
+function TTerminal.ViModeActive: Boolean;
 begin
   Result := (FSession <> nil) and Assigned(rata_session_vi_mode_active)
     and (rata_session_vi_mode_active(FSession) <> 0);
 end;
 
-procedure TSCTerminal.ViMotion(AKind: Byte);
+procedure TTerminal.ViMotion(AKind: Byte);
 begin
   if (FSession <> nil) and Assigned(rata_session_vi_motion) then
     rata_session_vi_motion(FSession, AKind);
 end;
 
-procedure TSCTerminal.ShowSearchDialog;
+procedure TTerminal.ShowSearchDialog;
 const
   C_BAR_H = 28;
   C_BTN_W = 60;
@@ -2586,7 +2584,7 @@ begin
   Winapi.Windows.SetFocus(LEdit.Handle);
 end;
 
-procedure TSCTerminal.HideSearchBar;
+procedure TTerminal.HideSearchBar;
 begin
   if FSearchBar = nil then
   begin
@@ -2620,7 +2618,7 @@ begin
   TThread.Queue(nil, DoFreeSearchBar);
 end;
 
-procedure TSCTerminal.DoFreeSearchBar;
+procedure TTerminal.DoFreeSearchBar;
 begin
   // HideSearchBar 가 예약한 지연 해제 — 메인 스레드 큐에서 실제 Free 수행.
   // 소멸자가 RemoveQueuedEvents(DoFreeSearchBar) 로 이 콜백을 먼저 제거하므로 소멸 후 실행되지 않는다.
@@ -2630,7 +2628,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.DoSearchEditChange(ASender: TObject);
+procedure TTerminal.DoSearchEditChange(ASender: TObject);
 begin
   if FSearchEdit = nil then
   begin
@@ -2647,22 +2645,22 @@ begin
   SearchAgain(True);
 end;
 
-procedure TSCTerminal.DoSearchNextClick(ASender: TObject);
+procedure TTerminal.DoSearchNextClick(ASender: TObject);
 begin
   SearchAgain(True);
 end;
 
-procedure TSCTerminal.DoSearchPrevClick(ASender: TObject);
+procedure TTerminal.DoSearchPrevClick(ASender: TObject);
 begin
   SearchAgain(False);
 end;
 
-procedure TSCTerminal.DoSearchCloseClick(ASender: TObject);
+procedure TTerminal.DoSearchCloseClick(ASender: TObject);
 begin
   HideSearchBar;
 end;
 
-procedure TSCTerminal.DoSearchEditKeyDown(ASender: TObject; var AKey: Word;
+procedure TTerminal.DoSearchEditKeyDown(ASender: TObject; var AKey: Word;
   AShift: TShiftState);
 begin
   case AKey of
@@ -2694,7 +2692,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.SearchAgain(AForward: Boolean);
+procedure TTerminal.SearchAgain(AForward: Boolean);
 var
   LCol: Word;
   LRow: Word;
@@ -2720,7 +2718,7 @@ begin
   end;
 end;
 
-function TSCTerminal.SearchNext(const APattern: string; AForward: Boolean;
+function TTerminal.SearchNext(const APattern: string; AForward: Boolean;
   out ACol, ARow, ALen: Word): Boolean;
 var
   LBytes: UTF8String;
@@ -2760,7 +2758,7 @@ begin
   end;
 end;
 
-function TSCTerminal.SelectionText: string;
+function TTerminal.SelectionText: string;
 var
   LBuf: TBytes;
   LLen: NativeUInt;
@@ -2783,25 +2781,25 @@ begin
     Result := TEncoding.UTF8.GetString(LBuf, 0, LLen);
 end;
 
-procedure TSCTerminal.SelectionStart(ACol, ARow: Word; AKind: Byte);
+procedure TTerminal.SelectionStart(ACol, ARow: Word; AKind: Byte);
 begin
   if (FSession <> nil) and Assigned(rata_session_selection_start) then
     rata_session_selection_start(FSession, ACol, ARow, AKind);
 end;
 
-procedure TSCTerminal.SelectionExtend(ACol, ARow: Word);
+procedure TTerminal.SelectionExtend(ACol, ARow: Word);
 begin
   if (FSession <> nil) and Assigned(rata_session_selection_extend) then
     rata_session_selection_extend(FSession, ACol, ARow);
 end;
 
-procedure TSCTerminal.SelectionClear;
+procedure TTerminal.SelectionClear;
 begin
   if (FSession <> nil) and Assigned(rata_session_selection_clear) then
     rata_session_selection_clear(FSession);
 end;
 
-procedure TSCTerminal.CopySelection;
+procedure TTerminal.CopySelection;
 var
   LText: string;
 begin
@@ -2827,14 +2825,14 @@ end;
 
 { ---- Scrollbar ---- }
 
-function TSCTerminal.ScrollBarRect: TRect;
+function TTerminal.ScrollBarRect: TRect;
 const
   CScrollBarW = 12;
 begin
   Result := Rect(ClientWidth - MulDiv(CScrollBarW, CurrentPPI, 96), 0, ClientWidth, ClientHeight);
 end;
 
-function TSCTerminal.ScrollThumbRect: TRect;
+function TTerminal.ScrollThumbRect: TRect;
 var
   LTrack: TRect;
   LTrackH: Integer;
@@ -2874,7 +2872,7 @@ begin
   Result := Rect(LTrack.Left, LThumbY, LTrack.Right, LThumbY + LThumbH);
 end;
 
-procedure TSCTerminal.UpdateScrollInfo;
+procedure TTerminal.UpdateScrollInfo;
 var
   LOffset: UInt32;
   LMax: UInt32;
@@ -2893,7 +2891,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.AfterScroll;
+procedure TTerminal.AfterScroll;
 begin
   if FSession = nil then
   begin
@@ -2911,7 +2909,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTerminal.ScrollByLines(ALines: Integer);
+procedure TTerminal.ScrollByLines(ALines: Integer);
 begin
   if (FSession = nil) or not Assigned(rata_session_scroll) then
   begin
@@ -2927,7 +2925,7 @@ begin
   AfterScroll;
 end;
 
-procedure TSCTerminal.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TTerminal.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LTrack: TRect;
   LTrackH: Integer;
@@ -3080,7 +3078,7 @@ begin
   inherited;
 end;
 
-procedure TSCTerminal.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TTerminal.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 var
   LCb: Integer;
@@ -3127,7 +3125,7 @@ begin
   inherited;
 end;
 
-function TSCTerminal.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TTerminal.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 const
   CWheelLines = 3;
@@ -3169,13 +3167,13 @@ end;
 
 { ---- Mouse tracking VT sequences ---- }
 
-function TSCTerminal.IsMouseTrackingActive: Boolean;
+function TTerminal.IsMouseTrackingActive: Boolean;
 begin
   Result := (ModeFlags and (RATA_MODE_MOUSE_REPORT_CLICK or RATA_MODE_MOUSE_DRAG or
     RATA_MODE_MOUSE_MOTION)) <> 0;
 end;
 
-function TSCTerminal.MouseToCell(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
+function TTerminal.MouseToCell(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
 begin
   Result := False;
   ACol := 0;
@@ -3211,7 +3209,7 @@ begin
   Result := True;
 end;
 
-function TSCTerminal.MouseModifiersBits(AShift: TShiftState): Integer;
+function TTerminal.MouseModifiersBits(AShift: TShiftState): Integer;
 begin
   Result := 0;
   if ssShift in AShift then
@@ -3230,7 +3228,7 @@ begin
   end;
 end;
 
-procedure TSCTerminal.SendMouseSequence(ACb, ACol, ARow: Integer; APress: Boolean);
+procedure TTerminal.SendMouseSequence(ACb, ACol, ARow: Integer; APress: Boolean);
 
   { UTF-8 인코딩 — 코드 포인트(0..0x10FFFF) → 1~4 byte. mouse 좌표용 한정. }
   function EncodeUtf8Cp(ACodePoint: Integer): TBytes;
@@ -3347,7 +3345,7 @@ begin
     rata_session_send_text(FSession, @LSeqBytes[0], Length(LSeqBytes));
 end;
 
-procedure TSCTerminal.DoAutoScrollTick(ASender: TObject);
+procedure TTerminal.DoAutoScrollTick(ASender: TObject);
 var
   LCol: Integer;
   LRow: Integer;
@@ -3371,7 +3369,7 @@ begin
     SelectionExtend(LCol - 1, LRow - 1);
 end;
 
-procedure TSCTerminal.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TTerminal.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   { DPI 변경 — VCL 이 Font 를 자동 scale 한 후 호출. Painter 의 cell 크기 재계산
@@ -3383,17 +3381,17 @@ begin
   end;
 end;
 
-{ ---- ISCAccessible — 터미널 화면(urDocument).
+{ ---- IAccessibleControl — 터미널 화면(urDocument).
   Value 패턴은 노출하지 못한다: rata(sc_shell.dll)에 화면 텍스트를 읽는 API 가 없다.
   있는 것은 selection_get_text 뿐인데 그것을 쓰려면 사용자의 실제 선택을 파괴해야 한다.
   따라서 역할 + 이름만 노출된다 — 자동화로 터미널 출력을 검증할 수는 없다. }
 
-function TSCTerminal.UIARole: TUIARole;
+function TTerminal.UIARole: TUIARole;
 begin
   Result := urDocument;
 end;
 
-function TSCTerminal.UIAName: string;
+function TTerminal.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3402,112 +3400,112 @@ begin
   end;
 end;
 
-function TSCTerminal.UIAValue: string;
+function TTerminal.UIAValue: string;
 begin
   // 화면 전체 텍스트 노출은 생략(비용) — 역할/이름만 노출.
   Result := '';
 end;
 
-function TSCTerminal.UIAPatterns: TUIAPatterns;
+function TTerminal.UIAPatterns: TUIAPatterns;
 begin
   // Value 패턴 미광고 — 화면 텍스트 스냅샷 비용 회피.
   Result := [];
 end;
 
-function TSCTerminal.UIAEnabled: Boolean;
+function TTerminal.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCTerminal.UIAInvoke;
+procedure TTerminal.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCTerminal.UIAToggleState: TUIAToggle;
+function TTerminal.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCTerminal.UIAToggle;
+procedure TTerminal.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCTerminal.UIAReadOnly: Boolean;
+function TTerminal.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCTerminal.UIASetValue(const AValue: string);
+procedure TTerminal.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미광고 — 설정 요청 무시(no-op).
 end;
 
-function TSCTerminal.UIAElements: TUIAElements;
+function TTerminal.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCTerminal.UIAElementInvoke(const AId: Integer);
+procedure TTerminal.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCTerminal.UIAElementSelect(const AId: Integer);
+procedure TTerminal.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCTerminal.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTerminal.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCTerminal.UIASelected: Boolean;
+function TTerminal.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTerminal.UIASelectSelf;
+procedure TTerminal.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCTerminal.UIAElementToggle(const AId: Integer);
+procedure TTerminal.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCTerminal.UIARange: TUIARange;
+function TTerminal.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TSCTerminal.UIARangeSetValue(const AValue: Double);
+procedure TTerminal.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCTerminal.UIAExpanded: Boolean;
+function TTerminal.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTerminal.UIAExpandSelf(const AExpand: Boolean);
+procedure TTerminal.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTerminal (찾기·복사)'}
-function TSCTerminal.CanFind(ACommand: TFindCommand): Boolean;
+{$REGION 'TTerminal (찾기·복사)'}
+function TTerminal.CanFind(ACommand: TFindCommand): Boolean;
 begin
   Result := ACommand = fdFind;
 end;
 
-procedure TSCTerminal.ExecuteFind(ACommand: TFindCommand);
+procedure TTerminal.ExecuteFind(ACommand: TFindCommand);
 begin
   if ACommand = fdFind then
   begin
@@ -3515,49 +3513,49 @@ begin
   end;
 end;
 
-function TSCTerminal.CanCut: Boolean;
+function TTerminal.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCTerminal.CanCopy: Boolean;
+function TTerminal.CanCopy: Boolean;
 begin
   Result := True;
 end;
 
-function TSCTerminal.CanPaste: Boolean;
+function TTerminal.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCTerminal.CanDelete: Boolean;
+function TTerminal.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCTerminal.CanSelectAll: Boolean;
+function TTerminal.CanSelectAll: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTerminal.EditCut;
+procedure TTerminal.EditCut;
 begin
 end;
 
-procedure TSCTerminal.EditCopy;
+procedure TTerminal.EditCopy;
 begin
   CopySelection;
 end;
 
-procedure TSCTerminal.EditPaste;
+procedure TTerminal.EditPaste;
 begin
 end;
 
-procedure TSCTerminal.EditDelete;
+procedure TTerminal.EditDelete;
 begin
 end;
 
-procedure TSCTerminal.EditSelectAll;
+procedure TTerminal.EditSelectAll;
 begin
 end;
 {$ENDREGION}

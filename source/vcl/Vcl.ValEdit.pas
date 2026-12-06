@@ -135,7 +135,7 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TValueListEditor = class(TSCCustomControl, ISCAccessible, IAccessibleEditable)
+  TValueListEditor = class(TSCCustomControl, IAccessibleControl, IAccessibleEditable)
   private
     FAutoSelect: Boolean;
     FAutoDetectEditor: Boolean;
@@ -220,7 +220,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
-    // ISCAccessible — UIA 키-값 데이터그리드(Grid FragmentRoot + 셀 프래그먼트) 노출.
+    // IAccessibleControl — UIA 키-값 데이터그리드(Grid FragmentRoot + 셀 프래그먼트) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

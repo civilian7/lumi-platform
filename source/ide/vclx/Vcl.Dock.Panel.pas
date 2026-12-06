@@ -172,7 +172,7 @@ type
     /// <summary>캡션 드래그 종료 — OnDragEnd 를 발생시킨다.</summary>
     procedure DoDragEnd(const AScreenPos: TPoint); virtual;
 
-    // ISCAccessible — 툴창 이름은 제목으로 노출한다.
+    // IAccessibleControl — 툴창 이름은 제목으로 노출한다.
     function  UIAName: string; override;
   public
     constructor Create(AOwner: TComponent); override;

@@ -356,7 +356,7 @@ type
   ///   <c>Vcl.StdCtrls</c> 에만 있어, <b>값을 주려는 모든 앱</b>이 표준 VCL 컨트롤 유닛을
   ///   함께 uses 해야 한다 — SC 컨트롤로 지은 화면에 <c>TButton</c>·<c>TLabel</c> 이 이름으로
   ///   닿게 된다.
-  ///   주의: <b>이름이 <c>TSCTextLayout</c> 이 아닌 까닭</b>: 그 이름은 <c>Vcl.Direct2D</c> 가
+  ///   주의: <b>이름이 <c>TD2DTextLayout</c> 이 아닌 까닭</b>: 그 이름은 <c>Vcl.Direct2D</c> 가
   ///   DirectWrite 레이아웃 <b>객체</b>에 이미 쓰고 있다. 두 유닛을 함께 uses 하는 곳이
   ///   많아 충돌한다. 그래서 <c>TSCTextAlign</c>(가로)과 <b>짝</b>이 되는 이름을 골랐다.
   /// </remarks>

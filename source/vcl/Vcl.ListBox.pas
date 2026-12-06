@@ -323,7 +323,7 @@ type
   ///   항목마다 배치를 다시 재면 O(N²) 가 됩니다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TListBox = class(TScrollControl, ISCAccessible, IAccessibleSelectionState, IPrintable, IEditTarget)
+  TListBox = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState, IPrintable, IEditTarget)
   private
     { 구분선 논리 높이(96DPI 기준) — 일반 항목보다 얇게, 24px 통째 차지 방지 }
     const CSeparatorHLogical = 9;
@@ -497,7 +497,7 @@ type
     procedure DoDblClickItem(AIndex: Integer); virtual;
     procedure DoSelect(AIndex: Integer); virtual;
 
-    // ISCAccessible — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
+    // IAccessibleControl — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
     function  UIARole: TUIARole;
 
 

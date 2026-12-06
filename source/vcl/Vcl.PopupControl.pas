@@ -23,7 +23,7 @@ type
   /// <summary>
   ///   범용 팝업 윈도우. 자식 컨트롤을 호스팅하고, 외부 클릭 시 자동으로 닫힙니다.
   /// </summary>
-  TPopupControl = class(TCustomForm, ISCAccessible)
+  TPopupControl = class(TCustomForm, IAccessibleControl)
   strict private
     // UIA 루트 프로바이더 — TPopupControl 은 TSCCustomControl 이 아닌 TCustomForm 직접
     // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl /
@@ -51,7 +51,7 @@ type
     /// <param name="APrevWnd">돌려줄 창 핸들. 0이거나 이미 사라졌으면 아무것도 하지 않는다.</param>
     procedure RestoreForeground(APrevWnd: HWND);
 
-    // ISCAccessible — 팝업 호스트 루트(urPane). 콘텐츠 요소는 자식 컨트롤이 노출.
+    // IAccessibleControl — 팝업 호스트 루트(urPane). 콘텐츠 요소는 자식 컨트롤이 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -525,7 +525,7 @@ begin
     ClosePopup;
 end;
 
-{ ---- ISCAccessible — 팝업 호스트 루트(urPane). 호스팅하는 콘텐츠 컨트롤이 자체 HWND 로
+{ ---- IAccessibleControl — 팝업 호스트 루트(urPane). 호스팅하는 콘텐츠 컨트롤이 자체 HWND 로
   UIA 트리에 자식으로 자동 노출되므로, 루트는 팝업 창 자체만 최소 노출한다(내부 요소 없음). }
 
 function TPopupControl.UIARole: TUIARole;

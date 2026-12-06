@@ -75,7 +75,7 @@ type
   ///   함수형 연산(Map/Filter/Reduce/ForEach/Find/Count/Any/All/Take/Skip) 을 제공함.
   ///   추가로 무복사 뷰(<c>TSpan&lt;T&gt;</c>) 생성을 위한 <c>Slice</c> 클래스 메서드 제공.
   /// </summary>
-  TSCArray<T> = class
+  TArrayUtils<T> = class
   public type
     IArrayComparer = IComparer<T>;
 
@@ -350,9 +350,9 @@ uses
   System.Random;
 {$ENDREGION}
 
-{ TSCArray<T> }
+{ TArrayUtils<T> }
 
-class procedure TSCArray<T>.Copy(const AFromValues: array of T; var AToValues: array of T; AFromIndex, AToIndex, ACount: Integer);
+class procedure TArrayUtils<T>.Copy(const AFromValues: array of T; var AToValues: array of T; AFromIndex, AToIndex, ACount: Integer);
 begin
   if (AFromIndex < 0) or (AToIndex < 0) or
      (AFromIndex > High(AFromValues)) or (AToIndex > High(AToValues)) or (ACount = 0) then
@@ -378,7 +378,7 @@ begin
     System.Move(Pointer(@AFromValues[AFromIndex])^, Pointer(@AToValues[AToIndex])^, ACount * SizeOf(T));
 end;
 
-class function TSCArray<T>.Copy(const AArray: array of T; AIndex, ACount: Integer): TArray<T>;
+class function TArrayUtils<T>.Copy(const AArray: array of T; AIndex, ACount: Integer): TArray<T>;
 begin
   if (ACount = 0) or (AIndex < 0) then
     Exit(nil);
@@ -398,17 +398,17 @@ begin
   Copy(AArray, Result, AIndex, 0, ACount);
 end;
 
-class procedure TSCArray<T>.Copy(const AFromValues: array of T; var AToValues: array of T; ACount: Integer);
+class procedure TArrayUtils<T>.Copy(const AFromValues: array of T; var AToValues: array of T; ACount: Integer);
 begin
   Copy(AFromValues, AToValues, 0, 0, ACount);
 end;
 
-class function TSCArray<T>.Clone(const AArray: array of T): TArray<T>;
+class function TArrayUtils<T>.Clone(const AArray: array of T): TArray<T>;
 begin
   Result := Copy(AArray, 0, Length(AArray));
 end;
 
-class function TSCArray<T>.Concat(const AArrOfArr: array of TArray<T>): TArray<T>;
+class function TArrayUtils<T>.Concat(const AArrOfArr: array of TArray<T>): TArray<T>;
 begin
   var LLen := 0;
   for var I := 0 to High(AArrOfArr) do
@@ -428,22 +428,22 @@ begin
   end;
 end;
 
-class function TSCArray<T>.Concat(const AArray1, AArray2: TArray<T>): TArray<T>;
+class function TArrayUtils<T>.Concat(const AArray1, AArray2: TArray<T>): TArray<T>;
 begin
   Result := Concat([AArray1, AArray2]);
 end;
 
-class function TSCArray<T>.Exists(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Boolean;
+class function TArrayUtils<T>.Exists(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Boolean;
 begin
   Result := (IndexOfNoSort(AArray, AItem, AComparison) >= 0);
 end;
 
-class function TSCArray<T>.Contains(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Boolean;
+class function TArrayUtils<T>.Contains(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Boolean;
 begin
   Result := Exists(AArray, AItem, AComparison);
 end;
 
-class procedure TSCArray<T>.Move(var AArray: array of T; AFromIndex, AToIndex, ACount: Integer);
+class procedure TArrayUtils<T>.Move(var AArray: array of T; AFromIndex, AToIndex, ACount: Integer);
 begin
   if (AFromIndex = AToIndex) or (AFromIndex < 0) or (AToIndex < 0) or (AFromIndex > High(AArray)) or (AToIndex > High(AArray)) or (ACount = 0) then
     Exit;
@@ -474,7 +474,7 @@ begin
   end;
 end;
 
-class procedure TSCArray<T>.Insert(var AArray: TArray<T>; AIndex: Integer; const AItem: T);
+class procedure TArrayUtils<T>.Insert(var AArray: TArray<T>; AIndex: Integer; const AItem: T);
 begin
   if (AIndex > Length(AArray)) or (AIndex < 0) then
     Exit;
@@ -484,7 +484,7 @@ begin
   AArray[AIndex] := AItem;
 end;
 
-class procedure TSCArray<T>.Insert(var AArray: TArray<T>; AIndex: Integer; const AItems: array of T);
+class procedure TArrayUtils<T>.Insert(var AArray: TArray<T>; AIndex: Integer; const AItems: array of T);
 begin
   if (AIndex > Length(AArray)) or (AIndex < 0) then
   begin
@@ -497,7 +497,7 @@ begin
     AArray[AIndex + I] := AItems[I];
 end;
 
-class function TSCArray<T>.Intersection(const AArray1, AArray2: array of T; AComparison: TArrayComparison): TArray<T>;
+class function TArrayUtils<T>.Intersection(const AArray1, AArray2: array of T; AComparison: TArrayComparison): TArray<T>;
 begin
   var I := 0;
   SetLength(Result, Length(AArray1));
@@ -514,33 +514,33 @@ begin
   SetLength(Result, I);
 end;
 
-class procedure TSCArray<T>.Append(var AArray: TArray<T>; const AItem: T);
+class procedure TArrayUtils<T>.Append(var AArray: TArray<T>; const AItem: T);
 begin
   Insert(AArray, Length(AArray), AItem);
 end;
 
-class procedure TSCArray<T>.Append(var AArray: TArray<T>; const AItems: array of T);
+class procedure TArrayUtils<T>.Append(var AArray: TArray<T>; const AItems: array of T);
 begin
   Insert(AArray, Length(AArray), AItems);
 end;
 
-class function TSCArray<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer; const AComparer: IArrayComparer; AIndex,
+class function TArrayUtils<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer; const AComparer: IArrayComparer; AIndex,
   ACount: Integer): Boolean;
 begin
   Result := TArray.BinarySearch<T>(AArray, AItem, AFoundIndex, AComparer, AIndex, ACount);
 end;
 
-class function TSCArray<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer; const AComparer: IArrayComparer): Boolean;
+class function TArrayUtils<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer; const AComparer: IArrayComparer): Boolean;
 begin
   Result := BinarySearch(AArray, AItem, AFoundIndex, AComparer, 0, Length(AArray));
 end;
 
-class function TSCArray<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer): Boolean;
+class function TArrayUtils<T>.BinarySearch(const AArray: array of T; const AItem: T; out AFoundIndex: Integer): Boolean;
 begin
   Result := BinarySearch(AArray, AItem, AFoundIndex, TArrayComparer.Default, 0, Length(AArray));
 end;
 
-class procedure TSCArray<T>.Remove(var AArray: TArray<T>; AIndex, ACount: Integer);
+class procedure TArrayUtils<T>.Remove(var AArray: TArray<T>; AIndex, ACount: Integer);
 begin
   if (ACount <= 0) or (AIndex < 0) then
     Exit;
@@ -557,18 +557,18 @@ begin
   SetLength(AArray, Length(AArray) - ACount);
 end;
 
-class procedure TSCArray<T>.Remove(var AArray: TArray<T>; AIndex: Integer);
+class procedure TArrayUtils<T>.Remove(var AArray: TArray<T>; AIndex: Integer);
 begin
   Remove(AArray, AIndex, 1);
 end;
 
-class procedure TSCArray<T>.RemoveItem(var AArray: TArray<T>; const AItems: array of T);
+class procedure TArrayUtils<T>.RemoveItem(var AArray: TArray<T>; const AItems: array of T);
 begin
   for var LItem in AItems do
     RemoveItem(AArray, LItem);
 end;
 
-class procedure TSCArray<T>.RemoveItem(var AArray: TArray<T>; const AItem: T);
+class procedure TArrayUtils<T>.RemoveItem(var AArray: TArray<T>; const AItem: T);
 var
   I: Integer;
 begin
@@ -582,7 +582,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.IndexOf(const AArray: array of T; const AItem: T;  AComparison: TArrayComparison; AIndex, ACount: Integer): Integer;
+class function TArrayUtils<T>.IndexOf(const AArray: array of T; const AItem: T;  AComparison: TArrayComparison; AIndex, ACount: Integer): Integer;
 var
   LComparer: IComparer<T>;
 begin
@@ -601,17 +601,17 @@ begin
     Result := -1;
 end;
 
-class function TSCArray<T>.IndexOf(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Integer;
+class function TArrayUtils<T>.IndexOf(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Integer;
 begin
   Result := IndexOf(AArray, AItem, AComparison, Low(AArray), Length(AArray));
 end;
 
-class function TSCArray<T>.IndexOf(const AArray: array of T; const AItem: T): Integer;
+class function TArrayUtils<T>.IndexOf(const AArray: array of T; const AItem: T): Integer;
 begin
   Result := IndexOf(AArray, AItem, nil);
 end;
 
-class function TSCArray<T>.IndexOfNoSort(const AArray: array of T; const AItem: T; AComparison: TArrayComparison; AIndex, ACount: Integer): Integer;
+class function TArrayUtils<T>.IndexOfNoSort(const AArray: array of T; const AItem: T; AComparison: TArrayComparison; AIndex, ACount: Integer): Integer;
 begin
   Result := -1;
 
@@ -631,17 +631,17 @@ begin
       Exit(I);
 end;
 
-class function TSCArray<T>.IndexOfNoSort(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Integer;
+class function TArrayUtils<T>.IndexOfNoSort(const AArray: array of T; const AItem: T; AComparison: TArrayComparison): Integer;
 begin
   Result := IndexOfNoSort(AArray, AItem, AComparison, Low(AArray), Length(AArray));
 end;
 
-class function TSCArray<T>.IndexOfNoSort(const AArray: array of T; const AItem: T): Integer;
+class function TArrayUtils<T>.IndexOfNoSort(const AArray: array of T; const AItem: T): Integer;
 begin
   Result := IndexOfNoSort(AArray, AItem, nil);
 end;
 
-class function TSCArray<T>.IsEqual(const AArray1, AArray2: array of T; AComparison: TArrayComparison): Boolean;
+class function TArrayUtils<T>.IsEqual(const AArray1, AArray2: array of T; AComparison: TArrayComparison): Boolean;
 begin
   if (Length(AArray1) <> Length(AArray2)) then
     Exit(False);
@@ -659,12 +659,12 @@ begin
   Result := True;
 end;
 
-class function TSCArray<T>.IsEqual(const AArray1, AArray2: array of T): Boolean;
+class function TArrayUtils<T>.IsEqual(const AArray1, AArray2: array of T): Boolean;
 begin
   Result := IsEqual(AArray1, AArray2, nil);
 end;
 
-class function TSCArray<T>.Join(const AArray: array of T; const ADelimiter: string): string;
+class function TArrayUtils<T>.Join(const AArray: array of T; const ADelimiter: string): string;
 begin
   var LSB := TStringBuilder.Create;
   try
@@ -682,7 +682,7 @@ begin
   end;
 end;
 
-class procedure TSCArray<T>.Sort(var AArray: array of T; const AComparer: IArrayComparer; AIndex, ACount: Integer);
+class procedure TArrayUtils<T>.Sort(var AArray: array of T; const AComparer: IArrayComparer; AIndex, ACount: Integer);
 begin
   var LComparer: IArrayComparer;
 
@@ -694,17 +694,17 @@ begin
   TArray.Sort<T>(AArray, LComparer, AIndex, ACount);
 end;
 
-class procedure TSCArray<T>.Sort(var AArray: array of T; const AComparer: IArrayComparer);
+class procedure TArrayUtils<T>.Sort(var AArray: array of T; const AComparer: IArrayComparer);
 begin
   Sort(AArray, AComparer, 0, Length(AArray));
 end;
 
-class procedure TSCArray<T>.Sort(var AArray: array of T);
+class procedure TArrayUtils<T>.Sort(var AArray: array of T);
 begin
   Sort(AArray, TArrayComparer.Default, 0, Length(AArray));
 end;
 
-class procedure TSCArray<T>.Sort(var AArray: array of T; const AComparison: TArrayComparison; AIndex, ACount: Integer);
+class procedure TArrayUtils<T>.Sort(var AArray: array of T; const AComparison: TArrayComparison; AIndex, ACount: Integer);
 begin
   var LComparer: IArrayComparer;
 
@@ -716,18 +716,18 @@ begin
   Sort(AArray, LComparer, AIndex, ACount);
 end;
 
-class procedure TSCArray<T>.Sort(var AArray: array of T; const AComparison: TArrayComparison);
+class procedure TArrayUtils<T>.Sort(var AArray: array of T; const AComparison: TArrayComparison);
 begin
   Sort(AArray, AComparison, 0, Length(AArray));
 end;
 
-class procedure TSCArray<T>.SortRandom(var AArray: array of T);
+class procedure TArrayUtils<T>.SortRandom(var AArray: array of T);
 begin
   { 무작위 비교자는 비균등 셔플 → Fisher-Yates 로 위임(균등). }
   Shuffle(AArray);
 end;
 
-class function TSCArray<T>.Split(const S: string; const AConverter: TFunc<string, T>; const ADelimiter: string): TArray<T>;
+class function TArrayUtils<T>.Split(const S: string; const AConverter: TFunc<string, T>; const ADelimiter: string): TArray<T>;
 begin
   if not Assigned(AConverter) then
     Exit(nil);
@@ -738,7 +738,7 @@ begin
     Result[I] := AConverter(LStrArray[I]);
 end;
 
-class function TSCArray<T>.Union(const AArray1, AArray2: array of T; AComparison: TArrayComparison): TArray<T>;
+class function TArrayUtils<T>.Union(const AArray1, AArray2: array of T; AComparison: TArrayComparison): TArray<T>;
 begin
   var LLen1 := Length(AArray1);
   var LLen2 := Length(AArray2);
@@ -761,7 +761,7 @@ begin
   SetLength(Result, I);
 end;
 
-class function TSCArray<T>.Uniq(const AArray: array of T; AComparison: TArrayComparison): TArray<T>;
+class function TArrayUtils<T>.Uniq(const AArray: array of T; AComparison: TArrayComparison): TArray<T>;
 begin
   var I := 0;
   SetLength(Result, Length(AArray));
@@ -778,14 +778,14 @@ begin
   SetLength(Result, I);
 end;
 
-class function TSCArray<T>.Map<R>(const AArray: array of T; const AFunc: TFunc<T, R>): TArray<R>;
+class function TArrayUtils<T>.Map<R>(const AArray: array of T; const AFunc: TFunc<T, R>): TArray<R>;
 begin
   SetLength(Result, Length(AArray));
   for var I := Low(AArray) to High(AArray) do
     Result[I] := AFunc(AArray[I]);
 end;
 
-class function TSCArray<T>.Filter(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
+class function TArrayUtils<T>.Filter(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
 begin
   SetLength(Result, Length(AArray));
 
@@ -801,20 +801,20 @@ begin
   SetLength(Result, LCount);
 end;
 
-class function TSCArray<T>.Reduce<R>(const AArray: array of T; const AFunc: TFunc<R, T, R>; const AInitial: R): R;
+class function TArrayUtils<T>.Reduce<R>(const AArray: array of T; const AFunc: TFunc<R, T, R>; const AInitial: R): R;
 begin
   Result := AInitial;
   for var LItem in AArray do
     Result := AFunc(Result, LItem);
 end;
 
-class procedure TSCArray<T>.ForEach(const AArray: array of T; const AProc: TProc<T>);
+class procedure TArrayUtils<T>.ForEach(const AArray: array of T; const AProc: TProc<T>);
 begin
   for var LItem in AArray do
     AProc(LItem);
 end;
 
-class function TSCArray<T>.Reverse(const AArray: array of T): TArray<T>;
+class function TArrayUtils<T>.Reverse(const AArray: array of T): TArray<T>;
 begin
   var LHigh := High(AArray);
   SetLength(Result, Length(AArray));
@@ -822,7 +822,7 @@ begin
     Result[LHigh - I] := AArray[I];
 end;
 
-class function TSCArray<T>.IndexWhere(const AArray: array of T; const APredicate: TPredicate<T>): Integer;
+class function TArrayUtils<T>.IndexWhere(const AArray: array of T; const APredicate: TPredicate<T>): Integer;
 begin
   for var I := Low(AArray) to High(AArray) do
     if APredicate(AArray[I]) then
@@ -831,7 +831,7 @@ begin
   Result := -1;
 end;
 
-class function TSCArray<T>.Find(const AArray: array of T; const APredicate: TPredicate<T>; out AItem: T): Boolean;
+class function TArrayUtils<T>.Find(const AArray: array of T; const APredicate: TPredicate<T>; out AItem: T): Boolean;
 begin
   var I := IndexWhere(AArray, APredicate);
 
@@ -842,7 +842,7 @@ begin
     AItem := Default(T);
 end;
 
-class function TSCArray<T>.Count(const AArray: array of T; const APredicate: TPredicate<T>): Integer;
+class function TArrayUtils<T>.Count(const AArray: array of T; const APredicate: TPredicate<T>): Integer;
 begin
   Result := 0;
   for var LItem in AArray do
@@ -850,12 +850,12 @@ begin
       Inc(Result);
 end;
 
-class function TSCArray<T>.Any(const AArray: array of T; const APredicate: TPredicate<T>): Boolean;
+class function TArrayUtils<T>.Any(const AArray: array of T; const APredicate: TPredicate<T>): Boolean;
 begin
   Result := (IndexWhere(AArray, APredicate) >= 0);
 end;
 
-class function TSCArray<T>.All(const AArray: array of T; const APredicate: TPredicate<T>): Boolean;
+class function TArrayUtils<T>.All(const AArray: array of T; const APredicate: TPredicate<T>): Boolean;
 begin
   for var LItem in AArray do
     if not APredicate(LItem) then
@@ -864,7 +864,7 @@ begin
   Result := True;
 end;
 
-class function TSCArray<T>.Take(const AArray: array of T; ACount: Integer): TArray<T>;
+class function TArrayUtils<T>.Take(const AArray: array of T; ACount: Integer): TArray<T>;
 begin
   if (ACount <= 0) then
     Exit(nil);
@@ -875,7 +875,7 @@ begin
   Result := Copy(AArray, 0, ACount);
 end;
 
-class function TSCArray<T>.Skip(const AArray: array of T; ACount: Integer): TArray<T>;
+class function TArrayUtils<T>.Skip(const AArray: array of T; ACount: Integer): TArray<T>;
 begin
   if (ACount < 0) then
     ACount := 0;
@@ -888,7 +888,7 @@ end;
 
 { 섞기·표본·분할 등 추가 연산 }
 
-class procedure TSCArray<T>.Shuffle(var AArray: array of T);
+class procedure TArrayUtils<T>.Shuffle(var AArray: array of T);
 begin
   var LN := Length(AArray);
   if LN < 2 then
@@ -907,7 +907,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.UniqHashed(const AArray: array of T): TArray<T>;
+class function TArrayUtils<T>.UniqHashed(const AArray: array of T): TArray<T>;
 begin
   var LSeen := TDictionary<T, Byte>.Create;
   try
@@ -929,7 +929,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.UnionHashed(const AArray1, AArray2: array of T): TArray<T>;
+class function TArrayUtils<T>.UnionHashed(const AArray1, AArray2: array of T): TArray<T>;
 begin
   var LSeen := TDictionary<T, Byte>.Create;
   try
@@ -957,7 +957,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.IntersectionHashed(const AArray1, AArray2: array of T): TArray<T>;
+class function TArrayUtils<T>.IntersectionHashed(const AArray1, AArray2: array of T): TArray<T>;
 begin
   var LSet := TDictionary<T, Byte>.Create;
   var LResultSeen := TDictionary<T, Byte>.Create;
@@ -984,7 +984,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.Chunk(const AArray: array of T; ASize: Integer): TArray<TArray<T>>;
+class function TArrayUtils<T>.Chunk(const AArray: array of T; ASize: Integer): TArray<TArray<T>>;
 begin
   if ASize <= 0 then
     Exit(nil);
@@ -1013,7 +1013,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.Window(const AArray: array of T; ASize: Integer): TArray<TArray<T>>;
+class function TArrayUtils<T>.Window(const AArray: array of T; ASize: Integer): TArray<TArray<T>>;
 begin
   if ASize <= 0 then
     Exit(nil);
@@ -1032,7 +1032,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.Partition(const AArray: array of T; const APredicate: TPredicate<T>; out AMatch: TArray<T>; out ANonMatch: TArray<T>): Integer;
+class function TArrayUtils<T>.Partition(const AArray: array of T; const APredicate: TPredicate<T>; out AMatch: TArray<T>; out ANonMatch: TArray<T>): Integer;
 begin
   SetLength(AMatch, Length(AArray));
   SetLength(ANonMatch, Length(AArray));
@@ -1060,7 +1060,7 @@ begin
   Result := LM;
 end;
 
-class function TSCArray<T>.Flatten(const AArrays: array of TArray<T>): TArray<T>;
+class function TArrayUtils<T>.Flatten(const AArrays: array of TArray<T>): TArray<T>;
 begin
   var LTotal := 0;
   for var I := 0 to High(AArrays) do
@@ -1077,7 +1077,7 @@ begin
     end;
 end;
 
-class function TSCArray<T>.Zip<U, R>(const A: array of T; const B: array of U; const AFunc: TFunc<T, U, R>): TArray<R>;
+class function TArrayUtils<T>.Zip<U, R>(const A: array of T; const B: array of U; const AFunc: TFunc<T, U, R>): TArray<R>;
 begin
   var LN := Length(B);
   if Length(A) < Length(B) then
@@ -1089,7 +1089,7 @@ begin
 end;
 
 
-class function TSCArray<T>.GroupBy<K>(const AArray: array of T; const AKey: TFunc<T, K>): TDictionary<K, TArray<T>>;
+class function TArrayUtils<T>.GroupBy<K>(const AArray: array of T; const AKey: TFunc<T, K>): TDictionary<K, TArray<T>>;
 var
   LK: K;
   LList: TList<T>;
@@ -1116,7 +1116,7 @@ begin
   end;
 end;
 
-class function TSCArray<T>.MinBy<K>(const AArray: array of T; const AKey: TFunc<T, K>; out AItem: T): Boolean;
+class function TArrayUtils<T>.MinBy<K>(const AArray: array of T; const AKey: TFunc<T, K>; out AItem: T): Boolean;
 var
   LC: IComparer<K>;
   LBestKey, LCurKey: K;
@@ -1140,7 +1140,7 @@ begin
   Result := True;
 end;
 
-class function TSCArray<T>.MaxBy<K>(const AArray: array of T; const AKey: TFunc<T, K>; out AItem: T): Boolean;
+class function TArrayUtils<T>.MaxBy<K>(const AArray: array of T; const AKey: TFunc<T, K>; out AItem: T): Boolean;
 var
   LC: IComparer<K>;
   LBestKey, LCurKey: K;
@@ -1164,7 +1164,7 @@ begin
   Result := True;
 end;
 
-class procedure TSCArray<T>.SortBy<K>(var AArray: array of T; const AKey: TFunc<T, K>; ADescending: Boolean);
+class procedure TArrayUtils<T>.SortBy<K>(var AArray: array of T; const AKey: TFunc<T, K>; ADescending: Boolean);
 var
   LC: IComparer<K>;
   LDesc: Boolean;
@@ -1184,7 +1184,7 @@ begin
   );
 end;
 
-class function TSCArray<T>.TakeWhile(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
+class function TArrayUtils<T>.TakeWhile(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
 begin
   var LN := 0;
   for var I := 0 to High(AArray) do
@@ -1200,7 +1200,7 @@ begin
     Result[I] := AArray[I];
 end;
 
-class function TSCArray<T>.SkipWhile(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
+class function TArrayUtils<T>.SkipWhile(const AArray: array of T; const APredicate: TPredicate<T>): TArray<T>;
 begin
   var LStart := 0;
   for var I := 0 to High(AArray) do
@@ -1217,7 +1217,7 @@ begin
     Result[I] := AArray[LStart + I];
 end;
 
-class function TSCArray<T>.LowerBound(const AArray: array of T; const AItem: T; const AComparison: TArrayComparison): Integer;
+class function TArrayUtils<T>.LowerBound(const AArray: array of T; const AItem: T; const AComparison: TArrayComparison): Integer;
 var
   LC: TArrayComparison;
   LCm: IComparer<T>;
@@ -1243,7 +1243,7 @@ begin
   Result := LLo;
 end;
 
-class function TSCArray<T>.UpperBound(const AArray: array of T; const AItem: T; const AComparison: TArrayComparison): Integer;
+class function TArrayUtils<T>.UpperBound(const AArray: array of T; const AItem: T; const AComparison: TArrayComparison): Integer;
 var
   LC: TArrayComparison;
   LCm: IComparer<T>;
@@ -1273,7 +1273,7 @@ begin
   Result := LLo;
 end;
 
-class function TSCArray<T>.Tabulate(ACount: Integer; const AFunc: TFunc<Integer, T>): TArray<T>;
+class function TArrayUtils<T>.Tabulate(ACount: Integer; const AFunc: TFunc<Integer, T>): TArray<T>;
 begin
   if ACount <= 0 then
     Exit(nil);
@@ -1283,7 +1283,7 @@ begin
     Result[I] := AFunc(I);
 end;
 
-class function TSCArray<T>.Fill(ACount: Integer; const AValue: T): TArray<T>;
+class function TArrayUtils<T>.Fill(ACount: Integer; const AValue: T): TArray<T>;
 begin
   if ACount <= 0 then
     Exit(nil);
@@ -1293,7 +1293,7 @@ begin
     Result[I] := AValue;
 end;
 
-class function TSCArray<T>.Sample(const AArray: array of T; ACount: Integer): TArray<T>;
+class function TArrayUtils<T>.Sample(const AArray: array of T; ACount: Integer): TArray<T>;
 var
   LCopy: TArray<T>;
   LTmp: T;
@@ -1324,7 +1324,7 @@ begin
     Result[I] := LCopy[I];
 end;
 
-class procedure TSCArray<T>.SortStable(var AArray: array of T; const AComparison: TArrayComparison);
+class procedure TArrayUtils<T>.SortStable(var AArray: array of T; const AComparison: TArrayComparison);
 var
   LC: TArrayComparison;
   LCm: IComparer<T>;
@@ -1413,14 +1413,14 @@ begin
   end;
 end;
 
-{$REGION 'TSCArray<T>.Slice'}
+{$REGION 'TArrayUtils<T>.Slice'}
 
-class function TSCArray<T>.Slice(const AArray: TArray<T>): TSpan<T>;
+class function TArrayUtils<T>.Slice(const AArray: TArray<T>): TSpan<T>;
 begin
   Result := TSpan<T>.Create(AArray);
 end;
 
-class function TSCArray<T>.Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>;
+class function TArrayUtils<T>.Slice(const AArray: TArray<T>; AStart, ALength: Integer): TSpan<T>;
 begin
   Result := TSpan<T>.Create(AArray, AStart, ALength);
 end;

@@ -493,12 +493,6 @@ const
   PROCESS_QUERY_LIMITED_INFORMATION = $1000;
 
 type
-  // 주의: RTL 에 STARTUPINFOEXW 가 없다 — 열어서 확인했다. lpAttributeList 를 얹은 확장 구조체.
-  TSCStartupInfoEx = record
-    StartupInfo: TStartupInfoW;
-    lpAttributeList: Pointer;
-  end;
-
   // 주의: RTL 에 JOBOBJECT_BASIC_ACCOUNTING_INFORMATION 이 없다. ActiveProcesses 만 쓴다.
   TJobAccounting = record
     TotalUserTime: Int64;
@@ -997,7 +991,7 @@ begin
     LFlags := LFlags or CREATE_UNICODE_ENVIRONMENT;
   end;
 
-  var LSIEx: TSCStartupInfoEx;
+  var LSIEx: TStartupInfoExW;
   ZeroMemory(@LSIEx, SizeOf(LSIEx));
   LSIEx.StartupInfo.cb := SizeOf(TStartupInfoW);
   LSIEx.StartupInfo.dwFlags := STARTF_USESHOWWINDOW;

@@ -44,7 +44,7 @@ type
   /// <summary>스크롤 원인 (Vcl.ScrollController 재노출)</summary>
   TScrollCause = Vcl.ScrollController.TScrollCause;
   /// <summary>스크롤 상태 묶음 (Vcl.ScrollController 재노출)</summary>
-  TSCScrollInfo = Vcl.ScrollController.TSCScrollInfo;
+  TScrollEventInfo = Vcl.ScrollController.TScrollEventInfo;
   /// <summary>스크롤 알림 이벤트 (Vcl.ScrollController 재노출)</summary>
   TScrollInfoEvent = Vcl.ScrollController.TScrollInfoEvent;
   /// <summary>스크롤 힌트 요청 이벤트 (Vcl.ScrollController 재노출)</summary>
@@ -164,8 +164,8 @@ type
     function  GetScrollMarks(AVertical: Boolean): TScrollMarks;
     procedure SetOnMarkDraw(AValue: TScrollMarkDrawEvent);
     procedure SetScrollMarks(AVertical: Boolean; const AValue: TScrollMarks);
-    procedure ScrollInfoNotify(ASender: TObject; const AInfo: TSCScrollInfo);
-    procedure UpdateScrollHint(const AInfo: TSCScrollInfo);
+    procedure ScrollInfoNotify(ASender: TObject; const AInfo: TScrollEventInfo);
+    procedure UpdateScrollHint(const AInfo: TScrollEventInfo);
     procedure InvalidateScrollStrips;
     procedure SetScrollBarWindowed(AValue: Boolean);
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
@@ -1016,7 +1016,7 @@ begin
 end;
 
 { 컨트롤러의 스크롤 알림을 그대로 올려 보내고, 드래그 중이면 힌트를 갱신한다. }
-procedure TScrollControl.ScrollInfoNotify(ASender: TObject; const AInfo: TSCScrollInfo);
+procedure TScrollControl.ScrollInfoNotify(ASender: TObject; const AInfo: TScrollEventInfo);
 begin
   if Assigned(FOnScrollInfo) then
   begin
@@ -1029,7 +1029,7 @@ begin
   end;
 end;
 
-procedure TScrollControl.UpdateScrollHint(const AInfo: TSCScrollInfo);
+procedure TScrollControl.UpdateScrollHint(const AInfo: TScrollEventInfo);
 begin
   if not Assigned(FOnScrollHint) then
   begin

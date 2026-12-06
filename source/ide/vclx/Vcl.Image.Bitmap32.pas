@@ -500,7 +500,7 @@ end;
 function TBitmap32.ToImage: IImage;
 var LRI: TLockInfo;
 begin
-  Result := TSCImage.CreateBlank(FWidth, FHeight, pfBGRA8);
+  Result := TImageData.CreateBlank(FWidth, FHeight, pfBGRA8);
   LRI := Result.&Lock;
   try
     Move(FPixels^, LRI.Pixels^, FStride * FHeight);

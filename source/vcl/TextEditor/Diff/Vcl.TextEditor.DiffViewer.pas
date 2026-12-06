@@ -168,7 +168,7 @@ type
   ///   느려진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDiffViewer = class(TSCCustomControl, ISCAccessible)
+  TDiffViewer = class(TSCCustomControl, IAccessibleControl)
   private type
     // 한쪽 글의 비교 상태 — 좌우가 같은 규칙으로 다시 비교·복사되도록 쪽마다 하나씩 둔다.
     TSideText = record
@@ -437,7 +437,7 @@ type
     procedure WMSCDiffUnchangedMenu(var AMessage: TMessage); message WM_SCDIFF_UNCHANGED_MENU;
     procedure WMSetFocus(var AMessage: TWMSetFocus); message WM_SETFOCUS;
 
-    // ISCAccessible — 묶음(urGroup). 근거는 클래스 remarks.
+    // IAccessibleControl — 묶음(urGroup). 근거는 클래스 remarks.
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     procedure UIAElementInvoke(const AId: Integer);
     function  UIAElements: TUIAElements;

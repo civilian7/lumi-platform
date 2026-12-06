@@ -18,7 +18,7 @@ type
   /// <summary>
   ///   범용 아이템
   /// </summary>
-  TSCItem = class(TCollectionItem)
+  TItem = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -74,12 +74,12 @@ type
   private
     FOnChange: TItemsChangeEvent;
 
-    function GetItem(AIndex: Integer): TSCItem;
+    function GetItem(AIndex: Integer): TItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>표시 텍스트와 선택적 아이콘 이름을 지정해 컬렉션 끝에 항목을 추가하고 반환한다.</summary>
-    function Add(const ACaption: string; const AIconName: string = ''): TSCItem;
+    function Add(const ACaption: string; const AIconName: string = ''): TItem;
     /// <summary>표시 텍스트가 대소문자 구분 없이 일치하는 첫 항목의 인덱스를 반환한다. 없으면 -1.</summary>
     function IndexOf(const ACaption: string): Integer;
     /// <summary>Value 기준으로 아이템을 찾습니다(대소문자 무시). 없으면 -1.</summary>
@@ -94,7 +94,7 @@ type
     procedure SortByCaption;
 
     /// <summary>0부터 시작하는 인덱스로 컬렉션의 항목을 가져온다.</summary>
-    property Items[AIndex: Integer]: TSCItem read GetItem; default;
+    property Items[AIndex: Integer]: TItem read GetItem; default;
 
     /// <summary>컬렉션이 갱신될 때 호출된다. 전체 갱신이면 <c>AItem</c> 은 nil.</summary>
     property OnChange: TItemsChangeEvent read FOnChange write FOnChange;
@@ -102,8 +102,8 @@ type
 
 implementation
 
-{$REGION 'TSCItem'}
-constructor TSCItem.Create(ACollection: TCollection);
+{$REGION 'TItem'}
+constructor TItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -112,17 +112,17 @@ begin
   FImageIndex := -1;
 end;
 
-procedure TSCItem.Assign(ASource: TPersistent);
+procedure TItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCItem then
+  if ASource is TItem then
   begin
-    FCaption := TSCItem(ASource).FCaption;
-    FColor := TSCItem(ASource).FColor;
-    FEnabled := TSCItem(ASource).FEnabled;
-    FIconName := TSCItem(ASource).FIconName;
-    FImageIndex := TSCItem(ASource).FImageIndex;
-    FTag := TSCItem(ASource).FTag;
-    FValue := TSCItem(ASource).FValue;
+    FCaption := TItem(ASource).FCaption;
+    FColor := TItem(ASource).FColor;
+    FEnabled := TItem(ASource).FEnabled;
+    FIconName := TItem(ASource).FIconName;
+    FImageIndex := TItem(ASource).FImageIndex;
+    FTag := TItem(ASource).FTag;
+    FValue := TItem(ASource).FValue;
 
     // 필드를 바로 옮기므로 세터의 통지가 없다 — 알리지 않으면 컨트롤이 옛 캡션을 그대로 그린다.
     Changed(False);
@@ -131,7 +131,7 @@ begin
     inherited;
 end;
 
-procedure TSCItem.SetCaption(const AValue: string);
+procedure TItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -140,7 +140,7 @@ begin
   end;
 end;
 
-procedure TSCItem.SetColor(AValue: TColor);
+procedure TItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -149,7 +149,7 @@ begin
   end;
 end;
 
-procedure TSCItem.SetEnabled(AValue: Boolean);
+procedure TItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -158,7 +158,7 @@ begin
   end;
 end;
 
-procedure TSCItem.SetIconName(const AValue: string);
+procedure TItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -167,7 +167,7 @@ begin
   end;
 end;
 
-procedure TSCItem.SetImageIndex(AValue: Integer);
+procedure TItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -176,7 +176,7 @@ begin
   end;
 end;
 
-procedure TSCItem.SetValue(const AValue: string);
+procedure TItem.SetValue(const AValue: string);
 begin
   if FValue <> AValue then
   begin
@@ -189,14 +189,14 @@ end;
 
 {$REGION 'TItems'}
 
-function TItems.Add(const ACaption: string; const AIconName: string): TSCItem;
+function TItems.Add(const ACaption: string; const AIconName: string): TItem;
 begin
   { inherited Add 가 Update(OnChange) 를 캡션 설정 전에 트리거하면 소비측(예: 라디오
     그룹)이 빈 캡션으로 버튼을 만든다. BeginUpdate/EndUpdate 로 알림을 캡션·아이콘
     설정 이후로 지연해 아이템을 원자적으로 추가한다. }
   BeginUpdate;
   try
-    Result := TSCItem(inherited Add);
+    Result := TItem(inherited Add);
     Result.FCaption := ACaption;
     Result.FIconName := AIconName;
   finally
@@ -204,9 +204,9 @@ begin
   end;
 end;
 
-function TItems.GetItem(AIndex: Integer): TSCItem;
+function TItems.GetItem(AIndex: Integer): TItem;
 begin
-  Result := TSCItem(inherited Items[AIndex]);
+  Result := TItem(inherited Items[AIndex]);
 end;
 
 function TItems.IndexOf(const ACaption: string): Integer;

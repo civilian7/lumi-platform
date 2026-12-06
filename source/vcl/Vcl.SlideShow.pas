@@ -64,7 +64,7 @@ type
   ///   페이지를 이동하면 Effect/Easing/DurationMs 로 설정된 전환 애니메이션을 재생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSlideShow = class(TSCCustomControl, ISCAccessible)
+  TSlideShow = class(TSCCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     FCurrentBgra: TSlidePageBgra;
@@ -128,7 +128,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 슬라이드쇼 컨테이너(역할만, 패턴 없음).
+    // IAccessibleControl — 슬라이드쇼 컨테이너(역할만, 패턴 없음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

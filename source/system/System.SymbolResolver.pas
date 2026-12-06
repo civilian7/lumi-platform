@@ -18,7 +18,7 @@ uses
 
 type
   /// <summary>주소 해석으로 얻은 함수명과 오프셋, 소스 파일과 줄 번호, 모듈명 및 조회 상태를 담는다.</summary>
-  TSCSymbolInfo = record
+  TSymbolLocation = record
     FunctionName: string;
     FileName: string;
     Line: Integer;
@@ -80,7 +80,7 @@ type
     class function  FormatAddress(AAddr: UInt64): string; overload;
 
     /// <summary>
-    ///   이미 해석해 둔 <see cref="TSCSymbolInfo"/> 로 서식만 만듭니다. 호출자가
+    ///   이미 해석해 둔 <see cref="TSymbolLocation"/> 로 서식만 만듭니다. 호출자가
     ///   <see cref="Resolve"/> 결과를 채택할지 판단한 뒤 그 값을 그대로 넘길 때 씁니다.
     /// </summary>
     /// <param name="AAddr">해석에 쓴 원본 주소. 심볼이 없을 때의 출력에 쓰인다</param>
@@ -95,12 +95,12 @@ type
     ///   <c>AInfo</c> 는 반드시 <c>AAddr</c> 로 얻은 것이어야 한다 — 다른 주소의 결과를
     ///   넘기면 조용히 엉뚱한 위치가 찍힌다.
     /// </remarks>
-    class function  FormatAddress(AAddr: UInt64; const AInfo: TSCSymbolInfo): string; overload;
+    class function  FormatAddress(AAddr: UInt64; const AInfo: TSymbolLocation): string; overload;
 
     /// <summary>
     ///   dbghelp 로드 + SymInitializeW(invade=True). <see cref="Enabled"/> 가 False 면
     ///   dbghelp.dll 을 로드하지 않고 <c>FAvailable=False</c> 로 즉시 완료 처리한다.
-    ///   실패 허용 — 이 경우 모든 Resolve가 빈 TSCSymbolInfo 반환.
+    ///   실패 허용 — 이 경우 모든 Resolve가 빈 TSymbolLocation 반환.
     /// </summary>
     class procedure Initialize;
 
@@ -117,7 +117,7 @@ type
     /// <summary>
     ///   주소 → 심볼 정보. dbghelp 미로드 시 FnOk=False.
     /// </summary>
-    class function  Resolve(AAddr: UInt64): TSCSymbolInfo;
+    class function  Resolve(AAddr: UInt64): TSymbolLocation;
   end;
 
 implementation
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-class function TSymbolResolver.FormatAddress(AAddr: UInt64; const AInfo: TSCSymbolInfo): string;
+class function TSymbolResolver.FormatAddress(AAddr: UInt64; const AInfo: TSymbolLocation): string;
 begin
   { 주의: 델파이 패키지(.bpl)는 interface 의 루틴을 <b>모두</b> 내보낸다 — export 이름이 곧 그 루틴이다.
     시스템 DLL 의 「가장 가까운 export」 와 달리 믿을 만하므로 '~' 를 달지 않고 「유닛.클래스.메서드」 로
@@ -476,7 +476,7 @@ begin
   end;
 end;
 
-class function TSymbolResolver.Resolve(AAddr: UInt64): TSCSymbolInfo;
+class function TSymbolResolver.Resolve(AAddr: UInt64): TSymbolLocation;
 var
   LSym: TSymbolInfoW;
   LLine: TImagehlpLineW64;

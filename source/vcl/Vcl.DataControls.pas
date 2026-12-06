@@ -558,12 +558,12 @@ type
     property DataSource: TDataSource read GetDataSource write SetDataSource;
   end;
 
-  /// <summary>TSCImage 에 TDataSource/TDataField 바인딩을 추가한 이미지 컨트롤(VCL TDBImage 이식).
+  /// <summary>TImageBox 에 TDataSource/TDataField 바인딩을 추가한 이미지 컨트롤(VCL TDBImage 이식).
   ///   BLOB(그래픽) 필드의 바이트를 읽어 표시하고, 불러오기(LoadFromFile/Execute/더블클릭)로 새 이미지를
   ///   지정하면 데이터셋을 편집 모드로 전환해 필드에 기록합니다. 데이터셋이 편집 불가(CanModify=False)이면
   ///   대화형 불러오기가 자동으로 막힙니다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TDbImage = class(TSCImage)
+  TDbImage = class(TImageBox)
   strict private
     FLink: TDbFieldLink;
     procedure ActiveChange(ASender: TObject);

@@ -42,7 +42,7 @@ type
   ///   명령 검색 결과 뷰. 검색 에디트 아래에 드롭다운 팝업으로 결과를 표시한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TCommandView = class(TScrollControl, ISCAccessible)
+  TCommandView = class(TScrollControl, IAccessibleControl)
   private
     FAllCommands: TList<TSCCommand>;
     { 명령의 원본 — 목록을 고를 때마다 여기서 다시 뜬다(RefreshCommands 참조). }
@@ -87,7 +87,7 @@ type
     function  ItemHeight: Integer;
     procedure UpdateContentSize;
   protected
-    // ISCAccessible — UIA 리스트(Selection FragmentRoot + 명령 항목 프래그먼트) 노출.
+    // IAccessibleControl — UIA 리스트(Selection FragmentRoot + 명령 항목 프래그먼트) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

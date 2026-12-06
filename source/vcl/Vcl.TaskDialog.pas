@@ -33,7 +33,7 @@ uses
   Vcl.Form,
   Vcl.Labels,
   Vcl.Panel,
-  Vcl.UIAProvider;   { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider;   { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -73,7 +73,7 @@ type
   ///   TaskDialog 의 command link 대응. 눌리면 <see cref="TTaskDialog"/> 가 곧바로 닫히고
   ///   해당 링크 인덱스를 결과로 돌려준다.
   /// </remarks>
-  TCommandLink = class(TButtonControl, ISCAccessible)
+  TCommandLink = class(TButtonControl, IAccessibleControl)
   private
     FNote: string;
     FTitle: string;
@@ -83,7 +83,7 @@ type
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    { ISCAccessible — 이름은 <b>제목</b>, 값은 <b>설명</b>이다. }
+    { IAccessibleControl — 이름은 <b>제목</b>, 값은 <b>설명</b>이다. }
     /// <remarks>
     ///   주의: <c>Caption</c> 을 쓰지 않는다 — 커맨드 링크는 제목·설명 두 줄을 <b>직접</b>
     ///   그리므로 Caption 이 비어 있다. 베이스의 구현을 그대로 물려받으면 낭독기가
@@ -877,7 +877,7 @@ begin
 end;
 
 
-{ ISCAccessible — 이름은 제목, 값은 설명. }
+{ IAccessibleControl — 이름은 제목, 값은 설명. }
 
 function TCommandLink.UIARole: TUIARole;
 begin

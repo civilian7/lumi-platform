@@ -3,7 +3,7 @@
 ///     작업 항목(Submit) / 타이머(Schedule) / 핸들 대기(RegisterWait) / 겹친 I/O(CreateIo).
 ///     커스텀 풀(min/max 스레드) 또는 프로세스 기본 풀(QueueWork). 외부 의존 없음.
 ///     콜백은 익명 메서드로 전달되며 예외는 풀 스레드에서 격리됨.
-///     주의: IPoolTimer/Wait/Io 는 해당 TSCThreadPool 보다 먼저 해제(Free)할 것.
+///     주의: IPoolTimer/Wait/Io 는 해당 TThreadPoolExt 보다 먼저 해제(Free)할 것.
 /// </summary>
 unit System.ThreadPoolExt;
 
@@ -67,7 +67,7 @@ type
   /// <summary>
   ///   범용 스레드 풀.
   /// </summary>
-  TSCThreadPool = class
+  TThreadPoolExt = class
   strict private
     FEnviron: Pointer;     // ^TTpCallbackEnviron
     FIdle: THandle;        // manual-reset event(작업 0이면 시그널)
@@ -182,7 +182,7 @@ end;
 type
   { 작업 항목 — 콜백에서 호출 후 자체 Free }
   TWorkItem = class
-    Pool: TSCThreadPool;
+    Pool: TThreadPoolExt;
     Proc: TProc;
   end;
 
@@ -191,7 +191,7 @@ type
   public
     Handle: Pointer;
     Proc: TProc;
-    Pool: TSCThreadPool;
+    Pool: TThreadPoolExt;
     procedure Cancel;
     destructor Destroy; override;
   end;
@@ -356,9 +356,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCThreadPool'}
+{$REGION 'TThreadPoolExt'}
 
-constructor TSCThreadPool.Create(AMaxThreads, AMinThreads: Integer);
+constructor TThreadPoolExt.Create(AMaxThreads, AMinThreads: Integer);
 begin
   inherited Create;
 
@@ -378,7 +378,7 @@ begin
   InitEnviron(PTpCallbackEnviron(FEnviron)^, FPool);
 end;
 
-destructor TSCThreadPool.Destroy;
+destructor TThreadPoolExt.Destroy;
 begin
   WaitAll;   // 미완 work 대기
 
@@ -402,7 +402,7 @@ begin
   inherited;
 end;
 
-procedure TSCThreadPool.IncOutstanding;
+procedure TThreadPoolExt.IncOutstanding;
 begin
   EnterCriticalSection(FLock);
   try
@@ -414,7 +414,7 @@ begin
   end;
 end;
 
-procedure TSCThreadPool.DecOutstanding;
+procedure TThreadPoolExt.DecOutstanding;
 begin
   EnterCriticalSection(FLock);
   try
@@ -433,7 +433,7 @@ begin
   end;
 end;
 
-procedure TSCThreadPool.Submit(const AWork: TProc);
+procedure TThreadPoolExt.Submit(const AWork: TProc);
 var
   LItem: TWorkItem;
 begin
@@ -449,7 +449,7 @@ begin
   end;
 end;
 
-function TSCThreadPool.Schedule(const AWork: TProc; ADelayMs, APeriodMs: Cardinal): IPoolTimer;
+function TThreadPoolExt.Schedule(const AWork: TProc; ADelayMs, APeriodMs: Cardinal): IPoolTimer;
 var
   LT: TPoolTimer;
   LFt: TFileTime;
@@ -466,7 +466,7 @@ begin
   SetThreadpoolTimer(LT.Handle, @LFt, APeriodMs, 0);
 end;
 
-function TSCThreadPool.RegisterWait(AHandle: THandle; const AProc: TWaitProc;
+function TThreadPoolExt.RegisterWait(AHandle: THandle; const AProc: TWaitProc;
   ATimeoutMs: Cardinal): IPoolWait;
 var
   LW: TPoolWait;
@@ -491,7 +491,7 @@ begin
   SetThreadpoolWait(LW.Handle, AHandle, LpFt);
 end;
 
-function TSCThreadPool.CreateIo(AHandle: THandle; const AOnComplete: TIoProc): IPoolIo;
+function TThreadPoolExt.CreateIo(AHandle: THandle; const AOnComplete: TIoProc): IPoolIo;
 var
   LIo: TPoolIo;
 begin
@@ -504,12 +504,12 @@ begin
   Result := LIo;
 end;
 
-procedure TSCThreadPool.WaitAll;
+procedure TThreadPoolExt.WaitAll;
 begin
   WaitForSingleObject(FIdle, INFINITE);
 end;
 
-class procedure TSCThreadPool.QueueWork(const AWork: TProc);
+class procedure TThreadPoolExt.QueueWork(const AWork: TProc);
 var
   LItem: TWorkItem;
 begin

@@ -263,7 +263,7 @@ type
 
   /// <summary>도구 클래스용 선택적 편의 베이스. 상속하면 Context 로 실행 컨텍스트에 접근한다
   /// (강제 아님 — 순수 TObject 도 RTTI 로 그대로 등록 가능). Context 는 protected 라 도구로 노출되지 않는다.</summary>
-  TSCMcpTool = class
+  TMcpToolDef = class
   protected
     /// <summary>현재 도구 실행 컨텍스트(= TMcpContext.Current).</summary>
     function Context: IMcpToolContext;
@@ -1017,7 +1017,7 @@ begin
   Result := TMcpToolContextImpl.Create(GContextProtocol, GRequestId, GProgressToken, GRequestSink);
 end;
 
-function TSCMcpTool.Context: IMcpToolContext;
+function TMcpToolDef.Context: IMcpToolContext;
 begin
   Result := TMcpContext.Current;
 end;

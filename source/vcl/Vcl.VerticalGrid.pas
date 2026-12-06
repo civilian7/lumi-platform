@@ -166,7 +166,7 @@ type
   end;
 
   /// <summary>세로 그리드의 구현 본체.</summary>
-  TCustomVerticalGrid = class(TScrollControl, ISCAccessible, IEditTarget, IExportTarget)
+  TCustomVerticalGrid = class(TScrollControl, IAccessibleControl, IEditTarget, IExportTarget)
   strict private
     /// <summary>
     ///   접혀 있는 범주 이름들.
@@ -314,7 +314,7 @@ type
     procedure PaintRecordHeader; virtual;
     procedure PaintVisibleRow(AIndex, AY, AHeight: Integer); virtual;
 
-    { ISCAccessible — 셀 하나가 요소 하나다. 다른 D2D 컨트롤 ~73종과 같은 규약을 따른다. }
+    { IAccessibleControl — 셀 하나가 요소 하나다. 다른 D2D 컨트롤 ~73종과 같은 규약을 따른다. }
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;

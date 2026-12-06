@@ -34,10 +34,10 @@ type
   /// <summary>무포커스 플랫 버튼 공통 베이스(TSCCustomControl 기반 — HWND 보유).
   ///   상태(Hot/Pressed)·마우스·클릭 디스패치를 제공. 파생이 Paint 로 렌더.
   ///   <para>HWND 를 갖는 이유: 그래픽 컨트롤(HWND 없음)은 WM_GETOBJECT 를 받을 수 없어
-  ///   UI Automation 트리에 아예 나타나지 않았다. 윈도우드로 전환하고 <see cref="ISCAccessible"/>
+  ///   UI Automation 트리에 아예 나타나지 않았다. 윈도우드로 전환하고 <see cref="IAccessibleControl"/>
   ///   를 구현해 버튼(urButton + Invoke 패턴)으로 노출한다. TabStop 은 기본 False 를 유지하므로
   ///   클릭해도 포커스를 빼앗지 않는다(무포커스 동작 유지).</para></summary>
-  TFlatButton = class(TSCCustomControl, ISCAccessible)
+  TFlatButton = class(TSCCustomControl, IAccessibleControl)
   private
     FHot: Boolean;
     FImageIndex: Integer;
@@ -81,7 +81,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — UIA 버튼(Invoke 패턴). 파생이 역할·패턴을 넓힐 수 있도록 virtual.
+    // IAccessibleControl — UIA 버튼(Invoke 패턴). 파생이 역할·패턴을 넓힐 수 있도록 virtual.
     /// <summary>UIA 역할 — 버튼(urButton).</summary>
     function  UIARole: TUIARole; virtual;
     /// <summary>UIA Name — 캡션 → Hint → 컴포넌트 Name 순으로 폴백한다(아이콘 전용 버튼 대응).</summary>
@@ -199,7 +199,7 @@ type
   ///   테마 적용 버튼. TSCCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TButton = class(TButtonControl, ISCAccessible, IUIAAccessKey)
+  TButton = class(TButtonControl, IAccessibleControl, IUIAAccessKey)
   private
     FCancel: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -284,7 +284,7 @@ type
     /// </remarks>
     function  PreferredWidth: Integer;
 
-    // ISCAccessible
+    // IAccessibleControl
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -541,7 +541,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — 메뉴를 펼치는 버튼이므로 Invoke + ExpandCollapse 를 함께 노출한다.
+    // IAccessibleControl — 메뉴를 펼치는 버튼이므로 Invoke + ExpandCollapse 를 함께 노출한다.
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(드롭다운 메뉴).</summary>
     function  UIAPatterns: TUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
@@ -569,7 +569,7 @@ type
   ///   토글 버튼 (On/Off 스위치). 테마 지원.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TToggleButton = class(TButtonControl, ISCAccessible)
+  TToggleButton = class(TButtonControl, IAccessibleControl)
   private
     FChecked: Boolean;
     FLangKeyOff: string;
@@ -608,7 +608,7 @@ type
     ///   글자는 <c>TextOn</c>/<c>TextOff</c> 로 준다 — <c>AddControl</c> 에는 <c>''</c> 를 넘긴다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — 토글 스위치(Checked 상태를 UIA Toggle 패턴으로 노출).
+    // IAccessibleControl — 토글 스위치(Checked 상태를 UIA Toggle 패턴으로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -686,7 +686,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — 메인 액션(Invoke) + 드롭다운(ExpandCollapse).
+    // IAccessibleControl — 메인 액션(Invoke) + 드롭다운(ExpandCollapse).
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(보조 메뉴).</summary>
     function  UIAPatterns: TUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
@@ -847,7 +847,7 @@ type
   ///   쓴다 — <b>새 코드에는 그쪽을 권한다</b>(모드가 상위 집합이다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSegmentedButton = class(TSCCustomControl, ISCAccessible)
+  TSegmentedButton = class(TSCCustomControl, IAccessibleControl)
   private
     FApplyingSize: Boolean;
     FImages: TSCImageList;
@@ -884,7 +884,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — UIA 탭(세그먼트 = 상호 배타 탭 집합) 노출.
+    // IAccessibleControl — UIA 탭(세그먼트 = 상호 배타 탭 집합) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -949,7 +949,7 @@ type
   ///   자동 배치됩니다(대상과 같은 <c>Parent</c> 여야 합니다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBadge = class(TSCCustomControl, ISCAccessible)
+  TBadge = class(TSCCustomControl, IAccessibleControl)
   private
     FApplyingSize: Boolean;
     FAttachCorner: TBadgeCorner;
@@ -1008,7 +1008,7 @@ type
     /// <summary>경계를 옮기고, 붙어 있는 대상이 있으면 그 모서리에 다시 맞춥니다.</summary>
     procedure SetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
 
-    // ISCAccessible — UIA 텍스트(캡션을 Name/Value 로 노출).
+    // IAccessibleControl — UIA 텍스트(캡션을 Name/Value 로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

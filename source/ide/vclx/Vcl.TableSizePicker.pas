@@ -58,7 +58,7 @@ type
   ///   다음 변경에서 되돌아가므로, 크기를 바꾸려면 행·열 수나 <see cref="CellSize"/> 를 바꾼다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TTableSizePicker = class(TSCCustomControl, ISCAccessible)
+  TTableSizePicker = class(TSCCustomControl, IAccessibleControl)
   private
     FCellSize: Integer;
     /// <summary>왼쪽 단추를 누른 채 끌고 있다 — 놓을 때 고른 것으로 친다.</summary>
@@ -115,7 +115,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
-    { ISCAccessible — 칸 하나하나를 요소로 낸다. 낭독기에서 「3 × 4 표」를 골라 실행할 수 있다. }
+    { IAccessibleControl — 칸 하나하나를 요소로 낸다. 낭독기에서 「3 × 4 표」를 골라 실행할 수 있다. }
     function  UIAElements: TUIAElements;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
     procedure UIAElementInvoke(const AId: Integer);

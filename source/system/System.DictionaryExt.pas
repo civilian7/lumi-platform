@@ -237,7 +237,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSCList<T> = class(TInterfacedObject, IList<T>)
+  TInterfacedList<T> = class(TInterfacedObject, IList<T>)
   private
     FItems: TList<T>;
   protected
@@ -276,7 +276,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSafeList<T> = class(TSCList<T>)
+  TSafeList<T> = class(TInterfacedList<T>)
   strict private
     LockObject: TObject;
   private
@@ -314,7 +314,7 @@ type
     function  ToArray: TArray<T>; override;
   end;
 
-  TSCObjectList<T: class> = class(TInterfacedObject, IList<T>)
+  TInterfacedObjectList<T: class> = class(TInterfacedObject, IList<T>)
   private
     FItems: TObjectList<T>;
   protected
@@ -357,7 +357,7 @@ type
     property Items[Index: Integer]: T read GetItem write SetItem; default;
   end;
 
-  TSafeObjectList<T: class> = class(TSCObjectList<T>, ILockable)
+  TSafeObjectList<T: class> = class(TInterfacedObjectList<T>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -421,7 +421,7 @@ type
     property Count: Integer read GetCount;
   end;
 
-  TSCSet<T> = class(TInterfacedObject, ISet<T>)
+  TInterfacedSet<T> = class(TInterfacedObject, ISet<T>)
   private
     FItems: THashSet<T>;
   protected
@@ -452,7 +452,7 @@ type
     property Count: Integer read GetCount;
   end;
 
-  TSafeSet<T> = class(TSCSet<T>, ILockable)
+  TSafeSet<T> = class(TInterfacedSet<T>, ILockable)
   strict private
     LockObject: TObject;
   private
@@ -921,77 +921,77 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCList<T>'}
+{$REGION 'TInterfacedList<T>'}
 
-constructor TSCList<T>.Create;
+constructor TInterfacedList<T>.Create;
 begin
   FItems := TList<T>.Create;
 end;
 
-destructor TSCList<T>.Destroy;
+destructor TInterfacedList<T>.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-procedure TSCList<T>.Add(const AValue: T);
+procedure TInterfacedList<T>.Add(const AValue: T);
 begin
   FItems.Add(AValue);
 end;
 
-procedure TSCList<T>.Clear;
+procedure TInterfacedList<T>.Clear;
 begin
   FItems.Clear;
 end;
 
-procedure TSCList<T>.Delete(const AIndex: Integer);
+procedure TInterfacedList<T>.Delete(const AIndex: Integer);
 begin
   FItems.Delete(AIndex);
 end;
 
-procedure TSCList<T>.ForEach(const AProc: TProc<T>);
+procedure TInterfacedList<T>.ForEach(const AProc: TProc<T>);
 begin
   for var LItem in FItems do
     AProc(LItem);
 end;
 
-function TSCList<T>.GetCount: Integer;
+function TInterfacedList<T>.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCList<T>.GetItem(Index: Integer): T;
+function TInterfacedList<T>.GetItem(Index: Integer): T;
 begin
   Result := FItems[Index];
 end;
 
-function TSCList<T>.IndexOf(const AValue: T): Integer;
+function TInterfacedList<T>.IndexOf(const AValue: T): Integer;
 begin
   Result := FItems.IndexOf(AValue);
 end;
 
-procedure TSCList<T>.Move(const ACurrIndex, ANewIndex: Integer);
+procedure TInterfacedList<T>.Move(const ACurrIndex, ANewIndex: Integer);
 begin
   FItems.Move(ACurrIndex, ANewIndex);
 end;
 
-class function TSCList<T>.New: IList<T>;
+class function TInterfacedList<T>.New: IList<T>;
 begin
-  Result := TSCList<T>.Create;
+  Result := TInterfacedList<T>.Create;
 end;
 
-procedure TSCList<T>.Remove(const AValue: T);
+procedure TInterfacedList<T>.Remove(const AValue: T);
 begin
   FItems.Remove(AValue);
 end;
 
-procedure TSCList<T>.SetItem(Index: Integer; const Value: T);
+procedure TInterfacedList<T>.SetItem(Index: Integer; const Value: T);
 begin
   FItems[Index] := Value;
 end;
 
-function TSCList<T>.ToArray: TArray<T>;
+function TInterfacedList<T>.ToArray: TArray<T>;
 begin
   Result := FItems.ToArray;
 end;
@@ -1142,77 +1142,77 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCObjectList<T>'}
+{$REGION 'TInterfacedObjectList<T>'}
 
-constructor TSCObjectList<T>.Create(const AOwnsObject: Boolean);
+constructor TInterfacedObjectList<T>.Create(const AOwnsObject: Boolean);
 begin
   FItems := TObjectList<T>.Create(AOwnsObject);
 end;
 
-destructor TSCObjectList<T>.Destroy;
+destructor TInterfacedObjectList<T>.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-procedure TSCObjectList<T>.Add(const AValue: T);
+procedure TInterfacedObjectList<T>.Add(const AValue: T);
 begin
   FItems.Add(AValue);
 end;
 
-procedure TSCObjectList<T>.Clear;
+procedure TInterfacedObjectList<T>.Clear;
 begin
   FItems.Clear;
 end;
 
-procedure TSCObjectList<T>.Delete(const AIndex: Integer);
+procedure TInterfacedObjectList<T>.Delete(const AIndex: Integer);
 begin
   FItems.Delete(AIndex);
 end;
 
-procedure TSCObjectList<T>.ForEach(const AProc: TProc<T>);
+procedure TInterfacedObjectList<T>.ForEach(const AProc: TProc<T>);
 begin
   for var LItem in FItems do
     AProc(LItem);
 end;
 
-function TSCObjectList<T>.GetCount: Integer;
+function TInterfacedObjectList<T>.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCObjectList<T>.GetItem(Index: Integer): T;
+function TInterfacedObjectList<T>.GetItem(Index: Integer): T;
 begin
   Result := FItems[Index];
 end;
 
-function TSCObjectList<T>.IndexOf(const AValue: T): Integer;
+function TInterfacedObjectList<T>.IndexOf(const AValue: T): Integer;
 begin
   Result := FItems.IndexOf(AValue);
 end;
 
-procedure TSCObjectList<T>.Move(const ACurrIndex, ANewIndex: Integer);
+procedure TInterfacedObjectList<T>.Move(const ACurrIndex, ANewIndex: Integer);
 begin
   FItems.Move(ACurrIndex, ANewIndex);
 end;
 
-class function TSCObjectList<T>.New(const AOwnsObject: Boolean): IList<T>;
+class function TInterfacedObjectList<T>.New(const AOwnsObject: Boolean): IList<T>;
 begin
-  Result := TSCObjectList<T>.Create(AOwnsObject);
+  Result := TInterfacedObjectList<T>.Create(AOwnsObject);
 end;
 
-procedure TSCObjectList<T>.Remove(const AValue: T);
+procedure TInterfacedObjectList<T>.Remove(const AValue: T);
 begin
   FItems.Remove(AValue);
 end;
 
-procedure TSCObjectList<T>.SetItem(Index: Integer; const Value: T);
+procedure TInterfacedObjectList<T>.SetItem(Index: Integer; const Value: T);
 begin
   FItems[Index] := Value;
 end;
 
-function TSCObjectList<T>.ToArray: TArray<T>;
+function TInterfacedObjectList<T>.ToArray: TArray<T>;
 begin
   Result := FItems.ToArray;
 end;
@@ -1364,62 +1364,62 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSet<T>'}
+{$REGION 'TInterfacedSet<T>'}
 
-constructor TSCSet<T>.Create;
+constructor TInterfacedSet<T>.Create;
 begin
   FItems := THashSet<T>.Create;
 end;
 
-destructor TSCSet<T>.Destroy;
+destructor TInterfacedSet<T>.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-function TSCSet<T>.Add(const AValue: T): Boolean;
+function TInterfacedSet<T>.Add(const AValue: T): Boolean;
 begin
   Result := FItems.Add(AValue);
 end;
 
-function TSCSet<T>.AddRange(const AValues: array of T): Boolean;
+function TInterfacedSet<T>.AddRange(const AValues: array of T): Boolean;
 begin
   Result := FItems.AddRange(AValues);
 end;
 
-procedure TSCSet<T>.Clear;
+procedure TInterfacedSet<T>.Clear;
 begin
   FItems.Clear;
 end;
 
-function TSCSet<T>.Delete(const AValue: T): Boolean;
+function TInterfacedSet<T>.Delete(const AValue: T): Boolean;
 begin
   Result := FItems.Remove(AValue);
 end;
 
-procedure TSCSet<T>.ForEach(const AProc: TProc<T>);
+procedure TInterfacedSet<T>.ForEach(const AProc: TProc<T>);
 begin
   for var LItem in FItems.ToArray do
     AProc(LItem);
 end;
 
-function TSCSet<T>.GetCount: Integer;
+function TInterfacedSet<T>.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-class function TSCSet<T>.New: ISet<T>;
+class function TInterfacedSet<T>.New: ISet<T>;
 begin
-  Result := TSCSet<T>.Create;
+  Result := TInterfacedSet<T>.Create;
 end;
 
-procedure TSCSet<T>.Remove(const AValue: T);
+procedure TInterfacedSet<T>.Remove(const AValue: T);
 begin
   FItems.Remove(AValue);
 end;
 
-function TSCSet<T>.ToArray: TArray<T>;
+function TInterfacedSet<T>.ToArray: TArray<T>;
 begin
   Result := FItems.ToArray;
 end;

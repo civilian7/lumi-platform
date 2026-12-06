@@ -70,7 +70,7 @@ type
 
   /// <summary>단축키 조합을 캡처해 문자열로 표시하는 입력 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TKeyCaptureEdit = class(TSCCustomControl, ISCAccessible)
+  TKeyCaptureEdit = class(TSCCustomControl, IAccessibleControl)
   private
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
     { 지우기 단추의 자리. 주의: <b>그릴 때 정해 놓고 누를 때 쓴다</b> — 폭이 밀도·DPI·배지
@@ -133,7 +133,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 단축키 캡처 입력(Value=Shortcut 문자열).
+    // IAccessibleControl — 단축키 캡처 입력(Value=Shortcut 문자열).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

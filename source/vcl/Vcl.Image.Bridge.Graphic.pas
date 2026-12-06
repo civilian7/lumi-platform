@@ -195,7 +195,7 @@ begin
     try
       LBmp.SaveToStream(LStream);
       LStream.Position := 0;
-      FImage := TSCImage.Create;
+      FImage := TImageData.Create;
       (FImage as IImage).LoadFromStream(LStream);
     finally
       LStream.Free;
@@ -230,7 +230,7 @@ end;
 
 procedure TImageGraphic.LoadFromStream(Stream: TStream);
 begin
-  FImage := TSCImage.Create;
+  FImage := TImageData.Create;
   (FImage as IImage).LoadFromStream(Stream);
   InvalidateBitmap;
   Changed(Self);
@@ -261,7 +261,7 @@ end;
 
 procedure TImageGraphic.LoadFromFile(const Filename: string);
 begin
-  FImage := TSCImage.FromFile(Filename);
+  FImage := TImageData.FromFile(Filename);
   InvalidateBitmap;
   Changed(Self);
 end;

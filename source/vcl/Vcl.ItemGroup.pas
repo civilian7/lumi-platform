@@ -35,7 +35,7 @@ type
   ///   TRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   ///   테두리(ShowBorder/BorderColor/CornerRadius)는 base 에서 관리합니다.
   /// </summary>
-  TCustomItemGroup = class(TCustomContainer, ISCAccessible, IErrorState, IValidatable)
+  TCustomItemGroup = class(TCustomContainer, IAccessibleControl, IErrorState, IValidatable)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -89,7 +89,7 @@ type
   protected
     { ActivateItem 직전의 포커스 항목 — 파생이 「바뀌었는가」를 가린다(라디오의 같은 항목 재클릭). }
     FPrevIndex: Integer;
-    { ISCAccessible — 라디오 그룹은 <b>자식 컨트롤 없이</b> 항목을 직접 그리므로, 각 항목을
+    { IAccessibleControl — 라디오 그룹은 <b>자식 컨트롤 없이</b> 항목을 직접 그리므로, 각 항목을
       UIA 요소(urRadioButton + SelectionItem)로 노출해야 스크린 리더가 선택지를 읽을 수 있다.
       주의: 이것이 없으면 TCustomContainer 의 기본 urGroup 으로만 보이고
         <b>항목이 하나도 노출되지 않는다</b>. }
@@ -323,7 +323,7 @@ end;
 
 function TCustomItemGroup.GetItemClass: TCollectionItemClass;
 begin
-  Result := TSCItem;
+  Result := TItem;
 end;
 
 function TCustomItemGroup.GetItemEnabled(AIndex: Integer): Boolean;

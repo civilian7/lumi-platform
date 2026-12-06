@@ -339,7 +339,7 @@ type
   /// <remarks>
   ///   <c>Vcl.ControlBase</c> 가 메뉴 유닛을 끌어오지 않도록 이 작은 계약만 둔다.
   /// </remarks>
-  ISCContextMenu = interface
+  IControlContextMenu = interface
     ['{7B2E4C1A-93D5-4F0E-A8C6-2D1B5E9F4A73}']
     /// <summary>컨트롤 <paramref name="AControl"/> 의 메뉴로 화면 좌표 <paramref name="AScreenPt"/> 에 띄운다.</summary>
     procedure PopupContext(AControl: TControl; const AScreenPt: TPoint);
@@ -499,7 +499,7 @@ type
     procedure DoContextPopup(AMousePos: TPoint; var AHandled: Boolean); override;
     /// <summary><see cref="ContextMenu"/> 가 해제되면 참조를 끊는다.</summary>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="ISCContextMenu"/> 를 구현하지 않으면 예외.</summary>
+    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="IControlContextMenu"/> 를 구현하지 않으면 예외.</summary>
     procedure SetContextMenu(AValue: TComponent);
     /// <summary>
     ///   글꼴이 생성자가 세운 SC 화면 글꼴과 다를 때만 <c>.dfm</c> 에 쓴다. 크기는 생성자 사슬이
@@ -1489,7 +1489,7 @@ type
     property ParentShowHint stored IsSCParentShowHintStored nodefault;
     property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
@@ -1559,7 +1559,7 @@ type
     procedure DoContextPopup(AMousePos: TPoint; var AHandled: Boolean); override;
     /// <summary><see cref="ContextMenu"/> 가 해제되면 참조를 끊는다.</summary>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="ISCContextMenu"/> 를 구현하지 않으면 예외.</summary>
+    /// <summary><see cref="ContextMenu"/> 의 쓰기 — <see cref="IControlContextMenu"/> 를 구현하지 않으면 예외.</summary>
     procedure SetContextMenu(AValue: TComponent);
     /// <summary>글꼴이 생성자가 세운 SC 화면 글꼴과 다를 때만 <c>.dfm</c> 에 쓴다.</summary>
     function IsSCFontStored: Boolean;
@@ -1774,7 +1774,7 @@ type
     property ParentShowHint;
     property PopupMenu;
     /// <summary>
-    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="ISCContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
+    ///   우클릭·Shift+F10·앱 키로 띄울 SC 메뉴(<see cref="IControlContextMenu"/> 를 구현한 컴포넌트, 보통 <c>TPopupMenu</c>).
     /// </summary>
     /// <remarks>
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
@@ -2300,7 +2300,7 @@ type
   end;
 
 resourcestring
-  SBaseContextMenuUnsupportedFormat = '%s 은(는) 컨텍스트 메뉴로 쓸 수 없습니다 — ISCContextMenu 를 구현하지 않습니다';
+  SBaseContextMenuUnsupportedFormat = '%s 은(는) 컨텍스트 메뉴로 쓸 수 없습니다 — IControlContextMenu 를 구현하지 않습니다';
   SBaseDesign_Front = '앞으로';
   SBaseDesign_Back = '뒤로';
   SBaseDesign_Delete = '삭제';
@@ -4403,11 +4403,11 @@ end;
 
 function SCShowContextMenu(AControl: TControl; AMenu: TComponent; const AMousePos: TPoint): Boolean;
 var
-  LMenu: ISCContextMenu;
+  LMenu: IControlContextMenu;
   LPt: TPoint;
 begin
   Result := False;
-  if (AControl = nil) or not Supports(AMenu, ISCContextMenu, LMenu) then
+  if (AControl = nil) or not Supports(AMenu, IControlContextMenu, LMenu) then
   begin
     Exit;
   end;
@@ -4449,7 +4449,7 @@ begin
   end;
 
   { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
-  if not AHandled and Supports(PopupMenu, ISCContextMenu) and not (csDesigning in ComponentState) then
+  if not AHandled and Supports(PopupMenu, IControlContextMenu) and not (csDesigning in ComponentState) then
   begin
     AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
   end;
@@ -4472,7 +4472,7 @@ begin
     Exit;
   end;
 
-  if (AValue <> nil) and not Supports(AValue, ISCContextMenu) then
+  if (AValue <> nil) and not Supports(AValue, IControlContextMenu) then
   begin
     raise EInvalidOperation.CreateFmt(SRes(@SBaseContextMenuUnsupportedFormat), [AValue.Name]);
   end;
@@ -5427,7 +5427,7 @@ begin
   end;
 
   { 델파이처럼 PopupMenu 에 건 SC 메뉴(TPopupMenu)도 띄운다 — ContextMenu 가 비어 있을 때. }
-  if not AHandled and Supports(PopupMenu, ISCContextMenu) and not (csDesigning in ComponentState) then
+  if not AHandled and Supports(PopupMenu, IControlContextMenu) and not (csDesigning in ComponentState) then
   begin
     AHandled := SCShowContextMenu(Self, PopupMenu, AMousePos);
   end;
@@ -5450,7 +5450,7 @@ begin
     Exit;
   end;
 
-  if (AValue <> nil) and not Supports(AValue, ISCContextMenu) then
+  if (AValue <> nil) and not Supports(AValue, IControlContextMenu) then
   begin
     raise EInvalidOperation.CreateFmt(SRes(@SBaseContextMenuUnsupportedFormat), [AValue.Name]);
   end;

@@ -41,7 +41,7 @@ type
   /// <summary>
   ///   그리드 컬럼 필터 팝업의 리스트 영역 (D2D 렌더링).
   /// </summary>
-  TGridFilterContent = class(TSCCustomControl, ISCAccessible)
+  TGridFilterContent = class(TSCCustomControl, IAccessibleControl)
   private
     const
       { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다).
@@ -104,7 +104,7 @@ type
     /// <summary>검색과 스크롤을 초기화하고, 대상 컬럼의 값 목록을 제외 값만 체크 해제된 상태로 채운다.</summary>
     procedure LoadValues(ACol: Integer; const AValues: TArray<string>; const AExcluded: TArray<string>);
 
-    // ISCAccessible — UIA 체크리스트(urList + 값 항목 urCheckBox). 항목 Toggle=체크 전환.
+    // IAccessibleControl — UIA 체크리스트(urList + 값 항목 urCheckBox). 항목 Toggle=체크 전환.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -139,7 +139,7 @@ type
   /// <summary>
   ///   필터 팝업 푸터 (alBottom, 버튼 영역).
   /// </summary>
-  TGridFilterFooter = class(TSCCustomControl, ISCAccessible)
+  TGridFilterFooter = class(TSCCustomControl, IAccessibleControl)
   private
     const
       { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }
@@ -172,7 +172,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
 
-    // ISCAccessible — 푸터 자체는 urPane(버튼 그룹), 버튼 3종은 직접렌더라 UIAElements 로 노출
+    // IAccessibleControl — 푸터 자체는 urPane(버튼 그룹), 버튼 3종은 직접렌더라 UIAElements 로 노출
     // (urButton/[upInvoke]). BtnAtX 히트테스트와 동일한 Id 체계(1=초기화, 2=적용, 3=취소).
     function  UIARole: TUIARole;
     function  UIAName: string;

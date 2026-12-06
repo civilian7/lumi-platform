@@ -25,7 +25,7 @@ uses
   Vcl.ControlBase,
   Vcl.ScrollControl,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 접근성 계약 }
+  Vcl.Color;   { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -106,7 +106,7 @@ type
   ///   말로 옮긴 것이라, 이것이 없으면 낭독기에는 이름만 남고 <b>간트가 아니게 된다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TGantt = class(TScrollControl, IPrintable, ISCAccessible)
+  TGantt = class(TScrollControl, IPrintable, IAccessibleControl)
   private
     FDayWidth: Integer;
     FRowHeight: Integer;
@@ -197,7 +197,7 @@ type
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
-    { ISCAccessible — 작업 목록(Selection FragmentRoot + 작업 프래그먼트). }
+    { IAccessibleControl — 작업 목록(Selection FragmentRoot + 작업 프래그먼트). }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1192,7 +1192,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TGantt — ISCAccessible'}
+{$REGION 'TGantt — IAccessibleControl'}
 
 function TGantt.UIARole: TUIARole;
 begin

@@ -47,7 +47,7 @@ type
   ///   필요하면 <see cref="Stop"/> 을 부르세요 — 파형은 그대로 남고 타이머만 멈춥니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TWaveProgressBar = class(TSCCustomControl, ISCAccessible)
+  TWaveProgressBar = class(TSCCustomControl, IAccessibleControl)
   private
     FAmplitude: Integer;
     FAnimated: Boolean;
@@ -139,7 +139,7 @@ type
     /// </remarks>
     procedure Reset;
 
-    // ISCAccessible — 진행바는 UIA RangeValue 패턴만 지원(읽기 전용).
+    // IAccessibleControl — 진행바는 UIA RangeValue 패턴만 지원(읽기 전용).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

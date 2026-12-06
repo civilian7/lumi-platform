@@ -3,12 +3,12 @@
 /// </summary>
 /// <remarks>
 ///   <code>
-///   var SW := TSCStopWatch.Start;
+///   var SW := TStopWatchExt.Start;
 ///   // ... 작업 ...
 ///   ODS('elapsed: %d ms', [SW.ElapsedMs]);
 ///
 ///   // 구간별 측정 — 시작 · 구간1 · 구간2 · … · 종료
-///   var SW := TSCStopWatch.Start('SQL');
+///   var SW := TStopWatchExt.Start('SQL');
 ///   DoQuery;
 ///   SW.Lap('QueryResult');   // → '[SQL] QueryResult: 123.4 ms'
 ///   DoCount;
@@ -24,7 +24,7 @@
 ///
 ///   주의: <b><c>Lap</c> 은 찍고 <u>지나가지 않는다</u> — 모아 둔다.</b> 구간이 로그에만
 ///   흩어지면 「어느 구간이 제일 긴가」를 답하려고 로그를 되파싱하게 된다.
-///   <see cref="TSCStopWatch.Report"/> 가 모은 것을 정렬해 낸다.
+///   <see cref="TStopWatchExt.Report"/> 가 모은 것을 정렬해 낸다.
 /// </remarks>
 unit System.StopWatch;
 
@@ -47,7 +47,7 @@ type
   TStopWatchLaps = TArray<TStopWatchLap>;
 
   /// <summary>고해상도 카운터로 전체 경과 시간과 구간별 소요 시간을 측정하고 구간 기록을 모으는 레코드.</summary>
-  TSCStopWatch = record
+  TStopWatchExt = record
   private
     FLapTick: Int64;
     FLaps: TStopWatchLaps;
@@ -60,10 +60,10 @@ type
     procedure Emit(const AText: string);
   public
     /// <summary>타이머 시작. 태그 없음.</summary>
-    class function Start: TSCStopWatch; overload; static;
+    class function Start: TStopWatchExt; overload; static;
 
     /// <summary>타이머 시작. 태그 지정(<c>Lap</c>·<c>Total</c> 로그의 접두어).</summary>
-    class function Start(const ATag: string): TSCStopWatch; overload; static;
+    class function Start(const ATag: string): TStopWatchExt; overload; static;
 
     /// <summary>시작부터 경과 시간 (ms).</summary>
     /// <remarks>주의: 정수라 1 ms 미만은 0 이 된다 — 짧은 구간은 <see cref="ElapsedUs"/> 로 본다.</remarks>
@@ -136,8 +136,8 @@ var
   { QueryPerformanceFrequency 는 부팅 뒤 바뀌지 않는다 — 한 번만 묻는다. }
   GFreq: Int64 = 0;
 
-{$REGION 'TSCStopWatch'}
-class function TSCStopWatch.Freq: Int64;
+{$REGION 'TStopWatchExt'}
+class function TStopWatchExt.Freq: Int64;
 begin
   if GFreq = 0 then
   begin
@@ -150,30 +150,30 @@ begin
   Result := GFreq;
 end;
 
-class function TSCStopWatch.Now64: Int64;
+class function TStopWatchExt.Now64: Int64;
 begin
   QueryPerformanceCounter(Result);
 end;
 
-function TSCStopWatch.ToMicros(ATicks: Int64): Int64;
+function TStopWatchExt.ToMicros(ATicks: Int64): Int64;
 begin
   { 주의: 몫과 나머지를 나눠 셈한다 — 통째로 먼저 곱하면 10MHz 카운터에서 약 10.7일 뒤 Int64 가 넘쳐 음수가 됐고,
     나누기를 먼저 하면 1초 미만이 전부 0 이 된다. }
   Result := (ATicks div Freq) * 1000000 + (ATicks mod Freq) * 1000000 div Freq;
 end;
 
-procedure TSCStopWatch.Emit(const AText: string);
+procedure TStopWatchExt.Emit(const AText: string);
 begin
   ODS(AText);
   TLog.Instance.Debug(AText, System.StrUtils.IfThen(FTag <> '', FTag, 'PERF'));
 end;
 
-class function TSCStopWatch.Start: TSCStopWatch;
+class function TStopWatchExt.Start: TStopWatchExt;
 begin
-  Result := TSCStopWatch.Start('');
+  Result := TStopWatchExt.Start('');
 end;
 
-class function TSCStopWatch.Start(const ATag: string): TSCStopWatch;
+class function TStopWatchExt.Start(const ATag: string): TStopWatchExt;
 begin
   Result.FStartTick := Now64;
   Result.FLapTick := Result.FStartTick;
@@ -182,22 +182,22 @@ begin
   Result.FLaps := nil;
 end;
 
-function TSCStopWatch.ElapsedUs: Int64;
+function TStopWatchExt.ElapsedUs: Int64;
 begin
   Result := ToMicros(Now64 - FStartTick);
 end;
 
-function TSCStopWatch.ElapsedMs: Int64;
+function TStopWatchExt.ElapsedMs: Int64;
 begin
   Result := ElapsedUs div 1000;
 end;
 
-function TSCStopWatch.ElapsedMilliseconds: Int64;
+function TStopWatchExt.ElapsedMilliseconds: Int64;
 begin
   Result := ElapsedMs;
 end;
 
-procedure TSCStopWatch.Reset;
+procedure TStopWatchExt.Reset;
 begin
   FStartTick := Now64;
   FLapTick := FStartTick;
@@ -205,19 +205,19 @@ begin
   FLaps := nil;
 end;
 
-function TSCStopWatch.LapUs: Int64;
+function TStopWatchExt.LapUs: Int64;
 begin
   var LNow := Now64;
   Result := ToMicros(LNow - FLapTick);
   FLapTick := LNow;
 end;
 
-function TSCStopWatch.LapMs: Int64;
+function TStopWatchExt.LapMs: Int64;
 begin
   Result := LapUs div 1000;
 end;
 
-procedure TSCStopWatch.Mark(const ALabel: string);
+procedure TStopWatchExt.Mark(const ALabel: string);
 begin
   var LUs := LapUs;
 
@@ -228,7 +228,7 @@ begin
   FLaps := FLaps + [LRec];
 end;
 
-procedure TSCStopWatch.Lap(const ALabel: string);
+procedure TStopWatchExt.Lap(const ALabel: string);
 begin
   { Mark 가 구간 시점을 갱신하므로 여기서 다시 재지 않는다 — 두 번 재면 둘째가 0 이 된다. }
   Mark(ALabel);
@@ -244,7 +244,7 @@ begin
   end;
 end;
 
-procedure TSCStopWatch.Lap(const ALabel, AExtra: string);
+procedure TStopWatchExt.Lap(const ALabel, AExtra: string);
 begin
   Mark(ALabel);
   var LUs := FLaps[High(FLaps)].Micros;
@@ -259,12 +259,12 @@ begin
   end;
 end;
 
-procedure TSCStopWatch.Total;
+procedure TStopWatchExt.Total;
 begin
   Total('Total');
 end;
 
-procedure TSCStopWatch.Total(const ALabel: string);
+procedure TStopWatchExt.Total(const ALabel: string);
 begin
   var LUs := ElapsedUs;
 
@@ -278,7 +278,7 @@ begin
   end;
 end;
 
-procedure TSCStopWatch.Report(ATopN: Integer);
+procedure TStopWatchExt.Report(ATopN: Integer);
 begin
   if Length(FLaps) = 0 then
   begin

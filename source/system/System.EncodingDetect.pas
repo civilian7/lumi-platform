@@ -16,7 +16,7 @@ type
   /// <summary>
   ///   인코딩 감지(클래스 메서드 전용).
   /// </summary>
-  TSCEncoding = class
+  TEncodingDetector = class
   public
     /// <summary>
     ///   감지 후 BOM 건너뛰고 문자열로 디코드.
@@ -64,9 +64,9 @@ uses
   System.IOUtils;
 {$ENDREGION}
 
-{$REGION 'TSCEncoding'}
+{$REGION 'TEncodingDetector'}
 
-class function TSCEncoding.IsValidUtf8(const ABytes: TBytes;
+class function TEncodingDetector.IsValidUtf8(const ABytes: TBytes;
   AAllowTruncatedTail: Boolean): Boolean;
 var
   LN: Integer;
@@ -334,7 +334,7 @@ var
   GUtf32LE: TEncoding;
   GUtf32BE: TEncoding;
 
-class function TSCEncoding.DetectWithBomLength(const ABytes: TBytes; out ABomLength: Integer): TEncoding;
+class function TEncodingDetector.DetectWithBomLength(const ABytes: TBytes; out ABomLength: Integer): TEncoding;
 begin
   var LN := System.Length(ABytes);
   { 주의: UTF-32 를 UTF-16 보다 먼저 본다 — UTF-32 LE 의 BOM(FF FE 00 00)은 UTF-16 LE 의 BOM(FF FE)으로 시작해,
@@ -376,14 +376,14 @@ begin
     Result := TEncoding.ANSI;
 end;
 
-class function TSCEncoding.Detect(const ABytes: TBytes): TEncoding;
+class function TEncodingDetector.Detect(const ABytes: TBytes): TEncoding;
 var
   LBom: Integer;
 begin
   Result := DetectWithBomLength(ABytes, LBom);
 end;
 
-class function TSCEncoding.HasBom(const ABytes: TBytes; out AEncoding: TEncoding): Boolean;
+class function TEncodingDetector.HasBom(const ABytes: TBytes; out AEncoding: TEncoding): Boolean;
 var
   LBom: Integer;
 begin
@@ -391,7 +391,7 @@ begin
   Result := LBom > 0;
 end;
 
-class function TSCEncoding.DecodeToString(const ABytes: TBytes): string;
+class function TEncodingDetector.DecodeToString(const ABytes: TBytes): string;
 var
   LBom: Integer;
   LEnc: TEncoding;
@@ -400,12 +400,12 @@ begin
   Result := LEnc.GetString(ABytes, LBom, System.Length(ABytes) - LBom);
 end;
 
-class function TSCEncoding.ReadFileAsString(const AFileName: string): string;
+class function TEncodingDetector.ReadFileAsString(const AFileName: string): string;
 begin
   Result := DecodeToString(TFile.ReadAllBytes(AFileName));
 end;
 
-class function TSCEncoding.JsStringEscape(const S: string): string;
+class function TEncodingDetector.JsStringEscape(const S: string): string;
 begin
   var LSB := TStringBuilder.Create(System.Length(S) + 16);
   try

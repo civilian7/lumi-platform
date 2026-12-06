@@ -215,7 +215,7 @@ type
   ///   캡션바. 메뉴 버튼 + 동적 커스텀 버튼 + 시스템 버튼(최소/최대/닫기).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TCaptionBar = class(TSCCustomControl, ISCAccessible)
+  TCaptionBar = class(TSCCustomControl, IAccessibleControl)
   private
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
       (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
@@ -267,7 +267,7 @@ type
     procedure Resize; override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — 캡션 바(시스템/커스텀 버튼 컨테이너)를 UIA TitleBar 로 노출.
+    // IAccessibleControl — 캡션 바(시스템/커스텀 버튼 컨테이너)를 UIA TitleBar 로 노출.
     // 시스템/커스텀 버튼(FBtnMenu/FBtnMinimize/... 및 FCustomButtons)은 자체 HWND TSCCaptionButton
     // 컨트롤이라 개별 UIA 요소로 자동 노출된다. 직접 렌더되는 호스트 버튼(FHostButtons) 항목의
     // UIA 노출은 백로그.

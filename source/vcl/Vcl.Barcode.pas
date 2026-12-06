@@ -58,7 +58,7 @@ type
   ///   사유가 텍스트로 표시된다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBarcode = class(TSCCustomControl, ISCAccessible, IPrintable)
+  TBarcode = class(TSCCustomControl, IAccessibleControl, IPrintable)
   private
     FAngle: TSCBarcodeAngle;
     FAztec: TSCBarcodeAztecSettings;
@@ -228,7 +228,7 @@ type
     /// <summary>한 페이지를 그립니다. 반드시 <c>PreparePrint</c> 뒤에 호출됩니다.</summary>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
-    // ISCAccessible — 그림이지만 값을 가진다(Data 를 읽어 준다).
+    // IAccessibleControl — 그림이지만 값을 가진다(Data 를 읽어 준다).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

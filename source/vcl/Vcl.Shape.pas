@@ -61,7 +61,7 @@ type
   ///   Fill+Stroke를 D2D로 렌더링합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TShape = class(TSCCustomControl, ISCAccessible)
+  TShape = class(TSCCustomControl, IAccessibleControl)
   private
     FShape: TShapeKind;
     FFillColor: TColor;
@@ -88,7 +88,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — UIA 장식용 Pane(도형은 상호작용 요소가 아님).
+    // IAccessibleControl — UIA 장식용 Pane(도형은 상호작용 요소가 아님).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

@@ -47,7 +47,7 @@ type
   ///   팝업 내부에서 실제 D2D 렌더링·마우스 처리를 담당하는 윈도우 자식 컨트롤.
   ///   행 선택 시 OnPick 콜백으로 소유 팝업에 알린다.
   /// </summary>
-  TSelectorContent = class(TSCCustomControl, ISCAccessible)
+  TSelectorContent = class(TSCCustomControl, IAccessibleControl)
   strict private
     const
       { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다). }
@@ -115,7 +115,7 @@ type
     /// <summary>주어진 인덱스의 행 모델을 반환한다.</summary>
     function  RowAt(AIndex: Integer): TSelectorRow;
 
-    // ISCAccessible — UIA 셀렉터 목록(urList + 테마/언어/액션 항목 urListItem). 항목 Invoke/Select=적용.
+    // IAccessibleControl — UIA 셀렉터 목록(urList + 테마/언어/액션 항목 urListItem). 항목 Invoke/Select=적용.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

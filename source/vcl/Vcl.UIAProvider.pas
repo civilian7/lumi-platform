@@ -4,7 +4,7 @@
 // COM 브리지(IRawElementProviderSimple/Fragment/FragmentRoot)를 통해 SC 커스텀
 // 컨트롤을 Windows UI Automation 트리에 노출한다.
 //
-// - ISCAccessible: 컨트롤이 자신의 UIA 시맨틱(역할·이름·값·패턴 등)을 제공하기 위해
+// - IAccessibleControl: 컨트롤이 자신의 UIA 시맨틱(역할·이름·값·패턴 등)을 제공하기 위해
 //   구현하는 opt-in 인터페이스.
 // - TUIAProvider: WM_GETOBJECT 응답용 루트 프로바이더(단일 요소 = 자식 없음).
 //   WM_GETOBJECT 처리는 소비자(Vcl.ControlBase.TSCCustomControl.WMGetObject)가 인라인으로 수행한다.
@@ -162,7 +162,7 @@ type
 
   /// <summary>
   /// RangeValue 패턴(IRangeValueProvider)에 필요한 값 묶음. 인터페이스 비대화를 막기 위해
-  /// 값·최소·최대·증분을 레코드 하나로 묶어 <see cref="ISCAccessible.UIARange"/> 로 반환한다.
+  /// 값·최소·최대·증분을 레코드 하나로 묶어 <see cref="IAccessibleControl.UIARange"/> 로 반환한다.
   /// RangeValue 패턴을 지원하지 않는 컨트롤은 기본값(Default(TUIARange), 전부 0/True)을
   /// 반환하면 되고, 실제로는 <see cref="TUIAPatterns"/> 에 upRangeValue 가 없으면
   /// GetPatternProvider 가 조회 자체를 생략한다.
@@ -178,7 +178,7 @@ type
 
   /// <summary>
   /// 컨트롤이 UIA AutomationId 를 직접 제공할 때 구현하는 경량 opt-in 인터페이스.
-  /// <see cref="ISCAccessible"/> 를 넓히지 않고 따로 둔 이유: 그 인터페이스는 구현 컨트롤이
+  /// <see cref="IAccessibleControl"/> 를 넓히지 않고 따로 둔 이유: 그 인터페이스는 구현 컨트롤이
   /// 70종을 넘어 계약을 확장하면 전부 수정해야 한다. 프로바이더는 <c>Supports</c> 로 선택적으로
   /// 조회하며, 미구현(또는 빈 값)이면 컴포넌트 <c>Name</c> 으로 폴백한다.
   /// </summary>
@@ -215,7 +215,7 @@ type
   ///   컨트롤이 UIA <c>AccessKey</c>(예: <c>Alt+C</c>)를 알릴 때 구현하는 opt-in 인터페이스.
   /// </summary>
   /// <remarks>
-  ///   <see cref="ISCAccessible"/> 를 넓히지 않고 따로 둔 이유는 <see cref="IUIAAutomationId"/> 와 같다.
+  ///   <see cref="IAccessibleControl"/> 를 넓히지 않고 따로 둔 이유는 <see cref="IUIAAutomationId"/> 와 같다.
   ///   값은 대개 <see cref="SCUIACaptionAccessKey"/> 로 만든다.
   /// </remarks>
   IUIAAccessKey = interface
@@ -229,7 +229,7 @@ type
   /// 컨트롤이 이 인터페이스를 구현하면 TUIAProvider 가 이를 통해 역할·이름·값·패턴을
   /// 조회하고, 미구현 시에는 기본 폴백(Hint/Name, urPane)을 사용한다.
   /// </summary>
-  ISCAccessible = interface
+  IAccessibleControl = interface
     ['{66B79D45-0720-40F4-912D-13C43E0EA52B}']
     /// <summary>컨트롤의 UIA 역할(ControlType 매핑 소스).</summary>
     function  UIARole: TUIARole;
@@ -289,7 +289,7 @@ type
   end;
 
   /// <summary>
-  /// 다중 선택을 지원하는 리스트형 컨트롤이 <see cref="ISCAccessible"/> 과 함께 선택적으로
+  /// 다중 선택을 지원하는 리스트형 컨트롤이 <see cref="IAccessibleControl"/> 과 함께 선택적으로
   /// 구현하는 확장 인터페이스. SelectionPattern 의 CanSelectMultiple 이 이 인터페이스
   /// 구현 여부(Supports)로 실제 값을 반영한다. 미구현 컨트롤은 기존처럼 False 로 보고된다.
   /// </summary>
@@ -300,7 +300,7 @@ type
   end;
 
   /// <summary>
-  ///   선택 상태를 <b>뷰포트와 무관하게</b> 보고하는 컨트롤이 <see cref="ISCAccessible"/> 와
+  ///   선택 상태를 <b>뷰포트와 무관하게</b> 보고하는 컨트롤이 <see cref="IAccessibleControl"/> 와
   ///   함께 선택적으로 구현하는 확장 인터페이스.
   /// </summary>
   /// <remarks>
@@ -328,7 +328,7 @@ type
   end;
 
   /// <summary>
-  /// 그리드형 컨트롤이 <see cref="ISCAccessible"/> 과 함께 선택적으로 구현하는 확장 인터페이스.
+  /// 그리드형 컨트롤이 <see cref="IAccessibleControl"/> 과 함께 선택적으로 구현하는 확장 인터페이스.
   /// IGridProvider 의 행/열 개수를 <b>컨트롤의 실제 총 개수</b>로 보고하고, 화면 밖 셀을
   /// 실체화(스크롤)하는 경로를 제공한다.
   /// </summary>
@@ -349,7 +349,7 @@ type
   end;
 
   /// <summary>
-  /// 스크롤 가능한 컨트롤이 <see cref="ISCAccessible"/> 과 함께 선택적으로 구현하는 확장 인터페이스
+  /// 스크롤 가능한 컨트롤이 <see cref="IAccessibleControl"/> 과 함께 선택적으로 구현하는 확장 인터페이스
   /// (Scroll 패턴 = IScrollProvider, ScrollItem 패턴 = IScrollItemProvider 의 소스).
   /// </summary>
   /// <remarks>
@@ -374,7 +374,7 @@ type
   end;
 
   /// <summary>
-  /// 내부 논리 요소(셀·항목)에 <b>키보드 포커스</b>를 옮길 수 있는 컨트롤이 <see cref="ISCAccessible"/> 과
+  /// 내부 논리 요소(셀·항목)에 <b>키보드 포커스</b>를 옮길 수 있는 컨트롤이 <see cref="IAccessibleControl"/> 과
   /// 함께 선택적으로 구현하는 확장 인터페이스(IRawElementProviderFragment.SetFocus 의 요소 버전).
   /// </summary>
   /// <remarks>
@@ -391,7 +391,7 @@ type
 
   /// <summary>
   /// 내부 논리 요소(셀·행·항목)의 <b>선택 집합을 실제로 가감</b>할 수 있는 컨트롤이
-  /// <see cref="ISCAccessible"/> 과 함께 선택적으로 구현하는 확장 인터페이스
+  /// <see cref="IAccessibleControl"/> 과 함께 선택적으로 구현하는 확장 인터페이스
   /// (SelectionItemPattern 의 AddToSelection / RemoveFromSelection).
   /// </summary>
   /// <remarks>
@@ -447,7 +447,7 @@ type
   /// <summary>
   /// WM_GETOBJECT 응답으로 반환되는 SC 컨트롤 루트 UIA 프로바이더.
   /// IRawElementProviderSimple/Fragment/FragmentRoot 3종을 구현하며, 단일요소 컨트롤은
-  /// 자식 없는 루트로, 복합 컨트롤(ISCAccessible.UIAElements 비어있지 않음)은 그리드
+  /// 자식 없는 루트로, 복합 컨트롤(IAccessibleControl.UIAElements 비어있지 않음)은 그리드
   /// FragmentRoot(IGridProvider) + 온디맨드 셀 프래그먼트 트리로 동작한다.
   /// </summary>
   /// <remarks>
@@ -470,7 +470,7 @@ type
     FSnapshotValid: Boolean;
     { 캐시를 버리라는 표식(interlocked 0/1) — UIA 스레드가 세우고 메인 스레드가 거둔다. }
     FSnapshotStale: Integer;
-    function  Acc(out AAcc: ISCAccessible): Boolean;
+    function  Acc(out AAcc: IAccessibleControl): Boolean;
     function  RootAutomationId: string;
     function  RootName: string;
     function  RootRole: TUIARole;
@@ -917,7 +917,7 @@ type
 const
   /// <summary>
   ///   HWND 없는 자식 컨트롤(그래픽 컨트롤 — 라벨 등)을 프래그먼트로 노출할 때 부여하는 Id 의 시작값.
-  ///   컨트롤이 <see cref="ISCAccessible.UIAElements"/> 로 내보내는 자체 요소 Id 와 충돌하지 않도록
+  ///   컨트롤이 <see cref="IAccessibleControl.UIAElements"/> 로 내보내는 자체 요소 Id 와 충돌하지 않도록
   ///   충분히 큰 값으로 띄운다. 컨트롤 구현자는 요소 Id 를 이 값 미만으로 유지해야 한다.
   /// </summary>
   SC_UIA_GRAPHIC_CHILD_ID_BASE = $10000000;
@@ -959,7 +959,7 @@ function SCUIAEmitAll(ACount: Integer): Boolean;
 ///   주의: 두 곳이 같은 답을 얻어야 해서 여기(계약이 있는 자리)에 둔다 — 폼을 소리로 읽는
 ///   쪽과 JSON 으로 내주는 쪽이 갈리면, 같은 화면인데 <b>듣는 값과 보내는 값이 달라진다</b>.
 /// </remarks>
-function SCUIAReadValue(const AAcc: ISCAccessible): string;
+function SCUIAReadValue(const AAcc: IAccessibleControl): string;
 
 /// <summary>그 역할이 <b>장식</b>인지(구분선처럼 고를 수도 읽을 수도 없는 것).</summary>
 /// <param name="ARole">판정할 역할.</param>
@@ -1317,7 +1317,7 @@ begin
   Result := ARole = urSeparator;
 end;
 
-function SCUIAReadValue(const AAcc: ISCAccessible): string;
+function SCUIAReadValue(const AAcc: IAccessibleControl): string;
 begin
   Result := '';
   if not Assigned(AAcc) then
@@ -1389,9 +1389,9 @@ begin
   FControl := AControl;
 end;
 
-function TUIAProvider.Acc(out AAcc: ISCAccessible): Boolean;
+function TUIAProvider.Acc(out AAcc: IAccessibleControl): Boolean;
 begin
-  Result := Supports(FControl, ISCAccessible, AAcc);
+  Result := Supports(FControl, IAccessibleControl, AAcc);
 end;
 
 function TUIAProvider.ElementProviderFromPoint(x: Double; y: Double;
@@ -1529,7 +1529,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -1564,7 +1564,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -1763,7 +1763,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -1884,7 +1884,7 @@ end;
 
 function TUIAProvider.RootName: string;
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
   var LSelf := '';
   if Acc(LAcc) then
@@ -1926,7 +1926,7 @@ end;
 
 function TUIAProvider.RootRole: TUIARole;
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
   if Acc(LAcc) then
   begin
@@ -1992,7 +1992,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2024,7 +2024,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2059,7 +2059,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2098,7 +2098,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2126,7 +2126,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2161,7 +2161,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2192,7 +2192,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2223,7 +2223,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2254,7 +2254,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2285,7 +2285,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2326,7 +2326,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2381,7 +2381,7 @@ end;
 ///   창 없이 <b>부모의 프래그먼트</b>로 노출한다.</para>
 ///
 ///   <para><b>타입이 아니라 창 유무로 판별하는 이유.</b> 이 유닛은 <c>Vcl.ControlBase</c> 를 uses 할 수 없다
-///   (그쪽이 <c>ISCAccessible</c> 을 쓰므로 순환). 그래서 <c>TSCGraphicControl</c> 을 직접 참조하지
+///   (그쪽이 <c>IAccessibleControl</c> 을 쓰므로 순환). 그래서 <c>TSCGraphicControl</c> 을 직접 참조하지
 ///   않고 <c>not (… is TWinControl)</c> 로 판별하는데, 이는 우회가 아니라 오히려 정확한 정의다 —
 ///   "OS 가 스스로 발견하지 못하는 자식"이 바로 우리가 채워야 할 대상이기 때문이다.</para>
 ///
@@ -2393,7 +2393,7 @@ end;
 /// </remarks>
 procedure TUIAProvider.AppendGraphicChildren(var AElements: TUIAElements);
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
   LAid: IUIAAutomationId;
 begin
   if FControl = nil then
@@ -2422,7 +2422,7 @@ begin
       Continue;
     end;
 
-    if not Supports(LChild, ISCAccessible, LAcc) then
+    if not Supports(LChild, IAccessibleControl, LAcc) then
     begin
       Continue;
     end;
@@ -2467,7 +2467,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2493,7 +2493,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2519,7 +2519,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -2545,7 +2545,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3407,7 +3407,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3459,7 +3459,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3499,7 +3499,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3531,7 +3531,7 @@ begin
   if not RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then
@@ -3566,7 +3566,7 @@ begin
   RunMain(
     procedure
     var
-      LAcc: ISCAccessible;
+      LAcc: IAccessibleControl;
     begin
       // FControl 역참조(Acc)는 반드시 메인 스레드 클로저 안에서, 재확인 후 수행(UAF 방지).
       if FControl = nil then

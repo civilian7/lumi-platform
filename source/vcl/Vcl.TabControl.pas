@@ -27,13 +27,13 @@ type
   ///   쓰는 쪽이 안다(첫 탭은 못 닫는다 같은 규칙). 핸들러가 <c>Tabs.Delete</c> 를 부른다.</remarks>
   TTabCloseEvent = procedure(ASender: TObject; AIndex: Integer) of object;
 
-  /// <summary>탭 하나. <c>TSCItem</c> 에서 캡션·아이콘·색·활성·태그를 물려받는다.</summary>
+  /// <summary>탭 하나. <c>TItem</c> 에서 캡션·아이콘·색·활성·태그를 물려받는다.</summary>
   /// <remarks>
   ///   주의: 탭 목록은 <c>TStrings</c> 가 아니라 항목 컬렉션이다 — 그래야 아이콘·비활성·닫기
   ///   가능 여부를 <b>탭마다</b> 줄 수 있고, <c>TStrings.Objects[]</c> 를 태그 저장소로 쓰는
   ///   우회(<c>Tabs.AddObject</c>)가 필요 없다.
   /// </remarks>
-  TTabItem = class(TSCItem)
+  TTabItem = class(TItem)
   private
     FCanClose: Boolean;
     FHint: string;
@@ -80,7 +80,7 @@ type
   ///   D2D 탭 컨트롤. 탭 헤더 + 단일 클라이언트 영역 (TTabControl 대체).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTabControl = class(TSCCustomControl, ISCAccessible)
+  TTabControl = class(TSCCustomControl, IAccessibleControl)
   private
     FCloseHoverIndex: Integer;
     FHoverIndex: Integer;
@@ -158,7 +158,7 @@ type
     procedure DoEnter; override;
     /// <summary>포커스 표시를 지우려고 가로챈다.</summary>
     procedure DoExit; override;
-    // ISCAccessible — UIA 탭 목록(Selection FragmentRoot + 탭 항목 프래그먼트).
+    // IAccessibleControl — UIA 탭 목록(Selection FragmentRoot + 탭 항목 프래그먼트).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

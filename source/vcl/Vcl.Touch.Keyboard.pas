@@ -227,7 +227,7 @@ type
   /// 실제식 각인(한글 듀얼)과 외국향 옵션을 지원합니다. 렌더링은 D2D, 색은 테마 토큰(오버라이드
   /// 가능)을 사용합니다. 모달 입력이 필요하면 <c>Execute</c> 클래스 함수를 사용하세요.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TVirtualKeyboard = class(TSCCustomControl, ISCAccessible)
+  TVirtualKeyboard = class(TSCCustomControl, IAccessibleControl)
   private
     FBackgroundColor: TColor;
     FBorderColor: TColor;
@@ -365,7 +365,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     function  WantKeyDlgCode: Word; override;
 
-    // ISCAccessible — 온스크린 키보드 접근성(루트=urGroup, 각 키=urButton)
+    // IAccessibleControl — 온스크린 키보드 접근성(루트=urGroup, 각 키=urButton)
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -2534,7 +2534,7 @@ begin
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS or DLGC_WANTALLKEYS;
 end;
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 function TVirtualKeyboard.UIARole: TUIARole;
 begin

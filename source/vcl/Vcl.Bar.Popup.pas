@@ -118,7 +118,7 @@ type
   /// <summary>
   ///   팝업 메뉴 윈도우 (borderless form)
   /// </summary>
-  TPopupWindow = class(TCustomForm, ISCAccessible, IDensityScope)
+  TPopupWindow = class(TCustomForm, IAccessibleControl, IDensityScope)
   private
     FZoom: Single;   { 여는 쪽의 앱 줌 배율 — CreatePopup 이 받는다 }
     /// <summary>96DPI 논리값을 이 팝업의 배율(DPI + 앱 줌)로 올린다.</summary>
@@ -229,7 +229,7 @@ type
     procedure WMDpiChanged(var AMsg: TWMDpi); message WM_DPICHANGED;
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
   protected
-    // ISCAccessible — UIA 메뉴(urMenu 루트 + 항목 urMenuItem 프래그먼트) 노출.
+    // IAccessibleControl — UIA 메뉴(urMenu 루트 + 항목 urMenuItem 프래그먼트) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -2460,7 +2460,7 @@ begin
   OpenSubmenu(LId);
 end;
 
-{ ---- ISCAccessible — 팝업 메뉴(urMenu). 항목은 urMenuItem 으로 노출하고 Invoke 로
+{ ---- IAccessibleControl — 팝업 메뉴(urMenu). 항목은 urMenuItem 으로 노출하고 Invoke 로
   실행한다(서브메뉴는 열릴 때 그 자체가 별도 TPopupWindow=별도 Menu 로 접근 가능해지므로,
   이번 범위에서는 서브메뉴 보유 항목에 별도 ExpandCollapse 패턴을 달지 않는다). }
 

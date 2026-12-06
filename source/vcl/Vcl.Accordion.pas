@@ -141,7 +141,7 @@ type
     /// </summary>
     function  FallbackBg: TColor; override;
 
-    // ISCAccessible override — 패널 헤더 제목을 Name 으로, 펼침 상태를 ExpandCollapse 로 노출.
+    // IAccessibleControl override — 패널 헤더 제목을 Name 으로, 펼침 상태를 ExpandCollapse 로 노출.
     // 헤더 클릭에 의한 인라인 펼침/축소는 모달이 아니므로 UI 스레드에서 직접 토글해도 안전하다.
     function  UIAName: string; override;
     function  UIAPatterns: TUIAPatterns; override;

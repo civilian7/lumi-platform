@@ -43,7 +43,7 @@ uses
   Vcl.RangeControls,  { TSlider — 상태바의 배율 막대 }
   Vcl.ScrollBox,
   Vcl.StatusBar,
-  Vcl.UIAProvider;    { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider;    { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -94,7 +94,7 @@ type
 
   /// <summary>이미 구워 둔 비트맵 <b>한 장</b>을 화면에 얹기만 하는 판(미리보기 전용).</summary>
   /// <remarks>
-  ///   주의: <b><c>TSCImage</c> 를 쓰지 않는 까닭</b>: 그것은 <b>파일 형식</b>을 다루는 컨트롤이라
+  ///   주의: <b><c>TImageBox</c> 를 쓰지 않는 까닭</b>: 그것은 <b>파일 형식</b>을 다루는 컨트롤이라
   ///   네이티브 코덱(<c>sc_image.dll</c>)을 링크에 끌고 들어온다. 미리보기가 하려는 일은
   ///   <b>이미 메모리에 있는 픽셀</b>을 그대로 얹는 것뿐인데, 그러자고 비트맵을 스트림으로
   ///   <b>인코딩했다가 곧바로 디코딩</b>하고 있었다. 게다가 그 DLL 은 지연 임포트라 미리보기를
@@ -105,7 +105,7 @@ type
   ///   통째로 업로드하게 된다. 원본이 바뀌었을 때와 디바이스를 잃었을 때만 다시 만든다 —
   ///   후자를 빠뜨리면 GPU 리셋 뒤에 <b>그림만 사라진다</b>.</para>
   /// </remarks>
-  TPreviewSheet = class(TBorderedControl, ISCAccessible)
+  TPreviewSheet = class(TBorderedControl, IAccessibleControl)
   private
     FBitmap: TBitmap;
     FCache: ID2D1Bitmap;
@@ -122,7 +122,7 @@ type
     /// <summary>원본의 <b>내용</b>이 바뀌었음을 알린다(같은 객체에 다시 그렸을 때).</summary>
     procedure BitmapChanged;
 
-    { ISCAccessible — 그림 한 장. 읽을 것은 <see cref="Description"/> 뿐이다. }
+    { IAccessibleControl — 그림 한 장. 읽을 것은 <see cref="Description"/> 뿐이다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

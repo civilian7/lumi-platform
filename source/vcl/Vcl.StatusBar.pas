@@ -394,7 +394,7 @@ type
   ///   키보드 상태 패널, IStatusService 를 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TStatusBar = class(TCustomBar, IStatusService, ISCAccessible)
+  TStatusBar = class(TCustomBar, IStatusService, IAccessibleControl)
   private
     const TIMER_KEYBOARD = 100;
   private
@@ -475,7 +475,7 @@ type
   protected
     { 이벤트 디스패처 — 메서드 포인터판 먼저, 익명판 나중에 부른다(Vcl.ControlEvents 규약). }
     procedure DoMessageClick; virtual;
-    // ISCAccessible — UIA 상태표시줄(urStatusBar + 패널 urText 항목) 노출.
+    // IAccessibleControl — UIA 상태표시줄(urStatusBar + 패널 urText 항목) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

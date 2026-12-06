@@ -59,7 +59,7 @@ type
   ///   바이트/파일/URL 에서 이미지를 로드해 D2D 로 표시하는 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCImage = class(TBorderedControl, ISCAccessible, IViewTarget, IEditTarget, IExportTarget, IContentTarget)
+  TImageBox = class(TBorderedControl, IAccessibleControl, IViewTarget, IEditTarget, IExportTarget, IContentTarget)
   private
     FBgra: TBytes;             // 디코드된 BGRA(straight alpha) — 저장·클립보드 원본. 렌더 시 premultiply 사본 사용
     FBitmap: ID2D1Bitmap;      // 현재 D2D 비트맵(디바이스 종속 — device-loss 시 재생성)
@@ -164,7 +164,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — 이미지 표시 컨트롤(역할만, 패턴 없음).
+    // IAccessibleControl — 이미지 표시 컨트롤(역할만, 패턴 없음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -470,7 +470,7 @@ end;
 
 { FBGraphics 코어(IImage)로 이미지를 디코드해 BGRA8 버퍼로 추출. AFitW/H>0 이면 맞춤 리사이즈.
   APremultiply=True 면 D2D 렌더용 premultiplied, False 면 straight alpha 원본 그대로 반환.
-  코어 TSCImage 는 유닛 한정(Vcl.Image.TSCImage) — 본 유닛의 TSCImage(컨트롤)와 구분. }
+  이미지 데이터는 Vcl.Image.TImageData. }
 function ExtractBgra(const AImg: IImage; AFitW, AFitH: Integer; out ABgra: TBytes;
   out AW, AH: Integer; APremultiply: Boolean = True): Boolean;
 begin
@@ -521,15 +521,15 @@ const
   ZOOMBAR_PAD     = 4;
   ZOOMBAR_THUMB   = 10;
 
-{ TSCImage }
+{ TImageBox }
 
-{$REGION 'TSCImage'}
-function TSCImage.IsZoomStored: Boolean;
+{$REGION 'TImageBox'}
+function TImageBox.IsZoomStored: Boolean;
 begin
   Result := Abs(FZoom - 1) > 1E-9;
 end;
 
-constructor TSCImage.Create(AOwner: TComponent);
+constructor TImageBox.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
@@ -546,7 +546,7 @@ begin
   Height := 160;
 end;
 
-function TSCImage.InfoBarHeight: Integer;
+function TImageBox.InfoBarHeight: Integer;
 begin
   if FShowInfo then
   begin
@@ -558,7 +558,7 @@ begin
   end;
 end;
 
-procedure TSCImage.DecodeData;
+procedure TImageBox.DecodeData;
 begin
   FBgra := nil;
   FImgW := 0;
@@ -573,7 +573,7 @@ begin
 
   try
     // straight alpha 로 보관 — ExportToFile/CopyToClipboard 가 원본 픽셀을 그대로 쓴다
-    if ExtractBgra(Vcl.Image.TSCImage.FromBytes(FData), 0, 0, FBgra, FImgW, FImgH, False) then
+    if ExtractBgra(Vcl.Image.TImageData.FromBytes(FData), 0, 0, FBgra, FImgW, FImgH, False) then
     begin
       FInfoText := Format('%s  %dx%d  %s',
         [DetectFileType(FData), FImgW, FImgH, FormatHumanBytes(Length(FData))]);
@@ -590,7 +590,7 @@ begin
   end;
 end;
 
-procedure TSCImage.EnsureBitmap;
+procedure TImageBox.EnsureBitmap;
 begin
   if (FImgW <= 0) or (FImgH <= 0) or (Length(FBgra) = 0) then
   begin
@@ -610,7 +610,7 @@ begin
   end;
 end;
 
-function TSCImage.ImageRect: TRect;
+function TImageBox.ImageRect: TRect;
 begin
   Result := Default(TRect);
   if (FImgW <= 0) or (FImgH <= 0) then
@@ -657,13 +657,13 @@ begin
   end;
 end;
 
-function TSCImage.ZoomBarVisible: Boolean;
+function TImageBox.ZoomBarVisible: Boolean;
 begin
   { 배율 개념이 있는 모드에서만 의미가 있다. 이미지가 없으면 조작할 대상도 없다. }
   Result := FShowZoomBar and (FDisplayMode = idmZoom) and (FImgW > 0) and (FImgH > 0);
 end;
 
-function TSCImage.ZoomBarRect: TRect;
+function TImageBox.ZoomBarRect: TRect;
 begin
   Result := Default(TRect);
   if not ZoomBarVisible then
@@ -682,7 +682,7 @@ begin
   Result := Rect(LLeft, LBottom - LH, LLeft + LW, LBottom);
 end;
 
-function TSCImage.ZoomTrackRect: TRect;
+function TImageBox.ZoomTrackRect: TRect;
 begin
   Result := Default(TRect);
   var LBar := ZoomBarRect;
@@ -701,7 +701,7 @@ end;
 
 { 배율 슬라이더는 <b>로그 눈금</b>이다. 0.05~40 을 선형으로 놓으면 1.0(100%)이 왼쪽 끝
   2.4% 지점에 붙어 실사용 구간이 거의 전부 왼쪽 몇 픽셀에 몰린다. }
-function TSCImage.ZoomFromTrackX(AX: Integer): Double;
+function TImageBox.ZoomFromTrackX(AX: Integer): Double;
 begin
   var LTrack := ZoomTrackRect;
   if LTrack.Width <= 0 then
@@ -713,7 +713,7 @@ begin
   Result := SC_IMAGE_ZOOM_MIN * Power(SC_IMAGE_ZOOM_MAX / SC_IMAGE_ZOOM_MIN, LT);
 end;
 
-function TSCImage.ZoomBarPartAt(AX, AY: Integer): TImageZoomPart;
+function TImageBox.ZoomBarPartAt(AX, AY: Integer): TImageZoomPart;
 begin
   Result := izpNone;
   var LBar := ZoomBarRect;
@@ -746,7 +746,7 @@ end;
 
 { 바로 배율을 바꿀 때는 <b>뷰 중심</b>을 기준으로 확대/축소한다. 휠은 커서 위치를 기준으로
   하지만 바에는 커서가 이미지 위에 없으므로, 중심을 잡지 않으면 화면이 튄다. }
-procedure TSCImage.SetZoomCentered(AValue: Double);
+procedure TImageBox.SetZoomCentered(AValue: Double);
 begin
   AValue := EnsureRange(AValue, SC_IMAGE_ZOOM_MIN, SC_IMAGE_ZOOM_MAX);
   if SameValue(FZoom, AValue) then
@@ -764,7 +764,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCImage.SetShowZoomBar(AValue: Boolean);
+procedure TImageBox.SetShowZoomBar(AValue: Boolean);
 begin
   if FShowZoomBar = AValue then
   begin
@@ -775,7 +775,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCImage.DrawZoomBar;
+procedure TImageBox.DrawZoomBar;
 begin
   var LBar := ZoomBarRect;
   if LBar.IsEmpty then
@@ -844,12 +844,12 @@ begin
   D2D.DrawEllipse(LThumbRect, LTrackColor, 1.0, 1.0);
 end;
 
-procedure TSCImage.PaintOverlay(AD2D: TD2DCanvas);
+procedure TImageBox.PaintOverlay(AD2D: TD2DCanvas);
 begin
   { 기본은 덧그릴 것이 없다 — 파생이 재정의한다. }
 end;
 
-procedure TSCImage.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TImageBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -896,7 +896,7 @@ begin
   end;
 end;
 
-procedure TSCImage.ReadImageData(AStream: TStream);
+procedure TImageBox.ReadImageData(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -908,7 +908,7 @@ begin
   SetData(LBytes);
 end;
 
-procedure TSCImage.WriteImageData(AStream: TStream);
+procedure TImageBox.WriteImageData(AStream: TStream);
 begin
   if Length(FData) > 0 then
   begin
@@ -916,7 +916,7 @@ begin
   end;
 end;
 
-procedure TSCImage.DefineProperties(AFiler: TFiler);
+procedure TImageBox.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
@@ -926,7 +926,7 @@ begin
     Length(FData) > 0);
 end;
 
-procedure TSCImage.SetData(const AValue: TBytes);
+procedure TImageBox.SetData(const AValue: TBytes);
 begin
   FData := AValue;
   DecodeData;
@@ -934,12 +934,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCImage.SetImageData(const ABytes: TBytes);
+procedure TImageBox.SetImageData(const ABytes: TBytes);
 begin
   SetData(ABytes);
 end;
 
-procedure TSCImage.SetDisplayMode(AValue: TImageDisplayMode);
+procedure TImageBox.SetDisplayMode(AValue: TImageDisplayMode);
 begin
   if FDisplayMode <> AValue then
   begin
@@ -949,7 +949,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SetQuality(AValue: TBitmapQuality);
+procedure TImageBox.SetQuality(AValue: TBitmapQuality);
 begin
   if FQuality <> AValue then
   begin
@@ -958,7 +958,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SetShowInfo(AValue: Boolean);
+procedure TImageBox.SetShowInfo(AValue: Boolean);
 begin
   if FShowInfo <> AValue then
   begin
@@ -967,7 +967,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SetShowFocusRing(AValue: Boolean);
+procedure TImageBox.SetShowFocusRing(AValue: Boolean);
 begin
   if FShowFocusRing <> AValue then
   begin
@@ -976,7 +976,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SetZoom(AValue: Double);
+procedure TImageBox.SetZoom(AValue: Double);
 begin
   AValue := EnsureRange(AValue, SC_IMAGE_ZOOM_MIN, SC_IMAGE_ZOOM_MAX);
   if not SameValue(FZoom, AValue) then
@@ -996,7 +996,7 @@ end;
   주의: <b>FData 도 함께 다시 인코딩</b>한다. FBgra 만 바꾸면 화면과 ExportToFile 은 편집본을,
     SaveToFile/SaveToStream 은 <b>편집 전 원본</b>을 쓰게 되어 "저장했더니 회전이 사라졌다"가
     된다(SaveToStream 은 FData 를 그대로 흘려보낸다). }
-procedure TSCImage.ApplyEditedPixels(const APixels: TBytes; AWidth, AHeight: Integer);
+procedure TImageBox.ApplyEditedPixels(const APixels: TBytes; AWidth, AHeight: Integer);
 begin
   if (AWidth <= 0) or (AHeight <= 0) or (Length(APixels) < AWidth * AHeight * 4) then
   begin
@@ -1013,7 +1013,7 @@ begin
   var LStream := TMemoryStream.Create;
   try
     try
-      var LImg := Vcl.Image.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
+      var LImg := Vcl.Image.TImageData.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
       LImg.SaveToStream(LStream, ifPNG);
 
       LStream.Position := 0;
@@ -1039,7 +1039,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCImage.RotateRight;
+procedure TImageBox.RotateRight;
 begin
   if not HasImage then
   begin
@@ -1068,7 +1068,7 @@ begin
   ApplyEditedPixels(LDst, LH, LW);
 end;
 
-procedure TSCImage.RotateLeft;
+procedure TImageBox.RotateLeft;
 begin
   if not HasImage then
   begin
@@ -1097,7 +1097,7 @@ begin
   ApplyEditedPixels(LDst, LH, LW);
 end;
 
-procedure TSCImage.FlipHorizontal;
+procedure TImageBox.FlipHorizontal;
 begin
   if not HasImage then
   begin
@@ -1121,7 +1121,7 @@ begin
   ApplyEditedPixels(LDst, FImgW, FImgH);
 end;
 
-procedure TSCImage.FlipVertical;
+procedure TImageBox.FlipVertical;
 begin
   if not HasImage then
   begin
@@ -1143,7 +1143,7 @@ begin
   ApplyEditedPixels(LDst, FImgW, FImgH);
 end;
 
-procedure TSCImage.Crop(const ARect: TRect);
+procedure TImageBox.Crop(const ARect: TRect);
 begin
   if not HasImage then
   begin
@@ -1180,7 +1180,7 @@ end;
 
 {$POINTERMATH OFF}
 
-procedure TSCImage.ResetView;
+procedure TImageBox.ResetView;
 begin
   FZoom := 1.0;
   { Zoom 모드 초기 오프셋 = 중앙 }
@@ -1195,17 +1195,17 @@ begin
   end;
 end;
 
-function TSCImage.HasImage: Boolean;
+function TImageBox.HasImage: Boolean;
 begin
   Result := (FImgW > 0) and (FImgH > 0);
 end;
 
-procedure TSCImage.Clear;
+procedure TImageBox.Clear;
 begin
   SetImageData(nil);
 end;
 
-procedure TSCImage.DblClick;
+procedure TImageBox.DblClick;
 begin
   inherited;
   if not FReadOnly then
@@ -1214,7 +1214,7 @@ begin
   end;
 end;
 
-function TSCImage.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TImageBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   if HasImage then
   begin
@@ -1245,7 +1245,7 @@ begin
   end;
 end;
 
-procedure TSCImage.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TImageBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton <> mbLeft then
@@ -1291,7 +1291,7 @@ begin
   end;
 end;
 
-procedure TSCImage.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TImageBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1316,14 +1316,14 @@ begin
   end;
 end;
 
-procedure TSCImage.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TImageBox.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   FPanning := False;
   FZoomDragging := False;
 end;
 
-function TSCImage.WantKeyDlgCode: Word;
+function TImageBox.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode;
 
@@ -1335,7 +1335,7 @@ begin
   end;
 end;
 
-procedure TSCImage.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TImageBox.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1412,7 +1412,7 @@ begin
   AKey := 0;
 end;
 
-function TSCImage.Execute: Boolean;
+function TImageBox.Execute: Boolean;
 begin
   Result := False;
   var LDialog := TSCOpenDialog.Create(nil);
@@ -1429,7 +1429,7 @@ begin
   end;
 end;
 
-procedure TSCImage.LoadFromFile(const AFileName: string);
+procedure TImageBox.LoadFromFile(const AFileName: string);
 begin
   var LStream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
   try
@@ -1439,7 +1439,7 @@ begin
   end;
 end;
 
-procedure TSCImage.LoadFromStream(const AStream: TStream);
+procedure TImageBox.LoadFromStream(const AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -1451,7 +1451,7 @@ begin
   SetImageData(LBytes);
 end;
 
-function TSCImage.LoadFromURL(const AUrl: string; ATimeoutMs: Integer): Boolean;
+function TImageBox.LoadFromURL(const AUrl: string; ATimeoutMs: Integer): Boolean;
 begin
   Result := False;
   try
@@ -1488,7 +1488,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SaveToFile(const AFileName: string);
+procedure TImageBox.SaveToFile(const AFileName: string);
 begin
   if Length(FData) = 0 then
   begin
@@ -1503,7 +1503,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SaveToStream(const AStream: TStream);
+procedure TImageBox.SaveToStream(const AStream: TStream);
 begin
   if Length(FData) > 0 then
   begin
@@ -1511,7 +1511,7 @@ begin
   end;
 end;
 
-function TSCImage.ExportToFile(const AFileName: string; AQuality: Integer): Boolean;
+function TImageBox.ExportToFile(const AFileName: string; AQuality: Integer): Boolean;
 begin
   Result := False;
   if not HasImage then
@@ -1521,7 +1521,7 @@ begin
 
   { FBGraphics 코어: BGRA 버퍼 → IImage → 확장자 형식(ifAuto)으로 인코딩 }
   try
-    var LImg := Vcl.Image.TSCImage.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
+    var LImg := Vcl.Image.TImageData.FromPixels(@FBgra[0], FImgW, FImgH, FImgW * 4, pfBGRA8);
     LImg.SaveToFile(AFileName, ifAuto, AQuality);
     Result := True;
   except
@@ -1532,7 +1532,7 @@ begin
   end;
 end;
 
-procedure TSCImage.CopyToClipboard;
+procedure TImageBox.CopyToClipboard;
 begin
   if not HasImage then
   begin
@@ -1563,12 +1563,12 @@ begin
   end;
 end;
 
-function TSCImage.CanPaste: Boolean;
+function TImageBox.CanPaste: Boolean;
 begin
   Result := Clipboard.HasFormat(CF_BITMAP) or Clipboard.HasFormat(CF_DIB);
 end;
 
-procedure TSCImage.PasteFromClipboard;
+procedure TImageBox.PasteFromClipboard;
 begin
   if FReadOnly or not CanPaste then
   begin
@@ -1605,18 +1605,18 @@ begin
   end;
 end;
 
-procedure TSCImage.ThemeChanged;
+procedure TImageBox.ThemeChanged;
 begin
   inherited;
   Invalidate;
 end;
 
-function TSCImage.UIARole: TUIARole;
+function TImageBox.UIARole: TUIARole;
 begin
   Result := urImage;
 end;
 
-function TSCImage.UIAName: string;
+function TImageBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1625,97 +1625,97 @@ begin
   end;
 end;
 
-function TSCImage.UIAValue: string;
+function TImageBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCImage.UIAPatterns: TUIAPatterns;
+function TImageBox.UIAPatterns: TUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCImage.UIAEnabled: Boolean;
+function TImageBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCImage.UIAInvoke;
+procedure TImageBox.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCImage.UIAToggleState: TUIAToggle;
+function TImageBox.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCImage.UIAToggle;
+procedure TImageBox.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCImage.UIAReadOnly: Boolean;
+function TImageBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCImage.UIASetValue(const AValue: string);
+procedure TImageBox.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCImage.UIAElements: TUIAElements;
+function TImageBox.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCImage.UIAElementInvoke(const AId: Integer);
+procedure TImageBox.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCImage.UIAElementSelect(const AId: Integer);
+procedure TImageBox.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCImage.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TImageBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCImage.UIASelected: Boolean;
+function TImageBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCImage.UIASelectSelf;
+procedure TImageBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCImage.UIAElementToggle(const AId: Integer);
+procedure TImageBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCImage.UIARange: TUIARange;
+function TImageBox.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TSCImage.UIARangeSetValue(const AValue: Double);
+procedure TImageBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCImage.UIAExpanded: Boolean;
+function TImageBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCImage.UIAExpandSelf(const AExpand: Boolean);
+procedure TImageBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1934,7 +1934,7 @@ begin
   try
     if LSource.Kind = okFile then
     begin
-      LImg := Vcl.Image.TSCImage.FromFile(LSource.Path);
+      LImg := Vcl.Image.TImageData.FromFile(LSource.Path);
     end
     else
     begin
@@ -1949,7 +1949,7 @@ begin
         Exit;
       end;
 
-      LImg := Vcl.Image.TSCImage.FromBytes(LFetchData);
+      LImg := Vcl.Image.TImageData.FromBytes(LFetchData);
     end;
 
     if (LImg = nil) or LImg.IsEmpty then
@@ -2339,17 +2339,17 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCImage (IViewTarget)'}
+{$REGION 'TImageBox (IViewTarget)'}
 const
   { 확대·축소 한 번의 배율. }
   IMAGE_ZOOM_STEP = 1.25;
 
-function TSCImage.CanView(ACommand: TViewCommand): Boolean;
+function TImageBox.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := HasImage and (ACommand in [vwZoomIn, vwZoomOut, vwZoomReset, vwZoomFit]);
 end;
 
-procedure TSCImage.ExecuteView(ACommand: TViewCommand);
+procedure TImageBox.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwZoomIn:
@@ -2364,55 +2364,55 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImage (복사·붙여넣기·내보내기)'}
-function TSCImage.CanCut: Boolean;
+{$REGION 'TImageBox (복사·붙여넣기·내보내기)'}
+function TImageBox.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCImage.CanCopy: Boolean;
+function TImageBox.CanCopy: Boolean;
 begin
   Result := HasImage;
 end;
 
-function TSCImage.CanDelete: Boolean;
+function TImageBox.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCImage.CanSelectAll: Boolean;
+function TImageBox.CanSelectAll: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCImage.EditCut;
+procedure TImageBox.EditCut;
 begin
 end;
 
-procedure TSCImage.EditCopy;
+procedure TImageBox.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCImage.EditPaste;
+procedure TImageBox.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TSCImage.EditDelete;
+procedure TImageBox.EditDelete;
 begin
 end;
 
-procedure TSCImage.EditSelectAll;
+procedure TImageBox.EditSelectAll;
 begin
 end;
 
-function TSCImage.CanExport(AFormat: TExportFormat): Boolean;
+function TImageBox.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := HasImage and (AFormat = exPng);
 end;
 
-procedure TSCImage.ExportFile(AFormat: TExportFormat; const AFileName: string);
+procedure TImageBox.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   if AFormat = exPng then
   begin
@@ -2421,13 +2421,13 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImage (IContentTarget)'}
-function TSCImage.CanContent(ACommand: TContentCommand): Boolean;
+{$REGION 'TImageBox (IContentTarget)'}
+function TImageBox.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := HasImage and (ACommand in [ccClear, ccRotateLeft, ccRotateRight, ccFlipHorizontal, ccFlipVertical]);
 end;
 
-procedure TSCImage.ExecuteContent(ACommand: TContentCommand);
+procedure TImageBox.ExecuteContent(ACommand: TContentCommand);
 begin
   case ACommand of
     ccClear:

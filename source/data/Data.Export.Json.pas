@@ -17,7 +17,7 @@ uses
   Data.Export.Manager;
 {$ENDREGION}
 
-// 주의: TSCEncoding.JsStringEscape 를 쓰지 않는다 — 작은따옴표 JS 리터럴용이라 '"' 를 두고 CR 을
+// 주의: TEncodingDetector.JsStringEscape 를 쓰지 않는다 — 작은따옴표 JS 리터럴용이라 '"' 를 두고 CR 을
 //   지우며 제어 문자를 그대로 둔다. 따옴표가 든 값이 깨진 JSON 이 됐다(LumiQuery 실측).
 function JsonEscape(const AText: string): string;
 begin

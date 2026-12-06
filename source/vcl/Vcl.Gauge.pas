@@ -24,7 +24,7 @@ uses
   Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.Color;   { IAccessibleControl — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -138,7 +138,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TGauge = class(TSCCustomControl, ISCAccessible)
+  TGauge = class(TSCCustomControl, IAccessibleControl)
   private
     FAnimateValue: Boolean;
     FAnimationMs: Integer;
@@ -301,7 +301,7 @@ type
     /// <returns>다이얼 사각형(클라이언트 좌표).</returns>
     function DialRect: TRect;
 
-    { ISCAccessible — 눈금판은 RangeValue 그 자체다(값·최소·최대). }
+    { IAccessibleControl — 눈금판은 RangeValue 그 자체다(값·최소·최대). }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -725,7 +725,7 @@ begin
   InvalidateFace;
 end;
 
-{ --- ISCAccessible ---------------------------------------------------------
+{ --- IAccessibleControl ---------------------------------------------------------
 
   주의: 눈금판은 값·최소·최대를 가진 계기다 — RangeValue 패턴이 그대로 들어맞는다.
   값이 바늘 그림 안에만 있으면 자동화·화면 리더가 읽을 수 없다.

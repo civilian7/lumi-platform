@@ -317,7 +317,7 @@ type
   ///   네비게이션 시맨틱을 갖는다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TNavView = class(TScrollControl, ISCAccessible, IViewTarget)
+  TNavView = class(TScrollControl, IAccessibleControl, IViewTarget)
   private
     FActiveFlyoutPopup: TObject;  // 현재 열린 서브 flyout 팝업(TPopupControl). nil=닫힘. TObject 로
                                    // 보관하는 이유는 Vcl.PopupControl 이 implementation uses 에만 있기
@@ -802,7 +802,7 @@ type
     /// <param name="AItemTopY">항목 행 상단의 클라이언트(뷰포트) Y 좌표(스크롤 오프셋 반영 완료).</param>
     procedure ShowSubFlyout(AItem: TNavItem; AItemTopY: Integer); virtual;
 
-    // ISCAccessible — 현재는 최소 구현(urTree 반환 등). 항목·섹션·선택의 완전한 UIA 트리 노출은
+    // IAccessibleControl — 현재는 최소 구현(urTree 반환 등). 항목·섹션·선택의 완전한 UIA 트리 노출은
     // 후속 UIA 태스크에서 채운다.
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
@@ -5171,7 +5171,7 @@ begin
   inherited;
 end;
 
-{$REGION 'TNavView (ISCAccessible)'}
+{$REGION 'TNavView (IAccessibleControl)'}
 function TNavView.UIARole: TUIARole;
 begin
   // TTreeView 대체 목적 — 트리와 동일한 계층 네비게이션 역할로 노출한다.

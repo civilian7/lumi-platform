@@ -184,7 +184,7 @@ type
   ///   달력. 한 달을 격자로 보여 주고 날짜를 고르게 합니다. 특정 날짜에 표시를 붙일 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMonthCalendar = class(TSCCustomControl, ISCAccessible, INavigateTarget)
+  TMonthCalendar = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
   private
     FDate: TDate;
     { 날짜를 누가 대입했는가 — 아니면 생성자가 넣은 「오늘」이라 .dfm 에 쓰지 않는다. }
@@ -336,7 +336,7 @@ type
     /// <summary>년대뷰(헤더·12개 연도 4×3 셀)를 렌더링합니다.</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
     procedure PaintDecade(AD2D: TD2DCanvas);
-    // ISCAccessible — UIA 달력(역할 + 선택 날짜 값) 노출. 일자 셀 Grid 는 후속 태스크로 보류.
+    // IAccessibleControl — UIA 달력(역할 + 선택 날짜 값) 노출. 일자 셀 Grid 는 후속 태스크로 보류.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

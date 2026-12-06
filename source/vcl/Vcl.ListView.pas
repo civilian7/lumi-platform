@@ -260,7 +260,7 @@ type
   ///   전환합니다. 아이콘은 ItemIconBitmap 오버라이드로 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TListView = class(TScrollControl, ISCAccessible, IAccessibleSelectionState,
+  TListView = class(TScrollControl, IAccessibleControl, IAccessibleSelectionState,
     IPrintable, IEditTarget, IExportTarget)
   private
     { 96DPI 기준 논리 크기 상수 }
@@ -393,7 +393,7 @@ type
     ///   와 같은 이유).</remarks>
     function  IndexAt(AX, AY: Integer): Integer;
 
-    // ISCAccessible — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
+    // IAccessibleControl — UIA 리스트(Selection FragmentRoot + 항목 프래그먼트) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

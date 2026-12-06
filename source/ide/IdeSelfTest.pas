@@ -2049,7 +2049,7 @@ begin
     begin
       var ImageFailure := '';
       try
-        var Picture := Vcl.Image.TSCImage.CreateBlank(4, 3, pfBGRA8);
+        var Picture := Vcl.Image.TImageData.CreateBlank(4, 3, pfBGRA8);
         var Locked := Picture.&Lock;
         PCardinal(Locked.Pixels)^ := $FF0000FF;   { the first pixel opaque red (B G R A in memory: FF 00 00 FF) }
         PCardinal(Locked.Pixels + Locked.Stride + 4)^ := $8000FF00;   { (1, 1) half-transparent green }
@@ -2058,7 +2058,7 @@ begin
         try
           Picture.SaveToStream(Png, ifPNG);
           Png.Position := 0;
-          var Back := Vcl.Image.TSCImage.FromStream(Png);
+          var Back := Vcl.Image.TImageData.FromStream(Png);
           var BackPixels := Back.&Lock;
           if (Back.Width <> 4) or (Back.Height <> 3) or (PCardinal(BackPixels.Pixels)^ <> $FF0000FF) or
             (PCardinal(BackPixels.Pixels + BackPixels.Stride + 4)^ <> $8000FF00) then
@@ -2071,7 +2071,7 @@ begin
         try
           Picture.SaveToStream(Jpeg, ifJPEG, 80);
           Jpeg.Position := 0;
-          var JpegBack := Vcl.Image.TSCImage.FromStream(Jpeg);
+          var JpegBack := Vcl.Image.TImageData.FromStream(Jpeg);
           if (JpegBack.Width <> 4) or (JpegBack.Height <> 3) then
             ImageFailure := ImageFailure + ' jpeg';
         finally

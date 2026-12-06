@@ -23,7 +23,7 @@ uses
   Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.Color;   { IAccessibleControl — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -230,7 +230,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TMiniChart = class(TSCCustomControl, ISCAccessible)
+  TMiniChart = class(TSCCustomControl, IAccessibleControl)
   private
     FBarRadius: Integer;
     FBarSpacing: Integer;
@@ -364,7 +364,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    { ISCAccessible — 값은 그림으로만 있어서는 자동화·화면 리더가 읽을 수 없다.
+    { IAccessibleControl — 값은 그림으로만 있어서는 자동화·화면 리더가 읽을 수 없다.
       계열×값을 읽기 전용 데이터 항목으로 내보내 숫자를 그대로 읽게 한다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
@@ -855,7 +855,7 @@ begin
   inherited Destroy;
 end;
 
-{ --- ISCAccessible ---------------------------------------------------------
+{ --- IAccessibleControl ---------------------------------------------------------
 
   주의: 차트는 값이 그림 안에만 있어서 자동화·화면 리더에는 빈 사각형으로 보인다.
   계열×값을 읽기 전용 데이터 항목으로 내보내 숫자를 그대로 읽게 한다.

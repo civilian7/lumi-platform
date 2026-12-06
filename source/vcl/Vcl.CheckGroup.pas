@@ -47,7 +47,7 @@ type
   ///   주의: 상태를 컨트롤이 평행 배열로 들고 인덱스로 짝지으면 <b>목록이 흔들릴 때 엉뚱한
   ///   항목이 켜진다</b>. 상태가 항목에 붙어 있으므로 정렬·삽입에도 함께 움직인다.
   /// </remarks>
-  TCheckItem = class(TSCItem)
+  TCheckItem = class(TItem)
   private
     FState: TCheckState;
     procedure SetState(AValue: TCheckState);

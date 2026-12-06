@@ -246,7 +246,7 @@ begin
     end;
 
     { 본문 뷰어 }
-    // 주의: 이미지는 WIC 로 그린다 — TSCImage(Vcl.ImageBox)는 sc_image.dll(8.8MB)로 디코딩해, 쓰면 그리드를 쓰는
+    // 주의: 이미지는 WIC 로 그린다 — TImageBox(Vcl.ImageBox)는 sc_image.dll(8.8MB)로 디코딩해, 쓰면 그리드를 쓰는
     //   모든 앱이 그 DLL 을 안고 간다. WIC 가 읽지 못하는 형식(AVIF·PSD 등)은 빈 화면 대신 Hex 로 보인다.
     if LKind = bkImage then
     begin

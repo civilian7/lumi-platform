@@ -670,7 +670,7 @@ begin
         LSB.Append(',');
 
       { JS 문자열 리터럴 이스케이프 — 단일 패스 }
-      var LVal := TSCEncoding.JsStringEscape(Localize(AKeys[I]));
+      var LVal := TEncodingDetector.JsStringEscape(Localize(AKeys[I]));
       LSB.Append('''').Append(AKeys[I]).Append(''':''').Append(LVal).Append('''');
     end;
 

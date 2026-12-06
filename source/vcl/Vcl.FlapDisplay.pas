@@ -111,7 +111,7 @@ type
   ///   시퀀스를 따라 중간 문자를 연속으로 굴려 넘긴다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TFlapDisplay = class(TSCCustomControl, ISCAccessible)
+  TFlapDisplay = class(TSCCustomControl, IAccessibleControl)
   private
     FAutoClock: Boolean;
     FColors: TFlapColors;
@@ -179,7 +179,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor  Destroy; override;
 
-    // ISCAccessible
+    // IAccessibleControl
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

@@ -355,7 +355,7 @@ type
     Output: TMemo;
     Menu: TMenuBar;
     Tools: TToolBar;
-    Terminal: TSCTerminal;
+    Terminal: TTerminal;
     Structure: TTreeView;
     Palette: TIdeToolPalette;
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
@@ -374,7 +374,7 @@ type
     AssistantStarted: Boolean;
     { View > Model View: the project's classes or units drawn (Mermaid); the text drawn last }
     DiagramPanel: TPanel;
-    DiagramImage: TSCImage;
+    DiagramImage: TImageBox;
     DiagramUnits: Boolean;
     { the classes' members shown at most (Expand All: -1 all, Collapse All: 0 none, else Insight.Diagram's) }
     DiagramMemberLimit: Integer;
@@ -1337,7 +1337,7 @@ begin
   Output.ReadOnly := True;
   MessageArea.Errors := TListBox.Create(Self);
   MessageArea.Errors.OnDblClickItem := MessageArea.ErrorDblClick;
-  Terminal := TSCTerminal.Create(Self);
+  Terminal := TTerminal.Create(Self);
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
 
   NewPanel('project', Tree, RightDock);
@@ -1490,7 +1490,7 @@ begin
   CollapseButton.Caption := SRes(@SDiagramCollapseAll);
   CollapseButton.SetBounds(326, 3, 110, 26);
   CollapseButton.OnClick := procedure(ASender: TObject) begin ExecuteCommand('view.modelView.collapseAll'); end;
-  DiagramImage := TSCImage.Create(DiagramPanel);
+  DiagramImage := TImageBox.Create(DiagramPanel);
   DiagramImage.Parent := DiagramPanel;
   DiagramImage.Align := alClient;
   NewPanel('modelView', DiagramPanel, BottomDock);
@@ -12693,7 +12693,7 @@ end;
 function TIdeShell.TextBoxFocused: Boolean;
 begin
   var Focused := Vcl.Base.Controls.TWinControl(Self).FocusedControl;
-  Result := (Focused is Vcl.Edit.TCustomEdit) or (Focused is Vcl.Memo.TMemo) or (Focused is TSCTerminal);
+  Result := (Focused is Vcl.Edit.TCustomEdit) or (Focused is Vcl.Memo.TMemo) or (Focused is TTerminal);
 end;
 
 procedure TIdeShell.ShellShortCut(var Msg: TWMKey; var Handled: Boolean);

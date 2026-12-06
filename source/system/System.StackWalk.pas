@@ -44,7 +44,7 @@ type
   );
 
   /// <summary>수집 결과. 호출자의 스택에 잡아 넘긴다(힙 할당 없음).</summary>
-  TSCStackFrames = record
+  TStackWalkFrames = record
     Count: Integer;
     Addrs: array[0..SC_MAX_STACK_FRAMES - 1] of UInt64;
     Origins: array[0..SC_MAX_STACK_FRAMES - 1] of TFrameOrigin;
@@ -56,7 +56,7 @@ type
 /// <param name="AContext">예외 컨텍스트. nil 이면 False.</param>
 /// <param name="AFrames">수집 결과.</param>
 /// <returns>한 프레임이라도 모았으면 True.</returns>
-function SCCollectFrames(AContext: PContext; out AFrames: TSCStackFrames): Boolean;
+function SCCollectFrames(AContext: PContext; out AFrames: TStackWalkFrames): Boolean;
 
 /// <summary>
 ///   그 주소가 실행 가능한 이미지(모듈) 페이지 안인지. 스택에서 주운 값이 코드 주소인지
@@ -233,7 +233,7 @@ begin
   Result := True;
 end;
 
-procedure AddFrame(var AFrames: TSCStackFrames; AAddr: UInt64; AOrigin: TFrameOrigin);
+procedure AddFrame(var AFrames: TStackWalkFrames; AAddr: UInt64; AOrigin: TFrameOrigin);
 begin
   if AFrames.Count >= SC_MAX_STACK_FRAMES then
   begin
@@ -389,7 +389,7 @@ begin
   LoadCaptureContextApi;
 end;
 
-function SCCollectFrames(AContext: PContext; out AFrames: TSCStackFrames): Boolean;
+function SCCollectFrames(AContext: PContext; out AFrames: TStackWalkFrames): Boolean;
 const
   UNW_FLAG_NHANDLER = 0;
 var
@@ -533,7 +533,7 @@ const
     나오면) AFrames.Count 가 늘지 않아 프레임 캡이 못 막는다 — 그 경우를 대비한 별도 상한. }
   SC_X86_CHAIN_MAX_ITERS = 8192;
 
-function SCCollectFrames(AContext: PContext; out AFrames: TSCStackFrames): Boolean;
+function SCCollectFrames(AContext: PContext; out AFrames: TStackWalkFrames): Boolean;
 var
   LEsp: UInt64;
   LEbp: UInt64;

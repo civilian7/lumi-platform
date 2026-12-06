@@ -27,7 +27,7 @@ type
   ///   D2D 테마 색 관리 컨트롤. TScrollControl 기반.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TThemeViewer = class(TScrollControl, ISCAccessible)
+  TThemeViewer = class(TScrollControl, IAccessibleControl)
   private
     const ROW_H = 30;
     const PAD = 8;
@@ -47,7 +47,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — 테마 편집 패널(색 토큰 목록)을 UIA Group(컨테이너)으로 노출.
+    // IAccessibleControl — 테마 편집 패널(색 토큰 목록)을 UIA Group(컨테이너)으로 노출.
     // 내부 색 행 항목의 UIA 노출은 백로그 — 컨테이너 역할만 제공.
     function  UIARole: TUIARole;
     function  UIAName: string;

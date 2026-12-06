@@ -43,7 +43,7 @@ type
   ///   문자열 목록을 보여 주는 자동완성 팝업. 키보드 조작은 앵커 컨트롤이
   ///   <see cref="HandleKey"/> 로 위임합니다(팝업이 포커스를 갖지 않기 때문입니다).
   /// </summary>
-  TSuggestView = class(TScrollControl, ISCAccessible)
+  TSuggestView = class(TScrollControl, IAccessibleControl)
   private
     FAnchorPPI: Integer;   // 앵커 컨트롤의 DPI — 팝업 자신은 부모가 없어 PPI 를 못 믿는다
     FFooterText: string;
@@ -62,7 +62,7 @@ type
     function  RowCount: Integer;
     procedure UpdateContentSize;
   protected
-    // ISCAccessible — UIA 리스트(항목은 프래그먼트로 노출).
+    // IAccessibleControl — UIA 리스트(항목은 프래그먼트로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

@@ -26,7 +26,7 @@ type
   ///   테마 적용 칩/태그. 닫기 버튼 클릭 시 OnClose, 본체 클릭 시 OnClick 을 발생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TChip = class(TSCCustomControl, ISCAccessible)
+  TChip = class(TSCCustomControl, IAccessibleControl)
   private
     FAutoSize: Boolean;
     { UpdateWidth 가 폭을 넣는 중 — 그 SetBounds 가 다시 UpdateWidth 로 돌아오지 않게. }
@@ -75,7 +75,7 @@ type
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — UIA 버튼(본체 클릭 시 Invoke → Click/OnClick 발생).
+    // IAccessibleControl — UIA 버튼(본체 클릭 시 Invoke → Click/OnClick 발생).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

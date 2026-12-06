@@ -153,7 +153,7 @@ type
   ///   설정만으로 완전히 동작한다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TPivotFieldList = class(TSCCustomControl, ISCAccessible)
+  TPivotFieldList = class(TSCCustomControl, IAccessibleControl)
   private
     FLastAvailableFilter: string;
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
@@ -215,7 +215,7 @@ type
     ///   그리지 않으면 화면이 전혀 바뀌지 않는다.
     /// </remarks>
     procedure Paint; override;
-    { ISCAccessible — 루트는 urPane. 자식(검색상자·체크 목록·4영역 박스)은 각자 HWND 를
+    { IAccessibleControl — 루트는 urPane. 자식(검색상자·체크 목록·4영역 박스)은 각자 HWND 를
       가진 컨트롤이라 자체 UIA 프래그먼트를 낸다 — 여기서 중복 노출하지 않는다. }
     function  UIARole: TUIARole;
     function  UIAName: string;

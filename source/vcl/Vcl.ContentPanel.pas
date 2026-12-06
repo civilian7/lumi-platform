@@ -465,7 +465,7 @@ type
     procedure Resize; override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — TCustomContainer 기본 구현(urGroup, Hint/Name) 중 Name/Value 만
+    // IAccessibleControl — TCustomContainer 기본 구현(urGroup, Hint/Name) 중 Name/Value 만
     // 실제 캡션 소스(Title/Description)로 확장한다. Patterns/Expanded/ExpandSelf 는
     // 접기 상태를 스크린리더에 노출하기 위해 확장한다.
     function  UIAExpanded: Boolean; override;

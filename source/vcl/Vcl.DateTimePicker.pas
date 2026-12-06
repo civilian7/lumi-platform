@@ -78,7 +78,7 @@ type
   ///   ESC/외부 클릭으로 팝업을 닫습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDateTimePicker = class(TSCCustomControl, ISCAccessible, IErrorState, IValidatable)
+  TDateTimePicker = class(TSCCustomControl, IAccessibleControl, IErrorState, IValidatable)
   private
     FAliveFlag:   PBoolean;          // ToggleDropdown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FCalPopup:    TPopupControl;   // 달력 드롭다운 팝업 (ShowAt 블록 중에만 유효)
@@ -153,7 +153,7 @@ type
     /// <summary><see cref="DateTime"/> 을 <c>.dfm</c> 에 쓸지 — 누가 대입한 값일 때만.</summary>
     /// <returns>쓸 것이면 True.</returns>
     function  IsDateTimeStored: Boolean; virtual;
-    // ISCAccessible — UIA(DateTimePicker: Value + 캘린더 드롭다운 ExpandCollapse) 노출.
+    // IAccessibleControl — UIA(DateTimePicker: Value + 캘린더 드롭다운 ExpandCollapse) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

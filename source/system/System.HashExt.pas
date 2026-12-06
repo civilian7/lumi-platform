@@ -2,7 +2,7 @@
 ///   비암호용 고속 해시(순수 Delphi).
 ///     해시테이블·체크섬·중복제거·캐시 키 용도. 암호용이 아님(역상/충돌 저항 보장 X — 암호는 [[System.Crypt]]).
 ///     xxHash64(기본)·FNV-1a 64/32·CRC32(IEEE)·CRC32C(Castagnoli) + 해시 결합.
-///     MD5(TMD5/TSCMD5)도 포함 — 단 체크섬·파일 지문·변경 감지용(보안 금지). 멀티코어 파일 해싱 지원.
+///     MD5(TMD5/TMD5Value)도 포함 — 단 체크섬·파일 지문·변경 감지용(보안 금지). 멀티코어 파일 해싱 지원.
 ///     MD5 블록 변환은 x64/x86 완전 언롤 어셈블러로 가속(타 플랫폼은 순수 Pascal 폴백) — RTL THashMD5 대비 약 4배.
 /// </summary>
 unit System.HashExt;
@@ -19,7 +19,7 @@ type
   /// <summary>
   ///   비암호 고속 해시(클래스 메서드 전용).
   /// </summary>
-  TSCHash = class
+  THashExt = class
   public
     // ===== xxHash64 (기본 64비트, 고속·고품질) =====
     /// <summary>AData에서 ALen 바이트를 읽어 시드 ASeed로 계산한 xxHash64.</summary>
@@ -75,7 +75,7 @@ type
   /// 파일을 통째로 메모리에 올리지 않고 청크 단위로 Update 할 수 있다.
   /// ※ 보안용 아님(충돌 공격 취약) — 변경 감지·중복 제거·체크섬 등 비보안 용도로만.
   /// </summary>
-  TSCMD5 = record
+  TMD5Value = record
   strict private
     FState: array[0..3] of Cardinal;
     FBuffer: array[0..63] of Byte;
@@ -205,7 +205,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'xxHash64'}
-class function TSCHash.XXHash64(const AData; ALen: NativeInt; ASeed: UInt64): UInt64;
+class function THashExt.XXHash64(const AData; ALen: NativeInt; ASeed: UInt64): UInt64;
 var
   LP: PByte;
   LEnd: PByte;
@@ -277,7 +277,7 @@ begin
   Result := LHash;
 end;
 
-class function TSCHash.XXHash64(const ABytes: TBytes; ASeed: UInt64): UInt64;
+class function THashExt.XXHash64(const ABytes: TBytes; ASeed: UInt64): UInt64;
 begin
   if Length(ABytes) = 0 then
     Result := XXHash64(Pointer(nil)^, 0, ASeed)
@@ -285,7 +285,7 @@ begin
     Result := XXHash64(ABytes[0], Length(ABytes), ASeed);
 end;
 
-class function TSCHash.XXHash64(const AStr: string; ASeed: UInt64): UInt64;
+class function THashExt.XXHash64(const AStr: string; ASeed: UInt64): UInt64;
 begin
   if AStr = '' then
     Result := XXHash64(Pointer(nil)^, 0, ASeed)
@@ -295,7 +295,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'FNV-1a'}
-class function TSCHash.Fnv1a64(const AData; ALen: NativeInt): UInt64;
+class function THashExt.Fnv1a64(const AData; ALen: NativeInt): UInt64;
 var
   LP: PByte;
   I: NativeInt;
@@ -310,7 +310,7 @@ begin
   end;
 end;
 
-class function TSCHash.Fnv1a64(const AStr: string): UInt64;
+class function THashExt.Fnv1a64(const AStr: string): UInt64;
 begin
   if AStr = '' then
     Result := FNV64_OFFSET
@@ -318,7 +318,7 @@ begin
     Result := Fnv1a64(AStr[1], Length(AStr) * SizeOf(Char));
 end;
 
-class function TSCHash.Fnv1a32(const AData; ALen: NativeInt): Cardinal;
+class function THashExt.Fnv1a32(const AData; ALen: NativeInt): Cardinal;
 var
   LP: PByte;
   I: NativeInt;
@@ -333,7 +333,7 @@ begin
   end;
 end;
 
-class function TSCHash.Fnv1a32(const AStr: string): Cardinal;
+class function THashExt.Fnv1a32(const AStr: string): Cardinal;
 begin
   if AStr = '' then
     Result := FNV32_OFFSET
@@ -343,7 +343,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'CRC'}
-class function TSCHash.Crc32(const AData; ALen: NativeInt; AInit: Cardinal): Cardinal;
+class function THashExt.Crc32(const AData; ALen: NativeInt; AInit: Cardinal): Cardinal;
 var
   LP: PByte;
   LCrc: Cardinal;
@@ -363,7 +363,7 @@ begin
   Result := LCrc xor $FFFFFFFF;
 end;
 
-class function TSCHash.Crc32(const ABytes: TBytes; AInit: Cardinal): Cardinal;
+class function THashExt.Crc32(const ABytes: TBytes; AInit: Cardinal): Cardinal;
 begin
   if Length(ABytes) = 0 then
     Result := AInit
@@ -371,7 +371,7 @@ begin
     Result := Crc32(ABytes[0], Length(ABytes), AInit);
 end;
 
-class function TSCHash.Crc32C(const AData; ALen: NativeInt; AInit: Cardinal): Cardinal;
+class function THashExt.Crc32C(const AData; ALen: NativeInt; AInit: Cardinal): Cardinal;
 var
   LP: PByte;
   LCrc: Cardinal;
@@ -391,7 +391,7 @@ begin
   Result := LCrc xor $FFFFFFFF;
 end;
 
-class function TSCHash.Crc32C(const ABytes: TBytes; AInit: Cardinal): Cardinal;
+class function THashExt.Crc32C(const ABytes: TBytes; AInit: Cardinal): Cardinal;
 begin
   if Length(ABytes) = 0 then
     Result := AInit
@@ -401,17 +401,17 @@ end;
 {$ENDREGION}
 
 {$REGION '편의/결합'}
-class function TSCHash.Hash64(const AStr: string): UInt64;
+class function THashExt.Hash64(const AStr: string): UInt64;
 begin
   Result := XXHash64(AStr);
 end;
 
-class function TSCHash.Hash64(const ABytes: TBytes): UInt64;
+class function THashExt.Hash64(const ABytes: TBytes): UInt64;
 begin
   Result := XXHash64(ABytes);
 end;
 
-class function TSCHash.Combine(ASeed, AValue: UInt64): UInt64;
+class function THashExt.Combine(ASeed, AValue: UInt64): UInt64;
 begin
   // boost::hash_combine 64비트 변형(golden ratio 상수)
   Result := ASeed xor (AValue + UInt64($9E3779B97F4A7C15) + (ASeed shl 12) + (ASeed shr 4));
@@ -851,8 +851,8 @@ begin
 end;
 {$IFEND}
 
-{$REGION 'TSCMD5'}
-procedure TSCMD5.Init;
+{$REGION 'TMD5Value'}
+procedure TMD5Value.Init;
 begin
   FState[0] := $67452301;
   FState[1] := $efcdab89;
@@ -862,12 +862,12 @@ begin
   FTotalLen := 0;
 end;
 
-procedure TSCMD5.Transform(ABlock: PByte; ABlocks: NativeInt);
+procedure TMD5Value.Transform(ABlock: PByte; ABlocks: NativeInt);
 begin
   MD5TransformBlocks(@FState[0], ABlock, ABlocks);
 end;
 
-procedure TSCMD5.Update(const AData; ASize: NativeInt);
+procedure TMD5Value.Update(const AData; ASize: NativeInt);
 begin
   if ASize <= 0 then
   begin
@@ -913,7 +913,7 @@ begin
   end;
 end;
 
-function TSCMD5.Final: TMD5Digest;
+function TMD5Value.Final: TMD5Digest;
 begin
   // 비트 길이를 패딩 전에 확정
   var LBitLen := FTotalLen * 8;
@@ -948,7 +948,7 @@ end;
 {$REGION 'TMD5'}
 class function TMD5.HashData(const AData; ASize: NativeInt): TMD5Digest;
 begin
-  var LCtx: TSCMD5;
+  var LCtx: TMD5Value;
   LCtx.Init;
   LCtx.Update(AData, ASize);
   Result := LCtx.Final;
@@ -975,7 +975,7 @@ class function TMD5.HashStream(const AStream: TStream): TMD5Digest;
 var
   LRead: NativeInt;
 begin
-  var LCtx: TSCMD5;
+  var LCtx: TMD5Value;
   LCtx.Init;
 
   var LBuf: TBytes;

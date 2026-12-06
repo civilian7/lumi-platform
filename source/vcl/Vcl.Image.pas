@@ -11,7 +11,7 @@ uses
 
 type
   /// <summary>
-  ///   비트맵 한 장을 읽고·바꾸고·저장하는 인터페이스. 구현은 <see cref="TSCImage"/> 이며
+  ///   비트맵 한 장을 읽고·바꾸고·저장하는 인터페이스. 구현은 <see cref="TImageData"/> 이며
   ///   읽기·쓰기·크기 바꾸기는 윈도우 이미징 컴포넌트(WIC), 나머지 픽셀 작업은 이 유닛이 합니다.
   /// </summary>
   /// <remarks>
@@ -21,7 +21,7 @@ type
   /// </remarks>
   /// <example>
   ///   <code>
-  ///   var LImg := TSCImage.FromFile('photo.jpg');
+  ///   var LImg := TImageData.FromFile('photo.jpg');
   ///   LImg.Resize(800, 600);
   ///   LImg.ToGrayscale;
   ///   LImg.SaveToFile('out.png');
@@ -34,11 +34,11 @@ type
     /// <summary><see cref="Height"/> 의 게터.</summary>
     function  GetHeight: Integer;
     /// <summary><see cref="PixelFormat"/> 의 게터.</summary>
-    function  GetPixelFormat: TSCPixelFormat;
+    function  GetPixelFormat: TImagePixelFormat;
     /// <summary><see cref="IsEmpty"/> 의 게터.</summary>
     function  GetIsEmpty: Boolean;
     /// <summary><see cref="Info"/> 의 게터.</summary>
-    function  GetInfo: TSCImageInfo;
+    function  GetInfo: TImageDataInfo;
     /// <summary><see cref="Handle"/> 의 게터.</summary>
     function  GetHandle: TImageHandle;
 
@@ -78,7 +78,7 @@ type
     /// <param name="AFormat">바꿀 픽셀 형식.</param>
     /// <remarks>채널이 줄어드는 변환(알파 제거 등)은 되돌릴 수 없습니다.</remarks>
     /// <exception cref="EImageError">지원하지 않는 변환인 경우.</exception>
-    procedure ConvertTo(AFormat: TSCPixelFormat);
+    procedure ConvertTo(AFormat: TImagePixelFormat);
     /// <summary>이미지 크기를 바꿉니다(가로세로 비율을 유지하지 않습니다).</summary>
     /// <param name="ANewWidth">새 너비(px). 1 이상이어야 합니다.</param>
     /// <param name="ANewHeight">새 높이(px). 1 이상이어야 합니다.</param>
@@ -131,11 +131,11 @@ type
     /// <summary>이미지 높이(px). 비어 있으면 0.</summary>
     property Height: Integer read GetHeight;
     /// <summary>현재 픽셀 형식.</summary>
-    property PixelFormat: TSCPixelFormat read GetPixelFormat;
+    property PixelFormat: TImagePixelFormat read GetPixelFormat;
     /// <summary>이미지가 비어 있는지(아직 아무것도 읽지 않았거나 크기가 0).</summary>
     property IsEmpty: Boolean read GetIsEmpty;
     /// <summary>크기·형식·채널 수 등을 한 번에 담은 정보 레코드.</summary>
-    property Info: TSCImageInfo read GetInfo;
+    property Info: TImageDataInfo read GetInfo;
     /// <summary>
     ///   네이티브 이미지 핸들. 픽셀은 이 객체가 들고 있으므로 늘 <c>nil</c> 입니다(<c>sc_image.dll</c>
     ///   을 쓰던 때의 것).
@@ -151,16 +151,13 @@ type
   ///   주의: <c>TInterfacedObject</c> 파생이라 <b>인터페이스 변수로만</b> 보유하십시오
   ///   (객체 참조와 섞으면 조기·이중 해제가 납니다). 인스턴스를 만드는 정상 경로는
   ///   <c>Create</c> 가 아니라 <c>FromXxx</c>/<c>CreateBlank</c> 클래스 함수입니다.
-  ///   <para>주의: <b>같은 이름의 컨트롤이 따로 있습니다</b> — <c>controls/src/Vcl.ImageBox.pas</c> 의
-  ///   <c>TSCImage</c>(팔레트에 등록된 <b>화면 컨트롤</b>). 이쪽은 화면에 놓는 것이 아니라
-  ///   이미지 <b>데이터</b>입니다. 두 유닛을 함께 <c>uses</c> 하면 뒤에 적은 쪽이 이깁니다 —
-  ///   섞어 쓸 일이 있으면 <c>Vcl.Image.TSCImage</c> 처럼 유닛으로 한정하십시오.
-  ///   (조회 도구 <c>sc-api.py</c> 는 <b>먼저 찾은 하나만</b> 답합니다.)</para>
+  ///   <para>화면에 그림을 보이는 컨트롤은 <c>Vcl.ImageBox</c> 의 <c>TImageBox</c> 입니다. 이쪽은 화면에
+  ///   놓는 것이 아니라 이미지 <b>데이터</b>입니다.</para>
   /// </remarks>
-  TSCImage = class(TInterfacedObject, IImage)
+  TImageData = class(TInterfacedObject, IImage)
   strict private
     FWidth, FHeight: Integer;
-    FFormat: TSCPixelFormat;
+    FFormat: TImagePixelFormat;
     { rows of FWidth * BytesPerPixel, no padding }
     FPixels: TBytes;
     FLocked: Boolean;
@@ -168,7 +165,7 @@ type
     procedure CheckUnlocked;
     procedure CheckNotEmpty;
     procedure Encode(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
-    procedure Assign(AWidth, AHeight: Integer; AFormat: TSCPixelFormat; const APixels: TBytes);
+    procedure Assign(AWidth, AHeight: Integer; AFormat: TImagePixelFormat; const APixels: TBytes);
   public
     constructor Create;
     destructor Destroy; override;
@@ -194,7 +191,7 @@ type
     /// <param name="AFormat">픽셀 형식. 기본 <c>pfBGRA8</c>(윈도우 GDI/D2D 와 같은 배치).</param>
     /// <returns>새 이미지. 픽셀 초기값은 정의되지 않습니다 — 직접 채우십시오.</returns>
     /// <exception cref="EImageError">크기가 0 이하이거나 메모리가 부족한 경우.</exception>
-    class function CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat = pfBGRA8): IImage; static;
+    class function CreateBlank(AWidth, AHeight: Integer; AFormat: TImagePixelFormat = pfBGRA8): IImage; static;
     /// <summary>이미 가진 픽셀 버퍼를 <b>복사해</b> 새 이미지를 만듭니다.</summary>
     /// <param name="AData">픽셀 버퍼 시작 주소.</param>
     /// <param name="AWidth">너비(px).</param>
@@ -203,7 +200,7 @@ type
     /// <param name="AFormat">버퍼의 픽셀 형식.</param>
     /// <returns>새 이미지. 원본 버퍼와 메모리를 공유하지 <b>않으므로</b> 호출 후 버퍼를 놓아 줘도 됩니다.</returns>
     /// <exception cref="EImageError">인자가 서로 맞지 않거나 메모리가 부족한 경우.</exception>
-    class function FromPixels(AData: PByte; AWidth, AHeight: Integer; AStride: Integer; AFormat: TSCPixelFormat): IImage; static;
+    class function FromPixels(AData: PByte; AWidth, AHeight: Integer; AStride: Integer; AFormat: TImagePixelFormat): IImage; static;
     /// <summary>이미지를 다루는 바탕의 이름.</summary>
     /// <returns><c>"WIC"</c>.</returns>
     class function VersionString: string; static;
@@ -213,11 +210,11 @@ type
     /// <summary><see cref="IImage.Height"/> 참조.</summary>
     function  GetHeight: Integer;
     /// <summary><see cref="IImage.PixelFormat"/> 참조.</summary>
-    function  GetPixelFormat: TSCPixelFormat;
+    function  GetPixelFormat: TImagePixelFormat;
     /// <summary><see cref="IImage.IsEmpty"/> 참조.</summary>
     function  GetIsEmpty: Boolean;
     /// <summary><see cref="IImage.Info"/> 참조.</summary>
-    function  GetInfo: TSCImageInfo;
+    function  GetInfo: TImageDataInfo;
     /// <summary><see cref="IImage.Handle"/> 참조.</summary>
     function  GetHandle: TImageHandle;
     /// <summary><see cref="IImage.LoadFromFile"/> 참조.</summary>
@@ -231,7 +228,7 @@ type
     /// <summary><see cref="IImage.SaveToStream"/> 참조.</summary>
     procedure SaveToStream(AStream: TStream; AFormat: TImageFormat = ifPNG; AQuality: Integer = 90);
     /// <summary><see cref="IImage.ConvertTo"/> 참조.</summary>
-    procedure ConvertTo(AFormat: TSCPixelFormat);
+    procedure ConvertTo(AFormat: TImagePixelFormat);
     /// <summary><see cref="IImage.Resize"/> 참조.</summary>
     procedure Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter = rfBicubic);
     /// <summary><see cref="IImage.Rotate90"/> 참조.</summary>
@@ -281,7 +278,7 @@ uses
 
 {$REGION 'pixels'}
 
-function BytesPerPixel(AFormat: TSCPixelFormat): Integer;
+function BytesPerPixel(AFormat: TImagePixelFormat): Integer;
 begin
   case AFormat of
     pfGray8:
@@ -308,7 +305,7 @@ begin
   Result := (ARed * 299 + AGreen * 587 + ABlue * 114 + 500) div 1000;
 end;
 
-procedure ReadPixel(AFormat: TSCPixelFormat; APixel: PByte; out ARed, AGreen, ABlue, AAlpha: Byte);
+procedure ReadPixel(AFormat: TImagePixelFormat; APixel: PByte; out ARed, AGreen, ABlue, AAlpha: Byte);
 begin
   AAlpha := 255;
   case AFormat of
@@ -344,7 +341,7 @@ begin
   end;
 end;
 
-procedure WritePixel(AFormat: TSCPixelFormat; APixel: PByte; ARed, AGreen, ABlue, AAlpha: Byte);
+procedure WritePixel(AFormat: TImagePixelFormat; APixel: PByte; ARed, AGreen, ABlue, AAlpha: Byte);
 begin
   case AFormat of
     pfGray8:
@@ -374,7 +371,7 @@ begin
 end;
 
 { APixels (AWidth x AHeight in AFrom) in AInto }
-function Converted(const APixels: TBytes; AWidth, AHeight: Integer; AFrom, AInto: TSCPixelFormat): TBytes;
+function Converted(const APixels: TBytes; AWidth, AHeight: Integer; AFrom, AInto: TImagePixelFormat): TBytes;
 begin
   if AFrom = AInto then
     Exit(Copy(APixels));
@@ -485,41 +482,41 @@ end;
 
 {$ENDREGION}
 
-{ TSCImage }
+{ TImageData }
 
-{$REGION 'TSCImage'}
+{$REGION 'TImageData'}
 
-constructor TSCImage.Create;
+constructor TImageData.Create;
 begin
   inherited Create;
   FFormat := pfBGRA8;
 end;
 
-destructor TSCImage.Destroy;
+destructor TImageData.Destroy;
 begin
   FPixels := nil;
   inherited;
 end;
 
-function TSCImage.Stride: Integer;
+function TImageData.Stride: Integer;
 begin
   Result := FWidth * BytesPerPixel(FFormat);
 end;
 
-procedure TSCImage.CheckUnlocked;
+procedure TImageData.CheckUnlocked;
 begin
   if FLocked then
     Fail(SRes(@SImageLocked));
 end;
 
-procedure TSCImage.CheckNotEmpty;
+procedure TImageData.CheckNotEmpty;
 begin
   CheckUnlocked;
   if GetIsEmpty then
     Fail(SRes(@SImageEmpty));
 end;
 
-procedure TSCImage.Assign(AWidth, AHeight: Integer; AFormat: TSCPixelFormat; const APixels: TBytes);
+procedure TImageData.Assign(AWidth, AHeight: Integer; AFormat: TImagePixelFormat; const APixels: TBytes);
 begin
   FWidth := AWidth;
   FHeight := AHeight;
@@ -527,27 +524,27 @@ begin
   FPixels := APixels;
 end;
 
-function TSCImage.GetWidth: Integer;
+function TImageData.GetWidth: Integer;
 begin
   Result := FWidth;
 end;
 
-function TSCImage.GetHeight: Integer;
+function TImageData.GetHeight: Integer;
 begin
   Result := FHeight;
 end;
 
-function TSCImage.GetPixelFormat: TSCPixelFormat;
+function TImageData.GetPixelFormat: TImagePixelFormat;
 begin
   Result := FFormat;
 end;
 
-function TSCImage.GetIsEmpty: Boolean;
+function TImageData.GetIsEmpty: Boolean;
 begin
   Result := (FWidth <= 0) or (FHeight <= 0);
 end;
 
-function TSCImage.GetInfo: TSCImageInfo;
+function TImageData.GetInfo: TImageDataInfo;
 begin
   Result.Width := FWidth;
   Result.Height := FHeight;
@@ -556,12 +553,12 @@ begin
   Result.Premultiplied := False;
 end;
 
-function TSCImage.GetHandle: TImageHandle;
+function TImageData.GetHandle: TImageHandle;
 begin
   Result := nil;
 end;
 
-procedure TSCImage.LoadFromFile(const AFileName: string);
+procedure TImageData.LoadFromFile(const AFileName: string);
 begin
   CheckUnlocked;
   var Decoder: IWICBitmapDecoder;
@@ -574,7 +571,7 @@ begin
   Assign(Width, Height, pfBGRA8, Pixels);
 end;
 
-procedure TSCImage.LoadFromStream(AStream: TStream);
+procedure TImageData.LoadFromStream(AStream: TStream);
 begin
   CheckUnlocked;
   { the stream is the caller's (soReference) }
@@ -588,7 +585,7 @@ begin
   Assign(Width, Height, pfBGRA8, Pixels);
 end;
 
-procedure TSCImage.LoadFromBytes(const ABytes: TBytes);
+procedure TImageData.LoadFromBytes(const ABytes: TBytes);
 begin
   if Length(ABytes) = 0 then
     Fail(SRes(@SImageDecodeFailed));
@@ -600,7 +597,7 @@ begin
   end;
 end;
 
-procedure TSCImage.Encode(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
+procedure TImageData.Encode(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
 begin
   CheckNotEmpty;
   var Container: TGUID;
@@ -653,7 +650,7 @@ begin
     Fail(SRes(@SImageEncodeFailed));
 end;
 
-procedure TSCImage.SaveToFile(const AFileName: string; AFormat: TImageFormat; AQuality: Integer);
+procedure TImageData.SaveToFile(const AFileName: string; AFormat: TImageFormat; AQuality: Integer);
 begin
   CheckNotEmpty;
   var Format := if AFormat = ifAuto then FormatOfFileName(AFileName) else AFormat;
@@ -667,12 +664,12 @@ begin
   end;
 end;
 
-procedure TSCImage.SaveToStream(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
+procedure TImageData.SaveToStream(AStream: TStream; AFormat: TImageFormat; AQuality: Integer);
 begin
   Encode(AStream, if AFormat = ifAuto then ifPNG else AFormat, AQuality);
 end;
 
-procedure TSCImage.ConvertTo(AFormat: TSCPixelFormat);
+procedure TImageData.ConvertTo(AFormat: TImagePixelFormat);
 begin
   CheckUnlocked;
   if BytesPerPixel(AFormat) = 0 then
@@ -681,7 +678,7 @@ begin
   FFormat := AFormat;
 end;
 
-procedure TSCImage.Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter);
+procedure TImageData.Resize(ANewWidth, ANewHeight: Integer; AFilter: TResampleFilter);
 begin
   CheckNotEmpty;
   if (ANewWidth <= 0) or (ANewHeight <= 0) then
@@ -713,7 +710,7 @@ begin
   ConvertTo(Original);
 end;
 
-procedure TSCImage.Rotate90(AQuarterTurns: Integer);
+procedure TImageData.Rotate90(AQuarterTurns: Integer);
 begin
   CheckUnlocked;
   var Turns := ((AQuarterTurns mod 4) + 4) mod 4;
@@ -751,7 +748,7 @@ begin
   Assign(NewWidth, NewHeight, FFormat, Rotated);
 end;
 
-procedure TSCImage.FlipHorizontal;
+procedure TImageData.FlipHorizontal;
 begin
   CheckUnlocked;
   var Size := BytesPerPixel(FFormat);
@@ -767,7 +764,7 @@ begin
     end;
 end;
 
-procedure TSCImage.FlipVertical;
+procedure TImageData.FlipVertical;
 begin
   CheckUnlocked;
   var RowSize := Stride;
@@ -783,7 +780,7 @@ begin
   end;
 end;
 
-procedure TSCImage.Crop(AX, AY: Integer; AWidth, AHeight: Cardinal);
+procedure TImageData.Crop(AX, AY: Integer; AWidth, AHeight: Cardinal);
 begin
   CheckNotEmpty;
   if (AX < 0) or (AY < 0) or (AWidth = 0) or (AHeight = 0) or (Int64(AX) + AWidth > FWidth) or
@@ -797,7 +794,7 @@ begin
   Assign(AWidth, AHeight, FFormat, Cropped);
 end;
 
-procedure TSCImage.ToGrayscale;
+procedure TImageData.ToGrayscale;
 begin
   CheckUnlocked;
   if FFormat in [pfGray8, pfGrayA8] then
@@ -812,7 +809,7 @@ begin
   end;
 end;
 
-procedure TSCImage.Invert;
+procedure TImageData.Invert;
 begin
   CheckUnlocked;
   var Size := BytesPerPixel(FFormat);
@@ -824,7 +821,7 @@ begin
   end;
 end;
 
-procedure TSCImage.AdjustBrightness(ADelta: Double);
+procedure TImageData.AdjustBrightness(ADelta: Double);
 begin
   CheckUnlocked;
   var Delta := Round(EnsureRange(ADelta, -1.0, 1.0) * 255);
@@ -840,7 +837,7 @@ begin
   end;
 end;
 
-function TSCImage.&Lock: TLockInfo;
+function TImageData.&Lock: TLockInfo;
 begin
   CheckNotEmpty;
   FLocked := True;
@@ -851,46 +848,46 @@ begin
   Result.Format := FFormat;
 end;
 
-procedure TSCImage.Unlock;
+procedure TImageData.Unlock;
 begin
   FLocked := False;
 end;
 
-function TSCImage.Clone: IImage;
+function TImageData.Clone: IImage;
 begin
-  var Copied := TSCImage.Create;
+  var Copied := TImageData.Create;
   Result := Copied;
   Copied.Assign(FWidth, FHeight, FFormat, Copy(FPixels));
 end;
 
-class function TSCImage.FromFile(const AFileName: string): IImage;
+class function TImageData.FromFile(const AFileName: string): IImage;
 begin
-  var Image := TSCImage.Create;
+  var Image := TImageData.Create;
   Result := Image;
   Image.LoadFromFile(AFileName);
 end;
 
-class function TSCImage.FromStream(AStream: TStream): IImage;
+class function TImageData.FromStream(AStream: TStream): IImage;
 begin
-  var Image := TSCImage.Create;
+  var Image := TImageData.Create;
   Result := Image;
   Image.LoadFromStream(AStream);
 end;
 
-class function TSCImage.FromBytes(const ABytes: TBytes): IImage;
+class function TImageData.FromBytes(const ABytes: TBytes): IImage;
 begin
-  var Image := TSCImage.Create;
+  var Image := TImageData.Create;
   Result := Image;
   Image.LoadFromBytes(ABytes);
 end;
 
-class function TSCImage.CreateBlank(AWidth, AHeight: Integer; AFormat: TSCPixelFormat): IImage;
+class function TImageData.CreateBlank(AWidth, AHeight: Integer; AFormat: TImagePixelFormat): IImage;
 begin
   if BytesPerPixel(AFormat) = 0 then
     Fail(SRes(@SImageCreateBlankUnknownFormat));
   if (AWidth <= 0) or (AHeight <= 0) then
     Fail(SRes(@SImageBadSize));
-  var Image := TSCImage.Create;
+  var Image := TImageData.Create;
   Result := Image;
   var Pixels: TBytes;
   SetLength(Pixels, AWidth * AHeight * BytesPerPixel(AFormat));
@@ -898,14 +895,14 @@ begin
   Image.Assign(AWidth, AHeight, AFormat, Pixels);
 end;
 
-class function TSCImage.FromPixels(AData: PByte; AWidth, AHeight, AStride: Integer; AFormat: TSCPixelFormat): IImage;
+class function TImageData.FromPixels(AData: PByte; AWidth, AHeight, AStride: Integer; AFormat: TImagePixelFormat): IImage;
 begin
   var Size := BytesPerPixel(AFormat);
   if Size = 0 then
     Fail(SRes(@SImageFromPixelsUnknownFormat));
   if (AData = nil) or (AWidth <= 0) or (AHeight <= 0) or (AStride < AWidth * Size) then
     Fail(SRes(@SImageBadSize));
-  var Image := TSCImage.Create;
+  var Image := TImageData.Create;
   Result := Image;
   var Pixels: TBytes;
   SetLength(Pixels, AWidth * AHeight * Size);
@@ -914,7 +911,7 @@ begin
   Image.Assign(AWidth, AHeight, AFormat, Pixels);
 end;
 
-class function TSCImage.VersionString: string;
+class function TImageData.VersionString: string;
 begin
   Result := 'WIC';
 end;

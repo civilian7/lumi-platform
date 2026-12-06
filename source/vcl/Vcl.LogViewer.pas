@@ -127,7 +127,7 @@ type
   ///   Log 메서드는 어느 스레드에서든 안전하게 호출할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLogViewer = class(TSCCustomControl, ISCAccessible, IEditTarget, IContentTarget)
+  TLogViewer = class(TSCCustomControl, IAccessibleControl, IEditTarget, IContentTarget)
   private
     FAlive: IAliveToken;
     FAutoScroll: Boolean;
@@ -311,7 +311,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 로그 뷰어(역할만, 패턴 없음. 항목별 값은 UIA Value 로 집계하지 않음).
+    // IAccessibleControl — 로그 뷰어(역할만, 패턴 없음. 항목별 값은 UIA Value 로 집계하지 않음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

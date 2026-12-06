@@ -578,20 +578,10 @@ end;
   무너질 때 마지막 필터에서 아이콘을 지운다. TerminateProcess(작업관리자 "작업 끝내기")
   는 <b>어떤 코드도 실행되지 않으므로</b> 여기서 막을 수 없다 — 그건 ①이 다음 실행에서 푼다. }
 
-{ <c>Shell_NotifyIconGetRect</c> 가 받는 식별자. Windows 7 부터다.
-  주의: 델파이 RTL(<c>Winapi.ShellAPI</c>)에 없어서 여기서 선언한다. }
-type
-  TSCNotifyIconIdentifier = record
-    cbSize: DWORD;
-    hWnd: HWND;
-    uID: UINT;
-    guidItem: TGUID;
-  end;
-
 var
   { 주의: <b>지연 조회다</b>(<c>external</c> 가 아니라). 없는 판에서 <b>프로세스가 아예 뜨지
     못하는</b> 일을 막는다 — 이 저장소가 <c>sc_uia</c> 에서 겪은 그 함정이다. }
-  Shell_NotifyIconGetRect: function(const AIdentifier: TSCNotifyIconIdentifier;
+  Shell_NotifyIconGetRect: function(const AIdentifier: TNotifyIconIdentifier;
     out AIconLocation: TRect): HRESULT; stdcall = nil;
 
   { 주의: <c>GetSystemMetrics</c> 는 <b>시스템 DPI</b>만 안다 — PerMonitorV2 앱에서도
@@ -1338,7 +1328,7 @@ begin
     Exit;
   end;
 
-  var LId: TSCNotifyIconIdentifier;
+  var LId: TNotifyIconIdentifier;
   FillChar(LId, SizeOf(LId), 0);
   LId.cbSize := SizeOf(LId);
 

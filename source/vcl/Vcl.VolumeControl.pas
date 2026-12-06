@@ -52,7 +52,7 @@ type
   ///   <see cref="EffectiveVolume"/> 을 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TVolumeControl = class(TSCCustomControl, ISCAccessible)
+  TVolumeControl = class(TSCCustomControl, IAccessibleControl)
   private
     FBackColor: TColor;
     FDragging: Boolean;
@@ -130,7 +130,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    { ISCAccessible — 볼륨은 「범위 값」이고 음소거는 「토글」이라 둘 다 내준다. }
+    { IAccessibleControl — 볼륨은 「범위 값」이고 음소거는 「토글」이라 둘 다 내준다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -902,7 +902,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 function TVolumeControl.UIARole: TUIARole;
 begin

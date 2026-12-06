@@ -35,7 +35,7 @@ type
   TGlobal = class sealed
   strict private
     type
-      TSCPath = class
+      TPathExt = class
       private
         FAppName: string;
         FItems: IMap<string, string>;
@@ -171,7 +171,7 @@ type
     class var
       FAutoMode: Boolean;
       FContext: IShellContext;
-      FPath: TSCPath;
+      FPath: TPathExt;
       FRunScriptFile: string;
       FSafeMode: Boolean;
       FShuttingDown: Boolean;
@@ -186,7 +186,7 @@ type
     class function GetIniFileName: string; static;
     class function GetParam(AName: string): string; static;
     class function GetParamCount: Integer; static;
-    class function GetPath: TSCPath; static;
+    class function GetPath: TPathExt; static;
     class function GetVersion: string; static;
   public
     /// <summary>등록된 이름으로 찾은 폴더 경로에 파일 이름을 붙인다.</summary>
@@ -201,7 +201,7 @@ type
     /// <summary>실행파일이 있는 폴더 경로. 끝에 경로 구분자가 붙는다.</summary>
     class property ApplicationPath: string read GetApplicationPath;
     /// <summary>
-    ///   앱 전체가 함께 보는 현재 값(예: 지금 환자) — 두기·구독·가드. 레코드로 다루려면 <c>TSCContext</c>.
+    ///   앱 전체가 함께 보는 현재 값(예: 지금 환자) — 두기·구독·가드. 레코드로 다루려면 <c>TContextStore</c>.
     /// </summary>
     /// <remarks>
     ///   앱 셸이 서면 셸의 컨텍스트를 여기 걸어 둔다 — 셸·웹 화면·자동화·폼이 모두 같은 값을 본다.
@@ -217,7 +217,7 @@ type
     /// <summary>실행파일 이름을 뺀 명령줄 인수 수.</summary>
     class property ParamCount: Integer read GetParamCount;
     /// <summary>앱 전체에서 함께 쓰는 경로 목록과 포터블·설치형 상태.</summary>
-    class property Path: TSCPath read GetPath;
+    class property Path: TPathExt read GetPath;
     /// <summary>exe 버전 리소스(<c>주.부.릴리스.빌드</c>). 리소스가 없으면 <c>0.0.0.0</c>.</summary>
     /// <remarks>
     ///   주의: 사용자 정보(ID·비밀번호)나 전역 키-값을 여기 두지 않는다 — 비밀번호를 프로세스
@@ -261,7 +261,7 @@ uses
   System.Utils;
 {$ENDREGION}
 
-{$REGION 'TGlobal.TSCPath'}
+{$REGION 'TGlobal.TPathExt'}
 
 { 이 경로가 <paramref name="ARoot"/> 아래인가.
   주의: 대소문자를 무시하되 <b>경로 구분자까지</b> 견준다 — 그러지 않으면
@@ -327,38 +327,38 @@ begin
   end;
 end;
 
-constructor TGlobal.TSCPath.Create;
+constructor TGlobal.TPathExt.Create;
 begin
   FItems := TStringMap<string>.Create;
   FRoot := ExtractFilePath(ParamStr(0));
 end;
 
-destructor TGlobal.TSCPath.Destroy;
+destructor TGlobal.TPathExt.Destroy;
 begin
   inherited;
 end;
 
-procedure TGlobal.TSCPath.Add(const AName, AValue: string);
+procedure TGlobal.TPathExt.Add(const AName, AValue: string);
 begin
   FItems.Add(AName.ToLower, AValue);
 end;
 
-procedure TGlobal.TSCPath.Clear;
+procedure TGlobal.TPathExt.Clear;
 begin
   FItems.Clear;
 end;
 
-function TGlobal.TSCPath.Exists(const APathName: string): Boolean;
+function TGlobal.TPathExt.Exists(const APathName: string): Boolean;
 begin
   Result := TDirectory.Exists(APathName);
 end;
 
-function TGlobal.TSCPath.Exists(const APathName, AFileName: string): Boolean;
+function TGlobal.TPathExt.Exists(const APathName, AFileName: string): Boolean;
 begin
   Result := TFile.Exists(TPath.Combine(APathName, AFileName));
 end;
 
-procedure TGlobal.TSCPath.ForceDirectories;
+procedure TGlobal.TPathExt.ForceDirectories;
 begin
   FItems.ForEach(
     procedure(LPair: TPair<string, string>)
@@ -370,7 +370,7 @@ begin
   );
 end;
 
-function TGlobal.TSCPath.GetAppName: string;
+function TGlobal.TPathExt.GetAppName: string;
 begin
   Result := FAppName;
   if Result <> '' then
@@ -387,7 +387,7 @@ end;
 
 { <paramref name="AVar"/> 가 가리키는 곳 아래의 <c>&lt;회사&gt;\&lt;앱&gt;</c>. 회사를 지정하지
   않았으면 그 한 겹이 없다 — 라이브러리가 이름을 지어내지 않는다. }
-function TGlobal.TSCPath.ShellBase(const AVar: string): string;
+function TGlobal.TPathExt.ShellBase(const AVar: string): string;
 begin
   var LRoot := GetEnvironmentVariable(AVar);
 
@@ -399,7 +399,7 @@ begin
   Result := TPath.Combine(TPath.Combine(LRoot, FVendor), GetAppName);
 end;
 
-function TGlobal.TSCPath.RoamingBase: string;
+function TGlobal.TPathExt.RoamingBase: string;
 begin
   Result := ShellBase('APPDATA');
 
@@ -427,23 +427,23 @@ begin
   end;
 end;
 
-function TGlobal.TSCPath.LocalBase: string;
+function TGlobal.TPathExt.LocalBase: string;
 begin
   Result := ShellBase('LOCALAPPDATA');
 end;
 
-function TGlobal.TSCPath.GetCount: Integer;
+function TGlobal.TPathExt.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TGlobal.TSCPath.GetPath(const AName: string): string;
+function TGlobal.TPathExt.GetPath(const AName: string): string;
 begin
   { Add 가 키를 소문자로 저장하므로 조회도 소문자로 정규화 (대소문자 불일치 방어) }
   FItems.Get(AName.ToLower, Result);
 end;
 
-procedure TGlobal.TSCPath.InitStandardPaths;
+procedure TGlobal.TPathExt.InitStandardPaths;
 begin
   { 쓰기 가능 루트(모든 런타임 상태의 부모):
     - 포터블: <exe>\userdata\<앱 이름>
@@ -547,7 +547,7 @@ begin
   Add('workspace', TPath.Combine(LLocal, 'workspace'));
 end;
 
-function TGlobal.TSCPath.SetPortable(AValue: Boolean; out AError: string): Boolean;
+function TGlobal.TPathExt.SetPortable(AValue: Boolean; out AError: string): Boolean;
 begin
   AError := '';
 
@@ -609,7 +609,7 @@ begin
   Result := True;
 end;
 
-procedure TGlobal.TSCPath.MigrateFrom(const ALegacyRoot: string);
+procedure TGlobal.TPathExt.MigrateFrom(const ALegacyRoot: string);
 begin
   if ALegacyRoot = '' then
   begin
@@ -656,7 +656,7 @@ begin
   end;
 end;
 
-procedure TGlobal.TSCPath.SetAppName(const AValue: string);
+procedure TGlobal.TPathExt.SetAppName(const AValue: string);
 begin
   if SameText(FAppName, AValue) then
   begin
@@ -669,7 +669,7 @@ begin
   InitStandardPaths;
 end;
 
-procedure TGlobal.TSCPath.SetVendor(const AValue: string);
+procedure TGlobal.TPathExt.SetVendor(const AValue: string);
 begin
   if SameText(FVendor, AValue) then
   begin
@@ -682,7 +682,7 @@ begin
   InitStandardPaths;
 end;
 
-procedure TGlobal.TSCPath.SetPath(const AName, Value: string);
+procedure TGlobal.TPathExt.SetPath(const AName, Value: string);
 begin
   { GetPath 와 일관되게 소문자 키로 저장 }
   FItems.Add(AName.ToLower, Value);
@@ -692,7 +692,7 @@ end;
 {$REGION 'TGlobal'}
 class constructor TGlobal.Create;
 begin
-  FPath := TSCPath.Create;
+  FPath := TPathExt.Create;
   FPath.InitStandardPaths;
 end;
 
@@ -757,7 +757,7 @@ begin
   Result := System.ParamCount;
 end;
 
-class function TGlobal.GetPath: TSCPath;
+class function TGlobal.GetPath: TPathExt;
 begin
   Result := FPath;
 end;

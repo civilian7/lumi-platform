@@ -94,7 +94,7 @@ type
   ///   그린다. 색상은 전부 테마 토큰(inspector.*)이며 published 색상 프로퍼티를 두지 않는다.
   ///   메트릭(행 높이·거터·스플리터)은 device px 필드로 보관하고 ChangeScale 에서 재계산한다.
   /// </summary>
-  TCustomObjectInspector = class(TScrollControl, ISCAccessible)
+  TCustomObjectInspector = class(TScrollControl, IAccessibleControl)
   private
     FActivePage: TInspectorPage;
     FCombo: TInspectorComboEdit;
@@ -356,7 +356,7 @@ type
     property Roots: TInspectorItemList read FRoots;
     property VisibleItems: TList<TInspectorItem> read FVisible;
 
-    { ISCAccessible }
+    { IAccessibleControl }
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
@@ -3796,7 +3796,7 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TCustomObjectInspector (ISCAccessible)'}
+{$REGION 'TCustomObjectInspector (IAccessibleControl)'}
 function TCustomObjectInspector.UIARole: TUIARole;
 begin
   Result := urTree;

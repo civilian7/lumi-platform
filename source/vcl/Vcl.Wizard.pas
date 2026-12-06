@@ -130,7 +130,7 @@ type
   ///   여러 단계를 차례로 거치는 마법사 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWizard = class(TSCCustomControl, ISCAccessible, INavigateTarget)
+  TWizard = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
   private
     { 96DPI 기준 논리값 — 쓰는 자리에서 Sc() 로 스케일한다. }
     const CHEADER_H = 64;
@@ -188,7 +188,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
-    // ISCAccessible — 마법사 자체는 컨테이너(역할만). 안의 컨트롤이 각자 노출된다.
+    // IAccessibleControl — 마법사 자체는 컨테이너(역할만). 안의 컨트롤이 각자 노출된다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1048,7 +1048,7 @@ begin
   Invalidate;
 end;
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 function TWizard.UIARole: TUIARole;
 begin

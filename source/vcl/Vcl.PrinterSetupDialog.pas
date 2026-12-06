@@ -72,7 +72,7 @@ type
   end;
 
   /// <summary>설정값을 settings.json 에서 로드/저장 (기본값 영속화).</summary>
-  TSCPrinterDefaults = class
+  TPrinterSetupDefaults = class
   public
     /// <summary>프린터 이름, 용지, 방향, 매수, 양면 및 색상 기본값을 읽어 전체 페이지 범위로 반환.</summary>
     /// <remarks>주의: PrinterIndex는 프린터 이름으로 조회하지 않아 0으로 남는다.</remarks>
@@ -90,9 +90,9 @@ uses
   Vcl.Lang,
   Vcl.Themes;
 
-{ TSCPrinterDefaults }
+{ TPrinterSetupDefaults }
 
-class function TSCPrinterDefaults.Load: TPrinterSetupResult;
+class function TPrinterSetupDefaults.Load: TPrinterSetupResult;
 var
   LS: TSettings;
   LD, LC: Integer;
@@ -126,7 +126,7 @@ begin
 
 end;
 
-class procedure TSCPrinterDefaults.Save(const AResult: TPrinterSetupResult);
+class procedure TPrinterSetupDefaults.Save(const AResult: TPrinterSetupResult);
 var
   LS: TSettings;
 begin
@@ -323,7 +323,7 @@ var
   LDef: TPrinterSetupResult;
   I: Integer;
 begin
-  LDef := TSCPrinterDefaults.Load;
+  LDef := TPrinterSetupDefaults.Load;
 
   { 저장된 프린터 이름 검색 }
   if LDef.PrinterName <> '' then
@@ -403,7 +403,7 @@ begin
     dbOK:
       begin
         CollectResult;
-        TSCPrinterDefaults.Save(FResult);
+        TPrinterSetupDefaults.Save(FResult);
         ModalResult := mrOk;
       end;
     dbCancel:

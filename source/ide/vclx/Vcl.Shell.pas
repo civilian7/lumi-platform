@@ -439,11 +439,11 @@ end;
 // 주의: finalization 에서 RataUnloadLibrary 를 부르지 않는다.
 //
 //   유닛 finalization 은 초기화 역순이다. 표준 .dpr 에서 Vcl.Forms 가 가장 먼저 초기화되므로
-//   가장 나중에 finalize 되고, 폼(과 그 위의 TSCTerminal)은 그 시점에야 소멸한다. 즉 여기서
+//   가장 나중에 finalize 되고, 폼(과 그 위의 TTerminal)은 그 시점에야 소멸한다. 즉 여기서
 //   FreeLibrary 를 부르면 순서가 이렇게 된다:
 //
 //     Vcl.Shell finalization → FreeLibrary(sc_shell.dll)
-//       → Vcl.Forms → DoneApplication → TSCTerminal.Destroy → Stop → rata_session_*()
+//       → Vcl.Forms → DoneApplication → TTerminal.Destroy → Stop → rata_session_*()
 //
 //   ① 아직 DLL 안에서 돌고 있는 pump/reader/watcher 스레드의 코드 페이지가 발밑에서 사라지고,
 //   ② 그 뒤 Stop 이 (nil 로 지워지지 않은) 함수 포인터로 언매핑된 주소를 호출한다.

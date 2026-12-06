@@ -139,11 +139,6 @@ resourcestring
 
 type
   /// <summary>
-  ///   작업 취소 시 워커가 던지는 예외(ThrowIfCancelled).
-  /// </summary>
-  ESCOperationCancelled = class(Exception);
-
-  /// <summary>
   ///   비동기 오용(예: Await 를 메인 스레드에서 호출).
   /// </summary>
   EAsyncError = class(Exception);
@@ -203,7 +198,7 @@ type
     /// <summary>자체 플래그가 설정됐거나 연결된 원본 토큰 중 하나라도 취소됐으면 <c>True</c> 를 반환한다.</summary>
     function  IsCancelled: Boolean;
     /// <summary>
-    ///   취소됐으면 ESCOperationCancelled 을 던짐(워커 루프 중단용).
+    ///   취소됐으면 EOperationCancelled 을 던짐(워커 루프 중단용).
     /// </summary>
     procedure ThrowIfCancelled;
   end;
@@ -296,7 +291,7 @@ type
     function  OnFinally(const AProc: TProc): IAsyncTask<T>;
     /// <summary>취소되지 않은 작업이 성공하면 메인 스레드에서 그 결과를 받을 콜백을 등록한다.</summary>
     function  OnSuccess(const AProc: TProc<T>): IAsyncTask<T>;
-    /// <summary>작업을 <c>TSCThreadPool</c> 에서 실행하도록 설정한다.</summary>
+    /// <summary>작업을 <c>TThreadPoolExt</c> 에서 실행하도록 설정한다.</summary>
     function  Pooled: IAsyncTask<T>;
     /// <summary>성공·오류·취소 콜백 실행 전에 파괴 중이거나 디자인 중인지 확인할 컴포넌트를 지정한다.</summary>
     function  Target(AComp: TComponent): IAsyncTask<T>;
@@ -377,7 +372,7 @@ type
 
     /// <summary>
     ///   백그라운드에서 AFunc 실행하고 결과가 나올 때까지 호출 스레드를 블록(결과 반환).
-    ///   메인 스레드에서 호출 금지(UI 프리즈) — ESCOperationCancelled 가 아닌 EAsyncError 발생.
+    ///   메인 스레드에서 호출 금지(UI 프리즈) — EOperationCancelled 가 아닌 EAsyncError 발생.
     ///   백그라운드 파이프라인/순차합성(MCP 등)에서 사용. 워커 예외는 호출 스레드로 재전파.
     /// </summary>
     class function Await<T>(const AFunc: TFunc<T>): T; static;
@@ -572,7 +567,7 @@ end;
 procedure TCancellationToken.ThrowIfCancelled;
 begin
   if IsCancelled then
-    raise ESCOperationCancelled.Create(SRes(@SOperationCancelled));
+    raise EOperationCancelled.Create(SRes(@SOperationCancelled));
 end;
 
 {$ENDREGION}
@@ -623,7 +618,7 @@ end;
 procedure TLinkedToken.ThrowIfCancelled;
 begin
   if IsCancelled then
-    raise ESCOperationCancelled.Create(SRes(@SOperationCancelled));
+    raise EOperationCancelled.Create(SRes(@SOperationCancelled));
 end;
 
 {$ENDREGION}
@@ -913,7 +908,7 @@ end;
 class procedure TAsync.RunOnBackground(AExec: TAsyncExec; const AProc: TProc);
 begin
   if AExec = aePooled then
-    TSCThreadPool.QueueWork(AProc)
+    TThreadPoolExt.QueueWork(AProc)
   else
     TThread.CreateAnonymousThread(AProc).Start;
 end;

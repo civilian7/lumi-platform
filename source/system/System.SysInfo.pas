@@ -199,7 +199,7 @@ type
   end;
 
   /// <summary>모니터 — EDID 에서 온다.</summary>
-  TSCMonitorInfo = record
+  TMonitorDetails = record
     DeviceId: string;
     ManufacturerCode: string;
     ProductCode: string;
@@ -368,7 +368,7 @@ type
     class function Gpus: TArray<TGpuInfo>; static;
 
     /// <summary>연결된 모니터들(EDID).</summary>
-    class function Monitors: TArray<TSCMonitorInfo>; static;
+    class function Monitors: TArray<TMonitorDetails>; static;
 
     /// <summary>논리 드라이브들.</summary>
     class function Drives: TArray<TDriveInfo>; static;
@@ -824,8 +824,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMonitorInfo'}
-function TSCMonitorInfo.DiagonalInch: Double;
+{$REGION 'TMonitorDetails'}
+function TMonitorDetails.DiagonalInch: Double;
 begin
   if (WidthMm = 0) or (HeightMm = 0) then
   begin
@@ -973,7 +973,7 @@ begin
   Result.Is64Bit := LNative.wProcessorArchitecture in [PROCESSOR_ARCHITECTURE_AMD64, PROCESSOR_ARCHITECTURE_IA64, 12];
   Result.UptimeMs := GetTickCount64;
 
-  var LReg := TSCRegistry.Create;
+  var LReg := TRegistryExt.Create;
   try
     LReg.RootKey := HKEY_LOCAL_MACHINE;
     if LReg.OpenRead('SOFTWARE\Microsoft\Windows NT\CurrentVersion') then
@@ -1004,7 +1004,7 @@ begin
     end;
   end;
 
-  LReg := TSCRegistry.Create;
+  LReg := TRegistryExt.Create;
   try
     LReg.RootKey := HKEY_LOCAL_MACHINE;
     if LReg.OpenRead('SYSTEM\CurrentControlSet\Control\SecureBoot\State') then
@@ -1092,7 +1092,7 @@ var
 begin
   Result := Default(TCpuInfo);
 
-  var LReg := TSCRegistry.Create;
+  var LReg := TRegistryExt.Create;
   try
     LReg.RootKey := HKEY_LOCAL_MACHINE;
     if LReg.OpenRead('HARDWARE\DESCRIPTION\System\CentralProcessor\0') then
@@ -1368,7 +1368,7 @@ begin
 end;
 
 // EDID 앞 128바이트만 본다 — 제조사·제품·시리얼·크기·연도가 거기 있다.
-function ParseEdid(const AData: TBytes; var AInfo: TSCMonitorInfo): Boolean;
+function ParseEdid(const AData: TBytes; var AInfo: TMonitorDetails): Boolean;
 begin
   Result := False;
   if Length(AData) < 128 then
@@ -1430,11 +1430,11 @@ begin
   Result := True;
 end;
 
-class function TSysInfo.Monitors: TArray<TSCMonitorInfo>;
+class function TSysInfo.Monitors: TArray<TMonitorDetails>;
 begin
   Result := nil;
 
-  var LReg := TSCRegistry.Create;
+  var LReg := TRegistryExt.Create;
   try
     LReg.RootKey := HKEY_LOCAL_MACHINE;
     if not LReg.OpenRead('SYSTEM\CurrentControlSet\Enum\DISPLAY') then
@@ -1445,7 +1445,7 @@ begin
     var LVendors := LReg.GetKeyNames;
     for var LVendor in LVendors do
     begin
-      var LV := TSCRegistry.Create;
+      var LV := TRegistryExt.Create;
       try
         LV.RootKey := HKEY_LOCAL_MACHINE;
         if not LV.OpenRead('SYSTEM\CurrentControlSet\Enum\DISPLAY\' + LVendor) then
@@ -1455,7 +1455,7 @@ begin
 
         for var LInst in LV.GetKeyNames do
         begin
-          var LD := TSCRegistry.Create;
+          var LD := TRegistryExt.Create;
           try
             LD.RootKey := HKEY_LOCAL_MACHINE;
             if not LD.OpenRead(Format('SYSTEM\CurrentControlSet\Enum\DISPLAY\%s\%s\Device Parameters',
@@ -1465,7 +1465,7 @@ begin
             end;
 
             var LEdid := LD.ReadBinary('EDID');
-            var LItem := Default(TSCMonitorInfo);
+            var LItem := Default(TMonitorDetails);
             LItem.DeviceId := LVendor + '\' + LInst;
             if ParseEdid(LEdid, LItem) then
             begin
@@ -1875,7 +1875,7 @@ class function TSysInfo.InstalledPrograms: TArray<TInstalledProgram>;
   procedure Scan(const ARoot: HKEY; const APath: string; const APerUser: Boolean;
     const AIs32On64: Boolean; const AList: TList<TInstalledProgram>);
   begin
-    var LReg := TSCRegistry.Create;
+    var LReg := TRegistryExt.Create;
     try
       LReg.RootKey := ARoot;
       if not LReg.OpenRead(APath) then
@@ -1886,7 +1886,7 @@ class function TSysInfo.InstalledPrograms: TArray<TInstalledProgram>;
       var LKeys := LReg.GetKeyNames;
       for var LKey in LKeys do
       begin
-        var LSub := TSCRegistry.Create;
+        var LSub := TRegistryExt.Create;
         try
           LSub.RootKey := ARoot;
           if not LSub.OpenRead(APath + '\' + LKey) then

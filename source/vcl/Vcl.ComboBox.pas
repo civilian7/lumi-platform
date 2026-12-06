@@ -392,7 +392,7 @@ type
     property SelectedValue: string read GetSelectedValue;
 
     /// <summary>
-    ///   ISCAccessible — 역할을 콤보박스로 보고합니다(베이스는 urEdit). ExpandCollapse 는
+    ///   IAccessibleControl — 역할을 콤보박스로 보고합니다(베이스는 urEdit). ExpandCollapse 는
     ///   TDropdownEdit 에서 상속됩니다.
     /// </summary>
     /// <remarks>

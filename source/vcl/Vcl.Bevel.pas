@@ -45,7 +45,7 @@ type
   ///   테마 지원 음각/양각 구분선 컨트롤. VCL TBevel 대응.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TBevel = class(TSCCustomControl, ISCAccessible)
+  TBevel = class(TSCCustomControl, IAccessibleControl)
   private
     FLineStyle: TSCBorderStyle;
     FLineWidth: Integer;
@@ -61,7 +61,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — UIA 장식용 Pane(구분선은 상호작용 요소가 아님).
+    // IAccessibleControl — UIA 장식용 Pane(구분선은 상호작용 요소가 아님).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

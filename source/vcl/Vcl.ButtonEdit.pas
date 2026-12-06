@@ -288,12 +288,12 @@ type
     destructor Destroy; override;
 
     /// <summary>
-    ///   ISCAccessible — 내장 버튼들을 UIA 논리 요소(urButton + Invoke)로 노출합니다.
+    ///   IAccessibleControl — 내장 버튼들을 UIA 논리 요소(urButton + Invoke)로 노출합니다.
     ///   버튼은 자체 HWND 가 없어 UIA 가 스스로 발견하지 못하므로, 이 컨트롤의 프래그먼트로
     ///   내보내야 드롭다운·찾아보기·클리어 버튼을 자동화로 클릭할 수 있습니다.
     /// </summary>
     function  UIAElements: TUIAElements; override;
-    /// <summary>ISCAccessible — 지정 버튼을 클릭합니다(마우스와 동일한 <see cref="ClickButton"/> 경로).</summary>
+    /// <summary>IAccessibleControl — 지정 버튼을 클릭합니다(마우스와 동일한 <see cref="ClickButton"/> 경로).</summary>
     procedure UIAElementInvoke(const AId: Integer); override;
 
   published
@@ -419,12 +419,12 @@ type
     /// <param name="AHeight">새 높이(device px).</param>
     procedure SetDropdownHeight(AHeight: Integer);
 
-    /// <summary>ISCAccessible — 베이스(에디트 + 버튼)에 ExpandCollapse 패턴을 더한다.</summary>
+    /// <summary>IAccessibleControl — 베이스(에디트 + 버튼)에 ExpandCollapse 패턴을 더한다.</summary>
     function  UIAPatterns: TUIAPatterns; override;
-    /// <summary>ISCAccessible — 드롭다운 팝업이 열려 있는지.</summary>
+    /// <summary>IAccessibleControl — 드롭다운 팝업이 열려 있는지.</summary>
     function  UIAExpanded: Boolean; override;
     /// <summary>
-    ///   ISCAccessible — 드롭다운을 연다/닫는다. <b>Expand 는 비동기</b>다 —
+    ///   IAccessibleControl — 드롭다운을 연다/닫는다. <b>Expand 는 비동기</b>다 —
     ///   ShowDropdown 이 자체 모달 루프를 돌기 때문에 여기서 직접 부르면 UIA 스레드가 hang 된다
     ///   (<see cref="CM_SCUIA_EXPAND"/> 참조).
     /// </summary>
@@ -549,7 +549,7 @@ type
     ///   <c>SCApplyDisplayText</c> 는 성공으로 보고 넘어간다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — 평문 비밀번호(FPlainText) 노출 금지. 마스크 토글 상태와 무관하게
+    // IAccessibleControl — 평문 비밀번호(FPlainText) 노출 금지. 마스크 토글 상태와 무관하게
     // 항상 마스킹된 값만 UIA 에 노출한다(UIA_IsPasswordPropertyId 는 아직 노출하지 않는다).
     function  UIAValue: string; override;
     procedure UIASetValue(const AValue: string); override;

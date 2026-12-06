@@ -173,7 +173,7 @@ type
   ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 부모가 SC 컨트롤일 때만 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRuler = class(TSCGraphicControl, ISCAccessible)
+  TRuler = class(TSCGraphicControl, IAccessibleControl)
   private
     FGuides: TStringList;
     FMarkerPosition: Double;
@@ -248,7 +248,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
 
-    // ISCAccessible — UIA 에는 눈금자에 해당하는 표준 역할이 없어 urCustom 으로 노출하고,
+    // IAccessibleControl — UIA 에는 눈금자에 해당하는 표준 역할이 없어 urCustom 으로 노출하고,
     // 읽을 값은 현재 마커 위치를 단위 문자열로 준다(PositionToText). 패턴은 없다 —
     // 그래픽 자식은 Id 위임 경로가 없어 패턴을 광고하면 죽은 패턴이 된다.
     /// <summary>UIA 역할 — 표준 역할이 없어 urCustom.</summary>
@@ -376,9 +376,9 @@ type
   ///   눈금자와 <b>같은 배경·테두리 토큰</b>을 쓰므로 별도로 색을 맞출 필요가 없다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRulerCorner = class(TSCGraphicControl, ISCAccessible)
+  TRulerCorner = class(TSCGraphicControl, IAccessibleControl)
   private
-    { ISCAccessible — 눈금자 꼭지점 — 장식이라 이름만 알린다.
+    { IAccessibleControl — 눈금자 꼭지점 — 장식이라 이름만 알린다.
       HWND 가 없어 자기 창으로는 노출될 수 없다. 부모 컨트롤의 프로바이더가
       AppendGraphicChildren 에서 이 인터페이스를 찾아 프래그먼트로 낸다. }
     function  UIARole: TUIARole;

@@ -145,7 +145,7 @@ type
 
   /// <summary>Lottie 애니메이션 뷰어. 로드 후 자동/수동 재생, 루프 지원.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TLottieViewer = class(TLottieControl, ISCAccessible)
+  TLottieViewer = class(TLottieControl, IAccessibleControl)
   strict private
     FAutoPlay: Boolean;
     FLoop: Boolean;
@@ -172,7 +172,7 @@ type
     /// <param name="AShift">보조 키 상태.</param>
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
 
-    // ISCAccessible — 애니메이션 뷰어(역할만, 패턴 없음).
+    // IAccessibleControl — 애니메이션 뷰어(역할만, 패턴 없음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -210,7 +210,7 @@ type
   ///   테두리·모서리 라운드·배경/호버색을 지원한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLottieButton = class(TLottieControl, ISCAccessible)
+  TLottieButton = class(TLottieControl, IAccessibleControl)
   strict private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -246,7 +246,7 @@ type
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — Lottie 애니메이션 카드형 버튼(Invoke=Click).
+    // IAccessibleControl — Lottie 애니메이션 카드형 버튼(Invoke=Click).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

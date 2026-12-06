@@ -13,7 +13,7 @@ uses
 
 type
   /// <summary>행 상태 (편집 추적)</summary>
-  TSCRowState = (
+  TGridRowState = (
     rsNormal,
     rsInserted,
     rsDeleted
@@ -44,7 +44,7 @@ type
   private
     FChanges: TDictionary<Int64, TCellChange>;
     FModifiedRows: TDictionary<Integer, Integer>;
-    FRowStates: TDictionary<Integer, TSCRowState>;
+    FRowStates: TDictionary<Integer, TGridRowState>;
 
     function CellKey(ACol, ARow: Integer): Int64;
   public
@@ -71,7 +71,7 @@ type
     /// <summary>지정한 셀의 변경 기록이 있으면 AChange에 담고 True를 반환한다.</summary>
     function  GetCellChange(ACol, ARow: Integer; out AChange: TCellChange): Boolean;
     /// <summary>지정한 행의 삽입 또는 삭제 상태를 반환하며, 기록이 없으면 rsNormal을 반환한다.</summary>
-    function  GetRowState(ARow: Integer): TSCRowState;
+    function  GetRowState(ARow: Integer): TGridRowState;
     /// <summary>셀 값 변경이나 행 삽입·삭제 기록이 하나라도 있으면 True를 반환한다.</summary>
     function  HasChanges: Boolean;
     /// <summary>지정한 셀에 값 변경 기록이 있으면 True를 반환한다.</summary>
@@ -133,7 +133,7 @@ begin
 
   FChanges := TDictionary<Int64, TCellChange>.Create;
   FModifiedRows := TDictionary<Integer, Integer>.Create;
-  FRowStates := TDictionary<Integer, TSCRowState>.Create;
+  FRowStates := TDictionary<Integer, TGridRowState>.Create;
 end;
 
 destructor TChangeTracker.Destroy;
@@ -307,7 +307,7 @@ begin
   end;
 end;
 
-function TChangeTracker.GetRowState(ARow: Integer): TSCRowState;
+function TChangeTracker.GetRowState(ARow: Integer): TGridRowState;
 begin
   if not FRowStates.TryGetValue(ARow, Result) then
     Result := rsNormal;
@@ -369,7 +369,7 @@ begin
   end;
 
   { FRowStates }
-  var LNewStates := TDictionary<Integer, TSCRowState>.Create;
+  var LNewStates := TDictionary<Integer, TGridRowState>.Create;
   try
     for var LPair in FRowStates do
     begin
@@ -482,7 +482,7 @@ begin
     raise;
   end;
 
-  var LNewStates := TDictionary<Integer, TSCRowState>.Create;
+  var LNewStates := TDictionary<Integer, TGridRowState>.Create;
   try
     for var LPair in FRowStates do
     begin
@@ -564,7 +564,7 @@ begin
     raise;
   end;
 
-  var LNewStates := TDictionary<Integer, TSCRowState>.Create;
+  var LNewStates := TDictionary<Integer, TGridRowState>.Create;
   try
     for var LPair in FRowStates do
     begin

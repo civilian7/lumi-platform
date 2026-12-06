@@ -1,6 +1,6 @@
 ﻿unit Vcl.Edit;
 
-// TCustomEdit — D2D 직접 렌더링 단일라인 에디트 추상 베이스. ISCAccessible 을 구현해
+// TCustomEdit — D2D 직접 렌더링 단일라인 에디트 추상 베이스. IAccessibleControl 을 구현해
 //   에디트 패밀리 전체(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)에 UIA Value/Edit
 //   시맨틱을 공통 제공한다(virtual 메서드 — 파생은 필요시 override 로 특수화).
 // TEdit — TCustomEdit 의 구체 파생(추가 동작 없음).
@@ -132,7 +132,7 @@ type
   ///   <para>배경·글자색은 <b>테마</b>에서 옵니다. <c>Color</c>/<c>Font</c> 는 Win32 <c>TEdit</c>
   ///   호환으로 노출한 것입니다.</para>
   /// </remarks>
-  TCustomEdit = class(TSCCustomControl, ISCAccessible, IErrorState, IEditTarget, IUndoTarget, IValidatable)
+  TCustomEdit = class(TSCCustomControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     type
       TEditUndoRec = record
@@ -571,7 +571,7 @@ type
     ///   제출(확인) 시점에 폼/다이얼로그가 명시적으로 호출하는 검증 API입니다.</summary>
     procedure ShowRequiredWarning;
 
-    // ISCAccessible — 에디트 패밀리(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)가 공통
+    // IAccessibleControl — 에디트 패밀리(TEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)가 공통
     // 상속한다. virtual 이므로 파생이 역할·값·패턴을 필요시 override 로 특수화할 수 있다.
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
@@ -3332,7 +3332,7 @@ begin
   Result := Rect(LRight - LClearW, 0, LRight, Height);
 end;
 
-// ISCAccessible — 에디트 패밀리 공통 기본 구현. 파생(TPasswordEdit 등)이 필요시 override.
+// IAccessibleControl — 에디트 패밀리 공통 기본 구현. 파생(TPasswordEdit 등)이 필요시 override.
 function TCustomEdit.UIARole: TUIARole;
 begin
   Result := urEdit;

@@ -107,9 +107,9 @@ type
   TLinkProc = reference to procedure(const ALink: ILink);
 
   /// <summary>
-  ///   ILink 기본 구현(참조 카운팅). TSCLink.New 로 생성 권장.
+  ///   ILink 기본 구현(참조 카운팅). TLink.New 로 생성 권장.
   /// </summary>
-  TSCLink = class(TInterfacedObject, ILink)
+  TLink = class(TInterfacedObject, ILink)
   strict private
     FCommand: string;
     FErrorCode: Integer;
@@ -360,88 +360,88 @@ resourcestring
   SLink_03 = 'System.Link: 전달 깊이 %d 를 넘었다 — 브로드캐스트 순환이 의심된다';
   SLink_04 = '%s 가 %s 처리 중 예외: %s: %s';
 
-{$REGION 'TSCLink'}
-constructor TSCLink.Create(const ACommand: string);
+{$REGION 'TLink'}
+constructor TLink.Create(const ACommand: string);
 begin
   inherited Create;
 
   FCommand := ACommand.ToUpper;
   FErrorCode := 0;
-  FRequest := TSCValue.Create;
-  FResponse := TSCValue.Create;
+  FRequest := TValueObject.Create;
+  FResponse := TValueObject.Create;
 end;
 
-class function TSCLink.New(const ACommand: string): ILink;
+class function TLink.New(const ACommand: string): ILink;
 begin
-  Result := TSCLink.Create(ACommand);
+  Result := TLink.Create(ACommand);
 end;
 
-function TSCLink.GetCommand: string;
+function TLink.GetCommand: string;
 begin
   Result := FCommand;
 end;
 
-function TSCLink.GetErrorCode: Integer;
+function TLink.GetErrorCode: Integer;
 begin
   Result := FErrorCode;
 end;
 
-function TSCLink.GetErrorMessage: string;
+function TLink.GetErrorMessage: string;
 begin
   Result := FErrorMessage;
 end;
 
-function TSCLink.GetHandled: Boolean;
+function TLink.GetHandled: Boolean;
 begin
   Result := FHandled;
 end;
 
-function TSCLink.GetRequest: IValue;
+function TLink.GetRequest: IValue;
 begin
   Result := FRequest;
 end;
 
-function TSCLink.GetResponse: IValue;
+function TLink.GetResponse: IValue;
 begin
   Result := FResponse;
 end;
 
-function TSCLink.GetSource: string;
+function TLink.GetSource: string;
 begin
   Result := FSource;
 end;
 
-function TSCLink.GetTarget: string;
+function TLink.GetTarget: string;
 begin
   Result := FTarget;
 end;
 
-procedure TSCLink.SetCommand(const AValue: string);
+procedure TLink.SetCommand(const AValue: string);
 begin
   FCommand := AValue.ToUpper;
 end;
 
-procedure TSCLink.SetErrorCode(const AValue: Integer);
+procedure TLink.SetErrorCode(const AValue: Integer);
 begin
   FErrorCode := AValue;
 end;
 
-procedure TSCLink.SetErrorMessage(const AValue: string);
+procedure TLink.SetErrorMessage(const AValue: string);
 begin
   FErrorMessage := AValue;
 end;
 
-procedure TSCLink.SetHandled(const AValue: Boolean);
+procedure TLink.SetHandled(const AValue: Boolean);
 begin
   FHandled := AValue;
 end;
 
-procedure TSCLink.SetSource(const AValue: string);
+procedure TLink.SetSource(const AValue: string);
 begin
   FSource := AValue;
 end;
 
-procedure TSCLink.SetTarget(const AValue: string);
+procedure TLink.SetTarget(const AValue: string);
 begin
   FTarget := AValue;
 end;
@@ -945,7 +945,7 @@ end;
 
 class function TLinkManager.Send(const ATarget, ACommand: string; const AConfigure: TProc<ILink>): ILink;
 begin
-  Result := TSCLink.New(ACommand);
+  Result := TLink.New(ACommand);
   Result.Target := ATarget;
 
   if Assigned(AConfigure) then

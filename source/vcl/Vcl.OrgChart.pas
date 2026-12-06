@@ -28,7 +28,7 @@ uses
   Vcl.ControlBase,
   Vcl.ScrollControl,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 접근성 계약 }
+  Vcl.Color;   { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -107,7 +107,7 @@ type
   ///   평평한 목록으로 내면 조직도에서 <b>계층이라는 정보 자체가 사라진다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TOrgChart = class(TScrollControl, IPrintable, ISCAccessible)
+  TOrgChart = class(TScrollControl, IPrintable, IAccessibleControl)
   private
     FBoxHeight: Integer;
     FBoxWidth: Integer;
@@ -197,7 +197,7 @@ type
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
-    { ISCAccessible — 조직 트리(Selection FragmentRoot + 상자 프래그먼트). }
+    { IAccessibleControl — 조직 트리(Selection FragmentRoot + 상자 프래그먼트). }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1055,7 +1055,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TOrgChart — ISCAccessible'}
+{$REGION 'TOrgChart — IAccessibleControl'}
 
 function TOrgChart.NodeById(AId: Integer): TOrgNode;
 var

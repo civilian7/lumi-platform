@@ -92,7 +92,7 @@ type
   ///   <para><c>Shift</c> 를 누른 채 끌면 각도 변화의 1/5 만 반영해 미세 조정이 된다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TKnob = class(TSCCustomControl, ISCAccessible)
+  TKnob = class(TSCCustomControl, IAccessibleControl)
   private
     FArcColor: TColor;
     FArcOrigin: TKnobArcOrigin;
@@ -224,7 +224,7 @@ type
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — 슬라이더와 같이 RangeValue + Value 두 패턴을 <b>읽기/쓰기</b>로 연다.
+    // IAccessibleControl — 슬라이더와 같이 RangeValue + Value 두 패턴을 <b>읽기/쓰기</b>로 연다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

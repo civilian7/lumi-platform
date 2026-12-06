@@ -51,7 +51,7 @@ type
   ///   탭 선택 컨트롤. 툴바/상태표시줄 등에 삽입 가능한 경량 탭셋.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTabSet = class(TBorderedControl, ISCAccessible)
+  TTabSet = class(TBorderedControl, IAccessibleControl)
   private
     FActiveTabColor: TColor;
     FBaseLine: Boolean;
@@ -130,7 +130,7 @@ type
     /// <summary>포커스 표시를 지우려고 가로챈다.</summary>
     procedure DoExit; override;
 
-    // ISCAccessible — UIA 탭 목록(Selection FragmentRoot + 탭 항목 프래그먼트).
+    // IAccessibleControl — UIA 탭 목록(Selection FragmentRoot + 탭 항목 프래그먼트).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -301,7 +301,7 @@ end;
 constructor TTabSet.Create(AOwner: TComponent);
 begin
   inherited;
-  FItems := TItems.Create(Self, TSCItem);
+  FItems := TItems.Create(Self, TItem);
   FItems.OnChange := ItemsChanged;
   FActiveTabColor := clNone;
   FInactiveTabColor := clNone;

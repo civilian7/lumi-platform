@@ -66,7 +66,7 @@ type
   ///   테마 적용 범위 슬라이더. LowValue/HighValue 두 핸들 사이 구간을 강조 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRangeSlider = class(TSCCustomControl, ISCAccessible)
+  TRangeSlider = class(TSCCustomControl, IAccessibleControl)
   private
     FDragging: TRangeThumb;
     /// <summary>마우스가 얹힌 핸들. 호버 표시에만 쓴다(끌기와 무관).</summary>
@@ -168,7 +168,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor  Destroy; override;
 
-    { ISCAccessible — 값이 <b>둘</b>인 컨트롤을 값이 하나뿐인 패턴들로 전하기 위해 세 갈래를 쓴다:
+    { IAccessibleControl — 값이 <b>둘</b>인 컨트롤을 값이 하나뿐인 패턴들로 전하기 위해 세 갈래를 쓴다:
       ①<c>upValue</c> 로 구간 전체(「40 ~ 60」) ②<c>upRangeValue</c> 로 마지막으로 만진 핸들
       (최소·최대·증분을 함께) ③<c>UIAElements</c> 로 두 끝을 자식 요소(「시작」·「끝」)로.
       주의: 한 갈래만으로는 반드시 무언가가 닿지 않는다 — ②만 두면 High 를 조정해도

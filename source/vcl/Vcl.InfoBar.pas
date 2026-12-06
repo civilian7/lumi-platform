@@ -47,7 +47,7 @@ type
   ///   테마 적용 인라인 배너. 심각도 색상 막대 + 아이콘 + 제목/본문 + 액션/닫기.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TInfoBar = class(TSCCustomControl, ISCAccessible)
+  TInfoBar = class(TSCCustomControl, IAccessibleControl)
   private
     FActionCaption: string;
     FClosable: Boolean;
@@ -100,7 +100,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — UIA 그룹 컨테이너(제목/본문을 Name 으로 노출).
+    // IAccessibleControl — UIA 그룹 컨테이너(제목/본문을 Name 으로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

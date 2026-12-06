@@ -24,7 +24,7 @@ uses
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.Color;   { IAccessibleControl — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -169,7 +169,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBackstage = class(TSCCustomControl, ISCAccessible)
+  TBackstage = class(TSCCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     FBackCaption: string;
@@ -222,7 +222,7 @@ type
     /// <summary>현재 테마 색을 다시 적용합니다.</summary>
     procedure ApplyTheme; override;
 
-    { ISCAccessible — 왼쪽 명령 열을 목록으로, '뒤로'를 단추로 노출한다. }
+    { IAccessibleControl — 왼쪽 명령 열을 목록으로, '뒤로'를 단추로 노출한다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -862,7 +862,7 @@ begin
   end;
 end;
 
-{ --- ISCAccessible ---------------------------------------------------------
+{ --- IAccessibleControl ---------------------------------------------------------
 
   Id 0 은 '뒤로' 단추, 1 부터가 왼쪽 열의 항목(컬렉션 인덱스 + CUIA_ITEM)이다.
   구분선과 자리를 못 받은 항목은 트리에 내지 않는다. 오른쪽 내용 판의 컨트롤은

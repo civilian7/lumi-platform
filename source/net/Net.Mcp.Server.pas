@@ -43,7 +43,7 @@ const
 
 type
   /// <summary>MCP 서버 관련 오류(시작 실패, 시작 후 등록 시도 등).</summary>
-  ESCMcpError = class(Exception);
+  EMcpServerError = class(Exception);
 
   /// <summary>인증 전략 훅 — 요청마다 호출되어 허가 여부를 반환한다. False 면 401.
   /// AuthToken 단일 Bearer 대신 다중키/스코프/커스텀 헤더 등 임의 정책을 구현할 수 있다.
@@ -103,7 +103,7 @@ type
     /// <summary>RTTI 클래스를 도구로 등록한다(내부적으로 <c>FRegistry.RegisterRttiClass</c> 위임).
     /// <c>Start</c> 이후 호출하면 예외가 발생한다.</summary>
     /// <param name="AClass">등록할 클래스(인자 없는 생성자 필요)</param>
-    /// <exception cref="ESCMcpError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
+    /// <exception cref="EMcpServerError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
     /// <remarks>등록된 클래스의 메서드는 MCP 요청 시 HTTP <b>워커 스레드</b>에서 호출된다(메인/UI
     /// 스레드가 아님). UI/비스레드안전 상태 접근은 <c>TThread.Synchronize</c> 또는
     /// <c>MarshalToMainThread</c> 를 사용한다.</remarks>
@@ -113,7 +113,7 @@ type
     /// 예외가 발생한다.</summary>
     /// <param name="AInstance">노출할 인스턴스. 이 인스턴스의 상태가 도구 호출에 그대로 반영된다.</param>
     /// <param name="AOwnsInstance">True 면 레지스트리가 해제 책임을 진다. False(기본)면 앱이 소유한다.</param>
-    /// <exception cref="ESCMcpError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
+    /// <exception cref="EMcpServerError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
     /// <remarks>등록된 인스턴스의 메서드는 MCP 요청 시 HTTP <b>워커 스레드</b>에서 호출된다(메인/UI
     /// 스레드가 아님). UI/비스레드안전 상태 접근은 <c>TThread.Synchronize</c> 또는
     /// <c>MarshalToMainThread</c> 를 사용한다.</remarks>
@@ -133,13 +133,13 @@ type
     /// <summary>도구 하나를 메인 스레드로 넘기지 않고 요청을 받은 워커 스레드에서 부르도록 표시한다.</summary>
     /// <param name="AName">도구 이름(대소문자 무시). 등록 전후 어느 쪽이어도 된다.</param>
     /// <param name="AValue">True 면 워커 스레드, False 면 <c>MarshalToMainThread</c> 를 따른다.</param>
-    /// <exception cref="ESCMcpError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
+    /// <exception cref="EMcpServerError">서버가 이미 시작된 상태에서 호출한 경우 발생</exception>
     /// <remarks>쓰임과 약속은 <c>TMcpToolRegistry.SetRunsOnWorkerThread</c> 참조 — 그 핸들러는 직렬화되지
     ///   않으므로 UI·앱 상태는 <c>TThread.Synchronize</c> 안에서만 만지고, <c>TMcpContext.Current.IsCancelled</c>
     ///   를 짧은 간격으로 본다(서버가 멈출 때도 True 가 된다).</remarks>
     procedure SetToolRunsOnWorkerThread(const AName: string; AValue: Boolean);
     /// <summary>HTTP 서버를 생성해 <c>/mcp</c> 라우트를 등록하고 리스닝을 시작한다.</summary>
-    /// <exception cref="ESCMcpError">리스너 시작에 실패한 경우 발생(포트 점유 등)</exception>
+    /// <exception cref="EMcpServerError">리스너 시작에 실패한 경우 발생(포트 점유 등)</exception>
     procedure Start;
     /// <summary>HTTP 서버를 정지하고 해제한다. 실행 중이 아니면 아무 동작도 하지 않는다.</summary>
     procedure Stop;
@@ -667,7 +667,7 @@ procedure TMcpServer.RegisterClass(AClass: TClass);
 begin
   if Assigned(FHttpServer) then
   begin
-    raise ESCMcpError.Create(SRes(@SServerCannotRegisterToolAfterStart));
+    raise EMcpServerError.Create(SRes(@SServerCannotRegisterToolAfterStart));
   end;
 
   FRegistry.RegisterRttiClass(AClass);
@@ -677,7 +677,7 @@ procedure TMcpServer.RegisterInstance(AInstance: TObject; AOwnsInstance: Boolean
 begin
   if Assigned(FHttpServer) then
   begin
-    raise ESCMcpError.Create(SRes(@SServerCannotRegisterToolAfterStart));
+    raise EMcpServerError.Create(SRes(@SServerCannotRegisterToolAfterStart));
   end;
 
   FRegistry.RegisterInstance(AInstance, AOwnsInstance);
@@ -704,7 +704,7 @@ procedure TMcpServer.SetToolRunsOnWorkerThread(const AName: string; AValue: Bool
 begin
   if Assigned(FHttpServer) then
   begin
-    raise ESCMcpError.Create(SRes(@SServerCannotRegisterToolAfterStart));
+    raise EMcpServerError.Create(SRes(@SServerCannotRegisterToolAfterStart));
   end;
 
   FRegistry.SetRunsOnWorkerThread(AName, AValue);
@@ -738,7 +738,7 @@ procedure TMcpServer.Start;
 begin
   if Assigned(FHttpServer) then
   begin
-    raise ESCMcpError.Create(SRes(@SMcpServerAlreadyStarted));
+    raise EMcpServerError.Create(SRes(@SMcpServerAlreadyStarted));
   end;
 
   // 지난 Stop 이 세운 것을 내린다 — 다시 켠 서버의 요청이 처음부터 취소로 보이면 안 된다.
@@ -758,7 +758,7 @@ begin
   begin
     var LErr := FHttpServer.GetLastError;
     FreeAndNil(FHttpServer);
-    raise ESCMcpError.Create(SRes(@SMcpServerStartFailed, [LErr]));
+    raise EMcpServerError.Create(SRes(@SMcpServerStartFailed, [LErr]));
   end;
 end;
 

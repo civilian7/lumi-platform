@@ -1459,7 +1459,7 @@ type
     SelVisible: Boolean;
     /// <summary>이 행에 걸린 병합이 하나라도 있는지.</summary>
     HasRowMerge: Boolean;
-    RowState: TSCRowState;
+    RowState: TGridRowState;
     BgColor: TColor;
     FontColor: TColor;
     /// <summary>그룹 모드 들여쓰기 폭(px). 0 이면 들여쓰기 없음.</summary>
@@ -4233,7 +4233,7 @@ type
   ///   프로퍼티를 디자이너에 노출합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TGrid = class(TCustomGrid, ISCAccessible, IAccessibleEditable,
+  TGrid = class(TCustomGrid, IAccessibleControl, IAccessibleEditable,
     IAccessibleGrid, IAccessibleScroll, IAccessibleMultiSelect,
     IAccessibleSelectionEdit, IAccessibleFocus, IAccessibleSelectionState)
   protected
@@ -4289,7 +4289,7 @@ type
     procedure UIAScrollToPercent(const AHorzPercent, AVertPercent: Double);
     procedure UIAElementScrollIntoView(const AId: Integer);
 
-    // ISCAccessible — UIA 복합(그리드 FragmentRoot + 셀 프래그먼트) 노출.
+    // IAccessibleControl — UIA 복합(그리드 FragmentRoot + 셀 프래그먼트) 노출.
     // 트리 파생(TTreeList)이 역할·요소 스냅샷·확장 동작을 확장할 수 있도록 일부를 virtual 로 노출한다.
     function  UIARole: TUIARole; virtual;
     function  UIAName: string;
@@ -20652,7 +20652,7 @@ var
   LRowSelected: Boolean;
   LBgColor, LFontColor: TColor;
   LDR, LDataRow: Integer;
-  LRowState: TSCRowState;
+  LRowState: TGridRowState;
   LD: TD2DCanvas;
   LHasRowMerge: Boolean;
 begin

@@ -56,7 +56,7 @@ type
   ///   D2D 기반 HTML/마크다운 문서 뷰어. TScrollControl 로 스크롤/테마 자동.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  THtmlViewer = class(TScrollControl, ISCAccessible, IEditTarget)
+  THtmlViewer = class(TScrollControl, IAccessibleControl, IEditTarget)
   private
     FBasePath: string;
     FContentMarginX: Integer;
@@ -128,7 +128,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — HTML/마크다운 문서 뷰어(읽기전용 Value=Html 원문).
+    // IAccessibleControl — HTML/마크다운 문서 뷰어(읽기전용 Value=Html 원문).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

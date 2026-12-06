@@ -18,7 +18,7 @@ type
   /// <summary>
   ///   .NET 스타일 합성 포맷 오류(인덱스 범위 초과 등).
   /// </summary>
-  ESCFormatError = class(Exception);
+  EFormatSpecError = class(Exception);
 
   /// <summary>
   ///   사람친화 포맷 유틸리티(클래스 메서드 전용). 바이트 크기·기간·천단위·상대시간 및
@@ -50,7 +50,7 @@ type
     /// <returns>
     ///   치환이 완료된 문자열.
     /// </returns>
-    /// <exception cref="ESCFormatError">인덱스가 인자 범위(0..High(AArgs))를 벗어난 경우.</exception>
+    /// <exception cref="EFormatSpecError">인덱스가 인자 범위(0..High(AArgs))를 벗어난 경우.</exception>
     /// <remarks>
     ///   숫자·통화·날짜는 <b>시스템 로케일</b>을 따른다(.NET CurrentCulture 동작에 대응).
     ///     날짜 토큰은 .NET 표기를 Delphi <c>FormatDateTime</c> 으로 변환한다(대소문자 의미 반영):
@@ -513,7 +513,7 @@ begin
     Exit('{' + AInner + '}'); // 인덱스가 아니면 리터럴로 둠
 
   if (LIndex < 0) or (LIndex > High(AArgs)) then
-    raise ESCFormatError.Create(SRes(@SFormatStrIndexOutOfRange, [LIndex, High(AArgs)]));
+    raise EFormatSpecError.Create(SRes(@SFormatStrIndexOutOfRange, [LIndex, High(AArgs)]));
 
   Result := VarRecToStr(AArgs[LIndex], Trim(LSpec));
 

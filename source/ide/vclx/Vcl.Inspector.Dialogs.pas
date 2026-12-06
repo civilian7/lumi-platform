@@ -479,7 +479,7 @@ begin
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
 
-  // 주의: TSCImage(Vcl.ImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
+  // 주의: TImageBox(Vcl.ImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
   //   앱이 그림 미리보기 하나 때문에 그 DLL 을 안고 갔다.
   FImage := TWicImageView.Create(Self);
   FImage.Parent := FPanelBody;

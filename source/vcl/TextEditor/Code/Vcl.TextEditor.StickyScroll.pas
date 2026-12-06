@@ -35,7 +35,7 @@ uses
 type
   /// <summary>TTextEditor 용 GDI sticky scroll 오버레이(컴패니언).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TStickyScroll = class(TCustomControl, ISCAccessible)
+  TStickyScroll = class(TCustomControl, IAccessibleControl)
   strict private
     FEditor: TTextEditor;
     FMaxLines: Integer;
@@ -55,7 +55,7 @@ type
     procedure SetMaxLines(const AValue: Integer);
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   protected
-    { ISCAccessible — 고정 헤더 줄 목록(urList). 각 줄이 항목 하나이고 Invoke 는 그 줄로
+    { IAccessibleControl — 고정 헤더 줄 목록(urList). 각 줄이 항목 하나이고 Invoke 는 그 줄로
       이동한다(클릭과 같은 경로). }
     function  UIARole: TUIARole;
     function  UIAName: string;

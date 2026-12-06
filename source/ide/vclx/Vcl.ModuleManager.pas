@@ -859,7 +859,7 @@ begin
 
     if not Assigned(AParams) then
     begin
-      AParams := TSCValue.New;
+      AParams := TValueObject.New;
     end;
 
     for var I := 0 to High(LPatParts) do

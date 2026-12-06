@@ -533,7 +533,7 @@ type
   ///     연도별 과거 규칙까지 OS 가 알고 있으므로, 규칙을 손으로 옮기면 틀릴 일만 늘어납니다.
   ///   </para>
   /// </remarks>
-  TSCTimeZone = record
+  TTimeZoneExt = record
   strict private
     FId: string;
 
@@ -542,16 +542,16 @@ type
     /// <summary>ID 로 시간대를 얻습니다.</summary>
     /// <param name="AId">레지스트리 키 이름(예: <c>'Korea Standard Time'</c>).</param>
     /// <exception cref="EDateError">그런 시간대가 없는 경우</exception>
-    class function FindById(const AId: string): TSCTimeZone; static;
+    class function FindById(const AId: string): TTimeZoneExt; static;
 
     /// <summary>예외 없이 찾습니다.</summary>
-    class function TryFindById(const AId: string; out AZone: TSCTimeZone): Boolean; static;
+    class function TryFindById(const AId: string; out AZone: TTimeZoneExt): Boolean; static;
 
     /// <summary>이 컴퓨터의 시간대.</summary>
-    class function Local: TSCTimeZone; static;
+    class function Local: TTimeZoneExt; static;
 
     /// <summary>UTC.</summary>
-    class function Utc: TSCTimeZone; static;
+    class function Utc: TTimeZoneExt; static;
 
     /// <summary>윈도우가 아는 모든 시간대의 ID 를 이름순으로 돌려줍니다.</summary>
     class function GetSystemTimeZoneIds: TArray<string>; static;
@@ -585,7 +585,7 @@ type
     /// </summary>
     /// <param name="ALocal"><paramref name="AFrom"/> 에서 읽히는 시각.</param>
     class function ConvertTime(const ALocal: TDateTime;
-      const AFrom, ATo: TSCTimeZone): TDateTime; static;
+      const AFrom, ATo: TTimeZoneExt): TDateTime; static;
 
     /// <summary>레지스트리 키 이름.</summary>
     property Id: string read FId;
@@ -1910,14 +1910,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTimeZone'}
+{$REGION 'TTimeZoneExt'}
 
 const
   TZ_REG_KEY = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Time Zones';
   TZ_SEP = '\';
   TZ_UTC_ID  = 'UTC';
 
-class function TSCTimeZone.TryFindById(const AId: string; out AZone: TSCTimeZone): Boolean;
+class function TTimeZoneExt.TryFindById(const AId: string; out AZone: TTimeZoneExt): Boolean;
 begin
   Result := False;
   if AId = '' then
@@ -1942,7 +1942,7 @@ begin
   Result := True;
 end;
 
-class function TSCTimeZone.FindById(const AId: string): TSCTimeZone;
+class function TTimeZoneExt.FindById(const AId: string): TTimeZoneExt;
 begin
   if not TryFindById(AId, Result) then
   begin
@@ -1950,7 +1950,7 @@ begin
   end;
 end;
 
-class function TSCTimeZone.Local: TSCTimeZone;
+class function TTimeZoneExt.Local: TTimeZoneExt;
 var
   LDyn: TDynamicTimeZoneInformation;
 begin
@@ -1965,12 +1965,12 @@ begin
   Result.FId := LDyn.TimeZoneKeyName;
 end;
 
-class function TSCTimeZone.Utc: TSCTimeZone;
+class function TTimeZoneExt.Utc: TTimeZoneExt;
 begin
   Result := FindById(TZ_UTC_ID);
 end;
 
-class function TSCTimeZone.GetSystemTimeZoneIds: TArray<string>;
+class function TTimeZoneExt.GetSystemTimeZoneIds: TArray<string>;
 var
   LList: TStringList;
 begin
@@ -1996,7 +1996,7 @@ begin
   end;
 end;
 
-function TSCTimeZone.Names: TTimeZoneNames;
+function TTimeZoneExt.Names: TTimeZoneNames;
 begin
   Result := Default(TTimeZoneNames);
   Result.Id := FId;
@@ -2025,7 +2025,7 @@ end;
 
   주의: TimeZoneKeyName 만 채워 넘기면 윈도우가 <b>동적 DST(연도별 과거 규칙)</b>까지 찾아
     그 해의 TZI 를 돌려준다. 규칙을 직접 해석하지 않는 이유가 이것이다. }
-function TSCTimeZone.YearInfo(AYear: Word): TTimeZoneInformation;
+function TTimeZoneExt.YearInfo(AYear: Word): TTimeZoneInformation;
 var
   LDyn: TDynamicTimeZoneInformation;
 begin
@@ -2039,13 +2039,13 @@ begin
   end;
 end;
 
-function TSCTimeZone.SupportsDaylightSavingTime(AYear: Word): Boolean;
+function TTimeZoneExt.SupportsDaylightSavingTime(AYear: Word): Boolean;
 begin
   { StandardDate.wMonth 가 0 이면 그 해에 전환이 없다(윈도우 규약). }
   Result := YearInfo(AYear).StandardDate.wMonth <> 0;
 end;
 
-function TSCTimeZone.ToLocalTime(const AUtc: TDateTime): TDateTime;
+function TTimeZoneExt.ToLocalTime(const AUtc: TDateTime): TDateTime;
 var
   LUtcSys: TSystemTime;
   LLocalSys: TSystemTime;
@@ -2061,7 +2061,7 @@ begin
   Result := SystemTimeToDateTime(LLocalSys);
 end;
 
-function TSCTimeZone.ToUniversalTime(const ALocal: TDateTime): TDateTime;
+function TTimeZoneExt.ToUniversalTime(const ALocal: TDateTime): TDateTime;
 var
   LLocalSys: TSystemTime;
   LUtcSys: TSystemTime;
@@ -2077,7 +2077,7 @@ begin
   Result := SystemTimeToDateTime(LUtcSys);
 end;
 
-function TSCTimeZone.GetUtcOffsetMinutes(const ALocal: TDateTime): Integer;
+function TTimeZoneExt.GetUtcOffsetMinutes(const ALocal: TDateTime): Integer;
 begin
   { 벽시계 → UTC 로 옮겨 차이를 잰다. 규칙 해석을 윈도우에 맡기는 김에 오프셋도 그렇게 얻는다. }
   Result := Round(MinuteSpan(ALocal, ToUniversalTime(ALocal)));
@@ -2089,7 +2089,7 @@ begin
   end;
 end;
 
-function TSCTimeZone.IsDaylightSavingTime(const ALocal: TDateTime): Boolean;
+function TTimeZoneExt.IsDaylightSavingTime(const ALocal: TDateTime): Boolean;
 var
   LSys: TSystemTime;
 begin
@@ -2105,13 +2105,13 @@ begin
   Result := GetUtcOffsetMinutes(ALocal) <> -(LInfo.Bias + LInfo.StandardBias);
 end;
 
-function TSCTimeZone.ToDateTimeOffset(const ALocal: TDateTime): TDateTimeOffset;
+function TTimeZoneExt.ToDateTimeOffset(const ALocal: TDateTime): TDateTimeOffset;
 begin
   Result := TDateTimeOffset.Create(ALocal, GetUtcOffsetMinutes(ALocal));
 end;
 
-class function TSCTimeZone.ConvertTime(const ALocal: TDateTime;
-  const AFrom, ATo: TSCTimeZone): TDateTime;
+class function TTimeZoneExt.ConvertTime(const ALocal: TDateTime;
+  const AFrom, ATo: TTimeZoneExt): TDateTime;
 begin
   var LFrom := AFrom;
   var LTo := ATo;

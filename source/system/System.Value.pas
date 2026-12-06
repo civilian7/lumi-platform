@@ -107,7 +107,7 @@ type
 
   /// <summary>대소문자를 구분하지 않는 이름으로 값을 저장하며, 소멸할 때 저장된 객체를 해제한다.</summary>
   /// <remarks>주의: 형식별 설정 메서드와 속성으로 객체가 저장된 이름을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
-  TSCValue = class(TInterfacedObject, IValue)
+  TValueObject = class(TInterfacedObject, IValue)
   strict private
     FItems: IMap<string, TValue>;
     /// <summary>
@@ -189,15 +189,15 @@ type
   end;
 
   /// <summary>
-  ///   TValues 딕셔너리(doOwnsValues)가 소유하는 TSCValue 전용 서브클래스.
-  ///   TSCValue 는 TInterfacedObject(참조 카운트) 이므로, 소유 딕셔너리가 값을 Free 하는 동시에
+  ///   TValues 딕셔너리(doOwnsValues)가 소유하는 TValueObject 전용 서브클래스.
+  ///   TValueObject 는 TInterfacedObject(참조 카운트) 이므로, 소유 딕셔너리가 값을 Free 하는 동시에
   ///   누군가 IValue 인터페이스로 참조하면 조기/이중 해제가 발생한다. 이 서브클래스는
   ///   _AddRef/_Release 를 무력화(-1)하여 딕셔너리를 유일 소유자로 만든다.
-  ///   (독립적으로 인터페이스 수명관리가 필요한 곳은 여전히 TSCValue 를 그대로 사용한다.)
+  ///   (독립적으로 인터페이스 수명관리가 필요한 곳은 여전히 TValueObject 를 그대로 사용한다.)
   ///   IValue 를 다시 명시(re-list)해야 새 인터페이스 메서드 테이블이 이 클래스의
   ///   _AddRef/_Release 에 바인딩된다.
   /// </summary>
-  TOwnedValue = class(TSCValue, IValue)
+  TOwnedValue = class(TValueObject, IValue)
   protected
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
@@ -217,7 +217,7 @@ type
     /// <summary>지정한 그룹에서 이름에 해당하는 부동 소수점 값을 읽는다.</summary>
     function  GetExtended(const AGroupName, AValueName: string): Extended;
     /// <summary>저장소가 소유한 그룹을 이름으로 반환하며, 그룹이 없으면 EGroupNotFound를 발생시킨다.</summary>
-    function  GetGroup(const AName: string): TSCValue;
+    function  GetGroup(const AName: string): TValueObject;
     /// <summary>지정한 그룹에서 이름에 해당하는 부호 있는 64비트 정수를 읽는다.</summary>
     function  GetInt64(const AGroupName, AValueName: string): Int64;
     /// <summary>지정한 그룹에서 이름에 해당하는 32비트 정수를 읽는다.</summary>
@@ -246,7 +246,7 @@ type
 
     /// <summary>지정한 이름으로 새 빈 그룹을 등록하고 저장소 소유의 그룹을 반환한다.</summary>
     /// <remarks>주의: 같은 이름의 그룹이 있으면 기존 그룹을 해제하고 새 그룹으로 교체한다.</remarks>
-    function  Add(const AName: string): TSCValue;
+    function  Add(const AName: string): TValueObject;
     /// <summary>등록된 모든 그룹을 제거하고 각 그룹을 해제한다.</summary>
     procedure Clear;
     /// <summary>지정한 이름의 그룹이 있는지 대소문자를 구분하지 않고 확인한다.</summary>
@@ -257,7 +257,7 @@ type
     /// <summary>등록된 그룹 수.</summary>
     property Count: Integer read GetCount;
     /// <summary>저장소가 소유한 그룹을 이름으로 반환하며, 그룹이 없으면 EGroupNotFound를 발생시킨다.</summary>
-    property Group[const AGroupName: string]: TSCValue read GetGroup;
+    property Group[const AGroupName: string]: TValueObject read GetGroup;
     /// <summary>대문자로 저장된 그룹 이름의 배열.</summary>
     property GroupNames: TArray<string> read GetGroupNames;
 
@@ -281,14 +281,14 @@ type
   /// <remarks>주의: 그룹의 형식별 속성이나 설정 메서드로 객체가 저장된 항목을 덮어쓰면 기존 객체를 해제하지 않는다.</remarks>
   TValues = class(TInterfacedObject, IValues)
   strict private
-    FItems: IMap<string, TSCValue>;
+    FItems: IMap<string, TValueObject>;
   private
     {$REGION 'Getter/Setter'}
     function  GetBoolean(const AGroupName, AValueName: string): Boolean;
     function  GetCount: Integer;
     function  GetDateTime(const AGroupName, AValueName: string): TDateTime;
     function  GetExtended(const AGroupName, AValueName: string): Extended;
-    function  GetGroup(const AName: string): TSCValue;
+    function  GetGroup(const AName: string): TValueObject;
     function  GetGroupNames: TArray<string>;
     function  GetInt64(const AGroupName, AValueName: string): Int64;
     function  GetInteger(const AGroupName, AValueName: string): Integer;
@@ -308,7 +308,7 @@ type
 
     /// <summary>지정한 이름으로 새 빈 그룹을 등록하고 저장소 소유의 그룹을 반환한다.</summary>
     /// <remarks>주의: 같은 이름의 그룹이 있으면 기존 그룹을 해제하고 새 그룹으로 교체한다.</remarks>
-    function  Add(const AName: string): TSCValue;
+    function  Add(const AName: string): TValueObject;
     /// <summary>등록된 모든 그룹을 제거하고 각 그룹을 해제한다.</summary>
     procedure Clear;
     /// <summary>지정한 이름의 그룹이 있는지 대소문자를 구분하지 않고 확인한다.</summary>
@@ -319,7 +319,7 @@ type
     /// <summary>등록된 그룹 수.</summary>
     property Count: Integer read GetCount;
     /// <summary>저장소가 소유한 그룹을 이름으로 반환하며, 그룹이 없으면 EGroupNotFound를 발생시킨다.</summary>
-    property Group[const AGroupName: string]: TSCValue read GetGroup;
+    property Group[const AGroupName: string]: TValueObject read GetGroup;
     /// <summary>대문자로 저장된 그룹 이름의 배열.</summary>
     property GroupNames: TArray<string> read GetGroupNames;
 
@@ -341,20 +341,20 @@ type
 
 implementation
 
-{$REGION 'TSCValue'}
+{$REGION 'TValueObject'}
 
-constructor TSCValue.Create;
+constructor TValueObject.Create;
 begin
   FItems := TStringMap<TValue>.Create;
 end;
 
-destructor TSCValue.Destroy;
+destructor TValueObject.Destroy;
 var
-  LFreed: TSCSet<TObject>;
+  LFreed: TInterfacedSet<TObject>;
 begin
   // 변수가 Object인 경우 메모리에서 해제한다.
   // 동일한 객체 포인터가 여러 키에 저장되어 있을 수 있으므로 중복 해제를 막기 위해 이미 해제한 포인터를 추적한다.
-  LFreed := TSCSet<TObject>.Create;
+  LFreed := TInterfacedSet<TObject>.Create;
   try
     FItems.ForEach(
       procedure(LPair: TPair<string, TValue>)
@@ -377,7 +377,7 @@ begin
   inherited;
 end;
 
-procedure TSCValue.Add(const AName: string; AValue: TValue);
+procedure TValueObject.Add(const AName: string; AValue: TValue);
 var
   LOldObj: TObject;
   LAliased: Boolean;
@@ -414,14 +414,14 @@ begin
   FItems.Add(AName, AValue);
 end;
 
-procedure TSCValue.Remember(const AName: string);
+procedure TValueObject.Remember(const AName: string);
 begin
   if FNames = nil then
     FNames := TDictionary<string, string>.Create;
   FNames.AddOrSetValue(AName.ToUpper, AName);
 end;
 
-procedure TSCValue.Clear(ABefore: TProc; AAfter: TProc);
+procedure TValueObject.Clear(ABefore: TProc; AAfter: TProc);
 begin
   if Assigned(ABefore) then
     ABefore();
@@ -434,12 +434,12 @@ begin
     AAfter();
 end;
 
-function TSCValue.Exists(const AName: string): Boolean;
+function TValueObject.Exists(const AName: string): Boolean;
 begin
   Result := FItems.Exists(AName);
 end;
 
-function TSCValue.GetBoolean(const AName: string): Boolean;
+function TValueObject.GetBoolean(const AName: string): Boolean;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -448,12 +448,12 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetCount: Integer;
+function TValueObject.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCValue.GetCurrency(const AName: string): Currency;
+function TValueObject.GetCurrency(const AName: string): Currency;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -462,7 +462,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetDateTime(const AName: string): TDateTime;
+function TValueObject.GetDateTime(const AName: string): TDateTime;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -471,7 +471,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetExtended(const AName: string): Extended;
+function TValueObject.GetExtended(const AName: string): Extended;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -480,7 +480,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetInt64(const AName: string): Int64;
+function TValueObject.GetInt64(const AName: string): Int64;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -489,7 +489,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetInteger(const AName: string): Integer;
+function TValueObject.GetInteger(const AName: string): Integer;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -498,7 +498,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetObject(const AName: string): TObject;
+function TValueObject.GetObject(const AName: string): TObject;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -507,7 +507,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetString(const AName: string): string;
+function TValueObject.GetString(const AName: string): string;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -516,7 +516,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.GetUInt64(const AName: string): UInt64;
+function TValueObject.GetUInt64(const AName: string): UInt64;
 begin
   var LValue: TValue;
   if FItems.Get(AName, LValue) then
@@ -525,7 +525,7 @@ begin
     raise EValueNotFound.CreateFmt('Value not found: %s', [AName]);
 end;
 
-function TSCValue.IsObject(const AName: string): Boolean;
+function TValueObject.IsObject(const AName: string): Boolean;
 begin
   var LValue: TValue;
   Result := False;
@@ -533,73 +533,73 @@ begin
     Result := LValue.IsObject;
 end;
 
-class function TSCValue.New: IValue;
+class function TValueObject.New: IValue;
 begin
-  Result := TSCValue.Create;
+  Result := TValueObject.Create;
 end;
 
-procedure TSCValue.Remove(const AName: string);
+procedure TValueObject.Remove(const AName: string);
 begin
   FItems.Remove(AName);
   if FNames <> nil then
     FNames.Remove(AName.ToUpper);
 end;
 
-procedure TSCValue.SetBoolean(const AName: string; const Value: Boolean);
+procedure TValueObject.SetBoolean(const AName: string; const Value: Boolean);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetCurrency(const AName: string; const Value: Currency);
+procedure TValueObject.SetCurrency(const AName: string; const Value: Currency);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetDateTime(const AName: string; const Value: TDateTime);
+procedure TValueObject.SetDateTime(const AName: string; const Value: TDateTime);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetExtended(const AName: string; const Value: Extended);
+procedure TValueObject.SetExtended(const AName: string; const Value: Extended);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetInt64(const AName: string; const Value: Int64);
+procedure TValueObject.SetInt64(const AName: string; const Value: Int64);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetInteger(const AName: string; const Value: Integer);
+procedure TValueObject.SetInteger(const AName: string; const Value: Integer);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetObject(const AName: string; const Value: TObject);
+procedure TValueObject.SetObject(const AName: string; const Value: TObject);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetString(const AName, Value: string);
+procedure TValueObject.SetString(const AName, Value: string);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-procedure TSCValue.SetUInt64(const AName: string; const Value: UInt64);
+procedure TValueObject.SetUInt64(const AName: string; const Value: UInt64);
 begin
   Remember(AName);
   FItems.Add(AName, Value);
 end;
 
-function TSCValue.ToJSON: TJsonObject;
+function TValueObject.ToJSON: TJsonObject;
 var
   LResult: TJSONObject;
 begin
@@ -629,7 +629,7 @@ begin
   Result := LResult;
 end;
 
-function TSCValue.ToString: string;
+function TValueObject.ToString: string;
 var
   LBuilder: TStringBuilder;
 begin
@@ -671,7 +671,7 @@ constructor TValues.Create;
 begin
   inherited;
 
-  Fitems := TStringMap<TSCValue>.Create([doOwnsValues]);
+  Fitems := TStringMap<TValueObject>.Create([doOwnsValues]);
 end;
 
 destructor TValues.Destroy;
@@ -679,7 +679,7 @@ begin
   inherited;
 end;
 
-function TValues.Add(const AName: string): TSCValue;
+function TValues.Add(const AName: string): TValueObject;
 begin
   { doOwnsValues 딕셔너리가 소유하므로 참조 카운트 없는 TOwnedValue 로 생성(조기/이중 해제 방지) }
   Result := TOwnedValue.Create;
@@ -716,7 +716,7 @@ begin
   Result := GetGroup(AGroupName).E[AValueName];
 end;
 
-function TValues.GetGroup(const AName: string): TSCValue;
+function TValues.GetGroup(const AName: string): TValueObject;
 begin
   if not FItems.Get(AName, Result) then
     raise EGroupNotFound.CreateFmt('Group not found: %s', [AName]);

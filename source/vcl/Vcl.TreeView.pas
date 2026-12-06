@@ -265,7 +265,7 @@ type
   /// <summary>
   ///   D2D 범용 트리뷰 베이스. 노드 관리, 선택/호버, 키보드, 인라인 필터, D2D 페인트.
   /// </summary>
-  TCustomTreeView = class(TScrollControl, ISCAccessible, IPrintable, IEditTarget, IViewTarget)
+  TCustomTreeView = class(TScrollControl, IAccessibleControl, IPrintable, IEditTarget, IViewTarget)
   private
     FAnimateCollapse: Boolean;      // 노드 펼침/접힘 시 reveal 애니메이션 사용 여부(기본 True)
     FAnimBlockH: Integer;           // 애니 대상 자식 블록의 전체 높이(콘텐츠 좌표, device px)
@@ -875,7 +875,7 @@ type
     ///   <see cref="MultiSelect"/> 가 False 면 발생하지 않는다(그때는 <see cref="OnNodeSelected"/>).</summary>
     property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
 
-    // ISCAccessible — UIA 계층 트리(FragmentRoot + 노드 프래그먼트) 노출. base 로 리프트하여
+    // IAccessibleControl — UIA 계층 트리(FragmentRoot + 노드 프래그먼트) 노출. base 로 리프트하여
     // TShellTreeView 등 파생 컨트롤도 별도 구현 없이 트리(urTree)로 노출된다(파생은 필요 시 override).
     // 가시(펼쳐진 조상) 노드를 플랫 스냅샷으로 내보내되 Level/ParentId 로 계층을 표현한다.
     function  UIARole: TUIARole; virtual;
@@ -4932,7 +4932,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TCustomTreeView (ISCAccessible)'}
+{$REGION 'TCustomTreeView (IAccessibleControl)'}
 function TCustomTreeView.UIARole: TUIARole;
 begin
   Result := urTree;

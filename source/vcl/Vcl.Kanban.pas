@@ -37,7 +37,7 @@ uses
   Vcl.ScrollControl,
   Vcl.ControlBase,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 열·레인·카드 3계층을 UIA 트리로 }
+  Vcl.Color;   { IAccessibleControl — 열·레인·카드 3계층을 UIA 트리로 }
 {$ENDREGION}
 
 type
@@ -532,7 +532,7 @@ type
   ///   주의: <b>레인을 비워 두면 레인 머리글도 그리지 않는다</b> — 평범한 보드로 동작한다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TKanban = class(TScrollControl, IPrintable, ISCAccessible)
+  TKanban = class(TScrollControl, IPrintable, IAccessibleControl)
   private
     FAllowDrag: Boolean;
     FCardGap: Integer;
@@ -733,7 +733,7 @@ type
     /// <returns>해당 카드. 없으면 <c>nil</c>.</returns>
     function  UIACardOf(AId: Integer): TKanbanCard; virtual;
 
-    // ISCAccessible — 열(urGroup) → 레인(urGroup) → 카드(urListItem) 3계층.
+    // IAccessibleControl — 열(urGroup) → 레인(urGroup) → 카드(urListItem) 3계층.
     function  UIARole: TUIARole; virtual;
     function  UIAName: string; virtual;
     function  UIAValue: string; virtual;
@@ -3933,7 +3933,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TKanban (ISCAccessible)'}
+{$REGION 'TKanban (IAccessibleControl)'}
 function TKanban.DecodeUIAId(AId: Integer; out AColumn, ALane, ASlot: Integer): Boolean;
 begin
   Result := False;

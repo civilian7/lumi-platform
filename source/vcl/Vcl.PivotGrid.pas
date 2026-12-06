@@ -124,7 +124,7 @@ type
   ///   따라가고, 본문만 양방향으로 가상화 렌더링한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPivotGrid = class(TScrollControl, ISCAccessible, IViewTarget, IExportTarget)
+  TPivotGrid = class(TScrollControl, IAccessibleControl, IViewTarget, IExportTarget)
   private
     FChangeListeners: TList<TNotifyEvent>;
     FColWidth: Integer;            // 기본 폭(사용자가 따로 정하지 않은 열)
@@ -245,7 +245,7 @@ type
     function  ScrollViewportRect: TRect; override;
     procedure UpdateScrollRange;
 
-    { ISCAccessible — 루트는 urDataGrid. UIAElements 는 보이는 범위의 행 헤더·열 헤더·셀만
+    { IAccessibleControl — 루트는 urDataGrid. UIAElements 는 보이는 범위의 행 헤더·열 헤더·셀만
       fragment 로 낸다(전체를 내면 수만 개가 된다). }
     function  UIARole: TUIARole;
     function  UIAName: string;

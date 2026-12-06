@@ -79,7 +79,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — Caption 을 UIA Name 으로 노출(base TCustomContainer override).
+    // IAccessibleControl — Caption 을 UIA Name 으로 노출(base TCustomContainer override).
     function UIAName: string; override;
   public
     constructor Create(AOwner: TComponent); override;

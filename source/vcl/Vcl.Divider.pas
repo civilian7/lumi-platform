@@ -90,7 +90,7 @@ type
   ///   따라서 <b>부모가 SC 컨트롤일 때만</b> 접근성 트리에 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDivider = class(TSCGraphicControl, ISCAccessible)
+  TDivider = class(TSCGraphicControl, IAccessibleControl)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -125,7 +125,7 @@ type
     procedure PaintHLine(AX1, AX2, AY: Integer; AColor: TColor);
     procedure DoPaint; override;
 
-    // ISCAccessible — 구분선은 조작 대상이 아니라 <b>영역 경계</b>다. 캡션이 있으면 그것이
+    // IAccessibleControl — 구분선은 조작 대상이 아니라 <b>영역 경계</b>다. 캡션이 있으면 그것이
     // 곧 섹션 제목이라 스크린 리더가 읽어야 한다. 패턴은 없다(그래픽 자식은 Id 위임 경로가
     // 없어 패턴을 광고하면 죽은 패턴이 된다 — Vcl.UIAProvider.AppendGraphicChildren 주석 참조).
     /// <summary>UIA 역할 — 캡션이 있으면 텍스트, 없으면 장식용 그룹.</summary>

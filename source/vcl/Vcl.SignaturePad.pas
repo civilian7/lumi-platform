@@ -53,7 +53,7 @@ type
   ///   <b>속도</b>로 굵기를 바꿔 잉크에 가까운 모양을 냅니다(<see cref="VariableWidth"/>).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSignaturePad = class(TSCCustomControl, ISCAccessible, IUndoTarget, IContentTarget)
+  TSignaturePad = class(TSCCustomControl, IAccessibleControl, IUndoTarget, IContentTarget)
   private
     { 96DPI 논리 기준값 — 쓸 때 CurrentPPI 로 스케일한다. }
     const CGuideMarginLogical = 16;
@@ -116,7 +116,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 그림 입력이라 값 대신 "서명 있음/없음"을 이름으로 알린다.
+    // IAccessibleControl — 그림 입력이라 값 대신 "서명 있음/없음"을 이름으로 알린다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1110,7 +1110,7 @@ begin
   end;
 end;
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 function TSignaturePad.UIARole: TUIARole;
 begin

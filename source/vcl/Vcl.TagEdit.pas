@@ -49,7 +49,7 @@ type
   ///   때문입니다. 이 컨트롤이 창 하나를 더 만드는 이유가 이것입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TTagEdit = class(TSCCustomControl, ISCAccessible)
+  TTagEdit = class(TSCCustomControl, IAccessibleControl)
   private
     FAllowDuplicates: Boolean;
     FDelimiters: string;
@@ -110,7 +110,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
-    // ISCAccessible — 태그 목록을 값으로 노출하고, 태그 하나하나를 요소로 준다.
+    // IAccessibleControl — 태그 목록을 값으로 노출하고, 태그 하나하나를 요소로 준다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

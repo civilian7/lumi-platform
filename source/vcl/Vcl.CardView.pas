@@ -26,7 +26,7 @@ uses
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
   Vcl.UIAProvider,
-  Vcl.Color;   { ISCAccessible — 접근성 계약 }
+  Vcl.Color;   { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -55,7 +55,7 @@ type
   ///   화면에서 크게 보이는 것과 같은 글이어야 「세 번째 카드」를 말로 가리킬 수 있다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TCardView = class(TScrollControl, IPrintable, ISCAccessible)
+  TCardView = class(TScrollControl, IPrintable, IAccessibleControl)
   private
     FCardCount: Integer;
     FCardHeight: Integer;
@@ -127,7 +127,7 @@ type
     /// <param name="APage">그릴 페이지 정보.</param>
     procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
-    { ISCAccessible — 카드 목록(Selection FragmentRoot + 카드 프래그먼트). }
+    { IAccessibleControl — 카드 목록(Selection FragmentRoot + 카드 프래그먼트). }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -761,7 +761,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 { 주의: 카드 <b>한 장이 목록 항목 하나</b>다. 안의 「이름: 값」 줄까지 요소로 내지는 않는다 —
   낭독기가 카드 하나를 읽을 때 줄을 다 읽어 주는 편이 낫고, 줄을 따로 요소로 내면

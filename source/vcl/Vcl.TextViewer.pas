@@ -34,7 +34,7 @@ type
   ///   경량 읽기 전용 텍스트 뷰어
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTextViewer = class(TSCCustomControl, ISCAccessible, IEditTarget)
+  TTextViewer = class(TSCCustomControl, IAccessibleControl, IEditTarget)
   private
     FCharWidth: Integer;
     FLeftOffset: Integer;
@@ -105,7 +105,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 읽기전용 텍스트 뷰어(Value=Text).
+    // IAccessibleControl — 읽기전용 텍스트 뷰어(Value=Text).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

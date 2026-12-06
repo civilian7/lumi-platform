@@ -100,7 +100,7 @@ type
   ///   Task 2 범위: 캐럿/선택 필드, 좌표 변환, 키보드 내비, 마우스 hit-test, 깜빡임.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMemo = class(TScrollControl, ISCAccessible, IErrorState, IEditTarget, IUndoTarget, IValidatable)
+  TMemo = class(TScrollControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     FLines: TMemoStrings;
     FPlaceholder: string;
@@ -330,7 +330,7 @@ type
     /// <summary>여러 줄 입력 칸의 제자리는 <c>Text</c> 다.</summary>
     function SetDisplayText(const AValue: string): Boolean; override;
 
-    // ISCAccessible — 여러줄 텍스트 편집기(Value=Text).
+    // IAccessibleControl — 여러줄 텍스트 편집기(Value=Text).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

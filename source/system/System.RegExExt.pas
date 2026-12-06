@@ -244,10 +244,10 @@ type
     property MatchedOffset: Integer read GetMatchedOffset;
   end;
 
-  { TSCRegEx }
+  { TRegExExt }
 
   /// <summary>TPerlRegEx로 패턴을 적용하고 검색, 치환, 분할을 수행한다.</summary>
-  TSCRegEx = class(TInterfacedObject, IRegEx)
+  TRegExExt = class(TInterfacedObject, IRegEx)
   private
     FStartPos: Integer;
     FOptions: TRegExOptions;
@@ -477,7 +477,7 @@ begin
 
   if ASuccess then
   begin
-    var LPerl := (FRegEx as TSCRegEx).FRegEx;
+    var LPerl := (FRegEx as TRegExExt).FRegEx;
     SetLength(FList, PerlCaptureCount(LPerl) + 1);
     FList[0] := TGroup.Create(AValue, AIndex, ALength, ASuccess);
     var LMatchedCount := FRegEx.GroupCount;
@@ -668,9 +668,9 @@ begin
     Inc(FIndex);
 end;
 
-{ TSCRegEx }
+{ TRegExExt }
 
-constructor TSCRegEx.Create(const APattern: string);
+constructor TRegExExt.Create(const APattern: string);
 begin
   FRegEx := TPerlRegEx.Create;
 
@@ -681,113 +681,113 @@ begin
   SetPattern(APattern);
 end;
 
-constructor TSCRegEx.Create;
+constructor TRegExExt.Create;
 begin
   Create('');
 end;
 
-destructor TSCRegEx.Destroy;
+destructor TRegExExt.Destroy;
 begin
   FreeAndNil(FRegEx);
 
   inherited;
 end;
 
-function TSCRegEx.GetGroupCount: Integer;
+function TRegExExt.GetGroupCount: Integer;
 begin
   Result := FRegEx.GroupCount;
 end;
 
-function TSCRegEx.GetGroupIndex(const AGroupName: string): Integer;
+function TRegExExt.GetGroupIndex(const AGroupName: string): Integer;
 begin
   Result := FRegEx.NamedGroup(AGroupName);
 end;
 
-function TSCRegEx.GetGroupLengths(const AIndex: Integer): Integer;
+function TRegExExt.GetGroupLengths(const AIndex: Integer): Integer;
 begin
   Result := FRegEx.GroupLengths[AIndex];
 end;
 
-function TSCRegEx.GetGroupOffsets(const AIndex: Integer): Integer;
+function TRegExExt.GetGroupOffsets(const AIndex: Integer): Integer;
 begin
   Result := FRegEx.GroupOffsets[AIndex];
 end;
 
-function TSCRegEx.GetGroups(const AIndex: Integer): string;
+function TRegExExt.GetGroups(const AIndex: Integer): string;
 begin
   Result := FRegEx.Groups[AIndex];
 end;
 
-function TSCRegEx.GetMatchedLength: Integer;
+function TRegExExt.GetMatchedLength: Integer;
 begin
   Result := GetGroupLengths(0);
 end;
 
-function TSCRegEx.GetMatchedOffset: Integer;
+function TRegExExt.GetMatchedOffset: Integer;
 begin
   Result := GetGroupOffsets(0);
 end;
 
-function TSCRegEx.GetMatchedText: string;
+function TRegExExt.GetMatchedText: string;
 begin
   Result := GetGroups(0);
 end;
 
-function TSCRegEx.GetOptions: TRegExOptions;
+function TRegExExt.GetOptions: TRegExOptions;
 begin
   Result := FOptions;
 end;
 
-function TSCRegEx.GetPattern: string;
+function TRegExExt.GetPattern: string;
 begin
   Result := FRegEx.RegEx;
 end;
 
-function TSCRegEx.GetStartPos: Integer;
+function TRegExExt.GetStartPos: Integer;
 begin
   Result := FStartPos;
 end;
 
-function TSCRegEx.GetSubject: string;
+function TRegExExt.GetSubject: string;
 begin
   Result := FRegEx.Subject;
 end;
 
-class function TSCRegEx.IsMatch(const AInput, APattern: string;
+class function TRegExExt.IsMatch(const AInput, APattern: string;
   const AOptions: TRegExOptions; const AStartPos: Integer): Boolean;
 var
   LRegEx: IRegEx;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
   Result := LRegEx.&Match;
 end;
 
-class function TSCRegEx.IsMatch(const AInput, APattern: string;
+class function TRegExExt.IsMatch(const AInput, APattern: string;
   const AOptions: TRegExOptions): Boolean;
 begin
   Result := IsMatch(AInput, APattern, AOptions, 1);
 end;
 
-class function TSCRegEx.IsMatch(const AInput, APattern: string; const AStartPos: Integer): Boolean;
+class function TRegExExt.IsMatch(const AInput, APattern: string; const AStartPos: Integer): Boolean;
 begin
   Result := IsMatch(AInput, APattern, [roIgnoreCase], AStartPos);
 end;
 
-class function TSCRegEx.IsMatch(const AInput, APattern: string): Boolean;
+class function TRegExExt.IsMatch(const AInput, APattern: string): Boolean;
 begin
   Result := IsMatch(AInput, APattern, 1);
 end;
 
-class function TSCRegEx.&Match(const AInput, APattern: string;
+class function TRegExExt.&Match(const AInput, APattern: string;
   const AOptions: TRegExOptions; const AStartPos: Integer): TMatch;
 var
   LRegEx: IRegEx;
   LSuccess: Boolean;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
@@ -799,29 +799,29 @@ begin
     Result := TMatch.Create(LRegEx, LRegEx.Subject, 0, 0, LSuccess);
 end;
 
-class function TSCRegEx.&Match(const AInput, APattern: string;
+class function TRegExExt.&Match(const AInput, APattern: string;
   const AOptions: TRegExOptions): TMatch;
 begin
   Result := &Match(AInput, APattern, AOptions, 1);
 end;
 
-class function TSCRegEx.&Match(const AInput, APattern: string; const AStartPos: Integer): TMatch;
+class function TRegExExt.&Match(const AInput, APattern: string; const AStartPos: Integer): TMatch;
 begin
   Result := &Match(AInput, APattern, [roIgnoreCase], AStartPos);
 end;
 
-class function TSCRegEx.&Match(const AInput, APattern: string): TMatch;
+class function TRegExExt.&Match(const AInput, APattern: string): TMatch;
 begin
   Result := &Match(AInput, APattern, 1);
 end;
 
-function TSCRegEx.&Match: Boolean;
+function TRegExExt.&Match: Boolean;
 begin
   FRegEx.Start := FStartPos;
   Result := FRegEx.MatchAgain; // MatchAgain 이라야 StartPos 를 처리함
 end;
 
-function TSCRegEx.MatchAgain: Boolean;
+function TRegExExt.MatchAgain: Boolean;
 begin
   { 주의: 빈 일치 뒤에 RTL 은 UTF-16 한 단위만 건너뛴다 — 다음 일치가 서로게이트 쌍의 둘째 반쪽에서 시작하면 Replace·
     Split·Matches 가 이모지를 반으로 갈랐다. 그런 일치는 버리고 한 번 더 찾는다(그러면 쌍 뒤로 넘어간다). }
@@ -841,12 +841,12 @@ begin
   end;
 end;
 
-class function TSCRegEx.Matches(const AInput, APattern: string;
+class function TRegExExt.Matches(const AInput, APattern: string;
   const AOptions: TRegExOptions; const AStartPos: Integer): TMatchCollection;
 var
   LRegEx: IRegEx;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
@@ -854,24 +854,24 @@ begin
   Result := TMatchCollection.Create(LRegEx, AInput, AStartPos);
 end;
 
-class function TSCRegEx.Matches(const AInput, APattern: string;
+class function TRegExExt.Matches(const AInput, APattern: string;
   const AOptions: TRegExOptions): TMatchCollection;
 begin
   Result := Matches(AInput, APattern, AOptions, 1);
 end;
 
-class function TSCRegEx.Matches(const AInput, APattern: string;
+class function TRegExExt.Matches(const AInput, APattern: string;
   const AStartPos: Integer): TMatchCollection;
 begin
   Result := Matches(AInput, APattern, [roIgnoreCase], AStartPos);
 end;
 
-class function TSCRegEx.Matches(const AInput, APattern: string): TMatchCollection;
+class function TRegExExt.Matches(const AInput, APattern: string): TMatchCollection;
 begin
   Result := Matches(AInput, APattern, 1);
 end;
 
-function TSCRegEx.InternalReplace(const AEvaluator: TMatchEvaluator;
+function TRegExExt.InternalReplace(const AEvaluator: TMatchEvaluator;
   const ACount: Integer; const AComputeReplacement: Boolean): string;
 var
   LRegEx: IRegEx;
@@ -931,13 +931,13 @@ begin
   end;
 end;
 
-function TSCRegEx.Replace(const AEvaluator: TMatchEvaluator;
+function TRegExExt.Replace(const AEvaluator: TMatchEvaluator;
   const ACount: Integer): string;
 begin
   Result := InternalReplace(AEvaluator, ACount, False);
 end;
 
-function TSCRegEx.Replace(const AReplacement: string;
+function TRegExExt.Replace(const AReplacement: string;
   const ACount: Integer): string;
 begin
   Result := InternalReplace(
@@ -949,22 +949,22 @@ begin
     True);
 end;
 
-function TSCRegEx.Replace(const AEvaluator: TMatchEvaluator): string;
+function TRegExExt.Replace(const AEvaluator: TMatchEvaluator): string;
 begin
   Result := Replace(AEvaluator, -1);
 end;
 
-function TSCRegEx.Replace(const AReplacement: string): string;
+function TRegExExt.Replace(const AReplacement: string): string;
 begin
   Result := Replace(AReplacement, -1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern, AReplacement: string;
+class function TRegExExt.Replace(const AInput, APattern, AReplacement: string;
   const AOptions: TRegExOptions; const ACount, AStartPos: Integer): string;
 var
   LRegEx: IRegEx;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
@@ -972,43 +972,43 @@ begin
   Result := LRegEx.Replace(AReplacement, ACount);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern, AReplacement: string;
+class function TRegExExt.Replace(const AInput, APattern, AReplacement: string;
   const AOptions: TRegExOptions; const ACount: Integer): string;
 begin
   Result := Replace(AInput, APattern, AReplacement, AOptions, ACount, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern, AReplacement: string;
+class function TRegExExt.Replace(const AInput, APattern, AReplacement: string;
   const AOptions: TRegExOptions): string;
 begin
   Result := Replace(AInput, APattern, AReplacement, AOptions, -1, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern, AReplacement: string;
+class function TRegExExt.Replace(const AInput, APattern, AReplacement: string;
   const ACount, AStartPos: Integer): string;
 begin
   Result := Replace(AInput, APattern, AReplacement, [roIgnoreCase], ACount, AStartPos);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern, AReplacement: string;
+class function TRegExExt.Replace(const AInput, APattern, AReplacement: string;
   const ACount: Integer): string;
 begin
   Result := Replace(AInput, APattern, AReplacement, ACount, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern,
+class function TRegExExt.Replace(const AInput, APattern,
   AReplacement: string): string;
 begin
   Result := Replace(AInput, APattern, AReplacement, -1, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator; const AOptions: TRegExOptions;
   const ACount, AStartPos: Integer): string;
 var
   LRegEx: IRegEx;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
@@ -1016,39 +1016,39 @@ begin
   Result := LRegEx.Replace(AEvaluator, ACount);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator; const AOptions: TRegExOptions;
   const ACount: Integer): string;
 begin
   Result := Replace(AInput, APattern, AEvaluator, AOptions, ACount, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator; const AOptions: TRegExOptions): string;
 begin
   Result := Replace(AInput, APattern, AEvaluator, AOptions, -1, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator; const ACount, AStartPos: Integer): string;
 begin
   Result := Replace(AInput, APattern, AEvaluator, [roIgnoreCase], ACount, AStartPos);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator; const ACount: Integer): string;
 begin
   // TPerlRegEx 는 1-based — 시작 위치는 1 이어야 한다 (-1 은 잘못된 시작 위치)
   Result := Replace(AInput, APattern, AEvaluator, ACount, 1);
 end;
 
-class function TSCRegEx.Replace(const AInput, APattern: string;
+class function TRegExExt.Replace(const AInput, APattern: string;
   const AEvaluator: TMatchEvaluator): string;
 begin
   Result := Replace(AInput, APattern, AEvaluator, -1, 1);
 end;
 
-procedure TSCRegEx.SetOptions(const AValue: TRegExOptions);
+procedure TRegExExt.SetOptions(const AValue: TRegExOptions);
 begin
   if (FOptions = AValue) then
   begin
@@ -1059,22 +1059,22 @@ begin
   UpdateOptions;
 end;
 
-procedure TSCRegEx.SetPattern(const AValue: string);
+procedure TRegExExt.SetPattern(const AValue: string);
 begin
   FRegEx.RegEx := AValue;
 end;
 
-procedure TSCRegEx.SetStartPos(const AValue: Integer);
+procedure TRegExExt.SetStartPos(const AValue: Integer);
 begin
   FStartPos := AValue;
 end;
 
-procedure TSCRegEx.SetSubject(const AValue: string);
+procedure TRegExExt.SetSubject(const AValue: string);
 begin
   FRegEx.Subject := AValue;
 end;
 
-function TSCRegEx.Split(const ACount: Integer): TArray<string>;
+function TRegExExt.Split(const ACount: Integer): TArray<string>;
 var
   LPrevPos: Integer;
   I: Integer;
@@ -1113,18 +1113,18 @@ begin
     Result := Result + [LSplitedStr];
 end;
 
-function TSCRegEx.Split: TArray<string>;
+function TRegExExt.Split: TArray<string>;
 begin
   Result := Split(-1);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string;
+class function TRegExExt.Split(const AInput, APattern: string;
   const AOptions: TRegExOptions; const ACount,
   AStartPos: Integer): TArray<string>;
 var
   LRegEx: IRegEx;
 begin
-  LRegEx := TSCRegEx.Create(APattern);
+  LRegEx := TRegExExt.Create(APattern);
   LRegEx.Subject := AInput;
   LRegEx.StartPos := AStartPos;
   LRegEx.Options := AOptions;
@@ -1132,36 +1132,36 @@ begin
   Result := LRegEx.Split(ACount);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string;
+class function TRegExExt.Split(const AInput, APattern: string;
   const AOptions: TRegExOptions; const ACount: Integer): TArray<string>;
 begin
   Result := Split(AInput, APattern, AOptions, ACount, 1);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string;
+class function TRegExExt.Split(const AInput, APattern: string;
   const AOptions: TRegExOptions): TArray<string>;
 begin
   Result := Split(AInput, APattern, AOptions, -1, 1);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string; const ACount,
+class function TRegExExt.Split(const AInput, APattern: string; const ACount,
   AStartPos: Integer): TArray<string>;
 begin
   Result := Split(AInput, APattern, [roIgnoreCase], ACount, AStartPos);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string;
+class function TRegExExt.Split(const AInput, APattern: string;
   const ACount: Integer): TArray<string>;
 begin
   Result := Split(AInput, APattern, ACount, 1);
 end;
 
-class function TSCRegEx.Split(const AInput, APattern: string): TArray<string>;
+class function TRegExExt.Split(const AInput, APattern: string): TArray<string>;
 begin
   Result := Split(AInput, APattern, -1, 1);
 end;
 
-procedure TSCRegEx.UpdateOptions;
+procedure TRegExExt.UpdateOptions;
 begin
   // 주의: 더하기만 하면 한 번 켠 옵션이 꺼지지 않는다(생성자가 켠 roIgnoreCase 가 영영 남는다).
   //   우리가 관리하는 넷을 걷어낸 뒤 전체를 다시 만들어 한 번에 대입한다.

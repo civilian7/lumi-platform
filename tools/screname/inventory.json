@@ -813,7 +813,7 @@
   "name": "TCheckItem",
   "scUnit": "SCCheckGroup",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCCheckGroup.pas",
-  "parent": "TSCItem",
+  "parent": "TItem",
   "delphiUnit": null
  },
  {
@@ -1990,7 +1990,7 @@
   "name": "TDbImage",
   "scUnit": "SCDbCtrls",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDbCtrls.pas",
-  "parent": "TSCImage",
+  "parent": "TImageBox",
   "delphiUnit": null
  },
  {
@@ -7237,7 +7237,7 @@
   ]
  },
  {
-  "sc": "TSCHash",
+  "sc": "THashExt",
   "name": "THash",
   "scUnit": "SCHash",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCHash.pas",
@@ -7351,7 +7351,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCImage",
+  "sc": "TImageBox",
   "name": "TImage",
   "scUnit": "SCImageBox",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCImageBox.pas",
@@ -7547,7 +7547,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCItem",
+  "sc": "TItem",
   "name": "TItem",
   "scUnit": "SCItems",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCItems.pas",
@@ -7681,7 +7681,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCLink",
+  "sc": "TLink",
   "name": "TLink",
   "scUnit": "SCLink",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCLink.pas",
@@ -7905,7 +7905,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCMcpTool",
+  "sc": "TMcpToolDef",
   "name": "TMcpTool",
   "scUnit": "SCMcp.Protocol",
   "path": "E:\\ide\\platform\\source\\sc\\net\\SCMcp.Protocol.pas",
@@ -8043,7 +8043,7 @@
   "name": "TOwnedValue",
   "scUnit": "SCValue",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCValue.pas",
-  "parent": "TSCValue",
+  "parent": "TValueObject",
   "delphiUnit": null
  },
  {
@@ -8160,7 +8160,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCPath",
+  "sc": "TPathExt",
   "name": "TPath",
   "scUnit": "SCGlobal",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCGlobal.pas",
@@ -8228,7 +8228,7 @@
   ]
  },
  {
-  "sc": "TSCPrinterDefaults",
+  "sc": "TPrinterSetupDefaults",
   "name": "TPrinterDefaults",
   "scUnit": "SCPrinterSetupDialog",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCPrinterSetupDialog.pas",
@@ -8350,7 +8350,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCRegEx",
+  "sc": "TRegExExt",
   "name": "TRegEx",
   "scUnit": "SCRegEx",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCRegEx.pas",
@@ -8358,7 +8358,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCRegistry",
+  "sc": "TRegistryExt",
   "name": "TRegistry",
   "scUnit": "SCRegistry",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCRegistry.pas",
@@ -8854,7 +8854,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCStrings",
+  "sc": "TStringsExt",
   "name": "TStrings",
   "scUnit": "SCStrings",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCStrings.pas",
@@ -8926,7 +8926,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCTerminal",
+  "sc": "TTerminal",
   "name": "TTerminal",
   "scUnit": "SCTerminal",
   "path": "E:\\ide\\platform\\source\\sc\\terminal\\SCTerminal.pas",
@@ -8942,7 +8942,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCTextLayout",
+  "sc": "TD2DTextLayout",
   "name": "TTextLayout",
   "scUnit": "SCDirect2D",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDirect2D.pas",
@@ -8950,7 +8950,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCThreadPool",
+  "sc": "TThreadPoolExt",
   "name": "TThreadPool",
   "scUnit": "SCThreadPool",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCThreadPool.pas",
@@ -9070,7 +9070,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCValue",
+  "sc": "TValueObject",
   "name": "TValue",
   "scUnit": "SCValue",
   "path": "E:\\ide\\platform\\source\\sc\\core\\SCValue.pas",
@@ -10252,7 +10252,7 @@
   "name": "TTabItem",
   "scUnit": "SCTabControl",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCTabControl.pas",
-  "parent": "TSCItem",
+  "parent": "TItem",
   "delphiUnit": null
  },
  {

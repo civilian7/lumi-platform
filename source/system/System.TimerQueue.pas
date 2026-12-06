@@ -34,9 +34,9 @@ type
   TTimerProc = reference to procedure;
   TTimerMethod = procedure of object;
 
-  PTimer = ^TSCTimer;
+  PTimer = ^TQueuedTimer;
   /// <summary>개별 타이머의 Win32 핸들, 고유 식별자, 반복 간격 및 콜백을 보관하는 레코드.</summary>
-  TSCTimer = record
+  TQueuedTimer = record
     Handle: THandle;
     Id: Int64;            { 고유 식별자 — 주소 재사용(ABA) 시 잘못된 타이머 제거 방지 }
     Interval: Cardinal;

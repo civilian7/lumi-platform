@@ -40,7 +40,7 @@ type
   ///   OnPaint 핸들러에서 D2D 캔버스를 통해 직접 그릴 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPaintBox = class(TSCCustomControl, ISCAccessible)
+  TPaintBox = class(TSCCustomControl, IAccessibleControl)
   private
     FOnPaint: TPaintBoxPaintEvent;
 
@@ -71,7 +71,7 @@ type
     /// <exception cref="EPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
     procedure SaveToFile(const AFileName: string);
 
-    // ISCAccessible — UIA 커스텀 드로잉 표면(Pane).
+    // IAccessibleControl — UIA 커스텀 드로잉 표면(Pane).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

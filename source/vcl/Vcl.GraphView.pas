@@ -215,7 +215,7 @@ type
 
   /// <summary>노드-링크 그래프 보기.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TGraphView = class(TSCCustomControl, ISCAccessible, IViewTarget)
+  TGraphView = class(TSCCustomControl, IAccessibleControl, IViewTarget)
   private
     FDownAt: TPoint;
     FDragNode: Integer;
@@ -293,7 +293,7 @@ type
     procedure ThemeChanged; override;
     function  WantKeyDlgCode: Word; override;
 
-    { ISCAccessible }
+    { IAccessibleControl }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -2002,7 +2002,7 @@ begin
   Result := DLGC_WANTARROWS;
 end;
 
-{ ISCAccessible }
+{ IAccessibleControl }
 
 function TGraphView.UIARole: TUIARole;
 begin

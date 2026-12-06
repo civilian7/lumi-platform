@@ -300,7 +300,7 @@ type
   // IThemeObserver 는 TSCCustomControl(TCustomTextEditor 의 조상)이 이미 구현하고 있어
   // 여기서 다시 나열하지 않는다 — ThemeChanged 는 override 로 재정의한다.
   [ComponentPlatforms(pfidWindows)]
-  TCodeEditor = class(TTextEditor, IEditor, ISCAccessible, IViewTarget, IFindTarget, IEditTarget, IUndoTarget)
+  TCodeEditor = class(TTextEditor, IEditor, IAccessibleControl, IViewTarget, IFindTarget, IEditTarget, IUndoTarget)
   strict private
     { ── 강조 정의 공유(옵트인) ──
       주의: 정의 하나를 짓는 데 31ms 다(실측 2026-09-16). 같은 언어를 쓰는 편집기가 여럿이면
@@ -791,7 +791,7 @@ type
     /// </summary>
     procedure ThemeChanged; override;
 
-    // ---- ISCAccessible (UI Automation) ----
+    // ---- IAccessibleControl (UI Automation) ----
     // 다른 SC 컨트롤 66개가 이미 구현하는 인터페이스인데 에디터만 빠져 있어, 자동화 도구에
     // 문서 내용·읽기전용 여부가 노출되지 않았다. 역할은 urDocument(코드 문서).
     /// <summary>UIA 역할 — 코드 문서이므로 <c>urDocument</c>.</summary>
@@ -2443,7 +2443,7 @@ begin
   Invalidate;
 end;
 
-{ ---- ISCAccessible (UI Automation) ---- }
+{ ---- IAccessibleControl (UI Automation) ---- }
 
 function TCodeEditor.UIARole: TUIARole;
 begin

@@ -18,7 +18,7 @@ type
   end;
 
   /// <summary>픽셀 형식(채널 구성·비트 깊이).</summary>
-  TSCPixelFormat = (
+  TImagePixelFormat = (
     pfUnknown,
     pfGray8,
     pfGrayA8,
@@ -71,11 +71,11 @@ const
 
 type
   /// <summary>이미지 크기·행 간격·픽셀 형식 정보.</summary>
-  TSCImageInfo = record
+  TImageDataInfo = record
     Width: Cardinal;
     Height: Cardinal;
     Stride: Cardinal;
-    Format: TSCPixelFormat;
+    Format: TImagePixelFormat;
     Premultiplied: Boolean;
   end;
 
@@ -85,7 +85,7 @@ type
     Stride: Cardinal;
     Width: Cardinal;
     Height: Cardinal;
-    Format: TSCPixelFormat;
+    Format: TImagePixelFormat;
   end;
 
   TImageHandle = Pointer;

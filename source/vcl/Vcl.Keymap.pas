@@ -9,8 +9,8 @@
 ///   <para>앱은 이렇게 등록한다:</para>
 ///   <code>
 ///   Keymaps.Define('default', '내 앱 (기본)', [
-///     TSCKeymapBinding.Make('file.save', 'Ctrl+S'),
-///     TSCKeymapBinding.Make('file.open', 'Ctrl+O')
+///     TKeyChordBinding.Make('file.save', 'Ctrl+S'),
+///     TKeyChordBinding.Make('file.open', 'Ctrl+O')
 ///   ]);
 ///   </code>
 ///
@@ -40,13 +40,13 @@ type
   /// <summary>
   ///   키맵 정의용 바인딩 한 쌍. 배열 리터럴로 프리셋을 한 번에 기술할 때 씁니다.
   /// </summary>
-  TSCKeymapBinding = record
+  TKeyChordBinding = record
     Command: string;
     Shortcut: string;
     /// <summary>바인딩 하나를 만든다.</summary>
     /// <param name="ACommand">명령 이름(예: <c>file.save</c>).</param>
     /// <param name="AShortcut">단축키 문자열. 빈 문자열이면 미할당.</param>
-    class function Make(const ACommand, AShortcut: string): TSCKeymapBinding; static;
+    class function Make(const ACommand, AShortcut: string): TKeyChordBinding; static;
   end;
 
   /// <summary>
@@ -66,7 +66,7 @@ type
     procedure Add(const ACommand, AShortcut: string);
     /// <summary>바인딩 배열을 한 번에 추가합니다.</summary>
     /// <param name="ABindings">명령·단축키 쌍의 배열.</param>
-    procedure AddRange(const ABindings: array of TSCKeymapBinding);
+    procedure AddRange(const ABindings: array of TKeyChordBinding);
     /// <summary>중복 명령을 포함해 키맵에 추가된 바인딩 수를 반환한다.</summary>
     function  Count: Integer;
     /// <summary>추가 순서에서 0부터 센 위치의 명령과 단축키 쌍을 반환한다.</summary>
@@ -103,7 +103,7 @@ type
     /// <param name="ABindings">명령·단축키 쌍의 배열.</param>
     /// <returns>등록된 프리셋. 소유권은 레지스트리에 있다.</returns>
     function Define(const AName, ADisplayName: string;
-      const ABindings: array of TSCKeymapBinding): TKeymap;
+      const ABindings: array of TKeyChordBinding): TKeymap;
     /// <summary>프리셋 식별자의 대소문자를 무시하고 등록된 키맵을 찾는다.</summary>
     /// <returns>일치하는 프리셋. 없으면 <c>nil</c>.</returns>
     /// <remarks>주의: 같은 식별자로 여러 프리셋을 등록하면 먼저 등록한 프리셋을 반환한다.</remarks>
@@ -132,7 +132,7 @@ begin
   Result := GRegistry;
 end;
 
-class function TSCKeymapBinding.Make(const ACommand, AShortcut: string): TSCKeymapBinding;
+class function TKeyChordBinding.Make(const ACommand, AShortcut: string): TKeyChordBinding;
 begin
   Result.Command := ACommand;
   Result.Shortcut := AShortcut;
@@ -163,7 +163,7 @@ begin
   FEntries.Add(LE);
 end;
 
-procedure TKeymap.AddRange(const ABindings: array of TSCKeymapBinding);
+procedure TKeymap.AddRange(const ABindings: array of TKeyChordBinding);
 begin
   for var I := Low(ABindings) to High(ABindings) do
   begin
@@ -212,7 +212,7 @@ begin
 end;
 
 function TKeymapRegistry.Define(const AName, ADisplayName: string;
-  const ABindings: array of TSCKeymapBinding): TKeymap;
+  const ABindings: array of TKeyChordBinding): TKeymap;
 begin
   Result := TKeymap.Create(AName, ADisplayName);
   Result.AddRange(ABindings);

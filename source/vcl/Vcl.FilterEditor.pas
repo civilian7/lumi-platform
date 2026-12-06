@@ -22,7 +22,7 @@ uses
   Vcl.Direct2D,
   Vcl.GridFilterBuilder,
   Vcl.ScrollControl,
-  Vcl.UIAProvider;   { ISCAccessible — 접근성 계약 }
+  Vcl.UIAProvider;   { IAccessibleControl — 접근성 계약 }
 {$ENDREGION}
 
 type
@@ -51,7 +51,7 @@ type
   ///   그것이 이 컨트롤의 존재 이유 전부다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TFilterEditor = class(TScrollControl, ISCAccessible)
+  TFilterEditor = class(TScrollControl, IAccessibleControl)
   private
     FColumnNames: TStringList;
     FRoot: TFilterNode;
@@ -90,7 +90,7 @@ type
     /// <summary>조건을 모두 지운다.</summary>
     procedure ClearFilter;
 
-    { ISCAccessible — 조건 트리를 줄마다 낸다. }
+    { IAccessibleControl — 조건 트리를 줄마다 낸다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -447,7 +447,7 @@ begin
   end;
 end;
 
-{ ISCAccessible }
+{ IAccessibleControl }
 
 function TFilterEditor.UIARole: TUIARole;
 begin

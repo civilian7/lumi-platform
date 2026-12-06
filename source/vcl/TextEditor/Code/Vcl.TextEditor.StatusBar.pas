@@ -143,7 +143,7 @@ type
   ///   「무엇인가 있어야 할 자리가 비었다」로 읽힌다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TEditorStatusBar = class(TSCCustomControl, ISCAccessible)
+  TEditorStatusBar = class(TSCCustomControl, IAccessibleControl)
   strict private
     FEditor: TCodeEditor;
     FEncoding: string;
@@ -193,7 +193,7 @@ type
     procedure SetSeparatorColor(const AValue: TColor);
     procedure UnhookEditor;
   protected
-    { ISCAccessible — 상태 표시줄. 근거는 클래스 remarks. }
+    { IAccessibleControl — 상태 표시줄. 근거는 클래스 remarks. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

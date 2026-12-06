@@ -38,7 +38,7 @@ const
 
 type
   /// <summary>드롭다운 팝업에 들어갈 콘텐츠 베이스. Esc·CloseDropDown·미리보기/확정 신호 제공.</summary>
-  TDropDownContent = class(TSCCustomControl, ISCAccessible)
+  TDropDownContent = class(TSCCustomControl, IAccessibleControl)
   private
     FOnCommit: TNotifyEvent;
     FOnPreview: TNotifyEvent;
@@ -50,7 +50,7 @@ type
     /// <summary>OnCommit 발생 후 드롭다운 닫기.</summary>
     procedure DoCommit;
 
-    // ISCAccessible — 팝업 콘텐츠 공통(base-lift). TSCCustomControl 이 자체 HWND 라 이 콘텐츠는
+    // IAccessibleControl — 팝업 콘텐츠 공통(base-lift). TSCCustomControl 이 자체 HWND 라 이 콘텐츠는
     // 팝업으로 표시되는 동안 UIA 트리에 자동 노출된다. 파생 콘텐츠(리스트/다컬럼/트리/체크)가
     // 역할·항목·항목동작을 override 로 세분화한다. 콘텐츠는 이미 열린 팝업 내부이므로 루트
     // 자체의 Expand/Invoke/Value/Range 는 미해당(no-op)이다.
@@ -94,7 +94,7 @@ type
   end;
 
   /// <summary>드롭다운 버튼 베이스. 버튼 외형+화살표 렌더 + 팝업 호스팅·수명관리.</summary>
-  TCustomDropDownButton = class(TButtonControl, ISCAccessible)
+  TCustomDropDownButton = class(TButtonControl, IAccessibleControl)
   private
     FActivePopup: TObject;
     FAliveFlag: PBoolean;    // DropDown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
@@ -133,7 +133,7 @@ type
     procedure DoContentPreview(AContent: TDropDownContent); virtual;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
-    // ISCAccessible — UIA 드롭다운 버튼(Invoke + ExpandCollapse). base-lift 로 파생 4종
+    // IAccessibleControl — UIA 드롭다운 버튼(Invoke + ExpandCollapse). base-lift 로 파생 4종
     // (TDropDownButton/TListButton/TDropDownTreeViewButton/TDropDownCheckBoxButton)이 상속.
     // 역할/이름/값은 파생이 세분화할 수 있도록 virtual. 드롭다운은 블로킹 모달이므로 열기/닫기는
     // PostMessage(CM_SCUIA_EXPAND) 로 비동기 위임한다.
@@ -286,7 +286,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 리스트 항목(urListItem)을 노출. Select/Invoke = 항목 선택·확정.
+    // IAccessibleControl — 리스트 항목(urListItem)을 노출. Select/Invoke = 항목 선택·확정.
     function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
@@ -441,7 +441,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 다컬럼 리스트를 urDataGrid 로, 각 행을 urDataItem(셀 연결 이름)으로 노출.
+    // IAccessibleControl — 다컬럼 리스트를 urDataGrid 로, 각 행을 urDataItem(셀 연결 이름)으로 노출.
     // 커밋이 행 단위(FCommittedRow)이므로 셀 단위 대신 행 요약 요소로 노출한다.
     function  UIARole: TUIARole; override;
     function  UIAElements: TUIAElements; override;
@@ -513,7 +513,7 @@ type
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 호스팅된 TTreeView 의 ISCAccessible 로 위임한다(계층/확장/선택 재구현
+    // IAccessibleControl — 호스팅된 TTreeView 의 IAccessibleControl 로 위임한다(계층/확장/선택 재구현
     // 없이 트리 자체 구현을 재사용). Id 공간은 FTree.UIAElements 와 동일하게 유지된다.
     function  UIARole: TUIARole; override;
     function  UIAElements: TUIAElements; override;
@@ -596,7 +596,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 체크 항목(urListItem + Checked)을 노출. Toggle/Invoke = 체크 토글.
+    // IAccessibleControl — 체크 항목(urListItem + Checked)을 노출. Toggle/Invoke = 체크 토글.
     // 체크리스트는 지속 선택 상태가 없어(체크로 표현) Select 는 no-op 이다.
     function  UIAElements: TUIAElements; override;
     procedure UIAElementInvoke(const AId: Integer); override;
@@ -2551,11 +2551,11 @@ end;
 
 function TTreeDropContent.UIAElements: TUIAElements;
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
-  // 트리 계층(Level/Expandable/Expanded/ParentId)은 FTree 의 ISCAccessible 이 이미 계산한다.
+  // 트리 계층(Level/Expandable/Expanded/ParentId)은 FTree 의 IAccessibleControl 이 이미 계산한다.
   Result := nil;
-  if (FTree <> nil) and Supports(FTree, ISCAccessible, LAcc) then
+  if (FTree <> nil) and Supports(FTree, IAccessibleControl, LAcc) then
   begin
     Result := LAcc.UIAElements;
   end;
@@ -2563,9 +2563,9 @@ end;
 
 procedure TTreeDropContent.UIAElementSelect(const AId: Integer);
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
-  if (FTree <> nil) and Supports(FTree, ISCAccessible, LAcc) then
+  if (FTree <> nil) and Supports(FTree, IAccessibleControl, LAcc) then
   begin
     LAcc.UIAElementSelect(AId);
   end;
@@ -2573,9 +2573,9 @@ end;
 
 procedure TTreeDropContent.UIAElementInvoke(const AId: Integer);
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
-  if (FTree <> nil) and Supports(FTree, ISCAccessible, LAcc) then
+  if (FTree <> nil) and Supports(FTree, IAccessibleControl, LAcc) then
   begin
     LAcc.UIAElementInvoke(AId);
   end;
@@ -2583,9 +2583,9 @@ end;
 
 procedure TTreeDropContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 var
-  LAcc: ISCAccessible;
+  LAcc: IAccessibleControl;
 begin
-  if (FTree <> nil) and Supports(FTree, ISCAccessible, LAcc) then
+  if (FTree <> nil) and Supports(FTree, IAccessibleControl, LAcc) then
   begin
     LAcc.UIAElementExpand(AId, AExpand);
   end;

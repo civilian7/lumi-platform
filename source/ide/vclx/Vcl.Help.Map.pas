@@ -32,7 +32,7 @@ type
   ///   포맷은 설계서(§6) 참조. 라이브러리는 내보낼 시점을 강제하지 않는다 — 앱이 진단
   ///   메뉴나 명령행 인자에서 부른다.
   ///   <para>주의: <b>덤프를 읽는 쪽이 알아야 할 계약 셋.</b></para>
-  ///   <para>① <c>role</c>·<c>enabled</c>·<c>readOnly</c> 는 <c>ISCAccessible</c> 을 구현하지
+  ///   <para>① <c>role</c>·<c>enabled</c>·<c>readOnly</c> 는 <c>IAccessibleControl</c> 을 구현하지
   ///   않은 컨트롤에서 <b>키를 지우지 않고 JSON <c>null</c></b> 로 남긴다. 셋은 언제나 함께
   ///   채워지거나 함께 <c>null</c> 이며 부분 채움이 없다. 「모른다」와 「아니다(false)」는 다르다 —
   ///   false 로 채우면 AI 가 「사용할 수 없는 칸」으로 오판한다.</para>
@@ -214,8 +214,8 @@ begin
   ANode.S['hint'] := GetLongHint(AControl.Hint);
   ANode.S['label'] := SCUIALabelNameOf(AControl);
 
-  var LAcc: ISCAccessible;
-  if Supports(AControl, ISCAccessible, LAcc) then
+  var LAcc: IAccessibleControl;
+  if Supports(AControl, IAccessibleControl, LAcc) then
   begin
     ANode.S['role'] := SCHelpMapRoleName(LAcc.UIARole);
     ANode.B['enabled'] := LAcc.UIAEnabled;

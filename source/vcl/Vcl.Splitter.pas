@@ -78,7 +78,7 @@ type
   ///   커스텀 스플리터. D2D 렌더링, 호버 효과, 드래그 리사이즈를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSplitter = class(TSCCustomControl, ISCAccessible)
+  TSplitter = class(TSCCustomControl, IAccessibleControl)
   private
     FDeferResize: Boolean;
     FDragging: Boolean;
@@ -150,7 +150,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — 분할바(패널 리사이즈 그립)를 UIA Pane 으로 노출(최소 역할, 값/패턴 없음).
+    // IAccessibleControl — 분할바(패널 리사이즈 그립)를 UIA Pane 으로 노출(최소 역할, 값/패턴 없음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

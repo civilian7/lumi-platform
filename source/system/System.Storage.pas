@@ -43,7 +43,7 @@ type
   ///   위치(<c>ALocation</c>)는 <b>저장소가 해석하는 문자열</b>이다 — 파일 경로 · URL ·
   ///   레코드 Id 무엇이든 된다. 쓰는 쪽은 그것을 들여다보지 않는다.
   /// </remarks>
-  ISCStorage = interface
+  IKeyValueStorage = interface
     ['{9B4E2D71-5A38-4C0F-8E62-1D7A5F3B9C04}']
     /// <summary>그 위치의 내용을 읽는다.</summary>
     /// <param name="ALocation">위치.</param>
@@ -86,7 +86,7 @@ type
   ///   글자 읽기·쓰기는 여기서 바이트 위에 얹어 두었다 — 앱마다 인코딩을 다시 정하면
   ///   같은 문서가 저장소마다 다르게 읽힌다.
   /// </remarks>
-  TStorage = class(TInterfacedObject, ISCStorage)
+  TStorage = class(TInterfacedObject, IKeyValueStorage)
   protected
     /// <summary>실제 읽기. 파생이 반드시 구현한다.</summary>
     /// <param name="ALocation">위치.</param>

@@ -46,7 +46,7 @@ type
   ///   D2D 프로그레스바.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TProgressBar = class(TSCCustomControl, ISCAccessible)
+  TProgressBar = class(TSCCustomControl, IAccessibleControl)
   private
     FAnimateValue: Boolean;
     FFillColor: TColor;
@@ -106,7 +106,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — 진행바는 UIA RangeValue 패턴만 지원(읽기 전용).
+    // IAccessibleControl — 진행바는 UIA RangeValue 패턴만 지원(읽기 전용).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -274,7 +274,7 @@ type
   ///   트랙·채움·썸의 색과 크기·모양은 published 프로퍼티로 제어합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSlider = class(TSCCustomControl, ISCAccessible)
+  TSlider = class(TSCCustomControl, IAccessibleControl)
   private
     FDragging: Boolean;
     /// <summary>끄는 동안 뜨는 값 말풍선(<c>svpDrag</c>). 처음 쓸 때 만든다.</summary>
@@ -452,7 +452,7 @@ type
     ///   파생 <c>TDbSlider</c> 가 이것을 상속한다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — 슬라이더는 UIA RangeValue 패턴(값 조정 가능)을 지원.
+    // IAccessibleControl — 슬라이더는 UIA RangeValue 패턴(값 조정 가능)을 지원.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -684,7 +684,7 @@ type
   ///   D2D 스크롤바. 독립 컨트롤로 다른 컴포넌트에 배치하여 재사용.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TScrollBar = class(TSCCustomControl, ISCAccessible)
+  TScrollBar = class(TSCCustomControl, IAccessibleControl)
   private
     FCause: TScrollCause;
     FDragging: Boolean;
@@ -742,7 +742,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 스크롤바는 UIA RangeValue 패턴(값 조정 가능)을 지원.
+    // IAccessibleControl — 스크롤바는 UIA RangeValue 패턴(값 조정 가능)을 지원.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -766,7 +766,7 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
 
     /// <summary>현재 스크롤 상태 묶음(원인·위치·범위). 이벤트에 넘기는 값과 동일합니다.</summary>
-    function  ScrollInfo: TSCScrollInfo;
+    function  ScrollInfo: TScrollEventInfo;
 
     /// <summary>맨 처음(Min)으로 이동합니다.</summary>
     procedure ScrollToHome;
@@ -3030,7 +3030,7 @@ begin
   inherited;
 end;
 
-function TScrollBar.ScrollInfo: TSCScrollInfo;
+function TScrollBar.ScrollInfo: TScrollEventInfo;
 begin
   Result.Vertical := FKind = sbkVertical;
   Result.Cause := FCause;

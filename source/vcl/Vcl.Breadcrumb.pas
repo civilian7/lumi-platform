@@ -108,7 +108,7 @@ type
   ///   테마 적용 브레드크럼. 마지막 항목은 현재 위치로 강조되며 클릭 시 OnItemClick 발생.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TBreadcrumb = class(TSCCustomControl, ISCAccessible)
+  TBreadcrumb = class(TSCCustomControl, IAccessibleControl)
   private
     FFocusIndex: Integer;
     FHoverIndex: Integer;
@@ -145,7 +145,7 @@ type
   protected
     /// <summary>디자인 중 그 점의 항목.</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
-    // ISCAccessible — UIA(브레드크럼: 경로 세그먼트 Invoke) 노출.
+    // IAccessibleControl — UIA(브레드크럼: 경로 세그먼트 Invoke) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

@@ -19,7 +19,7 @@ type
   /// <summary>
   ///   문자열 알고리즘(클래스 메서드 전용).
   /// </summary>
-  TSCStrings = class
+  TStringsExt = class
   private
     class function Norm(const S: string; AIgnoreCase: Boolean): string; static;
   public
@@ -90,7 +90,7 @@ uses
   Vcl.Lang;
 {$ENDREGION}
 
-class function TSCStrings.Norm(const S: string; AIgnoreCase: Boolean): string;
+class function TStringsExt.Norm(const S: string; AIgnoreCase: Boolean): string;
 begin
   if AIgnoreCase then
     Result := S.ToLower
@@ -98,7 +98,7 @@ begin
     Result := S;
 end;
 
-class function TSCStrings.Levenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
+class function TStringsExt.Levenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
 var
   LSa: string;
   LSb: string;
@@ -141,7 +141,7 @@ begin
   Result := LPrev[Length(LSb)];
 end;
 
-class function TSCStrings.DamerauLevenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
+class function TStringsExt.DamerauLevenshtein(const A, B: string; AIgnoreCase: Boolean): Integer;
 var
   LSa: string;
   LSb: string;
@@ -182,7 +182,7 @@ begin
   Result := LD[LLa, LLb];
 end;
 
-class function TSCStrings.Hamming(const A, B: string): Integer;
+class function TStringsExt.Hamming(const A, B: string): Integer;
 begin
   if Length(A) <> Length(B) then
     raise Exception.Create(SRes(@SHammingLengthMismatch));
@@ -193,7 +193,7 @@ begin
       Inc(Result);
 end;
 
-class function TSCStrings.Similarity(const A, B: string; AIgnoreCase: Boolean): Double;
+class function TStringsExt.Similarity(const A, B: string; AIgnoreCase: Boolean): Double;
 begin
   var LMax := Max(Length(A), Length(B));
   if LMax = 0 then
@@ -202,7 +202,7 @@ begin
   Result := 1 - Levenshtein(A, B, AIgnoreCase) / LMax;
 end;
 
-class function TSCStrings.Jaro(const A, B: string; AIgnoreCase: Boolean): Double;
+class function TStringsExt.Jaro(const A, B: string; AIgnoreCase: Boolean): Double;
 var
   LSa: string;
   LSb: string;
@@ -273,7 +273,7 @@ begin
   Result := (LMatches / LLa + LMatches / LLb + (LMatches - LTranspositions) / LMatches) / 3;
 end;
 
-class function TSCStrings.JaroWinkler(const A, B: string; AIgnoreCase: Boolean): Double;
+class function TStringsExt.JaroWinkler(const A, B: string; AIgnoreCase: Boolean): Double;
 const
   Scaling = 0.1;
 var
@@ -300,7 +300,7 @@ begin
   Result := LJaro + LPrefix * Scaling * (1 - LJaro);
 end;
 
-class function TSCStrings.NaturalCompare(const A, B: string; AIgnoreCase: Boolean): Integer;
+class function TStringsExt.NaturalCompare(const A, B: string; AIgnoreCase: Boolean): Integer;
 var
   LSa: string;
   LSb: string;
@@ -380,7 +380,7 @@ begin
     Result := CompareStr(LSa, LSb);
 end;
 
-class function TSCStrings.Split(const S: string; ADelim: Char): TArray<string>;
+class function TStringsExt.Split(const S: string; ADelim: Char): TArray<string>;
 begin
   var LList := TList<string>.Create;
   try
@@ -401,7 +401,7 @@ begin
   end;
 end;
 
-class function TSCStrings.Tokenize(const S: string; const ADelims: TSysCharSet): TArray<string>;
+class function TStringsExt.Tokenize(const S: string; const ADelims: TSysCharSet): TArray<string>;
 begin
   var LList := TList<string>.Create;
   try
@@ -435,7 +435,7 @@ begin
   end;
 end;
 
-class function TSCStrings.CommonPrefixLen(const A, B: string): Integer;
+class function TStringsExt.CommonPrefixLen(const A, B: string): Integer;
 begin
   var LMax := Min(Length(A), Length(B));
 
@@ -449,7 +449,7 @@ begin
   end;
 end;
 
-class function TSCStrings.CommonSuffixLen(const A, B: string): Integer;
+class function TStringsExt.CommonSuffixLen(const A, B: string): Integer;
 begin
   var LMax := Min(Length(A), Length(B));
   Result := 0;
@@ -462,7 +462,7 @@ begin
   end;
 end;
 
-class function TSCStrings.LcsLength(const A, B: string): Integer;
+class function TStringsExt.LcsLength(const A, B: string): Integer;
 var
   LPrev: TArray<Integer>;
   LCurr: TArray<Integer>;

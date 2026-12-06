@@ -218,7 +218,7 @@ type
     procedure Resize; override;
     procedure ThemeChanged; override;
 
-    { ISCAccessible — 헤더/푸터 스트립만 자식 요소로 내보낸다. 역할(urGroup)·읽기전용 등 나머지는
+    { IAccessibleControl — 헤더/푸터 스트립만 자식 요소로 내보낸다. 역할(urGroup)·읽기전용 등 나머지는
       TCustomContainer 기본 구현 그대로 쓴다. }
     function  UIAName: string; override;
     function  UIAElements: TUIAElements; override;

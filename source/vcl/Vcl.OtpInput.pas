@@ -51,7 +51,7 @@ type
   ///   OnComplete 가 발생하여 자동 제출 등에 사용할 수 있다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TOtpInput = class(TSCCustomControl, ISCAccessible)
+  TOtpInput = class(TSCCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -116,7 +116,7 @@ type
     /// <summary>모든 칸이 채워졌는지 여부(Length(Text) = Digits).</summary>
     function IsComplete: Boolean;
 
-    // ISCAccessible — UIA 편집 컨트롤(urEdit + Value 패턴). 코드 문자열을 값으로 읽고 쓴다.
+    // IAccessibleControl — UIA 편집 컨트롤(urEdit + Value 패턴). 코드 문자열을 값으로 읽고 쓴다.
     /// <summary>UIA 역할. OTP 는 키보드 입력을 받는 편집 컨트롤이므로 urEdit.</summary>
     function  UIARole: TUIARole;
     /// <summary>UIA 이름. Hint 우선, 없으면 컴포넌트 Name 폴백.</summary>

@@ -44,7 +44,7 @@ type
   ///   숫자 증감 컨트롤. 값은 읽기 전용이며 버튼·키보드·휠로만 바뀝니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TStepper = class(TSCCustomControl, ISCAccessible)
+  TStepper = class(TSCCustomControl, IAccessibleControl)
   private
     { 96DPI 기준 논리 상수 }
     const CDefaultHeight = 32;
@@ -115,7 +115,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     function  WantKeyDlgCode: Word; override;
 
-    // ISCAccessible — 값 범위를 가진 컨트롤이라 RangeValue 패턴으로 노출한다.
+    // IAccessibleControl — 값 범위를 가진 컨트롤이라 RangeValue 패턴으로 노출한다.
     /// <summary>UIA 역할 — 전용 spinner 역할이 없어 범위 값 컨트롤인 urSlider 로 노출한다.</summary>
     function  UIARole: TUIARole;
     function  UIAName: string;

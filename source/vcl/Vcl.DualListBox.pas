@@ -43,7 +43,7 @@ type
   ///   따라서 "지금 무엇이 선택돼 있는가"의 답은 <see cref="Selected"/> 하나뿐입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDualListBox = class(TSCCustomControl, ISCAccessible)
+  TDualListBox = class(TSCCustomControl, IAccessibleControl)
   private
     FAvailable: TListBox;
     FAvailableCaption: string;
@@ -103,7 +103,7 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
-    // ISCAccessible — 두 목록은 각자 컨트롤이므로 여기서는 그룹(Pane) 역할만 노출한다.
+    // IAccessibleControl — 두 목록은 각자 컨트롤이므로 여기서는 그룹(Pane) 역할만 노출한다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

@@ -247,7 +247,7 @@ type
   ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLabel = class(TCustomGraphicLabel, ISCAccessible, IBlinkable, IUIALabelFor)
+  TLabel = class(TCustomGraphicLabel, IAccessibleControl, IBlinkable, IUIALabelFor)
   private
     FBlink: Boolean;
     FBlinkHidden: Boolean;
@@ -342,7 +342,7 @@ type
     function  UIALabelTarget: TWinControl;
     function  UIALabelText: string;
 
-    // ISCAccessible — UIA 텍스트(역할 urText, 패턴 없음).
+    // IAccessibleControl — UIA 텍스트(역할 urText, 패턴 없음).
     // 라벨은 조작 대상이 아니라 '읽히는' 요소다. 부모 프로바이더가 이 컨트롤을 프래그먼트로
     // 노출하면서 Name/Value 만 복사해 가므로, 아래 조작 계열 메서드는 전부 무동작이다.
     function  UIARole: TUIARole;
@@ -467,11 +467,11 @@ type
   ///   D2D 하이퍼링크 라벨. 클릭 시 URL 열기 또는 OnClick 실행.
   ///   <para>HWND 를 갖는 윈도우드 컨트롤이다(TSCCustomControl 기반) — 그래픽 컨트롤은
   ///   WM_GETOBJECT 를 받을 수 없어 UI Automation 트리에 나타나지 않기 때문이다.
-  ///   <see cref="ISCAccessible"/> 로 버튼(urButton + Invoke)으로 노출한다. TUIARole 에
+  ///   <see cref="IAccessibleControl"/> 로 버튼(urButton + Invoke)으로 노출한다. TUIARole 에
   ///   하이퍼링크 역할이 없어 urButton 을 사용한다.</para>
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLinkLabel = class(TCustomLabel, ISCAccessible)
+  TLinkLabel = class(TCustomLabel, IAccessibleControl)
   private
     FHot: Boolean;
     FOnClick: TNotifyEvent;
@@ -486,7 +486,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — UIA 링크(역할 urButton + Invoke 패턴).
+    // IAccessibleControl — UIA 링크(역할 urButton + Invoke 패턴).
     function  UIARole: TUIARole;
     /// <summary>UIA Name — 캡션(없으면 URL → Hint → 컴포넌트 Name).</summary>
     function  UIAName: string;

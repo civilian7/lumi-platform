@@ -355,7 +355,7 @@ type
   ///   <c>OnEventClick</c> 으로 자기 편집 화면을 여는 편이 낫습니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TScheduler = class(TSCCustomControl, ISCAccessible, INavigateTarget)
+  TScheduler = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
   private
     FEvents: TSchedulerEvents;
     FWeekOptions: TCalendarWeekOptions;
@@ -489,7 +489,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 일정 하나하나를 요소로 노출한다.
+    // IAccessibleControl — 일정 하나하나를 요소로 노출한다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

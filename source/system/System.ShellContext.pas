@@ -6,7 +6,7 @@
 ///   <para><c>System.EventBus</c> 는 일회성 사건, <c>System.ContextRegistry</c> 는 서비스(인터페이스) 조회다.
 ///   이 유닛은 <b>값</b>을 들고 있다가 바뀜을 알린다.</para>
 ///   <para>값은 평평한 <c>IValue</c> 다 — 웹 화면·자동화·BPL 이 같은 값을 주고받는다. 레코드로 다루려면
-///   <see cref="TSCContext"/> 의 타입 판을 쓴다(JSON 을 거쳐 옮긴다).</para>
+///   <see cref="TContextStore"/> 의 타입 판을 쓴다(JSON 을 거쳐 옮긴다).</para>
 ///   <para>주의: 읽기·구독은 <b>메인 스레드</b>에서 한다. 쓰기(Put·Remove)는 다른 스레드에서 해도 되고,
 ///   그때는 메인 스레드로 넘겨 처리한다.</para>
 /// </remarks>
@@ -220,12 +220,12 @@ type
   /// <example>
   ///   <code>
   ///   const KPatient: TContextKey = (Name: 'patient'; Scope: csSession; Pii: True);
-  ///   TSCContext.Put&lt;TPatient&gt;(KPatient, LPatient);
-  ///   TSCContext.Watch&lt;TPatient&gt;(Self, KPatient,
+  ///   TContextStore.Put&lt;TPatient&gt;(KPatient, LPatient);
+  ///   TContextStore.Watch&lt;TPatient&gt;(Self, KPatient,
   ///     procedure(const APatient: TPatient; AHasValue: Boolean) begin ... end);
   ///   </code>
   /// </example>
-  TSCContext = record
+  TContextStore = record
   public
     /// <summary>레코드를 값으로 둔다. 가드가 막으면 False.</summary>
     class function Put<T>(const AKey: TContextKey; const AValue: T; AWindowId: Integer = 0): Boolean; static;
@@ -292,7 +292,7 @@ end;
 
 function SCValueFromJson(const AObj: TJsonObject): IValue;
 begin
-  Result := TSCValue.Create;
+  Result := TValueObject.Create;
   if AObj = nil then
   begin
     Exit;
@@ -856,8 +856,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCContext'}
-class function TSCContext.ToValue<T>(const AValue: T): IValue;
+{$REGION 'TContextStore'}
+class function TContextStore.ToValue<T>(const AValue: T): IValue;
 begin
   var LObj := TJsonMapper.ToJson<T>(AValue);
   try
@@ -867,7 +867,7 @@ begin
   end;
 end;
 
-class function TSCContext.FromValue<T>(const AValue: IValue): T;
+class function TContextStore.FromValue<T>(const AValue: IValue): T;
 begin
   if AValue = nil then
   begin
@@ -882,26 +882,26 @@ begin
   end;
 end;
 
-class function TSCContext.Put<T>(const AKey: TContextKey; const AValue: T; AWindowId: Integer): Boolean;
+class function TContextStore.Put<T>(const AKey: TContextKey; const AValue: T; AWindowId: Integer): Boolean;
 begin
   Result := TGlobal.Context.TryPut(AKey, ToValue<T>(AValue), AWindowId);
 end;
 
-class function TSCContext.TryGet<T>(const AKey: TContextKey; out AValue: T; AWindowId: Integer): Boolean;
+class function TContextStore.TryGet<T>(const AKey: TContextKey; out AValue: T; AWindowId: Integer): Boolean;
 begin
   var LValue := TGlobal.Context.Get(AKey, AWindowId);
   Result := LValue <> nil;
   AValue := FromValue<T>(LValue);
 end;
 
-class function TSCContext.Watch<T>(AOwner: TComponent; const AKey: TContextKey; const AProc: TProc<T, Boolean>;
+class function TContextStore.Watch<T>(AOwner: TComponent; const AKey: TContextKey; const AProc: TProc<T, Boolean>;
   AOptions: TContextOptions): ISubscription;
 begin
   var LProc: TProc<T, Boolean> := AProc;
   Result := TGlobal.Context.Watch(AOwner, AKey.Name,
     procedure(const AChange: TContextChange)
     begin
-      LProc(TSCContext.FromValue<T>(AChange.NewValue), AChange.NewValue <> nil);
+      LProc(TContextStore.FromValue<T>(AChange.NewValue), AChange.NewValue <> nil);
     end, AOptions);
 end;
 {$ENDREGION}

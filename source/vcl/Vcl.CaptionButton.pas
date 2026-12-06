@@ -43,7 +43,7 @@ type
   /// <summary>
   ///   캡션바 버튼. SVG 아이콘 또는 커스텀 드로잉을 지원합니다.
   /// </summary>
-  TSCCaptionButton = class(TSCCustomControl, ISCAccessible)
+  TSCCaptionButton = class(TSCCustomControl, IAccessibleControl)
   private
     FAppIconBmp: ID2D1Bitmap;
     FAppIconHandle: HICON;
@@ -81,7 +81,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 폼 캡션 버튼(최소/최대/닫기/커스텀)을 UIA Button + Invoke 로 노출.
+    // IAccessibleControl — 폼 캡션 버튼(최소/최대/닫기/커스텀)을 UIA Button + Invoke 로 노출.
     // 이름은 종류별 힌트(최소화/최대화/닫기 등) 또는 캡션. 각 버튼이 자체 HWND 컨트롤이므로
     // 캡션바 트리에 개별 요소로 자동 노출된다.
     function  UIARole: TUIARole;

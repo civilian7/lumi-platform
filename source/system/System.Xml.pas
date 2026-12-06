@@ -1072,7 +1072,7 @@ begin
   { 주의: BOM 이 없으면 선언의 encoding 을 따른다 — 무조건 UTF-8 로 읽으면 「encoding="EUC-KR"」 문서의 한글이 전부
     U+FFFD 로 깨졌다. BOM 판별은 System.EncodingDetect 이 한다(UTF-32 포함). }
   var LBomLen: Integer;
-  var LEnc := TSCEncoding.DetectWithBomLength(ABytes, LBomLen);
+  var LEnc := TEncodingDetector.DetectWithBomLength(ABytes, LBomLen);
   var LOwned: TEncoding := nil;
   if LBomLen = 0 then
   begin

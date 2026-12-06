@@ -589,7 +589,7 @@ type
   ///   범용 페이지 컨트롤. 탭 관리와 확장 가능한 우측 도구모음을 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPageControl = class(TBorderedControl, ISCAccessible, IRevealHost)
+  TPageControl = class(TBorderedControl, IAccessibleControl, IRevealHost)
   private
     FActiveTabColor: TColor;
     FActiveTabIndex: Integer;
@@ -920,7 +920,7 @@ type
     /// <remarks>주의: 숨김(<c>TabVisible</c>=False)·비활성 탭은 건너뛴다 — 거기서 멈추면
     ///   보이지도 않는 페이지가 활성이 되고 더 넘어갈 수도 없다.</remarks>
     function  NextSelectableTab(AFrom: Integer; ADelta: Integer): Integer;
-    // ISCAccessible — UIA 탭 목록(Selection FragmentRoot + 탭시트 항목 프래그먼트).
+    // IAccessibleControl — UIA 탭 목록(Selection FragmentRoot + 탭시트 항목 프래그먼트).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

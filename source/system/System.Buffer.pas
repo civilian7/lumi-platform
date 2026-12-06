@@ -28,7 +28,7 @@ type
   /// <summary>
   ///   바이트 순서.
   /// </summary>
-  TSCEndian = (enLittle, enBig);
+  TByteOrder = (enLittle, enBig);
 
   /// <summary>
   ///   성장형 타입드 이진 버퍼. 끝에 append(WriteXxx), 커서로 읽기(ReadXxx).
@@ -55,21 +55,21 @@ type
     /// <summary>현재 커서에서 부호 없는 8비트 정수를 읽고 커서를 1바이트 전진시킨다.</summary>
     function  ReadU8: Byte;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 없는 16비트 정수를 읽고 커서를 2바이트 전진시킨다.</summary>
-    function  ReadU16(AEndian: TSCEndian = enLittle): UInt16;
+    function  ReadU16(AEndian: TByteOrder = enLittle): UInt16;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 없는 32비트 정수를 읽고 커서를 4바이트 전진시킨다.</summary>
-    function  ReadU32(AEndian: TSCEndian = enLittle): UInt32;
+    function  ReadU32(AEndian: TByteOrder = enLittle): UInt32;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 없는 64비트 정수를 읽고 커서를 8바이트 전진시킨다.</summary>
-    function  ReadU64(AEndian: TSCEndian = enLittle): UInt64;
+    function  ReadU64(AEndian: TByteOrder = enLittle): UInt64;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 있는 16비트 정수를 읽고 커서를 2바이트 전진시킨다.</summary>
-    function  ReadI16(AEndian: TSCEndian = enLittle): Int16;
+    function  ReadI16(AEndian: TByteOrder = enLittle): Int16;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 있는 32비트 정수를 읽고 커서를 4바이트 전진시킨다.</summary>
-    function  ReadI32(AEndian: TSCEndian = enLittle): Int32;
+    function  ReadI32(AEndian: TByteOrder = enLittle): Int32;
     /// <summary>현재 커서에서 지정한 바이트 순서로 부호 있는 64비트 정수를 읽고 커서를 8바이트 전진시킨다.</summary>
-    function  ReadI64(AEndian: TSCEndian = enLittle): Int64;
+    function  ReadI64(AEndian: TByteOrder = enLittle): Int64;
     /// <summary>현재 커서에서 지정한 바이트 순서로 단정밀도 실수를 읽고 커서를 4바이트 전진시킨다.</summary>
-    function  ReadSingle(AEndian: TSCEndian = enLittle): Single;
+    function  ReadSingle(AEndian: TByteOrder = enLittle): Single;
     /// <summary>현재 커서에서 지정한 바이트 순서로 배정밀도 실수를 읽고 커서를 8바이트 전진시킨다.</summary>
-    function  ReadDouble(AEndian: TSCEndian = enLittle): Double;
+    function  ReadDouble(AEndian: TByteOrder = enLittle): Double;
     /// <summary>현재 커서부터 ACount 바이트를 새 배열에 복사하고 커서를 그만큼 전진시킨다.</summary>
     /// <remarks>ACount 가 0 이하이면 커서를 유지하고 nil 을 반환한다. 읽을 바이트가 부족하면 EBufferError.</remarks>
     function  ReadBytes(ACount: Integer): TBytes;
@@ -84,21 +84,21 @@ type
     /// <summary>부호 없는 8비트 정수를 1바이트로 버퍼 끝에 덧붙인다.</summary>
     procedure WriteU8(AValue: Byte);
     /// <summary>부호 없는 16비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteU16(AValue: UInt16; AEndian: TSCEndian = enLittle);
+    procedure WriteU16(AValue: UInt16; AEndian: TByteOrder = enLittle);
     /// <summary>부호 없는 32비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteU32(AValue: UInt32; AEndian: TSCEndian = enLittle);
+    procedure WriteU32(AValue: UInt32; AEndian: TByteOrder = enLittle);
     /// <summary>부호 없는 64비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteU64(AValue: UInt64; AEndian: TSCEndian = enLittle);
+    procedure WriteU64(AValue: UInt64; AEndian: TByteOrder = enLittle);
     /// <summary>부호 있는 16비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteI16(AValue: Int16; AEndian: TSCEndian = enLittle);
+    procedure WriteI16(AValue: Int16; AEndian: TByteOrder = enLittle);
     /// <summary>부호 있는 32비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteI32(AValue: Int32; AEndian: TSCEndian = enLittle);
+    procedure WriteI32(AValue: Int32; AEndian: TByteOrder = enLittle);
     /// <summary>부호 있는 64비트 정수를 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteI64(AValue: Int64; AEndian: TSCEndian = enLittle);
+    procedure WriteI64(AValue: Int64; AEndian: TByteOrder = enLittle);
     /// <summary>단정밀도 실수의 비트 패턴을 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteSingle(AValue: Single; AEndian: TSCEndian = enLittle);
+    procedure WriteSingle(AValue: Single; AEndian: TByteOrder = enLittle);
     /// <summary>배정밀도 실수의 비트 패턴을 지정한 바이트 순서로 버퍼 끝에 덧붙인다.</summary>
-    procedure WriteDouble(AValue: Double; AEndian: TSCEndian = enLittle);
+    procedure WriteDouble(AValue: Double; AEndian: TByteOrder = enLittle);
     /// <summary>문자열을 지정한 인코딩(기본 UTF-8)의 바이트로 변환해 버퍼 끝에 덧붙인다.</summary>
     /// <remarks>인코딩한 바이트만 기록한다. 길이 접두사, BOM, 종단 문자는 추가하지 않는다.</remarks>
     procedure WriteString(const AValue: string; AEncoding: TEncoding = nil);
@@ -294,7 +294,7 @@ begin
   WriteRaw(AValue, 1);
 end;
 
-procedure TByteBuffer.WriteU16(AValue: UInt16; AEndian: TSCEndian);
+procedure TByteBuffer.WriteU16(AValue: UInt16; AEndian: TByteOrder);
 begin
   if AEndian = enBig then
     AValue := Swap16(AValue);
@@ -302,7 +302,7 @@ begin
   WriteRaw(AValue, 2);
 end;
 
-procedure TByteBuffer.WriteU32(AValue: UInt32; AEndian: TSCEndian);
+procedure TByteBuffer.WriteU32(AValue: UInt32; AEndian: TByteOrder);
 begin
   if AEndian = enBig then
     AValue := Swap32(AValue);
@@ -310,7 +310,7 @@ begin
   WriteRaw(AValue, 4);
 end;
 
-procedure TByteBuffer.WriteU64(AValue: UInt64; AEndian: TSCEndian);
+procedure TByteBuffer.WriteU64(AValue: UInt64; AEndian: TByteOrder);
 begin
   if AEndian = enBig then
     AValue := Swap64(AValue);
@@ -318,27 +318,27 @@ begin
   WriteRaw(AValue, 8);
 end;
 
-procedure TByteBuffer.WriteI16(AValue: Int16; AEndian: TSCEndian);
+procedure TByteBuffer.WriteI16(AValue: Int16; AEndian: TByteOrder);
 begin
   WriteU16(UInt16(AValue), AEndian);
 end;
 
-procedure TByteBuffer.WriteI32(AValue: Int32; AEndian: TSCEndian);
+procedure TByteBuffer.WriteI32(AValue: Int32; AEndian: TByteOrder);
 begin
   WriteU32(UInt32(AValue), AEndian);
 end;
 
-procedure TByteBuffer.WriteI64(AValue: Int64; AEndian: TSCEndian);
+procedure TByteBuffer.WriteI64(AValue: Int64; AEndian: TByteOrder);
 begin
   WriteU64(UInt64(AValue), AEndian);
 end;
 
-procedure TByteBuffer.WriteSingle(AValue: Single; AEndian: TSCEndian);
+procedure TByteBuffer.WriteSingle(AValue: Single; AEndian: TByteOrder);
 begin
   WriteU32(PUInt32(@AValue)^, AEndian);
 end;
 
-procedure TByteBuffer.WriteDouble(AValue: Double; AEndian: TSCEndian);
+procedure TByteBuffer.WriteDouble(AValue: Double; AEndian: TByteOrder);
 begin
   WriteU64(PUInt64(@AValue)^, AEndian);
 end;
@@ -356,49 +356,49 @@ begin
   ReadRaw(Result, 1);
 end;
 
-function TByteBuffer.ReadU16(AEndian: TSCEndian): UInt16;
+function TByteBuffer.ReadU16(AEndian: TByteOrder): UInt16;
 begin
   ReadRaw(Result, 2);
   if AEndian = enBig then
     Result := Swap16(Result);
 end;
 
-function TByteBuffer.ReadU32(AEndian: TSCEndian): UInt32;
+function TByteBuffer.ReadU32(AEndian: TByteOrder): UInt32;
 begin
   ReadRaw(Result, 4);
   if AEndian = enBig then
     Result := Swap32(Result);
 end;
 
-function TByteBuffer.ReadU64(AEndian: TSCEndian): UInt64;
+function TByteBuffer.ReadU64(AEndian: TByteOrder): UInt64;
 begin
   ReadRaw(Result, 8);
   if AEndian = enBig then
     Result := Swap64(Result);
 end;
 
-function TByteBuffer.ReadI16(AEndian: TSCEndian): Int16;
+function TByteBuffer.ReadI16(AEndian: TByteOrder): Int16;
 begin
   Result := Int16(ReadU16(AEndian));
 end;
 
-function TByteBuffer.ReadI32(AEndian: TSCEndian): Int32;
+function TByteBuffer.ReadI32(AEndian: TByteOrder): Int32;
 begin
   Result := Int32(ReadU32(AEndian));
 end;
 
-function TByteBuffer.ReadI64(AEndian: TSCEndian): Int64;
+function TByteBuffer.ReadI64(AEndian: TByteOrder): Int64;
 begin
   Result := Int64(ReadU64(AEndian));
 end;
 
-function TByteBuffer.ReadSingle(AEndian: TSCEndian): Single;
+function TByteBuffer.ReadSingle(AEndian: TByteOrder): Single;
 begin
   var LU := ReadU32(AEndian);
   Result := PSingle(@LU)^;
 end;
 
-function TByteBuffer.ReadDouble(AEndian: TSCEndian): Double;
+function TByteBuffer.ReadDouble(AEndian: TByteOrder): Double;
 begin
   var LU := ReadU64(AEndian);
   Result := PDouble(@LU)^;

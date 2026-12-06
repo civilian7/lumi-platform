@@ -75,7 +75,7 @@ type
   );
 
   /// <summary>스크롤 이벤트가 전달하는 상태 묶음.</summary>
-  TSCScrollInfo = record
+  TScrollEventInfo = record
     /// <summary>세로 축이면 True.</summary>
     Vertical: Boolean;
     /// <summary>원인.</summary>
@@ -91,7 +91,7 @@ type
   end;
 
   /// <summary>스크롤 발생 알림. 원인·위치를 함께 받는다.</summary>
-  TScrollInfoEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo) of object;
+  TScrollInfoEvent = procedure(ASender: TObject; const AInfo: TScrollEventInfo) of object;
 
   /// <summary>
   ///   스크롤 위치에 대한 <b>힌트 텍스트</b>를 묻는다. 빈 문자열을 남기면 힌트를 띄우지 않는다.
@@ -99,7 +99,7 @@ type
   /// <param name="ASender">이벤트를 노출한 컨트롤.</param>
   /// <param name="AInfo">현재 스크롤 상태.</param>
   /// <param name="AText">표시할 텍스트(입력값은 빈 문자열).</param>
-  TScrollHintEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo;
+  TScrollHintEvent = procedure(ASender: TObject; const AInfo: TScrollEventInfo;
     var AText: string) of object;
   /// <summary>스크롤바 표시 옵션</summary>
   TScrollBarVisible = (
@@ -277,7 +277,7 @@ type
     property HMarks: TScrollMarks read FHMarks write FHMarks;
     /// <summary>현재 스크롤 상태 묶음을 만든다.</summary>
     /// <param name="AVertical">세로 축이면 True.</param>
-    function  ScrollInfo(AVertical: Boolean): TSCScrollInfo;
+    function  ScrollInfo(AVertical: Boolean): TScrollEventInfo;
     /// <summary>렌더러에 넘기는 것과 동일한 스크롤바 상태. 호스트가 좌표 계산에 쓴다.</summary>
     /// <param name="AVertical">세로 축이면 True.</param>
     function  BarState(AVertical: Boolean): TScrollBarState;
@@ -707,7 +707,7 @@ begin
   Result := TScrollBarRenderer.ThumbRect(BarState(AVertical));
 end;
 
-function TScrollController.ScrollInfo(AVertical: Boolean): TSCScrollInfo;
+function TScrollController.ScrollInfo(AVertical: Boolean): TScrollEventInfo;
 begin
   Result.Vertical := AVertical;
   Result.Cause := FCause;

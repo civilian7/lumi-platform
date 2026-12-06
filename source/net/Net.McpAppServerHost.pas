@@ -100,19 +100,19 @@ type
     /// <summary>토큰을 새로 만들어 파일을 덮는다. 실행 중이면 멈췄다가 새 토큰으로 다시 켠다.</summary>
     /// <remarks>HTTP 로 등록한 AI 앱(Gemini·Codex·VS Code·Cursor)은 다시 등록해야 한다. 다리(--token-file)는
     ///   요청마다 파일을 읽으므로 그대로 된다. 메인 스레드에서 부른다(Stop 이 동기화 큐를 펌핑한다).</remarks>
-    /// <exception cref="ESCMcpError">설정에 옛 auth_token 이 있는 경우 — 그 값이 이기므로 새 토큰은 쓰이지 않는다</exception>
+    /// <exception cref="EMcpServerError">설정에 옛 auth_token 이 있는 경우 — 그 값이 이기므로 새 토큰은 쓰이지 않는다</exception>
     procedure RegenerateToken;
     /// <summary>AI 앱 하나에 넣을 등록 재료(명령줄 또는 설정 조각)를 만든다.</summary>
     /// <param name="AKind">AI 앱.</param>
     /// <param name="ABridgeExe">다리 exe 전체 경로. 다리를 쓰지 않는 앱이면 빈 글이어도 된다.</param>
     /// <returns>등록 재료. RequireToken 이 False 면 토큰·토큰 파일이 하나도 실리지 않는다.</returns>
     /// <remarks>RequireToken 이 True 면 토큰을 아직 만들지 않았을 때 여기서 만든다(파일이 생긴다).</remarks>
-    /// <exception cref="ESCMcpError">토큰을 준비하지 못한 경우</exception>
+    /// <exception cref="EMcpServerError">토큰을 준비하지 못한 경우</exception>
     function  Registration(AKind: TMcpClientKind; const ABridgeExe: string): TMcpClientRegistration;
 
     /// <summary>도구를 등록(최초 1회)하고, RequireToken 이면 토큰을 걸어 서버를 시작한다.</summary>
     /// <remarks>Server.AuthToken 은 여기서 정해진다 — 앱이 직접 쓴 값은 덮인다. 끄려면 RequireToken := False.</remarks>
-    /// <exception cref="ESCMcpError">포트 점유 등으로 시작 실패 시, 또는 토큰을 준비하지 못한 경우</exception>
+    /// <exception cref="EMcpServerError">포트 점유 등으로 시작 실패 시, 또는 토큰을 준비하지 못한 경우</exception>
     procedure Start; virtual;
 
     /// <summary>서버를 정지한다. 실행 중이 아니면 아무 동작도 하지 않는다. 소멸자도 이것을 부른다.</summary>
@@ -287,12 +287,12 @@ begin
       FToken := TMcpToken.EnsureFile(LFile);
     end;
   except
-    // 부르는 쪽(앱)은 ESCMcpError 만 받는다 — 토큰 실패를 같은 종류로 올려 토큰 없는 서버가 뜨지 않게 한다.
+    // 부르는 쪽(앱)은 EMcpServerError 만 받는다 — 토큰 실패를 같은 종류로 올려 토큰 없는 서버가 뜨지 않게 한다.
     // 로그에는 경로만 싣는다(토큰 값은 어디에도 싣지 않는다).
     on E: Exception do
     begin
       TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
-      raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
+      raise EMcpServerError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
     end;
   end;
 
@@ -346,12 +346,12 @@ procedure TMcpAppServerHost.RegenerateToken;
 begin
   if FLegacyToken <> '' then
   begin
-    raise ESCMcpError.Create(SRes(@SMcpHostLegacyToken));
+    raise EMcpServerError.Create(SRes(@SMcpHostLegacyToken));
   end;
 
   if not FRequireToken then
   begin
-    raise ESCMcpError.Create(SRes(@SMcpHostTokenOff));
+    raise EMcpServerError.Create(SRes(@SMcpHostTokenOff));
   end;
 
   // 실행 중에 AuthToken 을 바꾸면 워커 스레드가 읽는 문자열과 겹친다 — 멈췄다가 다시 켠다.
@@ -371,7 +371,7 @@ begin
     on E: Exception do
     begin
       TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [LFile, E.ClassName, E.Message]), 'MCP');
-      raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
+      raise EMcpServerError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
     end;
   end;
 
@@ -386,13 +386,13 @@ begin
   if FTokenFile = '' then
   begin
     try
-      // FilePath 도 섹션명이 잘못되면 던진다 — 같은 로그·ESCMcpError 경로를 타도록 try 안에서 부른다.
+      // FilePath 도 섹션명이 잘못되면 던진다 — 같은 로그·EMcpServerError 경로를 타도록 try 안에서 부른다.
       FTokenFile := TMcpToken.FilePath(FSettingsSection);
     except
       on E: Exception do
       begin
         TLog.Instance.Error(SRes(@SMcpHostTokenFailedLog, [FSettingsSection, E.ClassName, E.Message]), 'MCP');
-        raise ESCMcpError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
+        raise EMcpServerError.Create(SRes(@SMcpHostTokenFailed, [E.ClassName, E.Message]));
       end;
     end;
   end;
@@ -561,7 +561,7 @@ begin
 
       if LToken = '' then
       begin
-        raise ESCMcpError.Create(SRes(@SMcpHostTokenEmpty));
+        raise EMcpServerError.Create(SRes(@SMcpHostTokenEmpty));
       end;
 
       FServer.AuthToken := LToken;

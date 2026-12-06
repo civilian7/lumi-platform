@@ -30,7 +30,7 @@ uses
   Vcl.ImgList,
   Vcl.UIAProvider,
   Vcl.Themes,         { TDensity — 리본의 기본 밀도 }
-  Vcl.Color;   { ISCAccessible — 화면 리더·UI 자동화 }
+  Vcl.Color;   { IAccessibleControl — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
@@ -470,7 +470,7 @@ type
   ///   탭 줄·그룹 영역·컨텍스트 띠가 켜지고 꺼짐에 따라 필요한 높이가 달라진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRibbon = class(TSCCustomControl, ISCAccessible)
+  TRibbon = class(TSCCustomControl, IAccessibleControl)
   private
     FActiveTabIndex: Integer;
     FApplicationCaption: string;
@@ -825,7 +825,7 @@ type
     /// <returns>있으면 그 QAT 아이템, 없으면 nil.</returns>
     function FindInQuickAccess(AItem: TRibbonItem): TRibbonItem;
 
-    { ISCAccessible — 화면 리더·UI 자동화에 탭>그룹>아이템 3계층을 그대로 노출한다. }
+    { IAccessibleControl — 화면 리더·UI 자동화에 탭>그룹>아이템 3계층을 그대로 노출한다. }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -4414,7 +4414,7 @@ begin
   Invalidate;
 end;
 
-{ --- ISCAccessible ---------------------------------------------------------
+{ --- IAccessibleControl ---------------------------------------------------------
 
   Id 대역을 겹치지 않게 나눈다. 대역이 곧 요소의 종류다.
     QAT 아이템 : CUIA_QAT   + 순번

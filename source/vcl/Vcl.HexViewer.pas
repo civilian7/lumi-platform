@@ -29,7 +29,7 @@ type
   ///   D2D Hex 뷰어. TScrollControl 기반으로 스크롤/테마를 자동 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  THexViewer = class(TScrollControl, ISCAccessible, IEditTarget)
+  THexViewer = class(TScrollControl, IAccessibleControl, IEditTarget)
   private
     const BYTES_PER_LINE = 16;
     const ADDR_CHARS     = 8;
@@ -70,7 +70,7 @@ type
   protected
     /// <summary><see cref="Data"/> 를 <c>.dfm</c> 에 이진 블록(<c>Data</c>)으로 싣는다.</summary>
     /// <remarks>
-    ///   주의: <c>TBytes</c> 는 published 가 될 수 없어 <c>TSCImage.Data</c> 처럼
+    ///   주의: <c>TBytes</c> 는 published 가 될 수 없어 <c>TImageBox.Data</c> 처럼
     ///   <c>DefineBinaryProperty</c> 로 직접 읽고 쓴다. 비어 있으면 쓰지 않는다.
     /// </remarks>
     procedure DefineProperties(AFiler: TFiler); override;
@@ -99,7 +99,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible — Hex 뷰어(역할만, 패턴 없음. 대용량 바이너리라 UIA Value 로 집계하지 않음).
+    // IAccessibleControl — Hex 뷰어(역할만, 패턴 없음. 대용량 바이너리라 UIA Value 로 집계하지 않음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

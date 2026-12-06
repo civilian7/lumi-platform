@@ -79,7 +79,7 @@ type
   ///   담고, 스크롤 시 자식을 오프셋만큼 재배치합니다. 스크롤바는 D2D 오버레이입니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TScrollBox = class(TScrollControl, ISCAccessible)
+  TScrollBox = class(TScrollControl, IAccessibleControl)
   private
     FBackground: TScrollBackground;
     FBgBitmap: ID2D1Bitmap;
@@ -116,7 +116,7 @@ type
     ///   자식(둥근 모서리 컨트롤)이 코너를 메울 때 이 값을 봐야 한다.</summary>
     function  PaintedBgColor: TColor; override;
 
-    // ISCAccessible — 범용 스크롤 컨테이너(urPane). 자식은 windowed host 로 자동 노출된다.
+    // IAccessibleControl — 범용 스크롤 컨테이너(urPane). 자식은 windowed host 로 자동 노출된다.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

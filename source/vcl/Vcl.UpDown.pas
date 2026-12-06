@@ -52,7 +52,7 @@ type
   ///   <para>주의: 붙인 컨트롤이 먼저 파괴돼도 안전하다 — <c>FreeNotification</c> 으로 참조를 끊는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TUpDown = class(TSCCustomControl, ISCAccessible)
+  TUpDown = class(TSCCustomControl, IAccessibleControl)
   private
     FAssociate: TWinControl;
     FHotButton: TUpDownButton;
@@ -106,7 +106,7 @@ type
     /// <summary>붙인 컨트롤이 파괴되면 참조를 끊는다(허상 포인터 방지).</summary>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
 
-    { ISCAccessible }
+    { IAccessibleControl }
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -534,7 +534,7 @@ begin
   end;
 end;
 
-{$REGION 'ISCAccessible'}
+{$REGION 'IAccessibleControl'}
 
 function TUpDown.UIARole: TUIARole;
 begin

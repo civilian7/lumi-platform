@@ -1600,7 +1600,7 @@ end;
 
 class function TCrashReport.WalkStack(AContext: PContext; AMaxFrames: Integer): TArray<string>;
 var
-  LFrames: TSCStackFrames;
+  LFrames: TStackWalkFrames;
   LList: TList<string>;
 begin
   Result := nil;
@@ -2574,7 +2574,7 @@ begin
     nil(=unwind 정보 없는 프레임)일 때 그냥 멈춰 스택이 잘렸고, x86 은 검증 없는 EBP 체인이라
     프레임 없는 함수에서 끊겼다. 아키텍처 차이는 이제 System.StackWalk 안에만 있다. }
   begin
-    var LFrames: TSCStackFrames;
+    var LFrames: TStackWalkFrames;
 
     if SCCollectFrames(LCtx, LFrames) then
     begin
@@ -3293,7 +3293,7 @@ function HeapSetInformation(HeapHandle: THandle; HeapInformationClass: Cardinal;
   들어가, 같은 반환 주소를 이웃한 슬롯에서 중복으로 줍는 경우가 있다 — 재귀처럼 같은
   콜사이트가 실제로 반복되는 경우와 달리 이 중복은 항상 바로 이웃해서 나오므로, 인접
   중복만 접어도 안전하다(재귀 깊이가 먼 프레임끼리 우연히 같은 주소면 그건 접지 않는다). }
-function CopyDedupFrames(const AWalk: TSCStackFrames; var AOut: TStackFrames): Boolean;
+function CopyDedupFrames(const AWalk: TStackWalkFrames; var AOut: TStackFrames): Boolean;
 begin
   AOut.Count := 0;
 
@@ -3301,7 +3301,7 @@ begin
   begin
     if AOut.Count > High(AOut.Frames) then
     begin
-      { 주의: TStackFrames.Frames 는 40칸, TSCStackFrames 는 SC_MAX_STACK_FRAMES(64)칸 —
+      { 주의: TStackFrames.Frames 는 40칸, TStackWalkFrames 는 SC_MAX_STACK_FRAMES(64)칸 —
         클램프 없이 복사하면 버퍼 오버런이다. }
       Break;
     end;
@@ -3476,7 +3476,7 @@ begin
 
       if SCCaptureCurrentContext(LCtx) then
       begin
-        var LWalk: TSCStackFrames;
+        var LWalk: TStackWalkFrames;
 
         if SCCollectFrames(@LCtx, LWalk) and (LWalk.Count > LDelphiFrameCount) and
            CopyDedupFrames(LWalk, GOsExceptFrames) then
@@ -3501,14 +3501,14 @@ begin
     { Non-Delphi 예외 (AV, SO 등): System.StackWalk(SCCollectFrames) 로 워킹 — x64=RtlVirtualUnwind
       +leaf pop, x86=EBP 체인+검증 스캔. 첫 프레임(foContext)이 예외 컨텍스트의 PC, 즉
       폴트 지점 자체다. }
-    var LWalk: TSCStackFrames;
+    var LWalk: TStackWalkFrames;
 
     if SCCollectFrames(PContext(ExceptionInfo.ContextRecord), LWalk) then
     begin
       GOsExceptFrames.Count := LWalk.Count;
       if GOsExceptFrames.Count > High(GOsExceptFrames.Frames) + 1 then
       begin
-        { 주의: TStackFrames.Frames 는 40칸, TSCStackFrames 는 SC_MAX_STACK_FRAMES(64)칸 — 클램프
+        { 주의: TStackFrames.Frames 는 40칸, TStackWalkFrames 는 SC_MAX_STACK_FRAMES(64)칸 — 클램프
           없이 복사하면 버퍼 오버런이다. }
         GOsExceptFrames.Count := High(GOsExceptFrames.Frames) + 1;
       end;
@@ -3624,7 +3624,7 @@ begin
 
     if SCCaptureCurrentContext(LCtx) then
     begin
-      var LWalk: TSCStackFrames;
+      var LWalk: TStackWalkFrames;
 
       if SCCollectFrames(@LCtx, LWalk) and (LWalk.Count > LCount) then
       begin
@@ -4058,7 +4058,7 @@ begin
     프레임 없는 함수에서 끊겼다. }
   if ExceptionInfo.ContextRecord <> nil then
   begin
-    var LFrames: TSCStackFrames;
+    var LFrames: TStackWalkFrames;
 
     if SCCollectFrames(PContext(ExceptionInfo.ContextRecord), LFrames) then
     begin

@@ -433,7 +433,7 @@ type
     /// <summary>드래그로 노드가 실제로 옮겨진 뒤 발생 — <see cref="OnNodeMoved"/> 를 낸다.</summary>
     procedure DoNodeMoved(ANode: TTreeListNode); virtual;
 
-    // ISCAccessible(TGrid) 확장 — UIA 트리 계층 노출. 그리드 셀 스냅샷을 재사용하되 트리 컬럼 셀에
+    // IAccessibleControl(TGrid) 확장 — UIA 트리 계층 노출. 그리드 셀 스냅샷을 재사용하되 트리 컬럼 셀에
     // 계층 메타(Level/Expandable/Expanded)와 ExpandCollapse 패턴을 보강하고, 확장 동작을 노드 단위로 위임한다.
     /// <summary>트리 리스트의 UIA 역할(트리로 노출).</summary>
     function  UIARole: TUIARole; override;

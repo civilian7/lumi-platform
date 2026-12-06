@@ -169,9 +169,9 @@ type
 
 
 
-  { ---- TSCTextLayout 지원 타입 ---- }
+  { ---- TD2DTextLayout 지원 타입 ---- }
 
-  /// <summary>TSCTextLayout 의 가로 정렬(양끝 정렬 포함).</summary>
+  /// <summary>TD2DTextLayout 의 가로 정렬(양끝 정렬 포함).</summary>
   TLayoutAlign = (
     tlaLeading,
     tlaCenter,
@@ -179,7 +179,7 @@ type
     tlaJustify
   );
 
-  /// <summary>TSCTextLayout 의 세로(문단) 정렬.</summary>
+  /// <summary>TD2DTextLayout 의 세로(문단) 정렬.</summary>
   TParaAlign = (
     tpaNear,
     tpaCenter,
@@ -1681,7 +1681,7 @@ type
   ///   이 클래스의 AWeight 는 <b>그대로</b> 쓴다(보통 700) — 문서 렌더링은 진짜 Bold 가 맞다.</para>
   ///   <para>좌표·크기는 96DPI 논리 px, 폰트 크기는 pt(내부에서 ×96/72).</para>
   /// </remarks>
-  TSCTextLayout = class
+  TD2DTextLayout = class
   private type
     TColorRun = record
       Start: Integer;
@@ -1944,8 +1944,8 @@ resourcestring
   SDirect2DFillRectBitmapTiledCreateBrushFailed = 'FillRectBitmapTiled: CreateBitmapBrush 실패';
   SDirect2DBuildShadowBitmapEndDrawFailedFormat = 'BuildShadowBitmap: EndDraw 실패 (HRESULT=%.8x)';
   SDirect2DShadowBitmapBakeFailedFormat = '그림자 비트맵을 굽지 못했다(%s) — 다중 패스로 근사한다';
-  SDirect2DTextLayoutCreateFormatFailedFormat = 'TSCTextLayout: 텍스트 포맷 생성 실패(%s %.1fpt)';
-  SDirect2DTextLayoutCreateLayoutFailed = 'TSCTextLayout: 레이아웃 생성 실패';
+  SDirect2DTextLayoutCreateFormatFailedFormat = 'TD2DTextLayout: 텍스트 포맷 생성 실패(%s %.1fpt)';
+  SDirect2DTextLayoutCreateLayoutFailed = 'TD2DTextLayout: 레이아웃 생성 실패';
 
 var
   /// <summary>각진 모서리(flat). True 면 둥근 사각형을 그냥 사각형으로 그린다 — 반경이 짧은 변의 절반에 이르는
@@ -9659,8 +9659,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTextLayout'}
-constructor TSCTextLayout.Create(const AText, AFamily: string; ASizePt: Single;
+{$REGION 'TD2DTextLayout'}
+constructor TD2DTextLayout.Create(const AText, AFamily: string; ASizePt: Single;
   AWeight: Integer; AItalic: Boolean; const ALocale: string);
 begin
   inherited Create;
@@ -9706,7 +9706,7 @@ begin
   FLayout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
 end;
 
-procedure TSCTextLayout.DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor);
+procedure TD2DTextLayout.DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor);
 begin
   if (FLayout = nil) or (ACanvas = nil) or (ACanvas.FTarget = nil) then
   begin
@@ -9733,7 +9733,7 @@ begin
     SC_D2D_DRAW_TEXT_COLOR_FONT);
 end;
 
-procedure TSCTextLayout.DrawTo(ACanvas: TCanvasBase; AX, AY: Single;
+procedure TD2DTextLayout.DrawTo(ACanvas: TCanvasBase; AX, AY: Single;
   const AColor: TSCColor);
 begin
   if (FLayout = nil) or (ACanvas = nil) then
@@ -9769,12 +9769,12 @@ begin
   end;
 end;
 
-function TSCTextLayout.GetIsValid: Boolean;
+function TD2DTextLayout.GetIsValid: Boolean;
 begin
   Result := Assigned(FLayout);
 end;
 
-function TSCTextLayout.HitTestPoint(AX, AY: Single; out AInside, ATrailing: Boolean): Integer;
+function TD2DTextLayout.HitTestPoint(AX, AY: Single; out AInside, ATrailing: Boolean): Integer;
 begin
   Result := -1;
   AInside := False;
@@ -9795,7 +9795,7 @@ begin
   end;
 end;
 
-function TSCTextLayout.HitTestPosition(AIndex: Integer; ATrailing: Boolean;
+function TD2DTextLayout.HitTestPosition(AIndex: Integer; ATrailing: Boolean;
   out APos: TPointF): Single;
 begin
   Result := 0;
@@ -9815,7 +9815,7 @@ begin
   end;
 end;
 
-function TSCTextLayout.LineMetrics: TArray<TTextLineMetrics>;
+function TD2DTextLayout.LineMetrics: TArray<TTextLineMetrics>;
 begin
   Result := nil;
   if FLayout = nil then
@@ -9853,13 +9853,13 @@ begin
   end;
 end;
 
-function TSCTextLayout.Range(AStart, ALength: Integer): TDwriteTextRange;
+function TD2DTextLayout.Range(AStart, ALength: Integer): TDwriteTextRange;
 begin
   Result.startPosition := Cardinal(AStart);
   Result.length := Cardinal(ALength);
 end;
 
-function TSCTextLayout.RangeRects(AStart, ALength: Integer): TArray<TRectF>;
+function TD2DTextLayout.RangeRects(AStart, ALength: Integer): TArray<TRectF>;
 begin
   Result := nil;
   if FLayout = nil then
@@ -9891,7 +9891,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetAlignment(AAlign: TLayoutAlign);
+procedure TD2DTextLayout.SetAlignment(AAlign: TLayoutAlign);
 begin
   if FLayout = nil then
   begin
@@ -9921,7 +9921,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetCharacterSpacing(ALeading, ATrailing: Single);
+procedure TD2DTextLayout.SetCharacterSpacing(ALeading, ATrailing: Single);
 begin
   if FLayout = nil then
   begin
@@ -9936,7 +9936,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetLineSpacing(AHeight, ABaseline: Single);
+procedure TD2DTextLayout.SetLineSpacing(AHeight, ABaseline: Single);
 begin
   if FLayout = nil then
   begin
@@ -9953,7 +9953,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetMaxSize(AWidth, AHeight: Single);
+procedure TD2DTextLayout.SetMaxSize(AWidth, AHeight: Single);
 begin
   if FLayout = nil then
   begin
@@ -9964,7 +9964,7 @@ begin
   FLayout.SetMaxHeight(AHeight);
 end;
 
-procedure TSCTextLayout.SetParaAlignment(AAlign: TParaAlign);
+procedure TD2DTextLayout.SetParaAlignment(AAlign: TParaAlign);
 begin
   if FLayout = nil then
   begin
@@ -9989,7 +9989,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetRTL(AValue: Boolean);
+procedure TD2DTextLayout.SetRTL(AValue: Boolean);
 begin
   if FLayout = nil then
   begin
@@ -10006,7 +10006,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetRunColor(AStart, ALength: Integer; const AColor: TSCColor);
+procedure TD2DTextLayout.SetRunColor(AStart, ALength: Integer; const AColor: TSCColor);
 begin
   var LRun: TColorRun;
   LRun.Start := AStart;
@@ -10015,7 +10015,7 @@ begin
   FColorRuns := FColorRuns + [LRun];
 end;
 
-procedure TSCTextLayout.SetRunFont(AStart, ALength: Integer; const AFamily: string;
+procedure TD2DTextLayout.SetRunFont(AStart, ALength: Integer; const AFamily: string;
   ASizePt: Single; AWeight: Integer; AItalic: Boolean);
 begin
   if FLayout = nil then
@@ -10046,7 +10046,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetRunStrikeout(AStart, ALength: Integer; AValue: Boolean);
+procedure TD2DTextLayout.SetRunStrikeout(AStart, ALength: Integer; AValue: Boolean);
 begin
   if FLayout = nil then
   begin
@@ -10056,7 +10056,7 @@ begin
   FLayout.SetStrikethrough(AValue, Range(AStart, ALength));
 end;
 
-procedure TSCTextLayout.SetRunUnderline(AStart, ALength: Integer; AValue: Boolean);
+procedure TD2DTextLayout.SetRunUnderline(AStart, ALength: Integer; AValue: Boolean);
 begin
   if FLayout = nil then
   begin
@@ -10066,7 +10066,7 @@ begin
   FLayout.SetUnderline(AValue, Range(AStart, ALength));
 end;
 
-procedure TSCTextLayout.SetWordWrap(AWrap: Boolean);
+procedure TD2DTextLayout.SetWordWrap(AWrap: Boolean);
 begin
   if FLayout = nil then
   begin
@@ -10083,7 +10083,7 @@ begin
   end;
 end;
 
-function TSCTextLayout.Size: TSizeF;
+function TD2DTextLayout.Size: TSizeF;
 begin
   Result := TSizeF.Create(0, 0);
   if FLayout = nil then

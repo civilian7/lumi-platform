@@ -107,7 +107,7 @@ type
     procedure Clear; override;
 
     /// <summary>
-    ///   ISCAccessible — 베이스(에디트 Value)에 RangeValue 패턴을 더합니다.
+    ///   IAccessibleControl — 베이스(에디트 Value)에 RangeValue 패턴을 더합니다.
     /// </summary>
     /// <remarks>
     ///   스피너의 UIA 표준은 증감 버튼을 요소로 노출하는 것이 아니라 RangeValue 패턴입니다 —
@@ -116,9 +116,9 @@ type
     ///   없고, urSlider 로 바꾸면 스크린 리더가 슬라이더로 오독합니다).
     /// </remarks>
     function  UIAPatterns: TUIAPatterns; override;
-    /// <summary>ISCAccessible — 값·최소·최대·증분 묶음(RangeValue 패턴의 소스).</summary>
+    /// <summary>IAccessibleControl — 값·최소·최대·증분 묶음(RangeValue 패턴의 소스).</summary>
     function  UIARange: TUIARange; override;
-    /// <summary>ISCAccessible — RangeValue 로 값을 설정합니다(SetValue 가 Min/Max 로 클램프).</summary>
+    /// <summary>IAccessibleControl — RangeValue 로 값을 설정합니다(SetValue 가 Min/Max 로 클램프).</summary>
     /// <param name="AValue">설정할 새 값.</param>
     procedure UIARangeSetValue(const AValue: Double); override;
 

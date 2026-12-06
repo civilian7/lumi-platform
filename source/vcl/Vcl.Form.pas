@@ -1143,18 +1143,7 @@ type
 function DwmSetWindowAttribute(hwnd: HWND; dwAttribute: DWORD; pvAttribute: Pointer; cbAttribute: DWORD): HRESULT; stdcall; external 'dwmapi.dll';
 function DwmExtendFrameIntoClientArea(AWnd: HWND; const AMargins: TDwmMargins): HRESULT; stdcall; external 'dwmapi.dll' name 'DwmExtendFrameIntoClientArea';
 
-type
-  { <c>RtlGetVersion</c> 이 채우는 구조체 — <c>GetVersionEx</c> 와 달리 매니페스트에 속지 않는다. }
-  TSCOsVersionInfoW = record
-    dwOSVersionInfoSize: ULONG;
-    dwMajorVersion: ULONG;
-    dwMinorVersion: ULONG;
-    dwBuildNumber: ULONG;
-    dwPlatformId: ULONG;
-    szCSDVersion: array[0..127] of WideChar;
-  end;
-
-function RtlGetVersion(var AInfo: TSCOsVersionInfoW): LongInt; stdcall; external 'ntdll.dll';
+function RtlGetVersion(var AInfo: TOSVersionInfoW): LongInt; stdcall; external 'ntdll.dll';
 
 var
   { -1 = 아직 모름. 프로세스가 사는 동안 바뀌지 않으므로 한 번만 묻는다. }
@@ -1173,7 +1162,7 @@ function SCDwmBorderColorSupported: Boolean;
 begin
   if GDwmBorderColorOk < 0 then
   begin
-    var LInfo: TSCOsVersionInfoW;
+    var LInfo: TOSVersionInfoW;
 
     FillChar(LInfo, SizeOf(LInfo), 0);
     LInfo.dwOSVersionInfoSize := SizeOf(LInfo);
@@ -1643,8 +1632,8 @@ begin
   { 링크 통신 초기화 — 명령 디스패처/요청·응답 백 + 전역 레지스트리 등록 }
   FDispatcher := TLinkDispatcher.Create;
   FErrorCode := 0;
-  FRequest := TSCValue.Create;
-  FResponse := TSCValue.Create;
+  FRequest := TValueObject.Create;
+  FResponse := TValueObject.Create;
 
   if not (csDesigning in ComponentState) then
     TLinkManager.Register(Self);
@@ -1768,7 +1757,7 @@ const
   VOICE_MAX_ITEMS = 5;
 
   { 목록·표·트리에서 <b>지금 눈에 보이는</b> 항목만 모은다. }
-  function VisibleItems(const AAcc: ISCAccessible; ACtl: TControl): string;
+  function VisibleItems(const AAcc: IAccessibleControl; ACtl: TControl): string;
   begin
     Result := '';
 
@@ -1819,7 +1808,7 @@ const
   { 자식을 훑어 「이름: 값」을 모은다. 컨테이너 안쪽까지 내려간다. }
   procedure Walk(AParent: TWinControl; ABuilder: TStringBuilder);
   var
-    LAcc: ISCAccessible;
+    LAcc: IAccessibleControl;
   begin
     for var I := 0 to AParent.ControlCount - 1 do
     begin
@@ -1849,7 +1838,7 @@ const
         하나씩 읽으면 「홍길동, 30, 서울, 김철수, 25, 부산…」처럼 <b>어느 값이 어느 열인지
         알 수 없는 나열</b>이 된다. 격자를 소리로 읽으려면 행을 「이름 홍길동, 나이 30」
         처럼 <b>열 이름과 짝지어 조립</b>해야 하고, 그것은 이 자리가 아니라 격자가 할 일이다. }
-      if (LCtl.AgentField = '') and Supports(LCtl, ISCAccessible, LAcc) and
+      if (LCtl.AgentField = '') and Supports(LCtl, IAccessibleControl, LAcc) and
          (LAcc.UIARole in [urList, urTable, urTree]) then
       begin
         var LItems := VisibleItems(LAcc, LCtl);
@@ -1875,7 +1864,7 @@ const
       end;
 
       var LValue := '';
-      if Supports(LCtl, ISCAccessible, LAcc) then
+      if Supports(LCtl, IAccessibleControl, LAcc) then
       begin
         { 주의: UIAValue 를 직접 읽으면 안 된다 — 값(Value) 패턴은 글상자 계열만 쓴다.
           체크상자·목록·라디오는 그것이 <b>언제나 빈 문자열</b>이라 「흡연: 비어 있음」

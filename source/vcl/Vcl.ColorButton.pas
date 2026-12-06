@@ -56,7 +56,7 @@ type
   ///   색 견본을 격자로 늘어놓는 팔레트. 드롭다운 안에 얹거나 단독으로 씁니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TColorPalette = class(TSCCustomControl, ISCAccessible)
+  TColorPalette = class(TSCCustomControl, IAccessibleControl)
   private
     FColors: TArray<TColor>;
     FCols: Integer;
@@ -150,7 +150,7 @@ type
     /// <remarks>팝업은 닫지 않습니다 — 값을 복사한 뒤 색을 계속 고를 수 있어야 합니다.</remarks>
     procedure CopyCurrentColor;
 
-    // ISCAccessible — UIA 색상 팔레트(urList + 스와치 urListItem). 항목 Invoke/Select=색 선택.
+    // IAccessibleControl — UIA 색상 팔레트(urList + 스와치 urListItem). 항목 Invoke/Select=색 선택.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -212,7 +212,7 @@ type
   ///   현재 색을 보여 주고, 누르면 팔레트를 펼쳐 색을 고르게 하는 버튼.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TColorButton = class(TButtonControl, ISCAccessible)
+  TColorButton = class(TButtonControl, IAccessibleControl)
   private
     FAliveFlag: PBoolean;   // ShowPalette 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FColor: TColor;
@@ -248,7 +248,7 @@ type
     ///   색은 <c>Color</c> 로 준다 — <c>AddControl</c> 에는 <c>''</c> 를 넘긴다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
-    // ISCAccessible — 색상 스와치 버튼(Value=현재 색 hex, Invoke=팔레트 팝업).
+    // IAccessibleControl — 색상 스와치 버튼(Value=현재 색 hex, Invoke=팔레트 팝업).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

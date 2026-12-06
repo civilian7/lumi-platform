@@ -1,10 +1,10 @@
 ﻿unit Vcl.TextBlock;
 
-{ TTextBlock — TSCTextLayout(DirectWrite) 위에 얹는 범용 리치 텍스트 블록.
+{ TTextBlock — TD2DTextLayout(DirectWrite) 위에 얹는 범용 리치 텍스트 블록.
   경량 마크업 태그(<b> <i> <u> <strike> <sub> <sup> <font color size>)를 평문+서식 런으로
   파싱하고, 폰트·자간·행간·워드랩·정렬·RTL·회전과 높이 기준 줄 분할 질의(몇 줄이 들어가는지,
   앞부분/넘친 부분 문자열, 각 줄 top, 남는 높이)를 제공한다.
-  좌표·크기는 96DPI 논리 px, 폰트 크기는 pt, 문자 인덱스는 0-based(TSCTextLayout 과 동일). }
+  좌표·크기는 96DPI 논리 px, 폰트 크기는 pt, 문자 인덱스는 0-based(TD2DTextLayout 과 동일). }
 
 interface
 
@@ -47,7 +47,7 @@ type
 
   /// <summary>
   ///   DirectWrite 기반 범용 리치 텍스트 블록. 텍스트(+선택적 태그)와 서식 상태를 모아
-  ///   지연 빌드로 TSCTextLayout 을 만들고, 측정·줄 분할·그리기를 제공합니다.
+  ///   지연 빌드로 TD2DTextLayout 을 만들고, 측정·줄 분할·그리기를 제공합니다.
   ///   리포트 메모·그리드 셀·힌트 등 "서식 있는 문단 텍스트" 가 필요한 자리 공용입니다.
   /// </summary>
   /// <remarks>
@@ -75,7 +75,7 @@ type
     FFontSizePt: Single;
     FFontStrikeout: Boolean;
     FFontUnderline: Boolean;
-    FLayout: TSCTextLayout;
+    FLayout: TD2DTextLayout;
     FLineMetricsCache: TArray<TTextLineMetrics>;
     FLineSpacing: Single;
     FMaxWidth: Single;
@@ -159,7 +159,7 @@ type
     function  LineCount: Integer;
     /// <summary>한 줄 높이(px) = DefaultLineHeight + LineSpacing.</summary>
     function  LineHeight: Single;
-    /// <summary>줄 단위 메트릭(TSCTextLayout.LineMetrics 그대로).</summary>
+    /// <summary>줄 단위 메트릭(TD2DTextLayout.LineMetrics 그대로).</summary>
     function  LineMetrics: TArray<TTextLineMetrics>;
     /// <summary>각 줄의 top(px) 배열 + 마지막 원소는 "마지막 줄 다음" 의 top.</summary>
     function  LineTops: TArray<Single>;
@@ -447,7 +447,7 @@ begin
     LWeight := 700;
   end;
 
-  FLayout := TSCTextLayout.Create(FPlainText, FFontName, FFontSizePt, LWeight, FFontItalic);
+  FLayout := TD2DTextLayout.Create(FPlainText, FFontName, FFontSizePt, LWeight, FFontItalic);
   if not FLayout.IsValid then
   begin
     if FPlainText <> '' then
@@ -460,7 +460,7 @@ begin
   end;
 
   // 기본 폰트 한 줄 높이 프로브 — 행간 가산과 LineHeight 질의의 기준
-  var LProbe := TSCTextLayout.Create('Ag', FFontName, FFontSizePt, LWeight, FFontItalic);
+  var LProbe := TD2DTextLayout.Create('Ag', FFontName, FFontSizePt, LWeight, FFontItalic);
   try
     var LProbeMetrics := LProbe.LineMetrics;
     if Length(LProbeMetrics) > 0 then

@@ -530,7 +530,7 @@ type
   ///   Vcl.Bar 툴바. TCustomBar 위에 구축되며 버튼/드롭다운/토글/구분선/텍스트를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TToolBar = class(TCustomBar, ISCAccessible)
+  TToolBar = class(TCustomBar, IAccessibleControl)
   private
     FIdleHooked: Boolean;
     FPendingControlFree: TList<TControl>;   // 해제를 미뤄 둔 호스트 컨트롤(먼저 해제되면 Notification 이 뺀다)
@@ -652,7 +652,7 @@ type
     /// <summary>Width=0 스페이서를 스프링(잔여 공간 흡수)으로 판정합니다.</summary>
     function  ItemAutoWidth(const AItem: TBarItem): Boolean; override;
 
-    // ISCAccessible — UIA(툴바: urToolBar + 툴 항목 urButton Invoke) 노출.
+    // IAccessibleControl — UIA(툴바: urToolBar + 툴 항목 urButton Invoke) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1411,7 +1411,7 @@ type
   ///   팝업 메뉴 (루트 컨테이너 + 팝업 표시)
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPopupMenu = class(TComponent, ISCContextMenu)
+  TPopupMenu = class(TComponent, IControlContextMenu)
   private
     FItems: TMenuItems;
     FToolbarItems: TMenuItems;
@@ -1485,7 +1485,7 @@ type
     /// </summary>
     procedure Popup(AX, AY: Integer);
     /// <summary>
-    ///   컨트롤의 컨텍스트 메뉴로 띄운다(<see cref="ISCContextMenu"/> — SC 컨트롤의 <c>ContextMenu</c> 가 부른다).
+    ///   컨트롤의 컨텍스트 메뉴로 띄운다(<see cref="IControlContextMenu"/> — SC 컨트롤의 <c>ContextMenu</c> 가 부른다).
     /// </summary>
     procedure PopupContext(AControl: TControl; const AScreenPt: TPoint);
 
@@ -1521,7 +1521,7 @@ type
   ///   Vcl.Bar 메뉴바
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMenuBar = class(TSCCustomControl, ISCAccessible)
+  TMenuBar = class(TSCCustomControl, IAccessibleControl)
   private
     FItems: TMenuItems;
     FKeyboardActivation: Boolean;
@@ -1591,7 +1591,7 @@ type
     procedure ThemeChanged; override;
     function  WantKeyDlgCode: Word; override;
 
-    // ISCAccessible — UIA(메뉴바: urMenuBar + 최상위 항목 urMenuItem Invoke/ExpandCollapse) 노출.
+    // IAccessibleControl — UIA(메뉴바: urMenuBar + 최상위 항목 urMenuItem Invoke/ExpandCollapse) 노출.
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

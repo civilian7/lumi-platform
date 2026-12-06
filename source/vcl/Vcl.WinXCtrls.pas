@@ -61,7 +61,7 @@ type
   ///   검색 입력 상자. 자동완성·히스토리·확장 애니메이션을 갖춘 한 줄 편집기입니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSearchBox = class(TSCCustomControl, ISCAccessible)
+  TSearchBox = class(TSCCustomControl, IAccessibleControl)
   private
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -155,7 +155,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — 검색어 입력(Value=검색 텍스트).
+    // IAccessibleControl — 검색어 입력(Value=검색 텍스트).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -369,7 +369,7 @@ type
   ///   지원한다(회전 아크·트랙 링·페이드 점·스포크 막대·확산 펄스).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSpinner = class(TSCCustomControl, ISCAccessible)
+  TSpinner = class(TSCCustomControl, IAccessibleControl)
   private
     const TIMER_ID = 1;
     const FRAME_INTERVAL = 16;
@@ -409,7 +409,7 @@ type
     procedure DestroyWnd; override;
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 미확정(indeterminate) 진행 표시 스피너를 UIA ProgressBar 로 노출(값/패턴 없음).
+    // IAccessibleControl — 미확정(indeterminate) 진행 표시 스피너를 UIA ProgressBar 로 노출(값/패턴 없음).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -507,7 +507,7 @@ type
 
   /// <summary>on/off 토글 스위치. <see cref="Checked"/> 로 상태를 읽고/쓴다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSwitch = class(TSCCustomControl, ISCAccessible)
+  TSwitch = class(TSCCustomControl, IAccessibleControl)
   strict private
     FAnim: TAnimHandle;
     FAnimateMs: Integer;
@@ -589,7 +589,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // ISCAccessible
+    // IAccessibleControl
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;

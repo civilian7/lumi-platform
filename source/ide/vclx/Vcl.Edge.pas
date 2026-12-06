@@ -472,7 +472,7 @@ type
   ///   디자인타임 또는 WebView2 런타임 미설치 환경에서는 D2D 플레이스홀더를 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWebView = class(TSCCustomControl, ISCAccessible, INavigateTarget, IViewTarget)
+  TWebView = class(TSCCustomControl, IAccessibleControl, INavigateTarget, IViewTarget)
   private
     /// <summary>
     ///   준비 전에 등록된 가상 호스트. 한 줄에 <c>호스트=폴더</c> 로 담는다.
@@ -743,7 +743,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — WebView2 호스팅 컨테이너(역할만, 패턴 없음).
+    // IAccessibleControl — WebView2 호스팅 컨테이너(역할만, 패턴 없음).
     // WebView2 는 자체 UIA 트리를 보유하므로 내부 문서 콘텐츠는 별도로 노출하지 않는다.
     function  UIARole: TUIARole;
     function  UIAName: string;
@@ -2558,7 +2558,7 @@ end;
 
 type
   { TWinControl.SelectNext 가 protected 라 열어 쓰는 크래커. }
-  TSCWinControlAccess = class(TWinControl);
+  TEdgeWinControlAccess = class(TWinControl);
 
 procedure WV_MoveFocusCB(AWebView: Pointer; AReason: Integer; AUserData: Pointer); stdcall;
 begin
@@ -3295,7 +3295,7 @@ begin
 
   while Assigned(LContainer) do
   begin
-    var LNext := TSCWinControlAccess(LContainer).FindNextControl(Self, AForward, True, False);
+    var LNext := TEdgeWinControlAccess(LContainer).FindNextControl(Self, AForward, True, False);
 
     if Assigned(LNext) and not Self.ContainsControl(LNext) then
     begin

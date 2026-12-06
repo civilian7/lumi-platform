@@ -32,7 +32,7 @@ type
   ///   테마 적용 체크박스. TSCCustomControl 기반 D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TCheckBox = class(TButtonControl, ISCAccessible, IErrorState, IValidatable)
+  TCheckBox = class(TButtonControl, IAccessibleControl, IErrorState, IValidatable)
   private
     FAllowGrayed: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -92,7 +92,7 @@ type
     /// <summary>언어가 바뀔 때 <c>LangKey</c> 로 캡션을 다시 읽습니다.</summary>
     procedure ApplyLanguage; override;
 
-    // ISCAccessible
+    // IAccessibleControl
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -193,7 +193,7 @@ type
   ///   D2D 라디오버튼. 그룹 내 단일 선택.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRadioButton = class(TButtonControl, ISCAccessible)
+  TRadioButton = class(TButtonControl, IAccessibleControl)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -229,7 +229,7 @@ type
     /// <summary>언어가 바뀔 때 <c>LangKey</c> 로 캡션을 다시 읽습니다.</summary>
     procedure ApplyLanguage; override;
 
-    // ISCAccessible — UIA 라디오버튼(SelectionItem 항목 자체).
+    // IAccessibleControl — UIA 라디오버튼(SelectionItem 항목 자체).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -314,7 +314,7 @@ type
   ///   D2D 그룹박스. 테두리 + 캡션.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TGroupBox = class(TSCCustomControl, ISCAccessible)
+  TGroupBox = class(TSCCustomControl, IAccessibleControl)
   private
     FBorder: TBorder;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
@@ -372,7 +372,7 @@ type
     /// <summary>언어가 바뀔 때 <c>LangKey</c> 로 캡션을 다시 읽습니다.</summary>
     procedure ApplyLanguage; override;
 
-    // ISCAccessible — UIA 그룹 컨테이너(캡션을 Name 으로 노출).
+    // IAccessibleControl — UIA 그룹 컨테이너(캡션을 Name 으로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -463,7 +463,7 @@ type
   ///   자식을 실제 컨트롤로 두어야 하거나 항목 아이콘이 필요하면 이 클래스를 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRadioButtonGroup = class(TGroupBox, ISCAccessible)
+  TRadioButtonGroup = class(TGroupBox, IAccessibleControl)
   private
     FButtons: TObjectList<TRadioButton>;
     FColumns: Integer;
@@ -486,7 +486,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    // ISCAccessible — UIA 그룹 컨테이너(자식 라디오는 각자 프로바이더로 노출).
+    // IAccessibleControl — UIA 그룹 컨테이너(자식 라디오는 각자 프로바이더로 노출).
     function  UIARole: TUIARole;
     function  UIAName: string;
     function  UIAValue: string;
@@ -1961,7 +1961,7 @@ begin
   FButtons := TObjectList<TRadioButton>.Create(False);
   FColumns := 1;
   FItemIndex := -1;
-  FItems := TItems.Create(Self, TSCItem);
+  FItems := TItems.Create(Self, TItem);
   FItems.OnChange := ItemsChanged;
   Width := 200;
   Height := 100;

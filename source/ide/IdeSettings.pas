@@ -790,6 +790,19 @@ begin
     FadeBox.Caption := SRes(@SOptionsFadeUnused);
     FadeBox.Checked := Shell.Options.FadeUnused;
     FadeBox.SetBounds(16, 172, 300, 24);
+    var SpellBox := TCheckBox.Create(Dialog);
+    SpellBox.Parent := Holder.Pages[2];
+    SpellBox.Caption := SRes(@SOptionsSpelling);
+    SpellBox.Checked := Shell.Options.Spelling;
+    SpellBox.SetBounds(370, 16, 180, 24);
+    var SpellLabel := TLabel.Create(Dialog);
+    SpellLabel.Parent := Holder.Pages[2];
+    SpellLabel.Caption := SRes(@SOptionsSpellLanguages);
+    SpellLabel.SetBounds(370, 48, 180, 20);
+    var SpellLanguagesBox := TEdit.Create(Dialog);
+    SpellLanguagesBox.Parent := Holder.Pages[2];
+    SpellLanguagesBox.Text := Shell.Options.SpellLanguages;
+    SpellLanguagesBox.SetBounds(370, 70, 180, 28);
     var InspectBox := TCheckBox.Create(Dialog);
     InspectBox.Parent := Holder.Pages[2];
     InspectBox.Caption := SRes(@SOptionsInspections);
@@ -1335,6 +1348,9 @@ begin
     Shell.Options.TabWidth := Round(TabBox.Value);
     Shell.Options.AutoCompletion := AutoBox.Checked;
     Shell.Options.FadeUnused := FadeBox.Checked;
+    Shell.Options.Spelling := SpellBox.Checked;
+    if Trim(SpellLanguagesBox.Text) <> '' then
+      Shell.Options.SpellLanguages := Trim(SpellLanguagesBox.Text);
     Shell.Options.Inspections := InspectBox.Checked;
     var Disabled := '';
     for var KindIndex := 0 to High(InspectionKinds) do

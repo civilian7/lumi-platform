@@ -16,7 +16,7 @@ uses
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeFormSearch, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeFormSearch, IdeSpell, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
@@ -610,6 +610,9 @@ type
     { the same files with AText (or the pattern) replaced: open ones in their editors (to save or undo),
       the others on disk; the count of lines changed, listed in Search Results }
     function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
+    { Project > Check Spelling: the misspelled words of AFolder's sources, forms and texts (an open file's text as it
+      is in its editor), into Search Results; the count }
+    function CheckSpelling(const AFolder: string): Integer;
     { Search > Find in Forms / Replace in Forms: the query (and the replace) asked for }
     procedure FindInFormsDialog(AReplace: Boolean);
     { the form files of a scope: 0 the active project's, 1 the project group's, 2 the open ones, 3 AFolder's }
@@ -3860,6 +3863,7 @@ begin
   { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
   Router.Route('tools.importDelphiSettings', procedure begin Settings.ImportDelphiSettings; end);
   Router.Route('project.formatSources', procedure begin if FFolder <> '' then FormatSources(FFolder, True); end);
+  Router.Route('project.checkSpelling', procedure begin if FFolder <> '' then CheckSpelling(FFolder); end);
 
   Router.Route('edit.formatSource', procedure
     begin
@@ -6660,6 +6664,45 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+function TIdeShell.CheckSpelling(const AFolder: string): Integer;
+begin
+  Result := 0;
+  FoundAt := nil;
+  FoundComponents := nil;
+  SearchResults.Items.Clear;
+  var Spell := Diagnostics.Spell;
+  if not Spell.Available then
+  begin
+    Log(SRes(@SSpellUnavailable, [Spell.Languages]));
+    Exit;
+  end;
+  for var FileName in SearchFiles('*.pas;*.dpr;*.dpk;*.inc;*.form;*.md;*.txt', AFolder) do
+  begin
+    var Kind: TSpellKind;
+    if not SpellKindOf(FileName, Kind) then
+      Continue;
+    var Lines := UnitText(FileName).Replace(#13, '').Split([#10]);
+    for var Word in Spell.Check(Lines, Kind) do
+    begin
+      var Found := Default(TDiagnostic);
+      Found.FileName := FileName;
+      Found.Line := Word.Line0 + 1;
+      Found.Column := Word.Column0 + 1;
+      Found.Message := Word.Text;
+      FoundAt := FoundAt + [Found];
+      var Suggested := Spell.Suggestions(Word.Text, 3);
+      var Shown := Format('%s(%d): %s', [ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName), Word.Line0 + 1,
+        Word.Text]);
+      if Length(Suggested) > 0 then
+        Shown := Shown + '  -> ' + string.Join(', ', Suggested);
+      SearchResults.Items.Add(Shown);
+      Inc(Result);
+    end;
+  end;
+  Log(SRes(@SSpellFound, [Result]));
+  ShowBottomPanel('search');
 end;
 
 function TIdeShell.FormSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
@@ -9505,6 +9548,8 @@ begin
     UpdateNavBar(Bar);
   end;
   Tabs.ActivePage := Page;
+  { its marks at once (its misspelled words; the others' stay as they were) }
+  Diagnostics.ShowDiagnostics;
   FormDesigner.PlaceDesigns;
   { Delphi's: a unit's code has nothing to inspect (the editor is the IDE's own control) }
   if FormDesigner.DesignOnPage(Page) = nil then

@@ -236,6 +236,7 @@ project|프로젝트(&P)|&Project|
   project.buildAll|모든 프로젝트 빌드(&U)|B&uild All Projects|
   -
   project.formatSources|소스 서식 정리(&F)|&Format Project Sources|
+  project.checkSpelling|맞춤법 검사(&K)|Chec&k Spelling|
   project.information|정보(&I)|&Information|
   -
   project.resources|리소스와 이미지(&G)...|Resources and Ima&ges...|

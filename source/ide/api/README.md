@@ -480,6 +480,7 @@ Arguments: `name: type`, `?` when optional.
 | `project.addToRepository` | Add to Repository |  |  |
 | `project.build` | Build |  |  |
 | `project.buildAll` | Build All Projects |  |  |
+| `project.checkSpelling` | Check Spelling: the misspelled words (Windows' spell checker, the languages of Editor Options) of the project's sources' comments and strings, its forms' quoted values and its Markdown and text files, into Search Results |  |  |
 | `project.clean` | Clean |  |  |
 | `project.clearUnitCache` | Clear Unit Cache |  |  |
 | `project.compile` | Compile |  |  |

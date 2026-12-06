@@ -111,6 +111,10 @@ type
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
       faded, not underlined }
     FadeUnused: Boolean;
+    { Windows' spell checker on comments, strings, forms' texts and Markdown (blue wavy marks), in these languages
+      (';' between their tags: en-US;de-DE) }
+    Spelling: Boolean;
+    SpellLanguages: string;
     { code that compiles but is likely wrong (Insight.Inspections): warnings as it is typed }
     Inspections: Boolean;
     { the inspections turned off, by kind: ',with,format,' }
@@ -206,6 +210,8 @@ begin
   Result.InspectorGridLines := True;
   Result.InspectorGutter := True;
   Result.FadeUnused := True;
+  Result.Spelling := True;
+  Result.SpellLanguages := 'en-US';
   Result.Inspections := True;
   Result.DisabledInspections := '';
   Result.FormatIndent := 2;
@@ -224,7 +230,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'designStyleSheet', DesignStyleSheet, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'toolCaptions', ToolCaptions, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'spelling', Spelling, 'spellLanguages', SpellLanguages, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
     EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
     'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
@@ -401,6 +407,10 @@ begin
       Result.InspectorHints := Doc.B['inspectorHints'];
     if Doc.Contains('fadeUnused') then
       Result.FadeUnused := Doc.B['fadeUnused'];
+    if Doc.Contains('spelling') then
+      Result.Spelling := Doc.B['spelling'];
+    if Doc.Contains('spellLanguages') then
+      Result.SpellLanguages := Doc.S['spellLanguages'];
     if Doc.Contains('inspections') then
       Result.Inspections := Doc.B['inspections'];
     if Doc.Contains('disabledInspections') then

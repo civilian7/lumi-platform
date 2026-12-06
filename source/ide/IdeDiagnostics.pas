@@ -10,11 +10,20 @@ uses
   Net.Json, System.JsonDataObjects, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeTypes;
+  System.Consts.Core, System.Generics.Collections, IdeTypes, IdeSpell;
 {$ENDREGION}
 
 type
+  { an editor's spelling marks and the text they were found in (the same text: not checked again) }
+  TSpellMarks = record
+    Text: string;
+    Markers: TArray<TEditorMarker>;
+  end;
+
   TIdeDiagnostics = class
+  private
+    FSpell: TSpellChecker;
+    FSpellMarks: TDictionary<string, TSpellMarks>;
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
     ShellForm: Vcl.WinForms.TWinForm;
@@ -28,6 +37,11 @@ type
     CheckedFrom, CheckedTo: string;
     QuickDiagnostics: TArray<TDiagnostic>;
     constructor Create(AShell: Vcl.WinForms.TWinForm);
+    destructor Destroy; override;
+    { Windows' spell checker in the languages of the options (made again when they change) }
+    function Spell: TSpellChecker;
+    { an editor's misspelled words as blue wavy marks: the suggestions, Add to Dictionary and Ignore their fixes }
+    function SpellingMarkers(AEditor: TCodeEditor; const AFileName: string): TArray<TEditorMarker>;
     { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
       amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
       copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
@@ -95,6 +109,68 @@ constructor TIdeDiagnostics.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;
+  FSpellMarks := TDictionary<string, TSpellMarks>.Create;
+end;
+
+destructor TIdeDiagnostics.Destroy;
+begin
+  FSpell.Free;
+  FSpellMarks.Free;
+  inherited;
+end;
+
+function TIdeDiagnostics.Spell: TSpellChecker;
+begin
+  if Assigned(FSpell) and (FSpell.Languages <> Shell.Options.SpellLanguages) then
+  begin
+    FreeAndNil(FSpell);
+    FSpellMarks.Clear;
+  end;
+  if FSpell = nil then
+    FSpell := TSpellChecker.Create(Shell.Options.SpellLanguages);
+  Result := FSpell;
+end;
+
+function TIdeDiagnostics.SpellingMarkers(AEditor: TCodeEditor; const AFileName: string): TArray<TEditorMarker>;
+begin
+  Result := nil;
+  var Kind: TSpellKind;
+  if not Shell.Options.Spelling or not SpellKindOf(AFileName, Kind) then
+    Exit;
+  var Text := AEditor.Text;
+  var Known: TSpellMarks;
+  if FSpellMarks.TryGetValue(LowerCase(AFileName), Known) and (Known.Text = Text) then
+    Exit(Known.Markers);
+  for var Word in Spell.Check(Text.Replace(#13, '').Split([#10]), Kind) do
+  begin
+    var Marker := Default(TEditorMarker);
+    Marker.Range.StartLine := Word.Line0 + 1;
+    Marker.Range.StartColumn := Word.Column0 + 1;
+    Marker.Range.EndLine := Word.Line0 + 1;
+    Marker.Range.EndColumn := Word.Column0 + 1 + Length(Word.Text);
+    Marker.Message := SRes(@SSpellUnknown, [Word.Text]);
+    Marker.Severity := esInfo;
+    for var Suggestion in Spell.Suggestions(Word.Text) do
+    begin
+      var Fix := Default(TEditorMarkerFix);
+      Fix.Title := Suggestion;
+      Fix.Range := Marker.Range;
+      Fix.NewText := Suggestion;
+      Marker.Fixes := Marker.Fixes + [Fix];
+    end;
+    var Add := Default(TEditorMarkerFix);
+    Add.Title := SRes(@SSpellAdd);
+    Add.Range := Marker.Range;
+    Add.NewText := #1'spell.add:' + Word.Text;
+    var Ignore := Add;
+    Ignore.Title := SRes(@SSpellIgnore);
+    Ignore.NewText := #1'spell.ignore:' + Word.Text;
+    Marker.Fixes := Marker.Fixes + [Add, Ignore];
+    Result := Result + [Marker];
+  end;
+  Known.Text := Text;
+  Known.Markers := Result;
+  FSpellMarks.AddOrSetValue(LowerCase(AFileName), Known);
 end;
 
 function TIdeDiagnostics.DiagnosticsDoc: TJsonArray;
@@ -336,6 +412,7 @@ begin
       Marker.Fixes := DiagnosticFixes(Editor, Diagnostic, Line0, Max(0, Diagnostic.Column - 1), Sole);
       Markers := Markers + [Marker];
     end;
+    Markers := Markers + SpellingMarkers(Editor, Page.Hint);
     Editor.SetMarkers(Markers);
   end;
 end;
@@ -486,7 +563,18 @@ begin
     Exit;
   end;
   var Id := Copy(AFix.NewText, 2, MaxInt);
-  if Id.StartsWith('unuses:') then
+  { a word Windows' dictionary takes (the user's), one passed over while the IDE runs: the marks again }
+  if Id.StartsWith('spell.add:') or Id.StartsWith('spell.ignore:') then
+  begin
+    var Word := Copy(Id, Pos(':', Id) + 1, MaxInt);
+    if Id.StartsWith('spell.add:') then
+      Spell.AddWord(Word)
+    else
+      Spell.IgnoreWord(Word);
+    FSpellMarks.Clear;
+    ShowDiagnostics;
+  end
+  else if Id.StartsWith('unuses:') then
     Shell.RemoveUsesUnits(AEditor, [Copy(Id, 8, MaxInt)])
   else if Id = 'unusesAll' then
   begin

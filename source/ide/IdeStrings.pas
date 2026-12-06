@@ -426,6 +426,13 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SSpellUnknown = '사전에 없는 단어: %s';
+  SSpellAdd = '사전에 추가';
+  SSpellIgnore = '무시';
+  SSpellFound = '맞춤법 검사: %d개';
+  SSpellUnavailable = '맞춤법 검사기를 쓸 수 없습니다: %s';
+  SOptionsSpelling = '맞춤법 검사(&S)';
+  SOptionsSpellLanguages = '맞춤법 언어';
   SFormFindClass = '클래스';
   SFormFindDescendants = '하위 클래스 포함';
   SFormFindName = '이름';
@@ -629,7 +636,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..594] of TResStringItem = (
+  IdeStringItems: array[0..601] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1042,6 +1049,13 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SSpellUnknown; Name: 'SSpellUnknown'),
+    (Res: @SSpellAdd; Name: 'SSpellAdd'),
+    (Res: @SSpellIgnore; Name: 'SSpellIgnore'),
+    (Res: @SSpellFound; Name: 'SSpellFound'),
+    (Res: @SSpellUnavailable; Name: 'SSpellUnavailable'),
+    (Res: @SOptionsSpelling; Name: 'SOptionsSpelling'),
+    (Res: @SOptionsSpellLanguages; Name: 'SOptionsSpellLanguages'),
     (Res: @SFormFindClass; Name: 'SFormFindClass'),
     (Res: @SFormFindDescendants; Name: 'SFormFindDescendants'),
     (Res: @SFormFindName; Name: 'SFormFindName'),

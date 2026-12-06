@@ -184,6 +184,9 @@
     "project.resources": {
       "description": "Resources and Images"
     },
+    "project.checkSpelling": {
+      "description": "Check Spelling: the misspelled words (Windows' spell checker, the languages of Editor Options) of the project's sources' comments and strings, its forms' quoted values and its Markdown and text files, into Search Results"
+    },
     "project.syntaxCheck": {
       "description": "Syntax Check"
     },

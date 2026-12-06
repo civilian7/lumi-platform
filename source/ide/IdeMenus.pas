@@ -195,6 +195,7 @@ resourcestring
   SCmdProjectCompileAll = '모든 프로젝트 컴파일(&M)';
   SCmdProjectBuildAll = '모든 프로젝트 빌드(&U)';
   SCmdProjectFormatSources = '소스 서식 정리(&F)';
+  SCmdProjectCheckSpelling = '맞춤법 검사(&K)';
   SCmdProjectInformation = '정보(&I)';
   SCmdProjectResources = '리소스와 이미지(&G)...';
   SCmdProjectLanguages = '언어(&L)';
@@ -287,7 +288,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..313] of TMenuEntry = (
+  MenuEntries: array[0..314] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -510,6 +511,7 @@ const
     (Level: 1; Id: 'project.buildAll'; Title: @SCmdProjectBuildAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.formatSources'; Title: @SCmdProjectFormatSources; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.checkSpelling'; Title: @SCmdProjectCheckSpelling; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.information'; Title: @SCmdProjectInformation; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.resources'; Title: @SCmdProjectResources; Shortcut: ''; IsMenu: False),
@@ -804,7 +806,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..255] of TResStringItem = (
+  IdeMenuItems: array[0..256] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -986,6 +988,7 @@ const
     (Res: @SCmdProjectCompileAll; Name: 'SCmdProjectCompileAll'),
     (Res: @SCmdProjectBuildAll; Name: 'SCmdProjectBuildAll'),
     (Res: @SCmdProjectFormatSources; Name: 'SCmdProjectFormatSources'),
+    (Res: @SCmdProjectCheckSpelling; Name: 'SCmdProjectCheckSpelling'),
     (Res: @SCmdProjectInformation; Name: 'SCmdProjectInformation'),
     (Res: @SCmdProjectResources; Name: 'SCmdProjectResources'),
     (Res: @SCmdProjectLanguages; Name: 'SCmdProjectLanguages'),

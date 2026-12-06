@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell;
 {$ENDREGION}
 
 type
@@ -1739,6 +1739,38 @@ begin
       on E: Exception do
         Check('find and replace in forms', False, FormStage + ': ' + E.ClassName + ': ' + E.Message);
     end;
+    { Spelling: the words of comments and strings (not a directive's, a dotted or CamelCase name's), Windows' checker
+      on them, Project > Check Spelling into Search Results, an open text's blue marks with the suggestions, Ignore
+      taking a word's marks away }
+    var SpellLines: TArray<string> := ['// This is a mispeled comment', '  Caption := ''Recieve the TFormMain data'';',
+      '  {$IFDEF DEBUG} X := 1; { another wrod with System.SysUtils }'];
+    var SpellSeen := '';
+    for var SpellWord in SpellWords(SpellLines, skPascal) do
+      SpellSeen := SpellSeen + SpellWord.Text + ',';
+    var SpellFolder := TPath.Combine(ExtractFilePath(MainFile), 'spell-check');
+    ForceDirectories(SpellFolder);
+    TFile.WriteAllText(TPath.Combine(SpellFolder, 'Spelled.pas'), string.Join(sLineBreak, SpellLines) + sLineBreak, TEncoding.UTF8);
+    var SpellText := TPath.Combine(SpellFolder, 'Notes.md');
+    TFile.WriteAllText(SpellText, '# Notes' + sLineBreak + sLineBreak + 'Teh build is `lumi.exe` here.' + sLineBreak, TEncoding.UTF8);
+    var SpellAvailable := Shell.Diagnostics.Spell.Available;
+    var SpellFound := Shell.CheckSpelling(SpellFolder);
+    var SpellSuggested := string.Join(',', Shell.Diagnostics.Spell.Suggestions('Recieve'));
+    var SpellEditor := Shell.OpenFile(SpellText);
+    var SpellMarks := Shell.Diagnostics.SpellingMarkers(SpellEditor, SpellText);
+    var SpellFixes := '';
+    if Length(SpellMarks) = 1 then
+      for var SpellFix in SpellMarks[0].Fixes do
+        SpellFixes := SpellFixes + SpellFix.Title + ',';
+    if Length(SpellMarks) = 1 then
+      Shell.Diagnostics.ApplyEditorFix(SpellEditor, SpellMarks[0].Fixes[High(SpellMarks[0].Fixes)]);
+    var SpellAfter := Length(Shell.Diagnostics.SpellingMarkers(SpellEditor, SpellText));
+    ExecuteCommand('file.close');
+    TDirectory.Delete(SpellFolder, True);
+    Check('spelling', (SpellSeen = 'This,mispeled,comment,Recieve,the,data,another,wrod,with,') and SpellAvailable and
+      (SpellFound = 4) and SpellSuggested.Contains('Receive') and (Length(SpellMarks) = 1) and (SpellMarks[0].Severity = esInfo) and
+      SpellFixes.Contains('The,') and SpellFixes.Contains(SRes(@SSpellAdd)) and (SpellAfter = 0),
+      Format('words %s available %s found %d suggested %s marks %d fixes %s after %d', [SpellSeen, BoolToStr(SpellAvailable, True),
+      SpellFound, SpellSuggested, Length(SpellMarks), SpellFixes, SpellAfter]));
     { Project > Build Configuration, made as it opens: the project's configurations (Debug and Release when it has
       none), then the Configuration Manager and Build All Configurations }
     var ConfigMenu := Shell.ProjectArea.ConfigurationMenuItem;

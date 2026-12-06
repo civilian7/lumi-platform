@@ -104,7 +104,7 @@ function SCButtonMetrics(ASize: TButtonSize): TButtonMetrics;
 ///   오버라이드는 호출측(`TButton`/`TCustomDropDownButton`)이
 ///   `ResolvedPartStyle(LowerCase(AVariant.ToString), AState)` 로 별도 파트 축을 해석해
 ///   이 결과 위에 얹는다(`TButton::primary`처럼 variant 이름 자체가 파트 셀렉터).</summary>
-function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
+function SCButtonColors(AVariant: TButtonVariant; AState: TControlStyleState; AEnabled: Boolean): TButtonColors;
 
 /// <summary>
 ///   <b>기본 단추</b>(Enter 를 받는 단추)의 색. <c>button.default.*</c> 토큰을 읽습니다.
@@ -122,7 +122,7 @@ function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnable
 /// <param name="AState">단추 상태(보통/호버/눌림).</param>
 /// <param name="AEnabled">활성 여부. False 면 상태와 무관하게 비활성 토큰.</param>
 /// <returns>배경·글자·테두리 색.</returns>
-function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
+function SCDefaultButtonColors(AState: TControlStyleState; AEnabled: Boolean): TButtonColors;
 
 implementation
 
@@ -214,7 +214,7 @@ begin
   end;
 end;
 
-function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
+function SCButtonColors(AVariant: TButtonVariant; AState: TControlStyleState; AEnabled: Boolean): TButtonColors;
 var
   LDelta: Integer;
 begin
@@ -345,7 +345,7 @@ begin
   end;
 end;
 
-function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
+function SCDefaultButtonColors(AState: TControlStyleState; AEnabled: Boolean): TButtonColors;
 begin
   if not AEnabled then
   begin

@@ -109,7 +109,7 @@ type
     ///   (오버레이 관용구 — SCResolveColor 참조).</param>
     class procedure PaintBackground(AD2D: TD2DCanvas; const ARect: TRect;
       AStyle: TTabStyle; AActive, AHover: Boolean;
-      const AParams: TTabShapeParams; const AOverlay: TSCStyle); static;
+      const AParams: TTabShapeParams; const AOverlay: TResolvedStyle); static;
 
     /// <summary>
     ///   기본 모양 수치를 만든다. 스타일별로 어울리는 값이 달라 여기서 한 번만 정한다.
@@ -395,7 +395,7 @@ end;
 
 class procedure TTabStyleRenderer.PaintBackground(AD2D: TD2DCanvas; const ARect: TRect;
   AStyle: TTabStyle; AActive, AHover: Boolean; const AParams: TTabShapeParams;
-  const AOverlay: TSCStyle);
+  const AOverlay: TResolvedStyle);
 begin
   case AStyle of
     tsFlat:

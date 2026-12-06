@@ -3151,16 +3151,16 @@ begin
     var DesignScope := ScOwningStyleForm(NewDesign.Surface);
     var HasDesignScope := Assigned(DesignScope);
     DesignScope := nil;
-    var InDesign := TStyleManager.Instance.Resolve('TPanel', 'brand', TSCStyleState.ssNormal,
+    var InDesign := TStyleManager.Instance.Resolve('TPanel', 'brand', TControlStyleState.ssNormal,
       NewDesign.Surface.ScopeStyleSheet, NewDesign.Surface.ScopeStyleGen).Bg;
-    var InIde := TStyleManager.Instance.Resolve('TPanel', 'brand', TSCStyleState.ssNormal).Bg;
+    var InIde := TStyleManager.Instance.Resolve('TPanel', 'brand', TControlStyleState.ssNormal).Bg;
     Check('design style sheet', HasDesignScope and (InDesign = TColor($563412)) and (InIde <> InDesign),
       NewDesign.Surface.StyleText);
     Shell.Options := OldOptions;
     Shell.Settings.ApplyOptions;
     TFile.Delete(DesignSheetFile);
     { the utility classes (Tailwind's names) every program has, in the inspector's StyleClass list too }
-    var Utility := TStyleManager.Instance.Resolve('TPanel', 'bg-blue-600 rounded-lg text-white', TSCStyleState.ssNormal);
+    var Utility := TStyleManager.Instance.Resolve('TPanel', 'bg-blue-600 rounded-lg text-white', TControlStyleState.ssNormal);
     Check('utility classes', (Utility.Bg = TColor($EB6325)) and (Utility.Radius = 8) and (Utility.Fg = TColor($FFFFFF)) and
       (Pos('.text-2xl {', SCUtilityStyleSheetCss) > 0), IntToHex(Utility.Bg, 6) + ' ' + IntToStr(Utility.Radius));
     { Find in Files: the form class's name in the project's units }

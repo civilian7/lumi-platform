@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   CSS-like 스타일 시스템 — 해석된 스타일 모델 + 값 파서.
-///   TSCStyle 레코드로 컨트롤 상태별 시각 속성을 표현하고,
+///   TResolvedStyle 레코드로 컨트롤 상태별 시각 속성을 표현하고,
 ///   SCParseColorValue / SCMergeStyle 로 CSS 캐스케이드를 지원한다.
 ///   TStyleSheet 로 CSS-like 텍스트를 파싱해 규칙 목록을 얻는다.
 /// </summary>
@@ -24,7 +24,7 @@ const
 
 type
   /// <summary>컨트롤 상태 — 스타일 우선순위 결정에 사용.</summary>
-  TSCStyleState = (
+  TControlStyleState = (
     ssNormal,
     ssHover,
     ssFocus,
@@ -38,7 +38,7 @@ type
   ///   단일 상태에 대한 해석된 스타일 값 집합.
   ///   각 필드의 '미설정' 센티넬: 색 = clNone, 정수/실수 = 음수(미설정), 문자열 = ''.
   /// </summary>
-  TSCStyle = record
+  TResolvedStyle = record
     /// <summary>배경색. clNone = 미설정.</summary>
     Bg: TColor;
     /// <summary>Bg 가 token(...) 으로 지정된 경우의 토큰 이름. '' = 미사용.</summary>
@@ -86,7 +86,7 @@ type
     /// </summary>
     PartName: string;
     /// <summary>대상 상태.</summary>
-    State: TSCStyleState;
+    State: TControlStyleState;
   end;
 
   /// <summary>셀렉터 + 스타일 값 + 소스 순서를 담는 규칙.</summary>
@@ -94,7 +94,7 @@ type
     /// <summary>셀렉터.</summary>
     Sel: TSelector;
     /// <summary>파싱된 스타일 값.</summary>
-    Style: TSCStyle;
+    Style: TResolvedStyle;
     /// <summary>소스 순서(동순위 tie-break용).</summary>
     Order: Integer;
   end;
@@ -142,7 +142,7 @@ type
   /// <summary>
   ///   CSS-like 스타일 캐스케이드 매니저. 싱글톤.
   ///   TStyleSheet 를 내부에 보유하며 셀렉터 특이도(Specificity) + 소스 순서로
-  ///   병합된 TSCStyle 을 Resolve 하고 결과를 캐싱한다.
+  ///   병합된 TResolvedStyle 을 Resolve 하고 결과를 캐싱한다.
   /// </summary>
   TStyleManager = class
   strict private
@@ -174,7 +174,7 @@ type
     /// <summary>현재 적용된 프리셋 이름(빈 문자열 = 없음). 선택 UI 가 표시에 쓴다.</summary>
     FActivePreset: string;
     FSheet: TStyleSheet;
-    FCache: TDictionary<string, TSCStyle>;
+    FCache: TDictionary<string, TResolvedStyle>;
     /// <summary>
     ///   ResolveCore 가 마지막으로 FCache 를 비웠을 때 관측한 ThemeGeneration.
     ///   FCache 키에 ThemeGeneration 이 들어가 있어 테마를 바꿀 때마다 이전 세대 항목이
@@ -212,13 +212,13 @@ type
     ///   주어진 시트의 매칭 규칙(normal + 상태)을 특이도+Order 순으로 ABase 에 병합한다.
     ///   전역 시트와 폼 스코프 시트 양쪽에서 재사용된다.
     /// </summary>
-    procedure MergeSheetInto(var ABase: TSCStyle; ASheet: TStyleSheet; const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TSCStyleState; const APart: string);
+    procedure MergeSheetInto(var ABase: TResolvedStyle; ASheet: TStyleSheet; const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TControlStyleState; const APart: string);
     /// <summary>
     ///   Resolve 의 공통 코어. 조상 타입명 배열을 받아 전역+스코프 시트를 캐스케이드 병합한다.
     ///   캐시 키는 타입명 배열을 '&gt;' 로 조인해 문자열 경로(단일명)와 충돌하지 않게 하고,
     ///   부분 이름(APart)도 별도 구획으로 포함해 부분끼리·부분과 클래스 이름이 겹쳐도 충돌하지 않는다.
     /// </summary>
-    function ResolveCore(const ATypeNames: TArray<string>; const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+    function ResolveCore(const ATypeNames: TArray<string>; const AClasses: string; AState: TControlStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TResolvedStyle;
   public
     /// <summary>
     ///   디자인타임 WYSIWYG 용 전역 스타일시트 경로(class var).
@@ -289,8 +289,8 @@ type
     /// <param name="AScopeSheet">폼-로컬 스타일시트(폼 우선 캐스케이드). nil 이면 전역만.</param>
     /// <param name="AScopeGen">폼 시트 세대 카운터(캐시 키 분리용).</param>
     /// <param name="APart">부분(part) 이름. '' 이면 컨트롤 프레임 자체(부분 없는 규칙만 매칭).</param>
-    /// <returns>캐스케이드 병합된 TSCStyle.</returns>
-    function Resolve(const ATypeName, AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
+    /// <returns>캐스케이드 병합된 TResolvedStyle.</returns>
+    function Resolve(const ATypeName, AClasses: string; AState: TControlStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TResolvedStyle; overload;
     /// <summary>
     ///   클래스 기반(is-a) 캐스케이드 병합 스타일을 반환. AClass 의 조상 체인 전체를
     ///   타입 셀렉터 매칭에 사용해 부모 타입 셀렉터(예: TButton)가 서브클래스에도 적용된다.
@@ -302,8 +302,8 @@ type
     /// <param name="AScopeSheet">폼-로컬 스타일시트(폼 우선 캐스케이드). nil 이면 전역만.</param>
     /// <param name="AScopeGen">폼 시트 세대 카운터(캐시 키 분리용).</param>
     /// <param name="APart">부분(part) 이름. '' 이면 컨트롤 프레임 자체(부분 없는 규칙만 매칭).</param>
-    /// <returns>캐스케이드 병합된 TSCStyle.</returns>
-    function Resolve(AClass: TClass; const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
+    /// <returns>캐스케이드 병합된 TResolvedStyle.</returns>
+    function Resolve(AClass: TClass; const AClasses: string; AState: TControlStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TResolvedStyle; overload;
 
     /// <summary>
     ///   이름 붙은 룩앤필 프리셋을 등록한다. 앱이 자기 프리셋을 추가할 수 있다.
@@ -358,7 +358,7 @@ type
 function ScOwningStyleForm(AControl: TControl): IStyleScope;
 
 /// <summary>모든 필드가 미설정인 빈 스타일을 반환한다.</summary>
-function SCEmptyStyle: TSCStyle;
+function SCEmptyStyle: TResolvedStyle;
 
 /// <summary>
 ///   유틸리티 클래스 시트의 CSS 텍스트(Tailwind 이름·팔레트, SC 가 그리는 속성만).
@@ -426,7 +426,7 @@ function SCParseColorValue(const AValue: string; out AColor: TColor): Boolean;
 /// </summary>
 /// <param name="ABase">기반 스타일(병합 대상). 인라인 수정됨.</param>
 /// <param name="AOver">덮어쓸 스타일.</param>
-procedure SCMergeStyle(var ABase: TSCStyle; const AOver: TSCStyle);
+procedure SCMergeStyle(var ABase: TResolvedStyle; const AOver: TResolvedStyle);
 
 resourcestring
   SStylePartAlphaUnsupportedFormat = 'Vcl.Style: 부분 알파 미지원, 불투명 처리 "%s"';
@@ -763,7 +763,7 @@ end;
 // SCEmptyStyle
 // ---------------------------------------------------------------------------
 
-function SCEmptyStyle: TSCStyle;
+function SCEmptyStyle: TResolvedStyle;
 begin
   Result.Bg := clNone;
   Result.BgToken := '';
@@ -974,7 +974,7 @@ end;
 // SCMergeStyle
 // ---------------------------------------------------------------------------
 
-procedure SCMergeStyle(var ABase: TSCStyle; const AOver: TSCStyle);
+procedure SCMergeStyle(var ABase: TResolvedStyle; const AOver: TResolvedStyle);
 begin
   { 색 4필드는 리터럴 색과 token() 참조가 서로 배타적이다. 나중에 지정된 쪽이
     이겨야 하므로, 한쪽을 채우면 같은 필드의 반대쪽은 지운다(색↔토큰 양방향). }
@@ -1111,7 +1111,7 @@ end;
 
 // 선언 블록 문자열을 파싱해 AStyle 에 반영한다.
 // 속성을 알 수 없거나 값 변환에 실패하면 Warn 후 skip.
-procedure ParseDeclarations(const ADecl: string; var AStyle: TSCStyle);
+procedure ParseDeclarations(const ADecl: string; var AStyle: TResolvedStyle);
 begin
   var LParts := ADecl.Split([';']);
 
@@ -1479,7 +1479,7 @@ begin
   end;
 
   // 상태 해석
-  var LState: TSCStyleState;
+  var LState: TControlStyleState;
 
   if LStateStr = '' then
   begin
@@ -1741,7 +1741,7 @@ begin
   FUtilitySheet.Parse(SCUtilitySheet);
 
   FSheet := TStyleSheet.Create;
-  FCache := TDictionary<string, TSCStyle>.Create;
+  FCache := TDictionary<string, TResolvedStyle>.Create;
 end;
 
 destructor TStyleManager.Destroy;
@@ -2076,8 +2076,8 @@ begin
   Result := string.Join(' ', LTokens);
 end;
 
-procedure TStyleManager.MergeSheetInto(var ABase: TSCStyle; ASheet: TStyleSheet;
-  const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TSCStyleState; const APart: string);
+procedure TStyleManager.MergeSheetInto(var ABase: TResolvedStyle; ASheet: TStyleSheet;
+  const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TControlStyleState; const APart: string);
 begin
   if ASheet = nil then
   begin
@@ -2160,8 +2160,8 @@ begin
 end;
 
 function TStyleManager.ResolveCore(const ATypeNames: TArray<string>;
-  const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet;
-  AScopeGen: Integer; const APart: string): TSCStyle;
+  const AClasses: string; AState: TControlStyleState; AScopeSheet: TStyleSheet;
+  AScopeGen: Integer; const APart: string): TResolvedStyle;
 begin
   { FCache 키에 ThemeGeneration 이 들어가므로, 테마를 전환할 때마다 이전 세대로 만든
     항목은 다시는 조회되지 않는데 지금까지는 LoadFromText/ApplyPreset(FSheetGen 변경)
@@ -2255,14 +2255,14 @@ begin
 end;
 
 function TStyleManager.Resolve(const ATypeName, AClasses: string;
-  AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+  AState: TControlStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TResolvedStyle;
 begin
   // 문자열 오버로드 = 정확매칭(단일 원소 배열) — 기존 호출/테스트 호환.
   Result := ResolveCore([ATypeName], AClasses, AState, AScopeSheet, AScopeGen, APart);
 end;
 
 function TStyleManager.Resolve(AClass: TClass; const AClasses: string;
-  AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+  AState: TControlStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TResolvedStyle;
 begin
   // 클래스 오버로드 = is-a 매칭(조상 체인 전체).
   Result := ResolveCore(BuildAncestorNames(AClass), AClasses, AState, AScopeSheet, AScopeGen, APart);

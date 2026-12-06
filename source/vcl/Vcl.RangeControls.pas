@@ -1787,11 +1787,11 @@ begin
 end;
 
 { 슬라이더의 상태 판정 — 드래그 > 포커스 > 비활성 > 일반.
-  주의: <b>유닛 함수로 둔다</b>: TSCStyleState 는 Vcl.Style 소속인데 이 유닛은 그것을
+  주의: <b>유닛 함수로 둔다</b>: TControlStyleState 는 Vcl.Style 소속인데 이 유닛은 그것을
   implementation 에서만 uses 한다. 클래스 메서드로 두면 선언부(interface)에서
   타입이 보이지 않아 E2003 이 난다. 판정을 한 곳에 모으는 목적에는 이걸로 충분하다. }
 function SliderStateOf(const AEnabled, ADragging, AFocused: Boolean;
-  const AHover: Boolean = False): TSCStyleState;
+  const AHover: Boolean = False): TControlStyleState;
 begin
   Result := ssNormal;
   if not AEnabled then
@@ -2276,7 +2276,7 @@ var
   LTrackY, LTrackW: Integer;
 
   { 상태별 강조 세기 — 헤일로·링의 알파에 곱한다. 전환 중에는 두 상태 사이를 오간다. }
-  function EmphasisOf(AState: TSCStyleState): Single;
+  function EmphasisOf(AState: TControlStyleState): Single;
   begin
     if AState in [ssFocus, ssPressed] then
     begin

@@ -541,7 +541,7 @@ type
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     /// <summary>썸·트랙·아이콘 색을 프로퍼티 → 스타일 → 테마 순으로 정한다.</summary>
-    procedure ResolveColors(AState: TSCStyleState; out ATrack, AThumb, AGlyph: TColor);
+    procedure ResolveColors(AState: TControlStyleState; out ATrack, AThumb, AGlyph: TColor);
     /// <summary>모양에 맞는 모서리 반지름(device px). 캡슐은 높이의 절반.</summary>
     function  ShapeRadius(AShape: TSwitchTrackShape; AHeight: Integer): Integer;
     /// <summary>썸을 현재 <see cref="FThumbPos"/> 자리에 그린다.</summary>
@@ -2852,7 +2852,7 @@ begin
   end;
 end;
 
-procedure TSwitch.ResolveColors(AState: TSCStyleState; out ATrack, AThumb, AGlyph: TColor);
+procedure TSwitch.ResolveColors(AState: TControlStyleState; out ATrack, AThumb, AGlyph: TColor);
 begin
   { 트랙: OFF=border.strong(또렷한 회색), ON=accent, 비활성=border.
     주의: 프로퍼티로 지정한 색이 있으면 그쪽이 이긴다(프로퍼티 > 시트 > 테마). }

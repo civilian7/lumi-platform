@@ -54,7 +54,7 @@ type
   protected
     /// <summary>UIA Name 후보로 쓰이는 버튼 캡션. 캡션을 갖는 파생이 override 한다(기본 빈 문자열).</summary>
     function  ButtonCaption: string; virtual;
-    function  ButtonState: TSCStyleState;
+    function  ButtonState: TControlStyleState;
     procedure DoClick; virtual;
     /// <summary>지금 "눌린" 모습으로 그려야 하는가. 기본은 마우스로 누르고 있는 동안만.</summary>
     /// <remarks>
@@ -135,7 +135,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure SetSize(AValue: TButtonSize);
   protected
-    function  ButtonState: TSCStyleState;
+    function  ButtonState: TControlStyleState;
     procedure ApplySizeMetrics; virtual;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DoClick; virtual;
@@ -1166,14 +1166,14 @@ const
 { ---- Helpers ---- }
 
 /// <summary>상태 하나에 해당하는 버튼 배경색(전환 애니메이션이 이전 상태 색을 얻을 때 쓴다).</summary>
-function BtnBgColorForState(AState: TSCStyleState): TColor; forward;
+function BtnBgColorForState(AState: TControlStyleState): TColor; forward;
 
 /// <summary>상태별 눌림/호버 오버레이 세기(0=없음). 전환 중에는 이 값을 보간한다.</summary>
 /// <remarks>
 ///   주의: <b>색뿐 아니라 이 세기도 함께 흘러야</b> 부드럽다. 색만 섞으면 오버레이가 뚝 나타났다
 ///   사라져 전환이 반쯤만 되는 느낌이 된다.
 /// </remarks>
-function BtnOverlayAlpha(AState: TSCStyleState): Single;
+function BtnOverlayAlpha(AState: TControlStyleState): Single;
 begin
   case AState of
     ssPressed:
@@ -1189,7 +1189,7 @@ begin
   end;
 end;
 
-function ResolveButtonState(AEnabled, APressed, AHot: Boolean): TSCStyleState;
+function ResolveButtonState(AEnabled, APressed, AHot: Boolean): TControlStyleState;
 begin
   if not AEnabled then
   begin
@@ -1237,7 +1237,7 @@ begin
     Result := Theme('text');
 end;
 
-function BtnBgColorForState(AState: TSCStyleState): TColor;
+function BtnBgColorForState(AState: TControlStyleState): TColor;
 begin
   Result := BtnBgColor(AState = ssHover, AState = ssPressed, AState <> ssDisabled);
 end;
@@ -3759,7 +3759,7 @@ begin
   Result := '';
 end;
 
-function TFlatButton.ButtonState: TSCStyleState;
+function TFlatButton.ButtonState: TControlStyleState;
 begin
   Result := ResolveButtonState(Enabled, Pressed, FHot);
 end;
@@ -4091,7 +4091,7 @@ begin
   end;
 end;
 
-function TButtonControl.ButtonState: TSCStyleState;
+function TButtonControl.ButtonState: TControlStyleState;
 begin
   Result := ResolveButtonState(Enabled, FPressed, FHot);
 end;

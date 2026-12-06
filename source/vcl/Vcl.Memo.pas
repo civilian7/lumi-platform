@@ -27,7 +27,7 @@ uses
   Vcl.Direct2D,
   Vcl.EditMenu,
   Vcl.ScrollControl,
-  Vcl.Style,          { TSCStyleState — ImeHighlightColor 의 인자 }
+  Vcl.Style,          { TControlStyleState — ImeHighlightColor 의 인자 }
   Vcl.Themes,
   Vcl.EditTarget,     { IEditTarget }
   Vcl.UIAProvider,
@@ -178,7 +178,7 @@ type
     /// <param name="AState">지금 상태(비활성·포커스·일반).</param>
     /// <param name="ABg">바탕색 — 강조색이 이것과 같아지면 테마로 되돌린다.</param>
     /// <returns>강조색.</returns>
-    function  ImeHighlightColor(AState: TSCStyleState; ABg: TColor): TColor;
+    function  ImeHighlightColor(AState: TControlStyleState; ABg: TColor): TColor;
     /// <summary>조합 중인 IME 글자를 캐럿 자리에 그린다(배경 강조 + 글자 + 밑줄).</summary>
     /// <param name="ALineTop">그 행의 위쪽 Y.</param>
     /// <param name="ATextY">글자를 놓을 Y — 본문과 같은 줄이어야 한다.</param>
@@ -2208,7 +2208,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-function TMemo.ImeHighlightColor(AState: TSCStyleState; ABg: TColor): TColor;
+function TMemo.ImeHighlightColor(AState: TControlStyleState; ABg: TColor): TColor;
 begin
   SCResolveColor(ResolvedPartStyle('selection', AState).Bg, Theme('input.border.focus'), Result);
 

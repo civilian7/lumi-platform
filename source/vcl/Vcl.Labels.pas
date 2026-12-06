@@ -704,7 +704,7 @@ begin
   Result := True;
 end;
 
-function LinkColorForState(AState: TSCStyleState): TColor;
+function LinkColorForState(AState: TControlStyleState): TColor;
 begin
   if AState = ssHover then
   begin

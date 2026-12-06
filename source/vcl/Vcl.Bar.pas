@@ -817,7 +817,7 @@ type
     /// <param name="APart">부분 이름(예: 'item'·'separator'). CSS `::part` 표기의 part 이름.</param>
     /// <param name="AState">조회할 상태(Normal/Hover/Pressed/Checked/Disabled).</param>
     /// <returns>캐스케이드 병합된 스타일. 매칭 규칙이 없으면 미설정 센티넬로 채워집니다.</returns>
-    function PartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+    function PartStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 
     /// <summary>
     ///   지정한 종류(전경/배경)의 색상 선택기 버튼 색상을 설정합니다.
@@ -3405,7 +3405,7 @@ end;
 { 바 아이템 상태 집합을 캐스케이드 조회용 단일 상태로 매핑한다. SCBarSegmentColors 와
   같은 우선순위(Disabled > Pressed > Checked > Hot > 기본)를 그대로 따른다 — 두 함수가
   다른 우선순위를 쓰면 배경색은 pressed 인데 오버레이 조회는 checked 로 어긋날 수 있다. }
-function SCBarItemStyleState(const AState: TBarItemStates): TSCStyleState;
+function SCBarItemStyleState(const AState: TBarItemStates): TControlStyleState;
 begin
   if bisDisabled in AState then
   begin
@@ -5264,7 +5264,7 @@ begin
   Result := LSum;
 end;
 
-function TToolBar.PartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+function TToolBar.PartStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 begin
   Result := ResolvedPartStyle(APart, AState);
 end;

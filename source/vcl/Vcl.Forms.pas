@@ -194,7 +194,7 @@ type
     ///   StyleClass + 상태로 해석된 스타일을 반환합니다. 미설정 필드는 호출부가
     ///   SCPickColor/SCPickInt 등으로 기존 Theme 값으로 폴백합니다.
     /// </summary>
-    function  ResolvedStyle(AState: TSCStyleState = ssNormal): TSCStyle;
+    function  ResolvedStyle(AState: TControlStyleState = ssNormal): TResolvedStyle;
     /// <summary>
     ///   폼 프레임 자체가 아니라 그 안의 하위 요소(부분)를 대상으로 캐스케이드를 해석합니다
     ///   (예: <c>TDialog::caption</c> — OS 네이티브 캡션바 색). 컨트롤 쪽
@@ -203,7 +203,7 @@ type
     /// </summary>
     /// <param name="APart">부분 이름(예: 'caption').</param>
     /// <param name="AState">대상 상태.</param>
-    function  ResolvedPartStyle(const APart: string; AState: TSCStyleState = ssNormal): TSCStyle;
+    function  ResolvedPartStyle(const APart: string; AState: TControlStyleState = ssNormal): TResolvedStyle;
     procedure ThemeChanged;
     /// <summary>캡션바 영역을 다시 그리도록 요청합니다. 기본은 no-op.</summary>
     procedure InvalidateCaptionBar; virtual;
@@ -2023,7 +2023,7 @@ begin
   FGroupName := AValue;
 end;
 
-function TCustomForm.ResolvedStyle(AState: TSCStyleState): TSCStyle;
+function TCustomForm.ResolvedStyle(AState: TControlStyleState): TResolvedStyle;
 begin
   // 디자인 시점이면 전역 디자인 스타일시트를 1회 로드(디자이너 WYSIWYG).
   // 런타임에는 호출되지 않아 회귀가 없다.
@@ -2037,7 +2037,7 @@ begin
     FScopeSheet, FScopeStyleGen);
 end;
 
-function TCustomForm.ResolvedPartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+function TCustomForm.ResolvedPartStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 begin
   // 디자인 시점 1회 로드 — ResolvedStyle 과 동일 이유(위 참조).
   if csDesigning in ComponentState then

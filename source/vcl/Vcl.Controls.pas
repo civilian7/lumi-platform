@@ -407,14 +407,14 @@ type
     FStateAnim: TAnimHandle;
     FStateBlend: Single;
     FStyleClass: string;
-    FPrevVisualState: TSCStyleState;
-    FVisualState: TSCStyleState;
+    FPrevVisualState: TControlStyleState;
+    FVisualState: TControlStyleState;
 
     { ResolvedStyle/ResolvedPartStyle 결과 캐시 — 키 = '상태|부분'.
       TStyleManager.Resolve 는 호출마다 문자열 키를 만들어 딕셔너리를 조회하는데,
       Paint 에서 여러 번 부르면 그 비용이 반복된다. 무효화는 스탬프(테마 세대·앱 시트
       세대·폼 스코프 시트·스코프 세대·StyleClass) 비교로 판정 — CachedResolvedStyle 참조. }
-    FStyleCache: TDictionary<string, TSCStyle>;
+    FStyleCache: TDictionary<string, TResolvedStyle>;
     FStyleCacheThemeGen: Integer;
     FStyleCacheSheetGen: Integer;
     FStyleCacheScopeSheet: TStyleSheet;
@@ -432,7 +432,7 @@ type
     FOnBeforePaint: TPaintEvent;
     FOnAfterPaint: TPaintEvent;
 
-    function  CachedResolvedStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+    function  CachedResolvedStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
     function  EnsureStyleCacheFresh(out AScopeSheet: TStyleSheet; out AScopeGen: Integer): Boolean;
     function  GetHotPart: Integer;
     function  GetKeyBindings: TKeyBindings;
@@ -757,14 +757,14 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     /// <summary>
     ///   컨트롤 자신이 아니라 내부 "부분"(part) — 예: 그리드 라인, 캡션 스트립 —
-    ///   에 대해 StyleClass + 상태로 해석된 스타일을 반환합니다. `TSCStyle` 레코드를
+    ///   에 대해 StyleClass + 상태로 해석된 스타일을 반환합니다. `TResolvedStyle` 레코드를
     ///   그대로 재사용하며, 부분마다 새 필드를 늘리지 않습니다.
     ///   시트에서 `TypeName::APart` 셀렉터(예: 'TGrid::line')로 지정합니다.
     /// </summary>
     /// <param name="APart">부분 이름(예: 'line'·'header'·'bar'). CSS `::part` 표기의 part 이름에 해당.</param>
     /// <param name="AState">조회할 컨트롤 상태(Normal/Hover/Focus/Pressed/Disabled).</param>
-    /// <returns>캐스케이드 병합된 TSCStyle. 매칭 규칙이 없으면 미설정 센티넬로 채워진 스타일을 반환합니다.</returns>
-    function  ResolvedPartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+    /// <returns>캐스케이드 병합된 TResolvedStyle. 매칭 규칙이 없으면 미설정 센티넬로 채워진 스타일을 반환합니다.</returns>
+    function  ResolvedPartStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 
     /// <summary>
     ///   시각 상태가 바뀌었음을 알립니다 — 색이 <b>서서히</b> 넘어가도록 전환을 시작합니다.
@@ -780,7 +780,7 @@ type
     ///   <para>주의: 디자인타임과 <see cref="AnimateStateChanges"/>=False 에서는 전환 없이
     ///   즉시 새 상태로 간다.</para>
     /// </remarks>
-    procedure ChangeVisualState(ANewState: TSCStyleState);
+    procedure ChangeVisualState(ANewState: TControlStyleState);
 
     /// <summary>
     ///   전환을 반영한 파트 스타일을 돌려줍니다(색만 섞습니다).
@@ -793,7 +793,7 @@ type
     ///   주의: <b>미설정(clNone)은 섞지 않는다</b> — clNone 은 색이 아니라 "지정하지 않음"이라,
     ///   섞으면 검정으로 흘러간다. 한쪽이라도 미설정이면 현재 값을 그대로 쓴다.
     /// </remarks>
-    function  BlendedPartStyle(const APart: string): TSCStyle;
+    function  BlendedPartStyle(const APart: string): TResolvedStyle;
 
     /// <summary>
     ///   전환을 반영한 본체 스타일을 돌려줍니다(색만 섞습니다).
@@ -808,7 +808,7 @@ type
     ///   그리는 중이라면, 이전 hover 색과 섞어 봐야 엉뚱한 색이 나온다. 그래서 Paint 가
     ///   고른 상태를 그대로 넘기면 알아서 판단한다.
     /// </remarks>
-    function  BlendedStyle(AState: TSCStyleState): TSCStyle;
+    function  BlendedStyle(AState: TControlStyleState): TResolvedStyle;
 
     /// <summary>전환을 반영해 두 색을 섞습니다(직접 색을 다루는 Paint 용).</summary>
     /// <param name="AFrom">이전 상태의 색.</param>
@@ -816,9 +816,9 @@ type
     function  BlendStateColor(AFrom, ATo: TColor): TColor;
 
     /// <summary>지금 목표로 하는 시각 상태.</summary>
-    property VisualState: TSCStyleState read FVisualState;
+    property VisualState: TControlStyleState read FVisualState;
     /// <summary>전환 전 상태. 전환이 끝나면 의미가 없습니다.</summary>
-    property PrevVisualState: TSCStyleState read FPrevVisualState;
+    property PrevVisualState: TControlStyleState read FPrevVisualState;
     /// <summary>전환 진행률(0..1). 1 이면 전환이 끝났습니다.</summary>
     property StateBlend: Single read FStateBlend;
 
@@ -853,7 +853,7 @@ type
     ///   <c>VisualTransition</c> 이 상태쌍별 시간을 두는 것과 같은 자리다.
     ///   주의: 부분(항목·탭) 전환도 이 함수를 거친다(hover 축으로 매핑해 부른다).</para>
     /// </remarks>
-    function  StateTransitionMs(AFrom, ATo: TSCStyleState): Integer; virtual;
+    function  StateTransitionMs(AFrom, ATo: TControlStyleState): Integer; virtual;
 
     procedure ChangeHotPart(APart: Integer);
 
@@ -887,7 +887,7 @@ type
     ///   hover 사이를 <see cref="PartHoverAlpha"/> 만큼 오간다 — 들어오는 쪽은 차오르고
     ///   나가는 쪽은 빠지므로, 목록을 훑을 때 지나온 항목이 뒤따라 식는다.
     /// </remarks>
-    function  HotPartStyle(const APart: string; APartId: Integer; ASelected: Boolean): TSCStyle;
+    function  HotPartStyle(const APart: string; APartId: Integer; ASelected: Boolean): TResolvedStyle;
 
     /// <summary>지금 hot 인 부분의 ID. 아무 것도 hot 이 아니면 <see cref="SCNoPart"/>.</summary>
     property HotPart: Integer read GetHotPart;
@@ -907,7 +907,7 @@ type
     ///   스타일이 폰트를 전혀 지정하지 않으면 아무 동작도 하지 않습니다(기존 폰트 유지).
     /// </summary>
     /// <param name="AStyle">호출부가 ResolvedStyle 로 1회 해석해 넘긴 스타일.</param>
-    procedure StyleApplyFont(const AStyle: TSCStyle);
+    procedure StyleApplyFont(const AStyle: TResolvedStyle);
     /// <summary>
     ///   스타일 테두리(색/두께/모서리)를 그립니다. 색이 투명이면 그리지 않습니다.
     ///   미설정 색/두께/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -917,7 +917,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 테두리 색.</param>
     /// <param name="ADefWidth">스타일 미설정 시 사용할 기본 두께.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
+    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TResolvedStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
     /// <summary>
     ///   스타일 배경(색/모서리)으로 박스를 채웁니다. 색이 투명이면 채우지 않습니다.
     ///   미설정 색/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -926,7 +926,7 @@ type
     /// <param name="AStyle">해석된 스타일.</param>
     /// <param name="ADefBg">스타일 미설정 시 사용할 기본 배경색.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleFillBox(const ARect: TRect; const AStyle: TSCStyle; ADefBg: TColor; ADefRadius: Integer = 0);
+    procedure StyleFillBox(const ARect: TRect; const AStyle: TResolvedStyle; ADefBg: TColor; ADefRadius: Integer = 0);
     /// <summary>
     ///   이 컨트롤이 <b>실제로 칠하는</b> 배경색. 자식이 <see cref="ParentBgColor"/> 로 조회한다.
     /// </summary>
@@ -977,7 +977,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 텍스트 색.</param>
     /// <param name="ADraw">그려야 하면 True, 투명이면 False.</param>
     /// <returns>사용할 텍스트 색(ADraw=False 면 무의미).</returns>
-    function  StyleTextColor(const AStyle: TSCStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
+    function  StyleTextColor(const AStyle: TResolvedStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
     /// <summary>
     ///   테마 변경 시 호출됩니다. 서브클래스에서 색상을 업데이트하세요.
     /// </summary>
@@ -1050,8 +1050,8 @@ type
     ///   StyleClass + 상태로 해석된 스타일(미설정 필드는 호출부가 Theme 폴백).
     /// </summary>
     /// <param name="AState">조회할 컨트롤 상태(Normal/Hover/Focus/Pressed/Disabled).</param>
-    /// <returns>캐스케이드 병합된 TSCStyle. 매칭 규칙이 없으면 미설정 센티넬로 채워진 스타일을 반환합니다.</returns>
-    function  ResolvedStyle(AState: TSCStyleState): TSCStyle;
+    /// <returns>캐스케이드 병합된 TResolvedStyle. 매칭 규칙이 없으면 미설정 센티넬로 채워진 스타일을 반환합니다.</returns>
+    function  ResolvedStyle(AState: TControlStyleState): TResolvedStyle;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -1529,14 +1529,14 @@ type
     { ResolvedStyle 결과 캐시 — 키 = 상태. TCustomControl.FStyleCache 와 같은 이유·
       같은 무효화 규칙(CachedResolvedStyle 참조). 이 클래스엔 ResolvedPartStyle 이 없어
       부분(part) 구획은 필요 없다. }
-    FStyleCache: TDictionary<TSCStyleState, TSCStyle>;
+    FStyleCache: TDictionary<TControlStyleState, TResolvedStyle>;
     FStyleCacheThemeGen: Integer;
     FStyleCacheSheetGen: Integer;
     FStyleCacheScopeSheet: TStyleSheet;
     FStyleCacheScopeGen: Integer;
     FStyleCacheStyleClass: string;
 
-    function  CachedResolvedStyle(AState: TSCStyleState): TSCStyle;
+    function  CachedResolvedStyle(AState: TControlStyleState): TResolvedStyle;
     procedure SetStyleClass(const AValue: string);
     procedure SetTransparent(const AValue: Boolean);
     procedure SetUseTheme(const AValue: Boolean);
@@ -1635,14 +1635,14 @@ type
     ///   StyleClass + 상태로 해석된 스타일(미설정 필드는 호출부가 Theme 폴백).
     /// </summary>
     /// <param name="AState">조회할 컨트롤 상태.</param>
-    /// <returns>캐스케이드 병합된 TSCStyle.</returns>
-    function  ResolvedStyle(AState: TSCStyleState): TSCStyle;
+    /// <returns>캐스케이드 병합된 TResolvedStyle.</returns>
+    function  ResolvedStyle(AState: TControlStyleState): TResolvedStyle;
     /// <summary>
     ///   스타일 폰트(이름/크기/Bold/Italic)를 D2D 캔버스에 적용합니다.
     ///   스타일이 폰트를 전혀 지정하지 않으면 아무 동작도 하지 않습니다(기존 폰트 유지).
     /// </summary>
     /// <param name="AStyle">호출부가 ResolvedStyle 로 1회 해석해 넘긴 스타일.</param>
-    procedure StyleApplyFont(const AStyle: TSCStyle);
+    procedure StyleApplyFont(const AStyle: TResolvedStyle);
     /// <summary>
     ///   스타일 테두리(색/두께/모서리)를 그립니다. 색이 투명이면 그리지 않습니다.
     ///   미설정 색/두께/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -1652,7 +1652,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 테두리 색.</param>
     /// <param name="ADefWidth">스타일 미설정 시 사용할 기본 두께.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
+    procedure StyleDrawBorder(const ARect: TRect; const AStyle: TResolvedStyle; ADefColor: TColor; ADefWidth: Single = 1.0; ADefRadius: Integer = 0; ABorderStyle: TBorderLineStyle = blsSolid);
     /// <summary>
     ///   스타일 배경(색/모서리)으로 박스를 채웁니다. 색이 투명이면 채우지 않습니다.
     ///   미설정 색/모서리는 ADef* 폴백으로 기존 Theme 렌더와 동일하게 유지합니다.
@@ -1661,7 +1661,7 @@ type
     /// <param name="AStyle">해석된 스타일.</param>
     /// <param name="ADefBg">스타일 미설정 시 사용할 기본 배경색.</param>
     /// <param name="ADefRadius">스타일 미설정 시 사용할 기본 모서리 반지름.</param>
-    procedure StyleFillBox(const ARect: TRect; const AStyle: TSCStyle; ADefBg: TColor; ADefRadius: Integer = 0);
+    procedure StyleFillBox(const ARect: TRect; const AStyle: TResolvedStyle; ADefBg: TColor; ADefRadius: Integer = 0);
     /// <summary>
     ///   이 컨트롤이 <b>실제로 칠하는</b> 배경색. 자식이 <see cref="ParentBgColor"/> 로 조회한다.
     /// </summary>
@@ -1686,7 +1686,7 @@ type
     /// <param name="ADefColor">스타일 미설정 시 사용할 기본 텍스트 색.</param>
     /// <param name="ADraw">그려야 하면 True, 투명이면 False.</param>
     /// <returns>사용할 텍스트 색(ADraw=False 면 무의미).</returns>
-    function  StyleTextColor(const AStyle: TSCStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
+    function  StyleTextColor(const AStyle: TResolvedStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
     procedure ThemeChanged; virtual;
 
     /// <summary>
@@ -1840,7 +1840,7 @@ type
     /// <summary>유효 보더 두께(px, DPI 스케일). 자식 인셋(AdjustClientRect)용.</summary>
     function  BorderThickness: Integer; virtual;
     /// <summary>Border 를 ClientRect 에 그린다. 스타일시트+테마 캐스케이드(StyleDrawBorder 재사용). 하위 override 가능.</summary>
-    procedure DrawBorder(AState: TSCStyleState = ssNormal); virtual;
+    procedure DrawBorder(AState: TControlStyleState = ssNormal); virtual;
     /// <summary>
     ///   <see cref="BorderEdges"/> 에 지정된 가장자리만 직선으로 그린다(모서리 반경 무관).
     ///   색·두께는 <b>이미 해석된 값</b>을 받는다 — 스타일시트 캐스케이드가 필요한 하위
@@ -1906,7 +1906,7 @@ type
     procedure SetBorder(const AValue: TBorder);
   strict protected
     /// <summary>Border 를 ClientRect 에 그린다. 스타일시트+테마 캐스케이드. 하위 override 가능.</summary>
-    procedure DrawBorder(AState: TSCStyleState = ssNormal); virtual;
+    procedure DrawBorder(AState: TControlStyleState = ssNormal); virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -3529,7 +3529,7 @@ begin
     ②<c>ChangeScale</c> 이 이 필드를 재계산하지 않아 <b>DPI 가 바뀌어도 그대로</b>다. }
   FMinWidth := 80;
   FMinHeight := 40;
-  FStyleCache := TDictionary<string, TSCStyle>.Create;
+  FStyleCache := TDictionary<string, TResolvedStyle>.Create;
   RegisterThemeObserver(Self);
 end;
 
@@ -4695,7 +4695,7 @@ end;
   두면 Theme(...) 폴백까지 가지 않는다. 컨트롤마다 손대지 않고 한 곳에서 끝난다.
   주의: 캐시에 넣기 전이 아니라 <b>돌려주기 직전</b>에 메운다 — Color/Font.Color 는 실행 중에
   바뀔 수 있는데, 캐시에 구워 두면 그 변경이 반영되지 않는다. }
-procedure SCApplyNoTheme(var AStyle: TSCStyle; AUseTheme: Boolean; ABg, AFg: TColor);
+procedure SCApplyNoTheme(var AStyle: TResolvedStyle; AUseTheme: Boolean; ABg, AFg: TColor);
 begin
   if AUseTheme then
   begin
@@ -4713,7 +4713,7 @@ begin
   end;
 end;
 
-function TCustomControl.CachedResolvedStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+function TCustomControl.CachedResolvedStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 begin
   // 디자인 시점이면 전역 디자인 스타일시트를 1회 로드(디자이너 WYSIWYG).
   // 런타임에는 호출되지 않아 회귀가 없다.
@@ -4760,17 +4760,17 @@ begin
   Invalidate;
 end;
 
-function TCustomControl.ResolvedStyle(AState: TSCStyleState): TSCStyle;
+function TCustomControl.ResolvedStyle(AState: TControlStyleState): TResolvedStyle;
 begin
   Result := CachedResolvedStyle('', AState);
 end;
 
-function TCustomControl.ResolvedPartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+function TCustomControl.ResolvedPartStyle(const APart: string; AState: TControlStyleState): TResolvedStyle;
 begin
   Result := CachedResolvedStyle(APart, AState);
 end;
 
-procedure TCustomControl.ChangeVisualState(ANewState: TSCStyleState);
+procedure TCustomControl.ChangeVisualState(ANewState: TControlStyleState);
 begin
   if ANewState = FVisualState then
   begin
@@ -4806,7 +4806,7 @@ begin
     end);
 end;
 
-function TCustomControl.StateTransitionMs(AFrom, ATo: TSCStyleState): Integer;
+function TCustomControl.StateTransitionMs(AFrom, ATo: TControlStyleState): Integer;
 begin
   { 빠져나오는 길만 따로 둘 수 있다 — 들어올 때는 즉각, 나갈 때는 여운. }
   if (ATo = ssNormal) and (SCStateTransitionOutMs >= 0) then
@@ -4889,7 +4889,7 @@ begin
   Result := SCLerpColor(AFrom, ATo, FStateBlend);
 end;
 
-function TCustomControl.BlendedPartStyle(const APart: string): TSCStyle;
+function TCustomControl.BlendedPartStyle(const APart: string): TResolvedStyle;
 begin
   Result := ResolvedPartStyle(APart, FVisualState);
 
@@ -4906,7 +4906,7 @@ begin
 end;
 
 function TCustomControl.HotPartStyle(const APart: string; APartId: Integer;
-  ASelected: Boolean): TSCStyle;
+  ASelected: Boolean): TResolvedStyle;
 begin
   if ASelected then
   begin
@@ -4953,7 +4953,7 @@ begin
   Result := 0;
 end;
 
-function TCustomControl.BlendedStyle(AState: TSCStyleState): TSCStyle;
+function TCustomControl.BlendedStyle(AState: TControlStyleState): TResolvedStyle;
 begin
   Result := ResolvedStyle(AState);
 
@@ -4977,7 +4977,7 @@ begin
   Result := EnsureStyleCacheFresh(LScopeSheet, LScopeGen);
 end;
 
-procedure TCustomControl.StyleApplyFont(const AStyle: TSCStyle);
+procedure TCustomControl.StyleApplyFont(const AStyle: TResolvedStyle);
 begin
   if (AStyle.FontName = '') and (AStyle.FontSize < 0) and (not AStyle.FontStyleSet) then
   begin
@@ -4998,7 +4998,7 @@ begin
     fsItalic in LFontStyle);
 end;
 
-procedure TCustomControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
+procedure TCustomControl.StyleDrawBorder(const ARect: TRect; const AStyle: TResolvedStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
 begin
   var LColor: TColor;
 
@@ -5079,7 +5079,7 @@ begin
   end;
 end;
 
-procedure TCustomControl.StyleFillBox(const ARect: TRect; const AStyle: TSCStyle; ADefBg: TColor; ADefRadius: Integer);
+procedure TCustomControl.StyleFillBox(const ARect: TRect; const AStyle: TResolvedStyle; ADefBg: TColor; ADefRadius: Integer);
 begin
   var LBg: TColor;
 
@@ -5102,7 +5102,7 @@ begin
   end;
 end;
 
-function TCustomControl.StyleTextColor(const AStyle: TSCStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
+function TCustomControl.StyleTextColor(const AStyle: TResolvedStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
 begin
   ADraw := SCResolveColor(AStyle.Fg, ADefColor, Result);
 end;
@@ -5538,7 +5538,7 @@ begin
   Font.Name := SLang('system.font');
   Font.Size := 9;
   FUseTheme := True;
-  FStyleCache := TDictionary<TSCStyleState, TSCStyle>.Create;
+  FStyleCache := TDictionary<TControlStyleState, TResolvedStyle>.Create;
   RegisterThemeObserver(Self);
 end;
 
@@ -5566,7 +5566,7 @@ begin
   Result := FAutomationId;
 end;
 
-function TGraphicControl.CachedResolvedStyle(AState: TSCStyleState): TSCStyle;
+function TGraphicControl.CachedResolvedStyle(AState: TControlStyleState): TResolvedStyle;
 begin
   // 디자인 시점이면 전역 디자인 스타일시트를 1회 로드(디자이너 WYSIWYG).
   // 런타임에는 호출되지 않아 회귀가 없다.
@@ -5632,12 +5632,12 @@ begin
   Invalidate;
 end;
 
-function TGraphicControl.ResolvedStyle(AState: TSCStyleState): TSCStyle;
+function TGraphicControl.ResolvedStyle(AState: TControlStyleState): TResolvedStyle;
 begin
   Result := CachedResolvedStyle(AState);
 end;
 
-procedure TGraphicControl.StyleApplyFont(const AStyle: TSCStyle);
+procedure TGraphicControl.StyleApplyFont(const AStyle: TResolvedStyle);
 begin
   if (AStyle.FontName = '') and (AStyle.FontSize < 0) and (not AStyle.FontStyleSet) then
   begin
@@ -5658,7 +5658,7 @@ begin
     fsItalic in LFontStyle);
 end;
 
-procedure TGraphicControl.StyleDrawBorder(const ARect: TRect; const AStyle: TSCStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
+procedure TGraphicControl.StyleDrawBorder(const ARect: TRect; const AStyle: TResolvedStyle; ADefColor: TColor; ADefWidth: Single; ADefRadius: Integer; ABorderStyle: TBorderLineStyle);
 begin
   var LColor: TColor;
 
@@ -5719,7 +5719,7 @@ begin
   end;
 end;
 
-procedure TGraphicControl.StyleFillBox(const ARect: TRect; const AStyle: TSCStyle; ADefBg: TColor; ADefRadius: Integer);
+procedure TGraphicControl.StyleFillBox(const ARect: TRect; const AStyle: TResolvedStyle; ADefBg: TColor; ADefRadius: Integer);
 begin
   var LBg: TColor;
 
@@ -5742,7 +5742,7 @@ begin
   end;
 end;
 
-function TGraphicControl.StyleTextColor(const AStyle: TSCStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
+function TGraphicControl.StyleTextColor(const AStyle: TResolvedStyle; ADefColor: TColor; out ADraw: Boolean): TColor;
 begin
   ADraw := SCResolveColor(AStyle.Fg, ADefColor, Result);
 end;
@@ -6231,7 +6231,7 @@ begin
   FRoundRgnApplied := True;
 end;
 
-procedure TBorderedControl.DrawBorder(AState: TSCStyleState);
+procedure TBorderedControl.DrawBorder(AState: TControlStyleState);
 begin
   { 소멸 경로에서 FBorder 해제 후 호출될 수 있으므로 가드 }
   if not Assigned(FBorder) then
@@ -6389,7 +6389,7 @@ begin
   Invalidate;
 end;
 
-procedure TBorderedGraphicControl.DrawBorder(AState: TSCStyleState);
+procedure TBorderedGraphicControl.DrawBorder(AState: TControlStyleState);
 begin
   { 소멸 경로에서 FBorder 해제 후 호출될 수 있으므로 가드 }
   if not Assigned(FBorder) then

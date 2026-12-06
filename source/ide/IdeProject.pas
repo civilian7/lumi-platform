@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.Bar,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -44,6 +44,18 @@ type
     function ActiveConfiguration(const AFolder: string): string;
     { the active one set (Debug and Release made first when the project has none) }
     procedure SetActiveConfiguration(const AFolder, AName: string);
+    { Delphi's Debug and Release made from the project's own when it has no build configuration }
+    procedure EnsureConfigurations(const AFolder: string);
+    { Project > Build Configuration > Configuration Manager: the configurations made (a copy of the chosen one),
+      renamed, deleted, one made the active one - lumi.json written on OK }
+    procedure ConfigurationManagerDialog;
+    { Project > Build Configuration > Build All Configurations: the project built in each configuration (stops at
+      the first that fails), the active one kept }
+    procedure BuildAllConfigurations;
+    { the Build Configuration menu, made as it opens: the project's configurations (the active one checked), then
+      the manager and Build All }
+    procedure ConfigurationMenuPopup(Sender: TObject);
+    function ConfigurationMenuItem: TMenuItem;
     procedure UpdateConfigurationMenu;
     { a new project's lumi.json: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
@@ -122,7 +134,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.IOUtils, System.Math, System.UITypes, Vcl.Base.Dialogs, Vcl.Timers, Net.Json, Vcl.Buttons, Vcl.Labels,
-  Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
+  Vcl.Lang, System.JsonDataObjects, Vcl.ListBox, Vcl.InputDialog, Vcl.Commands, Vcl.PageControl, Vcl.Panel, Vcl.CheckControls, Vcl.RangeControls, Vcl.Jobs, System.Process, IdeShell, IdeStrings,
   IdeMenus;
 {$ENDREGION}
 
@@ -965,6 +977,24 @@ begin
   var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
   if not FileExists(ProjectFile) then
     Exit;
+  EnsureConfigurations(AFolder);
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Doc.S['configuration'] := AName;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+  Shell.Log(SRes(@SLogConfiguration, [AName]));
+  UpdateConfigurationMenu;
+end;
+
+procedure TIdeProject.EnsureConfigurations(const AFolder: string);
+begin
+  if not FileExists(IncludeTrailingPathDelimiter(AFolder) + 'lumi.json') then
+    Exit;
   { Delphi's two, made from the project's own: Debug (no optimization, debug information, assertions, DEBUG) and
     Release (optimized, RELEASE) }
   if Length(ProjectConfigurations(AFolder)) = 0 then
@@ -983,17 +1013,205 @@ begin
     Release.Assertions := False;
     WriteProjectDetails(AFolder, Release, 'Release');
   end;
-  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
-  if Doc = nil then
+end;
+
+procedure TIdeProject.ConfigurationManagerDialog;
+begin
+  if Shell.FFolder = '' then
+    Exit;
+  var Folder := Shell.FFolder;
+  EnsureConfigurations(Folder);
+  var ProjectFile := IncludeTrailingPathDelimiter(Folder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
     Exit;
   try
-    Doc.S['configuration'] := AName;
-    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+    var Configs := Root.O['configurations'];
+    var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdProjectConfigurationManager)), 520, 400);
+    try
+      var ActiveLabel := TLabel.Create(Dialog);
+      ActiveLabel.Parent := Dialog;
+      ActiveLabel.SetBounds(12, 12, 492, 20);
+      var List := TListBox.Create(Dialog);
+      List.Parent := Dialog;
+      List.SetBounds(12, 38, 320, 290);
+      var Fill := procedure(const ASelect: string)
+        begin
+          List.Items.Clear;
+          var Selected := 0;
+          for var Index := 0 to Configs.Count - 1 do
+          begin
+            List.Items.Add(Configs.Names[Index]);
+            if SameText(Configs.Names[Index], ASelect) then
+              Selected := Index;
+          end;
+          if List.Items.Count > 0 then
+            List.SelectedIndex := Selected;
+          ActiveLabel.Caption := SRes(@SConfigActive) + ': ' + Root.S['configuration'];
+        end;
+      var Chosen := function: string
+        begin
+          Result := if (List.SelectedIndex >= 0) and (List.SelectedIndex < List.Items.Count) then
+            List.Items[List.SelectedIndex].Caption else '';
+        end;
+      { a name the project has not got, nothing a file name cannot have (lumi build --config=<name>) }
+      var AskName := function(const ACaption, AStart: string): string
+        begin
+          var Name := AStart;
+          if not SCInputQuery(PlainCaption(ACaption), SRes(@SConfigName), Name) then
+            Exit('');
+          Name := Trim(Name);
+          Result := if (Name <> '') and (Name.IndexOfAny(['\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0) and
+            not Configs.Contains(Name) then Name else '';
+        end;
+      var ButtonAt := function(ATop: Integer; const ACaption: string; const AAction: TProc): TButton
+        begin
+          Result := TButton.Create(Dialog);
+          Result.Parent := Dialog;
+          Result.Caption := ACaption;
+          Result.SetBounds(344, ATop, 160, 28);
+          Result.OnClick := ToolButtonHandler(AAction);
+        end;
+      ButtonAt(38, SRes(@SConfigNew), procedure
+        begin
+          var Source := Chosen();
+          var Name := AskName(SRes(@SConfigNew), '');
+          if Name = '' then
+            Exit;
+          { a copy of the chosen one (Delphi makes a new configuration from another) }
+          if (Source <> '') and (Configs.Types[Source] = jdtObject) then
+            Configs.O[Name] := Configs.O[Source].Clone
+          else
+            Configs.O[Name] := TJsonObject.Create;
+          Fill(Name);
+        end);
+      ButtonAt(72, SRes(@SFilesRename), procedure
+        begin
+          var Old := Chosen();
+          if Old = '' then
+            Exit;
+          var Name := AskName(SRes(@SFilesRename), Old);
+          if Name = '' then
+            Exit;
+          var Moved := Configs.O[Old].Clone;
+          Configs.Remove(Old);
+          Configs.O[Name] := Moved;
+          if SameText(Root.S['configuration'], Old) then
+            Root.S['configuration'] := Name;
+          Fill(Name);
+        end);
+      ButtonAt(106, SRes(@SToolRemove), procedure
+        begin
+          var Name := Chosen();
+          if (Name = '') or (MessageBoxW(Dialog.Handle, PWideChar(UnicodeString(SRes(@SConfigAskDelete, [Name]))),
+            PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES) then
+            Exit;
+          Configs.Remove(Name);
+          { the active one deleted: the first left is (none left: the project's own keys) }
+          if SameText(Root.S['configuration'], Name) then
+            if Configs.Count > 0 then
+              Root.S['configuration'] := Configs.Names[0]
+            else
+              Root.Remove('configuration');
+          Fill('');
+        end);
+      ButtonAt(148, SRes(@SConfigMakeActive), procedure
+        begin
+          var Name := Chosen();
+          if Name <> '' then
+          begin
+            Root.S['configuration'] := Name;
+            Fill(Name);
+          end;
+        end);
+      Fill(Root.S['configuration']);
+      Shell.DialogButtons(Dialog);
+      Dialog.ActiveControl := List;
+      if Dialog.ShowModal <> mrOk then
+        Exit;
+      if Configs.Count = 0 then
+        Root.Remove('configurations');
+      TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
+      Shell.Log(SRes(@SLogConfiguration, [Root.S['configuration']]));
+      UpdateConfigurationMenu;
+    finally
+      Dialog.Free;
+    end;
   finally
-    Doc.Free;
+    Root.Free;
   end;
-  Shell.Log(SRes(@SLogConfiguration, [AName]));
-  UpdateConfigurationMenu;
+end;
+
+procedure TIdeProject.BuildAllConfigurations;
+begin
+  if Shell.FFolder = '' then
+    Exit;
+  var Folder := Shell.FFolder;
+  EnsureConfigurations(Folder);
+  var Active := ActiveConfiguration(Folder);
+  var Names := ProjectConfigurations(Folder);
+  var Succeeded := 0;
+  Shell.SaveAll;
+  try
+    for var Name in Names do
+    begin
+      SetActiveConfiguration(Folder, Name);
+      BuildProject('build');
+      { the first that fails stops it: its errors stay in the list }
+      if BuildCancelled or not Shell.LastBuildOk then
+        Break;
+      Inc(Succeeded);
+    end;
+  finally
+    SetActiveConfiguration(Folder, Active);
+  end;
+  Shell.Log(SRes(@SLogConfigsBuilt, [Length(Names), Succeeded]));
+end;
+
+function TIdeProject.ConfigurationMenuItem: TMenuItem;
+begin
+  Result := nil;
+  if Shell.Menu = nil then
+    Exit;
+  for var Index := 0 to Shell.Menu.Items.Count - 1 do
+    for var ItemIndex := 0 to Shell.Menu.Items[Index].Items.Count - 1 do
+      if PlainCaption(Shell.Menu.Items[Index].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdProjectConfiguration)) then
+        Exit(Shell.Menu.Items[Index].Items[ItemIndex]);
+end;
+
+procedure TIdeProject.ConfigurationMenuPopup(Sender: TObject);
+begin
+  var Item := ConfigurationMenuItem;
+  if Item = nil then
+    Exit;
+  Item.Items.Clear;
+  var Folder := Shell.FFolder;
+  var Names := if Folder <> '' then ProjectConfigurations(Folder) else nil;
+  if Length(Names) = 0 then
+    Names := ['Debug', 'Release'];
+  var Active := if Folder <> '' then ActiveConfiguration(Folder) else '';
+  var Project := Self;
+  for var Name in Names do
+  begin
+    var Choice := Item.AddItem(Name, ClickWith(Name, procedure(AName: string)
+      begin
+        if Shell.FFolder <> '' then
+          Project.SetActiveConfiguration(Shell.FFolder, AName);
+      end));
+    Choice.Checked := SameText(Name, Active);
+    Choice.Enabled := Folder <> '';
+  end;
+  Item.AddItem('-', nil);
+  Item.AddItem(SRes(@SCmdProjectConfigurationManager), procedure(ASender: TObject)
+    begin
+      ExecuteCommand('project.configuration.manager');
+    end).Enabled := Folder <> '';
+  Item.AddItem(SRes(@SCmdProjectConfigurationBuildAll), procedure(ASender: TObject)
+    begin
+      ExecuteCommand('project.configuration.buildAll');
+    end).Enabled := Folder <> '';
 end;
 
 procedure TIdeProject.UpdateConfigurationMenu;

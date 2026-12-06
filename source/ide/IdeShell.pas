@@ -2750,6 +2750,9 @@ begin
   { File > Reopen: the recent projects, made as the menu opens }
   if Assigned(ReopenMenuItem) then
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
+  { Project > Build Configuration: the project's configurations, made as the menu opens }
+  if Assigned(ProjectArea) and Assigned(ProjectArea.ConfigurationMenuItem) then
+    ProjectArea.ConfigurationMenuItem.OnPopup := ProjectArea.ConfigurationMenuPopup;
   if Assigned(FavoriteMenuItem) then
     FavoriteMenuItem.OnPopup := FavoriteMenuPopup;
   if Assigned(WindowMenuItem) then
@@ -3912,6 +3915,8 @@ begin
       if FFolder <> '' then
         ProjectArea.SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
     end);
+  Router.Route('project.configuration.manager', procedure begin ProjectArea.ConfigurationManagerDialog; end);
+  Router.Route('project.configuration.buildAll', procedure begin ProjectArea.BuildAllConfigurations; end);
 
   Router.Route('tools.options', procedure begin Settings.OptionsDialog; end);
   Router.Route('tools.editorOptions', procedure begin Settings.OptionsDialog(2); end);

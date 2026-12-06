@@ -484,7 +484,9 @@ Arguments: `name: type`, `?` when optional.
 | `project.clearUnitCache` | Clear Unit Cache |  |  |
 | `project.compile` | Compile |  |  |
 | `project.compileAll` | Compile All Projects |  |  |
+| `project.configuration.buildAll` | Build All Configurations: the project built in each of its build configurations, the active one kept |  |  |
 | `project.configuration.debug` | Debug |  |  |
+| `project.configuration.manager` | Configuration Manager: the project's build configurations made (a copy of one), renamed, deleted, one made the active one |  |  |
 | `project.configuration.release` | Release |  |  |
 | `project.defaultOptions` | Default Options |  |  |
 | `project.dependencies` | Dependencies |  |  |

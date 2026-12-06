@@ -122,6 +122,12 @@
     "project.configuration.release": {
       "description": "Release"
     },
+    "project.configuration.manager": {
+      "description": "Configuration Manager: the project's build configurations made (a copy of one), renamed, deleted, one made the active one"
+    },
+    "project.configuration.buildAll": {
+      "description": "Build All Configurations: the project built in each of its build configurations, the active one kept"
+    },
     "project.defaultOptions": {
       "description": "Default Options"
     },

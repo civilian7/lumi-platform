@@ -1669,6 +1669,19 @@ begin
       (BaseAfter.PreBuild = 'echo "a b" > x.txt') and (ReleaseAfter.PreBuild = BaseAfter.PreBuild) and
       (ReleaseAfter.PostBuild = 'copy "$(OUTPUTPATH)" deploy' + #10 + 'echo done') and (BaseAfter.PostBuild = ''),
       MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines + ' [' + ReleaseAfter.PreBuild + '|' + ReleaseAfter.PostBuild + ']');
+    { Project > Build Configuration, made as it opens: the project's configurations (Debug and Release when it has
+      none), then the Configuration Manager and Build All Configurations }
+    var ConfigMenu := Shell.ProjectArea.ConfigurationMenuItem;
+    var ConfigItems := '';
+    if Assigned(ConfigMenu) then
+    begin
+      Shell.ProjectArea.ConfigurationMenuPopup(ConfigMenu);
+      for var Index := 0 to ConfigMenu.Items.Count - 1 do
+        ConfigItems := ConfigItems + PlainCaption(ConfigMenu.Items[Index].Caption) + ';';
+    end;
+    Check('build configuration menu', ConfigItems.StartsWith('Debug;Release;') and
+      ConfigItems.Contains(PlainCaption(SRes(@SCmdProjectConfigurationManager))) and
+      ConfigItems.Contains(PlainCaption(SRes(@SCmdProjectConfigurationBuildAll))), ConfigItems);
     { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
     var KeptDefaultFolder := Shell.DefaultProjectFolder;
     Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');

@@ -449,6 +449,12 @@ resourcestring
   SProjectConfiguration = '빌드 구성';
   SProjectConfigurationBase = '기본(모든 구성)';
   SLogConfiguration = '빌드 구성: %s';
+  SConfigActive = '활성 구성';
+  SConfigMakeActive = '활성으로(&A)';
+  SConfigNew = '새로 만들기(&N)...';
+  SConfigAskDelete = '%s 구성을 지웁니까?';
+  SConfigName = '구성 이름';
+  SLogConfigsBuilt = '모든 구성 빌드: %d개 중 %d개 성공';
   SRepositoryAskDelete = '저장소 항목 %s 을(를) 지울까요?';
   SMenuLineEnding = '줄 끝(&L)';
   SOptionsLineEndings = '줄 끝';
@@ -602,7 +608,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..567] of TResStringItem = (
+  IdeStringItems: array[0..573] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1015,6 +1021,12 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SConfigActive; Name: 'SConfigActive'),
+    (Res: @SConfigMakeActive; Name: 'SConfigMakeActive'),
+    (Res: @SConfigNew; Name: 'SConfigNew'),
+    (Res: @SConfigAskDelete; Name: 'SConfigAskDelete'),
+    (Res: @SConfigName; Name: 'SConfigName'),
+    (Res: @SLogConfigsBuilt; Name: 'SLogConfigsBuilt'),
     (Res: @SProjectPageBuildEvents; Name: 'SProjectPageBuildEvents'),
     (Res: @SProjectPreBuild; Name: 'SProjectPreBuild'),
     (Res: @SProjectPostBuild; Name: 'SProjectPostBuild'),

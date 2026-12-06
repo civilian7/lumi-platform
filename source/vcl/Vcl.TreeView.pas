@@ -281,6 +281,10 @@ type
     FNodeEditor: TEdit;           // 이름 편집기. 처음 편집할 때 만든다(안 쓰면 만들지 않는다)
     FDragNode: TTreeNode;
     FDragStartY: Integer;
+    { a node pressed where dragging it out may start (OnNodeDragOut), and where }
+    FOutNode: TTreeNode;
+    FOutStart: TPoint;
+    FOnNodeDragOut: TTreeNodeEvent;
     FDropTargetIndex: Integer;
     FOnNodeCanDrop: TTreeNodeCanDropEvent;
     FOnNodeMoved: TTreeNodeEvent;
@@ -861,6 +865,9 @@ type
     property OnCheckClick: TTreeNodeEvent read FOnCheckClick write FOnCheckClick;
     property OnNodeContextMenu: TTreeNodeContextMenuEvent read FOnNodeContextMenu write FOnNodeContextMenu;
     property OnNodeDblClick: TTreeNodeEvent read FOnNodeDblClick write FOnNodeDblClick;
+    { a node dragged out of the tree (past the system's drag distance with the left button down, when the tree does
+      not reorder its nodes): the handler runs the drag - OLE's, to other programs - and the tree lets the press go }
+    property OnNodeDragOut: TTreeNodeEvent read FOnNodeDragOut write FOnNodeDragOut;
     /// <summary>[platform] 노드가 펼쳐질 때(마우스·키보드·코드의 펼침 명령) — 자식을 그때 채우는 지연 로딩용.
     ///   여기서 바꾼 자식은 곧바로 표시 목록에 들어간다(호출 뒤 BuildFlatList).</summary>
     property OnNodeExpand: TTreeNodeEvent read FOnNodeExpand write FOnNodeExpand;
@@ -1150,6 +1157,7 @@ type
     property OnNodeCanDrop;
     property OnNodeContextMenu;
     property OnNodeDblClick;
+    property OnNodeDragOut;
     property OnNodeExpand;
     property OnNodeDelete;
     property OnNodeEdited;
@@ -1709,6 +1717,7 @@ end;
 destructor TCustomTreeView.Destroy;
 begin
   FDragNode := nil;  // FFlatNodes 원소 약참조 — dangling 방지
+  FOutNode := nil;
 
   // 진행 중인 reveal 애니를 먼저 해제한다(TValueAnimator.Destroy 가 내부 생존 플래그로 콜백
   // 재진입까지 방어하므로 순서 자체는 중요하지 않지만, FAnimNode 를 더 이상 참조하지 않는
@@ -3070,6 +3079,7 @@ begin
   FHoverIndex := -1;
   ChangeHotPart(SCNoPart);
   FDragNode := nil;   // FFlatNodes 원소 약참조 — dangling 방지
+  FOutNode := nil;
 
   // flat/filtered 목록의 원소는 루트의 자손 노드를 참조한다 — 루트를 해제하기 전에 먼저 비운다.
   FFilteredNodes.Clear;
@@ -3833,6 +3843,11 @@ begin
       FDragNode := LNode;
       FDragStartY := AY;
       FIsDragging := False;
+    end
+    else if Assigned(FOnNodeDragOut) then
+    begin
+      FOutNode := LNode;
+      FOutStart := Point(AX, AY);
     end;
 
     DoNodeClick(LNode);
@@ -3883,6 +3898,20 @@ begin
 
   if IsScrollDragging then
     Exit;
+
+  { dragged out: past the system's distance, the press is the drag's (the handler's loop takes the mouse) }
+  if (FOutNode <> nil) and (ssLeft in AShift) and ((Abs(AX - FOutStart.X) > GetSystemMetrics(SM_CXDRAG)) or
+    (Abs(AY - FOutStart.Y) > GetSystemMetrics(SM_CYDRAG))) then
+  begin
+    var OutNode := FOutNode;
+    FOutNode := nil;
+    ReleaseCapture;
+    if GetDisplayNodes.IndexOf(OutNode) >= 0 then
+      FOnNodeDragOut(OutNode);
+    Exit;
+  end;
+  if not (ssLeft in AShift) then
+    FOutNode := nil;
 
   { 드래그 감지 }
   if (FDragNode <> nil) and not FIsDragging then
@@ -3953,6 +3982,7 @@ begin
     DoNodeDrop(FDragNode, FDropTargetIndex);
 
   FDragNode := nil;
+  FOutNode := nil;
   FIsDragging := False;
   FDropTargetIndex := -1;
   Screen.Cursor := crDefault;

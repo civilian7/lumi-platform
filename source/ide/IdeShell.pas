@@ -1052,12 +1052,12 @@ uses
   { first: its names (TStyleSheet ...) do not hide Vcl.Styles' }
   Vcl.Style,
   System.IOUtils, System.Math, System.TypInfo, System.Masks, Win32.System.Threading, Win32.System.Memory,
-  Win32.UI.Shell, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
+  Win32.UI.Shell, Win32.System.Ole, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.FormFile, Vcl.CommandServer, Vcl.Events,
   Vcl.TabStyleRenderer, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Insight.Lexer, Vcl.Inspector.Rtti, Vcl.Lang,
   Vcl.Themes, Vcl.Direct2D, Vcl.InputDialog, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls,
   Vcl.Consts.Controls.Widgets, Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, Vcl.Inspector.Dialogs, Vcl.ActionList, Insight.Format,
   Vcl.MarkdownViewer, System.Process,
-  Net.Http.Fluent, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
+  Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.TextEditor.KeyCommands, Insight.Syntax, Insight.Inspections, Vcl.TextEditor.CodeFolding.Ranges, IdeStrings,
   IdeDesignArea;
 {$ENDREGION}
 
@@ -1710,6 +1710,14 @@ begin
   FileTree.Parent := FilesPanel;
   FileTree.Align := alClient;
   FileTree.OnNodeDblClick := FileTreeDblClick;
+  { a file or folder dragged out to Windows Explorer or another program (the shell's drag); one moved away goes }
+  FileTree.OnNodeDragOut := procedure(ANode: TTreeNode)
+    begin
+      if (ANode = nil) or (ANode.Hint = '') then
+        Exit;
+      if DragFilesOut([ANode.Hint]) = DROPEFFECT_MOVE then
+        RefreshFileExplorer;
+    end;
   NewPanel('files', FilesPanel, RightDock);
   CodeInsight.MetricsTree := TTreeView.Create(Self);
   CodeInsight.MetricsTree.OnNodeDblClick := ClassTreeDblClick;

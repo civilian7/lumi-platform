@@ -20,9 +20,9 @@ uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
   Vcl.Style,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
-  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
+  Winapi.Windows, Winapi.ActiveX, Winapi.ShellAPI, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
-  Net.Json, Net.Http.Fluent, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
+  Net.Json, Net.Http.Fluent, Vcl.Shell.DragFiles, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -1266,6 +1266,31 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { the file explorer drags its files out: the tree hands the node over, the shell's data object has the file
+      (CF_HDROP, as Explorer takes it) }
+    var DragOutFile := TPath.Combine(RunDir, 'drag-out.txt');
+    TFile.WriteAllText(DragOutFile, 'x');
+    var DragOutData := ShellDataObject([DragOutFile]);
+    var DragOutDropped := '';
+    if Assigned(DragOutData) then
+    begin
+      var DropFormat: TFormatEtc;
+      DropFormat.cfFormat := CF_HDROP;
+      DropFormat.ptd := nil;
+      DropFormat.dwAspect := DVASPECT_CONTENT;
+      DropFormat.lindex := -1;
+      DropFormat.tymed := TYMED_HGLOBAL;
+      var DropMedium: TStgMedium;
+      if Succeeded(DragOutData.GetData(DropFormat, DropMedium)) then
+      begin
+        var DropName: array[0..MAX_PATH] of WideChar;
+        if DragQueryFileW(HDROP(DropMedium.hGlobal), 0, @DropName[0], Length(DropName)) > 0 then
+          DragOutDropped := DropName;
+        ReleaseStgMedium(DropMedium);
+      end;
+    end;
+    Check('files: dragged out as the shell has them', Assigned(Shell.FileTree.OnNodeDragOut) and SameText(DragOutDropped, DragOutFile) and
+      (ShellDataObject([DragOutFile + '.none']) = nil), DragOutDropped);
     { the proxy from the environment as git and curl read it: the account apart and decoded, NO_PROXY's domains as
       WinHTTP's bypass; nothing set, none (the variables put back) }
     var KeptProxyVars: TArray<string> := nil;

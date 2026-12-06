@@ -94,6 +94,7 @@ contains
   Vcl.Shell,
   Vcl.Shell.Painter,
   Vcl.Shell.ShellCtrls,
+  Vcl.Shell.DragFiles,
   Vcl.ShellLogin,
   Vcl.ShellLogin.Caption,
   Vcl.TableSizePicker,

@@ -456,6 +456,12 @@ type
     FMinimapHelper: TTextEditorMinimapHelper;
     FMouse: TTextEditorMouse;
     FMultiEdit: TTextEditorMultiEdit;
+    { the caret drawn with the text: the control has no window of its own (its Handle is a message-only window),
+      so Windows' caret (CreateCaret) never showed - the code editor had no caret (2026-12-07) }
+    FDrawnCaretTimer: TTextEditorTimer;
+    FDrawnCaretOn: Boolean;
+    FDrawnCaretSize: TPoint;
+    FDrawnCaretAt: TTextEditorViewPosition;
     FOptions: TTextEditorOptions;
     FOriginal: TTextEditorOriginal;
     FOvertypeMode: TTextEditorOvertypeMode;
@@ -870,6 +876,9 @@ type
     procedure MoveSpellCheckItems(const ALine: Integer; const ACount: Integer);
 {$ENDIF}
     procedure MultiCaretTimerHandler(ASender: TObject);
+    procedure DrawnCaretTimerHandler(ASender: TObject);
+    { the caret in this paint: shown (focused, blinking on, in the text area), where }
+    function DrawnCaretRect(out ARect: TRect): Boolean;
     procedure OnCodeFoldingDelayTimer(ASender: TObject);
     procedure OpenLink(const AURI: string);
     procedure ReplaceChanged(const AEvent: TTextEditorReplaceChanges);
@@ -11084,6 +11093,77 @@ begin
   FMultiEdit.Draw := not FMultiEdit.Draw;
 
   Invalidate;
+end;
+
+procedure TCustomTextEditor.DrawnCaretTimerHandler(ASender: TObject); //FI:O804 Method parameter is declared but never used
+begin
+  { focus gone: off until a paint with the focus starts it again }
+  if not (Focused or FCaretHelper.ShowAlways) then
+  begin
+    FDrawnCaretTimer.Enabled := False;
+    FDrawnCaretOn := False;
+    Invalidate;
+
+    Exit;
+  end;
+
+  FDrawnCaretOn := not FDrawnCaretOn;
+  Invalidate;
+end;
+
+function TCustomTextEditor.DrawnCaretRect(out ARect: TRect): Boolean;
+begin
+  ARect := TRect.Empty;
+  Result := False;
+  if (csDesigning in ComponentState) or not FCaret.Visible or FCaret.NonBlinking.Active or FImeComposing or
+    (Assigned(FMultiEdit.Carets) and (FMultiEdit.Carets.Count > 0)) or not (Focused or FCaretHelper.ShowAlways) then
+  begin
+    Exit;
+  end;
+
+  { blinking: the timer made on the first paint with the focus; a caret moved shows at once and blinks from there }
+  if FDrawnCaretTimer = nil then
+  begin
+    FDrawnCaretTimer := TTextEditorTimer.Create(Self);
+    FDrawnCaretTimer.Interval := GetCaretBlinkTime;
+    FDrawnCaretTimer.OnTimer := DrawnCaretTimerHandler;
+  end;
+
+  var LViewPosition := ViewPosition;
+  if not FDrawnCaretTimer.Enabled or (LViewPosition.Row <> FDrawnCaretAt.Row) or
+    (LViewPosition.Column <> FDrawnCaretAt.Column) then
+  begin
+    FDrawnCaretAt := LViewPosition;
+    FDrawnCaretOn := True;
+    FDrawnCaretTimer.Enabled := False;
+    FDrawnCaretTimer.Enabled := True;
+  end;
+
+  if not FDrawnCaretOn or not IsViewRowOnScreen(LViewPosition.Row) then
+  begin
+    Exit;
+  end;
+
+  var LPoint := ViewPositionToPixels(LViewPosition);
+  var LSize := FDrawnCaretSize;
+  if (LSize.X <= 0) or (LSize.Y <= 0) then
+  begin
+    { the size ResetCaret works out, when it has not run: Delphi's line }
+    LSize := Point(2, CaretRowHeight);
+  end;
+
+  ARect := Rect(LPoint.X + FCaretHelper.Offset.X, LPoint.Y + FCaretHelper.Offset.Y,
+    LPoint.X + FCaretHelper.Offset.X + LSize.X, LPoint.Y + FCaretHelper.Offset.Y + LSize.Y);
+
+  var LTextArea := ClientRect;
+  DeflateMinimapAndSearchMapRect(LTextArea);
+  Inc(LTextArea.Left, FLeftMargin.GetWidth);
+  if not FSimpleMode then
+  begin
+    Inc(LTextArea.Left, FCodeFolding.GetWidth);
+  end;
+
+  Result := LTextArea.Contains(ARect.TopLeft);
 end;
 
 procedure TCustomTextEditor.OnCodeFoldingDelayTimer(ASender: TObject); //FI:O804 Method parameter is declared but never used
@@ -21830,6 +21910,13 @@ begin
         end;
       end;
 
+      { the caret (Windows' own is not seen: no window of the control's own) }
+      var LDrawnCaret: TRect;
+      if DrawnCaretRect(LDrawnCaret) then
+      begin
+        D2D.FillRect(LDrawnCaret, FColors.EditorForeground);
+      end;
+
       // [SC] 스니펫 placeholder 입력 표시 — 호스트가 제공한 마크에 D2D 박스(외곽선)를 그린다.
       //   "여기 입력" 가이드. view zone 보정 포함(텍스트 렌더와 동일 좌표) → OS 캐럿/BitBlt 충돌 없음.
       for var LSm in GetSnippetMarks do
@@ -22599,6 +22686,7 @@ begin
   end;
 
   Exclude(FState.Flags, sfCaretVisible);
+  FDrawnCaretSize := Point(LWidth, LHeight);
 
   if Focused or FCaretHelper.ShowAlways then
   begin

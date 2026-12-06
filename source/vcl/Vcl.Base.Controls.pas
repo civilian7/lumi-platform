@@ -422,6 +422,8 @@ const
 
 var
   GLock: CRITICAL_SECTION;
+  { every TWinControl alive: a control freed while out of any window clears itself from all of them }
+  GWinControls: TList;
 
 procedure UILock;
 begin
@@ -459,7 +461,16 @@ begin
       if W.FFocused = Self then W.FFocused := nil;
       if W.FHover = Self then W.FHover := nil;
       if W.FCapture = Self then W.FCapture := nil;
-    end;
+    end
+    else if Assigned(GWinControls) then
+      { freed out of any window (taken out first, then freed): any window may still name it }
+      for I := 0 to GWinControls.Count - 1 do
+      begin
+        W := TWinControl(GWinControls[I]);
+        if W.FFocused = Self then W.FFocused := nil;
+        if W.FHover = Self then W.FHover := nil;
+        if W.FCapture = Self then W.FCapture := nil;
+      end;
     if Assigned(FAutomationProvider) and Assigned(AutomationNotify) then
       AutomationNotify(Self, anGone);
     FAutomationProvider := nil;
@@ -532,7 +543,9 @@ begin
           OldWindow.FHover := nil;
         if Inside(OldWindow.FCapture) then
           OldWindow.FCapture := nil;
-        if Inside(OldWindow.FFocused) then
+        { focus only when it goes to another window: taken out for a moment (a relayout: Parent := nil, then back)
+          it keeps the focus - clearing it there left the code editor without its caret (2026-12-07) }
+        if Assigned(NewWindow) and Inside(OldWindow.FFocused) then
           OldWindow.FFocused := nil;
       end;
     end;
@@ -1266,6 +1279,14 @@ end;
 constructor TWinControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  UILock;
+  try
+    if GWinControls = nil then
+      GWinControls := TList.Create;
+    GWinControls.Add(Self);
+  finally
+    UIUnlock;
+  end;
   FDpi := 96;
   FZoom := 1;
   FCanvas := TCanvas.Create;
@@ -1273,6 +1294,13 @@ end;
 
 destructor TWinControl.Destroy;
 begin
+  UILock;
+  try
+    if Assigned(GWinControls) then
+      GWinControls.Remove(Self);
+  finally
+    UIUnlock;
+  end;
   { the overlays outlive the window: no longer drawn here }
   if Assigned(FOverlays) then
   begin
@@ -2099,6 +2127,10 @@ begin
         end;
       end;
     WM_KEYDOWN:
+    begin
+      if InputTracing then
+        InputTrace('key ' + IntToStr(AWParam) + ' at ' + ClassName + '(' + Name + ') focused ' +
+          (if Assigned(FFocused) then FFocused.ClassName + '(' + FFocused.Name + ')' else 'none'));
       if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
       { Enter or Esc the focused control does not want itself: a dialog's default or cancel button first (VCL's
@@ -2115,6 +2147,7 @@ begin
         if Key <> 0 then
           FFocused.KeyDown(Key, ShiftState);
       end;
+    end;
     WM_SYSKEYDOWN:
       { Alt+key: only a control that takes raw key messages sees it; else
         the window's default (menus, Alt+F4) }

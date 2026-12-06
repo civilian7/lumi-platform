@@ -456,6 +456,8 @@ type
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TCodeEditor);
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    { Delphi's Ctrl+click in the code: the name's declaration, a unit's name (uses) the unit }
+    procedure EditorMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure EditorChanged(Sender: TObject);
     procedure ViewUnits;
     procedure ViewForms;
@@ -10091,6 +10093,7 @@ begin
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
+  Result.OnMouseUp := EditorMouseUp;
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnLightBulbClick := EditorLightBulbClick;
@@ -12224,6 +12227,28 @@ begin
     OpenFile(Result);
 end;
 
+procedure TIdeShell.EditorMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if (Button <> mbLeft) or (Shift * [ssShift, ssCtrl, ssAlt] <> [ssCtrl]) or (Sender <> ActiveEditor) then
+    Exit;
+
+  { after the click is done with: the editor that took it may be left behind by the file opened }
+  Queue(
+    procedure
+    begin
+      var Editor := ActiveEditor;
+      if (Editor = nil) or (Tabs.ActivePage = nil) then
+        Exit;
+
+      var Target: string;
+      var Line, Column: Integer;
+      if CodeInsight.FindDeclaration(Editor, Tabs.ActivePage.Hint, Target, Line, Column) then
+        CodeInsight.GoToDeclaration
+      else
+        OpenFileAtCursor;
+    end);
+end;
+
 procedure TIdeShell.ToggleCaseCommand;
 begin
   var Editor := ActiveEditor;
@@ -13640,29 +13665,11 @@ begin
   Result := (AText <> '') and (Pos('|' + AText + '|', '|Del|Ctrl+Z|Shift+Ctrl+Z|Ctrl+X|Ctrl+C|Ctrl+V|Ctrl+A|') > 0);
 end;
 
+{ a key's name as commands write it ('Shift+Ctrl+Up'): the platform's, the moving keys too (the IDE's own list had
+  no arrows - Shift+Ctrl+Up/Down never found the declaration toggle) }
 function ShortcutText(AKey: Word; AShift: TShiftState): string;
 begin
-  var Name := '';
-  case AKey of
-    VK_F1..VK_F12: Name := 'F' + IntToStr(AKey - VK_F1 + 1);
-    VK_RETURN: Name := 'Enter';
-    VK_DELETE: Name := 'Del';
-    VK_END: Name := 'End';
-    $BA: Name := ';';
-    $BB: Name := '=';
-    $BC: Name := ',';
-    $BD: Name := '-';
-    $BE: Name := '.';
-    $BF: Name := '/';
-    Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
-  else
-    Exit('');
-  end;
-  Result := '';
-  if ssShift in AShift then Result := Result + 'Shift+';
-  if ssCtrl in AShift then Result := Result + 'Ctrl+';
-  if ssAlt in AShift then Result := Result + 'Alt+';
-  Result := Result + Name;
+  Result := KeyShortcutText(AKey, ssShift in AShift, ssCtrl in AShift, ssAlt in AShift);
 end;
 
 procedure TIdeShell.ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);

@@ -155,6 +155,9 @@ end;
 { a member as JSON text (an id as it came, a result as it is): 'null' when it is missing or null }
 function JText(O: TJsonObject; const AName: string): string;
 begin
+  { null (a command with nothing to give back): an object value of nil here - its ToJSON was an access violation }
+  if O.Contains(AName) and O.IsNull(AName) then
+    Exit('null');
   case O.Types[AName] of
     jdtObject: Exit(O.O[AName].ToJSON);
     jdtArray: Exit(O.A[AName].ToJSON);

@@ -789,6 +789,7 @@ begin
         end;
       end;
     WM_KEYDOWN, WM_SYSKEYDOWN:
+    begin
       { not while a dialog is shown inside this window: its keys are the dialog's (a dialog in a window of its own
         disabled this one) }
       if Assigned(FOnShortCut) and not Assigned(ModalScope) then
@@ -805,6 +806,28 @@ begin
           Exit(0);
         end;
       end;
+      { KeyPreview (Delphi's): the window's OnKeyDown sees a key before the control focused in it; a key it sets
+        to 0 goes no further. Never in place: the window shared the focused control's OnKeyDown, so the IDE's
+        shortcuts a control does not know (Shift+Ctrl+Up/Down, Ctrl+Enter in the code editor) never ran (2026-12-07) }
+      if (AMsg = WM_KEYDOWN) and FKeyPreview and Assigned(OnKeyDown) and not Assigned(ModalScope) and
+        Assigned(FocusedControl) and (FocusedControl <> Self) then
+      begin
+        var Shift: TShiftState := [];
+        if GetKeyState(VK_SHIFT) < 0 then
+          Include(Shift, ssShift);
+        if GetKeyState(VK_CONTROL) < 0 then
+          Include(Shift, ssCtrl);
+        if GetKeyState(VK_MENU) < 0 then
+          Include(Shift, ssAlt);
+        var PreviewKey := Word(AWParam);
+        OnKeyDown(Self, PreviewKey, Shift);
+        if PreviewKey = 0 then
+        begin
+          AHandled := True;
+          Exit(0);
+        end;
+      end;
+    end;
     WM_SHOWWINDOW:
       if AWParam <> 0 then
         PlaceOnShow;

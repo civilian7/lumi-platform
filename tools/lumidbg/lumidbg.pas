@@ -31,6 +31,8 @@ function QueryFullProcessImageNameW(hProcess: THandle; dwFlags: DWORD; lpExeName
   var lpdwSize: DWORD): BOOL; stdcall; external 'kernel32' name 'QueryFullProcessImageNameW';
 function DebugActiveProcessStop(dwProcessId: DWORD): BOOL; stdcall; external 'kernel32' name 'DebugActiveProcessStop';
 function DebugSetProcessKillOnExit(KillOnExit: BOOL): BOOL; stdcall; external 'kernel32' name 'DebugSetProcessKillOnExit';
+function GetThreadDescription(hThread: THandle; out ppszThreadDescription: PWideChar): HRESULT; stdcall;
+  external 'kernel32' name 'GetThreadDescription';
 
 type
   TBreakpoint = record
@@ -103,6 +105,9 @@ var
   PauseAsked: Boolean;
   { the status the stopped event is resumed with: an exception stopped on goes to the program on "continue" }
   ResumeStatus: Cardinal = DBG_CONTINUE;
+  { the debug event waiting to be continued (its process and thread): ContinueDebugEvent names that one, whichever
+    thread is shown }
+  PendingProcess, PendingThread: Cardinal;
   { Delphi's module load breakpoints: the modules' file names (no folder) whose loading stops the program }
   ModuleBreaks: TArray<string>;
 
@@ -787,7 +792,11 @@ end;
 procedure Resume(AThreadId: Cardinal; AStatus: Cardinal);
 begin
   { $FFFFFFFF: resumed already (a pause) }
-  if AStatus <> $FFFFFFFF then
+  if AStatus = $FFFFFFFF then
+    Exit;
+  if PendingThread <> 0 then
+    ContinueDebugEvent(PendingProcess, PendingThread, AStatus)
+  else
     ContinueDebugEvent(ProcessId, AThreadId, AStatus);
 end;
 
@@ -1309,6 +1318,109 @@ begin
   else Result := Compared >= 0;
 end;
 
+{ the IDE's heap snapshot while the program stands: the RTL's snapshot thread (named lumi-heap) alone run until it
+  answers, every other thread suspended, then the program stopped again (a break-in) as it was. Stopped by a pause
+  it runs already: only asked. }
+procedure TakeHeapSnapshot(const AId: string);
+begin
+  var Error := '';
+  var Request := OpenEvent(EVENT_MODIFY_STATE, False, PChar('Local\lumi-heap-' + IntToStr(ProcessId)));
+  var Done := OpenEvent(SYNCHRONIZE, False, PChar('Local\lumi-heap-done-' + IntToStr(ProcessId)));
+  try
+    if (Request = 0) or (Done = 0) then
+      Error := 'no snapshots (the leak report is off)'
+    else if ResumeStatus = $FFFFFFFF then
+    begin
+      SetEvent(Request);
+      if WaitForSingleObject(Done, 10000) <> WAIT_OBJECT_0 then
+        Error := 'no answer';
+    end
+    else
+    begin
+      var Suspended: TArray<THandle> := nil;
+      var Watcher := False;
+      for var Pair in Threads do
+      begin
+        var Description: PWideChar := nil;
+        if Succeeded(GetThreadDescription(Pair.Value, Description)) and (Description <> nil) then
+        begin
+          var Named := string(Description) = 'lumi-heap';
+          LocalFree(HLOCAL(Description));
+          if Named then
+          begin
+            Watcher := True;
+            Continue;
+          end;
+        end;
+        if SuspendThread(Pair.Value) <> Cardinal(-1) then
+          Suspended := Suspended + [Pair.Value];
+      end;
+      if not Watcher then
+        Error := 'no snapshot thread'
+      else
+      begin
+        SetEvent(Request);
+        { the stop's own event goes on as "continue" would have taken it; the program's other threads stay still }
+        Resume(StopThread, ResumeStatus);
+        var Answered := False;
+        var BrokeIn := False;
+        var Until_ := GetTickCount64 + 10000;
+        var Event: TDebugEvent;
+        while not BrokeIn and (GetTickCount64 < Until_ + 5000) do
+        begin
+          if not Answered and (WaitForSingleObject(Done, 0) = WAIT_OBJECT_0) then
+          begin
+            Answered := True;
+            DebugBreakProcess(Process);
+          end
+          else if not Answered and (GetTickCount64 >= Until_) then
+          begin
+            Answered := True;
+            Error := 'no answer';
+            DebugBreakProcess(Process);
+          end;
+          if not WaitForDebugEvent(Event, 20) then
+            Continue;
+          var Status: Cardinal := DBG_CONTINUE;
+          case Event.dwDebugEventCode of
+            CREATE_THREAD_DEBUG_EVENT:
+              Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+            EXIT_THREAD_DEBUG_EVENT:
+              Threads.Remove(Event.dwThreadId);
+            LOAD_DLL_DEBUG_EVENT:
+              if Event.LoadDll.hFile <> 0 then
+                CloseHandle(Event.LoadDll.hFile);
+            EXCEPTION_DEBUG_EVENT:
+              if Answered and (Event.Exception.ExceptionRecord.ExceptionCode = EXCEPTION_BREAKPOINT) then
+                BrokeIn := True
+              else
+                Status := DBG_EXCEPTION_NOT_HANDLED;
+          end;
+          { the break-in's event is the stop now: "continue" and the steps go on from it }
+          PendingProcess := Event.dwProcessId;
+          PendingThread := Event.dwThreadId;
+          if not BrokeIn then
+            ContinueDebugEvent(Event.dwProcessId, Event.dwThreadId, Status);
+        end;
+        ResumeStatus := DBG_CONTINUE;
+        if not BrokeIn then
+          Error := 'the program did not stop again';
+      end;
+      for var Thread in Suspended do
+        ResumeThread(Thread);
+    end;
+  finally
+    if Request <> 0 then
+      CloseHandle(Request);
+    if Done <> 0 then
+      CloseHandle(Done);
+  end;
+  if Error = '' then
+    Emit(JsonObjectOf(['event', 'heap', 'id', AId, 'ok', True]))
+  else
+    Emit(JsonObjectOf(['event', 'heap', 'id', AId, 'ok', False, 'error', Error]));
+end;
+
 procedure HandleCommands;
 begin
   var Command := NextCommand;
@@ -1500,6 +1612,13 @@ begin
       else
         Emit(JsonObjectOf(['event', 'members', 'expr', Command.S['expr'], 'id', Command.S['id'], 'ok', False,
           'error', 'running']));
+    end
+    else if Name = 'heap' then
+    begin
+      if Stopped then
+        TakeHeapSnapshot(Command.S['id'])
+      else
+        Emit(JsonObjectOf(['event', 'heap', 'id', Command.S['id'], 'ok', False, 'error', 'running']));
     end
     else if Name = 'eval' then
     begin
@@ -1770,6 +1889,8 @@ begin
       SwitchTo(Event.dwProcessId);
     var Status: Cardinal := DBG_CONTINUE;
     StopThread := Event.dwThreadId;
+    PendingProcess := Event.dwProcessId;
+    PendingThread := Event.dwThreadId;
     case Event.dwDebugEventCode of
       CREATE_PROCESS_DEBUG_EVENT:
         begin

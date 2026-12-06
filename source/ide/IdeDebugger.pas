@@ -118,7 +118,7 @@ type
     function DebugEvaluate(const AExpression: string): string;
     { "Name := value" (Delphi's Modify): the value read back, or the error; the panels refreshed }
     function DebugAssign(const AExpression, AValue: string): string;
-    function DebugAnswer(const ACommand, AId: string): string;
+    function DebugAnswer(const ACommand, AId: string; ATimeout: Integer = 1000): string;
     procedure RefreshWatches;
     procedure AddWatch(const AExpression: string);
     procedure WatchDblClick(ASender: TObject; AIndex: Integer);
@@ -619,7 +619,7 @@ begin
       end;
       LocalVariables.Invalidate;
     end
-    else if Kind = 'members' then
+    else if (Kind = 'members') or (Kind = 'heap') then
       DebugValues.Add(Event.S['id'] + '=' + ALine)
     else if Kind = 'value' then
     begin
@@ -748,12 +748,12 @@ begin
 end;
 
 { a command whose answer is a "value" event with this id, waited for up to a second }
-function TIdeDebugger.DebugAnswer(const ACommand, AId: string): string;
+function TIdeDebugger.DebugAnswer(const ACommand, AId: string; ATimeout: Integer): string;
 begin
   Result := '';
   var Id := AId;
   DebugSend(ACommand);
-  var Until_ := GetTickCount64 + 1000;
+  var Until_ := GetTickCount64 + UInt64(ATimeout);
   while (DebugValues.IndexOfName(Id) < 0) and DebugRunning and (GetTickCount64 < Until_) do
   begin
     Sleep(5);

@@ -557,6 +557,10 @@ function WaitForSingleObject(AHandle: THandle; AMilliseconds: DWord): DWord; std
 function CreateThread(AAttributes: Pointer; AStackSize: PtrUInt; AStart: Pointer; AParameter: Pointer; AFlags: DWord;
   AThreadId: PDWord): THandle; stdcall; external Kernel;
 function GetCurrentProcessId: DWord; stdcall; external Kernel;
+function TryLockTable(var ALock: TRTLCriticalSection): LongBool; stdcall; external Kernel name 'TryEnterCriticalSection';
+function GetCurrentThread: THandle; stdcall; external Kernel;
+function SetThreadDescription(AThread: THandle; ADescription: PWideChar): LongInt; stdcall; external Kernel;
+procedure SleepFor(AMilliseconds: DWord); stdcall; external Kernel name 'Sleep';
 
 var
   { Local\lumi-heap-<pid> asks, Local\lumi-heap-done-<pid> answers; the snapshot is <LUMI_LEAKS>.heap }
@@ -591,14 +595,41 @@ begin
 end;
 
 { the snapshots' thread (the system's own: nothing of the RTL's, nothing allocated): a snapshot each request }
+{ the snapshot when the table could not be had: one line saying so }
+procedure WriteBusy(AName: PWideChar);
+begin
+  OutFile := CreateFileW(AName, GENERIC_WRITE, 0, nil, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (OutFile = 0) or (OutFile = THandle(-1)) then
+    Exit;
+  LineLength := 0;
+  Put('{"kind":"busy"}');
+  EndLine;
+  CloseHandle(OutFile);
+end;
+
 function WatchSnapshots(AParameter: Pointer): DWord; stdcall;
 begin
+  { named for a debugger: stopped at a breakpoint, it lets this thread alone run for a snapshot (lumidbg heap) }
+  SetThreadDescription(GetCurrentThread, 'lumi-heap');
   while WaitForSingleObject(RequestEvent, $FFFFFFFF) = 0 do
   begin
-    EnterCriticalSection(TableLock);
-    if Active then
-      WriteGroups(@SnapshotName[0], True);
-    LeaveCriticalSection(TableLock);
+    { a thread stopped while allocating holds the table: not waited for (it may never run again before the answer) }
+    var Locked := False;
+    for var Attempt := 1 to 100 do
+    begin
+      Locked := TryLockTable(TableLock);
+      if Locked then
+        Break;
+      SleepFor(10);
+    end;
+    if Locked then
+    begin
+      if Active then
+        WriteGroups(@SnapshotName[0], True);
+      LeaveCriticalSection(TableLock);
+    end
+    else
+      WriteBusy(@SnapshotName[0]);
     SetEvent(DoneEvent);
   end;
   Result := 0;

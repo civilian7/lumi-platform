@@ -1483,6 +1483,15 @@ begin
         Shell.Debugging.LastExceptionClass + ' ' + Shell.Debugging.LastExceptionMessage);
       Check('debugger: the TStrings visualizer on a running program', IsStringListValue(LinesNode.Text) and LiveAnswered and
         (string.Join('|', LiveStrings) = 'alpha|it''s'), LinesNode.Text + ' / ' + string.Join('|', LiveStrings));
+      { a heap snapshot while it stands at the breakpoint: the debugger runs the snapshot's thread alone, the
+        program stopped again after (its locals still read) }
+      var HeapBefore := Length(Shell.HeapSnapshots.Snapshots);
+      var HeapTaken := Shell.HeapSnapshots.Take;
+      var HeapStill := Shell.Debugging.DebugPaused and (Shell.Debugging.DebugEvaluate('Lines') <> '');
+      Check('debugger: a heap snapshot while stopped', HeapTaken and (Length(Shell.HeapSnapshots.Snapshots) = HeapBefore + 1) and
+        (Shell.HeapSnapshots.Snapshots[High(Shell.HeapSnapshots.Snapshots)].Count > 0) and HeapStill,
+        Format('%s %d %s', [BoolToStr(HeapTaken, True), Length(Shell.HeapSnapshots.Snapshots), BoolToStr(HeapStill, True)]));
+      Shell.HeapSnapshots.Clear;
       { the Debug Inspector (Run > Inspect): the expression with its value at the root, its members under it }
       var InspectTree := TTreeView.Create(nil);
       try

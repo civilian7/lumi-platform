@@ -55,6 +55,9 @@ type
       message to log when there is none }
     ProcessId: TFunc<Cardinal>;
     ReportFile: TFunc<string>;
+    { the program stopped under the debugger: the debugger lets its snapshot thread alone run (its error, '' none) }
+    DebuggerStopped: TFunc<Boolean>;
+    DebuggerSnapshot: TFunc<string>;
     OnMessage: TProc<string>;
     { the frames' places (file|line, '' none) and the project's folder (a group's line is its sources') }
     ResolveFrames: TFunc<TArray<string>, TArray<string>>;
@@ -257,14 +260,32 @@ begin
     end;
     var SnapshotFile := Report + '.heap';
     SysUtils.DeleteFile(SnapshotFile);
-    SetEvent(Request);
-    if (WaitForSingleObject(Done, 15000) <> WAIT_OBJECT_0) or not FileExists(SnapshotFile) then
+    if Assigned(DebuggerStopped) and DebuggerStopped() then
     begin
-      Say(SRes(@SHeapNoAnswer));
-      Exit;
+      { stopped, its threads do not run: the debugger runs the snapshot's alone }
+      var Failed := if Assigned(DebuggerSnapshot) then DebuggerSnapshot() else 'none';
+      if (Failed <> '') or not FileExists(SnapshotFile) then
+      begin
+        Say(SRes(@SHeapNoAnswer));
+        Exit;
+      end;
+    end
+    else
+    begin
+      SetEvent(Request);
+      if (WaitForSingleObject(Done, 15000) <> WAIT_OBJECT_0) or not FileExists(SnapshotFile) then
+      begin
+        Say(SRes(@SHeapNoAnswer));
+        Exit;
+      end;
     end;
     var Text := TFile.ReadAllText(SnapshotFile, TEncoding.UTF8);
     SysUtils.DeleteFile(SnapshotFile);
+    if Text.Contains('"kind":"busy"') then
+    begin
+      Say(SRes(@SHeapBusy));
+      Exit;
+    end;
     Add(ParseHeapSnapshot(Text, SRes(@SHeapTitle, [Length(Snapshots) + 1, FormatDateTime('hh:nn:ss', Now)])));
     Result := True;
   finally

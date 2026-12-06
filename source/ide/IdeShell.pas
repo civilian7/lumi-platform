@@ -1683,6 +1683,22 @@ begin
     begin
       Result := LeakReport;
     end;
+  HeapSnapshots.DebuggerStopped := function: Boolean
+    begin
+      Result := Debugging.DebugRunning and Debugging.DebugPaused;
+    end;
+  HeapSnapshots.DebuggerSnapshot := function: string
+    begin
+      var Id := 'heap:' + IntToStr(GetTickCount64);
+      var Answer := ParseJsonObject(Debugging.DebugAnswer('{"cmd":"heap","id":"' + Id + '"}', Id, 20000));
+      if Answer = nil then
+        Exit('no answer');
+      try
+        Result := if Answer.B['ok'] then '' else Answer.S['error'];
+      finally
+        Answer.Free;
+      end;
+    end;
   HeapSnapshots.OnMessage := procedure(AText: string)
     begin
       Log(AText);

@@ -411,6 +411,7 @@ IdeStrings.SProjectPageCompiler=Compiler
 IdeStrings.SProjectPageHints=Hints and Warnings
 IdeStrings.SProjectPageLinker=Linking
 IdeStrings.SProjectPageRun=Run
+IdeStrings.SHeapBusy=A stopped thread holds the memory manager; no snapshot was taken.
 IdeStrings.SHeapByLine=By Line
 IdeStrings.SHeapByKind=By Kind
 IdeStrings.SPackageCloseForms=Forms being designed use the package %s. Close them and unload the package?\n\n%s

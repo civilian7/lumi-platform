@@ -315,6 +315,8 @@ type
     FileTree: TTreeView;
     { the file explorer's filter: a part of the names shown }
     FileFilter: TEdit;
+    { the tool palette's search box (Delphi's): above the list, typing in the list comes here }
+    PaletteFilter: TEdit;
     { Find in Files' folder when not the project's (the file explorer's Find in Folder) }
     FindInFilesFolder: string;
     { the tab Follow the Editor followed last }
@@ -779,6 +781,9 @@ type
     procedure ConfigureToolsDialog;
     procedure FileTreeDblClick(ANode: TTreeNode);
     procedure FileFilterChange(Sender: TObject);
+    procedure PaletteFilterChange(Sender: TObject);
+    procedure PaletteFilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure PaletteFiltered(Sender: TObject);
     { the file explorer's commands on its selected node: a file or folder made in it, renamed (a unit through Rename
       Unit), moved to the Recycle Bin; Explorer and a command prompt there; Find in Files in it; the active file }
     function FileNodePath(ANode: TTreeNode): string;
@@ -1608,6 +1613,9 @@ begin
   FileFilter := TEdit.Create(FilesPanel);
   FileFilter.Parent := FilesPanel;
   FileFilter.Align := alTop;
+  { a gap under a filter box: its border and the list's side by side read as one thick line }
+  FileFilter.AlignWithMargins := True;
+  FileFilter.Margins.SetBounds(0, 0, 0, 3);
   FileFilter.OnChange := FileFilterChange;
   FileTree := TTreeView.Create(FilesPanel);
   FileTree.Parent := FilesPanel;
@@ -1635,7 +1643,22 @@ begin
   ProjectArea.DependencyTree := TTreeView.Create(Self);
   ProjectArea.DependencyTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('dependencies', ProjectArea.DependencyTree, RightDock);
-  NewPanel('palette', Palette, RightDock);
+  { the palette under its search box }
+  var PalettePanel := TPanel.Create(Self);
+  PaletteFilter := TEdit.Create(PalettePanel);
+  PaletteFilter.Parent := PalettePanel;
+  PaletteFilter.Align := alTop;
+  PaletteFilter.AlignWithMargins := True;
+  PaletteFilter.Margins.SetBounds(0, 0, 0, 3);
+  { Enter places the chosen component, Esc empties the search: the list's, not the dialog's }
+  PaletteFilter.SpecialKeys := [eskReturn, eskEscape];
+  PaletteFilter.OnChange := PaletteFilterChange;
+  PaletteFilter.OnKeyDown := PaletteFilterKeyDown;
+  Palette.Parent := PalettePanel;
+  Palette.Align := alClient;
+  Palette.FilterLine := False;
+  Palette.OnFilterChange := PaletteFiltered;
+  NewPanel('palette', PalettePanel, RightDock);
   Palette.OnPlace := FormDesigner.PalettePlace;
   Palette.OnPick := FormDesigner.PalettePick;
   Palette.OnMenu := FormDesigner.PaletteMenu;
@@ -4608,6 +4631,30 @@ end;
 procedure TIdeShell.FileFilterChange(Sender: TObject);
 begin
   RefreshFileExplorer;
+end;
+
+procedure TIdeShell.PaletteFilterChange(Sender: TObject);
+begin
+  Palette.Filter := PaletteFilter.Text;
+end;
+
+procedure TIdeShell.PaletteFilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Palette.HandleNavigationKey(Key) then
+    Key := 0;
+end;
+
+procedure TIdeShell.PaletteFiltered(Sender: TObject);
+begin
+  if PaletteFilter.Text = Palette.Filter then
+    Exit;
+  PaletteFilter.Text := Palette.Filter;
+  { typed into the list: the typing goes on in the box }
+  if Palette.Focused and (Palette.Filter <> '') then
+  begin
+    PaletteFilter.SetFocus;
+    PaletteFilter.SelStart := Length(PaletteFilter.Text);
+  end;
 end;
 
 function TIdeShell.FileNodePath(ANode: TTreeNode): string;
@@ -11834,6 +11881,8 @@ begin
     Choice.Filter := TEdit.Create(Choice.Dialog);
     Choice.Filter.Parent := Choice.Dialog;
     Choice.Filter.Align := alTop;
+    Choice.Filter.AlignWithMargins := True;
+    Choice.Filter.Margins.SetBounds(0, 0, 0, 3);
     Choice.Filter.OnChange := Choice.FilterChange;
     Choice.List := TListBox.Create(Choice.Dialog);
     Choice.List.Parent := Choice.Dialog;

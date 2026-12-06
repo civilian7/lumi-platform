@@ -62,6 +62,8 @@ type
     FRows: TArray<TRow>;
     FSelected: Integer;
     FFilter: string;
+    FFilterLine: Boolean;
+    FOnFilterChange: TNotifyEvent;
     FSort: TIdePaletteSort;
     FOnPick: TIdePaletteClassEvent;
     FOnPlace: TIdePaletteClassEvent;
@@ -101,6 +103,7 @@ type
     procedure KeyPress(var AKey: Char); override;
     function ArrowKeysMoveSelection: Boolean; override;
     procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
+    procedure SetFilterLine(AValue: Boolean);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -125,6 +128,14 @@ type
     procedure SetHidden(AClass: TClass; AHidden: Boolean);
     procedure SetFavorite(AClass: TClass; AFavorite: Boolean);
     property Filter: string read FFilter write SetFilter;
+    { the filter drawn on the palette's top line, typed into the list (True); False: an edit box of the host's shows
+      and types it (OnFilterChange, HandleNavigationKey) }
+    property FilterLine: Boolean read FFilterLine write SetFilterLine;
+    { the filter changed (typed into the list, Esc, Backspace, or set) }
+    property OnFilterChange: TNotifyEvent read FOnFilterChange write FOnFilterChange;
+    { a key pressed in the host's filter box that moves in the list (Up, Down, Page Up/Down, Enter, Esc): True when
+      the list took it }
+    function HandleNavigationKey(AKey: Word): Boolean;
     property Sort: TIdePaletteSort read FSort write SetSort;
     property SelectedClass: TClass read GetSelectedClass;
     { a component's description (Vcl.FormFile.ComponentDescription): its row's tooltip, under its name }
@@ -201,6 +212,7 @@ begin
   FTemplates := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
+  FFilterLine := True;
   { the rows' tooltips: a component's description }
   ShowHint := True;
 end;
@@ -252,7 +264,29 @@ end;
 
 function TIdeToolPalette.FilterHeight: Integer;
 begin
-  Result := MulDiv(28, CurrentPPI, 96);
+  Result := if FFilterLine then MulDiv(28, CurrentPPI, 96) else 0;
+end;
+
+procedure TIdeToolPalette.SetFilterLine(AValue: Boolean);
+begin
+  if FFilterLine = AValue then
+    Exit;
+  FFilterLine := AValue;
+  Invalidate;
+end;
+
+function TIdeToolPalette.HandleNavigationKey(AKey: Word): Boolean;
+begin
+  Result := AKey in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_RETURN, VK_ESCAPE];
+  if not Result then
+    Exit;
+  case AKey of
+    VK_PRIOR: SelectRow(Max(FSelected - Max(1, (ClientHeight - FilterHeight) div RowHeight), 0));
+    VK_NEXT: SelectRow(Min(FSelected + Max(1, (ClientHeight - FilterHeight) div RowHeight), High(FRows)));
+  else
+    var Key: Word := AKey;
+    KeyDown(Key, []);
+  end;
 end;
 
 { an SVG's paths as one path (every d="..." joined), its viewBox and stroke width }
@@ -636,6 +670,8 @@ begin
   FFilter := AValue;
   Rebuild;
   RevealRow(FSelected);
+  if Assigned(FOnFilterChange) then
+    FOnFilterChange(Self);
 end;
 
 procedure TIdeToolPalette.SetSort(AValue: TIdePaletteSort);
@@ -912,7 +948,12 @@ begin
     ACanvas.PopClip;
   end;
 
-  { the filter line on top: the magnifier and what was typed }
+  { the filter line on top: the magnifier and what was typed (none when the host's box shows it) }
+  if not FFilterLine then
+  begin
+    PaintScrollBars(ACanvas);
+    Exit;
+  end;
   var FilterRect := Rect(0, 0, ClientWidth, FilterHeight);
   ACanvas.FillRect(FilterRect, Theme('bg'));
   ACanvas.DrawLine(0, FilterHeight - 1, ClientWidth, FilterHeight - 1, Theme('border'));

@@ -688,6 +688,9 @@ const
   TEXT_PAD_96         = 4;
   TAB_HEIGHT_96       = 24;
   SEARCH_HEIGHT_96    = 26;
+  { [platform] around the search box: its border does not touch what is above it (the host's combo box) and the
+    tab bar under it - two 1px borders side by side read as one thick line }
+  SEARCH_GAP_96       = 3;
   CMDBAR_HEIGHT_96    = 24;
   STATUSBAR_HEIGHT_96 = 20;
   CMDBAR_GAP_96       = 12;   { 명령 사이 간격 }
@@ -2852,7 +2855,7 @@ begin
     Exit;
   end;
 
-  FSearch.BoundsRect := Rect(0, 0, ClientWidth, SearchHeight);
+  FSearch.BoundsRect := Rect(0, Scaled96(SEARCH_GAP_96), ClientWidth, SearchHeight - Scaled96(SEARCH_GAP_96));
 end;
 
 procedure TCustomObjectInspector.RebuildFromSource;
@@ -3159,7 +3162,7 @@ function TCustomObjectInspector.SearchHeight: Integer;
 begin
   if FShowSearch then
   begin
-    Result := Scaled96(SEARCH_HEIGHT_96);
+    Result := Scaled96(SEARCH_HEIGHT_96 + 2 * SEARCH_GAP_96);
   end
   else
   begin

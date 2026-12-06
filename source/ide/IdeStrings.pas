@@ -426,6 +426,17 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SPanelDiagnostics = '진단 도구';
+  SDiagStarted = '시작: %s (%d)';
+  SDiagEnded = '끝: 종료 코드 %d';
+  SDiagException = '예외: %s';
+  SDiagCounters = 'CPU %.0f%%   메모리 %.1f MB (작업 집합 %.1f MB)   스레드 %d   핸들 %d   GDI %d   USER %d   읽기 %.1f MB   쓰기 %.1f MB';
+  SDiagMemory = '메모리';
+  SDiagPause = '일시 정지';
+  SDiagResume = '계속';
+  SDiagClear = '지우기';
+  SDiagCopy = '복사';
+  SDiagExport = 'CSV 내보내기';
   SProjectReportExceptions = '처리하지 않은 예외 보고';
   SOptionsPaletteBar = '팔레트 막대 보이기(&B)';
   SMenuHidePaletteBar = '팔레트 막대 숨기기(&H)';
@@ -639,7 +650,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..604] of TResStringItem = (
+  IdeStringItems: array[0..615] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1052,6 +1063,17 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SPanelDiagnostics; Name: 'SPanelDiagnostics'),
+    (Res: @SDiagStarted; Name: 'SDiagStarted'),
+    (Res: @SDiagEnded; Name: 'SDiagEnded'),
+    (Res: @SDiagException; Name: 'SDiagException'),
+    (Res: @SDiagCounters; Name: 'SDiagCounters'),
+    (Res: @SDiagMemory; Name: 'SDiagMemory'),
+    (Res: @SDiagPause; Name: 'SDiagPause'),
+    (Res: @SDiagResume; Name: 'SDiagResume'),
+    (Res: @SDiagClear; Name: 'SDiagClear'),
+    (Res: @SDiagCopy; Name: 'SDiagCopy'),
+    (Res: @SDiagExport; Name: 'SDiagExport'),
     (Res: @SProjectReportExceptions; Name: 'SProjectReportExceptions'),
     (Res: @SOptionsPaletteBar; Name: 'SOptionsPaletteBar'),
     (Res: @SMenuHidePaletteBar; Name: 'SMenuHidePaletteBar'),

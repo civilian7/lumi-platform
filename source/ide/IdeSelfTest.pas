@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell, System.ExceptionReport;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeSpell, System.ExceptionReport, System.Process;
 {$ENDREGION}
 
 type
@@ -1668,6 +1668,37 @@ begin
       DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
       not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
       DetailsText);
+    { Diagnostic Tools: a process sampled (memory, threads, handles, CSV), an event, a program's end with its exit code,
+      Clear }
+    var Diag := Shell.DiagTools;
+    Diag.Clear;
+    Diag.Attach(GetCurrentProcessId, ParamStr(0));
+    Sleep(150);
+    Diag.Refresh;
+    Sleep(150);
+    Diag.Refresh;
+    var DiagSamples := Diag.Sampler.Samples;
+    var DiagCsv := Diag.Sampler.CsvText;
+    var DiagCounters := Diag.Sampler.CountersText;
+    var DiagChild := TProcess.Create('cmd.exe', ['/c', 'exit 3']);
+    var DiagEnded := '';
+    try
+      DiagChild.Start;
+      Diag.Attach(DiagChild.Pid, 'cmd.exe');
+      DiagChild.WaitFor(5000);
+      Diag.Refresh;
+      for var DiagEvent in Diag.Sampler.Events do
+        DiagEnded := DiagEnded + DiagEvent.Text + '|';
+    finally
+      DiagChild.Free;
+    end;
+    var DiagListed := Diag.EventList.Items.Count;
+    Diag.Clear;
+    Check('diagnostic tools', (Length(DiagSamples) >= 2) and (DiagSamples[High(DiagSamples)].WorkingSet > 0) and
+      (DiagSamples[High(DiagSamples)].Threads >= 1) and (DiagSamples[High(DiagSamples)].Handles > 0) and
+      DiagCsv.StartsWith('time_ms,cpu_percent,private_bytes') and (DiagCounters <> '') and
+      DiagEnded.Contains(SRes(@SDiagEnded, [3])) and (DiagListed >= 3) and (Length(Diag.Sampler.Samples) = 0),
+      Format('samples %d ended %s listed %d counters %s', [Length(DiagSamples), DiagEnded, DiagListed, DiagCounters]));
     { the exception report's text: the exception and where, the raising thread's frames, the other threads, the modules
       and the system }
     var ReportText := '';

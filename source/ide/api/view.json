@@ -45,6 +45,9 @@
     "view.debug.callStack": {
       "description": "Call Stack"
     },
+    "view.debug.diagnosticTools": {
+      "description": "Diagnostic Tools: the program the IDE runs (Run, Run Without Debugging) sampled twice a second - memory and CPU graphs, its events (started, exceptions, ended), its threads, handles, GDI and USER objects and I/O; pause, clear, copy and CSV export"
+    },
     "view.debug.cpu": {
       "description": "CPU Windows"
     },

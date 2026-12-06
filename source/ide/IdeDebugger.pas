@@ -457,6 +457,9 @@ begin
       else if Kind = 'exception' then 'debug.exception' else '';
     if Published <> '' then
       PublishEvent(Published, Event.ToJSON(True));
+    { the program under the debugger: Diagnostic Tools watches it }
+    if (Kind = 'started') and Event.Contains('process') then
+      Shell.DiagTools.Attach(Event.I['process'], Shell.LastOutput);
     { the event log: its time and what it said (stack and value answers are the panels') }
     { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
     var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') or (Kind = 'log') then 'breakpoints'
@@ -682,6 +685,7 @@ begin
     begin
       LastExceptionClass := Event.S['class'];
       LastExceptionMessage := Event.S['message'];
+      Shell.DiagTools.AddEvent(SRes(@SDiagException, [Trim(LastExceptionClass + ' ' + LastExceptionMessage)]));
       if LastExceptionClass <> '' then
         Shell.Log(SRes(@SDebugLanguageException, [LastExceptionClass, LastExceptionMessage]))
       else

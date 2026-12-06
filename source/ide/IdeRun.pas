@@ -335,6 +335,7 @@ begin
   Shell.StartLeakReport(Shell.LastOutput);
   try
     Running := TStartedProgram.Create(Shell.LastOutput, SplitArguments(RunParameters), ExtractFilePath(Shell.LastOutput));
+    Shell.DiagTools.Attach(Running.ProcessID, Shell.LastOutput);
   finally
     StopLeakReport;
   end;

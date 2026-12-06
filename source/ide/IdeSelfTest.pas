@@ -1266,6 +1266,17 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { Check for Updates: the release's notes shown as Markdown under the question (no network here: the dialog alone) }
+    var Updates := Shell.UpdateDialog('v9.9.9', '## Added' + sLineBreak + sLineBreak + '- [Notes](https://example.com/notes)', 'lumi-9.9.9.zip');
+    try
+      var UpdateNotes := TMarkdownViewer(Updates.FindComponent('UpdateNotes'));
+      var UpdateQuestion := Vcl.Labels.TLabel(Updates.FindComponent('UpdateQuestion'));
+      Check('updates: the release notes as Markdown', Assigned(UpdateNotes) and UpdateNotes.Markdown.StartsWith('## Added') and
+        Assigned(UpdateNotes.OnLinkClick) and Assigned(UpdateQuestion) and (Pos('v9.9.9', string(UpdateQuestion.Caption)) > 0) and
+        (Pos('lumi-9.9.9.zip', string(UpdateQuestion.Caption)) > 0), if Assigned(UpdateQuestion) then string(UpdateQuestion.Caption) else 'none');
+    finally
+      Updates.Free;
+    end;
     { the file explorer drags its files out: the tree hands the node over, the shell's data object has the file
       (CF_HDROP, as Explorer takes it) }
     var DragOutFile := TPath.Combine(RunDir, 'drag-out.txt');

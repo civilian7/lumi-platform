@@ -730,6 +730,9 @@ type
     { the tab stops of a container in their tab order, and that order set }
     function TabStops(AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.WinForms.TWinForm;
+    { Check for Updates' answer: the question above the release's notes as the Markdown preview shows them (links in
+      the browser), OK downloads (AAsset) or opens the release's page }
+    function UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
@@ -3377,10 +3380,15 @@ begin
           var AssetName, AssetUrl: string;
           if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
           begin
-            { asked first: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE closes), a zip's folder opens }
-            if Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
-              [mbnYes, mbnNo]) <> IDYES then
-              Exit;
+            { asked first, with the release's notes: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE
+              closes), a zip's folder opens }
+            var Asked := UpdateDialog(Tag, Release.S['body'], AssetName);
+            try
+              if Asked.ShowModal <> mrOk then
+                Exit;
+            finally
+              Asked.Free;
+            end;
             var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
             ForceDirectories(Folder);
             var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
@@ -3412,7 +3420,16 @@ begin
             end;
           end
           else if VersionNewer(Tag, IdeVersion) then
-            Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
+          begin
+            { no download for this computer: the notes, OK the release's page }
+            var Shown := UpdateDialog(Tag, Release.S['body'], '');
+            try
+              if (Shown.ShowModal = mrOk) and (Release.S['html_url'] <> '') then
+                Win32.UI.Shell.ShellExecuteW(0, 'open', PWideChar(UnicodeString(Release.S['html_url'])), nil, nil, SW_SHOWNORMAL);
+            finally
+              Shown.Free;
+            end;
+          end
           else
             Vcl.Base.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
         finally
@@ -5689,6 +5706,27 @@ begin
   Result.BorderStyle := bsDialog;
   Result.Position := poOwnerFormCenter;
   Result.SetBounds(0, 0, AWidth, AHeight);
+end;
+
+function TIdeShell.UpdateDialog(const ATag, ANotes, AAsset: string): Vcl.WinForms.TWinForm;
+begin
+  Result := ModalDialog(PlainCaption(SRes(@SCmdHelpCheckUpdates)), 640, 520);
+  Result.BorderStyle := bsSizeable;
+  var Question := TLabel.Create(Result);
+  Question.Parent := Result;
+  Question.Name := 'UpdateQuestion';
+  Question.Align := alTop;
+  Question.Height := 36;
+  Question.WordWrap := True;
+  Question.Caption := if AAsset <> '' then Format(SRes(@SUpdateDownload), [ATag, IdeVersion, AAsset])
+    else Format(SRes(@SUpdateAvailable), [ATag, IdeVersion]);
+  DialogButtons(Result);
+  var Notes := TMarkdownViewer.Create(Result);
+  Notes.Parent := Result;
+  Notes.Name := 'UpdateNotes';
+  Notes.Align := alClient;
+  Notes.Markdown := ANotes;
+  Notes.OnLinkClick := MarkdownLinkClick;
 end;
 
 { OK and Cancel at the bottom right (Delphi's dialogs) }

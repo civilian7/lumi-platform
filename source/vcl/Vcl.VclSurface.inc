@@ -2,7 +2,7 @@
   platform's TControl: font, color, canvas, the input in VCL's virtual methods,
   painting through Paint, VCL layout, the VCL events and data properties.
   Included twice: by Vcl.WinControls.TCustomWinControl and by
-  Vcl.Forms.TCustomForm (SC_SURFACE_FORM), the class name being the
+  Vcl.WinForms.TCustomWinForm (SC_SURFACE_FORM), the class name being the
   macro SC_SURFACE_CLASS. Generated from TCustomWinControl by
   sc-probe\split_surface.py; edit here from now on. }
 

@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.PageControl, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.PageControl, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,10 +17,10 @@ type
   TIdeStartPage = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     Welcome: TIdeWelcomePage;
     WelcomeTab: TPageTabSheet;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
     procedure ShowWelcome;
     procedure FillWelcome;
@@ -50,7 +50,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeStartPage.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeStartPage.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

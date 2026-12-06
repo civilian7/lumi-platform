@@ -19,7 +19,7 @@ uses
   Vcl.ActnList,   { TCustomAction — Action 프로퍼티가 캡션·활성·체크를 끌어온다 }
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.BarBase,
   Vcl.FontTypes,
@@ -401,7 +401,7 @@ type
     /// </summary>
     /// <remarks>
     ///   <para>주의: <b>VCL 이 이 항목을 갱신해 주지 않는다</b> — 컨트롤이 아니라 컬렉션
-    ///   항목이라 <c>TCustomForm.UpdateActions</c> 가 닿지 않는다. 그래서 툴바가 유휴
+    ///   항목이라 <c>TCustomWinForm.UpdateActions</c> 가 닿지 않는다. 그래서 툴바가 유휴
     ///   시점에 <c>Action.Update</c> 를 직접 부른다(<see cref="TToolBar.UpdateActions"/>).</para>
     ///   <para><see cref="Command"/> 와 함께 쓰지 마십시오 — 명령이 우선합니다.</para>
     ///   <para>주의: <c>.dfm</c> 에 실을 수 있도록 published 다 — 액션을 디자이너에서 붙이던
@@ -678,7 +678,7 @@ type
     /// <summary>액션이 걸린 항목의 상태를 갱신합니다(유휴 시점에 자동 호출됩니다).</summary>
     /// <remarks>
     ///   주의: VCL 은 이 항목들을 갱신해 주지 않는다 — 컨트롤이 아니라 컬렉션 항목이라
-    ///   <c>TCustomForm.UpdateActions</c> 가 닿지 않는다. 그래서 툴바가 직접 돈다.
+    ///   <c>TCustomWinForm.UpdateActions</c> 가 닿지 않는다. 그래서 툴바가 직접 돈다.
     /// </remarks>
     procedure UpdateActions;
 
@@ -1221,7 +1221,7 @@ type
     ///   눌리면 액션을 실행합니다.
     /// </summary>
     /// <remarks>
-    ///   <para>주의: <b>VCL 이 이 항목을 갱신해 주지 않는다.</b> <c>TCustomForm.UpdateActions</c> 는
+    ///   <para>주의: <b>VCL 이 이 항목을 갱신해 주지 않는다.</b> <c>TCustomWinForm.UpdateActions</c> 는
     ///   폼·메인메뉴·<c>csActionClient</c> <b>컨트롤</b>만 훑는데 이 항목은 컨트롤이 아니라
     ///   컬렉션 항목이다. 그래서 이 프로퍼티를 쓰면 SC 가 직접 <c>Action.Update</c> 를 부른다 —
     ///   메뉴는 <b>펼쳐지기 직전</b>(<see cref="DoPopup"/>), 툴바는 유휴 시점이다.</para>
@@ -1684,7 +1684,7 @@ type
     ///   <para>폼이 활성일 때 그 키를 누르면 항목의 클릭 처리기를 부르고 키를 삼킨다.
     ///   <c>Action</c> 이나 명령(<c>CommandName</c>)이 걸린 항목은 여기서 다루지 않는다 — 그쪽 단축키는
     ///   <c>TActionList</c>·명령 매니저가 처리한다.</para>
-    ///   <para>순서는 VCL <c>TCustomForm.IsShortCut</c> 과 같다: 폼 <c>OnShortCut</c>(Handled 면 끝) → 메뉴 항목 →
+    ///   <para>순서는 VCL <c>TCustomWinForm.IsShortCut</c> 과 같다: 폼 <c>OnShortCut</c>(Handled 면 끝) → 메뉴 항목 →
     ///   <c>TActionList</c>·명령 매니저. 눌러도 실행될 것이 없는 항목(처리기 없음)은 고르지 않고 키를 흘린다.</para>
     ///   <para>주의: 같은 키를 가진 항목이 여럿이면 앞의 것 하나만 실행된다. 같은 키를 <c>TActionList</c> 에도 걸면
     ///   메뉴 항목이 먼저다(VCL 메인 메뉴와 같다).</para>
@@ -1727,9 +1727,9 @@ type
     /// <remarks>메시지 훅이 부른다. 시험이 키를 흉내 내도록 공개한다.</remarks>
     class function Route(const AMsg: TMsg): Boolean; static;
     /// <summary>폼 <paramref name="AForm"/>·포커스 창 <paramref name="AFocus"/> 기준으로 단축키에 걸린 항목. 없으면 nil.</summary>
-    class function FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem; static;
+    class function FindShortcutItem(AForm: TCustomWinForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem; static;
     /// <summary>폼에서 Alt·F10 으로 열 메뉴바. 없으면 nil.</summary>
-    class function FindKeyboardBar(AForm: TCustomForm): TMenuBar; static;
+    class function FindKeyboardBar(AForm: TCustomWinForm): TMenuBar; static;
     /// <summary>메시지 훅이 지금 걸려 있는지.</summary>
     class function HookInstalled: Boolean; static;
   end;
@@ -1915,8 +1915,8 @@ var
 {$REGION 'TMenuKeys'}
 
 type
-  { <c>TCustomForm.OnShortCut</c> 은 protected 다 — 파생 선언으로 읽는다. }
-  TMenuKeyFormAccess = class(TCustomForm);
+  { <c>TCustomWinForm.OnShortCut</c> 은 protected 다 — 파생 선언으로 읽는다. }
+  TMenuKeyFormAccess = class(TCustomWinForm);
 
 var
   GMenuKeyHook: HHOOK = 0;
@@ -2016,7 +2016,7 @@ begin
 end;
 
 { 키가 온 창의 최상위 VCL 폼. }
-function MenuKeyTargetForm(AWnd: HWND): TCustomForm;
+function MenuKeyTargetForm(AWnd: HWND): TCustomWinForm;
 begin
   Result := nil;
   if AWnd = 0 then
@@ -2025,14 +2025,14 @@ begin
   end;
 
   var LCtl := FindControl(GetAncestor(AWnd, GA_ROOT));
-  if LCtl is TCustomForm then
+  if LCtl is TCustomWinForm then
   begin
-    Result := TCustomForm(LCtl);
+    Result := TCustomWinForm(LCtl);
   end;
 end;
 
 { 그 폼에 놓인 메뉴바인지 — 디자인·소멸 중이 아니고, 보이고, 켜져 있고. }
-function MenuKeyBarOnForm(ABar: TMenuBar; AForm: TCustomForm): Boolean;
+function MenuKeyBarOnForm(ABar: TMenuBar; AForm: TCustomWinForm): Boolean;
 begin
   Result := (AForm <> nil) and ([csDesigning, csDestroying] * ABar.ComponentState = [])
     and ABar.Visible and ABar.Enabled and (GetParentForm(ABar) = AForm);
@@ -2119,7 +2119,7 @@ begin
   Result := GMenuKeyHook <> 0;
 end;
 
-class function TMenuKeys.FindKeyboardBar(AForm: TCustomForm): TMenuBar;
+class function TMenuKeys.FindKeyboardBar(AForm: TCustomWinForm): TMenuBar;
 begin
   Result := nil;
   if GMenuKeyBars = nil then
@@ -2136,7 +2136,7 @@ begin
   end;
 end;
 
-class function TMenuKeys.FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem;
+class function TMenuKeys.FindShortcutItem(AForm: TCustomWinForm; AFocus: HWND; AShortCut: TShortCut): TMenuItem;
 begin
   Result := nil;
   if (AForm = nil) or (AShortCut = 0) then
@@ -2293,7 +2293,7 @@ begin
     Exit;
   end;
 
-  { VCL TCustomForm.IsShortCut 의 순서를 따른다 — 폼 OnShortCut 이 먼저다. 처리했으면 키를 삼키고(같은 처리기가
+  { VCL TCustomWinForm.IsShortCut 의 순서를 따른다 — 폼 OnShortCut 이 먼저다. 처리했으면 키를 삼키고(같은 처리기가
     VCL 경로에서 두 번 불리지 않게) 항목은 부르지 않는다.
     주의: 우리 항목이 맞을 때만 묻는다 — 맞는 항목이 없으면 손대지 않고 흘려 VCL 이 평소대로 묻게 둔다. }
   var LFormAccess := TMenuKeyFormAccess(LForm);
@@ -3743,7 +3743,7 @@ end;
 
 procedure TMenuItem.DoPopup;
 begin
-  { 주의: 자식들의 액션을 여기서 깨운다 — TCustomForm.UpdateActions 는 폼·메인메뉴·컨트롤만
+  { 주의: 자식들의 액션을 여기서 깨운다 — TCustomWinForm.UpdateActions 는 폼·메인메뉴·컨트롤만
     훑어서 컬렉션 항목인 이 아이템에는 영영 닿지 않는다. 펼쳐지기 직전이 유일하게
     확실한 시점이다. }
   for var I := 0 to FItems.Count - 1 do

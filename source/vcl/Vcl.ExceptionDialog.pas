@@ -19,12 +19,12 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.Clipbrd,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Windows,
   Vcl.Buttons,
   Vcl.Labels,
   Vcl.DialogFooter,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Memo,
   Vcl.Panel;
 {$ENDREGION}
@@ -349,7 +349,7 @@ end;
 function TExceptionDialog.FilterAppFrames(const AStack: string): string;
 const
   { 프레임워크·RTL 유닛의 이름 앞머리. 주의: <c>SC</c> 는 이 저장소의 컴포넌트 규약이다
-    (Vcl.Buttons·Vcl.Form·Vcl.Grid …). 앱 유닛이 우연히 이 앞머리를 쓰면 접히지만,
+    (Vcl.Buttons·Vcl.Forms·Vcl.Grid …). 앱 유닛이 우연히 이 앞머리를 쓰면 접히지만,
     「복사」가 원본을 주므로 잃는 것은 없다. }
   FRAMEWORK_PREFIXES: array[0..7] of string = (
     'System.', 'Vcl.', 'Winapi.', 'Data.', 'Xml.', 'Soap.', 'Web.', 'Vcl.TextEditor.'
@@ -374,7 +374,7 @@ const
       end;
     end;
 
-    { SC 컴포넌트 — 'SC' + 대문자로 시작하는 유닛(Vcl.Buttons·Vcl.Form …). }
+    { SC 컴포넌트 — 'SC' + 대문자로 시작하는 유닛(Vcl.Buttons·Vcl.Forms …). }
     Result := (LSym.Length > 2) and LSym.StartsWith('SC') and
               CharInSet(LSym[Low(string) + 2], ['A'..'Z']);
   end;

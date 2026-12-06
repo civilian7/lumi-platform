@@ -8,12 +8,12 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.TextEditor.CodeEditor;
+  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 
 type
   { a window that shows without taking the focus: no caption, above the IDE, not in the task bar }
-  TMinimapPreviewWindow = class(Vcl.Forms.TForm)
+  TMinimapPreviewWindow = class(Vcl.WinForms.TWinForm)
   protected
     procedure CreateParams(var AParams: TCreateParams); override;
   end;
@@ -26,7 +26,7 @@ type
       WindowWidth = 520;
     var
       { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-      ShellForm: Vcl.Forms.TForm;
+      ShellForm: Vcl.WinForms.TWinForm;
       Window: TMinimapPreviewWindow;
       View: TCodeEditor;
       { the editor whose minimap it shows, and the text line in the middle (0-based; -1 none shown) }
@@ -37,7 +37,7 @@ type
       LastMoveLine: Integer;
       { what hid it last (move, check, host): for minimap.preview.state }
       HiddenBy: string;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     destructor Destroy; override;
     { an editor's OnMouseMove: shown on its minimap, hidden off it }
     procedure EditorMouseMove(ASender: TObject; AShift: TShiftState; X, Y: Integer);
@@ -65,7 +65,7 @@ begin
   AParams.ExStyle := WS_EX_TOOLWINDOW or WS_EX_TOPMOST or WS_EX_NOACTIVATE;
 end;
 
-constructor TIdeMinimapPreview.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeMinimapPreview.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

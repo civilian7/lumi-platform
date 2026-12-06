@@ -14,7 +14,7 @@ uses
   Winapi.Messages,
   export Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.AnimEngine,   // TAnimHandle — 진행 중인 전환 트랙을 붙잡아 둔다
   Vcl.PropertyTypes,
   Vcl.Canvas,
@@ -128,7 +128,7 @@ type
 
   /// <summary>
   ///   입력 컨트롤이 <b>자기 규칙으로 스스로 검증</b>할 수 있음을 알리는 인터페이스.
-  ///   <c>TSCCustomForm.ValidateInputs</c> 가 탭 순서로 모아 부른다.
+  ///   <c>TCustomForm.ValidateInputs</c> 가 탭 순서로 모아 부른다.
   /// </summary>
   /// <remarks>
   ///   규칙(<c>Required</c>·<c>MinLength</c>·<c>Pattern</c>·<c>OnValidate</c>)은 컨트롤에 선언해 두고,
@@ -449,12 +449,12 @@ type
     /// <summary>마우스 휠을 <b>이 컨트롤이 직접</b> 받습니다.</summary>
     /// <remarks>
     ///   주의: <b>VCL 의 <c>TWinControl</c> 에는 <c>WM_MOUSEWHEEL</c> 핸들러가 없다.</b> 휠은
-    ///   <c>TCustomForm.MouseWheelHandler</c> 가 받아 <b><c>ActiveControl</c> 에게만</b>
+    ///   <c>TCustomWinForm.MouseWheelHandler</c> 가 받아 <b><c>ActiveControl</c> 에게만</b>
     ///   넘기는 구조라, <b>포커스가 없는 컨트롤은 커서를 올려도 한 칸도 안 움직인다</b> —
     ///   창(HWND)으로 메시지가 곧장 와도 <b>처리하는 곳이 없어 그냥 흘러간다</b> —
     ///   스크롤바는 멀쩡히 보이는데 휠만 죽는다.
     ///   주의: <b>남이 배달해 주기를 기다리지 않는다.</b> 폼이나 <c>Application</c> 훅으로
-    ///     돌리는 길도 있지만, 그러면 <b>그 폼을 쓸 때만</b> 낫고 표준 <c>TForm</c> 에
+    ///     돌리는 길도 있지만, 그러면 <b>그 폼을 쓸 때만</b> 낫고 표준 <c>TWinForm</c> 에
     ///     얹는 순간 다시 죽는다. 휠은 이 컨트롤이 받을 입력이므로 <b>여기서 받는다</b>.
     ///   주의: <b>조상에 두는 이유</b>: 스크롤하는 SC 컨트롤은 <c>TScrollControl</c> 파생만이
     ///     아니다 — 그리드·텍스트 뷰어·로그 뷰어·차트·지도는 제 스크롤(줌)을 스스로
@@ -1104,7 +1104,7 @@ type
     /// <remarks>
     ///   주의: <b>제자리는 컨트롤이 정한다</b> — 라벨·버튼은 <c>Caption</c>, 입력 칸은
     ///   <c>Text</c> 다. 부르는 쪽은 어느 프로퍼티인지 알 필요가 없다.
-    ///   <see cref="Vcl.Form.TSCCustomForm.AddControl"/> 처럼 컨트롤 종류를 모르는 채
+    ///   <see cref="Vcl.Forms.TCustomForm.AddControl"/> 처럼 컨트롤 종류를 모르는 채
     ///   글자를 넣어야 하는 자리에 쓴다.
     ///
     ///   주의: <b>기본 구현은 아무 일도 하지 않고 False 를 돌려준다.</b> 그래서 호출자가
@@ -1273,9 +1273,9 @@ type
     ///   그 아래는 그 자식이 책임진다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>SetDensity</c>(그리고 <c>TSCCustomForm.UpdateDensity</c>)에서만 부른다. 로드
+    ///   주의: <c>SetDensity</c>(그리고 <c>TCustomForm.UpdateDensity</c>)에서만 부른다. 로드
     ///   경로는 각 컨트롤의 <c>Loaded</c>/<c>SetParent</c> 가 이미 훑으므로 여기서 재귀하면
-    ///   O(n²) 가 된다. <c>protected</c> 가 아니라 <c>public</c> 이다 — <c>TSCCustomForm</c>
+    ///   O(n²) 가 된다. <c>protected</c> 가 아니라 <c>public</c> 이다 — <c>TCustomForm</c>
     ///   (다른 유닛, <c>TCustomControl</c> 의 자손이 아니다)이 자식을 재귀 갱신할 때 부른다.
     /// </remarks>
     procedure PropagateDensity;
@@ -1317,7 +1317,7 @@ type
     ///   전역값으로 덮지 않기 위해서다.
     /// </param>
     /// <remarks>주의: <c>protected</c> 가 아니라 <c>public</c> 이다 — 다른 유닛의
-    ///   <c>TSCCustomForm</c> 이 자식을 갱신할 때 부른다.</remarks>
+    ///   <c>TCustomForm</c> 이 자식을 갱신할 때 부른다.</remarks>
     procedure UpdateDensity(AAllowGlobal: Boolean = False);
   published
     /// <summary>
@@ -2081,8 +2081,8 @@ procedure SCApplyDisplayText(AControl: TControl; const AText: string);
 /// <summary>96DPI 기준 논리값을 주어진 배율(PPI)로 올린다.</summary>
 /// <remarks>
 ///   주의: <b>조상이 없는 자리를 위한 것</b>이다. <see cref="TCustomControl.Sc"/> 나
-///   <c>TSCCustomForm.Sc</c> 를 상속받는 곳은 그쪽을 쓴다 — 배율을 스스로 알기 때문이다.
-///   <c>TForm</c> 파생처럼 SC 베이스를 타지 않는 창, 또는 PPI 를 인자로 받아 도는
+///   <c>TCustomForm.Sc</c> 를 상속받는 곳은 그쪽을 쓴다 — 배율을 스스로 알기 때문이다.
+///   <c>TWinForm</c> 파생처럼 SC 베이스를 타지 않는 창, 또는 PPI 를 인자로 받아 도는
 ///   유틸 함수가 이것을 쓴다.
 ///   <para>주의: 같은 식이 여기저기 복사되는 것을 막으려고 둔다 — 유닛마다 <c>Px</c> 같은
 ///   이름으로 다시 만들지 않는다.</para>
@@ -2157,11 +2157,11 @@ var
 ///
 ///   <para><see cref="SCPopupFadeMs"/> 가 0 이거나 애니메이션이 꺼져 있으면 아무 일도 하지 않는다.</para>
 /// </remarks>
-procedure SCFadeInPopupPrepare(AForm: TCustomForm);
+procedure SCFadeInPopupPrepare(AForm: TCustomWinForm);
 
 /// <summary>준비해 둔 팝업 창의 페이드를 시작합니다. <c>Show</c> <b>직후</b>에 부릅니다.</summary>
 /// <param name="AForm">띄운 창.</param>
-procedure SCFadeInPopupRun(AForm: TCustomForm);
+procedure SCFadeInPopupRun(AForm: TCustomWinForm);
 
 /// <summary>
 ///   팝업 창의 소유자를 <b>연 순간 앞에 있던 같은 프로세스의 창</b>으로 바꿉니다. <c>Show</c> <b>직전</b>에 부릅니다.
@@ -2174,7 +2174,7 @@ procedure SCFadeInPopupRun(AForm: TCustomForm);
 ///   않은 창(독립 최상위 창)에서 콤보·메뉴를 열면 <b>메인 폼이 그 창을 덮는다</b>.
 ///   연 창을 소유자로 두면 그 창 위에서만 뜬다. 메뉴 안의 하위 메뉴는 앞의 팝업이 소유자가 된다.
 /// </remarks>
-procedure SCAttachPopupOwner(AForm: TCustomForm; AForeground: HWND);
+procedure SCAttachPopupOwner(AForm: TCustomWinForm; AForeground: HWND);
 
 type
   /// <summary>
@@ -2182,15 +2182,15 @@ type
   /// </summary>
   /// <param name="AForm">검사할 폼.</param>
   /// <returns>밴드 폭(px). 0 이면 이 폼은 대상이 아니다(최대화 상태·일반 폼 등).</returns>
-  TFramelessBandFunc = function(AForm: TCustomForm): Integer;
+  TFramelessBandFunc = function(AForm: TCustomWinForm): Integer;
 
 /// <summary>
 ///   프레임리스 폼이 자기 리사이즈 밴드 폭을 알려 주는 훅을 등록합니다.
 /// </summary>
 /// <param name="AFunc">밴드 폭 함수. <c>nil</c> 이면 기능이 꺼진다.</param>
 /// <remarks>
-///   <para>주의: <c>Vcl.Controls</c> 가 <c>Vcl.Form</c> 을 알 수 없어서(반대 방향 의존) 훅으로 뒤집는다.
-///   <c>SCUIASetPlainTextFunc</c> 와 같은 방식이며, 등록은 <c>Vcl.Form</c> 의
+///   <para>주의: <c>Vcl.Controls</c> 가 <c>Vcl.Forms</c> 을 알 수 없어서(반대 방향 의존) 훅으로 뒤집는다.
+///   <c>SCUIASetPlainTextFunc</c> 와 같은 방식이며, 등록은 <c>Vcl.Forms</c> 의
 ///   <c>initialization</c> 이 한다.</para>
 ///
 ///   <para>왜 필요한가 — 프레임리스 폼은 <c>WM_NCCALCSIZE</c> 로 비클라이언트 프레임을
@@ -2205,7 +2205,7 @@ procedure SCSetFramelessBandFunc(const AFunc: TFramelessBandFunc);
 /// </summary>
 /// <param name="AForm">검사할 폼. <c>nil</c> 이면 0.</param>
 /// <returns>밴드 폭(px). 0 이면 가장자리 통과 처리를 하지 않는다.</returns>
-function SCFramelessResizeBand(AForm: TCustomForm): Integer;
+function SCFramelessResizeBand(AForm: TCustomWinForm): Integer;
 
 /// <summary>
 ///   문자열에서 캐럿을 <b>한 글자</b> 왼쪽으로 옮긴 위치. 이모지(서로게이트 페어)와
@@ -2275,7 +2275,7 @@ type
   /// <remarks>
   ///   이 유닛(Vcl.Controls)을 uses 한 곳에서는 <c>Edit1.SetFocus</c> 가 이것으로 간다 — 매번 <c>CanFocus</c> 로 검사하지 않아도 된다.
   ///   SC 컨트롤은 자기 <c>SetFocus</c> 가 이미 조용하다(<c>TrySetFocus</c>).
-  ///   주의: 정적 타입이 자기 <c>SetFocus</c> 를 다시 선언한 클래스(<c>TCustomForm</c>·SC 컨트롤)에는 그 선언이 이긴다 — 폼 자신의
+  ///   주의: 정적 타입이 자기 <c>SetFocus</c> 를 다시 선언한 클래스(<c>TCustomWinForm</c>·SC 컨트롤)에는 그 선언이 이긴다 — 폼 자신의
   ///     <c>SetFocus</c> 는 그대로다.
   ///   주의: 델파이는 한 타입에 도우미를 하나만 쓴다 — <c>TWinControl</c> 도우미를 따로 만들면 이것이 가려진다.
   /// </remarks>
@@ -2363,7 +2363,7 @@ type
 
   주의: <b>부모→자식 전달(<c>Perform</c> 체인)이 아니다.</b> 커서 아래 컨트롤의 <b>창으로</b>
     같은 메시지를 그대로 보낸다 — 받는 쪽은 제 <c>WM_MOUSEWHEEL</c> 핸들러로 처리하므로
-    남의 폼(표준 <c>TForm</c>)에 얹혀도 똑같이 동작한다.
+    남의 폼(표준 <c>TWinForm</c>)에 얹혀도 똑같이 동작한다.
   주의: <b>처리했을 때만 삼킨다</b>(<c>SendMessage</c> 결과가 0 이 아닐 때) — 스크롤할 것이
     없으면 그대로 흘러가 VCL 기본 경로가 받는다.
   주의: <b>기존 핸들러를 반드시 체인</b>한다 — 앱이 이미 <c>Application.OnMessage</c> 를
@@ -2486,19 +2486,19 @@ end;
 {$REGION '팝업 등장 페이드'}
 
 type
-  { 주의: AlphaBlend/AlphaBlendValue 는 TCustomForm 에서 protected 이고 TForm 에서만 published 된다.
-    팝업 창들은 TForm 이 아니라 TCustomForm 을 직접 상속하므로(디자이너 폼이 아니다)
+  { 주의: AlphaBlend/AlphaBlendValue 는 TCustomWinForm 에서 protected 이고 TWinForm 에서만 published 된다.
+    팝업 창들은 TWinForm 이 아니라 TCustomWinForm 을 직접 상속하므로(디자이너 폼이 아니다)
     같은 유닛의 파생 선언을 거쳐 접근한다 — 널리 쓰이는 관용구다. }
-  TFormAlphaAccess = class(TCustomForm);
+  TFormAlphaAccess = class(TCustomWinForm);
 
 /// <summary>이 창을 페이드로 띄울지 — 애니메이션이 꺼져 있거나 시간이 0 이면 하지 않는다.</summary>
-function CanFadePopup(AForm: TCustomForm): Boolean;
+function CanFadePopup(AForm: TCustomWinForm): Boolean;
 begin
   Result := Assigned(AForm) and (SCPopupFadeMs > 0) and
     TAnimEngine.GetEnabled and not TAnimEngine.ReducedMotion;
 end;
 
-procedure SCAttachPopupOwner(AForm: TCustomForm; AForeground: HWND);
+procedure SCAttachPopupOwner(AForm: TCustomWinForm; AForeground: HWND);
 begin
   if not Assigned(AForm) or (AForeground = 0) or not IsWindow(AForeground) then
   begin
@@ -2515,7 +2515,7 @@ begin
   SetWindowLongPtr(AForm.Handle, GWLP_HWNDPARENT, LONG_PTR(AForeground));
 end;
 
-procedure SCFadeInPopupPrepare(AForm: TCustomForm);
+procedure SCFadeInPopupPrepare(AForm: TCustomWinForm);
 begin
   if not CanFadePopup(AForm) then
   begin
@@ -2526,9 +2526,9 @@ begin
   TFormAlphaAccess(AForm).AlphaBlendValue := 0;
 end;
 
-procedure SCFadeInPopupRun(AForm: TCustomForm);
+procedure SCFadeInPopupRun(AForm: TCustomWinForm);
 var
-  LForm: TCustomForm;
+  LForm: TCustomWinForm;
 begin
   if not CanFadePopup(AForm) then
   begin
@@ -2552,8 +2552,8 @@ end;
 {$REGION '프레임리스 리사이즈 밴드'}
 
 var
-  { 프레임리스 폼의 리사이즈 밴드 폭 공급자. Vcl.Form 의 initialization 이 등록한다 —
-    이 유닛은 Vcl.Form 을 알지 않는다(SCSetFramelessBandFunc 의 remarks 참조). }
+  { 프레임리스 폼의 리사이즈 밴드 폭 공급자. Vcl.Forms 의 initialization 이 등록한다 —
+    이 유닛은 Vcl.Forms 을 알지 않는다(SCSetFramelessBandFunc 의 remarks 참조). }
   GFramelessBandFunc: TFramelessBandFunc = nil;
 
 procedure SCSetFramelessBandFunc(const AFunc: TFramelessBandFunc);
@@ -2561,7 +2561,7 @@ begin
   GFramelessBandFunc := AFunc;
 end;
 
-function SCFramelessResizeBand(AForm: TCustomForm): Integer;
+function SCFramelessResizeBand(AForm: TCustomWinForm): Integer;
 begin
   if (not Assigned(GFramelessBandFunc)) or (not Assigned(AForm)) then
   begin
@@ -3502,7 +3502,7 @@ begin
   ControlStyle := ControlStyle + [csOpaque];
   { DoubleBuffered 불필요 — D2D DC 렌더타겟이 자체 버퍼링.
     csOpaque + WMEraseBkgnd 처리(아래)로 리사이즈 시 흰 플리커 방지.
-    주의: <b>부모의 더블 버퍼를 물려받지도 않는다.</b> TSCForm 이 DoubleBuffered 를 켜므로 그대로
+    주의: <b>부모의 더블 버퍼를 물려받지도 않는다.</b> TForm 이 DoubleBuffered 를 켜므로 그대로
       두면 VCL 이 그릴 때마다 메모리 DC·비트맵을 새로 만들고 한 번 더 복사한다 — D2D 버퍼 위에
       겹치는 헛일이다. GDI 로 직접 그리는 파생은 DoubleBuffered := True 를 스스로 켠다.
     주의: 창 없는 자식(라벨)이 들어오면 CMControlListChange 가 다시 켠다 — 없으면 호버마다 깜빡인다. }
@@ -4498,7 +4498,7 @@ begin
   end;
 
   var LParent := AControl.Parent;
-  while Assigned(LParent) and not (LParent is TCustomForm) do
+  while Assigned(LParent) and not (LParent is TCustomWinForm) do
   begin
     if Supports(LParent, IModalScope, Result) then
     begin

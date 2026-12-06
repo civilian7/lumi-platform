@@ -447,7 +447,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Rtti,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Menus,
   // TextToShortCut
   Vcl.Dialogs,

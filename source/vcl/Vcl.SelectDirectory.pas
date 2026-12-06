@@ -34,7 +34,7 @@ uses
   Winapi.Windows,
   Winapi.ActiveX,
   Winapi.ShlObj,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Dialogs;
 {$ENDREGION}
 

@@ -5,7 +5,7 @@
 interface
 
 uses
-  Winapi.Messages, System.Classes, System.Types, Vcl.WinControls, Vcl.Forms, Vcl.Graphics
+  Winapi.Messages, System.Classes, System.Types, Vcl.WinControls, Vcl.WinForms, Vcl.Graphics
 {$IFDEF ALPHASKINS}
   , acSBUtils, sCommonData, sStyleSimply
 {$ENDIF};

@@ -1763,7 +1763,7 @@ type
 
 /// <summary>
 ///   TFont 폰트로 텍스트의 D2D 픽셀 너비를 측정합니다.
-///   BeginDraw 없이 호출 가능 — TCustomControl 상속 외 (TCustomForm 등) 에서도
+///   BeginDraw 없이 호출 가능 — TCustomControl 상속 외 (TCustomWinForm 등) 에서도
 ///   layout 측정 용도로 사용. 내부적으로 thread-local TD2DCanvas 사용.
 /// </summary>
 /// <param name="AFont">잴 폰트.</param>
@@ -1818,7 +1818,7 @@ var
   /// <remarks>
   ///   <para>주의: Windows 관례 — <b>Alt 를 누르기 전에는 밑줄을 숨긴다</b>(keyboard cues).
   ///   시작값은 <c>SPI_GETKEYBOARDCUES</c> 로 시스템 설정을 따르고, 그 뒤에는 폼이
-  ///   <c>WM_UPDATEUISTATE</c> 를 받아 갱신한다(<c>Vcl.Form</c>).</para>
+  ///   <c>WM_UPDATEUISTATE</c> 를 받아 갱신한다(<c>Vcl.Forms</c>).</para>
   ///
   ///   <para>이 값이 바뀌면 텍스트 레이아웃 캐시 키도 함께 바뀌도록
   ///   <c>DrawText</c>/<c>DrawTextRect</c> 가 밑줄 위치를 -1 로 낮춘다.</para>
@@ -3188,7 +3188,7 @@ begin
     렌더타깃 객체)에 묶이고, BindDC 는 그 FDCTarget 에 표면(DC)만 다시 붙인다. 글자 폭·레이아웃은
     DWrite 객체라 DC 와 아예 무관하다. FDCTarget 이 실제로 재생성되는 디바이스 로스 때는
     RecreateRenderTarget 이 정리한다.
-    VCL 더블 버퍼(TSCForm 이 켠다)는 그릴 때마다 메모리 DC 를 새로 만들므로, DC 가 바뀔 때
+    VCL 더블 버퍼(TForm 이 켠다)는 그릴 때마다 메모리 DC 를 새로 만들므로, DC 가 바뀔 때
     비우면 <b>그리기마다</b> 캐시가 비워진다(리스트박스 2000항목 4.8ms 대 2.5ms). }
 
   LR := ARect;

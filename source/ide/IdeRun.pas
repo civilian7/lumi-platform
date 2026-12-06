@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -31,14 +31,14 @@ type
   TIdeRun = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Run with Profiler: the sampled routines (their lines under them); the run's profile events until its total }
     ProfileTree: TTreeView;
     ProfileEvents: TStringList;
     ProfiledProgram: string;
     Running: TStartedProgram;
     LastRunExitCode: Integer;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure RunProgram;
     { Run > Attach to Process: the programs this user runs (but the IDE), the one chosen under the debugger }
     function RunningPrograms: TArray<TRunningProgram>;
@@ -113,7 +113,7 @@ begin
   TerminateProcess(FProcess, AExitCode);
 end;
 
-constructor TIdeRun.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeRun.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

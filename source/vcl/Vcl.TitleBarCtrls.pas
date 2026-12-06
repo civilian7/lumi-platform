@@ -13,7 +13,7 @@ uses
   System.Generics.Collections,
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Winapi.Messages,
   Winapi.Windows,
@@ -179,7 +179,7 @@ type
   end;
 
   /// <summary>호스트 캡션 버튼의 stateless 측정·레이아웃·히트·렌더 로직.
-  /// TCaptionBar(컨트롤)와 TSCForm(NC 직접 렌더)이 공유한다.</summary>
+  /// TCaptionBar(컨트롤)와 TForm(NC 직접 렌더)이 공유한다.</summary>
   TCaptionButtonRenderer = class
   public
     /// <summary>좌표에 해당하는 가시 호스트 버튼을 반환합니다. 없으면 nil.</summary>
@@ -359,7 +359,7 @@ type
     ///   타이틀을 캡션바에 그릴지. 기본 True.
     /// </summary>
     /// <remarks>
-    ///   주의: <b>창 제목(<c>TCustomForm.Caption</c>)을 지우는 것과는 다르다.</b> 그것은 작업
+    ///   주의: <b>창 제목(<c>TCustomWinForm.Caption</c>)을 지우는 것과는 다르다.</b> 그것은 작업
     ///   표시줄·Alt+Tab·창 목록이 읽는 값이라 비우면 그쪽이 이름 없는 창이 된다. 이 값은
     ///   <b>캡션바에 그리는 것만</b> 끈다 — 메뉴를 캡션바에 얹어 제목까지 두면 좁아지는
     ///   앱을 위한 것이다.

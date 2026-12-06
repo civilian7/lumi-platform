@@ -464,7 +464,7 @@ uses
   System.Generics.Defaults,
   System.Win.Registry,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Base.Forms,
   System.Log,
   Vcl.StyleDefaults,
@@ -1074,7 +1074,7 @@ begin
     Exit;
   end;
 
-  { 가장 가까운 플랫폼 폼 — SC 폼(TSCCustomForm)이든, IDE 디자이너의 표면처럼 VCL 모양이 아닌
+  { 가장 가까운 플랫폼 폼 — SC 폼(TCustomForm)이든, IDE 디자이너의 표면처럼 VCL 모양이 아닌
     플랫폼 폼이든(GetParentForm 은 후자에서 nil 을 준다) 범위를 가질 수 있다 }
   { 주의: 해제 중인 컨트롤·폼에서는 찾지 않는다 — 종료 때 폼이 사라지는 중에 그 폼에 인터페이스
     참조를 붙였다 떼면(_AddRef/_Release) 해제된 메모리를 읽는다(종료 코드 217) }

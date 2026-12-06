@@ -15,7 +15,7 @@ uses
   System.Types,
   System.Generics.Collections,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.D2D1,
   Winapi.Messages,
   Winapi.Windows,

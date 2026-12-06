@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Dock.Host,
+  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Dock.Host,
   Insight.Format, Vcl.Bar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,8 +17,8 @@ type
   TIdeSettings = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    ShellForm: Vcl.WinForms.TWinForm;
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { Project > Options for a project folder (or the defaults' folder) }
     procedure ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer = 0);
     procedure DefaultProjectOptionsDialog;
@@ -300,7 +300,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeSettings.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeSettings.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -21,7 +21,7 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.Controls,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Panel,
   Vcl.Labels,
   Vcl.Edit,

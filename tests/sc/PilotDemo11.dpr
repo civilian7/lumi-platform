@@ -10,7 +10,7 @@ program PilotDemo11;
                            IDE window into the file and quits }
 
 uses
-  SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.WinControls,
+  SysUtils, Classes, Rtti, Winapi.Windows, Vcl.WinForms, Vcl.WinControls,
   Vcl.Base.Forms, Vcl.Base.Controls, Vcl.Base.StdCtrls, Vcl.FormFile, Vcl.Designer,
   Vcl.Controls, Vcl.Edit, Vcl.Inspector, Vcl.Inspector.Types;
 
@@ -43,7 +43,7 @@ type
   TInspectorAccess = class(TObjectInspector);
 
   { the IDE window: the object inspector }
-  TIdeWindow = class(Vcl.Forms.TForm)
+  TIdeWindow = class(Vcl.WinForms.TWinForm)
   public
     Inspector: TObjectInspector;
     Designer: TFormDesigner;

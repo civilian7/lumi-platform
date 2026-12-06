@@ -8,7 +8,7 @@
   기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSvgIcon,
   드롭다운은 TPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
   (Vcl.Direct2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
-  알려 주고 TSCCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
+  알려 주고 TCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
 unit Vcl.Ribbon;
 
 interface
@@ -26,7 +26,7 @@ uses
   Vcl.Bar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
   Vcl.Controls,
   Vcl.Direct2D,
-  Vcl.Form,          { TRibbonForm 의 조상 }
+  Vcl.Forms,          { TRibbonForm 의 조상 }
   Vcl.ImgList,
   Vcl.UIAProvider,
   Vcl.Themes,         { TDensity — 리본의 기본 밀도 }
@@ -760,7 +760,7 @@ type
     procedure KeyPress(var AKey: Char); override;
     /// <summary>Alt 를 <b>단독으로</b> 눌렀다 떼면 키팁 배지를 켜고 끈다.</summary>
     /// <remarks>
-    ///   주의: <b>일반 <c>TForm</c> 에 얹힌 리본도 배지를 띄운다</b> — 배지가 안 뜨면 키팁은
+    ///   주의: <b>일반 <c>TWinForm</c> 에 얹힌 리본도 배지를 띄운다</b> — 배지가 안 뜨면 키팁은
     ///   <b>어떤 글자인지 이미 아는 사람만</b> 쓸 수 있고, 배울 방법이 없다.
     ///   <para>리본이 포커스를 가지므로(<see cref="KeyDown"/>) 자기 포커스일 때는
     ///   스스로 받는다. <b>포커스가 다른 컨트롤에 있을 때까지</b> 잡으려면
@@ -932,7 +932,7 @@ type
   ///   <see cref="TFramelessForm"/> 이 하고 있다 — 여기서 다시 만들지 않는다.
   ///   QAT 는 캡션바가 이미 제공하는 <b>호스트 버튼</b>(<c>CaptionButtons</c>)으로
   ///   옮겨 그린다. 리본 자신의 QAT 줄은 꺼서 한 줄(약 26px)을 돌려받는다.</para>
-  ///   <para>주의: NC 영역에 D2D 캡션을 그리는 <see cref="TSCForm"/> 방식으로는 이 모양을
+  ///   <para>주의: NC 영역에 D2D 캡션을 그리는 <see cref="TForm"/> 방식으로는 이 모양을
   ///   낼 수 없다 — Win11 DWM 이 그 위를 덮는다. 그래서 조상을 프레임리스로 잡는다.</para>
   /// </remarks>
   TRibbonCaptionForm = class(TFramelessForm)
@@ -960,7 +960,7 @@ type
   /// <summary>
   ///   리본을 캡션 자리까지 끌어올린 폼. 리본 탭이 제목 표시줄과 한 줄로 합쳐집니다.
   /// </summary>
-  TRibbonForm = class(TSCForm)
+  TRibbonForm = class(TForm)
   private
     FRibbon: TRibbon;
     { 주의: Alt 를 '단독으로' 눌렀다 떼었는지. Alt+H 처럼 조합이면 False 가 되어
@@ -989,7 +989,7 @@ uses
   System.Math,
   System.Generics.Collections,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Canvas,
   Vcl.TitleBarCtrls,    { 병합형 폼이 QAT 를 얹는 캡션 호스트 버튼 }
   Vcl.Command,
@@ -5109,7 +5109,7 @@ begin
   { 주의: 단계가 돌고 있으면 그 단계의 배지만 낸다 — Office 는 Alt 직후 탭 글자만,
     탭을 고른 뒤에 아이템 글자를 보여 준다.
     단계를 몰아 주는 호스트가 없으면(ktsNone) Alt 눌림으로 판단한다.
-    SCShowAccelerators 는 WM_UPDATEUISTATE 를 TSCCustomForm 이 받아 갱신하는 전역 상태다. }
+    SCShowAccelerators 는 WM_UPDATEUISTATE 를 TCustomForm 이 받아 갱신하는 전역 상태다. }
   if FKeyTipStage <> ktsNone then
   begin
     if FKeyTipStage <> AStage then
@@ -5777,7 +5777,7 @@ begin
   inherited CreateNew(AOwner, ADummy);
 
   { 주의: 디자이너로 만든 폼은 Create 가 CreateNew 를 부르지 않는다. 그래서 리본을
-    여기서만 만들면 .dfm 폼에서는 리본이 없다 — TSCForm 이 InitializeNewForm 에서
+    여기서만 만들면 .dfm 폼에서는 리본이 없다 — TForm 이 InitializeNewForm 에서
     공통 초기화를 하도록 되어 있으므로 그 경로를 타야 안전하다.
     다만 리본은 '있으면 쓰는' 것이 아니라 이 클래스의 정체라, 두 경로 모두에서
     확실히 생기도록 아래에서 한 번 더 확인한다. }

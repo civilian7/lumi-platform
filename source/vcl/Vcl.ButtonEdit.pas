@@ -578,7 +578,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ButtonRender,   { SCDrawDropChevronAt — 드롭다운 꺾쇠 공용 글리프 }
   Vcl.HtmlText,       { HtmlTextToPlain — 힌트 태그를 걷어 접근성 이름으로 }
   Vcl.SelectDirectory;

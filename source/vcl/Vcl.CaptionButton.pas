@@ -12,7 +12,7 @@ uses
   System.Types,
   System.UITypes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.D2D1,      // ID2D1Bitmap — 앱 아이콘 캐시
   Winapi.Messages,
   Winapi.Windows,
@@ -65,7 +65,7 @@ type
 
     /// <summary>폼/애플리케이션 아이콘을 그린다. 아이콘이 없거나 변환에 실패하면 False.</summary>
     function  DrawAppIcon: Boolean;
-    function  FindParentForm: TForm;
+    function  FindParentForm: TWinForm;
     function  GetCloseHoverColor: TColor;
     function  GetEffectiveIcon: string;
     function  GetHoverColor: TColor;
@@ -201,13 +201,13 @@ begin
   Invalidate;
 end;
 
-function TSCCaptionButton.FindParentForm: TForm;
+function TSCCaptionButton.FindParentForm: TWinForm;
 begin
   var LCtrl := Self.Parent;
   while LCtrl <> nil do
   begin
-    if LCtrl is TForm then
-      Exit(TForm(LCtrl));
+    if LCtrl is TWinForm then
+      Exit(TWinForm(LCtrl));
     LCtrl := LCtrl.Parent;
   end;
 
@@ -221,7 +221,7 @@ end;
 
 function TSCCaptionButton.GetEffectiveIcon: string;
 var
-  LForm: TForm;
+  LForm: TWinForm;
 begin
   if FSvgIcon <> '' then
     Exit(FSvgIcon);

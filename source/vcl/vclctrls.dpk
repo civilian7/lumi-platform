@@ -59,7 +59,7 @@ contains
   Vcl.FontComboBox,
   Vcl.FontStyleGroup,
   Vcl.FontTypes,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.GhostWindow,
   Vcl.GridPanel,
   Vcl.GroupTitleRenderer,

@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeTests = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     TestTree: TTreeView;
     { the tests found ("unit|class|method"), their results ("Class.Method=status|ms|message"), the test project
       (empty: the group's first program that uses LumiTests) }
@@ -26,7 +26,7 @@ type
     { the last coverage run's lines: "file|line:h" (ran) or ":m" (did not), the file in lower case; sorted }
     CoverageLines: TStringList;
     TestFolder: string;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { the Test Explorer (d7studio's; Delphi has TestInsight): the tests of the test project - a program of the group
       that uses LumiTests (the testing package: fpcunit's TTestCase) - by unit and class, their last results; built
       and asked (--list) to refresh, run all, the failed ones or the chosen ones (--only) }
@@ -74,7 +74,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeTests.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeTests.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

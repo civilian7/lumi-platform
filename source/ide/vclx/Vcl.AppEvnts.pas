@@ -7,10 +7,10 @@ unit Vcl.AppEvnts;
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, Classes, Win32.UI.WindowsAndMessaging, Vcl.Base.Forms, Vcl.Forms;
+  Winapi.Windows, Winapi.Messages, Classes, Win32.UI.WindowsAndMessaging, Vcl.Base.Forms, Vcl.WinForms;
 
 type
-  TShortCutEvent = Vcl.Forms.TShortCutEvent;
+  TShortCutEvent = Vcl.WinForms.TShortCutEvent;
   { Delphi's: the message as Winapi.Windows.TMsg }
   TMessageEvent = procedure(var Msg: TMsg; var Handled: Boolean) of object;
 

@@ -21,7 +21,7 @@ uses
   System.Math,
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ButtonEdit,
   Vcl.Buttons,
   Vcl.Direct2D,       // 주의: Vcl.CalcEngine 앞 — TClipKind 의 ck* 멤버가 TCalcKey 의 ck* 를 가린다

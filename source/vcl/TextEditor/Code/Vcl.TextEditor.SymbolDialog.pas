@@ -27,7 +27,7 @@ uses
   Vcl.WinControls,
   Vcl.Controls,
   Vcl.Direct2D,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Panel,
   Vcl.Edit,
   Vcl.Buttons,
@@ -179,7 +179,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,       { Application.CancelHint - 칸을 옮길 때 말풍선을 새로 띄운다 }
+  Vcl.WinForms,       { Application.CancelHint - 칸을 옮길 때 말풍선을 새로 띄운다 }
   Vcl.Graphics,
   Vcl.HintWindow,    { SCHintText - 제목 + 설명 두 줄 }
   Vcl.Themes,

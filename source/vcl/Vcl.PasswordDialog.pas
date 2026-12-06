@@ -10,12 +10,12 @@ uses
   System.SysUtils,
   System.Classes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Windows,
   Vcl.ButtonEdit,
   Vcl.Labels,
   Vcl.Buttons,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Lang,
   Vcl.Panel;
 {$ENDREGION}

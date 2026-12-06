@@ -7,10 +7,10 @@
   제목 역할을 하고, 캡션 드래그로 창을 옮기거나 다시 도킹한다(매니저가 처리).
 
   [도킹 전용 폼 · 가상 캡션]
-  TSCCustomForm 파생(테마/D2D 만 갖는 최소 베이스) — OS 표준 캡션바도, TSCForm 의 NC 가상
+  TCustomForm 파생(테마/D2D 만 갖는 최소 베이스) — OS 표준 캡션바도, TForm 의 NC 가상
   캡션 밴드(HTCAPTION + 더블클릭 최대화)도 쓰지 않는다. 창 크롬은 담긴 패널의 캡션바(제목·
   도크복귀·핀·닫기)가 전적으로 대신한다(가상 캡션). 최대화는 도구창에 무의미하므로 막는다.
-  (TSCForm 을 상속하면 캡션 더블클릭이 최대화로 처리되던 문제를 근본 차단한다.)
+  (TForm 을 상속하면 캡션 더블클릭이 최대화로 처리되던 문제를 근본 차단한다.)
 
   [수명]
   플로팅 창은 패널을 **소유하지 않는다**. 패널 수명은 여전히 그 Owner(보통 폼)가 관리하며,
@@ -29,8 +29,8 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
+  Vcl.WinForms,
   Vcl.Forms,
-  Vcl.Form,
   Vcl.Container,
   Vcl.Dock.Panel;
 {$ENDREGION}
@@ -51,7 +51,7 @@ type
   /// <summary>
   ///   도크에서 떼어낸 패널 하나를 담는 톱레벨 플로팅 창(도킹 전용, 가상 캡션).
   /// </summary>
-  TDockFloatForm = class(TSCCustomForm)
+  TDockFloatForm = class(TCustomForm)
   private
     FPanel: TDockPanel;
     procedure SetPanel(AValue: TDockPanel);

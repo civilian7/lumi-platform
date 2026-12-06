@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.ListBox,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.ListBox,
   Vcl.Panel, Vcl.Bar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeGit = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
       branch in the status bar; nothing when the project is not in a repository }
     GitPanel: TPanel;
@@ -31,7 +31,7 @@ type
     GitRoot: string;
     GitBranch: string;
     GitError: string;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { File > Open From Version Control: a repository cloned into a folder under AParent (its name from the URL);
       '' or git's words when it failed - AFolder the clone }
     function CloneRepository(const AUrl, AParent: string; out AFolder: string): string;
@@ -80,7 +80,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeGit.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeGit.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

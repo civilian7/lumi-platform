@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.Designer,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.FormFile, Vcl.Designer,
   Vcl.PageControl, Vcl.Bar, Vcl.Style, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -61,7 +61,7 @@ type
   TIdeFormDesigner = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     RemakingDesign: Boolean;
     { the designs open now }
     Designs: TArray<TDesign>;
@@ -72,7 +72,7 @@ type
     DesignPopup: TPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure NewForm;
     { a .form file in the designer (its base forms' files from the same folder) }
     function OpenDesign(const AFileName: string): TDesign;
@@ -236,7 +236,7 @@ begin
   inherited Destroy;
 end;
 
-constructor TIdeFormDesigner.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeFormDesigner.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -33,7 +33,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Bar;
 {$ENDREGION}
 
@@ -48,7 +48,7 @@ type
   ///   기준 사각형(고른 글·선택 영역·도형) 곁에 떠오르는 툴바 창.
   ///   포커스를 가져가지 않으므로 띄운 뒤에도 원래 컨트롤의 선택·캐럿이 그대로 남는다.
   /// </summary>
-  TFloatingBar = class(TCustomForm)
+  TFloatingBar = class(TCustomWinForm)
   private
     { 띄울 모니터의 배율(ShowAt 이 정한다). 0 이면 아직 모른다 — CurrentPPI 를 쓴다. }
     FTargetPPI: Integer;
@@ -145,7 +145,7 @@ end;
 
 procedure TFloatingBar.CMShowingChanged(var AMessage: TMessage);
 begin
-  { 주의: <b><c>inherited</c> 를 부르지 않는다.</b> <c>TCustomForm</c> 의 기본은
+  { 주의: <b><c>inherited</c> 를 부르지 않는다.</b> <c>TCustomWinForm</c> 의 기본은
     <c>ShowWindow(SW_SHOWNORMAL)</c> — 그것은 <b>창을 활성화</b>해 편집기의 선택을 푼다.
     자식 컨트롤을 만들고 보이게 하는 일은 이 메시지가 오기 <b>전에</b>
     <c>TWinControl.UpdateShowing</c> 이 이미 마쳤으므로, 여기서는 창만 올리면 된다.

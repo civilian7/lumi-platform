@@ -200,7 +200,7 @@ uses
   System.SysUtils,
   System.UITypes,
   Winapi.Windows,
-  Vcl.Forms,   { Screen — 팝업이 화면 밖으로 나가지 않게 되돌린다 }
+  Vcl.WinForms,   { Screen — 팝업이 화면 밖으로 나가지 않게 되돌린다 }
   Vcl.PopupControl,
   Vcl.Lang,
   Vcl.ControlEvents;

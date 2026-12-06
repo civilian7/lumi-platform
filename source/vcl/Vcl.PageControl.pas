@@ -20,7 +20,7 @@ uses
   System.UITypes,
 
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
 
   Vcl.Controls,
@@ -672,7 +672,7 @@ type
     FCtxCloseAll: TMenuItem;
     FCtxPin: TMenuItem;
 
-    FPreviewWindow: TCustomForm;  // 실제 타입은 TTabPreviewWindow(implementation) — 캐스팅해 사용
+    FPreviewWindow: TCustomWinForm;  // 실제 타입은 TTabPreviewWindow(implementation) — 캐스팅해 사용
     FPreviewTabIndex: Integer;    // 현재 미리보기 중인 탭(-1 없음)
 
     FOnAddTabClick: TNotifyEvent;
@@ -1663,7 +1663,7 @@ const
 { 탭 hover 미리보기 창 — 비모달·NOACTIVATE 플로팅 창(툴팁류). 헤더(제목)+썸네일+푸터를 GDI 로 렌더. }
 
 type
-  TTabPreviewWindow = class(TCustomForm)
+  TTabPreviewWindow = class(TCustomWinForm)
   private
     FImage: TBitmap;      // 표시할 내용 이미지 사본(소유). 창은 비율 유지해 축소 표시.
   protected
@@ -1797,7 +1797,7 @@ procedure TTabPreviewWindow.Paint;
 const
   RADIUS = 12;
 begin
-  { 정식 그리기 경로인 D2D 로 그린다 — 이 창은 TCustomForm 파생이라 BeginD2DPaint 가 없어
+  { 정식 그리기 경로인 D2D 로 그린다 — 이 창은 TCustomWinForm 파생이라 BeginD2DPaint 가 없어
     창 DC 에 렌더타깃을 직접 붙인다. }
   var LD2D := TD2DCanvas.Create;
   try

@@ -95,7 +95,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 function SCFindEditTarget(AControl: TWinControl): IEditTarget;

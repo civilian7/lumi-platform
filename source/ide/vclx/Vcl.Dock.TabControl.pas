@@ -24,7 +24,7 @@ uses
   System.UITypes,
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.PageControl;
 {$ENDREGION}
 

@@ -160,7 +160,7 @@ implementation
 uses
   System.Math,
   System.Generics.Collections,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Style,
   System.Log,
   Vcl.Lang;

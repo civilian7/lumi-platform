@@ -10,7 +10,7 @@ unit System.Embeddable;
 interface
 
 type
-  /// <summary>얹힌 모드로 바꿀 수 있는 뷰(예: <c>TSCForm</c>).</summary>
+  /// <summary>얹힌 모드로 바꿀 수 있는 뷰(예: <c>TForm</c>).</summary>
   IEmbeddable = interface
     ['{5B0E7C3A-9D41-4F26-8A1E-3C7D2B6F9A54}']
     /// <summary>

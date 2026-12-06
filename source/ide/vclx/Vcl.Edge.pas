@@ -1221,7 +1221,7 @@ type
     ///   </para>
     ///   <para>
     ///   ① 폼이 소유한 <c>TActionList</c> 의 <b>진짜</b> <c>TAction.ShortCut</c> —
-    ///   <c>TCustomForm.IsShortCut</c> 이 <c>TCustomActionList</c> 만 훑는다.
+    ///   <c>TCustomWinForm.IsShortCut</c> 이 <c>TCustomActionList</c> 만 훑는다.
     ///   ② 폼의 <c>OnShortCut</c>. ③ <c>Application.OnShortCut</c>(<c>TCommandManager</c> 가
     ///   전역 스코프 명령에 이것을 건다). ④ 위 셋에서 <b>아무도 안 먹으면</b> 메시지가
     ///   그대로 디스패치되어 <b>루트 폼의</b> <c>OnKeyDown</c> 이 불린다 — 메시지가 그 폼
@@ -1232,7 +1232,7 @@ type
     ///   거기서 <c>Exit</c> 해 <c>TranslateMessage</c>/<c>DispatchMessage</c> 자체가 생략된다).
     ///   둘 다 걸어 두고 양쪽에서 처리하려 들면 <b>한쪽은 죽은 코드</b>가 된다.
     ///   주의: 그리고 <c>TMenuBar</c>·<c>TMenuItem</c> 의 단축키는 <b>이 경로에 없다</b> —
-    ///   <c>TCollectionItem</c> 파생이라 <c>TCustomForm.IsShortCut</c> 이 보는 VCL
+    ///   <c>TCollectionItem</c> 파생이라 <c>TCustomWinForm.IsShortCut</c> 이 보는 VCL
     ///   <c>Menu</c>(<c>TMainMenu</c>)에도, <c>TCustomActionList</c> 에도 걸리지 않는다.
     ///   SC 메뉴로 만든 앱은 항목에 <c>Action</c> 을 물려 <b>ActionList 를 통해</b>
     ///   받거나 ④를 쓴다.
@@ -1369,11 +1369,11 @@ uses
   System.IOUtils,
   System.Types,      { Point — 인라인 확장 }
   Winapi.ShellAPI,   { DragQueryFile — CF_HDROP 에서 경로 꺼내기 }
-  { 주의: <c>Vcl.Forms</c> 를 들이면 <c>TMonitor</c> 가 <b>가려진다</b> — 그쪽의 <c>TMonitor</c> 는
+  { 주의: <c>Vcl.WinForms</c> 를 들이면 <c>TMonitor</c> 가 <b>가려진다</b> — 그쪽의 <c>TMonitor</c> 는
     화면(모니터) 클래스라 <c>Enter</c>·<c>Exit</c> 가 없고, 이 유닛의 잠금이 통째로
     <c>E2003 Undeclared identifier: 'Enter'</c> 로 터진다. 그래서 잠금은
     <c>System.TMonitor</c> 로 한정해 적는다. }
-  Vcl.Forms,         { Application.Terminated — 앱이 끝나는 중인지 }
+  Vcl.WinForms,         { Application.Terminated — 앱이 끝나는 중인지 }
   System.Log,             { 프로세스가 죽었다는 것은 <b>어디엔가는 남아야</b> 한다 }
   Vcl.Themes,
   Vcl.TaskDialog,      { 페이지의 alert·confirm 을 SC 대화상자로 }

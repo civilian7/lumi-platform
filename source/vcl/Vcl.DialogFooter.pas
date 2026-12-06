@@ -281,9 +281,9 @@ uses
   System.Generics.Defaults,
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   System.CommonStrings,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Lang,
   Vcl.ControlEvents;
 {$ENDREGION}

@@ -219,7 +219,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Svg,
   Vcl.Style,
   Vcl.Themes,
@@ -474,10 +474,10 @@ begin
   var LHeight := LTotal + Sc(PADDING_96) * 2;
 
   { 컨텐츠는 팝업 창에 alClient 로 담긴다 — 창의 클라이언트 크기를 맞춰야 컨텐츠가 따라 커진다. }
-  if Parent is TCustomForm then
+  if Parent is TCustomWinForm then
   begin
-    TCustomForm(Parent).ClientWidth := LWidth;
-    TCustomForm(Parent).ClientHeight := LHeight;
+    TCustomWinForm(Parent).ClientWidth := LWidth;
+    TCustomWinForm(Parent).ClientHeight := LHeight;
   end
   else
   begin

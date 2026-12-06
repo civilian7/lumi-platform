@@ -188,7 +188,7 @@ implementation
 uses
   System.Math,    { SameValue — Single 비교 }
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Direct2D,
   Vcl.Style;
 {$ENDREGION}

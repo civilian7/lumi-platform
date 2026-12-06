@@ -10,15 +10,15 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms;
+  System.SysUtils, System.Classes, Vcl.WinForms;
 {$ENDREGION}
 
 type
   TIdeProjectApi = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    ShellForm: Vcl.WinForms.TWinForm;
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure RegisterCommands;
     { the project's lumi.json ('' no project open) }
     function ProjectFile: string;
@@ -42,7 +42,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeProjectApi.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeProjectApi.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

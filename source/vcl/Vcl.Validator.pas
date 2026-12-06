@@ -1,7 +1,7 @@
 ﻿unit Vcl.Validator;
 
 // TValidator — 폼 입력을 저장 시점에 일괄 검증.
-//   · 선언 규칙: 컨트롤이 IValidatable 로 스스로 판정한다(TSCCustomForm.ValidateInputs 가 모은다).
+//   · 선언 규칙: 컨트롤이 IValidatable 로 스스로 판정한다(TCustomForm.ValidateInputs 가 모은다).
 //   · 앱 규칙: Add 로 (조건, 메시지, 컨트롤) 룰을 누적하고 Execute 로 평가한다.
 // 실패한 칸 전부에 오류 테두리(IErrorState)를 세우고, 첫 실패 칸을 화면에 드러내
 // (숨은 탭 펼치기·스크롤) 포커스와 D2D 말풍선(TBalloonTip)을 준다.
@@ -86,7 +86,7 @@ type
   ///   다르게 더하는 폼에서 빨간 테두리가 영원히 남지 않게 하려는 것이다.</para>
   ///   <para>주의: 실패한 칸이 숨은 탭·스크롤 밖에 있으면 <see cref="SCEnsureControlVisible"/> 로 드러낸 뒤
   ///   포커스를 준다 — 안 보이는 칸에 말풍선만 뜨지 않게 한다.</para>
-  ///   <para>선언 규칙(<c>Required</c>·<c>Pattern</c>·<c>OnValidate</c>)은 <c>TSCCustomForm.ValidateInputs</c>
+  ///   <para>선언 규칙(<c>Required</c>·<c>Pattern</c>·<c>OnValidate</c>)은 <c>TCustomForm.ValidateInputs</c>
   ///   가 모아 <see cref="AddFront"/> 로 앞에 세운다 — 앱 규칙보다 먼저 평가된다.</para>
   /// </remarks>
   TValidator = class
@@ -166,7 +166,7 @@ procedure SCEnsureControlVisible(AControl: TControl);
 /// </summary>
 /// <remarks>
 ///   저장 단추의 검증이 한 줄이 된다 — 규칙은 컨트롤(<c>Required</c>·<c>MinLength</c>·<c>Pattern</c>·
-///   <c>OnValidate</c>)에 선언해 둔다. 폼 전체는 <c>TSCCustomForm.ValidateInputs</c>, 페이지·패널 하나만
+///   <c>OnValidate</c>)에 선언해 둔다. 폼 전체는 <c>TCustomForm.ValidateInputs</c>, 페이지·패널 하나만
 ///   보려면 그 컨트롤을 <paramref name="ARoot"/> 로 준다.
 ///   <para>숨긴(<c>Visible = False</c>)·비활성 컨트롤은 건너뛴다. 비활성 <b>탭</b> 안의 컨트롤은
 ///   검사한다 — 실패하면 그 탭을 펼쳐 보인다.</para>
@@ -194,7 +194,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.TypInfo,
-  Vcl.Forms,
+  Vcl.WinForms,
     { nothing of it is used }
   System.Hangul,
   Vcl.Lang,

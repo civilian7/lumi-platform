@@ -241,7 +241,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Forms,   { KeyDataToShiftState }
+  Vcl.WinForms,   { KeyDataToShiftState }
   Vcl.Style,
   Vcl.UIAutomation,
   Vcl.Color;   { UIA_ValueValuePropertyId }

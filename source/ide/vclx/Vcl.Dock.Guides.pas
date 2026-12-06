@@ -113,7 +113,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 {$REGION 'TDockGuides'}

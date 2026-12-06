@@ -34,7 +34,7 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.UITypes,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.WinControls,
   Winapi.Messages,
   Winapi.Windows,
@@ -320,7 +320,7 @@ type
 
   /// <summary>
   ///   밀도 스코프. 컨트롤·컨테이너·폼이 구현해 자식에게 밀도를 물려준다.
-  ///   <c>TSCCustomForm</c> 은 <c>TForm</c> 상속이라 <c>TCustomControl</c> 이 아니다 —
+  ///   <c>TCustomForm</c> 은 <c>TWinForm</c> 상속이라 <c>TCustomControl</c> 이 아니다 —
   ///   그래서 클래스가 아니라 인터페이스로 묻는다.
   /// </summary>
   IDensityScope = interface
@@ -2214,7 +2214,7 @@ begin
   end;
 
   { 컨트롤 체인 끝 — 폼도 스코프일 수 있다. Parent 가 nil 이 되는 지점이 폼이므로
-    위 루프가 폼까지 이미 훑는다(TCustomForm 도 TControl 이다). 여기 오면 지정 없음. }
+    위 루프가 폼까지 이미 훑는다(TCustomWinForm 도 TControl 이다). 여기 오면 지정 없음. }
   if Result = cdDefault then
   begin
     Result := cdNormal;
@@ -2311,7 +2311,7 @@ begin
 end;
 
 { 주의: 아래 넷은 관리자가 없으면 조용히 물러난다. Application.Run 을 타지 않는 프로세스(폼을 띄우는 DLL·도구·
-  테스트 러너)에서는 폼이 Vcl.Forms 의 finalization 에서 해제되는데, 그것은 이 유닛의 정리보다 <b>뒤</b>다.
+  테스트 러너)에서는 폼이 Vcl.WinForms 의 finalization 에서 해제되는데, 그것은 이 유닛의 정리보다 <b>뒤</b>다.
   그때 파괴되는 컨트롤이 관찰자 등록을 풀려다 nil 을 따라가면 종료 중에 AV 가 난다. }
 procedure RegisterThemeObserver(AObserver: IThemeObserver);
 begin

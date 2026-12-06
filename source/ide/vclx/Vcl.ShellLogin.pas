@@ -24,7 +24,7 @@ uses
   Vcl.ButtonEdit,
   Vcl.DialogFooter,
   Vcl.Edit,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels;
 {$ENDREGION}
 
@@ -49,7 +49,7 @@ type
   /// <summary>셸이 로그인 창에 넘기는 것.</summary>
   TLoginRequest = record
     /// <summary>「로그인」 단추가 있는 폼 — 창의 주인이자, 어댑터가 제 짝을 찾는 자리.</summary>
-    Form: TSCCustomForm;
+    Form: TCustomForm;
     /// <summary>기본 창의 확인 손. 어댑터는 쓰지 않는다.</summary>
     Authenticate: TLoginAuthenticateFunc;
   end;

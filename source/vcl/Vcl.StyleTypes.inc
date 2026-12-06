@@ -42,7 +42,7 @@ const
     'RangeSlider', 'Rating', 'ResizeGrip', 'Ribbon', 'RibbonCaptionForm', 'RibbonForm', 'Ruler', 'RulerCorner',
     'Vcl.CaptionButton', 'SCCustomControl', 'SCCustomForm', 'SCCustomObjectInspector', 'SCDiffConnector',
     'SCDiffViewer', 'SCEditorFindDialog', 'SCEditorKeymapDialog', 'SCEditorKeymapEditor', 'SCEditorStatusBar',
-    'Vcl.Form', 'Vcl.Frame', 'SCGraphicControl', 'Scheduler', 'Vcl.HintWindow', 'Vcl.Image', 'SCInspectorCollectionDialog',
+    'Vcl.Forms', 'Vcl.Frame', 'SCGraphicControl', 'Scheduler', 'Vcl.HintWindow', 'Vcl.Image', 'SCInspectorCollectionDialog',
     'SCInspectorComboEdit', 'SCInspectorGraphicDialog', 'SCInspectorStringsDialog', 'SCObjectInspector',
     'ScriptPaintBox', 'ScrollBar', 'ScrollBox', 'ScrollControl', 'ScrollStrip', 'ScrollText', 'SCSplitEditorHost',
     'SCStickyScroll', 'SCSymbolDialog', 'SCSymbolGrid', 'Net.UpdateDialog', 'SearchBox', 'SegmentedButton',

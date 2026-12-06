@@ -10,12 +10,12 @@
                         file and quits (exit code 1 if a check fails) }
 
 uses
-  SysUtils, Classes, Types, Winapi.Windows, Vcl.Forms, Vcl.WinControls,
+  SysUtils, Classes, Types, Winapi.Windows, Vcl.WinForms, Vcl.WinControls,
   Vcl.Controls, Vcl.Labels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
   Vcl.TextEditor.CodeEditor;
 
 type
-  TPilot = class(TForm)
+  TPilot = class(TWinForm)
   public
     Dock: TDockHost;
     Editor: TCodeEditor;

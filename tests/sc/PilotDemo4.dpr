@@ -10,7 +10,7 @@ program PilotDemo4;
                         the file and quits (exit code 1 if a step fails) }
 
 uses
-  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.WinControls,
+  SysUtils, Classes, Windows, Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.TextEditor.CodeEditor;
 
 const
@@ -32,7 +32,7 @@ const
     'end.';
 
 type
-  TPilot = class(TForm)
+  TPilot = class(TWinForm)
   public
     Editor: TCodeEditor;
     procedure Build;

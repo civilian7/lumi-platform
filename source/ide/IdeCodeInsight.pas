@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
   Insight.Outline, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeCodeInsight = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
     HierarchyTree: TTreeView;
     { what the call hierarchy shows: the routine, callers or callees (its panel's menu switches) }
@@ -45,7 +45,7 @@ type
     EditorsCodeLens: Boolean;
     { View > Parameter Name Hints: a call's parameter names at its line's end }
     EditorsParameterNames: Boolean;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { Delphi's block completion: Enter after a begin (case ... of, record, class) that nothing closes below
       puts its end; under it at the same indent; True when it did }
     function CompleteBlockEnd(AEditor: TCodeEditor): Boolean;
@@ -139,7 +139,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeCodeInsight.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeCodeInsight.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.StdCtrls,
   Vcl.Controls,
   Vcl.Edit,

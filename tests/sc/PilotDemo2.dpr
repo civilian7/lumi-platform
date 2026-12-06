@@ -1,7 +1,7 @@
 ﻿program PilotDemo2;
 
 { Port pilot P2: SC controls bound to an action on a VCL-shaped form (the
-  adapter's TForm). A TSwitch and a TButton share one AutoCheck action; a
+  adapter's TWinForm). A TSwitch and a TButton share one AutoCheck action; a
   TLabel shows its state. The button is clicked in code: the action toggles
   and the switch follows it.
 
@@ -10,14 +10,14 @@
                         file and quits (exit code 1 if a state is wrong) }
 
 uses
-  SysUtils, Classes, Vcl.Forms, Vcl.WinControls, Vcl.ActnList,
+  SysUtils, Classes, Vcl.WinForms, Vcl.WinControls, Vcl.ActnList,
   Vcl.Controls, Vcl.WinXCtrls, Vcl.Buttons, Vcl.Labels;
 
 type
   { Click is protected (as in the VCL): reached through a descendant here }
   TClickable = class(TCustomWinControl);
 
-  TPilot = class(TForm)
+  TPilot = class(TWinForm)
   public
     Actions: TActionList;
     Toggle: TAction;

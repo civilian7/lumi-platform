@@ -10,7 +10,7 @@ interface
 {$REGION 'uses'}
 uses
   Vcl.WinControls,
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 /// <summary>컨트롤의 자동 도움말 키를 만듭니다.</summary>
@@ -48,7 +48,7 @@ type
     /// <summary>폼 하나만 JSON 파일로 내보냅니다.</summary>
     /// <param name="AForm">내보낼 폼. <c>nil</c> 이면 아무 일도 하지 않습니다.</param>
     /// <param name="AFileName">저장할 파일 경로.</param>
-    class procedure ExportForm(AForm: TCustomForm; const AFileName: string);
+    class procedure ExportForm(AForm: TCustomWinForm; const AFileName: string);
     /// <summary>지금 만들어진(보이지 않는 것도 포함) 모든 폼을 하나의 JSON 파일로 내보냅니다.</summary>
     /// <param name="AFileName">저장할 파일 경로.</param>
     class procedure ExportToFile(const AFileName: string);
@@ -120,7 +120,7 @@ begin
   var LParent := AControl.Parent;
   while Assigned(LParent) and (LParent <> LForm) do
   begin
-    if LParent is TFrame then
+    if LParent is TWinFrame then
     begin
       if LParent.Name = '' then
       begin
@@ -155,7 +155,7 @@ begin
 end;
 
 // 폼 바로 아래부터 컨트롤 바로 위까지의 부모 이름을 순서대로 이어 붙인다(폼·컨트롤 자신 제외).
-function SCHelpMapControlPath(AControl: TControl; AForm: TCustomForm): string;
+function SCHelpMapControlPath(AControl: TControl; AForm: TCustomWinForm): string;
 begin
   var LNames := TList<string>.Create;
   try
@@ -195,7 +195,7 @@ begin
   end;
 end;
 
-procedure SCHelpMapFillControl(ANode: TJsonObject; AControl: TControl; AForm: TCustomForm);
+procedure SCHelpMapFillControl(ANode: TJsonObject; AControl: TControl; AForm: TCustomWinForm);
 begin
   var LKey := AControl.HelpKeyword;
   if LKey = '' then
@@ -230,7 +230,7 @@ begin
   end;
 end;
 
-procedure SCHelpMapAddControls(AControls: TJsonArray; AParent: TWinControl; AForm: TCustomForm);
+procedure SCHelpMapAddControls(AControls: TJsonArray; AParent: TWinControl; AForm: TCustomWinForm);
 begin
   for var I := 0 to AParent.ControlCount - 1 do
   begin
@@ -244,7 +244,7 @@ begin
   end;
 end;
 
-procedure SCHelpMapFillForm(ANode: TJsonObject; AForm: TCustomForm);
+procedure SCHelpMapFillForm(ANode: TJsonObject; AForm: TCustomWinForm);
 begin
   ANode.S['class'] := AForm.ClassName;
   ANode.S['caption'] := AForm.Caption;
@@ -450,7 +450,7 @@ begin
 end;
 
 {$REGION 'THelpMap'}
-class procedure THelpMap.ExportForm(AForm: TCustomForm; const AFileName: string);
+class procedure THelpMap.ExportForm(AForm: TCustomWinForm; const AFileName: string);
 begin
   if not Assigned(AForm) then
   begin

@@ -17,7 +17,7 @@ uses
   Winapi.Messages,
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ExtCtrls,
   Vcl.Direct2D,   // TD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
   Vcl.Themes;
@@ -115,7 +115,7 @@ type
   end;
 
   /// <summary>알림 한 건을 포커스를 빼앗지 않는 팝업으로 그리고, 등장과 퇴장 애니메이션을 처리한다.</summary>
-  TToastWindow = class(TForm)
+  TToastWindow = class(TWinForm)
   private
     FInfo: TToastInfo;
     { Info.Image 를 딱 한 번 디코드해 둔 결과. 디바이스에 묶이지 않는 순수 픽셀이라
@@ -162,7 +162,7 @@ type
     function  IconSlot: Integer;
     /// <summary>96DPI 논리값을 이 토스트가 놓인 모니터 배율로 환산한다.</summary>
     /// <remarks>
-    ///   주의: 이 창은 <c>TForm</c> 파생이라 <c>TSCCustomForm.Sc</c> 를 상속받지 못한다.
+    ///   주의: 이 창은 <c>TWinForm</c> 파생이라 <c>TCustomForm.Sc</c> 를 상속받지 못한다.
     ///   이름만 SC 관례에 맞추고 셈은 전역 <see cref="SCScale"/> 에 맡긴다.
     ///   주의: <c>FPPI</c> 는 <b>이 토스트가 뜬 모니터</b>의 DPI 다 — 폼의 CurrentPPI 가 아니다.
     /// </remarks>

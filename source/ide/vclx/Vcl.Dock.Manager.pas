@@ -688,7 +688,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  Vcl.Forms,
+  Vcl.WinForms,
   System.JsonHelpers,
   Vcl.Lang;
 {$ENDREGION}

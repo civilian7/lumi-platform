@@ -20,7 +20,7 @@ uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
   Vcl.Style,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
-  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.WinControls,
+  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
@@ -195,7 +195,7 @@ begin
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
     { the list dialogs' filter: part of the name, or a mask }
     var Probe := TListChoice.Create;
-    Probe.Dialog := Vcl.Forms.TForm.CreateNew(nil);
+    Probe.Dialog := Vcl.WinForms.TWinForm.CreateNew(nil);
     try
       Probe.Filter := TEdit.Create(Probe.Dialog);
       Probe.Filter.Parent := Probe.Dialog;
@@ -1004,10 +1004,10 @@ begin
         { the dialog: a form the shell owns (ModalDialog), titled after the package; any other modal one closed too
           (a message box would stop the self-check) }
         for var ComponentIndex := Shell.ComponentCount - 1 downto 0 do
-          if (Shell.Components[ComponentIndex] is Vcl.Forms.TForm) and
-            Vcl.Forms.TForm(Shell.Components[ComponentIndex]).Modal then
+          if (Shell.Components[ComponentIndex] is Vcl.WinForms.TWinForm) and
+            Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]).Modal then
           begin
-            var Window := Vcl.Forms.TForm(Shell.Components[ComponentIndex]);
+            var Window := Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]);
             WindowLists := WindowLists + '[' + Window.Caption + '] ';
             for var ControlIndex := 0 to Window.ControlCount - 1 do
               if Window.Controls[ControlIndex] is TListBox then
@@ -1852,10 +1852,10 @@ begin
     Vcl.Base.Forms.Queue(procedure
       begin
         for var ComponentIndex := Shell.ComponentCount - 1 downto 0 do
-          if (Shell.Components[ComponentIndex] is Vcl.Forms.TForm) and
-            Vcl.Forms.TForm(Shell.Components[ComponentIndex]).Modal then
+          if (Shell.Components[ComponentIndex] is Vcl.WinForms.TWinForm) and
+            Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]).Modal then
           begin
-            var Window := Vcl.Forms.TForm(Shell.Components[ComponentIndex]);
+            var Window := Vcl.WinForms.TWinForm(Shell.Components[ComponentIndex]);
             for var ControlIndex := 0 to Window.ControlCount - 1 do
             begin
               var Control := Window.Controls[ControlIndex];

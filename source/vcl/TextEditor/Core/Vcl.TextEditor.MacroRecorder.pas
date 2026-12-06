@@ -175,7 +175,7 @@ type
 implementation
 
 uses
-  System.Types, Vcl.Forms, Vcl.TextEditor, Vcl.TextEditor.Consts, Vcl.TextEditor.Utils;
+  System.Types, Vcl.WinForms, Vcl.TextEditor, Vcl.TextEditor.Consts, Vcl.TextEditor.Utils;
 
 { TTextEditorDatAEvent }
 

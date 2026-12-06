@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,8 +17,8 @@ type
   TIdeRefactor = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    ShellForm: Vcl.WinForms.TWinForm;
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure CleanUsesCommand;
     { Delphi's Complete Case: the case statement at the caret over an enumerated value gets a branch for each value
       it does not have yet (before its else, or its end) }
@@ -113,7 +113,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeRefactor.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeRefactor.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

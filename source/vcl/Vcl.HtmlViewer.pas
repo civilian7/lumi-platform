@@ -282,7 +282,7 @@ uses
   System.UITypes,
   Winapi.Windows,
   Vcl.Clipbrd,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Vcl.Color,
   Vcl.Lang,

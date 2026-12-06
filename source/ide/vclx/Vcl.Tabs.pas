@@ -286,7 +286,7 @@ type
 implementation
 
 uses
-  Vcl.Forms,   { Application.CancelHint — 탭 사이를 옮길 때 힌트를 새로 띄운다 }
+  Vcl.WinForms,   { Application.CancelHint — 탭 사이를 옮길 때 힌트를 새로 띄운다 }
   Vcl.Style;
 
 const

@@ -643,7 +643,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ButtonTypes,
   Vcl.ButtonRender,
   Vcl.Style,
@@ -1867,7 +1867,7 @@ begin
 
   // 파괴 전 블링크 매니저에 등록된 패널을 해제한다 — 안 하면 500ms 블링크 틱이 이미 해제된
   // 패널을 접근해 AV. (inherited 가 FItems→패널을 해제하기 전에 수행)
-  // finalization 이후(Vcl.Forms 가 나중에 폼을 파괴하는 시점)에는 Instance 가 nil 이므로 가드
+  // finalization 이후(Vcl.WinForms 가 나중에 폼을 파괴하는 시점)에는 Instance 가 nil 이므로 가드
   if TBlinkManager.Instance <> nil then
   begin
     for var I := 0 to GetPanels.Count - 1 do

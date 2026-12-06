@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.MarkdownViewer, Vcl.Panel,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.MarkdownViewer, Vcl.Panel,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,12 +17,12 @@ type
   TIdeHelp = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
       made in its panel the first time it is needed }
     HelpHost: TPanel;
     HelpView: TMarkdownViewer;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
       else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
     function ShowHelp: Boolean;
@@ -72,7 +72,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeHelp.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeHelp.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

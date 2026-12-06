@@ -25,12 +25,12 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.ExtCtrls,   // TTimer — 자동 닫힘 카운트다운
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Buttons,
   Vcl.CheckControls,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels,
   Vcl.Panel,
   Vcl.UIAProvider;   { IAccessibleControl — 접근성 계약 }
@@ -1883,15 +1883,15 @@ begin
     if Assigned(AHost) then
     begin
       var LOwner := GetParentForm(AHost);
-      if (LOwner is TSCCustomForm) then
+      if (LOwner is TCustomForm) then
       begin
-        LDlg.Density := TSCCustomForm(LOwner).Density;
+        LDlg.Density := TCustomForm(LOwner).Density;
       end;
     end
     else
-    if (Screen.ActiveCustomForm is TSCCustomForm) then
+    if (Screen.ActiveCustomForm is TCustomForm) then
     begin
-      LDlg.Density := TSCCustomForm(Screen.ActiveCustomForm).Density;
+      LDlg.Density := TCustomForm(Screen.ActiveCustomForm).Density;
     end;
 
     { 주의: <b>부르는 쪽이 정한 기본 단추가 이긴다.</b> 되돌릴 수 없는 동작에서 「아니오」를

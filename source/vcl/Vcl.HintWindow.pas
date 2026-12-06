@@ -18,7 +18,7 @@ uses
   System.Classes,
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Direct2D,        { TD2DCanvas — DrawContent 훅의 인자 타입이라 인터페이스부에 있어야 한다 }

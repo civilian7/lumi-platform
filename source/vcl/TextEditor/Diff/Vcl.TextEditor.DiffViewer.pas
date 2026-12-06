@@ -19,7 +19,7 @@ uses
   Winapi.Messages,
   Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Vcl.Bar,
   Vcl.Controls,

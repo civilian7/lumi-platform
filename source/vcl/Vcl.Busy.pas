@@ -65,7 +65,7 @@ uses
   System.UITypes,
   System.SysUtils,
   System.Classes,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.WinXCtrls;
 {$ENDREGION}
 
@@ -119,7 +119,7 @@ type
     /// </remarks>
     DelayMs: Integer;
     /// <summary>중앙 정렬 기준 폼. nil 이면 활성 폼, 그것도 없으면 메인 폼을 씁니다.</summary>
-    Owner: TForm;
+    Owner: TWinForm;
 
     /// <summary>기본값이 채워진 옵션을 만듭니다.</summary>
     /// <param name="AMessage">오버레이에 표시할 메시지.</param>
@@ -143,7 +143,7 @@ type
     ///   AWork 에서 발생한 예외는 오버레이가 닫힌 뒤 <b>호출한 스레드에서 그대로 다시 발생</b>합니다.
     /// </exception>
     class function Run(const AMessage: string; const AWork: TBusyProc;
-      AOwner: TForm = nil): TBusyResult; overload; static;
+      AOwner: TWinForm = nil): TBusyResult; overload; static;
 
     /// <summary>
     ///   진행률·취소를 지원하는 오버로드. ACtx 로 SetProgress/SetMessage/Cancelled 를 씁니다.
@@ -172,7 +172,7 @@ uses
   System.Async,
   Vcl.Controls,
   Vcl.Buttons,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels,
   Vcl.Lang,
   Vcl.RangeControls,
@@ -214,7 +214,7 @@ type
   ///   주의: 디자이너 폼이 아니라 <c>CreateNew</c> 로 코드에서 구성한다 — 크기가 취소 버튼
   ///   유무와 DPI 에 따라 달라져 .dfm 으로 고정할 수 없다. 그래서 이 유닛에는 .dfm 이 없다.
   /// </remarks>
-  TBusyOverlay = class(TForm)
+  TBusyOverlay = class(TWinForm)
   private
     FCancelable: Boolean;
     FCancelBtn: TButton;
@@ -250,7 +250,7 @@ type
     procedure CreateParams(var AParams: TCreateParams); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
   public
-    constructor CreateOverlay(AOwner: TForm; const AOptions: TBusyOptions);
+    constructor CreateOverlay(AOwner: TWinForm; const AOptions: TBusyOptions);
 
     procedure CloseOverlay;
 
@@ -421,7 +421,7 @@ end;
 
 {$REGION 'TBusyOverlay'}
 
-constructor TBusyOverlay.CreateOverlay(AOwner: TForm; const AOptions: TBusyOptions);
+constructor TBusyOverlay.CreateOverlay(AOwner: TWinForm; const AOptions: TBusyOptions);
 begin
   inherited CreateNew(AOwner);
 
@@ -723,7 +723,7 @@ end;
 {$REGION 'TBusy'}
 
 class function TBusy.Run(const AMessage: string; const AWork: TBusyProc;
-  AOwner: TForm): TBusyResult;
+  AOwner: TWinForm): TBusyResult;
 var
   LWork: TBusyProc;
 begin
@@ -755,9 +755,9 @@ begin
   begin
     // 대화상자와 같은 곳에서 고른다(SCDialogOwner) — 덮개가 물음과 다른 창에 서면 사용자는 엉뚱한 창이 굳은 것으로 본다.
     var LHost := SCDialogOwner;
-    if LHost is TForm then
+    if LHost is TWinForm then
     begin
-      LOwner := TForm(LHost);
+      LOwner := TWinForm(LHost);
     end;
   end;
 

@@ -835,7 +835,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Style,
   Vcl.Themes;
 {$ENDREGION}

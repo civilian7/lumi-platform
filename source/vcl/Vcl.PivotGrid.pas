@@ -21,7 +21,7 @@ uses
   System.Variants,
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.Direct2D,
   Data.Export.Types,

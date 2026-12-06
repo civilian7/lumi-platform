@@ -434,7 +434,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   System.Math,
   Vcl.Direct2D;
 {$ENDREGION}

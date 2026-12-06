@@ -10,13 +10,13 @@ uses
   System.Classes,
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.UITypes,
   Winapi.Windows,
   Vcl.Labels,
   Vcl.Buttons,
   Vcl.ComboBox,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Lang,
   Vcl.Panel;
 

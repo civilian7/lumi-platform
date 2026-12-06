@@ -23,7 +23,7 @@ uses
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Direct2D,   // TD2DCanvas — 미리보기를 직접 그린다
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Panel,
   Vcl.Labels,
   Vcl.Edit,
@@ -93,7 +93,7 @@ uses
   System.StrUtils,
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Lang,
   Vcl.Themes,
   Vcl.ControlEvents;

@@ -155,7 +155,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Lang,
   Vcl.TextEditor.Types,
   Vcl.TextEditor.Utils;

@@ -1146,7 +1146,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,      { Max · Min — 마지막 편집 자리를 문서 범위 안으로 가둔다 }
-  Vcl.Forms,        { Screen.Fonts — 글꼴이 깔려 있나 }
+  Vcl.WinForms,        { Screen.Fonts — 글꼴이 깔려 있나 }
   Vcl.Color,          { SCBlendColor — 변경 표시 띠 색을 누그러뜨린다 }
   System.Global,         { TGlobal.GetFullPath — data\editor\… }
   System.JsonDataObjects,

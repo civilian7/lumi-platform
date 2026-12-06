@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, System.UITypes, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeDesktops = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
       name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
     DefaultDesktop: string;
@@ -27,7 +27,7 @@ type
     ZenKeptState: TWindowState;
     { the project's breakpoints and watches being read back: not written meanwhile }
     LoadingDesktop: Boolean;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { View > Zen Mode (Delphi's): the panels hidden, and what the options say; again: all as it was }
     procedure ToggleZen;
     function DesktopText: string;
@@ -74,7 +74,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeDesktops.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeDesktops.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

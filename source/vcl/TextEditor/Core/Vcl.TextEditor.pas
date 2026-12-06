@@ -22,7 +22,7 @@ interface
 
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Contnrs, System.Generics.Collections, System.Math, System.SysUtils,
-  System.UITypes, Vcl.WinControls, Vcl.Dialogs, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics, Vcl.StdCtrls,
+  System.UITypes, Vcl.WinControls, Vcl.Dialogs, Vcl.ExtCtrls, Vcl.WinForms, Vcl.Graphics, Vcl.StdCtrls,
   Vcl.TextEditor.ActiveLine, Vcl.TextEditor.Border, Vcl.TextEditor.Caret, Vcl.TextEditor.CodeFolding, Vcl.TextEditor.CodeFolding.Hint.Form,
   Vcl.TextEditor.CodeFolding.Ranges, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Colors, Vcl.TextEditor.CompletionProposal,
   Vcl.TextEditor.CompletionProposal.PopupWindow, Vcl.TextEditor.CompletionProposal.Snippets, Vcl.TextEditor.Consts, Vcl.TextEditor.Fonts, Vcl.TextEditor.Glyph,
@@ -15774,7 +15774,7 @@ end;
 procedure TCustomTextEditor.DoKeyPressW(var AMessage: TWMKey);
 var
   LKey: Char;
-  LForm: TCustomForm;
+  LForm: TCustomWinForm;
 begin
   LKey := Char(AMessage.CharCode);
 

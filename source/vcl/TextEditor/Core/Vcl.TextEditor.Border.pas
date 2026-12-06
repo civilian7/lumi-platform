@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, System.UITypes, Vcl.Forms, Vcl.ToolWin, Vcl.TextEditor.Consts, Vcl.TextEditor.Glyph;
+  System.Classes, System.UITypes, Vcl.WinForms, Vcl.ToolWin, Vcl.TextEditor.Consts, Vcl.TextEditor.Glyph;
 
 type
   TTextEditorBorder = class(TPersistent)

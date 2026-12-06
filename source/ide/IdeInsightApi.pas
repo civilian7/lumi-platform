@@ -12,15 +12,15 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.Types, IdeTypes;
+  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.Types, IdeTypes;
 {$ENDREGION}
 
 type
   TIdeInsightApi = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    ShellForm: Vcl.WinForms.TWinForm;
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure RegisterCommands;
     { the hint over a place: the debugger's value aside, the declaration's and the providers' }
     function HoverAt(AEditor: TCodeEditor; const APosition: TTextEditorTextPosition): string;
@@ -136,7 +136,7 @@ begin
   end;
 end;
 
-constructor TIdeInsightApi.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeInsightApi.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

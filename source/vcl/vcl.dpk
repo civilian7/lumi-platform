@@ -57,7 +57,7 @@ contains
   Vcl.Direct2D,
   Vcl.Events,
   Vcl.FormFile,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Glyphs,
   Vcl.Graphics,
   Vcl.Grids,

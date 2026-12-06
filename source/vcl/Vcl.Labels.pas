@@ -616,7 +616,7 @@ uses
   System.SysUtils,
   System.IOUtils,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Vcl.Menus,
   System.Log,

@@ -9,7 +9,7 @@
 ///     <item>스스로 닫고 값을 돌려주기 (<see cref="Confirm"/> / <see cref="Cancel"/>)</item>
 ///     <item>열릴 때 에디트의 현재 값 받기 (<see cref="PrepareDropdown"/>)</item>
 ///     <item>필요한 높이를 스스로 알리기 (<see cref="DropdownPreferredHeight"/>)</item>
-///     <item>테마·언어 자동 연동 (<c>TSCFrame</c> 에서 상속)</item>
+///     <item>테마·언어 자동 연동 (<c>TFrame</c> 에서 상속)</item>
 ///   </list>
 ///
 ///   <para>쓰는 법 — 이 클래스를 상속한 프레임을 만들고, 사용자가 고르는 지점에서
@@ -44,7 +44,7 @@ uses
 
 type
   /// <summary>드롭다운 내용으로 쓰는 프레임의 베이스.</summary>
-  TDropdownFrame = class(TSCFrame, IDropdownContent)
+  TDropdownFrame = class(TFrame, IDropdownContent)
   private
     FHost: IDropdownHost;
     FValue: string;

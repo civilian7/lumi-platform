@@ -455,7 +455,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  Vcl.Forms,    // Screen — 힌트 최대 폭 계산
+  Vcl.WinForms,    // Screen — 힌트 최대 폭 계산
   Vcl.Style,      // SCResolveColor — 시트 우선, 테마 폴백
   Vcl.Themes;      // Theme() — 스크롤바 스트립 배경색
 {$ENDREGION}

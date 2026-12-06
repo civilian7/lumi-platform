@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   SC 프레임 베이스 클래스. VCL TFrame 기반 — IDE 디자이너로 시각 설계 가능하며,
+///   SC 프레임 베이스 클래스. VCL TWinFrame 기반 — IDE 디자이너로 시각 설계 가능하며,
 ///   테마/언어에 자동 연동됩니다.
 /// </summary>
 /// <remarks>
@@ -16,7 +16,7 @@ uses
   System.SysUtils,
   System.Classes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Windows,
   Vcl.Controls,
   Vcl.Themes;
@@ -24,9 +24,9 @@ uses
 
 type
   /// <summary>
-  ///   모든 SC 프레임의 베이스 클래스. TFrame 기반(.dfm 쌍을 가지는 디자인 가능 모듈).
+  ///   모든 SC 프레임의 베이스 클래스. TWinFrame 기반(.dfm 쌍을 가지는 디자인 가능 모듈).
   /// </summary>
-  TSCFrame = class(TFrame, ILanguage, IThemeObserver)
+  TFrame = class(TWinFrame, ILanguage, IThemeObserver)
   private
     procedure ApplyFrameTheme;
   protected
@@ -43,8 +43,8 @@ type
     procedure ApplyTheme; virtual;
   end;
 
-  /// <summary>TSCFrame 또는 그 하위 클래스를 참조하는 클래스 참조 타입입니다.</summary>
-  TFrameClass = class of TSCFrame;
+  /// <summary>TFrame 또는 그 하위 클래스를 참조하는 클래스 참조 타입입니다.</summary>
+  TFrameClass = class of TFrame;
 
 implementation
 
@@ -53,8 +53,8 @@ uses
   Vcl.Lang;
 {$ENDREGION}
 
-{$REGION 'TSCFrame'}
-constructor TSCFrame.Create(AOwner: TComponent);
+{$REGION 'TFrame'}
+constructor TFrame.Create(AOwner: TComponent);
 begin
   inherited;
   Font.Name := SLang('system.font');
@@ -63,36 +63,36 @@ begin
   RegisterThemeObserver(Self);
 end;
 
-destructor TSCFrame.Destroy;
+destructor TFrame.Destroy;
 begin
   UnregisterThemeObserver(Self);
   inherited;
 end;
 
-procedure TSCFrame.ApplyFrameTheme;
+procedure TFrame.ApplyFrameTheme;
 begin
   Color := Theme('bg');
   Font.Color := Theme('text');
 end;
 
-procedure TSCFrame.ApplyLanguage;
+procedure TFrame.ApplyLanguage;
 begin
   { 서브클래스에서 오버라이드 }
 end;
 
-procedure TSCFrame.ApplyTheme;
+procedure TFrame.ApplyTheme;
 begin
   ApplyFrameTheme;
 end;
 
-procedure TSCFrame.CreateParams(var AParams: TCreateParams);
+procedure TFrame.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
   { Tab 키로 자식 컨트롤 순회 가능하도록 }
   AParams.ExStyle := AParams.ExStyle or WS_EX_CONTROLPARENT;
 end;
 
-procedure TSCFrame.ThemeChanged;
+procedure TFrame.ThemeChanged;
 begin
   ApplyFrameTheme;
   Invalidate;

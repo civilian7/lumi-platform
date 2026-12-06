@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Timers,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Timers,
   Net.Json, System.JsonDataObjects, System.Process, Vcl.TreeView, Vcl.ListBox, Vcl.Panel, Vcl.Tabs, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll,
   Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -18,7 +18,7 @@ type
   TIdeDebugger = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
     EventLog: TListBox;
     { the debugged program's threads (ids) and modules (paths, load addresses) }
@@ -71,7 +71,7 @@ type
     DisabledBreakpoints: TStringList;
     BreakpointList: TListBox;
     PendingRunTo: string;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { breakpoints ("file|line") removed: from the debugger too while a program runs }
     procedure DeleteBreakpoints(const AKeys: TArray<string>);
     function BreakpointEnabled(const AKey: string): Boolean;
@@ -180,7 +180,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeDebugger.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeDebugger.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

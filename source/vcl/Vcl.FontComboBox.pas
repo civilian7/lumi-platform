@@ -10,7 +10,7 @@ uses
   System.Classes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Vcl.ListBox,
   Vcl.ComboBox,

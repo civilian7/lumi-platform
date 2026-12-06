@@ -9,17 +9,17 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Base.Forms, Vcl.ListBox;
+  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.Base.Forms, Vcl.ListBox;
 {$ENDREGION}
 
 type
   TIdeMacros = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { the panel's list: the macros' names, in their order }
     List: TListBox;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { %LOCALAPPDATA%\Lumi\lumiStudio\macros\ }
     function Folder: string;
     function FileOf(const AName: string): string;
@@ -63,7 +63,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeMacros.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeMacros.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

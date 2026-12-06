@@ -661,7 +661,7 @@ type
     property ErrorText: string read FErrorText write SetErrorText;
     /// <summary>True 면 필수 입력 항목 — 테두리를 테마 토큰 'required.border' 색으로 표시합니다(포커스 시에는 포커스색 우선).</summary>
     /// <remarks>
-    ///   <c>TSCCustomForm.ValidateInputs</c> 가 저장 시점에 이 값을 읽어 빈 칸을 잡아냅니다.
+    ///   <c>TCustomForm.ValidateInputs</c> 가 저장 시점에 이 값을 읽어 빈 칸을 잡아냅니다.
     ///   문구의 항목 이름은 이 칸을 <c>FocusControl</c> 로 가리키는 <c>TLabel</c> 의 캡션에서
     ///   가져오고, 없으면 <c>Placeholder</c>, 그것도 없으면 컴포넌트 이름을 씁니다.
     /// </remarks>
@@ -802,7 +802,7 @@ uses
   System.SysUtils,
   System.Math,
   System.RegularExpressions,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Clipbrd,
   Vcl.Style,
   Vcl.Lang,

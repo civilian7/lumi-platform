@@ -19,7 +19,7 @@ uses
   Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Ime,
   Vcl.Shell,
   Vcl.Shell.Painter,
@@ -89,7 +89,7 @@ type
     FPainter: TRataPainter;
 
     // hover 휠 스크롤용 부모 폼 WindowProc 체인 훅(아래 HookParentForm 주석 참조).
-    FHookedForm: TCustomForm;   // 이 터미널이 등록된 폼(훅은 폼당 하나 — TFormWheelHook)
+    FHookedForm: TCustomWinForm;   // 이 터미널이 등록된 폼(훅은 폼당 하나 — TFormWheelHook)
     FShellPath: string;
     FShellArgs: string;
     FWorkingDir: string;
@@ -619,14 +619,14 @@ type
   /// </remarks>
   TFormWheelHook = class(TComponent)
   strict private
-    FForm: TCustomForm;
+    FForm: TCustomWinForm;
     FOldWndProc: TWndMethod;
     FTerminals: TList<TTerminal>;
     procedure FormWndProc(var AMessage: TMessage);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
-    constructor Create(AForm: TCustomForm); reintroduce;
+    constructor Create(AForm: TCustomWinForm); reintroduce;
     destructor Destroy; override;
 
     procedure AddTerminal(ATerminal: TTerminal);
@@ -636,9 +636,9 @@ type
 
 var
   // 폼 → 훅. 값 소유(제거 시 자동 해제 → WindowProc 원복).
-  GFormWheelHooks: TObjectDictionary<TCustomForm, TFormWheelHook> = nil;
+  GFormWheelHooks: TObjectDictionary<TCustomWinForm, TFormWheelHook> = nil;
 
-constructor TFormWheelHook.Create(AForm: TCustomForm);
+constructor TFormWheelHook.Create(AForm: TCustomWinForm);
 begin
   inherited Create(nil);
 
@@ -3574,7 +3574,7 @@ initialization
     (Net.Http.Fluent·SCUia.Events·System.ThreadPoolExt 이 같은 까닭으로 같은 일을 한다). }
   System.IsMultiThread := True;
 
-  GFormWheelHooks := TObjectDictionary<TCustomForm, TFormWheelHook>.Create([doOwnsValues]);
+  GFormWheelHooks := TObjectDictionary<TCustomWinForm, TFormWheelHook>.Create([doOwnsValues]);
 
 finalization
   // 정상 경로에서는 마지막 터미널이 빠질 때 훅이 이미 제거된다. 여기 남아 있다면 폼이 먼저

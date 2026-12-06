@@ -278,7 +278,7 @@ implementation
 uses
   System.TypInfo,
   System.UITypes,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Style,
   Vcl.Svg,
   Vcl.Themes;

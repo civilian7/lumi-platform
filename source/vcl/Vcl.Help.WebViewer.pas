@@ -19,13 +19,13 @@ interface
 uses
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.MarkdownViewer;
 {$ENDREGION}
 
 type
   /// <summary>도움말 본문 팝업(WebView2). 직접 만들지 말고 <see cref="THelpWebViewer"/> 를 씁니다.</summary>
-  THelpWebPopup = class(TForm)
+  THelpWebPopup = class(TWinForm)
   private
     FViewer: TMarkdownViewer;
     procedure ViewerLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);

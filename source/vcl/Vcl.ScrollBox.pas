@@ -16,7 +16,7 @@ uses
   Winapi.D2D1,
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
+  Vcl.WinForms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
   Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Lang,

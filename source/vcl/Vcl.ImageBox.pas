@@ -403,10 +403,10 @@ type
 
     /// <summary>
     ///   내장 이미지뷰어 오버레이를 최상위 폼 전체에 표시합니다.
-    ///   ASources 가 비어 있거나 최상위 TForm 을 찾을 수 없으면 아무 동작도 하지 않습니다.
+    ///   ASources 가 비어 있거나 최상위 TWinForm 을 찾을 수 없으면 아무 동작도 하지 않습니다.
     ///   닫기 버튼/ESC/배경 클릭 시 자동으로 해제됩니다.
     /// </summary>
-    /// <param name="AOwnerForm">기준 컨트롤. 부모 체인을 올라가 최상위 TForm 을 탐색합니다.</param>
+    /// <param name="AOwnerForm">기준 컨트롤. 부모 체인을 올라가 최상위 TWinForm 을 탐색합니다.</param>
     /// <param name="ASources">표시할 이미지 소스 배열.</param>
     /// <param name="AStartIndex">처음 표시할 인덱스(범위 초과 시 0 으로 보정).</param>
     /// <param name="AOnFetch">okData 아이템의 이미지 바이트 요청 콜백. nil 허용.</param>
@@ -440,7 +440,7 @@ implementation
 uses
   Vcl.Lang,
   System.Math,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Clipbrd,
   Vcl.Dialogs,
   Vcl.Image,
@@ -1901,7 +1901,7 @@ begin
   end;
 
   // 자기 자신 비동기 해제 — CM_RELEASE 를 직접 핸들(CMRelease)해 Free.
-  // (CM_RELEASE 는 TForm 만 기본 처리하므로 컨트롤은 자체 핸들러가 필요하다.)
+  // (CM_RELEASE 는 TWinForm 만 기본 처리하므로 컨트롤은 자체 핸들러가 필요하다.)
   if HandleAllocated then
   begin
     PostMessage(Handle, CM_RELEASE, 0, 0);
@@ -2293,14 +2293,14 @@ begin
     Exit;
   end;
 
-  // 최상위 TForm 탐색 — 부모 체인을 올라간다
-  var LForm: TForm := nil;
+  // 최상위 TWinForm 탐색 — 부모 체인을 올라간다
+  var LForm: TWinForm := nil;
   var LCtrl: TWinControl := AOwnerForm;
   while Assigned(LCtrl) do
   begin
-    if LCtrl is TForm then
+    if LCtrl is TWinForm then
     begin
-      LForm := TForm(LCtrl);
+      LForm := TWinForm(LCtrl);
     end;
 
     LCtrl := LCtrl.Parent;

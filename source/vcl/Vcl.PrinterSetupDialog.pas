@@ -10,7 +10,7 @@ uses
   System.Classes,
   Vcl.WinControls,
   Vcl.Printers,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Panel,
   Vcl.Labels,
   Vcl.Edit,
@@ -85,7 +85,7 @@ type
 implementation
 
 uses
-  Vcl.Forms,
+  Vcl.WinForms,
   System.Settings,
   Vcl.Lang,
   Vcl.Themes;

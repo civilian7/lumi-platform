@@ -221,7 +221,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 이름 하나에 링커블 하나(<c>TDictionary&lt;string, ILinkable&gt;</c>)로 두면 안 된다.
-    ///   <c>TSCCustomForm.GetLinkName</c> 이 <b>클래스 이름</b>을 돌려주므로 같은 폼을 둘
+    ///   <c>TCustomForm.GetLinkName</c> 이 <b>클래스 이름</b>을 돌려주므로 같은 폼을 둘
     ///   띄우면 키가 같고, <c>AddOrSetValue</c> 가 <b>먼저 뜬 창을 밀어낸다</b>. 그러면
     ///   ①나중 창에만 통지가 가고 ②나중 창을 닫으면 <b>살아 있는 첫 창의 등록까지</b>
     ///   사라진다. 사용자에게는 「연동이 되다 말다 한다」로 보인다.

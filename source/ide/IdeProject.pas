@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeProject = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     DependencyTree: TTreeView;
     { the build running as a job (0: none), its Compiling window (a TBuildWatch) while it is open, and whether the
       last build was cancelled }
@@ -29,7 +29,7 @@ type
     { Delphi's Project Dependencies: project TAB a project it needs, built before it (the group file's) }
     GroupDependencies: TArray<string>;
     GroupProjects: TArray<string>;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     function DependenciesOf(const AProject: string): TArray<string>;
     { the projects with what they need before them, each once (a cycle broken where it closes) }
     function BuildOrder(const AProjects: TArray<string>): TArray<string>;
@@ -130,7 +130,7 @@ type
   TBuildWatch = class(TComponent)
   public
     Shell: TIdeShell;
-    Dialog: Vcl.Forms.TForm;
+    Dialog: Vcl.WinForms.TWinForm;
     StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TLabel;
     Button: TButton;
     { how far: the units compiled against the project's own (its .pas files and the program) }
@@ -307,7 +307,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeProject.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeProject.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -28,7 +28,7 @@ uses
   Vcl.DialogFooter,
   Vcl.EditMenu,
   Vcl.FontDialog,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.GhostWindow,
   Vcl.Help.Doc,
   Vcl.ImageBox,
@@ -457,7 +457,7 @@ begin
   SCRegisterResStrings('Vcl.Direct2D', CSCDirect2DItems);
   SCRegisterResStrings('Vcl.EditMenu', CSCEditMenuItems);
   SCRegisterResStrings('Vcl.FontDialog', CSCFontDialogItems);
-  SCRegisterResStrings('Vcl.Form', CSCFormItems);
+  SCRegisterResStrings('Vcl.Forms', CSCFormItems);
   SCRegisterResStrings('Vcl.GhostWindow', CSCGhostWindowItems);
   SCRegisterResStrings('Vcl.Help.Doc', CSCHelpDocItems);
   SCRegisterResStrings('Vcl.ImageBox', CSCImageBoxItems);

@@ -9,14 +9,14 @@
                         the file and quits (exit code 1 if a step fails) }
 
 uses
-  SysUtils, Classes, Rtti, Vcl.Forms, Vcl.WinControls,
+  SysUtils, Classes, Rtti, Vcl.WinForms, Vcl.WinControls,
   Vcl.Controls, Vcl.Buttons, Vcl.Inspector, Vcl.Inspector.Types;
 
 type
   { VisibleItems is protected: reached through a descendant here }
   TInspectorAccess = class(TObjectInspector);
 
-  TPilot = class(TForm)
+  TPilot = class(TWinForm)
   public
     Inspector: TObjectInspector;
     Button: TButton;

@@ -26,8 +26,8 @@ uses
   System.Classes,
   Winapi.Messages,
   Vcl.WinControls,
+  Vcl.WinForms,
   Vcl.Forms,
-  Vcl.Form,
   Vcl.Bar,
   Vcl.TitleBarCtrls,
   Vcl.ShellLogin,
@@ -174,7 +174,7 @@ type
     ///   캡션바 오른쪽 끝의 <b>설정 버튼</b>을 만든다. 기본으로 하나 붙는다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>caSettings</c> 는 <c>TSCCustomForm.DispatchCaptionButton</c> 이 이미 아는
+    ///   주의: <c>caSettings</c> 는 <c>TCustomForm.DispatchCaptionButton</c> 이 이미 아는
     ///   동작이다 — 누르면 <c>TThemeSelector</c> 가 열려 테마·언어를 그 자리에서 갈아
     ///   끼우고, 맨 아래 「환경설정...」 을 고르면 <c>OnCaptionSettings</c> 가 발화한다.
     ///   무엇을 보일지는 <c>CaptionSettingsSections</c>, 테마 목록은

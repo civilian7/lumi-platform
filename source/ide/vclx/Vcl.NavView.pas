@@ -1069,7 +1069,7 @@ uses
   System.Math,
   System.StrUtils,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Container,
   Vcl.Glyphs,
   System.Log,            { LoadLayout — 손상된 배치 JSON 을 삼키지 않고 남긴다 }

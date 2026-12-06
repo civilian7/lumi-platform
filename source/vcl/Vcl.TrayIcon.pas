@@ -16,7 +16,7 @@ uses
   Winapi.Messages,
   Winapi.ShellAPI,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ExtCtrls,
   Vcl.Bar,
   Vcl.Direct2D,
@@ -146,7 +146,7 @@ type
   /// <remarks>
   ///   주의: <b>직접 만들지 않는다</b> — <see cref="TTrayIcon.ShowToast"/> 가 만든다.
   /// </remarks>
-  TTrayToastWindow = class(TCustomForm)
+  TTrayToastWindow = class(TCustomWinForm)
   private
     FD2D: TD2DCanvas;
     FOwnerIcon: TObject;
@@ -199,7 +199,7 @@ type
     FGuid: TGUID;
     FHandle: HWND;
     FHint: string;
-    FHostForm: TCustomForm;
+    FHostForm: TCustomWinForm;
     FHostHooked: Boolean;
     FIcon: HICON;
     FIconColor: TColor;
@@ -252,7 +252,7 @@ type
     function  FillData(out AData: TNotifyIconDataW; AFlags: UINT): Boolean;
     procedure HookHost;
     procedure HostWndProc(var AMessage: TMessage);
-    function  ResolveHostForm: TCustomForm;
+    function  ResolveHostForm: TCustomWinForm;
     procedure SetHint(const AValue: string);
     procedure SetIconColor(const AValue: TColor);
     procedure SetIconName(const AValue: string);
@@ -1596,7 +1596,7 @@ begin
   SweepNotifyToolbar(FindNotifyToolbar('NotifyIconOverflowWindow', ''));
 end;
 
-function TTrayIcon.ResolveHostForm: TCustomForm;
+function TTrayIcon.ResolveHostForm: TCustomWinForm;
 begin
   if Assigned(FHostForm) then
   begin
@@ -1606,9 +1606,9 @@ begin
   var LOwner := Owner;
   while Assigned(LOwner) do
   begin
-    if LOwner is TCustomForm then
+    if LOwner is TCustomWinForm then
     begin
-      Exit(TCustomForm(LOwner));
+      Exit(TCustomWinForm(LOwner));
     end;
 
     LOwner := LOwner.Owner;
@@ -1794,7 +1794,7 @@ begin
   FToast.Position := poDesigned;
   FToast.OnMouseUp := ToastMouseUp;
 
-  // 주의: TCustomForm.CreateNew 는 DPI 를 맞추지 않아 CurrentPPI 가 96 에 머문다 — 그대로 곱하면
+  // 주의: TCustomWinForm.CreateNew 는 DPI 를 맞추지 않아 CurrentPPI 가 96 에 머문다 — 그대로 곱하면
   //   150% 화면에서 알림이 96DPI 크기로 뜬다. ToastRect 와 같은 기준으로 뜰 모니터를 골라 먼저 올린다.
   var LIconRect := TRect.Empty;
   var LMonPt := Mouse.CursorPos;

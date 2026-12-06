@@ -7,7 +7,7 @@
   주의: 윈도 표준(WS_EX_CONTEXTHELP + WM_HELP)을 쓰지 않는 이유:
     ① 타이틀바의 「?」 단추는 최소화·최대화 단추가 있으면 아예 나타나지 않는다.
     ② 진입 단축키가 Shift+F1 로 고정이라 Ctrl+F1 로 바꿀 수 없다.
-    ③ TSCCustomForm 은 캡션을 직접 그리므로(DWM 커스텀) 그 자리에 낄 「?」 가 없다.
+    ③ TCustomForm 은 캡션을 직접 그리므로(DWM 커스텀) 그 자리에 낄 「?」 가 없다.
     그래서 진입·커서·클릭 가로채기를 직접 한다.
 }
 
@@ -20,7 +20,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.AppEvnts;
 {$ENDREGION}
 
@@ -75,7 +75,7 @@ type
   strict private
     class var FActive: Boolean;
     class var FEvents: TApplicationEvents;
-    class var FHintWnd: TCustomForm;
+    class var FHintWnd: TCustomWinForm;
     { False 면 CloseWindow 가 해제하지 않고 숨기기만 한다 — AttachWindow 참조. }
     class var FHintWndOwned: Boolean;
     class var FLastTarget: TControl;
@@ -134,7 +134,7 @@ type
     ///   누를 때마다 눈에 띄게 늦게 뜬다.</para>
     ///   <para>이미 맡긴 창이 있으면 그것을 먼저 닫는다 — 도움말 창은 언제나 하나다.</para>
     /// </remarks>
-    class procedure AttachWindow(AWindow: TCustomForm; AOwned: Boolean = True);
+    class procedure AttachWindow(AWindow: TCustomWinForm; AOwned: Boolean = True);
 
     /// <summary>그 화면 좌표에 있는 컨트롤을 찾습니다.</summary>
     /// <param name="AScreenPos">화면 좌표.</param>
@@ -203,7 +203,7 @@ const
 type
   { 도움말 본문 팝업 — 목록·표·코드블록·인용까지 나오도록 THtmlViewer(블록 파서)를
     올린다. 주의: 디자이너가 편집할 물건이 아니므로 .dfm 없이 코드로 만든다. }
-  THelpPopup = class(TForm)
+  THelpPopup = class(TWinForm)
   private
     FViewer: THtmlViewer;
     procedure WMWindowPosChanging(var AMsg: TWMWindowPosChanging); message WM_WINDOWPOSCHANGING;
@@ -241,7 +241,7 @@ begin
   FormStyle := fsStayOnTop;
   Position := poDesigned;
 
-  { 주의: dmDesktop 이 아니면 좌표를 빼앗긴다 — TCustomForm.SetVisible 은 Visible := True 에서
+  { 주의: dmDesktop 이 아니면 좌표를 빼앗긴다 — TCustomWinForm.SetVisible 은 Visible := True 에서
     무조건 SetWindowToMonitor 를 부르고, 기본값 dmActiveForm 은 팝업을 <b>활성 폼의 모니터</b>로
     상대 오프셋만큼 옮긴다. 아래 ShowAt 이 커서 좌표로 애써 계산한 자리가 통째로 무효가 된다
     (폼이 두 모니터에 걸쳐 있을 때 실제로 터진다). 옛 TCustomHintWindow 경로에는 없던 위험이다. }
@@ -470,7 +470,7 @@ begin
   LWnd.Hide;
 end;
 
-class procedure THelpMode.AttachWindow(AWindow: TCustomForm; AOwned: Boolean);
+class procedure THelpMode.AttachWindow(AWindow: TCustomWinForm; AOwned: Boolean);
 begin
   if FHintWnd = AWindow then
   begin

@@ -14,10 +14,10 @@ uses
   System.SysUtils,
   System.Classes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Messages,
   Winapi.Windows,
-  Vcl.Form;
+  Vcl.Forms;
 {$ENDREGION}
 
 type
@@ -94,7 +94,7 @@ begin
   AError := '';
   LDlg := TDownloadDialog.CreateNew(Application);
   try
-    { 주의: CreateNew 가 이미 화면 배율에 맞춰 둔 폼이다(TSCCustomForm.CreateNew) — 여기서 주는
+    { 주의: CreateNew 가 이미 화면 배율에 맞춰 둔 폼이다(TCustomForm.CreateNew) — 여기서 주는
       크기·좌표는 VCL 이 더 올려 주지 않으므로 96DPI 논리값을 Sc 로 올린다. }
     LDlg.Width := LDlg.Sc(DLG_W);
     LDlg.Height := LDlg.Sc(DLG_H);

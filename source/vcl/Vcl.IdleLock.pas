@@ -33,7 +33,7 @@ uses
   System.Classes,
   System.SysUtils,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ExtCtrls,
   Vcl.Graphics,
   Vcl.ButtonEdit,
@@ -97,7 +97,7 @@ type
   TIdleLock = class;
 
   /// <summary>앱 창을 덮는 창. <c>TIdleLock</c> 이 만든다 — 직접 만들지 않는다.</summary>
-  TIdleLockCover = class(TForm)
+  TIdleLockCover = class(TWinForm)
   private
     { 덮개가 보이기 전에 고른 OS 확인 수단 — DoShow 가 띄운다. umPin 이면 없음. }
     FDeferredMethod: TUnlockMethod;
@@ -375,7 +375,7 @@ begin
     end;
   end;
 
-  // 주의: TForm.CreateNew 는 DPI 를 맞추지 않아 CurrentPPI 가 96 에 머문다 — 그대로 두면 Layout 의
+  // 주의: TWinForm.CreateNew 는 DPI 를 맞추지 않아 CurrentPPI 가 96 에 머문다 — 그대로 두면 Layout 의
   //   Px() 와 자식 컨트롤이 150% 화면에서도 1배로 남는다. 덮을 자리의 모니터 배율로 한 번 맞춘다.
   //   BoundsRect 보다 먼저여야 한다 — 뒤에 하면 이미 화면 좌표인 창 크기까지 불어난다.
   var LMonitor := Screen.MonitorFromRect(LRect);

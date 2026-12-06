@@ -13,7 +13,7 @@ uses
   System.Math,
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
@@ -730,7 +730,7 @@ end;
 
 procedure TSplitter.ShowDragLine(AScreenPos: Integer);
 var
-  LForm: TCustomForm;
+  LForm: TCustomWinForm;
   LRect: TRect;
   LX, LY, LW, LH: Integer;
 begin
@@ -976,7 +976,7 @@ end;
 procedure TSplitter.CMDesignHitTest(var AMsg: TCMDesignHitTest);
 begin
   AMsg.Result := 0;
-  if (Owner is TWinControl) and not (Owner is TCustomForm) and not (Owner is TCustomFrame) then
+  if (Owner is TWinControl) and not (Owner is TCustomWinForm) and not (Owner is TCustomFrame) then
   begin
     AMsg.Result := 1;
   end;

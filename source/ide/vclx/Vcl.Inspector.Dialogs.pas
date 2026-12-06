@@ -18,7 +18,7 @@ uses
   Winapi.Messages,
   Vcl.Graphics,
   Vcl.Buttons,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.ListBox,
   Vcl.Memo,
   Vcl.Panel,
@@ -220,7 +220,7 @@ implementation
 uses
   Winapi.Windows,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Dialogs,
   Vcl.Lang,
   System.Log,

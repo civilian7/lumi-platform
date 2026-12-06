@@ -11,14 +11,14 @@ uses
   System.UITypes,
   System.Classes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.Labels,
   Vcl.Edit,
   Vcl.Memo,
   Vcl.ScrollController,
   Vcl.DialogFooter,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Panel,
   Vcl.Themes;
 {$ENDREGION}

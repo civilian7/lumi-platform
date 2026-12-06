@@ -22,7 +22,7 @@ uses
   Winapi.Messages,   { TMessage — TUIAHost.HandleGetObject }
   Winapi.ActiveX,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.UIAutomation;
 {$ENDREGION}
 
@@ -1095,7 +1095,7 @@ begin
   if AControl.CanFocus then
   begin
     { 주의: CanFocus 는 폼 자신이 보이는지는 보지 않는다. 폼이 숨어 있거나 막혀 있으면 FocusControl 이 폼의 SetFocus 를
-      불러 예외다(Vcl.Forms TCustomForm.SetFocus) — 폼을 만드는 중(FormCreate)에 포커스를 주려다 걸린다. }
+      불러 예외다(Vcl.WinForms TCustomWinForm.SetFocus) — 폼을 만드는 중(FormCreate)에 포커스를 주려다 걸린다. }
     var LForm := GetParentForm(AControl);
     Result := not Assigned(LForm) or (LForm.Visible and LForm.Enabled) or (csDesigning in LForm.ComponentState);
     Exit;
@@ -1224,7 +1224,7 @@ begin
     if not Assigned(LWin.Parent) then
     begin
       // 맨 위다. 폼은 부모 없이 제 창을 만들 수 있고, 그 밖의 것은 만들 수 없다.
-      Exit(LWin.InheritsFrom(TCustomForm));
+      Exit(LWin.InheritsFrom(TCustomWinForm));
     end;
 
     LNode := LWin.Parent;

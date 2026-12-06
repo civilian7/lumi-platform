@@ -17,7 +17,7 @@ uses
   Vcl.WinControls,
   Vcl.Buttons,
   Vcl.DialogFooter,
-  Vcl.Form,            // TDialog — 자체 대화상자의 바탕
+  Vcl.Forms,            // TDialog — 자체 대화상자의 바탕
   Vcl.SignaturePad,
   Vcl.Themes;           // cdCompact — 대화상자 밀도
 {$ENDREGION}
@@ -55,7 +55,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Lang;
 {$ENDREGION}
 

@@ -1,0 +1,1492 @@
+unit Vcl.WinForms;
+
+{ The VCL's form layer on the platform's Vcl.Base.Forms: what the units - written
+  for the VCL - use from Delphi's Vcl.Forms. Vcl.Forms (the themed TCustomForm,
+  TForm) sits on it and re-exports it, so code uses Vcl.Forms as in Delphi; this
+  unit is the layer under it. See Vcl.WinControls.
+
+  - TCustomWinForm: the platform's TForm with the VCL form's members SC's forms
+    override and set (CreateNew, InitializeNewForm, CreateParams, CreateWnd,
+    message handlers through WndProc / Dispatch, Position, KeyPreview,
+    OnCloseQuery ...); TWinForm is TCustomWinForm; GetParentForm;
+  - the VCL's form enumerations (modal results, border styles, positions,
+    window states, form styles, close actions);
+  - Mouse (cursor position), Screen (monitors, the override cursor, the
+    forms, fonts) and TMonitor;
+  - Application is the platform's; what SC also asks of it (CancelHint,
+    HandleMessage) is a helper. }
+
+{$MACRO ON}
+{$DEFINE SC_SURFACE_CLASS := TCustomWinForm}
+{$DEFINE SC_SURFACE_FORM}
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, SysUtils, Classes, Types,
+  Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.Graphics.Dxgi.Common, Vcl.Base.Graphics, Vcl.Base.Controls,
+  { after Vcl.Base.Graphics: TColor is Delphi's }
+  System.UITypes, Vcl.Graphics, Vcl.ActnList,
+  Win32.Foundation, Vcl.WinControls, export Vcl.Base.Forms;
+
+type
+  TModalResult = System.UITypes.TModalResult;
+  { TFormBorderStyle and TFormStyle are the platform's (Vcl.Base.Forms) }
+  TBorderStyle = bsNone..bsSingle;
+  TPosition = (poDesigned, poDefault, poDefaultPosOnly, poDefaultSizeOnly, poScreenCenter,
+    poDesktopCenter, poMainFormCenter, poOwnerFormCenter);
+  TWindowState = System.UITypes.TWindowState;
+const
+  wsNormal = System.UITypes.wsNormal;
+  wsMinimized = System.UITypes.wsMinimized;
+  wsMaximized = System.UITypes.wsMaximized;
+  wsFullScreen = System.UITypes.wsFullScreen;
+type
+  TCloseAction = System.UITypes.TCloseAction;
+const
+  caNone = System.UITypes.caNone;
+  caHide = System.UITypes.caHide;
+  caFree = System.UITypes.caFree;
+  caMinimize = System.UITypes.caMinimize;
+type
+  TBorderIcon = System.UITypes.TBorderIcon;
+  TBorderIcons = System.UITypes.TBorderIcons;
+const
+  biSystemMenu = System.UITypes.biSystemMenu;
+  biMinimize = System.UITypes.biMinimize;
+  biMaximize = System.UITypes.biMaximize;
+  biHelp = System.UITypes.biHelp;
+type
+  TPopupMode = (pmNone, pmAuto, pmExplicit);
+  { Delphi declares it in Vcl.WinForms; the adapter's is in Vcl.WinControls }
+  TScrollBarKind = Vcl.WinControls.TScrollBarKind;
+  TDefaultMonitor = (dmDesktop, dmPrimary, dmMainForm, dmActiveForm);
+  TScalingFlag = (sfLeft, sfTop, sfWidth, sfHeight, sfFont, sfDesignSize);
+  TScalingFlags = set of TScalingFlag;
+  TFormStateFlag = (fsCreating, fsVisible, fsShowing, fsModal, fsCreatedMDIChild, fsActivated);
+  TFormState = set of TFormStateFlag;
+  TCloseQueryEvent = procedure(Sender: TObject; var CanClose: Boolean) of object;
+  TCloseEvent = procedure(Sender: TObject; var Action: TCloseAction) of object;
+  { Delphi's: the key message as a TWMKey (the platform's gives key and shift) }
+  TShortCutEvent = procedure(var Msg: TWMKey; var Handled: Boolean) of object;
+
+  TCustomWinForm = class(Vcl.Base.Forms.TForm)
+    { the VCL control surface SC's forms override and use (as SC's controls) }
+    {$DEFINE SC_SURFACE_DECL}
+    {$I Vcl.VclSurface.inc}
+    {$UNDEF SC_SURFACE_DECL}
+  private
+    { a message-only window for a form shown inside another (no Handle): SetTimer, PostMessage }
+    FMessageWindow: HWND;
+    FPosition: TPosition;
+    FKeyPreview: Boolean;
+    FWindowState: TWindowState;
+    FBorderIcons: TBorderIcons;
+    FPopupMode: TPopupMode;
+    FPopupParent: TCustomWinForm;
+    FWindowCreating: Boolean;
+    FDefaultResult: LRESULT;
+    FDefaultHandled: Boolean;
+    FOnCloseQuery: TCloseQueryEvent;
+    FOnHide: TNotifyEvent;
+    FOnActivate: TNotifyEvent;
+    FOnDeactivate: TNotifyEvent;
+    FOnDestroy: TNotifyEvent;
+    FIcon: TIcon;
+    FDefaultMonitor: TDefaultMonitor;
+    FScalingFlags: TScalingFlags;
+    FPopupChildren: TList;
+    FHelpFile: string;
+    FAutoScroll: Boolean;
+    FScaled: Boolean;
+    FOnVclClose: TCloseEvent;
+    FOnShortCut: TShortCutEvent;
+    procedure SetPopupParent(AValue: TCustomWinForm);
+    procedure SetIcon(AValue: TIcon);
+    procedure IconChanged(Sender: TObject);
+    procedure PlaceOnShow;
+  protected
+    { ---- the platform's form, in VCL's terms ---- }
+    procedure CreateWindowParams(var AParams: TWindowParams); override;
+    procedure HandleCreated; override;
+    function WndProc(AMsg: Cardinal; AWParam: Win32.Foundation.WPARAM; ALParam: Win32.Foundation.LPARAM;
+      out AHandled: Boolean): Win32.Foundation.LRESULT; overload; override;
+    procedure DoShow; override;
+    procedure DoHide; override;
+
+    { ---- VCL's virtual methods SC's forms override ---- }
+    procedure InitializeNewForm; virtual;
+    procedure CreateParams(var Params: TCreateParams); virtual;
+    { the window exists: the base makes sure of it (Handle) }
+    procedure CreateWnd; virtual;
+    procedure WndProc(var Message: TMessage); overload; virtual;
+    { a message no handler took: the platform's form, then Windows }
+    procedure DefaultHandler(var Message); override;
+    procedure Activate; virtual;
+    procedure Deactivate; virtual;
+    function CloseQuery: Boolean; virtual;
+    { VCL: the form is closing - OnClose decides what happens (Action) }
+    procedure DoClose(var Action: TCloseAction); virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    { the window SetTimer and PostMessage take: Handle, or for a form shown inside another (ShowInside, no window
+      of its own) a message-only one, its messages to this form's WndProc }
+    function MessageHandle: HWND;
+    constructor Create(AOwner: TComponent); override;
+    { a form without a form file (Delphi: without a .dfm) }
+    constructor CreateNew(AOwner: TComponent; Dummy: Integer = 0); virtual;
+    destructor Destroy; override;
+    function ShowModal: Integer; override;
+    function DialogKey(AKey: Word): Boolean; override;
+    procedure Release;
+    property Position: TPosition read FPosition write FPosition default poDefaultPosOnly;
+    property KeyPreview: Boolean read FKeyPreview write FKeyPreview default False;
+    property WindowState: TWindowState read FWindowState write FWindowState default wsNormal;
+    property BorderIcons: TBorderIcons read FBorderIcons write FBorderIcons default [biSystemMenu, biMinimize, biMaximize];
+    property PopupMode: TPopupMode read FPopupMode write FPopupMode default pmNone;
+    property PopupParent: TCustomWinForm read FPopupParent write SetPopupParent;
+    { the window's own icon (empty: the application's) }
+    property Icon: TIcon read FIcon write SetIcon;
+    { the monitor a new form opens on (Position does the placing) }
+    property DefaultMonitor: TDefaultMonitor read FDefaultMonitor write FDefaultMonitor default dmActiveForm;
+    { Delphi's OnClose: Action caHide (the default) hides it, caFree frees it,
+      caMinimize minimizes it, caNone keeps it open }
+    property OnClose: TCloseEvent read FOnVclClose write FOnVclClose;
+    { a key down in the form, before the focused control sees it (Delphi's): Handled takes it }
+    property OnShortCut: TShortCutEvent read FOnShortCut write FOnShortCut;
+    { the focused control; setting it focuses that control }
+    function GetActiveControl: Vcl.Base.Controls.TControl;
+    procedure SetActiveControl(AValue: Vcl.Base.Controls.TControl);
+    property ActiveControl: Vcl.Base.Controls.TControl read GetActiveControl write SetActiveControl;
+    { the form's window is the active one }
+    function Active: Boolean;
+    { apply CreateParams again: the window's styles and owner (VCL makes a new window) }
+    procedure RecreateWnd;
+    { focus the first control in tab order }
+    procedure SelectFirst;
+    { VCL's DPI scaling: controls live in DIPs and the target scales, so these
+      are kept as data and ScaleBy does nothing }
+    procedure ScaleBy(M, D: Integer);
+    { the forms whose PopupParent this one is (VCL keeps them to restack) }
+    function PopupChildren: TList;
+    { the help file of this form's help contexts (data) }
+    property HelpFile: string read FHelpFile write FHelpFile;
+    { VCL: the window is about to go (the form is freed) }
+    procedure DestroyWnd; virtual;
+    { what the form is doing now: shown, modal, active }
+    function FormState: TFormState;
+    property ScalingFlags: TScalingFlags read FScalingFlags write FScalingFlags;
+    property Scaled: Boolean read FScaled write FScaled default True;
+    property AutoScroll: Boolean read FAutoScroll write FAutoScroll default False;
+    property OnCloseQuery: TCloseQueryEvent read FOnCloseQuery write FOnCloseQuery;
+    property OnHide: TNotifyEvent read FOnHide write FOnHide;
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    property OnDestroy: TNotifyEvent read FOnDestroy write FOnDestroy;
+  end;
+  TWinForm = class(TCustomWinForm);
+
+  { Delphi's frame: a reusable group of controls placed on forms; here an SC
+    control container (no form file of its own) }
+  TCustomFrame = class(TCustomWinControl);
+  TWinFrame = class(TCustomFrame);
+  TCustomFrameClass = class of TCustomFrame;
+  TCustomWinFormClass = class of TCustomWinForm;
+  TWinFormClass = class of TWinForm;
+
+const
+  mrNone = 0;
+  mrOk = IDOK;
+  mrCancel = IDCANCEL;
+  mrAbort = IDABORT;
+  mrRetry = IDRETRY;
+  mrIgnore = IDIGNORE;
+  mrYes = IDYES;
+  mrNo = IDNO;
+  mrClose = IDCLOSE;
+  mrHelp = IDHELP;
+  mrTryAgain = 10;  { IDTRYAGAIN }
+  mrContinue = 11;  { IDCONTINUE }
+  mrAll = mrContinue + 1;
+  mrNoToAll = mrAll + 1;
+  mrYesToAll = mrNoToAll + 1;
+
+type
+  { a display (Delphi's Vcl.Forms.TMonitor) }
+  TMonitor = class
+  private
+    FHandle: HMONITOR;
+    function GetInfo: TMonitorInfo;
+    function GetBoundsRect: TRect;
+    function GetWorkareaRect: TRect;
+    function GetPrimary: Boolean;
+    function GetPixelsPerInch: Integer;
+    function GetLeft: Integer;
+    function GetTop: Integer;
+    function GetWidth: Integer;
+    function GetHeight: Integer;
+  public
+    constructor Create(AHandle: HMONITOR);
+    property Handle: HMONITOR read FHandle;
+    property BoundsRect: TRect read GetBoundsRect;
+    property WorkareaRect: TRect read GetWorkareaRect;
+    property Primary: Boolean read GetPrimary;
+    property PixelsPerInch: Integer read GetPixelsPerInch;
+    property Left: Integer read GetLeft;
+    property Top: Integer read GetTop;
+    property Width: Integer read GetWidth;
+    property Height: Integer read GetHeight;
+  end;
+
+  TMonitorDefaultTo = (mdNearest, mdNull, mdPrimary);
+
+  TScreen = class
+  private
+    FMonitors: TList;
+    FCursor: TCursor;
+    FFonts: TStringList;
+    FCursors: array of record Cursor: TCursor; Handle: HCURSOR; end;
+    function GetCursorHandle(ACursor: TCursor): HCURSOR;
+    procedure SetCursorHandle(ACursor: TCursor; AHandle: HCURSOR);
+    function GetMonitor(AIndex: Integer): TMonitor;
+    function GetMonitorCount: Integer;
+    function GetPrimaryMonitor: TMonitor;
+    function MonitorFor(AHandle: HMONITOR): TMonitor;
+    procedure SetCursor(AValue: TCursor);
+    function GetFonts: TStrings;
+    function GetWidth: Integer;
+    function GetHeight: Integer;
+    function GetWorkAreaRect: TRect;
+    function GetDesktopRect: TRect;
+    function GetFormCount: Integer;
+    function GetForm(AIndex: Integer): TCustomWinForm;
+    function GetActiveForm: TCustomWinForm;
+    function GetActiveControl: Vcl.Base.Controls.TControl;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    function MonitorFromPoint(const APoint: TPoint; ADefault: TMonitorDefaultTo = mdNearest): TMonitor;
+    function MonitorFromRect(const ARect: TRect; ADefault: TMonitorDefaultTo = mdNearest): TMonitor;
+    function MonitorFromWindow(AWindow: HWND; ADefault: TMonitorDefaultTo = mdNearest): TMonitor;
+    { controls measure in DIPs: 96, whatever the monitor (the target scales) }
+    function PixelsPerInch: Integer;
+    property Cursor: TCursor read FCursor write SetCursor;
+    { the shape of a cursor value: the system's, or one an application registered }
+    property Cursors[ACursor: TCursor]: HCURSOR read GetCursorHandle write SetCursorHandle;
+    property Monitors[AIndex: Integer]: TMonitor read GetMonitor;
+    property MonitorCount: Integer read GetMonitorCount;
+    property PrimaryMonitor: TMonitor read GetPrimaryMonitor;
+    property Fonts: TStrings read GetFonts;
+    property Width: Integer read GetWidth;
+    property Height: Integer read GetHeight;
+    property WorkAreaRect: TRect read GetWorkAreaRect;
+    function WorkAreaLeft: Integer;
+    function WorkAreaTop: Integer;
+    function WorkAreaWidth: Integer;
+    function WorkAreaHeight: Integer;
+    property DesktopRect: TRect read GetDesktopRect;
+    { the application's forms (those Application owns) }
+    property FormCount: Integer read GetFormCount;
+    property Forms[AIndex: Integer]: TCustomWinForm read GetForm;
+    property CustomFormCount: Integer read GetFormCount;
+    property CustomForms[AIndex: Integer]: TCustomWinForm read GetForm;
+    { the form whose window is active, and its focused control }
+    property ActiveForm: TCustomWinForm read GetActiveForm;
+    property ActiveCustomForm: TCustomWinForm read GetActiveForm;
+    property ActiveControl: Vcl.Base.Controls.TControl read GetActiveControl;
+    { the application's data modules (TDataModule components Application owns) }
+    function DataModuleCount: Integer;
+    function GetDataModule(AIndex: Integer): TDataModule;
+    property DataModules[AIndex: Integer]: TDataModule read GetDataModule;
+  end;
+
+
+
+  { Delphi's form translucency (a layered window) }
+  { inherits the control helper: a helper for TWinForm would hide it otherwise }
+  TFormHelper = class helper(TControlHelper) for Vcl.Base.Forms.TForm
+  private
+    function GetAlphaBlend: Boolean;
+    procedure SetAlphaBlend(AValue: Boolean);
+    function GetAlphaBlendValue: Byte;
+    procedure SetAlphaBlendValue(AValue: Byte);
+  public
+    property AlphaBlend: Boolean read GetAlphaBlend write SetAlphaBlend;
+    property AlphaBlendValue: Byte read GetAlphaBlendValue write SetAlphaBlendValue;
+  end;
+  TApplicationHelper = class helper for Vcl.Base.Forms.TApplication
+  private
+    function GetVclShortCut: TShortCutEvent;
+    procedure SetVclShortCut(AValue: TShortCutEvent);
+    function GetIcon: TIcon;
+    procedure SetIcon(AValue: TIcon);
+    function GetHint: string;
+    procedure SetHint(const AValue: string);
+    function GetOnHint: TNotifyEvent;
+    procedure SetOnHint(AValue: TNotifyEvent);
+    function GetHintPause: Integer;
+    procedure SetHintPause(AValue: Integer);
+    function GetHintHidePause: Integer;
+    procedure SetHintHidePause(AValue: Integer);
+    function GetMainFormOnTaskBar: Boolean;
+    procedure SetMainFormOnTaskBar(AValue: Boolean);
+  public
+    { the main form as a VCL-shaped form (nil when it is a plain platform form) }
+    function MainForm: TWinForm;
+    { VCL: show the exception being handled (Sender: where it was caught; an
+      Exception passed itself is shown) }
+    procedure HandleException(Sender: TObject);
+    { the VCL's hidden application window: none on the platform (0) }
+    function Handle: HWND;
+    { the application's icon: the executable's main icon unless set }
+    property Icon: TIcon read GetIcon write SetIcon;
+    { the hint of what the mouse is over (status bars listen: OnHint) }
+    property Hint: string read GetHint write SetHint;
+    property OnHint: TNotifyEvent read GetOnHint write SetOnHint;
+    { milliseconds: before a hint shows / how long it stays }
+    property HintPause: Integer read GetHintPause write SetHintPause;
+    property HintHidePause: Integer read GetHintHidePause write SetHintHidePause;
+    { the platform's main form is always the taskbar's window }
+    property MainFormOnTaskBar: Boolean read GetMainFormOnTaskBar write SetMainFormOnTaskBar;
+    { show the hint of the control under ACursorPos now / hide the hint showing }
+    procedure ActivateHint(const ACursorPos: TPoint);
+    procedure HideHint;
+    procedure Minimize;
+    procedure Restore;
+    procedure NormalizeTopMosts;
+    procedure UpdateVisible;
+    function MessageBox(Text, Caption: PChar; Flags: Longint = MB_OK): Integer;
+    { Delphi's OnShortCut, over the platform's }
+    property OnShortCut: TShortCutEvent read GetVclShortCut write SetVclShortCut;
+    { hints: none showing yet (the platform has no hint window) }
+    procedure CancelHint;
+  end;
+
+{ the form a control sits on, or nil }
+{ the mouse key flags of a message (MK_SHIFT ...) and the Alt key as a shift state }
+function KeysToShiftState(AKeys: Word): TShiftState;
+{ the shift state of a key message: Shift and Ctrl now, Alt from its lParam }
+function KeyDataToShiftState(AKeyData: NativeInt): TShiftState;
+{ the shift state in a GetKeyboardState array }
+function KeyboardStateToShiftState(const AKeyboardState: TKeyboardState): TShiftState; overload;
+{ the shift state now }
+function KeyboardStateToShiftState: TShiftState; overload;
+function GetParentForm(AControl: Vcl.Base.Controls.TControl; ATopForm: Boolean = True): TCustomWinForm;
+function ValidParentForm(AControl: Vcl.Base.Controls.TControl; ATopForm: Boolean = True): TCustomWinForm;
+
+var
+  Screen: TScreen;
+
+{ the platform's (Vcl.Base.Forms): a form keeps its active look while a popup of the program's is open }
+procedure RegisterPopupOpenQuery(AQuery: Vcl.Base.Forms.TPopupOpenQuery);
+
+implementation
+
+uses
+  { SC's theme follows the platform's style sheets (linked with every SC form program) }
+  Vcl.Themes;
+
+procedure RegisterPopupOpenQuery(AQuery: Vcl.Base.Forms.TPopupOpenQuery);
+begin
+  Vcl.Base.Forms.RegisterPopupOpenQuery(AQuery);
+end;
+
+{ ---- TCustomWinForm ---- }
+
+{$DEFINE SC_SURFACE_IMPL}
+{$I Vcl.VclSurface.inc}
+{$UNDEF SC_SURFACE_IMPL}
+
+constructor TCustomWinForm.Create(AOwner: TComponent);
+begin
+  { first: the platform's constructor already lays out (SetBounds) }
+  SurfaceCreate;
+  inherited Create(AOwner);
+  FDefaultMonitor := dmActiveForm;
+  FScaled := True;
+  FPosition := poDefaultPosOnly;
+  FBorderIcons := [biSystemMenu, biMinimize, biMaximize];
+  FIcon := TIcon.Create;
+  FIcon.OnChange := IconChanged;
+  InitializeNewForm;
+end;
+
+constructor TCustomWinForm.CreateNew(AOwner: TComponent; Dummy: Integer);
+begin
+  Create(AOwner);
+end;
+
+const
+  FormMessageWindowClass = 'SC.FormMessageWindow';
+
+var
+  FormMessageClassRegistered: Boolean;
+
+function FormMessageWindowProc(AWindow: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+var
+  Message: TMessage;
+begin
+  var Form := TCustomWinForm(GetWindowLongPtrW(AWindow, GWLP_USERDATA));
+  if Assigned(Form) then
+  begin
+    Message := Default(TMessage);
+    Message.Msg := AMsg;
+    Message.WParam := AWParam;
+    Message.LParam := ALParam;
+    Form.WndProc(Message);
+    Result := Message.Result;
+  end
+  else
+    Result := DefWindowProcW(AWindow, AMsg, AWParam, ALParam);
+end;
+
+function TCustomWinForm.MessageHandle: HWND;
+begin
+  if Handle <> 0 then
+    Exit(Handle);
+  if FMessageWindow = 0 then
+  begin
+    if not FormMessageClassRegistered then
+    begin
+      var WindowClass := Default(TWndClassExW);
+      WindowClass.cbSize := SizeOf(WindowClass);
+      WindowClass.lpfnWndProc := @FormMessageWindowProc;
+      WindowClass.hInstance := HInstance;
+      WindowClass.lpszClassName := FormMessageWindowClass;
+      RegisterClassExW(WindowClass);
+      FormMessageClassRegistered := True;
+    end;
+    FMessageWindow := CreateWindowExW(0, FormMessageWindowClass, nil, 0, 0, 0, 0, 0, HWND_MESSAGE, 0, HInstance, nil);
+    SetWindowLongPtrW(FMessageWindow, GWLP_USERDATA, LONG_PTR(Self));
+  end;
+  Result := FMessageWindow;
+end;
+
+destructor TCustomWinForm.Destroy;
+begin
+  if FMessageWindow <> 0 then
+  begin
+    SetWindowLongPtrW(FMessageWindow, GWLP_USERDATA, 0);
+    DestroyWindow(FMessageWindow);
+    FMessageWindow := 0;
+  end;
+  if Assigned(FOnDestroy) then
+    FOnDestroy(Self);
+  if Handle <> 0 then
+    DestroyWnd;
+  SurfaceDestroy;
+  inherited Destroy;
+  FIcon.Free;
+  FPopupChildren.Free;
+end;
+
+procedure TCustomWinForm.SetIcon(AValue: TIcon);
+begin
+  FIcon.Assign(AValue);
+  IconChanged(FIcon);
+end;
+
+procedure TCustomWinForm.IconChanged(Sender: TObject);
+begin
+  if Handle <> 0 then
+  begin
+    SendMessageW(Handle, WM_SETICON, ICON_BIG, LPARAM(FIcon.Handle));
+    SendMessageW(Handle, WM_SETICON, ICON_SMALL, LPARAM(FIcon.Handle));
+  end;
+end;
+
+function TCustomWinForm.GetActiveControl: Vcl.Base.Controls.TControl;
+begin
+  Result := FocusedControl;
+end;
+
+procedure TCustomWinForm.SetActiveControl(AValue: Vcl.Base.Controls.TControl);
+begin
+  if Assigned(AValue) then
+    AValue.SetFocus;
+end;
+
+function TCustomWinForm.Active: Boolean;
+begin
+  Result := (Handle <> 0) and (GetActiveWindow = Handle);
+end;
+
+procedure TCustomWinForm.RecreateWnd;
+var
+  Params: TWindowParams;
+begin
+  if Handle = 0 then
+    Exit;
+  Params := Default(TWindowParams);
+  CreateWindowParams(Params);
+  var Visible := IsWindowVisible(Handle);
+  SetWindowLongPtrW(Handle, GWL_STYLE, NativeInt(Params.Style or (if Visible then WS_VISIBLE else 0)));
+  SetWindowLongPtrW(Handle, GWL_EXSTYLE, NativeInt(Params.ExStyle));
+  SetWindowLongPtrW(Handle, GWLP_HWNDPARENT, NativeInt(Params.Owner));
+  SetWindowPos(Handle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+end;
+
+function TCustomWinForm.FormState: TFormState;
+begin
+  Result := [];
+  if (Handle <> 0) and IsWindowVisible(Handle) then
+    Result := Result + [fsVisible, fsShowing];
+  if Modal then
+    Include(Result, fsModal);
+  if Active then
+    Include(Result, fsActivated);
+end;
+
+function TCustomWinForm.PopupChildren: TList;
+begin
+  if not Assigned(FPopupChildren) then
+    FPopupChildren := TList.Create;
+  Result := FPopupChildren;
+end;
+
+procedure TCustomWinForm.DestroyWnd;
+begin
+end;
+
+procedure TCustomWinForm.ScaleBy(M, D: Integer);
+begin
+end;
+
+procedure TCustomWinForm.SelectFirst;
+begin
+  var First := FindNextControl(nil, True, True, False);
+  if Assigned(First) then
+    First.SetFocus;
+end;
+
+procedure TCustomWinForm.InitializeNewForm;
+begin
+end;
+
+procedure TCustomWinForm.SetPopupParent(AValue: TCustomWinForm);
+begin
+  FPopupParent := AValue;
+  if Assigned(AValue) then
+    FPopupMode := pmExplicit;
+end;
+
+{ VCL's CreateParams over the platform's window parameters }
+procedure TCustomWinForm.CreateWindowParams(var AParams: TWindowParams);
+var
+  Params: TCreateParams;
+begin
+  inherited CreateWindowParams(AParams);
+  if biSystemMenu in FBorderIcons then
+    AParams.Style := AParams.Style or WS_SYSMENU
+  else
+    AParams.Style := AParams.Style and not (WS_SYSMENU or WS_MINIMIZEBOX or WS_MAXIMIZEBOX);
+  if not (biMinimize in FBorderIcons) then
+    AParams.Style := AParams.Style and not WS_MINIMIZEBOX;
+  if not (biMaximize in FBorderIcons) then
+    AParams.Style := AParams.Style and not WS_MAXIMIZEBOX;
+  if (FPopupMode = pmExplicit) and Assigned(FPopupParent) then
+    AParams.Owner := FPopupParent.Handle
+  else if FPopupMode = pmAuto then
+    AParams.Owner := GetActiveWindow;
+  Params := Default(TCreateParams);
+  Params.Style := AParams.Style;
+  Params.ExStyle := AParams.ExStyle;
+  Params.WndParent := AParams.Owner;
+  Params.Width := Round(Width);
+  Params.Height := Round(Height);
+  CreateParams(Params);
+  AParams.Style := Params.Style;
+  AParams.ExStyle := Params.ExStyle;
+  AParams.Owner := Params.WndParent;
+end;
+
+procedure TCustomWinForm.CreateParams(var Params: TCreateParams);
+begin
+end;
+
+procedure TCustomWinForm.HandleCreated;
+begin
+  inherited HandleCreated;
+  if not FWindowCreating then
+  begin
+    FWindowCreating := True;
+    try
+      CreateWnd;
+    finally
+      FWindowCreating := False;
+    end;
+  end;
+end;
+
+procedure TCustomWinForm.CreateWnd;
+begin
+  if Handle = 0 then
+    HandleNeeded;
+end;
+
+{ where Position puts the form before it shows (screen pixels) }
+procedure TCustomWinForm.PlaceOnShow;
+var
+  WindowRect, Area: TRect;
+begin
+  if (Handle = 0) or IsWindowVisible(Handle) or not (FPosition in [poScreenCenter, poDesktopCenter,
+    poMainFormCenter, poOwnerFormCenter]) then
+    Exit;
+  GetWindowRect(Handle, WindowRect);
+  var Reference: HWND := 0;
+  case FPosition of
+    poMainFormCenter:
+      if Assigned(PlatformMainForm) and (PlatformMainForm <> Self) then
+        Reference := Vcl.Base.Forms.TForm(PlatformMainForm).Handle;
+    poOwnerFormCenter:
+      if Owner is Vcl.Base.Forms.TForm then
+        Reference := Vcl.Base.Forms.TForm(Owner).Handle
+      else
+        Reference := GetWindow(Handle, GW_OWNER);
+  end;
+  if Reference <> 0 then
+    GetWindowRect(Reference, Area)
+  else if FPosition = poDesktopCenter then
+    Area := Screen.DesktopRect
+  else
+    Area := Screen.MonitorFromWindow(Handle).WorkareaRect;
+  SetWindowPos(Handle, 0, Area.Left + (Area.Width - WindowRect.Width) div 2,
+    Area.Top + (Area.Height - WindowRect.Height) div 2, 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+end;
+
+procedure TCustomWinForm.DoShow;
+begin
+  inherited DoShow;
+  case FWindowState of
+    wsMaximized: ShowWindow(Handle, SW_MAXIMIZE);
+    wsMinimized: ShowWindow(Handle, SW_MINIMIZE);
+  end;
+end;
+
+procedure TCustomWinForm.DoHide;
+begin
+  inherited DoHide;
+  if Assigned(FOnHide) then
+    FOnHide(Self);
+end;
+
+procedure TCustomWinForm.Activate;
+begin
+  if Assigned(FOnActivate) then
+    FOnActivate(Self);
+end;
+
+procedure TCustomWinForm.Deactivate;
+begin
+  if Assigned(FOnDeactivate) then
+    FOnDeactivate(Self);
+end;
+
+procedure TCustomWinForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FPopupMenu) then
+    FPopupMenu := nil;
+end;
+
+procedure TCustomWinForm.DoClose(var Action: TCloseAction);
+begin
+  if Assigned(FOnVclClose) then
+    FOnVclClose(Self, Action);
+end;
+
+function TCustomWinForm.CloseQuery: Boolean;
+begin
+  Result := True;
+  if Assigned(FOnCloseQuery) then
+    FOnCloseQuery(Self, Result);
+end;
+
+function TCustomWinForm.ShowModal: Integer;
+begin
+  { a small dialog inside the active window: no window of its own to make or place }
+  if Assigned(ModalHost) then
+    Exit(inherited ShowModal);
+  HandleNeeded;
+  PlaceOnShow;
+  Result := inherited ShowModal;
+end;
+
+function TCustomWinForm.DialogKey(AKey: Word): Boolean;
+
+  { VCL's CM_DIALOGKEY to every visible control under AControl: the default button takes Enter, the cancel
+    button Esc (SC's buttons answer it) }
+  function Broadcast(AControl: Vcl.Base.Controls.TControl): Boolean;
+  begin
+    Result := False;
+    for var Index := 0 to AControl.ChildCount - 1 do
+    begin
+      var Child := AControl.Children[Index];
+      if not Child.Visible then
+        Continue;
+      if (Child.Perform(CM_DIALOGKEY, AKey, 0) <> 0) or Broadcast(Child) then
+        Exit(True);
+    end;
+  end;
+
+begin
+  { the form first (SC's dialogs answer Esc themselves), then the focused control (a focused button takes Enter
+    before the default one - VCL makes only the focused button active), then every control under it, then the
+    platform's (Esc ends a modal form) }
+  var Window := WindowControl;
+  var Focused := if Assigned(Window) then Window.FocusedControl else nil;
+  if Assigned(Focused) and (GetParentForm(Focused) <> Self) then
+    Focused := nil;
+  Result := (Perform(CM_DIALOGKEY, AKey, 0) <> 0) or (Assigned(Focused) and (Focused.Perform(CM_DIALOGKEY, AKey, 0) <> 0)) or
+    Broadcast(Self) or inherited DialogKey(AKey);
+end;
+
+{ free after the messages being handled now (Delphi's Release) }
+procedure TCustomWinForm.Release;
+begin
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      Free;
+    end);
+end;
+
+{ every window message goes through VCL's WndProc (SC's handlers, by
+  Dispatch); what reaches DefaultHandler goes on to the platform's form }
+function TCustomWinForm.WndProc(AMsg: Cardinal; AWParam: Win32.Foundation.WPARAM; ALParam: Win32.Foundation.LPARAM;
+  out AHandled: Boolean): Win32.Foundation.LRESULT;
+var
+  Message: TMessage;
+begin
+  { while CreateWindowEx runs the form has no Handle yet: the platform's form
+    (and DefWindowProc with the real window) takes those messages }
+  if Handle = 0 then
+    Exit(inherited WndProc(AMsg, AWParam, ALParam, AHandled));
+  case AMsg of
+    WM_CLOSE:
+      begin
+        if not CloseQuery then
+        begin
+          AHandled := True;
+          Exit(0);
+        end;
+        var Action := caHide;
+        DoClose(Action);
+        case Action of
+          caNone:
+            begin
+              AHandled := True;
+              Exit(0);
+            end;
+          caMinimize:
+            begin
+              ShowWindow(Handle, SW_MINIMIZE);
+              AHandled := True;
+              Exit(0);
+            end;
+          caFree:
+            Release;
+        end;
+      end;
+    WM_KEYDOWN, WM_SYSKEYDOWN:
+      { not while a dialog is shown inside this window: its keys are the dialog's (a dialog in a window of its own
+        disabled this one) }
+      if Assigned(FOnShortCut) and not Assigned(ModalScope) then
+      begin
+        var Key := Default(TWMKey);
+        Key.Msg := AMsg;
+        Key.CharCode := Word(AWParam);
+        Key.KeyData := Longint(ALParam);
+        var Handled := False;
+        FOnShortCut(Key, Handled);
+        if Handled then
+        begin
+          AHandled := True;
+          Exit(0);
+        end;
+      end;
+    WM_SHOWWINDOW:
+      if AWParam <> 0 then
+        PlaceOnShow;
+    WM_ACTIVATE:
+      if LOWORD(AWParam) = WA_INACTIVE then
+        Deactivate
+      else
+        Activate;
+  end;
+  Message := Default(TMessage);
+  Message.Msg := AMsg;
+  Message.WParam := AWParam;
+  Message.LParam := ALParam;
+  WndProc(Message);
+  AHandled := True;
+  Result := Message.Result;
+end;
+
+procedure TCustomWinForm.WndProc(var Message: TMessage);
+begin
+  Dispatch(Message);
+end;
+
+procedure TCustomWinForm.DefaultHandler(var Message);
+var
+  Handled: Boolean;
+begin
+  with TMessage(Message) do
+  begin
+    if Msg >= CM_BASE then
+      Exit;
+    Handled := False;
+    Result := inherited WndProc(Msg, WParam, LParam, Handled);
+    if not Handled and (Handle <> 0) then
+      Result := DefWindowProcW(Handle, Msg, WParam, LParam);
+  end;
+end;
+{ ---- TMonitor ---- }
+
+constructor TMonitor.Create(AHandle: HMONITOR);
+begin
+  inherited Create;
+  FHandle := AHandle;
+end;
+
+function TMonitor.GetInfo: TMonitorInfo;
+begin
+  Result := Default(TMonitorInfo);
+  Result.cbSize := SizeOf(Result);
+  GetMonitorInfo(FHandle, @Result);
+end;
+
+function TMonitor.GetBoundsRect: TRect;
+begin
+  Result := GetInfo.rcMonitor;
+end;
+
+function TMonitor.GetWorkareaRect: TRect;
+begin
+  Result := GetInfo.rcWork;
+end;
+
+function TMonitor.GetPrimary: Boolean;
+begin
+  Result := GetInfo.dwFlags and MONITORINFOF_PRIMARY <> 0;
+end;
+
+function GetDpiForMonitor(hmonitor: HMONITOR; dpiType: Integer; out dpiX, dpiY: Cardinal): HRESULT; stdcall;
+  external 'shcore.dll' name 'GetDpiForMonitor';
+
+function TMonitor.GetPixelsPerInch: Integer;
+var
+  X, Y: Cardinal;
+begin
+  if GetDpiForMonitor(FHandle, 0 { MDT_EFFECTIVE_DPI }, X, Y) = S_OK then
+    Result := X
+  else
+    Result := USER_DEFAULT_SCREEN_DPI;
+end;
+
+function TMonitor.GetLeft: Integer;
+begin
+  Result := GetBoundsRect.Left;
+end;
+
+function TMonitor.GetTop: Integer;
+begin
+  Result := GetBoundsRect.Top;
+end;
+
+function TMonitor.GetWidth: Integer;
+begin
+  Result := GetBoundsRect.Width;
+end;
+
+function TMonitor.GetHeight: Integer;
+begin
+  Result := GetBoundsRect.Height;
+end;
+
+{ ---- TScreen ---- }
+
+constructor TScreen.Create;
+begin
+  inherited Create;
+  FMonitors := TList.Create;
+end;
+
+destructor TScreen.Destroy;
+begin
+  for var I := 0 to FMonitors.Count - 1 do
+    TObject(FMonitors[I]).Free;
+  FMonitors.Free;
+  FFonts.Free;
+  inherited Destroy;
+end;
+
+function TScreen.MonitorFor(AHandle: HMONITOR): TMonitor;
+begin
+  for var I := 0 to FMonitors.Count - 1 do
+    if TMonitor(FMonitors[I]).Handle = AHandle then
+      Exit(TMonitor(FMonitors[I]));
+  Result := TMonitor.Create(AHandle);
+  FMonitors.Add(Result);
+end;
+
+function EnumMonitorProc(AMonitor: HMONITOR; ADC: HDC; ARect: PRect; AData: LPARAM): BOOL; stdcall;
+begin
+  TScreen(AData).MonitorFor(AMonitor);
+  Result := True;
+end;
+
+function TScreen.GetMonitorCount: Integer;
+begin
+  EnumDisplayMonitors(0, nil, @EnumMonitorProc, LPARAM(Self));
+  Result := GetSystemMetrics(SM_CMONITORS);
+end;
+
+function TScreen.GetMonitor(AIndex: Integer): TMonitor;
+begin
+  GetMonitorCount;
+  Result := TMonitor(FMonitors[AIndex]);
+end;
+
+function TScreen.GetPrimaryMonitor: TMonitor;
+begin
+  Result := MonitorFor(MonitorFromPoint(Point(0, 0), mdPrimary).Handle);
+end;
+
+const
+  MonitorFlags: array[TMonitorDefaultTo] of DWORD = (MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
+    MONITOR_DEFAULTTOPRIMARY);
+
+function TScreen.MonitorFromPoint(const APoint: TPoint; ADefault: TMonitorDefaultTo): TMonitor;
+begin
+  var Handle := Winapi.Windows.MonitorFromPoint(APoint, MonitorFlags[ADefault]);
+  Result := nil;
+  if Handle <> 0 then
+    Result := MonitorFor(Handle);
+end;
+
+function TScreen.MonitorFromRect(const ARect: TRect; ADefault: TMonitorDefaultTo): TMonitor;
+begin
+  var Handle := Winapi.Windows.MonitorFromRect(@ARect, MonitorFlags[ADefault]);
+  Result := nil;
+  if Handle <> 0 then
+    Result := MonitorFor(Handle);
+end;
+
+function TScreen.MonitorFromWindow(AWindow: HWND; ADefault: TMonitorDefaultTo): TMonitor;
+begin
+  var Handle := Winapi.Windows.MonitorFromWindow(AWindow, MonitorFlags[ADefault]);
+  Result := nil;
+  if Handle <> 0 then
+    Result := MonitorFor(Handle);
+end;
+
+function TScreen.PixelsPerInch: Integer;
+begin
+  Result := USER_DEFAULT_SCREEN_DPI;
+end;
+
+procedure TScreen.SetCursor(AValue: TCursor);
+begin
+  FCursor := AValue;
+  var Shape := CursorHandle(AValue);
+  if Shape <> 0 then
+    Winapi.Windows.SetCursor(Shape)
+  else
+    Winapi.Windows.SetCursor(LoadCursorW(0, PWideChar(IDC_ARROW)));
+end;
+
+function EnumFontProc(const ALogFont: TLogFontW; const AMetric: TTextMetricW; AType: DWORD; AData: LPARAM): Integer; stdcall;
+begin
+  var Name := string(ALogFont.lfFaceName);
+  var List := TStringList(AData);
+  if (Name <> '') and (Name[1] <> '@') and (List.IndexOf(Name) < 0) then
+    List.Add(Name);
+  Result := 1;
+end;
+
+function TScreen.GetFonts: TStrings;
+begin
+  if not Assigned(FFonts) then
+  begin
+    FFonts := TStringList.Create;
+    var LogFont := Default(TLogFontW);
+    LogFont.lfCharSet := DEFAULT_CHARSET;
+    var DC := GetDC(0);
+    try
+      EnumFontFamiliesExW(DC, @LogFont, @EnumFontProc, LPARAM(FFonts), 0);
+    finally
+      ReleaseDC(0, DC);
+    end;
+    FFonts.Sort;
+  end;
+  Result := FFonts;
+end;
+
+function TScreen.GetWidth: Integer;
+begin
+  Result := GetSystemMetrics(SM_CXSCREEN);
+end;
+
+function TScreen.GetHeight: Integer;
+begin
+  Result := GetSystemMetrics(SM_CYSCREEN);
+end;
+
+function TScreen.GetWorkAreaRect: TRect;
+begin
+  SystemParametersInfoW(SPI_GETWORKAREA, 0, @Result, 0);
+end;
+
+function TScreen.WorkAreaLeft: Integer;
+begin
+  Result := GetWorkAreaRect.Left;
+end;
+
+function TScreen.WorkAreaTop: Integer;
+begin
+  Result := GetWorkAreaRect.Top;
+end;
+
+function TScreen.WorkAreaWidth: Integer;
+begin
+  Result := GetWorkAreaRect.Width;
+end;
+
+function TScreen.WorkAreaHeight: Integer;
+begin
+  Result := GetWorkAreaRect.Height;
+end;
+
+function TScreen.GetDesktopRect: TRect;
+begin
+  Result := Bounds(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+    GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+end;
+
+function TScreen.GetFormCount: Integer;
+begin
+  Result := 0;
+  if Assigned(Application) then
+    for var I := 0 to Application.ComponentCount - 1 do
+      if Application.Components[I] is TCustomWinForm then
+        Inc(Result);
+end;
+
+function TScreen.GetForm(AIndex: Integer): TCustomWinForm;
+begin
+  Result := nil;
+  var Seen := -1;
+  for var I := 0 to Application.ComponentCount - 1 do
+    if Application.Components[I] is TCustomWinForm then
+    begin
+      Inc(Seen);
+      if Seen = AIndex then
+        Exit(TCustomWinForm(Application.Components[I]));
+    end;
+  raise EListError.CreateFmt('Form index %d out of bounds', [AIndex]);
+end;
+
+function TScreen.GetActiveForm: TCustomWinForm;
+begin
+  var Active := GetActiveWindow;
+  for var I := 0 to GetFormCount - 1 do
+    if GetForm(I).Handle = Active then
+      Exit(GetForm(I));
+  Result := nil;
+end;
+
+function TScreen.DataModuleCount: Integer;
+begin
+  Result := 0;
+  if Assigned(Application) then
+    for var Index := 0 to Application.ComponentCount - 1 do
+      if Application.Components[Index] is TDataModule then
+        Inc(Result);
+end;
+
+function TScreen.GetDataModule(AIndex: Integer): TDataModule;
+begin
+  var Seen := -1;
+  for var Index := 0 to Application.ComponentCount - 1 do
+    if Application.Components[Index] is TDataModule then
+    begin
+      Inc(Seen);
+      if Seen = AIndex then
+        Exit(TDataModule(Application.Components[Index]));
+    end;
+  raise EListError.CreateFmt('Data module index %d out of bounds', [AIndex]);
+end;
+
+function TScreen.GetActiveControl: Vcl.Base.Controls.TControl;
+begin
+  var Form := GetActiveForm;
+  Result := if Assigned(Form) then Form.FocusedControl else nil;
+end;
+
+function TScreen.GetCursorHandle(ACursor: TCursor): HCURSOR;
+begin
+  for var Entry in FCursors do
+    if Entry.Cursor = ACursor then
+      Exit(Entry.Handle);
+  Result := CursorHandle(ACursor);
+  if Result = 0 then
+    Result := LoadCursorW(0, PWideChar(IDC_ARROW));
+end;
+
+procedure TScreen.SetCursorHandle(ACursor: TCursor; AHandle: HCURSOR);
+begin
+  for var I := 0 to High(FCursors) do
+    if FCursors[I].Cursor = ACursor then
+    begin
+      FCursors[I].Handle := AHandle;
+      Exit;
+    end;
+  SetLength(FCursors, Length(FCursors) + 1);
+  FCursors[High(FCursors)].Cursor := ACursor;
+  FCursors[High(FCursors)].Handle := AHandle;
+end;
+{ ---- TApplicationHelper ---- }
+
+type
+  { turns the platform's shortcut (key, shift) into Delphi's TWMKey }
+  TShortCutBridge = class
+    Handler: TShortCutEvent;
+    { the platform's listener: Application.OnShortCut itself is the helper's here }
+    Events: Vcl.Base.Forms.TApplicationEvents;
+    destructor Destroy; override;
+    procedure ShortCut(AKey: Word; AShift: TShiftState; var AHandled: Boolean);
+  end;
+
+var
+  ShortCutBridge: TShortCutBridge;
+
+function KeyMessage(AKey: Word; AShift: TShiftState): TWMKey;
+begin
+  Result := Default(TWMKey);
+  Result.Msg := if ssAlt in AShift then WM_SYSKEYDOWN else WM_KEYDOWN;
+  Result.CharCode := AKey;
+  { lParam bit 29: Alt is down (Delphi's KeyDataToShiftState reads it) }
+  if ssAlt in AShift then
+    Result.KeyData := $20000000;
+end;
+
+destructor TShortCutBridge.Destroy;
+begin
+  Events.Free;
+  inherited Destroy;
+end;
+
+procedure TShortCutBridge.ShortCut(AKey: Word; AShift: TShiftState; var AHandled: Boolean);
+begin
+  var Message := KeyMessage(AKey, AShift);
+  if Assigned(Handler) then
+    Handler(Message, AHandled);
+end;
+
+var
+  AppIcon: TIcon;
+  AppHint: string;
+  AppOnHint: TNotifyEvent;
+  AppHintPause: Integer = 500;
+  AppHintHidePause: Integer = 2500;
+  AppMainFormOnTaskBar: Boolean = True;
+  { the hint window ActivateHint shows }
+  AppHintWindow: TCustomHintWindow;
+
+function TApplicationHelper.Handle: HWND;
+begin
+  Result := 0;
+end;
+
+procedure TApplicationHelper.HandleException(Sender: TObject);
+begin
+  if Sender is Exception then
+    inherited HandleException(Exception(Sender))
+  else if ExceptObject is Exception then
+    inherited HandleException(Exception(ExceptObject));
+end;
+
+function TApplicationHelper.MainForm: TWinForm;
+begin
+  { Delphi's is a TWinForm; an SC main form derives from TCustomWinForm - same layout }
+  var Form := PlatformMainForm;
+  Result := if Form is TCustomWinForm then TWinForm(Form) else nil;
+end;
+
+function TApplicationHelper.GetIcon: TIcon;
+begin
+  if not Assigned(AppIcon) then
+  begin
+    AppIcon := TIcon.Create;
+    AppIcon.Handle := LoadIconW(HInstance, 'MAINICON');
+  end;
+  Result := AppIcon;
+end;
+
+procedure TApplicationHelper.SetIcon(AValue: TIcon);
+begin
+  GetIcon.Assign(AValue);
+end;
+
+function TApplicationHelper.GetHint: string;
+begin
+  Result := AppHint;
+end;
+
+procedure TApplicationHelper.SetHint(const AValue: string);
+begin
+  AppHint := AValue;
+  if Assigned(AppOnHint) then
+    AppOnHint(Self);
+end;
+
+function TApplicationHelper.GetOnHint: TNotifyEvent;
+begin
+  Result := AppOnHint;
+end;
+
+procedure TApplicationHelper.SetOnHint(AValue: TNotifyEvent);
+begin
+  AppOnHint := AValue;
+end;
+
+function TApplicationHelper.GetHintPause: Integer;
+begin
+  Result := AppHintPause;
+end;
+
+procedure TApplicationHelper.SetHintPause(AValue: Integer);
+begin
+  AppHintPause := AValue;
+end;
+
+function TApplicationHelper.GetHintHidePause: Integer;
+begin
+  Result := AppHintHidePause;
+end;
+
+procedure TApplicationHelper.SetHintHidePause(AValue: Integer);
+begin
+  AppHintHidePause := AValue;
+end;
+
+function TApplicationHelper.GetMainFormOnTaskBar: Boolean;
+begin
+  Result := AppMainFormOnTaskBar;
+end;
+
+procedure TApplicationHelper.SetMainFormOnTaskBar(AValue: Boolean);
+begin
+  AppMainFormOnTaskBar := AValue;
+end;
+
+{ the deepest control at a screen point on the active form, or nil }
+function ControlAtScreen(const APoint: TPoint): Vcl.Base.Controls.TControl;
+begin
+  Result := nil;
+  var Form := Screen.ActiveForm;
+  if not Assigned(Form) then
+    Exit;
+  var Local := Form.ScreenToClient(APoint);
+  var Control: Vcl.Base.Controls.TControl := Form;
+  repeat
+    var Found: Vcl.Base.Controls.TControl := nil;
+    for var Index := Control.ControlCount - 1 downto 0 do
+    begin
+      var Child := Control.Controls[Index];
+      if Child.Visible and Child.BoundsRect.Contains(Local) then
+      begin
+        Found := Child;
+        Local := Point(Local.X - Child.Left, Local.Y - Child.Top);
+        Break;
+      end;
+    end;
+    if Assigned(Found) then
+      Control := Found;
+  until not Assigned(Found);
+  if Control <> Form then
+    Result := Control;
+end;
+
+procedure TApplicationHelper.ActivateHint(const ACursorPos: TPoint);
+begin
+  var Control := ControlAtScreen(ACursorPos);
+  while Assigned(Control) and (Control.Hint = '') do
+    Control := Control.Parent;
+  if not Assigned(Control) then
+  begin
+    HideHint;
+    Exit;
+  end;
+  var Text := GetShortHint(Control.Hint);
+  if not Assigned(AppHintWindow) then
+    AppHintWindow := HintWindowClass.Create(nil);
+  var Area := AppHintWindow.CalcHintRect(Screen.Width div 3, Text, nil);
+  Area.Offset(ACursorPos.X, ACursorPos.Y + 20);
+  AppHintWindow.ActivateHint(Area, Text);
+end;
+
+procedure TApplicationHelper.HideHint;
+begin
+  if Assigned(AppHintWindow) then
+    AppHintWindow.ReleaseHandle;
+end;
+
+procedure TApplicationHelper.Minimize;
+begin
+  var Main := Vcl.Base.Forms.TForm(PlatformMainForm);
+  if Assigned(Main) and (Main.Handle <> 0) then
+    ShowWindow(Main.Handle, SW_MINIMIZE);
+end;
+
+procedure TApplicationHelper.Restore;
+begin
+  var Main := Vcl.Base.Forms.TForm(PlatformMainForm);
+  if Assigned(Main) and (Main.Handle <> 0) then
+    ShowWindow(Main.Handle, SW_RESTORE);
+end;
+
+{ the VCL's work-around for owned top-most windows: nothing to do here }
+procedure TApplicationHelper.NormalizeTopMosts;
+begin
+end;
+
+procedure TApplicationHelper.UpdateVisible;
+begin
+end;
+
+function TApplicationHelper.MessageBox(Text, Caption: PChar; Flags: Longint): Integer;
+begin
+  Result := MessageBoxW(GetActiveWindow, Text, Caption, Flags);
+end;
+
+function TApplicationHelper.GetVclShortCut: TShortCutEvent;
+begin
+  Result := if Assigned(ShortCutBridge) then ShortCutBridge.Handler else nil;
+end;
+
+procedure TApplicationHelper.SetVclShortCut(AValue: TShortCutEvent);
+begin
+  if not Assigned(ShortCutBridge) then
+  begin
+    ShortCutBridge := TShortCutBridge.Create;
+    ShortCutBridge.Events := Vcl.Base.Forms.TApplicationEvents.Create(nil);
+    ShortCutBridge.Events.OnShortCut := ShortCutBridge.ShortCut;
+  end;
+  ShortCutBridge.Handler := AValue;
+end;
+
+procedure TApplicationHelper.CancelHint;
+begin
+  HideHint;
+end;
+
+{ ---- TFormHelper ---- }
+
+function TFormHelper.GetAlphaBlend: Boolean;
+begin
+  Result := (Handle <> 0) and (GetWindowLongW(Handle, GWL_EXSTYLE) and WS_EX_LAYERED <> 0);
+end;
+
+procedure TFormHelper.SetAlphaBlend(AValue: Boolean);
+begin
+  if Handle = 0 then
+    Exit;
+  var ExStyle := GetWindowLongW(Handle, GWL_EXSTYLE);
+  if AValue then
+    ExStyle := ExStyle or WS_EX_LAYERED
+  else
+    ExStyle := ExStyle and not WS_EX_LAYERED;
+  SetWindowLongW(Handle, GWL_EXSTYLE, ExStyle);
+  if AValue then
+    SetLayeredWindowAttributes(Handle, 0, 255, LWA_ALPHA);
+end;
+
+function TFormHelper.GetAlphaBlendValue: Byte;
+var
+  Key: COLORREF;
+  Alpha: Byte;
+  Flags: DWORD;
+begin
+  Result := 255;
+  if GetAlphaBlend and GetLayeredWindowAttributes(Handle, Key, Alpha, Flags) and (Flags and LWA_ALPHA <> 0) then
+    Result := Alpha;
+end;
+
+procedure TFormHelper.SetAlphaBlendValue(AValue: Byte);
+begin
+  if not GetAlphaBlend then
+    SetAlphaBlend(True);
+  if Handle <> 0 then
+    SetLayeredWindowAttributes(Handle, 0, AValue, LWA_ALPHA);
+end;
+
+function KeysToShiftState(AKeys: Word): TShiftState;
+begin
+  Result := [];
+  if AKeys and MK_SHIFT <> 0 then Include(Result, ssShift);
+  if AKeys and MK_CONTROL <> 0 then Include(Result, ssCtrl);
+  if AKeys and MK_LBUTTON <> 0 then Include(Result, ssLeft);
+  if AKeys and MK_RBUTTON <> 0 then Include(Result, ssRight);
+  if AKeys and MK_MBUTTON <> 0 then Include(Result, ssMiddle);
+  if GetKeyState(VK_MENU) < 0 then Include(Result, ssAlt);
+end;
+
+function KeyboardStateToShiftState(const AKeyboardState: TKeyboardState): TShiftState;
+begin
+  Result := [];
+  if AKeyboardState[VK_SHIFT] and $80 <> 0 then Include(Result, ssShift);
+  if AKeyboardState[VK_CONTROL] and $80 <> 0 then Include(Result, ssCtrl);
+  if AKeyboardState[VK_MENU] and $80 <> 0 then Include(Result, ssAlt);
+  if AKeyboardState[VK_LBUTTON] and $80 <> 0 then Include(Result, ssLeft);
+  if AKeyboardState[VK_RBUTTON] and $80 <> 0 then Include(Result, ssRight);
+  if AKeyboardState[VK_MBUTTON] and $80 <> 0 then Include(Result, ssMiddle);
+end;
+
+function KeyboardStateToShiftState: TShiftState;
+var
+  State: TKeyboardState;
+begin
+  Result := if GetKeyboardState(State) then KeyboardStateToShiftState(State) else [];
+end;
+
+function KeyDataToShiftState(AKeyData: NativeInt): TShiftState;
+begin
+  Result := Vcl.WinControls.KeyDataToShiftState(AKeyData);
+end;
+{ ---- forms ---- }
+
+function GetParentForm(AControl: Vcl.Base.Controls.TControl; ATopForm: Boolean): TCustomWinForm;
+begin
+  var Control := AControl;
+  while Assigned(Control) and not (Control is Vcl.Base.Forms.TForm) do
+    Control := Control.Parent;
+  { a platform form that is not a VCL-shaped one: none }
+  Result := if Control is TCustomWinForm then TCustomWinForm(Control) else nil;
+end;
+
+function ValidParentForm(AControl: Vcl.Base.Controls.TControl; ATopForm: Boolean): TCustomWinForm;
+begin
+  Result := GetParentForm(AControl, ATopForm);
+  if not Assigned(Result) then
+    raise EInvalidOperation.CreateFmt('Control ''%s'' has no parent window', [AControl.Name]);
+end;
+
+function FormKeyPress(AControl: Vcl.Base.Controls.TControl; var Message: TWMKey): Boolean;
+begin
+  Result := (AControl is TCustomWinForm) and TCustomWinForm(AControl).DoKeyPress(Message);
+end;
+
+initialization
+  Screen := TScreen.Create;
+  SurfaceKeyPressHook := FormKeyPress;
+
+finalization
+  FreeAndNil(AppHintWindow);
+  FreeAndNil(AppIcon);
+  FreeAndNil(ShortCutBridge);
+  FreeAndNil(Screen);
+
+end.

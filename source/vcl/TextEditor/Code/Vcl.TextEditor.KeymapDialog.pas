@@ -16,8 +16,8 @@ uses
   System.Classes,
   System.UITypes,
   Vcl.WinControls,
+  Vcl.WinForms,
   Vcl.Forms,
-  Vcl.Form,
   Vcl.DialogFooter,
   Vcl.TextEditor.KeymapEditor;
 {$ENDREGION}

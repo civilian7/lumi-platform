@@ -25,14 +25,14 @@ uses
   Winapi.Messages,
   Winapi.ShellAPI,
   Vcl.WinControls,
-  Vcl.Forms,
-  Vcl.Form;
+  Vcl.WinForms,
+  Vcl.Forms;
 {$ENDREGION}
 
 const
   /// <summary>셸이 AppBar 알림(ABN_*)을 실어 보내는 콜백 메시지.</summary>
   /// <remarks>
-  ///   주의: <c>Vcl.Form</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
+  ///   주의: <c>Vcl.Forms</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
   ///   AppBar 폼은 <c>TFramelessForm</c> 파생이라 두 메시지를 <b>같은 창</b>이 받는다.
   /// </remarks>
   SC_WM_APPBAR = WM_APP + 2;
@@ -215,7 +215,7 @@ type
     ///   기본값과 인스턴스 등록은 <b>여기서</b> 한다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>constructor Create</c> 에 두면 안 된다. <c>TCustomForm.CreateNew</c> 는
+    ///   주의: <c>constructor Create</c> 에 두면 안 된다. <c>TCustomWinForm.CreateNew</c> 는
     ///   <c>Create</c> 를 <b>거치지 않고</b> <c>TComponent.Create</c> + <c>InitializeNewForm</c>
     ///   만 부른다 — DFM 없이 코드로 만든 막대는 두께가 0 이 되어 <b>보이지 않는다</b>.
     ///   두 경로가 모두 지나는 곳은 이것뿐이다.
@@ -454,9 +454,9 @@ type
   ///   <c>PopupChildren</c> 이 protected 라 남의 인스턴스에서는 못 읽는다. 이 유닛에서
   ///   파생을 선언해 두면 그 타입으로 캐스트해 닿을 수 있다.
   /// </summary>
-  TFormCracker = class(TCustomForm);
+  TFormCracker = class(TCustomWinForm);
 
-procedure DetachOwnerWindow(AForm: TCustomForm; var AParams: TCreateParams);
+procedure DetachOwnerWindow(AForm: TCustomWinForm; var AParams: TCreateParams);
 begin
   AParams.WndParent := 0;
 
@@ -1231,9 +1231,9 @@ end;
 
 procedure TDesktopForm.ApplyOpacity;
 begin
-  // 주의: <b>WS_EX_LAYERED 를 직접 달 수 없다.</b> <c>TCustomForm.CreateWindowHandle</c> 가
+  // 주의: <b>WS_EX_LAYERED 를 직접 달 수 없다.</b> <c>TCustomWinForm.CreateWindowHandle</c> 가
   //   창을 만들기 직전에 <c>ExStyle and not WS_EX_LAYERED</c> 로 <b>떼어낸다</b>
-  //   (Vcl.Forms.pas:8009). CreateParams 에서 붙여도 그대로 버려지고, 그 뒤에 부른
+  //   (Vcl.WinForms.pas:8009). CreateParams 에서 붙여도 그대로 버려지고, 그 뒤에 부른
   //   <c>SetLayeredWindowAttributes</c> 는 레이어드가 아닌 창이라 <b>조용히 실패한다</b> —
   //   오류도 없고 그림도 그대로라 「투명도가 안 먹는다」로만 보인다.
   //

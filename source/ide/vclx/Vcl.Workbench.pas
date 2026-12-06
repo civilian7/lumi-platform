@@ -187,7 +187,7 @@ type
   ///   판은 <see cref="AddPanel"/> 로 더하거나 <c>.dfm</c> 에 자식으로 놓고(<see cref="AdoptPanel"/>), 배치는
   ///   <see cref="LoadLayout"/>(저장본 → 없으면 기본) 또는 <see cref="ResetLayout"/> 이 정한다. 판 토글·모두 숨기기·잠금·되돌리기는 명령
   ///   (<c>view.panel.*</c>·<c>view.layout.*</c>)으로도 등록되며,
-  ///   폼이 <c>TSCCustomForm</c> 이면 그 폼의 <c>Commands</c>, 아니면 전역 스코프에 들어간다.
+  ///   폼이 <c>TCustomForm</c> 이면 그 폼의 <c>Commands</c>, 아니면 전역 스코프에 들어간다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
   TWorkbench = class(TCustomControl)
@@ -482,14 +482,14 @@ implementation
 uses
   System.Math,
   System.StrUtils,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.Lang,
   System.Log,
   System.Settings,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Themes,
   Vcl.Dock.Types,
   Vcl.Dock.Layout;
@@ -1369,9 +1369,9 @@ begin
   end;
 
   var LForm := GetParentForm(Self);
-  if LForm is TSCCustomForm then
+  if LForm is TCustomForm then
   begin
-    FCommands := TSCCustomForm(LForm).Commands;
+    FCommands := TCustomForm(LForm).Commands;
   end;
 
   if not Assigned(FCommands) then

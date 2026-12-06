@@ -464,11 +464,11 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.MMSystem,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Canvas,
   Vcl.Themes,
   Vcl.Style,
-  Vcl.Form;
+  Vcl.Forms;
 {$ENDREGION}
 
 const

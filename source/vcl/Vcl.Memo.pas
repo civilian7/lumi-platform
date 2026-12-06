@@ -558,7 +558,7 @@ type
     ///   포커스가 있어도 글이 비어 있으면 그대로 보인다(입력을 시작하면 사라진다).
     /// </remarks>
     property Placeholder: string read FPlaceholder write SetPlaceholder;
-    /// <summary>True 면 필수 입력 — <c>TSCCustomForm.ValidateInputs</c> 가 빈 메모를 잡아냅니다.</summary>
+    /// <summary>True 면 필수 입력 — <c>TCustomForm.ValidateInputs</c> 가 빈 메모를 잡아냅니다.</summary>
     property Required: Boolean read FRequired write FRequired default False;
     /// <summary>앱 규칙. <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
     property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;

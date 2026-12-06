@@ -17,7 +17,7 @@ uses
   Vcl.ActnList,     { TCustomAction — ActionChange 재정의 }
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.AnimTypes,      { SCLerpSingle — 상태 전환에서 오버레이 세기를 섞는다 }
   Vcl.Controls,
   Vcl.Direct2D,
@@ -1131,7 +1131,7 @@ uses
   Vcl.Themes,
   Vcl.UIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
   Vcl.Lang,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Validator;
 {$ENDREGION}
 
@@ -4521,9 +4521,9 @@ begin
     LRoot := TWinControl(LScope as TObject);
   end;
 
-  if LForm is TSCCustomForm then
+  if LForm is TCustomForm then
   begin
-    Exit(SCValidateInputs(LRoot, TSCCustomForm(LForm).Validator));
+    Exit(SCValidateInputs(LRoot, TCustomForm(LForm).Validator));
   end;
 
   if GButtonValidator = nil then
@@ -4536,7 +4536,7 @@ end;
 
 procedure TButton.DoClick;
 var
-  LForm: TCustomForm;
+  LForm: TCustomWinForm;
 begin
   { 검증이 먼저 — 실패하면 명령도, 창 닫기도, OnClick 도 없다. }
   if FValidates and not (csDesigning in ComponentState) and not ValidateBeforeClick then

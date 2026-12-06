@@ -21,7 +21,7 @@ uses
   Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Clipbrd,
-  Vcl.Forms,
+  Vcl.WinForms,
 
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드 }
   Vcl.Direct2D,

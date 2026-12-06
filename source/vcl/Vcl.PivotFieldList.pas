@@ -282,7 +282,7 @@ implementation
 {$REGION 'uses'}
 uses
   Vcl.Lang,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Labels,
   Vcl.Panel,
   Vcl.PivotValueDlg,

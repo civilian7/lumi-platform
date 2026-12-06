@@ -11,7 +11,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 type
@@ -34,7 +34,7 @@ function SCDetectBlobKind(const AData: TBytes): TBlobKind;
 ///   취소/읽기전용)는 False.
 /// </summary>
 /// <param name="AOwner">중앙 정렬 기준이 될 부모 폼(nil 이면 화면 중앙).</param>
-function SCShowBlobViewer(AOwner: TCustomForm; const ATitle: string; const AData: TBytes; AReadOnly: Boolean; out AOutData: TBytes): Boolean;
+function SCShowBlobViewer(AOwner: TCustomWinForm; const ATitle: string; const AData: TBytes; AReadOnly: Boolean; out AOutData: TBytes): Boolean;
 
 implementation
 
@@ -47,7 +47,7 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Memo,
   Vcl.Panel,
   Vcl.Buttons,
@@ -180,7 +180,7 @@ begin
   end;
 end;
 
-function SCShowBlobViewer(AOwner: TCustomForm; const ATitle: string;
+function SCShowBlobViewer(AOwner: TCustomWinForm; const ATitle: string;
   const AData: TBytes; AReadOnly: Boolean; out AOutData: TBytes): Boolean;
 begin
   Result := False;
@@ -189,7 +189,7 @@ begin
   var LKind := SCDetectBlobKind(AData);
   var LEditable := (LKind = bkText) and (not AReadOnly);
 
-  var LForm := TSCForm.CreateNew(Application);
+  var LForm := TForm.CreateNew(Application);
   try
     LForm.Caption := ATitle;
     LForm.BorderStyle := bsSizeable;

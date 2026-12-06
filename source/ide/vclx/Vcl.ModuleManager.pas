@@ -10,7 +10,7 @@
 ///   ②를 빠뜨려도 본 매니저가 Destroy 시 방어적으로 UnregisterClass 를 호출하지만,
 ///   모듈 작성자는 두 훅을 항상 짝으로 작성해야 합니다.
 ///
-///   폼은 TSCCustomForm([[Vcl.Form]]) 계열이면 ShowModal 시 Request/Response 파라미터([[System.Value]])를
+///   폼은 TCustomForm([[Vcl.Forms]]) 계열이면 ShowModal 시 Request/Response 파라미터([[System.Value]])를
 ///   주고받을 수 있습니다.
 ///
 ///   본 매니저는 VCL 메인 스레드 전용입니다(워커 스레드에서 호출 금지). 패키지 언로드는
@@ -28,8 +28,8 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.IOUtils,
+  Vcl.WinForms,
   Vcl.Forms,
-  Vcl.Form,
   System.Value;
 {$ENDREGION}
 
@@ -47,7 +47,7 @@ type
   /// <param name="AAllow">허용 여부. 기본 True.</param>
   TRouteGuard = reference to procedure(const AFrom, ATo: string; var AAllow: Boolean);
 
-  /// <summary>화면 폼이 선택적으로 구현하는 계약. 미구현 폼도 TForm 경로로 동작합니다.</summary>
+  /// <summary>화면 폼이 선택적으로 구현하는 계약. 미구현 폼도 TWinForm 경로로 동작합니다.</summary>
   IScreen = interface
     ['{9DEC7D7F-0F09-4806-9715-094F8022C10E}']
     /// <summary>닫기 가능 여부(저장 확인 등)를 판정합니다.</summary>
@@ -74,7 +74,7 @@ type
   strict private
     FClasses: TList<TPersistentClass>;
     FFileName: string;
-    FForms: TList<TForm>;
+    FForms: TList<TWinForm>;
     FHandle: HMODULE;
     FLastUsed: UInt64;
     FModuleName: string;
@@ -96,7 +96,7 @@ type
     ///   내부적으로 찾은 폼 클래스를 기록해두었다가, 패키지 언로드 시 방어적으로
     ///   UnregisterClass 합니다(I-1).
     /// </summary>
-    function CreateForm(const AFormName: string): TForm;
+    function CreateForm(const AFormName: string): TWinForm;
 
     /// <summary>현재 살아있는 폼 수.</summary>
     property Count: Integer read GetCount;
@@ -247,7 +247,7 @@ type
     /// <summary>
     ///   패키지를 로드(필요 시)하고 폼을 생성해 반환합니다(모달리스). 호출자가 표시/관리.
     /// </summary>
-    function Open(const APackageName, AFormName: string): TForm;
+    function Open(const APackageName, AFormName: string): TWinForm;
     /// <summary>
     ///   RegisterScreen 으로 등록된 논리 화면ID 를 해석해 Open 을 호출합니다. 생성된 폼이
     ///   IScreen 을 지원하면 반환하기 전에 ScreenActivated 를 호출합니다.
@@ -255,7 +255,7 @@ type
     /// <param name="AScreenId">등록된 논리 화면ID.</param>
     /// <returns>생성된 폼(모달리스). 호출자가 표시/관리.</returns>
     /// <exception cref="EClassNotFound">AScreenId 가 등록되어 있지 않은 경우 발생.</exception>
-    function OpenScreen(const AScreenId: string): TForm;
+    function OpenScreen(const AScreenId: string): TWinForm;
     /// <summary>
     ///   패키지를 로드(필요 시)하고 고정(Pinned)합니다. 고정된 패키지는 폼이 모두 닫혀
     ///   유휴 상태가 되어도 UnloadIdle 이 언로드하지 않습니다.
@@ -269,11 +269,11 @@ type
     procedure RegisterScreen(const AScreenId, APackageName, AFormName: string);
     /// <summary>
     ///   폼을 생성해 모달로 표시한 뒤 해제합니다. AParams 는 폼의 Request 로 전달됩니다.
-    ///   폼이 TSCCustomForm 계열이 아니면 일반 ShowModal 로 동작합니다.
+    ///   폼이 TCustomForm 계열이 아니면 일반 ShowModal 로 동작합니다.
     /// </summary>
     function ShowModal(const APackageName, AFormName: string; const AParams: IValue = nil): Integer; overload;
     /// <summary>
-    ///   모달 표시 후 폼의 Response 파라미터를 돌려줍니다(M-3). 폼이 TSCCustomForm 계열이 아니면
+    ///   모달 표시 후 폼의 Response 파라미터를 돌려줍니다(M-3). 폼이 TCustomForm 계열이 아니면
     ///   AResponse 는 nil 이 됩니다. Response 는 폼을 Free 하기 전에 읽습니다
     ///   (IValue 는 인터페이스이므로 폼 해제 후에도 참조가 유효합니다).
     /// </summary>
@@ -375,7 +375,7 @@ begin
   inherited Create(nil);
   FModuleName := AModuleName;
   FFileName := AFileName;
-  FForms := TList<TForm>.Create;
+  FForms := TList<TWinForm>.Create;
   FClasses := TList<TPersistentClass>.Create;
   FHandle := LoadPackage(AFileName);
 end;
@@ -383,7 +383,7 @@ end;
 destructor TModulePackage.Destroy;
 begin
   { 종료순서 UAF 방지(I-2): 언로드 전에 이 패키지가 만든(아직 살아있는) 폼을 먼저 해제한다.
-    그렇지 않으면 앱 종료 시 본 매니저(싱글톤)가 Vcl.Forms 보다 먼저 파이널라이즈되어
+    그렇지 않으면 앱 종료 시 본 매니저(싱글톤)가 Vcl.WinForms 보다 먼저 파이널라이즈되어
     Application 소유 폼을 나중에 해제할 때 이미 언로드된 패키지 코드를 실행하게 되어 AV 가 난다. }
   while FForms.Count > 0 do
   begin
@@ -421,12 +421,12 @@ begin
   inherited;
 end;
 
-function TModulePackage.CreateForm(const AFormName: string): TForm;
+function TModulePackage.CreateForm(const AFormName: string): TWinForm;
 begin
   Result := nil;
 
   var LClass := GetClass('T' + AFormName);
-  if (LClass = nil) or not LClass.InheritsFrom(TForm) then
+  if (LClass = nil) or not LClass.InheritsFrom(TWinForm) then
   begin
     Exit;
   end;
@@ -436,7 +436,7 @@ begin
     FClasses.Add(TPersistentClass(LClass));
   end;
 
-  Result := TFormClass(LClass).Create(Application);
+  Result := TWinFormClass(LClass).Create(Application);
   FForms.Add(Result);
   Result.FreeNotification(Self);
   FLastUsed := GetTickCount64;   // 사용 시점 갱신(LRU keep-alive 판단용)
@@ -481,9 +481,9 @@ begin
     Exit;
   end;
 
-  if (AOperation = opRemove) and (AComponent is TForm) then
+  if (AOperation = opRemove) and (AComponent is TWinForm) then
   begin
-    FForms.Remove(TForm(AComponent));
+    FForms.Remove(TWinForm(AComponent));
 
     if FForms.Count = 0 then
       FLastUsed := GetTickCount64;   // 유휴 시간은 마지막 폼이 닫힌 때부터
@@ -764,14 +764,14 @@ begin
   end;
 end;
 
-function TFormManager.Open(const APackageName, AFormName: string): TForm;
+function TFormManager.Open(const APackageName, AFormName: string): TWinForm;
 begin
   Result := Load(APackageName).CreateForm(AFormName);
   if Result = nil then
     raise EClassNotFound.Create(SRes(@SFormClassNotFound, [AFormName, APackageName]));
 end;
 
-function TFormManager.OpenScreen(const AScreenId: string): TForm;
+function TFormManager.OpenScreen(const AScreenId: string): TWinForm;
 begin
   var LInfo := ResolveScreen(AScreenId);
   Result := Open(LInfo.PackageName, LInfo.FormName);
@@ -893,8 +893,8 @@ function TFormManager.ShowModal(const APackageName, AFormName: string;
 begin
   var LForm := Open(APackageName, AFormName);
   try
-    if LForm is TSCCustomForm then
-      Result := TSCCustomForm(LForm).ShowModalWithParams(AParams)
+    if LForm is TCustomForm then
+      Result := TCustomForm(LForm).ShowModalWithParams(AParams)
     else
       Result := LForm.ShowModal;
   finally
@@ -910,12 +910,12 @@ begin
 
   var LForm := Open(APackageName, AFormName);
   try
-    if LForm is TSCCustomForm then
+    if LForm is TCustomForm then
     begin
-      Result := TSCCustomForm(LForm).ShowModalWithParams(AParams);
+      Result := TCustomForm(LForm).ShowModalWithParams(AParams);
       { Response 는 폼을 Free 하기 전에 읽는다 — IValue 는 인터페이스이므로
         폼 해제 후에도 이 참조는 유효하다(M-3). }
-      AResponse := TSCCustomForm(LForm).Response;
+      AResponse := TCustomForm(LForm).Response;
     end
     else
     begin

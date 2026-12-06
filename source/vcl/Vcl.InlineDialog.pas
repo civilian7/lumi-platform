@@ -32,7 +32,7 @@ uses
   Winapi.Messages,
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.Panel;
 {$ENDREGION}

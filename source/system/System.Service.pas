@@ -5,7 +5,7 @@
 /// </summary>
 /// <remarks>
 ///   주의: <c>Vcl.SvcMgr</c> 를 <b>쓰지 않는다</b> — 그 유닛의 <c>Application</c> 은
-///   <c>Vcl.Forms.Application</c> 과 같은 이름이라, GUI 를 겸하는 exe 에서
+///   <c>Vcl.WinForms.Application</c> 과 같은 이름이라, GUI 를 겸하는 exe 에서
 ///   <c>uses</c> 순서에 따라 조용히 다른 것이 잡힌다.
 /// </remarks>
 unit System.Service;

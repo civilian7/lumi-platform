@@ -17,7 +17,7 @@ uses
   Vcl.WinControls,
   Vcl.Controls,
   Vcl.Direct2D,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.NavView,
   Vcl.SettingsModel,
   Vcl.UIAProvider,
@@ -286,7 +286,7 @@ implementation
 uses
   System.Math,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ColorButton,
   Vcl.ComboBox,
   Vcl.Labels,

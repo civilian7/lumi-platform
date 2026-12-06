@@ -4,7 +4,7 @@
 /// <remarks>
 ///   주의: 툴바(<c>Vcl.GridToolBar</c>)와 나눠 둔 이유는 표현과 행동을 가르기 위해서다 — 툴바 없이
 ///   메뉴만 쓰는 앱도 이 유닛만 참조하면 된다. <c>TGridCommandSet.Create(AGrid,
-///   Form.CommandScope)</c> 처럼 <see cref="TSCForm"/> 이 구현하는 <c>ICommandScope</c> 를
+///   Form.CommandScope)</c> 처럼 <see cref="TForm"/> 이 구현하는 <c>ICommandScope</c> 를
 ///   그대로 넘기면 툴바 없이도 메뉴에 명령을 올릴 수 있다.
 ///   주의: 단, 단축키는 공유하지 않는다 — 명령은 <c>ARegisterHotkey=False</c> 로 등록되므로
 ///   전역 단축키가 걸리지 않는다(그리드가 Ctrl+C·Ctrl+Z 를 KeyDown 에서 직접 처리한다).

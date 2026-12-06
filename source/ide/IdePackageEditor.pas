@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms;
+  System.SysUtils, System.Classes, Vcl.WinForms;
 {$ENDREGION}
 
 const
@@ -28,8 +28,8 @@ type
   TIdePackageEditor = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    ShellForm: Vcl.WinForms.TWinForm;
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { the active project's package, else the open editor's .dpk; '' none }
     function PackageFile: string;
     { the file's new text written (and given to its open editor) }
@@ -210,7 +210,7 @@ begin
     Insert(Section + sLineBreak + sLineBreak, Result, Before);
 end;
 
-constructor TIdePackageEditor.Create(AShell: Vcl.Forms.TForm);
+constructor TIdePackageEditor.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -631,7 +631,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,
-  Vcl.Forms,       { Application.CancelHint — 힌트 재표시 }
+  Vcl.WinForms,       { Application.CancelHint — 힌트 재표시 }
   Vcl.Controls,          { SC_PANEL_HEADER_HEIGHT — 패널 제목 헤더 공용 표준 }
   Vcl.HtmlText,      { HtmlTextParse — UIA 로 내보낼 평문 추출(렌더가 아니다) }
   Vcl.Lang,

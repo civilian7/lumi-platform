@@ -10,12 +10,12 @@
                         file and quits (exit code 1 if a check fails) }
 
 uses
-  SysUtils, Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls,
+  SysUtils, Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls,
   Vcl.Controls, Vcl.TreeView, Vcl.ListBox, Vcl.ComboBox, Vcl.CheckControls, Vcl.PageControl, Vcl.Grid,
   Vcl.RangeControls, Vcl.Memo, Vcl.Samples.Spin, Vcl.StatusBar;
 
 type
-  TPilot = class(TForm)
+  TPilot = class(TWinForm)
   public
     Tree: TTreeView;
     List: TListBox;

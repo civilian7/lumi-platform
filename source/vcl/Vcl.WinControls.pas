@@ -1,8 +1,9 @@
 unit Vcl.WinControls;
 
-{ What SC's controls - written for the VCL - need from their base, on the
-  platform's windowless Vcl.Base.Controls. FPC (MoonCompiler) only; the SC port
-  build aliases Vcl.WinControls to this unit (-UaVcl.Controls=Vcl.WinControls).
+{ The VCL's window layer on the platform's windowless Vcl.Base.Controls: what the
+  controls - written for the VCL - need from their base. Vcl.Controls (the
+  controls' TCustomControl, TGraphicControl) sits on it and re-exports it, so
+  code uses Vcl.Controls as in Delphi; this unit is the layer under it.
 
   Not a VCL. The platform's TControl stays what it is; this unit gives SC's
   units the shape they are written against:
@@ -548,7 +549,7 @@ type
   end;
 
 
-  { the mouse (Delphi's Vcl.WinControls.TMouse): the cursor position, the wheel's lines }
+  { the mouse (Delphi's Vcl.Controls.TMouse): the cursor position, the wheel's lines }
   TMouse = class
   private
     function GetCursorPos: TPoint;
@@ -655,7 +656,7 @@ function IdentToCursor(const AIdent: string; var ACursor: Longint): Boolean;
 function IsAccel(AKey: Word; const ACaption: string): Boolean;
 
 { the shift state of a key message: Shift and Ctrl now, Alt from its lParam
-  (Vcl.Forms passes this on under the same name) }
+  (Vcl.WinForms passes this on under the same name) }
 function KeyDataToShiftState(AKeyData: NativeInt): TShiftState;
 
 { a hint's parts: "short|long" (no bar: both are the whole) }
@@ -666,7 +667,7 @@ var
   Mouse: TMouse;
   { VCL: Windows draws its themed (new-style) controls - always so on Windows 10+ }
   NewStyleControls: Boolean = True;
-  { DoKeyPress for the controls that are not a TCustomWinControl (Vcl.Forms' forms) }
+  { DoKeyPress for the controls that are not a TCustomWinControl (Vcl.WinForms' forms) }
   SurfaceKeyPressHook: function(AControl: Vcl.Base.Controls.TControl; var Message: TWMKey): Boolean = nil;
   { the class Application shows hints with }
   HintWindowClass: THintWindowClass = TCustomHintWindow;

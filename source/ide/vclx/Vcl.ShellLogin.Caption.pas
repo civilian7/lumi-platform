@@ -9,7 +9,7 @@
 ///   기본 카드(큰 아바타 · 이름 · 이메일 · 동작 단추 · 로그아웃)를, 앱이 <see cref="TLoginCaption.PopupFactory"/> 를
 ///   등록하면 그 팝업을 띄운다. 한두 줄만 더하려면 <see cref="TLoginCaption.AddPopupAction"/>.</para>
 ///   <para>주의: 팝업은 <b>열 때마다 새로 짓는다</b> — 이름이 바뀐 뒤에도 옛 글이 남지 않게.</para>
-///   <para>주의: 어느 SC 폼에나 놓인다(<c>TSCCustomForm</c>) — <c>TMainForm</c> 은 빌더의 <c>Caption.Login</c> 으로 이것을 만들 뿐이다.</para>
+///   <para>주의: 어느 SC 폼에나 놓인다(<c>TCustomForm</c>) — <c>TMainForm</c> 은 빌더의 <c>Caption.Login</c> 으로 이것을 만들 뿐이다.</para>
 /// </remarks>
 unit Vcl.ShellLogin.Caption;
 
@@ -23,7 +23,7 @@ uses
   Vcl.WinControls,
   System.Async,
   Vcl.TitleBarCtrls,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.ShellLogin;
 {$ENDREGION}
 
@@ -46,7 +46,7 @@ type
     FAuthenticate: TLoginAuthenticateFunc;
     FDialogClass: TLoginDialogClass;
     FEnabled: Boolean;
-    FForm: TSCCustomForm;
+    FForm: TCustomForm;
     FItem: TCaptionButtonItem;
     FLive: IAliveToken;
     FManageUrl: string;
@@ -74,7 +74,7 @@ type
     /// <param name="AAuthenticate">기본 창의 확인 손. 다른 창을 등록했으면 비워도 된다.</param>
     /// <exception cref="EArgumentNilException">기본 창인데 확인 손이 없을 때 — 아무 이름이나 통과시키는 단추를 만들지 않는다.</exception>
     /// <remarks>주의: <c>cbaRight</c> 는 올린 차례의 반대로 쌓인다 — 폼에 이미 있는 항목(톱니·「?」)의 왼쪽에 선다.</remarks>
-    constructor Create(AForm: TSCCustomForm; ADialogClass: TLoginDialogClass;
+    constructor Create(AForm: TCustomForm; ADialogClass: TLoginDialogClass;
       const AAuthenticate: TLoginAuthenticateFunc); reintroduce;
     /// <summary>항목을 걷는다.</summary>
     destructor Destroy; override;
@@ -241,7 +241,7 @@ end;
 
 {$REGION 'TLoginCaption'}
 
-constructor TLoginCaption.Create(AForm: TSCCustomForm; ADialogClass: TLoginDialogClass;
+constructor TLoginCaption.Create(AForm: TCustomForm; ADialogClass: TLoginDialogClass;
   const AAuthenticate: TLoginAuthenticateFunc);
 begin
   if not Assigned(ADialogClass) then
@@ -278,7 +278,7 @@ begin
   FLive.Alive := False;
 
   { 주의: 항목이 이 객체의 메서드(OnClick)를 쥐고 있다 — 걷는다. 폼이 파괴 중이어도 된다: 폼은 캡션
-    항목 컬렉션을 소유 컴포넌트보다 <b>뒤에</b> 풀고(Vcl.Form 소멸자), 캡션바는 제 소멸자에서 컬렉션의
+    항목 컬렉션을 소유 컴포넌트보다 <b>뒤에</b> 풀고(Vcl.Forms 소멸자), 캡션바는 제 소멸자에서 컬렉션의
     변경 통지를 끊는다(Vcl.TitleBarCtrls 소멸자) — 어느 차례로 풀려도 해제된 것을 부르지 않는다. }
   if Assigned(FItem) then
   begin

@@ -28,7 +28,7 @@ uses
   Vcl.ComboBox,
   Vcl.DialogFooter,
   Vcl.Edit,
-  Vcl.Form,       // TDialog — 자체 대화상자의 바탕
+  Vcl.Forms,       // TDialog — 자체 대화상자의 바탕
   Vcl.Labels,
   Vcl.Panel,
   Vcl.Themes;      // cdCompact — 대화상자 밀도
@@ -135,7 +135,7 @@ uses
   System.SysUtils,
   Winapi.Windows,
   Winapi.WinSpool,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Lang,
   Vcl.PrinterSetupDialog;
 {$ENDREGION}

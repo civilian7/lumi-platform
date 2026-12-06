@@ -30,7 +30,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,

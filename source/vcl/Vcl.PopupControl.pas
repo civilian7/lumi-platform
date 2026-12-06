@@ -13,7 +13,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Controls,   // SCFadeInPopup* — 등장 페이드는 라이브러리 전체가 같은 규칙을 쓴다
   Vcl.Themes,
   Vcl.UIAProvider;
@@ -23,9 +23,9 @@ type
   /// <summary>
   ///   범용 팝업 윈도우. 자식 컨트롤을 호스팅하고, 외부 클릭 시 자동으로 닫힙니다.
   /// </summary>
-  TPopupControl = class(TCustomForm, IAccessibleControl)
+  TPopupControl = class(TCustomWinForm, IAccessibleControl)
   strict private
-    // UIA 루트 프로바이더 — TPopupControl 은 TCustomControl 이 아닌 TCustomForm 직접
+    // UIA 루트 프로바이더 — TPopupControl 은 TCustomControl 이 아닌 TCustomWinForm 직접
     // 상속이라 TCustomControl.WMGetObject 자동 인프라가 없다. Vcl.Controls.TCustomControl /
     // Vcl.Bar.Popup(TPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
     // 호스팅하는 콘텐츠 컨트롤(자체 HWND)은 자식 윈도우로 UIA 트리에 자동 노출되므로,

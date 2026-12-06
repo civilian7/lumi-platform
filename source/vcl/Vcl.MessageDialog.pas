@@ -115,7 +115,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.TaskDialog;
 {$ENDREGION}
 

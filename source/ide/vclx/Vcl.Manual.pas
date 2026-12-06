@@ -19,7 +19,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 type
@@ -116,7 +116,7 @@ type
     ///   (<c>{"TfrmMain": "02-문서-편집"}</c>). 주의: 그 파일은 <b>사람이 씁니다</b> —
     ///   어느 절이 어느 화면을 다루는지는 기계가 알 수 없습니다.
     /// </remarks>
-    class procedure ShowForForm(AForm: TCustomForm);
+    class procedure ShowForForm(AForm: TCustomWinForm);
 
     /// <summary>설명서 원본 뿌리. 기본은 <c>&lt;exe&gt;\data\manual</c>.</summary>
     class property BaseDir: string read GetBaseDir write FBaseDir;
@@ -621,7 +621,7 @@ begin
   Send(LRequest);
 end;
 
-class procedure TManual.ShowForForm(AForm: TCustomForm);
+class procedure TManual.ShowForForm(AForm: TCustomWinForm);
 begin
   if not Assigned(AForm) then
   begin

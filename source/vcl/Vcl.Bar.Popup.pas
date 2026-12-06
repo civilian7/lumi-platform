@@ -16,7 +16,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.AnimEngine,   // TPartTransition — 이 창은 TCustomControl 이 아니라 상태를 직접 든다
   Vcl.Themes,
   Vcl.Color;        // IDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
@@ -118,13 +118,13 @@ type
   /// <summary>
   ///   팝업 메뉴 윈도우 (borderless form)
   /// </summary>
-  TPopupWindow = class(TCustomForm, IAccessibleControl, IDensityScope)
+  TPopupWindow = class(TCustomWinForm, IAccessibleControl, IDensityScope)
   private
     FZoom: Single;   { 여는 쪽의 앱 줌 배율 — CreatePopup 이 받는다 }
     /// <summary>96DPI 논리값을 이 팝업의 배율(DPI + 앱 줌)로 올린다.</summary>
     function Sc(AValue: Integer): Integer;
   strict private
-    // UIA 루트 프로바이더 — TPopupWindow 는 TCustomControl 이 아닌 TCustomForm 직접
+    // UIA 루트 프로바이더 — TPopupWindow 는 TCustomControl 이 아닌 TCustomWinForm 직접
     // 상속이라 TCustomControl.WMGetObject 자동 인프라가 없다. Vcl.Controls.TCustomControl /
     // Vcl.Terminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
@@ -141,7 +141,7 @@ type
     FToolHotIndex: Integer;
     FOwnsItems: Boolean;
     FHotIndex: Integer;
-    { 항목 hover 전환 진행률. 주의: 이 창은 TCustomForm 파생이라 TCustomControl 의
+    { 항목 hover 전환 진행률. 주의: 이 창은 TCustomWinForm 파생이라 TCustomControl 의
       부분 전환(ChangeHotPart/PartHoverAlpha)을 물려받지 못해 상태를 직접 든다. }
     FHotTrans: TPartTransition;
     FOpeningSubmenu: Boolean;
@@ -2673,7 +2673,7 @@ end;
 initialization
   GActivePopups := nil;
   GSCPopupTrackFunc := nil;
-  { 플랫폼 폼(Vcl.Base.Forms)도 메뉴·드롭다운이 열린 동안 활성 모양을 유지(TSCForm 의 WMNCActivate 와 같은 가드) }
+  { 플랫폼 폼(Vcl.Base.Forms)도 메뉴·드롭다운이 열린 동안 활성 모양을 유지(TForm 의 WMNCActivate 와 같은 가드) }
   RegisterPopupOpenQuery(MenuOrDropDownOpen);
 
 finalization

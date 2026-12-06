@@ -12,11 +12,11 @@ uses
   System.Classes,
   System.SysUtils,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ComboBox,
   Vcl.DialogFooter,
   Vcl.Edit,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels,
   Vcl.Panel,
   SCPivotTypes;

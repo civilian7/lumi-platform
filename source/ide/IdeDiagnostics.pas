@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Timers,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Timers,
   Net.Json, System.JsonDataObjects, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeDiagnostics = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     { Error Insight: the check after typing stops, one at a time; the errors it found }
     InsightTimer: Vcl.Timers.TTimer;
     InsightRunning: Boolean;
@@ -27,7 +27,7 @@ type
     CheckedDiagnostics: TArray<TDiagnostic>;
     CheckedFrom, CheckedTo: string;
     QuickDiagnostics: TArray<TDiagnostic>;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
       amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
       copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
@@ -91,7 +91,7 @@ begin
     Shell.Diagnostics.ApplyQuickFix(Shell.ActiveEditor, Fix);
 end;
 
-constructor TIdeDiagnostics.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeDiagnostics.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -18,7 +18,7 @@ type
   ///   ILinkable 을 구현하는 데이터모듈. LinkName 은 클래스명에서 'T' 접두어를 뺀 값입니다
   ///   (예: TdmOrder -> dmOrder). 다른 곳에서 TLinkManager.Send('dmOrder', ...) 로 호출.
   /// </summary>
-  TSCDataModule = class(TDataModule, ILinkable)
+  TLinkDataModule = class(TDataModule, ILinkable)
   strict private
     FDispatcher: TLinkDispatcher;
     FGroupName: string;
@@ -44,14 +44,14 @@ type
     property GroupName: string read GetGroupName write SetGroupName;
   end;
 
-  /// <summary>TSCDataModule 또는 그 하위 클래스를 참조하는 형식입니다.</summary>
-  TSCDataModuleClass = class of TSCDataModule;
+  /// <summary>TLinkDataModule 또는 그 하위 클래스를 참조하는 형식입니다.</summary>
+  TLinkDataModuleClass = class of TLinkDataModule;
 
 implementation
 
-{$REGION 'TSCDataModule'}
+{$REGION 'TLinkDataModule'}
 
-constructor TSCDataModule.Create(AOwner: TComponent);
+constructor TLinkDataModule.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -62,7 +62,7 @@ begin
     TLinkManager.Register(Self);
 end;
 
-destructor TSCDataModule.Destroy;
+destructor TLinkDataModule.Destroy;
 begin
   if not (csDesigning in ComponentState) then
     TLinkManager.Unregister(Self);
@@ -72,27 +72,27 @@ begin
   inherited;
 end;
 
-procedure TSCDataModule.AddCommand(const ACommand: string; const AProc: TLinkProc);
+procedure TLinkDataModule.AddCommand(const ACommand: string; const AProc: TLinkProc);
 begin
   FDispatcher.Add(ACommand, AProc);
 end;
 
-procedure TSCDataModule.LinkExecute(const ALink: ILink);
+procedure TLinkDataModule.LinkExecute(const ALink: ILink);
 begin
   FDispatcher.Execute(ALink);
 end;
 
-function TSCDataModule.GetGroupName: string;
+function TLinkDataModule.GetGroupName: string;
 begin
   Result := FGroupName;
 end;
 
-function TSCDataModule.GetLinkName: string;
+function TLinkDataModule.GetLinkName: string;
 begin
   Result := ClassName.Substring(1);
 end;
 
-procedure TSCDataModule.SetGroupName(const AValue: string);
+procedure TLinkDataModule.SetGroupName(const AValue: string);
 begin
   FGroupName := AValue;
 end;

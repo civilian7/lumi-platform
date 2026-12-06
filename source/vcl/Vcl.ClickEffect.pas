@@ -14,7 +14,7 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Direct2D,
   Vcl.GhostWindow,
   Vcl.Color;

@@ -23,13 +23,13 @@ interface
 uses
   System.Classes,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Buttons,
   Vcl.CheckControls,
   Vcl.ComboBox,
   Vcl.DialogFooter,
   Vcl.Edit,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels,
   Vcl.TextEditor.Find;
 {$ENDREGION}
@@ -154,7 +154,7 @@ const
 constructor TEditorFindDialog.CreateFor(AController: TEditorFindController;
   AMode: TFindDialogMode; AOwnsController: Boolean);
 begin
-  { 주의: <b>인자·크기를 먼저 정하고 나서 CreateControls 가 불린다</b>(TSCCustomForm 규약) —
+  { 주의: <b>인자·크기를 먼저 정하고 나서 CreateControls 가 불린다</b>(TCustomForm 규약) —
     그래서 여기서 세운 값을 그쪽이 읽을 수 있다. }
   inherited CreateNew(nil);
 

@@ -14,7 +14,7 @@
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.IOUtils, System.UITypes, Winapi.Windows,
-  Win32.UI.WindowsAndMessaging, Vcl.Forms, Vcl.WinControls, Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls,
+  Win32.UI.WindowsAndMessaging, Vcl.WinForms, Vcl.WinControls, Vcl.Commands, Vcl.Styles, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls,
   Vcl.Base.ExtCtrls, Vcl.Icons, Vcl.Grids, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer, Vcl.IdeServices, Vcl.Clipbrd,
   Vcl.Controls, System.JsonDataObjects, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow, Vcl.Inspector.Editors, Vcl.Inspector.Rtti, Vcl.Lang, Vcl.Bar, Vcl.ActionList, Vcl.Terminal,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Vcl.StatusBar,
@@ -45,10 +45,10 @@ begin
     SetAppStyleText(TFile.ReadAllText(IdeSheet, TEncoding.UTF8), IdeSheet);
   { Delphi's splash: up while the IDE builds itself and opens the project (not in a test run) }
   var Splash: TIdeSplash := nil;
-  var SplashWindow: Vcl.Forms.TForm := nil;
+  var SplashWindow: Vcl.WinForms.TWinForm := nil;
   if not ((ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp')) then
   begin
-    SplashWindow := Vcl.Forms.TForm.CreateNew(nil);
+    SplashWindow := Vcl.WinForms.TWinForm.CreateNew(nil);
     SplashWindow.BorderStyle := bsNone;
     SplashWindow.FormStyle := fsStayOnTop;
     SplashWindow.Position := poScreenCenter;

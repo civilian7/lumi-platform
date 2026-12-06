@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.ListBox,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.ListBox,
   Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -17,7 +17,7 @@ type
   TIdeMessages = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     Errors: TListBox;
     { its rows' diagnostics }
     ErrorRows: TArray<TDiagnostic>;
@@ -25,7 +25,7 @@ type
       its number (the toolchain's msg\errore.msg), read once }
     MessageInfoTree: TTreeView;
     MessageExplanations: TStringList;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     { the Error List: the build's diagnostics, then the quick ones }
     procedure RefillErrors;
@@ -61,7 +61,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeMessages.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeMessages.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

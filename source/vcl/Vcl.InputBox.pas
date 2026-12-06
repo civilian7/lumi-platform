@@ -9,7 +9,7 @@ interface
 uses
   System.SysUtils,
   Vcl.WinControls,
-  Vcl.Forms;
+  Vcl.WinForms;
 {$ENDREGION}
 
 type
@@ -53,7 +53,7 @@ uses
   Vcl.Labels,
   Vcl.Edit,
   Vcl.DialogFooter,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Lang,
   Vcl.Panel,
   Vcl.Themes,

@@ -356,7 +356,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   Vcl.Style,
   Vcl.Svg,
@@ -396,7 +396,7 @@ begin
   FHot := dphNone;
   FPressed := dphNone;
   { 주의: <b>부모 색을 물려받지 않는다.</b> 띄우면 부모가 띄운 창인데 SC 폼의 Color 는
-    테두리 색(window.border)이다 — 그대로 두면 ParentColor 인 내용(TFrame·트리)이 그 색으로
+    테두리 색(window.border)이다 — 그대로 두면 ParentColor 인 내용(TWinFrame·트리)이 그 색으로
     칠해져 판이 회색·투명 구멍처럼 보인다. }
   Color := Theme('bg');
   Width := 200;
@@ -908,7 +908,7 @@ end;
 
 procedure TDockPanel.WMPrintClient(var AMessage: TWMPrintClient);
 begin
-  { 주의: TFrame 같은 VCL 창 내용은 ParentBackground 라, 비주얼 테마가 켜진 앱에서는 바탕을 이 판에
+  { 주의: TWinFrame 같은 VCL 창 내용은 ParentBackground 라, 비주얼 테마가 켜진 앱에서는 바탕을 이 판에
     그려 달라고 한다(DrawThemeParentBackground → WM_PRINTCLIENT). 이 판은 D2D 로 <b>창에</b> 그려
     받은 DC 에는 아무것도 못 그리므로, 자식이 덮지 않은 여백이 칠해지지 않은 채 남아 띄운 창에서
     바탕화면이 비친다. 그 DC 를 제 색으로 칠한다.
@@ -949,7 +949,7 @@ begin
 
     if not Assigned(LControl.Parent) then
     begin
-      Exit((LControl is TCustomForm) or (LControl.ParentWindow <> 0));
+      Exit((LControl is TCustomWinForm) or (LControl.ParentWindow <> 0));
     end;
 
     LControl := LControl.Parent;

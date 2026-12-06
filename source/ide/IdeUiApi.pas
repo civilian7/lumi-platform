@@ -12,7 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Bar;
+  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.Bar;
 {$ENDREGION}
 
 type
@@ -25,7 +25,7 @@ type
   TIdeUiApi = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-    ShellForm: Vcl.Forms.TForm;
+    ShellForm: Vcl.WinForms.TWinForm;
     MenuEntries, ContextEntries: TArray<TUiMenuEntry>;
     ToolButtons: TArray<string>;
     { the context menu opened last: its context, the item it was opened on (a line's text), a file and line }
@@ -33,7 +33,7 @@ type
     MenuContextLine: Integer;
     { commands a plugin said cannot run now; those whose own condition is wrapped (once) }
     Disabled, Wrapped: TStringList;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     destructor Destroy; override;
     procedure RegisterCommands;
     { the shell's: the plugins' items in the main menu (after it is built), on the bar }
@@ -87,7 +87,7 @@ begin
     EmitEvent('panel.itemActivated', ['panel', PanelId, 'index', AIndex, 'text', Items[AIndex].Caption]);
 end;
 
-constructor TIdeUiApi.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeUiApi.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -232,7 +232,7 @@ var
 begin
   GFontsInfoManager := nil;
 
-  // [SC] 원본 2fb8693 — 이 유닛의 finalization 은 Vcl.Forms 의 것보다 먼저 돈다. 그래서 폼에 얹힌 편집기가
+  // [SC] 원본 2fb8693 — 이 유닛의 finalization 은 Vcl.WinForms 의 것보다 먼저 돈다. 그래서 폼에 얹힌 편집기가
   // 아직 살아 있어 RefCount 가 1 이 아니고 잠금도 남아 있다. ReleaseFontsInfo(Assert) 를 거치지 않고 직접
   // 풀며, 뒤늦게 풀리는 편집기는 GFontsInfoManager 가 nil 인 것을 보고 아무것도 만지지 않는다(FontStock).
   if Assigned(FFontsInfo) then

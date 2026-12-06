@@ -25,7 +25,7 @@ uses
   Vcl.Bar,            { TToolBar · TToolItem }
   Vcl.BarContainer,
   Vcl.Buttons,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.HtmlText,       { HtmlTextToPlain — 힌트는 마크업이라 그대로 낼 수 없다 }
   Vcl.ListBox,
   Vcl.Themes;          { cdCompact — 밀도 }
@@ -84,7 +84,7 @@ implementation
 uses
   System.SysUtils,
   System.UITypes,
-  Vcl.Forms,
+  Vcl.WinForms,
   System.CommonStrings,
   Vcl.DialogFooter,
   Vcl.Labels,

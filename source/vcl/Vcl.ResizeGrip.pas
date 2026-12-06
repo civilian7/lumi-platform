@@ -14,7 +14,7 @@ uses
   System.Math,
   System.Types,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Winapi.Messages,
   Winapi.Windows,
   Vcl.Controls,
@@ -654,7 +654,7 @@ end;
 
 procedure TResizeGrip.ShowDragLine(AScreenPos: Integer);
 var
-  LForm: TCustomForm;
+  LForm: TCustomWinForm;
   LRect: TRect;
   LX, LY, LW, LH: Integer;
 begin

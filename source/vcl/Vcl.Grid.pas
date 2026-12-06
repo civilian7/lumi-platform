@@ -17,7 +17,7 @@ uses
   System.UITypes,
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Menus,
   Vcl.StdCtrls,
   Vcl.Clipbrd,

@@ -21,7 +21,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Labels,
   Vcl.Memo,
   Vcl.Buttons,
@@ -90,7 +90,7 @@ implementation
 uses
   System.SysUtils,
   Vcl.WinControls,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.DialogFooter,
   System.Utils,
   Vcl.ControlEvents;

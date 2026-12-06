@@ -10,7 +10,7 @@ unit Vcl.Dialogs;
 interface
 
 uses
-  Winapi.Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, Vcl.Forms, export Vcl.Base.Dialogs;
+  Winapi.Windows, SysUtils, Classes, System.UITypes, Win32.Foundation, Win32.Core.Shell, Vcl.WinForms, export Vcl.Base.Dialogs;
 
 type
   TMsgDlgType = System.UITypes.TMsgDlgType;
@@ -135,7 +135,7 @@ type
 type
   { the form CreateMessageDialog returns: ShowModal shows the message (the
     platform's message box) and returns the button pressed }
-  TMessageForm = class(TCustomForm)
+  TMessageForm = class(TCustomWinForm)
   private
     FMessage: string;
     FDlgType: TMsgDlgType;
@@ -144,9 +144,9 @@ type
     function ShowModal: Integer; override;
   end;
 
-function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons): TForm; overload;
+function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons): TWinForm; overload;
 function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons;
-  DefaultButton: TMsgDlgBtn): TForm; overload;
+  DefaultButton: TMsgDlgBtn): TWinForm; overload;
 
 function MessageDlg(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons; HelpCtx: Longint): Integer; overload;
 function MessageDlg(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons; HelpCtx: Longint;
@@ -191,18 +191,18 @@ begin
   ModalResult := Result;
 end;
 
-function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons): TForm;
+function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons): TWinForm;
 begin
   var Form := TMessageForm.CreateNew(nil);
   Form.FMessage := Msg;
   Form.FDlgType := DlgType;
   Form.FButtons := Buttons;
-  { the caller treats it as a TForm (Delphi's TMessageForm is one): same layout }
-  Result := TForm(Form);
+  { the caller treats it as a TWinForm (Delphi's TMessageForm is one): same layout }
+  Result := TWinForm(Form);
 end;
 
 function CreateMessageDialog(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons;
-  DefaultButton: TMsgDlgBtn): TForm;
+  DefaultButton: TMsgDlgBtn): TWinForm;
 begin
   Result := CreateMessageDialog(Msg, DlgType, Buttons);
 end;

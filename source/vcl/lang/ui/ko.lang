@@ -805,7 +805,7 @@ texteditor.ctx.paste=붙여넣기(&P)
 texteditor.ctx.delete=삭제(&D)
 texteditor.ctx.selectall=모두 선택(&A)
 
-# 환경설정(Vcl.SettingsForm·Vcl.Form)
+# 환경설정(Vcl.SettingsForm·Vcl.Forms)
 settings.title=환경설정
 settings.editor.keymap.press=키 조합을 입력하세요...
 

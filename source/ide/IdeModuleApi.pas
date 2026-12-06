@@ -11,7 +11,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.TextEditor.CodeEditor;
+  System.SysUtils, System.Classes, Vcl.WinForms, Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 
 type
@@ -22,11 +22,11 @@ type
       EventDelay = 100;
     var
       { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
-      ShellForm: Vcl.Forms.TForm;
+      ShellForm: Vcl.WinForms.TWinForm;
       { the files changed and moved in since the last events went, and when the first came }
       ChangedFiles, MovedFiles: TStringList;
       PendingSince: UInt64;
-    constructor Create(AShell: Vcl.Forms.TForm);
+    constructor Create(AShell: Vcl.WinForms.TWinForm);
     destructor Destroy; override;
     procedure RegisterCommands;
     { the editor's OnChange / OnCaretChanged (from the shell's handlers): noted for the next events }
@@ -59,7 +59,7 @@ begin
   Result := TIdeShell(ShellForm);
 end;
 
-constructor TIdeModuleApi.Create(AShell: Vcl.Forms.TForm);
+constructor TIdeModuleApi.Create(AShell: Vcl.WinForms.TWinForm);
 begin
   inherited Create;
   ShellForm := AShell;

@@ -8,7 +8,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils, System.Classes, System.UITypes, System.RegularExpressions, Winapi.Windows, Winapi.Messages,
-  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.Forms, Vcl.WinControls, Vcl.Base.Graphics,
+  Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Graphics,
   Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.Designer, Vcl.Timers, Net.Json, System.JsonDataObjects, Vcl.TreeView, Vcl.Memo, Vcl.ListBox,
   Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Dock.Splitter, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Insight.Outline, Vcl.Tabs,
   Vcl.Inspector, Vcl.Inspector.Editors, Vcl.Inspector.Types, Vcl.Bar, Vcl.Terminal, Vcl.TextEditor.CodeEditor,
@@ -28,7 +28,7 @@ function IsStringListValue(const AText: string): Boolean;
 type
 
   { View > New Edit Window: a window of its own on an open file's text, freed when it is closed }
-  TEditWindow = class(Vcl.Forms.TForm)
+  TEditWindow = class(Vcl.WinForms.TWinForm)
   public
     View: TCodeEditor;
     procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
@@ -144,7 +144,7 @@ type
 
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
   TListChoice = class
-    Dialog: Vcl.Forms.TForm;
+    Dialog: Vcl.WinForms.TWinForm;
     Filter: TEdit;
     List: TListBox;
     Chosen: Integer;
@@ -184,7 +184,7 @@ type
   TInspectorAccess = class(TObjectInspector);
   TTreeAccess = class(TTreeView);
 
-  TIdeShell = class(Vcl.Forms.TForm)
+  TIdeShell = class(Vcl.WinForms.TWinForm)
   public
     { the welcome page: its tab shown, its items filled from the specification and the user's own file, customized }
     StartPage: TIdeStartPage;
@@ -685,7 +685,7 @@ type
     procedure ApplySize(AWidthHow: Integer; AWidth: Single; AHeightHow: Integer; AHeight: Single);
     { the tab stops of a container in their tab order, and that order set }
     function TabStops(AParent: Vcl.Base.Controls.TControl): TArray<Vcl.Base.Controls.TControl>;
-    function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+    function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.WinForms.TWinForm;
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
@@ -700,7 +700,7 @@ type
     { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
-    procedure DialogButtons(ADialog: Vcl.Forms.TForm);
+    procedure DialogButtons(ADialog: Vcl.WinForms.TWinForm);
     { another editor tab: its design shows or hides at once }
     procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
     { an event's handler (AMethodName: the given one, '' the table's or Button1Click): declared in
@@ -752,7 +752,7 @@ type
     function UseRepositoryItem(const ATitle: string): TDesign;
     { Delphi's Configure Palette: every component with a box, the unchecked ones off the palette; AShow False
       (a test) returns the dialog without showing it }
-    function ConfigurePalette(AShow: Boolean = True): Vcl.Forms.TForm;
+    function ConfigurePalette(AShow: Boolean = True): Vcl.WinForms.TWinForm;
     { the main window's place into the options, and back at the start (on a monitor that is there) }
     function WindowPlaceText: string;
     procedure RestoreWindowPlace(const APlace: string);
@@ -910,7 +910,7 @@ function K32EnumProcesses(lpidProcess: PCardinal; cb: Cardinal; out lpcbNeeded: 
 function PascalLiteralText(const AText: string): string;
 function FormValueText(const ALine: string): string;
 function SameDetails(const A, B: TProjectDetails): Boolean;
-function RadioGroupOf(ADialog: Vcl.Forms.TForm; const ACaption: string; const AItems: array of string;
+function RadioGroupOf(ADialog: Vcl.WinForms.TWinForm; const ACaption: string; const AItems: array of string;
   ALeft, AWidth: Integer): TRadioGroup;
 function TextFix(const ATitle: string; ALine0, AFrom, ATo: Integer; const AText: string): TEditorMarkerFix;
 function IsSelfAssignment(const AStatement: string): Boolean;
@@ -5447,9 +5447,9 @@ begin
   MarkdownPopup.Popup(At.X, At.Y);
 end;
 
-function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.WinForms.TWinForm;
 begin
-  Result := Vcl.Forms.TForm.CreateNew(Self);
+  Result := Vcl.WinForms.TWinForm.CreateNew(Self);
   { a menu item's '...' is not the dialog's title }
   Result.Caption := ACaption.TrimRight(['.']).Trim;
   Result.BorderStyle := bsDialog;
@@ -5458,7 +5458,7 @@ begin
 end;
 
 { OK and Cancel at the bottom right (Delphi's dialogs) }
-procedure TIdeShell.DialogButtons(ADialog: Vcl.Forms.TForm);
+procedure TIdeShell.DialogButtons(ADialog: Vcl.WinForms.TWinForm);
 begin
   var Bar := TPanel.Create(ADialog);
   Bar.Parent := ADialog;
@@ -5497,7 +5497,7 @@ begin
   Result := Holder.Click;
 end;
 
-function RadioGroupOf(ADialog: Vcl.Forms.TForm; const ACaption: string; const AItems: array of string;
+function RadioGroupOf(ADialog: Vcl.WinForms.TWinForm; const ACaption: string; const AItems: array of string;
   ALeft, AWidth: Integer): TRadioGroup;
 begin
   Result := TRadioGroup.Create(ADialog);
@@ -8334,7 +8334,7 @@ begin
   Shell.Settings.SaveOptions;
 end;
 
-function TIdeShell.ConfigurePalette(AShow: Boolean): Vcl.Forms.TForm;
+function TIdeShell.ConfigurePalette(AShow: Boolean): Vcl.WinForms.TWinForm;
 begin
   var Dialog := ModalDialog(PlainCaption(SRes(@SMenuConfigurePalette)), 320, 440);
   var Classes := Palette.AllClasses;
@@ -11783,7 +11783,7 @@ begin
   var Choice := TListChoice.Create;
   try
     Choice.Chosen := -1;
-    Choice.Dialog := Vcl.Forms.TForm.CreateNew(Self);
+    Choice.Dialog := Vcl.WinForms.TWinForm.CreateNew(Self);
     Choice.Dialog.Caption := ACaption;
     Choice.Dialog.Position := poOwnerFormCenter;
     Choice.Dialog.SetBounds(0, 0, 360, 420);

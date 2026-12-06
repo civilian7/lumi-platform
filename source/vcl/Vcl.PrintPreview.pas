@@ -32,11 +32,11 @@ uses
   Winapi.D2D1,      { ID2D1Bitmap — 구운 페이지를 GPU 에 한 번만 올려 두고 다시 쓴다 }
   Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.ExtCtrls,
   Vcl.Controls,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
   Vcl.Bar,
-  Vcl.Form,
+  Vcl.Forms,
   Vcl.Direct2D,       { TD2DCanvas — 종이 그림자를 직접 그린다 }
   Vcl.Printers,
   Vcl.Panel,
@@ -157,7 +157,7 @@ type
   end;
 
   /// <summary>공용 인쇄 미리보기 창.</summary>
-  TPrintPreviewForm = class(TSCForm)
+  TPrintPreviewForm = class(TForm)
   private
     FDoc: IPrintable;
     FOptions: TPrintOptions;
@@ -1247,17 +1247,17 @@ begin
     으로 심는 속성이라, 미리보기가 주 창 클라이언트 안에 박혀 테두리도 상태표시줄도 없이
     잘린 채 뜬다(이 자리에서 그렇게 깨졌다). 모달 대화상자에서 "부모" 는
     <b>소유자</b>를 뜻하고, VCL 에서 그것은 <c>PopupParent</c> 다.
-    주의: 핸들을 폼으로 되짚는다 — 컴포넌트 인자를 <c>TCustomForm</c> 으로 받으면 셸이 폼을
+    주의: 핸들을 폼으로 되짚는다 — 컴포넌트 인자를 <c>TCustomWinForm</c> 으로 받으면 셸이 폼을
     들고 있어야 하지만, 핸들은 어디서든 얻을 수 있다. 되짚지 못하는 창(다른 프로세스·
     비 VCL)은 <b>그냥 둔다</b> — 소유자를 못 걸어 Z-순서만 아쉬울 뿐, 창은 정상으로 뜬다. }
   if FPlacement.ParentHandle <> 0 then
   begin
     var LOwner := FindControl(FPlacement.ParentHandle);
 
-    if LOwner is TCustomForm then
+    if LOwner is TCustomWinForm then
     begin
       PopupMode := pmExplicit;
-      PopupParent := TCustomForm(LOwner);
+      PopupParent := TCustomWinForm(LOwner);
     end;
   end;
 

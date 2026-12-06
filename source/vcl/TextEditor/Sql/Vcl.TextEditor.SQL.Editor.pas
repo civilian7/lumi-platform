@@ -10,7 +10,7 @@ uses
   System.Generics.Collections,
   System.UITypes,
   Winapi.Windows,
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Graphics,
   System.Log,
   Vcl.TextEditor,

@@ -15,7 +15,7 @@ uses
   Winapi.Messages,   { TWMKey — 전역 단축키 훅 시그니처 }
   Vcl.ActnList,
   Vcl.WinControls,      { KeyDataToShiftState }
-  Vcl.Forms,
+  Vcl.WinForms,
   Vcl.Menus,
   System.Async,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }
   Vcl.ControlEvents,  { TNotifyProc — 호출자를 받는 실행 본문 }
@@ -43,7 +43,7 @@ type
   ///   덮어쓸 수 있어야 하기 때문이다. 폼별에 없으면 전역
   ///   (<see cref="TCommandManager.Instance"/>)에서 찾는다.
   ///   <para>이 인터페이스를 여기(Vcl.Command)에 두는 이유는 순환 참조 방지다 —
-  ///   Vcl.Form 이 Vcl.Command 를 쓰므로 그 반대 방향 참조를 만들 수 없다.</para>
+  ///   Vcl.Forms 이 Vcl.Command 를 쓰므로 그 반대 방향 참조를 만들 수 없다.</para>
   /// </remarks>
   ICommandScope = interface
     ['{7B2A1C64-9E3D-4F58-8A11-5C0D2E7F4B93}']
@@ -351,7 +351,7 @@ type
     ///   여기서 직접 디스패치한다.
     /// </summary>
     /// <remarks>
-    ///   주의: VCL 은 활성 폼이 <b>소유한</b> ActionList 만 훑는다(<c>TCustomForm.IsShortCut</c>).
+    ///   주의: VCL 은 활성 폼이 <b>소유한</b> ActionList 만 훑는다(<c>TCustomWinForm.IsShortCut</c>).
     ///   폼 스코프 매니저의 ActionList 는 폼이 소유하므로 정상 동작하지만, 전역 스코프의
     ///   ActionList 는 소유자가 없어 <b>어느 폼의 목록에도 들어가지 않는다</b> — 그래서
     ///   전역 명령의 단축키는 지금까지 아예 도달하지 않았다.
@@ -1389,7 +1389,7 @@ begin
     맡기던 코드를 그대로 두면 전역 매니저에서 누수가 된다. }
   { 주의: 디자인타임(폼 디자이너)에서는 폼이 소유하지 않게 한다. 폼은 <b>소유한 컴포넌트를 전부 DFM 에 쓰므로</b>, 이름 없는
     ActionList 가 「object TActionList end」로 저장되고 IDE 가 uses 에 System.Actions·Vcl.ActnList 를 넣는다
-    (SC 폼을 디자이너에서 열기만 해도). 런타임에는 폼이 소유해야 한다(TCustomForm.IsShortCut 이
+    (SC 폼을 디자이너에서 열기만 해도). 런타임에는 폼이 소유해야 한다(TCustomWinForm.IsShortCut 이
     폼이 소유한 ActionList 로 단축키를 찾는다). }
   FListOwner := AOwner;
   if Assigned(AOwner) and (csDesigning in AOwner.ComponentState) then

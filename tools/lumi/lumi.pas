@@ -54,9 +54,10 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
-    (an application's too); vcllottie Lottie (sc_thorvg.dll); the IDE adds vclx (source\ide\vclx) }
-  PlatformPackages: array[0..14] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
-    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'testing');
+    (an application's too); vcllottie Lottie (sc_thorvg.dll); vclx docking, the inspector, viewers (an
+    application's too) }
+  PlatformPackages: array[0..15] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+    'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclx', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclvcl');
@@ -1326,7 +1327,7 @@ begin
   var Contained: TStringArray := PackageUnits(PlatformDir + 'source\vcl\vcl.dpk') +
     PackageUnits(PlatformDir + 'source\vcl\vclctrls.dpk') + PackageUnits(PlatformDir + 'source\vcl\vclgrid.dpk') +
     PackageUnits(PlatformDir + 'source\vcl\vcldb.dpk') + PackageUnits(PlatformDir + 'source\vcl\vcllottie.dpk') +
-    EditorUnits;
+    PackageUnits(PlatformDir + 'source\vcl\vclx.dpk') + EditorUnits;
   var Driver := LibDir + 'controls_all.pas';
   with TStringList.Create do
   try
@@ -1368,6 +1369,9 @@ begin
   if Result then
     Result := Compile(PlatformDir + 'source\vcl\vcllottie.dpk', ['-WB14C000000'] + Profile, LibDir, LibDir, Paths,
       False);
+  { the rest of the components (docking, the inspector, viewers, dialogs ...): the IDE's and an application's }
+  if Result then
+    Result := Compile(PlatformDir + 'source\vcl\vclx.dpk', ['-WB150000000'] + Profile, LibDir, LibDir, Paths, False);
   DeleteFile(Driver);
 end;
 
@@ -1397,7 +1401,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then

@@ -1,6 +1,6 @@
 package vclx;
 
-{ The components the IDE adds (see vcl.dpk): docking, the inspector, viewers ... - never an application's. }
+{ The rest of the components (see vcl.dpk): docking, the inspector, viewers, dialogs ... - the IDE's and an application's. }
 
 {$I package.inc}
 

@@ -3,8 +3,8 @@ param(
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
   [string]$Out,
-  # lumiStudio on run-time packages: the IDE's component packages (source\ide\vclx, vcleditor) and idectrls (source\ide\controls) built
-  # first, the program on them and the platform's (lumi lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*,
+  # lumiStudio on run-time packages: the IDE's own controls (idectrls, source\ide\controls) built
+  # first, the program on them and the platform's (lumi lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vclx,
   # which applications link too); bin gets the .fpl files
   [switch]$Packages,
   # the program's hints shown too (with -Packages): a unit of its uses not used (5023) ...
@@ -68,7 +68,6 @@ if ($Packages) {
     # (lumi lib) and their sources beside the IDE's below - found first, they would be compiled again here
     @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
-    @{ Name = 'vclx'; File = 'source\ide\vclx\vclx.dpk'; Base = '150000000' },
     @{ Name = 'idectrls'; File = 'source\ide\controls\idectrls.dpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)

@@ -93,7 +93,7 @@
   // and none that the RTL or the platform declares (scanned each run): Types.TPointF, Vcl.Graphics.TBitmap, ...
   "delphiSkipScan": [ "source/rtl/sys", "source/rtl/common", "source/rtl/win/System.Internal.SharedTypes.pas", "source/rtl/data",
     "source/vcl", "source/system", "source/net", "source/data", "source/dbrtl",
-    "source/ide/controls", "source/ide/vclx" ],
+    "source/ide/controls" ],
   "delphiKeep": [ "PSecurityAttributes", "TSecurityAttributes" ],
   // Delphi's names from C structure tags, which no rule gives: stem -> structure (T and P names)
   "delphiNames": { "DeviceModeW": "DEVMODEW", "DeviceMode": "DEVMODEW" },

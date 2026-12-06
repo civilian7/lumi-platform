@@ -32,10 +32,11 @@ uses
 const
   /// <summary>셸이 AppBar 알림(ABN_*)을 실어 보내는 콜백 메시지.</summary>
   /// <remarks>
-  ///   주의: <c>Vcl.Forms</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
-  ///   AppBar 폼은 <c>TFramelessForm</c> 파생이라 두 메시지를 <b>같은 창</b>이 받는다.
+  ///   주의: AppBar 폼은 <c>TFramelessForm</c> 파생이라 플랫폼의 메시지(WM_APP+1..15, Vcl.Base.Controls)와
+  ///   <c>Vcl.Forms</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+41)을 <b>같은 창</b>이 받는다 — 그것들과 겹치지 않게 둔다
+  ///   (WM_APP+2 였을 때 플랫폼의 WM_UI_CALL 과 겹쳤다).
   /// </remarks>
-  SC_WM_APPBAR = WM_APP + 2;
+  SC_WM_APPBAR = WM_APP + 42;
 
   /// <summary>모니터를 지정해 자동 숨김 막대를 등록/조회한다.</summary>
   /// <remarks>

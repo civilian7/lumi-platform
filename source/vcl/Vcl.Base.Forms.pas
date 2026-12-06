@@ -552,6 +552,9 @@ begin
   Result := Assigned(Application) and Application.Unattended and IsInputMessage(AMsg) and FromDevice;
   if Result then
     Inc(Application.FIgnoredInput);
+  if ((AMsg = WM_LBUTTONDOWN) or (AMsg = WM_LBUTTONUP)) and InputTracing then
+    InputTrace('form: unattended=' + BoolToStr(Assigned(Application) and Application.Unattended, True) +
+      ' from device=' + BoolToStr(FromDevice, True) + ' dropped=' + BoolToStr(Result, True));
 end;
 
 const

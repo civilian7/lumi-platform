@@ -43,7 +43,8 @@ const
   /// <summary>
   ///   DoStartUp 호출을 위한 내부 메시지
   /// </summary>
-  SC_WM_STARTUP = WM_APP + 1;
+  { not WM_APP + 1 .. 15: the platform's (Vcl.Base.Controls.WM_UI_PAINT) }
+  SC_WM_STARTUP = WM_APP + 41;
   /// <summary>
   ///   모니터 배치가 바뀐 <b>뒤</b> 창이 화면 안에 있는지 다시 보게 하는 내부 메시지
   ///   (<see cref="TCustomForm.EnsureOnScreen"/>).

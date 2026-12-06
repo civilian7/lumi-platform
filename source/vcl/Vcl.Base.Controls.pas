@@ -371,6 +371,10 @@ type
   end;
 
 const
+  { the platform's own window messages: WM_APP + 1 .. WM_APP + 15 (WM_UI_PAINT here, WM_UI_CALL and WM_UI_SYNC in
+    Vcl.Base.Forms). A library's message to a control's or form's window takes another number - one of these
+    taken by a handler of its own never reaches the platform (SC's start-up message on WM_APP + 1 swallowed every
+    repaint of an SC form: a dialog's list chose a row and never showed it) }
   WM_UI_PAINT = WM_APP + 1;
 
   crDefault = TCursor(0); crNone = TCursor(-1); crArrow = TCursor(-2); crCross = TCursor(-3);
@@ -401,6 +405,10 @@ var
   { CSS transitions end at once (a test run, which reads colours right after a change: Application.Unattended
     sets it; the system's reduced motion could too) }
   ReduceMotion: Boolean = False;
+
+{ LUMI_INPUT_TRACE=<file>: the mouse presses and releases windows get, and where they go, appended to the file }
+procedure InputTrace(const ALine: string);
+function InputTracing: Boolean;
 
 implementation
 
@@ -1734,6 +1742,50 @@ begin
   end;
 end;
 
+{ LUMI_INPUT_TRACE=<file>: every mouse press and release a window gets, and where it goes, appended to the file
+  (a click that does nothing on one machine and works on another: what the window saw) }
+var
+  GInputTrace: string = '';
+  GInputTraceRead: Boolean = False;
+
+procedure InputTrace(const ALine: string);
+begin
+  if not GInputTraceRead then
+  begin
+    GInputTrace := GetEnvironmentVariable('LUMI_INPUT_TRACE');
+    GInputTraceRead := True;
+  end;
+  if GInputTrace = '' then
+    Exit;
+  { never in the way of the input it records: a failure to write ends the trace }
+  try
+    var Stream: TFileStream;
+    if FileExists(GInputTrace) then
+    begin
+      Stream := TFileStream.Create(GInputTrace, fmOpenWrite or fmShareDenyNone);
+      Stream.Seek(0, soEnd);
+    end
+    else
+      Stream := TFileStream.Create(GInputTrace, fmCreate);
+    try
+      var Bytes := TEncoding.UTF8.GetBytes(FormatDateTime('hh:nn:ss.zzz', Now) + ' ' + ALine + sLineBreak);
+      if Length(Bytes) > 0 then
+        Stream.WriteBuffer(Bytes[0], Length(Bytes));
+    finally
+      Stream.Free;
+    end;
+  except
+    GInputTrace := '';
+  end;
+end;
+
+function InputTracing: Boolean;
+begin
+  if not GInputTraceRead then
+    InputTrace('trace on');
+  Result := GInputTrace <> '';
+end;
+
 function TWinControl.WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT;
 
   function MouseX: Single;
@@ -1771,10 +1823,18 @@ var
 begin
   AHandled := True;
   Result := 0;
+  if ((AMsg = WM_LBUTTONDOWN) or (AMsg = WM_LBUTTONUP)) and InputTracing then
+    InputTrace((if AMsg = WM_LBUTTONDOWN then 'down ' else 'up ') + ClassName + '(' + Name + ') x=' +
+      IntToStr(SmallInt(LoWord(ALParam))) + ' y=' + IntToStr(SmallInt(HiWord(ALParam))) + ' capture=' +
+      (if Assigned(FCapture) then FCapture.ClassName + '(' + FCapture.Name + ')' else '-') + ' wincapture=' +
+      IntToHex(NativeUInt(GetCapture), 1) + ' self=' + IntToHex(NativeUInt(FHandle), 1) + ' designer=' +
+      BoolToStr(Assigned(FDesigner), True));
   if Assigned(FDesigner) and (((AMsg >= WM_MOUSEFIRST) and (AMsg <= WM_MOUSELAST)) or
     ((AMsg >= WM_KEYFIRST) and (AMsg <= WM_KEYLAST)) or (AMsg = WM_SETCURSOR)) and
     FDesigner.IsDesignMsg(Self, AMsg, AWParam, ALParam) then
   begin
+    if ((AMsg = WM_LBUTTONDOWN) or (AMsg = WM_LBUTTONUP)) and InputTracing then
+      InputTrace('  taken by its designer');
     { the designer set the cursor: stop there }
     if AMsg = WM_SETCURSOR then
       Result := 1;
@@ -1783,7 +1843,11 @@ begin
   { a form designed inside this window (no window of its own): its designer gets the mouse over it, the cursor,
     the wheel and the keys while it has the focus - as the form's own window had them, at its place }
   if DesignSurfaceMessage(AMsg, AWParam, ALParam, Result) then
+  begin
+    if ((AMsg = WM_LBUTTONDOWN) or (AMsg = WM_LBUTTONUP)) and InputTracing then
+      InputTrace('  taken by a design surface');
     Exit;
+  end;
   if (AMsg = WM_GETOBJECT) and Assigned(AutomationGetObject) and AutomationGetObject(Self, AWParam, ALParam, Result) then
     Exit;
   case AMsg of
@@ -1843,8 +1907,15 @@ begin
         { a press outside an overlay that closes then (a drop-down) only closes it: the control under it does
           not get it - pressing the combo box's button again closes the list, it does not open it anew }
         if not Assigned(FCapture) and OverlayPressedOutside(MouseX, MouseY) then
+        begin
+          if InputTracing then
+            InputTrace('  closed an overlay only');
           Exit;
+        end;
         C := Target(MouseX, MouseY, LX, LY);
+        if InputTracing then
+          InputTrace('  target ' + C.ClassName + '(' + C.Name + ') enabled=' + BoolToStr(C.FEnabled, True) + ' at ' +
+            IntToStr(Round(LX)) + ',' + IntToStr(Round(LY)));
         if C.FEnabled then
         begin
           if (Button = mbLeft) and C.CanFocus then C.SetFocus;

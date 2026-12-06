@@ -32,11 +32,12 @@ resourcestring
   STerminalSessionStartFailed = '터미널 세션 시작 실패: ';
 
 const
-  WM_RATA_RENDER = WM_APP + 1;
-  WM_RATA_EXIT   = WM_APP + 2;
-  WM_RATA_TITLE  = WM_APP + 3;
-  WM_RATA_BELL   = WM_APP + 4;
-  WM_RATA_CLIP   = WM_APP + 5;
+  { the shell's callbacks to the terminal's window: not WM_APP + 1 .. 15, the platform's (Vcl.Base.Controls) }
+  WM_RATA_RENDER = WM_APP + $7A1;
+  WM_RATA_EXIT   = WM_APP + $7A2;
+  WM_RATA_TITLE  = WM_APP + $7A3;
+  WM_RATA_BELL   = WM_APP + $7A4;
+  WM_RATA_CLIP   = WM_APP + $7A5;
 
 type
   /// <summary>터미널 오류(DLL 로드 실패, 세션 생성/시작 실패 등).</summary>

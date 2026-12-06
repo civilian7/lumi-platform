@@ -60,7 +60,9 @@ type
     function ProjectDataSources: TArray<TDataSource>;
     { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
       units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
-    function DeploymentFiles(const AProgram: string): TArray<string>;
+    { ALoaded: the modules of bin the program loads while it runs (LoadPackage: the IDE's dcl*.fpl), followed as
+      its imports are }
+    function DeploymentFiles(const AProgram: string; const ALoaded: TArray<string> = nil): TArray<string>;
     { Project > Languages (Delphi's resource DLLs, here Vcl.Lang's language files): the resource strings of the
       project's units' interfaces; the languages in data\lang\<code>; adding one writes its file (each string
       with the text compiled in, for the translator) and ProjectLanguages.pas, which registers the strings
@@ -1454,7 +1456,7 @@ begin
   end;
 end;
 
-function TIdeProject.DeploymentFiles(const AProgram: string): TArray<string>;
+function TIdeProject.DeploymentFiles(const AProgram: string; const ALoaded: TArray<string>): TArray<string>;
 begin
   Result := nil;
   if not FileExists(AProgram) then
@@ -1479,7 +1481,23 @@ begin
     { the modules it imports from bin, theirs after them; a native library a module names in its code
       (loaded when needed, sc_http.dll) }
     var Natives := TDirectory.GetFiles(Bin, '*.dll');
+    { the program and the modules beside it (a package of its own folder imports from bin too), and the ones it
+      loads while it runs }
     var Queue: TArray<string> := [AProgram];
+    for var FileName in Result do
+      if (SameText(ExtractFileExt(FileName), '.fpl') or SameText(ExtractFileExt(FileName), '.dll')) and
+        SameText(ExtractFilePath(FileName), OwnFolder) then
+        Queue := Queue + [FileName];
+    for var Loaded in ALoaded do
+    begin
+      var Name := ExtractFileName(Loaded);
+      if (Seen.IndexOf(Name) < 0) and FileExists(Bin + Name) then
+      begin
+        Seen.Add(Name);
+        Result := Result + [Bin + Name];
+        Queue := Queue + [Bin + Name];
+      end;
+    end;
     while Length(Queue) > 0 do
     begin
       var Module := Queue[0];

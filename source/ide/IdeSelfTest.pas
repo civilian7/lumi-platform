@@ -2419,10 +2419,17 @@ begin
       FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
       FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
     { Project > Deployment: what the IDE itself needs (it is a program on packages too) - its packages and
-      theirs, the native library its HTTP client loads }
+      theirs, the design packages it loads at the start (bin's dcl*.fpl: dclvclx brings vclx), the native library
+      its HTTP client loads }
     var IdeNeeds := '';
     try
-      for var Needed in Shell.ProjectArea.DeploymentFiles(ParamStr(0)) do
+      var DesignPackages: TArray<string> := nil;
+      var LumiBin := ExtractFilePath(GetEnvironmentVariable('LUMI'));
+      if LumiBin = '' then
+        LumiBin := 'E:\ide\platform\bin\';
+      if TDirectory.Exists(LumiBin) then
+        DesignPackages := TDirectory.GetFiles(LumiBin, 'dcl*.fpl');
+      for var Needed in Shell.ProjectArea.DeploymentFiles(ParamStr(0), DesignPackages) do
         IdeNeeds := IdeNeeds + ExtractFileName(Needed) + ' ';
     except
       on E: Exception do

@@ -16,7 +16,7 @@ uses
   System.Generics.Collections,
   Winapi.Messages,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.ExtCtrls,
   Vcl.Direct2D,   // TD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
@@ -291,7 +291,7 @@ implementation
 uses
   System.Math,
   Winapi.ShellAPI,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Style,
   Vcl.Svg,
   Vcl.UIAProvider,

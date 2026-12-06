@@ -19,7 +19,7 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.AppEvnts;
 {$ENDREGION}
@@ -140,7 +140,7 @@ type
     /// <param name="AScreenPos">화면 좌표.</param>
     /// <returns>찾은 컨트롤. 없으면 <c>nil</c>.</returns>
     /// <remarks>
-    ///   주의: <c>TLabel</c>·<c>TSpeedButton</c> 같은 <c>TGraphicControl</c> 은 <b>윈도우 핸들이
+    ///   주의: <c>TLabel</c>·<c>TSpeedButton</c> 같은 <c>TCustomWinControl</c> 은 <b>윈도우 핸들이
     ///   없어</b> <c>FindVCLWindow</c> 가 잡지 못하고 부모 패널을 돌려준다. 그래서 한 단계 더
     ///   파고들어(<c>ControlAtPos</c>) 실제로 눌린 것을 찾는다 — 이게 없으면 라벨을 클릭해도
     ///   늘 패널의 도움말이 나온다.
@@ -244,7 +244,7 @@ begin
   { 주의: dmDesktop 이 아니면 좌표를 빼앗긴다 — TCustomForm.SetVisible 은 Visible := True 에서
     무조건 SetWindowToMonitor 를 부르고, 기본값 dmActiveForm 은 팝업을 <b>활성 폼의 모니터</b>로
     상대 오프셋만큼 옮긴다. 아래 ShowAt 이 커서 좌표로 애써 계산한 자리가 통째로 무효가 된다
-    (폼이 두 모니터에 걸쳐 있을 때 실제로 터진다). 옛 THintWindow 경로에는 없던 위험이다. }
+    (폼이 두 모니터에 걸쳐 있을 때 실제로 터진다). 옛 TCustomHintWindow 경로에는 없던 위험이다. }
   DefaultMonitor := dmDesktop;
 
   { 뷰어만 놓으면 흰 배경 위에서 팝업 경계가 안 보인다 — 폼 배경을 테두리색으로
@@ -263,7 +263,7 @@ begin
   inherited;
 
   { 주의: 활성화하지 않는다 — 편집칸에 커서를 둔 채 Ctrl+F1 으로 열어도 그 칸이 포커스를
-    잃으면 안 된다. 옛 THintWindow.ActivateHint 도 SWP_NOACTIVATE 였다(Vcl.HintWindow.pas).
+    잃으면 안 된다. 옛 TCustomHintWindow.ActivateHint 도 SWP_NOACTIVATE 였다(Vcl.HintWindow.pas).
     알트탭·작업표시줄에도 나타나지 않는다 — 클릭 한 번에 나타났다 사라지는 보조 창이다. }
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
 end;

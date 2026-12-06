@@ -10,9 +10,9 @@ program PilotDemo11;
                            IDE window into the file and quits }
 
 uses
-  SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.Controls,
+  SysUtils, Classes, Rtti, Winapi.Windows, Vcl.Forms, Vcl.WinControls,
   Vcl.Base.Forms, Vcl.Base.Controls, Vcl.Base.StdCtrls, Vcl.FormFile, Vcl.Designer,
-  Vcl.ControlBase, Vcl.Edit, Vcl.Inspector, Vcl.Inspector.Types;
+  Vcl.Controls, Vcl.Edit, Vcl.Inspector, Vcl.Inspector.Types;
 
 const
   BaseText =

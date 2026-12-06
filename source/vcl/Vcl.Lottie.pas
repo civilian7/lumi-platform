@@ -16,8 +16,8 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider;
 {$ENDREGION}

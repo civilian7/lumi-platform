@@ -13,9 +13,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Container,
   Vcl.Direct2D,
   Vcl.Themes,
@@ -598,7 +598,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 칸 경계선 안에 컨트롤 테두리가 또 있으면 선이 두 겹으로 보인다. 칸에 들어간
-    ///   <see cref="Vcl.ControlBase.TBorderedControl"/> 파생의 <c>Border.Visible</c> 을 끈다.
+    ///   <see cref="Vcl.Controls.TBorderedControl"/> 파생의 <c>Border.Visible</c> 을 끈다.
     ///   <para>주의: <b>디자인타임에는 건드리지 않는다</b> — 자식의 프로퍼티를 바꾸면 그 값이
     ///   <c>.dfm</c> 에 저장돼, 나중에 이 옵션을 꺼도 테두리가 돌아오지 않는다.</para>
     /// </remarks>

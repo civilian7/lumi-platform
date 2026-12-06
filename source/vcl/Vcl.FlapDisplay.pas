@@ -12,9 +12,9 @@ uses
   System.UITypes,
   System.Classes,
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 표시 글자 갱신 훅 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.PropertyTypes,
   Vcl.UIAProvider,
@@ -111,7 +111,7 @@ type
   ///   시퀀스를 따라 중간 문자를 연속으로 굴려 넘긴다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TFlapDisplay = class(TSCCustomControl, IAccessibleControl)
+  TFlapDisplay = class(TCustomControl, IAccessibleControl)
   private
     FAutoClock: Boolean;
     FColors: TFlapColors;

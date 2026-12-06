@@ -18,9 +18,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Container,
   Vcl.Items,
   Vcl.UIAProvider,
@@ -156,7 +156,7 @@ type
     /// <param name="AValue">표시할 글자(그룹 제목).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다
     ///   (<c>TGroupBox</c> 가 같은 까닭으로 같은 재정의를 가지고 있다).
     ///   파생 <c>TRadioGroup</c>·<c>TCheckGroup</c> 이 이것을 상속한다.

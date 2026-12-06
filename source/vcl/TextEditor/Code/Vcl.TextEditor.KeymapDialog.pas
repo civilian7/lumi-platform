@@ -15,7 +15,7 @@ interface
 uses
   System.Classes,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Form,
   Vcl.DialogFooter,

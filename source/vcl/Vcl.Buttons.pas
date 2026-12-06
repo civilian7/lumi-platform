@@ -15,11 +15,11 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.ActnList,     { TCustomAction — ActionChange 재정의 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Forms,
   Vcl.AnimTypes,      { SCLerpSingle — 상태 전환에서 오버레이 세기를 섞는다 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Bar,
   Vcl.Style,
@@ -31,13 +31,13 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>무포커스 플랫 버튼 공통 베이스(TSCCustomControl 기반 — HWND 보유).
+  /// <summary>무포커스 플랫 버튼 공통 베이스(TCustomControl 기반 — HWND 보유).
   ///   상태(Hot/Pressed)·마우스·클릭 디스패치를 제공. 파생이 Paint 로 렌더.
   ///   <para>HWND 를 갖는 이유: 그래픽 컨트롤(HWND 없음)은 WM_GETOBJECT 를 받을 수 없어
   ///   UI Automation 트리에 아예 나타나지 않았다. 윈도우드로 전환하고 <see cref="IAccessibleControl"/>
   ///   를 구현해 버튼(urButton + Invoke 패턴)으로 노출한다. TabStop 은 기본 False 를 유지하므로
   ///   클릭해도 포커스를 빼앗지 않는다(무포커스 동작 유지).</para></summary>
-  TFlatButton = class(TSCCustomControl, IAccessibleControl)
+  TFlatButton = class(TCustomControl, IAccessibleControl)
   private
     FHot: Boolean;
     FImageIndex: Integer;
@@ -120,9 +120,9 @@ type
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
   end;
 
-  /// <summary>포커스 가능 버튼 공통 베이스(TSCCustomControl 기반, TabStop).
+  /// <summary>포커스 가능 버튼 공통 베이스(TCustomControl 기반, TabStop).
   ///   상태·마우스·클릭 디스패치 제공. 파생이 Paint 로 렌더.</summary>
-  TButtonControl = class(TSCCustomControl)
+  TButtonControl = class(TCustomControl)
   private
     FHot: Boolean;
     FPressed: Boolean;
@@ -196,7 +196,7 @@ type
   );
 
   /// <summary>
-  ///   테마 적용 버튼. TSCCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
+  ///   테마 적용 버튼. TCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
   TButton = class(TButtonControl, IAccessibleControl, IUIAAccessKey)
@@ -847,7 +847,7 @@ type
   ///   쓴다 — <b>새 코드에는 그쪽을 권한다</b>(모드가 상위 집합이다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSegmentedButton = class(TSCCustomControl, IAccessibleControl)
+  TSegmentedButton = class(TCustomControl, IAccessibleControl)
   private
     FApplyingSize: Boolean;
     FImages: TSCImageList;
@@ -949,7 +949,7 @@ type
   ///   자동 배치됩니다(대상과 같은 <c>Parent</c> 여야 합니다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBadge = class(TSCCustomControl, IAccessibleControl)
+  TBadge = class(TCustomControl, IAccessibleControl)
   private
     FApplyingSize: Boolean;
     FAttachCorner: TBadgeCorner;
@@ -990,7 +990,7 @@ type
     /// <param name="AValue">표시할 글자.</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
@@ -3360,7 +3360,7 @@ begin
 
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다.
     주의: <c>Parent.Brush.Color</c> 가 아니라 <c>ParentBgColor</c> 다 — 부모가 <c>Color</c> 를 놔둔 채
-    테마색을 칠하면 그 둘이 달라 귀퉁이만 엉뚱한 색이 된다(Vcl.ControlBase 의 PaintedBgColor 주석). }
+    테마색을 칠하면 그 둘이 달라 귀퉁이만 엉뚱한 색이 된다(Vcl.Controls 의 PaintedBgColor 주석). }
   LD.Clear(ParentBgColor);
 
   { 상태 산정 — 비활성 > 일반 }
@@ -3740,7 +3740,7 @@ begin
   TabStop := True;
   FImageIndex := -1;
 
-  { 주의: 디자이너 초기 크기. 베이스(TSCCustomControl)는 크기를 정하지 않으므로 여기서 주지
+  { 주의: 디자이너 초기 크기. 베이스(TCustomControl)는 크기를 정하지 않으므로 여기서 주지
     않으면 폼에 떨어뜨렸을 때 0x0 이 되어 <b>보이지도 잡히지도 않는다</b>.
     같은 유닛의 다른 버튼들과 같은 계열로 맞춘다. }
   Width := 80;
@@ -4797,7 +4797,7 @@ end;
 
 procedure TButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
-  { 주의: <b>포커스 이동은 베이스가 이미 한다</b> — <c>TSCCustomControl.MouseDown</c> 이
+  { 주의: <b>포커스 이동은 베이스가 이미 한다</b> — <c>TCustomControl.MouseDown</c> 이
     <c>TabStop</c> 인 컨트롤에만 준다("툴바 플랫버튼·팝업 콘텐츠(TabStop=False)는 제외돼
     포커스를 빼앗지 않는다"). 여기서 <b><c>TabStop</c> 을 보지 않고 한 번 더</b> 부르면
     그 규약이 <b>이 클래스에서만 깨진다</b> — <c>TabStop := False</c> 로 세워도 클릭하면

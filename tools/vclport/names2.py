@@ -1,7 +1,7 @@
 r"""Step 1, the rest (2026-12-05, "vcl 폴더내의 파일들이 sc*로 시작함. 유닛명 모두 변경해"): every unit still named
 SC* or UI.* gets its own name now - the merges (merge_units.py) come later, by these names.
 
-- SCPlatformControls, Forms, StdCtrls, ExtCtrls are what Vcl.Controls ... were (the compiler's -Ua aliases): those
+- SCPlatformControls, Forms, StdCtrls, ExtCtrls are what Vcl.WinControls ... were (the compiler's -Ua aliases): those
   names, and no aliases;
 - UI.X: Vcl.X where that is free, else Vcl.Base.X (the windowless base under Delphi's unit of that name);
 - SCX: Vcl.X, a few by hand where Vcl.X is taken or says too little;
@@ -15,9 +15,9 @@ SOURCE = Path(__file__).resolve().parents[2] / 'source'
 
 BY_HAND = {
     'SCProperty': 'Vcl.PropertyTypes',
-    'SCPlatformControls': 'Vcl.Controls', 'SCPlatformForms': 'Vcl.Forms', 'SCPlatformStdCtrls': 'Vcl.StdCtrls',
+    'SCPlatformControls': 'Vcl.WinControls', 'SCPlatformForms': 'Vcl.Forms', 'SCPlatformStdCtrls': 'Vcl.StdCtrls',
     'SCPlatformExtCtrls': 'Vcl.ExtCtrls',
-    'SCBase': 'Vcl.ControlBase', 'SCDialogs': 'Vcl.CommonDialogs', 'SCEvents': 'Vcl.ControlEvents',
+    'SCBase': 'Vcl.Controls', 'SCDialogs': 'Vcl.CommonDialogs', 'SCEvents': 'Vcl.ControlEvents',
     'UI.Icons': 'Vcl.Icons', 'UI.Reg': 'Vcl.Reg', 'SCDbCtrls': 'Vcl.DataControls',
     # source\net (the rtl package)
     'SCBase64': 'System.Base64', 'SCDllLoader': 'System.DllLoader', 'SCEncoding': 'System.EncodingDetect',

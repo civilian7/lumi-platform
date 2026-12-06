@@ -15,7 +15,7 @@ uses
   System.Types,
   System.Math,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Forms,
   Vcl.Menus,
@@ -24,7 +24,7 @@ uses
   Vcl.Dialogs,
   System.IOUtils,
   Vcl.Grids,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Canvas,
   Vcl.ComboBox,
   System.DataBinding,
@@ -1480,7 +1480,7 @@ type
   ///   나옵니다.</para>
   ///   <para>대량으로 채울 때는 <see cref="BeginUpdate"/>/<see cref="EndUpdate"/> 로 감싸십시오.</para>
   /// </remarks>
-  TCustomGrid = class(TSCCustomControl, IPrintable, IGridEditorHost, IEditTarget, IUndoTarget, IExportTarget,
+  TCustomGrid = class(TCustomControl, IPrintable, IGridEditorHost, IEditTarget, IUndoTarget, IExportTarget,
     IGridSourceListener)
   private
     { DataSource: a data window (Vcl.Grids.TGridSource) the cells are read from and written to (virtual mode) }
@@ -1681,9 +1681,9 @@ type
     FStickyGroupHeaders: Boolean;   // 스크롤 시 현재 그룹 헤더를 상단 고정
     FShowGroupMarkers: Boolean;     // 수직 스크롤바에 그룹 시작 위치 마커 표시
     FGrouping: TGridGrouping;     // 위 그룹화 표시 플래그를 묶는 그룹 프로퍼티(위임)
-    FGroupMarkerHint: TSCHintWindow;   // 스크롤바 그룹 마커 툴팁(테마 힌트)
+    FGroupMarkerHint: THintWindow;   // 스크롤바 그룹 마커 툴팁(테마 힌트)
     { 잘린 글자 툴팁 — <b>셀 자리</b>에 띄운다(커서를 따라가지 않는다). }
-    FCellHint: TSCHintWindow;
+    FCellHint: THintWindow;
     FCellHintText: string;
     FCellHintCol: Integer;
     FGroupMarkerHintText: string;      // 현재 표시 중인 마커 힌트(중복 표시 방지)
@@ -11001,7 +11001,7 @@ begin
 
   if FCellHint = nil then
   begin
-    FCellHint := TSCHintWindow.Create(Self);
+    FCellHint := THintWindow.Create(Self);
   end;
 
   { 테마 색·글꼴 — 그리드와 같은 글꼴이라야 툴팁이 <b>셀 글자의 연장</b>으로 읽힌다. }
@@ -18213,9 +18213,9 @@ begin
         if LMkHint <> '' then
         begin
           if FGroupMarkerHint = nil then
-            FGroupMarkerHint := TSCHintWindow.Create(Self);
+            FGroupMarkerHint := THintWindow.Create(Self);
 
-          { 테마 색/폰트 명시 지정(THintWindow 기본값 clInfoBk 대체). 힌트 표시마다(핫패스
+          { 테마 색/폰트 명시 지정(TCustomHintWindow 기본값 clInfoBk 대체). 힌트 표시마다(핫패스
             아님) 1회 해석한다. }
           var LHintStyle := ResolvedPartStyle('hint', ssNormal);
           var LHintBg: TColor;
@@ -19135,7 +19135,7 @@ begin
   { 테두리 — goBorder 옵션이 있을 때만. 포커스 여부와 무관하게 색 고정(강조 안 함).
 
     주의: <b>이 컨트롤에는 <c>Border</c> 프로퍼티가 <u>없다</u></b>(쓰면 <c>E2003</c>).
-      <c>TCustomGrid</c> 는 <c>TSCCustomControl</c> 자손인데 그쪽에는
+      <c>TCustomGrid</c> 는 <c>TCustomControl</c> 자손인데 그쪽에는
       보더 설정이 없다 — 목록·메모가 쓰는 <c>Border.Visible</c> 은 여기 해당 사항이 없다.
     주의: 그래서 「<c>Border.Visible</c> 이 안 먹는 컨트롤」 목록에도 들어가지 않는다 —
       <b>없는 프로퍼티는 안 먹는 것이 아니다.</b>

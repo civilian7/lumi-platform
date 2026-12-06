@@ -20,7 +20,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.Async,
   Vcl.TitleBarCtrls,
   Vcl.Form,
@@ -157,7 +157,7 @@ uses
   System.Character,
   System.UITypes,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Buttons,
   Vcl.ButtonTypes,     { bvSubtle }
   Vcl.Direct2D,
@@ -204,7 +204,7 @@ const
 
 type
   { 기본 카드의 큰 아바타 — 캡션바와 같은 색·같은 머리글자. }
-  TLoginAvatar = class(TSCCustomControl)
+  TLoginAvatar = class(TCustomControl)
   private
     FKey: string;
     FText: string;

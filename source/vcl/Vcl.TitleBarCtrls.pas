@@ -12,13 +12,13 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Graphics,
   Winapi.Messages,
   Winapi.Windows,
   Vcl.Bar,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.CaptionButton,
   Vcl.Direct2D,
   Vcl.ImgList,
@@ -109,7 +109,7 @@ type
     /// <remarks>
     ///   주의: 아이콘만 있는 버튼(리본 QAT 처럼 <c>Caption</c> 이 빈 버튼)은 이것이 없으면
     ///   화면 리더·자동화에 <b>이름 없는 단추</b>로 나온다.
-    ///   <para>주의: <c>Hint</c> 와 겸하지 않는 이유 — 힌트는 <c>TSCHintWindow</c> 가 HTML 로
+    ///   <para>주의: <c>Hint</c> 와 겸하지 않는 이유 — 힌트는 <c>THintWindow</c> 가 HTML 로
     ///   렌더할 수 있어 <c>&lt;b&gt;</c>·<c>&lt;br&gt;</c> 같은 태그가 들어갈 수 있다.
     ///   <b>그리는 문자열과 읽히는 이름은 값 자체가 다르다.</b></para>
     ///   <para>주의: <c>Name</c> 이 아닌 이유 — 이 라이브러리의 컬렉션 아이템에서 <c>Name</c> 은
@@ -134,7 +134,7 @@ type
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     /// <summary>
     ///   마우스를 얹었을 때 보여 줄 툴팁. <b>HTML 태그를 쓸 수 있다</b>
-    ///   (<c>TSCHintWindow</c> 가 렌더한다 — <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 등).
+    ///   (<c>THintWindow</c> 가 렌더한다 — <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 등).
     /// </summary>
     /// <remarks>
     ///   접근성 이름으로 쓰이는 <see cref="Name"/> 과는 <b>다른 값</b>이다. 여기에 태그가
@@ -215,7 +215,7 @@ type
   ///   캡션바. 메뉴 버튼 + 동적 커스텀 버튼 + 시스템 버튼(최소/최대/닫기).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TCaptionBar = class(TSCCustomControl, IAccessibleControl)
+  TCaptionBar = class(TCustomControl, IAccessibleControl)
   private
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
       (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
@@ -1614,7 +1614,7 @@ begin
 
       { 주의: 이름은 AccessibleName → Caption → Hint → IconName 순.
         아이콘만 있는 버튼(리본 QAT)은 Caption 이 비어 있어 AccessibleName 이 유일한 이름이다.
-        주의: Hint 로 떨어질 때는 반드시 태그를 걷는다 — 힌트는 HTML 일 수 있어(TSCHintWindow)
+        주의: Hint 로 떨어질 때는 반드시 태그를 걷는다 — 힌트는 HTML 일 수 있어(THintWindow)
         그대로 넘기면 화면 리더가 '<b>' 까지 읽는다.
         넷 다 없으면 순번이라도 준다 — '이름 없는 단추' 는 자동화에서 가리킬 방법이 없다. }
       var LName := LItem.AccessibleName;

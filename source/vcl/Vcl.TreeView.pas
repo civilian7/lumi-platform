@@ -14,14 +14,14 @@ uses
   System.Classes,
   System.Types,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.D2D1,
   Winapi.Messages,
   Winapi.Windows,
   Vcl.AnimTypes,
   Vcl.Animate,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Buttons,
   Vcl.Direct2D,
   Vcl.Edit,        { TEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
@@ -182,7 +182,7 @@ type
     ///   이 노드 위에 머물 때 뜨는 툴팁. 비어 있으면 컨트롤 자신의 <c>Hint</c> 가 뜹니다.
     /// </summary>
     /// <remarks>
-    ///   <para><see cref="TSCHintWindow"/> 가 렌더하므로 <c>SCHintText</c> 로 지은
+    ///   <para><see cref="THintWindow"/> 가 렌더하므로 <c>SCHintText</c> 로 지은
     ///   「제목 + 설명」 HTML 을 그대로 넣을 수 있습니다.</para>
     ///   <para>주의: <b>줄을 나누는 일은 넣는 쪽의 몫이다</b> — 힌트 창은 스스로 접지 않고
     ///   가장 긴 줄이 폭을 정한다. 긴 글을 그대로 넣으면 화면을 가로지르는 한 줄이 된다.

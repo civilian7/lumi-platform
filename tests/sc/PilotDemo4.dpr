@@ -10,7 +10,7 @@ program PilotDemo4;
                         the file and quits (exit code 1 if a step fails) }
 
 uses
-  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.WinControls,
   Vcl.TextEditor.CodeEditor;
 
 const

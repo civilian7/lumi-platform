@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.Dock.Host,
+  System.SysUtils, System.Classes, System.UITypes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Dock.Host,
   Insight.Format, Vcl.Bar, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -73,7 +73,7 @@ implementation
 uses
   System.IOUtils, System.Math, System.TypInfo, Vcl.Base.Dialogs, Vcl.Commands, Vcl.Styles, Vcl.IdeServices,
   Vcl.Clipbrd, System.JsonDataObjects, Net.Json, Vcl.TabStyleRenderer, Vcl.RadioGroup, Vcl.Buttons, Vcl.Samples.Spin, Vcl.Labels, Vcl.Lang, Vcl.Themes, Vcl.TreeView, Vcl.Memo,
-  Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.ControlBase, Vcl.Dock.Types,
+  Vcl.ListBox, Vcl.PageControl, Vcl.Panel, Vcl.ComboBox, Vcl.Edit, Vcl.CheckControls, Vcl.TextEditor.FindDialog, Vcl.Controls, Vcl.Dock.Types,
   Vcl.Inspector.Rtti, Vcl.TextEditor.KeyCommands, Vcl.Direct2D, Insight.Syntax, Insight.Inspections, Net.Http.Fluent,
   System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeToolPalette, IdeMenus, IdeTypes,

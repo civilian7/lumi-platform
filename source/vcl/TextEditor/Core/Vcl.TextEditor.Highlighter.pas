@@ -4,7 +4,7 @@ unit Vcl.TextEditor.Highlighter;
 interface
 
 uses
-  System.Classes, System.SysUtils, Vcl.Controls, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Consts, Vcl.TextEditor.Highlighter.Attributes,
+  System.Classes, System.SysUtils, Vcl.WinControls, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Consts, Vcl.TextEditor.Highlighter.Attributes,
   Vcl.TextEditor.Highlighter.Colors, Vcl.TextEditor.Highlighter.Comments, Vcl.TextEditor.Highlighter.Rules, Vcl.TextEditor.Highlighter.Token,
   Vcl.TextEditor.Lines, Vcl.TextEditor.SkipRegions, Vcl.TextEditor.Types;
 

@@ -186,7 +186,7 @@ implementation
 uses
   System.Generics.Defaults,
   System.IOUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.JsonDataObjects,
   System.JsonHelpers,
   System.Log,

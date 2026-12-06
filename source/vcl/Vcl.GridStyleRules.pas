@@ -12,8 +12,8 @@ interface
 uses
   System.UITypes,
   System.Classes,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Color,
   Vcl.UITypes;
 {$ENDREGION}

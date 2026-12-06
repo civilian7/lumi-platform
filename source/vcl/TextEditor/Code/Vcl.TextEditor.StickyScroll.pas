@@ -23,7 +23,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Direct2D,   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
   Vcl.Graphics,
   Vcl.ExtCtrls,
@@ -35,7 +35,7 @@ uses
 type
   /// <summary>TTextEditor 용 GDI sticky scroll 오버레이(컴패니언).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TStickyScroll = class(TCustomControl, IAccessibleControl)
+  TStickyScroll = class(TCustomWinControl, IAccessibleControl)
   strict private
     FEditor: TTextEditor;
     FMaxLines: Integer;
@@ -46,7 +46,7 @@ type
     FD2D: TD2DCanvas;
     FStickyLines: TArray<Integer>;
     FTimer: TTimer;
-    FUIAHost: TUIAHost;   { TSCCustomControl 이 아니라 UIA 루트 호스팅을 직접 한다 }
+    FUIAHost: TUIAHost;   { TCustomControl 이 아니라 UIA 루트 호스팅을 직접 한다 }
 
     function  ComputeSticky: TArray<Integer>;
     procedure HandleTimer(ASender: TObject);
@@ -135,7 +135,7 @@ begin
 
   { 주의: 디자이너 초기 크기 — 실행 중에는 편집기 폭에 맞춰 다시 잡히지만, 폼에 떨어뜨린
     직후에는 이 크기로 보인다. 0x0 이면 잡을 수도 없어 프로퍼티를 손볼 수 없다.
-    (TCustomControl 은 VCL 도 크기를 주지 않는다 — TPanel 계열과 다르다.) }
+    (TCustomWinControl 은 VCL 도 크기를 주지 않는다 — TPanel 계열과 다르다.) }
   Width := 400;
   Height := 80;
 

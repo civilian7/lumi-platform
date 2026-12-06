@@ -23,9 +23,9 @@ uses
   System.Classes,
   System.Types,   { TPoint — 링크 머묾의 화면 좌표 }
   System.UITypes,
-  Vcl.Controls,   { alClient }
+  Vcl.WinControls,   { alClient }
   System.Async,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Edge;
 {$ENDREGION}
@@ -171,7 +171,7 @@ type
   ///   이 판은 번들 로드·ready 실패를 알리는 일만 맡는다. <b>웹뷰를 감추지는 않는다</b>:
   ///   VCL 은 <c>Visible = False</c> 인 컨트롤의 창을 만들지 않아 WebView2 가 태어나지 못한다.
   /// </remarks>
-  TMarkdownViewerCover = class(TSCCustomControl)
+  TMarkdownViewerCover = class(TCustomControl)
   private
     FTitle: string;
     FDetail: string;
@@ -189,7 +189,7 @@ type
 
   /// <summary>마크다운 렌더 전용 뷰어.</summary>
   /// <remarks>주의: 편집 API 가 없다 — 유닛 머리말 참조.</remarks>
-  TMarkdownViewer = class(TSCCustomControl)
+  TMarkdownViewer = class(TCustomControl)
   private
     FAliveToken: IAliveToken;
     /// <summary>개발용 번들 폴더. 비면 패키지 리소스를 쓴다.</summary>

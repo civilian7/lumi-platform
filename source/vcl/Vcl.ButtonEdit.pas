@@ -24,10 +24,10 @@ uses
   Winapi.Messages,
   Winapi.ShlObj,
   Winapi.ActiveX,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Dialogs,
   Vcl.StdCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Edit,
   Vcl.Direct2D,
   Vcl.Style,
@@ -144,7 +144,7 @@ type
     /// <summary>False 면 회색으로 그려지고 눌리지 않습니다.</summary>
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     /// <summary>
-    ///   툴팁. <b>HTML 태그를 쓸 수 있다</b>(<c>TSCHintWindow</c> 가 렌더한다).
+    ///   툴팁. <b>HTML 태그를 쓸 수 있다</b>(<c>THintWindow</c> 가 렌더한다).
     ///   접근성 이름과는 다른 값이다 — <see cref="Name"/> 참조.
     /// </summary>
     property Hint: string read FHint write FHint;
@@ -1178,7 +1178,7 @@ begin
     LElement.ParentId := -1;
 
     // 이름: AccessibleName(평문) → Hint(태그 제거) → 아이콘명 폴백.
-    // 주의: Hint 는 TSCHintWindow 가 HTML 로 렌더할 수 있어 태그가 섞일 수 있다 —
+    // 주의: Hint 는 THintWindow 가 HTML 로 렌더할 수 있어 태그가 섞일 수 있다 —
     //   그대로 넘기면 화면 리더가 '<b>' 까지 읽는다.
     LElement.Name := LItem.FAccessibleName;
     if LElement.Name = '' then

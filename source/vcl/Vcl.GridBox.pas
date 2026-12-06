@@ -24,7 +24,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ContentPanel,
   Vcl.GridPanel;
 {$ENDREGION}

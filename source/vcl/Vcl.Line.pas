@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   주의: <b>오로지 장식이다.</b> 누를 수도, 포커스를 받을 수도, 값을 가질 수도 없다.
-///   그래서 <c>TSCGraphicControl</c> 파생이고 <b>창 핸들이 없다</b> — 화면에 선 하나
+///   그래서 <c>TGraphicControl</c> 파생이고 <b>창 핸들이 없다</b> — 화면에 선 하나
 ///   그으려고 윈도 핸들을 하나 태우는 것은 낭비다(구분선은 한 창에 여럿 놓인다).
 ///
 ///   주의: <b>UI Automation 트리에 <u>올리지 않는다</u>.</b> 스크린리더가 「구분선, 구분선,
@@ -24,8 +24,8 @@ interface
 uses
   System.UITypes,
   System.Classes,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Color;
@@ -52,7 +52,7 @@ type
 
   /// <summary>선 하나를 긋는 장식용 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TLine = class(TSCGraphicControl)
+  TLine = class(TGraphicControl)
   private
     FColor: TColor;
     FColorToken: string;

@@ -42,7 +42,7 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Menus,
   System.Async,          { IAliveToken — 워커 콜백이 죽은 편집기를 만지지 않게 }
@@ -297,7 +297,7 @@ type
   ///   TTextEditor を基盤とした SCEditor コア API 네이티브 구현.
   ///   Monaco(TSCCustomEditor) の editor-core drop-in 대체를 목적으로 한다.
   /// </summary>
-  // IThemeObserver 는 TSCCustomControl(TCustomTextEditor 의 조상)이 이미 구현하고 있어
+  // IThemeObserver 는 TCustomControl(TCustomTextEditor 의 조상)이 이미 구현하고 있어
   // 여기서 다시 나열하지 않는다 — ThemeChanged 는 override 로 재정의한다.
   [ComponentPlatforms(pfidWindows)]
   TCodeEditor = class(TTextEditor, IEditor, IAccessibleControl, IViewTarget, IFindTarget, IEditTarget, IUndoTarget)
@@ -786,7 +786,7 @@ type
     /// </remarks>
     function LoadHighlighter(const AName: string): Boolean; virtual;
     /// <summary>
-    ///   IThemeObserver 구현(TSCCustomControl 조상에서 상속) override.
+    ///   IThemeObserver 구현(TCustomControl 조상에서 상속) override.
     ///   전역 테마(Vcl.Themes)가 변경되면 즉시 크로마를 재적용한다.
     /// </summary>
     procedure ThemeChanged; override;
@@ -1266,7 +1266,7 @@ begin
   end;
 
   // JSON 컬러 파일 없이도 다크/라이트가 정상 구동되도록 Vcl.Themes 토큰으로 크로마를 1회 적용.
-  // (관찰자 등록/해제는 조상 TSCCustomControl.Create/Destroy 가 이미 수행 — 여기서 중복 등록하지 않는다)
+  // (관찰자 등록/해제는 조상 TCustomControl.Create/Destroy 가 이미 수행 — 여기서 중복 등록하지 않는다)
   ApplyThemeFromSCTheme;
 end;
 
@@ -1286,7 +1286,7 @@ begin
     거꾸로 하면 사라진 컨트롤러를 창 소멸자가 만진다. }
   FreeAndNil(FFindDialog);
   FreeAndNil(FFindController);
-  // 테마 관찰자 등록/해제는 조상 TSCCustomControl 이 Create/Destroy 에서 전담한다
+  // 테마 관찰자 등록/해제는 조상 TCustomControl 이 Create/Destroy 에서 전담한다
   // (inherited 호출 시 UnregisterThemeObserver(Self) 가 수행됨 — 여기서 중복 해제하지 않는다).
   if Assigned(FMacro) then
   begin
@@ -2682,7 +2682,7 @@ end;
 
 procedure TCodeEditor.ThemeChanged;
 begin
-  inherited; // TSCCustomControl.ThemeChanged (Invalidate)
+  inherited; // TCustomControl.ThemeChanged (Invalidate)
 
   ApplyThemeColors;
 end;
@@ -3411,7 +3411,7 @@ begin
   end;
 
   { 주의: <b>줄 높이를 따라 키운다 — <c>CurrentPPI</c> 만으로는 모자란다.</b> 앱의 글자 확대는
-    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(Vcl.ControlBase 의 그 주석).
+    <c>ScaleBy</c> 로 오므로 <c>CurrentPPI</c> 를 <b>바꾸지 않는다</b>(Vcl.Controls 의 그 주석).
     DPI 만 보면 크게 키운 글자 사이에 <b>점만 옛 크기로</b> 남아 티끌이 된다. }
   var LD := Max(MulDiv(DOT_D_96, CurrentPPI, 96), ARect.Height div 3);
   var LX := ARect.Left + MulDiv(DOT_X_96, CurrentPPI, 96);
@@ -3696,7 +3696,7 @@ begin
 
       { 주의: <b>이름과 까닭을 나눠 보인다</b>(사용자 지시 2026-09-15). 한 줄로 이어 붙이면
         「무슨 문제인가」와 「왜 문제인가」가 뭉개져, 급히 볼 때 어느 쪽도 눈에 안 들어온다.
-        주의: <c>TSCHintWindow</c> 가 <c>&lt;b&gt;</c>·<c>&lt;br&gt;</c> 를 렌더한다 — 평문 툴팁이면
+        주의: <c>THintWindow</c> 가 <c>&lt;b&gt;</c>·<c>&lt;br&gt;</c> 를 렌더한다 — 평문 툴팁이면
         태그가 그대로 보이므로, 마크업을 쓰는 이상 <b>줄바꿈도 태그로</b> 맞춘다. }
       if LMarker.Title <> '' then
       begin

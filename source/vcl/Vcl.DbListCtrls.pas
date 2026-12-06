@@ -22,7 +22,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Data.DB,
   Vcl.ListView,
   Vcl.CardView,

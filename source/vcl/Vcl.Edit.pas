@@ -5,7 +5,7 @@
 //   시맨틱을 공통 제공한다(virtual 메서드 — 파생은 필요시 override 로 특수화).
 // TEdit — TCustomEdit 의 구체 파생(추가 동작 없음).
 // 캐럿/선택/클립보드/한글 IME 인라인 조합/가로 스크롤/MaxLength/ReadOnly/
-// PasswordChar/Placeholder 지원. SC 공통 TSCCustomControl + TD2DCanvas + Theme 기반.
+// PasswordChar/Placeholder 지원. SC 공통 TCustomControl + TD2DCanvas + Theme 기반.
 
 interface
 
@@ -18,10 +18,10 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.Imm,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.StdCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Ime,
   Vcl.Direct2D,
   Vcl.EditMenu,
@@ -132,7 +132,7 @@ type
   ///   <para>배경·글자색은 <b>테마</b>에서 옵니다. <c>Color</c>/<c>Font</c> 는 Win32 <c>TEdit</c>
   ///   호환으로 노출한 것입니다.</para>
   /// </remarks>
-  TCustomEdit = class(TSCCustomControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
+  TCustomEdit = class(TCustomControl, IAccessibleControl, IErrorState, IEditTarget, IUndoTarget, IValidatable)
   private
     type
       TEditUndoRec = record
@@ -1267,7 +1267,7 @@ end;
 
 function TCustomEdit.PrevCaretPos(APos: Integer): Integer;
 begin
-  { 판정은 Vcl.ControlBase 의 공용 함수에 둔다 — 같은 규칙을 Vcl.Memo 도 쓴다(두 벌 금지). }
+  { 판정은 Vcl.Controls 의 공용 함수에 둔다 — 같은 규칙을 Vcl.Memo 도 쓴다(두 벌 금지). }
   Result := SCPrevTextPos(FText, APos);
 end;
 

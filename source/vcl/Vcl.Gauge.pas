@@ -20,8 +20,8 @@ uses
   System.UITypes,
   Winapi.D2D1,
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.Color;   { IAccessibleControl — 화면 리더·UI 자동화 }
@@ -138,7 +138,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TGauge = class(TSCCustomControl, IAccessibleControl)
+  TGauge = class(TCustomControl, IAccessibleControl)
   private
     FAnimateValue: Boolean;
     FAnimationMs: Integer;
@@ -284,7 +284,7 @@ type
     /// <param name="AValue">표시할 글자(게이지 제목).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;

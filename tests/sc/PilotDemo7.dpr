@@ -14,8 +14,8 @@ program PilotDemo7;
                         into the file and quits (exit code 1 if a check fails) }
 
 uses
-  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls,
-  Vcl.ControlBase, Vcl.Terminal;
+  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.WinControls,
+  Vcl.Controls, Vcl.Terminal;
 
 type
   TPilot = class(TForm)

@@ -8,7 +8,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Printers,
   Vcl.Form,
   Vcl.Panel,

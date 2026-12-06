@@ -13,8 +13,8 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.Themes,
@@ -144,7 +144,7 @@ begin
     아직 없으면 그 자리에서 'has no parent window' 다 — 생성자가 이것을 부르므로 코드로
     짓는 길(AddControl<T>)에서 곧바로 죽었다. .dfm 에서 드러나지 않았던 까닭은, 스트리밍
     중에는 소유 폼이 csReading 이라 VCL 이 폼 핸들을 부모로 대신 붙여 주기 때문이다
-    (Vcl.Controls.TWinControl.CreateWnd). 콘텐츠 크기는 DoAfterCreateWnd 에서 다시 잡는다. }
+    (Vcl.WinControls.TWinControl.CreateWnd). 콘텐츠 크기는 DoAfterCreateWnd 에서 다시 잡는다. }
   if HandleAllocated then
   begin
     SetContentSize(ClientWidth, Length(FKeys) * Sc(ROW_H) + Sc(PAD) * 2);

@@ -16,8 +16,8 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.ActnList,   { TCustomAction — ActionChange 재정의 }
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Buttons,
   Vcl.ButtonTypes,
   Vcl.ImgList,
@@ -38,7 +38,7 @@ const
 
 type
   /// <summary>드롭다운 팝업에 들어갈 콘텐츠 베이스. Esc·CloseDropDown·미리보기/확정 신호 제공.</summary>
-  TDropDownContent = class(TSCCustomControl, IAccessibleControl)
+  TDropDownContent = class(TCustomControl, IAccessibleControl)
   private
     FOnCommit: TNotifyEvent;
     FOnPreview: TNotifyEvent;
@@ -50,7 +50,7 @@ type
     /// <summary>OnCommit 발생 후 드롭다운 닫기.</summary>
     procedure DoCommit;
 
-    // IAccessibleControl — 팝업 콘텐츠 공통(base-lift). TSCCustomControl 이 자체 HWND 라 이 콘텐츠는
+    // IAccessibleControl — 팝업 콘텐츠 공통(base-lift). TCustomControl 이 자체 HWND 라 이 콘텐츠는
     // 팝업으로 표시되는 동안 UIA 트리에 자동 노출된다. 파생 콘텐츠(리스트/다컬럼/트리/체크)가
     // 역할·항목·항목동작을 override 로 세분화한다. 콘텐츠는 이미 열린 팝업 내부이므로 루트
     // 자체의 Expand/Invoke/Value/Range 는 미해당(no-op)이다.

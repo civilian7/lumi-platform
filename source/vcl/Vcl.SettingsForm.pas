@@ -14,8 +14,8 @@ uses
   System.Types,
   System.Generics.Collections,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Form,
   Vcl.NavView,
@@ -28,7 +28,7 @@ type
   /// <summary>D2D 커스텀 세로 스크롤 컨테이너. Win32 스크롤바를 쓰지 않아 휠 스크롤 시
   ///   깜빡임이 없고(콘텐츠 패널 이동 방식), 콘텐츠가 넘치면 좁은 테마 스크롤바가 상시 표시된다.
   ///   자식 컨트롤은 Content 에 배치하고, 배치 후 RecalcContent 를 호출한다.</summary>
-  TVScrollBox = class(TSCCustomControl, IAccessibleControl)
+  TVScrollBox = class(TCustomControl, IAccessibleControl)
   strict private
     const
       { 주의: 두께·최소 썸 높이는 <b>렌더러</b>가 정한다(TScrollBarRenderer.BarThickness).

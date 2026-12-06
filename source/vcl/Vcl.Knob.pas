@@ -17,9 +17,9 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.UIAutomation,
@@ -92,7 +92,7 @@ type
   ///   <para><c>Shift</c> 를 누른 채 끌면 각도 변화의 1/5 만 반영해 미세 조정이 된다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TKnob = class(TSCCustomControl, IAccessibleControl)
+  TKnob = class(TCustomControl, IAccessibleControl)
   private
     FArcColor: TColor;
     FArcOrigin: TKnobArcOrigin;
@@ -220,7 +220,7 @@ type
     /// <param name="AValue">표시할 글자(노브 제목).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;

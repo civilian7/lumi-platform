@@ -12,10 +12,10 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 컨트롤을 떠날 때 호버를 지운다 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.SliderDecor,   { 장식 어휘(제목·현재값·±버튼·눈금) — TSlider 와 공유 }
   Vcl.Themes,
@@ -66,7 +66,7 @@ type
   ///   테마 적용 범위 슬라이더. LowValue/HighValue 두 핸들 사이 구간을 강조 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRangeSlider = class(TSCCustomControl, IAccessibleControl)
+  TRangeSlider = class(TCustomControl, IAccessibleControl)
   private
     FDragging: TRangeThumb;
     /// <summary>마우스가 얹힌 핸들. 호버 표시에만 쓴다(끌기와 무관).</summary>
@@ -177,7 +177,7 @@ type
     /// <param name="AValue">표시할 글자(슬라이더 이름표).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;

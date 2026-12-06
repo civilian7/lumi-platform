@@ -15,9 +15,9 @@ uses
   System.SysUtils,
   System.Types,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Bar,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Buttons,
   Vcl.ListBox,
   SCPivotEngine,
@@ -153,7 +153,7 @@ type
   ///   설정만으로 완전히 동작한다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TPivotFieldList = class(TSCCustomControl, IAccessibleControl)
+  TPivotFieldList = class(TCustomControl, IAccessibleControl)
   private
     FLastAvailableFilter: string;
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
@@ -940,7 +940,7 @@ end;
 function TPivotFieldList.HtmlEscapeText(const AText: string): string;
 begin
   { 힌트에 얹는 표본 값·필드명은 원본 데이터라 '<'/'&' 가 섞여 있을 수 있다 — HTML
-    힌트 렌더러(TSCHintWindow)가 인식하는 태그(<b>/<br> 등)와 뒤섞이지 않도록 이스케이프한다. }
+    힌트 렌더러(THintWindow)가 인식하는 태그(<b>/<br> 등)와 뒤섞이지 않도록 이스케이프한다. }
   Result := AText.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;');
 end;
 

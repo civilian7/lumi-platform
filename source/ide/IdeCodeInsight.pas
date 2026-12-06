@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
   Insight.Outline, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -38,7 +38,7 @@ type
     { the code insight's outlines of the open and the project's units (parsed again only when changed) }
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
-    ParameterHintWindow: TSCHintWindow;
+    ParameterHintWindow: THintWindow;
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     { View > Code Lens: the reference counts over the routines }
@@ -1300,7 +1300,7 @@ begin
     Exit;
   end;
   if ParameterHintWindow = nil then
-    ParameterHintWindow := TSCHintWindow.Create(Shell);
+    ParameterHintWindow := THintWindow.Create(Shell);
   { over the caret's line (the completion list opens under it) }
   var Html := '<html><code>' + Marked.Replace('<', '&lt;').Replace('>', '&gt;').Replace('**', #1) + '</code>';
   var Bold := True;

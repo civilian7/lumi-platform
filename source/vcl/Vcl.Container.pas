@@ -14,8 +14,8 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Svg,
@@ -26,21 +26,21 @@ uses
 { 가장자리 열거 멤버 재노출 — Vcl.Container 만 uses 하는 소비처가 [beTop] 을 그대로 쓰도록.
   주의: const 블록은 type 절 <b>앞</b>에 둔다 — type 절 중간에 넣으면 forward 선언이 깨진다. }
 const
-  beTop    = Vcl.ControlBase.beTop;
-  beBottom = Vcl.ControlBase.beBottom;
-  beLeft   = Vcl.ControlBase.beLeft;
-  beRight  = Vcl.ControlBase.beRight;
+  beTop    = Vcl.Controls.beTop;
+  beBottom = Vcl.Controls.beBottom;
+  beLeft   = Vcl.Controls.beLeft;
+  beRight  = Vcl.Controls.beRight;
 
 type
   /// <summary>
   ///   컨테이너 테두리 가장자리
   /// </summary>
-  { 주의: 가장자리 타입은 Vcl.ControlBase(TBorderedControl)에 있다 — 컨테이너가 아닌
+  { 주의: 가장자리 타입은 Vcl.Controls(TBorderedControl)에 있다 — 컨테이너가 아닌
     컨트롤(툴바 등)도 "상하좌우 중 원하는 곳만"이 필요하기 때문이다.
     Vcl.Container 만 uses 하는 소비처도 [beTop] 같은 set 리터럴을 쓸 수 있도록
     타입과 열거 멤버를 여기서 재노출한다. }
-  TBorderEdge = Vcl.ControlBase.TBorderEdge;
-  TBorderEdges = Vcl.ControlBase.TBorderEdges;
+  TBorderEdge = Vcl.Controls.TBorderEdge;
+  TBorderEdges = Vcl.Controls.TBorderEdges;
 
   /// <summary>
   ///   모든 SC 컨테이너 컨트롤의 공통 base 클래스.
@@ -123,7 +123,7 @@ type
   ///   컨테이너 안의 섹션(헤더/본문/푸터 등) 공통 base.
   ///   배경색 해결 + csAcceptsControls를 표준화합니다.
   /// </summary>
-  TContainerSection = class(TSCCustomControl, IAccessibleControl)
+  TContainerSection = class(TCustomControl, IAccessibleControl)
   private
     FBgColor: TColor;
 

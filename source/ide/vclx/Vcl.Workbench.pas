@@ -17,8 +17,8 @@ uses
   System.Types,
   System.Generics.Collections,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Panel,
   Vcl.PageControl,
@@ -92,7 +92,7 @@ type
   ///   이름이 ID 에 묶여 있어 조용히 무시하면 배치가 엉뚱한 판으로 간다.
   ///   주의: 위치·크기(<c>Left</c>·<c>Top</c>·<c>Width</c>·<c>Height</c>)는 <c>.dfm</c> 에 싣지 않는다 — 도크가 정한다.
   /// </remarks>
-  TWorkbenchPanel = class(TSCCustomControl)
+  TWorkbenchPanel = class(TCustomControl)
   private
     FAllowedAreas: TWorkbenchAreas;
     FClosable: Boolean;
@@ -190,7 +190,7 @@ type
   ///   폼이 <c>TSCCustomForm</c> 이면 그 폼의 <c>Commands</c>, 아니면 전역 스코프에 들어간다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TWorkbench = class(TSCCustomControl)
+  TWorkbench = class(TCustomControl)
   private type
     TWorkbenchAreaIds = array[TWorkbenchArea] of TArray<string>;
     TWorkbenchAreaRects = array[TWorkbenchArea] of TRect;

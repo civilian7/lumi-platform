@@ -19,8 +19,8 @@ interface
 uses
   System.Classes,
   System.UITypes,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Form,
   Vcl.Panel,
   Vcl.Labels,

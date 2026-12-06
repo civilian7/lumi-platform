@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, System.Contnrs, System.UITypes, Vcl.Controls;
+  System.Classes, System.Contnrs, System.UITypes, Vcl.WinControls;
 
 type
   TTextEditorMark = class
@@ -11,13 +11,13 @@ type
     FBackground: TColor;
     FChar: Integer;
     FData: Pointer;
-    FEditor: TCustomControl;
+    FEditor: TCustomWinControl;
     FImageIndex: Integer;
     FIndex: Integer;
     FLine: Integer;
     FVisible: Boolean;
   public
-    constructor Create(AOwner: TCustomControl);
+    constructor Create(AOwner: TCustomWinControl);
     property Background: TColor read FBackground write FBackground default TColors.SysNone;
     property Char: Integer read FChar write FChar;
     property Data: Pointer read FData write FData;
@@ -34,14 +34,14 @@ type
 
   TTextEditorMarkList = class(TObjectList)
   protected
-    FEditor: TCustomControl;
+    FEditor: TCustomWinControl;
     FOnChange: TNotifyEvent;
     function GetItem(const AIndex: TListItemIndex): TTextEditorMark;
     procedure Notify(Ptr: Pointer; Action: TListNotification); override;
     procedure SetItem(const AIndex: TListItemIndex; AItem: TTextEditorMark);
     property OwnsObjects;
   public
-    constructor Create(AOwner: TCustomControl);
+    constructor Create(AOwner: TCustomWinControl);
     function Extract(AItem: TTextEditorMark): TTextEditorMark;
     function Find(const AIndex: Integer): TTextEditorMark;
     function First: TTextEditorMark;
@@ -58,7 +58,7 @@ implementation
 uses
   System.Types, Vcl.TextEditor;
 
-constructor TTextEditorMark.Create(AOwner: TCustomControl);
+constructor TTextEditorMark.Create(AOwner: TCustomWinControl);
 begin
   inherited Create;
 
@@ -87,7 +87,7 @@ begin
   inherited SetItem(AIndex, AItem);
 end;
 
-constructor TTextEditorMarkList.Create(AOwner: TCustomControl);
+constructor TTextEditorMarkList.Create(AOwner: TCustomWinControl);
 begin
   inherited Create;
 

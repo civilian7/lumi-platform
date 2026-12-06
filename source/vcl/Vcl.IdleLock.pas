@@ -32,7 +32,7 @@ uses
   Winapi.Messages,
   System.Classes,
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.ExtCtrls,
   Vcl.Graphics,

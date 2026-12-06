@@ -35,7 +35,7 @@ uses
   System.Generics.Collections,
   System.UITypes,
   Vcl.Forms,
-  Vcl.Controls,
+  Vcl.WinControls,
   Winapi.Messages,
   Winapi.Windows,
   System.SyncObjsExt;
@@ -320,7 +320,7 @@ type
 
   /// <summary>
   ///   밀도 스코프. 컨트롤·컨테이너·폼이 구현해 자식에게 밀도를 물려준다.
-  ///   <c>TSCCustomForm</c> 은 <c>TForm</c> 상속이라 <c>TSCCustomControl</c> 이 아니다 —
+  ///   <c>TSCCustomForm</c> 은 <c>TForm</c> 상속이라 <c>TCustomControl</c> 이 아니다 —
   ///   그래서 클래스가 아니라 인터페이스로 묻는다.
   /// </summary>
   IDensityScope = interface

@@ -17,7 +17,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.ButtonEdit,
   Vcl.ComboBox,
@@ -101,7 +101,7 @@ type
     FComponent: TObject;
     FEdit: TButtonEdit;
     FEditButton: TButtonEditItem;
-    FEditErrorHint: TSCHintWindow;
+    FEditErrorHint: THintWindow;
     FEditingItem: TInspectorItem;
     FEditors: TObjectDictionary<TInspectorItem, TInspectorEditor>;
     FExpandState: TDictionary<string, Boolean>;
@@ -3583,7 +3583,7 @@ begin
 
   if not Assigned(FEditErrorHint) then
   begin
-    FEditErrorHint := TSCHintWindow.Create(Self);
+    FEditErrorHint := THintWindow.Create(Self);
   end;
 
   FEditErrorHint.Font.Name := Font.Name;

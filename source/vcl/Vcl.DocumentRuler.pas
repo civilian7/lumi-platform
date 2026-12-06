@@ -25,7 +25,7 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.PropertyTypes,
   Vcl.Themes,
   Vcl.Ruler;
@@ -721,7 +721,7 @@ procedure TDocumentRuler.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
-  { 주의: 왼쪽 단추가 떼어져 있으면 끌기를 내린다 — 이 컨트롤은 TGraphicControl 이라 캡처를 잃었을 때 내려 주는 길
+  { 주의: 왼쪽 단추가 떼어져 있으면 끌기를 내린다 — 이 컨트롤은 TCustomWinControl 이라 캡처를 잃었을 때 내려 주는 길
     (CancelPointerTracking)이 없다. Alt+Tab·변경 이벤트가 띄운 모달로 MouseUp 을 놓치면, 단추 없이 움직여도 여백이
     커서를 따라 바뀌고 이벤트가 연달아 났다. }
   if (FSlider <> drsNone) and not (ssLeft in AShift) then

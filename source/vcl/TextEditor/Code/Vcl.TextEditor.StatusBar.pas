@@ -19,10 +19,10 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.TextEditor.Types,
@@ -143,7 +143,7 @@ type
   ///   「무엇인가 있어야 할 자리가 비었다」로 읽힌다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TEditorStatusBar = class(TSCCustomControl, IAccessibleControl)
+  TEditorStatusBar = class(TCustomControl, IAccessibleControl)
   strict private
     FEditor: TCodeEditor;
     FEncoding: string;

@@ -17,12 +17,12 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Graphics,
   Vcl.Bar,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Labels,
   Vcl.PaintBox,
@@ -168,7 +168,7 @@ type
   ///   느려진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDiffViewer = class(TSCCustomControl, IAccessibleControl)
+  TDiffViewer = class(TCustomControl, IAccessibleControl)
   private type
     // 한쪽 글의 비교 상태 — 좌우가 같은 규칙으로 다시 비교·복사되도록 쪽마다 하나씩 둔다.
     TSideText = record

@@ -10,7 +10,7 @@ uses
   System.UITypes,
   System.SysUtils,
   System.Classes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Color;   { TControlOwnedCollection — 항목이 드나들면 소유 컨트롤에 구조 변경을 알린다 }
 {$ENDREGION}
 

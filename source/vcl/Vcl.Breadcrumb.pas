@@ -12,8 +12,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Themes,
@@ -108,7 +108,7 @@ type
   ///   테마 적용 브레드크럼. 마지막 항목은 현재 위치로 강조되며 클릭 시 OnItemClick 발생.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TBreadcrumb = class(TSCCustomControl, IAccessibleControl)
+  TBreadcrumb = class(TCustomControl, IAccessibleControl)
   private
     FFocusIndex: Integer;
     FHoverIndex: Integer;

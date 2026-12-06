@@ -16,12 +16,12 @@ uses
   System.Classes,
   System.Types,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.StdCtrls,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.ComboBox,   { 인플레이스 콤보 }
   Vcl.Edit,
   Vcl.Samples.Spin,    { 인플레이스 스핀 }
@@ -135,7 +135,7 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TValueListEditor = class(TSCCustomControl, IAccessibleControl, IAccessibleEditable)
+  TValueListEditor = class(TCustomControl, IAccessibleControl, IAccessibleEditable)
   private
     FAutoSelect: Boolean;
     FAutoDetectEditor: Boolean;

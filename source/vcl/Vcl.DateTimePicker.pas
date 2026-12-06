@@ -16,8 +16,8 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.PopupControl,
@@ -78,7 +78,7 @@ type
   ///   ESC/외부 클릭으로 팝업을 닫습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDateTimePicker = class(TSCCustomControl, IAccessibleControl, IErrorState, IValidatable)
+  TDateTimePicker = class(TCustomControl, IAccessibleControl, IErrorState, IValidatable)
   private
     FAliveFlag:   PBoolean;          // ToggleDropdown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FCalPopup:    TPopupControl;   // 달력 드롭다운 팝업 (ShowAt 블록 중에만 유효)
@@ -621,7 +621,7 @@ function TDateTimePicker.ButtonWidth: Integer;
 begin
   { TSpinEdit.SpinButtonWidth 와 <b>같은 산식</b>을 쓴다 — 두 컨트롤을 폼에 나란히 놓았을 때
     인라인 버튼 폭이 어긋나지 않아야 한다. 고정 폭(20px)이면 흔한 높이 26 에서 SpinEdit(16)
-    보다 4px 넓어 보인다. 하한·상한의 근거는 Vcl.ControlBase 의 상수 주석 참조. }
+    보다 4px 넓어 보인다. 하한·상한의 근거는 Vcl.Controls 의 상수 주석 참조. }
   Result := EnsureRange(Height div 2,
     MulDiv(SC_SPIN_BUTTON_MIN_W, CurrentPPI, 96),
     MulDiv(SC_SPIN_BUTTON_MAX_W, CurrentPPI, 96));

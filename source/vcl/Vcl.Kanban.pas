@@ -26,7 +26,7 @@ uses
   System.UITypes,
   Winapi.Windows,  { MulDiv — 96DPI 논리값을 현재 DPI 로 }
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.AnimTypes,     { TEaseKind — 집기·안착·되돌아가기의 이징 }
   Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
@@ -35,7 +35,7 @@ uses
   Vcl.RichText,      { IRichTextRenderer — 카드 본문을 HTML 로 그린다(구현은 FBHtml 이 등록) }
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
   Vcl.ScrollControl,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.UIAProvider,
   Vcl.Color;   { IAccessibleControl — 열·레인·카드 3계층을 UIA 트리로 }
 {$ENDREGION}

@@ -17,7 +17,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.Async,
   Vcl.ButtonEdit;
 {$ENDREGION}

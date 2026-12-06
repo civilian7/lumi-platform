@@ -14,8 +14,8 @@ uses
   System.UITypes,
   System.Generics.Collections,
   Winapi.Windows,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Buttons,
   Vcl.ListBox,
@@ -43,7 +43,7 @@ type
   ///   따라서 "지금 무엇이 선택돼 있는가"의 답은 <see cref="Selected"/> 하나뿐입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TDualListBox = class(TSCCustomControl, IAccessibleControl)
+  TDualListBox = class(TCustomControl, IAccessibleControl)
   private
     FAvailable: TListBox;
     FAvailableCaption: string;
@@ -429,7 +429,7 @@ begin
     Parent 가 아직 없으면 그 자리에서 'has no parent window' 다 — 코드로 짓는 길
     (AddControl<T>·생성자)이 정확히 그 상태다. .dfm 에서 드러나지 않았던 까닭은,
     스트리밍 중에는 소유 폼이 csReading 이라 VCL 이 폼 핸들을 부모로 대신 붙여 주기
-    때문이다(Vcl.Controls.TWinControl.CreateWnd). 여기서는 물러나고,
+    때문이다(Vcl.WinControls.TWinControl.CreateWnd). 여기서는 물러나고,
     핸들이 서는 DoAfterCreateWnd 가 다시 부른다. }
   if not HandleAllocated then
   begin

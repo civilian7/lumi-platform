@@ -21,14 +21,14 @@ uses
   System.JsonHelpers,
   Winapi.Windows,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 컨테이너를 떠날 때 그립 호버를 지운다 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Container,
   System.Log,
   Vcl.Direct2D,
   Vcl.GhostWindow,
   Vcl.Themes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Bar;
 {$ENDREGION}
 

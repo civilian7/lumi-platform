@@ -15,9 +15,9 @@ uses
   System.Generics.Defaults,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Lang,
@@ -41,7 +41,7 @@ type
   /// <summary>
   ///   그리드 컬럼 필터 팝업의 리스트 영역 (D2D 렌더링).
   /// </summary>
-  TGridFilterContent = class(TSCCustomControl, IAccessibleControl)
+  TGridFilterContent = class(TCustomControl, IAccessibleControl)
   private
     const
       { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다).
@@ -139,7 +139,7 @@ type
   /// <summary>
   ///   필터 팝업 푸터 (alBottom, 버튼 영역).
   /// </summary>
-  TGridFilterFooter = class(TSCCustomControl, IAccessibleControl)
+  TGridFilterFooter = class(TCustomControl, IAccessibleControl)
   private
     const
       { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }

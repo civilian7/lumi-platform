@@ -30,10 +30,10 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Panel;
 {$ENDREGION}
 
@@ -45,7 +45,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TInlineDialog = class(TPanel, IModalScope)
   strict private
-    FBackdrop: TCustomControl;
+    FBackdrop: TCustomWinControl;
     FModalResult: TModalResult;
     FOpen: Boolean;
     FModal: Boolean;
@@ -106,7 +106,7 @@ function PrintWindow(AHwnd: HWND; ADC: HDC; AFlags: UINT): BOOL; stdcall; extern
 
 type
   { 부모를 찍은 그림을 어둡게 그려 덮는다 — 부모의 다른 컨트롤을 가리고 클릭을 받는다. }
-  TInlineBackdrop = class(TCustomControl)
+  TInlineBackdrop = class(TCustomWinControl)
   strict private
     FShot: TBitmap;
     FDim: TColor;

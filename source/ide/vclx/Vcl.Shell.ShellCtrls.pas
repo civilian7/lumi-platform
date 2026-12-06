@@ -24,7 +24,7 @@ uses
   System.Async,
   Vcl.Direct2D,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ListView,
   Vcl.PropertyTypes,
   Vcl.TreeView,
@@ -691,7 +691,7 @@ uses
   System.Log,
   System.Utils,
   Vcl.Lang,
-  Vcl.ControlBase,
+  Vcl.Controls,
   System.StrUtils;
 {$ENDREGION}
 

@@ -17,7 +17,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Windows,
   Winapi.Messages,
@@ -64,7 +64,7 @@ type
   );
 
   /// <summary>평문과 HTML 힌트를 테마에 맞춰 레이어드 창에 그린다.</summary>
-  TSCHintWindow = class(THintWindow)
+  THintWindow = class(TCustomHintWindow)
   strict private
     class var FUseHtml: Boolean;
 
@@ -233,9 +233,9 @@ type
 /// <param name="AWrapWidth">
 ///   한 줄의 최대 너비(<b>반각 글자 수</b>). 한글·한자는 두 칸으로 센다. 기본 60(한글 30자).
 /// </param>
-/// <returns>HTML 힌트 문자열. <see cref="TSCHintWindow"/> 가 렌더한다.</returns>
+/// <returns>HTML 힌트 문자열. <see cref="THintWindow"/> 가 렌더한다.</returns>
 /// <remarks>
-///   주의: <b>힌트 창은 스스로 줄바꿈하지 않는다</b> — <see cref="TSCHintWindow.CalcHintRect"/>
+///   주의: <b>힌트 창은 스스로 줄바꿈하지 않는다</b> — <see cref="THintWindow.CalcHintRect"/>
 ///   가 <c>AMaxWidth</c> 를 쓰지 않고 <b>가장 긴 줄</b>이 폭을 정한다. 그래서 긴 설명을
 ///   그대로 넣으면 툴팁이 화면을 가로지르는 한 줄이 되어 읽을 수 없다. 나누는 일은
 ///   <b>넣는 쪽</b>의 몫이고, 이 함수가 그 일을 한 곳에 모은다.
@@ -643,29 +643,29 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHintWindow'}
+{$REGION 'THintWindow'}
 
-class constructor TSCHintWindow.Create;
+class constructor THintWindow.Create;
 begin
   { 전역 기본값 — HTML 힌트 켜짐 }
   FUseHtml := True;
 end;
 
-class function TSCHintWindow.IsHtmlHint(const AText: string): Boolean;
+class function THintWindow.IsHtmlHint(const AText: string): Boolean;
 begin
   { UseHtml 이 켜져 있어도 실제 마크업이 없으면 평문 경로를 쓴다.
     → 평문 힌트(워드랩·리터럴 '<'/'&')는 무회귀. }
   Result := FUseHtml and HtmlTextHasMarkup(AText);
 end;
 
-class procedure TSCHintWindow.ResolveHintFont(out AName: string; out ASize: Integer);
+class procedure THintWindow.ResolveHintFont(out AName: string; out ASize: Integer);
 begin
-  var LStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LStyle := TStyleManager.Instance.Resolve(THintWindow, '', ssNormal, nil, 0, '');
   AName := SCPickStr(LStyle.FontName, SLang('system.font'));
   ASize := SCPickInt(LStyle.FontSize, HINT_FONT_SIZE);
 end;
 
-destructor TSCHintWindow.Destroy;
+destructor THintWindow.Destroy;
 begin
   { 주의: 핸들보다 먼저 놓는다 — 고스트가 이 창을 빌려 쓰고 있다(AttachTo). }
   FreeAndNil(FGhost);
@@ -673,7 +673,7 @@ begin
   inherited;
 end;
 
-procedure TSCHintWindow.DestroyWnd;
+procedure THintWindow.DestroyWnd;
 begin
   { 주의: <b>고스트는 이 창의 <u>핸들</u>에 붙어 있다</b>(<c>AttachTo(Handle)</c>) — 핸들이
     사라지면 함께 놓는다. 안 놓으면 핸들이 다시 만들어진 뒤에도 옛 고스트가 <b>죽은 창에
@@ -688,7 +688,7 @@ begin
   inherited;
 end;
 
-procedure TSCHintWindow.WMShowWindow(var AMessage: TWMShowWindow);
+procedure THintWindow.WMShowWindow(var AMessage: TWMShowWindow);
 begin
   inherited;
 
@@ -700,7 +700,7 @@ begin
   end;
 end;
 
-{ 주의: <b>VCL <c>THintWindow.CreateParams</c> 가 얹는 것 — 전수.</b>
+{ 주의: <b>VCL <c>TCustomHintWindow.CreateParams</c> 가 얹는 것 — 전수.</b>
 
     Style := WS_POPUP or WS_BORDER;                      <- WS_BORDER 를 뗀다(아래)
     WindowClass.Style or CS_SAVEBITS;                       레이어드에선 무의미(해롭진 않다)
@@ -714,7 +714,7 @@ end;
   주의: <b>이 목록을 여기 두는 까닭</b> — <c>CS_DROPSHADOW</c> 를 눈으로 신고받고서야 알았다.
   「베이스가 얹는 것 중 무엇을 꺼야 하는가」가 코드에 흩어져 있으면 하나씩 발견하게 된다.
   VCL 을 올릴 때 이 목록과 실제를 대조할 것. }
-procedure TSCHintWindow.CreateParams(var Params: TCreateParams);
+procedure THintWindow.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -729,31 +729,31 @@ begin
   Params.ExStyle := Params.ExStyle or WS_EX_LAYERED;
 
   { 주의: <b>OS 그림자를 끈다 — 안 끄면 그림자가 두 벌이다.</b>
-    <c>THintWindow.CreateParams</c>(VCL)가 창 <b>클래스</b>에 <c>CS_DROPSHADOW</c> 를 붙인다.
+    <c>TCustomHintWindow.CreateParams</c>(VCL)가 창 <b>클래스</b>에 <c>CS_DROPSHADOW</c> 를 붙인다.
     우리가 표면에 직접 그리므로 그것까지 남으면 겹쳐 보이고, 게다가 OS 쪽은 <b>사각형</b>
     그림자라 둥근 모서리와 어긋난다. }
   Params.WindowClass.Style := Params.WindowClass.Style and not CS_DROPSHADOW;
 end;
 
-procedure TSCHintWindow.WMEraseBkgnd(var Msg: TWMEraseBkgnd);
+procedure THintWindow.WMEraseBkgnd(var Msg: TWMEraseBkgnd);
 begin
   { 레이어드 창은 표면을 UpdateLayeredWindow 로 직접 공급하므로 배경 erase 가 필요 없다. }
   Msg.Result := 1;
 end;
 
-procedure TSCHintWindow.ActivateHint(ARect: TRect; const AHint: string);
+procedure THintWindow.ActivateHint(ARect: TRect; const AHint: string);
 var
   LMonitor: TMonitor;
   LBounds: TRect;
 begin
   { inherited 는 AnimateWindow(AW_BLEND) 페이드 인을 호출 → 페이드 중 알파가 낮아
-    보더가 흐릿한 깜빡임. 페이드만 생략하되, 베이스 THintWindow.ActivateHint 의
+    보더가 흐릿한 깜빡임. 페이드만 생략하되, 베이스 TCustomHintWindow.ActivateHint 의
     핵심 동작 — 모니터 경계 보정 + SetWindowPos(HWND_TOPMOST) z-순서 재지정 —
     은 반드시 유지한다. 이를 빠뜨리면 다른 앱으로 포커스가 갔다 돌아온 뒤 힌트
     윈도우 z-순서가 메인 창 아래로 밀려, ShowWindow 만으로는 가려져 안 보인다. }
   { Vcl.Glyphs 와 같은 타입 단위 캐스케이드 조회(§7.2) — 인스턴스 캐시가 없지만 힌트가
     뜰 때마다 1회만 호출되므로(항목 루프 아님) 부담이 없다. 부분(part) 없이 타입 자체가 대상. }
-  var LActivateStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LActivateStyle := TStyleManager.Instance.Resolve(THintWindow, '', ssNormal, nil, 0, '');
   var LActivateBg: TColor;
   SCResolveColor(LActivateStyle.Bg, Theme('bg'), LActivateBg);
   Color := LActivateBg;
@@ -820,12 +820,12 @@ begin
   end;
 end;
 
-function TSCHintWindow.ScaleF(AValue: Single): Single;
+function THintWindow.ScaleF(AValue: Single): Single;
 begin
   Result := AValue * CurrentPPI / 96;
 end;
 
-procedure TSCHintWindow.ShadowInsets(out ALeftTop, ARightBottom: Integer);
+procedure THintWindow.ShadowInsets(out ALeftTop, ARightBottom: Integer);
 begin
   ALeftTop := 0;
   ARightBottom := 0;
@@ -850,7 +850,7 @@ begin
   end;
 end;
 
-function TSCHintWindow.CalcHintRect(AMaxWidth: Integer; const AHint: string; AData: TCustomData): TRect;
+function THintWindow.CalcHintRect(AMaxWidth: Integer; const AHint: string; AData: TCustomData): TRect;
 var
   LLeftTop: Integer;
   LRightBottom: Integer;
@@ -865,7 +865,7 @@ begin
   Inc(Result.Bottom, LLeftTop + LRightBottom);
 end;
 
-function TSCHintWindow.MeasureContent(const AHint: string): TSize;
+function THintWindow.MeasureContent(const AHint: string): TSize;
 var
   LSize: TSize;
   LResult: TRect;
@@ -879,7 +879,7 @@ begin
       (과거 1×1 DIBSection 측정이 HRule 을 놓쳐 1행으로 잘리던 회귀 b14f8a5 는
       해당 없음). }
     var LMeasureFg: TColor;
-    SCResolveColor(TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '').Fg,
+    SCResolveColor(TStyleManager.Instance.Resolve(THintWindow, '', ssNormal, nil, 0, '').Fg,
       Theme('text'), LMeasureFg);
 
     var LFontName: string;
@@ -935,10 +935,10 @@ end;
 
 { 주의: 레이어드 창이라 WM_PAINT 로는 아무것도 나가지 않는다 — 내용은 RenderSurface 가
   UpdateLayeredWindow 로 올린다. 비워 두는 것이 맞다(지우면 VCL 기본 Paint 가 돈다). }
-procedure TSCHintWindow.Paint;
+procedure THintWindow.Paint;
 begin
   { 창으로 뜰 때는 비워 둔다(위 주의). 오버레이로 뜰 때만 폼이 연 프레임에 얹어 그린다
-    (TSCCustomControl.BeginD2DPaint 와 같은 방식). }
+    (TCustomControl.BeginD2DPaint 와 같은 방식). }
   if not InOverlay then
     Exit;
   var LTarget := PaintTarget;
@@ -958,13 +958,13 @@ begin
   end;
 end;
 
-procedure TSCHintWindow.OverlayHidden;
+procedure THintWindow.OverlayHidden;
 begin
   // 창이 숨을 때와 같다(WMShowWindow 의 주의 참조).
   RemoveHintMouseHook;
 end;
 
-procedure TSCHintWindow.RenderSurface;
+procedure THintWindow.RenderSurface;
 begin
   { 주의: <b>핸들이 없으면 <u>되살린다</u> — 그냥 물러나지 않는다.</b> 부르는 쪽
     (<c>ActivateHint</c>)이 곧이어 <c>ShowWindow(Handle)</c> 로 창을 <b>새로 만들어 띄우므로</b>,
@@ -993,7 +993,7 @@ begin
     end);
 end;
 
-procedure TSCHintWindow.DrawHint(AD2D: TD2DCanvas);
+procedure THintWindow.DrawHint(AD2D: TD2DCanvas);
 var
   LBg: TColor;
   LBody: TRect;
@@ -1006,7 +1006,7 @@ var
   LShadowSize: Single;
 begin
   { 타입 단위 캐스케이드 조회(§7.2, Vcl.Glyphs 와 동일 관용구) — 뜰 때마다 1회. }
-  var LStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LStyle := TStyleManager.Instance.Resolve(THintWindow, '', ssNormal, nil, 0, '');
   SCResolveColor(LStyle.Bg, Theme('bg'), LBg);
   SCResolveColor(LStyle.BorderColor, Theme('border'), LBorder);
   SCResolveColor(LStyle.Fg, Theme('text'), LFg);
@@ -1043,7 +1043,7 @@ begin
   DrawContent(AD2D, LBody, LFg);
 end;
 
-procedure TSCHintWindow.DrawContent(AD2D: TD2DCanvas; const ABody: TRect; AFg: TColor);
+procedure THintWindow.DrawContent(AD2D: TD2DCanvas; const ABody: TRect; AFg: TColor);
 begin
   var LFontName: string;
   var LFontSize: Integer;
@@ -1104,12 +1104,12 @@ initialization
   THintPolicy.ShadowSize := HINT_SHADOW_SIZE;
 
   { 전역 힌트 윈도우 등록 — 이 유닛이 링크된 모든 앱(및 report 디자이너)의
-    프레임워크 힌트가 테마·HTML 렌더 힌트로 표시된다. VCL 표준 THintWindow 인
+    프레임워크 힌트가 테마·HTML 렌더 힌트로 표시된다. VCL 표준 TCustomHintWindow 인
     경우에만 대체하여, 다른 유닛이 이미 지정한 커스텀 힌트 클래스(예: chart 의
     TSCSeriesHintWindow)를 덮어쓰지 않는다. }
-  if HintWindowClass = THintWindow then
+  if HintWindowClass = TCustomHintWindow then
   begin
-    HintWindowClass := TSCHintWindow;
+    HintWindowClass := THintWindow;
   end;
 
 finalization

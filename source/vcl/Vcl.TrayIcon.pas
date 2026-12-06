@@ -15,7 +15,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.ShellAPI,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.ExtCtrls,
   Vcl.Bar,

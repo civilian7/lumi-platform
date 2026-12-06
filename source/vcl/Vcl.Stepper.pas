@@ -23,8 +23,8 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -44,7 +44,7 @@ type
   ///   숫자 증감 컨트롤. 값은 읽기 전용이며 버튼·키보드·휠로만 바뀝니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TStepper = class(TSCCustomControl, IAccessibleControl)
+  TStepper = class(TCustomControl, IAccessibleControl)
   private
     { 96DPI 기준 논리 상수 }
     const CDefaultHeight = 32;

@@ -11,7 +11,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Form,
   Vcl.PageControl;

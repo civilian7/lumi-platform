@@ -104,7 +104,7 @@ type
     FCurrentStatementColor: TColor;  // 현재 문장 블록 배경(SysNone=에디터 배경에서 자동 파생)
     FDefaultSchema: string;
     // 함수 매개변수 힌트 — 같은 호출·같은 인자면 다시 띄우지 않는다(깜빡임 방지).
-    FSignatureHint: TSCHintWindow;
+    FSignatureHint: THintWindow;
     FSignatureKey: string;
     // 선택 확장의 발자취 — 축소가 되짚는다. 마지막으로 넓힌 결과와 지금 선택이 다르면 처음부터.
     FExpandSteps: TArray<TSQLSelectionStep>;
@@ -1148,7 +1148,7 @@ begin
     LHtml := LHtml + '<br>' + CleanHtml(LInfo.Description);
 
   if not Assigned(FSignatureHint) then
-    FSignatureHint := TSCHintWindow.Create(Self);
+    FSignatureHint := THintWindow.Create(Self);
 
   // 캐럿 줄 <b>위</b>에 띄운다 — 아래에는 자동완성 목록이 뜨므로 겹치지 않게.
   var LPoint := ClientToScreen(ViewPositionToPixels(ViewPosition));
@@ -1201,7 +1201,7 @@ function TSQLEditor.SchemaHoverInfo(const AWord: string): string;
     end;
   end;
 
-  // 데이터 타입 → 카테고리별 식별 색(hex). TSCHintWindow 의 <span style="color:#xxx"> 로 렌더.
+  // 데이터 타입 → 카테고리별 식별 색(hex). THintWindow 의 <span style="color:#xxx"> 로 렌더.
   function TypeColorHex(const ADataType: string): string;
   begin
     var LT := ADataType.ToUpper;
@@ -1258,7 +1258,7 @@ begin
     Exit;
 
   // SC HTML 힌트로 렌더하되, 열 정렬은 <code>(모노 폰트) + 공백 패딩으로 맞춘다.
-  // (TSCHintWindow 의 인라인 렌더러는 <b>/<i>/<code>/<br>/<hr> 지원 — <table> 은 미지원이라
+  // (THintWindow 의 인라인 렌더러는 <b>/<i>/<code>/<br>/<hr> 지원 — <table> 은 미지원이라
   //  블록 표를 쓰면 셀이 한 줄로 이어진다. 모노 폭 정렬이 확실하고 단순하다.)
   var LSB := TStringBuilder.Create;
   try

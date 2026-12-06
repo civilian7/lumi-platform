@@ -10,7 +10,7 @@
 
 uses
   SysUtils, Classes, Vcl.Styles, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Buttons, Vcl.Base.Controls, Vcl.Graphics,
-  Vcl.ControlBase, Vcl.Bevel, Vcl.Themes, Vcl.Style;
+  Vcl.Controls, Vcl.Bevel, Vcl.Themes, Vcl.Style;
 
 type
   TCounter = class(TInterfacedObject, IThemeObserver)

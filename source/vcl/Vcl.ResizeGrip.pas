@@ -13,11 +13,11 @@ uses
   System.Generics.Collections,
   System.Math,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Messages,
   Winapi.Windows,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.Color;
@@ -81,7 +81,7 @@ type
   ///   주의: 마우스는 받지 않는다(<c>HTTRANSPARENT</c>) — 받으면 밑의 분할선이 마우스 이탈로 읽어 선이 깜빡인다.
   ///   소유자는 이 선이 부모와 함께 먼저 해제될 수 있으므로 <c>Notification</c> 으로 참조를 지운다.
   /// </remarks>
-  TEdgeLine = class(TSCCustomControl)
+  TEdgeLine = class(TCustomControl)
   private
     procedure WMNCHitTest(var AMsg: TWMNCHitTest); message WM_NCHITTEST;
   protected
@@ -103,7 +103,7 @@ type
   ///   부모 컨트롤의 크기를 드래그로 조절하는 리사이즈 그립 바.
   ///   alTop/alBottom에 배치하면 부모의 Height를, alLeft/alRight에 배치하면 Width를 조절합니다.
   /// </summary>
-  TResizeGrip = class(TSCCustomControl)
+  TResizeGrip = class(TCustomControl)
   private
     FDragging: Boolean;
     FDragLineWnd: HWND;

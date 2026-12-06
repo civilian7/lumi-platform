@@ -17,7 +17,7 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.Direct2D,
   Vcl.GridFilterBuilder,

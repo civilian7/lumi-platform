@@ -20,9 +20,9 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.ActiveX,   { IDropTarget·RegisterDragDrop — 미리보기 위 드롭을 호스트가 받는 길 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,     { TTimer — 첫 문서 신호가 안 올 때의 상한 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Style,
   Vcl.Bar,            { TPopupMenu — 컨텍스트 메뉴 이벤트가 메뉴를 넘긴다 }
@@ -472,7 +472,7 @@ type
   ///   디자인타임 또는 WebView2 런타임 미설치 환경에서는 D2D 플레이스홀더를 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWebView = class(TSCCustomControl, IAccessibleControl, INavigateTarget, IViewTarget)
+  TWebView = class(TCustomControl, IAccessibleControl, INavigateTarget, IViewTarget)
   private
     /// <summary>
     ///   준비 전에 등록된 가상 호스트. 한 줄에 <c>호스트=폴더</c> 로 담는다.

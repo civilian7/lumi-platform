@@ -19,10 +19,10 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.GraphLayout;
@@ -215,7 +215,7 @@ type
 
   /// <summary>노드-링크 그래프 보기.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TGraphView = class(TSCCustomControl, IAccessibleControl, IViewTarget)
+  TGraphView = class(TCustomControl, IAccessibleControl, IViewTarget)
   private
     FDownAt: TPoint;
     FDragNode: Integer;

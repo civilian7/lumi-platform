@@ -20,7 +20,7 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.PropertyTypes,
   Vcl.AnimTypes,
   Vcl.Animate,
@@ -448,7 +448,7 @@ type
     /// <summary><c>.dfm</c> 로드가 끝난 뒤 탭 스톱을 한 번에 정한다.</summary>
     /// <remarks>
     ///   주의: <b>세터에서 정하면 스트리밍 순서에 값이 좌우된다.</b> <c>TabStop</c> 은 조상
-    ///   (<c>TSCCustomControl</c>)에, <c>Collapsible</c>·<c>Description</c>·<c>ShowCloseButton</c>
+    ///   (<c>TCustomControl</c>)에, <c>Collapsible</c>·<c>Description</c>·<c>ShowCloseButton</c>
     ///   은 여기에 선언돼 있어 <c>.dfm</c> 에는 대개 <c>TabStop</c> 이 <b>먼저</b> 쓰인다 —
     ///   뒤이어 도는 세터가 <c>UpdateHeaderLayout</c> 을 거쳐 디자이너에서 지정한 값을 조용히
     ///   덮는다. 로드 중에는 계산을 미루고 여기서 한 번만 하면 프로퍼티가 어떤 순서로
@@ -632,7 +632,7 @@ implementation
 uses
   System.Math,
   Vcl.Forms,       { Application.CancelHint — 힌트 재표시 }
-  Vcl.ControlBase,          { SC_PANEL_HEADER_HEIGHT — 패널 제목 헤더 공용 표준 }
+  Vcl.Controls,          { SC_PANEL_HEADER_HEIGHT — 패널 제목 헤더 공용 표준 }
   Vcl.HtmlText,      { HtmlTextParse — UIA 로 내보낼 평문 추출(렌더가 아니다) }
   Vcl.Lang,
   Vcl.RichText,      { 조각 렌더 계약 — 설명 글을 재고 그린다 }
@@ -998,7 +998,7 @@ begin
 
   { 본문 섹션만 windowed 자식으로 생성한다. 헤더는 windowed 자식을 두지 않고
     TContentPanel.Paint→PaintHeader 가 직접 그린다(Vcl.Accordion.Paint 와 동일한 패턴) —
-    TSCCustomControl.CreateParams(Vcl.ControlBase.pas)가 모든 SC 컨트롤에 WS_CLIPCHILDREN 을 부여하므로,
+    TCustomControl.CreateParams(Vcl.Controls.pas)가 모든 SC 컨트롤에 WS_CLIPCHILDREN 을 부여하므로,
     헤더 스트립에 windowed 자식이 있으면 부모가 그 영역에 그리는 내용이 클리핑되어 보이지 않는다.
     AdjustClientRect 로 헤더 높이만큼 상단을 예약해 FContent(alClient)가 그 아래를 채우게 한다. }
   FContent := TContentBodySection.Create(Self);
@@ -1040,7 +1040,7 @@ end;
 
 procedure TContentPanel.AdjustClientRect(var Rect: TRect);
 begin
-  inherited AdjustClientRect(Rect);   // 베이스(TBorderedControl.AdjustClientRect, Vcl.ControlBase:1435)의 보더 인셋
+  inherited AdjustClientRect(Rect);   // 베이스(TBorderedControl.AdjustClientRect, Vcl.Controls:1435)의 보더 인셋
 
   Inc(Rect.Top, FCalcHeaderHeight);    // 헤더 스트립 예약 → 아래 영역만 자식(FContent)에 배분
 

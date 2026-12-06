@@ -15,9 +15,9 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.PropertyTypes,
   Vcl.UIAProvider,
@@ -227,7 +227,7 @@ type
   /// 실제식 각인(한글 듀얼)과 외국향 옵션을 지원합니다. 렌더링은 D2D, 색은 테마 토큰(오버라이드
   /// 가능)을 사용합니다. 모달 입력이 필요하면 <c>Execute</c> 클래스 함수를 사용하세요.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TVirtualKeyboard = class(TSCCustomControl, IAccessibleControl)
+  TVirtualKeyboard = class(TCustomControl, IAccessibleControl)
   private
     FBackgroundColor: TColor;
     FBorderColor: TColor;

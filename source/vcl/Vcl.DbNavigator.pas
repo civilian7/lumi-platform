@@ -81,7 +81,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.MessageDialog,
   Vcl.Lang;
 {$ENDREGION}

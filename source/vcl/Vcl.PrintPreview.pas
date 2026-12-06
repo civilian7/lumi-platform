@@ -30,11 +30,11 @@ uses
                       나중에 적은 유닛이 이기므로, 뒤에 두면 Winapi 의 tagBITMAP 이
                       Vcl 의 TBitmap 을 가려 FPageBmp 가 통째로 깨진다. }
   Winapi.D2D1,      { ID2D1Bitmap — 구운 페이지를 GPU 에 한 번만 올려 두고 다시 쓴다 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Forms,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
+  Vcl.Controls,           { TBorderedControl — 종이·축소판을 얹는 판의 조상 }
   Vcl.Bar,
   Vcl.Form,
   Vcl.Direct2D,       { TD2DCanvas — 종이 그림자를 직접 그린다 }

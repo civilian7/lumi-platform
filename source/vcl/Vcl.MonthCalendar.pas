@@ -17,9 +17,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.PropertyTypes,     { TProperty — Lunar 그룹 프로퍼티 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.CalendarOptions,
   Vcl.Direct2D,
   Vcl.Themes,
@@ -184,7 +184,7 @@ type
   ///   달력. 한 달을 격자로 보여 주고 날짜를 고르게 합니다. 특정 날짜에 표시를 붙일 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMonthCalendar = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
+  TMonthCalendar = class(TCustomControl, IAccessibleControl, INavigateTarget)
   private
     FDate: TDate;
     { 날짜를 누가 대입했는가 — 아니면 생성자가 넣은 「오늘」이라 .dfm 에 쓰지 않는다. }

@@ -25,7 +25,7 @@ interface
 uses
   System.Classes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Form,
   Vcl.Bar,

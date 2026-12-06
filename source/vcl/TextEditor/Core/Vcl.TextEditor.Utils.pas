@@ -63,7 +63,7 @@ procedure FreeList(var AList: TList);
 implementation
 
 uses
-  System.Character, System.Generics.Collections, Vcl.Controls, Vcl.Forms, Vcl.TextEditor.Consts,
+  System.Character, System.Generics.Collections, Vcl.WinControls, Vcl.Forms, Vcl.TextEditor.Consts,
   // [SC] IsWideChar 의 조회표는 Symbols.json 의 wideRanges 로 짓는다 — 그 유닛은 이 유닛을
   //   쓰지 않으므로 순환이 되지 않는다.
   Vcl.TextEditor.Symbols

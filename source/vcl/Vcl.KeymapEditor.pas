@@ -23,7 +23,7 @@ uses
   System.Types,
   System.Generics.Collections,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Buttons,
   Vcl.Command,

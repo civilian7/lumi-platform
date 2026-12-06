@@ -19,11 +19,11 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Barcode.Types,
   Vcl.Barcode.Options,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.Printers,
@@ -58,7 +58,7 @@ type
   ///   사유가 텍스트로 표시된다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBarcode = class(TSCCustomControl, IAccessibleControl, IPrintable)
+  TBarcode = class(TCustomControl, IAccessibleControl, IPrintable)
   private
     FAngle: TSCBarcodeAngle;
     FAztec: TSCBarcodeAztecSettings;

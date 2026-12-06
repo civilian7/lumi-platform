@@ -12,9 +12,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.Color;
@@ -38,7 +38,7 @@ type
   ///   테마 지원 음각/양각 구분선 컨트롤. VCL TBevel 대응.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TBevel = class(TSCCustomControl, IAccessibleControl)
+  TBevel = class(TCustomControl, IAccessibleControl)
   private
     FLineStyle: TBorderLineStyle;
     FLineWidth: Integer;

@@ -13,8 +13,8 @@ uses
   System.Types,
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -34,7 +34,7 @@ type
   ///   <see cref="AllowHalf"/> 를 켜면 0.5 단위로 입력할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRating = class(TSCCustomControl, IAccessibleControl)
+  TRating = class(TCustomControl, IAccessibleControl)
   private
     FActiveColor: TColor;
     FAllowHalf: Boolean;

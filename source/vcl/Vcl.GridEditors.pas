@@ -12,8 +12,8 @@ interface
 uses
   System.Types,
   System.Classes,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.ComboBox,
   Vcl.DateTimePicker,
   Vcl.Mask,
@@ -194,7 +194,7 @@ end;
 procedure TGridTextEdit.Activate(const ACellRect: TRect;
   const AContext: TInplaceEditContext; const AText: string);
 begin
-  Font.Assign(TSCCustomControl(Parent).Font);
+  Font.Assign(TCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
   Alignment := AContext.Alignment;
 
@@ -250,7 +250,7 @@ end;
 procedure TGridSpinInplaceEdit.Activate(const ACellRect: TRect;
   const AContext: TInplaceEditContext; const AText: string);
 begin
-  Font.Assign(TSCCustomControl(Parent).Font);
+  Font.Assign(TCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
 
   { DecimalPlaces 를 먼저 — SetDecimalPlaces 가 Increment/PageIncrement 를 리셋하므로 }
@@ -338,7 +338,7 @@ end;
 procedure TGridComboInplaceEdit.Activate(const ACellRect: TRect;
   const AContext: TInplaceEditContext; const AText: string);
 begin
-  Font.Assign(TSCCustomControl(Parent).Font);
+  Font.Assign(TCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
 
   Alignment := AContext.Alignment;
@@ -494,7 +494,7 @@ end;
 procedure TGridMemoInplaceEdit.Activate(const ACellRect: TRect;
   const AContext: TInplaceEditContext; const AText: string);
 begin
-  Font.Assign(TSCCustomControl(Parent).Font);
+  Font.Assign(TCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
   Text := AText;
 

@@ -16,7 +16,7 @@ uses
   System.Generics.Collections,
   Winapi.D2D1,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Direct2D,
   Vcl.HtmlText,

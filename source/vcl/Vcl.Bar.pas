@@ -17,10 +17,10 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.ActnList,   { TCustomAction — Action 프로퍼티가 캡션·활성·체크를 끌어온다 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.BarBase,
   Vcl.FontTypes,
   Vcl.ButtonRender,
@@ -1521,7 +1521,7 @@ type
   ///   Vcl.Bar 메뉴바
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TMenuBar = class(TSCCustomControl, IAccessibleControl)
+  TMenuBar = class(TCustomControl, IAccessibleControl)
   private
     FItems: TMenuItems;
     FKeyboardActivation: Boolean;
@@ -2148,10 +2148,10 @@ begin
   var LCtl: TWinControl := FindControl(AFocus);
   while LCtl <> nil do
   begin
-    if (LCtl is TSCCustomControl) and (TSCCustomControl(LCtl).ContextMenu is TPopupMenu)
-      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TPopupMenu(TSCCustomControl(LCtl).ContextMenu)) then
+    if (LCtl is TCustomControl) and (TCustomControl(LCtl).ContextMenu is TPopupMenu)
+      and (GMenuKeyPopups <> nil) and GMenuKeyPopups.Contains(TPopupMenu(TCustomControl(LCtl).ContextMenu)) then
     begin
-      Result := MenuKeyFindIn(TPopupMenu(TSCCustomControl(LCtl).ContextMenu).FItems, AShortCut);
+      Result := MenuKeyFindIn(TPopupMenu(TCustomControl(LCtl).ContextMenu).FItems, AShortCut);
       if Result <> nil then
       begin
         Exit;
@@ -8040,7 +8040,7 @@ begin
   { 우측 정렬 — 그룹 끝이 ARect.Right }
   LX := ARect.Right - LTotalW;
 
-  { 주의: 색은 <c>SCDrawKbdShortcut</c>(Vcl.ControlBase) 이 정한다 — 여기서 밝기를 틀던 식은 핫키
+  { 주의: 색은 <c>SCDrawKbdShortcut</c>(Vcl.Controls) 이 정한다 — 여기서 밝기를 틀던 식은 핫키
     편집 칸에도 같은 모양으로 복사돼 있었다. 하나만 고치면 둘이 갈린다. }
   SCDrawKbdShortcut(AD2D, LX, LY, AShortcut, ABaseColor);
 end;

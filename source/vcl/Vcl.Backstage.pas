@@ -19,8 +19,8 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.UIAProvider,
@@ -169,7 +169,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TBackstage = class(TSCCustomControl, IAccessibleControl)
+  TBackstage = class(TCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     FBackCaption: string;

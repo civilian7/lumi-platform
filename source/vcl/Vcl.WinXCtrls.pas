@@ -16,11 +16,11 @@ uses
   System.Classes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.StdCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Edit,
   Vcl.Direct2D,
   Vcl.Style,
@@ -61,7 +61,7 @@ type
   ///   검색 입력 상자. 자동완성·히스토리·확장 애니메이션을 갖춘 한 줄 편집기입니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSearchBox = class(TSCCustomControl, IAccessibleControl)
+  TSearchBox = class(TCustomControl, IAccessibleControl)
   private
     FBorderStyle: TBorderLineStyle;  // 외곽선 스타일(기본 blsSolid)
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -369,7 +369,7 @@ type
   ///   지원한다(회전 아크·트랙 링·페이드 점·스포크 막대·확산 펄스).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSpinner = class(TSCCustomControl, IAccessibleControl)
+  TSpinner = class(TCustomControl, IAccessibleControl)
   private
     const TIMER_ID = 1;
     const FRAME_INTERVAL = 16;
@@ -507,7 +507,7 @@ type
 
   /// <summary>on/off 토글 스위치. <see cref="Checked"/> 로 상태를 읽고/쓴다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSwitch = class(TSCCustomControl, IAccessibleControl)
+  TSwitch = class(TCustomControl, IAccessibleControl)
   strict private
     FAnim: TAnimHandle;
     FAnimateMs: Integer;

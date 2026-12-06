@@ -22,9 +22,9 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.D2D1,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider;
@@ -353,7 +353,7 @@ type
   ///   방향키(←→)·Home/End·ESC 로 탐색하고 닫을 수 있다.
   ///   닫기/ESC/배경 클릭 시 자동 해제(Release). 팔레트 등록 불필요 — 런타임 헬퍼.
   /// </summary>
-  TImageOverlay = class(TSCCustomControl)
+  TImageOverlay = class(TCustomControl)
   private
     FBitmap: ID2D1Bitmap;
     FBitmapH: Integer;

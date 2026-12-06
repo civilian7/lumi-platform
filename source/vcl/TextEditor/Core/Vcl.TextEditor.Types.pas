@@ -5,7 +5,7 @@
 interface
 
 uses
-  Winapi.Windows, System.Classes, System.Generics.Collections, System.SysUtils, Vcl.Controls, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics,
+  Winapi.Windows, System.Classes, System.Generics.Collections, System.SysUtils, Vcl.WinControls, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics,
   Vcl.Direct2D,   { TD2DCanvas — 오버레이 훅이 받는 캔버스(TTextEditorPaintEvent) }
   Vcl.TextEditor.Consts, Vcl.TextEditor.Marks;
 

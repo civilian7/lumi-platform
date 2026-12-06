@@ -11,7 +11,7 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Direct2D,
   Vcl.Edit,
   Vcl.ScrollController,
@@ -164,7 +164,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Style,
   Vcl.Themes,
   Vcl.Color;
@@ -435,7 +435,7 @@ begin
   { 컨트롤 높이에 비례하되 <b>하한·상한</b>을 둔다(리뷰 69).
     높이의 절반만 쓰면 흔한 높이(26)에서 13px 이 되어 화살표가 좌우 여백 없이 답답하고,
     반대로 높이가 큰 컨트롤에서는 버튼만 과도하게 넓어진다.
-    주의: 하한·상한은 Vcl.ControlBase 의 공용 표준(SC_SPIN_BUTTON_MIN_W/MAX_W)을 쓴다 —
+    주의: 하한·상한은 Vcl.Controls 의 공용 표준(SC_SPIN_BUTTON_MIN_W/MAX_W)을 쓴다 —
     TDateTimePicker 의 인라인 버튼과 폭을 맞추기 위함이다. 여기만 바꾸면 두 컨트롤을
     나란히 놓았을 때 어긋난다. }
   Result := EnsureRange(Height div 2,

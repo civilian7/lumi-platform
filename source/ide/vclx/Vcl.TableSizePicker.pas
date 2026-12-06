@@ -18,8 +18,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -58,7 +58,7 @@ type
   ///   다음 변경에서 되돌아가므로, 크기를 바꾸려면 행·열 수나 <see cref="CellSize"/> 를 바꾼다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TTableSizePicker = class(TSCCustomControl, IAccessibleControl)
+  TTableSizePicker = class(TCustomControl, IAccessibleControl)
   private
     FCellSize: Integer;
     /// <summary>왼쪽 단추를 누른 채 끌고 있다 — 놓을 때 고른 것으로 친다.</summary>

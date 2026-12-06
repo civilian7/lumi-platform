@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   슬라이드쇼 컨트롤. .slide(zip) 덱을 자체적으로 로드해 페이지를 탐색하고
 ///   sc_slidefx.dll 기반 전환 효과로 페이지 전환 애니메이션을 재생합니다.
-///   TSCCustomControl 을 상속하며 SC 컨트롤 라이브러리의 D2D 레이어로 렌더링합니다.
+///   TCustomControl 을 상속하며 SC 컨트롤 라이브러리의 D2D 레이어로 렌더링합니다.
 /// </summary>
 unit Vcl.SlideShow;
 
@@ -23,11 +23,11 @@ uses
   Winapi.ActiveX,
   Winapi.Wincodec,
   Winapi.D2D1,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.JsonDataObjects,
   System.JsonHelpers,
   Vcl.AnimTypes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.SlideFx,
   Vcl.UIAProvider,
@@ -64,7 +64,7 @@ type
   ///   페이지를 이동하면 Effect/Easing/DurationMs 로 설정된 전환 애니메이션을 재생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSlideShow = class(TSCCustomControl, IAccessibleControl)
+  TSlideShow = class(TCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     FCurrentBgra: TSlidePageBgra;

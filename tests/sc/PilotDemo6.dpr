@@ -10,8 +10,8 @@
                         file and quits (exit code 1 if a check fails) }
 
 uses
-  SysUtils, Classes, Types, Winapi.Windows, Vcl.Forms, Vcl.Controls,
-  Vcl.ControlBase, Vcl.Labels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
+  SysUtils, Classes, Types, Winapi.Windows, Vcl.Forms, Vcl.WinControls,
+  Vcl.Controls, Vcl.Labels, Vcl.Dock.Types, Vcl.Dock.Layout, Vcl.Dock.Panel, Vcl.Dock.Host, Vcl.Inspector,
   Vcl.TextEditor.CodeEditor;
 
 type

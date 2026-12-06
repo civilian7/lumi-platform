@@ -17,9 +17,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.BarBase,
   Vcl.Blink,
   Vcl.Lang,  { SLangDef — 대기 문구는 번역 대상 }
@@ -1286,7 +1286,7 @@ begin
   if FActive then
   begin
     { LBar.Colors 는 ThemeChanged 에서 이미 캐스케이드로 해석해 둔 캐시 — TStatusPanel
-      은 TSCCustomControl 이 아니라 ResolvedPartStyle 을 직접 부를 수 없다(protected, 이
+      은 TCustomControl 이 아니라 ResolvedPartStyle 을 직접 부를 수 없다(protected, 이
       유닛 소속도 아님). Vcl.TabStyleRenderer 와 같은 이유로 소유 컨트롤이 미리 해석해 둔
       값을 읽는다. }
     var LChip := Rect(LRect.Left + MulDiv(2, LPPI, 96), LRect.Top - MulDiv(8, LPPI, 96),

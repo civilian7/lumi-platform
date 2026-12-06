@@ -14,7 +14,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Buttons,
   Vcl.DialogFooter,
   Vcl.Form,            // TDialog — 자체 대화상자의 바탕

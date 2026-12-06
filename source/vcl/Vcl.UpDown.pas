@@ -16,8 +16,8 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -52,7 +52,7 @@ type
   ///   <para>주의: 붙인 컨트롤이 먼저 파괴돼도 안전하다 — <c>FreeNotification</c> 으로 참조를 끊는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TUpDown = class(TSCCustomControl, IAccessibleControl)
+  TUpDown = class(TCustomControl, IAccessibleControl)
   private
     FAssociate: TWinControl;
     FHotButton: TUpDownButton;
@@ -82,7 +82,7 @@ type
     /// <summary><c>.dfm</c> 로드가 끝난 뒤 탭 스톱을 한 번에 정한다.</summary>
     /// <remarks>
     ///   주의: <b>세터에서 정하면 스트리밍 순서에 값이 좌우된다.</b> <c>TabStop</c> 은 조상
-    ///   (<c>TSCCustomControl</c>)에, <c>Associate</c> 는 여기에 선언돼 있어 <c>.dfm</c> 에는
+    ///   (<c>TCustomControl</c>)에, <c>Associate</c> 는 여기에 선언돼 있어 <c>.dfm</c> 에는
     ///   대개 <c>TabStop</c> 이 <b>먼저</b> 쓰인다 — 뒤이어 도는 <c>SetAssociate</c> 가
     ///   디자이너에서 지정한 값을 조용히 덮는다. 로드 중에는 계산을 미루고 여기서 한 번만
     ///   하면 프로퍼티가 어떤 순서로 들어오든 결과가 같다.

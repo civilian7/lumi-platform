@@ -14,7 +14,7 @@ uses
   System.Generics.Defaults,
   Winapi.Messages,   { TWMKey — 전역 단축키 훅 시그니처 }
   Vcl.ActnList,
-  Vcl.Controls,      { KeyDataToShiftState }
+  Vcl.WinControls,      { KeyDataToShiftState }
   Vcl.Forms,
   Vcl.Menus,
   System.Async,   { ICancellationToken · IAliveToken · TAsync.Run — 오래 걸리는 명령 }

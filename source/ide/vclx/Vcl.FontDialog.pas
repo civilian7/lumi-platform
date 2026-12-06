@@ -19,9 +19,9 @@ interface
 uses
   System.Classes,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,   // TD2DCanvas — 미리보기를 직접 그린다
   Vcl.Form,
   Vcl.Panel,

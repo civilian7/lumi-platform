@@ -21,10 +21,10 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Backstage,     { 파일 단추가 여는 화면 }
   Vcl.Bar,           { TPopupMenu — 드롭다운·split 이 여는 메뉴 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Form,          { TRibbonForm 의 조상 }
   Vcl.ImgList,
@@ -470,7 +470,7 @@ type
   ///   탭 줄·그룹 영역·컨텍스트 띠가 켜지고 꺼짐에 따라 필요한 높이가 달라진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRibbon = class(TSCCustomControl, IAccessibleControl)
+  TRibbon = class(TCustomControl, IAccessibleControl)
   private
     FActiveTabIndex: Integer;
     FApplicationCaption: string;
@@ -3052,7 +3052,7 @@ end;
 function TRibbon.BuildItemHint(AItem: TRibbonItem): string;
 begin
   { 주의: Office 식 '큰 툴팁' — 제목(굵게) + 단축키 + 설명.
-    새 팝업을 만들지 않고 이미 있는 TSCHintWindow 의 HTML 힌트를 쓴다. }
+    새 팝업을 만들지 않고 이미 있는 THintWindow 의 HTML 힌트를 쓴다. }
   Result := '';
 
   if not Assigned(AItem) then
@@ -4324,7 +4324,7 @@ begin
   FHotTab := LTab;
   FHotGroup := LGroup;
 
-  { 주의: 큰 툴팁 — 제목·단축키·설명을 HTML 힌트로 넘긴다(TSCHintWindow 가 렌더). }
+  { 주의: 큰 툴팁 — 제목·단축키·설명을 HTML 힌트로 넘긴다(THintWindow 가 렌더). }
   var LNewHint := BuildItemHint(LItem);
 
   if LNewHint <> Hint then

@@ -16,10 +16,10 @@ uses
   System.Types,
   System.UITypes,   { TFontStyle — Font.Style 를 읽는 인라인이 이것 없이는 확장되지 않는다 }
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Vcl.Canvas,        { TColorArgb — 파형 채움은 알파를 직접 주므로 TColor 로는 부족하다 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.UIAutomation;
@@ -47,7 +47,7 @@ type
   ///   필요하면 <see cref="Stop"/> 을 부르세요 — 파형은 그대로 남고 타이머만 멈춥니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TWaveProgressBar = class(TSCCustomControl, IAccessibleControl)
+  TWaveProgressBar = class(TCustomControl, IAccessibleControl)
   private
     FAmplitude: Integer;
     FAnimated: Boolean;

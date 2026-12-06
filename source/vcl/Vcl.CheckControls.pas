@@ -14,10 +14,10 @@ uses
   System.Generics.Collections,
   Winapi.Messages,
   Vcl.ActnList,   { TCustomAction — ActionChange 재정의 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,   { TFont/TColor — 헤더 글꼴·색 프로퍼티 }
   Vcl.StdCtrls,   { TCheckBoxState — .dfm 이 쓰는 cbUnchecked/cbChecked/cbGrayed 를 그대로 받기 위해 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Buttons,
   Vcl.GroupTitleRenderer,
@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>
-  ///   테마 적용 체크박스. TSCCustomControl 기반 D2D 렌더링.
+  ///   테마 적용 체크박스. TCustomControl 기반 D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
   TCheckBox = class(TButtonControl, IAccessibleControl, IErrorState, IValidatable)
@@ -324,7 +324,7 @@ type
     property Bottom default 10;
   end;
 
-  TGroupBox = class(TSCCustomControl, IAccessibleControl)
+  TGroupBox = class(TCustomControl, IAccessibleControl)
   private
     FBorder: TBorder;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
@@ -917,7 +917,7 @@ begin
 
   if AButton = mbLeft then
   begin
-    { 포커스 이동은 베이스(TButtonControl→Vcl.ControlBase.MouseDown)가 처리 }
+    { 포커스 이동은 베이스(TButtonControl→Vcl.Controls.MouseDown)가 처리 }
     ToggleState;
     SCDispatchClick(Self, FOnClick);
   end;
@@ -1321,7 +1321,7 @@ begin
   inherited;
   if AButton = mbLeft then
   begin
-    { 포커스 이동은 베이스(TButtonControl→Vcl.ControlBase.MouseDown)가 처리 }
+    { 포커스 이동은 베이스(TButtonControl→Vcl.Controls.MouseDown)가 처리 }
     if not FChecked then
     begin
       Checked := True;

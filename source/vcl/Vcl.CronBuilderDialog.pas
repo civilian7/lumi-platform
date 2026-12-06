@@ -9,7 +9,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.UITypes,
   Winapi.Windows,

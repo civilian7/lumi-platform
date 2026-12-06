@@ -14,7 +14,7 @@ uses
   export Win32.Delphi;
 
 type
-  { Delphi's (not made in Win32.Delphi: Vcl.Controls has a TMargins class) }
+  { Delphi's (not made in Win32.Delphi: Vcl.WinControls has a TMargins class) }
   TMargins = MARGINS;
   PMargins = ^MARGINS;
 

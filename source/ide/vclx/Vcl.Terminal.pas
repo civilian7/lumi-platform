@@ -16,7 +16,7 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Graphics,
   Vcl.Forms,
@@ -75,10 +75,10 @@ type
   ///   나타나지만 자동화로 터미널 <b>출력을 검증할 수는 없다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TTerminal = class(TCustomControl, IAccessibleControl, IFindTarget, IEditTarget)
+  TTerminal = class(TCustomWinControl, IAccessibleControl, IFindTarget, IEditTarget)
   strict private
-    // UIA 루트 프로바이더 — TTerminal 은 TSCCustomControl 이 아닌 TWinControl 직접 상속이라
-    // TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl 과 동일한
+    // UIA 루트 프로바이더 — TTerminal 은 TCustomControl 이 아닌 TWinControl 직접 상속이라
+    // TCustomControl.WMGetObject 자동 인프라가 없다. Vcl.Controls.TCustomControl 과 동일한
     // WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
     FUIAHost: TUIAHost;
@@ -221,8 +221,8 @@ type
     /// <remarks>
     ///   주의: <b>VCL 의 <c>TWinControl</c> 에는 <c>WM_MOUSEWHEEL</c> 핸들러가 없다</b> — 휠은
     ///   폼이 받아 <c>ActiveControl</c> 에게만 넘기므로, <b>포커스가 없으면 커서를 올려도</b>
-    ///   한 줄도 안 굴러간다(<c>TSCCustomControl</c> 과 같은 함정).
-    ///   주의: <b>여기는 <c>TSCCustomControl</c> 을 상속하지 않는다</b> — 자체 <c>WM_PAINT</c> 로
+    ///   한 줄도 안 굴러간다(<c>TCustomControl</c> 과 같은 함정).
+    ///   주의: <b>여기는 <c>TCustomControl</c> 을 상속하지 않는다</b> — 자체 <c>WM_PAINT</c> 로
     ///     그리는 구조라 조상을 바꾸면 페인트 경로가 겹쳐 <b>기동 즉시 AV</b> 가 난다
     ///     그래서 이 두 줄만 따로 둔다.
     /// </remarks>

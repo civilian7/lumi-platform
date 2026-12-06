@@ -9,7 +9,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  Winapi.Messages, Winapi.Windows, System.Classes, System.SysUtils, Vcl.Controls, Data.DB, Vcl.DBCtrls,
+  Winapi.Messages, Winapi.Windows, System.Classes, System.SysUtils, Vcl.WinControls, Data.DB, Vcl.DBCtrls,
   Vcl.TextEditor, Vcl.TextEditor.Consts, Vcl.TextEditor.KeyCommands, Vcl.TextEditor.Types;
 {$ENDREGION}
 

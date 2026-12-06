@@ -13,7 +13,7 @@ uses
   System.SysUtils,
   System.UITypes,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.UITypes;
 {$ENDREGION}
@@ -190,7 +190,7 @@ type
     ///   시트 세대 카운터. LoadFromText(앱 전역 시트 FSheet 교체) 뿐 아니라 ApplyPreset
     ///   (프리셋 시트 FPresetSheet 교체)에도 함께 증가한다 — 둘 다 "캐스케이드 구성이
     ///   바뀌었다"는 같은 성격의 사건이라 별도 카운터를 두지 않고 재사용한다.
-    ///   컨트롤 측 캐시(TSCCustomControl.ResolvedStyle)가 이 값을 테마 세대·폼 스코프
+    ///   컨트롤 측 캐시(TCustomControl.ResolvedStyle)가 이 값을 테마 세대·폼 스코프
     ///   세대와 함께 비교해, 앱이 CSS 를 다시 로드하거나 프리셋을 전환했을 때 캐시가
     ///   옛 결과를 계속 돌려주지 않도록 한다.
     /// </summary>
@@ -1800,7 +1800,7 @@ begin
   Instance.FPresetSheet.Parse(LEntry.Css);
   Instance.FActivePreset := AName;
   Instance.FCache.Clear;
-  { FSheetGen 을 재사용 — TSCCustomControl/TSCGraphicControl 의 CachedResolvedStyle 이
+  { FSheetGen 을 재사용 — TCustomControl/TGraphicControl 의 CachedResolvedStyle 이
     이미 SheetGeneration 을 무효화 스탬프로 비교하므로, 프리셋 전환도 같은 카운터를
     올리면 별도 필드 없이 컨트롤 측 캐시까지 함께 무효화된다(LoadFromText 와 동일 패턴). }
   Inc(Instance.FSheetGen);
@@ -1846,7 +1846,7 @@ procedure TStyleManager.LoadFromText(const ACss: string);
 begin
   FSheet.Parse(ACss);
   FCache.Clear;
-  // 세대 증가 — 컨트롤 측 결과 캐시(TSCCustomControl.FStyleCache 등)가 이 값을 읽어
+  // 세대 증가 — 컨트롤 측 결과 캐시(TCustomControl.FStyleCache 등)가 이 값을 읽어
   // 자신의 캐시가 옛 앱 시트 기준으로 만들어졌음을 감지하고 다시 해석하게 한다.
   Inc(FSheetGen);
 end;

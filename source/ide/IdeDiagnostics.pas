@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.Timers,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.Timers,
   Net.Json, System.JsonDataObjects, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -56,7 +56,7 @@ implementation
 uses
   System.Math, System.IOUtils, System.TypInfo, Win32.UI.WindowsAndMessaging, Win32.System.Threading,
   Vcl.Commands, Vcl.Styles, Vcl.IdeServices, Vcl.Clipbrd, Vcl.Lang, Insight.Syntax, Insight.Inspections, Insight.Outline,
-  Vcl.Bar, Vcl.ControlBase, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
+  Vcl.Bar, Vcl.Controls, Vcl.Dock.Types, Vcl.Buttons, Vcl.Labels, Vcl.Inspector.Rtti, Vcl.Themes, Vcl.TextEditor.KeyCommands, Vcl.Direct2D,
   Net.Http.Fluent, System.Consts, Vcl.Consts.Graphics, Vcl.Consts.Controls, Vcl.Consts.Controls.Widgets,
   Vcl.Consts.Controls.Grid, Vcl.Consts.Inspector, IdeShell, IdeStrings, IdeMenus, IdeInsightApi;
 {$ENDREGION}

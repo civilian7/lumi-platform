@@ -12,8 +12,8 @@ uses
   System.Classes,
   Winapi.Messages,
   Winapi.Windows,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider;
@@ -70,7 +70,7 @@ type
 
   /// <summary>단축키 조합을 캡처해 문자열로 표시하는 입력 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TKeyCaptureEdit = class(TSCCustomControl, IAccessibleControl)
+  TKeyCaptureEdit = class(TCustomControl, IAccessibleControl)
   private
     FBorderStyle: TBorderLineStyle;  // 외곽선 스타일(기본 blsSolid)
     { 지우기 단추의 자리. 주의: <b>그릴 때 정해 놓고 누를 때 쓴다</b> — 폭이 밀도·DPI·배지

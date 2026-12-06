@@ -19,10 +19,10 @@ uses
   Winapi.Windows,
   Winapi.Imm,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.StdCtrls,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Ime,
   Vcl.Direct2D,
   Vcl.EditMenu,
@@ -509,7 +509,7 @@ type
     property TextHint: string read FPlaceholder write SetPlaceholder;
 
     /// <summary>
-    ///   배경색. <see cref="TSCCustomControl.UseTheme"/> 를 <c>False</c> 로 둘 때에만 뜻이
+    ///   배경색. <see cref="TCustomControl.UseTheme"/> 를 <c>False</c> 로 둘 때에만 뜻이
     ///   있습니다 — 그때 스타일이 비워 둔 배경 자리가 이 값으로 채워집니다.
     /// </summary>
     /// <remarks>

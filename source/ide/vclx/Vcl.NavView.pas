@@ -16,7 +16,7 @@ uses
   System.Generics.Collections,
   System.Types,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.PropertyTypes,
   Vcl.AnimTypes,
   Vcl.Animate,
@@ -30,7 +30,7 @@ uses
   Vcl.ScrollControl,
   Vcl.WinXCtrls,
   Vcl.UIAProvider,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Color,
   Vcl.Themes;          { TDensity — Density 의 기본값(cdCompact) }
 {$ENDREGION}
@@ -1106,7 +1106,7 @@ const
   NAV_BADGE_GAP = 6;             // 배지와 라벨/서브 화살표 간 간격 (96DPI 기준 px)
   NAV_MIN_FONT_SIZE = 7;         // 그룹 헤더/배지 축소 폰트의 최소 크기 (pt)
   NAV_SEP_INSET = 12;            // 구분선 좌우 인셋 (96DPI 기준 px)
-  NAV_HEADER_HEIGHT = SC_PANEL_HEADER_HEIGHT;   // 상단 헤더 높이 — 패널 제목 헤더 공용 표준(Vcl.ControlBase)
+  NAV_HEADER_HEIGHT = SC_PANEL_HEADER_HEIGHT;   // 상단 헤더 높이 — 패널 제목 헤더 공용 표준(Vcl.Controls)
   NAV_HEADER_BTN_ICON_SIZE = 18; // 헤더 햄버거 버튼 아이콘 크기 (96DPI 기준 px)
   NAV_SEARCH_MARGIN = 6;         // 헤더 내 검색창(자식 TSearchBox) 여백(햄버거·헤더 우측과의 간격) (96DPI 기준 px)
   NAV_SEARCH_HEIGHT = 28;        // 헤더 내 검색창(자식 TSearchBox) 높이 (96DPI 기준 px)
@@ -1425,7 +1425,7 @@ type
   ///   서브 항목 클릭 시 <see cref="OnItemPick"/> 을 발생시킨 뒤 스스로 호스트 팝업을 닫는다.
   ///   서브의 서브(2단 중첩)는 지원하지 않는다(spec 상 1단 서브만).
   /// </summary>
-  TNavFlyoutContent = class(TSCCustomControl)
+  TNavFlyoutContent = class(TCustomControl)
   private
     FHoverIndex: Integer;
     FImages: TSCImageList;      // 소유 NavView 의 Images(비소유 참조) — 아이콘 해석에만 쓴다

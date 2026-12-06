@@ -32,7 +32,7 @@ uses
   System.Classes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Panel,
   Vcl.Dock.Types,
   Vcl.Dock.Splitter,

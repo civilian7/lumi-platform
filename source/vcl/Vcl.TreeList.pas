@@ -16,7 +16,7 @@ uses
   System.Math,
   System.Generics.Collections,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.AnimTypes,
   Vcl.Animate,
   Vcl.Direct2D,

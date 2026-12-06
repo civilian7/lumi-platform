@@ -18,7 +18,7 @@ uses
   System.SyncObjs,
   System.Types,
 
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Clipbrd,
   Vcl.Forms,
@@ -30,7 +30,7 @@ uses
   Vcl.LogHighlighter,
   Vcl.PropertyTypes,
   Vcl.Bar,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.HintWindow,
   Vcl.ScrollBarRenderer,
   Vcl.Splitter,
@@ -127,7 +127,7 @@ type
   ///   Log 메서드는 어느 스레드에서든 안전하게 호출할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TLogViewer = class(TSCCustomControl, IAccessibleControl, IEditTarget, IContentTarget)
+  TLogViewer = class(TCustomControl, IAccessibleControl, IEditTarget, IContentTarget)
   private
     FAlive: IAliveToken;
     FAutoScroll: Boolean;
@@ -159,7 +159,7 @@ type
     FPopup: TPopupMenu;
     FScrollDragging: Boolean;
     FScrollDragOffset: Integer;
-    FScrollHintWnd: TSCHintWindow;
+    FScrollHintWnd: THintWindow;
     FScrollTimer: TObject;
     FScrollTrackLevels: TLogLevels;
     FSearchIndex: Integer;
@@ -563,7 +563,7 @@ uses
 {$ENDREGION}
 
 type
-  TLogViewerHintWindow = class(TSCHintWindow)
+  TLogViewerHintWindow = class(THintWindow)
   private
     FBorderColor: TColor;
     FFontColor: TColor;
@@ -1752,7 +1752,7 @@ begin
       정하면서 CM_FONTCHANGED → MetricsChanged → 여기로 들어오므로, 코드로 짓는 길
       (AddControl<T>)에서는 <b>생성자가 통째로 죽었다</b>. .dfm 에서 드러나지 않았던
       까닭은 스트리밍 중에는 소유 폼이 csReading 이라 VCL 이 폼 핸들을 부모로 대신
-      붙여 주기 때문이다(Vcl.Controls.TWinControl.CreateWnd).
+      붙여 주기 때문이다(Vcl.WinControls.TWinControl.CreateWnd).
       핸들이 없으면 Height 로 어림하고, 핸들이 서면 DoAfterCreateWnd 가 다시 잰다. }
     var LClientH := Height;
     if HandleAllocated then
@@ -3757,7 +3757,7 @@ end;
 
 function TLogViewer.UIAPatterns: TUIAPatterns;
 begin
-  // upScroll 은 광고하지 않는다 — TLogViewer 는 TSCCustomControl 파생이라 TScrollControl 의
+  // upScroll 은 광고하지 않는다 — TLogViewer 는 TCustomControl 파생이라 TScrollControl 의
   // 공통 Scroll 구현(IAccessibleScroll)을 상속받지 않는다. 행 단위 자체 스크롤(TopIndex)이라
   // 픽셀 모델과 맞지 않아 따로 구현해야 하며, 지금은 가시 영역 판독(upValue)까지만 지원한다.
   Result := [upValue];

@@ -20,7 +20,7 @@ uses
   System.UITypes,
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
   Vcl.Printers,         { IPrintable — 인쇄 계약 }

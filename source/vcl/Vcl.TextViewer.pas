@@ -17,10 +17,10 @@ uses
   Winapi.Windows,
   Winapi.Messages,
 
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Clipbrd,
 
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.ScrollController,
   Vcl.Themes,
@@ -34,7 +34,7 @@ type
   ///   경량 읽기 전용 텍스트 뷰어
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTextViewer = class(TSCCustomControl, IAccessibleControl, IEditTarget)
+  TTextViewer = class(TCustomControl, IAccessibleControl, IEditTarget)
   private
     FCharWidth: Integer;
     FLeftOffset: Integer;
@@ -216,7 +216,7 @@ begin
   inherited;
 
   { 주의: 소유 객체를 <b>가장 먼저</b> 만든다. 아래 <c>Font.Name := …</c> 이 CM_FONTCHANGED 를
-    쏘고, 그것이 <c>TSCCustomControl.CMFontChanged</c> → <c>MetricsChanged</c> →
+    쏘고, 그것이 <c>TCustomControl.CMFontChanged</c> → <c>MetricsChanged</c> →
     <c>CalcMetrics</c> 로 이어져 <b>생성자가 끝나기 전에</b> FScroll·FLines 를 만진다.
     순서가 뒤집히면 nil 인 FScroll 의 필드를 써서 EAccessViolation 이 난다. 게다가 CalcMetrics 가
     <c>BeginD2DPaint</c> 로 <b>핸들을 만들어</b> WM_SIZE→Resize→CalcMetrics 로 한 번 더

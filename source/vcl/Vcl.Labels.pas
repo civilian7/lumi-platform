@@ -8,9 +8,9 @@ uses
   System.Classes,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Blink,
   Vcl.Canvas,       { TVertAlign — Layout. 주의: Vcl.StdCtrls 의 TTextLayout 을 대신한다 }
@@ -28,7 +28,7 @@ const
 
 type
   /// <summary>
-  ///   D2D 레이블 (TGraphicControl 기반, HWND 없음).
+  ///   D2D 레이블 (TCustomWinControl 기반, HWND 없음).
   ///   TLabel의 주요 기능 지원: Caption, Alignment, WordWrap, AutoSize, Layout, Transparent.
   /// </summary>
   TRequiredPosition = (
@@ -66,7 +66,7 @@ type
   ///   <para>필드를 <c>protected</c> 로 두는 것은 의도한 것이다. 자손(라벨 본체)이 렌더·측정에서
   ///   캡션을 자주 만지는데, 프로퍼티 경유로 바꾸면 얻는 것 없이 코드만 길어진다.</para>
   /// </remarks>
-  TCustomLabel = class(TSCCustomControl)
+  TCustomLabel = class(TCustomControl)
   protected
     FAlignment: TAlignment;
     FAutoSize: Boolean;
@@ -163,7 +163,7 @@ type
   ///   <b>창이 없는</b>(그래픽) 라벨 계열의 공통 조상. 멤버 구성은
   ///   <see cref="TCustomLabel"/> 과 같다 — 갈라진 이유는 그쪽 설명을 참조.
   /// </summary>
-  TCustomGraphicLabel = class(TSCGraphicControl)
+  TCustomGraphicLabel = class(TGraphicControl)
   protected
     FAlignment: TAlignment;
     FAutoSize: Boolean;
@@ -465,7 +465,7 @@ type
 
   /// <summary>
   ///   D2D 하이퍼링크 라벨. 클릭 시 URL 열기 또는 OnClick 실행.
-  ///   <para>HWND 를 갖는 윈도우드 컨트롤이다(TSCCustomControl 기반) — 그래픽 컨트롤은
+  ///   <para>HWND 를 갖는 윈도우드 컨트롤이다(TCustomControl 기반) — 그래픽 컨트롤은
   ///   WM_GETOBJECT 를 받을 수 없어 UI Automation 트리에 나타나지 않기 때문이다.
   ///   <see cref="IAccessibleControl"/> 로 버튼(urButton + Invoke)으로 노출한다. TUIARole 에
   ///   하이퍼링크 역할이 없어 urButton 을 사용한다.</para>
@@ -1128,7 +1128,7 @@ end;
 
 function TLabel.PathEllipsisText(const AText: string; AMaxWidth: Integer): string;
 begin
-  { 로직은 Vcl.ControlBase 의 전역 함수에 있다 — 메뉴 부제(TMenuItem.SubCaption)도 같은 규칙으로
+  { 로직은 Vcl.Controls 의 전역 함수에 있다 — 메뉴 부제(TMenuItem.SubCaption)도 같은 규칙으로
     경로를 줄여야 해서 올렸다. 두 벌을 두면 어느 날 한쪽만 고쳐진다. }
   Result := SCPathEllipsisText(D2D, AText, AMaxWidth);
 end;

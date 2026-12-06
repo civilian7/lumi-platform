@@ -14,9 +14,9 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.BalloonTip,
-  Vcl.ControlBase;           { IErrorState — 오류 표시가 가능한 컨트롤 판정 }
+  Vcl.Controls;           { IErrorState — 오류 표시가 가능한 컨트롤 판정 }
 {$ENDREGION}
 
 type

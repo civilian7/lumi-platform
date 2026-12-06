@@ -19,7 +19,7 @@ SOURCE = Path(__file__).resolve().parents[2] / 'source'
 
 # Delphi's units (and a few of the platform's own groups): the units merged into each
 GROUPS = {
-    'Vcl.Controls': ['Vcl.Base.Controls', 'Vcl.Controls', 'Vcl.ControlBase', 'Vcl.UITypes', 'Vcl.ControlEvents', 'Vcl.InputStyle',
+    'Vcl.WinControls': ['Vcl.Base.Controls', 'Vcl.WinControls', 'Vcl.Controls', 'Vcl.UITypes', 'Vcl.ControlEvents', 'Vcl.InputStyle',
                      'Vcl.ClickEffect', 'Vcl.Ime', 'Vcl.HintWindow', 'Vcl.Blink', 'Vcl.PropertyTypes'],
     'Vcl.Forms': ['Vcl.Base.Forms', 'Vcl.Forms', 'Vcl.Form', 'Vcl.Frame', 'Vcl.MainForm', 'Vcl.FormContainer',
                   'Vcl.ScrollBox', 'Vcl.DataModule', 'Vcl.CaptionButton'],

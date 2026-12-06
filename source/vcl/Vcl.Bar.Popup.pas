@@ -15,9 +15,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
-  Vcl.AnimEngine,   // TPartTransition — 이 창은 TSCCustomControl 이 아니라 상태를 직접 든다
+  Vcl.AnimEngine,   // TPartTransition — 이 창은 TCustomControl 이 아니라 상태를 직접 든다
   Vcl.Themes,
   Vcl.Color;        // IDensityScope — 메뉴에 얹힌 컨트롤에 밀도를 물려준다
 {$ENDREGION}
@@ -93,7 +93,7 @@ implementation
 uses
   Vcl.Bar,
   Vcl.BarBase,
-  Vcl.ControlBase,        // SCStateTransitionMs — 전환 시간은 라이브러리 전체가 같은 값을 쓴다
+  Vcl.Controls,        // SCStateTransitionMs — 전환 시간은 라이브러리 전체가 같은 값을 쓴다
   Vcl.Direct2D,
   Vcl.Lang,
   Vcl.PopupControl,   // HasActivePopupControl — 호스팅한 컨트롤이 연 드롭다운을 알아본다
@@ -124,8 +124,8 @@ type
     /// <summary>96DPI 논리값을 이 팝업의 배율(DPI + 앱 줌)로 올린다.</summary>
     function Sc(AValue: Integer): Integer;
   strict private
-    // UIA 루트 프로바이더 — TPopupWindow 는 TSCCustomControl 이 아닌 TCustomForm 직접
-    // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. Vcl.ControlBase.TSCCustomControl /
+    // UIA 루트 프로바이더 — TPopupWindow 는 TCustomControl 이 아닌 TCustomForm 직접
+    // 상속이라 TCustomControl.WMGetObject 자동 인프라가 없다. Vcl.Controls.TCustomControl /
     // Vcl.Terminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TUIAHost 가 전담한다.
     FUIAHost: TUIAHost;
@@ -141,7 +141,7 @@ type
     FToolHotIndex: Integer;
     FOwnsItems: Boolean;
     FHotIndex: Integer;
-    { 항목 hover 전환 진행률. 주의: 이 창은 TCustomForm 파생이라 TSCCustomControl 의
+    { 항목 hover 전환 진행률. 주의: 이 창은 TCustomForm 파생이라 TCustomControl 의
       부분 전환(ChangeHotPart/PartHoverAlpha)을 물려받지 못해 상태를 직접 든다. }
     FHotTrans: TPartTransition;
     FOpeningSubmenu: Boolean;
@@ -977,7 +977,7 @@ end;
 
 { 위쪽 툴바 줄 — 아이콘 버튼 + 아래 구분선.
   주의: 타입 단위 캐스케이드 조회(TStyleManager.Resolve(AClass, ...))는 인스턴스 캐시가 없다
-    (TSCCustomControl 의 CachedResolvedStyle 과 달리). 항목 루프 안에서 매번 부르면 딕셔너리
+    (TCustomControl 의 CachedResolvedStyle 과 달리). 항목 루프 안에서 매번 부르면 딕셔너리
     조회가 항목 수만큼 쌓이므로, 상태별로 루프 밖에서 1회씩만 해석해 재사용한다. }
 procedure TPopupWindow.DrawToolbarStrip;
 begin

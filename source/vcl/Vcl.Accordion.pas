@@ -25,10 +25,10 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.AnimTypes,
   Vcl.Animate,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Container,
@@ -444,7 +444,7 @@ end;
 
 { 96DPI 기준 기본값 상수 — FHeaderHeight/FItemHeight/FItemIndent 초기화용 }
 const
-  CDefaultHeaderH = SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.ControlBase)
+  CDefaultHeaderH = SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.Controls)
   CDefaultItemH   = 28;
   CDefaultIndent  = 24;
 

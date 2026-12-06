@@ -13,7 +13,7 @@ uses
   System.UITypes,
   System.SysUtils,
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Messages,
   Winapi.Windows,

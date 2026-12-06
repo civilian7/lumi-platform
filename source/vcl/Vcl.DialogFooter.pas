@@ -34,7 +34,7 @@ uses
   Vcl.Direct2D,
   Vcl.Panel,
   Vcl.Themes,
-  Vcl.Controls;   { last: TAnchors is Vcl.Base.Controls' (System.UITypes has one too) }
+  Vcl.WinControls;   { last: TAnchors is Vcl.Base.Controls' (System.UITypes has one too) }
 {$ENDREGION}
 
 type

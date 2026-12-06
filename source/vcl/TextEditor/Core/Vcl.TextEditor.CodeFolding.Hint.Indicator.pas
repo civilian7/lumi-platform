@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, Vcl.Controls, Vcl.TextEditor.Glyph, Vcl.TextEditor.Types;
+  System.Classes, Vcl.WinControls, Vcl.TextEditor.Glyph, Vcl.TextEditor.Types;
 
 type
   TTextEditorCodeFoldingHintIndicator = class(TPersistent)

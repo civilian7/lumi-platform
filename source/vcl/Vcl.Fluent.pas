@@ -21,7 +21,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ControlEvents;
 {$ENDREGION}
 
@@ -125,7 +125,7 @@ implementation
 uses
   Winapi.Windows,
   System.Rtti,
-  Vcl.ControlBase;
+  Vcl.Controls;
 {$ENDREGION}
 
 type
@@ -167,7 +167,7 @@ end;
 
 class procedure TFluentCore.SetText(AControl: TControl; const AValue: string);
 begin
-  if (AControl is TSCCustomControl) or (AControl is TSCGraphicControl) then
+  if (AControl is TCustomControl) or (AControl is TGraphicControl) then
   begin
     SCApplyDisplayText(AControl, AValue);
     Exit;

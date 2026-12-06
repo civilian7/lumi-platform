@@ -21,7 +21,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Printers,
   Vcl.Buttons,
   Vcl.CheckControls,

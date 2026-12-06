@@ -31,7 +31,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Panel,
   Vcl.PageControl,
   Vcl.Dock.TabControl,

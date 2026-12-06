@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   커스텀 스플리터. TSCCustomControl 기반으로 D2D 렌더링, 호버 효과, 드래그 리사이즈를 제공합니다.
+///   커스텀 스플리터. TCustomControl 기반으로 D2D 렌더링, 호버 효과, 드래그 리사이즈를 제공합니다.
 /// </summary>
 unit Vcl.Splitter;
 
@@ -12,11 +12,11 @@ uses
   System.Classes,
   System.Math,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.GhostWindow,
   Vcl.PropertyTypes,
@@ -78,7 +78,7 @@ type
   ///   커스텀 스플리터. D2D 렌더링, 호버 효과, 드래그 리사이즈를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSplitter = class(TSCCustomControl, IAccessibleControl)
+  TSplitter = class(TCustomControl, IAccessibleControl)
   private
     FDeferResize: Boolean;
     FDragging: Boolean;

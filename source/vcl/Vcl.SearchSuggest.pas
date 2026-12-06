@@ -20,7 +20,7 @@ uses
   System.Classes,
   System.Types,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ScrollControl,
   Vcl.Themes,
   Vcl.UIAProvider,

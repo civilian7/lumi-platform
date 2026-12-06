@@ -11,8 +11,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Items,
   Vcl.TabStyleRenderer,
@@ -80,7 +80,7 @@ type
   ///   D2D 탭 컨트롤. 탭 헤더 + 단일 클라이언트 영역 (TTabControl 대체).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TTabControl = class(TSCCustomControl, IAccessibleControl)
+  TTabControl = class(TCustomControl, IAccessibleControl)
   private
     FCloseHoverIndex: Integer;
     FHoverIndex: Integer;

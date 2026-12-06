@@ -311,7 +311,7 @@ uses
   System.SysUtils,
   System.Math,
   Winapi.Windows,       { VK_LEFT 등 }
-  Vcl.Controls,         { [SC] mbLeft — System.UITypes 의 것은 범위 열거라 이름만으로는 못 부른다 }
+  Vcl.WinControls,         { [SC] mbLeft — System.UITypes 의 것은 범위 열거라 이름만으로는 못 부른다 }
   Vcl.TextEditor.BoxTable,  { SCExpandTabs·SCAlignBoxTable }
   Vcl.Themes;              { SCBlendColor — 코드 블록 배경을 테마에서 뽑는다 }
 {$ENDREGION}

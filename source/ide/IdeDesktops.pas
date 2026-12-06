@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.Controls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
+  System.SysUtils, System.Classes, System.UITypes, Vcl.Forms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }

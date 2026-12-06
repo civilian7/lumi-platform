@@ -11,13 +11,13 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.D2D1,      // ID2D1Bitmap — 앱 아이콘 캐시
   Winapi.Messages,
   Winapi.Windows,
   Vcl.AnimTypes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Lang,
   Vcl.Themes,
@@ -43,7 +43,7 @@ type
   /// <summary>
   ///   캡션바 버튼. SVG 아이콘 또는 커스텀 드로잉을 지원합니다.
   /// </summary>
-  TSCCaptionButton = class(TSCCustomControl, IAccessibleControl)
+  TSCCaptionButton = class(TCustomControl, IAccessibleControl)
   private
     FAppIconBmp: ID2D1Bitmap;
     FAppIconHandle: HICON;

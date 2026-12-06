@@ -3,7 +3,7 @@
 interface
 
 uses
-  Winapi.Windows, System.Classes, System.SysUtils, System.WideStrUtils, Vcl.Controls, Vcl.Menus, Vcl.TextEditor.KeyCommands,
+  Winapi.Windows, System.Classes, System.SysUtils, System.WideStrUtils, Vcl.WinControls, Vcl.Menus, Vcl.TextEditor.KeyCommands,
   Vcl.TextEditor.Language, Vcl.TextEditor.Types;
 
 type
@@ -17,7 +17,7 @@ type
     constructor Create; virtual;
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); virtual; abstract;
     procedure LoadFromStream(const AStream: TStream); virtual; abstract;
-    procedure Playback(const AEditor: TCustomControl); virtual; abstract;
+    procedure Playback(const AEditor: TCustomWinControl); virtual; abstract;
     procedure SaveToStream(const AStream: TStream); virtual; abstract;
     property RepeatCount: Byte read FRepeatCount write FRepeatCount;
   end;
@@ -29,7 +29,7 @@ type
   public
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); override;
     procedure LoadFromStream(const AStream: TStream); override;
-    procedure Playback(const AEditor: TCustomControl); override;
+    procedure Playback(const AEditor: TCustomWinControl); override;
     procedure SaveToStream(const AStream: TStream); override;
   public
     property Command: TTextEditorCommand read FCommand write FCommand;
@@ -42,7 +42,7 @@ type
   public
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); override;
     procedure LoadFromStream(const AStream: TStream); override;
-    procedure Playback(const AEditor: TCustomControl); override;
+    procedure Playback(const AEditor: TCustomWinControl); override;
     procedure SaveToStream(const AStream: TStream); override;
   public
     property Key: Char read FKey write FKey;
@@ -55,7 +55,7 @@ type
   public
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); override;
     procedure LoadFromStream(const AStream: TStream); override;
-    procedure Playback(const AEditor: TCustomControl); override;
+    procedure Playback(const AEditor: TCustomWinControl); override;
     procedure SaveToStream(const AStream: TStream); override;
   public
     property Value: string read FString write FString;
@@ -68,7 +68,7 @@ type
   public
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); override;
     procedure LoadFromStream(const AStream: TStream); override;
-    procedure Playback(const AEditor: TCustomControl); override;
+    procedure Playback(const AEditor: TCustomWinControl); override;
     procedure SaveToStream(const AStream: TStream); override;
   public
     property Position: TTextEditorTextPosition read FPosition write FPosition;
@@ -80,7 +80,7 @@ type
   public
     procedure Initialize(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer); override;
     procedure LoadFromStream(const AStream: TStream); override;
-    procedure Playback(const AEditor: TCustomControl); override;
+    procedure Playback(const AEditor: TCustomWinControl); override;
     procedure SaveToStream(const AStream: TStream); override;
   end;
 
@@ -96,14 +96,14 @@ type
     FPlaybackShortCut: TShortCut;
     FRecordShortCut: TShortCut;
     FSaveMarkerPos: Boolean;
-    function GetEditor: TCustomControl;
+    function GetEditor: TCustomWinControl;
     function GetEditorCount: Integer;
-    function GetEditors(const AIndex: Integer): TCustomControl;
+    function GetEditors(const AIndex: Integer): TCustomWinControl;
     function GetEvent(const AIndex: Integer): TTextEditorMacroEvent;
     function GetEventCount: Integer;
-    procedure SetEditor(const AValue: TCustomControl);
+    procedure SetEditor(const AValue: TCustomWinControl);
   protected
-    FCurrentEditor: TCustomControl;
+    FCurrentEditor: TCustomWinControl;
     FEditors: TList;
     FEvents: TList;
     FPlaybackCommandID: TTextEditorCommand;
@@ -111,23 +111,23 @@ type
     FState: TTextEditorMacroState;
     function CreateMacroEvent(const ACommand: TTextEditorCommand): TTextEditorMacroEvent;
     function GetIsEmpty: Boolean;
-    procedure DoAddEditor(const AEditor: TCustomControl);
-    procedure DoRemoveEditor(const AEditor: TCustomControl);
+    procedure DoAddEditor(const AEditor: TCustomWinControl);
+    procedure DoRemoveEditor(const AEditor: TCustomWinControl);
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     procedure OnCommand(const ASender: TObject; const AAfterProcessing: Boolean; var AHandled: Boolean; var ACommand: TTextEditorCommand; var AChar: Char; const AData: Pointer);
     procedure SetPlaybackShortCut(const AValue: TShortCut);
     procedure SetRecordShortCut(const AValue: TShortCut);
     procedure StateChanged;
   protected
-    procedure HookEditor(const AEditor: TCustomControl; const ACommandID: TTextEditorCommand; const AOldShortCut, ANewShortCut: TShortCut);
-    procedure UnHookEditor(const AEditor: TCustomControl; const ACommandID: TTextEditorCommand; const AShortCut: TShortCut);
+    procedure HookEditor(const AEditor: TCustomWinControl; const ACommandID: TTextEditorCommand; const AOldShortCut, ANewShortCut: TShortCut);
+    procedure UnHookEditor(const AEditor: TCustomWinControl; const ACommandID: TTextEditorCommand; const AShortCut: TShortCut);
     property PlaybackCommandID: TTextEditorCommand read FPlaybackCommandID;
     property RecordCommandID: TTextEditorCommand read FRecordCommandID;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    function AddEditor(const AEditor: TCustomControl): Integer;
-    function RemoveEditor(const AEditor: TCustomControl): Integer;
+    function AddEditor(const AEditor: TCustomWinControl): Integer;
+    function RemoveEditor(const AEditor: TCustomWinControl): Integer;
     procedure AddCustomEvent(const AEvent: TTextEditorMacroEvent);
     procedure AddEvent(const ACommand: TTextEditorCommand; const AChar: Char; const AData: Pointer);
     procedure Clear;
@@ -138,14 +138,14 @@ type
     procedure LoadFromFile(const AFilename: string);
     procedure LoadFromStream(const ASource: TStream; const AClear: Boolean = True);
     procedure Pause;
-    procedure PlaybackMacro(const AEditor: TCustomControl; const AUntilEndOfFile: Boolean = False);
-    procedure RecordMacro(const AEditor: TCustomControl);
+    procedure PlaybackMacro(const AEditor: TCustomWinControl; const AUntilEndOfFile: Boolean = False);
+    procedure RecordMacro(const AEditor: TCustomWinControl);
     procedure Resume;
     procedure SaveToFile(const AFilename: string);
     procedure SaveToStream(const ADestination: TStream);
     procedure Stop;
     property EditorCount: Integer read GetEditorCount;
-    property Editors[const AIndex: Integer]: TCustomControl read GetEditors;
+    property Editors[const AIndex: Integer]: TCustomWinControl read GetEditors;
     property EventCount: Integer read GetEventCount;
     property Events[const AIndex: Integer]: TTextEditorMacroEvent read GetEvent;
     property IsEmpty: Boolean read GetIsEmpty;
@@ -157,7 +157,7 @@ type
     property SaveMarkerPos: Boolean read FSaveMarkerPos write FSaveMarkerPos default False;
     property State: TTextEditorMacroState read FState;
   published
-    property Editor: TCustomControl read GetEditor write SetEditor;
+    property Editor: TCustomWinControl read GetEditor write SetEditor;
   end;
 
   [ComponentPlatformsAttribute(pidWin32 or pidWin64)]
@@ -191,7 +191,7 @@ begin
   AStream.Read(FData, SizeOf(FData));
 end;
 
-procedure TTextEditorDataEvent.Playback(const AEditor: TCustomControl);
+procedure TTextEditorDataEvent.Playback(const AEditor: TCustomWinControl);
 begin
   TCustomTextEditor(AEditor).CommandProcessor(Command, TControlCharacters.Null, FData);
 end;
@@ -209,7 +209,7 @@ begin
   InsertCustomEvent(EventCount, AEvent);
 end;
 
-function TCustomEditorMacroRecorder.AddEditor(const AEditor: TCustomControl): Integer;
+function TCustomEditorMacroRecorder.AddEditor(const AEditor: TCustomWinControl): Integer;
 begin
   if not Assigned(FEditors) then
     FEditors := TList.Create
@@ -307,7 +307,7 @@ begin
   end;
 end;
 
-function TCustomEditorMacroRecorder.GetEditors(const AIndex: Integer): TCustomControl;
+function TCustomEditorMacroRecorder.GetEditors(const AIndex: Integer): TCustomWinControl;
 begin
   Result := FEditors[AIndex];
 end;
@@ -341,7 +341,7 @@ begin
   ReleasePluginCommand(RecordCommandID);
 end;
 
-function TCustomEditorMacroRecorder.GetEditor: TCustomControl;
+function TCustomEditorMacroRecorder.GetEditor: TCustomWinControl;
 begin
   if Assigned(FEditors) then
   begin
@@ -353,7 +353,7 @@ begin
   end;
 end;
 
-procedure TCustomEditorMacroRecorder.SetEditor(const AValue: TCustomControl);
+procedure TCustomEditorMacroRecorder.SetEditor(const AValue: TCustomWinControl);
 var
   LEditor: TCustomTextEditor;
 begin
@@ -395,13 +395,13 @@ begin
       RemoveEditor(TCustomTextEditor(AComponent));
 end;
 
-procedure TCustomEditorMacroRecorder.DoAddEditor(const AEditor: TCustomControl);
+procedure TCustomEditorMacroRecorder.DoAddEditor(const AEditor: TCustomWinControl);
 begin
   HookEditor(AEditor, RecordCommandID, 0, RecordShortCut);
   HookEditor(AEditor, PlaybackCommandID, 0, PlaybackShortCut);
 end;
 
-procedure TCustomEditorMacroRecorder.DoRemoveEditor(const AEditor: TCustomControl);
+procedure TCustomEditorMacroRecorder.DoRemoveEditor(const AEditor: TCustomWinControl);
 begin
   UnHookEditor(AEditor, RecordCommandID, RecordShortCut);
   UnHookEditor(AEditor, PlaybackCommandID, PlaybackShortCut);
@@ -554,7 +554,7 @@ begin
   StateChanged;
 end;
 
-procedure TCustomEditorMacroRecorder.PlaybackMacro(const AEditor: TCustomControl; const AUntilEndOfFile: Boolean = False);
+procedure TCustomEditorMacroRecorder.PlaybackMacro(const AEditor: TCustomWinControl; const AUntilEndOfFile: Boolean = False);
 var
   LEditor: TCustomTextEditor;
   LStartLine, LEndLine: Integer;
@@ -590,7 +590,7 @@ begin
   until not AUntilEndOfFile or AUntilEndOfFile and (LEndLine <= LStartLine);
 end;
 
-procedure TCustomEditorMacroRecorder.RecordMacro(const AEditor: TCustomControl);
+procedure TCustomEditorMacroRecorder.RecordMacro(const AEditor: TCustomWinControl);
 begin
   if FState <> msStopped then
     Error(STextEditorCannotRecord);
@@ -607,7 +607,7 @@ begin
   StateChanged;
 end;
 
-function TCustomEditorMacroRecorder.RemoveEditor(const AEditor: TCustomControl): Integer;
+function TCustomEditorMacroRecorder.RemoveEditor(const AEditor: TCustomWinControl): Integer;
 begin
   if not Assigned(FEditors) then
   begin
@@ -732,7 +732,7 @@ begin
   end;
 end;
 
-procedure TCustomEditorMacroRecorder.HookEditor(const AEditor: TCustomControl; const ACommandID: TTextEditorCommand; const AOldShortCut, ANewShortCut: TShortCut);
+procedure TCustomEditorMacroRecorder.HookEditor(const AEditor: TCustomWinControl; const ACommandID: TTextEditorCommand; const AOldShortCut, ANewShortCut: TShortCut);
 var
   LKeyCommand: TTextEditorKeyCommand;
   LIndex: Integer;
@@ -775,7 +775,7 @@ begin
   TCustomTextEditor(AEditor).RegisterCommandHandler(OnCommand, Self);
 end;
 
-procedure TCustomEditorMacroRecorder.UnHookEditor(const AEditor: TCustomControl; const ACommandID: TTextEditorCommand; const AShortCut: TShortCut);
+procedure TCustomEditorMacroRecorder.UnHookEditor(const AEditor: TCustomWinControl; const ACommandID: TTextEditorCommand; const AShortCut: TShortCut);
 var
   LEditor: TCustomTextEditor;
   LIndex: Integer;
@@ -813,7 +813,7 @@ begin
   AStream.Read(FRepeatCount, SizeOf(FRepeatCount));
 end;
 
-procedure TTextEditorBasicEvent.Playback(const AEditor: TCustomControl);
+procedure TTextEditorBasicEvent.Playback(const AEditor: TCustomWinControl);
 var
   LIndex: Integer;
 begin
@@ -866,7 +866,7 @@ begin
   AStream.Read(FRepeatCount, SizeOf(FRepeatCount));
 end;
 
-procedure TTextEditorCharEvent.Playback(const AEditor: TCustomControl);
+procedure TTextEditorCharEvent.Playback(const AEditor: TCustomWinControl);
 var
   LIndex: Integer;
 begin
@@ -942,7 +942,7 @@ begin
   AStream.Read(FPosition, SizeOf(Position));
 end;
 
-procedure TTextEditorPositionEvent.Playback(const AEditor: TCustomControl);
+procedure TTextEditorPositionEvent.Playback(const AEditor: TCustomWinControl);
 begin
   if (Position.Char <> 0) or (Position.Line <> 0) then
     TCustomTextEditor(AEditor).CommandProcessor(Command, TControlCharacters.Null, @Position)
@@ -1016,7 +1016,7 @@ begin
   AStream.Read(FRepeatCount, SizeOf(FRepeatCount));
 end;
 
-procedure TTextEditorTextEvent.Playback(const AEditor: TCustomControl);
+procedure TTextEditorTextEvent.Playback(const AEditor: TCustomWinControl);
 var
   LIndex: Integer;
 begin

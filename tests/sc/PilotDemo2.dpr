@@ -10,12 +10,12 @@
                         file and quits (exit code 1 if a state is wrong) }
 
 uses
-  SysUtils, Classes, Vcl.Forms, Vcl.Controls, Vcl.ActnList,
-  Vcl.ControlBase, Vcl.WinXCtrls, Vcl.Buttons, Vcl.Labels;
+  SysUtils, Classes, Vcl.Forms, Vcl.WinControls, Vcl.ActnList,
+  Vcl.Controls, Vcl.WinXCtrls, Vcl.Buttons, Vcl.Labels;
 
 type
   { Click is protected (as in the VCL): reached through a descendant here }
-  TClickable = class(TCustomControl);
+  TClickable = class(TCustomWinControl);
 
   TPilot = class(TForm)
   public

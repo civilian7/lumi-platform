@@ -16,7 +16,7 @@ uses
   System.Classes,
   System.UITypes,
   System.Async,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   { 주의: <b>서식 갈래는 여기가 아니라 저기 있다</b>. 이 유닛에는 웹 번들이 통째로
     박혀 있어서(리소스 지시어로 2.1MB), 그 열거형 하나 때문에 이 유닛을 <c>uses</c> 하면
@@ -219,7 +219,7 @@ type
   ///   내려간다. 평문 편집기로 떨어지는 대체 경로는 없다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TMarkdownEditor = class(TSCCustomControl, IEditTarget, IUndoTarget, IFindTarget)
+  TMarkdownEditor = class(TCustomControl, IEditTarget, IUndoTarget, IFindTarget)
   private
     FAliveToken: IAliveToken;
     FBundleDir: string;
@@ -1334,7 +1334,7 @@ uses
   System.NetEncoding,
   Winapi.Windows,
   Vcl.Clipbrd,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.JsonDataObjects,
   System.JsonHelpers,
   System.Log,

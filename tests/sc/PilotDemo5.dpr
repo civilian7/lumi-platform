@@ -9,8 +9,8 @@
                         the file and quits (exit code 1 if a step fails) }
 
 uses
-  SysUtils, Classes, Rtti, Vcl.Forms, Vcl.Controls,
-  Vcl.ControlBase, Vcl.Buttons, Vcl.Inspector, Vcl.Inspector.Types;
+  SysUtils, Classes, Rtti, Vcl.Forms, Vcl.WinControls,
+  Vcl.Controls, Vcl.Buttons, Vcl.Inspector, Vcl.Inspector.Types;
 
 type
   { VisibleItems is protected: reached through a descendant here }

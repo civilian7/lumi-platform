@@ -33,7 +33,7 @@ uses
   System.Classes,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ColorButton,
   Vcl.ComboBox,
   Vcl.FontComboBox,

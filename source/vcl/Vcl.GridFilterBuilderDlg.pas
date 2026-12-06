@@ -16,7 +16,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Buttons,
   Vcl.ComboBox,

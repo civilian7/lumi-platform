@@ -54,7 +54,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Lang;
 {$ENDREGION}

@@ -9,7 +9,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Windows,
   Vcl.ButtonEdit,

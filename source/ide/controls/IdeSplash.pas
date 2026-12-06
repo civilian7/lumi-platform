@@ -9,10 +9,10 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  Vcl.Controls, Vcl.ControlBase, Vcl.Direct2D;
+  Vcl.WinControls, Vcl.Controls, Vcl.Direct2D;
 
 type
-  TIdeSplash = class(TSCCustomControl)
+  TIdeSplash = class(TCustomControl)
   private
     FTitle: string;
     FCodename: string;

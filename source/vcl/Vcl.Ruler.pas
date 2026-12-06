@@ -15,9 +15,9 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.PropertyTypes,     { TProperty — Tick 그룹 프로퍼티 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Themes,
   Vcl.UIAProvider,
   Vcl.Color;
@@ -173,7 +173,7 @@ type
   ///   (<c>TUIAProvider.AppendGraphicChildren</c>) — 부모가 SC 컨트롤일 때만 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TRuler = class(TSCGraphicControl, IAccessibleControl)
+  TRuler = class(TGraphicControl, IAccessibleControl)
   private
     FGuides: TStringList;
     FMarkerPosition: Double;
@@ -376,7 +376,7 @@ type
   ///   눈금자와 <b>같은 배경·테두리 토큰</b>을 쓰므로 별도로 색을 맞출 필요가 없다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TRulerCorner = class(TSCGraphicControl, IAccessibleControl)
+  TRulerCorner = class(TGraphicControl, IAccessibleControl)
   private
     { IAccessibleControl — 눈금자 꼭지점 — 장식이라 이름만 알린다.
       HWND 가 없어 자기 창으로는 노출될 수 없다. 부모 컨트롤의 프로바이더가

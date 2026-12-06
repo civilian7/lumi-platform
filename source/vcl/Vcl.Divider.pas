@@ -12,10 +12,10 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,  { TMessage · CM_TEXTCHANGED — 캡션 갱신 훅 }
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
   Vcl.PropertyTypes,     { TProperty — Line 그룹 프로퍼티 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Themes,
   Vcl.UIAProvider;
 {$ENDREGION}
@@ -90,7 +90,7 @@ type
   ///   따라서 <b>부모가 SC 컨트롤일 때만</b> 접근성 트리에 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TDivider = class(TSCGraphicControl, IAccessibleControl)
+  TDivider = class(TGraphicControl, IAccessibleControl)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -159,7 +159,7 @@ type
     /// <param name="AValue">표시할 글자(구분선 가운데에 들어가는 섹션 제목).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCGraphicControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TGraphicControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
@@ -309,7 +309,7 @@ begin
     "ChangeScale 이 DPI 전환 시 재조정한다"고 가정하면 안 된다:
     <c>TControl.ChangeScale</c> 은 재조정이 아니라 <c>Height</c> 를 <b>또</b>
     <c>MulDiv(M, D)</c> 한다(런타임 생성 컨트롤은 <c>DefaultScalingFlags</c> 라 sfHeight 가
-    항상 켜져 있다 — Vcl.Controls.pas). 생성자에서 미리 올리면 150%에서 2.25배가 된다.
+    항상 켜져 있다 — Vcl.WinControls.pas). 생성자에서 미리 올리면 150%에서 2.25배가 된다.
     주의: <c>Height</c> 만 미리 올리면 <b>한 축만</b> 어긋난다 — 둘 다 논리값으로 둔다. }
   Height := CDefaultHeight;
 end;

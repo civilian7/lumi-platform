@@ -13,8 +13,8 @@ uses
   Vcl.ActnList,     { TCustomAction — ActionChange 재정의 }
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -26,7 +26,7 @@ type
   ///   테마 적용 칩/태그. 닫기 버튼 클릭 시 OnClose, 본체 클릭 시 OnClick 을 발생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TChip = class(TSCCustomControl, IAccessibleControl)
+  TChip = class(TCustomControl, IAccessibleControl)
   private
     FAutoSize: Boolean;
     { UpdateWidth 가 폭을 넣는 중 — 그 SetBounds 가 다시 UpdateWidth 로 돌아오지 않게. }
@@ -71,7 +71,7 @@ type
     /// <param name="AValue">표시할 글자.</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;

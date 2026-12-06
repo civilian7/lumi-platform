@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   툴바·상태바 공통 데이터 모델 및 레이아웃·페인트·히트테스트 엔진.
 ///   TBarItem(TCollectionItem), TBarItems(TOwnedCollection),
-///   TCustomBar(TSCCustomControl)을 정의합니다.
+///   TCustomBar(TCustomControl)을 정의합니다.
 /// </summary>
 unit Vcl.BarBase;
 
@@ -16,9 +16,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Command,
   Vcl.Direct2D,
   Vcl.ImgList,   // Images/ImageIndex 연동 — 툴바·메뉴바·상태바가 함께 얻는다
@@ -257,7 +257,7 @@ type
     /// <remarks>
     ///   보통은 캡션이 곧 이름이라 비워 두면 된다. 아이콘만 있는 아이템처럼 캡션이
     ///   없을 때 채운다.
-    ///   <para>주의: <c>Hint</c> 를 이름으로 쓰지 않는 이유 — 힌트는 <c>TSCHintWindow</c> 가
+    ///   <para>주의: <c>Hint</c> 를 이름으로 쓰지 않는 이유 — 힌트는 <c>THintWindow</c> 가
     ///   HTML 로 렌더하므로 <b>태그가 섞인 표현 문자열</b>이다. 이름은 평문이어야 하고,
     ///   UIA 에서 툴팁의 제자리는 <c>Name</c> 이 아니라 <c>HelpText</c> 다.</para>
     ///   <para>주의: <c>Name</c> 이 아닌 이유 — 이 클래스의 <see cref="Name"/> 은
@@ -267,7 +267,7 @@ type
     property AccessibleName: string read FAccessibleName write FAccessibleName;
 
     /// <summary>
-    ///   툴팁 텍스트. <b>HTML 태그를 쓸 수 있다</b>(<c>TSCHintWindow</c> 가 렌더한다).
+    ///   툴팁 텍스트. <b>HTML 태그를 쓸 수 있다</b>(<c>THintWindow</c> 가 렌더한다).
     ///   접근성 이름은 <see cref="AccessibleName"/> 을 쓴다.
     /// </summary>
     property Hint: string read FHint write SetHint;
@@ -412,7 +412,7 @@ type
   /// <param name="ASender">알린 바.</param>
   /// <param name="AHint">가리키는 항목의 <c>Hint</c>. 가리키는 것이 없으면 빈 문자열.</param>
   /// <remarks>
-  ///   주의: 상태 표시줄에 한 줄로 내라고 있는 것이다 — 툴팁(<c>TSCHintWindow</c>)과는 다른
+  ///   주의: 상태 표시줄에 한 줄로 내라고 있는 것이다 — 툴팁(<c>THintWindow</c>)과는 다른
   ///   경로다. 툴팁은 마우스가 <b>머물러야</b> 뜨고 HTML 카드로 그려지지만, 이 알림은
   ///   <b>지나가기만 해도</b> 즉시 오고 문자열 한 줄이다.
   /// </remarks>

@@ -11,7 +11,7 @@ uses
   System.Classes,
   System.SysUtils,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.DBCtrls,
   Data.DB,
   Vcl.Edit,

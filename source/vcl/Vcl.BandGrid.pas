@@ -30,12 +30,12 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.Messages,   { TMessage · CM_MOUSELEAVE — 밴드 헤더를 떠날 때 호버를 지운다 }
-  Vcl.Controls,
+  Vcl.WinControls,
   System.JsonDataObjects,
   System.JsonHelpers,
   System.Generics.Collections,
   Vcl.Glyphs,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Grid,
   Vcl.Color;
 {$ENDREGION}

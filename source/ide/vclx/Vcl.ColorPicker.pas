@@ -18,8 +18,8 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.Glyphs,
@@ -53,7 +53,7 @@ function SCHLSToColor(const AHLS: THLS): TColor;
 
 type
   /// <summary>색상×채도 평면. 가로가 색상, 세로가 채도(위가 진함)다.</summary>
-  THueSatField = class(TSCCustomControl, IAccessibleControl)
+  THueSatField = class(TCustomControl, IAccessibleControl)
   private
     FHue: Integer;
     FSat: Integer;
@@ -114,7 +114,7 @@ type
   end;
 
   /// <summary>명도 바. 위가 밝고 아래가 어둡다 — Windows 와 같은 방향.</summary>
-  TLuminanceBar = class(TSCCustomControl, IAccessibleControl)
+  TLuminanceBar = class(TCustomControl, IAccessibleControl)
   private
     FHue: Integer;
     FSat: Integer;
@@ -179,7 +179,7 @@ type
   ///   주의: <see cref="TColorPalette"/> 와 달리 <b>격자만</b> 그린다 — 슬라이더·미리보기 줄이
   ///   붙어 있지 않아 대화상자 배치에 그대로 넣을 수 있다.
   /// </remarks>
-  TSwatchGrid = class(TSCCustomControl, IAccessibleControl)
+  TSwatchGrid = class(TCustomControl, IAccessibleControl)
   private
     FCols: Integer;
     FRows: Integer;

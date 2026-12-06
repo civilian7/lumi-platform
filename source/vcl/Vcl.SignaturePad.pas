@@ -19,8 +19,8 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Graphics,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.Themes,
@@ -53,7 +53,7 @@ type
   ///   <b>속도</b>로 굵기를 바꿔 잉크에 가까운 모양을 냅니다(<see cref="VariableWidth"/>).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSignaturePad = class(TSCCustomControl, IAccessibleControl, IUndoTarget, IContentTarget)
+  TSignaturePad = class(TCustomControl, IAccessibleControl, IUndoTarget, IContentTarget)
   private
     { 96DPI 논리 기준값 — 쓸 때 CurrentPPI 로 스케일한다. }
     const CGuideMarginLogical = 16;

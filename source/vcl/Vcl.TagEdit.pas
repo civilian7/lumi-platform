@@ -15,8 +15,8 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Edit,
   Vcl.UIAProvider,
@@ -49,7 +49,7 @@ type
   ///   때문입니다. 이 컨트롤이 창 하나를 더 만드는 이유가 이것입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TTagEdit = class(TSCCustomControl, IAccessibleControl)
+  TTagEdit = class(TCustomControl, IAccessibleControl)
   private
     FAllowDuplicates: Boolean;
     FDelimiters: string;
@@ -89,7 +89,7 @@ type
     /// <summary><c>.dfm</c> 로드가 끝난 뒤 탭 스톱을 한 번에 정한다.</summary>
     /// <remarks>
     ///   주의: <b>세터에서 정하면 스트리밍 순서에 값이 좌우된다.</b> <c>TabStop</c> 은 조상
-    ///   (<c>TSCCustomControl</c>)에, <c>ReadOnly</c> 는 여기에 선언돼 있어 <c>.dfm</c> 에는
+    ///   (<c>TCustomControl</c>)에, <c>ReadOnly</c> 는 여기에 선언돼 있어 <c>.dfm</c> 에는
     ///   대개 <c>TabStop</c> 이 <b>먼저</b> 쓰인다 — 뒤이어 도는 <c>SetReadOnly</c> 가
     ///   디자이너에서 지정한 값을 조용히 덮는다. 로드 중에는 계산을 미루고 여기서 한 번만
     ///   하면 프로퍼티가 어떤 순서로 들어오든 결과가 같다.

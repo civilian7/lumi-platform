@@ -23,7 +23,7 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Imm,
-  Vcl.Controls;
+  Vcl.WinControls;
 {$ENDREGION}
 
 type

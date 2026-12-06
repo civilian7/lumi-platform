@@ -35,7 +35,7 @@ uses
   System.Types,
   System.Generics.Collections,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.PageControl,
   Vcl.Dock.Types,

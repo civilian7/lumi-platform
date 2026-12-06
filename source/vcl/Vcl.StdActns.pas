@@ -28,7 +28,7 @@ interface
 uses
   System.Classes,
   Vcl.ActionList,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ActionTargets,
   Vcl.ScrollControl,
   System.SysUtils,

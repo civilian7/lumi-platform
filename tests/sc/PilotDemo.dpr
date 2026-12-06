@@ -1,7 +1,7 @@
 ﻿program PilotDemo;
 
 { Port pilot P1: SC controls (TBevel, TShape) on a platform form next to a
-  platform TButton. Built with the SC port profile (Vcl.Controls / Vcl.Forms
+  platform TButton. Built with the SC port profile (Vcl.WinControls / Vcl.Forms
   aliased to the SC adapters).
 
   PilotDemo            shows the form
@@ -9,7 +9,7 @@
 
 uses
   SysUtils, Classes, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Buttons, Vcl.Base.Controls, Vcl.Graphics,
-  Vcl.ControlBase, Vcl.Bevel, Vcl.Shape;
+  Vcl.Controls, Vcl.Bevel, Vcl.Shape;
 
 var
   Form: TForm;

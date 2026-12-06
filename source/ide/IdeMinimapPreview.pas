@@ -8,7 +8,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.TextEditor.CodeEditor;
+  System.SysUtils, System.Classes, System.Types, Winapi.Windows, Vcl.Forms, Vcl.WinControls, Vcl.TextEditor.CodeEditor;
 {$ENDREGION}
 
 type

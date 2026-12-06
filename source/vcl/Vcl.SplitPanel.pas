@@ -20,8 +20,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Windows,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.PropertyTypes,
   Vcl.Container,
   Vcl.Panel,
@@ -71,7 +71,7 @@ type
   published
     /// <summary>헤더 스트립 표시 여부(기본 False).</summary>
     property Show: Boolean read GetShow write SetShow default False;
-    /// <summary>헤더 스트립 높이(96DPI 논리 px). 기본값은 패널 제목 헤더 공용 표준(Vcl.ControlBase).</summary>
+    /// <summary>헤더 스트립 높이(96DPI 논리 px). 기본값은 패널 제목 헤더 공용 표준(Vcl.Controls).</summary>
     property Height: Integer read GetHeight write SetHeight default SC_PANEL_HEADER_HEIGHT;
     /// <summary>헤더 캡션 텍스트. CaptionKey 가 지정되면 언어 전환 시 덮어써집니다.</summary>
     property Caption: string read GetCaption write SetCaption;
@@ -424,7 +424,7 @@ begin
   FMinPaneSize := 40;
   FBarHotZone := 8;
   FShowHeader := False;
-  FHeaderHeight := SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.ControlBase)
+  FHeaderHeight := SC_PANEL_HEADER_HEIGHT;   // 패널 제목 헤더 공용 표준(Vcl.Controls)
   FShowFooter := False;
   FFooterHeight := 24;
   FSubdivideFirst := False;
@@ -771,7 +771,7 @@ begin
   end;
 
   { 주의: VCL 은 같은 Align 을 가진 형제를 <b>z-order 가 아니라 현재 Left/Top 값 순서</b>로 줄 세운다
-    (Vcl.Controls 의 InsertBefore). paneA 와 바가 같은 좌표에서 출발하면 순서가 뒤집혀 바가
+    (Vcl.WinControls 의 InsertBefore). paneA 와 바가 같은 좌표에서 출발하면 순서가 뒤집혀 바가
     paneA 앞(즉 컨테이너 맨 왼쪽/맨 위)에 붙을 수 있고, 한번 뒤집히면 그 좌표가 다음 정렬의
     입력이 되어 계속 잘못된 자리에 남는다.
 

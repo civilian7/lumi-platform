@@ -11,12 +11,12 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,   { TTimer — −/+ 를 누르고 있는 동안의 되풀이 }
   Vcl.AnimEngine,   // TAnimHandle — 값 이동 트랙을 붙잡아 둔다
   Vcl.AnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
   Vcl.BalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.HintWindow,
   Vcl.ScrollBarRenderer,
@@ -46,7 +46,7 @@ type
   ///   D2D 프로그레스바.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TProgressBar = class(TSCCustomControl, IAccessibleControl)
+  TProgressBar = class(TCustomControl, IAccessibleControl)
   private
     FAnimateValue: Boolean;
     FFillColor: TColor;
@@ -274,7 +274,7 @@ type
   ///   트랙·채움·썸의 색과 크기·모양은 published 프로퍼티로 제어합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSlider = class(TSCCustomControl, IAccessibleControl)
+  TSlider = class(TCustomControl, IAccessibleControl)
   private
     FDragging: Boolean;
     /// <summary>끄는 동안 뜨는 값 말풍선(<c>svpDrag</c>). 처음 쓸 때 만든다.</summary>
@@ -447,7 +447,7 @@ type
     /// <param name="AValue">표시할 글자(슬라이더 이름표).</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   주의: 조상 <c>TCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
     ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     ///   파생 <c>TDbSlider</c> 가 이것을 상속한다.
     /// </remarks>
@@ -676,13 +676,13 @@ type
   ///   D2D 스크롤바. 독립 컨트롤로 다른 컴포넌트에 배치하여 재사용.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TScrollBar = class(TSCCustomControl, IAccessibleControl)
+  TScrollBar = class(TCustomControl, IAccessibleControl)
   private
     FCause: TScrollCause;
     FDragging: Boolean;
     FDragStartPos: Integer;
     FDragStartValue: Integer;
-    FHintWnd: TSCHintWindow;
+    FHintWnd: THintWindow;
     FHotArrow: TScrollBarPart;
     FHoverThumb: Boolean;
     FKind: TScrollBarKind;
@@ -3071,7 +3071,7 @@ begin
 
   if not Assigned(FHintWnd) then
   begin
-    FHintWnd := TSCHintWindow.Create(Self);
+    FHintWnd := THintWindow.Create(Self);
   end;
 
   var LRect := FHintWnd.CalcHintRect(Screen.Width div 3, AText, nil);

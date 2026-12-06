@@ -23,7 +23,7 @@ interface
 uses
   System.SysUtils,
   System.Classes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Command;
 {$ENDREGION}
 

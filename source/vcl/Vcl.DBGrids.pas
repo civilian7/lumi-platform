@@ -19,7 +19,7 @@ uses
   System.Classes,
   System.SysUtils,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Data.DB,
   Vcl.BandGrid,
   Vcl.Grid,

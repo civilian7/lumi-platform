@@ -21,9 +21,9 @@ uses
   System.UITypes,
   System.Classes,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ControlBase,          { TSCCustomControl — 덮개(오버레이)의 베이스 }
+  Vcl.Controls,          { TCustomControl — 덮개(오버레이)의 베이스 }
   Vcl.Direct2D,
   Vcl.GridPanel;
 {$ENDREGION}
@@ -36,7 +36,7 @@ type
   /// </summary>
   /// <remarks>주의: 따로 둔 이유는 <see cref="TLayoutPanel"/> 이 컨테이너라 자기 위의 클릭을
   ///   받지 못하기 때문이다 — 자식이 먼저 가져간다.</remarks>
-  TLayoutOverlay = class(TSCCustomControl)
+  TLayoutOverlay = class(TCustomControl)
   public
     destructor Destroy; override;
   private

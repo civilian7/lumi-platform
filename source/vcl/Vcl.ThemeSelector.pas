@@ -16,8 +16,8 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.PopupControl;
@@ -47,7 +47,7 @@ type
   ///   팝업 내부에서 실제 D2D 렌더링·마우스 처리를 담당하는 윈도우 자식 컨트롤.
   ///   행 선택 시 OnPick 콜백으로 소유 팝업에 알린다.
   /// </summary>
-  TSelectorContent = class(TSCCustomControl, IAccessibleControl)
+  TSelectorContent = class(TCustomControl, IAccessibleControl)
   strict private
     const
       { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다). }

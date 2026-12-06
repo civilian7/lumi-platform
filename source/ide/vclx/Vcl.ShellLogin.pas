@@ -111,7 +111,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Themes,
   Vcl.Lang;
 {$ENDREGION}

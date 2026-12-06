@@ -24,8 +24,8 @@ uses
   System.UITypes,
   Winapi.Windows,   { MulDiv · VK_* }
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ControlEvents,
   Vcl.UIAProvider,
@@ -52,7 +52,7 @@ type
   ///   <see cref="EffectiveVolume"/> 을 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TVolumeControl = class(TSCCustomControl, IAccessibleControl)
+  TVolumeControl = class(TCustomControl, IAccessibleControl)
   private
     FBackColor: TColor;
     FDragging: Boolean;

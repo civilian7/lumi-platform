@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, System.SysUtils, Vcl.Controls, Vcl.Graphics, Vcl.TextEditor.Highlighter.Attributes;
+  System.Classes, System.SysUtils, Vcl.WinControls, Vcl.Graphics, Vcl.TextEditor.Highlighter.Attributes;
 
 type
   TTextEditorExportHTML = class(TObject)
@@ -11,14 +11,14 @@ type
     FCharSet: string;
     FFont: TFont;
     FStringList: TStrings;
-    FTextEditor: TCustomControl;
+    FTextEditor: TCustomWinControl;
     procedure CreateFooter;
     procedure CreateHTMLDocument;
     procedure CreateHeader;
     procedure CreateLines;
     procedure GetStyle(const AHighlighterAttribute: TTextEditorHighlighterAttribute; var AStyle: string);
   public
-    constructor Create(const ATextEditor: TCustomControl; const AFont: TFont; const ACharSet: string); overload;
+    constructor Create(const ATextEditor: TCustomWinControl; const AFont: TFont; const ACharSet: string); overload;
     destructor Destroy; override;
     function AsText(const AClipboardFormat: Boolean = False): string;
     procedure SaveToStream(AStream: TStream; AEncoding: System.SysUtils.TEncoding);
@@ -29,7 +29,7 @@ implementation
 uses
   Winapi.Windows, System.NetEncoding, System.UITypes, Vcl.TextEditor, Vcl.TextEditor.Consts, Vcl.TextEditor.Types, Vcl.TextEditor.Utils;
 
-constructor TTextEditorExportHTML.Create(const ATextEditor: TCustomControl; const AFont: TFont; const ACharSet: string);
+constructor TTextEditorExportHTML.Create(const ATextEditor: TCustomWinControl; const AFont: TFont; const ACharSet: string);
 begin
   inherited Create;
 

@@ -17,8 +17,8 @@ uses
   Winapi.Messages,
   System.Classes,
   System.SysUtils,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Splitter,
   Vcl.TextEditor,
   Vcl.TextEditor.SharedEditors;
@@ -61,7 +61,7 @@ type
   ///   FHost.OnCreateSplitEditor := SplitEditorCreated;
   ///   </code>
   /// </example>
-  TSplitEditorHost = class(TSCCustomControl)
+  TSplitEditorHost = class(TCustomControl)
   private
     FDirection: TEditorSplitDirection;
     FEditor: TCustomTextEditor;

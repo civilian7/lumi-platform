@@ -261,7 +261,7 @@ type
   public
     /// <summary>등록된 커서만 고르는 드롭다운(iekDropDown)을 쓴다. 자유 입력은 받지 않는다.</summary>
     function  GetEditKind: TInspectorEditKind; override;
-    /// <summary>Vcl.Controls 에 등록된 커서 이름을 채우고, 커서 값을 Objects[] 에 싣는다.</summary>
+    /// <summary>Vcl.WinControls 에 등록된 커서 이름을 채우고, 커서 값을 Objects[] 에 싣는다.</summary>
     procedure GetValues(AList: TStrings); override;
     /// <summary>현재 커서를 CursorToString 형식 이름으로 돌려준다.</summary>
     function  GetValueText: string; override;
@@ -369,7 +369,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Menus,
   Vcl.Dialogs,
   Vcl.DialogService,
@@ -969,7 +969,7 @@ begin
 
   FCollectList := AList;
   try
-    Vcl.Controls.GetCursorValues(CollectCursor);
+    Vcl.WinControls.GetCursorValues(CollectCursor);
   finally
     FCollectList := nil;
   end;

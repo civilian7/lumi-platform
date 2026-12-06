@@ -11,8 +11,8 @@
                         form into the file and quits (exit code 1 if a step fails) }
 
 uses
-  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.Controls, Vcl.Clipbrd,
-  Vcl.ControlBase, Vcl.Edit, Vcl.Labels;
+  SysUtils, Classes, Windows, Messages, Vcl.Forms, Vcl.WinControls, Vcl.Clipbrd,
+  Vcl.Controls, Vcl.Edit, Vcl.Labels;
 
 type
   TPilot = class(TForm)

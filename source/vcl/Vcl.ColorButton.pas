@@ -14,8 +14,8 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Buttons,
   Vcl.Themes,
@@ -56,7 +56,7 @@ type
   ///   색 견본을 격자로 늘어놓는 팔레트. 드롭다운 안에 얹거나 단독으로 씁니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TColorPalette = class(TSCCustomControl, IAccessibleControl)
+  TColorPalette = class(TCustomControl, IAccessibleControl)
   private
     FColors: TArray<TColor>;
     FCols: Integer;

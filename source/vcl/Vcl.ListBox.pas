@@ -16,9 +16,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Canvas,          { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Glyphs,          { TCheckGlyphState — 머리글 전체선택 상자의 3-상태 }
@@ -1008,7 +1008,7 @@ type
     property ScrollBarAutoHide;
 
     /// <summary>
-    ///   배경색. <see cref="TSCCustomControl.UseTheme"/> 를 <c>False</c> 로 둘 때에만 뜻이
+    ///   배경색. <see cref="TCustomControl.UseTheme"/> 를 <c>False</c> 로 둘 때에만 뜻이
     ///   있습니다 — 그때 스타일이 비워 둔 배경 자리가 이 값으로 채워집니다.
     /// </summary>
     /// <remarks>
@@ -3248,7 +3248,7 @@ begin
       색은 SeparatorColor 가 이긴다(clNone 이면 종전처럼 스타일→Theme('border')).
       주의: 항목 사이 구분선(NeedsSeparatorAfter)과 <b>같은 프로퍼티</b>를 본다 — 이름은 하나인데
       한쪽에만 듣던 것을 맞춘 것이다. 이 줄은 스타일시트 말고는 색을 정할 길이 아예 없었다:
-      UseTheme:=False 는 Bg/Fg 만 메우고(Vcl.ControlBase.SCApplyNoTheme) BorderColor 는 건드리지 않는다. }
+      UseTheme:=False 는 Bg/Fg 만 메우고(Vcl.Controls.SCApplyNoTheme) BorderColor 는 건드리지 않는다. }
     if LItem.IsSeparator then
     begin
       var LItemSep := FSeparatorColor;

@@ -15,9 +15,9 @@ uses
   System.Types,
   Winapi.D2D1,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,        // TBorderStyle (VCL TScrollBox 호환 프로퍼티용)
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Lang,
   Vcl.PropertyTypes,
@@ -110,7 +110,7 @@ type
     function  ScrollStripBgColor: TColor; override;
     /// 스크롤 시 자식 컨트롤을 오프셋 변화분만큼 재배치(TScrollControl 훅).
     procedure Scrolled; override;
-    /// 테마 전환 시 배경 재도색(TSCCustomControl 훅).
+    /// 테마 전환 시 배경 재도색(TCustomControl 훅).
     procedure ThemeChanged; override;
     /// <summary>실제로 칠하는 배경색. <c>Color</c> 가 아니라 BgColor(또는 테마 bg)를 칠하므로
     ///   자식(둥근 모서리 컨트롤)이 코너를 메울 때 이 값을 봐야 한다.</summary>

@@ -17,7 +17,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Clipbrd,
   Vcl.Forms,
   Winapi.Windows,
@@ -112,7 +112,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 원인은 거의 언제나 <b>앱 코드</b>에 있다. 단추를 누른 경로(<c>Vcl.Buttons</c>·
-    ///   <c>Vcl.Controls</c>)와 raise 기계(<c>System.@InternalRaiseAtExcept</c>)는 어느
+    ///   <c>Vcl.WinControls</c>)와 raise 기계(<c>System.@InternalRaiseAtExcept</c>)는 어느
     ///   예외에나 똑같이 붙어 정작 봐야 할 줄을 밀어낸다 — 9줄 중 4줄이 그것이었다.
     ///   주의: <b>가장 안쪽 프레임은 남긴다</b>. 오류가 컴포넌트 안에서 났다면 그 줄이 답이다.
     ///   주의: 접는 것이지 버리는 것이 아니다 — 「복사」가 <b>접지 않은 원본</b>을 준다.

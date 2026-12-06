@@ -12,9 +12,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider;
 {$ENDREGION}
@@ -40,7 +40,7 @@ type
   ///   OnPaint 핸들러에서 D2D 캔버스를 통해 직접 그릴 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TPaintBox = class(TSCCustomControl, IAccessibleControl)
+  TPaintBox = class(TCustomControl, IAccessibleControl)
   private
     FOnPaint: TPaintBoxPaintEvent;
 

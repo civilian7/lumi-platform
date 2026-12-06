@@ -28,7 +28,7 @@ uses
   System.Classes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Form,
   Vcl.Container,
@@ -131,7 +131,7 @@ begin
 
   { 메인 프레임리스 폼(TFramelessForm.SetupFrameless)과 같은 레시피 — 위쪽 1px 만 DWM 프레임을
     클라이언트로 확장한다. 틀을 다시 만들면 테두리색이 기본값으로 돌아가므로 DWM 속성을 다시 건다. }
-  var LMargins: Winapi.UxTheme.TMargins;   // Vcl.Controls.TMargins(클래스)와 이름이 같다
+  var LMargins: Winapi.UxTheme.TMargins;   // Vcl.WinControls.TMargins(클래스)와 이름이 같다
   LMargins.cxLeftWidth := 0;
   LMargins.cxRightWidth := 0;
   LMargins.cyTopHeight := 1;

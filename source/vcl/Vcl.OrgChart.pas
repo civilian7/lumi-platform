@@ -21,11 +21,11 @@ uses
   System.Types,
   System.UITypes,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Canvas,        { TCanvasBase — IPrintable.PrintPage 의 캔버스 }
   Vcl.Direct2D,
   Vcl.Printers,         { IPrintable — 인쇄 계약 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.ScrollControl,
   Vcl.UIAProvider,
   Vcl.Color;   { IAccessibleControl — 접근성 계약 }

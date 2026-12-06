@@ -17,13 +17,13 @@ uses
   System.SysUtils,
   System.Classes,
   Winapi.D2D1,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D;
 {$ENDREGION}
 
 type
   /// <summary>이미지 한 장을 영역 안에 비율을 지켜 가운데 맞춰 그리는 컨트롤.</summary>
-  TWicImageView = class(TSCCustomControl)
+  TWicImageView = class(TCustomControl)
   private
     FAllowUpscale: Boolean;
     FBitmap: ID2D1Bitmap;
@@ -69,7 +69,7 @@ uses
   Winapi.Windows,
   Winapi.ActiveX,
   Winapi.Wincodec,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Themes,
   Vcl.Wic;
 {$ENDREGION}

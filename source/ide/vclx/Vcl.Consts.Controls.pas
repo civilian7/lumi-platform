@@ -18,7 +18,7 @@ uses
   Vcl.Animate,
   Vcl.Bar,
   Vcl.BarBase,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.ButtonEdit,
   Vcl.Buttons,
   Vcl.ColorPicker,
@@ -445,7 +445,7 @@ begin
   SCRegisterResStrings('Vcl.Animate', CSCAnimateItems);
   SCRegisterResStrings('Vcl.Bar', CSCBarItems);
   SCRegisterResStrings('Vcl.BarBase', CSCBarBaseItems);
-  SCRegisterResStrings('Vcl.ControlBase', CSCBaseItems);
+  SCRegisterResStrings('Vcl.Controls', CSCBaseItems);
   SCRegisterResStrings('Vcl.ButtonEdit', CSCButtonEditItems);
   SCRegisterResStrings('Vcl.Buttons', CSCButtonsItems);
   SCRegisterResStrings('Vcl.ColorPicker', CSCColorPickerItems);

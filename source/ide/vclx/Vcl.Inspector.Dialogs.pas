@@ -219,7 +219,7 @@ implementation
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Dialogs,
   Vcl.Lang,

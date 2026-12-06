@@ -10,9 +10,9 @@ uses
   System.Classes,
   System.UITypes,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.AnimEngine,   { TAnimHandle }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.Color;
@@ -71,7 +71,7 @@ type
   ///   즉시 계산하면 nil 역참조로 죽는다 — 그래서 "표시만" 하고 계산은 미룬다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TScrollText = class(TSCCustomControl, IAccessibleControl)
+  TScrollText = class(TCustomControl, IAccessibleControl)
   private
     FActive: Boolean;
     FAnimHandle: TAnimHandle;

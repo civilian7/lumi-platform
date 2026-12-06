@@ -20,7 +20,7 @@ interface
 uses
   System.Classes,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ControlEvents,
   Vcl.Panel,
   Vcl.Labels,

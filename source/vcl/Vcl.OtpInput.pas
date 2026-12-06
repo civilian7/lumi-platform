@@ -4,7 +4,7 @@
 //   전화 2단계 인증 화면처럼 자릿수만큼 분리된 둥근 박스를 가로로 배치하고
 //   한 자리씩 입력받는다. 자릿수(Digits)는 4/6 등 2..12 로 지정 가능.
 //   D2D 직접 렌더링(테마·DPI 대응) + 키보드/붙여넣기 + 마스킹(PasswordChar) +
-//   완료 시 OnComplete(자동 제출용) 지원. SC 공통 TSCCustomControl 기반.
+//   완료 시 OnComplete(자동 제출용) 지원. SC 공통 TCustomControl 기반.
 
 interface
 
@@ -15,8 +15,8 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.UIAProvider,
   Vcl.Color;
@@ -51,7 +51,7 @@ type
   ///   OnComplete 가 발생하여 자동 제출 등에 사용할 수 있다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TOtpInput = class(TSCCustomControl, IAccessibleControl)
+  TOtpInput = class(TCustomControl, IAccessibleControl)
   private
     FActiveIndex: Integer;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }

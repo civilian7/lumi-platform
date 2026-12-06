@@ -24,8 +24,8 @@ uses
   System.Types,
   System.UITypes,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Form,
   Vcl.Panel,
@@ -39,7 +39,7 @@ uses
 
 type
   /// <summary>거른 문자들을 격자로 늘어놓고 하나를 고르게 하는 컨트롤.</summary>
-  TSymbolGrid = class(TSCCustomControl)
+  TSymbolGrid = class(TCustomControl)
   strict private
     FItems: TSymbolItems;
     /// <summary>키보드·선택 자리. 호버와 <b>따로</b> 둔다 — 하나로 합치면 마우스가 지나가기만 해도
@@ -199,7 +199,7 @@ const
   CBarW = 14;
   CRowH = 30;
 
-  { 주의: 글자 크기는 pt 다 — DPI 를 곱하지 않는다(Vcl.ControlBase 의 ZoomFactor 설명 참조). }
+  { 주의: 글자 크기는 pt 다 — DPI 를 곱하지 않는다(Vcl.Controls 의 ZoomFactor 설명 참조). }
   CGlyphPt = 17.0;
 
   { 갈래 목록의 앞 두 줄 — 데이터의 갈래가 아니라 <b>보는 방식</b>이다. }

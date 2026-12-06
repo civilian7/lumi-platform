@@ -18,7 +18,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.MarkdownViewer;
 {$ENDREGION}

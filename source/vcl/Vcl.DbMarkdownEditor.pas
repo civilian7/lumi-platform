@@ -12,7 +12,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Data.DB,
   Vcl.MarkdownEditor,
   System.DataBinding,

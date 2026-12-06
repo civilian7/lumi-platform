@@ -14,9 +14,9 @@ uses
   System.Types,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.UITypes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.HintWindow,
   Vcl.PropertyTypes,
@@ -101,7 +101,7 @@ type
   /// <summary>
   ///   스크롤바 한 줄(가로 또는 세로)을 그리는 내부 컨트롤. 호스트가 소유한다.
   /// </summary>
-  TScrollStrip = class(TSCCustomControl)
+  TScrollStrip = class(TCustomControl)
   private
     FHost: TScrollControl;
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
@@ -147,7 +147,7 @@ type
     FVStrip: TScrollStrip;
     FScrollBarWindowed: Boolean;
     FUpdatingStrips: Boolean;
-    FHintWnd: TSCHintWindow;
+    FHintWnd: THintWindow;
 
     { 터치 팬(끌어서 스크롤) — 직전 접점 좌표. GID_PAN 은 <b>절대 좌표</b>를 주므로
       이전 값과의 차이로 이동량을 낸다. }
@@ -1051,7 +1051,7 @@ begin
 
   if not Assigned(FHintWnd) then
   begin
-    FHintWnd := TSCHintWindow.Create(Self);
+    FHintWnd := THintWindow.Create(Self);
   end;
 
   SyncViewport;

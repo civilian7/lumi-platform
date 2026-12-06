@@ -12,8 +12,8 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Container,
   Vcl.Direct2D,
   Vcl.Color;

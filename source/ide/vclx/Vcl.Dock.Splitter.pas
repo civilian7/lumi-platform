@@ -14,7 +14,7 @@
   매니저가 그 변위를 트리의 크기 지정에 반영하고 재배치한다. 축은 Align 이 아니라
   <see cref="Orientation"/> 로 명시한다.
 
-  표준 VCL 이 아닌 SC* 계열 컨트롤이라는 점은 그대로다(TSCCustomControl 파생, D2D 렌더·테마 토큰).
+  표준 VCL 이 아닌 SC* 계열 컨트롤이라는 점은 그대로다(TCustomControl 파생, D2D 렌더·테마 토큰).
 
   설계: LumiReport/docs/design/25-sc-docking-component.md §3
 }
@@ -29,9 +29,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.ResizeGrip,
@@ -56,7 +56,7 @@ type
   /// <summary>
   ///   도크 존 사이의 분할 손잡이. 스스로 리사이즈하지 않고 드래그 변위만 통지한다.
   /// </summary>
-  TDockSplitter = class(TSCCustomControl)
+  TDockSplitter = class(TCustomControl)
   strict private
     class var FDefaultResizeStyle: TDockResizeStyle;
   private

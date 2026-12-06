@@ -19,7 +19,7 @@ uses
   System.Classes,
   System.Generics.Collections,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ButtonEdit,
   Vcl.Direct2D,
   Vcl.ImgList,

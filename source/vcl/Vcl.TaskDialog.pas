@@ -23,10 +23,10 @@ interface
 uses
   System.Classes,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,   // TTimer — 자동 닫힘 카운트다운
   Vcl.Forms,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.Buttons,
   Vcl.CheckControls,

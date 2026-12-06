@@ -8,7 +8,7 @@ interface
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms;
 {$ENDREGION}
 

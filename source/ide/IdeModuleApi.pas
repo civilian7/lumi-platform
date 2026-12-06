@@ -44,7 +44,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.Math, Vcl.Controls, Vcl.Commands, Vcl.Events, Net.Json, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.PageControl,
+  System.Math, Vcl.WinControls, Vcl.Commands, Vcl.Events, Net.Json, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.PageControl,
   IdeTypes, IdeShell;
 {$ENDREGION}
 

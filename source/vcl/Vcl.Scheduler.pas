@@ -19,8 +19,8 @@ uses
   System.Generics.Defaults,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.CalendarOptions,
   Vcl.Direct2D,
   Vcl.UIAProvider,
@@ -355,7 +355,7 @@ type
   ///   <c>OnEventClick</c> 으로 자기 편집 화면을 여는 편이 낫습니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TScheduler = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
+  TScheduler = class(TCustomControl, IAccessibleControl, INavigateTarget)
   private
     FEvents: TSchedulerEvents;
     FWeekOptions: TCalendarWeekOptions;

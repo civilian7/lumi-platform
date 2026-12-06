@@ -20,7 +20,7 @@ uses
   System.SysUtils,
   System.Variants,
   System.Generics.Collections,
-  Vcl.Controls,
+  Vcl.WinControls,
   Data.DB,
   Vcl.TreeView,
   Vcl.OrgChart,

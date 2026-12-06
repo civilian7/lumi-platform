@@ -13,8 +13,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.ImgList,
   Vcl.Themes,
@@ -116,7 +116,7 @@ type
   ///   테마 적용 버튼 그룹. 모드에 따라 독립 액션/단일 토글/다중 토글로 동작합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TButtonGroup = class(TSCCustomControl, IAccessibleControl, IAccessibleMultiSelect)
+  TButtonGroup = class(TCustomControl, IAccessibleControl, IAccessibleMultiSelect)
   private
     FCornerRadius: Integer;
     /// <summary>키보드 커서 항목(-1 = 없음). 마우스 호버(FHoverIndex)와 다른 개념이다.</summary>

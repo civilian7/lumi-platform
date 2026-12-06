@@ -23,7 +23,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Controls;
+  Vcl.WinControls;
 {$ENDREGION}
 
 type

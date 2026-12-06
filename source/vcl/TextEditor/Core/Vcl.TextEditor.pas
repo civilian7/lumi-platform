@@ -22,7 +22,7 @@ interface
 
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Contnrs, System.Generics.Collections, System.Math, System.SysUtils,
-  System.UITypes, Vcl.Controls, Vcl.Dialogs, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics, Vcl.StdCtrls,
+  System.UITypes, Vcl.WinControls, Vcl.Dialogs, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics, Vcl.StdCtrls,
   Vcl.TextEditor.ActiveLine, Vcl.TextEditor.Border, Vcl.TextEditor.Caret, Vcl.TextEditor.CodeFolding, Vcl.TextEditor.CodeFolding.Hint.Form,
   Vcl.TextEditor.CodeFolding.Ranges, Vcl.TextEditor.CodeFolding.Regions, Vcl.TextEditor.Colors, Vcl.TextEditor.CompletionProposal,
   Vcl.TextEditor.CompletionProposal.PopupWindow, Vcl.TextEditor.CompletionProposal.Snippets, Vcl.TextEditor.Consts, Vcl.TextEditor.Fonts, Vcl.TextEditor.Glyph,
@@ -36,7 +36,7 @@ uses
   Vcl.TextEditor.UnknownChars, Vcl.TextEditor.Utils, Vcl.TextEditor.WordWrap,
   Vcl.TextEditor.RowLayout,   { SC: 픽셀 스크롤 — 행 배치 층(줄 ↔ 픽셀) }
   Vcl.TextEditor.WrapRows,    { SC: 줄 바꿈 — 끊김 계산과 행 구간 표 }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.ScrollBarRenderer,
   Vcl.ScrollController,
   System.AtomicFile,
@@ -96,7 +96,7 @@ type
   TEditorSplitBoxDropEvent = procedure(ASender: TObject; ADirection: TEditorSplitDirection;
     APosition: Integer) of object;
 
-  TCustomTextEditor = class abstract(TSCCustomControl, IPrintable)
+  TCustomTextEditor = class abstract(TCustomControl, IPrintable)
   strict private type
     TTextEditorCaretHelper = record
       ShowAlways: Boolean;
@@ -563,7 +563,7 @@ type
     FD2DMinimapCloseRect: TRect;   // 미니맵 우상단 닫기 버튼 히트 테스트용(PaintD2D 가 매 프레임 갱신)
     FLanguageTimer: TTextEditorTimer; // 언어 분석 디바운스 타이머(자식이 DoLanguageRescan 으로 활용)
     FHoverTimer: TTextEditorTimer;    // 호버 지연 — 자식이 GetHoverInfo 로 내용 제공
-    FHoverHint: THintWindow;          // 호버 팝업(THintWindow — 표준 툴팁 룩)
+    FHoverHint: TCustomHintWindow;          // 호버 팝업(TCustomHintWindow — 표준 툴팁 룩)
     FHoverWord: string;               // 마지막 호버 단어(중복 트리거 회피)
     { 그 자리에 <b>단어가 아닌</b> 볼거리가 있는가 — 파생이 HasHoverInfoAt 로 답한다.
       주의: 없으면 줄 끝 공백·빈 줄의 물결 밑줄에는 호버가 영영 뜨지 않는다(거기엔 단어가 없다). }
@@ -2285,13 +2285,13 @@ const
   PRINT_FOOT_PT  = 8;
 
 var
-  GHintWindow: THintWindow;
+  GHintWindow: TCustomHintWindow;
 
-function GetHintWindow: THintWindow;
+function GetHintWindow: TCustomHintWindow;
 begin
   if not Assigned(GHintWindow) then
   begin
-    GHintWindow := THintWindow.Create(Application);
+    GHintWindow := TCustomHintWindow.Create(Application);
     GHintWindow.DoubleBuffered := True;
   end;
 
@@ -2806,7 +2806,7 @@ begin
   begin
     // SC HTML 힌트 — <html> 마크업(<b>/<i>/<kbd>/<hr>/<table>)을 렌더한다.
     // 자식의 GetHoverInfo 가 평문을 주면 표준 툴팁과 동일하게 표시된다.
-    FHoverHint := TSCHintWindow.Create(Self);
+    FHoverHint := THintWindow.Create(Self);
   end;
 
   // 마우스 살짝 아래 표시(겹치지 않게). ClientToScreen 으로 화면 좌표 변환.
@@ -13967,7 +13967,7 @@ begin
 
   if not Assigned(FHoverHint) then
   begin
-    FHoverHint := TSCHintWindow.Create(Self);
+    FHoverHint := THintWindow.Create(Self);
   end;
 
   { 눈금 <b>왼쪽</b>에 띄운다 — 스크롤바는 창의 오른쪽 끝이라 오른쪽에 두면 화면을 넘는다. }
@@ -14035,7 +14035,7 @@ end;
 
 procedure TCustomTextEditor.ShowVerticalScrollHint;
 var
-  LScrollHintWindow: THintWindow;
+  LScrollHintWindow: TCustomHintWindow;
   LScrollHintRect: TRect;
   LScrollHintPoint: TPoint;
   LScrollHint: string;
@@ -14718,7 +14718,7 @@ procedure TCustomTextEditor.WMVScroll(var AMessage: TWMScroll);
 var
   LScrollButtonHeight: Integer;
   LScrollInfo: TScrollInfo;
-  LScrollHintWindow: THintWindow;
+  LScrollHintWindow: TCustomHintWindow;
   LScrollHintRect: TRect;
   LScrollHintPoint: TPoint;
   LScrollHint: string;
@@ -17676,7 +17676,7 @@ end;
 procedure TCustomTextEditor.ShowRulerLegerLine(const X, Y: Integer);
 var
   LTextPosition: TTextEditorTextPosition;
-  LHintWindow: THintWindow;
+  LHintWindow: TCustomHintWindow;
   LPositionText: string;
   LRect: TRect;
   LPoint: TPoint;
@@ -17699,7 +17699,7 @@ end;
 
 procedure TCustomTextEditor.ShowMovingHint;
 var
-  LHintWindow: THintWindow;
+  LHintWindow: TCustomHintWindow;
   LPositionText: string;
   LRect: TRect;
   LPoint: TPoint;

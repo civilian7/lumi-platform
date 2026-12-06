@@ -3,7 +3,7 @@
 interface
 
 uses
-  System.Classes, System.SysUtils, Vcl.Controls, Vcl.TextEditor.Types;
+  System.Classes, System.SysUtils, Vcl.WinControls, Vcl.TextEditor.Types;
 
 type
   TTextEditorMethodList = class

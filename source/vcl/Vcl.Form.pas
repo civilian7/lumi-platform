@@ -17,12 +17,12 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Winapi.Messages,
   Winapi.Windows,
   Vcl.Bar,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.TitleBarCtrls,
   System.Embeddable,
   Vcl.Command,
@@ -75,7 +75,7 @@ type
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   private
     /// <summary>뜬 직후 포커스를 줄 컨트롤 — 창이 뜨기 전에 지정됐을 때만 들고 있다.</summary>
-    FActiveSCControl: TSCCustomControl;
+    FActiveSCControl: TCustomControl;
     FAutomationId: string;
     FBgBrush: HBRUSH;
     FCommandsCreated: Boolean;
@@ -114,9 +114,9 @@ type
     FOnCaptionLanguage: TProc<string>;
     FOnCaptionSettings: TNotifyEvent;
 
-    function  GetActiveSCControl: TSCCustomControl;
+    function  GetActiveSCControl: TCustomControl;
     procedure HostButtonClick(Sender: TObject; AItem: TCaptionButtonItem);
-    procedure SetActiveSCControl(AValue: TSCCustomControl);
+    procedure SetActiveSCControl(AValue: TCustomControl);
     procedure SetCaptionButtons(AValue: TCaptionButtonItems);
     procedure SetDensity(const AValue: TDensity);
     function  GetValidator: TValidator;
@@ -198,7 +198,7 @@ type
     /// <summary>
     ///   폼 프레임 자체가 아니라 그 안의 하위 요소(부분)를 대상으로 캐스케이드를 해석합니다
     ///   (예: <c>TDialog::caption</c> — OS 네이티브 캡션바 색). 컨트롤 쪽
-    ///   <c>TSCCustomControl.ResolvedPartStyle</c> 과 같은 개념이며, 폼은 인스턴스 수가
+    ///   <c>TCustomControl.ResolvedPartStyle</c> 과 같은 개념이며, 폼은 인스턴스 수가
     ///   적어(Paint 핫패스가 아니다) 별도 캐시 없이 매 호출 해석한다.
     /// </summary>
     /// <param name="APart">부분 이름(예: 'caption').</param>
@@ -262,7 +262,7 @@ type
     /// <param name="AW">폭. 96DPI 기준 논리값.</param>
     /// <param name="AH">높이. 96DPI 기준 논리값.</param>
     /// <returns>만들어진 컨트롤.</returns>
-    /// <exception cref="Vcl.ControlBase.EControlError">
+    /// <exception cref="Vcl.Controls.EControlError">
     ///   <c>AText</c> 를 넘겼는데 그 컨트롤이 글자를 받지 않는 경우.
     /// </exception>
     /// <remarks>
@@ -288,7 +288,7 @@ type
     /// <remarks>
     ///   주의: <b>코드로 자식을 배치할 때 반드시 거친다.</b> <c>TControl.SetParent</c> 는
     ///   <c>ScaleForPPI(GetParentCurrentDpi)</c> 를 불러 <c>FCurrentPPI</c> 를 부모 DPI 로
-    ///   <b>갱신</b>한다(Vcl.Controls.pas). 그래서 <c>Parent</c> 를 설정한 <b>뒤</b>에 준
+    ///   <b>갱신</b>한다(Vcl.WinControls.pas). 그래서 <c>Parent</c> 를 설정한 <b>뒤</b>에 준
     ///   <c>SetBounds</c>·<c>Width</c> 값은 더 이상 스케일 대상이 아니라 <b>물리 픽셀</b>로
     ///   굳는다 — 고배율에서 그 컨트롤만 96DPI 크기로 남는다.
     ///   <para>주의: 전역 규칙 "<c>Parent</c> 를 가장 먼저"(윈도우 핸들 확보)는 그대로 옳다.
@@ -301,7 +301,7 @@ type
     function  Sc(AValue: Integer): Integer; overload;
     /// <summary>96DPI 기준 논리값을 이 폼의 현재 배율로 올린다(실수 — 선 두께·반경용).</summary>
     /// <remarks>주의: <see cref="Sc"/> 의 정수판과 같은 규칙이다. 컨트롤 쪽
-    ///   (<c>TSCCustomControl.Sc</c>)과 짝을 맞춰 두 가지를 모두 둔다.</remarks>
+    ///   (<c>TCustomControl.Sc</c>)과 짝을 맞춰 두 가지를 모두 둔다.</remarks>
     /// <param name="AValue">96DPI 기준 논리값.</param>
     /// <returns>현재 DPI 의 픽셀 값.</returns>
     function  Sc(AValue: Single): Single; overload;
@@ -530,7 +530,7 @@ type
     ///   ActiveSCControl := FEdtName;
     ///   </code>
     /// </remarks>
-    property ActiveSCControl: TSCCustomControl read GetActiveSCControl write SetActiveSCControl;
+    property ActiveSCControl: TCustomControl read GetActiveSCControl write SetActiveSCControl;
 
     /// <summary>caSettings 팝업의 언어 행에서 체크 표시할 코드. 비면 지금 적용된 언어.</summary>
     /// <remarks>
@@ -1437,13 +1437,13 @@ begin
     주의: 자식의 Density 를 대입하지 않고 UpdateDensity 를 부른다. 대입하면 자식이
     '스스로 지정한' 상태가 되어 나중에 폼 밀도를 바꿔도 따라오지 않는다.
     주의: 손자 이하까지 닿아야 하므로 PropagateDensity 를 이어서 부른다(F1) — 폼은
-    TSCCustomControl 이 아니라 이 루프 자체를 재귀할 수 없어, 직계 자식부터는
-    TSCCustomControl.PropagateDensity 에 위임한다. }
+    TCustomControl 이 아니라 이 루프 자체를 재귀할 수 없어, 직계 자식부터는
+    TCustomControl.PropagateDensity 에 위임한다. }
   for var I := 0 to ControlCount - 1 do
   begin
-    if Controls[I] is TSCCustomControl then
+    if Controls[I] is TCustomControl then
     begin
-      var LChild := TSCCustomControl(Controls[I]);
+      var LChild := TCustomControl(Controls[I]);
       if LChild.Density = cdDefault then
       begin
         LChild.UpdateDensity;
@@ -1819,12 +1819,12 @@ const
         Walk(TWinControl(LChild), ABuilder);
       end;
 
-      if not (LChild is TSCCustomControl) then
+      if not (LChild is TCustomControl) then
       begin
         Continue;
       end;
 
-      var LCtl := TSCCustomControl(LChild);
+      var LCtl := TCustomControl(LChild);
       if not LCtl.Visible then
       begin
         Continue;
@@ -2498,7 +2498,7 @@ begin
   SyncKeyboardFocus;
 end;
 
-function TSCCustomForm.GetActiveSCControl: TSCCustomControl;
+function TSCCustomForm.GetActiveSCControl: TCustomControl;
 begin
   if Assigned(FActiveSCControl) then
   begin
@@ -2507,9 +2507,9 @@ begin
 
   Result := nil;
 
-  if ActiveControl is TSCCustomControl then
+  if ActiveControl is TCustomControl then
   begin
-    Result := TSCCustomControl(ActiveControl);
+    Result := TCustomControl(ActiveControl);
   end;
 end;
 
@@ -2523,7 +2523,7 @@ begin
   end;
 end;
 
-procedure TSCCustomForm.SetActiveSCControl(AValue: TSCCustomControl);
+procedure TSCCustomForm.SetActiveSCControl(AValue: TCustomControl);
 begin
   if Assigned(FActiveSCControl) then
   begin
@@ -2846,7 +2846,7 @@ begin
         <b>보이지 않는 크기 조절 테두리</b>라, 창 <b>바깥</b> 몇 픽셀에서 운영체제가 직접 크기 조절을 맡는다.
         위쪽만 클라이언트로 되돌려 캡션바를 앱이 그린다(Windows Terminal 의 커스텀 캡션과 같은 방식).
         클라이언트가 창 전체면 크기 조절 띠가 클라이언트 <b>안쪽</b>에 온다 — SC 컨트롤은 그 띠에서
-        판정을 폼에 넘기지만(TSCCustomControl.WMNCHitTest) WebView2 같은 <b>비-SC 자식 창</b>은 넘기지 않아,
+        판정을 폼에 넘기지만(TCustomControl.WMNCHitTest) WebView2 같은 <b>비-SC 자식 창</b>은 넘기지 않아,
         앱이 가장자리에 빈 여백을 두어야 한다.
         주의: 위쪽 크기 조절은 지금처럼 캡션바 띠(WMNCHitTest)가 맡는다 — 캡션바는 SC 컨트롤이다. }
       var LTop := AMessage.CalcSize_Params.rgrc[0].Top;
@@ -3690,7 +3690,7 @@ end;
 {$ENDREGION}
 
 { 창 가장자리에서 마우스 리사이즈를 받을 밴드 폭. SC 컨트롤이 이 폭 안에서 히트 테스트를
-  폼에게 넘긴다(TSCCustomControl.WMNCHitTest 참조).
+  폼에게 넘긴다(TCustomControl.WMNCHitTest 참조).
 
   주의: 최대화 상태에서는 0 을 돌려준다 — 리사이즈할 것이 없는데 가장자리를 통과시키면
   최대화된 창의 캡션 버튼·콘텐츠 가장자리가 먹통이 된다. }
@@ -3717,7 +3717,7 @@ begin
 end;
 
 initialization
-  { 주의: Vcl.ControlBase 는 Vcl.Form 을 알 수 없다(반대 방향 의존). 프레임리스 폼 쪽에서 자기 밴드 폭을
+  { 주의: Vcl.Controls 는 Vcl.Form 을 알 수 없다(반대 방향 의존). 프레임리스 폼 쪽에서 자기 밴드 폭을
     등록해 준다 — SCUIASetPlainTextFunc 와 같은 방식이다. }
   SCSetFramelessBandFunc(FramelessResizeBand);
 

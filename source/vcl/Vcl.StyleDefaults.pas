@@ -37,7 +37,7 @@ implementation
 
 function SCDefaultStyleSheetCss: string;
 begin
-  // 주의: 왜 TSCCustomControl 같은 포괄 셀렉터가 아니라 타입별로 좁게 나열하는가.
+  // 주의: 왜 TCustomControl 같은 포괄 셀렉터가 아니라 타입별로 좁게 나열하는가.
   // 브리핑 예시(모든 컨트롤에 bg/fg/border-color 를 한 번에 거는 셀렉터)를 문자 그대로
   // 넣으면 화면이 바뀐다 — 실제 컨트롤을 하나씩 읽어 확인했다:
   // - Bg 는 위험하다: 버튼(TButton/TIconButton)은 상태별 variant 색(LColors.Bg/BtnBgColor)을
@@ -354,7 +354,7 @@ begin
     }
 
     /* Vcl.DropDownButton — 팝업 콘텐츠 4종(TDropDownList/TMultiColumnList/
-       TTreeDropContent/TCheckDropList). 전부 TSCCustomControl 파생이라
+       TTreeDropContent/TCheckDropList). 전부 TCustomControl 파생이라
        (TCustomForm 아님) 캐스케이드가 닿는다 — Vcl.ComboBox 팝업과 다르다.
        menu.* 토큰은 네 타입이 오늘도 동일하게 쓰던 값이라 셀렉터를 묶었다. */
     TDropDownList, TMultiColumnList, TTreeDropContent, TCheckDropList {
@@ -524,7 +524,7 @@ begin
       fg: token(control.text);
     }
 
-    /* TGrid — FColors 밖의 유일한 안전 지점(THintWindow, escape hatch 없음).
+    /* TGrid — FColors 밖의 유일한 안전 지점(TCustomHintWindow, escape hatch 없음).
        나머지는 위 주석대로 이번 파에서 옮기지 않는다. */
     TGrid::hint {
       bg: token(bg);
@@ -611,7 +611,7 @@ begin
       fg: token(nav.item.fg);
     }
 
-    /* TNavFlyoutContent — 접힌 그룹의 플라이아웃 팝업(TSCCustomControl 파생이라 캐스케이드가
+    /* TNavFlyoutContent — 접힌 그룹의 플라이아웃 팝업(TCustomControl 파생이라 캐스케이드가
        닿는다). TNavView 와 같은 부분 이름을 쓰되 값은 메뉴 팔레트(menu.*) 쪽이다. */
     TNavFlyoutContent {
       bg: token(menu.bg);

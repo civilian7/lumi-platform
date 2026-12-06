@@ -1,9 +1,9 @@
 { The VCL control surface SC's controls and forms are written against, on the
   platform's TControl: font, color, canvas, the input in VCL's virtual methods,
   painting through Paint, VCL layout, the VCL events and data properties.
-  Included twice: by Vcl.Controls.TCustomControl and by
+  Included twice: by Vcl.WinControls.TCustomWinControl and by
   Vcl.Forms.TCustomForm (SC_SURFACE_FORM), the class name being the
-  macro SC_SURFACE_CLASS. Generated from TCustomControl by
+  macro SC_SURFACE_CLASS. Generated from TCustomWinControl by
   sc-probe\split_surface.py; edit here from now on. }
 
 {$IFDEF SC_SURFACE_DECL}
@@ -287,7 +287,7 @@
     property Height: Integer read GetHeightI write SetHeightI;
   public
     { the helper's, as the class's own: Delphi code reaches them unqualified,
-      also in units that do not use Vcl.Controls }
+      also in units that do not use Vcl.WinControls }
     property ClientRect: TRect read GetClientRectI;
     property ClientWidth: Integer read GetClientWidthI write SetClientWidthI;
     property ClientHeight: Integer read GetClientHeightI write SetClientHeightI;
@@ -557,9 +557,9 @@ begin
   if FParentFont <> AValue then
   begin
     FParentFont := AValue;
-    if AValue and (Parent is TCustomControl) then
+    if AValue and (Parent is TCustomWinControl) then
     begin
-      FFont.Assign(TCustomControl(Parent).Font);
+      FFont.Assign(TCustomWinControl(Parent).Font);
       FParentFont := True;
     end;
   end;
@@ -570,9 +570,9 @@ begin
   if FParentColor <> AValue then
   begin
     FParentColor := AValue;
-    if AValue and (Parent is TCustomControl) then
+    if AValue and (Parent is TCustomWinControl) then
     begin
-      FColor := TCustomControl(Parent).Color;
+      FColor := TCustomWinControl(Parent).Color;
       Invalidate;
     end;
   end;

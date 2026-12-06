@@ -5,13 +5,13 @@
 interface
 
 uses
-  Winapi.Messages, System.Classes, System.Types, Vcl.Controls, Vcl.Forms, Vcl.Graphics
+  Winapi.Messages, System.Classes, System.Types, Vcl.WinControls, Vcl.Forms, Vcl.Graphics
 {$IFDEF ALPHASKINS}
   , acSBUtils, sCommonData, sStyleSimply
 {$ENDIF};
 
 type
-  TTextEditorPopupWindow = class(TCustomControl)
+  TTextEditorPopupWindow = class(TCustomWinControl)
   private
 {$IFDEF ALPHASKINS}
     FScrollWnd: TacScrollWnd;

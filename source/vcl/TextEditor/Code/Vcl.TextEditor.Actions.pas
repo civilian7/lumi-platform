@@ -8,7 +8,7 @@ interface
 {$REGION 'uses'}
 uses
   System.Classes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.StdActns,
   Vcl.TextEditor.CodeEditor;
 {$ENDREGION}

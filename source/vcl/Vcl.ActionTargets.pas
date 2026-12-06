@@ -12,7 +12,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  Vcl.Controls;
+  Vcl.WinControls;
 {$ENDREGION}
 
 type

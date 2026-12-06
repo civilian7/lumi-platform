@@ -89,7 +89,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.SysUtils,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.DialogFooter,
   System.Utils,

@@ -13,26 +13,26 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Color,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Container,
   Vcl.Direct2D,
   Vcl.UITypes;
 {$ENDREGION}
 
-{ 주의: 가장자리 열거는 Vcl.ControlBase 에 하나만 있다. 여기에 <b>같은 멤버를 가진 별개의 enum</b> 을
+{ 주의: 가장자리 열거는 Vcl.Controls 에 하나만 있다. 여기에 <b>같은 멤버를 가진 별개의 enum</b> 을
   두면 소비 유닛의 uses 순서에 따라 beTop 이 서로 다른 타입으로 해석돼 E2010 이 난다.
   타입 별칭 + 멤버 상수 재노출로, 어느 경로로 들어와도 같은 타입이 된다. }
 const
-  beTop    = Vcl.ControlBase.beTop;
-  beBottom = Vcl.ControlBase.beBottom;
-  beLeft   = Vcl.ControlBase.beLeft;
-  beRight  = Vcl.ControlBase.beRight;
+  beTop    = Vcl.Controls.beTop;
+  beBottom = Vcl.Controls.beBottom;
+  beLeft   = Vcl.Controls.beLeft;
+  beRight  = Vcl.Controls.beRight;
 
 type
-  TPanelBorderEdge = Vcl.ControlBase.TBorderEdge;
-  TPanelBorderEdges = Vcl.ControlBase.TBorderEdges;
+  TPanelBorderEdge = Vcl.Controls.TBorderEdge;
+  TPanelBorderEdges = Vcl.Controls.TBorderEdges;
 
   /// <summary>
   ///   테마를 지원하는 경량 패널 컨트롤

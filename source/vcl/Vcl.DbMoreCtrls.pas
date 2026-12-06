@@ -18,7 +18,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Graphics,
   Data.DB,
   Vcl.UpDown,

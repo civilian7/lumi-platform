@@ -35,9 +35,9 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Winapi.Messages,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.AnimTypes,
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Buttons,
   Vcl.Direct2D,
   Vcl.Themes,
@@ -49,7 +49,7 @@ type
   TWizard = class;
 
   /// <summary>마법사의 한 단계. 자식 컨트롤을 올려 화면을 구성합니다.</summary>
-  TWizardPage = class(TSCCustomControl)
+  TWizardPage = class(TCustomControl)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -130,7 +130,7 @@ type
   ///   여러 단계를 차례로 거치는 마법사 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TWizard = class(TSCCustomControl, IAccessibleControl, INavigateTarget)
+  TWizard = class(TCustomControl, IAccessibleControl, INavigateTarget)
   private
     { 96DPI 기준 논리값 — 쓰는 자리에서 Sc() 로 스케일한다. }
     const CHEADER_H = 64;
@@ -310,7 +310,7 @@ constructor TWizardPage.Create(AOwner: TComponent);
 begin
   inherited;
 
-  { 주의: 자식 컨트롤을 받아야 한다 — TSCCustomControl 은 이 스타일을 넣지 않는다. }
+  { 주의: 자식 컨트롤을 받아야 한다 — TCustomControl 은 이 스타일을 넣지 않는다. }
   ControlStyle := ControlStyle + [csAcceptsControls, csOpaque];
 
   FPageVisible := True;

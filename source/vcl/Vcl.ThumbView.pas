@@ -17,9 +17,9 @@ uses
   System.Generics.Collections,
   Winapi.Messages,
   Winapi.D2D1,
-  Vcl.Controls,
+  Vcl.WinControls,
   System.Async,          { IAliveToken — 워커 콜백의 UAF 가드(공용) }
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.UIAProvider,

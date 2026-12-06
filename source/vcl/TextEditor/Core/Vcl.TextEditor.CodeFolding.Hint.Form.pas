@@ -5,7 +5,7 @@
 interface
 
 uses
-  Winapi.Messages, Winapi.Windows, System.Classes, System.Types, System.UITypes, Vcl.Controls, Vcl.Forms, Vcl.Graphics,
+  Winapi.Messages, Winapi.Windows, System.Classes, System.Types, System.UITypes, Vcl.WinControls, Vcl.Forms, Vcl.Graphics,
   Vcl.TextEditor.PopupWindow,
   Vcl.Direct2D;   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
 

@@ -20,7 +20,7 @@ uses
   { first: its names (TStyleSheet ...) do not hide the platform's }
   Vcl.Style,
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
-  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.Controls,
+  Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.Forms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
   Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
@@ -301,7 +301,7 @@ begin
         BoolToStr(Cancelled, True), BoolToStr(Accepted, True), BoolToStr(LargeInWindow, True), BoolToStr(SmallInside, True)]) +
         ' focus at enter: ' + EnterFocus);
     { a hint inside the IDE window: on its overlay layer, no window of its own (out: hint.bmp) }
-    var HintWindow := TSCHintWindow.Create(nil);
+    var HintWindow := THintWindow.Create(nil);
     try
       var HintArea := HintWindow.CalcHintRect(300, 'Hint inside the window', nil);
       var HintAt := Vcl.Base.Controls.TControl(Shell).PixelsToScreen(Point(400, 300));
@@ -1865,11 +1865,11 @@ begin
                 PluginPageSeen := PluginPageSeen + IntToStr(Nodes.Count) + ':' + TTreeNode(Nodes[Nodes.Count - 1]).Text + ' ';
               end;
               { the page shown: the plugin's, its text box given a value }
-              if (Control is Vcl.Controls.TWinControl) and Control.Visible and not (Control is TTreeView) then
-                for var Inner := 0 to Vcl.Controls.TWinControl(Control).ControlCount - 1 do
-                  if Vcl.Controls.TWinControl(Control).Controls[Inner] is TEdit then
+              if (Control is Vcl.WinControls.TWinControl) and Control.Visible and not (Control is TTreeView) then
+                for var Inner := 0 to Vcl.WinControls.TWinControl(Control).ControlCount - 1 do
+                  if Vcl.WinControls.TWinControl(Control).Controls[Inner] is TEdit then
                   begin
-                    TEdit(Vcl.Controls.TWinControl(Control).Controls[Inner]).Text := 'typed';
+                    TEdit(Vcl.WinControls.TWinControl(Control).Controls[Inner]).Text := 'typed';
                     PluginPageSeen := PluginPageSeen + 'edit ';
                   end;
             end;

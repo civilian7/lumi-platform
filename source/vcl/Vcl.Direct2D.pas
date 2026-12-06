@@ -59,7 +59,7 @@ const
   SC_NOWRAP_WIDTH = 1000000;
 
   // 선 두께 3단계. 두께로 강약을 만들지 않는다 — 강약은 알파의 역할이다.
-  // 주의: Vcl.ControlBase 가 아니라 여기 둔다 — Vcl.ControlBase 가 Vcl.Direct2D 를 uses 하므로 Vcl.ControlBase 에 두면
+  // 주의: Vcl.Controls 가 아니라 여기 둔다 — Vcl.Controls 가 Vcl.Direct2D 를 uses 하므로 Vcl.Controls 에 두면
   //   두께를 넘기는 자리(Vcl.Direct2D 자신 포함)에서 닿을 수 없다.
   //   두께를 넘기는 모든 자리는 이미 Vcl.Direct2D 를 uses 한다(D2D 로 그리므로).
   SC_STROKE_THIN: Single = 1.0;
@@ -592,7 +592,7 @@ type
     /// <remarks>
     ///   주의: <b>덧그리기를 같은 프레임에 싣는 길</b>이다. 컨트롤이 <c>Paint</c> 끝에서
     ///   <c>EndDraw</c> 를 부른 <b>뒤에</b> 새 프레임을 열어 덧그리면, 창 렌더타깃은 두 번
-    ///   내보내므로 <b>덧그림 없는 화면이 한 번 비친다</b>(깜빡임). <c>TSCCustomControl</c> 이 <c>OnAfterPaint</c> 를 이리로 건다.
+    ///   내보내므로 <b>덧그림 없는 화면이 한 번 비친다</b>(깜빡임). <c>TCustomControl</c> 이 <c>OnAfterPaint</c> 를 이리로 건다.
     ///   <para>그리기 전 클립·변환 스택은 이미 비운 상태로 불린다 — 덧그리기는 클라이언트
     ///   전체를 대상으로 한다.</para>
     /// </remarks>
@@ -1763,7 +1763,7 @@ type
 
 /// <summary>
 ///   TFont 폰트로 텍스트의 D2D 픽셀 너비를 측정합니다.
-///   BeginDraw 없이 호출 가능 — TSCCustomControl 상속 외 (TCustomForm 등) 에서도
+///   BeginDraw 없이 호출 가능 — TCustomControl 상속 외 (TCustomForm 등) 에서도
 ///   layout 측정 용도로 사용. 내부적으로 thread-local TD2DCanvas 사용.
 /// </summary>
 /// <param name="AFont">잴 폰트.</param>
@@ -3253,7 +3253,7 @@ end;
 function TD2DCanvas.BeginDraw(ADC: HDC; const ARect: TRect): Boolean;
 begin
   { 창 없는 플랫폼: 컨트롤의 Canvas.Handle 은 그리는 동안 폼 프레임을 뜻한다 — DC 대신 그 프레임에 얹힌다
-    (TSCCustomControl.BeginD2DPaint 와 같은 길). Paint 에서 BeginDraw(Canvas.Handle, ...) 로 그리는 컨트롤용. }
+    (TCustomControl.BeginD2DPaint 와 같은 길). Paint 에서 BeginDraw(Canvas.Handle, ...) 로 그리는 컨트롤용. }
   var LFrame: IUnknown;
   var LTarget: ID2D1RenderTarget;
   if Vcl.Graphics.PaintFrameFor(ADC, LFrame) and Supports(LFrame, ID2D1RenderTarget, LTarget) then

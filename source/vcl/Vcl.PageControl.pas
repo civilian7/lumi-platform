@@ -19,11 +19,11 @@ uses
   System.Generics.Collections,
   System.UITypes,
 
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.Graphics,
 
-  Vcl.ControlBase,
+  Vcl.Controls,
   Vcl.PropertyTypes,
   Vcl.TabStyleRenderer,
   Vcl.Bar,
@@ -249,7 +249,7 @@ type
   ///   페이지 탭 시트. 기본 컨테이너로, 서브클래스에서 확장합니다.
   ///   ITabDocument 를 기본 구현 — 파생 클래스에서 virtual 메서드 오버라이드로 확장.
   /// </summary>
-  TPageTabSheet = class(TSCCustomControl, ITabDocument)
+  TPageTabSheet = class(TCustomControl, ITabDocument)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -2644,7 +2644,7 @@ begin
   ControlStyle := ControlStyle + [csAcceptsControls, csOpaque];
 
   { 표준 TPageControl 과 같이 탭바 자체가 포커스를 받는다 — 켜지 않으면 페이지 안 자식은
-    Tab 으로 닿는데 정작 <b>탭을 전환할 키가 없다</b>(Vcl.ControlBase 는 TabStop 일 때만 클릭으로
+    Tab 으로 닿는데 정작 <b>탭을 전환할 키가 없다</b>(Vcl.Controls 는 TabStop 일 때만 클릭으로
     포커스를 준다). ←→ 로 전환하는 자리가 여기서 열린다. }
   TabStop := True;
   FActiveTabIndex := -1;
@@ -6272,7 +6272,7 @@ begin
   LTabIdx := HitTestTab(LLocalX, LLocalY);
   if LTabIdx >= 0 then
   begin
-    { 주의: 여기서는 inherited 를 부르지 않으므로 Vcl.ControlBase 의 포커스 진입이 돌지 않는다 —
+    { 주의: 여기서는 inherited 를 부르지 않으므로 Vcl.Controls 의 포커스 진입이 돌지 않는다 —
       같은 조건을 직접 맞춘다. 안 그러면 탭을 눌러 놓고 ←→ 를 눌러도 반응이 없다. }
     if TabStop and not Focused and CanFocus then
     begin

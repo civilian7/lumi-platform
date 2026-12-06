@@ -45,7 +45,7 @@ uses
   Vcl.WicImageView,
   System.Types,
   System.UITypes,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ExtCtrls,
   Vcl.Form,
   Vcl.Memo,

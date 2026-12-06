@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 /// 지원 태그: &lt;b&gt;, &lt;i&gt;, &lt;code&gt;, &lt;br&gt;, &lt;span style="color:#RRGGBB"&gt;
-/// 사용처: TLabel(UseHtml), TSCHintWindow
+/// 사용처: TLabel(UseHtml), THintWindow
 /// </remarks>
 unit Vcl.HtmlText;
 
@@ -58,7 +58,7 @@ function HtmlTextIsHtml(const AText: string): Boolean;
 ///   완전한 형태로 존재할 때만 True 를 반환합니다.
 /// </summary>
 /// <remarks>
-///   전역 HTML 힌트(<c>TSCHintWindow.UseHtml</c>)에서 평문 힌트를 HTML 경로로
+///   전역 HTML 힌트(<c>THintWindow.UseHtml</c>)에서 평문 힌트를 HTML 경로로
 ///   잘못 보내 무회귀(워드랩·리터럴 '&lt;'/'&amp;')를 깨뜨리지 않도록,
 ///   태그로 볼 수 없는 '&lt;'(예: <c>x &lt; y</c>, <c>TList&lt;T&gt;</c>)는 마크업으로
 ///   취급하지 않습니다. 알려진 태그명 뒤에 구분자('&gt;'·공백·'/')가 와야만 인정합니다.
@@ -236,7 +236,7 @@ function HtmlDecodeEntities(const AText: string): string;
 /// <param name="AText">평문이거나 HTML 힌트 문자열.</param>
 /// <returns>태그가 제거된 한 줄 평문.</returns>
 /// <remarks>
-///   주의: <b>접근성 이름(UIA Name)에 쓴다.</b> 힌트는 <c>TSCHintWindow</c> 가 HTML 로
+///   주의: <b>접근성 이름(UIA Name)에 쓴다.</b> 힌트는 <c>THintWindow</c> 가 HTML 로
 ///   렌더할 수 있어 <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 같은 태그가
 ///   들어 있을 수 있는데, 그대로 UIA 로 넘기면 화면 리더가 <b>태그까지 읽는다</b>.
 ///   <para>마크업이 없으면 원본을 그대로 돌려주어 평문 경로는 비용이 들지 않는다.</para>

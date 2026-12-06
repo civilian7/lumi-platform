@@ -12,7 +12,7 @@ uses
   System.Types,
   System.Math,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Direct2D,
   Vcl.ScrollBarRenderer,
   Vcl.Themes;

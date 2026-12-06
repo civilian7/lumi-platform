@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(r'E:/ide/platform')
-EXT = ('.pas', '.pp', '.inc', '.dpr', '.dpk', '.dfm', '.lang', '.json', '.css', '.py', '.ps1', '.md', '.txt')
+EXT = ('.pas', '.pp', '.inc', '.dpr', '.dpk', '.dfm', '.cfg', '.lang', '.json', '.css', '.py', '.ps1', '.md', '.txt')
 SKIP_PARTS = ('out', '__pycache__', 'win32', 'node_modules', '.git')
 
 
@@ -105,3 +105,59 @@ def add_uses(unit_name, after, new):
     else:
         ins = m.group(1) + after + ',' + nl + m.group(1) + new + ';'
     write(p, t[:m.start()] + ins + t[m.end():], bom)
+
+
+DOTTED = re.compile(r'(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*')
+
+
+def rename_units_and_idents(unit_map, ident_map, unit_idents, extra_roots=('*.ps1',), skip=()):
+    """One pass over the tree, dotted names whole:
+    - a name that is or starts with a unit of unit_map gets the new unit; the rest of it (an identifier
+      qualified by that unit) is renamed by unit_idents[old unit] if listed there
+    - a bare identifier is renamed by ident_map; so is the last part of a name qualified by a unit not in
+      unit_map (TSC* names are unique)
+    returns (files, places)"""
+    units_low = {k.lower(): (k, v) for k, v in unit_map.items()}
+    idents_low = {k.lower(): v for k, v in ident_map.items()}
+
+    def sub(m):
+        tok = m.group(0)
+        parts = tok.split('.')
+        for n in range(len(parts), 0, -1):
+            head = '.'.join(parts[:n]).lower()
+            if head in units_low:
+                old, new = units_low[head]
+                rest = parts[n:]
+                if rest:
+                    scoped = {k.lower(): v for k, v in unit_idents.get(old, {}).items()}
+                    rest[0] = scoped.get(rest[0].lower(), rest[0])
+                return '.'.join([new] + rest)
+        if len(parts) == 1:
+            return idents_low.get(tok.lower(), tok)
+        if parts[-1].lower() in idents_low and parts[-1].lower().startswith(('tsc', 'esc', 'isc')):
+            parts[-1] = idents_low[parts[-1].lower()]
+            return '.'.join(parts)
+        return tok
+
+    files = list(tree_files())
+    for pattern in extra_roots:
+        files += list(ROOT.glob(pattern))
+    nf = nh = 0
+    for p in files:
+        if any(s in p.as_posix() for s in skip):
+            continue
+        try:
+            t, bom = read(p)
+        except UnicodeDecodeError:
+            continue
+        t2 = DOTTED.sub(sub, t)
+        if t2 != t:
+            write(p, t2, bom)
+            nf += 1
+            nh += sum(1 for a, b in zip(DOTTED.findall(t), DOTTED.findall(t2)) if a != b)
+    return nf, nh
+
+
+def git_mv(old_rel, new_rel):
+    import subprocess
+    subprocess.run(['git', 'mv', old_rel, new_rel], cwd=ROOT, check=True)

@@ -12,8 +12,8 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Canvas,
   Vcl.Direct2D,
   Vcl.UIAProvider,
@@ -61,7 +61,7 @@ type
   ///   Fill+Stroke를 D2D로 렌더링합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TShape = class(TSCCustomControl, IAccessibleControl)
+  TShape = class(TCustomControl, IAccessibleControl)
   private
     FShape: TShapeKind;
     FFillColor: TColor;

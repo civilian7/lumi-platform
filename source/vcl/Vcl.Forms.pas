@@ -3,7 +3,7 @@ unit Vcl.Forms;
 { What SC's units - written for the VCL - use from Vcl.Forms, on the
   platform's Vcl.Base.Forms. FPC (MoonCompiler) only; the SC port build aliases
   Vcl.Forms to this unit (-UaVcl.Forms=Vcl.Forms). See
-  Vcl.Controls.
+  Vcl.WinControls.
 
   - TCustomForm: the platform's TForm with the VCL form's members SC's forms
     override and set (CreateNew, InitializeNewForm, CreateParams, CreateWnd,
@@ -27,7 +27,7 @@ uses
   Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.Graphics.Dxgi.Common, Vcl.Base.Graphics, Vcl.Base.Controls,
   { after Vcl.Base.Graphics: TColor is Delphi's }
   System.UITypes, Vcl.Graphics, Vcl.ActnList,
-  Win32.Foundation, Vcl.Controls, export Vcl.Base.Forms;
+  Win32.Foundation, Vcl.WinControls, export Vcl.Base.Forms;
 
 type
   TModalResult = System.UITypes.TModalResult;
@@ -58,8 +58,8 @@ const
   biHelp = System.UITypes.biHelp;
 type
   TPopupMode = (pmNone, pmAuto, pmExplicit);
-  { Delphi declares it in Vcl.Forms; the adapter's is in Vcl.Controls }
-  TScrollBarKind = Vcl.Controls.TScrollBarKind;
+  { Delphi declares it in Vcl.Forms; the adapter's is in Vcl.WinControls }
+  TScrollBarKind = Vcl.WinControls.TScrollBarKind;
   TDefaultMonitor = (dmDesktop, dmPrimary, dmMainForm, dmActiveForm);
   TScalingFlag = (sfLeft, sfTop, sfWidth, sfHeight, sfFont, sfDesignSize);
   TScalingFlags = set of TScalingFlag;
@@ -188,7 +188,7 @@ type
 
   { Delphi's frame: a reusable group of controls placed on forms; here an SC
     control container (no form file of its own) }
-  TCustomFrame = class(TCustomControl);
+  TCustomFrame = class(TCustomWinControl);
   TFrame = class(TCustomFrame);
   TCustomFrameClass = class of TCustomFrame;
   TCustomFormClass = class of TCustomForm;
@@ -1193,7 +1193,7 @@ var
   AppHintHidePause: Integer = 2500;
   AppMainFormOnTaskBar: Boolean = True;
   { the hint window ActivateHint shows }
-  AppHintWindow: THintWindow;
+  AppHintWindow: TCustomHintWindow;
 
 function TApplicationHelper.Handle: HWND;
 begin
@@ -1454,7 +1454,7 @@ end;
 
 function KeyDataToShiftState(AKeyData: NativeInt): TShiftState;
 begin
-  Result := Vcl.Controls.KeyDataToShiftState(AKeyData);
+  Result := Vcl.WinControls.KeyDataToShiftState(AKeyData);
 end;
 { ---- forms ---- }
 

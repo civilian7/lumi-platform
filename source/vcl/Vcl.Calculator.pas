@@ -20,7 +20,7 @@ uses
   System.Classes,
   System.Math,
   Winapi.Windows,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.ButtonEdit,
   Vcl.Buttons,

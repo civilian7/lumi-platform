@@ -20,7 +20,7 @@ interface
 uses
   System.Classes,
   System.Types,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.ItemGroup,
   Vcl.Items,
   Vcl.UIAProvider;

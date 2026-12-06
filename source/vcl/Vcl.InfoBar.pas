@@ -15,8 +15,8 @@ uses
   System.Classes,
   System.Types,
   Winapi.Messages,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Themes,
   Vcl.UIAProvider,
@@ -47,7 +47,7 @@ type
   ///   테마 적용 인라인 배너. 심각도 색상 막대 + 아이콘 + 제목/본문 + 액션/닫기.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TInfoBar = class(TSCCustomControl, IAccessibleControl)
+  TInfoBar = class(TCustomControl, IAccessibleControl)
   private
     FActionCaption: string;
     FClosable: Boolean;
@@ -471,7 +471,7 @@ procedure TInfoBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY:
 begin
   if AButton = mbLeft then
   begin
-    { 주의: 액션·닫기에서 곧바로 Exit 하므로 inherited 의 포커스 진입(Vcl.ControlBase.MouseDown)이
+    { 주의: 액션·닫기에서 곧바로 Exit 하므로 inherited 의 포커스 진입(Vcl.Controls.MouseDown)이
       불리지 않는다 — 같은 조건을 여기서 직접 맞춘다. }
     if TabStop and not Focused and CanFocus then
     begin

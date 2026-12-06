@@ -7,7 +7,7 @@
 // - IAccessibleControl: 컨트롤이 자신의 UIA 시맨틱(역할·이름·값·패턴 등)을 제공하기 위해
 //   구현하는 opt-in 인터페이스.
 // - TUIAProvider: WM_GETOBJECT 응답용 루트 프로바이더(단일 요소 = 자식 없음).
-//   WM_GETOBJECT 처리는 소비자(Vcl.ControlBase.TSCCustomControl.WMGetObject)가 인라인으로 수행한다.
+//   WM_GETOBJECT 처리는 소비자(Vcl.Controls.TCustomControl.WMGetObject)가 인라인으로 수행한다.
 
 unit Vcl.UIAProvider;
 
@@ -21,7 +21,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,   { TMessage — TUIAHost.HandleGetObject }
   Winapi.ActiveX,
-  Vcl.Controls,
+  Vcl.WinControls,
   Vcl.Forms,
   Vcl.UIAutomation;
 {$ENDREGION}
@@ -800,12 +800,12 @@ type
   end;
 
   /// <summary>
-  ///   <c>TSCCustomControl</c> 계열이 <b>아닌</b> 컨트롤(<c>TWinControl</c>/<c>TCustomControl</c>
+  ///   <c>TCustomControl</c> 계열이 <b>아닌</b> 컨트롤(<c>TWinControl</c>/<c>TCustomWinControl</c>
   ///   직접 상속)이 UIA 루트 프로바이더를 호스팅할 때 쓰는 도우미. 프로바이더의 생성·수명·
   ///   해제(UAF 가드 포함)를 한곳에 모은다.
   /// </summary>
   /// <remarks>
-  ///   <c>TSCCustomControl</c> 자손은 이것이 필요 없다 — 베이스의 <c>WMGetObject</c> 가 이미
+  ///   <c>TCustomControl</c> 자손은 이것이 필요 없다 — 베이스의 <c>WMGetObject</c> 가 이미
   ///   같은 일을 한다. 이 레코드는 그 인프라가 없는 컨트롤을 위한 것이다.
   ///   <para>사용법 — 컨트롤에 필드 하나를 두고 두 곳에서 부른다.</para>
   ///   <code>
@@ -981,13 +981,13 @@ type
 /// </summary>
 /// <param name="AFunc">평문 변환 함수. nil 이면 변환 없이 원문을 그대로 쓴다.</param>
 /// <remarks>
-///   이름은 <b>평문</b>이어야 한다. 힌트는 <c>TSCHintWindow</c> 가 HTML 로 렌더할 수 있어
+///   이름은 <b>평문</b>이어야 한다. 힌트는 <c>THintWindow</c> 가 HTML 로 렌더할 수 있어
 ///   <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 가 들어 있을 수 있고, 그대로
 ///   넘기면 화면 리더가 태그까지 읽는다.
 ///   <para>주의: 이 유닛이 <c>Vcl.HtmlText</c>(FBControls)를 직접 부르지 않는 이유는 <b>패키지
 ///   방향</b> 때문이다 — FBUIA 는 FBControls 보다 아래에 있어야 멀티미디어·시리얼처럼
 ///   컨트롤 라이브러리를 쓰지 않는 패키지도 UIA 를 얹을 수 있다. 배선은 FBControls 의
-///   <c>Vcl.ControlBase</c> initialization 이 한다(그 패키지를 쓰면 반드시 링크되는 유닛).</para>
+///   <c>Vcl.Controls</c> initialization 이 한다(그 패키지를 쓰면 반드시 링크되는 유닛).</para>
 ///   <para>미등록 상태에서는 원문을 그대로 쓴다 — 태그가 없는 컨트롤에는 무해하고,
 ///   FBControls 를 링크하지 않은 앱에서 기능이 죽는 것보다 낫다.</para>
 /// </remarks>
@@ -1079,7 +1079,7 @@ begin
 end;
 
 var
-  { 표현용 태그 제거기. Vcl.ControlBase(FBControls) 의 initialization 이 등록한다 —
+  { 표현용 태그 제거기. Vcl.Controls(FBControls) 의 initialization 이 등록한다 —
     이 유닛은 Vcl.HtmlText 를 직접 알지 않는다(SCUIASetPlainTextFunc 의 remarks 참조). }
   GPlainTextFunc: TUIAPlainTextFunc = nil;
 
@@ -1916,7 +1916,7 @@ begin
     주의: 이름을 주고 싶으면 라벨을 <c>FocusControl</c> 로 잇는다(<c>IUIALabelFor</c>). }
   Result := TControl(FControl).Hint;
 
-  { 주의: 이름은 <b>평문</b>이어야 한다. 힌트는 TSCHintWindow 가 HTML 로 렌더할 수 있어
+  { 주의: 이름은 <b>평문</b>이어야 한다. 힌트는 THintWindow 가 HTML 로 렌더할 수 있어
     <c>&lt;b&gt;</c>·<c>&lt;kbd&gt;</c>·<c>&lt;br&gt;</c> 가 들어 있을 수 있는데, 그대로
     넘기면 화면 리더가 태그까지 읽는다.
     주의: 여기서 한 번 걷으면 <b>모든 컨트롤</b>이 덮인다 — 컨트롤마다 걷게 하면 빠뜨린 곳이
@@ -2380,8 +2380,8 @@ end;
 ///   그라디언트·이미지 배경을 단색 하나로만 흉내낼 수 있다). 그래서 그리드 셀과 같은 길을 쓴다 —
 ///   창 없이 <b>부모의 프래그먼트</b>로 노출한다.</para>
 ///
-///   <para><b>타입이 아니라 창 유무로 판별하는 이유.</b> 이 유닛은 <c>Vcl.ControlBase</c> 를 uses 할 수 없다
-///   (그쪽이 <c>IAccessibleControl</c> 을 쓰므로 순환). 그래서 <c>TSCGraphicControl</c> 을 직접 참조하지
+///   <para><b>타입이 아니라 창 유무로 판별하는 이유.</b> 이 유닛은 <c>Vcl.Controls</c> 를 uses 할 수 없다
+///   (그쪽이 <c>IAccessibleControl</c> 을 쓰므로 순환). 그래서 <c>TGraphicControl</c> 을 직접 참조하지
 ///   않고 <c>not (… is TWinControl)</c> 로 판별하는데, 이는 우회가 아니라 오히려 정확한 정의다 —
 ///   "OS 가 스스로 발견하지 못하는 자식"이 바로 우리가 채워야 할 대상이기 때문이다.</para>
 ///

@@ -14,7 +14,7 @@ interface
 uses
   System.Classes,
   Data.DB,
-  Vcl.Controls;
+  Vcl.WinControls;
 {$ENDREGION}
 
 type

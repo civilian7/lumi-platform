@@ -20,8 +20,8 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.D2D1,
+  Vcl.WinControls,
   Vcl.Controls,
-  Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Glyphs,
   Vcl.ImgList,
@@ -264,7 +264,7 @@ type
     IPrintable, IEditTarget, IExportTarget)
   private
     { 96DPI 기준 논리 크기 상수 }
-    { 헤더 높이는 공용 표준을 쓴다(Vcl.ControlBase.SC_HEADER_HEIGHT) — 따로 두면 TGrid 와 나란히
+    { 헤더 높이는 공용 표준을 쓴다(Vcl.Controls.SC_HEADER_HEIGHT) — 따로 두면 TGrid 와 나란히
       놓았을 때 어긋난다. }
     const HEADER_HEIGHT_LOGICAL     = SC_HEADER_HEIGHT;
     const ROW_HEIGHT_LOGICAL        = 22;

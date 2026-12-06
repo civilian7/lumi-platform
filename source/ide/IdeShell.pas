@@ -3894,6 +3894,14 @@ begin
       Debugging.AddWatch(Expression);
   end);
 
+  Router.Route('run.inspect', procedure
+  begin
+    { Delphi's Inspect: the expression at the caret asked, then the Debug Inspector on it }
+    var Expression := ExpressionAtCaret;
+    if SCInputQuery(PlainCaption(SRes(@SCmdRunInspect)), SRes(@SPromptExpression), Expression) then
+      Debugging.ShowInspector(Expression);
+  end);
+
   Router.Route('run.evaluate', procedure
   begin
     { Delphi's Evaluate: the answer in the messages }
@@ -6236,7 +6244,6 @@ begin
   TitleBar.Style := 'background-color: ' + Back + '; color: ' + Fore + '; --face: ' + Back + '; --text: ' + Fore +
     '; --border: ' + Css(Vcl.Themes.Theme('border'));
   TitleDesktop.Caption := if Assigned(Desktops) and (Desktops.Current <> '') then Desktops.Current else PlainCaption(SRes(@SCmdViewDesktopsDefault));
-  TitleDesktop.Hint := PlainCaption(SRes(@SCmdViewDesktops));
   TitleSearch.Caption := SRes(@STitleSearch) + '   Ctrl+.';
   TitleSearch.Hint := PlainCaption(SRes(@SInsightTitle)) + ' (Ctrl+.)';
   TitleNotices.Hint := SRes(@SNotices);

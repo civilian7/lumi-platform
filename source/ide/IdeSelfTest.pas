@@ -1483,6 +1483,17 @@ begin
         Shell.Debugging.LastExceptionClass + ' ' + Shell.Debugging.LastExceptionMessage);
       Check('debugger: the TStrings visualizer on a running program', IsStringListValue(LinesNode.Text) and LiveAnswered and
         (string.Join('|', LiveStrings) = 'alpha|it''s'), LinesNode.Text + ' / ' + string.Join('|', LiveStrings));
+      { the Debug Inspector (Run > Inspect): the expression with its value at the root, its members under it }
+      var InspectTree := TTreeView.Create(nil);
+      try
+        Shell.Debugging.FillInspector(InspectTree, 'Lines');
+        var InspectRoot := if InspectTree.RootNodes.Count > 0 then TTreeNode(InspectTree.RootNodes[0]) else nil;
+        Check('debugger: the debug inspector', Assigned(InspectRoot) and InspectRoot.Text.StartsWith('Lines = ') and
+          (InspectRoot.Children.Count > 0) and (InspectRoot.Children[0].Hint <> ''),
+          if Assigned(InspectRoot) then InspectRoot.Text + Format(' %d', [InspectRoot.Children.Count]) else 'none');
+      finally
+        InspectTree.Free;
+      end;
       Shell.Debugging.WatchExpressions.Delete(Shell.Debugging.WatchExpressions.Count - 1);
       Shell.Debugging.WatchExpressions.Delete(Shell.Debugging.WatchExpressions.Count - 1);
       Shell.Debugging.RefreshWatches;

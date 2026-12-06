@@ -561,7 +561,7 @@ const
     (Level: 1; Id: 'run.pause'; Title: @SCmdRunPause; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.reset'; Title: @SCmdRunReset; Shortcut: 'Ctrl+F2'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'run.inspect'; Title: @SCmdRunInspect; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'run.inspect'; Title: @SCmdRunInspect; Shortcut: 'Alt+F5'; IsMenu: False),
     (Level: 1; Id: 'run.evaluate'; Title: @SCmdRunEvaluate; Shortcut: 'Ctrl+F7'; IsMenu: False),
     (Level: 1; Id: 'run.addWatch'; Title: @SCmdRunAddWatch; Shortcut: 'Ctrl+F5'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),

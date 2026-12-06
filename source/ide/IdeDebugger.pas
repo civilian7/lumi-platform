@@ -128,6 +128,12 @@ type
     procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
     { the debugger's TStrings Visualizer (Delphi's): a string list's strings in a window of their own }
     procedure ShowStringsVisualizer(const AExpression: string);
+    { Delphi's Debug Inspector (Run > Inspect, Alt+F5): the expression's value and its members, each opened in place
+      or (a double click) inspected in an inspector of its own }
+    procedure ShowInspector(const AExpression: string);
+    { the inspector's tree: the expression at its root, its members under it }
+    procedure FillInspector(ATree: TTreeView; const AExpression: string);
+    procedure InspectorNodeDblClick(ANode: TTreeNode);
     { a string list's strings from the paused program (the visualizer's); False: no answer }
     function DebugStrings(const AExpression: string; out AStrings: TArray<string>): Boolean;
     procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
@@ -925,6 +931,45 @@ begin
     Shown.ScrollBars := ssBoth;
     Shown.WordWrap := False;
     Shown.Text := string.Join(sLineBreak, Strings);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeDebugger.FillInspector(ATree: TTreeView; const AExpression: string);
+begin
+  ATree.RootNodes.Clear;
+  var Root := TTreeNode(ATree.RootNodes.Add);
+  { expandable until the debugger says it has no members }
+  SetDebugNodeValue(Root, AExpression, AExpression, DebugEvaluate(AExpression), True);
+  LoadDebugMembers(Root, True);
+  if (Root.Children.Count = 1) and (Root.Children[0].Text = DebugPlaceholder) then
+    Root.Children.Clear;
+  Root.Expanded := Root.Children.Count > 0;
+  ATree.Invalidate;
+end;
+
+procedure TIdeDebugger.InspectorNodeDblClick(ANode: TTreeNode);
+begin
+  { a member: inspected on its own (the root is the inspector's already) }
+  if Assigned(ANode) and (ANode.Parent <> nil) and (ANode.Hint <> '') then
+    ShowInspector(ANode.Hint);
+end;
+
+procedure TIdeDebugger.ShowInspector(const AExpression: string);
+begin
+  if not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SCmdRunInspect)).Replace('...', '') + ': ' + Trim(AExpression), 460, 480);
+  try
+    Dialog.BorderStyle := bsSizeable;
+    var Tree := TTreeView.Create(Dialog);
+    Tree.Parent := Dialog;
+    Tree.Align := alClient;
+    Tree.OnNodeExpand := DebugNodeExpand;
+    Tree.OnNodeDblClick := InspectorNodeDblClick;
+    FillInspector(Tree, Trim(AExpression));
     Dialog.ShowModal;
   finally
     Dialog.Free;

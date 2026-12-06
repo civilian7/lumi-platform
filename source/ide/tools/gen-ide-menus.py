@@ -282,7 +282,7 @@ run|실행(&R)|&Run|
   run.pause|일시 정지(&U)|Program Pa&use|
   run.reset|프로그램 재설정(&E)|Program R&eset|Ctrl+F2
   -
-  run.inspect|검사(&I)...|&Inspect...|
+  run.inspect|검사(&I)...|&Inspect...|Alt+F5
   run.evaluate|평가/수정(&V)...|E&valuate/Modify...|Ctrl+F7
   run.addWatch|조사식 추가(&W)...|Add &Watch...|Ctrl+F5
   -

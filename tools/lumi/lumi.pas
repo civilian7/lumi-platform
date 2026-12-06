@@ -58,9 +58,6 @@ const
     application's too) }
   PlatformPackages: array[0..15] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclx', 'testing');
-  { design-time packages: loaded by a design host (IDE, lumidesign), never
-    copied next to an application }
-  DesignPackages: array[0..0] of string = ('dclvcl');
 
 var
   PackageSuffix: string;
@@ -1288,6 +1285,31 @@ begin
   end;
 end;
 
+{ the design-time packages: one per run-time package with components (source\vcl\dcl*.dpk, written by
+  tools\dcl\gen_dcl.py), loaded by a design host (the IDE, lumidesign), never copied next to an application }
+function DesignPackages: TStringArray;
+var
+  SR: TSearchRec;
+begin
+  Result := nil;
+  var Names := TStringList.Create;
+  try
+    Names.Sorted := True;
+    if FindFirst(PlatformDir + 'source\vcl\dcl*.dpk', faAnyFile, SR) = 0 then
+    try
+      repeat
+        Names.Add(ChangeFileExt(SR.Name, ''));
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+    for var Name in Names do
+      Result := Result + [Name];
+  finally
+    Names.Free;
+  end;
+end;
+
 { The visual library an application links: vcl (the base, with the IDE's ToolsAPI), vclctrls, vclgrid, vcldb (the data-aware
   controls, Vcl.DataWindow, Lumi), the text editor's and Lottie (source\vcl\*.dpk; tools\splitsc\layers.py lays them
   out), built with the
@@ -1308,7 +1330,9 @@ begin
   var EditorUnits: TStringArray := nil;
   for var Editor in EditorPackages do
     EditorUnits := EditorUnits + PackageUnits(PlatformDir + 'source\vcl\' + Editor.Name + '.dpk');
-  var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg'];
+  { line tables only, in a file of its own (as rtl.cfg for the RTL): the error window's file and line. Full DWARF
+    does not link a package holding a threadvar (docs\compiler-backlog.md, FPC_THREADVAR_RELOCATE) }
+  var Profile: TStringArray := ['@' + PlatformDir + 'source\net\net.cfg', '-gw3', '-goDWARFLINETABLESONLY', '-Xg'];
   var Lines := TStringList.Create;
   try
     Lines.LoadFromFile(PlatformDir + 'source\vcl\vcl.cfg');
@@ -1388,7 +1412,7 @@ begin
   Win32Dir := PlatformDir + 'source\rtl\win32';
   DataDir := PlatformDir + 'source\data';
   RtlDir := PlatformDir + 'source\rtl';
-  { the design-time units of the visual library (dclvcl) are with it in source\vcl }
+  { the design-time units of the visual library (dcl*.dpk) are with it in source\vcl }
   DesignDir := PlatformDir + 'source\vcl';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
@@ -1443,13 +1467,20 @@ begin
         LibDir, LibDir, [TestingDir, LibDir], False);
   if Result then
     Result := Compile(TestingDir + '\testing.dpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
-  { design time: registration for the IDE's palette }
-  if Result then
-    Result := Compile(DesignDir + '\Vcl.Icons.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
-  if Result then
-    Result := Compile(DesignDir + '\Vcl.Reg.pas', [], LibDir, LibDir, [LibDir, DesignDir], False);
-  if Result then
-    Result := Compile(DesignDir + '\dclvcl.dpk', ['-WB150000000', '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
+  { design time: each run-time package's registration for a design host's palette, its units then the package
+    (image bases from 180000000 up, 16 MB apart) }
+  var DesignBase: Int64 := $180000000;
+  for P in DesignPackages do
+  begin
+    for U in PackageUnits(DesignDir + '\' + P + '.dpk') do
+      if Result then
+        Result := Compile(DesignDir + '\' + U + '.pas', ['-gw3', '-goDWARFLINETABLESONLY'], LibDir, LibDir,
+          [LibDir, DesignDir], False);
+    if Result then
+      Result := Compile(DesignDir + '\' + P + '.dpk', ['-WB' + IntToHex(DesignBase, 9), '-gw3', '-goDWARFLINETABLESONLY',
+        '-Xg'], LibDir, LibDir, [LibDir, DesignDir], False);
+    Inc(DesignBase, $1000000);
+  end;
   if not Result then
     Exit;
   { the packages go where applications and design hosts load them from;

@@ -66,6 +66,7 @@ type
     FOnPick: TIdePaletteClassEvent;
     FOnPlace: TIdePaletteClassEvent;
     FIconOf: TFunc<TClass, string>;
+    FDescriptionOf: TFunc<TClass, string>;
     { the components' icons, made once from their SVG (nil: none - a letter tile) }
     FIcons: TObjectDictionary<TClass, TSvgIcon>;
     function GetUsageText: string;
@@ -99,6 +100,7 @@ type
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyPress(var AKey: Char); override;
     function ArrowKeysMoveSelection: Boolean; override;
+    procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -125,6 +127,10 @@ type
     property Filter: string read FFilter write SetFilter;
     property Sort: TIdePaletteSort read FSort write SetSort;
     property SelectedClass: TClass read GetSelectedClass;
+    { a component's description (Vcl.FormFile.ComponentDescription): its row's tooltip, under its name }
+    property DescriptionOf: TFunc<TClass, string> read FDescriptionOf write FDescriptionOf;
+    { the tooltip of a row: a component's name and description; '' for a page or a template }
+    function RowHint(AIndex: Integer): string;
     { the chosen row's component template ('' when it is not one) }
     property SelectedTemplate: string read GetSelectedTemplate;
     { the component templates, on the Templates page by name }
@@ -195,6 +201,35 @@ begin
   FTemplates := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
+  { the rows' tooltips: a component's description }
+  ShowHint := True;
+end;
+
+function TIdeToolPalette.RowHint(AIndex: Integer): string;
+begin
+  Result := '';
+  if (AIndex < 0) or (AIndex > High(FRows)) or FRows[AIndex].IsPage or not Assigned(FRows[AIndex].ItemClass) then
+    Exit;
+  var ItemClass := FRows[AIndex].ItemClass;
+  var Description := if Assigned(FDescriptionOf) then FDescriptionOf(ItemClass) else '';
+  Result := ItemClass.ClassName + (if Description <> '' then sLineBreak + Description else '');
+end;
+
+procedure TIdeToolPalette.CMHintShow(var AMsg: TCMHintShow);
+begin
+  var Row := RowAt(AMsg.HintInfo.CursorPos.Y);
+  var Text := RowHint(Row);
+  if Text = '' then
+  begin
+    inherited;
+    Exit;
+  end;
+  AMsg.HintInfo.HintStr := Text;
+  { the row's rectangle: moving to the next row asks again (the whole control would show this hint on every row) }
+  var Top := FilterHeight + Row * RowHeight - ScrollTop;
+  AMsg.HintInfo.CursorRect := Rect(0, Top, ClientWidth, Top + RowHeight);
+  AMsg.HintInfo.ReshowTimeout := 0;
+  AMsg.Result := 0;
 end;
 
 destructor TIdeToolPalette.Destroy;

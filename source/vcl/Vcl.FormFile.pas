@@ -91,10 +91,20 @@ function RegisteredFormClasses: TArray<TPersistentClass>;
 { the palette page a class was registered on ('' none) }
 function FormClassCategory(AClass: TClass): string;
 { a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
-  a design package registers them (dclvcl: source\design\icons) }
+  the design packages register them (dcl*.dpk, the icons in source\vcl\icons) }
 procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
+{ a file $embedstr gave (its bytes, one character each) as text: UTF-8, without a BOM }
+function DecodeEmbedded(const AEmbedded: string): string;
 { its SVG ('' none) }
 function FormClassIcon(AClass: TClass): string;
+{ what a component is for, in a sentence (Delphi's registration has no place for it): the palette's tooltip, the
+  design host's listing (lumidesign palette), the IDE's API. A resourcestring, so it follows the language (its
+  key Unit.Name in data\lang\<code>.lang). A design package registers it in Register and takes it back in its
+  finalization (the string lives in the package) }
+procedure RegisterComponentDescription(AClass: TClass; ADescription: PResStringRec);
+procedure UnregisterComponentDescription(AClass: TClass);
+{ in the current language ('' none) }
+function ComponentDescription(AClass: TClass): string;
 { AForm as a form file in the platform's syntax, written the one way: only the
   values that differ from the form its base forms make (a new instance with
   the ancestors' form files applied), Bounds as one bundle, no coordinates an
@@ -149,7 +159,7 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 implementation
 
 uses
-  Vcl.Base.Graphics, Win32.System.Memory;
+  Vcl.Base.Graphics, Win32.System.Memory, Vcl.Lang;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }
@@ -2438,6 +2448,45 @@ begin
   GFormClassIconTexts := GFormClassIconTexts + [string(AClass.ClassName) + #0 + ASvg];
 end;
 
+var
+  { class name -> its description's resourcestring (Objects) }
+  GComponentDescriptions: TStringList;
+
+procedure RegisterComponentDescription(AClass: TClass; ADescription: PResStringRec);
+begin
+  if (AClass = nil) or (ADescription = nil) then
+    Exit;
+  if GComponentDescriptions = nil then
+  begin
+    GComponentDescriptions := TStringList.Create;
+    GComponentDescriptions.CaseSensitive := False;
+  end;
+  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
+  if Index < 0 then
+    GComponentDescriptions.AddObject(AClass.ClassName, TObject(ADescription))
+  else
+    GComponentDescriptions.Objects[Index] := TObject(ADescription);
+end;
+
+procedure UnregisterComponentDescription(AClass: TClass);
+begin
+  if (AClass = nil) or (GComponentDescriptions = nil) then
+    Exit;
+  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
+  if Index >= 0 then
+    GComponentDescriptions.Delete(Index);
+end;
+
+function ComponentDescription(AClass: TClass): string;
+begin
+  Result := '';
+  if (AClass = nil) or (GComponentDescriptions = nil) then
+    Exit;
+  var Index := GComponentDescriptions.IndexOf(AClass.ClassName);
+  if Index >= 0 then
+    Result := SRes(PResStringRec(GComponentDescriptions.Objects[Index]));
+end;
+
 function FormClassIcon(AClass: TClass): string;
 begin
   Result := '';
@@ -2646,5 +2695,6 @@ finalization
     TFormDef(GDefs[I]).Free;
   GDefs.Free;
   GFormClassCategories.Free;
+  GComponentDescriptions.Free;
 
 end.

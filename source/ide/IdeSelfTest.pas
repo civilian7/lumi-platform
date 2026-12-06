@@ -190,9 +190,20 @@ begin
     var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
     Shell.Palette.FoldPage('Standard', False);
     Check('tool palette', PaletteAll.StartsWith('[Standard],TMenuBar,TPopupMenu,TLabel,TEdit,TMemo,TButton') and (Pos('<path', FormClassIcon(Vcl.Buttons.TButton)) > 0) and
-      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox,TDbListBox,TDbComboBox,TDbCheckBox') and
+      PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TListBox,TComboBox,TGroupBox,TScrollBox,TPaintBox,TSearchBox,TDbListBox,TDbComboBox,TDbCheckBox,' +
+        'TScriptPaintBox,TShellTreeComboBox') and
       not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
       PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
+    { a component's description (registered by its design package): the row's tooltip, under its name }
+    var PaletteNames := Shell.Palette.VisibleNames;
+    var ButtonAt := -1;
+    for var Index := 0 to High(PaletteNames) do
+      if PaletteNames[Index] = 'TButton' then
+        ButtonAt := Index;
+    var ButtonHint := Shell.Palette.RowHint(ButtonAt);
+    var ButtonDescription := ComponentDescription(Vcl.Buttons.TButton);
+    Check('palette: a component''s description', (ButtonDescription <> '') and ButtonHint.StartsWith('TButton') and
+      ButtonHint.Contains(ButtonDescription) and (ComponentDescription(Vcl.Base.StdCtrls.TImage) <> ''), ButtonHint);
     { the list dialogs' filter: part of the name, or a mask }
     var Probe := TListChoice.Create;
     Probe.Dialog := Vcl.WinForms.TWinForm.CreateNew(nil);

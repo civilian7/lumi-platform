@@ -265,8 +265,8 @@ def main():
     lumi = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ', lumi, flags=re.S)
     passed = [w.split()[-1] for m in re.finditer(r'\buses\b([^;]*);', lumi, re.I) for w in m.group(1).split(',')
               if w.split() and w.split()[-1].lower() in spelling]
-    # ... and what the design package (dclvcl: source/vcl/Vcl.Reg, Vcl.Icons, built with the library on controls) uses
-    for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['Vcl.Reg.pas', 'Vcl.Icons.pas'])]:
+    # ... and what the design packages of these layers register (tools/dcl/gen_dcl.py writes them)
+    for folder, dirs, names in [(os.path.join(SOURCE, 'vcl'), [], ['Vcl.Reg.pas', 'Vcl.ControlsReg.pas', 'Vcl.GridReg.pas', 'Vcl.DBReg.pas'])]:
         for f in names:
             if f.lower().endswith('.pas'):
                 text = re.sub(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", ' ',

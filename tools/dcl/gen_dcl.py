@@ -1,0 +1,370 @@
+r"""Design-time packages, one per run-time package (Delphi's vcl -> dclstd, dbrtl -> dcldb ...): from the table
+below this writes
+  source\vcl\dcl<package>.dpk           DESIGNONLY, requires the run-time package
+  source\vcl\<registration unit>.pas    Register: the components on their palette pages, with their icons
+                                        (source\vcl\icons, SVG)
+  source\ide\IdePaletteOrder.inc        the palette's order within a page (Delphi's), whatever order the
+                                        packages load in
+lumi lib builds every source\vcl\dcl*.dpk; the IDE and lumidesign load every dcl*.fpl beside the run-time ones.
+A run-time package with no component (rtl, rtlwin, testing, vcleditorsql) has none.
+
+  python tools\dcl\gen_dcl.py
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+VCL = ROOT / 'source' / 'vcl'
+
+# (run-time package, its dpk, registration unit, [(page, [(unit, class, icon or None)])])
+# the order within a page is Delphi's palette order (the IDE sorts by it)
+PACKAGES = [
+    ('vcl', 'source/vcl/vcl.dpk', 'Vcl.Reg', [
+        ('Standard', [('Vcl.Labels', 'TLabel', 'Label'), ('Vcl.Panel', 'TPanel', 'Panel'),
+                      ('Vcl.ActionList', 'TActionList', 'ActionList')]),
+        ('Additional', [('Vcl.Base.StdCtrls', 'TImage', 'Image'), ('Vcl.Labels', 'TLinkLabel', 'LinkLabel')]),
+        ('Win32', [('Vcl.Base.Forms', 'TTitleBar', 'TitleBar')]),
+        ('System', [('Vcl.Timers', 'TTimer', 'Timer')]),
+    ]),
+    ('dbrtl', 'source/rtl/dbrtl.dpk', 'Data.DBReg', [
+        ('Data Access', [('Data.DB', 'TDataSource', 'DataSource')]),
+    ]),
+    ('vclctrls', 'source/vcl/vclctrls.dpk', 'Vcl.ControlsReg', [
+        ('Standard', [('Vcl.Bar', 'TMenuBar', 'MenuBar'), ('Vcl.Bar', 'TPopupMenu', 'PopupMenu'),
+                      ('Vcl.Edit', 'TEdit', 'Edit'), ('Vcl.Memo', 'TMemo', 'Memo'), ('Vcl.Buttons', 'TButton', 'Button'),
+                      ('Vcl.CheckControls', 'TCheckBox', 'CheckBox'), ('Vcl.CheckControls', 'TRadioButton', 'RadioButton'),
+                      ('Vcl.ListBox', 'TListBox', 'ListBox'), ('Vcl.ComboBox', 'TComboBox', 'ComboBox'),
+                      ('Vcl.RangeControls', 'TScrollBar', 'ScrollBar'), ('Vcl.CheckControls', 'TGroupBox', 'GroupBox'),
+                      ('Vcl.RadioGroup', 'TRadioGroup', 'RadioGroup')]),
+        ('Additional', [('Vcl.Buttons', 'TSpeedButton', 'SpeedButton'), ('Vcl.Mask', 'TMaskEdit', 'MaskEdit'),
+                        ('Vcl.Shape', 'TShape', 'Shape'), ('Vcl.Bevel', 'TBevel', 'Bevel'),
+                        ('Vcl.ScrollBox', 'TScrollBox', 'ScrollBox'), ('Vcl.Splitter', 'TSplitter', 'Splitter'),
+                        ('Vcl.FlowPanel', 'TFlowPanel', 'FlowPanel'), ('Vcl.GridPanel', 'TGridPanel', 'GridPanel'),
+                        ('Vcl.ValEdit', 'TValueListEditor', 'ValueListEditor'), ('Vcl.Samples.Spin', 'TSpinEdit', 'SpinEdit'),
+                        ('Vcl.PaintBox', 'TPaintBox', 'PaintBox')]),
+        ('Win32', [('Vcl.TabControl', 'TTabControl', 'TabControl'), ('Vcl.PageControl', 'TPageControl', 'PageControl'),
+                   ('Vcl.RangeControls', 'TSlider', 'Slider'), ('Vcl.RangeControls', 'TProgressBar', 'ProgressBar'),
+                   ('Vcl.UpDown', 'TUpDown', 'UpDown'), ('Vcl.DateTimePicker', 'TDateTimePicker', 'DateTimePicker'),
+                   ('Vcl.MonthCalendar', 'TMonthCalendar', 'MonthCalendar'), ('Vcl.TreeView', 'TTreeView', 'TreeView'),
+                   ('Vcl.ListView', 'TListView', 'ListView'), ('Vcl.StatusBar', 'TStatusBar', 'StatusBar'),
+                   ('Vcl.Bar', 'TToolBar', 'ToolBar')]),
+        ('Windows 10', [('Vcl.WinXCtrls', 'TSwitch', 'Switch'), ('Vcl.WinXCtrls', 'TSearchBox', 'SearchBox')]),
+        ('Dialogs', [('Vcl.PrintDialog', 'TPrintDialog', 'PrintDialog'), ('Vcl.TaskDialog', 'TTaskDialog', 'TaskDialog')]),
+        ('Data Access', [('Vcl.MemTable', 'TMemTable', 'MemDataSet')]),
+    ]),
+    ('vclgrid', 'source/vcl/vclgrid.dpk', 'Vcl.GridReg', [
+        # Delphi's StringGrid place
+        ('Additional', [('Vcl.Grid', 'TGrid', 'Grid')]),
+    ]),
+    ('vcldb', 'source/vcl/vcldb.dpk', 'Vcl.DBReg', [
+        # Delphi's order (DBGrid, DBNavigator, DBText, DBEdit, DBMemo, DBImage, DBListBox, DBComboBox, DBCheckBox,
+        # DBRadioGroup, DBLookupComboBox), then the platform's own
+        ('Data Controls', [('Vcl.DBGrids', 'TDbGrid', 'Grid'), ('Vcl.DbNavigator', 'TDbNavigator', 'DbNavigator'),
+                           ('Vcl.DataControls', 'TDbText', 'Label'), ('Vcl.DataControls', 'TDbEdit', 'Edit'),
+                           ('Vcl.DataControls', 'TDbMemo', 'Memo'), ('Vcl.DataControls', 'TDbImage', 'Image'),
+                           ('Vcl.DataControls', 'TDbListBox', 'ListBox'), ('Vcl.DataControls', 'TDbComboBox', 'ComboBox'),
+                           ('Vcl.DataControls', 'TDbCheckBox', 'CheckBox'), ('Vcl.DataControls', 'TDbRadioGroup', 'RadioGroup'),
+                           ('Vcl.DbLookupCombo', 'TDbLookupCombo', 'ComboBox'), ('Vcl.DataControls', 'TDbMaskEdit', 'MaskEdit'),
+                           ('Vcl.DataControls', 'TDbButtonEdit', 'Edit'), ('Vcl.DataControls', 'TDbComboEdit', 'ComboBox'),
+                           ('Vcl.DataControls', 'TDbSpinEdit', 'SpinEdit'),
+                           ('Vcl.DataControls', 'TDbDateTimePicker', 'DateTimePicker'),
+                           ('Vcl.DataControls', 'TDbMonthCalendar', 'MonthCalendar'), ('Vcl.DataControls', 'TDbSwitch', 'Switch'),
+                           ('Vcl.DataControls', 'TDbSlider', 'Slider'), ('Vcl.DataControls', 'TDbRating', 'Rating'),
+                           ('Vcl.DataControls', 'TDbColorButton', 'Button'), ('Vcl.DataWindow', 'TDataWindow', 'Grid')]),
+    ]),
+    ('vcleditor', 'source/vcl/vcleditor.dpk', 'Vcl.TextEditorReg', [
+        ('Text Editor', [('Vcl.TextEditor', 'TTextEditor', 'Memo'),
+                         ('Vcl.TextEditor.MacroRecorder', 'TTextEditorMacroRecorder', None)]),
+    ]),
+    ('vcleditorcode', 'source/vcl/vcleditorcode.dpk', 'Vcl.CodeEditorReg', [
+        ('Text Editor', [('Vcl.TextEditor.CodeEditor', 'TCodeEditor', 'Memo'),
+                         ('Vcl.TextEditor.StatusBar', 'TEditorStatusBar', 'StatusBar'),
+                         ('Vcl.TextEditor.HighlighterLibrary', 'THighlighterLibrary', None)]),
+    ]),
+    ('vcleditordiff', 'source/vcl/vcleditordiff.dpk', 'Vcl.DiffViewerReg', [
+        ('Text Editor', [('Vcl.TextEditor.DiffViewer', 'TDiffViewer', None)]),
+    ]),
+    ('vcleditormd', 'source/vcl/vcleditormd.dpk', 'Vcl.MarkdownEditorReg', [
+        ('Text Editor', [('Vcl.TextEditor.MarkdownSource', 'TMarkdownSourceEditor', 'Memo')]),
+    ]),
+    ('vcleditordb', 'source/vcl/vcleditordb.dpk', 'Vcl.DBTextEditorReg', [
+        ('Data Controls', [('Vcl.TextEditor.DB', 'TDBTextEditor', 'Memo')]),
+    ]),
+    ('vcllottie', 'source/vcl/vcllottie.dpk', 'Vcl.LottieReg', [
+        ('Lottie', [('Vcl.Lottie', 'TLottieViewer', None), ('Vcl.Lottie', 'TLottieButton', 'Button')]),
+    ]),
+    ('vclx', 'source/vcl/vclx.dpk', 'Vcl.ExtraReg', [
+        ('Additional', [('Vcl.Tabs', 'TTabSet', 'TabControl'), ('Vcl.PaintBox.Script', 'TScriptPaintBox', 'PaintBox'),
+                        ('Vcl.TableSizePicker', 'TTableSizePicker', 'Grid'), ('Vcl.Inspector', 'TObjectInspector', 'ValueListEditor')]),
+        ('Windows 10', [('Vcl.NavView', 'TNavView', 'TreeView')]),
+        ('System', [('Vcl.Terminal', 'TTerminal', None)]),
+        ('Internet', [('Vcl.Edge', 'TWebView', None)]),
+        ('Docking', [('Vcl.Dock.Host', 'TDockHost', 'Panel'), ('Vcl.Dock.Panel', 'TDockPanel', 'Panel'),
+                     ('Vcl.BarContainer', 'TBarContainer', 'ToolBar'), ('Vcl.Workbench', 'TWorkbench', 'Panel')]),
+        ('Samples', [('Vcl.Shell.ShellCtrls', 'TShellTreeView', 'TreeView'), ('Vcl.Shell.ShellCtrls', 'TShellListView', 'ListView'),
+                     ('Vcl.Shell.ShellCtrls', 'TShellTreeComboBox', 'ComboBox')]),
+    ]),
+]
+
+# Delphi's palette order within the pages (what Vcl.Icons registered, in that order); the classes not here follow
+# in the table's order
+DELPHI_ORDER = '''TMenuBar TPopupMenu TLabel TEdit TMemo TButton TCheckBox TRadioButton TListBox TComboBox TScrollBar TGroupBox
+TRadioGroup TPanel TActionList
+TSpeedButton TMaskEdit TImage TShape TBevel TScrollBox TSplitter TFlowPanel TGridPanel TValueListEditor TLinkLabel
+TSpinEdit TPaintBox TGrid
+TTabControl TPageControl TSlider TProgressBar TUpDown TDateTimePicker TMonthCalendar TTreeView TListView TStatusBar
+TToolBar TTitleBar
+TTimer
+TSwitch TSearchBox
+TPrintDialog TTaskDialog
+TDataSource TMemTable'''.split()
+
+# what each component is for, one sentence (Delphi's registration has none): Korean (compiled in, ko.lang) and
+# English (en.lang). The palette's tooltip, lumidesign palette, the IDE's API.
+DESCRIPTIONS = {
+    # vcl
+    'TLabel': ('글자를 보여 줍니다. 입력은 받지 않습니다.', 'Shows text; takes no input.'),
+    'TPanel': ('다른 컨트롤을 담는 판입니다.', 'A container for other controls.'),
+    'TActionList': ('메뉴와 단추가 함께 쓰는 액션을 모아 둡니다.', 'Holds the actions menus and buttons share.'),
+    'TImage': ('그림을 보여 줍니다.', 'Shows a picture.'),
+    'TLinkLabel': ('누를 수 있는 링크가 든 글자입니다.', 'Text with links to click.'),
+    'TTitleBar': ('폼이 직접 그리는 제목 표시줄입니다. 그 안에 컨트롤을 놓을 수 있습니다.',
+                  "The form's own title bar, drawn by the form; controls can sit in it."),
+    'TTimer': ('정해진 간격마다 OnTimer 를 실행합니다.', 'Runs OnTimer at an interval.'),
+    # dbrtl
+    'TDataSource': ('데이터셋과 데이터 컨트롤을 잇습니다.', 'Connects a dataset to data-aware controls.'),
+    # vclctrls
+    'TMenuBar': ('폼의 주 메뉴 막대입니다.', "The form's main menu bar."),
+    'TPopupMenu': ('오른쪽 단추로 여는 문맥 메뉴입니다.', 'A context menu, opened with the right mouse button.'),
+    'TEdit': ('한 줄 글자 입력 칸입니다.', 'A single-line text box.'),
+    'TMemo': ('여러 줄 글자 입력 칸입니다.', 'A multi-line text box.'),
+    'TButton': ('누르면 OnClick 을 실행하는 단추입니다.', 'A push button; a click runs OnClick.'),
+    'TCheckBox': ('켬과 끔을 고르는 확인란입니다.', 'A check box: on or off.'),
+    'TRadioButton': ('같은 묶음에서 하나만 고르는 단추입니다.', 'An option button: one of its group is chosen.'),
+    'TListBox': ('목록에서 항목을 고릅니다.', 'A list of items to choose from.'),
+    'TComboBox': ('입력 칸과 펼침 목록을 합친 상자입니다.', 'A text box with a drop-down list.'),
+    'TScrollBar': ('값이나 보이는 범위를 옮기는 막대입니다.', 'A bar that moves a value or the visible range.'),
+    'TGroupBox': ('제목 붙은 테두리로 컨트롤을 묶습니다.', 'A captioned frame around a group of controls.'),
+    'TRadioGroup': ('라디오 단추 묶음입니다. 고른 것은 ItemIndex 입니다.', 'A group of option buttons; ItemIndex is the chosen one.'),
+    'TSpeedButton': ('도구 모음에 쓰는 납작한 단추입니다. 포커스를 받지 않습니다.', 'A flat tool button; takes no focus.'),
+    'TMaskEdit': ('정해진 입력 형식(마스크)을 따르는 입력 칸입니다.', 'A text box that keeps to an input mask.'),
+    'TShape': ('사각형, 원 같은 도형을 그립니다.', 'Draws a shape: a rectangle, an ellipse ...'),
+    'TBevel': ('구분선이나 들어가고 나온 테두리를 그립니다.', 'Draws a line or a sunken or raised frame.'),
+    'TScrollBox': ('내용이 넘치면 스크롤되는 상자입니다.', 'A container that scrolls what does not fit.'),
+    'TSplitter': ('끌어서 옆 컨트롤의 크기를 바꾸는 막대입니다.', 'A bar dragged to resize the controls beside it.'),
+    'TFlowPanel': ('자식 컨트롤을 차례로 흘려 배치하는 판입니다.', 'A panel that lays its controls out one after another.'),
+    'TGridPanel': ('자식 컨트롤을 행과 열의 칸에 배치하는 판입니다.', 'A panel that lays its controls out in rows and columns.'),
+    'TValueListEditor': ('이름=값 쌍을 표로 편집합니다.', 'Edits name=value pairs in a grid.'),
+    'TSpinEdit': ('위아래 단추로 숫자를 바꾸는 입력 칸입니다.', 'A number box with up and down buttons.'),
+    'TPaintBox': ('OnPaint 에서 직접 그리는 영역입니다.', 'An area its OnPaint draws.'),
+    'TTabControl': ('탭 줄과 내용 영역 하나입니다.', 'A row of tabs over one content area.'),
+    'TPageControl': ('탭마다 따로 페이지를 가집니다.', 'Tabs, each with a page of its own.'),
+    'TSlider': ('끌어서 값을 고르는 슬라이더입니다.', 'A slider: drag to choose a value.'),
+    'TProgressBar': ('진행 정도를 막대로 보여 줍니다.', 'Shows progress as a bar.'),
+    'TUpDown': ('짝 컨트롤의 값을 올리고 내리는 단추입니다.', "Up and down buttons for a companion control's value."),
+    'TDateTimePicker': ('날짜나 시간을 고릅니다.', 'Picks a date or a time.'),
+    'TMonthCalendar': ('한 달 달력에서 날짜를 고릅니다.', 'Picks a date from a month calendar.'),
+    'TTreeView': ('항목을 계층(트리)으로 보여 줍니다.', 'Shows items as a tree.'),
+    'TListView': ('항목을 아이콘, 목록, 자세히 보기로 보여 줍니다.', 'Shows items as icons, a list or report columns.'),
+    'TStatusBar': ('창 아래쪽 상태 표시줄입니다.', 'A status bar at the bottom of a window.'),
+    'TToolBar': ('단추를 늘어놓는 도구 모음입니다.', 'A tool bar of buttons.'),
+    'TSwitch': ('켬과 끔을 바꾸는 스위치입니다.', 'A toggle switch: on or off.'),
+    'TSearchBox': ('검색어 입력 칸입니다.', 'A search box.'),
+    'TPrintDialog': ('인쇄 대화상자입니다.', 'The print dialog.'),
+    'TTaskDialog': ('제목, 설명, 단추, 확인란을 갖춘 작업 대화상자입니다.', 'A task dialog: heading, text, buttons, a check box.'),
+    'TMemTable': ('메모리 안의 표입니다. 필드 정의와 행을 폼 파일에 글자로 담습니다.',
+                  'An in-memory table; its field definitions and rows are kept in the form file as text.'),
+    # vclgrid
+    'TGrid': ('행과 열의 표입니다. 편집, 정렬, 필터를 지원합니다.', 'A grid of rows and columns: editing, sorting, filtering.'),
+    # vcldb
+    'TDbGrid': ('데이터셋의 행을 표로 보여 주고 편집합니다.', "Shows and edits a dataset's rows in a grid."),
+    'TDbNavigator': ('데이터셋을 옮겨 다니고 편집하는 단추 줄입니다.', 'Buttons to move through and edit a dataset.'),
+    'TDbText': ('필드 값을 글자로 보여 줍니다.', "Shows a field's value as text."),
+    'TDbEdit': ('필드에 연결한 한 줄 입력 칸입니다.', 'A single-line text box bound to a field.'),
+    'TDbMemo': ('필드에 연결한 여러 줄 입력 칸입니다.', 'A multi-line text box bound to a field.'),
+    'TDbImage': ('필드의 그림을 보여 줍니다.', "Shows a field's picture."),
+    'TDbListBox': ('목록에서 필드 값을 고릅니다.', "Chooses a field's value from a list."),
+    'TDbComboBox': ('펼침 목록에서 필드 값을 고릅니다.', "Chooses a field's value from a drop-down list."),
+    'TDbCheckBox': ('필드 값을 켬과 끔으로 보여 주고 바꿉니다.', "Shows and sets a field's value as on or off."),
+    'TDbRadioGroup': ('라디오 단추로 필드 값을 고릅니다.', "Chooses a field's value with option buttons."),
+    'TDbLookupCombo': ('다른 데이터셋에서 찾아 필드 값을 고르는 펼침 상자입니다.',
+                       "A drop-down that chooses a field's value from another dataset (a lookup)."),
+    'TDbMaskEdit': ('필드에 연결한, 입력 형식(마스크)을 따르는 입력 칸입니다.', 'A masked text box bound to a field.'),
+    'TDbButtonEdit': ('필드에 연결한, 단추 달린 입력 칸입니다.', 'A text box with a button, bound to a field.'),
+    'TDbComboEdit': ('필드에 연결한, 펼침 목록이 달린 입력 칸입니다.', 'A text box with a drop-down list, bound to a field.'),
+    'TDbSpinEdit': ('필드에 연결한 숫자 입력 칸입니다.', 'A number box bound to a field.'),
+    'TDbDateTimePicker': ('필드의 날짜나 시간을 고릅니다.', "Picks a field's date or time."),
+    'TDbMonthCalendar': ('달력에서 필드의 날짜를 고릅니다.', "Picks a field's date from a month calendar."),
+    'TDbSwitch': ('필드 값을 스위치로 켜고 끕니다.', "Switches a field's value on or off."),
+    'TDbSlider': ('필드 값을 슬라이더로 고릅니다.', "Chooses a field's value with a slider."),
+    'TDbRating': ('필드 값을 별점으로 보여 주고 고릅니다.', "Shows and chooses a field's value as a star rating."),
+    'TDbColorButton': ('필드에 연결한 색 고르기 단추입니다.', 'A color picker button bound to a field.'),
+    'TDataWindow': ('REST 자원의 행을 가져와 편집하고, 바뀐 행만 저장합니다.',
+                    "Retrieves a REST resource's rows, edits them and saves only the changed ones."),
+    # vcleditor*
+    'TTextEditor': ('구문 강조, 접기, 미니맵을 갖춘 텍스트 편집기입니다.', 'A text editor: syntax highlighting, folding, a minimap.'),
+    'TTextEditorMacroRecorder': ('텍스트 편집기의 키 입력을 기록하고 재생합니다.', "Records and plays back a text editor's keystrokes."),
+    'TCodeEditor': ('코드 편집기입니다. TTextEditor 에 편집기 API 를 더했습니다.', 'A code editor: TTextEditor with an editor API.'),
+    'TEditorStatusBar': ('코드 편집기에 붙이는 상태 표시줄입니다. 줄, 칸 같은 값을 스스로 읽습니다.',
+                         "A status bar for a code editor; it reads the line, the column and the like itself."),
+    'THighlighterLibrary': ('구문 강조 정의를 모아 둡니다.', 'Holds syntax highlighting definitions.'),
+    'TDiffViewer': ('두 텍스트의 차이를 나란히 보여 줍니다.', "Shows two texts' differences side by side."),
+    'TMarkdownSourceEditor': ('마크다운 원문 편집기입니다.', 'A Markdown source editor.'),
+    'TDBTextEditor': ('필드에 연결한 텍스트 편집기입니다.', 'A text editor bound to a field.'),
+    # vcllottie
+    'TLottieViewer': ('로티 애니메이션을 재생합니다.', 'Plays a Lottie animation.'),
+    'TLottieButton': ('로티 애니메이션이 든 단추입니다.', 'A button with a Lottie animation.'),
+    # vclx
+    'TTabSet': ('탭 줄입니다. 도구 모음이나 상태 표시줄에도 넣을 수 있습니다.', 'A row of tabs; fits in a tool bar or a status bar too.'),
+    'TScriptPaintBox': ('자바스크립트가 만든 도형 목록을 그립니다.', 'Draws the shapes a JavaScript script returns.'),
+    'TTableSizePicker': ('격자 위를 지나가며 표의 행과 열 수를 고릅니다.', 'Picks a table size by moving over a grid.'),
+    'TObjectInspector': ('객체의 속성을 보여 주고 고칩니다.', "Shows and edits an object's properties."),
+    'TNavView': ('섹션 접기, 배지, 검색을 갖춘 옆 탐색 메뉴입니다.', 'A side navigation menu: folding sections, badges, search.'),
+    'TTerminal': ('명령줄 터미널입니다.', 'A command-line terminal.'),
+    'TWebView': ('웹 페이지를 보여 줍니다(Edge WebView2).', 'Shows web pages (Edge WebView2).'),
+    'TDockHost': ('도킹 패널이 붙는 자리입니다.', 'Where docking panels dock.'),
+    'TDockPanel': ('붙였다 뗐다 할 수 있는 도킹 패널입니다.', 'A panel that docks and floats.'),
+    'TBarContainer': ('여러 도구 모음을 행으로 배치하고 넘치면 다음 행으로 넘깁니다.',
+                      'Lays tool bars out in rows, wrapping to the next row when one is full.'),
+    'TWorkbench': ('왼쪽, 오른쪽, 아래 도킹 자리와 가운데 문서 영역을 갖춘 앱 셸입니다.',
+                   'An application shell: left, right and bottom docking sites around a document area.'),
+    'TShellTreeView': ('파일 시스템의 폴더를 트리로 보여 줍니다.', "Shows the file system's folders as a tree."),
+    'TShellListView': ('폴더 안의 파일을 목록으로 보여 줍니다.', "Shows a folder's files as a list."),
+    'TShellTreeComboBox': ('폴더를 고르는 펼침 상자입니다.', 'A drop-down for choosing a folder.'),
+}
+
+GENERATED = 'Generated by tools\\dcl\\gen_dcl.py from its table: change the table, not this file.'
+LANG_BEGIN = '# ---- the design packages\' component descriptions (tools\\dcl\\gen_dcl.py writes this block) ----'
+LANG_END = '# ---- end of the design packages\' component descriptions ----'
+
+
+def pascal_string(text):
+    return "'" + text.replace("'", "''") + "'"
+
+
+def description_name(cls):
+    return 'S' + cls[1:] + 'Description'
+
+
+def requires_of(dpk):
+    text = re.sub(r'\{[^}]*\}|//[^\n]*', '', (ROOT / dpk).read_text(encoding='utf-8-sig'))
+    m = re.search(r'^\s*requires\b(.*?);', text, re.S | re.M)
+    return re.findall(r'([\w.]+)', m.group(1)) if m else []
+
+
+def write(path, text):
+    old = path.read_bytes() if path.exists() else None
+    data = text.replace('\n', '\r\n').encode('utf-8')
+    if old != data:
+        path.write_bytes(data)
+        print('wrote', path.relative_to(ROOT))
+
+
+order = []
+lang = {'ko': [], 'en': []}
+for package, dpk, unit, pages in PACKAGES:
+    classes = [(u, cls) for page, items in pages for u, cls, icon in items]
+    for u, cls in classes:
+        assert cls in DESCRIPTIONS, 'no description: ' + cls
+        ko, en = DESCRIPTIONS[cls]
+        lang['ko'].append(f'{unit}.{description_name(cls)}={ko}')
+        lang['en'].append(f'{unit}.{description_name(cls)}={en}')
+    units = []
+    for page, items in pages:
+        for u, cls, icon in items:
+            if u not in units:
+                units.append(u)
+            order.append(cls)
+    icons = []
+    for page, items in pages:
+        for u, cls, icon in items:
+            if icon and icon not in icons:
+                icons.append(icon)
+    for icon in icons:
+        assert (VCL / 'icons' / (icon + '.svg')).exists(), icon
+
+    lines = [f'unit {unit};', '',
+             f'{{ {GENERATED}', f'  The design-time registration of {package}\'s components: their palette pages and icons. In the',
+             f'  design package dcl{package}, never in an application: a design host (the IDE, lumidesign) loads the',
+             '  package and calls Register through its REGPROCS table. }', '',
+             'interface', '', 'procedure Register;', '', 'implementation', '',
+             "{$REGION 'uses'}", 'uses', '  System.Classes,', '  Vcl.Lang,', '  Vcl.FormFile,']
+    lines += [f'  {u}' + (';' if i == len(units) - 1 else ',') for i, u in enumerate(units)]
+    lines += ['{$ENDREGION}', '']
+    # the descriptions: Korean compiled in, the language files (data\lang) by key Unit.Name
+    lines.append('resourcestring')
+    lines += [f'  {description_name(cls)} = {pascal_string(DESCRIPTIONS[cls][0])};' for u, cls in classes]
+    lines += ['', 'var', f'  Descriptions: array[0..{len(classes) - 1}] of TResStringItem;', '']
+    lines += [f"{{$embedstr {icon}Icon 'icons\\{icon}.svg'}}" for icon in icons]
+    if icons:
+        lines.append('')
+    lines += ['procedure Register;', 'begin']
+    for page, items in pages:
+        names = ', '.join(f'{u}.{cls}' for u, cls, icon in items)
+        lines.append(f"  RegisterComponents('{page}', [{names}]);")
+    if icons:
+        lines.append('')
+        for page, items in pages:
+            for u, cls, icon in items:
+                if icon:
+                    lines.append(f'  RegisterFormClassIcon({u}.{cls}, DecodeEmbedded({icon}Icon));')
+    lines.append('')
+    lines += [f'  RegisterComponentDescription({u}.{cls}, @{description_name(cls)});' for u, cls in classes]
+    lines += ['end;', '', 'initialization']
+    for i, (u, cls) in enumerate(classes):
+        name = description_name(cls)
+        lines.append(f"  Descriptions[{i}].Res := @{name}; Descriptions[{i}].Name := '{name}';")
+    lines += [f"  SCRegisterResStrings('{unit}', Descriptions);", '', 'finalization',
+              '  { the strings live in this package: off the registries before it is unloaded }']
+    lines += [f'  UnregisterComponentDescription({u}.{cls});' for u, cls in classes]
+    lines += ['  SCUnregisterResStrings(Descriptions);', '', 'end.', '']
+    write(VCL / (unit + '.pas'), '\n'.join(lines))
+
+    requires = [r for r in ['rtlwin', 'rtl'] + requires_of(dpk) + [package] if r]
+    if 'vcl' not in requires:
+        requires.append('vcl')   # Vcl.FormFile: the palette's registry
+    requires = list(dict.fromkeys(requires))
+    dpk_lines = [f'package dcl{package};', '',
+                 f'{{ {GENERATED}', f'  Design-time package of {package}: registers its components with a design host (the IDE\'s',
+                 '  palette). Never linked into an application. }', '{$DESIGNONLY}', '{$I package.inc}', '', 'requires']
+    dpk_lines += [f'  {r}' + (';' if i == len(requires) - 1 else ',') for i, r in enumerate(requires)]
+    dpk_lines += ['', 'contains', f'  {unit};', '', 'end.', '']
+    write(VCL / f'dcl{package}.dpk', '\n'.join(dpk_lines))
+
+assert len(order) == len(set(order)), 'a class twice'
+assert set(DELPHI_ORDER) <= set(order), set(DELPHI_ORDER) - set(order)
+order = DELPHI_ORDER + [c for c in order if c not in DELPHI_ORDER]
+inc = [f'{{ {GENERATED}', '  The palette\'s order within a page (Delphi\'s): the classes the design packages register, in that order. }',
+       'const', '  PaletteOrder: array[0..%d] of string = (' % (len(order) - 1)]
+row = '    '
+for i, cls in enumerate(order):
+    item = f"'{cls}'" + (', ' if i < len(order) - 1 else ');')
+    if len(row) + len(item) > 118:
+        inc.append(row.rstrip())
+        row = '    '
+    row += item
+inc.append(row)
+inc.append('')
+write(ROOT / 'source' / 'ide' / 'IdePaletteOrder.inc', '\n'.join(inc))
+
+assert set(DESCRIPTIONS) == set(order), set(DESCRIPTIONS) ^ set(order)
+
+# the descriptions' keys in the library's language files (build-studio copies them to data\lang): one block,
+# written again whole
+for code, entries in lang.items():
+    path = VCL / 'lang' / f'{code}.lang'
+    raw = path.read_bytes()
+    bom = raw.startswith(b'\xef\xbb\xbf')
+    text = raw[3 if bom else 0:].decode('utf-8')
+    nl = '\r\n' if '\r\n' in text else '\n'
+    text = text.replace('\r\n', '\n')
+    if LANG_BEGIN in text:
+        head, rest = text.split(LANG_BEGIN, 1)
+        tail = rest.split(LANG_END, 1)[1].lstrip('\n')
+        text = head.rstrip('\n') + '\n' + tail
+    block = '\n'.join([LANG_BEGIN] + entries + [LANG_END]) + '\n'
+    text = text.rstrip('\n') + '\n\n' + block
+    data = (b'\xef\xbb\xbf' if bom else b'') + text.replace('\n', nl).encode('utf-8')
+    if data != raw:
+        path.write_bytes(data)
+        print('wrote', path.relative_to(ROOT))

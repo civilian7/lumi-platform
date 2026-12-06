@@ -921,6 +921,17 @@ begin
   end;
 end;
 
+{$I IdePaletteOrder.inc}
+
+{ a class's place in Delphi's palette order (PaletteOrder); one it does not list after them all }
+function PaletteRank(AClass: TClass): Integer;
+begin
+  for var Index := 0 to High(PaletteOrder) do
+    if SameText(PaletteOrder[Index], AClass.ClassName) then
+      Exit(Index);
+  Result := Length(PaletteOrder);
+end;
+
 procedure TIdeFormDesigner.FillPalette;
 begin
   var Classes: TArray<TClass>;
@@ -930,6 +941,21 @@ begin
       { a bare frame is an empty panel: a frame is placed by its own class }
       (ComponentClass <> Vcl.Base.ExtCtrls.TFrame) and not ComponentClass.InheritsFrom(Vcl.Base.ExtCtrls.TDataModule) then
       Classes := Classes + [TClass(ComponentClass)];
+  { the design packages load in any order: within a page Delphi's order (a stable insertion sort - the ones it does
+    not list keep the order they came in) }
+  for var Index := 1 to High(Classes) do
+  begin
+    var Moving := Classes[Index];
+    var Rank := PaletteRank(Moving);
+    var At := Index;
+    while (At > 0) and (PaletteRank(Classes[At - 1]) > Rank) do
+    begin
+      Classes[At] := Classes[At - 1];
+      Dec(At);
+    end;
+    Classes[At] := Moving;
+  end;
+  Shell.Palette.DescriptionOf := function(AClass: TClass): string begin Result := ComponentDescription(AClass); end;
   Shell.Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
 end;

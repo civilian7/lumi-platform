@@ -725,6 +725,9 @@ type
     function ApplyPackageList(const AFiles: TArray<string>; const AEnabled: TArray<Boolean>): string;
     { the installed packages into the options (kept for the next start) }
     procedure SaveInstalledPackages;
+    { the platform's design packages: every dcl*.fpl in the folder vcl.fpl was loaded from, their Register
+      procedures run (the palette's components, icons and descriptions); a statically linked IDE has none }
+    procedure LoadPlatformDesignPackages;
     { Project > Add to Repository (Delphi's Object Repository): a form's unit and .form file copied to
       RepositoryFolder\<title>; False when there is no such unit }
     function AddToRepository(const AFormFile, ATitle: string): Boolean;
@@ -814,6 +817,8 @@ type
     TemplatesFolder: string;
     { the design packages installed now }
     InstalledPackages: TArray<TInstalledPackage>;
+    { the platform's design packages (dcl*.fpl beside its run-time ones): loaded at the start, never unloaded }
+    PlatformDesignPackages: TArray<TInstalledPackage>;
     { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
     RepositoryFolder: string;
     { Project > Default Options: a lumi.json there, a new project's settings (all but its main file) }
@@ -1644,6 +1649,7 @@ begin
   Inspector.OnEventDblClick := InspectorEventDblClick;
   Inspector.OnGetEditorClass := InspectorEditorClass;
   Structure.OnSelectionChange := StructureSelected;
+  LoadPlatformDesignPackages;
   FormDesigner.FillPalette;
   TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
   RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
@@ -8719,6 +8725,23 @@ begin
     RegisterFormClasses([TPersistentClass(ComponentClass)], Copy(APage, 1, MaxInt));
 end;
 
+{ a design package's Register procedures (its REGPROCS table), RegisterComponents onto the palette }
+procedure RunRegisterProcs(AHandle: HMODULE);
+begin
+  var Table := PRegProcs(GetProcAddress(AHandle, 'REGPROCS'));
+  if not Assigned(Table) then
+    Exit;
+  var Before := Classes.RegisterComponentsProc;
+  Classes.RegisterComponentsProc := IdeRegisterComponents;
+  try
+    for var Index := 1 to Table^.Count do
+      if Assigned(Table^.Procs[Index].Proc) then
+        Table^.Procs[Index].Proc();
+  finally
+    Classes.RegisterComponentsProc := Before;
+  end;
+end;
+
 function TIdeShell.InstallDesignPackage(const AFileName: string): string;
 begin
   Result := '';
@@ -8737,21 +8760,40 @@ begin
     on E: Exception do
       Exit(E.Message);
   end;
-  var Table := PRegProcs(GetProcAddress(Package.Handle, 'REGPROCS'));
-  if Assigned(Table) then
-  begin
-    var Before := Classes.RegisterComponentsProc;
-    Classes.RegisterComponentsProc := IdeRegisterComponents;
-    try
-      for var Index := 1 to Table^.Count do
-        if Assigned(Table^.Procs[Index].Proc) then
-          Table^.Procs[Index].Proc();
-    finally
-      Classes.RegisterComponentsProc := Before;
-    end;
-  end;
+  RunRegisterProcs(Package.Handle);
   InstalledPackages := InstalledPackages + [Package];
   FormDesigner.FillPalette;
+end;
+
+procedure TIdeShell.LoadPlatformDesignPackages;
+begin
+  var Vcl := GetModuleHandle('vcl.fpl');
+  if Vcl = 0 then
+    Exit;
+  var Folder := ExtractFilePath(GetModuleName(Vcl));
+  var Names := TStringList.Create;
+  try
+    Names.Sorted := True;
+    for var FileName in TDirectory.GetFiles(Folder, 'dcl*.fpl') do
+      Names.Add(FileName);
+    for var FileName in Names do
+    begin
+      var Package := Default(TInstalledPackage);
+      Package.FileName := FileName;
+      try
+        Package.Handle := LoadPackage(FileName);
+      except
+        { one that does not load (built against other packages): the others still do; the palette lacks its
+          components }
+        on E: Exception do
+          Continue;
+      end;
+      RunRegisterProcs(Package.Handle);
+      PlatformDesignPackages := PlatformDesignPackages + [Package];
+    end;
+  finally
+    Names.Free;
+  end;
 end;
 
 { the module a class's code is in }

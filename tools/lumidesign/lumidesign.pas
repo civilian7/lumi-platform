@@ -253,7 +253,8 @@ begin
   end;
   Result := JsonObjectOf(['page', R.Page, 'class', string(R.ComponentClass.ClassName),
     'unit', string(R.ComponentClass.UnitName), 'package', R.Package,
-    'ancestor', string(R.ComponentClass.ClassParent.ClassName), 'properties', Props, 'events', Events]);
+    'ancestor', string(R.ComponentClass.ClassParent.ClassName), 'properties', Props, 'events', Events,
+    'description', ComponentDescription(R.ComponentClass)]);
 end;
 
 procedure Check(AOk: Boolean; const AName: string; const ADetail: string = '');
@@ -553,6 +554,7 @@ end;
 function CheckContract: Boolean;
 var
   Files: TStringArray;
+  Pkgs: array of TLoaded;
   Pkg: TLoaded;
   Form: TForm;
   ButtonClass: TComponentClass;
@@ -569,9 +571,15 @@ begin
     Exit(False);
   for Pass := 1 to 2 do
   begin
-    Pkg := InstallPackage(Files[0]);
-    Check(Pkg.Flags and 1 <> 0, Format('round %d: %s is design-only (PACKAGEFLAGS)', [Pass, Pkg.FileName]),
-      IntToStr(Pkg.Flags));
+    { one design package per run-time package (dclvcl, dclvclctrls ...): all of them, as the IDE loads them }
+    Pkgs := nil;
+    for var F in Files do
+    begin
+      Pkg := InstallPackage(F);
+      Pkgs := Pkgs + [Pkg];
+      Check(Pkg.Flags and 1 <> 0, Format('round %d: %s is design-only (PACKAGEFLAGS)', [Pass, Pkg.FileName]),
+        IntToStr(Pkg.Flags));
+    end;
     Names := '';
     for R in Registered do
       Names := Names + R.Page + '/' + R.ComponentClass.ClassName + ' ';
@@ -613,7 +621,8 @@ begin
       Designer.Free;
       Counter.Free;
     end;
-    UninstallPackage(Pkg);
+    for var Index := High(Pkgs) downto 0 do
+      UninstallPackage(Pkgs[Index]);
     Check(Length(Registered) = 0, '  unloaded, palette empty');
   end;
   Result := Failures = 0;

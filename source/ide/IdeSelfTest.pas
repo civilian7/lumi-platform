@@ -3361,6 +3361,30 @@ begin
     Shell.MoveDockPanel('todo', Shell.BottomDock);
     Check('dock: drag a panel to another dock', MovedLeft and (Shell.HostOfPanel('todo') = Shell.BottomDock),
       BoolToStr(MovedLeft, True));
+    { the active tab of a tabbed group dragged to the group's bottom: split off below the others (it was taken for a
+      drop on itself - guides shown, nothing moved; 2026-12-07) }
+    var PaletteHome := Shell.HostOfPanel('palette');
+    if (PaletteHome = Shell.RightDock) and (Shell.RightDock.Docking.Layout.FindLeafOf('project') <> nil) and
+      (Shell.RightDock.Docking.Layout.FindLeafOf('palette') <> Shell.RightDock.Docking.Layout.FindLeafOf('project')) then
+    begin
+      Shell.RightDock.Docking.Layout.RemovePanel('palette');
+      Shell.RightDock.Docking.DockPanel('project', daCenter, 'palette');
+    end;
+    Shell.RightDock.Docking.ShowPanel('palette');
+    var TabbedLeaf := Shell.RightDock.Docking.Layout.FindLeafOf('palette');
+    var WasTabbed := Assigned(TabbedLeaf) and (TabbedLeaf = Shell.RightDock.Docking.Layout.FindLeafOf('project'));
+    var SplitOff := False;
+    if WasTabbed then
+    begin
+      var GroupBottom := Shell.RightDock.ClientToScreen(Point((TabbedLeaf.Rect.Left + TabbedLeaf.Rect.Right) div 2, TabbedLeaf.Rect.Bottom - 8));
+      Shell.RightDock.Docking.SimulateDragForTest(Shell.PanelById('palette'), GroupBottom);
+      var PaletteLeaf := Shell.RightDock.Docking.Layout.FindLeafOf('palette');
+      SplitOff := Assigned(PaletteLeaf) and (PaletteLeaf <> Shell.RightDock.Docking.Layout.FindLeafOf('project')) and
+        (Shell.HostOfPanel('palette') = Shell.RightDock);
+      Shell.Desktops.ApplyDesktop(Shell.Desktops.DefaultDesktop);
+    end;
+    Check('dock: the active tab dragged out of its own group', WasTabbed and SplitOff,
+      Format('tabbed %s, split %s; palette in %s, project in %s', [BoolToStr(WasTabbed, True), BoolToStr(SplitOff, True), if Assigned(PaletteHome) then PaletteHome.Name else 'none', if Assigned(Shell.HostOfPanel('project')) then Shell.HostOfPanel('project').Name else 'none']));
     { the breakpoints menu's Delete: off the list }
     var BreakpointsBefore := Shell.Debugging.DebugBreakpoints.Count;
     Shell.Debugging.DebugBreakpoints.Add('menu-test.pas|3');

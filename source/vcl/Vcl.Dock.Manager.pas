@@ -2839,6 +2839,22 @@ begin
     Exit;
   end;
 
+  { 주의: 탭으로 묶인 존에서 <b>활성 탭을 끌면</b> 대표 패널이 끄는 패널 자신이 된다 — 그대로 두면 안내선과
+    미리보기는 나오는데 놓을 때 「자기 위」로 판정돼 아무 일도 없다(2026-12-07 사용자 보고: 도구 팔레트를
+    프로젝트와 묶인 칸의 아래로 끌어도 옮겨지지 않음). 같은 존의 다른 패널을 기준으로 삼는다 — 끄는 패널은
+    놓을 때 먼저 빠지므로 그 패널이 남아 기준이 된다. }
+  if SameText(ATargetId, APanel.PanelId) then
+  begin
+    for var LIndex := 0 to LLeaf.PanelCount - 1 do
+    begin
+      if not SameText(LLeaf.Panels[LIndex], APanel.PanelId) then
+      begin
+        ATargetId := LLeaf.Panels[LIndex];
+        Break;
+      end;
+    end;
+  end;
+
   { 주의: 허용 집합을 먼저 구한다. 기하로 고른 방향이 그 안에 없으면 <b>방향만</b> 비우고
     존은 그대로 내놓는다 — 다이아몬드에 갈 수 있는 칸이 보여야 사용자가 그리로 옮긴다. }
   AAllowed := AllowedAreasFor(APanel, ATargetId);

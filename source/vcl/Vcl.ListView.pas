@@ -120,7 +120,7 @@ type
   /// <summary>
   ///   TListColumn 의 컬렉션. 디자인타임에서 컬럼을 추가/편집합니다.
   /// </summary>
-  TListColumns = class(TSCOwnedCollection)
+  TListColumns = class(TControlOwnedCollection)
   private
     function  GetColumn(AIndex: Integer): TListColumn;
   protected
@@ -211,7 +211,7 @@ type
   /// <summary>
   ///   <see cref="TListItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
   /// </summary>
-  TListItems = class(TSCOwnedCollection)
+  TListItems = class(TControlOwnedCollection)
   public
     { 주의: TCollection 의 기본 열거자는 TCollectionItem 을 준다 — for-in 을 쓰려면
       타입이 실린 열거자가 필요하다. }

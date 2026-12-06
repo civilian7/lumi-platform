@@ -515,7 +515,7 @@ type
   end;
 
   /// <summary>탭 도구모음 아이템 컬렉션. 폼 디자이너에서 편집할 수 있습니다.</summary>
-  TToolbarItems = class(TSCOwnedCollection)
+  TToolbarItems = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TToolbarItem;
     procedure SetItem(AIndex: Integer; AValue: TToolbarItem);
@@ -628,7 +628,7 @@ type
     FScrollButtonMode: TTabScrollButtonMode;
     FShowAddButton: Boolean;
     FContentBorderEdges: TBorderEdges;
-    FContentPadding: TSCPadding;
+    FContentPadding: TPadding;
     FShowActiveAccent: Boolean;
     FShowBorder: Boolean;
     FShowFocusRect: Boolean;
@@ -767,7 +767,7 @@ type
     procedure SetTabOptions(AValue: TTabOptions);
     procedure SetToolbarItems(AValue: TToolbarItems);
     procedure ContentPaddingChanged(ASender: TObject);
-    procedure SetContentPadding(const AValue: TSCPadding);
+    procedure SetContentPadding(const AValue: TPadding);
     /// <summary>콘텐츠 테두리에서 이 변을 그리는가(빈 집합이면 사방 모두).</summary>
     function  ContentEdgeOn(AEdge: TBorderEdge): Boolean;
     procedure SetContentBorderEdges(const AValue: TBorderEdges);
@@ -1369,7 +1369,7 @@ type
     ///   Margins 를 주지 않아도 되게 한다(리뷰 221).
     ///   <para>변별로 주려면 <c>ContentPadding.Left</c> 처럼 그 변만 지정한다(−1 = All 을 따름).</para>
     /// </remarks>
-    property ContentPadding: TSCPadding read FContentPadding write SetContentPadding;
+    property ContentPadding: TPadding read FContentPadding write SetContentPadding;
     /// <summary>
     ///   <b>콘텐츠 테두리</b>에서 그릴 변(집합). 빈 집합(기본)이면 사방 모두 — 종전 동작.
     /// </summary>
@@ -2655,8 +2655,8 @@ begin
   FShowTabListButton := False;   { 좌측 ▾ 목록 버튼도 켜 달라고 한 곳에만 }
   FTabListGroupSize := 5;        { 목록에서 다섯 줄마다 점선 — TabListGroupSize 주석 참조 }
   FScrollButtonMode := tsbAuto;   { 기존 동작 유지 — 항상 표시, 불가 방향은 흐리게 }
-  FContentPadding := TSCPadding.Create(Self, 0);
-  FContentPadding.OnChanged := ContentPaddingChanged;
+  FContentPadding := TPadding.Create(Self);
+  FContentPadding.OnChange := ContentPaddingChanged;
   FShowActiveAccent := True;
   FShowBorder := False;
   FBorderColor := clNone;
@@ -2694,7 +2694,7 @@ destructor TPageControl.Destroy;
 begin
   TCrashReport.Breadcrumb('PageControl.Destroy begin tabs=' + IntToStr(FTabs.Count));
   { 주의: 알림을 먼저 끊는다 — 해제 중 Changed 가 돌면 사라지는 컨트롤을 Realign 하려 든다. }
-  FContentPadding.OnChanged := nil;
+  FContentPadding.OnChange := nil;
   FreeAndNil(FContentPadding);
   StopScrollRepeat;
   HideDragGhost;
@@ -2874,7 +2874,7 @@ begin
   Invalidate;
 end;
 
-procedure TPageControl.SetContentPadding(const AValue: TSCPadding);
+procedure TPageControl.SetContentPadding(const AValue: TPadding);
 begin
   FContentPadding.Assign(AValue);
 end;
@@ -2962,10 +2962,10 @@ begin
   { 테두리·탭바 인셋을 모두 마친 <b>가장 안쪽</b>에서 적용한다 — 그래야 여백이
     "콘텐츠가 테두리에서 떨어지는 거리"라는 뜻이 된다.
     값은 96DPI 논리라 현재 배율로 스케일한다. }
-  Inc(ARect.Left, Sc(FContentPadding.Effective[0]));
-  Inc(ARect.Top, Sc(FContentPadding.Effective[1]));
-  Dec(ARect.Right, Sc(FContentPadding.Effective[2]));
-  Dec(ARect.Bottom, Sc(FContentPadding.Effective[3]));
+  Inc(ARect.Left, Sc(FContentPadding.Left));
+  Inc(ARect.Top, Sc(FContentPadding.Top));
+  Dec(ARect.Right, Sc(FContentPadding.Right));
+  Dec(ARect.Bottom, Sc(FContentPadding.Bottom));
 end;
 
 { 주의: 탭 줄 좌표 ↔ 클라이언트 변환과 얹는 변환은 TTabStyleRenderer 가 단일 출처다 — TTabControl 도

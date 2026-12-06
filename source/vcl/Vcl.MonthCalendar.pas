@@ -81,7 +81,7 @@ type
   end;
 
   /// <summary>날짜 표식 모음. 같은 날에 여러 개면 점이 나란히 찍힌다.</summary>
-  TCalendarMarks = class(TSCOwnedCollection)
+  TCalendarMarks = class(TControlOwnedCollection)
   private
     FOnChange: TNotifyEvent;
     function  GetItem(AIndex: Integer): TCalendarMark;

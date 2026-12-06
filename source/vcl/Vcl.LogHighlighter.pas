@@ -106,7 +106,7 @@ type
   end;
 
   /// <summary>강조 규칙 컬렉션. Update 시 소유 하이라이터에 변경을 통지한다.</summary>
-  TLogHighlightRules = class(TSCOwnedCollection)
+  TLogHighlightRules = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TLogHighlightRule;
   protected

@@ -41,7 +41,7 @@ type
   ///   <para>소유자가 SC 컨트롤이 아니면(메뉴·이미지 목록 등 비시각 컴포넌트) 아무것도
   ///   하지 않는다.</para>
   /// </remarks>
-  TSCOwnedCollection = class(TOwnedCollection)
+  TControlOwnedCollection = class(TOwnedCollection)
   protected
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
   end;
@@ -3392,7 +3392,7 @@ begin
   FUIAHost.NotifyStructureChanged;
 end;
 
-procedure TSCOwnedCollection.Notify(AItem: TCollectionItem;
+procedure TControlOwnedCollection.Notify(AItem: TCollectionItem;
   AAction: TCollectionNotification);
 begin
   inherited;

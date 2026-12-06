@@ -437,7 +437,6 @@ uses
   System.Math,
   Vcl.Dialogs,      { ofOverwritePrompt — TOpenOption 값은 여기 있다 }
   Vcl.BitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
-  Vcl.CommonDialogs,        { TSCSaveDialog — 내보낼 경로를 받는다 }
   Vcl.PrintExport,    { 내보내기가 지나는 단 하나의 통로 }
   Vcl.TaskDialog,     { SCShowWarning }
   System.Log,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
@@ -1857,7 +1856,7 @@ begin
     Exit;
   end;
 
-  var LDlg := TSCSaveDialog.Create(AOwner);
+  var LDlg := TSaveDialog.Create(AOwner);
   try
     LDlg.Filter := TPrintExport.DialogFilterText;
     LDlg.Options := LDlg.Options + [ofOverwritePrompt, ofPathMustExist];

@@ -66,7 +66,7 @@ type
   /// <summary>
   ///   브레드크럼 항목 컬렉션
   /// </summary>
-  TBreadcrumbItems = class(TSCOwnedCollection)
+  TBreadcrumbItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TBreadcrumbItem;
   protected

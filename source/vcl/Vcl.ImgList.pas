@@ -125,7 +125,7 @@ type
   end;
 
   /// <summary>TImageItem 컬렉션.</summary>
-  TImageCollection = class(TSCOwnedCollection)
+  TImageCollection = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TImageItem;
     procedure SetItem(AIndex: Integer; const AValue: TImageItem);

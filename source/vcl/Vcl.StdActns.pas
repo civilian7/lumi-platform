@@ -451,7 +451,6 @@ uses
   Vcl.Menus,
   // TextToShortCut
   Vcl.Dialogs,
-  Vcl.CommonDialogs,
   Vcl.EditTarget,
   Vcl.Printers,
   Vcl.PrintPreview,
@@ -1339,7 +1338,7 @@ begin
     var LFilter, LExt: string;
     ExportDialogInfo(FCommand, LFilter, LExt);
 
-    var LDlg := TSCSaveDialog.Create(nil);
+    var LDlg := TSaveDialog.Create(nil);
     try
       LDlg.Filter := LFilter;
       LDlg.DefaultExt := LExt;

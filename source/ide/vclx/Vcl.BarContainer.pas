@@ -83,7 +83,7 @@ type
   /// <summary>
   ///   TBarBand 컬렉션. 변경 시 소유 컨테이너를 재배치합니다.
   /// </summary>
-  TBarBands = class(TSCOwnedCollection)
+  TBarBands = class(TControlOwnedCollection)
   private
     FContainer: TBarContainer;
 

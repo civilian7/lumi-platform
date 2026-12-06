@@ -156,7 +156,7 @@ procedure ShowMessage(const Msg: string);
 implementation
 
 uses
-  Winapi.CommDlg, Win32.System.Com, Win32.Macros;
+  Winapi.CommDlg, Win32.System.Com, Win32.Macros, Vcl.CommonDialogs;
 
 function MessageDlg(const Msg: string; DlgType: TMsgDlgType; Buttons: TMsgDlgButtons; HelpCtx: Longint): Integer;
 begin
@@ -277,6 +277,7 @@ end;
 
 function TOpenDialog.TaskModalDialog(DialogFunc: Pointer; var DialogData): Bool;
 begin
+  SCApplyAppMode;
   Result := inherited Execute(FParentWnd);
 end;
 
@@ -297,7 +298,7 @@ end;
 
 function TOpenDialog.Execute(ParentWnd: HWND): Boolean;
 begin
-  Result := DoExecute(@Winapi.CommDlg.GetOpenFileNameW, ParentWnd);
+  Result := RunThemedFileDialog(Self, False);
 end;
 
 constructor TSaveDialog.Create(AOwner: TComponent);
@@ -308,7 +309,7 @@ end;
 
 function TSaveDialog.Execute(ParentWnd: Winapi.Windows.HWND): Boolean;
 begin
-  Result := DoExecute(@Winapi.CommDlg.GetSaveFileNameW, ParentWnd);
+  Result := RunThemedFileDialog(Self, True);
 end;
 
 { ---- TFileTypeItems ---- }

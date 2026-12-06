@@ -102,7 +102,7 @@ type
   end;
 
   /// <summary>값 구간 목록.</summary>
-  TGaugeRanges = class(TSCOwnedCollection)
+  TGaugeRanges = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TGaugeRange;
     procedure SetItem(AIndex: Integer; AValue: TGaugeRange);

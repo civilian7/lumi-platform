@@ -91,7 +91,7 @@ type
   /// <summary>
   ///   버튼 그룹 항목 컬렉션
   /// </summary>
-  TButtonGroupItems = class(TSCOwnedCollection)
+  TButtonGroupItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TButtonGroupItem;
   protected

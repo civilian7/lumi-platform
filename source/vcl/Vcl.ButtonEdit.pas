@@ -29,7 +29,6 @@ uses
   Vcl.StdCtrls,
   Vcl.ControlBase,
   Vcl.Edit,
-  Vcl.CommonDialogs,
   Vcl.Direct2D,
   Vcl.Style,
   Vcl.Lang,
@@ -167,7 +166,7 @@ type
   /// <summary>
   ///   TButtonEditItem 컬렉션.
   /// </summary>
-  TButtonEditItems = class(TSCOwnedCollection)
+  TButtonEditItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TButtonEditItem;
   protected

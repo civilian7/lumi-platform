@@ -443,7 +443,6 @@ uses
   Vcl.Forms,
   Vcl.Clipbrd,
   Vcl.Dialogs,
-  Vcl.CommonDialogs,
   Vcl.Image,
   Vcl.Image.Types,
   Net.Http.Fluent,
@@ -1415,7 +1414,7 @@ end;
 function TImageBox.Execute: Boolean;
 begin
   Result := False;
-  var LDialog := TSCOpenDialog.Create(nil);
+  var LDialog := TOpenDialog.Create(nil);
   try
     LDialog.Filter := SRes(@SImageBoxFilter);
     LDialog.Options := LDialog.Options + [ofFileMustExist];

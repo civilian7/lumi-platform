@@ -140,7 +140,7 @@ type
   end;
 
   /// <summary>명령 항목 컬렉션.</summary>
-  TCommandItems = class(TSCOwnedCollection)
+  TCommandItems = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TCommandItem;
     procedure SetItem(AIndex: Integer; const AValue: TCommandItem);

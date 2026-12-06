@@ -288,7 +288,7 @@ type
   end;
 
   /// <summary>일정 주인 컬렉션.</summary>
-  TSchedulerResources = class(TSCOwnedCollection)
+  TSchedulerResources = class(TControlOwnedCollection)
   private
     FOnChanged: TNotifyEvent;
 
@@ -319,7 +319,7 @@ type
   );
 
   /// <summary>일정 컬렉션.</summary>
-  TSchedulerEvents = class(TSCOwnedCollection)
+  TSchedulerEvents = class(TControlOwnedCollection)
   private
     FOnChanged: TNotifyEvent;
 

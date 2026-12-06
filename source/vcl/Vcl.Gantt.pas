@@ -73,7 +73,7 @@ type
   end;
 
   /// <summary>작업 목록.</summary>
-  TGanttTasks = class(TSCOwnedCollection)
+  TGanttTasks = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TGanttTask;
     procedure SetItem(AIndex: Integer; AValue: TGanttTask);

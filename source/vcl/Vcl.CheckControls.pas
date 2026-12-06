@@ -17,7 +17,6 @@ uses
   Vcl.Controls,
   Vcl.Graphics,   { TFont/TColor — 헤더 글꼴·색 프로퍼티 }
   Vcl.StdCtrls,   { TCheckBoxState — .dfm 이 쓰는 cbUnchecked/cbChecked/cbGrayed 를 그대로 받기 위해 }
-  Vcl.PropertyTypes,     { TSCPadding — ContentPadding 그룹 프로퍼티 }
   Vcl.ControlBase,
   Vcl.Direct2D,
   Vcl.Buttons,
@@ -314,6 +313,17 @@ type
   ///   D2D 그룹박스. 테두리 + 캡션.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
+  /// <summary>그룹 상자의 안쪽 여백 — 기본 10(96DPI 논리 px). 6 이하면 테두리에 붙어 보인다.</summary>
+  TGroupBoxPadding = class(TPadding)
+  protected
+    class procedure InitDefaults(Margins: TMargins); override;
+  published
+    property Left default 10;
+    property Top default 10;
+    property Right default 10;
+    property Bottom default 10;
+  end;
+
   TGroupBox = class(TSCCustomControl, IAccessibleControl)
   private
     FBorder: TBorder;
@@ -321,7 +331,7 @@ type
     FCaption: string;
     FCaptionAlignment: TAlignment;
     FCaptionHeight: Integer;
-    FContentPadding: TSCPadding;
+    FContentPadding: TPadding;
     FHeaderColor: TColor;
     FHeaderFont: TFont;
     FHeaderHeight: Integer;
@@ -343,7 +353,7 @@ type
     /// <summary>변별 여백을 현재 DPI 픽셀로 환산한다(−1 이면 균일값 All).</summary>
     /// <param name="AIndex">0=Left, 1=Top, 2=Right, 3=Bottom.</param>
     function  PaddingOf(AIndex: Integer): Integer;
-    procedure SetContentPadding(const AValue: TSCPadding);
+    procedure SetContentPadding(const AValue: TPadding);
     procedure SetLangKey(const AValue: string);
     procedure SetTitleStyle(AValue: TGroupTitleStyle);
     /// <summary>현재 상태를 공통 렌더러 파라미터로 옮긴다(색은 호출측이 덮어쓴다).</summary>
@@ -406,7 +416,7 @@ type
     ///   적용되고(위쪽은 캡션 높이에 더해진다), 변별로 덮어쓰려면 그 변만 지정한다.
     ///   6 이하면 테두리에 자식이 붙어 보인다.
     /// </summary>
-    property ContentPadding: TSCPadding read FContentPadding write SetContentPadding;
+    property ContentPadding: TPadding read FContentPadding write SetContentPadding;
     /// <summary>제목 띠 높이(96DPI 논리 px). <b>0(기본)이면 글꼴에서 자동 계산</b>.</summary>
     property HeaderHeight: Integer read FHeaderHeight write SetHeaderHeight default 0;
     /// <summary>제목 띠 배경색. <c>clNone</c>(기본)이면 테마를 따릅니다.</summary>
@@ -1454,6 +1464,11 @@ const
 
 {$ENDREGION}
 
+class procedure TGroupBoxPadding.InitDefaults(Margins: TMargins);
+begin
+  Margins.SetBounds(10, 10, 10, 10);
+end;
+
 {$REGION 'TGroupBox'}
 constructor TGroupBox.Create(AOwner: TComponent);
 begin
@@ -1462,8 +1477,8 @@ begin
   ControlStyle := ControlStyle + [csAcceptsControls];
   { 기본 여백은 10(96DPI 논리 px) — 6 이하면 테두리에 붙어 보인다.
     데모(Gallery.Frame.GroupBox.dfm)가 이미 10 으로 명시 오버라이드해 온 값과 맞춘다. }
-  FContentPadding := TSCPadding.Create(Self, 10);
-  FContentPadding.OnChanged := ContentPaddingChanged;
+  FContentPadding := TGroupBoxPadding.Create(Self);
+  FContentPadding.OnChange := ContentPaddingChanged;
   FHeaderColor := clNone;
   FHeaderHeight := 0;
   FHeaderFont := TFont.Create;
@@ -1505,7 +1520,7 @@ begin
   inherited;
 
   { 변별로 따로 줄 수 있다 — 내부 항목 정렬을 맞추려면 좌/우가 달라야 하는 경우가 있다.
-    개별 값이 −1 이면 ContentPadding. }
+    값은 ContentPadding. }
   LInset := PaddingOf(1);   // Top
 
   { 주의: <b>비울 높이는 <u>테두리 아래에 실제로 놓인 띠</u>만큼이다.</b> 방식과
@@ -1664,8 +1679,13 @@ end;
 
 function TGroupBox.PaddingOf(AIndex: Integer): Integer;
 begin
-  { Effective 가 −1(변별 미지정)을 균일값으로 풀어 준다. 값은 96DPI 논리라 여기서 스케일. }
-  Result := MulDiv(FContentPadding.Effective[AIndex], FCurrentPPI, 96);
+  { 값은 96DPI 논리라 여기서 스케일. }
+  var LValue := case AIndex of
+    0: FContentPadding.Left;
+    1: FContentPadding.Top;
+    2: FContentPadding.Right;
+    else FContentPadding.Bottom;
+  Result := MulDiv(LValue, FCurrentPPI, 96);
 end;
 
 procedure TGroupBox.HeaderFontChanged(ASender: TObject);
@@ -1760,7 +1780,7 @@ begin
   Invalidate;
 end;
 
-procedure TGroupBox.SetContentPadding(const AValue: TSCPadding);
+procedure TGroupBox.SetContentPadding(const AValue: TPadding);
 begin
   FContentPadding.Assign(AValue);
 end;

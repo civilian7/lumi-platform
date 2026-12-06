@@ -245,7 +245,7 @@ type
   end;
 
   /// <summary>드롭다운 리스트 항목 컬렉션.</summary>
-  TDropDownItems = class(TSCOwnedCollection)
+  TDropDownItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TDropDownItem;
   protected
@@ -373,7 +373,7 @@ type
   end;
 
   /// <summary><see cref="TListColumn"/> 의 컬렉션.</summary>
-  TListColumns = class(TSCOwnedCollection)
+  TListColumns = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TListColumn;
   public
@@ -403,7 +403,7 @@ type
   end;
 
   /// <summary><see cref="TListRow"/> 의 컬렉션.</summary>
-  TListRows = class(TSCOwnedCollection)
+  TListRows = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TListRow;
   public

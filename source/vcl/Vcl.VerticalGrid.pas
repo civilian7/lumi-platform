@@ -141,7 +141,7 @@ type
   end;
 
   /// <summary>세로 그리드의 행 컬렉션.</summary>
-  TVertGridRows = class(TSCOwnedCollection)
+  TVertGridRows = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TVertGridRow;
     procedure SetItem(AIndex: Integer; AValue: TVertGridRow);

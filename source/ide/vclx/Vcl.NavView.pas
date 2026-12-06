@@ -204,7 +204,7 @@ type
   /// <summary>
   ///   <see cref="TNavItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
   /// </summary>
-  TNavItems = class(TSCOwnedCollection)
+  TNavItems = class(TControlOwnedCollection)
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 항목 값을 코드로 바꿔도 <b>화면은 그대로</b>였다 —

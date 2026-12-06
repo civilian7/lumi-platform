@@ -23,7 +23,6 @@ contains
   System.DictionaryExt,
   System.EventBus,
   System.Global,
-  System.Persistent,
   System.Settings,
   System.ShellContext,
   System.StackWalk,

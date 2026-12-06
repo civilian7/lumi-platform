@@ -182,7 +182,7 @@ type
   end;
 
   /// <summary>한 열이 담고 있는 카드 목록.</summary>
-  TKanbanCards = class(TSCOwnedCollection)
+  TKanbanCards = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TKanbanCard;
     procedure SetItem(AIndex: Integer; AValue: TKanbanCard);
@@ -285,7 +285,7 @@ type
   end;
 
   /// <summary>보드의 열 목록.</summary>
-  TKanbanColumns = class(TSCOwnedCollection)
+  TKanbanColumns = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TKanbanColumn;
     procedure SetItem(AIndex: Integer; AValue: TKanbanColumn);
@@ -358,7 +358,7 @@ type
   end;
 
   /// <summary>보드의 레인 목록. 비어 있으면 스윔레인을 쓰지 않는 평범한 보드가 된다.</summary>
-  TKanbanLanes = class(TSCOwnedCollection)
+  TKanbanLanes = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TKanbanLane;
     procedure SetItem(AIndex: Integer; AValue: TKanbanLane);

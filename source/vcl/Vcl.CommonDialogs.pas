@@ -31,42 +31,10 @@ uses
   Vcl.Themes;
 {$ENDREGION}
 
-type
-  /// <summary>
-  ///   다크 테마 지원 파일 열기 다이얼로그
-  /// </summary>
-  TSCOpenDialog = class(TOpenDialog)
-  protected
-    function TaskModalDialog(DialogFunc: Pointer; var DialogData): Bool; override;
-  public
-    /// <summary>
-    ///   파일을 고릅니다. OS 표준 창(IFileDialog)을 그대로 쓰고 밝기만 테마에 맞춥니다.
-    /// </summary>
-    /// <param name="ParentWnd">부모 창 핸들.</param>
-    /// <returns>골랐으면 True.</returns>
-    function Execute(ParentWnd: HWND): Boolean; override;
-  end;
-
-  /// <summary>
-  ///   다크 테마 지원 파일 저장 다이얼로그
-  /// </summary>
-  /// <remarks>
-  ///   주의: <b>조상이 <c>TSCOpenDialog</c> 다</b> — VCL 의 <c>TSaveDialog = class(TOpenDialog)</c> 를
-  ///   그대로 옮긴 것이다. <c>TSaveDialog</c> 를 상속하면 <c>TSCOpenDialog</c> 와
-  ///   <b>형제</b>가 되어 「열기든 저장이든 담는 자리」의 공통 조상이 VCL <c>TOpenDialog</c>
-  ///   밖에 없다 — SC 로만 짜려는 코드가 <b>VCL 타입을 쓸 수밖에</b> 없게 된다.
-  /// </remarks>
-  TSCSaveDialog = class(TSCOpenDialog)
-  protected
-    function TaskModalDialog(DialogFunc: Pointer; var DialogData): Bool; override;
-  public
-    /// <summary>
-    ///   저장할 이름을 정합니다. OS 표준 창(IFileDialog)을 그대로 씁니다.
-    /// </summary>
-    /// <param name="ParentWnd">부모 창 핸들.</param>
-    /// <returns>정했으면 True.</returns>
-    function Execute(ParentWnd: HWND): Boolean; override;
-  end;
+/// <summary>
+///   <c>TOpenDialog</c>·<c>TSaveDialog</c> 의 <c>Execute</c>: OS 파일 대화상자(IFileDialog)를 현재 테마의 밝기에 맞춰 띄운다.
+/// </summary>
+function RunThemedFileDialog(ADialog: TOpenDialog; ASave: Boolean): Boolean;
 
 /// <summary>
 ///   앱 전체 다크 모드를 활성화합니다. 앱 시작 시 1회 호출.
@@ -437,29 +405,7 @@ begin
   end;
 end;
 
-{ 우리가 IFileDialog 로 끼어들어도 되는 상황인가.
-
-  주의: <b>Vista 미만</b>이면 IFileDialog 자체가 없다.
-
-  주의: <b>소비 앱이 VCL 스타일을 켜 두었으면 끼어들지 않는다.</b> VCL 은 커스텀 스타일 +
-  shDialogs 일 때 일부러 최신 IFileDialog 를 포기하고 구형 comdlg32 창을 띄운다 —
-  그 창만 서브클래싱해 스타일 색을 입힐 수 있기 때문이다(Vcl.Dialogs 의 분기 조건).
-  여기서 IFileDialog 를 강제하면 앱 전체는 스타일인데 대화상자만 스타일이 안 먹은 채로
-  떠서 오히려 더 어긋난다. }
-function SCFileDialogTakeover: Boolean;
-begin
-  Result := (Win32MajorVersion >= 6)
-    ;
-end;
-
-{ 주의: <b>이 함수는 물러설 줄 모른다 — 부르기 전에 <c>SCFileDialogTakeover</c> 를 볼 것.</b>
-
-  여기서 <c>ADialog.Execute(0)</c> 로 물러서면 그것이 <b>가상 호출</b>이라
-  다시 <c>TSCOpenDialog.Execute</c> 로 들어온다 — 그 안에서 또 이 함수를 부르므로
-  <b>무한 재귀(스택 오버플로)</b>다. VCL 스타일(shDialogs)을 켠 앱에서 파일 대화상자를
-  여는 순간 터지고, 평소 경로로는 밟히지 않아 잘 드러나지 않는다.
-  물러서는 판단은 <b>가상 호출을 하지 않는 쪽</b>, 즉 Execute 재정의가 한다. }
-function RunNativeFileDialog(ADialog: TSCOpenDialog; ASave: Boolean): Boolean;
+function RunNativeFileDialog(ADialog: TOpenDialog; ASave: Boolean): Boolean;
 begin
   var LDlg: TCustomFileDialog;
   if ASave then
@@ -543,65 +489,17 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCOpenDialog'}
-
-function TSCOpenDialog.Execute(ParentWnd: HWND): Boolean;
+function RunThemedFileDialog(ADialog: TOpenDialog; ASave: Boolean): Boolean;
 begin
-  { 물러설 자리 — inherited 로 부른다. 가상 호출로 되돌리면 무한 재귀가 된다. }
-  if not SCFileDialogTakeover then
-  begin
-    Exit(inherited Execute(ParentWnd));
-  end;
-
   { 주의: 파일 대화상자는 칠하지 않는다(ATint=False) — 셸 뷰가 우리 색을 못 받아
     한 창 안에서 색이 갈라진다. 여기서는 밝게/어둡게까지가 상한이다. }
   SCBeginNativeDialogTheming(False);
   try
-    Result := RunNativeFileDialog(Self, False);
+    Result := RunNativeFileDialog(ADialog, ASave);
   finally
     SCEndNativeDialogTheming;
   end;
 end;
-
-function TSCOpenDialog.TaskModalDialog(DialogFunc: Pointer; var DialogData): Bool;
-begin
-  { IFileDialog (Vista+) 경로에서는 TaskModalDialog가 직접 호출됨.
-    Execute 전에 앱 다크 모드가 설정되어 있으면 자동으로 다크 적용됨. }
-  SCApplyAppMode;
-
-  Result := inherited;
-end;
-
-{$ENDREGION}
-
-{$REGION 'TSCSaveDialog'}
-
-function TSCSaveDialog.Execute(ParentWnd: HWND): Boolean;
-begin
-  { 주의: 물러설 때 inherited 를 부르면 <b>열기 대화상자</b>가 뜬다 — 조상이 TSCOpenDialog 라서다.
-    VCL 의 TSaveDialog.Execute 가 하는 일을 그대로 한다(그쪽도 이 한 줄이 전부다). }
-  if not SCFileDialogTakeover then
-  begin
-    Exit(DoExecute(@GetSaveFileName, ParentWnd));
-  end;
-
-  { 파일 대화상자는 칠하지 않는다 — 이유는 TSCOpenDialog.Execute 주석 참조. }
-  SCBeginNativeDialogTheming(False);
-  try
-    Result := RunNativeFileDialog(Self, True);
-  finally
-    SCEndNativeDialogTheming;
-  end;
-end;
-
-function TSCSaveDialog.TaskModalDialog(DialogFunc: Pointer; var DialogData): Bool;
-begin
-  SCApplyAppMode;
-
-  Result := inherited;
-end;
-
-{$ENDREGION}
 
 
 initialization

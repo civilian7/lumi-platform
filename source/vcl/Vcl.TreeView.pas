@@ -204,7 +204,7 @@ type
   /// <summary>
   ///   <see cref="TTreeNode"/> 의 컬렉션. 폼 디자이너에서 트리를 만들고 편집할 수 있습니다.
   /// </summary>
-  TTreeNodes = class(TSCOwnedCollection)
+  TTreeNodes = class(TControlOwnedCollection)
   private
     { 마지막 Update 뒤로 노드가 빠진 적이 있는가 — 자식 컬렉션은 그때만 표시 목록을 다시 만든다. }
     FRemovedSinceUpdate: Boolean;

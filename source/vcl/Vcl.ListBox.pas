@@ -244,7 +244,7 @@ type
     AItem: TListItem) of object;
 
   /// <summary>목록 항목 컬렉션. 폼 디자이너에서 항목을 만들고 고칠 수 있습니다.</summary>
-  TListItems = class(TSCOwnedCollection)
+  TListItems = class(TControlOwnedCollection)
   private
     { 체크할 수 있는 항목 수(구분선·그룹 머리글 제외)와 체크된 항목 수.
       주의: Paint 가 머리글 3-상태·바닥글 개수를 매번 묻는다 — 20k 항목에서 순회 넷이 한 번

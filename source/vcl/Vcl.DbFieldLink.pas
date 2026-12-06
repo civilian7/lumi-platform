@@ -102,24 +102,6 @@ type
 
 implementation
 
-type
-  { 필드 하나에 묶인 컨트롤의 링크. 그리드가 그릴 때 나가는 메아리(SCIsScanEcho)를 걸러 낸다 —
-    거르지 않으면 같은 데이터 소스의 그리드가 다시 그려질 때마다 컨트롤이 값을 다시 읽는다. }
-  TSCFieldDataLink = class(TFieldDataLink)
-  protected
-    procedure DataSetChanged; override;
-  end;
-
-procedure TSCFieldDataLink.DataSetChanged;
-begin
-  if SCIsScanEcho(DataSet) then
-  begin
-    Exit;
-  end;
-
-  inherited;
-end;
-
 {$REGION 'TDbFieldLink'}
 
 class operator TDbFieldLink.Initialize(out ADest: TDbFieldLink);
@@ -251,7 +233,7 @@ begin
   FControl := AControl;
   FOnDataChange := AOnDataChange;
 
-  FDataLink := TSCFieldDataLink.Create;
+  FDataLink := TFieldDataLink.Create;
   FDataLink.Control := AControl;
   FDataLink.OnDataChange := AOnDataChange;
   FDataLink.OnUpdateData := AOnUpdateData;

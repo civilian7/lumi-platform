@@ -77,7 +77,7 @@ type
   end;
 
   /// <summary>상자 컬렉션.</summary>
-  TOrgNodes = class(TSCOwnedCollection)
+  TOrgNodes = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TOrgNode;
     procedure SetItem(AIndex: Integer; AValue: TOrgNode);

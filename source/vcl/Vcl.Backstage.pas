@@ -115,7 +115,7 @@ type
   end;
 
   /// <summary>백스테이지 항목 목록.</summary>
-  TBackstageItems = class(TSCOwnedCollection)
+  TBackstageItems = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TBackstageItem;
     procedure SetItem(AIndex: Integer; AValue: TBackstageItem);

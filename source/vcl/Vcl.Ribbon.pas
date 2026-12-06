@@ -259,7 +259,7 @@ type
   end;
 
   /// <summary>그룹 안의 아이템 목록.</summary>
-  TRibbonItems = class(TSCOwnedCollection)
+  TRibbonItems = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TRibbonItem;
     procedure SetItem(AIndex: Integer; AValue: TRibbonItem);
@@ -356,7 +356,7 @@ type
   end;
 
   /// <summary>탭 안의 그룹 목록.</summary>
-  TRibbonGroups = class(TSCOwnedCollection)
+  TRibbonGroups = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TRibbonGroup;
     procedure SetItem(AIndex: Integer; AValue: TRibbonGroup);
@@ -433,7 +433,7 @@ type
   end;
 
   /// <summary>리본의 탭 목록.</summary>
-  TRibbonTabs = class(TSCOwnedCollection)
+  TRibbonTabs = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TRibbonTab;
     procedure SetItem(AIndex: Integer; AValue: TRibbonTab);

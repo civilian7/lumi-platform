@@ -328,7 +328,7 @@ type
   ///   TBarItem 컬렉션.
   ///   하위 클래스가 구체 ItemClass를 생성자 인수로 전달합니다.
   /// </summary>
-  TBarItems = class(TSCOwnedCollection)
+  TBarItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TBarItem;
   public

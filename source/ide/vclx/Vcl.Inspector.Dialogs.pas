@@ -222,7 +222,6 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Dialogs,
-  Vcl.CommonDialogs,
   Vcl.Lang,
   System.Log,
   Vcl.Themes,
@@ -536,7 +535,7 @@ end;
 
 procedure TInspectorGraphicDialog.DoLoad;
 begin
-  var LDialog := TSCOpenDialog.Create(nil);
+  var LDialog := TOpenDialog.Create(nil);
   try
     LDialog.Filter := GraphicFilter(TGraphic);
     LDialog.Options := LDialog.Options + [ofFileMustExist];
@@ -569,7 +568,7 @@ begin
     Exit;
   end;
 
-  var LDialog := TSCSaveDialog.Create(nil);
+  var LDialog := TSaveDialog.Create(nil);
   try
     LDialog.Filter := GraphicFilter(TGraphic);
     LDialog.DefaultExt := GraphicExtension(TGraphicClass(FPicture.Graphic.ClassType));

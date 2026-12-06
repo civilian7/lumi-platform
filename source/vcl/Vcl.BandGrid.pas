@@ -109,7 +109,7 @@ type
   end;
 
   /// <summary>밴드 컬렉션.</summary>
-  TGridBands = class(TSCOwnedCollection)
+  TGridBands = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TGridBand;
     procedure SetItem(AIndex: Integer; AValue: TGridBand);

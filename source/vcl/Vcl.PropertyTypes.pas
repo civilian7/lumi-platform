@@ -1,11 +1,11 @@
 ﻿/// <summary>
 ///   TProperty — 컴포넌트의 그룹 프로퍼티(서브객체, 예: Border/Title/Description)용 베이스.
-///   TSCPersistent(변경 알림·배치)에 다음을 특화한다:
+///   변경 알림·배치(BeginUpdate/EndUpdate·OnChanged)에 더해 다음을 준다:
 ///   (1) Owner 역참조 + GetOwner override — Object Inspector 그룹핑/스트리밍 문맥과
 ///       서브객체→소유 컨트롤 접근을 제공한다.
 ///   (2) 변경 종류(kind) — 색/표시 변경(pcRepaint)과 크기/폰트 변경(pcRelayout)을 구분해
 ///       소유 컨트롤이 재도색만 할지 재레이아웃까지 할지 판단할 수 있게 한다. 별도 이벤트를
-///       신설하지 않고 TSCPersistent 의 OnChanged 를 그대로 쓰되, 소유 컨트롤 핸들러가
+///       신설하지 않고 OnChanged 를 그대로 쓰되, 소유 컨트롤 핸들러가
 ///       LastChange 를 읽어 종류를 판별한다(TBorder 등 기존 OnChange 계약과 충돌 없음).
 ///   (3) DPI 스케일 훅(ChangeScale) + ScaleValue — 96DPI 논리값 픽셀 프로퍼티를 소유 컨트롤의
 ///       ChangeScale 에서 일괄 스케일할 수 있게 한다.
@@ -17,8 +17,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.Classes,
-  System.Persistent;
+  System.Classes;
 {$ENDREGION}
 
 type
@@ -31,11 +30,17 @@ type
   /// <summary>
   ///   변경 알림·Owner·DPI 훅을 제공하는 그룹 프로퍼티 베이스.
   /// </summary>
-  TProperty = class(TSCPersistent)
+  TProperty = class(TPersistent)
   strict private
     FLastChange: TPropertyChange;
     FOwner: TPersistent;
+    FUpdateCount: Integer;
+    { 일괄 변경 중에 Changed 가 불렸는지 — 없었으면 EndUpdate 가 알리지 않는다. }
+    FChangedPending: Boolean;
+    FOnChanged: TNotifyEvent;
   protected
+    /// <summary>변경 알림을 발동합니다. BeginUpdate 중이면 지연됩니다.</summary>
+    procedure Changed; virtual;
     /// <summary>OI/스트리밍 문맥용 소유자. 생성자에서 받은 AOwner 를 반환한다.</summary>
     function  GetOwner: TPersistent; override;
     /// <summary>96DPI 논리값을 현재 배율로 스케일한다(D=0 이면 원값 반환).</summary>
@@ -52,63 +57,17 @@ type
     /// <summary>DPI 변경 시 소유 컨트롤의 ChangeScale 에서 호출된다. 픽셀 값을 보관하는
     ///   서브클래스가 오버라이드하여 ScaleValue 로 재계산한다. 기본 구현은 무동작.</summary>
     procedure ChangeScale(M, D: Integer); virtual;
+    /// <summary>일괄 변경을 시작합니다. EndUpdate 호출 시까지 Changed 지연.</summary>
+    procedure BeginUpdate; virtual;
+    /// <summary>일괄 변경을 종료하고, 그동안 바뀐 것이 있으면 Changed 를 발동합니다.</summary>
+    procedure EndUpdate; virtual;
 
     /// <summary>가장 최근 Change 로 기록된 갱신 종류. 소유 컨트롤 OnChanged 핸들러가 읽는다.</summary>
     property LastChange: TPropertyChange read FLastChange;
     /// <summary>이 서브객체를 소유한 컨트롤/부모(생성자 AOwner).</summary>
     property Owner: TPersistent read FOwner;
-  end;
-
-  /// <summary>
-  ///   사방 안쪽 여백 그룹 프로퍼티 — 균일값 <see cref="All"/> 하나와, 그것을 변별로
-  ///   덮어쓰는 <see cref="Left"/>/<see cref="Top"/>/<see cref="Right"/>/<see cref="Bottom"/>.
-  /// </summary>
-  /// <remarks>
-  ///   <para>변별 값이 <b>−1(기본)</b> 이면 <see cref="All"/> 을 쓴다. 대부분의 경우는
-  ///   <c>All</c> 만 건드리면 되고, 내부 항목 정렬 때문에 한쪽만 달라야 할 때 그 변만 준다.
-  ///   실제로 적용할 값은 <see cref="Effective"/> 로 읽는다.</para>
-  ///
-  ///   <para>주의: <c>All</c> 의 기본값은 <b>소유 컨트롤마다 다르다</b>(그룹박스 6, 다른 곳 0).
-  ///   <c>default</c> 지시어는 컴파일 타임 상수만 받으므로 쓸 수 없다 — 생성자에서 받은
-  ///   기본값을 <c>FDefAll</c> 에 보관하고 <c>stored</c> 로 판정한다(<c>TBorder</c> 와 같은 방식).
-  ///   이걸 빠뜨리면 손대지 않은 폼에도 <c>All</c> 이 매번 <c>.dfm</c> 에 기록된다.</para>
-  /// </remarks>
-  TSCPadding = class(TProperty)
-  strict private
-    FAll: Integer;
-    FBottom: Integer;
-    FDefAll: Integer;
-    FLeft: Integer;
-    FRight: Integer;
-    FTop: Integer;
-    function  GetEffective(AIndex: Integer): Integer;
-    function  GetValue(AIndex: Integer): Integer;
-    function  IsAllStored: Boolean;
-    procedure SetAll(const AValue: Integer);
-    procedure SetValue(AIndex: Integer; AValue: Integer);
-  public
-    /// <summary>소유자와 <see cref="All"/> 기본값을 받아 생성한다.</summary>
-    /// <param name="AOwner">이 여백 그룹을 소유한 컨트롤/부모.</param>
-    /// <param name="ADefaultAll">균일 여백 기본값. <c>stored</c> 판정 기준이 된다.</param>
-    constructor Create(AOwner: TPersistent = nil; ADefaultAll: Integer = 0); reintroduce;
-    procedure Assign(ASource: TPersistent); override;
-
-    /// <summary>
-    ///   실제 적용할 변별 여백 — 그 변이 −1 이면 <see cref="All"/>, 아니면 그 변의 값.
-    /// </summary>
-    /// <param name="AIndex">0=Left, 1=Top, 2=Right, 3=Bottom.</param>
-    property Effective[AIndex: Integer]: Integer read GetEffective;
-  published
-    /// <summary>네 변 공통 여백. 변별 값이 −1 이면 이 값이 쓰인다.</summary>
-    property All: Integer read FAll write SetAll stored IsAllStored;
-    /// <summary>왼쪽 여백. −1(기본)이면 <see cref="All"/>.</summary>
-    property Left: Integer index 0 read GetValue write SetValue default -1;
-    /// <summary>위쪽 여백. −1(기본)이면 <see cref="All"/>.</summary>
-    property Top: Integer index 1 read GetValue write SetValue default -1;
-    /// <summary>오른쪽 여백. −1(기본)이면 <see cref="All"/>.</summary>
-    property Right: Integer index 2 read GetValue write SetValue default -1;
-    /// <summary>아래쪽 여백. −1(기본)이면 <see cref="All"/>.</summary>
-    property Bottom: Integer index 3 read GetValue write SetValue default -1;
+    /// <summary>변경 시 호출되는 이벤트.</summary>
+    property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
 
 implementation
@@ -126,7 +85,45 @@ end;
 procedure TProperty.Change(AKind: TPropertyChange);
 begin
   FLastChange := AKind;
-  Changed;   // TSCPersistent.Changed → OnChanged 발화(배치 중이면 지연)
+  Changed;   // OnChanged 발화(배치 중이면 지연)
+end;
+
+procedure TProperty.BeginUpdate;
+begin
+  Inc(FUpdateCount);
+end;
+
+procedure TProperty.Changed;
+begin
+  if FUpdateCount > 0 then
+  begin
+    FChangedPending := True;
+    Exit;
+  end;
+
+  if Assigned(FOnChanged) then
+  begin
+    FOnChanged(Self);
+  end;
+end;
+
+procedure TProperty.EndUpdate;
+begin
+  { 균형이 깨져도 음수로 내려가지 않도록 방어 — 짝 없는 EndUpdate 는 아무것도 알리지 않는다. }
+  if FUpdateCount = 0 then
+  begin
+    Exit;
+  end;
+
+  Dec(FUpdateCount);
+
+  { 주의: 묶는 동안 실제로 바뀐 것이 있을 때만 알린다 — 바뀐 것 없는 Begin/End 짝에도 알리면 쓸데없는 다시 그리기·
+    다시 읽기와 「수정됨」 표시가 생겼다. }
+  if (FUpdateCount = 0) and FChangedPending then
+  begin
+    FChangedPending := False;
+    Changed;
+  end;
 end;
 
 procedure TProperty.ChangeScale(M, D: Integer);
@@ -147,103 +144,6 @@ begin
   end;
 
   Result := (AValue * M) div D;
-end;
-
-{$ENDREGION}
-
-{$REGION 'TSCPadding'}
-
-constructor TSCPadding.Create(AOwner: TPersistent; ADefaultAll: Integer);
-begin
-  inherited Create(AOwner);
-
-  FAll := ADefaultAll;
-  FDefAll := ADefaultAll;
-  { −1 = 균일값(All)을 따른다. }
-  FBottom := -1;
-  FLeft := -1;
-  FRight := -1;
-  FTop := -1;
-end;
-
-procedure TSCPadding.Assign(ASource: TPersistent);
-begin
-  if ASource is TSCPadding then
-  begin
-    var LSrc := TSCPadding(ASource);
-    FAll := LSrc.FAll;
-    FBottom := LSrc.FBottom;
-    FLeft := LSrc.FLeft;
-    FRight := LSrc.FRight;
-    FTop := LSrc.FTop;
-    { 주의: FDefAll 은 옮기지 않는다 — 소유 컨트롤이 정하는 값이라 원본을 따라가면
-      stored 판정 기준이 엉뚱해진다. }
-    Change(pcRelayout);
-
-    Exit;
-  end;
-
-  inherited;
-end;
-
-function TSCPadding.GetEffective(AIndex: Integer): Integer;
-begin
-  Result := GetValue(AIndex);
-  if Result < 0 then
-  begin
-    Result := FAll;
-  end;
-end;
-
-function TSCPadding.GetValue(AIndex: Integer): Integer;
-begin
-  case AIndex of
-    0: Result := FLeft;
-    1: Result := FTop;
-    2: Result := FRight;
-  else
-    Result := FBottom;
-  end;
-end;
-
-function TSCPadding.IsAllStored: Boolean;
-begin
-  Result := FAll <> FDefAll;
-end;
-
-procedure TSCPadding.SetAll(const AValue: Integer);
-begin
-  { 균일값에 음수는 뜻이 없다 — 0 으로 클램프한다. (변별 −1 은 "All 을 따른다"는
-    별개의 뜻이므로 그쪽은 클램프하지 않는다.) }
-  var LNew := AValue;
-  if LNew < 0 then
-  begin
-    LNew := 0;
-  end;
-
-  if FAll <> LNew then
-  begin
-    FAll := LNew;
-    Change(pcRelayout);
-  end;
-end;
-
-procedure TSCPadding.SetValue(AIndex: Integer; AValue: Integer);
-begin
-  if GetValue(AIndex) = AValue then
-  begin
-    Exit;
-  end;
-
-  case AIndex of
-    0: FLeft := AValue;
-    1: FTop := AValue;
-    2: FRight := AValue;
-  else
-    FBottom := AValue;
-  end;
-
-  Change(pcRelayout);
 end;
 
 {$ENDREGION}

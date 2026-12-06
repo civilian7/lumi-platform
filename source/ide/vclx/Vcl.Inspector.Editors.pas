@@ -373,7 +373,6 @@ uses
   Vcl.Menus,
   Vcl.Dialogs,
   Vcl.DialogService,
-  Vcl.CommonDialogs,
   Vcl.Inspector.Dialogs;
 {$ENDREGION}
 

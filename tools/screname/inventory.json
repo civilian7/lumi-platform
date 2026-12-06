@@ -141,7 +141,7 @@
   "name": "TBackstageItems",
   "scUnit": "SCBackstage",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBackstage.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -181,7 +181,7 @@
   "name": "TBarBands",
   "scUnit": "SCBarContainer",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBarContainer.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -221,7 +221,7 @@
   "name": "TBarItems",
   "scUnit": "SCBarBase",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBarBase.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -424,7 +424,7 @@
   "name": "TBreadcrumbItems",
   "scUnit": "SCBreadcrumb",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBreadcrumb.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -533,7 +533,7 @@
   "name": "TButtonEditItems",
   "scUnit": "SCButtonEdit",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCButtonEdit.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -627,7 +627,7 @@
   "name": "TButtonGroupItems",
   "scUnit": "SCButtonGroup",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCButtonGroup.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -683,7 +683,7 @@
   "name": "TCalendarMarks",
   "scUnit": "SCMonthCalendar",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCMonthCalendar.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -765,7 +765,7 @@
   "name": "TCaptionButtonItems",
   "scUnit": "SCCaptionBar",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCCaptionBar.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -1030,7 +1030,7 @@
   "name": "TCommandItems",
   "scUnit": "SCCommandList",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCCommandList.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -2654,7 +2654,7 @@
   "name": "TDropDownItems",
   "scUnit": "SCDropDownButton",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDropDownButton.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3054,7 +3054,7 @@
   "name": "TGanttTasks",
   "scUnit": "SCGantt",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGantt.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3168,7 +3168,7 @@
   "name": "TGaugeRanges",
   "scUnit": "SCGauge",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGauge.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3264,7 +3264,7 @@
   "name": "TGridBands",
   "scUnit": "SCBandGrid",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBandGrid.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3312,7 +3312,7 @@
   "name": "TGridColumns",
   "scUnit": "SCGrid",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGrid.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3424,7 +3424,7 @@
   "name": "TGridMenuItems",
   "scUnit": "SCGrid",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGrid.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3523,7 +3523,7 @@
   "name": "TGridPlacements",
   "scUnit": "SCGridPanel",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGridPanel.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3579,7 +3579,7 @@
   "name": "TGridStyleRules",
   "scUnit": "SCGridStyleRules",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCGridStyleRules.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3795,7 +3795,7 @@
   "name": "TImageCollection",
   "scUnit": "SCImageList",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCImageList.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": "Vcl.ImageCollection",
   "missing": [
    "Images",
@@ -3900,7 +3900,7 @@
   "name": "TItems",
   "scUnit": "SCItems",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCItems.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3932,7 +3932,7 @@
   "name": "TKanbanCards",
   "scUnit": "SCKanban",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCKanban.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3956,7 +3956,7 @@
   "name": "TKanbanColumns",
   "scUnit": "SCKanban",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCKanban.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -3972,7 +3972,7 @@
   "name": "TKanbanLanes",
   "scUnit": "SCKanban",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCKanban.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -4268,7 +4268,7 @@
   "name": "TListColumns",
   "scUnit": "SCDropDownButton",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDropDownButton.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": "Vcl.ComCtrls",
   "missing": [],
   "legacy": [],
@@ -4307,7 +4307,7 @@
   "name": "TListItems",
   "scUnit": "SCListBox",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCListBox.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": "Vcl.ComCtrls",
   "missing": [],
   "legacy": [],
@@ -4326,7 +4326,7 @@
   "name": "TListRows",
   "scUnit": "SCDropDownButton",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDropDownButton.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -4484,7 +4484,7 @@
   "name": "TLogHighlightRules",
   "scUnit": "SCLogHighlighter",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCLogHighlighter.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -4828,7 +4828,7 @@
   "name": "TMenuItems",
   "scUnit": "SCBar",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBar.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -4876,7 +4876,7 @@
   "name": "TMiniSeriesList",
   "scUnit": "SCMiniChart",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCMiniChart.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -5012,7 +5012,7 @@
   "name": "TNavItems",
   "scUnit": "SCNavView",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCNavView.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -5076,7 +5076,7 @@
   "name": "TOrgNodes",
   "scUnit": "SCOrgChart",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCOrgChart.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -5744,7 +5744,7 @@
   "name": "TRibbonGroups",
   "scUnit": "SCRibbon",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCRibbon.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -5760,7 +5760,7 @@
   "name": "TRibbonItems",
   "scUnit": "SCRibbon",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCRibbon.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -5776,7 +5776,7 @@
   "name": "TRibbonTabs",
   "scUnit": "SCRibbon",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCRibbon.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -7265,7 +7265,7 @@
   "name": "TSchedulerEvents",
   "scUnit": "SCScheduler",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCScheduler.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -7281,7 +7281,7 @@
   "name": "TSchedulerResources",
   "scUnit": "SCScheduler",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCScheduler.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -8005,7 +8005,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCOpenDialog",
+  "sc": "TOpenDialog",
   "name": "TOpenDialog",
   "scUnit": "SCDialogs",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDialogs.pas",
@@ -8031,7 +8031,7 @@
   ]
  },
  {
-  "sc": "TSCOwnedCollection",
+  "sc": "TControlOwnedCollection",
   "name": "TOwnedCollection",
   "scUnit": "SCBase",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBase.pas",
@@ -8665,11 +8665,11 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCSaveDialog",
+  "sc": "TSaveDialog",
   "name": "TSaveDialog",
   "scUnit": "SCDialogs",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCDialogs.pas",
-  "parent": "TSCOpenDialog",
+  "parent": "TOpenDialog",
   "delphiUnit": "Vcl.Dialogs",
   "missing": [
    "FileName",
@@ -9278,7 +9278,7 @@
   "name": "TSegmentItems",
   "scUnit": "SCButtons",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCButtons.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -11641,7 +11641,7 @@
   "name": "TToolbarItems",
   "scUnit": "SCPageControl",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCPageControl.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -11673,7 +11673,7 @@
   "name": "TToolSubItems",
   "scUnit": "SCBar",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCBar.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -11835,7 +11835,7 @@
   "name": "TTreeNodes",
   "scUnit": "SCTreeView",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCTreeView.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": "Vcl.ComCtrls",
   "missing": [],
   "legacy": [],
@@ -12066,7 +12066,7 @@
   "name": "TValueItems",
   "scUnit": "SCValueListEditor",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCValueListEditor.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {
@@ -12176,7 +12176,7 @@
   "name": "TVertGridRows",
   "scUnit": "SCVerticalGrid",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCVerticalGrid.pas",
-  "parent": "TSCOwnedCollection",
+  "parent": "TControlOwnedCollection",
   "delphiUnit": null
  },
  {

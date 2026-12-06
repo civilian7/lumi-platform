@@ -29,6 +29,8 @@ type
     function GetCanModify: Boolean;
   protected
     procedure ActiveChanged; override;
+    { a grid drawing its rows moves the data set through them (SCIsScanEcho): not a change of this field's record }
+    procedure DataSetChanged; override;
     procedure EditingChanged; override;
     procedure FocusControl(Field: TFieldRef); override;
     procedure LayoutChanged; override;
@@ -53,6 +55,16 @@ type
   end;
 
 implementation
+
+uses
+  Vcl.DataSetBinding;
+
+procedure TFieldDataLink.DataSetChanged;
+begin
+  if SCIsScanEcho(DataSet) then
+    Exit;
+  inherited;
+end;
 
 procedure TFieldDataLink.SetFieldName(const AValue: string);
 begin

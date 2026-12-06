@@ -141,7 +141,7 @@ type
   end;
 
   /// <summary>차트의 계열 목록.</summary>
-  TMiniSeriesList = class(TSCOwnedCollection)
+  TMiniSeriesList = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TMiniSeries;
     procedure SetItem(AIndex: Integer; AValue: TMiniSeries);

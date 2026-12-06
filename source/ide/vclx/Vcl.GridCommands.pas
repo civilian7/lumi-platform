@@ -201,7 +201,7 @@ uses
   System.IOUtils,
   Vcl.Lang,
   Vcl.TaskDialog,
-  Vcl.CommonDialogs;
+  Vcl.Dialogs;
 {$ENDREGION}
 
 const
@@ -476,7 +476,7 @@ begin
   var LSave := Register(gcSaveLayout,
     procedure
     begin
-      var LDlg := TSCSaveDialog.Create(nil);
+      var LDlg := TSaveDialog.Create(nil);
       try
         LDlg.DefaultExt := 'json';
         LDlg.Filter := SRes(@SGridLayoutFilter);
@@ -501,7 +501,7 @@ begin
   var LLoad := Register(gcLoadLayout,
     procedure
     begin
-      var LDlg := TSCOpenDialog.Create(nil);
+      var LDlg := TOpenDialog.Create(nil);
       try
         LDlg.DefaultExt := 'json';
         LDlg.Filter := SRes(@SGridLayoutFilter);
@@ -850,7 +850,7 @@ begin
 
   var LFileName := '';
 
-  var LDlg := TSCOpenDialog.Create(nil);
+  var LDlg := TOpenDialog.Create(nil);
   try
     LDlg.DefaultExt := 'xlsx';
     LDlg.Filter := SRes(@SGridExportFilterXlsx);
@@ -884,7 +884,7 @@ begin
     Exit;
   end;
 
-  var LDlg := TSCSaveDialog.Create(nil);
+  var LDlg := TSaveDialog.Create(nil);
   try
     case AKind of
       gcExportCsv:

@@ -120,7 +120,7 @@ class function TDialogService.OpenFile(var AFileName: string; const AFilter: str
   const ADefaultExt: string; const ATitle: string; const AInitialDir: string;
   const AFilterIndex: Integer): Boolean;
 begin
-  var LDlg := TSCOpenDialog.Create(nil);
+  var LDlg := TOpenDialog.Create(nil);
   try
     LDlg.Filter := DefaultFilter(AFilter);
     LDlg.DefaultExt := ADefaultExt;
@@ -151,7 +151,7 @@ class function TDialogService.OpenFiles(out AFileNames: TArray<string>;
 begin
   AFileNames := nil;
 
-  var LDlg := TSCOpenDialog.Create(nil);
+  var LDlg := TOpenDialog.Create(nil);
   try
     LDlg.Filter := DefaultFilter(AFilter);
     LDlg.InitialDir := AInitialDir;
@@ -179,7 +179,7 @@ class function TDialogService.SaveFile(var AFileName: string; const AFilter: str
   const ADefaultExt: string; const ATitle: string; const AInitialDir: string;
   const AFilterIndex: Integer): Boolean;
 begin
-  var LDlg := TSCSaveDialog.Create(nil);
+  var LDlg := TSaveDialog.Create(nil);
   try
     LDlg.Filter := DefaultFilter(AFilter);
     LDlg.DefaultExt := ADefaultExt;

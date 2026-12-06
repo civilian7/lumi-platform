@@ -171,7 +171,7 @@ type
   /// <summary>
   ///   조건부 서식 규칙 컬렉션
   /// </summary>
-  TGridStyleRules = class(TSCOwnedCollection)
+  TGridStyleRules = class(TControlOwnedCollection)
   private
     FVersion: Cardinal;
     function  GetItem(AIndex: Integer): TGridStyleRule;

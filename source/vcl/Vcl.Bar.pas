@@ -229,7 +229,7 @@ type
   /// <summary>
   ///   드롭다운 하위 아이템 컬렉션
   /// </summary>
-  TToolSubItems = class(TSCOwnedCollection)
+  TToolSubItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TToolSubItem;
   protected
@@ -1347,7 +1347,7 @@ type
   /// <summary>
   ///   <see cref="TMenuItem"/> 의 컬렉션. 폼 디자이너에서 메뉴를 만들고 편집할 수 있습니다.
   /// </summary>
-  TMenuItems = class(TSCOwnedCollection)
+  TMenuItems = class(TControlOwnedCollection)
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 메뉴 항목 세터들이 이미 <c>Changed(False)</c> 를 부르고 있었는데도

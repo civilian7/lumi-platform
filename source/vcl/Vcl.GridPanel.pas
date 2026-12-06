@@ -63,7 +63,7 @@ type
   /// <summary>
   ///   그리드 열/행 컬렉션.
   /// </summary>
-  TGridBands = class(TSCOwnedCollection)
+  TGridBands = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TGridBand;
     procedure SetItem(AIndex: Integer; AValue: TGridBand);
@@ -273,7 +273,7 @@ type
   end;
 
   /// <summary>셀 배치 항목의 컬렉션.</summary>
-  TGridPlacements = class(TSCOwnedCollection)
+  TGridPlacements = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TGridPlacementItem;
     procedure SetItem(AIndex: Integer; AValue: TGridPlacementItem);

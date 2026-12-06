@@ -155,7 +155,7 @@ type
   end;
 
   /// <summary>캡션바 커스텀 버튼 컬렉션.</summary>
-  TCaptionButtonItems = class(TSCOwnedCollection)
+  TCaptionButtonItems = class(TControlOwnedCollection)
   private
     FOnChange: TNotifyEvent;
     function  GetItem(AIndex: Integer): TCaptionButtonItem;

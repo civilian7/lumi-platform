@@ -39,7 +39,6 @@ uses
   Vcl.ScrollBarRenderer,
   Vcl.Mask,
   Vcl.Memo,
-  System.Persistent,
   Vcl.Printers,
   Vcl.PropertyTypes,
   Vcl.EditTarget,     { IEditTarget }
@@ -1255,7 +1254,7 @@ type
   /// <summary>
   ///   <see cref="TGridColumn"/> 의 컬렉션. 폼 디자이너에서 컬럼을 만들고 편집합니다.
   /// </summary>
-  TGridColumns = class(TSCOwnedCollection)
+  TGridColumns = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TGridColumn;
     procedure SetItem(AIndex: Integer; AValue: TGridColumn);
@@ -1384,7 +1383,7 @@ type
   ///   <see cref="TGridMenuItem"/> 의 컬렉션. 그리드 기본 컨텍스트 메뉴에 <b>덧붙일</b>
   ///   항목을 담습니다.
   /// </summary>
-  TGridMenuItems = class(TSCOwnedCollection)
+  TGridMenuItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TGridMenuItem;
     procedure SetItem(AIndex: Integer; AValue: TGridMenuItem);
@@ -4403,7 +4402,6 @@ implementation
 
 {$REGION 'uses'}
 uses
-  Vcl.CommonDialogs,
 
   System.StrUtils,
   System.JsonDataObjects,
@@ -22421,7 +22419,7 @@ begin
 
   var LCurrent := GetCell(FCol, LDataRow);
 
-  var LDlg := TSCOpenDialog.Create(nil);
+  var LDlg := TOpenDialog.Create(nil);
   try
     LDlg.Filter := SRes(@SGridImageFilter);
     LDlg.Options := LDlg.Options + [ofFileMustExist, ofPathMustExist];

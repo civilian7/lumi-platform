@@ -818,7 +818,7 @@ type
   /// <summary>
   ///   세그먼트 버튼 항목 컬렉션
   /// </summary>
-  TSegmentItems = class(TSCOwnedCollection)
+  TSegmentItems = class(TControlOwnedCollection)
   private
     function GetItem(AIndex: Integer): TSegmentItem;
   protected

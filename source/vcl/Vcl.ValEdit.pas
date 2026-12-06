@@ -98,7 +98,7 @@ type
   end;
 
   /// <summary>값 목록의 행 컬렉션.</summary>
-  TValueItems = class(TSCOwnedCollection)
+  TValueItems = class(TControlOwnedCollection)
   private
     function  GetItem(AIndex: Integer): TValueItem;
     procedure SetItem(AIndex: Integer; AValue: TValueItem);

@@ -1560,7 +1560,13 @@ begin
   ForceDirectories(RuntimeDir);
   for P in All do
   begin
-    CopyFile(PChar(RedistDir + FplName(P)), PChar(RuntimeDir + FplName(P)), False);
+    { a package a running program holds (the IDE open on bin) is not replaced: said, and the build fails - else
+      bin keeps the old library while the build reports ok and a fix seems not to work }
+    if not CopyFile(PChar(RedistDir + FplName(P)), PChar(RuntimeDir + FplName(P)), False) then
+    begin
+      WriteLn(ErrOutput, 'lib: ', RuntimeDir + FplName(P), ' not replaced (in use - close the program running on bin)');
+      Result := False;
+    end;
     if FileExists(RedistDir + ChangeFileExt(FplName(P), '.dbg')) then
       CopyFile(PChar(RedistDir + ChangeFileExt(FplName(P), '.dbg')), PChar(RuntimeDir + ChangeFileExt(FplName(P), '.dbg')), False);
   end;

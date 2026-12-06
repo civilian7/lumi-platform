@@ -182,7 +182,8 @@ const
     '}' + LineEnding +
     'TitleBar { height: 32px; background-color: var(--face); color: var(--text); }' + LineEnding +
     'TitleBar::caption { padding: 12px; font-size: 12px; }' + LineEnding +
-    'CaptionButton { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10px; text-align: center; }' + LineEnding +
+    'CaptionButton { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10px; text-align: center;' +
+      ' transition: background-color 120ms, color 120ms; }' + LineEnding +
     'CaptionButton:hover { background-color: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 8%)); }' + LineEnding +
     'CaptionButton:active { background-color: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%)); }' + LineEnding +
     'CaptionButton.close:hover { background-color: #c42b1c; color: #ffffff; }' + LineEnding +

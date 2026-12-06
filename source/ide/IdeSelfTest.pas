@@ -391,8 +391,9 @@ begin
     Shell.Desktops.LoadDesktop(DeskName);
     var DeskTitled := Shell.TitleDesktop.Caption = DeskName;
     Shell.Desktops.DeleteDesktop(DeskName);
-    Check('desktops: the title bar''s box', DeskTitled and (Shell.TitleDesktop.Caption = PlainCaption(SRes(@SCmdViewDesktopsDefault))),
-      Shell.TitleDesktop.Caption);
+    Check('desktops: the title bar''s box', DeskTitled and (Shell.TitleDesktop.Caption = PlainCaption(SRes(@SCmdViewDesktopsDefault))) and
+      (Shell.TitleDesktop.Top = 0) and (Shell.TitleDesktop.Height = Shell.TitleBar.Height) and (Shell.TitleDesktop.Hint = ''),
+      Shell.TitleDesktop.Caption + ' ' + FloatToStr(Shell.TitleDesktop.Height) + '/' + FloatToStr(Shell.TitleBar.Height));
     Shell.BuildMenu;
     Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.Desktops.SavedDesktops) and
       not FileExists(Shell.Desktops.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));

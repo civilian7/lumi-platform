@@ -113,7 +113,7 @@ type
   end;
 
 /// <summary>
-///   TSCPopupControl이 활성 상태인지 반환합니다.
+///   TPopupControl이 활성 상태인지 반환합니다.
 /// </summary>
 function HasActivePopupControl: Boolean;
 

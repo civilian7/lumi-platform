@@ -169,7 +169,7 @@ var
   ///   미등록이면 평문 메모로 대신한다.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>왜 훅인가</b>: HTML 뷰어(<c>TSCHtmlDocumentViewer</c>)는 <c>FBHtml</c> 에 있는데
+  ///   주의: <b>왜 훅인가</b>: HTML 뷰어(<c>THtmlDocumentViewer</c>)는 <c>FBHtml</c> 에 있는데
   ///   그 패키지가 이미 <c>FBControls.Widgets</c>(이 유닛이 사는 곳)를 <c>requires</c> 한다 —
   ///   여기서 반대로 물면 <b>순환</b>이다. 그래서 계약만 이쪽에 두고
   ///   <c>Vcl.ExceptionDialog.Html</c>(FBHtml)이 등록한다.

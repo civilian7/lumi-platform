@@ -380,7 +380,7 @@ begin
   // ReadOnly 의 의미는 "값을 바꿀 수 없다" 뿐이다. 클래스/집합 컨테이너 행이라는 이유로
   // ReadOnly 를 켜면 '...' 버튼(다이얼로그) 경로까지 함께 막힌다(Font/Lines/Picture).
   // 컨테이너 행에 인플레이스 편집기가 열리지 않는 것은 에디터의 GetEditKind = iekNone 이
-  // 이미 보장한다(TClassInspectorEditor·TSCFont/Strings/GraphicInspectorEditor).
+  // 이미 보장한다(TClassInspectorEditor·TFont/Strings/GraphicInspectorEditor).
   // 쓰기 가능해도 어트리뷰트로 읽기 전용을 강제할 수 있다(파생값, 편집 경로가 없는 값 등).
   Result.ReadOnly := (not AProp.IsWritable) or SCInspectorIsReadOnly(AProp);
 

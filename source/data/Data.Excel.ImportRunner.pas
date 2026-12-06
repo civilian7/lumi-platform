@@ -32,12 +32,12 @@ type
   TExcelImportRunner = class
   private
     class function  BuildCreateTableSQL(const ATable: TInferredTable; ADialect: ISQLDialect): string; static;
-    class procedure InsertSheetData(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const ATable: TInferredTable; const AOnProgress: TExcelImportProgress; ATableIdx, ATableTotal: Integer; out ARowsInserted: Int64); static;
+    class procedure InsertSheetData(AProvider: IDatabaseProvider; ABook: HXlsxBook; const ATable: TInferredTable; const AOnProgress: TExcelImportProgress; ATableIdx, ATableTotal: Integer; out ARowsInserted: Int64); static;
     class function  MapType(const ADbType: string; AMaxLen: Integer; const ADialectName: string): string; static;
     class function  ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
   public
     /// <summary>계획의 테이블을 한 트랜잭션에서 만들고 행을 채운 뒤 FK 를 붙인다. 실패하면 롤백하고 Error 를 채운다.</summary>
-    class function Run(AProvider: ISCDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress = nil): TExcelImportResult; static;
+    class function Run(AProvider: IDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress = nil): TExcelImportResult; static;
   end;
 
 implementation
@@ -205,7 +205,7 @@ begin
 end;
 
 class procedure TExcelImportRunner.InsertSheetData(
-  AProvider: ISCDatabaseProvider; ABook: HXlsxBook;
+  AProvider: IDatabaseProvider; ABook: HXlsxBook;
   const ATable: TInferredTable;
   const AOnProgress: TExcelImportProgress;
   ATableIdx, ATableTotal: Integer;
@@ -420,7 +420,7 @@ begin
   end;
 end;
 
-class function TExcelImportRunner.Run(AProvider: ISCDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress): TExcelImportResult;
+class function TExcelImportRunner.Run(AProvider: IDatabaseProvider; const APlan: TImportPlan; const AOnProgress: TExcelImportProgress): TExcelImportResult;
 var
   LBook: HXlsxBook;
   LCreateSql: string;

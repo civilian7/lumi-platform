@@ -736,7 +736,7 @@ type
     /// <remarks>
     ///   주의: <b>전역과 이 인스턴스를 둘 다 갱신한다</b> — 전역만 고치면 이미 떠 있는 웹뷰가
     ///   옛 테마색을 들고 있어, 페이지를 다시 열 때 그 색이 한 번 번쩍인다
-    ///   (선례: <c>TSCWebBrowser.ThemeChanged</c>).
+    ///   (선례: <c>TWebBrowser.ThemeChanged</c>).
     /// </remarks>
     procedure ThemeChanged; override;
   public
@@ -1046,7 +1046,7 @@ type
     ///   브라우저 인자는 환경마다 한 번 정해지고 프로세스가 끝날 때까지 바뀌지 않는다.
     ///   <para>주의: 꺼진 상태에서는 이 앱의 <b>모든</b> 웹뷰 페이지가 교차 출처 제한 없이 돈다.
     ///   외부 사이트를 띄우는 앱은 켠다. 우리 페이지가 꺼진 상태에 기대고 있어 켤 수 없으면,
-    ///   외부 사이트를 띄우는 웹뷰만 따로 <c>TSCWebBrowser.Isolated</c>(=<c>WebView_CreateIsolated</c>,
+    ///   외부 사이트를 띄우는 웹뷰만 따로 <c>TWebBrowser.Isolated</c>(=<c>WebView_CreateIsolated</c>,
     ///   제한이 켜진 별도 환경)로 만든다.</para>
     ///   <para>주의: 같은 사용자 데이터 폴더를 쓰는 앱끼리 값이 다르면 나중 앱의 환경 생성이
     ///   실패한다 — 값을 바꾸는 앱은 <see cref="UserDataFolder"/> 도 따로 둔다.</para>
@@ -1337,7 +1337,7 @@ type
 /// </returns>
 /// <remarks>
 ///   주의: <see cref="TWebView"/> 는 이것을 스스로 건다. DLL 을 직접 부르는 호스트
-///   (<c>TSCWebBrowser</c>)가 같은 모양을 쓰도록 공개한다 — 두 벌이 되면 한쪽만 고쳐진다.
+///   (<c>TWebBrowser</c>)가 같은 모양을 쓰도록 공개한다 — 두 벌이 되면 한쪽만 고쳐진다.
 ///   주의: <b>테마가 바뀌면 다시 만들어야 한다</b>(색이 값으로 박힌다).
 /// </remarks>
 function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TWebViewColorScheme;

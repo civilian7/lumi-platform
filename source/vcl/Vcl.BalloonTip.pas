@@ -128,7 +128,7 @@ uses
 {$ENDREGION}
 
 const
-  BALLOON_CLASS = 'TSCBalloonTipWindow';
+  BALLOON_CLASS = 'TBalloonTipWindow';
   TIMER_AUTOCLOSE = 1;  // 자동 닫힘 타이머 ID
 
   PAD_X = 16;           // 본문 좌우 안쪽 여백

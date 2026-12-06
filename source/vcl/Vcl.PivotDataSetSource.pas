@@ -25,15 +25,15 @@ type
   ///   <c>TDataSet</c> 의 내용을 자체 버퍼로 한 번 복사해 랜덤 액세스를 제공한다.
   ///   데이터셋 커서를 계속 붙들지 않으므로 복사 이후 원본이 닫히거나 이동해도 안전하다.
   /// </summary>
-  TPivotDataSetSource = class(TInterfacedObject, ISCPivotDataSource)
+  TPivotDataSetSource = class(TInterfacedObject, IPivotDataSource)
   private
-    FFields: TArray<TSCPivotSourceField>;
+    FFields: TArray<TPivotSourceField>;
     FRows: TList<TArray<Variant>>;
     procedure LoadFrom(ADataSet: TDataSet);
   public
     /// <summary>데이터셋 내용을 복사한다. 닫혀 있으면 예외.</summary>
     /// <param name="ADataSet">복사할 데이터셋</param>
-    /// <exception cref="ESCPivotError">데이터셋이 nil 이거나 닫혀 있을 때 발생</exception>
+    /// <exception cref="EPivotError">데이터셋이 nil 이거나 닫혀 있을 때 발생</exception>
     constructor Create(ADataSet: TDataSet);
     destructor Destroy; override;
     /// <summary>필드 수.</summary>
@@ -41,7 +41,7 @@ type
     /// <summary>인덱스로 필드 정보를 얻는다. 범위를 벗어나면 빈 레코드를 돌려준다.</summary>
     /// <param name="AIndex">필드 인덱스</param>
     /// <returns>필드 정보. 범위 밖이면 기본값(빈) 레코드</returns>
-    function  Field(AIndex: Integer): TSCPivotSourceField;
+    function  Field(AIndex: Integer): TPivotSourceField;
     /// <summary>이름으로 필드 인덱스를 찾는다(대소문자 무시). 없으면 -1.</summary>
     /// <param name="AName">찾을 필드 이름</param>
     /// <returns>필드 인덱스. 없으면 -1</returns>
@@ -62,8 +62,8 @@ uses
   Vcl.Lang;   { SRes — 등록된 resourcestring 의 현재 언어 값 }
 {$ENDREGION}
 
-// TFieldType → TSCPivotFieldKind. 매핑되지 않는 타입은 텍스트로 다룬다.
-function KindOfFieldType(AType: TFieldType): TSCPivotFieldKind;
+// TFieldType → TPivotFieldKind. 매핑되지 않는 타입은 텍스트로 다룬다.
+function KindOfFieldType(AType: TFieldType): TPivotFieldKind;
 begin
   case AType of
     { 주의: ftFMTBcd 는 숫자로 다룬다 — 드라이버가 Currency(소수 4자리·약 92경)에 안 들어가는 값에 고르는
@@ -97,7 +97,7 @@ begin
 end;
 
 // 행 하나에 담을 값. 메모는 글로, 날짜 계열은 TDateTime 으로 맞춘다.
-function FieldValueOf(AField: TField; AKind: TSCPivotFieldKind): Variant;
+function FieldValueOf(AField: TField; AKind: TPivotFieldKind): Variant;
 begin
   if IsExcludedField(AField) or AField.IsNull then
   begin
@@ -126,12 +126,12 @@ begin
 
   if not Assigned(ADataSet) then
   begin
-    raise ESCPivotError.Create(SRes(@SPivotSourceNoDataSet));
+    raise EPivotError.Create(SRes(@SPivotSourceNoDataSet));
   end;
 
   if not ADataSet.Active then
   begin
-    raise ESCPivotError.Create(SRes(@SPivotSourceClosed));
+    raise EPivotError.Create(SRes(@SPivotSourceClosed));
   end;
 
   FRows := TList<TArray<Variant>>.Create;
@@ -145,11 +145,11 @@ begin
   inherited Destroy;
 end;
 
-function TPivotDataSetSource.Field(AIndex: Integer): TSCPivotSourceField;
+function TPivotDataSetSource.Field(AIndex: Integer): TPivotSourceField;
 begin
   if (AIndex < 0) or (AIndex >= Length(FFields)) then
   begin
-    Result := Default(TSCPivotSourceField);
+    Result := Default(TPivotSourceField);
     Exit;
   end;
 

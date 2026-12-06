@@ -2676,7 +2676,7 @@ type
     function  CanCheckRow(ACol, ADataRow: Integer): Boolean;
     function IndicatorOffset: Integer;
     procedure ShowFilterPopup(ACol: Integer; const AScreenPt: TPoint);
-    { 스크롤 상태 접근 — 서브클래스(TSCDataGrid 등)에서 NavBar 수평 스크롤에 사용 }
+    { 스크롤 상태 접근 — 서브클래스(TDataGrid 등)에서 NavBar 수평 스크롤에 사용 }
     function GetScrollLeft: Integer;
     procedure SetScrollLeftValue(AValue: Integer);
     function GetScrollDragging: Boolean;
@@ -5778,7 +5778,7 @@ begin
   var LCombo := TGridComboInplaceEdit.Create(Self);
   Wire(LCombo);
   LCombo.SelectionOnly := False;
-  LCombo.AutoFilter := False;   // 셀 기존값으로 드롭다운이 자동 필터링되면 전체 목록을 못 봄(구 TSCGridCombo 동작 복원)
+  LCombo.AutoFilter := False;   // 셀 기존값으로 드롭다운이 자동 필터링되면 전체 목록을 못 봄(구 TGridCombo 동작 복원)
   FInplaceEditors[ekCombo] := LCombo;
 
   { 드롭다운(선택 전용) }

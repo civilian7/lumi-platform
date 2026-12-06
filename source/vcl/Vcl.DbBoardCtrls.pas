@@ -3078,7 +3078,7 @@ begin
     Exit;
   end;
 
-  var LSource: ISCPivotDataSource := nil;
+  var LSource: IPivotDataSource := nil;
   if LActive then
   begin
     FReading := True;

@@ -6,7 +6,7 @@
   TextEditor.SCCodeEditor — TCodeEditor
   ============================================
   TTextEditor 기반의 SCEditor 코어 API 네이티브 구현.
-  Monaco(SCEditor)의 TSCCustomEditor editor-core 를 네이티브로 대체함을 증명한다.
+  Monaco(SCEditor)의 TCustomEditor editor-core 를 네이티브로 대체함을 증명한다.
 
   좌표 매핑 규칙 (중요)
   ---------------------
@@ -295,7 +295,7 @@ type
   // =========================================================================
   /// <summary>
   ///   TTextEditor を基盤とした SCEditor コア API 네이티브 구현.
-  ///   Monaco(TSCCustomEditor) の editor-core drop-in 대체를 목적으로 한다.
+  ///   Monaco(TCustomEditor) の editor-core drop-in 대체를 목적으로 한다.
   /// </summary>
   // IThemeObserver 는 TCustomControl(TCustomTextEditor 의 조상)이 이미 구현하고 있어
   // 여기서 다시 나열하지 않는다 — ThemeChanged 는 override 로 재정의한다.

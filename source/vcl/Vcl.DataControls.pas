@@ -258,7 +258,7 @@ type
   ///   필드 값을 읽기 전용으로 표시하는 라벨. VCL <c>TDBText</c> 에 대응합니다.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>이름이 <c>TSCDbLabel</c> 이 아닌 이유</b> — 이 유닛의 DB 컨트롤은 조상 이름이 아니라
+  ///   주의: <b>이름이 <c>TDbLabel</c> 이 아닌 이유</b> — 이 유닛의 DB 컨트롤은 조상 이름이 아니라
   ///   <b>VCL DB 컨트롤과의 1:1 대응</b>으로 이름을 정한다(<c>TDBEdit</c>→<c>TDbEdit</c>,
   ///   <c>TDBMemo</c>→<c>TDbMemo</c> …). VCL 이 <c>TLabel</c> 의 DB 판을 <c>TDBLabel</c> 이
   ///   아니라 <c>TDBText</c> 로 지었기 때문에 여기서도 <c>Text</c> 다.

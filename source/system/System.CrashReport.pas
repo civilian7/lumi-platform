@@ -4372,8 +4372,8 @@ begin
 
   { ExceptProc 훅은 SCExceptionRouter가, Application.OnException 훅은 (VCL 앱이면)
     FBCrash.Vcl의 SCExceptionRouterVcl이 각각 담당. 순환 참조 회피를 위해 여기선
-    호출하지 않고 dpr에서 명시적으로 TSCExceptionRouter.FullInstall(및 필요 시
-    TSCExceptionRouterVcl.Install) 호출. }
+    호출하지 않고 dpr에서 명시적으로 TExceptionRouter.FullInstall(및 필요 시
+    TExceptionRouterVcl.Install) 호출. }
 end;
 
 class procedure TCrashReport.Install;

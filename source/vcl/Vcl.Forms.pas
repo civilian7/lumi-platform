@@ -63,7 +63,7 @@ type
   /// <summary>
   ///   프레임리스 커스텀 폼 베이스. DWM 통합, 테마를 제공합니다.
   ///   캡션바/frameless 인프라는 TFramelessForm 이 담당합니다.
-  ///   직접 인스턴스화하지 말고 TForm 또는 TSCDialog를 사용하세요.
+  ///   직접 인스턴스화하지 말고 TForm 또는 TDialog를 사용하세요.
   /// </summary>
   TCustomForm = class(TWinForm, ILanguage, IThemeObserver, ILinkable, IStyleScope,
     IUIAAutomationId, ICommandScope, IDensityScope, IVoiceTarget)
@@ -432,8 +432,8 @@ type
     /// <returns>반영했으면 True.</returns>
     /// <remarks>
     ///   기본 구현은 이 폼에 얹힌 <b>음성 처리기</b>(<c>IVoiceTarget</c> 를 구현한 자식
-    ///   컴포넌트, 예: <c>TSCFormAgent</c>)를 찾아 넘긴다. 없으면 <c>False</c> 다.
-    ///   <para>주의: <b>여기서 <c>TSCFormAgent</c> 를 직접 부르지 않는다.</b> 그것은 <c>FBAgent</c>
+    ///   컴포넌트, 예: <c>TFormAgent</c>)를 찾아 넘긴다. 없으면 <c>False</c> 다.
+    ///   <para>주의: <b>여기서 <c>TFormAgent</c> 를 직접 부르지 않는다.</b> 그것은 <c>FBAgent</c>
     ///   패키지에 있고 이 유닛은 <c>FBControls</c> 다 — 이름으로 알면 <b>의존이 뒤집힌다</b>
     ///   (컨트롤을 쓰는 모든 앱이 AI 를 끌고 다니게 된다). 인터페이스로만 찾는다.</para>
     /// </remarks>
@@ -1913,13 +1913,13 @@ var
 begin
   Result := False;
 
-  { 주의: 이름이 아니라 <b>인터페이스로</b> 찾는다. TSCFormAgent 는 FBAgent 에 있고 이 유닛은
+  { 주의: 이름이 아니라 <b>인터페이스로</b> 찾는다. TFormAgent 는 FBAgent 에 있고 이 유닛은
     FBControls 다 — 이름으로 알면 컨트롤을 쓰는 모든 앱이 AI 를 끌고 다니게 된다.
 
-    주의: <b>TSCFormAgent 는 여기 걸리지 않는다</b>. 이 자리가 받는 것은
+    주의: <b>TFormAgent 는 여기 걸리지 않는다</b>. 이 자리가 받는 것은
     <b>받아쓴 글</b>이고 그쪽이 받는 것은 <b>JSON</b> 이다 — 글을 JSON 으로 바꾸는 것은
     AI 의 일이라 FBAgent 가 하지 않는다(그 계층은 AI 를 모른다).
-    폼 채우기 연동인지는 <c>TSCFormAgent.Find(폼)</c> 으로 판정한다.
+    폼 채우기 연동인지는 <c>TFormAgent.Find(폼)</c> 으로 판정한다.
     여기서 False 가 나오는 것은 「이 화면은 받아쓴 글을 그대로 다룰 수 없다」는 뜻이고,
     그것이 정직한 답이다 — 부르는 쪽이 사용자에게 되물을 수 있다. }
   for var I := 0 to ComponentCount - 1 do

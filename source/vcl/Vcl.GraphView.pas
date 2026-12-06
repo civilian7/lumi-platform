@@ -374,7 +374,7 @@ type
     /// <summary>점 이름을 언제 보일지 — <c>glAuto</c> 는 충분히 확대했거나 강조 중인 점만.</summary>
     property ShowLabels: TGraphLabels read FShowLabels write SetShowLabels default glAuto;
     /// <summary>오른쪽 가장자리에 떠 있는 확대 막대(확대·슬라이더·축소·창에 맞춤·실제 크기)를 보일지.</summary>
-    /// <remarks>ERD 뷰어(<c>TSCErdViewer</c>)와 같은 모양·같은 자리다 — 두 화면을 오가도 손이 같은 곳으로 간다.</remarks>
+    /// <remarks>ERD 뷰어(<c>TErdViewer</c>)와 같은 모양·같은 자리다 — 두 화면을 오가도 손이 같은 곳으로 간다.</remarks>
     property ShowZoomBar: Boolean read FShowZoomBar write SetShowZoomBar default True;
     /// <summary>점을 눌렀다(끌지 않고 뗐다). 키보드 Enter 도 같다.</summary>
     property OnNodeClick: TGraphNodeEvent read FOnNodeClick write FOnNodeClick;

@@ -57,7 +57,7 @@ type
   /// </summary>
   /// <remarks>
   ///   문서 전체가 아니라 <b>한 줄~몇 줄짜리 조각</b>(굵게·색·링크 정도)을 대상으로 한다.
-  ///   스크롤·선택이 필요한 본문은 <c>TSCHtmlDocumentViewer</c> 를 직접 쓴다.
+  ///   스크롤·선택이 필요한 본문은 <c>THtmlDocumentViewer</c> 를 직접 쓴다.
   /// </remarks>
   IRichTextRenderer = interface
     ['{2C7F1A64-8E3D-4B90-9F51-6A0D7C3E1B22}']

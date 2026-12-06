@@ -221,11 +221,11 @@ type
       (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
     FAlive: IAliveToken;
     FActive: Boolean;
-    FBtnClose: TSCCaptionButton;
-    FBtnMaximize: TSCCaptionButton;
-    FBtnMenu: TSCCaptionButton;
-    FBtnMinimize: TSCCaptionButton;
-    FCustomButtons: TList<TSCCaptionButton>;
+    FBtnClose: TCaptionBarButton;
+    FBtnMaximize: TCaptionBarButton;
+    FBtnMenu: TCaptionBarButton;
+    FBtnMinimize: TCaptionBarButton;
+    FCustomButtons: TList<TCaptionBarButton>;
     FHostButtons: TCaptionButtonItems;
     FImagesLink: TImageListLink;
     FLastClickPos: TPoint;
@@ -268,7 +268,7 @@ type
     procedure ThemeChanged; override;
 
     // IAccessibleControl — 캡션 바(시스템/커스텀 버튼 컨테이너)를 UIA TitleBar 로 노출.
-    // 시스템/커스텀 버튼(FBtnMenu/FBtnMinimize/... 및 FCustomButtons)은 자체 HWND TSCCaptionButton
+    // 시스템/커스텀 버튼(FBtnMenu/FBtnMinimize/... 및 FCustomButtons)은 자체 HWND TCaptionBarButton
     // 컨트롤이라 개별 UIA 요소로 자동 노출된다. 직접 렌더되는 호스트 버튼(FHostButtons) 항목의
     // UIA 노출은 백로그.
     function  UIARole: TUIARole;
@@ -311,7 +311,7 @@ type
     /// <returns>
     ///   생성된 버튼
     /// </returns>
-    function AddButton(AKind: TSCCaptionButtonKind; AWidth: Integer = 36): TSCCaptionButton;
+    function AddButton(AKind: TCaptionBarButtonKind; AWidth: Integer = 36): TCaptionBarButton;
     /// <summary>
     ///   지정 좌표에 해당하는 호스트 커스텀 버튼 항목을 반환합니다. 없으면 nil.
     /// </summary>
@@ -332,13 +332,13 @@ type
     /// </summary>
     property Active: Boolean read FActive write SetActive;
     /// <summary>폼을 닫는 오른쪽 끝 단추.</summary>
-    property BtnClose: TSCCaptionButton read FBtnClose;
+    property BtnClose: TCaptionBarButton read FBtnClose;
     /// <summary>폼을 최대화하거나 이전 크기로 복원하는 단추.</summary>
-    property BtnMaximize: TSCCaptionButton read FBtnMaximize;
+    property BtnMaximize: TCaptionBarButton read FBtnMaximize;
     /// <summary>왼쪽 끝 앱 아이콘 단추. 메뉴가 연결되면 햄버거 아이콘을 표시하고 클릭 시 팝업을 연다.</summary>
-    property BtnMenu: TSCCaptionButton read FBtnMenu;
+    property BtnMenu: TCaptionBarButton read FBtnMenu;
     /// <summary>폼을 최소화하는 단추.</summary>
-    property BtnMinimize: TSCCaptionButton read FBtnMinimize;
+    property BtnMinimize: TCaptionBarButton read FBtnMinimize;
     /// <summary>
     ///   폼 소유 호스트 커스텀 버튼 컬렉션 참조. LayoutButtons 시 FRect 계산.
     /// </summary>
@@ -672,25 +672,25 @@ begin
   Width := 300;
 
   FImagesLink := TImageListLink.Create(Self);
-  FCustomButtons := TList<TSCCaptionButton>.Create;
+  FCustomButtons := TList<TCaptionBarButton>.Create;
 
   { 왼쪽 고정 버튼 — 기본은 <b>앱 아이콘</b>이다. 메뉴가 붙어 있지도 않은 폼에 누를 것이
     없는 햄버거가 뜨면 안 된다. MenuPopup 을 지정하면 그때 햄버거로 바뀐다(SetMenuPopup). }
-  FBtnMenu := TSCCaptionButton.Create(Self);
+  FBtnMenu := TCaptionBarButton.Create(Self);
   FBtnMenu.Parent := Self;
   FBtnMenu.SetBounds(0, 0, Sc(MENU_BTN_W_96), Height);
   FBtnMenu.Kind := cbkAppIcon;
 
   { 시스템 버튼 (오른쪽, 수동 배치) }
-  FBtnMinimize := TSCCaptionButton.Create(Self);
+  FBtnMinimize := TCaptionBarButton.Create(Self);
   FBtnMinimize.Parent := Self;
   FBtnMinimize.Kind := cbkMinimize;
 
-  FBtnMaximize := TSCCaptionButton.Create(Self);
+  FBtnMaximize := TCaptionBarButton.Create(Self);
   FBtnMaximize.Parent := Self;
   FBtnMaximize.Kind := cbkMaximize;
 
-  FBtnClose := TSCCaptionButton.Create(Self);
+  FBtnClose := TCaptionBarButton.Create(Self);
   FBtnClose.Parent := Self;
   FBtnClose.Kind := cbkClose;
 
@@ -774,9 +774,9 @@ begin
   end;
 end;
 
-function TCaptionBar.AddButton(AKind: TSCCaptionButtonKind; AWidth: Integer): TSCCaptionButton;
+function TCaptionBar.AddButton(AKind: TCaptionBarButtonKind; AWidth: Integer): TCaptionBarButton;
 begin
-  Result := TSCCaptionButton.Create(Self);
+  Result := TCaptionBarButton.Create(Self);
   Result.Parent := Self;
   Result.Kind := AKind;
   Result.Width := AWidth;
@@ -1481,8 +1481,8 @@ begin
 
     for var I := 0 to ControlCount - 1 do
     begin
-      if Controls[I] is TSCCaptionButton then
-        TSCCaptionButton(Controls[I]).Inactive := not AValue;
+      if Controls[I] is TCaptionBarButton then
+        TCaptionBarButton(Controls[I]).Inactive := not AValue;
       Controls[I].Invalidate;
     end;
 

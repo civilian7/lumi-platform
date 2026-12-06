@@ -3,9 +3,9 @@
 /// </summary>
 /// <remarks>
 ///   주의: 왜 따로 두는가 — 런타임 패키지(dcc64 37.0)에서 제네릭 클래스의
-///   <c>class var</c>(<c>TSCContextHolder&lt;T&gt;.FInstance</c> 같은 것)는 <b>그 특수화를 쓰는
+///   <c>class var</c>(<c>TContextHolder&lt;T&gt;.FInstance</c> 같은 것)는 <b>그 특수화를 쓰는
 ///   모듈마다 따로</b> 생긴다. exe 가 등록한 값을 업무 BPL 이 보지 못하고, 공용 패키지
-///   interface 에 별칭(<c>TFooHolder = TSCContextHolder&lt;IFoo&gt;</c>)을 선언해도 같다.
+///   interface 에 별칭(<c>TFooHolder = TContextHolder&lt;IFoo&gt;</c>)을 선언해도 같다.
 ///   여기는 저장소가 <b>제네릭이 아닌 클래스</b>의 class var 이고 이 유닛이 FBCore 에 들어
 ///   있으므로 프로세스에 하나뿐이다. 제네릭은 편의 메서드(<c>Get&lt;T&gt;</c>)에만 쓰고,
 ///   그것들은 GUID 로 바꿔 이 하나뿐인 저장소를 본다.

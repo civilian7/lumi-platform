@@ -7,7 +7,7 @@
 ///   한다. 실제로 이 유닛은 FBCore 소속이라 <c>dbrtl</c>/<c>vcldb</c> 를 아예 못 본다 —
 ///   컴파일이 곧 증명이다.
 ///
-///   <para>주의: <c>TSCJsonDataSet</c>(JSON → TDataSet 어댑터)과 목적이 다르다. 그쪽은 JSON 을
+///   <para>주의: <c>TJsonDataSet</c>(JSON → TDataSet 어댑터)과 목적이 다르다. 그쪽은 JSON 을
 ///   <b>데이터셋인 척</b> 만들어 모든 기존 코드가 쓰게 한다(범용성). 이쪽은 중간 변환 없이
 ///   <b>DOM 을 그대로</b> 읽는다(가벼움). 둘은 대체 관계가 아니라 선택지다.</para>
 ///

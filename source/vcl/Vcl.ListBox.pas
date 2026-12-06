@@ -586,7 +586,7 @@ type
     ///   주의: <c>UIAElements</c> 와 달리 <b>화면 밖 항목도 낸다</b>. 그쪽은 성능 때문에
     ///   뷰포트에 걸친 것만 담는 관례라, 그대로 도구 스키마에 쓰면 <b>스크롤 위치에 따라
     ///   선택지가 달라진다</b>.
-    ///   주의: 조상(<c>TSCBase</c>)이 public 이라 여기서도 public 이다 — 파생이 가시성을 낮추면
+    ///   주의: 조상(<c>TBase</c>)이 public 이라 여기서도 public 이다 — 파생이 가시성을 낮추면
     ///   실제로 가려지지도 않으면서 읽는 사람만 헷갈린다(H2269). 형제 <c>TComboBox</c> 도 같다.
     /// </remarks>
     function  AgentOptions: TArray<string>; override;

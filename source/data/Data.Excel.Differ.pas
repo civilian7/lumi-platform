@@ -57,12 +57,12 @@ type
   private
     const MAX_SAMPLE = 10;  // 미리보기 PK 샘플 개수
     class function ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
-    class procedure DiffSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; out ASheetDiff: TSheetDiff); static;
+    class procedure DiffSheet(AProvider: IDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; out ASheetDiff: TSheetDiff); static;
   public
     /// <summary>
     ///   매니페스트 + XLSX 파일로 diff 분석.
     /// </summary>
-    class function Diff(AProvider: ISCDatabaseProvider; const AEntry: TManifestEntry): TWorkbookDiff; static;
+    class function Diff(AProvider: IDatabaseProvider; const AEntry: TManifestEntry): TWorkbookDiff; static;
   end;
 
 implementation
@@ -122,7 +122,7 @@ begin
     Result := '';
 end;
 
-class procedure TExcelDiffer.DiffSheet(AProvider: ISCDatabaseProvider;
+class procedure TExcelDiffer.DiffSheet(AProvider: IDatabaseProvider;
   ABook: HXlsxBook; const AManTable: TManifestTable;
   out ASheetDiff: TSheetDiff);
 var
@@ -301,7 +301,7 @@ begin
   end;
 end;
 
-class function TExcelDiffer.Diff(AProvider: ISCDatabaseProvider;
+class function TExcelDiffer.Diff(AProvider: IDatabaseProvider;
   const AEntry: TManifestEntry): TWorkbookDiff;
 var
   LBook: HXlsxBook;

@@ -22,7 +22,7 @@ type
     ///   활성 DB → TDbTemplate 변환. 사용자가 이름/설명 수정 가능하도록
     ///   기본값만 채움.
     /// </summary>
-    class function Extract(AProvider: ISCDatabaseProvider;
+    class function Extract(AProvider: IDatabaseProvider;
       const ATemplateName, ADescription: string): TDbTemplate; static;
   end;
 
@@ -36,11 +36,11 @@ uses
 { TDbSchemaExtractor }
 
 {$REGION 'TDbSchemaExtractor'}
-class function TDbSchemaExtractor.Extract(AProvider: ISCDatabaseProvider;
+class function TDbSchemaExtractor.Extract(AProvider: IDatabaseProvider;
   const ATemplateName, ADescription: string): TDbTemplate;
 var
-  LTables: TArray<TSCNavTableInfo>;
-  LCols: TArray<TSCNavColumnInfo>;
+  LTables: TArray<TNavTableInfo>;
+  LCols: TArray<TNavColumnInfo>;
   LTblList: TList<TDbTplTable>;
   LColList: TList<TDbTplColumn>;
   LTbl: TDbTplTable;

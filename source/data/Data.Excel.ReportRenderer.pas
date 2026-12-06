@@ -51,7 +51,7 @@ type
     /// <summary>
     ///   SQL 실행 + 템플릿 렌더링.
     /// </summary>
-    class function Render(AProvider: ISCDatabaseProvider; const ATemplate: TReportTemplate; const AParamValues: TDictionary<string, string>): TReportResult; static;
+    class function Render(AProvider: IDatabaseProvider; const ATemplate: TReportTemplate; const AParamValues: TDictionary<string, string>): TReportResult; static;
     /// <summary>
     ///   스냅샷 데이터로 렌더 (SQL 미실행). .rpx 매개변수 변경 시 재렌더에 사용.
     /// </summary>
@@ -1267,12 +1267,12 @@ begin
   end;
 end;
 
-class function TReportRenderer.Render(AProvider: ISCDatabaseProvider;
+class function TReportRenderer.Render(AProvider: IDatabaseProvider;
   const ATemplate: TReportTemplate;
   const AParamValues: TDictionary<string, string>): TReportResult;
 var
   LSql: string;
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LColNames: TArray<string>;
   LRows: TList<TArray<string>>;
   LAuxResults: TArray<TAuxResultRec>;
@@ -1376,7 +1376,7 @@ begin
           Continue;
         end;
 
-        var LAuxRes: TSCQueryResult;
+        var LAuxRes: TQueryResult;
         try
           LAuxRes := AProvider.Connection.QueryResult(ApplyParams(Q.Sql));
         except

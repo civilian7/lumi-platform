@@ -4772,7 +4772,7 @@ begin
     Invalidate;
   end;
 
-  { 마지막 탭이었으면 WebView2 보호 플래그 설정 (TSCWorkspaceQueryTab에서 사용) }
+  { 마지막 탭이었으면 WebView2 보호 플래그 설정 (TWorkspaceQueryTab에서 사용) }
   if FTabs.Count = 0 then
     LTab.Tag := 1;
 

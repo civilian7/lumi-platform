@@ -30,7 +30,7 @@ type
   /// <summary>
   ///   캡션 버튼 종류
   /// </summary>
-  TSCCaptionButtonKind = (
+  TCaptionBarButtonKind = (
     cbkMinimize,   /// 최소화
     cbkMaximize,   /// 최대화/복원
     cbkClose,      /// 닫기
@@ -43,7 +43,7 @@ type
   /// <summary>
   ///   캡션바 버튼. SVG 아이콘 또는 커스텀 드로잉을 지원합니다.
   /// </summary>
-  TSCCaptionButton = class(TCustomControl, IAccessibleControl)
+  TCaptionBarButton = class(TCustomControl, IAccessibleControl)
   private
     FAppIconBmp: ID2D1Bitmap;
     FAppIconHandle: HICON;
@@ -54,7 +54,7 @@ type
     FDropdown: Boolean;
     FHover: Boolean;
     FInactive: Boolean;
-    FKind: TSCCaptionButtonKind;
+    FKind: TCaptionBarButtonKind;
     FLastDeviceGen: Cardinal;
     FMouseDownPos: TPoint;
     FPressed: Boolean;
@@ -70,7 +70,7 @@ type
     function  GetEffectiveIcon: string;
     function  GetHoverColor: TColor;
     function  GetIconColor: TColor;
-    procedure SetKind(AValue: TSCCaptionButtonKind);
+    procedure SetKind(AValue: TCaptionBarButtonKind);
     procedure SetSvgIcon(const AValue: string);
   protected
     procedure CMMouseEnter(var AMessage: TMessage); message CM_MOUSEENTER;
@@ -123,7 +123,7 @@ type
     /// <summary>
     ///   버튼 종류. 내장 아이콘과 호버 색상이 자동 결정됩니다.
     /// </summary>
-    property Kind: TSCCaptionButtonKind read FKind write SetKind;
+    property Kind: TCaptionBarButtonKind read FKind write SetKind;
     /// <summary>
     ///   SVG 아이콘 레지스트리 이름. 비어있으면 내장 드로잉을 사용합니다.
     /// </summary>
@@ -148,9 +148,9 @@ const
   CLR_BTN_HOVER_DARK   = $3E3E3E;
   CLR_BTN_HOVER_LIGHT  = $D8D8D8;
 
-{$REGION 'TSCCaptionButton'}
+{$REGION 'TCaptionBarButton'}
 
-procedure TSCCaptionButton.CMTextChanged(var AMsg: TMessage);
+procedure TCaptionBarButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -160,7 +160,7 @@ begin
   Invalidate;
 end;
 
-constructor TSCCaptionButton.Create(AOwner: TComponent);
+constructor TCaptionBarButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -174,7 +174,7 @@ begin
   Height := 30;
 end;
 
-procedure TSCCaptionButton.Click;
+procedure TCaptionBarButton.Click;
 begin
   if Assigned(FOnAction) then
     FOnAction
@@ -182,7 +182,7 @@ begin
     inherited;
 end;
 
-procedure TSCCaptionButton.CMMouseEnter(var AMessage: TMessage);
+procedure TCaptionBarButton.CMMouseEnter(var AMessage: TMessage);
 begin
   inherited;
 
@@ -191,7 +191,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCaptionButton.CMMouseLeave(var AMessage: TMessage);
+procedure TCaptionBarButton.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -201,7 +201,7 @@ begin
   Invalidate;
 end;
 
-function TSCCaptionButton.FindParentForm: TWinForm;
+function TCaptionBarButton.FindParentForm: TWinForm;
 begin
   var LCtrl := Self.Parent;
   while LCtrl <> nil do
@@ -214,12 +214,12 @@ begin
   Result := nil;
 end;
 
-function TSCCaptionButton.GetCloseHoverColor: TColor;
+function TCaptionBarButton.GetCloseHoverColor: TColor;
 begin
   Result := CLR_CLOSE_HOVER;
 end;
 
-function TSCCaptionButton.GetEffectiveIcon: string;
+function TCaptionBarButton.GetEffectiveIcon: string;
 var
   LForm: TWinForm;
 begin
@@ -261,7 +261,7 @@ begin
   end;
 end;
 
-function TSCCaptionButton.GetHoverColor: TColor;
+function TCaptionBarButton.GetHoverColor: TColor;
 begin
   if FKind = cbkClose then
     Result := GetCloseHoverColor
@@ -272,7 +272,7 @@ begin
     Result := CLR_BTN_HOVER_LIGHT;
 end;
 
-function TSCCaptionButton.GetIconColor: TColor;
+function TCaptionBarButton.GetIconColor: TColor;
 begin
   if FHover and (FKind = cbkClose) then
     Result := CLR_CLOSE_HOVER_TEXT
@@ -291,7 +291,7 @@ begin
     Result := Theme('text');
 end;
 
-procedure TSCCaptionButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBarButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -304,7 +304,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBarButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
 const
   DRAG_THRESHOLD = 4;
 begin
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBarButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and FPressed then
   begin
@@ -340,7 +340,7 @@ begin
   inherited;
 end;
 
-procedure TSCCaptionButton.DoPaintD2D(ACanvas: TD2DCanvas);
+procedure TCaptionBarButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LIconSize: Integer;
   LIconX, LIconY: Integer;
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-function TSCCaptionButton.DrawAppIcon: Boolean;
+function TCaptionBarButton.DrawAppIcon: Boolean;
 begin
   Result := False;
 
@@ -513,7 +513,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCaptionButton.SetKind(AValue: TSCCaptionButtonKind);
+procedure TCaptionBarButton.SetKind(AValue: TCaptionBarButtonKind);
 begin
   if FKind <> AValue then
   begin
@@ -540,7 +540,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButton.SetSvgIcon(const AValue: string);
+procedure TCaptionBarButton.SetSvgIcon(const AValue: string);
 begin
   if FSvgIcon <> AValue then
   begin
@@ -549,12 +549,12 @@ begin
   end;
 end;
 
-function TSCCaptionButton.UIARole: TUIARole;
+function TCaptionBarButton.UIARole: TUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCCaptionButton.UIAName: string;
+function TCaptionBarButton.UIAName: string;
 begin
   // 캡션 우선, 없으면 종류별 힌트(최소화/최대화/닫기/테마/메뉴), 마지막으로 컴포넌트 이름.
   Result := SCUIACaptionName(FCaption);
@@ -569,98 +569,98 @@ begin
   end;
 end;
 
-function TSCCaptionButton.UIAValue: string;
+function TCaptionBarButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCCaptionButton.UIAPatterns: TUIAPatterns;
+function TCaptionBarButton.UIAPatterns: TUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCCaptionButton.UIAEnabled: Boolean;
+function TCaptionBarButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCaptionButton.UIAInvoke;
+procedure TCaptionBarButton.UIAInvoke;
 begin
   // 실제 클릭 동작 실행(OnAction 우선, 없으면 OnClick).
   Click;
 end;
 
-function TSCCaptionButton.UIAToggleState: TUIAToggle;
+function TCaptionBarButton.UIAToggleState: TUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCaptionButton.UIAToggle;
+procedure TCaptionBarButton.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionButton.UIAReadOnly: Boolean;
+function TCaptionBarButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCaptionButton.UIASetValue(const AValue: string);
+procedure TCaptionBarButton.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionButton.UIAElements: TUIAElements;
+function TCaptionBarButton.UIAElements: TUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCCaptionButton.UIAElementInvoke(const AId: Integer);
+procedure TCaptionBarButton.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCCaptionButton.UIAElementSelect(const AId: Integer);
+procedure TCaptionBarButton.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCCaptionButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCaptionBarButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCCaptionButton.UIASelected: Boolean;
+function TCaptionBarButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCaptionButton.UIASelectSelf;
+procedure TCaptionBarButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCaptionButton.UIAElementToggle(const AId: Integer);
+procedure TCaptionBarButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCCaptionButton.UIARange: TUIARange;
+function TCaptionBarButton.UIARange: TUIARange;
 begin
   Result := Default(TUIARange);
 end;
 
-procedure TSCCaptionButton.UIARangeSetValue(const AValue: Double);
+procedure TCaptionBarButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionButton.UIAExpanded: Boolean;
+function TCaptionBarButton.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCaptionButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TCaptionBarButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

@@ -9361,7 +9361,7 @@ const
   CKbdFontName    = 'Consolas'; { 키 캡 텍스트 고정폭 }
   CKbdFontSize    = 7.5;   { 키 캡 텍스트 크기(pt) — 배율은 KbdFontPt 가 먹인다 }
 
-{$REGION '앱 공통 패턴(구 TSCD2DCanvasHelper)'}
+{$REGION '앱 공통 패턴(구 TD2DCanvasHelper)'}
 procedure TD2DCanvas.DrawArrow(ACX, ACY: Integer; ADir: TArrowDir;
   AColor: TColor; ASize: Integer);
 begin

@@ -1106,7 +1106,7 @@ initialization
   { 전역 힌트 윈도우 등록 — 이 유닛이 링크된 모든 앱(및 report 디자이너)의
     프레임워크 힌트가 테마·HTML 렌더 힌트로 표시된다. VCL 표준 TCustomHintWindow 인
     경우에만 대체하여, 다른 유닛이 이미 지정한 커스텀 힌트 클래스(예: chart 의
-    TSCSeriesHintWindow)를 덮어쓰지 않는다. }
+    TSeriesHintWindow)를 덮어쓰지 않는다. }
   if HintWindowClass = TCustomHintWindow then
   begin
     HintWindowClass := THintWindow;

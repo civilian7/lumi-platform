@@ -33,9 +33,9 @@ type
   /// <summary>엑셀 연결 실행기. 시트 데이터를 DB 테이블에 누적 반영하고, 거부된 행은 격리 테이블에 남긴다.</summary>
   TExcelLinkRunner = class
   private
-    class procedure EnsureCumulativeColumns(AProvider: ISCDatabaseProvider; const ATableName: string); static;
-    class procedure EnsureQuarantineTable(AProvider: ISCDatabaseProvider; const ATableName: string); static;
-    class function  QuoteIdent(AProvider: ISCDatabaseProvider; const AName: string): string; static;
+    class procedure EnsureCumulativeColumns(AProvider: IDatabaseProvider; const ATableName: string); static;
+    class procedure EnsureQuarantineTable(AProvider: IDatabaseProvider; const ATableName: string); static;
+    class function  QuoteIdent(AProvider: IDatabaseProvider; const AName: string): string; static;
   public
     /// <summary>
     ///   Excel 파일에서 한 시트의 헤더 + 데이터 행 추출.
@@ -55,18 +55,18 @@ type
     /// <summary>
     ///   한 연결의 한 시트를 동기화. excel_to_existing 모드 전용.
     /// </summary>
-    class function RunSheet(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AData: TArray<TArray<string>>): TExcelLinkResult; static;
+    class function RunSheet(AProvider: IDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AData: TArray<TArray<string>>): TExcelLinkResult; static;
 
     /// <summary>
     ///   Excel 파일을 행 단위 스트리밍 적재. 메모리 = 한 행 + 1000행 트랜잭션 배치.
     ///   100만행+ 데이터에서도 메모리 부담 없음. AProgress(curr) 진행률 콜백.
     /// </summary>
-    class function RunSheetStreaming(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AProgress: TProc<Integer>): TExcelLinkResult; static;
+    class function RunSheetStreaming(AProvider: IDatabaseProvider; const ALink: TExcelLink; const ASheet: TExcelLinkSheet; const AProgress: TProc<Integer>): TExcelLinkResult; static;
 
     /// <summary>
     ///   한 연결의 모든 시트 동기화.
     /// </summary>
-    class function Run(AProvider: ISCDatabaseProvider; const ALink: TExcelLink; const ASheetData: TDictionary<string, TArray<TArray<string>>>): TExcelLinkResult; static;
+    class function Run(AProvider: IDatabaseProvider; const ALink: TExcelLink; const ASheetData: TDictionary<string, TArray<TArray<string>>>): TExcelLinkResult; static;
   end;
 
 implementation
@@ -306,7 +306,7 @@ begin
     Result := ReadSheetData(AFilePath, ASheetName, AHeaderRow, AHeaders);
 end;
 
-class function TExcelLinkRunner.QuoteIdent(AProvider: ISCDatabaseProvider; const AName: string): string;
+class function TExcelLinkRunner.QuoteIdent(AProvider: IDatabaseProvider; const AName: string): string;
 begin
   if AProvider <> nil then
     Result := AProvider.Dialect.QuoteIdentifier(AName)
@@ -314,11 +314,11 @@ begin
     Result := '"' + AName + '"';
 end;
 
-class procedure TExcelLinkRunner.EnsureCumulativeColumns(AProvider: ISCDatabaseProvider; const ATableName: string);
+class procedure TExcelLinkRunner.EnsureCumulativeColumns(AProvider: IDatabaseProvider; const ATableName: string);
 var
-  LCols: TArray<TSCNavColumnInfo>;
+  LCols: TArray<TNavColumnInfo>;
   LHas: TDictionary<string, Boolean>;
-  C: TSCNavColumnInfo;
+  C: TNavColumnInfo;
   LSQL: string;
 begin
   LCols := AProvider.GetColumns(ATableName);
@@ -362,7 +362,7 @@ begin
   end;
 end;
 
-class procedure TExcelLinkRunner.EnsureQuarantineTable(AProvider: ISCDatabaseProvider; const ATableName: string);
+class procedure TExcelLinkRunner.EnsureQuarantineTable(AProvider: IDatabaseProvider; const ATableName: string);
 var
   LName: string;
   LSQL: string;
@@ -385,7 +385,7 @@ begin
   end;
 end;
 
-class function TExcelLinkRunner.RunSheet(AProvider: ISCDatabaseProvider;
+class function TExcelLinkRunner.RunSheet(AProvider: IDatabaseProvider;
   const ALink: TExcelLink;
   const ASheet: TExcelLinkSheet;
   const AData: TArray<TArray<string>>): TExcelLinkResult;
@@ -603,7 +603,7 @@ begin
   end;
 end;
 
-class function TExcelLinkRunner.RunSheetStreaming(AProvider: ISCDatabaseProvider;
+class function TExcelLinkRunner.RunSheetStreaming(AProvider: IDatabaseProvider;
   const ALink: TExcelLink;
   const ASheet: TExcelLinkSheet;
   const AProgress: TProc<Integer>): TExcelLinkResult;
@@ -855,7 +855,7 @@ begin
   end;
 end;
 
-class function TExcelLinkRunner.Run(AProvider: ISCDatabaseProvider;
+class function TExcelLinkRunner.Run(AProvider: IDatabaseProvider;
   const ALink: TExcelLink;
   const ASheetData: TDictionary<string, TArray<TArray<string>>>): TExcelLinkResult;
 var

@@ -126,7 +126,7 @@ type
     /// <summary>IImage 내용을 BGRA8로 바꿔 복사하고 크기도 원본에 맞춘다</summary>
     procedure AssignFromImage(const ASource: IImage);
     procedure AssignTo(ADest: TBitmap);
-    /// <summary>현재 픽셀을 복사한 새 ISCImage를 만든다 (BGRA8)</summary>
+    /// <summary>현재 픽셀을 복사한 새 IImage를 만든다 (BGRA8)</summary>
     function  ToImage: IImage;
 
     /// <summary>파일을 읽어 BGRA8로 바꾼다. 읽기에 실패하면 예외를 던진다</summary>

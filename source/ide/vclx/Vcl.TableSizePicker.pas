@@ -555,7 +555,7 @@ begin
   { 주의: <b>이것을 빠뜨리면 <u>통째로 빈 화면</u>이 된다.</b> D2D 는 모아 둔 그리기를
     <c>EndDraw</c> 에서 화면에 올린다 — 안 부르면 한 픽셀도 나오지 않는데, 컨트롤은 멀쩡히
     살아 있어 마우스도 키보드도 동작한다. 「팝업은 뜨는데 아무것도 안 보인다」가 그 모습이다
-    (저장소에서 네 번째 재발 — TSCRDesignerWorkspace·TSCRRuler·TSCAudioWaveform 에 이어). }
+    (저장소에서 네 번째 재발 — TRDesignerWorkspace·TRRuler·TAudioWaveform 에 이어). }
 end;
 
 procedure TTableSizePicker.RecalcSize;

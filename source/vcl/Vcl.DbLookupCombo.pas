@@ -6,7 +6,7 @@
 ///   <c>TDbComboBox</c>(필드 ↔ 선택, 저장값 기준 <c>SelectByValue</c>) 위에 목록만 더한다.
 ///   <list type="bullet">
 ///     <item>목록은 <c>ListSource</c> 데이터셋이 열리거나 바뀔 때(<c>Open</c>·<c>Refresh</c>·서비스 재조회) 다시 채운다.
-///       화면은 공통코드 서비스를 <c>TSCServiceDataSet</c> 로 받아 그대로 꽂으면 된다.</item>
+///       화면은 공통코드 서비스를 <c>TServiceDataSet</c> 로 받아 그대로 꽂으면 된다.</item>
 ///     <item>주의: 목록을 다시 채운 뒤 현재 값을 다시 고를 때 <b>데이터셋을 편집 상태로 만들지 않는다</b> — 그 재선택은 사용자 선택이
 ///       아니다. 부모의 필드 → 화면 반영 경로(가드 안)를 타게 하려고 재구성 동안 <c>DataSource</c> 를 잠시 뗐다가 다시 붙인다.</item>
 ///     <item>목록에 없는 값이 필드에 있으면 선택이 비어 보인다(값은 그대로 — 지우지 않는다).</item>

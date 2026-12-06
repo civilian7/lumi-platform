@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   엑셀의 "값 필드 설정" 대화상자에 해당하는 다이얼로그. 값 영역에 놓인
-///   <see cref="TSCPivotField"/> 의 표시 이름·집계 종류·값 표시 형식·숫자 서식을 편집한다.
+///   <see cref="TPivotField"/> 의 표시 이름·집계 종류·값 표시 형식·숫자 서식을 편집한다.
 ///   계산·검증은 전혀 하지 않는다 — 화면 컨트롤과 필드 프로퍼티를 오가는 것이 전부다.
 /// </summary>
 unit Vcl.PivotValueDlg;
@@ -35,14 +35,14 @@ type
     FLblField: TLabel;
     FPnlContent: TPanel;
   private
-    // 집계 콤보 인덱스 ↔ TSCPivotAggregate 변환. 항목이 늘어도 이 두 함수만 고치면 된다.
-    function  AggregateFromIndex(AIndex: Integer): TSCPivotAggregate;
+    // 집계 콤보 인덱스 ↔ TPivotAggregate 변환. 항목이 늘어도 이 두 함수만 고치면 된다.
+    function  AggregateFromIndex(AIndex: Integer): TPivotAggregate;
     // 두 콤보의 표시 항목을 채운다 — 순서는 *FromIndex/IndexFrom* 매핑과 반드시 같아야 한다.
     procedure FillCombos;
-    function  IndexFromAggregate(AAggregate: TSCPivotAggregate): Integer;
-    function  IndexFromShowAs(AShowAs: TSCPivotShowAs): Integer;
-    // 값 표시 형식 콤보 인덱스 ↔ TSCPivotShowAs 변환.
-    function  ShowAsFromIndex(AIndex: Integer): TSCPivotShowAs;
+    function  IndexFromAggregate(AAggregate: TPivotAggregate): Integer;
+    function  IndexFromShowAs(AShowAs: TPivotShowAs): Integer;
+    // 값 표시 형식 콤보 인덱스 ↔ TPivotShowAs 변환.
+    function  ShowAsFromIndex(AIndex: Integer): TPivotShowAs;
   public
     /// <summary>다이얼로그를 만들고 값 필드 설정용 콤보 항목을 채운다.</summary>
     /// <param name="AOwner">소유자.</param>
@@ -50,10 +50,10 @@ type
 
     /// <summary>필드의 현재 설정을 화면 컨트롤에 반영한다.</summary>
     /// <param name="AField">읽어올 필드.</param>
-    procedure LoadFrom(AField: TSCPivotField);
+    procedure LoadFrom(AField: TPivotField);
     /// <summary>화면 컨트롤의 값을 필드에 되돌려 쓴다. 확인을 눌렀을 때만 호출한다.</summary>
     /// <param name="AField">기록할 필드.</param>
-    procedure SaveTo(AField: TSCPivotField);
+    procedure SaveTo(AField: TPivotField);
   end;
 
 /// <summary>값 필드 설정 다이얼로그를 띄운다.</summary>
@@ -62,17 +62,17 @@ type
 ///   확인을 누르면 이 객체가 직접 갱신된다 — 취소 시에는 무변경.
 /// </param>
 /// <param name="AAggregateChanged">
-///   확인 후 <see cref="TSCPivotField.Aggregate"/> 가 실제로 바뀌었으면 <c>True</c>.
+///   확인 후 <see cref="TPivotField.Aggregate"/> 가 실제로 바뀌었으면 <c>True</c>.
 ///   집계 종류가 바뀌면 큐브를 다시 만들어야 하므로, 호출부가 <c>pukCube</c>/<c>pukLayout</c>
 ///   중 무엇을 요청할지 이 값으로 가른다.
 /// </param>
 /// <returns>사용자가 확인을 눌렀으면 <c>True</c>.</returns>
 /// <remarks>
-///   브리프 원안은 <c>function EditPivotValueField(AField: TSCPivotField): Boolean;</c> 였으나,
+///   브리프 원안은 <c>function EditPivotValueField(AField: TPivotField): Boolean;</c> 였으나,
 ///   집계 종류 변경 여부를 호출부(<c>TPivotFieldList</c>)가 알아야 <c>pukCube</c>/<c>pukLayout</c>
 ///   을 정확히 가릴 수 있어 <c>out AAggregateChanged</c> 를 추가했다.
 /// </remarks>
-function EditPivotValueField(AField: TSCPivotField; out AAggregateChanged: Boolean): Boolean;
+function EditPivotValueField(AField: TPivotField; out AAggregateChanged: Boolean): Boolean;
 
 implementation
 
@@ -84,7 +84,7 @@ uses
 
 {$R *.dfm}
 
-function EditPivotValueField(AField: TSCPivotField; out AAggregateChanged: Boolean): Boolean;
+function EditPivotValueField(AField: TPivotField; out AAggregateChanged: Boolean): Boolean;
 begin
   AAggregateChanged := False;
 
@@ -139,7 +139,7 @@ begin
   FillCombos;
 end;
 
-function TPivotValueDlgForm.AggregateFromIndex(AIndex: Integer): TSCPivotAggregate;
+function TPivotValueDlgForm.AggregateFromIndex(AIndex: Integer): TPivotAggregate;
 begin
   case AIndex of
     0:
@@ -187,7 +187,7 @@ begin
   FCboShowAs.AddItem(SLang('pivot.showas.rank'), '');
 end;
 
-function TPivotValueDlgForm.IndexFromAggregate(AAggregate: TSCPivotAggregate): Integer;
+function TPivotValueDlgForm.IndexFromAggregate(AAggregate: TPivotAggregate): Integer;
 begin
   case AAggregate of
     pvgSum:
@@ -217,7 +217,7 @@ begin
   end;
 end;
 
-function TPivotValueDlgForm.IndexFromShowAs(AShowAs: TSCPivotShowAs): Integer;
+function TPivotValueDlgForm.IndexFromShowAs(AShowAs: TPivotShowAs): Integer;
 begin
   case AShowAs of
     psNormal:
@@ -251,7 +251,7 @@ begin
   end;
 end;
 
-procedure TPivotValueDlgForm.LoadFrom(AField: TSCPivotField);
+procedure TPivotValueDlgForm.LoadFrom(AField: TPivotField);
 begin
   FLblField.Caption := SLang('pivot.valuedlg.sourcefield') + ' ' + AField.FieldName;
   FEdtCaption.Text := AField.Caption;
@@ -260,7 +260,7 @@ begin
   FEdtFormat.Text := AField.DisplayFormat;
 end;
 
-procedure TPivotValueDlgForm.SaveTo(AField: TSCPivotField);
+procedure TPivotValueDlgForm.SaveTo(AField: TPivotField);
 begin
   { 비워 두면 자동(DisplayCaption 이 FieldName 폴백) — 지운 경우도 그대로 빈 문자열 저장. }
   AField.Caption := FEdtCaption.Text.Trim;
@@ -270,7 +270,7 @@ begin
   AField.DisplayFormat := FEdtFormat.Text;
 end;
 
-function TPivotValueDlgForm.ShowAsFromIndex(AIndex: Integer): TSCPivotShowAs;
+function TPivotValueDlgForm.ShowAsFromIndex(AIndex: Integer): TPivotShowAs;
 begin
   case AIndex of
     0:

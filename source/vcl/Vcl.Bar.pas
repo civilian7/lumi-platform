@@ -135,7 +135,7 @@ type
   TToolUpdateEvent = reference to procedure(AItem: TToolItem);
 
   /// <summary>
-  ///   드롭다운 하위 아이템(데이터 모델). 드롭다운 표시 시 런타임 TSCListBox로 변환됩니다.
+  ///   드롭다운 하위 아이템(데이터 모델). 드롭다운 표시 시 런타임 TListBox로 변환됩니다.
   /// </summary>
   TToolSubItem = class(TCollectionItem)
   private
@@ -514,12 +514,12 @@ type
     /// </remarks>
     function FindItem(const AName: string): TToolItem;
 
-    /// <summary>인덱스로 툴바 아이템에 접근합니다. 베이스의 TSCBarItem을 TSCToolItem으로 노출합니다.</summary>
+    /// <summary>인덱스로 툴바 아이템에 접근합니다. 베이스의 TBarItem을 TToolItem으로 노출합니다.</summary>
     property Items[AIndex: Integer]: TToolItem read GetItem; default;
   end;
 
   /// <summary>
-  ///   툴바 방향 (기존 외부 코드 호환용 — 베이스 TSCBarOrientation으로 매핑)
+  ///   툴바 방향 (기존 외부 코드 호환용 — 베이스 TBarOrientation으로 매핑)
   /// </summary>
   TToolBarOrientation = (
     tboHorizontal,
@@ -901,7 +901,7 @@ type
     /// </summary>
     property ItemPadding: Integer read FItemPadding write SetItemPadding default CBarItemPaddingH;
     /// <summary>
-    ///   툴바 방향 (기본 가로). 베이스 TSCBarOrientation으로 매핑됩니다.
+    ///   툴바 방향 (기본 가로). 베이스 TBarOrientation으로 매핑됩니다.
     /// </summary>
     property Orientation: TToolBarOrientation read GetOrientation write SetOrientation default tboHorizontal;
     /// <summary>
@@ -920,7 +920,7 @@ type
     property Color;
     /// <summary>
     ///   툴바 아이템 컬렉션. 디자인타임 DFM 스트리밍·컬렉션 에디터를 지원합니다.
-    ///   베이스의 TSCBarItems를 TSCToolItems로 노출하여 Items[I]가 TSCToolItem을 반환합니다.
+    ///   베이스의 TBarItems를 TToolItems로 노출하여 Items[I]가 TToolItem을 반환합니다.
     /// </summary>
     property Items: TToolItems read GetToolItems write SetItems stored IsItemsStored;
     // 베이스 TCustomBar 의 여백·간격 프로퍼티를 디자인타임에 노출.
@@ -1621,7 +1621,7 @@ type
 
 
     /// <summary>
-    ///   메뉴 항목을 추가합니다. 반환된 TSCMenuItem에 자식을 추가하세요.
+    ///   메뉴 항목을 추가합니다. 반환된 TMenuItem에 자식을 추가하세요.
     /// </summary>
     function AddMenu(const ACaption: string; const ALangKey: string = ''): TMenuItem;
     /// <summary>
@@ -4860,7 +4860,7 @@ end;
 
 function TToolBar.GetToolItems: TToolItems;
 begin
-  // 베이스 FItems는 CreateItems가 TSCToolItems를 생성하므로 안전한 다운캐스트
+  // 베이스 FItems는 CreateItems가 TToolItems를 생성하므로 안전한 다운캐스트
   Result := TToolItems(inherited Items);
 end;
 
@@ -5104,7 +5104,7 @@ begin
       단일 소유자다 — Align 이 남아 있으면 VCL 정렬이 컨트롤을 툴바 가장자리로
       다시 끌고 가 <b>앞머리 항목들을 덮는다</b>. 호출측이 미리 alNone 을 세워도
       소용없을 수 있다: SetParent 를 재정의해 정렬을 되살리는 컨트롤이 실재한다
-      (TSCRTBPanel). }
+      (TRTBPanel). }
     AControl.Align := alNone;
 
     { 주의: 수명이 호출측에 있으므로 먼저 죽을 수 있다 — 알림을 받아 참조를 끊는다. }

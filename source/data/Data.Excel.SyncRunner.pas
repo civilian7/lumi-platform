@@ -42,10 +42,10 @@ type
   private
     class function ReadCellAsString(ASheet: HXlsxSheet; ARow, ACol: Integer): string; static;
     class function FormatLiteral(const AValue, ADbType: string): string; static;
-    class procedure SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult); static;
+    class procedure SyncSheet(AProvider: IDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult); static;
   public
     /// <summary>항목의 XLSX 를 AMode 에 따라 DB 와 맞춘다. 한 트랜잭션으로 묶으며 실패하면 롤백하고 Error 를 채운다.</summary>
-    class function Run(AProvider: ISCDatabaseProvider; const AEntry: TManifestEntry; AMode: TSyncMode; const AOnProgress: TExcelSyncProgress = nil): TSyncResult; static;
+    class function Run(AProvider: IDatabaseProvider; const AEntry: TManifestEntry; AMode: TSyncMode; const AOnProgress: TExcelSyncProgress = nil): TSyncResult; static;
   end;
 
 implementation
@@ -95,7 +95,7 @@ begin
     Result := QuotedStr(AValue);
 end;
 
-class procedure TExcelSyncRunner.SyncSheet(AProvider: ISCDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult);
+class procedure TExcelSyncRunner.SyncSheet(AProvider: IDatabaseProvider; ABook: HXlsxBook; const AManTable: TManifestTable; AMode: TSyncMode; var AResult: TSyncResult);
 var
   LSheet: HXlsxSheet;
   LSheetIdx, LSheetCount: Integer;
@@ -261,7 +261,7 @@ begin
   end;
 end;
 
-class function TExcelSyncRunner.Run(AProvider: ISCDatabaseProvider;
+class function TExcelSyncRunner.Run(AProvider: IDatabaseProvider;
   const AEntry: TManifestEntry; AMode: TSyncMode;
   const AOnProgress: TExcelSyncProgress): TSyncResult;
 var

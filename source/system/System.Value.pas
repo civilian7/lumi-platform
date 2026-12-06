@@ -142,7 +142,7 @@ type
     constructor Create; virtual;
     destructor Destroy; override;
 
-    /// <summary>빈 TSCValue를 생성해 참조 카운트로 관리되는 ISCValue로 반환한다.</summary>
+    /// <summary>빈 TValue를 생성해 참조 카운트로 관리되는 IValue로 반환한다.</summary>
     class function New: IValue; static;
 
     /// <summary>지정한 이름에 TValue를 추가하거나 덮어쓰며, 교체되는 객체는 다른 항목에서 참조하지 않으면 해제한다.</summary>

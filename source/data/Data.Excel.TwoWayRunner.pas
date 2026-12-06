@@ -49,7 +49,7 @@ type
     ///   한 시트의 3-way diff 분석. base/excel/db 행 집합을 동시 보관 — 호출자가
     ///   반환된 BaseRows/ExcelRows/DbRows 를 FreeData 로 해제해야 함.
     /// </summary>
-    class function Analyze(AProvider: ISCDatabaseProvider;
+    class function Analyze(AProvider: IDatabaseProvider;
       const ALink: TExcelLink;
       const ASheet: TExcelLinkSheet): TExcelTwoWayAnalysis; static;
 
@@ -61,7 +61,7 @@ type
     ///   Excel write-back 부분 실패 여부 — 호출자가
     ///   사용자에게 경고할 수 있도록 노출. DB 적용 자체는 성공한 상태.
     /// </param>
-    class function Apply(AProvider: ISCDatabaseProvider;
+    class function Apply(AProvider: IDatabaseProvider;
       const ALink: TExcelLink;
       const ASheet: TExcelLinkSheet;
       const AAnalysis: TExcelTwoWayAnalysis;
@@ -198,17 +198,17 @@ begin
   end;
 end;
 
-function ReadDbAsRows(AProvider: ISCDatabaseProvider;
+function ReadDbAsRows(AProvider: IDatabaseProvider;
   const ATable, APK: string;
   const AColumns: TArray<string>): TObjectDictionary<string, TMergeRow>;
 var
   LSB: TStringBuilder;
-  LResult: TSCQueryResult;
+  LResult: TQueryResult;
   LDialect: ISQLDialect;
-  LConn: ISCDatabaseConnection;
+  LConn: IDatabaseConnection;
   LPKIdx, I, LR, LCi, LColCount: Integer;
   LRow: TArray<string>;
-  LCachedCols: TArray<TSCResultColumn>;
+  LCachedCols: TArray<TResultColumn>;
   LPKVal, LName, LVal: string;
   LMR: TMergeRow;
 begin
@@ -301,7 +301,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'TExcelTwoWayRunner'}
-class function TExcelTwoWayRunner.Analyze(AProvider: ISCDatabaseProvider;
+class function TExcelTwoWayRunner.Analyze(AProvider: IDatabaseProvider;
   const ALink: TExcelLink;
   const ASheet: TExcelLinkSheet): TExcelTwoWayAnalysis;
 var
@@ -352,7 +352,7 @@ begin
     Result.Inserts, Result.Updates, Result.Deletes, Result.Conflicts);
 end;
 
-class function TExcelTwoWayRunner.Apply(AProvider: ISCDatabaseProvider;
+class function TExcelTwoWayRunner.Apply(AProvider: IDatabaseProvider;
   const ALink: TExcelLink;
   const ASheet: TExcelLinkSheet;
   const AAnalysis: TExcelTwoWayAnalysis;

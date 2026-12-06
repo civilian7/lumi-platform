@@ -133,7 +133,7 @@ type
     /// <summary>로그아웃 상태가 되었다.</summary>
     property OnSignedOut: TNotifyEvent read FOnSignedOut write FOnSignedOut;
     /// <summary>
-    ///   「로그인」을 누르면 로그인 창 대신 부른다 — 앱(업무 셸)이 자기 로그인 창(<c>ISCLoginView</c>)을 띄울 때.
+    ///   「로그인」을 누르면 로그인 창 대신 부른다 — 앱(업무 셸)이 자기 로그인 창(<c>ILoginView</c>)을 띄울 때.
     ///   로그인되면 앱이 <see cref="SignedIn"/> 을 부른다.
     /// </summary>
     property OnSignInRequest: TNotifyEvent read FOnSignInRequest write FOnSignInRequest;

@@ -610,7 +610,7 @@ type
     ///   그 중간 상태를 이미 화면에 올린다. DWM 합성 타이밍에 따라 올라가기도 하고 아니기도
     ///   해서 <b>어떤 때는 깜빡이고 어떤 때는 안 깜빡였다</b>.
     ///   그래서 중간 프레임이 <b>생기지 않게</b> 막고, 끝난 뒤 한 번만 그린다
-    ///   (<c>TSCErdViewer</c>·<c>TPageControl</c> 이 쓰는 것과 같은 관용구).
+    ///   (<c>TErdViewer</c>·<c>TPageControl</c> 이 쓰는 것과 같은 관용구).
     /// </remarks>
     procedure BeginLayoutFreeze;
     /// <summary>재도색을 다시 켜고 부모·형제를 한 번에 동기 재도색한다.</summary>

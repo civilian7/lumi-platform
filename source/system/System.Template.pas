@@ -22,7 +22,7 @@
 ///     주의: <b>템플릿 엔진은 이것 하나다</b> — 같은 이름의 엔진을 두 벌 두지 않는다.
 ///     문법과 API 는 Handlebars 식 지시어·SetVar API 와 Mustache 섹션·레이아웃·뷰 폴더·컴파일 캐시의
 ///     합집합이고, 뼈대는 한 번 트리로 컴파일하는 방식이다.
-///     HTTP 전송 편의(<c>RenderTo(ISCHttpResponse)</c> 류)는 두지 않는다:
+///     HTTP 전송 편의(<c>RenderTo(IHttpResponse)</c> 류)는 두지 않는다:
 ///     렌더한 글을 응답의 <c>Send</c> 에 넘기면 같다.
 ///   </para>
 ///   <para>

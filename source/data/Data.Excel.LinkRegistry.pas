@@ -102,7 +102,7 @@ type
     class constructor Create;
     class destructor Destroy;
   private
-    FDB: TSCSQLiteDatabase;
+    FDB: TSQLiteDatabase;
 
     procedure EnsureSchema;
     function  ModeToStr(AMode: TExcelLinkMode): string;
@@ -199,7 +199,7 @@ begin
   ForceDirectories(LDir);
   LPath := TPath.Combine(LDir, 'excel-links.db');
 
-  FDB := TSCSQLiteDatabase.Create;
+  FDB := TSQLiteDatabase.Create;
   FDB.Open(LPath);
   EnsureSchema;
 end;
@@ -359,11 +359,11 @@ end;
 
 procedure TExcelLinkRegistry.LoadColumnsFor(var ASheet: TExcelLinkSheet);
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LCols: TList<TExcelLinkColumn>;
   LCol: TExcelLinkColumn;
 begin
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, sheet_id, excel_header, db_column, db_type, is_pk, is_nullable,' +
     '       transform_rule, validation_rule, ordinal' +
     ' FROM excel_link_columns WHERE sheet_id=' + IntToStr(ASheet.Id) +
@@ -397,11 +397,11 @@ end;
 
 procedure TExcelLinkRegistry.LoadSheetsFor(var ALink: TExcelLink);
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LSheets: TList<TExcelLinkSheet>;
   LSh: TExcelLinkSheet;
 begin
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, link_id, sheet_name, table_name, header_row, data_start_row,' +
     '       query_sql, template_path, output_folder, output_pattern' +
     ' FROM excel_link_sheets WHERE link_id=' + IntToStr(ALink.Id) +
@@ -436,12 +436,12 @@ end;
 
 function TExcelLinkRegistry.LoadLinkFromHandle(LinkId: Integer): TExcelLink;
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LPkArr: TJsonArray;
   LPkList: TList<string>;
 begin
   Result := Default(TExcelLink);
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, display_name, excel_path, excel_mtime, excel_size, db_uri,' +
     '       mode, policy, pk_columns, watch_enabled, validation_rules,' +
     '       cumulative_mode, source_tag, COALESCE(auto_sync,0)' +
@@ -497,12 +497,12 @@ end;
 
 function TExcelLinkRegistry.ListAll: TArray<TExcelLink>;
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id FROM excel_links ORDER BY updated_at DESC');
   try
     LList := TList<TExcelLink>.Create;
@@ -524,12 +524,12 @@ end;
 
 function TExcelLinkRegistry.ListByDb(const ADbUri: string): TArray<TExcelLink>;
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id FROM excel_links WHERE db_uri=' + Q(ADbUri) +
     ' ORDER BY updated_at DESC');
   try
@@ -557,12 +557,12 @@ end;
 
 function TExcelLinkRegistry.FindByExcelPath(const APath: string): TArray<TExcelLink>;
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LList: TList<TExcelLink>;
   LId: Integer;
 begin
   Result := nil;
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id FROM excel_links WHERE excel_path=' + Q(APath));
   try
     LList := TList<TExcelLink>.Create;
@@ -750,12 +750,12 @@ end;
 
 function TExcelLinkRegistry.GetRecentHistory(ALinkId: Integer; ALimit: Integer): TArray<TExcelLinkHistory>;
 var
-  LRes: TSCQueryResult;
+  LRes: TQueryResult;
   LList: TList<TExcelLinkHistory>;
   H: TExcelLinkHistory;
 begin
   Result := nil;
-  LRes := TSCSQLiteQuery.Execute(FDB.Handle,
+  LRes := TSQLiteQuery.Execute(FDB.Handle,
     'SELECT id, link_id, ts, direction, rows_inserted, rows_updated,' +
     ' rows_deleted, rows_rejected, status, message' +
     ' FROM excel_link_history WHERE link_id=' + IntToStr(ALinkId) +

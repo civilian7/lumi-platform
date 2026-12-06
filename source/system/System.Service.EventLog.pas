@@ -40,7 +40,7 @@ const
 type
   /// <summary>이벤트 뷰어에 남길 서비스 생애 사건. 심각도와 이벤트 ID 가 이 값 하나로 정해진다.</summary>
   /// <remarks>
-  ///   주의: <c>TEventLog.Write</c> 는 처음에 심각도(<c>TSCEventLogKind</c>)와 ID(<c>DWORD</c>)를
+  ///   주의: <c>TEventLog.Write</c> 는 처음에 심각도(<c>TEventLogKind</c>)와 ID(<c>DWORD</c>)를
   ///   따로 받았다 — <c>Write(elkInfo, SC_SVC_EVENTID_EXCEPTION, …)</c> 처럼 심각도와 ID 가
   ///   어긋난 짝도 컴파일이 그대로 통과했다. <c>TService</c>(Task 3)의 부르는 자리 넷이
   ///   전부 <b>컴파일 타임에 고정된 짝</b>만 쓰고(런타임에 짝을 고르는 자리가 없다), 이

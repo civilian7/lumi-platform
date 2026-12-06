@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   엑셀 피벗의 "피벗 테이블 필드" 창에 해당하는 조작 UI. 원본 필드 체크·검색과
-///   필터/행/열/값 4영역 드래그드롭으로 <see cref="TSCPivotEngine.Fields"/> 컬렉션을
+///   필터/행/열/값 4영역 드래그드롭으로 <see cref="TPivotEngine.Fields"/> 컬렉션을
 ///   편집한다. 계산은 전혀 하지 않는다 — 이 컨트롤이 없어도 <see cref="TPivotGrid"/>
 ///   는 코드 설정만으로 완전히 동작한다.
 /// </summary>
@@ -65,10 +65,10 @@ type
   ///   컬렉션을 건드리지 않는다.
   /// </summary>
   TPivotAreaDropEvent = procedure(ASender: TObject; ASourceBox, ATargetBox: TPivotAreaBox;
-    AField: TSCPivotField; ATargetIndex: Integer) of object;
+    AField: TPivotField; ATargetIndex: Integer) of object;
 
   /// <summary>영역 박스 안의 필드를 오른쪽 클릭했을 때 발생한다.</summary>
-  TPivotAreaFieldEvent = procedure(ASender: TObject; ABox: TPivotAreaBox; AField: TSCPivotField;
+  TPivotAreaFieldEvent = procedure(ASender: TObject; ABox: TPivotAreaBox; AField: TPivotField;
     const AScreenPt: TPoint) of object;
 
   /// <summary>
@@ -79,8 +79,8 @@ type
   /// </summary>
   TPivotAreaBox = class(TListBox)
   private
-    FArea: TSCPivotArea;
-    FDragField: TSCPivotField;
+    FArea: TPivotArea;
+    FDragField: TPivotField;
 
     FOnDropField: TPivotAreaDropEvent;
     FOnFieldContextMenu: TPivotAreaFieldEvent;
@@ -93,7 +93,7 @@ type
     /// <summary>지정한 영역을 나타내는 드롭 박스를 만든다.</summary>
     /// <param name="AOwner">소유자.</param>
     /// <param name="AArea">이 박스가 나타내는 피벗 영역.</param>
-    constructor CreateArea(AOwner: TComponent; AArea: TSCPivotArea);
+    constructor CreateArea(AOwner: TComponent; AArea: TPivotArea);
     /// <summary>
     ///   표준 VCL 드롭 처리 — 소스가 다른 <see cref="TPivotAreaBox"/> 이면 그 필드를
     ///   꺼내 <see cref="OnDropField"/> 로 위임한다. <c>TControl.DragDrop</c> 이 public
@@ -102,7 +102,7 @@ type
     procedure DragDrop(ASource: TObject; AX, AY: Integer); override;
 
     /// <summary>이 박스가 나타내는 피벗 영역.</summary>
-    property Area: TSCPivotArea read FArea;
+    property Area: TPivotArea read FArea;
     /// <summary>
     ///   필드가 이 박스로 드롭됐을 때 발생한다(영역 간 이동·영역 내 재정렬 공용).
     ///   컬렉션 편집은 이 이벤트의 구독자가 수행한다.
@@ -143,7 +143,7 @@ type
 
   /// <summary>
   ///   엑셀 스타일 "피벗 테이블 필드" 창. 원본 필드 체크·검색과 필터/행/열/값 4영역
-  ///   드래그드롭으로 <see cref="TSCPivotEngine.Fields"/> 컬렉션을 편집한다.
+  ///   드래그드롭으로 <see cref="TPivotEngine.Fields"/> 컬렉션을 편집한다.
   /// </summary>
   /// <remarks>
   ///   이 컨트롤은 엔진의 컬렉션을 <b>편집만</b> 한다 — 집계·필터·정렬 판정은 전혀
@@ -160,7 +160,7 @@ type
       (TAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
     FAlive: IAliveToken;
     FApplyButton: TButton;
-    FAreaBoxes: array [TSCPivotArea] of TPivotAreaBox;
+    FAreaBoxes: array [TPivotArea] of TPivotAreaBox;
     FAvailable: TPivotAvailableList;
     FDeferLayout: Boolean;
     FPending: TPivotUpdateKind;
@@ -171,26 +171,26 @@ type
 
     procedure ApplyButtonClick(Sender: TObject);
     procedure ApplyNow(AKind: TPivotUpdateKind);
-    function  AreaCaptionOf(AArea: TSCPivotArea): string;
-    function  AreaEmptyTextOf(AArea: TSCPivotArea): string;
-    function  AreaContentHeightOf(AArea: TSCPivotArea): Integer;
+    function  AreaCaptionOf(AArea: TPivotArea): string;
+    function  AreaEmptyTextOf(AArea: TPivotArea): string;
+    function  AreaContentHeightOf(AArea: TPivotArea): Integer;
     procedure AreaDropField(ASender: TObject; ASourceBox, ATargetBox: TPivotAreaBox;
-      AField: TSCPivotField; ATargetIndex: Integer);
+      AField: TPivotField; ATargetIndex: Integer);
     procedure AvailableChecked(ASender: TObject; AIndex: Integer);
     function  AvailableItemHint(ASender: TObject; AIndex: Integer): string;
-    function  BuildFieldHint(const AField: TSCPivotSourceField; const AProfile: TSCPivotFieldProfile): string;
-    function  CaptionWithCount(const ACaption: string; const AProfile: TSCPivotFieldProfile): string;
-    function  DefaultAreaOf(AKind: TSCPivotFieldKind): TSCPivotArea;
-    procedure EditFieldSettings(AField: TSCPivotField);
+    function  BuildFieldHint(const AField: TPivotSourceField; const AProfile: TPivotFieldProfile): string;
+    function  CaptionWithCount(const ACaption: string; const AProfile: TPivotFieldProfile): string;
+    function  DefaultAreaOf(AKind: TPivotFieldKind): TPivotArea;
+    procedure EditFieldSettings(AField: TPivotField);
     procedure EngineChanged(ASender: TObject);
     procedure FilterAvailable(const AText: string);
-    function  FindFieldByName(const AFieldName: string): TSCPivotField;
+    function  FindFieldByName(const AFieldName: string): TPivotField;
     function  HtmlEscapeText(const AText: string): string;
     function  IsFieldChecked(const AFieldName: string): Boolean;
-    function  MakeMoveHandler(AField: TSCPivotField; AArea: TSCPivotArea): TMenuClickEvent;
-    procedure MoveFieldBefore(AField, ABeforeField: TSCPivotField);
-    procedure MoveFieldStep(AField: TSCPivotField; ADelta: Integer);
-    procedure MoveFieldToArea(AField: TSCPivotField; AArea: TSCPivotArea);
+    function  MakeMoveHandler(AField: TPivotField; AArea: TPivotArea): TMenuClickEvent;
+    procedure MoveFieldBefore(AField, ABeforeField: TPivotField);
+    procedure MoveFieldStep(AField: TPivotField; ADelta: Integer);
+    procedure MoveFieldToArea(AField: TPivotField; AArea: TPivotArea);
     procedure MutateApplied(AKind: TPivotUpdateKind);
     procedure PopulateAvailable(const AFilter: string);
     procedure ProfileAvailableItem(const AFieldName: string);
@@ -199,11 +199,11 @@ type
     procedure RefreshAreaBox(ABox: TPivotAreaBox);
     procedure RefreshAvailable;
     procedure RemoveAllFieldsNamed(const AFieldName: string);
-    procedure RemoveField(AField: TSCPivotField);
+    procedure RemoveField(AField: TPivotField);
     procedure RequestUpdate(AKind: TPivotUpdateKind);
     procedure SetDeferLayout(const AValue: Boolean);
     procedure SetPivotGrid(const AValue: TPivotGrid);
-    procedure ShowFieldContextMenu(ASender: TObject; ABox: TPivotAreaBox; AField: TSCPivotField;
+    procedure ShowFieldContextMenu(ASender: TObject; ABox: TPivotAreaBox; AField: TPivotField;
       const AScreenPt: TPoint);
     procedure UpdateApplyButton;
     procedure ValueItemDblClick(AIndex: Integer);
@@ -291,7 +291,7 @@ uses
 {$ENDREGION}
 
 {$REGION 'TPivotAreaBox'}
-constructor TPivotAreaBox.CreateArea(AOwner: TComponent; AArea: TSCPivotArea);
+constructor TPivotAreaBox.CreateArea(AOwner: TComponent; AArea: TPivotArea);
 begin
   inherited Create(AOwner);
 
@@ -377,7 +377,7 @@ begin
   begin
     if Assigned(FOnFieldContextMenu) then
     begin
-      FOnFieldContextMenu(Self, Self, TSCPivotField(Items[LIndex].Data), ClientToScreen(Point(AX, AY)));
+      FOnFieldContextMenu(Self, Self, TPivotField(Items[LIndex].Data), ClientToScreen(Point(AX, AY)));
     end;
 
     Exit;
@@ -385,7 +385,7 @@ begin
 
   if AButton = mbLeft then
   begin
-    FDragField := TSCPivotField(Items[LIndex].Data);
+    FDragField := TPivotField(Items[LIndex].Data);
     { 주의: 표준 VCL 드래그드롭 — 자체 마우스 캡처 구현 대신 BeginDrag 로 위임한다.
       DragOver/DragDrop 이 대상 컨트롤에서 호출된다(임계값 전이면 클릭으로 취급). }
     BeginDrag(False);
@@ -599,7 +599,7 @@ begin
   ApplyNow(LKind);
 end;
 
-function TPivotFieldList.AreaEmptyTextOf(AArea: TSCPivotArea): string;
+function TPivotFieldList.AreaEmptyTextOf(AArea: TPivotArea): string;
 begin
   case AArea of
     pvaFilter:
@@ -621,7 +621,7 @@ begin
   end;
 end;
 
-function TPivotFieldList.AreaCaptionOf(AArea: TSCPivotArea): string;
+function TPivotFieldList.AreaCaptionOf(AArea: TPivotArea): string;
 begin
   case AArea of
     pvaFilter:
@@ -647,7 +647,7 @@ begin
   end;
 end;
 
-function TPivotFieldList.AreaContentHeightOf(AArea: TSCPivotArea): Integer;
+function TPivotFieldList.AreaContentHeightOf(AArea: TPivotArea): Integer;
 begin
   { 96DPI 논리 px — 필터·열은 보통 필드가 적어 작게, 행·값은 몰리는 경향이 있어 크게
     잡는다(빈 공간이 크게 남지 않도록). Create 에서 MulDiv 로 현재 DPI 로 환산한다. }
@@ -676,7 +676,7 @@ begin
 end;
 
 procedure TPivotFieldList.AreaDropField(ASender: TObject; ASourceBox, ATargetBox: TPivotAreaBox;
-  AField: TSCPivotField; ATargetIndex: Integer);
+  AField: TPivotField; ATargetIndex: Integer);
 begin
   if (not Assigned(AField)) or (not Assigned(FPivotGrid)) then
   begin
@@ -695,7 +695,7 @@ begin
   var LFieldPos := ATargetIndex;
 
   var LPeers := FPivotGrid.Engine.Fields.FieldsInArea(ATargetBox.Area);
-  var LBefore: TSCPivotField := nil;
+  var LBefore: TPivotField := nil;
 
   for var LPeer in LPeers do
   begin
@@ -808,8 +808,8 @@ begin
   Result := BuildFieldHint(LSrcField, LProfile);
 end;
 
-function TPivotFieldList.BuildFieldHint(const AField: TSCPivotSourceField;
-  const AProfile: TSCPivotFieldProfile): string;
+function TPivotFieldList.BuildFieldHint(const AField: TPivotSourceField;
+  const AProfile: TPivotFieldProfile): string;
 begin
   if not AProfile.Valid then
   begin
@@ -846,7 +846,7 @@ begin
   end;
 end;
 
-function TPivotFieldList.CaptionWithCount(const ACaption: string; const AProfile: TSCPivotFieldProfile): string;
+function TPivotFieldList.CaptionWithCount(const ACaption: string; const AProfile: TPivotFieldProfile): string;
 begin
   if not AProfile.Valid then
   begin
@@ -864,7 +864,7 @@ begin
   end;
 end;
 
-function TPivotFieldList.DefaultAreaOf(AKind: TSCPivotFieldKind): TSCPivotArea;
+function TPivotFieldList.DefaultAreaOf(AKind: TPivotFieldKind): TPivotArea;
 begin
   { 숫자·통화는 값 영역, 나머지는 행 영역 — 엑셀과 같은 규칙 }
   if AKind in [pfkNumber, pfkCurrency] then
@@ -877,7 +877,7 @@ begin
   end;
 end;
 
-procedure TPivotFieldList.EditFieldSettings(AField: TSCPivotField);
+procedure TPivotFieldList.EditFieldSettings(AField: TPivotField);
 begin
   if not Assigned(AField) then
   begin
@@ -917,7 +917,7 @@ begin
   PopulateAvailable(AText);
 end;
 
-function TPivotFieldList.FindFieldByName(const AFieldName: string): TSCPivotField;
+function TPivotFieldList.FindFieldByName(const AFieldName: string): TPivotField;
 begin
   Result := nil;
 
@@ -950,7 +950,7 @@ begin
   Result := Assigned(FindFieldByName(AFieldName));
 end;
 
-function TPivotFieldList.MakeMoveHandler(AField: TSCPivotField; AArea: TSCPivotArea): TMenuClickEvent;
+function TPivotFieldList.MakeMoveHandler(AField: TPivotField; AArea: TPivotArea): TMenuClickEvent;
 begin
   { 주의: 루프에서 반복 생성되는 클로저는 루프 변수를 var 블록으로 복사해도 캡처 슬롯을
     공유한다(이 저장소의 기존 함정) — 팩토리 함수의 파라미터로 값을 넘겨야 호출마다
@@ -962,7 +962,7 @@ begin
     end;
 end;
 
-procedure TPivotFieldList.MoveFieldBefore(AField, ABeforeField: TSCPivotField);
+procedure TPivotFieldList.MoveFieldBefore(AField, ABeforeField: TPivotField);
 begin
   if not Assigned(FPivotGrid) then
   begin
@@ -990,7 +990,7 @@ begin
   AField.Index := LTargetIndex;
 end;
 
-procedure TPivotFieldList.MoveFieldStep(AField: TSCPivotField; ADelta: Integer);
+procedure TPivotFieldList.MoveFieldStep(AField: TPivotField; ADelta: Integer);
 begin
   if (not Assigned(AField)) or (not Assigned(FPivotGrid)) then
   begin
@@ -1045,7 +1045,7 @@ begin
   MutateApplied(pukCube);
 end;
 
-procedure TPivotFieldList.MoveFieldToArea(AField: TSCPivotField; AArea: TSCPivotArea);
+procedure TPivotFieldList.MoveFieldToArea(AField: TPivotField; AArea: TPivotArea);
 begin
   if (not Assigned(AField)) or (AField.Area = AArea) then
   begin
@@ -1273,7 +1273,7 @@ begin
   end;
 end;
 
-procedure TPivotFieldList.RemoveField(AField: TSCPivotField);
+procedure TPivotFieldList.RemoveField(AField: TPivotField);
 begin
   if (not Assigned(AField)) or (not Assigned(FPivotGrid)) then
   begin
@@ -1348,7 +1348,7 @@ begin
 end;
 
 procedure TPivotFieldList.ShowFieldContextMenu(ASender: TObject; ABox: TPivotAreaBox;
-  AField: TSCPivotField; const AScreenPt: TPoint);
+  AField: TPivotField; const AScreenPt: TPoint);
 begin
   if (not Assigned(AField)) or (not Assigned(FPivotGrid)) then
   begin
@@ -1438,7 +1438,7 @@ begin
     Exit;
   end;
 
-  EditFieldSettings(TSCPivotField(LData));
+  EditFieldSettings(TPivotField(LData));
 end;
 
 function TPivotFieldList.UIARole: TUIARole;

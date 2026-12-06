@@ -19,7 +19,7 @@ resourcestring
 
 var
   /// <summary>네임스페이스 → 호스트 TObject 를 반환하는 훅.
-  /// 앱이 TSCScriptHost.GetHost 로 주입. 미설정 시 모든 도구 목록/디스패치 비활성.</summary>
+  /// 앱이 TScriptHost.GetHost 로 주입. 미설정 시 모든 도구 목록/디스패치 비활성.</summary>
   SCMcpScriptHostGetter: TFunc<string, TObject> = nil;
 
   /// <summary>자동 노출할 네임스페이스 목록. 앱이 SCMcpScriptHostGetter 와 짝으로 주입한다.

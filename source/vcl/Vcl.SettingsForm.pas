@@ -1029,7 +1029,7 @@ end;
 
 function TSettingsForm.NavKeyOf(AIndex: Integer): string;
 begin
-  { 주의: TNavView 는 항목을 <b>키</b>로 식별한다(TSCCategoryView 의 인덱스 방식과 다르다).
+  { 주의: TNavView 는 항목을 <b>키</b>로 식별한다(TCategoryView 의 인덱스 방식과 다르다).
     섹션 Id 를 키로 쓰면 그룹 헤더가 섞여도 인덱스 보정 테이블이 필요 없다.
     Id 가 비어 있는 스키마도 있으므로 그때는 순번으로 대체한다. }
   Result := FSchema[AIndex].Id;

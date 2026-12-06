@@ -462,7 +462,7 @@ begin
       border-color: token(border);
     }
 
-    /* TSCGridFilter — 콘텐츠(체크리스트 팝업) + 푸터(적용/초기화/취소). */
+    /* TGridFilter — 콘텐츠(체크리스트 팝업) + 푸터(적용/초기화/취소). */
     TGridFilterContent {
       bg: token(bg);
       border-color: token(border);

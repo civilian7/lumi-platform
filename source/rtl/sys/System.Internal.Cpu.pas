@@ -28,7 +28,7 @@ type
     function CPUBrandString: shortstring;
 
     function InterlockedCompareExchange128Support : boolean;inline;
-    function TSCSupport: boolean;inline;
+    function TSupport: boolean;inline;
     function MMXSupport: boolean;inline;
     function CMOVSupport : boolean;inline;
     function AESSupport : boolean;inline;
@@ -238,7 +238,7 @@ type
       end;
 
 
-    function TSCSupport: boolean;
+    function TSupport: boolean;
       begin
         result:=(data.cpuid1.edx and (1 shl 4))<>0;
       end;

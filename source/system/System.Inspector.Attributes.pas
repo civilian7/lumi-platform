@@ -199,7 +199,7 @@ begin
   end;
 
   { 주의: 자손이 다시 공개한 속성(published property Y;)에는 조상 선언의 어트리뷰트가 없다 — 조상을 거슬러 같은 이름의
-    선언에서 찾는다. 없으면 TSCCustomX 를 공개하는 이 라이브러리의 거의 모든 컴포넌트에서 분류·순서·숨김이 사라졌다.
+    선언에서 찾는다. 없으면 TCustomX 를 공개하는 이 라이브러리의 거의 모든 컴포넌트에서 분류·순서·숨김이 사라졌다.
     주의: 조상의 protected 속성에 단 어트리뷰트는 기본 RTTI 범위 밖이라 여기서도 못 본다 — 공개하는 선언에 단다. }
   var LType := AProp.Parent;
   while Assigned(LType) do

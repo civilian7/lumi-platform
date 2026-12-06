@@ -2,7 +2,7 @@
 ///   업무 화면 패키지 관리자 — 화면을 열 때 그 BPL 을 워커에서 최신으로 맞추고, 메인 스레드에서 싣고, 실린 판을 재시작 없이 바꾼다.
 /// </summary>
 /// <remarks>
-///   <para><c>ISCPackageServices</c>(FBAppShell.Api)를 구현한다. 엔진(<c>TUpdateEngine</c>)이
+///   <para><c>IAppPackageServices</c>(FBAppShell.Api)를 구현한다. 엔진(<c>TUpdateEngine</c>)이
 ///   blob·버전 폴더·<c>current.json</c> 을 맡고, 이 유닛은 그 위에서 정책·순서·되돌리기를 맡는다.</para>
 ///   <para>열기(<c>EnsureCurrent</c>): 워커가 매니페스트를 묻고(ETag·최소 간격) → 서명 검증 → 그 구성요소의 blob 을 받아 버전 폴더에
 ///   깐다. 끝나면 메인 스레드에서 싣기 전 검사 → 전환 → 싣기 → 화면 코드가 레지스트리에 올랐는지 확인한다. 실패하면 되돌리고 그
@@ -41,7 +41,7 @@ type
   /// <summary>
   ///   폴더 공급자 — <c>&lt;폴더&gt;\manifest.json</c>(서명 봉투)과 <c>&lt;폴더&gt;\blobs\&lt;sha256&gt;</c>(망분리 반입·파일 공유·시험).
   /// </summary>
-  TFolderUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
+  TFolderUpdateProvider = class(TInterfacedObject, IUpdateProvider)
   strict private
     FDir: string;
   public
@@ -59,7 +59,7 @@ type
   end;
 
   /// <summary>HTTP 공급자 — 배포 서버(sc-deploy)의 <c>/v1/manifest</c>·<c>/v1/blobs</c>.</summary>
-  THttpUpdateProvider = class(TInterfacedObject, ISCUpdateProvider)
+  THttpUpdateProvider = class(TInterfacedObject, IUpdateProvider)
   strict private
     FBaseUrl: string;
     FChannel: string;
@@ -198,12 +198,12 @@ type
   TPackageManager = class;
 
   /// <summary><c>EnsureCurrent</c>·<c>Prefetch</c> 가 돌려주는 작업.</summary>
-  TPackageOperation = class(TInterfacedObject, ISCPackageOperation)
+  TPackageOperation = class(TInterfacedObject, IPackageOperation)
   private
     FCode: string;
     FPackageId: string;
-    FPolicy: TSCUpdatePolicy;
-    FDone: ISCPackageReady;
+    FPolicy: TUpdatePolicy;
+    FDone: IPackageReady;
     FPrefetch: Boolean;
     FProgress: Integer;
     FCancelled: Integer;
@@ -221,7 +221,7 @@ type
     FLive: TLiveReport;
     procedure Report(ASucceeded: Boolean; AOutcome: TPackageOutcome; const AMessage: string);
   public
-    constructor Create(const ACode: string; APolicy: TSCUpdatePolicy; const ADone: ISCPackageReady);
+    constructor Create(const ACode: string; APolicy: TUpdatePolicy; const ADone: IPackageReady);
     destructor Destroy; override;
     /// <summary>패키지 ID(카탈로그로 찾기 전이면 빈다).</summary>
     function  PackageId: string;
@@ -243,16 +243,16 @@ type
     property Version: string read FVersion;
     /// <summary>서버에 닿지 못했다.</summary>
     property Offline: Boolean read FOffline;
-    /// <summary><c>ISCPackageReady</c> 를 이미 불렀다(예산 초과로 설치본을 먼저 열었으면 받기는 아직일 수 있다).</summary>
+    /// <summary><c>IPackageReady</c> 를 이미 불렀다(예산 초과로 설치본을 먼저 열었으면 받기는 아직일 수 있다).</summary>
     property Reported: Boolean read FReported;
     /// <summary>완료 때 실린 패키지를 바꿨으면 그 보고.</summary>
     property Live: TLiveReport read FLive;
   end;
 
   /// <summary>
-  ///   <c>ISCPackageServices</c> 구현 — 받기는 워커, 싣기·교체는 메인 스레드. 화면 카탈로그(<c>Catalog</c>)도 함께 낸다.
+  ///   <c>IAppPackageServices</c> 구현 — 받기는 워커, 싣기·교체는 메인 스레드. 화면 카탈로그(<c>Catalog</c>)도 함께 낸다.
   /// </summary>
-  TPackageManager = class(TInterfacedObject, ISCPackageServices)
+  TPackageManager = class(TInterfacedObject, IAppPackageServices)
   strict private type
     TLink = class(TInterfacedObject)
     public
@@ -260,7 +260,7 @@ type
     end;
   strict private
     FEngine: TUpdateEngine;
-    FProvider: ISCUpdateProvider;
+    FProvider: IUpdateProvider;
     FKeys: TDictionary<string, TBytes>;
     FLink: IInterface;
     FLinkObj: TLink;
@@ -268,9 +268,9 @@ type
     FManifest: TUpdateManifest;
     FETag: string;
     FLastCheck: UInt64;
-    FCatalog: ISCScreenCatalog;
-    FNotifiers: TSCNotifierList<ISCPackageNotifier>;
-    FOps: TList<ISCPackageOperation>;
+    FCatalog: IScreenCatalog;
+    FNotifiers: TNotifierList<IPackageNotifier>;
+    FOps: TList<IPackageOperation>;
     FPackageLocks: TObjectDictionary<string, TObject>;
     FLoadedVersions: TDictionary<string, string>;
     FFailed: TDictionary<string, string>;
@@ -281,7 +281,7 @@ type
     FCounter: IPackageInstanceCounter;
     FUnloadHook: IPackageUnloadHook;
     FPrompt: IPackageUpdatePrompt;
-    FRegistry: ISCScreenRegistry;
+    FRegistry: IScreenRegistry;
     FHostApiVersion: Integer;
     FCoreVersion: string;
     FBudgetMs: Integer;
@@ -318,21 +318,21 @@ type
     /// <param name="ARoot">설치 뿌리(versions·blobs·current.json).</param>
     /// <param name="AProvider">매니페스트·blob 공급자.</param>
     /// <param name="ATrustedKeys">고정 키(키 ID → Ed25519 공개키). 서명이 맞지 않는 매니페스트는 쓰지 않는다.</param>
-    constructor Create(const ARoot: string; const AProvider: ISCUpdateProvider; const ATrustedKeys: TDictionary<string, TBytes>);
+    constructor Create(const ARoot: string; const AProvider: IUpdateProvider; const ATrustedKeys: TDictionary<string, TBytes>);
     destructor Destroy; override;
 
     /// <summary>
     ///   화면 코드를 내놓는 패키지를 정책대로 맞추고 싣는다. <c>ADone</c> 은 메인 스레드에서 한 번 불린다 — 예산을 넘겨 설치본으로
     ///   열었으면 그때, 아니면 받기·싣기가 끝났을 때.
     /// </summary>
-    function  EnsureCurrent(const AScreenCode: string; APolicy: TSCUpdatePolicy;
-      const ADone: ISCPackageReady): ISCPackageOperation;
+    function  EnsureCurrent(const AScreenCode: string; APolicy: TUpdatePolicy;
+      const ADone: IPackageReady): IPackageOperation;
     /// <summary>
     ///   화면들의 패키지를 뒤에서 받아 둔다(싣지 않는다). 실리지 않은 것은 전환까지 하고, 실린 것은 다음 열기에 바꾼다.
     /// </summary>
-    function  Prefetch(const AScreenCodes: array of string): TArray<ISCPackageOperation>;
+    function  Prefetch(const AScreenCodes: array of string): TArray<IPackageOperation>;
     /// <summary>패키지 상태.</summary>
-    function  State(const APackageId: string): TSCPackageState;
+    function  State(const APackageId: string): TPackageState;
     /// <summary>
     ///   패키지가 내놓는 화면 코드 — 매니페스트에 적힌 차례. 매니페스트에 없는 패키지면 빈 배열.
     /// </summary>
@@ -342,9 +342,9 @@ type
     /// <summary>실려 있는 판(이 관리자가 실은 것). 없으면 빈 문자열.</summary>
     function  LoadedVersion(const APackageId: string): string;
     /// <summary>지금 공급자.</summary>
-    function  Provider: ISCUpdateProvider;
+    function  Provider: IUpdateProvider;
     /// <summary>알림을 구독하고 번호를 돌려준다.</summary>
-    function  AddNotifier(const ANotifier: ISCPackageNotifier): Integer;
+    function  AddNotifier(const ANotifier: IPackageNotifier): Integer;
     /// <summary>그 번호의 구독을 푼다.</summary>
     procedure RemoveNotifier(AIndex: Integer);
 
@@ -364,9 +364,9 @@ type
     /// <summary>실린 판 폴더는 남기고 엔진 청소(<c>TUpdateEngine.Cleanup</c>)를 돌린다.</summary>
     function  Cleanup: Integer;
     /// <summary>
-    ///   화면 카탈로그(코드 → 패키지 ID, 서명 매니페스트 기준). <c>TSCScreenRegistry.Instance.SetCatalog</c> 에 건다.
+    ///   화면 카탈로그(코드 → 패키지 ID, 서명 매니페스트 기준). <c>TScreenRegistry.Instance.SetCatalog</c> 에 건다.
     /// </summary>
-    function  Catalog: ISCScreenCatalog;
+    function  Catalog: IScreenCatalog;
 
     /// <summary>업데이트 엔진.</summary>
     property Engine: TUpdateEngine read FEngine;
@@ -378,8 +378,8 @@ type
     property UnloadHook: IPackageUnloadHook read FUnloadHook write FUnloadHook;
     /// <summary>사용자에게 묻는 쪽. nil 이면 묻지 않고 그대로 둔다.</summary>
     property Prompt: IPackageUpdatePrompt read FPrompt write FPrompt;
-    /// <summary>화면 등록을 확인할 레지스트리. 기본 <c>TSCScreenRegistry.Instance</c>.</summary>
-    property Registry: ISCScreenRegistry read FRegistry write FRegistry;
+    /// <summary>화면 등록을 확인할 레지스트리. 기본 <c>TScreenRegistry.Instance</c>.</summary>
+    property Registry: IScreenRegistry read FRegistry write FRegistry;
     /// <summary>호스트 API 판 — 매니페스트 <c>api</c> 가 이보다 크면 싣지 않는다. 기본 <c>SC_SHELL_API_VERSION</c>.</summary>
     property HostApiVersion: Integer read FHostApiVersion write FHostApiVersion;
     /// <summary>실행 중인 코어 판 — <c>requiresCore</c> 와 견준다. 비면 엔진의 <c>core</c> 판, 그것도 비면 검사하지 않는다.</summary>
@@ -570,14 +570,14 @@ type
   { 엔진의 blob 공급원 자리에 공급자를 꽂는다. }
   TProviderBlobSource = class(TInterfacedObject, IBlobSource)
   strict private
-    FProvider: ISCUpdateProvider;
+    FProvider: IUpdateProvider;
   public
-    constructor Create(const AProvider: ISCUpdateProvider);
+    constructor Create(const AProvider: IUpdateProvider);
     function Fetch(const ASha256: string; const ADestFile: string; out AError: string): Boolean;
   end;
 
   { 서명 매니페스트를 기준으로 한 화면 카탈로그 — 메인 스레드에서 읽고, 워커가 매니페스트를 바꾸면 통째로 바꾼다. }
-  TManifestCatalog = class(TInterfacedObject, ISCScreenCatalog)
+  TManifestCatalog = class(TInterfacedObject, IScreenCatalog)
   strict private
     FLock: TObject;
     FMap: TDictionary<string, string>;
@@ -588,7 +588,7 @@ type
     function  PackageOf(const ACode: string; out APackageId: string): Boolean;
   end;
 
-constructor TProviderBlobSource.Create(const AProvider: ISCUpdateProvider);
+constructor TProviderBlobSource.Create(const AProvider: IUpdateProvider);
 begin
   inherited Create;
   FProvider := AProvider;
@@ -717,7 +717,7 @@ end;
 
 {$REGION 'TPackageOperation'}
 
-constructor TPackageOperation.Create(const ACode: string; APolicy: TSCUpdatePolicy; const ADone: ISCPackageReady);
+constructor TPackageOperation.Create(const ACode: string; APolicy: TUpdatePolicy; const ADone: IPackageReady);
 begin
   inherited Create;
   FCode := SCUpdateNormCode(ACode);
@@ -777,7 +777,7 @@ end;
 
 {$REGION 'TPackageManager'}
 
-constructor TPackageManager.Create(const ARoot: string; const AProvider: ISCUpdateProvider;
+constructor TPackageManager.Create(const ARoot: string; const AProvider: IUpdateProvider;
   const ATrustedKeys: TDictionary<string, TBytes>);
 begin
   inherited Create;
@@ -792,15 +792,15 @@ begin
   FLink := FLinkObj;
   FLock := TObject.Create;
   FCatalog := TManifestCatalog.Create;
-  FNotifiers := TSCNotifierList<ISCPackageNotifier>.Create;
-  FOps := TList<ISCPackageOperation>.Create;
+  FNotifiers := TNotifierList<IPackageNotifier>.Create;
+  FOps := TList<IPackageOperation>.Create;
   FPackageLocks := TObjectDictionary<string, TObject>.Create([doOwnsValues]);
   FLoadedVersions := TDictionary<string, string>.Create;
   FFailed := TDictionary<string, string>.Create;
   FNoLive := TDictionary<string, string>.Create;
   FIdle := TEvent.Create(nil, True, True, '');
   FLoader := TRawPackageLoader.Create;
-  FRegistry := TSCScreenRegistry.Instance;
+  FRegistry := TScreenRegistry.Instance;
   FHostApiVersion := SC_SHELL_API_VERSION;
   FBudgetMs := 1500;
   FCheckIntervalSec := 30;
@@ -835,17 +835,17 @@ begin
   inherited;
 end;
 
-function TPackageManager.Catalog: ISCScreenCatalog;
+function TPackageManager.Catalog: IScreenCatalog;
 begin
   Result := FCatalog;
 end;
 
-function TPackageManager.Provider: ISCUpdateProvider;
+function TPackageManager.Provider: IUpdateProvider;
 begin
   Result := FProvider;
 end;
 
-function TPackageManager.AddNotifier(const ANotifier: ISCPackageNotifier): Integer;
+function TPackageManager.AddNotifier(const ANotifier: IPackageNotifier): Integer;
 begin
   Result := FNotifiers.Add(ANotifier);
 end;
@@ -859,7 +859,7 @@ procedure TPackageManager.NotifyFailed(const AId, AMessage: string);
 begin
   FFailed.AddOrSetValue(AId.ToLower, AMessage);
   FNotifiers.Notify(
-    procedure(const N: ISCPackageNotifier)
+    procedure(const N: IPackageNotifier)
     begin
       N.PackageFailed(AId, AMessage);
     end);
@@ -1057,7 +1057,7 @@ begin
   end;
 end;
 
-function TPackageManager.State(const APackageId: string): TSCPackageState;
+function TPackageManager.State(const APackageId: string): TPackageState;
 var
   C: TUpdateComponent;
 begin
@@ -1209,7 +1209,7 @@ begin
   end;
   FFailed.Remove(AId.ToLower);
   FNotifiers.Notify(
-    procedure(const N: ISCPackageNotifier)
+    procedure(const N: IPackageNotifier)
     begin
       N.PackageLoaded(AId);
     end);
@@ -1323,7 +1323,7 @@ begin
   FLoadedVersions.Remove(AId.ToLower);
   AReport.Unloaded := AReport.Unloaded + [AId];
   FNotifiers.Notify(
-    procedure(const N: ISCPackageNotifier)
+    procedure(const N: IPackageNotifier)
     begin
       N.PackageUnloaded(AId);
     end);
@@ -1414,7 +1414,7 @@ begin
   end;
 
   FNotifiers.Notify(
-    procedure(const N: ISCPackageNotifier)
+    procedure(const N: IPackageNotifier)
     begin
       N.BeforeUpdate(APackageId);
     end);
@@ -1462,7 +1462,7 @@ begin
     Result.Result := slrReplaced;
     FFailed.Remove(APackageId.ToLower);
     FNotifiers.Notify(
-      procedure(const N: ISCPackageNotifier)
+      procedure(const N: IPackageNotifier)
       begin
         N.AfterUpdate(APackageId, LTarget);
       end);
@@ -1578,7 +1578,7 @@ end;
 procedure TPackageManager.StartWorker(const AOp: TPackageOperation);
 var
   LLink: IInterface;
-  LOpRef: ISCPackageOperation;
+  LOpRef: IPackageOperation;
 begin
   LLink := FLink;
   LOpRef := AOp;
@@ -1615,7 +1615,7 @@ end;
 procedure TPackageManager.StartBudget(const AOp: TPackageOperation);
 var
   LLink: IInterface;
-  LOpRef: ISCPackageOperation;
+  LOpRef: IPackageOperation;
   LBudget: Integer;
 begin
   LLink := FLink;
@@ -1802,12 +1802,12 @@ begin
   end;
 end;
 
-function TPackageManager.EnsureCurrent(const AScreenCode: string; APolicy: TSCUpdatePolicy;
-  const ADone: ISCPackageReady): ISCPackageOperation;
+function TPackageManager.EnsureCurrent(const AScreenCode: string; APolicy: TUpdatePolicy;
+  const ADone: IPackageReady): IPackageOperation;
 var
   C: TUpdateComponent;
   LLink: IInterface;
-  LRef: ISCPackageOperation;
+  LRef: IPackageOperation;
   LFresh: Boolean;
 begin
   var LOp := TPackageOperation.Create(AScreenCode, APolicy, ADone);
@@ -1853,7 +1853,7 @@ begin
     StartBudget(LOp);
 end;
 
-function TPackageManager.Prefetch(const AScreenCodes: array of string): TArray<ISCPackageOperation>;
+function TPackageManager.Prefetch(const AScreenCodes: array of string): TArray<IPackageOperation>;
 var
   C: TUpdateComponent;
 begin
@@ -1874,7 +1874,7 @@ begin
         LSeen.Add(C.Id.ToLower);
         LOp.FPackageId := C.Id;
       end;
-      Result := Result + [ISCPackageOperation(LOp)];
+      Result := Result + [IPackageOperation(LOp)];
       FOps.Add(LOp);
       StartWorker(LOp);
     end;

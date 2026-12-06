@@ -1,7 +1,7 @@
 ﻿unit Vcl.DbFieldLink;
 
 // TDbFieldLink — TFieldDataLink 소유·배선·해제를 캡슐화하는 managed record.
-// 10개 TSCDb* 데이터연동 컨트롤이 공통으로 필요로 하는 DataField/DataSource/Field 접근과
+// 10개 TDb* 데이터연동 컨트롤이 공통으로 필요로 하는 DataField/DataSource/Field 접근과
 // DataSource 제거 시 정리 로직을 한 곳에 모은다.
 
 interface

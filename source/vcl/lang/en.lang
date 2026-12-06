@@ -671,7 +671,7 @@ SCCrashNotify.SCrashNotifyKindSilentDeath=Terminated externally (Task Manager, e
 SCCrashNotify.SCrashNotifyKindUnknown=Unknown
 SCCrashNotifyVcl.SCrashNotifyVclBodyFormat=The previous session ended abnormally.\n\nType: %s\nTime: %s\nLog: %s\n
 SCCrashNotifyVcl.SCrashNotifyVclCaption=Previous Session Notice
-SCCrashUpload.SCrashUploadConsentPending=Crash upload pending — no user consent (TSCCrashConsent). Reports stay in the queue.
+SCCrashUpload.SCrashUploadConsentPending=Crash upload pending — no user consent (TCrashConsent). Reports stay in the queue.
 SCCrashUpload.SCrashUploadDiskTotalFreeFormat=Total %s · Free %s
 SCCrashUpload.SCrashUploadLabel64Bit=64-bit
 SCCrashUpload.SCrashUploadLabelAnsiCodePage=ANSI code page
@@ -775,13 +775,13 @@ SCDb.Components.SApplyUpdatesDeltaResultNil=ApplyUpdates: delta execution result
 SCDb.Components.SApplyUpdatesKeyFieldsNotMatched=ApplyUpdates: KeyFields did not match the row
 SCDb.Components.SApplyUpdatesOptimisticConcurrencyConflict=ApplyUpdates: optimistic concurrency conflict — no row matched the WHERE clause (0 rows affected)
 SCDb.Components.SCachedUpdatesToggleBlockedByPendingChanges=Cannot toggle CachedUpdates while there are pending changes — perform ApplyUpdates/CancelUpdates first
-SCDb.Components.SDbConnectionProviderFactoryNotRegistered=TSCDbConnection: no provider factory registered for dialect: %s
-SCDb.Components.SExecSqlConnectionNotSpecified=TSCQuery.ExecSQL: Connection is not specified
-SCDb.Components.SExecSqlFailed=TSCQuery.ExecSQL: execution failed: %s
-SCDb.Components.SExecSqlNoResult=TSCQuery.ExecSQL: no execution result
-SCDb.Components.SFetchMoreConnectionNotSpecified=TSCQuery.FetchMore: Connection is not specified
+SCDb.Components.SDbConnectionProviderFactoryNotRegistered=TDbConnection: no provider factory registered for dialect: %s
+SCDb.Components.SExecSqlConnectionNotSpecified=TQuery.ExecSQL: Connection is not specified
+SCDb.Components.SExecSqlFailed=TQuery.ExecSQL: execution failed: %s
+SCDb.Components.SExecSqlNoResult=TQuery.ExecSQL: no execution result
+SCDb.Components.SFetchMoreConnectionNotSpecified=TQuery.FetchMore: Connection is not specified
 SCDb.Components.SFetchMoreCursorInvalidatedByOtherExecution=FetchMore: partial-fetch cursor was invalidated by another SQL execution on the same connection — requery (Close/Open) or use FetchAll=True
-SCDb.Components.SFetchMoreQueryFailed=TSCQuery.FetchMore: query failed: %s
+SCDb.Components.SFetchMoreQueryFailed=TQuery.FetchMore: query failed: %s
 SCDb.Components.SImmediateFlushConnectionNil=DoImmediateFlush: Connection.Connection is nil
 SCDb.Components.SMacroNotFound=Macro "%s" not found
 SCDb.Components.SMacroValueNotSet=Macro "%s" value not set
@@ -791,9 +791,9 @@ SCDb.Components.SMapperStatementNotSelectUseExecSql=Mapper statement is not a SE
 SCDb.Components.SNoActiveTransaction=No active transaction
 SCDb.Components.SParamNotFound=Parameter "%s" not found
 SCDb.Components.SParamValueNotSet=Parameter "%s" value not set
-SCDb.Components.SQueryExecuteFailed=TSCQuery: query execution failed: %s
-SCDb.Components.SQueryFetchAllFalseParamBindingNotSupported=TSCQuery: FetchAll=False does not support parameter-bound SQL (Params/Macros) — provider QueryResultPaged does not accept parameter binding
-SCDb.Components.SQueryRefreshFailed=TSCQuery: refresh failed: %s
+SCDb.Components.SQueryExecuteFailed=TQuery: query execution failed: %s
+SCDb.Components.SQueryFetchAllFalseParamBindingNotSupported=TQuery: FetchAll=False does not support parameter-bound SQL (Params/Macros) — provider QueryResultPaged does not accept parameter binding
+SCDb.Components.SQueryRefreshFailed=TQuery: refresh failed: %s
 SCDb.Components.SRefreshRecordConnectionNil=RefreshRecord: Connection.Connection is nil
 SCDb.Components.SRefreshRecordConnectionNotSpecified=RefreshRecord: Connection not specified
 SCDb.Components.SRefreshRecordCursorNotOnValidRow=RefreshRecord: cursor is not on a valid row
@@ -2290,10 +2290,10 @@ Vcl.Mermaid.SMermaidLoadFailedFormat=
 Vcl.ModuleManager.SFormClassNotFound=Form class not found: T%s (package %s)
 Vcl.ModuleManager.SModulePackageNotFound=Module package not found: %s
 Vcl.ModuleManager.SScreenIdNotRegistered=Unregistered screen ID: %s
-SCMoney.SMoneyDivideByZero=TSCMoney.Divide: division by zero
-SCMoney.SMoneyDivIntByZero=TSCMoney.DivInt: division by zero
-SCMoney.SMoneyFromIntegerOverflow=TSCMoney.FromInteger: overflow (%d)
-SCMoney.SMoneyInvalidAmountString=TSCMoney: invalid amount string "%s"
+SCMoney.SMoneyDivideByZero=TMoney.Divide: division by zero
+SCMoney.SMoneyDivIntByZero=TMoney.DivInt: division by zero
+SCMoney.SMoneyFromIntegerOverflow=TMoney.FromInteger: overflow (%d)
+SCMoney.SMoneyInvalidAmountString=TMoney: invalid amount string "%s"
 Vcl.MonthCalendar.SMonthCalendarInfoCaptionFormat=%s %d · %d/%d · Day %d, Week %d
 Vcl.MonthCalendar.SMonthCalendarLunarLeapMonthFormat=Leap M%d
 Vcl.MonthCalendar.SMonthCalendarLunarMonthFormat=M%d
@@ -3297,7 +3297,7 @@ Vcl.SearchSuggest.SSearchSuggestPopupShowDebugFormat=Suggestion popup shown: %d 
 SCSerial.Crc.SCrcToBytesWidthNotSupported=ToBytes: Width %d not supported (8/16/32 only).
 SCSerial.Crc.SCrcUnknownName=Unknown CRC name: "%s"
 SCSerial.Crc.SCrcWidthNotSupported=Width %d not supported (8/16/32 only).
-SCSerial.Framers.SFixedLengthFramerSizeMustBePositive=TSCFixedLengthFramer: ASize must be at least 1.
+SCSerial.Framers.SFixedLengthFramerSizeMustBePositive=TFixedLengthFramer: ASize must be at least 1.
 SCSerial.Framers.SLengthPrefixedFramerLengthSizeMustBe124=LengthPrefixedFramer: ALengthSize must be 1, 2, or 4
 SCSerial.Input.SSerialInputError=
 SCSerial.Input.SSerialInputText1=
@@ -3789,15 +3789,15 @@ System.Utils.SShellExecOK=Opened
 System.Utils.SShellExecVirtualFolder=A virtual folder is not a path and cannot be opened
 System.Utils.SUtilsShellExecuteCodeFormat=%s (code %d)
 System.Uuid.SUuidSecureRandomFailed=UUID secure random generation failed (BCryptGenRandom)
-SCVirtualQuery.SVirtualQueryAttachDataSetNil=TSCVirtualQuery.Attach: ADataSet is nil
-SCVirtualQuery.SVirtualQueryAttachTableNameAlreadyRegistered=TSCVirtualQuery.Attach: table name already registered: %s
-SCVirtualQuery.SVirtualQueryAttachTableNameEmpty=TSCVirtualQuery.Attach: table name is empty
-SCVirtualQuery.SVirtualQueryMemoryConnectionOpenFailed=TSCVirtualQuery: failed to open temporary :memory: connection (code=%d)
-SCVirtualQuery.SVirtualQuerySourceNoSqlExposableFields=TSCVirtualQuery: source dataset "%s" has no SQL-exposable fields (only nested fields exist)
-SCVirtualQuery.SVirtualQuerySqlEmpty=TSCVirtualQuery: SQL is empty
-SCVirtualQuery.SVirtualQuerySqlExecutionFailed=TSCVirtualQuery: SQL execution failed (code=%d): %s
-SCVirtualQuery.SVirtualQuerySqlPrepareFailed=TSCVirtualQuery: SQL prepare failed: %s
-SCVirtualQuery.SVirtualQueryVirtualTableRegisterFailed=TSCVirtualQuery: virtual table registration failed ("%s", code=%d): %s
+SCVirtualQuery.SVirtualQueryAttachDataSetNil=TVirtualQuery.Attach: ADataSet is nil
+SCVirtualQuery.SVirtualQueryAttachTableNameAlreadyRegistered=TVirtualQuery.Attach: table name already registered: %s
+SCVirtualQuery.SVirtualQueryAttachTableNameEmpty=TVirtualQuery.Attach: table name is empty
+SCVirtualQuery.SVirtualQueryMemoryConnectionOpenFailed=TVirtualQuery: failed to open temporary :memory: connection (code=%d)
+SCVirtualQuery.SVirtualQuerySourceNoSqlExposableFields=TVirtualQuery: source dataset "%s" has no SQL-exposable fields (only nested fields exist)
+SCVirtualQuery.SVirtualQuerySqlEmpty=TVirtualQuery: SQL is empty
+SCVirtualQuery.SVirtualQuerySqlExecutionFailed=TVirtualQuery: SQL execution failed (code=%d): %s
+SCVirtualQuery.SVirtualQuerySqlPrepareFailed=TVirtualQuery: SQL prepare failed: %s
+SCVirtualQuery.SVirtualQueryVirtualTableRegisterFailed=TVirtualQuery: virtual table registration failed ("%s", code=%d): %s
 SCVirtualQuery.SVirtualQueryVTabExportMissing=sc_sqlite3.dll is missing the VTab export (SCSQL_RegisterVTab/SCSQL_UnregisterVTab) — a rebuild is required (see db/src/SCVirtualQuery.README.md)
 Vcl.Edge.PdfExport.SWebViewPdfExportText1=
 Vcl.Edge.PdfExport.SWebViewPdfExportText2=

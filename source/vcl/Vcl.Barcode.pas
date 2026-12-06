@@ -60,16 +60,16 @@ type
   [ComponentPlatforms(pfidWindows)]
   TBarcode = class(TCustomControl, IAccessibleControl, IPrintable)
   private
-    FAngle: TSCBarcodeAngle;
-    FAztec: TSCBarcodeAztecSettings;
+    FAngle: TBarcodeAngle;
+    FAztec: TBarcodeAztecSettings;
     FBarColor: TColor;
-    FComposite: TSCBarcodeCompositeSettings;
+    FComposite: TBarcodeCompositeSettings;
     FData: string;
-    FDataMatrix: TSCBarcodeDataMatrixSettings;
-    FGeometry: TSCBarcodeGeometry;
+    FDataMatrix: TBarcodeDataMatrixSettings;
+    FGeometry: TBarcodeGeometry;
     FGeometryValid: Boolean;
     FGS1: Boolean;
-    FGS1Syntax: TSCBarcodeGS1Syntax;
+    FGS1Syntax: TBarcodeGS1Syntax;
     FLogo: TPicture;
     FLogoAutoErrorLevel: Boolean;
     FLogoPadColor: TColorArgb;
@@ -79,24 +79,24 @@ type
     FLogoRgbaValid: Boolean;
     FLogoRgbaW: Integer;
     FLogoSize: Single;
-    FMaxiCode: TSCBarcodeMaxiCodeSettings;
+    FMaxiCode: TBarcodeMaxiCodeSettings;
     FModuleWidth: Integer;
     FRenderedModuleWidth: Single;
-    FOptions: TSCBarcodeOptions;
-    FPdf417: TSCBarcodePdf417Settings;
-    FQR: TSCBarcodeQRSettings;
+    FOptions: TBarcodeOptions;
+    FPdf417: TBarcodePdf417Settings;
+    FQR: TBarcodeQRSettings;
     FQuietZones: Boolean;
     FShowText: Boolean;
-    FSymbology: TSCBarcodeSymbology;
-    FText: TSCBarcodeTextSettings;
+    FSymbology: TBarcodeSymbology;
+    FText: TBarcodeTextSettings;
     FTooSmallLogged: Boolean;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
 
     FOnEncoded: TNotifyEvent;
-    function  BuildOptions: TSCBarcodeOptions;
+    function  BuildOptions: TBarcodeOptions;
     function  GetErrorText: string;
-    function  GetGeometry: TSCBarcodeGeometry;
+    function  GetGeometry: TBarcodeGeometry;
     function  GetIsEncoded: Boolean;
     function  GetLogo: TPicture;
     function  GetLogoCoverage: Single;
@@ -109,26 +109,26 @@ type
     procedure SettingsChanged(ASender: TObject);
     /// <summary>배치만 바뀌는 설정 — 다시 인코딩할 것 없이 다시 그리기만 한다.</summary>
     procedure LayoutChanged(ASender: TObject);
-    procedure SetAngle(const AValue: TSCBarcodeAngle);
-    procedure SetAztec(const AValue: TSCBarcodeAztecSettings);
-    procedure SetText(const AValue: TSCBarcodeTextSettings);
+    procedure SetAngle(const AValue: TBarcodeAngle);
+    procedure SetAztec(const AValue: TBarcodeAztecSettings);
+    procedure SetText(const AValue: TBarcodeTextSettings);
     procedure SetBarColor(const AValue: TColor);
-    procedure SetComposite(const AValue: TSCBarcodeCompositeSettings);
+    procedure SetComposite(const AValue: TBarcodeCompositeSettings);
     procedure SetData(const AValue: string);
-    procedure SetDataMatrix(const AValue: TSCBarcodeDataMatrixSettings);
+    procedure SetDataMatrix(const AValue: TBarcodeDataMatrixSettings);
     procedure SetGS1(const AValue: Boolean);
-    procedure SetGS1Syntax(const AValue: TSCBarcodeGS1Syntax);
+    procedure SetGS1Syntax(const AValue: TBarcodeGS1Syntax);
     procedure SetLogo(const AValue: TPicture);
-    procedure SetMaxiCode(const AValue: TSCBarcodeMaxiCodeSettings);
-    procedure SetPdf417(const AValue: TSCBarcodePdf417Settings);
-    procedure SetQR(const AValue: TSCBarcodeQRSettings);
+    procedure SetMaxiCode(const AValue: TBarcodeMaxiCodeSettings);
+    procedure SetPdf417(const AValue: TBarcodePdf417Settings);
+    procedure SetQR(const AValue: TBarcodeQRSettings);
     procedure SetLogoAutoErrorLevel(const AValue: Boolean);
     procedure SetLogoPadding(const AValue: Single);
     procedure SetLogoSize(const AValue: Single);
     procedure SetModuleWidth(const AValue: Integer);
     procedure SetQuietZones(const AValue: Boolean);
     procedure SetShowText(const AValue: Boolean);
-    procedure SetSymbology(const AValue: TSCBarcodeSymbology);
+    procedure SetSymbology(const AValue: TBarcodeSymbology);
     function  IsLogoSizeStored: Boolean;
     function  IsLogoPaddingStored: Boolean;
   protected
@@ -212,9 +212,9 @@ type
     ///   <c>WhitespaceHeight</c>·<c>BorderWidth</c>·<c>OutputOptions</c> 는 크기·여백이라
     ///   심볼로지와 무관하고, 설정 객체를 쓰는 계열에서도 <b>그대로 반영됩니다</b>.
     ///   다만 <c>Height</c> 는 설정 객체가 정했으면(PDF417 의
-    ///   <see cref="TSCBarcodePdf417Settings.RowHeight"/>) 그쪽이 이깁니다.</para>
+    ///   <see cref="TBarcodePdf417Settings.RowHeight"/>) 그쪽이 이깁니다.</para>
     /// </remarks>
-    property Options: TSCBarcodeOptions read FOptions write FOptions;
+    property Options: TBarcodeOptions read FOptions write FOptions;
 
     /// <summary>인코딩에 성공해 그릴 것이 있는지.</summary>
     property IsEncoded: Boolean read GetIsEncoded;
@@ -266,7 +266,7 @@ type
     ///   바뀌어도 zint 를 올리면 따라간다.</para>
     ///
     ///   <para>주의: 모든 심볼로지가 GS1 을 받는 것은 아니다. 받는지 확인하려면
-    ///   <c>TSCBarcodeEngine.Caps(Symbology)</c> 를 본다 — 못 받는 심볼로지에 켜면
+    ///   <c>TBarcodeEngine.Caps(Symbology)</c> 를 본다 — 못 받는 심볼로지에 켜면
     ///   인코딩이 실패하고 <see cref="ErrorText"/> 에 사유가 담긴다.</para>
     ///
     ///   <para>주의: Composite 심볼로지에서는 이 스위치가 <b>쓰이지 않는다</b> — Composite 는
@@ -274,7 +274,7 @@ type
     /// </remarks>
     property GS1: Boolean read FGS1 write SetGS1 default False;
     /// <summary>GS1 응용 식별자를 어떤 괄호로 적었는지. 기본은 소괄호.</summary>
-    property GS1Syntax: TSCBarcodeGS1Syntax read FGS1Syntax write SetGS1Syntax
+    property GS1Syntax: TBarcodeGS1Syntax read FGS1Syntax write SetGS1Syntax
       default gsParenthesis;
 
     /// <summary>심볼 가운데에 얹을 로고 그림. 비워 두면 얹지 않는다.</summary>
@@ -341,7 +341,7 @@ type
 
     /// <summary>HRT 글꼴·위치.</summary>
     /// <remarks>주의: <c>ShowText</c> 가 False 면 이 설정은 쓰이지 않는다.</remarks>
-    property Text: TSCBarcodeTextSettings read FText write SetText;
+    property Text: TBarcodeTextSettings read FText write SetText;
 
     /// <summary>심볼을 90도 단위로 돌려 그린다.</summary>
     /// <remarks>
@@ -352,24 +352,24 @@ type
     ///   컨트롤 높이로 정해지므로, 세로로 세운 바코드가 안 읽히면 폭이 아니라
     ///   <b>높이</b>를 키워야 한다 — <see cref="RenderedModuleWidth"/> 로 확인할 것.</para>
     /// </remarks>
-    property Angle: TSCBarcodeAngle read FAngle write SetAngle default ba0;
+    property Angle: TBarcodeAngle read FAngle write SetAngle default ba0;
 
     /// <summary>바코드 규격. 주의: 서수가 .dfm 에 저장되므로 열거형 순서를 바꾸면 안 된다.</summary>
-    property Symbology: TSCBarcodeSymbology read FSymbology write SetSymbology
+    property Symbology: TBarcodeSymbology read FSymbology write SetSymbology
       default bcsCode128;
 
     /// <summary>QR 계열(QR·MicroQR·rMQR·HIBC QR) 설정.</summary>
     /// <remarks>주의: 다른 심볼로지를 고르면 이 값은 인코딩에 쓰이지 않는다 — 지워지지는
     ///   않으니 심볼로지를 되돌리면 그대로 살아난다.</remarks>
-    property QR: TSCBarcodeQRSettings read FQR write SetQR;
+    property QR: TBarcodeQRSettings read FQR write SetQR;
     /// <summary>PDF417 계열(PDF417·Compact·MicroPDF417·HIBC) 설정.</summary>
-    property Pdf417: TSCBarcodePdf417Settings read FPdf417 write SetPdf417;
+    property Pdf417: TBarcodePdf417Settings read FPdf417 write SetPdf417;
     /// <summary>DataMatrix 계열(DataMatrix·HIBC DM) 설정.</summary>
-    property DataMatrix: TSCBarcodeDataMatrixSettings read FDataMatrix write SetDataMatrix;
+    property DataMatrix: TBarcodeDataMatrixSettings read FDataMatrix write SetDataMatrix;
     /// <summary>Aztec 계열(Aztec·HIBC Aztec) 설정.</summary>
-    property Aztec: TSCBarcodeAztecSettings read FAztec write SetAztec;
+    property Aztec: TBarcodeAztecSettings read FAztec write SetAztec;
     /// <summary>MaxiCode 설정.</summary>
-    property MaxiCode: TSCBarcodeMaxiCodeSettings read FMaxiCode write SetMaxiCode;
+    property MaxiCode: TBarcodeMaxiCodeSettings read FMaxiCode write SetMaxiCode;
     /// <summary>GS1 Composite(<c>bcs*Cc</c>) 설정.</summary>
     /// <remarks>
     ///   주의: <b>Composite 심볼로지를 고르면 <c>Data</c> 의 뜻이 바뀐다</b> —
@@ -377,7 +377,7 @@ type
     ///   <c>Composite.Linear</c> 에 넣는다. 선형 성분을 비우면 인코딩이 실패하고
     ///   <see cref="ErrorText"/> 에 <c>No primary (linear component)</c> 가 담긴다.
     /// </remarks>
-    property Composite: TSCBarcodeCompositeSettings read FComposite write SetComposite;
+    property Composite: TBarcodeCompositeSettings read FComposite write SetComposite;
 
     /// <summary>인코딩이 끝날 때마다 발생. 실패해도 발생한다(<c>ErrorText</c> 로 판별).</summary>
     property OnEncoded: TNotifyEvent read FOnEncoded write FOnEncoded;
@@ -459,24 +459,24 @@ begin
   FQuietZones := True;
   FShowText := True;
   FSymbology := bcsCode128;
-  FOptions := TSCBarcodeOptions.Create;
+  FOptions := TBarcodeOptions.Create;
   FGS1Syntax := gsParenthesis;
 
-  FQR := TSCBarcodeQRSettings.Create;
+  FQR := TBarcodeQRSettings.Create;
   FQR.OnChange := SettingsChanged;
-  FPdf417 := TSCBarcodePdf417Settings.Create;
+  FPdf417 := TBarcodePdf417Settings.Create;
   FPdf417.OnChange := SettingsChanged;
-  FDataMatrix := TSCBarcodeDataMatrixSettings.Create;
+  FDataMatrix := TBarcodeDataMatrixSettings.Create;
   FDataMatrix.OnChange := SettingsChanged;
-  FAztec := TSCBarcodeAztecSettings.Create;
+  FAztec := TBarcodeAztecSettings.Create;
   FAztec.OnChange := SettingsChanged;
-  FMaxiCode := TSCBarcodeMaxiCodeSettings.Create;
+  FMaxiCode := TBarcodeMaxiCodeSettings.Create;
   FMaxiCode.OnChange := SettingsChanged;
-  FComposite := TSCBarcodeCompositeSettings.Create;
+  FComposite := TBarcodeCompositeSettings.Create;
   FComposite.OnChange := SettingsChanged;
 
   { HRT 설정은 인코딩에 들어가지 않는다 — 다시 그리기만 하면 된다. }
-  FText := TSCBarcodeTextSettings.Create;
+  FText := TBarcodeTextSettings.Create;
   FText.OnChange := LayoutChanged;
 
   FLogoAutoErrorLevel := True;
@@ -525,37 +525,37 @@ begin
   InvalidateGeometry;
 end;
 
-procedure TBarcode.SetQR(const AValue: TSCBarcodeQRSettings);
+procedure TBarcode.SetQR(const AValue: TBarcodeQRSettings);
 begin
   FQR.Assign(AValue);
 end;
 
-procedure TBarcode.SetPdf417(const AValue: TSCBarcodePdf417Settings);
+procedure TBarcode.SetPdf417(const AValue: TBarcodePdf417Settings);
 begin
   FPdf417.Assign(AValue);
 end;
 
-procedure TBarcode.SetDataMatrix(const AValue: TSCBarcodeDataMatrixSettings);
+procedure TBarcode.SetDataMatrix(const AValue: TBarcodeDataMatrixSettings);
 begin
   FDataMatrix.Assign(AValue);
 end;
 
-procedure TBarcode.SetAztec(const AValue: TSCBarcodeAztecSettings);
+procedure TBarcode.SetAztec(const AValue: TBarcodeAztecSettings);
 begin
   FAztec.Assign(AValue);
 end;
 
-procedure TBarcode.SetMaxiCode(const AValue: TSCBarcodeMaxiCodeSettings);
+procedure TBarcode.SetMaxiCode(const AValue: TBarcodeMaxiCodeSettings);
 begin
   FMaxiCode.Assign(AValue);
 end;
 
-procedure TBarcode.SetComposite(const AValue: TSCBarcodeCompositeSettings);
+procedure TBarcode.SetComposite(const AValue: TBarcodeCompositeSettings);
 begin
   FComposite.Assign(AValue);
 end;
 
-procedure TBarcode.SetText(const AValue: TSCBarcodeTextSettings);
+procedure TBarcode.SetText(const AValue: TBarcodeTextSettings);
 begin
   FText.Assign(AValue);
 end;
@@ -565,7 +565,7 @@ begin
   Invalidate;
 end;
 
-procedure TBarcode.SetAngle(const AValue: TSCBarcodeAngle);
+procedure TBarcode.SetAngle(const AValue: TBarcodeAngle);
 begin
   if FAngle <> AValue then
   begin
@@ -583,7 +583,7 @@ begin
   end;
 end;
 
-procedure TBarcode.SetGS1Syntax(const AValue: TSCBarcodeGS1Syntax);
+procedure TBarcode.SetGS1Syntax(const AValue: TBarcodeGS1Syntax);
 begin
   if FGS1Syntax <> AValue then
   begin
@@ -595,7 +595,7 @@ begin
   end;
 end;
 
-function TBarcode.BuildOptions: TSCBarcodeOptions;
+function TBarcode.BuildOptions: TBarcodeOptions;
 begin
   { 주의: 심볼로지 계열에 맞는 설정 객체가 있으면 그것이 Option1~3·Eci 의 원천이다.
     없으면 Options 레코드를 그대로 쓴다 — 그래야 Code128 계열의 Height·BorderWidth
@@ -836,7 +836,7 @@ end;
 
 { 인코딩은 여기 한 곳에서만 일어난다. 화면·인쇄·UIA 가 각자 인코딩하면 같은 데이터로
   서로 다른 결과를 들고 있게 된다. }
-function TBarcode.GetGeometry: TSCBarcodeGeometry;
+function TBarcode.GetGeometry: TBarcodeGeometry;
 begin
   if not FGeometryValid then
   begin
@@ -878,7 +878,7 @@ begin
       LOpt.Option1 := SC_BARCODE_QR_ECC[qelHigh];
     end;
 
-    FGeometry := TSCBarcodeEngine.Encode(FSymbology, FData, LOpt);
+    FGeometry := TBarcodeEngine.Encode(FSymbology, FData, LOpt);
 
     if (not FGeometry.IsValid) and (FData <> '') then
     begin
@@ -932,10 +932,10 @@ begin
           LMsg := SRes(@SBarcodeNoData);
         end
         else
-        if not TSCBarcodeEngine.IsAvailable then
+        if not TBarcodeEngine.IsAvailable then
         begin
           LMsg := Format(SRes(@SBarcodeEngineMissing),
-            [TSCBarcodeEngine.UnavailableReason]);
+            [TBarcodeEngine.UnavailableReason]);
         end;
       end;
 
@@ -1388,7 +1388,7 @@ begin
   InvalidateGeometry;
 end;
 
-procedure TBarcode.SetSymbology(const AValue: TSCBarcodeSymbology);
+procedure TBarcode.SetSymbology(const AValue: TBarcodeSymbology);
 begin
   if FSymbology = AValue then
   begin

@@ -183,7 +183,7 @@ type
     procedure Generate(AJsonObject: TJsonObject); overload;
 
     /// <summary>
-    ///   TSCXLReportData로 리포트 생성
+    ///   TXLReportData로 리포트 생성
     /// </summary>
     /// <param name="AData">
     ///   데이터 빌더 (소유권 이전 없음)

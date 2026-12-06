@@ -3462,7 +3462,7 @@ end;
 
 function TCustomEdit.UIAExpanded: Boolean;
 begin
-  // ExpandCollapse 패턴 미지원(no-op). 드롭다운을 갖는 파생(TSCComboEdit 등)이 필요 시 override.
+  // ExpandCollapse 패턴 미지원(no-op). 드롭다운을 갖는 파생(TComboEdit 등)이 필요 시 override.
   Result := False;
 end;
 

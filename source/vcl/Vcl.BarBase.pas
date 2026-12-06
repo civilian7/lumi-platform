@@ -406,7 +406,7 @@ type
   /// <summary>
   ///   툴바·상태바 공통 추상 베이스 컨트롤.
   ///   레이아웃, 히트테스트, 마우스 상태 관리, D2D 페인트를 제공합니다.
-  ///   서브클래스는 CreateItems와 각 TSCBarItem의 CalcWidth/PaintTo를 구현합니다.
+  ///   서브클래스는 CreateItems와 각 TBarItem의 CalcWidth/PaintTo를 구현합니다.
   /// </summary>
   /// <summary>가리키는 항목이 바뀔 때 그 항목의 롱힌트를 알립니다.</summary>
   /// <param name="ASender">알린 바.</param>

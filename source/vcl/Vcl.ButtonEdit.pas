@@ -71,7 +71,7 @@ type
   end;
 
   /// <summary>
-  ///   TSCButtonEdit의 개별 버튼. SVG 아이콘으로 표시됩니다.
+  ///   TButtonEdit의 개별 버튼. SVG 아이콘으로 표시됩니다.
   /// </summary>
   TButtonEditItem = class(TCollectionItem)
   private
@@ -110,7 +110,7 @@ type
     procedure Assign(ASource: TPersistent); override;
 
     /// <summary>
-    ///   소유자 TSCButtonEdit를 반환합니다.
+    ///   소유자 TButtonEdit를 반환합니다.
     /// </summary>
     function GetButtonEdit: TButtonEdit;
 

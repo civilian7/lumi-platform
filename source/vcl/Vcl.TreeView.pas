@@ -1710,7 +1710,7 @@ destructor TCustomTreeView.Destroy;
 begin
   FDragNode := nil;  // FFlatNodes 원소 약참조 — dangling 방지
 
-  // 진행 중인 reveal 애니를 먼저 해제한다(TSCValueAnimator.Destroy 가 내부 생존 플래그로 콜백
+  // 진행 중인 reveal 애니를 먼저 해제한다(TValueAnimator.Destroy 가 내부 생존 플래그로 콜백
   // 재진입까지 방어하므로 순서 자체는 중요하지 않지만, FAnimNode 를 더 이상 참조하지 않는
   // 상태로 명시적으로 정리한다).
   { 진행 중인 애니메이션을 끊는다(엔진이 대상 파괴도 감시하지만 명시적으로). }

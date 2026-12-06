@@ -87,7 +87,7 @@ type
     ///   분류. 단축키 설정 화면과 명령 팔레트가 이것으로 묶습니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 비워 두면 <c>TSCKeymapEditor</c> 에서 <b>분류 없음으로 한 덩어리</b>가 됩니다 —
+    ///   주의: 비워 두면 <c>TKeymapEditor</c> 에서 <b>분류 없음으로 한 덩어리</b>가 됩니다 —
     ///   명령이 열 개를 넘으면 그 화면이 쓸모없어집니다.
     /// </remarks>
     property Category: string read FCategory write SetCategory;

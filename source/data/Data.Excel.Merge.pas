@@ -90,7 +90,7 @@ type
     ///   내부에서 BeginTransaction/Commit 으로 감싼다 — 중간 실패 시 Rollback 후 예외 전파.
     ///   부분 적용이 발생하지 않으므로 호출자는 별도 트랜잭션을 열 필요가 없다.
     /// </summary>
-    class function ApplyToDB(AProvider: ISCDatabaseProvider; const ATableName, APKColumn: string; const AColumns: TArray<string>; const AEntries: TArray<TMergeEntry>; out AAffected: Integer): Boolean; static;
+    class function ApplyToDB(AProvider: IDatabaseProvider; const ATableName, APKColumn: string; const AColumns: TArray<string>; const AEntries: TArray<TMergeEntry>; out AAffected: Integer): Boolean; static;
 
     /// <summary>
     ///   row 가 동일한지 비교 (모든 컬럼 case-sensitive).
@@ -289,20 +289,20 @@ begin
   end;
 end;
 
-class function TExcelMerge.ApplyToDB(AProvider: ISCDatabaseProvider;
+class function TExcelMerge.ApplyToDB(AProvider: IDatabaseProvider;
   const ATableName, APKColumn: string;
   const AColumns: TArray<string>;
   const AEntries: TArray<TMergeEntry>;
   out AAffected: Integer): Boolean;
 var
-  LConn: ISCDatabaseConnection;
+  LConn: IDatabaseConnection;
   LDialect: ISQLDialect;
   LSB: TStringBuilder;
   LResolved: TMergeRow;
 
   function DoInsert(ASrc: TMergeRow): Boolean;
   var
-    LParams: TArray<TSCParamValue>;
+    LParams: TArray<TParamValue>;
   begin
     Result := False;
     if ASrc = nil then
@@ -331,9 +331,9 @@ var
 
       LSB.Append(':p').Append(I);
       if ASrc.ContainsKey(AColumns[I]) then
-        LParams[I] := TSCParamValue.FromText('p' + IntToStr(I), ASrc[AColumns[I]])
+        LParams[I] := TParamValue.FromText('p' + IntToStr(I), ASrc[AColumns[I]])
       else
-        LParams[I] := TSCParamValue.FromNull('p' + IntToStr(I));
+        LParams[I] := TParamValue.FromNull('p' + IntToStr(I));
     end;
 
     LSB.Append(')');
@@ -345,7 +345,7 @@ var
     컬럼만 든 행)이나 DB 보다 컬럼이 적은 시트에서 나머지 컬럼이 모두 지워진다. 남는 컬럼이 없으면 문을 내지 않는다. }
   function DoUpdate(ASrc: TMergeRow; const APK: string): Boolean;
   var
-    LParams: TArray<TSCParamValue>;
+    LParams: TArray<TParamValue>;
   begin
     Result := False;
     if ASrc = nil then
@@ -372,7 +372,7 @@ var
         .Append(' = :p')
         .Append(LP);
 
-      LParams[LP] := TSCParamValue.FromText('p' + IntToStr(LP), ASrc[AColumns[I]]);
+      LParams[LP] := TParamValue.FromText('p' + IntToStr(LP), ASrc[AColumns[I]]);
       Inc(LP);
     end;
 
@@ -384,7 +384,7 @@ var
       .Append(LDialect.QuoteIdentifier(APKColumn))
       .Append(' = :pk');
 
-    LParams[LP] := TSCParamValue.FromText('pk', APK);
+    LParams[LP] := TParamValue.FromText('pk', APK);
     SetLength(LParams, LP + 1);
     LConn.QueryResult(LSB.ToString, LParams).Free;
     Result := True;
@@ -392,7 +392,7 @@ var
 
   procedure DoDelete(const APK: string);
   var
-    LParams: TArray<TSCParamValue>;
+    LParams: TArray<TParamValue>;
   begin
     LSB.Clear;
     LSB
@@ -403,7 +403,7 @@ var
       .Append(' = :pk');
 
     SetLength(LParams, 1);
-    LParams[0] := TSCParamValue.FromText('pk', APK);
+    LParams[0] := TParamValue.FromText('pk', APK);
     LConn.QueryResult(LSB.ToString, LParams).Free;
   end;
 

@@ -48,7 +48,7 @@ type
   end;
 
   /// <summary>
-  ///   명령 레지스트리. TSCForm이 소유합니다.
+  ///   명령 레지스트리. TForm이 소유합니다.
   /// </summary>
   TCommandManager = class(TCustomCommandManager)
   strict private
@@ -974,7 +974,7 @@ begin
 
   FItems.Add(AName, LCmd);
 
-  { 단축키가 있고 'none'이 아니며 핫키 등록이 허용된 경우 TSCActionShim으로 등록.
+  { 단축키가 있고 'none'이 아니며 핫키 등록이 허용된 경우 TActionShim으로 등록.
     Shim 참조를 LCmd.Shim 에 보관 → ApplyKeymap 이 keymap 전환 시 ShortCut 갱신. }
   if ARegisterHotkey and (AShortcut <> '') and (AShortcut <> 'none') then
   begin

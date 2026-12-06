@@ -22,7 +22,7 @@
 ///   잠금을 통째로 건너뛰어 메인 스레드와 같은 블록을 동시에 내어 준다 — 힙이 깨진다.
 ///   증상은 원인에서 멀리 떨어진 곳에 나온다(<c>SysGetMem</c> 안의 AV · <c>CheckSynchronize</c> 가
 ///   내는 <c>EInvalidPointer</c> · VMT 가 0 인 갓 만든 객체). 이 유닛을 쓰는 쪽이 따로 할 일은 없다.</para>
-///   <para>이름: 서버측 <c>Net.HttpServer.ISCHttpRequest</c> 와의 충돌 회피를 위해 클라이언트는 <c>Client</c> 접두.</para>
+///   <para>이름: 서버측 <c>Net.HttpServer.IHttpRequest</c> 와의 충돌 회피를 위해 클라이언트는 <c>Client</c> 접두.</para>
 /// </remarks>
 unit Net.Http.Fluent;
 

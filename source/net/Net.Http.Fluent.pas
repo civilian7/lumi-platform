@@ -630,6 +630,13 @@ procedure SCHttpSetDefaultProxy(const ASettings: THttpProxySettings);
 /// <summary>현재 앱 전체 기본 프록시.</summary>
 function SCHttpDefaultProxy: THttpProxySettings;
 
+/// <summary>git·curl 처럼 환경 변수의 프록시: HTTPS_PROXY, HTTP_PROXY, ALL_PROXY(소문자도) 중 처음 것.</summary>
+/// <remarks>
+///   <c>http://user:password@host:port</c> 의 계정은 User·Password 로, NO_PROXY(<c>,</c> 구분, <c>.corp.example</c>·
+///   <c>*</c>)는 Bypass 로 옮긴다. 이 컴퓨터(localhost·127.0.0.1·::1)는 늘 직접. 변수가 없으면 False.
+/// </remarks>
+function SCHttpEnvironmentProxy(out ASettings: THttpProxySettings): Boolean;
+
 implementation
 
 {$REGION 'uses'}
@@ -667,6 +674,93 @@ begin
   finally
     GProxyLock.Leave;
   end;
+end;
+
+function SCHttpEnvironmentProxy(out ASettings: THttpProxySettings): Boolean;
+
+  function EnvironmentValue(const AName: string): string;
+  begin
+    Result := Trim(GetEnvironmentVariable(AName));
+    if Result = '' then
+      Result := Trim(GetEnvironmentVariable(LowerCase(AName)));
+  end;
+
+  function UrlDecoded(const AText: string): string;
+  begin
+    Result := '';
+    var Index := 1;
+    while Index <= Length(AText) do
+    begin
+      if (AText[Index] = '%') and (Index + 2 <= Length(AText)) then
+      begin
+        Result := Result + Char(StrToIntDef('$' + Copy(AText, Index + 1, 2), Ord('?')));
+        Inc(Index, 3);
+      end
+      else
+      begin
+        Result := Result + AText[Index];
+        Inc(Index);
+      end;
+    end;
+  end;
+
+begin
+  ASettings := Default(THttpProxySettings);
+  ASettings.Mode := hpmSystem;
+  var Address := '';
+  for var Name in ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY'] do
+  begin
+    Address := EnvironmentValue(Name);
+    if Address <> '' then
+      Break;
+  end;
+  if Address = '' then
+    Exit(False);
+
+  { scheme://user:password@host:port/ - the address WinHTTP takes is host:port, the account apart }
+  var Scheme := Pos('://', Address);
+  if Scheme > 0 then
+    Address := Copy(Address, Scheme + 3, MaxInt);
+  var Slash := Pos('/', Address);
+  if Slash > 0 then
+    Address := Copy(Address, 1, Slash - 1);
+  var At := LastDelimiter('@', Address);
+  if At > 0 then
+  begin
+    var Account := Copy(Address, 1, At - 1);
+    Address := Copy(Address, At + 1, MaxInt);
+    var Colon := Pos(':', Account);
+    if Colon > 0 then
+    begin
+      ASettings.User := UrlDecoded(Copy(Account, 1, Colon - 1));
+      ASettings.Password := UrlDecoded(Copy(Account, Colon + 1, MaxInt));
+    end
+    else
+      ASettings.User := UrlDecoded(Account);
+  end;
+  if Address = '' then
+    Exit(False);
+
+  ASettings.Mode := hpmManual;
+  ASettings.Address := Address;
+  { NO_PROXY: a, .b, *.c, * - WinHTTP's bypass list is ;-separated with * wildcards }
+  var Bypass := 'localhost;127.0.0.1;[::1];<local>';
+  for var Entry in EnvironmentValue('NO_PROXY').Split([',', ';', ' '], TStringSplitOptions.ExcludeEmpty) do
+  begin
+    var Host := Trim(Entry);
+    if Host = '*' then
+    begin
+      ASettings.Mode := hpmDirect;
+      ASettings.Address := '';
+      Break;
+    end;
+    if Host.StartsWith('.') then
+      Bypass := Bypass + ';*' + Host + ';' + Copy(Host, 2, MaxInt)
+    else
+      Bypass := Bypass + ';' + Host;
+  end;
+  ASettings.Bypass := Bypass;
+  Result := True;
 end;
 
 /// <summary>직접 정하지 않은 클라이언트의 프록시 칸을 앱 기본값으로 채운다.</summary>

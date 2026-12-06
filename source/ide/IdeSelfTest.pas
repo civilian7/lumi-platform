@@ -22,7 +22,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
-  Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
+  Net.Json, Net.Http.Fluent, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -1266,6 +1266,33 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { the proxy from the environment as git and curl read it: the account apart and decoded, NO_PROXY's domains as
+      WinHTTP's bypass; nothing set, none (the variables put back) }
+    var KeptProxyVars: TArray<string> := nil;
+    for var ProxyVar in ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'] do
+    begin
+      KeptProxyVars := KeptProxyVars + [GetEnvironmentVariable(ProxyVar)];
+      SetEnvironmentVariable(PChar(ProxyVar), nil);
+    end;
+    var NoProxy: THttpProxySettings;
+    var ProxyNone := not SCHttpEnvironmentProxy(NoProxy);
+    SetEnvironmentVariable('HTTPS_PROXY', 'http://me:p%40ss@proxy.corp:8080/');
+    SetEnvironmentVariable('NO_PROXY', '.corp.example, build01');
+    var EnvProxy: THttpProxySettings;
+    var ProxyFound := SCHttpEnvironmentProxy(EnvProxy);
+    var ProxyVarIndex := 0;
+    for var ProxyVar in ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'] do
+    begin
+      if KeptProxyVars[ProxyVarIndex] <> '' then
+        SetEnvironmentVariable(PChar(ProxyVar), PChar(KeptProxyVars[ProxyVarIndex]))
+      else
+        SetEnvironmentVariable(PChar(ProxyVar), nil);
+      Inc(ProxyVarIndex);
+    end;
+    Check('net: the proxy from the environment', ProxyNone and ProxyFound and (EnvProxy.Mode = hpmManual) and
+      (EnvProxy.Address = 'proxy.corp:8080') and (EnvProxy.User = 'me') and (EnvProxy.Password = 'p@ss') and
+      EnvProxy.Bypass.Contains(';*.corp.example;corp.example') and EnvProxy.Bypass.EndsWith(';build01') and
+      EnvProxy.Bypass.StartsWith('localhost'), EnvProxy.Address + ' ' + EnvProxy.User + ' ' + EnvProxy.Bypass);
     { the project desktop keeps the views' layout (Delphi 7's): a closed view comes back closed with it }
     Shell.RightDock.Docking.SetCollapsed('project', True);
     var ProjectDesk := Shell.Desktops.DesktopJson;

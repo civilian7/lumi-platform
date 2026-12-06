@@ -1255,6 +1255,11 @@ end;
 procedure TIdeShell.Build;
 begin
   DesignShell := Self;
+  { the proxy git and curl take (HTTPS_PROXY, HTTP_PROXY, ALL_PROXY, NO_PROXY), else Windows' (WinHTTP's default):
+    update checks, downloads, MCP }
+  var EnvironmentProxy: THttpProxySettings;
+  if SCHttpEnvironmentProxy(EnvironmentProxy) then
+    SCHttpSetDefaultProxy(EnvironmentProxy);
   { every collection editor's inspector (the menu designer's, the action list editor's, a collection property's):
     an item's events as the IDE's inspector has them - a double click writes the handler, the drop-down lists the
     form's methods }

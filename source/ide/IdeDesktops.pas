@@ -259,6 +259,9 @@ end;
 
 function TIdeDesktops.DesktopJson: string;
 begin
+  var Layout := '';
+  if Shell.Options.ProjectDesktop then
+    Layout := if Shell.Debugging.DesktopBeforeDebug <> '' then Shell.Debugging.DesktopBeforeDebug else DesktopText;
   var Points := TJsonArray.Create;
   for var Key in Shell.Debugging.DebugBreakpoints do
   begin
@@ -288,6 +291,8 @@ begin
   var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled,
     'watchGroups', Groups]);
   try
+    if Layout <> '' then
+      Doc.S['layout'] := Layout;
     Result := Doc.ToJSON(False);
   finally
     Doc.Free;
@@ -299,6 +304,12 @@ begin
   var Doc := ParseJsonObject(AText);
   if Doc = nil then
     Exit;
+  { the project's views' layout (Delphi 7's project desktop) }
+  if Shell.Options.ProjectDesktop and Doc.Contains('layout') and (Doc.S['layout'] <> '') then
+  begin
+    ApplyDesktop(Doc.S['layout']);
+    SetCurrent('');
+  end;
   LoadingDesktop := True;
   try
     Shell.Debugging.DebugBreakpoints.Clear;

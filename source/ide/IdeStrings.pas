@@ -426,6 +426,7 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SOptionsProjectDesktop = '프로젝트 데스크톱 저장(창 배치 포함)(&P)';
   SOptionsDesignTabFirst = 'Design 탭을 Code 앞에(&F)';
   SHeapBusy = '멈춘 스레드가 메모리 관리자를 쥐고 있어 스냅샷을 찍지 못했습니다.';
   SHeapByLine = '할당한 줄별';
@@ -678,7 +679,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..643] of TResStringItem = (
+  IdeStringItems: array[0..644] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1091,6 +1092,7 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SOptionsProjectDesktop; Name: 'SOptionsProjectDesktop'),
     (Res: @SOptionsDesignTabFirst; Name: 'SOptionsDesignTabFirst'),
     (Res: @SHeapBusy; Name: 'SHeapBusy'),
     (Res: @SHeapByLine; Name: 'SHeapByLine'),

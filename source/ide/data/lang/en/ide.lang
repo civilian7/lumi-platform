@@ -411,6 +411,7 @@ IdeStrings.SProjectPageCompiler=Compiler
 IdeStrings.SProjectPageHints=Hints and Warnings
 IdeStrings.SProjectPageLinker=Linking
 IdeStrings.SProjectPageRun=Run
+IdeStrings.SOptionsProjectDesktop=Save the &project desktop (with the views layout)
 IdeStrings.SOptionsDesignTabFirst=Design tab &first
 IdeStrings.SHeapBusy=A stopped thread holds the memory manager; no snapshot was taken.
 IdeStrings.SHeapByLine=By Line

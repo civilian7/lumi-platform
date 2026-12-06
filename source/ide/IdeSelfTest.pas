@@ -1266,6 +1266,16 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { the project desktop keeps the views' layout (Delphi 7's): a closed view comes back closed with it }
+    Shell.RightDock.Docking.SetCollapsed('project', True);
+    var ProjectDesk := Shell.Desktops.DesktopJson;
+    Shell.Desktops.ApplyDesktop(Shell.Desktops.DefaultDesktop);
+    var ProjectDeskOpen := not Shell.RightDock.Docking.IsCollapsed('project');
+    Shell.Desktops.ApplyDesktopJson(ProjectDesk);
+    var ProjectDeskClosed := Shell.RightDock.Docking.IsCollapsed('project');
+    Shell.Desktops.ApplyDesktop(Shell.Desktops.DefaultDesktop);
+    Check('desktops: the project desktop keeps the layout', ProjectDesk.Contains('"layout"') and ProjectDeskOpen and ProjectDeskClosed and
+      not Shell.RightDock.Docking.IsCollapsed('project'), Format('%s %s', [BoolToStr(ProjectDeskOpen, True), BoolToStr(ProjectDeskClosed, True)]));
     { Design before Code (the option): the tabs in that order, the one shown still the code's }
     Shell.Options.DesignTabFirst := True;
     Shell.ArrangeViewTabs;

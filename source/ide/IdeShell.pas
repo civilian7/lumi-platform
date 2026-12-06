@@ -5349,6 +5349,9 @@ end;
 
 procedure TIdeShell.OpenFolder(const AFolder: string);
 begin
+  { the project left keeps its desktop (its views' layout with its breakpoints and watches) }
+  if FFolder <> '' then
+    Desktops.SaveProjectDesktop;
   FFolder := ExcludeTrailingPathDelimiter(AFolder);
   AddRecent(FFolder);
   Desktops.LoadProjectDesktop;

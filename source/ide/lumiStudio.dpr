@@ -78,7 +78,6 @@ begin
   Shell.Settings.LoadOptions;
   Shell.LoadExternalTools;
   Shell.BuildMenu;
-  Shell.Desktops.DefaultDesktop := Shell.Desktops.DesktopText;
   { the startup desktop chosen (View > Desktops), else the last session's }
   if (Shell.Options.StartupDesktop = '') or not Shell.Desktops.LoadDesktop(Shell.Options.StartupDesktop) then
     Shell.Desktops.LoadDesktop('Last');
@@ -119,6 +118,7 @@ begin
     Shell.RemoveRecovery;
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
+  Shell.Desktops.SaveProjectDesktop;
   Shell.Desktops.SaveDesktop('Last');
   Shell.FormDesigner.KeepPaletteUsage;
   StopCommandServers;

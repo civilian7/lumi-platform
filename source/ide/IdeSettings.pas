@@ -1061,6 +1061,11 @@ begin
     WelcomeBox.Caption := SRes(@SOptionsWelcomeAtStart);
     WelcomeBox.Checked := Shell.Options.WelcomeAtStart;
     WelcomeBox.SetBounds(16, 16, 400, 24);
+    var ProjectDesktopBox := TCheckBox.Create(Dialog);
+    ProjectDesktopBox.Parent := Holder.Pages[13];
+    ProjectDesktopBox.Caption := SRes(@SOptionsProjectDesktop);
+    ProjectDesktopBox.Checked := Shell.Options.ProjectDesktop;
+    ProjectDesktopBox.SetBounds(16, 112, 440, 24);
     var RecentLabel := TLabel.Create(Dialog);
     RecentLabel.Parent := Holder.Pages[13];
     RecentLabel.Caption := SRes(@SOptionsRecentCount);
@@ -1280,6 +1285,7 @@ begin
     Shell.Options.EditorRightMargin := DisplayBoxes[4].Checked;
     Shell.Options.EditorRightMarginColumn := Round(MarginBox.Value);
     Shell.Options.WelcomeAtStart := WelcomeBox.Checked;
+    Shell.Options.ProjectDesktop := ProjectDesktopBox.Checked;
     Shell.Options.RecentCount := Round(RecentBox.Value);
     Shell.Options.NewLineEnding := if EndingBox.ItemIndex = 1 then 'lf' else 'crlf';
     Shell.Options.UnifyLineEndings := UnifyBox.Checked;

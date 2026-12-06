@@ -64,6 +64,8 @@ type
     EditorRightMarginColumn: Integer;
     { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
     WelcomeAtStart: Boolean;
+    { Delphi's autosave of the project desktop: the views' layout kept with the project, put back when it opens }
+    ProjectDesktop: Boolean;
     RecentCount: Integer;
     { Tools > Options > Line Endings (Delphi's): the files the IDE makes ('crlf', 'lf'); a file whose lines end in
       different ways made the same (its most common one) when it is opened }
@@ -203,6 +205,7 @@ begin
   Result.EditorRightMarginColumn := 80;
   Result.EditorActiveLine := True;
   Result.WelcomeAtStart := True;
+  Result.ProjectDesktop := True;
   Result.RecentCount := 10;
   Result.NewLineEnding := 'crlf';
   Result.SearchWrap := True;
@@ -244,7 +247,7 @@ begin
     InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints, 'autoRecover', AutoRecover,
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
-    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
+    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'projectDesktop', ProjectDesktop, 'recentCount',
     RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
     'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
     SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
@@ -360,6 +363,8 @@ begin
       Result.EditorActiveLine := Doc.B['editorActiveLine'];
     if Doc.Contains('welcomeAtStart') then
       Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
+    if Doc.Contains('projectDesktop') then
+      Result.ProjectDesktop := Doc.B['projectDesktop'];
     if Doc.Contains('recentCount') then
       Result.RecentCount := EnsureRange(Doc.I['recentCount'], 1, 30);
     if Doc.Contains('newLineEnding') then

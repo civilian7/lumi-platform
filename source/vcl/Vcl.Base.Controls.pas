@@ -346,6 +346,8 @@ type
     function Scale: Single;
     { The design host's hook; nil in an application. }
     property Designer: TDesigner read FDesigner write SetDesigner;
+    { the control under the mouse (it got CM_MOUSEENTER), nil when none }
+    property HoverControl: TControl read FHover;
     property Handle: HWND read FHandle;
     property Dpi: Cardinal read FDpi;
     { drawn and hit at this magnification (5% to 400%): the window grows with it, the units stay }
@@ -504,6 +506,36 @@ begin
     if FParent = AValue then
       Exit;
     Placed := not Assigned(FParent) and Assigned(AValue);
+    { leaving its window: the window forgets it and what is inside it as hovered, captured or focused.
+      Note: the destructor only clears the window it is in when freed - a control taken out first (Parent := nil,
+        then Free: a dock site's tabs when a group splits) left the old window's FHover on freed memory, and the
+        next mouse leave called into it (2026-12-07, TPageControl.CMMouseLeave AV). }
+    if Assigned(FParent) then
+    begin
+      var OldWindow := FParent.WindowControl;
+      var NewWindow: TWinControl := nil;
+      if Assigned(AValue) then
+        NewWindow := AValue.WindowControl;
+      if Assigned(OldWindow) and (OldWindow <> NewWindow) then
+      begin
+        var Inside := function(AControl: TControl): Boolean
+          begin
+            Result := False;
+            while Assigned(AControl) do
+            begin
+              if AControl = Self then
+                Exit(True);
+              AControl := AControl.FParent;
+            end;
+          end;
+        if Inside(OldWindow.FHover) then
+          OldWindow.FHover := nil;
+        if Inside(OldWindow.FCapture) then
+          OldWindow.FCapture := nil;
+        if Inside(OldWindow.FFocused) then
+          OldWindow.FFocused := nil;
+      end;
+    end;
     { an overlay leaves the layer (it was never a child) }
     if Assigned(FParent) and (FParent is TWinControl) and TWinControl(FParent).IsOverlay(Self) then
     begin

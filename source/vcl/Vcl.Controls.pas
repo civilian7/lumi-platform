@@ -4819,6 +4819,12 @@ end;
 
 procedure TCustomControl.ChangeHotPart(APart: Integer);
 begin
+  { being destroyed (the transition is freed before the control leaves its window): nothing to show }
+  if FPartTrans = nil then
+  begin
+    Exit;
+  end;
+
   if APart = FPartTrans.HotPart then
   begin
     Exit;

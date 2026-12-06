@@ -3361,6 +3361,20 @@ begin
     Shell.MoveDockPanel('todo', Shell.BottomDock);
     Check('dock: drag a panel to another dock', MovedLeft and (Shell.HostOfPanel('todo') = Shell.BottomDock),
       BoolToStr(MovedLeft, True));
+    { a hovered control taken out of its window, then freed: the window forgets it (it kept it, and the next mouse
+      leave called into freed memory - TPageControl.CMMouseLeave, 2026-12-07) }
+    var HoverProbe := Vcl.Base.StdCtrls.TImage.Create(nil);
+    HoverProbe.Parent := Shell;
+    HoverProbe.SetBounds(Shell.ClientWidth div 2 - 20, Shell.ClientHeight div 2 - 20, 40, 40);
+    HoverProbe.BringToFront;
+    SendMessage(Shell.Handle, WM_MOUSEMOVE, 0, MakeLParam(Shell.ClientWidth div 2, Shell.ClientHeight div 2));
+    var ProbeHovered := Shell.HoverControl = HoverProbe;
+    HoverProbe.Parent := nil;
+    var ProbeForgotten := Shell.HoverControl <> HoverProbe;
+    HoverProbe.Free;
+    SendMessage(Shell.Handle, WM_MOUSELEAVE, 0, 0);
+    Check('controls: a hovered control taken out is forgotten', ProbeHovered and ProbeForgotten,
+      Format('hovered %s, forgotten %s', [BoolToStr(ProbeHovered, True), BoolToStr(ProbeForgotten, True)]));
     { the active tab of a tabbed group dragged to the group's bottom: split off below the others (it was taken for a
       drop on itself - guides shown, nothing moved; 2026-12-07) }
     var PaletteHome := Shell.HostOfPanel('palette');

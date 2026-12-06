@@ -509,7 +509,6 @@ resourcestring
   SErrorTitle = '오류';
   SErrorWhere = '위치: %s';
   SErrorNoPlace = '위치: 줄 정보가 없는 코드 (%s)';
-  SErrorDetails = '자세히';
   SErrorContinue = '계속';
   SErrorQuit = '프로그램 끝내기';
   SErrorClose = '닫기';
@@ -2332,21 +2331,30 @@ var
   GErrorFramesText: UnicodeString;
   GErrorFramesBox: HWND;
   GErrorFramesFont: HFONT;
+  { the dialog's outer height after the box's room was added (0: not added): the room is added once }
+  GErrorGrownHeight: Integer;
 
 { the call stack's box below the task dialog's own content: the window made taller by its height }
-procedure AddErrorFramesBox(ADialog: HWND);
+procedure PlaceErrorFramesBox(ADialog: HWND);
 begin
   var Dpi := GetDpiForWindow(ADialog);
   if Dpi = 0 then
     Dpi := 96;
   var Margin := 12 * Integer(Dpi) div 96;
   var BoxHeight := 220 * Integer(Dpi) div 96;
-  var Client: TRect;
-  GetClientRect(ADialog, Client);
   var Outer: TRect;
   GetWindowRect(ADialog, Outer);
-  SetWindowPos(ADialog, 0, 0, 0, Outer.Right - Outer.Left, Outer.Bottom - Outer.Top + BoxHeight + Margin,
-    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+  var Height := Outer.Bottom - Outer.Top;
+  { the room under the dialog's own content: added once }
+  if Height <> GErrorGrownHeight then
+  begin
+    Height := Height + BoxHeight + Margin;
+    SetWindowPos(ADialog, 0, 0, 0, Outer.Right - Outer.Left, Height, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+    GErrorGrownHeight := Height;
+  end;
+  var Client: TRect;
+  GetClientRect(ADialog, Client);
+  Client.Bottom := Client.Bottom - BoxHeight - Margin;
   if GErrorFramesBox = 0 then
   begin
     { a list, a row per frame: file, line, routine (user: the call stack in a list view - in one text the columns
@@ -2366,7 +2374,7 @@ begin
 
     var Titles: array[0..2] of UnicodeString := [UnicodeString(SErrorColumnFile), UnicodeString(SErrorColumnLine),
       UnicodeString(SErrorColumnRoutine)];
-    var Widths: array[0..2] of Integer := [240, 56, 320];
+    var Widths: array[0..2] of Integer := [180, 48, 200];
     for var Column := 0 to 2 do
     begin
       var Info := Default(LVCOLUMNW);
@@ -2426,21 +2434,19 @@ begin
   end;
 end;
 
+
 function ErrorDialogCallback(AHwnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; ARefData: NativeInt): HRESULT; stdcall;
 begin
   Result := S_OK;
   { the call stack's box: there while the details are open (the dialog sizes itself again on the toggle) }
   if AMsg = Cardinal(TDN_CREATED) then
-    AddErrorFramesBox(AHwnd)
-  else if AMsg = Cardinal(TDN_EXPANDO_BUTTON_CLICKED) then
   begin
-    if AWParam <> 0 then
-      AddErrorFramesBox(AHwnd)
-    else if GErrorFramesBox <> 0 then
-      ShowWindow(GErrorFramesBox, SW_HIDE);
+    GErrorGrownHeight := 0;
+    PlaceErrorFramesBox(AHwnd);
   end
   else if AMsg = Cardinal(TDN_DESTROYED) then
   begin
+    GErrorGrownHeight := 0;
     GErrorFramesBox := 0;
     if GErrorFramesFont <> 0 then
       DeleteObject(GErrorFramesFont);
@@ -2556,29 +2562,26 @@ begin
     Inc(Count);
     var WideTitle := UnicodeString(Title);
     var WideCause := UnicodeString(Cause);
-    var WideWhere := UnicodeString(Where);
-    { the exception in the details' text, its call stack in the box below (scrolls) }
-    var WideDetails := UnicodeString(Kind);
+    { where, then the exception; its call stack in the box below, always there - no Details toggle (user: toggled
+      over and over the window went wrong; the call stack has to be seen anyway) }
+    var WideWhere := UnicodeString(Where + #10 + Kind);
     GErrorFramesText := UnicodeString(Frames.Text.TrimRight);
     GErrorFramesBox := 0;
-    var WideExpand := UnicodeString(SErrorDetails);
     var Config := Default(TASKDIALOGCONFIG);
     Config.cbSize := SizeOf(Config);
     Config.hwndParent := GetActiveWindow;
     { the call stack shown at once (the user: when such an error comes, the call stack has to be seen) }
-    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT or
-      TDF_EXPANDED_BY_DEFAULT;
+    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_SIZE_TO_CONTENT;
     Config.pszWindowTitle := PWideChar(WideTitle);
-    { wide enough for the call stack's three columns (dialog units, about 1.5 pixels each at 100%) }
-    Config.cxWidth := 400;
+    { wide enough for the call stack's three columns, no more (dialog units, about 1.75 pixels each at 100%; user:
+      400 was needlessly wide) }
+    Config.cxWidth := 290;
     Config.Anonymous1.pszMainIcon := TD_ERROR_ICON;
     Config.pszMainInstruction := PWideChar(WideCause);
     Config.pszContent := PWideChar(WideWhere);
     Config.cButtons := Count;
     Config.pButtons := @Buttons[0];
     Config.nDefaultButton := if AFatal then ErrorQuitButton else ErrorContinueButton;
-    Config.pszExpandedInformation := PWideChar(WideDetails);
-    Config.pszCollapsedControlText := PWideChar(WideExpand);
     Config.pfCallback := ErrorDialogCallback;
     var Pressed := 0;
     if Indirect(Config, @Pressed, nil, nil) >= 0 then

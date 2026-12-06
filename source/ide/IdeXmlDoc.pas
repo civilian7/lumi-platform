@@ -527,18 +527,19 @@ begin
   var HasResult: Boolean;
   DeclarationParts(Node, Names, HasResult);
   var Doc := FitXmlDoc(ReadDoc(AEditor, Node), Names);
+  { the declaration's line after the comment is written: Node is the outline's, which the next OutlineOf frees
+    (the text changed) - read before, never after (user 2026-12-07: edit.xmlDoc, Access violation) }
+  var Before := Length(EditorLines(AEditor));
+  var DeclLine := Node.Line;
   WriteDoc(AEditor, Node, Doc);
+  Node := nil;
 
   { the caret in the summary: the comment's second line, after its text }
   var Lines := EditorLines(AEditor);
-  var Fresh := DeclarationAt(OutlineOf(AEditor), Node.Line - 1);
-  if Fresh = nil then
-  begin
-    Fresh := Node;
-  end;
+  DeclLine := DeclLine + Length(Lines) - Before;
 
   var First, Count: Integer;
-  if FindXmlDocBlock(Lines, Fresh.Line - 1, First, Count) and (Count > 1) then
+  if FindXmlDocBlock(Lines, DeclLine - 1, First, Count) and (Count > 1) then
   begin
     var SummaryLine := First + 1;
     var Last := SummaryLine;

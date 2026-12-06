@@ -426,6 +426,27 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SFormFindClass = '클래스';
+  SFormFindDescendants = '하위 클래스 포함';
+  SFormFindName = '이름';
+  SFormFindProperty = '속성';
+  SFormFindValue = '값';
+  SFormFindMode = '값 비교';
+  SFormFindModeContains = '포함';
+  SFormFindModeWhole = '전체 값';
+  SFormFindModeRegex = '정규식';
+  SFormFindScope = '범위';
+  SFormFindScopeProject = '활성 프로젝트';
+  SFormFindScopeGroup = '프로젝트 그룹';
+  SFormFindScopeOpen = '열린 폼';
+  SFormFindScopeFolder = '폴더';
+  SFormReplaceAction = '작업';
+  SFormReplaceSet = '속성 값 설정';
+  SFormReplaceRemove = '속성 제거';
+  SFormReplaceClass = '클래스 바꾸기';
+  SFormReplaceRename = '이름 바꾸기';
+  SFormReplaceWith = '새 값';
+  SFormFound = '폼에서 찾기: %d개';
   SProjectPageBuildEvents = '빌드 이벤트';
   SProjectPreBuild = '빌드 전 명령';
   SProjectPostBuild = '빌드 후 명령';
@@ -608,7 +629,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..573] of TResStringItem = (
+  IdeStringItems: array[0..594] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1021,6 +1042,27 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SFormFindClass; Name: 'SFormFindClass'),
+    (Res: @SFormFindDescendants; Name: 'SFormFindDescendants'),
+    (Res: @SFormFindName; Name: 'SFormFindName'),
+    (Res: @SFormFindProperty; Name: 'SFormFindProperty'),
+    (Res: @SFormFindValue; Name: 'SFormFindValue'),
+    (Res: @SFormFindMode; Name: 'SFormFindMode'),
+    (Res: @SFormFindModeContains; Name: 'SFormFindModeContains'),
+    (Res: @SFormFindModeWhole; Name: 'SFormFindModeWhole'),
+    (Res: @SFormFindModeRegex; Name: 'SFormFindModeRegex'),
+    (Res: @SFormFindScope; Name: 'SFormFindScope'),
+    (Res: @SFormFindScopeProject; Name: 'SFormFindScopeProject'),
+    (Res: @SFormFindScopeGroup; Name: 'SFormFindScopeGroup'),
+    (Res: @SFormFindScopeOpen; Name: 'SFormFindScopeOpen'),
+    (Res: @SFormFindScopeFolder; Name: 'SFormFindScopeFolder'),
+    (Res: @SFormReplaceAction; Name: 'SFormReplaceAction'),
+    (Res: @SFormReplaceSet; Name: 'SFormReplaceSet'),
+    (Res: @SFormReplaceRemove; Name: 'SFormReplaceRemove'),
+    (Res: @SFormReplaceClass; Name: 'SFormReplaceClass'),
+    (Res: @SFormReplaceRename; Name: 'SFormReplaceRename'),
+    (Res: @SFormReplaceWith; Name: 'SFormReplaceWith'),
+    (Res: @SFormFound; Name: 'SFormFound'),
     (Res: @SConfigActive; Name: 'SConfigActive'),
     (Res: @SConfigMakeActive; Name: 'SConfigMakeActive'),
     (Res: @SConfigNew; Name: 'SConfigNew'),

@@ -19,6 +19,12 @@
     "search.findError": {
       "description": "Find Error"
     },
+    "search.findInForms": {
+      "description": "Find in Forms: the components of the forms (the active project's, the group's, the open ones or a folder's) found by their class (with its descendants), name and properties, into Search Results; a double click opens the form with the component selected"
+    },
+    "search.replaceInForms": {
+      "description": "Replace in Forms: on the components found as Find in Forms does, a property set or removed, the class replaced (the unit's field and uses clause follow) or the components renamed by a pattern (Edit* to ed*, with the code and the forms that name them); the changes previewed in Refactorings"
+    },
     "search.findInFiles": {
       "description": "Find in Files"
     },

@@ -82,6 +82,9 @@ search|검색(&S)|&Search|
   -
   search.findInFiles|파일에서 찾기(&I)...|Find &in Files...|Shift+Ctrl+F
   -
+  search.findInForms|폼에서 찾기(&K)...|Find in Forms...|
+  search.replaceInForms|폼에서 바꾸기(&J)...|Replace in Forms...|
+  -
   search.goToDefinition|정의로 이동(&D)|Go to &Definition|
   search.goToImplementation|구현으로 이동(&M)|Go to I&mplementation|
   -

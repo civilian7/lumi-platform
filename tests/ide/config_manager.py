@@ -1,12 +1,15 @@
 """Project > Build Configuration > Configuration Manager opened on a copy of a small project and captured from the
 screen (no clicks): the IDE's settings its own (LOCALAPPDATA under out), the user's untouched.
-  python -I config_manager.py <bin folder> <out folder>"""
+  python -I config_manager.py <bin folder> <out folder> [command title,title...]
+(another dialog the same way: its command and its window's titles)"""
 import ctypes, json, os, shutil, subprocess, sys, time
 from ctypes import wintypes
 
 user32 = ctypes.windll.user32
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 bindir, outdir = sys.argv[1], os.path.abspath(sys.argv[2])
+command = sys.argv[3] if len(sys.argv) > 3 else 'project.configuration.manager'
+titles = sys.argv[4].split(',') if len(sys.argv) > 4 else ['구성 관리자', 'Configuration Manager']
 os.makedirs(outdir, exist_ok=True)
 project = os.path.join(outdir, 'hello')
 shutil.rmtree(project, ignore_errors=True)
@@ -64,11 +67,11 @@ try:
     call('ide.openFolder', 'path=' + project)
     time.sleep(2)
     # the dialog is modal: the call waits for it, so it runs on its own
-    pending = call('project.configuration.manager', wait=False)
+    pending = call(command, wait=False)
     dialog = None
     for _ in range(30):
         time.sleep(0.3)
-        dialog = window(lambda t: t in ('구성 관리자', 'Configuration Manager'))
+        dialog = window(lambda t: t in titles)
         if dialog:
             break
     if not dialog:
@@ -76,7 +79,7 @@ try:
     else:
         user32.SetForegroundWindow(dialog)
         time.sleep(0.8)
-        shot(dialog, 'manager')
+        shot(dialog, command)
         print('dialog shown', dialog)
         user32.PostMessageW(dialog, 0x10, 0, 0)
         time.sleep(1)

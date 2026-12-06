@@ -605,6 +605,7 @@ Arguments: `name: type`, `?` when optional.
 | `search.findClass` | Find Class |  |  |
 | `search.findError` | Find Error |  |  |
 | `search.findInFiles` | Find in Files |  |  |
+| `search.findInForms` | Find in Forms: the components of the forms (the active project's, the group's, the open ones or a folder's) found by their class (with its descendants), name and properties, into Search Results; a double click opens the form with the component selected |  |  |
 | `search.findLocalReferences` | Find Local References |  |  |
 | `search.findOriginalSymbol` | Find Original Symbol |  |  |
 | `search.findReferences` | Find References |  |  |
@@ -615,6 +616,7 @@ Arguments: `name: type`, `?` when optional.
 | `search.inFiles` | Find in files | text: string, masks: string?, folder: string?, caseSensitive: boolean?, regex: boolean? | matches: array? |
 | `search.incremental` | Incremental Search |  |  |
 | `search.replace` | Replace |  |  |
+| `search.replaceInForms` | Replace in Forms: on the components found as Find in Forms does, a property set or removed, the class replaced (the unit's field and uses clause follow) or the components renamed by a pattern (Edit* to ed*, with the code and the forms that name them); the changes previewed in Refactorings |  |  |
 | `search.typeHierarchy` | Type Hierarchy |  |  |
 
 ## status

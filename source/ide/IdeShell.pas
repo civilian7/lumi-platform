@@ -16,7 +16,7 @@ uses
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeFormSearch, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
@@ -345,6 +345,8 @@ type
     PendingTree: TTreeView;
     PendingEdits: TArray<TPendingEdit>;
     FoundAt: TArray<TDiagnostic>;
+    { Find in Forms: the component of each of FoundAt (a double click opens the form with it selected) }
+    FoundComponents: TArray<string>;
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
     Bookmarks: TListBox;
     BookmarkAt: TArray<TDiagnostic>;
@@ -608,6 +610,15 @@ type
     { the same files with AText (or the pattern) replaced: open ones in their editors (to save or undo),
       the others on disk; the count of lines changed, listed in Search Results }
     function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
+    { Search > Find in Forms / Replace in Forms: the query (and the replace) asked for }
+    procedure FindInFormsDialog(AReplace: Boolean);
+    { the form files of a scope: 0 the active project's, 1 the project group's, 2 the open ones, 3 AFolder's }
+    function FormSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
+    { the hits of AFiles, into Search Results (FoundComponents too); the hits }
+    function FindInForms(const AQuery: TFormQuery; const AFiles: TArray<string>): TArray<TFormHit>;
+    { the replace on the hits, previewed in Refactorings (Apply makes it); the count of lines changed }
+    function ReplaceInFormsPreview(const AHits: TArray<TFormHit>; const AReplace: TFormReplace;
+      const AFiles: TArray<string>): Integer;
     { the changes in Refactorings: shown (each checked), made (the checked ones: an open file's in its editor, one undo
       step), dropped }
     procedure ShowPendingEdits(const AEdits: TArray<TPendingEdit>; const AFolder: string);
@@ -3704,6 +3715,8 @@ begin
   Router.Route('search.findOriginalSymbol', procedure begin CodeInsight.GoToDeclaration; end);
   Router.Route('search.incremental', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end);
   Router.Route('search.findInFiles', procedure begin FindInFilesDialog; end);
+  Router.Route('search.findInForms', procedure begin FindInFormsDialog(False); end);
+  Router.Route('search.replaceInForms', procedure begin FindInFormsDialog(True); end);
   Router.Route('search.again', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end);
   Router.Route('search.goToLine', procedure begin GoToLineAsked; end);
   Router.Route('file.close', procedure begin CloseActive; end);
@@ -6502,6 +6515,10 @@ begin
         end;
       if not Changed then
         Continue;
+      { a line taken out (Replace in Forms' removed property: NewText #0), from the end: the indexes above stay }
+      for var LineIndex := Lines.Count - 1 downto 0 do
+        if Lines[LineIndex] = #0 then
+          Lines.Delete(LineIndex);
       var Editor := EditorForFile(FileName);
       if Assigned(Editor) then
         ReplaceEditorText(Editor, Lines.Text)
@@ -6546,6 +6563,7 @@ end;
 function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean): Integer;
 begin
   FoundAt := nil;
+  FoundComponents := nil;
   SearchResults.Items.Clear;
   if (AText = '') or not DirectoryExists(AFolder) then
     Exit(0);
@@ -6577,6 +6595,13 @@ begin
   if (AIndex < 0) or (AIndex > High(FoundAt)) then
     Exit;
   RecordPlace;
+  { a component Find in Forms found: its form in the designer, it selected }
+  if (Length(FoundComponents) = Length(FoundAt)) and (FoundComponents[AIndex] <> '') then
+  begin
+    if Assigned(FormDesigner.OpenDesign(FoundAt[AIndex].FileName)) then
+      ExecuteCommand('designer.select', '{"name":' + JsonQuote(FoundComponents[AIndex]) + '}');
+    Exit;
+  end;
   var Editor := OpenFile(FoundAt[AIndex].FileName);
   if Editor = nil then
     Exit;
@@ -6632,6 +6657,209 @@ begin
     else
       FindInFiles(Text.Text, Masks.Text, if FindInFilesFolder <> '' then FindInFilesFolder else FFolder, CaseSensitive.Checked,
         Regex.Checked);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TIdeShell.FormSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  case AScope of
+    0:
+      if FFolder <> '' then
+        Result := SearchFiles('*.form', FFolder);
+    1:
+      for var Project in (if Length(ProjectArea.GroupProjects) > 0 then ProjectArea.GroupProjects else [FFolder]) do
+        if Project <> '' then
+          Result := Result + SearchFiles('*.form', Project);
+    2:
+      for var Open in FormDesigner.Designs do
+        Result := Result + [Open.FileName];
+    3:
+      if DirectoryExists(AFolder) then
+        Result := SearchFiles('*.form', AFolder);
+  end;
+end;
+
+{ a class registered for forms by its name (nil none) }
+function FormClassNamed(const AName: string): TClass;
+begin
+  for var Registered in RegisteredFormClasses do
+    if SameText(Registered.ClassName, AName) then
+      Exit(Registered);
+  Result := nil;
+end;
+
+function TIdeShell.FindInForms(const AQuery: TFormQuery; const AFiles: TArray<string>): TArray<TFormHit>;
+begin
+  Result := nil;
+  FoundAt := nil;
+  FoundComponents := nil;
+  SearchResults.Items.Clear;
+  var IsClass: TFormClassTest := function(const AClass, AWanted: string): Boolean
+    begin
+      var Found := FormClassNamed(AClass);
+      var Wanted := FormClassNamed(AWanted);
+      Result := Assigned(Found) and Assigned(Wanted) and Found.InheritsFrom(Wanted);
+    end;
+  for var FileName in AFiles do
+    for var Hit in FindInFormLines(FileName, UnitText(FileName).Replace(#13, '').Split([#10]), AQuery, IsClass) do
+    begin
+      Result := Result + [Hit];
+      var Found := Default(TDiagnostic);
+      Found.FileName := Hit.FileName;
+      Found.Line := Hit.Line0 + 1;
+      Found.Column := 1;
+      Found.Message := Hit.Component;
+      FoundAt := FoundAt + [Found];
+      FoundComponents := FoundComponents + [Hit.Component];
+      var Shown := Format('%s(%d): %s: %s', [if FFolder <> '' then ExtractRelativePath(IncludeTrailingPathDelimiter(FFolder),
+        Hit.FileName) else Hit.FileName, Hit.Line0 + 1, Hit.Component, Hit.ClassName]);
+      if Hit.PropertyName <> '' then
+        Shown := Shown + '  ' + Hit.PropertyName + ' = ' + Hit.Value;
+      SearchResults.Items.Add(Shown);
+    end;
+  Log(SRes(@SFormFound, [Length(Result)]));
+  ShowBottomPanel('search');
+end;
+
+function TIdeShell.ReplaceInFormsPreview(const AHits: TArray<TFormHit>; const AReplace: TFormReplace;
+  const AFiles: TArray<string>): Integer;
+begin
+  var Buffer := TFormEditBuffer.Create;
+  var Names := TStringList.Create;
+  try
+    var Shell := Self;
+    Buffer.ReadText := function(AFileName: string): string
+      begin
+        Result := Shell.UnitText(AFileName);
+      end;
+    var ClassUnit: TFormClassUnit := function(const AClass: string): string
+      begin
+        var Found := FormClassNamed(AClass);
+        Result := if Assigned(Found) then Found.UnitName else '';
+      end;
+    { a class not registered: its properties not known, nothing left out }
+    var ClassHas: TFormClassHas := function(const AClass, AProperty: string): Boolean
+      begin
+        var Found := FormClassNamed(AClass);
+        Result := (Found = nil) or (GetPropInfo(Found, AProperty) <> nil);
+      end;
+    ReplaceInForms(Buffer, AHits, AReplace, AFiles, ClassUnit, ClassHas, Names);
+    var Edits := Buffer.Edits;
+    ShowPendingEdits(Edits, FFolder);
+    Result := Length(Edits);
+  finally
+    Names.Free;
+    Buffer.Free;
+  end;
+end;
+
+procedure TIdeShell.FindInFormsDialog(AReplace: Boolean);
+begin
+  var Caption := PlainCaption(SRes(if AReplace then @SCmdSearchReplaceInForms else @SCmdSearchFindInForms));
+  var Dialog := ModalDialog(Caption, 520, if AReplace then 430 else 340);
+  try
+    var Top := 12;
+    var Row := function(const ACaption: string; ALeft, AWidth: Integer): TEdit
+      begin
+        var Caption_ := TLabel.Create(Dialog);
+        Caption_.Parent := Dialog;
+        Caption_.Caption := ACaption;
+        Caption_.SetBounds(ALeft, Top, AWidth, 20);
+        Result := TEdit.Create(Dialog);
+        Result.Parent := Dialog;
+        Result.SetBounds(ALeft, Top + 22, AWidth, 28);
+      end;
+    var ComboAt := function(ALeft, AWidth: Integer; const AItems: array of string): TComboBox
+      begin
+        Result := TComboBox.Create(Dialog);
+        Result.Parent := Dialog;
+        for var Item in AItems do
+          Result.Items.Add(Item);
+        Result.ItemIndex := 0;
+        Result.SetBounds(ALeft, Top + 22, AWidth, 28);
+      end;
+    var ClassBox := Row(SRes(@SFormFindClass), 12, 300);
+    var Descendants := TCheckBox.Create(Dialog);
+    Descendants.Parent := Dialog;
+    Descendants.Caption := SRes(@SFormFindDescendants);
+    Descendants.SetBounds(324, Top + 24, 180, 24);
+    { the selected component's class to start with }
+    if Assigned(FormDesigner.ActiveDesign) and (InspectedCount = 1) and Assigned(Inspector.Component) then
+      ClassBox.Text := Inspector.Component.ClassName;
+    Inc(Top, 58);
+    var NameBox := Row(SRes(@SFormFindName), 12, 492);
+    Inc(Top, 58);
+    var PropertyBox := Row(SRes(@SFormFindProperty), 12, 240);
+    var ValueBox := Row(SRes(@SFormFindValue), 264, 240);
+    Inc(Top, 58);
+    var ModeLabel := TLabel.Create(Dialog);
+    ModeLabel.Parent := Dialog;
+    ModeLabel.Caption := SRes(@SFormFindMode);
+    ModeLabel.SetBounds(12, Top, 240, 20);
+    var Mode := ComboAt(12, 240, [SRes(@SFormFindModeContains), SRes(@SFormFindModeWhole), SRes(@SFormFindModeRegex)]);
+    var CaseSensitive := TCheckBox.Create(Dialog);
+    CaseSensitive.Parent := Dialog;
+    CaseSensitive.Caption := SRes(@SFindCase);
+    CaseSensitive.SetBounds(264, Top + 24, 240, 24);
+    Inc(Top, 58);
+    var ScopeLabel := TLabel.Create(Dialog);
+    ScopeLabel.Parent := Dialog;
+    ScopeLabel.Caption := SRes(@SFormFindScope);
+    ScopeLabel.SetBounds(12, Top, 240, 20);
+    var Scope := ComboAt(12, 160, [SRes(@SFormFindScopeProject), SRes(@SFormFindScopeGroup), SRes(@SFormFindScopeOpen),
+      SRes(@SFormFindScopeFolder)]);
+    var Folder := TEdit.Create(Dialog);
+    Folder.Parent := Dialog;
+    Folder.Text := if FindInFilesFolder <> '' then FindInFilesFolder else FFolder;
+    Folder.SetBounds(184, Top + 22, 320, 28);
+    Inc(Top, 58);
+    var Action: TComboBox := nil;
+    var WithBox: TEdit := nil;
+    if AReplace then
+    begin
+      var ActionLabel := TLabel.Create(Dialog);
+      ActionLabel.Parent := Dialog;
+      ActionLabel.Caption := SRes(@SFormReplaceAction);
+      ActionLabel.SetBounds(12, Top, 200, 20);
+      Action := ComboAt(12, 200, [SRes(@SFormReplaceSet), SRes(@SFormReplaceRemove), SRes(@SFormReplaceClass),
+        SRes(@SFormReplaceRename)]);
+      var Saved := Top;
+      WithBox := Row(SRes(@SFormReplaceWith), 224, 280);
+      Top := Saved;
+    end;
+    Dialog.ActiveControl := ClassBox;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Query := Default(TFormQuery);
+    Query.ClassName := Trim(ClassBox.Text);
+    Query.Descendants := Descendants.Checked;
+    Query.NamePattern := Trim(NameBox.Text);
+    Query.PropertyName := Trim(PropertyBox.Text);
+    Query.Value := ValueBox.Text;
+    Query.Mode := TFormValueMode(Max(0, Mode.ItemIndex));
+    Query.CaseSensitive := CaseSensitive.Checked;
+    var Files := FormSearchFiles(Max(0, Scope.ItemIndex), Trim(Folder.Text));
+    var Hits := FindInForms(Query, Files);
+    if not AReplace or (Length(Hits) = 0) then
+      Exit;
+    var Replace := Default(TFormReplace);
+    Replace.Kind := TFormReplaceKind(Max(0, Action.ItemIndex));
+    Replace.PropertyName := Query.PropertyName;
+    Replace.Value := WithBox.Text;
+    Replace.NewClass := Trim(WithBox.Text);
+    Replace.FromPattern := if Query.NamePattern <> '' then Query.NamePattern else '*';
+    Replace.ToPattern := Trim(WithBox.Text);
+    { what each needs: a property to set or remove, a class, a name pattern }
+    if ((Replace.Kind in [frSetProperty, frRemoveProperty]) and (Replace.PropertyName = '')) or
+      ((Replace.Kind = frReplaceClass) and not IsValidIdent(Replace.NewClass)) or
+      ((Replace.Kind = frRename) and (Replace.ToPattern = '')) then
+      Exit;
+    { the other forms of the scope may name a renamed component }
+    ReplaceInFormsPreview(Hits, Replace, Files);
   finally
     Dialog.Free;
   end;

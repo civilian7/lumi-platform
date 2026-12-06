@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..543] of TApiMethod = (
+  Methods: array[0..545] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -550,6 +550,7 @@ const
     (Id: 'search.findClass'; Schema: ''),
     (Id: 'search.findError'; Schema: ''),
     (Id: 'search.findInFiles'; Schema: ''),
+    (Id: 'search.findInForms'; Schema: ''),
     (Id: 'search.findLocalReferences'; Schema: ''),
     (Id: 'search.findOriginalSymbol'; Schema: ''),
     (Id: 'search.findReferences'; Schema: ''),
@@ -562,6 +563,7 @@ const
       '},"caseSensitive":{"type":"boolean"},"regex":{"type":"boolean"}},"required":["text"]}'),
     (Id: 'search.incremental'; Schema: ''),
     (Id: 'search.replace'; Schema: ''),
+    (Id: 'search.replaceInForms'; Schema: ''),
     (Id: 'search.typeHierarchy'; Schema: ''),
     (Id: 'status.get'; Schema: '{"type":"object","properties":{"id":{"type":"string","description":"message (the default), git, or o' +
       'ne''s own"}}}'),

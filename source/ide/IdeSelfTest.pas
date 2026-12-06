@@ -30,7 +30,7 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch;
 {$ENDREGION}
 
 type
@@ -1669,6 +1669,76 @@ begin
       (BaseAfter.PreBuild = 'echo "a b" > x.txt') and (ReleaseAfter.PreBuild = BaseAfter.PreBuild) and
       (ReleaseAfter.PostBuild = 'copy "$(OUTPUTPATH)" deploy' + #10 + 'echo done') and (BaseAfter.PostBuild = ''),
       MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines + ' [' + ReleaseAfter.PreBuild + '|' + ReleaseAfter.PostBuild + ']');
+    { Search > Find in Forms / Replace in Forms: components found by class, name pattern and a property's value;
+      a property set (a new line under the object) and removed, a class replaced (the unit's field and uses
+      follow), components renamed by a pattern (the code and another form's reference follow) - through the
+      Refactorings preview and Apply }
+    var FormsFolder := TPath.Combine(ExtractFilePath(MainFile), 'forms-check');
+    ForceDirectories(FormsFolder);
+    var FormA := TPath.Combine(FormsFolder, 'FormA.form');
+    var FormB := TPath.Combine(FormsFolder, 'FormB.form');
+    var UnitA := TPath.Combine(FormsFolder, 'FormA.pas');
+    TFile.WriteAllText(FormA, 'format 1' + sLineBreak + sLineBreak + 'form FormA: TFormA {' + sLineBreak +
+      '  EditName: TEdit {' + sLineBreak + '    Left = 8' + sLineBreak + '    Text = "first"' + sLineBreak + '  }' + sLineBreak +
+      '  EditMail: TEdit {' + sLineBreak + '    Left = 8' + sLineBreak + '    Text = "second"' + sLineBreak + '  }' + sLineBreak +
+      '  NameLabel: TLabel {' + sLineBreak + '    Caption = "Name"' + sLineBreak + '    FocusControl = EditName' + sLineBreak +
+      '  }' + sLineBreak + '}' + sLineBreak, TEncoding.UTF8);
+    TFile.WriteAllText(FormB, 'format 1' + sLineBreak + sLineBreak + 'form FormB: TFormB {' + sLineBreak +
+      '  Other: TLabel {' + sLineBreak + '    FocusControl = FormA.EditName' + sLineBreak + '  }' + sLineBreak + '}' + sLineBreak,
+      TEncoding.UTF8);
+    TFile.WriteAllText(UnitA, 'unit FormA;' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak + 'uses' + sLineBreak +
+      '  Vcl.Forms, Vcl.Edit;' + sLineBreak + sLineBreak + 'type' + sLineBreak + '  TFormA = class(TForm)' + sLineBreak +
+      '    EditName: TEdit;' + sLineBreak + '    EditMail: TEdit;' + sLineBreak + '    procedure Clear;' + sLineBreak + '  end;' +
+      sLineBreak + sLineBreak + 'implementation' + sLineBreak + sLineBreak + 'procedure TFormA.Clear;' + sLineBreak + 'begin' +
+      sLineBreak + '  EditName.Text := '''';' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+    var FormStage := 'files';
+    try
+    var FormFiles := Shell.FormSearchFiles(3, FormsFolder);
+    var FormQuery := Default(TFormQuery);
+    FormQuery.ClassName := 'TEdit';
+    FormQuery.PropertyName := 'Text';
+    FormQuery.Value := 'sec';
+    FormStage := 'find';
+    var ByValue := Length(Shell.FindInForms(FormQuery, FormFiles));
+    FormQuery := Default(TFormQuery);
+    FormQuery.NamePattern := 'Edit*';
+    var EditHits := Shell.FindInForms(FormQuery, FormFiles);
+    var FormReplace := Default(TFormReplace);
+    FormStage := 'set';
+    FormReplace.Kind := frSetProperty;
+    FormReplace.PropertyName := 'Hint';
+    FormReplace.Value := '"typed"';
+    Shell.ReplaceInFormsPreview(EditHits, FormReplace, FormFiles);
+    Shell.ApplyPendingEdits;
+    FormStage := 'remove';
+    FormReplace.Kind := frRemoveProperty;
+    FormReplace.PropertyName := 'Left';
+    Shell.ReplaceInFormsPreview(EditHits, FormReplace, FormFiles);
+    Shell.ApplyPendingEdits;
+    FormStage := 'class';
+    FormReplace.Kind := frReplaceClass;
+    FormReplace.NewClass := 'TMemo';
+    Shell.ReplaceInFormsPreview(EditHits, FormReplace, FormFiles);
+    Shell.ApplyPendingEdits;
+    FormStage := 'rename';
+    FormReplace.Kind := frRename;
+    FormReplace.FromPattern := 'Edit*';
+    FormReplace.ToPattern := 'ed*';
+    Shell.ReplaceInFormsPreview(Shell.FindInForms(FormQuery, FormFiles), FormReplace, FormFiles);
+    Shell.ApplyPendingEdits;
+    var FormAText := TFile.ReadAllText(FormA, TEncoding.UTF8);
+    var FormBText := TFile.ReadAllText(FormB, TEncoding.UTF8);
+    var UnitAText := TFile.ReadAllText(UnitA, TEncoding.UTF8);
+    TDirectory.Delete(FormsFolder, True);
+    Check('find and replace in forms', (ByValue = 1) and (Length(EditHits) = 2) and FormAText.Contains('edName: TMemo {') and
+      FormAText.Contains('edMail: TMemo {') and FormAText.Contains('Hint = "typed"') and not FormAText.Contains('Left = 8') and
+      FormAText.Contains('FocusControl = edName') and FormBText.Contains('FocusControl = FormA.edName') and
+      UnitAText.Contains('edName: TMemo;') and UnitAText.Contains('edName.Text :=') and UnitAText.Contains('Vcl.Memo'),
+      Format('%d %d ', [ByValue, Length(EditHits)]) + FormAText.Replace(sLineBreak, '|') + ' / ' + UnitAText.Replace(sLineBreak, '|'));
+    except
+      on E: Exception do
+        Check('find and replace in forms', False, FormStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { Project > Build Configuration, made as it opens: the project's configurations (Debug and Release when it has
       none), then the Configuration Manager and Build All Configurations }
     var ConfigMenu := Shell.ProjectArea.ConfigurationMenuItem;

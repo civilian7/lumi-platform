@@ -1699,6 +1699,36 @@ begin
       DiagCsv.StartsWith('time_ms,cpu_percent,private_bytes') and (DiagCounters <> '') and
       DiagEnded.Contains(SRes(@SDiagEnded, [3])) and (DiagListed >= 3) and (Length(Diag.Sampler.Samples) = 0),
       Format('samples %d ended %s listed %d counters %s', [Length(DiagSamples), DiagEnded, DiagListed, DiagCounters]));
+    { Structural Search: spacing, comments and case not minding, the same placeholder the same code, a statement's
+      placeholder, a replacement previewed (the file untouched) }
+    var StructStage := 'write';
+    try
+      var StructFile := TPath.Combine(ExtractFilePath(MainFile), 'StructTest.pas');
+      TFile.WriteAllText(StructFile, 'unit StructTest;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Run;' +
+        sLineBreak + 'begin' + sLineBreak + '  List.Free;' + sLineBreak + '  LIST := { gone } nil;' + sLineBreak +
+        '  Other.Free; List := nil;' + sLineBreak + '  if Ready then begin Go(1); Stop end;' + sLineBreak + 'end;' +
+        sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+      StructStage := 'find';
+      var StructFound := Shell.StructuralFind('$X$.Free; $X$ := nil;', [StructFile]);
+      var StructFirst := if Length(Shell.FoundAt) > 0 then Shell.FoundAt[0].Line else 0;
+      StructStage := 'block';
+      var StructBlock := Shell.StructuralFind('if $C$ then $S:stmt$;', [StructFile]);
+      StructStage := 'bad';
+      var StructBad := Shell.StructuralFind('$X:ident', [StructFile]);
+      StructStage := 'replace';
+      var StructLines := Shell.StructuralReplacePreview('$X$.Free; $X$ := nil;', 'FreeAndNil($X$);', [StructFile]);
+      var StructNew := if Length(Shell.PendingEdits) > 0 then Shell.PendingEdits[0].NewText else '';
+      Shell.DiscardPendingEdits;
+      var StructKept := TFile.ReadAllText(StructFile).Contains('LIST := { gone } nil;');
+      TFile.Delete(StructFile);
+      Check('structural search', (StructFound = 1) and (StructFirst = 5) and (StructBlock = 1) and (StructBad <= 0) and
+        (StructLines = 2) and (StructNew = '  FreeAndNil(List);') and StructKept,
+        Format('found %d at %d block %d bad %d lines %d new %s', [StructFound, StructFirst, StructBlock, StructBad, StructLines,
+        StructNew]));
+    except
+      on E: Exception do
+        Check('structural search', False, StructStage + ': ' + E.ClassName + ': ' + E.Message);
+    end;
     { the exception report's text: the exception and where, the raising thread's frames, the other threads, the modules
       and the system }
     var ReportText := '';

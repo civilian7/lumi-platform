@@ -84,6 +84,8 @@ search|검색(&S)|&Search|
   -
   search.findInForms|폼에서 찾기(&K)...|Find in Forms...|
   search.replaceInForms|폼에서 바꾸기(&J)...|Replace in Forms...|
+  search.structuralSearch|구조 검색(&U)...|Str&uctural Search...|
+  search.structuralReplace|구조 바꾸기(&Y)...|Structural Repla&ce...|
   -
   search.goToDefinition|정의로 이동(&D)|Go to &Definition|
   search.goToImplementation|구현으로 이동(&M)|Go to I&mplementation|

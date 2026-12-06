@@ -70,6 +70,8 @@ resourcestring
   SCmdSearchFindInFiles = '파일에서 찾기(&I)...';
   SCmdSearchFindInForms = '폼에서 찾기(&K)...';
   SCmdSearchReplaceInForms = '폼에서 바꾸기(&J)...';
+  SCmdSearchStructuralSearch = '구조 검색(&U)...';
+  SCmdSearchStructuralReplace = '구조 바꾸기(&Y)...';
   SCmdSearchGoToDefinition = '정의로 이동(&D)';
   SCmdSearchGoToImplementation = '구현으로 이동(&M)';
   SCmdSearchGoToLine = '줄 번호로 이동(&G)...';
@@ -289,7 +291,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..315] of TMenuEntry = (
+  MenuEntries: array[0..317] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -360,6 +362,8 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findInForms'; Title: @SCmdSearchFindInForms; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.replaceInForms'; Title: @SCmdSearchReplaceInForms; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.structuralSearch'; Title: @SCmdSearchStructuralSearch; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.structuralReplace'; Title: @SCmdSearchStructuralReplace; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToDefinition'; Title: @SCmdSearchGoToDefinition; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToImplementation'; Title: @SCmdSearchGoToImplementation; Shortcut: ''; IsMenu: False),
@@ -808,7 +812,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..257] of TResStringItem = (
+  IdeMenuItems: array[0..259] of TResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -865,6 +869,8 @@ const
     (Res: @SCmdSearchFindInFiles; Name: 'SCmdSearchFindInFiles'),
     (Res: @SCmdSearchFindInForms; Name: 'SCmdSearchFindInForms'),
     (Res: @SCmdSearchReplaceInForms; Name: 'SCmdSearchReplaceInForms'),
+    (Res: @SCmdSearchStructuralSearch; Name: 'SCmdSearchStructuralSearch'),
+    (Res: @SCmdSearchStructuralReplace; Name: 'SCmdSearchStructuralReplace'),
     (Res: @SCmdSearchGoToDefinition; Name: 'SCmdSearchGoToDefinition'),
     (Res: @SCmdSearchGoToImplementation; Name: 'SCmdSearchGoToImplementation'),
     (Res: @SCmdSearchGoToLine; Name: 'SCmdSearchGoToLine'),

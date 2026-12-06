@@ -16,7 +16,7 @@ uses
   LumiPe, LumiAbi, Vcl.RadioGroup, Vcl.ActionTargets, Vcl.CheckControls, Insight.Docs, Insight.Diagram, Vcl.Mermaid,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
-  System.Consts.Core, IdeFormSearch, IdeSpell, IdeDiagTools, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
+  System.Consts.Core, IdeFormSearch, IdeStructSearch, IdeSpell, IdeDiagTools, IdeToolPalette, IdeSplash, IdeFormPositioner, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
   IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp, IdeRefactor, IdeCodeInsight,
   IdeDiagnostics, IdeSettings, IdeProject, IdeRun, IdeFormDesigner, IdeStartPage, IdeMacros, IdePackageEditor, IdeMinimapPreview,
   IdeModuleApi, IdeProjectApi, IdeDebugApi, IdeAreaApi, IdeUiApi, IdeInsightApi, IdeExtensionApi, IdeDesignApi;
@@ -617,6 +617,14 @@ type
     function CheckSpelling(const AFolder: string): Integer;
     { Search > Find in Forms / Replace in Forms: the query (and the replace) asked for }
     procedure FindInFormsDialog(AReplace: Boolean);
+    { Search > Structural Search / Structural Replace: the pattern (and its replacement) asked for }
+    procedure StructuralSearchDialog(AReplace: Boolean);
+    { the Pascal sources of a scope (as FormSearchFiles') }
+    function SourceSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
+    { a structural pattern's matches in AFiles, into Search Results; the count (-1: the pattern cannot be read) }
+    function StructuralFind(const APattern: string; const AFiles: TArray<string>): Integer;
+    { the matches replaced by ATemplate, previewed in Refactorings; the count of lines changed (-1 as above) }
+    function StructuralReplacePreview(const APattern, ATemplate: string; const AFiles: TArray<string>): Integer;
     { the form files of a scope: 0 the active project's, 1 the project group's, 2 the open ones, 3 AFolder's }
     function FormSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
     { the hits of AFiles, into Search Results (FoundComponents too); the hits }
@@ -3725,6 +3733,8 @@ begin
   Router.Route('search.findOriginalSymbol', procedure begin CodeInsight.GoToDeclaration; end);
   Router.Route('search.incremental', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end);
   Router.Route('search.findInFiles', procedure begin FindInFilesDialog; end);
+  Router.Route('search.structuralSearch', procedure begin StructuralSearchDialog(False); end);
+  Router.Route('search.structuralReplace', procedure begin StructuralSearchDialog(True); end);
   Router.Route('search.findInForms', procedure begin FindInFormsDialog(False); end);
   Router.Route('search.replaceInForms', procedure begin FindInFormsDialog(True); end);
   Router.Route('search.again', procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end);
@@ -6729,6 +6739,181 @@ begin
     3:
       if DirectoryExists(AFolder) then
         Result := SearchFiles('*.form', AFolder);
+  end;
+end;
+
+function TIdeShell.SourceSearchFiles(AScope: Integer; const AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  var Masks := '*.pas;*.dpr;*.dpk';
+  case AScope of
+    0:
+      if FFolder <> '' then
+        Result := SearchFiles(Masks, FFolder);
+    1:
+      for var Project in (if Length(ProjectArea.GroupProjects) > 0 then ProjectArea.GroupProjects else [FFolder]) do
+        if Project <> '' then
+          Result := Result + SearchFiles(Masks, Project);
+    2:
+      for var Index := 0 to Tabs.PageCount - 1 do
+      begin
+        var Extension := LowerCase(ExtractFileExt(Tabs.Pages[Index].Hint));
+        if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') then
+          Result := Result + [Tabs.Pages[Index].Hint];
+      end;
+    3:
+      if DirectoryExists(AFolder) then
+        Result := SearchFiles(Masks, AFolder);
+  end;
+end;
+
+function TIdeShell.StructuralFind(const APattern: string; const AFiles: TArray<string>): Integer;
+begin
+  FoundAt := nil;
+  FoundComponents := nil;
+  SearchResults.Items.Clear;
+  var Pattern: TStructPattern := nil;
+  try
+    Pattern := TStructPattern.Create(APattern);
+  except
+    on E: EStructPattern do
+    begin
+      Log(SRes(@SStructBadPattern, [E.Message]));
+      Exit(-1);
+    end;
+  end;
+  try
+    for var FileName in AFiles do
+    begin
+      var Text := UnitText(FileName).Replace(#13, '');
+      for var Hit in Pattern.Find(Text) do
+      begin
+        var Found := Default(TDiagnostic);
+        Found.FileName := FileName;
+        Found.Line := Hit.Line;
+        Found.Column := Hit.Column;
+        { the code found on one line, its spacing as one space }
+        Found.Message := TRegEx.Replace(Pattern.MatchedText(Hit), '\s+', ' ');
+        FoundAt := FoundAt + [Found];
+        SearchResults.Items.Add(Format('%s(%d): %s', [if FFolder <> '' then ExtractRelativePath(IncludeTrailingPathDelimiter(FFolder),
+          FileName) else FileName, Hit.Line, Found.Message]));
+      end;
+    end;
+  finally
+    Pattern.Free;
+  end;
+  Result := Length(FoundAt);
+  Log(SRes(@SStructFound, [Result]));
+  ShowBottomPanel('search');
+end;
+
+function TIdeShell.StructuralReplacePreview(const APattern, ATemplate: string; const AFiles: TArray<string>): Integer;
+begin
+  var Pattern: TStructPattern := nil;
+  try
+    Pattern := TStructPattern.Create(APattern);
+  except
+    on E: EStructPattern do
+    begin
+      Log(SRes(@SStructBadPattern, [E.Message]));
+      Exit(-1);
+    end;
+  end;
+  var Buffer := TFormEditBuffer.Create;
+  try
+    var Shell := Self;
+    Buffer.ReadText := function(AFileName: string): string
+      begin
+        Result := Shell.UnitText(AFileName);
+      end;
+    for var FileName in AFiles do
+      StructReplaceInFile(Buffer, FileName, Pattern, ATemplate);
+    var Edits := Buffer.Edits;
+    ShowPendingEdits(Edits, FFolder);
+    Result := Length(Edits);
+  finally
+    Buffer.Free;
+    Pattern.Free;
+  end;
+end;
+
+const
+  { Structural Search's ready-made patterns: the pattern, its replacement }
+  StructExamples: array[0..4, 0..1] of string = (
+    ('$X$.Free; $X$ := nil;', 'FreeAndNil($X$);'),
+    ('if Assigned($X$) then $X$.Free;', '$X$.Free;'),
+    ('if $C$ then Result := True else Result := False;', 'Result := $C$;'),
+    ('if $C$ = True then', 'if $C$ then'),
+    ('$X$ := $X$ + 1;', 'Inc($X$);'));
+
+procedure TIdeShell.StructuralSearchDialog(AReplace: Boolean);
+begin
+  var Caption := PlainCaption(SRes(if AReplace then @SCmdSearchStructuralReplace else @SCmdSearchStructuralSearch));
+  var Dialog := ModalDialog(Caption, 560, if AReplace then 330 else 270);
+  try
+    var Top := 12;
+    var LabelAt := procedure(const ACaption: string)
+      begin
+        var Caption_ := TLabel.Create(Dialog);
+        Caption_.Parent := Dialog;
+        Caption_.Caption := ACaption;
+        Caption_.SetBounds(12, Top, 532, 20);
+      end;
+    LabelAt(SRes(@SStructSaved));
+    var Saved := TComboBox.Create(Dialog);
+    Saved.Parent := Dialog;
+    Saved.Items.Add('');
+    for var Index := 0 to High(StructExamples) do
+      Saved.Items.Add(StructExamples[Index, 0] + '  =>  ' + StructExamples[Index, 1]);
+    Saved.ItemIndex := 0;
+    Saved.SetBounds(12, Top + 22, 532, 28);
+    Inc(Top, 58);
+    LabelAt(SRes(@SStructPattern));
+    var PatternBox := TEdit.Create(Dialog);
+    PatternBox.Parent := Dialog;
+    PatternBox.SetBounds(12, Top + 22, 532, 28);
+    Inc(Top, 58);
+    var WithBox: TEdit := nil;
+    if AReplace then
+    begin
+      LabelAt(SRes(@SStructReplacement));
+      WithBox := TEdit.Create(Dialog);
+      WithBox.Parent := Dialog;
+      WithBox.SetBounds(12, Top + 22, 532, 28);
+      Inc(Top, 58);
+    end;
+    Saved.OnChange := ToolButtonHandler(procedure
+      begin
+        var Index := Saved.ItemIndex - 1;
+        if (Index < 0) or (Index > High(StructExamples)) then
+          Exit;
+        PatternBox.Text := StructExamples[Index, 0];
+        if Assigned(WithBox) then
+          WithBox.Text := StructExamples[Index, 1];
+      end);
+    LabelAt(SRes(@SFormFindScope));
+    var Scope := TComboBox.Create(Dialog);
+    Scope.Parent := Dialog;
+    for var Item in [SRes(@SFormFindScopeProject), SRes(@SFormFindScopeGroup), SRes(@SFormFindScopeOpen),
+      SRes(@SFormFindScopeFolder)] do
+      Scope.Items.Add(Item);
+    Scope.ItemIndex := 0;
+    Scope.SetBounds(12, Top + 22, 160, 28);
+    var Folder := TEdit.Create(Dialog);
+    Folder.Parent := Dialog;
+    Folder.Text := if FindInFilesFolder <> '' then FindInFilesFolder else FFolder;
+    Folder.SetBounds(184, Top + 22, 360, 28);
+    Dialog.ActiveControl := PatternBox;
+    DialogButtons(Dialog);
+    if (Dialog.ShowModal <> mrOk) or (Trim(PatternBox.Text) = '') then
+      Exit;
+    var Files := SourceSearchFiles(Max(0, Scope.ItemIndex), Trim(Folder.Text));
+    if AReplace then
+      StructuralReplacePreview(PatternBox.Text, WithBox.Text, Files)
+    else
+      StructuralFind(PatternBox.Text, Files);
+  finally
+    Dialog.Free;
   end;
 end;
 

@@ -426,6 +426,11 @@ resourcestring
   SProjectPageHints = '힌트와 경고';
   SProjectPageLinker = '링커';
   SProjectPageRun = '실행';
+  SStructPattern = '패턴';
+  SStructReplacement = '바꿀 코드';
+  SStructSaved = '저장한 패턴';
+  SStructFound = '구조 검색: %d곳';
+  SStructBadPattern = '패턴을 읽을 수 없음: %s';
   SPanelDiagnostics = '진단 도구';
   SDiagStarted = '시작: %s (%d)';
   SDiagEnded = '끝: 종료 코드 %d';
@@ -650,7 +655,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..615] of TResStringItem = (
+  IdeStringItems: array[0..620] of TResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1063,6 +1068,11 @@ const
     (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
     (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
     (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SStructPattern; Name: 'SStructPattern'),
+    (Res: @SStructReplacement; Name: 'SStructReplacement'),
+    (Res: @SStructSaved; Name: 'SStructSaved'),
+    (Res: @SStructFound; Name: 'SStructFound'),
+    (Res: @SStructBadPattern; Name: 'SStructBadPattern'),
     (Res: @SPanelDiagnostics; Name: 'SPanelDiagnostics'),
     (Res: @SDiagStarted; Name: 'SDiagStarted'),
     (Res: @SDiagEnded; Name: 'SDiagEnded'),

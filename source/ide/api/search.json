@@ -19,6 +19,12 @@
     "search.findError": {
       "description": "Find Error"
     },
+    "search.structuralSearch": {
+      "description": "Structural Search: Pascal code found by its structure - a pattern with placeholders ($X$ an expression, $X:ident$ a name, $X:stmt$ a statement, $X:stmts$ statements), whatever its spacing, line breaks, comments and case; the same placeholder twice is the same code. In the active project's units, the project group's, the open files or a folder's; the matches into Search Results"
+    },
+    "search.structuralReplace": {
+      "description": "Structural Replace: what a structural pattern matches replaced by a template naming its placeholders ($X$.Free; $X$ := nil; to FreeAndNil($X$);), previewed in Refactorings"
+    },
     "search.findInForms": {
       "description": "Find in Forms: the components of the forms (the active project's, the group's, the open ones or a folder's) found by their class (with its descendants), name and properties, into Search Results; a double click opens the form with the component selected"
     },

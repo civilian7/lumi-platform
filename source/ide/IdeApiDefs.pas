@@ -28,7 +28,7 @@ type
 
 const
   { sorted by id }
-  Methods: array[0..547] of TApiMethod = (
+  Methods: array[0..549] of TApiMethod = (
     (Id: 'action.setEnabled'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"enabled":{"type":"boolean"}},"required":' +
       '["command","enabled"]}'),
     (Id: 'action.setShortcut'; Schema: '{"type":"object","properties":{"command":{"type":"string"},"shortcut":{"type":"string","description"' +
@@ -565,6 +565,8 @@ const
     (Id: 'search.incremental'; Schema: ''),
     (Id: 'search.replace'; Schema: ''),
     (Id: 'search.replaceInForms'; Schema: ''),
+    (Id: 'search.structuralReplace'; Schema: ''),
+    (Id: 'search.structuralSearch'; Schema: ''),
     (Id: 'search.typeHierarchy'; Schema: ''),
     (Id: 'status.get'; Schema: '{"type":"object","properties":{"id":{"type":"string","description":"message (the default), git, or o' +
       'ne''s own"}}}'),

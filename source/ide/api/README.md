@@ -618,6 +618,8 @@ Arguments: `name: type`, `?` when optional.
 | `search.incremental` | Incremental Search |  |  |
 | `search.replace` | Replace |  |  |
 | `search.replaceInForms` | Replace in Forms: on the components found as Find in Forms does, a property set or removed, the class replaced (the unit's field and uses clause follow) or the components renamed by a pattern (Edit* to ed*, with the code and the forms that name them); the changes previewed in Refactorings |  |  |
+| `search.structuralReplace` | Structural Replace: what a structural pattern matches replaced by a template naming its placeholders ($X$.Free; $X$ := nil; to FreeAndNil($X$);), previewed in Refactorings |  |  |
+| `search.structuralSearch` | Structural Search: Pascal code found by its structure - a pattern with placeholders ($X$ an expression, $X:ident$ a name, $X:stmt$ a statement, $X:stmts$ statements), whatever its spacing, line breaks, comments and case; the same placeholder twice is the same code. In the active project's units, the project group's, the open files or a folder's; the matches into Search Results |  |  |
 | `search.typeHierarchy` | Type Hierarchy |  |  |
 
 ## status

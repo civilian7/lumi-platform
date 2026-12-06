@@ -836,6 +836,8 @@ type
     /// </remarks>
     /// <param name="ATabRect">탭 하나의 사각형.</param>
     /// <returns>닫기 단추 사각형(같은 좌표계).</returns>
+    { 닫기 자리가 탭 폭에 더하는 것(화면 px): 간격 + 버튼 + 오른쪽 여백에서 그것이 대신하는 오른쪽 여백을 뺀 것 }
+    function CloseReserve: Integer;
     function CloseBtnRectIn(const ATabRect: TRect): TRect;
     /// <summary>탭 줄 좌표에서 닫기 단추가 <b>눌리는</b> 자리. 왼쪽 탭 줄에서만 <see cref="CloseBtnRectIn"/> 과 다르다.</summary>
     /// <remarks>
@@ -1622,6 +1624,9 @@ const
     주의: ×는 오른쪽에 붙인다. 16 처럼 <b>글리프 반지름(8)만큼</b> 더 밀면 눈에는 ×가 탭
     한가운데쯤에 떠 있는 것처럼 보인다. }
   TAB_CLOSE_MARGIN = 8;
+  { 캡션과 닫기 버튼 사이 간격. 닫기 자리가 있는 탭은 오른쪽 여백(Padding) 대신 이 간격 + 버튼 + 오른쪽
+    여백(TAB_CLOSE_MARGIN)을 잡는다 — 여백을 따로 더하면 ×의 자리와 여백이 겹으로 붙어 탭이 넓어진다. }
+  TAB_CLOSE_GAP = 4;
   TAB_MIN_W      = 0;   { 0 = 캡션+패딩이 폭을 정한다(다이얼로그 기본) }
   { UIA 닫기 버튼 자식 요소의 Id 오프셋. 탭 아이템 Id(0..탭수-1)와 겹치지 않게 큰 값을 쓴다 —
     닫기 버튼 Id = UIA_CLOSE_ID_BASE + 탭인덱스. UIAElementInvoke 가 이 경계로 선택/닫기를 가른다. }
@@ -4828,6 +4833,11 @@ begin
   end;
 end;
 
+function TPageControl.CloseReserve: Integer;
+begin
+  Result := Max(0, Sc(TAB_CLOSE_GAP) + Sc(FTabOptions.FCloseSize) + Sc(TAB_CLOSE_MARGIN) - Sc(FTabOptions.FPadding));
+end;
+
 function TPageControl.CloseBtnRectIn(const ATabRect: TRect): TRect;
 begin
   var LSize := Sc(FTabOptions.FCloseSize);
@@ -5098,7 +5108,7 @@ begin
       LMaxTextW := LMaxTextW - (Sc(FTabOptions.FIconSize) + Sc(TAB_ICON_GAP)) * 2;
 
     if FTabOptions.FCloseStyle <> tcsNone then
-      LMaxTextW := LMaxTextW - (Sc(FTabOptions.FCloseSize) + Sc(TAB_CLOSE_MARGIN));
+      LMaxTextW := LMaxTextW - CloseReserve;
   end;
   if LMaxTextW < Sc(20) then
   begin
@@ -5143,7 +5153,11 @@ begin
     LDotLeft := LDotLeft + Sc(TAB_COLOR_TAG_W);
   end;
 
-  var LBlockX := AScreenLeft + (ATabW - LBlockW) div 2;
+  { 닫기 자리가 있으면 그것을 뺀 나머지의 가운데 — 여백이 양쪽에 같다(GetTabWidth 의 CloseReserve) }
+  var LCenterW := ATabW;
+  if (FTabOptions.FCloseStyle <> tcsNone) and (FTabOptions.FStyle <> tsCompact) then
+    LCenterW := LCenterW - CloseReserve;
+  var LBlockX := AScreenLeft + (LCenterW - LBlockW) div 2;
 
   { 주의: 가운데로 세운 캡션이 점 위로 올라오면 오른쪽으로 민다 — 좁은 탭에서만 걸린다. }
   if LShowDot and (LBlockX < LDotLeft + LDotD + LDotGap) then
@@ -5569,8 +5583,9 @@ begin
   if Assigned(SCItemIcon(FImagesLink.Images, FTabs[AIndex].ImageIndex, FTabs[AIndex].IconName)) then
     Result := Result + (Sc(FTabOptions.FIconSize) + Sc(TAB_ICON_GAP)) * 2;
 
+  { 닫기 자리는 오른쪽 여백을 대신한다(TAB_CLOSE_GAP) }
   if (FTabOptions.FCloseStyle <> tcsNone) and not LCompact then
-    Result := Result + Sc(FTabOptions.FCloseSize) + Sc(TAB_CLOSE_MARGIN);
+    Result := Result + CloseReserve;
 
   if (Result < Sc(FTabOptions.FMinWidth)) and not LCompact then
     Result := Sc(FTabOptions.FMinWidth);

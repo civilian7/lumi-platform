@@ -252,13 +252,12 @@ begin
 
   // 좁은 도크 폭에서도 여러 탭이 잘리지 않도록 최소폭·좌우 패딩만 줄인다(모양·높이는 그대로).
   FTabs.TabMinWidth := 36;
-  FTabs.TabPadding := 12;
-  { 추가 버튼은 없고, 닫기는 <b>마우스가 올라간 탭에만</b> 보인다.
-    주의: 도구창은 문서와 달리 닫는 일이 드물다 — 활성 탭에 늘 ×가 떠 있으면 좁은 도크에서
-      제목보다 그것이 먼저 눈에 든다. 폭은 tcsNone 이 아닌 한 미리 잡아 두므로 호버에
-      따라 탭이 들썩이지 않는다(GetTabWidth). }
+  FTabs.TabPadding := 10;
+  { 추가 버튼도 닫기 버튼도 없다 — 델파이의 도크 탭처럼 캡션만. 닫기는 패널 제목줄의 ×.
+    주의: 호버에만 보이는 ×라도 자리는 늘 잡아 두어야 하므로(호버 때 탭이 들썩이지 않게) 탭마다
+      그만큼 넓어졌다 — 도크 탭이 불필요하게 넓어 보이던 까닭이다. }
   FTabs.ShowAddButton := False;
-  FTabs.TabCloseStyle := tcsHover;
+  FTabs.TabCloseStyle := tcsNone;
   // 탭 드래그 → 매니저 가이드/도킹 세션으로 중계.
   FTabs.OnTabDragStart := HandleTabDragStart;
   FTabs.OnTabDragMove := HandleTabDragMove;

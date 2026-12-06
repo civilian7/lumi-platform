@@ -108,7 +108,7 @@ const
   /// <summary>스트립 두께(96DPI 논리값) — 탭 모양의 바깥 여백(3) + 둥근 머리 + 글자 높이.</summary>
   SC_AUTOHIDE_THICKNESS = 26;
   /// <summary>탭 글자 좌우(돌린 뒤에는 위아래) 여백(96DPI 논리값).</summary>
-  SC_AUTOHIDE_TAB_PADDING = 12;
+  SC_AUTOHIDE_TAB_PADDING = 10;
   /// <summary>첫 탭 앞 여백(96DPI 논리값). 첫 탭의 어깨 곡선이 띠 끝에서 잘리지 않을 만큼.</summary>
   SC_AUTOHIDE_MARGIN = 12;
   /// <summary>자동 숨김 판을 펼칠 때의 폭(좌·우) 또는 높이(위·아래)(96DPI 논리값).</summary>

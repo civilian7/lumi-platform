@@ -1312,6 +1312,7 @@ begin
   { Delphi's file tabs: a close button on the one in front or under the mouse, the list of them, a mark
     on a modified one }
   Tabs.TabCloseStyle := tcsActiveOrHover;
+  Tabs.TabPadding := 10;
   Tabs.ShowTabListButton := True;
   Tabs.OnBeforeTabClose := TabBeforeClose;
   Tabs.OnTabChange := EditorTabChanged;

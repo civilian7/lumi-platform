@@ -490,8 +490,8 @@ type
     ///   가로/세로 방향, 좌/우 정렬, MarginY, AutoWidth를 통합 처리합니다.
     /// </summary>
     /// <param name="AD2D">너비 계산에 사용할 D2D 캔버스</param>
-    function  GetImages: TSCImageList;
-    procedure SetImages(AValue: TSCImageList);
+    function  GetImages: TImageList;
+    procedure SetImages(AValue: TImageList);
     procedure DoItemLayout(AD2D: TD2DCanvas); virtual;
 
 
@@ -635,7 +635,7 @@ type
     ///   <see cref="TBarItem.IconName"/>(전역 SVG 레지스트리)로 폴백한다.
     ///   주의: <c>TCustomBar</c> 에 두었으므로 <b>툴바·메뉴바·상태바가 함께</b> 얻는다.
     /// </summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>아이템 배치에 적용하는 바의 상하좌우 안쪽 여백(96DPI 논리 픽셀)이다. 여백을 바꾸면 레이아웃을 다시 계산한다.</summary>
     property Padding: TBarPadding read FPadding;
   end;
@@ -1638,12 +1638,12 @@ begin
   // 서브클래스가 OnExecute/토글 등 추가 처리 (override 후 inherited)
 end;
 
-function TCustomBar.GetImages: TSCImageList;
+function TCustomBar.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TCustomBar.SetImages(AValue: TSCImageList);
+procedure TCustomBar.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;

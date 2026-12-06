@@ -7,16 +7,16 @@
 ///   컨트롤 연결 패턴(표준 VCL 방식):
 ///   <code>
 ///   private
-///     FImages: TSCImageList;
+///     FImages: TImageList;
 ///     FImageIndex: Integer;
-///     procedure SetImages(AValue: TSCImageList);
+///     procedure SetImages(AValue: TImageList);
 ///   protected
 ///     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
 ///   published
-///     property Images: TSCImageList read FImages write SetImages;
+///     property Images: TImageList read FImages write SetImages;
 ///     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
 ///
-///   procedure TMyControl.SetImages(AValue: TSCImageList);
+///   procedure TMyControl.SetImages(AValue: TImageList);
 ///   begin
 ///     if FImages = AValue then Exit;
 ///     if Assigned(FImages) then FImages.RemoveFreeNotification(Self);
@@ -48,11 +48,6 @@
 /// </remarks>
 unit Vcl.ImgList;
 
-{ merged (tools\vclport\merge_units.py): SCImageList, Vcl.ImgList }
-{ Delphi's Vcl.ImgList for MoonCompiler (FPC): an image list over the Windows
-  image list (comctl32): images of one size, added as bitmaps or icons, drawn
-  onto a GDI canvas. SC's own image lists (Vcl.ImgList) draw with Direct2D;
-  this is for code that holds or passes a VCL TCustomImageList. }
 
 interface
 
@@ -68,15 +63,12 @@ uses
   Vcl.Svg,
   Vcl.Color,
   Winapi.Windows,
-  Winapi.CommCtrl,
   Vcl.Graphics;
 {$ENDREGION}
 
-{ ---- SCImageList ---- }
-
 
 type
-  TSCImageList = class;
+  TImageList = class;
 
   /// <summary>
   ///   이미지 리스트의 한 항목. SvgText(풀 SVG, 다색) 또는 PathData(단일 path, 재색상) 중
@@ -144,7 +136,7 @@ type
   ///   항목을 지정해 그린다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCImageList = class(TComponent)
+  TImageList = class(TComponent)
   private
     FChangeListeners: TList<TNotifyEvent>;
     FColor: TColor;
@@ -189,18 +181,18 @@ type
   end;
 
   /// <summary>
-  ///   컨트롤이 TSCImageList 를 참조할 때의 연결 보일러플레이트(free-notification + 변경 구독 +
+  ///   컨트롤이 TImageList 를 참조할 때의 연결 보일러플레이트(free-notification + 변경 구독 +
   ///   무효화)를 캡슐화한다. 컨트롤은 이 링크를 소유(Create/Free)하고, 자신의 Notification 을
   ///   HandleNotification 으로 포워딩하며, Images 프로퍼티를 링크에 위임하면 된다.
   /// </summary>
   TImageListLink = class
   private
     FControl: TControl;
-    FImages: TSCImageList;
+    FImages: TImageList;
 
     FOnChange: TNotifyEvent;
     procedure ImagesChanged(ASender: TObject);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
   public
     /// <summary>AControl = 이 링크를 소유하는 컨트롤(무효화·free-notification 대상).</summary>
     constructor Create(AControl: TControl);
@@ -208,7 +200,7 @@ type
     /// <summary>소유 컨트롤의 Notification 에서 호출 — 이미지리스트 해제 시 참조를 정리한다.</summary>
     procedure HandleNotification(AComponent: TComponent; AOperation: TOperation);
     /// <summary>연결된 이미지 리스트. 설정 시 이전 리스트 구독 해제 + 새 리스트 구독.</summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>연결된 리스트가 바뀌거나(교체·해제 포함) 그 내용이 바뀌면 무효화 <b>전에</b> 불린다.</summary>
     /// <remarks>아이콘 유무처럼 리스트 내용에서 계산해 캐시한 값을 버리는 자리다.</remarks>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -218,47 +210,11 @@ type
 ///   아이템 아이콘을 해석한다: AImages[AImageIndex] 가 유효하면 그 아이콘을, 아니면 AIconName 을
 ///   전역 레지스트리(SvgIcons)에서 찾는다. 둘 다 없으면 nil. 아이템 컨트롤의 아이콘 그리기 공통.
 /// </summary>
-function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
-
-
-{ ---- SCImageList ---- }
+function SCItemIcon(AImages: TImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
 
 
 type
   TImageIndex = System.UITypes.TImageIndex;
-
-  TCustomImageList = class(TComponent)
-  private
-    FHandle: HIMAGELIST;
-    FWidth: Integer;
-    FHeight: Integer;
-    FOnChange: TNotifyEvent;
-    procedure SetWidth(AValue: Integer);
-    procedure SetHeight(AValue: Integer);
-    function GetCount: Integer;
-    function GetHandle: HIMAGELIST;
-    procedure Recreate;
-  protected
-    procedure Change; virtual;
-  public
-    constructor Create(AOwner: TComponent); override;
-    constructor CreateSize(AWidth, AHeight: Integer);
-    destructor Destroy; override;
-    { the index of the added image; AMask may be nil (32-bit images carry alpha) }
-    function Add(AImage, AMask: TBitmap): Integer;
-    function AddIcon(AIcon: TIcon): Integer;
-    procedure Delete(AIndex: Integer);
-    procedure Clear;
-    procedure Draw(ACanvas: TCanvas; X, Y, AIndex: Integer; AEnabled: Boolean = True);
-    property Count: Integer read GetCount;
-    property Handle: HIMAGELIST read GetHandle;
-    property OnChange: TNotifyEvent read FOnChange write FOnChange;
-  published
-    property Width: Integer read FWidth write SetWidth default 16;
-    property Height: Integer read FHeight write SetHeight default 16;
-  end;
-
-  TImageList = class(TCustomImageList);
 
 
 implementation
@@ -421,20 +377,20 @@ end;
 procedure TImageCollection.Update(AItem: TCollectionItem);
 begin
   inherited;
-  if GetOwner is TSCImageList then
+  if GetOwner is TImageList then
   begin
-    TSCImageList(GetOwner).DoChange;
+    TImageList(GetOwner).DoChange;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImageList'}
-function TSCImageList.IsItemsStored: Boolean;
+{$REGION 'TImageList'}
+function TImageList.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCImageList.Create(AOwner: TComponent);
+constructor TImageList.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FChangeListeners := TList<TNotifyEvent>.Create;
@@ -443,7 +399,7 @@ begin
   FColor := clWindowText;
 end;
 
-destructor TSCImageList.Destroy;
+destructor TImageList.Destroy;
 begin
   FItems.Free;
   // inherited 가 링크된 컨트롤들에게 opRemove 를 브로드캐스트하고, 링크는 그 시점에
@@ -452,7 +408,7 @@ begin
   FreeAndNil(FChangeListeners);
 end;
 
-procedure TSCImageList.RegisterChanges(AListener: TNotifyEvent);
+procedure TImageList.RegisterChanges(AListener: TNotifyEvent);
 begin
   if Assigned(FChangeListeners) and Assigned(AListener) and not FChangeListeners.Contains(AListener) then
   begin
@@ -460,7 +416,7 @@ begin
   end;
 end;
 
-procedure TSCImageList.UnregisterChanges(AListener: TNotifyEvent);
+procedure TImageList.UnregisterChanges(AListener: TNotifyEvent);
 begin
   if Assigned(FChangeListeners) then
   begin
@@ -468,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCImageList.DoChange;
+procedure TImageList.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -487,17 +443,17 @@ begin
   end;
 end;
 
-function TSCImageList.Count: Integer;
+function TImageList.Count: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCImageList.IsValidIndex(AIndex: Integer): Boolean;
+function TImageList.IsValidIndex(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex < FItems.Count);
 end;
 
-function TSCImageList.GetIcon(AIndex: Integer): TSvgIcon;
+function TImageList.GetIcon(AIndex: Integer): TSvgIcon;
 begin
   if IsValidIndex(AIndex) then
   begin
@@ -509,17 +465,17 @@ begin
   end;
 end;
 
-procedure TSCImageList.SetItems(const AValue: TImageCollection);
+procedure TImageList.SetItems(const AValue: TImageCollection);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY: Integer);
+procedure TImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY: Integer);
 begin
   Draw(AD2D, AIndex, AX, AY, FSize, FColor, 1.0);
 end;
 
-procedure TSCImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
+procedure TImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
 begin
   var LIcon := GetIcon(AIndex);
   if LIcon <> nil then
@@ -555,7 +511,7 @@ begin
   end;
 end;
 
-procedure TImageListLink.SetImages(AValue: TSCImageList);
+procedure TImageListLink.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin
@@ -593,7 +549,7 @@ begin
   begin
     // 참조를 끊기 전에 리스너 등록도 해제 — 남겨두면 리스트가 파괴된 뒤(또는 다른
     // 폼으로 옮겨진 뒤) 지연 통지가 이 링크를 호출하는 UAF 가 된다.
-    // (TSCImageList.Destroy 가 리스너 목록을 inherited 이후 해제하므로 이 시점에 안전)
+    // (TImageList.Destroy 가 리스너 목록을 inherited 이후 해제하므로 이 시점에 안전)
     FImages.UnregisterChanges(ImagesChanged);
     FImages := nil;
     if Assigned(FControl) then
@@ -604,7 +560,7 @@ begin
 end;
 {$ENDREGION}
 
-function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
+function SCItemIcon(AImages: TImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
 begin
   if Assigned(AImages) and AImages.IsValidIndex(AImageIndex) then
   begin
@@ -622,113 +578,6 @@ begin
 end;
 
 
-{ ---- Vcl.ImgList ---- }
-
-
-constructor TCustomImageList.Create(AOwner: TComponent);
-begin
-  inherited Create(AOwner);
-  FWidth := 16;
-  FHeight := 16;
-end;
-
-constructor TCustomImageList.CreateSize(AWidth, AHeight: Integer);
-begin
-  Create(nil);
-  FWidth := AWidth;
-  FHeight := AHeight;
-end;
-
-destructor TCustomImageList.Destroy;
-begin
-  if FHandle <> 0 then
-    ImageList_Destroy(FHandle);
-  inherited Destroy;
-end;
-
-procedure TCustomImageList.Change;
-begin
-  if Assigned(FOnChange) then
-    FOnChange(Self);
-end;
-
-{ a new, empty list for the current size (the images do not survive a resize, as in Delphi) }
-procedure TCustomImageList.Recreate;
-begin
-  if FHandle <> 0 then
-  begin
-    ImageList_Destroy(FHandle);
-    FHandle := 0;
-  end;
-  Change;
-end;
-
-procedure TCustomImageList.SetWidth(AValue: Integer);
-begin
-  if FWidth <> AValue then
-  begin
-    FWidth := AValue;
-    Recreate;
-  end;
-end;
-
-procedure TCustomImageList.SetHeight(AValue: Integer);
-begin
-  if FHeight <> AValue then
-  begin
-    FHeight := AValue;
-    Recreate;
-  end;
-end;
-
-function TCustomImageList.GetHandle: HIMAGELIST;
-begin
-  if FHandle = 0 then
-    FHandle := ImageList_Create(FWidth, FHeight, ILC_COLOR32 or ILC_MASK, 4, 4);
-  Result := FHandle;
-end;
-
-function TCustomImageList.GetCount: Integer;
-begin
-  Result := if FHandle = 0 then 0 else ImageList_GetImageCount(FHandle);
-end;
-
-function TCustomImageList.Add(AImage, AMask: TBitmap): Integer;
-begin
-  var Mask: HBITMAP := if Assigned(AMask) then AMask.Handle else 0;
-  Result := ImageList_Add(Handle, AImage.Handle, Mask);
-  Change;
-end;
-
-function TCustomImageList.AddIcon(AIcon: TIcon): Integer;
-begin
-  Result := ImageList_ReplaceIcon(Handle, -1, AIcon.Handle);
-  Change;
-end;
-
-procedure TCustomImageList.Delete(AIndex: Integer);
-begin
-  if FHandle <> 0 then
-    ImageList_Remove(FHandle, AIndex);
-  Change;
-end;
-
-procedure TCustomImageList.Clear;
-begin
-  if FHandle <> 0 then
-    ImageList_Remove(FHandle, -1);
-  Change;
-end;
-
-procedure TCustomImageList.Draw(ACanvas: TCanvas; X, Y, AIndex: Integer; AEnabled: Boolean);
-begin
-  if (FHandle = 0) or (AIndex < 0) or (AIndex >= Count) or (ACanvas.Handle = 0) then
-    Exit;
-  var Style: UINT := ILD_NORMAL;
-  if not AEnabled then
-    Style := Style or ILD_BLEND50;
-  ImageList_Draw(FHandle, AIndex, ACanvas.Handle, X, Y, Style);
-end;
 
 
 end.

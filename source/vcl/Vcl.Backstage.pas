@@ -173,7 +173,7 @@ type
   private
     FActiveIndex: Integer;
     FBackCaption: string;
-    FImages: TSCImageList;
+    FImages: TImageList;
     FItems: TBackstageItems;
     FMenuColor: TColor;
     FMenuWidth: Integer;
@@ -194,7 +194,7 @@ type
     function  GetActiveItem: TBackstageItem;
     procedure SetActiveIndex(AValue: Integer);
     procedure SetBackCaption(const AValue: string);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetItems(AValue: TBackstageItems);
     procedure SetMenuColor(AValue: TColor);
     procedure SetMenuWidth(AValue: Integer);
@@ -268,7 +268,7 @@ type
     /// <summary>돌아가기 단추에 적을 글자(비우면 화살표만).</summary>
     property BackCaption: string read FBackCaption write SetBackCaption;
     /// <summary>항목이 <c>ImageIndex</c> 로 참조할 이미지 목록.</summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>왼쪽 열의 항목들.</summary>
     property Items: TBackstageItems read FItems write SetItems stored IsItemsStored;
     /// <summary>왼쪽 열의 배경색. <c>clNone</c>(기본)이면 테마 강조색.</summary>
@@ -732,7 +732,7 @@ begin
   end;
 end;
 
-procedure TBackstage.SetImages(AValue: TSCImageList);
+procedure TBackstage.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin

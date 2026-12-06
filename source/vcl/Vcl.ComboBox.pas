@@ -222,8 +222,8 @@ type
     procedure SetItemIndex(AValue: Integer);
     function  GetSelectedName: string;
     function  GetSelectedValue: string;
-    function  GetImages: TSCImageList;
-    procedure SetImages(AValue: TSCImageList);
+    function  GetImages: TImageList;
+    procedure SetImages(AValue: TImageList);
     /// <summary>현재 Text 와 같은 항목의 인덱스. 없으면 -1.</summary>
     function  CurrentItemIndex: Integer;
     /// <summary>목록에서 ADelta 만큼 떨어진 항목으로 옮긴다(고르기 전용 모드의 위/아래 키).</summary>
@@ -449,7 +449,7 @@ type
     property Style: TComboStyle read FStyle write SetStyle default cbsDropDownList;
     /// <summary>항목 아이콘을 담은 이미지 목록.</summary>
     /// <remarks><see cref="AddItem"/> 의 <c>AImageIndex</c> 가 이 목록을 가리킵니다.</remarks>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>타이핑에 따라 목록을 걸러냅니다. <c>cbsDropDownList</c> 에서는 타이핑이
     ///   없으므로 의미가 없습니다.</summary>
     property AutoFilter: Boolean read FAutoFilter write FAutoFilter default True;
@@ -713,12 +713,12 @@ begin
   Result := inherited IsReadOnly or (FStyle = cbsDropDownList);
 end;
 
-function TComboBox.GetImages: TSCImageList;
+function TComboBox.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TComboBox.SetImages(AValue: TSCImageList);
+procedure TComboBox.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;

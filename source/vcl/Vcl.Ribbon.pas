@@ -476,7 +476,7 @@ type
     FApplicationCaption: string;
     FBackstage: TBackstage;
     FGroupHeight: Integer;
-    FImages: TSCImageList;
+    FImages: TImageList;
     FMinimized: Boolean;
     FQuickAccess: TRibbonItems;
     FShowApplicationButton: Boolean;
@@ -536,7 +536,7 @@ type
     function  DisplayApplicationCaption: string;
     procedure SetBackstage(AValue: TBackstage);
     procedure SetGroupHeight(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetMinimized(AValue: Boolean);
     procedure SetQuickAccess(AValue: TRibbonItems);
     procedure SetShowApplicationButton(AValue: Boolean);
@@ -878,7 +878,7 @@ type
     /// <summary>그룹 영역의 높이(96DPI 논리값). 기본 92.</summary>
     property GroupHeight: Integer read FGroupHeight write SetGroupHeight default 92;
     /// <summary>아이템이 <c>ImageIndex</c> 로 참조할 이미지 목록.</summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>True 면 탭 줄만 남기고 그룹 영역을 접는다.</summary>
     property Minimized: Boolean read FMinimized write SetMinimized default False;
     /// <summary>빠른 실행 도구 모음에 놓을 아이템들.</summary>
@@ -2277,7 +2277,7 @@ begin
   end;
 end;
 
-procedure TRibbon.SetImages(AValue: TSCImageList);
+procedure TRibbon.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin

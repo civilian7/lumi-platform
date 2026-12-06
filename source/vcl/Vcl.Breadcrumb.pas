@@ -123,7 +123,7 @@ type
     FOnItemClick: TBreadcrumbClickEvent;
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  IndexAtX(AX: Integer): Integer;
     /// <summary>항목별 클라이언트 좌표 사각형. 인덱스는 <c>Items</c> 와 같다.</summary>
     /// <returns>항목 수만큼의 사각형. 항목이 없거나 D2D 를 못 열면 빈 배열.</returns>
@@ -135,7 +135,7 @@ type
     /// </remarks>
     function  ItemRects: TArray<TRect>;
     procedure ItemsChanged;
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetItems(AValue: TBreadcrumbItems);
     procedure SetPath(const AValue: string);
     procedure SetPathDelimiter(AValue: Char);
@@ -210,7 +210,7 @@ type
     /// <summary>경로 구분자. 기본 <c>'/'</c>.</summary>
     property PathDelimiter: Char read FPathDelimiter write SetPathDelimiter default '/';
     /// <summary>항목 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
 
     /// <summary>
     ///   항목 클릭 시 발생
@@ -347,12 +347,12 @@ begin
   inherited;
 end;
 
-function TBreadcrumb.GetImages: TSCImageList;
+function TBreadcrumb.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TBreadcrumb.SetImages(AValue: TSCImageList);
+procedure TBreadcrumb.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

@@ -358,9 +358,9 @@ type
     procedure ExtendSelectionTo(AIndex: Integer);
     procedure SetMultiSelect(AValue: Boolean);
     procedure SetShowCheckBoxes(AValue: Boolean);
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     procedure SetGridLines(AValue: Boolean);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetShowRowNumbers(AValue: Boolean);
     procedure SetViewStyle(AValue: TListViewStyle);
     procedure SetGroupColumn(AValue: Integer);
@@ -668,7 +668,7 @@ type
     ///   이 프로퍼티를 지정하면 <c>TListItem.ImageIndex</c> 의 아이콘이 상속 없이 나온다
     ///   (<c>ItemIconBitmap</c> 을 오버라이드할 필요가 없다).
     /// </remarks>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
 
     /// <summary>
     ///   상세(Report) 모드에서 셀 격자선을 그립니다(기본 False). <c>TListView.GridLines</c> 대응.
@@ -1798,12 +1798,12 @@ begin
   Result := ASize;
 end;
 
-function TListView.GetImages: TSCImageList;
+function TListView.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TListView.SetImages(AValue: TSCImageList);
+procedure TListView.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;

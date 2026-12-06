@@ -278,13 +278,13 @@ type
     function  FocusSpotCount: Integer;
     /// <summary>세로 목록의 AOrdinal 번째 자리를 (패널, 항목)으로 되돌린다.</summary>
     procedure FocusSpotAt(AOrdinal: Integer; out APanel: Integer; out AItem: Integer);
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     procedure HitTest(AY: Integer; out APanel: Integer; out AItem: Integer);
     function  PanelBodyHeight(APanel: TAccordionPanel): Integer;
     function  PanelTotalHeight(APanel: TAccordionPanel): Integer;
     procedure SetAnimateCollapse(AValue: Boolean);
     procedure SetAutoHeight(AValue: Boolean);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetItemHeight(AValue: Integer);
     procedure SetMode(AValue: TAccordionMode);
@@ -360,7 +360,7 @@ type
     procedure RebuildFromDefs;
   published
     /// <summary>항목 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트. 비우면 항목의 IconName 을 쓴다.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   디자인 중 짜는 패널(제목·아이콘·펼침·항목) — 정의가 있으면 이것으로 패널을 만든다. 코드로 짜려면 비워 두고 AddPanel.
     /// </summary>
@@ -627,12 +627,12 @@ begin
   FImagesLink := TImageListLink.Create(Self);
 end;
 
-function TAccordion.GetImages: TSCImageList;
+function TAccordion.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TAccordion.SetImages(AValue: TSCImageList);
+procedure TAccordion.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

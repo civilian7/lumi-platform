@@ -392,13 +392,13 @@ type
     ///   <see cref="KeyDown"/> 진입부(키 입력으로 인한 조기 확정) 양쪽에서 공유한다. 애니가 없으면
     ///   아무 동작도 하지 않는다.</summary>
     procedure FinalizeCollapseAnim;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     procedure RecalcHeaderLayout;
     procedure SetAnimateCollapse(const AValue: Boolean);
     procedure SetExpandGlyphKind(AValue: TExpandGlyphKind);
     procedure SetExpandGlyphSize(AValue: Integer);
     procedure SetExpandGlyphGap(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetMultiSelect(AValue: Boolean);
     procedure SetRootNodes(AValue: TTreeNodes);
     procedure SetSelectedIndex(AValue: Integer);
@@ -1088,7 +1088,7 @@ type
     function  MoveNode(ANode, ANewParent: TTreeNode; AIndex: Integer = -1): Boolean;
 
     /// <summary>노드 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
   end;
 
   /// <summary>
@@ -1732,12 +1732,12 @@ begin
   FreeAndNil(FRootNodes);
 end;
 
-function TCustomTreeView.GetImages: TSCImageList;
+function TCustomTreeView.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TCustomTreeView.SetImages(AValue: TSCImageList);
+procedure TCustomTreeView.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

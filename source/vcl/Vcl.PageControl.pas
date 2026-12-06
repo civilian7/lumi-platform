@@ -798,7 +798,7 @@ type
     function GetTabPadding: Integer;
     function GetTabPosition: TTabPosition;
     function GetTabStyle: TTabStyle;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  HasAddButton: Boolean;
     /// <summary>콘텐츠 영역이 실제로 칠해지는 배경색. 활성 탭이 이 색을 따라간다.</summary>
     function  PageBackgroundColor: TColor;
@@ -808,7 +808,7 @@ type
     procedure SetAddButtonEnabled(AValue: Boolean);
     procedure SetShowNavButtons(AValue: Boolean);
     procedure SetInactiveTabColor(AValue: TColor);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetTabAlignment(AValue: TTabAlignment);
     procedure SetTabBarHeight(AValue: Integer);
     procedure SetTabBarText(const AValue: string);
@@ -1263,7 +1263,7 @@ type
     /// </summary>
     property Options: TPageControlOptions read FOptions write FOptions default [pcoAllowTabDrag];
     /// <summary>탭 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   새 탭 [+] 버튼의 활성 상태. False 면 버튼이 흐리게 표시되고 클릭이 무시됩니다. 기본값: True.
     /// </summary>
@@ -2745,12 +2745,12 @@ begin
   FreeAndNil(FImagesLink);   // Notification 이 inherited 중 접근하므로 그 이후 해제
 end;
 
-function TPageControl.GetImages: TSCImageList;
+function TPageControl.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TPageControl.SetImages(AValue: TSCImageList);
+procedure TPageControl.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

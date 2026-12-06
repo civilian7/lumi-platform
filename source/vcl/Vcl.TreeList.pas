@@ -316,9 +316,9 @@ type
     ///   <see cref="StartCollapseAnim"/> 의 OnDone(애니 자연 완료)과 <see cref="KeyDown"/> 진입부(키
     ///   입력으로 인한 조기 확정) 양쪽에서 공유한다. 애니가 없으면 아무 동작도 하지 않는다.</summary>
     procedure FinalizeCollapseAnim;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  GetTreeTextColor: TColor;
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure HandleDrawCell(Sender: TObject; AD2D: TD2DCanvas; ACol, ARow: Integer; ARect: TRect; var AHandled: Boolean);
     procedure HandleGetCellText(Sender: TObject; ACol, ARow: Integer; var AText: string);
     /// <summary>reveal 애니 진행 중인 행 범위(<see cref="FAnimBlockRow"/>/<see cref="FAnimBlockRowCount"/>)의
@@ -619,7 +619,7 @@ type
     ///   <see cref="TTreeListNode.ImageName"/>(전역 SVG 레지스트리)로 폴백한다.
     ///   판정은 공용 <c>SCItemIcon</c> 규칙이라 Vcl.TreeView·Vcl.Breadcrumb 와 동작이 같다.
     /// </summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   노드를 걸러 내는 <b>텍스트 필터</b>. 비우면 전체를 표시합니다.
     /// </summary>
@@ -1937,12 +1937,12 @@ begin
   end;
 end;
 
-function TTreeList.GetImages: TSCImageList;
+function TTreeList.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TTreeList.SetImages(AValue: TSCImageList);
+procedure TTreeList.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;

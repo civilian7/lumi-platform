@@ -198,7 +198,7 @@ type
     ///   기존처럼 <c>Theme('text')</c>/<c>Theme('text.disabled')</c> 리터럴을 쓴다 — 인스턴스가
     ///   없는 정적 메서드라 캐스케이드는 호출측이 해석해 넘겨야 한다(Vcl.TabStyleRenderer 와 동일 구조).
     /// </summary>
-    class procedure DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TSCImageList = nil;
+    class procedure DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TImageList = nil;
       AEnabledFg: TColor = clDefault; ADisabledFg: TColor = clDefault); static;
   end;
 
@@ -243,14 +243,14 @@ type
     function  ActiveBgColor: TColor;
     procedure ApplyChildColors;
     function  CustomButtonsWidth: Integer;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  HostButtonsWidthLeft: Integer;
     function  HostButtonsWidthRight: Integer;
     procedure HostButtonsChanged(Sender: TObject);
     function  MeasureItemWidth(AItem: TCaptionButtonItem): Integer;
     procedure SetActive(AValue: Boolean);
     procedure SetHostButtons(AValue: TCaptionButtonItems);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetMenuPopup(AValue: TPopupMenu);
     procedure SetShowTitle(AValue: Boolean);
     procedure SetTitle(const AValue: string);
@@ -297,7 +297,7 @@ type
     destructor Destroy; override;
 
     /// <summary>커스텀 버튼 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
 
     /// <summary>
     ///   커스텀 버튼을 추가합니다. 시스템 버튼 왼쪽에 배치됩니다.
@@ -723,12 +723,12 @@ begin
   inherited;
 end;
 
-function TCaptionBar.GetImages: TSCImageList;
+function TCaptionBar.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TCaptionBar.SetImages(AValue: TSCImageList);
+procedure TCaptionBar.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;
@@ -1032,7 +1032,7 @@ begin
   end;
 end;
 
-class procedure TCaptionButtonRenderer.DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TSCImageList;
+class procedure TCaptionButtonRenderer.DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TImageList;
   AEnabledFg: TColor; ADisabledFg: TColor);
 begin
   if AItems = nil then

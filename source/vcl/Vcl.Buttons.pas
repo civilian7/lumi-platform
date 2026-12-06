@@ -41,7 +41,7 @@ type
   private
     FHot: Boolean;
     FImageIndex: Integer;
-    FImages: TSCImageList;
+    FImages: TImageList;
     FPressed: Boolean;
 
     FOnClick: TNotifyEvent;
@@ -50,7 +50,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure ImagesChanged(ASender: TObject);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
   protected
     /// <summary>UIA Name 후보로 쓰이는 버튼 캡션. 캡션을 갖는 파생이 override 한다(기본 빈 문자열).</summary>
     function  ButtonCaption: string; virtual;
@@ -113,7 +113,7 @@ type
     property Action;
     { Hot/Pressed 는 protected 읽기 전용 상태값이라 스트리밍 대상이 아니다. }
     /// <summary>SVG 이미지 리스트. 지정 + ImageIndex 유효 시 IconName 보다 우선해 그린다.</summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>Images 에서 그릴 항목 인덱스. -1 이면 미사용.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>버튼을 눌렀을 때 발생합니다.</summary>
@@ -214,7 +214,7 @@ type
     FIconName: string;
     FIconPosition: TIconPosition;
     FImageIndex: Integer;
-    FImages: TSCImageList;
+    FImages: TImageList;
     FKind: TButtonKind;
     FLangKey: string;
     FModalResult: TModalResult;
@@ -232,7 +232,7 @@ type
     procedure SetIconPosition(AValue: TIconPosition);
     procedure ImagesChanged(ASender: TObject);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetKind(AValue: TButtonKind);
     procedure SetLangKey(const AValue: string);
     procedure SetRadius(AValue: Integer);
@@ -357,7 +357,7 @@ type
     /// <summary>아이콘 위치(기본 ipLeft).</summary>
     property IconPosition: TIconPosition read FIconPosition write SetIconPosition default ipLeft;
     /// <summary>SVG 이미지 리스트. 지정 + ImageIndex 유효 시 IconName 보다 우선해 그린다.</summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>Images 에서 그릴 항목 인덱스. -1 이면 미사용.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>
@@ -850,7 +850,7 @@ type
   TSegmentedButton = class(TCustomControl, IAccessibleControl)
   private
     FApplyingSize: Boolean;
-    FImages: TSCImageList;
+    FImages: TImageList;
     FItems: TSegmentItems;
     FHoverIndex: Integer;
     FPressedIndex: Integer;
@@ -863,7 +863,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure FillSegment(AIndex: Integer; const ARect: TRect; AColor: TColor; AAlpha: Single;
       ARadius: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetItems(AValue: TSegmentItems);
     procedure SetSelectedIndex(AValue: Integer);
     procedure SetSize(AValue: TButtonSize);
@@ -923,7 +923,7 @@ type
     ///   항목 아이콘을 <c>ImageIndex</c> 로 가져올 SVG 이미지 리스트.
     ///   지정하지 않으면 항목의 <c>IconName</c>(전역 레지스트리)을 씁니다.
     /// </summary>
-    property Images: TSCImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     /// <summary>크기 프리셋(기본 bsCustom). Small/Medium/Large 는 높이·폰트를 적용합니다.</summary>
     property Size: TButtonSize read FSize write SetSize default bsCustom;
 
@@ -2602,7 +2602,7 @@ begin
   Result := Items.Count > 0;
 end;
 
-procedure TSegmentedButton.SetImages(AValue: TSCImageList);
+procedure TSegmentedButton.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin
@@ -3836,7 +3836,7 @@ begin
   end;
 end;
 
-procedure TFlatButton.SetImages(AValue: TSCImageList);
+procedure TFlatButton.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin
@@ -4271,7 +4271,7 @@ begin
   end;
 end;
 
-procedure TButton.SetImages(AValue: TSCImageList);
+procedure TButton.SetImages(AValue: TImageList);
 begin
   if FImages = AValue then
   begin

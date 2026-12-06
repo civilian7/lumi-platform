@@ -7431,7 +7431,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCImageList",
+  "sc": "TImageList",
   "name": "TImageList",
   "scUnit": "SCImageList",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCImageList.pas",

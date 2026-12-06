@@ -413,7 +413,7 @@ type
     /// <summary>지정 항목의 삭제(x) 버튼 사각. 꺼져 있으면 빈 사각.</summary>
     function  DeleteButtonRect(AIndex: Integer): TRect;
     function  GetContentHeight: Integer;
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  GetTextLeft: Integer;
     function  HasAnyIcon: Boolean;
     procedure ImagesLinkChanged(ASender: TObject);
@@ -460,7 +460,7 @@ type
     procedure SetSeparatorEvery(const AValue: Integer);
     procedure SetSeparatorMode(const AValue: TListSeparatorMode);
     procedure SetItems(AValue: TListItems);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetSelectionColor(AValue: TColor);
     /// <summary>
     ///   인덱스 i 항목의 높이. 구분선은 CSeparatorH(물리 px), 그 외는 FItemHeight.
@@ -791,7 +791,7 @@ type
     /// <summary>항목 아이콘 한 변의 크기(96DPI 기준 논리 px). DPI 로 스케일됩니다.</summary>
     property IconSize: Integer read FIconSize write SetIconSize stored IsIconSizeStored;
     /// <summary>아이템 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   Ctrl·Shift 로 여러 항목을 고를 수 있는지(기본 <c>False</c>).
     /// </summary>
@@ -1415,7 +1415,7 @@ begin
   inherited;
 end;
 
-function TListBox.GetImages: TSCImageList;
+function TListBox.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
@@ -1438,7 +1438,7 @@ begin
   end;
 end;
 
-procedure TListBox.SetImages(AValue: TSCImageList);
+procedure TListBox.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

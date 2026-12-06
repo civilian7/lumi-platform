@@ -77,7 +77,7 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
   public
     /// <summary>항목 아이콘(ImageIndex) 렌더용 이미지 리스트. 호스트 버튼이 설정하며 팝업 수명 동안만 참조.</summary>
-    Images: TSCImageList;
+    Images: TImageList;
     /// <summary>팝업 권장 크기(서브클래스 구현).</summary>
     function PreferredSize: TSize; virtual; abstract;
     /// <summary>호스트 팝업(TPopupControl)을 닫습니다.</summary>
@@ -111,10 +111,10 @@ type
 
     procedure ContentCommit(ASender: TObject);
     procedure ContentPreview(ASender: TObject);
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetVariant(AValue: TButtonVariant);
     procedure CMSCUIAExpand(var AMessage: TMessage); message CM_SCUIA_EXPAND;
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
@@ -179,7 +179,7 @@ type
     /// <summary>버튼 아이콘의 SVG 레지스트리 이름. <see cref="ImageIndex"/> 가 유효하면 그쪽이 우선합니다.</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>버튼 아이콘용 SVG 이미지 리스트.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>오른쪽 끝에 드롭다운 화살표를 그릴지(기본 True).</summary>
@@ -856,12 +856,12 @@ begin
   inherited;
 end;
 
-function TCustomDropDownButton.GetImages: TSCImageList;
+function TCustomDropDownButton.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TCustomDropDownButton.SetImages(AValue: TSCImageList);
+procedure TCustomDropDownButton.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

@@ -134,12 +134,12 @@ type
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure FillRoundedEndRect(const ARect: TRect; ARoundTL, ARoundTR, ARoundBR, ARoundBL: Boolean; AColor: TColor; AAlpha: Single = 1.0);
-    function  GetImages: TSCImageList;
+    function  GetImages: TImageList;
     function  ItemRect(AIndex: Integer): TRect;
     procedure ItemsChanged;
     function  IndexAt(AX, AY: Integer): Integer;
     procedure SetCornerRadius(AValue: Integer);
-    procedure SetImages(AValue: TSCImageList);
+    procedure SetImages(AValue: TImageList);
     procedure SetItems(AValue: TButtonGroupItems);
     procedure ReadNoItems(AReader: TReader);
     procedure WriteNoItems(AWriter: TWriter);
@@ -203,7 +203,7 @@ type
     function  UIACanSelectMultiple: Boolean;
   published
     /// <summary>항목 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트. 비우면 항목의 IconName 을 쓴다.</summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   켜면 그룹 양끝 버튼의 바깥 모서리를 둥글게 표시합니다(세그먼트 컨트롤 형태).
     ///   가로 방향에서는 첫 항목 왼쪽·마지막 항목 오른쪽 모서리가 둥글게 처리되고,
@@ -384,12 +384,12 @@ begin
   inherited;
 end;
 
-function TButtonGroup.GetImages: TSCImageList;
+function TButtonGroup.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TButtonGroup.SetImages(AValue: TSCImageList);
+procedure TButtonGroup.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

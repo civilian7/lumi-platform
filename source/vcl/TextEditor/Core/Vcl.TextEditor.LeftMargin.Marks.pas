@@ -9,7 +9,7 @@ type
   TTextEditorLeftMarginMarks = class(TPersistent)
   strict private
     FDefaultImageIndex: Integer;
-    FImages: TCustomImageList;
+    FImages: TImageList;
     FLeftMargin: Integer;
     FOnChange: TNotifyEvent;
     FOverlappingOffset: Integer;
@@ -17,7 +17,7 @@ type
     FShortCuts: Boolean;
     FVisible: Boolean;
     procedure DoChange;
-    procedure SetImages(const AValue: TCustomImageList);
+    procedure SetImages(const AValue: TImageList);
     procedure SetVisible(const AValue: Boolean);
   public
     constructor Create(AOwner: TComponent);
@@ -26,7 +26,7 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   published
     property DefaultImageIndex: Integer read FDefaultImageIndex write FDefaultImageIndex default -1;
-    property Images: TCustomImageList read FImages write SetImages;
+    property Images: TImageList read FImages write SetImages;
     property LeftMargin: Integer read FLeftMargin write FLeftMargin default 2;
     property OverlappingOffset: Integer read FOverlappingOffset write FOverlappingOffset default 4;
     property Visible: Boolean read FVisible write SetVisible default True;
@@ -82,7 +82,7 @@ begin
     FOnChange(Self);
 end;
 
-procedure TTextEditorLeftMarginMarks.SetImages(const AValue: TCustomImageList);
+procedure TTextEditorLeftMarginMarks.SetImages(const AValue: TImageList);
 begin
   if FImages <> AValue then
   begin

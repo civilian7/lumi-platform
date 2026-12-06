@@ -518,8 +518,8 @@ type
     /// <summary>항목 아이콘을 그린다 — ImageIndex(Images) 가 있으면 그것을, 없으면 IconName 을 쓴다.</summary>
     procedure DrawItemIcon(AItem: TNavItem; AD2D: TD2DCanvas;
       AX, AY, ASize: Integer; AColor: TColor);
-    function  GetImages: TSCImageList;
-    procedure SetImages(AValue: TSCImageList);
+    function  GetImages: TImageList;
+    procedure SetImages(AValue: TImageList);
     procedure WMCaptureChanged(var AMsg: TMessage); message WM_CAPTURECHANGED;
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
     /// <summary>키보드 포커스를 <c>ADelta</c> 방향의 <b>고를 수 있는</b> 행으로 옮긴다.</summary>
@@ -984,7 +984,7 @@ type
     ///   항목 아이콘을 <see cref="TNavItem.ImageIndex"/> 로 가져올 SVG 이미지 리스트.
     ///   지정하지 않으면 항목은 <see cref="TNavItem.IconName"/>(전역 SVG 레지스트리)을 쓴다.
     /// </summary>
-    property Images: TSCImageList read GetImages write SetImages;
+    property Images: TImageList read GetImages write SetImages;
     /// <summary>
     ///   상단 항목 목록 — 폼 디자이너에서 항목 편집기로 짜거나(DFM 에 남는다) 코드로 <see cref="AddGroup"/>/<see cref="AddItem"/>/
     ///   <see cref="AddSeparator"/>. 컨트롤이 소유·해제한다.
@@ -1428,7 +1428,7 @@ type
   TNavFlyoutContent = class(TCustomControl)
   private
     FHoverIndex: Integer;
-    FImages: TSCImageList;      // 소유 NavView 의 Images(비소유 참조) — 아이콘 해석에만 쓴다
+    FImages: TImageList;      // 소유 NavView 의 Images(비소유 참조) — 아이콘 해석에만 쓴다
     FParentItem: TNavItem;
     FSelectedKey: string;
 
@@ -1458,7 +1458,7 @@ type
     function PreferredSize: TSize;
 
     /// <summary>아이콘 해석에 쓸 이미지 리스트(소유 NavView 것을 그대로 받는다).</summary>
-    property Images: TSCImageList read FImages write FImages;
+    property Images: TImageList read FImages write FImages;
     property ParentItem: TNavItem read FParentItem write FParentItem;
     /// <summary>선택 강조 표시에 쓸 SelectedKey 스냅샷(호스트 <see cref="TNavView.SelectedKey"/> 값 복사).</summary>
     property SelectedKey: string read FSelectedKey write FSelectedKey;
@@ -1901,12 +1901,12 @@ begin
   SvgIcons.Draw(AItem.IconName, AD2D, AX, AY, ASize, AColor);
 end;
 
-function TNavView.GetImages: TSCImageList;
+function TNavView.GetImages: TImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TNavView.SetImages(AValue: TSCImageList);
+procedure TNavView.SetImages(AValue: TImageList);
 begin
   FImagesLink.Images := AValue;
 end;

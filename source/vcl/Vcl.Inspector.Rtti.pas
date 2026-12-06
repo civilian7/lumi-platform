@@ -217,6 +217,12 @@ begin
         // 등록(RegisterPropertyInCategory)은 어트리뷰트를 붙일 수 없는 남의 클래스용으로 남는다.
         var LCatName := '';
         var LHasCat := SCInspectorCategoryOf(LProp, LCatName) and (LCatName <> '');
+        { a class's own registration (its design package's Register) }
+        if not LHasCat then
+        begin
+          LHasCat := RegisteredPropertyCategory(LInstance.ClassType, LProp.Name, LCatName) and (LCatName <> '');
+        end;
+
         if not LHasCat then
         begin
           LHasCat := FPropCategories.TryGetValue(LowerCase(LProp.Name), LCatName);
@@ -335,6 +341,11 @@ begin
   var LCaption := '';
   if SCInspectorCaptionOf(AProp, LCaption) and (LCaption <> '') then
   begin
+    Result.Caption := LCaption;
+  end
+  else if Assigned(AInstance) and RegisteredPropertyCaption(AInstance.ClassType, AProp.Name, LCaption) and (LCaption <> '') then
+  begin
+    { a class's own registration (RegisterPropertyCaption in its design package's Register) }
     Result.Caption := LCaption;
   end;
 

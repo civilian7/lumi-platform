@@ -30,13 +30,26 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   System.Consts.Core, IdeToolPalette, IdeDesignArea, IdeStrings, IdeMenus, IdeDelphiSettings, IdeTypes, IdeOptions,
-  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.ExceptionReport, System.Process;
+  Vcl.Events, IdePackageEditor, IdeApiDefs, IdeFormSearch, IdeStructSearch, IdeSpell, IdeHeapSnapshots, IdeFormDesigner, System.ExceptionReport, System.Process,
+  System.Inspector.Attributes, Vcl.Inspector.Rtti;
 {$ENDREGION}
 
 type
   { the self-check reaches protected parts (a class of this program's: the access a unit's own has) }
   TSplitterAccess = class(TDockSplitter);
   TInspectorAccess = class(TObjectInspector);
+
+  { a component's published properties with the inspector's attributes - and one without, given by registration }
+  TInspectorAttributeProbe = class(TComponent)
+  private
+    FHeightMm: Integer;
+    FWidthMm: Integer;
+  published
+    [InspectorCategory('동작')]
+    [InspectorCaption('높이(mm)')]
+    property HeightMm: Integer read FHeightMm write FHeightMm;
+    property WidthMm: Integer read FWidthMm write FWidthMm;
+  end;
 
 var
   Shell: TIdeShell;
@@ -3337,6 +3350,28 @@ begin
     Shell.Inspector.SortByCategory := False;
     Check('inspector View: categories', (Length(InspectorCategories) > 0) and CategoryHidden,
       string.Join(', ', InspectorCategories));
+    { the attributes on a published property, and the same by registration (as a design package's Register does) }
+    RegisterPropertyInCategory('동작', TInspectorAttributeProbe, 'WidthMm');
+    RegisterPropertyCaption(TInspectorAttributeProbe, 'WidthMm', '폭(mm)');
+    var AttributeProbe := TInspectorAttributeProbe.Create(nil);
+    var AttributeSource := TRttiInspectorSource.Create(AttributeProbe);
+    var AttributeSourceRef: IInspectorSource := AttributeSource;
+    var AttributeItems := TInspectorItemList.Create(True);
+    var AttributeRows := '';
+    try
+      AttributeSource.SortByCategory := True;
+      AttributeSource.BuildRoot(AttributeItems);
+      for var AttributeRoot in AttributeItems do
+        if AttributeRoot.Kind = iikCategory then
+          for var AttributeRow in AttributeRoot.Children do
+            AttributeRows := AttributeRows + AttributeRoot.Caption + '/' + AttributeRow.Name + '=' + AttributeRow.Caption + ';';
+    finally
+      AttributeItems.Free;
+      AttributeSourceRef := nil;
+      AttributeProbe.Free;
+    end;
+    Check('inspector: attributes and registered category, caption',
+      AttributeRows.Contains('동작/HeightMm=높이(mm);') and AttributeRows.Contains('동작/WidthMm=폭(mm);'), AttributeRows);
     var PaletteMenuFor := '';
     Vcl.Base.Forms.Queue(procedure
       begin

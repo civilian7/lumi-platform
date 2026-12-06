@@ -135,12 +135,96 @@ function SCInspectorIsHidden(AProp: TRttiProperty): Boolean;
 /// <returns><c>InspectorReadOnly</c> 가 붙어 있으면 True.</returns>
 function SCInspectorIsReadOnly(AProp: TRttiProperty): Boolean;
 
+/// <summary>
+///   등록으로 카테고리를 준다 — 어트리뷰트를 붙일 수 없는 클래스용(델파이의
+///   <c>RegisterPropertyInCategory(Category, ComponentClass, PropertyName)</c>). 디자인 패키지의 Register 에서
+///   <c>RegisterComponents</c> 와 함께 부른다.
+/// </summary>
+/// <param name="ACategory">카테고리 이름.</param>
+/// <param name="AClass">이 클래스와 그 자손의 속성에 건다.</param>
+/// <param name="APropertyName">속성 이름(대소문자 무관).</param>
+/// <remarks>주의: 같은 속성에 어트리뷰트가 있으면 어트리뷰트가 이긴다 — 선언에 붙은 것이 먼저다.</remarks>
+procedure RegisterPropertyInCategory(const ACategory: string; AClass: TClass; const APropertyName: string);
+/// <summary>등록으로 캡션을 준다(어트리뷰트 <c>InspectorCaption</c> 과 같은 뜻, 붙일 수 없는 클래스용).</summary>
+/// <param name="AClass">이 클래스와 그 자손의 속성에 건다.</param>
+/// <param name="APropertyName">속성 이름(대소문자 무관).</param>
+/// <param name="ACaption">인스펙터에 보일 이름.</param>
+procedure RegisterPropertyCaption(AClass: TClass; const APropertyName, ACaption: string);
+/// <summary>AClass(또는 조상)에 등록된 AProp 의 카테고리. 가까운 클래스의 등록이 이긴다.</summary>
+function RegisteredPropertyCategory(AClass: TClass; const APropertyName: string; out ACategory: string): Boolean;
+/// <summary>AClass(또는 조상)에 등록된 AProp 의 캡션. 가까운 클래스의 등록이 이긴다.</summary>
+function RegisteredPropertyCaption(AClass: TClass; const APropertyName: string; out ACaption: string): Boolean;
+
 implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils;
+  System.SysUtils,
+  System.Generics.Collections;
 {$ENDREGION}
+
+var
+  { 클래스 주소 + '.' + 속성 이름(소문자) -> 카테고리 / 캡션 }
+  GRegisteredCategories: TDictionary<string, string>;
+  GRegisteredCaptions: TDictionary<string, string>;
+
+function RegistrationKey(AClass: TClass; const APropertyName: string): string;
+begin
+  Result := IntToHex(NativeUInt(AClass), 16) + '.' + LowerCase(APropertyName);
+end;
+
+procedure RegisterPropertyInCategory(const ACategory: string; AClass: TClass; const APropertyName: string);
+begin
+  if GRegisteredCategories = nil then
+  begin
+    GRegisteredCategories := TDictionary<string, string>.Create;
+  end;
+
+  GRegisteredCategories.AddOrSetValue(RegistrationKey(AClass, APropertyName), ACategory);
+end;
+
+procedure RegisterPropertyCaption(AClass: TClass; const APropertyName, ACaption: string);
+begin
+  if GRegisteredCaptions = nil then
+  begin
+    GRegisteredCaptions := TDictionary<string, string>.Create;
+  end;
+
+  GRegisteredCaptions.AddOrSetValue(RegistrationKey(AClass, APropertyName), ACaption);
+end;
+
+{ the registration on AClass or its nearest ancestor that has one }
+function FindRegistered(ATable: TDictionary<string, string>; AClass: TClass; const APropertyName: string;
+  out AValue: string): Boolean;
+begin
+  AValue := '';
+  Result := False;
+  if ATable = nil then
+  begin
+    Exit;
+  end;
+
+  var LClass := AClass;
+  while Assigned(LClass) do
+  begin
+    if ATable.TryGetValue(RegistrationKey(LClass, APropertyName), AValue) then
+    begin
+      Exit(True);
+    end;
+
+    LClass := LClass.ClassParent;
+  end;
+end;
+
+function RegisteredPropertyCategory(AClass: TClass; const APropertyName: string; out ACategory: string): Boolean;
+begin
+  Result := FindRegistered(GRegisteredCategories, AClass, APropertyName, ACategory);
+end;
+
+function RegisteredPropertyCaption(AClass: TClass; const APropertyName: string; out ACaption: string): Boolean;
+begin
+  Result := FindRegistered(GRegisteredCaptions, AClass, APropertyName, ACaption);
+end;
 
 {$REGION 'attributes'}
 constructor InspectorCategoryAttribute.Create(const AName: string);
@@ -297,4 +381,9 @@ begin
 end;
 {$ENDREGION}
 
+initialization
+
+finalization
+  GRegisteredCategories.Free;
+  GRegisteredCaptions.Free;
 end.

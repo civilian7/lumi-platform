@@ -53,6 +53,8 @@ type
       TTab = record
         PanelId: string;
         Title: string;
+        { the first tab of another group (hidden from another dock zone): a gap before it }
+        GroupStart: Boolean;
         Rect: TRect;   // 스트립 로컬 좌표(Paint 가 채운다)
       end;
   private
@@ -87,7 +89,7 @@ type
     /// <summary>모든 탭을 비운다.</summary>
     procedure ClearTabs;
     /// <summary>탭을 추가한다.</summary>
-    procedure AddTab(const APanelId, ATitle: string);
+    procedure AddTab(const APanelId, ATitle: string; AGroupStart: Boolean = False);
     /// <summary>탭 개수.</summary>
     function  TabCount: Integer;
     /// <summary>이 스트립이 필요로 하는 두께(px) — 세로 에지면 폭, 가로 에지면 높이.</summary>
@@ -98,6 +100,9 @@ type
     ///   문서 탭과 같이 활성 탭만 바탕을 채우고 외곽선을 두른다.
     /// </summary>
     property ActiveTabId: string read FActiveTabId write SetActiveTabId;
+    /// <summary>탭 하나의 사각형(띠 좌표, 바로 레이아웃한다) — 시험용.</summary>
+    function  TabBounds(AIndex: Integer): TRect;
+    function  TabPanelId(AIndex: Integer): string;
     /// <summary>이 스트립이 붙는 에지.</summary>
     property Edge: TDockArea read FEdge write FEdge;
     /// <summary>탭 클릭 통지.</summary>
@@ -111,6 +116,8 @@ const
   SC_AUTOHIDE_TAB_PADDING = 10;
   /// <summary>첫 탭 앞 여백(96DPI 논리값). 첫 탭의 어깨 곡선이 띠 끝에서 잘리지 않을 만큼.</summary>
   SC_AUTOHIDE_MARGIN = 12;
+  { between the tabs of two groups }
+  SC_AUTOHIDE_GROUP_GAP = 10;
   /// <summary>자동 숨김 판을 펼칠 때의 폭(좌·우) 또는 높이(위·아래)(96DPI 논리값).</summary>
   SC_DOCK_POPOUT_EXTENT = 260;
 
@@ -172,14 +179,26 @@ begin
   Invalidate;
 end;
 
-procedure TAutoHideStrip.AddTab(const APanelId, ATitle: string);
+procedure TAutoHideStrip.AddTab(const APanelId, ATitle: string; AGroupStart: Boolean);
 begin
   var LTab: TTab;
   LTab.PanelId := APanelId;
   LTab.Title := ATitle;
+  LTab.GroupStart := AGroupStart;
   LTab.Rect := TRect.Empty;
   FTabs.Add(LTab);
   Invalidate;
+end;
+
+function TAutoHideStrip.TabBounds(AIndex: Integer): TRect;
+begin
+  LayoutTabs;
+  Result := FTabs[AIndex].Rect;
+end;
+
+function TAutoHideStrip.TabPanelId(AIndex: Integer): string;
+begin
+  Result := FTabs[AIndex].PanelId;
 end;
 
 function TAutoHideStrip.TabCount: Integer;
@@ -249,6 +268,8 @@ begin
   for var I := 0 to FTabs.Count - 1 do
   begin
     var LTab := FTabs[I];
+    if LTab.GroupStart and (I > 0) then
+      Inc(LPos, Scaled(SC_AUTOHIDE_GROUP_GAP));
     // 글자를 탭과 함께 돌려 쓰므로 탭 길이는 가로로 잰 글자 폭 그대로다.
     var LLen := MeasureTextWidth(LTab.Title) + 2 * LPad;
 

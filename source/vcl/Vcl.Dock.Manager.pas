@@ -583,6 +583,7 @@ type
     /// <summary>[검증용] 판을 담은 떠 있는 창. 떠 있지 않으면 nil.</summary>
     /// <param name="APanelId">판 ID.</param>
     function  FloatFormForTest(const APanelId: string): TDockFloatForm;
+    function  StripForTest(AEdge: TDockArea): TAutoHideStrip;
     /// <summary>자동숨김 패널을 에지에서 팝아웃한다(스트립 탭 클릭과 동일 경로).</summary>
     procedure PopOut(const APanelId: string);
     /// <summary>자동숨김 패널을 도크로 복귀시킨다(팝아웃 상태에서 핀과 동일 경로).</summary>
@@ -2066,18 +2067,78 @@ begin
     LPair.Value.ClearTabs;
   end;
 
-  // 숨김 패널을 에지별 스트립 탭으로 채운다.
-  for var LPair in FHiddenEdge do
-  begin
-    var LStrip := StripFor(LPair.Value);
-    var LPanel := FindPanel(LPair.Key);
-    var LTitle := LPair.Key;
-    if Assigned(LPanel) and (LPanel.Title <> '') then
+  { 숨김 패널을 에지별 스트립 탭으로 채운다 — 한 존(탭 묶음)에서 접힌 것끼리 붙여 두고, 묶음 사이는
+    띠가 간격을 둔다(d7studio). 같은 묶음: 다시 고정할 때 탭으로 합류할 상대(FLastDock 의 daCenter)가
+    같은 에지에 숨어 있다. }
+  var LGroupOf := TDictionary<string, string>.Create;
+  try
+    var LRootOf := function(const AId: string): string
+      begin
+        Result := AId;
+        var LNext: string;
+        var LSteps := 0;
+        while LGroupOf.TryGetValue(Result, LNext) and (LNext <> Result) and (LSteps < 64) do
+        begin
+          Result := LNext;
+          Inc(LSteps);
+        end;
+      end;
+    for var LPair in FHiddenEdge do
     begin
-      LTitle := LPanel.Title;
+      LGroupOf.AddOrSetValue(LPair.Key, LPair.Key);
     end;
+    for var LPair in FHiddenEdge do
+    begin
+      var LLast: TPair<string, TDockArea>;
+      var LOtherEdge: TDockArea;
+      if FLastDock.TryGetValue(LPair.Key, LLast) and (LLast.Value = daCenter) and
+        FHiddenEdge.TryGetValue(LLast.Key, LOtherEdge) and (LOtherEdge = LPair.Value) then
+      begin
+        var LMine := LRootOf(LPair.Key);
+        var LTheirs := LRootOf(LLast.Key);
+        if LMine <> LTheirs then
+        begin
+          LGroupOf[LMine] := LTheirs;
+        end;
+      end;
+    end;
+    { 묶음 순서는 처음 나온 차례, 묶음 안은 숨긴 차례 그대로 }
+    var LRoots := TList<string>.Create;
+    try
+      for var LPair in FHiddenEdge do
+      begin
+        var LRoot := LRootOf(LPair.Key);
+        if not LRoots.Contains(LRoot) then
+        begin
+          LRoots.Add(LRoot);
+        end;
+      end;
+      for var LRoot in LRoots do
+      begin
+        var LFirst := True;
+        for var LPair in FHiddenEdge do
+        begin
+          if LRootOf(LPair.Key) <> LRoot then
+          begin
+            Continue;
+          end;
+          var LStrip := StripFor(LPair.Value);
+          var LPanel := FindPanel(LPair.Key);
+          var LTitle := LPair.Key;
+          if Assigned(LPanel) and (LPanel.Title <> '') then
+          begin
+            LTitle := LPanel.Title;
+          end;
 
-    LStrip.AddTab(LPair.Key, LTitle);
+          LStrip.AddTab(LPair.Key, LTitle, LFirst);
+          LFirst := False;
+        end;
+      end;
+    finally
+      LRoots.Free;
+    end;
+  finally
+    LGroupOf.Free;
   end;
 
   // 탭이 하나도 없는 스트립은 숨긴다(도크 영역 회복). 띠를 끈 매니저는 늘 숨긴다.
@@ -2465,6 +2526,11 @@ end;
 function TDockManager.IsFloating(const APanelId: string): Boolean;
 begin
   Result := FFloatOfPanel.ContainsKey(APanelId);
+end;
+
+function TDockManager.StripForTest(AEdge: TDockArea): TAutoHideStrip;
+begin
+  Result := StripFor(AEdge);
 end;
 
 function TDockManager.FloatFormForTest(const APanelId: string): TDockFloatForm;

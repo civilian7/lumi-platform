@@ -22,7 +22,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.Math, System.TypInfo, System.StrUtils,
   Winapi.Windows, Win32.System.Threading, Win32.UI.WindowsAndMessaging, Winapi.Messages, Vcl.WinForms, Vcl.WinControls,
   Vcl.Commands, Vcl.Base.Graphics, Vcl.Base.Forms, Vcl.Base.StdCtrls, Vcl.Base.ExtCtrls, Vcl.FormFile, Vcl.Designer, Vcl.Timers, Vcl.CommandServer,
-  Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
+  Net.Json, Vcl.MarkdownViewer, Vcl.TreeView, Vcl.ListBox, Vcl.PageControl, Vcl.Dock.Panel, Vcl.Dock.Splitter, Vcl.Dock.Host, Vcl.Dock.Types, Vcl.Dock.AutoHide, Vcl.Edit, Vcl.Buttons, Vcl.Labels, Vcl.HintWindow,
   Insight.Format, Insight.Metrics, Vcl.Inspector, Vcl.Inspector.Types, Vcl.Inspector.Dialogs, Vcl.Lang, Vcl.Themes, Vcl.Bar, Vcl.ActionList, Vcl.DataControls, Vcl.MemTable, Vcl.TextEditor.CodeEditor,
   Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, Vcl.TextEditor.KeyCommands, Vcl.InputDialog, Vcl.Bar.Popup,
   Vcl.PopupControl, Insight.Syntax, Insight.Inspections, Insight.Docs, LumiPe, LumiAbi, Vcl.Mermaid, Insight.Diagram,
@@ -1265,6 +1265,42 @@ begin
     Shell.RightDock.Docking.SetCollapsed('project', True);
     ExecuteCommand('view.projects');
     Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
+    { auto-hide: two tab groups hidden to one edge - each group's tabs together, a gap between the groups (a host of
+      its own, the IDE's layout untouched) }
+    var StripHost := TDockHost.Create(nil);
+    try
+      StripHost.Parent := Shell;
+      StripHost.Visible := False;
+      StripHost.SetBounds(0, 0, 400, 600);
+      for var StripId in ['a1', 'a2', 'b1', 'b2'] do
+      begin
+        var StripPanel := TDockPanel.Create(StripHost);
+        StripPanel.PanelId := StripId;
+        StripPanel.Title := 'Panel ' + StripId;
+        StripHost.Docking.RegisterPanel(StripPanel);
+      end;
+      StripHost.Docking.AddFirstPanel('a1');
+      StripHost.Docking.DockPanel('a1', daCenter, 'a2');
+      StripHost.Docking.DockPanel('a1', daBottom, 'b1');
+      StripHost.Docking.DockPanel('b1', daCenter, 'b2');
+      for var StripId in ['a1', 'b1', 'a2', 'b2'] do
+        StripHost.Docking.AutoHideTo(StripId, daLeft);
+      var Strip := StripHost.Docking.StripForTest(daLeft);
+      var StripOrder := '';
+      var StripGaps: TArray<Integer> := nil;
+      for var Index := 0 to Strip.TabCount - 1 do
+      begin
+        StripOrder := StripOrder + Strip.TabPanelId(Index) + ' ';
+        if Index > 0 then
+          StripGaps := StripGaps + [Strip.TabBounds(Index).Top - Strip.TabBounds(Index - 1).Bottom];
+      end;
+      var StripGrouped := (Strip.TabCount = 4) and (Length(StripGaps) = 3) and
+        (Copy(StripOrder, 1, 1) = Copy(Strip.TabPanelId(1), 1, 1)) and (Copy(Strip.TabPanelId(2), 1, 1) = Copy(Strip.TabPanelId(3), 1, 1));
+      Check('auto-hide: groups apart on the strip', StripGrouped and (StripGaps[0] = 0) and (StripGaps[1] > 0) and (StripGaps[2] = 0),
+        StripOrder + Format('%d', [Length(StripGaps)]) + if Length(StripGaps) = 3 then Format(' %d %d %d', [StripGaps[0], StripGaps[1], StripGaps[2]]) else '');
+    finally
+      StripHost.Free;
+    end;
     { the class explorer: Shapes' TShape with its method }
     ExecuteCommand('view.classExplorer');
     var ExplorerText := '';

@@ -41,7 +41,7 @@ type
 implementation
 
 uses
-  Winapi.Windows
+  Winapi.Windows, Vcl.Base.Controls
 {$IFDEF ALPHASKINS}
   , System.SysUtils, sConst, sMessages, sSkinProps, sSkinManager
 {$ENDIF};
@@ -111,10 +111,30 @@ end;
 
 procedure TTextEditorPopupWindow.Show(const AOrigin: TPoint);
 begin
-  Left := AOrigin.X;
-  Top := AOrigin.Y;
+  { over the window the editor is in (an overlay, in its coordinates): AOrigin is on the screen. As a child of the
+    editor - a control without a window of its own - it was placed at the screen point inside the editor, out of
+    sight: no completion list, no hint was ever seen (2026-12-07) }
+  var LWindow: Vcl.Base.Controls.TWinControl := nil;
+  if Owner is Vcl.Base.Controls.TControl then
+    LWindow := Vcl.Base.Controls.TControl(Owner).WindowControl;
 
-  Visible := True;
+  if Assigned(LWindow) then
+  begin
+    var LAt := LWindow.ScreenToPixels(AOrigin);
+    var LScale := LWindow.Scale;
+    if LScale <= 0 then
+      LScale := 1;
+    Left := Round(LAt.X / LScale);
+    Top := Round(LAt.Y / LScale);
+    Visible := True;
+    LWindow.AddOverlay(Self, True);
+  end
+  else
+  begin
+    Left := AOrigin.X;
+    Top := AOrigin.Y;
+    Visible := True;
+  end;
 end;
 
 procedure TTextEditorPopupWindow.WMMouseActivate(var AMessage: TWMMouseActivate);

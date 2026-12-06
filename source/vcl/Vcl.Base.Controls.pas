@@ -516,6 +516,13 @@ begin
   try
     if FParent = AValue then
       Exit;
+    { an overlay of its window (drawn over it, not a child): out of the window's overlays - left there, a control
+      freed or moved was still painted and hit-tested from freed memory }
+    if (FParent is TWinControl) and TWinControl(FParent).IsOverlay(Self) then
+    begin
+      TWinControl(FParent).FOverlays.Remove(Self);
+      TWinControl(FParent).RequestPaint;
+    end;
     Placed := not Assigned(FParent) and Assigned(AValue);
     { leaving its window: the window forgets it and what is inside it as hovered, captured or focused.
       Note: the destructor only clears the window it is in when freed - a control taken out first (Parent := nil,

@@ -6,7 +6,7 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
+  System.SysUtils, System.Classes, System.Generics.Collections, Winapi.Windows, Vcl.WinForms, Vcl.WinControls, Vcl.Base.Forms, Vcl.TreeView, Vcl.HintWindow,
   Insight.Outline, Vcl.TextEditor.CodeEditor, Vcl.TextEditor.StickyScroll, Vcl.TextEditor.Types, Vcl.TextEditor.Utils, LumiPe,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -39,6 +39,11 @@ type
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
     ParameterHintWindow: THintWindow;
+    { the units a type may be in beyond the project's: unit name (lower case) -> its file, the project's folder and
+      the platform's sources, found once; their outlines and the file times they were read at }
+    UnitFiles: TDictionary<string, string>;
+    UnitOutlines: TObjectDictionary<string, TOutline>;
+    UnitOutlineTimes: TDictionary<string, Integer>;
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     { View > Code Lens: the reference counts over the routines }
@@ -57,6 +62,12 @@ type
     function KnownOutlines(AEditor: TCodeEditor): TArray<TOutline>;
     { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
     function MemberCompletions(AEditor: TCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+    { a unit's outline by its name: the open text when it is open, else its file (the project's or the platform's);
+      nil when no file is found }
+    function UnitOutline(const AUnitName: string): TOutline;
+    { ATypeName in AStart's outlines, else in the units they use and those use (breadth first): the platform's
+      classes too (TDataWindow and its ancestors); nil when not found }
+    function FindTypeDeep(const ATypeName: string; const AStart: TArray<TOutline>; out AIn: TOutline): TOutlineNode;
     { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
       variable, constant, or X.Member through X's type and its ancestors; the unit's file and the place
       (line, column from 1), False when not found }
@@ -921,6 +932,100 @@ begin
   end;
 end;
 
+function TIdeCodeInsight.UnitOutline(const AUnitName: string): TOutline;
+begin
+  Result := nil;
+  if AUnitName = '' then
+    Exit;
+
+  if UnitFiles = nil then
+  begin
+    UnitFiles := TDictionary<string, string>.Create;
+    UnitOutlines := TObjectDictionary<string, TOutline>.Create([doOwnsValues]);
+    UnitOutlineTimes := TDictionary<string, Integer>.Create;
+
+    var Folders: TArray<string> := [];
+    var Lumi := GetEnvironmentVariable('LUMI');
+    if Lumi = '' then
+      Lumi := ExtractFilePath(ParamStr(0)) + 'lumi.exe';
+    var Sources := ExpandFileName(ExtractFilePath(Lumi) + '..\source');
+    if DirectoryExists(Sources) then
+      Folders := Folders + [Sources];
+    if (Shell.FFolder <> '') and DirectoryExists(Shell.FFolder) then
+      Folders := Folders + [Shell.FFolder];
+    { the project's last: its unit wins over a platform one of the same name }
+    for var Folder in Folders do
+      for var FileName in TDirectory.GetFiles(Folder, '*.pas', TSearchOption.soAllDirectories) do
+        UnitFiles.AddOrSetValue(LowerCase(ChangeFileExt(ExtractFileName(FileName), '')), FileName);
+  end;
+
+  var FileName: string;
+  if not UnitFiles.TryGetValue(LowerCase(AUnitName), FileName) then
+    Exit;
+
+  { open: what is typed }
+  for var Index := 0 to Shell.Tabs.PageCount - 1 do
+  begin
+    var Page := Shell.Tabs.Pages[Index];
+    if SameText(Page.Hint, FileName) and (Page.ControlCount > 0) and (Page.Controls[0] is TCodeEditor) then
+      Exit(Outlines.Outline(Page.Hint, TCodeEditor(Page.Controls[0]).Text));
+  end;
+
+  { else the file, read again only when it changed }
+  var Key := LowerCase(FileName);
+  var Age := FileAge(FileName);
+  var Time: Integer;
+  if UnitOutlineTimes.TryGetValue(Key, Time) and (Time = Age) and UnitOutlines.TryGetValue(Key, Result) then
+    Exit;
+  try
+    Result := ParseOutline(TFile.ReadAllText(FileName, TEncoding.UTF8));
+  except
+    Exit(nil);
+  end;
+  UnitOutlines.AddOrSetValue(Key, Result);
+  UnitOutlineTimes.AddOrSetValue(Key, Age);
+end;
+
+function TIdeCodeInsight.FindTypeDeep(const ATypeName: string; const AStart: TArray<TOutline>;
+  out AIn: TOutline): TOutlineNode;
+begin
+  Result := nil;
+  AIn := nil;
+  var Queue := AStart;
+  var Visited := TStringList.Create;
+  try
+    Visited.CaseSensitive := False;
+    Visited.Sorted := True;
+    for var Outline in AStart do
+      if Outline.UnitName <> '' then
+        Visited.Add(Outline.UnitName);
+
+    { a bound on the units opened: a name found nowhere does not read the whole platform }
+    var At := 0;
+    while (At < Length(Queue)) and (Visited.Count < 150) do
+    begin
+      var Outline := Queue[At];
+      Inc(At);
+      Result := Outline.FindType(ATypeName);
+      if Assigned(Result) then
+      begin
+        AIn := Outline;
+        Exit;
+      end;
+      for var Used in Outline.UsedUnits do
+        if Visited.IndexOf(Used) < 0 then
+        begin
+          Visited.Add(Used);
+          var UsedOutline := UnitOutline(Used);
+          if Assigned(UsedOutline) then
+            Queue := Queue + [UsedOutline];
+        end;
+    end;
+  finally
+    Visited.Free;
+  end;
+end;
+
 function TIdeCodeInsight.MemberCompletions(AEditor: TCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
 begin
   Result := nil;
@@ -931,17 +1036,17 @@ begin
   var Seen := TStringList.Create;
   try
     Seen.CaseSensitive := False;
-    { the type, then its ancestors (class(TBase, IFoo): the first), while they are known }
+    { the type, then its ancestors (class(TBase, IFoo): the first), while they are found: in the known units, then
+      the units they use (an ancestor: first the units of the unit it was found in) }
     var Steps := 0;
     while (TypeName <> '') and (Steps < 20) do
     begin
       Inc(Steps);
-      var Found: TOutlineNode := nil;
-      for var Outline in Known do
-        if Found = nil then
-          Found := Outline.FindType(TypeName);
+      var FoundIn: TOutline;
+      var Found := FindTypeDeep(TypeName, Known, FoundIn);
       if Found = nil then
         Break;
+      Known := [FoundIn] + Known;
       for var Index := 0 to Found.Count - 1 do
       begin
         var Member := Found[Index];
@@ -1739,6 +1844,8 @@ procedure TIdeCodeInsight.CompletionExecute(const ASender: TObject; var AParams:
       if SameText(AParams.Items[Index].Keyword, AKeyword) then
         Exit;
     var Item: TTextEditorCompletionProposalItem := Default(TTextEditorCompletionProposalItem);
+    { no snippet (Default left 0: the first snippet - accepting a name went for snippet 0, EListError) }
+    Item.SnippetIndex := -1;
     Item.Keyword := AKeyword;
     Item.Description := ADescription;
     AParams.Items.Add(Item);
@@ -1764,6 +1871,9 @@ begin
         var Members := MemberCompletions(Editor, Qualifier, Caret.Line + 1);
         if Length(Members) > 0 then
         begin
+          { the members only: not the text's words nor the keywords the editor adds after }
+          AParams.Options.ParseItemsFromText := False;
+          AParams.Options.AddHighlighterKeywords := False;
           AParams.Items.Clear;
           for var Member in Members do
             AddItem(Member.Split(['|'])[0], Member.Split(['|'])[1]);

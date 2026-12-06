@@ -15756,6 +15756,14 @@ begin
     if LParams.Options.AddSnippets then
       AddSnippets(Items, ShowDescription);
 
+    { the word being typed is no choice: the text's words had it, first in the list, and Enter took it -
+      "Ret" + Ctrl+Space + Enter stayed "Ret" }
+    var LTyped := GetCurrentInput;
+    if LTyped <> '' then
+      for var LIndex := Items.Count - 1 downto 0 do
+        if Items[LIndex].Keyword = LTyped then
+          Items.Delete(LIndex);
+
     FPosition.CompletionProposal := ViewPosition;
 
     if Items.Count > 0 then

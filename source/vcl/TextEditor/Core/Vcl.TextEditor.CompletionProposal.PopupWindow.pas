@@ -1270,7 +1270,8 @@ begin
         LItem := FItems[FItemIndexArray[FSelectedLine]];
         LInsertedKeyword := LItem.Keyword;
 
-        if LItem.SnippetIndex = -1 then
+        { a snippet index the snippets do not have (an item made with Default: 0) is a plain word }
+        if (LItem.SnippetIndex < 0) or (LItem.SnippetIndex >= CompletionProposal.Snippets.Items.Count) then
         begin
           LValue := LItem.Keyword;
           if LItem.InsertText <> '' then

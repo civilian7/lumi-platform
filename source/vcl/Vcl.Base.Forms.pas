@@ -514,6 +514,9 @@ resourcestring
   SErrorQuit = '프로그램 끝내기';
   SErrorClose = '닫기';
   SErrorCopy = '복사';
+  SErrorColumnFile = '파일';
+  SErrorColumnLine = '줄';
+  SErrorColumnRoutine = '메서드';
   SErrorNilObject = '만들지 않았거나(nil) 이미 해제한 객체를 썼습니다.';
   SErrorBadMemory = '해제된 메모리나 잘못된 주소를 읽거나 썼습니다.';
   SErrorDoubleFree = '이미 해제한 객체를 다시 해제했습니다.';
@@ -2340,10 +2343,13 @@ begin
     SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
   if GErrorFramesBox = 0 then
   begin
-    GErrorFramesBox := CreateWindowExW(WS_EX_CLIENTEDGE, 'EDIT', PWideChar(GErrorFramesText),
-      WINDOW_STYLE(Cardinal(WS_CHILD) or Cardinal(WS_VISIBLE) or Cardinal(WS_VSCROLL) or Cardinal(WS_HSCROLL) or
-      ES_MULTILINE or ES_READONLY or ES_AUTOHSCROLL), Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
+    { a list, a row per frame: file, line, routine (user: the call stack in a list view - in one text the columns
+      did not line up and a long routine ran out of the box) }
+    GErrorFramesBox := CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, nil,
+      WINDOW_STYLE(Cardinal(WS_CHILD) or Cardinal(WS_VISIBLE) or Cardinal(WS_TABSTOP) or LVS_REPORT or
+      LVS_SHOWSELALWAYS or LVS_NOSORTHEADER), Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
       ADialog, 0, HInstance, nil);
+    SendMessageW(GErrorFramesBox, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT or LVS_EX_DOUBLEBUFFER);
     var Metrics := Default(NONCLIENTMETRICSW);
     Metrics.cbSize := SizeOf(Metrics);
     if SystemParametersInfoForDpi(Cardinal(SPI_GETNONCLIENTMETRICS), SizeOf(Metrics), @Metrics, 0, Dpi) then
@@ -2351,6 +2357,60 @@ begin
       GErrorFramesFont := CreateFontIndirectW(Metrics.lfMessageFont);
       SendMessageW(GErrorFramesBox, WM_SETFONT, WPARAM(GErrorFramesFont), 1);
     end;
+
+    var Titles: array[0..2] of UnicodeString := [UnicodeString(SErrorColumnFile), UnicodeString(SErrorColumnLine),
+      UnicodeString(SErrorColumnRoutine)];
+    var Widths: array[0..2] of Integer := [240, 56, 320];
+    for var Column := 0 to 2 do
+    begin
+      var Info := Default(LVCOLUMNW);
+      Info.mask := LVCF_TEXT or LVCF_WIDTH or LVCF_FMT or LVCF_SUBITEM;
+      Info.fmt := if Column = 1 then LVCFMT_RIGHT else LVCOLUMNW_FORMAT(0);
+      Info.cx := Widths[Column] * Integer(Dpi) div 96;
+      Info.pszText := PWideChar(Titles[Column]);
+      Info.iSubItem := Column;
+      SendMessageW(GErrorFramesBox, LVM_INSERTCOLUMNW, Column, LPARAM(@Info));
+    end;
+
+    { a frame ErrorPlace wrote: "File N줄 (Routine)"; else (a symbol, an address) the whole text as the file's }
+    var Row := 0;
+    for var Line in string(GErrorFramesText).Split([sLineBreak]) do
+    begin
+      if Trim(Line) = '' then
+        Continue;
+      var Parts: array[0..2] of UnicodeString := [UnicodeString(Trim(Line)), '', ''];
+      var Open := Pos(' (', Line);
+      var Space := Pos(' ', Line);
+      if (Open > 0) and Line.EndsWith(')') and (Space > 0) and (Space < Open) then
+      begin
+        var Head := Copy(Line, 1, Open - 1);
+        var LastSpace := LastDelimiter(' ', Head);
+        var Number := Copy(Head, LastSpace + 1, MaxInt);
+        var Digits := 0;
+        while (Digits < Length(Number)) and CharInSet(Number[Digits + 1], ['0'..'9']) do
+          Inc(Digits);
+        if (LastSpace > 0) and (Digits > 0) then
+        begin
+          Parts[0] := UnicodeString(Copy(Head, 1, LastSpace - 1));
+          Parts[1] := UnicodeString(Copy(Number, 1, Digits));
+          Parts[2] := UnicodeString(Copy(Line, Open + 2, Length(Line) - Open - 2));
+        end;
+      end;
+      var Item := Default(LVITEMW);
+      Item.mask := LVIF_TEXT;
+      Item.iItem := Row;
+      Item.pszText := PWideChar(Parts[0]);
+      SendMessageW(GErrorFramesBox, LVM_INSERTITEMW, 0, LPARAM(@Item));
+      for var Column := 1 to 2 do
+      begin
+        Item.iSubItem := Column;
+        Item.pszText := PWideChar(Parts[Column]);
+        SendMessageW(GErrorFramesBox, LVM_SETITEMTEXTW, Row, LPARAM(@Item));
+      end;
+      Inc(Row);
+    end;
+    { the routine's column to the box's right edge }
+    SendMessageW(GErrorFramesBox, LVM_SETCOLUMNWIDTH, 2, LPARAM(LVSCW_AUTOSIZE_USEHEADER));
   end
   else
   begin
@@ -2503,6 +2563,8 @@ begin
     Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT or
       TDF_EXPANDED_BY_DEFAULT;
     Config.pszWindowTitle := PWideChar(WideTitle);
+    { wide enough for the call stack's three columns (dialog units, about 1.5 pixels each at 100%) }
+    Config.cxWidth := 400;
     Config.Anonymous1.pszMainIcon := TD_ERROR_ICON;
     Config.pszMainInstruction := PWideChar(WideCause);
     Config.pszContent := PWideChar(WideWhere);

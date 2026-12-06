@@ -4176,10 +4176,10 @@ begin
     var OwnSources := '';
     { the sources from the exe's folder up (bin, or a test run's copy under out) }
     var SourceRoot := ExtractFilePath(ParamStr(0));
-    while (Length(SourceRoot) > 3) and not DirectoryExists(SourceRoot + 'source\insight') do
+    while (Length(SourceRoot) > 3) and not DirectoryExists(SourceRoot + 'source\ide\insight') do
       SourceRoot := ExtractFilePath(ExcludeTrailingPathDelimiter(SourceRoot));
-    var OwnFiles: TArray<string> := if DirectoryExists(SourceRoot + 'source\insight') then
-      TDirectory.GetFiles(SourceRoot + 'source\insight', '*.pas') else ['missing source\insight'];
+    var OwnFiles: TArray<string> := if DirectoryExists(SourceRoot + 'source\ide\insight') then
+      TDirectory.GetFiles(SourceRoot + 'source\ide\insight', '*.pas') else ['missing source\ide\insight'];
     for var OwnFile in OwnFiles do
       if not FileExists(OwnFile) then
         OwnSources := OwnSources + OwnFile

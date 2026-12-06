@@ -11,7 +11,7 @@ build-studio.ps1 -Packages); the exports each unit adds, from the packages built
 units' object files.
 
   python tools\splitsc\layers.py            the plan
-  python tools\splitsc\layers.py --write    write source\vcl\{ui,controls,vclx,vcleditor}.dpk
+  python tools\splitsc\layers.py --write    write source\vcl\*.dpk, source\ide\vclx\vclx.dpk
   --source   the uses from the sources (interface and implementation), not the ppus: when the packages do not
              build yet (units merged); the exports of a unit without an object file count 0 then
 """
@@ -86,8 +86,13 @@ HEAD = {
 }
 
 
+
+def dpk_path(package):
+    # a package's source: source/vcl, the IDE's (vclx) source/ide/vclx
+    return os.path.join(SOURCE, 'ide', 'vclx', 'vclx.dpk') if package == 'vclx' else os.path.join(SOURCE, 'vcl', package + '.dpk')
+
 def contained(name):
-    text = open(os.path.join(SOURCE, 'vcl', name + '.dpk'), encoding='utf-8-sig').read()
+    text = open(dpk_path(name), encoding='utf-8-sig').read()
     body = re.search(r'\bcontains\b([\s\S]*?);', text).group(1)
     return re.findall(r'([A-Za-z][\w.]*)', re.sub(r'\{[^}]*\}', '', body))
 
@@ -156,7 +161,7 @@ def main():
     spelling = {}
     # (and sc, the base before ui took it in)
     for package in PACKAGES + ['sc']:
-        if os.path.exists(os.path.join(SOURCE, 'vcl', package + '.dpk')):
+        if os.path.exists(dpk_path(package)):
             for unit in contained(package):
                 spelling[unit.lower()] = unit
     # the packages build's own, then the platform's (an RTL unit SC's package contains: comobj)
@@ -189,7 +194,7 @@ def main():
     units = sorted(spelling)
     if options.source:
         files = {}
-        for top in ('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI'):
+        for top in ('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', os.path.join('ide', 'vclx')):
             for base, dirs, names in os.walk(os.path.join(SOURCE, top)):
                 for f in names:
                     if f.lower().endswith('.pas'):
@@ -311,7 +316,7 @@ def main():
             members = sorted([spelling[u] for u in layout[package]] + extra_units, key=str.lower)
             text = 'package %s;\n\n%s\n\n{$I package.inc}\n\nrequires\n%s;\n\ncontains\n%s;\n\nend.\n' % (
                 package, HEAD[package], ',\n'.join('  ' + r for r in requires), ',\n'.join('  ' + u for u in members))
-            with open(os.path.join(SOURCE, 'vcl', package + '.dpk'), 'w', encoding='utf-8', newline='\r\n') as f:
+            with open(dpk_path(package), 'w', encoding='utf-8', newline='\r\n') as f:
                 f.write(text)
         # sc, the base ui took in
         if os.path.exists(os.path.join(SOURCE, 'vcl', 'sc.dpk')):

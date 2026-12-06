@@ -3,7 +3,7 @@ param(
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
   [string]$Out,
-  # lumiStudio on run-time packages: the IDE's component packages (source\vcl\vclx, vcleditor) and idectrls built
+  # lumiStudio on run-time packages: the IDE's component packages (source\ide\vclx, vcleditor) and idectrls (source\ide\controls) built
   # first, the program on them and the platform's (lumi lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*,
   # which applications link too); bin gets the .fpl files
   [switch]$Packages,
@@ -22,7 +22,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+$roots = @('vcl', 'system', 'net', 'data', 'rtl', 'ToolsAPI', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 # the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
 $roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
@@ -55,7 +55,7 @@ if ($Packages) {
   # or the SC profile's options would recompile them here and the packages would not match.
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
   # (source\vcl, system, net and data hold the platform's packages' units too: their ppus in lib\win64 come first)
-  $pkgRoots = @('vcl', 'system', 'net', 'data', 'ToolsAPI', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+  $pkgRoots = @('vcl', 'system', 'net', 'data', 'ToolsAPI', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Join-Path $Root 'tools\common'
   $pkgPaths = foreach ($r in $pkgRoots) {
     $r
@@ -68,8 +68,8 @@ if ($Packages) {
     # (lumi lib) and their sources beside the IDE's below - found first, they would be compiled again here
     @("-Fu$lib") + ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
-    @{ Name = 'vclx'; File = 'source\vcl\vclx.dpk'; Base = '150000000' },
-    @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })
+    @{ Name = 'vclx'; File = 'source\ide\vclx\vclx.dpk'; Base = '150000000' },
+    @{ Name = 'idectrls'; File = 'source\ide\controls\idectrls.dpk'; Base = '160000000' })
   # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
   # after another was compiled against it (docs\compiler-backlog.md)
   $contained = foreach ($p in $studioPackages) {

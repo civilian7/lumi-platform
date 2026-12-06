@@ -54,7 +54,7 @@ const
   { the platform's run-time packages, in dependency order }
   { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
-    (an application's too); vcllottie Lottie (sc_thorvg.dll); the IDE adds vclx }
+    (an application's too); vcllottie Lottie (sc_thorvg.dll); the IDE adds vclx (source\ide\vclx) }
   PlatformPackages: array[0..14] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never

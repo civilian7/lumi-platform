@@ -429,7 +429,7 @@ server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'exit'}))
 server.stdin.flush()
 server.wait(timeout=10)
 
-# code insight: the lexer and the outline parser (source\insight) on dialect samples, and every source of the
+# code insight: the lexer and the outline parser (source\ide\insight) on dialect samples, and every source of the
 # platform parsed without failing
 code, result = lumi('build', ROOT / 'tests' / 'insight')
 check(code == 0, 'insight: builds', str(result)[:200])

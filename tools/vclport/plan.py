@@ -146,7 +146,7 @@ if __name__ == '__main__':
     if missing:
         print('NOT FOUND:', ' '.join(missing))
     # a target that is already a unit elsewhere (RTL, net, design ...)
-    others = {p.stem.lower() for top in ['rtl', 'idectrls', 'insight', 'ide', 'testing', 'ToolsAPI']
+    others = {p.stem.lower() for top in ['rtl', 'ide', 'testing', 'ToolsAPI']
               for p in (SOURCE / top).rglob('*.pas')}
     clash = sorted(t for t in result if t.lower() in others)
     print('clash with other units:', ' '.join(clash) or '-')

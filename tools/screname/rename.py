@@ -65,7 +65,7 @@ def build_map(only=None):
             controls[k] |= v
     sc_all = controls
     taken = collections.defaultdict(set)
-    for part in ('rtl', 'data', 'net', 'design', 'ToolsAPI', 'ide', 'idectrls', 'insight', 'testing'):
+    for part in ('rtl', 'data', 'net', 'design', 'ToolsAPI', 'ide', 'testing'):
         for k, v in declared(os.path.join(SRC, part)).items():
             taken[k] |= v
     mapping, kept = {}, []

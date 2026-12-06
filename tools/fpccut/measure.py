@@ -17,7 +17,7 @@ FPC_UNITS = {'windows', 'messages', 'activex', 'comconst', 'commctrl', 'commdlg'
              'ole2', 'shellapi', 'shlobj', 'tlhelp32', 'uxtheme', 'winspool', 'acclctrl', 'accctrl', 'aclapi',
              'iphlpapi', 'iptypes', 'winsock2', 'mmsystem', 'imagehlp', 'psapi', 'richedit', 'wininet', 'shfolder',
              'urlmon', 'jwawintype', 'windirs', 'wincrypt', 'winver', 'oleserver', 'shlwapi', 'activexcontainer'}
-OUR_DIRS = ['vcl', 'system', 'data', 'ide', 'idectrls', 'insight', 'net', 'testing', 'ToolsAPI', 'rtl/data',
+OUR_DIRS = ['vcl', 'system', 'data', 'ide', 'net', 'testing', 'ToolsAPI', 'rtl/data',
             'rtl/win']
 
 DECL = re.compile(r'^\s*(?:(function|procedure)\s+([A-Za-z_]\w*)|([A-Za-z_]\w*)\s*(?:=|:\s*[A-Za-z_]\w*\s*=))', re.M)

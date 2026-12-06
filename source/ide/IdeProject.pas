@@ -119,6 +119,7 @@ type
     function ProjectSources: TArray<TSourceText>;
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
+    procedure BuildProjectNow(const ACommand: string);
     { the build as a job (Vcl.Jobs, ide.build wait=false): started on the UI thread's next turn, its number now }
     function StartBuildJob(const ACommand: string = 'build'): Integer;
     { the running build stopped (its Compiling window's Cancel): False when none is running that can be }
@@ -1353,6 +1354,18 @@ begin
 end;
 
 procedure TIdeProject.BuildProject(const ACommand: string);
+begin
+  { a package installed in the IDE that the build makes: unloaded while it is written (the designs that use it
+    come back with the new build); a syntax check writes nothing }
+  var TakenPackages := if ACommand = 'check' then nil else Shell.TakeOutProjectPackages;
+  try
+    BuildProjectNow(ACommand);
+  finally
+    Shell.BringBackPackages(TakenPackages);
+  end;
+end;
+
+procedure TIdeProject.BuildProjectNow(const ACommand: string);
 begin
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then

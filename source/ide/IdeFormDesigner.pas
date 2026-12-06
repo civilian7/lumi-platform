@@ -60,6 +60,14 @@ type
     destructor Destroy; override;
   end;
 
+  { a design taken out of the designer (TakeOutDesign) to be made again (BringBackDesign) }
+  TTakenDesign = record
+    FileName, Text: string;
+    Page: TPageTabSheet;
+    UndoTexts, RedoTexts: TStringList;
+    Modified, Showing: Boolean;
+  end;
+
   TIdeFormDesigner = class
   public
     { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
@@ -85,6 +93,11 @@ type
     procedure ToggleFormText;
     { the design made again from AText on its tab, its undo and redo kept; the new design }
     function RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+    { a design out of the designer (its components freed - a package of theirs can be unloaded), its unit's tab
+      left; what it was kept: its text now (unsaved changes too), undo and redo, modified, in front }
+    function TakeOutDesign(ADesign: TDesign): TTakenDesign;
+    { such a design made again from what was kept, on its tab; the new design }
+    function BringBackDesign(const ATaken: TTakenDesign): TDesign;
     procedure UndoDesign(ADesign: TDesign);
     procedure RedoDesign(ADesign: TDesign);
     procedure SelectAllInDesign(ADesign: TDesign);
@@ -317,12 +330,16 @@ begin
   RemakeDesign(Design, Text).Modified := WasModified;
 end;
 
-function TIdeFormDesigner.RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+function TIdeFormDesigner.TakeOutDesign(ADesign: TDesign): TTakenDesign;
 begin
-  var FileName := ADesign.FileName;
-  var Page := ADesign.Page;
-  var Undo := ADesign.UndoTexts;
-  var Redo := ADesign.RedoTexts;
+  Result := Default(TTakenDesign);
+  Result.FileName := ADesign.FileName;
+  Result.Text := ADesign.Designer.Save;
+  Result.Page := ADesign.Page;
+  Result.Modified := ADesign.Modified;
+  Result.Showing := ADesign.Showing;
+  Result.UndoTexts := ADesign.UndoTexts;
+  Result.RedoTexts := ADesign.RedoTexts;
   ADesign.UndoTexts := nil;
   ADesign.RedoTexts := nil;
   var Kept: TArray<TDesign> := nil;
@@ -334,17 +351,40 @@ begin
     LastDesign := nil;
   Shell.Inspector.Component := nil;
   ADesign.Free;
-  Shell.Tabs.ActivePage := Page;
+end;
+
+function TIdeFormDesigner.BringBackDesign(const ATaken: TTakenDesign): TDesign;
+begin
+  Shell.Tabs.ActivePage := ATaken.Page;
   RemakingDesign := True;
   try
-    Result := OpenDesignText(FileName, AText);
+    Result := OpenDesignText(ATaken.FileName, ATaken.Text);
   finally
     RemakingDesign := False;
   end;
   Result.UndoTexts.Free;
   Result.RedoTexts.Free;
-  Result.UndoTexts := Undo;
-  Result.RedoTexts := Redo;
+  Result.UndoTexts := ATaken.UndoTexts;
+  Result.RedoTexts := ATaken.RedoTexts;
+  if Result.UndoTexts = nil then
+    Result.UndoTexts := TStringList.Create;
+  if Result.RedoTexts = nil then
+    Result.RedoTexts := TStringList.Create;
+  Result.Modified := ATaken.Modified;
+  { the code was in front: it stays }
+  if not ATaken.Showing then
+  begin
+    Result.Showing := False;
+    PlaceDesigns;
+  end;
+end;
+
+function TIdeFormDesigner.RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+begin
+  var Taken := TakeOutDesign(ADesign);
+  Taken.Text := AText;
+  Taken.Showing := True;
+  Result := BringBackDesign(Taken);
   Result.Modified := True;
 end;
 

@@ -411,6 +411,7 @@ IdeStrings.SProjectPageCompiler=Compiler
 IdeStrings.SProjectPageHints=Hints and Warnings
 IdeStrings.SProjectPageLinker=Linking
 IdeStrings.SProjectPageRun=Run
+IdeStrings.SPackageCloseForms=Forms being designed use the package %s. Close them and unload the package?\n\n%s
 IdeStrings.SPanelHeapSnapshots=Heap Snapshots
 IdeStrings.SHeapTake=Take Snapshot
 IdeStrings.SHeapSave=Save...

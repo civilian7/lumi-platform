@@ -131,6 +131,11 @@ type
     FileName: string;
     Handle: HMODULE;
   end;
+  { an installed package unloaded for its project's build, and the designs that used it (TakeOutProjectPackages) }
+  TTakenPackage = record
+    FileName: string;
+    Designs: TArray<TTakenDesign>;
+  end;
 
   { the self-test's frame and a form it is placed on: the frame's own file read where it is placed }
   TCheckFrame = class(Vcl.Base.ExtCtrls.TFrame)
@@ -747,6 +752,12 @@ type
     { a package taken out again: its components off the palette, the package unloaded; False while an open
       form uses one of them (Delphi refuses then too) }
     function UninstallDesignPackage(const AFileName: string): Boolean;
+    { the open designs with a component of the package loaded at AHandle }
+    function DesignsUsingPackage(AHandle: HMODULE): TArray<TDesign>;
+    { a build of the active project: the installed packages it makes (under its folder) unloaded before - the
+      designs that use them taken out, unsaved changes kept - and loaded again after, those designs back }
+    function TakeOutProjectPackages: TArray<TTakenPackage>;
+    procedure BringBackPackages(const ATaken: TArray<TTakenPackage>);
     { Component > Install Packages (Delphi's): the packages with their check boxes, Add..., Remove, Show in Folder }
     procedure InstallPackagesDialog;
     { the list as the dialog leaves it: the checked loaded, the others unloaded and remembered as off; the failures' text }
@@ -9453,6 +9464,56 @@ begin
     Result := HMODULE(Info.AllocationBase);
 end;
 
+function TIdeShell.DesignsUsingPackage(AHandle: HMODULE): TArray<TDesign>;
+begin
+  Result := nil;
+  for var Open in FormDesigner.Designs do
+    for var Index := 0 to Open.Surface.ComponentCount - 1 do
+      if ModuleOfClass(Open.Surface.Components[Index].ClassType) = AHandle then
+      begin
+        Result := Result + [Open];
+        Break;
+      end;
+end;
+
+function TIdeShell.TakeOutProjectPackages: TArray<TTakenPackage>;
+begin
+  Result := nil;
+  if FFolder = '' then
+    Exit;
+  var Folder := IncludeTrailingPathDelimiter(ExpandFileName(FFolder));
+  for var Index := High(InstalledPackages) downto 0 do
+  begin
+    var Installed := InstalledPackages[Index];
+    if not SameText(Copy(ExpandFileName(Installed.FileName), 1, Length(Folder)), Folder) then
+      Continue;
+    var Taken := Default(TTakenPackage);
+    Taken.FileName := Installed.FileName;
+    for var Design in DesignsUsingPackage(Installed.Handle) do
+      Taken.Designs := Taken.Designs + [FormDesigner.TakeOutDesign(Design)];
+    Palette.SetClasses(nil, nil, nil);
+    if Inspector.Component <> nil then
+      Inspector.Component := nil;
+    UnloadPackage(Installed.Handle);
+    Delete(InstalledPackages, Index, 1);
+    Result := Result + [Taken];
+  end;
+  if Length(Result) > 0 then
+    FormDesigner.FillPalette;
+end;
+
+procedure TIdeShell.BringBackPackages(const ATaken: TArray<TTakenPackage>);
+begin
+  for var Taken in ATaken do
+  begin
+    var Failure := InstallDesignPackage(Taken.FileName);
+    if Failure <> '' then
+      Log(ExtractFileName(Taken.FileName) + ': ' + Failure);
+    for var Design in Taken.Designs do
+      FormDesigner.BringBackDesign(Design);
+  end;
+end;
+
 function TIdeShell.UninstallDesignPackage(const AFileName: string): Boolean;
 begin
   Result := False;
@@ -9462,16 +9523,32 @@ begin
       At := Index;
   if At < 0 then
     Exit;
-  var Handle := InstalledPackages[At].Handle;
-  { not while a form being designed has one of its components }
-  for var Open in FormDesigner.Designs do
-    for var Index := 0 to Open.Surface.ComponentCount - 1 do
-      if ModuleOfClass(Open.Surface.Components[Index].ClassType) = Handle then
+  var PackageHandle := InstalledPackages[At].Handle;
+  { a form being designed has one of its components: closing those forms offered (Delphi refused) }
+  var Using := DesignsUsingPackage(PackageHandle);
+  if Length(Using) > 0 then
+  begin
+    if Vcl.Base.Forms.Application.Unattended then
+      Exit;
+    var Names := '';
+    for var Design in Using do
+      Names := Names + ExtractFileName(Design.FileName) + sLineBreak;
+    if MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SPackageCloseForms, [ExtractFileName(AFileName), Names]))),
+      PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES then
+      Exit;
+    for var Design in Using do
+    begin
+      Tabs.ActivePage := Design.Page;
+      if not CloseActive then
         Exit;
+    end;
+    if Length(DesignsUsingPackage(PackageHandle)) > 0 then
+      Exit;
+  end;
   Palette.SetClasses(nil, nil, nil);
   if Inspector.Component <> nil then
     Inspector.Component := nil;
-  UnloadPackage(Handle);
+  UnloadPackage(PackageHandle);
   Delete(InstalledPackages, At, 1);
   FormDesigner.FillPalette;
   Result := True;

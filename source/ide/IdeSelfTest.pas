@@ -2330,6 +2330,37 @@ begin
       var OnFailures := Shell.ApplyPackageList([CheckPackage], [True]);
       Check('install packages: off and on', (OffFailures = '') and OffListed and (OnFailures = '') and
         (Shell.Options.DisabledPackages = '') and (Length(Shell.InstalledPackages) = 1), OffFailures + ' / ' + OnFailures);
+      { a package's form taken out of the designer while it is unloaded and loaded again (its project's build), then
+        back: its component of the new load, its unsaved changes kept }
+      var LampForm := TPath.Combine(ExtractFilePath(MainFile), 'LampForm.form');
+      TFile.WriteAllText(LampForm, 'format 1' + #10#10 + 'form LampForm: TLampForm {' + #10 + '  Lamp1: TCheckLamp {' + #10 +
+        '    Bounds = (8, 8, 40, 40)' + #10 + '  }' + #10 + '}' + #10, TEncoding.UTF8);
+      Shell.OpenFile(LampForm);
+      Pump;
+      var LampDesign: TDesign := nil;
+      for var Open in Shell.FormDesigner.Designs do
+        if SameText(Open.FileName, LampForm) then
+          LampDesign := Open;
+      var LampUsing := if Assigned(LampDesign) and (Length(Shell.InstalledPackages) = 1) then
+        Length(Shell.DesignsUsingPackage(Shell.InstalledPackages[0].Handle)) else -1;
+      var LampBack := '';
+      if Assigned(LampDesign) then
+      begin
+        LampDesign.Modified := True;
+        var Taken := Shell.FormDesigner.TakeOutDesign(LampDesign);
+        var Unloaded := (Shell.ApplyPackageList([CheckPackage], [False]) = '') and (GetClass('TCheckLamp') = nil);
+        Shell.ApplyPackageList([CheckPackage], [True]);
+        var Back := Shell.FormDesigner.BringBackDesign(Taken);
+        var BackLamp := Back.Designed.Root.FindComponent('Lamp1');
+        LampBack := Format('unloaded %s lamp %s modified %s', [BoolToStr(Unloaded, True),
+          if Assigned(BackLamp) then BackLamp.ClassName else 'none', BoolToStr(Back.Modified, True)]);
+        Back.Modified := False;
+        Shell.Tabs.ActivePage := Back.Page;
+        Shell.CloseActive;
+      end;
+      TFile.Delete(LampForm);
+      Check('install packages: forms taken out and back', (LampUsing = 1) and
+        (LampBack = 'unloaded True lamp TCheckLamp modified True'), Format('using %d %s', [LampUsing, LampBack]));
       var Removed := Shell.UninstallDesignPackage(CheckPackage);
       Check('install packages', (InstallFailure = '') and LampOnPalette and Assigned(LampClass) and (Installed = 1) and Removed and
         (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and

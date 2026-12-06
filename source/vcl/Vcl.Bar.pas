@@ -25,7 +25,7 @@ uses
   Vcl.FontTypes,
   Vcl.ButtonRender,
   Vcl.ButtonTypes,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Direct2D,
   Vcl.ControlEvents,
   Vcl.ListBox,
@@ -287,11 +287,11 @@ type
 
     procedure DoUpdate;
     function  GetBar: TToolBar;
-    function  GetCommand: TSCCommand;
+    function  GetCommand: TCommand;
     function  ItemPPI: Integer;
     procedure SetAction(AValue: TBasicAction);
     procedure SetChecked(AValue: Boolean);
-    procedure SetCommand(AValue: TSCCommand);
+    procedure SetCommand(AValue: TCommand);
     /// <summary>DFM 스트리밍용 SubItems 세터. Assign으로 컬렉션을 복사합니다.</summary>
     procedure SetSubItems(const AValue: TToolSubItems);
     /// <summary>하위 항목이 있을 때만 <c>.dfm</c> 에 <c>SubItems</c> 를 쓴다.</summary>
@@ -348,7 +348,7 @@ type
     function  AddItem(const ACaption: string; const AIconName: string = '';
       AColor: TColor = clNone; AOnSelect: TProc = nil): TToolSubItem;
     /// <summary>명령(Command) 기반 드롭다운 하위 아이템을 추가합니다. 표시 시 Enabled가 동기화됩니다.</summary>
-    procedure AddCmdItem(ACommand: TSCCommand);
+    procedure AddCmdItem(ACommand: TCommand);
     /// <summary>드롭다운 하위에 구분선을 추가합니다.</summary>
     procedure AddSeparator;
     /// <summary>모든 드롭다운 하위 아이템을 제거합니다.</summary>
@@ -382,7 +382,7 @@ type
     /// <summary>소유 툴바</summary>
     property Bar: TToolBar read GetBar;
     /// <summary>연결 커맨드. 설정 시 CommandName이 갱신되며, 읽으면 CommandName으로 해석된 커맨드(없으면 nil)를 반환합니다.</summary>
-    property Command: TSCCommand read GetCommand write SetCommand;
+    property Command: TCommand read GetCommand write SetCommand;
     /// <summary>호스팅 자식 컨트롤(tisControlHost 전용, 내부용). nil이면 일반 D2D 아이템입니다.</summary>
     property Control: TControl read FControl write FControl;
     /// <summary>텍스트 아이템 색상 (clNone이면 테마 기본색)</summary>
@@ -453,7 +453,7 @@ type
     ///   코드로 람다를 걸 때는 <c>SCEvent</c> 를 쓰되 주인은 툴바로 준다(항목은 컴포넌트가 아니다).
     ///   <para>주의: <see cref="TBarItem.CommandName"/> 이 지정된 아이템에서는 <b>돌지 않는다</b> —
     ///   그 경우 명령이 실행의 주인이다(중복 실행 방지). 명령 쪽에서 호출자를 알아야 하면
-    ///   <c>TSCCommand.Invoker</c> 나 <c>OnExecuteSender</c> 를 쓴다.</para>
+    ///   <c>TCommand.Invoker</c> 나 <c>OnExecuteSender</c> 를 쓴다.</para>
     /// </remarks>
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
     /// <summary>
@@ -462,7 +462,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>메뉴에는 진작 있었는데 툴바에만 없었다.</b> 그래서 <c>Action</c> 을 쓰지
-    ///   않는 툴바 항목의 상태를 코드로 맞추려면 <c>TSCCommand</c> 로 묶거나
+    ///   않는 툴바 항목의 상태를 코드로 맞추려면 <c>TCommand</c> 로 묶거나
     ///   <c>Application.OnIdle</c> 을 직접 거는 수밖에 없었다(전역 지침에 그 우회책이
     ///   적혀 있다). 이제 메뉴와 대칭이다.
     ///   <para>주의: <b>부르는 시점이 메뉴와 다르다.</b> 메뉴는 팝업이 <b>열리기 직전 한 번</b>
@@ -703,7 +703,7 @@ type
     /// <summary>
     ///   Command 연동 SVG 아이콘 버튼을 추가합니다. Enabled 상태가 자동 반영됩니다.
     /// </summary>
-    function AddButton(ACommand: TSCCommand): TToolButton; overload;
+    function AddButton(ACommand: TCommand): TToolButton; overload;
     /// <summary>
     ///   <b>명령 이름만</b>으로 단추를 추가합니다. 캡션·아이콘·활성·표시·클릭이 모두
     ///   그 명령을 따라옵니다.
@@ -976,7 +976,7 @@ type
     FGroupIndex: Integer;
     FRightAligned: Boolean;
     FSubCaption: string;
-    FCommand: TSCCommand;
+    FCommand: TCommand;
     FEnabled: Boolean;
     FHint: string;
     FHintKey: string;
@@ -1029,12 +1029,12 @@ type
     function IsIconNameStored: Boolean;
     function IsShortcutStored: Boolean;
     function GetShortcut: string;
-    function GetCommand: TSCCommand;
-    /// <summary>묶인 명령이 해제될 때 참조를 끊는다(<c>TSCCommand.AddFreeObserver</c>).</summary>
-    procedure HandleCommandFreed(ACommand: TSCCommand);
+    function GetCommand: TCommand;
+    /// <summary>묶인 명령이 해제될 때 참조를 끊는다(<c>TCommand.AddFreeObserver</c>).</summary>
+    procedure HandleCommandFreed(ACommand: TCommand);
     procedure SetCaption(const AValue: string);
     procedure SetSubCaption(const AValue: string);
-    procedure SetCommand(AValue: TSCCommand);
+    procedure SetCommand(AValue: TCommand);
     procedure SetEnabled(AValue: Boolean);
     procedure SetVisible(AValue: Boolean);
     procedure SetIconNameProp(const AValue: string);
@@ -1144,10 +1144,10 @@ type
     property Bounds: TRect read FBounds write FBounds;
     /// <summary>연결 커맨드. 지정하면 <see cref="CommandName"/> 이 함께 갱신됩니다.</summary>
     /// <remarks>
-    ///   주의: <c>TSCCommand</c> 는 컴포넌트가 아니라 <c>.dfm</c> 에 참조를 실을 수 없다 —
+    ///   주의: <c>TCommand</c> 는 컴포넌트가 아니라 <c>.dfm</c> 에 참조를 실을 수 없다 —
     ///   디자이너에서는 <see cref="CommandName"/> 으로 이름을 적는다(툴바와 같은 규칙).
     /// </remarks>
-    property Command: TSCCommand read GetCommand write SetCommand;
+    property Command: TCommand read GetCommand write SetCommand;
     /// <summary>
     ///   이 자리에 놓을 <b>임의 VCL 컨트롤</b>(예: 글꼴 콤보, 슬라이더).
     /// </summary>
@@ -2544,7 +2544,7 @@ end;
   기존 TToolItem.GetHint 동작을 그대로 보존하되 CommandName 으로 커맨드를 해석한다. }
 function ToolItemHint(const AItem: TToolItem): string;
 var
-  LCmd: TSCCommand;
+  LCmd: TCommand;
 begin
   LCmd := nil;
   if AItem.CommandName <> '' then
@@ -2956,7 +2956,7 @@ begin
     Result := 96;
 end;
 
-function TToolItem.GetCommand: TSCCommand;
+function TToolItem.GetCommand: TCommand;
 begin
   Result := nil;
   if CommandName = '' then
@@ -3054,7 +3054,7 @@ begin
   Changed(False);
 end;
 
-procedure TToolItem.SetCommand(AValue: TSCCommand);
+procedure TToolItem.SetCommand(AValue: TCommand);
 begin
   if AValue <> nil then
     CommandName := AValue.Name
@@ -3077,7 +3077,7 @@ begin
   Result.OnSelect := AOnSelect;
 end;
 
-procedure TToolItem.AddCmdItem(ACommand: TSCCommand);
+procedure TToolItem.AddCmdItem(ACommand: TCommand);
 var
   LSub: TToolSubItem;   // 아래 클로저가 캡처하므로 인라인 선언 불가
 begin
@@ -3646,7 +3646,7 @@ begin
   Result := FEventOwner;
 end;
 
-procedure TMenuItem.HandleCommandFreed(ACommand: TSCCommand);
+procedure TMenuItem.HandleCommandFreed(ACommand: TCommand);
 begin
   if FCommand = ACommand then
   begin
@@ -3793,7 +3793,7 @@ begin
   end;
 end;
 
-function TMenuItem.GetCommand: TSCCommand;
+function TMenuItem.GetCommand: TCommand;
 begin
   Result := FCommand;
   if Assigned(Result) then
@@ -3911,7 +3911,7 @@ begin
   end;
 end;
 
-procedure TMenuItem.SetCommand(AValue: TSCCommand);
+procedure TMenuItem.SetCommand(AValue: TCommand);
 begin
   if FCommand = AValue then
   begin
@@ -4069,7 +4069,7 @@ end;
 
 function TMenuItem.AddCmd(const ACmdName: string): TMenuItem;
 var
-  LCmd: TSCCommand;
+  LCmd: TCommand;
 begin
   LCmd := TCommandManager.Instance.Get(ACmdName);
   if LCmd = nil then
@@ -4419,7 +4419,7 @@ end;
 
 function TPopupMenu.AddCmd(const ACmdName: string): TMenuItem;
 var
-  LCmd: TSCCommand;
+  LCmd: TCommand;
 begin
   LCmd := TCommandManager.Instance.Get(ACmdName);
   if LCmd = nil then
@@ -4972,7 +4972,7 @@ begin
   InvalidateLayout;
 end;
 
-function TToolBar.AddButton(ACommand: TSCCommand): TToolButton;
+function TToolBar.AddButton(ACommand: TCommand): TToolButton;
 begin
   Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;

@@ -1020,7 +1020,7 @@ begin
     MarginBox.SetBounds(16, 182, 120, 28);
     { Key Mappings (Delphi's: one keymap chosen; the menu's Tools > Keymap the same) }
     var KeymapChoice := RadioGroupOf(Dialog, SRes(@SOptionsKeyMappings),
-      [PlainCaption(FindCommand('tools.keymap.default').TitleText), PlainCaption(FindCommand('tools.keymap.visualStudio').TitleText)],
+      [PlainCaption(FindCommand('tools.keymap.default').Caption), PlainCaption(FindCommand('tools.keymap.visualStudio').Caption)],
       16, 220);
     KeymapChoice.Parent := Holder.Pages[12];
     KeymapChoice.ItemIndex := if Shell.Options.Keymap = 'visualStudio' then 1 else 0;

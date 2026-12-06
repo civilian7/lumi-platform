@@ -128,7 +128,7 @@ begin
       Wizard.Command := ACall.ArgText('command');
       if FindCommand(Wizard.Command) = nil then
         raise Exception.Create('no command ' + Wizard.Command);
-      Wizard.Title := ACall.ArgText('title', FindCommand(Wizard.Command).TitleText);
+      Wizard.Title := ACall.ArgText('title', FindCommand(Wizard.Command).Caption);
       Wizard.Category := ACall.ArgText('category');
       for var Index := High(PluginWizards) downto 0 do
         if SameText(PluginWizards[Index].Command, Wizard.Command) then
@@ -147,7 +147,7 @@ begin
     begin
       var Wizards := TJsonArray.Create;
       for var Id in Shell.NewItemIds do
-        Wizards.Add(JsonObjectOf(['id', Id, 'title', PlainCaption(FindCommand(Id).TitleText), 'category', 'ide']));
+        Wizards.Add(JsonObjectOf(['id', Id, 'title', PlainCaption(FindCommand(Id).Caption), 'category', 'ide']));
       { a plugin's: while its command is there }
       for var Wizard in PluginWizards do
         if Assigned(FindCommand(Wizard.Command)) then

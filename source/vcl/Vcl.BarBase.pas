@@ -19,7 +19,7 @@ uses
   Vcl.WinControls,
   Vcl.Color,
   Vcl.Controls,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Direct2D,
   Vcl.ImgList,   // Images/ImageIndex 연동 — 툴바·메뉴바·상태바가 함께 얻는다
   System.Log,         // 해석되지 않는 CommandName 진단
@@ -77,7 +77,7 @@ type
 
   /// <summary>
   ///   툴바·상태바 공통 아이템 기본 클래스.
-  ///   CommandName이 지정된 경우 TSCCommandManager에서 Caption/Icon/Enabled를 해석합니다.
+  ///   CommandName이 지정된 경우 TCommandManager에서 Caption/Icon/Enabled를 해석합니다.
   /// </summary>
   TBarItem = class(TCollectionItem)
   private
@@ -161,7 +161,7 @@ type
     ///   주의: 조회는 이 한 곳에서만 한다 — 캡션·아이콘·활성·클릭이 같은 줄을 각자 복사해
     ///   가지면 한 곳만 고쳤을 때 나머지가 어긋난다.
     /// </remarks>
-    function  ResolveCommand: TSCCommand;
+    function  ResolveCommand: TCommand;
 
     /// <summary>
     ///   이 항목을 눌렀을 때 <b>실제로 실행될 것이 있는지</b>.
@@ -867,7 +867,7 @@ begin
   Result := '';
 end;
 
-function TBarItem.ResolveCommand: TSCCommand;
+function TBarItem.ResolveCommand: TCommand;
 begin
   Result := nil;
 
@@ -1621,7 +1621,7 @@ begin
     if Assigned(LCmd) then
     begin
       { 누른 아이템을 호출자로 밝힌다 — 같은 명령을 여러 바·메뉴에 걸었을 때
-        핸들러가 출처를 구분할 수 있다(TSCCommand.Invoker / OnExecuteSender). }
+        핸들러가 출처를 구분할 수 있다(TCommand.Invoker / OnExecuteSender). }
       LCmd.Execute(nil, AItem);
     end
     else

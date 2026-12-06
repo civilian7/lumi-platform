@@ -238,9 +238,9 @@ begin
       var Schema := ParseJsonObject(Command.Schema);
       if Schema = nil then
         Schema := JsonObjectOf(['type', 'object']);
-      var Title := PlainTitle(Command.TitleText);
+      var Title := PlainTitle(Command.Caption);
       Tools.Add(JsonObjectOf(['name', McpToolName(Tool.Id), 'title', Title,
-        'description', Title + ' (the IDE''s ' + Command.Id + (if Command.Shortcut <> '' then ', ' + Command.Shortcut else '') + ')',
+        'description', Title + ' (the IDE''s ' + Command.Name + (if Command.Shortcut <> '' then ', ' + Command.Shortcut else '') + ')',
         'inputSchema', Schema,
         'annotations', JsonObjectOf(['readOnlyHint', Tool.ReadOnly, 'destructiveHint', Tool.Destructive])]));
     end;
@@ -269,7 +269,7 @@ begin
     for var Id in CommandIds do
     begin
       var Command := FindCommand(Id);
-      var Title := PlainTitle(Command.TitleText);
+      var Title := PlainTitle(Command.Caption);
       var Found := True;
       for var Word in Words do
         if not Id.ToLower.Contains(Word) and not Title.ToLower.Contains(Word) then

@@ -24,7 +24,7 @@ uses
   System.SysUtils,
   System.Classes,
   Vcl.Controls,
-  Vcl.Command;
+  Vcl.CommandManager;
 {$ENDREGION}
 
 type
@@ -74,7 +74,7 @@ type
     procedure Assign(ASource: TPersistent); override;
 
     /// <summary>이 항목이 등록한 명령(아직 등록 전이면 nil).</summary>
-    function  Command: TSCCommand;
+    function  Command: TCommand;
 
     /// <summary>이 항목을 명령으로 만들고 속성을 밀어 넣습니다.</summary>
     procedure Apply;
@@ -210,7 +210,7 @@ type
       <c>FOwner</c> 를 nil 로 만든다 — 그래서 우리 소멸자가 도는 시점엔 <c>Owner</c> 가
       이미 없고, <see cref="TargetManager"/> 의 사슬 탐색이 한 번도 돌지 못해 <b>전역</b>
       매니저로 폴백한다. 등록은 폼 스코프에, 해제는 전역에서 시도하니 찾지 못한다.
-      주의: 쓰기 전에 <see cref="Vcl.Command.TCommandManager.IsAlive"/> 로 살아 있는지 묻는다 —
+      주의: 쓰기 전에 <see cref="Vcl.CommandManager.TCommandManager.IsAlive"/> 로 살아 있는지 묻는다 —
       매니저는 <c>TComponent</c> 가 아니라 해제 통지를 받을 수 없다. }
     FUsedManager: TCommandManager;
     procedure SetItems(const AValue: TCommandItems);
@@ -284,7 +284,7 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-function TCommandItem.Command: TSCCommand;
+function TCommandItem.Command: TCommand;
 begin
   Result := nil;
 
@@ -421,7 +421,7 @@ begin
     안 그러면 다음 <c>Apply</c> 가 디자이너에 저장된 옛 값으로 덮어써, 유휴마다
     켜졌다 꺼졌다 한다. }
   LCmd.OnUpdate :=
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       if not Assigned(LItem.FOnUpdate) then
       begin

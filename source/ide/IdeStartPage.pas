@@ -144,7 +144,7 @@ begin
           if (Item.Caption = '') and (Item.CommandId <> '') then
           begin
             var Command := FindCommand(Item.CommandId);
-            Item.Caption := if Assigned(Command) then PlainCaption(Command.TitleText) else Item.CommandId;
+            Item.Caption := if Assigned(Command) then PlainCaption(Command.Caption) else Item.CommandId;
           end;
           if Item.Caption = '' then
             Item.Caption := ExtractFileName(ExcludeTrailingPathDelimiter(Item.Path + Item.FileName + Item.Url));

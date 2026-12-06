@@ -16,7 +16,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Bar,
   Vcl.Grid,
   Vcl.GridCommands;
@@ -46,7 +46,7 @@ type
     FOnAfterAddRow: TGridRowAddedEvent;
     FOnRefresh: TNotifyEvent;
     procedure ClearOwnedItems;
-    function  GetCommand(AKind: TGridCommandKind): TSCCommand;
+    function  GetCommand(AKind: TGridCommandKind): TCommand;
     /// <summary>드롭다운 하위 항목이 실행할 본문을 만든다.</summary>
     /// <remarks>
     ///   주의: 루프 안에서 선언한 변수를 클로저가 캡처하면 반복마다 <b>같은 슬롯</b>을 보아 마지막
@@ -54,7 +54,7 @@ type
     /// </remarks>
     /// <param name="ACommand">이 항목이 실행할 명령.</param>
     /// <returns>그 명령 하나만 붙들고 있는 실행 본문.</returns>
-    function  MakeCommandProc(ACommand: TSCCommand): TProc;
+    function  MakeCommandProc(ACommand: TCommand): TProc;
     procedure RebuildButtons;
     procedure RebuildCommands;
     procedure SetButtonSize(AValue: TGridButtonSize);
@@ -80,7 +80,7 @@ type
     ///   주의: 여기서 얻은 참조는 <see cref="Grid"/> 를 바꾸거나 nil 로 되돌리는 순간 <b>해제된다</b>
     ///   (명령 매니저가 소유한다). 메뉴 항목 등에 오래 보관하지 말고, 필요할 때마다 다시 얻어라.
     /// </remarks>
-    property Commands[AKind: TGridCommandKind]: TSCCommand read GetCommand;
+    property Commands[AKind: TGridCommandKind]: TCommand read GetCommand;
 
     /// <summary>
     ///   이 툴바가 보유한 명령 매니저를 알립니다(<c>ICommandScope</c>).
@@ -203,7 +203,7 @@ begin
   Result := FManager;
 end;
 
-function TGridToolBar.GetCommand(AKind: TGridCommandKind): TSCCommand;
+function TGridToolBar.GetCommand(AKind: TGridCommandKind): TCommand;
 begin
   Result := nil;
 
@@ -221,7 +221,7 @@ begin
   RebuildButtons;
 end;
 
-function TGridToolBar.MakeCommandProc(ACommand: TSCCommand): TProc;
+function TGridToolBar.MakeCommandProc(ACommand: TCommand): TProc;
 begin
   Result :=
     procedure
@@ -313,7 +313,7 @@ begin
 
     var LCmd := FCommandSet.Command(LKind);
     var LItem := AddButton(LCmd);
-    { 주의: Caption/Hint 를 직접 채운다 — AddButton(TSCCommand) 는 이름만 저장하고, 툴팁과
+    { 주의: Caption/Hint 를 직접 채운다 — AddButton(TCommand) 는 이름만 저장하고, 툴팁과
       오버플로 라벨은 아이템의 원시 필드를 본다. 비워 두면 툴팁이 아예 안 뜨고 오버플로
       메뉴에는 아이콘 이름(search·eraser …)이 그대로 나온다. DisplayStyle 은 기본이
       dsIconOnly 라 캡션을 채워도 화면에는 아이콘만 나온다. }

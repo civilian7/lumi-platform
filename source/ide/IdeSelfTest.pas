@@ -1779,7 +1779,7 @@ begin
     var SavedEndings := TFile.ReadAllText(EndingsFile, TEncoding.UTF8);
     var ConvertedSaved := (Length(SavedEndings) - Length(SavedEndings.Replace(#10, '')) = 4) and
       (Length(SavedEndings) - Length(SavedEndings.Replace(#13, '')) = 4);
-    var EndingTitle := FindCommand('editor.lineEnding.crlf').TitleText;
+    var EndingTitle := FindCommand('editor.lineEnding.crlf').Caption;
     ExecuteCommand('file.close');
     System.SysUtils.DeleteFile(EndingsFile);
     Check('line endings', UnifiedOnOpen and ConvertedSaved and EndingTitle.StartsWith(#$2713),
@@ -1984,7 +1984,7 @@ begin
       if PlainCaption(Shell.Menu.Items[0].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdFileNew)) then
         for var Sub := 0 to Shell.Menu.Items[0].Items[ItemIndex].Items.Count - 1 do
           NewMenuCaptions := NewMenuCaptions + Shell.Menu.Items[0].Items[ItemIndex].Items[Sub].Caption + '|';
-    var ItemCommandTitle := FindCommand('file.new.item.1').TitleText;
+    var ItemCommandTitle := FindCommand('file.new.item.1').Caption;
     Shell.NewMenuItems := nil;
     Shell.BuildMenu;
     Check('file new customize', NewMenuCaptions.EndsWith('|CheckItem|') and (ItemCommandTitle = 'CheckItem') and
@@ -2281,7 +2281,7 @@ begin
         begin
           EditorMenuItems := Shell.EditorPopup.Items.Count;
           for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
-            EditorMenuHasCut := EditorMenuHasCut or (PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText));
+            EditorMenuHasCut := EditorMenuHasCut or (PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').Caption));
           if not EditorMenuHasCut then
             for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
               EditorMenuCaptions := EditorMenuCaptions + Shell.EditorPopup.Items[MenuIndex].Caption + '|';
@@ -2294,7 +2294,7 @@ begin
     Shell.EditorContextPopup(MenuEditor, Point(-1, -1), EditorMenuHandled);
     Pump;
     var ContextRemoved := ExecuteCommand('menu.removeItem', '{"command":"search.goToLine"}');
-    Check('context menu: a plugin''s item', (EditorMenuLast = PlainCaption(FindCommand('search.goToLine').TitleText)) and
+    Check('context menu: a plugin''s item', (EditorMenuLast = PlainCaption(FindCommand('search.goToLine').Caption)) and
       (Shell.UiApi.MenuContext = 'editor') and (Shell.UiApi.MenuContextLine = MenuEditor.TextPosition.Line + 1) and
       (ContextRemoved = '1'), EditorMenuLast + ' ' + Shell.UiApi.MenuContext + ' ' + ContextRemoved);
     { Toggle Bookmarks > 3: set, then cleared again }
@@ -2350,7 +2350,7 @@ begin
     var EncodingBefore := MenuEditor.Lines.Encoding;
     ExecuteCommand('editor.encoding.utf16le');
     var EncodedAs := EncodingName(MenuEditor.Lines.Encoding);
-    var EncodingTitle := FindCommand('editor.encoding.utf16le').TitleText;
+    var EncodingTitle := FindCommand('editor.encoding.utf16le').Caption;
     MenuEditor.Lines.Encoding := EncodingBefore;
     MenuEditor.Modified := False;
     Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
@@ -2497,8 +2497,8 @@ begin
     var VsRun := FindCommand('run.run').Shortcut;
     var VsByF9 := CommandForShortcut('F9');
     ExecuteCommand('tools.keymap.default');
-    Check('keymap', (VsRun = 'F5') and Assigned(VsByF9) and (VsByF9.Id = 'run.toggleBreakpoint') and
-      (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Id = 'run.run'),
+    Check('keymap', (VsRun = 'F5') and Assigned(VsByF9) and (VsByF9.Name = 'run.toggleBreakpoint') and
+      (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Name = 'run.run'),
       VsRun + ' / ' + FindCommand('run.run').Shortcut);
     { Check for Updates: a release tag against the IDE's version }
     Check('version compare', VersionNewer('v0.2.0', IdeVersion) and not VersionNewer('v0.1.0', '0.1.0') and
@@ -2693,7 +2693,7 @@ begin
     { the menus' icon column: a command on a tool bar has its icon in the menus too (Cut) }
     var CutIcon := '';
     for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
-      if PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText) then
+      if PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').Caption) then
         CutIcon := Shell.EditorPopup.Items[MenuIndex].IconName;
     Check('menus: icons beside commands', (IconOfCommand('file.open') = 'file-open') and
       ((CutIcon <> '') = (IconOfCommand('edit.cut') <> '')), IconOfCommand('edit.cut') + ' / ' + CutIcon);
@@ -3196,7 +3196,7 @@ begin
     { the Align tool bar: its ten commands are there, titled }
     var AlignTitles := 0;
     for var AlignId in ['lefts', 'centers', 'centerAcross', 'spaceAcross', 'rights', 'tops', 'middles', 'centerDown', 'spaceDown', 'bottoms'] do
-      if Assigned(FindCommand('designer.align.' + AlignId)) and (FindCommand('designer.align.' + AlignId).TitleText <> '') then
+      if Assigned(FindCommand('designer.align.' + AlignId)) and (FindCommand('designer.align.' + AlignId).Caption <> '') then
         Inc(AlignTitles);
     Check('align tool bar', AlignTitles = 10, IntToStr(AlignTitles));
     { component editors: an image's verb on top of the menu }

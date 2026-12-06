@@ -26,7 +26,7 @@ uses
   Vcl.Svg,
   Vcl.ImgList,
   Vcl.ButtonTypes,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.UIAProvider;
 {$ENDREGION}
 
@@ -207,7 +207,7 @@ type
       에서만 갱신된다. 그리기·측정 경로가 프레임마다 <c>WM_GETTEXT</c> 왕복을
       하지 않게 두는 것이 전부다. }
     FCaption: string;
-    FCommand: TSCCommand;
+    FCommand: TCommand;
     FDefault: Boolean;
     FDescription: string;
     FDisplay: TButtonDisplay;
@@ -224,7 +224,7 @@ type
 
     /// <summary>캡션이 넘치면 <c>PreferredWidth</c> 만큼 넓힌다(줄이지는 않는다).</summary>
     procedure FitCaptionWidth;
-    procedure SetCommand(AValue: TSCCommand);
+    procedure SetCommand(AValue: TCommand);
     procedure SetDefault(AValue: Boolean);
     procedure SetDescription(const AValue: string);
     procedure SetDisplay(AValue: TButtonDisplay);
@@ -310,13 +310,13 @@ type
     // IUIAAccessKey — CMDialogChar 가 Alt+글자를 실제로 듣는 컨트롤이라 알린다.
     function  UIAAccessKey: string;
 
-    /// <summary>버튼에 연결된 커맨드 객체. TSCCommand 는 TComponent 파생이 아니라
+    /// <summary>버튼에 연결된 커맨드 객체. TCommand 는 TComponent 파생이 아니라
     ///   DFM 스트리밍 대상이 아니므로 public 으로 유지합니다(코드에서 대입).</summary>
     /// <remarks>
     ///   주의: 디자이너에서 묶으려면 이것 말고 <see cref="Action"/> 을 쓴다 —
     ///   <c>TCommandAction</c>(<c>CommandName</c> 만 지정)을 폼에 놓고 연결하면 된다.
     /// </remarks>
-    property Command: TSCCommand read FCommand write SetCommand;
+    property Command: TCommand read FCommand write SetCommand;
   published
     /// <summary>
     ///   연결할 액션. <c>Caption</c>·<c>Hint</c>·<c>Enabled</c>·<c>Visible</c>·
@@ -4403,7 +4403,7 @@ begin
   end;
 end;
 
-procedure TButton.SetCommand(AValue: TSCCommand);
+procedure TButton.SetCommand(AValue: TCommand);
 begin
   FCommand := AValue;
   if FCommand <> nil then

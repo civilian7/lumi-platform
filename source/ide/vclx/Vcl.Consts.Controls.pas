@@ -22,7 +22,8 @@ uses
   Vcl.ButtonEdit,
   Vcl.Buttons,
   Vcl.ColorPicker,
-  Vcl.Command,
+  Vcl.CommandManager,
+  Vcl.Commands,
   Vcl.Direct2D,
   Vcl.DateTimePicker,
   Vcl.DialogFooter,
@@ -60,7 +61,8 @@ var
   CSCButtonEditItems: array[0..0] of TResStringItem;
   CSCButtonsItems: array[0..15] of TResStringItem;
   CSCColorPickerItems: array[0..2] of TResStringItem;
-  CSCCommandItems: array[0..5] of TResStringItem;
+  CSCCommandItems: array[0..3] of TResStringItem;
+  CSCCommandsItems: array[0..1] of TResStringItem;
   CSCD2DBitmapItems: array[0..11] of TResStringItem;
   CSCD2DHwndItems: array[0..1] of TResStringItem;
   CSCDateTimePickerItems: array[0..5] of TResStringItem;
@@ -124,11 +126,11 @@ begin
   CSCColorPickerItems[1].Res := @SColorPickerUIAHueSaturationValueFormat; CSCColorPickerItems[1].Name := 'SColorPickerUIAHueSaturationValueFormat';
   CSCColorPickerItems[2].Res := @SColorPickerUIABrightnessName; CSCColorPickerItems[2].Name := 'SColorPickerUIABrightnessName';
   CSCCommandItems[0].Res := @SCommandUnregisteredCommandFormat; CSCCommandItems[0].Name := 'SCommandUnregisteredCommandFormat';
-  CSCCommandItems[1].Res := @SCommandAsyncOnDisposedFailedFormat; CSCCommandItems[1].Name := 'SCommandAsyncOnDisposedFailedFormat';
-  CSCCommandItems[2].Res := @SCommandExecuteFailedFormat; CSCCommandItems[2].Name := 'SCommandExecuteFailedFormat';
-  CSCCommandItems[3].Res := @SCommandAddDuplicateIgnoredFormat; CSCCommandItems[3].Name := 'SCommandAddDuplicateIgnoredFormat';
-  CSCCommandItems[4].Res := @SCommandShortcutConflictFormat; CSCCommandItems[4].Name := 'SCommandShortcutConflictFormat';
-  CSCCommandItems[5].Res := @SCommandSecondaryShortcutUnresolvedFormat; CSCCommandItems[5].Name := 'SCommandSecondaryShortcutUnresolvedFormat';
+  CSCCommandItems[1].Res := @SCommandAddDuplicateIgnoredFormat; CSCCommandItems[1].Name := 'SCommandAddDuplicateIgnoredFormat';
+  CSCCommandItems[2].Res := @SCommandShortcutConflictFormat; CSCCommandItems[2].Name := 'SCommandShortcutConflictFormat';
+  CSCCommandItems[3].Res := @SCommandSecondaryShortcutUnresolvedFormat; CSCCommandItems[3].Name := 'SCommandSecondaryShortcutUnresolvedFormat';
+  CSCCommandsItems[0].Res := @SCommandAsyncOnDisposedFailedFormat; CSCCommandsItems[0].Name := 'SCommandAsyncOnDisposedFailedFormat';
+  CSCCommandsItems[1].Res := @SCommandExecuteFailedFormat; CSCCommandsItems[1].Name := 'SCommandExecuteFailedFormat';
   CSCD2DBitmapItems[0].Res := @SBitmapCanvasSizeInvalid; CSCD2DBitmapItems[0].Name := 'SBitmapCanvasSizeInvalid';
   CSCD2DBitmapItems[1].Res := @SWicFactoryCreateFailed; CSCD2DBitmapItems[1].Name := 'SWicFactoryCreateFailed';
   CSCD2DBitmapItems[2].Res := @SWicBitmapCreateFailed; CSCD2DBitmapItems[2].Name := 'SWicBitmapCreateFailed';
@@ -449,7 +451,8 @@ begin
   SCRegisterResStrings('Vcl.ButtonEdit', CSCButtonEditItems);
   SCRegisterResStrings('Vcl.Buttons', CSCButtonsItems);
   SCRegisterResStrings('Vcl.ColorPicker', CSCColorPickerItems);
-  SCRegisterResStrings('Vcl.Command', CSCCommandItems);
+  SCRegisterResStrings('Vcl.CommandManager', CSCCommandItems);
+  SCRegisterResStrings('Vcl.Commands', CSCCommandsItems);
   SCRegisterResStrings('Vcl.Direct2D', CSCD2DBitmapItems);
   SCRegisterResStrings('Vcl.Direct2D', CSCD2DHwndItems);
   SCRegisterResStrings('Vcl.DateTimePicker', CSCDateTimePickerItems);
@@ -489,6 +492,7 @@ begin
   SCUnregisterResStrings(CSCButtonsItems);
   SCUnregisterResStrings(CSCColorPickerItems);
   SCUnregisterResStrings(CSCCommandItems);
+  SCUnregisterResStrings(CSCCommandsItems);
   SCUnregisterResStrings(CSCD2DBitmapItems);
   SCUnregisterResStrings(CSCD2DHwndItems);
   SCUnregisterResStrings(CSCDateTimePickerItems);

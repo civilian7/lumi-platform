@@ -15,7 +15,7 @@ uses
   System.Classes,
   Vcl.WinControls,
   Vcl.StdActns,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Grid;
 {$ENDREGION}
 
@@ -101,7 +101,7 @@ type
   private
     FCommand: TGridActionCommand;
     procedure SetCommand(AValue: TGridActionCommand);
-    function  ResolveCommand(ATarget: TObject): TSCCommand;
+    function  ResolveCommand(ATarget: TObject): TCommand;
   protected
     function TargetClass: TControlClass; override;
   public
@@ -256,7 +256,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    function CommandFor(AGrid: TCustomGrid; AKind: TGridCommandKind): TSCCommand;
+    function CommandFor(AGrid: TCustomGrid; AKind: TGridCommandKind): TCommand;
   end;
 
 var
@@ -312,7 +312,7 @@ begin
   end;
 end;
 
-function TGridActionHub.CommandFor(AGrid: TCustomGrid; AKind: TGridCommandKind): TSCCommand;
+function TGridActionHub.CommandFor(AGrid: TCustomGrid; AKind: TGridCommandKind): TCommand;
 begin
   var LSet: TGridCommandSet;
   if not FSets.TryGetValue(AGrid, LSet) then
@@ -383,7 +383,7 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, CommandIcon(FCommand));
 end;
 
-function TGridAction.ResolveCommand(ATarget: TObject): TSCCommand;
+function TGridAction.ResolveCommand(ATarget: TObject): TCommand;
 begin
   Result := nil;
   if FCommand = gaNone then

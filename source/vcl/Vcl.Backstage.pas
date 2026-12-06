@@ -299,7 +299,7 @@ uses
   System.Generics.Collections,
   Winapi.Windows,
   Vcl.Canvas,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Svg,
   Vcl.Themes;
 {$ENDREGION}

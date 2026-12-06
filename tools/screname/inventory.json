@@ -6234,7 +6234,7 @@
   "delphiUnit": null
  },
  {
-  "sc": "TSCCommand",
+  "sc": "TCommand",
   "name": "TCommand",
   "scUnit": "SCCommand",
   "path": "E:\\ide\\platform\\source\\sc\\controls\\SCCommand.pas",

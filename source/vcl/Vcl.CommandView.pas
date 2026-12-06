@@ -19,7 +19,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Vcl.Controls,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Direct2D,
   Vcl.ScrollControl,
   Vcl.WinXCtrls,
@@ -32,7 +32,7 @@ uses
 type
   /// <summary>명령 팔레트에 한 줄로 표시되는 항목.</summary>
   TCommandViewItem = record
-    Command: TSCCommand;
+    Command: TCommand;
     Category: string;
     Score: Integer;
     MatchPositions: TArray<Integer>;
@@ -44,11 +44,11 @@ type
   [ComponentPlatforms(pfidWindows)]
   TCommandView = class(TScrollControl, IAccessibleControl)
   private
-    FAllCommands: TList<TSCCommand>;
+    FAllCommands: TList<TCommand>;
     { 명령의 원본 — 목록을 고를 때마다 여기서 다시 뜬다(RefreshCommands 참조). }
     FManager: TCommandManager;
     // 명령 → FAllCommands 상 고정 인덱스(Attach 시 1회 구축, 재필터링에 불변). UIA 요소 Id 로 사용.
-    FCommandIndex: TDictionary<TSCCommand, Integer>;
+    FCommandIndex: TDictionary<TCommand, Integer>;
     FHoverIndex: Integer;
     FItems: TList<TCommandViewItem>;
     FSearchBox: TSearchBox;
@@ -182,8 +182,8 @@ begin
   inherited;
 
   FItems := TList<TCommandViewItem>.Create;
-  FAllCommands := TList<TSCCommand>.Create;
-  FCommandIndex := TDictionary<TSCCommand, Integer>.Create;
+  FAllCommands := TList<TCommand>.Create;
+  FCommandIndex := TDictionary<TCommand, Integer>.Create;
   FSelectedIndex := 0;
   FHoverIndex := -1;
   Visible := False;
@@ -251,8 +251,8 @@ begin
   { 주의: 최근에 쓴 것을 위로, 나머지는 캡션 알파벳 순.
     쓸수록 손이 짧아지는 것이 팔레트의 값어치다 — 매번 같은 자리에서 찾게 하면
     목록을 훑는 시간이 줄지 않는다. 한 번도 안 쓴 것끼리는 이름순이라 자리가 안정적이다. }
-  FAllCommands.Sort(TComparer<TSCCommand>.Construct(
-    function(const A, B: TSCCommand): Integer
+  FAllCommands.Sort(TComparer<TCommand>.Construct(
+    function(const A, B: TCommand): Integer
     begin
       if A.LastUsed <> B.LastUsed then
       begin

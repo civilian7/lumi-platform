@@ -25,7 +25,7 @@ uses
   Vcl.Controls,
   Vcl.TitleBarCtrls,
   System.Embeddable,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Direct2D,
   Vcl.Lang,
   System.Link,

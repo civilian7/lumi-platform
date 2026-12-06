@@ -17,7 +17,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Grid;
 {$ENDREGION}
 
@@ -120,7 +120,7 @@ type
   /// <summary>그리드 하나를 대상으로 명령을 만들어 명령 매니저에 등록한다.</summary>
   TGridCommandSet = class
   private
-    FCommands: array[TGridCommandKind] of TSCCommand;
+    FCommands: array[TGridCommandKind] of TCommand;
     { 매니저에 같은 이름이 이미 있어(다른 그리드의 세트) 이 세트가 따로 만들어 가진 명령. }
     FDetached: set of TGridCommandKind;
     FGrid: TCustomGrid;
@@ -140,7 +140,7 @@ type
     function  HasVisibleDataRow: Boolean;
     procedure ImportXlsx;
     function  LastMovableRow: Integer;
-    function  Register(AKind: TGridCommandKind; AOnExecute: TProc): TSCCommand;
+    function  Register(AKind: TGridCommandKind; AOnExecute: TProc): TCommand;
   public
     /// <summary>대상 그리드와 명령을 담을 매니저를 받아 명령을 등록한다.</summary>
     /// <param name="AGrid">대상 그리드. nil 이면 모든 명령이 비활성으로 남는다. 먼저 해제되면 세트는 그리드 없이 남는다.</param>
@@ -159,7 +159,7 @@ type
     destructor Destroy; override;
 
     /// <summary>종류로 명령을 얻는다. 아직 만들어지지 않았으면 nil.</summary>
-    function  Command(AKind: TGridCommandKind): TSCCommand;
+    function  Command(AKind: TGridCommandKind): TCommand;
     /// <summary>명령의 표시 캡션(번역 대상).</summary>
     class function CommandCaption(AKind: TGridCommandKind): string;
     /// <summary>명령 이름(<c>grid.view.find</c> 등).</summary>
@@ -283,7 +283,7 @@ end;
 destructor TGridCommandSet.Destroy;
 begin
   { 주의: 등록한 명령을 매니저에서 걷어낸다 — 남겨 두면 다음 세트가 같은 이름으로 Add 할 때
-    매니저가 "중복"이라며 옛 명령을 돌려주고(Vcl.Command.pas TCommandManager.Add), 그
+    매니저가 "중복"이라며 옛 명령을 돌려주고(Vcl.CommandManager.pas TCommandManager.Add), 그
     실행 클로저는 이미 해제된 이 객체를 붙들고 있어 두 번째 Grid 지정부터 엉뚱한
     그리드를 건드리거나 죽는다. }
   for var LKind := Low(TGridCommandKind) to High(TGridCommandKind) do
@@ -662,7 +662,7 @@ begin
       Result := Assigned(FGrid);
     end;
   LFind.OnUpdate :=
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := Assigned(FGrid) and FGrid.ShowFindPanel;
     end;
@@ -678,7 +678,7 @@ begin
       Result := Assigned(FGrid);
     end;
   LFilterRow.OnUpdate :=
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := Assigned(FGrid) and FGrid.ShowFilterRow;
     end;
@@ -694,7 +694,7 @@ begin
       Result := Assigned(FGrid);
     end;
   LFilterPanel.OnUpdate :=
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := Assigned(FGrid) and FGrid.ShowFilterPanel;
     end;
@@ -710,7 +710,7 @@ begin
       Result := Assigned(FGrid);
     end;
   LFooter.OnUpdate :=
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := Assigned(FGrid) and FGrid.ShowFooter;
     end;
@@ -728,7 +728,7 @@ begin
     end;
 end;
 
-function TGridCommandSet.Command(AKind: TGridCommandKind): TSCCommand;
+function TGridCommandSet.Command(AKind: TGridCommandKind): TCommand;
 begin
   Result := FCommands[AKind];
 end;
@@ -975,11 +975,11 @@ begin
   Result := False;
 end;
 
-function TGridCommandSet.Register(AKind: TGridCommandKind; AOnExecute: TProc): TSCCommand;
+function TGridCommandSet.Register(AKind: TGridCommandKind; AOnExecute: TProc): TCommand;
 begin
   { 주의: 단축키는 등록하지 않는다(ARegisterHotkey=False) — 그리드가 Ctrl+C·Ctrl+Z 를 이미
     자기 KeyDown 에서 처리한다. 전역 훅까지 걸면 한 번 눌러 두 번 도는 길이 생긴다. }
-  { 주의: 그리드 없이 실행되는 길을 여기 한 곳에서 막는다 — TSCCommand.Execute 는 캐시된
+  { 주의: 그리드 없이 실행되는 길을 여기 한 곳에서 막는다 — TCommand.Execute 는 캐시된
     Enabled 만 보고, EnabledPredicate 는 DoUpdate 가 돌아야 반영된다. 명령마다 가드를
     흩뿌리면 Task 2~3 에서 새 명령이 늘 때마다 한 곳씩 빠진다. }
   { 주의: 술어도 실행 직전에 다시 본다 — 캐시된 Enabled 는 처음에 True 이고 유휴 때만 갱신되어, 첫 유휴 전이나
@@ -1010,7 +1010,7 @@ begin
     실행은 저 그리드를 보고, 이 세트를 해제할 때 남의 명령을 지워 저쪽이 해제된 명령을 쥐게 된다. 따로 만들어 가진다. }
   if Assigned(FManager.Get(CommandName(AKind))) then
   begin
-    Result := TSCCommand.Create(CommandName(AKind));
+    Result := TCommand.Create(CommandName(AKind));
     Result.IconName := CMD_ICONS[AKind];
     Result.OnExecute := LExecute;
     Include(FDetached, AKind);

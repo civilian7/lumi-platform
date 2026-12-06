@@ -1,6 +1,6 @@
 ﻿/// <summary>단축키 캡처 입력 컨트롤 — 클릭/포커스 시 캡처 모드로 진입하여 다음 키 조합을
 ///   가로채 "Ctrl+Shift+Alt+Key" 형식 문자열로 표시한다. ESC=취소, Backspace=지우기.
-///   기존 키맵(Vcl.Command/Keymaps) 문자열 포맷과 호환. 설정 다이얼로그 키바인딩 탭 등에서 사용.
+///   기존 키맵(Vcl.CommandManager/Keymaps) 문자열 포맷과 호환. 설정 다이얼로그 키바인딩 탭 등에서 사용.
 ///   범용 컨트롤 — 향후 COMPONENT(FBControls) 로 이관 예정.</summary>
 unit Vcl.KeyCaptureEdit;
 

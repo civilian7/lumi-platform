@@ -2836,7 +2836,7 @@ begin
     begin
       var Tool := ToolEntries[Index];
       var Command := FindCommand(Tool.Id);
-      var Title := if Assigned(Command) then Command.TitleText else Tool.Id;
+      var Title := if Assigned(Command) then Command.Caption else Tool.Id;
       List.Items.Add(Title).Checked := Pos(',' + LowerCase(Tool.Id) + ',', Hidden) = 0;
     end;
     DialogButtons(Dialog);
@@ -2890,7 +2890,7 @@ begin
     Holder.Shell := Self;
     Holder.Id := Id;
     Popup.AddItem((if Pos(',bar:' + Bar + ',', Hidden) = 0 then #$2713 + ' ' else '    ') +
-      (if Assigned(Command) then Command.TitleText else Bar), Holder.Click);
+      (if Assigned(Command) then Command.Caption else Bar), Holder.Click);
   end;
   Popup.AddSeparator;
   var CaptionsHolder := TToolBarMenuHolder.Create(Popup);
@@ -2898,12 +2898,12 @@ begin
   CaptionsHolder.Id := 'view.toolbars.captions';
   var Captions := FindCommand(CaptionsHolder.Id);
   Popup.AddItem((if Options.ToolCaptions then #$2713 + ' ' else '    ') +
-    (if Assigned(Captions) then Captions.TitleText else CaptionsHolder.Id), CaptionsHolder.Click);
+    (if Assigned(Captions) then Captions.Caption else CaptionsHolder.Id), CaptionsHolder.Click);
   var Holder := TToolBarMenuHolder.Create(Popup);
   Holder.Shell := Self;
   Holder.Id := 'view.toolbars.customize';
   var Customize := FindCommand(Holder.Id);
-  Popup.AddItem('    ' + (if Assigned(Customize) then Customize.TitleText else Holder.Id), Holder.Click);
+  Popup.AddItem('    ' + (if Assigned(Customize) then Customize.Caption else Holder.Id), Holder.Click);
   var At := Tools.ClientToScreen(MousePos);
   Popup.Popup(At.X, At.Y);
 end;
@@ -3024,7 +3024,7 @@ begin
       var Ids := NewItemIds;
       var Titles: TArray<string> := nil;
       for var Id in Ids do
-        Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
+        Titles := Titles + [PlainCaption(FindCommand(Id).Caption)];
       { the plugins' wizards (wizard.register), then the object repository's items }
       for var Wizard in PluginWizards do
         if Assigned(FindCommand(Wizard.Command)) then
@@ -5576,9 +5576,9 @@ begin
       var Command := FindCommand(Entry);
       if Command = nil then
         Continue;
-      var Item := if Assigned(Parent) then Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut,
-        IconOfCommand(Command.Id))
-        else APopup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut, IconOfCommand(Command.Id));
+      var Item := if Assigned(Parent) then Parent.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut,
+        IconOfCommand(Command.Name))
+        else APopup.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut, IconOfCommand(Command.Name));
       Item.Enabled := Command.IsEnabled;
     end;
 end;
@@ -11822,7 +11822,7 @@ begin
     if not Shown('commands') then
       Break;
     var Command := FindCommand(Id);
-    if (Command = nil) or (Command.TitleText = '') or (Id = 'ide.insight') then
+    if (Command = nil) or (Command.Caption = '') or (Id = 'ide.insight') then
       Continue;
     { what the menus and tool bars offer (not the open API's own commands, nor the menus themselves) }
     var Offered := Id = 'designer.viewAsText';
@@ -11834,7 +11834,7 @@ begin
         Offered := True;
     if not Offered then
       Continue;
-    Entry.Text := PlainCaption(Command.TitleText) + (if Command.Shortcut <> '' then '  (' + Command.Shortcut + ')' else '') +
+    Entry.Text := PlainCaption(Command.Caption) + (if Command.Shortcut <> '' then '  (' + Command.Shortcut + ')' else '') +
       '  - ' + SRes(@SInsightCommand);
     Entry.Kind := ikCommand;
     Entry.Value := Id;

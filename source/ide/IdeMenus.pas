@@ -685,7 +685,7 @@ begin
     Result := procedure(ACall: TCommandCall) begin ANotYet(PlainCaption(SRes(ATitle))); end;
 end;
 
-function NotDoneYet: TCommandEnabled;
+function NotDoneYet: TFunc<Boolean>;
 begin
   Result := function: Boolean begin Result := False; end;
 end;
@@ -711,7 +711,7 @@ begin
       Copy(Entry.Id, 1, Pos('.', Entry.Id) - 1), Entry.Shortcut, '', '', AOwner);
     { a command the IDE does not do yet: grey in the menus (Delphi greys what cannot run) }
     if not Assigned(Action) then
-      Command.Enabled := NotDoneYet;
+      Command.EnabledPredicate := NotDoneYet;
   end;
 end;
 
@@ -781,7 +781,7 @@ begin
     var Command := FindCommand(Tool.Id);
     var Button := ABar.AddButton(Tool.Icon, ButtonClickOf(Tool.Id));
     if Assigned(Command) then
-      Button.Hint := Command.TitleText + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
+      Button.Hint := Command.Caption + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
   end;
 end;
 
@@ -790,7 +790,7 @@ begin
   var Command := CommandForShortcut(AShortcut);
   Result := Assigned(Command);
   if Result then
-    ExecuteCommand(Command.Id);
+    ExecuteCommand(Command.Name);
 end;
 
 const

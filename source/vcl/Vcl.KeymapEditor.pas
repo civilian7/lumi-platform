@@ -26,7 +26,7 @@ uses
   Vcl.WinControls,
   Vcl.WinForms,
   Vcl.Buttons,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Edit,
   Vcl.Forms,
   Vcl.KeyCaptureEdit,
@@ -55,7 +55,7 @@ type
     FRowNames: TStringList;
 
     procedure ReloadList;
-    function  SelectedCommand: TSCCommand;
+    function  SelectedCommand: TCommand;
     procedure UpdateConflict;
     procedure DoSearchChange(ASender: TObject);
     procedure DoListSelect(ASender: TObject);
@@ -278,7 +278,7 @@ begin
   UpdateConflict;
 end;
 
-function TKeymapEditorDialog.SelectedCommand: TSCCommand;
+function TKeymapEditorDialog.SelectedCommand: TCommand;
 begin
   Result := nil;
 

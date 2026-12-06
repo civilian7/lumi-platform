@@ -23,7 +23,7 @@ uses
   Vcl.Panel,
   Vcl.PageControl,
   Vcl.Bar,
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Dock.Panel,
   Vcl.Dock.Manager,
   Vcl.Dock.Host;
@@ -1384,7 +1384,7 @@ begin
     begin
       HiddenAll := not HiddenAll;
     end,
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := HiddenAll;
     end);
@@ -1394,7 +1394,7 @@ begin
     begin
       LayoutLocked := not LayoutLocked;
     end,
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := LayoutLocked;
     end);
@@ -1783,7 +1783,7 @@ begin
     begin
       TogglePanel(AId);
     end,
-    procedure(ACmd: TSCCommand)
+    procedure(ACmd: TCommand)
     begin
       ACmd.Checked := IsPanelShown(AId);
 

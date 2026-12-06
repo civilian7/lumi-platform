@@ -72,10 +72,10 @@ begin
   Check(Raises('edit.paste', '') = '', 'enabled: now it runs', '');
   Check(Raises('fail.always', '') = 'fail.always: broken', 'error: what the handler raised, with the id', Raises('fail.always', ''));
 
-  Check((FindCommand('FILE.SAVE') <> nil) and (FindCommand('file.save').TitleText = '저장'), 'title: in the current language',
-    FindCommand('file.save').TitleText);
+  Check((FindCommand('FILE.SAVE') <> nil) and (FindCommand('file.save').Caption = '저장'), 'title: in the current language',
+    FindCommand('file.save').Caption);
   Language := 'en';
-  Check(FindCommand('file.save').TitleText = 'Save', 'title: follows a language change', FindCommand('file.save').TitleText);
+  Check(FindCommand('file.save').Caption = 'Save', 'title: follows a language change', FindCommand('file.save').Caption);
   Check((CommandForShortcut('ctrl+s') = FindCommand('file.save')) and (CommandForShortcut('Ctrl+Q') = nil),
     'shortcut: finds its command', '');
 

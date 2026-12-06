@@ -354,7 +354,7 @@ begin
       begin
         var Command := FindCommand(Id);
         if Assigned(Command) and (Command.Shortcut <> '') then
-          Bindings.Add(JsonObjectOf(['key', Command.Shortcut, 'command', Id, 'title', Command.TitleText]));
+          Bindings.Add(JsonObjectOf(['key', Command.Shortcut, 'command', Id, 'title', Command.Caption]));
       end;
       ACall.ResultDoc := JsonObjectOf(['bindings', Bindings]);
     end, 'tools', '', '', '', Shell);
@@ -362,7 +362,7 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Command := CommandForShortcut(ACall.ArgText('key'));
-      ACall.Result := if Assigned(Command) then Command.Id else '';
+      ACall.Result := if Assigned(Command) then Command.Name else '';
     end, 'tools', '', '', '', Shell);
 
   { refactorings }

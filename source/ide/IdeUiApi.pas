@@ -105,12 +105,12 @@ end;
 { the menu item for a command (its title, key, icon; greyed when it cannot run) }
 function AddCommandItem(AParent: TMenuItem; ACommand: TCommand; AIndex: Integer = -1): TMenuItem;
 begin
-  Result := AParent.AddItem(ACommand.TitleText, MenuClickOf(ACommand.Id), ACommand.Shortcut,
-    IconOfCommand(ACommand.Id));
+  Result := AParent.AddItem(ACommand.Caption, MenuClickOf(ACommand.Name), ACommand.Shortcut,
+    IconOfCommand(ACommand.Name));
   { made at the end, then moved to its place }
   if AIndex >= 0 then
     Result.Index := AIndex;
-  Result.Name := ACommand.Id;
+  Result.Name := ACommand.Name;
   Result.Enabled := ACommand.IsEnabled;
 end;
 
@@ -150,8 +150,8 @@ begin
     if First then
       Shell.Tools.AddSeparator;
     First := False;
-    var Button := Shell.Tools.AddButton(if Command.Icon <> '' then Command.Icon else IconOfCommand(Id), ClickOf(Id));
-    Button.Hint := Command.TitleText + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
+    var Button := Shell.Tools.AddButton(if Command.IconName <> '' then Command.IconName else IconOfCommand(Id), ClickOf(Id));
+    Button.Hint := Command.Caption + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
   end;
 end;
 
@@ -172,7 +172,7 @@ begin
     if not Separated and (APopup.Items.Count > 0) then
       APopup.AddSeparator;
     Separated := True;
-    APopup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut, IconOfCommand(Command.Id)).Enabled :=
+    APopup.AddItem(Command.Caption, MenuClickOf(Command.Name), Command.Shortcut, IconOfCommand(Command.Name)).Enabled :=
       Command.IsEnabled;
   end;
 end;
@@ -288,7 +288,7 @@ begin
     begin
       var Id := NeedCommand(ACall);
       if ACall.ArgText('icon') <> '' then
-        FindCommand(Id).Icon := ACall.ArgText('icon');
+        FindCommand(Id).IconName := ACall.ArgText('icon');
       Api.ToolButtons := Api.ToolButtons + [Id];
       Shell.BuildToolBar;
     end, 'tools', '', '', '', Shell);
@@ -441,8 +441,8 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Command := FindCommand(NeedCommand(ACall));
-      ACall.ResultDoc := JsonObjectOf(['id', Command.Id, 'title', Command.TitleText, 'shortcut', Command.Shortcut,
-        'enabled', Command.IsEnabled, 'icon', if Command.Icon <> '' then Command.Icon else IconOfCommand(Command.Id),
+      ACall.ResultDoc := JsonObjectOf(['id', Command.Name, 'title', Command.Caption, 'shortcut', Command.Shortcut,
+        'enabled', Command.IsEnabled, 'icon', if Command.IconName <> '' then Command.IconName else IconOfCommand(Command.Name),
         'category', Command.Category]);
     end, 'tools', '', '', '', Shell);
   RegisterCommand('action.setShortcut', function: string begin Result := 'Set a command''s key'; end,
@@ -464,7 +464,7 @@ begin
     procedure(ACall: TCommandCall)
     begin
       var Command := FindCommand(NeedCommand(ACall));
-      var Id := Command.Id;
+      var Id := Command.Name;
       var At := Api.Disabled.IndexOf(Id);
       if ACall.ArgText('enabled', 'true') = 'false' then
       begin
@@ -477,9 +477,9 @@ begin
       begin
         { its own condition still asked }
         Api.Wrapped.Add(Id);
-        var Own := Command.Enabled;
+        var Own := Command.EnabledPredicate;
         var Disabled := Api.Disabled;
-        Command.Enabled := function: Boolean
+        Command.EnabledPredicate := function: Boolean
           begin
             Result := (Disabled.IndexOf(Id) < 0) and (not Assigned(Own) or Own());
           end;

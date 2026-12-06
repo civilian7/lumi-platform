@@ -32,7 +32,7 @@ uses
   Vcl.ActionTargets,
   Vcl.ScrollControl,
   System.SysUtils,
-  Vcl.Command;
+  Vcl.CommandManager;
 {$ENDREGION}
 
 { ---- SCActions ---- }
@@ -1708,7 +1708,7 @@ begin
         Result := Assigned(LTarget) and LTarget.CanCut;
       end;
     LCut.OnUpdate :=
-      procedure(ACommand: TSCCommand)
+      procedure(ACommand: TCommand)
       begin
         var LTarget := SCFindEditTarget;
         if not Assigned(LTarget) then
@@ -1747,7 +1747,7 @@ begin
         Result := Assigned(LTarget) and LTarget.CanCopy;
       end;
     LCopy.OnUpdate :=
-      procedure(ACommand: TSCCommand)
+      procedure(ACommand: TCommand)
       begin
         var LTarget := SCFindEditTarget;
         if Assigned(LTarget) then
@@ -1781,7 +1781,7 @@ begin
         Result := Assigned(LTarget) and LTarget.CanPaste;
       end;
     LPaste.OnUpdate :=
-      procedure(ACommand: TSCCommand)
+      procedure(ACommand: TCommand)
       begin
         var LTarget := SCFindEditTarget;
         if Assigned(LTarget) and not Clipboard.HasFormat(CF_UNICODETEXT) then

@@ -5,7 +5,7 @@
   (큰 버튼 -> 작은 버튼 3행 -> 그룹 전체가 드롭다운 하나). 이 적응 축소가 이 유닛의
   핵심이고, 나머지(QAT·파일 버튼·컨텍스트 탭·키팁)는 그 위에 얹힌 것이다.
 
-  기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSvgIcon,
+  기존 자산을 그대로 쓴다 — 명령 모델은 TCommand, 아이콘은 SCItemIcon/TSvgIcon,
   드롭다운은 TPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
   (Vcl.Direct2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
   알려 주고 TCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
@@ -992,7 +992,7 @@ uses
   Vcl.WinForms,
   Vcl.Canvas,
   Vcl.TitleBarCtrls,    { 병합형 폼이 QAT 를 얹는 캡션 호스트 버튼 }
-  Vcl.Command,
+  Vcl.CommandManager,
   Vcl.Svg;
 {$ENDREGION}
 
@@ -1089,7 +1089,7 @@ begin
 end;
 
 /// <summary>이 컨트롤이 붙은 폼의 명령 관리자에서 명령을 찾는다. 없으면 nil.</summary>
-function FindCommand(const AName: string): TSCCommand;
+function FindCommand(const AName: string): TCommand;
 begin
   Result := nil;
 

@@ -104,8 +104,68 @@
   sin/cos/log/exp/pow 는 무작위 10만 개 + 경계값, 허용 1 ulp.
 - `out\mathbench\MathBench.dpr` 를 단계마다 다시 재서 이 문서 표를 갱신.
 
-## 4. 정할 것
-1. `CompareValue(실수, 0)` — 델파이는 자동 허용오차(SameValue), 우리는 정확 비교. 권고: 델파이와 같게.
-2. `RoundTo` 기본 기준 — 델파이(이진값 근사, 1.005→1), 우리 지금(이진값 정확, 2.675→2.67), 보이는 십진값
-   (1.005→1.01, 2.675→2.68). 권고: 보이는 십진값(helper Round 와 같게), 모드 인자로 다른 방식 선택.
-3. Floor/Ceil 넘침 — 델파이처럼 조용히 넘침 vs ERangeError. 권고: ERangeError.
+## 4. 다른 언어와 비교
+
+델파이와 우리만 보면 기준이 낮다. 업무 앱에서 쓰는 다른 언어의 수학 세트(표준 라이브러리)와 맞대 보았다.
+○ 있음, △ 일부, × 없음. "우리"는 지금 System.Math + helper.
+
+| 기능 | 델파이 | 우리 | C# (.NET 9) | Java 21 | Python 3.13 | Rust | Go | 엑셀 |
+|---|---|---|---|---|---|---|---|---|
+| 반올림 모드(은행가·올림·내림…) | × | × | ○ MidpointRounding | ○ RoundingMode·BigDecimal | ○ decimal | △ | × | ○ ROUNDUP/DOWN·MROUND |
+| 보이는 십진값 반올림(1.005→1.01) | × | △ helper | × (decimal 은 ○) | ○ BigDecimal | ○ decimal | × | × | ○ ROUND |
+| 가장 짧은 왕복 출력 | × | ○ helper | ○ ToString("R") | ○ toString | ○ repr | ○ | ○ | – |
+| 넘침 검사 정수 연산 | × | × | ○ checked·Math.*Checked | ○ addExact·multiplyExact | (무한 정수) | ○ checked_/saturating_ | × | – |
+| 내림 나눗셈·나머지 | × | × | × | ○ floorDiv·floorMod·ceilDiv | ○ //, % | ○ div_euclid | × | ○ MOD |
+| 128비트 곱 상위 | × | × | ○ BigMul | ○ multiplyHigh | – | ○ u128 | ○ bits.Mul64 | – |
+| FMA·ScaleB·ILogB·NextAfter·Ulp | × | × | ○ | ○ | ○ | ○ | ○ | – |
+| Clamp·Lerp | × | △ helper Clamp | ○ Clamp·Lerp | ○ clamp | × | ○ clamp | × | – |
+| Cbrt·Exp2·Exp10·Log1p·ExpM1·RootN | × | △ ExpM1·LnXP1 | ○ | △ cbrt·log1p·expm1 | ○ | ○ | ○ | – |
+| 정확한 합(Kahan·쌍별) | △ Kahan(느림) | ○ 쌍별 | ○ TensorPrimitives | × | ○ fsum | × | × | – |
+| isclose(상대·절대 허용오차) | △ SameValue | △ | × | × | ○ isclose | × | × | – |
+| GCD·LCM·isqrt·comb·perm·factorial | × | × | ○ BigInteger.GCD | ○ BigInteger.gcd | ○ 모두 | × | ○ big | ○ GCD·LCM·COMBIN·FACT |
+| 비트 연산(popcount·lzcnt·rotate·IsPow2) | × | △ System | ○ BitOperations | ○ Integer.bitCount… | ○ bit_count | ○ | ○ math/bits | – |
+| 통계: median·quantile·mode | × | × | × | × | ○ statistics | × | × | ○ MEDIAN·PERCENTILE·MODE |
+| 통계: 공분산·상관·선형회귀 | × | × | × | × | ○ correlation·linear_regression | × | × | ○ CORREL·SLOPE·RSQ·FORECAST |
+| 기하·조화 평균·정규분포 | × | × | × | × | ○ NormalDist | × | × | ○ NORM.DIST |
+| 재무: PMT·FV·PV·RATE·NPER | ○ | ○ | × | × | × (numpy-financial) | × | × | ○ |
+| 재무: IPMT·PPMT·NPV·IRR | ○ | × | × | × | × | × | × | ○ |
+| 재무: XNPV·XIRR·MIRR·DB·VDB·EFFECT·NOMINAL | × | × | × | × | × | × | × | ○ |
+| 배열 커널(Sum·Dot·Min/Max·ArgMax·코사인 유사도·SoftMax) | △ Sum·MinValue | △ | ○ TensorPrimitives(SIMD) | × | △ sumprod | × | × | ○ SUMPRODUCT |
+| SIMD 자동 선택(AVX2·AVX-512) | × | × | ○ Vector<T>·실행 시 선택 | ○ JIT 내장 | × (numpy) | ○ target_feature | × | – |
+| 십진 고정소수 형 | ○ Currency(4자리) | ○ Currency | ○ decimal(28자리) | ○ BigDecimal | ○ decimal | × | × | – |
+
+우리가 가장 앞설 수 있는 지점(다른 언어도 한 곳에 다 갖춘 곳이 없음):
+엑셀 수준의 재무·통계 + 반올림 모드 + SIMD 배열 커널 + 넘침 검사 정수 연산을 한 유닛에.
+
+3단계에 추가할 것(비교에서 나옴):
+- 반올림 모드는 Java RoundingMode 와 같은 집합(UP, DOWN, CEILING, FLOOR, HALF_UP, HALF_DOWN, HALF_EVEN),
+  엑셀의 ROUNDUP·ROUNDDOWN·MROUND(단위 반올림)·CEILING.MATH·FLOOR.MATH.
+- 정수: 넘침 검사(TryAdd·TryMul + 예외 판 AddExact·MulExact), 포화 연산(SaturatingAdd), FloorDiv·FloorMod·CeilDiv,
+  MultiplyHigh(128비트 상위), Isqrt, Factorial·Comb·Perm, GCD·LCM, 비트 연산 모음.
+- 실수: FMA, ScaleB, ILogB, NextAfter·NextUp·NextDown·Ulp, Cbrt, Exp2·Exp10, Log1p, RootN, IEEERemainder,
+  MaxMagnitude·MinMagnitude, IsClose(상대·절대 허용오차), 정확한 합 FSum, Prod.
+- 통계: Python statistics 모듈 전부(mean, fmean, geometric_mean, harmonic_mean, median_low/high, mode, multimode,
+  quantiles, pstdev/stdev, pvariance/variance, covariance, correlation, linear_regression, NormalDist).
+- 재무: 엑셀 전부(IPMT, PPMT, NPV, IRR, MIRR, XNPV, XIRR, DB, DDB, VDB, SLN, SYD, EFFECT, NOMINAL, CUMIPMT, CUMPRINC).
+- 배열 커널: .NET TensorPrimitives 의 업무용 부분(Sum, Dot, Min/Max, ArgMin/ArgMax, Abs, Add/Multiply 제자리,
+  CosineSimilarity, Distance, Normalize).
+
+## 5. 최신 CPU 명령어
+
+- 컴파일러는 x86-64-v4(AVX-512)까지 코드를 만들 수 있다(`-Cp`/`-Cf`, 지금 빌드는 기본값 x86-64-v1 = SSE2).
+- `{$push}{$FPUTYPE AVX2} … {$pop}` 로 감싼 함수만 VEX 코드가 되고 나머지는 SSE2 그대로(시험 `out\isatest`).
+  인라인 어셈블러는 AVX2·FMA(`vfmadd231pd`)·AVX-512 를 받는다.
+- RTL 에 CPUID 판별(`System.Internal.Cpu`: AVX2·FMA·AVX-512·AVX10·APX)이 이미 있다.
+
+방침:
+- 기본 코드는 SSE2 로 둔다(Win10 x64 의 오래된 PC 도 실행). Win11 은 x86-64-v2 를 요구하지만 Win10 은 아니다.
+- 뜨거운 커널(배열 합·내적·Min/Max·ArgMax·SinCos 배열·Exp/Log 배열·Move/Fill 계열)은 SSE2·AVX2+FMA·AVX-512
+  세 판을 만들고, 유닛 초기화에서 CPUID 로 한 번 골라 함수 포인터에 넣는다(.NET·Java 와 같은 방식).
+  AVX-512 는 클럭 저하가 있는 오래된 인텔(Skylake-X)에서는 AVX2 판을 쓴다.
+- 스칼라 함수(Sin·Log…)는 SSE2 다항식으로 충분하다. FMA 판은 정확도 이득(곱셈·덧셈 한 번 반올림)이 있어 AVX2 판에 쓴다.
+- 시험은 판마다 같은 결과(허용 1 ulp)를 확인하고, 실행 PC 가 없는 판은 Intel SDE 로 돌린다.
+
+## 6. 결정(2026-12-07, 사용자 "모두")
+1. `CompareValue(실수, 0)` 은 델파이처럼 자동 허용오차(SameValue).
+2. `RoundTo` 기본은 보이는 십진값(1.005→1.01, 2.675→2.68), 모드 인자로 다른 방식.
+3. Floor/Ceil 넘침은 ERangeError.

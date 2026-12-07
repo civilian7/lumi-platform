@@ -32,43 +32,39 @@ uses
 
 type
   // Unicode General Category
+  { in Delphi's order: code that stores or indexes by Ord(category) reads the same values; the property table
+    keeps the Unicode order and CategoryOf maps it }
   TUnicodeCategory = (
-    ucUppercaseLetter,             // Lu = Letter, uppercase
+    ucControl,                     // Cc = Other, control
+    ucFormat,                      // Cf = Other, format
+    ucUnassigned,                  // Cn = Other, not assigned (including noncharacters)
+    ucPrivateUse,                  // Co = Other, private use
+    ucSurrogate,                   // Cs = Other, surrogate
     ucLowercaseLetter,             // Ll = Letter, lowercase
-    ucTitlecaseLetter,             // Lt = Letter, titlecase
     ucModifierLetter,              // Lm = Letter, modifier
     ucOtherLetter,                 // Lo = Letter, other
-
-    ucNonSpacingMark,              // Mn = Mark, nonspacing
+    ucTitlecaseLetter,             // Lt = Letter, titlecase
+    ucUppercaseLetter,             // Lu = Letter, uppercase
     ucCombiningMark,               // Mc = Mark, spacing combining
     ucEnclosingMark,               // Me = Mark, enclosing
-
+    ucNonSpacingMark,              // Mn = Mark, nonspacing
     ucDecimalNumber,               // Nd = Number, decimal digit
     ucLetterNumber,                // Nl = Number, letter
     ucOtherNumber,                 // No = Number, other
-
     ucConnectPunctuation,          // Pc = Punctuation, connector
     ucDashPunctuation,             // Pd = Punctuation, dash
-    ucOpenPunctuation,             // Ps = Punctuation, open
     ucClosePunctuation,            // Pe = Punctuation, close
-    ucInitialPunctuation,          // Pi = Punctuation, initial quote (may behave like Ps or Pe depending on usage)
     ucFinalPunctuation,            // Pf = Punctuation, final quote (may behave like Ps or Pe depending on usage)
+    ucInitialPunctuation,          // Pi = Punctuation, initial quote (may behave like Ps or Pe depending on usage)
     ucOtherPunctuation,            // Po = Punctuation, other
-
-    ucMathSymbol,                  // Sm = Symbol, math
+    ucOpenPunctuation,             // Ps = Punctuation, open
     ucCurrencySymbol,              // Sc = Symbol, currency
     ucModifierSymbol,              // Sk = Symbol, modifier
+    ucMathSymbol,                  // Sm = Symbol, math
     ucOtherSymbol,                 // So = Symbol, other
-
-    ucSpaceSeparator,              // Zs = Separator, space
     ucLineSeparator,               // Zl = Separator, line
     ucParagraphSeparator,          // Zp = Separator, paragraph
-
-    ucControl,                     // Cc = Other, control
-    ucFormat,                      // Cf = Other, format
-    ucSurrogate,                   // Cs = Other, surrogate
-    ucPrivateUse,                  // Co = Other, private use
-    ucUnassigned                   // Cn = Other, not assigned (including noncharacters)
+    ucSpaceSeparator               // Zs = Separator, space
   );
   TUnicodeCategorySet = set of TUnicodeCategory;
 
@@ -370,6 +366,47 @@ uses
   RtlConsts;
 
 const
+  { the property table's category numbers (the Unicode order) as TUnicodeCategory }
+  TableCategories: array[0..29] of TUnicodeCategory = (
+    TUnicodeCategory.ucUppercaseLetter,
+    TUnicodeCategory.ucLowercaseLetter,
+    TUnicodeCategory.ucTitlecaseLetter,
+    TUnicodeCategory.ucModifierLetter,
+    TUnicodeCategory.ucOtherLetter,
+    TUnicodeCategory.ucNonSpacingMark,
+    TUnicodeCategory.ucCombiningMark,
+    TUnicodeCategory.ucEnclosingMark,
+    TUnicodeCategory.ucDecimalNumber,
+    TUnicodeCategory.ucLetterNumber,
+    TUnicodeCategory.ucOtherNumber,
+    TUnicodeCategory.ucConnectPunctuation,
+    TUnicodeCategory.ucDashPunctuation,
+    TUnicodeCategory.ucOpenPunctuation,
+    TUnicodeCategory.ucClosePunctuation,
+    TUnicodeCategory.ucInitialPunctuation,
+    TUnicodeCategory.ucFinalPunctuation,
+    TUnicodeCategory.ucOtherPunctuation,
+    TUnicodeCategory.ucMathSymbol,
+    TUnicodeCategory.ucCurrencySymbol,
+    TUnicodeCategory.ucModifierSymbol,
+    TUnicodeCategory.ucOtherSymbol,
+    TUnicodeCategory.ucSpaceSeparator,
+    TUnicodeCategory.ucLineSeparator,
+    TUnicodeCategory.ucParagraphSeparator,
+    TUnicodeCategory.ucControl,
+    TUnicodeCategory.ucFormat,
+    TUnicodeCategory.ucSurrogate,
+    TUnicodeCategory.ucPrivateUse,
+    TUnicodeCategory.ucUnassigned
+  );
+
+function CategoryOf(AProps: PUC_Prop): TUnicodeCategory; inline;
+begin
+  Result := TableCategories[AProps^.Category];
+end;
+
+
+const
   LETTER_CATEGORIES = [
     TUnicodeCategory.ucUppercaseLetter, TUnicodeCategory.ucLowercaseLetter,
     TUnicodeCategory.ucTitlecaseLetter, TUnicodeCategory.ucModifierLetter,
@@ -396,6 +433,15 @@ const
     [ TUnicodeCategory.ucMathSymbol, TUnicodeCategory.ucCurrencySymbol,
       TUnicodeCategory.ucModifierSymbol, TUnicodeCategory.ucOtherSymbol
     ];
+
+{ -1 for a character that is not a number, as Delphi (the table holds 0 there, the value of '0' too) }
+function NumericOf(AProps: PUC_Prop): Double; inline;
+begin
+  if (AProps^.NumericValue = 0) and not (CategoryOf(AProps) in NUMBER_CATEGORIES) then
+    Result := -1
+  else
+    Result := AProps^.NumericValue;
+end;
 
 Function GetProps(aChar: UCS4Char) : PUC_Prop; inline; overload;
 
@@ -743,12 +789,12 @@ begin
   if (AIndex < 1) or (AIndex > Length(AString)) then
     raise EArgumentOutOfRangeException.CreateFmt(SStringIndexOutOfRange, [AIndex, Length(AString)]);
   pu := GetProps(Word(AString[AIndex]));
-  if (TUnicodeCategory(pu^.Category) = TUnicodeCategory.ucSurrogate) then begin
+  if (CategoryOf(pu) = TUnicodeCategory.ucSurrogate) then begin
     if not IsSurrogatePair(AString,AIndex) then
       raise EArgumentException.Create(SInvalidUnicodeCodePointSequence);
     pu := GetProps(AString[AIndex],AString[AIndex+1]);
   end;
-  Result := (TUnicodeCategory(pu^.Category) = ACategory);
+  Result := (CategoryOf(pu) = ACategory);
 end;
 
 class function TCharacter.TestCategory(
@@ -762,12 +808,12 @@ begin
   if (AIndex < 1) or (AIndex > Length(AString)) then
     raise EArgumentOutOfRangeException.CreateFmt(SStringIndexOutOfRange, [AIndex, Length(AString)]);
   pu := GetProps(Word(AString[AIndex]));
-  if (TUnicodeCategory(pu^.Category) = TUnicodeCategory.ucSurrogate) then begin
+  if (CategoryOf(pu) = TUnicodeCategory.ucSurrogate) then begin
     if not IsSurrogatePair(AString,AIndex) then
       raise EArgumentException.Create(SInvalidUnicodeCodePointSequence);
     pu := GetProps(AString[AIndex],AString[AIndex+1]);
   end;
-  Result := (TUnicodeCategory(pu^.Category) in ACategory);
+  Result := (CategoryOf(pu) in ACategory);
 end;
 
 constructor TCharacter.Create;
@@ -834,7 +880,7 @@ end;
 
 class function TCharacter.GetNumericValue(AChar : UnicodeChar) : Double;
 begin
-  Result := GetProps(Word(AChar))^.NumericValue;
+  Result := NumericOf(GetProps(Word(AChar)));
 end;
 
 class function TCharacter.GetNumericValue(
@@ -847,24 +893,24 @@ begin
   if (AIndex < 1) or (AIndex > Length(AString)) then
     raise EArgumentOutOfRangeException.CreateFmt(SStringIndexOutOfRange, [AIndex, Length(AString)]);
   pu := GetProps(Word(AString[AIndex]));
-  if (TUnicodeCategory(pu^.Category) = TUnicodeCategory.ucSurrogate) then begin
+  if (CategoryOf(pu) = TUnicodeCategory.ucSurrogate) then begin
     if not IsSurrogatePair(AString,AIndex) then
       raise EArgumentException.Create(SInvalidUnicodeCodePointSequence);
     pu := GetProps(AString[AIndex],AString[AIndex+1]);
   end;
-  Result := pu^.NumericValue;
+  Result := NumericOf(pu);
 end;
 
 class function TCharacter.GetNumericValue(aChar: UCS4Char): Double;
 begin
-  Result := GetProps(AChar)^.NumericValue;
+  Result := NumericOf(GetProps(AChar));
 end;
 
 
 
 class function TCharacter.GetUnicodeCategory(AChar : UnicodeChar) : TUnicodeCategory;
 begin
-  Result := TUnicodeCategory(GetProps(Word(AChar))^.Category);
+  Result := CategoryOf(GetProps(Word(AChar)));
 end;
 
 class function TCharacter.GetUnicodeCategory(
@@ -877,12 +923,12 @@ begin
   if (AIndex < 1) or (AIndex > Length(AString)) then
     raise EArgumentOutOfRangeException.CreateFmt(SStringIndexOutOfRange, [AIndex, Length(AString)]);
   pu := GetProps(Word(AString[AIndex]));
-  if (TUnicodeCategory(pu^.Category) = TUnicodeCategory.ucSurrogate) then begin
+  if (CategoryOf(pu) = TUnicodeCategory.ucSurrogate) then begin
     if not IsSurrogatePair(AString,AIndex) then
       raise EArgumentException.Create(SInvalidUnicodeCodePointSequence);
     pu := GetProps(AString[AIndex],AString[AIndex+1]);
   end;
-  Result := TUnicodeCategory(pu^.Category);
+  Result := CategoryOf(pu);
 end;
 
 
@@ -897,12 +943,12 @@ begin
     Exit;
   Pr:=GetProps(aChar);
   if assigned(pr) then
-    Result:=TUnicodeCategory(Pr^.Category);
+    Result:=CategoryOf(Pr);
 end;
 
 class function TCharacter.IsControl(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucControl);
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucControl);
 end;
 
 class function TCharacter.IsControl(
@@ -915,12 +961,12 @@ end;
 
 class function TCharacter.IsControl(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) = TUnicodeCategory.ucControl);
+  Result := (CategoryOf(GetProps(aChar)) = TUnicodeCategory.ucControl);
 end;
 
 class function TCharacter.IsDigit(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucDecimalNumber);
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucDecimalNumber);
 end;
 
 class function TCharacter.IsDigit(
@@ -933,12 +979,12 @@ end;
 
 class function TCharacter.IsDigit(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) = TUnicodeCategory.ucDecimalNumber);
+  Result := (CategoryOf(GetProps(aChar)) = TUnicodeCategory.ucDecimalNumber);
 end;
 
 class function TCharacter.IsSurrogate(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucSurrogate);
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucSurrogate);
 end;
 
 class function TCharacter.IsSurrogate(
@@ -959,7 +1005,7 @@ end;
 
 class function TCharacter.IsHighSurrogate(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucSurrogate) and
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucSurrogate) and
             (Word(AChar) >= HIGH_SURROGATE_BEGIN) and
             (Word(AChar) <= HIGH_SURROGATE_END);
 end;
@@ -981,7 +1027,7 @@ end;
 
 class function TCharacter.IsLowSurrogate(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucSurrogate) and
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucSurrogate) and
             (Word(AChar) >= LOW_SURROGATE_BEGIN) and
             (Word(AChar) <= LOW_SURROGATE_END);
 end;
@@ -1028,7 +1074,7 @@ end;
 
 class function TCharacter.IsLetter(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in LETTER_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in LETTER_CATEGORIES);
 end;
 
 class function TCharacter.IsLetter(
@@ -1041,13 +1087,13 @@ end;
 
 class function TCharacter.IsLetter(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) in LETTER_CATEGORIES);
+  Result := (CategoryOf(GetProps(aChar)) in LETTER_CATEGORIES);
 end;
 
 
 class function TCharacter.IsLetterOrDigit(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in LETTER_OR_DIGIT_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in LETTER_OR_DIGIT_CATEGORIES);
 end;
 
 class function TCharacter.IsLetterOrDigit(
@@ -1060,12 +1106,12 @@ end;
 
 class function TCharacter.IsLetterOrDigit(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) in LETTER_OR_DIGIT_CATEGORIES);
+  Result := (CategoryOf(GetProps(aChar)) in LETTER_OR_DIGIT_CATEGORIES);
 end;
 
 class function TCharacter.IsLower(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucLowercaseLetter);
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucLowercaseLetter);
 end;
 
 class function TCharacter.IsLower(
@@ -1078,13 +1124,13 @@ end;
 
 class function TCharacter.IsLower(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) = TUnicodeCategory.ucLowercaseLetter);
+  Result := (CategoryOf(GetProps(aChar)) = TUnicodeCategory.ucLowercaseLetter);
 end;
 
 
 class function TCharacter.IsNumber(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in NUMBER_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in NUMBER_CATEGORIES);
 end;
 
 class function TCharacter.IsNumber(
@@ -1097,12 +1143,12 @@ end;
 
 class function TCharacter.IsNumber(aChar: UCS4Char): Boolean;
 begin
- Result := (TUnicodeCategory(GetProps(aChar)^.Category) in NUMBER_CATEGORIES);
+ Result := (CategoryOf(GetProps(aChar)) in NUMBER_CATEGORIES);
 end;
 
 class function TCharacter.IsPunctuation(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in PUNCTUATION_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in PUNCTUATION_CATEGORIES);
 end;
 
 class function TCharacter.IsPunctuation(
@@ -1115,12 +1161,12 @@ end;
 
 class function TCharacter.IsPunctuation(aChar: UCS4Char): Boolean;
 begin
- Result := (TUnicodeCategory(GetProps(aChar)^.Category) in PUNCTUATION_CATEGORIES);
+ Result := (CategoryOf(GetProps(aChar)) in PUNCTUATION_CATEGORIES);
 end;
 
 class function TCharacter.IsSeparator(AChar: UnicodeChar): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in SEPARATOR_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in SEPARATOR_CATEGORIES);
 end;
 
 class function TCharacter.IsSeparator(
@@ -1134,18 +1180,18 @@ end;
 
 class function TCharacter.IsSeparator(aChar: UCS4Char): Boolean;
 begin
- Result := (TUnicodeCategory(GetProps(Word(aChar))^.Category) in SEPARATOR_CATEGORIES);
+ Result := (CategoryOf(GetProps(Word(aChar))) in SEPARATOR_CATEGORIES);
 end;
 
 
 class function TCharacter.IsSymbol(AChar: UnicodeChar): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) in SYMBOL_CATEGORIES);
+  Result := (CategoryOf(GetProps(Word(AChar))) in SYMBOL_CATEGORIES);
 end;
 
 class function TCharacter.IsSymbol(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(aChar)^.Category) in SYMBOL_CATEGORIES);
+  Result := (CategoryOf(GetProps(aChar)) in SYMBOL_CATEGORIES);
 end;
 
 class function TCharacter.IsSymbol(
@@ -1160,7 +1206,7 @@ end;
 
 class function TCharacter.IsUpper(AChar : UnicodeChar) : Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(AChar))^.Category) = TUnicodeCategory.ucUppercaseLetter);
+  Result := (CategoryOf(GetProps(Word(AChar))) = TUnicodeCategory.ucUppercaseLetter);
 end;
 
 class function TCharacter.IsUpper(
@@ -1173,7 +1219,7 @@ end;
 
 class function TCharacter.IsUpper(aChar: UCS4Char): Boolean;
 begin
-  Result := (TUnicodeCategory(GetProps(Word(aChar))^.Category) = TUnicodeCategory.ucUppercaseLetter);
+  Result := (CategoryOf(GetProps(Word(aChar))) = TUnicodeCategory.ucUppercaseLetter);
 end;
 
 class function TCharacter.IsWhiteSpace(AChar : UnicodeChar) : Boolean;
@@ -1191,7 +1237,7 @@ begin
   if (AIndex < 1) or (AIndex > Length(AString)) then
     raise EArgumentOutOfRangeException.CreateFmt(SStringIndexOutOfRange, [AIndex, Length(AString)]);
   pu := GetProps(Word(AString[AIndex]));
-  if (TUnicodeCategory(pu^.Category) = TUnicodeCategory.ucSurrogate) then begin
+  if (CategoryOf(pu) = TUnicodeCategory.ucSurrogate) then begin
     if not IsSurrogatePair(AString,AIndex) then
       raise EArgumentException.Create(SInvalidUnicodeCodePointSequence);
     pu := GetProps(AString[AIndex],AString[AIndex+1]);
@@ -1327,16 +1373,17 @@ begin
   Result:=UCS4Char(Self);
 end;
 
+{ the string-and-index class methods count from 0, as Delphi's TCharHelper (TCharacter keeps 1) }
 class function TCharHelper.ConvertToUtf32(const S: UnicodeString; Index: Integer; out CharLength: Integer): UCS4Char;
 
 begin
-  Result:=TCharacter.ConvertToUtf32(S,Index,CharLength);
+  Result:=TCharacter.ConvertToUtf32(S,Index+1,CharLength);
 end;
 
 class function TCharHelper.ConvertToUtf32(const S: UnicodeString; Index: Integer): UCS4Char;
 
 begin
-  Result:=TCharacter.ConvertToUtf32(S,Index);
+  Result:=TCharacter.ConvertToUtf32(S,Index+1);
 end;
 
 class function TCharHelper.ConvertFromUtf32(aChar: UCS4Char): UnicodeString;
@@ -1363,25 +1410,25 @@ end;
 class function TCharHelper.IsLetter(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsLetter(S,Index);
+  Result:=TCharacter.IsLetter(S,Index+1);
 end;
 
 class function TCharHelper.IsLetterOrDigit(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsLetterOrDigit(S,Index);
+  Result:=TCharacter.IsLetterOrDigit(S,Index+1);
 end;
 
 class function TCharHelper.IsControl(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsControl(S,Index);
+  Result:=TCharacter.IsControl(S,Index+1);
 end;
 
 class function TCharHelper.IsDefined(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsDefined(S,Index);
+  Result:=TCharacter.IsDefined(S,Index+1);
 end;
 
 function TCharHelper.IsControl: Boolean;
@@ -1403,7 +1450,7 @@ end;
 class function TCharHelper.IsDigit(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsDigit(S,Index);
+  Result:=TCharacter.IsDigit(S,Index+1);
 end;
 
 function TCharHelper.IsInArray(const SomeChars: array of UnicodeChar): Boolean;
@@ -1433,33 +1480,33 @@ end;
 
 class function TCharHelper.GetNumericValue(const S: UnicodeString; Index: Integer): Double;
 begin
-  Result:=TCharacter.GetNumericValue(S,Index);
+  Result:=TCharacter.GetNumericValue(S,Index+1);
 end;
 
 class function TCharHelper.GetUnicodeCategory(const S: UnicodeString; Index: Integer): TUnicodeCategory;
 begin
-  Result:=TCharacter.GetUnicodeCategory(S,Index);
+  Result:=TCharacter.GetUnicodeCategory(S,Index+1);
 end;
 
 class function TCharHelper.IsHighSurrogate(const S: UnicodeString; Index: Integer): Boolean;
 begin
-  Result:=TCharacter.IsHighSurrogate(S,Index);
+  Result:=TCharacter.IsHighSurrogate(S,Index+1);
 end;
 
 class function TCharHelper.IsInArray(const S: UnicodeString; Index: Integer; const SomeChars: array of UnicodeChar): Boolean;
 begin
-  Result:=S[Index].IsInArray(SomeChars);
+  Result:=S[Index+1].IsInArray(SomeChars);
 end;
 
 class function TCharHelper.IsLower(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsLower(S,Index);
+  Result:=TCharacter.IsLower(S,Index+1);
 end;
 
 class function TCharHelper.IsLowSurrogate(const S: UnicodeString; Index: Integer): Boolean;
 begin
-  Result:=S[Index].IsLowSurrogate;
+  Result:=S[Index+1].IsLowSurrogate;
 end;
 
 function TCharHelper.IsNumber: Boolean;
@@ -1475,13 +1522,13 @@ end;
 class function TCharHelper.IsNumber(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsNumber(S,Index);
+  Result:=TCharacter.IsNumber(S,Index+1);
 end;
 
 class function TCharHelper.IsPunctuation(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsPunctuation(S,Index);
+  Result:=TCharacter.IsPunctuation(S,Index+1);
 end;
 
 function TCharHelper.IsSeparator: Boolean;
@@ -1492,17 +1539,17 @@ end;
 class function TCharHelper.IsSeparator(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsSeparator(S,Index);
+  Result:=TCharacter.IsSeparator(S,Index+1);
 end;
 
 class function TCharHelper.IsSurrogate(const S: UnicodeString; Index: Integer): Boolean;
 begin
-  Result:=TCharacter.IsSurrogate(S,Index);
+  Result:=TCharacter.IsSurrogate(S,Index+1);
 end;
 
 class function TCharHelper.IsSurrogatePair(const S: UnicodeString; Index: Integer): Boolean;
 begin
-  Result:=TCharacter.IsSurrogatePair(S,Index);
+  Result:=TCharacter.IsSurrogatePair(S,Index+1);
 end;
 
 function TCharHelper.IsSymbol: Boolean;
@@ -1513,13 +1560,13 @@ end;
 class function TCharHelper.IsSymbol(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsSymbol(S,Index);
+  Result:=TCharacter.IsSymbol(S,Index+1);
 end;
 
 class function TCharHelper.IsUpper(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsUpper(S,Index);
+  Result:=TCharacter.IsUpper(S,Index+1);
 end;
 
 function TCharHelper.IsUpper: Boolean;
@@ -1530,7 +1577,7 @@ end;
 class function TCharHelper.IsWhiteSpace(const S: UnicodeString; Index: Integer): Boolean;
 
 begin
-  Result:=TCharacter.IsWhiteSpace(S,Index);
+  Result:=TCharacter.IsWhiteSpace(S,Index+1);
 end;
 
 function TCharHelper.ToLower: UnicodeChar;

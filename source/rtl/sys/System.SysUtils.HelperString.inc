@@ -185,37 +185,14 @@ end;
 
 class function TStringHelper.Compare(const A: TStringType; const B: TStringType;
   Options: TCompareOptions): Integer;
-var
-  LenA,LenB : integer;
 begin
-  { options beyond case (natural digit order, kana, width, symbols...) are
-    the platform's locale-aware comparison, as Delphi's: whole strings,
-    not the slice comparison below }
-  if (Options-[coIgnoreCase])<>[] then
-    begin
-      Result:=widestringmanager.CompareUnicodeStringProc(UnicodeString(A),UnicodeString(B),Options);
-      if Result<0 then
-        Result:=-1
-      else if Result>0 then
-        Result:=1;
-      exit;
-    end;
-  LenB:=System.Length(B);
-  LenA:=System.Length(A);
-  if LenB=LenA then
-    Result:=Compare(A,0,B,0,LenB,Options)
-  else if (LenB>LenA) then
-    begin
-    Result:=Compare(A,0,B,0,LenA,Options);
-    if Result=0 then // over the length of A, both are equal.
-      Result:=-1;
-    end
-  else // lenB<LenA
-    begin
-    Result:=Compare(A,0,B,0,LenB,Options);
-    if Result=0 then     // Over the length of B, both are equal
-       Result:=1;
-    end;
+  { the platform's locale-aware comparison (CompareStringEx), as Delphi's: 'abc' before 'ABD', the user's
+    language's order; CompareOrdinal is the code-unit one }
+  Result:=widestringmanager.CompareUnicodeStringProc(UnicodeString(A),UnicodeString(B),Options);
+  if Result<0 then
+    Result:=-1
+  else if Result>0 then
+    Result:=1;
 end;
 
 
@@ -260,15 +237,8 @@ begin
     L:=system.Length(B)-IndexB;
   If L<=0 then
     exit(0);
-  if (coIgnoreCase in Options) then
-    Result:=CompareTextSlices(PTStringChar(@A[IndexA+1]),PTStringChar(@B[IndexB+1]),L)
-  else
-    begin
-    if SizeOf(TStringChar)=1 then
-      Result:=CompareByte(A[IndexA+1],B[IndexB+1],L)
-    else
-      Result:=CompareWord(A[IndexA+1],B[IndexB+1],L);
-    end;
+  { the slices compared as the whole strings are: locale-aware }
+  Result:=Compare(System.Copy(A,IndexA+1,L),System.Copy(B,IndexB+1,L),Options);
 end;
 
 
@@ -380,7 +350,10 @@ var
 begin
   L:=System.Length(ASubText);
   TextLength:=System.Length(AText);
-  if (L=0) or (L>TextLength) then
+  { an empty suffix is at the end of every text, as Delphi }
+  if L=0 then
+    Exit(True);
+  if L>TextLength then
     Exit(False);
 {$IFDEF IS_ANSISTRINGHELPER}
   SubTextCodePage:=StringCodePage(ASubText);
@@ -408,6 +381,13 @@ begin
     PTStringChar(Pointer(ASubText)),L);
 {$ENDIF}
 {$ENDIF}
+end;
+
+
+{ an empty prefix starts every text, as Delphi }
+class function TStringHelper.StartsText(const ASubText, AText: TStringType): Boolean;
+begin
+  Result:=(System.Length(ASubText)=0) or AText.StartsWith(ASubText,True);
 end;
 
 
@@ -737,7 +717,8 @@ begin
       end;
     Inc(PS);
     end;
-  SetString(Result,@Res[0],PD-@Res[0]);
+  { typed on both sides: an untyped @ made the length a byte count and the text another character type's }
+  SetString(Result,PTStringChar(@Res[0]),PD-PTStringChar(@Res[0]));
 end;
 
 
@@ -1824,27 +1805,39 @@ begin
 end;
 
 
+{ ToLower / ToUpper map every letter (Ä -> ä), as Delphi's; LowerCase / UpperCase stay ASCII only, and are
+  the whole answer (much faster than the platform's) when every character is below 128 }
 function TStringHelper.ToLower: TStringType;
+var
+  I: SizeInt;
 begin
+  for I:=1 to System.Length(Self) do
+    if Ord(Self[I])>127 then
+      Exit(AnsiLowerCase(Self));
   Result:=LowerCase(Self);
 end;
 
 
 function TStringHelper.ToLowerInvariant: TStringType;
 begin
-  Result:=LowerCase(Self);
+  Result:=ToLower;
 end;
 
 
 function TStringHelper.ToUpper: TStringType;
+var
+  I: SizeInt;
 begin
+  for I:=1 to System.Length(Self) do
+    if Ord(Self[I])>127 then
+      Exit(AnsiUpperCase(Self));
   Result:=UpperCase(Self);
 end;
 
 
 function TStringHelper.ToUpperInvariant: TStringType;
 begin
-  Result:=UpperCase(Self);
+  Result:=ToUpper;
 end;
 
 

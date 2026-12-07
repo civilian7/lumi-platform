@@ -2087,6 +2087,7 @@ Type
     Class Function Create(const AValue: array of AnsiChar): AnsiString; overload; static;
     Class Function Create(const AValue: array of AnsiChar; StartIndex: SizeInt; ALen: SizeInt): AnsiString; overload; static;
     Class Function EndsText(const ASubText, AText: AnsiString): Boolean; static;
+    Class Function StartsText(const ASubText, AText: AnsiString): Boolean; static;
     Class Function Equals(const a: AnsiString; const b: AnsiString): Boolean; overload; static;
     Class Function Format(const AFormat: AnsiString; const args: array of const): AnsiString; overload; static;
     Class Function IsNullOrEmpty(const AValue: AnsiString): Boolean; static;
@@ -2209,10 +2210,12 @@ Type
 
 
   TCurrencyHelper = type helper for Currency
-  private
-    function GetMaxValue: Currency; inline;
-    function GetMinValue: Currency; inline;
   public
+    { constants, as Delphi: Currency.MaxValue needs no value (the properties did) }
+    const
+      MaxValue: Currency =  922337203685477.5807;
+      MinValue: Currency = -922337203685477.5807;
+
     function Ceil: Int64; inline;
     function Floor: Int64; inline;
     function Frac: Currency; inline;
@@ -2226,9 +2229,6 @@ Type
     function Trunc: Int64; inline;
     class function TryParse(const S: string; out Value: Currency; const AFormatSettings: TFormatSettings): Boolean; overload; inline; static;
     class function TryParse(const S: string; out Value: Currency): Boolean; overload; inline; static;
-
-    property MaxValue: Currency read GetMaxValue;
-    property MinValue: Currency read GetMinValue;
   end;
 
   { TWideStringHelper }
@@ -2254,6 +2254,7 @@ Type
     Class Function Create(const AValue: array of WideChar): WideString; overload; static;
     Class Function Create(const AValue: array of WideChar; StartIndex: SizeInt; ALen: SizeInt): WideString; overload; static;
     Class Function EndsText(const ASubText, AText: WideString): Boolean; static;
+    Class Function StartsText(const ASubText, AText: WideString): Boolean; static;
     Class Function Equals(const a: WideString; const b: WideString): Boolean; overload; static;
     Class Function Format(const AFormat: WideString; const args: array of const): WideString; overload; static;
     Class Function IsNullOrEmpty(const AValue: WideString): Boolean; static;
@@ -2396,6 +2397,7 @@ Type
     Class Function Create(const AValue: array of UnicodeChar): UnicodeString; overload; static;
     Class Function Create(const AValue: array of UnicodeChar; StartIndex: SizeInt; ALen: SizeInt): UnicodeString; overload; static;
     Class Function EndsText(const ASubText, AText: UnicodeString): Boolean; static;
+    Class Function StartsText(const ASubText, AText: UnicodeString): Boolean; static;
     Class Function Equals(const a: UnicodeString; const b: UnicodeString): Boolean; overload; static;
     Class Function Format(const AFormat: UnicodeString; const args: array of const): UnicodeString; overload; static;
     Class Function IsNullOrEmpty(const AValue: UnicodeString): Boolean; static;
@@ -2538,6 +2540,7 @@ Type
       Class Function Create(const AValue: array of AnsiChar): ShortString; overload; static;
       Class Function Create(const AValue: array of AnsiChar; StartIndex: SizeInt; ALen: SizeInt): ShortString; overload; static;
       Class Function EndsText(const ASubText, AText: ShortString): Boolean; static;
+      Class Function StartsText(const ASubText, AText: ShortString): Boolean; static;
       Class Function Equals(const a: ShortString; const b: ShortString): Boolean; overload; static;
       Class Function Format(const AFormat: ShortString; const args: array of const): ShortString; overload; static;
       Class Function IsNullOrEmpty(const AValue: ShortString): Boolean; static;
@@ -6170,16 +6173,6 @@ end;
 { ---------------------------------------------------------------------
   TCurrencyHelper
   ---------------------------------------------------------------------}
-function TCurrencyHelper.GetMaxValue: Currency;
-begin
-  Result:=MaxCurrency;
-end;
-
-function TCurrencyHelper.GetMinValue: Currency;
-begin
-  Result:=MinCurrency;
-end;
-
 function TCurrencyHelper.Ceil: Int64;
 begin
   Result:=System.Trunc(Self);

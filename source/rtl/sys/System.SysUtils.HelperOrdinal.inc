@@ -1,11 +1,8 @@
 
 Class Function TORDINALHELPER.Parse(const AString: string): TORDINALTYPE; inline; static;
 
-var
-  Error: Integer;
 begin
-  Val(AString,Result,Error);
-  if Error<>0 then
+  if not TryParse(AString,Result) then
     raise EConvertError.CreateFmt(SInvalidInteger,[AString]);
 end;
 
@@ -21,14 +18,28 @@ begin
   Str(AValue,Result);
 end;
 
+{ out of the type's range is a failure, as Delphi (Val into a Byte took '300' as 44) }
 Class Function TORDINALHELPER.TryParse(const AString: string; out AValue: TORDINALTYPE): Boolean; inline; static;
 
 Var
   C : Integer;
+  LWide : Int64;
 
 begin
-  Val(AString,AValue,C);
-  Result:=(C=0);
+  if SizeOf(TORDINALTYPE)<8 then
+    begin
+    Val(AString,LWide,C);
+    Result:=(C=0) and (LWide>=Int64(Low(TORDINALTYPE))) and (LWide<=Int64(High(TORDINALTYPE)));
+    if Result then
+      AValue:=TORDINALTYPE(LWide)
+    else
+      AValue:=0;
+    end
+  else
+    begin
+    Val(AString,AValue,C);
+    Result:=(C=0);
+    end;
 end;
 
 Function TORDINALHELPER.ToBoolean: Boolean; inline;

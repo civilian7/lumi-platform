@@ -160,10 +160,35 @@ begin
   Result:=TFloatRec(Self).Exponent;
 end;
 
+{ the significand with its leading bit, as Delphi: 6.5 = 1.625 * 2^2 (TFloatRec.Fraction is the bits after it) }
 Function TFLOATHELPER.Fraction: Extended;
 
+var
+  LExp, LFrac, LMaxExp: QWord;
+  LScale: Extended;
+
 begin
-  Result:=TFloatRec(Self).Fraction;
+  LExp:=Self.Exp;
+  LFrac:=Self.Frac;
+  case SizeOf(Self) of
+    4: begin LMaxExp:=$FF; LScale:=8388608.0; end;
+    8: begin LMaxExp:=$7FF; LScale:=4503599627370496.0; end;
+  else
+    LMaxExp:=$7FFF;
+    LScale:=9223372036854775808.0;
+  end;
+
+  if LExp=LMaxExp then
+    begin
+    if (LFrac=0) or ((SizeOf(Self)>8) and (LFrac=QWord($8000000000000000))) then
+      Result:=Extended.PositiveInfinity
+    else
+      Result:=Extended.NaN;
+    end
+  else if (LExp=0) or (SizeOf(Self)>8) then
+    Result:=LFrac/LScale
+  else
+    Result:=1.0+LFrac/LScale;
 end;
 
 Function TFLOATHELPER.IsInfinity: Boolean; overload; inline;

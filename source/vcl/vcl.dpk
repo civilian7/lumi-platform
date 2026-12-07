@@ -12,7 +12,8 @@ package vcl;
 requires
   rtlwin,
   rtl,
-  dbrtl;
+  dbrtl,
+  net;
 
 contains
   Ide.ToolsApi,

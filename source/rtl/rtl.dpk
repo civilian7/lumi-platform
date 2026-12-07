@@ -10,13 +10,16 @@ package rtl;
                source\rtl\fpc, calling Windows through rtlwin); Rtti and the
                generic collections, which reach into System's internals and so
                must not be linked into another package.
-    Net        the platform's JSON and HTTP (source\net: Net.Json,
-               Net.Http.Client, Net.Http.Server - SC's units). In this package for
-               the same reason: they reach System's internals (thread variables).
+    JSON       the platform's JSON (System.JsonDataObjects, System.JsonMapper and
+               source\net's Net.Json over them): no native library.
+
+  HTTP (Net.Http.*, Net.HttpServer*) is the net package above this one: it loads
+  sc_http.dll and sc_httpserver.dll (user 2026-12-07: what loads a DLL is not
+  the RTL's).
 
   mORMot is not part of the client platform: it stays for Linux servers.
   fpjson and fphttpclient are not part of it either: use Net.Json and
-  Net.Http.Client. }
+  Net.Http.Client (net package). }
 {$RUNONLY}
 {$I package.inc}
 
@@ -44,7 +47,7 @@ contains
   System.Contnrs,
   System.WideStrUtils,
   System.Variants,
-  { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) }
+  { the platform's JSON (source\net: Net.Json) and what it and the net package stand on }
   System.EncodingDetect,
   System.JsonDataObjects,
   System.JsonMapper,
@@ -52,12 +55,6 @@ contains
   System.Log,
   System.Base64,
   System.DllLoader,
-  Net.Http.Api,
-  Net.Http.Fluent,
-  Net.HttpServer.Api,
-  Net.HttpServer,
-  Net.Json,
-  Net.Http.Client,
-  Net.Http.Server;
+  Net.Json;
 
 end.

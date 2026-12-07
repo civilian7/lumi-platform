@@ -56,7 +56,7 @@ const
   { vcl, vclctrls: the components an application's forms are made of; vcleditor* the text editor by what it does
     (an application's too); vcllottie Lottie (sc_thorvg.dll); vclx docking, the inspector, viewers (an
     application's too) }
-  PlatformPackages: array[0..15] of string = ('rtlwin', 'rtl', 'dbrtl', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
+  PlatformPackages: array[0..16] of string = ('rtlwin', 'rtl', 'dbrtl', 'net', 'vcl', 'vclctrls', 'vclgrid', 'vcldb', 'vcleditor',
     'vcleditorcode', 'vcleditordiff', 'vcleditorsql', 'vcleditormd', 'vcleditordb', 'vcllottie', 'vclx', 'testing');
 
 var
@@ -1240,7 +1240,7 @@ end;
 { the source of a package of the platform's (source\rtl, vcl, testing) }
 function PlatformDpk(const APackage: string): string;
 begin
-  for var Folder in ['rtl', 'vcl', 'testing'] do
+  for var Folder in ['rtl', 'net', 'vcl', 'testing'] do
   begin
     Result := PlatformDir + 'source\' + Folder + '\' + APackage + '.dpk';
     if FileExists(Result) then
@@ -1437,7 +1437,7 @@ begin
   { and the RTL's units: a unit no longer built must not stay to be found }
   ClearDir(LibDir + 'rtl\');
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, dbrtl, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, testing -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, dbrtl, net, vcl, vclctrls, vclgrid, vcldb, vcleditor*, vcllottie, vclx, testing -> ' + LibDir);
   { first the RTL's units (source\rtl) with the Windows API bindings (source\rtl\win32) they call through winrtl }
   Result := BuildRtl;
   if not Result then
@@ -1469,6 +1469,15 @@ begin
   { the database runtime (Delphi's dbrtl): the Data.* units of source\rtl\data, built with the RTL above }
   if Result then
     Result := Compile(RtlDir + '\dbrtl.dpk', ['-WB118000000', '-Xg'], LibDir, LibDir, [LibDir, RtlDir], False);
+  { HTTP (source\net: Net.Http.*, Net.HttpServer* over sc_http.dll / sc_httpserver.dll), out of the rtl: its units
+    with net.cfg, then the package }
+  for U in PackageUnits(NetDir + '\net.dpk') do
+    if Result then
+      Result := Compile(NetDir + '\' + U + '.pas', ['@' + NetDir + '\net.cfg'], LibDir, LibDir,
+        [NetDir, PlatformDir + 'source\system', RtlDir, LibDir], False);
+  if Result then
+    Result := Compile(NetDir + '\net.dpk', ['-WB11C000000', '-Xg', '@' + NetDir + '\net.cfg'], LibDir, LibDir,
+      [LibDir, NetDir, PlatformDir + 'source\system', RtlDir], False);
   { the visual library: ui (the base), data, controls }
   if Result then
     Result := BuildControls;

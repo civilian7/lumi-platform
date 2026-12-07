@@ -2265,7 +2265,23 @@ begin
   if Assigned(rata_session_set_clipboard_callback) then
     rata_session_set_clipboard_callback(FSession, @RataClipboardProc, Self);
 
-  LRes := rata_session_start(FSession);
+  // 주의: sc_shell.dll 은 셸을 띄울 때 표준 핸들을 지정하지 않는다. 이 프로그램을 콘솔(Git Bash 등)에서
+  //   띄웠으면 셸이 그 표준 입출력을 물려받아, 출력이 띄운 콘솔로 가고 입력은 터미널에 오지 않는다.
+  //   셸을 띄우는 동안만 표준 핸들을 비워 둔다(GUI 프로그램이라 그사이 표준 출력을 쓰는 곳이 없다).
+  var LStdIn := GetStdHandle(STD_INPUT_HANDLE);
+  var LStdOut := GetStdHandle(STD_OUTPUT_HANDLE);
+  var LStdErr := GetStdHandle(STD_ERROR_HANDLE);
+  SetStdHandle(STD_INPUT_HANDLE, 0);
+  SetStdHandle(STD_OUTPUT_HANDLE, 0);
+  SetStdHandle(STD_ERROR_HANDLE, 0);
+  try
+    LRes := rata_session_start(FSession);
+  finally
+    SetStdHandle(STD_INPUT_HANDLE, LStdIn);
+    SetStdHandle(STD_OUTPUT_HANDLE, LStdOut);
+    SetStdHandle(STD_ERROR_HANDLE, LStdErr);
+  end;
+
   if LRes <> RATA_OK then
   begin
     rata_session_destroy(FSession);

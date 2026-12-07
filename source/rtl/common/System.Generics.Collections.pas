@@ -896,6 +896,10 @@ type
     procedure SetItem(const AKey: TKey; const AValue: TValue); inline;
     procedure AddItem(var AItem: TItem; const AKey: TKey; const AValue: TValue; const AHash: UInt32); inline;
   protected
+    { "key not found" with the key's text: out of line, so the inlined lookups carry no managed locals (the key as an
+      Rtti.TValue) to set up and finalize on every call }
+    class procedure KeyNotFound(const AKey: TKey); static;
+  protected
      // useful for using dictionary as array
     function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): TValue; virtual;
     function DoAdd(const AKey: TKey; const AValue: TValue; AHash: UInt32; ABucketIndex: SizeInt): SizeInt; virtual; overload;
@@ -4796,20 +4800,23 @@ begin
   Result := TPairEnumerator.Create(Self);
 end;
 
+class procedure TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.KeyNotFound(const AKey: TKey);
+var
+  D : Rtti.TValue;
+  K : TKey;
+begin
+  K:=aKey;
+  Rtti.TValue.Make(@K,TypeInfo(TKey),D);
+  raise EListError.CreateFmt(SDictionaryKeyNNNDoesNotExist,[D.ToString]);
+end;
+
 function TOpenAddressing<OPEN_ADDRESSING_CONSTRAINTS>.GetItem(const AKey: TKey): TValue;
 var
   LIndex: SizeInt;
-  D : Rtti.TValue;
-  K : TKey;
-
 begin
   LIndex := FindBucketIndex(AKey);
   if LIndex < 0 then
-    begin
-      K:=aKey;
-Rtti.TValue.Make(@K,TypeInfo(TKey),D);
-      raise EListError.CreateFmt(SDictionaryKeyNNNDoesNotExist,[D.ToString]);
-    end;
+    KeyNotFound(AKey);
   Result := FItems[LIndex].Pair.Value;
 end;
 
@@ -5709,7 +5716,7 @@ begin
   else
     LIndex := FindBucketIndex(FItems, AKey, LHash);
   if LIndex < 0 then
-    Exit(inherited GetItem(AKey));    // raises with the key text, as before
+    KeyNotFound(AKey);    // raises with the key text, as before
   Result := FItems[LIndex].Pair.Value;
 end;
 

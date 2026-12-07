@@ -60,7 +60,8 @@ type
     { a new project's lumi.json: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
     { the active project after the ones it needs (Compile, Build) }
-    procedure BuildWithDependencies;
+    { ACommand build (Delphi's Compile: skipped when nothing changed) or rebuild (Build: everything again) }
+    procedure BuildWithDependencies(const ACommand: string = 'build');
     function RecentProjects: TArray<string>;
     { the project's units, and the units that have a form file (Ctrl+F12, Shift+F12) }
     function ProjectUnits: TArray<string>;
@@ -516,7 +517,7 @@ begin
   Result := Order;
 end;
 
-procedure TIdeProject.BuildWithDependencies;
+procedure TIdeProject.BuildWithDependencies(const ACommand: string);
 begin
   Shell.SaveAll;
   var Active := Shell.FFolder;
@@ -524,7 +525,7 @@ begin
     for var Project in BuildOrder([Shell.FFolder]) do
     begin
       Shell.FFolder := Project;
-      BuildProject;
+      BuildProject(ACommand);
       if not Shell.LastBuildOk then
         Break;
     end;

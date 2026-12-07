@@ -2613,10 +2613,11 @@ begin
     procedure(ACall: TCommandCall)
     begin
       { wait=false: a job, its number at once (ide/job/wait, ide/job/cancel, the job.* events) }
-      { command: build, or check (Project > Syntax Check: compiled, not linked) }
+      { command: build (what changed: skipped when nothing did), rebuild (everything again) or check (Project > Syntax
+        Check: compiled, not linked) }
       var Command := ACall.ArgText('command', 'build');
-      if (Command <> 'build') and (Command <> 'check') then
-        raise Exception.Create('command: build or check');
+      if (Command <> 'build') and (Command <> 'rebuild') and (Command <> 'check') then
+        raise Exception.Create('command: build, rebuild or check');
       if SameText(ACall.ArgText('wait', 'true'), 'false') then
       begin
         ACall.ResultDoc := JsonObjectOf(['job', ProjectArea.StartBuildJob(Command)]);
@@ -3248,7 +3249,11 @@ begin
   Router.Route('file.exit', procedure begin Close; end);
   Router.Route('project.information', procedure begin ProjectArea.ProjectInformationDialog; end);
   Router.Route('project.syntaxCheck', procedure begin SaveAll; ProjectArea.BuildProject('check'); end);
-  Router.Route(['project.compile', 'project.build'], procedure(const AId: string) begin ProjectArea.BuildWithDependencies; end);
+  { Compile (Ctrl+F9): what changed; Build (Shift+F9): everything again (lumi rebuild) }
+  Router.Route(['project.compile', 'project.build'], procedure(const AId: string)
+    begin
+      ProjectArea.BuildWithDependencies(if AId = 'project.build' then 'rebuild' else 'build');
+    end);
   Router.Route('project.dependencies', procedure begin ProjectArea.ProjectDependenciesDialog; end);
 
   { every project of the group in turn (no group: the one), stopping at the first that fails; the active one again }
@@ -3260,7 +3265,7 @@ begin
       for var Project in Projects do
       begin
         FFolder := Project;
-        ProjectArea.BuildProject;
+        ProjectArea.BuildProject(if AId = 'project.buildAll' then 'rebuild' else 'build');
         if not LastBuildOk then
           Break;
       end;

@@ -2351,6 +2351,196 @@ begin
   end;
 end;
 
+{$REGION 'up to date'}
+
+{ A build whose inputs have not changed since the last one that succeeded is not run again (Delphi's Compile: the
+  compiler would still compile the program and link it - 2 s on a 200-unit project, docs\bench-delphi-2026-12-07.md).
+  The inputs: lumi, the compiler and the platform library (LibStamp), the configuration files, the project's options
+  and configuration, every file in the project's folders and the files its main source names with "in". The output
+  too: another configuration's build (debug, release) writes the same file. "lumi rebuild" builds everything again.
+  Recorded in the units' folder (uptodate.json) with the build's diagnostics, which a skipped build reports again. }
+
+const
+  UpToDateFile = 'uptodate.json';
+
+function FileStamp(const AFile: string): string;
+begin
+  var Attributes: TWin32FileAttributeData;
+  if not GetFileAttributesExW(PWideChar(UnicodeString(AFile)), GetFileExInfoStandard, @Attributes) then
+    Exit(AFile + '|-');
+
+  var Size := Int64(Attributes.nFileSizeHigh) shl 32 or Attributes.nFileSizeLow;
+  var Written := Int64(Attributes.ftLastWriteTime.dwHighDateTime) shl 32 or Attributes.ftLastWriteTime.dwLowDateTime;
+  Result := AFile + '|' + IntToStr(Size) + '|' + IntToStr(Written);
+end;
+
+{ the files a main source names with "in '<file>'" (outside the project's folders, perhaps) }
+function NamedInFiles(const AMain: string): TStringArray;
+begin
+  Result := nil;
+  var Text := TStringList.Create;
+  try
+    Text.LoadFromFile(AMain, TEncoding.UTF8);
+    var Source := Text.Text;
+    var At := Pos(' in ''', Source);
+    while At > 0 do
+    begin
+      var Start := At + Length(' in ''');
+      var Finish := Pos('''', Source, Start);
+      if Finish = 0 then
+        Break;
+      Result := Result + [ExpandFileName(ProjectDir + Copy(Source, Start, Finish - Start))];
+      At := Pos(' in ''', Source, Finish);
+    end;
+  finally
+    Text.Free;
+  end;
+end;
+
+{ what a build reads, taken before it starts: a file saved while it runs makes the next one build }
+function InputsFingerprint(const AMain: string): string;
+begin
+  var Lines := TStringList.Create;
+  try
+    Lines.Add(FileStamp(ParamStr(0)));
+    Lines.Add(LibStamp);
+    Lines.Add(FileStamp(LibDir + 'base.cfg'));
+    Lines.Add(FileStamp(PlatformDir + 'platform.cfg'));
+    Lines.Add(FileStamp(IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\options.json'));
+    Lines.Add('config=' + ConfigName + ' debug=' + BoolToStr(ProjectDebugInfo, True));
+
+    { packages.cfg is not one: every compile writes it again, from the library's folder alone }
+    var Files := TStringList.Create;
+    var Folders := TStringList.Create;
+    try
+      { "paths": ["."] names the project's folder again }
+      Folders.CaseSensitive := False;
+      for var Folder in ProjectPaths do
+        if Folders.IndexOf(ExcludeTrailingPathDelimiter(Folder)) < 0 then
+          Folders.Add(ExcludeTrailingPathDelimiter(Folder));
+
+      for var Folder in Folders do
+      begin
+        var Found: TSearchRec;
+        if FindFirst(IncludeTrailingPathDelimiter(Folder) + '*', faAnyFile, Found) = 0 then
+        try
+          repeat
+            if (Found.Attr and faDirectory) = 0 then
+              Files.Add(FileStamp(IncludeTrailingPathDelimiter(Folder) + Found.Name));
+          until FindNext(Found) <> 0;
+        finally
+          FindClose(Found);
+        end;
+      end;
+
+      for var Named in NamedInFiles(AMain) do
+        Files.Add(FileStamp(Named));
+
+      Files.Sort;
+      Lines.AddStrings(Files);
+    finally
+      Folders.Free;
+      Files.Free;
+    end;
+
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ a build that may be skipped: build or run, nothing done around it (--fix, coverage, build events) }
+function MaySkipBuild(const ACommand: string): Boolean;
+begin
+  Result := ((ACommand = 'build') or (ACommand = 'run')) and not FixMode and not CoverageMode and
+    (Length(JStrings(Project, 'preBuild')) = 0) and (Length(JStrings(Project, 'postBuild')) = 0);
+end;
+
+function DiagnosticsJson: TJsonArray;
+begin
+  Result := TJsonArray.Create;
+  for var Diagnostic in Diags do
+    Result.Add(JsonObjectOf(['file', Diagnostic.FileName, 'line', Diagnostic.Line, 'column', Diagnostic.Col,
+      'severity', Diagnostic.Severity, 'code', Diagnostic.Code, 'message', Diagnostic.Message,
+      'addUses', Diagnostic.FixAddUses, 'removeUses', Diagnostic.FixRemoveUses, 'class', Diagnostic.FixClass,
+      'field', Diagnostic.FixField, 'type', Diagnostic.FixType, 'unit', Diagnostic.FixUnit,
+      'fixFile', Diagnostic.FixFile]));
+end;
+
+procedure SaveUpToDate(const AInputs: string);
+begin
+  var Record_ := JsonObjectOf(['inputs', AInputs, 'output', FileStamp(OutputExe)]);
+  try
+    Record_.A['diagnostics'] := DiagnosticsJson;
+    ForceDirectories(DcuDir);
+    var Lines := TStringList.Create;
+    try
+      Lines.Text := Record_.ToJSON(False);
+      Lines.WriteBOM := False;
+      Lines.SaveToFile(DcuDir + UpToDateFile, TEncoding.UTF8);
+    finally
+      Lines.Free;
+    end;
+  finally
+    Record_.Free;
+  end;
+end;
+
+{ the last build's record matches these inputs and its output is still the one it made: its output and
+  diagnostics taken, True }
+function TakeUpToDate(const AInputs: string): Boolean;
+begin
+  Result := False;
+  if not FileExists(DcuDir + UpToDateFile) then
+    Exit;
+
+  var Lines := TStringList.Create;
+  var Saved: TJsonObject := nil;
+  try
+    Lines.LoadFromFile(DcuDir + UpToDateFile, TEncoding.UTF8);
+    Saved := ParseJsonObject(Lines.Text);
+    if (Saved = nil) or (Saved.S['inputs'] <> AInputs) then
+      Exit;
+
+    var Output := Saved.S['output'];
+    var Bar := Pos('|', Output);
+    if Bar = 0 then
+      Exit;
+    var SavedExe := Copy(Output, 1, Bar - 1);
+    if FileStamp(SavedExe) <> Output then
+      Exit;
+
+    OutputExe := SavedExe;
+    Diags := nil;
+    var Saveds := Saved.A['diagnostics'];
+    for var Index := 0 to Saveds.Count - 1 do
+    begin
+      var Item := Saveds.O[Index];
+      var Diagnostic := Default(TDiag);
+      Diagnostic.FileName := Item.S['file'];
+      Diagnostic.Line := Item.I['line'];
+      Diagnostic.Col := Item.I['column'];
+      Diagnostic.Severity := Item.S['severity'];
+      Diagnostic.Code := Item.S['code'];
+      Diagnostic.Message := Item.S['message'];
+      Diagnostic.FixAddUses := Item.S['addUses'];
+      Diagnostic.FixRemoveUses := Item.S['removeUses'];
+      Diagnostic.FixClass := Item.S['class'];
+      Diagnostic.FixField := Item.S['field'];
+      Diagnostic.FixType := Item.S['type'];
+      Diagnostic.FixUnit := Item.S['unit'];
+      Diagnostic.FixFile := Item.S['fixFile'];
+      Diags := Diags + [Diagnostic];
+    end;
+    Result := True;
+  finally
+    Saved.Free;
+    Lines.Free;
+  end;
+end;
+
+{$ENDREGION}
+
 function Build: Boolean;
 var
   Main, P: string;
@@ -3216,6 +3406,8 @@ var
   Command, Arg: string;
   I, Round: Integer;
   Ok: Boolean;
+  { lumi rebuild: build, everything compiled again }
+  Rebuild: Boolean;
   ToolOutput: string;
 
 { the IDE's Tools > Options > Environment Variables (its options.json): set here as the IDE sets them, so a build
@@ -3258,6 +3450,10 @@ begin
   SetTextCodePage(Output, CP_UTF8);
   Applied := TStringList.Create;
   Command := LowerCase(ParamStr(1));
+  { rebuild: a build of everything again, the units thrown away (Delphi's Build; build is its Compile) }
+  Rebuild := Command = 'rebuild';
+  if Rebuild then
+    Command := 'build';
   SyntaxOnly := Command = 'check';
   if Command = 'ide' then
     IdeCommand;
@@ -3354,7 +3550,7 @@ begin
   if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test') or
     (Command = 'tests')) then
   begin
-    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] [--format=msbuild|github|delphi] | ' +
+    WriteLn('usage: lumi lib | lumi build|rebuild|check|run|test [project dir] [--json] [--fix] [--format=msbuild|github|delphi] | ' +
       'lumi tests [test project dir] [--coverage] [--junit=file] [--cobertura=file] | lumi ide commands|call ... | ' +
       'lumi form schema|check|fmt ...');
     Halt(2);
@@ -3367,19 +3563,41 @@ begin
       units, which have none }
     if ProjectDebugInfo then
       DcuDir := OutDir + 'dcu-debug\';
-    LoadSymbols;
-    { --fix: apply the reported uses fixes and build again, a few rounds }
-    Round := 0;
-    repeat
-      Inc(Round);
-      Diags := nil;
-      if Command = 'test' then
-        Ok := Test
-      else if Command = 'tests' then
-        Ok := UnitTests
-      else
-        Ok := Build;
-    until not FixMode or (Round >= 3) or (ApplyFixes = 0);
+    if Rebuild then
+      ClearDir(DcuDir);
+
+    { nothing changed since the last build that succeeded: not built again }
+    var MaySkip := MaySkipBuild(Command);
+    var Inputs := if MaySkip then InputsFingerprint(ProjectDir + JStr(Project, 'main')) else '';
+    var Skipped := MaySkip and not Rebuild and TakeUpToDate(Inputs);
+    if Skipped then
+    begin
+      Say('  up to date');
+      Ok := True;
+    end
+    else
+    begin
+      { a build that fails, or one of another kind, leaves no record: the next one builds }
+      DeleteFile(DcuDir + UpToDateFile);
+      LoadSymbols;
+
+      { --fix: apply the reported uses fixes and build again, a few rounds }
+      Round := 0;
+      repeat
+        Inc(Round);
+        Diags := nil;
+        if Command = 'test' then
+          Ok := Test
+        else if Command = 'tests' then
+          Ok := UnitTests
+        else
+          Ok := Build;
+      until not FixMode or (Round >= 3) or (ApplyFixes = 0);
+
+      if MaySkip and Ok and (ErrorCount = 0) then
+        SaveUpToDate(Inputs);
+    end;
+
     if Ok and (Command = 'run') then
       RunTool(OutputExe, [], OutDir, ToolOutput);
   except

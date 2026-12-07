@@ -234,7 +234,10 @@ type
     property Ptr: PPointersCollection read GetPtr;
   end;
 
-  TCustomList<T> = class abstract(TEnumerableWithPointers<T>)
+  { the storage shared by TList, TQueue and TStack. They come straight from TEnumerable<T>, as in Delphi: the FPC
+    library put a TEnumerableWithPointers and a TCustomListWithPointers in between, with a pointer enumerator per
+    class, and every unit that specializes a list stored all of them }
+  TCustomList<T> = class abstract(TEnumerable<T>)
   public type
     PT = ^T;
   protected
@@ -255,6 +258,7 @@ type
     function DoRemove(AIndex: SizeInt; ACollectionNotification: TCollectionNotification): T; virtual;
     procedure SetCapacity(AValue: SizeInt); virtual; abstract;
     function GetCount: SizeInt; virtual;
+    function GetPtrEnumerator: TEnumerator<PT>; override;
   public
     function ToArray: TArray<T>; override;
 
@@ -278,22 +282,7 @@ type
     constructor Create(AList: TCustomList<T>);
   end;
 
-  TCustomListWithPointers<T> = class(TCustomList<T>)
-  public type
-    TPointersEnumerator = class(TCustomPointersEnumerator<T, PT>)
-    protected
-      FList: TCustomListWithPointers<T>;
-      FIndex: SizeInt;
-      function DoMoveNext: boolean; override;
-      function DoGetCurrent: PT; override;
-    public
-      constructor Create(AList: TCustomListWithPointers<T>);
-    end;
-  protected
-    function GetPtrEnumerator: TEnumerator<PT>; override;
-  end;
-
-  TList<T> = class(TCustomListWithPointers<T>)
+  TList<T> = class(TCustomList<T>)
   private var
     FComparer: IComparer<T>;
     FUseDefaultComparer: Boolean;
@@ -489,19 +478,8 @@ type
   end;
 
   TQueue<T> = class(TCustomList<T>)
-  public type
-    TPointersEnumerator = class(TCustomPointersEnumerator<T, PT>)
-    protected
-      FQueue: TQueue<T>;
-      FIndex: SizeInt;
-      function DoMoveNext: boolean; override;
-      function DoGetCurrent: PT; override;
-    public
-      constructor Create(AQueue: TQueue<T>);
-    end;
   protected
     function PrepareAddingItem: SizeInt; override;
-    function GetPtrEnumerator: TEnumerator<PT>; override;
   protected
     // bug #24287 - workaround for generics type name conflict (Identifier not found)
     // next bug workaround - for another error related to previous workaround
@@ -539,7 +517,7 @@ type
     procedure TrimExcess; override;
   end;
 
-  TStack<T> = class(TCustomListWithPointers<T>)
+  TStack<T> = class(TCustomList<T>)
   protected
   // bug #24287 - workaround for generics type name conflict (Identifier not found)
   // next bug workaround - for another error related to previous workaround
@@ -2243,6 +2221,11 @@ begin
   Result := Length(FItems);
 end;
 
+function TCustomList<T>.GetPtrEnumerator: TEnumerator<PT>;
+begin
+  raise ENotSupportedException.Create('list: pointer enumeration');
+end;
+
 { TCustomListEnumerator<T> }
 
 function TCustomListEnumerator<T>.DoMoveNext: boolean;
@@ -2271,33 +2254,6 @@ begin
   inherited Create;
   FIndex := -1;
   FList := AList;
-end;
-
-{ TCustomListWithPointers<T>.TPointersEnumerator }
-
-function TCustomListWithPointers<T>.TPointersEnumerator.DoMoveNext: boolean;
-begin
-  Inc(FIndex);
-  Result := (FList.FLength <> 0) and (FIndex < FList.FLength)
-end;
-
-function TCustomListWithPointers<T>.TPointersEnumerator.DoGetCurrent: PT;
-begin
-  Result := @FList.FItems[FIndex];;
-end;
-
-constructor TCustomListWithPointers<T>.TPointersEnumerator.Create(AList: TCustomListWithPointers<T>);
-begin
-  inherited Create;
-  FIndex := -1;
-  FList := AList;
-end;
-
-{ TCustomListWithPointers<T> }
-
-function TCustomListWithPointers<T>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  Result := TPointersEnumerator.Create(Self);
 end;
 
 { TList<T> }
@@ -3397,7 +3353,7 @@ begin
 {$endif}
 end;
 
-{ TQueue<T>.TPointersEnumerator }
+{ TThreadedQueue<T> }
 
 { MoonCompiler bounded producer/consumer queue. No worker threads or polling. }
 
@@ -3650,24 +3606,6 @@ begin
   PopItem(AQueueSize, Result);
 end;
 
-function TQueue<T>.TPointersEnumerator.DoMoveNext: boolean;
-begin
-  Inc(FIndex);
-  Result := (FQueue.FLength <> 0) and (FIndex < FQueue.FLength)
-end;
-
-function TQueue<T>.TPointersEnumerator.DoGetCurrent: PT;
-begin
-  Result := @FQueue.FItems[FIndex];
-end;
-
-constructor TQueue<T>.TPointersEnumerator.Create(AQueue: TQueue<T>);
-begin
-  inherited Create;
-  FIndex := Pred(AQueue.FLow);
-  FQueue := AQueue;
-end;
-
 { TQueue<T>.TEnumerator }
 
 constructor TQueue<T>.TEnumerator.Create(AQueue: TQueue<T>);
@@ -3711,11 +3649,6 @@ begin
     else
       exit(inherited);
   until false;
-end;
-
-function TQueue<T>.GetPtrEnumerator: TEnumerator<PT>;
-begin
-  Result := TPointersenumerator.Create(Self);
 end;
 
 function TQueue<T>.GetEnumerator: TEnumerator;

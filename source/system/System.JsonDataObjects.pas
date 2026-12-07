@@ -1518,6 +1518,7 @@ type
     FCapacity: Integer;
     FCount: Integer;
     class function GetHash(const Name: string): Integer; static;
+    class function GetHashChars(P: PWideChar; Len: NativeInt): Integer; static;
     procedure Grow;
     function Find(Hash: Integer; const S: string): Integer;
     procedure InternAdd(AHash: Integer; const S: string);
@@ -1525,6 +1526,8 @@ type
     procedure Init;
     procedure Done;
     procedure Intern(var S: string; var PropName: string);
+    // 입력 버퍼의 이름 그대로 찾는다: 이미 있는 이름이면 문자열을 새로 만들지 않는다
+    procedure InternChars(P: PWideChar; Len: Integer; var Name: string);
   end;
   {$ENDIF USE_STRINGINTERN_FOR_NAMES}
 
@@ -1645,6 +1648,10 @@ type
     FIdents: TStringIntern;
     {$ENDIF USE_STRINGINTERN_FOR_NAMES}
     FPropName: string;
+    // 다음 토큰이 객체의 이름 자리다('{' 나 객체 안 ',' 를 받을 때 세움): 문자열 리더가 이름을 인턴 표에서
+    //   바로 찾아 FLook.S 에 넣고 FLookInterned 를 세운다
+    FNameNext: Boolean;
+    FLookInterned: Boolean;
     procedure Accept(TokenKind: TJsonTokenKind);
     procedure ParseObjectBody(const Data: TJsonAbstractParser.PObjectData);
     procedure ParseObjectProperty(const Data: TJsonAbstractParser.PObjectData);
@@ -1926,7 +1933,7 @@ end;
 {$IFDEF USE_NAME_STRING_LITERAL}
 procedure AsgString(var Dest: string; const Source: string);
 begin
-  if (Pointer(Source) <> nil) and (PInteger(@PByte(Source)[-8])^ = -1) and // string literal
+  if (Pointer(Source) <> nil) and (PStrRec(@PByte(Source)[-SizeOf(TStrRec)]).RefCnt = -1) and // string literal
      (((PByte(Source) < JsonMemInfoBlockEnd) and (PByte(Source) >= JsonMemInfoBlockStart)) or
       ((PByte(Source) < JsonMemInfoMainBlockEnd) and (PByte(Source) >= JsonMemInfoMainBlockStart))) then
   begin
@@ -3163,6 +3170,7 @@ begin
       begin
         FParser.ClearRootObject(RootData);
         Next; // initialize Lexer
+        FNameNext := True;
         Accept(jtkLBrace);
         ParseObjectBody(RootData);
         Accept(jtkRBrace);
@@ -3208,6 +3216,7 @@ begin
       ParseObjectProperty(Data);
       if FLook.Kind = jtkRBrace then
         Break;
+      FNameNext := True;
       Accept(jtkComma);
     end;
   end;
@@ -3228,7 +3237,16 @@ begin
       FLook.RequireUnicodeString; // If we use the UTF8-Parser we must convert the PropName to a UnicodeString
     {$ENDIF USE_UTF8STRING_VALUES}
     {$IFDEF USE_STRINGINTERN_FOR_NAMES}
-    FIdents.Intern(FLook.S, FPropName);
+    if FLookInterned then
+    begin
+      // 리더가 이미 인턴 표의 문자열을 넣어 두었다: 그대로 옮긴다
+      FLookInterned := False;
+      FPropName := '';
+      Pointer(FPropName) := Pointer(FLook.S);
+      Pointer(FLook.S) := nil;
+    end
+    else
+      FIdents.Intern(FLook.S, FPropName);
     {$ELSE}
     FPropName := '';
     // transfer the string without going through UStrAsg and UStrClr
@@ -3250,6 +3268,7 @@ begin
   case FLook.Kind of
     jtkLBrace:
       begin
+        FNameNext := True;
         Accept(jtkLBrace);
         ParseObjectBody(FParser.AddObjectProperty(Data, FPropName));
         Accept(jtkRBrace);
@@ -3351,6 +3370,7 @@ begin
   case FLook.Kind of
     jtkLBrace:
       begin
+        FNameNext := True;
         Accept(jtkLBrace);
         ParseObjectBody(FParser.AddObjectElement(Data));
         Accept(jtkRBrace);
@@ -6905,7 +6925,33 @@ begin
 end;
 
 function TJsonObject.IndexOf(const Name: string): Integer;
+const
+  // 이름이 이만큼까지면 차례로 비교한다(원본과 같음). 보통 객체는 필드가 몇 개뿐이라 정렬 색인의 이진 탐색
+  //   (정렬·잠금 확인·CompareStr)보다 빠르고, 객체를 바꾸지 않으니 잠글 일도 없다.
+  LinearNameCount = 16;
+var
+  Names: PJsonStringArray;
+  NameLen: SizeInt;
+  Candidate, Wanted: PChar;
+  Index: Integer;
 begin
+  if FCount <= LinearNameCount then
+  begin
+    Names := FNames;
+    Wanted := Pointer(Name);
+    NameLen := Length(Name);
+    for Index := 0 to FCount - 1 do
+    begin
+      Candidate := Pointer(Names[Index]);
+      if Candidate = Wanted then
+        Exit(Index);
+      // 주의: 글자를 직접 비교하는 반복문으로 바꾸면 더 느리다(2026-12-07 측정, compiler-backlog)
+      if (Length(Names[Index]) = NameLen) and CompareMem(Candidate, Wanted, NameLen * SizeOf(Char)) then
+        Exit(Index);
+    end;
+    Exit(-1);
+  end;
+
   if FFirstUnsortedNameIndex <> -1 then
     SortUnsortedNamesLocked;
 
@@ -6930,7 +6976,9 @@ begin
   if LCached <> nil then
   begin
     Idx := (PByte(LCached) - PByte(FItems)) div SizeOf(TJsonDataValue);
-    if (Idx < 0) or (Idx >= FCount) or (FNames[Idx] <> Name) then
+    // 캐시에는 상수 이름만 들어가고(UpdateLastValueItem) 상수를 대입하면 포인터가 그대로 옮겨진다:
+    //   같은 상수인지는 포인터로 충분하다(다르면 IndexOf 가 내용으로 찾는다)
+    if (Idx < 0) or (Idx >= FCount) or (Pointer(FNames[Idx]) <> Pointer(Name)) then
       Idx := -1;
   end;
 
@@ -7631,7 +7679,8 @@ end;
 procedure TStringIntern.Init;
 begin
   FCount := 0;
-  FCapacity := 17;
+  // 칸 수는 2의 거듭제곱: 칸 번호가 나눗셈 대신 마스크다
+  FCapacity := 16;
   GetMem(FStrings, FCapacity * SizeOf(FStrings[0]));
   GetMem(FBuckets, FCapacity * SizeOf(FBuckets[0]));
   FillChar(FBuckets[0], FCapacity * SizeOf(FBuckets[0]), $FF);
@@ -7694,21 +7743,21 @@ begin
 end;
 
 class function TStringIntern.GetHash(const Name: string): Integer;
+begin
+  Result := GetHashChars(PWideChar(Pointer(Name)), Length(Name));
+end;
+
+class function TStringIntern.GetHashChars(P: PWideChar; Len: NativeInt): Integer;
 // FNV-1a hash
 label
   Pad2, Pad1;
 const
   FNV_PRIME = $01000193;
   FNV_SEED  = $811C9DC5;
-var
-  Len: NativeInt;
-  P: PWideChar;
 begin
   Result := 0;
-  P := PWideChar(Pointer(Name));
-  if P <> nil then
+  if Len > 0 then
   begin
-    Len := PStrRec(@PByte(Name)[-SizeOf(TStrRec)]).Length;
     P := @P[Len];
     Len := -Len + 4;
     Result := Integer(FNV_SEED);
@@ -7743,6 +7792,44 @@ Pad1:
   end;
 end;
 
+procedure TStringIntern.InternChars(P: PWideChar; Len: Integer; var Name: string);
+var
+  Hash, Index: Integer;
+  Strs: PJsonStringEntryArray;
+  Source: Pointer;
+begin
+  Name := '';
+  if Len <= 0 then
+    Exit;
+  Hash := GetHashChars(P, Len);
+  Index := -1;
+  if FCount <> 0 then
+  begin
+    Strs := FStrings;
+    Index := FBuckets[Hash and (FCapacity - 1)];
+    while Index <> -1 do
+    begin
+      if (Strs[Index].Hash = Hash) and (Length(Strs[Index].Name) = Len) and
+         CompareMem(Pointer(Strs[Index].Name), P, Len * SizeOf(WideChar)) then
+        Break;
+      Index := Strs[Index].Next;
+    end;
+  end;
+
+  if Index <> -1 then
+  begin
+    Source := Pointer(FStrings[Index].Name);
+    Pointer(Name) := Source;
+    // We are parsing JSON, no other thread knowns about the string => skip the CPU lock
+    Inc(PStrRec(@PByte(Source)[-SizeOf(TStrRec)]).RefCnt);
+  end
+  else
+  begin
+    SetString(Name, P, Len);
+    InternAdd(Hash, Name);
+  end;
+end;
+
 procedure TStringIntern.InternAdd(AHash: Integer; const S: string);
 var
   Index: Integer;
@@ -7753,7 +7840,7 @@ begin
   Index := FCount;
   Inc(FCount);
 
-  Bucket := @FBuckets[(AHash and $7FFFFFFF) mod FCapacity];
+  Bucket := @FBuckets[AHash and (FCapacity - 1)];
   with FStrings[Index] do
   begin
     Next := Bucket^;
@@ -7771,20 +7858,7 @@ var
   Index: Integer;
   Len: Integer;
 begin
-  Len := FCapacity;
-  // Some prime numbers
-  case Len of
-      17: Len := 37;
-      37: Len := 59;
-      59: Len := 83;
-      83: Len := 127;
-     127: Len := 353;
-     353: Len := 739;
-     739: Len := 1597;
-    1597: Len := 2221;
-  else
-    Len := Len * 2 + 1;
-  end;
+  Len := FCapacity * 2;
   FCapacity := Len;
 
   ReallocMem(FStrings, Len * SizeOf(FStrings[0]));
@@ -7794,7 +7868,7 @@ begin
   // Rehash
   for I := 0 to FCount - 1 do
   begin
-    Index := (FStrings[I].Hash and $7FFFFFFF) mod Len;
+    Index := FStrings[I].Hash and (Len - 1);
     FStrings[I].Next := FBuckets[Index];
     FBuckets[Index] := I;
   end;
@@ -7807,7 +7881,7 @@ begin
   Result := -1;
   if FCount <> 0 then
   begin
-    Result := FBuckets[(Hash and $7FFFFFFF) mod FCapacity];
+    Result := FBuckets[Hash and (FCapacity - 1)];
     if Result <> -1 then
     begin
       Strs := FStrings;
@@ -8823,11 +8897,13 @@ begin
       if FProgress <> nil then
         CheckProgress(FText);
     end;
+    FNameNext := False;
     Result := True;
   end
   else
   begin
     FText := EndP;
+    FNameNext := False;
     FLook.Kind := jtkEof;
     Result := False;
   end;
@@ -8875,7 +8951,17 @@ begin
 
   EndP := @EndP[Idx];
   if EscapeSequences = nil then
-    SetString(FLook.S, P, EndP - P)
+  begin
+    {$IFDEF USE_STRINGINTERN_FOR_NAMES}
+    if FNameNext then
+    begin
+      FIdents.InternChars(P, EndP - P, FLook.S);
+      FLookInterned := True;
+    end
+    else
+    {$ENDIF USE_STRINGINTERN_FOR_NAMES}
+      SetString(FLook.S, P, EndP - P);
+  end
   else
     TJsonReader.JSONStrToStr(P, EndP, EscapeSequences - P, FLook.S, Self);
 
